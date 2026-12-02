@@ -1,6 +1,6 @@
-# BET-Lab 홈페이지
+# betlab 홈페이지
 
-전남대학교 건축학부 Building Energy Technology Lab(betlab)의 홈페이지 소스를 담는다.
+전남대학교 건축학부 Building Energy Technology lab(betlab)의 홈페이지 소스를 담는다.
 GitHub Pages로 `https://bet-lab.github.io/` 에 게시한다.
 
 ## 현재 상태
