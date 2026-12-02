@@ -37,12 +37,13 @@ const log = (line) => {
 	fs.appendFile(logFile, line + '\n', () => {});
 };
 
-http
-	.createServer((req, res) => {
+const handler = (req, res) => {
 		const started = Date.now();
+		// Behind the tailnet proxy the socket peer is loopback; X-Forwarded-For names the device.
+		const from = req.headers['x-forwarded-for'] ?? req.socket.remoteAddress;
 		const done = (status) =>
 			log(
-				`${new Date().toISOString()} ${req.socket.remoteAddress} ${req.method} ${req.url} ${status} ${Date.now() - started}ms`
+				`${new Date().toISOString()} ${from} ${req.method} ${req.url} ${status} ${Date.now() - started}ms`
 			);
 		const url = new URL(req.url ?? '/', 'http://localhost');
 		if (url.pathname === '/healthz') {
@@ -91,5 +92,6 @@ http
 			fs.createReadStream(file).pipe(res);
 			done(200);
 		});
-	})
-	.listen(port, '127.0.0.1', () => console.log(`serving ${root} on http://127.0.0.1:${port}`));
+	};
+
+http.createServer(handler).listen(port, '127.0.0.1', () => console.log(`serving ${root} on http://127.0.0.1:${port}`));

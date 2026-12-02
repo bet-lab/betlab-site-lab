@@ -41,7 +41,12 @@ install)
 </plist>
 EOF
 	launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
-	launchctl bootstrap "gui/$(id -u)" "$plist"
+	# bootout returns before the old job is gone; an immediate bootstrap then fails with error 5.
+	for _ in 1 2 3 4 5; do
+		launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null && break
+		sleep 2
+	done
+	launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 || { echo "bootstrap failed" >&2; exit 1; }
 	echo "installed $label on http://127.0.0.1:$port (log: $logdir)"
 	;;
 uninstall)
