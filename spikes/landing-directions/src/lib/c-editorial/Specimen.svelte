@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Specimen for the sticky left lane: one day of the synthetic forecast drawn large and front-on,
 	// the copper band of the object under a loupe. Static SVG built from the same toy model.
-	import { DAYS, HOURS, NOW_HOUR, makeForecast, makeYear } from './load.js';
+	import { DAYS, HOURS, NOW_HOUR, anchorBand, makeForecast, makeYear } from './load.js';
 
 	const W = 440;
 	const H = 500;
@@ -12,6 +12,8 @@
 	const day = DAYS - 1;
 	const fc = makeForecast(year, day, 0, 3);
 	const obs = year.load[day];
+	// same treatment as the object: the band opens out of the observation over the first hour
+	anchorBand(fc.q, obs[NOW], NOW, 1);
 
 	const x = (h: number) => pad.l + (h / HOURS) * (W - pad.l - pad.r);
 	// front view: load grows upward from the hour axis

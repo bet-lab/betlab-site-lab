@@ -3,7 +3,7 @@
 // a vanishing point above the caption. Hidden lines are removed with a floating horizon. The near
 // rows are filled with ink so they read as the dark underside of an assembly (their curves become
 // graphite highlights); the far rows stay ink lines on paper. Only the forecast band has colour.
-import { DAYS, HOURS, NOW_HOUR, makeForecast, makeYear, type Year } from './load.js';
+import { DAYS, HOURS, NOW_HOUR, anchorBand, makeForecast, makeYear, type Year } from './load.js';
 
 export const SAMPLES_PER_HOUR = 4;
 const NS = HOURS * SAMPLES_PER_HOUR + 1;
@@ -140,13 +140,17 @@ export class RidgeScene {
 		for (let d = DAYS - OVERLAY_OBSERVED; d < DAYS + FUTURE_DAYS; d++) {
 			const lead = Math.max(0, d - (DAYS - 1));
 			const f = makeForecast(this.year, d, lead, issue);
-			bands.push({
-				q: f.q.map((row) => {
-					const out = new Float32Array(NS);
-					densify(row, out);
-					return out;
-				})
+			const q = f.q.map((row) => {
+				const out = new Float32Array(NS);
+				densify(row, out);
+				return out;
 			});
+			// the observed day: the band grows out of the observation over one hour after issue
+			if (d <= DAYS - 1) {
+				const now = NOW_HOUR * SAMPLES_PER_HOUR;
+				anchorBand(q, this.dense[d][now], now, SAMPLES_PER_HOUR);
+			}
+			bands.push({ q });
 		}
 		return bands;
 	}
@@ -373,20 +377,42 @@ export class RidgeScene {
 	}
 
 	private drawBands(ctx: CanvasRenderingContext2D, drift: Drift, alpha: number) {
-		const steps = 96;
+		const FL = 8; // samples per flange
 		for (let b = 0; b < this.bands.length; b++) {
 			const r = DAYS - OVERLAY_OBSERVED + b;
+			const observed = r <= DAYS - 1;
 			const g = this.geometry(r, drift);
 			const q = this.bands[b].q;
 			const x0 = g.cx - g.hw;
-			// on the last observed day the forecast starts at its issue hour
-			const i0 = r < DAYS ? Math.round((NOW_HOUR / HOURS) * steps) : 0;
-			const px = (i: number) => x0 + (i / steps) * 2 * g.hw;
-			const py = (k: number, i: number) => g.base + g.amp * q[k][Math.round((i / steps) * (NS - 1))];
+			const span = 2 * g.hw;
+			const lead = span * FLANGE;
+			// Sample the band like the rows: the same flanges outside 00–24 h tie every quantile back
+			// to the baseline, so the band ends sit on the object's perspective edge. On the observed
+			// day the band starts at the issue hour (no left flange) and opens out of the observation.
+			const xs: number[] = [];
+			const ps: number[][] = [[], [], [], [], []];
+			const push = (x: number, p: (k: number) => number) => {
+				xs.push(x);
+				for (let k = 0; k < 5; k++) ps[k].push(p(k));
+			};
+			if (!observed) {
+				for (let j = 0; j < FL; j++) {
+					const f = smoothstep(j / FL);
+					push(x0 - lead + (j / FL) * lead, (k) => q[k][0] * f);
+				}
+			}
+			const i0 = observed ? NOW_HOUR * SAMPLES_PER_HOUR : 0;
+			for (let i = i0; i < NS; i++) push(x0 + (i / (NS - 1)) * span, (k) => q[k][i]);
+			for (let j = 1; j <= FL; j++) {
+				const f = smoothstep(1 - j / FL);
+				push(x0 + span + (j / FL) * lead, (k) => q[k][NS - 1] * f);
+			}
+			const y = (k: number, i: number) => g.base + g.amp * ps[k][i];
+			const n = xs.length;
 			const fill = (lo: number, hi: number, a: number) => {
 				ctx.beginPath();
-				for (let i = i0; i <= steps; i++) ctx.lineTo(px(i), py(lo, i));
-				for (let i = steps; i >= i0; i--) ctx.lineTo(px(i), py(hi, i));
+				for (let i = 0; i < n; i++) ctx.lineTo(xs[i], y(lo, i));
+				for (let i = n - 1; i >= 0; i--) ctx.lineTo(xs[i], y(hi, i));
 				ctx.closePath();
 				ctx.fillStyle = `rgba(180,96,47,${(a * alpha).toFixed(3)})`;
 				ctx.fill();
@@ -394,10 +420,21 @@ export class RidgeScene {
 			fill(0, 4, 0.15);
 			fill(1, 3, 0.3);
 			ctx.beginPath();
-			for (let i = i0; i <= steps; i++) ctx.lineTo(px(i), py(2, i));
+			for (let i = 0; i < n; i++) ctx.lineTo(xs[i], y(2, i));
 			ctx.lineWidth = 1;
 			ctx.strokeStyle = `rgba(180,96,47,${(0.6 * alpha).toFixed(3)})`;
 			ctx.stroke();
+			if (observed) {
+				// issue time: one ink hairline across the observed curve
+				const xn = Math.round(xs[0]) + 0.25;
+				const yn = y(2, 0);
+				ctx.beginPath();
+				ctx.moveTo(xn, yn - 9);
+				ctx.lineTo(xn, yn + 9);
+				ctx.lineWidth = 0.5;
+				ctx.strokeStyle = `rgba(11,11,11,${(0.85 * alpha).toFixed(3)})`;
+				ctx.stroke();
+			}
 		}
 	}
 }

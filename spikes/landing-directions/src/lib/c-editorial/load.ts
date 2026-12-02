@@ -173,3 +173,28 @@ export function makeForecast(
 	}
 	return { q };
 }
+
+/**
+ * Tie a forecast to the observation at its issue time: at `nowIndex` every quantile equals the
+ * observed value, and over `rampSamples` samples the median eases back to the model while the
+ * spread opens from zero. Works on any sampling (hourly arrays or the 15-minute dense curves).
+ */
+export function anchorBand(
+	q: Float32Array[],
+	observedNow: number,
+	nowIndex: number,
+	rampSamples: number
+) {
+	const mid = q[2];
+	const offset = observedNow - mid[nowIndex];
+	const end = Math.min(mid.length - 1, nowIndex + rampSamples);
+	for (let i = nowIndex; i <= end; i++) {
+		const t = Math.min(1, (i - nowIndex) / rampSamples);
+		const r = t * t * (3 - 2 * t);
+		const m = mid[i];
+		for (let k = 0; k < q.length; k++) {
+			if (k !== 2) q[k][i] = m + offset * (1 - r) + (q[k][i] - m) * r;
+		}
+		mid[i] = m + offset * (1 - r);
+	}
+}
