@@ -14,6 +14,19 @@ domain="gui/$(id -u)"
 cmd="${1:-install}"
 port="${2:-18380}"
 
+# One install or uninstall of a label at a time. Two overlapping installs would each write the
+# plist and restart the job, and the earlier one would then unload the later one's healthy
+# server because it does not carry its id. The kernel releases the lock if this process dies.
+if [ -z "${SPIKE_LOCKED:-}" ] && { [ "$cmd" = install ] || [ "$cmd" = uninstall ]; }; then
+	mkdir -p "$logdir"
+	command -v lockf >/dev/null || { echo "lockf not found; cannot serialize installs" >&2; exit 1; }
+	export SPIKE_LOCKED=1
+	lockf -k -t 180 "$logdir/.$label.lock" /bin/bash "$0" "$@" && exit 0
+	rc=$?
+	[ "$rc" = 75 ] && echo "another install of $label is still running (waited 180 s)" >&2
+	exit "$rc"
+fi
+
 # PID of this label's running job, empty when it is not loaded or not running.
 job_pid() {
 	launchctl print "$domain/$label" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'
