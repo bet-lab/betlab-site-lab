@@ -10,13 +10,34 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 label="${SPIKE_LABEL:-org.betlab.site-spike}"
 plist="$HOME/Library/LaunchAgents/$label.plist"
 logdir="$HOME/Library/Logs/betlab-site"
+domain="gui/$(id -u)"
 cmd="${1:-install}"
 port="${2:-18380}"
+
+# PID of this label's running job, empty when it is not loaded or not running.
+job_pid() {
+	launchctl print "$domain/$label" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'
+}
+# PID listening on the port, empty when the port is free.
+port_pid() {
+	lsof -nP -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null | head -n 1 || true
+}
 
 case "$cmd" in
 install)
 	node_bin="$(command -v node)"
 	[ -f "$here/build/index.html" ] || { echo "no build/index.html — run pnpm build first" >&2; exit 1; }
+
+	# Refuse before changing anything when someone else holds the port: the new server could not
+	# bind, and that other process answering /healthz must not pass for a successful install.
+	holder="$(port_pid)"
+	if [ -n "$holder" ] && [ "$holder" != "$(job_pid)" ]; then
+		echo "port $port is already in use by pid $holder, which is not $label — nothing changed" >&2
+		exit 1
+	fi
+
+	# Each install gets its own id; /healthz echoes it, so we can tell our server from any other.
+	id="$(uuidgen | tr 'A-Z' 'a-z')"
 	mkdir -p "$logdir" "$(dirname "$plist")"
 	cat >"$plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -31,6 +52,7 @@ install)
     <string>--root</string><string>$here/build</string>
     <string>--port</string><string>$port</string>
     <string>--log</string><string>$logdir/$label-access.log</string>
+    <string>--id</string><string>$id</string>
   </array>
   <key>WorkingDirectory</key><string>$here</string>
   <key>RunAtLoad</key><true/>
@@ -41,37 +63,43 @@ install)
 </dict>
 </plist>
 EOF
-	launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+	launchctl bootout "$domain/$label" 2>/dev/null || true
 	# bootout returns before the old job is gone; wait for it, because an immediate bootstrap
 	# fails with error 5 and a still-loaded old job would look like a successful install.
 	for _ in 1 2 3 4 5 6 7 8 9 10; do
-		launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 || break
+		launchctl print "$domain/$label" >/dev/null 2>&1 || break
 		sleep 1
 	done
 	registered=0
 	for _ in 1 2 3 4 5; do
-		if launchctl bootstrap "gui/$(id -u)" "$plist" 2>/dev/null; then
+		if launchctl bootstrap "$domain" "$plist" 2>/dev/null; then
 			registered=1
 			break
 		fi
 		sleep 2
 	done
 	[ "$registered" = 1 ] || { echo "bootstrap failed: $label was not registered" >&2; exit 1; }
-	# The server takes a few seconds to listen under launchd; report only once it answers.
+
+	# The server takes a few seconds to listen under launchd. Success means THIS install's server
+	# answers: the id must match, and the port's listener must be the job launchd started.
+	ours() {
+		[ "$(curl -fsS -m 3 "http://127.0.0.1:$port/healthz" 2>/dev/null || true)" = "ok $id" ] &&
+			[ -n "$(job_pid)" ] && [ "$(port_pid)" = "$(job_pid)" ]
+	}
 	for _ in $(seq 1 15); do
-		curl -fsS -o /dev/null "http://127.0.0.1:$port/healthz" 2>/dev/null && break
+		ours && break
 		sleep 1
 	done
-	if ! curl -fsS -o /dev/null "http://127.0.0.1:$port/healthz" 2>/dev/null; then
+	if ! ours; then
 		# Do not leave a KeepAlive job restarting a server that cannot start.
-		launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
-		echo "$label did not answer on 127.0.0.1:$port and was unloaded (see $logdir/$label-server.log)" >&2
+		launchctl bootout "$domain/$label" 2>/dev/null || true
+		echo "$label is not the server answering on 127.0.0.1:$port and was unloaded (see $logdir/$label-server.log)" >&2
 		exit 1
 	fi
 	echo "installed $label on http://127.0.0.1:$port (log: $logdir)"
 	;;
 uninstall)
-	launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+	launchctl bootout "$domain/$label" 2>/dev/null || true
 	rm -f "$plist"
 	echo "removed $label"
 	;;

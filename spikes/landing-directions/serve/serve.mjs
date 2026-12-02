@@ -13,6 +13,9 @@ const opt = (name, dflt) => {
 const root = path.resolve(opt('root', 'build'));
 const port = Number(opt('port', '4318'));
 const logFile = opt('log', '');
+// Optional instance id echoed by /healthz, so an installer can tell this server from another
+// process that happens to answer on the same port.
+const instanceId = opt('id', '');
 const types = {
 	'.html': 'text/html; charset=utf-8',
 	'.js': 'text/javascript; charset=utf-8',
@@ -47,7 +50,7 @@ const handler = (req, res) => {
 			);
 		const url = new URL(req.url ?? '/', 'http://localhost');
 		if (url.pathname === '/healthz') {
-			res.writeHead(200, { 'content-type': 'text/plain' }).end('ok\n');
+			res.writeHead(200, { 'content-type': 'text/plain' }).end(instanceId ? `ok ${instanceId}\n` : 'ok\n');
 			return done(200);
 		}
 		let p = decodeURIComponent(url.pathname);
