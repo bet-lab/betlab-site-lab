@@ -1,5 +1,24 @@
 <script lang="ts">
 	import { directions } from '#lib/directions.js';
+
+	// List only studies whose route exists, so the index never links to a page that is not built yet.
+	const built = new Set(
+		Object.keys(import.meta.glob('/src/routes/*/+page.svelte')).map((p) => p.split('/')[3])
+	);
+	const available = directions.filter((d) => built.has(d.slug));
+
+	const rounds = [
+		{
+			round: 2,
+			title: '2차 — 랜딩의 시작점: 건물·도시·설비 + 데이터·베이지안·AI',
+			note: '1차와 같은 디자인 언어, 장면과 카피만 다시'
+		},
+		{
+			round: 1,
+			title: '1차 — 지중 열교환 장면(연구 주제 애셋 후보로 보관)',
+			note: '시각 품질 기준선'
+		}
+	];
 </script>
 
 <svelte:head>
@@ -7,16 +26,22 @@
 </svelte:head>
 
 <main>
-	<h1>betlab landing — four first-screen directions</h1>
+	<h1>betlab landing — first-screen directions</h1>
 	<p>Throwaway spike. Each page is one design direction, rendered in SvelteKit.</p>
-	<ol>
-		{#each directions as d (d.slug)}
-			<li>
-				<a href="./{d.slug}/"><b>{d.label}</b> {d.name} — {d.nameKo}</a>
-				<small>primary reference: {d.primary}</small>
-			</li>
-		{/each}
-	</ol>
+	{#each rounds.filter((r) => available.some((d) => d.round === r.round)) as r (r.round)}
+		<section>
+			<h2>{r.title}</h2>
+			<p class="note">{r.note}</p>
+			<ol>
+				{#each available.filter((d) => d.round === r.round) as d (d.slug)}
+					<li>
+						<a href="./{d.slug}/"><b>{d.label}</b> {d.name} — {d.nameKo}</a>
+						<small>primary reference: {d.primary}</small>
+					</li>
+				{/each}
+			</ol>
+		</section>
+	{/each}
 </main>
 
 <style>
@@ -24,8 +49,18 @@
 		max-width: 720px;
 		margin: 64px auto;
 		padding: 0 16px;
-		font: 16px/1.5 system-ui, sans-serif;
+		font:
+			16px/1.5 system-ui,
+			sans-serif;
 		color: #111;
+	}
+	h2 {
+		margin: 40px 0 4px;
+		font-size: 18px;
+	}
+	.note {
+		margin: 0;
+		color: #666;
 	}
 	li {
 		margin: 12px 0;
