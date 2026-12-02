@@ -16,26 +16,28 @@ port="${2:-18380}"
 
 # One install or uninstall of a label at a time. Two overlapping installs would each write the
 # plist and restart the job, and the earlier one would then unload the later one's healthy
-# server because it does not carry its id. The kernel releases the lock if this process dies.
+# server because it does not carry its id.
+# This process itself holds the lock: fd 9 is opened on the lock file here and flock(2) is taken
+# on it, so the lock lives exactly as long as this shell does (the kernel drops it when the
+# shell exits or dies). Nothing is inferred from the environment or from a parent's command line.
 lockfile="$logdir/.$label.lock"
-# True only when this process was started by the lockf that holds this label's lock. An
-# SPIKE_LOCKED value merely inherited from the caller's environment does not count: it must name
-# our parent, and that parent must be lockf run on this lock file.
-locked_by_parent() {
-	[ "${SPIKE_LOCKED:-}" = "$PPID" ] || return 1
-	case "$(ps -ww -o args= -p "$PPID" 2>/dev/null)" in
-	*lockf*"$lockfile"*) return 0 ;;
-	esac
-	return 1
-}
-if { [ "$cmd" = install ] || [ "$cmd" = uninstall ]; } && ! locked_by_parent; then
+if [ "$cmd" = install ] || [ "$cmd" = uninstall ]; then
 	mkdir -p "$logdir"
-	command -v lockf >/dev/null || { echo "lockf not found; cannot serialize installs" >&2; exit 1; }
-	# exec keeps this PID, so the re-run below sees it as its parent. lockf waits (180 s unless
-	# SPIKE_LOCK_WAIT says otherwise) and exits 75 with its own message when another install
-	# still holds the lock.
-	export SPIKE_LOCKED=$$
-	exec lockf -k -t "${SPIKE_LOCK_WAIT:-180}" "$lockfile" /bin/bash "$0" "$@"
+	exec 9>>"$lockfile"
+	# perl only places the flock on our fd 9; the lock stays with the open file, which we keep.
+	/usr/bin/perl -e '
+		use Fcntl qw(:flock);
+		open(my $fh, ">&=", 9) or die "cannot use fd 9: $!\n";
+		my $deadline = time + $ARGV[0];
+		until (flock($fh, LOCK_EX | LOCK_NB)) {
+			exit 75 if time >= $deadline;
+			select(undef, undef, undef, 0.2);
+		}
+	' "${SPIKE_LOCK_WAIT:-180}" || {
+		rc=$?
+		[ "$rc" = 75 ] && echo "another install of $label still holds $lockfile (waited ${SPIKE_LOCK_WAIT:-180} s) — nothing changed" >&2
+		exit "$rc"
+	}
 fi
 
 # PID of this label's running job, empty when it is not loaded or not running.
