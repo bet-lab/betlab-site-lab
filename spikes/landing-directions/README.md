@@ -1,0 +1,24 @@
+# 랜딩 방향 spike (버릴 것)
+
+betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려고 만든 **버릴 수 있는 시안**이다. 제품 코드가 아니다.
+방향이 정해지면 설계 문서(`docs/superpowers/specs/2026-12-03-betlab-site-design.md`)에 결과만 옮기고 이 폴더는 지운다.
+
+- 방향별 근거와 규칙: [DIRECTIONS.md](DIRECTIONS.md), 방향별 구현 기록: `notes/`
+- 페이지: `/a-instrument/`, `/b-cinematic/`, `/c-editorial/`, `/d-nature/`
+- 공통 내용: `src/lib/content.ts`(논문 제목·학술지·연도는 실적 데이터 그대로, 그림 속 수치는 설명용 가짜)
+- 사진·영상은 저장소에 넣지 않는다(`static/*/media/`는 무시). 출처·허가는 `static/<방향>/MEDIA.md`에 적는다.
+
+## 돌리기
+
+```sh
+pnpm install
+pnpm dev                 # 개발 서버
+pnpm build               # 정적 출력(build/)
+node scripts/capture.mjs http://127.0.0.1:4173 a-instrument out/   # 1440×900·390×844 캡처
+```
+
+## 미리보기 서버
+
+`serve/serve.mjs`는 `build/`를 127.0.0.1에서만 내보내고 `/healthz`와 접근 기록을 둔다.
+`serve/install.sh install <port>`가 사용자 LaunchAgent로 띄우고(기록은 `~/Library/Logs/betlab-site/`),
+`serve/install.sh uninstall`이 내린다. 사설망 프록시는 따로 붙인다.
