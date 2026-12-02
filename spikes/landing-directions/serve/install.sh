@@ -14,53 +14,44 @@ domain="gui/$(id -u)"
 cmd="${1:-install}"
 port="${2:-18380}"
 
+# ── Lock ──────────────────────────────────────────────────────────────────────────────────────
 # One install or uninstall of a label at a time. Two overlapping installs would each write the
 # plist and restart the job, and the earlier one would then unload the later one's healthy
 # server because it does not carry its id.
-# A dedicated guard process is the only holder of the lock: it opens the lock file itself, takes
-# flock(2) on it, and exits (dropping the lock) as soon as this shell is gone, however the shell
-# ended. No other process ever has the lock's descriptor, so a child of this shell that outlives
-# it (a sleep, a curl) cannot keep the lock, and nothing is inferred from the environment.
+#
+# The lock is flock(2) on the file open as fd 9 of THIS shell, so it is held exactly while
+#   (1) this shell is alive, or
+#   (2) a state-changing command it started is still running, even if the shell was killed.
+# Rule for everything below, which makes (2) true and nothing else:
+#   - state-changing commands (launchctl bootout/bootstrap, the plist mv/rm) inherit fd 9;
+#   - every other command runs with fd 9 closed: `cmd … 9>&-`, and every command substitution
+#     starts with `exec 9>&-;`. A sleep or curl that outlives a killed shell holds nothing.
+# Nothing is inferred from the environment or from a parent's command line.
 lockfile="$logdir/.$label.lock"
-guard=""
 if [ "$cmd" = install ] || [ "$cmd" = uninstall ]; then
 	mkdir -p "$logdir"
-	lockdir="$(mktemp -d "${TMPDIR:-/tmp}/betlab-spike-lock.XXXXXX")"
-	# Started as a plain background command so that this shell is its parent. It reports
-	# "locked", "timeout" or "error" through a small state file.
+	exec 9>>"$lockfile"
+	# perl only places the flock on our fd 9 and exits; the lock stays with the open file.
 	/usr/bin/perl -e '
 		use Fcntl qw(:flock);
-		my ($file, $wait, $statefile) = @ARGV;
-		my $shell = getppid();
-		sub report { open(my $s, ">", $statefile) or exit 1; print $s "$_[0]\n"; close($s); }
-		open(my $fh, ">>", $file) or do { report("error"); exit 1 };
-		my $deadline = time + $wait;
+		open(my $fh, ">&=", 9) or die "cannot use fd 9: $!\n";
+		my $deadline = time + $ARGV[0];
 		until (flock($fh, LOCK_EX | LOCK_NB)) {
-			exit 1 if getppid() != $shell;
-			if (time >= $deadline) { report("timeout"); exit 75 }
+			exit 75 if time >= $deadline;
 			select(undef, undef, undef, 0.2);
 		}
-		report("locked");
-		# Hold the lock for exactly as long as the shell that started us is our parent.
-		select(undef, undef, undef, 0.1) while getppid() == $shell;
-	' "$lockfile" "${SPIKE_LOCK_WAIT:-180}" "$lockdir/state" &
-	guard=$!
-	trap '[ -n "$guard" ] && kill "$guard" 2>/dev/null || true' EXIT
-	while [ ! -s "$lockdir/state" ] && kill -0 "$guard" 2>/dev/null; do
-		sleep 0.1
-	done
-	state="$(cat "$lockdir/state" 2>/dev/null || true)"
-	rm -rf "${lockdir:?}"
-	if [ "$state" != locked ]; then
-		if [ "$state" = timeout ]; then
+	' "${SPIKE_LOCK_WAIT:-180}" || {
+		rc=$?
+		if [ "$rc" = 75 ]; then
 			echo "another install of $label still holds $lockfile (waited ${SPIKE_LOCK_WAIT:-180} s) — nothing changed" >&2
-			exit 75
+		else
+			echo "could not take the lock $lockfile — nothing changed" >&2
 		fi
-		echo "could not take the lock $lockfile — nothing changed" >&2
-		exit 1
-	fi
+		exit "$rc"
+	}
 fi
 
+# Read-only helpers. Call them only as "$( exec 9>&-; helper )".
 # PID of this label's running job, empty when it is not loaded or not running.
 job_pid() {
 	launchctl print "$domain/$label" 2>/dev/null | awk '$1 == "pid" && $2 == "=" { print $3; exit }'
@@ -72,21 +63,22 @@ port_pid() {
 
 case "$cmd" in
 install)
-	node_bin="$(command -v node)"
+	node_bin="$( exec 9>&-; command -v node )"
 	[ -f "$here/build/index.html" ] || { echo "no build/index.html — run pnpm build first" >&2; exit 1; }
 
 	# Refuse before changing anything when someone else holds the port: the new server could not
 	# bind, and that other process answering /healthz must not pass for a successful install.
-	holder="$(port_pid)"
-	if [ -n "$holder" ] && [ "$holder" != "$(job_pid)" ]; then
+	holder="$( exec 9>&-; port_pid )"
+	if [ -n "$holder" ] && [ "$holder" != "$( exec 9>&-; job_pid )" ]; then
 		echo "port $port is already in use by pid $holder, which is not $label — nothing changed" >&2
 		exit 1
 	fi
 
 	# Each install gets its own id; /healthz echoes it, so we can tell our server from any other.
-	id="$(uuidgen | tr 'A-Z' 'a-z')"
-	mkdir -p "$logdir" "$(dirname "$plist")"
-	cat >"$plist" <<EOF
+	id="$( exec 9>&-; uuidgen | tr 'A-Z' 'a-z' )"
+	mkdir -p "$logdir" "${plist%/*}" 9>&-
+	# Written beside the target and moved into place, so launchd never reads half a file.
+	cat >"$plist.new" 9>&- <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -110,12 +102,13 @@ install)
 </dict>
 </plist>
 EOF
+	mv -f "$plist.new" "$plist"
 	launchctl bootout "$domain/$label" 2>/dev/null || true
 	# bootout returns before the old job is gone; wait for it, because an immediate bootstrap
 	# fails with error 5 and a still-loaded old job would look like a successful install.
 	for _ in 1 2 3 4 5 6 7 8 9 10; do
-		launchctl print "$domain/$label" >/dev/null 2>&1 || break
-		sleep 1
+		launchctl print "$domain/$label" >/dev/null 2>&1 9>&- || break
+		sleep 1 9>&-
 	done
 	registered=0
 	for _ in 1 2 3 4 5; do
@@ -123,19 +116,21 @@ EOF
 			registered=1
 			break
 		fi
-		sleep 2
+		sleep 2 9>&-
 	done
 	[ "$registered" = 1 ] || { echo "bootstrap failed: $label was not registered" >&2; exit 1; }
 
 	# The server takes a few seconds to listen under launchd. Success means THIS install's server
 	# answers: the id must match, and the port's listener must be the job launchd started.
 	ours() {
-		[ "$(curl -fsS -m 3 "http://127.0.0.1:$port/healthz" 2>/dev/null || true)" = "ok $id" ] &&
-			[ -n "$(job_pid)" ] && [ "$(port_pid)" = "$(job_pid)" ]
+		local job
+		[ "$( exec 9>&-; curl -fsS -m 3 "http://127.0.0.1:$port/healthz" 2>/dev/null || true )" = "ok $id" ] || return 1
+		job="$( exec 9>&-; job_pid )"
+		[ -n "$job" ] && [ "$( exec 9>&-; port_pid )" = "$job" ]
 	}
-	for _ in $(seq 1 15); do
+	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
 		ours && break
-		sleep 1
+		sleep 1 9>&-
 	done
 	if ! ours; then
 		# Do not leave a KeepAlive job restarting a server that cannot start.
