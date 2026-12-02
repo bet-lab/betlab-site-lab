@@ -17,27 +17,48 @@ port="${2:-18380}"
 # One install or uninstall of a label at a time. Two overlapping installs would each write the
 # plist and restart the job, and the earlier one would then unload the later one's healthy
 # server because it does not carry its id.
-# This process itself holds the lock: fd 9 is opened on the lock file here and flock(2) is taken
-# on it, so the lock lives exactly as long as this shell does (the kernel drops it when the
-# shell exits or dies). Nothing is inferred from the environment or from a parent's command line.
+# A dedicated guard process is the only holder of the lock: it opens the lock file itself, takes
+# flock(2) on it, and exits (dropping the lock) as soon as this shell is gone, however the shell
+# ended. No other process ever has the lock's descriptor, so a child of this shell that outlives
+# it (a sleep, a curl) cannot keep the lock, and nothing is inferred from the environment.
 lockfile="$logdir/.$label.lock"
+guard=""
 if [ "$cmd" = install ] || [ "$cmd" = uninstall ]; then
 	mkdir -p "$logdir"
-	exec 9>>"$lockfile"
-	# perl only places the flock on our fd 9; the lock stays with the open file, which we keep.
+	lockdir="$(mktemp -d "${TMPDIR:-/tmp}/betlab-spike-lock.XXXXXX")"
+	# Started as a plain background command so that this shell is its parent. It reports
+	# "locked", "timeout" or "error" through a small state file.
 	/usr/bin/perl -e '
 		use Fcntl qw(:flock);
-		open(my $fh, ">&=", 9) or die "cannot use fd 9: $!\n";
-		my $deadline = time + $ARGV[0];
+		my ($file, $wait, $statefile) = @ARGV;
+		my $shell = getppid();
+		sub report { open(my $s, ">", $statefile) or exit 1; print $s "$_[0]\n"; close($s); }
+		open(my $fh, ">>", $file) or do { report("error"); exit 1 };
+		my $deadline = time + $wait;
 		until (flock($fh, LOCK_EX | LOCK_NB)) {
-			exit 75 if time >= $deadline;
+			exit 1 if getppid() != $shell;
+			if (time >= $deadline) { report("timeout"); exit 75 }
 			select(undef, undef, undef, 0.2);
 		}
-	' "${SPIKE_LOCK_WAIT:-180}" || {
-		rc=$?
-		[ "$rc" = 75 ] && echo "another install of $label still holds $lockfile (waited ${SPIKE_LOCK_WAIT:-180} s) — nothing changed" >&2
-		exit "$rc"
-	}
+		report("locked");
+		# Hold the lock for exactly as long as the shell that started us is our parent.
+		select(undef, undef, undef, 0.1) while getppid() == $shell;
+	' "$lockfile" "${SPIKE_LOCK_WAIT:-180}" "$lockdir/state" &
+	guard=$!
+	trap '[ -n "$guard" ] && kill "$guard" 2>/dev/null || true' EXIT
+	while [ ! -s "$lockdir/state" ] && kill -0 "$guard" 2>/dev/null; do
+		sleep 0.1
+	done
+	state="$(cat "$lockdir/state" 2>/dev/null || true)"
+	rm -rf "${lockdir:?}"
+	if [ "$state" != locked ]; then
+		if [ "$state" = timeout ]; then
+			echo "another install of $label still holds $lockfile (waited ${SPIKE_LOCK_WAIT:-180} s) — nothing changed" >&2
+			exit 75
+		fi
+		echo "could not take the lock $lockfile — nothing changed" >&2
+		exit 1
+	fi
 fi
 
 # PID of this label's running job, empty when it is not loaded or not running.
