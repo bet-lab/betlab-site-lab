@@ -17,14 +17,25 @@ port="${2:-18380}"
 # One install or uninstall of a label at a time. Two overlapping installs would each write the
 # plist and restart the job, and the earlier one would then unload the later one's healthy
 # server because it does not carry its id. The kernel releases the lock if this process dies.
-if [ -z "${SPIKE_LOCKED:-}" ] && { [ "$cmd" = install ] || [ "$cmd" = uninstall ]; }; then
+lockfile="$logdir/.$label.lock"
+# True only when this process was started by the lockf that holds this label's lock. An
+# SPIKE_LOCKED value merely inherited from the caller's environment does not count: it must name
+# our parent, and that parent must be lockf run on this lock file.
+locked_by_parent() {
+	[ "${SPIKE_LOCKED:-}" = "$PPID" ] || return 1
+	case "$(ps -ww -o args= -p "$PPID" 2>/dev/null)" in
+	*lockf*"$lockfile"*) return 0 ;;
+	esac
+	return 1
+}
+if { [ "$cmd" = install ] || [ "$cmd" = uninstall ]; } && ! locked_by_parent; then
 	mkdir -p "$logdir"
 	command -v lockf >/dev/null || { echo "lockf not found; cannot serialize installs" >&2; exit 1; }
-	export SPIKE_LOCKED=1
-	lockf -k -t 180 "$logdir/.$label.lock" /bin/bash "$0" "$@" && exit 0
-	rc=$?
-	[ "$rc" = 75 ] && echo "another install of $label is still running (waited 180 s)" >&2
-	exit "$rc"
+	# exec keeps this PID, so the re-run below sees it as its parent. lockf waits (180 s unless
+	# SPIKE_LOCK_WAIT says otherwise) and exits 75 with its own message when another install
+	# still holds the lock.
+	export SPIKE_LOCKED=$$
+	exec lockf -k -t "${SPIKE_LOCK_WAIT:-180}" "$lockfile" /bin/bash "$0" "$@"
 fi
 
 # PID of this label's running job, empty when it is not loaded or not running.
