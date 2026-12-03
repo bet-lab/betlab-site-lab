@@ -19,6 +19,10 @@
 		done: '완료'
 	};
 	const list = $derived([...board.state.requests].reverse());
+	// A request that was just sent is listed at once, under an id the server has not confirmed (and
+	// may change). Until the confirmed state has it, it is shown without its text field and buttons:
+	// an edit typed into it would have no request to be saved to.
+	const confirmed = $derived(new Set(board.base.requests.map((r) => r.id)));
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -87,31 +91,36 @@
 					</span>
 					<time datetime={r.t}>{r.t.slice(5, 16).replace('T', ' ')}</time>
 				</div>
-				<NoteField
-					value={r.text}
-					draftKey="request:{r.id}"
-					label="요청 {r.id} 내용"
-					placeholder="요청 내용"
-					onsave={saveText(r.id)}
-				/>
-				{#if r.reply}
-					<div class="reply">
-						<span class="who">조수의 답</span>
-						<p>{r.reply}</p>
-					</div>
-				{/if}
-				<div class="actions">
-					{#if r.status === 'done'}
-						<button type="button" class="small" onclick={() => board.send({ op: 'request.set', id: r.id, patch: { status: 'open' } })}
-							>다시 열기</button
-						>
+				{#if confirmed.has(r.id)}
+					<NoteField
+						value={r.text}
+						draftKey="request:{r.id}"
+						label="요청 {r.id} 내용"
+						placeholder="요청 내용"
+						onsave={saveText(r.id)}
+					/>
+					{#if r.reply}
+						<div class="reply">
+							<span class="who">조수의 답</span>
+							<p>{r.reply}</p>
+						</div>
 					{/if}
-					<button
-						type="button"
-						class="small"
-						onclick={() => remove(r.id)}>지우기</button
-					>
-				</div>
+					<div class="actions">
+						{#if r.status === 'done'}
+							<button type="button" class="small" onclick={() => board.send({ op: 'request.set', id: r.id, patch: { status: 'open' } })}
+								>다시 열기</button
+							>
+						{/if}
+						<button
+							type="button"
+							class="small"
+							onclick={() => remove(r.id)}>지우기</button
+						>
+					</div>
+				{:else}
+					<p class="pending-text">{r.text}</p>
+					<p class="pending" role="status">보내는 중… 저장되면 고칠 수 있다.</p>
+				{/if}
 			</li>
 		{:else}
 			<li class="none">보낸 요청이 아직 없다.</li>
@@ -281,6 +290,18 @@
 		cursor: pointer;
 	}
 	.none {
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.pending-text {
+		margin: 0;
+		font-size: 14px;
+		line-height: 1.5;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.pending {
+		margin: 0;
 		font-size: 13px;
 		color: var(--muted);
 	}
