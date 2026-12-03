@@ -2,8 +2,14 @@
 // that exist on this machine to media-manifest.json, as the URL paths pages link to. A build in a
 // clean checkout (CI, BUILD_WITHOUT_MEDIA=1) skips a missing file only when it is on this list, so
 // a mistyped or forgotten media path still fails there.
+//
+// CI has no media files, so it cannot tell whether the list is still true: a file deleted here but
+// left on the list would let a broken link through. The list is therefore verified wherever the
+// files are — `pnpm build` runs the check first and fails when the list and the disk differ in
+// either direction (a file not listed, or a listed file that is gone).
 //   node scripts/media-manifest.mjs           write the list
 //   node scripts/media-manifest.mjs --check   exit 1 when the list differs from the files on disk
+//                                             (skipped with BUILD_WITHOUT_MEDIA=1: nothing to compare)
 import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +37,9 @@ for (const dir of readdirSync(staticDir).sort()) {
 files.sort();
 const text = JSON.stringify(files, null, '\t') + '\n';
 
-if (process.argv.includes('--check')) {
+if (process.argv.includes('--check') && process.env.BUILD_WITHOUT_MEDIA === '1') {
+	console.log(`media-manifest.json not verified here: this checkout has no media (BUILD_WITHOUT_MEDIA=1). It lists ${JSON.parse(readFileSync(out, 'utf8')).length} files.`);
+} else if (process.argv.includes('--check')) {
 	const saved = existsSync(out) ? readFileSync(out, 'utf8') : '';
 	if (saved !== text) {
 		const had = new Set(saved ? JSON.parse(saved) : []);

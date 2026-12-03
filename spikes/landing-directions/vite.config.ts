@@ -2,7 +2,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv } from 'vite';
-import mediaFiles from './media-manifest.json';
+import mediaFiles from './media-manifest.json' with { type: 'json' };
 
 // Media files (photos, videos, recordings) are not in the repository: static/*/media/ is ignored.
 // A build in a clean checkout (CI) sets BUILD_WITHOUT_MEDIA=1. It then skips exactly one kind of
@@ -10,6 +10,8 @@ import mediaFiles from './media-manifest.json';
 // existing on the workspace machine (written by scripts/media-manifest.mjs). A media path that is
 // not on the list (mistyped, or added without updating the list), any other status and any other
 // broken link still fail the build. The normal build keeps the strict default.
+// The list can only be verified where the files are: `pnpm build` checks it against the disk first
+// (see the script), so a file deleted here cannot stay on the list unnoticed.
 // (An environment variable, not a Vite mode: SvelteKit resolves this file again for its inner
 // builds with the default mode. loadEnv also reads matching variables of the process.)
 const withoutMedia = loadEnv('production', '.', 'BUILD_').BUILD_WITHOUT_MEDIA === '1';
@@ -32,7 +34,10 @@ export default defineConfig({
 				? {
 						handleHttpError: ({ status, path, referenceType, message }) => {
 							const file = decodeURI(path.split(/[?#]/)[0]);
-							if (status === 404 && referenceType === 'linked' && knownMedia.has(file)) return;
+							if (status === 404 && referenceType === 'linked' && knownMedia.has(file)) {
+								console.warn(`not in this checkout, skipped (listed in media-manifest.json): ${file}`);
+								return;
+							}
 							throw new Error(message);
 						}
 					}
