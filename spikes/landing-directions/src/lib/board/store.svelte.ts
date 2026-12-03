@@ -128,10 +128,11 @@ export class BoardStore {
 				if (this.error) this.error = '';
 			} else {
 				const why = body && typeof body.error === 'string' ? ` (${body.error})` : '';
-				this.error = `저장하지 못해 되돌렸습니다${why}.`;
+				this.error = `저장하지 못했습니다${why}. 누른 것은 되돌렸고, 쓰던 글은 칸에 남아 있습니다.`;
 			}
 		} catch {
-			this.error = '서버에 닿지 않아 저장하지 못했습니다. 되돌렸습니다.';
+			this.error =
+				'서버에 닿지 않아 저장하지 못했습니다. 누른 것은 되돌렸고, 쓰던 글은 칸에 남아 다시 보냅니다.';
 		}
 		this.pending = this.pending.filter((x) => x.key !== p.key);
 		return ok;
