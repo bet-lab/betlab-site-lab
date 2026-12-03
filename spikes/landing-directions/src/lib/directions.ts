@@ -5,6 +5,9 @@
 // and energy systems improved through data science, Bayesian statistics and AI. Round 3 starts
 // from concepts agreed with the owner and designs the whole scroll, not only the first screen.
 export const directions = [
+	// Round 4: the photo-pointillism line (D) extended into whole landings, two agreed stories.
+	{ slug: 's1-reality', round: 4, label: 'S1', name: 'Reality dissolves into the research figure', nameKo: '현실이 점으로 풀려 연구의 그림이 된다', primary: 'Until Labs' },
+	{ slug: 's2-swarm', round: 4, label: 'S2', name: 'One swarm of dots, start to finish', nameKo: '한 장면에서 시작한 점이 끝까지 간다', primary: 'Until Labs' },
 	// Round 3: concept agreed first, whole landing as one scroll experience.
 	{ slug: 'k1-lenses', round: 3, label: 'K1', name: 'One city, four lenses', nameKo: '한 도시, 네 개의 렌즈', primary: 'Gradient Labs' },
 	{ slug: 'k2-scale', round: 3, label: 'K2', name: 'From a room to the city', nameKo: '방에서 도시까지', primary: 'Atlas Motion' },
