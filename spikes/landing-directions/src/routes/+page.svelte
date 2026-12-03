@@ -1,11 +1,19 @@
 <script lang="ts">
 	import { directions } from '#lib/directions.js';
+	import { shortlist, roleTitle, type Role } from '#lib/shortlist.js';
 
 	// List only studies whose route exists, so the index never links to a page that is not built yet.
 	const built = new Set(
 		Object.keys(import.meta.glob('/src/routes/*/+page.svelte')).map((p) => p.split('/')[3])
 	);
 	const available = directions.filter((d) => built.has(d.slug));
+
+	// Shortlist entries joined with their study, in the order landing → research → undecided.
+	const roles: Role[] = ['landing', 'research', 'undecided'];
+	const picks = shortlist.flatMap((s) => {
+		const d = available.find((x) => x.slug === s.slug);
+		return d ? [{ ...s, label: d.label, nameKo: d.nameKo }] : [];
+	});
 
 	const rounds = [
 		{
@@ -45,6 +53,28 @@
 	<p>Throwaway spike. Each page is one design direction, rendered in SvelteKit.</p>
 	<p><a href="./k/"><b>시안 비교</b> — 3차·4차 랜딩의 전체 스크롤 녹화를 한 화면에서(원본과 수정판을 나란히)</a></p>
 	<p><a href="./refs/"><b>효과 참고</b> — 다른 사이트의 스크롤 효과 녹화와 컨셉 후보</a></p>
+
+	<section class="shortlist">
+		<h2>숏리스트 — 어디에 쓸 시안인가</h2>
+		<p class="note">
+			랜딩은 디자인 완성도와 임팩트만 본다. 주제를 깊게 설명하는 그림과 기법은 연구소개 페이지 후보로 모은다.
+		</p>
+		{#each roles as role (role)}
+			{@const items = picks.filter((p) => p.role === role)}
+			{#if items.length > 0}
+				<h3>{roleTitle[role]}</h3>
+				<ul>
+					{#each items as p (p.slug)}
+						<li>
+							<a href="./{p.slug}/"><b>{p.label}</b> {p.nameKo}</a>
+							<small>{p.note}{p.by === 'owner' ? ' (사용자 판정)' : ''}</small>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		{/each}
+	</section>
+
 	{#each rounds.filter((r) => available.some((d) => d.round === r.round)) as r (r.round)}
 		<section>
 			<h2>{r.title}</h2>
@@ -78,6 +108,23 @@
 	.note {
 		margin: 0;
 		color: #666;
+	}
+	.shortlist {
+		margin-top: 32px;
+		padding: 4px 20px 12px;
+		background: #f1f1ee;
+		border: 1px solid #d8d8d3;
+	}
+	.shortlist h2 {
+		margin-top: 16px;
+	}
+	h3 {
+		margin: 20px 0 0;
+		font-size: 15px;
+	}
+	ul {
+		margin: 0;
+		padding-left: 1.1em;
 	}
 	li {
 		margin: 12px 0;
