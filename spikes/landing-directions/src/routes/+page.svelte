@@ -33,7 +33,8 @@
 <main>
 	<h1>betlab landing — first-screen directions</h1>
 	<p>Throwaway spike. Each page is one design direction, rendered in SvelteKit.</p>
-	<p><a href="./refs/"><b>효과 참고</b> — 다른 사이트의 스크롤 효과 녹화와 다음 라운드 컨셉 후보</a></p>
+	<p><a href="./k/"><b>컨셉 넷 비교</b> — 3차 랜딩 넷의 전체 스크롤 녹화를 한 화면에서</a></p>
+	<p><a href="./refs/"><b>효과 참고</b> — 다른 사이트의 스크롤 효과 녹화와 컨셉 후보</a></p>
 	{#each rounds.filter((r) => available.some((d) => d.round === r.round)) as r (r.round)}
 		<section>
 			<h2>{r.title}</h2>
