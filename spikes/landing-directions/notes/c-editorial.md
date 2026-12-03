@@ -119,6 +119,6 @@ Token commitments (실제 값):
 ## 사용자가 볼 곳
 
 - 개발 서버: `http://127.0.0.1:18393/c-editorial/` (범주 줄 다른 후보: `?caption=b`)
-- 캡처: `/Users/wonjun/scratch/betlab-site-design-2026-12-03/captures/c-editorial/`
+- 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/c-editorial/`
   (1440·390 × 기본·스크롤 0.6·reduced)
-- 작업 캡처(반복 과정·진입 타임라인·메뉴 열림·포커스): `/Users/wonjun/scratch/betlab-site-design-2026-12-03/work-c/`
+- 작업 캡처(반복 과정·진입 타임라인·메뉴 열림·포커스): `~/scratch/betlab-site-design-2026-12-03/work-c/`

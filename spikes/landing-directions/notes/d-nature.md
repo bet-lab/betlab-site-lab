@@ -105,5 +105,5 @@ Tokens: cream #f5f1e8 · ink #141412 · rule #bdb9b0 · ochre #a8662b · glass r
 ## 볼 곳
 
 - 페이지: `pnpm dev --host 127.0.0.1 --port 18394 --strictPort` 후 http://127.0.0.1:18394/d-nature/
-- 캡처: `/Users/wonjun/scratch/betlab-site-design-2026-12-03/captures/d-nature/`
+- 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/d-nature/`
 - 코드: `src/routes/d-nature/+page.svelte`, `src/lib/d-nature/`(scene.ts, shaders.ts, framing.ts, GroundStage.svelte, GlassNav.svelte)

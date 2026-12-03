@@ -208,6 +208,6 @@ reduced motion / WebGL2 없음: 고정과 풀림 연출이 없다. 구역마다 
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18396 --strictPort` → http://127.0.0.1:18396/s2-swarm/
-- 캡처·녹화: `/Users/wonjun/scratch/betlab-site-design-2026-12-03/captures/s2-swarm/`
+- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures/s2-swarm/`
 - 코드: `src/routes/s2-swarm/+page.svelte`, `src/lib/s2-swarm/`(stage.ts 흐름·스크롤, swarm.ts 무리·전환, formations.ts 그림, photo.ts 사진 표본,
   engine.ts WebGL2, draw2d.ts 정지 그림, VectorLayer.svelte 벡터 선, GlassNav.svelte)

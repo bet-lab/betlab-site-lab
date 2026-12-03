@@ -141,7 +141,7 @@ reduced motion: 고정 무대 없음. 시트 전체 그림 한 장 → 각 장 �
 - svelte-autofixer: 11개 파일 모두 issues 없음(제안만: bind:this→attachment, $effect 안 함수 호출 — 그대로 둠).
 - `pnpm check`: 0 errors 0 warnings. `pnpm build`: 성공 — 단, 이 워크트리에는 다른 시안의 git 무시 미디어(refs·b·b2·d·d2
   `static/*/media`)가 없어 prerender가 404로 실패한다. t3 워크트리에서 그 폴더들을 임시로 복사해 빌드하고 바로 지웠다
-  (`/Users/wonjun/scratch/betlab-site-design-2026-12-03/k4work/build-check.sh`). K4 자체의 404는 없다.
+  (`~/scratch/betlab-site-design-2026-12-03/k4work/build-check.sh`). K4 자체의 404는 없다.
 - 헤드리스 Chrome(DPR 2) 휠 스크롤 중 rAF 간격: 1440×900 p95 16.8ms, 390×844 p95 16.7ms(개발 서버). 콘솔 오류 없음.
 - 키보드: PageDown/Space 18–19번에 끝까지 도달. 휴대폰 메뉴 열림·Escape로 닫힘 확인.
 - 대비: 본문 크림 8.9:1, 보조 글 6.6:1, 주황 라벨 4.9:1(초록 바탕 기준).

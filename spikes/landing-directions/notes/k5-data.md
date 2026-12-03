@@ -144,4 +144,4 @@ reduced motion / WebGL 없음: 고정·카메라 없이 각 단계가 '정지 �
 ## 사용자가 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18398 --strictPort` → http://127.0.0.1:18398/k5-data/
-- 캡처·녹화: `/Users/wonjun/scratch/betlab-site-design-2026-12-03/captures/k5-data/`
+- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures/k5-data/`

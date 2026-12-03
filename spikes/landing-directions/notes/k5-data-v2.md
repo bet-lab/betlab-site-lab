@@ -147,7 +147,7 @@ reduced motion / WebGL 없음: 고정·카메라 없이 각 단계가 '정지 �
 ## 사용자가 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18398 --strictPort` → http://127.0.0.1:18398/k5-data/
-- 캡처·녹화: `/Users/wonjun/scratch/betlab-site-design-2026-12-03/captures/k5-data/`
+- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures/k5-data/`
 
 ## 2차 다듬기 — '과시'에서 '세련'으로 (사용자 판정: "k5 는 멋진데, 좀 더 세련되게 다듬어볼 필요가 있는듯. 폰트가 너무 플래시함.")
 

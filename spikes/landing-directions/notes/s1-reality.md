@@ -114,6 +114,6 @@ Token commitments:
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18395 --strictPort` → http://127.0.0.1:18395/s1-reality/
-- 캡처·녹화: `/Users/wonjun/scratch/betlab-site-design-2026-12-03/captures/s1-reality/`
+- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures/s1-reality/`
 - 코드: `src/routes/s1-reality/+page.svelte`, `src/lib/s1-reality/`(stage.ts·shaders.ts·DotScene — 점 무대, figures/*.ts — 그림 정의,
   TopicScene·ResearchIntro·Work·DotCard·Papers·Closing·TopicGlyph·GlassNav)
