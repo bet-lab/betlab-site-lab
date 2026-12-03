@@ -2,6 +2,7 @@
 	// Requests to the assistant: the basket of elements/studies gathered with "요청에 담기", a text
 	// box, and the list of sent requests with their status and the assistant's reply.
 	import NoteField from './NoteField.svelte';
+	import { dropDraft } from './drafts.svelte.js';
 	import { handleForId } from './studies.js';
 	import type { BoardStore } from './store.svelte.js';
 	import type { BoardRequest } from './types.js';
@@ -31,6 +32,15 @@
 		}
 	}
 	const isElement = (id: string) => id.includes(':');
+	// Bound to one request id, so a save that runs later still goes to the request it was typed for.
+	const saveText = (rid: string) => (t: string) =>
+		board.send({ op: 'request.set', id: rid, patch: { text: t } });
+	function remove(rid: string) {
+		if (!confirm('이 요청을 지울까요?')) return;
+		// Its unsaved text has nowhere to go once the request is gone.
+		dropDraft(`request:${rid}`);
+		void board.send({ op: 'request.remove', id: rid });
+	}
 </script>
 
 <section class="requests" aria-labelledby="req-h">
@@ -75,9 +85,10 @@
 				</div>
 				<NoteField
 					value={r.text}
+					draftKey="request:{r.id}"
 					label="요청 {r.id} 내용"
 					placeholder="요청 내용"
-					onsave={(t) => board.send({ op: 'request.set', id: r.id, patch: { text: t } })}
+					onsave={saveText(r.id)}
 				/>
 				{#if r.reply}
 					<div class="reply">
@@ -94,9 +105,7 @@
 					<button
 						type="button"
 						class="small"
-						onclick={() => {
-							if (confirm('이 요청을 지울까요?')) void board.send({ op: 'request.remove', id: r.id });
-						}}>지우기</button
+						onclick={() => remove(r.id)}>지우기</button
 					>
 				</div>
 			</li>

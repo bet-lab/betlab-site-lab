@@ -26,6 +26,10 @@
 			.sort(([a], [b]) => Number(a.slice(4)) - Number(b.slice(4)))
 	);
 
+	// Bound to one statement id, so a save that runs later still goes to the statement it was typed for.
+	const saveText = (tid: string) => (text: string) =>
+		board.send({ op: 'taste', id: tid, patch: { text } });
+
 	let added = $state('');
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
@@ -99,9 +103,10 @@
 					{#if v.verdict === 'edit'}
 						<NoteField
 							value={v.text ?? ''}
+							draftKey="taste:{s.id}"
 							label="{s.id} 고쳐 쓴 문장"
 							placeholder="고쳐 쓴 문장"
-							onsave={(text) => board.send({ op: 'taste', id: s.id, patch: { text } })}
+							onsave={saveText(s.id)}
 						/>
 					{/if}
 				</li>
@@ -116,9 +121,10 @@
 				<li class="st">
 					<NoteField
 						value={v.text ?? ''}
+						draftKey="taste:{id}"
 						label="{id} 문장"
 						placeholder="문장"
-						onsave={(text) => board.send({ op: 'taste', id, patch: { text } })}
+						onsave={saveText(id)}
 					/>
 				</li>
 			{/each}

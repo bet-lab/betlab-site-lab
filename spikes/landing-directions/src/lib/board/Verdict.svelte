@@ -18,6 +18,12 @@
 		const next = like === v ? 0 : v;
 		void board.send({ op: 'item', id, patch: { like: next, reasons: [] } });
 	}
+	// Bound to the id it was made for: the viewer reuses this component for the next element, and
+	// a note typed for one element must never be saved to another.
+	const saveNote = $derived.by(() => {
+		const target = id;
+		return (note: string) => board.send({ op: 'item', id: target, patch: { note } });
+	});
 	function toggleReason(r: string) {
 		const next = reasons.includes(r) ? reasons.filter((x) => x !== r) : [...reasons, r];
 		void board.send({ op: 'item', id, patch: { reasons: next } });
@@ -57,8 +63,9 @@
 	{/if}
 	<NoteField
 		value={item.note ?? ''}
+		draftKey="item:{id}"
 		label="{name} 메모"
-		onsave={(note) => board.send({ op: 'item', id, patch: { note } })}
+		onsave={saveNote}
 	/>
 </div>
 

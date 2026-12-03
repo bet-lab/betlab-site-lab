@@ -1,69 +1,30 @@
 <script lang="ts">
-	// A note that reads as one line and grows while it is being written. It saves 0.6 s after
-	// typing stops (and on leaving the field). It keeps a draft of its own from the first keystroke
-	// until a save of that text has succeeded, so
-	//   - a refresh from the server never overwrites what is being typed,
-	//   - a save that fails leaves the text in the field (and is tried again), and
-	//   - a field that was merely focused never writes its stale text over a newer saved note.
-	import { onDestroy } from 'svelte';
+	// A text field that reads as one line and grows while it is being written. It is a view of
+	// the draft kept for `draftKey` in drafts.svelte.ts: typing is saved 0.6 s after it stops and
+	// on leaving the field, a failed save keeps the text and is tried again, and a field that was
+	// only focused writes nothing. The draft belongs to the key, not to this field, so the field
+	// may leave the screen or switch to another key without losing or misplacing text.
+	import { draftText, flushDraft, typeDraft, type Saver } from './drafts.svelte.js';
 
 	type Props = {
 		value: string;
+		/** What the text belongs to, e.g. "item:f1-flow:3". Fields with the same key share a draft. */
+		draftKey: string;
 		label: string;
 		placeholder?: string;
 		maxlength?: number;
-		/** Resolves to false when the save failed; anything else counts as saved. */
-		onsave: (text: string) => Promise<boolean> | boolean | void;
+		/** Must be bound to the target of `draftKey`; it can run after this field shows another key. */
+		onsave: Saver;
 	};
-	let { value, label, placeholder = '메모', maxlength = 4000, onsave }: Props = $props();
-
-	const RETRY_MS = 5000;
+	let { value, draftKey, label, placeholder = '메모', maxlength = 4000, onsave }: Props = $props();
 
 	let focused = $state(false);
-	let typed = $state('');
-	// Typed since the last save was sent (or since the last save failed).
-	let dirty = $state(false);
-	// A save of the current text is in flight or has failed: keep showing the draft.
-	let unconfirmed = $state(false);
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	// The field shows the saved value unless it holds text that is not safely saved yet.
-	const draft = $derived(dirty || unconfirmed ? typed : value);
+	// The saved value shows unless this key holds text that is not safely saved yet.
+	const draft = $derived(draftText(draftKey) ?? value);
 
-	async function flush() {
-		clearTimeout(timer);
-		timer = undefined;
-		if (!dirty) return;
-		const text = typed;
-		dirty = false;
-		if (text === value && !unconfirmed) return;
-		unconfirmed = true;
-		let ok = false;
-		try {
-			ok = (await onsave(text)) !== false;
-		} catch {
-			ok = false;
-		}
-		// Typed again while this save was in flight: the newer text has its own save coming.
-		if (typed !== text || dirty) return;
-		if (ok) {
-			unconfirmed = false;
-		} else {
-			// Keep the draft on screen and try again; leaving the field or typing also retries.
-			dirty = true;
-			timer = setTimeout(flush, RETRY_MS);
-		}
-	}
 	function oninput(e: Event) {
-		typed = (e.currentTarget as HTMLTextAreaElement).value;
-		dirty = true;
-		clearTimeout(timer);
-		timer = setTimeout(flush, 600);
+		typeDraft(draftKey, (e.currentTarget as HTMLTextAreaElement).value, value, onsave);
 	}
-	// A card can leave the page (a filter change) with typing not sent yet: send it on the way out.
-	onDestroy(() => {
-		clearTimeout(timer);
-		if (dirty && typed !== value) void onsave(typed);
-	});
 </script>
 
 <textarea
@@ -77,7 +38,7 @@
 	{oninput}
 	onfocus={() => (focused = true)}
 	onblur={() => {
-		void flush();
+		void flushDraft(draftKey);
 		focused = false;
 	}}
 ></textarea>
