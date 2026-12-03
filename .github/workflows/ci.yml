@@ -1,0 +1,42 @@
+# Checks the design studies on every change: types and Svelte diagnostics, then a full static build.
+# Media files (photos, videos, recordings) are not in the repository, so the build runs without them
+# (BUILD_WITHOUT_MEDIA, see spikes/landing-directions/vite.config.ts).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Only superseded runs of the same pull request are cancelled; runs on main never cancel each other.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('{0}-pr-{1}', github.workflow, github.event.pull_request.number) || format('{0}-run-{1}', github.workflow, github.run_id) }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: spikes/landing-directions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: spikes/landing-directions/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      # Media files are not in the repository; links to them are skipped, every other broken link fails.
+      - run: pnpm build
+        env:
+          BUILD_WITHOUT_MEDIA: '1'
