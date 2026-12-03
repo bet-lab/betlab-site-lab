@@ -202,7 +202,7 @@
 	function band(s: Seg) {
 		stop();
 		if (!live) return onlive(true);
-		moveTo(s.point ? s.start : s.el.at, false);
+		moveTo(s.at, false);
 		currentId = s.el.id;
 		oncurrent(s.el.id);
 	}

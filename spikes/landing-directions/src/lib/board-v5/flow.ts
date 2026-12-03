@@ -7,8 +7,10 @@ export type Seg = {
 	el: BoardEl;
 	start: number;
 	end: number;
-	/** A single moment (no span, or the phone position): drawn as a tick. */
+	/** A single moment (an element without a span): drawn as a tick. */
 	point: boolean;
+	/** The moment the element shows best, on this layout. */
+	at: number;
 	lane: number;
 };
 
@@ -19,9 +21,15 @@ export const elementsOf = (slug: string) => byStudy.get(slug) ?? [];
 /** Segments of a study's elements; overlapping spans go to further lanes (first free lane). */
 export function segmentsOf(slug: string, phone: boolean): Seg[] {
 	const segs: Seg[] = elementsOf(slug).map((el) => {
-		if (phone && el.phoneAt != null) return { el, start: el.phoneAt, end: el.phoneAt, point: true, lane: 0 };
-		if (el.span) return { el, start: el.span[0], end: el.span[1], point: false, lane: 0 };
-		return { el, start: el.at, end: el.at, point: true, lane: 0 };
+		// On a phone-width page an element may sit elsewhere (`phoneAt`): its span moves with it, so
+		// the element keeps its band and its number instead of shrinking to a tick.
+		const at = phone && el.phoneAt != null ? el.phoneAt : el.at;
+		const shift = at - el.at;
+		if (el.span) {
+			const start = Math.max(0, el.span[0] + shift);
+			return { el, start, end: Math.max(start, el.span[1] + shift), point: false, at, lane: 0 };
+		}
+		return { el, start: at, end: at, point: true, at, lane: 0 };
 	});
 	const ends: number[] = [];
 	for (const s of [...segs].filter((x) => !x.point).sort((a, b) => a.start - b.start || b.end - a.end)) {
@@ -45,8 +53,7 @@ export function currentAt(segs: Seg[], pos: number): BoardEl | undefined {
 	let best: Seg | undefined;
 	let d = Infinity;
 	for (const s of segs) {
-		const at = s.point ? s.start : s.el.at;
-		const dd = Math.abs(at - pos);
+		const dd = Math.abs(s.at - pos);
 		if (dd < d) {
 			d = dd;
 			best = s;
