@@ -78,10 +78,13 @@
 <style>
 	.row {
 		display: grid;
-		grid-template-columns: 280px minmax(0, 1fr) 300px;
+		/* The element strip gets a full-width row of its own: beside the recording it was left with
+		   room for a single thumbnail whenever the requests panel was open. */
+		grid-template-columns: 280px minmax(0, 1fr);
 		grid-template-areas:
-			'head head head'
-			'media strip verdict';
+			'head head'
+			'media verdict'
+			'strip strip';
 		gap: 10px 16px;
 		padding: 14px;
 		background: var(--surface);
@@ -244,10 +247,6 @@
 	@media (max-width: 1100px) {
 		.row {
 			grid-template-columns: 220px minmax(0, 1fr);
-			grid-template-areas:
-				'head head'
-				'media verdict'
-				'strip strip';
 		}
 	}
 	@media (max-width: 640px) {

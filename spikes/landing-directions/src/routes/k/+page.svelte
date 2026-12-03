@@ -327,7 +327,7 @@
 	{/each}
 
 	<footer>
-		<a href="../refs/">효과 참고 갤러리</a> · <a href="../">시안 전체 목록</a>
+		<a href="../refs/">효과 참고 갤러리</a> · <a href="../">보드</a> · <a href="../list/">시안 전체 목록</a>
 	</footer>
 </main>
 
