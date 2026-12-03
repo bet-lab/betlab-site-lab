@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The selected element (larger thumbnail, what it is, verdict, note, basket) or, with several
 	// selected, bulk sorting, rating and adding to the request basket.
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import Verdict from '../board/Verdict.svelte';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studyBySlug, thumbOf, type BoardEl } from '../board/studies.js';
@@ -20,8 +20,10 @@
 		bulkBucket: (b: (typeof bucketKeys)[number]) => void;
 		bulkLike: (v: -1 | 0 | 1) => void;
 		bulkBasket: () => void;
+		/** Extra lines under the tags of a single element (board v3: style and theme chips). */
+		meta?: Snippet<[BoardEl]>;
 	};
-	let { board, els, onopen, onclose, onpick, onhelp, bulkBucket, bulkLike, bulkBasket }: Props =
+	let { board, els, onopen, onclose, onpick, onhelp, bulkBucket, bulkLike, bulkBasket, meta }: Props =
 		$props();
 
 	let mounted = $state(false);
@@ -59,6 +61,7 @@
 			{#each el.device as d (d)}<li>{deviceKo[d]}</li>{/each}
 			<li>{topicKo[el.topic]}</li>
 		</ul>
+		{@render meta?.(el)}
 		<Verdict {board} id={el.id} name={el.handle} hints />
 		<div class="row2">
 			<button
