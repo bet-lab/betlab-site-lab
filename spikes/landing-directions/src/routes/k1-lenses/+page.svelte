@@ -25,7 +25,7 @@
 				const r = el.getBoundingClientRect();
 				return r.top <= y && r.bottom > y;
 			};
-			dark = hit('publications') || hit('site-footer');
+			dark = hit('k1-floor') || hit('publications') || hit('site-footer');
 		};
 		const onScroll = () => {
 			if (!raf) raf = requestAnimationFrame(check);
@@ -77,7 +77,6 @@
 		--focus: #2f54e0;
 		--ex-hi: #3c1a6e;
 		--ex-lo: #9ed9cf;
-		--learn-c: #0b8f7e;
 		--sans: 'Instrument Sans Variable', 'Instrument Sans', system-ui, sans-serif;
 		--serif: 'Newsreader Variable', 'Newsreader', Georgia, serif;
 		--mono: 'Spline Sans Mono Variable', 'Spline Sans Mono', ui-monospace, monospace;

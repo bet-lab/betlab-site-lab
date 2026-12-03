@@ -14,7 +14,6 @@
 		T_MAX,
 		palette,
 		stills,
-		exergySteps,
 		type Weights
 	} from './lenses.js';
 	import { placeLabels, softwarePins, parcels, learnTargets, learnSource } from './city-data.js';
@@ -83,13 +82,9 @@
 		const isPhone = () => innerWidth < 900;
 		const layout = () => {
 			const a = innerWidth / innerHeight;
-			if (isPhone()) {
-				const fit = Math.max(0.4, Math.min(1, a / 1.0));
-				return { ox: 0, oy: -0.4, ox0: 0, oy0: -0.3, fit, fit0: Math.max(0.5, Math.min(1, a / 0.9)) };
-			}
-			// Short desktop windows: shrink the model so the opening index never sits on it.
-			const fit = Math.max(0.5, Math.min(1, a / 1.5)) * Math.min(1, innerHeight / 900);
-			return { ox: -0.34, oy: -0.02, ox0: -0.2, oy0: -0.17, fit, fit0: fit * 0.98 };
+			return isPhone()
+				? { ox: 0, oy: -0.4, ox0: 0, oy0: -0.42, fit: Math.max(0.4, Math.min(1, a / 1.0)) }
+				: { ox: -0.34, oy: -0.02, ox0: -0.2, oy0: -0.17, fit: Math.max(0.55, Math.min(1, a / 1.5)) };
 		};
 
 		const readScroll = () => {
@@ -128,11 +123,11 @@
 			if (legendEl) legendEl.style.opacity = w.ex.toFixed(3);
 			softwarePins.forEach((p, i) => {
 				const f = Math.max(0, Math.min(1, (w.pPlan - 0.12 - i * 0.07) / 0.15));
-				place(pinEls[i], c.project(p.at, w.plan), w.plan * f * (1 - w.recede), 0);
+				place(pinEls[i], c.project(p.at, w.plan), w.plan * f, 0);
 			});
 			parcelAnchors.forEach((a, i) => {
 				const f = Math.max(0, Math.min(1, (w.pPlan - 0.05 - i * 0.06) / 0.15));
-				place(parcelEls[i], c.project(a, w.plan), w.plan * f * (1 - w.recede));
+				place(parcelEls[i], c.project(a, w.plan), w.plan * f);
 			});
 			const on = w.plan > 0.6;
 			if (on !== planOn) planOn = on;
@@ -182,7 +177,7 @@
 					const w = phone ? 780 : 1200;
 					const h = phone ? 640 : 760;
 					const out: Record<string, string> = {};
-					for (const s of stills) out[s.key] = c.snapshot(s.t, w, h, { ox: 0, oy: -0.02, ox0: 0, oy0: 0, fit: 1, fit0: 1 });
+					for (const s of stills) out[s.key] = c.snapshot(s.t, w, h, { ox: 0, oy: -0.02, ox0: 0, oy0: 0, fit: 1 });
 					c.dispose();
 					still = out;
 					ready = true;
@@ -239,7 +234,7 @@
 			<canvas bind:this={canvas} aria-hidden="true"></canvas>
 			<div class="overlay" aria-hidden="true">
 				{#each placeLabels as l, i (l.text)}
-					<span class="tag" bind:this={labelEls[i]}>{l.text}</span>
+					<span class="tag" bind:this={labelEls[i]}><i></i>{l.text}</span>
 				{/each}
 				{#each netAnchors as l, i (l.text)}
 					<span class="tag lens-tag" bind:this={netEls[i]} style:--c={l.color}><i></i>{l.text}</span>
@@ -248,9 +243,8 @@
 				<span class="tag lens-tag" bind:this={sourceEl} style:--c={palette.learn}><i></i>learned here</span>
 				{#each learnTargets as b, i (b.id)}
 					<span class="fcard" bind:this={cardEls[i]}>
-						<span class="fhead"><b>{targetNames[i]}</b><small>model from the school</small></span>
+						<span class="fhead"><b>{targetNames[i]}</b><em>transferred forecast</em></span>
 						<Forecast seed={i * 1.7 + 0.4} color={palette.learn} />
-						<span class="fkey"><span><i class="k-obs"></i>observed</span><span><i class="k-fc"></i>forecast</span><span><i class="k-band"></i>band</span></span>
 					</span>
 				{/each}
 				{#each parcels as p, i (p.id)}
@@ -266,10 +260,9 @@
 				{/each}
 			</div>
 			<div class="legend" bind:this={legendEl} aria-hidden="true">
-				<span class="lg-title">Quality of energy <span>illustrative</span></span>
-				<span class="steps">{#each exergySteps as c (c)}<i style:background={c}></i>{/each}</span>
-				<span class="ends"><em>high</em><em>low</em></span>
-				<span class="note">Measured from the plant room along the pipes. Rooftop power stays high-grade.</span>
+				<span class="bar"></span>
+				<span class="ends"><em>high quality</em><em>low quality</em></span>
+				<span class="note">Pipes start at the plant room. Rooftop power stays high-grade.</span>
 			</div>
 			<nav class="rail" class:on={railOn} aria-label="Lenses">
 				{#each lenses as l, i (l.id)}
@@ -289,9 +282,10 @@
 					</div>
 				{/each}
 			</div>
+			<div class="floor" id="k1-floor" aria-hidden="true" style:transform="scaleY({floor})"></div>
 			{#if !ready}<div class="loading" aria-hidden="true"></div>{/if}
 		{/if}
-		<p class="illus" style:opacity={static_ ? 1 : Math.max(0, 1 - floor * 2)}>Illustrative city · not a real place, not lab data</p>
+		<p class="illus" style:opacity={static_ ? 1 : 1 - floor}>Illustrative city · not a real place, not lab data</p>
 	</div>
 
 	<div class="flow">
@@ -342,7 +336,7 @@
 					{#if still.plan}<img src={still.plan} alt="The city pressed flat into a plan with hatched parcels and pins." />{/if}
 				</div>
 			{/if}
-			<div class="cap plan-cap" id="software" style:opacity={static_ ? 1 : Math.max(0, 1 - floor * 2)}>
+			<div class="cap plan-cap" id="software" style:opacity={static_ ? 1 : 1 - floor}>
 				<p class="kicker"><span class="n">05</span><em>projects and software</em></p>
 				<h2>Everything we build lands on the same city.</h2>
 				<div class="plan-cols">
@@ -596,87 +590,50 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		margin: -40px 0 0 -6px;
-		padding: 3px 7px 4px;
+		margin: -34px 0 0 -10px;
+		padding: 4px 8px 5px;
 		background: #fbfcfa;
 		border: 1px solid var(--ink);
-		font: italic 400 14px/1.05 var(--serif);
-		letter-spacing: 0.005em;
+		border-radius: 2px;
+		font: italic 400 15px/1 var(--serif);
 		color: var(--ink);
 		white-space: nowrap;
 	}
 	.tag::after {
 		content: '';
 		position: absolute;
-		left: 6px;
+		left: 9px;
 		top: 100%;
 		width: 1px;
-		height: 16px;
-		background: var(--ink);
-	}
-	.tag::before {
-		content: '';
-		position: absolute;
-		left: 4px;
-		top: calc(100% + 15px);
-		width: 5px;
-		height: 5px;
+		height: 10px;
 		background: var(--ink);
 	}
 	.tag i {
-		width: 7px;
-		height: 7px;
+		width: 6px;
+		height: 6px;
+		background: var(--ink);
 	}
 	.lens-tag i {
 		background: var(--c);
 	}
 	.fcard {
 		display: grid;
-		gap: 7px;
-		margin: -132px 0 0 -82px;
-		padding: 10px 12px 9px;
+		gap: 6px;
+		margin: -118px 0 0 -72px;
+		padding: 10px 12px 8px;
 		background: #fbfcfa;
 		border: 1px solid var(--ink);
 		color: var(--ink);
 	}
 	.fhead {
 		display: flex;
-		align-items: baseline;
 		justify-content: space-between;
-		gap: 12px;
-		padding-bottom: 6px;
-		border-bottom: 1px solid var(--line);
-		font: 500 12px/1 var(--sans);
-		letter-spacing: -0.005em;
-	}
-	.fhead small {
-		font: 400 9.5px/1 var(--mono);
-		color: var(--muted);
-	}
-	.fkey {
-		display: flex;
 		gap: 10px;
-		font: 400 9.5px/1 var(--mono);
+		font: 500 12px/1 var(--sans);
+	}
+	.fhead em {
+		font: italic 400 12px/1 var(--serif);
 		color: var(--muted);
-	}
-	.fkey span {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-	}
-	.fkey i {
-		display: inline-block;
-		width: 12px;
-		height: 0;
-		border-top: 1.2px solid var(--ink);
-	}
-	.fkey .k-fc {
-		border-top: 1.4px dashed var(--learn-c);
-	}
-	.fkey .k-band {
-		height: 6px;
-		border: 0;
-		background: color-mix(in srgb, var(--learn-c) 24%, transparent);
 	}
 	.parcel-tag {
 		margin: -30px 0 0 0;
@@ -751,34 +708,14 @@
 		gap: 6px;
 		pointer-events: none;
 	}
-	.legend {
-		padding: 12px 14px 12px;
-		background: color-mix(in srgb, var(--paper) 90%, transparent);
-		border: 1px solid var(--line);
-	}
-	.lg-title {
-		display: flex;
-		justify-content: space-between;
-		font: 500 12px/1 var(--sans);
-		color: var(--ink);
-	}
-	.lg-title span {
-		font: 400 10px/1 var(--mono);
-		color: var(--muted);
-	}
-	.steps {
-		display: grid;
-		grid-template-columns: repeat(6, 1fr);
-		gap: 2px;
-		margin-top: 4px;
-	}
-	.steps i {
-		height: 9px;
+	.legend .bar {
+		height: 10px;
+		background: linear-gradient(90deg, var(--ex-hi), var(--ex-lo));
 	}
 	.legend .ends {
 		display: flex;
 		justify-content: space-between;
-		font: italic 400 14px/1 var(--serif);
+		font: italic 400 15px/1 var(--serif);
 		color: var(--ink);
 	}
 	.legend .note {
@@ -852,6 +789,13 @@
 		color: var(--muted);
 	}
 
+	.floor {
+		position: absolute;
+		inset: 0;
+		background: var(--ink);
+		transform-origin: 50% 100%;
+		pointer-events: none;
+	}
 	.msheet {
 		display: none;
 		position: absolute;
@@ -898,7 +842,7 @@
 		margin-left: auto;
 	}
 
-	/* The papers chapter rises over the receding city instead of waiting for the stage to release. */
+	/* The papers chapter rises with the ink floor instead of waiting for the stage to release. */
 	.stage:not(.static) + :global(.papers) {
 		margin-top: -50svh;
 		z-index: 2;

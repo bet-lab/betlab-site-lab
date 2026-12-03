@@ -42,28 +42,9 @@
 		];
 	}
 
-	// The hospital's taller cross arm intersects its main block; painter's order cannot sort intersecting boxes,
-	// so the arm is cut into a back part, the part that rises above the main block, and a front part.
-	type Part = Building & { y0?: number; key?: number };
-	const main = buildings[12];
-	const arm = buildings[13];
-	const parts: Part[] = buildings.flatMap((b): Part[] => {
-		if (b !== arm) return [b];
-		const az0 = arm.z - arm.d / 2;
-		const az1 = arm.z + arm.d / 2;
-		const mz0 = main.z - main.d / 2;
-		const mz1 = main.z + main.d / 2;
-		return [
-			{ ...arm, z: (az0 + mz0) / 2, d: mz0 - az0 },
-			{ ...arm, z: main.z, d: main.d, y0: main.h, key: main.x + main.z + 0.01 },
-			{ ...arm, z: (mz1 + az1) / 2, d: az1 - mz1 }
-		];
-	});
-	const floors = new Set(['office', 'apartment', 'hospital', 'school']);
-
 	const solids = $derived.by(() => {
-		const items: { key: number; polys: Poly[]; lines?: string; circle?: { cx: number; cy: number; r: number; fill: string } }[] = [];
-		for (const b of parts) {
+		const items: { key: number; polys: Poly[]; circle?: { cx: number; cy: number; r: number; fill: string } }[] = [];
+		for (const b of buildings) {
 			const x0 = b.x - b.w / 2;
 			const x1 = b.x + b.w / 2;
 			const z0 = b.z - b.d / 2;
@@ -83,14 +64,7 @@
 				items.push({ key: b.x + b.z, polys });
 				continue;
 			}
-			polys.push(...boxPolys(x0, x1, z0, z1, b.y0 ?? 0, b.h, fill[b.kind]));
-			let lines = '';
-			if (floors.has(b.kind) && b.y0 === undefined) {
-				for (let y = 0.9; y < b.h - 0.3; y += b.kind === 'office' ? 1.0 : 0.95) {
-					lines += 'M' + pts([[x0 + 0.15, y, z1], [x1 - 0.15, y, z1]]).replace(' ', ' L');
-					lines += 'M' + pts([[x1, y, z0 + 0.15], [x1, y, z1 - 0.15]]).replace(' ', ' L');
-				}
-			}
+			polys.push(...boxPolys(x0, x1, z0, z1, 0, b.h, fill[b.kind]));
 			if (b.kind === 'house') {
 				const zc = b.z;
 				const y = b.h;
@@ -101,7 +75,7 @@
 			if (b.pv) {
 				polys.push({ d: pts([[x0 + 0.4, b.h + 0.02, z0 + 0.4], [x1 - 0.4, b.h + 0.02, z0 + 0.4], [x1 - 0.4, b.h + 0.02, z1 - 0.4], [x0 + 0.4, b.h + 0.02, z1 - 0.4]]), fill: '#2c3b5e' });
 			}
-			items.push({ key: b.key ?? b.x + b.z, polys, lines });
+			items.push({ key: b.x + b.z, polys });
 		}
 		for (const [x, z, r] of trees) {
 			const [cx, cy] = px(x, 0.45 + r, z);
@@ -112,16 +86,8 @@
 
 	const P = PLINTH;
 	const plinthTop = pts([[-P, 0, -P], [P, 0, -P], [P, 0, P], [-P, 0, P]]);
-	const layers: [number, number, string][] = [
-		[0, -0.35, '#5e5c55'],
-		[-0.35, -0.95, '#7d786c'],
-		[-0.95, -1.45, '#959083'],
-		[-1.45, -2.4, '#59616a']
-	];
-	const section = layers.flatMap(([a, b, c]) => [
-		{ d: pts([[-P, a, P], [P, a, P], [P, b, P], [-P, b, P]]), fill: shadeHex(c.replace('#', '#'), 1) },
-		{ d: pts([[P, a, -P], [P, a, P], [P, b, P], [P, b, -P]]), fill: shadeHex(c, 0.82) }
-	]);
+	const plinthLeft = pts([[-P, 0, P], [P, 0, P], [P, -1.1, P], [-P, -1.1, P]]);
+	const plinthRight = pts([[P, 0, -P], [P, 0, P], [P, -1.1, P], [P, -1.1, -P]]);
 	const roadPolys = roads.map((r) => {
 		const [x0, z0] = r.from;
 		const [x1, z1] = r.to;
@@ -155,9 +121,8 @@
 			<path class="ring" d={a.d} stroke={a.c} />
 		{/each}
 	{/if}
-	{#each section as s, i (i)}
-		<polygon points={s.d} fill={s.fill} stroke="#101417" stroke-width="0.4" />
-	{/each}
+	<polygon points={plinthLeft} fill="#3b444a" stroke="#101417" stroke-width="0.6" />
+	<polygon points={plinthRight} fill="#2a3136" stroke="#101417" stroke-width="0.6" />
 	<polygon points={plinthTop} fill="#dce2da" stroke="#101417" stroke-width="0.6" />
 	{#each roadPolys as r, i (i)}
 		<polygon points={r} fill="#c9d1ca" />
@@ -171,9 +136,6 @@
 		{#each s.polys as p, j (j)}
 			<path d={p.d.startsWith('M') ? p.d : `M${p.d}Z`} fill={p.fill} stroke={p.stroke ? '#101417' : 'none'} stroke-width="0.6" stroke-linejoin="round" />
 		{/each}
-		{#if s.lines}
-			<path d={s.lines} fill="none" stroke="#101417" stroke-opacity="0.35" stroke-width="0.5" />
-		{/if}
 		{#if s.circle}
 			<circle cx={s.circle.cx} cy={s.circle.cy} r={s.circle.r} fill={s.circle.fill} stroke="#101417" stroke-width="0.6" />
 		{/if}
