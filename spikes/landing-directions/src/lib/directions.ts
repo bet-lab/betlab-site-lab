@@ -7,9 +7,18 @@
 // A revision never replaces the study it revises: it gets its own `<slug>-v2` route and lib folder
 // and is listed right after the original, so both stay comparable.
 export const directions = [
+	// Round 5: dynamic graphics other than particle scatter. Three extend the round-1 languages
+	// (A, C, B) into whole landings; two try new devices (flow lines, a reading lens).
+	{ slug: 'a3-instrument', round: 5, label: 'A3', name: 'Luminous lines and 3D', nameKo: '빛나는 선과 입체 (1차 A 계열 확장)', primary: 'Modal' },
+	{ slug: 'c3-editorial', round: 5, label: 'C3', name: 'Data drawn in lines', nameKo: '선으로 그린 데이터 (1차 C 계열 확장)', primary: 'Etched' },
+	{ slug: 'b3-cinematic', round: 5, label: 'B3', name: 'Instruments over footage', nameKo: '영상 위의 계측 (1차 B 계열 확장)', primary: 'T1 Energy' },
+	{ slug: 'f1-flow', round: 5, label: 'F1', name: 'Flow lines', nameKo: '흐름선 — 사진 위로 가는 선이 흐른다', primary: 'see notes' },
+	{ slug: 'l1-lens', round: 5, label: 'L1', name: 'Reading lens', nameKo: '판독 렌즈 — 사진은 그대로, 렌즈 안만 다르게 읽힌다', primary: 'see notes' },
 	// Round 4: the photo-pointillism line (D) extended into whole landings, two agreed stories.
 	{ slug: 's1-reality', round: 4, label: 'S1', name: 'Reality dissolves into the research figure', nameKo: '현실이 점으로 풀려 연구의 그림이 된다', primary: 'Until Labs' },
 	{ slug: 's1-reality-v2', round: 4, label: 'S1 v2', name: 'S1 revised: opens on the photograph, then turns into dots', nameKo: 'S1 수정판 — 사진으로 열고 점으로 바뀐다', primary: 'Until Labs' },
+	{ slug: 's1-reality-v3', round: 4, label: 'S1 v3', name: 'S1 revised: photograph first, short turn', nameKo: 'S1 수정판 — 사진으로 열되 전환을 짧게', primary: 'Until Labs' },
+	{ slug: 's1-reality-v4', round: 4, label: 'S1 v4', name: 'S1 revised: finer pointillism from the first frame', nameKo: 'S1 수정판 — 처음부터 고운 점묘', primary: 'Until Labs' },
 	{ slug: 's2-swarm', round: 4, label: 'S2', name: 'One swarm of dots, start to finish', nameKo: '한 장면에서 시작한 점이 끝까지 간다', primary: 'Until Labs' },
 	{ slug: 's2-swarm-v2', round: 4, label: 'S2 v2', name: 'S2 revised: opens on the photograph, then turns into dots', nameKo: 'S2 수정판 — 사진으로 열고 점으로 바뀐다', primary: 'Until Labs' },
 	// Round 3: concept agreed first, whole landing as one scroll experience.

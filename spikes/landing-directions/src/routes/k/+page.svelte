@@ -5,7 +5,7 @@
 	type Concept = {
 		id: string;
 		slug: string;
-		round: 3 | 4;
+		round: 3 | 4 | 5;
 		status: string;
 		folded?: boolean;
 		title: string;
@@ -19,6 +19,67 @@
 	);
 
 	const all: Concept[] = [
+		{
+			id: 'A3',
+			slug: 'a3-instrument',
+			round: 5,
+			status: '5차 — 1차 A 계열을 랜딩 전체로',
+			title: '빛나는 선과 입체',
+			story: '어두운 계측기 화면 위에서 빛나는 선 그림이 주제마다 다른 장면이 된다.',
+			flow: [
+				'고정된 3D 무대 하나, 선 그림이 바뀐다',
+				'ML은 건물 사이의 전이학습 네트워크, 엑서지는 흐르며 가늘어지는 띠',
+				'프로젝트·소프트웨어·논문도 같은 계측 언어로'
+			]
+		},
+		{
+			id: 'C3',
+			slug: 'c3-editorial',
+			round: 5,
+			status: '5차 — 1차 C 계열을 랜딩 전체로',
+			title: '선으로 그린 데이터',
+			story: '밝은 종이 위에서 같은 선 묶음이 페이지 내내 남아 모양을 바꾼다.',
+			flow: [
+				'부하 곡선의 능선 → 배관망 → 예측의 부채꼴',
+				'전이학습 네트워크 → 엑서지 흐름',
+				'점이 아니라 또렷한 선이 움직인다'
+			]
+		},
+		{
+			id: 'B3',
+			slug: 'b3-cinematic',
+			round: 5,
+			status: '5차 — 1차 B 계열을 랜딩 전체로',
+			title: '영상 위의 계측',
+			story: '실제 영상의 사물에 맞물려 가는 벡터 주석이 그려진다.',
+			flow: ['주제마다 영상 하나', '영상 위에 그 주제의 그림이 그려진다', '영상은 임시 스톡']
+		},
+		{
+			id: 'F1',
+			slug: 'f1-flow',
+			round: 5,
+			status: '5차 — 새 장치',
+			title: '흐름선',
+			story: '또렷한 사진 위로 가는 선이 흐르고, 주제마다 다르게 움직인다.',
+			flow: [
+				'배관으로 묶이고, 여러 미래로 갈라지고',
+				'건물 사이를 옮겨 가고, 흐르며 가늘어지고 식는다',
+				'점 구름이 아니라 흐르는 선'
+			]
+		},
+		{
+			id: 'L1',
+			slug: 'l1-lens',
+			round: 5,
+			status: '5차 — 새 장치',
+			title: '판독 렌즈',
+			story: '사진은 온전히 남고, 렌즈 안에서만 같은 장면이 다르게 읽힌다.',
+			flow: [
+				'데스크톱은 커서, 휴대폰은 스크롤로 렌즈가 지나간다',
+				'렌즈 안: 열의 지도, 윤곽선 그림, 주석이 붙은 데이터',
+				'주제마다 장면 하나와 읽기 하나'
+			]
+		},
 		{
 			id: 'S1',
 			slug: 's1-reality',
@@ -40,6 +101,24 @@
 			title: '현실이 점으로 풀려 연구의 그림이 된다',
 			story: 'S1과 같은 이야기. 여는 장면만 다르다: 사진이 먼저 보이고 불 켜진 창부터 점이 된다.',
 			flow: ['첫 화면은 원래 사진', '스크롤 첫 한 화면 동안 사진이 점으로 바뀐다', '그 뒤는 S1과 같다']
+		},
+		{
+			id: 'S1 v3',
+			slug: 's1-reality-v3',
+			round: 4,
+			status: '수정판 — 사진으로 열되 전환을 짧게(0.3화면)',
+			title: '현실이 점으로 풀려 연구의 그림이 된다',
+			story: 'S1 v2의 전환이 길다는 판정에 따라 줄인 판. 주소 끝에 ?turn=auto를 붙이면 스크롤 없이 저절로 바뀐다.',
+			flow: ['첫 화면은 원래 사진', '스크롤 0.3화면 안에 점으로 바뀐다', '그 뒤는 S1과 같다']
+		},
+		{
+			id: 'S1 v4',
+			slug: 's1-reality-v4',
+			round: 4,
+			status: '수정판 — 사진 단계 없이 처음부터 고운 점묘',
+			title: '현실이 점으로 풀려 연구의 그림이 된다',
+			story: '원본의 거친 점묘 대신, 장면이 한눈에 알아보이는 고운 점묘로 연다.',
+			flow: ['첫 화면부터 점묘, 다만 건물 윤곽과 창이 읽힌다', '전환 구간이 따로 없다', '그 뒤는 S1과 같다']
 		},
 		{
 			id: 'S2',
@@ -142,6 +221,7 @@
 	];
 	const concepts = all.filter((c) => built.has(c.slug));
 	const groups = [
+		{ title: '5차 — 점이 아닌 동적 그래픽', items: concepts.filter((c) => c.round === 5) },
 		{ title: '4차 — 실사 점묘 계열', items: concepts.filter((c) => c.round === 4) },
 		{ title: '3차 — 컨셉 넷', items: concepts.filter((c) => c.round === 3 && !c.folded) },
 		{ title: '접은 컨셉', items: concepts.filter((c) => c.folded) }
