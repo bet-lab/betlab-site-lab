@@ -22,3 +22,5 @@ node scripts/capture.mjs http://127.0.0.1:4173 a-instrument out/   # 1440×900·
 `serve/serve.mjs`는 `build/`를 127.0.0.1에서만 내보내고 `/healthz`와 접근 기록을 둔다.
 `serve/install.sh install <port>`가 사용자 LaunchAgent로 띄우고(기록은 `~/Library/Logs/betlab-site/`),
 `serve/install.sh uninstall`이 내린다. 사설망 프록시는 따로 붙인다.
+`--state <폴더>`를 주면 첫 화면 보드의 저장 API(`GET/POST /api/board`, `serve/board-api.mjs`)를 열고 그 폴더에 `board.json`과 변경 기록을 둔다
+(설치기는 `~/Library/Application Support/betlab-site/`, `SPIKE_STATE`로 바꿀 수 있다). 옛 목록 첫 화면은 `/list/`로 옮겼다.

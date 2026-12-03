@@ -1,9 +1,13 @@
 // Static preview server for the spike build, bound to loopback only.
 // Usage: node serve/serve.mjs --root <build dir> --port <port> [--log <access log file>]
+//        [--state <dir>]
 // Serves files, answers /healthz, and appends one access-log line per request.
+// With --state, also answers GET/POST /api/board (board state kept in <dir>; see board-api.mjs).
+// Without it, /api/board is 404 and the board page falls back to the browser's storage.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createBoardApi } from './board-api.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => {
@@ -16,6 +20,8 @@ const logFile = opt('log', '');
 // Optional instance id echoed by /healthz, so an installer can tell this server from another
 // process that happens to answer on the same port.
 const instanceId = opt('id', '');
+const stateDir = opt('state', '');
+const boardApi = stateDir ? createBoardApi(stateDir) : null;
 const types = {
 	'.html': 'text/html; charset=utf-8',
 	'.js': 'text/javascript; charset=utf-8',
@@ -52,6 +58,14 @@ const handler = (req, res) => {
 		if (url.pathname === '/healthz') {
 			res.writeHead(200, { 'content-type': 'text/plain' }).end(instanceId ? `ok ${instanceId}\n` : 'ok\n');
 			return done(200);
+		}
+		if (url.pathname.startsWith('/api/')) {
+			if (boardApi && url.pathname === '/api/board') {
+				boardApi(req, res, String(from ?? '')).then(done);
+				return;
+			}
+			res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
+			return done(404);
 		}
 		let p = decodeURIComponent(url.pathname);
 		// The tailnet proxy may forward a path prefix; tolerate it.

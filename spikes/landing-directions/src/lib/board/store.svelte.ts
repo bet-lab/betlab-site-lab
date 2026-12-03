@@ -1,0 +1,139 @@
+// Board state on the page. With the preview server (/api/board) the server is the source of
+// truth: every change is applied locally at once, sent, and replaced by the server's answer (or
+// rolled back on failure); the page re-reads every 8 s and when the tab becomes visible, so
+// answers the assistant writes with curl show up. Without a server (dev server, static hosting)
+// the state lives in this browser's storage only.
+import { seed } from './seed.js';
+import { applyOp, asState, emptyState, type BoardOp } from './ops.js';
+import type { BoardState, ItemState } from './types.js';
+
+const API = './api/board';
+const LOCAL_KEY = 'betlab-board-v1';
+const POLL_MS = 8000;
+
+type Pending = { key: number; op: BoardOp };
+
+export class BoardStore {
+	mode = $state<'loading' | 'server' | 'local'>('loading');
+	/** Last state confirmed by the server (or read from browser storage). */
+	base = $state.raw<BoardState>(emptyState());
+	pending = $state.raw<Pending[]>([]);
+	/** One line shown to the owner after a failed save or a lost connection. */
+	error = $state('');
+	/** Confirmed state with changes still in flight applied on top. */
+	state = $derived(
+		this.pending.reduce((s, p) => applyOp(s, p.op, new Date().toISOString()), this.base)
+	);
+
+	#nextKey = 1;
+	#timer: ReturnType<typeof setInterval> | undefined;
+
+	/** Seed verdicts overlaid with the saved state; saved fields win. */
+	item(id: string): ItemState {
+		return { ...seed[id], ...this.state.items[id] };
+	}
+
+	#started: Promise<void> | undefined;
+	start(): Promise<void> {
+		this.#started ??= this.#start();
+		return this.#started;
+	}
+	async #start() {
+		const got = await this.#fetch();
+		if (got) {
+			this.mode = 'server';
+			this.base = got;
+			this.#timer = setInterval(this.#onFocus, POLL_MS);
+			document.addEventListener('visibilitychange', this.#onVisible);
+			window.addEventListener('focus', this.#onFocus);
+		} else {
+			this.mode = 'local';
+			this.base = this.#readLocal();
+			window.addEventListener('storage', this.#onStorage);
+		}
+	}
+
+	stop() {
+		clearInterval(this.#timer);
+		document.removeEventListener('visibilitychange', this.#onVisible);
+		window.removeEventListener('focus', this.#onFocus);
+		window.removeEventListener('storage', this.#onStorage);
+	}
+
+	#onFocus = () => void this.refresh();
+	#onVisible = () => {
+		if (document.visibilityState === 'visible') void this.refresh();
+	};
+	#onStorage = (e: StorageEvent) => {
+		if (e.key === LOCAL_KEY) this.base = this.#readLocal();
+	};
+
+	async #fetch(): Promise<BoardState | null> {
+		try {
+			const r = await fetch(API, { cache: 'no-store', headers: { accept: 'application/json' } });
+			if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return null;
+			return asState(await r.json());
+		} catch {
+			return null;
+		}
+	}
+
+	async refresh() {
+		if (this.mode !== 'server' || document.visibilityState === 'hidden') return;
+		const got = await this.#fetch();
+		if (!got) {
+			this.error = '서버에 닿지 않습니다. 다시 연결되면 새로 읽습니다.';
+			return;
+		}
+		if (this.error.startsWith('서버에 닿지')) this.error = '';
+		if (got.rev >= this.base.rev) this.base = got;
+	}
+
+	#readLocal(): BoardState {
+		try {
+			return asState(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? 'null')) ?? emptyState();
+		} catch {
+			return emptyState();
+		}
+	}
+
+	/** Apply a change at once and save it. Resolves to false when the save failed (rolled back). */
+	async send(op: BoardOp): Promise<boolean> {
+		// A press before the first read finished waits for it, so it goes to the right place.
+		if (this.mode === 'loading') await this.start();
+		if (this.mode === 'local') {
+			this.base = applyOp(this.base, op, new Date().toISOString());
+			try {
+				localStorage.setItem(LOCAL_KEY, JSON.stringify(this.base));
+				return true;
+			} catch {
+				this.error = '이 브라우저에 저장하지 못했습니다(저장 공간을 쓸 수 없음).';
+				return false;
+			}
+		}
+		const p: Pending = { key: this.#nextKey++, op };
+		this.pending = [...this.pending, p];
+		let ok = false;
+		try {
+			const r = await fetch(API, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				body: JSON.stringify(op)
+			});
+			const body = await r.json().catch(() => null);
+			const got = r.ok ? asState(body) : null;
+			if (got) {
+				if (got.rev >= this.base.rev) this.base = got;
+				ok = true;
+				if (this.error) this.error = '';
+			} else {
+				const why = body && typeof body.error === 'string' ? ` (${body.error})` : '';
+				this.error = `저장하지 못해 되돌렸습니다${why}.`;
+			}
+		} catch {
+			this.error = '서버에 닿지 않아 저장하지 못했습니다. 되돌렸습니다.';
+		}
+		this.pending = this.pending.filter((x) => x.key !== p.key);
+		return ok;
+	}
+}

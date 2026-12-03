@@ -4,12 +4,15 @@
 #   serve/install.sh install [port]   build must exist (pnpm build)
 #   serve/install.sh uninstall
 # Logs go outside the repository, to ~/Library/Logs/betlab-site/.
+# Board state (/api/board) goes to ~/Library/Application Support/betlab-site/ (SPIKE_STATE overrides).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 # SPIKE_LABEL lets a test install run beside the real one.
 label="${SPIKE_LABEL:-org.betlab.site-spike}"
 plist="$HOME/Library/LaunchAgents/$label.plist"
 logdir="$HOME/Library/Logs/betlab-site"
+# SPIKE_STATE lets a test install keep its board state apart from the real one.
+statedir="${SPIKE_STATE:-$HOME/Library/Application Support/betlab-site}"
 domain="gui/$(id -u)"
 cmd="${1:-install}"
 port="${2:-18380}"
@@ -92,6 +95,7 @@ install)
     <string>--port</string><string>$port</string>
     <string>--log</string><string>$logdir/$label-access.log</string>
     <string>--id</string><string>$id</string>
+    <string>--state</string><string>$statedir</string>
   </array>
   <key>WorkingDirectory</key><string>$here</string>
   <key>RunAtLoad</key><true/>
