@@ -24,6 +24,7 @@
 		p = 'k4',
 		drawn,
 		site = false,
+		focus = '',
 		activePaper = -1,
 		still = false,
 		svg = $bindable(),
@@ -35,6 +36,7 @@
 		p?: string;
 		drawn: Drawn;
 		site?: boolean;
+		focus?: string;
 		activePaper?: number;
 		still?: boolean;
 		svg?: SVGSVGElement;
@@ -52,6 +54,9 @@
 		['ml', zones.ml],
 		['exergy', zones.exergy]
 	] as const;
+	/** while the camera holds on one part, the other parts recede */
+	const holding = $derived(focus !== '' && focus !== 'overview' && focus !== 'site');
+	const dim = (id: string) => holding && focus !== id;
 	const sitePlots = [
 		{ x: 190, y: 190, w: 4420, h: 2500 },
 		band.software,
@@ -134,11 +139,19 @@
 
 	<!-- ink: draws itself on arrival -->
 	<g class="inked" aria-hidden="true">
-		<ZNetwork {p} ink on={drawn.network} />
-		<ZUncertainty {p} ink on={drawn.probabilistic} />
-		<ZLearning ink on={drawn.ml} />
-		<ZExergy {p} ink on={drawn.exergy} />
-		<Band {p} ink sched={drawn.sched} reg={drawn.reg} active={activePaper} />
+		<ZNetwork {p} ink on={drawn.network} dim={dim('network')} />
+		<ZUncertainty {p} ink on={drawn.probabilistic} dim={dim('probabilistic')} />
+		<ZLearning ink on={drawn.ml} dim={dim('ml')} />
+		<ZExergy {p} ink on={drawn.exergy} dim={dim('exergy')} />
+		<Band
+			{p}
+			ink
+			sched={drawn.sched}
+			reg={drawn.reg}
+			active={activePaper}
+			dimSched={dim('schedule')}
+			dimReg={dim('register')}
+		/>
 		<path bind:this={trunkEl} class="trunk" d={trunk} />
 		<circle bind:this={tipEl} class="tip" r="16" cx="170" cy="140" />
 	</g>
@@ -269,7 +282,7 @@
 
 	/* pencil underlay */
 	.ghost {
-		opacity: 0.3;
+		opacity: 0.22;
 	}
 	.trunk-ghost {
 		stroke: var(--k4-line);
@@ -338,8 +351,15 @@
 		stroke-width: 2.6;
 		animation-duration: 2.4s;
 	}
-	.k4-sheet :global(.zone:not(.on) .flow) {
+	.k4-sheet :global(.zone:not(.on) .flow),
+	.k4-sheet :global(.zone.dim .flow) {
 		display: none;
+	}
+	.k4-sheet :global(.zone.ink) {
+		transition: opacity 0.8s ease;
+	}
+	.k4-sheet :global(.zone.ink.dim) {
+		opacity: 0.42;
 	}
 	@keyframes k4-flow {
 		to {

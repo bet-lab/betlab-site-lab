@@ -4,7 +4,12 @@
 	// shown by section cuts A–A and B–B. All shapes illustrative.
 	import { zones } from './geo.js';
 
-	let { ink = false, on = false, p = 'k4' }: { ink?: boolean; on?: boolean; p?: string } = $props();
+	let {
+		ink = false,
+		on = false,
+		dim = false,
+		p = 'k4'
+	}: { ink?: boolean; on?: boolean; dim?: boolean; p?: string } = $props();
 	const z = zones.probabilistic;
 
 	const wave = (y0: number, amp: number, ph: number) => {
@@ -83,7 +88,7 @@
 	});
 </script>
 
-<g class="zone" class:ink class:on transform="translate({z.x} {z.y})">
+<g class="zone" class:ink class:on class:dim transform="translate({z.x} {z.y})">
 	<path class="t dr" pathLength="1" d="M -50 380 H 100" style="--i:0" />
 
 	<!-- ground section -->

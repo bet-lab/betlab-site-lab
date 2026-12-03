@@ -6,6 +6,7 @@
 	import {
 		H,
 		W,
+		clampCam,
 		fit,
 		fly,
 		gridRef,
@@ -19,6 +20,7 @@
 		type CamId
 	} from './geo.js';
 	import Sheet from './Sheet.svelte';
+	import PixelCut from './PixelCut.svelte';
 
 	let {
 		root,
@@ -34,17 +36,21 @@
 	let mapView: SVGRectElement | undefined = $state();
 	let readoutText = $state('GRID A1 · ×1.0');
 
-	let visited = $state<Record<string, boolean>>({ frame: false });
+	// the whole sheet inks itself on entry, part by part, and ends as a complete drawing
+	let inkStep = $state(0);
 	let arrived = $state(false);
+	let cutP = $state(0);
 	const drawn = $derived({
-		frame: !!visited.frame,
-		network: !!visited.network,
-		probabilistic: !!visited.probabilistic,
-		ml: !!visited.ml,
-		exergy: !!visited.exergy,
-		sched: !!visited.schedule,
-		reg: !!visited.register
+		frame: inkStep >= 1,
+		network: inkStep >= 2,
+		probabilistic: inkStep >= 3,
+		ml: inkStep >= 4,
+		exergy: inkStep >= 5,
+		sched: inkStep >= 6,
+		reg: inkStep >= 6
 	});
+	/** the zone the camera is holding on: it stays full strength, its flows run, the rest recede */
+	const focus = $derived(arrived ? active : '');
 	const site = $derived(active === 'site' || (active === 'schedule' && !arrived));
 
 	const activeTopic = $derived(activePaper >= 0 ? papers[activePaper]?.topic : undefined);
@@ -68,6 +74,9 @@
 		let dirty = true;
 		let raf = 0;
 		let running = false;
+		let cutStart = Infinity;
+		let cutLen = 1;
+		let siteList: HTMLElement[] = [];
 
 		const measure = () => {
 			vw = stageEl!.clientWidth;
@@ -81,6 +90,10 @@
 				return { id: el.dataset.cam as CamId, start, end: Math.max(start, top + h - vh * 1.05) };
 			});
 			fits = chapters.map((c) => fit(c.id, vw, vh, phone));
+			// the pixel cut plays over the last stretch before the stage lets go
+			const trackEnd = rootEl.getBoundingClientRect().bottom + scrollY;
+			cutLen = vh;
+			cutStart = trackEnd - 2 * vh;
 			if (trunkEl) {
 				total = trunkEl.getTotalLength();
 				const samples: [number, number, number][] = [];
@@ -105,7 +118,7 @@
 			dirty = true;
 		};
 
-		const pinEls = () => Array.from(ov.querySelectorAll<HTMLElement>('[data-wx]'));
+		const pinEls = () => Array.from(ov.querySelectorAll<HTMLElement>('.pin'));
 		let pinList: HTMLElement[] = [];
 
 		const frame = () => {
@@ -126,13 +139,13 @@
 			if (y > c.end && k < chapters.length - 1) {
 				t = (y - c.end) / Math.max(1, chapters[k + 1].start - c.end);
 			}
-			const cam = t > 0 ? fly(fits[k], fits[k + 1], t, vw) : fits[k];
+			const cam = t > 0 ? clampCam(fly(fits[k], fits[k + 1], t, vw), vw, vh) : fits[k];
 			const now = t > 0.5 ? chapters[k + 1].id : c.id;
 			if (now !== active) active = now;
 			const isArrived = t === 0 || t > 0.85;
 			if (isArrived !== arrived) arrived = isArrived;
-			const here = t > 0.85 ? chapters[k + 1].id : t === 0 ? c.id : null;
-			if (here && !visited[here]) visited = { ...visited, [here]: true };
+			const cp = Math.min(1, Math.max(0, (y - cutStart) / cutLen));
+			if (Math.abs(cp - cutP) > 0.003 || (cp !== cutP && (cp === 0 || cp === 1))) cutP = cp;
 
 			// camera
 			const w = vw / cam.s;
@@ -147,16 +160,49 @@
 			const lo = side === 'left' ? textW : 8;
 			const hi = side === 'right' ? vw - textW : vw - 8;
 			const reach = phone ? 250 : 330;
+			const top = phone ? 236 : 150;
+			const bottom = phone ? vh * 0.6 : vh - 110;
 			for (const el of pinList) {
 				const px = (Number(el.dataset.wx) - x0) * cam.s;
 				const py = (Number(el.dataset.wy) - y0) * cam.s;
 				el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
-				if (el.dataset.pref) {
-					let h = el.dataset.pref;
-					if (h === 'e' && px + reach > hi) h = 'w';
-					else if (h === 'w' && px - reach < lo) h = 'e';
-					if (el.dataset.h !== h) el.dataset.h = h;
+				let h = el.dataset.pref!;
+				if (h === 'e' && px + reach > hi) h = 'w';
+				else if (h === 'w' && px - reach < lo) h = 'e';
+				if (el.dataset.h !== h) el.dataset.h = h;
+				let v = el.dataset.vpref!;
+				if (v === 'n' && py < top) v = 's';
+				else if (v === 's' && py > bottom) v = 'n';
+				if (el.dataset.v !== v) el.dataset.v = v;
+			}
+
+			// site-map labels: on a phone, labels outside the view wait at the screen edge, pointing
+			// the way, and are spread so that none overlap
+			const sp = siteList.map((el) => {
+				let px = (Number(el.dataset.wx) - x0) * cam.s;
+				let py = (Number(el.dataset.wy) - y0) * cam.s;
+				let off = '';
+				if (phone) {
+					if (px < 16) [px, off] = [16, 'l'];
+					else if (px > vw - 16) [px, off] = [vw - 16, 'r'];
+					py = Math.min(vh * 0.6, Math.max(140, py));
 				}
+				return { el, px, py, off };
+			});
+			if (phone) {
+				const order = [...sp].sort((a, b) => a.py - b.py);
+				for (let i = 1; i < order.length; i++) {
+					for (let j = 0; j < i; j++) {
+						if (Math.abs(order[i].px - order[j].px) < 170 && order[i].py - order[j].py < 44)
+							order[i].py = order[j].py + 44;
+					}
+				}
+			}
+			for (const q of sp) {
+				q.el.style.transform = `translate3d(${q.px.toFixed(1)}px, ${q.py.toFixed(1)}px, 0)`;
+				const sideL = q.px > vw * 0.6 ? 'l' : 'r';
+				if (q.el.dataset.side !== sideL) q.el.dataset.side = sideL;
+				if (q.el.dataset.off !== q.off) q.el.dataset.off = q.off;
 			}
 
 			// service main progress and its tip
@@ -215,8 +261,11 @@
 
 		measure();
 		pinList = pinEls();
-		// the sheet frame draws itself on load
-		const t0 = setTimeout(() => (visited = { ...visited, frame: true }), 150);
+		siteList = Array.from(ov.querySelectorAll<HTMLElement>('.site-pin'));
+		// the sheet inks itself on load: frame, then the four zones, then the bottom band
+		const timers = [150, 450, 800, 1150, 1500, 1850].map((ms, i) =>
+			setTimeout(() => (inkStep = Math.max(inkStep, i + 1)), ms)
+		);
 
 		const ro = new ResizeObserver(() => measure());
 		ro.observe(rootEl);
@@ -235,7 +284,7 @@
 
 		return () => {
 			stop();
-			clearTimeout(t0);
+			timers.forEach(clearTimeout);
 			ro.disconnect();
 			io.disconnect();
 			document.removeEventListener('visibilitychange', onVis);
@@ -250,6 +299,7 @@
 		bind:trunkEl
 		bind:tipEl
 		{drawn}
+		{focus}
 		{site}
 		{activePaper}
 		{label}
@@ -262,6 +312,7 @@
 				data-wx={pin.x}
 				data-wy={pin.y}
 				data-v={pin.dir[0]}
+				data-vpref={pin.dir[0]}
 				data-h={pin.dir[1] === 'e' ? 'e' : 'w'}
 				data-pref={pin.dir[1] === 'e' ? 'e' : 'w'}
 				style="--d:{(i % 3) * 140 + 700}ms"
@@ -297,7 +348,9 @@
 
 	</div>
 
-	<div class="instruments" aria-hidden="true">
+	<PixelCut p={cutP} />
+
+	<div class="instruments" class:gone={cutP > 0.5} aria-hidden="true">
 		<svg class="minimap" viewBox="0 0 {W} {H}">
 			<rect class="m-sheet" x="60" y="60" width={W - 120} height={H - 120} />
 			{#each Object.entries(zones) as [id, r] (id)}
@@ -482,6 +535,9 @@
 		gap: 8px;
 		pointer-events: none;
 	}
+	.instruments.gone {
+		opacity: 0;
+	}
 	.minimap {
 		width: 168px;
 		height: auto;
@@ -521,27 +577,48 @@
 		letter-spacing: 0.08em;
 	}
 
+	.site-pin:global([data-side='l']) {
+		flex-direction: row-reverse;
+		padding: 0 0 0 12px;
+		translate: calc(-100% + 17px) -17px;
+	}
+	.site-pin:global([data-off='l']) .sl::before {
+		content: '← ';
+	}
+	.site-pin:global([data-off='r']) .sl::after {
+		content: ' →';
+	}
+
 	@media (max-width: 759px) {
 		.instruments {
-			top: 64px;
-			right: 12px;
+			top: 56px;
+			left: 0;
+			right: 0;
 			bottom: auto;
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			padding: 6px 12px;
+			background: rgba(10, 58, 47, 0.92);
+			border-bottom: 1px solid rgba(242, 241, 227, 0.14);
+			z-index: 2;
 		}
 		.minimap {
-			width: 92px;
-		}
-		.site-pin {
-			padding: 0;
-		}
-		.site-pin .sl {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
+			width: 76px;
+			order: 2;
 		}
 		.readout {
 			font-size: 10px;
+			background: none;
+			padding: 0;
+		}
+		.site-pin {
+			height: 30px;
+			font-size: 13px;
+		}
+		.site-pin .no {
+			width: 30px;
+			height: 30px;
 		}
 		.note {
 			max-width: 150px;

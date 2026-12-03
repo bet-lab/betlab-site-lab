@@ -4,7 +4,7 @@
 	// and a dashed transfer to the next building. Illustrative.
 	import { iso, pts, zones } from './geo.js';
 
-	let { ink = false, on = false }: { ink?: boolean; on?: boolean } = $props();
+	let { ink = false, on = false, dim = false }: { ink?: boolean; on?: boolean; dim?: boolean } = $props();
 	const z = zones.ml;
 
 	const O: [number, number] = [520, 620];
@@ -75,7 +75,7 @@
 	});
 </script>
 
-<g class="zone" class:ink class:on transform="translate({z.x} {z.y})">
+<g class="zone" class:ink class:on class:dim transform="translate({z.x} {z.y})">
 	<path class="t dr" pathLength="1" d="M 1080 -50 V 120" style="--i:0" />
 
 	<!-- explosion guides at the corners -->

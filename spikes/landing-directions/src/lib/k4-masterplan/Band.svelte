@@ -9,8 +9,18 @@
 		sched = false,
 		reg = false,
 		active = -1,
+		dimSched = false,
+		dimReg = false,
 		p = 'k4'
-	}: { ink?: boolean; sched?: boolean; reg?: boolean; active?: number; p?: string } = $props();
+	}: {
+		ink?: boolean;
+		sched?: boolean;
+		reg?: boolean;
+		active?: number;
+		dimSched?: boolean;
+		dimReg?: boolean;
+		p?: string;
+	} = $props();
 
 	const S = band.software;
 	const P = band.projects;
@@ -43,7 +53,7 @@
 
 <g class="band" class:ink>
 	<!-- software: equipment schedule -->
-	<g class="zone" class:ink class:on={sched}>
+	<g class="zone" class:ink class:on={sched} class:dim={dimSched}>
 		<rect class="k dr" pathLength="1" x={S.x} y={S.y} width={S.w} height={S.h} style="--i:0" />
 		<path class="m dr" pathLength="1" d="M {S.x} {S.y + 56} H {S.x + S.w}" style="--i:1" />
 		<text class="tag" x={S.x + 20} y={S.y + 38}>EQUIPMENT SCHEDULE · SOFTWARE</text>
@@ -62,7 +72,7 @@
 	</g>
 
 	<!-- projects: placeholder parcels -->
-	<g class="zone" class:ink class:on={sched}>
+	<g class="zone" class:ink class:on={sched} class:dim={dimSched}>
 		<rect class="k dr" pathLength="1" x={P.x} y={P.y} width={P.w} height={P.h} style="--i:2" />
 		<path class="m dr" pathLength="1" d="M {P.x} {P.y + 56} H {P.x + P.w}" style="--i:3" />
 		<text class="tag" x={P.x + 20} y={P.y + 38}>PROJECT PARCELS</text>
@@ -76,7 +86,7 @@
 	</g>
 
 	<!-- publications: drawing register -->
-	<g class="zone" class:ink class:on={reg}>
+	<g class="zone" class:ink class:on={reg} class:dim={dimReg}>
 		<rect class="k dr" pathLength="1" x={R.x} y={R.y} width={R.w} height={R.h} style="--i:0" />
 		<path class="m dr" pathLength="1" d="M {R.x} {R.y + 56} H {R.x + R.w}" style="--i:1" />
 		<text class="tag" x={R.x + 20} y={R.y + 38}>DRAWING REGISTER · PUBLICATIONS</text>
@@ -99,7 +109,7 @@
 	</g>
 
 	<!-- people: a plan stair; join: an entrance -->
-	<g class="zone" class:ink class:on={reg}>
+	<g class="zone" class:ink class:on={reg} class:dim={dimReg}>
 		<rect class="k dr" pathLength="1" x={PE.x} y={PE.y} width={PE.w} height={PE.h} style="--i:3" />
 		<text class="tag" x={PE.x + 20} y={PE.y + 38}>PEOPLE</text>
 		{#each Array.from({ length: 9 }, (_, i) => i) as i (i)}

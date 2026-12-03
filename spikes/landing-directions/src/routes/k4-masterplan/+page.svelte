@@ -10,7 +10,6 @@
 	import Header from '#lib/k4-masterplan/Header.svelte';
 	import Stage from '#lib/k4-masterplan/Stage.svelte';
 	import Sheet from '#lib/k4-masterplan/Sheet.svelte';
-	import PixelCut from '#lib/k4-masterplan/PixelCut.svelte';
 	import Footer from '#lib/k4-masterplan/Footer.svelte';
 
 	let reduced = $state(false);
@@ -266,9 +265,10 @@
 				</section>
 			</div>
 		{/if}
-		<PixelCut still={reduced} />
 	</main>
-	<Footer />
+	<!-- with motion, the footer rises over the last screen of the stage while the drawing breaks
+	     into dark blocks above its edge -->
+	<div class="foot" class:over={!reduced}><Footer /></div>
 </div>
 <SpikeBadge label="K4" note="그림 속 수치·배치는 설명용(illustrative), 프로젝트는 placeholder" />
 
@@ -332,14 +332,14 @@
 		position: relative;
 		min-height: 175svh;
 		box-sizing: border-box;
-		padding: 58svh 0 0 28px;
+		padding: 50svh 0 0 28px;
 		scroll-margin-top: -40svh;
 	}
 	.ch.right {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-end;
-		padding: 58svh 28px 0 0;
+		padding: 50svh 28px 0 0;
 	}
 	.ch-open {
 		min-height: 100svh;
@@ -351,8 +351,9 @@
 		min-height: 160svh;
 	}
 	.ch-reg {
-		min-height: 260svh;
-		padding-top: 52svh;
+		min-height: 0;
+		padding-top: 50svh;
+		padding-bottom: 100svh;
 	}
 	.pocket,
 	.tblock {
@@ -596,6 +597,14 @@
 		color: var(--k4-text-2);
 	}
 
+	.foot {
+		position: relative;
+		z-index: 5;
+	}
+	.foot.over {
+		margin-top: -100svh;
+	}
+
 	/* reduced motion: a still, ordered reading */
 	.still {
 		padding: 80px 28px 40px;
@@ -646,8 +655,9 @@
 			display: flex;
 		}
 		.ch-reg {
-			min-height: 330svh;
+			min-height: 0;
 			padding-top: 58svh;
+			padding-bottom: 100svh;
 		}
 		.pocket,
 		.pocket.wide {

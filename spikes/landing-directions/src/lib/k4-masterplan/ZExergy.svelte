@@ -3,7 +3,12 @@
 	// downwards) and its colour cools from high to low quality. Widths are illustrative.
 	import { zones } from './geo.js';
 
-	let { ink = false, on = false, p = 'k4' }: { ink?: boolean; on?: boolean; p?: string } = $props();
+	let {
+		ink = false,
+		on = false,
+		dim = false,
+		p = 'k4'
+	}: { ink?: boolean; on?: boolean; dim?: boolean; p?: string } = $props();
 	const z = zones.exergy;
 
 	const TOP = 170;
@@ -49,7 +54,7 @@
 	});
 </script>
 
-<g class="zone" class:ink class:on transform="translate({z.x} {z.y})">
+<g class="zone" class:ink class:on class:dim transform="translate({z.x} {z.y})">
 	<path class="t dr" pathLength="1" d="M 2170 380 H 2060" style="--i:0" />
 
 	<!-- stage lines -->

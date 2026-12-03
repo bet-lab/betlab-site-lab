@@ -3,7 +3,12 @@
 	// ground loop, and five buildings on a shared supply and return main. Illustrative.
 	import { zones } from './geo.js';
 
-	let { ink = false, on = false, p = 'k4' }: { ink?: boolean; on?: boolean; p?: string } = $props();
+	let {
+		ink = false,
+		on = false,
+		dim = false,
+		p = 'k4'
+	}: { ink?: boolean; on?: boolean; dim?: boolean; p?: string } = $props();
 	const z = zones.network;
 
 	const buildings = [
@@ -17,7 +22,7 @@
 	const chevrons = [740, 1100, 1480, 1880];
 </script>
 
-<g class="zone" class:ink class:on transform="translate({z.x} {z.y})">
+<g class="zone" class:ink class:on class:dim transform="translate({z.x} {z.y})">
 	<!-- tap from the service main -->
 	<path class="t dr" pathLength="1" d="M -50 600 H 140" style="--i:0" />
 

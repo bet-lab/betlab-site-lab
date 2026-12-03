@@ -53,7 +53,7 @@ const inset = (r: Rect, l: number, t: number, rr = l, b = t): Rect => ({
 
 /** What the camera frames for each chapter. `wide` = desktop, `tall` = phone. */
 export const targets: Record<CamId, { wide: Rect; tall: Rect }> = {
-	overview: { wide: { x: 0, y: 0, w: W, h: H }, tall: { x: 60, y: 60, w: 2340, h: 2700 } },
+	overview: { wide: { x: 150, y: 140, w: 4500, h: 2620 }, tall: { x: 120, y: 120, w: 2300, h: 2650 } },
 	network: { wide: inset(zones.network, 40, 30), tall: { x: 330, y: 300, w: 1320, h: 1060 } },
 	probabilistic: {
 		wide: inset(zones.probabilistic, 40, 30),
@@ -61,7 +61,7 @@ export const targets: Record<CamId, { wide: Rect; tall: Rect }> = {
 	},
 	ml: { wide: inset(zones.ml, 60, 30), tall: { x: 2620, y: 300, w: 1260, h: 1080 } },
 	exergy: { wide: inset(zones.exergy, 40, 40), tall: { x: 2520, y: 1560, w: 1500, h: 1000 } },
-	site: { wide: { x: 0, y: 0, w: W, h: H }, tall: { x: 0, y: 0, w: W, h: H } },
+	site: { wide: { x: 60, y: 60, w: W - 120, h: H - 120 }, tall: { x: 60, y: 60, w: W - 120, h: H - 120 } },
 	schedule: {
 		wide: { x: 200, y: 2720, w: 1560, h: 500 },
 		tall: { x: 200, y: 2700, w: 1360, h: 520 }
@@ -88,11 +88,10 @@ export const textSide: Record<CamId, 'left' | 'right' | 'none'> = {
 /** Screen region (px) the target should fill, for a given viewport. */
 export function focusRegion(id: CamId, vw: number, vh: number, phone: boolean) {
 	if (phone) {
-		if (id === 'overview') return { x0: 12, x1: vw - 12, y0: 64, y1: vh - 300 };
-		if (id === 'site') return { x0: 10, x1: vw - 10, y0: 64, y1: vh * 0.5 };
-		return { x0: 8, x1: vw - 8, y0: 64, y1: vh * 0.56 };
+		if (id === 'overview' || id === 'site') return { x0: 0, x1: vw, y0: 56, y1: vh };
+		return { x0: 8, x1: vw - 8, y0: 124, y1: vh * 0.58 };
 	}
-	if (id === 'overview') return { x0: 28, x1: vw - 28, y0: 84, y1: vh - 236 };
+	if (id === 'overview' || id === 'site') return { x0: 0, x1: vw, y0: 64, y1: vh };
 	const text = Math.max(vw * 0.38, 470);
 	if (textSide[id] === 'right') return { x0: 28, x1: vw - text, y0: 84, y1: vh - 28 };
 	return { x0: text, x1: vw - 28, y0: 84, y1: vh - 28 };
@@ -100,25 +99,41 @@ export function focusRegion(id: CamId, vw: number, vh: number, phone: boolean) {
 
 export type Cam = { cx: number; cy: number; s: number };
 
+/** Paper edge of the sheet; the camera never shows the table beyond it. */
+const PAPER = 60;
+
+/** Keep a camera on the paper: no zooming out past the sheet, no panning off it. */
+export function clampCam(c: Cam, vw: number, vh: number): Cam {
+	const sMin = Math.max(vw / (W - 2 * PAPER), vh / (H - 2 * PAPER));
+	const s = Math.max(c.s, sMin);
+	const hw = vw / s / 2;
+	const hh = vh / s / 2;
+	return {
+		s,
+		cx: Math.min(W - PAPER - hw, Math.max(PAPER + hw, c.cx)),
+		cy: Math.min(H - PAPER - hh, Math.max(PAPER + hh, c.cy))
+	};
+}
+
 export function fit(id: CamId, vw: number, vh: number, phone: boolean): Cam {
 	const r = phone ? targets[id].tall : targets[id].wide;
 	const f = focusRegion(id, vw, vh, phone);
 	const fw = f.x1 - f.x0;
 	const fh = f.y1 - f.y0;
-	const s = Math.min(fw / r.w, fh / r.h);
+	// the whole-sheet views fill the screen (cover); close-ups fit their target (contain)
+	const cover = id === 'overview' || id === 'site';
+	const s = cover ? Math.max(fw / r.w, fh / r.h) : Math.min(fw / r.w, fh / r.h);
 	const fcx = (f.x0 + f.x1) / 2;
 	const fcy = (f.y0 + f.y1) / 2;
-	let cx = r.x + r.w / 2 - (fcx - vw / 2) / s;
-	let cy = r.y + r.h / 2 - (fcy - vh / 2) / s;
-	// close-ups stay on the sheet instead of showing the table around it
-	if (id !== 'overview' && id !== 'site') {
-		const hw = vw / s / 2;
-		const hh = vh / s / 2;
-		const m = 50;
-		if (hw * 2 < W - 2 * m) cx = Math.min(W - m - hw, Math.max(m + hw, cx));
-		if (hh * 2 < H - 2 * m) cy = Math.min(H - m - hh, Math.max(m + hh, cy));
-	}
-	return { s, cx, cy };
+	return clampCam(
+		{
+			s,
+			cx: r.x + r.w / 2 - (fcx - vw / 2) / s,
+			cy: r.y + r.h / 2 - (fcy - vh / 2) / s
+		},
+		vw,
+		vh
+	);
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
