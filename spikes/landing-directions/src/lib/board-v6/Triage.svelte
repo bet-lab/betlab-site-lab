@@ -1,0 +1,189 @@
+<script lang="ts">
+	// Board v6 (from v5) 하나씩 보기: one element at a time. One top bar with progress and switches, the live
+	// study with the flow bar (FlowPane), the verdict beside it, and a slim filmstrip. Scrolling the
+	// study moves to the element under the position when it is in the list (not while typing).
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Send from '@lucide/svelte/icons/send';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Kbd } from '#lib/components/ui/kbd/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import type { BoardStore } from '../board/store.svelte.js';
+	import { studyBySlug, type BoardEl } from '../board/studies.js';
+	import { toast } from 'svelte-sonner';
+	import { toggleBasket, ui } from '../board/ui.svelte.js';
+	import FlowPane from './FlowPane.svelte';
+	import Tile from './Tile.svelte';
+	import { effective } from './facets.js';
+	import { targetLabel } from './flow.js';
+	import Verdict from './Verdict.svelte';
+
+	type Props = {
+		board: BoardStore;
+		queue: BoardEl[];
+		index: number;
+		unsorted: number;
+		unsortedOnly: boolean;
+		advance: boolean;
+		live: boolean;
+		onjump: (i: number) => void;
+		onunsortedOnly: (v: boolean) => void;
+		onadvance: (v: boolean) => void;
+		onlive: (v: boolean) => void;
+		onexit: () => void;
+		/** Like `onjump`, for a move that came from scrolling: the study is not moved. */
+		onfollow: (i: number) => void;
+	};
+	let {
+		board,
+		queue,
+		index,
+		unsorted,
+		unsortedOnly,
+		advance,
+		live,
+		onjump,
+		onunsortedOnly,
+		onadvance,
+		onlive,
+		onexit,
+		onfollow
+	}: Props = $props();
+
+	// Each explicit move (anything but following the scroll) moves the study.
+	let nav = $state({ n: 1 });
+	let followed = -1;
+	let lastIndex = -1;
+	$effect(() => {
+		const i = index;
+		if (i === lastIndex) return;
+		lastIndex = i;
+		if (i === followed) return;
+		nav = { n: nav.n + 1 };
+	});
+	let panel: HTMLElement | undefined = $state();
+	function follow(id: string) {
+		const a = document.activeElement;
+		if (a && panel?.contains(a) && a.closest('textarea, input')) return;
+		const i = queue.findIndex((e) => e.id === id);
+		if (i < 0 || i === index) return;
+		followed = i;
+		onfollow(i);
+	}
+	function pin(target: string) {
+		if (!ui.basket.includes(target)) toggleBasket(target);
+		toast.success(`${targetLabel(target)} 지점을 요청할 것에 담았다`);
+	}
+
+	const el = $derived(queue[index]);
+	const study = $derived(el ? studyBySlug.get(el.study) : undefined);
+	const inBasket = $derived(el ? ui.basket.includes(el.id) : false);
+	const from = $derived(Math.max(0, Math.min(index - 8, queue.length - 17)));
+	const strip = $derived(queue.slice(from, from + 17));
+	let filmEl: HTMLElement | undefined = $state();
+	$effect(() => {
+		const cur = filmEl?.querySelector<HTMLElement>('[aria-current="true"]');
+		if (el && cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+	});
+</script>
+
+<div class="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
+	<div class="flex h-11 items-center gap-x-4 gap-y-1 border-b px-4 max-md:h-auto max-md:flex-wrap max-md:py-1.5">
+		<span class="text-sm font-semibold tabular-nums" aria-live="polite" data-progress
+			>{queue.length ? index + 1 : 0} / {queue.length}</span
+		>
+		<span class="text-xs text-muted-foreground">안 고름 {unsorted}</span>
+		<Label class="text-[13px] font-normal"
+			><Checkbox checked={unsortedOnly} onCheckedChange={(v) => onunsortedOnly(v === true)} aria-label="안 고른 것만" />안 고른 것만</Label
+		>
+		<Label class="text-[13px] font-normal"
+			><Checkbox checked={advance} onCheckedChange={(v) => onadvance(v === true)} />분류하면 다음으로</Label
+		>
+		<Label class="text-[13px] font-normal"
+			><Checkbox checked={!live} onCheckedChange={(v) => onlive(v !== true)} />정지 화면만</Label
+		>
+		<span class="flex-1"></span>
+		<div class="flex items-center gap-1.5">
+			<Button variant="outline" size="sm" disabled={index === 0} onclick={() => onjump(index - 1)} aria-keyshortcuts="ArrowLeft"
+				><ChevronLeft />이전</Button
+			>
+			<Button
+				variant="outline"
+				size="sm"
+				disabled={index >= queue.length - 1}
+				onclick={() => onjump(index + 1)}
+				aria-keyshortcuts="ArrowRight">다음<ChevronRight /></Button
+			>
+			<Button variant="ghost" size="sm" onclick={onexit} class="max-md:hidden" aria-keyshortcuts="Escape"
+				>격자로 <Kbd>Esc</Kbd></Button
+			>
+		</div>
+	</div>
+
+	{#if el}
+		<div class="grid min-h-0 grid-cols-[minmax(0,1fr)_360px] max-md:grid-cols-1 max-md:grid-rows-[54dvh_minmax(0,1fr)]">
+			<div class="min-h-0 min-w-0 bg-black">
+				<FlowPane
+					{el}
+					{nav}
+					{live}
+					{inBasket}
+					{onlive}
+					oncurrent={follow}
+					onpin={pin}
+					onbasket={() => toggleBasket(el.id)}
+					onswipe={(d) => onjump(index + d)}
+					onescape={onexit}
+				/>
+			</div>
+			<aside bind:this={panel} class="grid min-h-0 content-start gap-3 overflow-y-auto overscroll-contain border-l p-3 max-md:border-t max-md:border-l-0" data-note-host aria-label="{el.handle} 판정">
+				<div class="flex items-start gap-2">
+					<span class="rounded-md bg-secondary px-2 py-0.5 text-sm font-semibold tabular-nums" data-handle>{el.handle}</span>
+					<h2 class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</h2>
+				</div>
+				<p class="text-[13px] leading-relaxed text-muted-foreground">{el.what}</p>
+				<p class="text-xs text-muted-foreground">{study?.label} · {study?.nameKo}</p>
+				<Verdict
+					{board}
+					id={el.id}
+					name={el.handle}
+					kind="element"
+					study={el.study}
+					onbucket={() => {
+						if (advance) onjump(index + 1);
+					}}
+				/>
+				<Button
+					variant={inBasket ? 'secondary' : 'outline'}
+					size="sm"
+					class="h-8 text-[13px]"
+					aria-pressed={inBasket}
+					onclick={() => toggleBasket(el.id)}
+					><Send />{inBasket ? 'Claude에게 요청할 것에 담김' : 'Claude에게 요청할 것에 담기'}<Kbd class="ml-auto">R</Kbd></Button
+				>
+			</aside>
+		</div>
+		<div class="flex gap-1.5 overflow-x-auto border-t bg-muted/40 px-4 py-2 [@media(max-height:759px)]:hidden" bind:this={filmEl} role="listbox" aria-label="이웃 요소">
+			{#each strip as e, i (e.id)}
+				<div class="w-24 shrink-0 p-0.5 max-md:w-16" aria-current={from + i === index}>
+					<Tile
+						el={e}
+						item={board.item(e.id)}
+						inBasket={ui.basket.includes(e.id)}
+						bucket={effective(board, e).bucket}
+						inherited={effective(board, e).inherited}
+						selected={from + i === index}
+						mini
+						onpick={() => onjump(from + i)}
+					/>
+				</div>
+			{/each}
+		</div>
+	{:else}
+		<div class="grid place-content-center justify-items-center gap-3 text-sm text-muted-foreground">
+			<p>{unsortedOnly ? '안 고른 요소가 없다. 모두 분류했다.' : '조건에 맞는 요소가 없다.'}</p>
+			{#if unsortedOnly}<Button variant="outline" size="sm" onclick={() => onunsortedOnly(false)}>모두 보기</Button>{/if}
+		</div>
+	{/if}
+</div>
