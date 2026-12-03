@@ -7,6 +7,8 @@ betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려�
 - 페이지: `/a-instrument/`, `/b-cinematic/`, `/c-editorial/`, `/d-nature/`
 - 공통 내용: `src/lib/content.ts`(논문 제목·학술지·연도는 실적 데이터 그대로, 그림 속 수치는 설명용 가짜)
 - 사진·영상은 저장소에 넣지 않는다(`static/*/media/`는 무시). 출처·허가는 `static/<방향>/MEDIA.md`에 적는다.
+  매체 파일을 더하거나 지우면 `pnpm media:manifest`로 `media-manifest.json`(이 기기에 있는 매체 파일 목록)을 다시 쓰고 함께 커밋한다.
+  CI는 매체 없이 빌드하면서 이 목록에 있는 파일이 없는 것만 넘어가고, 목록에 없는 매체 경로는 실패시킨다(`pnpm media:check`로 목록이 맞는지 본다).
 
 ## 돌리기
 

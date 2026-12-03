@@ -36,7 +36,8 @@ jobs:
           cache-dependency-path: spikes/landing-directions/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      # Media files are not in the repository; links to them are skipped, every other broken link fails.
+      # Media files are not in the repository. Only a missing file that media-manifest.json lists is
+      # skipped; a media path not on the list and every other broken link fail the build.
       - run: pnpm build
         env:
           BUILD_WITHOUT_MEDIA: '1'
