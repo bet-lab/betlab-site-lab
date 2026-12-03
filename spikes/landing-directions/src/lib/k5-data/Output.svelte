@@ -91,13 +91,13 @@
 	<span class="anchor" id="projects"></span>
 	<div class="pin">
 		<div class="text">
-			<p class="mark" id="software"><span class="n">08</span><span class="rule" aria-hidden="true"></span>Output · Software</p>
+			<p class="mark" id="software"><span class="dot" aria-hidden="true"></span>Output · Software</p>
 			<h2 id="k5-out-title">Open tools, assembled in public.</h2>
 			<p class="lede">
 				Four open-source packages from the lab. Each one has its documentation at bet-lab.github.io.
 			</p>
 			<div class="proj-note" style:opacity={pinned ? smooth(0.45, 0.65, q) : 1}>
-				<p class="mark"><span class="n">09</span><span class="rule" aria-hidden="true"></span>Output · Projects</p>
+				<p class="mark"><span class="dot hollow" aria-hidden="true"></span>Output · Projects</p>
 				<p class="proj-line">Research projects stay as outlines until they are public.</p>
 				<p class="tag">Placeholder</p>
 			</div>
@@ -177,31 +177,34 @@
 	.mark {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		margin: 0 0 20px;
-		font: 400 11px/1 var(--k5-mono);
-		letter-spacing: 0.1em;
+		gap: 12px;
+		margin: 0 0 22px;
+		font: 500 12px/1.2 var(--k5-mono);
+		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--k5-mute);
 		scroll-margin-top: 100px;
 	}
-	.mark .n {
-		color: var(--k5-chalk);
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--k5-chalk);
 	}
-	.mark .rule {
-		width: 32px;
-		height: 1px;
-		background: var(--k5-rule-strong);
+	.dot.hollow {
+		background: transparent;
+		border: 1px solid var(--k5-chalk);
 	}
 	h2 {
 		margin: 0;
-		font: 400 clamp(32px, 3.9vw, 56px) / 1.08 var(--k5-sans);
-		letter-spacing: -0.02em;
+		font: 800 clamp(44px, 5.4vw, 92px) / 0.93 var(--k5-sans);
+		font-stretch: 78%;
+		letter-spacing: -0.03em;
 	}
 	.lede {
-		margin: 20px 0 0;
+		margin: 24px 0 0;
 		max-width: 38ch;
-		font: 400 16px/1.55 var(--k5-sans);
+		font: 400 clamp(16px, 1.3vw, 20px) / 1.45 var(--k5-sans);
 		color: var(--k5-mute);
 	}
 	.proj-note {
@@ -212,7 +215,7 @@
 	.proj-line {
 		margin: 0 0 12px;
 		max-width: 30ch;
-		font: 400 clamp(18px, 1.5vw, 22px) / 1.3 var(--k5-sans);
+		font: 400 clamp(20px, 1.8vw, 28px) / 1.15 var(--k5-sans);
 	}
 	.tag {
 		display: inline-block;
@@ -220,7 +223,7 @@
 		padding: 4px 9px;
 		border: 1px dashed currentColor;
 		border-radius: 999px;
-		font: 400 10px/1 var(--k5-mono);
+		font: 500 10px/1 var(--k5-mono);
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		color: var(--k5-mute);
@@ -244,12 +247,10 @@
 		transform-style: preserve-3d;
 	}
 	.sw {
-		background: linear-gradient(180deg, #171a1c, #121416);
-		border: 1px solid rgba(236, 232, 220, 0.14);
-		border-radius: 10px;
-		box-shadow:
-			inset 0 1px 0 rgba(236, 232, 220, 0.06),
-			0 30px 60px -30px rgba(0, 0, 0, 0.9);
+		background: var(--k5-ink-2);
+		border: 1px solid rgba(236, 232, 220, 0.22);
+		border-radius: 14px;
+		box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.9);
 		transform-origin: 50% 50%;
 	}
 	.pinned .sw {
@@ -274,12 +275,12 @@
 	.sw a:focus-visible {
 		outline: 2px solid var(--k5-amber);
 		outline-offset: 4px;
-		border-radius: 10px;
+		border-radius: 14px;
 	}
 	.top {
 		display: flex;
 		justify-content: space-between;
-		font: 400 10px/1 var(--k5-mono);
+		font: 500 10px/1 var(--k5-mono);
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		color: var(--k5-mute);
@@ -295,8 +296,9 @@
 		min-height: 80px;
 	}
 	.name {
-		font: 500 clamp(17px, 1.3vw, 20px) / 1.1 var(--k5-sans);
-		letter-spacing: -0.005em;
+		font: 700 clamp(20px, 1.7vw, 27px) / 1 var(--k5-sans);
+		font-stretch: 85%;
+		letter-spacing: -0.01em;
 		transition: color 0.2s;
 	}
 	.url {
@@ -310,10 +312,10 @@
 		justify-content: space-between;
 		padding: 14px;
 		box-sizing: border-box;
-		border: 1px dashed rgba(236, 232, 220, 0.4);
-		border-radius: 10px;
+		border: 1px dashed rgba(236, 232, 220, 0.5);
+		border-radius: 14px;
 		background: repeating-linear-gradient(135deg, transparent 0 9px, rgba(236, 232, 220, 0.07) 9px 10px);
-		font: 400 10.5px/1 var(--k5-mono);
+		font: 500 11px/1 var(--k5-mono);
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--k5-mute);

@@ -18,10 +18,9 @@ const vert = /* glsl */ `
 attribute vec4 a0; attribute vec4 a1; attribute vec4 a2; attribute vec4 a3;
 attribute vec4 a4; attribute vec4 a5; attribute vec4 a6;
 attribute vec3 aSeed;
-uniform float uP, uTime, uPx, uSize, uSink, uW;
+uniform float uP, uTime, uPx, uSize, uSink;
 uniform vec3 uXfer;
 varying vec4 vCol;
-varying float vSoft;
 
 const vec3 CHALK = vec3(0.925, 0.91, 0.863);
 const vec3 HEAT = vec3(1.0, 0.353, 0.165);
@@ -95,23 +94,16 @@ void main() {
   float P = clamp(uP, 0.0, 7.0);
   int k = int(min(floor(P), 6.0));
   float f = P - float(k);
+  float d = aSeed.x * 0.42;
+  float ff = clamp((f - d) / 0.58, 0.0, 1.0);
+  ff = ff * ff * (3.0 - 2.0 * ff);
   vec4 A = lay(k);
   vec4 B = lay(k + 1);
-  // A left-to-right sweep with a little per-point jitter: the change reads like a scan.
-  float sweep = clamp((A.x / max(uW, 0.4) + 1.0) * 0.5, 0.0, 1.0);
-  float d = sweep * 0.3 + aSeed.x * 0.16;
-  float ff = clamp((f - d) / 0.54, 0.0, 1.0);
-  ff = ff * ff * ff * (ff * (ff * 6.0 - 15.0) + 10.0);
   vec3 pos = mix(A.xyz, B.xyz, ff);
-  // Curved trajectories: each point bends to one side of its straight path and dips back in depth,
-  // so the cloud defocuses mid-flight and comes back into focus when it lands. Steps that share a
-  // layout (network → exergy) do not move.
+  // Burst and regroup, except between steps that share a layout (network → exergy).
   float same = (k == 5) ? 0.0 : 1.0;
-  float arc = sin(3.14159 * ff) * same;
-  vec2 path = B.xy - A.xy;
-  vec2 perp = length(path) > 1e-4 ? normalize(vec2(-path.y, path.x)) : vec2(0.0, 1.0);
-  pos.xy += perp * arc * (aSeed.y - 0.5) * 0.34;
-  pos.z -= arc * (0.25 + 0.9 * aSeed.z);
+  vec3 dir = normalize(vec3(aSeed.y - 0.5, aSeed.z - 0.5, fract(aSeed.x * 7.13) - 0.5) + 1e-4);
+  pos += dir * sin(3.14159 * ff) * (0.18 + 0.32 * aSeed.z) * same;
 
   // Step 4 travellers: carried from the source lattice to the front one (transfer learning).
   float w4 = (k == 4) ? 1.0 - ff : ((k == 3) ? ff : 0.0);
@@ -131,14 +123,6 @@ void main() {
   vCol = mix(cA, cB, ff);
   vCol.a *= 1.0 - uSink;
   float sz = mix(szA, szB, ff);
-  // Fine grain: each point keeps its own size and brightness, within a narrow range.
-  sz *= 0.72 + 0.56 * aSeed.z;
-  vCol.a *= 0.82 + 0.18 * fract(aSeed.x * 13.7);
-  // Depth of field around z = 0: out-of-focus points grow, soften and fade.
-  float blur = clamp(abs(pos.z) * 0.42, 0.0, 1.4);
-  vSoft = blur;
-  vCol.a /= 1.0 + blur * 2.2;
-  sz *= 1.0 + blur * 1.3;
 
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
@@ -148,12 +132,10 @@ void main() {
 
 const frag = /* glsl */ `
 varying vec4 vCol;
-varying float vSoft;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float d = length(c);
-  float edge = 0.4 - min(vSoft, 1.0) * 0.34;
-  float a = smoothstep(0.5, edge, d) * vCol.a;
+  float a = smoothstep(0.5, 0.32, d) * vCol.a;
   if (a < 0.01) discard;
   gl_FragColor = vec4(vCol.rgb * a, a);
 }
@@ -199,7 +181,6 @@ export function createDots(canvas: HTMLCanvasElement, pointSize: number): Dots {
 			uPx: { value: dpr },
 			uSize: { value: pointSize },
 			uSink: { value: 0 },
-			uW: { value: 1.6 },
 			uXfer: { value: new Vector3() }
 		}
 	});
@@ -225,7 +206,6 @@ export function createDots(canvas: HTMLCanvasElement, pointSize: number): Dots {
 		resize(w, h) {
 			renderer.setSize(w, h, false);
 			camera.aspect = w / h;
-			material.uniforms.uW.value = w / h;
 			camera.updateProjectionMatrix();
 		},
 		render(p, sink, time) {

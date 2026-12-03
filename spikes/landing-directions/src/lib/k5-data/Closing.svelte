@@ -1,8 +1,7 @@
 <script lang="ts">
-	// The closing scene (Lusion's framed object moving against the type, kept quiet): a mid-size
-	// invitation beside a framed instrument where the stage's process replays in miniature —
-	// measurements → signals → distribution → forecast → exergy → calm curve. Amber stays in the
-	// dots and hairlines. Below: the index footer.
+	// The closing poster (Lusion's rounded frame + screen-wide type, on the amber inversion). Inside
+	// the frame the stage's process replays in miniature: measurements → signals → distribution →
+	// forecast → network → calm curve. Below: a direct join line and the index footer.
 	import { onMount } from 'svelte';
 	import { lab, nav, join } from '#lib/content.js';
 	import { fitted, layoutsFor, seedsFor } from './draw2d.js';
@@ -41,7 +40,7 @@
 			canvas.width = Math.round(w * dpr);
 			canvas.height = Math.round(h * dpr);
 			g.setTransform(dpr, 0, 0, dpr, 0, 0);
-			set = layoutsFor(w < 600 ? 900 : 1800, w, h);
+			set = layoutsFor(w < 600 ? 700 : 1400, w, h);
 			const seeds = seedsFor(set.N);
 			pos = cycle.map((s) => fitted(set!, STEP_LAYOUT[s], w, h, w < 600 ? 28 : 56));
 			styles = cycle.map((s) => {
@@ -78,10 +77,8 @@
 					sb = styles[k2][i];
 				const c = (j: number) => sa[j] + (sb[j] - sa[j]) * e;
 				g.fillStyle = `rgba(${(c(0) * 255) | 0},${(c(1) * 255) | 0},${(c(2) * 255) | 0},${c(3).toFixed(2)})`;
-				const r = 1.0 * c(4) * kz;
-				g.beginPath();
-				g.arc(x, y, r, 0, Math.PI * 2);
-				g.fill();
+				const r = 1.1 * c(4) * kz;
+				g.fillRect(x - r, y - r, r * 2, r * 2);
 			}
 		};
 		const frame = (now: number) => {
@@ -142,26 +139,22 @@
 	const qq = $derived(mode === 'static' ? 1 : q);
 </script>
 
+<section class="closing" id="join" bind:this={section} aria-labelledby="k5-join-title">
+	<p class="mark"><span class="dot" aria-hidden="true"></span>{join.en} · Prospective students and collaborators</p>
 
-<section class="closing" id="join" bind:this={section} aria-labelledby="k5-join-title" style:--q={qq}>
-	<div class="grid">
-		<div class="text">
-			<p class="mark"><span class="n">11</span><span class="rule" aria-hidden="true"></span>{join.en}</p>
-			<h2 id="k5-join-title">Work with us on data, buildings and energy.</h2>
-			<p class="lede">For prospective students and collaborators. Contact details are a placeholder for now.</p>
-			<p class="cta">
-				<a href="#join">{join.en} {lab.name} <span aria-hidden="true">→</span></a>
-				<span class="tag">Placeholder</span>
-			</p>
-		</div>
+	<div class="frame" style:--q={qq}>
+		<canvas bind:this={canvas} aria-hidden="true"></canvas>
+		<p class="frame-cap" aria-hidden="true"><span class="live"></span>{phase}</p>
+		<p class="frame-note">Data → decision, on repeat · illustrative</p>
+	</div>
 
-		<figure class="frame">
-			<canvas bind:this={canvas} aria-hidden="true"></canvas>
-			<figcaption>
-				<span class="live" aria-hidden="true"></span><span>{phase}</span>
-				<span class="ill">Data → decision, on repeat · illustrative</span>
-			</figcaption>
-		</figure>
+	<h2 id="k5-join-title" class="giant" style:--q={qq}>
+		<span>{join.en}</span> <span>{lab.name}</span>
+	</h2>
+
+	<div class="contact">
+		<p>Come and work with data, buildings and energy.</p>
+		<p class="ph">Contact details <span class="tag">Placeholder</span></p>
 	</div>
 
 	<footer class="index">
@@ -196,133 +189,123 @@
 <style>
 	.closing {
 		position: relative;
-		padding: 140px var(--k5-gutter) 56px;
-		background: var(--k5-ink);
-		color: var(--k5-chalk);
+		padding: 120px var(--k5-gutter) 56px;
+		background: var(--k5-amber);
+		color: var(--k5-ink);
 		overflow: hidden;
-		border-top: 1px solid var(--k5-rule);
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-		gap: 72px;
-		align-items: center;
-	}
-	.text {
-		transform: translateY(calc((1 - var(--q)) * 40px));
 	}
 	.mark {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		margin: 0 0 20px;
-		font: 400 11px/1 var(--k5-mono);
-		letter-spacing: 0.1em;
+		gap: 12px;
+		margin: 0 0 40px;
+		font: 600 12px/1.2 var(--k5-mono);
+		letter-spacing: 0.08em;
 		text-transform: uppercase;
-		color: var(--k5-mute);
 	}
-	.mark .n {
-		color: var(--k5-chalk);
-	}
-	.mark .rule {
-		width: 32px;
-		height: 1px;
-		background: var(--k5-rule-strong);
-	}
-	h2 {
-		margin: 0;
-		max-width: 16ch;
-		font: 400 clamp(32px, 3.9vw, 56px) / 1.08 var(--k5-sans);
-		letter-spacing: -0.02em;
-		text-wrap: balance;
-	}
-	.lede {
-		margin: 20px 0 0;
-		max-width: 38ch;
-		font: 400 16px/1.55 var(--k5-sans);
-		color: var(--k5-mute);
-	}
-	.cta {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		margin: 36px 0 0;
-	}
-	.cta a {
-		padding-bottom: 6px;
-		border-bottom: 1px solid var(--k5-amber);
-		font: 400 20px/1 var(--k5-sans);
-		color: var(--k5-chalk);
-		text-decoration: none;
-		transition: color 0.2s;
-	}
-	.cta a:hover {
-		color: var(--k5-amber);
-	}
-	.tag {
-		display: inline-block;
-		padding: 4px 8px;
-		border: 1px dashed var(--k5-rule-strong);
-		border-radius: 999px;
-		font: 400 10px/1 var(--k5-mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--k5-mute);
+	.dot {
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--k5-ink);
 	}
 	.frame {
 		position: relative;
-		margin: 0;
-		border: 1px solid rgba(255, 176, 0, 0.28);
-		border-radius: 12px;
+		width: min(100%, 1240px);
+		margin: 0 auto;
+		aspect-ratio: 2.3 / 1;
+		border-radius: 32px;
 		overflow: hidden;
-		background: #0a0c0d;
-		transform: translateY(calc((1 - var(--q)) * 120px)) scale(calc(0.9 + var(--q) * 0.1));
+		background: var(--k5-ink);
+		transform: translateY(calc((1 - var(--q)) * 140px)) scale(calc(0.86 + var(--q) * 0.14));
 		transform-origin: 50% 0;
 	}
 	.frame canvas {
 		display: block;
 		width: 100%;
-		aspect-ratio: 16 / 10;
+		height: 100%;
 	}
-	figcaption {
+	.frame-cap,
+	.frame-note {
+		position: absolute;
+		margin: 0;
+		font: 500 11px/1 var(--k5-mono);
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		color: var(--k5-chalk);
+	}
+	.frame-cap {
+		left: 24px;
+		top: 22px;
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 12px 16px;
-		border-top: 1px solid rgba(255, 176, 0, 0.18);
-		font: 400 10.5px/1 var(--k5-mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
 	}
 	.live {
-		width: 6px;
-		height: 6px;
+		width: 7px;
+		height: 7px;
 		border-radius: 50%;
 		background: var(--k5-amber);
 	}
-	.ill {
-		margin-left: auto;
+	.frame-note {
+		right: 24px;
+		bottom: 22px;
 		color: var(--k5-mute);
+	}
+	.giant {
+		margin: 28px 0 0;
+		font: 800 clamp(72px, 19.5vw, 340px) / 0.8 var(--k5-sans);
+		font-stretch: 75%;
+		letter-spacing: -0.045em;
+		white-space: nowrap;
+		text-align: center;
+		transform: translateY(calc((1 - var(--q)) * -60px));
+	}
+	.contact {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-end;
+		gap: 24px;
+		margin-top: 56px;
+		padding-bottom: 14px;
+		border-bottom: 4px solid var(--k5-ink);
+		font: 500 clamp(22px, 2.6vw, 44px) / 1.05 var(--k5-sans);
+		letter-spacing: -0.015em;
+	}
+	.contact p {
+		margin: 0;
+	}
+	.ph {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+	}
+	.tag {
+		display: inline-block;
+		padding: 4px 9px;
+		border: 1px dashed currentColor;
+		border-radius: 999px;
+		font: 600 10px/1 var(--k5-mono);
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		vertical-align: middle;
 	}
 	.index {
 		display: grid;
 		grid-template-columns: 1.1fr 1fr 1fr;
 		gap: 40px;
-		margin-top: 120px;
-		padding-top: 28px;
-		border-top: 1px solid var(--k5-rule);
-		font: 400 11.5px/1.75 var(--k5-mono);
+		margin-top: 48px;
+		font: 500 12px/1.7 var(--k5-mono);
 		letter-spacing: 0.04em;
-		color: var(--k5-mute);
 	}
 	.index p {
 		margin: 0;
 	}
 	.wm {
+		font: 800 30px/1 var(--k5-sans);
+		font-stretch: 80%;
+		letter-spacing: -0.03em;
 		margin-bottom: 12px !important;
-		font: 500 22px/1 var(--k5-sans);
-		letter-spacing: -0.01em;
-		color: var(--k5-chalk);
 	}
 	ol {
 		margin: 0;
@@ -337,16 +320,12 @@
 		gap: 8px;
 		break-inside: avoid;
 		padding: 3px 0;
+		text-transform: uppercase;
 		scroll-margin-top: 100px;
 	}
-	li a {
-		color: var(--k5-chalk);
-		font: 400 13.5px/1.5 var(--k5-sans);
-	}
 	li a span {
-		margin-right: 10px;
-		font: 400 10.5px/1 var(--k5-mono);
-		color: var(--k5-mute);
+		margin-right: 8px;
+		opacity: 0.6;
 	}
 	a {
 		color: inherit;
@@ -360,10 +339,9 @@
 	.top:hover,
 	.lang a:hover {
 		text-decoration: underline;
-		text-underline-offset: 4px;
 	}
 	a:focus-visible {
-		outline: 2px solid var(--k5-amber);
+		outline: 2px solid var(--k5-ink);
 		outline-offset: 3px;
 	}
 	.util {
@@ -373,36 +351,34 @@
 	}
 	.lang {
 		margin-bottom: 8px;
-		color: var(--k5-chalk);
 	}
 	.top {
 		margin-top: 12px;
-		color: var(--k5-chalk);
+		text-transform: uppercase;
 	}
 
 	@media (max-width: 900px) {
 		.closing {
-			padding: 96px var(--k5-gutter) 70px;
+			padding: 90px var(--k5-gutter) 70px;
 		}
-		.grid {
-			grid-template-columns: 1fr;
-			gap: 40px;
-		}
-		.frame canvas {
+		.frame {
 			aspect-ratio: 4 / 5;
+			border-radius: 24px;
 		}
-		.ill {
-			display: none;
+		.giant {
+			white-space: normal;
+			text-align: left;
+			font-size: clamp(64px, 27vw, 140px);
+		}
+		.giant span {
+			display: block;
+		}
+		.contact {
+			flex-direction: column;
+			align-items: flex-start;
 		}
 		.index {
 			grid-template-columns: 1fr;
-			margin-top: 72px;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.text,
-		.frame {
-			transform: none;
 		}
 	}
 </style>

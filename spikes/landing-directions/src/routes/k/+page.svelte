@@ -1,11 +1,73 @@
 <script lang="ts">
-	// Side-by-side overview of the round-3 concept landings: one full-scroll recording each,
+	// Side-by-side overview of the concept landings (rounds 3 and 4): one full-scroll recording each,
 	// with a link to the live page. Recordings are private clips kept out of git (static/k/media/).
-	const concepts = [
+	// A revision is a separate card ("v2") next to the study it revises; the original stays as built.
+	type Concept = {
+		id: string;
+		slug: string;
+		round: 3 | 4;
+		status: string;
+		folded?: boolean;
+		title: string;
+		story: string;
+		flow: string[];
+	};
+
+	// Show only studies whose route is built, so a card never points at a missing page.
+	const built = new Set(
+		Object.keys(import.meta.glob('/src/routes/*/+page.svelte')).map((p) => p.split('/')[3])
+	);
+
+	const all: Concept[] = [
+		{
+			id: 'S1',
+			slug: 's1-reality',
+			round: 4,
+			status: '원본 — 첫 화면부터 점묘',
+			title: '현실이 점으로 풀려 연구의 그림이 된다',
+			story: '구역마다 실제 장면 하나로 열고, 점이 풀려 그 주제의 그림으로 다시 모인다.',
+			flow: [
+				'점묘 사진이 한쪽 앞선부터 풀리고, 점이 자리를 잡으면 같은 좌표의 깨끗한 선이 그 위에 그려진다',
+				'장면 다섯: 도시, 배관 벽, 사무 입면, 제어반, 냉각탑. 글은 좌우를 번갈아 놓인다',
+				'프로젝트와 소프트웨어는 점이 날아와 카드가 되고, 논문과 합류로 끝난다'
+			]
+		},
+		{
+			id: 'S1 v2',
+			slug: 's1-reality-v2',
+			round: 4,
+			status: '수정판 — 또렷한 사진으로 열고, 스크롤하면 점으로 바뀜',
+			title: '현실이 점으로 풀려 연구의 그림이 된다',
+			story: 'S1과 같은 이야기. 여는 장면만 다르다: 사진이 먼저 보이고 불 켜진 창부터 점이 된다.',
+			flow: ['첫 화면은 원래 사진', '스크롤 첫 한 화면 동안 사진이 점으로 바뀐다', '그 뒤는 S1과 같다']
+		},
+		{
+			id: 'S2',
+			slug: 's2-swarm',
+			round: 4,
+			status: '원본 — 첫 화면부터 점묘',
+			title: '한 장면에서 시작한 점이 끝까지 간다',
+			story: '사진은 여는 장면 하나뿐. 거기서 풀린 점 무리가 사진의 색을 지닌 채 끝까지 남는다.',
+			flow: [
+				'크림 바탕이 차오르며 사진의 점 일부가 떠올라 하나의 무리가 된다',
+				'무리가 구역마다 다른 그림으로 모이고, 자리를 잡는 순간 가는 벡터 선이 그려진다',
+				'마지막에 무리가 둥근 틀 안으로 돌아가 처음의 사진을 다시 짓는다'
+			]
+		},
+		{
+			id: 'S2 v2',
+			slug: 's2-swarm-v2',
+			round: 4,
+			status: '수정판 — 또렷한 사진으로 열고, 스크롤하면 점으로 바뀜',
+			title: '한 장면에서 시작한 점이 끝까지 간다',
+			story: 'S2와 같은 이야기. 여는 장면만 다르다: 사진이 먼저 보이고 거기서 점이 태어난다.',
+			flow: ['첫 화면은 원래 사진', '스크롤 첫 한 화면 동안 사진이 점 무리로 바뀐다', '그 뒤는 S2와 같다']
+		},
 		{
 			id: 'K1',
 			slug: 'k1-lenses',
-			status: '다듬음 — 모형과 렌즈 그림의 디테일을 올림',
+			round: 3,
+			status: '원본 — 디테일이 모자라다는 판정을 받은 판',
 			title: '한 도시, 네 개의 렌즈',
 			story: '같은 도시를 네 가지 방법으로 다시 본다.',
 			flow: [
@@ -15,9 +77,46 @@
 			]
 		},
 		{
+			id: 'K1 v2',
+			slug: 'k1-lenses-v2',
+			round: 3,
+			status: '수정판 — 모형과 렌즈 그림의 디테일을 올림',
+			title: '한 도시, 네 개의 렌즈',
+			story: 'K1과 같은 이야기와 구성. 도시 모형과 네 렌즈 그림을 더 정밀하게 그렸다.',
+			flow: [
+				'빛과 그림자, 건물마다 다른 입면, 옥상 설비, 거리(차선·가로등·지나가는 차), 받침의 지층 단면',
+				'렌즈마다 배관 굵기 위계, 구간 막대, 예측 카드, 여섯 단계 범례',
+				'구성과 순서는 K1과 같다'
+			]
+		},
+		{
+			id: 'K5',
+			slug: 'k5-data',
+			round: 3,
+			status: '원본 — 서체가 과하다는 판정을 받은 판',
+			title: '데이터가 결정이 되기까지',
+			story: '측정값이 모이고, 분포가 되고, 예측이 되고, 더 나은 운전이 된다.',
+			flow: [
+				'같은 점 수천 개가 페이지 내내 모양을 바꾼다: 글자, 측정값, 신호, 분포, 예측, 건물과 네트워크, 운전 곡선',
+				'소프트웨어 판이 원근으로 겹쳤다 펼쳐진다',
+				'밝은 종이 위의 논문, 호박색 합류로 끝난다'
+			]
+		},
+		{
+			id: 'K5 v2',
+			slug: 'k5-data-v2',
+			round: 3,
+			status: '수정판 — 서체를 절제하고 마무리를 조용하게',
+			title: '데이터가 결정이 되기까지',
+			story: 'K5와 같은 이야기. 굵고 큰 글자를 걷어 내고 점의 질감과 주석을 다듬었다.',
+			flow: ['Hanken Grotesk 400~500', '어두운 마무리', '점 질감·주석·논문 계기판']
+		},
+		{
 			id: 'K2',
 			slug: 'k2-scale',
+			round: 3,
 			status: '접음 — 공간 규모를 지나치게 강조',
+			folded: true,
 			title: '방에서 도시까지',
 			story: '방 하나의 온도에서 도시의 에너지까지, 같은 방법이 통한다.',
 			flow: [
@@ -29,7 +128,9 @@
 		{
 			id: 'K4',
 			slug: 'k4-masterplan',
+			round: 3,
 			status: '접음 — 색·디자인·서체가 취향이 아님',
+			folded: true,
 			title: '마스터플랜 도면',
 			story: '연구실의 계획이 한 장의 큰 도면이다.',
 			flow: [
@@ -37,20 +138,14 @@
 				'물러나면 도면이 사이트 지도가 되고, 설비 일람표(소프트웨어)와 도면 목록(논문)으로 들어간다',
 				'도면이 블록 단위로 어두워지며 표제란 푸터와 합류로 끝난다'
 			]
-		},
-		{
-			id: 'K5',
-			slug: 'k5-data',
-			status: '다듬음 — 서체를 절제하고 마무리를 조용하게',
-			title: '데이터가 결정이 되기까지',
-			story: '측정값이 모이고, 분포가 되고, 예측이 되고, 더 나은 운전이 된다.',
-			flow: [
-				'같은 점 수천 개가 페이지 내내 모양을 바꾼다: 글자, 측정값, 신호, 분포, 예측, 건물과 네트워크, 운전 곡선',
-				'소프트웨어 판이 원근으로 겹쳤다 펼쳐진다',
-				'밝은 종이 위의 논문, 호박색 합류로 끝난다'
-			]
 		}
-	].sort((a, b) => Number(a.status.startsWith('접음')) - Number(b.status.startsWith('접음')));
+	];
+	const concepts = all.filter((c) => built.has(c.slug));
+	const groups = [
+		{ title: '4차 — 실사 점묘 계열', items: concepts.filter((c) => c.round === 4) },
+		{ title: '3차 — 컨셉 넷', items: concepts.filter((c) => c.round === 3 && !c.folded) },
+		{ title: '접은 컨셉', items: concepts.filter((c) => c.folded) }
+	].filter((g) => g.items.length > 0);
 
 	// Play a clip only while it is on screen.
 	function playWhenVisible(video: HTMLVideoElement) {
@@ -68,45 +163,51 @@
 </script>
 
 <svelte:head>
-	<title>betlab · 컨셉 넷 비교</title>
+	<title>betlab · 시안 비교</title>
 </svelte:head>
 
 <main>
 	<header>
-		<p class="kicker">betlab 랜딩 · 3차</p>
-		<h1>컨셉 넷, 처음부터 끝까지</h1>
+		<p class="kicker">betlab 랜딩 · 3차와 4차</p>
+		<h1>시안 전체, 처음부터 끝까지</h1>
 		<p class="lead">
-			각 컨셉의 랜딩 전체를 위에서 아래까지 스크롤한 녹화입니다(약 34초). 움직임의 결은 직접 스크롤해야
-			정확하니, 마음에 드는 것은 링크로 열어 보세요. 그림 속 수치와 도시는 설명용이고, 사진은 임시 스톡입니다.
+			각 시안의 랜딩 전체를 위에서 아래까지 스크롤한 녹화입니다(약 34초). 움직임의 결은 직접 스크롤해야
+			정확하니, 마음에 드는 것은 링크로 열어 보세요. 수정판(v2)은 원본을 덮어쓰지 않고 따로 둡니다. 그림 속
+			수치와 도시는 설명용이고, 사진은 임시 스톡입니다.
 		</p>
 	</header>
 
-	<div class="grid">
-		{#each concepts as c (c.id)}
-			<article>
-				<video
-					{@attach playWhenVisible}
-					src="./media/{c.slug}.mp4"
-					poster="./media/{c.slug}.jpg"
-					muted
-					loop
-					playsinline
-					controls
-					preload="none"
-					aria-label="{c.title} 전체 스크롤 녹화"
-				></video>
-				<h2><span class="n">{c.id}</span>{c.title}</h2>
-				<p class="status" class:folded={c.status.startsWith('접음')}>{c.status}</p>
-				<p class="story">{c.story}</p>
-				<ul>
-					{#each c.flow as line (line)}
-						<li>{line}</li>
-					{/each}
-				</ul>
-				<a class="open" href="../{c.slug}/">직접 스크롤해 보기 →</a>
-			</article>
-		{/each}
-	</div>
+	{#each groups as g (g.title)}
+		<section>
+			<h2 class="group">{g.title}</h2>
+			<div class="grid">
+				{#each g.items as c (c.id)}
+					<article>
+						<video
+							{@attach playWhenVisible}
+							src="./media/{c.slug}.mp4"
+							poster="./media/{c.slug}.jpg"
+							muted
+							loop
+							playsinline
+							controls
+							preload="none"
+							aria-label="{c.id} {c.title} 전체 스크롤 녹화"
+						></video>
+						<h3><span class="n">{c.id}</span>{c.title}</h3>
+						<p class="status" class:folded={c.folded}>{c.status}</p>
+						<p class="story">{c.story}</p>
+						<ul>
+							{#each c.flow as line (line)}
+								<li>{line}</li>
+							{/each}
+						</ul>
+						<a class="open" href="../{c.slug}/">직접 스크롤해 보기 →</a>
+					</article>
+				{/each}
+			</div>
+		</section>
+	{/each}
 
 	<footer>
 		<a href="../refs/">효과 참고 갤러리</a> · <a href="../">시안 전체 목록</a>
@@ -148,11 +249,21 @@
 		margin: 0;
 		color: #3c3c39;
 	}
+	section {
+		margin-top: 56px;
+	}
+	.group {
+		margin: 0 0 20px;
+		padding-bottom: 8px;
+		border-bottom: 1px solid #cfcfca;
+		font-size: 17px;
+		font-weight: 600;
+		line-height: 1.3;
+	}
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
 		gap: 48px 24px;
-		margin-top: 40px;
 	}
 	article {
 		min-width: 0;
@@ -164,7 +275,7 @@
 		background: #111;
 		border: 1px solid #cfcfca;
 	}
-	h2 {
+	h3 {
 		display: flex;
 		gap: 10px;
 		align-items: baseline;

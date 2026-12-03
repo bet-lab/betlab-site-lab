@@ -12,13 +12,8 @@ export const STEP_LAYOUT = [0, 1, 2, 3, 4, 5, 5, 6] as const;
 export const STEP_COUNT = STEP_LAYOUT.length;
 
 export type Frame = { W: number; mobile: boolean };
-/** A small mono annotation pinned to a world point, shown while its step is on screen. */
-export type Note = { step: number; x: number; y: number; z: number; text: string; side: 'r' | 'l' | 'a' | 'b'; mark?: boolean };
-export type LayoutSet = { layouts: Float32Array[]; notes: Note[]; N: number; frame: Frame };
-
-let NOTES: Note[] = [];
-const note = (step: number, x: number, y: number, z: number, text: string, side: Note['side'] = 'r', mark = true) =>
-	NOTES.push({ step, x, y, z, text, side, mark });
+export type Readout = { index: number; label: string };
+export type LayoutSet = { layouts: Float32Array[]; readouts: Readout[]; N: number; frame: Frame };
 
 function mulberry32(seed: number) {
 	let a = seed >>> 0;
@@ -98,7 +93,7 @@ function alongPolyline(pts: [number, number][], n: number, emit: (x: number, y: 
 // ---------------------------------------------------------------- L0: the name, made of dots
 function wordLayout(N: number, f: Frame, r: Rng): Float32Array {
 	const out = new Out(N);
-	const lines = ['betlab'];
+	const lines = f.mobile ? ['bet', 'lab'] : ['betlab'];
 	let pix: { x: number; y: number }[] = [];
 	let cw = 1,
 		ch = 1;
@@ -107,8 +102,9 @@ function wordLayout(N: number, f: Frame, r: Rng): Float32Array {
 		const c = document.createElement('canvas');
 		const g = c.getContext('2d', { willReadFrequently: true });
 		if (g) {
-			const font = `500 ${size}px "Hanken Grotesk Variable", "Helvetica Neue", Arial, sans-serif`;
+			const font = `800 ${size}px "Bricolage Grotesque Variable", "Arial Black", sans-serif`;
 			g.font = font;
+			g.fontStretch = 'semi-condensed';
 			const widths = lines.map((l) => g.measureText(l).width);
 			cw = Math.ceil(Math.max(...widths) + 8);
 			const lh = size * 0.86;
@@ -116,6 +112,7 @@ function wordLayout(N: number, f: Frame, r: Rng): Float32Array {
 			c.width = cw;
 			c.height = ch;
 			g.font = font;
+			g.fontStretch = 'semi-condensed';
 			g.fillStyle = '#fff';
 			g.textBaseline = 'alphabetic';
 			lines.forEach((l, i) => g.fillText(l, 4, lh * (i + 1) - size * 0.06));
@@ -130,13 +127,9 @@ function wordLayout(N: number, f: Frame, r: Rng): Float32Array {
 		ch = 160;
 		pix = Array.from({ length: 2000 }, () => ({ x: r() * cw, y: r() * ch }));
 	}
-	const boxW = f.mobile ? f.W * 1.62 : Math.min(f.W * 1.18, 1.9);
+	const boxW = f.mobile ? f.W * 1.78 : f.W * 1.86;
 	const scale = boxW / cw;
-	const cy = f.mobile ? 0.3 : 0.2;
-	const hw = boxW / 2,
-		hh = (ch * scale) / 2;
-	note(0, hw, cy - hh * 0.78, 0, f.mobile ? `${N.toLocaleString('en')} points` : `${N.toLocaleString('en')} points · one per reading`, 'b', false);
-	note(0, -hw, cy + hh * 0.9, 0, 'Fig. 0 — the name, measured', 'a', false);
+	const cy = f.mobile ? 0.38 : 0.12;
 	for (let k = 0; k < N; k++) {
 		const p = pix[Math.floor(r() * pix.length)];
 		const x = (p.x + r() - cw / 2) * scale;
@@ -147,7 +140,7 @@ function wordLayout(N: number, f: Frame, r: Rng): Float32Array {
 }
 
 // ---------------------------------------------------------------- L1: scattered measurements
-function scatterLayout(N: number, f: Frame, r: Rng): Float32Array {
+function scatterLayout(N: number, f: Frame, r: Rng, readouts: Readout[]): Float32Array {
 	const out = new Out(N);
 	const clusters = Array.from({ length: 9 }, () => ({
 		x: (r() * 2 - 1) * 0.9,
@@ -191,7 +184,7 @@ function scatterLayout(N: number, f: Frame, r: Rng): Float32Array {
 		out.a[o + 1] = sy;
 		out.a[o + 2] = 0;
 		out.a[o + 3] = P(1, 0.5);
-		note(1, sx * f.W, sy, 0, label, sx > 0.5 ? 'l' : 'r');
+		readouts.push({ index, label });
 	});
 	return out.a;
 }
@@ -201,7 +194,7 @@ function seriesLayout(N: number, f: Frame, r: Rng): Float32Array {
 	const out = new Out(N);
 	const R = f.mobile ? 8 : 12;
 	const [y0, y1] = f.mobile ? [0.1, 0.84] : [-0.02, 0.78];
-	const [x0, x1] = [-f.W * (f.mobile ? 0.92 : 0.84), f.W * (f.mobile ? 0.92 : 0.9)];
+	const [x0, x1] = [-f.W * 0.92, f.W * 0.92];
 	const gap = (y1 - y0) / (R - 1);
 	const highlight = new Set(f.mobile ? [2, 5] : [3, 8]);
 	const per = Math.floor(N / R);
@@ -214,8 +207,6 @@ function seriesLayout(N: number, f: Frame, r: Rng): Float32Array {
 		const spikeAt = r();
 		let walk = 0;
 		const yr = y1 - row * gap;
-		if (!f.mobile) note(2, x0 - 0.02, yr, 0, `CH ${String(row + 1).padStart(2, '0')}`, 'l', false);
-		else if (row === 0 || row === R - 1) note(2, x0, yr + gap * 0.42, 0, row === 0 ? 'CH 01' : `CH ${String(R).padStart(2, '0')}`, 'a', false);
 		for (let j = 0; j < n; j++) {
 			const t = j / (n - 1);
 			walk = walk * 0.96 + gauss(r) * 0.08;
@@ -267,10 +258,6 @@ function distLayout(N: number, f: Frame, r: Rng): Float32Array {
 	const obs = Math.floor(B * 0.62);
 	const mk = Math.min(70, out.left);
 	for (let i = 0; i < mk; i++) out.push(x0 + (obs + 0.5) * pitch, yb + (i / mk) * h * 1.04, 0.01, P(2, 0));
-	note(3, x0 + (obs + 0.5) * pitch, yb + h * 1.04, 0, 'Observed', 'r');
-	const peak = counts.indexOf(Math.max(...counts));
-	note(3, x0 + (peak + 0.5) * pitch, yb + counts[peak] * pitchY, 0, 'Median', 'l');
-	note(3, x0 + w * 0.06, yb + 0.02, 0, 'Tail · 5 %', 'a', false);
 	// Fainter distributions behind (other buildings), as dotted outlines.
 	let ridge = 0;
 	while (out.left) {
@@ -308,7 +295,6 @@ function mlLayout(N: number, f: Frame, r: Rng): { a: Float32Array; xfer: [number
 		if (i === hist - 1) yNow = y;
 		out.push(fx0 + (fnow - fx0) * t, y, 0, P(0, 0));
 	}
-	note(4, fnow, yNow, 0, 'Now', 'a');
 	const mu = (t: number) => yNow + fh * (0.12 * Math.sin(t * 4.2 + 0.4) - 0.04 * t);
 	const sig = (t: number) => fh * (0.015 + 0.2 * t);
 	const median = Math.floor(N * 0.04);
@@ -384,18 +370,6 @@ function mlLayout(N: number, f: Frame, r: Rng): { a: Float32Array; xfer: [number
 			out.push(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t, P(2, 0.2));
 		}
 	}
-	{
-		const h = side / 2;
-		const fa = onPlane(0, -h, h),
-			ba = onPlane(2, 0, h);
-		note(4, fa[0], fa[1], fa[2], f.mobile ? 'B · target' : 'Building B · target model', 'a');
-		note(4, ba[0], ba[1], ba[2], f.mobile ? 'A · source' : 'Building A · source model', 'a');
-		note(4, fx1, mu(1), 0, f.mobile ? 'P10–P90' : 'Forecast · P10–P90', f.mobile ? 'l' : 'r');
-		if (!f.mobile) {
-			const mid = onPlane(1, 0, -h);
-			note(4, mid[0], mid[1], mid[2], 'Transfer A → B', 'b', false);
-		}
-	}
 	// Travellers sit on the back (source) plane; the shader carries them to the front plane.
 	const xfer: [number, number, number] = [nrm[0] * 2 * gap, nrm[1] * 2 * gap, nrm[2] * 2 * gap];
 	while (out.left) {
@@ -409,8 +383,8 @@ function mlLayout(N: number, f: Frame, r: Rng): { a: Float32Array; xfer: [number
 function networkLayout(N: number, f: Frame, r: Rng): Float32Array {
 	const out = new Out(N);
 	const W = f.W;
-	const yb = f.mobile ? 0.34 : -0.4; // ground line
-	const top = f.mobile ? 0.76 : -0.02;
+	const yb = f.mobile ? 0.34 : -0.34; // ground line
+	const top = f.mobile ? 0.76 : 0.1;
 	const xL = -W * 0.92,
 		xR = W * (f.mobile ? 0.92 : 0.8);
 	const hMax = top - yb;
@@ -431,7 +405,7 @@ function networkLayout(N: number, f: Frame, r: Rng): Float32Array {
 	const bld = specs.map(([c, w, h]) => ({ x0: (c - w / 2) * W, x1: (c + w / 2) * W, h: h * hMax }));
 	const plant = { x: f.mobile ? 0.74 * W : -0.86 * W, y: f.mobile ? yb - 0.16 : yb - 0.24, r: f.mobile ? 0.07 : 0.085 };
 	const header = f.mobile ? yb - 0.1 : yb - 0.14;
-	const bhTop = f.mobile ? yb - 0.28 : yb - 0.36,
+	const bhTop = f.mobile ? yb - 0.28 : yb - 0.42,
 		bhBot = f.mobile ? 0.0 : -0.95;
 	const counts = {
 		outline: Math.floor(N * 0.27),
@@ -514,11 +488,6 @@ function networkLayout(N: number, f: Frame, r: Rng): Float32Array {
 		const rr = r() < 0.7 ? plant.r : plant.r * Math.sqrt(r()) * 0.6;
 		out.push(plant.x + Math.cos(a) * rr, plant.y + Math.sin(a) * rr, 0, P(3, 0));
 	}
-	note(5, plant.x, plant.y + plant.r, 0, 'Plant · heat pump', f.mobile ? 'l' : 'r');
-	note(5, bld[1].x0 + (bld[1].x1 - bld[1].x0) * 0.4, yb + bld[1].h + 0.05, 0, 'PV', 'a', false);
-	note(6, plant.x, plant.y + plant.r, 0, 'High exergy', f.mobile ? 'a' : 'r');
-	const last = bld[bld.length - 1];
-	note(6, (last.x0 + last.x1) / 2, header, 0, 'Low · end use', 'b');
 	// Ground loop and boreholes (type 2) take the rest.
 	const holes = f.mobile ? 6 : 9;
 	const hxs = Array.from({ length: holes }, (_, i) =>
@@ -535,7 +504,6 @@ function networkLayout(N: number, f: Frame, r: Rng): Float32Array {
 		loopN,
 		(x, y, t) => out.push(x, y, 0, P(2, t * 0.3))
 	);
-	note(5, hxs[holes - 1], bhBot + 0.04, 0, 'Borehole field', f.mobile ? 'l' : 'r');
 	let h = 0;
 	while (out.left) {
 		const x = hxs[h % holes];
@@ -559,7 +527,6 @@ function calmLayout(N: number, f: Frame, r: Rng): Float32Array {
 		const x = x0 + r() * (x1 - x0);
 		out.push(x, calm(x) + gauss(r) * 0.006, 0, P(0, r()));
 	}
-	note(7, f.W * (f.mobile ? 0.3 : 0.55), calm(f.W * (f.mobile ? 0.3 : 0.55)), 0, 'Optimised', 'a');
 	// The original, unruly operation behind it: one ragged line around the calm one.
 	const nJ = out.left;
 	const S = 260;
@@ -577,22 +544,18 @@ function calmLayout(N: number, f: Frame, r: Rng): Float32Array {
 		const j = jag[i0] + (jag[Math.min(S - 1, i0 + 1)] - jag[i0]) * (fi - i0);
 		out.push(x, calm(x) + j * amp * 1.1 + gauss(r) * 0.003, -0.2, P(1, r()));
 	}
-	{
-		const x = -f.W * (f.mobile ? 0.5 : 0.62);
-		note(7, x, calm(x) - amp * 1.6, 0, 'As operated', 'b', false);
-	}
 	return out.a;
 }
 
 /** Build all layouts for a viewport. `mobile` switches to portrait compositions. */
 export function buildLayouts(N: number, W: number, mobile: boolean, seed = 7): LayoutSet & { xfer: [number, number, number] } {
 	const frame: Frame = { W, mobile };
-	NOTES = [];
+	const readouts: Readout[] = [];
 	const r = mulberry32(seed);
 	const ml = mlLayout(N, frame, r);
 	const layouts = [
 		wordLayout(N, frame, r),
-		scatterLayout(N, frame, r),
+		scatterLayout(N, frame, r, readouts),
 		seriesLayout(N, frame, r),
 		distLayout(N, frame, r),
 		ml.a,
@@ -601,9 +564,7 @@ export function buildLayouts(N: number, W: number, mobile: boolean, seed = 7): L
 	];
 	// Shuffle every layout except L1 (readout indices are fixed there) so points travel far.
 	for (const i of [0, 2, 3, 4, 5, 6]) layouts[i] = shuffleInto(layouts[i], N, mulberry32(seed + i * 17));
-	const notes = NOTES;
-	NOTES = [];
-	return { layouts, notes, N, frame, xfer: ml.xfer };
+	return { layouts, readouts, N, frame, xfer: ml.xfer };
 }
 
 /** Project a world point to CSS pixels (camera at z = CAM_Z, half-height 1 at z = 0). */
