@@ -9,8 +9,11 @@
 //   - a field that was only focused writes nothing.
 import { SvelteMap } from 'svelte/reactivity';
 
-/** Resolves to false when the save failed; anything else counts as saved. */
-export type Saver = (text: string) => Promise<boolean> | boolean | void;
+/**
+ * Resolves to false when the save failed (the draft is kept and tried again) and to 'gone' when
+ * the target no longer exists (the draft is dropped); anything else counts as saved.
+ */
+export type Saver = (text: string) => Promise<boolean | 'gone'> | boolean | 'gone' | void;
 
 type Draft = {
 	typed: string;
@@ -83,7 +86,12 @@ export async function flushDraft(key: string) {
 	drafts.set(key, { ...d, dirty: false, unconfirmed: true });
 	let ok = false;
 	try {
-		ok = (await savers.get(key)?.(text)) !== false;
+		const result = await savers.get(key)?.(text);
+		if (result === 'gone') {
+			dropDraft(key);
+			return;
+		}
+		ok = result !== false;
 	} catch {
 		ok = false;
 	}

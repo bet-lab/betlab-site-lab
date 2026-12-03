@@ -33,13 +33,17 @@
 	}
 	const isElement = (id: string) => id.includes(':');
 	// Bound to one request id, so a save that runs later still goes to the request it was typed for.
+	// When the confirmed state no longer has the request (removed here, on another device or by the
+	// assistant) there is nothing to save to: 'gone' tells the draft to stop instead of retrying.
 	const saveText = (rid: string) => (t: string) =>
-		board.send({ op: 'request.set', id: rid, patch: { text: t } });
-	function remove(rid: string) {
+		board.base.requests.some((r) => r.id === rid)
+			? board.send({ op: 'request.set', id: rid, patch: { text: t } })
+			: ('gone' as const);
+	async function remove(rid: string) {
 		if (!confirm('이 요청을 지울까요?')) return;
-		// Its unsaved text has nowhere to go once the request is gone.
-		dropDraft(`request:${rid}`);
-		void board.send({ op: 'request.remove', id: rid });
+		// Only a removal that went through makes the unsaved text pointless. If it fails the request
+		// comes back, and its text must still be there.
+		if (await board.send({ op: 'request.remove', id: rid })) dropDraft(`request:${rid}`);
 	}
 </script>
 
