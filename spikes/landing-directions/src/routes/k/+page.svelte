@@ -5,7 +5,7 @@
 	type Concept = {
 		id: string;
 		slug: string;
-		round: 3 | 4 | 5;
+		round: 3 | 4 | 5 | 6;
 		status: string;
 		folded?: boolean;
 		title: string;
@@ -19,6 +19,42 @@
 	);
 
 	const all: Concept[] = [
+		{
+			id: 'B3 v2',
+			slug: 'b3-cinematic-v2',
+			round: 6,
+			status: '6차 — 내용 구성을 걷어낸 수정판',
+			title: '영상 위의 계측',
+			story: 'B3에서 주제 설명·논문·소프트웨어를 걷고, 영상과 주석만으로 더 프로페셔널하게.',
+			flow: ['장면 3~5개, 글 최소', '원본 B3는 그대로 있다']
+		},
+		{
+			id: 'A3 v2',
+			slug: 'a3-instrument-v2',
+			round: 6,
+			status: '6차 — 내용 구성을 걷어낸 수정판',
+			title: '빛나는 선과 입체',
+			story: 'A3에서 주제 카드·표·논문을 걷고, 하나의 무대에서 큰 변모 두세 번으로.',
+			flow: ['장면 3~5개, 글 최소', '원본 A3는 그대로 있다']
+		},
+		{
+			id: 'F1 v2',
+			slug: 'f1-flow-v2',
+			round: 6,
+			status: '6차 — 내용 구성을 걷어낸 수정판',
+			title: '흐름선',
+			story: 'F1에서 주제 설명을 걷고, 사진 위의 흐름선과 선의 큰 움직임만으로.',
+			flow: ['장면 3~5개, 글 최소', '원본 F1은 그대로 있다']
+		},
+		{
+			id: 'S1 v5',
+			slug: 's1-reality-v5',
+			round: 6,
+			status: '6차 — 내용 구성을 걷어낸 수정판',
+			title: '사진이 점으로 풀린다',
+			story: '점묘 계열에서 주제 그림을 걷고, 여는 장면과 점의 큰 움직임만으로.',
+			flow: ['장면 3~5개, 글 최소', '원본 S1과 v2~v4는 그대로 있다']
+		},
 		{
 			id: 'A3',
 			slug: 'a3-instrument',
@@ -221,6 +257,7 @@
 	];
 	const concepts = all.filter((c) => built.has(c.slug));
 	const groups = [
+		{ title: '6차 — 랜딩 후보, 디자인 완성도와 임팩트만', items: concepts.filter((c) => c.round === 6) },
 		{ title: '5차 — 점이 아닌 동적 그래픽', items: concepts.filter((c) => c.round === 5) },
 		{ title: '4차 — 실사 점묘 계열', items: concepts.filter((c) => c.round === 4) },
 		{ title: '3차 — 컨셉 넷', items: concepts.filter((c) => c.round === 3 && !c.folded) },
@@ -248,7 +285,7 @@
 
 <main>
 	<header>
-		<p class="kicker">betlab 랜딩 · 3차와 4차</p>
+		<p class="kicker">betlab 랜딩 · 3차부터 6차</p>
 		<h1>시안 전체, 처음부터 끝까지</h1>
 		<p class="lead">
 			각 시안의 랜딩 전체를 위에서 아래까지 스크롤한 녹화입니다(약 34초). 움직임의 결은 직접 스크롤해야
