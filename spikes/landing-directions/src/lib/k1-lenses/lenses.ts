@@ -12,8 +12,20 @@ export const palette = {
 	unc: '#7b54e8',
 	learn: '#0b8f7e',
 	exHi: '#3c1a6e',
+	exMid: '#4f77ad',
 	exLo: '#9ed9cf'
 } as const;
+
+/** Exergy colour ramp (high quality → low quality), three stops; q in 0..1. */
+export function exergyAt(q: number): string {
+	const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+	const [a, b] = q < 0.5 ? [hex(palette.exHi), hex(palette.exMid)] : [hex(palette.exMid), hex(palette.exLo)];
+	const f = q < 0.5 ? q * 2 : (q - 0.5) * 2;
+	return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * f).toString(16).padStart(2, '0')).join('');
+}
+
+/** Six steps of the exergy map, as drawn on the ground. */
+export const exergySteps = [0, 1, 2, 3, 4, 5].map((i) => exergyAt(i / 5));
 
 /** Colour that stands for each research theme across the page (rail, glyphs, paper plates). */
 export const topicColor: Record<TopicId, string> = {
