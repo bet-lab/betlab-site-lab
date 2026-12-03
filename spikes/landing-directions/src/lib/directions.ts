@@ -12,7 +12,7 @@ export const directions = [
 	{ slug: 'b3-cinematic-v2', round: 6, label: 'B3 v2', name: 'Instruments over footage, design-first', nameKo: '영상 위의 계측 — 내용 구성을 걷어낸 수정판', primary: 'T1 Energy' },
 	{ slug: 'a3-instrument-v2', round: 6, label: 'A3 v2', name: 'Luminous lines and 3D, design-first', nameKo: '빛나는 선과 입체 — 내용 구성을 걷어낸 수정판', primary: 'Modal' },
 	{ slug: 'f1-flow-v2', round: 6, label: 'F1 v2', name: 'Flow lines, design-first', nameKo: '흐름선 — 내용 구성을 걷어낸 수정판', primary: 'see notes' },
-	{ slug: 's1-reality-v5', round: 6, label: 'S1 v5', name: 'Photograph into dots, design-first', nameKo: '점묘 — 내용 구성을 걷어낸 수정판', primary: 'Until Labs' },
+	{ slug: 'd3-nature', round: 6, label: 'D3', name: 'Dots flowing in depth, design-first', nameKo: '점이 3차원으로 흐른다 — 2차 D2의 흐름을 랜딩 전체로', primary: 'Until Labs' },
 	// Round 5: dynamic graphics other than particle scatter. Three extend the round-1 languages
 	// (A, C, B) into whole landings; two try new devices (flow lines, a reading lens).
 	{ slug: 'a3-instrument', round: 5, label: 'A3', name: 'Luminous lines and 3D', nameKo: '빛나는 선과 입체 (1차 A 계열 확장)', primary: 'Modal' },
