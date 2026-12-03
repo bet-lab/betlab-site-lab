@@ -5,12 +5,12 @@
 	import { onMount } from 'svelte';
 	import { thumbOf } from './studies.js';
 
-	type Props = { study: string; n: number; alt?: string };
-	let { study, n, alt = '' }: Props = $props();
+	type Props = { study: string; n: number; alt?: string; root?: string };
+	let { study, n, alt = '', root = './' }: Props = $props();
 	let failedFor = $state('');
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
-	const src = $derived(thumbOf({ study, n }));
+	const src = $derived(thumbOf({ study, n }, root));
 </script>
 
 <span class="thumb">

@@ -8,8 +8,15 @@
 	import type { BoardStore } from './store.svelte.js';
 	import { toggleBasket, ui } from './ui.svelte.js';
 
-	type Props = { study: Study; els: BoardEl[]; board: BoardStore; onopen: (id: string) => void };
-	let { study, els, board, onopen }: Props = $props();
+	type Props = {
+		study: Study;
+		els: BoardEl[];
+		board: BoardStore;
+		onopen: (id: string) => void;
+		/** Site root relative to the page ('../' for a board one route deeper). */
+		root?: string;
+	};
+	let { study, els, board, onopen, root = './' }: Props = $props();
 
 	let noRecording = $state(false);
 	// Recordings are media kept out of git; only the browser asks for them (see Thumb.svelte).
@@ -31,8 +38,8 @@
 	<div class="media">
 		{#if playing}
 			<video
-				src="./k/media/{study.slug}.mp4"
-				poster="./k/media/{study.slug}.jpg"
+				src="{root}k/media/{study.slug}.mp4"
+				poster="{root}k/media/{study.slug}.jpg"
 				controls
 				autoplay
 				muted
@@ -43,7 +50,7 @@
 		{:else if !noRecording}
 			<button type="button" class="rec" onclick={() => (playing = true)} aria-label="{study.label} 전체 스크롤 녹화 재생">
 				<img
-					src="./k/media/{study.slug}.jpg"
+					src="{root}k/media/{study.slug}.jpg"
 					alt=""
 					loading="lazy"
 					onerror={() => (noRecording = true)}
@@ -57,7 +64,7 @@
 	<div class="strip" aria-label="{study.label}의 요소">
 		{#each strip as e (e.id)}
 			<button type="button" class="el" onclick={() => onopen(e.id)} aria-label="{e.handle} {e.title} 시안에서 보기">
-				<Thumb study={e.study} n={e.n} />
+				<Thumb study={e.study} n={e.n} {root} />
 				<span class="cap"><b>{e.handle}</b> {e.title}</span>
 			</button>
 		{:else}
@@ -67,7 +74,7 @@
 	<div class="verdict">
 		<Verdict {board} id={study.slug} name={study.label} />
 		<div class="links">
-			<a class="open" href="./{study.slug}/">직접 열기</a>
+			<a class="open" href="{root}{study.slug}/">직접 열기</a>
 			<button type="button" class="basket" aria-pressed={inBasket} onclick={() => toggleBasket(study.slug)}>
 				{inBasket ? '요청에 담김' : '요청에 담기'}
 			</button>

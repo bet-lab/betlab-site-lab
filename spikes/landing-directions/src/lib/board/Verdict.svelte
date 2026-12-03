@@ -5,8 +5,16 @@
 	import type { BoardStore } from './store.svelte.js';
 	import { bucketKo, dislikeReasons, likeReasons, type Bucket } from './types.js';
 
-	type Props = { board: BoardStore; id: string; name: string };
-	let { board, id, name }: Props = $props();
+	type Props = {
+		board: BoardStore;
+		id: string;
+		name: string;
+		/** Show the keyboard keys (1–4, +, −) on the buttons, for boards that have shortcuts. */
+		hints?: boolean;
+		/** Called after a bucket button was pressed (triage moves on to the next element). */
+		onbucket?: (b: Bucket) => void;
+	};
+	let { board, id, name, hints = false, onbucket }: Props = $props();
 
 	const buckets: Bucket[] = ['landing', 'element', 'drop', 'undecided'];
 	const item = $derived(board.item(id));
@@ -32,20 +40,37 @@
 
 <div class="verdict">
 	<div class="buckets" role="group" aria-label="{name} 분류">
-		{#each buckets as b (b)}
+		{#each buckets as b, i (b)}
 			<button
 				type="button"
 				class="seg b-{b}"
 				aria-pressed={item.bucket === b}
-				onclick={() => board.send({ op: 'item', id, patch: { bucket: b } })}>{bucketKo[b]}</button
+				aria-keyshortcuts={hints ? String(i + 1) : undefined}
+				onclick={() => {
+					void board.send({ op: 'item', id, patch: { bucket: b } });
+					onbucket?.(b);
+				}}
+				>{#if hints}<kbd aria-hidden="true">{i + 1}</kbd>{/if}{bucketKo[b]}</button
 			>
 		{/each}
 	</div>
 	<div class="likes" role="group" aria-label="{name} 평가">
-		<button type="button" class="like" aria-pressed={like === 1} onclick={() => setLike(1)}>
+		<button
+			type="button"
+			class="like"
+			aria-pressed={like === 1}
+			aria-keyshortcuts={hints ? '+' : undefined}
+			onclick={() => setLike(1)}
+		>
 			<span aria-hidden="true">+</span> 좋아요
 		</button>
-		<button type="button" class="like" aria-pressed={like === -1} onclick={() => setLike(-1)}>
+		<button
+			type="button"
+			class="like"
+			aria-pressed={like === -1}
+			aria-keyshortcuts={hints ? '-' : undefined}
+			onclick={() => setLike(-1)}
+		>
 			<span aria-hidden="true">−</span> 싫어요
 		</button>
 	</div>
@@ -140,6 +165,13 @@
 		outline-offset: 2px;
 		position: relative;
 		z-index: 1;
+	}
+	kbd {
+		margin-right: 5px;
+		font: inherit;
+		font-size: 11px;
+		font-variant-numeric: tabular-nums;
+		opacity: 0.6;
 	}
 	.seg:focus-visible {
 		outline-offset: -3px;

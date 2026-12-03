@@ -13,13 +13,15 @@
 		next?: BoardEl;
 		onmove: (id: string) => void;
 		onclose: () => void;
+		/** Site root relative to the page; '../' when the board lives one route deeper. */
+		root?: string;
 	};
-	let { board, el, prev, next, onmove, onclose }: Props = $props();
+	let { board, el, prev, next, onmove, onclose, root = './' }: Props = $props();
 
 	let dialog: HTMLDialogElement | undefined;
 	let frame: HTMLIFrameElement | undefined = $state();
 	let loaded = $state('');
-	const src = $derived(`./${el.study}/`);
+	const src = $derived(`${root}${el.study}/`);
 	const study = $derived(studyBySlug.get(el.study));
 	const inBasket = $derived(ui.basket.includes(el.id));
 	// On a phone the description starts folded so the study keeps more of the screen height.
@@ -28,6 +30,8 @@
 	const modal = (d: HTMLDialogElement) => {
 		dialog = d;
 		d.showModal();
+		// Start on the panel, not inside the study: Esc and ← → then reach the viewer.
+		d.querySelector<HTMLElement>('button.close')?.focus();
 	};
 
 	let retry: ReturnType<typeof setTimeout>[] = [];
@@ -53,6 +57,17 @@
 		if (loaded === src && el) place();
 	});
 
+	/** Esc pressed inside the study (same origin) still closes the viewer. */
+	function escapeFromFrame(f: HTMLIFrameElement | undefined, close: () => void) {
+		try {
+			f?.contentWindow?.addEventListener('keydown', (e) => {
+				if (e.key === 'Escape') close();
+			});
+		} catch {
+			// Not reachable (another origin): Esc then works once focus is back on the board.
+		}
+	}
+
 	function onkeydown(e: KeyboardEvent) {
 		const t = e.target as HTMLElement;
 		if (t.closest('textarea, input')) return;
@@ -75,6 +90,7 @@
 			title="{study?.label ?? el.study} 시안"
 			onload={() => {
 				loaded = src;
+				escapeFromFrame(frame, () => dialog?.close());
 				place();
 			}}
 		></iframe>

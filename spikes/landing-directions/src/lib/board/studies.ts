@@ -78,4 +78,6 @@ export function handleForId(id: string): string {
 	return s ? s.label.replace(/\s+/g, '') : id;
 }
 
-export const thumbOf = (e: Pick<BoardElement, 'study' | 'n'>) => `./board/media/${e.study}-${e.n}.webp`;
+/** `root` is the site root relative to the page ('./' on the board at /, '../' one route deeper). */
+export const thumbOf = (e: Pick<BoardElement, 'study' | 'n'>, root = './') =>
+	`${root}board/media/${e.study}-${e.n}.webp`;

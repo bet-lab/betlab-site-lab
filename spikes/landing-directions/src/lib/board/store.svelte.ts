@@ -26,6 +26,11 @@ export class BoardStore {
 	);
 
 	#nextKey = 1;
+	#api: string;
+	/** `api` is the API path relative to the page; a board on a deeper route passes e.g. '../api/board'. */
+	constructor(api = API) {
+		this.#api = api;
+	}
 	#timer: ReturnType<typeof setInterval> | undefined;
 
 	/** Seed verdicts overlaid with the saved state; saved fields win. */
@@ -70,7 +75,7 @@ export class BoardStore {
 
 	async #fetch(): Promise<BoardState | null> {
 		try {
-			const r = await fetch(API, { cache: 'no-store', headers: { accept: 'application/json' } });
+			const r = await fetch(this.#api, { cache: 'no-store', headers: { accept: 'application/json' } });
 			if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return null;
 			return asState(await r.json());
 		} catch {
@@ -115,7 +120,7 @@ export class BoardStore {
 		this.pending = [...this.pending, p];
 		let ok = false;
 		try {
-			const r = await fetch(API, {
+			const r = await fetch(this.#api, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
 				body: JSON.stringify(op)

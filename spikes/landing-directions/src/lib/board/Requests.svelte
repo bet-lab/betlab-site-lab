@@ -8,8 +8,8 @@
 	import type { BoardRequest } from './types.js';
 	import { clearBasket, toggleBasket, ui } from './ui.svelte.js';
 
-	type Props = { board: BoardStore; onopen: (id: string) => void };
-	let { board, onopen }: Props = $props();
+	type Props = { board: BoardStore; onopen: (id: string) => void; root?: string };
+	let { board, onopen, root = './' }: Props = $props();
 
 	let text = $state('');
 	let sending = $state(false);
@@ -85,7 +85,7 @@
 							{#if isElement(t)}
 								<button type="button" class="tgt" onclick={() => onopen(t)}>{handleForId(t)}</button>
 							{:else}
-								<a class="tgt" href="./{t}/">{handleForId(t)}</a>
+								<a class="tgt" href="{root}{t}/">{handleForId(t)}</a>
 							{/if}
 						{/each}
 					</span>
