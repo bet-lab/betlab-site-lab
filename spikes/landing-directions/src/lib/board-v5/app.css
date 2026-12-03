@@ -1,0 +1,105 @@
+/*
+ * Tailwind CSS v4 + shadcn-svelte theme for the /board-v5/ route ONLY (same theme as v4; it also
+ * scans the v4 parts that v5 reuses).
+ * The route loads this file as a <link> inside <svelte:head>, so it is removed from the document
+ * when the route is left; no other page of the spike ever has Tailwind's reset or utilities.
+ * Only the board UI (v5, the v4 parts it reuses) and the shadcn components are scanned.
+ */
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+
+@source "./";
+@source "../board-v4";
+@source "../components/ui";
+@source "../../routes/board-v5";
+
+@custom-variant dark (&:is(.dark *));
+
+/* The shadcn-svelte components are written against state variants (data-open, data-horizontal…);
+   bits-ui 2.22 exposes those states as data-state / data-orientation, so map them here. */
+@custom-variant data-open (&:where([data-state='open'], [data-open]:not([data-open='false'])));
+@custom-variant data-closed (&:where([data-state='closed'], [data-closed]:not([data-closed='false'])));
+@custom-variant data-checked (&:where([data-state='checked'], [data-checked]:not([data-checked='false'])));
+@custom-variant data-active (&:where([data-state='active'], [data-active]:not([data-active='false'])));
+@custom-variant data-horizontal (&:where([data-orientation='horizontal']));
+@custom-variant data-vertical (&:where([data-orientation='vertical']));
+
+:root {
+	--radius: 0.5rem;
+	--background: oklch(0.985 0 0);
+	--foreground: oklch(0.145 0 0);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.145 0 0);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.145 0 0);
+	--primary: oklch(0.205 0 0);
+	--primary-foreground: oklch(0.985 0 0);
+	--secondary: oklch(0.97 0 0);
+	--secondary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.97 0 0);
+	--muted-foreground: oklch(0.556 0 0);
+	--accent: oklch(0.97 0 0);
+	--accent-foreground: oklch(0.205 0 0);
+	--destructive: oklch(0.577 0.245 27.325);
+	--border: oklch(0.922 0 0);
+	--input: oklch(0.922 0 0);
+	--ring: oklch(0.708 0 0);
+	/* The board's one accent (selection, chosen filters, likes). */
+	--brand: oklch(0.5 0.16 262);
+	--brand-foreground: oklch(0.985 0 0);
+	--brand-soft: oklch(0.95 0.025 262);
+	/* Bucket marks, one colour each. */
+	--bucket-landing: oklch(0.5 0.16 262);
+	--bucket-element: oklch(0.55 0.11 160);
+	--bucket-drop: oklch(0.55 0 0);
+	--bucket-undecided: oklch(0.72 0.14 75);
+}
+
+@theme inline {
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-brand: var(--brand);
+	--color-brand-foreground: var(--brand-foreground);
+	--color-brand-soft: var(--brand-soft);
+	--color-bucket-landing: var(--bucket-landing);
+	--color-bucket-element: var(--bucket-element);
+	--color-bucket-drop: var(--bucket-drop);
+	--color-bucket-undecided: var(--bucket-undecided);
+	--font-sans:
+		system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+}
+
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	html {
+		-webkit-text-size-adjust: 100%;
+	}
+	body {
+		@apply bg-background text-foreground font-sans antialiased;
+		/* Korean words never break in the middle. */
+		word-break: keep-all;
+		overflow-wrap: anywhere;
+	}
+}

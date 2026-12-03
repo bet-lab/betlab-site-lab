@@ -3,7 +3,10 @@
 // locally first (optimistic update) and when no server is reachable (browser storage).
 import type { BoardRequest, BoardState, ItemState, TasteVerdict } from './types.js';
 
-export type ItemPatch = Partial<Pick<ItemState, 'bucket' | 'like' | 'reasons' | 'note'>>;
+export type ItemPatch = Partial<Pick<ItemState, 'like' | 'reasons' | 'note'>> & {
+	/** null clears the bucket (board v5: the element follows its study again). */
+	bucket?: ItemState['bucket'] | null;
+};
 export type RequestPatch = Partial<Pick<BoardRequest, 'status' | 'reply' | 'text'>>;
 export type TastePatch = Partial<Pick<TasteVerdict, 'verdict' | 'text'>>;
 
@@ -21,8 +24,13 @@ export const emptyState = (): BoardState => ({ v: 1, rev: 0, items: {}, requests
 export function applyOp(s: BoardState, op: BoardOp, now: string): BoardState {
 	const rev = s.rev + 1;
 	switch (op.op) {
-		case 'item':
-			return { ...s, rev, items: { ...s.items, [op.id]: { ...s.items[op.id], ...op.patch, t: now } } };
+		case 'item': {
+			const { bucket, ...rest } = op.patch;
+			const next: ItemState = { ...s.items[op.id], ...rest, t: now };
+			if (bucket === null) delete next.bucket;
+			else if (bucket !== undefined) next.bucket = bucket;
+			return { ...s, rev, items: { ...s.items, [op.id]: next } };
+		}
 		case 'request.add':
 			return {
 				...s,

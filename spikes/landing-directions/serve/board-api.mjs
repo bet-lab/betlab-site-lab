@@ -17,6 +17,8 @@ const STATUSES = ['open', 'doing', 'done'];
 const VERDICTS = ['yes', 'no', 'edit'];
 // "<study>" or "<study>:<n>"
 const ITEM_ID = /^[a-z0-9][a-z0-9-]{0,63}(:\d{1,3})?$/;
+// A moment of a study, for request targets only: "<slug>@<pos>" (phone-width page: "@m<pos>").
+const PIN_ID = /^[a-z0-9][a-z0-9-]{0,63}@m?\d{1,3}(\.\d{1,2})?$/;
 const REQUEST_ID = /^r\d{1,9}$/;
 const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
 
@@ -56,7 +58,8 @@ export function validate(body) {
 			id(body.id, ITEM_ID, 'id');
 			const p = body.patch;
 			onlyKeys(p, ['bucket', 'like', 'reasons', 'note'], 'patch');
-			if ('bucket' in p && !BUCKETS.includes(p.bucket)) fail('bad patch.bucket');
+			// null clears the element's own bucket (it then follows its study again).
+			if ('bucket' in p && p.bucket !== null && !BUCKETS.includes(p.bucket)) fail('bad patch.bucket');
 			if ('like' in p && ![-1, 0, 1].includes(p.like)) fail('bad patch.like');
 			if ('reasons' in p) {
 				if (!Array.isArray(p.reasons) || p.reasons.length > MAX_REASONS) fail('bad patch.reasons');
@@ -68,7 +71,9 @@ export function validate(body) {
 		case 'request.add': {
 			onlyKeys(body, ['op', 'targets', 'text'], 'body');
 			if (!Array.isArray(body.targets) || body.targets.length > MAX_TARGETS) fail('bad targets');
-			body.targets.forEach((t) => id(t, ITEM_ID, 'target'));
+			body.targets.forEach((t) => {
+				if (typeof t !== 'string' || !(ITEM_ID.test(t) || PIN_ID.test(t))) fail('bad target');
+			});
 			str(body.text, MAX_TEXT, 'text');
 			if (body.targets.length === 0 && body.text.trim() === '') fail('empty request');
 			return body;
@@ -114,6 +119,7 @@ function apply(s, op, now) {
 	switch (op.op) {
 		case 'item':
 			s.items[op.id] = { ...s.items[op.id], ...op.patch, t: now };
+			if (op.patch.bucket === null) delete s.items[op.id].bucket;
 			break;
 		case 'request.add': {
 			const req = { id: `r${rev}`, t: now, targets: op.targets, text: op.text, status: 'open' };
