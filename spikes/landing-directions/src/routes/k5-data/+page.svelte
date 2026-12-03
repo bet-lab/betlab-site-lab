@@ -4,7 +4,7 @@
 	// signals, a forecast distribution, a forecast fan with model lattices, a building network,
 	// its exergy, and finally one calm operating curve. Then perspective plates (software,
 	// projects), papers on light paper, and an amber closing poster.
-	import '@fontsource-variable/bricolage-grotesque/standard.css';
+	import '@fontsource-variable/hanken-grotesk/wght.css';
 	import '@fontsource-variable/red-hat-mono/wght.css';
 	import { onMount } from 'svelte';
 	import SpikeBadge from '#lib/SpikeBadge.svelte';
@@ -25,7 +25,7 @@
 				const r = document.getElementById(id)?.getBoundingClientRect();
 				return !!r && r.top <= 32 && r.bottom > 32;
 			};
-			tone = at('join') ? 'amber' : at('publications') ? 'light' : 'dark';
+			tone = at('publications') ? 'light' : 'dark';
 		};
 		const on = () => {
 			if (!raf) raf = requestAnimationFrame(check);
@@ -77,12 +77,13 @@
 		--k5-ink-2: #15181a;
 		--k5-chalk: #ece8dc;
 		--k5-mute: #a3a197;
-		--k5-rule: rgba(236, 232, 220, 0.16);
+		--k5-rule: rgba(236, 232, 220, 0.12);
+		--k5-rule-strong: rgba(236, 232, 220, 0.28);
 		--k5-heat: #ff5a2a;
 		--k5-amber: #ffb000;
 		--k5-slate: #5d6b82;
 		--k5-paper: #e9e5d8;
-		--k5-sans: 'Bricolage Grotesque Variable', 'Helvetica Neue', Arial, sans-serif;
+		--k5-sans: 'Hanken Grotesk Variable', 'Helvetica Neue', Arial, sans-serif;
 		--k5-mono: 'Red Hat Mono Variable', ui-monospace, Menlo, monospace;
 		--k5-gutter: 32px;
 		background: var(--k5-ink);

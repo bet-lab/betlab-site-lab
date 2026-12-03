@@ -91,18 +91,19 @@
 		background: linear-gradient(rgba(255, 176, 0, 0.94), rgba(255, 176, 0, 0.7) 60%, rgba(255, 176, 0, 0));
 	}
 	.wordmark {
-		font: 800 26px/1 var(--k5-sans);
-		font-stretch: 80%;
-		letter-spacing: -0.03em;
+		font: 500 21px/1 var(--k5-sans);
+		letter-spacing: -0.01em;
 		color: inherit;
 		text-decoration: none;
 	}
 	.desc {
 		margin: 0;
-		font: 500 11px/1 var(--k5-mono);
-		letter-spacing: 0.08em;
+		padding-left: 18px;
+		border-left: 1px solid currentColor;
+		font: 400 10.5px/1 var(--k5-mono);
+		letter-spacing: 0.1em;
 		text-transform: uppercase;
-		opacity: 0.7;
+		opacity: 0.62;
 	}
 	.links {
 		margin-left: auto;
@@ -120,11 +121,17 @@
 	a {
 		color: inherit;
 	}
-	.links ul a,
+	.links ul a {
+		font: 400 14px/1 var(--k5-sans);
+		text-decoration: none;
+		opacity: 0.82;
+	}
+	.links ul a:hover {
+		opacity: 1;
+	}
 	.lang {
-		font: 500 12px/1 var(--k5-mono);
-		letter-spacing: 0.07em;
-		text-transform: uppercase;
+		font: 400 11px/1 var(--k5-mono);
+		letter-spacing: 0.08em;
 		text-decoration: none;
 	}
 	.links ul a:hover,
@@ -146,13 +153,11 @@
 	.join {
 		display: inline-flex;
 		align-items: center;
-		height: 36px;
-		padding: 0 18px;
+		height: 34px;
+		padding: 0 16px;
 		border: 1px solid currentColor;
 		border-radius: 999px;
-		font: 600 12px/1 var(--k5-mono);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
+		font: 500 13.5px/1 var(--k5-sans);
 		text-decoration: none;
 		transition:
 			background 0.2s,
@@ -245,9 +250,8 @@
 		gap: 14px;
 		padding: 8px 0;
 		border-bottom: 1px solid var(--k5-rule);
-		font: 700 40px/1 var(--k5-sans);
-		font-stretch: 80%;
-		letter-spacing: -0.02em;
+		font: 400 34px/1.1 var(--k5-sans);
+		letter-spacing: -0.015em;
 		text-decoration: none;
 	}
 	.panel li a span {
