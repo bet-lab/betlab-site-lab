@@ -951,5 +951,5 @@
 			</ol>
 		</Dialog.Content>
 	</Dialog.Root>
-	<Toaster position="bottom-center" richColors={false} />
+	<Toaster position="bottom-right" richColors={false} />
 </Tooltip.Provider>

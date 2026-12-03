@@ -103,3 +103,8 @@
 		overflow-wrap: anywhere;
 	}
 }
+
+/* Notices stay inside the 360px side panel, so they never cover the flow bar under the live view. */
+[data-sonner-toaster] {
+	--width: 320px !important;
+}
