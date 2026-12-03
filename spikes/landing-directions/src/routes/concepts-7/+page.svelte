@@ -4,19 +4,36 @@
 	const main = concepts.filter((c) => !c.held);
 	const held = concepts.filter((c) => c.held);
 
-	// Play a clip only while it is on screen, so the videos never all run at once.
+	// Play a clip only while at least half of it is on screen, so the videos never all run at once.
+	// A clip the viewer paused by hand stays paused until they press play again.
 	function playWhenVisible(video: HTMLVideoElement) {
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (still) return;
+		let visible = false;
+		let pausedByViewer = false;
+		// The observer sets `visible` to false before it pauses, so a pause seen while visible is the viewer's.
+		const onPause = () => {
+			if (visible) pausedByViewer = true;
+		};
+		const onPlay = () => {
+			pausedByViewer = false;
+		};
+		video.addEventListener('pause', onPause);
+		video.addEventListener('play', onPlay);
 		const io = new IntersectionObserver(
 			([entry]) => {
-				if (entry.isIntersecting) video.play().catch(() => {});
-				else video.pause();
+				visible = entry.intersectionRatio >= 0.5;
+				if (!visible) video.pause();
+				else if (!pausedByViewer) video.play().catch(() => {});
 			},
 			{ threshold: 0.5 }
 		);
 		io.observe(video);
-		return () => io.disconnect();
+		return () => {
+			io.disconnect();
+			video.removeEventListener('pause', onPause);
+			video.removeEventListener('play', onPlay);
+		};
 	}
 </script>
 
@@ -36,7 +53,7 @@
 				height="752"
 				loading="lazy"
 			/>
-			<figcaption>Generated image · 분위기만 보이는 그림이고 시안이 아닙니다</figcaption>
+			<figcaption><span lang="en">Generated image</span> · 분위기만 보이는 그림이고 시안이 아닙니다</figcaption>
 		</figure>
 		<dl>
 			<div>
@@ -82,7 +99,8 @@
 	</article>
 {/snippet}
 
-<main>
+<!-- The spike's document language is English; this page is written in Korean. -->
+<main lang="ko">
 	<header>
 		<p class="kicker">betlab 랜딩 · 7차 준비</p>
 		<h1>새 컨셉 후보</h1>
@@ -252,12 +270,13 @@
 	}
 	.clips {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
 		gap: 20px;
 		margin-top: 20px;
 	}
 	video {
 		display: block;
+		box-sizing: border-box;
 		width: 100%;
 		aspect-ratio: 16 / 9;
 		background: #111;

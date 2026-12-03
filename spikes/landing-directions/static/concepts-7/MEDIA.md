@@ -14,7 +14,7 @@ Magnific의 이미지 생성(모드 `auto`, 16:9, `1k`)으로 2026-12-04에 만�
 | `mood-h1.webp` (44 KB) | H1 안개 속의 세계 | 안개 위로 솟은 옥상 설비와 입면, 흐릿한 건물들, 옥상을 잇는 가는 빛줄 | 871339 | https://www.magnific.com/app/creation/KLoRqFpkqp |
 | `mood-o1.webp` (34 KB) | O1 표본실 | 회색 스튜디오 공간에 뜬 흰 모형 여섯 개(커튼월, 히트펌프, 벽 단면, 태양광, 배관, 도시 블록) | 953306 | https://www.magnific.com/app/creation/6Ar844ciJO |
 | `mood-w1.webp` (203 KB) | W1 입면에서 직물로 | 흰 벽의 입면 사진과 직물 액자, 창의 표지에서 나온 색실이 직물로 짜임 | 548151 | https://www.magnific.com/app/creation/5jB3HqzKxe |
-| `mood-p1.webp` (255 KB) | P1 겹치는 인쇄면 | 미색 바탕에 겹친 단색 망점 인쇄물 세 장(파란 도시, 주홍 배관, 먹색 유리 건물) | 520718 | https://www.magnific.com/app/creation/rgtAK1Fxtc |
+| `mood-p1.webp` (255 KB) | P1 겹치는 인쇄면 | 미색 바탕에 겹친 단색 망점 인쇄물 세 장(파란 도시 항공사진, 주홍 배관, 먹색 유리 건물) | 520718 | https://www.magnific.com/app/creation/rgtAK1Fxtc |
 
 가공: 원본 PNG를 WebP(품질 84)로 바꿨다. 프롬프트 전문은 위 주소의 생성 기록에 있다.
 
