@@ -5,6 +5,7 @@
 		{
 			id: 'K1',
 			slug: 'k1-lenses',
+			status: '다듬음 — 모형과 렌즈 그림의 디테일을 올림',
 			title: '한 도시, 네 개의 렌즈',
 			story: '같은 도시를 네 가지 방법으로 다시 본다.',
 			flow: [
@@ -16,6 +17,7 @@
 		{
 			id: 'K2',
 			slug: 'k2-scale',
+			status: '접음 — 공간 규모를 지나치게 강조',
 			title: '방에서 도시까지',
 			story: '방 하나의 온도에서 도시의 에너지까지, 같은 방법이 통한다.',
 			flow: [
@@ -27,6 +29,7 @@
 		{
 			id: 'K4',
 			slug: 'k4-masterplan',
+			status: '접음 — 색·디자인·서체가 취향이 아님',
 			title: '마스터플랜 도면',
 			story: '연구실의 계획이 한 장의 큰 도면이다.',
 			flow: [
@@ -38,6 +41,7 @@
 		{
 			id: 'K5',
 			slug: 'k5-data',
+			status: '다듬음 — 서체를 절제하고 마무리를 조용하게',
 			title: '데이터가 결정이 되기까지',
 			story: '측정값이 모이고, 분포가 되고, 예측이 되고, 더 나은 운전이 된다.',
 			flow: [
@@ -46,7 +50,7 @@
 				'밝은 종이 위의 논문, 호박색 합류로 끝난다'
 			]
 		}
-	];
+	].sort((a, b) => Number(a.status.startsWith('접음')) - Number(b.status.startsWith('접음')));
 
 	// Play a clip only while it is on screen.
 	function playWhenVisible(video: HTMLVideoElement) {
@@ -92,6 +96,7 @@
 					aria-label="{c.title} 전체 스크롤 녹화"
 				></video>
 				<h2><span class="n">{c.id}</span>{c.title}</h2>
+				<p class="status" class:folded={c.status.startsWith('접음')}>{c.status}</p>
 				<p class="story">{c.story}</p>
 				<ul>
 					{#each c.flow as line (line)}
@@ -175,6 +180,14 @@
 			600 15px/1 ui-monospace,
 			Menlo,
 			monospace;
+	}
+	.status {
+		margin: 0 0 6px;
+		color: #a0481c;
+		font-size: 14px;
+	}
+	.status.folded {
+		color: #6a6a66;
 	}
 	.story {
 		margin: 0 0 8px;
