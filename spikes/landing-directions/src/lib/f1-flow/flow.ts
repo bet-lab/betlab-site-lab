@@ -57,7 +57,10 @@ vec3 pal(float c){
 void main(){
   float cov = clamp(uHalf * uDpr + 0.5 - abs(vD), 0., 1.);
   float a = vA * cov * uGain;
-  o = vec4(pal(vC) * a, 0.);
+  // Write coverage into alpha so the canvas holds valid premultiplied colour. With alpha left at
+  // zero Chrome still composites the lines additively, but Safari treats the pixel as transparent
+  // and the lines never appear.
+  o = vec4(pal(vC) * a, a);
 }`;
 
 export class FlowEngine {
