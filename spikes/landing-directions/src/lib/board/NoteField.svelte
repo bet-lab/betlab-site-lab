@@ -1,7 +1,8 @@
 <script lang="ts">
 	// A note that reads as one line and grows while it is being written. It saves 0.6 s after
-	// typing stops (and on leaving the field). While focused it keeps its own draft, so a refresh
-	// from the server never overwrites what is being typed.
+	// typing stops (and on leaving the field). It keeps a draft of its own only while there is
+	// unsaved typing, so a refresh from the server never overwrites what is being typed, and a
+	// field that was merely focused never writes its stale text over a newer saved note.
 	type Props = {
 		value: string;
 		label: string;
@@ -12,18 +13,24 @@
 	let { value, label, placeholder = '메모', maxlength = 4000, onsave }: Props = $props();
 
 	let focused = $state(false);
-	let typed = $state<string | null>(null);
+	let typed = $state('');
+	// True only between a keystroke and the save that follows it.
+	let dirty = $state(false);
 	let timer: ReturnType<typeof setTimeout> | undefined;
-	// The field shows the saved value unless the owner is typing.
-	const draft = $derived(focused && typed !== null ? typed : value);
+	// The field shows the saved value unless there is typing that has not been saved yet.
+	const draft = $derived(dirty ? typed : value);
 
 	function flush() {
 		clearTimeout(timer);
 		timer = undefined;
-		if (typed !== null && typed !== value) onsave(typed);
+		if (!dirty) return;
+		// The store applies the change at once, so `value` becomes `typed` in the same tick.
+		dirty = false;
+		if (typed !== value) onsave(typed);
 	}
 	function oninput(e: Event) {
 		typed = (e.currentTarget as HTMLTextAreaElement).value;
+		dirty = true;
 		clearTimeout(timer);
 		timer = setTimeout(flush, 600);
 	}
@@ -38,14 +45,10 @@
 	rows={focused ? 4 : 1}
 	value={draft}
 	{oninput}
-	onfocus={() => {
-		typed = value;
-		focused = true;
-	}}
+	onfocus={() => (focused = true)}
 	onblur={() => {
 		flush();
 		focused = false;
-		typed = null;
 	}}
 ></textarea>
 
