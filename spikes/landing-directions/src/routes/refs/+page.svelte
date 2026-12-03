@@ -2,12 +2,13 @@
 	import { effects, concepts } from '#lib/refs/effects.js';
 
 	const groups = [
+		{ id: 'motion', title: '점이 아닌 동적 장치 — 흐르는 선, 렌즈, 등고선, 띠' },
 		{ id: 'stage', title: '주 무대 — 스크롤 전체를 끌고 가는 효과' },
 		{ id: 'section', title: '구역 — 넘어가고, 읽히고, 이어지는 효과' }
 	] as const;
 	const byNumber = new Map(effects.map((e) => [e.n, e]));
 
-	// Play a clip only while it is on screen, so twelve videos never run at once.
+	// Play a clip only while it is on screen, so the videos never all run at once.
 	function playWhenVisible(video: HTMLVideoElement) {
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (still) return;

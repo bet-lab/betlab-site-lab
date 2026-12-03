@@ -5,7 +5,8 @@
 export type Effect = {
 	id: string;
 	n: number;
-	group: 'stage' | 'section';
+	/** 'motion' = dynamic devices that are not particle scatter (collected after round 4). */
+	group: 'stage' | 'section' | 'motion';
 	title: string;
 	what: string;
 	use: string;
@@ -133,6 +134,66 @@ export const effects: Effect[] = [
 		use: '연구 주제를 깊게 설명하는 구역.',
 		site: 'Etched',
 		url: 'https://www.etched.com'
+	},
+	{
+		id: 'nullschool',
+		n: 13,
+		group: 'motion',
+		title: '흐름선 — 데이터가 선으로 흐른다',
+		what: '가는 선 수천 개가 실제 바람 자료를 따라 흐르며 꼬리를 남긴다. 스스로 움직이고, 점이 아니라 흐르는 선으로 읽힌다.',
+		use: '열·공기·에너지의 흐름. 선이 배관으로 모이고, 여러 미래로 갈라지고, 한 건물에서 다른 건물로 옮겨 간다.',
+		site: 'earth.nullschool.net',
+		url: 'https://earth.nullschool.net/#current/wind/surface/level/orthographic=128.00,36.00,1200'
+	},
+	{
+		id: 'ridgereveal',
+		n: 14,
+		group: 'motion',
+		title: '판독 렌즈 — 사진은 그대로, 렌즈 안만 다르게 읽힌다',
+		what: '밤 사진은 온전히 남고, 커서를 따라가는 둥근 창 안에서만 같은 장면이 열화상으로 보인다. (큰 제목 글자는 참고 대상이 아님)',
+		use: '건물 사진 위에서 열·데이터·구조를 읽는 창. 휴대폰에서는 스크롤로 창이 지나간다.',
+		site: 'Ridgeline thermal scope (데모)',
+		url: 'https://agent.kombai.com/kombai-inspiration-library/animations/spotlight_reveal_ridgeline/index.html'
+	},
+	{
+		id: 'foglens',
+		n: 15,
+		group: 'motion',
+		title: '사진과 선 그림 사이를 오가는 렌즈',
+		what: '장면이 사진에서 뽑은 윤곽선 그림으로 보이고, 흔들리는 렌즈 안에서만 실제 사진이 드러난다. 방향을 뒤집으면 사진 위에서 구조를 읽는 렌즈가 된다.',
+		use: '실제 건물 사진에서 그 건물의 선 그림(구조·설비)이 드러나는 순간.',
+		site: 'Reality Fog Lens (데모)',
+		url: 'https://funky-closet-960386.framer.app/'
+	},
+	{
+		id: 'contour',
+		n: 16,
+		group: 'motion',
+		title: '등고선 — 보이지 않는 장(場)이 선으로 움직인다',
+		what: '높이 장의 등고선이 천천히 흐르며 갈라지고 고리로 닫힌다. 커서 아래에서 장이 부푼다. (청록색은 데모 기본값)',
+		use: '온도장의 등온선, 확률 분포의 등밀도선, 학습의 손실 지형.',
+		site: 'Contour (데모)',
+		url: 'https://contour-comp.framer.website/'
+	},
+	{
+		id: 'halftone',
+		n: 17,
+		group: 'motion',
+		title: '선으로 인쇄된 사진',
+		what: '이미지가 가로선으로 새겨지고, 선의 굵기가 명암을 따른다. 선이 물결치고 한 줄씩 다시 인쇄된다.',
+		use: '사진의 선이 풀려 시계열 곡선이나 분포의 능선이 되는 전환.',
+		site: 'Halftone Gallery, Lines (데모)',
+		url: 'https://halftonegallery.framer.website'
+	},
+	{
+		id: 'ribbons',
+		n: 18,
+		group: 'motion',
+		title: '띠 — 가는 가닥이 묶여 흐른다',
+		what: '빛나는 가는 가닥들이 띠를 이뤄 굽이치고 엇갈린다. (네온 색은 데모 기본값. 띠가 갈라지고 합쳐지는 모습까지는 보여 주지 않는다)',
+		use: '엑서지: 흐르면서 가닥이 떨어져 나가고 식어 가는 띠.',
+		site: 'Flow Ribbons (데모)',
+		url: 'https://ancient-patterns-032774.framer.app/'
 	}
 ];
 
