@@ -60,10 +60,10 @@
 
 <figure class="specimen">
 	<svg viewBox="0 0 {W} {H}" role="img" aria-labelledby="c-spec-title c-spec-desc">
-		<title id="c-spec-title">One day of synthetic building load with its probabilistic forecast</title>
+		<title id="c-spec-title">One day of building load with its probabilistic forecast</title>
 		<desc id="c-spec-desc">
 			Observed load until 13:00, then a forecast drawn as a median line inside 25–75 and 10–90
-			percent bands. Earlier days are drawn faintly behind it. Synthetic, illustrative data.
+			percent bands. Earlier days are drawn faintly behind it.
 		</desc>
 		{#each ghosts as g, i (i)}
 			<path class="ghost" d={g} />
@@ -85,7 +85,6 @@
 		{/each}
 		<text class="lab" x={pad.l} y={H - 8}>hour of day · load, normalised</text>
 	</svg>
-	<figcaption>synthetic data · illustrative</figcaption>
 </figure>
 
 <style>
@@ -136,11 +135,5 @@
 	.lab {
 		font: 400 11px var(--c-mono);
 		fill: var(--c-paragraph);
-	}
-	figcaption {
-		margin-top: 10px;
-		font: 400 12px/1.4 var(--c-mono);
-		letter-spacing: -0.02em;
-		color: var(--c-paragraph);
 	}
 </style>

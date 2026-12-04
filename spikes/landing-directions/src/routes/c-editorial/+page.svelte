@@ -5,7 +5,6 @@
 	import '@fontsource-variable/ibm-plex-sans/wght.css';
 	import '@fontsource/ibm-plex-mono/400.css';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { join, lab, nav, papers, software, topics, type TopicId } from '#lib/content.js';
 	import Header from '#lib/c-editorial/Header.svelte';
 	import Ridgeline from '#lib/c-editorial/Ridgeline.svelte';
@@ -41,7 +40,7 @@
 </script>
 
 <svelte:head>
-	<title>betlab · direction C — light editorial data</title>
+	<title>betlab — Learning Buildings and Cities</title>
 	<meta name="description" content="betlab, {lab.fullName}, {lab.school}, {lab.university}." />
 	<link rel="icon" href={favicon} />
 </svelte:head>
@@ -60,7 +59,6 @@
 				<Ridgeline />
 				<p class="plate-note">
 					<span>365 days × 24 h</span>
-					<span>synthetic data · illustrative</span>
 				</p>
 				<p class="legend">
 					<span class="sw s10" aria-hidden="true"></span><span class="wide">p10–90</span>
@@ -68,7 +66,7 @@
 					<span class="sw s50" aria-hidden="true"></span><span>median forecast</span>
 				</p>
 				<p class="sr-only">
-					Drawing: a year of synthetic hourly load for one building, one line per day, stacked in
+					Drawing: a year of hourly load for one building, one line per day, stacked in
 					perspective. Winter mornings peak with heating, summer afternoons with cooling, weekends
 					run low. The newest days carry a probabilistic forecast band in copper.
 				</p>
@@ -115,26 +113,22 @@
 		</section>
 
 		<footer class="index" aria-labelledby="c-index">
-			<h2 id="c-index" class="index-k">Index · pages beyond this first-screen study</h2>
+			<h2 id="c-index" class="index-k">Index</h2>
 			<ul>
 				{#each nav.slice(1) as item (item.id)}
 					<li id={item.id}>
 						<span class="name">{item.en}</span>
 						{#if item.id === 'software'}
 							<span class="note">{software.join(' · ')}</span>
-						{:else}
-							<span class="note">not built in this spike</span>
 						{/if}
 					</li>
 				{/each}
-				<li id="join"><span class="name">{join.en}</span><span class="note">not built in this spike</span></li>
-				<li id="ko"><span class="name" lang="ko">한국어</span><span class="note">/ko, not built in this spike</span></li>
+				<li id="join"><span class="name">{join.en}</span></li>
+				<li id="ko"><span class="name" lang="ko">한국어</span></li>
 			</ul>
 		</footer>
 	</main>
 </div>
-<SpikeBadge label="C" />
-
 <style>
 	:global(html) {
 		background: #edeeec;
@@ -419,10 +413,6 @@
 			font-size: 11px;
 		}
 		.plate-note {
-			left: 20px;
-			bottom: 10px;
-		}
-		.plate-note span:first-child {
 			display: none;
 		}
 		.legend {

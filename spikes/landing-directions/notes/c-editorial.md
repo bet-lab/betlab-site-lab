@@ -122,3 +122,21 @@ Token commitments (실제 값):
 - 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/c-editorial/`
   (1440·390 × 기본·스크롤 0.6·reduced)
 - 작업 캡처(반복 과정·진입 타임라인·메뉴 열림·포커스): `~/scratch/betlab-site-design-2026-12-03/work-c/`
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 첫 화면 그림 왼쪽 아래 두 줄 판독 · `365 days × 24 h` / `synthetic data · illustrative` → 첫 줄만 남김(그림을 읽는 설명이라 콘텐츠). 휴대폰은 원래 첫 줄을 숨기고 둘째 줄만 보였으므로 이제 이 판독 전체를 숨김
+- 그림 설명(스크린리더용) · `Drawing: a year of synthetic hourly load …` → `a year of hourly load …`
+- 표본 그림 캡션 · `synthetic data · illustrative` → 캡션 줄과 CSS 지움(그림 아래 10px 여백도 함께 사라짐)
+- 표본 그림 `title`·`desc` · `One day of synthetic building load …`, `… Synthetic, illustrative data.` → `synthetic`·꼬리 지움
+- 푸터 색인 제목 · `Index · pages beyond this first-screen study` → `Index`
+- 색인 항목 아래 `not built in this spike`, `/ko, not built in this spike` → 지움(Software의 소프트웨어 이름 줄은 콘텐츠라 둠)
+- `<title>` · `betlab · direction C — light editorial data` → `betlab — Learning Buildings and Cities`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 일 년 치 시간별 부하 능선과 표본 하루의 예측 구간은 모두 시드로 만든 장난감 모델이며 실제 건물의 측정이 아니다(`lib/c-editorial/load.ts`).
+- 색인의 페이지들은 아직 없다(링크 대상 id만 있음).
