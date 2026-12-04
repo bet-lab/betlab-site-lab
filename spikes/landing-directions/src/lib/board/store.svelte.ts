@@ -4,6 +4,7 @@
 // answers the assistant writes with curl show up. Without a server (dev server, static hosting)
 // the state lives in this browser's storage only.
 import { seed } from './seed.js';
+import { withSeed } from './merge.js';
 import { applyOp, asState, emptyState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
 
@@ -33,9 +34,9 @@ export class BoardStore {
 	}
 	#timer: ReturnType<typeof setInterval> | undefined;
 
-	/** Seed verdicts overlaid with the saved state; saved fields win. */
+	/** Seed verdicts overlaid with the saved state; the later word of the owner wins (see withSeed). */
 	item(id: string): ItemState {
-		return { ...seed[id], ...this.state.items[id] };
+		return withSeed(seed[id], this.state.items[id]);
 	}
 
 	#started: Promise<void> | undefined;
