@@ -6,17 +6,15 @@ import timed from './seed-timed.json';
 export const seed: Record<string, ItemState> = {
 	// Round 7 (2026-12-04): the owner chose M1, O1 and H1 as landing candidates, and for W1 and P1
 	// ticked both "landing candidate" and "keep as a part". After seeing the revisions the same day
-	// the owner took M1, W1 and P1 out of the landing candidates; the notes carry the owner's words.
-	// Those six verdicts carry `t`, the moment the owner said it, and live in seed-timed.json: a
-	// choice saved on the board before that moment (these studies were landing candidates until
-	// then) does not bring them back, and one made on the board after it still wins (merge.ts).
-	// The preview server reads the same file, so a change sent by a page that does not know these
-	// verdicts (a tab left open from before) is saved under them too (serve/board-api.mjs).
+	// the owner took M1, W1 and P1 out of the landing candidates, and kept H1 v2 as one (its ending
+	// is to be designed again with the owner).
+	// A verdict given after its study had already been on the board carries `t`, the moment the
+	// owner gave it, and lives in seed-timed.json: a choice saved on the board before that moment
+	// does not override it, and one made on the board after it still wins (merge.ts). The preview
+	// server reads the same file, so a change sent by a page that does not know these verdicts (a
+	// tab left open from before) is saved under them too (serve/board-api.mjs).
 	'o1-objects': { bucket: 'landing' },
 	'h1-haze': { bucket: 'landing' },
-	// H1 v2 stays a landing candidate (2026-12-04). Its ending, like the endings of all the studies
-	// that close on a single door, is to be designed again with the owner.
-	'h1-haze-v2': { bucket: 'landing', note: '랜딩 후보로 남김(2026-12-04). 끝 장면은 다시 정한다.' },
 	...(timed as Record<string, ItemState>),
 	'k2-scale': { bucket: 'drop', note: '시각적으로는 훌륭하지만 공간 규모를 지나치게 강조.' },
 	'k4-masterplan': {

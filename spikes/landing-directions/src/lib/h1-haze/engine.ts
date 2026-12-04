@@ -152,7 +152,6 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 		const sections = [...root.querySelectorAll<HTMLElement>('[data-scene]')];
 		const ticks = [...root.querySelectorAll<HTMLElement>('.rail [data-tick]')];
 		const cue = root.querySelector<HTMLElement>('.cue');
-		const credit = root.querySelector<HTMLElement>('.credit');
 		const doorLinks = [...root.querySelectorAll<HTMLElement>('[data-door]')];
 		let doorsOpen: boolean | null = null;
 		const debug = location.search.includes('haze-debug');
@@ -344,7 +343,6 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 				ticks.forEach((el, k) => el.toggleAttribute('data-on', k === i));
 			}
 			if (cue) cue.style.opacity = (1 - smooth(0.03, 0.16, p)).toFixed(3);
-			if (credit) credit.style.opacity = (1 - clear).toFixed(3);
 
 			if (onScreen && !document.hidden) raf = requestAnimationFrame(frame);
 		}
@@ -398,7 +396,6 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 			islands.forEach((el) => el.removeAttribute('style'));
 			doorLinks.forEach((a) => a.removeAttribute('style'));
 			if (cue) cue.removeAttribute('style');
-			if (credit) credit.removeAttribute('style');
 		};
 	}
 
