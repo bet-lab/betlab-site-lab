@@ -50,7 +50,7 @@
 			<span>{lab.fullName}</span>
 		</p>
 		<p class="where">{lab.school}, {lab.university} · {lab.city}</p>
-		<a class="up" href="#top">Back to top <span aria-hidden="true">↑</span></a>
+		<a class="up" href="#top">Back to top</a>
 	</footer>
 </div>
 
@@ -124,19 +124,24 @@
 		letter-spacing: 0.09em;
 		text-transform: uppercase;
 		color: var(--ink);
-		text-decoration: none;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 5px;
+		text-decoration-color: transparent;
+		transition: text-decoration-color 0.25s ease;
 		padding: 6px 0;
+	}
+	.up:hover {
+		text-decoration-color: currentColor;
 	}
 	.up:focus-visible {
 		outline: 1px solid var(--ink);
 		outline-offset: 4px;
 	}
-	.up span {
-		display: inline-block;
-		transition: transform 0.4s cubic-bezier(0.16, 0.84, 0.24, 1);
-	}
-	.up:hover span {
-		transform: translateY(-3px);
+	@media (prefers-reduced-motion: reduce) {
+		.up {
+			transition: none;
+		}
 	}
 	@media (max-width: 860px) {
 		footer {

@@ -183,7 +183,7 @@
 			<div class="lang" role="group" aria-label="Language">
 				<a href="#top" aria-current="true" lang="en">EN</a> / <a href="#ko" lang="ko" id="ko">KO</a>
 			</div>
-			<a class="top" href="#top">Back to top ↑</a>
+			<a class="top" href="#top">Back to top</a>
 		</div>
 	</footer>
 </section>
