@@ -126,10 +126,15 @@ export const styleFamilies: StyleFamily[] = [
 
 export const studyStyle: Record<string, StyleId> = {
 	'm1-material': 'one-form',
+	'm1-material-v2': 'one-form',
 	'h1-haze': 'haze',
+	'h1-haze-v2': 'haze',
 	'o1-objects': 'specimens',
+	'o1-objects-v2': 'specimens',
 	'w1-weave': 'weave',
+	'w1-weave-v2': 'weave',
 	'p1-print': 'overprint',
+	'p1-print-v2': 'overprint',
 	'd-nature': 'photo-dots',
 	'd2-nature': 'photo-dots',
 	'd3-nature': 'photo-dots',

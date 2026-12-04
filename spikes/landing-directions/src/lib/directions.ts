@@ -10,10 +10,15 @@ export const directions = [
 	// Round 7: concepts that do not continue the earlier families. Generated images and video
 	// (or carefully chosen stock) carry the screen; agreed with the owner from mood pictures first.
 	{ slug: 'm1-material', round: 7, label: 'M1', name: 'One form, many materials', nameKo: '하나의 형태, 여러 재질 — 덩어리 하나가 남고 재질만 바뀐다', primary: 'BlueYard' },
+	{ slug: 'm1-material-v2', round: 7, label: 'M1 v2', name: 'M1 revised: sharp while it rests, a portrait composition for phones', nameKo: 'M1 수정판 — 멈춘 동안에도 선명하게, 휴대폰은 세로 구도로', primary: 'BlueYard' },
 	{ slug: 'h1-haze', round: 7, label: 'H1', name: 'One world in the haze', nameKo: '안개 속의 세계 — 이어진 안개 속을 카메라가 지나간다', primary: 'Montfort' },
+	{ slug: 'h1-haze-v2', round: 7, label: 'H1 v2', name: 'H1 revised: scenes cross over inside the haze', nameKo: 'H1 수정판 — 장면이 안개 속에서 겹쳐 넘어간다', primary: 'Montfort' },
 	{ slug: 'o1-objects', round: 7, label: 'O1', name: 'The specimen room', nameKo: '표본실 — 같은 크기의 흰 표본들', primary: 'Analogue' },
+	{ slug: 'o1-objects-v2', round: 7, label: 'O1 v2', name: 'O1 revised: the wall re-sorts itself, parts slide apart in straight lines', nameKo: 'O1 수정판 — 격자가 분류대로 다시 정렬되고 부품이 직선으로 벌어진다', primary: 'Analogue' },
 	{ slug: 'w1-weave', round: 7, label: 'W1', name: 'From facade to fabric', nameKo: '입면에서 직물로 — 창의 색실이 직물로 짜인다', primary: 'Artificial Societies' },
+	{ slug: 'w1-weave-v2', round: 7, label: 'W1 v2', name: 'W1 revised: ordered thread lanes on phones, a larger weave', nameKo: 'W1 수정판 — 휴대폰 실의 길을 가지런히, 직물 칸을 크게', primary: 'Artificial Societies' },
 	{ slug: 'p1-print', round: 7, label: 'P1', name: 'Overprint', nameKo: '겹치는 인쇄면 — 단색 망점 인쇄물이 겹친다', primary: 'Inferact' },
+	{ slug: 'p1-print-v2', round: 7, label: 'P1 v2', name: 'P1 revised: a designed overprint colour, calmer inks', nameKo: 'P1 수정판 — 겹침색을 정한 잉크 세트', primary: 'Inferact' },
 	// Round 6: the landing candidates rebuilt design-first. The topic walk-through, papers and
 	// software sections are gone (they move to the research page); a few scenes, minimal copy.
 	{ slug: 'b3-cinematic-v2', round: 6, label: 'B3 v2', name: 'Instruments over footage, design-first', nameKo: '영상 위의 계측 — 내용 구성을 걷어낸 수정판', primary: 'T1 Energy' },

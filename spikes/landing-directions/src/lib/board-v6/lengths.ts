@@ -35,8 +35,13 @@ export const refLength: Record<string, { desk: number; phone: number }> = {
 	's2-swarm-v2': { desk: 13.42, phone: 14.88 },
 	// Round 7, measured 2026-12-04.
 	'm1-material': { desk: 3.81, phone: 3.94 },
+	'm1-material-v2': { desk: 3.81, phone: 3.94 },
 	'h1-haze': { desk: 4.82, phone: 5.06 },
+	'h1-haze-v2': { desk: 4.82, phone: 5.06 },
 	'o1-objects': { desk: 5.27, phone: 5.61 },
+	'o1-objects-v2': { desk: 5.22, phone: 5.56 },
 	'w1-weave': { desk: 4.53, phone: 4.7 },
-	'p1-print': { desk: 3.69, phone: 3.93 }
+	'w1-weave-v2': { desk: 4.53, phone: 4.7 },
+	'p1-print': { desk: 3.69, phone: 3.93 },
+	'p1-print-v2': { desk: 3.67, phone: 3.91 }
 };
