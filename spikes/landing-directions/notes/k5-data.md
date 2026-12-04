@@ -156,9 +156,9 @@ reduced motion / WebGL 없음: 고정·카메라 없이 각 단계가 '정지 �
 - 푸터 목차의 People·News·Blog 옆 `Placeholder` 알약 → 지움(링크 대상 id는 그대로)
 - 푸터 오른쪽 줄 · `Graphics and numbers on this page are illustrative.` → 지움
 
-- 푸터 줄 · \`Copy is a proposal, not a claim.\` → 지움
-- 마지막 장 도형 캡션 · \`Data → decision, on repeat · illustrative\` → 지움(단계 이름만 남음)
-- 마지막 장 연락처 줄 · \`Contact details [Placeholder]\` → 줄 전체 지움(알약만 지우면 내용 없는 "Contact details"가 남는다. Join 영역의 제작 메모 줄만 걷었고 큰 제목·버튼은 그대로)
+- 푸터 줄 · `Copy is a proposal, not a claim.` → 지움
+- 마지막 장 도형 캡션 · `Data → decision, on repeat · illustrative` → 지움(단계 이름만 남음)
+- 마지막 장 연락처 줄 · `Contact details [Placeholder]` → 줄 전체 지움(알약만 지우면 내용 없는 "Contact details"가 남는다. Join 영역의 제작 메모 줄만 걷었고 큰 제목·버튼은 그대로)
 - `<title>` · `betlab · K5 — from data to decisions` → `betlab — from data to decisions`
 - 설명 메타 · `concept study K5: …` → `…`
 - `SpikeBadge` 불러오기와 사용 → 지움
