@@ -119,3 +119,18 @@ WebGL2가 없으면: CSS 인쇄(잉크 바탕 + 흑백 사진 screen + multiply)
 
 - `pnpm dev --host 127.0.0.1 --port 18395 --strictPort` 뒤 `http://127.0.0.1:18395/p1-print/`
 - 캡처·녹화: `~/scratch/betlab-site-design-2026-12-04/captures/p1-print/`(두 크기, `engines/`의 Chromium|WebKit 쌍, `entry/`, `p1-print.webm`)
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+- 첫 장면 오른쪽 아래 크레딧(`+page.svelte`): `Temporary stock · Magnific` → 삭제(요소·CSS·휴대폰 위치 규칙·움직임 줄이기 배치 규칙 포함).
+- 푸터 아래 작은 줄: `Photographs and film are temporary stock (Magnific). The halftone is drawn live in WebGL.` → 삭제(요소와 CSS). 잉크 색 막대가 그 줄 위에 14px 간격을 두고 있었으므로 아래 간격을 0으로 줄여 푸터 맨 끝에 놓았다.
+- `<title>`: `betlab · P1 · Overprint` → `betlab — Building Energy Technology lab`. 설명 메타: `Direction study P1 for the betlab landing page:` → `betlab, the Building Energy Technology lab at Chonnam National University —`.
+- `SpikeBadge`(`P1 · Overprint` · `임시 스톡 사진·영상 · 문구는 제안`) → import와 사용 삭제.
+- 남긴 것: 문 아래 `Study and build with us`(Join 문 — 이번 범위 밖)는 건드리지 않았다.
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 판화 시트로 인쇄되는 사진들과 옥상 영상 모두 임시 스톡이다(파일·출처·허가는 `static/p1-print/MEDIA.md`). 실제 사이트에서는 연구실 자체 사진·영상으로 바꾼다.
+- 지어낸 값: 없음(망점은 화면에서 실시간으로 그리는 효과이며 수치 주장이 없다).
