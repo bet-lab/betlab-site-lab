@@ -248,7 +248,7 @@
 					</span>
 				{/each}
 				{#each parcels as p, i (p.id)}
-					<span class="parcel-tag" bind:this={parcelEls[i]}>{p.label}<em>placeholder</em></span>
+					<span class="parcel-tag" bind:this={parcelEls[i]}>{p.label}</span>
 				{/each}
 			</div>
 			<div class="pins" inert={!planOn}>
@@ -285,14 +285,13 @@
 			<div class="floor" id="k1-floor" aria-hidden="true" style:transform="scaleY({floor})"></div>
 			{#if !ready}<div class="loading" aria-hidden="true"></div>{/if}
 		{/if}
-		<p class="illus" style:opacity={static_ ? 1 : 1 - floor}>Illustrative city · not a real place, not lab data</p>
 	</div>
 
 	<div class="flow">
 		<header class="chapter opening">
 			{#if static_}
 				<div class="still">
-					{#if still.open}<img src={still.open} alt="An illustrative miniature city on a plinth: homes, offices, a school, a hospital, a plant room with storage tanks, rooftop solar panels and a ground loop." />{:else}<MiniCity title="An illustrative miniature city on a plinth" />{/if}
+					{#if still.open}<img src={still.open} alt="A miniature city on a plinth: homes, offices, a school, a hospital, a plant room with storage tanks, rooftop solar panels and a ground loop." />{:else}<MiniCity title="A miniature city on a plinth" />{/if}
 				</div>
 			{/if}
 			<div class="open-copy">
@@ -352,7 +351,7 @@
 						<h3>Projects</h3>
 						<ul class="ph">
 							{#each parcels as p (p.id)}
-								<li>{p.label} <em>placeholder</em></li>
+								<li>{p.label}</li>
 							{/each}
 						</ul>
 					</div>
@@ -562,12 +561,6 @@
 	.ph li {
 		color: var(--ink-2);
 	}
-	.ph em,
-	.parcel-tag em {
-		margin-left: 6px;
-		font: italic 400 14px/1 var(--serif);
-		color: var(--muted);
-	}
 
 	/* ---- overlay on the city */
 	.overlay,
@@ -642,9 +635,6 @@
 		color: var(--paper);
 		font: 500 13px/1 var(--sans);
 		white-space: nowrap;
-	}
-	.parcel-tag em {
-		color: #b8c2c8;
 	}
 	.pin {
 		pointer-events: auto;
@@ -778,16 +768,6 @@
 		transform-origin: 0 50%;
 	}
 
-	.illus {
-		position: absolute;
-		right: var(--gutter);
-		top: 80px;
-		margin: 0;
-		padding: 4px 6px;
-		background: color-mix(in srgb, var(--paper) 85%, transparent);
-		font: 400 11px/1 var(--mono);
-		color: var(--muted);
-	}
 
 	.floor {
 		position: absolute;
@@ -857,10 +837,6 @@
 		height: auto;
 		overflow: visible;
 		background: none;
-	}
-	.static .illus {
-		position: static;
-		padding: 96px var(--gutter) 0;
 	}
 	.static .flow {
 		margin-top: 0;
@@ -984,11 +960,6 @@
 		.rail .n {
 			display: none;
 		}
-		.illus {
-			top: 104px;
-			right: 12px;
-			font-size: 10px;
-		}
 		.legend {
 			left: 16px;
 			right: auto;
@@ -1013,9 +984,6 @@
 		}
 		.parcel-tag {
 			font-size: 11px;
-		}
-		.static .illus {
-			padding-top: 80px;
 		}
 	}
 </style>

@@ -6,7 +6,6 @@
 	import '@fontsource-variable/newsreader/wght-italic.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/k1-lenses/Header.svelte';
 	import CityStage from '#lib/k1-lenses/CityStage.svelte';
 	import Papers from '#lib/k1-lenses/Papers.svelte';
@@ -40,10 +39,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · K1 — one city, four lenses</title>
+	<title>betlab — one city, four lenses</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — direction study K1: one miniature city seen through four research lenses."
+		content="betlab, the Building Energy Technology lab at Chonnam National University — one miniature city seen through four research lenses."
 	/>
 </svelte:head>
 
@@ -55,7 +54,6 @@
 		<Papers />
 		<Closing />
 	</main>
-	<SpikeBadge label="K1" />
 </div>
 
 <style>
