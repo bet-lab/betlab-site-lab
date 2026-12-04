@@ -183,9 +183,10 @@ function timedSeed() {
 			const { t, ...fields } = v;
 			out[id] = { t, fields };
 		}
-		// per entry, the latest verdict seen so far stays
+		// per entry, the latest verdict seen so far stays; one with the same time is the one already
+		// read (a verdict changes by a later time, not by rewriting an entry in place)
 		const kept = { ...lastSeed };
-		for (const [id, v] of Object.entries(out)) if (!kept[id] || v.t >= kept[id].t) kept[id] = v;
+		for (const [id, v] of Object.entries(out)) if (!kept[id] || v.t > kept[id].t) kept[id] = v;
 		lastSeed = kept;
 	} catch (e) {
 		console.error(`board api: the verdict file could not be read (${e?.message ?? e}); ${lastSeed ? 'using the last copy read' : 'entries are not changed until it can'}`);
