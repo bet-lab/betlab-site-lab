@@ -4,7 +4,7 @@
 	// never opens on an empty stage.
 	import type { Attachment } from 'svelte/attachments';
 	import { lab } from '#lib/content.js';
-	import { T, compute, gridCells, type Frame, type Rect, type View } from './layout.js';
+	import { T, compute, gridCells, narrowCell, type Frame, type Rect, type View } from './layout.js';
 	import { createStage } from './stage.js';
 	import { explode, families, inspected, specimens } from './specimens.js';
 
@@ -111,11 +111,14 @@
 				}
 			}
 			crosses.setAttribute('d', d);
-			// Below 88 px (a phone held sideways, a 320-px phone) one-line names run into each other and two
-			// lines climb onto the models: the shelf names label the rows instead. Upright phones from 360 px
-			// (cells of about 95-120 px) keep the names on one line in a smaller size.
-			gridLabels.classList.toggle('tight', g.cell < 88);
+			// Label sizes by cell: under 120 px the names go down to one 8-px line; upright phones under 88 px
+			// (320 px wide) break them onto two lines under models drawn smaller (`gridFit`). A phone held
+			// sideways has cells too small and too many to a row for any name: the shelf names beside each
+			// row label them instead.
+			const wrap = narrowCell(view, g.cell);
+			gridLabels.classList.toggle('tight', g.cell < 88 && !wrap);
 			gridLabels.classList.toggle('narrow', g.cell < 120);
+			gridLabels.classList.toggle('wrap', wrap);
 			// Family names: beside each row on wide screens, above each column on phones.
 			shelfEls.forEach((el, k) => {
 				const c = view.phone ? g.cells[k] : g.cells[k * g.cols];
@@ -718,6 +721,13 @@
 		padding-bottom: 4px;
 		font-size: 8px;
 		letter-spacing: 0;
+	}
+	/* The narrowest upright phones: up to two lines, under models drawn smaller and higher. */
+	.cells:global(.wrap) .cell em {
+		max-width: calc(100% - 10px);
+		white-space: normal;
+		line-height: 1.12;
+		text-align: center;
 	}
 	/* Cells this small (a phone held sideways) have no room for a name under the model: the shelf
 	   names beside each row label them instead. */

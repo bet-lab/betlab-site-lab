@@ -209,11 +209,12 @@ export function compute(v: View, p: number, t: number, px: number, py: number, o
 	// Collect: the camera pulls back from the last measured specimen until the whole grid is in view.
 	const G = ease((p - T.grid) / T.gridIn);
 	const last = inspected[inspected.length - 1];
-	const gridSprite = cell * 0.86;
+	const { fill, rise } = gridFit(v, cell);
+	const gridSprite = cell * fill;
 	const k0 = focusAt.size / gridSprite;
 	const kG = Math.exp(Math.log(k0) * (1 - G));
 	const lastCell = cells[last];
-	const pivot = { x: lastCell.x + cell / 2, y: lastCell.y + cell / 2 - 6 };
+	const pivot = { x: lastCell.x + cell / 2, y: lastCell.y + cell / 2 - rise };
 	const anchorG = { x: lerp(focusAt.x, pivot.x, G), y: lerp(focusAt.y, pivot.y, G) };
 
 	// Sort: the grid rearranges itself by family (see `sortPlan`). A specimen is lifted off its place,
@@ -242,7 +243,7 @@ export function compute(v: View, p: number, t: number, px: number, py: number, o
 		size: openedFrame.s * plane.w
 	};
 	const openCell = cells[slots[opened]];
-	const pivotE = { x: openCell.x + cell / 2, y: openCell.y + cell / 2 - 6 };
+	const pivotE = { x: openCell.x + cell / 2, y: openCell.y + cell / 2 - rise };
 	const kE = Math.exp(Math.log(openSprite.size / gridSprite) * E);
 	const anchorE = { x: lerp(pivotE.x, openSprite.x, E), y: lerp(pivotE.y, openSprite.y, E) };
 	// Half-way in, the closed render dissolves into its parts (closed, in the same place).
@@ -312,7 +313,7 @@ export function compute(v: View, p: number, t: number, px: number, py: number, o
 		if (G > 0) {
 			const c = places[i];
 			const gx = anchorG.x + (c.x + cell / 2 - pivot.x) * kG;
-			const gy = anchorG.y + (c.y + cell / 2 - 6 - pivot.y) * kG;
+			const gy = anchorG.y + (c.y + cell / 2 - rise - pivot.y) * kG;
 			const loose = i === last ? 1 - G : 0;
 			const col = i % (v.phone ? 3 : 5);
 			const row = Math.floor(i / (v.phone ? 3 : 5));
@@ -348,7 +349,7 @@ export function compute(v: View, p: number, t: number, px: number, py: number, o
 		if (E > 0) {
 			const c = cells[slots[i]];
 			const ox = anchorE.x + (c.x + cell / 2 - pivotE.x) * kE;
-			const oy = anchorE.y + (c.y + cell / 2 - 6 - pivotE.y) * kE;
+			const oy = anchorE.y + (c.y + cell / 2 - rise - pivotE.y) * kE;
 			const lift = st.lift * (1 - E);
 			if (i === opened) {
 				st = { ...st, x: ox, y: oy - lift, size: gridSprite * kE, z: 9, lift, scan: -1, alpha: 1 - handOver };
@@ -458,3 +459,14 @@ export function compute(v: View, p: number, t: number, px: number, py: number, o
 
 /** Cell rectangles for a viewport (labels of the grid are laid out once per resize). */
 export const gridCells = (v: View) => gridGeometry(v);
+
+/**
+ * How a model sits in its grid cell: its share of the cell and how far its centre is raised above the
+ * cell centre. Upright phones narrower than 360 px (cells of 56-88 px) draw the models smaller and
+ * higher, so a name broken onto two lines fits under them without touching. A phone held sideways
+ * keeps the usual fit: its cells carry no names.
+ */
+export const narrowCell = (v: View, cell: number) => v.phone && v.h >= v.w && cell >= 56 && cell < 88;
+export function gridFit(v: View, cell: number) {
+	return narrowCell(v, cell) ? { fill: 0.7, rise: cell * 0.1 } : { fill: 0.86, rise: 6 };
+}
