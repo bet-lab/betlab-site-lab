@@ -5,16 +5,32 @@
 	import '@fontsource-variable/archivo/wdth.css';
 	import Header from '#lib/b4-footage/Header.svelte';
 	import Stage from '#lib/b4-footage/Stage.svelte';
-	import { TALL_QUERY, cuts, media } from '#lib/b4-footage/cuts.js';
+	import { EXIT_AT, TALL_QUERY, cuts, media } from '#lib/b4-footage/cuts.js';
+	import { scrollTopFor } from '#lib/b4-footage/engine.js';
 
 	let live = $state(false);
+	// While the phone menu is open everything behind its sheet is inert: Tab must not walk off the
+	// last menu link into links the sheet is covering.
+	let menuOpen = $state(false);
 
-	// "#research" lives inside the pinned stage; focusing the door scrolls the page to it (see Stage).
+	// "#research" is the way on at the end of the pinned stage. On an earlier cut it is not shown
+	// (and a hidden link cannot take focus), so: scroll to where it is, and focus it once it is there.
 	function toResearch(e: MouseEvent) {
 		const door = document.querySelector<HTMLElement>('[data-door]');
 		if (!door) return;
 		e.preventDefault();
-		door.focus();
+		const track = door.closest<HTMLElement>('[data-track]');
+		if (!live || !track) {
+			door.focus(); // the still column: the link is in the flow, focusing scrolls to it
+			return;
+		}
+		scrollTo({ top: scrollTopFor(track, EXIT_AT + 0.2) });
+		const until = performance.now() + 3000;
+		const tryFocus = () => {
+			door.focus({ preventScroll: true });
+			if (document.activeElement !== door && performance.now() < until) requestAnimationFrame(tryFocus);
+		};
+		requestAnimationFrame(tryFocus);
 	}
 </script>
 
@@ -30,10 +46,10 @@
 </svelte:head>
 
 <div class="b4" id="top">
-	<a class="skip" href="#research" onclick={toResearch}>Skip to the research</a>
-	<Header pinned={live} />
+	<a class="skip" href="#research" inert={menuOpen} onclick={toResearch}>Skip to the research</a>
+	<Header pinned={live} bind:open={menuOpen} />
 
-	<main lang="en">
+	<main lang="en" inert={menuOpen}>
 		<Stage bind:live />
 	</main>
 </div>

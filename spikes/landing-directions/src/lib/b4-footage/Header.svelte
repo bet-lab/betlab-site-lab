@@ -10,9 +10,8 @@
 	 * In the still column (reduced motion, no script) the bar belongs to the top of the page and
 	 * scrolls away with it.
 	 */
-	let { pinned = false }: { pinned?: boolean } = $props();
+	let { pinned = false, open = $bindable(false) }: { pinned?: boolean; open?: boolean } = $props();
 
-	let open = $state(false);
 	let button: HTMLButtonElement | undefined;
 	let sheet: HTMLElement | undefined;
 	const keepButton: Attachment<HTMLButtonElement> = (el) => {
@@ -31,13 +30,15 @@
 			sheet?.querySelector<HTMLElement>('a')?.focus();
 		}
 	}
-	function close(returnFocus = false) {
+	// Closing leaves the sheet inert, so focus must not be left on one of its links: it goes back
+	// to the button that opened it (unless the button itself is gone — the window was widened).
+	function close(returnFocus = true) {
 		if (!open) return;
 		open = false;
 		if (returnFocus) button?.focus();
 	}
 	function onKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') close(true);
+		if (e.key === 'Escape') close();
 	}
 
 	// The page must not scroll behind the open sheet.
@@ -56,7 +57,7 @@
 	$effect(() => {
 		const wide = matchMedia('(min-width: 1001px)');
 		const onChange = () => {
-			if (wide.matches) close();
+			if (wide.matches) close(false);
 		};
 		wide.addEventListener('change', onChange);
 		return () => wide.removeEventListener('change', onChange);

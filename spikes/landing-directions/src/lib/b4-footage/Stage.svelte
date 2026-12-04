@@ -10,7 +10,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { lab, nav } from '#lib/content.js';
 	import { EXIT_AT, LENGTH, TALL_QUERY, cuts, media, restingMarks } from './cuts.js';
-	import { start, type Report } from './engine.js';
+	import { scrollTopFor, start, type Report } from './engine.js';
 	import { leader, pathOf, plateRect, project, slotGrid, type Pt, type View } from './geometry.js';
 
 	// The page ends on one way on. (Proposal copy: the lab's fields as its PI lists them.)
@@ -91,8 +91,7 @@
 		if (!live || now.exit) return;
 		const track = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-track]');
 		if (!track) return;
-		const top = track.getBoundingClientRect().top + scrollY;
-		scrollTo({ top: top + (EXIT_AT + 0.2) * innerHeight });
+		scrollTo({ top: scrollTopFor(track, EXIT_AT + 0.2) });
 	}
 
 	// A footer link reached by keyboard before the footer has risen: go to the end of the page.

@@ -55,6 +55,13 @@ const CUT_SETTLE = 1300;
 const keyOf = (h: Hold | null) => (h ? `${h.cut}:${h.mark.at.u.toFixed(4)}:${h.mark.at.v.toFixed(4)}:${h.mark.name}` : '');
 const isHold = (v: Hold | Pt | null): v is Hold => !!v && 'mark' in v;
 
+/** Where to scroll the page for the stage to be at beat position `p` (screens). */
+export function scrollTopFor(track: HTMLElement, p: number): number {
+	const stage = track.querySelector<HTMLElement>('[data-stage]');
+	const range = Math.max(1, track.offsetHeight - (stage?.offsetHeight ?? innerHeight));
+	return track.getBoundingClientRect().top + scrollY + (clamp(p, 0, LENGTH) / LENGTH) * range;
+}
+
 export function start(track: HTMLElement, report: (r: Report) => void): () => void {
 	const stage = track.querySelector<HTMLElement>('[data-stage]')!;
 	const exit = track.querySelector<HTMLElement>('[data-exit]');
@@ -104,10 +111,15 @@ export function start(track: HTMLElement, report: (r: Report) => void): () => vo
 	// A refused play() (autoplay blocked, low-power mode) leaves the sharp still showing, which is
 	// the same picture; the next real gesture asks again. Our own pause() rejects a pending play()
 	// with AbortError, which is not a refusal.
+	// Two different failures, kept apart:
+	//  - autoplay refused (NotAllowedError) is about the page, so every clip waits for a gesture;
+	//  - a clip that cannot be played (no supported source, a decode or network error) is about that
+	//    clip only: its cut stays the still, and the next cut's clip is asked as usual.
 	let blocked = false;
 	const asking = new WeakSet<HTMLVideoElement>();
+	const broken = new WeakSet<HTMLVideoElement>();
 	function play(v: HTMLVideoElement | undefined) {
-		if (!v || blocked || !v.paused || asking.has(v) || document.hidden || !onScreen) return;
+		if (!v || blocked || broken.has(v) || !v.paused || asking.has(v) || document.hidden || !onScreen) return;
 		asking.add(v);
 		v.play().then(
 			() => {
@@ -116,7 +128,10 @@ export function start(track: HTMLElement, report: (r: Report) => void): () => vo
 			},
 			(err: unknown) => {
 				asking.delete(v);
-				if ((err as DOMException | null)?.name !== 'AbortError') blocked = true;
+				const name = (err as DOMException | null)?.name;
+				if (name === 'AbortError') return;
+				if (name === 'NotAllowedError') blocked = true;
+				else broken.add(v);
 			}
 		);
 	}
