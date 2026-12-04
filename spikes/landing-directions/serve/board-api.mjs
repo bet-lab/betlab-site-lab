@@ -54,6 +54,8 @@ const id = (x, re, where) => {
 // ---- a state on file that may be changed and written back (the page's rule: ops.ts, wholeState) ----
 const isStr = (x) => typeof x === 'string';
 const strings = (x) => Array.isArray(x) && x.every(isStr);
+/** A list of strings in which none comes twice (request targets: the pages key their chips by them). */
+const distinct = (x) => strings(x) && new Set(x).size === x.length;
 /** A known field is either absent or of its kind; unknown keys are left alone. */
 const opt = (o, k, ok) => o[k] === undefined || ok(o[k]);
 const wholeItem = (x) =>
@@ -68,7 +70,7 @@ const wholeRequest = (x) =>
 	isStr(x.id) &&
 	REQUEST_ID.test(x.id) &&
 	isStr(x.t) &&
-	strings(x.targets) &&
+	distinct(x.targets) &&
 	isStr(x.text) &&
 	STATUSES.includes(x.status) &&
 	opt(x, 'reply', isStr);
@@ -121,6 +123,7 @@ export function validate(body) {
 			body.targets.forEach((t) => {
 				if (typeof t !== 'string' || !(ITEM_ID.test(t) || PIN_ID.test(t))) fail('bad target');
 			});
+			if (new Set(body.targets).size !== body.targets.length) fail('a target is named twice');
 			str(body.text, MAX_TEXT, 'text');
 			if (body.targets.length === 0 && body.text.trim() === '') fail('empty request');
 			return body;

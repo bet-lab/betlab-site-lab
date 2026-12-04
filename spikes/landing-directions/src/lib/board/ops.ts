@@ -38,7 +38,8 @@ export function applyOp(s: BoardState, op: BoardOp, now: string): BoardState {
 				rev,
 				requests: [
 					...s.requests,
-					{ id: `r${rev}`, t: now, targets: op.targets, text: op.text, status: 'open' }
+					// a target named twice is one target (the server refuses such a request outright)
+					{ id: `r${rev}`, t: now, targets: [...new Set(op.targets)], text: op.text, status: 'open' }
 				]
 			};
 		case 'request.set':
@@ -65,6 +66,8 @@ const isRecord = (x: unknown): x is Record<string, unknown> =>
 	typeof x === 'object' && x !== null && !Array.isArray(x);
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const strings = (x: unknown) => Array.isArray(x) && x.every(isStr);
+/** A list of strings in which none comes twice (request targets: the pages key their chips by them). */
+const distinct = (x: unknown) => strings(x) && new Set(x as string[]).size === (x as string[]).length;
 /** A field this page knows is either absent or of its kind. Keys it does not know are left alone. */
 const opt = (o: Record<string, unknown>, k: string, ok: (v: unknown) => boolean) => o[k] === undefined || ok(o[k]);
 const oneOf = (list: readonly string[]) => (v: unknown) => isStr(v) && list.includes(v);
@@ -81,7 +84,7 @@ const wholeRequest = (x: unknown) =>
 	isStr(x.id) &&
 	/^r\d{1,9}$/.test(x.id) &&
 	isStr(x.t) &&
-	strings(x.targets) &&
+	distinct(x.targets) &&
 	isStr(x.text) &&
 	oneOf(['open', 'doing', 'done'])(x.status) &&
 	opt(x, 'reply', isStr);
@@ -91,11 +94,11 @@ const wholeTaste = (x: unknown) =>
 /**
  * A stored state that is whole enough to be shown, changed and written back: version 1, a usable
  * `rev`, and entries, requests and taste verdicts whose known fields are of their kind (requests
- * with distinct ids). Anything else — another version, a copy damaged in part — gives undefined
- * and must not be written over: `asState` fills a damaged part with an empty one, a damaged
- * request breaks the page that lists it, and saving either loses or hardens the damage.
- * Keys this page does not know are kept as they are. The preview server holds its file to the
- * same rule (serve/board-api.mjs, `whole`).
+ * with distinct ids, each naming a target once). Anything else — another version, a copy damaged
+ * in part — gives undefined and must not be written over: `asState` fills a damaged part with an
+ * empty one, a damaged request breaks the page that lists it, and saving either loses or hardens
+ * the damage. Keys this page does not know are kept as they are. The preview server holds its
+ * file to the same rule (serve/board-api.mjs, `whole`).
  */
 export function wholeState(x: unknown): BoardState | undefined {
 	if (!isRecord(x) || x.v !== 1 || !Number.isSafeInteger(x.rev) || (x.rev as number) < 0) return undefined;
