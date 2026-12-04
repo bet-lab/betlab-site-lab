@@ -4,7 +4,7 @@
 // answers the assistant writes with curl show up. Without a server (dev server, static hosting)
 // the state lives in this browser's storage only.
 import { seed } from './seed.js';
-import { withSeed } from './merge.js';
+import { carrySeed, withSeed } from './merge.js';
 import { applyOp, asState, emptyState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
 
@@ -107,6 +107,8 @@ export class BoardStore {
 	async send(op: BoardOp): Promise<boolean> {
 		// A press before the first read finished waits for it, so it goes to the right place.
 		if (this.mode === 'loading') await this.start();
+		// A change to an entry the seed overrides is saved with the seed's fields (see carrySeed).
+		if (op.op === 'item') op = { ...op, patch: carrySeed(seed[op.id], this.state.items[op.id], op.patch) };
 		if (this.mode === 'local') {
 			this.base = applyOp(this.base, op, new Date().toISOString());
 			try {
