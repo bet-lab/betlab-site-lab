@@ -53,8 +53,7 @@
 		<title id="c2-spec-title">One building's load today with its posterior predictive band</title>
 		<desc id="c2-spec-desc">
 			Load observed until 13:00, then a forecast drawn as a median line inside 25–75 and 10–90
-			percent bands; neighbouring buildings of the same kind are drawn faintly behind. Synthetic,
-			illustrative data.
+			percent bands; neighbouring buildings of the same kind are drawn faintly behind.
 		</desc>
 		{#each ghostPaths as g, i (i)}
 			<path class="ghost" d={g} />
@@ -72,7 +71,7 @@
 			<text class="lab" x={x(t)} y={H - pad.b + 19} text-anchor="middle">{String(t).padStart(2, '0')}</text>
 		{/each}
 	</svg>
-	<figcaption>one building of many · synthetic data · illustrative</figcaption>
+	<figcaption>one building of many</figcaption>
 </figure>
 
 <style>

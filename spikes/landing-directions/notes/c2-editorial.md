@@ -87,3 +87,21 @@ Token commitments: 1차와 같음(paper #edeeec · ink #0b0b0b · paragraph #4a4
 - 개발 서버: `http://127.0.0.1:18393/c2-editorial/` (`?caption=b|c`, `?look=solid`)
 - 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/c2-editorial/` (1440·390 × 기본·스크롤 0.6·reduced)
 - 작업 캡처(반복·진입 타임라인·메뉴·포커스): `~/scratch/betlab-site-design-2026-12-03/work-c2/`
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 첫 화면 그림 왼쪽 아래 · `synthetic district · illustrative` → 지움(범례 `forecast with its uncertainty`만 오른쪽에 남음. 휴대폰에서는 범례가 왼쪽 아래로 오던 자리라 겹침 없음)
+- 그림 설명(스크린리더용) · `Drawing: a masterplan of a synthetic city district …` → `… of a city district …`
+- 표본 그림 캡션 · `one building of many · synthetic data · illustrative` → `one building of many`
+- 표본 그림 `desc` · `… drawn faintly behind. Synthetic, illustrative data.` → `… drawn faintly behind.`
+- 푸터 색인 제목 · `Index · pages beyond this first-screen study` → `Index`
+- 색인 항목 아래 `not built in this spike`, `/ko, not built in this spike` → 지움(항목 이름만 남음. Software의 소프트웨어 이름 줄은 콘텐츠라 둠)
+- `<title>` · `betlab · direction C2 — light editorial data, masterplan` → `betlab — Learning Buildings and Cities`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 지구 도면, 건물 용도·부하 곡선, 예측 구간은 모두 지어낸 데이터(시드로 만든 도시 구역)이며 실제 건물·측정이 아니다.
+- 색인의 페이지들은 아직 없다(링크 대상 id만 있음).

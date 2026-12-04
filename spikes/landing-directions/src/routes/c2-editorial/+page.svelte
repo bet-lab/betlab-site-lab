@@ -6,7 +6,6 @@
 	import '@fontsource-variable/ibm-plex-sans/wght.css';
 	import '@fontsource/ibm-plex-mono/400.css';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { join, lab, nav, papers, software, topics, type TopicId } from '#lib/content.js';
 	import Header from '#lib/c2-editorial/Header.svelte';
 	import Masterplan from '#lib/c2-editorial/Masterplan.svelte';
@@ -48,7 +47,7 @@
 </script>
 
 <svelte:head>
-	<title>betlab · direction C2 — light editorial data, masterplan</title>
+	<title>betlab — Learning Buildings and Cities</title>
 	<meta name="description" content="betlab, {lab.fullName}, {lab.school}, {lab.university}." />
 	<link rel="icon" href={favicon} />
 </svelte:head>
@@ -68,13 +67,12 @@
 					<Masterplan {look} />
 				{/if}
 				<div class="fade" aria-hidden="true"></div>
-				<p class="plate-note">synthetic district · illustrative</p>
 				<p class="legend">
 					<span class="sw s10" aria-hidden="true"></span><span class="sw s25" aria-hidden="true"
 					></span><span class="sw s50" aria-hidden="true"></span><span>forecast with its uncertainty</span>
 				</p>
 				<p class="sr-only">
-					Drawing: a masterplan of a synthetic city district in perspective — streets, blocks,
+					Drawing: a masterplan of a city district in perspective — streets, blocks,
 					building footprints, parks, a solar field and an energy centre whose network runs along the
 					avenues. Pulses travel along the network, and buildings in turn lift a small daily load
 					curve with a copper forecast band.
@@ -123,26 +121,22 @@
 		</section>
 
 		<footer class="index" aria-labelledby="c-index">
-			<h2 id="c-index" class="index-k">Index · pages beyond this first-screen study</h2>
+			<h2 id="c-index" class="index-k">Index</h2>
 			<ul>
 				{#each nav.slice(1) as item (item.id)}
 					<li id={item.id}>
 						<span class="name">{item.en}</span>
 						{#if item.id === 'software'}
 							<span class="note">{software.join(' · ')}</span>
-						{:else}
-							<span class="note">not built in this spike</span>
 						{/if}
 					</li>
 				{/each}
-				<li id="join"><span class="name">{join.en}</span><span class="note">not built in this spike</span></li>
-				<li id="ko"><span class="name" lang="ko">한국어</span><span class="note">/ko, not built in this spike</span></li>
+				<li id="join"><span class="name">{join.en}</span></li>
+				<li id="ko"><span class="name" lang="ko">한국어</span></li>
 			</ul>
 		</footer>
 	</main>
 </div>
-<SpikeBadge label="C2" />
-
 <style>
 	:global(html) {
 		background: #edeeec;
@@ -249,7 +243,6 @@
 			#edeeec 100%
 		);
 	}
-	.plate-note,
 	.legend {
 		position: absolute;
 		bottom: 14px;
@@ -260,9 +253,6 @@
 		font: 400 12px/1.4 var(--c-mono);
 		letter-spacing: -0.02em;
 		color: var(--c-paragraph);
-	}
-	.plate-note {
-		left: calc(var(--c-inset) + var(--c-channel) + 16px);
 	}
 	.legend {
 		right: calc(var(--c-inset) + var(--c-channel) + 16px);
@@ -436,16 +426,8 @@
 			--stage-h: min(580px, 68svh);
 			font-size: 16px;
 		}
-		.plate-note,
 		.legend {
 			font-size: 11px;
-		}
-		.plate-note {
-			left: 20px;
-			bottom: 10px;
-		}
-		.plate-note {
-			bottom: 30px;
 		}
 		.legend {
 			left: 20px;
