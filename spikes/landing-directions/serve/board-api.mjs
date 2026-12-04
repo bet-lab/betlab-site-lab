@@ -21,6 +21,8 @@ const ITEM_ID = /^[a-z0-9][a-z0-9-]{0,63}(:\d{1,3})?$/;
 const PIN_ID = /^[a-z0-9][a-z0-9-]{0,63}@m?\d{1,3}(\.\d{1,2})?$/;
 const REQUEST_ID = /^r\d{1,9}$/;
 const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
+// The time format of entries: Date.prototype.toISOString(). Such strings compare as text.
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const empty = () => ({ v: 1, rev: 0, items: {}, requests: [], taste: {} });
 
@@ -49,23 +51,34 @@ const id = (x, re, where) => {
 	return x;
 };
 
+/** The fields of an entry a client may set. `clear` allows bucket: null. */
+function itemFields(p, where, clear) {
+	onlyKeys(p, ['bucket', 'like', 'reasons', 'note'], where);
+	if ('bucket' in p && !(clear && p.bucket === null) && !BUCKETS.includes(p.bucket)) fail(`bad ${where}.bucket`);
+	if ('like' in p && ![-1, 0, 1].includes(p.like)) fail(`bad ${where}.like`);
+	if ('reasons' in p) {
+		if (!Array.isArray(p.reasons) || p.reasons.length > MAX_REASONS) fail(`bad ${where}.reasons`);
+		p.reasons.forEach((r, i) => str(r, MAX_REASON, `${where}.reasons[${i}]`));
+	}
+	if ('note' in p) str(p.note, MAX_TEXT, `${where}.note`);
+}
+
 /** Validate a POST body and return the op, or throw BadRequest. */
 export function validate(body) {
 	if (!isObj(body)) fail('body must be a JSON object');
 	switch (body.op) {
 		case 'item': {
-			onlyKeys(body, ['op', 'id', 'patch'], 'body');
+			onlyKeys(body, ['op', 'id', 'patch', 'seed'], 'body');
 			id(body.id, ITEM_ID, 'id');
-			const p = body.patch;
-			onlyKeys(p, ['bucket', 'like', 'reasons', 'note'], 'patch');
 			// null clears the element's own bucket (it then follows its study again).
-			if ('bucket' in p && p.bucket !== null && !BUCKETS.includes(p.bucket)) fail('bad patch.bucket');
-			if ('like' in p && ![-1, 0, 1].includes(p.like)) fail('bad patch.like');
-			if ('reasons' in p) {
-				if (!Array.isArray(p.reasons) || p.reasons.length > MAX_REASONS) fail('bad patch.reasons');
-				p.reasons.forEach((r, i) => str(r, MAX_REASON, `patch.reasons[${i}]`));
+			itemFields(body.patch, 'patch', true);
+			// A verdict the owner gave in conversation (the page's seed for this entry) and when:
+			// `apply` saves it along when the entry on file is older than it.
+			if ('seed' in body) {
+				onlyKeys(body.seed, ['t', 'fields'], 'seed');
+				if (typeof body.seed.t !== 'string' || !ISO_TIME.test(body.seed.t)) fail('bad seed.t');
+				itemFields(body.seed.fields, 'seed.fields', false);
 			}
-			if ('note' in p) str(p.note, MAX_TEXT, 'patch.note');
 			return body;
 		}
 		case 'request.add': {
@@ -117,10 +130,18 @@ export function validate(body) {
 function apply(s, op, now) {
 	const rev = s.rev + 1;
 	switch (op.op) {
-		case 'item':
-			s.items[op.id] = { ...s.items[op.id], ...op.patch, t: now };
+		case 'item': {
+			// Saving stamps the whole entry with `now`. If the entry on file is older than a verdict
+			// the owner gave in conversation, that verdict's fields are saved along — otherwise the
+			// entry's old fields (a bucket pressed before the verdict) would count as the newest once a
+			// like or a note is edited. Decided here, against the entry as it is on file now, so a
+			// tab that has not caught up cannot write the seed over a later choice from another tab.
+			const cur = s.items[op.id];
+			const from = op.seed && cur && (!cur.t || cur.t < op.seed.t) ? { ...cur, ...op.seed.fields } : cur;
+			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;
 			break;
+		}
 		case 'request.add': {
 			const req = { id: `r${rev}`, t: now, targets: op.targets, text: op.text, status: 'open' };
 			s.requests.push(req);

@@ -2,6 +2,7 @@
 // (serve/board-api.mjs), which validates them and is the source of truth; the page applies them
 // locally first (optimistic update) and when no server is reachable (browser storage).
 import type { BoardRequest, BoardState, ItemState, TasteVerdict } from './types.js';
+import { carried, type SeedCarry } from './merge.js';
 
 export type ItemPatch = Partial<Pick<ItemState, 'like' | 'reasons' | 'note'>> & {
 	/** null clears the bucket (board v5: the element follows its study again). */
@@ -11,7 +12,7 @@ export type RequestPatch = Partial<Pick<BoardRequest, 'status' | 'reply' | 'text
 export type TastePatch = Partial<Pick<TasteVerdict, 'verdict' | 'text'>>;
 
 export type BoardOp =
-	| { op: 'item'; id: string; patch: ItemPatch }
+	| { op: 'item'; id: string; patch: ItemPatch; seed?: SeedCarry }
 	| { op: 'request.add'; targets: string[]; text: string }
 	| { op: 'request.set'; id: string; patch: RequestPatch }
 	| { op: 'request.remove'; id: string }
@@ -26,7 +27,7 @@ export function applyOp(s: BoardState, op: BoardOp, now: string): BoardState {
 	switch (op.op) {
 		case 'item': {
 			const { bucket, ...rest } = op.patch;
-			const next: ItemState = { ...s.items[op.id], ...rest, t: now };
+			const next: ItemState = { ...carried(s.items[op.id], op.seed), ...rest, t: now };
 			if (bucket === null) delete next.bucket;
 			else if (bucket !== undefined) next.bucket = bucket;
 			return { ...s, rev, items: { ...s.items, [op.id]: next } };
