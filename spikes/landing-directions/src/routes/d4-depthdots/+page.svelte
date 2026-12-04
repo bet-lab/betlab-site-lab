@@ -215,7 +215,8 @@
 			flex-wrap: wrap;
 			font-size: 12.5px;
 		}
-		.where span + span::before {
+		/* the separator ends the part before it, so a wrapped line never starts with a dot */
+		.where span:not(:last-child)::after {
 			content: '·';
 			margin: 0 8px;
 		}

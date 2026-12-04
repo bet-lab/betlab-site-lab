@@ -5,7 +5,7 @@
 실제 사이트 전에 바꿀 목록은 `notes/d4-depthdots.md`의 "화면 밖 기록".
 허가: 응답에 허가 이름이 적혀 있지 않았다 — **미확인**(계정 플랜의 생성물 조건을 따름).
 
-원본(PNG)과 가공 스크립트는 `~/scratch/betlab-site-design-2026-12-04/round8/d4-depthdots/work/`(`orig/`, `scripts/bake.py`)에 있다(레포 밖).
+원본(PNG)과 가공 스크립트(`bake.py`)는 레포 밖 작업 폴더에 있다.
 가공은 모두 로컬(`bake.py`: Pillow·scipy, `cwebp`)이다. 생성형 가공(업스케일·확장)은 하지 않았다.
 
 ## 사진 (생성 이미지, GPT 2.6 · `mode: auto`)
