@@ -167,32 +167,29 @@ export function validate(body) {
 // Verdicts the owner gave in conversation, with their time: the page's timed seed. The server
 // applies them itself, so a change from a page that does not send them (a tab left open from
 // before they existed) is saved under them too. The file is read on every change (no restart when
-// it changes); when it cannot be read or is not whole, what was read before is used. Verdicts only
-// accumulate while the server runs: a file that has lost an entry, or carries an older time for
-// one, does not take that verdict back (a verdict is withdrawn by a later one, never by leaving
-// it out). Until the file has been read once, entries are not changed at all: saving one without
-// its verdict would stamp its old fields as the newest, and no later read could undo that.
+// it changes); when it cannot be read or is not whole, what was read before is used. The file
+// carries `rev`, which goes up with every change to it. A file whose `rev` is not lower than the
+// one held is taken whole — a corrected time or a withdrawn verdict takes effect; a file with a
+// lower `rev` (an older checkout passing through the working tree) is left unread. Until the file
+// has been read once, entries are not changed at all: saving one without its verdict would stamp
+// its old fields as the newest, and no later read could undo that.
 const SEED_FILE = process.env.BETLAB_BOARD_SEED || new URL('../src/lib/board/seed-timed.json', import.meta.url);
 let lastSeed = null;
 function timedSeed() {
 	try {
 		const o = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
-		if (!isObj(o)) throw new Error('not an object');
+		if (!isObj(o) || !Number.isInteger(o.rev) || !isObj(o.verdicts)) throw new Error('not a verdict file');
 		const out = {};
-		for (const [id, v] of Object.entries(o)) {
+		for (const [id, v] of Object.entries(o.verdicts)) {
 			if (!ITEM_ID.test(id) || !wholeItem(v) || !isStr(v.t) || !ISO_TIME.test(v.t)) throw new Error(`bad entry ${id}`);
 			const { t, ...fields } = v;
 			out[id] = { t, fields };
 		}
-		// per entry, the latest verdict seen so far stays; one with the same time is the one already
-		// read (a verdict changes by a later time, not by rewriting an entry in place)
-		const kept = { ...lastSeed };
-		for (const [id, v] of Object.entries(out)) if (!kept[id] || v.t > kept[id].t) kept[id] = v;
-		lastSeed = kept;
+		if (!lastSeed || o.rev >= lastSeed.rev) lastSeed = { rev: o.rev, verdicts: out };
 	} catch (e) {
 		console.error(`board api: the verdict file could not be read (${e?.message ?? e}); ${lastSeed ? 'using the last copy read' : 'entries are not changed until it can'}`);
 	}
-	return lastSeed;
+	return lastSeed?.verdicts ?? null;
 }
 
 /** Apply a validated op to a state, in place. Returns extra fields for the event line. */
@@ -224,6 +221,10 @@ function apply(s, op, now, seeds = {}) {
 			if (seed && (!cur || seed.t > chosen)) {
 				from = { ...cur, ...seed.fields, bt: seed.t };
 				if (cur?.note !== undefined) from.note = cur.note;
+			} else if (cur && cur.bucket !== undefined && cur.bt === undefined && cur.t) {
+				// saved before `bt` existed: its `t` so far is the time its bucket is known by — kept
+				// as `bt` before this change moves `t` (a like must not make an old bucket look new)
+				from = { ...cur, bt: cur.t };
 			}
 			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;

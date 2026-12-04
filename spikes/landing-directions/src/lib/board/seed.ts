@@ -13,10 +13,12 @@ export const seed: Record<string, ItemState> = {
 	// was chosen on the board (`bt`): a bucket chosen before `t` gives way, one chosen after `t`
 	// stands, and a like or a note added in between changes nothing (merge.ts). The preview server
 	// reads the same file, so a change sent by a page that does not know these verdicts (a tab left
-	// open from before) is saved under them too (serve/board-api.mjs).
+	// open from before) is saved under them too (serve/board-api.mjs). The file's `rev` goes up with
+	// every change to it: the server takes a file whole when its `rev` is not lower than the one it
+	// holds, so a corrected time or a withdrawn verdict takes effect without a restart.
 	'o1-objects': { bucket: 'landing' },
 	'h1-haze': { bucket: 'landing' },
-	...(timed as Record<string, ItemState>),
+	...(timed.verdicts as Record<string, ItemState>),
 	'k2-scale': { bucket: 'drop', note: '시각적으로는 훌륭하지만 공간 규모를 지나치게 강조.' },
 	'k4-masterplan': {
 		bucket: 'drop',

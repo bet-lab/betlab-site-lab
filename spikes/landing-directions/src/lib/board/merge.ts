@@ -64,5 +64,9 @@ export function seedCarry(seeded: ItemState | undefined): SeedCarry | undefined 
  * must not write the verdict over a later choice made in another tab.
  */
 export function carried(saved: ItemState | undefined, seed: SeedCarry | undefined): ItemState | undefined {
-	return seed && (!saved || later(seed.t, saved)) ? { ...over(saved, seed.fields), bt: seed.t } : saved;
+	if (seed && (!saved || later(seed.t, saved))) return { ...over(saved, seed.fields), bt: seed.t };
+	// An entry saved before `bt` existed: the time its bucket is known by is its `t` so far. Keep it
+	// as `bt` now, before this change moves `t` — a like must not make an old bucket look newly chosen.
+	if (saved && saved.bucket !== undefined && saved.bt === undefined && saved.t) return { ...saved, bt: saved.t };
+	return saved;
 }
