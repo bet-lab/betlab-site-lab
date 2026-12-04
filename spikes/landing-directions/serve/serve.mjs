@@ -155,115 +155,131 @@ const handler = (req, res) => {
 		// A link inside the build can point anywhere, and the path check above only looked at names.
 		// So the path is resolved (every link followed) and the result must still lie inside the
 		// resolved root; then exactly that resolved file is opened, refusing a link in its place.
-		const real = locate(file);
-		if (real === 'outside') {
-			res.writeHead(403).end();
-			return done(403);
-		}
-		if (real === 'missing') {
-			res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
-			return done(404);
-		}
-		fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW, (openErr, fd) => {
-			if (openErr) {
-				if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
-				res.end('not found\n');
+		// One attempt at sending the file; it starts over (twice at most) when the file changed under it.
+		const send = (attempt) => {
+			const real = locate(file);
+			if (real === 'outside') {
+				res.writeHead(403).end();
+				return done(403);
+			}
+			if (real === 'missing') {
+				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 				return done(404);
 			}
-			const close = () => fs.close(fd, () => {});
-			if (gone) {
-				close();
-				return done(499);
-			}
-			const fail = (status, text, headers = {}) => {
-				close();
-				if (!res.headersSent) res.writeHead(status, { 'content-type': 'text/plain', ...headers });
-				res.end(text);
-				done(status);
-			};
-			let stream = null;
-			fs.fstat(fd, (statErr, st) => {
-				try {
-					if (gone) {
-						close();
-						return done(499);
-					}
-					if (statErr || !st.isFile()) return fail(404, 'not found\n');
-					// The check above was made on a path, and the tree can change between a check and an
-					// open. So it is made again now and tied to the descriptor: the path must still resolve
-					// to the same place inside the root, and the file found there must be the very file
-					// that is open (same device and inode). Anything else is refused.
-					let same = false;
-					try {
-						const now = fs.statSync(real);
-						same = locate(real) === real && now.dev === st.dev && now.ino === st.ino;
-					} catch {
-						same = false;
-					}
-					if (!same) return fail(403, '');
-					const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
-					const head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
-					const range = req.headers.range;
-					let status = 200;
-					let span = {};
-					if (range && /^bytes=/.test(range)) {
-						// One range, in the three forms browsers send: "a-b", "a-" and "-n" (the last n
-						// bytes). Anything else, or a range outside the file, is 416 before any header.
-						const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-						let start = NaN;
-						let end = NaN;
-						if (m && (m[1] || m[2])) {
-							if (m[1] === '') {
-								start = Number(m[2]) === 0 ? NaN : Math.max(0, st.size - Number(m[2]));
-								end = st.size - 1;
-							} else {
-								start = Number(m[1]);
-								end = m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
-							}
-						}
-						if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && start < st.size)) {
-							return fail(416, 'range not satisfiable\n', { 'content-range': `bytes */${st.size}` });
-						}
-						status = 206;
-						span = { start, end };
-						head['content-range'] = `bytes ${start}-${end}/${st.size}`;
-						head['content-length'] = end - start + 1;
-					} else {
-						head['content-length'] = st.size;
-					}
-					if (st.size === 0) {
-						close();
-						res.writeHead(status, head).end();
-						return done(status);
-					}
-					// The stream owns the descriptor from here (autoClose): nothing else may close it.
-					stream = fs.createReadStream(null, { fd, ...span });
-					stream.on('error', (e) => {
-						console.error(`read failed: ${req.url}: ${e?.message ?? e}`);
-						if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
-						else res.destroy();
-					});
-					// A visitor who leaves mid-file must not leave the descriptor open.
-					res.on('close', () => stream?.destroy());
-					res.writeHead(status, head);
-					stream.pipe(res);
-					done(status);
-				} catch (e) {
-					console.error(`request failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
-					if (stream) {
-						// the stream closes the descriptor; closing it here too would close it twice
-						stream.destroy();
-						if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
-						else res.destroy();
-						done(500);
-					} else if (res.headersSent) {
-						close();
-						res.destroy();
-						done(500);
-					} else fail(500, 'server error\n');
+			fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW, (openErr, fd) => {
+				if (openErr) {
+					if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
+					res.end('not found\n');
+					return done(404);
 				}
+				const close = () => fs.close(fd, () => {});
+				if (gone) {
+					close();
+					return done(499);
+				}
+				const fail = (status, text, headers = {}) => {
+					close();
+					if (!res.headersSent) res.writeHead(status, { 'content-type': 'text/plain', ...headers });
+					res.end(text);
+					done(status);
+				};
+				let stream = null;
+				fs.fstat(fd, (statErr, st) => {
+					try {
+						if (gone) {
+							close();
+							return done(499);
+						}
+						if (statErr || !st.isFile()) return fail(404, 'not found\n');
+						// The check above was made on a path, and the tree can change between a check and an
+						// open. So it is made again now and tied to the descriptor: the path must still resolve
+						// to the same place inside the root, and the file found there must be the very file
+						// that is open (same device and inode).
+						const where = locate(real);
+						// the path now leads out of the root: refused
+						if (where === 'outside') return fail(403, '');
+						let same = false;
+						try {
+							const now = fs.statSync(real);
+							same = where === real && now.dev === st.dev && now.ino === st.ino;
+						} catch {
+							same = false;
+						}
+						if (!same) {
+							// Not an escape: the file at that path was replaced or removed while it was being
+							// opened (a build in progress). This descriptor is no longer that file, so it is
+							// dropped and the request starts over; a path that keeps changing is "not found".
+							close();
+							if (attempt < 2) return send(attempt + 1);
+							if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
+							res.end('not found\n');
+							return done(404);
+						}
+						const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+						const head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
+						const range = req.headers.range;
+						let status = 200;
+						let span = {};
+						if (range && /^bytes=/.test(range)) {
+							// One range, in the three forms browsers send: "a-b", "a-" and "-n" (the last n
+							// bytes). Anything else, or a range outside the file, is 416 before any header.
+							const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+							let start = NaN;
+							let end = NaN;
+							if (m && (m[1] || m[2])) {
+								if (m[1] === '') {
+									start = Number(m[2]) === 0 ? NaN : Math.max(0, st.size - Number(m[2]));
+									end = st.size - 1;
+								} else {
+									start = Number(m[1]);
+									end = m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
+								}
+							}
+							if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && start < st.size)) {
+								return fail(416, 'range not satisfiable\n', { 'content-range': `bytes */${st.size}` });
+							}
+							status = 206;
+							span = { start, end };
+							head['content-range'] = `bytes ${start}-${end}/${st.size}`;
+							head['content-length'] = end - start + 1;
+						} else {
+							head['content-length'] = st.size;
+						}
+						if (st.size === 0) {
+							close();
+							res.writeHead(status, head).end();
+							return done(status);
+						}
+						// The stream owns the descriptor from here (autoClose): nothing else may close it.
+						stream = fs.createReadStream(null, { fd, ...span });
+						stream.on('error', (e) => {
+							console.error(`read failed: ${req.url}: ${e?.message ?? e}`);
+							if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
+							else res.destroy();
+						});
+						// A visitor who leaves mid-file must not leave the descriptor open.
+						res.on('close', () => stream?.destroy());
+						res.writeHead(status, head);
+						stream.pipe(res);
+						done(status);
+					} catch (e) {
+						console.error(`request failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
+						if (stream) {
+							// the stream closes the descriptor; closing it here too would close it twice
+							stream.destroy();
+							if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
+							else res.destroy();
+							done(500);
+						} else if (res.headersSent) {
+							close();
+							res.destroy();
+							done(500);
+						} else fail(500, 'server error\n');
+					}
+				});
 			});
-		});
+		};
+		send(0);
 	};
 
 const safe = (req, res) => {

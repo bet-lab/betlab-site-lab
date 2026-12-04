@@ -85,16 +85,25 @@
 		// underneath; one that could not be printed (the GPU did not give the coverage target, for
 		// instance after a resize) hands the screen back to it. The still layout draws only when asked,
 		// so a miss asks again — a limited number of times, in case the GPU never recovers.
+		// After a miss the WebGL print has to succeed several frames running before it takes the screen
+		// again, so a GPU that fails every other frame does not make the two prints flicker.
 		let misses = 0;
+		let streak = 0;
+		let missed = false;
 		const settle = (printed: boolean) => {
 			if (printed) {
 				misses = 0;
-				if (!drawn) {
+				streak++;
+				if (!drawn && streak >= (missed ? 8 : 1)) {
 					drawn = true;
 					gl = true;
 				}
+				// the still layout draws only when asked: keep asking until the streak is long enough
+				if (!drawn) dirty = true;
 				return;
 			}
+			streak = 0;
+			missed = true;
 			if (drawn) {
 				drawn = false;
 				gl = false;
@@ -120,6 +129,8 @@
 			L = layout(box.clientWidth || innerWidth, box.clientHeight || innerHeight);
 			if (L.mobile !== tall) tall = L.mobile;
 			fit();
+			// a new size is a new chance for the GPU: the still layout may ask again
+			misses = 0;
 			dirty = true;
 		};
 
@@ -158,6 +169,7 @@
 			drawn = false;
 		};
 		const onRestored = () => {
+			misses = 0;
 			startPress();
 		};
 		canvas.addEventListener('webglcontextlost', onLost);
@@ -665,13 +677,15 @@
 		display: block;
 		background: var(--ink);
 		mix-blend-mode: multiply;
-		transition:
-			opacity 0.45s ease,
-			visibility 0s linear 0.45s;
 	}
+	/* Leaving is eased, and hidden only once it has faded; coming back (the WebGL print could not be
+	   drawn) is immediate, so the page is never left without either. */
 	.gl .print {
 		opacity: 0;
 		visibility: hidden;
+		transition:
+			opacity 0.45s ease,
+			visibility 0s linear 0.45s;
 	}
 	/* first paint, before the script places anything: sheet A at its hero rect */
 	.sheet-a {
