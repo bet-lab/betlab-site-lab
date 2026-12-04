@@ -30,6 +30,8 @@ export function applyOp(s: BoardState, op: BoardOp, now: string): BoardState {
 			const next: ItemState = { ...carried(s.items[op.id], op.seed), ...rest, t: now };
 			if (bucket === null) delete next.bucket;
 			else if (bucket !== undefined) next.bucket = bucket;
+			// choosing or clearing the bucket is what `bt` records; a like or a note leaves it alone
+			if (bucket !== undefined) next.bt = now;
 			return { ...s, rev, items: { ...s.items, [op.id]: next } };
 		}
 		case 'request.add':
@@ -78,7 +80,8 @@ const wholeItem = (x: unknown) =>
 	opt(x, 'like', (v) => v === -1 || v === 0 || v === 1) &&
 	opt(x, 'reasons', strings) &&
 	opt(x, 'note', isStr) &&
-	opt(x, 't', isStr);
+	opt(x, 't', isStr) &&
+	opt(x, 'bt', isStr);
 const wholeRequest = (x: unknown) =>
 	isRecord(x) &&
 	isStr(x.id) &&

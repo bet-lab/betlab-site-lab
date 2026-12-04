@@ -97,6 +97,11 @@ export type ItemState = {
 	note?: string;
 	/** ISO time of the last change. */
 	t?: string;
+	/**
+	 * ISO time the bucket was last chosen (or cleared) on the board. A like or a note changes `t`
+	 * but not this, so a verdict given in conversation can be weighed against the bucket alone.
+	 */
+	bt?: string;
 };
 
 export type BoardRequest = {

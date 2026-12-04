@@ -64,7 +64,8 @@ const wholeItem = (x) =>
 	opt(x, 'like', (v) => v === -1 || v === 0 || v === 1) &&
 	opt(x, 'reasons', strings) &&
 	opt(x, 'note', isStr) &&
-	opt(x, 't', isStr);
+	opt(x, 't', isStr) &&
+	opt(x, 'bt', isStr);
 const wholeRequest = (x) =>
 	isObj(x) &&
 	isStr(x.id) &&
@@ -209,11 +210,16 @@ function apply(s, op, now, seeds = {}) {
 			const cur = s.items[op.id];
 			const mine = seeds[op.id];
 			const seed = mine && op.seed ? (op.seed.t > mine.t ? op.seed : mine) : (mine ?? op.seed);
-			// An entry saved for the first time starts from the verdict as well: a page that does not
-			// know the verdict (it may still hold an older one) then reads it from the entry.
-			const from = seed && (!cur || !cur.t || cur.t < seed.t) ? { ...cur, ...seed.fields } : cur;
+			// The verdict is weighed against the entry's bucket alone: `bt`, the time the bucket was
+			// chosen on the board (entries saved before `bt` existed have only `t`). A like or a note
+			// since the verdict does not make the old bucket the later word; a bucket chosen after it
+			// does. An entry saved for the first time starts from the verdict as well, so a page that
+			// does not know the verdict reads it from the entry. (The page's rule: merge.ts.)
+			const chosen = cur ? (cur.bt ?? cur.t ?? '') : '';
+			const from = seed && (!cur || seed.t > chosen) ? { ...cur, ...seed.fields, bt: seed.t } : cur;
 			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;
+			if ('bucket' in op.patch) s.items[op.id].bt = now;
 			break;
 		}
 		case 'request.add': {

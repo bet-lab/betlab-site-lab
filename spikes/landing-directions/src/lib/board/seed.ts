@@ -8,14 +8,12 @@ export const seed: Record<string, ItemState> = {
 	// ticked both "landing candidate" and "keep as a part". After seeing the revisions the same day
 	// the owner took M1, W1 and P1 out of the landing candidates, and kept H1 v2 as one (its ending
 	// is to be designed again with the owner).
-	// A verdict given after its study had already been on the board carries `t` and lives in
-	// seed-timed.json: what was saved on the board before `t` does not override it, and a choice
-	// made on the board after `t` still wins (merge.ts). `t` is the moment the verdict was recorded
-	// in that file — when the board learned of it — not the earlier moment it was said: an entry
-	// touched in between (a like, a note) keeps its old bucket and gets a new time, and must not
-	// count as a later choice. The preview server reads the same file, so a change sent by a page
-	// that does not know these verdicts (a tab left open from before) is saved under them too
-	// (serve/board-api.mjs).
+	// A verdict given after its study had already been on the board carries `t`, the moment the
+	// owner gave it, and lives in seed-timed.json. It is weighed against the time the entry's bucket
+	// was chosen on the board (`bt`): a bucket chosen before `t` gives way, one chosen after `t`
+	// stands, and a like or a note added in between changes nothing (merge.ts). The preview server
+	// reads the same file, so a change sent by a page that does not know these verdicts (a tab left
+	// open from before) is saved under them too (serve/board-api.mjs).
 	'o1-objects': { bucket: 'landing' },
 	'h1-haze': { bucket: 'landing' },
 	...(timed as Record<string, ItemState>),
