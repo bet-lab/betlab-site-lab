@@ -258,6 +258,7 @@
 	.sub {
 		font-size: 16px;
 		line-height: 1.4;
+		text-wrap: balance;
 		color: rgba(243, 243, 241, 0.7);
 	}
 
@@ -322,10 +323,13 @@
 		font-size: 10px;
 		color: rgba(243, 243, 241, 0.6);
 	}
-	/* A screen too low for two footer rows (a phone held sideways): one row, no index — the menu has it. */
-	@media (max-height: 520px) and (min-width: 720px) {
+	/* A phone held sideways (any width): the door keeps words and specimen side by side — stacked, the
+	   specimen would have no height left — with less padding, and the footer is one row without the
+	   index (the menu has it). */
+	@media (max-height: 520px) and (orientation: landscape) {
 		.doors {
 			--top: 76px;
+			--pad: 16px;
 		}
 		footer {
 			grid-template-columns: auto 1fr auto;
@@ -338,8 +342,23 @@
 			grid-column: 2;
 		}
 	}
+	/* ...and under 720 px wide the address takes its own line under the name and the copyright. */
+	@media (max-height: 520px) and (orientation: landscape) and (max-width: 719px) {
+		footer {
+			grid-template-columns: 1fr auto;
+			gap: 4px 16px;
+			padding: 12px 0 14px;
+		}
+		.fine {
+			grid-column: 2;
+			grid-row: 1;
+		}
+		address {
+			grid-column: 1 / -1;
+		}
+	}
 
-	@media (max-width: 719px) {
+	@media (max-width: 719px) and (orientation: portrait) {
 		.doors {
 			--top: 80px;
 		}
