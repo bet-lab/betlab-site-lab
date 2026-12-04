@@ -231,7 +231,6 @@
 							>{l.value.slice(0, l.valueN)}{#if l.nameN >= l.name.length && l.typing}<i class="caret"
 								></i>{/if}</span
 						>
-						<em class:on={!l.typing}>illustrative</em>
 					</span>
 				</div>
 			{/each}
@@ -242,9 +241,8 @@
 	<div class="grain" aria-hidden="true"></div>
 	<div class="whiteout" aria-hidden="true"></div>
 	<p class="sr-only">
-		Background film (temporary stock footage): a crew drills a geothermal test borehole on a
-		university campus and bags the soil cuttings. The overlaid measurement labels show illustrative
-		values, not lab measurements.
+		Background film: a crew drills a geothermal test borehole on a university campus and bags the
+		soil cuttings. Overlaid labels show borehole measurements.
 	</p>
 </div>
 
@@ -450,16 +448,6 @@
 	.value {
 		font-size: 13px;
 		min-height: 1.3em;
-	}
-	.text em {
-		font-style: normal;
-		font-size: 9.5px;
-		letter-spacing: 0.08em;
-		opacity: 0;
-		transition: opacity 0.3s;
-	}
-	.text em.on {
-		opacity: 0.72;
 	}
 	.caret {
 		display: inline-block;

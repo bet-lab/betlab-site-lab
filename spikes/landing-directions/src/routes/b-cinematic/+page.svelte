@@ -6,7 +6,6 @@
 	import '@fontsource-variable/public-sans/wght.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/b-cinematic/Header.svelte';
 	import Film from '#lib/b-cinematic/Film.svelte';
 	import NewsCard from '#lib/b-cinematic/NewsCard.svelte';
@@ -45,10 +44,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · B — cinematic industrial film</title>
+	<title>betlab — building energy research, from the ground up</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — direction study B."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 	<link rel="icon" href="data:," />
 	<link
@@ -87,10 +86,8 @@
 
 			<p class="credit">
 				<a href={film.credit.page} target="_blank" rel="noopener noreferrer"
-					><span>Temporary stock footage</span>
-					<span>{film.credit.author}, {film.credit.license} ↗</span></a
+					><span>Footage: {film.credit.author}, {film.credit.license} ↗</span></a
 				>
-				<span class="hud-note">HUD values illustrative</span>
 			</p>
 		</section>
 
@@ -98,7 +95,6 @@
 	</main>
 	<IndexFooter />
 
-	<SpikeBadge label="B" note="임시 스톡 영상 · HUD 수치는 설명용 가짜" />
 </div>
 
 <style>
@@ -236,10 +232,6 @@
 		color: inherit;
 		text-decoration: none;
 	}
-	.credit a span + span::before,
-	.hud-note::before {
-		content: '· ';
-	}
 	.credit a:hover {
 		color: #fff;
 	}
@@ -319,12 +311,6 @@
 		.credit a {
 			flex-direction: column;
 			gap: 1px;
-		}
-		.credit a span + span::before {
-			content: none;
-		}
-		.hud-note {
-			display: none;
 		}
 	}
 </style>

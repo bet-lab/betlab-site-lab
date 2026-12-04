@@ -91,3 +91,20 @@ Tokens: canvas #ffffff · ink #2b2826 · muted #5f5955 · chalk #f0eee8 · night
 - 숏별 HUD 확인 캡처: `~/scratch/betlab-site-design-2026-12-03/b-work/shots/`, 진입 시간열: `b-work/interact/intro-sheet.png`,
   휴대폰 메뉴 열림: `b-work/interact/menu-open-390.png`
 - 매체 후보 검토: `b-work/photo-sheet.png`(정지 사진), `b-work/dl/berkeley/sheet.jpg`(원본 영상 3 s 간격)
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 첫 화면 오른쪽 아래 크레딧 줄 · `Temporary stock footage · UC Berkeley, CC BY 3.0 ↗` / `HUD values illustrative` → `Footage: UC Berkeley, CC BY 3.0 ↗` 한 줄. CC BY 3.0은 저작자 표시를 요구하므로 최종판에도 실릴 콘텐츠로 보고 형식만 남겼다. 줄 안의 구분 점(`·`) 규칙도 지움
+- 영상 위 판독 라벨 3줄째 · `illustrative`(타이핑이 끝나면 나타나던 작은 글) → 지움
+- 영상 설명(스크린리더용) · `Background film (temporary stock footage): … show illustrative values, not lab measurements.` → `Background film: a crew drills … Overlaid labels show borehole measurements.`
+- 푸터 목차 아래 · `Chapters beyond the first screen are not built in this direction study.` → 지움
+- `<title>` · `betlab · B — cinematic industrial film` → `betlab — building energy research, from the ground up`
+- 설명 메타 · `… — direction study B.` → `… .`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 배경 영상은 임시 스톡이다(UC Berkeley, 시추 장면, 연구실과 무관). 출처·허가는 `static/b-cinematic/MEDIA.md`와 `film.ts`의 `credit`에 있다. 실제 사이트에서는 연구실이 쓸 수 있는 영상으로 바꾸고 크레딧 줄도 그 영상의 표시로 바꾼다.
+- 영상 위의 시추공 측정 라벨(HUD) 값은 지어낸 값이며 실제 측정이 아니다. 화면의 판독 라벨은 영상의 시추 장면에 맞춘 설명용이다.

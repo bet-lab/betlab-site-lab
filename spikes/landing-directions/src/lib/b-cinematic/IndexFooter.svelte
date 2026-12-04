@@ -15,7 +15,6 @@
 		<li id="join"><span class="n">{String(rest.length + 2).padStart(2, '0')}</span>{join.en}</li>
 		<li id="ko" lang="ko"><span class="n">KO</span>{lab.nameKo}</li>
 	</ol>
-	<p class="note">Chapters beyond the first screen are not built in this direction study.</p>
 	<div class="identity">
 		<span class="mark" aria-hidden="true">betlab</span>
 		<p class="rights">{lab.fullName} · {lab.school}, {lab.university} · {lab.city}</p>
@@ -46,11 +45,6 @@
 	.n {
 		display: inline-block;
 		min-width: 2.6em;
-		color: rgba(255, 255, 255, 0.6);
-	}
-	.note {
-		margin: 24px 0 0;
-		font: 400 12px/1.3 var(--b-mono);
 		color: rgba(255, 255, 255, 0.6);
 	}
 	.identity {
