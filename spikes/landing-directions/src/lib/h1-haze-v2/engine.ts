@@ -8,6 +8,7 @@ import {
 	SLOPE,
 	SLOPE_AT,
 	SCENE_COUNT,
+	SCENE_LEN,
 	TOTAL,
 	camSpec,
 	camTime,
@@ -399,7 +400,13 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 			const bank = Math.min(1, lerp(bankA, bankB, smooth(0.2, 0.8, x)) + (cross ? 0.4 * fogAt(x) / 0.26 : 0));
 
 			const island = islandAt(i, t);
-			const rect = rects[i] ?? { cx: 0.5, cy: 0.5, rx: 0.3, ry: 0.2 };
+			const own = rects[i] ?? { cx: 0.5, cy: 0.5, rx: 0.3, ry: 0.2 };
+			// The doors come up while the pipes are still sinking. The haze gathers where they will
+			// stand just before they do, so their words never sit on valves and flanges; the pipes go
+			// on showing around them until the air has cleared.
+			const veil = rects[LAST] ? 0.95 * smooth(LAST - 0.06, LAST + 0.08, p / SCENE_LEN) : 0;
+			const ownA = i === LAST ? 0 : 0.6 * island.opacity;
+			const rect = veil > ownA ? rects[LAST] : own;
 			gl.render({
 				a: layerA,
 				b: layerB,
@@ -416,7 +423,7 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 				time,
 				travel: p,
 				text: [rect.cx, rect.cy, rect.rx, rect.ry],
-				textA: i === LAST ? 0 : 0.6 * island.opacity
+				textA: Math.max(veil, ownA)
 			});
 
 			// Thread. It holds an object while the object shows: it lets go of the outgoing plate's
