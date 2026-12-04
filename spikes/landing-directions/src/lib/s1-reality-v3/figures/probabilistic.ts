@@ -66,7 +66,7 @@ export function probabilistic(w: number, h: number): Figure {
 		{ x: xn + 8, y: Y(0.12), text: 'forecast', cls: 'accent-t', at: 0.62 },
 		{ x: xe, y: bandB(1.64).at(-1)!.y + 18, text: '50 % · 90 %', anchor: 'end', at: 0.74 },
 		{ x: phone ? F.x + F.w : xd + 6, y: binTop - 22, text: phone ? 'distribution' : 'predictive distribution', anchor: phone ? 'end' : 'start', at: 0.78 },
-		{ x: F.x + F.w, y: F.y + F.h + 22, text: 'illustrative forecast', anchor: 'end', at: 0.8 }
+		{ x: F.x + F.w, y: F.y + F.h + 22, text: 'forecast', anchor: 'end', at: 0.8 }
 	];
 
 	const obs: Pt[] = [];

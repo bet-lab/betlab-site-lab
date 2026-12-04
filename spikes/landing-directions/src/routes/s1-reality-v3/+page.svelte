@@ -10,7 +10,6 @@
 	import '@fontsource-variable/onest';
 	import '@fontsource-variable/red-hat-mono';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import GlassNav from '#lib/s1-reality-v3/GlassNav.svelte';
 	import DotScene from '#lib/s1-reality-v3/DotScene.svelte';
 	import TopicScene from '#lib/s1-reality-v3/TopicScene.svelte';
@@ -36,7 +35,6 @@
 			line: string;
 			figureLine: string;
 			scene: string;
-			credit: string;
 		}
 	> = {
 		network: {
@@ -45,8 +43,7 @@
 			side: 'right',
 			line: 'Pipes, panels and plant rooms already form a network. We design it and run it as one.',
 			figureLine: 'Supply runs warm, return runs cool: sources, storage and buildings sized and controlled together.',
-			scene: 'Service pipes on a brick wall',
-			credit: 'Temporary stock · J. Buchanan, Pexels'
+			scene: 'Service pipes on a brick wall'
 		},
 		probabilistic: {
 			builder: probabilistic,
@@ -54,8 +51,7 @@
 			side: 'left',
 			line: 'A building never uses exactly what was forecast. We say how far off a forecast may be.',
 			figureLine: 'Lit windows fall into samples: a band that widens, and the spread it ends in.',
-			scene: 'An office facade, windows lit',
-			credit: 'Temporary stock · M. Reding, Pexels'
+			scene: 'An office facade, windows lit'
 		},
 		ml: {
 			builder: ml,
@@ -63,8 +59,7 @@
 			side: 'right',
 			line: 'Models that read a building’s data can forecast it, and run its plant better.',
 			figureLine: 'A pattern learned in one building travels to another, which forecasts with it.',
-			scene: 'A plant control desk',
-			credit: 'Temporary stock · D. Ponomarev, Pexels'
+			scene: 'A plant control desk'
 		},
 		exergy: {
 			builder: exergy,
@@ -72,8 +67,7 @@
 			side: 'left',
 			line: 'Energy is never used up, but its quality is. Exergy shows where the useful part goes.',
 			figureLine: 'Colour follows quality: deep and warm at the source, grey where little work is left.',
-			scene: 'Cooling towers and steam',
-			credit: 'Temporary stock · K. Miller, Pexels'
+			scene: 'Cooling towers and steam'
 		}
 	};
 
@@ -160,11 +154,11 @@
 </script>
 
 <svelte:head>
-	<title>betlab · S1 v3 · Reality dissolves into the research figure</title>
+	<title>betlab · Building Energy Technology lab</title>
 	<link rel="icon" href="data:," />
 	<meta
 		name="description"
-		content="Direction study S1 for the betlab landing page: real scenes drawn as dots that dissolve into each research theme's figure."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 </svelte:head>
 
@@ -206,7 +200,6 @@
 					<span class="part two"><span aria-hidden="true">…</span>and every point can make a city work better.</span>
 				</h1>
 				<p class="hint"><span class="paren">(</span> Scroll to follow the light <span class="paren">)</span></p>
-				<p class="stock">Temporary stock · K. Trolle, CC BY 4.0, modified</p>
 			</div>
 		</section>
 
@@ -221,7 +214,6 @@
 				line={s.line}
 				figureLine={s.figureLine}
 				scene={s.scene}
-				credit={s.credit}
 				photo={s.photo}
 				builder={s.builder}
 				side={s.side}
@@ -237,7 +229,6 @@
 	<Closing {reduced} />
 </div>
 
-<SpikeBadge label="S1 v3" />
 
 <style>
 	.page {
@@ -356,14 +347,6 @@
 	.continued .hint {
 		opacity: 0;
 	}
-	.stock {
-		position: absolute;
-		right: 12px;
-		bottom: 10px;
-		margin: 0;
-		font: 400 10.5px/1.2 var(--mono);
-		color: rgba(245, 241, 232, 0.74);
-	}
 
 	@media (max-width: 640px) {
 		.scrim {
@@ -379,11 +362,6 @@
 		.hint {
 			bottom: 44px;
 			font-size: 12px;
-		}
-		.stock {
-			font-size: 9.5px;
-			max-width: 56%;
-			text-align: right;
 		}
 	}
 

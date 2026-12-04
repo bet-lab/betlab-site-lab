@@ -10,13 +10,6 @@
 	let canvas: HTMLCanvasElement;
 	let button: HTMLAnchorElement;
 
-	const credits = [
-		'City: K. Trolle, CC BY 4.0, modified',
-		'Pipes: J. Buchanan, Pexels',
-		'Facade: M. Reding, Pexels',
-		'Control desk: D. Ponomarev, Pexels',
-		'Cooling towers: K. Miller, Pexels'
-	];
 
 	onMount(() => {
 		// children mount before the page reads the media query, so check it here as well
@@ -148,7 +141,7 @@
 <section class="closing" aria-labelledby="s1-join" bind:this={section}>
 	<canvas bind:this={canvas} aria-hidden="true"></canvas>
 	<div class="wrap">
-		<p class="eyebrow"><span>(09)</span> Join</p>
+		<p class="eyebrow"><span>(08)</span> Join</p>
 		<h2 id="s1-join">Bring a question about buildings, cities or energy.</h2>
 		<p class="lede">
 			Students and collaborators who enjoy data as much as buildings are welcome. Tell us what you would
@@ -171,14 +164,6 @@
 					{/each}
 				</ul>
 			</nav>
-			<div class="credits">
-				<p class="k">Temporary stock</p>
-				<ul>
-					{#each credits as c (c)}
-						<li>{c}</li>
-					{/each}
-				</ul>
-			</div>
 		</div>
 		<!-- the menu's pages do not exist in the spike; these targets keep its fragment links valid -->
 		<div class="anchors" aria-hidden="true">
@@ -303,17 +288,6 @@
 	.foot nav a:focus-visible {
 		outline: 2px solid var(--cream);
 		outline-offset: 2px;
-	}
-	.credits .k {
-		margin: 0 0 10px;
-		font: 400 11px/1.4 var(--mono);
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: #e0a25e;
-	}
-	.credits li {
-		font: 400 12px/20px var(--mono);
-		color: rgba(245, 241, 232, 0.66);
 	}
 	.anchors {
 		height: 0;

@@ -15,7 +15,6 @@
 		line,
 		figureLine,
 		scene,
-		credit,
 		photo,
 		builder,
 		side,
@@ -29,7 +28,6 @@
 		line: string;
 		figureLine: string;
 		scene: string;
-		credit: string;
 		photo: [string, string];
 		builder: FigureBuilder;
 		/** where the photo sits on desktop */
@@ -96,7 +94,6 @@
 				</div>
 			{/if}
 		</div>
-		<p class="credit">{credit}</p>
 	</div>
 </section>
 
@@ -227,17 +224,6 @@
 		font: 400 12px/1.5 var(--mono);
 		color: var(--muted);
 	}
-	.credit {
-		position: absolute;
-		bottom: 22px;
-		margin: 0;
-		font: 400 10.5px/1.3 var(--mono);
-		color: var(--muted);
-		z-index: 2;
-	}
-	.credit {
-		right: max(40px, 4vw);
-	}
 
 	@media (max-width: 1100px) and (min-width: 760px) {
 		h2 {
@@ -280,11 +266,6 @@
 		}
 		.paper {
 			display: none;
-		}
-		.credit {
-			right: 16px;
-			bottom: 14px;
-			font-size: 9.5px;
 		}
 	}
 
