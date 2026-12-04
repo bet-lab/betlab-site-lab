@@ -42,8 +42,12 @@ const types = {
 };
 const log = (line) => {
 	if (!logFile) return;
-	fs.mkdirSync(path.dirname(logFile), { recursive: true });
-	fs.appendFile(logFile, line + '\n', () => {});
+	try {
+		fs.mkdirSync(path.dirname(logFile), { recursive: true });
+		fs.appendFile(logFile, line + '\n', () => {});
+	} catch (e) {
+		console.error(`access log failed: ${e?.message ?? e}`);
+	}
 };
 
 const handler = (req, res) => {
@@ -61,7 +65,15 @@ const handler = (req, res) => {
 		}
 		if (url.pathname.startsWith('/api/')) {
 			if (boardApi && url.pathname === '/api/board') {
-				boardApi(req, res, String(from ?? '')).then(done);
+				// A rejected promise nobody handles ends the process: answer 500 instead.
+				boardApi(req, res, String(from ?? ''))
+					.then(done)
+					.catch((e) => {
+						console.error(`board api failed: ${e?.stack ?? e}`);
+						if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' });
+						res.end('server error\n');
+						done(500);
+					});
 				return;
 			}
 			res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
@@ -97,51 +109,82 @@ const handler = (req, res) => {
 		} catch {
 			if (fs.existsSync(file + '.html')) file = file + '.html';
 		}
-		fs.stat(file, (err, st) => {
-			if (err || !st.isFile()) {
+		// The build directory is replaced while the server runs (`pnpm build` empties and refills it),
+		// so a file can vanish between looking at it and reading it. The file is therefore opened
+		// first and everything after works on that descriptor: a file that is gone is a 404, and one
+		// that was open keeps streaming. Nothing here may throw or emit an unhandled stream error —
+		// either would end the process and the preview with it.
+		fs.open(file, 'r', (openErr, fd) => {
+			if (openErr) {
 				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 				return done(404);
 			}
-			const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
-			const range = req.headers.range;
-			if (range && /^bytes=/.test(range)) {
-				// One range, in the three forms browsers send: "a-b", "a-" and "-n" (the last n bytes).
-				// Anything else, or a range outside the file, is 416 before any header or stream.
-				const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-				let start = NaN;
-				let end = NaN;
-				if (m && (m[1] || m[2])) {
-					if (m[1] === '') {
-						start = Math.max(0, st.size - Number(m[2]));
-						end = st.size - 1;
-						if (Number(m[2]) === 0) start = NaN;
+			const close = () => fs.close(fd, () => {});
+			const fail = (status, text, headers = {}) => {
+				close();
+				if (!res.headersSent) res.writeHead(status, { 'content-type': 'text/plain', ...headers });
+				res.end(text);
+				done(status);
+			};
+			fs.fstat(fd, (statErr, st) => {
+				try {
+					if (statErr || !st.isFile()) return fail(404, 'not found\n');
+					const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+					const head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
+					const range = req.headers.range;
+					let status = 200;
+					let span = {};
+					if (range && /^bytes=/.test(range)) {
+						// One range, in the three forms browsers send: "a-b", "a-" and "-n" (the last n
+						// bytes). Anything else, or a range outside the file, is 416 before any header.
+						const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+						let start = NaN;
+						let end = NaN;
+						if (m && (m[1] || m[2])) {
+							if (m[1] === '') {
+								start = Number(m[2]) === 0 ? NaN : Math.max(0, st.size - Number(m[2]));
+								end = st.size - 1;
+							} else {
+								start = Number(m[1]);
+								end = m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
+							}
+						}
+						if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && start < st.size)) {
+							return fail(416, 'range not satisfiable\n', { 'content-range': `bytes */${st.size}` });
+						}
+						status = 206;
+						span = { start, end };
+						head['content-range'] = `bytes ${start}-${end}/${st.size}`;
+						head['content-length'] = end - start + 1;
 					} else {
-						start = Number(m[1]);
-						end = m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
+						head['content-length'] = st.size;
 					}
+					if (st.size === 0) {
+						close();
+						res.writeHead(status, head).end();
+						return done(status);
+					}
+					// The stream owns the descriptor from here (autoClose).
+					const stream = fs.createReadStream(null, { fd, ...span });
+					stream.on('error', (e) => {
+						console.error(`read failed: ${req.url}: ${e?.message ?? e}`);
+						if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
+						else res.destroy();
+					});
+					// A visitor who leaves mid-file must not leave the descriptor open.
+					res.on('close', () => stream.destroy());
+					res.writeHead(status, head);
+					stream.pipe(res);
+					done(status);
+				} catch (e) {
+					console.error(`request failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
+					if (res.headersSent) {
+						close();
+						res.destroy();
+						done(500);
+					} else fail(500, 'server error\n');
 				}
-				if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && start < st.size)) {
-					res.writeHead(416, { 'content-range': `bytes */${st.size}`, 'content-type': 'text/plain' }).end('range not satisfiable\n');
-					return done(416);
-				}
-				res.writeHead(206, {
-					'content-type': type,
-					'content-range': `bytes ${start}-${end}/${st.size}`,
-					'accept-ranges': 'bytes',
-					'content-length': end - start + 1,
-					'cache-control': 'no-cache'
-				});
-				fs.createReadStream(file, { start, end }).pipe(res);
-				return done(206);
-			}
-			res.writeHead(200, {
-				'content-type': type,
-				'content-length': st.size,
-				'accept-ranges': 'bytes',
-				'cache-control': 'no-cache'
 			});
-			fs.createReadStream(file).pipe(res);
-			done(200);
 		});
 	};
 
@@ -154,5 +197,10 @@ const safe = (req, res) => {
 		res.end('server error\n');
 	}
 };
+
+// Last line of defence. A preview that goes down takes every open review page with it, so an error
+// that slipped past the handlers above is logged and the server keeps answering.
+process.on('uncaughtException', (e) => console.error(`uncaught: ${e?.stack ?? e}`));
+process.on('unhandledRejection', (e) => console.error(`unhandled rejection: ${e?.stack ?? e}`));
 
 http.createServer(safe).listen(port, '127.0.0.1', () => console.log(`serving ${root} on http://127.0.0.1:${port}`));
