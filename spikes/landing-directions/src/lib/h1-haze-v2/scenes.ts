@@ -39,7 +39,6 @@ export type SceneDef = {
 	plate: string;
 	depth: string;
 	alt: string;
-	kicker: string;
 	line: string;
 	side: 'left' | 'right';
 	/** Text island above or below the level line; phones may differ. */
@@ -66,7 +65,6 @@ export const scenes: SceneDef[] = [
 		plate: 's1-roof',
 		depth: 'd1-roof',
 		alt: 'The roof of an office tower rising out of fog: two cooling towers, insulated pipes and louvres, with warm lit windows below.',
-		kicker: 'Building Energy Technology lab',
 		line: 'We make the energy of buildings visible.',
 		side: 'left',
 		place: 'above',
@@ -89,7 +87,6 @@ export const scenes: SceneDef[] = [
 		plate: 's2-facade',
 		depth: 'd2-facade',
 		alt: 'A glass curtain wall seen at an angle, a third of its windows lit warm, fading into fog.',
-		kicker: 'Read',
 		line: 'Every lit window is a signal.',
 		side: 'right',
 		place: 'below',
@@ -113,7 +110,6 @@ export const scenes: SceneDef[] = [
 		plate: 's3-street',
 		depth: 'd3-street',
 		alt: 'An empty street in fog: a row of street lamps receding into the haze beside a bare tree, wet pavement below.',
-		kicker: 'Forecast',
 		line: 'Know what the street will need before it asks.',
 		side: 'left',
 		place: 'above',
@@ -139,7 +135,6 @@ export const scenes: SceneDef[] = [
 		plate: 's4-pipes',
 		depth: 'd4-pipes',
 		alt: 'Insulated pipes with two orange hand-wheel valves under a small lamp, running off into fog.',
-		kicker: 'Improve',
 		line: 'Then tune the machines that carry the heat.',
 		side: 'right',
 		place: 'above',
@@ -168,7 +163,7 @@ export const doors = [
 	{ id: 'join', label: 'Join', note: 'Students and collaborators welcome' }
 ] as const;
 
-export const closing = { kicker: 'Come in', line: 'The rest is inside.' } as const;
+export const closing = { line: 'The rest is inside.' } as const;
 
 export const opening = {
 	sub: 'Reading, forecasting and improving how buildings and cities use energy.'

@@ -57,7 +57,6 @@
 						<h1 id="haze-line-{i}">{s.line}</h1>
 						<p class="sub">{opening.sub}</p>
 					{:else}
-						<p class="kicker"><span class="lamp" aria-hidden="true"></span>{s.kicker}</p>
 						<h2 id="haze-line-{i}">{s.line}</h2>
 					{/if}
 				</div>
@@ -69,7 +68,6 @@
 			<canvas class="still" aria-hidden="true"></canvas>
 			<div class="island">
 				<div class="closing">
-					<p class="kicker"><span class="lamp" aria-hidden="true"></span>{closing.kicker}</p>
 					<h2 id="haze-line-{last}">{closing.line}</h2>
 				</div>
 				<ul class="door-row">
@@ -279,9 +277,6 @@
 		line-height: 1.3;
 		letter-spacing: -0.01em;
 		color: var(--ink-2);
-	}
-	.closing .kicker {
-		margin-bottom: 12px;
 	}
 	.door-row {
 		position: absolute;
