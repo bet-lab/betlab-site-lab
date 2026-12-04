@@ -77,6 +77,20 @@
 		overflow: hidden;
 		background: var(--bg);
 	}
+	/* The still page ends on the closing scene and the footer together in one screen: the scene is
+	   one screen less the footer, so the closing sentence and its link are on screen at the end. */
+	.track:not(.live) [data-scene='3'] {
+		min-height: calc(100svh - var(--foot, 0px));
+	}
+	/* The shorter frame crops the photograph: crop from the street, keep the sky the text sits on. */
+	.track:not(.live) [data-scene='3'] .photo img {
+		object-position: 50% 30%;
+	}
+	@media (orientation: portrait) and (max-width: 520px) {
+		.track:not(.live) [data-scene='3'] .photo img {
+			object-position: 50% 0%;
+		}
+	}
 	.photo,
 	.photo img {
 		position: absolute;
@@ -192,9 +206,13 @@
 	}
 
 	/* ── Live stage ─────────────────────────────────────────────────────────────────────── */
-	/* 1 + END screens of track: the stage stays pinned for END screens (scenes.ts). */
+	/* 1 + END screens of track: the stage stays pinned for END screens (scenes.ts). The track runs on
+	   by the footer's height and the footer is pulled up over that run: past the end the stage stays
+	   pinned and the footer rises over the bottom of the closing photograph, so the closing sentence
+	   and its link never move (the engine leaves that run out of the scroll timeline). */
 	.live {
-		height: calc(6.3 * 100svh);
+		height: calc(6.3 * 100svh + var(--foot, 0px));
+		margin-bottom: calc(-1 * var(--foot, 0px));
 	}
 	.live .stage {
 		position: sticky;

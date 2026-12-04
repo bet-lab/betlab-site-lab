@@ -59,6 +59,8 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 		let view: View = phone.matches ? 'm' : 'd';
 		let keys = cameraKeys(view);
 		let w = 1, h = 1, dpr = 1, f = 1;
+		// the run of track the footer rises over (outside the timeline)
+		let footPx = 0;
 		let hd = 1;
 		let rects: [number, number, number, number][] = [];
 		let slots = new Map<number, Slot>();
@@ -79,6 +81,7 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 		let loading = false;
 
 		function measure() {
+			footPx = parseFloat(getComputedStyle(root).getPropertyValue('--foot')) || 0;
 			const box = stage!.getBoundingClientRect();
 			w = Math.max(1, box.width);
 			h = Math.max(1, box.height);
@@ -176,7 +179,7 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 
 		function target() {
 			const r = root.getBoundingClientRect();
-			const range = Math.max(1, root.offsetHeight - stage!.offsetHeight);
+			const range = Math.max(1, root.offsetHeight - stage!.offsetHeight - footPx);
 			return clamp(-r.top / range) * END;
 		}
 
@@ -338,7 +341,7 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 		const onFocus = (e: FocusEvent) => {
 			if (!(e.target instanceof HTMLElement) || !e.target.closest('[data-door]')) return;
 			const top = root.getBoundingClientRect().top + scrollY;
-			const end = top + root.offsetHeight - stage!.offsetHeight;
+			const end = top + root.offsetHeight - stage!.offsetHeight - footPx;
 			if (scrollY < end - 4) scrollTo({ top: end });
 		};
 		addEventListener('pointermove', onPointer, { passive: true });

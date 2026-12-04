@@ -43,9 +43,9 @@
 			<div class="who">
 				<p class="mark">{lab.name}</p>
 				<p class="where">
-					{lab.fullName}<br />
-					{lab.school}, {lab.university}<br />
-					{lab.city}
+					<span>{lab.fullName}</span>
+					<span>{lab.school}, {lab.university}</span>
+					<span>{lab.city}</span>
 				</p>
 			</div>
 			<nav aria-label="Index">
@@ -72,6 +72,9 @@
 		--rule: rgb(242 239 230 / 0.16);
 		--gutter: clamp(22px, 5.6vw, 92px);
 		--display: 'Archivo Variable', 'IBM Plex Sans Variable', system-ui, sans-serif;
+		/* Height of the footer. It rises over the bottom of the last pinned screen instead of pushing
+		   that screen up, so the closing sentence and its link stay where they are (Stage.svelte). */
+		--foot: 200px;
 		font-family: 'IBM Plex Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 		font-weight: 400;
 		color: var(--ink);
@@ -99,19 +102,28 @@
 
 	footer {
 		position: relative;
-		padding: 40px var(--gutter) 64px;
-		background: var(--bg);
+		z-index: 4;
+		box-sizing: border-box;
+		height: var(--foot);
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: 0 var(--gutter);
+		/* The street fades into the footer rather than meeting a hard edge. The fade is inside the
+		   footer's own box, so nothing of it shows before the footer starts to rise. */
+		background: linear-gradient(rgb(2 9 27 / 0), var(--bg) 40px);
 		color: var(--ink);
 	}
 	.foot-main {
 		display: flex;
 		justify-content: space-between;
+		align-items: flex-start;
 		gap: 48px;
-		padding-top: 36px;
+		padding-top: 28px;
 		border-top: 1px solid var(--rule);
 	}
 	.mark {
-		margin: 0 0 16px;
+		margin: 0 0 14px;
 		font-family: var(--display);
 		font-stretch: 112%;
 		font-size: 22px;
@@ -122,13 +134,16 @@
 	.where {
 		margin: 0;
 		font-size: 14px;
-		line-height: 1.65;
+		line-height: 1.6;
 		color: var(--ink-2);
+	}
+	.where span {
+		display: block;
 	}
 	footer ul {
 		display: grid;
-		grid-template-columns: repeat(2, auto);
-		gap: 10px 56px;
+		grid-template-columns: repeat(4, auto);
+		gap: 10px 40px;
 		margin: 0;
 		padding: 0;
 		list-style: none;
@@ -148,16 +163,68 @@
 		outline-offset: 4px;
 	}
 	@media (max-width: 700px) {
-		footer {
-			padding: 40px var(--gutter) 56px;
+		.dots {
+			--foot: 224px;
 		}
 		.foot-main {
 			flex-direction: column;
-			gap: 36px;
+			gap: 16px;
+			padding-top: 22px;
+		}
+		.mark {
+			margin-bottom: 10px;
+			font-size: 20px;
+		}
+		.where {
+			font-size: 13px;
+			line-height: 1.5;
 		}
 		footer ul {
-			gap: 12px 40px;
-			justify-content: start;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 6px 18px;
+		}
+	}
+	@media (max-width: 380px) {
+		.dots {
+			--foot: 244px;
+		}
+	}
+	/* Phones held sideways: one short band. */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.dots {
+			--foot: 104px;
+		}
+		.foot-main {
+			flex-direction: column;
+			gap: 10px;
+			padding-top: 16px;
+		}
+		.who {
+			display: flex;
+			align-items: baseline;
+			gap: 18px;
+		}
+		.mark {
+			margin: 0;
+			font-size: 18px;
+		}
+		.where {
+			display: flex;
+			flex-wrap: wrap;
+			font-size: 12.5px;
+		}
+		.where span + span::before {
+			content: '·';
+			margin: 0 8px;
+		}
+		footer ul {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4px 20px;
+		}
+		footer a {
+			font-size: 13px;
 		}
 	}
 </style>
