@@ -45,14 +45,17 @@
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') close();
 	}
-	// The link of the sheet that holds focus, by its text. Forgotten when focus goes anywhere else
-	// or the visitor presses somewhere (a press on empty ground takes focus away without a focusin).
+	// What holds focus among the things that go away when the window is widened: a link of the
+	// sheet (by its text) or the Menu button (an empty text: it has no twin in the bar). Forgotten
+	// when focus goes anywhere else, when the visitor presses somewhere (a press on empty ground
+	// takes focus away without a focusin) and when focus leaves the page.
 	let heldInSheet: string | undefined;
 	function onFocusIn(e: FocusEvent) {
 		const el = e.target;
-		heldInSheet = el instanceof HTMLElement && sheet?.contains(el) ? el.textContent?.trim() : undefined;
+		heldInSheet =
+			el instanceof HTMLElement && sheet?.contains(el) ? el.textContent?.trim() : el === button ? '' : undefined;
 	}
-	function onPointerDown() {
+	function forget() {
 		heldInSheet = undefined;
 	}
 
@@ -75,15 +78,19 @@
 			if (!wide.matches || !open) return;
 			// Focus on a link of the sheet would be lost with it: it moves to the same link in the
 			// bar, which is shown at this width, or to the wordmark. A browser may already have taken
-			// focus off the hidden link when this runs (it is then on <body>), so the link is the one
-			// remembered below.
+			// focus off the hidden link or button when this runs (it is then on <body>), so what held
+			// focus is the thing remembered in `heldInSheet`. Focus that the visitor took out of the
+			// page is not brought back.
 			const at = document.activeElement;
-			const held =
-				at instanceof HTMLElement && sheet?.contains(at)
+			const held = !document.hasFocus()
+				? undefined
+				: at instanceof HTMLElement && sheet?.contains(at)
 					? at.textContent?.trim()
-					: !at || at === document.body
-						? heldInSheet
-						: undefined;
+					: at === button
+						? ''
+						: !at || at === document.body
+							? heldInSheet
+							: undefined;
 			heldInSheet = undefined;
 			close(false);
 			if (held === undefined) return;
@@ -97,8 +104,8 @@
 	});
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-<svelte:document onfocusin={onFocusIn} onpointerdown={onPointerDown} />
+<svelte:window onkeydown={onKeydown} onblur={forget} />
+<svelte:document onfocusin={onFocusIn} onpointerdown={forget} />
 
 <header class="bar" class:pinned class:open {@attach keepBar}>
 	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}>betlab</a>

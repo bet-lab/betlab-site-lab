@@ -9,12 +9,13 @@ const bucketTime = (saved: ItemState): string =>
 	saved.bt ?? (saved.bucket === undefined ? '' : (saved.t ?? ''));
 
 /**
- * A verdict's fields laid over a saved entry: its bucket and the rest, but never over a note the
- * owner wrote on the board — the verdict's note only fills an empty one.
+ * A verdict's fields laid over a saved entry. Only its bucket goes over what is saved; a note, a
+ * like or reasons of the verdict fill in where the owner saved none, and never replace what was
+ * written or pressed on the board.
  */
 function over(saved: ItemState | undefined, fields: Omit<ItemState, 't' | 'bt'>): ItemState {
-	const out: ItemState = { ...saved, ...fields };
-	if (saved?.note !== undefined) out.note = saved.note;
+	const out: ItemState = { ...fields, ...saved };
+	if (fields.bucket !== undefined) out.bucket = fields.bucket;
 	return out;
 }
 
@@ -42,7 +43,7 @@ export function withSeed(seeded: ItemState | undefined, saved: ItemState | undef
 		const { t, bt: _bt, ...fields } = seeded;
 		return { ...over(saved, fields), t };
 	}
-	if (seeded && saved?.bt) {
+	if (seeded && saved?.bt !== undefined) {
 		// the owner chose on the board: the seed's bucket does not show through, even a cleared one
 		const { bucket: _bucket, ...rest } = seeded;
 		return { ...rest, ...saved };

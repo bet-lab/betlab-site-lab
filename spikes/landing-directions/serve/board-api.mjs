@@ -86,10 +86,10 @@ function whole(s) {
 	return true;
 }
 
-/** The fields of an entry a client may set. `clear` allows bucket: null. */
-function itemFields(p, where, clear) {
+/** The fields of an entry a client may set. bucket: null clears the bucket. */
+function itemFields(p, where) {
 	onlyKeys(p, ['bucket', 'like', 'reasons', 'note'], where);
-	if ('bucket' in p && !(clear && p.bucket === null) && !BUCKETS.includes(p.bucket)) fail(`bad ${where}.bucket`);
+	if ('bucket' in p && p.bucket !== null && !BUCKETS.includes(p.bucket)) fail(`bad ${where}.bucket`);
 	if ('like' in p && ![-1, 0, 1].includes(p.like)) fail(`bad ${where}.like`);
 	if ('reasons' in p) {
 		if (!Array.isArray(p.reasons) || p.reasons.length > MAX_REASONS) fail(`bad ${where}.reasons`);
@@ -106,7 +106,7 @@ export function validate(body) {
 			onlyKeys(body, ['op', 'id', 'patch', 'seed'], 'body');
 			id(body.id, ITEM_ID, 'id');
 			// null clears the element's own bucket (it then follows its study again).
-			itemFields(body.patch, 'patch', true);
+			itemFields(body.patch, 'patch');
 			// `seed`: pages built while verdicts were still saved along with a change send it. It is
 			// accepted, so those pages keep working, and not used.
 			delete body.seed;

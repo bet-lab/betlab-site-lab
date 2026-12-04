@@ -100,6 +100,7 @@ export type ItemState = {
 	/**
 	 * ISO time the bucket was last chosen (or cleared) on the board. A like or a note changes `t`
 	 * but not this, so a verdict given in conversation can be weighed against the bucket alone.
+	 * An empty string: chosen on the board at a time that is not known (before any verdict).
 	 */
 	bt?: string;
 };

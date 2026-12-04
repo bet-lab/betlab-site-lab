@@ -1,5 +1,6 @@
 // Verdicts the owner already gave in conversation, used as the board's starting state for studies.
-// The server state overrides any of these as soon as the owner changes it on the board.
+// They are laid over the saved state when it is shown (merge.ts): what the owner saves on the board
+// stands over a verdict without a time, and over one with a time when the bucket was chosen later.
 import type { ItemState } from './types.js';
 import timed from './seed-timed.json';
 
