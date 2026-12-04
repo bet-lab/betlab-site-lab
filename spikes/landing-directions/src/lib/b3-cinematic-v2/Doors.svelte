@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Closing: two doors on white — Research and Join — set like instrument rows (index, a hairline
-	// that draws across, a light name, an arrow), then a small index footer and the wordmark.
+	// that draws across, a light name that underlines), then a small index footer and the wordmark.
 	// Lab name and affiliation are the only facts on the page.
 	import { join, lab, nav } from '#lib/content.js';
 	import { revealOnce } from './motion.js';
@@ -22,7 +22,6 @@
 					<span class="n">{String(i + 1).padStart(2, '0')}</span>
 					<span class="name">{d.label}</span>
 					<span class="note">{d.note}</span>
-					<span class="arrow" aria-hidden="true"><i></i>→</span>
 				</a>
 			</li>
 		{/each}
@@ -99,7 +98,7 @@
 	}
 	a {
 		display: grid;
-		grid-template-columns: 64px 1fr auto 96px;
+		grid-template-columns: 64px 1fr auto;
 		align-items: baseline;
 		gap: 24px;
 		padding: 28px 0 30px;
@@ -114,30 +113,24 @@
 	.name {
 		font: 300 56px/1 var(--b-sans);
 		letter-spacing: -0.015em;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.16em;
+		text-decoration-color: rgba(43, 40, 38, 0.28);
+		transition:
+			text-decoration-color 0.3s ease,
+			transform 0.35s cubic-bezier(0.2, 0.7, 0.1, 1);
+	}
+	a:hover .name,
+	a:focus-visible .name {
+		text-decoration-color: var(--b-ink);
+		transform: translateY(-2px);
 	}
 	.note {
 		font: 400 11px/1 var(--b-mono);
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--b-muted);
-	}
-	.arrow {
-		display: flex;
-		align-items: center;
-		justify-content: flex-end;
-		font: 300 28px/1 var(--b-sans);
-	}
-	.arrow i {
-		display: block;
-		width: 32px;
-		height: 1px;
-		margin-right: -4px;
-		background: currentColor;
-		transform-origin: 100% 50%;
-		transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.1, 1);
-	}
-	a:hover .arrow i {
-		transform: scaleX(2);
 	}
 	a:focus-visible {
 		outline: 2px solid var(--b-ink);
@@ -217,7 +210,7 @@
 			padding: 80px 16px 64px;
 		}
 		a {
-			grid-template-columns: 40px 1fr auto;
+			grid-template-columns: 40px 1fr;
 			gap: 12px;
 			padding: 22px 0 24px;
 		}
@@ -226,9 +219,6 @@
 		}
 		.name {
 			font-size: 38px;
-		}
-		.arrow {
-			font-size: 22px;
 		}
 		.index {
 			padding: 48px 16px 64px;
