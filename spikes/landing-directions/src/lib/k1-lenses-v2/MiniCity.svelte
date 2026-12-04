@@ -4,7 +4,7 @@
 	import { PLINTH, buildings, roads, trees, heatPaths, type Building } from './city-data.js';
 	import { palette } from './lenses.js';
 
-	let { ring = false, flows = true, title = 'Illustrative miniature city' }: { ring?: boolean; flows?: boolean; title?: string } = $props();
+	let { ring = false, flows = true, title = 'Miniature city' }: { ring?: boolean; flows?: boolean; title?: string } = $props();
 
 	const S = 10;
 	const C30 = Math.cos(Math.PI / 6);

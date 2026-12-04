@@ -150,3 +150,23 @@ reduced motion: 무대를 고정하지 않고, 렌즈마다 같은 장면을 한
   늘었지만 그리기 호출은 열 남짓이다.
 - 차는 정사각 점이라 아주 가까이 다가가면 차 모양이 아니다. 대체 SVG에는 거리 디테일(차선·가로등 등)을 넣지 않았다.
 - 학습 렌즈의 예측 카드는 휴대폰에서 둘만 보인다.
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 도시 위 우상단 줄(CityStage) · `Illustrative city · not a real place, not lab data` → 지움(줄과 CSS)
+- 범례 제목 옆 `illustrative` (CityStage 범례) → 지움
+- 지도의 프로젝트 이름표와 푸터의 프로젝트 목록 · 이름 옆 `placeholder` → 지움(이름만 남김)
+- 푸터 맨 아래 줄(Closing) · `Direction study K1 — not the published site` → 지움(한국어 연구실 이름 한 줄만 남음)
+- `<title>` · `betlab · K1 — one city, four lenses` → `betlab — one city, four lenses`
+- 설명 메타 · `direction study K1: one miniature city …` → `one miniature city …`
+- 대체 글·SVG 제목 · `An illustrative miniature city …` → `A miniature city …`, MiniCity 기본 제목 `Illustrative miniature city` → `Miniature city`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 도시는 지어낸 모형이다(실제 장소·건물이 아님). 건물 배치·높이·차량·그림 속 수치는 모두 설명용이다.
+- 프로젝트 이름표(`parcels`)는 자리 채움이다 — 실제 과제 이름으로 바꾼다.
+- 예측 카드의 시계열은 시드로 만든 모양이며 실제 데이터가 아니다.
+- 엑서지 범례의 색 단계와 "Measured from the plant room…" 설명은 개념 설명이며 측정값이 아니다.

@@ -39,7 +39,7 @@
 		<p class="note">Contact details and openings will be listed with the full site.</p>
 	</div>
 	<figure class="plinth" class:shown bind:this={figure}>
-		<MiniCity ring title="The same illustrative city, small, with the four lens colours around it" />
+		<MiniCity ring title="The same miniature city, small, with the four lens colours around it" />
 		<figcaption>
 			{#each lenses as l (l.id)}<span>{l.n} <em>{l.label.replace('the ', '').replace(' lens', '')}</em></span>{/each}
 		</figcaption>
@@ -82,7 +82,6 @@
 	</div>
 	<div class="foot-bottom">
 		<span>{lab.nameKo} · {lab.universityKo}</span>
-		<span>Direction study K1 — not the published site</span>
 	</div>
 </footer>
 
