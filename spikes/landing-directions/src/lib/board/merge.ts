@@ -12,7 +12,8 @@ const later = (t: string | undefined, saved: ItemState | undefined): boolean =>
  * in conversation) and the saved state (what the owner pressed on the board).
  *
  * Saved fields win over the seed. The exception is a seed entry that carries a time `t` — the
- * moment the owner said it — set against a saved entry older than that: then the conversation is
+ * moment the verdict was recorded for the board (see seed.ts) — set against a saved entry older
+ * than that: then the conversation is
  * the later word of the two, and its fields win (the saved entry keeps what the seed does not
  * state, such as a like). A change on the board after that time wins again.
  * Both times are `Date.prototype.toISOString()` strings, so they compare as text.
