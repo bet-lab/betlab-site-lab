@@ -6,7 +6,7 @@
 	import { lab } from '#lib/content.js';
 	import { stillFrame } from './camera.js';
 	import { startHaze, type Mode } from './engine.js';
-	import { MOBILE_QUERY, closing, doors, mediaUrl, opening, phoneSize, scenes } from './scenes.js';
+	import { MOBILE_QUERY, closing, door, mediaUrl, opening, phoneSize, scenes } from './scenes.js';
 
 	let mode = $state<Mode>('still');
 	const run: Attachment<HTMLElement> = (el) => startHaze(el, (m) => (mode = m));
@@ -60,7 +60,6 @@
 						<h2 id="haze-line-{i}">{s.line}</h2>
 					{/if}
 				</div>
-				<p class="tag">Generated image</p>
 			</section>
 		{/each}
 
@@ -70,25 +69,20 @@
 				<div class="closing">
 					<h2 id="haze-line-{last}">{closing.line}</h2>
 				</div>
-				<ul class="door-row">
-					{#each doors as door (door.id)}
-						<li>
-							<span class="door-node" data-door-node aria-hidden="true"></span>
-							<a class="door" data-door href="#top">
-								<span class="label">{door.label}</span>
-								<svg class="arrow" viewBox="0 0 40 16" width="40" height="16" aria-hidden="true">
-									<path d="M0 8h38M31 1.5 38 8l-7 6.5" fill="none" stroke="currentColor" stroke-width="1.25" />
-								</svg>
-							</a>
-							<p class="note">{door.note}</p>
-						</li>
-					{/each}
-				</ul>
+				<div class="door-row">
+					<span class="door-node" data-door-node aria-hidden="true"></span>
+					<a class="door" data-door href="#top">
+						<span class="label">{door.label}</span>
+						<svg class="arrow" viewBox="0 0 40 16" width="40" height="16" aria-hidden="true">
+							<path d="M0 8h38M31 1.5 38 8l-7 6.5" fill="none" stroke="currentColor" stroke-width="1.25" />
+						</svg>
+					</a>
+					<p class="note">{door.note}</p>
+				</div>
 			</div>
 		</section>
 
 		<div class="hud" aria-hidden="true">
-			<p class="credit">Generated image</p>
 			<div class="rail">
 				{#each { length: last + 1 }, i (i)}
 					<span data-tick></span>
@@ -238,20 +232,6 @@
 		color: var(--ink-2);
 		text-wrap: pretty;
 	}
-	.tag,
-	.credit {
-		margin: 0;
-		font: 400 10px/1 var(--mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--ink-2);
-	}
-	.tag {
-		position: absolute;
-		right: var(--gutter);
-		bottom: 26px;
-		z-index: 3;
-	}
 
 	/* ── Doors ───────────────────────────────────────────────────────────────────────────── */
 	.doors {
@@ -267,12 +247,17 @@
 	.doors .island::before {
 		display: none;
 	}
+	/* One door, on the middle of the level line: the thread comes in from both edges and gathers at
+	   a single light under it (engine.ts). The closing line, the door and its note share one axis. */
 	.closing {
 		position: absolute;
 		left: 0;
-		bottom: calc(50% + 148px);
+		right: 0;
+		bottom: calc(50% + 170px);
+		text-align: center;
 	}
 	.closing h2 {
+		max-width: none;
 		font-size: clamp(18px, 1.5vw, 22px);
 		line-height: 1.3;
 		letter-spacing: -0.01em;
@@ -282,41 +267,36 @@
 		position: absolute;
 		inset: 50% 0 auto;
 		height: 0;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		column-gap: 48px;
-	}
-	.door-row li {
-		position: relative;
 	}
 	.door-node {
 		position: absolute;
-		left: 0;
+		left: 50%;
 		top: 0;
 		width: 0;
 		height: 0;
 	}
 	.door {
 		position: absolute;
-		left: 0;
-		bottom: 22px;
+		left: 50%;
+		bottom: 26px;
+		translate: -50% 0;
 		display: inline-flex;
 		align-items: baseline;
-		gap: 22px;
+		gap: clamp(18px, 1.8vw, 28px);
 		color: var(--ink);
 		text-decoration: none;
+		white-space: nowrap;
 		pointer-events: auto;
 	}
 	.door .label {
-		font-size: clamp(40px, 4.4vw, 64px);
+		font-size: clamp(48px, 5.6vw, 84px);
 		line-height: 1;
-		letter-spacing: -0.03em;
+		letter-spacing: -0.032em;
 	}
 	.arrow {
 		flex: none;
+		width: clamp(40px, 3.5vw, 52px);
+		height: auto;
 		transform: translateY(-0.35em);
 		transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
@@ -326,12 +306,13 @@
 	}
 	.door:focus-visible {
 		outline: 2px solid var(--focus);
-		outline-offset: 8px;
+		outline-offset: 10px;
 	}
 	.note {
 		position: absolute;
-		left: 0;
-		top: 22px;
+		left: 50%;
+		top: 26px;
+		translate: -50% 0;
 		margin: 0;
 		font-size: 15px;
 		line-height: 1.45;
@@ -359,7 +340,6 @@
 	.live .scene::before,
 	.live .island::before,
 	.live .still,
-	.live .tag,
 	.live .scene:not([data-scene='0']) .plate {
 		display: none;
 	}
@@ -400,7 +380,6 @@
 		z-index: 4;
 		display: flex;
 		align-items: center;
-		gap: 22px;
 	}
 	.rail {
 		display: flex;
@@ -481,7 +460,16 @@
 			font-size: 14px;
 		}
 		.closing {
-			bottom: calc(50% + 80px);
+			bottom: calc(50% + 96px);
+		}
+		.door .label {
+			font-size: 44px;
+		}
+		.door {
+			bottom: 22px;
+		}
+		.note {
+			top: 22px;
 		}
 	}
 
@@ -532,54 +520,34 @@
 		.rail {
 			display: none;
 		}
-		.tag {
-			bottom: 18px;
-		}
 		.live .hud {
 			bottom: 18px;
 		}
 		.live .cue {
 			bottom: 14px;
 		}
-		/* One door above the line, one below it. The whole group (closing line, doors, notes) keeps
-		   H1's spacing but sits lower, centred between the navigation and the bottom edge instead of
-		   leaving the lower half empty; the thread settles from the level line down onto the doors'
-		   line as they come up (engine.ts). */
+		/* The door above the line and its note below it, on the middle of the screen like the
+		   desktop. The group sits a little below centre, between the navigation and the bottom
+		   edge; the thread settles from the level line down onto the door's line as it comes up
+		   (engine.ts). */
 		.doors .island {
 			--doors-y: 60%;
 		}
 		.closing {
-			bottom: calc(100% - var(--doors-y) + 160px);
+			bottom: calc(100% - var(--doors-y) + 132px);
 		}
 		.door-row {
-			display: block;
 			top: var(--doors-y);
 		}
-		.door-row li {
-			position: static;
-		}
-		.door-row li:nth-child(2) .door-node {
-			display: none;
-		}
 		.door .label {
-			font-size: 44px;
+			font-size: 50px;
 		}
 		.door {
 			gap: 16px;
+			bottom: 22px;
 		}
-		.door-row li:nth-child(1) .door {
-			bottom: 20px;
-		}
-		.door-row li:nth-child(1) .note {
-			top: auto;
-			bottom: 78px;
-		}
-		.door-row li:nth-child(2) .door {
-			bottom: auto;
-			top: 20px;
-		}
-		.door-row li:nth-child(2) .note {
-			top: 78px;
+		.note {
+			top: 22px;
 		}
 	}
 </style>

@@ -20,7 +20,7 @@ export const OUT = 0.2;
 export const IN = 0.2;
 /**
  * The last change (pipes into the clearing) runs longer after the boundary: the pipes stay in sight
- * while the haze brightens and the doors come up, instead of leaving the bright air empty.
+ * while the haze brightens and the door comes up, instead of leaving the bright air empty.
  */
 export const IN_LAST = 0.3;
 /** Scene time after the boundary that follows plate scene `k`. */
@@ -101,7 +101,7 @@ export const clearAt = (p: number) => smooth(SCENE_COUNT - 1 - 0.05, SCENE_COUNT
 /** Text island: 0 hidden, 1 shown. `rise` is 0..1 while it comes in, `leave` while it goes. */
 export function islandAt(i: number, t: number) {
 	const last = SCENE_COUNT - 1;
-	// The doors follow the clearing closely, so the bright haze is never left empty for long.
+	// The door follows the clearing closely, so the bright haze is never left empty for long.
 	const rise = i === 0 ? 1 : i === last ? smooth(-0.04, 0.18, t) : smooth(0.1, 0.27, t);
 	const leave = i === last ? 0 : smooth(0.54, 0.72, t);
 	return { rise, leave, opacity: rise * (1 - leave) };

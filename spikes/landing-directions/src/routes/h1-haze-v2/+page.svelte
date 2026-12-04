@@ -1,19 +1,18 @@
 <script lang="ts">
-	// Concept H1 — one world in the haze. The page does not scroll down so much as the camera drifts
+	// H1 — one world in the haze. The page does not scroll down so much as the camera drifts
 	// sideways through one continuous fog at one height; a single thread of light runs through every
-	// scene, catches on whatever comes out of the haze, and settles under the two doors at the end.
+	// scene, catches on whatever comes out of the haze, and settles under the one door at the end.
 	// See notes/h1-haze-v2.md.
 	import '@fontsource-variable/instrument-sans/wght.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
 	import type { Attachment } from 'svelte/attachments';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { lab, nav } from '#lib/content.js';
 	import Header from '#lib/h1-haze-v2/Header.svelte';
 	import Stage from '#lib/h1-haze-v2/Stage.svelte';
 	import { MOBILE_QUERY, mediaUrl, scenes } from '#lib/h1-haze-v2/scenes.js';
 
 	// Once the pinned stage lets go and scrolls away, the fixed navigation would sit on top of the
-	// doors as they pass under it: it steps aside there (the footer carries the same index).
+	// door as it passes under it: it steps aside there (the footer carries the same index).
 	let away = $state(false);
 	const watch: Attachment<HTMLElement> = (main) => {
 		let raf = 0;
@@ -34,7 +33,7 @@
 		};
 	};
 
-	function toDoors(e: MouseEvent) {
+	function toDoor(e: MouseEvent) {
 		const door = document.querySelector<HTMLElement>('[data-door]');
 		if (!door) return;
 		e.preventDefault();
@@ -43,10 +42,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · H1 v2 — one world in the haze</title>
+	<title>betlab · Building Energy Technology lab</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — concept study H1 v2."
+		content="betlab, the Building Energy Technology lab at Chonnam National University: reading, forecasting and improving how buildings and cities use energy."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href={mediaUrl(scenes[0].plate, false)} media="not all and {MOBILE_QUERY}" />
@@ -54,7 +53,7 @@
 </svelte:head>
 
 <div class="haze" id="top">
-	<a class="skip" href="#doors" onclick={toDoors}>Skip to Research and Join</a>
+	<a class="skip" href="#doors" onclick={toDoor}>Skip to Research</a>
 	<Header {away} />
 
 	<main {@attach watch}>
@@ -79,10 +78,7 @@
 				</ul>
 			</nav>
 		</div>
-		<p class="fine">Concept study H1 v2 · every picture on this page is generated, not a real building</p>
 	</footer>
-
-	<SpikeBadge label="H1 v2" />
 </div>
 
 <style>
@@ -125,7 +121,7 @@
 
 	footer {
 		position: relative;
-		padding: 40px var(--gutter) 52px;
+		padding: 40px var(--gutter) 64px;
 		background: var(--bright);
 		color: var(--ink);
 	}
@@ -171,13 +167,6 @@
 		outline: 2px solid var(--focus);
 		outline-offset: 4px;
 	}
-	.fine {
-		margin: 40px 0 0;
-		font: 400 10px/1.5 var(--mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--ink-2);
-	}
 	@media (max-width: 700px) {
 		footer {
 			padding: 48px var(--gutter) 72px;
@@ -189,9 +178,6 @@
 		footer ul {
 			gap: 12px 40px;
 			justify-content: start;
-		}
-		.fine {
-			margin-top: 40px;
 		}
 	}
 </style>

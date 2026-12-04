@@ -3,7 +3,7 @@
 	// into a Menu button that opens a full-screen sheet of fog.
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { join, nav } from '#lib/content.js';
+	import { nav } from '#lib/content.js';
 
 	/** `away`: the stage has scrolled off; the bar slides out unless the menu is open or focused. */
 	let { away = false }: { away?: boolean } = $props();
@@ -78,7 +78,6 @@
 			<span aria-hidden="true">/</span>
 			<a href="#top" lang="ko" aria-label="한국어">KO</a>
 		</div>
-		<a class="join" href="#doors">{join.en}</a>
 	</div>
 
 	<button
@@ -108,7 +107,6 @@
 			<span aria-hidden="true">/</span>
 			<a href="#top" lang="ko" aria-label="한국어" onclick={() => close()}>KO</a>
 		</div>
-		<a class="join" href="#doors" onclick={() => close()}>{join.en}</a>
 	</div>
 </div>
 
@@ -180,10 +178,19 @@
 	.links a:focus-visible::after {
 		transform: scaleX(1);
 	}
+	/* With no button at the end of the bar, a short straight rule sets the language switch apart
+	   from the index so the bar still closes on something. */
 	.side {
 		display: flex;
 		align-items: center;
-		gap: 22px;
+		gap: 24px;
+		margin-left: -16px;
+	}
+	.side::before {
+		content: '';
+		width: 1px;
+		height: 14px;
+		background: var(--rule);
 	}
 	.lang {
 		display: flex;
@@ -198,22 +205,6 @@
 	}
 	.lang a[aria-current] {
 		color: var(--ink);
-	}
-	.join {
-		display: inline-flex;
-		align-items: center;
-		height: 36px;
-		padding: 0 17px;
-		border-radius: 999px;
-		background: var(--ink);
-		color: #f1f3f6;
-		font-size: 14px;
-		font-weight: 500;
-		line-height: 1;
-		transition: background-color 0.25s ease;
-	}
-	.join:hover {
-		background: #2b333b;
 	}
 	.menu {
 		display: none;
@@ -311,6 +302,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		min-height: 44px;
 		margin-top: auto;
 		padding-top: 24px;
 	}
@@ -320,12 +312,6 @@
 	.sheet .lang a {
 		padding: 10px 2px;
 	}
-	.sheet .join {
-		height: 44px;
-		padding: 0 22px;
-		font-size: 15px;
-	}
-
 	@media (max-width: 1000px) {
 		.bar {
 			height: 64px;

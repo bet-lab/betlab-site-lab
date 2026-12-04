@@ -155,13 +155,11 @@ export const scenes: SceneDef[] = [
 	}
 ];
 
-/** The last scene has no plate: the haze lifts to this tone and the thread settles under the doors. */
+/** The last scene has no plate: the haze lifts to this tone and the thread settles under the door. */
 export const BRIGHT: [number, number, number] = rgb('#f3f4f5');
 
-export const doors = [
-	{ id: 'research', label: 'Research', note: 'What we study, and why' },
-	{ id: 'join', label: 'Join', note: 'Students and collaborators welcome' }
-] as const;
+/** The one door the page closes on (the navigation carries the rest). */
+export const door = { id: 'research', label: 'Research', note: 'What we study, and why' } as const;
 
 export const closing = { line: 'The rest is inside.' } as const;
 

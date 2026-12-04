@@ -129,14 +129,15 @@ function capped(mid: ThreadPoint[], w: number, h: number, rest = LEVEL * h): Thr
 type Spot = { x: number; y: number };
 
 /**
- * The door nodes of the last scene. The thread settles from the level line onto the doors' own
- * line as they come up (`settle` 0..1): on desktop that is the level line itself, on phones it is
- * lower, under the door stack.
+ * The door node of the last scene, on the middle of the line. The thread settles from the level
+ * line onto the door's own line as it comes up (`settle` 0..1): on desktop that is the level line
+ * itself, on phones it is a little lower. It is nearer (wider) than the line's ends, so the line
+ * swells gently towards the one light under the door.
  */
 const doorPoints = (nodes: Spot[], h: number, node: number, settle: number): ThreadPoint[] =>
-	nodes.map((n) => ({ x: n.x, y: lerp(LEVEL * h, n.y, settle), d: 0.42, node }));
+	nodes.map((n) => ({ x: n.x, y: lerp(LEVEL * h, n.y, settle), d: lerp(0.42, 0.62, settle), node }));
 
-/** Height the line rests at when the doors are there. */
+/** Height the line rests at when the door is there. */
 const doorRest = (nodes: Spot[], h: number, settle: number) =>
 	nodes.length ? lerp(LEVEL * h, nodes[0].y, settle) : LEVEL * h;
 
@@ -149,8 +150,8 @@ function sizeCanvas(c: HTMLCanvasElement, w: number, h: number, dpr: number) {
 }
 
 /**
- * Where the door nodes sit inside `section`, in CSS px. Read from the layout offsets (not the boxes)
- * so the doors' rise transform does not shift them; nodes hidden by the layout are skipped.
+ * Where the door node sits inside `section`, in CSS px. Read from the layout offsets (not the boxes)
+ * so the door's rise transform does not shift it; a node hidden by the layout is skipped.
  */
 function doorNodes(section: HTMLElement): Spot[] {
 	return [...section.querySelectorAll<HTMLElement>('[data-door-node]')]
@@ -236,7 +237,6 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 		const sections = [...root.querySelectorAll<HTMLElement>('[data-scene]')];
 		const ticks = [...root.querySelectorAll<HTMLElement>('.rail [data-tick]')];
 		const cue = root.querySelector<HTMLElement>('.cue');
-		const credit = root.querySelector<HTMLElement>('.credit');
 		const doorLinks = [...root.querySelectorAll<HTMLElement>('[data-door]')];
 		let doorsOpen: boolean | null = null;
 		const debug = location.search.includes('haze-debug');
@@ -407,9 +407,9 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 
 			const island = islandAt(i, t);
 			const own = rects[i] ?? { cx: 0.5, cy: 0.5, rx: 0.3, ry: 0.2 };
-			// The doors come up while the pipes are still sinking. The haze gathers where they will
-			// stand just before they do, so their words never sit on valves and flanges; the pipes go
-			// on showing around them until the air has cleared.
+			// The door comes up while the pipes are still sinking. The haze gathers where it will
+			// stand just before it does, so its words never sit on valves and flanges; the pipes go
+			// on showing around it until the air has cleared.
 			const veil = rects[LAST] ? 0.95 * smooth(LAST - 0.06, LAST + 0.08, p / SCENE_LEN) : 0;
 			const ownA = i === LAST ? 0 : 0.6 * island.opacity;
 			const rect = veil > ownA ? rects[LAST] : own;
@@ -441,7 +441,7 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 				const since = shown ? time - readyAt : 0;
 				const reveal = easeOut((since - 0.15) / 1.5);
 				const intro = ease(clamp((since - 0.9) / 2.2));
-				// Where the line rests: the level line, or the doors' line once they are up.
+				// Where the line rests: the level line, or the door's line once it is up.
 				const atDoors = i === LAST || kB === LAST;
 				const doors = atDoors ? islandAt(LAST, Math.max(0, sceneTime(LAST, p))).rise : 0;
 				const settle = ease(doors);
@@ -502,7 +502,7 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 					el.style.transform = `translate3d(${(k === LAST ? 0 : drift).toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
 				}
 				el.style.opacity = o.toFixed(3);
-				// The doors stay focusable while unseen (focus brings them on screen); the rest is hidden.
+				// The door stays focusable while unseen (focus brings it on screen); the rest is hidden.
 				if (k !== LAST) el.style.visibility = o > 0.01 ? 'visible' : 'hidden';
 			});
 			const open = i === LAST && island.opacity > 0.5;
@@ -515,7 +515,6 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 				ticks.forEach((el, k) => el.toggleAttribute('data-on', k === i));
 			}
 			if (cue) cue.style.opacity = (1 - smooth(0.03, 0.16, p)).toFixed(3);
-			if (credit) credit.style.opacity = (1 - clear).toFixed(3);
 
 			if (onScreen && !document.hidden) raf = requestAnimationFrame(frame);
 		}
@@ -569,7 +568,6 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 			islands.forEach((el) => el.removeAttribute('style'));
 			doorLinks.forEach((a) => a.removeAttribute('style'));
 			if (cue) cue.removeAttribute('style');
-			if (credit) credit.removeAttribute('style');
 		};
 	}
 
