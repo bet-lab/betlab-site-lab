@@ -35,7 +35,8 @@
 	});
 
 	const nest = [...scenes].reverse();
-	const peopleNewsBlog = nav.filter((n) => ['people', 'news', 'blog'].includes(n.id));
+	// People, News and Blog have no section on this page: their menu fragments land on the footer's own links.
+	const here = new Set(['people', 'news', 'blog']);
 </script>
 
 <section class="join" id="join" bind:this={band} aria-labelledby="k2-join-title">
@@ -66,15 +67,9 @@
 		<nav aria-label="Footer">
 			<p class="h">Explore</p>
 			<ul>
-				{#each nav as n (n.id)}<li><a href="#{n.id}">{n.en}</a></li>{/each}
+				{#each nav as n (n.id)}<li id={here.has(n.id) ? n.id : undefined}><a href="#{n.id}">{n.en}</a></li>{/each}
 			</ul>
 		</nav>
-		{#each peopleNewsBlog as n (n.id)}
-			<div class="stub" id={n.id}>
-				<p class="h">{n.en}</p>
-				<p>Page to come.</p>
-			</div>
-		{/each}
 	</div>
 </footer>
 
@@ -178,8 +173,8 @@
 	}
 	.foot-grid {
 		display: grid;
-		grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
-		gap: 28px;
+		grid-template-columns: 1fr auto;
+		gap: 28px 96px;
 	}
 	.mark {
 		margin: 0 0 14px;

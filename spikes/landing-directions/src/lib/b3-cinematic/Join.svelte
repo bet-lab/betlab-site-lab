@@ -38,7 +38,7 @@
 				Students and researchers who want to work on buildings and their energy systems with data —
 				we would like to hear from you.
 			</p>
-			<a class="button" href="#join">How to join <span class="soon">· details to come</span></a>
+			<a class="button" href="#join">How to join</a>
 		</div>
 		<span class="credit"
 			><a href={clip.credit.page} target="_blank" rel="noopener noreferrer">Video: {clip.credit.author}</a>,
@@ -114,10 +114,6 @@
 		transition:
 			background-color 0.25s,
 			color 0.25s;
-	}
-	.soon {
-		margin-left: 0.4em;
-		opacity: 0.7;
 	}
 	.button:hover {
 		background: #fff;

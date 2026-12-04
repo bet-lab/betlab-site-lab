@@ -22,6 +22,11 @@
 		sheet = el;
 		return () => (sheet = undefined);
 	};
+	let bar: HTMLElement | undefined;
+	const keepBar: Attachment<HTMLElement> = (el) => {
+		bar = el;
+		return () => (bar = undefined);
+	};
 
 	async function toggle() {
 		open = !open;
@@ -40,6 +45,16 @@
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') close();
 	}
+	// The link of the sheet that holds focus, by its text. Forgotten when focus goes anywhere else
+	// or the visitor presses somewhere (a press on empty ground takes focus away without a focusin).
+	let heldInSheet: string | undefined;
+	function onFocusIn(e: FocusEvent) {
+		const el = e.target;
+		heldInSheet = el instanceof HTMLElement && sheet?.contains(el) ? el.textContent?.trim() : undefined;
+	}
+	function onPointerDown() {
+		heldInSheet = undefined;
+	}
 
 	// The page must not scroll behind the open sheet.
 	$effect(() => {
@@ -57,7 +72,25 @@
 	$effect(() => {
 		const wide = matchMedia('(min-width: 1001px)');
 		const onChange = () => {
-			if (wide.matches) close(false);
+			if (!wide.matches || !open) return;
+			// Focus on a link of the sheet would be lost with it: it moves to the same link in the
+			// bar, which is shown at this width, or to the wordmark. A browser may already have taken
+			// focus off the hidden link when this runs (it is then on <body>), so the link is the one
+			// remembered below.
+			const at = document.activeElement;
+			const held =
+				at instanceof HTMLElement && sheet?.contains(at)
+					? at.textContent?.trim()
+					: !at || at === document.body
+						? heldInSheet
+						: undefined;
+			heldInSheet = undefined;
+			close(false);
+			if (held === undefined) return;
+			const same = [...(bar?.querySelectorAll<HTMLElement>('.links a, .side a') ?? [])].find(
+				(a) => a.textContent?.trim() === held
+			);
+			(same ?? bar?.querySelector<HTMLElement>('.wordmark'))?.focus();
 		};
 		wide.addEventListener('change', onChange);
 		return () => wide.removeEventListener('change', onChange);
@@ -65,8 +98,9 @@
 </script>
 
 <svelte:window onkeydown={onKeydown} />
+<svelte:document onfocusin={onFocusIn} onpointerdown={onPointerDown} />
 
-<header class="bar" class:pinned class:open>
+<header class="bar" class:pinned class:open {@attach keepBar}>
 	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}>betlab</a>
 
 	<nav class="links" aria-label="Primary">

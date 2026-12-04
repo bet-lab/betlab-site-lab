@@ -108,3 +108,4 @@ Tokens: canvas #ffffff · ink #2b2826 · muted #5f5955 · chalk #f0eee8 · night
 
 - 배경 영상은 임시 스톡이다(UC Berkeley, 시추 장면, 연구실과 무관). 출처·허가는 `static/b-cinematic/MEDIA.md`와 `film.ts`의 `credit`에 있다. 실제 사이트에서는 연구실이 쓸 수 있는 영상으로 바꾸고 크레딧 줄도 그 영상의 표시로 바꾼다.
 - 영상 위의 시추공 측정 라벨(HUD) 값은 지어낸 값이며 실제 측정이 아니다. 화면의 판독 라벨은 영상의 시추 장면에 맞춘 설명용이다.
+- 스크린리더용 영상 설명의 "Overlaid labels show borehole measurements."를 "Overlaid labels name what is in the picture."로 고쳤다 — 라벨 값은 지어낸 값이라 측정이라고 말하지 않는다.

@@ -12,7 +12,6 @@
 		{#each nav as item, i (item.id)}
 			<li id={built.has(item.id) ? undefined : item.id}>
 				<a href="#{item.id}"><span class="n">{String(i + 1).padStart(2, '0')}</span>{item.en}</a>
-				{#if !built.has(item.id)}<span class="soon">to come</span>{/if}
 			</li>
 		{/each}
 		<li id="ko" lang="ko"><span class="n">KO</span>{lab.nameKo}</li>
@@ -57,10 +56,6 @@
 	.n {
 		display: inline-block;
 		min-width: 2.6em;
-		color: rgba(255, 255, 255, 0.6);
-	}
-	.soon {
-		margin-left: 10px;
 		color: rgba(255, 255, 255, 0.6);
 	}
 	.identity {

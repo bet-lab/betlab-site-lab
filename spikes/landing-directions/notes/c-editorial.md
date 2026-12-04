@@ -140,3 +140,4 @@ Token commitments (실제 값):
 
 - 일 년 치 시간별 부하 능선과 표본 하루의 예측 구간은 모두 시드로 만든 장난감 모델이며 실제 건물의 측정이 아니다(`lib/c-editorial/load.ts`).
 - 색인의 페이지들은 아직 없다(링크 대상 id만 있음).
+- 표본 그림의 설명(`<desc>`)에서 "Observed load"를 "The day's load"로 고쳤다 — 관측값이 아니다.

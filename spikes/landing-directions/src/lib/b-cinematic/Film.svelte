@@ -242,7 +242,7 @@
 	<div class="whiteout" aria-hidden="true"></div>
 	<p class="sr-only">
 		Background film: a crew drills a geothermal test borehole on a university campus and bags the
-		soil cuttings. Overlaid labels show borehole measurements.
+		soil cuttings. Overlaid labels name what is in the picture.
 	</p>
 </div>
 
