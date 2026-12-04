@@ -556,7 +556,7 @@ export const elements: BoardElement[] = [
 		topic: 'general',
 		at: 4.6,
 		span: [4, 5.6],
-		phoneAt: 4.5
+		phoneAt: 4.47
 	},
 
 	// D3 — dots flowing in depth (round 6, successor of D2)

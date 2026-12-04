@@ -272,7 +272,7 @@ export const elements: BoardElement[] = [
     device: ["lines", "layout", "photo"],
     topic: "general",
     at: 7.8,
-    span: [6.54, 10.5],
+    span: [6.54, 10.42],
     phoneAt: 8,
   },
   {
@@ -283,9 +283,9 @@ export const elements: BoardElement[] = [
     role: "closing",
     device: ["photo", "type"],
     topic: "general",
-    at: 10.5,
-    span: [9.7, 11],
-    phoneAt: 13,
+    at: 10.42,
+    span: [9.62, 10.92],
+    phoneAt: 12.68,
   },
 
   // K4 — the master plan sheet
@@ -517,7 +517,7 @@ export const elements: BoardElement[] = [
     topic: "general",
     at: 8.5,
     span: [8, 10.3],
-    phoneAt: 9,
+    phoneAt: 8.96,
   },
   {
     study: "k5-data",
@@ -529,7 +529,7 @@ export const elements: BoardElement[] = [
     topic: "general",
     at: 11,
     span: [10.3, 11.33],
-    phoneAt: 13.2,
+    phoneAt: 13.16,
   },
 
   // K5 v2 — only what differs from K5
@@ -576,7 +576,7 @@ export const elements: BoardElement[] = [
     topic: "general",
     at: 10.8,
     span: [10.3, 10.82],
-    phoneAt: 12.5,
+    phoneAt: 12.46,
   },
 
   // S2 — one swarm of dots, start to finish

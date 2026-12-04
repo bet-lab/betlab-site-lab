@@ -128,7 +128,7 @@ export const elements: BoardElement[] = [
 		topic: 'general',
 		at: 15.97,
 		span: [15.78, 17.17],
-		phoneAt: 15.46
+		phoneAt: 15.32
 	},
 	{
 		study: 's1-reality',
@@ -287,7 +287,7 @@ export const elements: BoardElement[] = [
 		topic: 'general',
 		at: 8.25,
 		span: [8.0, 9.5],
-		phoneAt: 6
+		phoneAt: 5.94
 	},
 	{
 		study: 'c3-editorial',
@@ -299,7 +299,7 @@ export const elements: BoardElement[] = [
 		topic: 'general',
 		at: 10,
 		span: [9.5, 11],
-		phoneAt: 6.96
+		phoneAt: 6.84
 	},
 	{
 		study: 'c3-editorial',
@@ -309,9 +309,9 @@ export const elements: BoardElement[] = [
 		role: 'closing',
 		device: ['lines', 'type'],
 		topic: 'general',
-		at: 11.3,
+		at: 11.26,
 		span: [11, 12.26],
-		phoneAt: 9.34
+		phoneAt: 9.26
 	},
 
 	// ── L1 · reading lens over intact photographs ───────────────────────────────────────
@@ -425,8 +425,8 @@ export const elements: BoardElement[] = [
 		device: ['lens', 'photo', 'layout'],
 		topic: 'general',
 		at: 10.95,
-		span: [10.35, 12.15],
-		phoneAt: 10.5
+		span: [10.35, 12.13],
+		phoneAt: 10.23
 	},
 	{
 		study: 'l1-lens',
@@ -437,6 +437,6 @@ export const elements: BoardElement[] = [
 		device: ['lens', 'photo'],
 		topic: 'general',
 		at: 12.65,
-		span: [12.15, 13.17]
+		span: [12.13, 13.17]
 	}
 ];
