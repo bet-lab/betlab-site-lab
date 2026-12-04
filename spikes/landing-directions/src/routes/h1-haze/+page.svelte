@@ -46,7 +46,7 @@
 	<title>betlab · H1 — one world in the haze</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — concept study H1."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href={mediaUrl(scenes[0].plate, false)} media="not all and {MOBILE_QUERY}" />
@@ -79,7 +79,6 @@
 				</ul>
 			</nav>
 		</div>
-		<p class="fine">Concept study H1 · every picture on this page is generated, not a real building</p>
 	</footer>
 
 	<SpikeBadge label="H1" />
@@ -171,13 +170,6 @@
 		outline: 2px solid var(--focus);
 		outline-offset: 4px;
 	}
-	.fine {
-		margin: 40px 0 0;
-		font: 400 10px/1.5 var(--mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--ink-2);
-	}
 	@media (max-width: 700px) {
 		footer {
 			padding: 48px var(--gutter) 72px;
@@ -189,9 +181,6 @@
 		footer ul {
 			gap: 12px 40px;
 			justify-content: start;
-		}
-		.fine {
-			margin-top: 40px;
 		}
 	}
 </style>

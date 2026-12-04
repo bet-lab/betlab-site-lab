@@ -56,7 +56,6 @@
 						<h2 id="haze-line-{i}">{s.line}</h2>
 					{/if}
 				</div>
-				<p class="tag">Generated image</p>
 			</section>
 		{/each}
 
@@ -85,7 +84,6 @@
 		</section>
 
 		<div class="hud" aria-hidden="true">
-			<p class="credit">Generated image</p>
 			<div class="rail">
 				{#each { length: last + 1 }, i (i)}
 					<span data-tick></span>
@@ -235,20 +233,6 @@
 		color: var(--ink-2);
 		text-wrap: pretty;
 	}
-	.tag,
-	.credit {
-		margin: 0;
-		font: 400 10px/1 var(--mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--ink-2);
-	}
-	.tag {
-		position: absolute;
-		right: var(--gutter);
-		bottom: 26px;
-		z-index: 3;
-	}
 
 	/* ── Doors ───────────────────────────────────────────────────────────────────────────── */
 	.doors {
@@ -359,7 +343,6 @@
 	.live .scene::before,
 	.live .island::before,
 	.live .still,
-	.live .tag,
 	.live .scene:not([data-scene='0']) .plate {
 		display: none;
 	}
@@ -506,9 +489,6 @@
 		}
 		.rail {
 			display: none;
-		}
-		.tag {
-			bottom: 18px;
 		}
 		.live .hud {
 			bottom: 18px;

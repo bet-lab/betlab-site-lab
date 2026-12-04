@@ -380,7 +380,6 @@
 				<li data-i={i}><span>{s}</span><i></i></li>
 			{/each}
 		</ol>
-		<p class="credit mono">Generated images</p>
 	</div>
 </section>
 
@@ -732,14 +731,6 @@
 		opacity: 1;
 		background: var(--o1-ink);
 	}
-	.credit {
-		position: absolute;
-		right: var(--o1-gut);
-		bottom: 14px;
-		margin: 0;
-		font-size: 10px;
-		color: var(--o1-ink-2);
-	}
 
 	@media (max-width: 719px) {
 		.hero {
@@ -798,9 +789,6 @@
 		}
 		.rail {
 			display: none;
-		}
-		.credit {
-			bottom: 12px;
 		}
 	}
 </style>

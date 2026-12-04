@@ -55,7 +55,6 @@
 		loading="lazy"
 		decoding="async"
 	/>
-	<p class="mono dim">Generated images</p>
 </section>
 
 <style>
@@ -148,10 +147,6 @@
 		margin: 0 auto 20px;
 		-webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
 		mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
-	}
-	.s-open p {
-		margin: 0;
-		text-align: right;
 	}
 	@media (max-width: 719px) {
 		.four {

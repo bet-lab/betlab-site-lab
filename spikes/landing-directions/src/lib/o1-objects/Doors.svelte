@@ -86,7 +86,7 @@
 			{lab.school}<br />{lab.university}<br />{lab.city}
 		</address>
 		<p class="fine mono">
-			<span>© 2026 <span class="lab-name">betlab</span></span><span>Design study O1 · generated images</span>
+			<span>© 2026 <span class="lab-name">betlab</span></span>
 		</p>
 	</footer>
 </section>

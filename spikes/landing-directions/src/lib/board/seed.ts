@@ -14,6 +14,9 @@ export const seed: Record<string, ItemState> = {
 	// verdicts (a tab left open from before) is saved under them too (serve/board-api.mjs).
 	'o1-objects': { bucket: 'landing' },
 	'h1-haze': { bucket: 'landing' },
+	// H1 v2 stays a landing candidate (2026-12-04). Its ending, like the endings of all the studies
+	// that close on a single door, is to be designed again with the owner.
+	'h1-haze-v2': { bucket: 'landing', note: '랜딩 후보로 남김(2026-12-04). 끝 장면은 다시 정한다.' },
 	...(timed as Record<string, ItemState>),
 	'k2-scale': { bucket: 'drop', note: '시각적으로는 훌륭하지만 공간 규모를 지나치게 강조.' },
 	'k4-masterplan': {

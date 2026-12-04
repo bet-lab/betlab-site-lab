@@ -42,7 +42,7 @@
 	<title>betlab · O1 — the specimen room</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — concept study O1."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href="media/poster-wide.webp" media="(min-width: 720px)" />
