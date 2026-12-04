@@ -86,7 +86,7 @@
 			{lab.school}<br />{lab.university}<br />{lab.city}
 		</address>
 		<p class="fine mono">
-			<span>© 2026 <span class="name">betlab</span></span><span>Design study O1 · generated images</span>
+			<span>© 2026 <span class="lab-name">betlab</span></span><span>Design study O1 · generated images</span>
 		</p>
 	</footer>
 </section>
@@ -335,8 +335,9 @@
 		justify-self: end;
 		text-align: right;
 	}
-	/* The lab's name is always written in lower case, also inside an upper-case label. */
-	.fine .name {
+	/* The lab's name is always written in lower case, also inside an upper-case label.
+	   (`.name` is the big door title, so this needs its own class.) */
+	.lab-name {
 		text-transform: none;
 	}
 	.fine {
