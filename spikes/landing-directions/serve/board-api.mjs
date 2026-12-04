@@ -195,7 +195,13 @@ export function createBoardApi(stateDir) {
 		// A file that does not parse is left untouched for a person to look at; the API refuses
 		// to write over it.
 		const s = JSON.parse(raw);
-		if (!isObj(s) || s.v !== 1) throw new Error('board.json has an unknown shape');
+		// The same goes for a file damaged in part (requests that are not a list, an entry that is
+		// not an object, …): filling the damaged part with an empty one and writing would lose it.
+		const records = (v) => v === undefined || (isObj(v) && Object.values(v).every(isObj));
+		const whole =
+			isObj(s) && s.v === 1 && Number.isSafeInteger(s.rev) && s.rev >= 0 && records(s.items) && records(s.taste) &&
+			(s.requests === undefined || (Array.isArray(s.requests) && s.requests.every(isObj)));
+		if (!whole) throw new Error('board.json has an unknown shape');
 		return { ...empty(), ...s };
 	};
 	const write = (s) => {

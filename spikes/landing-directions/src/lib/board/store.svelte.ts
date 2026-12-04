@@ -5,12 +5,13 @@
 // the state lives in this browser's storage only.
 import { seed } from './seed.js';
 import { seedCarry, withSeed } from './merge.js';
-import { applyOp, asState, emptyState, type BoardOp } from './ops.js';
+import { applyOp, asState, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
 
 const API = './api/board';
 const LOCAL_KEY = 'betlab-board-v1';
 const POLL_MS = 8000;
+const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
 type Pending = { key: number; op: BoardOp };
 
@@ -54,7 +55,9 @@ export class BoardStore {
 			window.addEventListener('focus', this.#onFocus);
 		} else {
 			this.mode = 'local';
-			this.base = this.#readLocal();
+			const stored = this.#stored();
+			this.base = stored ?? emptyState();
+			if (stored === undefined) this.error = UNREADABLE;
 			window.addEventListener('storage', this.#onStorage);
 		}
 	}
@@ -100,8 +103,9 @@ export class BoardStore {
 
 	/**
 	 * What is in browser storage: a state, `null` when nothing has been stored yet, `undefined` when
-	 * it cannot be read or is not a board state this page knows (a failed read, another format).
-	 * That last case is never written over — it may be the owner's whole board.
+	 * it cannot be read or is not a whole board state this page knows (a failed read, another
+	 * format, a copy damaged in part). That last case is never written over — it may be the owner's
+	 * whole board.
 	 */
 	#stored(): BoardState | null | undefined {
 		let raw: string | null;
@@ -112,14 +116,10 @@ export class BoardStore {
 		}
 		if (raw === null) return null;
 		try {
-			return asState(JSON.parse(raw)) ?? undefined;
+			return wholeState(JSON.parse(raw));
 		} catch {
 			return undefined;
 		}
-	}
-	/** For showing only: what is stored, or an empty board when there is nothing to show. */
-	#readLocal(): BoardState {
-		return this.#stored() ?? emptyState();
 	}
 
 	/** Apply a change at once and save it. Resolves to false when the save failed (rolled back). */
@@ -140,7 +140,7 @@ export class BoardStore {
 			const stored = this.#stored();
 			if (stored === undefined) {
 				// unreadable is not empty: writing now would replace whatever is stored
-				this.error = '이 브라우저에 저장된 보드를 읽지 못해 저장하지 않았습니다(덮어쓰지 않도록). 누른 것은 되돌렸습니다.';
+				this.error = `${UNREADABLE} 누른 것은 되돌렸습니다.`;
 				return false;
 			}
 			const next = applyOp(stored ?? emptyState(), op, new Date().toISOString());
