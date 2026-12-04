@@ -11,7 +11,7 @@ import type { BoardState, ItemState } from './types.js';
 const API = './api/board';
 const LOCAL_KEY = 'betlab-board-v1';
 const POLL_MS = 8000;
-const BROKEN = '서버의 보드를 읽지 못했습니다(상태 파일이 손상됐거나 서버 오류). 고쳐질 때까지 누른 것은 저장되지 않습니다.';
+const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
 type Pending = { key: number; op: BoardOp };
@@ -90,19 +90,22 @@ export class BoardStore {
 	};
 
 	/**
-	 * What the board API answered: the state; 'none' when there is no board API here (static
-	 * hosting, a dev server, no connection); 'broken' when there is one and it could not give a
-	 * state — it answers in JSON, errors too, so a JSON error is the API speaking.
+	 * What the board API answered: the state; 'none' when it is certain there is no board API here
+	 * (an answer that is neither JSON nor a server error: the 404 of static hosting or of a dev
+	 * server); 'broken' when there may be one and it gave no state — a server error of any kind (a
+	 * proxy's 502 page while the server restarts, the API's own 500), no connection, an unknown
+	 * shape. Only 'none' sends the page to browser storage: after anything else the board is read
+	 * again, or presses made meanwhile would stay in this browser and look saved.
 	 */
 	async #fetch(): Promise<BoardState | 'none' | 'broken'> {
 		let r: Response;
 		try {
 			r = await fetch(this.#api, { cache: 'no-store', headers: { accept: 'application/json' } });
 		} catch {
-			return 'none';
+			return 'broken';
 		}
-		if (!(r.headers.get('content-type') ?? '').includes('json')) return 'none';
-		if (!r.ok) return r.status >= 500 ? 'broken' : 'none';
+		if (r.status >= 500) return 'broken';
+		if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return 'none';
 		try {
 			return asState(await r.json()) ?? 'broken';
 		} catch {
@@ -113,15 +116,12 @@ export class BoardStore {
 	async refresh() {
 		if (this.mode !== 'server' || document.visibilityState === 'hidden') return;
 		const got = await this.#fetch();
-		if (got === 'none') {
-			this.error = '서버에 닿지 않습니다. 다시 연결되면 새로 읽습니다.';
+		if (got === 'none' || got === 'broken') {
+			// (in server mode an answer that is not the API's is the server being away, too)
+			this.error = this.#unread ? BROKEN : '서버의 보드를 새로 읽지 못했습니다. 다시 닿으면 새로 읽습니다.';
 			return;
 		}
-		if (got === 'broken') {
-			this.error = BROKEN;
-			return;
-		}
-		if (this.error.startsWith('서버에 닿지') || this.error === BROKEN) this.error = '';
+		if (this.error.startsWith('서버의 보드를 새로 읽지') || this.error === BROKEN) this.error = '';
 		if (got.rev >= this.base.rev) this.base = got;
 		this.#unread = false;
 	}

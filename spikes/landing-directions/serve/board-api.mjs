@@ -163,8 +163,28 @@ export function validate(body) {
 	}
 }
 
+// Verdicts the owner gave in conversation, with their time: the page's timed seed. The server
+// applies them itself, so a change from a page that does not send them (a tab left open from
+// before they existed) is saved under them too. Read on every change: no restart when it changes.
+const SEED_FILE = new URL('../src/lib/board/seed-timed.json', import.meta.url);
+function timedSeed() {
+	try {
+		const o = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
+		if (!isObj(o)) return {};
+		const out = {};
+		for (const [id, v] of Object.entries(o)) {
+			if (!ITEM_ID.test(id) || !wholeItem(v) || !isStr(v.t) || !ISO_TIME.test(v.t)) continue;
+			const { t, ...fields } = v;
+			out[id] = { t, fields };
+		}
+		return out;
+	} catch {
+		return {}; // served without the sources: the page's own `seed` field is what there is
+	}
+}
+
 /** Apply a validated op to a state, in place. Returns extra fields for the event line. */
-function apply(s, op, now) {
+function apply(s, op, now, seeds = {}) {
 	const rev = s.rev + 1;
 	switch (op.op) {
 		case 'item': {
@@ -173,8 +193,12 @@ function apply(s, op, now) {
 			// entry's old fields (a bucket pressed before the verdict) would count as the newest once a
 			// like or a note is edited. Decided here, against the entry as it is on file now, so a
 			// tab that has not caught up cannot write the seed over a later choice from another tab.
+			// The verdict is the server's own (the timed seed on file) or the one the page sent,
+			// whichever is later; a page that sends none is covered by the server's.
 			const cur = s.items[op.id];
-			const from = op.seed && cur && (!cur.t || cur.t < op.seed.t) ? { ...cur, ...op.seed.fields } : cur;
+			const mine = seeds[op.id];
+			const seed = mine && op.seed ? (op.seed.t > mine.t ? op.seed : mine) : (mine ?? op.seed);
+			const from = seed && cur && (!cur.t || cur.t < seed.t) ? { ...cur, ...seed.fields } : cur;
 			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;
 			break;
@@ -307,9 +331,15 @@ export function createBoardApi(stateDir) {
 			const s = await serial(() => {
 				const s = read();
 				const now = new Date().toISOString();
-				const extra = apply(s, op, now);
+				const extra = apply(s, op, now, timedSeed());
 				write(s);
-				fs.appendFileSync(events, JSON.stringify({ t: now, from, ...op, ...extra, rev: s.rev }) + '\n');
+				// The change is saved once the state file is written. A history line that cannot be
+				// appended must not turn that into an error: the page would send the change again.
+				try {
+					fs.appendFileSync(events, JSON.stringify({ t: now, from, ...op, ...extra, rev: s.rev }) + '\n');
+				} catch (e) {
+					console.error('board api: change saved, but the history line was not written:', e?.message ?? e);
+				}
 				return s;
 			});
 			send(res, 200, s);

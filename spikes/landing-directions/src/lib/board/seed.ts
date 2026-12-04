@@ -1,38 +1,20 @@
 // Verdicts the owner already gave in conversation, used as the board's starting state for studies.
 // The server state overrides any of these as soon as the owner changes it on the board.
 import type { ItemState } from './types.js';
+import timed from './seed-timed.json';
 
 export const seed: Record<string, ItemState> = {
 	// Round 7 (2026-12-04): the owner chose M1, O1 and H1 as landing candidates, and for W1 and P1
 	// ticked both "landing candidate" and "keep as a part". After seeing the revisions the same day
 	// the owner took M1, W1 and P1 out of the landing candidates; the notes carry the owner's words.
-	// Those six entries carry `t`, the moment the owner said it: a choice saved on the board before
-	// that moment (these studies were landing candidates until then) does not bring them back, and
-	// one made on the board after it still wins (see merge.ts).
+	// Those six verdicts carry `t`, the moment the owner said it, and live in seed-timed.json: a
+	// choice saved on the board before that moment (these studies were landing candidates until
+	// then) does not bring them back, and one made on the board after it still wins (merge.ts).
+	// The preview server reads the same file, so a change sent by a page that does not know these
+	// verdicts (a tab left open from before) is saved under them too (serve/board-api.mjs).
 	'o1-objects': { bucket: 'landing' },
 	'h1-haze': { bucket: 'landing' },
-	'm1-material': {
-		bucket: 'element',
-		note: '수정판을 보고 랜딩 후보에서 내림(2026-12-04): 멋지지만 재료·구조를 하는 사람처럼 읽혀 연구 분야(실내 온열환경·에너지·설비·재생에너지·그리드·모델예측제어)와 멀다. 페이지는 남기고 기법은 부품으로.',
-		t: '2026-12-04T06:06:34.618Z'
-	},
-	'm1-material-v2': {
-		bucket: 'element',
-		note: '랜딩 후보에서 내림(2026-12-04). 원본과 같은 이유.',
-		t: '2026-12-04T06:06:34.618Z'
-	},
-	'w1-weave': {
-		bucket: 'element',
-		note: '수정판을 보고 "일단 후보에서 제외"(2026-12-04). 앞서 "부품으로"도 함께 골랐음.',
-		t: '2026-12-04T06:15:42.017Z'
-	},
-	'w1-weave-v2': { bucket: 'element', note: '"일단 후보에서 제외"(2026-12-04).', t: '2026-12-04T06:15:42.017Z' },
-	'p1-print': {
-		bucket: 'element',
-		note: '수정판을 보고 "랜딩 후보에서 제외"(2026-12-04). 앞서 "부품으로"도 함께 골랐음.',
-		t: '2026-12-04T06:15:42.017Z'
-	},
-	'p1-print-v2': { bucket: 'element', note: '"랜딩 후보에서 제외"(2026-12-04).', t: '2026-12-04T06:15:42.017Z' },
+	...(timed as Record<string, ItemState>),
 	'k2-scale': { bucket: 'drop', note: '시각적으로는 훌륭하지만 공간 규모를 지나치게 강조.' },
 	'k4-masterplan': {
 		bucket: 'drop',
