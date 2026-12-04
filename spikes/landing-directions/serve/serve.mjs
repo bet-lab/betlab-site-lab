@@ -67,15 +67,33 @@ const handler = (req, res) => {
 			res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 			return done(404);
 		}
-		let p = decodeURIComponent(url.pathname);
+		// A malformed escape (%E0%A4%A) makes decodeURIComponent throw: answer 400, do not fall over.
+		let p;
+		try {
+			p = decodeURIComponent(url.pathname);
+		} catch {
+			res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request\n');
+			return done(400);
+		}
 		// The tailnet proxy may forward a path prefix; tolerate it.
 		let file = path.join(root, p);
-		if (!file.startsWith(root)) {
+		// Inside the root directory itself, not merely a path that begins with its name
+		// (a sibling "build-old" begins with "build" too).
+		const rel = path.relative(root, file);
+		if (rel.startsWith('..') || path.isAbsolute(rel) || p.includes('\0')) {
 			res.writeHead(403).end();
 			return done(403);
 		}
 		try {
-			if (fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
+			if (fs.statSync(file).isDirectory()) {
+				// A page's relative links (media/…) resolve against its directory only when the address
+				// ends with a slash, so a directory asked for without one is sent to the slash form.
+				if (!url.pathname.endsWith('/')) {
+					res.writeHead(308, { location: `${url.pathname}/${url.search}` }).end();
+					return done(308);
+				}
+				file = path.join(file, 'index.html');
+			}
 		} catch {
 			if (fs.existsSync(file + '.html')) file = file + '.html';
 		}
@@ -87,9 +105,25 @@ const handler = (req, res) => {
 			const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
 			const range = req.headers.range;
 			if (range && /^bytes=/.test(range)) {
-				const [s, e] = range.replace('bytes=', '').split('-');
-				const start = Number(s);
-				const end = e ? Number(e) : st.size - 1;
+				// One range, in the three forms browsers send: "a-b", "a-" and "-n" (the last n bytes).
+				// Anything else, or a range outside the file, is 416 before any header or stream.
+				const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+				let start = NaN;
+				let end = NaN;
+				if (m && (m[1] || m[2])) {
+					if (m[1] === '') {
+						start = Math.max(0, st.size - Number(m[2]));
+						end = st.size - 1;
+						if (Number(m[2]) === 0) start = NaN;
+					} else {
+						start = Number(m[1]);
+						end = m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
+					}
+				}
+				if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && start < st.size)) {
+					res.writeHead(416, { 'content-range': `bytes */${st.size}`, 'content-type': 'text/plain' }).end('range not satisfiable\n');
+					return done(416);
+				}
 				res.writeHead(206, {
 					'content-type': type,
 					'content-range': `bytes ${start}-${end}/${st.size}`,
@@ -111,4 +145,14 @@ const handler = (req, res) => {
 		});
 	};
 
-http.createServer(handler).listen(port, '127.0.0.1', () => console.log(`serving ${root} on http://127.0.0.1:${port}`));
+const safe = (req, res) => {
+	try {
+		handler(req, res);
+	} catch (e) {
+		console.error(`request failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
+		if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' });
+		res.end('server error\n');
+	}
+};
+
+http.createServer(safe).listen(port, '127.0.0.1', () => console.log(`serving ${root} on http://127.0.0.1:${port}`));
