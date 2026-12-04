@@ -13,7 +13,7 @@
 		still,
 		ontone,
 		eager = false,
-		label = 'W1 landing',
+		label = 'betlab landing',
 		doorsId,
 		line
 	}: {
@@ -44,7 +44,6 @@
 		const thCanvas = stage.querySelector<HTMLCanvasElement>('canvas.threads')!;
 		const heroEl = stage.querySelector<HTMLElement>('.hero')!;
 		const lineEls = [...stage.querySelectorAll<HTMLElement>('.line')];
-		const tagEl = stage.querySelector<HTMLElement>('.loom-tag')!;
 		const doorEls = [...stage.querySelectorAll<HTMLElement>('.door')];
 		const doorsEl = stage.querySelector<HTMLElement>('.doors')!;
 		const track = stage.parentElement!;
@@ -128,9 +127,6 @@
 				el.style.visibility = ps.opacity < 0.002 ? 'hidden' : 'visible';
 				el.style.setProperty('--f', `${ps.frame.toFixed(2)}px`);
 				el.style.setProperty('--lift', (ps.frame / g!.frameW).toFixed(3));
-				// Keep the stock tag on screen when the photograph overflows the stage.
-				el.style.setProperty('--ox', `${Math.max(0, ps.rect.x + ps.rect.w - g!.vw).toFixed(1)}px`);
-				el.style.setProperty('--oy', `${Math.max(0, ps.rect.y + ps.rect.h - g!.vh).toFixed(1)}px`);
 				imgs[p.id].style.objectPosition = `${(ps.pos[0] * 100).toFixed(2)}% ${(ps.pos[1] * 100).toFixed(2)}%`;
 				const file = ps.tall && p.tall ? p.tall : p.wide;
 				const img = { x: ps.rect.x + ps.frame, y: ps.rect.y + ps.frame, w: ps.rect.w - ps.frame * 2, h: ps.rect.h - ps.frame * 2 };
@@ -224,9 +220,6 @@
 				el.style.transform = `translate3d(${g!.margin}px, ${(g!.lineY + (1 - o) * 12).toFixed(1)}px, 0)`;
 				el.style.visibility = o < 0.002 ? 'hidden' : 'visible';
 			});
-			tagEl.style.opacity = st.caption.toFixed(3);
-			const tagY = g.portrait ? st.loom.y - 17 : st.loom.y + st.loom.h + 10;
-			tagEl.style.transform = `translate3d(${(st.loom.x + st.loom.w).toFixed(1)}px, ${tagY.toFixed(1)}px, 0) translateX(-100%)`;
 			doorEls.forEach((el, i) => {
 				const d = st.doors[i];
 				el.style.opacity = d.toFixed(3);
@@ -303,7 +296,6 @@
 					decoding="async"
 				/>
 			</picture>
-			<span class="stock">Temporary stock</span>
 		</figure>
 	{/each}
 
@@ -324,8 +316,6 @@
 	{#each copy.lines as l (l.id)}
 		<p class="line"><span class="n">{l.n}</span>{l.text}</p>
 	{/each}
-
-	<p class="loom-tag">Illustrative · synthetic series</p>
 
 	<!-- In the reduced layout every still renders this nav, but only the last one shows it: the
 	     hidden copies must not take focus or be announced. -->
@@ -363,8 +353,7 @@
 	.print,
 	.loom,
 	canvas,
-	.line,
-	.loom-tag {
+	.line {
 		position: absolute;
 		left: 0;
 		top: 0;
@@ -396,21 +385,6 @@
 	.print img {
 		object-fit: cover;
 		background: #c9b48e;
-	}
-	.stock {
-		position: absolute;
-		right: calc(var(--f) + 6px + var(--ox, 0px));
-		bottom: calc(var(--f) + 6px + var(--oy, 0px));
-		padding: 2px 5px;
-		background: rgba(26, 22, 18, 0.55);
-		color: rgba(255, 255, 255, 0.86);
-		font: 400 9.5px/1.3 var(--w-mono);
-		letter-spacing: 0.02em;
-		white-space: nowrap;
-		pointer-events: none;
-	}
-	.print:not(.first) .stock {
-		font-size: 8.5px;
 	}
 	.loom {
 		--f: 7px;
@@ -490,13 +464,6 @@
 		letter-spacing: 0.04em;
 		color: var(--w-muted);
 		transform: translateY(-3px);
-	}
-	.loom-tag {
-		z-index: 3;
-		font: 400 10.5px/1.2 var(--w-mono);
-		letter-spacing: 0.02em;
-		color: var(--w-muted);
-		white-space: nowrap;
 	}
 	.doors {
 		position: absolute;
