@@ -6,7 +6,6 @@
 	import '@fontsource-variable/public-sans/wght.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
 	import type { Attachment } from 'svelte/attachments';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { papers, topics } from '#lib/content.js';
 	import Header from '#lib/b3-cinematic/Header.svelte';
 	import Hero from '#lib/b3-cinematic/Hero.svelte';
@@ -76,10 +75,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · B3 — instruments over footage</title>
+	<title>betlab · Building Energy Technology lab</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — direction study B3."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href="media/city-start.webp" />
@@ -110,7 +109,7 @@
 			{#snippet panel(f)}
 				<Readout
 					id="net"
-					title="Network balance · illustrative"
+					title="Network balance"
 					d={seg(f.p, 0.66, 0.9)}
 					series={[
 						{ kind: 'faint', points: demand, lower: renew },
@@ -144,7 +143,7 @@
 			{#snippet panel(f)}
 				<Readout
 					id="fc"
-					title="Distribution at peak · illustrative"
+					title="Distribution at peak"
 					d={seg(f.p, 0.66, 0.9)}
 					series={[
 						{ kind: 'faint', points: densityMid, lower: densityBase },
@@ -176,7 +175,7 @@
 			{#snippet panel(f)}
 				<Readout
 					id="ml"
-					title="B-05 · load forecast · illustrative"
+					title="B-05 · load forecast"
 					d={seg(f.p, 0.68, 0.92)}
 					marker={0.36}
 					series={[
@@ -211,7 +210,7 @@
 			{#snippet panel(f)}
 				<Readout
 					id="ex"
-					title="Energy vs. exergy · illustrative"
+					title="Energy vs. exergy"
 					d={seg(f.p, 0.66, 0.9)}
 					series={[
 						{ kind: 'accent', points: exergy, lower: exergy.map(([x]) => [x, 0] as const) },
@@ -234,8 +233,6 @@
 		<Join />
 	</main>
 	<IndexFooter />
-
-	<SpikeBadge label="B3" note="임시 스톡 영상 · 주석 수치는 설명용 가짜" />
 </div>
 
 <style>

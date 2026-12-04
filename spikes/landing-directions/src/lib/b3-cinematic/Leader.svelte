@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A label pinned to an object in the footage (Anduril HUD borrow): a ringed dot on the object,
-	// a thin elbow leader, a typed name and value, and an `illustrative` note. Everything is driven
+	// a thin elbow leader, a typed name and value. Everything is driven
 	// by one reveal number `t` (0..1) so scroll or video time can play it forward and back.
 	import { clamp01, typed } from './motion.js';
 
@@ -13,8 +13,7 @@
 		name,
 		value = '',
 		t,
-		tone = 'light',
-		note = true
+		tone = 'light'
 	}: {
 		/** Anchor in fractions of the footage frame. */
 		x: number;
@@ -26,7 +25,6 @@
 		value?: string;
 		t: number;
 		tone?: 'light' | 'dark';
-		note?: boolean;
 	} = $props();
 
 	const v = $derived(clamp01(t / 0.22));
@@ -55,7 +53,6 @@
 				>{typed(value, valueT)}{#if typing && nameT >= 1}<i class="caret"></i>{/if}</span
 			>
 		{/if}
-		{#if note}<em style:opacity={clamp01((t - 0.9) / 0.1) * 0.72}>illustrative</em>{/if}
 	</span>
 </div>
 
@@ -169,11 +166,6 @@
 	}
 	.value {
 		font-size: 13px;
-	}
-	em {
-		font-style: normal;
-		font-size: 9.5px;
-		letter-spacing: 0.08em;
 	}
 	.caret {
 		display: inline-block;

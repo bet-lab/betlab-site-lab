@@ -128,9 +128,6 @@
 					<i class:major={i % 10 === 0} class:on={i / 40 <= draw + 0.001}></i>
 				{/each}
 			</span>
-			<a class="credit" href={clip.credit.page} target="_blank" rel="noopener noreferrer" tabindex="-1"
-				>Temporary stock · {clip.credit.author} · annotations illustrative</a
-			>
 		</div>
 	</div>
 </section>
@@ -303,16 +300,6 @@
 	.ticks i.on {
 		background: #fff;
 	}
-	.credit {
-		font: 400 10.5px/1.3 var(--b-mono);
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.78);
-		text-decoration: none;
-	}
-	.credit:hover {
-		color: #fff;
-	}
 	.sr-only {
 		position: absolute;
 		width: 1px;
@@ -380,10 +367,6 @@
 		}
 		.ticks {
 			gap: 3px;
-		}
-		.credit {
-			font-size: 9px;
-			text-align: right;
 		}
 	}
 

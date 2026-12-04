@@ -129,3 +129,27 @@ reduced motion: 고정 없음(구역 높이 auto), 영상 대신 대표 프레�
 - http://127.0.0.1:18393/b3-cinematic/ (`pnpm dev --host 127.0.0.1 --port 18393 --strictPort`)
 - 캡처: `~/scratch/betlab-site-design-2026-12-03/captures-exact/b3-cinematic/`(정확한 위치, 두 크기),
   `~/scratch/betlab-site-design-2026-12-03/captures/b3-cinematic/`(reduced, 스크롤 녹화 `b3-cinematic.webm`, 휴대폰 메뉴)
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+| 어디 | 전 | 후 |
+| --- | --- | --- |
+| 페이지 구석 | 시안 배지(`SpikeBadge` "B3" + 임시·가짜 안내) | 없음(불러오는 줄도 지움) |
+| `<title>` | `betlab · B3 — instruments over footage` | `betlab · Building Energy Technology lab` |
+| 설명 메타 | "… — direction study B3." | 연구실 소개 문장만 |
+| 첫 장면 우하단 | 크레딧 "Temporary stock footage · 작가, 라이선스 ↗" + "Annotations illustrative" | 줄 전체 없음(딸린 스타일·휴대폰 규칙·등장 애니메이션도 지움) |
+| 첫 장면 스크린리더용 설명 | "Background film (temporary stock footage) … illustrative forecast values" | "Background film … forecast values" |
+| 장면 눈금자 우측 | 크레딧 "Temporary stock · 작가 · annotations illustrative" | 없음(눈금만 남음) |
+| 판독 패널 넷 | 제목 끝 "· illustrative" | 제목만 |
+| 지시선 라벨 | 끝에 작은 "illustrative" | 없음(`note` 속성도 지움) |
+| 맺는 장면 우하단 | 크레딧 "Temporary stock footage · 작가, 라이선스 ↗" | 없음 |
+| 프로젝트 줄 | 안내문 "Project pages are being prepared.", 칸 셋("Placeholder", "P-01–03 · Project title to come", 스톡 영상 포스터를 깐 틀) | 프로젝트 줄 전체를 화면에서 뺌. "Projects" 머리와 첫 문장도 함께 빠져 소프트웨어 줄이 이 절의 머리가 된다. `#projects` 링크는 이 절의 위로 간다 |
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 첫 장면·장면 넷·맺는 장면의 영상(`media/*`)은 전부 스톡 영상이다(출처·라이선스는 `media-manifest.json`·`static/b3-cinematic/MEDIA.md`). 연구실 자체 촬영물로 바꾼다. 영상 작가 크레딧 줄은 이 시안에서 뺐다 — 라이선스가 요구하는 표기가 있으면 실제 영상으로 바꿀 때 최종판의 형식으로 둔다.
+- 지어낸 값: 영상 위 판독값과 패널 곡선(네트워크 수급·피크 분포·부하 예측·에너지 대 엑서지, 라벨 값)은 모두 설명용 수치다.
+- 빠진 것: 프로젝트 칸(공개할 프로젝트 자료가 생기면 소프트웨어 줄 위에 다시 둔다).
+- 맺는 장면 버튼 옆 "· details to come"은 끝 장면을 다시 지을 때 정한다(이번 정리의 범위 밖).

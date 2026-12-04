@@ -27,7 +27,6 @@
 				rise={48}
 				name="Field rig · borehole"
 				value="Measured, then modelled"
-				note={false}
 				t={t.current}
 			/>
 		</Clip>
@@ -41,9 +40,6 @@
 			</p>
 			<a class="button" href="#join">How to join <span class="soon">· details to come</span></a>
 		</div>
-		<a class="credit" href={clip.credit.page} target="_blank" rel="noopener noreferrer"
-			>Temporary stock footage · {clip.credit.author}, {clip.credit.license} ↗</a
-		>
 	</div>
 </section>
 
@@ -123,20 +119,9 @@
 		background: #fff;
 		color: var(--b-night);
 	}
-	.button:focus-visible,
-	.credit:focus-visible {
+	.button:focus-visible {
 		outline: 2px solid #fff;
 		outline-offset: 3px;
-	}
-	.credit {
-		position: absolute;
-		right: 40px;
-		bottom: 36px;
-		font: 400 10.5px/1.3 var(--b-mono);
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.8);
-		text-decoration: none;
 	}
 	@media (max-width: 700px) {
 		.card {
@@ -153,12 +138,6 @@
 		}
 		.line {
 			font-size: 14.5px;
-		}
-		.credit {
-			left: 18px;
-			right: 18px;
-			bottom: 20px;
-			font-size: 9px;
 		}
 	}
 </style>
