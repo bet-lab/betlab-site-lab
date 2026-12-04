@@ -1,0 +1,533 @@
+<script lang="ts">
+	// The pinned stage of A4: one district, five states of light. The picture is a full-bleed plate
+	// (a plain <img> first, a canvas over it once it can draw), and a second transparent canvas on
+	// top carries the code's light: lines being drawn and points running along them. Copy and the
+	// two doors sit straight on the dark. Scroll drives a smoothed playhead; nothing traps the scroll.
+	import type { Attachment } from 'svelte/attachments';
+	import { lab } from '#lib/content.js';
+	import { scenes, doors, media, stageAlt, type Variant } from './scenes.js';
+	import { Plate } from './plate.js';
+	import { Light } from './light.js';
+	import {
+		copyOpacity,
+		doorProgress,
+		DOORS_AT,
+		easeInOut,
+		INTRO_SECONDS,
+		LENGTH,
+		playhead,
+		sweep
+	} from './timeline.js';
+
+	let doorsOn = $state(false);
+
+	const stage: Attachment<HTMLElement> = (track) => {
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+		// The moving stage is set up once, here. The styles follow the preference by themselves, so a
+		// change while the page is open would show a stage that was never started (or keep one
+		// running unseen): load the page again and let it start in the right mode.
+		const reload = () => location.reload();
+		reduce.addEventListener('change', reload);
+		const forget = () => reduce.removeEventListener('change', reload);
+		// Reduced motion gets the still list instead (StillList.svelte); this stage stays hidden.
+		if (reduce.matches) return forget;
+
+		const pin = track.querySelector<HTMLElement>('.pin');
+		const base = track.querySelector<HTMLImageElement>('img.base');
+		const plateCanvas = track.querySelector<HTMLCanvasElement>('canvas.plate-canvas');
+		const lightCanvas = track.querySelector<HTMLCanvasElement>('canvas.light');
+		const copies = [...track.querySelectorAll<HTMLElement>('.copy')];
+		const scrim = track.querySelector<HTMLElement>('.scrim');
+		if (!pin || !base || !plateCanvas || !lightCanvas) return forget;
+
+		const portrait = matchMedia('(max-aspect-ratio: 21/20)');
+		const variant = (): Variant => (portrait.matches ? 'm' : 'd');
+		let plate = new Plate(plateCanvas, variant());
+		let light = new Light(lightCanvas, variant());
+
+		let top = 0;
+		let vh = 1;
+		let raf = 0;
+		let inView = true;
+		let sm = -1;
+		let last = 0;
+		// The opening transition plays by itself: it waits for the first still and (desktop) the
+		// clip's frames, at most a couple of seconds, then the district switches on.
+		let intro = 0;
+		let introFrom = -1;
+		let lastDoors = false;
+		let shownScene = -1;
+		const born = performance.now();
+
+		const anchorImage = () => {
+			// keep the first <img> exactly where the canvas will paint, so nothing jumps
+			const r = plate.rect;
+			const W = plateCanvas.width;
+			const H = plateCanvas.height;
+			const ox = Math.abs(W - r.w) > 1 ? r.x / (W - r.w) : 0.5;
+			const oy = Math.abs(H - r.h) > 1 ? r.y / (H - r.h) : 0.5;
+			base.style.objectPosition = `${(ox * 100).toFixed(2)}% ${(oy * 100).toFixed(2)}%`;
+		};
+		const measure = () => {
+			top = track.getBoundingClientRect().top + scrollY;
+			vh = pin.clientHeight || innerHeight;
+			plate.resize();
+			light.resize(plate.rect);
+			anchorImage();
+		};
+
+		const frame = (now: number) => {
+			raf = 0;
+			const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+			last = now;
+			// Critically damped follow of the scroll: wheel steps and touch flicks become one sweep.
+			const raw = (scrollY - top) / vh;
+			// opened (or reloaded) further down the page: the district is already lit
+			if (sm < -0.5 && raw > 0.3) intro = 1;
+			sm = sm < -0.5 ? raw : sm + (raw - sm) * (1 - Math.exp(-dt / 0.1));
+			if (Math.abs(raw - sm) < 0.0004) sm = raw;
+			const s = sm;
+			const time = (now - born) / 1000;
+
+			if (intro < 1) {
+				if (introFrom < 0 && plate.firstStill && time > 1 && (plate.ready(0) > 0.98 || time > 2.2))
+					introFrom = time;
+				// a reader who scrolls on before it ends gets the rest of it quickly
+				if (introFrom >= 0) intro = Math.min(1, intro + (dt / INTRO_SECONDS) * (playhead(s) > 1 ? 4 : 1));
+			}
+			const sp = playhead(s);
+			const p = intro < 1 ? easeInOut(intro) : sp;
+
+			if (plate.ok) {
+				plate.draw(p);
+				if (plate.painted) light.frame(p, time, dt, sweep(s));
+			} else {
+				// no 2D canvas: show the still of the nearest state in the plain image
+				const near = Math.round(p);
+				if (near !== shownScene) {
+					shownScene = near;
+					const source = track.querySelector<HTMLSourceElement>('picture source');
+					if (source) source.srcset = media.still('m', near);
+					base.src = media.still('d', near);
+				}
+			}
+
+			// where the last line shares the sky with the fading fan (phone plate, squarer windows), it
+			// waits for the fan to be gone
+			const late = plate.variant === 'm' || innerWidth / innerHeight < 1.5;
+			for (let i = 0; i < copies.length; i++) {
+				const o = copyOpacity(i, s, late);
+				const el = copies[i];
+				el.style.opacity = o.toFixed(3);
+				el.style.transform = `translate3d(0, ${((1 - o) * 10).toFixed(2)}px, 0)`;
+				el.style.visibility = o < 0.002 ? 'hidden' : 'visible';
+			}
+			if (scrim) scrim.style.opacity = plate.variant === 'm' ? copyOpacity(3, s).toFixed(3) : '0';
+			track.style.setProperty('--d', doorProgress(s).toFixed(4));
+			const d = s > DOORS_AT;
+			if (d !== lastDoors) doorsOn = lastDoors = d;
+
+			if (inView && !document.hidden) raf = requestAnimationFrame(frame);
+		};
+		const run = () => {
+			if (!raf && inView && !document.hidden) {
+				last = performance.now();
+				raf = requestAnimationFrame(frame);
+			}
+		};
+
+		const io = new IntersectionObserver(
+			([e]) => {
+				inView = e.isIntersecting;
+				run();
+			},
+			{ rootMargin: '10% 0px' }
+		);
+		io.observe(track);
+
+		const onVariant = () => {
+			plate.destroy();
+			light.destroy();
+			plate = new Plate(plateCanvas, variant());
+			light = new Light(lightCanvas, variant());
+			shownScene = -1;
+			measure();
+		};
+		const ro = new ResizeObserver(measure);
+		ro.observe(pin);
+		addEventListener('resize', measure);
+		document.addEventListener('visibilitychange', run);
+		portrait.addEventListener('change', onVariant);
+
+		measure();
+		run();
+
+		return () => {
+			forget();
+			cancelAnimationFrame(raf);
+			io.disconnect();
+			ro.disconnect();
+			removeEventListener('resize', measure);
+			document.removeEventListener('visibilitychange', run);
+			portrait.removeEventListener('change', onVariant);
+			plate.destroy();
+			light.destroy();
+		};
+	};
+</script>
+
+<section
+	class="track"
+	style:--len={LENGTH}
+	aria-label="A district drawn in light"
+	{@attach stage}
+>
+	<div class="pin">
+		<div class="plate">
+			<picture>
+				<source media="(max-aspect-ratio: 21/20)" srcset={media.still('m', 0)} />
+				<img
+					class="base"
+					src={media.still('d', 0)}
+					alt={stageAlt}
+					width="2688"
+					height="1520"
+					fetchpriority="high"
+					decoding="async"
+				/>
+			</picture>
+			<canvas class="plate-canvas" aria-hidden="true"></canvas>
+			<canvas class="light" aria-hidden="true"></canvas>
+		</div>
+		<div class="scrim" aria-hidden="true"></div>
+
+		<div class="copy-set">
+			{#each scenes as s, i (s.id)}
+				<div class="copy s{i}">
+					{#if i === 0}
+						<h1 class="line lead">{s.line}</h1>
+						<p class="who">{lab.fullName}, {lab.university}</p>
+					{:else}
+						<p class="line">{s.line}</p>
+					{/if}
+					{#if i === scenes.length - 1}
+						<nav class="doors" class:on={doorsOn} aria-label="Where to go next" inert={!doorsOn}>
+							{#each doors as d, k (d.id)}
+								<a class="door" href="#top" style:--k={k}>
+									<span class="door-name">{d.name}</span>
+									<span class="door-note">{d.note}</span>
+									<span class="rule" aria-hidden="true"></span>
+								</a>
+							{/each}
+						</nav>
+					{/if}
+				</div>
+			{/each}
+		</div>
+
+		<p class="credit">Generated image</p>
+	</div>
+</section>
+
+<style>
+	.track {
+		position: relative;
+		height: calc((var(--len) + 1) * 100vh);
+		height: calc((var(--len) + 1) * 100svh);
+		--d: 0;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.track {
+			display: none;
+		}
+	}
+	.pin {
+		position: sticky;
+		top: 0;
+		height: 100vh;
+		height: 100svh;
+		overflow: hidden;
+		background: var(--bg);
+		isolation: isolate;
+	}
+	.plate {
+		position: absolute;
+		inset: 0;
+	}
+	.plate img,
+	.plate canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		display: block;
+	}
+	.plate img {
+		object-fit: cover;
+		object-position: 80% 50%;
+	}
+	@media (max-aspect-ratio: 21/20) {
+		.plate img {
+			object-position: 50% 58%;
+		}
+	}
+	.scrim {
+		position: absolute;
+		inset: 52% 0 0;
+		background: linear-gradient(to bottom, rgba(4, 16, 31, 0), rgba(4, 16, 31, 0.78) 48%, rgba(4, 16, 31, 0.9));
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	/* ---- copy: one line per state, placed at the height of the light that state brings */
+	.copy-set {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.copy {
+		position: absolute;
+		left: var(--gutter);
+		top: var(--top);
+		width: var(--col);
+		opacity: 0;
+		will-change: opacity, transform;
+	}
+	.copy.s0 {
+		opacity: 1;
+	}
+	.copy.s0 {
+		--top: 33%;
+	}
+	.copy.s1 {
+		--top: 60%;
+	}
+	.copy.s2 {
+		--top: 45%;
+	}
+	.copy.s3 {
+		--top: 33%;
+	}
+	.copy.s4 {
+		--top: 32%;
+	}
+	.copy-set {
+		--col: min(29vw, 440px);
+	}
+	.line {
+		margin: 0;
+		font-family: var(--display);
+		font-stretch: 118%;
+		font-weight: 280;
+		font-size: clamp(22px, 1.9vw, 30px);
+		line-height: 1.24;
+		letter-spacing: -0.012em;
+		color: var(--text);
+		text-wrap: balance;
+	}
+	.line.lead {
+		font-size: clamp(30px, 3.05vw, 48px);
+		line-height: 1.1;
+		letter-spacing: -0.02em;
+	}
+	.who {
+		margin: 22px 0 0;
+		font-size: 14px;
+		line-height: 1.5;
+		color: var(--text-3);
+	}
+	.lead {
+		animation: rise 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both;
+	}
+	.who {
+		animation: rise 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.45s both;
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(10px);
+		}
+	}
+
+	/* ---- the two doors: plain rows, a hairline of light drawn under each as they arrive */
+	.doors {
+		display: grid;
+		gap: 0;
+		margin-top: 36px;
+		pointer-events: auto;
+	}
+	.door {
+		position: relative;
+		display: grid;
+		gap: 4px;
+		padding: 16px 0 18px;
+		color: var(--text);
+		text-decoration: none;
+		opacity: calc(min(1, max(0, var(--d) * 2.2 - var(--k) * 0.5)));
+		transform: translateY(calc((1 - min(1, max(0, var(--d) * 2.2 - var(--k) * 0.5))) * 8px));
+	}
+	.door-name {
+		font-family: var(--display);
+		font-stretch: 112%;
+		font-size: 20px;
+		font-weight: 400;
+		line-height: 1.2;
+	}
+	.door-note {
+		font-size: 14px;
+		line-height: 1.45;
+		color: var(--text-3);
+	}
+	.rule {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 1px;
+		background: rgba(166, 205, 225, 0.3);
+		transform-origin: left;
+		transform: scaleX(calc(min(1, max(0, var(--d) * 1.8 - var(--k) * 0.35))));
+	}
+	.rule::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: var(--amber);
+		transform-origin: left;
+		transform: scaleX(0);
+		transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.door:hover .rule::after,
+	.door:focus-visible .rule::after {
+		transform: scaleX(1);
+	}
+	.door:focus-visible {
+		outline: 1px solid var(--amber);
+		outline-offset: 6px;
+	}
+
+	.credit {
+		position: absolute;
+		right: var(--gutter);
+		bottom: 18px;
+		margin: 0;
+		font-size: 11px;
+		color: var(--text-3);
+		pointer-events: none;
+	}
+
+	/* squarer desktop windows: the district fills the width, so the copy goes above it */
+	@media (max-aspect-ratio: 3/2) and (min-aspect-ratio: 21/20) {
+		.copy-set {
+			--col: min(42vw, 480px);
+		}
+		.copy.s0 {
+			--top: 15%;
+		}
+		.copy.s1,
+		.copy.s2 {
+			--top: 18%;
+		}
+		.copy.s3 {
+			/* between the fan's lowest strands and the roofs, left of the first tall block */
+			--top: 29%;
+			--col: min(24vw, 280px);
+		}
+		.copy.s4 {
+			--top: 15%;
+		}
+	}
+
+	/* the phone plate: copy in the dark sky above the district; while the fan fills that sky,
+	   its line goes below, over a darkened floor */
+	@media (max-aspect-ratio: 21/20) {
+		.copy-set {
+			--col: calc(100vw - 2 * var(--gutter));
+		}
+		.copy.s0,
+		.copy.s1,
+		.copy.s2,
+		.copy.s4 {
+			--top: 13.5%;
+		}
+		.copy.s3 {
+			--top: auto;
+			bottom: 9%;
+		}
+		.line {
+			font-size: clamp(20px, 5.6vw, 28px);
+		}
+		.line.lead {
+			font-size: clamp(27px, 7.6vw, 40px);
+		}
+		.who {
+			margin-top: 14px;
+			font-size: 13px;
+		}
+		.doors {
+			margin-top: 18px;
+		}
+		.door {
+			padding: 12px 0 13px;
+		}
+		.door-name {
+			font-size: 18px;
+		}
+		.door-note {
+			font-size: 13px;
+		}
+		.credit {
+			bottom: 12px;
+		}
+	}
+	/* a wide window with the portrait plate: the doors side by side keep the block short */
+	@media (max-aspect-ratio: 21/20) and (min-width: 640px) {
+		.doors {
+			grid-template-columns: 1fr 1fr;
+			gap: 0 32px;
+			max-width: 720px;
+		}
+	}
+
+	/* a phone held sideways: little height, so smaller type and tighter places */
+	@media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+		.copy-set {
+			--col: min(30vw, 300px);
+		}
+		.copy.s0 {
+			--top: 22%;
+		}
+		.copy.s1 {
+			--top: 56%;
+		}
+		.copy.s2 {
+			--top: 40%;
+		}
+		.copy.s3,
+		.copy.s4 {
+			--top: 28%;
+		}
+		.line {
+			font-size: 17px;
+		}
+		.line.lead {
+			font-size: 23px;
+		}
+		.who {
+			margin-top: 10px;
+			font-size: 12px;
+		}
+		.doors {
+			margin-top: 10px;
+		}
+		.door {
+			padding: 7px 0 8px;
+		}
+		.door-name {
+			font-size: 15px;
+		}
+		.door-note {
+			display: none;
+		}
+	}
+</style>
