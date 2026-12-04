@@ -358,7 +358,7 @@
 					<a class="card" href="https://bet-lab.github.io/{s}/">
 						<span class="ck">Open source</span>
 						<span class="cname">{s}</span>
-						<span class="clink">Documentation <span aria-hidden="true">→</span></span>
+						<span class="clink">Documentation</span>
 					</a>
 				{/each}
 			</div>
@@ -387,7 +387,7 @@
 		<section id="join" class="sect f1-join" data-scene="join" aria-labelledby="f1-join-h">
 			<p class="kicker"><span class="idx">08</span> Join</p>
 			<h2 id="f1-join-h" class="sr">Join betlab</h2>
-			<a class="cta" href="#join">Work with betlab <span aria-hidden="true">→</span></a>
+			<a class="cta" href="#join">Work with betlab</a>
 			<p class="join-line">
 				Students and researchers interested in building energy, forecasting and control: start here.
 			</p>
@@ -686,9 +686,20 @@
 		overflow-wrap: anywhere;
 	}
 	.clink {
+		align-self: flex-start;
 		margin-top: auto;
 		font-size: 13px;
 		color: var(--text2);
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+		text-decoration-color: var(--rule-strong);
+		transition: color 0.25s ease, text-decoration-color 0.25s ease;
+	}
+	.card:hover .clink,
+	.card:focus-visible .clink {
+		color: var(--silver);
+		text-decoration-color: var(--ember);
 	}
 
 	/* ---------- papers ---------- */
@@ -752,10 +763,15 @@
 		line-height: 1.1;
 		letter-spacing: -0.02em;
 		color: #e4e6e8;
-		text-decoration: none;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.16em;
+		text-decoration-color: var(--rule-strong);
+		transition: color 0.25s ease, text-decoration-color 0.25s ease;
 	}
 	.cta:hover {
 		color: var(--ember);
+		text-decoration-color: var(--ember);
 	}
 	.join-line {
 		margin: 28px 0 0;
