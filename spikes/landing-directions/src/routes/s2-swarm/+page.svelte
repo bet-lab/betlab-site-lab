@@ -5,7 +5,6 @@
 	import '@fontsource-variable/onest';
 	import '@fontsource-variable/red-hat-mono';
 	import { onMount, tick } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import GlassNav from '#lib/s2-swarm/GlassNav.svelte';
 	import VectorLayer from '#lib/s2-swarm/VectorLayer.svelte';
 	import { lab, papers, software, topics, type TopicId } from '#lib/content.js';
@@ -38,7 +37,6 @@
 	};
 	const repoUrl = (r: string) => `https://bet-lab.github.io/${r}/`;
 	const softwareNote = ['heat pump model', 'time-series models', 'energy & exergy', 'reference checks'];
-	const projectSlots = ['Placeholder project 01', 'Placeholder project 02', 'Placeholder project 03'];
 	const topicName: Record<TopicId, string> = {
 		network: 'networks',
 		probabilistic: 'uncertainty',
@@ -124,11 +122,11 @@
 </script>
 
 <svelte:head>
-	<title>betlab · S2 · One scene, one swarm</title>
+	<title>betlab · Building Energy Technology lab</title>
 	<link rel="icon" href="data:," />
 	<meta
 		name="description"
-		content="Spike S2 for the betlab landing page: a city photographed at dusk becomes a swarm of coloured dots that carries through every chapter."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 </svelte:head>
 
@@ -152,7 +150,6 @@
 					</p>
 					<p class="affil">{lab.school}, {lab.university} · {lab.city}</p>
 				</div>
-				<p class="stock">Temporary stock image · K. Trolle, CC BY 4.0, modified</p>
 			</div>
 			<!-- the same statement as a plain block for the static version (no release animation) -->
 			<div class="statement-static">
@@ -182,7 +179,6 @@
 						<p class="lead">{topicCopy[t.id].lead}</p>
 						<p class="note"><span class="paren">/</span> {topicCopy[t.id].note}</p>
 					</div>
-					<p class="tag">illustrative · not lab data</p>
 				</div>
 			</section>
 		{/each}
@@ -193,18 +189,10 @@
 				<canvas bind:this={stills[4]} class="still" aria-hidden="true"></canvas>
 				<VectorLayer vec={vecs[4]} w={vw} h={vh} />
 				<div class="copy">
-					<p class="eyebrow">(05) Projects · Software</p>
-					<h2 id="s2-work">Open tools, and the projects they come from.</h2>
+					<p class="eyebrow">(05) Software</p>
+					<h2 id="s2-work">Open tools.</h2>
 					<p class="lead">The same methods, packaged so others can run them.</p>
 				</div>
-				<ul class="projects" aria-label="Projects">
-					{#each projectSlots as p, i (p)}
-						<li bind:this={projEls[i]}>
-							<span class="p-name">{p}</span>
-							<span class="p-tag">placeholder</span>
-						</li>
-					{/each}
-				</ul>
 				<ul class="cards" id="software" aria-label="Software">
 					{#each software as s, i (s)}
 						<li class="card" bind:this={cardEls[i]}>
@@ -255,7 +243,6 @@
 			<div class="frame" bind:this={joinFrame}>
 				<div class="photo-frame" bind:this={joinPhoto}>
 					<canvas bind:this={joinStill} class="still" aria-hidden="true"></canvas>
-					<p class="stock in-frame">Temporary stock image · K. Trolle, CC BY 4.0, modified</p>
 				</div>
 				<div class="copy">
 					<p class="eyebrow">(07) Join</p>
@@ -265,7 +252,6 @@
 						equal measure.
 					</p>
 					<a class="action" href="#join">Join betlab</a>
-					<p class="note"><span class="paren">/</span> contact details · placeholder</p>
 				</div>
 			</div>
 		</section>
@@ -292,9 +278,9 @@
 			<div>
 				<p class="g">Lab</p>
 				<ul>
-					<li id="people"><a href="#people">People</a> <span class="ph">placeholder</span></li>
-					<li id="news"><a href="#news">News</a> <span class="ph">placeholder</span></li>
-					<li id="blog"><a href="#blog">Blog</a> <span class="ph">placeholder</span></li>
+					<li id="people"><a href="#people">People</a></li>
+					<li id="news"><a href="#news">News</a></li>
+					<li id="blog"><a href="#blog">Blog</a></li>
 				</ul>
 			</div>
 			<div>
@@ -306,13 +292,11 @@
 		</div>
 		<div class="strip">
 			<span class="wm">{lab.name}</span>
-			<span class="credit">Photo: K. Trolle, CC BY 4.0, modified · temporary stock · figures illustrative</span>
 			<span id="en" class="anchor"></span><span id="ko" class="anchor"></span>
 		</div>
 	</footer>
 </div>
 
-<SpikeBadge label="S2" />
 
 <style>
 	.s2 {
@@ -389,9 +373,6 @@
 	.line,
 	.hint,
 	.statement,
-	.stock,
-	.tag,
-	.projects,
 	.papers-head,
 	.list,
 	.foot {
@@ -425,15 +406,6 @@
 	.note {
 		margin: 18px 0 0;
 		font: 400 12px/1.4 var(--mono);
-		color: var(--ink-2);
-	}
-	.tag {
-		position: absolute;
-		right: 20px;
-		bottom: 16px;
-		margin: 0;
-		font: 400 10.5px/1 var(--mono);
-		letter-spacing: 0.02em;
 		color: var(--ink-2);
 	}
 
@@ -504,15 +476,6 @@
 		font: 400 12px/1.4 var(--mono);
 		color: var(--ink-2);
 	}
-	.stock {
-		position: absolute;
-		right: 14px;
-		bottom: 12px;
-		margin: 0;
-		font: 400 10.5px/1.2 var(--mono);
-		color: rgba(243, 239, 230, 0.8);
-		opacity: calc(1 - var(--rel, 0) * 3);
-	}
 
 	/* ---------- research chapters ---------- */
 	.topic {
@@ -554,35 +517,6 @@
 		left: var(--gut);
 		top: 118px;
 		width: min(400px, 32vw);
-	}
-	.projects {
-		position: absolute;
-		left: var(--gut);
-		top: 52%;
-		width: min(400px, 32vw);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		display: grid;
-		gap: 14px;
-		opacity: var(--in, 1);
-	}
-	.projects li {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		height: 58px;
-		padding: 0 20px;
-		border-radius: 16px;
-	}
-	.p-name {
-		font: 400 15px/1 var(--display);
-		color: var(--ink-2);
-	}
-	.p-tag {
-		font: 400 10.5px/1 var(--mono);
-		color: var(--ink-2);
-		letter-spacing: 0.04em;
 	}
 	.cards {
 		position: absolute;
@@ -734,12 +668,6 @@
 	.photo-frame .still {
 		border-radius: 32px;
 	}
-	.photo-frame .stock {
-		z-index: 3;
-		right: 16px;
-		bottom: 14px;
-		opacity: 1;
-	}
 	.join .copy {
 		right: var(--gut);
 		top: 50%;
@@ -811,11 +739,6 @@
 		text-decoration: underline;
 		text-underline-offset: 4px;
 	}
-	.ph {
-		font: 400 10.5px/1 var(--mono);
-		color: var(--ink-2);
-		margin-left: 6px;
-	}
 	.addr {
 		margin: 0;
 		font: 400 15px/1.5 var(--display);
@@ -831,12 +754,6 @@
 	.wm {
 		font: 500 22px/1 var(--display);
 		letter-spacing: -0.04em;
-	}
-	.credit {
-		margin-left: auto;
-		font: 400 10.5px/1.3 var(--mono);
-		color: var(--ink-2);
-		text-align: right;
 	}
 	.anchor {
 		width: 0;
@@ -875,8 +792,7 @@
 	.static .opening .statement {
 		display: none;
 	}
-	.static .copy,
-	.static .projects {
+	.static .copy {
 		opacity: 1;
 		transform: none;
 	}
@@ -897,11 +813,6 @@
 		.hint {
 			bottom: 50px;
 			font-size: 11.5px;
-		}
-		.stock {
-			font-size: 9.5px;
-			max-width: 60%;
-			text-align: right;
 		}
 		.statement {
 			top: 13%;
@@ -962,21 +873,6 @@
 			font-size: 9.5px;
 			overflow-wrap: anywhere;
 		}
-		.projects {
-			left: var(--gut);
-			right: var(--gut);
-			top: auto;
-			bottom: 52px;
-			width: auto;
-			gap: 8px;
-		}
-		.projects li {
-			height: 44px;
-			padding: 0 16px;
-		}
-		.p-name {
-			font-size: 14px;
-		}
 		.papers {
 			grid-template-columns: 1fr;
 			gap: 32px;
@@ -1025,13 +921,6 @@
 		}
 		.dir {
 			grid-template-columns: 1fr 1fr;
-		}
-		.credit {
-			display: none;
-		}
-		.tag {
-			right: 12px;
-			bottom: 40px;
 		}
 	}
 
