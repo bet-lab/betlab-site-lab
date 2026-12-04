@@ -86,7 +86,7 @@
 			{lab.school}<br />{lab.university}<br />{lab.city}
 		</address>
 		<p class="fine mono">
-			<span>© 2026 betlab</span><span>Design study O1 · generated images</span>
+			<span>© 2026 <span class="name">betlab</span></span><span>Design study O1 · generated images</span>
 		</p>
 	</footer>
 </section>
@@ -334,6 +334,10 @@
 		font-style: normal;
 		justify-self: end;
 		text-align: right;
+	}
+	/* The lab's name is always written in lower case, also inside an upper-case label. */
+	.fine .name {
+		text-transform: none;
 	}
 	.fine {
 		grid-column: 1 / -1;
