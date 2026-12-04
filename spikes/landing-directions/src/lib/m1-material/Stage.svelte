@@ -21,12 +21,18 @@
 
 	const stage: Attachment<HTMLElement> = (track) => {
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+		// The moving stage is set up once, here. The styles follow the preference by themselves, so a
+		// change while the page is open would show a stage that was never started (or keep one
+		// running unseen): load the page again and let it start in the right mode.
+		const reload = () => location.reload();
+		reduce.addEventListener('change', reload);
+		const forget = () => reduce.removeEventListener('change', reload);
 		// Reduced motion gets the still list instead (StillList.svelte); this stage stays hidden.
-		if (reduce.matches) return;
+		if (reduce.matches) return forget;
 		const pin = track.querySelector<HTMLElement>('.pin');
 		const plate = track.querySelector<HTMLElement>('.plate');
 		const canvas = track.querySelector<HTMLCanvasElement>('canvas');
-		if (!pin || !plate || !canvas) return;
+		if (!pin || !plate || !canvas) return forget;
 
 		const portrait = matchMedia('(max-aspect-ratio: 62/100)');
 		const variant = (): Variant => (portrait.matches ? 'm' : 'd');
@@ -132,6 +138,7 @@
 		run();
 
 		return () => {
+			forget();
 			cancelAnimationFrame(raf);
 			io.disconnect();
 			ro.disconnect();
@@ -214,6 +221,7 @@
 							type="button"
 							class:cur={current === i}
 							aria-current={current === i ? 'step' : undefined}
+							aria-label="{s.n} {s.label}"
 							onclick={() => jump(i)}
 						>
 							<span class="rail-name">{s.label}</span>

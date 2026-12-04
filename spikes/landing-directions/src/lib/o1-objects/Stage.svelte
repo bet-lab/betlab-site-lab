@@ -33,12 +33,18 @@
 
 	const room: Attachment<HTMLElement> = (root) => {
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-		if (reduce.matches) return;
+		// The moving room is set up once, here. The styles follow the preference by themselves, so a
+		// change while the page is open would show a room that was never started (or keep one running
+		// unseen): load the page again and let it start in the right mode.
+		const reload = () => location.reload();
+		reduce.addEventListener('change', reload);
+		const forget = () => reduce.removeEventListener('change', reload);
+		if (reduce.matches) return forget;
 		const canvas = root.querySelector('canvas') as HTMLCanvasElement;
 		const stage = createStage(canvas);
 		if (!stage) {
 			onNoWebgl?.();
-			return;
+			return forget;
 		}
 		const track = root.parentElement as HTMLElement;
 		const one = <E extends Element = HTMLElement>(sel: string) => root.querySelector(sel) as unknown as E;
@@ -262,12 +268,15 @@
 		document.addEventListener('visibilitychange', start);
 
 		// Show the canvas once the specimens are on the GPU (or after a short grace period).
+		let gone = false;
 		const show = () => {
-			if (shown) return;
+			if (shown || gone) return;
 			shown = true;
 			live = true;
 		};
-		void stage.sharp.then(() => requestAnimationFrame(show));
+		void stage.sharp.then(() => {
+			if (!gone) requestAnimationFrame(show);
+		});
 		const grace = setTimeout(show, 2500);
 		// `?poster` renders the entrance frame once and hands it out as an image (used to make the
 		// still that sits under the canvas; see notes/o1-objects.md).
@@ -284,6 +293,8 @@
 		start();
 
 		return () => {
+			gone = true;
+			forget();
 			cancelAnimationFrame(raf);
 			clearTimeout(grace);
 			clearTimeout(idle);

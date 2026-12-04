@@ -17,6 +17,17 @@
 			document.documentElement.style.overflow = '';
 		};
 	});
+
+	$effect(() => {
+		// The sheet and its close button exist only below the breakpoint (see the media query in the
+		// styles). Widening past it with the sheet open would leave the page locked with no way out.
+		const wide = matchMedia('(min-width: 1081px)');
+		const onChange = () => {
+			if (wide.matches) close();
+		};
+		wide.addEventListener('change', onChange);
+		return () => wide.removeEventListener('change', onChange);
+	});
 </script>
 
 <svelte:window onkeydown={onKey} />

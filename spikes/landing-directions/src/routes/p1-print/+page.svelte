@@ -10,7 +10,7 @@
 	// clip-path circle on the film.
 	import '@fontsource-variable/archivo';
 	import '@fontsource-variable/spline-sans-mono';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Nav from '#lib/p1-print/Nav.svelte';
 	import { lab, nav } from '#lib/content.js';
@@ -39,6 +39,7 @@
 	let root: HTMLDivElement;
 	let run: HTMLElement;
 	let stage: HTMLDivElement;
+	let sheetsBox: HTMLDivElement;
 	let canvas: HTMLCanvasElement;
 	let hero: HTMLElement;
 	let strip: HTMLDivElement;
@@ -81,7 +82,10 @@
 		const fit = () => press?.resize(canvas.clientWidth || innerWidth, canvas.clientHeight || innerHeight, dpr());
 
 		const measure = () => {
-			L = layout(stage.clientWidth || innerWidth, stage.clientHeight || innerHeight);
+			// The collage is laid out inside .sheets: the whole stage while pinned (inset 0), a block of one
+			// screen in the reduced layout, where the stage itself is as tall as all its content.
+			const box = sheetsBox ?? stage;
+			L = layout(box.clientWidth || innerWidth, box.clientHeight || innerHeight);
 			if (L.mobile !== tall) tall = L.mobile;
 			fit();
 			dirty = true;
@@ -344,6 +348,10 @@
 		const onMq = () => {
 			reduced = mq.matches;
 			dirty = true;
+			// the layout changes with the preference: measure again once the DOM has followed
+			tick().then(() => {
+				if (!disposed) measure();
+			});
 		};
 		// A gesture lifts the browser's autoplay block, so the next frame may try the film again.
 		const onGesture = () => {
@@ -392,7 +400,7 @@
 	<main>
 		<section class="run" bind:this={run} aria-labelledby="p1-title">
 			<div class="stage" bind:this={stage}>
-				<div class="sheets">
+				<div class="sheets" bind:this={sheetsBox}>
 					{#each SHEETS as sh (sh.id)}
 						<div
 							class="sheet sheet-{sh.id}"

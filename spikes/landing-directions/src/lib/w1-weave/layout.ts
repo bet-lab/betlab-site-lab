@@ -56,12 +56,18 @@ export type Geometry = {
 };
 
 export function geometry(vw: number, vh: number): Geometry {
-	const portrait = vw < 900 || vw / vh < 1.02;
+	// The phone layout stacks the print over the loom, which needs height. A phone held sideways
+	// (wide but under 560px tall) therefore takes the side-by-side layout, in its short form below.
+	// Keep in step with the media queries in Stage.svelte and the route's styles.
+	const portrait = (vw < 900 && vh >= 560) || vw / vh < 1.02;
 	if (!portrait) {
 		const margin = clamp(vw * 0.055, 40, 104);
-		const top = 72 + clamp(vh * 0.06, 24, 64);
-		const bottom = clamp(vh * 0.15, 96, 150);
-		const h = Math.max(320, vh - top - bottom);
+		// A short landscape screen (a phone on its side) gets tighter furniture, so the loom and the
+		// caption under it still fit: with the regular minimum of 320 the caption fell below the fold.
+		const short = vh < 560;
+		const top = short ? 64 : 72 + clamp(vh * 0.06, 24, 64);
+		const bottom = short ? 64 : clamp(vh * 0.15, 96, 150);
+		const h = Math.max(short ? 200 : 320, vh - top - bottom);
 		const w = Math.min(Math.round(h * 0.8), vw * 0.38);
 		const loom = { x: vw - margin - w, y: top, w, h };
 		const inset = 22;

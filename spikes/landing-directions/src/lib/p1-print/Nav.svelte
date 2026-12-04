@@ -21,6 +21,20 @@
 	function onKey(e: KeyboardEvent) {
 		if (open && e.key === 'Escape') setOpen(false);
 	}
+
+	// The Menu button exists only below the breakpoint (see the media query in the styles). Widening
+	// past it with the sheet open would leave the page locked with no button to close it.
+	$effect(() => {
+		const wide = matchMedia('(min-width: 960px)');
+		const onChange = () => {
+			if (wide.matches && open) {
+				open = false;
+				document.documentElement.classList.remove('p1-menu-open');
+			}
+		};
+		wide.addEventListener('change', onChange);
+		return () => wide.removeEventListener('change', onChange);
+	});
 </script>
 
 <svelte:window onkeydown={onKey} />

@@ -197,6 +197,8 @@ export function createStage(canvas: HTMLCanvasElement): Stage | null {
 			if (b1) it.mat.uniforms.t1.value = b1;
 			if (b1 || b2) it.have = b1 ? 1 : 2;
 			if (!b1 && b2) it.mat.uniforms.t1.value = b2;
+			// the visitor left while the soft versions were loading: ask for nothing more
+			if (disposed) return;
 			sharpDone.push(
 				load(spriteUrl(it.spec.id, 0), true).then((t0) => {
 					if (!t0) return;

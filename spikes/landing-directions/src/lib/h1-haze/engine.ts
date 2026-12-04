@@ -417,10 +417,14 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 		stop = gl ? live(gl) : still();
 	}
 
-	reduce.addEventListener('change', boot);
+	// Tearing the live stage down forces its WebGL context to be lost, so it cannot be booted again on
+	// the same canvas. A change of the preference while the page is open is rare: load the page again
+	// and let it start in the right mode.
+	const reload = () => location.reload();
+	reduce.addEventListener('change', reload);
 	boot();
 	return () => {
-		reduce.removeEventListener('change', boot);
+		reduce.removeEventListener('change', reload);
 		stop();
 	};
 }

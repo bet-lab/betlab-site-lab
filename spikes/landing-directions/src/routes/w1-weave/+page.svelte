@@ -45,7 +45,7 @@
 		as="image"
 		type="image/avif"
 		href="media/facade-wide.avif"
-		media="(min-width: 900px) and (min-aspect-ratio: 102/100)"
+		media="(min-width: 900px) and (min-aspect-ratio: 102/100), (max-height: 559px) and (min-aspect-ratio: 102/100)"
 	/>
 </svelte:head>
 
@@ -101,7 +101,7 @@
 		font-family: var(--w-sans);
 		-webkit-font-smoothing: antialiased;
 	}
-	@media (max-width: 899px), (max-aspect-ratio: 102/100) {
+	@media (max-width: 899px) and (min-height: 560px), (max-aspect-ratio: 102/100) {
 		.w-root {
 			--w-margin: 16px;
 		}

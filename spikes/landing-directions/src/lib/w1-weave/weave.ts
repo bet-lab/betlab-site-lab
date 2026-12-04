@@ -405,12 +405,22 @@ class FlatWeave implements WeaveRenderer {
 }
 
 export function createWeave(canvas: HTMLCanvasElement): WeaveRenderer {
+	let gl: WebGLRenderingContext | null = null;
 	try {
-		const gl = (canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true }) ||
+		gl = (canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, alpha: true }) ||
 			canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
 		if (gl) return new GLWeave(canvas, gl);
 	} catch {
 		// fall through to the flat cloth
+	}
+	if (gl) {
+		// WebGL was there but its set-up failed (a shader that would not compile, say). A canvas that
+		// has handed out a WebGL context never gives a 2D one, so the flat cloth is drawn on a twin
+		// put in its place.
+		gl.getExtension('WEBGL_lose_context')?.loseContext();
+		const twin = canvas.cloneNode(false) as HTMLCanvasElement;
+		canvas.replaceWith(twin);
+		canvas = twin;
 	}
 	return new FlatWeave(canvas);
 }

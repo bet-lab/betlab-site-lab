@@ -30,7 +30,7 @@
 
 	const facade = photos[0];
 	const tall = facade.tall!;
-	const portraitMedia = '(max-width: 899px), (max-aspect-ratio: 102/100)';
+	const portraitMedia = '(max-width: 899px) and (min-height: 560px), (max-aspect-ratio: 102/100)';
 
 	const run: Attachment<HTMLElement> = (stage) => {
 		const figs: Record<string, HTMLElement> = {};
@@ -327,7 +327,9 @@
 
 	<p class="loom-tag">Illustrative · synthetic series</p>
 
-	<nav class="doors" id={doorsId} aria-label="Next" onfocusin={revealDoors}>
+	<!-- In the reduced layout every still renders this nav, but only the last one shows it: the
+	     hidden copies must not take focus or be announced. -->
+	<nav class="doors" id={doorsId} aria-label="Next" inert={still !== undefined && !doorsId} onfocusin={revealDoors}>
 		{#each copy.doors as d (d.id)}
 			<a class="door" href="#top">
 				<span class="n">{d.n}</span>
@@ -569,7 +571,7 @@
 		opacity: 1;
 	}
 
-	@media (max-width: 899px), (max-aspect-ratio: 102/100) {
+	@media (max-width: 899px) and (min-height: 560px), (max-aspect-ratio: 102/100) {
 		.stage {
 			--w-margin: 16px;
 			--w-margin-b: 20px;
