@@ -71,7 +71,10 @@ export class BoardStore {
 		if (document.visibilityState === 'visible') void this.refresh();
 	};
 	#onStorage = (e: StorageEvent) => {
-		if (e.key === LOCAL_KEY) this.base = this.#readLocal();
+		if (e.key !== LOCAL_KEY) return;
+		// what cannot be read does not blank the board: the last state read stays up
+		const stored = this.#stored();
+		if (stored !== undefined) this.base = stored ?? emptyState();
 	};
 
 	async #fetch(): Promise<BoardState | null> {
@@ -95,12 +98,28 @@ export class BoardStore {
 		if (got.rev >= this.base.rev) this.base = got;
 	}
 
-	#readLocal(): BoardState {
+	/**
+	 * What is in browser storage: a state, `null` when nothing has been stored yet, `undefined` when
+	 * it cannot be read or is not a board state this page knows (a failed read, another format).
+	 * That last case is never written over — it may be the owner's whole board.
+	 */
+	#stored(): BoardState | null | undefined {
+		let raw: string | null;
 		try {
-			return asState(JSON.parse(localStorage.getItem(LOCAL_KEY) ?? 'null')) ?? emptyState();
+			raw = localStorage.getItem(LOCAL_KEY);
 		} catch {
-			return emptyState();
+			return undefined;
 		}
+		if (raw === null) return null;
+		try {
+			return asState(JSON.parse(raw)) ?? undefined;
+		} catch {
+			return undefined;
+		}
+	}
+	/** For showing only: what is stored, or an empty board when there is nothing to show. */
+	#readLocal(): BoardState {
+		return this.#stored() ?? emptyState();
 	}
 
 	/** Apply a change at once and save it. Resolves to false when the save failed (rolled back). */
@@ -118,7 +137,13 @@ export class BoardStore {
 			// another tab may have saved since this one last heard of it (a storage event can be late
 			// or missed). A change that cannot be written is not kept, as with the server — a tab going
 			// on from its own unwritten copy would later write that copy over what other tabs saved.
-			const next = applyOp(this.#readLocal(), op, new Date().toISOString());
+			const stored = this.#stored();
+			if (stored === undefined) {
+				// unreadable is not empty: writing now would replace whatever is stored
+				this.error = '이 브라우저에 저장된 보드를 읽지 못해 저장하지 않았습니다(덮어쓰지 않도록). 누른 것은 되돌렸습니다.';
+				return false;
+			}
+			const next = applyOp(stored ?? emptyState(), op, new Date().toISOString());
 			try {
 				localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
 			} catch {
@@ -126,7 +151,7 @@ export class BoardStore {
 				return false;
 			}
 			this.base = next;
-			if (this.error.startsWith('이 브라우저에 저장하지')) this.error = '';
+			if (this.error.startsWith('이 브라우저에')) this.error = '';
 			return true;
 		}
 		const p: Pending = { key: this.#nextKey++, op };
