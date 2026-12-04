@@ -99,7 +99,6 @@
 			<div class="proj-note" style:opacity={pinned ? smooth(0.45, 0.65, q) : 1}>
 				<p class="mark"><span class="dot hollow" aria-hidden="true"></span>Output · Projects</p>
 				<p class="proj-line">Research projects stay as outlines until they are public.</p>
-				<p class="tag">Placeholder</p>
 			</div>
 		</div>
 
@@ -132,11 +131,10 @@
 					</li>
 				{/each}
 			</ul>
-			<ul class="projects" aria-label="Projects (placeholder)">
+			<ul class="projects" aria-label="Projects">
 				{#each [0, 1, 2] as i (i)}
 					<li class="proj" style={projStyle(i)}>
 						<span>Project 0{i + 1}</span>
-						<span class="tag">Placeholder</span>
 					</li>
 				{/each}
 			</ul>
@@ -216,17 +214,6 @@
 		margin: 0 0 12px;
 		max-width: 30ch;
 		font: 400 clamp(20px, 1.8vw, 28px) / 1.15 var(--k5-sans);
-	}
-	.tag {
-		display: inline-block;
-		margin: 0;
-		padding: 4px 9px;
-		border: 1px dashed currentColor;
-		border-radius: 999px;
-		font: 500 10px/1 var(--k5-mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--k5-mute);
 	}
 
 	.scene {
@@ -325,9 +312,6 @@
 		left: 0;
 		top: 0;
 		transform-origin: 50% 50%;
-	}
-	.proj .tag {
-		align-self: flex-start;
 	}
 
 	/* Flow layout: phones, reduced motion */

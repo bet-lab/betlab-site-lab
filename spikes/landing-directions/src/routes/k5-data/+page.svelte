@@ -7,7 +7,6 @@
 	import '@fontsource-variable/bricolage-grotesque/standard.css';
 	import '@fontsource-variable/red-hat-mono/wght.css';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/k5-data/Header.svelte';
 	import Stage from '#lib/k5-data/Stage.svelte';
 	import Output from '#lib/k5-data/Output.svelte';
@@ -42,10 +41,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · K5 — from data to decisions</title>
+	<title>betlab — from data to decisions</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — concept study K5: from data to decisions."
+		content="betlab, the Building Energy Technology lab at Chonnam National University — from data to decisions."
 	/>
 	<link rel="icon" href="data:," />
 	<meta name="theme-color" content="#0d0f10" />
@@ -60,7 +59,6 @@
 		<Papers {mode} />
 		<Closing {mode} />
 	</main>
-	<SpikeBadge label="K5" />
 </div>
 
 <style>

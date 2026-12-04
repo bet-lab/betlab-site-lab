@@ -145,7 +145,6 @@
 	<div class="frame" style:--q={qq}>
 		<canvas bind:this={canvas} aria-hidden="true"></canvas>
 		<p class="frame-cap" aria-hidden="true"><span class="live"></span>{phase}</p>
-		<p class="frame-note">Data → decision, on repeat · illustrative</p>
 	</div>
 
 	<h2 id="k5-join-title" class="giant" style:--q={qq}>
@@ -154,7 +153,6 @@
 
 	<div class="contact">
 		<p>Come and work with data, buildings and energy.</p>
-		<p class="ph">Contact details <span class="tag">Placeholder</span></p>
 	</div>
 
 	<footer class="index">
@@ -170,7 +168,6 @@
 				{#each nav as item, i (item.id)}
 					<li id={placeholders.has(item.id) ? item.id : undefined}>
 						<a href="#{item.id}"><span>{String(i + 1).padStart(2, '0')}</span>{item.en}</a>
-						{#if placeholders.has(item.id)}<span class="tag">Placeholder</span>{/if}
 					</li>
 				{/each}
 			</ol>
@@ -179,8 +176,6 @@
 			<div class="lang" role="group" aria-label="Language">
 				<a href="#top" aria-current="true" lang="en">EN</a> / <a href="#ko" lang="ko" id="ko">KO</a>
 			</div>
-			<p>Graphics and numbers on this page are illustrative.</p>
-			<p>Copy is a proposal, not a claim.</p>
 			<a class="top" href="#top">Back to top ↑</a>
 		</div>
 	</footer>
@@ -225,8 +220,7 @@
 		width: 100%;
 		height: 100%;
 	}
-	.frame-cap,
-	.frame-note {
+	.frame-cap {
 		position: absolute;
 		margin: 0;
 		font: 500 11px/1 var(--k5-mono);
@@ -246,11 +240,6 @@
 		height: 7px;
 		border-radius: 50%;
 		background: var(--k5-amber);
-	}
-	.frame-note {
-		right: 24px;
-		bottom: 22px;
-		color: var(--k5-mute);
 	}
 	.giant {
 		margin: 28px 0 0;
@@ -274,21 +263,6 @@
 	}
 	.contact p {
 		margin: 0;
-	}
-	.ph {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-	}
-	.tag {
-		display: inline-block;
-		padding: 4px 9px;
-		border: 1px dashed currentColor;
-		border-radius: 999px;
-		font: 600 10px/1 var(--k5-mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		vertical-align: middle;
 	}
 	.index {
 		display: grid;

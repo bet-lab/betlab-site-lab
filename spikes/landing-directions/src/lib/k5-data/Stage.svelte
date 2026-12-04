@@ -247,9 +247,6 @@
 					</li>
 				{/each}
 			</ol>
-			<p class="illus" aria-hidden="true" style:opacity={smooth(0.5, 0.9, sf) * (1 - smooth(7.45, 7.85, sf))}>
-				Illustrative data
-			</p>
 		{/if}
 
 		{#each steps as step, i (step.key)}
@@ -289,7 +286,7 @@
 						{/if}
 						<p class="sub">{step.sub}</p>
 						{#if step.key === 'qualify'}
-							<div class="legend" aria-label="Colour key: exergy from high to low quality (illustrative)">
+							<div class="legend" aria-label="Colour key: exergy from high to low quality">
 								<span>High</span><i aria-hidden="true"></i><span>Low quality</span>
 							</div>
 						{/if}
@@ -594,16 +591,6 @@
 	.readout.flip {
 		transform: translate(calc(-100% - 14px), -50%);
 	}
-	.illus {
-		position: absolute;
-		right: var(--k5-gutter);
-		bottom: 22px;
-		margin: 0;
-		font: 500 10px/1 var(--k5-mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--k5-mute);
-	}
 
 	/* ---------------------------------------------------------- phones */
 	@media (max-width: 700px) {
@@ -673,11 +660,6 @@
 		}
 		.rail li.on {
 			display: flex;
-		}
-		.illus {
-			left: auto;
-			right: var(--k5-gutter);
-			bottom: 30px;
 		}
 		.legend i {
 			width: 120px;

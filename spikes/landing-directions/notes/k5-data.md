@@ -145,3 +145,27 @@ reduced motion / WebGL 없음: 고정·카메라 없이 각 단계가 '정지 �
 
 - `pnpm dev --host 127.0.0.1 --port 18398 --strictPort` → http://127.0.0.1:18398/k5-data/
 - 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures/k5-data/`
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 스테이지 오른쪽 아래 줄(Stage) · `Illustrative data` → 지움(줄과 CSS)
+- 범례 `aria-label` · `… (illustrative)` → 괄호 지움
+- 산출물 장의 프로젝트 안내 아래 `Placeholder` 알약, 프로젝트 윤곽 세 칸의 `Placeholder` 알약, 목록 `aria-label` · `Projects (placeholder)` → `Projects`
+- 푸터 목차의 People·News·Blog 옆 `Placeholder` 알약 → 지움(링크 대상 id는 그대로)
+- 푸터 오른쪽 줄 · `Graphics and numbers on this page are illustrative.` → 지움
+
+- 푸터 줄 · \`Copy is a proposal, not a claim.\` → 지움
+- 마지막 장 도형 캡션 · \`Data → decision, on repeat · illustrative\` → 지움(단계 이름만 남음)
+- 마지막 장 연락처 줄 · \`Contact details [Placeholder]\` → 줄 전체 지움(알약만 지우면 내용 없는 "Contact details"가 남는다. Join 영역의 제작 메모 줄만 걷었고 큰 제목·버튼은 그대로)
+- `<title>` · `betlab · K5 — from data to decisions` → `betlab — from data to decisions`
+- 설명 메타 · `concept study K5: …` → `…`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 점 무리의 모양(시계열·분포·흐름 등)과 범례의 엑서지 색 단계는 설명용 모양이며 실제 데이터가 아니다.
+- 산출물 장의 프로젝트 윤곽 `Project 01–03`과 안내문 `Research projects stay as outlines until they are public.`은 자리 채움이다 — 실제 과제로 바꾸거나 장을 다시 설계한다.
+- People·News·Blog 페이지는 아직 없다(목차의 링크 대상만 있음).
+- 연락처 정보는 아직 없다.
