@@ -5,7 +5,6 @@
 	import '@fontsource-variable/onest';
 	import '@fontsource-variable/red-hat-mono';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import GlassNav from '#lib/d2-nature/GlassNav.svelte';
 	import CityStage from '#lib/d2-nature/CityStage.svelte';
 	import { lab, nav, topics } from '#lib/content.js';
@@ -38,12 +37,12 @@
 </script>
 
 <svelte:head>
-	<title>betlab · D2 · Every lit window is a data point</title>
+	<title>betlab — Every lit window is a data point</title>
 	<!-- no favicon in the spike yet; an empty icon keeps the browser from logging a 404 -->
 	<link rel="icon" href="data:," />
 	<meta
 		name="description"
-		content="Direction study D2 for the betlab landing page: a city at dusk redrawn in WebGL dots whose lights gather into one flow."
+		content="betlab, the Building Energy Technology lab at Chonnam National University. Every lit window is a data point, and the city keeps learning."
 	/>
 </svelte:head>
 
@@ -69,7 +68,7 @@
 				</h1>
 				<p class="hint"><span class="paren">(</span> Scroll to follow the light <span class="paren">)</span></p>
 
-				<p class="stock">Temporary stock image · K. Trolle, CC BY 4.0, modified</p>
+				<p class="stock">Photo: K. Trolle, CC BY 4.0, modified</p>
 			</div>
 		</section>
 
@@ -99,8 +98,6 @@
 		</section>
 	</main>
 </div>
-
-<SpikeBadge label="D2" />
 
 <style>
 	.page {

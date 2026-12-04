@@ -91,3 +91,17 @@ Tokens: cream #f5f1e8 · ink #141412 · rule #bdb9b0 · ochre #a8662b · glass r
 - 페이지: `pnpm dev --host 127.0.0.1 --port 18394 --strictPort` 후 http://127.0.0.1:18394/d2-nature/
 - 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/d2-nature/`
 - 코드: `src/routes/d2-nature/+page.svelte`, `src/lib/d2-nature/`(scene.ts, shaders.ts, framing.ts, CityStage.svelte, GlassNav.svelte)
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 첫 화면 오른쪽 아래 크레딧 · `Temporary stock image · K. Trolle, CC BY 4.0, modified` → `Photo: K. Trolle, CC BY 4.0, modified` (CC BY 4.0은 저작자 표시와 변경 사실 표시를 요구하므로 최종판에도 실릴 콘텐츠로 보고 형식만 남겼다)
+- `<title>` · `betlab · D2 · Every lit window is a data point` → `betlab — Every lit window is a data point`
+- 설명 메타 · `Direction study D2 for the betlab landing page: … redrawn in WebGL dots …` → 연구실 소개 문장 + 헤드라인
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 배경 사진은 임시 스톡이다(출처·허가는 `static/d2-nature/MEDIA.md`). 실제 사이트에서는 연구실이 쓸 수 있는 사진으로 바꾸고, 바꾸면 크레딧 줄도 새 사진의 표시로 바꾼다.
+- 점으로 다시 그린 도시와 불빛 흐름은 사진에서 만든 효과이며 실제 도시 데이터가 아니다.
