@@ -81,7 +81,7 @@
 	   one screen less the footer, so the closing sentence and its link are on screen at the end. */
 	.track:not(.live) [data-scene='3'] {
 		/* never so short that the closing sentence and its link are cut off */
-		min-height: max(calc(100svh - var(--foot, 0px)), 15rem);
+		min-height: max(calc(100svh - var(--foot, 0px)), 12.5rem);
 	}
 	/* The shorter frame crops the photograph: crop from the street, keep the sky the text sits on. */
 	.track:not(.live) [data-scene='3'] .photo img {
@@ -380,6 +380,30 @@
 			margin-top: 20px;
 			padding: 0 20px;
 			font-size: 15px;
+		}
+	}
+
+	@media (max-height: 420px) and (orientation: portrait) {
+		[data-scene='3'] h2 {
+			font-size: 20px;
+		}
+		.door {
+			height: 40px;
+			margin-top: 14px;
+			padding: 0 18px;
+			font-size: 14px;
+		}
+	}
+	@media (max-height: 340px) and (orientation: portrait) {
+		[data-scene='3'] .island {
+			top: 76px;
+		}
+		[data-scene='3'] h2 {
+			font-size: 18px;
+		}
+		.door {
+			height: 38px;
+			margin-top: 12px;
 		}
 	}
 

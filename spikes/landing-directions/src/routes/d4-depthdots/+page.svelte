@@ -233,4 +233,38 @@
 			--foot: 150px;
 		}
 	}
+	/* Very short portrait windows (near-square): name, affiliation and address flow as one small
+	   paragraph above the index, so the band stays low enough for the closing link above it. */
+	@media (max-height: 420px) and (orientation: portrait) {
+		.dots {
+			--foot: 124px;
+		}
+		.foot-main {
+			gap: 6px;
+			padding-top: 10px;
+		}
+		.who {
+			display: block;
+			line-height: 1.35;
+		}
+		.mark {
+			display: inline;
+			margin-right: 10px;
+			font-size: 15px;
+		}
+		.where {
+			display: inline;
+			font-size: 11.5px;
+			line-height: 1.35;
+		}
+		.where span {
+			display: inline;
+		}
+		footer ul {
+			gap: 0 14px;
+		}
+		footer a {
+			font-size: 12px;
+		}
+	}
 </style>
