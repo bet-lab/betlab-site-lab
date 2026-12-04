@@ -40,5 +40,7 @@ export function seedCarry(seeded: ItemState | undefined): SeedCarry | undefined 
  * not write the seed over a later choice made in another tab.
  */
 export function carried(saved: ItemState | undefined, seed: SeedCarry | undefined): ItemState | undefined {
-	return seed && later(seed.t, saved) ? { ...saved, ...seed.fields } : saved;
+	// (an entry saved for the first time starts from the verdict too, so a page that does not know
+	// the verdict reads it from the entry)
+	return seed && (!saved || later(seed.t, saved)) ? { ...saved, ...seed.fields } : saved;
 }

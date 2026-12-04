@@ -165,22 +165,27 @@ export function validate(body) {
 
 // Verdicts the owner gave in conversation, with their time: the page's timed seed. The server
 // applies them itself, so a change from a page that does not send them (a tab left open from
-// before they existed) is saved under them too. Read on every change: no restart when it changes.
-const SEED_FILE = new URL('../src/lib/board/seed-timed.json', import.meta.url);
+// before they existed) is saved under them too. The file is read on every change (no restart when
+// it changes); when it cannot be read or is not whole, the last copy that was is used. Until one
+// has been read, entries are not changed at all: saving one without its verdict would stamp its
+// old fields as the newest, and no later read could undo that.
+const SEED_FILE = process.env.BETLAB_BOARD_SEED || new URL('../src/lib/board/seed-timed.json', import.meta.url);
+let lastSeed = null;
 function timedSeed() {
 	try {
 		const o = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
-		if (!isObj(o)) return {};
+		if (!isObj(o)) throw new Error('not an object');
 		const out = {};
 		for (const [id, v] of Object.entries(o)) {
-			if (!ITEM_ID.test(id) || !wholeItem(v) || !isStr(v.t) || !ISO_TIME.test(v.t)) continue;
+			if (!ITEM_ID.test(id) || !wholeItem(v) || !isStr(v.t) || !ISO_TIME.test(v.t)) throw new Error(`bad entry ${id}`);
 			const { t, ...fields } = v;
 			out[id] = { t, fields };
 		}
-		return out;
-	} catch {
-		return {}; // served without the sources: the page's own `seed` field is what there is
+		lastSeed = out;
+	} catch (e) {
+		console.error(`board api: the verdict file could not be read (${e?.message ?? e}); ${lastSeed ? 'using the last copy read' : 'entries are not changed until it can'}`);
 	}
+	return lastSeed;
 }
 
 /** Apply a validated op to a state, in place. Returns extra fields for the event line. */
@@ -198,7 +203,9 @@ function apply(s, op, now, seeds = {}) {
 			const cur = s.items[op.id];
 			const mine = seeds[op.id];
 			const seed = mine && op.seed ? (op.seed.t > mine.t ? op.seed : mine) : (mine ?? op.seed);
-			const from = seed && cur && (!cur.t || cur.t < seed.t) ? { ...cur, ...seed.fields } : cur;
+			// An entry saved for the first time starts from the verdict as well: a page that does not
+			// know the verdict (it may still hold an older one) then reads it from the entry.
+			const from = seed && (!cur || !cur.t || cur.t < seed.t) ? { ...cur, ...seed.fields } : cur;
 			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;
 			break;
@@ -244,6 +251,7 @@ export function createBoardApi(stateDir) {
 	const file = path.join(dir, 'board.json');
 	const events = path.join(dir, 'board-events.jsonl');
 	fs.mkdirSync(dir, { recursive: true });
+	timedSeed(); // read once now, so a later failed read has a copy to fall back on
 
 	const read = () => {
 		let raw;
@@ -331,7 +339,9 @@ export function createBoardApi(stateDir) {
 			const s = await serial(() => {
 				const s = read();
 				const now = new Date().toISOString();
-				const extra = apply(s, op, now, timedSeed());
+				const seeds = timedSeed();
+				if (op.op === 'item' && !seeds) throw new BadRequest('the verdict file cannot be read: entries are not changed until it can', 503);
+				const extra = apply(s, op, now, seeds ?? {});
 				write(s);
 				// The change is saved once the state file is written. A history line that cannot be
 				// appended must not turn that into an error: the page would send the change again.
