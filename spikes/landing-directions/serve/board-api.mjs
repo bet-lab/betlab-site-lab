@@ -51,6 +51,40 @@ const id = (x, re, where) => {
 	return x;
 };
 
+// ---- a state on file that may be changed and written back (the page's rule: ops.ts, wholeState) ----
+const isStr = (x) => typeof x === 'string';
+const strings = (x) => Array.isArray(x) && x.every(isStr);
+/** A known field is either absent or of its kind; unknown keys are left alone. */
+const opt = (o, k, ok) => o[k] === undefined || ok(o[k]);
+const wholeItem = (x) =>
+	isObj(x) &&
+	opt(x, 'bucket', (v) => BUCKETS.includes(v)) &&
+	opt(x, 'like', (v) => v === -1 || v === 0 || v === 1) &&
+	opt(x, 'reasons', strings) &&
+	opt(x, 'note', isStr) &&
+	opt(x, 't', isStr);
+const wholeRequest = (x) =>
+	isObj(x) &&
+	isStr(x.id) &&
+	REQUEST_ID.test(x.id) &&
+	isStr(x.t) &&
+	strings(x.targets) &&
+	isStr(x.text) &&
+	STATUSES.includes(x.status) &&
+	opt(x, 'reply', isStr);
+const wholeTaste = (x) =>
+	isObj(x) && opt(x, 'verdict', (v) => VERDICTS.includes(v)) && opt(x, 'text', isStr) && opt(x, 't', isStr);
+function whole(s) {
+	if (!isObj(s) || s.v !== 1 || !Number.isSafeInteger(s.rev) || s.rev < 0) return false;
+	const all = (v, ok) => v === undefined || (isObj(v) && Object.values(v).every(ok));
+	if (!all(s.items, wholeItem) || !all(s.taste, wholeTaste)) return false;
+	if (s.requests !== undefined) {
+		if (!Array.isArray(s.requests) || !s.requests.every(wholeRequest)) return false;
+		if (new Set(s.requests.map((r) => r.id)).size !== s.requests.length) return false;
+	}
+	return true;
+}
+
 /** The fields of an entry a client may set. `clear` allows bucket: null. */
 function itemFields(p, where, clear) {
 	onlyKeys(p, ['bucket', 'like', 'reasons', 'note'], where);
@@ -195,13 +229,9 @@ export function createBoardApi(stateDir) {
 		// A file that does not parse is left untouched for a person to look at; the API refuses
 		// to write over it.
 		const s = JSON.parse(raw);
-		// The same goes for a file damaged in part (requests that are not a list, an entry that is
-		// not an object, …): filling the damaged part with an empty one and writing would lose it.
-		const records = (v) => v === undefined || (isObj(v) && Object.values(v).every(isObj));
-		const whole =
-			isObj(s) && s.v === 1 && Number.isSafeInteger(s.rev) && s.rev >= 0 && records(s.items) && records(s.taste) &&
-			(s.requests === undefined || (Array.isArray(s.requests) && s.requests.every(isObj)));
-		if (!whole) throw new Error('board.json has an unknown shape');
+		// The same goes for a file damaged in part (requests that are not a list, an entry or a
+		// request whose fields are not of their kind, …): writing would lose or harden the damage.
+		if (!whole(s)) throw new Error('board.json has an unknown shape');
 		return { ...empty(), ...s };
 	};
 	const write = (s) => {

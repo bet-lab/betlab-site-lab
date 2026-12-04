@@ -63,20 +63,48 @@ export function applyOp(s: BoardState, op: BoardOp, now: string): BoardState {
 /** Accepts only something shaped like BoardState (from the server or browser storage). */
 const isRecord = (x: unknown): x is Record<string, unknown> =>
 	typeof x === 'object' && x !== null && !Array.isArray(x);
+const isStr = (x: unknown): x is string => typeof x === 'string';
+const strings = (x: unknown) => Array.isArray(x) && x.every(isStr);
+/** A field this page knows is either absent or of its kind. Keys it does not know are left alone. */
+const opt = (o: Record<string, unknown>, k: string, ok: (v: unknown) => boolean) => o[k] === undefined || ok(o[k]);
+const oneOf = (list: readonly string[]) => (v: unknown) => isStr(v) && list.includes(v);
+
+const wholeItem = (x: unknown) =>
+	isRecord(x) &&
+	opt(x, 'bucket', oneOf(['landing', 'element', 'drop', 'undecided'])) &&
+	opt(x, 'like', (v) => v === -1 || v === 0 || v === 1) &&
+	opt(x, 'reasons', strings) &&
+	opt(x, 'note', isStr) &&
+	opt(x, 't', isStr);
+const wholeRequest = (x: unknown) =>
+	isRecord(x) &&
+	isStr(x.id) &&
+	/^r\d{1,9}$/.test(x.id) &&
+	isStr(x.t) &&
+	strings(x.targets) &&
+	isStr(x.text) &&
+	oneOf(['open', 'doing', 'done'])(x.status) &&
+	opt(x, 'reply', isStr);
+const wholeTaste = (x: unknown) =>
+	isRecord(x) && opt(x, 'verdict', oneOf(['yes', 'no', 'edit'])) && opt(x, 'text', isStr) && opt(x, 't', isStr);
 
 /**
- * A stored state that is whole enough to be changed and written back: version 1, a usable `rev`,
- * and — where they are present — entries, requests and taste verdicts of the right shape.
- * Anything else (another version, a copy damaged in part) gives undefined and must not be written
- * over: `asState` fills a damaged part with an empty one, and saving that loses what was there.
+ * A stored state that is whole enough to be shown, changed and written back: version 1, a usable
+ * `rev`, and entries, requests and taste verdicts whose known fields are of their kind (requests
+ * with distinct ids). Anything else — another version, a copy damaged in part — gives undefined
+ * and must not be written over: `asState` fills a damaged part with an empty one, a damaged
+ * request breaks the page that lists it, and saving either loses or hardens the damage.
  * Keys this page does not know are kept as they are. The preview server holds its file to the
- * same rule (serve/board-api.mjs).
+ * same rule (serve/board-api.mjs, `whole`).
  */
 export function wholeState(x: unknown): BoardState | undefined {
 	if (!isRecord(x) || x.v !== 1 || !Number.isSafeInteger(x.rev) || (x.rev as number) < 0) return undefined;
-	const records = (v: unknown) => v === undefined || (isRecord(v) && Object.values(v).every(isRecord));
-	if (!records(x.items) || !records(x.taste)) return undefined;
-	if (x.requests !== undefined && !(Array.isArray(x.requests) && x.requests.every(isRecord))) return undefined;
+	const all = (v: unknown, ok: (e: unknown) => boolean) => v === undefined || (isRecord(v) && Object.values(v).every(ok));
+	if (!all(x.items, wholeItem) || !all(x.taste, wholeTaste)) return undefined;
+	if (x.requests !== undefined) {
+		if (!Array.isArray(x.requests) || !x.requests.every(wholeRequest)) return undefined;
+		if (new Set(x.requests.map((r) => r.id)).size !== x.requests.length) return undefined;
+	}
 	return { items: {}, requests: [], taste: {}, ...x } as unknown as BoardState;
 }
 
