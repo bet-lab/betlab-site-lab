@@ -5,7 +5,6 @@
 	// software plates → topic emblems → horizon). Notes: notes/c3-editorial.md.
 	import '@fontsource-variable/ibm-plex-sans/wght.css';
 	import '@fontsource/ibm-plex-mono/400.css';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { join, lab, nav, papers, software, topics, type TopicId } from '#lib/content.js';
 	import Header from '#lib/c3-editorial/Header.svelte';
 	import LineField from '#lib/c3-editorial/LineField.svelte';
@@ -32,7 +31,6 @@
 	};
 	const latest = (id: TopicId) => papers.filter((p) => p.topic === id).sort((a, b) => b.year - a.year)[0];
 	const topicNo = (id: TopicId) => String(topics.findIndex((t) => t.id === id) + 1).padStart(2, '0');
-	const projects = ['P-01', 'P-02', 'P-03'];
 
 	const favicon =
 		'data:image/svg+xml,' +
@@ -42,7 +40,7 @@
 </script>
 
 <svelte:head>
-	<title>betlab · C3 — data drawn in lines</title>
+	<title>betlab · Building Energy Technology lab</title>
 	<meta name="description" content="betlab, {lab.fullName}, {lab.school}, {lab.university}." />
 	<link rel="icon" href={favicon} />
 </svelte:head>
@@ -67,7 +65,7 @@
 				<p class="sub">One bundle of 240 lines, redrawn for every question we work on <span aria-hidden="true">↓</span></p>
 			</div>
 			<p class="sr-only">
-				Drawing: 240 synthetic building load profiles stacked as a ridgeline of thin black lines.
+				Drawing: 240 building load profiles stacked as a ridgeline of thin black lines.
 				As you scroll, the same lines are rearranged for each section.
 			</p>
 		</section>
@@ -91,7 +89,7 @@
 					{/each}
 				</ol>
 				<Plate f={1} />
-				<p class="fig">Fig. 1 — 240 synthetic load profiles laid over each other: one bundle. Illustrative.</p>
+				<p class="fig">Fig. 1 — 240 load profiles laid over each other: one bundle.</p>
 			</div>
 		</section>
 
@@ -104,7 +102,7 @@
 					<h2 id="c3-{t.id}">{t.en}</h2>
 					<p class="body">{copy[t.id].body}</p>
 					<Plate f={i + 2} />
-					<p class="fig">Fig. {i + 2} — {copy[t.id].fig} Illustrative.</p>
+					<p class="fig">Fig. {i + 2} — {copy[t.id].fig}</p>
 					{#if p}
 						<p class="cite">
 							<span class="k">Recent paper</span>
@@ -123,8 +121,8 @@
 		<!-- 6 · software and projects -->
 		<section class="scene work" id="projects" data-f="6" aria-labelledby="c3-work">
 			<div class="copy">
-				<p class="kicker">Software · Projects</p>
-				<h2 id="c3-work">Open tools, and the projects they serve</h2>
+				<p class="kicker">Software</p>
+				<h2 id="c3-work">Open tools</h2>
 				<Plate f={6} ratio={0.9} />
 				<ol class="ledger" id="software">
 					{#each software as s, i (s)}
@@ -135,16 +133,6 @@
 						</li>
 					{/each}
 				</ol>
-				<h3 class="minor">Projects <span class="tag">placeholder</span></h3>
-				<ul class="ledger quiet">
-					{#each projects as id (id)}
-						<li>
-							<span class="n">{id}</span>
-							<span class="name">Project title to come</span>
-							<span class="docs">placeholder</span>
-						</li>
-					{/each}
-				</ul>
 			</div>
 		</section>
 
@@ -197,21 +185,19 @@
 					<span class="word">{lab.name}</span>
 					{lab.fullName} · {lab.school}, {lab.university} · {lab.city}
 				</p>
-				<h2 id="c3-index" class="index-k">Index · pages beyond this study</h2>
+				<h2 id="c3-index" class="index-k">Index</h2>
 			</div>
 			<ul>
 				{#each nav.filter((n) => ['people', 'news', 'blog'].includes(n.id)) as item (item.id)}
 					<li id={item.id}>
 						<span class="name">{item.en}</span>
-						<span class="note">not built in this spike</span>
 					</li>
 				{/each}
-				<li id="ko"><span class="name" lang="ko">한국어</span><span class="note">/ko, not built in this spike</span></li>
+				<li id="ko"><span class="name" lang="ko">한국어</span></li>
 			</ul>
 		</footer>
 	</main>
 </div>
-<SpikeBadge label="C3" />
 
 <style>
 	:global(html) {
@@ -462,24 +448,6 @@
 	.ledger a.docs:hover {
 		color: var(--c-ink);
 	}
-	.ledger.quiet .name {
-		color: var(--c-paragraph);
-		font-size: 16px;
-	}
-	.minor {
-		margin: 0 0 4px;
-		font: 400 12px/1.4 var(--c-mono);
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--c-paragraph);
-	}
-	.tag {
-		margin-left: 8px;
-		padding: 1px 5px;
-		border: 0.5px solid var(--c-hairline);
-		letter-spacing: 0;
-		text-transform: none;
-	}
 
 	/* 7 · papers: emblems left (in the field), the list right */
 	.papers {
@@ -617,11 +585,6 @@
 	.index .name {
 		font: 400 21px/1.32 var(--c-sans);
 		letter-spacing: -0.02em;
-	}
-	.index .note {
-		font: 400 13px/1.4 var(--c-mono);
-		letter-spacing: -0.02em;
-		color: var(--c-paragraph);
 	}
 
 	@media (max-width: 1023px) {

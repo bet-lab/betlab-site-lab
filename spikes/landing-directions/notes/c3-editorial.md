@@ -125,3 +125,23 @@ Token commitments: paper #edeeec · ink #0b0b0b · paragraph #4a4a48 · hairline
 - 캡처(정확한 위치, 1440·390): `~/scratch/betlab-site-design-2026-12-03/captures-exact/c3-editorial/`
 - 스크롤 녹화: `~/scratch/betlab-site-design-2026-12-03/captures/c3-editorial/c3-editorial.webm`
 - 작업 캡처·reduced·메뉴: `~/scratch/betlab-site-design-2026-12-03/c3-work/`
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+| 어디 | 전 | 후 |
+| --- | --- | --- |
+| 페이지 구석 | 시안 배지(`SpikeBadge` "C3") | 없음(불러오는 줄도 지움) |
+| `<title>` | `betlab · C3 — data drawn in lines` | `betlab · Building Energy Technology lab` |
+| 그림 설명(스크린리더) | "240 synthetic building load profiles …" | "240 building load profiles …" |
+| 그림 캡션(Fig. 1–5) | "Fig. 1 — 240 synthetic load profiles laid over each other: one bundle. Illustrative." 와 나머지 넷의 끝 "Illustrative." | "Fig. 1 — 240 load profiles laid over each other: one bundle." 와 나머지 넷은 끝 "Illustrative."만 지움 |
+| 그림 속 글자(캔버스) | "240 synthetic load profiles · illustrative", 네 그림 아래의 "illustrative", 범례 "p10–90   p25–75   illustrative" | "240 load profiles", 줄 자체를 지움, "p10–90   p25–75" |
+| 소프트웨어·프로젝트 절 | 머리 "Software · Projects" / "Open tools, and the projects they serve", 아래 소제목 "Projects" + "placeholder" 표시와 세 줄("Project title to come") | "Software" / "Open tools", 프로젝트 소제목과 세 줄을 뺌 |
+| 푸터 색인 | 제목 "Index · pages beyond this study", 항목마다 "not built in this spike" | 제목 "Index", 항목 이름만 |
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 없다(이 시안은 사진·영상이 없고 전부 코드로 그린 선이다).
+- 지어낸 값: 그림 속 240개 부하 곡선·예측 밴드·판독값 전부는 합성 데이터다(`load.ts`의 시드 장난감 모델, 연구실 측정값이 아니다). 실제 사이트에서는 연구실이 쓸 수 있는 실제 곡선으로 바꾸거나 그대로 그림으로만 쓴다.
+- 빠진 것: 프로젝트 줄(공개할 프로젝트가 생기면 소프트웨어 줄 아래에 다시 둔다). 푸터 색인의 People·News·Blog·한국어는 대상 페이지가 아직 없다.

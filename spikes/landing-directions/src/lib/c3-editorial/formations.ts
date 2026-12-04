@@ -290,7 +290,7 @@ function opening(box: Box, compact: boolean): Formation {
 	const f = ridge(box, N, { back: compact ? 0.5 : 0.56, amp: compact ? 0.26 : 0.32, top: 0.24, envelope: false, alpha: 0.92 });
 	f.wobble = 0.9;
 	f.decor = (ctx, s) => {
-		label(ctx, `${N} synthetic load profiles · illustrative`, box.x, box.y + box.h + (compact ? 18 : 24), s.opacity);
+		label(ctx, `${N} load profiles`, box.x, box.y + box.h + (compact ? 18 : 24), s.opacity);
 	};
 	return f;
 }
@@ -460,7 +460,6 @@ function network(box: Box, n: number, compact: boolean, withDecor = true): Forma
 		label(ctx, 'ground loop', gx - 12, gy + 28, o);
 		const [bx, by] = P('b3');
 		if (!compact) label(ctx, 'building', bx + 8, by - 10, o, 'right');
-		label(ctx, 'illustrative', box.x + box.w, box.y + box.h + 18, o, 'right');
 	};
 	return f;
 }
@@ -544,13 +543,13 @@ function fan(box: Box, n: number, compact: boolean, withDecor = true): Formation
 		const lx = box.x + box.w;
 		const ly = box.y + box.h + 18;
 		if (!compact) {
-			label(ctx, 'p10–90   p25–75   illustrative', lx, ly, o, 'right');
-			const tw = ctx.measureText('p10–90   p25–75   illustrative').width;
+			label(ctx, 'p10–90   p25–75', lx, ly, o, 'right');
+			const tw = ctx.measureText('p10–90   p25–75').width;
 			ctx.fillStyle = rgba(COPPER, 0.15 * o);
 			ctx.fillRect(lx - tw - 18, ly - 8, 12, 7);
 			ctx.fillStyle = rgba(COPPER, 0.32 * o);
 			ctx.fillRect(lx - tw + 56, ly - 8, 12, 7);
-		} else label(ctx, 'illustrative', lx, ly, o, 'right');
+		}
 	};
 	return f;
 }
@@ -672,7 +671,6 @@ function transfer(box: Box, n: number, compact: boolean, withDecor = true): Form
 		label(ctx, 'new building', xt, yt + (compact ? 20 : 24), o, 'center', INK);
 		const lastC = qc.xs.length - 1;
 		label(ctx, compact ? 'forecast' : 'its forecast', box.x + box.w, Math.min(...qc.q[0].slice(Math.floor(lastC * 0.55))) - 12, o * ss(0.5, 0.75, st.p), 'right', COPPER);
-		label(ctx, 'illustrative', box.x + box.w, box.y + box.h + 18, o, 'right');
 	};
 	return f;
 }
@@ -751,7 +749,6 @@ function exergy(box: Box, n: number, compact: boolean, withDecor = true): Format
 		const yr = y0 + keep * g + 16;
 		label(ctx, `out · ${Math.round(left)}`, box.x + box.w, yr, o * ss(0.7, 0.9, st.p), 'right', INK);
 		if (!compact) label(ctx, 'exergy destroyed', box.x, yf - 4, o * ss(0.1, 0.3, st.p));
-		label(ctx, 'illustrative', box.x + box.w, box.y + box.h + 18, o, 'right');
 	};
 	return f;
 }
