@@ -78,7 +78,7 @@
 					>
 						<span class="n">{String(i + 1).padStart(2, '0')}</span>
 						<span class="name">{name}</span>
-						<span class="docs">Docs <span aria-hidden="true">→</span></span>
+						<span class="docs">Docs</span>
 					</a>
 				</li>
 			{/each}
@@ -180,10 +180,17 @@
 		font: 400 12px/1 var(--mono);
 		color: rgba(236, 235, 230, 0.75);
 		opacity: 0.6;
-		transition: opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+		text-decoration-color: rgba(236, 235, 230, 0.35);
+		transition:
+			opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+			text-decoration-color 0.3s ease;
 	}
 	.lit .docs {
 		opacity: 1;
+		text-decoration-color: currentColor;
 	}
 	@media (max-width: 720px) {
 		.work {
