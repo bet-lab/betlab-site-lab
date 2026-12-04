@@ -400,6 +400,9 @@
 			<p>{lab.fullName}<br />{lab.school}, {lab.university}<br />{lab.city}</p>
 			<p class="ko" lang="ko">{lab.nameKo} · {lab.universityKo}</p>
 		</div>
+		<div class="fcol small">
+			<p>Photo: “Aerial view of Copenhagen Harbour at dusk”, K. Trolle, CC BY 4.0, modified.</p>
+		</div>
 	</footer>
 </div>
 
@@ -779,6 +782,10 @@
 		color: var(--silver);
 	}
 	.ko {
+		color: var(--muted);
+	}
+	.small {
+		font-size: 12px;
 		color: var(--muted);
 	}
 

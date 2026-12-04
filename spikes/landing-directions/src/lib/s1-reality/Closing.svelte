@@ -164,6 +164,11 @@
 					{/each}
 				</ul>
 			</nav>
+			<div class="credits">
+				<ul>
+					<li>Photo: K. Trolle, CC BY 4.0, modified</li>
+				</ul>
+			</div>
 		</div>
 		<!-- the menu's pages do not exist in the spike; these targets keep its fragment links valid -->
 		<div class="anchors" aria-hidden="true">
@@ -288,6 +293,10 @@
 	.foot nav a:focus-visible {
 		outline: 2px solid var(--cream);
 		outline-offset: 2px;
+	}
+	.credits li {
+		font: 400 12px/20px var(--mono);
+		color: rgba(245, 241, 232, 0.66);
 	}
 	.anchors {
 		height: 0;

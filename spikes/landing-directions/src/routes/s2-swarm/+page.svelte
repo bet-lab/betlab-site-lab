@@ -292,6 +292,7 @@
 		</div>
 		<div class="strip">
 			<span class="wm">{lab.name}</span>
+			<span class="credit">Photo: K. Trolle, CC BY 4.0, modified</span>
 			<span id="en" class="anchor"></span><span id="ko" class="anchor"></span>
 		</div>
 	</footer>
@@ -754,6 +755,12 @@
 	.wm {
 		font: 500 22px/1 var(--display);
 		letter-spacing: -0.04em;
+	}
+	.credit {
+		margin-left: auto;
+		font: 400 10.5px/1.3 var(--mono);
+		color: var(--ink-2);
+		text-align: right;
 	}
 	.anchor {
 		width: 0;

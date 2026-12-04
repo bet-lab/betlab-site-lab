@@ -43,6 +43,12 @@
 		</div>
 		<div class="anchors" aria-hidden="true"><span id="people"></span><span id="news"></span><span id="blog"></span></div>
 	</div>
+	<div class="foot">
+		<ul class="credits">
+			<li>Harbour city — K. Trolle, Wikimedia Commons, CC BY 4.0, modified</li>
+			<li>Office towers — Stephen JG, Wikimedia Commons, CC BY-SA 2.0, resized</li>
+		</ul>
+	</div>
 </section>
 
 <style>
@@ -143,6 +149,22 @@
 	.ko {
 		font-size: 15px;
 	}
+	.foot {
+		display: grid;
+		grid-template-columns: repeat(12, 1fr);
+		column-gap: 16px;
+		margin-top: 88px;
+		padding: 22px var(--gutter) 0;
+		border-top: 1px solid var(--rule);
+	}
+	.credits {
+		grid-column: 7 / -1;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		font: 400 11px/1.7 var(--mono);
+		color: var(--muted);
+	}
 	.anchors {
 		height: 0;
 		overflow: hidden;
@@ -151,7 +173,8 @@
 		.band {
 			height: 300px;
 		}
-		.grid {
+		.grid,
+		.foot {
 			display: block;
 		}
 		.grid {
@@ -165,6 +188,12 @@
 		}
 		.col {
 			margin-top: 40px;
+		}
+		.foot {
+			margin-top: 56px;
+		}
+		.credits {
+			font-size: 10.5px;
 		}
 	}
 </style>
