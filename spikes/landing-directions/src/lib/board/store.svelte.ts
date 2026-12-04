@@ -114,7 +114,13 @@ export class BoardStore {
 			if (carry) op = { ...op, seed: carry };
 		}
 		if (this.mode === 'local') {
-			this.base = applyOp(this.base, op, new Date().toISOString());
+			// Another tab may have saved since this one last heard of it (a storage event can be late
+			// or missed): the change is applied to what is in storage now, not to this tab's copy.
+			// Every change raises `rev`, so this tab's copy is ahead only when storage could not be
+			// written or read — then it is the one to go on from.
+			const stored = this.#readLocal();
+			const from = stored.rev >= this.base.rev ? stored : this.base;
+			this.base = applyOp(from, op, new Date().toISOString());
 			try {
 				localStorage.setItem(LOCAL_KEY, JSON.stringify(this.base));
 				return true;
