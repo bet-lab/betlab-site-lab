@@ -11,6 +11,7 @@ import type { BoardState, ItemState } from './types.js';
 const API = './api/board';
 const LOCAL_KEY = 'betlab-board-v1';
 const POLL_MS = 8000;
+const BROKEN = '서버의 보드를 읽지 못했습니다(상태 파일이 손상됐거나 서버 오류). 고쳐질 때까지 누른 것은 저장되지 않습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
 type Pending = { key: number; op: BoardOp };
@@ -47,9 +48,13 @@ export class BoardStore {
 	}
 	async #start() {
 		const got = await this.#fetch();
-		if (got) {
+		if (got !== 'none') {
+			// A server that cannot give its state is still the place the board is kept: the page
+			// says so and keeps sending there (the server refuses to write over a file it cannot
+			// read). Falling back to browser storage would quietly keep the changes somewhere else.
 			this.mode = 'server';
-			this.base = got;
+			if (got === 'broken') this.error = BROKEN;
+			else this.base = got;
 			this.#timer = setInterval(this.#onFocus, POLL_MS);
 			document.addEventListener('visibilitychange', this.#onVisible);
 			window.addEventListener('focus', this.#onFocus);
@@ -80,24 +85,39 @@ export class BoardStore {
 		if (stored !== undefined) this.base = stored ?? emptyState();
 	};
 
-	async #fetch(): Promise<BoardState | null> {
+	/**
+	 * What the board API answered: the state; 'none' when there is no board API here (static
+	 * hosting, a dev server, no connection); 'broken' when there is one and it could not give a
+	 * state — it answers in JSON, errors too, so a JSON error is the API speaking.
+	 */
+	async #fetch(): Promise<BoardState | 'none' | 'broken'> {
+		let r: Response;
 		try {
-			const r = await fetch(this.#api, { cache: 'no-store', headers: { accept: 'application/json' } });
-			if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return null;
-			return asState(await r.json());
+			r = await fetch(this.#api, { cache: 'no-store', headers: { accept: 'application/json' } });
 		} catch {
-			return null;
+			return 'none';
+		}
+		if (!(r.headers.get('content-type') ?? '').includes('json')) return 'none';
+		if (!r.ok) return r.status >= 500 ? 'broken' : 'none';
+		try {
+			return asState(await r.json()) ?? 'broken';
+		} catch {
+			return 'broken';
 		}
 	}
 
 	async refresh() {
 		if (this.mode !== 'server' || document.visibilityState === 'hidden') return;
 		const got = await this.#fetch();
-		if (!got) {
+		if (got === 'none') {
 			this.error = '서버에 닿지 않습니다. 다시 연결되면 새로 읽습니다.';
 			return;
 		}
-		if (this.error.startsWith('서버에 닿지')) this.error = '';
+		if (got === 'broken') {
+			this.error = BROKEN;
+			return;
+		}
+		if (this.error.startsWith('서버에 닿지') || this.error === BROKEN) this.error = '';
 		if (got.rev >= this.base.rev) this.base = got;
 	}
 
