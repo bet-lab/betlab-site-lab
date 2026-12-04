@@ -36,7 +36,7 @@
 <section class="papers" id="publications" aria-labelledby="s1-pubs">
 	<div class="wrap">
 		<div class="side">
-			<p class="eyebrow"><span>(08)</span> Publications</p>
+			<p class="eyebrow"><span>(07)</span> Publications</p>
 			<h2 id="s1-pubs">Recent papers</h2>
 			<p class="lede">Journal articles from the last few years. Each row is tagged with the theme it belongs to.</p>
 			<a class="all" href="#publications">All publications</a>
