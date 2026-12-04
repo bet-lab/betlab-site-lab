@@ -70,6 +70,11 @@ export const boardElements: BoardEl[] = elements
 
 export const elementById = new Map(boardElements.map((e) => [e.id, e]));
 
+/** A request target whose element or study is no longer on the board (the study was removed). */
+export function targetGone(id: string): boolean {
+	return id.includes(':') ? !elementById.has(id) : !studyBySlug.has(id.split('@')[0]);
+}
+
 /** "S1v3-2" for an element id, the study label for a study id, the id itself otherwise. */
 export function handleForId(id: string): string {
 	const e = elementById.get(id);

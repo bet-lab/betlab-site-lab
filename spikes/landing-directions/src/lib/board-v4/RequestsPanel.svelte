@@ -11,7 +11,7 @@
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { dropDraft } from '../board/drafts.svelte.js';
-	import { handleForId } from '../board/studies.js';
+	import { handleForId, targetGone } from '../board/studies.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import type { BoardRequest } from '../board/types.js';
 	import { clearBasket, toggleBasket, ui } from '../board/ui.svelte.js';
@@ -89,7 +89,11 @@
 							>{statusKo[r.status]}</Badge
 						>
 						{#each r.targets as t (t)}
-							{#if isElement(t)}
+							{#if targetGone(t)}
+								<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground line-through" title="지운 시안"
+									>{handleForId(t)}</span
+								>
+							{:else if isElement(t)}
 								<button type="button" class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium hover:bg-accent" onclick={() => onopen(t)}
 									>{handleForId(t)}</button
 								>

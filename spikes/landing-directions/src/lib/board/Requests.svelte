@@ -3,7 +3,7 @@
 	// box, and the list of sent requests with their status and the assistant's reply.
 	import NoteField from './NoteField.svelte';
 	import { dropDraft } from './drafts.svelte.js';
-	import { handleForId } from './studies.js';
+	import { handleForId, targetGone } from './studies.js';
 	import type { BoardStore } from './store.svelte.js';
 	import type { BoardRequest } from './types.js';
 	import { clearBasket, toggleBasket, ui } from './ui.svelte.js';
@@ -82,7 +82,9 @@
 					<span class="status">{statusKo[r.status]}</span>
 					<span class="targets">
 						{#each r.targets as t (t)}
-							{#if isElement(t)}
+							{#if targetGone(t)}
+								<span class="tgt gone" title="지운 시안">{handleForId(t)}</span>
+							{:else if isElement(t)}
 								<button type="button" class="tgt" onclick={() => onopen(t)}>{handleForId(t)}</button>
 							{:else}
 								<a class="tgt" href="{root}{t}/">{handleForId(t)}</a>
@@ -172,6 +174,11 @@
 		border: 1px solid transparent;
 		border-radius: 6px;
 		cursor: pointer;
+	}
+	.tgt.gone {
+		color: var(--muted);
+		text-decoration: line-through;
+		cursor: default;
 	}
 	.chip {
 		display: inline-flex;
