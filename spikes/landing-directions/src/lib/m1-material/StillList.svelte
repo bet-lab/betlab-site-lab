@@ -41,7 +41,6 @@
 					</nav>
 				{/if}
 			</div>
-			<p class="credit">Generated image</p>
 		</section>
 	{/each}
 </div>
@@ -154,16 +153,6 @@
 		outline: 1px solid var(--ink);
 		outline-offset: 4px;
 	}
-	.credit {
-		position: absolute;
-		right: var(--pad);
-		bottom: 22px;
-		margin: 0;
-		font: 400 10px/1 var(--mono);
-		letter-spacing: 0.09em;
-		text-transform: uppercase;
-		color: var(--ink-3);
-	}
 	@media (max-aspect-ratio: 5/4), (max-width: 860px) {
 		picture {
 			width: 100%;
@@ -189,9 +178,6 @@
 		}
 		.door-name {
 			font-size: 24px;
-		}
-		.credit {
-			bottom: 12px;
 		}
 	}
 	@media (max-aspect-ratio: 62/100) {

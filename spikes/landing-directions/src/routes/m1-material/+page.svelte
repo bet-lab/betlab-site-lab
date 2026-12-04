@@ -5,7 +5,6 @@
 	// transition clips are the picture; code only plays them. See notes/m1-material.md.
 	import '@fontsource-variable/hanken-grotesk/wght.css';
 	import '@fontsource-variable/red-hat-mono/wght.css';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/m1-material/Header.svelte';
 	import Stage from '#lib/m1-material/Stage.svelte';
 	import StillList from '#lib/m1-material/StillList.svelte';
@@ -14,10 +13,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · M1 — one form, many materials</title>
+	<title>betlab — Building Energy Technology lab</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — landing study M1."
+		content="betlab, the Building Energy Technology lab at Chonnam National University — one form, many materials."
 	/>
 	<link rel="icon" href="data:," />
 	<link
@@ -53,8 +52,6 @@
 		<p class="where">{lab.school}, {lab.university} · {lab.city}</p>
 		<a class="up" href="#top">Back to top <span aria-hidden="true">↑</span></a>
 	</footer>
-
-	<SpikeBadge label="M1" note="이미지는 생성물 · 문구는 제안" />
 </div>
 
 <style>
