@@ -25,10 +25,23 @@
 			return;
 		}
 		scrollTo({ top: scrollTopFor(track, EXIT_AT + 0.2) });
+		// The door is tried each frame until it can take focus — but only while focus is still where
+		// the visitor left it (on this link). The moment they move it, press a key or click, the
+		// focus is theirs and the trying stops: it must never be pulled back.
+		const origin = document.activeElement;
 		const until = performance.now() + 3000;
+		let theirs = false;
+		const takeOver = () => (theirs = true);
+		const inputs = ['keydown', 'pointerdown', 'touchstart'] as const;
+		for (const type of inputs) addEventListener(type, takeOver, { capture: true, passive: true });
+		const done = () => {
+			for (const type of inputs) removeEventListener(type, takeOver, { capture: true });
+		};
 		const tryFocus = () => {
+			if (theirs || document.activeElement !== origin || performance.now() > until) return done();
 			door.focus({ preventScroll: true });
-			if (document.activeElement !== door && performance.now() < until) requestAnimationFrame(tryFocus);
+			if (document.activeElement === door) return done();
+			requestAnimationFrame(tryFocus);
 		};
 		requestAnimationFrame(tryFocus);
 	}
