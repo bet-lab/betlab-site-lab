@@ -176,7 +176,6 @@
 				<div class="copy" class:on={active === i} class:last={i === COUNT - 1}>
 					<p class="label">
 						<span class="dot" aria-hidden="true"></span>
-						<span class="n">{s.n}</span>
 						<span class="name">{s.label}</span>
 					</p>
 					{#if i === 0}
@@ -221,11 +220,10 @@
 							type="button"
 							class:cur={current === i}
 							aria-current={current === i ? 'step' : undefined}
-							aria-label="{s.n} {s.label}"
+							aria-label={s.label}
 							onclick={() => jump(i)}
 						>
 							<span class="rail-name">{s.label}</span>
-							<span class="rail-n">{s.n}</span>
 							<span class="tick" aria-hidden="true"></span>
 						</button>
 					</li>
@@ -364,9 +362,6 @@
 		transition:
 			transform 0.7s cubic-bezier(0.16, 0.84, 0.24, 1),
 			opacity 0.5s ease;
-	}
-	.label .n {
-		color: var(--ink);
 	}
 	.dot {
 		width: 6px;
@@ -666,8 +661,7 @@
 			height: 28px;
 			gap: 0;
 		}
-		.rail-name,
-		.rail-n {
+		.rail-name {
 			display: none;
 		}
 		.tick,

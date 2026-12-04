@@ -161,3 +161,10 @@
 
 - `pnpm dev --host 127.0.0.1 --port 18401 --strictPort` → `/m1-material-v2/`(원본 `/m1-material/`와 함께 뜬다)
 - 캡처·비교: `~/scratch/betlab-site-design-2026-12-04/v2/m1-material-v2/`(`pairs/`, `captures/`, `changes.json`, `report.md`)
+
+## 조정자가 고친 것 (2026-12-04, 모은 뒤)
+
+AI 티 점검(`web-design-slop`의 `slop.mjs`, 서빙된 빌드, 1440×900·390×844): 원본과 작업자 판은 "섹션 번호 01~05"로 실패(강한 신호 1)였다.
+라벨의 번호(`01 AS BUILT` → `AS BUILT`)와 색인 레일의 `01`~`05`를 지웠다. 재질의 이름(As built · Measured · Modeled · Predicted · Improved)은 남는다 —
+레일은 눈금 다섯에 지금 장의 이름만 보인다(폭 124 → 99px). 버튼의 접근 가능한 이름은 재질 이름이다. 지운 뒤 두 크기 모두 통과(강한 0 · 보조 0).
+

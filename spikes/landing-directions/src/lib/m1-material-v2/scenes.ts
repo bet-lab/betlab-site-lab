@@ -3,7 +3,6 @@
 
 export type Scene = {
 	id: string;
-	n: string;
 	/** The small label is the real heading of the scene; the line under it is the visual one. */
 	label: string;
 	line: string;
@@ -13,35 +12,30 @@ export type Scene = {
 export const scenes: Scene[] = [
 	{
 		id: 'built',
-		n: '01',
 		label: 'As built',
 		line: 'We read buildings as energy.',
 		alt: 'Three stacked concrete slabs floating in soft studio light.'
 	},
 	{
 		id: 'measured',
-		n: '02',
 		label: 'Measured',
 		line: 'See what moves inside.',
 		alt: 'The same form in clear glass, a warm lattice glowing inside it.'
 	},
 	{
 		id: 'modeled',
-		n: '03',
 		label: 'Modeled',
 		line: 'Keep only the structure that matters.',
 		alt: 'The same form reduced to a fine lattice of thin metal rods.'
 	},
 	{
 		id: 'predicted',
-		n: '04',
 		label: 'Predicted',
 		line: 'Follow the energy before it arrives.',
 		alt: 'The same form dissolved into flowing strands of warm light.'
 	},
 	{
 		id: 'improved',
-		n: '05',
 		label: 'Improved',
 		line: 'Then build it back, better.',
 		alt: 'The same form solid again in pale plaster, light kept in the gaps between its slabs.'

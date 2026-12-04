@@ -22,7 +22,6 @@
 			<div class="copy">
 				<p class="label">
 					<span class="dot" aria-hidden="true"></span>
-					<span class="n">{s.n}</span>
 					<span>{s.label}</span>
 				</p>
 				{#if i === 0}
@@ -109,9 +108,6 @@
 		letter-spacing: 0.09em;
 		text-transform: uppercase;
 		color: var(--ink-3);
-	}
-	.label .n {
-		color: var(--ink);
 	}
 	.dot {
 		width: 6px;
