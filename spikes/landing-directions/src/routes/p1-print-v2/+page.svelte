@@ -84,22 +84,32 @@
 		// What a frame's result means for the screen. A printed frame takes over from the CSS print
 		// underneath; one that could not be printed (the GPU did not give the coverage target, for
 		// instance after a resize) hands the screen back to it. The still layout draws only when asked,
-		// so a miss asks again — a limited number of times, in case the GPU never recovers.
+		// so it has to ask for the next one itself.
 		// After a miss the WebGL print has to succeed several frames running before it takes the screen
 		// again, so a GPU that fails every other frame does not make the two prints flicker.
-		let misses = 0;
+		// `tries` counts the frames asked for while the WebGL print is not on screen. It is one count
+		// for misses and for the successes of an unfinished streak alike, so no pattern of failures
+		// (every frame, every other frame) keeps the still layout drawing for ever: after TRIES frames
+		// (about four seconds) the CSS print stays, until a new size or a restored context.
+		const TRIES = 240;
+		let tries = 0;
 		let streak = 0;
 		let missed = false;
+		const again = () => {
+			if (tries < TRIES) {
+				tries++;
+				dirty = true;
+			}
+		};
 		const settle = (printed: boolean) => {
 			if (printed) {
-				misses = 0;
 				streak++;
 				if (!drawn && streak >= (missed ? 8 : 1)) {
 					drawn = true;
 					gl = true;
+					tries = 0;
 				}
-				// the still layout draws only when asked: keep asking until the streak is long enough
-				if (!drawn) dirty = true;
+				if (!drawn) again();
 				return;
 			}
 			streak = 0;
@@ -108,7 +118,7 @@
 				drawn = false;
 				gl = false;
 			}
-			if (misses++ < 120) dirty = true;
+			again();
 		};
 		let filmEl: HTMLVideoElement | null = null;
 		// Film playback state. A refused play() (autoplay blocked, low power mode) leaves the video
@@ -130,7 +140,7 @@
 			if (L.mobile !== tall) tall = L.mobile;
 			fit();
 			// a new size is a new chance for the GPU: the still layout may ask again
-			misses = 0;
+			tries = 0;
 			dirty = true;
 		};
 
@@ -169,7 +179,7 @@
 			drawn = false;
 		};
 		const onRestored = () => {
-			misses = 0;
+			tries = 0;
 			startPress();
 		};
 		canvas.addEventListener('webglcontextlost', onLost);

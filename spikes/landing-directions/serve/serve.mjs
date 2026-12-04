@@ -166,6 +166,13 @@ const handler = (req, res) => {
 				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 				return done(404);
 			}
+			// The file at the checked path, as it is now (device and inode): what gets opened must be it.
+			let before = null;
+			try {
+				before = fs.statSync(real);
+			} catch {
+				before = null;
+			}
 			fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW, (openErr, fd) => {
 				if (openErr) {
 					if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
@@ -198,12 +205,17 @@ const handler = (req, res) => {
 						const where = locate(real);
 						// the path now leads out of the root: refused
 						if (where === 'outside') return fail(403, '');
-						let same = false;
-						try {
-							const now = fs.statSync(real);
-							same = where === real && now.dev === st.dev && now.ino === st.ino;
-						} catch {
-							same = false;
+						// It is the right file when it is the one that stood at the checked path just before
+						// the open, or the one that stands there now. (A build replacing files does not
+						// change the first; only a swap between that look and the open does.)
+						const is = (x) => x !== null && x.dev === st.dev && x.ino === st.ino;
+						let same = is(before);
+						if (!same) {
+							try {
+								same = where === real && is(fs.statSync(real));
+							} catch {
+								same = false;
+							}
 						}
 						if (!same) {
 							// Not an escape: the file at that path was replaced or removed while it was being
