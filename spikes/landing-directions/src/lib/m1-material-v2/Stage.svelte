@@ -198,11 +198,6 @@
 									<span class="rule" aria-hidden="true"></span>
 									<span class="door-name">{d.name}</span>
 									<span class="door-note">{d.note}</span>
-									<span class="arrow" aria-hidden="true">
-										<svg viewBox="0 0 28 12" width="28" height="12" fill="none">
-											<path d="M0 6h26M21 1l5 5-5 5" stroke="currentColor" stroke-width="1" />
-										</svg>
-									</span>
 								</a>
 							{/each}
 							<span class="rule end" aria-hidden="true"></span>
@@ -408,7 +403,7 @@
 	.door {
 		position: relative;
 		display: grid;
-		grid-template-columns: 1fr auto;
+		grid-template-columns: 1fr;
 		grid-template-rows: auto auto;
 		align-items: baseline;
 		column-gap: 16px;
@@ -443,8 +438,21 @@
 		bottom: 0;
 	}
 	.door-name {
+		justify-self: start;
 		font: 300 clamp(26px, 2.5vw, 38px) / 1.05 var(--sans);
 		letter-spacing: -0.025em;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.16em;
+		text-decoration-color: var(--line);
+		transition:
+			text-decoration-color 0.3s ease,
+			transform 0.35s cubic-bezier(0.16, 0.84, 0.24, 1);
+	}
+	.door:hover .door-name,
+	.door:focus-visible .door-name {
+		text-decoration-color: var(--ink);
+		transform: translateY(-2px);
 	}
 	.door-note {
 		grid-column: 1;
@@ -454,13 +462,6 @@
 		letter-spacing: 0.09em;
 		text-transform: uppercase;
 		color: var(--ink-3);
-	}
-	.arrow {
-		grid-column: 2;
-		grid-row: 1 / span 2;
-		align-self: center;
-		display: block;
-		transition: transform 0.45s cubic-bezier(0.16, 0.84, 0.24, 1);
 	}
 	.door::after {
 		/* The one accent: a hairline of amber that runs under the row on hover or focus. */
@@ -479,10 +480,6 @@
 	.door:hover::after,
 	.door:focus-visible::after {
 		transform: scaleX(1);
-	}
-	.door:hover .arrow,
-	.door:focus-visible .arrow {
-		transform: translateX(6px);
 	}
 	.door:focus-visible {
 		outline: 1px solid var(--ink);
