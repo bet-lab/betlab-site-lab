@@ -114,20 +114,20 @@ export class BoardStore {
 			if (carry) op = { ...op, seed: carry };
 		}
 		if (this.mode === 'local') {
-			// Another tab may have saved since this one last heard of it (a storage event can be late
-			// or missed): the change is applied to what is in storage now, not to this tab's copy.
-			// Every change raises `rev`, so this tab's copy is ahead only when storage could not be
-			// written or read — then it is the one to go on from.
-			const stored = this.#readLocal();
-			const from = stored.rev >= this.base.rev ? stored : this.base;
-			this.base = applyOp(from, op, new Date().toISOString());
+			// The change is applied to what is in storage at this moment, not to this tab's copy:
+			// another tab may have saved since this one last heard of it (a storage event can be late
+			// or missed). A change that cannot be written is not kept, as with the server — a tab going
+			// on from its own unwritten copy would later write that copy over what other tabs saved.
+			const next = applyOp(this.#readLocal(), op, new Date().toISOString());
 			try {
-				localStorage.setItem(LOCAL_KEY, JSON.stringify(this.base));
-				return true;
+				localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
 			} catch {
-				this.error = '이 브라우저에 저장하지 못했습니다(저장 공간을 쓸 수 없음).';
+				this.error = '이 브라우저에 저장하지 못했습니다(저장 공간을 쓸 수 없음). 누른 것은 되돌렸습니다.';
 				return false;
 			}
+			this.base = next;
+			if (this.error.startsWith('이 브라우저에 저장하지')) this.error = '';
+			return true;
 		}
 		const p: Pending = { key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
