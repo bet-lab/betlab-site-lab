@@ -236,4 +236,13 @@
 			font-size: 56px;
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.name {
+			transition: none;
+		}
+		a:hover .name,
+		a:focus-visible .name {
+			transform: none;
+		}
+	}
 </style>

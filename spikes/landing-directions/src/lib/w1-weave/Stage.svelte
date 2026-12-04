@@ -584,4 +584,13 @@
 			font-size: 14px;
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.door .name {
+			transition: none;
+		}
+		.door:hover .name,
+		.door:focus-visible .name {
+			transform: none;
+		}
+	}
 </style>

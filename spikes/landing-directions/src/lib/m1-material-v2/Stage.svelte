@@ -772,4 +772,13 @@
 			display: none;
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.door-name {
+			transition: none;
+		}
+		.door:hover .door-name,
+		.door:focus-visible .door-name {
+			transform: none;
+		}
+	}
 </style>

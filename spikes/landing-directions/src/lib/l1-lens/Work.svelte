@@ -225,4 +225,9 @@
 			background: linear-gradient(to right, rgba(9, 10, 11, 0.55), rgba(9, 10, 11, 0.1) 70%);
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.docs {
+			transition: none;
+		}
+	}
 </style>

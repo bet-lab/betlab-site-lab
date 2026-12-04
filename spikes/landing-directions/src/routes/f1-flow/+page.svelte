@@ -944,4 +944,10 @@
 			animation: none;
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.clink,
+		.cta {
+			transition: none;
+		}
+	}
 </style>

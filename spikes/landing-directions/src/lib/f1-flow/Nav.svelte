@@ -152,4 +152,9 @@
 			background: none;
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.join {
+			transition: none;
+		}
+	}
 </style>
