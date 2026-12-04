@@ -23,7 +23,7 @@
 			{/each}
 		</ul>
 	</nav>
-	<a class="join" href="#join">{join.en} <span aria-hidden="true">→</span></a>
+	<a class="join" href="#join">{join.en}</a>
 	<button
 		class="menu"
 		type="button"
@@ -44,7 +44,7 @@
 				</li>
 			{/each}
 			<li>
-				<a href="#join" onclick={() => (open = false)}><span class="i">→</span>{join.en}</a>
+				<a href="#join" onclick={() => (open = false)}><span class="i">0{items.length + 1}</span>{join.en}</a>
 			</li>
 		</ul>
 	</div>
@@ -93,6 +93,14 @@
 	}
 	.join {
 		margin-left: auto;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 6px;
+		text-decoration-color: var(--rule-strong);
+		transition: text-decoration-color 0.25s ease, color 0.25s ease;
+	}
+	.join:hover {
+		text-decoration-color: var(--ember);
 	}
 	.menu {
 		display: none;

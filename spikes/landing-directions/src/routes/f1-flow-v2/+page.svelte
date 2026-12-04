@@ -284,8 +284,8 @@
 			<div class="door-in">
 				<p class="line" id="f1v2-door">And make it go further.</p>
 				<nav class="doors" aria-label="Next">
-					<a id="research" href="#research">Research <span aria-hidden="true">→</span></a>
-					<a href="#join">Join betlab <span aria-hidden="true">→</span></a>
+					<a id="research" href="#research">Research</a>
+					<a href="#join">Join betlab</a>
 				</nav>
 			</div>
 		</section>
@@ -560,6 +560,13 @@
 		position: static;
 		transform: none;
 		margin-top: 28px;
+	}
+	/* the canvas draws the door underlines; the static path has none, so the links carry their own */
+	.static .doors a {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.16em;
+		text-decoration-color: rgba(201, 205, 209, 0.35);
 	}
 	.still {
 		display: block;
