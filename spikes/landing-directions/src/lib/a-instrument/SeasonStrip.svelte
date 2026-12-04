@@ -28,7 +28,6 @@
 	<div class="legend">
 		<span class="scale" aria-hidden="true"></span>
 		<span class="ticks"><span>6</span><span>16</span><span>26 °C</span></span>
-		<span class="flag">Synthetic data · illustrative</span>
 	</div>
 </div>
 
@@ -100,7 +99,7 @@
 	}
 	.legend {
 		display: grid;
-		grid-template-columns: 120px auto;
+		grid-template-columns: 120px;
 		grid-template-rows: auto auto;
 		column-gap: 12px;
 		align-items: center;
@@ -126,11 +125,6 @@
 		line-height: 16px;
 		text-transform: none;
 	}
-	.flag {
-		grid-row: 1 / span 2;
-		grid-column: 2;
-		color: var(--a-secondary);
-	}
 	@media (max-width: 719px) {
 		.strip {
 			grid-template-columns: 1fr auto;
@@ -148,7 +142,7 @@
 			display: none;
 		}
 		.legend {
-			grid-template-columns: 64px auto;
+			grid-template-columns: 64px;
 		}
 		.ticks {
 			display: none;

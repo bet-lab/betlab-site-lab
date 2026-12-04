@@ -3,7 +3,6 @@
 	// luminous glyph object) with betlab's own subject: the ground under a building, read as an instrument.
 	import '@fontsource-variable/hanken-grotesk';
 	import '@fontsource-variable/jetbrains-mono';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { lab } from '#lib/content.js';
 	import Nav from '#lib/a-instrument/Nav.svelte';
 	import GroundScene from '#lib/a-instrument/GroundScene.svelte';
@@ -19,7 +18,7 @@
 	<title>{lab.name} · Building energy, made predictable</title>
 	<meta
 		name="description"
-		content="{lab.name} — {lab.fullName}, {lab.school}, {lab.university}. Direction A spike."
+		content="{lab.name} — {lab.fullName}, {lab.school}, {lab.university}."
 	/>
 	<meta name="theme-color" content="#05080b" />
 	<link rel="icon" href="data:," />
@@ -54,7 +53,7 @@
 					<SeasonStrip {season} />
 				</div>
 				<figcaption class="sr-only">
-					Illustration with synthetic data: a block of ground, 150 metres deep, under a building with
+					A block of ground, 150 metres deep, under a building with
 					nine borehole heat exchangers. In the heating season the ground around each pipe cools; in
 					the cooling season it warms. The months cycle from January to December.
 				</figcaption>
@@ -64,7 +63,6 @@
 	</main>
 	<Footer />
 </div>
-<SpikeBadge label="A · dark instrument" />
 
 <style>
 	:global(html:has(.a-root)) {

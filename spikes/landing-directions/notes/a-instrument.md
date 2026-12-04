@@ -123,3 +123,18 @@ Tokens (그대로): canvas #05080b · band #0d1114 · rule rgba(255,255,255,.10)
   - `a-instrument-1440x900.png`, `-s0.6.png`, `-reduced.png`, `a-instrument-390x844.png`, `-s0.6.png`, `-reduced.png`
   - `work/intro-*.png`(진입 0.25·0.7·1.2·1.8·3.2초), `work/nogl-1440.png`, `work/nogl-390.png`,
     `work/menu-open-390.png`, `work/focus-nav.png`, `work/focus-cta.png`, 검사 스크립트 `work/verify.mjs`
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 계절 범례(SeasonStrip) 옆 · `Synthetic data · illustrative` → 줄과 CSS 지움. 그리드 칸 수를 한 칸 줄여 빈 칸이 남지 않게 함
+- 푸터 오른쪽 목록 위 · `Not built in this first-screen study` → 지움(목록만 남음)
+- 그림 설명(스크린리더용 `figcaption`) · `Illustration with synthetic data: a block of ground …` → `A block of ground …`
+- 설명 메타 · `… Direction A spike.` → 꼬리 지움
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 그림은 모두 지어낸 데이터로 그린 것이다. 장면의 건물·지반 값, 시간·계절 판독값, 색 눈금 값은 설명용이며 실제 측정이 아니다.
+- 푸터 목록의 페이지들은 아직 없다(링크 대상 id만 있음).
