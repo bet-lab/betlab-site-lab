@@ -4,7 +4,7 @@
 그 출처와 가공은 원본 기록 `static/o1-objects/MEDIA.md`에 있다. 여기에는 **이 수정판이 새로 만든 것만** 적는다.
 
 `media/`는 git이 무시한다. 새 그림도 모두 생성물이거나 생성물을 가공한 것이다(Magnific MCP, 2026-12-04, Premium 계정의 Personal 프로젝트).
-화면 표시는 원본과 같다: 무대 오른쪽 아래와 정지 구성 끝의 `Generated images`, 푸터의 `Design study O1 · generated images`.
+화면에는 표시하지 않는다(2026-12-04 사용자 지시 — 시안도 최종판처럼 다룬다). 원본이 달던 `Generated images`(무대 오른쪽 아래·정지 구성 끝)와 푸터의 `Design study O1 · generated images`는 걷었고, 생성물이라는 사실은 이 기록과 노트 `notes/o1-objects-v2.md`의 "화면 밖 기록" 절에 남긴다.
 허가: 생성·편집 도구의 응답에 허가 이름이 적혀 있지 않았다 — **미확인**(계정 플랜의 생성물 조건을 따른다). 채택할 때 확인한다.
 파일 주소는 만료되므로 적지 않고, 출처는 creation 페이지(`https://www.magnific.com/app/creation/<id>`)로 남긴다.
 가공 스크립트는 레포 밖 작업 폴더 `~/scratch/betlab-site-design-2026-12-04/v2/o1-objects-v2/work/`에 있고 공개하지 않는다.

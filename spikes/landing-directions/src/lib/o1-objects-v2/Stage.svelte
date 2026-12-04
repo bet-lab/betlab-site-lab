@@ -6,7 +6,7 @@
 	import { lab } from '#lib/content.js';
 	import { T, compute, gridCells, type Frame, type Rect, type View } from './layout.js';
 	import { createStage } from './stage.js';
-	import { explode, families, inspected, no, specimens } from './specimens.js';
+	import { explode, families, inspected, specimens } from './specimens.js';
 
 	let { onNoWebgl }: { onNoWebgl?: () => void } = $props();
 
@@ -111,7 +111,7 @@
 				}
 			}
 			crosses.setAttribute('d', d);
-			// Small cells (a phone held sideways) have no room for the names: numbers only.
+			// Small cells (a phone held sideways) have no room for the names: the shelf names label the rows.
 			gridLabels.classList.toggle('tight', g.cell < 120);
 			// Family names: beside each row on wide screens, above each column on phones.
 			shelfEls.forEach((el, k) => {
@@ -383,7 +383,6 @@
 			<div class="cards">
 				{#each measured as m (m.id)}
 					<div class="card">
-						<span class="mono">{no(m.i)} / {specimens.length}</span>
 						<span class="name">{m.name}</span>
 						<span class="mono dim">{m.kind}</span>
 					</div>
@@ -401,7 +400,7 @@
 			{#each specimens as s, i (s.id)}
 				{@const c = cells[i] ?? { x: 0, y: 0, w: 0, h: 0 }}
 				<span class="cell mono" style:left="{c.x}px" style:top="{c.y}px" style:width="{c.w}px" style:height="{c.h}px">
-					<b>{no(i)}</b><em>{s.name}</em>
+					<em>{s.name}</em>
 				</span>
 			{/each}
 			{#each families as name (name)}
@@ -419,7 +418,6 @@
 				<li data-i={i}><span>{s}</span><i></i></li>
 			{/each}
 		</ol>
-		<p class="credit mono">Generated images</p>
 	</div>
 </section>
 
@@ -708,13 +706,12 @@
 		font-size: 10px;
 		color: var(--o1-ink-2);
 	}
-	.cell b {
-		font-weight: 500;
-		color: var(--o1-ink);
-	}
 	.cell em {
 		font-style: normal;
+		text-align: center;
 	}
+	/* Cells this small (a phone held sideways) have no room for a name under the model: the shelf
+	   names beside each row label them instead. */
 	.cells:global(.tight) .cell em {
 		display: none;
 	}
@@ -795,14 +792,6 @@
 		opacity: 1;
 		background: var(--o1-ink);
 	}
-	.credit {
-		position: absolute;
-		right: var(--o1-gut);
-		bottom: 14px;
-		margin: 0;
-		font-size: 10px;
-		color: var(--o1-ink-2);
-	}
 
 	@media (max-width: 719px) {
 		.hero {
@@ -851,9 +840,6 @@
 			font-size: 9px;
 			letter-spacing: 0.03em;
 		}
-		.cell em {
-			display: none;
-		}
 		.shelf {
 			font-size: 9px;
 			letter-spacing: 0.03em;
@@ -869,9 +855,6 @@
 		}
 		.rail {
 			display: none;
-		}
-		.credit {
-			bottom: 12px;
 		}
 	}
 </style>

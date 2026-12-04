@@ -1,8 +1,8 @@
 <script lang="ts">
-	// Fixed navigation: plain lowercase wordmark, the agreed menu, language switch and Join.
+	// Fixed navigation: plain lowercase wordmark, the agreed menu and the language switch.
 	// It reads in ink over the grey stage and in white over the dark closing section.
 	import { tick } from 'svelte';
-	import { join, nav } from '#lib/content.js';
+	import { nav } from '#lib/content.js';
 
 	let { dark = false }: { dark?: boolean } = $props();
 
@@ -10,7 +10,7 @@
 	let button: HTMLButtonElement | undefined = $state();
 	let sheet: HTMLElement | undefined = $state();
 
-	/** Only Research and Join have a target on this study; the rest stay on the page. */
+	/** Only Research has a target on this study; the rest stay on the page. */
 	const target = (id: string) => (id === 'research' ? '#research' : '#top');
 
 	async function toggle() {
@@ -45,7 +45,6 @@
 			<a href="#top" aria-current="true" lang="en">EN</a>
 			<a href="#top" lang="ko">KO</a>
 		</div>
-		<a class="join" href="#join">{join.en}</a>
 		<button class="menu" bind:this={button} aria-expanded={open} aria-controls="o1-menu" onclick={toggle}>
 			<span class="bars" aria-hidden="true"><i></i><i></i></span>
 			<span>{open ? 'Close' : 'Menu'}</span>
@@ -56,9 +55,7 @@
 <div id="o1-menu" class="sheet" class:open bind:this={sheet} inert={!open}>
 	<nav aria-label="Primary, mobile">
 		{#each nav as item, i (item.id)}
-			<a href={target(item.id)} style:--i={i} onclick={() => close(false)}>
-				<span class="n">{String(i + 1).padStart(2, '0')}</span>{item.en}
-			</a>
+			<a href={target(item.id)} style:--i={i} onclick={() => close(false)}>{item.en}</a>
 		{/each}
 	</nav>
 	<div class="foot">
@@ -66,7 +63,6 @@
 			<a href="#top" aria-current="true" lang="en" onclick={() => close(false)}>EN</a>
 			<a href="#top" lang="ko" onclick={() => close(false)}>KO</a>
 		</div>
-		<a class="join" href="#join" onclick={() => close(false)}>{join.en}</a>
 	</div>
 </div>
 
@@ -164,24 +160,6 @@
 	.lang a[aria-current] {
 		opacity: 1;
 	}
-	.join {
-		display: inline-flex;
-		align-items: center;
-		height: 34px;
-		padding: 0 16px;
-		border-radius: 999px;
-		background: var(--o1-ink);
-		color: #f3f3f1;
-		font-size: 13.5px;
-		transition: background 0.35s, color 0.35s, transform 0.25s;
-	}
-	.nav.dark .join {
-		background: #f3f3f1;
-		color: var(--o1-ink);
-	}
-	.join:hover {
-		transform: translateY(-1px);
-	}
 	.menu {
 		display: none;
 		align-items: center;
@@ -223,8 +201,7 @@
 		display: none;
 		flex-direction: column;
 		justify-content: space-between;
-		/* the bottom padding keeps the row clear of the fixed study badge */
-		padding: 96px var(--o1-gut) 52px;
+		padding: 96px var(--o1-gut) 36px;
 		background: var(--o1-stage);
 		color: var(--o1-ink);
 		opacity: 0;
@@ -256,16 +233,16 @@
 		opacity: 1;
 		transform: none;
 	}
-	.sheet .n {
-		font-family: var(--o1-mono);
-		font-size: 11px;
-		letter-spacing: 0.06em;
-		color: var(--o1-ink-2);
+	/* the list is closed by a rule under its last item, so it reads as one finished block */
+	.sheet nav a:last-child {
+		border-bottom: 1px solid var(--o1-line);
 	}
+	/* the language switch closes the sheet on its own rule, under the list */
 	.foot {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		padding-top: 14px;
+		border-top: 1px solid var(--o1-line);
 	}
 	.foot .lang {
 		font-size: 12px;
@@ -277,8 +254,7 @@
 			grid-template-columns: 1fr auto;
 		}
 		.links,
-		.side > .lang,
-		.side > .join {
+		.side > .lang {
 			display: none;
 		}
 		.menu {

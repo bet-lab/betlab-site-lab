@@ -2,7 +2,7 @@
 	// Still version of the specimen room, for reduced motion and for browsers without WebGL:
 	// the same four steps read top to bottom, nothing pinned, nothing moving.
 	import { lab } from '#lib/content.js';
-	import { explode, inspected, no, specimens, sprite } from './specimens.js';
+	import { explode, inspected, specimens, sprite } from './specimens.js';
 
 	const measured = inspected.map((i) => ({ i, ...specimens[i] }));
 </script>
@@ -25,7 +25,7 @@
 		{#each measured as m (m.id)}
 			<li>
 				<img src={sprite(m.id)} alt="White scale model: {m.name}" width="1024" height="1024" loading="lazy" decoding="async" />
-				<span class="mono">{no(m.i)} · {m.name}</span>
+				<span class="mono">{m.name}</span>
 				<span class="mono dim">{m.kind}</span>
 			</li>
 		{/each}
@@ -35,16 +35,16 @@
 <section class="s-block">
 	<h2>kept side by side,</h2>
 	<ul class="all">
-		{#each specimens as s, i (s.id)}
+		{#each specimens as s (s.id)}
 			<li>
 				<img src={sprite(s.id)} alt="White scale model: {s.name}" width="1024" height="1024" loading="lazy" decoding="async" />
-				<span class="mono"><b>{no(i)}</b> {s.name}</span>
+				<span class="mono">{s.name}</span>
 			</li>
 		{/each}
 	</ul>
 </section>
 
-<section class="s-block s-open">
+<section class="s-block">
 	<h2>and opened, to see where the energy goes.</h2>
 	<img
 		class="exploded"
@@ -55,7 +55,6 @@
 		loading="lazy"
 		decoding="async"
 	/>
-	<p class="mono dim">Generated images</p>
 </section>
 
 <style>
@@ -138,20 +137,13 @@
 		width: 100%;
 		height: auto;
 	}
-	b {
-		font-weight: 500;
-	}
 	.exploded {
 		display: block;
 		width: min(100%, 78vh);
 		height: auto;
-		margin: 0 auto 20px;
+		margin: 0 auto;
 		-webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
 		mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
-	}
-	.s-open p {
-		margin: 0;
-		text-align: right;
 	}
 	@media (max-width: 719px) {
 		.four {

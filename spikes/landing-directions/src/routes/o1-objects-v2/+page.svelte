@@ -6,7 +6,6 @@
 	import '@fontsource-variable/hanken-grotesk/wght.css';
 	import '@fontsource-variable/red-hat-mono/wght.css';
 	import type { Attachment } from 'svelte/attachments';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Nav from '#lib/o1-objects-v2/Nav.svelte';
 	import Stage from '#lib/o1-objects-v2/Stage.svelte';
 	import Static from '#lib/o1-objects-v2/Static.svelte';
@@ -40,10 +39,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · O1 v2 — the specimen room</title>
+	<title>betlab · Building Energy Technology lab</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — concept study O1, revision 2."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href="media/poster-wide.webp" media="(min-width: 720px)" />
@@ -51,7 +50,7 @@
 </svelte:head>
 
 <div class="o1" class:no-webgl={noWebgl} id="top" {@attach tone}>
-	<a class="skip" href="#doors">Skip to Research and Join</a>
+	<a class="skip" href="#doors">Skip to Research</a>
 	<Nav {dark} />
 	<main>
 		<div class="moving">
@@ -62,7 +61,6 @@
 		</div>
 		<Doors />
 	</main>
-	<SpikeBadge label="O1 v2" />
 </div>
 
 <style>

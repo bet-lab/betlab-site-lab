@@ -284,5 +284,3 @@ export const sprite = (id: string, level: 0 | 1 | 2 = 0) =>
 	`${ORIG}s/${id}${level === 0 ? '' : `-b${level}`}.webp`;
 
 export const posters = { wide: `${OWN}poster-wide.webp`, phone: `${OWN}poster-phone.webp` };
-
-export const no = (i: number) => String(i + 1).padStart(2, '0');
