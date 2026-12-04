@@ -49,3 +49,18 @@ F1(`/f1-flow/`, `notes/f1-flow.md`)의 6차 수정판. 원본 코드는 그대�
 - 배관 장면에서 선이 관을 정확히 따라 흐르는 만큼 사진의 은빛 반사에 일부 묻힌다(ember로 바꿔 대부분 해결).
 - 첫 사진의 소속 줄(모노 글자)이 선 위에서 작게 읽힌다 — 바닥 그라디언트로만 받친다.
 - 실제 Safari(데스크톱·iOS) 기기에서는 보지 못했다. Playwright WebKit으로만 대조.
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+- 첫 사진 위 크레딧(`+page.svelte`): `Temporary stock · K. Trolle, CC BY 4.0, modified` → `Photograph: K. Trolle, CC BY 4.0, modified`. CC BY 4.0은 저작자 표시가 의무라 표시는 콘텐츠로 남기고 "임시 스톡" 말만 뺐다.
+- 둘째 사진 위 크레딧: `Temporary stock · J. Buchanan, Pexels` → 삭제(Pexels 라이선스는 표기 의무가 없다. 요소와 투명도를 바꾸던 코드도 삭제).
+- 푸터 작은 줄: `Photographs: K. Trolle (CC BY 4.0, modified), J. Buchanan (Pexels). Temporary stock, unrelated to betlab.` → `Photograph: K. Trolle (CC BY 4.0, modified).`
+- `<title>`: `betlab · F1 v2 · Flow lines` → `betlab — Building Energy Technology lab`. 설명 메타: `Direction study F1 v2 for the betlab landing page: …` → 연구실 이름·소속 문장.
+- `SpikeBadge`(`F1 v2`) → import와 사용 삭제.
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 첫 사진(K. Trolle, CC BY 4.0, 편집본 — 항구 사진), 둘째 사진(J. Buchanan, Pexels — 파이프 사진). 출처는 `static/f1-flow-v2/` 아래 MEDIA 기록에 있다. 실제 사이트에서는 연구실 자체 사진으로 바꾸고, 바꾸면 첫 사진의 CC BY 크레딧도 함께 뺀다.
+- 지어낸 값: 없음(흐름선은 사진 밝기에서 만든 도형이다).

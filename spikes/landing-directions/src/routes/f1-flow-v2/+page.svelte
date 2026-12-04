@@ -7,7 +7,6 @@
 	import '@fontsource-variable/public-sans/wght.css';
 	import '@fontsource-variable/jetbrains-mono/wght.css';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Nav from '#lib/f1-flow-v2/Nav.svelte';
 	import StaticFigure from '#lib/f1-flow-v2/StaticFigure.svelte';
 	import { FlowEngine } from '#lib/f1-flow-v2/flow.js';
@@ -29,7 +28,6 @@
 	let harbourEl = $state<HTMLImageElement>();
 	let pipesEl = $state<HTMLImageElement>();
 	let credA = $state<HTMLElement>();
-	let credB = $state<HTMLElement>();
 	let root = $state<HTMLElement>();
 
 	onMount(() => {
@@ -163,7 +161,6 @@
 				pipesEl.style.transform = `scale(${(1.02 + 0.05 * (a === 1 ? pa : b === 1 ? 0 : 1)).toFixed(4)})`;
 			}
 			if (credA) credA.style.opacity = (wHarbour * (a === 0 && b === 1 ? 1 - te : 1) * shown).toFixed(3);
-			if (credB) credB.style.opacity = wPipes.toFixed(3);
 			engine.frame(dt, { a, b, t, pa, pb, offA: [0, 0], offB: [0, 0], gain: smooth((now - t0) / 1400) });
 			for (let i = 0; i < words.length - 1; i++) {
 				const el = words[i];
@@ -221,11 +218,11 @@
 </script>
 
 <svelte:head>
-	<title>betlab · F1 v2 · Flow lines</title>
+	<title>betlab — Building Energy Technology lab</title>
 	<link rel="icon" href="data:," />
 	<meta
 		name="description"
-		content="Direction study F1 v2 for the betlab landing page: thin streaming lines read two photographs, gather, open into a fan and close on the doors."
+		content="betlab — {lab.fullName}, {lab.school}, {lab.university}."
 	/>
 </svelte:head>
 
@@ -254,8 +251,7 @@
 			/>
 			<div class="shade"></div>
 			<canvas bind:this={canvas}></canvas>
-			<p class="credit" bind:this={credA}>Temporary stock · K. Trolle, CC BY 4.0, modified</p>
-			<p class="credit" bind:this={credB} style="opacity:0">Temporary stock · J. Buchanan, Pexels</p>
+			<p class="credit" bind:this={credA}>Photograph: K. Trolle, CC BY 4.0, modified</p>
 		</div>
 	{/if}
 
@@ -297,13 +293,9 @@
 
 	<footer>
 		<p><span class="fname">{lab.name}</span> {lab.fullName} · {lab.school}, {lab.university} · {lab.city}</p>
-		<p class="small">
-			Photographs: K. Trolle (CC BY 4.0, modified), J. Buchanan (Pexels). Temporary stock, unrelated to betlab.
-		</p>
+		<p class="small">Photograph: K. Trolle (CC BY 4.0, modified).</p>
 	</footer>
 </div>
-
-<SpikeBadge label="F1 v2" />
 
 <style>
 	.f1 {
