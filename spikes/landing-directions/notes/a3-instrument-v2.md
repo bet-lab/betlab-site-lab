@@ -66,3 +66,17 @@
 - 장면 3에서 두 줄 글 사이(갈래가 접히기 시작할 때) 약 0.3화면은 글이 없다 — 그림이 움직이는 구간이라 비어 보이지는 않는다.
 - 실제 Safari(macOS·iOS)와 저사양 GPU는 확인하지 못했다(Playwright WebKit만).
 - three.js 청크 크기는 원본과 같다(동적 import).
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+- 움직임 줄이기 구성의 정지 그림 캡션(`Still`): `Synthetic drawing` → 삭제(캡션 요소와 CSS 포함).
+- 푸터 목록의 `aria-label`: `Pages not built in this study` → `Sections`.
+- `<title>`: `betlab · A3 v2 · Luminous lines` → `betlab — Building Energy Technology lab`. 설명 메타: `Direction study A3 v2: one line drawing, three changes.` → `Energy in the built environment, made predictable.`
+- `SpikeBadge`(`A3 v2`) → import와 사용 삭제.
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 없음(선으로 그린 장면만 있고 사진·영상이 없다).
+- 지어낸 값: 장면 속 라벨(`scenes.ts`)과 선 그림의 형태는 설명용 소품이다 — 실제 건물·모델 값이 있으면 그것으로 바꾼다.

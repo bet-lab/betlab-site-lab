@@ -12,7 +12,6 @@
 				>{l.text}</span
 			>
 		{/each}
-		<figcaption>Synthetic drawing</figcaption>
 	</figure>
 {/if}
 
@@ -54,13 +53,5 @@
 	}
 	.tag.heat {
 		color: var(--a-heat);
-	}
-	figcaption {
-		position: absolute;
-		right: 12px;
-		bottom: 8px;
-		font: 400 11px/16px var(--a-mono);
-		letter-spacing: 0.04em;
-		color: var(--a-muted);
 	}
 </style>

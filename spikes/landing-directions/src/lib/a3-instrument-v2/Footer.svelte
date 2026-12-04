@@ -9,7 +9,7 @@
 		<p class="wordmark">{lab.name}</p>
 		<p class="line">{lab.fullName} · {lab.school}, {lab.university}</p>
 		<p class="line ko" id="ko" lang="ko">{lab.nameKo} · {lab.universityKo}</p>
-		<ul class="later" aria-label="Pages not built in this study">
+		<ul class="later" aria-label="Sections">
 			{#each nav as item (item.id)}
 				<li id={item.id}>{item.en}</li>
 			{/each}
