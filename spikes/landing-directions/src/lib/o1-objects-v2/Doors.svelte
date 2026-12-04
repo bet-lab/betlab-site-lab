@@ -109,6 +109,7 @@
 		position: relative;
 		flex: 1 1 0;
 		min-height: 0;
+		container-type: inline-size;
 		display: grid;
 		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
 		grid-template-rows: minmax(0, 1fr);
@@ -241,7 +242,8 @@
 	/* The door reads as a link by its own word: a thin rule under it that brightens with the panel. */
 	.name {
 		justify-self: start;
-		font-size: clamp(48px, 7.4vw, 112px);
+		/* never wider than its column (5/11 of the door): "Research" is about 3.7em wide */
+		font-size: clamp(32px, min(max(48px, 7.4vw), 10.5cqw), 112px);
 		font-weight: 300;
 		line-height: 1;
 		letter-spacing: -0.04em;
@@ -376,6 +378,9 @@
 		.words {
 			grid-row: 2;
 			gap: 20px;
+		}
+		.name {
+			font-size: 48px;
 		}
 		.frame {
 			width: min(84cqw, calc(100cqh - 28px), 320px);
