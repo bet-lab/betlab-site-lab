@@ -13,8 +13,8 @@
 	let active = $state<Reading>('heat');
 	let flat = $state(false);
 	let plateId = $state<PlateId>('land');
-	/** which of the three overlays currently sit on the opened (dark) reading */
-	let lit = $state({ copy: false, credit: false });
+	/** the text column currently sits on the opened (dark) reading */
+	let lit = $state(false);
 
 	const plate = $derived(PLATES[plateId]);
 	const flatFiles = $derived(files(plateId, false));
@@ -45,7 +45,6 @@
 		const img = section.querySelector<HTMLImageElement>('img.plate')!;
 		const canvas = section.querySelector<HTMLCanvasElement>('canvas')!;
 		const copyEl = section.querySelector<HTMLElement>('.copy')!;
-		const creditEl = section.querySelector<HTMLElement>('.credit')!;
 		const doorEl = section.querySelector<HTMLElement>('.door')!;
 		const root = section.closest<HTMLElement>('.k6') ?? document.documentElement;
 		const mqPhone = matchMedia(PHONE_QUERY);
@@ -61,7 +60,6 @@
 		let vh = 1;
 		let box: Box = { x: 0, y: 0, w: 1, h: 1 }; // the plate image inside the pin
 		let copyBox: Box = { x: 0, y: 0, w: 0, h: 0 };
-		let creditBox: Box = { x: 0, y: 0, w: 0, h: 0 };
 		let side = true; // text beside the model (wide screens) or above it
 
 		let raf = 0;
@@ -86,7 +84,10 @@
 		let wiping = false;
 		let scripted: Reading = 'heat';
 		let navLit = false;
-		let doorHot = false; // the pointer or the keyboard is on the door
+		// the door is pointed at, or holds the keyboard focus: two separate facts, so that the pointer
+		// leaving does not cancel a focus that is still there (and the other way round)
+		let doorOver = false;
+		let doorFocus = false;
 		let lean = 0;
 		let band = false;
 
@@ -139,7 +140,6 @@
 			plateId = mqPhone.matches ? 'phone' : 'land';
 			box = rel(img);
 			copyBox = rel(copyEl);
-			creditBox = rel(creditEl);
 			side = getComputedStyle(copyEl).getPropertyValue('--side').trim() === '1';
 			gl?.resize(vw, vh, Math.min(devicePixelRatio || 1, vw <= 520 ? 3 : 2));
 			loadSet();
@@ -251,7 +251,7 @@
 			const arrive = ease(show);
 			// While the door is pointed at or focused, the lens swells a little: the one way on from
 			// this page is answered by the one thing on it.
-			lean += ((doorHot && copy === 'door' ? 1 : 0) - lean) * k(0.22);
+			lean += (((doorOver || doorFocus) && copy === 'door' ? 1 : 0) - lean) * k(0.22);
 			const Rl = R0 * (1 + 0.14 * lean);
 			const R = (Rl + (cover - Rl) * Math.pow(b.open, 1.3)) * (1 + (1 - arrive) * 0.09);
 			const lift = 1 + (1 - arrive) * 2.4;
@@ -259,12 +259,9 @@
 			// Overlays show only when they are wholly outside the glass (ink) or wholly under it (light).
 			const vc = veil(copyBox, R, rim);
 			const vn = veil({ x: 0, y: 0, w: vw, h: 64 }, R, rim);
-			const vk = veil(creditBox, R, rim);
 			pin.style.setProperty('--veil', vc.o.toFixed(3));
-			pin.style.setProperty('--veil-credit', vk.o.toFixed(3));
 			root.style.setProperty('--k6-nav-o', vn.o.toFixed(3));
-			if (vc.under !== lit.copy) lit.copy = vc.under;
-			if (vk.under !== lit.credit) lit.credit = vk.under;
+			if (vc.under !== lit) lit = vc.under;
 			if (vn.under !== navLit) {
 				navLit = vn.under;
 				root.toggleAttribute('data-nav-lit', navLit);
@@ -347,8 +344,10 @@
 			}
 		};
 		const onLeave = () => (ptr = null);
-		const doorOn = () => (doorHot = true);
-		const doorOff = () => (doorHot = false);
+		const doorEnter = () => (doorOver = true);
+		const doorExit = () => (doorOver = false);
+		const doorIn = () => (doorFocus = true);
+		const doorOut = () => (doorFocus = false);
 
 		if (!forceFlat) gl = createRenderer(canvas, goFlat);
 		if (!gl) flat = true;
@@ -366,10 +365,10 @@
 		pin.addEventListener('pointermove', onMove);
 		pin.addEventListener('pointerdown', onDown);
 		pin.addEventListener('pointerleave', onLeave);
-		doorEl.addEventListener('pointerenter', doorOn);
-		doorEl.addEventListener('pointerleave', doorOff);
-		doorEl.addEventListener('focus', doorOn);
-		doorEl.addEventListener('blur', doorOff);
+		doorEl.addEventListener('pointerenter', doorEnter);
+		doorEl.addEventListener('pointerleave', doorExit);
+		doorEl.addEventListener('focus', doorIn);
+		doorEl.addEventListener('blur', doorOut);
 		addEventListener('pointerup', onUp);
 		addEventListener('pointercancel', onUp);
 		document.addEventListener('visibilitychange', visible);
@@ -385,10 +384,10 @@
 			pin.removeEventListener('pointermove', onMove);
 			pin.removeEventListener('pointerdown', onDown);
 			pin.removeEventListener('pointerleave', onLeave);
-			doorEl.removeEventListener('pointerenter', doorOn);
-			doorEl.removeEventListener('pointerleave', doorOff);
-			doorEl.removeEventListener('focus', doorOn);
-			doorEl.removeEventListener('blur', doorOff);
+			doorEl.removeEventListener('pointerenter', doorEnter);
+			doorEl.removeEventListener('pointerleave', doorExit);
+			doorEl.removeEventListener('focus', doorIn);
+			doorEl.removeEventListener('blur', doorOut);
 			removeEventListener('pointerup', onUp);
 			removeEventListener('pointercancel', onUp);
 			document.removeEventListener('visibilitychange', visible);
@@ -436,7 +435,7 @@
 			</svg>
 		{/if}
 
-		<div class="copy" class:lit={lit.copy}>
+		<div class="copy" class:lit>
 			<div class="blocks">
 				<div class="block" class:on={copy === 'intro'}>
 					<h1>Every building is doing more than it shows.</h1>
@@ -467,7 +466,6 @@
 			</div>
 		</div>
 
-		<p class="credit" class:lit={lit.credit}>Generated images</p>
 	</div>
 	<span class="anchor" id="research"></span>
 </section>
@@ -485,7 +483,6 @@
 		background: var(--k6-paper);
 		touch-action: pan-y;
 		--veil: 1;
-		--veil-credit: 1;
 	}
 	.anchor {
 		position: absolute;
@@ -679,22 +676,6 @@
 	.door:hover .go,
 	.door:focus-visible .go {
 		transform: translateX(10px);
-	}
-
-	.credit {
-		position: absolute;
-		left: var(--k6-gut);
-		bottom: 40px;
-		margin: 0;
-		font-family: var(--k6-engraved);
-		font-stretch: 82%;
-		font-size: 12px;
-		letter-spacing: 0.012em;
-		color: var(--k6-ink-2);
-		opacity: var(--veil-credit);
-	}
-	.credit.lit {
-		color: var(--k6-light-2);
 	}
 
 	:is(a, button):focus-visible {

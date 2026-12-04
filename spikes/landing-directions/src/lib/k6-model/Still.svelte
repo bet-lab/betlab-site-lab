@@ -53,7 +53,6 @@
 			<span class="go">Read the research</span>
 			<span class="about">Thermal comfort, building energy systems, renewables, grid interaction and predictive control.</span>
 		</a>
-		<p class="credit">Generated images</p>
 	</section>
 </div>
 
@@ -131,13 +130,6 @@
 		max-width: 30em;
 		font-size: clamp(15px, 1.3vw, 18px);
 		line-height: 1.45;
-		color: var(--k6-ink-2);
-	}
-	.credit {
-		margin: 22px 0 0;
-		font-family: var(--k6-engraved);
-		font-stretch: 82%;
-		font-size: 12px;
 		color: var(--k6-ink-2);
 	}
 	.door:focus-visible {

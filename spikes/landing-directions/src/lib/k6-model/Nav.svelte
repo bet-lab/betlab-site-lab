@@ -10,7 +10,7 @@
 	let button: HTMLButtonElement | undefined = $state();
 	let sheet: HTMLElement | undefined = $state();
 
-	/** Only Research has a target on this study; the rest stay on the page. */
+	/** Only Research has a target on this page; the rest stay where they are. */
 	const target = (id: string) => (id === 'research' ? '#research' : '#top');
 
 	async function toggle() {
@@ -213,8 +213,7 @@
 		display: none;
 		flex-direction: column;
 		justify-content: space-between;
-		/* the bottom padding keeps the row clear of the fixed study badge */
-		padding: 92px var(--k6-gut) 52px;
+		padding: 92px var(--k6-gut) 28px;
 		background: var(--k6-paper);
 		color: var(--k6-ink);
 		opacity: 0;

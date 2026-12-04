@@ -122,7 +122,7 @@ reduced motion: 무대를 쓰지 않고 `Still.svelte`가 같은 걸음을 위�
 
 ## 가짜(설명용)인 것
 
-- 그림 전부가 생성물이다(모형, 읽기 셋, 깊이). 실제 건물·부지·연구 결과가 아니다. 화면에 `Generated images` 표시, 푸터에 같은 뜻의 문장.
+- 그림 전부가 생성물이다(모형, 읽기 셋, 깊이). 실제 건물·부지·연구 결과가 아니다. 화면에는 표시하지 않는다(2026-12-04 지시 — 맨 끝 "화면 밖 기록" 절에 적는다).
 - 열·구조·신호 읽기는 **그림**이다. 측정값·해석 결과가 아니고, 어떤 색도 온도나 값을 뜻하지 않는다. 숫자·단위·범례는 하나도 쓰지 않았다.
 - 여는 문장, 읽기 문장 셋, 열림 문장은 제안 문구다. 문의 설명("Thermal comfort, building energy systems, renewables, grid interaction and predictive control.")은
   사용자가 2026-12-04에 말한 자기 분야(실내 온열환경, 에너지, 설비, 재생에너지, 그리드, 모델예측제어)를 옮긴 것이다 — `content.ts`의 값이 아니다.
@@ -241,3 +241,51 @@ reduced motion: 무대를 쓰지 않고 `Still.svelte`가 같은 걸음을 위�
 - 렌즈가 부푸는 반응은 포인터·키보드에만 있다. 터치에서는 문이 렌즈와 이어지는 것이 보이지 않는다.
 - 휴대폰 메뉴: 마지막 메뉴(Blog)와 아랫줄(EN/KO) 사이가 넓게 빈다(전에도 그랬다. Join 버튼이 빠져 아랫줄이 더 조용해졌다).
 - 전·후 그림: `~/scratch/betlab-site-design-2026-12-04/round8/k6-model/nojoin/pairs/`, 바뀐 자리 목록: 같은 폴더의 `changes.json`.
+
+## 화면에서 제작 메모를 걷은 뒤 (2026-12-04)
+
+사용자: *"이런 류의 너의 제작시의 아티팩트를 결과물에 넣지 마. stock image 라던가, not real data 라던가 이런 문자들 여기저기 들어가잖아. 마치 진짜 최종판인 것처럼 다뤄.
+왜냐하면 디자인은 이런 글씨 하나 때문에 공간 배치와 느낌이 달라져."* 이 절의 수정은 후속 커밋 하나다(같은 커밋에 문·렌즈 반응의 포커스 수정도 들어 있다).
+
+### 화면에서 지운 문구 (전 → 후, 그 자리를 어떻게 다시 잡았나)
+
+| 어디 | 전 | 후 | 자리 |
+|---|---|---|---|
+| 무대 왼쪽 아래(모든 장면) | `Generated images` | 없음 | 줄과 그것을 위한 코드(테가 지나갈 때 숨기는 계산, 밝은 색 전환)를 통째로 뺐다. 왼쪽 아래는 빈 배경지 — 글 단이 세로 가운데에 서 있어 균형은 그대로다 |
+| 푸터 셋째 줄 | `Design study K6. The model and its readings are generated images, not a real site or lab data.` | 없음 | 푸터를 한 줄로 다시 짰다: 왼쪽에 `betlab · Building Energy Technology lab`, 오른쪽에 소속(좁은 화면은 두 줄). 높이 196 → 97px(1440×900), 아래 여백을 배지 자리(56px)에서 위와 같은 값으로 |
+| 화면 왼쪽 아래 고정 배지 | `SPIKE · K6 일부 수치·이미지는 가짜(설명용)`(공용 `SpikeBadge`) | 없음 | 페이지에서 컴포넌트를 뺐다(공용 파일은 그대로). 휴대폰 메뉴의 아래 여백을 배지를 피하던 52px에서 28px로 |
+| `<title>` | `betlab · K6 — the model and the reading lens` | `betlab · Building Energy Technology lab` | — |
+| `meta description` | `… Concept study K6: one white model, read through a lens as heat, zones and signals.` | `betlab, the Building Energy Technology lab at Chonnam National University. We read the energy moving through buildings, plants and districts, then model it, forecast it and make it work better.` | — |
+| 정지 구성의 끝 | `Generated images` | 없음 | 문 아래 줄이 빠져 문의 아래 선이 구역의 끝이 된다 |
+
+남긴 것(콘텐츠라고 본 것): 모형 그림의 `alt`("A white architectural scale model on a pale plinth: …")와 정지 구성 그림들의 설명 — 그림에 무엇이 있는지를 말하는 글이고, 이 페이지의 소재가 실제로 "건축 모형"이다.
+조작부의 `aria-label` "What the lens reads". 화면의 문장에 나오는 "the model"도 같은 뜻(소재)이다.
+
+스크롤 길이(전 → 후): 1440×900 5.42 → **5.31화면**, 390×844 5.45 → **5.34**. 정지 구성 5.51 → 5.37, 2.74 → 2.59. 고정 구간(4.2화면)과 대표 순간의 위치는 그대로다 — 줄어든 것은 푸터뿐이다.
+
+## 화면 밖 기록 (실제 사이트 전에 바꿀 것)
+
+**임시 매체 — 화면의 그림 전부가 생성물이다**(파일별 출처·프롬프트·가공은 `static/k6-model/MEDIA.md`).
+
+| 파일 | 어디서 | 어느 장면 |
+|---|---|---|
+| `land-base.webp`, `land-base-h.webp`, `phone-base.webp` | Magnific, GPT 2.6 생성(가로는 2배 업스케일) | 모든 장면의 흰 모형(바탕) |
+| `land-heat.webp`, `-h`, `phone-heat.webp` | 같은 모델, 바탕 그림 참조 생성 → 정합 | 렌즈 안 열 읽기(장면 1·4·5), 화면 전체로 열린 장면 |
+| `land-frame.webp`, `-h`, `phone-frame.webp` | 같음 | 렌즈 안 Zones 읽기(장면 2) |
+| `land-points.webp`, `-h`, `phone-points.webp` | 같음 | 렌즈 안 Signals 읽기(장면 3) |
+| `land-depth.webp`, `phone-depth.webp` | Depth Anything 3(바탕 그림에서) | 화면에 직접 보이지 않음(모형의 시차) |
+
+실제 사이트로 갈 때: 생성물의 사용 허가 조건을 확인하거나(지금 "미확인"), 연구실의 실제 대상(건물·캠퍼스 모형이나 사진)으로 다시 만든다. 읽기 그림은 실제 해석 결과가 아니다.
+
+**지어낸 수치·이름 — 없다.** 화면에 숫자, 단위, 범례, 눈금, 좌표, 건물·장비의 고유 이름이 하나도 없다. 렌즈 안에도 판독값이 없다(읽기는 그림뿐이다).
+읽기의 색은 값을 뜻하지 않는다: 열 읽기의 호박빛 창·설비, Signals 읽기의 호박색 점이 켜지고 잦아드는 것은 연출이지 측정이 아니다.
+
+**제안 문구(사실이 아닌 것)**: 여는 문장 "Every building is doing more than it shows.", 소개 문장의 뒤 절("We read the energy moving through buildings, plants and districts, then model it, forecast it and make it work better."),
+읽기 문장 셋, 열림 문장. 읽기의 이름 Heat · Zones · Signals는 이 화면의 장치 이름이지 연구실의 연구 주제 목록이 아니다.
+
+**사실로 쓴 것과 출처**: 연구실 이름·정식 이름·소속(`src/lib/content.ts`의 `lab`). 문의 설명에 든 분야("Thermal comfort, building energy systems, renewables, grid interaction and predictive control.")는
+사용자가 2026-12-04에 말한 자기 분야를 옮긴 것 — 실제 사이트에서는 연구 소개의 공식 문구와 맞춘다.
+
+**링크**: Research(내비·문)만 이 페이지 안의 끝 장면으로 가고, 문 `Read the research`와 나머지 메뉴·EN/KO는 갈 곳이 없어 `#top`이다. 실제 사이트에서 이어야 한다.
+
+**화면에서 지운 문구**: 위 절의 표.

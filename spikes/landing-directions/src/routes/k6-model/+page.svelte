@@ -7,7 +7,6 @@
 	import '@fontsource-variable/archivo/wdth.css';
 	import type { Attachment } from 'svelte/attachments';
 	import { lab } from '#lib/content.js';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Nav from '#lib/k6-model/Nav.svelte';
 	import Stage from '#lib/k6-model/Stage.svelte';
 	import Still from '#lib/k6-model/Still.svelte';
@@ -25,10 +24,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · K6 — the model and the reading lens</title>
+	<title>{lab.name} · {lab.fullName}</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University. Concept study K6: one white model, read through a lens as heat, zones and signals."
+		content="{lab.name}, the {lab.fullName} at {lab.university}. We read the energy moving through buildings, plants and districts, then model it, forecast it and make it work better."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href="media/phone-base.webp" media="(max-aspect-ratio: 17/25)" fetchpriority="high" />
@@ -47,9 +46,7 @@
 	<footer>
 		<p class="who"><span class="lab">{lab.name}</span> · {lab.fullName}</p>
 		<p>{lab.school}, {lab.university}, {lab.city}</p>
-		<p class="note">Design study K6. The model and its readings are generated images, not a real site or lab data.</p>
 	</footer>
-	<SpikeBadge label="K6" />
 </div>
 
 <style>
@@ -83,10 +80,14 @@
 	.lab {
 		text-transform: none;
 	}
+	/* one line: who on the left, where on the right; it folds to two on a narrow screen */
 	footer {
-		display: grid;
-		gap: 4px;
-		padding: clamp(28px, 5vw, 56px) var(--k6-gut) 56px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 6px 40px;
+		padding: clamp(22px, 3.2vw, 36px) var(--k6-gut);
 		border-top: 1px solid var(--k6-line);
 		font-size: 14px;
 		line-height: 1.5;
@@ -98,13 +99,6 @@
 	.who {
 		font-size: 16px;
 		color: var(--k6-ink);
-	}
-	.note {
-		margin-top: 10px;
-		font-family: var(--k6-engraved);
-		font-stretch: 82%;
-		font-size: 13px;
-		letter-spacing: 0.012em;
 	}
 	.skip {
 		position: fixed;
