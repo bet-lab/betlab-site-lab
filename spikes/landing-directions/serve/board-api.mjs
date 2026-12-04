@@ -209,14 +209,22 @@ function apply(s, op, now, seeds = {}) {
 			// whichever is later; a page that sends none is covered by the server's.
 			const cur = s.items[op.id];
 			const mine = seeds[op.id];
-			const seed = mine && op.seed ? (op.seed.t > mine.t ? op.seed : mine) : (mine ?? op.seed);
+			// (The server's own verdict for an entry is the one that counts; what a page sends is used
+			// only for an entry the server has none for — a page built earlier may carry another time.)
+			const seed = mine ?? op.seed;
 			// The verdict is weighed against the entry's bucket alone: `bt`, the time the bucket was
 			// chosen on the board (entries saved before `bt` existed have only `t`). A like or a note
 			// since the verdict does not make the old bucket the later word; a bucket chosen after it
 			// does. An entry saved for the first time starts from the verdict as well, so a page that
 			// does not know the verdict reads it from the entry. (The page's rule: merge.ts.)
-			const chosen = cur ? (cur.bt ?? cur.t ?? '') : '';
-			const from = seed && (!cur || seed.t > chosen) ? { ...cur, ...seed.fields, bt: seed.t } : cur;
+			// An entry with no bucket (only a like or a note) has no bucket time. The verdict's note
+			// never replaces a note the owner wrote on the board.
+			const chosen = cur ? (cur.bt ?? (cur.bucket === undefined ? '' : (cur.t ?? ''))) : '';
+			let from = cur;
+			if (seed && (!cur || seed.t > chosen)) {
+				from = { ...cur, ...seed.fields, bt: seed.t };
+				if (cur?.note !== undefined) from.note = cur.note;
+			}
 			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;
 			if ('bucket' in op.patch) s.items[op.id].bt = now;

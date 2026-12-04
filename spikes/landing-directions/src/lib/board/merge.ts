@@ -5,9 +5,21 @@ export type SeedCarry = { t: string; fields: Omit<ItemState, 't' | 'bt'> };
 
 /**
  * When the bucket of a saved entry was chosen on the board: `bt`. Entries saved before `bt` existed
- * have only the time of their last change of any kind, which is the best that is known of them.
+ * have only the time of their last change of any kind, which is the best that is known of them;
+ * an entry with no bucket at all (only a like or a note) has no bucket time.
  */
-const bucketTime = (saved: ItemState): string => saved.bt ?? saved.t ?? '';
+const bucketTime = (saved: ItemState): string =>
+	saved.bt ?? (saved.bucket === undefined ? '' : (saved.t ?? ''));
+
+/**
+ * A verdict's fields laid over a saved entry: its bucket and the rest, but never over a note the
+ * owner wrote on the board — the verdict's note only fills an empty one.
+ */
+function over(saved: ItemState | undefined, fields: Omit<ItemState, 't' | 'bt'>): ItemState {
+	const out: ItemState = { ...saved, ...fields };
+	if (saved?.note !== undefined) out.note = saved.note;
+	return out;
+}
 
 /** True when a verdict given at `t` is later than the bucket choice of a saved entry. */
 const later = (t: string | undefined, saved: ItemState | undefined): boolean =>
@@ -24,7 +36,10 @@ const later = (t: string | undefined, saved: ItemState | undefined): boolean =>
  * without a time. Times are `Date.prototype.toISOString()` strings, so they compare as text.
  */
 export function withSeed(seeded: ItemState | undefined, saved: ItemState | undefined): ItemState {
-	if (later(seeded?.t, saved)) return { ...saved, ...seeded };
+	if (seeded && later(seeded.t, saved)) {
+		const { t, bt: _bt, ...fields } = seeded;
+		return { ...over(saved, fields), t };
+	}
 	if (seeded && saved?.bt) {
 		// the owner chose on the board: the seed's bucket does not show through, even a cleared one
 		const { bucket: _bucket, ...rest } = seeded;
@@ -49,5 +64,5 @@ export function seedCarry(seeded: ItemState | undefined): SeedCarry | undefined 
  * must not write the verdict over a later choice made in another tab.
  */
 export function carried(saved: ItemState | undefined, seed: SeedCarry | undefined): ItemState | undefined {
-	return seed && (!saved || later(seed.t, saved)) ? { ...saved, ...seed.fields, bt: seed.t } : saved;
+	return seed && (!saved || later(seed.t, saved)) ? { ...over(saved, seed.fields), bt: seed.t } : saved;
 }
