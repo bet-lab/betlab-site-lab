@@ -142,7 +142,6 @@ export const elements: BoardElement[] = [
 		span: [17.17, 18.47],
 		phoneAt: 18.22
 	},
-
 	// ── S1 v2 · opens on the photograph, turns into dots over 0.9 screens ───────────────
 	{
 		study: 's1-reality-v2',
@@ -155,7 +154,6 @@ export const elements: BoardElement[] = [
 		at: 0.45,
 		span: [0, 0.9]
 	},
-
 	// ── S1 v3 · the same turn in 0.3 screens ────────────────────────────────────────────
 	{
 		study: 's1-reality-v3',
@@ -168,7 +166,6 @@ export const elements: BoardElement[] = [
 		at: 0.15,
 		span: [0, 0.3]
 	},
-
 	// ── S1 v4 · finer pointillism from the first frame ──────────────────────────────────
 	{
 		study: 's1-reality-v4',
@@ -181,139 +178,6 @@ export const elements: BoardElement[] = [
 		at: 0,
 		span: [0, 0.3]
 	},
-
-	// ── C3 · one bundle of 240 lines, rearranged per section ────────────────────────────
-	{
-		study: 'c3-editorial',
-		n: 1,
-		title: '선 240개의 원근 능선',
-		what: '은회색 종이 위쪽 대부분을 가는 선 240개가 원근 능선(숨은선 제거)으로 채우고, 아래 가운데에 52px 범주 한 줄과 고정폭 안내가 있다. 로드 뒤 2.4초 동안 줄이 뒤에서 앞으로 그려지고, 이후 줄마다 아주 작게 숨쉰다.',
-		role: 'hero',
-		device: ['lines'],
-		topic: 'general',
-		at: 0,
-		span: [0, 0.7]
-	},
-	{
-		study: 'c3-editorial',
-		n: 2,
-		title: '제도 채널과 막대 헤더',
-		what: '페이지 내내 고정된 0.5px 세로 제도 채널(좌우 89px 칸), 맨 위 한 줄 공지, 워드마크·메뉴와 검은 직사각형 JOIN 막대로 된 헤더. 모서리 0, 그림자 없음.',
-		role: 'nav',
-		device: ['layout', 'type'],
-		topic: 'general',
-		at: 0,
-		span: [0, 12.26]
-	},
-	{
-		study: 'c3-editorial',
-		n: 3,
-		title: '겹친 부하 곡선 다발',
-		what: '능선 줄들이 한 기준선으로 내려앉아 240개 하루 부하 곡선이 겹친 다발과 검은 중앙값이 된다. 왼쪽에는 sticky 리드 문장·사실과 주제 색인 01–04(링크).',
-		role: 'section',
-		device: ['lines', 'chart'],
-		topic: 'general',
-		at: 1.6,
-		span: [0.25, 2.4],
-		phoneAt: 1
-	},
-	{
-		study: 'c3-editorial',
-		n: 4,
-		title: '선 묶음이 다시 놓임',
-		what: '구역 위끝이 화면 75% → 30%를 지나는 0.45화면 동안, 같은 선 240개가 제 모양을 유지한 채 다음 그림의 자리로 옮겨 간다. 선마다 출발이 조금씩 늦고 선 안에서도 앞쪽이 먼저 움직여 묶음에 파도처럼 번진다. 구역마다 같은 장치다.',
-		role: 'transition',
-		device: ['lines'],
-		topic: 'general',
-		at: 2,
-		span: [1.8, 2.45],
-		phoneAt: 1.6
-	},
-	{
-		study: 'c3-editorial',
-		n: 5,
-		title: '배관도를 따라 누운 선',
-		what: '선들이 지구 배관망 평면도(수원 둘 × 건물 10, 수원마다 차선)를 따라 눕고, 잉크 사각 신호 12개가 배관을 달린다. PV-T·지중 루프 기호와 건물 사각이 붙는다.',
-		role: 'figure',
-		device: ['lines'],
-		topic: 'network',
-		at: 2.9,
-		span: [2.4, 3.8],
-		phoneAt: 2.4
-	},
-	{
-		study: 'c3-editorial',
-		n: 6,
-		title: '한 줄 예측이 240개 미래로',
-		what: '관측(잉크) 한 줄이 점선 경계를 지나면 구리색 예측이 되고, 스크롤하면 그 한 줄이 240개 미래로 열리며 p10–90·p25–75 띠가 함께 벌어진다.',
-		role: 'figure',
-		device: ['lines', 'chart'],
-		topic: 'uncertainty',
-		at: 4.5,
-		span: [3.8, 5.2],
-		phoneAt: 3.4
-	},
-	{
-		study: 'c3-editorial',
-		n: 7,
-		title: '좁은 통로로 모이는 리본',
-		what: '다섯 원천 건물(가는 막대)에서 나온 선 리본이 S자로 모형의 좁은 통로(위아래 헤어라인)에 모여 한 가닥이 되어 검은 새 건물에 닿는다. 구리 신호가 통로를 지나고, 스크롤하면 새 건물에서 구리색 예측 앙상블과 띠가 그려져 나온다.',
-		role: 'figure',
-		device: ['lines', 'chart'],
-		topic: 'ml',
-		at: 5.6,
-		span: [5.2, 6.6],
-		phoneAt: 4.5
-	},
-	{
-		study: 'c3-editorial',
-		n: 8,
-		title: '동심 사분원으로 떨어지는 띠',
-		what: '평행선 240개가 한 수평 띠로 흐르고, 스크롤하면 plant·storage·network·room 단계에서 아래쪽 가닥이 동심 사분원으로 꺾여 수직으로 떨어진다(30·20·15·10, 끝에 25). 위쪽 가장자리는 끝까지 곧다.',
-		role: 'figure',
-		device: ['lines'],
-		topic: 'exergy',
-		at: 7.1,
-		span: [6.6, 8.0],
-		phoneAt: 5.6
-	},
-	{
-		study: 'c3-editorial',
-		n: 9,
-		title: '선으로 그린 소프트웨어 판',
-		what: '왼쪽 소프트웨어 장부 01–04(docs 링크)와 프로젝트 자리표시 세 줄, 오른쪽 2×2 판에 선 60개씩으로 냉매 사이클(TMHP)·작은 능선(DeepTimeSeries)·엑서지 띠(enex)·문서 줄과 체크(reference-validator)가 그려진다.',
-		role: 'list',
-		device: ['lines', 'layout'],
-		topic: 'general',
-		at: 8.25,
-		span: [8.0, 9.5],
-		phoneAt: 5.94
-	},
-	{
-		study: 'c3-editorial',
-		n: 10,
-		title: '네 주제 표장과 논문 목록',
-		what: '왼쪽에 네 주제의 작은 선 표장(배관·예측 부채꼴·전이·엑서지)이 고정되어 머물고, 오른쪽으로 논문 10편 목록(주제 번호 01–04)이 지나간다.',
-		role: 'list',
-		device: ['lines', 'layout'],
-		topic: 'general',
-		at: 10,
-		span: [9.5, 11],
-		phoneAt: 6.84
-	},
-	{
-		study: 'c3-editorial',
-		n: 11,
-		title: '낮은 지평선 능선의 끝',
-		what: '표장이 화면 아래의 넓고 낮은 능선(가운데가 높은 지평선)으로 바뀌고, 그 위 가운데에 제목·문장과 검은 Join 막대, 아래에 주소와 색인 푸터가 놓인다.',
-		role: 'closing',
-		device: ['lines', 'type'],
-		topic: 'general',
-		at: 11.26,
-		span: [11, 12.26],
-		phoneAt: 9.26
-	},
-
 	// ── L1 · reading lens over intact photographs ───────────────────────────────────────
 	{
 		study: 'l1-lens',

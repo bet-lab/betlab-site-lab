@@ -47,7 +47,6 @@ export const elements: BoardElement[] = [
 		at: 1,
 		span: [0.5, 1.2]
 	},
-
 	// B — cinematic documentary: geothermal drilling footage
 	{
 		study: 'b-cinematic',
@@ -91,7 +90,6 @@ export const elements: BoardElement[] = [
 		at: 0.5,
 		span: [0, 1]
 	},
-
 	// C — light editorial: one year of load as a perspective ridge
 	{
 		study: 'c-editorial',
@@ -126,52 +124,6 @@ export const elements: BoardElement[] = [
 		span: [0.6, 2.1],
 		phoneAt: 0.7
 	},
-
-	// D — nature photo in dots: winter clearing to the ground below
-	{
-		study: 'd-nature',
-		n: 1,
-		title: '점묘로 그린 겨울 숲 건물',
-		what: '겨울 아침 숲속 빈터의 건물을 바로 위에서 찍은 사진을 WebGL 점 수만 개로 다시 그린다. 어둠 속 가운데의 유기적 덩어리에서 점묘 경계가 퍼지며 약 3초에 화면 전체로 열리고, 아래 가장자리에 68px 문장 한 줄이 놓인다.',
-		role: 'hero',
-		device: ['dots', 'photo'],
-		topic: 'general',
-		at: 0
-	},
-	{
-		study: 'd-nature',
-		n: 2,
-		title: '캡슐로 줄어드는 유리 내비',
-		what: '위쪽에 떠 있는 54px 유리 내비가 스크롤을 조금만 해도 워드마크·Menu·Join만 남은 430px 캡슐로 줄어든다. 유리는 뒤를 흐리고 어둡게 해 밝은 사진 위에서도 글자가 읽힌다.',
-		role: 'nav',
-		device: ['layout'],
-		topic: 'general',
-		at: 0.2,
-		span: [0, 0.2]
-	},
-	{
-		study: 'd-nature',
-		n: 3,
-		title: '골 유리 띠를 지나 땅속으로',
-		what: '스크롤하면 카메라가 건물 쪽 점 속으로 들어가며 점이 커지고, 아래에서 올라오는 땅 경계 띠에서 세로 골 유리 굴절이 일어난다. 띠를 지난 점들은 흙 지층의 줄로 다시 모이고 문장이 다음 구절로 바뀐다.',
-		role: 'transition',
-		device: ['dots', 'photo'],
-		topic: 'network',
-		at: 0.5,
-		span: [0.1, 0.9]
-	},
-	{
-		study: 'd-nature',
-		n: 4,
-		title: '땅속 지층 점과 열 번짐',
-		what: '지층 줄로 다시 모인 점들 사이에 보어홀 U관 몇 개가 서고, 그 둘레로 호박색 열이 번지며 천천히 숨 쉰다. 왼쪽에 가는 온도 눈금과 읽음값이 붙는다.',
-		role: 'figure',
-		device: ['dots', 'chart'],
-		topic: 'network',
-		at: 1,
-		span: [0.8, 1.3]
-	},
-
 	// A2 — dark instrument, round 2: glyph city swept by a day dial
 	{
 		study: 'a2-instrument',
@@ -204,30 +156,6 @@ export const elements: BoardElement[] = [
 		topic: 'general',
 		at: 0
 	},
-
-	// B2 — cinematic, round 2: city lights coming on at dusk
-	{
-		study: 'b2-cinematic',
-		n: 1,
-		title: '불이 켜지는 해 질 녘 도시',
-		what: '고정 카메라로 찍은 해 질 녘 도시 타임랩스가 화면 전체에 반복되고, 푸른 시간에서 약 10초에 걸쳐 다리와 창에 불이 켜진다. 왼쪽 아래 300 굵기 헤드라인 두 줄과 유리 버튼 하나.',
-		role: 'hero',
-		device: ['video', 'type'],
-		topic: 'general',
-		at: 0,
-		span: [0, 0.6]
-	},
-	{
-		study: 'b2-cinematic',
-		n: 2,
-		title: '예측 곡선을 그리는 HUD',
-		what: '건물 두 곳에 원형 표지와 꺾인 지시선이 붙고 이름이 타이핑된 뒤, 작은 예측 곡선(관측 실선 → 예측 점선 + 흰 반투명 구간 + 지금 세로선)이 왼쪽부터 그려지고 값(412 ± 38 KW 등)이 찍힌다.',
-		role: 'figure',
-		device: ['lines', 'chart'],
-		topic: 'uncertainty',
-		at: 0
-	},
-
 	// C2 — light editorial, round 2: district masterplan on paper
 	{
 		study: 'c2-editorial',
@@ -260,7 +188,6 @@ export const elements: BoardElement[] = [
 		topic: 'uncertainty',
 		at: 0
 	},
-
 	// D2 — nature photo in dots, round 2: lit windows rising into one stream
 	{
 		study: 'd2-nature',

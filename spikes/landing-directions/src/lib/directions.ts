@@ -34,7 +34,6 @@ export const directions = [
 	// Round 5: dynamic graphics other than particle scatter. Three extend the round-1 languages
 	// (A, C, B) into whole landings; two try new devices (flow lines, a reading lens).
 	{ slug: 'a3-instrument', round: 5, label: 'A3', name: 'Luminous lines and 3D', nameKo: '빛나는 선과 입체 (1차 A 계열 확장)', primary: 'Modal' },
-	{ slug: 'c3-editorial', round: 5, label: 'C3', name: 'Data drawn in lines', nameKo: '선으로 그린 데이터 (1차 C 계열 확장)', primary: 'Etched' },
 	{ slug: 'b3-cinematic', round: 5, label: 'B3', name: 'Instruments over footage', nameKo: '영상 위의 계측 (1차 B 계열 확장)', primary: 'T1 Energy' },
 	{ slug: 'f1-flow', round: 5, label: 'F1', name: 'Flow lines', nameKo: '흐름선 — 사진 위로 가는 선이 흐른다', primary: 'see notes' },
 	{ slug: 'l1-lens', round: 5, label: 'L1', name: 'Reading lens', nameKo: '판독 렌즈 — 사진은 그대로, 렌즈 안만 다르게 읽힌다', primary: 'see notes' },
@@ -46,18 +45,11 @@ export const directions = [
 	{ slug: 's2-swarm', round: 4, label: 'S2', name: 'One swarm of dots, start to finish', nameKo: '한 장면에서 시작한 점이 끝까지 간다', primary: 'Until Labs' },
 	{ slug: 's2-swarm-v2', round: 4, label: 'S2 v2', name: 'S2 revised: opens on the photograph, then turns into dots', nameKo: 'S2 수정판 — 사진으로 열고 점으로 바뀐다', primary: 'Until Labs' },
 	// Round 3: concept agreed first, whole landing as one scroll experience.
-	{ slug: 'k1-lenses', round: 3, label: 'K1', name: 'One city, four lenses', nameKo: '한 도시, 네 개의 렌즈', primary: 'Gradient Labs' },
-	{ slug: 'k1-lenses-v2', round: 3, label: 'K1 v2', name: 'K1 revised: finer model and lens drawings', nameKo: 'K1 수정판 — 모형과 렌즈 그림의 디테일을 올림', primary: 'Gradient Labs' },
-	{ slug: 'k2-scale', round: 3, label: 'K2', name: 'From a room to the city', nameKo: '방에서 도시까지', primary: 'Atlas Motion' },
-	{ slug: 'k4-masterplan', round: 3, label: 'K4', name: 'The master plan sheet', nameKo: '마스터플랜 도면', primary: 'Cantor8' },
-	{ slug: 'k5-data', round: 3, label: 'K5', name: 'From data to decisions', nameKo: '데이터가 결정이 되기까지', primary: 'Datalands' },
 	{ slug: 'k5-data-v2', round: 3, label: 'K5 v2', name: 'K5 revised: restrained type, quieter close', nameKo: 'K5 수정판 — 서체를 절제하고 마무리를 조용하게', primary: 'Datalands' },
 	{ slug: 'a2-instrument', round: 2, label: 'A2', name: 'Dark instrument', nameKo: '어두운 계측기·과학', primary: 'Modal' },
-	{ slug: 'b2-cinematic', round: 2, label: 'B2', name: 'Cinematic industrial film', nameKo: '시네마틱 산업 영상', primary: 'T1 Energy' },
 	{ slug: 'c2-editorial', round: 2, label: 'C2', name: 'Light editorial data', nameKo: '밝은 편집·데이터', primary: 'Etched' },
 	{ slug: 'd2-nature', round: 2, label: 'D2', name: 'Natural photography + WebGL', nameKo: '실사·자연 + WebGL 효과', primary: 'Until Labs' },
 	{ slug: 'a-instrument', round: 1, label: 'A', name: 'Dark instrument', nameKo: '어두운 계측기·과학', primary: 'Modal' },
 	{ slug: 'b-cinematic', round: 1, label: 'B', name: 'Cinematic industrial film', nameKo: '시네마틱 산업 영상', primary: 'T1 Energy' },
 	{ slug: 'c-editorial', round: 1, label: 'C', name: 'Light editorial data', nameKo: '밝은 편집·데이터', primary: 'Etched' },
-	{ slug: 'd-nature', round: 1, label: 'D', name: 'Natural photography + WebGL', nameKo: '실사·자연 + WebGL 효과', primary: 'Until Labs' }
 ] as const;

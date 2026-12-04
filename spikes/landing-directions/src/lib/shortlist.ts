@@ -64,12 +64,6 @@ export const shortlist: ShortlistEntry[] = [
 		by: 'owner',
 		note: '점묘 계열, 처음부터 고운 점묘. 주제 그림은 랜딩에서 뺌.'
 	},
-	{
-		slug: 'c3-editorial',
-		role: 'research',
-		by: 'owner',
-		note: '선으로 그린 데이터. 랜딩 후보로 고르지 않음 — 예측 부채꼴·전이 네트워크·엑서지 띠는 주제 설명 그림으로.'
-	}
 ];
 
 export const roleTitle: Record<Role, string> = {

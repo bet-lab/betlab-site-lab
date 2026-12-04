@@ -15,9 +15,7 @@ export type StyleId =
 	| 'flow-lines'
 	| 'lens'
 	| 'dot-data'
-	| 'miniature'
-	| 'scale-zoom'
-	| 'blueprint';
+	| 'miniature';
 
 export type StyleFamily = {
 	id: StyleId;
@@ -90,7 +88,7 @@ export const styleFamilies: StyleFamily[] = [
 		id: 'line-data',
 		title: '선으로 그린 데이터',
 		what: '밝은 종이 위 가는 선의 능선·부채꼴·띠. 절제된 편집 타이포.',
-		cover: 'c3-editorial:1'
+		cover: 'c2-editorial:1'
 	},
 	{
 		id: 'lens',
@@ -108,19 +106,7 @@ export const styleFamilies: StyleFamily[] = [
 		id: 'miniature',
 		title: '미니어처 도시',
 		what: '받침 위의 아이소메트릭 도시 모형을 렌즈마다 다르게 본다.',
-		cover: 'k1-lenses-v2:1'
-	},
-	{
-		id: 'scale-zoom',
-		title: '규모를 오가는 장면',
-		what: '방에서 도시까지 물러나는 카메라와 척도 눈금.',
-		cover: 'k2-scale:1'
-	},
-	{
-		id: 'blueprint',
-		title: '도면',
-		what: '짙은 바탕의 큰 도면 한 장을 카메라가 옮겨 다닌다.',
-		cover: 'k4-masterplan:1'
+		cover: 'k6-model:1'
 	}
 ];
 
@@ -139,7 +125,6 @@ export const studyStyle: Record<string, StyleId> = {
 	'w1-weave-v2': 'weave',
 	'p1-print': 'overprint',
 	'p1-print-v2': 'overprint',
-	'd-nature': 'photo-dots',
 	'd2-nature': 'photo-dots',
 	'd3-nature': 'photo-dots',
 	's1-reality': 'photo-dots',
@@ -153,21 +138,14 @@ export const studyStyle: Record<string, StyleId> = {
 	'a3-instrument': 'glow-lines',
 	'a3-instrument-v2': 'glow-lines',
 	'b-cinematic': 'footage',
-	'b2-cinematic': 'footage',
 	'b3-cinematic': 'footage',
 	'b3-cinematic-v2': 'footage',
 	'f1-flow': 'flow-lines',
 	'f1-flow-v2': 'flow-lines',
 	'c-editorial': 'line-data',
 	'c2-editorial': 'line-data',
-	'c3-editorial': 'line-data',
 	'l1-lens': 'lens',
-	'k5-data': 'dot-data',
 	'k5-data-v2': 'dot-data',
-	'k1-lenses': 'miniature',
-	'k1-lenses-v2': 'miniature',
-	'k2-scale': 'scale-zoom',
-	'k4-masterplan': 'blueprint'
 };
 
 /** Research themes as the owner names them, for the theme facet. */

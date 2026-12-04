@@ -18,15 +18,6 @@ export const seed: Record<string, ItemState> = {
 	'o1-objects': { bucket: 'landing' },
 	'h1-haze': { bucket: 'landing' },
 	...(timed as Record<string, ItemState>),
-	'k2-scale': { bucket: 'drop', note: '시각적으로는 훌륭하지만 공간 규모를 지나치게 강조.' },
-	'k4-masterplan': {
-		bucket: 'drop',
-		like: -1,
-		reasons: ['취향 아님'],
-		note: '색·디자인·서체가 취향이 아님.'
-	},
-	'k5-data': { note: '멋지지만 서체가 과시적.' },
-	'k1-lenses': { note: '디테일이 모자라 판단하기 어려움.' },
 	'b3-cinematic': { bucket: 'landing', note: '숏리스트. 더 프로페셔널하게 다듬을 것.' },
 	'b3-cinematic-v2': { bucket: 'landing' },
 	'a3-instrument': { bucket: 'landing' },
@@ -45,7 +36,6 @@ export const seed: Record<string, ItemState> = {
 		bucket: 'element',
 		note: '엑서지 관점, 벽체 열교, 미지 파라미터 추론 같은 곳에 쓸 수 있는 기법.'
 	},
-	'c3-editorial': { bucket: 'element' },
 	's1-reality': { note: 'ML·엑서지 그림이 촌스러움. 여는 점묘가 거칠어 사진의 원형이 안 보임.' },
 	's1-reality-v2': { note: '사진에서 점묘로 가는 구간이 너무 김.' }
 };
