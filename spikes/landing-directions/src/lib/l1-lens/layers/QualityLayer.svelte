@@ -124,7 +124,7 @@
 				style:opacity={smooth(0.92, 1, reveal)}>low-grade heat · {Math.round(left[3] * 100)}</text
 			>
 			<text class="dim" x={box.x1} y={box.top + box.thick * left[3] + 20} text-anchor="end" style:opacity={smooth(0.92, 1, reveal)}
-				>exergy, illustrative</text
+				>exergy</text
 			>
 		</g>
 		{#if probe && lens}
@@ -143,7 +143,7 @@
 				{lens}
 				w={view.w}
 				prefer="left"
-				lines={['HEAT QUALITY', 'warm: can still do work', 'grey: little left · illustrative']}
+				lines={['HEAT QUALITY', 'warm: can still do work', 'grey: little left']}
 			/>
 		{/if}
 	{/snippet}

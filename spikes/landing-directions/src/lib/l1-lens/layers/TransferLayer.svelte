@@ -141,7 +141,7 @@
 				lens={view.lenses[0]}
 				w={view.w}
 				angle={-50}
-				lines={['NEW BUILDING · little data', 'forecast with the shared model', 'illustrative']}
+				lines={['NEW BUILDING · little data', 'forecast with the shared model']}
 			/>
 		{/if}
 	{/snippet}

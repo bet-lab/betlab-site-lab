@@ -6,7 +6,6 @@
 	import '@fontsource-variable/hanken-grotesk';
 	import '@fontsource-variable/spline-sans-mono';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Nav from '#lib/l1-lens/Nav.svelte';
 	import Opening from '#lib/l1-lens/Opening.svelte';
 	import Intro from '#lib/l1-lens/Intro.svelte';
@@ -35,7 +34,6 @@
 		{
 			lines: [string, string];
 			reading: { name: string; how: string };
-			credit: string;
 			side: 'left' | 'right';
 			scrim?: 'side' | 'ends';
 		}
@@ -46,7 +44,6 @@
 				'Sources, storage and buildings are sized and controlled together, as one system.'
 			],
 			reading: { name: 'X-ray.', how: 'Edges of the photo, with supply and return traced on its own pipes.' },
-			credit: 'Temporary stock · J. Buchanan, Pexels',
 			side: 'left'
 		},
 		probabilistic: {
@@ -55,7 +52,6 @@
 				'One line becomes a band: narrow near now, wider further ahead.'
 			],
 			reading: { name: 'Bands.', how: 'Lit windows as contours; the forecast opens into its spread inside the lens.' },
-			credit: 'Temporary stock · M. Reding, Pexels',
 			side: 'right'
 		},
 		ml: {
@@ -64,7 +60,6 @@
 				'What is learned in some buildings travels to a new one, which forecasts with it.'
 			],
 			reading: { name: 'Structure.', how: 'Edges as a line drawing; links carry a shared model between towers.' },
-			credit: 'Temporary stock · Stephen JG, CC BY-SA 2.0',
 			side: 'left',
 			scrim: 'ends'
 		},
@@ -74,7 +69,6 @@
 				'Along the flow the band narrows: each step loses a share that can no longer do work.'
 			],
 			reading: { name: 'Quality.', how: 'Warm where heat can still do work, grey where little is left.' },
-			credit: 'Temporary stock · K. Miller, Pexels',
 			side: 'right'
 		}
 	};
@@ -108,11 +102,11 @@
 </script>
 
 <svelte:head>
-	<title>betlab · L1 · Reading lens</title>
+	<title>betlab · Building Energy Technology lab</title>
 	<link rel="icon" href="data:," />
 	<meta
 		name="description"
-		content="Direction study L1 for the betlab landing page: real photographs read through a lens — heat, an x-ray of edges, forecast bands, transfer between towers, heat quality."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 </svelte:head>
 
@@ -130,7 +124,6 @@
 					title={t.en}
 					lines={c.lines}
 					reading={c.reading}
-					credit={c.credit}
 					paper={papers.find((p) => p.topic === t.id)}
 					side={c.side}
 					scrim={c.scrim}
@@ -158,7 +151,6 @@
 	</main>
 </div>
 
-<SpikeBadge label="L1" />
 
 <style>
 	.l1 {

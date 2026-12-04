@@ -46,7 +46,6 @@
 		<p class="hint" style:opacity={1 - smooth(0.05, 0.25, T)}>
 			<span class="fine">Move to read</span><span class="coarse">The lens reads as you scroll</span> · Scroll to continue
 		</p>
-		<p class="credit">Temporary stock · K. Trolle, CC BY 4.0, modified</p>
 	</div>
 </section>
 
@@ -120,14 +119,6 @@
 			opacity: 0;
 		}
 	}
-	.credit {
-		position: absolute;
-		right: var(--gutter);
-		bottom: 26px;
-		margin: 0;
-		font: 400 10.5px/1 var(--mono);
-		color: rgba(236, 235, 230, 0.72);
-	}
 	@media (max-width: 720px) {
 		.copy {
 			top: 92px;
@@ -141,10 +132,6 @@
 		.who {
 			margin-top: 14px;
 			font-size: 11px;
-		}
-		.credit {
-			bottom: 50px;
-			font-size: 9.5px;
 		}
 		.hint {
 			font-size: 11px;

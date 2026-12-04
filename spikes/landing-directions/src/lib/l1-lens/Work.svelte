@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Projects and software. The four open-source packages share one wide scene (a plant control
 	// desk) split into four columns; the lens settles on the column you point at, or walks across
-	// them as you scroll. Projects are not public yet: their rows are marked placeholder.
+	// them as you scroll. The project rows were taken off the screen until projects are public.
 	import Stage from './Stage.svelte';
 	import Overlay from './Overlay.svelte';
 	import { photos } from './scenes.js';
@@ -83,22 +83,8 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="credit">Temporary stock · D. Ponomarev, Pexels</p>
 	</div>
 
-	<div class="projects">
-		<p class="k">Projects</p>
-		<ol>
-			{#each [1, 2, 3] as n (n)}
-				<li>
-					<span class="pn">P{n}</span>
-					<span class="pt">Project title</span>
-					<span class="pm">partner · years</span>
-					<span class="ph">placeholder</span>
-				</li>
-			{/each}
-		</ol>
-	</div>
 </section>
 
 <style>
@@ -199,56 +185,6 @@
 	.lit .docs {
 		opacity: 1;
 	}
-	.credit {
-		position: absolute;
-		right: 14px;
-		top: 18px;
-		margin: 0;
-		font: 400 10px/1 var(--mono);
-		color: rgba(236, 235, 230, 0.7);
-	}
-	.projects {
-		display: grid;
-		grid-template-columns: repeat(12, 1fr);
-		column-gap: 16px;
-		margin-top: 64px;
-	}
-	.projects .k {
-		grid-column: 1 / span 3;
-		margin: 0;
-		padding-top: 14px;
-		font: 400 12px/1.4 var(--mono);
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--muted);
-	}
-	.projects ol {
-		grid-column: 4 / -1;
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-top: 1px solid var(--rule);
-	}
-	.projects li {
-		display: grid;
-		grid-template-columns: 56px 1fr 1fr auto;
-		align-items: baseline;
-		padding: 14px 0;
-		border-bottom: 1px solid var(--rule);
-	}
-	.pn,
-	.pm,
-	.ph {
-		font: 400 12px/1.4 var(--mono);
-		color: var(--muted);
-	}
-	.pt {
-		font: 300 19px/1.3 var(--sans);
-		color: rgba(236, 235, 230, 0.62);
-	}
-	.ph {
-		letter-spacing: 0.04em;
-	}
 	@media (max-width: 720px) {
 		.work {
 			padding: 100px var(--gutter) 80px;
@@ -280,22 +216,6 @@
 		}
 		.shade {
 			background: linear-gradient(to right, rgba(9, 10, 11, 0.55), rgba(9, 10, 11, 0.1) 70%);
-		}
-		.projects {
-			display: block;
-			margin-top: 48px;
-		}
-		.projects .k {
-			padding: 0 0 12px;
-		}
-		.projects li {
-			grid-template-columns: 34px 1fr auto;
-		}
-		.pm {
-			display: none;
-		}
-		.pt {
-			font-size: 16px;
 		}
 	}
 </style>

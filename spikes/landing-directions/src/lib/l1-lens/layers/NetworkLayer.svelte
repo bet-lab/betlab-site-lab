@@ -60,7 +60,7 @@
 			<LensTag
 				lens={view.lenses[0]}
 				w={view.w}
-				lines={['X-RAY · edges of the photo', 'supply warm · return cool', 'flow illustrative']}
+				lines={['X-RAY · edges of the photo', 'supply warm · return cool']}
 			/>
 		{/if}
 	{/snippet}

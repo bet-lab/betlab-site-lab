@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Join and footer: the opening city returns as a wide band, now read as a structure drawing
-	// by a lens that walks it by itself; under it the invitation, the menu and the credits.
+	// by a lens that walks it by itself; under it the invitation and the menu.
 	import Stage from './Stage.svelte';
 	import Overlay from './Overlay.svelte';
 	import { closing } from './scenes.js';
@@ -8,14 +8,6 @@
 
 	let { reduced = false }: { reduced?: boolean } = $props();
 
-	const credits = [
-		'Harbour city — K. Trolle, Wikimedia Commons, CC BY 4.0, modified',
-		'Service pipes — J. Buchanan, Pexels License',
-		'Office facade — M. Reding, Pexels License',
-		'Office towers — Stephen JG, Wikimedia Commons, CC BY-SA 2.0, resized',
-		'Cooling towers — K. Miller, Pexels License',
-		'Control desk — D. Ponomarev, Pexels License'
-	];
 </script>
 
 <section id="join" class="closing" aria-labelledby="l1-join">
@@ -49,25 +41,7 @@
 			</p>
 			<p class="lab ko" lang="ko">{lab.universityKo}<br />{lab.nameKo}</p>
 		</div>
-		<div class="col soon">
-			<p class="k" id="people">People</p>
-			<p class="ph">placeholder</p>
-			<p class="k" id="news">News</p>
-			<p class="ph">placeholder</p>
-			<p class="k" id="blog">Blog</p>
-			<p class="ph">placeholder</p>
-		</div>
-	</div>
-	<div class="foot">
-		<p class="note">
-			Direction study L1. Readings are computed from the photos in the browser; drawn values are illustrative, not lab
-			measurements.
-		</p>
-		<ul class="credits">
-			{#each credits as c (c)}
-				<li>Temporary stock · {c}</li>
-			{/each}
-		</ul>
+		<div class="anchors" aria-hidden="true"><span id="people"></span><span id="news"></span><span id="blog"></span></div>
 	</div>
 </section>
 
@@ -169,42 +143,15 @@
 	.ko {
 		font-size: 15px;
 	}
-	.soon .k {
-		margin-bottom: 4px;
-	}
-	.ph {
-		margin: 0 0 16px;
-		font: 400 12px/1.4 var(--mono);
-		color: var(--muted);
-	}
-	.foot {
-		display: grid;
-		grid-template-columns: repeat(12, 1fr);
-		column-gap: 16px;
-		margin-top: 88px;
-		padding: 22px var(--gutter) 0;
-		border-top: 1px solid var(--rule);
-	}
-	.note {
-		grid-column: 1 / span 5;
-		margin: 0;
-		font: 400 11.5px/1.6 var(--mono);
-		color: var(--muted);
-	}
-	.credits {
-		grid-column: 7 / -1;
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		font: 400 11px/1.7 var(--mono);
-		color: var(--muted);
+	.anchors {
+		height: 0;
+		overflow: hidden;
 	}
 	@media (max-width: 720px) {
 		.band {
 			height: 300px;
 		}
-		.grid,
-		.foot {
+		.grid {
 			display: block;
 		}
 		.grid {
@@ -218,13 +165,6 @@
 		}
 		.col {
 			margin-top: 40px;
-		}
-		.foot {
-			margin-top: 56px;
-		}
-		.credits {
-			margin-top: 18px;
-			font-size: 10.5px;
 		}
 	}
 </style>

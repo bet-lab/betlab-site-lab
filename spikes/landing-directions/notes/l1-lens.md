@@ -133,3 +133,25 @@ S1의 두 그림(점 격자가 든 상자 둘과 호, 모래 같은 점 띠와 �
 - `svelte-autofixer` 모든 `.svelte` issues 없음.
 - 헤드리스 스크롤 프레임 간격(DPR 2): 1440×900 중앙 16.7ms · p95 16.7ms, 390×844 중앙 16.7ms · p95 16.8ms, 콘솔 오류 없음.
 - 캡처: `~/scratch/betlab-site-design-2026-12-03/captures-exact/l1-lens/`, 마우스·reduced·WebGL 없음·녹화는 `captures/l1-lens/`.
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+| 어디 | 전 | 후 |
+| --- | --- | --- |
+| 페이지 구석 | 시안 배지(`SpikeBadge` "L1") | 없음(불러오는 줄도 지움) |
+| `<title>` | `betlab · L1 · Reading lens` | `betlab · Building Energy Technology lab` |
+| 설명 메타 | "Direction study L1 for the betlab landing page: …" | "betlab, the Building Energy Technology lab at Chonnam National University." |
+| 첫 장면 우하단 | 크레딧 "Temporary stock · K. Trolle, CC BY 4.0, modified" | 없음(스타일·휴대폰 규칙 포함) |
+| 연구 장면 넷 | 크레딧 "Temporary stock · 작가, Pexels(또는 CC BY-SA)" (`credit` 속성·필드 포함) | 없음 |
+| 소프트웨어 장면 | 크레딧 "Temporary stock · D. Ponomarev, Pexels" | 없음 |
+| 렌즈 안 라벨 넷 | "illustrative", "flow illustrative", "exergy, illustrative", "grey: little left · illustrative" | 같은 라벨에서 표시만 지움("exergy", "grey: little left") |
+| 프로젝트 줄 | 세 줄(P1–P3 · "Project title" · "partner · years" · "placeholder") | 줄 전체를 화면에서 뺌(제목·기간 칸이 지어낸 틀이었다) |
+| 푸터 | 첫 줄 안내문 "Direction study L1. Readings are computed … illustrative, not lab measurements.", 사진 출처 여섯 줄, People·News·Blog 칸의 "placeholder" 셋 | 푸터 아랫줄 전체와 People·News·Blog 칸을 뺌(메뉴 링크가 가리키는 `#people`·`#news`·`#blog` 자리는 보이지 않는 점으로만 남겨 링크가 깨지지 않게 함) |
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 첫 장면 항구 사진, 연구 장면 사진 넷(배관·외벽·오피스 타워·냉각탑), 소프트웨어 장면 제어실 사진은 스톡 사진이다(출처·라이선스는 `media-manifest.json`·`static/l1-lens/MEDIA.md`). 크레딧 줄을 이 시안에서 뺐다. 라이선스가 요구하는 표기(예: CC BY·CC BY-SA)가 있으면 연구실 자체 사진으로 바꿀 때 최종판의 형식으로 둔다.
+- 지어낸 값: 렌즈 안 곡선·밴드·판독값 전부는 설명용 수치다(연구실 측정값이 아니다).
+- 빠진 것: 프로젝트 줄, People·News·Blog 칸(해당 페이지가 생기면 다시 둔다).

@@ -14,7 +14,6 @@
 		title,
 		lines,
 		reading,
-		credit,
 		paper,
 		side,
 		config,
@@ -28,7 +27,6 @@
 		title: string;
 		lines: [string, string];
 		reading: { name: string; how: string };
-		credit: string;
 		paper?: Paper;
 		side: 'left' | 'right';
 		config: SceneConfig;
@@ -71,7 +69,6 @@
 				</a>
 			{/if}
 		</div>
-		<p class="credit">{credit}</p>
 	</div>
 </section>
 
@@ -201,20 +198,6 @@
 		outline: 1px solid var(--text);
 		outline-offset: 6px;
 	}
-	.credit {
-		position: absolute;
-		bottom: 12px;
-		margin: 0;
-		font: 400 10.5px/1.2 var(--mono);
-		color: rgba(236, 235, 230, 0.7);
-		text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
-	}
-	.left .credit {
-		right: var(--gutter);
-	}
-	.right .credit {
-		left: calc(var(--gutter) + 200px);
-	}
 
 	@media (max-width: 720px) {
 		.left .scrim,
@@ -262,15 +245,6 @@
 			line-clamp: 2;
 			-webkit-box-orient: vertical;
 			overflow: hidden;
-		}
-		.credit,
-		.left .credit,
-		.right .credit {
-			top: 66px;
-			bottom: auto;
-			right: var(--gutter);
-			left: auto;
-			font-size: 9.5px;
 		}
 	}
 

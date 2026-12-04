@@ -16,7 +16,7 @@
 
 	const NOW = 0.3;
 	const N = 90;
-	// one illustrative series: a daily-load-like wave, a little noisy before "now"
+	// one drawn series: a daily-load-like wave, a little noisy before "now"
 	const wave = (u: number) =>
 		Math.sin(u * 15.5) * 0.018 + Math.sin(u * 5.1 + 0.6) * 0.012 + (u < NOW ? Math.sin(u * 61) * 0.004 : 0);
 
@@ -66,7 +66,7 @@
 				lens={view.lenses[0]}
 				w={view.w}
 				prefer="left"
-				lines={['FORECAST BAND · lit windows', 'p10–p90 · p25–p75 · median', 'illustrative']}
+				lines={['FORECAST BAND · lit windows', 'p10–p90 · p25–p75 · median']}
 			/>
 		{/if}
 	{/snippet}
