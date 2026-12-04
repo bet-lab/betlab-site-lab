@@ -90,6 +90,10 @@
 		let doorFocus = false;
 		let lean = 0;
 		let band = false;
+		// The end of the page: the footer pushes the pinned screen up, and the door — the one way on —
+		// would slide under the navigation. It docks under it instead (see frame).
+		let navBottom = 64;
+		let docked = 0;
 
 		const rel = (el: Element): Box => {
 			const a = el.getBoundingClientRect();
@@ -140,6 +144,8 @@
 			plateId = mqPhone.matches ? 'phone' : 'land';
 			box = rel(img);
 			copyBox = rel(copyEl);
+			copyBox.y -= docked;
+			navBottom = root.querySelector('.nav')?.getBoundingClientRect().bottom ?? 64;
 			side = getComputedStyle(copyEl).getPropertyValue('--side').trim() === '1';
 			gl?.resize(vw, vh, Math.min(devicePixelRatio || 1, vw <= 520 ? 3 : 2));
 			loadSet();
@@ -149,7 +155,7 @@
 		function field(x: number, y: number, R: number): [number, number] {
 			// 46 px clear of the text: the text only starts to fade when the rim comes within 36 px
 			const minX = side ? copyBox.x + copyBox.w + R + 46 : R * 0.72;
-			const minY = side ? 64 + R + 46 : copyBox.y + copyBox.h + R + 46;
+			const minY = side ? 64 + R + 46 : copyBox.y + docked + copyBox.h + R + 46;
 			return [clamp(x, Math.min(minX, vw - R * 0.72), vw - R * 0.72), clamp(y, Math.min(minY, vh - R * 0.6), vh - R * 0.6)];
 		}
 
@@ -180,6 +186,15 @@
 			if (raw > PINNED + 0.004 !== band) {
 				band = !band;
 				root.toggleAttribute('data-nav-band', band);
+			}
+			// While the pin is being pushed up, the text gives back as much of that as keeps the door's
+			// top rule 12 px clear of the navigation. The picture carries on; the door and the dial under
+			// it stop together. Nothing moves before the stage is let go (and the door is read only then:
+			// it is where it is drawn, less what it has already been given).
+			const dock = raw > PINNED ? Math.max(0, navBottom + 12 - (doorEl.getBoundingClientRect().top - docked)) : 0;
+			if (Math.abs(dock - docked) > 0.05) {
+				docked = dock;
+				copyEl.style.translate = dock ? `0 ${dock.toFixed(1)}px` : '';
 			}
 			ps = first ? p : ps + (p - ps) * k(0.09);
 			const b = beat(P, ps);
