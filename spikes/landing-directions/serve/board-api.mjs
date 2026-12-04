@@ -21,8 +21,6 @@ const ITEM_ID = /^[a-z0-9][a-z0-9-]{0,63}(:\d{1,3})?$/;
 const PIN_ID = /^[a-z0-9][a-z0-9-]{0,63}@m?\d{1,3}(\.\d{1,2})?$/;
 const REQUEST_ID = /^r\d{1,9}$/;
 const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
-// The time format of entries: Date.prototype.toISOString(). Such strings compare as text.
-const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const empty = () => ({ v: 1, rev: 0, items: {}, requests: [], taste: {} });
 
@@ -109,13 +107,9 @@ export function validate(body) {
 			id(body.id, ITEM_ID, 'id');
 			// null clears the element's own bucket (it then follows its study again).
 			itemFields(body.patch, 'patch', true);
-			// A verdict the owner gave in conversation (the page's seed for this entry) and when:
-			// `apply` saves it along when the entry on file is older than it.
-			if ('seed' in body) {
-				onlyKeys(body.seed, ['t', 'fields'], 'seed');
-				if (typeof body.seed.t !== 'string' || !ISO_TIME.test(body.seed.t)) fail('bad seed.t');
-				itemFields(body.seed.fields, 'seed.fields', false);
-			}
+			// `seed`: pages built while verdicts were still saved along with a change send it. It is
+			// accepted, so those pages keep working, and not used.
+			delete body.seed;
 			return body;
 		}
 		case 'request.add': {
@@ -164,68 +158,22 @@ export function validate(body) {
 	}
 }
 
-// Verdicts the owner gave in conversation, with their time: the page's timed seed. The server
-// applies them itself, so a change from a page that does not send them (a tab left open from
-// before they existed) is saved under them too. The file is read on every change (no restart when
-// it changes); when it cannot be read or is not whole, what was read before is used. The file
-// carries `rev`, which goes up with every change to it. A file whose `rev` is not lower than the
-// one held is taken whole — a corrected time or a withdrawn verdict takes effect; a file with a
-// lower `rev` (an older checkout passing through the working tree) is left unread. Until the file
-// has been read once, entries are not changed at all: saving one without its verdict would stamp
-// its old fields as the newest, and no later read could undo that.
-const SEED_FILE = process.env.BETLAB_BOARD_SEED || new URL('../src/lib/board/seed-timed.json', import.meta.url);
-let lastSeed = null;
-function timedSeed() {
-	try {
-		const o = JSON.parse(fs.readFileSync(SEED_FILE, 'utf8'));
-		if (!isObj(o) || !Number.isInteger(o.rev) || !isObj(o.verdicts)) throw new Error('not a verdict file');
-		const out = {};
-		for (const [id, v] of Object.entries(o.verdicts)) {
-			if (!ITEM_ID.test(id) || !wholeItem(v) || !isStr(v.t) || !ISO_TIME.test(v.t)) throw new Error(`bad entry ${id}`);
-			const { t, ...fields } = v;
-			out[id] = { t, fields };
-		}
-		if (!lastSeed || o.rev >= lastSeed.rev) lastSeed = { rev: o.rev, verdicts: out };
-	} catch (e) {
-		console.error(`board api: the verdict file could not be read (${e?.message ?? e}); ${lastSeed ? 'using the last copy read' : 'entries are not changed until it can'}`);
-	}
-	return lastSeed?.verdicts ?? null;
-}
-
 /** Apply a validated op to a state, in place. Returns extra fields for the event line. */
-function apply(s, op, now, seeds = {}) {
+function apply(s, op, now) {
 	const rev = s.rev + 1;
 	switch (op.op) {
 		case 'item': {
-			// Saving stamps the whole entry with `now`. If the entry on file is older than a verdict
-			// the owner gave in conversation, that verdict's fields are saved along — otherwise the
-			// entry's old fields (a bucket pressed before the verdict) would count as the newest once a
-			// like or a note is edited. Decided here, against the entry as it is on file now, so a
-			// tab that has not caught up cannot write the seed over a later choice from another tab.
-			// The verdict is the server's own (the timed seed on file) or the one the page sent,
-			// whichever is later; a page that sends none is covered by the server's.
+			// The saved entry holds only what the owner did on the board. A verdict given in
+			// conversation is never written into it: the page lays it over the entry when it shows it
+			// (src/lib/board/merge.ts), so a verdict that is corrected or withdrawn leaves nothing
+			// here to undo.
+			// `bt` is the time the bucket was chosen on the board; `t` the time of the last change of
+			// any kind. An entry saved before `bt` existed gets one now, before `t` moves: its `t` so
+			// far is the best that is known of when its bucket was chosen (an entry without even
+			// that: before any verdict). Otherwise a like or a note would make an old bucket look
+			// newly chosen. (The page's rule: `kept` in merge.ts.)
 			const cur = s.items[op.id];
-			const mine = seeds[op.id];
-			// (The server's own verdict for an entry is the one that counts; what a page sends is used
-			// only for an entry the server has none for — a page built earlier may carry another time.)
-			const seed = mine ?? op.seed;
-			// The verdict is weighed against the entry's bucket alone: `bt`, the time the bucket was
-			// chosen on the board (entries saved before `bt` existed have only `t`). A like or a note
-			// since the verdict does not make the old bucket the later word; a bucket chosen after it
-			// does. An entry saved for the first time starts from the verdict as well, so a page that
-			// does not know the verdict reads it from the entry. (The page's rule: merge.ts.)
-			// An entry with no bucket (only a like or a note) has no bucket time. The verdict's note
-			// never replaces a note the owner wrote on the board.
-			const chosen = cur ? (cur.bt ?? (cur.bucket === undefined ? '' : (cur.t ?? ''))) : '';
-			let from = cur;
-			if (seed && (!cur || seed.t > chosen)) {
-				from = { ...cur, ...seed.fields, bt: seed.t };
-				if (cur?.note !== undefined) from.note = cur.note;
-			} else if (cur && cur.bucket !== undefined && cur.bt === undefined && cur.t) {
-				// saved before `bt` existed: its `t` so far is the time its bucket is known by — kept
-				// as `bt` before this change moves `t` (a like must not make an old bucket look new)
-				from = { ...cur, bt: cur.t };
-			}
+			const from = cur && cur.bucket !== undefined && cur.bt === undefined ? { ...cur, bt: cur.t ?? '' } : cur;
 			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;
 			if ('bucket' in op.patch) s.items[op.id].bt = now;
@@ -272,7 +220,6 @@ export function createBoardApi(stateDir) {
 	const file = path.join(dir, 'board.json');
 	const events = path.join(dir, 'board-events.jsonl');
 	fs.mkdirSync(dir, { recursive: true });
-	timedSeed(); // read once now, so a later failed read has a copy to fall back on
 
 	const read = () => {
 		let raw;
@@ -360,9 +307,7 @@ export function createBoardApi(stateDir) {
 			const s = await serial(() => {
 				const s = read();
 				const now = new Date().toISOString();
-				const seeds = timedSeed();
-				if (op.op === 'item' && !seeds) throw new BadRequest('the verdict file cannot be read: entries are not changed until it can', 503);
-				const extra = apply(s, op, now, seeds ?? {});
+				const extra = apply(s, op, now);
 				write(s);
 				// The change is saved once the state file is written. A history line that cannot be
 				// appended must not turn that into an error: the page would send the change again.

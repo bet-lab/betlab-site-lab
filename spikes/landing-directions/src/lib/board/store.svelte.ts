@@ -4,7 +4,7 @@
 // answers the assistant writes with curl show up. Without a server (dev server, static hosting)
 // the state lives in this browser's storage only.
 import { seed } from './seed.js';
-import { seedCarry, withSeed } from './merge.js';
+import { withSeed } from './merge.js';
 import { applyOp, asState, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
 
@@ -151,12 +151,6 @@ export class BoardStore {
 	async send(op: BoardOp): Promise<boolean> {
 		// A press before the first read finished waits for it, so it goes to the right place.
 		if (this.mode === 'loading') await this.start();
-		// A change to an entry whose seed has a time carries that verdict along; whether it applies
-		// is decided where the change is saved, against the entry on file then (see merge.ts).
-		if (op.op === 'item') {
-			const carry = seedCarry(seed[op.id]);
-			if (carry) op = { ...op, seed: carry };
-		}
 		if (this.mode === 'local') {
 			// The change is applied to what is in storage at this moment, not to this tab's copy:
 			// another tab may have saved since this one last heard of it (a storage event can be late
