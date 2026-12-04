@@ -41,6 +41,8 @@ export class BoardStore {
 		return withSeed(seed[id], this.state.items[id]);
 	}
 
+	/** Server mode, and the server has not yet given a state: what is on screen is not the board. */
+	#unread = false;
 	#started: Promise<void> | undefined;
 	start(): Promise<void> {
 		this.#started ??= this.#start();
@@ -53,8 +55,10 @@ export class BoardStore {
 			// says so and keeps sending there (the server refuses to write over a file it cannot
 			// read). Falling back to browser storage would quietly keep the changes somewhere else.
 			this.mode = 'server';
-			if (got === 'broken') this.error = BROKEN;
-			else this.base = got;
+			if (got === 'broken') {
+				this.error = BROKEN;
+				this.#unread = true;
+			} else this.base = got;
 			this.#timer = setInterval(this.#onFocus, POLL_MS);
 			document.addEventListener('visibilitychange', this.#onVisible);
 			window.addEventListener('focus', this.#onFocus);
@@ -119,6 +123,7 @@ export class BoardStore {
 		}
 		if (this.error.startsWith('서버에 닿지') || this.error === BROKEN) this.error = '';
 		if (got.rev >= this.base.rev) this.base = got;
+		this.#unread = false;
 	}
 
 	/**
@@ -174,6 +179,15 @@ export class BoardStore {
 			if (this.error.startsWith('이 브라우저에')) this.error = '';
 			return true;
 		}
+		if (this.#unread) {
+			// The server has never given this page its state, so the press was made on an empty screen.
+			// It is not sent. The board is read once more instead; if that works the owner presses
+			// again, on the board as it is.
+			await this.refresh();
+			if (!this.#unread) this.error = '서버의 보드를 방금 읽었습니다. 누른 것은 보내지 않았으니 화면을 보고 다시 눌러 주세요.';
+			return false;
+		}
+		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
 		const p: Pending = { key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
 		let ok = false;
