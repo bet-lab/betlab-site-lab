@@ -348,9 +348,6 @@
 			<a class="door" href="#top">
 				<span class="name">{d.name}</span>
 				<span class="desc">{d.line}</span>
-				<span class="arrow" aria-hidden="true">
-					<svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
-				</span>
 			</a>
 		{/each}
 	</nav>
@@ -498,7 +495,7 @@
 	.door {
 		position: relative;
 		display: grid;
-		grid-template-columns: 1fr auto;
+		grid-template-columns: 1fr;
 		grid-template-rows: auto 1fr auto;
 		min-height: 212px;
 		box-sizing: border-box;
@@ -529,9 +526,22 @@
 		grid-column: 1;
 		grid-row: 2;
 		align-self: end;
+		justify-self: start;
 		font: 400 54px/1 var(--w-serif);
 		font-optical-sizing: auto;
 		letter-spacing: -0.02em;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.12em;
+		text-decoration-color: rgba(30, 22, 14, 0.22);
+		transition:
+			text-decoration-color 0.25s ease,
+			transform 0.25s cubic-bezier(0.2, 0.7, 0.1, 1);
+	}
+	.door:hover .name,
+	.door:focus-visible .name {
+		text-decoration-color: var(--w-ink);
+		transform: translateY(-2px);
 	}
 	.door .desc {
 		grid-column: 1;
@@ -539,16 +549,6 @@
 		margin-top: 14px;
 		font: 400 15px/1.4 var(--w-sans);
 		color: var(--w-muted);
-	}
-	.door .arrow {
-		grid-column: 2;
-		grid-row: 3;
-		align-self: end;
-		display: inline-flex;
-		transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.1, 1);
-	}
-	.door:hover .arrow {
-		transform: translateX(6px);
 	}
 	.stage.still .door {
 		opacity: 1;
