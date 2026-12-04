@@ -230,7 +230,9 @@
 			// Part names on the opened specimen.
 			let pd = '';
 			// The names let go first when the stage scrolls away (they would pass under the navigation).
-			const named = 1 - Math.min(1, release / 0.14);
+			// And they belong to the opened parts: while a part is still missing the unit stays closed,
+			// so there is nothing for them to point at.
+			const named = stage!.partsReady() ? 1 - Math.min(1, release / 0.14) : 0;
 			f.open.parts.forEach((part, n2) => {
 				const m = named < 1 ? { ...part, alpha: part.alpha * named } : part;
 				// A leader either runs out along an elbow or, on phones, drops straight down.

@@ -111,7 +111,9 @@ function gridGeometry(v: View) {
 	const side = v.phone ? 14 : 72;
 	const top = v.phone ? 132 : 148;
 	const bottom = v.phone ? 52 : 60;
-	const cell = Math.floor(Math.min((v.w - side * 2) / cols, (v.h - top - bottom) / rows));
+	// never less than a pixel: a window shorter than the margins would give a cell of zero or less,
+	// and every position derived from it would stop being a number
+	const cell = Math.max(1, Math.floor(Math.min((v.w - side * 2) / cols, (v.h - top - bottom) / rows)));
 	const x0 = (v.w - cell * cols) / 2;
 	const y0 = top + (v.h - top - bottom - cell * rows) / 2;
 	const cells: Rect[] = specimens.map((_, i) => ({

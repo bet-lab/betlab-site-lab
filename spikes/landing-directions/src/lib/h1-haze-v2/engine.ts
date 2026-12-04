@@ -370,8 +370,12 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 			const edgeB = riseEdge(Math.min(rise, arrival(kB)));
 
 			// The plate that carries the frame; if it has not arrived, hold the haze over everything.
+			// During a change of scene the outgoing plate carries the frame for as long as it shows: if
+			// the incoming one is late, the outgoing one finishes sinking as it would anyway (the late
+			// plate simply has nothing to show yet) and only then does the haze hold. Holding it from the
+			// midpoint on would blank a plate that is still half in view.
 			const main = cross ? (x < 0.5 ? kA : kB) : i;
-			const ready = main === LAST || plateOf(main) !== null;
+			const ready = main === LAST || plateOf(main) !== null || (cross !== null && plateA !== null);
 			if (ready && !shown) {
 				shown = true;
 				readyAt = time;

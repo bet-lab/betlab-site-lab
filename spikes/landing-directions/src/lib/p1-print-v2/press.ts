@@ -118,17 +118,25 @@ export class Press {
 		this.fbo = gl.createFramebuffer()!;
 	}
 
-	/** Size the coverage target to the drawing buffer. */
-	private target(cw: number, ch: number) {
+	/** Size the coverage target to the drawing buffer. False when the GPU could not provide it. */
+	private target(cw: number, ch: number): boolean {
 		const gl = this.gl;
-		if (cw === this.covW && ch === this.covH) return;
+		if (cw === this.covW && ch === this.covH) return true;
 		gl.bindTexture(gl.TEXTURE_2D, this.cov);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cw, ch, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
 		gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.cov, 0);
+		const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		if (!complete) {
+			// not remembered as sized: the next frame asks again
+			this.covW = 0;
+			this.covH = 0;
+			return false;
+		}
 		this.covW = cw;
 		this.covH = ch;
+		return true;
 	}
 
 	private program(frag: string, uniforms: string[]): Prog {
@@ -246,12 +254,13 @@ export class Press {
 		return r.w > 0.5 && r.h > 0.5 && r.x < this.W && r.y < this.H && r.x + r.w > 0 && r.y + r.h > 0;
 	}
 
-	draw(f: PressFrame) {
+	/** Prints one frame. False when nothing could be printed (the caller keeps its own picture up). */
+	draw(f: PressFrame): boolean {
 		const gl = this.gl;
 		const d = this.dpr;
 		const cw = gl.drawingBufferWidth;
 		const ch = gl.drawingBufferHeight;
-		this.target(cw, ch);
+		if (!this.target(cw, ch)) return false;
 		gl.viewport(0, 0, cw, ch);
 		gl.bindVertexArray(this.quad);
 		gl.disable(gl.BLEND);
@@ -336,6 +345,7 @@ export class Press {
 			}
 		}
 		gl.bindVertexArray(null);
+		return true;
 	}
 
 	private drawPlate(p: PlateCmd, time: number) {

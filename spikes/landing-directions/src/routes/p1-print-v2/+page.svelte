@@ -279,7 +279,7 @@
 			});
 			// once the paper panel covers the screen, only the panel and the doors are drawn
 			const covered = doorsTop <= 0;
-			press.draw({
+			const printed = press.draw({
 				time,
 				paper: PAPER,
 				inks: inkList,
@@ -302,7 +302,8 @@
 				panelTop: doorsTop < L.H ? doorsTop : null,
 				over: doorPlates(swatchRects)
 			});
-			if (!drawn) {
+			// Only a frame that was really printed may take over from the CSS print underneath.
+			if (printed && !drawn) {
 				drawn = true;
 				gl = true;
 			}
@@ -339,8 +340,8 @@
 					? { tex: null, rect: r, slot, cell: L.rest, angle: 0, solid: true }
 					: { tex: id, rect: r, slot, cell: L.rest, angle, focal: L.focal[id as PlateId], gamma, max };
 			});
-			press.draw({ time: 0, paper: PAPER, inks: inkList, pairs: pairList, plates, win: null, panelTop: doorsTop < L.H ? doorsTop : null, over: doorPlates(swatchRects) });
-			if (!drawn) {
+			const printed = press.draw({ time: 0, paper: PAPER, inks: inkList, pairs: pairList, plates, win: null, panelTop: doorsTop < L.H ? doorsTop : null, over: doorPlates(swatchRects) });
+			if (printed && !drawn) {
 				drawn = true;
 				gl = true;
 			}

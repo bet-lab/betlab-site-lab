@@ -104,6 +104,8 @@ export type Stage = {
 	sharp: Promise<void>;
 	/** Start fetching the parts of the opened specimen (call when the reader is on the way there). */
 	preloadParts: () => void;
+	/** True once all the parts have arrived; until then the unit stays closed and takes no part names. */
+	partsReady: () => boolean;
 	/** Fetch the larger versions of the measured specimens (large, dense screens only). */
 	upgrade: () => void;
 	dispose: () => void;
@@ -252,11 +254,14 @@ export function createStage(canvas: HTMLCanvasElement): Stage | null {
 	});
 	let partsStarted = false;
 	let partsReady = false;
+	let partsTries = 0;
 	function preloadParts() {
-		if (partsStarted || disposed) return;
+		if (partsStarted || partsReady || disposed) return;
 		partsStarted = true;
+		partsTries++;
 		void Promise.all(
 			pieces.map(async (pc) => {
+				if (pc.ready) return true;
 				const tx = await load(explode.piece(pc.pc.id), true);
 				if (!tx) return false;
 				pc.mat.uniforms.tMap.value = tx;
@@ -265,6 +270,9 @@ export function createStage(canvas: HTMLCanvasElement): Stage | null {
 			})
 		).then((ok) => {
 			partsReady = ok.every(Boolean);
+			// A part that failed is asked for again on a later call (three rounds at most); the ones
+			// that arrived are kept.
+			if (!partsReady && partsTries < 3) partsStarted = false;
 		});
 	}
 
@@ -383,5 +391,5 @@ export function createStage(canvas: HTMLCanvasElement): Stage | null {
 		renderer.dispose();
 	}
 
-	return { resize, render, ready, sharp, preloadParts, upgrade, dispose };
+	return { resize, render, ready, sharp, preloadParts, partsReady: () => partsReady, upgrade, dispose };
 }
