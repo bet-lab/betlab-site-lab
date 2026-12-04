@@ -69,6 +69,12 @@
 		const t0 = last;
 		let dirty = true;
 		let filmEl: HTMLVideoElement | null = null;
+		// Film playback state. A refused play() (autoplay blocked, low power mode) leaves the video
+		// paused, so without `filmBlocked` every frame would ask again. The poster stands in until the
+		// window is approached anew or the visitor makes a gesture.
+		let filmWanted = false;
+		let filmPending = false;
+		let filmBlocked = false;
 
 		const dpr = () => Math.min(2, window.devicePixelRatio || 1);
 		// the canvas's own box (it excludes a classic scrollbar, unlike innerWidth)
@@ -199,7 +205,22 @@
 			// the film: play only while the window is (about to be) open
 			if (video) {
 				const want = s > 1.25 && doorsTop > 0;
-				if (want && video.paused) video.play().catch(() => {});
+				if (want !== filmWanted) {
+					filmWanted = want;
+					filmBlocked = false; // each new approach gets one new attempt
+				}
+				if (want && video.paused && !filmPending && !filmBlocked) {
+					filmPending = true;
+					video.play().then(
+						() => {
+							filmPending = false;
+						},
+						() => {
+							filmPending = false;
+							filmBlocked = true;
+						}
+					);
+				}
 				if (!want && !video.paused) video.pause();
 			}
 			if (!press || !drawn) {
@@ -320,8 +341,14 @@
 			reduced = mq.matches;
 			dirty = true;
 		};
+		// A gesture lifts the browser's autoplay block, so the next frame may try the film again.
+		const onGesture = () => {
+			filmBlocked = false;
+		};
 		window.addEventListener('resize', onResize);
 		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('pointerdown', onGesture, { passive: true });
+		window.addEventListener('keydown', onGesture);
 		document.addEventListener('visibilitychange', onVis);
 		mq.addEventListener('change', onMq);
 
@@ -330,6 +357,8 @@
 			cancelAnimationFrame(raf);
 			window.removeEventListener('resize', onResize);
 			window.removeEventListener('scroll', onScroll);
+			window.removeEventListener('pointerdown', onGesture);
+			window.removeEventListener('keydown', onGesture);
 			document.removeEventListener('visibilitychange', onVis);
 			mq.removeEventListener('change', onMq);
 			canvas.removeEventListener('webglcontextlost', onLost);
