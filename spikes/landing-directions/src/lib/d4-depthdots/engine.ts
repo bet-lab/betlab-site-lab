@@ -53,7 +53,6 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 		const openPhoto = scenesEl[0]?.querySelector<HTMLElement>('.photo');
 		const closePhoto = scenesEl[LAST]?.querySelector<HTMLElement>('.photo');
 		const doorLinks = [...root.querySelectorAll<HTMLElement>('[data-door]')];
-		const tag = root.querySelector<HTMLElement>('.tag');
 		const cue = root.querySelector<HTMLElement>('.cue');
 		const debug = location.search.includes('dots-debug');
 
@@ -291,7 +290,6 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 				doorLinks.forEach((a) => (a.style.pointerEvents = open ? 'auto' : 'none'));
 			}
 			if (cue) cue.style.opacity = (1 - smooth(0.02, 0.12, p)).toFixed(3);
-			if (tag) tag.style.opacity = '1';
 
 			if (debug) {
 				(window as unknown as Record<string, unknown>).__dots = {
@@ -366,7 +364,6 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 			openPhoto?.removeAttribute('style');
 			closePhoto?.removeAttribute('style');
 			cue?.removeAttribute('style');
-			tag?.removeAttribute('style');
 		};
 	}
 

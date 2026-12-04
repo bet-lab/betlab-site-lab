@@ -1,11 +1,11 @@
 <script lang="ts">
-	// Concept D4 — depth dots. A night photograph opens into a cloud of fine dots that keep their
-	// place; the camera moves through their depth at one height, and a thick band of flowing dots
-	// carries the light on to the next place. The last cloud closes back into a photograph.
-	// See notes/d4-depthdots.md.
+	// D4 — depth dots. A night photograph opens into a cloud of fine dots that keep their place; the
+	// camera moves through their depth at one height, and a thick band of flowing dots carries the
+	// light on to the next place. The last cloud closes back into a photograph.
+	// The page carries no maker's notes on screen (no badge, no media or technique labels): what
+	// must change before a real site is listed in notes/d4-depthdots.md, media in static/…/MEDIA.md.
 	import '@fontsource-variable/archivo/wdth.css';
 	import '@fontsource-variable/ibm-plex-sans/wght.css';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { lab, nav } from '#lib/content.js';
 	import Nav from '#lib/d4-depthdots/Nav.svelte';
 	import Stage from '#lib/d4-depthdots/Stage.svelte';
@@ -20,10 +20,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · D4 — depth dots</title>
+	<title>betlab — Building Energy Technology lab</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — concept study D4."
+		content="betlab, the Building Energy Technology lab at Chonnam National University, models, forecasts and improves how buildings, cities and their energy systems use energy."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href={mediaUrl(photos[0].d)} media="not all and {MOBILE_QUERY}" />
@@ -56,10 +56,7 @@
 				</ul>
 			</nav>
 		</div>
-		<p class="fine">Concept study D4. Every photograph on this page is generated; none shows a real place.</p>
 	</footer>
-
-	<SpikeBadge label="D4" />
 </div>
 
 <style>
@@ -102,7 +99,7 @@
 
 	footer {
 		position: relative;
-		padding: 40px var(--gutter) 56px;
+		padding: 40px var(--gutter) 64px;
 		background: var(--bg);
 		color: var(--ink);
 	}
@@ -150,15 +147,9 @@
 		outline: 2px solid var(--accent);
 		outline-offset: 4px;
 	}
-	.fine {
-		margin: 44px 0 0;
-		font-size: 12px;
-		line-height: 1.5;
-		color: var(--ink-2);
-	}
 	@media (max-width: 700px) {
 		footer {
-			padding: 48px var(--gutter) 72px;
+			padding: 40px var(--gutter) 56px;
 		}
 		.foot-main {
 			flex-direction: column;

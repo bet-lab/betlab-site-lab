@@ -1,7 +1,8 @@
 # D4 `d4-depthdots` 매체 기록
 
 `media/` 폴더는 git에 올리지 않는다(`static/*/media/` 무시). 아래는 그 안의 파일이 어디서 왔는지다.
-모두 Magnific(Premium 계정)의 생성물이고, 실제 장소·건물·설비가 아니다. 화면에는 `Generated image` 표시를 단다.
+모두 Magnific(Premium 계정)의 생성물이고, 실제 장소·건물·설비가 아니다. 화면에는 이 사실을 표시하지 않는다(최종판처럼 다룬다, 2026-12-04 지시) —
+실제 사이트 전에 바꿀 목록은 `notes/d4-depthdots.md`의 "화면 밖 기록".
 허가: 응답에 허가 이름이 적혀 있지 않았다 — **미확인**(계정 플랜의 생성물 조건을 따름).
 
 원본(PNG)과 가공 스크립트는 `~/scratch/betlab-site-design-2026-12-04/round8/d4-depthdots/work/`(`orig/`, `scripts/bake.py`)에 있다(레포 밖).

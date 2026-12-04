@@ -53,7 +53,6 @@
 			</section>
 		{/each}
 
-		<p class="tag">Generated image</p>
 		<span class="cue" aria-hidden="true"><i></i></span>
 	</div>
 </div>
@@ -190,16 +189,6 @@
 	.door:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 4px;
-	}
-	.tag {
-		position: absolute;
-		right: var(--gutter);
-		bottom: 22px;
-		z-index: 3;
-		margin: 0;
-		font-size: 11px;
-		line-height: 1;
-		color: var(--ink-2);
 	}
 
 	/* ── Live stage ─────────────────────────────────────────────────────────────────────── */
@@ -380,9 +369,6 @@
 			margin-top: 16px;
 			padding: 0 18px;
 			font-size: 15px;
-		}
-		.tag {
-			bottom: 12px;
 		}
 		.live .cue {
 			display: none;

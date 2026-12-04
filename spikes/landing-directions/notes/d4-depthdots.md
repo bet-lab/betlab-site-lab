@@ -77,7 +77,7 @@ Token commitments: bg #02091b · ink #f2efe6 · ink-2 #a9b6cc · accent #dc9a3b(
 - 내비: `Join` 버튼을 뺐다(데스크톱·휴대폰 메뉴 시트). 메뉴는 Research · Projects · Software · Publications · People · News · Blog, EN/KO.
 - 끝 장면: `Join the lab` 문을 빼고 문장과 문 하나(`Read the research`, 높이 54px)를 한 덩어리로 짰다 — 문장 바로 밑 32px. 모집·합류를 떠올리게 하는 문구는 없다.
 - 건너뛰기 링크 `Skip to the research link`, 조각 `#close`. 키보드로 문에 닿으면 무대 끝으로 간다.
-- 캡처: `round8/d4-depthdots/captures/closing-no-join-{1440x900,390x844,844x390}.png`.
+- 캡처: `round8/d4-depthdots/captures/closing-{1440x900,390x844,844x390}.png`(화면 메모를 걷은 뒤 다시 찍음).
 
 ## 앞선 시안에서 남긴 것 / 버린 것
 
@@ -103,11 +103,42 @@ Token commitments: bg #02091b · ink #f2efe6 · ink-2 #a9b6cc · accent #dc9a3b(
 - 구름을 불러오는 도중 휴대폰 경계를 넘으면(창 크기·기기 회전) 진행 중인 요청을 끊고 새 화면의 구름을 처음부터 불러온다. 격자 응답을 1.5초씩 늦춘 채
   데스크톱 ↔ 휴대폰으로 바꾸는 검사(`work/breakpoint.mjs`)에서 두 엔진·두 방향 모두 구름 넷이 다 들어온다(고치기 전에는 하나도 들어오지 않고 멈췄다 — 리뷰가 찾음).
 
-## 가짜(설명용) 목록
+## 화면 밖 기록(실제 사이트 전에 바꿀 것)
 
-- 사진 넷과 세로 판 둘은 생성 이미지이고 실제 장소·건물·설비가 아니다(화면 `Generated image`, 푸터에 같은 말).
-- 점의 구름·띠·빛 넘겨주기는 데이터가 아니라 느낌을 주는 그림이다. 숫자·고유명·소식 없음. 사실로 쓴 것은 연구실 이름과 소속(content.ts)뿐.
-- 카피(여는 문장, 장면 두 줄, 맺음 문장)는 제안 문구다. 링크는 모두 `#top`.
+화면에는 만든 쪽의 메모를 넣지 않는다 — 최종판처럼 다룬다(2026-12-04 사용자 지시: "제작시의 아티팩트를 결과물에 넣지 마 … 마치 진짜 최종판인 것처럼 다뤄").
+표시를 지운 대신 바꿔야 할 것을 여기에 모은다.
+
+### 임시 매체 (모두 Magnific 생성 이미지 — 실제 장소·건물·설비가 아니다. 출처·허가는 `static/d4-depthdots/MEDIA.md`)
+
+| 파일 | 어디서 | 어느 장면 |
+|---|---|---|
+| `s1-water-d.webp` · `g1-water-d.webp` · `z1-water-d.png` · `s1-water-d-tiny.webp` | GPT 2.6 4k 생성 + Depth Anything 3 깊이 | 1 물가(여는 사진·구름), 데스크톱·가로 휴대폰 |
+| `s1-water-m.webp` · `g1-water-m.webp` · `z1-water-m.png` · `s1-water-m-tiny.webp` | GPT 2.6 2k 세로 생성 + 깊이 | 1 물가, 휴대폰 |
+| `s2-facade-d.webp` · `g2-facade-d.webp` · `z2-facade-d.png` | GPT 2.6 2k 생성 + 깊이 | 2 입면(구름, 정지 구성의 사진) |
+| `s3-roof-d.webp` · `g3-roof-d.webp` · `z3-roof-d.png` | GPT 2.6 2k 생성 + 깊이 | 3 옥상(구름, 정지 구성의 사진) |
+| `s4-street-d.webp` · `g4-street-d.webp` · `z4-street-d.png` | GPT 2.6 4k 생성 + 깊이 | 4 거리(닫는 사진·구름), 데스크톱·가로 휴대폰 |
+| `s4-street-m.webp` · `g4-street-m.webp` · `z4-street-m.png` | GPT 2.6 2k 세로 생성 + 깊이 | 4 거리, 휴대폰 |
+
+`alt` 글은 그림에 보이는 것만 적었다(생성물이라는 말 없음) — 실제 사진으로 바꾸면 `alt`도 그 사진에 맞게 다시 쓴다.
+
+### 지어낸 수치·이름
+
+- 화면에 수치·고유명·소식·수상·협력 기관이 없다. 사실로 쓴 것은 연구실 이름과 소속(`content.ts`의 `lab`)뿐.
+- 카피 넷(여는 문장 "Buildings and cities, read one point of light at a time.", 소개 문장, 장면 두 줄, 맺음 문장)은 제안 문구다 — 연구실이 문구를 정하면 바꾼다.
+- 점의 구름·띠·빛 넘겨주기는 데이터가 아니라 느낌을 주는 그림이다(측정값이 아님을 화면에 적지 않는다).
+- 링크는 모두 `#top`(메뉴·EN/KO·`Read the research`) — 실제 페이지 주소로 바꾼다.
+
+### 화면에서 지운 문구 (전 → 후)
+
+| 어디 | 전 | 후 · 그 자리를 어떻게 다시 잡았나 |
+|---|---|---|
+| 무대 오른쪽 아래(모든 장면, 데스크톱·휴대폰·가로 휴대폰) | `Generated image` | 삭제. 그 자리는 사진·점이 가장자리까지 간다(무대에 남는 장치는 아래 가운데의 스크롤 안내선 하나). |
+| 화면 왼쪽 아래 고정 배지(무대·푸터 위) | `SPIKE · D4 일부 수치·이미지는 가짜(설명용)`(`SpikeBadge`) | 삭제(컴포넌트 import도 걷음). |
+| 푸터 맨 아래 줄 | `Concept study D4. Every photograph on this page is generated; none shows a real place.` | 삭제. 푸터는 이름·주소 한 덩어리와 색인 한 덩어리로 끝나고, 아래 여백을 데스크톱 56→64px, 휴대폰 72→56px로 다시 맞췄다(휴대폰 72px는 배지 자리였다). |
+| `<title>` | `betlab · D4 — depth dots` | `betlab — Building Energy Technology lab` |
+| `meta description` | `… Chonnam National University — concept study D4.` | `betlab, the Building Energy Technology lab at Chonnam National University, models, forecasts and improves how buildings, cities and their energy systems use energy.` |
+
+전후 그림: `round8/d4-depthdots/captures/notes-removed-{chromium,webkit}-{d,m}.jpg`(왼쪽 전, 오른쪽 후, 지운 자리에 주황 점선과 번호).
 
 ## 브리프에서 벗어난 점과 이유
 
@@ -119,7 +150,7 @@ Token commitments: bg #02091b · ink #f2efe6 · ink-2 #a9b6cc · accent #dc9a3b(
 
 ## 남은 문제
 
-- **휴대폰 4.30–4.40화면**(옥상 → 거리 사이): 3×3 칸 가운데 위·아래 줄이 바탕색에 가깝다(빈 칸 최대 5, 3프레임). 띠 하나가 비스듬히 남는 어두운 0.1화면이다. 데스크톱은 같은 자리 빈 칸 최대 2.
+- **휴대폰 4.30–4.40화면**(옥상 → 거리 사이): 3×3 칸 가운데 위·아래 줄이 바탕색에 가깝다(빈 칸 최대 5, 3프레임). 띠 하나가 비스듬히 남는 어두운 0.1화면이다. 데스크톱은 같은 자리 4.30 한 프레임이 빈 칸 3(나머지 106프레임 최대 2 — 화면 메모를 걷기 전에는 왼쪽 아래 배지의 글자가 그 칸을 조금 밝혀 2로 셌다).
 - 휴대폰의 가로 구름(입면·옥상)은 구름당 약 15만 점이다. 헤드리스에서는 끊김이 없지만 실제 휴대폰 GPU는 재지 못했다.
 - 리본이 멀리서 옆으로 설 때 가는 밝은 선이 잠깐 남는다(밝기를 90%까지 줄였다).
 - 생성 사진의 티: 거리 장면은 좌우 대칭이 지나쳐 렌더처럼 보인다. 물가 장면은 기준 후보와 거의 같은 구도다(톤은 맞지만 새로움은 적다).
