@@ -211,3 +211,25 @@ reduced motion / WebGL2 없음: 고정과 풀림 연출이 없다. 구역마다 
 - 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures/s2-swarm/`
 - 코드: `src/routes/s2-swarm/+page.svelte`, `src/lib/s2-swarm/`(stage.ts 흐름·스크롤, swarm.ts 무리·전환, formations.ts 그림, photo.ts 사진 표본,
   engine.ts WebGL2, draw2d.ts 정지 그림, VectorLayer.svelte 벡터 선, GlassNav.svelte)
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+| 어디 | 전 | 후 |
+| --- | --- | --- |
+| 페이지 구석 | 시안 배지(`SpikeBadge` "S2 v2") | 없음(불러오는 줄도 지움) |
+| `<title>` | `betlab · S2 v2 · One scene, one swarm` | `betlab · Building Energy Technology lab` |
+| 설명 메타 | "Spike S2 for the betlab landing page: …" | "betlab, the Building Energy Technology lab at Chonnam National University." |
+| 첫 장면 사진 위 | "Temporary stock image · K. Trolle, CC BY 4.0, modified" | 없음(스타일·휴대폰 규칙 포함) |
+| 맺는 장면 사진 틀 안 | 같은 크레딧 줄 | 없음 |
+| 연구 장면 넷 우하단 | "illustrative · not lab data" | 없음(스타일·휴대폰 규칙 포함) |
+| 프로젝트·소프트웨어 절 | 눈썹 "(05) Projects · Software", 제목 "Open tools, and the projects they come from.", 왼쪽 목록 셋("Placeholder project 01–03" + "placeholder") | "(05) Software", "Open tools.", 목록을 뺌(점들이 따라 그리던 프로젝트 칸도 없어져 소프트웨어 카드 넷만 그린다) |
+| 맺는 장면 | 버튼 아래 "/ contact details · placeholder" | 없음 |
+| 푸터 | People·News·Blog 옆 "placeholder" 셋, 아래 띠 오른쪽 "Photo: K. Trolle, CC BY 4.0, modified · temporary stock · figures illustrative" | 링크만 남김, 띠에는 워드마크만 남김 |
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 첫 장면·맺는 장면의 항구 야경 사진(스톡 사진, 출처·라이선스는 `media-manifest.json`·`static/s2-swarm-v2/MEDIA.md`)과 연구 장면 사진들. 크레딧 줄을 이 시안에서 뺐다. 라이선스가 요구하는 표기가 있으면 연구실 자체 사진으로 바꿀 때 최종판의 형식으로 둔다.
+- 지어낸 값: 점들이 그리는 그림 속 곡선·눈금·판독값 전부는 설명용 수치다(연구실 측정값이 아니다).
+- 빠진 것: 프로젝트 목록(공개할 프로젝트가 생기면 소프트웨어 카드 옆에 다시 둔다). 푸터의 People·News·Blog 링크는 대상 페이지가 아직 없다.
