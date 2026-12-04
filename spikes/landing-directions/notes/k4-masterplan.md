@@ -189,3 +189,4 @@ reduced motion: 고정 무대 없음. 시트 전체 그림 한 장 → 각 장 �
 - 프로젝트 구역의 빗금 칸 셋(P-A·P-B·P-C)은 자리 채움이다 — 실제 과제가 있을 때 채운다.
 - People·News·Blog·한국어 페이지는 아직 없다(칸 제목과 링크 대상만 있음).
 - 표제란의 도면 번호 `BL-00`, 시트 `01 / 01`은 도면 양식을 위한 값이다.
+- 움직이는 구성의 도면 `aria-label` · `… people and join cells. Illustrative.` → `Illustrative.` 지움 (Stage.svelte)

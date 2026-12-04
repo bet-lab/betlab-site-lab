@@ -56,7 +56,7 @@
 	const activeTopic = $derived(activePaper >= 0 ? papers[activePaper]?.topic : undefined);
 
 	const label =
-		'Masterplan drawing of the lab on one sheet: a systems schematic of a renewable energy network, a section through a probabilistic forecast, an exploded axonometric of a building with sensors feeding a model, and an exergy flow band; along the bottom an equipment schedule of software, project parcels, a drawing register of papers, and people and join cells. Illustrative.';
+		'Masterplan drawing of the lab on one sheet: a systems schematic of a renewable energy network, a section through a probabilistic forecast, an exploded axonometric of a building with sensors feeding a model, and an exergy flow band; along the bottom an equipment schedule of software, project parcels, a drawing register of papers, and people and join cells.';
 
 	$effect(() => {
 		if (!root || !svg || !stageEl || !overlay) return;
