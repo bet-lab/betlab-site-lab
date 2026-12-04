@@ -268,4 +268,42 @@
 			font-size: 12px;
 		}
 	}
+	/* Short landscape windows: a narrow one wraps the address, so the band is a little taller; a very
+	   short one (300px or less) gets the lowest band, so the closing sentence and its link still fit
+	   between the navigation and the footer. */
+	@media (max-height: 520px) and (orientation: landscape) and (max-width: 520px) {
+		.dots {
+			--foot: 124px;
+		}
+		.foot-main {
+			gap: 6px;
+			padding-top: 12px;
+		}
+	}
+	@media (max-height: 300px) and (orientation: landscape) {
+		.dots {
+			--foot: 84px;
+		}
+		.foot-main {
+			gap: 4px;
+			padding-top: 8px;
+		}
+		.mark {
+			font-size: 15px;
+		}
+		.where {
+			font-size: 11px;
+		}
+		footer ul {
+			gap: 0 14px;
+		}
+		footer a {
+			font-size: 11.5px;
+		}
+	}
+	@media (max-height: 300px) and (orientation: landscape) and (max-width: 520px) {
+		.dots {
+			--foot: 96px;
+		}
+	}
 </style>

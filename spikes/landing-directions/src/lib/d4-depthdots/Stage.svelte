@@ -441,6 +441,37 @@
 		}
 	}
 
+	/* Short landscape windows: the closing scene of the still page is exactly one screen less the
+	   footer (the island fits it there), and a very short window steps the closing down a size. */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.track:not(.live) [data-scene='3'] {
+			min-height: calc(100svh - var(--foot, 0px));
+		}
+	}
+	@media (max-height: 300px) and (orientation: landscape) {
+		[data-scene='3'] .island {
+			top: 58px;
+		}
+		[data-scene='3'] h2 {
+			font-size: 17px;
+		}
+		.door {
+			height: 32px;
+			margin-top: 8px;
+			padding: 0 16px;
+			font-size: 13px;
+		}
+	}
+	@media (max-height: 260px) and (orientation: landscape) {
+		[data-scene='3'] .island {
+			top: 57px;
+		}
+		.door {
+			height: 30px;
+			margin-top: 6px;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.door {
 			transition: none;
