@@ -39,8 +39,10 @@ export function locate(p: number) {
 export function fogAt(i: number, t: number) {
 	const last = SCENE_COUNT - 1;
 	if (i === last) return 1 - smooth(0.0, 0.26, t);
-	const fogIn = i > 0 ? 1 - smooth(0.015, 0.2, t) : 0;
-	const fogOut = smooth(0.78, 0.985, t);
+	// Kept short: with the wider ramps (0.78–0.985 out, 0.015–0.2 in) the screen held nothing but the
+	// level line for about 0.2 screens at every change of scene.
+	const fogIn = i > 0 ? 1 - smooth(0.004, 0.13, t) : 0;
+	const fogOut = smooth(0.85, 0.996, t);
 	return Math.max(fogIn, fogOut);
 }
 
@@ -50,7 +52,8 @@ export const clearAt = (i: number, t: number) => (i === SCENE_COUNT - 1 ? smooth
 /** Text island: 0 hidden, 1 shown. `rise` is 0..1 while it comes in, `leave` while it goes. */
 export function islandAt(i: number, t: number) {
 	const last = SCENE_COUNT - 1;
-	const rise = i === 0 ? 1 : i === last ? smooth(0.1, 0.34, t) : smooth(0.13, 0.3, t);
+	// The doors follow the clearing closely, so the bright haze is never left empty for long.
+	const rise = i === 0 ? 1 : i === last ? smooth(0.03, 0.22, t) : smooth(0.1, 0.27, t);
 	const leave = i === last ? 0 : smooth(0.54, 0.72, t);
 	return { rise, leave, opacity: rise * (1 - leave) };
 }
