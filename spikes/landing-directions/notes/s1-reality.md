@@ -117,3 +117,24 @@ Token commitments:
 - 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures/s1-reality/`
 - 코드: `src/routes/s1-reality/+page.svelte`, `src/lib/s1-reality/`(stage.ts·shaders.ts·DotScene — 점 무대, figures/*.ts — 그림 정의,
   TopicScene·ResearchIntro·Work·DotCard·Papers·Closing·TopicGlyph·GlassNav)
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+| 어디 | 전 | 후 |
+| --- | --- | --- |
+| 페이지 구석 | 시안 배지(`SpikeBadge` "S1") | 없음(불러오는 줄도 지움) |
+| `<title>` | `betlab · S1 · Reality dissolves into the research figure` | `betlab · Building Energy Technology lab` |
+| 설명 메타 | "Direction study S1 for the betlab landing page: …" | "betlab, the Building Energy Technology lab at Chonnam National University." |
+| 첫 장면 우하단 | 크레딧 "Temporary stock · K. Trolle, CC BY 4.0, modified" | 없음(스타일 포함) |
+| 연구 장면 넷 우하단 | 크레딧 "Temporary stock · 작가, Pexels(또는 CC)" (`credit` 속성·필드 포함) | 없음 |
+| 그림 속 글자(캔버스) | 네 그림의 오른쪽 아래 "illustrative", "illustrative forecast", "illustrative network" | 엑서지·ML 그림은 줄 자체를 지움, 네트워크·예측 그림은 "network"·"forecast" |
+| 푸터 | 세 번째 칸 "Temporary stock" + 사진 출처 다섯 줄 | 칸 전체 없음(주소·목록 두 칸만 남음) |
+| 프로젝트 절 | 안내문 "Project pages are being written. The cards below hold their place.", 카드 셋("placeholder" 표시 · 지어낸 프로젝트 제목 · "Project page coming") | 프로젝트 카드 전체를 화면에서 뺌. 절의 머리(같은 제목 "Where the figures go to work.")가 소프트웨어 소개 문장을 이어받고, 쪽 번호가 (06) Software · (07) Publications · (08) Join 으로 당겨졌다. `#projects` 링크는 이 절로 간다 |
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 첫 장면 사진(항구 야경)과 연구 장면 사진 넷(배관·외벽·제어실·냉각탑)은 스톡 사진이다(출처·라이선스는 `media-manifest.json`·`static/s1-reality/MEDIA.md`). 크레딧 줄을 이 시안에서 뺐다. 라이선스가 요구하는 표기가 있으면 연구실 자체 사진으로 바꿀 때 최종판의 형식으로 둔다.
+- 지어낸 값: 그림 속 곡선·눈금·라벨 값 전부는 설명용 수치다(연구실 측정값이 아니다).
+- 지어낸 프로젝트: 빼기 전 카드의 제목 셋("A heat-pump network for a mixed-use block" 등)은 실제 프로젝트가 아니었다. 공개할 프로젝트가 생기면 실제 제목으로 소프트웨어 위에 다시 둔다(`DotCard` 컴포넌트는 그대로 있다).
