@@ -306,4 +306,32 @@
 			--foot: 96px;
 		}
 	}
+	/* Landscape windows narrower than any phone held sideways: the address and the index wrap to more
+	   lines, so the band grows to hold them and its type steps down. */
+	@media (max-height: 520px) and (orientation: landscape) and (max-width: 420px) {
+		.dots {
+			--foot: 136px;
+		}
+		.foot-main {
+			gap: 4px;
+			padding-top: 8px;
+		}
+		.mark {
+			font-size: 15px;
+		}
+		.where {
+			font-size: 11px;
+		}
+		footer ul {
+			gap: 0 12px;
+		}
+		footer a {
+			font-size: 12px;
+		}
+	}
+	@media (max-height: 300px) and (orientation: landscape) and (max-width: 420px) {
+		.dots {
+			--foot: 112px;
+		}
+	}
 </style>
