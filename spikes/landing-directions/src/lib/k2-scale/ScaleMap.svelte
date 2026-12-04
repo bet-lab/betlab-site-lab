@@ -113,7 +113,6 @@
 			<h2 id="k2-map-title">Every piece of work sits somewhere on the scale.</h2>
 			<p class="sub">
 				Projects, software and papers, placed where they act — from one radiator to the city.
-				<span class="tag">scale tags · illustrative</span>
 			</p>
 		</header>
 
@@ -127,7 +126,6 @@
 		<div class="group" id="projects">
 			<div class="group-head">
 				<h3>Projects</h3>
-				<span class="ph">placeholder</span>
 			</div>
 			<ol class="slots">
 				{#each projectSlots as p (p.scale)}
@@ -136,9 +134,7 @@
 							<img src={imageUrl(scaleScene[p.scale], true)} alt="" loading="lazy" style:object-position={p.crop} />
 							<span class="slot-scale">{scaleLabel[p.scale]}</span>
 						</div>
-						<p class="mono">Project · placeholder</p>
 						<h4>{scaleName[p.scale]}-scale project</h4>
-						<p class="desc">Page to come. Nothing here describes real work yet.</p>
 						<span class="mini" aria-label="Scale {scaleLabel[p.scale]}">
 							{#each strip(p.scale) as on, i (i)}<i class:on></i>{/each}
 						</span>
@@ -248,9 +244,7 @@
 		margin-bottom: 72px;
 	}
 	.eyebrow,
-	.mono,
-	.ph,
-	.tag {
+	.ph {
 		font-family: var(--mono);
 		font-size: 11.5px;
 		letter-spacing: 0.08em;
@@ -275,13 +269,6 @@
 		font-size: 17px;
 		line-height: 1.5;
 		color: var(--bone-ink-2);
-	}
-	.tag {
-		display: inline-block;
-		margin-left: 6px;
-		padding: 1px 6px;
-		border: 1px solid var(--rule-strong);
-		font-size: 10.5px;
 	}
 	.axis {
 		position: sticky;
@@ -378,23 +365,12 @@
 		letter-spacing: -0.03em;
 		color: var(--bone);
 	}
-	.slot .mono {
-		margin: 14px 0 6px;
-		color: var(--bone-ink-2);
-		font-size: 10.5px;
-	}
 	h4 {
-		margin: 0;
+		margin: 14px 0 0;
 		font-family: var(--display);
 		font-weight: 600;
 		font-size: 19px;
 		letter-spacing: -0.01em;
-	}
-	.desc {
-		margin: 6px 0 0;
-		font-size: 14.5px;
-		line-height: 1.45;
-		color: var(--bone-ink-2);
 	}
 	.mini {
 		display: none;

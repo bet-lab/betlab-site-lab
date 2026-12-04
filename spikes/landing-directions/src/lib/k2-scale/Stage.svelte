@@ -281,7 +281,6 @@
 					<b>{formatMetres(metres)}</b>
 				</span>
 			</div>
-			<p class="rule-note">field width · illustrative</p>
 		</div>
 
 		<!-- captions -->
@@ -310,10 +309,6 @@
 			{/each}
 		</div>
 
-		<p class="credit" style:opacity={1 - fold}>
-			Temporary stock · Pexels License &amp; NASA (public domain), recoloured ·
-			<a href="MEDIA.md">sources</a>
-		</p>
 	</div>
 
 	<!-- reduced motion: the same story as still figures, read in order -->
@@ -526,17 +521,6 @@
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 	}
-	.rule-note {
-		position: absolute;
-		top: calc(100% + 18px);
-		right: 0;
-		margin: 0;
-		font-size: 10px;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: rgba(240, 232, 216, 0.6);
-		white-space: nowrap;
-	}
 
 	/* ---- captions ---- */
 	.captions {
@@ -617,18 +601,6 @@
 		font-size: 11px;
 		color: rgba(240, 232, 216, 0.66);
 	}
-	.credit {
-		position: absolute;
-		right: var(--gutter);
-		bottom: 14px;
-		margin: 0;
-		font-family: var(--mono);
-		font-size: 10px;
-		color: rgba(240, 232, 216, 0.62);
-	}
-	.credit a {
-		color: inherit;
-	}
 
 	.still-list {
 		display: none;
@@ -701,9 +673,6 @@
 			left: 6px;
 			top: 28px;
 		}
-		.rule-note {
-			display: none;
-		}
 		.captions {
 			right: var(--gutter);
 			bottom: calc(76px + 3svh);
@@ -724,12 +693,6 @@
 		.lede,
 		.line {
 			font-size: 15.5px;
-		}
-		.credit {
-			left: var(--gutter);
-			right: var(--gutter);
-			bottom: 38px;
-			line-height: 1.4;
 		}
 	}
 

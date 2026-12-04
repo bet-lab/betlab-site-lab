@@ -76,10 +76,6 @@
 			</div>
 		{/each}
 	</div>
-	<div class="util">
-		<span>betlab · K2 concept study</span>
-		<span>Images: Pexels License &amp; NASA, recoloured · <a href="MEDIA.md">sources</a></span>
-	</div>
 </footer>
 
 <style>
@@ -226,22 +222,6 @@
 	.foot a:hover {
 		text-decoration: underline;
 	}
-	.util {
-		display: flex;
-		justify-content: space-between;
-		gap: 20px;
-		flex-wrap: wrap;
-		margin-top: 120px;
-		padding-top: 18px;
-		border-top: 1px solid var(--line);
-		font-family: var(--mono);
-		font-size: 11px;
-		color: rgba(240, 232, 216, 0.62);
-	}
-	.util a {
-		font-size: 11px;
-		color: inherit;
-	}
 	@media (max-width: 759px) {
 		.join {
 			height: 100svh;
@@ -265,10 +245,6 @@
 		}
 		.ident {
 			grid-column: 1 / -1;
-		}
-		.util {
-			margin-top: 64px;
-			margin-bottom: 28px;
 		}
 	}
 </style>

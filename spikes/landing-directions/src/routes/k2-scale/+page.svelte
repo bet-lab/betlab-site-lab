@@ -7,7 +7,6 @@
 	import '@fontsource/ibm-plex-mono/400.css';
 	import '@fontsource/ibm-plex-mono/500.css';
 	import '@fontsource/ibm-plex-mono/600.css';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/k2-scale/Header.svelte';
 	import Stage from '#lib/k2-scale/Stage.svelte';
 	import ScaleMap from '#lib/k2-scale/ScaleMap.svelte';
@@ -66,10 +65,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · K2 — from a room to the city</title>
+	<title>betlab — from a room to the city</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — concept study K2: one zoom from a room to the city."
+		content="betlab, the Building Energy Technology lab at Chonnam National University — one zoom from a room to the city."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href="media/room-2400.webp" media="(min-width: 760px)" />
@@ -84,7 +83,6 @@
 		<ScaleMap />
 		<Closing />
 	</main>
-	<SpikeBadge label="K2" />
 </div>
 
 <style>

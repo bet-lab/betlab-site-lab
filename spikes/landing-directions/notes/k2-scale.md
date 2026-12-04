@@ -126,3 +126,25 @@ WebGL2가 없으면 같은 다섯 사진을 스크롤에 따라 교차 페이드
 - WebGL: DPR ≤ 2, 스크롤·진입 중에만 그림(요청형 rAF), 화면 밖(IntersectionObserver)·탭 숨김에서 멈춤, 제거 때 텍스처·버퍼·VAO·
   프로그램 삭제 후 컨텍스트 해제. 렌더러는 동적 import, 장면 사진은 방 다음에 순서대로 불러옴. WebGL2가 없으면 사진 교차 페이드.
 - 대비(계산): 밝은 본문 보조 글자 #46535a / #f0e8d8 ≈ 6.6:1, 주황 글자 #b23c0c / #f0e8d8 ≈ 4.9:1. 사진 위 글자는 아래쪽 어두운 막 위.
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 장면 아래 크레딧 줄(Stage) · `Temporary stock · Pexels License & NASA (public domain), recoloured · sources` → 줄과 CSS 지움
+- 줌 눈금 아래 줄(Stage) · `field width · illustrative` → 지움
+- 지도 장 소개 끝 · `scale tags · illustrative` → 지움
+- 프로젝트 묶음 머리 · `placeholder` → 지움(Software·Recent papers 머리의 부제는 콘텐츠라 둠)
+- 프로젝트 칸 · `Project · placeholder` 줄과 `Page to come. Nothing here describes real work yet.` → 지움. 제목(`…-scale project`) 위 간격은 지운 줄의 몫(14px)을 제목 위 여백으로 옮김
+- 푸터 맨 아래 줄(Closing) · `betlab · K2 concept study` / `Images: Pexels License & NASA, recoloured · sources` → 줄 전체와 CSS 지움
+- `<title>` · `betlab · K2 — from a room to the city` → `betlab — from a room to the city`
+- 설명 메타 · `concept study K2: …` → `…`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+남긴 것: 도시 장면 캡션 `Gwangju, seen from the International Space Station · NASA` — 사진의 출처를 말하는 콘텐츠(실제 사이트에도 실릴 사진 설명)라고 보았다.
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 장면 사진은 임시 스톡(Pexels License)과 NASA 공개 이미지를 다시 칠한 것이다. 출처·허가는 `static/k2-scale/MEDIA.md`에 있다.
+- 줌 눈금의 시야 폭(미터), 크기별 태그, 논문·소프트웨어를 크기 축에 놓은 위치는 설명용 해석이다.
+- 프로젝트 칸 다섯은 자리 채움이다 — 실제 과제로 바꾼다.
