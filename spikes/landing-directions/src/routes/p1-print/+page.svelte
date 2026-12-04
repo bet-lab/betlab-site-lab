@@ -215,9 +215,11 @@
 						() => {
 							filmPending = false;
 						},
-						() => {
+						(err: unknown) => {
 							filmPending = false;
-							filmBlocked = true;
+							// AbortError only means our own pause() (tab hidden, window closed) interrupted
+							// the request; the browser did not refuse, so the next frame may ask again.
+							if ((err as DOMException | null)?.name !== 'AbortError') filmBlocked = true;
 						}
 					);
 				}
@@ -334,6 +336,8 @@
 		const onVis = () => {
 			hidden = document.hidden;
 			if (hidden) video?.pause();
+			// coming back to the tab is a new chance for the film, whatever happened before
+			else filmBlocked = false;
 			last = performance.now();
 			dirty = true;
 		};
