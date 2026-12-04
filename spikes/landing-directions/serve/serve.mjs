@@ -50,6 +50,18 @@ const log = (line) => {
 	}
 };
 
+// Where a path really is once every link in it is followed, and whether that is inside the root
+// (itself resolved). 'missing' when it does not exist.
+const locate = (p) => {
+	try {
+		const real = fs.realpathSync(p);
+		const inside = path.relative(fs.realpathSync(root), real);
+		return inside.startsWith('..') || path.isAbsolute(inside) ? 'outside' : real;
+	} catch {
+		return 'missing';
+	}
+};
+
 const handler = (req, res) => {
 		const started = Date.now();
 		// Behind the tailnet proxy the socket peer is loopback; X-Forwarded-For names the device.
@@ -112,6 +124,10 @@ const handler = (req, res) => {
 			res.writeHead(403).end();
 			return done(403);
 		}
+		if (locate(file) === 'outside') {
+			res.writeHead(403).end();
+			return done(403);
+		}
 		try {
 			if (fs.statSync(file).isDirectory()) {
 				// A page's relative links (media/…) resolve against its directory only when the address
@@ -139,15 +155,12 @@ const handler = (req, res) => {
 		// A link inside the build can point anywhere, and the path check above only looked at names.
 		// So the path is resolved (every link followed) and the result must still lie inside the
 		// resolved root; then exactly that resolved file is opened, refusing a link in its place.
-		let real;
-		try {
-			real = fs.realpathSync(file);
-			const inside = path.relative(fs.realpathSync(root), real);
-			if (inside.startsWith('..') || path.isAbsolute(inside)) {
-				res.writeHead(403).end();
-				return done(403);
-			}
-		} catch {
+		const real = locate(file);
+		if (real === 'outside') {
+			res.writeHead(403).end();
+			return done(403);
+		}
+		if (real === 'missing') {
 			res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 			return done(404);
 		}
@@ -168,6 +181,7 @@ const handler = (req, res) => {
 				res.end(text);
 				done(status);
 			};
+			let stream = null;
 			fs.fstat(fd, (statErr, st) => {
 				try {
 					if (gone) {
@@ -175,6 +189,18 @@ const handler = (req, res) => {
 						return done(499);
 					}
 					if (statErr || !st.isFile()) return fail(404, 'not found\n');
+					// The check above was made on a path, and the tree can change between a check and an
+					// open. So it is made again now and tied to the descriptor: the path must still resolve
+					// to the same place inside the root, and the file found there must be the very file
+					// that is open (same device and inode). Anything else is refused.
+					let same = false;
+					try {
+						const now = fs.statSync(real);
+						same = locate(real) === real && now.dev === st.dev && now.ino === st.ino;
+					} catch {
+						same = false;
+					}
+					if (!same) return fail(403, '');
 					const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
 					const head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
 					const range = req.headers.range;
@@ -210,21 +236,27 @@ const handler = (req, res) => {
 						res.writeHead(status, head).end();
 						return done(status);
 					}
-					// The stream owns the descriptor from here (autoClose).
-					const stream = fs.createReadStream(null, { fd, ...span });
+					// The stream owns the descriptor from here (autoClose): nothing else may close it.
+					stream = fs.createReadStream(null, { fd, ...span });
 					stream.on('error', (e) => {
 						console.error(`read failed: ${req.url}: ${e?.message ?? e}`);
 						if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
 						else res.destroy();
 					});
 					// A visitor who leaves mid-file must not leave the descriptor open.
-					res.on('close', () => stream.destroy());
+					res.on('close', () => stream?.destroy());
 					res.writeHead(status, head);
 					stream.pipe(res);
 					done(status);
 				} catch (e) {
 					console.error(`request failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
-					if (res.headersSent) {
+					if (stream) {
+						// the stream closes the descriptor; closing it here too would close it twice
+						stream.destroy();
+						if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
+						else res.destroy();
+						done(500);
+					} else if (res.headersSent) {
 						close();
 						res.destroy();
 						done(500);

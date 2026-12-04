@@ -81,6 +81,26 @@
 		let last = performance.now();
 		const t0 = last;
 		let dirty = true;
+		// What a frame's result means for the screen. A printed frame takes over from the CSS print
+		// underneath; one that could not be printed (the GPU did not give the coverage target, for
+		// instance after a resize) hands the screen back to it. The still layout draws only when asked,
+		// so a miss asks again — a limited number of times, in case the GPU never recovers.
+		let misses = 0;
+		const settle = (printed: boolean) => {
+			if (printed) {
+				misses = 0;
+				if (!drawn) {
+					drawn = true;
+					gl = true;
+				}
+				return;
+			}
+			if (drawn) {
+				drawn = false;
+				gl = false;
+			}
+			if (misses++ < 120) dirty = true;
+		};
 		let filmEl: HTMLVideoElement | null = null;
 		// Film playback state. A refused play() (autoplay blocked, low power mode) leaves the video
 		// paused, so without `filmBlocked` every frame would ask again. The poster stands in until the
@@ -302,11 +322,7 @@
 				panelTop: doorsTop < L.H ? doorsTop : null,
 				over: doorPlates(swatchRects)
 			});
-			// Only a frame that was really printed may take over from the CSS print underneath.
-			if (printed && !drawn) {
-				drawn = true;
-				gl = true;
-			}
+			settle(printed);
 		};
 
 		const doorPlates = (rects: DOMRect[]): PlateCmd[] =>
@@ -341,10 +357,7 @@
 					: { tex: id, rect: r, slot, cell: L.rest, angle, focal: L.focal[id as PlateId], gamma, max };
 			});
 			const printed = press.draw({ time: 0, paper: PAPER, inks: inkList, pairs: pairList, plates, win: null, panelTop: doorsTop < L.H ? doorsTop : null, over: doorPlates(swatchRects) });
-			if (printed && !drawn) {
-				drawn = true;
-				gl = true;
-			}
+			settle(printed);
 		};
 
 		measure();

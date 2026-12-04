@@ -381,7 +381,9 @@ export function startHaze(root: HTMLElement, onMode: (m: Mode) => void): () => v
 				readyAt = time;
 				stage!.classList.add('ready');
 			}
-			hold = ready ? Math.max(0, hold - dt * 1.6) : shown ? 1 : 0;
+			// It gathers over a third of a second rather than in one frame: at the end of a change of
+			// scene whose incoming plate is still missing, the haze would otherwise jump.
+			hold = ready ? Math.max(0, hold - dt * 1.6) : shown ? Math.min(1, hold + dt * 3) : 0;
 			const fog = Math.max(cross ? fogAt(x) : 0, ease(hold));
 			const clear = clearAt(p);
 
