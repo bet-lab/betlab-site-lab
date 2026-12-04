@@ -85,7 +85,7 @@
 	const top = $derived(548 - (548 - 20) * dBand);
 
 	const tickAt = [0, ...stations.map((s) => s.s + 0.07), 0.995];
-	const tickLabel = ['Outlet · illustrative', '', '', '', ''];
+	const tickLabel = ['Outlet', '', '', '', ''];
 </script>
 
 <svg class="ov" viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-hidden="true">

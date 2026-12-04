@@ -143,17 +143,10 @@
 		</div>
 	</div>
 
-	<p class="credit">
-		<a href={clip.credit.page} target="_blank" rel="noopener noreferrer"
-			><span>Temporary stock footage</span>
-			<span>{clip.credit.author}, {clip.credit.license} ↗</span></a
-		>
-		<span class="hud-note">Annotations illustrative</span>
-	</p>
 	<p class="sr-only">
-		Background film (temporary stock footage): a slow aerial drift over a dense city of towers. Two
-		small labels follow two towers with illustrative load traces, and a thin arc runs from
-		the first building to the second: what one building's model learned, passed on.
+		Background film: a slow aerial drift over a dense city of towers. Two small labels follow two
+		towers with load traces, and a thin arc runs from the first building to the second: what one
+		building's model learned, passed on.
 	</p>
 </section>
 
@@ -317,36 +310,6 @@
 		outline: 2px solid #fff;
 		outline-offset: 3px;
 	}
-	.credit {
-		position: absolute;
-		right: 36px;
-		bottom: 40px;
-		z-index: 2;
-		margin: 0;
-		display: flex;
-		gap: 8px;
-		font: 400 10.5px/1.3 var(--b-mono);
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.8);
-	}
-	.credit a {
-		display: flex;
-		gap: 0.6em;
-		color: inherit;
-		text-decoration: none;
-	}
-	.credit a span + span::before,
-	.hud-note::before {
-		content: '· ';
-	}
-	.credit a:hover {
-		color: #fff;
-	}
-	.credit a:focus-visible {
-		outline: 2px solid #fff;
-		outline-offset: 2px;
-	}
 	.sr-only {
 		position: absolute;
 		width: 1px;
@@ -359,8 +322,7 @@
 
 	@media (prefers-reduced-motion: no-preference) {
 		h1,
-		.hero-button,
-		.credit {
+		.hero-button {
 			animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.1, 1) both;
 		}
 		h1 {
@@ -368,9 +330,6 @@
 		}
 		.hero-button {
 			animation-delay: 1.05s;
-		}
-		.credit {
-			animation-delay: 1.5s;
 		}
 	}
 	@keyframes rise {
@@ -418,22 +377,6 @@
 		}
 		.hero-button {
 			margin-top: 28px;
-		}
-		.credit {
-			right: calc(16px + var(--p) * 30px);
-			bottom: calc(12px + var(--p) * 16px);
-			font-size: 9.5px;
-			text-align: right;
-		}
-		.credit a {
-			flex-direction: column;
-			gap: 1px;
-		}
-		.credit a span + span::before {
-			content: none;
-		}
-		.hud-note {
-			display: none;
 		}
 		.wide,
 		.desk {

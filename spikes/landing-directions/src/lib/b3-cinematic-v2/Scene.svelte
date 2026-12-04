@@ -113,9 +113,6 @@
 					<i class:major={i % 10 === 0} class:on={i / 40 <= draw + 0.001}></i>
 				{/each}
 			</span>
-			<a class="credit" href={clip.credit.page} target="_blank" rel="noopener noreferrer" tabindex="-1"
-				>Temporary stock · {clip.credit.author} · annotations illustrative</a
-			>
 		</div>
 	</div>
 </section>
@@ -211,7 +208,7 @@
 		text-shadow: 0 1px 20px rgba(0, 0, 0, 0.25);
 	}
 
-	/* Bottom rail: index · ruler (fills with the drawing) · credit, on one 12px baseline. */
+	/* Bottom rail: index · ruler (fills with the drawing), on one 12px baseline. */
 	.ruler {
 		position: absolute;
 		left: 120px;
@@ -247,14 +244,6 @@
 	}
 	.ticks i.on {
 		background: #fff;
-	}
-	.credit {
-		margin-left: auto;
-		color: rgba(255, 255, 255, 0.72);
-		text-decoration: none;
-	}
-	.credit:hover {
-		color: #fff;
 	}
 
 	@media (max-width: 1100px) {
@@ -295,11 +284,6 @@
 		}
 		.ticks {
 			gap: 3px;
-		}
-		.credit {
-			flex-basis: 100%;
-			margin-left: 0;
-			font-size: 9px;
 		}
 	}
 

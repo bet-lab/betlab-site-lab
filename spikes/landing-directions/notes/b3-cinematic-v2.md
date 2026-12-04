@@ -81,3 +81,20 @@ reduced motion: 고정 없음, 대표 프레임 위에 주석이 다 그려진 �
 
 - http://127.0.0.1:18393/b3-cinematic-v2/ (`pnpm dev --host 127.0.0.1 --port 18393 --strictPort`)
 - 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures-exact/b3-cinematic-v2/`(두 크기, `reduced/`, `engines/`, `b3-cinematic-v2.webm`)
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+- 첫 화면 아래 오른쪽 크레딧 줄(`Hero`): `Temporary stock footage · <작가>, Pexels License ↗` + `Annotations illustrative` → 줄 전체 삭제(링크·CSS·등장 애니메이션 포함). 오른쪽 아래가 비고, 문구가 빠진 자리를 다른 글로 채우지 않았다.
+- 장면 아래 눈금 줄 오른쪽 크레딧(`Scene`): `Temporary stock · <작가> / Pexels · annotations illustrative` → 삭제. 눈금 줄은 번호 · 눈금만 남아 왼쪽에 붙는다(휴대폰의 크레딧 줄바꿈 규칙도 삭제).
+- 라벨 끝의 작은 `illustrative`(`Leader`) → 삭제(`note` 속성 제거, `TransferOverlay`의 `note={false}` 호출도 제거).
+- 배출 그림의 `Outlet · illustrative`(`ExergyOverlay`) → `Outlet`.
+- 스크린리더용 설명(`Hero`): `temporary stock footage`, `illustrative load traces` → 해당 말 삭제.
+- `<title>`: `betlab · B3 v2 — instruments over footage` → `betlab — Building Energy Technology lab`. 설명 메타: `direction study B3 v2` → `reading the energy of buildings and cities`.
+- `SpikeBadge`(`B3 v2` · `임시 스톡 영상 · 주석은 설명용`) → import와 사용 모두 삭제.
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 도시 항공 영상(Pexels, 방콕 드론), 굴뚝 연기 영상(Pexels), 드론 영상(Pexels) — 출처 주소는 `src/lib/b3-cinematic-v2/media.ts`의 `credit`과 `static/b3-cinematic-v2/MEDIA.md`에 있다. Pexels 라이선스는 표기가 의무가 아니라 화면 크레딧은 없앴다. 실제 사이트에서는 연구실 자체 촬영본이나 라이선스를 확보한 영상으로 바꾼다.
+- 지어낸 값: 영상 위 라벨의 이름·부하 곡선(`Building A · load` 등)과 배출 그림의 단계 비율은 설명용 값이다 — 실제 건물·측정값이 있으면 그것으로 바꾼다.

@@ -6,7 +6,6 @@
 	import '@fontsource-variable/public-sans/wght.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
 	import type { Attachment } from 'svelte/attachments';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/b3-cinematic-v2/Header.svelte';
 	import Hero from '#lib/b3-cinematic-v2/Hero.svelte';
 	import Scene from '#lib/b3-cinematic-v2/Scene.svelte';
@@ -43,10 +42,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · B3 v2 — instruments over footage</title>
+	<title>betlab — Building Energy Technology lab</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — direction study B3 v2."
+		content="betlab, the Building Energy Technology lab at Chonnam National University — reading the energy of buildings and cities."
 	/>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href="media/city-start.webp" />
@@ -91,8 +90,6 @@
 
 		<Doors />
 	</main>
-
-	<SpikeBadge label="B3 v2" note="임시 스톡 영상 · 주석은 설명용" />
 </div>
 
 <style>

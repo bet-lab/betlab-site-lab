@@ -110,7 +110,6 @@
 	run={30}
 	rise={14}
 	name="Shared model"
-	note={false}
 	t={tL(0)}
 />
 <div class="desk">

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A label pinned to an object in the footage (Anduril HUD borrow): a ringed dot on the object,
-	// a thin elbow leader, a typed name, and optionally a small trace that draws itself (no numbers),
-	// with an `illustrative` note. Everything is driven by one reveal number `t` (0..1), so scroll or
+	// a thin elbow leader, a typed name, and optionally a small trace that draws itself (no numbers).
+	// Everything is driven by one reveal number `t` (0..1), so scroll or
 	// video time can play it forward and back.
 	import { clamp01, typed } from './motion.js';
 
@@ -15,7 +15,6 @@
 		value = '',
 		t,
 		tone = 'light',
-		note = true,
 		trace
 	}: {
 		/** Anchor in fractions of the footage frame. */
@@ -28,7 +27,6 @@
 		value?: string;
 		t: number;
 		tone?: 'light' | 'dark';
-		note?: boolean;
 		/** Normalised points (x 0..1, y 0..1 bottom to top) of a small trace under the name. */
 		trace?: readonly (readonly [number, number])[];
 	} = $props();
@@ -72,7 +70,6 @@
 				<polyline points={tracePts} pathLength="1" style:stroke-dashoffset={1 - traceT} />
 			</svg>
 		{/if}
-		{#if note}<em style:opacity={clamp01((t - 0.9) / 0.1) * 0.72}>illustrative</em>{/if}
 	</span>
 </div>
 
@@ -213,11 +210,6 @@
 		stroke: var(--line);
 		stroke-width: 1;
 		stroke-opacity: 0.4;
-	}
-	em {
-		font-style: normal;
-		font-size: 9.5px;
-		letter-spacing: 0.08em;
 	}
 	.caret {
 		display: inline-block;
