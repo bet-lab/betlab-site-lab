@@ -693,7 +693,7 @@
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 4px;
-		text-decoration-color: var(--rule-strong);
+		text-decoration-color: color-mix(in srgb, currentColor 58%, transparent);
 		transition: color 0.25s ease, text-decoration-color 0.25s ease;
 	}
 	.card:hover .clink,

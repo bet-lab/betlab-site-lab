@@ -95,7 +95,7 @@
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 6px;
-		text-decoration-color: var(--rule-strong);
+		text-decoration-color: color-mix(in srgb, currentColor 58%, transparent);
 		transition: text-decoration-color 0.25s ease, color 0.25s ease;
 	}
 	.join:hover {

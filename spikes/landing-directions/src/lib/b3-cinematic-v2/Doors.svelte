@@ -116,7 +116,7 @@
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.16em;
-		text-decoration-color: rgba(43, 40, 38, 0.28);
+		text-decoration-color: color-mix(in srgb, currentColor 58%, transparent);
 		transition:
 			text-decoration-color 0.3s ease,
 			transform 0.35s cubic-bezier(0.2, 0.7, 0.1, 1);

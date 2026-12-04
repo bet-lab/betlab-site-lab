@@ -1177,5 +1177,9 @@
 		.strip i {
 			transition: none;
 		}
+		.door:hover .door-title,
+		.door:focus-visible .door-title {
+			transform: none;
+		}
 	}
 </style>
