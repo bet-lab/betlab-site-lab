@@ -44,7 +44,7 @@
 {#snippet card(c: (typeof concepts)[number])}
 	<article id={c.id.toLowerCase()}>
 		<h3><span class="n">{c.id}</span>{c.title}</h3>
-		<p class="idea">{c.idea}</p>
+		<p class="idea">{c.idea} <a class="built" href="../{c.slug}/">지은 시안 열기 →</a></p>
 		<figure>
 			<img
 				src="./media/mood-{c.id.toLowerCase()}.webp"
@@ -109,7 +109,7 @@
 			영상을 직접 만들 수 있게 되어, 그림이 주가 되는 방향을 모았습니다. 컨셉마다 분위기 그림 한 장,
 			스크롤 흐름, 참고한 사이트의 실제 스크롤 녹화를 붙였습니다.
 		</p>
-		<p class="lead"><b>시안은 아직 짓지 않았습니다.</b> 어느 것을 지을지 정한 뒤에 짓습니다.</p>
+		<p class="lead"><b>다섯 편 모두 시안으로 지었습니다.</b> 후보마다 붙은 "지은 시안 열기"로 들어갑니다. 아래 글과 그림은 짓기 전에 보인 그대로입니다.</p>
 		<nav aria-label="후보 바로가기">
 			{#each concepts as c (c.id)}
 				<a class="chip" href="#{c.id.toLowerCase()}">{c.id} {c.title}</a>
@@ -229,6 +229,11 @@
 		margin: 0 0 16px;
 		color: #141414;
 		font-size: 18px;
+	}
+	.built {
+		margin-left: 8px;
+		font-size: 15px;
+		white-space: nowrap;
 	}
 	figure {
 		margin: 0 0 20px;

@@ -7,6 +7,13 @@
 // A revision never replaces the study it revises: it gets its own `<slug>-v2` route and lib folder
 // and is listed right after the original, so both stay comparable.
 export const directions = [
+	// Round 7: concepts that do not continue the earlier families. Generated images and video
+	// (or carefully chosen stock) carry the screen; agreed with the owner from mood pictures first.
+	{ slug: 'm1-material', round: 7, label: 'M1', name: 'One form, many materials', nameKo: '하나의 형태, 여러 재질 — 덩어리 하나가 남고 재질만 바뀐다', primary: 'BlueYard' },
+	{ slug: 'h1-haze', round: 7, label: 'H1', name: 'One world in the haze', nameKo: '안개 속의 세계 — 이어진 안개 속을 카메라가 지나간다', primary: 'Montfort' },
+	{ slug: 'o1-objects', round: 7, label: 'O1', name: 'The specimen room', nameKo: '표본실 — 같은 크기의 흰 표본들', primary: 'Analogue' },
+	{ slug: 'w1-weave', round: 7, label: 'W1', name: 'From facade to fabric', nameKo: '입면에서 직물로 — 창의 색실이 직물로 짜인다', primary: 'Artificial Societies' },
+	{ slug: 'p1-print', round: 7, label: 'P1', name: 'Overprint', nameKo: '겹치는 인쇄면 — 단색 망점 인쇄물이 겹친다', primary: 'Inferact' },
 	// Round 6: the landing candidates rebuilt design-first. The topic walk-through, papers and
 	// software sections are gone (they move to the research page); a few scenes, minimal copy.
 	{ slug: 'b3-cinematic-v2', round: 6, label: 'B3 v2', name: 'Instruments over footage, design-first', nameKo: '영상 위의 계측 — 내용 구성을 걷어낸 수정판', primary: 'T1 Energy' },

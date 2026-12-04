@@ -1,4 +1,5 @@
-// Round 7 concept candidates, shown to the owner BEFORE anything is built. Each has one generated
+// Round 7 concept candidates, shown to the owner BEFORE anything was built. The owner then asked for
+// all five to be built; `slug` is the route of the study that came out of each. Each has one generated
 // mood image (not a design, only the feeling), the scroll journey in words, and private screen
 // recordings of the reference sites whose KIND of structure or motion it borrows. Media files live
 // in static/concepts-7/media/ and are kept out of git.
@@ -13,6 +14,8 @@ export type Clip = {
 
 export type Concept = {
 	id: string;
+	/** Route of the study built from this concept. */
+	slug: string;
 	title: string;
 	idea: string;
 	/** `held` = shown apart from the main candidates, with the reason in `risk`. */
@@ -30,6 +33,7 @@ export type Concept = {
 export const concepts: Concept[] = [
 	{
 		id: 'M1',
+		slug: 'm1-material',
 		title: '하나의 형태, 여러 재질',
 		idea: '건물 덩어리 하나가 끝까지 화면에 남고, 재질만 바뀐다.',
 		see: '밝고 부드러운 스튜디오 공간 한가운데에 건물 덩어리 하나가 떠 있습니다. 페이지 내내 이 하나만 봅니다.',
@@ -54,6 +58,7 @@ export const concepts: Concept[] = [
 	},
 	{
 		id: 'H1',
+		slug: 'h1-haze',
 		title: '안개 속의 세계',
 		idea: '하나로 이어진 안개 속을 카메라가 천천히 지나간다.',
 		see: '옅은 안개가 화면을 채웁니다. 가까운 건물의 옥상 설비와 입면만 또렷하고, 다른 건물들은 안개 속에서 흐릿하게 떠오릅니다. 건물 사이를 가는 빛줄이 잇습니다.',
@@ -78,6 +83,7 @@ export const concepts: Concept[] = [
 	},
 	{
 		id: 'O1',
+		slug: 'o1-objects',
 		title: '표본실',
 		idea: '연구실이 다루는 것들이 같은 크기의 흰 표본으로 떠 있다.',
 		see: '커튼월 조각, 히트펌프, 단열 벽의 단면, 태양광, 배관과 밸브, 도시 블록. 모두 흰 모형 재질이고 모두 같은 크기입니다. 센서 하나와 도시 한 블록이 같은 무게로 놓입니다.',
@@ -108,6 +114,7 @@ export const concepts: Concept[] = [
 	},
 	{
 		id: 'W1',
+		slug: 'w1-weave',
 		title: '입면에서 직물로',
 		idea: '창마다 붙은 표지에서 색실이 풀려 나와 데이터 직물로 짜인다.',
 		see: '따뜻한 빛을 받은 건물 입면 사진이 크게 걸려 있고, 창마다 작은 흰 표지가 붙어 있습니다. 옆에는 빈 틀이 하나 있습니다.',
@@ -132,6 +139,7 @@ export const concepts: Concept[] = [
 	},
 	{
 		id: 'P1',
+		slug: 'p1-print',
 		title: '겹치는 인쇄면',
 		idea: '사진이 한 가지 잉크색의 망점 인쇄물이 되어 서로 겹친다.',
 		held: true,

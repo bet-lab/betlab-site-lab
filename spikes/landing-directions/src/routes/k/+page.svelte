@@ -5,7 +5,7 @@
 	type Concept = {
 		id: string;
 		slug: string;
-		round: 3 | 4 | 5 | 6;
+		round: 3 | 4 | 5 | 6 | 7;
 		status: string;
 		folded?: boolean;
 		title: string;
@@ -19,6 +19,51 @@
 	);
 
 	const all: Concept[] = [
+		{
+			id: 'M1',
+			slug: 'm1-material',
+			round: 7,
+			status: '7차 — 생성 렌더와 전환 영상',
+			title: '하나의 형태, 여러 재질',
+			story: '건물 덩어리 하나가 끝까지 화면에 남고, 재질만 바뀐다.',
+			flow: ['콘크리트 → 격자가 빛나는 유리 → 선의 그물 → 빛의 가닥 → 빛을 품은 덩어리', '형태는 같은 자리, 같은 크기']
+		},
+		{
+			id: 'H1',
+			slug: 'h1-haze',
+			round: 7,
+			status: '7차 — 생성 이미지와 깊이 지도',
+			title: '안개 속의 세계',
+			story: '하나로 이어진 안개 속을 카메라가 같은 높이로 지나간다.',
+			flow: ['옥상 설비 → 불 켜진 입면 → 거리 → 배관', '빛줄 하나가 장면마다 설비와 창에 걸린다', '안개가 밝게 걷히며 문 둘']
+		},
+		{
+			id: 'O1',
+			slug: 'o1-objects',
+			round: 7,
+			status: '7차 — 생성 표본과 분해 영상',
+			title: '표본실',
+			story: '연구실이 다루는 것들이 같은 크기의 흰 표본으로 떠 있다.',
+			flow: ['떠 있는 표본 사이로 들어감', '하나씩 계측 표지가 붙음', '격자로 정렬', '히트펌프가 분해됨']
+		},
+		{
+			id: 'W1',
+			slug: 'w1-weave',
+			round: 7,
+			status: '7차 — 스톡 사진과 코드로 그린 직조',
+			title: '입면에서 직물로',
+			story: '창마다 붙은 표지에서 색실이 풀려 나와 데이터 직물로 짜인다.',
+			flow: ['입면의 표지가 켜짐', '색실이 틀로 건너감', '씨실이 한 올씩 짜임', '직물이 화면을 채우고 문 둘']
+		},
+		{
+			id: 'P1',
+			slug: 'p1-print',
+			round: 7,
+			status: '7차 — 스톡 사진·영상과 망점 셰이더',
+			title: '겹치는 인쇄면',
+			story: '사진이 한 가지 잉크색의 망점 인쇄물이 되어 서로 겹친다.',
+			flow: ['한 잉크로 찍힌 도시', '인쇄면이 밀려 들어와 겹침', '망점이 고와짐', '원형 창이 전면 영상으로 커짐']
+		},
 		{
 			id: 'B3 v2',
 			slug: 'b3-cinematic-v2',
@@ -257,6 +302,7 @@
 	];
 	const concepts = all.filter((c) => built.has(c.slug));
 	const groups = [
+		{ title: '7차 — 그림이 주가 되는 새 컨셉', items: concepts.filter((c) => c.round === 7) },
 		{ title: '6차 — 랜딩 후보, 디자인 완성도와 임팩트만', items: concepts.filter((c) => c.round === 6) },
 		{ title: '5차 — 점이 아닌 동적 그래픽', items: concepts.filter((c) => c.round === 5) },
 		{ title: '4차 — 실사 점묘 계열', items: concepts.filter((c) => c.round === 4) },

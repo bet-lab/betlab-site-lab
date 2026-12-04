@@ -3,6 +3,11 @@
 // A new study joins a family by one line in `studyStyle`; a new language gets a new family.
 
 export type StyleId =
+	| 'one-form'
+	| 'haze'
+	| 'specimens'
+	| 'weave'
+	| 'overprint'
 	| 'photo-dots'
 	| 'glow-lines'
 	| 'line-data'
@@ -26,6 +31,37 @@ export type StyleFamily = {
 
 /** In browsing order: the families the owner kept as landing candidates first. */
 export const styleFamilies: StyleFamily[] = [
+	// Round 7 (verdict pending): generated images and video, or stock under a coded treatment.
+	{
+		id: 'one-form',
+		title: '하나의 형태, 여러 재질',
+		what: '밝은 스튜디오 공간의 덩어리 하나가 끝까지 남고, 재질과 빛만 바뀐다.',
+		cover: 'm1-material:3'
+	},
+	{
+		id: 'haze',
+		title: '안개 속의 세계',
+		what: '이어진 안개 속을 카메라가 지나가고, 빛줄 하나가 설비와 창에 걸린다.',
+		cover: 'h1-haze:1'
+	},
+	{
+		id: 'specimens',
+		title: '흰 표본',
+		what: '설비·부재·도시 블록이 같은 크기의 흰 모형으로 떠 있고, 계측 표지가 붙는다.',
+		cover: 'o1-objects:2'
+	},
+	{
+		id: 'weave',
+		title: '색실과 직물',
+		what: '건축 사진의 창에서 색실이 나와 위아래로 엇갈리며 직물로 짜인다.',
+		cover: 'w1-weave:3'
+	},
+	{
+		id: 'overprint',
+		title: '망점 인쇄',
+		what: '사진이 한 가지 잉크색의 망점 인쇄물이 되어 종이 위에서 겹친다.',
+		cover: 'p1-print:2'
+	},
 	{
 		id: 'photo-dots',
 		title: '사진이 점으로',
@@ -89,6 +125,11 @@ export const styleFamilies: StyleFamily[] = [
 ];
 
 export const studyStyle: Record<string, StyleId> = {
+	'm1-material': 'one-form',
+	'h1-haze': 'haze',
+	'o1-objects': 'specimens',
+	'w1-weave': 'weave',
+	'p1-print': 'overprint',
 	'd-nature': 'photo-dots',
 	'd2-nature': 'photo-dots',
 	'd3-nature': 'photo-dots',
