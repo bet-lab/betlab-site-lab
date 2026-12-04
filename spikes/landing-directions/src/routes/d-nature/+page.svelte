@@ -5,7 +5,6 @@
 	import '@fontsource-variable/onest';
 	import '@fontsource-variable/red-hat-mono';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import GlassNav from '#lib/d-nature/GlassNav.svelte';
 	import GroundStage from '#lib/d-nature/GroundStage.svelte';
 	import { illustrative, lab, nav, topics } from '#lib/content.js';
@@ -40,12 +39,12 @@
 </script>
 
 <svelte:head>
-	<title>betlab · D · A warm room on a cold morning</title>
+	<title>betlab — A warm room on a cold morning</title>
 	<!-- no favicon in the spike yet; an empty icon keeps the browser from logging a 404 -->
 	<link rel="icon" href="data:," />
 	<meta
 		name="description"
-		content="Direction study D for the betlab landing page: an overhead winter photograph redrawn in WebGL dots that sinks into the ground."
+		content="betlab, the Building Energy Technology lab at Chonnam National University. A warm room on a cold morning starts with heat stored in the ground."
 	/>
 </svelte:head>
 
@@ -74,7 +73,7 @@
 				<div
 					class="thermo"
 					role="img"
-					aria-label="Ground temperature scale, illustrative values only, not lab measurements"
+					aria-label="Ground temperature scale"
 				>
 					<span class="reading">{illustrative.undisturbedGroundC.toFixed(1)}&thinsp;°C</span>
 					<span class="reading-sub">undisturbed ground</span>
@@ -85,13 +84,10 @@
 						<span class="tick" style="--at: 0.9">10°</span>
 						<span class="marker" style="--at: 0.57"></span>
 					</div>
-					<span class="tag">synthetic data · illustrative</span>
 				</div>
 				<p class="bore-note" aria-hidden="true">
-					borehole · {illustrative.boreholeDepthM}&nbsp;m · illustrative
+					borehole · {illustrative.boreholeDepthM}&nbsp;m
 				</p>
-
-				<p class="stock">Temporary stock image · J. Kavan, CC0</p>
 			</div>
 		</section>
 
@@ -121,8 +117,6 @@
 		</section>
 	</main>
 </div>
-
-<SpikeBadge label="D" />
 
 <style>
 	.page {
@@ -313,10 +307,6 @@
 		background: var(--cream);
 		transform: translateY(-50%);
 	}
-	.tag {
-		font-size: 11px;
-		color: rgba(245, 241, 232, 0.7);
-	}
 	.bore-note {
 		position: absolute;
 		left: 26%;
@@ -333,15 +323,6 @@
 		opacity: 1;
 	}
 
-	.stock {
-		position: absolute;
-		right: 12px;
-		bottom: 10px;
-		margin: 0;
-		font: 400 11px/1.2 var(--mono);
-		color: rgba(245, 241, 232, 0.78);
-		letter-spacing: 0.01em;
-	}
 
 	/* ---------- cream editorial canvas ---------- */
 	.editorial {
@@ -438,15 +419,8 @@
 			height: 34%;
 			width: 180px;
 		}
-		.tag {
-			font-size: 10px;
-		}
 		.bore-note {
 			display: none;
-		}
-		.stock {
-			font-size: 10px;
-			bottom: 11px;
 		}
 		.editorial {
 			padding: 88px 16px 110px;

@@ -107,3 +107,20 @@ Tokens: cream #f5f1e8 · ink #141412 · rule #bdb9b0 · ochre #a8662b · glass r
 - 페이지: `pnpm dev --host 127.0.0.1 --port 18394 --strictPort` 후 http://127.0.0.1:18394/d-nature/
 - 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/d-nature/`
 - 코드: `src/routes/d-nature/+page.svelte`, `src/lib/d-nature/`(scene.ts, shaders.ts, framing.ts, GroundStage.svelte, GlassNav.svelte)
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 첫 화면 오른쪽 아래 크레딧 · `Temporary stock image · J. Kavan, CC0` → 줄과 CSS 지움. CC0은 저작자 표시를 요구하지 않아 최종판에 실릴 표시가 아니라고 보았다
+- 지온 눈금 아래 `synthetic data · illustrative` 줄 → 지움(눈금 높이·간격은 그대로)
+- 눈금 `aria-label` · `Ground temperature scale, illustrative values only, not lab measurements` → `Ground temperature scale`
+- 시추공 라벨 · `borehole · 150 m · illustrative` → `borehole · 150 m`
+- `<title>` · `betlab · D · A warm room on a cold morning` → `betlab — A warm room on a cold morning`
+- 설명 메타 · `Direction study D … redrawn in WebGL dots …` → 연구실 소개 문장 + 헤드라인
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 배경 사진은 임시 스톡이다(J. Kavan, CC0). 출처·허가는 `static/d-nature/MEDIA.md`에 있다. 실제 사이트에서는 연구실이 쓸 수 있는 사진으로 바꾼다.
+- 지온 눈금의 `16.2 °C`와 시추공 깊이 `150 m`, 땅속 색 단계는 설명용 값이다(`content.ts`의 `illustrative`) — 실제 사이트 전에 실제 값과 출처로 바꾼다.
