@@ -55,7 +55,7 @@
 			<span class="label mono">{block.name}<span class="dim">{block.kind}</span></span>
 		</span>
 		<span class="words">
-			<span class="name">Research<span class="go" aria-hidden="true"></span></span>
+			<span class="name">Research</span>
 			<span class="sub">What we study, and how we study it.</span>
 		</span>
 	</a>
@@ -70,9 +70,7 @@
 				<a href={item.id === 'research' ? '#research' : '#top'}>{item.en}</a>
 			{/each}
 		</nav>
-		<address>
-			{lab.school}<br />{lab.university}<br />{lab.city}
-		</address>
+		<address>{lab.school}, {lab.university}, {lab.city}</address>
 		<p class="fine mono">
 			© 2026 <span class="lab-name">betlab</span>
 		</p>
@@ -80,11 +78,22 @@
 </section>
 
 <style>
+	/* The closing room is exactly one screen tall, so at the very end of the page the door and the
+	   footer are both whole on screen: the door takes the height the footer leaves, and the specimen
+	   frame fits the room left in the door (a size container, see .specimen). */
 	.doors {
+		--top: calc(64px + clamp(16px, 3vh, 36px));
+		--pad: clamp(26px, 3.4vw, 48px);
 		position: relative;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		height: 100vh;
+		height: 100svh;
+		min-height: 320px;
 		background: var(--o1-night);
 		color: #f3f3f1;
-		padding: clamp(84px, 13vh, 132px) var(--o1-gut) 0;
+		padding: var(--top) var(--o1-gut) 0;
 		--ride: 0px;
 	}
 	.mono {
@@ -98,11 +107,13 @@
 	   inside the measuring frame. */
 	.door {
 		position: relative;
+		flex: 1 1 0;
+		min-height: 0;
 		display: grid;
 		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		grid-template-rows: minmax(0, 1fr);
 		align-items: end;
-		min-height: min(74vh, 660px);
-		padding: clamp(26px, 3.4vw, 48px) clamp(26px, 3.4vw, 52px);
+		padding: var(--pad) clamp(26px, 3.4vw, 52px);
 		border: 1px solid rgba(243, 243, 241, 0.16);
 		color: inherit;
 		text-decoration: none;
@@ -132,8 +143,10 @@
 	.specimen {
 		grid-column: 2;
 		grid-row: 1;
-		align-self: center;
+		align-self: stretch;
+		container-type: size;
 		display: grid;
+		place-content: center;
 		justify-items: center;
 		gap: 14px;
 	}
@@ -141,7 +154,8 @@
 		position: relative;
 		display: grid;
 		place-items: center;
-		width: min(78%, 54vh, 470px);
+		/* the label under the frame takes 28 px of the container's height */
+		width: min(78cqw, calc(100cqh - 28px), 470px);
 		aspect-ratio: 1;
 		transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
@@ -222,74 +236,48 @@
 		grid-column: 1;
 		grid-row: 1;
 		display: grid;
-		gap: 16px;
+		gap: 26px;
 	}
+	/* The door reads as a link by its own word: a thin rule under it that brightens with the panel. */
 	.name {
-		display: flex;
-		align-items: center;
-		gap: 0.32em;
+		justify-self: start;
 		font-size: clamp(48px, 7.4vw, 112px);
 		font-weight: 300;
 		line-height: 1;
 		letter-spacing: -0.04em;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.14em;
+		text-decoration-color: rgba(243, 243, 241, 0.32);
+		transition: text-decoration-color 0.4s;
+	}
+	.door:hover .name,
+	.door:focus-visible .name {
+		text-decoration-color: rgba(243, 243, 241, 0.9);
 	}
 	.sub {
 		font-size: 16px;
 		line-height: 1.4;
 		color: rgba(243, 243, 241, 0.7);
 	}
-	.go {
-		position: relative;
-		flex: none;
-		width: 0.42em;
-		height: 0.2em;
-		margin-top: 0.08em;
-		color: rgba(243, 243, 241, 0.62);
-		transition:
-			width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1),
-			color 0.4s;
-	}
-	.go::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 50%;
-		height: 1px;
-		background: currentColor;
-	}
-	.go::after {
-		content: '';
-		position: absolute;
-		right: 0;
-		top: 50%;
-		width: 0.1em;
-		height: 0.1em;
-		border-top: 1px solid currentColor;
-		border-right: 1px solid currentColor;
-		transform: translateY(-50%) rotate(45deg);
-	}
-	.door:hover .go,
-	.door:focus-visible .go {
-		width: 0.62em;
-		color: #f3f3f1;
-	}
 
+	/* Low footer: name and index on one row, address and copyright on the next. */
 	footer {
 		display: grid;
-		grid-template-columns: 1.3fr 1fr 1fr;
-		gap: 28px;
-		margin-top: clamp(64px, 10vh, 104px);
-		padding: 28px 0 36px;
+		grid-template-columns: auto 1fr auto;
+		align-items: baseline;
+		gap: 10px 28px;
+		margin-top: clamp(14px, 2.4vh, 24px);
+		padding: 20px 0 22px;
 		border-top: 1px solid rgba(243, 243, 241, 0.16);
-		font-size: 13.5px;
-		line-height: 1.55;
+		font-size: 13px;
+		line-height: 1.5;
 		color: rgba(243, 243, 241, 0.72);
 	}
 	.id {
-		display: grid;
-		gap: 6px;
-		align-content: start;
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
 	}
 	.mark {
 		font-size: 19px;
@@ -299,10 +287,11 @@
 		line-height: 1;
 	}
 	footer nav {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 3px 20px;
-		align-content: start;
+		grid-column: 2 / -1;
+		justify-self: end;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 20px;
 	}
 	footer a {
 		color: inherit;
@@ -319,9 +308,8 @@
 		outline-offset: 2px;
 	}
 	address {
+		grid-column: 1 / 3;
 		font-style: normal;
-		justify-self: end;
-		text-align: right;
 	}
 	/* The lab's name is always written in lower case, also inside an upper-case label.
 	   (`.name` is the big door title, so this needs its own class.) */
@@ -329,18 +317,37 @@
 		text-transform: none;
 	}
 	.fine {
-		grid-column: 1 / -1;
-		margin: 28px 0 0;
+		grid-column: 3;
+		margin: 0;
 		font-size: 10px;
 		color: rgba(243, 243, 241, 0.6);
 	}
+	/* A screen too low for two footer rows (a phone held sideways): one row, no index — the menu has it. */
+	@media (max-height: 520px) and (min-width: 720px) {
+		.doors {
+			--top: 76px;
+		}
+		footer {
+			grid-template-columns: auto 1fr auto;
+			padding: 14px 0 16px;
+		}
+		footer nav {
+			display: none;
+		}
+		address {
+			grid-column: 2;
+		}
+	}
 
 	@media (max-width: 719px) {
+		.doors {
+			--top: 80px;
+		}
 		.door {
 			grid-template-columns: 1fr;
+			grid-template-rows: minmax(0, 1fr) auto;
 			align-items: start;
-			gap: 44px;
-			min-height: 0;
+			gap: 30px;
 			padding: 30px 20px 26px;
 		}
 		.specimen {
@@ -349,21 +356,33 @@
 		}
 		.words {
 			grid-row: 2;
-			gap: 12px;
+			gap: 20px;
 		}
 		.frame {
-			width: min(84%, 320px);
+			width: min(84cqw, calc(100cqh - 28px), 320px);
 		}
 		.sub {
 			font-size: 15px;
 		}
+		/* phone: name and copyright on one row, the address under them; the index is in the menu */
 		footer {
-			grid-template-columns: 1fr;
-			gap: 22px;
+			grid-template-columns: 1fr auto;
+			gap: 8px 16px;
+			padding: 18px 0 20px;
+		}
+		.id {
+			flex-wrap: wrap;
+			gap: 4px 10px;
+		}
+		footer nav {
+			display: none;
+		}
+		.fine {
+			grid-column: 2;
+			grid-row: 1;
 		}
 		address {
-			justify-self: start;
-			text-align: left;
+			grid-column: 1 / -1;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
