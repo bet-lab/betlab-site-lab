@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Hour readout under the city: a 00–24 ruler whose amber afterglow mirrors the sweep in the
-	// picture, the hour shown, and the illustrative flag. Kept to one line on desktop.
+	// picture, the hour shown. Kept to one line on desktop.
 	import { formatHour, TRAIL } from './field.js';
 
 	let { hour }: { hour: number } = $props();
@@ -52,13 +52,12 @@
 		<span class="time">{formatHour(hour)}</span>
 		<span class="word">{phase(hour)}</span>
 	</p>
-	<p class="flag">Synthetic data · illustrative</p>
 </div>
 
 <style>
 	.strip {
 		display: grid;
-		grid-template-columns: minmax(280px, 440px) auto 1fr;
+		grid-template-columns: minmax(280px, 440px) auto;
 		align-items: center;
 		gap: 32px;
 		font: 400 12px/20px var(--a-mono);
@@ -127,10 +126,6 @@
 	}
 	.word {
 		color: var(--a-heat);
-	}
-	.flag {
-		justify-self: end;
-		color: var(--a-secondary);
 	}
 	@media (max-width: 719px) {
 		.strip {

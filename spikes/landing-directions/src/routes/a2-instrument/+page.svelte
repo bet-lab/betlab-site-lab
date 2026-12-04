@@ -3,7 +3,6 @@
 	// promise above a luminous glyph object); the object is now a city district a day of energy sweeps over.
 	import '@fontsource-variable/hanken-grotesk';
 	import '@fontsource-variable/jetbrains-mono';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { lab } from '#lib/content.js';
 	import Nav from '#lib/a2-instrument/Nav.svelte';
 	import CityScene from '#lib/a2-instrument/CityScene.svelte';
@@ -21,7 +20,7 @@
 	<title>{lab.name} · Energy in the built environment, made predictable</title>
 	<meta
 		name="description"
-		content="{lab.name} — {lab.fullName}, {lab.school}, {lab.university}. Direction A2 spike."
+		content="{lab.name} — {lab.fullName}, {lab.school}, {lab.university}."
 	/>
 	<meta name="theme-color" content="#05080b" />
 	<link rel="icon" href="data:," />
@@ -55,7 +54,7 @@
 					<HourStrip {hour} />
 				</div>
 				<figcaption class="sr-only">
-					Illustration with synthetic data: a city district of a few hundred buildings drawn from small
+					A city district of a few hundred buildings drawn from small
 					glyphs on a 24-hour dial. A line sweeps the dial once a day; the buildings it has just passed
 					glow with their energy use and fade behind it.
 				</figcaption>
@@ -65,7 +64,6 @@
 	</main>
 	<Footer />
 </div>
-<SpikeBadge label="A2" />
 
 <style>
 	:global(html:has(.a-root)) {

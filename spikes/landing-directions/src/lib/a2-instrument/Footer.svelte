@@ -15,7 +15,6 @@
 			<p class="line">{lab.city}</p>
 		</div>
 		<div class="dest">
-			<p class="note">Not built in this first-screen study</p>
 			<ul>
 				{#each rest as item (item.id)}
 					<li id={item.id}>{item.en}</li>
@@ -52,13 +51,6 @@
 	.line {
 		font: 400 14px/24px var(--a-sans);
 		color: var(--a-secondary);
-	}
-	.note {
-		margin-bottom: 12px;
-		font: 400 12px/20px var(--a-mono);
-		letter-spacing: 0.03em;
-		text-transform: uppercase;
-		color: var(--a-muted);
 	}
 	ul {
 		display: grid;
