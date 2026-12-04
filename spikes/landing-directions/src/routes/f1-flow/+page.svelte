@@ -401,7 +401,7 @@
 			<p class="ko" lang="ko">{lab.nameKo} · {lab.universityKo}</p>
 		</div>
 		<div class="fcol small">
-			<p>Photo: “Aerial view of Copenhagen Harbour at dusk”, K. Trolle, CC BY 4.0, modified.</p>
+			<p>Photo: “Aerial view of Copenhagen Harbour at dusk”, K. Trolle, <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener" target="_blank">CC BY 4.0</a>, modified.</p>
 		</div>
 	</footer>
 </div>
@@ -787,6 +787,10 @@
 	.small {
 		font-size: 12px;
 		color: var(--muted);
+	}
+	.small a {
+		color: inherit;
+		text-underline-offset: 3px;
 	}
 
 	/* ---------- phone ---------- */

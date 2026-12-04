@@ -40,8 +40,9 @@
 			</p>
 			<a class="button" href="#join">How to join <span class="soon">· details to come</span></a>
 		</div>
-		<a class="credit" href={clip.credit.page} target="_blank" rel="noopener noreferrer"
-			>Video: {clip.credit.author}, {clip.credit.license} ↗</a
+		<span class="credit"
+			><a href={clip.credit.page} target="_blank" rel="noopener noreferrer">Video: {clip.credit.author}</a>,
+			<a href="https://creativecommons.org/licenses/by/3.0/" rel="license noopener" target="_blank">{clip.credit.license}</a> ↗</span
 		>
 	</div>
 </section>
@@ -123,7 +124,7 @@
 		color: var(--b-night);
 	}
 	.button:focus-visible,
-	.credit:focus-visible {
+	.credit a:focus-visible {
 		outline: 2px solid #fff;
 		outline-offset: 3px;
 	}
@@ -135,7 +136,10 @@
 		letter-spacing: 0.02em;
 		text-transform: uppercase;
 		color: rgba(255, 255, 255, 0.8);
-		text-decoration: none;
+	}
+	.credit a {
+		color: inherit;
+		text-underline-offset: 3px;
 	}
 	@media (max-width: 700px) {
 		.card {

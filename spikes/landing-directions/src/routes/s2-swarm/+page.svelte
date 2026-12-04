@@ -292,7 +292,7 @@
 		</div>
 		<div class="strip">
 			<span class="wm">{lab.name}</span>
-			<span class="credit">Photo: K. Trolle, CC BY 4.0, modified</span>
+			<span class="credit">Photo: K. Trolle, <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener" target="_blank">CC BY 4.0</a>, modified</span>
 			<span id="en" class="anchor"></span><span id="ko" class="anchor"></span>
 		</div>
 	</footer>
@@ -761,6 +761,10 @@
 		font: 400 10.5px/1.3 var(--mono);
 		color: var(--ink-2);
 		text-align: right;
+	}
+	.credit a {
+		color: inherit;
+		text-underline-offset: 3px;
 	}
 	.anchor {
 		width: 0;

@@ -45,8 +45,8 @@
 	</div>
 	<div class="foot">
 		<ul class="credits">
-			<li>Harbour city — K. Trolle, Wikimedia Commons, CC BY 4.0, modified</li>
-			<li>Office towers — Stephen JG, Wikimedia Commons, CC BY-SA 2.0, resized</li>
+			<li>Harbour city — K. Trolle, Wikimedia Commons, <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener" target="_blank">CC BY 4.0</a>, modified</li>
+			<li>Office towers — Stephen JG, Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/2.0/" rel="license noopener" target="_blank">CC BY-SA 2.0</a>, resized</li>
 		</ul>
 	</div>
 </section>
@@ -164,6 +164,10 @@
 		padding: 0;
 		font: 400 11px/1.7 var(--mono);
 		color: var(--muted);
+	}
+	.credits a {
+		color: inherit;
+		text-underline-offset: 3px;
 	}
 	.anchors {
 		height: 0;

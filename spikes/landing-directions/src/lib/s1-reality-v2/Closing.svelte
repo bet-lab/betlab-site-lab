@@ -166,7 +166,7 @@
 			</nav>
 			<div class="credits">
 				<ul>
-					<li>Photo: K. Trolle, CC BY 4.0, modified</li>
+					<li>Photo: K. Trolle, <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener" target="_blank">CC BY 4.0</a>, modified</li>
 				</ul>
 			</div>
 		</div>
@@ -297,6 +297,10 @@
 	.credits li {
 		font: 400 12px/20px var(--mono);
 		color: rgba(245, 241, 232, 0.66);
+	}
+	.credits a {
+		color: inherit;
+		text-underline-offset: 3px;
 	}
 	.anchors {
 		height: 0;
