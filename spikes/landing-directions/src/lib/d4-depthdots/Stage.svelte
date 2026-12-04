@@ -448,7 +448,7 @@
 			min-height: calc(100svh - var(--foot, 0px));
 		}
 	}
-	@media (max-height: 300px) and (orientation: landscape) {
+	@media (max-height: 360px) and (orientation: landscape) {
 		[data-scene='3'] .island {
 			top: 58px;
 		}
