@@ -73,9 +73,6 @@
 					<span class="door-node" data-door-node aria-hidden="true"></span>
 					<a class="door" data-door href="#top">
 						<span class="label">{door.label}</span>
-						<svg class="arrow" viewBox="0 0 40 16" width="40" height="16" aria-hidden="true">
-							<path d="M0 8h38M31 1.5 38 8l-7 6.5" fill="none" stroke="currentColor" stroke-width="1.25" />
-						</svg>
 					</a>
 					<p class="note">{door.note}</p>
 				</div>
@@ -280,29 +277,30 @@
 		left: 50%;
 		bottom: 26px;
 		translate: -50% 0;
-		display: inline-flex;
-		align-items: baseline;
-		gap: clamp(18px, 1.8vw, 28px);
+		display: block;
 		color: var(--ink);
 		text-decoration: none;
 		white-space: nowrap;
 		pointer-events: auto;
 	}
+	/* The door is the word alone, centred on the node; the light line under it is its underline.
+	   (No arrow beside it: the place, the size and the line say it is the way on.) Pointed at or
+	   focused, the word lifts a little off the line. */
 	.door .label {
+		display: block;
 		font-size: clamp(48px, 5.6vw, 84px);
 		line-height: 1;
 		letter-spacing: -0.032em;
+		transition: translate 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
-	.arrow {
-		flex: none;
-		width: clamp(40px, 3.5vw, 52px);
-		height: auto;
-		transform: translateY(-0.35em);
-		transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+	.door:hover .label,
+	.door:focus-visible .label {
+		translate: 0 -6px;
 	}
-	.door:hover .arrow,
-	.door:focus-visible .arrow {
-		transform: translate(12px, -0.35em);
+	@media (prefers-reduced-motion: reduce) {
+		.door .label {
+			transition: none;
+		}
 	}
 	.door:focus-visible {
 		outline: 2px solid var(--focus);
@@ -543,7 +541,6 @@
 			font-size: 50px;
 		}
 		.door {
-			gap: 16px;
 			bottom: 22px;
 		}
 		.note {
