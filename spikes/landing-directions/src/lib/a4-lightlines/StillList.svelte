@@ -125,6 +125,39 @@
 			width: min(24vw, 280px);
 		}
 	}
+	/* a phone held sideways: smaller type and a higher place, so the door stays clear of the footer
+	   that rests in the floor of the last picture */
+	@media (max-height: 520px) and (min-aspect-ratio: 21/20) {
+		figcaption {
+			top: 22%;
+			width: clamp(210px, 30vw, 300px);
+		}
+		figcaption.c3 {
+			top: 28%;
+		}
+		.line {
+			font-size: 17px;
+		}
+		.line.lead {
+			font-size: 23px;
+		}
+		.who {
+			margin-top: 10px;
+			font-size: 12px;
+		}
+		.door {
+			gap: 3px;
+			margin-top: 14px;
+			padding: 9px 0 11px;
+		}
+		.door-name {
+			font-size: 17px;
+		}
+		.door-note {
+			font-size: 12px;
+			text-wrap: balance;
+		}
+	}
 	@media (max-aspect-ratio: 21/20) {
 		.still img {
 			object-position: 50% 58%;
@@ -155,6 +188,51 @@
 		}
 		.door-note {
 			font-size: 13px;
+		}
+	}
+	/* a very short sideways window: the last caption starts right under the bar, smaller */
+	@media (max-height: 360px) and (min-aspect-ratio: 21/20) {
+		figcaption.c4 {
+			top: 66px;
+		}
+		figcaption.c4 .line {
+			font-size: 15px;
+		}
+		.door {
+			margin-top: 10px;
+			padding: 6px 0 8px;
+		}
+		.door-name {
+			font-size: 15px;
+		}
+		.door-note {
+			font-size: 11.5px;
+		}
+	}
+	/* the shortest sideways windows: the last line and the door right under a lower bar, smaller
+	   still; below 210px the door's note steps aside */
+	@media (max-height: 260px) and (min-aspect-ratio: 21/20) {
+		figcaption.c4 {
+			top: 52px;
+		}
+		figcaption.c4 .line {
+			font-size: 13px;
+		}
+		.door {
+			gap: 2px;
+			margin-top: 6px;
+			padding: 4px 0 6px;
+		}
+		.door-name {
+			font-size: 14px;
+		}
+		.door-note {
+			font-size: 11px;
+		}
+	}
+	@media (max-height: 210px) and (min-aspect-ratio: 21/20) {
+		.door-note {
+			display: none;
 		}
 	}
 </style>

@@ -7,6 +7,12 @@
 // A revision never replaces the study it revises: it gets its own `<slug>-v2` route and lib folder
 // and is listed right after the original, so both stay comparable.
 export const directions = [
+	// Round 8 (2026-12-04): earlier families rebuilt on generated images and video. Only the device of
+	// each family is kept; the older studies stay as they are.
+	{ slug: 'b4-footage', round: 8, label: 'B4', name: 'Instruments over footage', nameKo: '영상 위의 계측 — 설비·입면·기계실·거리의 영상 위에 계측선이 사물에 붙어 따라간다', primary: 'T1 Energy' },
+	{ slug: 'k6-model', round: 8, label: 'K6', name: 'A model and a reading lens', nameKo: '모형과 판독 렌즈 — 흰 모형 위를 렌즈가 지나가며 열·구역·신호로 읽는다', primary: 'mood K6' },
+	{ slug: 'd4-depthdots', round: 8, label: 'D4', name: 'Dots with depth', nameKo: '깊이를 가진 점묘 — 밤 사진이 점의 구름으로 풀리고 카메라가 그 깊이를 지나간다', primary: 'Josephmark' },
+	{ slug: 'a4-lightlines', round: 8, label: 'A4', name: 'A district drawn in light', nameKo: '빛으로 그린 구역 — 어두운 무대에서 빛의 선이 건물과 그 사이의 흐름을 그린다', primary: 'mood A4' },
 	// Round 7: concepts that do not continue the earlier families. Generated images and video
 	// (or carefully chosen stock) carry the screen; agreed with the owner from mood pictures first.
 	{ slug: 'm1-material', round: 7, label: 'M1', name: 'One form, many materials', nameKo: '하나의 형태, 여러 재질 — 덩어리 하나가 남고 재질만 바뀐다', primary: 'BlueYard' },

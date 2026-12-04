@@ -327,4 +327,12 @@
 			transition: none;
 		}
 	}
+	@media (max-height: 260px) {
+		.bar {
+			height: 44px;
+		}
+		.wordmark {
+			font-size: 18px;
+		}
+	}
 </style>

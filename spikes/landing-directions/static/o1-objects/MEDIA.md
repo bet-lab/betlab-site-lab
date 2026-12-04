@@ -3,7 +3,7 @@
 `media/`는 git이 무시한다. 이 시안의 그림은 **모두 생성물**이다(Magnific MCP, 2026-12-04, Premium 계정의 Personal 프로젝트).
 화면에는 무대 오른쪽 아래와 정지 구성 끝에 `Generated images`를, 푸터에 `Design study O1 · generated images`를 표시한다.
 허가: 생성·편집 도구의 응답에 허가 이름이 적혀 있지 않았다 — **미확인**(계정 플랜의 생성물 조건을 따른다). 채택할 때 확인한다.
-저자 칸은 생성물이라 비운다. 파일 주소는 만료되므로 적지 않고, 출처는 creation 페이지(`https://www.magnific.com/app/creation/<id>`)로 남긴다.
+저자 칸은 생성물이라 비운다. 파일 주소는 만료되므로 적지 않고, 출처인 생성 기록(계정의 creation 페이지)의 주소는 공개 리포에 적지 않고 리포 밖 작업 기록에 둔다.
 
 ## 표본 15개 — `media/s/<이름>.webp`, `-b1.webp`, `-b2.webp`
 

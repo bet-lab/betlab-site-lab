@@ -125,6 +125,10 @@ export const styleFamilies: StyleFamily[] = [
 ];
 
 export const studyStyle: Record<string, StyleId> = {
+	'b4-footage': 'footage',
+	'k6-model': 'miniature',
+	'd4-depthdots': 'photo-dots',
+	'a4-lightlines': 'glow-lines',
 	'm1-material': 'one-form',
 	'm1-material-v2': 'one-form',
 	'h1-haze': 'haze',

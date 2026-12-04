@@ -481,7 +481,7 @@
 	/* a phone held sideways: little height, so smaller type and tighter places */
 	@media (max-height: 520px) and (min-aspect-ratio: 21/20) {
 		.copy-set {
-			--col: min(30vw, 300px);
+			--col: clamp(210px, 30vw, 300px);
 		}
 		.copy.s0 {
 			--top: 22%;
@@ -516,6 +516,52 @@
 		}
 		.door-note {
 			font-size: 12px;
+		}
+	}
+	/* a very short sideways window (a phone with its toolbars showing): the last line and the door
+	   start right under the bar and get smaller, so they stay clear of the footer in the floor */
+	@media (max-height: 360px) and (min-aspect-ratio: 21/20) {
+		.copy.s4 {
+			--top: 66px;
+		}
+		.copy.s4 .line {
+			font-size: 15px;
+		}
+		.door {
+			margin-top: 10px;
+			padding: 6px 0 8px;
+		}
+		.door-name {
+			font-size: 15px;
+		}
+		.door-note {
+			font-size: 11.5px;
+		}
+	}
+	/* the shortest sideways windows: the last line and the door right under a lower bar, smaller
+	   still; below 210px the door's note steps aside */
+	@media (max-height: 260px) and (min-aspect-ratio: 21/20) {
+		.copy.s4 {
+			--top: 52px;
+		}
+		.copy.s4 .line {
+			font-size: 13px;
+		}
+		.door {
+			gap: 2px;
+			margin-top: 6px;
+			padding: 4px 0 6px;
+		}
+		.door-name {
+			font-size: 14px;
+		}
+		.door-note {
+			font-size: 11px;
+		}
+	}
+	@media (max-height: 210px) and (min-aspect-ratio: 21/20) {
+		.door-note {
+			display: none;
 		}
 	}
 </style>

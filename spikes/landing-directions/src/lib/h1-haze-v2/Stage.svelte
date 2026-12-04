@@ -547,4 +547,62 @@
 			top: 22px;
 		}
 	}
+	/* A small phone held sideways (568×320, 640×360): the phone rules above stack the end for a tall
+	   screen. Here the closing line, the door and its note sit tight around the level line so the
+	   low footer still fits under them at the very end of the page. */
+	@media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) {
+		.doors .island {
+			--doors-y: 50%;
+		}
+		.closing {
+			bottom: calc(100% - var(--doors-y) + 76px);
+		}
+		.door .label {
+			font-size: 40px;
+		}
+		.door {
+			bottom: 16px;
+		}
+		.note {
+			top: 16px;
+		}
+	}
+	/* Short phones held upright (320×480): the end group closes up a little so the low footer still
+	   leaves air under the door's note at the very end of the page. */
+	@media (max-width: 700px) and (max-height: 540px) and (orientation: portrait) {
+		.doors .island {
+			--doors-y: 56%;
+		}
+		.closing {
+			bottom: calc(100% - var(--doors-y) + 104px);
+		}
+		.door .label {
+			font-size: 44px;
+		}
+	}
+	/* Very short screens, any width: the end gathers tightly round the level line. */
+	@media (max-height: 300px) {
+		.doors .island {
+			--doors-y: 50%;
+		}
+		.closing {
+			bottom: calc(50% + 54px);
+		}
+		.closing h2 {
+			font-size: 16px;
+		}
+		.door-row {
+			top: 50%;
+		}
+		.door .label {
+			font-size: 32px;
+		}
+		.door {
+			bottom: 12px;
+		}
+		.note {
+			top: 12px;
+			font-size: 14px;
+		}
+	}
 </style>

@@ -11,14 +11,73 @@
 	import Stage from '#lib/h1-haze-v2/Stage.svelte';
 	import { MOBILE_QUERY, mediaUrl, scenes } from '#lib/h1-haze-v2/scenes.js';
 
-	// Once the pinned stage lets go and scrolls away, the fixed navigation would sit on top of the
-	// door as it passes under it: it steps aside there (the footer carries the same index).
+	// The end of the page. The footer does not come after the last screen: it rises into that
+	// screen's empty lower half (bright air under the door), so reaching the very bottom does not
+	// push the closing line, the door and its line off the top. Only where the screen is too short
+	// for both does the last screen lift, by just enough (`lift`), and never past the navigation;
+	// if that is not enough, the navigation steps aside; if even that is not enough, the footer
+	// follows the last screen instead of covering it.
+	let lift = $state(0);
+	let keepNav = $state(true);
+	/** Top of `el` inside `section`, from the layout offsets (the door's rise transform aside). */
+	function topIn(el: HTMLElement, section: HTMLElement) {
+		let y = 0;
+		let n: HTMLElement | null = el;
+		while (n && n !== section) {
+			y += n.offsetTop;
+			n = n.offsetParent as HTMLElement | null;
+		}
+		return y;
+	}
+	const fit: Attachment<HTMLElement> = (footer) => {
+		let raf = 0;
+		const update = () => {
+			raf = 0;
+			const section = document.getElementById('doors');
+			const closing = section?.querySelector<HTMLElement>('.closing');
+			const note = section?.querySelector<HTMLElement>('.note');
+			const bar = document.querySelector<HTMLElement>('header.bar');
+			if (!section || !closing || !note || !bar) return;
+			const h = section.offsetHeight;
+			const foot = footer.offsetHeight;
+			const top = topIn(closing, section);
+			const bottom = topIn(note, section) + note.offsetHeight;
+			// Air between the note and the footer: 28px, closer only on very short screens.
+			const gap = Math.round(Math.min(28, Math.max(16, h * 0.08)));
+			const need = Math.max(0, bottom + gap - (h - foot));
+			keepNav = top - need >= bar.offsetHeight + 12;
+			// Too short to hold both even with the navigation aside: the footer never covers the
+			// words, it simply follows the last screen as a page would.
+			lift = keepNav || need <= top - 12 ? need : foot;
+			footer.style.marginTop = `${Math.round(lift - foot)}px`;
+		};
+		const queue = () => {
+			if (!raf) raf = requestAnimationFrame(update);
+		};
+		const ro = new ResizeObserver(queue);
+		ro.observe(footer);
+		ro.observe(document.documentElement);
+		const section = document.getElementById('doors');
+		if (section) ro.observe(section);
+		document.fonts?.ready.then(queue);
+		update();
+		return () => {
+			cancelAnimationFrame(raf);
+			ro.disconnect();
+			footer.style.marginTop = '';
+		};
+	};
+
+	// The navigation stays over the last screen while the closing line keeps clear of it; where the
+	// screen is too short for that, it steps aside as the footer comes up (the footer carries the
+	// same index).
 	let away = $state(false);
 	const watch: Attachment<HTMLElement> = (main) => {
 		let raf = 0;
 		const update = () => {
 			raf = 0;
-			away = main.getBoundingClientRect().bottom < innerHeight - 24;
+			const foot = main.nextElementSibling;
+			away = !keepNav && !!foot && foot.getBoundingClientRect().top < innerHeight - 4;
 		};
 		const on = () => {
 			if (!raf) raf = requestAnimationFrame(update);
@@ -60,14 +119,14 @@
 		<Stage />
 	</main>
 
-	<footer>
+	<footer {@attach fit}>
 		<div class="foot-main">
 			<div class="who">
 				<p class="mark">{lab.name}</p>
 				<p class="where">
-					{lab.fullName}<br />
-					{lab.school}, {lab.university}<br />
-					{lab.city}
+					<span>{lab.fullName}</span>
+					<span>{lab.school}, {lab.university}</span>
+					<span>{lab.city}</span>
 				</p>
 			</div>
 			<nav aria-label="Index">
@@ -119,10 +178,13 @@
 		outline-offset: 2px;
 	}
 
+	/* It rises over the last screen (see `fit`): the bright air shows through its top edge, so
+	   there is no seam where it meets the haze, and it hides the scene rail under it. */
 	footer {
 		position: relative;
+		z-index: 5;
 		padding: 40px var(--gutter) 64px;
-		background: var(--bright);
+		background: linear-gradient(rgb(243 244 245 / 0), var(--bright) 40px);
 		color: var(--ink);
 	}
 	.foot-main {
@@ -138,6 +200,9 @@
 		font-weight: 500;
 		letter-spacing: -0.03em;
 		line-height: 1;
+	}
+	.where span {
+		display: block;
 	}
 	.where {
 		margin: 0;
@@ -167,17 +232,105 @@
 		outline: 2px solid var(--focus);
 		outline-offset: 4px;
 	}
+	/* Phones: low enough to share the last screen with the door, the index in one wrapping row. */
 	@media (max-width: 700px) {
 		footer {
-			padding: 48px var(--gutter) 72px;
+			padding: 36px var(--gutter) 28px;
 		}
 		.foot-main {
 			flex-direction: column;
-			gap: 36px;
+			gap: 18px;
+			padding-top: 22px;
+		}
+		.mark {
+			margin-bottom: 10px;
+		}
+		.where {
+			font-size: 13px;
+			line-height: 1.5;
 		}
 		footer ul {
-			gap: 12px 40px;
-			justify-content: start;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px 20px;
+		}
+	}
+	/* A phone held sideways: one low band, the address beside the index. */
+	@media (max-height: 520px) and (orientation: landscape) {
+		footer {
+			padding: 14px var(--gutter) 14px;
+		}
+		.foot-main {
+			flex-direction: row;
+			align-items: flex-end;
+			gap: 24px;
+			padding-top: 14px;
+		}
+		.mark {
+			margin-bottom: 6px;
+			font-size: 18px;
+		}
+		.where {
+			font-size: 12px;
+			line-height: 1.45;
+		}
+		footer ul {
+			display: grid;
+			grid-template-columns: repeat(4, auto);
+			gap: 6px 28px;
+		}
+		footer a {
+			font-size: 13px;
+		}
+	}
+	/* A small phone held sideways: two columns of links leave the address room to keep its lines. */
+	@media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) {
+		footer ul {
+			grid-template-columns: repeat(2, auto);
+			gap: 4px 24px;
+		}
+	}
+	/* Very short screens (a phone held sideways with the browser bars out): the address runs on
+	   one line and the band is as low as it can be, so the door still has the screen above it. */
+	@media (max-height: 300px) {
+		footer {
+			padding: 8px var(--gutter) 8px;
+		}
+		.foot-main {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: flex-end;
+			gap: 6px 24px;
+			padding-top: 8px;
+		}
+		.who {
+			flex: 1 1 13rem;
+			min-width: 0;
+		}
+		footer nav {
+			flex: 0 1 15rem;
+		}
+		.mark {
+			margin-bottom: 4px;
+			font-size: 16px;
+		}
+		.where {
+			font-size: 12px;
+			line-height: 1.4;
+		}
+		.where span {
+			display: inline;
+		}
+		.where span + span::before {
+			content: ' · ';
+		}
+		footer ul {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 2px 18px;
+		}
+		footer a {
+			font-size: 12px;
 		}
 	}
 </style>

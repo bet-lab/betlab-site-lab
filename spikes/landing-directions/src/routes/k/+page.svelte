@@ -5,7 +5,7 @@
 	type Concept = {
 		id: string;
 		slug: string;
-		round: 3 | 4 | 5 | 6 | 7;
+		round: 3 | 4 | 5 | 6 | 7 | 8;
 		status: string;
 		folded?: boolean;
 		title: string;
@@ -19,6 +19,42 @@
 	);
 
 	const all: Concept[] = [
+		{
+			id: 'B4',
+			slug: 'b4-footage',
+			round: 8,
+			status: '8차 — 생성 영상 위의 계측선',
+			title: '영상 위의 계측',
+			story: '설비·입면·기계실·거리의 영상 위에서 가는 선 셋이 사물에 붙어 따라간다.',
+			flow: ['옥상 설비에 붙는 선 셋', '컷이 넘어가도 남는 세 줄', '기계실의 펌프를 짚는 선', '젖은 거리의 문 하나']
+		},
+		{
+			id: 'K6',
+			slug: 'k6-model',
+			round: 8,
+			status: '8차 — 생성 모형과 판독 그림',
+			title: '모형과 판독 렌즈',
+			story: '흰 구역 모형 위를 렌즈가 지나가며 같은 자리를 열·구역·신호로 읽는다.',
+			flow: ['흰 모형 위의 열 렌즈', '읽기가 가운데에서 번지며 바뀜', '렌즈가 화면 전체로 열림', '렌즈 옆의 문 하나']
+		},
+		{
+			id: 'D4',
+			slug: 'd4-depthdots',
+			round: 8,
+			status: '8차 — 생성 사진과 깊이 지도',
+			title: '깊이를 가진 점묘',
+			story: '밤 사진이 깊이를 가진 점의 구름으로 풀리고 카메라가 그 사이를 지나간다.',
+			flow: ['물가 사진이 먼 곳부터 점으로', '점의 띠가 장면을 이음', '입면과 옥상 사이를 지나는 카메라', '밤거리 사진과 문 하나']
+		},
+		{
+			id: 'A4',
+			slug: 'a4-lightlines',
+			round: 8,
+			status: '8차 — 생성 렌더 위의 빛의 선',
+			title: '빛으로 그린 구역',
+			story: '어두운 무대에서 빛의 선이 건물과 그 사이의 흐름, 앞날의 폭을 그린다.',
+			flow: ['모서리를 따라 켜지는 구역', '건물을 잇는 빛의 호', '탑에서 솟는 빛의 부채', '빛줄이 밑줄이 되는 문']
+		},
 		{
 			id: 'M1',
 			slug: 'm1-material',
@@ -347,6 +383,7 @@
 	];
 	const concepts = all.filter((c) => built.has(c.slug));
 	const groups = [
+		{ title: '8차 — 앞선 계열을 생성 이미지·영상으로 다시 짓기', items: concepts.filter((c) => c.round === 8) },
 		{ title: '7차 — 그림이 주가 되는 새 컨셉', items: concepts.filter((c) => c.round === 7) },
 		{ title: '6차 — 랜딩 후보, 디자인 완성도와 임팩트만', items: concepts.filter((c) => c.round === 6) },
 		{ title: '5차 — 점이 아닌 동적 그래픽', items: concepts.filter((c) => c.round === 5) },
@@ -376,12 +413,13 @@
 
 <main>
 	<header>
-		<p class="kicker">betlab 랜딩 · 3차부터 6차</p>
+		<p class="kicker">betlab 랜딩 · 3차부터 8차</p>
 		<h1>시안 전체, 처음부터 끝까지</h1>
 		<p class="lead">
 			각 시안의 랜딩 전체를 위에서 아래까지 스크롤한 녹화입니다(약 34초). 움직임의 결은 직접 스크롤해야
-			정확하니, 마음에 드는 것은 링크로 열어 보세요. 수정판(v2)은 원본을 덮어쓰지 않고 따로 둡니다. 그림 속
-			수치와 도시는 설명용이고, 사진은 임시 스톡입니다.
+			정확하니, 마음에 드는 것은 링크로 열어 보세요. 수정판(v2)은 원본을 덮어쓰지 않고 따로 둡니다. 사진과
+			영상은 임시 스톡이거나 생성물이고 그림 속 수치는 설명용입니다. 시안 화면에는 그 표시를 두지 않고, 목록은
+			시안마다의 노트와 매체 기록에 있습니다.
 		</p>
 	</header>
 
@@ -410,7 +448,7 @@
 								<li>{line}</li>
 							{/each}
 						</ul>
-						<a class="open" href="../{c.slug}/">직접 스크롤해 보기 →</a>
+						<a class="open" href="../{c.slug}/">직접 스크롤해 보기</a>
 					</article>
 				{/each}
 			</div>
