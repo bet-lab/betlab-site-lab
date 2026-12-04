@@ -14,7 +14,6 @@
 	import '@fontsource-variable/archivo';
 	import '@fontsource-variable/spline-sans-mono';
 	import { onMount, tick } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Nav from '#lib/p1-print-v2/Nav.svelte';
 	import { lab, nav } from '#lib/content.js';
 	import { DEFAULT_INK, INK_SETS, PAPER, PHOTOS, VIDEO, inkSetFromSearch, type InkKey, type PlateId, type Rgb } from '#lib/p1-print-v2/media.js';
@@ -434,12 +433,12 @@
 </script>
 
 <svelte:head>
-	<title>betlab · P1 v2 · Overprint</title>
+	<title>betlab — Building Energy Technology lab</title>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href={PHOTOS.a.src} fetchpriority="high" />
 	<meta
 		name="description"
-		content="Direction study P1 v2 for the betlab landing page: photographs printed as one-ink halftone sheets that slide in and overprint, then open onto a rooftop film."
+		content="betlab, the Building Energy Technology lab at Chonnam National University — photographs printed as one-ink halftone sheets that slide in and overprint, then open onto a rooftop film."
 	/>
 </svelte:head>
 
@@ -548,7 +547,6 @@
 					<span class="scroll">Scroll</span>
 				</div>
 
-				<p class="credit">Temporary stock · Magnific</p>
 			</div>
 		</section>
 
@@ -596,12 +594,10 @@
 				<p class="bar" aria-hidden="true">
 					{#each STRIP as k (k)}<i style:--c={css(inks.ink[k])}></i>{/each}
 				</p>
-				<p class="note">Photographs and film are temporary stock (Magnific). The halftone is drawn live in WebGL.</p>
 			</div>
 		</div>
 	</footer>
 
-	<SpikeBadge label="P1 v2" note="임시 스톡 사진·영상 · 문구는 제안" />
 </div>
 
 <style>
@@ -966,18 +962,6 @@
 		text-transform: uppercase;
 		color: var(--muted);
 	}
-	.credit {
-		position: absolute;
-		right: 24px;
-		bottom: 18px;
-		margin: 0;
-		padding: 4px 6px;
-		background: var(--paper);
-		font: 400 10px/1 var(--mono);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--muted);
-	}
 
 	/* ---- doors: a paper panel rising over the film ---- */
 	.doors {
@@ -1090,16 +1074,12 @@
 	.bar {
 		display: flex;
 		gap: 4px;
-		margin: 6px 0 14px;
+		margin: 6px 0 0;
 	}
 	.bar i {
 		width: 14px;
 		height: 14px;
 		background: var(--c);
-	}
-	.note {
-		margin: 0;
-		max-width: 34ch;
 	}
 
 	/* ---- phone ---- */
@@ -1143,10 +1123,6 @@
 		.strip {
 			left: calc(20 * var(--kx));
 			top: calc(780 * var(--ky));
-		}
-		.credit {
-			right: 12px;
-			bottom: 12px;
 		}
 		.slug {
 			display: none;
@@ -1242,14 +1218,6 @@
 	.reduced .strip,
 	.reduced .film {
 		display: none;
-	}
-	.reduced .credit {
-		position: relative;
-		right: auto;
-		bottom: auto;
-		order: 5;
-		align-self: flex-end;
-		margin: 0 24px 40px;
 	}
 	.reduced .doors {
 		margin-top: 0;
