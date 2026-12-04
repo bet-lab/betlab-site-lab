@@ -568,7 +568,6 @@
 						</span>
 						<span class="door-row">
 							<span class="door-title">{d.title}</span>
-							<svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M14 6l6 6-6 6" /></svg>
 						</span>
 						<span class="door-line">{d.line}</span>
 					</a>
@@ -1002,17 +1001,19 @@
 		line-height: 1;
 		letter-spacing: -0.028em;
 	}
-	.arrow {
-		width: 28px;
-		height: 28px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.25;
+	.door-row {
+		transition: box-shadow 0.3s ease;
+	}
+	.door-title {
 		transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.1, 1);
 	}
-	.door:hover .arrow,
-	.door:focus-visible .arrow {
-		transform: translateX(8px);
+	.door:hover .door-row,
+	.door:focus-visible .door-row {
+		box-shadow: 0 1px 0 var(--ink);
+	}
+	.door:hover .door-title,
+	.door:focus-visible .door-title {
+		transform: translateY(-3px);
 	}
 	.door-line {
 		padding-top: 12px;
@@ -1228,7 +1229,8 @@
 	@media (prefers-reduced-motion: reduce) {
 		.press,
 		.print,
-		.arrow,
+		.door-row,
+		.door-title,
 		.strip i {
 			transition: none;
 		}
