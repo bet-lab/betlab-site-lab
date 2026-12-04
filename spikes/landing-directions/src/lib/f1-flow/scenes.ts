@@ -1,6 +1,6 @@
 // Scene builders: every scene turns the same L lines into one figure. Geometry is in CSS px of
 // the figure region F (viewport scenes) or of an anchor element (scenes that ride with content).
-// All values drawn here are illustrative, not lab data.
+// All values drawn here are drawn for the figure, not lab measurements (code comment only).
 import { topics } from '#lib/content.js';
 import { Acc, cubic, gauss, line, offset, ortho, pathD, smooth } from './geom.js';
 import type { BuildCtx, Mark, Pt, Rect, Scene } from './types.js';
@@ -95,7 +95,6 @@ export function network(ctx: BuildCtx): Scene {
 	marks.push({ k: 'text', x: F.x + 26, y: ly, t: 'supply', cls: 'lab', at: 0.1 });
 	marks.push({ k: 'path', d: `M${F.x + 92} ${ly - 4}h18`, cls: 'key cool', at: 0.1 });
 	marks.push({ k: 'text', x: F.x + 118, y: ly, t: 'return', cls: 'lab', at: 0.1 });
-	marks.push({ k: 'text', x: fx(F, 1), y: ly, t: 'illustrative', cls: 'lab', anchor: 'end', at: 0.1 });
 	const ats = edges.map((e) => e.at);
 	return acc.finish(L, M, r, {
 		tail: mobile ? 80 : 120,
@@ -175,7 +174,7 @@ export function probabilistic(ctx: BuildCtx): Scene {
 	marks.push({ k: 'text', x: x1, y: e0[1] - 8, t: 'p90', cls: 'lab', anchor: 'end', at: 0.8 });
 	marks.push({ k: 'text', x: x1, y: e1[1] + 16, t: 'p10', cls: 'lab', anchor: 'end', at: 0.8 });
 	marks.push({ k: 'text', x: x1, y: m1[1] - 8, t: 'median', cls: 'lab ember-t', anchor: 'end', at: 0.9 });
-	marks.push({ k: 'text', x: x1, y: base + (mobile ? 18 : 26), t: 'ensemble · illustrative', cls: 'lab', anchor: 'end' });
+	marks.push({ k: 'text', x: x1, y: base + (mobile ? 18 : 26), t: 'ensemble', cls: 'lab', anchor: 'end' });
 	return acc.finish(L, M, r, {
 		tail: mobile ? 110 : 170,
 		marks,
@@ -299,7 +298,7 @@ export function ml(ctx: BuildCtx): Scene {
 	}
 	marks.push({ k: 'path', d: `M${exitX} ${tc[1] + th / 2}H${x1}`, cls: 'axis', at: 0.42 });
 	marks.push({ k: 'path', d: pathD(fpts), cls: 'median', draw: [0.55, 0.92] });
-	marks.push({ k: 'text', x: x1, y: tc[1] + th / 2 + (mobile ? 16 : 22), t: 'forecast · illustrative', cls: 'lab', anchor: 'end', at: 0.6 });
+	marks.push({ k: 'text', x: x1, y: tc[1] + th / 2 + (mobile ? 16 : 22), t: 'forecast', cls: 'lab', anchor: 'end', at: 0.6 });
 	if (!mobile)
 		marks.push({ k: 'text', x: src[0].c[0] - src[0].w / 2, y: fy(F, 0) - 26, t: 'source buildings', cls: 'lab', at: 0 });
 	else marks.push({ k: 'text', x: F.x, y: fy(F, 0) - 14, t: 'source buildings', cls: 'lab', at: 0 });
@@ -387,7 +386,6 @@ export function exergy(ctx: BuildCtx): Scene {
 			at: 0.18 + 0.22 * k
 		});
 	});
-	marks.push({ k: 'text', x: x1, y: fy(F, 1) + (mobile ? 34 : 44), t: 'illustrative', cls: 'lab dim', anchor: 'end', at: 0.1 });
 	return acc.finish(L, M, r, {
 		tail: mobile ? 140 : 220,
 		marks,

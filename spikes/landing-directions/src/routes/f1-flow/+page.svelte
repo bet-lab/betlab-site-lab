@@ -8,7 +8,6 @@
 	import '@fontsource-variable/public-sans/wght.css';
 	import '@fontsource-variable/jetbrains-mono/wght.css';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Nav from '#lib/f1-flow/Nav.svelte';
 	import Marks from '#lib/f1-flow/Marks.svelte';
 	import StaticFigure from '#lib/f1-flow/StaticFigure.svelte';
@@ -59,7 +58,6 @@
 		}
 	};
 
-	const projects = topics.slice(0, 3).map((t) => t.en);
 	const year = (y: number) => String(y);
 
 	let reduced = $state(false);
@@ -260,11 +258,11 @@
 </script>
 
 <svelte:head>
-	<title>betlab · F1 · Flow lines</title>
+	<title>betlab · Building Energy Technology lab</title>
 	<link rel="icon" href="data:," />
 	<meta
 		name="description"
-		content="Direction study F1 for the betlab landing page: thin streaming lines that follow a photograph, then re-route into each research theme's figure."
+		content="betlab, the Building Energy Technology lab at Chonnam National University: how energy flows through buildings and the networks between them."
 	/>
 </svelte:head>
 
@@ -302,7 +300,6 @@
 				<p class="who">{lab.fullName} · {lab.school}, {lab.university}</p>
 			</div>
 			<p class="hint" aria-hidden="true">Scroll</p>
-			<p class="stock">Temporary stock · K. Trolle, CC BY 4.0, modified</p>
 		</section>
 
 		<section id="research" class="sect intro" data-scene="intro" aria-labelledby="f1-research">
@@ -365,16 +362,6 @@
 					</a>
 				{/each}
 			</div>
-			<ul class="projects">
-				{#each projects as name, i (name)}
-					<li>
-						<span class="pidx">P{i + 1}</span>
-						<span class="pname">Project title</span>
-						<span class="ptopic">{name}</span>
-						<span class="tag">placeholder</span>
-					</li>
-				{/each}
-			</ul>
 		</section>
 
 		<section id="publications" class="sect f1-papers" data-scene="papers" aria-labelledby="f1-pub">
@@ -413,14 +400,8 @@
 			<p>{lab.fullName}<br />{lab.school}, {lab.university}<br />{lab.city}</p>
 			<p class="ko" lang="ko">{lab.nameKo} · {lab.universityKo}</p>
 		</div>
-		<div class="fcol small">
-			<p>Opening photograph: “Aerial view of Copenhagen Harbour at dusk”, K. Trolle, CC BY 4.0, modified. Temporary stock, unrelated to betlab.</p>
-			<p>Figures are illustrative drawings, not lab data. Project entries are placeholders.</p>
-		</div>
 	</footer>
 </div>
-
-<SpikeBadge label="F1" />
 
 <style>
 	.f1 {
@@ -592,14 +573,6 @@
 		text-transform: uppercase;
 		color: var(--muted);
 	}
-	.stock {
-		position: absolute;
-		right: 16px;
-		top: calc(100svh - 28px);
-		margin: 0;
-		font: 400 10.5px/1.2 var(--mono);
-		color: var(--muted);
-	}
 
 	/* ---------- research sections ---------- */
 	.sect {
@@ -675,35 +648,6 @@
 	}
 	.work-head {
 		max-width: 620px;
-	}
-	.projects {
-		margin: 56px 0 0;
-		padding: 0;
-		list-style: none;
-		border-top: 1px solid var(--rule);
-	}
-	.projects li {
-		display: grid;
-		grid-template-columns: 60px 1fr 1.4fr auto;
-		gap: 16px;
-		align-items: baseline;
-		padding: 16px 0;
-		border-bottom: 1px solid var(--rule);
-	}
-	.pidx,
-	.tag {
-		font: 400 11.5px/1 var(--mono);
-		color: var(--muted);
-	}
-	.tag {
-		color: var(--ember);
-	}
-	.pname {
-		color: var(--silver);
-	}
-	.ptopic {
-		color: var(--text2);
-		font-size: 14px;
 	}
 	.f1-sw {
 		margin-top: 30svh;
@@ -837,10 +781,6 @@
 	.ko {
 		color: var(--muted);
 	}
-	.small {
-		font-size: 12px;
-		color: var(--muted);
-	}
 
 	/* ---------- phone ---------- */
 	@media (max-width: 760px) {
@@ -859,11 +799,6 @@
 		}
 		.who {
 			font-size: 11px;
-		}
-		.stock {
-			right: 12px;
-			top: calc(100svh - 24px);
-			font-size: 9.5px;
 		}
 		.hint {
 			display: none;
@@ -904,12 +839,6 @@
 		.toc a {
 			padding: 8px 0;
 		}
-		.projects li {
-			grid-template-columns: 34px 1fr auto;
-		}
-		.ptopic {
-			grid-column: 2 / -1;
-		}
 		.f1-sw {
 			margin-top: 18svh;
 			grid-template-columns: 1fr;
@@ -946,8 +875,7 @@
 		object-fit: cover;
 	}
 	.static .open-copy,
-	.static .hint,
-	.static .stock {
+	.static .hint {
 		position: static;
 		transform: none;
 		margin-top: 24px;

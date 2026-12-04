@@ -109,3 +109,23 @@
 - 여는 장면 하늘은 구조가 약해 짧은 비스듬한 선(빗줄기처럼)이 조금 남음.
 - 휴대폰 ML 그림은 세로 배치라 새 건물→예측선 구간이 좁다.
 - 캔버스는 고정 레이어라 페이지 끝(푸터)에서도 돌아간다(합류 장면). 탭 숨김에서는 멈춤.
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+| 어디 | 전 | 후 |
+| --- | --- | --- |
+| 페이지 구석 | 시안 배지(`SpikeBadge` "F1") | 없음(불러오는 줄도 지움) |
+| `<title>` | `betlab · F1 · Flow lines` | `betlab · Building Energy Technology lab` |
+| 설명 메타 | "Direction study F1 for the betlab landing page: …" | 연구실 소개 문장 |
+| 첫 장면 우하단 | 크레딧 "Temporary stock · K. Trolle, CC BY 4.0, modified" | 없음(스타일·휴대폰·정지 구성 규칙도 지움) |
+| 그림 속 글자(캔버스) | "illustrative"(공급·반환 범례 아래, 마지막 그림 아래), "ensemble · illustrative", "forecast · illustrative" | 앞의 둘은 줄 자체를 지움, 뒤의 둘은 "ensemble", "forecast" |
+| 프로젝트 목록 | 세 줄(P1–P3 · "Project title" · 주제 · "placeholder") | 목록 전체를 화면에서 뺌. 소프트웨어 카드가 이 절의 끝이다 |
+| 푸터 오른쪽 칸 | 사진 출처·"Temporary stock, unrelated to betlab"·"Figures are illustrative drawings, not lab data. Project entries are placeholders." | 칸 전체 없음. 왼쪽 칸(연구실 이름·주소)만 남음 |
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 첫 장면의 항구 야경 사진(`static/f1-flow/`의 사진, 출처·라이선스는 `MEDIA.md`) — 스톡 사진이다. 크레딧 줄을 이 시안에서 뺐다. 라이선스가 요구하는 표기가 있으면 실제 사진으로 바꿀 때 최종판의 형식으로 둔다.
+- 지어낸 값: 그림 속 곡선·눈금·라벨 값 전부는 설명용 수치다(연구실 측정값이 아니다).
+- 빠진 것: 프로젝트 목록(공개할 프로젝트가 생기면 소프트웨어 카드 아래에 다시 둔다).
