@@ -99,3 +99,27 @@ Token commitments: 위 (1)(2). 카드 7px 모서리 + 사방 1px rule + 62% 캔�
 
 - 개발 서버: `pnpm dev --host 127.0.0.1 --port 18391 --strictPort` → `/a3-instrument/`
 - 캡처·녹화(레포 밖): `~/scratch/betlab-site-design-2026-12-03/captures-exact/a3-instrument/`, `~/scratch/betlab-site-design-2026-12-03/captures/a3-instrument/`
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+| 어디 | 전 | 후 |
+| --- | --- | --- |
+| 페이지 구석 | 시안 배지(`SpikeBadge` "A3") | 없음(불러오는 줄도 지움) |
+| `<title>` | `betlab · A3 · Luminous lines` | `betlab · Building Energy Technology lab`(`lab.fullName`) |
+| 설명 메타 | "… Direction study A3: one line drawing that becomes each research theme." | 연구실 소개 문장만 |
+| 첫 장면 아래 줄 | "8 buildings · 1 plant · 9 boreholes · illustrative" | "8 buildings · 1 plant · 9 boreholes" |
+| 정지(모션 줄이기) 그림 | 캡션 "Synthetic drawing · illustrative values" | 캡션 없음 |
+| 연구 카드 | "Values in the drawing are illustrative" | 없음(좁은 화면의 숨김 규칙도 지움) |
+| 3D 장면 라벨(ML) | "Its forecast · illustrative" | "Its forecast" |
+| 프로젝트 칸 | 막대 라벨 "Placeholder · to be published", 칸 셋("Slot 01–03 · placeholder · No signal — project not yet listed") | 프로젝트 칸 줄 전체를 화면에서 뺌. 내비의 `#projects` 링크는 이 절의 머리로 간다 |
+| 맺는 절 | 연락처 줄 "Contact details · placeholder"(`aria-describedby` 포함) | 없음 |
+| 푸터 | 목록 위 "Not built in this study" | 없음 |
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 이 시안은 사진·영상이 없다(전부 코드로 그린 선).
+- 지어낸 값: 그림 속 숫자·곡선 전부(8개 동·1개 플랜트·9개 시추공, 네트워크·예측·교환·엑서지 판독값)는 설명용 수치다. 연구실의 측정값이 아니다.
+- 빠진 것: 프로젝트 칸(연구실 프로젝트가 공개되면 소프트웨어 줄 아래에 다시 둔다).
+- 푸터의 People·News·Blog, 연락처는 아직 대상 페이지·값이 없다.

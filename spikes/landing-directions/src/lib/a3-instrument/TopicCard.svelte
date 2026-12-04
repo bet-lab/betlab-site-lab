@@ -40,7 +40,6 @@
 				<div class="row"><dt>{k}</dt><dd>{v}</dd></div>
 			{/each}
 		</dl>
-		<p class="ill">Values in the drawing are illustrative</p>
 		{#if paper}
 			<a class="paper" href={paper.doi ? `https://doi.org/${paper.doi}` : '#publications'}>
 				<span class="pk">Recent paper</span>
@@ -134,12 +133,6 @@
 		color: var(--a-text);
 		font-variant-numeric: tabular-nums;
 	}
-	.ill {
-		margin: 8px 0 0;
-		font: 400 11px/16px var(--a-mono);
-		letter-spacing: 0.03em;
-		color: var(--a-muted);
-	}
 	.paper {
 		display: grid;
 		gap: 4px;
@@ -228,9 +221,6 @@
 		.row:nth-child(n + 3) {
 			display: none;
 		}
-		.ill {
-			display: none;
-		}
 		.paper {
 			margin-top: 10px;
 			padding-top: 10px;
@@ -239,8 +229,7 @@
 			font-size: 13px;
 			line-height: 18px;
 		}
-		.reduced .row:nth-child(n + 3),
-		.reduced .ill {
+		.reduced .row:nth-child(n + 3) {
 			display: flex;
 		}
 	}

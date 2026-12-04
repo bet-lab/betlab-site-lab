@@ -1,7 +1,7 @@
 <script lang="ts">
-	// Projects and software as an instrument rack: a ruler draws across, then four software
-	// channels (each with a live trace) and three project slots that read "no signal" until the
-	// lab's projects are published.
+	// Software as an instrument rack: a ruler draws across, then four software channels (each
+	// with a live trace). The project slots (three "no signal" rows) were removed from the screen
+	// until the lab's projects are published.
 	import { software } from '#lib/content.js';
 	import Glyph, { type GlyphKind } from './Glyph.svelte';
 	import { inview } from './inview.js';
@@ -20,7 +20,7 @@
 				<span class="tick" class:major={t % 10 === 0} style:--t={t}></span>
 			{/each}
 		</div>
-		<header class="head">
+		<header id="projects" class="head">
 			<p class="eyebrow"><span class="num">05</span> Projects · Software</p>
 			<h2 id="work-title">The same models, run on real systems and shared as open tools.</h2>
 		</header>
@@ -40,18 +40,6 @@
 			</ul>
 		</div>
 
-		<div id="projects" class="rack">
-			<p class="rack-label"><span>Projects</span><span class="m">Placeholder · to be published</span></p>
-			<ul class="slots">
-				{#each [1, 2, 3] as n (n)}
-					<li class="slot">
-						<span class="ch-top"><span class="ch-n">Slot {String(n).padStart(2, '0')}</span><span class="ph">placeholder</span></span>
-						<span class="ch-glyph flat"><Glyph kind="flat" {on} /></span>
-						<span class="no">No signal — project not yet listed</span>
-					</li>
-				{/each}
-			</ul>
-		</div>
 	</div>
 </section>
 
@@ -140,16 +128,11 @@
 	.channels {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
-	.slots {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-	.ch,
-	.slot {
+	.ch {
 		border-right: 1px solid var(--a-rule);
 		border-bottom: 1px solid var(--a-rule);
 	}
-	.ch a,
-	.slot {
+	.ch a {
 		display: grid;
 		gap: 14px;
 		padding: 18px 20px 22px;
@@ -183,23 +166,9 @@
 		border-top: 1px dashed rgba(255, 255, 255, 0.07);
 		border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
 	}
-	.ch-glyph.flat {
-		height: 36px;
-		overflow: hidden;
-		display: flex;
-		align-items: center;
-		opacity: 0.8;
-	}
 	.ch-name {
 		font: 400 20px/28px var(--a-sans);
 		color: var(--a-text);
-	}
-	.ph {
-		color: var(--a-heat);
-	}
-	.no {
-		font: 400 14px/20px var(--a-sans);
-		color: var(--a-muted);
 	}
 	@media (max-width: 1079px) {
 		.channels {
@@ -220,11 +189,7 @@
 		.head {
 			margin-bottom: 40px;
 		}
-		.slots {
-			grid-template-columns: 1fr;
-		}
-		.ch a,
-		.slot {
+		.ch a {
 			padding: 14px 14px 16px;
 			gap: 10px;
 		}

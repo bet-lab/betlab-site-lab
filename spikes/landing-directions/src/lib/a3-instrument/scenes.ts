@@ -645,7 +645,7 @@ export function mlAnchors(): Anchor[] {
 		{ key: 'src', pos: [s[5].x, s[5].h + 1.05, s[5].z], text: '6 source buildings · anonymized', short: '6 sources', dir: 'u' },
 		{ key: 'model', pos: [ML.model[0], ML.layers[2].y + 0.05, 0], text: 'Shared model', dir: 'u' },
 		{ key: 'tgt', pos: [T.x, 0, T.z + T.d / 2], text: 'New building · little own data', short: 'New building', dir: 'd', tone: 'heat' },
-		{ key: 'fc', pos: [P.x1, P.y1, P.z], text: 'Its forecast · illustrative', short: 'Forecast', dir: 'u', tone: 'heat' }
+		{ key: 'fc', pos: [P.x1, P.y1, P.z], text: 'Its forecast', short: 'Forecast', dir: 'u', tone: 'heat' }
 	];
 }
 

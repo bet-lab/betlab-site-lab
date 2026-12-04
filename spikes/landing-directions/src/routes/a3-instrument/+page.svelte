@@ -7,7 +7,6 @@
 	import '@fontsource-variable/hanken-grotesk';
 	import '@fontsource-variable/jetbrains-mono';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { lab, papers, topics, type TopicId } from '#lib/content.js';
 	import Nav from '#lib/a3-instrument/Nav.svelte';
 	import Stage from '#lib/a3-instrument/Stage.svelte';
@@ -81,10 +80,10 @@
 </script>
 
 <svelte:head>
-	<title>{lab.name} · A3 · Luminous lines</title>
+	<title>{lab.name} · {lab.fullName}</title>
 	<meta
 		name="description"
-		content="{lab.name} — {lab.fullName}, {lab.school}, {lab.university}. Direction study A3: one line drawing that becomes each research theme."
+		content="{lab.name} — {lab.fullName}, {lab.school}, {lab.university}."
 	/>
 	<meta name="theme-color" content="#05080b" />
 	<link rel="icon" href="data:," />
@@ -127,7 +126,7 @@
 						{/if}
 						<div class="hero-foot">
 							<span>Fig. 0 — one district, drawn in light</span>
-							<span class="m">8 buildings · 1 plant · 9 boreholes · illustrative</span>
+							<span class="m">8 buildings · 1 plant · 9 boreholes</span>
 						</div>
 					</div>
 				</section>
@@ -178,7 +177,6 @@
 		<Join {reduced} />
 	</main>
 </div>
-<SpikeBadge label="A3" />
 
 <style>
 	:global(html:has(.a-root)) {

@@ -34,10 +34,9 @@
 				to get in touch.
 			</p>
 			<div class="actions">
-				<a class="btn primary" href="#join" aria-describedby="join-ph">Get in touch</a>
+				<a class="btn primary" href="#join">Get in touch</a>
 				<a class="btn secondary" href="#research">Read the research</a>
 			</div>
-			<p id="join-ph" class="ph">Contact details · placeholder</p>
 		</div>
 	</div>
 </section>
@@ -52,7 +51,6 @@
 			<p class="line ko" id="ko" lang="ko">{lab.nameKo} · {lab.universityKo}</p>
 		</div>
 		<div class="dest">
-			<p class="note">Not built in this study</p>
 			<ul>
 				{#each later as item (item.id)}
 					<li id={item.id}>{item.en}</li>
@@ -205,12 +203,6 @@
 	.btn.secondary:hover {
 		background: rgba(255, 255, 255, 0.1);
 	}
-	.ph {
-		margin: 12px 0 0;
-		font: 400 11px/16px var(--a-mono);
-		letter-spacing: 0.04em;
-		color: var(--a-muted);
-	}
 
 	.foot {
 		position: relative;
@@ -241,13 +233,6 @@
 	}
 	.ko {
 		margin-top: 8px !important;
-		color: var(--a-muted);
-	}
-	.note {
-		margin-bottom: 12px !important;
-		font: 400 12px/20px var(--a-mono);
-		letter-spacing: 0.03em;
-		text-transform: uppercase;
 		color: var(--a-muted);
 	}
 	ul {
