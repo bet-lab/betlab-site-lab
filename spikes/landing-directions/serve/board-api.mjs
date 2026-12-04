@@ -166,9 +166,11 @@ export function validate(body) {
 // Verdicts the owner gave in conversation, with their time: the page's timed seed. The server
 // applies them itself, so a change from a page that does not send them (a tab left open from
 // before they existed) is saved under them too. The file is read on every change (no restart when
-// it changes); when it cannot be read or is not whole, the last copy that was is used. Until one
-// has been read, entries are not changed at all: saving one without its verdict would stamp its
-// old fields as the newest, and no later read could undo that.
+// it changes); when it cannot be read or is not whole, what was read before is used. Verdicts only
+// accumulate while the server runs: a file that has lost an entry, or carries an older time for
+// one, does not take that verdict back (a verdict is withdrawn by a later one, never by leaving
+// it out). Until the file has been read once, entries are not changed at all: saving one without
+// its verdict would stamp its old fields as the newest, and no later read could undo that.
 const SEED_FILE = process.env.BETLAB_BOARD_SEED || new URL('../src/lib/board/seed-timed.json', import.meta.url);
 let lastSeed = null;
 function timedSeed() {
@@ -181,7 +183,10 @@ function timedSeed() {
 			const { t, ...fields } = v;
 			out[id] = { t, fields };
 		}
-		lastSeed = out;
+		// per entry, the latest verdict seen so far stays
+		const kept = { ...lastSeed };
+		for (const [id, v] of Object.entries(out)) if (!kept[id] || v.t >= kept[id].t) kept[id] = v;
+		lastSeed = kept;
 	} catch (e) {
 		console.error(`board api: the verdict file could not be read (${e?.message ?? e}); ${lastSeed ? 'using the last copy read' : 'entries are not changed until it can'}`);
 	}
