@@ -268,7 +268,6 @@
 						<span class="value"
 							>{l.value.slice(0, l.valueN)}{#if l.draw >= 1 && l.typing}<i class="caret"></i>{/if}</span
 						>
-						<em class:on={!l.typing}>illustrative</em>
 					</span>
 				</div>
 			{/each}
@@ -279,9 +278,8 @@
 	<div class="grain" aria-hidden="true"></div>
 	<div class="whiteout" aria-hidden="true"></div>
 	<p class="sr-only">
-		Background film (temporary stock footage): a city skyline at dusk, its windows and bridges
-		lighting up as night falls. Small overlaid labels sketch forecast curves with prediction bands
-		for two buildings; the numbers are illustrative, not measurements.
+		Background film: a city skyline at dusk, its windows and bridges lighting up as night falls.
+		Small overlaid labels sketch forecast curves with prediction bands for two buildings.
 	</p>
 </div>
 
@@ -489,16 +487,6 @@
 	.value {
 		font-size: 13px;
 		min-height: 1.3em;
-	}
-	.text em {
-		font-style: normal;
-		font-size: 9.5px;
-		letter-spacing: 0.08em;
-		opacity: 0;
-		transition: opacity 0.3s;
-	}
-	.text em.on {
-		opacity: 0.72;
 	}
 	/* Forecast trace: observed line solid, median forecast lighter, prediction band as a faint area,
 	   a hairline at "now". Drawn left to right as the label types. */

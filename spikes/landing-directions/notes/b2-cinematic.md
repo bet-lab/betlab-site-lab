@@ -71,3 +71,20 @@ Grade: 채도 0.62, 그늘 약간 차갑게 — 1차(0.38)보다 덜 뺐다. 해
 - 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/b2-cinematic/` (1440·390 × 기본·스크롤 0.6·reduced)
 - 진입 시간열 `b-work/b2/interact/intro-sheet.png`, 휴대폰 메뉴 `b-work/b2/interact/menu-open-390.png`
 - 후보 비교 `b-work/b2/prev-sheet.png`, `b-work/b2/prev2-sheet.png`, 원본 시간 띠 `b-work/b2/dl/seoul-strip.jpg`
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 첫 화면 오른쪽 아래 크레딧 줄 · `Temporary stock footage · Liuuu _61 / Pexels, Pexels License ↗` / `HUD values illustrative` → 줄 전체와 CSS 지움. Pexels License는 저작자 표시를 요구하지 않아 최종판에 실릴 표시가 아니라고 보았다. 카드·버튼의 위치와 간격은 크레딧이 절대 위치였으므로 그대로 둔다
+- 영상 위 판독 라벨 3줄째 · `illustrative`(타이핑이 끝나면 나타나던 작은 글) → 지움
+- 영상 설명(스크린리더용) · `Background film (temporary stock footage): … the numbers are illustrative, not measurements.` → `Background film: a city skyline … for two buildings.`
+- 푸터 목차 아래 · `Chapters beyond the first screen are not built in this direction study.` → 지움
+- `<title>` · `betlab · B2 — cinematic city at dusk` → `betlab — buildings and cities that learn`
+- 설명 메타 · `… — direction study B2.` → `… .`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 배경 영상은 임시 스톡이다(Pexels, 제목의 서울이라는 위치는 확인되지 않았다). 출처·허가는 `static/b2-cinematic/MEDIA.md`와 `film.ts`의 `credit`에 있다. 실제 사이트에서는 연구실이 쓸 수 있는 영상으로 바꾼다.
+- 영상 위의 예측 곡선·구간·수치 라벨(HUD)은 지어낸 값이며 실제 측정이 아니다.

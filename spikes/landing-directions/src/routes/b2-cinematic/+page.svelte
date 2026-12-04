@@ -6,13 +6,11 @@
 	import '@fontsource-variable/public-sans/wght.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/b2-cinematic/Header.svelte';
 	import Film from '#lib/b2-cinematic/Film.svelte';
 	import NewsCard from '#lib/b2-cinematic/NewsCard.svelte';
 	import Narrative from '#lib/b2-cinematic/Narrative.svelte';
 	import IndexFooter from '#lib/b2-cinematic/IndexFooter.svelte';
-	import { film } from '#lib/b2-cinematic/film.js';
 
 	/** Scroll progress of the film-to-card shrink, 0..1 over the first 0.6 screen. */
 	let p = $state(0);
@@ -45,10 +43,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · B2 — cinematic city at dusk</title>
+	<title>betlab — buildings and cities that learn</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — direction study B2."
+		content="betlab, the Building Energy Technology lab at Chonnam National University."
 	/>
 	<link rel="icon" href="data:," />
 	<link
@@ -84,21 +82,12 @@
 					<NewsCard />
 				</div>
 			</div>
-
-			<p class="credit">
-				<a href={film.credit.page} target="_blank" rel="noopener noreferrer"
-					><span>Temporary stock footage</span>
-					<span>{film.credit.author}, {film.credit.license} ↗</span></a
-				>
-				<span class="hud-note">HUD values illustrative</span>
-			</p>
 		</section>
 
 		<Narrative />
 	</main>
 	<IndexFooter />
 
-	<SpikeBadge label="B2" note="임시 스톡 영상 · HUD 수치는 설명용 가짜" />
 </div>
 
 <style>
@@ -217,43 +206,12 @@
 		outline-offset: 3px;
 	}
 
-	.credit {
-		position: absolute;
-		right: 36px;
-		bottom: 40px;
-		z-index: 2;
-		margin: 0;
-		display: flex;
-		gap: 8px;
-		font: 400 10.5px/1.3 var(--b-mono);
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.8);
-	}
-	.credit a {
-		display: flex;
-		gap: 0.6em;
-		color: inherit;
-		text-decoration: none;
-	}
-	.credit a span + span::before,
-	.hud-note::before {
-		content: '· ';
-	}
-	.credit a:hover {
-		color: #fff;
-	}
-	.credit a:focus-visible {
-		outline: 2px solid #fff;
-		outline-offset: 2px;
-	}
 
 	/* Intro: copy settles in as the white veil lifts. */
 	@media (prefers-reduced-motion: no-preference) {
 		h1,
 		.hero-button,
-		.news,
-		.credit {
+		.news {
 			animation: rise 0.9s cubic-bezier(0.2, 0.7, 0.1, 1) both;
 		}
 		h1 {
@@ -264,9 +222,6 @@
 		}
 		.news {
 			animation-delay: 1.2s;
-		}
-		.credit {
-			animation-delay: 1.5s;
 		}
 	}
 	@keyframes rise {
@@ -309,22 +264,6 @@
 		/* Credit and card step inward as the corners round, so white type never meets the page. */
 		.hero-ui {
 			bottom: calc(52px + var(--p) * 14px);
-		}
-		.credit {
-			right: calc(16px + var(--p) * 30px);
-			bottom: calc(12px + var(--p) * 16px);
-			font-size: 9.5px;
-			text-align: right;
-		}
-		.credit a {
-			flex-direction: column;
-			gap: 1px;
-		}
-		.credit a span + span::before {
-			content: none;
-		}
-		.hud-note {
-			display: none;
 		}
 	}
 </style>
