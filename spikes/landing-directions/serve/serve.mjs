@@ -58,7 +58,17 @@ const handler = (req, res) => {
 			log(
 				`${new Date().toISOString()} ${from} ${req.method} ${req.url} ${status} ${Date.now() - started}ms`
 			);
-		const url = new URL(req.url ?? '/', 'http://localhost');
+		// The request target is a path on this server and nothing else. Resolving it against a base
+		// would let "//host/x" or "/\\host/x" name another host (and then serve "/" in its place),
+		// so it is appended to a fixed origin instead.
+		const raw = req.url ?? '/';
+		let url;
+		try {
+			url = new URL(`http://localhost${raw.startsWith('/') ? raw : `/${raw}`}`);
+		} catch {
+			res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request\n');
+			return done(400);
+		}
 		if (url.pathname === '/healthz') {
 			res.writeHead(200, { 'content-type': 'text/plain' }).end(instanceId ? `ok ${instanceId}\n` : 'ok\n');
 			return done(200);
@@ -101,7 +111,11 @@ const handler = (req, res) => {
 				// A page's relative links (media/…) resolve against its directory only when the address
 				// ends with a slash, so a directory asked for without one is sent to the slash form.
 				if (!url.pathname.endsWith('/')) {
-					res.writeHead(308, { location: `${url.pathname}/${url.search}` }).end();
+					// The target is rebuilt from the directory's place inside the root, never echoed from
+					// the request: "//board" names the directory "board" too, and a Location that begins
+					// with two slashes sends the browser to another host.
+					const here = rel.split(path.sep).filter(Boolean).map(encodeURIComponent).join('/');
+					res.writeHead(308, { location: `/${here}/${url.search}` }).end();
 					return done(308);
 				}
 				file = path.join(file, 'index.html');
