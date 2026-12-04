@@ -80,8 +80,7 @@ export function exergy(w: number, h: number): Figure {
 		{ x: tp(0.06).x, y: tp(0.06).y - 16, text: 'high-grade heat', cls: 'accent-t', at: 0.72 },
 		{ x: tp(0.56).x, y: tp(0.56).y - 16, text: 'quality falls →', at: 0.74, anchor: 'middle' },
 		{ x: tp(0.97).x, y: tp(0.97).y - 16, text: 'low-grade', at: 0.76, anchor: 'end' },
-		{ x: branches[1].at(-1)!.x + 8, y: Y(0.95) - 6, text: 'exergy destroyed', at: 0.8 },
-		{ x: F.x + F.w, y: F.y + F.h + 22, text: 'illustrative', anchor: 'end', at: 0.82 }
+		{ x: branches[1].at(-1)!.x + 8, y: Y(0.95) - 6, text: 'exergy destroyed', at: 0.8 }
 	];
 
 	return {

@@ -86,8 +86,7 @@ export function ml(w: number, h: number): Figure {
 	const marks: Mark[] = [
 		{ x: A.x, y: A.y + A.h + 20, text: 'BUILDING A · learned pattern', at: 0.66 },
 		{ x: B.x + B.w, y: B.y + B.h + 20, text: 'BUILDING B · forecast', anchor: 'end', at: 0.76 },
-		{ x: (a0.x + a1.x) / 2, y: apex + 44, text: phone ? 'transfer' : 'transfer, without sharing raw data', anchor: 'middle', cls: 'accent-t', at: 0.7 },
-		{ x: F.x + F.w, y: F.y + F.h + 22, text: 'illustrative', anchor: 'end', at: 0.82 }
+		{ x: (a0.x + a1.x) / 2, y: apex + 44, text: phone ? 'transfer' : 'transfer, without sharing raw data', anchor: 'middle', cls: 'accent-t', at: 0.7 }
 	];
 
 	const gpu = arcs.map((a) => gp(a, 1, 0));

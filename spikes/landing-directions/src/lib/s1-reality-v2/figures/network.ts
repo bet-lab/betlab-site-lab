@@ -169,7 +169,7 @@ export function network(w: number, h: number): Figure {
 	const rx = (X(builds[0]) + X(builds[1])) / 2 + 10;
 	marks.push({ x: sx, y: yH - g - 10, text: 'supply →', anchor: 'middle', cls: 'accent-t', at: 0.74 });
 	marks.push({ x: rx, y: yH + g + 18, text: '← return', anchor: 'middle', at: 0.74 });
-	marks.push({ x: F.x + F.w, y: F.y + F.h + 22, text: 'illustrative network', anchor: 'end', at: 0.8 });
+	marks.push({ x: F.x + F.w, y: F.y + F.h + 22, text: 'network', anchor: 'end', at: 0.8 });
 
 	const nodeDots = nodes.flatMap((n) => spaced(n.pts, phone ? 4.5 : 5.5));
 
