@@ -3,6 +3,13 @@
 import type { ItemState } from './types.js';
 
 export const seed: Record<string, ItemState> = {
+	// Round 7 (2026-12-04): the owner kept all five as landing candidates. For W1 and P1 the owner
+	// ticked both "landing candidate" and "keep as a part", so both are recorded.
+	'm1-material': { bucket: 'landing' },
+	'o1-objects': { bucket: 'landing' },
+	'h1-haze': { bucket: 'landing' },
+	'p1-print': { bucket: 'landing', note: '랜딩 후보이면서, 망점 셰이더와 원형 창이 전면 영상으로 커지는 전환은 다른 페이지의 부품으로도.' },
+	'w1-weave': { bucket: 'landing', note: '랜딩 후보이면서, 색실이 건너가 직물로 짜이는 기법은 다른 페이지의 부품으로도.' },
 	'k2-scale': { bucket: 'drop', note: '시각적으로는 훌륭하지만 공간 규모를 지나치게 강조.' },
 	'k4-masterplan': {
 		bucket: 'drop',

@@ -12,6 +12,36 @@ export type ShortlistEntry = {
 
 export const shortlist: ShortlistEntry[] = [
 	{
+		slug: 'm1-material',
+		role: 'landing',
+		by: 'owner',
+		note: '7차. 다듬을 것: 멈춘 동안의 선명도, 휴대폰 세로 구도.'
+	},
+	{
+		slug: 'o1-objects',
+		role: 'landing',
+		by: 'owner',
+		note: '7차. 다듬을 것: 정적인 격자 장면, 분해 영상의 흠, 휴대폰 첫 화면의 빽빽함.'
+	},
+	{
+		slug: 'h1-haze',
+		role: 'landing',
+		by: 'owner',
+		note: '7차. 다듬을 것: 장면 사이에 안개만 남는 순간, 휴대폰 그림의 해상도.'
+	},
+	{
+		slug: 'p1-print',
+		role: 'landing',
+		by: 'owner',
+		note: '7차. 랜딩 후보이면서 부품으로도. 다듬을 것: 겹친 자리의 탁한 색, 색의 세기.'
+	},
+	{
+		slug: 'w1-weave',
+		role: 'landing',
+		by: 'owner',
+		note: '7차. 랜딩 후보이면서 부품으로도. 다듬을 것: 휴대폰의 빽빽한 실 다발, 확대 전에는 작게 읽히는 무늬.'
+	},
+	{
 		slug: 'b3-cinematic',
 		role: 'landing',
 		by: 'owner',
