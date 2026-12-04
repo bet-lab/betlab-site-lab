@@ -157,7 +157,7 @@ export function targetLabel(id: string): string {
 	return studyShort(id);
 }
 
-export type Chip = { label: string; ids: string[]; kind: 'element' | 'study' | 'pin' };
+export type Chip = { label: string; ids: string[]; kind: 'element' | 'study' | 'pin' | 'gone' };
 /** Targets for display: consecutive elements of one study become one chip ("D3-1~3"). */
 export function chipsOf(ids: string[]): Chip[] {
 	const out: Chip[] = [];
@@ -177,7 +177,10 @@ export function chipsOf(ids: string[]): Chip[] {
 				continue;
 			}
 		}
-		out.push({ label: targetLabel(id), ids: [id], kind: e ? 'element' : parsePin(id) ? 'pin' : 'study' });
+		// A target whose study is no longer on the board (removed) stays in the request as text.
+		const pin = e ? null : parsePin(id);
+		const kind = e ? 'element' : pin ? (studyBySlug.has(pin.slug) ? 'pin' : 'gone') : studyBySlug.has(id) ? 'study' : 'gone';
+		out.push({ label: targetLabel(id), ids: [id], kind });
 	}
 	return out;
 }

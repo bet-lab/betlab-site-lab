@@ -308,7 +308,7 @@
 		{ title: '6차 — 랜딩 후보, 디자인 완성도와 임팩트만', items: concepts.filter((c) => c.round === 6) },
 		{ title: '5차 — 점이 아닌 동적 그래픽', items: concepts.filter((c) => c.round === 5) },
 		{ title: '4차 — 실사 점묘 계열', items: concepts.filter((c) => c.round === 4) },
-		{ title: '3차 — 컨셉 넷', items: concepts.filter((c) => c.round === 3 && !c.folded) },
+		{ title: '3차 — 랜딩 전체로 지은 컨셉', items: concepts.filter((c) => c.round === 3 && !c.folded) },
 		{ title: '접은 컨셉', items: concepts.filter((c) => c.folded) }
 	].filter((g) => g.items.length > 0);
 

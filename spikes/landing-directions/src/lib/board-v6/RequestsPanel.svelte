@@ -111,6 +111,10 @@
 									title="이 순간으로 열기"
 									data-target-chip={c.ids[0]}><MapPin class="size-3" />{c.label}</button
 								>
+							{:else if c.kind === 'gone'}
+								<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground line-through" title="지운 시안"
+									data-target-chip={c.ids[0]}>{c.label}</span
+								>
 							{:else}
 								<a class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium hover:bg-accent" href="{ROOT}{c.ids[0]}/" data-sveltekit-reload
 									data-target-chip={c.ids[0]}>{c.label}</a
