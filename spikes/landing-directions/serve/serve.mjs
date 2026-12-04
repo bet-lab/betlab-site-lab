@@ -200,7 +200,24 @@ const safe = (req, res) => {
 
 // Last line of defence. A preview that goes down takes every open review page with it, so an error
 // that slipped past the handlers above is logged and the server keeps answering.
-process.on('uncaughtException', (e) => console.error(`uncaught: ${e?.stack ?? e}`));
-process.on('unhandledRejection', (e) => console.error(`unhandled rejection: ${e?.stack ?? e}`));
+let listening = false; // true once the port is ours
+const survive = (kind) => (e) => {
+	console.error(`${kind}: ${e?.stack ?? e}`);
+	if (!listening) process.exit(1);
+};
+process.on('uncaughtException', survive('uncaught'));
+process.on('unhandledRejection', survive('unhandled rejection'));
 
-http.createServer(safe).listen(port, '127.0.0.1', () => console.log(`serving ${root} on http://127.0.0.1:${port}`));
+const server = http.createServer(safe);
+// A server that cannot take its port has not started: say why and exit non-zero, so whoever
+// launched it (launchd, the installer, a shell) sees a failure and not a clean exit. The handlers
+// above must not turn this into a silent success.
+server.on('error', (e) => {
+	if (listening) return console.error(`server error: ${e?.stack ?? e}`);
+	console.error(`cannot serve on http://127.0.0.1:${port}: ${e?.code ?? ''} ${e?.message ?? e}`);
+	process.exit(1);
+});
+server.listen(port, '127.0.0.1', () => {
+	listening = true;
+	console.log(`serving ${root} on http://127.0.0.1:${port}`);
+});
