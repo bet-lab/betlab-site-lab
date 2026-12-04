@@ -150,7 +150,7 @@
 			<h2 id="k5-join-title">Work with us on data, buildings and energy.</h2>
 			<p class="lede">For prospective students and collaborators.</p>
 			<p class="cta">
-				<a href="#join">{join.en} {lab.name} <span aria-hidden="true">→</span></a>
+				<a href="#join">{join.en} {lab.name}</a>
 			</p>
 		</div>
 

@@ -220,3 +220,9 @@ Plant · heat pump·PV·Borehole field, High exergy·Low · end use, Optimised·
 - 산출물 장의 프로젝트 윤곽 `Project 01–03`과 안내문 `Research projects stay as outlines until they are public.`은 자리 채움이다 — 실제 과제로 바꾸거나 장을 다시 설계한다.
 - People·News·Blog 페이지는 아직 없다(목차의 링크 대상만 있음).
 - 연락처 정보는 아직 없다.
+
+## 링크 옆 화살표를 걷은 뒤(2026-12-04)
+
+- 끝 장면의 `Join betlab →`(`Closing`): `→` 삭제. 점검기 1440×900 1개 / 390×844 1개 → 0개 / 0개.
+- 링크임을 읽히게 한 것: 글 아래 호박색 밑줄(원래 있던 것)이 글 폭에 맞게 짧아졌고, 호버에서 글이 호박색으로 바뀌는 기존 반응은 그대로다. 글과 화살표 사이 간격 칸(`gap`)은 자식이 하나라 영향이 없다. 포커스 윤곽선은 그대로.
+- 남긴 `↗`(바깥 링크 표시): 논문의 `doi.org/… ↗`(`Papers`), 소프트웨어 카드의 `bet-lab.github.io/<이름> ↗`(`Output`, 별도 문서 사이트). `layouts.ts`의 `Transfer A → B`는 그림 속 라벨(링크 아님)이다.
