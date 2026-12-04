@@ -6,7 +6,6 @@
 	import '@fontsource-variable/onest';
 	import '@fontsource-variable/red-hat-mono';
 	import { onMount } from 'svelte';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import GlassNav from '#lib/d3-nature/GlassNav.svelte';
 	import Stage, { T, sstep } from '#lib/d3-nature/Stage.svelte';
 	import { PHOTO } from '#lib/d3-nature/photo.js';
@@ -54,12 +53,12 @@
 </script>
 
 <svelte:head>
-	<title>betlab · D3 · The city as one stream of light</title>
+	<title>betlab — Building Energy Technology lab</title>
 	<link rel="icon" href="data:," />
 	<link rel="preload" as="image" href={PHOTO.small} imagesrcset="{PHOTO.small} 1400w, {PHOTO.large} 2400w" imagesizes="108vw" fetchpriority="high" />
 	<meta
 		name="description"
-		content="Direction study D3 for the betlab landing page: a dusk city turns into fine dots that travel as one stream in depth."
+		content="betlab, the Building Energy Technology lab at Chonnam National University — a dusk city turns into fine dots that travel as one stream."
 	/>
 </svelte:head>
 
@@ -96,7 +95,7 @@
 					</div>
 				</div>
 
-				<p class="stock">Temporary stock · {PHOTO.credit}</p>
+				<p class="stock">Photograph: {PHOTO.credit}</p>
 			</div>
 		</section>
 
@@ -125,8 +124,6 @@
 		</div>
 	</footer>
 </div>
-
-<SpikeBadge label="D3" />
 
 <style>
 	.page {

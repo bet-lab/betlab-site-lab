@@ -62,5 +62,5 @@ F1(`/f1-flow/`, `notes/f1-flow.md`)의 6차 수정판. 원본 코드는 그대�
 
 실제 사이트 전에 바꿀 것:
 
-- 임시 매체: 첫 사진(K. Trolle, CC BY 4.0, 편집본 — 항구 사진), 둘째 사진(J. Buchanan, Pexels — 파이프 사진). 출처는 `static/f1-flow-v2/` 아래 MEDIA 기록에 있다. 실제 사이트에서는 연구실 자체 사진으로 바꾸고, 바꾸면 첫 사진의 CC BY 크레딧도 함께 뺀다.
+- 임시 매체: 첫 사진(K. Trolle, CC BY 4.0, 편집본 — 항구 사진), 둘째 사진(J. Buchanan, Pexels — 파이프 사진). 파일은 `static/d2-nature/media/`와 `static/s1-reality/media/`에서 가져온다(출처 기록은 각 폴더의 MEDIA.md). 실제 사이트에서는 연구실 자체 사진으로 바꾸고, 바꾸면 첫 사진의 CC BY 크레딧도 함께 뺀다.
 - 지어낸 값: 없음(흐름선은 사진 밝기에서 만든 도형이다).

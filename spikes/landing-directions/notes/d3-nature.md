@@ -71,3 +71,16 @@ slow에서 1초 화면은 흐린 자리표시(`captures-exact/d3-nature/d3-natur
 - 줄임 동작: 사진 + 첫 문장, 이어서 장면 글·문·푸터를 차례로(고정·GL 없음).
 - 키보드로 끝까지, 휴대폰 메뉴 열고 닫힘.
 - 못 함: 실제 Safari(데스크톱·iOS)와 실기 GPU, 많은 탭을 연 상태의 컨텍스트 손실 재현(코드 경로만 있음), 느린 망에서 사진 대신 자리표시가 오래 있을 때의 인상.
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+- 끝 장면 오른쪽 아래 크레딧: `Temporary stock · K. Trolle, CC BY 4.0, modified` → `Photograph: K. Trolle, CC BY 4.0, modified`. CC BY 4.0은 저작자 표시가 의무라 표시는 콘텐츠로 남기고 "임시 스톡" 말만 뺐다.
+- `<title>`: `betlab · D3 · The city as one stream of light` → `betlab — Building Energy Technology lab`. 설명 메타: `Direction study D3 for the betlab landing page: …` → 연구실 이름·소속과 장면 한 줄.
+- `SpikeBadge`(`D3`) → import와 사용 삭제.
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 해질녘 도시 사진(K. Trolle, CC BY 4.0, 편집본) — 파일은 `static/s1-reality/media/city-*.webp`, 출처 기록은 그 폴더의 MEDIA.md. 연구실 자체 사진으로 바꾸면 크레딧 줄도 함께 뺀다.
+- 지어낸 값: 없음.
