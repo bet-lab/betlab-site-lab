@@ -1,9 +1,11 @@
 <script lang="ts">
-	// Fixed navigation in pale light straight on the dark stage (no bar, no panel). Below 1000px the
-	// links fold into a Menu button that opens a full-screen sheet of the stage's blue-black.
+	// Fixed navigation in pale light straight on the dark stage (no bar, no panel): the wordmark on
+	// the left, the seven sections centred, the language switch on the right, so the bar balances
+	// without a button at its end. Below 1000px the links fold into a Menu button that opens a
+	// full-screen sheet of the stage's blue-black.
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { join, nav } from '#lib/content.js';
+	import { nav } from '#lib/content.js';
 
 	let open = $state(false);
 	let button: HTMLButtonElement | undefined;
@@ -69,12 +71,9 @@
 		</ul>
 	</nav>
 
-	<div class="side">
-		<div class="lang" role="group" aria-label="Language">
-			<a href="#top" aria-current="true" lang="en">EN</a>
-			<a href="#top" lang="ko" aria-label="한국어">KO</a>
-		</div>
-		<a class="join" href="#a4-doors">{join.en}</a>
+	<div class="lang side" role="group" aria-label="Language">
+		<a href="#top" aria-current="true" lang="en">EN</a>
+		<a href="#top" lang="ko" aria-label="한국어">KO</a>
 	</div>
 
 	<button
@@ -103,7 +102,6 @@
 			<a href="#top" aria-current="true" lang="en" onclick={() => close()}>EN</a>
 			<a href="#top" lang="ko" aria-label="한국어" onclick={() => close()}>KO</a>
 		</div>
-		<a class="join" href="#a4-doors" onclick={() => close()}>{join.en}</a>
 	</div>
 </div>
 
@@ -112,7 +110,8 @@
 		position: fixed;
 		inset: 0 0 auto;
 		z-index: 60;
-		display: flex;
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
 		align-items: center;
 		gap: 40px;
 		height: 76px;
@@ -134,6 +133,7 @@
 		outline-offset: 5px;
 	}
 	.wordmark {
+		justify-self: start;
 		font-family: var(--display);
 		font-stretch: 118%;
 		font-size: 21px;
@@ -141,9 +141,6 @@
 		letter-spacing: -0.01em;
 		line-height: 1;
 		text-transform: none;
-	}
-	.links {
-		margin-left: auto;
 	}
 	.links ul {
 		display: flex;
@@ -180,9 +177,7 @@
 		transform: scaleX(1);
 	}
 	.side {
-		display: flex;
-		align-items: center;
-		gap: 24px;
+		justify-self: end;
 	}
 	.lang {
 		display: flex;
@@ -199,23 +194,6 @@
 	.lang a[aria-current] {
 		color: var(--text);
 		box-shadow: inset 0 -1px 0 var(--ice);
-	}
-	.join {
-		display: inline-flex;
-		align-items: center;
-		height: 34px;
-		padding: 0 16px;
-		border: 1px solid rgba(232, 239, 245, 0.34);
-		font-size: 14px;
-		font-weight: 500;
-		transition:
-			border-color 0.3s ease,
-			background-color 0.3s ease;
-	}
-	.join:hover,
-	.join:focus-visible {
-		border-color: var(--amber);
-		background: rgba(228, 165, 86, 0.08);
 	}
 	.menu {
 		display: none;
@@ -305,13 +283,20 @@
 		font-weight: 300;
 		line-height: 1.1;
 	}
+	/* the language switch closes the list, aligned with it, at the bottom of the sheet */
 	.sheet-foot {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+	}
+	.sheet-foot .lang {
+		gap: 18px;
+		font-size: 13px;
 	}
 
 	@media (max-width: 1000px) {
+		.bar {
+			display: flex;
+		}
 		.links,
 		.side {
 			display: none;

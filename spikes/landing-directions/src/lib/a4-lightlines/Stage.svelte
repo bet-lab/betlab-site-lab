@@ -1,17 +1,17 @@
 <script lang="ts">
 	// The pinned stage of A4: one district, five states of light. The picture is a full-bleed plate
 	// (a plain <img> first, a canvas over it once it can draw), and a second transparent canvas on
-	// top carries the code's light: lines being drawn and points running along them. Copy and the
-	// two doors sit straight on the dark. Scroll drives a smoothed playhead; nothing traps the scroll.
+	// top carries the code's light: lines being drawn and points running along them. Copy and the one
+	// door sit straight on the dark; at the end a line of light leaves the district's network and
+	// runs into the door's rule. Scroll drives a smoothed playhead; nothing traps the scroll.
 	import type { Attachment } from 'svelte/attachments';
 	import { lab } from '#lib/content.js';
-	import { scenes, doors, media, stageAlt, type Variant } from './scenes.js';
+	import { scenes, door, media, stageAlt, type Variant } from './scenes.js';
 	import { Plate } from './plate.js';
 	import { Light } from './light.js';
 	import {
 		copyOpacity,
 		doorProgress,
-		DOORS_AT,
 		easeInOut,
 		INTRO_SECONDS,
 		LENGTH,
@@ -19,7 +19,7 @@
 		sweep
 	} from './timeline.js';
 
-	let doorsOn = $state(false);
+	let doorOn = $state(false);
 
 	const stage: Attachment<HTMLElement> = (track) => {
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -38,6 +38,7 @@
 		const lightCanvas = track.querySelector<HTMLCanvasElement>('canvas.light');
 		const copies = [...track.querySelectorAll<HTMLElement>('.copy')];
 		const scrim = track.querySelector<HTMLElement>('.scrim');
+		const rule = track.querySelector<HTMLElement>('.door .rule');
 		if (!pin || !base || !plateCanvas || !lightCanvas) return forget;
 
 		const portrait = matchMedia('(max-aspect-ratio: 21/20)');
@@ -98,9 +99,20 @@
 			const sp = playhead(s);
 			const p = intro < 1 ? easeInOut(intro) : sp;
 
+			const dp = doorProgress(s);
 			if (plate.ok) {
 				plate.draw(p);
-				if (plate.painted) light.frame(p, time, dt, sweep(s));
+				if (plate.painted) {
+					// where the line from the district lands: the end of the door's rule nearest to it
+					// (right on the landscape plate, where the district is right of the copy; left on the
+					// portrait plate, where it is below)
+					if (rule && dp > 0) {
+						const q = rule.getBoundingClientRect();
+						const o = pin.getBoundingClientRect();
+						light.setDoor(q.left - o.left, q.right - o.left, q.top - o.top + q.height / 2, plate.variant === 'm' ? 'left' : 'right');
+					}
+					light.frame(p, time, dt, sweep(s), dp);
+				}
 			} else {
 				// no 2D canvas: show the still of the nearest state in the plain image
 				const near = Math.round(p);
@@ -123,9 +135,12 @@
 				el.style.visibility = o < 0.002 ? 'hidden' : 'visible';
 			}
 			if (scrim) scrim.style.opacity = plate.variant === 'm' ? copyOpacity(3, s).toFixed(3) : '0';
-			track.style.setProperty('--d', doorProgress(s).toFixed(4));
-			const d = s > DOORS_AT;
-			if (d !== lastDoors) doorsOn = lastDoors = d;
+			track.style.setProperty('--d', dp.toFixed(4));
+			// The door joins the tab order only once it can be seen: its own fade (the same formula as
+			// `.door` in the styles) times the fade of the last line's block it sits in.
+			const shown = Math.min(1, Math.max(0, dp * 2.4 - 0.2)) * copyOpacity(copies.length - 1, s, late);
+			const d = shown >= 0.5;
+			if (d !== lastDoors) doorOn = lastDoors = d;
 
 			if (inView && !document.hidden) raf = requestAnimationFrame(frame);
 		};
@@ -211,21 +226,16 @@
 						<p class="line">{s.line}</p>
 					{/if}
 					{#if i === scenes.length - 1}
-						<nav class="doors" class:on={doorsOn} aria-label="Where to go next" inert={!doorsOn}>
-							{#each doors as d, k (d.id)}
-								<a class="door" href="#top" style:--k={k}>
-									<span class="door-name">{d.name}</span>
-									<span class="door-note">{d.note}</span>
-									<span class="rule" aria-hidden="true"></span>
-								</a>
-							{/each}
-						</nav>
+						<a class="door" href="#top" inert={!doorOn}>
+							<span class="door-name">{door.name}</span>
+							<span class="door-note">{door.note}</span>
+							<span class="rule" aria-hidden="true"><i></i></span>
+						</a>
 					{/if}
 				</div>
 			{/each}
 		</div>
 
-		<p class="credit">Generated image</p>
 	</div>
 </section>
 
@@ -349,34 +359,35 @@
 		}
 	}
 
-	/* ---- the two doors: plain rows, a hairline of light drawn under each as they arrive */
-	.doors {
-		display: grid;
-		gap: 0;
-		margin-top: 36px;
-		pointer-events: auto;
-	}
+	/* ---- the one door: a larger row under the last line. Its rule is where the light of the
+	   district arrives: the base hairline draws in from the end nearest the district, then the
+	   lit part follows it across; hover and focus warm it to amber. */
 	.door {
 		position: relative;
 		display: grid;
-		gap: 4px;
-		padding: 16px 0 18px;
+		gap: 6px;
+		margin-top: 40px;
+		padding: 18px 0 22px;
 		color: var(--text);
 		text-decoration: none;
-		opacity: calc(min(1, max(0, var(--d) * 2.2 - var(--k) * 0.5)));
-		transform: translateY(calc((1 - min(1, max(0, var(--d) * 2.2 - var(--k) * 0.5))) * 8px));
+		pointer-events: auto;
+		--from: right;
+		opacity: calc(min(1, max(0, var(--d) * 2.4 - 0.2)));
+		transform: translateY(calc((1 - min(1, max(0, var(--d) * 2.4 - 0.2))) * 8px));
 	}
 	.door-name {
 		font-family: var(--display);
 		font-stretch: 112%;
-		font-size: 20px;
-		font-weight: 400;
-		line-height: 1.2;
+		font-size: 25px;
+		font-weight: 300;
+		line-height: 1.15;
+		letter-spacing: -0.01em;
 	}
 	.door-note {
 		font-size: 14px;
 		line-height: 1.45;
 		color: var(--text-3);
+		text-wrap: balance;
 	}
 	.rule {
 		position: absolute;
@@ -384,36 +395,25 @@
 		right: 0;
 		bottom: 0;
 		height: 1px;
-		background: rgba(166, 205, 225, 0.3);
-		transform-origin: left;
-		transform: scaleX(calc(min(1, max(0, var(--d) * 1.8 - var(--k) * 0.35))));
+		background: rgba(166, 205, 225, 0.28);
+		transform-origin: var(--from);
+		transform: scaleX(calc(min(1, max(0, var(--d) * 3 - 1.1))));
 	}
-	.rule::after {
-		content: '';
+	.rule i {
 		position: absolute;
 		inset: 0;
-		background: var(--amber);
-		transform-origin: left;
-		transform: scaleX(0);
-		transition: transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+		background: var(--ice);
+		transform-origin: var(--from);
+		transform: scaleX(calc(min(1, max(0, var(--d) * 2.2 - 1.2))));
+		transition: background-color 0.45s ease;
 	}
-	.door:hover .rule::after,
-	.door:focus-visible .rule::after {
-		transform: scaleX(1);
+	.door:hover .rule i,
+	.door:focus-visible .rule i {
+		background: var(--amber);
 	}
 	.door:focus-visible {
 		outline: 1px solid var(--amber);
 		outline-offset: 6px;
-	}
-
-	.credit {
-		position: absolute;
-		right: var(--gutter);
-		bottom: 18px;
-		margin: 0;
-		font-size: 11px;
-		color: var(--text-3);
-		pointer-events: none;
 	}
 
 	/* squarer desktop windows: the district fills the width, so the copy goes above it */
@@ -464,28 +464,17 @@
 			margin-top: 14px;
 			font-size: 13px;
 		}
-		.doors {
-			margin-top: 18px;
-		}
 		.door {
-			padding: 12px 0 13px;
+			--from: left;
+			margin-top: 22px;
+			padding: 14px 0 16px;
+			max-width: 560px;
 		}
 		.door-name {
-			font-size: 18px;
+			font-size: 21px;
 		}
 		.door-note {
 			font-size: 13px;
-		}
-		.credit {
-			bottom: 12px;
-		}
-	}
-	/* a wide window with the portrait plate: the doors side by side keep the block short */
-	@media (max-aspect-ratio: 21/20) and (min-width: 640px) {
-		.doors {
-			grid-template-columns: 1fr 1fr;
-			gap: 0 32px;
-			max-width: 720px;
 		}
 	}
 
@@ -517,17 +506,16 @@
 			margin-top: 10px;
 			font-size: 12px;
 		}
-		.doors {
-			margin-top: 10px;
-		}
 		.door {
-			padding: 7px 0 8px;
+			gap: 3px;
+			margin-top: 14px;
+			padding: 9px 0 11px;
 		}
 		.door-name {
-			font-size: 15px;
+			font-size: 17px;
 		}
 		.door-note {
-			display: none;
+			font-size: 12px;
 		}
 	}
 </style>

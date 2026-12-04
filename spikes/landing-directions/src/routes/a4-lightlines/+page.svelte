@@ -1,25 +1,24 @@
 <script lang="ts">
 	// A4 — a district drawn in light. One fixed dark stage; the light changes: the district waits in
 	// the dark, its edges switch on, light runs between its roofs, a fan of strands rises from one
-	// tower, then everything settles into quiet lines. Generated renders and clips give the depth,
-	// reflections and bloom; code draws the crisp running points and lines exactly on top of them.
-	// See notes/a4-lightlines.md.
+	// tower, then everything settles into quiet lines that gather into one door. Generated renders
+	// and clips give the depth, reflections and bloom; code draws the crisp running points and lines
+	// exactly on top of them. The page carries no maker's notes (no media credits, no study badge):
+	// what has to change before a real site is listed in notes/a4-lightlines.md and MEDIA.md.
 	import '@fontsource-variable/archivo/wdth.css';
 	import '@fontsource-variable/ibm-plex-sans/wght.css';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/a4-lightlines/Header.svelte';
 	import Stage from '#lib/a4-lightlines/Stage.svelte';
 	import StillList from '#lib/a4-lightlines/StillList.svelte';
 	import { lab } from '#lib/content.js';
 	import { media } from '#lib/a4-lightlines/scenes.js';
-	import { DOORS_AT } from '#lib/a4-lightlines/timeline.js';
 </script>
 
 <svelte:head>
-	<title>betlab · A4 — a district drawn in light</title>
+	<title>betlab — Building Energy Technology lab</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — landing study A4."
+		content="betlab, the Building Energy Technology lab at the School of Architecture, Chonnam National University, Gwangju."
 	/>
 	<link rel="icon" href="data:," />
 	<link
@@ -42,10 +41,7 @@
 	<a class="skip" href="#a4-end">Skip to the end</a>
 	<Header />
 
-	<main lang="en" style:--doors-at={DOORS_AT + 0.32}>
-		<!-- Where Join leads: the doors. Outside the stage so it still exists when reduced motion
-		     hides the stage and shows the still list (its own place is set in the styles). -->
-		<span class="doors-anchor" id="a4-doors" aria-hidden="true"></span>
+	<main lang="en">
 		<Stage />
 		<StillList />
 	</main>
@@ -58,8 +54,6 @@
 		<p class="where">{lab.school}, {lab.university} · {lab.city}</p>
 		<a class="up" href="#top">Back to top</a>
 	</footer>
-
-	<SpikeBadge label="A4" note="이미지·영상은 생성물 · 문구는 제안" />
 </div>
 
 <style>
@@ -90,20 +84,6 @@
 	}
 	main {
 		position: relative;
-	}
-	/* moving stage: the scroll at which the doors have come in */
-	.doors-anchor {
-		position: absolute;
-		left: 0;
-		top: calc(var(--doors-at) * 100svh);
-		width: 1px;
-		height: 1px;
-	}
-	/* still list: the last picture (76px header room, then one screen per picture) */
-	@media (prefers-reduced-motion: reduce) {
-		.doors-anchor {
-			top: calc(76px + 4 * 100svh);
-		}
 	}
 	.skip {
 		position: absolute;

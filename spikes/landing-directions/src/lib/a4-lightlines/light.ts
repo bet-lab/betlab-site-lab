@@ -5,6 +5,8 @@
 //   short fading trail, at the moment the clip lights that line (times measured from the clip).
 // - At rest the screen never stops: pulses climb the edges, points travel the arcs between roofs
 //   and land with a small flash, sparks stream up the fan. How much of each depends on the state.
+// - At the end one line leaves the district's network (its leftmost node, where the arcs begin)
+//   and runs into the rule of the one door; points of light keep flowing along it into the door.
 // Drawn on its own transparent canvas over the plate, so the plate only repaints when it changes.
 
 import { lines, type PlateLines } from './paths.js';
@@ -83,6 +85,14 @@ export class Light {
 	private spawn = { edge: 0, fan: 0 };
 	private arcClock: number[] = [];
 	private plinthAt = 0;
+	/** leftmost end of the arcs between roofs, where the line to the door leaves the district */
+	private node: [number, number] | null = null;
+	/** the line to the door: a curve from the node to the rule's near end, then along the rule */
+	private doorPath: Path | null = null;
+	private doorReach = 0;
+	private doorKey = '';
+	private doorSparks: number[] = [];
+	private doorClock = 0;
 
 	constructor(canvas: HTMLCanvasElement, variant: Variant) {
 		this.canvas = canvas;
@@ -145,13 +155,56 @@ export class Light {
 			e.sw = 0.66 * (1 - (yb - y0) / (y1 - y0 || 1)) + 0.12 * ((e.xy[0] - x0) / (x1 - x0 || 1));
 		}
 		this.arcClock = this.arcs.map((_, i) => -i * 0.9);
+		this.node = null;
+		for (const a of this.arcs) {
+			for (const k of [0, a.xy.length - 2]) {
+				if (!this.node || a.xy[k] < this.node[0]) this.node = [a.xy[k], a.xy[k + 1]];
+			}
+		}
+		this.doorKey = '';
+		this.doorPath = null;
 		this.sparks = [];
 		this.flashes = [];
 	}
 
-	/** Draw one frame: playhead `p` (0…4), clock `time` and step `dt` in seconds, and how far the
-	 *  scroll-driven measuring sweep has climbed (`sweep`, 0…1). */
-	frame(p: number, time: number, dt: number, sweep = 0): void {
+	/** Where the door's rule is, in CSS px of the canvas box, and which end the line lands on. */
+	setDoor(left: number, right: number, y: number, from: 'left' | 'right'): void {
+		const k = this.dpr;
+		const key = `${left.toFixed(1)}:${right.toFixed(1)}:${y.toFixed(1)}:${from}:${k}`;
+		if (key === this.doorKey || !this.node) return;
+		this.doorKey = key;
+		const [nx, ny] = this.node;
+		const rx = (from === 'right' ? right : left) * k;
+		const ry = y * k;
+		const fx = (from === 'right' ? left : right) * k;
+		// arrive along the rule's own direction: from the right into its right end, from below into
+		// its left end (the district is below the copy on the portrait plate)
+		const c1: [number, number] = from === 'right' ? [nx + (rx - nx) * 0.45, ny] : [nx + (rx - nx) * 0.7, ny];
+		const c2: [number, number] = from === 'right' ? [rx + (nx - rx) * 0.45, ry] : [rx, ry + (ny - ry) * 0.55];
+		const pts: number[] = [];
+		const n = 48;
+		for (let i = 0; i <= n; i++) {
+			const t = i / n;
+			const u = 1 - t;
+			pts.push(
+				u * u * u * nx + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * rx,
+				u * u * u * ny + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * ry
+			);
+		}
+		const steps = 12;
+		for (let i = 1; i <= steps; i++) pts.push(rx + ((fx - rx) * i) / steps, ry);
+		const m = pts.length / 2;
+		const xy = new Float32Array(pts);
+		const acc = new Float32Array(m);
+		for (let i = 1; i < m; i++) acc[i] = acc[i - 1] + Math.hypot(xy[i * 2] - xy[i * 2 - 2], xy[i * 2 + 1] - xy[i * 2 - 1]);
+		this.doorReach = acc[n];
+		this.doorPath = { xy, acc, len: acc[m - 1], warm: false, a: 0, b: 1, sw: 0 };
+	}
+
+	/** Draw one frame: playhead `p` (0…4), clock `time` and step `dt` in seconds, how far the
+	 *  scroll-driven measuring sweep has climbed (`sweep`, 0…1) and how far the door has come in
+	 *  (`door`, 0…1). */
+	frame(p: number, time: number, dt: number, sweep = 0, door = 0): void {
 		const { ctx, canvas } = this;
 		if (!ctx) return;
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -273,6 +326,9 @@ export class Light {
 			if (s.d <= s.path.len) this.head(s.path, s.d, s.kind === 2 ? k > 0.4 : !s.path.warm, a, s.kind === 2 ? 0.42 : 0.62);
 		}
 		this.sparks = keep;
+		if (door > 0 && this.doorPath && this.node) this.toDoor(door, dt);
+		else this.doorSparks = [];
+
 		this.flashes = this.flashes.filter((f) => {
 			f.age += dt;
 			const a = 1 - f.age / 0.6;
@@ -286,6 +342,47 @@ export class Light {
 	destroy(): void {
 		this.sparks = [];
 		this.flashes = [];
+		this.doorSparks = [];
+	}
+
+	/** The line from the district into the door: drawn by a head as the door comes in, then it stays
+	 *  as a quiet line and points of light keep flowing along it into the door's rule. */
+	private toDoor(door: number, dt: number): void {
+		const path = this.doorPath;
+		const node = this.node;
+		if (!path || !node) return;
+		const px = this.dpr;
+		const reach = this.doorReach;
+		const c = smooth(0.02, 0.5, door);
+		const drawn = reach * c;
+		// the line so far, steady and faint like the settled lines of the render
+		if (drawn > 1) this.trail(path, drawn, drawn, ICE_CORE, 0.42, 1 * px, true);
+		if (c < 1) {
+			this.trail(path, drawn, 110 * px, ICE_CORE, 0.95, 1.2 * px);
+			this.head(path, drawn, true, 0.9, 0.5);
+		}
+		// a small flash where it leaves the district
+		const start = smooth(0.02, 0.08, door) * (1 - smooth(0.1, 0.3, door));
+		if (start > 0.01) this.glow(node[0], node[1], true, start * 0.8, 0.7);
+		// once it has arrived, points of light run along it and on along the rule
+		if (c >= 1) {
+			this.doorClock += dt;
+			if (this.doorClock > 1.5) {
+				this.doorClock = 0;
+				this.doorSparks.push(0);
+			}
+		}
+		const keep: number[] = [];
+		for (let d of this.doorSparks) {
+			d += 150 * px * dt;
+			if (d < path.len + 70 * px) {
+				keep.push(d);
+				const fade = 1 - smooth(path.len - 60 * px, path.len, d);
+				this.trail(path, Math.min(d, path.len), 70 * px, ICE_CORE, 0.85 * fade * door, 1.1 * px);
+				if (d <= path.len) this.head(path, d, true, 0.8 * fade * door, 0.45);
+			}
+		}
+		this.doorSparks = keep;
 	}
 
 	/** The first light: one point slowly travelling the front of the plinth, drawing a line that

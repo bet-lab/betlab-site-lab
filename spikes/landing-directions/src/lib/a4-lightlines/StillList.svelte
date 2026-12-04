@@ -1,11 +1,12 @@
 <script lang="ts">
 	// Reduced motion: no pinned stage and no running light. The five states are laid out one after
-	// another as still pictures, each with its line of copy, and the doors come at the end.
+	// another as still pictures, each with its line of copy, and the one door comes at the end (its
+	// rule already lit: the line that runs into it on the moving stage cannot move here).
 	import { lab } from '#lib/content.js';
-	import { scenes, doors, media } from './scenes.js';
+	import { scenes, door, media } from './scenes.js';
 </script>
 
-<section class="stills" aria-label="A district drawn in light, in five still pictures">
+<section class="stills" aria-label="A district drawn in light">
 	{#each scenes as s, i (s.id)}
 		<figure class="still">
 			<picture>
@@ -26,19 +27,14 @@
 					<p class="line">{s.line}</p>
 				{/if}
 				{#if i === scenes.length - 1}
-					<nav class="doors" aria-label="Where to go next">
-						{#each doors as d (d.id)}
-							<a class="door" href="#top">
-								<span class="door-name">{d.name}</span>
-								<span class="door-note">{d.note}</span>
-							</a>
-						{/each}
-					</nav>
+					<a class="door" href="#top">
+						<span class="door-name">{door.name}</span>
+						<span class="door-note">{door.note}</span>
+					</a>
 				{/if}
 			</figcaption>
 		</figure>
 	{/each}
-	<p class="credit">Generated images</p>
 </section>
 
 <style>
@@ -88,17 +84,20 @@
 		font-size: 14px;
 		color: var(--text-3);
 	}
-	.doors {
-		display: grid;
-		margin-top: 32px;
-	}
+	/* the one door, as on the moving stage: a larger row with its rule lit */
 	.door {
 		display: grid;
-		gap: 4px;
-		padding: 16px 0 18px;
-		border-bottom: 1px solid rgba(166, 205, 225, 0.3);
+		gap: 6px;
+		margin-top: 40px;
+		padding: 18px 0 22px;
+		border-bottom: 1px solid var(--ice);
 		color: var(--text);
 		text-decoration: none;
+		transition: border-color 0.45s ease;
+	}
+	.door:hover,
+	.door:focus-visible {
+		border-bottom-color: var(--amber);
 	}
 	.door:focus-visible {
 		outline: 1px solid var(--amber);
@@ -107,16 +106,13 @@
 	.door-name {
 		font-family: var(--display);
 		font-stretch: 112%;
-		font-size: 20px;
+		font-size: 25px;
+		font-weight: 300;
+		line-height: 1.15;
 	}
 	.door-note {
 		font-size: 14px;
-		color: var(--text-3);
-	}
-	.credit {
-		margin: 0;
-		padding: 12px var(--gutter);
-		font-size: 11px;
+		line-height: 1.45;
 		color: var(--text-3);
 	}
 	@media (max-aspect-ratio: 3/2) {
@@ -148,6 +144,17 @@
 		}
 		.line.lead {
 			font-size: clamp(27px, 7.6vw, 40px);
+		}
+		.door {
+			margin-top: 22px;
+			padding: 14px 0 16px;
+			max-width: 560px;
+		}
+		.door-name {
+			font-size: 21px;
+		}
+		.door-note {
+			font-size: 13px;
 		}
 	}
 </style>
