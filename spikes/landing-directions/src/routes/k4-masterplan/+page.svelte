@@ -3,7 +3,6 @@
 	// Notes and scroll script: notes/k4-masterplan.md.
 	import '@fontsource-variable/manrope/wght.css';
 	import '@fontsource-variable/jetbrains-mono/wght.css';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { lab, papers, software, topics, type TopicId } from '#lib/content.js';
 	type Topic = (typeof topics)[number];
 	import { band, textSide, zoneMeta, zones, type CamId, type Rect } from '#lib/k4-masterplan/geo.js';
@@ -59,7 +58,7 @@
 	};
 	const vb = (r: Rect, pad = 40) => `${r.x - pad} ${r.y - pad} ${r.w + pad * 2} ${r.h + pad * 2}`;
 	const figLabel =
-		'Masterplan drawing (illustrative). The same sheet as the animated version, shown still.';
+		'Masterplan drawing. The same sheet as the animated version, shown still.';
 
 	// favicon: the header mark
 	const favicon =
@@ -70,7 +69,7 @@
 </script>
 
 <svelte:head>
-	<title>betlab · K4 masterplan</title>
+	<title>betlab — masterplan</title>
 	<meta
 		name="description"
 		content="betlab, {lab.fullName}, {lab.school}, {lab.university}. The lab's plan as one drawing."
@@ -99,7 +98,7 @@
 		<dl class="tb-data">
 			<div><dt>Drawn by</dt><dd>{lab.fullName}</dd></div>
 			<div><dt>School</dt><dd>{lab.school}, {lab.university}</dd></div>
-			<div><dt>Scale</dt><dd>NTS · illustrative</dd></div>
+			<div><dt>Scale</dt><dd>NTS</dd></div>
 			<div><dt>Zones</dt><dd>01 – 04</dd></div>
 		</dl>
 	</div>
@@ -158,11 +157,7 @@
 			{/each}
 		</ul>
 		<div class="sub" id="projects">
-			<p class="eb"><i></i>Project parcels · placeholder</p>
-			<p class="lede sm">
-				Three parcels are reserved on the sheet. Public project pages are not ready yet, so nothing is
-				drawn inside them.
-			</p>
+			<p class="eb"><i></i>Project parcels</p>
 		</div>
 	</div>
 {/snippet}
@@ -270,7 +265,6 @@
 	     into dark blocks above its edge -->
 	<div class="foot" class:over={!reduced}><Footer /></div>
 </div>
-<SpikeBadge label="K4" note="그림 속 수치·배치는 설명용(illustrative), 프로젝트는 placeholder" />
 
 <style>
 	:global(html) {
@@ -476,10 +470,6 @@
 		margin: 0 0 22px;
 		font: 500 16px/1.55 var(--k4-sans);
 		color: var(--k4-text-2);
-	}
-	.lede.sm {
-		font-size: 14px;
-		margin: 0;
 	}
 	.cite {
 		padding-top: 16px;

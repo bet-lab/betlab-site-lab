@@ -82,7 +82,6 @@
 			<rect class="m dr dash" pathLength="1" x={px} y={P.y + 90} width="200" height="250" style="--i:{4 + i}" />
 			<text class="tag sm" x={px + 14} y={P.y + 122}>P-{'ABC'[i]}</text>
 		{/each}
-		<text class="tag" x={P.x + 30} y={P.y + 390}>PLACEHOLDER</text>
 	</g>
 
 	<!-- publications: drawing register -->

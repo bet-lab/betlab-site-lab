@@ -70,7 +70,7 @@
 		<circle class="m dr" pathLength="1" cx={h.x} cy={h.y} r="18" style="--i:{8 + (i % 5)}" />
 		<path class="t" d="M {h.x - 11} {h.y - 11} L {h.x + 11} {h.y + 11} M {h.x + 11} {h.y - 11} L {h.x - 11} {h.y + 11}" />
 	{/each}
-	<text class="tag" x="540" y="1140">GHE × 9 · ILLUSTRATIVE</text>
+	<text class="tag" x="540" y="1140">GHE × 9</text>
 
 	<!-- supply / return main -->
 	<path class="k dr" pathLength="1" d="M 660 520 H 1990" style="--i:5" />

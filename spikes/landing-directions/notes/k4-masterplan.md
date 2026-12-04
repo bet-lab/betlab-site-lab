@@ -166,3 +166,26 @@ reduced motion: 고정 무대 없음. 시트 전체 그림 한 장 → 각 장 �
 ## 생성 이미지였다면
 
 - 사용하지 않음. 이 컨셉은 코드 도면이 매체다.
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 도면 표제란 · `Scale  NTS · illustrative` → `NTS`
+- 그림 핀 설명 셋(geo.ts) · `… · illustrative` → 꼬리 지움(`9 boreholes × 150 m`, `Layers and borehole`, `What is left to use`)
+- 그림 속 지중 열교환기 태그(ZNetwork) · `GHE × 9 · ILLUSTRATIVE` → `GHE × 9`
+- 그림 아래 띠의 프로젝트 구역(Band) · `PLACEHOLDER` 글자 → 지움(P-A·P-B·P-C 이름과 빗금 칸은 그대로)
+- 프로젝트 소개(+page) · 눈썹 `Project parcels · placeholder` → `Project parcels`, 안내문 `Three parcels are reserved on the sheet. Public project pages are not ready yet, …` → 문단 지움(`.lede.sm` CSS도)
+- 대체(정지) 그림 설명 · `Masterplan drawing (illustrative). …` → `Masterplan drawing. …`
+- 푸터 People 칸 · `Members, alumni and collaborators will be listed here. This study shows no names.` → `Members, alumni and collaborators.`
+- 푸터 도면 정보 표 · `Status  Spike · illustrative` 칸 → 지움. 칸 수가 홀수(3)가 돼 마지막 `Sheet` 칸이 두 열을 모두 쓰게 함
+- 푸터 News·Blog·한국어 칸 · `Not built in this spike.` / `/ko — not built in this spike.` → 지움(칸 제목만 남음)
+- `<title>` · `betlab · K4 masterplan` → `betlab — masterplan`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 도면 안의 모든 수치·배치(관 배치, 시추공 9개 × 150 m, 단면, 엑서지 폭 등)는 설명용 모양이며 실제 값이 아니다.
+- 프로젝트 구역의 빗금 칸 셋(P-A·P-B·P-C)은 자리 채움이다 — 실제 과제가 있을 때 채운다.
+- People·News·Blog·한국어 페이지는 아직 없다(칸 제목과 링크 대상만 있음).
+- 표제란의 도면 번호 `BL-00`, 시트 `01 / 01`은 도면 양식을 위한 값이다.

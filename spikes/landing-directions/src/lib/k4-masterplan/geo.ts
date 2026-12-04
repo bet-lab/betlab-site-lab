@@ -186,7 +186,7 @@ export const pins: Pin[] = [
 		x: Z.network.x + 360,
 		y: Z.network.y + 1000,
 		title: 'Ground loop',
-		note: '9 boreholes × 150 m · illustrative',
+		note: '9 boreholes × 150 m',
 		dir: 'sw'
 	},
 	{
@@ -218,7 +218,7 @@ export const pins: Pin[] = [
 		x: Z.probabilistic.x + 330,
 		y: Z.probabilistic.y + 950,
 		title: 'Ground section',
-		note: 'Layers and borehole · illustrative',
+		note: 'Layers and borehole',
 		dir: 'sw'
 	},
 	{
@@ -266,7 +266,7 @@ export const pins: Pin[] = [
 		x: Z.exergy.x + 1900,
 		y: Z.exergy.y + 470,
 		title: 'At the room',
-		note: 'What is left to use · illustrative',
+		note: 'What is left to use',
 		dir: 'se'
 	}
 ];

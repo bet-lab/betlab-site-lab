@@ -31,7 +31,7 @@
 			<p class="eb"><i></i>05 · People</p>
 			<h2 id="k4-people-h" class="h-sm">People</h2>
 			<p class="lede">
-				Members, alumni and collaborators will be listed here. This study shows no names.
+				Members, alumni and collaborators.
 			</p>
 			<svg class="stair" viewBox="0 0 200 200" aria-hidden="true">
 				{#each Array.from({ length: 10 }, (_, i) => i) as i (i)}
@@ -60,11 +60,10 @@
 			<div><dt>Drawing</dt><dd>BL-00 · Masterplan</dd></div>
 			<div><dt>Scale</dt><dd>NTS</dd></div>
 			<div><dt>Sheet</dt><dd>01 / 01</dd></div>
-			<div><dt>Status</dt><dd>Spike · illustrative</dd></div>
 		</dl>
-		<div class="cell small" id="news"><p class="k">News</p><p>Not built in this spike.</p></div>
-		<div class="cell small" id="blog"><p class="k">Blog</p><p>Not built in this spike.</p></div>
-		<div class="cell small" id="ko"><p class="k" lang="ko">한국어</p><p>/ko — not built in this spike.</p></div>
+		<div class="cell small" id="news"><p class="k">News</p></div>
+		<div class="cell small" id="blog"><p class="k">Blog</p></div>
+		<div class="cell small" id="ko"><p class="k" lang="ko">한국어</p></div>
 		<p class="cell word" aria-hidden="true">betlab</p>
 	</div>
 </footer>
@@ -245,6 +244,9 @@
 		grid-template-columns: 1fr 1fr;
 		padding: 0;
 	}
+	.data div:last-child:nth-child(odd) {
+		grid-column: 1 / -1;
+	}
 	.data div {
 		padding: 16px 20px;
 		border-right: 1px solid rgba(242, 241, 227, 0.12);
@@ -260,11 +262,6 @@
 	dd {
 		margin: 0;
 		font: 500 15px/1.3 var(--k4-sans);
-	}
-	.small p:not(.k) {
-		margin: 0;
-		font: 500 13px/1.4 var(--k4-sans);
-		color: var(--k4-text-2);
 	}
 
 	@media (max-width: 899px) {
