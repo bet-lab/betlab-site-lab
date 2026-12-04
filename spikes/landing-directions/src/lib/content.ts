@@ -130,8 +130,9 @@ export const papers: Paper[] = [
 ];
 
 /**
- * Illustrative numbers for drawings and annotations. They are NOT measurements from the lab and
- * must be shown with an "illustrative" marker wherever they appear on screen.
+ * Illustrative numbers for drawings and annotations. They are NOT measurements from the lab.
+ * Since 2026-12-04 they are not marked on the screen (a study is treated as a finished page): a
+ * study that uses them lists them in its notes instead. `note` remains for the older studies.
  */
 export const illustrative = {
 	boreholeDepthM: 150,

@@ -14,12 +14,8 @@ export const shortlist: ShortlistEntry[] = [
 	// Round 7. Only the placement is the owner's; what each revision should polish is the
 	// coordinator's proposal and is kept in DIRECTIONS.md, not in these notes (a note of an
 	// `owner` entry is shown as the owner's verdict).
-	{
-		slug: 'm1-material',
-		role: 'landing',
-		by: 'owner',
-		note: '7차. 선택 창에서 랜딩 후보로 고름.'
-	},
+	// After seeing the revisions (2026-12-04) the owner took M1, W1 and P1 out of the landing
+	// candidates, so they are no longer listed here: the board's seed keeps them as parts.
 	{
 		slug: 'o1-objects',
 		role: 'landing',
@@ -31,18 +27,6 @@ export const shortlist: ShortlistEntry[] = [
 		role: 'landing',
 		by: 'owner',
 		note: '7차. 선택 창에서 랜딩 후보로 고름.'
-	},
-	{
-		slug: 'p1-print',
-		role: 'landing',
-		by: 'proposal',
-		note: '7차. 사용자는 "랜딩 후보로"와 "부품으로"를 함께 골랐다. 랜딩 후보 쪽에 둔 것은 조정자의 읽기이고 확인이 필요하다.'
-	},
-	{
-		slug: 'w1-weave',
-		role: 'landing',
-		by: 'proposal',
-		note: '7차. 사용자는 "랜딩 후보로"와 "부품으로"를 함께 골랐다. 랜딩 후보 쪽에 둔 것은 조정자의 읽기이고 확인이 필요하다.'
 	},
 	{
 		slug: 'b3-cinematic',

@@ -3,14 +3,20 @@
 import type { ItemState } from './types.js';
 
 export const seed: Record<string, ItemState> = {
-	// Round 7 (2026-12-04): the owner chose M1, O1 and H1 as landing candidates. For W1 and P1 the
-	// owner ticked both "landing candidate" and "keep as a part"; the bucket below is the
-	// coordinator's reading of that, and the note says what was actually chosen.
-	'm1-material': { bucket: 'landing' },
+	// Round 7 (2026-12-04): the owner chose M1, O1 and H1 as landing candidates, and for W1 and P1
+	// ticked both "landing candidate" and "keep as a part". After seeing the revisions the same day
+	// the owner took M1, W1 and P1 out of the landing candidates; the notes carry the owner's words.
 	'o1-objects': { bucket: 'landing' },
 	'h1-haze': { bucket: 'landing' },
-	'p1-print': { bucket: 'landing', note: '선택 창에서 "랜딩 후보로"와 "부품으로"를 함께 고름(2026-12-04).' },
-	'w1-weave': { bucket: 'landing', note: '선택 창에서 "랜딩 후보로"와 "부품으로"를 함께 고름(2026-12-04).' },
+	'm1-material': {
+		bucket: 'element',
+		note: '수정판을 보고 랜딩 후보에서 내림(2026-12-04): 멋지지만 재료·구조를 하는 사람처럼 읽혀 연구 분야(실내 온열환경·에너지·설비·재생에너지·그리드·모델예측제어)와 멀다. 페이지는 남기고 기법은 부품으로.'
+	},
+	'm1-material-v2': { bucket: 'element', note: '랜딩 후보에서 내림(2026-12-04). 원본과 같은 이유.' },
+	'w1-weave': { bucket: 'element', note: '수정판을 보고 "일단 후보에서 제외"(2026-12-04). 앞서 "부품으로"도 함께 골랐음.' },
+	'w1-weave-v2': { bucket: 'element', note: '"일단 후보에서 제외"(2026-12-04).' },
+	'p1-print': { bucket: 'element', note: '수정판을 보고 "랜딩 후보에서 제외"(2026-12-04). 앞서 "부품으로"도 함께 골랐음.' },
+	'p1-print-v2': { bucket: 'element', note: '"랜딩 후보에서 제외"(2026-12-04).' },
 	'k2-scale': { bucket: 'drop', note: '시각적으로는 훌륭하지만 공간 규모를 지나치게 강조.' },
 	'k4-masterplan': {
 		bucket: 'drop',
