@@ -41,7 +41,6 @@
 					</nav>
 				{/if}
 			</div>
-			<p class="credit">Generated image</p>
 		</section>
 	{/each}
 </div>
@@ -167,16 +166,6 @@
 		outline: 1px solid var(--ink);
 		outline-offset: 4px;
 	}
-	.credit {
-		position: absolute;
-		right: var(--pad);
-		bottom: 22px;
-		margin: 0;
-		font: 400 10px/1 var(--mono);
-		letter-spacing: 0.09em;
-		text-transform: uppercase;
-		color: rgba(20, 23, 28, 0.76);
-	}
 	@media (max-aspect-ratio: 5/4), (max-width: 860px) {
 		.still {
 			--pw: calc(var(--u) * 100);
@@ -202,9 +191,6 @@
 		}
 		.door-name {
 			font-size: 24px;
-		}
-		.credit {
-			bottom: 12px;
 		}
 	}
 	/* Phone held sideways: the copy goes back to a column on the left so the doors fit. */

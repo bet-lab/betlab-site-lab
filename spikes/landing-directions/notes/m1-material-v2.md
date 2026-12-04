@@ -168,3 +168,17 @@ AI 티 점검(`web-design-slop`의 `slop.mjs`, 서빙된 빌드, 1440×900·390�
 라벨의 번호(`01 AS BUILT` → `AS BUILT`)와 색인 레일의 `01`~`05`를 지웠다. 재질의 이름(As built · Measured · Modeled · Predicted · Improved)은 남는다 —
 레일은 눈금 다섯에 지금 장의 이름만 보인다(폭 124 → 99px). 버튼의 접근 가능한 이름은 재질 이름이다. 지운 뒤 두 크기 모두 통과(강한 0 · 보조 0).
 
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+- 장면 오른쪽 아래 크레딧 줄(`Stage`)과 움직임 줄이기 구성의 장면별 크레딧 줄(`StillList`): `Generated image` → 삭제(요소와 CSS, 휴대폰용 위치 규칙 포함). 오른쪽 아래가 비고 다른 글로 채우지 않았다.
+- `<title>`: `betlab · M1 v2 — one form, many materials` → `betlab — Building Energy Technology lab`. 설명 메타: `— landing study M1, revision 2.` → `— one form, many materials.`
+- `SpikeBadge`(`M1 v2` · `이미지는 생성물 · 문구는 제안`) → import와 사용 삭제.
+- 남긴 것: 문 아래 `What we study`는 연구 소개 문구라 콘텐츠다.
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 장면의 재료 그림 전부는 이미지 생성 도구로 만든 그림이다(파일·출처는 `static/m1-material-v2/`의 MEDIA 기록과 `media-manifest.json`). 실제 사이트에서는 연구실 자체 사진·렌더로 바꾼다.
+- 지어낸 값: 없음(장면 이름·문구는 제안 카피이며 사실 주장이 없다).

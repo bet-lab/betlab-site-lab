@@ -233,7 +233,6 @@
 		</nav>
 
 		<p class="hint" class:off={moved} aria-hidden="true"><span>Scroll</span><i></i></p>
-		<p class="credit">Generated image</p>
 	</div>
 </section>
 
@@ -593,17 +592,6 @@
 			background-position: 0 30px;
 		}
 	}
-	.credit {
-		position: absolute;
-		right: var(--pad);
-		bottom: 22px;
-		margin: 0;
-		font: 400 10px/1 var(--mono);
-		letter-spacing: 0.09em;
-		text-transform: uppercase;
-		/* A shade darker than the other labels: it sits on the floor's darkest corner. */
-		color: rgba(20, 23, 28, 0.76);
-	}
 
 	/* ── Narrow or tall screens: the object takes the middle, copy goes under it ── */
 	@media (max-aspect-ratio: 5/4), (max-width: 860px) {
@@ -678,9 +666,6 @@
 		}
 		.hint {
 			display: none;
-		}
-		.credit {
-			bottom: 12px;
 		}
 	}
 	/* ── Phone, held upright: a plate composed for the tall screen ──
