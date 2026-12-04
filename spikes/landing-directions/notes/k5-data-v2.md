@@ -195,3 +195,28 @@ Plant · heat pump·PV·Borehole field, High exergy·Low · end use, Optimised·
 
 **남은 문제(2차).** 휴대폰 ML 단계는 주석 넷이 좁은 화면에 몰린다. 휴대폰에서 주석 하나(side-a)가 화면 오른쪽 끝에서 잘린다
 (무대가 잘라 내므로 가로 스크롤은 없음). 논문 계기판은 휴대폰에서 고정되지 않아 첫 화면에서만 보인다.
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구 (어디 · 전 → 후):
+
+- 스테이지 오른쪽 아래 줄(Stage) · `Illustrative data` → 지움(줄과 CSS)
+- 범례 `aria-label` · `… (illustrative)` → 괄호 지움
+- 산출물 장의 프로젝트 안내 아래 `Placeholder` 알약, 프로젝트 윤곽 세 칸의 `Placeholder` 알약, 목록 `aria-label` · `Projects (placeholder)` → `Projects`
+- 푸터 목차의 People·News·Blog 옆 `Placeholder` 알약 → 지움(링크 대상 id는 그대로)
+- 푸터 오른쪽 줄 · `Graphics and numbers on this page are illustrative.` → 지움
+- 푸터 줄 · \`Copy is a proposal, not a claim.\` → 지움
+- 논문 장 패널 캡션 · \`Illustrative\` → 지움
+- 마지막 장 도형 캡션 · \`Data → decision, on repeat · illustrative\` → 지움(단계 이름만 남음)
+- 마지막 장 안내문 · \`Contact details are a placeholder for now.\` → 지움, 버튼 옆 \`Placeholder\` 알약 → 지움 (Join 영역의 제작 메모만 걷었다. 버튼·문구·장면 구성은 그대로)
+
+- `<title>` · `betlab · K5 — from data to decisions` → `betlab — from data to decisions`
+- 설명 메타 · `concept study K5: …` → `…`
+- `SpikeBadge` 불러오기와 사용 → 지움
+
+실제 사이트 전에 바꿀 것 (화면 밖 기록):
+
+- 점 무리의 모양(시계열·분포·흐름 등)과 범례의 엑서지 색 단계는 설명용 모양이며 실제 데이터가 아니다.
+- 산출물 장의 프로젝트 윤곽 `Project 01–03`과 안내문 `Research projects stay as outlines until they are public.`은 자리 채움이다 — 실제 과제로 바꾸거나 장을 다시 설계한다.
+- People·News·Blog 페이지는 아직 없다(목차의 링크 대상만 있음).
+- 연락처 정보는 아직 없다.

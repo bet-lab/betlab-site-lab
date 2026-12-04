@@ -148,10 +148,9 @@
 		<div class="text">
 			<p class="mark"><span class="n">11</span><span class="rule" aria-hidden="true"></span>{join.en}</p>
 			<h2 id="k5-join-title">Work with us on data, buildings and energy.</h2>
-			<p class="lede">For prospective students and collaborators. Contact details are a placeholder for now.</p>
+			<p class="lede">For prospective students and collaborators.</p>
 			<p class="cta">
 				<a href="#join">{join.en} {lab.name} <span aria-hidden="true">→</span></a>
-				<span class="tag">Placeholder</span>
 			</p>
 		</div>
 
@@ -159,7 +158,6 @@
 			<canvas bind:this={canvas} aria-hidden="true"></canvas>
 			<figcaption>
 				<span class="live" aria-hidden="true"></span><span>{phase}</span>
-				<span class="ill">Data → decision, on repeat · illustrative</span>
 			</figcaption>
 		</figure>
 	</div>
@@ -177,7 +175,6 @@
 				{#each nav as item, i (item.id)}
 					<li id={placeholders.has(item.id) ? item.id : undefined}>
 						<a href="#{item.id}"><span>{String(i + 1).padStart(2, '0')}</span>{item.en}</a>
-						{#if placeholders.has(item.id)}<span class="tag">Placeholder</span>{/if}
 					</li>
 				{/each}
 			</ol>
@@ -186,8 +183,6 @@
 			<div class="lang" role="group" aria-label="Language">
 				<a href="#top" aria-current="true" lang="en">EN</a> / <a href="#ko" lang="ko" id="ko">KO</a>
 			</div>
-			<p>Graphics and numbers on this page are illustrative.</p>
-			<p>Copy is a proposal, not a claim.</p>
 			<a class="top" href="#top">Back to top ↑</a>
 		</div>
 	</footer>
@@ -259,16 +254,6 @@
 	.cta a:hover {
 		color: var(--k5-amber);
 	}
-	.tag {
-		display: inline-block;
-		padding: 4px 8px;
-		border: 1px dashed var(--k5-rule-strong);
-		border-radius: 999px;
-		font: 400 10px/1 var(--k5-mono);
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--k5-mute);
-	}
 	.frame {
 		position: relative;
 		margin: 0;
@@ -299,10 +284,6 @@
 		height: 6px;
 		border-radius: 50%;
 		background: var(--k5-amber);
-	}
-	.ill {
-		margin-left: auto;
-		color: var(--k5-mute);
 	}
 	.index {
 		display: grid;
@@ -390,9 +371,6 @@
 		}
 		.frame canvas {
 			aspect-ratio: 4 / 5;
-		}
-		.ill {
-			display: none;
 		}
 		.index {
 			grid-template-columns: 1fr;

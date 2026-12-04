@@ -146,7 +146,6 @@
 			<canvas bind:this={panel} aria-hidden="true"></canvas>
 			<figcaption>
 				<span class="live" aria-hidden="true"></span><span>{topicName(activeTopic)}</span>
-				<span class="ill">Illustrative</span>
 			</figcaption>
 		</figure>
 		<ul class="key" aria-label="Topic key">
@@ -248,10 +247,6 @@
 		height: 6px;
 		border-radius: 50%;
 		background: var(--k5-amber);
-	}
-	.ill {
-		margin-left: auto;
-		color: var(--k5-mute);
 	}
 	.key {
 		display: grid;
