@@ -347,7 +347,7 @@
 	</div>
 
 	{#each copy.lines as l (l.id)}
-		<p class="line"><span class="n">{l.n}</span>{l.text}</p>
+		<p class="line">{l.text}</p>
 	{/each}
 
 	<p class="loom-tag">Illustrative · synthetic series</p>
@@ -357,7 +357,6 @@
 	<nav class="doors" id={doorsId} aria-label="Next" inert={still !== undefined && !doorsId} onfocusin={revealDoors}>
 		{#each copy.doors as d (d.id)}
 			<a class="door" href="#top">
-				<span class="n">{d.n}</span>
 				<span class="name">{d.name}</span>
 				<span class="desc">{d.line}</span>
 				<span class="arrow" aria-hidden="true">
@@ -519,13 +518,6 @@
 		color: var(--w-ink);
 		white-space: nowrap;
 		will-change: transform, opacity;
-	}
-	.line .n,
-	.door .n {
-		font: 400 11px/1 var(--w-mono);
-		letter-spacing: 0.04em;
-		color: var(--w-muted);
-		transform: translateY(-3px);
 	}
 	.loom-tag {
 		z-index: 3;

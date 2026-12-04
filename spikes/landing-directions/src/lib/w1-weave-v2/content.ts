@@ -121,12 +121,12 @@ export const warpColor = [0.85, 0.8, 0.7];
 export const copy = {
 	headline: ['We read the energy of buildings,', 'one thread at a time.'],
 	lines: [
-		{ id: 'threads', n: '01', text: 'Every window keeps a record.' },
-		{ id: 'weave', n: '02', text: 'Woven together, records become forecasts.' },
-		{ id: 'merge', n: '03', text: 'Rooms, plant and streets join the same cloth.' }
+		{ id: 'threads', text: 'Every window keeps a record.' },
+		{ id: 'weave', text: 'Woven together, records become forecasts.' },
+		{ id: 'merge', text: 'Rooms, plant and streets join the same cloth.' }
 	],
 	doors: [
-		{ id: 'research', n: '01', name: 'Research', line: 'What we study, and how we work' },
-		{ id: 'join', n: '02', name: 'Join', line: 'Study or work with us' }
+		{ id: 'research', name: 'Research', line: 'What we study, and how we work' },
+		{ id: 'join', name: 'Join', line: 'Study or work with us' }
 	]
 } as const;
