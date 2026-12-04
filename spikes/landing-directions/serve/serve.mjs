@@ -115,7 +115,8 @@ const handler = (req, res) => {
 					// the request: "//board" names the directory "board" too, and a Location that begins
 					// with two slashes sends the browser to another host.
 					const here = rel.split(path.sep).filter(Boolean).map(encodeURIComponent).join('/');
-					res.writeHead(308, { location: `/${here}/${url.search}` }).end();
+					// The root itself ("/%2F" decodes to it) has no segments: its address is "/", not "//".
+					res.writeHead(308, { location: `${here ? `/${here}/` : '/'}${url.search}` }).end();
 					return done(308);
 				}
 				file = path.join(file, 'index.html');
