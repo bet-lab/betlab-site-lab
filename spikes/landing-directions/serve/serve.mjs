@@ -58,6 +58,12 @@ const handler = (req, res) => {
 			log(
 				`${new Date().toISOString()} ${from} ${req.method} ${req.url} ${status} ${Date.now() - started}ms`
 			);
+		// Whether the visitor is still there, known from the first moment: a file is opened and
+		// examined asynchronously, and a connection that closes in between must not leave it open.
+		let gone = false;
+		res.on('close', () => {
+			gone = true;
+		});
 		// The request target is a path on this server and nothing else. Resolving it against a base
 		// would let "//host/x" or "/\\host/x" name another host (and then serve "/" in its place),
 		// so it is appended to a fixed origin instead.
@@ -129,12 +135,33 @@ const handler = (req, res) => {
 		// first and everything after works on that descriptor: a file that is gone is a 404, and one
 		// that was open keeps streaming. Nothing here may throw or emit an unhandled stream error —
 		// either would end the process and the preview with it.
-		fs.open(file, 'r', (openErr, fd) => {
+		//
+		// A link inside the build can point anywhere, and the path check above only looked at names.
+		// So the path is resolved (every link followed) and the result must still lie inside the
+		// resolved root; then exactly that resolved file is opened, refusing a link in its place.
+		let real;
+		try {
+			real = fs.realpathSync(file);
+			const inside = path.relative(fs.realpathSync(root), real);
+			if (inside.startsWith('..') || path.isAbsolute(inside)) {
+				res.writeHead(403).end();
+				return done(403);
+			}
+		} catch {
+			res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
+			return done(404);
+		}
+		fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW, (openErr, fd) => {
 			if (openErr) {
-				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
+				if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
+				res.end('not found\n');
 				return done(404);
 			}
 			const close = () => fs.close(fd, () => {});
+			if (gone) {
+				close();
+				return done(499);
+			}
 			const fail = (status, text, headers = {}) => {
 				close();
 				if (!res.headersSent) res.writeHead(status, { 'content-type': 'text/plain', ...headers });
@@ -143,6 +170,10 @@ const handler = (req, res) => {
 			};
 			fs.fstat(fd, (statErr, st) => {
 				try {
+					if (gone) {
+						close();
+						return done(499);
+					}
 					if (statErr || !st.isFile()) return fail(404, 'not found\n');
 					const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
 					const head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
