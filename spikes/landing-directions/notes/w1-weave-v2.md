@@ -117,3 +117,19 @@ AI 티 점검(`web-design-slop`의 `slop.mjs`, 서빙된 빌드): 원본과 작�
   벽에 걸린 액자는 이 시안의 장치 그 자체라 걷지 않는다. 표시를 짧게 줄여 세지 않게 만드는 식으로 피하지 않았다.
 - **"크림 바탕 + 세리프 제목"(보조)도 남겼다.** 따뜻한 흰 벽과 Newsreader는 7차 브리프가 이 컨셉에 정해 준 정체다. 바꾸면 다른 시안이 된다 — 사용자 판정이 필요한 일이라 손대지 않았다.
 
+
+## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
+
+지운 문구(어디 · 전 → 후):
+
+- 사진마다 붙던 오른쪽 아래 태그(`Stage`): `Temporary stock` → 삭제(요소·CSS·휴대폰용 위치 규칙, 그 위치를 계산하던 `--ox`·`--oy`·`--ol` 설정 포함). 사진 모서리는 액자 선만 남는다.
+- 직기 오른쪽 아래 태그(`Stage`): `Illustrative · synthetic series` → 삭제(요소·CSS와 그 위치를 옮기던 스크립트 줄 포함). 직기 아래는 비고 다른 글로 채우지 않았다.
+- 장면 `aria-label` 기본값: `W1 landing` → `betlab landing`.
+- `<title>`: `betlab · W1 v2 — from facade to fabric` → `betlab — Building Energy Technology lab`. 설명 메타: `— direction study W1 v2.` → `— from facade to fabric.`
+- `SpikeBadge`(`W1 v2` · `임시 스톡 사진 · 직물 무늬는 합성(설명용)`) → import와 사용 삭제.
+- 남긴 것: 문 아래 `What we study, and how we work`·`Study or work with us`는 연구·참여 소개 문구라 콘텐츠다.
+
+실제 사이트 전에 바꿀 것:
+
+- 임시 매체: 사진 넷(파사드·골목·배관실·창) 모두 임시 스톡 사진이다(파일·출처·허가는 `static/w1-weave-v2/MEDIA.md`). 실제 사이트에서는 연구실 자체 사진으로 바꾼다.
+- 지어낸 값: 직기에 짜이는 계열(`series.ts`)은 합성한 가상 시계열이다 — 실제 건물 에너지 계열이 있으면 그것으로 바꾼다. 사진 위 창 표식 위치는 손으로 고른 소품이다.

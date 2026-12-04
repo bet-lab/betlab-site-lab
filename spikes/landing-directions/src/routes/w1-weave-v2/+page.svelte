@@ -7,7 +7,6 @@
 	import '@fontsource-variable/newsreader/opsz.css';
 	import '@fontsource-variable/instrument-sans/wght.css';
 	import '@fontsource-variable/red-hat-mono/wght.css';
-	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import Header from '#lib/w1-weave-v2/Header.svelte';
 	import Stage from '#lib/w1-weave-v2/Stage.svelte';
 	import Footer from '#lib/w1-weave-v2/Footer.svelte';
@@ -35,10 +34,10 @@
 </script>
 
 <svelte:head>
-	<title>betlab · W1 v2 — from facade to fabric</title>
+	<title>betlab — Building Energy Technology lab</title>
 	<meta
 		name="description"
-		content="betlab, the Building Energy Technology lab at Chonnam National University — direction study W1 v2."
+		content="betlab, the Building Energy Technology lab at Chonnam National University — from facade to fabric."
 	/>
 	<link rel="icon" href="data:," />
 	<link
@@ -71,7 +70,6 @@
 	</main>
 
 	<Footer />
-	<SpikeBadge label="W1 v2" note="임시 스톡 사진 · 직물 무늬는 합성(설명용)" />
 </div>
 
 <style>
