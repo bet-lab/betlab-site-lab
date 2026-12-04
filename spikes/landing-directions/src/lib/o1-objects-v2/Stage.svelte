@@ -111,8 +111,9 @@
 				}
 			}
 			crosses.setAttribute('d', d);
-			// Small cells (a phone held sideways) have no room for the names: the shelf names label the rows.
-			gridLabels.classList.toggle('tight', g.cell < 120);
+			// Cells this small (a phone held sideways) have no room for the names: the shelf names label the
+			// rows. Narrow upright phones (cells of about 80-120 px) keep them, broken onto two lines if needed.
+			gridLabels.classList.toggle('tight', g.cell < 72);
 			// Family names: beside each row on wide screens, above each column on phones.
 			shelfEls.forEach((el, k) => {
 				const c = view.phone ? g.cells[k] : g.cells[k * g.cols];
@@ -707,7 +708,9 @@
 		color: var(--o1-ink-2);
 	}
 	.cell em {
+		max-width: calc(100% - 8px);
 		font-style: normal;
+		line-height: 1.15;
 		text-align: center;
 	}
 	/* Cells this small (a phone held sideways) have no room for a name under the model: the shelf
