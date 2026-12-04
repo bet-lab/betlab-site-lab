@@ -16,6 +16,14 @@ export type View = 'd' | 'm';
 /** Portrait phones (and narrow portrait windows) get the vertical plates and framing. */
 export const MOBILE_QUERY = '(orientation: portrait) and (max-width: 820px)';
 
+/**
+ * Narrow portrait screens frame the closing photograph from its top when the screen is squatter than
+ * the plate (only then is the plate cropped top and bottom): the sky the closing sentence sits on
+ * stays, the near street is cropped. Stage.svelte sets the same for the <img>; the engine shifts the
+ * cloud by the same amount so dots and photograph still meet.
+ */
+export const TOP_ANCHOR_QUERY = '(orientation: portrait) and (max-width: 520px)';
+
 /** 2·tan(vfov/2) of every plate, relative to its height: the lens all four were "shot" with. */
 export const LENS_K = 0.62;
 

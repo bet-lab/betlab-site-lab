@@ -4,7 +4,7 @@
 import { buildBand, bandCurve } from './band.js';
 import { buildCloud, loadGrid, type Cloud } from './cloud.js';
 import { DotsGL, type BandGPU, type CloudGPU } from './gl.js';
-import { END, LENS_K, MOBILE_QUERY, clouds, mediaUrl, type Vec3, type View } from './scenes.js';
+import { END, LENS_K, MOBILE_QUERY, TOP_ANCHOR_QUERY, clouds, mediaUrl, type Vec3, type View } from './scenes.js';
 import {
 	LAST,
 	SCENES,
@@ -39,6 +39,7 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 
 	const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 	const phone = matchMedia(MOBILE_QUERY);
+	const topAnchor = matchMedia(TOP_ANCHOR_QUERY);
 	let stop: () => void = () => {};
 
 	function still() {
@@ -220,6 +221,10 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 			const aspectHere = clouds[here].aspect[view];
 			const wd = hd * aspectHere;
 			const shift = -(cam.uc - 0.5) * wd;
+			// the closing photograph is framed from its top on short narrow screens: bring the cloud
+			// down by the same amount while the camera arrives in the last scene
+			const crop = view === 'm' && topAnchor.matches ? Math.max(0, hd - h) / 2 : 0;
+			const shiftY = crop * smooth(SCENES[LAST].arrive, SCENES[LAST].resolve, p);
 			const rows = view === 'm' && aspectHere < 1 ? 424 : 432;
 			const cell = hd / rows;
 			const dot = clamp(cell * 0.74, 1.3, 2.2);
@@ -234,6 +239,7 @@ export function startDots(root: HTMLElement, onMode: (m: Mode) => void): () => v
 				w,
 				h,
 				shift,
+				shiftY,
 				dpr,
 				focus: cam.focus,
 				aperture: 0.042 * morph * apertureAt(p),

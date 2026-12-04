@@ -80,7 +80,8 @@
 	/* The still page ends on the closing scene and the footer together in one screen: the scene is
 	   one screen less the footer, so the closing sentence and its link are on screen at the end. */
 	.track:not(.live) [data-scene='3'] {
-		min-height: calc(100svh - var(--foot, 0px));
+		/* never so short that the closing sentence and its link are cut off */
+		min-height: max(calc(100svh - var(--foot, 0px)), 15rem);
 	}
 	/* The shorter frame crops the photograph: crop from the street, keep the sky the text sits on. */
 	.track:not(.live) [data-scene='3'] .photo img {
@@ -253,6 +254,12 @@
 	.live [data-scene='3'] .photo {
 		opacity: 0;
 	}
+	/* same as TOP_ANCHOR_QUERY in scenes.ts (the engine moves the cloud to match) */
+	@media (orientation: portrait) and (max-width: 520px) {
+		.live [data-scene='3'] .photo img {
+			object-position: 50% 0%;
+		}
+	}
 	.live .island {
 		pointer-events: auto;
 		will-change: opacity, transform;
@@ -356,6 +363,23 @@
 		}
 		.track:not(.live) [data-scene='2'] .photo img {
 			object-position: 70% 50%;
+		}
+	}
+
+	/* Short portrait windows: the closing sentence and its link step down a size, so they keep clear
+	   of the footer that rises at the end (the other scenes are unchanged). */
+	@media (max-height: 600px) and (orientation: portrait) {
+		[data-scene='3'] .island {
+			top: max(12svh, 80px);
+		}
+		[data-scene='3'] h2 {
+			font-size: 24px;
+		}
+		.door {
+			height: 44px;
+			margin-top: 20px;
+			padding: 0 20px;
+			font-size: 15px;
 		}
 	}
 

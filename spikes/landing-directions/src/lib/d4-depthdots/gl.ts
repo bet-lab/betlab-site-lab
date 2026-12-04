@@ -9,6 +9,7 @@ export type Globals = {
 	w: number;
 	h: number;
 	shift: number;
+	shiftY: number;
 	dpr: number;
 	focus: number;
 	aperture: number;
@@ -178,6 +179,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uF'), g.f);
 		gl.uniform2f(this.loc(pr, 'uRes'), g.w, g.h);
 		gl.uniform1f(this.loc(pr, 'uShift'), g.shift);
+		gl.uniform1f(this.loc(pr, 'uShiftY'), g.shiftY);
 		gl.uniform1f(this.loc(pr, 'uDpr'), g.dpr);
 		gl.uniform1f(this.loc(pr, 'uFocus'), g.focus);
 		gl.uniform1f(this.loc(pr, 'uAperture'), g.aperture);

@@ -190,8 +190,9 @@
 			--foot: 244px;
 		}
 	}
-	/* Phones held sideways: one short band. */
-	@media (max-height: 520px) and (orientation: landscape) {
+	/* Short screens — phones held sideways, and short portrait windows — get one low band, so the
+	   closing sentence and its link keep room above the footer at the end of the page. */
+	@media (max-height: 520px) and (orientation: landscape), (max-height: 600px) and (orientation: portrait) {
 		.dots {
 			--foot: 104px;
 		}
@@ -225,6 +226,11 @@
 		}
 		footer a {
 			font-size: 13px;
+		}
+	}
+	@media (max-height: 600px) and (orientation: portrait) {
+		.dots {
+			--foot: 150px;
 		}
 	}
 </style>

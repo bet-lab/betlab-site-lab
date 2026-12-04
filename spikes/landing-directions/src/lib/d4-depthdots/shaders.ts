@@ -17,6 +17,7 @@ uniform float uYaw;
 uniform float uF;
 uniform vec2 uRes;
 uniform float uShift;
+uniform float uShiftY;   // vertical lens shift (CSS px): frames a portrait plate from its top on short screens
 uniform float uDpr;
 uniform float uFocus;
 uniform float uAperture;
@@ -41,7 +42,7 @@ vec3 toView(vec3 p) {
 }
 
 vec2 toScreen(vec3 q) {
-	return uRes * 0.5 + vec2(uShift, 0.0) + uF * vec2(q.x, -q.y) / q.z;
+	return uRes * 0.5 + vec2(uShift, uShiftY) + uF * vec2(q.x, -q.y) / q.z;
 }
 
 // Drawn diameter (CSS px) with depth of field; writes the energy factor and the softness.
