@@ -136,7 +136,7 @@ export const elements: BoardElement[] = [
 		device: ['photo', 'type'],
 		topic: 'general',
 		at: 5.3,
-		span: [4.8, 5.58]
+		span: [4.8, 5.52]
 	},
 	// A4 — a district drawn in light on a dark stage
 	{

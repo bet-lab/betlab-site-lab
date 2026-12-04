@@ -96,7 +96,7 @@ export const elements: BoardElement[] = [
 		device: ['layout', 'lines'],
 		topic: 'general',
 		at: 9.4,
-		span: [9.45, 10.9],
+		span: [9.45, 10.64],
 		phoneAt: 9.5
 	},
 	{
@@ -107,8 +107,9 @@ export const elements: BoardElement[] = [
 		role: 'list',
 		device: ['lines', 'layout'],
 		topic: 'general',
-		at: 11,
-		span: [10.9, 12.7]
+		at: 10.74,
+		span: [10.64, 12.44],
+		phoneAt: 10.41
 	},
 	{
 		study: 'a3-instrument',
@@ -118,9 +119,9 @@ export const elements: BoardElement[] = [
 		role: 'closing',
 		device: ['lines', 'layout'],
 		topic: 'general',
-		at: 12.4,
-		span: [12.7, 14],
-		phoneAt: 13.5
+		at: 12.14,
+		span: [12.44, 13.74],
+		phoneAt: 12.91
 	},
 
 	// B3 — instruments over footage (round 5)
@@ -233,9 +234,9 @@ export const elements: BoardElement[] = [
 		role: 'list',
 		device: ['photo', 'layout'],
 		topic: 'general',
-		at: 9.3,
-		span: [9.1, 10.4],
-		phoneAt: 9.5
+		at: 9.26,
+		span: [9.1, 9.82],
+		phoneAt: 9.35
 	},
 	{
 		study: 'b3-cinematic',
@@ -245,9 +246,9 @@ export const elements: BoardElement[] = [
 		role: 'list',
 		device: ['photo', 'layout'],
 		topic: 'general',
-		at: 10.4,
-		span: [10.4, 11.4],
-		phoneAt: 11
+		at: 9.82,
+		span: [9.82, 10.82],
+		phoneAt: 9.74
 	},
 	{
 		study: 'b3-cinematic',
@@ -257,9 +258,9 @@ export const elements: BoardElement[] = [
 		role: 'closing',
 		device: ['video', 'type'],
 		topic: 'general',
-		at: 11.5,
-		span: [11.4, 12.8],
-		phoneAt: 14
+		at: 10.92,
+		span: [10.82, 12.22],
+		phoneAt: 12.74
 	},
 
 	// F1 — flow lines (round 5)
@@ -351,7 +352,7 @@ export const elements: BoardElement[] = [
 		device: ['lines', 'layout'],
 		topic: 'general',
 		at: 8.1,
-		span: [8.02, 9.4],
+		span: [8.02, 9.15],
 		phoneAt: 9
 	},
 	{
@@ -362,9 +363,9 @@ export const elements: BoardElement[] = [
 		role: 'list',
 		device: ['lines', 'layout'],
 		topic: 'general',
-		at: 9.6,
-		span: [9.4, 11],
-		phoneAt: 11
+		at: 9.35,
+		span: [9.15, 10.75],
+		phoneAt: 10.46
 	},
 	{
 		study: 'f1-flow',
@@ -374,9 +375,9 @@ export const elements: BoardElement[] = [
 		role: 'closing',
 		device: ['lines', 'type'],
 		topic: 'general',
-		at: 10.6,
-		span: [10.4, 12.2],
-		phoneAt: 13
+		at: 10.35,
+		span: [10.15, 11.95],
+		phoneAt: 12.46
 	},
 
 	// A3 v2 — design-first revision (round 6)
