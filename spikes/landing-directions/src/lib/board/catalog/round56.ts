@@ -263,6 +263,21 @@ export const elements: BoardElement[] = [
 		phoneAt: 12.74
 	},
 
+	// B3 v8 — B3 with the exergy scene redrawn (2026-12-05). Every other scene is B3's own
+	// (B3-1 … B3-12), so only the scene that changed is listed.
+	{
+		study: 'b3-cinematic-v8',
+		n: 1,
+		title: '김 자체의 색으로 보이는 엑서지',
+		what: 'B3-9의 띠를 걷고 김 자체에 색을 입혔다: 굴뚝 입의 짙은 김은 깊은 붉은색이고, 올라가며 공기와 섞이는 가장자리부터 옅어져 김 본래의 회색이 된다. 색은 영상의 프레임과 함께 움직이고 작은 불티가 김을 타고 오른다. 단계마다 이름과 계산한 값(kJ/kg)이 그 단계의 색으로 붙는다. 스크롤.',
+		role: 'figure',
+		device: ['video', 'dots'],
+		topic: 'exergy',
+		at: 8,
+		span: [7.3, 9.1],
+		phoneAt: 8.2
+	},
+
 	// F1 — flow lines (round 5)
 	{
 		study: 'f1-flow',

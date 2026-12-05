@@ -140,6 +140,7 @@ export const studyStyle: Record<string, StyleId> = {
 	'b-cinematic': 'footage',
 	'b3-cinematic': 'footage',
 	'b3-cinematic-v2': 'footage',
+	'b3-cinematic-v8': 'footage',
 	'f1-flow': 'flow-lines',
 	'f1-flow-v2': 'flow-lines',
 	'c-editorial': 'line-data',

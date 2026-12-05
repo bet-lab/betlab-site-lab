@@ -13,8 +13,8 @@
 
 	let { f, w, h }: { f: Frame; w: number; h: number } = $props();
 
-	const PLATE = '../b3-cinematic-v6/media/steam-plate.webp';
-	const REACH = '../b3-cinematic-v6/media/steam-reach.png';
+	const PLATE = '../b3-cinematic-v8/media/steam-plate.webp';
+	const REACH = '../b3-cinematic-v8/media/steam-reach.png';
 
 	// The picture as it was settled: the steam coloured and a few sparks over it, the colour laid on in
 	// full, the words in the colour of their stage.

@@ -35,6 +35,7 @@ export const directions = [
 	// (A, C, B) into whole landings; two try new devices (flow lines, a reading lens).
 	{ slug: 'a3-instrument', round: 5, label: 'A3', name: 'Luminous lines and 3D', nameKo: '빛나는 선과 입체 (1차 A 계열 확장)', primary: 'Modal' },
 	{ slug: 'b3-cinematic', round: 5, label: 'B3', name: 'Instruments over footage', nameKo: '영상 위의 계측 (1차 B 계열 확장)', primary: 'T1 Energy' },
+	{ slug: 'b3-cinematic-v8', round: 5, label: 'B3 v8', name: 'B3 revised: exergy shown as the colour of the steam itself', nameKo: 'B3 수정판 — 엑서지를 띠 대신 김 자체의 색으로(붉은색에서 회색으로)', primary: 'T1 Energy' },
 	{ slug: 'f1-flow', round: 5, label: 'F1', name: 'Flow lines', nameKo: '흐름선 — 사진 위로 가는 선이 흐른다', primary: 'see notes' },
 	{ slug: 'l1-lens', round: 5, label: 'L1', name: 'Reading lens', nameKo: '판독 렌즈 — 사진은 그대로, 렌즈 안만 다르게 읽힌다', primary: 'see notes' },
 	// Round 4: the photo-pointillism line (D) extended into whole landings, two agreed stories.

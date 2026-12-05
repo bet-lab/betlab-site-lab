@@ -1,4 +1,4 @@
-# 방향 B3 v6 매체 기록
+# 방향 B3 v8 매체 기록
 
 `media/`는 git이 무시한다. 영상과 정지 그림은 B3의 폴더(`/b3-cinematic/media/…`, `static/b3-cinematic/MEDIA.md`)를 그대로 읽는다.
 이 폴더에 둔 둘은 엑서지 장면의 김 영상(`steam`, Pexels 4783865 · Mike M · Pexels License)에서 뽑은 보조 그림이다 — 화면에 그대로 보이지 않고, 김의 짙기를 구하는 데만 쓴다.

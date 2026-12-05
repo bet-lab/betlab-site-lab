@@ -16,7 +16,7 @@
 //        the plume's mean shape (the steam is diffuse there); over the first 80 px it eases to the
 //        rim, and its bends are rounded once more along height (sigma 18 px).
 // width: plume width (10-90 % of the row mass) at the same heights, smoothed the same way.
-// Scripts live outside the repo (see notes/b3-cinematic-v3.md).
+// Scripts live outside the repo (see notes/b3-cinematic-v4.md).
 
 export const FPS = 30;
 export const FRAMES = 153;
