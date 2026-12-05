@@ -183,12 +183,17 @@
 			raf = inView ? requestAnimationFrame(loop) : 0;
 		};
 
-		const io = new IntersectionObserver(([e]) => {
-			// An edge that only touches the viewport counts as out of view.
-			inView = e.isIntersecting && e.intersectionRatio > 0;
-			live.dirty = true;
-			start();
-		});
+		// An edge that only touches the viewport counts as out of view. The second threshold reports the
+		// step from touching (ratio 0, already past the first threshold) to overlapping: a scroll that
+		// stops exactly on the edge would otherwise never hear that the canvas came into view.
+		const io = new IntersectionObserver(
+			([e]) => {
+				inView = e.isIntersecting && e.intersectionRatio > 0;
+				live.dirty = true;
+				start();
+			},
+			{ threshold: [0, 1e-5] }
+		);
 		io.observe(canvas);
 		const onLost = (e: Event) => {
 			e.preventDefault();
