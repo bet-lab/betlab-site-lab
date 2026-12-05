@@ -335,6 +335,12 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 				}
 			}
 			if (mode === 'band') {
+				// A link with keyboard focus under the shade: the shade steps back so it and its ring show.
+				const f = document.activeElement;
+				if (f instanceof HTMLElement && f.closest('main') && f.matches(':focus-visible')) {
+					const r = f.getBoundingClientRect();
+					if (r.top < foot + BAND_DEPTH && r.bottom > 0) want = 0;
+				}
 				if (Math.abs(want - band) > 0.002) {
 					band = want;
 					root.style.setProperty('--hg-band', want.toFixed(3));
@@ -370,6 +376,8 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 		};
 		measure();
 		addEventListener('scroll', onScroll, { passive: true });
+		addEventListener('focusin', onScroll);
+		addEventListener('focusout', onScroll);
 		addEventListener('resize', remeasure);
 		// The page's height changes as fonts arrive and pictures size themselves: measure again.
 		const ro = new ResizeObserver(remeasure);
@@ -380,6 +388,8 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 			cancelAnimationFrame(raf);
 			cancelAnimationFrame(pend);
 			removeEventListener('scroll', onScroll);
+			removeEventListener('focusin', onScroll);
+			removeEventListener('focusout', onScroll);
 			removeEventListener('resize', remeasure);
 			rq.removeEventListener('change', remeasure);
 			ro.disconnect();

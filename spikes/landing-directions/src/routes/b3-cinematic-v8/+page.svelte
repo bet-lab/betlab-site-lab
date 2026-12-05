@@ -296,6 +296,11 @@
 			#000 calc(var(--hg-y0) + var(--hg-l))
 		);
 	}
+	/* A link that has keyboard focus, and its focus ring, are never thinned. */
+	:global(.b-root[data-head='fade'] [data-hg-on]:is(:focus-visible, :has(:focus-visible))) {
+		-webkit-mask-image: none;
+		mask-image: none;
+	}
 	:global(.b-root[data-head='fade'] [data-hg-a]:not([data-hg-glass])),
 	:global(.b-root[data-head='fade'] [data-hg-a][data-hg-glass] > *) {
 		filter: opacity(var(--hg-a));
