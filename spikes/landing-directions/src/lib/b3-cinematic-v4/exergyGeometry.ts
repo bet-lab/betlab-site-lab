@@ -9,8 +9,9 @@
 // of the bundle keeps its width (bundle before = bundle after + strand) and eases back onto the
 // plume's centreline a little higher up. Everything is one outline: one fill, no seams, no overlap.
 // Values (shares) are illustrative.
-import { FPS, FRAMES, HC, mouth, off as offAA } from './steamTrack.js';
+import { FPS, FRAMES, HC, off as offAA } from './steamTrack.js';
 import { offAB, offBA, offBB } from './steamTrackVariants.js';
+import { rim } from './steamRim.js';
 
 export type P = readonly [number, number];
 
@@ -134,8 +135,9 @@ export function trackAt(t: number, v: Pick<Variant, 'mouth' | 'track'>): TrackSt
 	const k = x - i;
 	const lerp = (a: number, b: number) => a + (b - a) * k;
 	return {
-		mx: lerp(mouth[i][0], mouth[j][0]),
-		my: lerp(mouth[i][1], mouth[j][1]),
+		// The rim as it shows in the picture (steamRim.ts), not the body-matched estimate.
+		mx: lerp(rim[i][0], rim[j][0]),
+		my: lerp(rim[i][1], rim[j][1]),
 		off: HC.map((_, n) => lerp(o[i][n], o[j][n])),
 		free: v.mouth === 'b',
 		round: (v.track === 'a' ? 10 : 6) + (v.mouth === 'b' ? 6 : 0)
