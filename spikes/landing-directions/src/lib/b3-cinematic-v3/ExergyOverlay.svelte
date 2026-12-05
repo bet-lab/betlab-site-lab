@@ -33,9 +33,9 @@
 	// Colour along the band (s = 0 at the mouth, 1 at the top), as gradient stops: hot and dense at
 	// the mouth, cooling through copper to the air's grey. Opacity falls with it.
 	const ramp = [
-		{ s: 0, c: [255, 196, 112], a: 1 },
-		{ s: 0.12, c: [255, 160, 74], a: 0.97 },
-		{ s: 0.3, c: [226, 128, 70], a: 0.86 },
+		{ s: 0, c: [255, 178, 84], a: 1 },
+		{ s: 0.12, c: [252, 142, 56], a: 0.97 },
+		{ s: 0.3, c: [222, 118, 62], a: 0.86 },
 		{ s: 0.5, c: [176, 120, 94], a: 0.66 },
 		{ s: 0.74, c: [146, 134, 126], a: 0.44 },
 		{ s: 1, c: [150, 152, 156], a: 0.2 }
@@ -53,10 +53,10 @@
 	// The inner core: the hottest strip, near white, brightest just out of the bore and gone by the
 	// first station (at the rim itself the band stays saturated, so its foot reads against the steam).
 	const coreStops = [
-		{ s: 0, c: 'rgb(255, 232, 196)', a: 0.3 },
-		{ s: 0.05, c: 'rgb(255, 244, 222)', a: 0.92 },
-		{ s: 0.12, c: 'rgb(255, 222, 168)', a: 0.62 },
-		{ s: 0.26, c: 'rgb(255, 196, 120)', a: 0 }
+		{ s: 0, c: 'rgb(255, 226, 180)', a: 0.25 },
+		{ s: 0.05, c: 'rgb(255, 238, 206)', a: 0.8 },
+		{ s: 0.12, c: 'rgb(255, 214, 150)', a: 0.5 },
+		{ s: 0.24, c: 'rgb(255, 190, 110)', a: 0 }
 	];
 
 	/** Track state at footage time t: rim (x, y) and the centreline offsets, linearly between frames. */
@@ -119,9 +119,9 @@
 	// Only the lower third carries a core: sampling it alone keeps the blurred area small.
 	const coreN = Math.round(S * 0.3);
 	const corePts = $derived(
-		P([...edge(-1, 0.42).slice(0, coreN + 1), ...edge(1, 0.42).slice(0, coreN + 1).reverse()])
+		P([...edge(-1, 0.34).slice(0, coreN + 1), ...edge(1, 0.34).slice(0, coreN + 1).reverse()])
 	);
-	const glowPts = $derived(P([...edge(-1, 1.6), ...edge(1, 1.6).reverse()]));
+	const glowPts = $derived(P([...edge(-1, 1.4), ...edge(1, 1.4).reverse()]));
 
 	// Branches: a stroke as wide as the share it carries, leaving the band's edge and bending out
 	// level to an end that stays put in the frame (it moves with the camera, not with the steam).
@@ -182,9 +182,9 @@
 			{/each}
 		</linearGradient>
 		<linearGradient id="b3v3-ex-glow" gradientUnits="userSpaceOnUse" x1="0" y1={state.my} x2="0" y2={state.my - TOP}>
-			<stop offset="0" stop-color="rgb(255, 150, 60)" stop-opacity="0.42" />
-			<stop offset="0.14" stop-color="rgb(255, 140, 60)" stop-opacity="0.2" />
-			<stop offset="0.36" stop-color="rgb(220, 130, 80)" stop-opacity="0" />
+			<stop offset="0" stop-color="rgb(255, 168, 80)" stop-opacity="0.36" />
+			<stop offset="0.12" stop-color="rgb(255, 150, 70)" stop-opacity="0.16" />
+			<stop offset="0.3" stop-color="rgb(230, 140, 90)" stop-opacity="0" />
 		</linearGradient>
 		<linearGradient id="b3v3-ex-edge" gradientUnits="userSpaceOnUse" x1="0" y1={state.my} x2="0" y2={state.my - TOP}>
 			<stop offset="0" stop-color="rgb(255, 236, 205)" stop-opacity="0.95" />
@@ -208,7 +208,7 @@
 			<rect x="0" y="0" width={w} height={state.my} fill="url(#b3v3-ex-tip)" />
 		</mask>
 		<filter id="b3v3-ex-blur" x="-50%" y="-10%" width="200%" height="120%">
-			<feGaussianBlur stdDeviation="5" />
+			<feGaussianBlur stdDeviation="4" />
 		</filter>
 		<filter id="b3v3-ex-soft" x="-50%" y="-10%" width="200%" height="120%">
 			<feGaussianBlur stdDeviation="3" />
