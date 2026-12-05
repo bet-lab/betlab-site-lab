@@ -16,12 +16,12 @@
 	};
 </script>
 
-<section class="work" id="projects" data-tone="dark" aria-labelledby="b3-software-label">
-	<div class="sw-head" id="software">
+<section class="work" id="projects" data-tone="dark" data-hg-host aria-labelledby="b3-software-label">
+	<div class="sw-head" id="software" data-hg>
 		<p class="label" id="b3-software-label"><i aria-hidden="true"></i>Software</p>
 		<p class="lede">Open-source tools from the lab, documented on GitHub Pages.</p>
 	</div>
-	<ul class="software" class:shown={shownS} {@attach revealOnce(() => (shownS = true))}>
+	<ul class="software" data-hg class:shown={shownS} {@attach revealOnce(() => (shownS = true))}>
 		{#each software as name, i (name)}
 			<li style:--d={i}>
 				<a href="https://bet-lab.github.io/{name}/" target="_blank" rel="noopener noreferrer">

@@ -22,6 +22,7 @@
 	import IndexFooter from '#lib/b3-cinematic-v8/IndexFooter.svelte';
 	import { clips } from '#lib/b3-cinematic-v8/media.js';
 	import { sample, seg } from '#lib/b3-cinematic-v8/motion.js';
+	import { headGuard, readHeadMode, type HeadMode } from '#lib/b3-cinematic-v8/headGuard.js';
 
 	/** The exergy readout takes the red of the coloured steam. */
 	// (An sRGB value, the same red as oklch(0.7 0.17 28): the readout mixes it in a custom property, and a
@@ -30,6 +31,18 @@
 
 	const topic = (id: string) => topics.find((t) => t.id === id)!;
 	const paperOf = (title: string) => papers.find((p) => p.title.startsWith(title))!;
+
+	/**
+	 * Words passing under the clear header: two treatments to compare, chosen in the address
+	 * (`?head=fade`, `?head=band`; read in the browser, the prerendered page is the plain one).
+	 */
+	let head = $state<HeadMode | null>(null);
+	$effect(() => {
+		head = readHeadMode();
+	});
+	const guard = $derived(
+		head ? headGuard(head, { marks: '.film .label, .film .loss, .film .tag, .join .card .label' }) : null
+	);
 
 	/** Header switches its wordmark to ink while it sits over a light section. */
 	let onLight = $state(false);
@@ -90,9 +103,9 @@
 	<link rel="preload" as="image" href="../b3-cinematic/media/city-start.webp" />
 </svelte:head>
 
-<div class="b-root" id="top" {@attach toneWatch}>
+<div class="b-root" id="top" {@attach toneWatch} {@attach guard}>
 	<a class="skip" href="#research">Skip to content</a>
-	<Header {onLight} />
+	<Header {onLight} band={head === 'band'} />
 
 	<main>
 		<Hero />
@@ -266,6 +279,26 @@
 		color: var(--b-ink);
 		font-family: var(--b-sans);
 		-webkit-font-smoothing: antialiased;
+	}
+	/* Words thin out over a band under the header (`?head=fade`); see headGuard.ts. */
+	:global(.b-root[data-head='fade'] [data-hg-on]) {
+		--hg-y0: calc(var(--hg-e) - var(--hg-t));
+		-webkit-mask-image: linear-gradient(
+			180deg,
+			rgb(0 0 0 / calc(1 - var(--hg-g))) var(--hg-y0),
+			rgb(0 0 0 / calc(1 - var(--hg-g) * 0.62)) calc(var(--hg-y0) + var(--hg-l) * 0.5),
+			#000 calc(var(--hg-y0) + var(--hg-l))
+		);
+		mask-image: linear-gradient(
+			180deg,
+			rgb(0 0 0 / calc(1 - var(--hg-g))) var(--hg-y0),
+			rgb(0 0 0 / calc(1 - var(--hg-g) * 0.62)) calc(var(--hg-y0) + var(--hg-l) * 0.5),
+			#000 calc(var(--hg-y0) + var(--hg-l))
+		);
+	}
+	:global(.b-root[data-head='fade'] [data-hg-a]:not([data-hg-glass])),
+	:global(.b-root[data-head='fade'] [data-hg-a][data-hg-glass] > *) {
+		filter: opacity(var(--hg-a));
 	}
 	.skip {
 		position: fixed;

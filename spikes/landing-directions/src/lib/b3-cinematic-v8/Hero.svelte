@@ -81,7 +81,7 @@
 	};
 </script>
 
-<section class="hero" style:--p={p} aria-labelledby="b3-hero-title" {@attach run}>
+<section class="hero" style:--p={p} aria-labelledby="b3-hero-title" data-hg-host="lead" {@attach run}>
 	<div class="card-stage">
 		<div class="film">
 			<Clip {clip} eager bind:video>
@@ -119,7 +119,7 @@
 		</div>
 	</div>
 
-	<div class="hero-ui">
+	<div class="hero-ui" data-hg>
 		<div class="hero-copy">
 			<h1 id="b3-hero-title">Reading the energy of buildings and cities</h1>
 			<a class="hero-button" href="#research">Discover our research</a>

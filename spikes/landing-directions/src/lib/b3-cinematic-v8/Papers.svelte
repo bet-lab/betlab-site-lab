@@ -16,12 +16,20 @@
 	const cols = topics.map((t) => ({ ...t, papers: papers.filter((p) => p.topic === t.id) }));
 </script>
 
-<section class="papers" id="publications" data-tone="light" aria-labelledby="b3-pub-label" class:shown {@attach revealOnce(() => (shown = true))}>
-	<header class="head">
+<section
+	class="papers"
+	id="publications"
+	data-tone="light"
+	data-hg-host
+	aria-labelledby="b3-pub-label"
+	class:shown
+	{@attach revealOnce(() => (shown = true))}
+>
+	<header class="head" data-hg>
 		<p class="label" id="b3-pub-label"><i aria-hidden="true"></i>Recent papers</p>
 		<p class="count">{papers.length} journal papers · {papers[papers.length - 1].year}–{papers[0].year}</p>
 	</header>
-	<div class="cols">
+	<div class="cols" data-hg>
 		{#each cols as c, i (c.id)}
 			<section class="col" style:--d={i} aria-label={c.en}>
 				<span class="still" style:background-image="url({stills[c.id]})"></span>

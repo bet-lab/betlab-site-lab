@@ -17,8 +17,16 @@
 	const topicOf = (id: string) => topics.find((t) => t.id === id)!;
 </script>
 
-<section class="intro" id="research" data-tone="light" aria-labelledby="b3-research-label" {@attach revealOnce(() => (shown = true))} class:shown>
-	<div class="statement-row">
+<section
+	class="intro"
+	id="research"
+	data-tone="light"
+	data-hg-host
+	aria-labelledby="b3-research-label"
+	{@attach revealOnce(() => (shown = true))}
+	class:shown
+>
+	<div class="statement-row" data-hg>
 		<div class="label-col">
 			<p class="label" id="b3-research-label"><i aria-hidden="true"></i>Research</p>
 			<p class="place">{lab.fullName}<br />{lab.school}<br />{lab.university}<br />{lab.city}</p>
@@ -30,7 +38,7 @@
 		</p>
 	</div>
 
-	<ol class="reel">
+	<ol class="reel" data-hg>
 		{#each reel as r, i (r.id)}
 			<li style:--d={3 + i}>
 				<a href={r.anchor}>

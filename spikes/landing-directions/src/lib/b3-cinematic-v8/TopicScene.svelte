@@ -137,6 +137,7 @@
 	{id}
 	aria-labelledby="{id}-title"
 	data-tone="dark"
+	data-hg-host="stage"
 	{@attach scrollState((v) => (s = v))}
 	style:--dock={dock}
 	style:--fx-desk={fx}
@@ -155,36 +156,40 @@
 		</div>
 
 		{#if panel}
-			<div class="panel {panelSide}">{@render panel(frame)}</div>
+			<div class="words" data-hg="stage">
+				<div class="panel {panelSide}">{@render panel(frame)}</div>
+			</div>
 		{/if}
 
-		<div class="caption" style:--cap={cap}>
-			<p class="eyebrow"><i aria-hidden="true"></i>Research {String(n).padStart(2, '0')} / 04</p>
-			<h2 id="{id}-title">{title}</h2>
-			<p class="line">{line}</p>
+		<div class="words" data-hg="stage">
+			<div class="caption" style:--cap={cap}>
+				<p class="eyebrow"><i aria-hidden="true"></i>Research {String(n).padStart(2, '0')} / 04</p>
+				<h2 id="{id}-title">{title}</h2>
+				<p class="line">{line}</p>
+			</div>
+
+			<div class="ruler" aria-hidden="true" style:--cap={cap}>
+				<span class="ticks">
+					{#each ticks as i (i)}
+						<i class:major={i % 10 === 0} class:on={i / 40 <= draw + 0.001}></i>
+					{/each}
+				</span>
+			</div>
 		</div>
 
 		{#if href}
-			<a class="paper" {href} target="_blank" rel="noopener noreferrer" style:--cap={cap}>
+			<a class="paper" {href} target="_blank" rel="noopener noreferrer" style:--cap={cap} data-hg>
 				<span class="eyebrow"><i aria-hidden="true"></i>Paper · {paper.venue} {paper.year}</span>
 				<span class="title">{paper.title}</span>
 				<span class="arrow" aria-hidden="true">↗</span>
 				<span class="sr-only">(opens the DOI page in a new tab)</span>
 			</a>
 		{:else}
-			<p class="paper" style:--cap={cap}>
+			<p class="paper" style:--cap={cap} data-hg>
 				<span class="eyebrow"><i aria-hidden="true"></i>Paper · {paper.venue} {paper.year}</span>
 				<span class="title">{paper.title}</span>
 			</p>
 		{/if}
-
-		<div class="ruler" aria-hidden="true" style:--cap={cap}>
-			<span class="ticks">
-				{#each ticks as i (i)}
-					<i class:major={i % 10 === 0} class:on={i / 40 <= draw + 0.001}></i>
-				{/each}
-			</span>
-		</div>
 	</div>
 </section>
 
@@ -240,6 +245,16 @@
 			linear-gradient(0deg, rgba(8, 11, 11, 0.7) 0%, rgba(8, 11, 11, 0.25) 26%, rgba(8, 11, 11, 0) 42%);
 	}
 
+	/* The scene's words sit on layers over the film, each one mask wide (see headGuard.ts). */
+	.words {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		pointer-events: none;
+	}
+	.words > * {
+		pointer-events: auto;
+	}
 	.panel {
 		position: absolute;
 		top: 112px;

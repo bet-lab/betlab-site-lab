@@ -13,7 +13,7 @@
 	const t = new Tween(0, { duration: 2200, easing: cubicOut });
 </script>
 
-<section class="join" id="join" data-tone="dark" aria-labelledby="b3-join-title">
+<section class="join" id="join" data-tone="dark" data-hg-host aria-labelledby="b3-join-title">
 	<div class="card" {@attach revealOnce(
 			() => t.set(1, matchMedia(reducedQuery).matches ? { duration: 0 } : undefined),
 			'0px 0px -30% 0px'
@@ -31,7 +31,7 @@
 			/>
 		</Clip>
 		<div class="shade" aria-hidden="true"></div>
-		<div class="copy">
+		<div class="copy" data-hg>
 			<p class="eyebrow"><i aria-hidden="true"></i>{join.en}</p>
 			<h2 id="b3-join-title">Measure it, model it, make it better</h2>
 			<p class="line">
@@ -40,7 +40,7 @@
 			</p>
 			<a class="button" href="#join">How to join</a>
 		</div>
-		<span class="credit"
+		<span class="credit" data-hg
 			><a href={clip.credit.page} target="_blank" rel="noopener noreferrer">Video: {clip.credit.author}</a>,
 			<a href="https://creativecommons.org/licenses/by/3.0/" rel="license noopener" target="_blank">{clip.credit.license}</a> ↗</span
 		>
