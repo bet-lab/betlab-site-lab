@@ -24,7 +24,9 @@
 	import { sample, seg } from '#lib/b3-cinematic-v8/motion.js';
 
 	/** The exergy readout takes the red of the coloured steam. */
-	const exAccent = 'oklch(0.7 0.17 28)';
+	// (An sRGB value, the same red as oklch(0.7 0.17 28): the readout mixes it in a custom property, and a
+	// colour function an older browser cannot read would leave its fill and legend with nothing.)
+	const exAccent = 'rgb(246, 110, 96)';
 
 	const topic = (id: string) => topics.find((t) => t.id === id)!;
 	const paperOf = (title: string) => papers.find((p) => p.title.startsWith(title))!;

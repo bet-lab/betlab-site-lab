@@ -10,8 +10,8 @@
 //
 // Colour: exergy falls with height above the stack's mouth and with mixing — the dense core of the
 // plume keeps it longest, thin steam at the edge has already mixed with air and cooled. The picture's
-// own lightness is kept (so the steam's grain stays) and only its hue and chroma move along an amber →
-// copper → grey ladder. Particles (optional) are born in the stack's bore and ride the measured motion
+// own lightness is scaled, not replaced (so the steam's grain stays), and the colour is one red whose
+// depth and chroma fall to the steam's grey. Particles (optional) are born in the stack's bore and ride the measured motion
 // of the steam (steamFlow.ts); they show only where there is steam under them.
 import { bodyShift, headShift, FADE_FROM, FADE_LEN } from './steamLayers.js';
 import { rim } from './steamRim.js';
