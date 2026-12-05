@@ -218,25 +218,28 @@
 		</filter>
 	</defs>
 
-	<g clip-path="url(#b3v4-ex-rim)">
-		{#if g.glow.length}
-			<polygon class="glow" points={glowPts} filter="url(#b3v4-ex-blur)" />
-		{/if}
-		<g mask="url(#b3v4-ex-mask)">
-			<path class="band" {d} />
-			{#if v.edge}
-				<path class="edge" d={edgeD} />
+	<!-- Nothing is drawn before the flow has left the mouth: the starting section alone would show above the rim. -->
+	{#if dGrow > 0}
+		<g clip-path="url(#b3v4-ex-rim)">
+			{#if g.glow.length}
+				<polygon class="glow" points={glowPts} filter="url(#b3v4-ex-blur)" />
+			{/if}
+			<g mask="url(#b3v4-ex-mask)">
+				<path class="band" {d} />
+				{#if v.edge}
+					<path class="edge" d={edgeD} />
+				{/if}
+			</g>
+			{#if g.core.length}
+				<polygon class="core" points={corePts} filter="url(#b3v4-ex-soft)" />
 			{/if}
 		</g>
-		{#if g.core.length}
-			<polygon class="core" points={corePts} filter="url(#b3v4-ex-soft)" />
-		{/if}
-	</g>
+	{/if}
 </svg>
 
 <p class="sr-only">
 	Exergy along the plume: 100 % at the outlet; mixing with air takes 34 %, dilution 22 % and cooling
-	to ambient 18 %; 10 % is left at the top.
+	to ambient 18 %; the remaining 26 % thins to 10 % at the top.
 </p>
 
 <span class="pct big" aria-hidden="true" style:transform="{place(outlet[0], outlet[1])} translate(-100%, -50%)" style:opacity={clamp01(dGrow * 6)}

@@ -105,8 +105,11 @@
 		const sync = () => {
 			cancelAnimationFrame(raf);
 			raf = 0;
-			if (rq.matches) t = hold;
-			else if (inView) raf = requestAnimationFrame(loop);
+			if (rq.matches) {
+				// The film is taken away under reduced motion: let go of its frame callback now.
+				follow(undefined);
+				t = hold;
+			} else if (inView) raf = requestAnimationFrame(loop);
 		};
 		const io = new IntersectionObserver(([e]) => {
 			inView = e.isIntersecting;
