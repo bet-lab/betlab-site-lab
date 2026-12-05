@@ -293,9 +293,14 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 
 	const sampleAt = (h: number, before = false): Sample => {
 		const [x, dx] = lineAt(h);
-		const len = Math.hypot(1, dx);
+		// Where the band follows the plume from the rim it leaves the mouth at a slant. Its sections are
+		// then level at the rim (the foot spans the bore, not more) and turn square to the flow over the
+		// first 48 px; a section square to a slanted flow would reach past the stack's walls.
+		const u = Math.min(1, Math.max(0, h / 48));
+		const dn = free ? dx * u * u * (3 - 2 * u) : dx;
+		const len = Math.hypot(1, dn);
 		const [lo, hi] = edgesAt(before ? h - 1e-6 : h, top, st);
-		return { h, p: [mx + x, my - h], n: [1 / len, dx / len], phi: Math.atan2(1, dx), lo, hi };
+		return { h, p: [mx + x, my - h], n: [1 / len, dn / len], phi: Math.atan2(1, dx), lo, hi };
 	};
 
 	// Bundle samples every 4 px from just under the rim (hidden by the stack's wall) to the top.
