@@ -5,14 +5,7 @@
 	import { tick } from 'svelte';
 	import { nav, join } from '#lib/content.js';
 
-	let {
-		onLight = false,
-		band = false
-	}: {
-		onLight?: boolean;
-		/** A shade behind the header that grows while words pass beneath it (`--hg-band`, 0..1). */
-		band?: boolean;
-	} = $props();
+	let { onLight = false }: { onLight?: boolean } = $props();
 
 	let open = $state(false);
 	let menuButton: HTMLButtonElement | undefined = $state();
@@ -40,10 +33,6 @@
 </script>
 
 <svelte:window onkeydown={onKeydown} />
-
-{#if band}
-	<div class="ground" aria-hidden="true"><i class="dark"></i><i class="light"></i></div>
-{/if}
 
 <header class="bar" class:on-light={onLight}>
 	<a class="wordmark" href="#top" aria-label="betlab — home">
@@ -122,72 +111,6 @@
 	}
 	.bar > :global(*) {
 		pointer-events: auto;
-	}
-
-	/*
-	 * Ground behind the header: a shade that is whole across the header's rows and runs out to nothing
-	 * over 68 px below them (an eased fall, no edge). Its tone is the section's under each row — dark over footage, white over the
-	 * light sections — split where a section's edge crosses it (`--hg-la`..`--hg-lb`: the light span).
-	 * No blur: it is not drawn by every engine, and the words must be gone either way.
-	 */
-	.ground {
-		--foot: var(--hg-foot, 80px);
-		position: fixed;
-		inset: 0 0 auto 0;
-		z-index: 37;
-		height: calc(var(--foot) + 72px);
-		pointer-events: none;
-		opacity: var(--hg-band, 0);
-	}
-	.ground i {
-		position: absolute;
-		inset: 0;
-		--cut: linear-gradient(
-			180deg,
-			#000 var(--hg-la, 0px),
-			transparent var(--hg-la, 0px),
-			transparent var(--hg-lb, 0px),
-			#000 var(--hg-lb, 0px)
-		);
-		-webkit-mask-image: var(--cut);
-		mask-image: var(--cut);
-	}
-	.ground .dark {
-		background: linear-gradient(
-			180deg,
-			rgba(8, 11, 11, 0.97) 0px,
-			rgba(8, 11, 11, 0.96) calc(var(--foot) + 4px),
-			rgba(8, 11, 11, 0.922) calc(var(--foot) + 12px),
-			rgba(8, 11, 11, 0.81) calc(var(--foot) + 21px),
-			rgba(8, 11, 11, 0.649) calc(var(--foot) + 30px),
-			rgba(8, 11, 11, 0.48) calc(var(--foot) + 38px),
-			rgba(8, 11, 11, 0.311) calc(var(--foot) + 46px),
-			rgba(8, 11, 11, 0.15) calc(var(--foot) + 55px),
-			rgba(8, 11, 11, 0.038) calc(var(--foot) + 64px),
-			rgba(8, 11, 11, 0) calc(var(--foot) + 72px)
-		);
-	}
-	.ground .light {
-		--cut: linear-gradient(
-			180deg,
-			transparent var(--hg-la, 0px),
-			#000 var(--hg-la, 0px),
-			#000 var(--hg-lb, 0px),
-			transparent var(--hg-lb, 0px)
-		);
-		background: linear-gradient(
-			180deg,
-			rgba(255, 255, 255, 0.98) 0px,
-			rgba(255, 255, 255, 0.97) calc(var(--foot) + 4px),
-			rgba(255, 255, 255, 0.931) calc(var(--foot) + 12px),
-			rgba(255, 255, 255, 0.818) calc(var(--foot) + 21px),
-			rgba(255, 255, 255, 0.656) calc(var(--foot) + 30px),
-			rgba(255, 255, 255, 0.485) calc(var(--foot) + 38px),
-			rgba(255, 255, 255, 0.314) calc(var(--foot) + 46px),
-			rgba(255, 255, 255, 0.152) calc(var(--foot) + 55px),
-			rgba(255, 255, 255, 0.039) calc(var(--foot) + 64px),
-			rgba(255, 255, 255, 0) calc(var(--foot) + 72px)
-		);
 	}
 
 	/* Wordmark: plain lowercase type, assembled letter by letter after the white veil lifts. */

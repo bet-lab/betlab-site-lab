@@ -17,7 +17,7 @@
 	import { clips } from '#lib/b3-cinematic-v9/media.js';
 	import { sample, seg, type Frame } from '#lib/b3-cinematic-v9/motion.js';
 	import { rim } from '#lib/b3-cinematic-v9/steamRim.js';
-	import { headGuard, readHeadMode, type HeadMode } from '#lib/b3-cinematic-v9/headGuard.js';
+	import { headGuard } from '#lib/b3-cinematic-v9/headGuard.js';
 
 	/**
 	 * The word at the stack's mouth has to stay clear of the scene's line: where its right edge and
@@ -57,14 +57,10 @@
 	});
 
 	/**
-	 * Words passing under the clear header: two treatments to compare, chosen in the address
-	 * (`?head=fade`, `?head=band`; read in the browser, the prerendered page is the plain one).
+	 * Words passing under the clear header thin out just beneath it and are gone before they reach
+	 * its type (headGuard.ts). Attached in the browser; the prerendered page is drawn without it.
 	 */
-	let head = $state<HeadMode | null>(null);
-	$effect(() => {
-		head = readHeadMode();
-	});
-	const guard = $derived(head ? headGuard(head, { marks: '.film .label, .film .loss' }) : null);
+	const guard = headGuard({ marks: '.film .label, .film .loss' });
 
 	/** Header switches its wordmark to ink while it sits over a light section. */
 	let onLight = $state(false);
@@ -134,7 +130,7 @@
 
 <div class="b-root" id="top" {@attach toneWatch} {@attach guard}>
 	<a class="skip" href="#doors">Skip to content</a>
-	<Header {onLight} band={head === 'band'} />
+	<Header {onLight} />
 
 	<main>
 		<Hero />
@@ -199,8 +195,8 @@
 		font-family: var(--b-sans);
 		-webkit-font-smoothing: antialiased;
 	}
-	/* Words thin out over a band under the header (`?head=fade`); see headGuard.ts. */
-	:global(.b-root[data-head='fade'] [data-hg-on]) {
+	/* Words thin out over a band under the header; see headGuard.ts. */
+	:global(.b-root [data-hg-on]) {
 		--hg-y0: calc(var(--hg-e) - var(--hg-t));
 		-webkit-mask-image: linear-gradient(
 			180deg,
@@ -216,12 +212,12 @@
 		);
 	}
 	/* The block that holds a link with keyboard focus inside the band is left whole (headGuard marks it). */
-	:global(.b-root[data-head='fade'] [data-hg-on][data-hg-keep]) {
+	:global(.b-root [data-hg-on][data-hg-keep]) {
 		-webkit-mask-image: none;
 		mask-image: none;
 	}
-	:global(.b-root[data-head='fade'] [data-hg-a]:not([data-hg-glass])),
-	:global(.b-root[data-head='fade'] [data-hg-a][data-hg-glass] > *) {
+	:global(.b-root [data-hg-a]:not([data-hg-glass])),
+	:global(.b-root [data-hg-a][data-hg-glass] > *) {
 		filter: opacity(var(--hg-a));
 	}
 	/* The readout's two figures as words (no box), where the panel has no room. */
