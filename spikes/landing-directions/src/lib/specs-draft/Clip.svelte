@@ -75,8 +75,10 @@
 				{#if label}<span class="tag">{label}</span>{/if}
 			</span>
 		{/if}
-	{:else if !rec || failed}
-		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">기록 없음</span>
+	{:else if !rec}
+		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">녹화 전</span>
+	{:else if failed}
+		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">녹화 파일이 이 컴퓨터에 없음</span>
 	{/if}
 </div>
 

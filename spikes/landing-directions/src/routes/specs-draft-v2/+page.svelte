@@ -366,8 +366,13 @@
 							>
 								{#if cover && mounted && !coverFailed.includes(s.study)}
 									<img src="..{cover.poster}" alt="" class="h-9 w-14 shrink-0 object-cover" onerror={() => (coverFailed = [...coverFailed, s.study])} />
-								{:else if elementById.has(`${s.study}:1`)}
-									<img src="../board/media/{s.study}-1.webp" alt="" class="h-9 w-14 shrink-0 object-cover" />
+								{:else if elementById.has(`${s.study}:1`) && !coverFailed.includes(`${s.study}#board`)}
+									<img
+										src="../board/media/{s.study}-1.webp"
+										alt=""
+										class="h-9 w-14 shrink-0 object-cover"
+										onerror={() => (coverFailed = [...coverFailed, `${s.study}#board`])}
+									/>
 								{:else}
 									<span class="h-9 w-14 shrink-0 bg-muted"></span>
 								{/if}
