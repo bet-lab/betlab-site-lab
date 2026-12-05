@@ -157,11 +157,13 @@
 			<div class="shade {shade}" aria-hidden="true"></div>
 		</div>
 
-		<div class="words" data-hg="stage">
-			{#if panel}
+		{#if panel}
+			<div class="words" data-hg="stage">
 				<div class="panel {panelSide}" class:compact={panelCompact}>{@render panel(frame)}</div>
-			{/if}
+			</div>
+		{/if}
 
+		<div class="words" data-hg="stage">
 			<div class="caption" style:--cap={cap}>
 				<p class="eyebrow"><i aria-hidden="true"></i>{kicker}</p>
 				<h2 id="{id}-title">{line}</h2>
@@ -234,7 +236,7 @@
 			linear-gradient(0deg, rgba(8, 11, 11, 0.66) 0%, rgba(8, 11, 11, 0.22) 26%, rgba(8, 11, 11, 0) 42%);
 	}
 
-	/* The scene's words share one layer over the film (one mask can thin them all as the scene leaves). */
+	/* The scene's words sit on layers over the film, each one mask wide (see headGuard.ts). */
 	.words {
 		position: absolute;
 		inset: 0;

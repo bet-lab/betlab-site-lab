@@ -215,7 +215,8 @@
 			#000 calc(var(--hg-y0) + var(--hg-l))
 		);
 	}
-	:global(.b-root[data-head='fade'] [data-hg-a]) {
+	:global(.b-root[data-head='fade'] [data-hg-a]:not([data-hg-glass])),
+	:global(.b-root[data-head='fade'] [data-hg-a][data-hg-glass] > *) {
 		filter: opacity(var(--hg-a));
 	}
 	/* The readout's two figures as words (no box), where the panel has no room. */
