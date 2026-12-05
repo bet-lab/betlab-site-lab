@@ -382,6 +382,8 @@
 		position: absolute;
 		left: 0;
 		top: 0;
+		/* Above the dark that closes the foot of a raised film (Clip's .foot), which fades up into the picture. */
+		z-index: 1;
 		color: #fff;
 		font: 400 10.5px/1.2 var(--b-mono);
 		letter-spacing: 0.05em;
