@@ -23,8 +23,13 @@ export interface Draw {
 }
 
 export interface Renderer {
-	/** Load an image into a slot. Resolves when it can be drawn; rejects if the image fails. */
-	load(slot: Slot, url: string): Promise<void>;
+	/**
+	 * Load an image into a slot. Resolves when it can be drawn; rejects if the image fails.
+	 * `current`, when given, is asked just before the picture goes into the slot: a picture that
+	 * arrives after its set was replaced (the window turned while it was loading) is dropped, so
+	 * it cannot land on top of the newer set's picture in the same slot.
+	 */
+	load(slot: Slot, url: string, current?: () => boolean): Promise<void>;
 	has(slot: Slot): boolean;
 	resize(cssW: number, cssH: number, dpr: number): void;
 	draw(d: Draw): void;
@@ -113,12 +118,12 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
 	canvas.addEventListener('webglcontextlost', lost);
 
 	return {
-		load(slot, url) {
+		load(slot, url, current) {
 			return new Promise<void>((resolve, reject) => {
 				const img = new Image();
 				img.decoding = 'async';
 				img.onload = () => {
-					if (dead) return resolve();
+					if (dead || (current && !current())) return resolve();
 					gl.activeTexture(gl.TEXTURE0 + SLOTS.indexOf(slot));
 					gl.bindTexture(gl.TEXTURE_2D, tex[slot]);
 					gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);

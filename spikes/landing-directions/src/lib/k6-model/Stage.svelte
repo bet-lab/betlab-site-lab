@@ -113,16 +113,18 @@
 			glReady = false;
 			canvas.classList.remove('on');
 			const mine = ++epoch;
+			// pictures of a set that is no longer the current one are not put into the slots
+			const current = () => mine === epoch;
 			const f = files(id, half);
 			const g = gl;
-			Promise.all([g.load('base', f.base), g.load('depth', f.depth), g.load('heat', f.heat)])
+			Promise.all([g.load('base', f.base, current), g.load('depth', f.depth, current), g.load('heat', f.heat, current)])
 				.then(() => {
 					if (mine !== epoch) return;
 					glReady = true;
 					canvas.classList.add('on');
 					// the other two readings follow; a wipe waits for its picture
-					g.load('frame', f.frame).catch(() => {});
-					g.load('points', f.points).catch(() => {});
+					g.load('frame', f.frame, current).catch(() => {});
+					g.load('points', f.points, current).catch(() => {});
 				})
 				.catch(() => {
 					if (mine === epoch) goFlat();
