@@ -295,12 +295,19 @@
 	 * A word at clip point (x, y), set to the left of it (side −1) or the right (side 1), centred on
 	 * its height. Where the crop would push it past the box's side (narrow phones, the plume leaning
 	 * out), it is held 16 px inside: the frame's left edge in the box is (100cqw − fw) · fx.
+	 * A window much wider than the film crops its top: a word that would leave by the top is held
+	 * under the header instead, each on its own row (`row` counts the words from the top), so the
+	 * upper ones stack there in their order rather than being cut off or landing on one another.
 	 */
-	const place = (x: number, y: number, side: 1 | -1) => {
+	const HEAD_ROOM = 100;
+	const place = (x: number, y: number, side: 1 | -1, row: number) => {
 		const fx = (x / w).toFixed(5);
+		const fy = (y / h).toFixed(5);
 		const at = `calc((100cqw - var(--fw)) * var(--fx, 0.5) + var(--fw) * ${fx})`;
 		const hold = side < 0 ? `max(0px, calc(16px + 100% - ${at}))` : `min(0px, calc(100cqw - 16px - 100% - ${at}))`;
-		return `translate(calc(var(--fw) * ${fx}), calc(var(--fh) * ${(y / h).toFixed(5)})) translate(${side < 0 ? '-100%' : '0'}, -50%) translateX(${hold})`;
+		const atY = `calc((100cqh - var(--fh)) * var(--fy, 0.5) + var(--fh) * ${fy})`;
+		const holdY = `max(0px, calc(${HEAD_ROOM + row * (nums ? 48 : 34)}px + 50% - ${atY}))`;
+		return `translate(calc(var(--fw) * ${fx}), calc(var(--fh) * ${fy})) translate(${side < 0 ? '-100%' : '0'}, -50%) translate(${hold}, ${holdY})`;
 	};
 	const spots = $derived(
 		SPOTS.map((sp, i) => {
@@ -310,7 +317,10 @@
 			const hh = [sp.hh, sp.hPhone, sp.hhBare, sp.hPhoneBare][v];
 			const shown = front === Infinity ? 1 : clamp01((front - hh * 1.15 - 40) / 80);
 			return { ...sp, side, p, shown };
-		}).filter((sp) => nums || !sp.withNums)
+		})
+			.filter((sp) => nums || !sp.withNums)
+			// Listed from the mouth upwards: the last is the top row.
+			.map((sp, i, all) => ({ ...sp, row: all.length - 1 - i }))
 	);
 	const outlet = $derived<[number, number]>([rim[kNow][0] - 34, rim[kNow][1] - 8]);
 	const lines = (name: string) => (name === 'Mixing with air' ? ['Mixing', 'with air'] : name === 'Cooling to ambient' ? ['Cooling to', 'ambient'] : [name]);
@@ -330,7 +340,7 @@
 	class="loss left"
 	aria-hidden="true"
 	style:color={INK_OUTLET}
-	style:transform={place(outlet[0], outlet[1], -1)}
+	style:transform={place(outlet[0], outlet[1], -1, spots.length)}
 	style:opacity={clamp01(dGrow * 6)}
 >
 	<span>Outlet</span>{#if nums}<b>60 kJ/kg</b>{/if}
@@ -341,7 +351,7 @@
 		class:left={s.side < 0}
 		aria-hidden="true"
 		style:color={s.ink}
-		style:transform={place(s.p[0], s.p[1], s.side)}
+		style:transform={place(s.p[0], s.p[1], s.side, s.row)}
 		style:opacity={s.shown}
 	>
 		<span>
