@@ -18,10 +18,14 @@
 
 	// Display option from the page address, read on the client (the prerendered page is the default).
 	let mode = $state<MapMode>('both');
+	/** Whether the words carry their figures. */
+	let nums = $state(true);
 	let phone = $state(false);
 	$effect(() => {
-		const m = new URLSearchParams(location.search).get('map');
+		const q = new URLSearchParams(location.search);
+		const m = q.get('map');
 		if (m === 'field' || m === 'points' || m === 'both') mode = m;
+		nums = q.get('nums') !== '0';
 		const mq = matchMedia('(max-width: 700px)');
 		const on = () => (phone = mq.matches);
 		on();
@@ -57,10 +61,17 @@
 		let lastK = -1;
 		let loops = 0;
 		let lastSrc: unknown = null;
+		let lastStill = '';
 		let shown = false;
 		let settle = 0;
+		// A paused film moved to another frame: upload again for a few frames, whichever comes first —
+		// the frame callback or the new picture.
+		const onSeeked = () => (settle = 8);
 
+		/** Frame of a frame's own time stamp (the frame callback's mediaTime). */
 		const kOf = (t: number) => ((Math.floor(t * 30 + 0.5) % LOOP) + LOOP) % LOOP;
+		/** Frame on screen at a clock time: a frame shows from its time stamp until the next one's, and the last one until the loop turns. */
+		const kAt = (t: number) => Math.min(LOOP - 1, Math.max(0, Math.floor(t * 30 + 1e-3)));
 
 		const plate = new Image();
 		const reach = new Image();
@@ -122,9 +133,13 @@
 		const follow = (v: HTMLVideoElement | null) => {
 			if (v === vfcOn) return;
 			if (vfcOn && vfc) vfcOn.cancelVideoFrameCallback(vfc);
+			vfcOn?.removeEventListener('seeked', onSeeked);
 			vfcOn = v;
 			vfc = 0;
-			if (v && 'requestVideoFrameCallback' in v) vfc = v.requestVideoFrameCallback(onFrame);
+			if (v && 'requestVideoFrameCallback' in v) {
+				vfc = v.requestVideoFrameCallback(onFrame);
+				v.addEventListener('seeked', onSeeked);
+			}
 		};
 
 		const loop = () => {
@@ -137,7 +152,7 @@
 				// moved to another frame without a callback.
 				// After a paused film is moved, some engines hand the texture the old frame for a moment:
 				// upload it again for a few frames so the picture and its colour settle on the new one.
-				const k = kOf(v.currentTime);
+				const k = kAt(v.currentTime);
 				if (v.paused && !v.seeking && (k !== lastK || settle > 0)) {
 					settle = k !== lastK ? 8 : settle - 1;
 					draw(v, k, true);
@@ -146,15 +161,18 @@
 				return;
 			}
 			if (v) {
-				draw(v, kOf(v.currentTime), true);
+				draw(v, kAt(v.currentTime), true);
 				lastSrc = v;
 				return;
 			}
 			const img = still();
 			if (!img) return;
-			if (live.dirty || lastSrc !== img) {
-				draw(img, rq.matches ? kOf(1.5) : 0, lastSrc !== img);
+			// The same <img> is given another picture when the motion setting changes: go by what it shows.
+			const fresh = lastSrc !== img || lastStill !== img.currentSrc;
+			if (live.dirty || fresh) {
+				draw(img, rq.matches ? kOf(1.5) : 0, fresh);
 				lastSrc = img;
+				lastStill = img.currentSrc;
 			}
 		};
 		const start = () => {
@@ -257,12 +275,17 @@
 {/key}
 
 <p class="sr-only">
-	Exergy along the plume: 100 % at the outlet; mixing with air takes 34 %, dilution 22 % and cooling
-	to ambient 18 %; the remaining 26 % thins to 10 % at the top, where the plume is lost in the air.
+	{#if nums}
+		Exergy along the plume: 100 % at the outlet; mixing with air takes 34 %, dilution 22 % and cooling
+		to ambient 18 %; the remaining 26 % thins to 10 % at the top, where the plume is lost in the air.
+	{:else}
+		Exergy along the plume: highest at the outlet; it is spent as the steam mixes with air, is diluted
+		and cools to ambient, and little is left at the top, where the plume is lost in the air.
+	{/if}
 </p>
 
 <span class="pct" aria-hidden="true" style:transform="{place(outlet[0], outlet[1])} translate(-100%, -50%)" style:opacity={clamp01(dGrow * 6)}
-	>Outlet · 100 %</span
+	>Outlet{#if nums}{' · 100 %'}{/if}</span
 >
 {#each spots as s (s.label)}
 	<span
@@ -274,7 +297,7 @@
 	>
 		<span>
 			{#each lines(s.label) as ln, i (i)}<span class="ln" class:sp={i > 0}>{ln}</span>{/each}
-		</span><b>{s.pct}</b>
+		</span>{#if nums}<b>{s.pct}</b>{/if}
 	</span>
 {/each}
 
