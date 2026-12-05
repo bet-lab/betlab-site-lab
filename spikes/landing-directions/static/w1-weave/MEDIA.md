@@ -1,6 +1,6 @@
 # W1 `w1-weave` — 매체 출처
 
-매체 파일(`media/`)은 커밋하지 않는다(`static/*/media/`는 git 무시). 원본과 작업 파일은 레포 밖 `~/scratch/betlab-site-design-2026-12-04/w1-weave-work/`.
+매체 파일(`media/`)은 커밋하지 않는다(`static/*/media/`는 git 무시). 원본과 작업 파일은 레포 밖 작업 폴더에 있다.
 화면에는 사진마다 `Temporary stock` 표시를 단다. 실과 직물은 코드로 그린다(매체 없음).
 
 | 파일 | 종류 | 출처 | 저자 | 허가 | 가공 | 받은 날 |

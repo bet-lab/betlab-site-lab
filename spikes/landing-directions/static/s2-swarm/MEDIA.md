@@ -26,4 +26,4 @@
 | Nairobi skyline at golden hour — L. Ayiga | CC BY-SA 4.0 | 미리보기만 봄. 대비가 낮아 점묘에서 건물이 흐려짐 |
 | CCLEX Bridge drone dusk (Cebu) | CC BY-SA 4.0 | 미리보기만 봄. 다리 조명이 주인공, 도시는 작음 |
 
-비교 캡처: `~/scratch/betlab-site-design-2026-12-03/s2-work/cmp.jpg`(위 코펜하겐, 아래 SF, 여는 장면 → 풀림 → 첫 주제).
+비교 캡처: 레포 밖 작업 폴더에 있다(위 코펜하겐, 아래 SF, 여는 장면 → 풀림 → 첫 주제).

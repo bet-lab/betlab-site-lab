@@ -87,10 +87,8 @@ Tokens: canvas #ffffff · ink #2b2826 · muted #5f5955 · chalk #f0eee8 · night
 ## 사용자가 볼 곳
 
 - 개발 서버: `pnpm dev --host 127.0.0.1 --port 18392 --strictPort` → http://127.0.0.1:18392/b-cinematic/
-- 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/b-cinematic/` (1440·390 × 기본·스크롤 0.6·reduced)
-- 숏별 HUD 확인 캡처: `~/scratch/betlab-site-design-2026-12-03/b-work/shots/`, 진입 시간열: `b-work/interact/intro-sheet.png`,
-  휴대폰 메뉴 열림: `b-work/interact/menu-open-390.png`
-- 매체 후보 검토: `b-work/photo-sheet.png`(정지 사진), `b-work/dl/berkeley/sheet.jpg`(원본 영상 3 s 간격)
+- 캡처 (1440·390 × 기본·스크롤 0.6·reduced): 레포 밖 작업 폴더에 있다.
+- 숏별 HUD 확인 캡처, 진입 시간열, 휴대폰 메뉴 열림 캡처, 매체 후보 검토 시트(정지 사진, 원본 영상 3 s 간격): 레포 밖 작업 폴더에 있다.
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
 

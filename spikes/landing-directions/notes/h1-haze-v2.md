@@ -2,7 +2,7 @@
 
 H1(`/h1-haze/`)을 그대로 두고 따로 지은 수정판이다. 페이지 `/h1-haze-v2/`, 코드 `src/routes/h1-haze-v2/`, `src/lib/h1-haze-v2/`(H1에서 복사, H1 lib을 import하지 않음),
 새 매체 `static/h1-haze-v2/media/`(git 무시, 출처 `static/h1-haze-v2/MEDIA.md`). H1의 가로 판·깊이 지도는 H1 자리(`../h1-haze/media/`)에서 읽는다.
-작업 파일·측정 스크립트·캡처는 `~/scratch/betlab-site-design-2026-12-04/v2/h1-haze-v2/`(`work/`, `captures/`, `pairs/`).
+작업 파일·측정 스크립트·캡처는 레포 밖 작업 폴더에 있다(`work/`, `captures/`, `pairs/`).
 
 컨셉·구성·가장 강한 순간은 H1과 같다: 하나로 이어진 안개 속을 카메라가 같은 높이로 지나가고, 호박빛 선 하나가 설비·창·가로등·배관에 걸린다.
 고친 것은 브리프 v8의 H1 절 두 문제(장면 사이에 안개만 남는 순간, 휴대폰 판의 해상도)와 함께 풀 것(휴대폰 문 장면, 짙은 안개의 밋밋함), 그리고 통과 조건 4에서 드러난 가로 휴대폰 배치다.
@@ -89,7 +89,7 @@ H1과 같다(사진 넷은 생성 이미지, 빛줄·마디는 그림, 문장은
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18402 --strictPort` → `http://127.0.0.1:18402/h1-haze-v2/`(원본은 같은 서버의 `/h1-haze/`). `?haze-debug`를 붙이면 `window.__haze`에 장면·전환 값이 실린다.
-- 원본 | 수정판: `~/scratch/betlab-site-design-2026-12-04/v2/h1-haze-v2/pairs/`, 바뀐 자리 목록 `changes.json`, 보고 `report.md`.
+- 원본 | 수정판 그림, 바뀐 자리 목록, 보고서: 레포 밖 작업 폴더에 있다.
 
 ## 조정자가 고친 것 (2026-12-04, 모은 뒤)
 

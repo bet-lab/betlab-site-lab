@@ -48,8 +48,7 @@ reduced motion: 고정 없음, 대표 프레임 위에 주석이 다 그려진 �
 
 ## Chromium · WebKit 대조
 
-`engine-probe.mjs`(포트만 18393으로 바꾼 사본)로 0·1.55·3.15·4.3화면을 두 엔진에서 찍어 나란히 봤다
-(`captures-exact/b3-cinematic-v2/engines/pair-s*.png`). 주석 선·판·호·띠·글자 자리·카드 모서리가 같다. Playwright WebKit에서도 webm이
+`engine-probe.mjs`(포트만 18393으로 바꾼 사본)로 0·1.55·3.15·4.3화면을 두 엔진에서 찍어 나란히 봤다. 주석 선·판·호·띠·글자 자리·카드 모서리가 같다. Playwright WebKit에서도 webm이
 재생됐다(`currentTime`이 흐름, readyState 4) — 영상 프레임 시점만 다르다. 두 엔진 모두 콘솔 오류 없음.
 
 ## 가짜(설명용)인 것
@@ -80,7 +79,7 @@ reduced motion: 고정 없음, 대표 프레임 위에 주석이 다 그려진 �
 ## 사용자가 볼 곳
 
 - http://127.0.0.1:18393/b3-cinematic-v2/ (`pnpm dev --host 127.0.0.1 --port 18393 --strictPort`)
-- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures-exact/b3-cinematic-v2/`(두 크기, `reduced/`, `engines/`, `b3-cinematic-v2.webm`)
+- 캡처·녹화: 레포 밖 작업 폴더에 있다(두 크기, `reduced/`, `engines/`, `b3-cinematic-v2.webm`)
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
 

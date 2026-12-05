@@ -119,7 +119,7 @@ Tokens (그대로): canvas #05080b · band #0d1114 · rule rgba(255,255,255,.10)
 
 - 개발 서버: `pnpm dev --host 127.0.0.1 --port 18391 --strictPort` → `http://127.0.0.1:18391/a-instrument/`
   (`?nogl` = WebGL 없는 정지 그림)
-- 캡처(레포 밖): `~/scratch/betlab-site-design-2026-12-03/captures/a-instrument/`
+- 캡처: 레포 밖 작업 폴더에 있다.
   - `a-instrument-1440x900.png`, `-s0.6.png`, `-reduced.png`, `a-instrument-390x844.png`, `-s0.6.png`, `-reduced.png`
   - `work/intro-*.png`(진입 0.25·0.7·1.2·1.8·3.2초), `work/nogl-1440.png`, `work/nogl-390.png`,
     `work/menu-open-390.png`, `work/focus-nav.png`, `work/focus-cta.png`, 검사 스크립트 `work/verify.mjs`

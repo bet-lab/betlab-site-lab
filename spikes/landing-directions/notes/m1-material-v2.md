@@ -160,7 +160,7 @@
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18401 --strictPort` → `/m1-material-v2/`(원본 `/m1-material/`와 함께 뜬다)
-- 캡처·비교: `~/scratch/betlab-site-design-2026-12-04/v2/m1-material-v2/`(`pairs/`, `captures/`, `changes.json`, `report.md`)
+- 캡처·비교: 레포 밖 작업 폴더에 있다(`pairs/`, `captures/`, `changes.json`, `report.md`)
 
 ## 조정자가 고친 것 (2026-12-04, 모은 뒤)
 

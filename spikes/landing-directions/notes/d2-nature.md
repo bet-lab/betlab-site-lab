@@ -89,7 +89,7 @@ Tokens: cream #f5f1e8 · ink #141412 · rule #bdb9b0 · ochre #a8662b · glass r
 ## 볼 곳
 
 - 페이지: `pnpm dev --host 127.0.0.1 --port 18394 --strictPort` 후 http://127.0.0.1:18394/d2-nature/
-- 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/d2-nature/`
+- 캡처: 레포 밖 작업 폴더에 있다.
 - 코드: `src/routes/d2-nature/+page.svelte`, `src/lib/d2-nature/`(scene.ts, shaders.ts, framing.ts, CityStage.svelte, GlassNav.svelte)
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)

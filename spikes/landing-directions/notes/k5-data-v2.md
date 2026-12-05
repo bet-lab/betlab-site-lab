@@ -128,7 +128,7 @@ reduced motion / WebGL 없음: 고정·카메라 없이 각 단계가 '정지 �
 2. 엑서지 단계는 네트워크와 점 위치가 같고 색만 바뀐다 — K5 대본 ⑤가 둘을 한 모양에 묶은 것을 단계 둘로 나눴다(주제마다 화면 하나).
 3. 사진·영상 미사용 → `static/k5-data-v2/`, `MEDIA.md` 없음.
 4. 빌드: 이 워크트리에는 다른 시안의 git 무시 매체(`static/refs/`, `static/*/media/`)가 없어 prerender가 404로 실패한다. 빌드 때만 조정자
-   체크아웃의 매체를 심링크로 걸고 끝나면 지웠다(`k5-work/build.sh`). 다른 시안 파일은 바꾸지 않았다.
+   체크아웃의 매체를 심링크로 걸고 끝나면 지웠다(작업 폴더의 `build.sh`). 다른 시안 파일은 바꾸지 않았다.
 5. `svelte-autofixer`의 `bind:this` → attachment 제안은 남겨 두었다(issues는 0).
 
 ## 생성 이미지였다면
@@ -147,7 +147,7 @@ reduced motion / WebGL 없음: 고정·카메라 없이 각 단계가 '정지 �
 ## 사용자가 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18398 --strictPort` → http://127.0.0.1:18398/k5-data-v2/
-- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-03/captures/k5-data/`
+- 캡처·녹화: 레포 밖 작업 폴더에 있다.
 
 ## 2차 다듬기 — '과시'에서 '세련'으로 (사용자 판정: "k5 는 멋진데, 좀 더 세련되게 다듬어볼 필요가 있는듯. 폰트가 너무 플래시함.")
 

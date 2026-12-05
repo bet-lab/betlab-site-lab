@@ -1,7 +1,7 @@
 # H1 `h1-haze` — 안개 속의 세계 (구현 기록)
 
 7차 시안 다섯 가운데 하나. 페이지 `/h1-haze/`, 코드 `src/routes/h1-haze/`, `src/lib/h1-haze/`, 매체 `static/h1-haze/media/`(git 무시, 출처 `static/h1-haze/MEDIA.md`).
-작업 파일과 원본은 `~/scratch/betlab-site-design-2026-12-04/h1-haze-work/`, 캡처·녹화는 `~/scratch/betlab-site-design-2026-12-04/captures/h1-haze/`.
+작업 파일·원본·캡처·녹화는 레포 밖 작업 폴더에 있다.
 
 ## 한 가지 그림
 
@@ -101,7 +101,7 @@ reduced motion · WebGL 없음: 고정과 카메라 없이 다섯 구역이 차�
 
 ## Chromium · WebKit 대조
 
-`h1-haze-work/probe.mjs`(engine-probe의 사본, 주소만 이 시안으로)로 1440×900의 0·0.45·0.9·1.35·2.25·3.15·3.75·4.5화면과 390×844의
+작업 폴더의 `probe.mjs`(engine-probe의 사본, 주소만 이 시안으로)로 1440×900의 0·0.45·0.9·1.35·2.25·3.15·3.75·4.5화면과 390×844의
 0·1.3·2.2·3.1·4.5화면을 두 엔진에서 찍어 나란히 봤다(`captures/h1-haze/engines/pair-*.jpg`). 판의 구도, 안개, 빛줄의 자리·굵기·빛무리, 마디, 글의 자리가 같다.
 다른 점은 글줄 바꿈 하나(여는 문장 아래 설명 줄이 한 단어 차이로 끊김)와 프레임 시점에 따른 빛점 위치뿐. 두 엔진 모두 콘솔 오류 없음.
 스크롤 중 프레임 간격: Chromium(DPR 2) 중앙값 16.7ms · p95 16.7ms, WebKit(DPR 1) 중앙값 16.0ms · p95 19.0ms(헤드리스).
@@ -144,4 +144,4 @@ reduced motion · WebGL 없음: 고정과 카메라 없이 다섯 구역이 차�
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18392 --strictPort` → `http://127.0.0.1:18392/h1-haze/`
-- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-04/captures/h1-haze/`(두 크기 20위치, `h1-haze.webm`, `engines/`, `checks/`)
+- 캡처·녹화: 레포 밖 작업 폴더에 있다(두 크기 20위치, `h1-haze.webm`, `engines/`, `checks/`)

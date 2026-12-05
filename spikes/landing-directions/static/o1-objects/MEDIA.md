@@ -13,7 +13,7 @@ same soft lighting, same three-quarter camera angle from slightly above and same
 Monochrome, no colour. Object centred … filling about 70% of the frame. The object floats, only a very faint soft shadow. … No text, no logos, no labels, no people."
 
 가공(모두 같음): `images_remove_background`(투명 PNG) → 물체의 경계 상자를 잘라 정사각형 캔버스의 88%에 맞춤(모든 표본이 같은 상자) →
-1024px WebP(q84) + 미리 흐린 판 둘(σ7 → 512px, σ22 → 256px; 알파를 곱한 채로 흐림). 위 순서가 가공의 전부다(쓴 스크립트는 레포 밖 작업 폴더 `~/scratch/betlab-site-design-2026-12-04/o1-objects-work/tools/process.py`에 있고 공개하지 않는다).
+1024px WebP(q84) + 미리 흐린 판 둘(σ7 → 512px, σ22 → 256px; 알파를 곱한 채로 흐림). 위 순서가 가공의 전부다(쓴 스크립트는 레포 밖 작업 폴더에 있고 공개하지 않는다).
 
 | 파일 | 종류 | 대상(프롬프트 요지) | 생성 id · seed | 배경 제거 id | 추가 가공 | 받은 날 |
 |---|---|---|---|---|---|---|

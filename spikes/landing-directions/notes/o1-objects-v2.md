@@ -8,7 +8,7 @@ O1(`/o1-objects/`)을 그대로 두고 따로 지은 수정판이다. 페이지 
 
 ## 원본에서 바뀐 것
 
-번호는 `~/scratch/betlab-site-design-2026-12-04/v2/o1-objects-v2/changes.json`과 같다. 잰 창은 1440×900과 390×844, 헤드리스 Chromium(DPR 2)이다.
+번호는 레포 밖 작업 폴더의 바뀐 자리 목록(`changes.json`)과 같다. 잰 창은 1440×900과 390×844, 헤드리스 Chromium(DPR 2)이다.
 
 ### 1. 수집 장면 — 격자가 분류대로 다시 정렬된다 (브리프 문제 1)
 
@@ -165,7 +165,7 @@ O1(`/o1-objects/`)을 그대로 두고 따로 지은 수정판이다. 페이지 
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18403 --strictPort` → `/o1-objects-v2/`(원본은 `/o1-objects/`)
-- 비교 그림·캡처·녹화·검사 결과: `~/scratch/betlab-site-design-2026-12-04/v2/o1-objects-v2/`(`pairs/`, `captures/`, `changes.json`, `report.md`)
+- 비교 그림·캡처·녹화·검사 결과: 레포 밖 작업 폴더에 있다(`pairs/`, `captures/`, `changes.json`, `report.md`)
 - 가공 스크립트와 중간 그림: 같은 폴더의 `work/`
 
 ## 조정자의 판단 (2026-12-04, 모은 뒤) — AI 티 점검

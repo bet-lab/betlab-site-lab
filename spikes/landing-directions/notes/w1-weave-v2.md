@@ -2,7 +2,7 @@
 
 W1(`/w1-weave/`)을 그대로 두고 따로 지은 수정판이다. 페이지 `/w1-weave-v2/`, 코드 `src/routes/w1-weave-v2/`·`src/lib/w1-weave-v2/`(W1에서 복사, W1 lib을 import하지 않음).
 사진은 W1의 것을 원본 경로로 읽는다(`../w1-weave/media/`). 새 매체는 없다(`static/w1-weave-v2/MEDIA.md`).
-작업 파일·캡처·원본 | 수정판 비교 그림은 레포 밖 `~/scratch/betlab-site-design-2026-12-04/v2/w1-weave-v2/`에 있다.
+작업 파일·캡처·원본 | 수정판 비교 그림은 레포 밖 작업 폴더에 있다.
 
 컨셉·구성·가장 강한 순간(표지가 켜지는 진입, 실이 벽을 건너는 순간, 한 올씩 짜는 직조와 흰 북, 살롱 걸기, 직물로 다가가 문 둘이 얹히는 끝)은 W1과 같다.
 고친 것은 브리프의 두 약점이다. ① 휴대폰에서 실 다발이 사진을 덮으며 엉켜 보였다. ② 확대하기 전에는 직물이 "촘촘한 띠"로만 읽혔다.
@@ -105,7 +105,7 @@ W1 노트의 목록과 같다. 직물의 능선은 여전히 합성 곡선이다
 ## 볼 곳
 
 - 개발 서버: `pnpm dev --host 127.0.0.1 --port 18404 --strictPort` → `/w1-weave/`와 `/w1-weave-v2/`를 함께 낸다.
-- 비교 그림·캡처: `~/scratch/betlab-site-design-2026-12-04/v2/w1-weave-v2/`(`pairs/`, `captures/`, `changes.json`, `report.md`)
+- 비교 그림·캡처: 레포 밖 작업 폴더에 있다(`pairs/`, `captures/`, `changes.json`, `report.md`)
 
 ## 조정자가 고친 것 (2026-12-04, 모은 뒤)
 

@@ -144,7 +144,7 @@ A×B 겹친 화소의 잰 값(스크롤 0.9 / 1.5): A `#562B7F` C 54 / `#5A3181`
 ## 사용자가 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18405 --strictPort` 뒤 `/p1-print-v2/`(기본 A), `/p1-print-v2/?ink=b`, `/p1-print-v2/?ink=c`. 원본은 `/p1-print/`.
-- 비교 그림과 캡처: `~/scratch/betlab-site-design-2026-12-04/v2/p1-print-v2/`의 `pairs/`(원본 | 수정판, 지금 | A | B | C), `captures/`(장면·녹화·훑기·엔진 대조·진입·검사), `changes.json`, `report.md`.
+- 비교 그림과 캡처: 레포 밖 작업 폴더의 `pairs/`(원본 | 수정판, 지금 | A | B | C), `captures/`(장면·녹화·훑기·엔진 대조·진입·검사), `changes.json`, `report.md`.
 
 ## 조정자가 고친 것 (2026-12-04, 올리기 전 Codex 리뷰 뒤)
 

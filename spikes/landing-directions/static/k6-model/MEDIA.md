@@ -22,7 +22,7 @@
 
 ## 싣는 파일 — `media/` (전체 4.0MB)
 
-가공은 모두 레포 밖 작업 폴더의 스크립트로 했다(`~/scratch/betlab-site-design-2026-12-04/round8/k6-model/work/` — `register.py`, `build_media.py`).
+가공은 모두 레포 밖 작업 폴더의 스크립트(`register.py`, `build_media.py`)로 했다.
 
 | 파일 | 종류 | 출처 | 저자 | 허가 | 가공 | 받은 날 |
 | --- | --- | --- | --- | --- | --- | --- |

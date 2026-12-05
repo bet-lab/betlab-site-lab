@@ -1,8 +1,8 @@
 // Generated point tracks for the opening clip (Pexels 16919716): pyramidal Lucas-Kanade, median of a
 // 5x5 patch grid, in fractions of the frame, one sample per 0.1 s of SOURCE time from 2.0 s.
-// The clip loops as a ping-pong (b3v2-work/scripts/pingpong.py): loop time u plays source offset
+// The clip loops as a ping-pong (pingpong.py): loop time u plays source offset
 // s(u) = SPAN/2 * (1 - cos(2*pi*u/PERIOD)), so the tracks are read through the same s(u) and never
-// jump at the seam. Scripts (outside the repo): ~/scratch/betlab-site-design-2026-12-03/b3v2-work/scripts/
+// jump at the seam. Scripts: outside the repo.
 
 export const TRACK_STEP = 0.1;
 export const SPAN = 8;

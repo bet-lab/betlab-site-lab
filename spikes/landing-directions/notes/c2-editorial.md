@@ -85,8 +85,8 @@ Token commitments: 1차와 같음(paper #edeeec · ink #0b0b0b · paragraph #4a4
 ## 사용자가 볼 곳
 
 - 개발 서버: `http://127.0.0.1:18393/c2-editorial/` (`?caption=b|c`, `?look=solid`)
-- 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/c2-editorial/` (1440·390 × 기본·스크롤 0.6·reduced)
-- 작업 캡처(반복·진입 타임라인·메뉴·포커스): `~/scratch/betlab-site-design-2026-12-03/work-c2/`
+- 캡처 (1440·390 × 기본·스크롤 0.6·reduced): 레포 밖 작업 폴더에 있다.
+- 작업 캡처(반복·진입 타임라인·메뉴·포커스): 레포 밖 작업 폴더에 있다.
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
 

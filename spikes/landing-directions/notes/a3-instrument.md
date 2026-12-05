@@ -98,7 +98,7 @@ Token commitments: 위 (1)(2). 카드 7px 모서리 + 사방 1px rule + 62% 캔�
 ## 사용자가 볼 곳
 
 - 개발 서버: `pnpm dev --host 127.0.0.1 --port 18391 --strictPort` → `/a3-instrument/`
-- 캡처·녹화(레포 밖): `~/scratch/betlab-site-design-2026-12-03/captures-exact/a3-instrument/`, `~/scratch/betlab-site-design-2026-12-03/captures/a3-instrument/`
+- 캡처·녹화: 레포 밖 작업 폴더에 있다.
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
 

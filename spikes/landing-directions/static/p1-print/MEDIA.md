@@ -19,5 +19,5 @@
 (https://www.magnific.com/free-photo/modern-glass-building-architecture-with-blue-sky-clouds_9859308.htm, ArthurHidden, 0 크레딧).
 처음의 먹 면이었으나 멀리언이 가늘어 망점에서 회색 얼룩으로만 읽혀, 굵은 격자의 위 사진으로 바꿨다. 파일은 작업 폴더에만 있다.
 
-원본과 중간 파일은 레포 밖 `~/scratch/betlab-site-design-2026-12-04/p1-print-work/`(`originals/`, `proc/`)에 있다.
+원본과 중간 파일은 레포 밖 작업 폴더(`originals/`, `proc/`)에 있다.
 영상 위쪽 가장자리에 사람 하나가 아주 작게(위에서 내려다본 모습, 얼굴 없음) 지나간다.

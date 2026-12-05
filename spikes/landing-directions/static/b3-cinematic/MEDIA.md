@@ -35,7 +35,7 @@
    `colorbalance=rs=-0.04:gs=0.01:bs=0.03:rm=-0.03:gm=0.01:bm=0.02` — B의 "채도 낮춤·약간 차가운" 언어. 글자용 어두운 막과 그레인은 페이지 CSS.
 3. 점 추적: city 4점, pipes 9점(공급 배관 줄 5, 환수 줄 4)을 피라미드 Lucas–Kanade(5×5 격자 중앙값)로 추적해 0.1 s 간격으로
    `src/lib/b3-cinematic/track.ts`에 넣었다. pipes는 디졸브 1 s 동안 점을 머리 위치로 보간한다.
-4. 스크립트(레포 밖): `~/scratch/betlab-site-design-2026-12-03/b3-work/scripts/` — `encode.sh`, `track.py`, `trackdraw.py`, `gen-track.py`,
+4. 스크립트(레포 밖 작업 폴더): `encode.sh`, `track.py`, `trackdraw.py`, `gen-track.py`,
    `motion.py`, `peek.sh`·`strip.sh`(후보 미리보기), `dl.sh`.
 
 ## 얼굴·상표
@@ -46,8 +46,8 @@
 ## 같이 본 후보 (쓰지 않음)
 
 Pexels 검색 "district heating pipes", "solar panels rooftop aerial", "glass facade office building", "city aerial buildings static",
-"boiler room pipes", "steam pipe industrial"에서 93개를 원격 프레임 한 장씩 떠서 비교(`b3-work/search/peek-sheet.png`),
-17개는 네 장씩(`b3-work/strips-sheet.png`).
+"boiler room pipes", "steam pipe industrial"에서 93개를 원격 프레임 한 장씩 떠서 비교(`peek-sheet.png`),
+17개는 네 장씩(`strips-sheet.png`; 시트는 레포 밖 작업 폴더).
 
 - 30243440·30243443·30243446(흑백 배관 기계실): 아름답지만 카메라가 계속 돌고 기울어 추적이 불안정.
 - 36064039(불 켜진 창 입면): 세로 영상, 해 질 녘 → 밤이라 시간 서사에 가까움.

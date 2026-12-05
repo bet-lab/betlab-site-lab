@@ -108,7 +108,7 @@ WebKit에서도 WebP 프레임이 `createImageBitmap`으로 풀리고 정지 구
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18391 --strictPort` → `/m1-material/`
-- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-04/captures/m1-material/`(두 크기 장면별 PNG, `m1-material.webm`, `rec/`, `engines/`, `reduced/`, `probe/`)
+- 캡처·녹화: 레포 밖 작업 폴더에 있다(두 크기 장면별 PNG, `m1-material.webm`, `rec/`, `engines/`, `reduced/`, `probe/`)
 
 ## 매체 계획과 견적 (짓기 전, 2026-12-04 `simulate_cost`)
 

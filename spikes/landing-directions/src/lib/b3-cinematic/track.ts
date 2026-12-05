@@ -1,6 +1,6 @@
 // Generated point tracks (pyramidal Lucas-Kanade, median of a 5x5 patch grid) in fractions of the
 // footage frame, one sample every 0.1 s of loop time. Scripts (outside the repo):
-// ~/scratch/betlab-site-design-2026-12-03/b3-work/scripts/track.py, trackdraw.py
+// track.py, trackdraw.py
 
 export const TRACK_STEP = 0.1;
 

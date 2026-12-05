@@ -127,8 +127,7 @@ reduced motion: 고정 없음(구역 높이 auto), 영상 대신 대표 프레�
 ## 사용자가 볼 곳
 
 - http://127.0.0.1:18393/b3-cinematic/ (`pnpm dev --host 127.0.0.1 --port 18393 --strictPort`)
-- 캡처: `~/scratch/betlab-site-design-2026-12-03/captures-exact/b3-cinematic/`(정확한 위치, 두 크기),
-  `~/scratch/betlab-site-design-2026-12-03/captures/b3-cinematic/`(reduced, 스크롤 녹화 `b3-cinematic.webm`, 휴대폰 메뉴)
+- 캡처(정확한 위치 두 크기, reduced, 스크롤 녹화 `b3-cinematic.webm`, 휴대폰 메뉴): 레포 밖 작업 폴더에 있다.
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
 

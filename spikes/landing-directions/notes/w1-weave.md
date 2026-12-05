@@ -1,7 +1,7 @@
 # 방향 W1 — 입면에서 직물로 (구현 기록)
 
 7차 컨셉 W1. 페이지 `/w1-weave/`, 코드 `src/routes/w1-weave/`·`src/lib/w1-weave/`, 매체 `static/w1-weave/media/`(git 무시, 출처 `static/w1-weave/MEDIA.md`).
-원본과 작업 파일은 레포 밖 `~/scratch/betlab-site-design-2026-12-04/w1-weave-work/`, 캡처·녹화는 `~/scratch/betlab-site-design-2026-12-04/captures/w1-weave/`.
+원본·작업 파일·캡처·녹화는 레포 밖 작업 폴더에 있다.
 
 ## 한 가지 그림
 
@@ -128,7 +128,7 @@ WebGL이 없으면 칸마다 색 사각 하나로 그리는 평면 대체(`FlatW
 ## 볼 곳
 
 - 개발 서버: `pnpm dev --host 127.0.0.1 --port 18394 --strictPort` → `/w1-weave/`
-- 캡처: `~/scratch/betlab-site-design-2026-12-04/captures/w1-weave/`(두 크기 0–4.5화면, `engines/`, `entry/`, `reduced/`, `checks/`, `w1-weave.webm`, `rec-sheet.png`)
+- 캡처: 레포 밖 작업 폴더에 있다(두 크기 0–4.5화면, `engines/`, `entry/`, `reduced/`, `checks/`, `w1-weave.webm`, `rec-sheet.png`)
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
 

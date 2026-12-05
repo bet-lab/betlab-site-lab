@@ -91,7 +91,7 @@ Media: Three.js WebGL2 Points + 기호 아틀라스 + 가산 혼합 + 건물 상
 ## 사용자가 볼 곳
 
 - `http://127.0.0.1:18391/a2-instrument/` (`?nogl` = WebGL 없는 정지 그림)
-- 캡처: `~/scratch/betlab-site-design-2026-12-03/captures/a2-instrument/`
+- 캡처: 레포 밖 작업 폴더에 있다.
   - `a2-instrument-1440x900.png`, `-s0.6.png`, `-reduced.png`, `a2-instrument-390x844.png`, `-s0.6.png`, `-reduced.png`
   - `work/intro-*.png`, `work/nogl-1440.png`, `work/nogl-390.png`, `work/menu-open-390.png`, `work/focus-*.png`
 

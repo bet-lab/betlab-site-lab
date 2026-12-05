@@ -141,5 +141,5 @@ reduced motion·WebGL 없음: 무대를 쓰지 않고 `Static.svelte`가 같은 
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18393 --strictPort` → `/o1-objects/`
-- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-04/captures/o1-objects/`(두 크기 0~5.5화면, `o1-objects.webm`, `frames/`, `engines/`, `entry/`, `reduced/`)
-- 작업 파일(원본 렌더·영상·가공 스크립트): `~/scratch/betlab-site-design-2026-12-04/o1-objects-work/`
+- 캡처·녹화: 레포 밖 작업 폴더에 있다(두 크기 0~5.5화면, `o1-objects.webm`, `frames/`, `engines/`, `entry/`, `reduced/`)
+- 작업 파일(원본 렌더·영상·가공 스크립트): 레포 밖 작업 폴더에 있다.

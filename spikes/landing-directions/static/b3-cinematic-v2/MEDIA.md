@@ -33,16 +33,15 @@
    페이지는 같은 cos 사상으로 추적값을 읽으므로 라벨이 반복 내내 탑에 붙어 있다.
 3. **등급.** B3와 같은 `eq=saturation=0.55:contrast=1.03:brightness=-0.015` +
    `colorbalance=rs=-0.04:gs=0.01:bs=0.03:rm=-0.03:gm=0.01:bm=0.02` — 세 컷이 한 편으로 보이게.
-4. 스크립트(레포 밖): `~/scratch/betlab-site-design-2026-12-03/b3v2-work/scripts/pingpong.py`, `encode.sh`,
-   `~/scratch/betlab-site-design-2026-12-03/b3-work/scripts/track.py`.
+4. 스크립트(`pingpong.py`, `encode.sh`, `track.py`)는 레포 밖 작업 폴더에 있다.
 
 ## 같이 본 후보 (쓰지 않음)
 
 Pexels 검색 6개("modern building facade", "building exterior windows", "aerial view city skyline", "drone shot of city buildings",
-"cooling tower steam", "rooftop aerial")에서 95개를 한 장씩, 8개를 네 장씩 봤다(`b3v2-work/search/peek-sheet.png`, `b3v2-work/strips-sheet.png`).
+"cooling tower steam", "rooftop aerial")에서 95개를 한 장씩, 8개를 네 장씩 봤다(`peek-sheet.png`, `strips-sheet.png`; 레포 밖 작업 폴더).
 
 - 7316615(유리 띠 입면): 반듯하지만 드론이 8초에 약 230px 올라가고, 입면이 반복 무늬라 특징점이 한 층씩 어긋나 흔들림 보정이 실패했다.
 - 19722972(타일 입면 두 동): 두 건물 사이 시차 때문에 하나의 변환으로 보정되지 않았다.
 - 36498924(옥상 냉각탑과 김): 건물 에너지 장면으로 가장 맞았지만 카메라가 크게 옆으로 흐르고, 반복하려면 김이 거꾸로 흐른다. 그래서 B3의 굴뚝 컷(고정 카메라)을 유지했다.
 - 37165732·6429650(도심 사선 항공): 이동이 커서 주석이 붙을 사물이 바뀌고, 간판이 작게 보인다.
-- 흔들림 보정 스크립트는 `b3v2-work/scripts/stabilize.py`에 남겼다(위 실패 기록과 함께).
+- 흔들림 보정 스크립트(`stabilize.py`)는 레포 밖 작업 폴더에 남겼다(위 실패 기록과 함께).

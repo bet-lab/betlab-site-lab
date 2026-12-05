@@ -24,7 +24,7 @@
 
 ## Reference lock
 
-- **Primary** — 분위기 그림 `round8/mood/k6-diorama.png`(사용자가 고른 느낌): 옅은 받침 위의 무광 흰 모형, 부드러운 스튜디오 빛, 가는 금속 테의 둥근 렌즈, 렌즈 안의 짙은 파랑~호박빛 열 그림이 모형과 겹침.
+- **Primary** — 분위기 그림(사용자가 고른 느낌): 옅은 받침 위의 무광 흰 모형, 부드러운 스튜디오 빛, 가는 금속 테의 둥근 렌즈, 렌즈 안의 짙은 파랑~호박빛 열 그림이 모형과 겹침.
   외부 사이트의 구도·팔레트·서체는 가져오지 않았다.
 - **Preserve**
   1. 모형이 헤드라인이다 — 글은 왼쪽의 좁은 단 하나, 모형은 화면의 오른쪽 아래를 채운다.
@@ -149,7 +149,7 @@ reduced motion: 무대를 쓰지 않고 `Still.svelte`가 같은 걸음을 위�
 작업 브리프가 `media-manifest.json`을 작업자가 건드리지 않는 파일로 정했기 때문에(등록은 통합하는 쪽이 한다 — 여러 시안이 같은 때에 지어져 한 파일을 함께 고치면 충돌한다) 이 커밋에 넣지 않았다.
 
 통합하는 쪽은 매체를 제자리에 둔 뒤 `pnpm media:manifest`를 돌리거나, 아래 14줄을 정렬 자리에 넣는다
-(같은 내용의 패치: `~/scratch/betlab-site-design-2026-12-04/round8/k6-model/media-manifest-k6.patch` — `git apply --check` 통과, 적용하면 `0 not listed`).
+(같은 내용의 패치는 레포 밖 작업 폴더에 있다 — `git apply --check` 통과, 적용하면 `0 not listed`).
 
 ```
 /k6-model/media/land-base-h.webp      /k6-model/media/land-heat-h.webp      /k6-model/media/phone-base.webp
@@ -184,8 +184,8 @@ reduced motion: 무대를 쓰지 않고 `Still.svelte`가 같은 걸음을 위�
 ## 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18413 --strictPort` → `/k6-model/`
-- 캡처·녹화: `~/scratch/betlab-site-design-2026-12-04/round8/k6-model/captures/`(두 크기 0~4.4화면, `k6-model.webm`, `frames/`, `engines/`, `webkit/`, `sweep/`, `edge/`, `checks/`)
-- 작업 파일(원본 그림·정합본·가공 스크립트·확인 스크립트): `~/scratch/betlab-site-design-2026-12-04/round8/k6-model/work/`
+- 캡처·녹화: 레포 밖 작업 폴더에 있다(두 크기 0~4.4화면, `k6-model.webm`, `frames/`, `engines/`, `webkit/`, `sweep/`, `edge/`, `checks/`)
+- 작업 파일(원본 그림·정합본·가공 스크립트·확인 스크립트): 레포 밖 작업 폴더에 있다.
 
 ## Join을 걷은 뒤 (2026-12-04)
 
@@ -240,7 +240,7 @@ reduced motion: 무대를 쓰지 않고 `Still.svelte`가 같은 걸음을 위�
 - 내비 오른쪽 끝이 버튼 상자에서 작은 글자 둘(EN KO)이 됐다. 균형은 맞지만 오른쪽이 전보다 가볍다.
 - 렌즈가 부푸는 반응은 포인터·키보드에만 있다. 터치에서는 문이 렌즈와 이어지는 것이 보이지 않는다.
 - 휴대폰 메뉴: 마지막 메뉴(Blog)와 아랫줄(EN/KO) 사이가 넓게 빈다(전에도 그랬다. Join 버튼이 빠져 아랫줄이 더 조용해졌다).
-- 전·후 그림: `~/scratch/betlab-site-design-2026-12-04/round8/k6-model/nojoin/pairs/`, 바뀐 자리 목록: 같은 폴더의 `changes.json`.
+- 전·후 그림과 바뀐 자리 목록: 레포 밖 작업 폴더에 있다.
 
 ## 화면에서 제작 메모를 걷은 뒤 (2026-12-04)
 

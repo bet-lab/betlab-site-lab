@@ -36,13 +36,13 @@
    `colorbalance=rs=-0.05:gs=0.02:bs=0.03:rm=-0.04:gm=0.02:rh=-0.03:gh=0.01:bh=0.02` — 채도를 낮추고 약간 차가운
    회녹색. 글자용 어두운 막과 필름 그레인은 페이지 CSS에서 얹는다(파일에 굽지 않음).
 4. **세로 잘라내기(휴대폰).** 608×1080, 숏 A·D는 x=800, 숏 B는 x=760에서 자름(시추 마스트와 작업자가 들어오게).
-5. 스크립트: `~/scratch/betlab-site-design-2026-12-03/b-work/scripts/encode.sh`, `encode2.sh`, `posters.sh`(레포 밖).
+5. 스크립트(`encode.sh`, `encode2.sh`, `posters.sh`)는 레포 밖 작업 폴더에 있다.
 
 ## 같이 본 후보 (쓰지 않음)
 
 - Openverse(Flickr·위키미디어 CC/PD) 정지 사진 약 50장: 가정용 지중열 시추(Bryn Pinzgauer, geologicboreholes, CC BY 2.0),
   St. Gallen 심부 지열 시추(Kecko, CC BY 2.0), Iceland Drilling 제어반(ThinkGeoEnergy, CC BY 2.0), Oak Ridge 지열 히트펌프
   시험장(CC BY 2.0), 지역난방 배관(DS Pugh, CC BY-SA 2.0) 등. 대부분 1024 px 이하이거나 흐린 하늘·평평한 구도라 전면 첫
-  화면에 약했다. 연락 시트: `~/scratch/betlab-site-design-2026-12-03/b-work/photo-sheet.png`.
+  화면에 약했다. 연락 시트는 레포 밖 작업 폴더에 있다.
 - 위키미디어 공용 영상: South32 Hermosa 탐사 시추(CC BY-SA 4.0, 광산 탐사라 주제가 다름), 관정 굴착 먼지(물 우물),
   ARD "Looptechnik"(세로 해설 영상, 자막). 같은 Berkeley 영상의 증기 배관 기계실(85–92 s)도 봤으나 화석 증기 설비라 제외.

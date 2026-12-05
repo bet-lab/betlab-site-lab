@@ -1,7 +1,7 @@
 # M1 매체 기록
 
 `media/`는 git이 무시한다. 화면의 그림은 전부 Magnific에서 만든 생성물이다(받은 날 2026-12-04). 사진·스톡은 없다.
-화면에는 무대 오른쪽 아래에 `Generated image`를 작게 표시한다. 원본과 가공 스크립트는 레포 밖 `~/scratch/betlab-site-design-2026-12-04/m1-material-work/`
+화면에는 무대 오른쪽 아래에 `Generated image`를 작게 표시한다. 원본과 가공 스크립트는 레포 밖 작업 폴더에 있다.
 (`orig/`, `tools/bake.sh`)에 있다.
 
 허가: 생성 도구의 응답에 사용 허가 문구가 없었다 — **미확인**(계정의 Premium 플랜 생성물 조건을 따로 확인해야 한다).
