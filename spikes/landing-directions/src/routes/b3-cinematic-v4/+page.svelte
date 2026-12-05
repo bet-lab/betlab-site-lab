@@ -22,6 +22,13 @@
 	import IndexFooter from '#lib/b3-cinematic-v4/IndexFooter.svelte';
 	import { clips } from '#lib/b3-cinematic-v4/media.js';
 	import { sample, seg } from '#lib/b3-cinematic-v4/motion.js';
+	import { parseVariant } from '#lib/b3-cinematic-v4/exergyGeometry.js';
+
+	/** The exergy readout takes the band's own amber (it follows the colour option in the address). */
+	let exAccent = $state('rgb(246, 150, 72)');
+	$effect(() => {
+		exAccent = parseVariant(location.search).heat === 'b' ? 'rgb(255, 176, 74)' : 'rgb(246, 150, 72)';
+	});
 
 	const topic = (id: string) => topics.find((t) => t.id === id)!;
 	const paperOf = (title: string) => papers.find((p) => p.title.startsWith(title))!;
@@ -210,23 +217,25 @@
 				<ExergyOverlay {f} w={clips.steam.w} h={clips.steam.h} />
 			{/snippet}
 			{#snippet panel(f)}
-				<Readout
-					id="ex"
-					title="Energy vs. exergy"
-					d={seg(f.p, 0.66, 0.9)}
-					series={[
-						{ kind: 'accent', points: exergy, lower: exergy.map(([x]) => [x, 0] as const) },
-						{ kind: 'solid', points: energy }
-					]}
-					legend={[
-						{ label: 'Energy', kind: 'solid' },
-						{ label: 'Exergy', kind: 'accent' }
-					]}
-					rows={[
-						['Energy kept', '100 %'],
-						['Exergy kept', '10 %']
-					]}
-				/>
+				<div style:--b-accent={exAccent}>
+					<Readout
+						id="ex"
+						title="Energy vs. exergy"
+						d={seg(f.p, 0.66, 0.9)}
+						series={[
+							{ kind: 'accent', points: exergy, lower: exergy.map(([x]) => [x, 0] as const) },
+							{ kind: 'solid', points: energy }
+						]}
+						legend={[
+							{ label: 'Energy', kind: 'solid' },
+							{ label: 'Exergy', kind: 'accent' }
+						]}
+						rows={[
+							['Energy kept', '100 %'],
+							['Exergy kept', '10 %']
+						]}
+					/>
+				</div>
 			{/snippet}
 		</TopicScene>
 

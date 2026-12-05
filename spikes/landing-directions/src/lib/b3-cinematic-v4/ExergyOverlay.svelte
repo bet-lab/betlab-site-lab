@@ -156,12 +156,12 @@
 		const out: { text: string; at: P; left: boolean }[] = [];
 		const near = (hh: number) => g.samples.reduce((a, b) => (Math.abs(b.h - hh) < Math.abs(a.h - hh) ? b : a));
 		g.strands.forEach((q, i) => {
-			const sm = near(q.hb + 46);
+			const sm = near(q.hb + 30);
 			const left = q.station.side > 0;
 			const k = left ? sm.lo - 10 : sm.hi + 10;
 			out.push({ text: tickText[i], at: [sm.p[0] + sm.n[0] * k, sm.p[1] + sm.n[1] * k], left });
 		});
-		const tp = near(layout.top - 56);
+		const tp = near(layout.top - 24);
 		const left = layout.stations[layout.stations.length - 1].side > 0;
 		const k = left ? tp.lo - 10 : tp.hi + 10;
 		out.push({ text: '10 %', at: [tp.p[0] + tp.n[0] * k, tp.p[1] + tp.n[1] * k], left });
