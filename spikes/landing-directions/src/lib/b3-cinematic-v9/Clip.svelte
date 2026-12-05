@@ -18,12 +18,19 @@
 		eager = false,
 		video = $bindable(),
 		playing = $bindable(false),
+		clear,
 		children
 	}: {
 		clip: Clip;
 		fx?: number;
 		fy?: number;
 		eager?: boolean;
+		/**
+		 * Something in the picture that has to stay clear of the scene's line (a word at the foot of a
+		 * drawing, two short rows): its right edge and its middle as fractions across and down the clip,
+		 * and how far it reaches to the left of that edge (px). See `.frame.raise` below.
+		 */
+		clear?: { x: number; y: number; reach: number };
 		video?: HTMLVideoElement;
 		/** True once the film has started and fades in over the start still. */
 		playing?: boolean;
@@ -80,7 +87,13 @@
 </script>
 
 <div class="box" {@attach watch} style:--ar={clip.w / clip.h} style:--fx={fx} style:--fy={fy}>
-	<div class="frame">
+	<div
+		class="frame"
+		class:raise={clear !== undefined}
+		style:--cx={clear?.x}
+		style:--cy={clear?.y}
+		style:--reach={clear ? `${clear.reach}px` : undefined}
+	>
 		<img class="poster" src={reduced ? clip.poster : clip.start} alt="" decoding="async" />
 		{#if showVideo}
 			<video
@@ -101,6 +114,9 @@
 			</video>
 		{/if}
 		{@render children?.()}
+		{#if clear !== undefined}
+			<div class="foot" aria-hidden="true"></div>
+		{/if}
 	</div>
 </div>
 
@@ -118,7 +134,36 @@
 		width: var(--fw);
 		height: var(--fh);
 		left: calc((100cqw - var(--fw)) * var(--fx, 0.5));
-		top: calc((100cqh - var(--fh)) * var(--fy, 0.5));
+		top: calc((100cqh - var(--fh)) * var(--fy, 0.5) - var(--lift, 0px));
+	}
+	/* The picture keeps its share of the box's height while the scene's line keeps its size, so in a
+	   short box something low in the picture slides onto the line. Its middle sits at the frame's
+	   top + cy · frame height and its left edge at --left; --below is how far that is under where
+	   it has to be (--room above the box's foot).
+	   The frame is raised by that, but only as far as the thing stands over the line's width
+	   (--line-end; twice the overlap, so the raise comes in without a jump as a window narrows).
+	   --room and --line-end come from the scene. All of it in this box's own units: the words inside
+	   the frame read the same --lift. */
+	.frame.raise {
+		--left: calc((100cqw - var(--fw)) * var(--fx, 0.5) + var(--fw) * var(--cx) - var(--reach));
+		--below: max(
+			0px,
+			calc((100cqh - var(--fh)) * var(--fy, 0.5) + var(--fh) * var(--cy) - 100cqh + var(--room))
+		);
+		--lift: min(var(--below), max(0px, calc((var(--line-end) - var(--left)) * 2)));
+		/* What of the raise the frame cannot cover with what it has below the box. */
+		--gap: max(0px, calc(var(--lift) - (var(--fh) - 100cqh) * (1 - var(--fy, 0.5))));
+	}
+	/* Closes the strip a raised frame leaves at the box's foot: the scene's dark up to the frame's
+	   edge and a little over it, then fading into the picture. Nothing where there is no strip. */
+	.foot {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: calc(-1 * var(--gap));
+		height: calc(var(--gap) * 3.5);
+		background: linear-gradient(0deg, #080b0b 0, #080b0b calc(var(--gap) * 1.15), rgba(8, 11, 11, 0) 100%);
+		pointer-events: none;
 	}
 	.poster,
 	video {

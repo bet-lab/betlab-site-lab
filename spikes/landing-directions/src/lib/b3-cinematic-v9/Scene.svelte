@@ -53,10 +53,10 @@
 		/**
 		 * Something in the picture that has to stay clear of the line (the word at the foot of a
 		 * drawing, two short rows): its right edge and its middle as fractions across and down the
-		 * clip, and how far it reaches to the left of that edge (px). The film sits at a fixed share of the stage's height
-		 * while the caption keeps its size, so in a short window it would slide onto the line: where
-		 * it would also stand over the line's width, the film is raised by what is missing. Where that
-		 * uncovers a strip at the bottom, the strip is closed with the scene's dark.
+		 * clip, and how far it reaches to the left of that edge (px). The film sits at a fixed share of
+		 * the stage's height while the caption keeps its size, so in a short window it would slide
+		 * onto the line: where it would also stand over the line's width, the film is raised by what
+		 * is missing, and a strip that uncovers at the foot is closed with the scene's dark (Clip).
 		 */
 		clear?: { x: number; y: number; reach: number };
 	} = $props();
@@ -147,20 +147,12 @@
 	style:--dock={dock}
 	style:--fx-desk={fx}
 	style:--fx-phone={fxPhone}
-	class:raise={clear !== undefined}
-	style:--ar={clip.w / clip.h}
-	style:--cx={clear?.x}
-	style:--cy={clear?.y}
-	style:--reach={clear ? `${clear.reach}px` : undefined}
 >
 	<div class="stage" {@attach tick}>
 		<div class="card">
 			<div class="film">
-				<Clip {clip} bind:video bind:playing>{@render overlay(frame)}</Clip>
+				<Clip {clip} {clear} bind:video bind:playing>{@render overlay(frame)}</Clip>
 			</div>
-			{#if clear !== undefined}
-				<div class="lift" aria-hidden="true"></div>
-			{/if}
 			<div class="shade {shade}" aria-hidden="true"></div>
 		</div>
 
@@ -187,32 +179,14 @@
 <style>
 	.scene {
 		--fx: var(--fx-desk);
-		--lift: 0px;
-		--gap: 0px;
-		/* From the stage's foot up to where the thing's middle has to be: the rail and the line
-		   (144px), air (about 16px at the nearest frame), half the thing's height (the eyebrow is
-		   short and stands to the left of it). */
+		/* For a film that is raised clear of the line (Clip's `clear`): from the stage's foot up to
+		   where the thing's middle has to be — the rail and the line (144px), air (about 16px at the
+		   nearest frame), half the thing's height (the eyebrow is short and stands to the left of
+		   it) — and how far across the stage the line runs: its left, its width, a word's space. */
 		--room: 176px;
-		/* How far across the stage the line runs: its left, its width, a word's space. */
 		--line-end: 688px;
 		position: relative;
 		height: 160vh;
-	}
-	/* The film fills the stage (covering; centred up and down, --fx across), so the thing's middle
-	   sits at stage / 2 + (cy − 0.5) · film height and its left edge at --left. --below is how far
-	   that is under where it has to be; the film is raised by that, but only as far as the thing
-	   stands over the line's width (twice the overlap, so the raise comes in without a jump as a
-	   window narrows). --gap is what of the raise the film cannot cover with what it has below the
-	   stage. Lengths of the viewport, not of a container: the words inside the film read the same
-	   --lift. */
-	.scene.raise {
-		--sh: max(100svh, 560px);
-		--film-h: max(var(--sh), calc(100vw / var(--ar)));
-		--film-w: max(100vw, calc(var(--sh) * var(--ar)));
-		--left: calc((100vw - var(--film-w)) * var(--fx) + var(--film-w) * var(--cx) - var(--reach));
-		--below: max(0px, calc(var(--film-h) * (var(--cy) - 0.5) - var(--sh) * 0.5 + var(--room)));
-		--lift: min(var(--below), max(0px, calc((var(--line-end) - var(--left)) * 2)));
-		--gap: max(0px, calc(var(--lift) - (var(--film-h) - var(--sh)) * 0.5));
 	}
 	.stage {
 		position: sticky;
@@ -237,23 +211,12 @@
 	.film {
 		position: absolute;
 		inset: 0;
-		transform: translateY(calc(-1 * var(--lift))) scale(calc(1.04 - var(--dock) * 0.04));
+		transform: scale(calc(1.04 - var(--dock) * 0.04));
 		transform-origin: 50% 60%;
 	}
 	.shade {
 		position: absolute;
 		inset: 0;
-		pointer-events: none;
-	}
-	/* Closes the strip under a raised film: the scene's dark up to the film's edge, then fading.
-	   Nothing where there is no gap (every stop at 0). */
-	.lift {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		height: calc(var(--gap) * 3.5);
-		background: linear-gradient(0deg, #080b0b 0, #080b0b calc(var(--gap) * 1.15), rgba(8, 11, 11, 0) 100%);
 		pointer-events: none;
 	}
 	.shade.left {
