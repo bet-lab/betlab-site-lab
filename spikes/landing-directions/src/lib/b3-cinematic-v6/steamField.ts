@@ -191,8 +191,8 @@ void main() {
 	// Heat: height first, then mixing (thin steam at the edge has cooled).
 	float hn = clamp(hh / ${TOP}.0, 0.0, 1.0);
 	float eh = pow(1.0 - hn, 2.1);
-	float core = smoothstep(0.42, 0.96, wide);
-	float heat = eh * (0.1 + 0.9 * core * core);
+	float core = smoothstep(0.38, 0.9, wide);
+	float heat = eh * (0.1 + 0.9 * core * sqrt(core));
 	vec3 lad = ladder(heat);
 	vec3 cd = tone(c);
 	vec3 lab = toLab(cd);

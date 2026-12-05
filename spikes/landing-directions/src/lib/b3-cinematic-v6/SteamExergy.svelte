@@ -159,7 +159,8 @@
 		};
 
 		const io = new IntersectionObserver(([e]) => {
-			inView = e.isIntersecting;
+			// An edge that only touches the viewport counts as out of view.
+			inView = e.isIntersecting && e.intersectionRatio > 0;
 			live.dirty = true;
 			start();
 		});
