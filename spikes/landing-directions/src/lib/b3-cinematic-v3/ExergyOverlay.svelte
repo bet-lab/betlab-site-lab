@@ -266,6 +266,7 @@
 	<span
 		class="pct"
 		class:big={i === 0}
+		class:end={i === ticks.length - 1}
 		style:--near={near}
 		style:--far={fx === null ? near : `${place(state.mx + fx, sm.p[1] - sm.n[1] * (sm.half + 10))} translate(-100%, -50%)`}
 		style:opacity={i === 0 ? clamp01(dBand * 6) : dTicks}>{tickLabel[i]}</span
@@ -353,6 +354,11 @@
 			transform: var(--near);
 		}
 		.lead {
+			display: none;
+		}
+		/* On phones the rim sits under the caption and the top under the header bar. */
+		.pct.big,
+		.pct.end {
 			display: none;
 		}
 	}
