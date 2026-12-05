@@ -245,15 +245,17 @@
 
 			// The reading turns over in time, not by scroll: a short iris from the centre.
 			const heading = wiping ? inc : cur;
-			// Whether the wanted reading can be shown now (its picture is in). Until then — or for
-			// good, if the picture cannot be loaded — the dial and the sentence keep naming the reading
-			// that is on screen, so they never say one thing while the lens shows another.
-			const can = !unavailable.includes(want) && (flat || !gl || gl.has(want));
-			const naming = can ? want : heading;
-			if (naming !== active) active = naming;
-			if (want !== heading && can) {
+			// A reading can be shown when its picture is in. What the lens goes to: the wanted reading
+			// when it can be shown; otherwise the one on screen stays — unless that one has lost its
+			// picture as well (the flat figure's picture failed after the reading was already up),
+			// then it gives way to the heat reading. The dial and the sentence name that same reading,
+			// so they never say one thing while the lens shows another.
+			const shows = (r: Reading) => !unavailable.includes(r) && (flat || !gl || gl.has(r));
+			const target: Reading = shows(want) ? want : shows(heading) || !shows('heat') ? heading : 'heat';
+			if (target !== active) active = target;
+			if (target !== heading) {
 				if (wiping && wipe > 0.5) cur = inc;
-				inc = want;
+				inc = target;
 				wipe = 0;
 				wiping = true;
 			}
