@@ -15,7 +15,20 @@
 	import Readout from '#lib/b3-cinematic-v9/Readout.svelte';
 	import Doors from '#lib/b3-cinematic-v9/Doors.svelte';
 	import { clips } from '#lib/b3-cinematic-v9/media.js';
-	import { sample, seg } from '#lib/b3-cinematic-v9/motion.js';
+	import { sample, seg, type Frame } from '#lib/b3-cinematic-v9/motion.js';
+
+	/**
+	 * Room for the readout beside the plume: the window is wide enough that the panel clears the
+	 * steam and tall enough that the first stage's words sit below it. Otherwise (phones, tablets,
+	 * small windows) the panel is left out and a word on the plume tells what remains.
+	 */
+	let roomy = $state(true);
+	$effect(() => {
+		const on = () => (roomy = innerWidth > 700 && innerHeight >= 680 && innerWidth >= 680 + 0.72 * innerHeight);
+		on();
+		addEventListener('resize', on);
+		return () => removeEventListener('resize', on);
+	});
 
 	/** The readout takes the red of the coloured steam (an sRGB value: it feeds a custom property). */
 	const exAccent = 'rgb(246, 110, 96)';
@@ -66,6 +79,28 @@
 	<link rel="preload" as="image" href="../b3-cinematic-v2/media/city-start.webp" />
 </svelte:head>
 
+{#snippet exPanel(f: Frame)}
+	<div style:--b-accent={exAccent}>
+		<Readout
+			id="ex"
+			title="Energy vs. exergy"
+			d={seg(f.p, 0.66, 0.9)}
+			series={[
+				{ kind: 'accent', points: exergy, lower: exergy.map(([x]) => [x, 0] as const) },
+				{ kind: 'solid', points: energy }
+			]}
+			legend={[
+				{ label: 'Energy', kind: 'solid' },
+				{ label: 'Exergy', kind: 'accent' }
+			]}
+			rows={[
+				['Energy kept', '100 %'],
+				['Exergy kept', '14 %']
+			]}
+		/>
+	</div>
+{/snippet}
+
 <div class="b-root" id="top" {@attach toneWatch}>
 	<a class="skip" href="#doors">Skip to content</a>
 	<Header {onLight} />
@@ -98,30 +133,10 @@
 			fxPhone={0.56}
 			hold={1.5}
 			precise
+			panel={roomy ? exPanel : undefined}
 		>
 			{#snippet overlay(f)}
-				<SteamExergy {f} w={clips.steam.w} h={clips.steam.h} />
-			{/snippet}
-			{#snippet panel(f)}
-				<div style:--b-accent={exAccent}>
-					<Readout
-						id="ex"
-						title="Energy vs. exergy"
-						d={seg(f.p, 0.66, 0.9)}
-						series={[
-							{ kind: 'accent', points: exergy, lower: exergy.map(([x]) => [x, 0] as const) },
-							{ kind: 'solid', points: energy }
-						]}
-						legend={[
-							{ label: 'Energy', kind: 'solid' },
-							{ label: 'Exergy', kind: 'accent' }
-						]}
-						rows={[
-							['Energy kept', '100 %'],
-							['Exergy kept', '14 %']
-						]}
-					/>
-				</div>
+				<SteamExergy {f} w={clips.steam.w} h={clips.steam.h} remainder={!roomy} />
 			{/snippet}
 		</Scene>
 

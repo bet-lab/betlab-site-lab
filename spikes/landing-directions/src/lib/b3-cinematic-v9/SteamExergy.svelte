@@ -5,14 +5,26 @@
 	// rise out of the bore riding the measured motion of the steam. The colour rises from the mouth as
 	// the scene is scrolled. Without WebGL (or after a lost context) the plain film shows, with the words.
 	// The figures are a worked case (see notes/b3-cinematic-v8.md): a saturated exhaust at 60 °C mixing
-	// into air at 5 °C. What is left at the top is told by the readout panel beside the scene.
+	// into air at 5 °C. What is left at the top is told by the readout panel beside the scene; where
+	// there is no room for the panel (`remainder`), a last word near the top of the plume tells it.
 	import type { Attachment } from 'svelte/attachments';
 	import { clamp01, reducedQuery, seg, type Frame } from './motion.js';
 	import { createParticles, createStage, LOOP, type MapMode, type Particles, type Stage, type Veil } from './steamField.js';
 	import { HC, off, width } from './steamTrack.js';
 	import { rim } from './steamRim.js';
 
-	let { f, w, h }: { f: Frame; w: number; h: number } = $props();
+	let {
+		f,
+		w,
+		h,
+		remainder = false
+	}: {
+		f: Frame;
+		w: number;
+		h: number;
+		/** Tell what is left with a word on the plume (the readout panel is not shown). */
+		remainder?: boolean;
+	} = $props();
 
 	const PLATE = '../b3-cinematic-v8/media/steam-plate.webp';
 	const REACH = '../b3-cinematic-v8/media/steam-reach.png';
@@ -217,7 +229,9 @@
 	};
 
 	// Words. The three ways exergy is spent sit beside the plume's edge at the height where each
-	// happens, following the steam (positions taken from the plume track, smoothed in time).
+	// happens, following the steam (positions taken from the plume track, smoothed in time). Without
+	// the readout panel, what is left sits last, near where the plume leaves the frame, in the steam's
+	// own grey, and every word stands to the left of the plume (the panel's side is the plume's right).
 	const at = (k: number, hh: number) => {
 		const o = off[k];
 		const wd = width[k];
@@ -229,30 +243,37 @@
 	type Spot = {
 		label: string;
 		value: string;
-		/** Height above the rim (clip px), desk and phone. */
+		/** Height above the rim (clip px): beside the panel, without it, and on phones. */
 		hh: number;
+		hLow: number;
 		hPhone: number;
+		/** Side of the plume when the panel is shown (without it, always the left). */
 		side: 1 | -1;
-		phoneSide: 1 | -1;
 		ink: string;
+		/** Shown only when the readout panel is not. */
+		remainderOnly?: boolean;
 	};
 	// The words' own colour: the steam's red at that stage, lightened to read on the dark picture, and
 	// spent to grey with it.
 	const INK_OUTLET = 'oklch(0.8 0.15 28)';
 	const SPOTS: Spot[] = [
-		{ label: 'Mixing with air', value: '−22 kJ/kg', hh: 140, hPhone: 110, side: 1, phoneSide: -1, ink: 'oklch(0.82 0.11 29)' },
-		{ label: 'Dilution', value: '−17 kJ/kg', hh: 280, hPhone: 220, side: -1, phoneSide: -1, ink: 'oklch(0.84 0.065 30)' },
-		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 420, hPhone: 330, side: -1, phoneSide: -1, ink: 'oklch(0.86 0.025 30)' }
+		// Without the panel the three stages sit a little lower, leaving the top to what remains.
+		{ label: 'Mixing with air', value: '−22 kJ/kg', hh: 140, hLow: 125, hPhone: 115, side: 1, ink: 'oklch(0.82 0.11 29)' },
+		{ label: 'Dilution', value: '−17 kJ/kg', hh: 280, hLow: 240, hPhone: 225, side: -1, ink: 'oklch(0.84 0.065 30)' },
+		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 420, hLow: 350, hPhone: 335, side: -1, ink: 'oklch(0.86 0.025 30)' },
+		{ label: 'Remaining', value: '8 kJ/kg', hh: 455, hLow: 455, hPhone: 440, side: -1, ink: 'oklch(0.87 0.008 30)', remainderOnly: true }
 	];
 	/**
-	 * Per spot — desk, phone — the anchor (clip px) per loop frame, smoothed around the loop (sigma 4).
+	 * Per spot — beside the panel, on phones, without the panel — the anchor (clip px) per loop frame,
+	 * smoothed around the loop (sigma 4).
 	 */
 	const tables = SPOTS.map((sp) =>
 		// Desk: clear of the plume's edge (further on the right, where the steam bulges out low).
 		// Phone: closer in (the slice of the clip on screen is narrow).
 		([
 			[sp.side, sp.hh, 0.52, sp.side > 0 ? 34 : 18],
-			[sp.phoneSide, sp.hPhone, 0.42, 14]
+			[-1, sp.hPhone, 0.42, 14],
+			[-1, sp.hLow, 0.52, 18]
 		] as const).map(([side, hh, kw, gap]) => {
 			const raw = Array.from({ length: LOOP }, (_, k) => {
 				const a = at(k, hh);
@@ -292,14 +313,17 @@
 		const holdY = `max(0px, calc(${HEAD_ROOM + row * 48}px + 50% - ${atY}))`;
 		return `translate(calc(var(--fw) * ${fx}), calc(var(--fh) * ${fy})) translate(${side < 0 ? '-100%' : '0'}, -50%) translate(${hold}, ${holdY})`;
 	};
+	/** Which arrangement: 0 beside the panel, 1 phones, 2 without the panel on wider screens. */
+	const layout = $derived(phone ? 1 : remainder ? 2 : 0);
 	const spots = $derived(
 		SPOTS.map((sp, i) => {
-			const side = phone ? sp.phoneSide : sp.side;
-			const p = tables[i][phone ? 1 : 0][kNow];
-			const hh = phone ? sp.hPhone : sp.hh;
+			const side: 1 | -1 = layout === 0 ? sp.side : -1;
+			const p = tables[i][layout][kNow];
+			const hh = [sp.hh, sp.hPhone, sp.hLow][layout];
 			const shown = front === Infinity ? 1 : clamp01((front - hh * 1.15 - 40) / 80);
 			return { ...sp, side, p, shown };
 		})
+			.filter((sp) => layout !== 0 || !sp.remainderOnly)
 			// Listed from the mouth upwards: the last is the top row.
 			.map((sp, i, all) => ({ ...sp, row: all.length - 1 - i }))
 	);
