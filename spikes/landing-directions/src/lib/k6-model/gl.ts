@@ -31,6 +31,11 @@ export interface Renderer {
 	 */
 	load(slot: Slot, url: string, current?: () => boolean): Promise<void>;
 	has(slot: Slot): boolean;
+	/**
+	 * Count no slot as loaded any more: the set is being replaced. The old pictures stay in the
+	 * slots until the new ones arrive, so the caller must not draw a slot before it is loaded again.
+	 */
+	forget(): void;
 	resize(cssW: number, cssH: number, dpr: number): void;
 	draw(d: Draw): void;
 	dispose(): void;
@@ -143,6 +148,7 @@ export function createRenderer(canvas: HTMLCanvasElement, onLost: () => void): R
 			});
 		},
 		has: (slot) => loaded.has(slot),
+		forget: () => loaded.clear(),
 		resize(cssW, cssH, dpr) {
 			ratio = dpr;
 			const w = Math.max(1, Math.round(cssW * dpr));

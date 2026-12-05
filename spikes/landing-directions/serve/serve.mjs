@@ -198,8 +198,8 @@ const handler = (req, res) => {
 						// (same device and inode). What stood at the path before the open is not evidence: the
 						// directories above it could have led elsewhere at that moment.
 						// (Node cannot open a path relative to an open directory, so this is as tight as it
-						// gets here: only someone who can already write to the build directory, as this user,
-						// could swap directories in step with these few lines.)
+						// gets here: only someone who can already rename entries in the build directory or
+						// in a directory above it could swap directories in step with these few lines.)
 						const is = (x) => x !== null && x.dev === st.dev && x.ino === st.ino;
 						const look = () => {
 							try {
