@@ -26,26 +26,35 @@
 	import { toast } from 'svelte-sonner';
 	import { cn } from '#lib/utils.js';
 	import { studyBySlug } from '#lib/board/studies.js';
+	import { styleFamilies, studyStyle } from '#lib/board/styles.js';
 	import { handleOf } from '#lib/board/types.js';
 	import Clip from '#lib/specs-draft/Clip.svelte';
 	import Demo from '#lib/specs-draft/Demo.svelte';
 	import LiveDialog from '#lib/specs-draft/LiveDialog.svelte';
 	import { clipOf, studyBuilt, type ClipRec } from '#lib/specs-draft/clips.js';
-	import { specs } from '#lib/specs-draft/specs.js';
+	import { isOnBoard, specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
 	import { terms } from '#lib/specs-draft/terms.js';
 	import { proposedTerms } from '#lib/specs-draft/terms-proposed.js';
 	import { groupKo, type StudySpec, type Term, type TermGroup } from '#lib/specs-draft/types.js';
 
 	const cssHref = appCss.startsWith('/') ? `..${appCss}` : appCss;
 
+	// Glossary terms first; a term proposed in a study file joins unless its id is already taken.
 	const allTerms: Term[] = [...terms, ...proposedTerms];
+	for (const t of studyProposedTerms) if (!allTerms.some((x) => x.id === t.id)) allTerms.push(t);
 	const termById = new Map(allTerms.map((t) => [t.id, t]));
 	const groups = Object.keys(groupKo) as TermGroup[];
 	const short = (t: Term) => t.en.replace(/\s*\(.*\)\s*$/, '');
 
-	const labelOf = (slug: string) => studyBySlug.get(slug)?.label ?? slug;
+	/** The board's label, or one read from the slug ("b3-cinematic-v3" → "B3 v3") before it is on the board. */
+	const labelOf = (slug: string) => {
+		const l = studyBySlug.get(slug)?.label;
+		if (l) return l;
+		const v = slug.match(/-v(\d+)$/)?.[1];
+		return `${slug.split('-')[0].toUpperCase()}${v ? ` v${v}` : ''}`;
+	};
 	const compact = (s: string) => s.replace(/\s+/g, '');
-	const titleOf = (slug: string) => (studyBySlug.get(slug)?.nameKo ?? slug).split(' — ')[0];
+	const titleOf = (slug: string) => (isOnBoard(slug) ? (studyBySlug.get(slug)?.nameKo ?? slug).split(' — ')[0] : '보드에 아직 없음');
 	const fmt = (x: number) => (Math.round(x * 100) / 100).toString();
 
 	const endOf = (s: StudySpec) => Math.max(1, ...s.sequence.map((st) => st.span?.[1] ?? 0));
@@ -105,6 +114,17 @@
 	let mainEl: HTMLElement | undefined = $state();
 
 	const spec = $derived(specs.find((s) => s.study === cur) ?? specs[0]);
+
+	/** The study list grouped by style family (the board's axis), each family in board order. */
+	const familyOf = (slug: string) => studyStyle[slug] ?? studyStyle[slug.replace(/-v\d+$/, '')];
+	const railGroups = (() => {
+		const groups = styleFamilies
+			.map((f) => ({ id: f.id as string, title: f.title, items: specs.filter((s) => familyOf(s.study) === f.id) }))
+			.filter((g) => g.items.length);
+		const rest = specs.filter((s) => !familyOf(s.study));
+		if (rest.length) groups.push({ id: 'other', title: '그 밖의 시안', items: rest });
+		return groups;
+	})();
 
 	const shownTerms = $derived.by(() => {
 		const k = q.trim().toLowerCase();
@@ -180,6 +200,8 @@
 		} else {
 			const s = sp.get('s');
 			if (s && specs.some((x) => x.study === s)) cur = s;
+			// The list is grouped by family, so the chosen study can sit far down: bring it into view.
+			void tick().then(() => document.querySelector('nav [data-cur]')?.scrollIntoView({ block: 'center' }));
 		}
 	});
 
@@ -325,7 +347,9 @@
 		<Tabs.Content value="studies" class="m-0 flex min-h-0 flex-1 max-[900px]:flex-col">
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<ul class="grid gap-1 max-[900px]:flex max-[900px]:overflow-x-auto">
-					{#each specs as s (s.study)}
+					{#each railGroups as g (g.id)}
+						<li class="px-1.5 pt-3 pb-1 text-[12px] font-semibold text-muted-foreground first:pt-1 max-[900px]:hidden">{g.title}</li>
+					{#each g.items as s (s.study)}
 						{@const cover = clipOf(s.study, 'seq-0')}
 						<li class="max-[900px]:shrink-0">
 							<button
@@ -334,6 +358,7 @@
 									cur === s.study && 'bg-background shadow-sm ring-1 ring-foreground/10'
 								)}
 								onclick={() => pickStudy(s.study)}
+								data-cur={cur === s.study ? '' : undefined}
 							>
 								{#if cover}<img src="..{cover.poster}" alt="" class="h-9 w-14 shrink-0 object-cover" />{:else}<img src="../board/media/{s.study}-1.webp" alt="" class="h-9 w-14 shrink-0 object-cover" />{/if}
 								<span class="grid min-w-0">
@@ -342,6 +367,7 @@
 								</span>
 							</button>
 						</li>
+					{/each}
 					{/each}
 				</ul>
 			</nav>

@@ -12,13 +12,17 @@
 // src/lib/specs-draft/clips.json. Needs ffmpeg.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { specs } from '../src/lib/specs-draft/specs.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const studyDir = join(root, 'src/lib/specs-draft/studies');
+const specs = readdirSync(studyDir)
+	.filter((f) => f.endsWith('.json'))
+	.sort()
+	.map((f) => JSON.parse(readFileSync(join(studyDir, f), 'utf8')));
 const manifestPath = join(root, 'src/lib/specs-draft/clips.json');
 const mediaRoot = join(root, 'static/specs/media');
 const W = 1440;
@@ -145,6 +149,9 @@ for (const c of wanted(only)) {
 	]);
 	rmSync(tmp, { recursive: true, force: true });
 
+	// Several recorders may run at once (on different studies): merge into the file as it is now.
+	const current = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
+	Object.assign(manifest, current);
 	manifest[`${c.study}/${c.key}`] = {
 		file: `/specs/media/${c.study}/${c.key}.mp4`,
 		poster: `/specs/media/${c.study}/${c.key}.jpg`,

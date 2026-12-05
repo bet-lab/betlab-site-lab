@@ -25,14 +25,16 @@
 	import { elementById, studyBySlug } from '#lib/board/studies.js';
 	import { handleOf } from '#lib/board/types.js';
 	import Demo from '#lib/specs-draft/Demo.svelte';
-	import { specs } from '#lib/specs-draft/specs.js';
+	import { specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
 	import { terms } from '#lib/specs-draft/terms.js';
 	import { proposedTerms } from '#lib/specs-draft/terms-proposed.js';
 	import { groupKo, type StudySpec, type Term, type TermGroup } from '#lib/specs-draft/types.js';
 
 	const cssHref = appCss.startsWith('/') ? `..${appCss}` : appCss;
 
+	// Glossary terms first; a term proposed in a study file joins unless its id is already taken.
 	const allTerms: Term[] = [...terms, ...proposedTerms];
+	for (const t of studyProposedTerms) if (!allTerms.some((x) => x.id === t.id)) allTerms.push(t);
 	const termById = new Map(allTerms.map((t) => [t.id, t]));
 	const groups = Object.keys(groupKo) as TermGroup[];
 	const short = (t: Term) => t.en.replace(/\s*\(.*\)\s*$/, '');
