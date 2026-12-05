@@ -160,10 +160,10 @@ void main() {
 	// drifted below the rim's height is coloured like the rest (it counts as higher: it has mixed).
 	float above = 1.0 - (1.0 - smoothstep(20.5, 23.5, abs(px.x - uRim.x))) * smoothstep(-1.0, 1.5, -h);
 	float hh = h >= 0.0 ? h : -h * 2.5;
-	float front = 1.0 - smoothstep(uFront - 56.0, uFront, hh);
+	float dm = distance(px, uRim);
 	vec4 d0 = texture(uD, uv);
 	float reach = d0.g;
-	if (above * front * reach <= 0.0) { o = vec4(tone(c), 1.0); return; }
+	if (above * reach <= 0.0 || dm * 0.85 > uFront) { o = vec4(tone(c), 1.0); return; }
 	// Near: a light blur (keeps the steam's grain). Wide: how dense the steam is around here.
 	vec2 t = 1.0 / vec2(${CW / 2}.0, ${CH / 2}.0);
 	float near = d0.r * 0.4;
@@ -185,6 +185,8 @@ void main() {
 	}
 	wide = (wide + near * 4.0) / (wsum + 4.0);
 	float fine = densAt(px, c);
+	// Growth: the colour blooms out of the mouth, quicker through the dense core than at the edges.
+	float front = 1.0 - smoothstep(uFront - 120.0, uFront, dm * mix(1.2, 0.85, smoothstep(0.4, 0.95, wide)));
 	float amount = smoothstep(0.05, 0.42, mix(near, fine, 0.3)) * reach * above * front * uTint;
 	// Heat: height first, then mixing (thin steam at the edge has cooled).
 	float hn = clamp(hh / ${TOP}.0, 0.0, 1.0);
@@ -246,7 +248,7 @@ void main() {
 	float steam = smoothstep(0.14, 0.5, d0.r) * d0.g;
 	float hn = clamp(h / ${TOP}.0, 0.0, 1.0);
 	float heat = pow(1.0 - hn, 1.8) * (0.4 + 0.6 * smoothstep(0.3, 0.9, d0.r));
-	float a = steam * vLife * (1.0 - body) * (1.0 - smoothstep(uFront - 40.0, uFront, h));
+	float a = steam * vLife * (1.0 - body) * (1.0 - smoothstep(uFront - 120.0, uFront, distance(vPx, uRim)));
 	a *= smoothstep(0.04, 0.3, heat) * uAmt * mix(0.55, 1.0, heat);
 	vec3 lad = ladder(heat);
 	vec3 col = lch(mix(0.8, 0.95, uBright) - 0.08 * heat, lad.y * 1.05 + 0.025, lad.z);
@@ -547,7 +549,14 @@ export function createParticles(count: number, size: number): Particles {
 		const dr = (1 - jet) * 0.22;
 		const wob = 0.16 * Math.sin(F * (0.04 + c * 0.05) + d * 6.283);
 		const tx = fx * (1 - jet) + vx[i] * jet + wob + dr * (a * 2 - 1);
-		const ty = fy * (1 - jet) + vy[i] * jet - dr * (0.3 + d * 0.7);
+		let ty = fy * (1 - jet) + vy[i] * jet - dr * (0.3 + d * 0.7);
+		// The smoothed field averages a puff's swelling (up and down) to almost nothing near the bore,
+		// but the steam as a whole leaves it upward: at least the rise measured on the steam's moving
+		// edges (median 0.55 px per frame between 120 and 240 px above the rim, 0.3 higher up).
+		const r = rim[((F % LOOP) + LOOP) % LOOP];
+		const hh = r[1] - py[i];
+		const floor = (0.5 + 0.12 * d) * (hh < 260 ? 1 : Math.max(0.55, 1 - (hh - 260) / 240));
+		ty = Math.min(ty, -floor);
 		px[i] += tx;
 		py[i] += ty;
 	};

@@ -7,7 +7,7 @@
 	// Values illustrative.
 	import type { Attachment } from 'svelte/attachments';
 	import { clamp01, reducedQuery, seg, type Frame } from './motion.js';
-	import { createParticles, createStage, LOOP, TOP, type MapMode, type Particles, type Stage } from './steamField.js';
+	import { createParticles, createStage, LOOP, type MapMode, type Particles, type Stage } from './steamField.js';
 	import { HC, off, width } from './steamTrack.js';
 	import { rim } from './steamRim.js';
 
@@ -31,7 +31,8 @@
 
 	/** How far the colour has risen out of the mouth (0..1 of the climb). */
 	const dGrow = $derived(seg(f.p, 0.04, 0.56));
-	const front = $derived(dGrow >= 1 ? Infinity : dGrow * (TOP + 90));
+	/** Its reach from the mouth (clip px): past every pixel of the frame before it completes. */
+	const front = $derived(dGrow >= 1 ? Infinity : dGrow * 980);
 
 	// The canvas reads the scroll through this plain object, so its set-up never re-runs on a change.
 	const live = { front: 0, tint: 0, dirty: true };
@@ -234,7 +235,7 @@
 		SPOTS.map((sp, i) => {
 			const side = phone ? sp.phoneSide : sp.side;
 			const p = tables[i][phone ? 1 : 0][kNow];
-			const shown = front === Infinity ? 1 : clamp01((front - (phone ? sp.hPhone : sp.hh) - 10) / 70);
+			const shown = front === Infinity ? 1 : clamp01((front - (phone ? sp.hPhone : sp.hh) * 1.15 - 40) / 80);
 			return { ...sp, side, p, shown };
 		})
 	);
