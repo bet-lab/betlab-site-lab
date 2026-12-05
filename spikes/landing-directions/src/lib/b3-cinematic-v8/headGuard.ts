@@ -6,7 +6,8 @@
 //   band — a shade in the section's own tone grows behind the header while words pass beneath it
 // Both read one model of where each block of words sits on screen. Positions come from scroll
 // arithmetic over geometry measured on resize (and, for a pinned scene, once more as it starts to
-// leave), so a scroll frame only writes custom properties, never reads layout.
+// leave), so a scroll frame writes custom properties and does not read layout — but for the frame a
+// scene starts to leave on, and while a link in the page holds keyboard focus (its box is read).
 //
 // Markup: a host carries `data-hg-host` (`stage` for a pinned scene: the `.stage` child is sticky,
 // `lead` for the opening scene, nothing for ordinary flow). Inside it, `data-hg` marks a block of
@@ -46,8 +47,11 @@ const BAND_NEAR = 10;
 const BAND_DEPTH = 72;
 /** Band: it lets go over this much as the last words rise past the header's top row (px). */
 const BAND_LEAVE = 12;
-/** A label rides on the film and drifts after it is measured: its box is taken this much larger (px). */
-const DRIFT = 8;
+/**
+ * A label rides on the film and drifts after it is measured (up to about 14 clip px over the loop):
+ * its box is taken this much larger (px).
+ */
+const DRIFT = 14;
 
 type Item = {
 	el: HTMLElement;
@@ -137,11 +141,16 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 		let full = 0;
 		let raf = 0;
 		let band = -1;
+		/** The block left unthinned for a link that holds keyboard focus inside the thinning band. */
+		let kept: HTMLElement | null = null;
+		const rq = matchMedia('(prefers-reduced-motion: reduce)');
 
 		/** Where the host's top sits on screen now. */
 		const hostTop = (h: Host, y: number) => {
 			const top = h.S - y;
-			if (h.kind !== 'stage' || !h.sticky) return top;
+			// (A stage taller than its section — a very short window, the stage keeps a minimum height —
+			// has no room to stick: it moves with the page.)
+			if (h.kind !== 'stage' || !h.sticky || h.stageH >= h.H) return top;
 			return Math.min(Math.max(top, 0), h.S + h.H - h.stageH - y);
 		};
 
@@ -214,6 +223,8 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 					it.el.removeAttribute('data-hg-on');
 					it.el.removeAttribute('data-hg-a');
 				}
+			kept?.removeAttribute('data-hg-keep');
+			kept = null;
 			hosts = [...root.querySelectorAll<HTMLElement>('[data-hg-host]')].map((el) => {
 				const kind = (el.dataset.hgHost || 'flow') as Host['kind'];
 				const stage = kind === 'stage' ? el.querySelector<HTMLElement>('.stage') : null;
@@ -261,7 +272,19 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 				return h;
 			});
 			for (const h of hosts) if (h.kind !== 'flow' && hostTop(h, scrollY) < 0) measureStage(h);
+			cancelAnimationFrame(raf);
 			frame();
+		};
+
+		/**
+		 * A link in the page's body that holds keyboard focus and sits in the zone under the header
+		 * (down to `end`): one in a pinned scene cannot be scrolled out of it.
+		 */
+		const held = (end: number) => {
+			const f = document.activeElement;
+			if (!(f instanceof HTMLElement) || !f.closest('main') || !f.matches(':focus-visible')) return null;
+			const r = f.getBoundingClientRect();
+			return r.top < end && r.bottom > 0 ? f : null;
 		};
 
 		/** Alpha of words at screen height `y` with the gate open by `g`. */
@@ -298,8 +321,10 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 				}
 				h.lift = lift;
 				const g = Math.min(1, lift / h.ramp);
-				// Before the opening scene settles, its words have risen with it since they were measured.
-				const rise = h.kind === 'lead' && !h.settled ? -LEAD_RISE * Math.min(1, lift / (LEAD_SETTLE * innerHeight)) : 0;
+				// Before the opening scene settles, its words have risen with it since they were measured
+				// (they hold still under reduced motion).
+				const rise =
+					h.kind === 'lead' && !h.settled && !rq.matches ? -LEAD_RISE * Math.min(1, lift / (LEAD_SETTLE * innerHeight)) : 0;
 				for (const it of h.items) {
 					const shown = it.bot > it.top;
 					const top = ht + it.top + rise;
@@ -334,13 +359,21 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 					}
 				}
 			}
-			if (mode === 'band') {
-				// A link with keyboard focus under the shade: the shade steps back so it and its ring show.
-				const f = document.activeElement;
-				if (f instanceof HTMLElement && f.closest('main') && f.matches(':focus-visible')) {
-					const r = f.getBoundingClientRect();
-					if (r.top < foot + BAND_DEPTH && r.bottom > 0) want = 0;
+			if (mode === 'fade') {
+				// A link with keyboard focus still inside the thinning band (taking focus brings it below
+				// the band where the page can scroll): the block that holds it is left whole, and only that one.
+				const f = held(e + len);
+				let keep: HTMLElement | null = null;
+				if (f) for (const h of hosts) for (const it of h.items) if (it.on && it.el.contains(f)) keep = it.el;
+				if (keep !== kept) {
+					kept?.removeAttribute('data-hg-keep');
+					keep?.setAttribute('data-hg-keep', '');
+					kept = keep;
 				}
+			}
+			if (mode === 'band') {
+				// A link with keyboard focus still under the shade: the shade steps back so it and its ring show.
+				if (held(foot + BAND_DEPTH)) want = 0;
 				if (Math.abs(want - band) > 0.002) {
 					band = want;
 					root.style.setProperty('--hg-band', want.toFixed(3));
@@ -371,14 +404,16 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 		};
 		/**
 		 * A link that takes keyboard focus while it sits beneath the header is in the viewport, so the
-		 * browser does not scroll to it — the header would cover it. Bring it down to just under the header.
+		 * browser does not scroll to it — the header would cover it, and under the header the variant
+		 * would hide it. Bring it down clear of the whole zone, so nothing else has to be uncovered for it.
 		 */
 		const onFocus = () => {
 			onScroll();
 			const f = document.activeElement;
 			if (!(f instanceof HTMLElement) || !f.closest('main') || !f.matches(':focus-visible')) return;
 			const r = f.getBoundingClientRect();
-			if (r.top < foot + 8 && r.bottom > crown) scrollBy({ top: r.top - (foot + 16), behavior: 'instant' });
+			const end = mode === 'fade' ? e + len : foot + BAND_DEPTH;
+			if (r.top < end && r.bottom > crown) scrollBy({ top: r.top - (end + 8), behavior: 'instant' });
 		};
 		let pend = 0;
 		const remeasure = () => {
@@ -393,7 +428,6 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 		// The page's height changes as fonts arrive and pictures size themselves: measure again.
 		const ro = new ResizeObserver(remeasure);
 		ro.observe(document.body);
-		const rq = matchMedia('(prefers-reduced-motion: reduce)');
 		rq.addEventListener('change', remeasure);
 		return () => {
 			cancelAnimationFrame(raf);
@@ -406,11 +440,13 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 			ro.disconnect();
 			delete root.dataset.head;
 			for (const v of ['--hg-band', '--hg-e', '--hg-l', '--hg-foot', '--hg-la', '--hg-lb']) root.style.removeProperty(v);
+			kept?.removeAttribute('data-hg-keep');
 			for (const h of hosts)
 				for (const it of [...h.items, ...h.marks]) {
 					it.el.removeAttribute('data-hg-on');
 					it.el.removeAttribute('data-hg-a');
 					it.el.removeAttribute('data-hg-glass');
+					for (const v of ['--hg-t', '--hg-g', '--hg-a']) it.el.style.removeProperty(v);
 				}
 		};
 	};

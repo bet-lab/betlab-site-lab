@@ -296,8 +296,8 @@
 			#000 calc(var(--hg-y0) + var(--hg-l))
 		);
 	}
-	/* A link that has keyboard focus, and its focus ring, are never thinned. */
-	:global(.b-root[data-head='fade'] [data-hg-on]:is(:focus-visible, :has(:focus-visible))) {
+	/* The block that holds a link with keyboard focus inside the band is left whole (headGuard marks it). */
+	:global(.b-root[data-head='fade'] [data-hg-on][data-hg-keep]) {
 		-webkit-mask-image: none;
 		mask-image: none;
 	}
