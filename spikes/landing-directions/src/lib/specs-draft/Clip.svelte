@@ -21,7 +21,10 @@
 
 	let video: HTMLVideoElement | undefined = $state();
 	let mounted = $state(false);
-	let failed = $state(false);
+	// A failure belongs to the file that failed: the same Clip is reused when the page switches to
+	// another study, and the next recording must get its own chance to load.
+	let failedFile = $state<string | null>(null);
+	const failed = $derived(!!rec && failedFile === rec.file);
 	onMount(() => (mounted = true));
 
 	$effect(() => {
@@ -57,7 +60,7 @@
 			bind:this={video}
 			src="..{rec.file}"
 			poster="..{rec.poster}"
-			onerror={() => (failed = true)}
+			onerror={() => (failedFile = rec.file)}
 			muted
 			loop
 			playsinline
