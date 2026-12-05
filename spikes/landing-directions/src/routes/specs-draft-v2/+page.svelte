@@ -25,7 +25,7 @@
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import { toast } from 'svelte-sonner';
 	import { cn } from '#lib/utils.js';
-	import { studyBySlug } from '#lib/board/studies.js';
+	import { elementById, studyBySlug } from '#lib/board/studies.js';
 	import { styleFamilies, studyStyle } from '#lib/board/styles.js';
 	import { handleOf } from '#lib/board/types.js';
 	import Clip from '#lib/specs-draft/Clip.svelte';
@@ -112,6 +112,9 @@
 	let q = $state('');
 	let live = $state<{ study: string; title: string; from: number; to?: number } | null>(null);
 	let mainEl: HTMLElement | undefined = $state();
+	/** Recordings are linked only in the browser (see Clip.svelte); covers that fail fall back. */
+	let mounted = $state(false);
+	let coverFailed = $state<string[]>([]);
 
 	const spec = $derived(specs.find((s) => s.study === cur) ?? specs[0]);
 
@@ -192,6 +195,7 @@
 	}
 
 	onMount(() => {
+		mounted = true;
 		const sp = new URLSearchParams(location.search);
 		if (sp.get('tab') === 'terms') {
 			tab = 'terms';
@@ -360,7 +364,13 @@
 								onclick={() => pickStudy(s.study)}
 								data-cur={cur === s.study ? '' : undefined}
 							>
-								{#if cover}<img src="..{cover.poster}" alt="" class="h-9 w-14 shrink-0 object-cover" />{:else}<img src="../board/media/{s.study}-1.webp" alt="" class="h-9 w-14 shrink-0 object-cover" />{/if}
+								{#if cover && mounted && !coverFailed.includes(s.study)}
+									<img src="..{cover.poster}" alt="" class="h-9 w-14 shrink-0 object-cover" onerror={() => (coverFailed = [...coverFailed, s.study])} />
+								{:else if elementById.has(`${s.study}:1`)}
+									<img src="../board/media/{s.study}-1.webp" alt="" class="h-9 w-14 shrink-0 object-cover" />
+								{:else}
+									<span class="h-9 w-14 shrink-0 bg-muted"></span>
+								{/if}
 								<span class="grid min-w-0">
 									<span class="text-[13px] font-semibold">{labelOf(s.study)}</span>
 									<span class="truncate text-[12px] text-muted-foreground">{titleOf(s.study)}</span>

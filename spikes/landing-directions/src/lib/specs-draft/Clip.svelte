@@ -1,7 +1,10 @@
 <script lang="ts">
 	// Draft v2: a recorded clip of a study (the spec's own record, see scripts/specs-clips.mjs).
 	// Plays muted while on screen (or, `hover`, only while pointed at), with an optional dashed
-	// outline around where the technique shows. A missing recording shows a quiet empty plate.
+	// outline around where the technique shows. Recordings are media, kept out of git like all
+	// media: the file is linked only in the browser (the prerender never follows it, so a clean
+	// checkout still builds), and a recording that is not on this machine shows an empty plate.
+	import { onMount } from 'svelte';
 	import type { ClipRec } from './clips.js';
 
 	type Props = {
@@ -17,6 +20,9 @@
 	let { rec, area, label, hover = false, class: cls = '' }: Props = $props();
 
 	let video: HTMLVideoElement | undefined = $state();
+	let mounted = $state(false);
+	let failed = $state(false);
+	onMount(() => (mounted = true));
 
 	$effect(() => {
 		const v = video;
@@ -46,11 +52,12 @@
 	onpointerenter={hover ? play : undefined}
 	onpointerleave={hover ? stop : undefined}
 >
-	{#if rec}
+	{#if rec && mounted && !failed}
 		<video
 			bind:this={video}
 			src="..{rec.file}"
 			poster="..{rec.poster}"
+			onerror={() => (failed = true)}
 			muted
 			loop
 			playsinline
@@ -68,7 +75,7 @@
 				{#if label}<span class="tag">{label}</span>{/if}
 			</span>
 		{/if}
-	{:else}
+	{:else if !rec || failed}
 		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">기록 없음</span>
 	{/if}
 </div>
