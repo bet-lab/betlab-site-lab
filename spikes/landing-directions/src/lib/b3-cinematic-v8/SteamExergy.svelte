@@ -16,20 +16,12 @@
 	const PLATE = '../b3-cinematic-v6/media/steam-plate.webp';
 	const REACH = '../b3-cinematic-v6/media/steam-reach.png';
 
-	// Display option from the page address, read on the client (the prerendered page is the default).
-	let mode = $state<MapMode>('both');
-	/** How much of the colour is laid on the steam (steamField.ts). */
-	let veil = $state<Veil>('b');
-	/** Whether the words take the colour of the steam at their height. */
-	let ink = $state(true);
+	// The picture as it was settled: the steam coloured and a few sparks over it, the colour laid on in
+	// full, the words in the colour of their stage.
+	const mode: MapMode = 'both';
+	const veil: Veil = 'a';
 	let phone = $state(false);
 	$effect(() => {
-		const q = new URLSearchParams(location.search);
-		const m = q.get('map');
-		if (m === 'field' || m === 'points' || m === 'both') mode = m;
-		const k = q.get('veil');
-		if (k === 'a' || k === 'b') veil = k;
-		ink = q.get('ink') !== 'a';
 		const mq = matchMedia('(max-width: 700px)');
 		const on = () => (phone = mq.matches);
 		on();
@@ -277,7 +269,7 @@
 	const lines = (name: string) => (name === 'Mixing with air' ? ['Mixing', 'with air'] : name === 'Cooling to ambient' ? ['Cooling to', 'ambient'] : [name]);
 </script>
 
-{#key `${mode}-${phone}-${veil}`}
+{#key phone}
 	<canvas class="gl" class:on={ready} aria-hidden="true" {@attach stage(mode, phone, veil)}></canvas>
 {/key}
 
@@ -290,7 +282,7 @@
 <span
 	class="loss left"
 	aria-hidden="true"
-	style:color={ink ? INK_OUTLET : null}
+	style:color={INK_OUTLET}
 	style:transform="{place(outlet[0], outlet[1])} translate(-100%, -50%)"
 	style:opacity={clamp01(dGrow * 6)}
 >
@@ -301,7 +293,7 @@
 		class="loss"
 		class:left={s.side < 0}
 		aria-hidden="true"
-		style:color={ink ? s.ink : null}
+		style:color={s.ink}
 		style:transform="{place(s.p[0], s.p[1])} {s.side < 0 ? 'translate(-100%, -50%)' : 'translate(0, -50%)'}"
 		style:opacity={s.shown}
 	>
