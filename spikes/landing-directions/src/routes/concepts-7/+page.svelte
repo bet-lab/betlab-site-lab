@@ -130,11 +130,6 @@
 			{@render card(c)}
 		{/each}
 	</section>
-
-	<footer>
-		분위기 그림은 생성 이미지이고, 영상은 참고용 화면 녹화입니다. 사설망 미리보기에서만 보이고 저장소에는
-		넣지 않습니다.
-	</footer>
 </main>
 
 <style>
@@ -305,11 +300,6 @@
 	video:focus-visible {
 		outline: 2px solid #a0481c;
 		outline-offset: 2px;
-	}
-	footer {
-		margin-top: 64px;
-		color: #6a6a66;
-		font-size: 14px;
 	}
 
 	/* Wide screens: the picture and the clips sit left, the reading column right. */
