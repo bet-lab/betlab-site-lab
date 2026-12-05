@@ -1,0 +1,358 @@
+<script lang="ts">
+	// Exergy, shown on the steam itself. The film's frame is drawn again on a WebGL canvas with the
+	// steam coloured by its exergy (steamField.ts): an amber just out of the stack's bore, cooling to
+	// copper as it rises and mixes, and back to the steam's own grey near the top. Optionally particles
+	// rise out of the bore riding the measured motion of the steam. The colour rises from the mouth as
+	// the scene is scrolled. Without WebGL (or after a lost context) the plain film shows, with the words.
+	// Values illustrative.
+	import type { Attachment } from 'svelte/attachments';
+	import { clamp01, reducedQuery, seg, type Frame } from './motion.js';
+	import { createParticles, createStage, LOOP, TOP, type MapMode, type Particles, type Stage } from './steamField.js';
+	import { HC, off, width } from './steamTrack.js';
+	import { rim } from './steamRim.js';
+
+	let { f, w, h }: { f: Frame; w: number; h: number } = $props();
+
+	const PLATE = '../b3-cinematic-v6/media/steam-plate.webp';
+	const REACH = '../b3-cinematic-v6/media/steam-reach.png';
+
+	// Display option from the page address, read on the client (the prerendered page is the default).
+	let mode = $state<MapMode>('both');
+	let phone = $state(false);
+	$effect(() => {
+		const m = new URLSearchParams(location.search).get('map');
+		if (m === 'field' || m === 'points' || m === 'both') mode = m;
+		const mq = matchMedia('(max-width: 700px)');
+		const on = () => (phone = mq.matches);
+		on();
+		mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
+
+	/** How far the colour has risen out of the mouth (0..1 of the climb). */
+	const dGrow = $derived(seg(f.p, 0.04, 0.56));
+	const front = $derived(dGrow >= 1 ? Infinity : dGrow * (TOP + 90));
+
+	// The canvas reads the scroll through this plain object, so its set-up never re-runs on a change.
+	const live = { front: 0, tint: 0, dirty: true };
+	$effect(() => {
+		live.front = front;
+		live.tint = clamp01(dGrow * 6);
+		live.dirty = true;
+	});
+
+	let ready = $state(false);
+
+	const stage = (m: MapMode, isPhone: boolean): Attachment<HTMLCanvasElement> => (canvas) => {
+		const rq = matchMedia(reducedQuery);
+		const box = canvas.parentElement!;
+		let st: Stage | null = null;
+		let parts: Particles | null = null;
+		let disposed = false;
+		let inView = false;
+		let raf = 0;
+		let vfcOn: HTMLVideoElement | null = null;
+		let vfc = 0;
+		let lastK = -1;
+		let loops = 0;
+		let lastSrc: unknown = null;
+		let shown = false;
+
+		const plate = new Image();
+		const reach = new Image();
+		plate.decoding = 'async';
+		reach.decoding = 'async';
+		let loaded = 0;
+
+		const build = () => {
+			if (disposed || loaded < 2 || st) return;
+			const r = box.getBoundingClientRect();
+			const scale = Math.min(1.5, Math.max(1, (r.width * Math.min(2, devicePixelRatio || 1)) / 1280));
+			const count = m === 'field' ? 0 : m === 'points' ? (isPhone ? 600 : 900) : isPhone ? 140 : 200;
+			parts = count ? createParticles(count, m === 'points' ? 12 : 4) : null;
+			try {
+				st = createStage(canvas, plate, reach, m, scale, parts);
+			} catch {
+				st = null;
+			}
+			if (st) start();
+		};
+		plate.onload = reach.onload = () => {
+			loaded++;
+			build();
+		};
+		plate.src = PLATE;
+		reach.src = REACH;
+
+		const film = () => {
+			const v = box.querySelector('video');
+			return v && v.classList.contains('on') && v.readyState >= 2 && !rq.matches ? v : null;
+		};
+		const still = () => {
+			const img = box.querySelector<HTMLImageElement>('img.poster');
+			return img && img.complete && img.naturalWidth ? img : null;
+		};
+
+		const draw = (src: TexImageSource, k: number, fresh: boolean) => {
+			if (!st) return;
+			if (lastK >= 0 && k < lastK - LOOP / 2) loops++;
+			if (lastK >= 0 && k > lastK + LOOP / 2) loops--;
+			lastK = k;
+			parts?.to(loops * LOOP + k);
+			st.draw({ src, k, front: live.front, tint: live.tint, pts: live.tint }, fresh);
+			live.dirty = false;
+			if (!shown) ready = shown = true;
+		};
+		const kOf = (t: number) => ((Math.floor(t * 30 + 0.5) % LOOP) + LOOP) % LOOP;
+
+		// Frame-exact: draw in the callback of the frame being presented.
+		const onFrame = (_now: number, meta: { mediaTime: number }) => {
+			const v = vfcOn;
+			if (!v) return;
+			vfc = v.requestVideoFrameCallback(onFrame);
+			if (!inView || film() !== v) return;
+			draw(v, kOf(meta.mediaTime), true);
+			lastSrc = v;
+		};
+		const follow = (v: HTMLVideoElement | null) => {
+			if (v === vfcOn) return;
+			if (vfcOn && vfc) vfcOn.cancelVideoFrameCallback(vfc);
+			vfcOn = v;
+			vfc = 0;
+			if (v && 'requestVideoFrameCallback' in v) vfc = v.requestVideoFrameCallback(onFrame);
+		};
+
+		const loop = () => {
+			raf = requestAnimationFrame(loop);
+			if (!st) return;
+			const v = film();
+			follow(v && 'requestVideoFrameCallback' in v ? v : null);
+			if (v && vfcOn === v) {
+				// The callback draws new frames; here a scroll change on the same frame, or a paused film
+				// moved to another frame without a callback.
+				const k = kOf(v.currentTime);
+				if (v.paused && !v.seeking && k !== lastK) {
+					draw(v, k, true);
+					lastSrc = v;
+				} else if (live.dirty && lastSrc === v) draw(v, lastK, false);
+				return;
+			}
+			if (v) {
+				draw(v, kOf(v.currentTime), true);
+				lastSrc = v;
+				return;
+			}
+			const img = still();
+			if (!img) return;
+			if (live.dirty || lastSrc !== img) {
+				draw(img, rq.matches ? kOf(1.5) : 0, lastSrc !== img);
+				lastSrc = img;
+			}
+		};
+		const start = () => {
+			cancelAnimationFrame(raf);
+			raf = inView ? requestAnimationFrame(loop) : 0;
+		};
+
+		const io = new IntersectionObserver(([e]) => {
+			inView = e.isIntersecting;
+			live.dirty = true;
+			start();
+		});
+		io.observe(canvas);
+		const onLost = (e: Event) => {
+			e.preventDefault();
+			cancelAnimationFrame(raf);
+			follow(null);
+			st = null;
+			ready = shown = false;
+		};
+		const onRestored = () => {
+			lastSrc = null;
+			lastK = -1;
+			build();
+		};
+		canvas.addEventListener('webglcontextlost', onLost);
+		canvas.addEventListener('webglcontextrestored', onRestored);
+		return () => {
+			disposed = true;
+			cancelAnimationFrame(raf);
+			follow(null);
+			io.disconnect();
+			canvas.removeEventListener('webglcontextlost', onLost);
+			canvas.removeEventListener('webglcontextrestored', onRestored);
+			st?.dispose();
+			st = null;
+			ready = false;
+		};
+	};
+
+	// Words. The three ways exergy is spent sit beside the plume's edge at the height where each
+	// happens, following the steam (positions taken from the plume track, smoothed in time).
+	const at = (k: number, hh: number) => {
+		const o = off[k];
+		const wd = width[k];
+		let i = 0;
+		while (i < HC.length - 2 && hh > HC[i + 1]) i++;
+		const t = (hh - HC[i]) / (HC[i + 1] - HC[i]);
+		return { c: o[i] + (o[i + 1] - o[i]) * t, w: wd[i] + (wd[i + 1] - wd[i]) * t };
+	};
+	type Spot = { label: string; pct: string; hh: number; side: 1 | -1; phoneSide: 1 | -1 };
+	const SPOTS: Spot[] = [
+		{ label: 'Mixing with air', pct: '−34 %', hh: 140, side: 1, phoneSide: -1 },
+		{ label: 'Dilution', pct: '−22 %', hh: 280, side: -1, phoneSide: -1 },
+		{ label: 'Cooling to ambient', pct: '−18 %', hh: 420, side: -1, phoneSide: -1 }
+	];
+	/** Per spot and side: the anchor (clip px) per loop frame, smoothed around the loop (sigma 4). */
+	const tables = SPOTS.map((sp) =>
+		([1, -1] as const).map((side) => {
+			const raw = Array.from({ length: LOOP }, (_, k) => {
+				const a = at(k, sp.hh);
+				return [rim[k][0] + a.c + side * (a.w * 0.42 + 14), rim[k][1] - sp.hh] as const;
+			});
+			const kern = Array.from({ length: 25 }, (_, i) => Math.exp(-0.5 * ((i - 12) / 4) ** 2));
+			const sum = kern.reduce((x, y) => x + y, 0);
+			return raw.map((_, k) => {
+				let x = 0;
+				let y = 0;
+				kern.forEach((wk, i) => {
+					const q = raw[(k + i - 12 + LOOP) % LOOP];
+					x += q[0] * wk;
+					y += q[1] * wk;
+				});
+				return [x / sum, y / sum] as const;
+			});
+		})
+	);
+
+	const kNow = $derived(((Math.floor(f.t * 30 + 0.5) % LOOP) + LOOP) % LOOP);
+	const place = (x: number, y: number) => `translate(calc(var(--fw) * ${(x / w).toFixed(5)}), calc(var(--fh) * ${(y / h).toFixed(5)}))`;
+	const spots = $derived(
+		SPOTS.map((sp, i) => {
+			const side = phone ? sp.phoneSide : sp.side;
+			const p = tables[i][side > 0 ? 0 : 1][kNow];
+			const shown = front === Infinity ? 1 : clamp01((front - sp.hh - 10) / 70);
+			return { ...sp, side, p, shown };
+		})
+	);
+	const outlet = $derived<[number, number]>([rim[kNow][0] - 34, rim[kNow][1] - 8]);
+	const lines = (name: string) => (name === 'Mixing with air' ? ['Mixing', 'with air'] : name === 'Cooling to ambient' ? ['Cooling to', 'ambient'] : [name]);
+</script>
+
+{#key `${mode}-${phone}`}
+	<canvas class="gl" class:on={ready} aria-hidden="true" {@attach stage(mode, phone)}></canvas>
+{/key}
+
+<p class="sr-only">
+	Exergy along the plume: 100 % at the outlet; mixing with air takes 34 %, dilution 22 % and cooling
+	to ambient 18 %; 10 % is left at the top.
+</p>
+
+<span class="pct" aria-hidden="true" style:transform="{place(outlet[0], outlet[1])} translate(-100%, -50%)" style:opacity={clamp01(dGrow * 6)}
+	>Outlet · 100 %</span
+>
+{#each spots as s (s.label)}
+	<span
+		class="loss"
+		class:left={s.side < 0}
+		aria-hidden="true"
+		style:transform="{place(s.p[0], s.p[1])} {s.side < 0 ? 'translate(-100%, -50%)' : 'translate(0, -50%)'}"
+		style:opacity={s.shown}
+	>
+		<span>
+			{#each lines(s.label) as ln, i (i)}<span class="ln" class:sp={i > 0}>{ln}</span>{/each}
+		</span><b>{s.pct}</b>
+	</span>
+{/each}
+
+<style>
+	.gl {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		display: block;
+		opacity: 0;
+	}
+	.gl.on {
+		opacity: 1;
+	}
+	.pct,
+	.loss {
+		position: absolute;
+		left: 0;
+		top: 0;
+		color: #fff;
+		font: 400 10.5px/1.2 var(--b-mono);
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		white-space: nowrap;
+		pointer-events: none;
+		will-change: transform;
+		text-shadow:
+			0 0 1px rgba(0, 0, 0, 0.9),
+			0 0 4px rgba(0, 0, 0, 0.55),
+			0 0 10px rgba(0, 0, 0, 0.45),
+			0 1px 20px rgba(0, 0, 0, 0.4);
+	}
+	.pct {
+		font-size: 13px;
+	}
+	.loss {
+		display: grid;
+		gap: 3px;
+	}
+	.loss::before {
+		content: '';
+		position: absolute;
+		inset: -26px -40px;
+		z-index: -1;
+		background: radial-gradient(
+			closest-side,
+			rgba(8, 11, 11, 0.4) 0%,
+			rgba(8, 11, 11, 0.34) 28%,
+			rgba(8, 11, 11, 0.2) 52%,
+			rgba(8, 11, 11, 0.08) 74%,
+			rgba(8, 11, 11, 0.02) 90%,
+			rgba(8, 11, 11, 0) 100%
+		);
+	}
+	.loss.left {
+		text-align: right;
+	}
+	.loss b {
+		font-weight: 400;
+		font-size: 13px;
+	}
+	.sp::before {
+		content: ' ';
+		white-space: pre;
+	}
+	@media (max-width: 700px) {
+		.loss {
+			font-size: 10px;
+			gap: 2px;
+		}
+		.ln {
+			display: block;
+		}
+		.sp::before {
+			content: none;
+		}
+		.loss b {
+			font-size: 12px;
+		}
+		.pct {
+			font-size: 10.5px;
+		}
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>
