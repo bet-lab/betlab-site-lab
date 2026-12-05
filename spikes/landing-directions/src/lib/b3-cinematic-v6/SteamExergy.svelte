@@ -58,6 +58,7 @@
 		let loops = 0;
 		let lastSrc: unknown = null;
 		let shown = false;
+		let settle = 0;
 
 		const kOf = (t: number) => ((Math.floor(t * 30 + 0.5) % LOOP) + LOOP) % LOOP;
 
@@ -134,8 +135,11 @@
 			if (v && vfcOn === v) {
 				// The callback draws new frames; here a scroll change on the same frame, or a paused film
 				// moved to another frame without a callback.
+				// After a paused film is moved, some engines hand the texture the old frame for a moment:
+				// upload it again for a few frames so the picture and its colour settle on the new one.
 				const k = kOf(v.currentTime);
-				if (v.paused && !v.seeking && k !== lastK) {
+				if (v.paused && !v.seeking && (k !== lastK || settle > 0)) {
+					settle = k !== lastK ? 8 : settle - 1;
 					draw(v, k, true);
 					lastSrc = v;
 				} else if (live.dirty && lastSrc === v) draw(v, lastK, false);
@@ -210,13 +214,14 @@
 	];
 	/** Per spot, desk and phone: the anchor (clip px) per loop frame, smoothed around the loop (sigma 4). */
 	const tables = SPOTS.map((sp) =>
+		// Desk: clear of the plume's edge. Phone: closer in (the slice of the clip on screen is narrow).
 		([
-			[sp.side, sp.hh],
-			[sp.phoneSide, sp.hPhone]
-		] as const).map(([side, hh]) => {
+			[sp.side, sp.hh, 0.52, 18],
+			[sp.phoneSide, sp.hPhone, 0.42, 14]
+		] as const).map(([side, hh, kw, gap]) => {
 			const raw = Array.from({ length: LOOP }, (_, k) => {
 				const a = at(k, hh);
-				return [rim[k][0] + a.c + side * (a.w * 0.42 + 14), rim[k][1] - hh] as const;
+				return [rim[k][0] + a.c + side * (a.w * kw + gap), rim[k][1] - hh] as const;
 			});
 			const kern = Array.from({ length: 25 }, (_, i) => Math.exp(-0.5 * ((i - 12) / 4) ** 2));
 			const sum = kern.reduce((x, y) => x + y, 0);
