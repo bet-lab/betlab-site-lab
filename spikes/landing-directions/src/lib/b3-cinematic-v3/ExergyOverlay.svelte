@@ -50,13 +50,25 @@
 		return { c: `rgb(${c[0]}, ${c[1]}, ${c[2]})`, a: a.a + (b.a - a.a) * k };
 	}
 	const rgb = (c: readonly number[]) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+	const edgeRamp = [
+		{ s: 0, c: 'rgb(255, 236, 205)', a: 0.95 },
+		{ s: 0.4, c: 'rgb(255, 255, 255)', a: 0.7 },
+		{ s: 1, c: 'rgb(255, 255, 255)', a: 0.32 }
+	];
+	const glowRamp = [
+		{ s: 0, c: 'rgb(255, 168, 80)', a: 0.36 },
+		{ s: 0.12, c: 'rgb(255, 150, 70)', a: 0.16 },
+		{ s: 0.3, c: 'rgb(230, 140, 90)', a: 0 },
+		{ s: 1, c: 'rgb(230, 140, 90)', a: 0 }
+	];
 	// The inner core: the hottest strip, near white, brightest just out of the bore and gone by the
 	// first station (at the rim itself the band stays saturated, so its foot reads against the steam).
 	const coreStops = [
 		{ s: 0, c: 'rgb(255, 226, 180)', a: 0.25 },
 		{ s: 0.05, c: 'rgb(255, 238, 206)', a: 0.8 },
 		{ s: 0.12, c: 'rgb(255, 214, 150)', a: 0.5 },
-		{ s: 0.24, c: 'rgb(255, 190, 110)', a: 0 }
+		{ s: 0.24, c: 'rgb(255, 190, 110)', a: 0 },
+		{ s: 1, c: 'rgb(255, 190, 110)', a: 0 }
 	];
 
 	/** Track state at footage time t: rim (x, y) and the centreline offsets, linearly between frames. */
@@ -116,12 +128,15 @@
 	const edgeL = $derived(edge(-1));
 	const edgeR = $derived(edge(1));
 	const bandPts = $derived(P([...edgeL, ...[...edgeR].reverse()]));
-	// Only the lower third carries a core: sampling it alone keeps the blurred area small.
+	// Only the lower third carries a core and a glow: sampling that part alone keeps the blurred
+	// area small (the filters re-run whenever the band moves).
 	const coreN = Math.round(S * 0.3);
 	const corePts = $derived(
 		P([...edge(-1, 0.34).slice(0, coreN + 1), ...edge(1, 0.34).slice(0, coreN + 1).reverse()])
 	);
-	const glowPts = $derived(P([...edge(-1, 1.4), ...edge(1, 1.4).reverse()]));
+	const glowPts = $derived(
+		P([...edge(-1, 1.4).slice(0, coreN + 1), ...edge(1, 1.4).slice(0, coreN + 1).reverse()])
+	);
 
 	// Branches: a stroke as wide as the share it carries, leaving the band's edge and bending out
 	// level to an end that stays put in the frame (it moves with the camera, not with the steam).
@@ -141,8 +156,32 @@
 	const dBand = $derived(seg(f.p, 0.04, 0.38));
 	const dBranch = (i: number) => seg(f.p, 0.26 + i * 0.1, 0.42 + i * 0.1);
 	const dTicks = $derived(seg(f.p, 0.62, 0.74));
-	/** Height the band has risen to: it grows out of the mouth, its tip feathered over 26 px. */
-	const tipY = $derived(state.my - (TOP + 30) * dBand);
+	/** How far up the band has grown (fraction of its height); its tip is feathered over 26 px. */
+	const FEATHER = 26 / TOP;
+	const tipS = $derived((1 + FEATHER) * dBand);
+	type Stop = { s: number; c: string; a: number };
+	/** Gradient stops cut at the growing tip: full below tipS − FEATHER, fading to 0 at tipS. */
+	function cut(stops: readonly Stop[], tip: number): Stop[] {
+		if (tip >= 1 + FEATHER) return [...stops];
+		const at = (x: number): Stop => {
+			let i = 0;
+			while (i < stops.length - 2 && x > stops[i + 1].s) i++;
+			const a = stops[i];
+			const b = stops[i + 1];
+			const k = clamp01((x - a.s) / (b.s - a.s));
+			return { s: x, c: k < 0.5 ? a.c : b.c, a: a.a + (b.a - a.a) * k };
+		};
+		const lo = Math.max(0, tip - FEATHER);
+		const out = stops.filter((st) => st.s < lo);
+		out.push(at(lo), { ...at(Math.min(1, Math.max(lo, tip))), a: 0 });
+		return out;
+	}
+	const fillStops = $derived(cut(ramp.map((r) => ({ s: r.s, c: rgb(r.c), a: r.a })), tipS));
+	const edgeStops = $derived(cut(edgeRamp, tipS));
+	const coreCut = $derived(cut(coreStops, tipS));
+	const glowCut = $derived(cut(glowRamp, tipS));
+	/** Everything else (ticks, glow, core) is clipped between the rim and the tip. */
+	const tipY = $derived(state.my - TOP * Math.min(1, tipS));
 
 	const tickAt = [0, ...stations.map((s) => s.s + 0.07), 0.995];
 	const tickLabel = ['Outlet · 100 %', '66 %', '44 %', '26 %', '10 %'];
@@ -172,24 +211,24 @@
 <svg class="ov" viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-hidden="true">
 	<defs>
 		<linearGradient id="b3v3-ex-fill" gradientUnits="userSpaceOnUse" x1="0" y1={state.my} x2="0" y2={state.my - TOP}>
-			{#each ramp as r (r.s)}
-				<stop offset={r.s} stop-color={rgb(r.c)} stop-opacity={r.a} />
+			{#each fillStops as r, i (i)}
+				<stop offset={r.s} stop-color={r.c} stop-opacity={r.a} />
 			{/each}
 		</linearGradient>
 		<linearGradient id="b3v3-ex-core" gradientUnits="userSpaceOnUse" x1="0" y1={state.my} x2="0" y2={state.my - TOP}>
-			{#each coreStops as r (r.s)}
+			{#each coreCut as r, i (i)}
 				<stop offset={r.s} stop-color={r.c} stop-opacity={r.a} />
 			{/each}
 		</linearGradient>
 		<linearGradient id="b3v3-ex-glow" gradientUnits="userSpaceOnUse" x1="0" y1={state.my} x2="0" y2={state.my - TOP}>
-			<stop offset="0" stop-color="rgb(255, 168, 80)" stop-opacity="0.36" />
-			<stop offset="0.12" stop-color="rgb(255, 150, 70)" stop-opacity="0.16" />
-			<stop offset="0.3" stop-color="rgb(230, 140, 90)" stop-opacity="0" />
+			{#each glowCut as r, i (i)}
+				<stop offset={r.s} stop-color={r.c} stop-opacity={r.a} />
+			{/each}
 		</linearGradient>
 		<linearGradient id="b3v3-ex-edge" gradientUnits="userSpaceOnUse" x1="0" y1={state.my} x2="0" y2={state.my - TOP}>
-			<stop offset="0" stop-color="rgb(255, 236, 205)" stop-opacity="0.95" />
-			<stop offset="0.4" stop-color="rgb(255, 255, 255)" stop-opacity="0.7" />
-			<stop offset="1" stop-color="rgb(255, 255, 255)" stop-opacity="0.32" />
+			{#each edgeStops as r, i (i)}
+				<stop offset={r.s} stop-color={r.c} stop-opacity={r.a} />
+			{/each}
 		</linearGradient>
 		{#each branches as b, i (b.label)}
 			<linearGradient id="b3v3-ex-br{i}" gradientUnits="userSpaceOnUse" x1={b.start[0]} y1="0" x2={b.end[0]} y2="0">
@@ -198,19 +237,14 @@
 				<stop offset="1" stop-color="rgb(150, 152, 156)" stop-opacity="0.22" />
 			</linearGradient>
 		{/each}
-		<!-- The band grows from the mouth; its rising tip is feathered. -->
-		<linearGradient id="b3v3-ex-tip" gradientUnits="userSpaceOnUse" x1="0" y1={tipY + 30} x2="0" y2={tipY}>
-			<stop offset="0" stop-color="#fff" />
-			<stop offset="1" stop-color="#fff" stop-opacity="0" />
-		</linearGradient>
-		<mask id="b3v3-ex-mask" maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
-			<!-- Nothing below the rim: the stack's front wall hides the band's foot. -->
-			<rect x="0" y="0" width={w} height={state.my} fill="url(#b3v3-ex-tip)" />
-		</mask>
-		<filter id="b3v3-ex-blur" x="-50%" y="-10%" width="200%" height="120%">
+		<!-- Between the rim (the stack's front wall hides the band's foot) and the growing tip. -->
+		<clipPath id="b3v3-ex-rim">
+			<rect x="0" y={tipY} width={w} height={Math.max(0, state.my - tipY)} />
+		</clipPath>
+		<filter id="b3v3-ex-blur" x="-40%" y="-6%" width="180%" height="112%">
 			<feGaussianBlur stdDeviation="4" />
 		</filter>
-		<filter id="b3v3-ex-soft" x="-50%" y="-10%" width="200%" height="120%">
+		<filter id="b3v3-ex-soft" x="-40%" y="-6%" width="180%" height="112%">
 			<feGaussianBlur stdDeviation="3" />
 		</filter>
 	</defs>
@@ -228,7 +262,7 @@
 		/>
 	{/each}
 
-	<g mask="url(#b3v3-ex-mask)">
+	<g clip-path="url(#b3v3-ex-rim)">
 		<polygon class="glow" points={glowPts} filter="url(#b3v3-ex-blur)" />
 		<polygon class="band" points={bandPts} />
 		<polygon class="core" points={corePts} filter="url(#b3v3-ex-soft)" />
@@ -293,7 +327,6 @@
 	}
 	.glow {
 		fill: url(#b3v3-ex-glow);
-		mix-blend-mode: screen;
 	}
 	.band {
 		fill: url(#b3v3-ex-fill);
