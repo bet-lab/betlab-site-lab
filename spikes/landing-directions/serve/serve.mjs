@@ -166,13 +166,6 @@ const handler = (req, res) => {
 				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 				return done(404);
 			}
-			// The file at the checked path, as it is now (device and inode): what gets opened must be it.
-			let before = null;
-			try {
-				before = fs.statSync(real);
-			} catch {
-				before = null;
-			}
 			fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW, (openErr, fd) => {
 				if (openErr) {
 					if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
@@ -199,24 +192,27 @@ const handler = (req, res) => {
 						}
 						if (statErr || !st.isFile()) return fail(404, 'not found\n');
 						// The check above was made on a path, and the tree can change between a check and an
-						// open. So it is made again now and tied to the descriptor: the path must still resolve
-						// to the same place inside the root, and the file found there must be the very file
-						// that is open (same device and inode).
+						// open. So it is made again now, after the open, and tied to the descriptor: the path
+						// must still resolve to the same place inside the root, and the file standing there —
+						// looked at before and after that resolution — must be the very file that is open
+						// (same device and inode). What stood at the path before the open is not evidence: the
+						// directories above it could have led elsewhere at that moment.
+						// (Node cannot open a path relative to an open directory, so this is as tight as it
+						// gets here: only someone who can already write to the build directory, as this user,
+						// could swap directories in step with these few lines.)
+						const is = (x) => x !== null && x.dev === st.dev && x.ino === st.ino;
+						const look = () => {
+							try {
+								return fs.statSync(real);
+							} catch {
+								return null;
+							}
+						};
+						const first = look();
 						const where = locate(real);
 						// the path now leads out of the root: refused
 						if (where === 'outside') return fail(403, '');
-						// It is the right file when it is the one that stood at the checked path just before
-						// the open, or the one that stands there now. (A build replacing files does not
-						// change the first; only a swap between that look and the open does.)
-						const is = (x) => x !== null && x.dev === st.dev && x.ino === st.ino;
-						let same = is(before);
-						if (!same) {
-							try {
-								same = where === real && is(fs.statSync(real));
-							} catch {
-								same = false;
-							}
-						}
+						const same = where === real && is(first) && is(look());
 						if (!same) {
 							// Not an escape: the file at that path was replaced or removed while it was being
 							// opened (a build in progress). This descriptor is no longer that file, so it is
