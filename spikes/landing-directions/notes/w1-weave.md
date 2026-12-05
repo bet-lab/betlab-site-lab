@@ -68,7 +68,7 @@ reduced motion: 고정·카메라 없음, 정지 장면 다섯이 차례로(입�
 두껍게(다져짐), 위에서 가늘게. 가장자리 되돌림 고리는 직물 밖 반 칸에 반원으로. 짜이지 않은 칸은 날실만, 벽에 그림자. 직물 상자(+고리·날실 끝)만 scissor로 칠한다.
 WebGL이 없으면 칸마다 색 사각 하나로 그리는 평면 대체(`FlatWeave`) — WebGL을 끈 Chromium에서 확인(`captures/w1-weave/checks/nogl-pair.png`).
 
-## 매체와 크레딧
+## 매체
 
 | 파일 | 출처 | 크기 · 무게 | 자리 |
 |---|---|---|---|
@@ -78,8 +78,7 @@ WebGL이 없으면 칸마다 색 사각 하나로 그리는 평면 대체(`FlatW
 | `plant` | "Weathered rusty refrigeration rack in a factory"(wirestock) | 900×600, AVIF 20KB | 살롱 |
 | `street` | "Sunny urban landscape"(magnific), 오른쪽 부동산 간판은 잘라 냄 | 720×900, AVIF 29KB | 살롱 |
 
-첫 화면에 필요한 것 약 0.44MB(AVIF), 페이지 전체 약 0.5MB(AVIF만 받음; 폴더는 WebP 대체 포함 2.2MB). **쓴 크레딧 0**(`creations_cost` 합계 0, 스톡 4건 모두 무료,
-검색 표시값은 장당 40). 생성 이미지는 쓰지 않았다(스톡으로 충분). 사진은 모두 따뜻하게 보정(MEDIA.md). 화면에 `Temporary stock` 표시.
+첫 화면에 필요한 것 약 0.44MB(AVIF), 페이지 전체 약 0.5MB(AVIF만 받음; 폴더는 WebP 대체 포함 2.2MB). 스톡 4건은 모두 무료다. 생성 이미지는 쓰지 않았다(스톡으로 충분). 사진은 모두 따뜻하게 보정(MEDIA.md). 화면에 `Temporary stock` 표시.
 
 ## 검사
 
@@ -113,7 +112,7 @@ WebGL이 없으면 칸마다 색 사각 하나로 그리는 평면 대체(`FlatW
 3. 띠는 16개(입면 10 + 실내·설비·거리 2씩). 표지 하나 = 띠 하나.
 4. reduced motion은 정지 장면 다섯(장면 문장이 모두 읽히도록).
 5. 메뉴·문 링크는 갈 곳이 없어 모두 `#top`(브리프대로). 건너뛰기 링크는 `#doors`.
-6. 생성 이미지를 쓰지 않았다(크레딧 0) — 스톡이 맞았다.
+6. 생성 이미지를 쓰지 않았다 — 스톡이 맞았다.
 
 ## 남은 문제(스스로 본 약점)
 

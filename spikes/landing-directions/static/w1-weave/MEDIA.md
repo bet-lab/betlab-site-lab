@@ -11,4 +11,4 @@
 | `plant.avif` · `plant.webp` | 스톡 사진(실사) | Magnific 스톡 "Weathered rusty refrigeration rack in a factory" · https://www.magnific.com/free-photo/weathered-rusty-refrigeration-rack-factory_24910396.htm | wirestock | 위와 같은 경로의 허가 원본(허가 이름 미확인) | 5689×3798을 900×600으로, 색온도 5200K 50%, 채도 0.92, AVIF crf 30 / WebP q72 | 2026-12-04 |
 | `street.avif` · `street.webp` | 스톡 사진(실사) | Magnific 스톡 "Sunny urban landscape" · https://www.magnific.com/free-photo/sunny-urban-landscape_29017538.htm | magnific | 위와 같은 경로의 허가 원본(허가 이름 미확인) | 5723×3815에서 x 894–3946 전체 높이(4:5, 오른쪽 부동산 간판 제외) 잘라 720×900, 색온도 5200K 50%, 채도 0.92, AVIF crf 30 / WebP q72 | 2026-12-04 |
 
-크레딧: 네 장 모두 무료 스톡이라 `creations_cost` 합계 0(검색 결과 표시값은 장당 40). 생성 이미지는 쓰지 않았다.
+네 장 모두 무료 스톡이다. 생성 이미지는 쓰지 않았다.

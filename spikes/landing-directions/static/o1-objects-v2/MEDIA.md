@@ -3,7 +3,7 @@
 수정판 페이지(`/o1-objects-v2/`)는 **원본 시안의 매체를 원본 경로로 읽는다**(`../o1-objects/media/…` — 표본 15개의 판 셋씩, 정지 구성의 분해 그림 `x/end.webp`).
 그 출처와 가공은 원본 기록 `static/o1-objects/MEDIA.md`에 있다. 여기에는 **이 수정판이 새로 만든 것만** 적는다.
 
-`media/`는 git이 무시한다. 새 그림도 모두 생성물이거나 생성물을 가공한 것이다(Magnific MCP, 2026-12-04, Premium 계정의 Personal 프로젝트).
+`media/`는 git이 무시한다. 새 그림도 모두 생성물이거나 생성물을 가공한 것이다(Magnific MCP, 2026-12-04).
 화면에는 표시하지 않는다(2026-12-04 사용자 지시 — 시안도 최종판처럼 다룬다). 원본이 달던 `Generated images`(무대 오른쪽 아래·정지 구성 끝)와 푸터의 `Design study O1 · generated images`는 걷었고, 생성물이라는 사실은 이 기록과 노트 `notes/o1-objects-v2.md`의 "화면 밖 기록" 절에 남긴다.
 허가: 생성·편집 도구의 응답에 허가 이름이 적혀 있지 않았다 — **미확인**(계정 플랜의 생성물 조건을 따른다). 채택할 때 확인한다.
 파일 주소는 만료되므로 적지 않고, 출처인 생성 기록(계정의 creation 페이지)의 주소는 공개 리포에 적지 않고 리포 밖 작업 기록에 둔다.
@@ -14,15 +14,15 @@
 원본의 분해 끝 렌더(`iGxtMbY3uK`, GPT 2.6, 2048×2048 — 원본 기록 참고) **한 장을 부품별로 잘라낸 것**이다. 새로 그린 그림이 아니라,
 다른 부품에 가려 있던 면만 편집 도구로 채웠다. 영상은 쓰지 않는다(원본의 프레임 88장 `x/f000–f087.webp`는 수정판이 받지 않는다).
 
-| 단계 | 도구 | 입력 → 결과 | creation id | 크레딧 |
-|---|---|---|---|---|
-| 배경 제거 | `images_remove_background` | 끝 렌더 `iGxtMbY3uK` → 투명 PNG | `1lIGBZBr4r` | 3 |
-| 팬 뒤 채우기 | `images_retouch`(erase, precise) | 끝 렌더 + 팬 마스크(직접 만들어 올림 `s7acEy9l8e`) → 모터 받침·코일이 드러난 그림 | `N21IjcE6D9` | 30 |
-| 지어낸 막대 지우기 | `images_retouch`(erase, precise) | 위 결과 + 막대 마스크(`YM7FPH2WeC`) — 채우기가 받침대 옆에 없던 막대를 그려서 | `SyEVHpxUb8` | 30 |
-| 코일 묶음 뒤 채우기 | `images_retouch`(erase, precise) | 위 결과 + 코일·받침 마스크(`1lIGvqlr4r`) → 케이싱 안쪽이 드러난 그림 | `XmRLGdNBfo` | 30 |
-| 앞판 옆면 다시 그리기 | `images_retouch`(replace, precise) | 막대를 지운 그림 + 옆면 마스크(`rgtnVOMxtc`) — 팬에 가려 있던 앞판 옆면이 뭉개져 채워져서, 아래의 살(louvre) 줄을 위까지 잇게 했다 | `w4Qp8zV7EI` | 75 |
-| 배경 제거 ×2 | `images_remove_background` | 위 두 결과의 투명 PNG | `CqTPpC5EEy`, `SyEVqh7Ub8` | 6 |
-| (쓰지 않음) | `images_segment` ×2 | 덮개·팬 마스크를 시험했으나 쓸 수 없는 결과(거의 전체가 선택됨) | `nVwQgFDYQD`, `N21IKYF6D9` | 70 |
+| 단계 | 도구 | 입력 → 결과 | creation id |
+|---|---|---|---|
+| 배경 제거 | `images_remove_background` | 끝 렌더 `iGxtMbY3uK` → 투명 PNG | `1lIGBZBr4r` |
+| 팬 뒤 채우기 | `images_retouch`(erase, precise) | 끝 렌더 + 팬 마스크(직접 만들어 올림 `s7acEy9l8e`) → 모터 받침·코일이 드러난 그림 | `N21IjcE6D9` |
+| 지어낸 막대 지우기 | `images_retouch`(erase, precise) | 위 결과 + 막대 마스크(`YM7FPH2WeC`) — 채우기가 받침대 옆에 없던 막대를 그려서 | `SyEVHpxUb8` |
+| 코일 묶음 뒤 채우기 | `images_retouch`(erase, precise) | 위 결과 + 코일·받침 마스크(`1lIGvqlr4r`) → 케이싱 안쪽이 드러난 그림 | `XmRLGdNBfo` |
+| 앞판 옆면 다시 그리기 | `images_retouch`(replace, precise) | 막대를 지운 그림 + 옆면 마스크(`rgtnVOMxtc`) — 팬에 가려 있던 앞판 옆면이 뭉개져 채워져서, 아래의 살(louvre) 줄을 위까지 잇게 했다 | `w4Qp8zV7EI` |
+| 배경 제거 ×2 | `images_remove_background` | 위 두 결과의 투명 PNG | `CqTPpC5EEy`, `SyEVqh7Ub8` |
+| (쓰지 않음) | `images_segment` ×2 | 덮개·팬 마스크를 시험했으나 쓸 수 없는 결과(거의 전체가 선택됨) | `nVwQgFDYQD`, `N21IKYF6D9` |
 
 - 부품의 경계는 로컬에서 Segment Anything(ViT-L, 점·상자 지정)으로 뽑았고, 배경과 만나는 가장자리는 배경 제거의 알파를 그대로 썼다.
 - `precise` 지우기는 마스크 밖 화소를 바꾸지 않는다(잰 값: 마스크 밖 평균 차이 0.004단계). 그래서 여섯 장을 분해된 자리에 다시 놓으면 끝 렌더와 같다
@@ -65,6 +65,6 @@
 
 합계 약 1.9MB(큰 화면 2.5MB). 원본은 4.9MB였다(분해 프레임 88장 3.2MB를 받지 않게 됐다).
 
-## 쓴 크레딧
+## 호출 수
 
-`creations_cost` 합계 **244**(13건: 지우기 3 · 다시 그리기 1 · 배경 제거 3 · 쓰지 않은 분할 시험 2 · 마스크 올리기 4는 0). 상한 5,000.
+편집 도구 호출 13건: 지우기 3 · 다시 그리기 1 · 배경 제거 3 · 쓰지 않은 분할 시험 2 · 마스크 올리기 4.
