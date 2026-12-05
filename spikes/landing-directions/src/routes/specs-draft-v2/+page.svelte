@@ -449,7 +449,8 @@
 						</div>
 
 						<ol class="grid gap-2">
-							{#each spec.sequence as st, i (i)}
+							<!-- Keyed by study: switching studies makes fresh clips, so each loads (and may fail) anew. -->
+							{#each spec.sequence as st, i (`${spec.study}-${i}`)}
 								{@const key = `${spec.study}-sequence-${i}`}
 								{@const rec = clipOf(spec.study, `seq-${i}`)}
 								<li
@@ -480,7 +481,7 @@
 					<section class="grid gap-5">
 						{@render secHead('effects', '효과', '점선 안이 그 효과가 보이는 자리')}
 						<ul class="grid gap-2">
-							{#each spec.effects as fx, i (i)}
+							{#each spec.effects as fx, i (`${spec.study}-${i}`)}
 								{@const key = `${spec.study}-effects-${i}`}
 								{@const rec = clipOf(spec.study, `fx-${i}`)}
 								{@const first = termById.get(fx.terms[0])}
