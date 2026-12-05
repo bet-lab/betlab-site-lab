@@ -201,6 +201,8 @@ export type Strand = {
 	/** Where the full strand ends, and its heading there. */
 	end: P;
 	endPhi: number;
+	/** Length from the crotch over which the gap to the bundle is still under 2 px. */
+	cusp: number;
 };
 
 export type Fade = {
@@ -217,6 +219,8 @@ export type Geometry = {
 	strands: Strand[];
 	/** The whole silhouette as one open polyline: up the left side, across the top, down the right side. */
 	outline: P[];
+	/** The silhouette for the optional hairline, broken where a crotch is still narrower than 2 px. */
+	edge: P[][];
 	/** Fades multiplied into the fill: each strand's end, and the growing front. */
 	fades: Fade[];
 	/** The lower bundle (below the first station): centre strip and a wider halo, as polygons. */
@@ -352,7 +356,8 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 		const nr = phi.map((f): P => [Math.sin(f), Math.cos(f)]);
 		const outer = c.map((q, i) => add(q, nr[i], (side * w) / 2));
 		const inner = c.map((q, i) => add(q, nr[i], (-side * w) / 2));
-		return { station: x, hb, width: w, c, phi, s, outer, inner, end: c[c.length - 1], endPhi: phi[phi.length - 1] };
+		const cusp = A * Math.sqrt(2 / G);
+		return { station: x, hb, width: w, c, phi, s, outer, inner, end: c[c.length - 1], endPhi: phi[phi.length - 1], cusp };
 	});
 
 	// Cut a strand's polyline at arc length L (interpolating the last point).
@@ -374,15 +379,23 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 	// that side, out along the strand's outer edge, across its end, back down its inner edge to the
 	// crotch, and on up the edge of what remains. The right side is then reversed.
 	const hTop = Math.min(top, grow);
-	const walk = (side: 1 | -1): P[] => {
+	// `ink` marks the points the optional hairline follows: not where a strand's inner edge and the
+	// bundle's edge are still closer than 2 px (the line would run into the crotch as a seam).
+	const walk = (side: 1 | -1): { out: P[]; ink: boolean[] } => {
 		const out: P[] = [];
+		const ink: boolean[] = [];
 		const edge = (sm: Sample) => add(sm.p, sm.n, side > 0 ? sm.hi : sm.lo);
+		const push = (e: P, on = true) => {
+			out.push(e);
+			ink.push(on);
+		};
 		// On the inside of a bend tighter than the half width the offset edge would loop back on
 		// itself; a point that steps backwards along the bundle is dropped (the edge creases instead).
 		let last: P | null = null;
+		let quiet = -Infinity;
 		const keep = (sm: Sample, e: P) => {
 			if (last && (e[0] - last[0]) * sm.n[1] - (e[1] - last[1]) * sm.n[0] < 0.25) return;
-			out.push(e);
+			push(e, sm.h > quiet);
 			last = e;
 		};
 		for (const sm of samples) {
@@ -391,25 +404,41 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 			if (k >= 0) {
 				const q = strands[k];
 				const L = grow - q.hb;
-				out.push(add(sm.p, sm.n, side > 0 ? sm.hi + q.width : sm.lo - q.width));
+				const cusp = q.cusp;
+				push(add(sm.p, sm.n, side > 0 ? sm.hi + q.width : sm.lo - q.width));
 				if (L > 0) {
-					out.push(...cutAt(q.outer, q.s, L).slice(1));
-					out.push(...cutAt(q.inner, q.s, L).reverse().slice(0, -1));
+					for (const e of cutAt(q.outer, q.s, L).slice(1)) push(e);
+					const inner = cutAt(q.inner, q.s, L);
+					for (let i = inner.length - 1; i > 0; i--) push(inner[i], q.s[i] > cusp);
 				}
 				const e = edge(sm);
-				out.push(e);
+				push(e, false);
 				last = e;
+				quiet = sm.h + cusp;
 				continue;
 			}
 			keep(sm, edge(sm));
 		}
 		if (hTop < top && hTop > samples[0].h) {
 			const sm = sampleAt(hTop);
-			out.push(edge(sm));
+			push(edge(sm));
 		}
-		return out;
+		return { out, ink };
 	};
-	const outline = [...walk(-1), ...walk(1).reverse()];
+	const L1 = walk(-1);
+	const R1 = walk(1);
+	const outline = [...L1.out, ...R1.out.reverse()];
+	const inkAll = [...L1.ink, ...R1.ink.reverse()];
+	const edgeRuns: P[][] = [];
+	let run: P[] = [];
+	outline.forEach((q, i) => {
+		if (inkAll[i]) run.push(q);
+		else if (run.length) {
+			if (run.length > 1) edgeRuns.push(run);
+			run = [];
+		}
+	});
+	if (run.length > 1) edgeRuns.push(run);
 
 	// Fades: each strand's end dissolves into the air (from 55 % of its length), the bundle's top over
 	// its last 80 px, and whatever is still growing over its last 26 px.
@@ -460,7 +489,7 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 		...low.map((q) => add(q.p, q.n, -k * (W0 / 2))),
 		...low.map((q) => add(q.p, q.n, k * (W0 / 2))).reverse()
 	];
-	return { top, samples, strands, outline, fades, core: strip(coreW), glow: strip(glowW), coreTop };
+	return { top, samples, strands, outline, edge: edgeRuns, fades, core: strip(coreW), glow: strip(glowW), coreTop };
 }
 
 /** Polyline → SVG path data (open). */

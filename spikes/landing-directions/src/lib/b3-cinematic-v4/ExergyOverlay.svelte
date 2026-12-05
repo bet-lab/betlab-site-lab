@@ -105,6 +105,7 @@
 	const tr = $derived(trackAt(f.t, v));
 	const g = $derived(build(tr, layout, grow, heat.coreW, heat.glowW));
 	const d = $derived(pathOf(g.outline));
+	const edgeD = $derived(v.edge ? g.edge.map(pathOf).join('') : '');
 
 	/** Gradient stops cut at a growing tip (fraction of the band's height): fading over 26 px. */
 	function cut(list: readonly Stop[], tip: number, feather: number): Stop[] {
@@ -224,7 +225,7 @@
 		<g mask="url(#b3v4-ex-mask)">
 			<path class="band" {d} />
 			{#if v.edge}
-				<path class="edge" {d} />
+				<path class="edge" d={edgeD} />
 			{/if}
 		</g>
 		{#if g.core.length}
@@ -285,6 +286,7 @@
 		stroke: url(#b3v4-ex-edge);
 		stroke-width: 1;
 		stroke-linejoin: round;
+		stroke-linecap: round;
 	}
 	.pct,
 	.loss {
