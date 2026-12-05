@@ -13,9 +13,17 @@
 	const rest = nav.filter((n) => n.id !== 'research');
 </script>
 
-<section class="doors" id="doors" data-tone="light" aria-label="Where to next" class:shown {@attach revealOnce(() => (shown = true))}>
-	<p class="label"><i aria-hidden="true"></i>{lab.name} · {lab.fullName}</p>
-	<ul>
+<section
+	class="doors"
+	id="doors"
+	data-tone="light"
+	data-hg-host
+	aria-label="Where to next"
+	class:shown
+	{@attach revealOnce(() => (shown = true))}
+>
+	<p class="label" data-hg><i aria-hidden="true"></i>{lab.name} · {lab.fullName}</p>
+	<ul data-hg>
 		{#each doors as d, i (d.id)}
 			<li id={d.id} style:--d={i}>
 				<a href={d.href}>

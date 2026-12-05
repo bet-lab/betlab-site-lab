@@ -17,6 +17,7 @@
 	import { clips } from '#lib/b3-cinematic-v9/media.js';
 	import { sample, seg, type Frame } from '#lib/b3-cinematic-v9/motion.js';
 	import { rim } from '#lib/b3-cinematic-v9/steamRim.js';
+	import { headGuard, readHeadMode, type HeadMode } from '#lib/b3-cinematic-v9/headGuard.js';
 
 	/**
 	 * The word at the stack's mouth has to stay clear of the scene's line: where its right edge and
@@ -54,6 +55,16 @@
 		steps.forEach((s, i) => (v -= drops[i] * Math.min(1, Math.max(0, (x - s) / 0.05))));
 		return 0.86 * v;
 	});
+
+	/**
+	 * Words passing under the clear header: two treatments to compare, chosen in the address
+	 * (`?head=fade`, `?head=band`; read in the browser, the prerendered page is the plain one).
+	 */
+	let head = $state<HeadMode | null>(null);
+	$effect(() => {
+		head = readHeadMode();
+	});
+	const guard = $derived(head ? headGuard(head, { marks: '.film .label, .film .loss' }) : null);
 
 	/** Header switches its wordmark to ink while it sits over a light section. */
 	let onLight = $state(false);
@@ -121,9 +132,9 @@
 	</dl>
 {/snippet}
 
-<div class="b-root" id="top" {@attach toneWatch}>
+<div class="b-root" id="top" {@attach toneWatch} {@attach guard}>
 	<a class="skip" href="#doors">Skip to content</a>
-	<Header {onLight} />
+	<Header {onLight} band={head === 'band'} />
 
 	<main>
 		<Hero />
@@ -187,6 +198,25 @@
 		color: var(--b-ink);
 		font-family: var(--b-sans);
 		-webkit-font-smoothing: antialiased;
+	}
+	/* Words thin out over a band under the header (`?head=fade`); see headGuard.ts. */
+	:global(.b-root[data-head='fade'] [data-hg-on]) {
+		--hg-y0: calc(var(--hg-e) - var(--hg-t));
+		-webkit-mask-image: linear-gradient(
+			180deg,
+			rgb(0 0 0 / calc(1 - var(--hg-g))) var(--hg-y0),
+			rgb(0 0 0 / calc(1 - var(--hg-g) * 0.62)) calc(var(--hg-y0) + var(--hg-l) * 0.5),
+			#000 calc(var(--hg-y0) + var(--hg-l))
+		);
+		mask-image: linear-gradient(
+			180deg,
+			rgb(0 0 0 / calc(1 - var(--hg-g))) var(--hg-y0),
+			rgb(0 0 0 / calc(1 - var(--hg-g) * 0.62)) calc(var(--hg-y0) + var(--hg-l) * 0.5),
+			#000 calc(var(--hg-y0) + var(--hg-l))
+		);
+	}
+	:global(.b-root[data-head='fade'] [data-hg-a]) {
+		filter: opacity(var(--hg-a));
 	}
 	/* The readout's two figures as words (no box), where the panel has no room. */
 	.kept {

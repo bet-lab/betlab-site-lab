@@ -143,6 +143,7 @@
 	{id}
 	aria-labelledby="{id}-title"
 	data-tone="dark"
+	data-hg-host="stage"
 	{@attach scrollState((v) => (s = v))}
 	style:--dock={dock}
 	style:--fx-desk={fx}
@@ -156,22 +157,24 @@
 			<div class="shade {shade}" aria-hidden="true"></div>
 		</div>
 
-		{#if panel}
-			<div class="panel {panelSide}" class:compact={panelCompact}>{@render panel(frame)}</div>
-		{/if}
+		<div class="words" data-hg="stage">
+			{#if panel}
+				<div class="panel {panelSide}" class:compact={panelCompact}>{@render panel(frame)}</div>
+			{/if}
 
-		<div class="caption" style:--cap={cap}>
-			<p class="eyebrow"><i aria-hidden="true"></i>{kicker}</p>
-			<h2 id="{id}-title">{line}</h2>
-		</div>
+			<div class="caption" style:--cap={cap}>
+				<p class="eyebrow"><i aria-hidden="true"></i>{kicker}</p>
+				<h2 id="{id}-title">{line}</h2>
+			</div>
 
-		<div class="ruler" aria-hidden="true" style:--cap={cap}>
-			<span class="idx">{String(n).padStart(2, '0')} / {String(of).padStart(2, '0')}</span>
-			<span class="ticks">
-				{#each ticks as i (i)}
-					<i class:major={i % 10 === 0} class:on={i / 40 <= draw + 0.001}></i>
-				{/each}
-			</span>
+			<div class="ruler" aria-hidden="true" style:--cap={cap}>
+				<span class="idx">{String(n).padStart(2, '0')} / {String(of).padStart(2, '0')}</span>
+				<span class="ticks">
+					{#each ticks as i (i)}
+						<i class:major={i % 10 === 0} class:on={i / 40 <= draw + 0.001}></i>
+					{/each}
+				</span>
+			</div>
 		</div>
 	</div>
 </section>
@@ -231,6 +234,16 @@
 			linear-gradient(0deg, rgba(8, 11, 11, 0.66) 0%, rgba(8, 11, 11, 0.22) 26%, rgba(8, 11, 11, 0) 42%);
 	}
 
+	/* The scene's words share one layer over the film (one mask can thin them all as the scene leaves). */
+	.words {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+		pointer-events: none;
+	}
+	.words > * {
+		pointer-events: auto;
+	}
 	.panel {
 		position: absolute;
 		top: 112px;
