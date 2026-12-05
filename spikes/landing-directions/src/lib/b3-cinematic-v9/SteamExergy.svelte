@@ -250,9 +250,10 @@
 	];
 	/** Per spot, desk and phone: the anchor (clip px) per loop frame, smoothed around the loop (sigma 4). */
 	const tables = SPOTS.map((sp) =>
-		// Desk: clear of the plume's edge. Phone: closer in (the slice of the clip on screen is narrow).
+		// Desk: clear of the plume's edge (further on the right, where the steam bulges out low).
+		// Phone: closer in (the slice of the clip on screen is narrow).
 		([
-			[sp.side, sp.hh, 0.52, 18],
+			[sp.side, sp.hh, 0.52, sp.side > 0 ? 34 : 18],
 			[sp.phoneSide, sp.hPhone, 0.42, 14]
 		] as const).map(([side, hh, kw, gap]) => {
 			const raw = Array.from({ length: LOOP }, (_, k) => {
