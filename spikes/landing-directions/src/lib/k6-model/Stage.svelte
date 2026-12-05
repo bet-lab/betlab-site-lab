@@ -5,7 +5,7 @@
 	// the same registered images, clipped to a circle.
 	import type { Attachment } from 'svelte/attachments';
 	import { lab } from '#lib/content.js';
-	import { createRenderer, type Renderer, type Slot } from './gl.js';
+	import { createRenderer, type Renderer } from './gl.js';
 	import { PHONE_QUERY, PLATES, READINGS, css, files, toCanvas, type PlateId, type Reading } from './plate.js';
 	import { PINNED, beat, ease, type Copy } from './script.js';
 
@@ -117,23 +117,27 @@
 			const current = () => mine === epoch;
 			const f = files(id, half);
 			const g = gl;
-			// Nothing of the set before counts as loaded any more. Its pictures still sit in the slots,
-			// so nothing is drawn until every picture in use — the model, and the reading on screen
-			// (and the one coming in) — is this set's: turning the window while the frame or the
-			// points are shown must not show the other layout's picture of them.
+			// Nothing of the set before counts as loaded any more, though its pictures still sit in the
+			// slots. The model is drawn again once its own three pictures are in — with the heat
+			// reading, which is one of them. A reading that was on screen (frame or points) comes back
+			// by the usual wipe when its picture of this set has arrived; if that picture never comes,
+			// the heat reading stays. So the other layout's picture of a reading is never drawn, and a
+			// reading that fails to load costs only that reading.
 			g.forget();
-			const first: Slot[] = ['base', 'depth', 'heat'];
-			for (const r of [cur, inc]) if (!first.includes(r)) first.push(r);
-			const rest = (['frame', 'points'] as const).filter((r) => !first.includes(r));
-			Promise.all(first.map((s) => g.load(s, f[s], current)))
+			cur = 'heat';
+			inc = 'heat';
+			wiping = false;
+			wipe = 0;
+			Promise.all([g.load('base', f.base, current), g.load('depth', f.depth, current), g.load('heat', f.heat, current)])
 				.then(() => {
 					// not for a set that was replaced, nor for a renderer that is gone (the context was
 					// lost while the pictures were on their way: the flat figure is showing instead)
 					if (mine !== epoch || gl !== g) return;
 					glReady = true;
 					canvas.classList.add('on');
-					// the readings not on screen follow; a wipe waits for its picture
-					for (const r of rest) g.load(r, f[r], current).catch(() => {});
+					// the other two readings follow; a wipe waits for its picture
+					g.load('frame', f.frame, current).catch(() => {});
+					g.load('points', f.points, current).catch(() => {});
 				})
 				.catch(() => {
 					if (mine === epoch) goFlat();
