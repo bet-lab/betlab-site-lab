@@ -70,7 +70,7 @@
 			</div>
 			<div>
 				<dt>사진·영상</dt>
-				<dd>{c.media}<br /><span class="cost">{c.cost}</span></dd>
+				<dd>{c.media}<br /><span class="volume">{c.volume}</span></dd>
 			</div>
 			<div>
 				<dt>걸리는 점</dt>
@@ -133,7 +133,7 @@
 
 	<footer>
 		분위기 그림은 생성 이미지이고, 영상은 참고용 화면 녹화입니다. 사설망 미리보기에서만 보이고 저장소에는
-		넣지 않습니다. 크레딧은 견적의 상한입니다.
+		넣지 않습니다.
 	</footer>
 </main>
 
@@ -269,7 +269,7 @@
 		margin: 0;
 		color: #2a2a28;
 	}
-	.cost {
+	.volume {
 		color: #6a6a66;
 		font-size: 14px;
 	}
