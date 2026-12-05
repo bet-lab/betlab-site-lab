@@ -99,23 +99,28 @@ export const specs: StudySpec[] = [
 		effects: [
 			{
 				what: '또렷한 정지 그림 위에 같은 컷의 짧은 영상을 움직임 마스크로 겹쳐, 김·구름·유리 반사·물결만 움직이고 쇠와 콘크리트의 가장자리는 정지 그림 그대로다.',
-				terms: ['cinemagraph']
+				terms: ['cinemagraph'],
+				clip: { at: 0.7, area: [0.5, 0, 0.5, 0.34] }
 			},
 			{
 				what: '영상은 끝과 처음을 녹여 이은 짧은 반복이라 이음매가 보이지 않는다.',
-				terms: ['loop']
+				terms: ['loop'],
+				clip: { at: 2.85, area: [0.62, 0.22, 0.19, 0.48] }
 			},
 			{
 				what: '네 컷을 같은 새벽 날씨·같은 렌즈·같은 색으로 맞추고, 영상의 색은 채널별 이득과 오프셋으로 정지 그림에 맞췄다.',
-				terms: ['color-grade']
+				terms: ['color-grade'],
+				clip: { at: 0.7 }
 			},
 			{
 				what: '위·왼쪽·아래 가장자리를 어두운 선형 그러데이션으로 눌러 내비와 글 뒤를 조용하게 한다(흐림 없음).',
-				terms: ['scrim']
+				terms: ['scrim'],
+				clip: { at: 0.7, area: [0, 0, 0.52, 1] }
 			},
 			{
 				what: '지시선은 1px 흰 선 아래에 3px의 옅은 어두운 받침을 깔아 밝은 하늘 위에서도 읽히고, 끝점은 반지름 2.6px의 점이며 붙는 순간 고리가 3px에서 13px로 0.62초에 퍼진다.',
-				terms: ['leader-line', 'ping']
+				terms: ['leader-line', 'ping'],
+				clip: { at: 0.08, to: 0.36, area: [0.04, 0.13, 0.76, 0.62] }
 			}
 		],
 		tech: [
@@ -258,31 +263,38 @@ export const specs: StudySpec[] = [
 		effects: [
 			{
 				what: '안개는 셰이더가 그린 네 겹이 깊이 사이에 끼어 가까운 사물 뒤와 먼 것 앞을 지나고, 바닥 안개와 위쪽의 짙은 띠가 더해진다.',
-				terms: ['haze', 'noise', 'depth-map']
+				terms: ['haze', 'noise', 'depth-map'],
+				clip: { at: 2.25 }
 			},
 			{
 				what: '평면 사진을 깊이 지도로 밀어 읽어, 카메라가 옆으로 가거나 다가갈 때 가까운 것이 앞서 움직이고 더 커진다.',
-				terms: ['depth-map', 'parallax', 'dolly']
+				terms: ['depth-map', 'parallax', 'dolly'],
+				clip: { at: 2.9, to: 3.4 }
 			},
 			{
 				what: '빛줄은 넓고 옅은 호박빛 무리에서 밝은 심까지 다섯 겹의 띠로 빛나고, 굵기는 깊이를 따라 가까우면 굵고 멀면 가늘다.',
-				terms: ['bloom']
+				terms: ['bloom'],
+				clip: { at: 2.25, area: [0.45, 0.03, 0.55, 0.62] }
 			},
 			{
 				what: '사물에 걸린 마디는 둥근 빛무리와 고리이고, 걸리는 순간 고리 하나가 커지며 사라진다.',
-				terms: ['ping']
+				terms: ['ping'],
+				clip: { at: 0, to: 0.45, area: [0.5, 0.13, 0.5, 0.47] }
 			},
 			{
 				what: '빛점 둘이 짧은 꼬리를 끌며 빛줄 위를 늘 달리고, 그 속도는 시간과 스크롤을 함께 따른다.',
-				terms: ['ambient']
+				terms: ['ambient'],
+				clip: { at: 4.0, area: [0, 0.44, 1, 0.12] }
 			},
 			{
 				what: '셰이더가 푸른 기를 45% 덜어 안개를 은회색으로 맞추고, 판마다 노출을 맞춘다.',
-				terms: ['color-grade']
+				terms: ['color-grade'],
+				clip: { at: 3.1 }
 			},
 			{
 				what: '카메라는 늘 아주 느리게 흔들리고, 데스크톱에서는 포인터를 따라 시차가 살짝 돈다.',
-				terms: ['ambient', 'parallax']
+				terms: ['ambient', 'parallax'],
+				clip: { at: 1.3, area: [0, 0, 0.5, 1] }
 			}
 		],
 		tech: [
@@ -415,27 +427,33 @@ export const specs: StudySpec[] = [
 		effects: [
 			{
 				what: '점 하나가 색 격자 한 칸의 평균색을 띠고, 어두운 칸은 밝기에 따라 10–100%만 남겨 밝은 곳은 빽빽하고 어두운 하늘은 성기다(초점 맞은 점 지름 2px 안팎).',
-				terms: ['stippling']
+				terms: ['stippling'],
+				clip: { at: 3.27, area: [0.03, 0.06, 0.62, 0.52] }
 			},
 			{
 				what: '깊이 지도로 점마다 거리를 주어 사진 넷을 한 3D 공간의 점 구름으로 세우고, 구름끼리 오른쪽·앞으로 비켜 놓는다.',
-				terms: ['point-cloud', 'depth-map']
+				terms: ['point-cloud', 'depth-map'],
+				clip: { at: 0.4, to: 0.95 }
 			},
 			{
 				what: '점마다 초점 밖의 흐림 크기를 계산해 가까운 점은 커지고 흐려지며, 흐린 만큼 솎아 남은 점이 빛을 나눠 갖고 가장자리가 조금 밝은 보케 원반이 된다.',
-				terms: ['dof']
+				terms: ['dof'],
+				clip: { at: 3.8, area: [0.5, 0.36, 0.5, 0.64] }
 			},
 			{
 				what: '점 단계에서는 점을 빛처럼 더해 겹친 빛망울이 환해지고, 사진처럼 칸을 덮는 단계에서는 물감처럼 덮는다.',
-				terms: ['additive-blend']
+				terms: ['additive-blend'],
+				clip: { at: 2.4, area: [0.36, 0.12, 0.6, 0.55] }
 			},
 			{
 				what: '글 뒤의 밝은 점만 최대 92%까지 누르고(가장자리 64px로 부드럽게), 내비 밑에는 어두운 그러데이션을 깐다.',
-				terms: ['scrim']
+				terms: ['scrim'],
+				clip: { at: 2.1, area: [0.01, 0.12, 0.33, 0.29] }
 			},
 			{
 				what: '불 켜진 창의 점 일부가 천천히 숨 쉬고, 카메라는 사진이 보이지 않는 동안 아주 작게 흔들리며 데스크톱에서는 포인터를 따라 시차가 생긴다.',
-				terms: ['ambient', 'parallax']
+				terms: ['ambient', 'parallax'],
+				clip: { at: 1.82, area: [0.4, 0.05, 0.6, 0.75] }
 			}
 		],
 		tech: [
@@ -575,27 +593,33 @@ export const specs: StudySpec[] = [
 		effects: [
 			{
 				what: '흑백 사진의 밝기를 기울어진 규칙 격자 위 둥근 망점의 크기로 바꾸고(각 15°·75°·45°, 최소 7%·최대 86–90%), 망점 가장자리를 거칠게 한다.',
-				terms: ['halftone']
+				terms: ['halftone'],
+				clip: { at: 0.96, area: [0.05, 0.1, 0.88, 0.77] }
 			},
 			{
 				what: '면마다 정해 둔 한 가지 잉크로 찍어 사진이 그 색 하나로 읽히고, 라일락은 망점 없는 단색 면이다.',
-				terms: ['spot-color']
+				terms: ['spot-color'],
+				clip: { at: 1.36, area: [0.05, 0.1, 0.88, 0.76] }
 			},
 			{
 				what: '두 잉크가 겹친 자리는 곱하기 대신 잉크 세트가 정한 겹침색으로 찍히고, 각이 다른 망점이 겹친 곳에는 로제트 무늬가 생긴다.',
-				terms: ['overprint', 'halftone']
+				terms: ['overprint', 'halftone'],
+				clip: { at: 0.96, area: [0.33, 0.3, 0.12, 0.58] }
 			},
 			{
 				what: '쉬는 동안에도 잉크 농도가 천천히 흐르고, 6.5초마다 압력 롤러의 띠가 면을 가로지른다.',
-				terms: ['ambient', 'noise']
+				terms: ['ambient', 'noise'],
+				clip: { at: 1.36, area: [0.05, 0.1, 0.88, 0.76] }
 			},
 			{
 				what: '종이는 고운 요철과 큰 구름 같은 얼룩을 노이즈로 그리고, 단색 면에는 얼룩과 바늘구멍을 넣는다.',
-				terms: ['noise']
+				terms: ['noise'],
+				clip: { at: 1.36, area: [0.06, 0.6, 0.35, 0.33] }
 			},
 			{
 				what: '재단 표시, 잉크 이름과 망점 각을 적은 슬러그, 맞춤선과 맞춤표, 색 관리 막대가 인쇄 공정의 질서를 장식으로 보인다.',
-				terms: ['printer-marks']
+				terms: ['printer-marks'],
+				clip: { at: 1.2, area: [0, 0.08, 0.45, 0.81] }
 			}
 		],
 		tech: [

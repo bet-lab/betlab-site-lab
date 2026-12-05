@@ -1,5 +1,5 @@
 /*
- * Tailwind CSS v4 + shadcn-svelte theme for the /specs-draft/ route ONLY (the board v6 theme;
+ * Tailwind CSS v4 + shadcn-svelte theme for the /specs-draft/ routes ONLY (the board v6 theme;
  * scans only the draft parts and the shadcn components).
  * The route loads this file as a <link> inside <svelte:head>, so it is removed from the document
  * when the route is left; no other page of the spike ever has Tailwind's reset or utilities.
@@ -10,6 +10,7 @@
 @source "./";
 @source "../components/ui";
 @source "../../routes/specs-draft";
+@source "../../routes/specs-draft-v2";
 
 @custom-variant dark (&:is(.dark *));
 

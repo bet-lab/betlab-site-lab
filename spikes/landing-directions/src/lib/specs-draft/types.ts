@@ -70,7 +70,19 @@ export type SequenceStep = {
 	terms: string[];
 };
 
-export type Technique = { what: string; terms: string[] };
+/**
+ * Where a clip of the study shows a technique: hold at `at`, or scroll from `at` to `to` (screens
+ * at 1440×900). The spec page records the clip itself (scripts/specs-clips.mjs), so it outlives
+ * the study page.
+ */
+export type ClipAt = {
+	at: number;
+	to?: number;
+	/** Where on the 1440×900 frame the technique shows, as fractions [x, y, w, h]. */
+	area?: [number, number, number, number];
+};
+
+export type Technique = { what: string; terms: string[]; clip?: ClipAt };
 
 export type StudySpec = {
 	study: string;

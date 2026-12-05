@@ -1,0 +1,434 @@
+{
+	"b4-footage/seq-0": {
+		"file": "/specs/media/b4-footage/seq-0.mp4",
+		"poster": "/specs/media/b4-footage/seq-0.jpg",
+		"from": 0,
+		"to": 3.6,
+		"seconds": 10.7,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/seq-1": {
+		"file": "/specs/media/b4-footage/seq-1.mp4",
+		"poster": "/specs/media/b4-footage/seq-1.jpg",
+		"from": 0,
+		"to": 0.8,
+		"seconds": 5.1,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/seq-2": {
+		"file": "/specs/media/b4-footage/seq-2.mp4",
+		"poster": "/specs/media/b4-footage/seq-2.jpg",
+		"from": 0.8,
+		"to": 1.4,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/seq-3": {
+		"file": "/specs/media/b4-footage/seq-3.mp4",
+		"poster": "/specs/media/b4-footage/seq-3.jpg",
+		"from": 1.6,
+		"to": 2.6,
+		"seconds": 4.1,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/seq-4": {
+		"file": "/specs/media/b4-footage/seq-4.mp4",
+		"poster": "/specs/media/b4-footage/seq-4.jpg",
+		"from": 2.7,
+		"to": 3,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/seq-5": {
+		"file": "/specs/media/b4-footage/seq-5.mp4",
+		"poster": "/specs/media/b4-footage/seq-5.jpg",
+		"from": 3,
+		"to": 3.6,
+		"seconds": 3.8,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/fx-0": {
+		"file": "/specs/media/b4-footage/fx-0.mp4",
+		"poster": "/specs/media/b4-footage/fx-0.jpg",
+		"from": 0.7,
+		"to": 0.7,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/fx-1": {
+		"file": "/specs/media/b4-footage/fx-1.mp4",
+		"poster": "/specs/media/b4-footage/fx-1.jpg",
+		"from": 2.85,
+		"to": 2.85,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/fx-2": {
+		"file": "/specs/media/b4-footage/fx-2.mp4",
+		"poster": "/specs/media/b4-footage/fx-2.jpg",
+		"from": 0.7,
+		"to": 0.7,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/fx-3": {
+		"file": "/specs/media/b4-footage/fx-3.mp4",
+		"poster": "/specs/media/b4-footage/fx-3.jpg",
+		"from": 0.7,
+		"to": 0.7,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"b4-footage/fx-4": {
+		"file": "/specs/media/b4-footage/fx-4.mp4",
+		"poster": "/specs/media/b4-footage/fx-4.jpg",
+		"from": 0.08,
+		"to": 0.36,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "62a266a"
+	},
+	"h1-haze-v2/seq-0": {
+		"file": "/specs/media/h1-haze-v2/seq-0.mp4",
+		"poster": "/specs/media/h1-haze-v2/seq-0.jpg",
+		"from": 0,
+		"to": 0.72,
+		"seconds": 5.1,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/seq-1": {
+		"file": "/specs/media/h1-haze-v2/seq-1.mp4",
+		"poster": "/specs/media/h1-haze-v2/seq-1.jpg",
+		"from": 0.72,
+		"to": 1.08,
+		"seconds": 3.8,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/seq-2": {
+		"file": "/specs/media/h1-haze-v2/seq-2.mp4",
+		"poster": "/specs/media/h1-haze-v2/seq-2.jpg",
+		"from": 1.08,
+		"to": 1.62,
+		"seconds": 3.8,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/seq-3": {
+		"file": "/specs/media/h1-haze-v2/seq-3.mp4",
+		"poster": "/specs/media/h1-haze-v2/seq-3.jpg",
+		"from": 1.98,
+		"to": 2.52,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/seq-4": {
+		"file": "/specs/media/h1-haze-v2/seq-4.mp4",
+		"poster": "/specs/media/h1-haze-v2/seq-4.jpg",
+		"from": 2.88,
+		"to": 3.42,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/seq-5": {
+		"file": "/specs/media/h1-haze-v2/seq-5.mp4",
+		"poster": "/specs/media/h1-haze-v2/seq-5.jpg",
+		"from": 3.5,
+		"to": 3.85,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/seq-6": {
+		"file": "/specs/media/h1-haze-v2/seq-6.mp4",
+		"poster": "/specs/media/h1-haze-v2/seq-6.jpg",
+		"from": 3.87,
+		"to": 4.5,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/fx-0": {
+		"file": "/specs/media/h1-haze-v2/fx-0.mp4",
+		"poster": "/specs/media/h1-haze-v2/fx-0.jpg",
+		"from": 2.25,
+		"to": 2.25,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/fx-1": {
+		"file": "/specs/media/h1-haze-v2/fx-1.mp4",
+		"poster": "/specs/media/h1-haze-v2/fx-1.jpg",
+		"from": 2.9,
+		"to": 3.4,
+		"seconds": 3.8,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/fx-2": {
+		"file": "/specs/media/h1-haze-v2/fx-2.mp4",
+		"poster": "/specs/media/h1-haze-v2/fx-2.jpg",
+		"from": 2.25,
+		"to": 2.25,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/fx-3": {
+		"file": "/specs/media/h1-haze-v2/fx-3.mp4",
+		"poster": "/specs/media/h1-haze-v2/fx-3.jpg",
+		"from": 0,
+		"to": 0.45,
+		"seconds": 5,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/fx-4": {
+		"file": "/specs/media/h1-haze-v2/fx-4.mp4",
+		"poster": "/specs/media/h1-haze-v2/fx-4.jpg",
+		"from": 4,
+		"to": 4,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/fx-5": {
+		"file": "/specs/media/h1-haze-v2/fx-5.mp4",
+		"poster": "/specs/media/h1-haze-v2/fx-5.jpg",
+		"from": 3.1,
+		"to": 3.1,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"h1-haze-v2/fx-6": {
+		"file": "/specs/media/h1-haze-v2/fx-6.mp4",
+		"poster": "/specs/media/h1-haze-v2/fx-6.jpg",
+		"from": 1.3,
+		"to": 1.3,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "771fb52"
+	},
+	"d4-depthdots/seq-0": {
+		"file": "/specs/media/d4-depthdots/seq-0.mp4",
+		"poster": "/specs/media/d4-depthdots/seq-0.jpg",
+		"from": 0,
+		"to": 0.9,
+		"seconds": 5.1,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/seq-1": {
+		"file": "/specs/media/d4-depthdots/seq-1.mp4",
+		"poster": "/specs/media/d4-depthdots/seq-1.jpg",
+		"from": 1,
+		"to": 1.6,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/seq-2": {
+		"file": "/specs/media/d4-depthdots/seq-2.mp4",
+		"poster": "/specs/media/d4-depthdots/seq-2.jpg",
+		"from": 1.6,
+		"to": 4.2,
+		"seconds": 8.2,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/seq-3": {
+		"file": "/specs/media/d4-depthdots/seq-3.mp4",
+		"poster": "/specs/media/d4-depthdots/seq-3.jpg",
+		"from": 4.2,
+		"to": 4.8,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/seq-4": {
+		"file": "/specs/media/d4-depthdots/seq-4.mp4",
+		"poster": "/specs/media/d4-depthdots/seq-4.jpg",
+		"from": 4.8,
+		"to": 5.52,
+		"seconds": 3.8,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/fx-0": {
+		"file": "/specs/media/d4-depthdots/fx-0.mp4",
+		"poster": "/specs/media/d4-depthdots/fx-0.jpg",
+		"from": 3.27,
+		"to": 3.27,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/fx-1": {
+		"file": "/specs/media/d4-depthdots/fx-1.mp4",
+		"poster": "/specs/media/d4-depthdots/fx-1.jpg",
+		"from": 0.4,
+		"to": 0.95,
+		"seconds": 3.8,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/fx-2": {
+		"file": "/specs/media/d4-depthdots/fx-2.mp4",
+		"poster": "/specs/media/d4-depthdots/fx-2.jpg",
+		"from": 3.8,
+		"to": 3.8,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/fx-3": {
+		"file": "/specs/media/d4-depthdots/fx-3.mp4",
+		"poster": "/specs/media/d4-depthdots/fx-3.jpg",
+		"from": 2.4,
+		"to": 2.4,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/fx-4": {
+		"file": "/specs/media/d4-depthdots/fx-4.mp4",
+		"poster": "/specs/media/d4-depthdots/fx-4.jpg",
+		"from": 2.1,
+		"to": 2.1,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"d4-depthdots/fx-5": {
+		"file": "/specs/media/d4-depthdots/fx-5.mp4",
+		"poster": "/specs/media/d4-depthdots/fx-5.jpg",
+		"from": 1.82,
+		"to": 1.82,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "15f2b9c"
+	},
+	"p1-print-v2/seq-0": {
+		"file": "/specs/media/p1-print-v2/seq-0.mp4",
+		"poster": "/specs/media/p1-print-v2/seq-0.jpg",
+		"from": 0,
+		"to": 0.9,
+		"seconds": 5,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/seq-1": {
+		"file": "/specs/media/p1-print-v2/seq-1.mp4",
+		"poster": "/specs/media/p1-print-v2/seq-1.jpg",
+		"from": 0.3,
+		"to": 1.62,
+		"seconds": 4.9,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/seq-2": {
+		"file": "/specs/media/p1-print-v2/seq-2.mp4",
+		"poster": "/specs/media/p1-print-v2/seq-2.jpg",
+		"from": 0.98,
+		"to": 1.46,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/seq-3": {
+		"file": "/specs/media/p1-print-v2/seq-3.mp4",
+		"poster": "/specs/media/p1-print-v2/seq-3.jpg",
+		"from": 1.4,
+		"to": 2.34,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/seq-4": {
+		"file": "/specs/media/p1-print-v2/seq-4.mp4",
+		"poster": "/specs/media/p1-print-v2/seq-4.jpg",
+		"from": 2.16,
+		"to": 2.5,
+		"seconds": 3.9,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/seq-5": {
+		"file": "/specs/media/p1-print-v2/seq-5.mp4",
+		"poster": "/specs/media/p1-print-v2/seq-5.jpg",
+		"from": 2.5,
+		"to": 3.5,
+		"seconds": 4.1,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/fx-0": {
+		"file": "/specs/media/p1-print-v2/fx-0.mp4",
+		"poster": "/specs/media/p1-print-v2/fx-0.jpg",
+		"from": 0.96,
+		"to": 0.96,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/fx-1": {
+		"file": "/specs/media/p1-print-v2/fx-1.mp4",
+		"poster": "/specs/media/p1-print-v2/fx-1.jpg",
+		"from": 1.36,
+		"to": 1.36,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/fx-2": {
+		"file": "/specs/media/p1-print-v2/fx-2.mp4",
+		"poster": "/specs/media/p1-print-v2/fx-2.jpg",
+		"from": 0.96,
+		"to": 0.96,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/fx-3": {
+		"file": "/specs/media/p1-print-v2/fx-3.mp4",
+		"poster": "/specs/media/p1-print-v2/fx-3.jpg",
+		"from": 1.36,
+		"to": 1.36,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/fx-4": {
+		"file": "/specs/media/p1-print-v2/fx-4.mp4",
+		"poster": "/specs/media/p1-print-v2/fx-4.jpg",
+		"from": 1.36,
+		"to": 1.36,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	},
+	"p1-print-v2/fx-5": {
+		"file": "/specs/media/p1-print-v2/fx-5.mp4",
+		"poster": "/specs/media/p1-print-v2/fx-5.jpg",
+		"from": 1.2,
+		"to": 1.2,
+		"seconds": 4,
+		"captured": "2026-12-05",
+		"commit": "41df8f9"
+	}
+}
