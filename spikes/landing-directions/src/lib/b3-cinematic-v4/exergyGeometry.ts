@@ -54,9 +54,8 @@ export type Station = {
 	drop: number;
 	/** Final heading, degrees above the horizontal (away from the bundle). */
 	rise: number;
-	/** Strand length (clip px) and the length over which it turns to its heading. */
-	len: number;
-	turn: number;
+	/** Where the strand ends, relative to its crotch (clip px, x to the right, y down). */
+	end: readonly [number, number];
 	label: string;
 	pct: string;
 };
@@ -76,34 +75,34 @@ export function layoutFor(fan: Variant['fan'], phone: boolean): Layout {
 			? {
 					top: 370,
 					stations: [
-						{ ...ST.mix, s: 0.16, side: 1, rise: 34, len: 80, turn: 70 },
-						{ ...ST.dil, s: 0.42, side: 1, rise: 40, len: 70, turn: 60 },
-						{ ...ST.cool, s: 0.66, side: 1, rise: 46, len: 60, turn: 56 }
+						{ ...ST.mix, s: 0.16, side: 1, rise: 40, end: [56, -60] },
+						{ ...ST.dil, s: 0.42, side: 1, rise: 50, end: [36, -62] },
+						{ ...ST.cool, s: 0.66, side: 1, rise: 56, end: [24, -64] }
 					]
 				}
 			: {
 					top: 440,
 					stations: [
-						{ ...ST.mix, s: 0.14, side: 1, rise: 30, len: 176, turn: 104 },
-						{ ...ST.dil, s: 0.3, side: 1, rise: 28, len: 124, turn: 92 },
-						{ ...ST.cool, s: 0.6, side: 1, rise: 42, len: 104, turn: 82 }
+						{ ...ST.mix, s: 0.14, side: 1, rise: 30, end: [143, -98] },
+						{ ...ST.dil, s: 0.3, side: 1, rise: 28, end: [90, -76] },
+						{ ...ST.cool, s: 0.6, side: 1, rise: 42, end: [61, -79] }
 					]
 				};
 	return phone
 		? {
 				top: 370,
 				stations: [
-					{ ...ST.mix, s: 0.2, side: 1, rise: 36, len: 84, turn: 70 },
-					{ ...ST.dil, s: 0.46, side: -1, rise: 34, len: 104, turn: 72 },
-					{ ...ST.cool, s: 0.72, side: -1, rise: 40, len: 92, turn: 66 }
+					{ ...ST.mix, s: 0.2, side: 1, rise: 36, end: [62, -52] },
+					{ ...ST.dil, s: 0.46, side: -1, rise: 34, end: [-58, -78] },
+					{ ...ST.cool, s: 0.72, side: -1, rise: 40, end: [-55, -67] }
 				]
 			}
 		: {
 				top: 440,
 				stations: [
-					{ ...ST.mix, s: 0.2, side: 1, rise: 30, len: 178, turn: 108 },
-					{ ...ST.dil, s: 0.46, side: -1, rise: 30, len: 168, turn: 104 },
-					{ ...ST.cool, s: 0.72, side: -1, rise: 36, len: 168, turn: 100 }
+					{ ...ST.mix, s: 0.2, side: 1, rise: 30, end: [135, -108] },
+					{ ...ST.dil, s: 0.46, side: -1, rise: 30, end: [-97, -115] },
+					{ ...ST.cool, s: 0.72, side: -1, rise: 36, end: [-117, -112] }
 				]
 			};
 }
@@ -309,7 +308,7 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 	// can never close again however the bundle bends. Away: from there it turns (ease-out) to its own
 	// heading in the frame and runs straight, rising, to its end.
 	const strands: Strand[] = st.map(({ hb, side, w, x }) => {
-		const A = Math.min(40, Math.max(26, 0.2 * x.len));
+		const A = Math.min(40, Math.max(26, 0.23 * Math.hypot(x.end[0], x.end[1])));
 		const G = 0.4 * A;
 		const target = side > 0 ? (x.rise * Math.PI) / 180 : Math.PI - (x.rise * Math.PI) / 180;
 		const c: P[] = [];
@@ -326,19 +325,28 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 		};
 		const phi = c.map((_, i) => (i === 0 ? sampleAt(hb).phi : (head(i) + head(i + 1)) / 2));
 		phi[phi.length - 1] = head(c.length - 1);
+		// Away: a cubic from where the leaving stretch ends (its heading) to the strand's end, which sits
+		// at a fixed offset from the crotch (so the end travels with the crotch and does not swing on
+		// the bundle's small turns), arriving at its own rising heading.
 		const f1 = phi[phi.length - 1];
-		const s1 = s[s.length - 1];
-		const turn = x.turn;
-		const ds = 3;
-		let p = c[c.length - 1];
-		for (let d = ds; s1 + d <= x.len + 1e-6; d += ds) {
-			const mid = Math.min(1, (d - ds / 2) / turn);
-			const f = f1 + (target - f1) * (1 - (1 - mid) ** 2);
-			p = [p[0] + ds * Math.cos(f), p[1] - ds * Math.sin(f)];
-			c.push(p);
-			const u = Math.min(1, d / turn);
-			phi.push(f1 + (target - f1) * (1 - (1 - u) ** 2));
-			s.push(s1 + d);
+		const P1 = c[c.length - 1];
+		const E: P = [c[0][0] + x.end[0], c[0][1] + x.end[1]];
+		const dist = Math.hypot(E[0] - P1[0], E[1] - P1[1]);
+		const C1: P = [P1[0] + 0.42 * dist * Math.cos(f1), P1[1] - 0.42 * dist * Math.sin(f1)];
+		const C2: P = [E[0] - 0.42 * dist * Math.cos(target), E[1] + 0.42 * dist * Math.sin(target)];
+		const N = Math.max(12, Math.ceil(dist / 3));
+		for (let i = 1; i <= N; i++) {
+			const u = i / N;
+			const v = 1 - u;
+			const q: P = [
+				v * v * v * P1[0] + 3 * v * v * u * C1[0] + 3 * v * u * u * C2[0] + u * u * u * E[0],
+				v * v * v * P1[1] + 3 * v * v * u * C1[1] + 3 * v * u * u * C2[1] + u * u * u * E[1]
+			];
+			const dx = 3 * v * v * (C1[0] - P1[0]) + 6 * v * u * (C2[0] - C1[0]) + 3 * u * u * (E[0] - C2[0]);
+			const dy = 3 * v * v * (C1[1] - P1[1]) + 6 * v * u * (C2[1] - C1[1]) + 3 * u * u * (E[1] - C2[1]);
+			s.push(s[s.length - 1] + Math.hypot(q[0] - c[c.length - 1][0], q[1] - c[c.length - 1][1]));
+			c.push(q);
+			phi.push(Math.atan2(-dy, dx));
 		}
 		// Right of travel is (sin φ, cos φ) on screen; the outer edge is on the strand's own side.
 		const nr = phi.map((f): P => [Math.sin(f), Math.cos(f)]);

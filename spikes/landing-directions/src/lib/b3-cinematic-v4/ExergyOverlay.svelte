@@ -98,7 +98,7 @@
 	const heat = $derived(HEAT[v.heat]);
 
 	const layout = $derived(layoutFor(v.fan, phone));
-	const total = $derived(Math.max(layout.top, ...layout.stations.map((x) => x.s * layout.top + x.len)));
+	const total = $derived(Math.max(layout.top, ...layout.stations.map((x) => x.s * layout.top + 1.3 * Math.hypot(x.end[0], x.end[1]))));
 	/** How far the flow has come out of the mouth, in clip px along it. */
 	const dGrow = $derived(seg(f.p, 0.04, 0.56));
 	const grow = $derived(dGrow >= 1 ? Infinity : total * dGrow);
