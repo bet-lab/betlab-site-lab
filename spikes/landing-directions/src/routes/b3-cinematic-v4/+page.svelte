@@ -201,9 +201,10 @@
 			paper={paperOf('Dynamic exergy characteristics')}
 			clip={clips.steam}
 			fx={0.5}
-			fxPhone={0.56}
+			fxPhone={0.54}
 			hold={1.5}
 			precise
+			liftPhone={100}
 		>
 			{#snippet overlay(f)}
 				<ExergyOverlay {f} w={clips.steam.w} h={clips.steam.h} />

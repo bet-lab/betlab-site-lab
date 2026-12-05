@@ -24,7 +24,8 @@
 		panelSide = 'right',
 		shade = 'left',
 		hold = clip.duration / 2,
-		precise = false
+		precise = false,
+		liftPhone = 0
 	}: {
 		id: string;
 		n: number;
@@ -46,6 +47,11 @@
 		 * report 0 while the start still is what shows. For overlays traced frame by frame.
 		 */
 		precise?: boolean;
+		/**
+		 * Phones only: raise the film by this many px (the drawing's foot would sit under the caption).
+		 * The strip it uncovers at the bottom is closed with the scene's dark.
+		 */
+		liftPhone?: number;
 	} = $props();
 
 	const PIN = 0.8; // pinned range in screens (section height 180vh − one viewport)
@@ -130,12 +136,16 @@
 	style:--dock={dock}
 	style:--fx-desk={fx}
 	style:--fx-phone={fxPhone}
+	style:--lift="{liftPhone}px"
 >
 	<div class="stage" {@attach tick}>
 		<div class="card">
 			<div class="film">
 				<Clip {clip} bind:video bind:playing>{@render overlay(frame)}</Clip>
 			</div>
+			{#if liftPhone}
+				<div class="lift" aria-hidden="true"></div>
+			{/if}
 			<div class="shade {shade}" aria-hidden="true"></div>
 		</div>
 
@@ -209,6 +219,9 @@
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
+	}
+	.lift {
+		display: none;
 	}
 	.shade.left {
 		background:
@@ -365,6 +378,19 @@
 		}
 		.panel {
 			display: none;
+		}
+		.film {
+			transform: translateY(calc(-1 * var(--lift))) scale(calc(1.05 - var(--dock) * 0.05));
+		}
+		.lift {
+			display: block;
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			height: calc(var(--lift) + 120px);
+			background: linear-gradient(0deg, #080b0b 0, #080b0b calc(var(--lift) + 8px), rgba(8, 11, 11, 0) 100%);
+			pointer-events: none;
 		}
 		.shade.left,
 		.shade.low {
