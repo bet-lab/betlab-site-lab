@@ -5,8 +5,8 @@
 	// rise out of the bore riding the measured motion of the steam. The colour rises from the mouth as
 	// the scene is scrolled. Without WebGL (or after a lost context) the plain film shows, with the words.
 	// The figures are a worked case (see notes/b3-cinematic-v8.md): a saturated exhaust at 60 °C mixing
-	// into air at 5 °C. What is left at the top is told by the readout panel beside the scene; where
-	// there is no room for the panel (`remainder`), a last word near the top of the plume tells it.
+	// into air at 5 °C. What is left at the top is told by the readout beside the scene (a panel where
+	// there is room; where there is not — `compact` — two lines of words at the upper left).
 	import type { Attachment } from 'svelte/attachments';
 	import { clamp01, reducedQuery, seg, type Frame } from './motion.js';
 	import { createParticles, createStage, LOOP, type MapMode, type Particles, type Stage, type Veil } from './steamField.js';
@@ -17,13 +17,13 @@
 		f,
 		w,
 		h,
-		remainder = false
+		compact = false
 	}: {
 		f: Frame;
 		w: number;
 		h: number;
-		/** Tell what is left with a word on the plume (the readout panel is not shown). */
-		remainder?: boolean;
+		/** No readout panel on the plume's right: every word stands to its left, a little lower. */
+		compact?: boolean;
 	} = $props();
 
 	const PLATE = '../b3-cinematic-v8/media/steam-plate.webp';
@@ -230,8 +230,8 @@
 
 	// Words. The three ways exergy is spent sit beside the plume's edge at the height where each
 	// happens, following the steam (positions taken from the plume track, smoothed in time). Without
-	// the readout panel, what is left sits last, near where the plume leaves the frame, in the steam's
-	// own grey, and every word stands to the left of the plume (the panel's side is the plume's right).
+	// the readout panel every word stands to the left of the plume (on narrow screens the steam fills
+	// the right to the edge), a little lower: the top is left to the two lines that stand in for the panel.
 	const at = (k: number, hh: number) => {
 		const o = off[k];
 		const wd = width[k];
@@ -250,18 +250,14 @@
 		/** Side of the plume when the panel is shown (without it, always the left). */
 		side: 1 | -1;
 		ink: string;
-		/** Shown only when the readout panel is not. */
-		remainderOnly?: boolean;
 	};
 	// The words' own colour: the steam's red at that stage, lightened to read on the dark picture, and
 	// spent to grey with it.
 	const INK_OUTLET = 'oklch(0.8 0.15 28)';
 	const SPOTS: Spot[] = [
-		// Without the panel the three stages sit a little lower, leaving the top to what remains.
 		{ label: 'Mixing with air', value: '−22 kJ/kg', hh: 140, hLow: 125, hPhone: 115, side: 1, ink: 'oklch(0.82 0.11 29)' },
 		{ label: 'Dilution', value: '−17 kJ/kg', hh: 280, hLow: 240, hPhone: 225, side: -1, ink: 'oklch(0.84 0.065 30)' },
-		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 420, hLow: 350, hPhone: 335, side: -1, ink: 'oklch(0.86 0.025 30)' },
-		{ label: 'Remaining', value: '8 kJ/kg', hh: 455, hLow: 455, hPhone: 440, side: -1, ink: 'oklch(0.87 0.008 30)', remainderOnly: true }
+		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 420, hLow: 350, hPhone: 335, side: -1, ink: 'oklch(0.86 0.025 30)' }
 	];
 	/**
 	 * Per spot — beside the panel, on phones, without the panel — the anchor (clip px) per loop frame,
@@ -294,6 +290,8 @@
 		})
 	);
 
+	/** Which arrangement: 0 beside the panel, 1 phones, 2 without the panel on wider screens. */
+	const layout = $derived(phone ? 1 : compact ? 2 : 0);
 	const kNow = $derived(((Math.floor(f.t * 30 + 0.5) % LOOP) + LOOP) % LOOP);
 	/**
 	 * A word at clip point (x, y), set to the left of it (side −1) or the right (side 1), centred on
@@ -302,8 +300,9 @@
 	 * A window much wider than the film crops its top: a word that would leave by the top is held
 	 * under the header instead, each on its own row (`row` counts the words from the top), so the
 	 * upper ones stack there in their order rather than being cut off or landing on one another.
+	 * Without the panel the rows start lower, under the two lines that stand at the upper left.
 	 */
-	const HEAD_ROOM = 100;
+	const HEAD_ROOM = $derived(layout === 0 ? 100 : 156);
 	const place = (x: number, y: number, side: 1 | -1, row: number) => {
 		const fx = (x / w).toFixed(5);
 		const fy = (y / h).toFixed(5);
@@ -313,8 +312,6 @@
 		const holdY = `max(0px, calc(${HEAD_ROOM + row * 48}px + 50% - ${atY}))`;
 		return `translate(calc(var(--fw) * ${fx}), calc(var(--fh) * ${fy})) translate(${side < 0 ? '-100%' : '0'}, -50%) translate(${hold}, ${holdY})`;
 	};
-	/** Which arrangement: 0 beside the panel, 1 phones, 2 without the panel on wider screens. */
-	const layout = $derived(phone ? 1 : remainder ? 2 : 0);
 	const spots = $derived(
 		SPOTS.map((sp, i) => {
 			const side: 1 | -1 = layout === 0 ? sp.side : -1;
@@ -323,7 +320,6 @@
 			const shown = front === Infinity ? 1 : clamp01((front - hh * 1.15 - 40) / 80);
 			return { ...sp, side, p, shown };
 		})
-			.filter((sp) => layout !== 0 || !sp.remainderOnly)
 			// Listed from the mouth upwards: the last is the top row.
 			.map((sp, i, all) => ({ ...sp, row: all.length - 1 - i }))
 	);

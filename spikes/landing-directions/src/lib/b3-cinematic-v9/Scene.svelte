@@ -21,6 +21,7 @@
 		overlay,
 		panel,
 		panelSide = 'right',
+		panelCompact = false,
 		shade = 'left',
 		hold = clip.duration / 2,
 		precise = false,
@@ -39,6 +40,8 @@
 		/** Optional readout, placed upper right in viewport space (hidden on phones). */
 		panel?: Snippet<[Frame]>;
 		panelSide?: 'left' | 'right';
+		/** The readout is a few words, not a box: upper left on the caption's line, kept on phones too. */
+		panelCompact?: boolean;
 		shade?: 'left' | 'low';
 		/** Loop time of the poster frame (the reduced-motion still). */
 		hold?: number;
@@ -152,7 +155,7 @@
 		</div>
 
 		{#if panel}
-			<div class="panel {panelSide}">{@render panel(frame)}</div>
+			<div class="panel {panelSide}" class:compact={panelCompact}>{@render panel(frame)}</div>
 		{/if}
 
 		<div class="caption" style:--cap={cap}>
@@ -233,6 +236,11 @@
 		right: auto;
 		left: 120px;
 	}
+	.panel.compact {
+		top: 108px;
+		right: auto;
+		left: 120px;
+	}
 	.caption {
 		position: absolute;
 		left: 120px;
@@ -304,6 +312,7 @@
 	}
 
 	@media (max-width: 1100px) {
+		.panel.compact,
 		.caption,
 		.ruler {
 			left: 48px;
@@ -316,6 +325,11 @@
 		}
 		.panel {
 			display: none;
+		}
+		.panel.compact {
+			display: block;
+			top: 100px;
+			left: 16px;
 		}
 		.film {
 			transform: translateY(calc(-1 * var(--lift))) scale(calc(1.04 - var(--dock) * 0.04));

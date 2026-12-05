@@ -20,7 +20,7 @@
 	/**
 	 * Room for the readout beside the plume: the window is wide enough that the panel clears the
 	 * steam and tall enough that the first stage's words sit below it. Otherwise (phones, tablets,
-	 * small windows) the panel is left out and a word on the plume tells what remains.
+	 * small windows) the panel's two figures stand as words at the upper left, without the box.
 	 */
 	let roomy = $state(true);
 	$effect(() => {
@@ -101,6 +101,13 @@
 	</div>
 {/snippet}
 
+{#snippet exKept(f: Frame)}
+	<dl class="kept" style:opacity={seg(f.p, 0.66, 0.9)}>
+		<div><dt>Energy kept</dt><dd>100 %</dd></div>
+		<div><dt>Exergy kept</dt><dd class="ex" style:color={exAccent}>14 %</dd></div>
+	</dl>
+{/snippet}
+
 <div class="b-root" id="top" {@attach toneWatch}>
 	<a class="skip" href="#doors">Skip to content</a>
 	<Header {onLight} />
@@ -133,10 +140,11 @@
 			fxPhone={0.56}
 			hold={1.5}
 			precise
-			panel={roomy ? exPanel : undefined}
+			panel={roomy ? exPanel : exKept}
+			panelCompact={!roomy}
 		>
 			{#snippet overlay(f)}
-				<SteamExergy {f} w={clips.steam.w} h={clips.steam.h} remainder={!roomy} />
+				<SteamExergy {f} w={clips.steam.w} h={clips.steam.h} compact={!roomy} />
 			{/snippet}
 		</Scene>
 
@@ -165,6 +173,51 @@
 		color: var(--b-ink);
 		font-family: var(--b-sans);
 		-webkit-font-smoothing: antialiased;
+	}
+	/* The readout's two figures as words (no box), where the panel has no room. */
+	.kept {
+		position: relative;
+		display: grid;
+		gap: 5px;
+		margin: 0;
+		color: #fff;
+		font: 400 10.5px/1.2 var(--b-mono);
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		white-space: nowrap;
+		text-shadow:
+			0 0 1px rgba(0, 0, 0, 0.9),
+			0 0 4px rgba(0, 0, 0, 0.55),
+			0 0 10px rgba(0, 0, 0, 0.45),
+			0 1px 20px rgba(0, 0, 0, 0.4);
+	}
+	.kept::before {
+		content: '';
+		position: absolute;
+		inset: -24px -36px;
+		z-index: -1;
+		background: radial-gradient(
+			closest-side,
+			rgba(8, 11, 11, 0.42) 0%,
+			rgba(8, 11, 11, 0.34) 30%,
+			rgba(8, 11, 11, 0.18) 56%,
+			rgba(8, 11, 11, 0.06) 80%,
+			rgba(8, 11, 11, 0) 100%
+		);
+	}
+	.kept div {
+		display: grid;
+		grid-template-columns: auto 46px;
+		column-gap: 18px;
+		align-items: baseline;
+	}
+	.kept dt {
+		color: rgba(255, 255, 255, 0.78);
+	}
+	.kept dd {
+		margin: 0;
+		font-size: 13px;
+		text-align: right;
 	}
 	.skip {
 		position: fixed;
