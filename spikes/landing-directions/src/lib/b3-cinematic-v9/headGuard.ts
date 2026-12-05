@@ -369,6 +369,17 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 		const onScroll = () => {
 			if (!raf) raf = requestAnimationFrame(frame);
 		};
+		/**
+		 * A link that takes keyboard focus while it sits beneath the header is in the viewport, so the
+		 * browser does not scroll to it — the header would cover it. Bring it down to just under the header.
+		 */
+		const onFocus = () => {
+			onScroll();
+			const f = document.activeElement;
+			if (!(f instanceof HTMLElement) || !f.closest('main') || !f.matches(':focus-visible')) return;
+			const r = f.getBoundingClientRect();
+			if (r.top < foot + 8 && r.bottom > crown) scrollBy({ top: r.top - (foot + 16), behavior: 'instant' });
+		};
 		let pend = 0;
 		const remeasure = () => {
 			cancelAnimationFrame(pend);
@@ -376,7 +387,7 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 		};
 		measure();
 		addEventListener('scroll', onScroll, { passive: true });
-		addEventListener('focusin', onScroll);
+		addEventListener('focusin', onFocus);
 		addEventListener('focusout', onScroll);
 		addEventListener('resize', remeasure);
 		// The page's height changes as fonts arrive and pictures size themselves: measure again.
@@ -388,7 +399,7 @@ export function headGuard(mode: HeadMode, opts: { marks: string }): Attachment<H
 			cancelAnimationFrame(raf);
 			cancelAnimationFrame(pend);
 			removeEventListener('scroll', onScroll);
-			removeEventListener('focusin', onScroll);
+			removeEventListener('focusin', onFocus);
 			removeEventListener('focusout', onScroll);
 			removeEventListener('resize', remeasure);
 			rq.removeEventListener('change', remeasure);
