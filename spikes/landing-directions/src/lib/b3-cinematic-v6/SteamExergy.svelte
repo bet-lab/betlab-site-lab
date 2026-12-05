@@ -258,7 +258,7 @@
 
 <p class="sr-only">
 	Exergy along the plume: 100 % at the outlet; mixing with air takes 34 %, dilution 22 % and cooling
-	to ambient 18 %; 10 % is left at the top.
+	to ambient 18 %; the remaining 26 % thins to 10 % at the top, where the plume is lost in the air.
 </p>
 
 <span class="pct" aria-hidden="true" style:transform="{place(outlet[0], outlet[1])} translate(-100%, -50%)" style:opacity={clamp01(dGrow * 6)}
