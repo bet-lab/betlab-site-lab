@@ -11,6 +11,8 @@
 
 	let copy = $state<Copy>('intro');
 	let active = $state<Reading>('heat');
+	/** readings whose picture could not be loaded: the dial cannot choose them */
+	let unavailable = $state<Reading[]>([]);
 	let flat = $state(false);
 	let plateId = $state<PlateId>('land');
 	/** the text column currently sits on the opened (dark) reading */
@@ -30,7 +32,7 @@
 	/** set by the dial; the script takes over again at the next scripted change */
 	let manual: Reading | null = null;
 	function pick(r: Reading) {
-		manual = r;
+		if (!unavailable.includes(r)) manual = r;
 	}
 
 	const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
@@ -120,10 +122,12 @@
 			// Nothing of the set before counts as loaded any more, though its pictures still sit in the
 			// slots. The model is drawn again once its own three pictures are in — with the heat
 			// reading, which is one of them. A reading that was on screen (frame or points) comes back
-			// by the usual wipe when its picture of this set has arrived; if that picture never comes,
-			// the heat reading stays. So the other layout's picture of a reading is never drawn, and a
-			// reading that fails to load costs only that reading.
+			// by the usual wipe when its picture of this set has arrived; if that picture cannot be
+			// loaded, the reading on screen stays and the dial no longer offers the missing one. So
+			// the other layout's picture of a reading is never drawn, and a reading that fails to load
+			// costs only that reading.
 			g.forget();
+			unavailable = [];
 			cur = 'heat';
 			inc = 'heat';
 			wiping = false;
@@ -136,8 +140,10 @@
 					glReady = true;
 					canvas.classList.add('on');
 					// the other two readings follow; a wipe waits for its picture
-					g.load('frame', f.frame, current).catch(() => {});
-					g.load('points', f.points, current).catch(() => {});
+					for (const r of ['frame', 'points'] as const)
+						g.load(r, f[r], current).catch(() => {
+							if (current() && !unavailable.includes(r)) unavailable = [...unavailable, r];
+						});
 				})
 				.catch(() => {
 					if (mine === epoch) goFlat();
@@ -222,11 +228,16 @@
 			}
 			if (b.open > 0.02) manual = null;
 			const want = manual ?? b.reading;
-			if (want !== active) active = want;
 
 			// The reading turns over in time, not by scroll: a short iris from the centre.
 			const heading = wiping ? inc : cur;
-			if (want !== heading && (flat || !gl || gl.has(want))) {
+			// Whether the wanted reading can be shown now (its picture is in). Until then — or for
+			// good, if the picture cannot be loaded — the dial and the sentence keep naming the reading
+			// that is on screen, so they never say one thing while the lens shows another.
+			const can = flat || !gl || gl.has(want);
+			const naming = can ? want : heading;
+			if (naming !== active) active = naming;
+			if (want !== heading && can) {
 				if (wiping && wipe > 0.5) cur = inc;
 				inc = want;
 				wipe = 0;
@@ -492,7 +503,9 @@
 			</div>
 			<div class="dial" class:off={copy === 'wide'} role="group" aria-label="What the lens reads" inert={copy === 'wide'}>
 				{#each READINGS as r (r)}
-					<button type="button" aria-pressed={active === r} onclick={() => pick(r)}>{READ[r].name}</button>
+					<button type="button" aria-pressed={active === r} disabled={unavailable.includes(r)} onclick={() => pick(r)}
+						>{READ[r].name}</button
+					>
 				{/each}
 			</div>
 		</div>
@@ -680,6 +693,10 @@
 	}
 	.dial button:hover {
 		color: var(--k6-ink);
+	}
+	.dial button:disabled {
+		color: var(--k6-ink-2);
+		opacity: 0.45;
 	}
 
 	/* The one door: the page ends on a single way on, set as large as the opening sentence. */
