@@ -77,7 +77,7 @@ export function layoutFor(fan: Variant['fan'], phone: boolean): Layout {
 					stations: [
 						{ ...ST.mix, s: 0.16, side: 1, rise: 40, end: [56, -60] },
 						{ ...ST.dil, s: 0.42, side: 1, rise: 50, end: [36, -62] },
-						{ ...ST.cool, s: 0.66, side: 1, rise: 56, end: [24, -64] }
+						{ ...ST.cool, s: 0.66, side: 1, rise: 56, end: [22, -63] }
 					]
 				}
 			: {
