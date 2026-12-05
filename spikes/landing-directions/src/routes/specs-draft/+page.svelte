@@ -117,11 +117,14 @@
 		document.getElementById(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 		syncUrl();
 	}
+	/** Shows a term's card; lifts the search and filters only when they hide it. */
 	function openTerm(id: string) {
 		tab = 'terms';
-		group = 'all';
-		q = '';
-		usedOnly = false;
+		if (!shownTerms.some((t) => t.id === id)) {
+			group = 'all';
+			q = '';
+			usedOnly = false;
+		}
 		void flash(id);
 	}
 	function openUse(u: Use) {
@@ -504,7 +507,7 @@
 													{#each t.vs as v (v)}
 														{@const o = termById.get(v)}
 														{#if o}
-															<button class="rounded-md border px-1.5 py-0.5 text-foreground hover:bg-accent" onclick={() => flash(v)}>{o.ko}</button>
+															<button class="rounded-md border px-1.5 py-0.5 text-foreground hover:bg-accent" onclick={() => openTerm(v)}>{o.ko}</button>
 														{/if}
 													{/each}
 												</div>
