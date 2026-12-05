@@ -34,6 +34,10 @@
 	function pick(r: Reading) {
 		if (!unavailable.includes(r)) manual = r;
 	}
+	/** a reading's picture could not be loaded (here: by the flat figure) */
+	function missing(r: Reading) {
+		if (!unavailable.includes(r)) unavailable = [...unavailable, r];
+	}
 
 	const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 	const smooth = (a: number, b: number, x: number) => {
@@ -152,6 +156,8 @@
 
 		function goFlat() {
 			epoch++; // pictures still on their way belong to nothing now
+			// the flat figure reads its own pictures: what the model could not load says nothing about it
+			unavailable = [];
 			gl?.dispose();
 			gl = null;
 			glReady = false;
@@ -159,11 +165,19 @@
 			flat = true;
 		}
 
+		let plateWas: PlateId | null = null;
 		function measure() {
 			const r = pin.getBoundingClientRect();
 			vw = r.width;
 			vh = r.height;
-			plateId = mqPhone.matches ? 'phone' : 'land';
+			const id: PlateId = mqPhone.matches ? 'phone' : 'land';
+			// (compared with a plain variable: reading the state here would tie this whole set-up to it)
+			if (id !== plateWas) {
+				plateWas = id;
+				plateId = id;
+				// the flat figure now reads the other plate's pictures (with WebGL, loadSet sees to it)
+				if (!gl) unavailable = [];
+			}
 			box = rel(img);
 			copyBox = rel(copyEl);
 			copyBox.y -= docked;
@@ -234,7 +248,7 @@
 			// Whether the wanted reading can be shown now (its picture is in). Until then — or for
 			// good, if the picture cannot be loaded — the dial and the sentence keep naming the reading
 			// that is on screen, so they never say one thing while the lens shows another.
-			const can = flat || !gl || gl.has(want);
+			const can = !unavailable.includes(want) && (flat || !gl || gl.has(want));
 			const naming = can ? want : heading;
 			if (naming !== active) active = naming;
 			if (want !== heading && can) {
@@ -469,7 +483,7 @@
 					{#each READINGS as r (r)}
 						<g class="rd" data-r={r}>
 							<rect x={-plate.w * 2} y={-plate.h * 2} width={plate.w * 5} height={plate.h * 5} fill={css(plate.flat[r])} />
-							<image href={flatFiles[r]} width={plate.w} height={plate.h} />
+							<image href={flatFiles[r]} width={plate.w} height={plate.h} onerror={() => missing(r)} />
 						</g>
 					{/each}
 				</g>
