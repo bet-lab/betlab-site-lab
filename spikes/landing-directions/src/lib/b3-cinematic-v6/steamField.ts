@@ -476,7 +476,8 @@ const hash = (n: number) => {
 };
 
 let flowCache: Int8Array | null = null;
-/** Measured steam velocity (clip px per frame) at a point, loop frame k (fractional). */
+const flowOut: [number, number] = [0, 0];
+/** Measured steam velocity (clip px per frame) at a point, loop frame k (fractional). Reuses its result. */
 function flowAt(x: number, y: number, k: number): [number, number] {
 	const f = (flowCache ??= field());
 	const kk = (((k % LOOP) + LOOP) % LOOP) / STEP;
@@ -485,32 +486,24 @@ function flowAt(x: number, y: number, k: number): [number, number] {
 	const tk = kk - Math.floor(kk);
 	const gx = Math.min(NX - 1.001, Math.max(0, (x - X0) / CELL));
 	const gy = Math.min(NY - 1.001, Math.max(0, (y - Y0) / CELL));
-	const i0 = Math.floor(gx);
-	const j0 = Math.floor(gy);
+	const i0 = gx | 0;
+	const j0 = gy | 0;
 	const tx = gx - i0;
 	const ty = gy - j0;
-	let vx = 0;
-	let vy = 0;
-	for (const [kk2, wk] of [
-		[k0, 1 - tk],
-		[k1, tk]
-	] as const) {
-		for (const [dj, wj] of [
-			[0, 1 - ty],
-			[1, ty]
-		] as const) {
-			for (const [di, wi] of [
-				[0, 1 - tx],
-				[1, tx]
-			] as const) {
-				const o = (((kk2 * NY + j0 + dj) * NX + i0 + di) * 2) | 0;
-				const w = wk * wj * wi;
-				vx += f[o] * w;
-				vy += f[o + 1] * w;
-			}
-		}
-	}
-	return [vx / 16, vy / 16];
+	const w00 = (1 - tx) * (1 - ty);
+	const w10 = tx * (1 - ty);
+	const w01 = (1 - tx) * ty;
+	const w11 = tx * ty;
+	const a = ((k0 * NY + j0) * NX + i0) * 2;
+	const b = ((k1 * NY + j0) * NX + i0) * 2;
+	const R = NX * 2;
+	const vx0 = f[a] * w00 + f[a + 2] * w10 + f[a + R] * w01 + f[a + R + 2] * w11;
+	const vy0 = f[a + 1] * w00 + f[a + 3] * w10 + f[a + R + 1] * w01 + f[a + R + 3] * w11;
+	const vx1 = f[b] * w00 + f[b + 2] * w10 + f[b + R] * w01 + f[b + R + 2] * w11;
+	const vy1 = f[b + 1] * w00 + f[b + 3] * w10 + f[b + R + 1] * w01 + f[b + R + 3] * w11;
+	flowOut[0] = (vx0 + (vx1 - vx0) * tk) / 16;
+	flowOut[1] = (vy0 + (vy1 - vy0) * tk) / 16;
+	return flowOut;
 }
 
 export type Particles = {

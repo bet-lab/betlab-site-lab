@@ -59,6 +59,8 @@
 		let lastSrc: unknown = null;
 		let shown = false;
 
+		const kOf = (t: number) => ((Math.floor(t * 30 + 0.5) % LOOP) + LOOP) % LOOP;
+
 		const plate = new Image();
 		const reach = new Image();
 		plate.decoding = 'async';
@@ -71,6 +73,8 @@
 			const scale = Math.min(1.5, Math.max(1, (r.width * Math.min(2, devicePixelRatio || 1)) / 1280));
 			const count = m === 'field' ? 0 : m === 'points' ? (isPhone ? 600 : 900) : isPhone ? 140 : 200;
 			parts = count ? createParticles(count, m === 'points' ? 10 : 5) : null;
+			// Bring the particles to the first frame now, well before the scene is on screen.
+			parts?.to(rq.matches ? kOf(1.5) : 0);
 			try {
 				st = createStage(canvas, plate, reach, m, scale, parts);
 			} catch {
@@ -104,7 +108,6 @@
 			live.dirty = false;
 			if (!shown) ready = shown = true;
 		};
-		const kOf = (t: number) => ((Math.floor(t * 30 + 0.5) % LOOP) + LOOP) % LOOP;
 
 		// Frame-exact: draw in the callback of the frame being presented.
 		const onFrame = (_now: number, meta: { mediaTime: number }) => {
