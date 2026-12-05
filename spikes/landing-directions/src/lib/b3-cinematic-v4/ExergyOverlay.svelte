@@ -145,6 +145,9 @@
 	const foot = $derived(g.samples.find((x) => x.h >= 0)!);
 	const outlet = $derived<P>([foot.p[0] - W0 / 2 - 12, foot.p[1] - 2]);
 
+	/** Where a name breaks on phones (two short lines keep it beside its strand). */
+	const lines = (name: string) => (name === 'Mixing with air' ? ['Mixing', 'with air'] : name === 'Cooling to ambient' ? ['Cooling to', 'ambient'] : [name]);
+
 	// Optional: what remains beside the bundle after each station, and at the top.
 	const dTicks = $derived(seg(f.p, 0.62, 0.74));
 	const tickText = ['66 %', '44 %', '26 %'];
@@ -254,7 +257,9 @@
 		style:transform="{place(b.anchor[0], b.anchor[1])} {b.side < 0 ? 'translate(-100%, -50%)' : 'translate(0, -50%)'}"
 		style:opacity={b.shown}
 	>
-		<span>{b.label}</span><b>{b.pct}</b>
+		<span>
+			{#each lines(b.label) as ln, i (i)}{#if i}{' '}{/if}<span class="ln">{ln}</span>{/each}
+		</span><b>{b.pct}</b>
 	</span>
 {/each}
 
@@ -295,9 +300,10 @@
 		will-change: transform;
 		/* A soft shade of its own, so a name over bright steam still reads (no box, no line). */
 		text-shadow:
-			0 0 2px rgba(0, 0, 0, 0.85),
-			0 0 9px rgba(0, 0, 0, 0.6),
-			0 1px 18px rgba(0, 0, 0, 0.5);
+			0 0 1px rgba(0, 0, 0, 0.9),
+			0 0 4px rgba(0, 0, 0, 0.55),
+			0 0 10px rgba(0, 0, 0, 0.45),
+			0 1px 20px rgba(0, 0, 0, 0.4);
 	}
 	.pct {
 		font-size: 12px;
@@ -308,6 +314,22 @@
 	.loss {
 		display: grid;
 		gap: 3px;
+	}
+	/* A soft shade under the name, no edge (it reads where the strand dissolves into bright steam). */
+	.loss::before {
+		content: '';
+		position: absolute;
+		inset: -26px -40px;
+		z-index: -1;
+		background: radial-gradient(
+			closest-side,
+			rgba(8, 11, 11, 0.4) 0%,
+			rgba(8, 11, 11, 0.34) 28%,
+			rgba(8, 11, 11, 0.2) 52%,
+			rgba(8, 11, 11, 0.08) 74%,
+			rgba(8, 11, 11, 0.02) 90%,
+			rgba(8, 11, 11, 0) 100%
+		);
 	}
 	.loss.left {
 		text-align: right;
@@ -322,16 +344,14 @@
 			font-size: 10px;
 			gap: 2px;
 		}
-		.loss span {
-			width: max-content;
-			max-width: 11.5ch;
-			white-space: normal;
+		.ln {
+			display: block;
 		}
 		.loss b {
 			font-size: 12px;
 		}
 		.pct.big {
-			font-size: 11.5px;
+			font-size: 10.5px;
 		}
 	}
 	.sr-only {

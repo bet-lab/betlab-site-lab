@@ -85,8 +85,8 @@ export function layoutFor(fan: Variant['fan'], phone: boolean): Layout {
 					top: 440,
 					stations: [
 						{ ...ST.mix, s: 0.14, side: 1, rise: 30, len: 176, turn: 104 },
-						{ ...ST.dil, s: 0.33, side: 1, rise: 32, len: 158, turn: 96 },
-						{ ...ST.cool, s: 0.52, side: 1, rise: 40, len: 112, turn: 84 }
+						{ ...ST.dil, s: 0.3, side: 1, rise: 28, len: 124, turn: 92 },
+						{ ...ST.cool, s: 0.6, side: 1, rise: 42, len: 104, turn: 82 }
 					]
 				};
 	return phone
@@ -139,7 +139,7 @@ export function trackAt(t: number, v: Pick<Variant, 'mouth' | 'track'>): TrackSt
 		my: lerp(mouth[i][1], mouth[j][1]),
 		off: HC.map((_, n) => lerp(o[i][n], o[j][n])),
 		free: v.mouth === 'b',
-		round: v.track === 'a' ? 10 : 6
+		round: (v.track === 'a' ? 10 : 6) + (v.mouth === 'b' ? 6 : 0)
 	};
 }
 
@@ -309,7 +309,7 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 	// can never close again however the bundle bends. Away: from there it turns (ease-out) to its own
 	// heading in the frame and runs straight, rising, to its end.
 	const strands: Strand[] = st.map(({ hb, side, w, x }) => {
-		const A = Math.min(30, Math.max(22, 0.16 * x.len));
+		const A = Math.min(40, Math.max(26, 0.2 * x.len));
 		const G = 0.4 * A;
 		const target = side > 0 ? (x.rise * Math.PI) / 180 : Math.PI - (x.rise * Math.PI) / 180;
 		const c: P[] = [];
@@ -369,6 +369,14 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 	const walk = (side: 1 | -1): P[] => {
 		const out: P[] = [];
 		const edge = (sm: Sample) => add(sm.p, sm.n, side > 0 ? sm.hi : sm.lo);
+		// On the inside of a bend tighter than the half width the offset edge would loop back on
+		// itself; a point that steps backwards along the bundle is dropped (the edge creases instead).
+		let last: P | null = null;
+		const keep = (sm: Sample, e: P) => {
+			if (last && (e[0] - last[0]) * sm.n[1] - (e[1] - last[1]) * sm.n[0] < 0.25) return;
+			out.push(e);
+			last = e;
+		};
 		for (const sm of samples) {
 			if (sm.h > hTop) break;
 			const k = strands.findIndex((q) => q.station.side === side && Math.abs(q.hb - sm.h) < 1e-9);
@@ -380,8 +388,12 @@ export function build(state: TrackState, layout: Layout, grow = Infinity, coreW 
 					out.push(...cutAt(q.outer, q.s, L).slice(1));
 					out.push(...cutAt(q.inner, q.s, L).reverse().slice(0, -1));
 				}
+				const e = edge(sm);
+				out.push(e);
+				last = e;
+				continue;
 			}
-			out.push(edge(sm));
+			keep(sm, edge(sm));
 		}
 		if (hTop < top && hTop > samples[0].h) {
 			const sm = sampleAt(hTop);

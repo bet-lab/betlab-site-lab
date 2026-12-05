@@ -204,7 +204,7 @@
 			fxPhone={0.54}
 			hold={1.5}
 			precise
-			liftPhone={100}
+			liftPhone={110}
 		>
 			{#snippet overlay(f)}
 				<ExergyOverlay {f} w={clips.steam.w} h={clips.steam.h} />
