@@ -88,9 +88,9 @@ const LADDERS: Record<Heat, Ladder> = {
 	// steam's grey. It reaches further up the plume.
 	b: {
 		t: [0, 0.1, 0.26, 0.46, 0.66, 0.84, 1],
-		l: [1, 0.99, 0.955, 0.9, 0.875, 0.91, 0.98],
-		c: [0, 0.016, 0.05, 0.1, 0.145, 0.165, 0.16],
-		h: [58, 54, 48, 47, 56, 70, 84],
+		l: [1, 0.99, 0.955, 0.9, 0.875, 0.895, 0.93],
+		c: [0, 0.016, 0.05, 0.1, 0.145, 0.165, 0.168],
+		h: [58, 54, 48, 47, 56, 67, 77],
 		fall: 1.6,
 		fallPts: 1.5,
 		ease: false
@@ -98,9 +98,9 @@ const LADDERS: Record<Heat, Ladder> = {
 	// The widest warm run: golden, amber, orange, a deep copper red, then the steam's grey.
 	c: {
 		t: [0, 0.1, 0.24, 0.42, 0.62, 0.82, 1],
-		l: [1, 0.985, 0.93, 0.84, 0.83, 0.9, 1],
-		c: [0, 0.022, 0.07, 0.13, 0.172, 0.182, 0.17],
-		h: [50, 46, 41, 41, 51, 68, 86],
+		l: [1, 0.985, 0.93, 0.84, 0.83, 0.875, 0.93],
+		c: [0, 0.022, 0.07, 0.13, 0.172, 0.182, 0.178],
+		h: [50, 46, 41, 41, 51, 65, 78],
 		fall: 1.35,
 		fallPts: 1.3,
 		ease: false
@@ -109,9 +109,9 @@ const LADDERS: Record<Heat, Ladder> = {
 	// hue changes side, so no colour in between is ever drawn.
 	d: {
 		t: [0, 0.07, 0.15, 0.151, 0.26, 0.42, 0.62, 0.82, 1],
-		l: [0.985, 0.99, 1, 1, 0.94, 0.84, 0.83, 0.9, 1],
-		c: [0.028, 0.02, 0, 0, 0.06, 0.13, 0.172, 0.182, 0.17],
-		h: [236, 236, 236, 44, 41, 41, 51, 68, 86],
+		l: [0.985, 0.99, 1, 1, 0.94, 0.84, 0.83, 0.875, 0.93],
+		c: [0.028, 0.02, 0, 0, 0.06, 0.13, 0.172, 0.182, 0.178],
+		h: [236, 236, 236, 44, 41, 41, 51, 65, 78],
 		fall: 1.35,
 		fallPts: 1.3,
 		ease: false
@@ -309,13 +309,17 @@ void main() {
 	float a = steam * vLife * (1.0 - body) * (1.0 - smoothstep(uFront - 120.0, uFront, distance(vPx, uRim)));
 	a *= smoothstep(0.04, 0.3, heat) * uAmt * mix(0.55, 1.0, heat);
 	vec3 lad = ladder(heat);
-	vec3 col = lch(mix(0.8, 0.95, uBright) - 0.08 * heat, lad.y * 1.05 + 0.025, lad.z);
+	// A spark is always warm: where the ladder has turned to its cool side (or is passing through grey
+	// on the way), the spark keeps the warm hue — its own chroma is added below and must not pick up
+	// a hue in between.
+	float ph = lad.z > 90.0 ? 44.0 : lad.z;
+	vec3 col = lch(mix(0.8, 0.95, uBright) - 0.08 * heat, lad.y * 1.05 + 0.025, ph);
 	// A soft warm parcel (uHalo: its weight) with, for some, a small brighter heart.
 	// Small ones are crisper and stronger, large ones soft and faint (like out-of-focus motes).
 	float soft = mix(5.5, 2.4, vHeart);
 	float halo = exp(-r2 * soft) * uHalo * (1.0 - r2) * mix(1.0, 0.5, vHeart);
 	float heart = exp(-r2 * uHeartK) * (uHalo > 0.0 ? 1.0 - vHeart : 1.0);
-	vec3 hc = lch(mix(0.84, 0.975, uBright), lad.y * mix(0.95, 0.55, uBright) + 0.03, lad.z + 2.0);
+	vec3 hc = lch(mix(0.84, 0.975, uBright), lad.y * mix(0.95, 0.55, uBright) + 0.03, ph + 2.0);
 	float aa = a * (halo + heart * uHeart);
 	vec3 cc = col * a * halo + hc * a * heart * uHeart;
 	o = vec4(cc, aa);

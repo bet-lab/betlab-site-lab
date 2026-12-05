@@ -225,11 +225,11 @@
 		const t = (hh - HC[i]) / (HC[i + 1] - HC[i]);
 		return { c: o[i] + (o[i + 1] - o[i]) * t, w: wd[i] + (wd[i + 1] - wd[i]) * t };
 	};
-	type Spot = { label: string; pct: string; hh: number; hPhone: number; side: 1 | -1; phoneSide: 1 | -1 };
+	type Spot = { label: string; value: string; hh: number; hPhone: number; side: 1 | -1; phoneSide: 1 | -1 };
 	const SPOTS: Spot[] = [
-		{ label: 'Mixing with air', pct: '−22 kJ/kg', hh: 140, hPhone: 110, side: 1, phoneSide: -1 },
-		{ label: 'Dilution', pct: '−17 kJ/kg', hh: 280, hPhone: 220, side: -1, phoneSide: -1 },
-		{ label: 'Cooling to ambient', pct: '−13 kJ/kg', hh: 420, hPhone: 330, side: -1, phoneSide: -1 }
+		{ label: 'Mixing with air', value: '−22 kJ/kg', hh: 140, hPhone: 110, side: 1, phoneSide: -1 },
+		{ label: 'Dilution', value: '−17 kJ/kg', hh: 280, hPhone: 220, side: -1, phoneSide: -1 },
+		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 420, hPhone: 330, side: -1, phoneSide: -1 }
 	];
 	/** Per spot, desk and phone: the anchor (clip px) per loop frame, smoothed around the loop (sigma 4). */
 	const tables = SPOTS.map((sp) =>
@@ -294,7 +294,7 @@
 	>
 		<span>
 			{#each lines(s.label) as ln, i (i)}<span class="ln" class:sp={i > 0}>{ln}</span>{/each}
-		</span><b>{s.pct}</b>
+		</span><b>{s.value}</b>
 	</span>
 {/each}
 
