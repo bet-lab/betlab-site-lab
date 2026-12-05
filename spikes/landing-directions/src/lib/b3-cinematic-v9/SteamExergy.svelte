@@ -231,8 +231,11 @@
 	type Spot = {
 		label: string;
 		value: string;
+		/** Height above the rim (clip px), desk and phone: with the figures, then names alone. */
 		hh: number;
 		hPhone: number;
+		hhBare: number;
+		hPhoneBare: number;
 		side: 1 | -1;
 		phoneSide: 1 | -1;
 		ink: string;
@@ -242,19 +245,26 @@
 	// The words' own colour: the steam's red at that stage, lightened to read on the dark picture, and
 	// spent to grey with it.
 	const INK_OUTLET = 'oklch(0.8 0.15 28)';
+	// With the figures the three stages sit lower, to leave the top to what remains; names alone (no
+	// remainder) spread over the plume's height.
 	const SPOTS: Spot[] = [
-		{ label: 'Mixing with air', value: '−22 kJ/kg', hh: 125, hPhone: 115, side: 1, phoneSide: -1, ink: 'oklch(0.82 0.11 29)' },
-		{ label: 'Dilution', value: '−17 kJ/kg', hh: 240, hPhone: 225, side: -1, phoneSide: -1, ink: 'oklch(0.84 0.065 30)' },
-		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 350, hPhone: 335, side: -1, phoneSide: -1, ink: 'oklch(0.86 0.025 30)' },
-		{ label: 'Remaining', value: '8 kJ/kg', hh: 455, hPhone: 440, side: -1, phoneSide: -1, ink: 'oklch(0.87 0.008 30)', withNums: true }
+		{ label: 'Mixing with air', value: '−22 kJ/kg', hh: 125, hPhone: 115, hhBare: 140, hPhoneBare: 110, side: 1, phoneSide: -1, ink: 'oklch(0.82 0.11 29)' },
+		{ label: 'Dilution', value: '−17 kJ/kg', hh: 240, hPhone: 225, hhBare: 280, hPhoneBare: 220, side: -1, phoneSide: -1, ink: 'oklch(0.84 0.065 30)' },
+		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 350, hPhone: 335, hhBare: 420, hPhoneBare: 330, side: -1, phoneSide: -1, ink: 'oklch(0.86 0.025 30)' },
+		{ label: 'Remaining', value: '8 kJ/kg', hh: 455, hPhone: 440, hhBare: 455, hPhoneBare: 440, side: -1, phoneSide: -1, ink: 'oklch(0.87 0.008 30)', withNums: true }
 	];
-	/** Per spot, desk and phone: the anchor (clip px) per loop frame, smoothed around the loop (sigma 4). */
+	/**
+	 * Per spot — desk, phone, desk names alone, phone names alone — the anchor (clip px) per loop frame,
+	 * smoothed around the loop (sigma 4).
+	 */
 	const tables = SPOTS.map((sp) =>
 		// Desk: clear of the plume's edge (further on the right, where the steam bulges out low).
 		// Phone: closer in (the slice of the clip on screen is narrow).
 		([
 			[sp.side, sp.hh, 0.52, sp.side > 0 ? 34 : 18],
-			[sp.phoneSide, sp.hPhone, 0.42, 14]
+			[sp.phoneSide, sp.hPhone, 0.42, 14],
+			[sp.side, sp.hhBare, 0.52, sp.side > 0 ? 34 : 18],
+			[sp.phoneSide, sp.hPhoneBare, 0.42, 14]
 		] as const).map(([side, hh, kw, gap]) => {
 			const raw = Array.from({ length: LOOP }, (_, k) => {
 				const a = at(k, hh);
@@ -290,8 +300,10 @@
 	const spots = $derived(
 		SPOTS.map((sp, i) => {
 			const side = phone ? sp.phoneSide : sp.side;
-			const p = tables[i][phone ? 1 : 0][kNow];
-			const shown = front === Infinity ? 1 : clamp01((front - (phone ? sp.hPhone : sp.hh) * 1.15 - 40) / 80);
+			const v = (phone ? 1 : 0) + (nums ? 0 : 2);
+			const p = tables[i][v][kNow];
+			const hh = [sp.hh, sp.hPhone, sp.hhBare, sp.hPhoneBare][v];
+			const shown = front === Infinity ? 1 : clamp01((front - hh * 1.15 - 40) / 80);
 			return { ...sp, side, p, shown };
 		}).filter((sp) => nums || !sp.withNums)
 	);
