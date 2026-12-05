@@ -121,8 +121,8 @@ Tokens (그대로): canvas #05080b · band #0d1114 · rule rgba(255,255,255,.10)
   (`?nogl` = WebGL 없는 정지 그림)
 - 캡처: 레포 밖 작업 폴더에 있다.
   - `a-instrument-1440x900.png`, `-s0.6.png`, `-reduced.png`, `a-instrument-390x844.png`, `-s0.6.png`, `-reduced.png`
-  - `work/intro-*.png`(진입 0.25·0.7·1.2·1.8·3.2초), `work/nogl-1440.png`, `work/nogl-390.png`,
-    `work/menu-open-390.png`, `work/focus-nav.png`, `work/focus-cta.png`, 검사 스크립트 `work/verify.mjs`
+  - `intro-*.png`(진입 0.25·0.7·1.2·1.8·3.2초), `nogl-1440.png`, `nogl-390.png`,
+    `menu-open-390.png`, `focus-nav.png`, `focus-cta.png`, 검사 스크립트 `verify.mjs`
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
 

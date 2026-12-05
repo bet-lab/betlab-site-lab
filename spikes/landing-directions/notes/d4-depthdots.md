@@ -101,7 +101,7 @@ Token commitments: bg #02091b · ink #f2efe6 · ink-2 #a9b6cc · accent #dc9a3b(
 - WebGL2 점 크기 상한(ALIASED_POINT_SIZE_RANGE): 헤드리스 Chromium·WebKit 모두 511. DPR ≤ 2, 화소 총량 830만 이하로 낮춤.
 - 프레임 간격(헤드리스, 14초 전체 스크롤): Chromium p95 16.7ms(데스크톱·휴대폰), WebKit p95 19ms(최대 21–22ms).
 - 구름을 불러오는 도중 휴대폰 경계를 넘으면(창 크기·기기 회전) 진행 중인 요청을 끊고 새 화면의 구름을 처음부터 불러온다. 격자 응답을 1.5초씩 늦춘 채
-  데스크톱 ↔ 휴대폰으로 바꾸는 검사(`work/breakpoint.mjs`)에서 두 엔진·두 방향 모두 구름 넷이 다 들어온다(고치기 전에는 하나도 들어오지 않고 멈췄다 — 리뷰가 찾음).
+  데스크톱 ↔ 휴대폰으로 바꾸는 검사(`breakpoint.mjs`)에서 두 엔진·두 방향 모두 구름 넷이 다 들어온다(고치기 전에는 하나도 들어오지 않고 멈췄다 — 리뷰가 찾음).
 
 ## 화면 밖 기록(실제 사이트 전에 바꿀 것)
 
@@ -163,7 +163,7 @@ Token commitments: bg #02091b · ink #f2efe6 · ink-2 #a9b6cc · accent #dc9a3b(
 
 - 장면 시간표·글 시간·빛 넘겨주기·카메라 키: `src/lib/d4-depthdots/timeline.ts`(`SCENES`, `OPEN`·`CLOSE`, `ISLANDS`, `cameraKeys`의 `A`·`E`, `UC`).
 - 구름의 자리·깊이·띠의 출발점과 도착점·초점: `scenes.ts`의 `clouds`. 띠의 굵기·줄 수·점 수·위치: `engine.ts`의 `BAND_*`, `makeBands`의 `ahead`·높이.
-- 점의 모양·보케·솎기·글 뒤 누름: `shaders.ts`. 매체 굽기: 작업 폴더 `work/scripts/bake.py`.
+- 점의 모양·보케·솎기·글 뒤 누름: `shaders.ts`. 매체 굽기: 레포 밖 작업 폴더의 `bake.py`.
 - `?dots-debug`를 붙이면 `window.__dots`에 위치·카메라·띠 곡선이 실린다.
 
 ## 페이지 끝(2026-12-04)
@@ -198,7 +198,7 @@ Token commitments: bg #02091b · ink #f2efe6 · ink-2 #a9b6cc · accent #dc9a3b(
 42개 조합(7크기 × 두 엔진 × 움직임·정지·WebGL 없음) 모두 통과: 문이 통째로 화면 안·내비 아래 12px 이상, 맺는 문장도 내비 아래, 푸터 내용 넘침 0.
 끝 앞은 그대로: 같은 스크롤 위치의 p가 같고(0·1·2.5·4.9·5.2·5.3화면), p = 5.3까지 푸터는 화면 밖, 끝 장면에 처음 닿은 화면(5.3)은 고치기 전과 화소 차 0–2(8 넘는 화소 0개, 두 엔진·두 크기).
 스크롤 길이(scrollHeight − 화면 높이): 고정 화면 1440×900 5021 → 4970px, 390×844 4865 → 4697px(푸터가 낮아진 만큼). 정지 구성 1440×900 2951 → 2700px, 390×844 2755 → 2362px.
-전후 그림: 레포 밖 작업 폴더의 `pairs/end-{webkit,chromium}-{1440x900,390x844,375x667}.png`, 정지 구성 `end-webkit-still-*.png`.
+전후 그림: 레포 밖 작업 폴더의 `end-{webkit,chromium}-{1440x900,390x844,375x667}.png`, 정지 구성 `end-webkit-still-*.png`.
 
 **낮은 세로 화면(높이 600px 이하, 리뷰가 찾음).** 위 일곱 크기에는 없지만 400×450·360×460·414×480처럼 낮은 세로 화면에서는 고정 화면의 푸터가 문을 덮고,
 정지 구성은 줄인 닫는 장면 밖으로 문이 넘쳐 잘렸다(두 엔진). 고친 것:

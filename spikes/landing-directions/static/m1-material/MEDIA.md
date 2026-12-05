@@ -1,8 +1,7 @@
 # M1 매체 기록
 
 `media/`는 git이 무시한다. 화면의 그림은 전부 Magnific에서 만든 생성물이다(받은 날 2026-12-04). 사진·스톡은 없다.
-화면에는 무대 오른쪽 아래에 `Generated image`를 작게 표시한다. 원본과 가공 스크립트는 레포 밖 작업 폴더에 있다.
-(`orig/`, `tools/bake.sh`)에 있다.
+원본과 가공 스크립트(`bake.sh`)는 레포 밖 작업 폴더에 있다.
 
 허가: 생성 도구의 응답에 사용 허가 문구가 없었다 — **미확인**(계정 플랜 생성물 조건을 따로 확인해야 한다).
 
@@ -27,7 +26,7 @@
 
 영상의 `negativePrompt`: camera movement, zoom, pan, object rotation, object moving, shape change, extra objects, text, people, flicker, cuts.
 
-## 가공 (`tools/bake.sh`, ffmpeg → PNG → `cwebp`)
+## 가공 (`bake.sh`, ffmpeg → PNG → `cwebp`)
 
 - **가로 판 `d/`**: 정지 그림은 2560×1448 WebP(q88, 45~131KB). 프레임은 영상에서 한 장 걸러 61장씩, 원래 크기 1912×1080 WebP(q80, 장당 약 36KB).
 - **세로 판 `m/`**(휴대폰): 같은 그림의 가운데 42.5%를 잘라, 물체가 없는 배경의 위 15%와 아래 8%를 세로로 늘려(가로로 흐리게) 390:844 비례로 만든다.

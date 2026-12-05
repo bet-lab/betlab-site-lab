@@ -190,7 +190,7 @@ Plant · heat pump·PV·Borehole field, High exergy·Low · end use, Optimised·
 **구도 조정.** 네트워크 건물 지붕을 y 0.1 → −0.02로 낮춰 위 오른쪽 글과 겹침 제거. 신호 행을 가장자리에서 띄워 CH 라벨 자리 확보.
 'Building A' 주석을 뒤 판 위 가운데로.
 
-**비교.** `captures/k5-data/compare-v1-v2-desktop.jpg`, `compare-v1-v2-phone.jpg`(왼쪽 전 / 오른쪽 후). 전 캡처는 `captures/k5-data/v1/`.
+**비교.** `compare-v1-v2-desktop.jpg`, `compare-v1-v2-phone.jpg`(왼쪽 전 / 오른쪽 후). 전 캡처도 레포 밖 작업 폴더에 있다.
 '과시'의 원인이던 화면 폭 굵은 글자와 호박색 면이 사라졌고, 점 그림이 주인공이 되며 주석이 계기판의 인상을 준다.
 
 **남은 문제(2차).** 휴대폰 ML 단계는 주석 넷이 좁은 화면에 몰린다. 휴대폰에서 주석 하나(side-a)가 화면 오른쪽 끝에서 잘린다

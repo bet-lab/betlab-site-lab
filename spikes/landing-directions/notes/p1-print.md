@@ -118,7 +118,7 @@ WebGL2가 없으면: CSS 인쇄(잉크 바탕 + 흑백 사진 screen + multiply)
 ## 사용자가 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18395 --strictPort` 뒤 `http://127.0.0.1:18395/p1-print/`
-- 캡처·녹화: 레포 밖 작업 폴더에 있다(두 크기, `engines/`의 Chromium|WebKit 쌍, `entry/`, `p1-print.webm`)
+- 캡처·녹화: 레포 밖 작업 폴더에 있다(두 크기의 캡처, Chromium|WebKit 쌍, 진입, 녹화)
 
 ## 화면에서 제작 메모를 걷은 뒤(2026-12-04)
 

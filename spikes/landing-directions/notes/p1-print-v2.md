@@ -61,7 +61,7 @@
 ## 3. 잉크 세트 — 후보 셋과 고른 것
 
 같은 장면(굵은 망점의 스크롤 0.9, 콜라주가 다 앉은 1.5)을 두 크기에서 한 줄로 렌더해 보고 골랐다
-(작업 폴더의 `pairs/ink-row-desk-*.png`, `ink-row-phone-*.png`, 겹침 확대 `ink-row-overlap-desk-*.png`). 값은 `src/lib/p1-print-v2/media.ts`의 `INK_SETS`.
+(작업 폴더의 `ink-row-desk-*.png`, `ink-row-phone-*.png`, 겹침 확대 `ink-row-overlap-desk-*.png`). 값은 `src/lib/p1-print-v2/media.ts`의 `INK_SETS`.
 
 | | 면 A · 창 | 면 B | 면 C | 작은 단색 면 | A×B 겹침 | A×C | B×C | B×단색 |
 |---|---|---|---|---|---|---|---|---|
@@ -144,7 +144,7 @@ A×B 겹친 화소의 잰 값(스크롤 0.9 / 1.5): A `#562B7F` C 54 / `#5A3181`
 ## 사용자가 볼 곳
 
 - `pnpm dev --host 127.0.0.1 --port 18405 --strictPort` 뒤 `/p1-print-v2/`(기본 A), `/p1-print-v2/?ink=b`, `/p1-print-v2/?ink=c`. 원본은 `/p1-print/`.
-- 비교 그림과 캡처: 레포 밖 작업 폴더의 `pairs/`(원본 | 수정판, 지금 | A | B | C), `captures/`(장면·녹화·훑기·엔진 대조·진입·검사), `changes.json`, `report.md`.
+- 비교 그림과 캡처: 레포 밖 작업 폴더에 있다 — 비교 그림(원본 | 수정판, 지금 | A | B | C), 캡처(장면·녹화·훑기·엔진 대조·진입·검사), 바뀐 점 목록, 보고서.
 
 ## 조정자가 고친 것 (2026-12-04, 올리기 전 Codex 리뷰 뒤)
 

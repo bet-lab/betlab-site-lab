@@ -38,11 +38,11 @@ Monochrome, no colour. Object centred … filling about 70% of the frame. The ob
 | 파일 | 종류 | 출처 | 가공 | 받은 날 |
 |---|---|---|---|---|
 | `x/end.webp` | 생성 이미지 | GPT 2.6, 2k, `references`: 히트펌프 `eIirEb7dqL`. "Exploded view of the exact same heat pump scale model … parts float separately … The compressor cylinder alone is a warm amber colour …" · `iGxtMbY3uK` · seed 609963 | 1600px WebP(q80) | 2026-12-04 |
-| `x/f000–f087.webp` | 생성 영상의 프레임 | Kling 2.5(`kling-25`), 5초, 1:1, 1080p(1440×1440, 24fps, 122프레임), 시작 프레임 `eIirEb7dqL` · 끝 프레임 `iGxtMbY3uK`. "Technical exploded-view animation … every part only slides apart in a straight line … Locked-off static camera …" · `mEnUxGbhJQ` | 122프레임에서 88장을 고르게 뽑아 1080px WebP(q72). 소리 없음. 스크립트 `tools/frames.py` | 2026-12-04 |
+| `x/f000–f087.webp` | 생성 영상의 프레임 | Kling 2.5(`kling-25`), 5초, 1:1, 1080p(1440×1440, 24fps, 122프레임), 시작 프레임 `eIirEb7dqL` · 끝 프레임 `iGxtMbY3uK`. "Technical exploded-view animation … every part only slides apart in a straight line … Locked-off static camera …" · `mEnUxGbhJQ` | 122프레임에서 88장을 고르게 뽑아 1080px WebP(q72). 소리 없음. 스크립트 `frames.py` | 2026-12-04 |
 
 ## 포스터 — `media/poster-wide.webp`, `media/poster-phone.webp`
 
-생성물이 아니라 이 페이지의 무대가 그린 진입 프레임이다(위 표본들로 구성). `?poster`로 연 페이지가 캔버스를 PNG로 내놓고(`tools/poster.mjs`),
+생성물이 아니라 이 페이지의 무대가 그린 진입 프레임이다(위 표본들로 구성). `?poster`로 연 페이지가 캔버스를 PNG로 내놓고(`poster.mjs`),
 `cwebp -q 80`으로 내보냈다(2880×1800, 780×1688). 캔버스가 뜨기 전에 깔리는 정지 그림이고, reduced motion·WebGL 없는 화면의 첫 장면이기도 하다.
 
 ## 쓰지 않은 것
