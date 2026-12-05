@@ -300,9 +300,14 @@ function shader(gl: WebGL2RenderingContext, type: number, src: string) {
 }
 function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
 	const p = gl.createProgram()!;
-	gl.attachShader(p, shader(gl, gl.VERTEX_SHADER, vs));
-	gl.attachShader(p, shader(gl, gl.FRAGMENT_SHADER, fs));
+	const v = shader(gl, gl.VERTEX_SHADER, vs);
+	const f = shader(gl, gl.FRAGMENT_SHADER, fs);
+	gl.attachShader(p, v);
+	gl.attachShader(p, f);
 	gl.linkProgram(p);
+	// A linked program keeps what it needs: the shaders go when it does.
+	gl.deleteShader(v);
+	gl.deleteShader(f);
 	if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
 	return p;
 }
@@ -487,7 +492,9 @@ export function createStage(
 			for (const t of [tV, tP, tE, tD]) gl.deleteTexture(t);
 			gl.deleteFramebuffer(fbo);
 			gl.deleteBuffer(quad);
+			gl.deleteVertexArray(vaoQuad);
 			if (ptsBuf) gl.deleteBuffer(ptsBuf);
+			if (vaoPts) gl.deleteVertexArray(vaoPts);
 			gl.deleteProgram(pDens);
 			gl.deleteProgram(pMain);
 			if (pPts) gl.deleteProgram(pPts);

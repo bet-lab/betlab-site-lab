@@ -171,9 +171,12 @@
 				lastStill = img.currentSrc;
 			}
 		};
+		// Nothing runs while there is nothing to draw with (the helper pictures not in yet, the context
+		// lost) or the canvas is out of view; out of view the film's frame callback is let go as well.
 		const start = () => {
 			cancelAnimationFrame(raf);
-			raf = inView ? requestAnimationFrame(loop) : 0;
+			if (!inView) follow(null);
+			raf = inView && st ? requestAnimationFrame(loop) : 0;
 		};
 
 		// An edge that only touches the viewport counts as out of view. The second threshold reports the

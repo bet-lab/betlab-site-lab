@@ -110,6 +110,8 @@
 				follow(undefined);
 				t = hold;
 			} else if (inView) raf = requestAnimationFrame(loop);
+			// Off screen nothing reads the film's time: let go of the frame callback until it is back.
+			else follow(undefined);
 		};
 		const io = new IntersectionObserver(([e]) => {
 			inView = e.isIntersecting;

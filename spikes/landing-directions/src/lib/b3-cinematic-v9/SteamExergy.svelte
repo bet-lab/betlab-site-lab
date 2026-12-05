@@ -184,9 +184,12 @@
 				lastStill = img.currentSrc;
 			}
 		};
+		// Nothing runs while there is nothing to draw with (the helper pictures not in yet, the context
+		// lost) or the canvas is out of view; out of view the film's frame callback is let go as well.
 		const start = () => {
 			cancelAnimationFrame(raf);
-			raf = inView ? requestAnimationFrame(loop) : 0;
+			if (!inView) follow(null);
+			raf = inView && st ? requestAnimationFrame(loop) : 0;
 		};
 
 		// An edge that only touches the viewport counts as out of view. The second threshold reports the
@@ -301,6 +304,8 @@
 	 * under the header instead, each on its own row (`row` counts the words from the top), so the
 	 * upper ones stack there in their order rather than being cut off or landing on one another.
 	 * Without the panel the rows start lower, under the two lines that stand at the upper left.
+	 * The scene raises the film in a short window (`--lift`, see Scene): the words ride up with it,
+	 * so the hold counts that in.
 	 */
 	const HEAD_ROOM = $derived(layout === 0 ? 100 : 156);
 	const place = (x: number, y: number, side: 1 | -1, row: number) => {
@@ -309,7 +314,7 @@
 		const at = `calc((100cqw - var(--fw)) * var(--fx, 0.5) + var(--fw) * ${fx})`;
 		const hold = side < 0 ? `max(0px, calc(16px + 100% - ${at}))` : `min(0px, calc(100cqw - 16px - 100% - ${at}))`;
 		const atY = `calc((100cqh - var(--fh)) * var(--fy, 0.5) + var(--fh) * ${fy})`;
-		const holdY = `max(0px, calc(${HEAD_ROOM + row * 48}px + 50% - ${atY}))`;
+		const holdY = `max(0px, calc(${HEAD_ROOM + row * 48}px + 50% - ${atY} + var(--lift, 0px)))`;
 		return `translate(calc(var(--fw) * ${fx}), calc(var(--fh) * ${fy})) translate(${side < 0 ? '-100%' : '0'}, -50%) translate(${hold}, ${holdY})`;
 	};
 	const spots = $derived(

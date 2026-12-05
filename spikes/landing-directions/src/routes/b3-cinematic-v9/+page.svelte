@@ -16,6 +16,19 @@
 	import Doors from '#lib/b3-cinematic-v9/Doors.svelte';
 	import { clips } from '#lib/b3-cinematic-v9/media.js';
 	import { sample, seg, type Frame } from '#lib/b3-cinematic-v9/motion.js';
+	import { rim } from '#lib/b3-cinematic-v9/steamRim.js';
+
+	/**
+	 * The word at the stack's mouth has to stay clear of the scene's line: where its right edge and
+	 * its middle come nearest the line over the loop (the camera drifts), as fractions of the clip —
+	 * the word is centred 34 clip px left of the rim and 8 px above it (SteamExergy) — and its width
+	 * on screen.
+	 */
+	const mouthWord = {
+		x: (Math.min(...rim.map(([x]) => x)) - 34) / clips.steam.w,
+		y: (Math.max(...rim.map(([, y]) => y)) - 8) / clips.steam.h,
+		reach: 80
+	};
 
 	/**
 	 * Room for the readout beside the plume: the window is wide enough that the panel clears the
@@ -140,6 +153,7 @@
 			fxPhone={0.56}
 			hold={1.5}
 			precise
+			clear={mouthWord}
 			panel={roomy ? exPanel : exKept}
 			panelCompact={!roomy}
 		>
