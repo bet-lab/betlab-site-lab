@@ -181,7 +181,7 @@ O1(`/o1-objects/`)을 그대로 두고 따로 지은 수정판이다. 페이지 
 ## Join을 걷은 뒤(2026-12-04)
 
 사용자 지시(요지): Join을 넣지 않고 끝을 다시 설계한다 — 같은 날 조정자가 표본 번호도 함께 걷게 했고,
-뒤이어 사용자가 "화면에 제작 메모를 넣지 마 — 최종판처럼 다뤄"라고 해서(다음 절) 한 커밋에 함께 넣었다. 브리프: 레포 밖 `worker-brief-v10-no-join.md`, `worker-brief-v11-no-makers-notes.md`.
+뒤이어 화면에 제작 메모를 넣지 않고 최종판처럼 다루기로 정해(다음 절) 한 커밋에 함께 넣었다. 브리프: 레포 밖 `worker-brief-v10-no-join.md`, `worker-brief-v11-no-makers-notes.md`.
 
 ### 내비
 
