@@ -124,11 +124,25 @@ vec3 lch(float L, float C, float hdeg) {
 	return toSrgb(clamp(lin, 0.0, 1.0));
 }`;
 
+// The film as the page shows it is lighter in the mid-tones than its frames read into a texture (the
+// browser converts the video's colour for display; both engines alike, measured: up to +8 levels near
+// 100–190 of 255). The canvas applies the same curve to what it draws, so outside the steam it matches
+// the film pixel for pixel; the density is read on the texture's own values, which match the plate.
+const TONE = `
+const float TN[17] = float[17](0.5, 15.0, 34.0, 53.5, 71.0, 87.5, 104.5, 120.5, 136.0, 152.0, 168.5, 183.5, 198.5, 212.5, 227.0, 242.0, 256.0);
+float toneCh(float v) {
+	float x = clamp(v, 0.0, 1.0) * 16.0;
+	int i = min(int(floor(x)), 15);
+	return mix(TN[i], TN[i + 1], x - float(i)) / 255.0;
+}
+vec3 tone(vec3 c) { return vec3(toneCh(c.r), toneCh(c.g), toneCh(c.b)); }`;
+
 // Pass B — the frame, with the steam coloured.
 const FS_MAIN = `#version 300 es
 precision highp float;
 ${DENS}
 ${LADDER}
+${TONE}
 uniform sampler2D uD;
 uniform vec2 uSize;
 uniform vec2 uRim;
@@ -140,36 +154,50 @@ void main() {
 	vec2 px = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uSize * CLIP;
 	vec2 uv = px / CLIP;
 	vec3 c = texture(uV, uv).rgb;
-	if (uTint <= 0.0) { o = vec4(c, 1.0); return; }
+	if (uTint <= 0.0) { o = vec4(tone(c), 1.0); return; }
 	float h = uRim.y - px.y;
-	float above = smoothstep(-1.0, 3.0, h);
-	float front = 1.0 - smoothstep(uFront - 56.0, uFront, h);
+	// The stack's own body (below its rim, within its walls) is never steam. Beside it, steam that has
+	// drifted below the rim's height is coloured like the rest (it counts as higher: it has mixed).
+	float above = 1.0 - (1.0 - smoothstep(20.5, 23.5, abs(px.x - uRim.x))) * smoothstep(-1.0, 1.5, -h);
+	float hh = h >= 0.0 ? h : -h * 2.5;
+	float front = 1.0 - smoothstep(uFront - 56.0, uFront, hh);
 	vec4 d0 = texture(uD, uv);
 	float reach = d0.g;
-	if (above * front * reach <= 0.0) { o = vec4(c, 1.0); return; }
+	if (above * front * reach <= 0.0) { o = vec4(tone(c), 1.0); return; }
 	// Near: a light blur (keeps the steam's grain). Wide: how dense the steam is around here.
 	vec2 t = 1.0 / vec2(${CW / 2}.0, ${CH / 2}.0);
 	float near = d0.r * 0.4;
 	near += 0.15 * (texture(uD, uv + vec2(t.x, 0.0)).r + texture(uD, uv - vec2(t.x, 0.0)).r
 		+ texture(uD, uv + vec2(0.0, t.y)).r + texture(uD, uv - vec2(0.0, t.y)).r);
+	// Taps below the rim's height weigh nothing (smoothly): beside the stack that is the air under the
+	// jet as it leaves the bore, not air it has mixed with.
+	float wsum = 0.0;
 	float wide = 0.0;
 	for (int i = 0; i < 8; i++) {
 		float an = float(i) * 0.785398 + 0.39;
-		vec2 dir = vec2(cos(an), sin(an)) * t;
-		wide += texture(uD, uv + dir * 6.0).r * 0.5 + texture(uD, uv + dir * 14.0).r * 0.5;
+		vec2 dir = vec2(cos(an), sin(an));
+		for (int j = 0; j < 2; j++) {
+			float r = j == 0 ? 6.0 : 14.0;
+			float wy = smoothstep(-4.0, 4.0, uRim.y - (px.y + dir.y * r * 2.0));
+			wide += texture(uD, uv + dir * t * r).r * wy;
+			wsum += wy;
+		}
 	}
-	wide = wide / 8.0 * 0.7 + near * 0.3;
+	wide = (wide + near * 4.0) / (wsum + 4.0);
 	float fine = densAt(px, c);
-	float amount = smoothstep(0.05, 0.42, mix(near, fine, 0.5)) * reach * above * front * uTint;
+	float amount = smoothstep(0.05, 0.42, mix(near, fine, 0.3)) * reach * above * front * uTint;
 	// Heat: height first, then mixing (thin steam at the edge has cooled).
-	float hn = clamp(h / ${TOP}.0, 0.0, 1.0);
+	float hn = clamp(hh / ${TOP}.0, 0.0, 1.0);
 	float eh = pow(1.0 - hn, 2.1);
 	float core = smoothstep(0.42, 0.96, wide);
 	float heat = eh * (0.1 + 0.9 * core * core);
 	vec3 lad = ladder(heat);
-	vec3 lab = toLab(c);
-	vec3 tinted = lch(lab.x * lad.x, lad.y * smoothstep(0.0, 0.35, lab.x), lad.z);
-	vec3 outc = mix(c, tinted, amount);
+	vec3 cd = tone(c);
+	vec3 lab = toLab(cd);
+	// Bright steam takes the ladder's depth; shadowed steam keeps its lightness (else it turns muddy).
+	float lr = mix(1.0, lad.x, smoothstep(0.5, 0.86, lab.x));
+	vec3 tinted = lch(lab.x * lr, lad.y * smoothstep(0.0, 0.35, lab.x), lad.z);
+	vec3 outc = mix(cd, tinted, amount);
 	outc += (hash(gl_FragCoord.xy) - 0.5) / 255.0 * amount;
 	o = vec4(outc, 1.0);
 }`;
@@ -187,7 +215,7 @@ void main() {
 	vHeart = aP.w;
 	vLife = aP.z;
 	gl_Position = vec4(aP.x / ${CW}.0 * 2.0 - 1.0, 1.0 - aP.y / ${CH}.0 * 2.0, 0.0, 1.0);
-	vSize = uPx * mix(0.45, 1.7, aP.w);
+	vSize = uPx * mix(0.55, 1.25, aP.w);
 	gl_PointSize = vSize;
 }`;
 const FS_PTS = `#version 300 es
@@ -211,21 +239,23 @@ void main() {
 	float r2 = dot(q, q);
 	if (r2 > 1.0) discard;
 	float h = uRim.y - vPx.y;
+	float body = (1.0 - smoothstep(19.0, 23.0, abs(vPx.x - uRim.x))) * smoothstep(-1.0, 2.0, -h);
+	h = h >= 0.0 ? h : -h * 2.5;
 	vec2 uv = vPx / vec2(${CW}.0, ${CH}.0);
 	vec4 d0 = texture(uD, uv);
 	float steam = smoothstep(0.14, 0.5, d0.r) * d0.g;
 	float hn = clamp(h / ${TOP}.0, 0.0, 1.0);
 	float heat = pow(1.0 - hn, 1.8) * (0.4 + 0.6 * smoothstep(0.3, 0.9, d0.r));
-	float a = steam * vLife * smoothstep(-1.0, 4.0, h) * (1.0 - smoothstep(uFront - 40.0, uFront, h));
+	float a = steam * vLife * (1.0 - body) * (1.0 - smoothstep(uFront - 40.0, uFront, h));
 	a *= smoothstep(0.04, 0.3, heat) * uAmt * mix(0.55, 1.0, heat);
 	vec3 lad = ladder(heat);
-	vec3 col = lch(mix(0.76, 0.95, uBright) - 0.06 * heat, lad.y * 1.05 + 0.025, lad.z);
+	vec3 col = lch(mix(0.8, 0.95, uBright) - 0.08 * heat, lad.y * 1.05 + 0.025, lad.z);
 	// A soft warm parcel (uHalo: its weight) with, for some, a small brighter heart.
 	// Small ones are crisper and stronger, large ones soft and faint (like out-of-focus motes).
 	float soft = mix(5.5, 2.4, vHeart);
 	float halo = exp(-r2 * soft) * uHalo * (1.0 - r2) * mix(1.0, 0.5, vHeart);
 	float heart = exp(-r2 * uHeartK) * (uHalo > 0.0 ? 1.0 - vHeart : 1.0);
-	vec3 hc = lch(min(0.97, mix(0.8, 0.93, uBright)), lad.y * 0.95 + 0.03, lad.z + 2.0);
+	vec3 hc = lch(mix(0.84, 0.975, uBright), lad.y * mix(0.95, 0.55, uBright) + 0.03, lad.z + 2.0);
 	float aa = a * (halo + heart * uHeart);
 	vec3 cc = col * a * halo + hc * a * heart * uHeart;
 	o = vec4(cc, aa);
@@ -412,8 +442,8 @@ export function createStage(
 				gl.uniform1f(uQ('uBright'), field ? 1 : 0);
 				gl.uniform1f(uQ('uAmt'), d.pts);
 				gl.uniform1f(uQ('uHalo'), field ? 0 : 0.85);
-				gl.uniform1f(uQ('uHeart'), field ? 0.6 : 0.35);
-				gl.uniform1f(uQ('uHeartK'), field ? 6.0 : 22.0);
+				gl.uniform1f(uQ('uHeart'), field ? 1.0 : 0.35);
+				gl.uniform1f(uQ('uHeartK'), field ? 9.0 : 22.0);
 				gl.enable(gl.BLEND);
 				gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 				gl.drawArrays(gl.POINTS, 0, particles.count);

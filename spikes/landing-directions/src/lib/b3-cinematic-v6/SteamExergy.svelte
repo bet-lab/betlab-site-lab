@@ -69,7 +69,7 @@
 			const r = box.getBoundingClientRect();
 			const scale = Math.min(1.5, Math.max(1, (r.width * Math.min(2, devicePixelRatio || 1)) / 1280));
 			const count = m === 'field' ? 0 : m === 'points' ? (isPhone ? 600 : 900) : isPhone ? 140 : 200;
-			parts = count ? createParticles(count, m === 'points' ? 12 : 4) : null;
+			parts = count ? createParticles(count, m === 'points' ? 10 : 5) : null;
 			try {
 				st = createStage(canvas, plate, reach, m, scale, parts);
 			} catch {
@@ -197,18 +197,21 @@
 		const t = (hh - HC[i]) / (HC[i + 1] - HC[i]);
 		return { c: o[i] + (o[i + 1] - o[i]) * t, w: wd[i] + (wd[i + 1] - wd[i]) * t };
 	};
-	type Spot = { label: string; pct: string; hh: number; side: 1 | -1; phoneSide: 1 | -1 };
+	type Spot = { label: string; pct: string; hh: number; hPhone: number; side: 1 | -1; phoneSide: 1 | -1 };
 	const SPOTS: Spot[] = [
-		{ label: 'Mixing with air', pct: '−34 %', hh: 140, side: 1, phoneSide: -1 },
-		{ label: 'Dilution', pct: '−22 %', hh: 280, side: -1, phoneSide: -1 },
-		{ label: 'Cooling to ambient', pct: '−18 %', hh: 420, side: -1, phoneSide: -1 }
+		{ label: 'Mixing with air', pct: '−34 %', hh: 140, hPhone: 110, side: 1, phoneSide: -1 },
+		{ label: 'Dilution', pct: '−22 %', hh: 280, hPhone: 220, side: -1, phoneSide: -1 },
+		{ label: 'Cooling to ambient', pct: '−18 %', hh: 420, hPhone: 330, side: -1, phoneSide: -1 }
 	];
-	/** Per spot and side: the anchor (clip px) per loop frame, smoothed around the loop (sigma 4). */
+	/** Per spot, desk and phone: the anchor (clip px) per loop frame, smoothed around the loop (sigma 4). */
 	const tables = SPOTS.map((sp) =>
-		([1, -1] as const).map((side) => {
+		([
+			[sp.side, sp.hh],
+			[sp.phoneSide, sp.hPhone]
+		] as const).map(([side, hh]) => {
 			const raw = Array.from({ length: LOOP }, (_, k) => {
-				const a = at(k, sp.hh);
-				return [rim[k][0] + a.c + side * (a.w * 0.42 + 14), rim[k][1] - sp.hh] as const;
+				const a = at(k, hh);
+				return [rim[k][0] + a.c + side * (a.w * 0.42 + 14), rim[k][1] - hh] as const;
 			});
 			const kern = Array.from({ length: 25 }, (_, i) => Math.exp(-0.5 * ((i - 12) / 4) ** 2));
 			const sum = kern.reduce((x, y) => x + y, 0);
@@ -230,8 +233,8 @@
 	const spots = $derived(
 		SPOTS.map((sp, i) => {
 			const side = phone ? sp.phoneSide : sp.side;
-			const p = tables[i][side > 0 ? 0 : 1][kNow];
-			const shown = front === Infinity ? 1 : clamp01((front - sp.hh - 10) / 70);
+			const p = tables[i][phone ? 1 : 0][kNow];
+			const shown = front === Infinity ? 1 : clamp01((front - (phone ? sp.hPhone : sp.hh) - 10) / 70);
 			return { ...sp, side, p, shown };
 		})
 	);
