@@ -17,6 +17,7 @@
 		fy,
 		eager = false,
 		video = $bindable(),
+		playing = $bindable(false),
 		children
 	}: {
 		clip: Clip;
@@ -24,13 +25,14 @@
 		fy?: number;
 		eager?: boolean;
 		video?: HTMLVideoElement;
+		/** True once the film has started and fades in over the start still. */
+		playing?: boolean;
 		children?: Snippet;
 	} = $props();
 
 	let reduced = $state(false);
 	let near = $state(false);
 	let failed = $state(false);
-	let playing = $state(false);
 
 	let visible = $state(false);
 	let tabShown = $state(true);

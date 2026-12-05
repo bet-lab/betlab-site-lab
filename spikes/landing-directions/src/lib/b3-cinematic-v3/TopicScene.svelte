@@ -23,7 +23,8 @@
 		panel,
 		panelSide = 'right',
 		shade = 'left',
-		hold = clip.duration / 2
+		hold = clip.duration / 2,
+		precise = false
 	}: {
 		id: string;
 		n: number;
@@ -40,11 +41,18 @@
 		shade?: 'left' | 'low';
 		/** Loop time of the poster frame (the reduced-motion still). */
 		hold?: number;
+		/**
+		 * Read the footage time of the frame on screen (requestVideoFrameCallback where available) and
+		 * report 0 while the start still is what shows. For overlays traced frame by frame.
+		 */
+		precise?: boolean;
 	} = $props();
 
 	const PIN = 0.8; // pinned range in screens (section height 180vh − one viewport)
 	let s = $state<ScrollState>({ enter: 0, p: 0, exit: 0 });
 	let video: HTMLVideoElement | undefined = $state();
+	/** True once the film has faded in over its start still. */
+	let playing = $state(false);
 	let t = $state(0);
 	let clock = $state(0);
 	/** Drawing progress: starts while the card docks, completes ~0.15 screen before the pin releases. */
@@ -56,11 +64,31 @@
 		const rq = matchMedia(reducedQuery);
 		let raf = 0;
 		const t0 = performance.now();
+		// Precise mode: the media time of the frame actually presented, kept by a video-frame callback.
+		let shown = -1;
+		let vfcOn: HTMLVideoElement | undefined;
+		let vfc = 0;
+		const onFrame = (_now: number, meta: { mediaTime: number }) => {
+			shown = meta.mediaTime;
+			if (vfcOn) vfc = vfcOn.requestVideoFrameCallback(onFrame);
+		};
+		const follow = (v: HTMLVideoElement | undefined) => {
+			if (v === vfcOn) return;
+			if (vfcOn && vfc) vfcOn.cancelVideoFrameCallback(vfc);
+			vfcOn = v;
+			vfc = 0;
+			shown = -1;
+			if (v && 'requestVideoFrameCallback' in v) vfc = v.requestVideoFrameCallback(onFrame);
+		};
 		const loop = () => {
 			clock = (performance.now() - t0) / 1000;
 			const v = video;
 			if (rq.matches) t = hold;
-			else if (v && v.readyState >= 2) t = v.currentTime;
+			else if (precise) {
+				follow(v);
+				if (!v || !playing || v.readyState < 2) t = 0;
+				else t = shown >= 0 && !v.seeking ? shown : v.currentTime;
+			} else if (v && v.readyState >= 2) t = v.currentTime;
 			raf = requestAnimationFrame(loop);
 		};
 		if (rq.matches) t = hold;
@@ -72,6 +100,7 @@
 		return () => {
 			cancelAnimationFrame(raf);
 			io.disconnect();
+			follow(undefined);
 		};
 	};
 	const dock = $derived(seg(s.enter, 0.5, 1));
@@ -93,7 +122,7 @@
 	<div class="stage" {@attach tick}>
 		<div class="card">
 			<div class="film">
-				<Clip {clip} bind:video>{@render overlay(frame)}</Clip>
+				<Clip {clip} bind:video bind:playing>{@render overlay(frame)}</Clip>
 			</div>
 			<div class="shade {shade}" aria-hidden="true"></div>
 		</div>
