@@ -258,7 +258,7 @@
 		style:opacity={b.shown}
 	>
 		<span>
-			{#each lines(b.label) as ln, i (i)}{#if i}{' '}{/if}<span class="ln">{ln}</span>{/each}
+			{#each lines(b.label) as ln, i (i)}<span class="ln" class:sp={i > 0}>{ln}</span>{/each}
 		</span><b>{b.pct}</b>
 	</span>
 {/each}
@@ -338,6 +338,10 @@
 		font-weight: 400;
 		font-size: 13px;
 	}
+	.sp::before {
+		content: ' ';
+		white-space: pre;
+	}
 	@media (max-width: 700px) {
 		/* A narrow slice of the clip: names wrap onto two lines to stay beside their strands. */
 		.loss {
@@ -346,6 +350,9 @@
 		}
 		.ln {
 			display: block;
+		}
+		.sp::before {
+			content: none;
 		}
 		.loss b {
 			font-size: 12px;
