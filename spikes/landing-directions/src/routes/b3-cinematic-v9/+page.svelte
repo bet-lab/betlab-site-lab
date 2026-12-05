@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Direction B3 v9 — B3 v2 (instruments over footage, stripped to design and impact) with its second
 	// scene drawn on the steam itself: the film's frame is drawn again with the steam coloured by its
-	// exergy, red out of the stack and spent to grey as it mixes into the air.
+	// exergy, red out of the stack and spent to grey as it mixes into the air. A small readout beside
+	// it tells what is left.
 	// See notes/b3-cinematic-v9.md (the frame, the scene) and notes/b3-cinematic-v2.md (the rest).
 	import '@fontsource-variable/public-sans/wght.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
@@ -11,8 +12,22 @@
 	import Scene from '#lib/b3-cinematic-v9/Scene.svelte';
 	import TransferOverlay from '#lib/b3-cinematic-v9/TransferOverlay.svelte';
 	import SteamExergy from '#lib/b3-cinematic-v9/SteamExergy.svelte';
+	import Readout from '#lib/b3-cinematic-v9/Readout.svelte';
 	import Doors from '#lib/b3-cinematic-v9/Doors.svelte';
 	import { clips } from '#lib/b3-cinematic-v9/media.js';
+	import { sample, seg } from '#lib/b3-cinematic-v9/motion.js';
+
+	/** The readout takes the red of the coloured steam (an sRGB value: it feeds a custom property). */
+	const exAccent = 'rgb(246, 110, 96)';
+	// Energy stays level; exergy steps down along the plume (60.4 → 38.8 → 21.4 → 8.2 kJ/kg, see the notes).
+	const energy = sample(10, () => 0.86);
+	const steps = [0.2, 0.46, 0.72];
+	const drops = [0.357, 0.289, 0.219];
+	const exergy = sample(80, (x) => {
+		let v = 1;
+		steps.forEach((s, i) => (v -= drops[i] * Math.min(1, Math.max(0, (x - s) / 0.05))));
+		return 0.86 * v;
+	});
 
 	/** Header switches its wordmark to ink while it sits over a light section. */
 	let onLight = $state(false);
@@ -86,6 +101,27 @@
 		>
 			{#snippet overlay(f)}
 				<SteamExergy {f} w={clips.steam.w} h={clips.steam.h} />
+			{/snippet}
+			{#snippet panel(f)}
+				<div style:--b-accent={exAccent}>
+					<Readout
+						id="ex"
+						title="Energy vs. exergy"
+						d={seg(f.p, 0.66, 0.9)}
+						series={[
+							{ kind: 'accent', points: exergy, lower: exergy.map(([x]) => [x, 0] as const) },
+							{ kind: 'solid', points: energy }
+						]}
+						legend={[
+							{ label: 'Energy', kind: 'solid' },
+							{ label: 'Exergy', kind: 'accent' }
+						]}
+						rows={[
+							['Energy kept', '100 %'],
+							['Exergy kept', '14 %']
+						]}
+					/>
+				</div>
 			{/snippet}
 		</Scene>
 

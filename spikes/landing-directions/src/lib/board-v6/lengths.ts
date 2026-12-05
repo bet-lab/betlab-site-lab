@@ -14,6 +14,7 @@ export const refLength: Record<string, { desk: number; phone: number }> = {
 	'b3-cinematic': { desk: 11.19, phone: 13.03 },
 	'b3-cinematic-v2': { desk: 4.32, phone: 4.06 },
 	'b3-cinematic-v8': { desk: 11.19, phone: 13.03 },
+	'b3-cinematic-v9': { desk: 4.32, phone: 4.06 },
 	'c-editorial': { desk: 2.15, phone: 3.12 },
 	'c2-editorial': { desk: 2.24, phone: 3.21 },
 	'd2-nature': { desk: 2.11, phone: 2.24 },

@@ -513,6 +513,20 @@ export const elements: BoardElement[] = [
 		span: [4.2, 5]
 	},
 
+	// B3 v9 — B3 v2 with its exergy scene redrawn (2026-12-05). The other scenes are B3 v2's own
+	// (B3v2-1 … B3v2-6), so only the scene that changed is listed.
+	{
+		study: 'b3-cinematic-v9',
+		n: 1,
+		title: '김 자체의 색과 판독 패널',
+		what: 'B3v2-5의 띠를 걷고 김 자체에 색을 입혔다: 굴뚝 입의 김은 깊은 붉은색이고 올라가며 가장자리부터 김 본래의 회색이 된다. 색은 영상의 프레임과 함께 움직이고 불티가 김을 타고 오른다. 단계마다 이름과 계산한 값(kJ/kg)이 그 단계의 색으로 붙고, 오른쪽 위의 연기 유리 패널이 남는 몫(에너지 100 %, 엑서지 14 %)을 말한다. 스크롤.',
+		role: 'figure',
+		device: ['video', 'dots', 'chart'],
+		topic: 'exergy',
+		at: 3,
+		span: [2.6, 4.2]
+	},
+
 	// F1 v2 — design-first revision (round 6)
 	{
 		study: 'f1-flow-v2',

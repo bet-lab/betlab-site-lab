@@ -5,8 +5,7 @@
 	// rise out of the bore riding the measured motion of the steam. The colour rises from the mouth as
 	// the scene is scrolled. Without WebGL (or after a lost context) the plain film shows, with the words.
 	// The figures are a worked case (see notes/b3-cinematic-v8.md): a saturated exhaust at 60 °C mixing
-	// into air at 5 °C. `?nums=0` shows the names alone (read on the client; the prerendered page has
-	// the figures).
+	// into air at 5 °C. What is left at the top is told by the readout panel beside the scene.
 	import type { Attachment } from 'svelte/attachments';
 	import { clamp01, reducedQuery, seg, type Frame } from './motion.js';
 	import { createParticles, createStage, LOOP, type MapMode, type Particles, type Stage, type Veil } from './steamField.js';
@@ -29,11 +28,6 @@
 		on();
 		mq.addEventListener('change', on);
 		return () => mq.removeEventListener('change', on);
-	});
-	/** Figures beside the names (off with ?nums=0). */
-	let nums = $state(true);
-	$effect(() => {
-		nums = new URLSearchParams(location.search).get('nums') !== '0';
 	});
 
 	/** How far the colour has risen out of the mouth (0..1 of the climb). */
@@ -223,8 +217,7 @@
 	};
 
 	// Words. The three ways exergy is spent sit beside the plume's edge at the height where each
-	// happens, following the steam (positions taken from the plume track, smoothed in time). What is
-	// left sits last, near where the plume leaves the frame, in the steam's own grey.
+	// happens, following the steam (positions taken from the plume track, smoothed in time).
 	const at = (k: number, hh: number) => {
 		const o = off[k];
 		const wd = width[k];
@@ -236,40 +229,30 @@
 	type Spot = {
 		label: string;
 		value: string;
-		/** Height above the rim (clip px), desk and phone: with the figures, then names alone. */
+		/** Height above the rim (clip px), desk and phone. */
 		hh: number;
 		hPhone: number;
-		hhBare: number;
-		hPhoneBare: number;
 		side: 1 | -1;
 		phoneSide: 1 | -1;
 		ink: string;
-		/** Shown with the figures only (a name without its figure says nothing the grey does not). */
-		withNums?: boolean;
 	};
 	// The words' own colour: the steam's red at that stage, lightened to read on the dark picture, and
 	// spent to grey with it.
 	const INK_OUTLET = 'oklch(0.8 0.15 28)';
-	// With the figures the three stages sit lower, to leave the top to what remains; names alone (no
-	// remainder) spread over the plume's height.
 	const SPOTS: Spot[] = [
-		{ label: 'Mixing with air', value: '−22 kJ/kg', hh: 125, hPhone: 115, hhBare: 140, hPhoneBare: 110, side: 1, phoneSide: -1, ink: 'oklch(0.82 0.11 29)' },
-		{ label: 'Dilution', value: '−17 kJ/kg', hh: 240, hPhone: 225, hhBare: 280, hPhoneBare: 220, side: -1, phoneSide: -1, ink: 'oklch(0.84 0.065 30)' },
-		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 350, hPhone: 335, hhBare: 420, hPhoneBare: 330, side: -1, phoneSide: -1, ink: 'oklch(0.86 0.025 30)' },
-		{ label: 'Remaining', value: '8 kJ/kg', hh: 455, hPhone: 440, hhBare: 455, hPhoneBare: 440, side: -1, phoneSide: -1, ink: 'oklch(0.87 0.008 30)', withNums: true }
+		{ label: 'Mixing with air', value: '−22 kJ/kg', hh: 140, hPhone: 110, side: 1, phoneSide: -1, ink: 'oklch(0.82 0.11 29)' },
+		{ label: 'Dilution', value: '−17 kJ/kg', hh: 280, hPhone: 220, side: -1, phoneSide: -1, ink: 'oklch(0.84 0.065 30)' },
+		{ label: 'Cooling to ambient', value: '−13 kJ/kg', hh: 420, hPhone: 330, side: -1, phoneSide: -1, ink: 'oklch(0.86 0.025 30)' }
 	];
 	/**
-	 * Per spot — desk, phone, desk names alone, phone names alone — the anchor (clip px) per loop frame,
-	 * smoothed around the loop (sigma 4).
+	 * Per spot — desk, phone — the anchor (clip px) per loop frame, smoothed around the loop (sigma 4).
 	 */
 	const tables = SPOTS.map((sp) =>
 		// Desk: clear of the plume's edge (further on the right, where the steam bulges out low).
 		// Phone: closer in (the slice of the clip on screen is narrow).
 		([
 			[sp.side, sp.hh, 0.52, sp.side > 0 ? 34 : 18],
-			[sp.phoneSide, sp.hPhone, 0.42, 14],
-			[sp.side, sp.hhBare, 0.52, sp.side > 0 ? 34 : 18],
-			[sp.phoneSide, sp.hPhoneBare, 0.42, 14]
+			[sp.phoneSide, sp.hPhone, 0.42, 14]
 		] as const).map(([side, hh, kw, gap]) => {
 			const raw = Array.from({ length: LOOP }, (_, k) => {
 				const a = at(k, hh);
@@ -306,19 +289,17 @@
 		const at = `calc((100cqw - var(--fw)) * var(--fx, 0.5) + var(--fw) * ${fx})`;
 		const hold = side < 0 ? `max(0px, calc(16px + 100% - ${at}))` : `min(0px, calc(100cqw - 16px - 100% - ${at}))`;
 		const atY = `calc((100cqh - var(--fh)) * var(--fy, 0.5) + var(--fh) * ${fy})`;
-		const holdY = `max(0px, calc(${HEAD_ROOM + row * (nums ? 48 : 34)}px + 50% - ${atY}))`;
+		const holdY = `max(0px, calc(${HEAD_ROOM + row * 48}px + 50% - ${atY}))`;
 		return `translate(calc(var(--fw) * ${fx}), calc(var(--fh) * ${fy})) translate(${side < 0 ? '-100%' : '0'}, -50%) translate(${hold}, ${holdY})`;
 	};
 	const spots = $derived(
 		SPOTS.map((sp, i) => {
 			const side = phone ? sp.phoneSide : sp.side;
-			const v = (phone ? 1 : 0) + (nums ? 0 : 2);
-			const p = tables[i][v][kNow];
-			const hh = [sp.hh, sp.hPhone, sp.hhBare, sp.hPhoneBare][v];
+			const p = tables[i][phone ? 1 : 0][kNow];
+			const hh = phone ? sp.hPhone : sp.hh;
 			const shown = front === Infinity ? 1 : clamp01((front - hh * 1.15 - 40) / 80);
 			return { ...sp, side, p, shown };
 		})
-			.filter((sp) => nums || !sp.withNums)
 			// Listed from the mouth upwards: the last is the top row.
 			.map((sp, i, all) => ({ ...sp, row: all.length - 1 - i }))
 	);
@@ -343,7 +324,7 @@
 	style:transform={place(outlet[0], outlet[1], -1, spots.length)}
 	style:opacity={clamp01(dGrow * 6)}
 >
-	<span>Outlet</span>{#if nums}<b>60 kJ/kg</b>{/if}
+	<span>Outlet</span><b>60 kJ/kg</b>
 </span>
 {#each spots as s (s.label)}
 	<span
@@ -356,7 +337,7 @@
 	>
 		<span>
 			{#each lines(s.label) as ln, i (i)}<span class="ln" class:sp={i > 0}>{ln}</span>{/each}
-		</span>{#if nums}<b>{s.value}</b>{/if}
+		</span><b>{s.value}</b>
 	</span>
 {/each}
 

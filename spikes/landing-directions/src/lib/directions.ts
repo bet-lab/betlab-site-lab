@@ -28,6 +28,7 @@ export const directions = [
 	// Round 6: the landing candidates rebuilt design-first. The topic walk-through, papers and
 	// software sections are gone (they move to the research page); a few scenes, minimal copy.
 	{ slug: 'b3-cinematic-v2', round: 6, label: 'B3 v2', name: 'Instruments over footage, design-first', nameKo: '영상 위의 계측 — 내용 구성을 걷어낸 수정판', primary: 'T1 Energy' },
+	{ slug: 'b3-cinematic-v9', round: 6, label: 'B3 v9', name: 'B3 v2 revised: exergy shown as the colour of the steam itself', nameKo: 'B3 v2 수정판 — 엑서지 장면을 띠 대신 김 자체의 색으로', primary: 'T1 Energy' },
 	{ slug: 'a3-instrument-v2', round: 6, label: 'A3 v2', name: 'Luminous lines and 3D, design-first', nameKo: '빛나는 선과 입체 — 내용 구성을 걷어낸 수정판', primary: 'Modal' },
 	{ slug: 'f1-flow-v2', round: 6, label: 'F1 v2', name: 'Flow lines, design-first', nameKo: '흐름선 — 내용 구성을 걷어낸 수정판', primary: 'see notes' },
 	{ slug: 'd3-nature', round: 6, label: 'D3', name: 'Dots flowing in depth, design-first', nameKo: '점이 3차원으로 흐른다 — 2차 D2의 흐름을 랜딩 전체로', primary: 'Until Labs' },
