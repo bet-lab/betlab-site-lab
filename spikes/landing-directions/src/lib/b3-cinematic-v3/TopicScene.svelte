@@ -92,14 +92,26 @@
 			raf = requestAnimationFrame(loop);
 		};
 		if (rq.matches) t = hold;
-		const io = new IntersectionObserver(([e]) => {
+		// The loop runs while the scene is on screen and motion is allowed. Both can change while the
+		// other stays as it is (the motion setting switched with the scene in view), so each change
+		// decides again: under reduced motion the still's time, otherwise the film's.
+		let inView = false;
+		const sync = () => {
 			cancelAnimationFrame(raf);
-			raf = e.isIntersecting && !rq.matches ? requestAnimationFrame(loop) : 0;
+			raf = 0;
+			if (rq.matches) t = hold;
+			else if (inView) raf = requestAnimationFrame(loop);
+		};
+		const io = new IntersectionObserver(([e]) => {
+			inView = e.isIntersecting;
+			sync();
 		});
 		io.observe(node);
+		rq.addEventListener('change', sync);
 		return () => {
 			cancelAnimationFrame(raf);
 			io.disconnect();
+			rq.removeEventListener('change', sync);
 			follow(undefined);
 		};
 	};

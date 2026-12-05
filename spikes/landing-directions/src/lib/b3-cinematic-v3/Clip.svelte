@@ -71,6 +71,11 @@
 	});
 
 	const showVideo = $derived((near || eager) && !reduced && !failed);
+	// When the film is taken away (motion reduced, or it failed) the start still is what shows again:
+	// a film mounted later fades in on its own first frame, not on the earlier one's.
+	$effect(() => {
+		if (!showVideo) playing = false;
+	});
 </script>
 
 <div class="box" {@attach watch} style:--ar={clip.w / clip.h} style:--fx={fx} style:--fy={fy}>
