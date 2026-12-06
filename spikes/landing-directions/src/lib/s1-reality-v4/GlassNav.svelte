@@ -2,7 +2,8 @@
 	// Floating glass navigation (copied from D2): full links on the first screen, a small capsule
 	// (wordmark · Menu · Join) once the story starts and on phones. `light` switches the glass to
 	// a cream tint with ink text while it floats over the cream sections.
-	import { join, lab, nav } from '#lib/content.js';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
+	import { join, nav } from '#lib/content.js';
 
 	let { compact, light = false }: { compact: boolean; light?: boolean } = $props();
 
@@ -27,7 +28,7 @@
 
 <header class="nav" class:compact class:open class:light>
 	<div class="bar">
-		<a class="mark" href="#top">{lab.name}</a>
+		<a class="mark" href="#top" aria-label="betlab, home"><Wordmark size="s" /></a>
 		<nav class="links" aria-label="Primary">
 			<ul>
 				{#each nav as item (item.id)}
@@ -117,13 +118,18 @@
 		transition: border-radius 0.5s cubic-bezier(0.4, 0.25, 0.2, 1);
 	}
 	.mark {
-		font: 500 22px/1 'Onest Variable', system-ui, sans-serif;
-		letter-spacing: -0.04em;
+		display: inline-flex;
+		align-items: center;
+		box-sizing: border-box;
+		height: 30px;
 		color: var(--cream);
 		text-decoration: none;
 		margin-right: auto;
 		padding: 4px 2px;
 		border-radius: 8px;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.links ul {
 		display: flex;
