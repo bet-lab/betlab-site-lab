@@ -2,6 +2,7 @@
 	// Fixed navigation: plain lowercase wordmark, the agreed menu, language switch and Join.
 	// It reads in ink over the grey stage and in white over the dark closing section.
 	import { tick } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { join, nav } from '#lib/content.js';
 
 	let { dark = false }: { dark?: boolean } = $props();
@@ -34,7 +35,7 @@
 />
 
 <header class="nav" class:dark={dark && !open} class:open>
-	<a class="mark" href="#top" aria-label="betlab, home">betlab</a>
+	<a class="mark" href="#top" aria-label="betlab, home"><Wordmark size="xs" /></a>
 	<nav class="links" aria-label="Primary">
 		{#each nav as item (item.id)}
 			<a href={target(item.id)}>{item.en}</a>
@@ -104,13 +105,17 @@
 		color: inherit;
 		text-decoration: none;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
 		justify-self: start;
-		font-size: 19px;
-		font-weight: 500;
-		letter-spacing: -0.03em;
-		line-height: 1;
-		padding: 8px 0;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 35px;
+		padding: 8px 0 10px;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-xs);
 	}
 	.links {
 		display: flex;

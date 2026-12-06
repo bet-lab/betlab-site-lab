@@ -2,6 +2,7 @@
 	// Closing: the one dark room of the page. Two doors, each a place on the shelf. Research holds a
 	// specimen; Join is the place that is still vacant.
 	import type { Attachment } from 'svelte/attachments';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav } from '#lib/content.js';
 	import { specimens, sprite } from './specimens.js';
 
@@ -74,7 +75,7 @@
 
 	<footer>
 		<div class="id">
-			<span class="mark">betlab</span>
+			<span class="mark"><Wordmark label="betlab" /></span>
 			<span>{lab.fullName}</span>
 		</div>
 		<nav aria-label="Index">
@@ -303,12 +304,17 @@
 		gap: 6px;
 		align-content: start;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
-		font-size: 19px;
-		font-weight: 500;
-		letter-spacing: -0.03em;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 19px;
+		padding-bottom: 3px;
 		color: #f3f3f1;
-		line-height: 1;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-xs);
 	}
 	footer nav {
 		display: grid;
