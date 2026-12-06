@@ -1,12 +1,12 @@
 <script lang="ts">
 	// One drawing of the wordmark (Wordmark.svelte is what a page uses). It reads the height it is
 	// shown at and follows it, whatever set that height: the stroke weight that goes with the size
-	// (standard.svelte.ts), and at 24px and below the brand's small cut, which moves the letters
+	// (standard.ts), and at 24px and below the brand's small cut, which moves the letters
 	// apart so the gaps between them stay open. `size` is the height it is drawn for before it can
 	// look — on the prerendered page — and, when it names a standard size, its height unless the
 	// place says otherwise. `index` is its place among the drawings of one wordmark: the place
 	// picks one of them (`--wordmark-pick`) and the others close up to nothing.
-	import { gapAt, sizes, weightAt, type Size } from './standard.svelte.js';
+	import { gapAt, sizes, weightAt, type Size } from './standard.js';
 	import { wordmark as w } from './wordmark.js';
 
 	let {

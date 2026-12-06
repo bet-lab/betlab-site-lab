@@ -1,8 +1,8 @@
 <script lang="ts">
-	// The wordmark's standard sizes on one sheet: every height at its true size, under each of the
-	// weight curves being compared, on a light and on a dark ground. A working page, not a study.
+	// The wordmark's standard on one sheet: every height at its true size with the stroke weight
+	// that goes with it, on a light and on a dark ground. A working page, not a study.
 	import Wordmark from '#lib/brand/Wordmark.svelte';
-	import { curves, sizes, weightAt, type Scheme, type Size } from '#lib/brand/standard.svelte.js';
+	import { sizes, weightAt, type Size } from '#lib/brand/standard.js';
 	import { directions } from '#lib/directions.js';
 
 	const use: Record<Size, string> = {
@@ -15,14 +15,13 @@
 		'3xl': '큰 끝 서명 · 좁은 화면',
 		'4xl': '큰 끝 서명'
 	};
-	// One entry per curve: a curve added to standard.svelte.ts without one here does not type-check.
-	const about: Record<Scheme, { name: string; note: string }> = {
-		flat: { name: '고정', note: '모든 크기에서 로고 파일의 굵기' },
-		a: { name: 'A', note: '24px 위로 커질수록 가볍게' },
-		b: { name: 'B', note: 'A에 더해, 24px 아래로 작아질수록 조금 굵게' }
-	};
-	const schemes = (Object.keys(curves) as Scheme[]).map((id) => ({ id, ...about[id] }));
-	const rows = (Object.keys(sizes) as Size[]).map((name) => ({ name, px: sizes[name], use: use[name] }));
+	const s = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+	const rows = (Object.keys(sizes) as Size[]).map((name) => ({
+		name,
+		px: sizes[name],
+		use: use[name],
+		weight: s(weightAt(sizes[name]))
+	}));
 	const grounds = [
 		{ id: 'light', name: '밝은 바탕' },
 		{ id: 'dark', name: '어두운 바탕' }
@@ -32,7 +31,6 @@
 		Object.keys(import.meta.glob('/src/routes/*/+page.svelte')).map((p) => p.split('/')[3])
 	);
 	const pages = directions.filter((d) => built.has(d.slug)).map((d) => ({ slug: d.slug, name: d.label }));
-	const s = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 </script>
 
 <svelte:head>
@@ -43,55 +41,46 @@
 	<header>
 		<h1>betlab 워드마크 — 표준 크기</h1>
 		<p>
-			높이는 b의 높이(px)다. 칸마다 실제 크기로 그렸고, 아래 숫자는 그 크기에 쓰는 획 굵기(S)다. 24px
-			아래에서는 브랜드의 작은 판 규칙대로 글자 사이가 벌어진다.
+			높이는 b의 높이(px)다. 줄마다 실제 크기로 그렸고, S는 그 크기에 쓰는 획 굵기다(24px에서 로고 파일의 굵기,
+			커질수록 가볍게, 작아질수록 조금 굵게). 24px 아래에서는 브랜드의 작은 판 규칙대로 글자 사이가 벌어진다.
 		</p>
 	</header>
 
-	{#each grounds as ground (ground.id)}
-		<!-- The widest row is wider than a small window: the sheet scrolls sideways, by keyboard too. -->
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<section class="sheet {ground.id}" aria-label="표준 크기, {ground.name}" tabindex="0">
-			<table>
-				<thead>
-					<tr>
-						<th scope="col" class="size">{ground.name}</th>
-						{#each schemes as sc (sc.id)}
-							<th scope="col"><b>{sc.name}</b><span>{sc.note}</span></th>
-						{/each}
-					</tr>
-				</thead>
-				<tbody>
-					{#each rows as row (row.name)}
+	<div class="sheets">
+		{#each grounds as ground (ground.id)}
+			<!-- The widest row is wider than a small window: the sheet scrolls sideways, by keyboard too. -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<section class="sheet {ground.id}" aria-label="표준 크기, {ground.name}" tabindex="0">
+				<table>
+					<thead>
 						<tr>
-							<th scope="row" class="size">
-								<b>{row.px}px</b><code>--wordmark-{row.name}</code><span>{row.use}</span>
-							</th>
-							{#each schemes as sc (sc.id)}
-								{@const weight = weightAt(row.px, sc.id)}
-								<td>
-									<span class="mark" style:height="{row.px}px"><Wordmark size={row.px} {weight} /></span>
-									<span class="s">S {s(weight)}</span>
-								</td>
-							{/each}
+							<th scope="col" class="size">{ground.name}</th>
+							<th scope="col">실제 크기</th>
 						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</section>
-	{/each}
+					</thead>
+					<tbody>
+						{#each rows as row (row.name)}
+							<tr>
+								<th scope="row" class="size">
+									<b>{row.px}px</b><code>{row.name}</code><span>{row.use}</span>
+								</th>
+								<td>
+									<Wordmark size={row.name} />
+									<span class="s">S {row.weight}</span>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</section>
+		{/each}
+	</div>
 
 	<section class="live">
-		<h2>시안에서 전체 화면으로 보기</h2>
-		<p>주소에 <code>?wm=</code>이 붙어 있으면 그 페이지에서 키 1 · 2 · 3으로 고정 · A · B를 제자리에서 바꿔 볼 수 있다.</p>
+		<h2>시안에서 보기</h2>
 		<ul>
 			{#each pages as page (page.slug)}
-				<li>
-					<b>{page.name}</b>
-					{#each schemes as sc (sc.id)}
-						<a href="/{page.slug}/?wm={sc.id}">{sc.name}</a>
-					{/each}
-				</li>
+				<li><a href="/{page.slug}/">{page.name}</a></li>
 			{/each}
 		</ul>
 	</section>
@@ -136,9 +125,13 @@
 			monospace;
 	}
 
+	.sheets {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+		gap: 20px;
+	}
 	.sheet {
 		overflow-x: auto;
-		margin-bottom: 20px;
 		border: 1px solid #dcdcd8;
 	}
 	.sheet:focus-visible {
@@ -185,13 +178,6 @@
 	th.size {
 		width: 150px;
 	}
-	.mark {
-		display: flex;
-		align-items: flex-end;
-	}
-	.mark :global(svg) {
-		height: 100%;
-	}
 	.s {
 		display: block;
 		margin-top: 8px;
@@ -207,23 +193,13 @@
 		margin-top: 32px;
 	}
 	.live ul {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-		column-gap: 28px;
-		max-width: 1100px;
-		margin: 14px 0 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 18px;
+		max-width: 900px;
+		margin: 12px 0 0;
 		padding: 0;
 		list-style: none;
-	}
-	.live li {
-		display: flex;
-		gap: 14px;
-		align-items: baseline;
-		padding: 5px 0;
-	}
-	.live b {
-		width: 64px;
-		font-weight: 600;
 	}
 	.live a {
 		color: inherit;

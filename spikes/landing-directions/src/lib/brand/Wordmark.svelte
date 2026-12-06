@@ -2,7 +2,7 @@
 	// The betlab wordmark, drawn from the brand repository's outlines (wordmark.ts) in the colour of
 	// the text around it.
 	//
-	// `size` names the standard height it is set at (standard.svelte.ts): `<Wordmark size="s" />`
+	// `size` names the standard height it is set at (standard.ts): `<Wordmark size="s" />`
 	// is 16px tall and needs nothing else. Where the size changes with the width of the window,
 	// name them all — `size={['l', 'm']}` — and the wordmark is drawn once for each, the first one
 	// showing; the place picks another by its place in the list:
@@ -22,7 +22,7 @@
 	// of text); without it the wordmark is hidden from them. With several sizes there is no one
 	// drawing to carry the name, so it goes on what holds them:
 	// `<span role="img" aria-label="betlab"><Wordmark size={['s', 'xs']} /></span>`.
-	import type { Size } from './standard.svelte.js';
+	import type { Size } from './standard.js';
 	import Drawing from './WordmarkDrawing.svelte';
 
 	let {
