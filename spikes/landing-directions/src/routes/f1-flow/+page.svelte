@@ -8,6 +8,7 @@
 	import '@fontsource-variable/public-sans/wght.css';
 	import '@fontsource-variable/jetbrains-mono/wght.css';
 	import { onMount } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import Nav from '#lib/f1-flow/Nav.svelte';
 	import Marks from '#lib/f1-flow/Marks.svelte';
 	import StaticFigure from '#lib/f1-flow/StaticFigure.svelte';
@@ -396,7 +397,7 @@
 
 	<footer>
 		<div class="fcol">
-			<p class="fname">{lab.name}</p>
+			<p class="fname"><Wordmark label="betlab" /></p>
 			<p>{lab.fullName}<br />{lab.school}, {lab.university}<br />{lab.city}</p>
 			<p class="ko" lang="ko">{lab.nameKo} · {lab.universityKo}</p>
 		</div>
@@ -792,10 +793,17 @@
 	footer p {
 		margin: 0 0 10px;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.fname {
-		font-size: 17px;
-		font-weight: 500;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 20px;
+		padding-bottom: 4px;
 		color: var(--silver);
+	}
+	.fname :global(svg) {
+		height: var(--wordmark-xs);
 	}
 	.ko {
 		color: var(--muted);

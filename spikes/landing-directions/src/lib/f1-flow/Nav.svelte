@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Compact identity + text links (Channel-style small navigation). Phone: a Menu button opens
 	// a full-screen list; Escape or a link closes it.
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { nav, join } from '#lib/content.js';
 
 	const items = nav.filter((n) => ['research', 'projects', 'software', 'publications'].includes(n.id));
@@ -14,7 +15,7 @@
 <svelte:window onkeydown={onkey} />
 
 <header class="nav" class:open>
-	<a class="mark" href="#top" aria-label="betlab, back to top">betlab</a>
+	<a class="mark" href="#top" aria-label="betlab, back to top"><Wordmark size="xs" /></a>
 	<nav aria-label="Primary">
 		<ul>
 			{#each items as n (n.id)}
@@ -73,9 +74,16 @@
 		outline: 1px solid var(--ember);
 		outline-offset: 4px;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
-		font: 500 17px/1 var(--sans);
-		letter-spacing: -0.01em;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 17px;
+		padding-bottom: 2.67px;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-xs);
 	}
 	ul {
 		display: flex;
