@@ -7,11 +7,13 @@
 	// apart so the gaps between them stay open.
 	//
 	// `size` is the height to draw for before it can look — on the prerendered page: a standard
-	// size or px. `weight` (S) pins the stroke weight instead of following the size.
+	// size or px. `weight` (S) pins the stroke weight instead of following the size. `label` names
+	// the wordmark for assistive technology where nothing around it does (a link's own label, a
+	// line of text); without it the wordmark is hidden from them.
 	import { gapAt, sizes, weightAt, type Size } from './standard.svelte.js';
 	import { wordmark as w } from './wordmark.js';
 
-	let { size, weight }: { size?: Size | number; weight?: number } = $props();
+	let { size, weight, label }: { size?: Size | number; weight?: number; label?: string } = $props();
 
 	let svg: SVGSVGElement | undefined = $state();
 	/** The height it is laid out at, once it is on screen. */
@@ -71,7 +73,9 @@
 	viewBox="0 0 {drawn.width} {w.height}"
 	style={heights}
 	style:aspect-ratio="{drawn.width} / {w.height}"
-	aria-hidden="true"
+	role={label ? 'img' : undefined}
+	aria-label={label}
+	aria-hidden={label ? undefined : 'true'}
 	focusable="false"
 >
 	{#each drawn.letters as letter, i (i)}
