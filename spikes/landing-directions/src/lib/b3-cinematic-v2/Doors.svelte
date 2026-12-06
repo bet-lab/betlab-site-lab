@@ -2,6 +2,7 @@
 	// Closing: two doors on white — Research and Join — set like instrument rows (index, a hairline
 	// that draws across, a light name that underlines), then a small index footer and the wordmark.
 	// Lab name and affiliation are the only facts on the page.
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { join, lab, nav } from '#lib/content.js';
 	import { revealOnce } from './motion.js';
 
@@ -36,7 +37,7 @@
 		<li id="ko" lang="ko"><span class="n">KO</span>{lab.nameKo}</li>
 	</ol>
 	<div class="identity">
-		<span class="mark" aria-hidden="true">betlab</span>
+		<span class="mark"><Wordmark size="2xl" /></span>
 		<p>{lab.school}, {lab.university} · {lab.city}</p>
 	</div>
 </footer>
@@ -165,9 +166,17 @@
 		gap: 24px;
 		margin-top: 96px;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
-		font: 300 72px/0.8 var(--b-sans);
-		letter-spacing: -0.04em;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 0.8em;
+		padding-bottom: 0.04em;
+		font-size: 72px;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-2xl);
 	}
 	.identity p {
 		margin: 0;
@@ -234,6 +243,9 @@
 		}
 		.mark {
 			font-size: 56px;
+		}
+		.mark :global(svg) {
+			height: var(--wordmark-xl);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
