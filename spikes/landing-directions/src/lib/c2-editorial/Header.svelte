@@ -3,6 +3,7 @@
 	// paper scrim; it slides away while scrolling down and returns on a paper bar when scrolling up.
 	// Phones get a menu button that opens a full-screen paper panel.
 	import { onMount, tick } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { join, nav, papers } from '#lib/content.js';
 
 	let { onPaperAfter = 200 }: { onPaperAfter?: number } = $props();
@@ -91,7 +92,7 @@
 				</mask>
 				<rect width="24" height="24" fill="currentColor" mask="url(#c2-mark-cut)" />
 			</svg>
-			<span class="word">betlab</span>
+			<span class="word"><Wordmark size="xs" /></span>
 		</a>
 
 		<nav class="links" aria-label="Main">
@@ -247,9 +248,14 @@
 	.mark {
 		display: block;
 	}
+	/* The logo keeps the box of the line of type it took the place of, centred beside the symbol. */
 	.word {
-		font: 500 17px/1 var(--c-sans);
-		letter-spacing: -0.02em;
+		display: flex;
+		align-items: center;
+		height: 17px;
+	}
+	.word :global(svg) {
+		height: var(--wordmark-xs);
 	}
 
 	.news {
