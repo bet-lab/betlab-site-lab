@@ -22,7 +22,7 @@
 
 <main>
 	<header>
-		<p class="kicker">betlab 랜딩 · 3차부터 8차</p>
+		<p class="kicker">betlab 랜딩 · 1차부터 8차</p>
 		<h1>시안 전체, 처음부터 끝까지</h1>
 		<p class="lead">
 			각 시안의 랜딩 전체를 위에서 아래까지 스크롤한 녹화입니다(약 34초). 움직임의 결은 직접 스크롤해야

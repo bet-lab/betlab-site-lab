@@ -1,11 +1,11 @@
 // The comparison page (/k/) and the board's 비교 tab read the same list.
-// Side-by-side overview of the concept landings (rounds 3 and 4): one full-scroll recording each,
+// Side-by-side overview of the concept landings (every round): one full-scroll recording each,
 // with a link to the live page. Recordings are private clips kept out of git (static/k/media/).
 // A revision is a separate card ("v2") next to the study it revises; the original stays as built.
 export type Concept = {
 	id: string;
 	slug: string;
-	round: 3 | 4 | 5 | 6 | 7 | 8;
+	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 	status: string;
 	folded?: boolean;
 	title: string;
@@ -318,6 +318,61 @@ const all: Concept[] = [
 		story: 'K5와 같은 이야기. 굵고 큰 글자를 걷어 내고 점의 질감과 주석을 다듬었다.',
 		flow: ['Hanken Grotesk 400~500', '어두운 마무리', '점 질감·주석·논문 계기판']
 	},
+	// Rounds 1–2: first-screen studies. Story is the spec's one line, flow the board's elements in order.
+	{
+		id: 'A2',
+		slug: 'a2-instrument',
+		round: 2,
+		status: '2차 — 첫 화면만 지은 연구',
+		title: '어두운 계측기·과학',
+		story: '거의 검은 화면 가운데의 헤드라인 아래, 창 격자 기호로 지은 도시 지구를 24시간 다이얼의 빔이 12초에 한 바퀴 훑고, 빔이 지난 건물이 그 시각의 부하만큼 호박색으로 밝아졌다가 잔광처럼 식는다.',
+		flow: ['빔이 훑는 기호 도시', '00–24 눈금자 바닥 줄', '건물에 내려앉는 레티클']
+	},
+	{
+		id: 'C2',
+		slug: 'c2-editorial',
+		round: 2,
+		status: '2차 — 첫 화면만 지은 연구',
+		title: '밝은 편집·데이터',
+		story: '은회색 종이 위에 가는 선과 빗금으로 그린 지구 배치도가 마름모 원근으로 놓이고, 에너지 센터에서 뻗은 검은 네트워크 위로 점이 흐르며 건물들이 차례로 작은 구리색 예측 깃발을 든다.',
+		flow: ['원근으로 놓인 지구 배치도', '건물이 드는 예측 깃발', '대로를 따라 흐르는 점']
+	},
+	{
+		id: 'D2',
+		slug: 'd2-nature',
+		round: 2,
+		status: '2차 — 첫 화면만 지은 연구',
+		title: '실사·자연 + WebGL 효과',
+		story: '블루 아워의 항구 도시가 고운 색점으로 다시 그려져 있고, 스크롤하면 아래에서 올라오는 골 유리 띠를 지난 점들이 떠올라 왼쪽에서 오른쪽으로 모이는 빛의 흐름 하나가 된다.',
+		flow: ['점묘로 그린 블루 아워 항구', '골 유리 띠에서 떠오르는 빛', '하나로 모이는 3D 빛의 흐름']
+	},
+	{
+		id: 'A',
+		slug: 'a-instrument',
+		round: 1,
+		status: '1차 — 첫 화면만 지은 연구',
+		title: '어두운 계측기·과학',
+		story: '거의 검은 화면 가운데의 조용한 헤드라인 아래, · ° + × 기호로 지은 땅 덩어리 속 보어홀 열 기둥 아홉이 계절을 따라 파랑과 호박색 사이를 오가고, 점선 레티클이 그 자리의 깊이와 온도를 읽는다.',
+		flow: ['기호로 지은 보어홀 땅', '월 표시줄과 온도 범례', '조형을 떠도는 레티클', '번호 붙은 연구 주제 4열']
+	},
+	{
+		id: 'B',
+		slug: 'b-cinematic',
+		round: 1,
+		status: '1차 — 첫 화면만 지은 연구',
+		title: '시네마틱 산업 영상',
+		story: '채도를 낮춘 시추 현장 다큐 영상이 화면을 채우고 영상 속 장비에 가는 지시선과 한 자씩 찍히는 고정폭 라벨이 붙으며, 스크롤하면 영상이 아래 모서리가 둥근 카드로 줄고 흰 서술 구역이 올라온다.',
+		flow: ['시추 현장 다큐 영상', '영상 사물에 붙는 HUD', '연기 유리 내비와 소식 카드', '영상이 둥근 카드로 줄어듦']
+	},
+	{
+		id: 'C',
+		slug: 'c-editorial',
+		round: 1,
+		status: '1차 — 첫 화면만 지은 연구',
+		title: '밝은 편집·데이터',
+		story: '은회색 종이 위에 하루 부하 곡선 365줄을 아래에서 올려다본 원근으로 쌓아 가까운 줄은 검은 덩어리, 먼 줄은 가는 잉크 선이 되고, 가장 먼 오늘 줄과 미래 이틀에만 구리색 예측 띠가 붙는다.',
+		flow: ['1년 부하 원근 능선', '제도 채널과 범주 한 줄', '고정된 예측 표본과 장 서술']
+	},
 ];
 export const concepts = all.filter((c) => built.has(c.slug));
 export const groups = [
@@ -327,5 +382,6 @@ export const groups = [
 	{ title: '5차 — 점이 아닌 동적 그래픽', items: concepts.filter((c) => c.round === 5) },
 	{ title: '4차 — 실사 점묘 계열', items: concepts.filter((c) => c.round === 4) },
 	{ title: '3차 — 랜딩 전체로 지은 컨셉', items: concepts.filter((c) => c.round === 3 && !c.folded) },
+	{ title: '1–2차 — 첫 화면만 지은 연구', items: concepts.filter((c) => c.round <= 2) },
 	{ title: '접은 컨셉', items: concepts.filter((c) => c.folded) }
 ].filter((g) => g.items.length > 0);
