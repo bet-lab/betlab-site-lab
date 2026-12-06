@@ -14,11 +14,13 @@
 		'3xl': '큰 끝 서명 · 좁은 화면',
 		'4xl': '큰 끝 서명'
 	};
-	const schemes: { id: Scheme; name: string; note: string }[] = [
-		{ id: 'flat', name: '고정', note: '모든 크기에서 로고 파일의 굵기' },
-		{ id: 'a', name: 'A', note: '24px 위로 커질수록 가볍게' },
-		{ id: 'b', name: 'B', note: 'A에 더해, 24px 아래로 작아질수록 조금 굵게' }
-	];
+	// One entry per curve: a curve added to standard.svelte.ts without one here does not type-check.
+	const about: Record<Scheme, { name: string; note: string }> = {
+		flat: { name: '고정', note: '모든 크기에서 로고 파일의 굵기' },
+		a: { name: 'A', note: '24px 위로 커질수록 가볍게' },
+		b: { name: 'B', note: 'A에 더해, 24px 아래로 작아질수록 조금 굵게' }
+	};
+	const schemes = (Object.keys(curves) as Scheme[]).map((id) => ({ id, ...about[id] }));
 	const rows = (Object.keys(sizes) as Size[]).map((name) => ({ name, px: sizes[name], use: use[name] }));
 	const grounds = [
 		{ id: 'light', name: '밝은 바탕' },
@@ -29,8 +31,6 @@
 		{ slug: 'b3-cinematic-v8', name: 'B3 v8' }
 	];
 	const s = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
-	// Every curve is listed, so the sheet cannot fall behind standard.svelte.ts.
-	const known = Object.keys(curves).length === schemes.length;
 </script>
 
 <svelte:head>
@@ -46,38 +46,38 @@
 		</p>
 	</header>
 
-	{#if known}
-		{#each grounds as ground (ground.id)}
-			<section class="sheet {ground.id}" aria-label={ground.name}>
-				<table>
-					<thead>
+	{#each grounds as ground (ground.id)}
+		<!-- The widest row is wider than a small window: the sheet scrolls sideways, by keyboard too. -->
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<section class="sheet {ground.id}" aria-label="표준 크기, {ground.name}" tabindex="0">
+			<table>
+				<thead>
+					<tr>
+						<th scope="col" class="size">{ground.name}</th>
+						{#each schemes as sc (sc.id)}
+							<th scope="col"><b>{sc.name}</b><span>{sc.note}</span></th>
+						{/each}
+					</tr>
+				</thead>
+				<tbody>
+					{#each rows as row (row.name)}
 						<tr>
-							<th scope="col" class="size">{ground.name}</th>
+							<th scope="row" class="size">
+								<b>{row.px}px</b><code>--wordmark-{row.name}</code><span>{row.use}</span>
+							</th>
 							{#each schemes as sc (sc.id)}
-								<th scope="col"><b>{sc.name}</b><span>{sc.note}</span></th>
+								{@const weight = weightAt(row.px, sc.id)}
+								<td>
+									<span class="mark" style:height="{row.px}px"><Wordmark size={row.px} {weight} /></span>
+									<span class="s">S {s(weight)}</span>
+								</td>
 							{/each}
 						</tr>
-					</thead>
-					<tbody>
-						{#each rows as row (row.name)}
-							<tr>
-								<th scope="row" class="size">
-									<b>{row.px}px</b><code>--wordmark-{row.name}</code><span>{row.use}</span>
-								</th>
-								{#each schemes as sc (sc.id)}
-									{@const weight = weightAt(row.px, sc.id)}
-									<td>
-										<span class="mark" style:height="{row.px}px"><Wordmark size={row.px} {weight} /></span>
-										<span class="s">S {s(weight)}</span>
-									</td>
-								{/each}
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</section>
-		{/each}
-	{/if}
+					{/each}
+				</tbody>
+			</table>
+		</section>
+	{/each}
 
 	<section class="live">
 		<h2>시안에서 전체 화면으로 보기</h2>
@@ -138,6 +138,10 @@
 		overflow-x: auto;
 		margin-bottom: 20px;
 		border: 1px solid #dcdcd8;
+	}
+	.sheet:focus-visible {
+		outline: 2px solid #2563eb;
+		outline-offset: 2px;
 	}
 	.sheet.light {
 		background: #fff;

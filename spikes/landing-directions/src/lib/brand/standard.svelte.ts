@@ -39,8 +39,11 @@ export const curves = {
 } as const satisfies Record<string, Curve>;
 export type Scheme = keyof typeof curves;
 
+/** The curve a page draws with when its address asks for none. */
+export const standardScheme: Scheme = 'b';
+
 /** The curve in use. One is the standard; the others are here while the standard is being chosen. */
-export const scheme: { id: Scheme } = $state({ id: 'b' });
+export const scheme: { id: Scheme } = $state({ id: standardScheme });
 
 const along = (rows: Curve, h: number) => {
 	if (h <= rows[0][0]) return rows[0][1];
@@ -58,24 +61,20 @@ export const weightAt = (h: number, id: Scheme = scheme.id) => along(curves[id],
 /** What every gap between letters gains at `h` px, in the units of the outlines (the small cut). */
 export const gapAt = (h: number) => along(w.smallCut, h);
 
-/**
- * While the standard is being chosen: `?wm=flat|a|b` picks the curve, and with it in the address
- * the keys 1, 2, 3 switch between them in place. Returns what undoes it.
- */
-export function tryScheme(): () => void {
-	const ids = Object.keys(curves) as Scheme[];
-	const asked = new URLSearchParams(location.search).get('wm') as Scheme | null;
-	if (!asked || !ids.includes(asked)) return () => {};
-	scheme.id = asked;
-	const onKey = (e: KeyboardEvent) => {
-		const next = ids[Number(e.key) - 1];
-		if (!next || e.metaKey || e.ctrlKey || e.altKey) return;
-		if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) return;
-		scheme.id = next;
-		const url = new URL(location.href);
-		url.searchParams.set('wm', next);
-		history.replaceState(history.state, '', url);
-	};
-	addEventListener('keydown', onKey);
-	return () => removeEventListener('keydown', onKey);
+// While the standard is being chosen, `?wm=flat|a|b` on any page picks the curve, and with it in
+// the address the keys 1, 2, 3 switch between them in place. The root layout wires these two up.
+
+const ids = Object.keys(curves) as Scheme[];
+
+/** The curve an address asks for (`?wm=…`), if it names one. */
+export function askedScheme(search: string): Scheme | null {
+	const asked = new URLSearchParams(search).get('wm') as Scheme | null;
+	return asked && ids.includes(asked) ? asked : null;
+}
+
+/** The curve a key press picks: 1, 2, 3 on their own, unhandled, outside anything being typed into. */
+export function schemeForKey(e: KeyboardEvent): Scheme | null {
+	if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return null;
+	if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]')) return null;
+	return ids[Number(e.key) - 1] ?? null;
 }

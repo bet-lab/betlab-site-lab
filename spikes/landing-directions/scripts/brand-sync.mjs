@@ -41,9 +41,12 @@ const LOGO_WEIGHT = 54;
 const NORMAL = 56;
 /** Numbers each path command takes. The path data uses only these. */
 const ARITY = { M: 2, L: 2, C: 6, Z: 0 };
+/** How far the outlines drawn at the logo weight may lie from the logo file, in their units. */
+const TOLERANCE = 1;
 
 // The path data: every letter at a ladder of weights, with one command structure throughout.
-const data = JSON.parse(readFileSync(resolve(brand, 'dist/paths/betlab-paths.json'), 'utf8'));
+const pathsFile = resolve(brand, 'dist/paths/betlab-paths.json');
+const data = JSON.parse(readFileSync(pathsFile, 'utf8'));
 const [upm, ascender] = [positive(data.upm, 'upm'), positive(data.ascender, 'ascender')];
 for (const ch of GLYPHS) if (!Array.isArray(data.glyphs?.[ch])) fail(`the path data has no states for ${ch}`);
 const state = (ch, S, opsz) =>
@@ -78,14 +81,16 @@ for (let i = 1; i < smallCut.length; i++)
 if (smallCut.at(-1)[1] !== 0) fail('the largest small-cut state should match the normal cut');
 
 // The outlines, normal cut, at each master: [advance, ...the numbers of the commands in order].
+// Every master has to be a whole outline with the commands of the first one, or a weight drawn
+// between two of them would come out with numbers missing.
 const glyphs = GLYPHS.map((ch) => {
-	let ops = '';
+	let ops = null;
 	const at = weights.map((S) => {
 		const s = state(ch, S, NORMAL);
-		if (!s || !Array.isArray(s.commands)) fail(`no outline for ${ch} at S ${S}`);
-		const letters = s.commands.map((c) => c[0]).join('');
-		if ([...letters].some((c) => !(c in ARITY))) fail(`${ch} at S ${S} uses a command outside M L C Z: ${letters}`);
-		if (ops && ops !== letters) fail(`${ch} changes its command structure between weights`);
+		if (!s || !Array.isArray(s.commands) || !s.commands.length) fail(`no outline for ${ch} at S ${S}`);
+		const letters = s.commands.map((c) => (Array.isArray(c) && typeof c[0] === 'string' ? c[0] : '?')).join('');
+		if (!/^M[MLCZ]*Z$/.test(letters)) fail(`${ch} at S ${S}: an outline runs from M to Z in M L C Z, this one is "${letters}"`);
+		if (ops !== null && ops !== letters) fail(`${ch} changes its command structure between weights`);
 		ops = letters;
 		const nums = [positive(s.advance, `advance of ${ch}`)];
 		for (const c of s.commands) {
@@ -94,6 +99,7 @@ const glyphs = GLYPHS.map((ch) => {
 		}
 		return nums;
 	});
+	if (new Set(at.map((n) => n.length)).size !== 1) fail(`${ch} has a different count of numbers between weights`);
 	return { ch, ops, at };
 });
 
@@ -105,7 +111,8 @@ const drawn = (g, S) => {
 };
 
 // The logo file: one path per letter. It is the same word at the logo weight, so the outlines
-// above, drawn at that weight, have to land on it — letter by letter, within a unit.
+// above, drawn at that weight and set side by side, have to trace it — the whole of every
+// contour, inner ones too, within TOLERANCE.
 const logo = resolve(brand, 'dist/logo/betlab-wordmark-light.svg');
 const svg = readFileSync(logo, 'utf8');
 const box = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(svg);
@@ -117,62 +124,112 @@ if (paths.length !== WORD.length || all.length !== WORD.length)
 const [width, height] = [positive(Number(box[1]), 'logo width'), positive(Number(box[2]), 'logo height')];
 if (height !== ascender) fail(`logo box ${height} is not the path data's ${ascender}`);
 
-/** Bounds of the points a path passes through (ends of its segments), absolute commands only. */
-const boundsOfFile = (d) => {
-	const b = [Infinity, Infinity, -Infinity, -Infinity];
-	let [x, y] = [0, 0];
-	for (const [, c, rest] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
-		const n = rest.match(/-?\d*\.?\d+(?:e-?\d+)?/g)?.map(Number) ?? [];
-		const step = { M: 2, L: 2, Q: 4, C: 6, H: 1, V: 1, Z: 0 }[c];
-		if (step === undefined) fail(`the logo file uses a path command this does not read: ${c}`);
-		for (let i = 0; i + step <= n.length && step; i += step) {
-			if (c === 'H') x = n[i];
-			else if (c === 'V') y = n[i];
-			else [x, y] = [n[i + step - 2], n[i + step - 1]];
-			b[0] = Math.min(b[0], x);
-			b[1] = Math.min(b[1], y);
-			b[2] = Math.max(b[2], x);
-			b[3] = Math.max(b[3], y);
-		}
+/** Steps a curve is walked in: close enough that the straight pieces stay well inside TOLERANCE. */
+const STEPS = 24;
+const curve = (pts, into) => {
+	// pts: the start point and the control points, as [x, y] pairs (three for a quadratic, four for a cubic)
+	for (let s = 1; s <= STEPS; s++) {
+		const t = s / STEPS;
+		let level = pts;
+		while (level.length > 1) level = level.slice(1).map((p, i) => [level[i][0] + (p[0] - level[i][0]) * t, level[i][1] + (p[1] - level[i][1]) * t]);
+		into.push(level[0]);
 	}
-	return b;
 };
-const boundsOfDrawn = (g, nums, dx) => {
-	const b = [Infinity, Infinity, -Infinity, -Infinity];
+/** A path as closed runs of points. `read` yields [command, numbers] with absolute coordinates. */
+const trace = (commands, dx = 0) => {
+	const runs = [];
+	let run = null;
+	let at = [0, 0];
+	for (const [c, n] of commands) {
+		if (c === 'M') {
+			run = [[n[0] + dx, n[1]]];
+			runs.push(run);
+			at = run[0];
+			continue;
+		}
+		if (!run) fail('a path draws before it moves');
+		if (c === 'Z') {
+			run.push(run[0]);
+			at = run[0];
+			continue;
+		}
+		const pts = [];
+		if (c === 'H') pts.push([n[0] + dx, at[1]]);
+		else if (c === 'V') pts.push([at[0], n[0]]);
+		else for (let i = 0; i < n.length; i += 2) pts.push([n[i] + dx, n[i + 1]]);
+		if (c === 'L' || c === 'H' || c === 'V') run.push(pts[0]);
+		else curve([at, ...pts], run);
+		at = pts.at(-1);
+	}
+	return runs;
+};
+const FILE_ARITY = { M: 2, L: 2, H: 1, V: 1, Q: 4, C: 6, Z: 0 };
+const readFile = (d) => {
+	const commands = [];
+	for (const [, c, rest] of d.matchAll(/([A-Za-z])([^A-Za-z]*)/g)) {
+		const step = FILE_ARITY[c];
+		if (step === undefined) fail(`the logo file uses a path command this does not read: ${c}`);
+		const n = (rest.match(/-?\d*\.?\d+(?:e-?\d+)?/g) ?? []).map(Number);
+		if (n.some((v) => !Number.isFinite(v)) || (step ? n.length % step || !n.length : n.length)) fail(`the logo file has a malformed ${c}`);
+		if (!step) commands.push([c, []]);
+		// a command letter may be followed by several sets of numbers; after an M the rest are lines
+		for (let i = 0; i < n.length; i += step) commands.push([c === 'M' && i ? 'L' : c, n.slice(i, i + step)]);
+	}
+	return commands;
+};
+const readDrawn = (g, nums) => {
+	const commands = [];
 	let k = 1;
 	for (const c of g.ops) {
-		const n = ARITY[c];
-		if (n) {
-			const [x, y] = [nums[k + n - 2] + dx, nums[k + n - 1]];
-			b[0] = Math.min(b[0], x);
-			b[1] = Math.min(b[1], y);
-			b[2] = Math.max(b[2], x);
-			b[3] = Math.max(b[3], y);
-		}
-		k += n;
+		commands.push([c, nums.slice(k, k + ARITY[c])]);
+		k += ARITY[c];
 	}
-	return b;
+	return commands;
+};
+/** The farthest any point of `a` lies from the lines of `b`. */
+const reach = (a, b) => {
+	let far = 0;
+	for (const run of a)
+		for (const [px, py] of run) {
+			let near = Infinity;
+			for (const other of b)
+				for (let i = 1; i < other.length; i++) {
+					const [x0, y0] = other[i - 1];
+					const [x1, y1] = other[i];
+					const [ux, uy] = [x1 - x0, y1 - y0];
+					const len = ux * ux + uy * uy;
+					const t = len ? Math.min(1, Math.max(0, ((px - x0) * ux + (py - y0) * uy) / len)) : 0;
+					near = Math.min(near, Math.hypot(px - (x0 + ux * t), py - (y0 + uy * t)));
+				}
+			far = Math.max(far, near);
+		}
+	return far;
 };
 let x = 0;
+let worst = 0;
 [...WORD].forEach((ch, i) => {
 	const g = glyphs[GLYPHS.indexOf(ch)];
 	const nums = drawn(g, LOGO_WEIGHT);
-	const [a, b] = [boundsOfFile(paths[i]), boundsOfDrawn(g, nums, x)];
-	const off = Math.max(...a.map((v, k) => Math.abs(v - b[k])));
-	if (!(off <= 1)) fail(`letter ${i + 1} (${ch}) is ${off.toFixed(2)} units off the logo file`);
+	const [file, ours] = [trace(readFile(paths[i])), trace(readDrawn(g, nums), x)];
+	if (file.length !== ours.length) fail(`letter ${i + 1} (${ch}) has ${ours.length} contours, the logo file ${file.length}`);
+	const off = Math.max(reach(ours, file), reach(file, ours));
+	if (!(off <= TOLERANCE)) fail(`letter ${i + 1} (${ch}) lies ${off.toFixed(2)} units off the logo file`);
+	worst = Math.max(worst, off);
 	x += nums[0];
 });
 if (Math.abs(x - width) > 0.01) fail(`the letters add up to ${x}, the logo file is ${width} wide`);
 
 // Which revision the outlines come from. dist/ is not tracked, so this is the checkout's HEAD as
-// it stands: the checkout must be clean, and the build must not be older than that revision.
+// it stands: the checkout must be clean (nothing changed, nothing new that is not ignored), and
+// neither file read here may be older than that revision.
 let commit = '';
 try {
 	const git = (...args) => execFileSync('git', ['-C', brand, ...args], { encoding: 'utf8' }).trim();
 	commit = git('rev-parse', '--short', 'HEAD');
-	if (git('status', '--porcelain', '--untracked-files=no')) fail('the brand checkout has changes that are not checked in');
-	if (statSync(logo).mtimeMs / 1000 < Number(git('log', '-1', '--format=%ct')))
-		fail('dist/ is older than the checked-out revision: build the brand repository again');
+	if (git('status', '--porcelain')) fail('the brand checkout has changes that are not checked in');
+	const since = Number(git('log', '-1', '--format=%ct'));
+	for (const f of [logo, pathsFile])
+		if (statSync(f).mtimeMs / 1000 < since) fail(`${f} is older than the checked-out revision: build the brand repository again`);
 } catch {
 	fail('the brand checkout is not a git repository');
 }
@@ -212,4 +269,6 @@ ${smallCut.map(([h, g]) => `\t\t[${h}, ${g}]`).join(',\n')}
 } as const;
 `;
 writeFileSync(out, body);
-console.log(`${out}\n  brand ${commit} · masters ${weights.join(' ')} · logo ${width} × ${height} at S ${LOGO_WEIGHT} · small cut ${JSON.stringify(smallCut)}`);
+console.log(
+	`${out}\n  brand ${commit} · masters ${weights.join(' ')} · logo ${width} × ${height} at S ${LOGO_WEIGHT}, traced within ${worst.toFixed(2)} units · small cut ${JSON.stringify(smallCut)}`
+);
