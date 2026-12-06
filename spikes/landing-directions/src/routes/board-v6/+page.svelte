@@ -6,7 +6,8 @@
 	// this route via a <link> in <svelte:head>, every leaving link a full page load); the logic is
 	// shared: store and drafts (board/), facets (board-v6/facets.ts on top of v3), keys (board-v2).
 	import { onMount, tick, untrack } from 'svelte';
-	import { replaceState } from '$app/navigation';
+	import { pushState, replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Film from '@lucide/svelte/icons/film';
@@ -86,6 +87,20 @@
 	let view = $state<V5View>('studies');
 	/** Where the 스펙·용어 사전 view stands (?s=, ?term=); kept while another tab is open. */
 	let specPlace = $state({ s: '', term: '' });
+	type From = '' | 'studies' | 'compare';
+	/** Set when a card opens 스펙: the next URL write adds a history step, so going back returns to the card. */
+	let pushFrom: From = '';
+	/** The tab whose card added the current history step ('' for any other step). */
+	let entryFrom = $state<From>('');
+	$effect(() => {
+		// Back and forward land on a step: its origin comes with the step's state.
+		entryFrom = page.state.specFrom ?? '';
+	});
+	function openSpec(slug: string) {
+		pushFrom = view === 'studies' || view === 'compare' ? view : '';
+		specPlace = { s: slug, term: '' };
+		view = 'specs';
+	}
 	/** The query string the board last asked to write (not reactive). */
 	let written = '';
 	let choice = $state<Choice>({});
@@ -146,6 +161,15 @@
 		view = fromUrl.view;
 		specPlace = { s: sp.get('s') ?? '', term: sp.get('term') ?? '' };
 		written = location.search;
+		// Back and forward through the steps the board added: take the tab and place from the URL.
+		const onpop = () => {
+			const at = new URLSearchParams(location.search);
+			written = location.search;
+			specPlace = { s: at.get('s') ?? '', term: at.get('term') ?? '' };
+			// No ?v= is the 시안 tab: the board leaves it out when writing.
+			view = readV5(at, 'studies').view;
+		};
+		addEventListener('popstate', onpop);
 		choice = fromUrl.choice;
 		q = fromUrl.q;
 		group = fromUrl.group;
@@ -157,7 +181,10 @@
 		loadBasket();
 		ready = true;
 		void board.start();
-		return () => board.stop();
+		return () => {
+			removeEventListener('popstate', onpop);
+			board.stop();
+		};
 	});
 
 	function setSize(n: number) {
@@ -218,19 +245,27 @@
 			// Not fatal.
 		}
 	});
-	// 시안 and 요소 are drawn anew each time their tab opens: come back to where each was left
+	// 시안, 요소 and 비교 are drawn anew each time their tab opens: come back to where each was left
 	// (not after 하나씩, which brings its element into view itself).
 	const scrollAt: Partial<Record<V5View, number>> = {};
 	let drawn: V5View | '' = '';
+	/** Scroll to y once the page is tall enough for it (비교 draws a frame or two later), for at most ~0.5 s. */
+	function scrollBackTo(y: number) {
+		let frames = 0;
+		const go = () => {
+			if (document.documentElement.scrollHeight - innerHeight >= y || ++frames > 30) window.scrollTo({ top: y });
+			else requestAnimationFrame(go);
+		};
+		void tick().then(() => requestAnimationFrame(go));
+	}
 	$effect.pre(() => {
 		const v = view;
 		untrack(() => {
 			const from = drawn;
-			if (from === 'studies' || from === 'library') scrollAt[from] = window.scrollY;
+			if (from === 'studies' || from === 'library' || from === 'compare') scrollAt[from] = window.scrollY;
 			drawn = v;
 			const y = scrollAt[v];
-			if ((v === 'studies' || v === 'library') && from && from !== 'triage' && y)
-				void tick().then(() => requestAnimationFrame(() => window.scrollTo({ top: y })));
+			if ((v === 'studies' || v === 'library' || v === 'compare') && from && from !== 'triage' && y) scrollBackTo(y);
 		});
 	});
 	const queue = $derived(queueIds.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
@@ -251,8 +286,20 @@
 		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', specPlace.s);
 		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
 		const next = sp.size ? `?${sp.toString().replace(/%2C/g, ',')}` : '';
+		const push = pushFrom;
+		pushFrom = '';
 		// replaceState lands a tick late: compare with what was last written, not with location.
-		if (next !== written) replaceState(next || location.pathname, {});
+		if (next !== written)
+			untrack(() => {
+				if (push) {
+					entryFrom = push;
+					pushState(next, { specFrom: push });
+				} else if (entryFrom && view === entryFrom) {
+					// A card's step, left by the tab row for the tab it came from: step back instead, so
+					// no second, identical step waits behind it.
+					history.back();
+				} else replaceState(next || location.pathname, entryFrom ? { specFrom: entryFrom } : {});
+			});
 		written = next;
 	});
 
@@ -915,12 +962,12 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={openSpec} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
 			{#if view === 'compare'}
-				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => flowOf(slug).length > 0} />{/await}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => flowOf(slug).length > 0} onspec={openSpec} />{/await}
 			{/if}
 		</Tabs.Content>
 		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->
@@ -932,6 +979,7 @@
 						bind:tab={() => (view === 'terms' ? 'terms' : 'studies'), (t) => (view = t === 'terms' ? 'terms' : 'specs')}
 						place={specPlace}
 						onplace={(p) => (specPlace = p)}
+						back={entryFrom ? { label: entryFrom === 'compare' ? '비교로 돌아가기' : '시안으로 돌아가기', go: () => history.back() } : undefined}
 					/>
 				{/await}
 			{/if}

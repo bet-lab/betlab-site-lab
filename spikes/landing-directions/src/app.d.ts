@@ -5,7 +5,10 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** Board v6: this history step opened 스펙 from a card on this tab; going back returns there. */
+			specFrom?: 'studies' | 'compare';
+		}
 		// interface Platform {}
 	}
 }

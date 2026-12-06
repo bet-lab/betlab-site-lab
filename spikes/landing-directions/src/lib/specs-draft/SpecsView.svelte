@@ -42,7 +42,8 @@
 		embedded = false,
 		tab = $bindable('studies'),
 		place,
-		onplace
+		onplace,
+		back
 	}: {
 		embedded?: boolean;
 		tab?: 'studies' | 'terms';
@@ -50,6 +51,8 @@
 		place?: Place;
 		/** Embedded: called with the study and the shown term whenever either changes. */
 		onplace?: (p: Place) => void;
+		/** Embedded: a way back to the card that opened this spec (shown at the section bar's end). */
+		back?: { label: string; go: () => void };
 	} = $props();
 
 	// Glossary terms first; a term proposed in a study file joins unless its id is already taken.
@@ -410,6 +413,7 @@
 						{#each sections as [id, name] (id)}
 							<button class="rounded-md px-2 py-1 text-[13px] whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground" onclick={() => goSection(id)}>{name}</button>
 						{/each}
+						{#if back}<Button variant="outline" size="sm" class="-my-1 ml-auto h-7 shrink-0 px-2.5 text-[13px]" onclick={back.go} data-spec-back>{back.label}</Button>{/if}
 					</div>
 				</div>
 

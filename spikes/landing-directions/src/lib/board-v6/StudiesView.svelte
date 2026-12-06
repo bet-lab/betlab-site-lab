@@ -6,6 +6,7 @@
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Play from '@lucide/svelte/icons/play';
 	import Waves from '@lucide/svelte/icons/audio-waveform';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import Send from '@lucide/svelte/icons/send';
@@ -26,8 +27,10 @@
 		onopen: (id: string) => void;
 		/** Open the study live at the top (and play it through). */
 		onflow: (slug: string) => void;
+		/** Open the study's spec on the 스펙 tab (a quiet link at the title row's right end). */
+		onspec?: (slug: string) => void;
 	};
-	let { board, elsByStudy, onopen, onflow }: Props = $props();
+	let { board, elsByStudy, onopen, onflow, onspec }: Props = $props();
 	let undecidedOnly = $state(false);
 	const shownStudies = $derived(undecidedOnly ? studies.filter((s) => !board.item(s.slug).bucket) : studies);
 
@@ -61,6 +64,9 @@
 			<Card.Header class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4">
 				<Card.Title class="text-sm"><span class="mr-1.5 tabular-nums">{s.label}</span>{s.nameKo}</Card.Title>
 				<Card.Description class="text-xs">{s.round}차 · {s.name}</Card.Description>
+				{#if onspec}
+					<Button variant="ghost" size="sm" class="-my-1 ml-auto h-7 self-center px-2 text-xs text-muted-foreground" onclick={() => onspec(s.slug)} data-spec-study={s.slug}><ScrollText />스펙</Button>
+				{/if}
 			</Card.Header>
 			<Card.Content class="grid grid-cols-[240px_minmax(0,1fr)_300px] gap-4 px-4 max-lg:grid-cols-[200px_minmax(0,1fr)] max-sm:grid-cols-1">
 				<div>

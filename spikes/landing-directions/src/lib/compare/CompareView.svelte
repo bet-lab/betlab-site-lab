@@ -2,6 +2,7 @@
 	// The board's 비교 tab: each study's landing recorded from top to bottom (the /k/ recordings),
 	// large and side by side, with the scenes in order. A clip plays only while it is on screen.
 	import Waves from '@lucide/svelte/icons/audio-waveform';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import { ROOT } from '#lib/board-v2/model.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { groups } from './concepts.js';
@@ -10,8 +11,10 @@
 		/** Open the study live at the top (and play it through); absent when the study has no elements. */
 		onflow: (slug: string) => void;
 		canFlow: (slug: string) => boolean;
+		/** Open the study's spec on the 스펙 tab (absent: no button). */
+		onspec?: (slug: string) => void;
 	};
-	let { onflow, canFlow }: Props = $props();
+	let { onflow, canFlow, onspec }: Props = $props();
 
 	function playWhenVisible(video: HTMLVideoElement) {
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -56,8 +59,9 @@
 						<ol class="grid list-decimal gap-0.5 pl-4 text-xs leading-relaxed text-muted-foreground">
 							{#each c.flow as line, i (i)}<li>{line}</li>{/each}
 						</ol>
-						<div class="mt-1">
+						<div class="mt-1 flex gap-2">
 							<Button variant="outline" size="sm" onclick={() => onflow(c.slug)} disabled={!canFlow(c.slug)} data-flow-study={c.slug}><Waves />흐름 보기</Button>
+							{#if onspec}<Button variant="outline" size="sm" onclick={() => onspec(c.slug)} data-spec-study={c.slug}><ScrollText />스펙</Button>{/if}
 						</div>
 					</article>
 				{/each}
