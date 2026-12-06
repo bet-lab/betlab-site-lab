@@ -9,6 +9,7 @@
 	import GlassNav from '#lib/d3-nature/GlassNav.svelte';
 	import Stage, { T, sstep } from '#lib/d3-nature/Stage.svelte';
 	import { PHOTO } from '#lib/d3-nature/photo.js';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav } from '#lib/content.js';
 
 	// scene lines: [fade in from, fully in, fully out by] in screens of scroll
@@ -114,7 +115,7 @@
 	</main>
 
 	<footer class="foot">
-		<p class="mark">{lab.name}</p>
+		<p class="mark"><Wordmark size="s" label="betlab" /></p>
 		<p class="aff">{lab.fullName} · {lab.school}, {lab.university}</p>
 		<!-- the menu's pages do not exist in the spike; these targets keep its fragment links valid -->
 		<div class="anchors" aria-hidden="true">
@@ -294,9 +295,22 @@
 		align-items: baseline;
 	}
 	.foot .mark {
+		display: flex;
+		align-items: flex-start;
+		height: 20px;
 		margin: 0;
-		font: 500 20px/1 var(--display);
-		letter-spacing: -0.04em;
+	}
+	.foot .mark :global(svg) {
+		height: var(--wordmark-s);
+		/* a hair below the old line's baseline, so the footer keeps its height in both engines */
+		margin-top: 0.3px;
+	}
+	/* the logo is wider than the old word; where the line is tight it takes the gap, so the address
+	   wraps at the width it always did */
+	@media (min-width: 700px) and (max-width: 800px) {
+		.foot .mark {
+			margin-right: -10.3px;
+		}
 	}
 	.aff {
 		margin: 0;
