@@ -333,7 +333,7 @@
 <div class="flex h-dvh flex-col">
 	<Tabs.Root bind:value={tab} onValueChange={() => syncUrl()} class="flex min-h-0 flex-1 flex-col gap-0">
 		<header class="flex h-13 shrink-0 items-center gap-3 border-b bg-background px-4">
-			<span class="text-[13px] text-muted-foreground">보드</span>
+			<a href="../board-v6/" class="text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" data-sveltekit-reload data-board-link>보드</a>
 			<span class="text-muted-foreground/50">/</span>
 			<h1 class="text-[15px] font-semibold whitespace-nowrap">시안 스펙</h1>
 			<Tabs.List class="ml-2 h-8">

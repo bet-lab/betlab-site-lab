@@ -14,6 +14,7 @@
 	import GalleryVertical from '@lucide/svelte/icons/gallery-vertical';
 	import Heart from '@lucide/svelte/icons/heart';
 	import History from '@lucide/svelte/icons/history';
+	import BookOpenText from '@lucide/svelte/icons/book-open-text';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
@@ -584,6 +585,18 @@
 					{/each}
 				</Tabs.List>
 				<span class="flex-1 max-md:hidden"></span>
+				<!-- The spec page: each study's type, colour, motion and effects, and the glossary. -->
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button {...props} href="{ROOT}specs-draft-v2/" variant="ghost" size="sm" class="h-8 shrink-0 gap-1.5 max-md:w-9 max-md:px-0" data-sveltekit-reload aria-label="시안 스펙" data-spec-link>
+								<BookOpenText />
+								<span class="max-md:hidden">시안 스펙</span>
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content class="max-w-60">시안마다 서체·색·움직임·효과를 정리한 스펙과 용어 사전</Tooltip.Content>
+				</Tooltip.Root>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
