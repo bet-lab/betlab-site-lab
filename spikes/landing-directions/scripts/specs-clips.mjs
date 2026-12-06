@@ -7,7 +7,8 @@
 //   node scripts/specs-clips.mjs <base-url> [study …]   record (all studies in specs.ts by default)
 //   node scripts/specs-clips.mjs --check                 list clips whose study changed since
 //
-// <base-url> serves the built spike with the studies' media, e.g. http://127.0.0.1:18386.
+// <base-url> serves the built spike with the studies' media: the preview server of this folder
+// (serve/serve.mjs), e.g. http://127.0.0.1:<port>.
 // Writes static/specs/media/<study>/<key>.mp4 and .jpg (git-ignored, like all media) and
 // src/lib/specs-draft/clips.json. Needs ffmpeg.
 //
