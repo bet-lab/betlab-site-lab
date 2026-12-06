@@ -107,3 +107,8 @@ Tokens: canvas #ffffff · ink #2b2826 · muted #5f5955 · chalk #f0eee8 · night
 - 배경 영상은 임시 스톡이다(UC Berkeley, 시추 장면, 연구실과 무관). 출처·허가는 `static/b-cinematic/MEDIA.md`와 `film.ts`의 `credit`에 있다. 실제 사이트에서는 연구실이 쓸 수 있는 영상으로 바꾸고 크레딧 줄도 그 영상의 표시로 바꾼다.
 - 영상 위의 시추공 측정 라벨(HUD) 값은 지어낸 값이며 실제 측정이 아니다. 화면의 판독 라벨은 영상의 시추 장면에 맞춘 설명용이다.
 - 스크린리더용 영상 설명의 "Overlaid labels show borehole measurements."를 "Overlaid labels name what is in the picture."로 고쳤다 — 라벨 값은 지어낸 값이라 측정이라고 말하지 않는다.
+
+## 워드마크
+
+머리줄의 `betlab`은 표준 크기 `l`(24px), 1100px 아래 `m`(20px)의 로고다(`src/lib/brand/Wordmark.svelte`, 표준은 `README.md`의 「워드마크」). 링크 상자(44px)는 그대로이고 로고는 그 안에서 세로 가운데에 놓여 옛 글자의 기준선과 1px 안에서 같다. 1100px 아래에서는 옛 글자가 가운데보다 낮았으므로 기준선에 맞춰 아래에 붙인다. 글자가 하나씩 올라오는 진입은 글자마다의 경로에 걸었다(순서·간격 70ms 그대로, 모션 줄이기에서는 서 있다).
+끝 장면의 서명은 `4xl`(96px), 900px 아래 `3xl`(72px)이다. 옛 글줄의 상자(높이 0.8em)와 기준선을 지킨다. 옛 글자의 잉크 높이는 127px·72px였고 가장 큰 표준(96px)이 그보다 작아 데스크톱 서명이 작아졌다.

@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Closing index (T1 "indexed identity ending"): numbered mono entries on night, then an
-	// oversized plain wordmark. Outside the first-screen scope; it exists so every menu fragment
+	// oversized wordmark. Outside the first-screen scope; it exists so every menu fragment
 	// (#projects, #join, #ko …) has a real target in this one-page spike.
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav, join } from '#lib/content.js';
 
 	const rest = nav.filter((n) => n.id !== 'research');
@@ -16,7 +17,7 @@
 		<li id="ko" lang="ko"><span class="n">KO</span>{lab.nameKo}</li>
 	</ol>
 	<div class="identity">
-		<span class="mark" aria-hidden="true">betlab</span>
+		<span class="mark"><Wordmark size="4xl" /></span>
 		<p class="rights">{lab.fullName} · {lab.school}, {lab.university} · {lab.city}</p>
 	</div>
 </footer>
@@ -54,9 +55,17 @@
 		gap: 24px;
 		margin-top: 200px;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
-		font: 300 168px/0.8 var(--b-sans);
-		letter-spacing: -0.045em;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 0.8em;
+		padding-bottom: 0.04em;
+		font-size: 168px;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-4xl);
 	}
 	.rights {
 		margin: 0;
@@ -81,6 +90,9 @@
 		}
 		.mark {
 			font-size: 96px;
+		}
+		.mark :global(svg) {
+			height: var(--wordmark-3xl);
 		}
 		.rights {
 			text-align: left;
