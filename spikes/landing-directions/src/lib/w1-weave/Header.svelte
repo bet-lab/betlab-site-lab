@@ -32,7 +32,7 @@
 <svelte:window {onkeydown} />
 
 <header class="bar tone-{open ? 'paper' : tone}">
-	<a class="wordmark" href="#top" aria-label="betlab — home"><span class="wide"><Wordmark size="m" /></span><span class="narrow"><Wordmark size="s" /></span></a>
+	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size="m" /></a>
 	<nav class="menu" aria-label="Primary">
 		<ul>
 			{#each nav as item (item.id)}
@@ -130,20 +130,8 @@
 		color: inherit;
 		text-decoration: none;
 	}
-	/* One wordmark per size: the page is drawn for the height each is shown at, and the one that is
-	   not shown measures nothing. */
-	.wide,
-	.narrow {
-		display: contents;
-	}
-	.narrow {
-		display: none;
-	}
-	.wide :global(svg) {
+	.wordmark :global(svg) {
 		height: var(--wordmark-m);
-	}
-	.narrow :global(svg) {
-		height: var(--wordmark-s);
 	}
 	.menu {
 		display: flex;
@@ -326,11 +314,8 @@
 			height: 27px;
 			padding-bottom: 8px;
 		}
-		.wide {
-			display: none;
-		}
-		.narrow {
-			display: contents;
+		.wordmark :global(svg) {
+			height: var(--wordmark-s);
 		}
 	}
 </style>

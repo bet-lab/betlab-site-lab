@@ -21,11 +21,21 @@
 
 	$effect(() => {
 		if (!svg) return;
+		let frame = 0;
+		// The height is read here and taken up on the next frame. Taking it up at once redraws the
+		// letters — a new weight, a new width — while the browser is still handing sizes out, and it
+		// reports that as a resize loop.
 		const watch = new ResizeObserver(([entry]) => {
-			if (entry.contentRect.height > 0) shown = entry.contentRect.height;
+			const h = entry.contentRect.height;
+			if (!(h > 0)) return;
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() => (shown = h));
 		});
 		watch.observe(svg);
-		return () => watch.disconnect();
+		return () => {
+			cancelAnimationFrame(frame);
+			watch.disconnect();
+		};
 	});
 
 	const height = $derived(shown ?? (typeof size === 'string' ? sizes[size] : size));
