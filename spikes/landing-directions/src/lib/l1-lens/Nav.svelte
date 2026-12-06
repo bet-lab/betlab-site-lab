@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Minimal header: wordmark left, Menu and an outlined Join right. No bar; it inverts to ink
 	// over the light papers chapter. The menu is a full-width sheet with the agreed menu.
-	import { join, lab, nav } from '#lib/content.js';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
+	import { join, nav } from '#lib/content.js';
 
 	let { light = false, solid = false }: { light?: boolean; solid?: boolean } = $props();
 
@@ -26,7 +27,7 @@
 
 <header class="nav" class:light={light && !open} class:solid={solid && !open} class:open>
 	<div class="bar">
-		<a class="mark" href="#top">{lab.name}</a>
+		<a class="mark" href="#top" aria-label="betlab, home"><Wordmark size="s" /></a>
 		<div class="end">
 			<button
 				bind:this={menuButton}
@@ -95,10 +96,14 @@
 		background: rgba(222, 220, 213, 0.88);
 	}
 	.mark {
-		font: 400 21px/1 var(--sans);
-		letter-spacing: -0.035em;
+		display: inline-flex;
+		align-items: center;
+		height: 21px;
 		color: inherit;
 		text-decoration: none;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.end {
 		display: flex;
