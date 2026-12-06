@@ -75,16 +75,13 @@
 		outline: 1px solid var(--ember);
 		outline-offset: 4px;
 	}
-	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
+	/* The line of type the wordmark took the place of is still set; it stands on its baseline. */
 	.mark {
-		display: flex;
-		align-items: flex-end;
-		box-sizing: border-box;
-		height: 17px;
-		padding-bottom: 2.67px;
+		font: 500 17px/1 var(--sans);
 	}
 	.mark :global(svg) {
-		height: var(--wordmark-xs);
+		display: inline-block;
+		vertical-align: baseline;
 	}
 	ul {
 		display: flex;

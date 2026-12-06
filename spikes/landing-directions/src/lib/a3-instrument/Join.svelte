@@ -223,18 +223,15 @@
 	.foot p {
 		margin: 0;
 	}
-	/* The logo keeps the box and the baseline of the line of type it took the place of. */
+	/* The line of type the logo took the place of is still set; the logo stands on its baseline. */
 	.wordmark {
-		display: flex;
-		align-items: flex-end;
-		box-sizing: border-box;
-		height: 19px;
-		padding-bottom: 2.67px;
 		margin-bottom: 16px !important;
+		font: 500 19px/1 var(--a-sans);
 		color: var(--a-text);
 	}
 	.wordmark :global(svg) {
-		height: var(--wordmark-xs);
+		display: inline-block;
+		vertical-align: baseline;
 	}
 	.line {
 		font: 400 14px/24px var(--a-sans);

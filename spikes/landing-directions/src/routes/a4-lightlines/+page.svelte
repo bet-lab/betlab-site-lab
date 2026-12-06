@@ -49,7 +49,7 @@
 
 	<footer id="a4-end">
 		<p class="who">
-			<span class="mark"><Wordmark size={['s', 'xs']} /></span>
+			<span class="mark" role="img" aria-label={lab.name}><Wordmark size={['s', 'xs']} /></span>
 			<span>{lab.fullName}</span>
 		</p>
 		<p class="where">{lab.school}, {lab.university} · {lab.city}</p>

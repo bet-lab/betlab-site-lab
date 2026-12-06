@@ -42,7 +42,7 @@
 	<footer>
 		<div class="foot-main">
 			<div class="who">
-				<p class="mark"><Wordmark size={['s', 'xs']} /></p>
+				<p class="mark" role="img" aria-label={lab.name}><Wordmark size={['s', 'xs']} /></p>
 				<p class="where">
 					<span>{lab.fullName}</span>
 					<span>{lab.school}, {lab.university}</span>

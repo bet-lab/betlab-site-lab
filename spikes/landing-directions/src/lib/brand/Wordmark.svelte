@@ -19,7 +19,9 @@
 	//
 	// `weight` (S) pins the stroke weight instead of following the size. `label` names the
 	// wordmark for assistive technology where nothing around it does (a link's own label, a line
-	// of text); without it the wordmark is hidden from them.
+	// of text); without it the wordmark is hidden from them. With several sizes there is no one
+	// drawing to carry the name, so it goes on what holds them:
+	// `<span role="img" aria-label="betlab"><Wordmark size={['s', 'xs']} /></span>`.
 	import type { Size } from './standard.svelte.js';
 	import Drawing from './WordmarkDrawing.svelte';
 
@@ -27,10 +29,11 @@
 		size,
 		weight,
 		label
-	}: { size?: Size | number | readonly Size[]; weight?: number; label?: string } = $props();
+	}:
+		| { size?: Size | number; weight?: number; label?: string }
+		| { size: readonly Size[]; weight?: number; label?: never } = $props();
 
 	const each = $derived(typeof size === 'object' ? [...size] : [size]);
 </script>
 
-<!-- Only the first drawing carries the name: the others are the same word again. -->
-{#each each as one, i (i)}<Drawing size={one} {weight} label={i ? undefined : label} index={i} />{/each}
+{#each each as one, i (i)}<Drawing size={one} {weight} {label} index={i} />{/each}

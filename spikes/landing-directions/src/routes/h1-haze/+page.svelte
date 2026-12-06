@@ -65,7 +65,7 @@
 	<footer>
 		<div class="foot-main">
 			<div class="who">
-				<p class="mark"><Wordmark size="s" /></p>
+				<p class="mark"><Wordmark size="s" label={lab.name} /></p>
 				<p class="where">
 					{lab.fullName}<br />
 					{lab.school}, {lab.university}<br />
