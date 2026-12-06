@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Sticky 65px header: wordmark, centred menu, EN/KO and Join. Below 1080px the menu moves into a
 	// sheet opened by a real button (Escape closes it and focus returns to the button).
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav, join } from '#lib/content.js';
 
 	let open = $state(false);
@@ -31,7 +32,7 @@
 
 <header class="nav" class:open>
 	<div class="row">
-		<a class="wordmark" href="#top" aria-label="{lab.name} home">{lab.name}</a>
+		<a class="wordmark" href="#top" aria-label="{lab.name} home"><Wordmark size="xs" /></a>
 		<nav class="links" aria-label="Primary">
 			<ul>
 				{#each nav as item (item.id)}
@@ -103,12 +104,17 @@
 		grid-template-columns: 1fr auto 1fr;
 		align-items: center;
 	}
+	/* The logo keeps the box of the line of type it took the place of, centred in the row. */
 	.wordmark {
 		justify-self: start;
-		font: 500 19px/1 var(--a-sans);
-		letter-spacing: -0.01em;
+		display: flex;
+		align-items: center;
+		height: 19px;
 		color: var(--a-text);
 		text-decoration: none;
+	}
+	.wordmark :global(svg) {
+		height: var(--wordmark-xs);
 	}
 	.links ul {
 		display: flex;
