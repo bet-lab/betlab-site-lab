@@ -1,12 +1,13 @@
 <script lang="ts">
 	// Small footer: the lab's name and affiliation (facts), and the pages this landing study does not
 	// build — they also carry the fragment targets the menu points at.
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav } from '#lib/content.js';
 </script>
 
 <footer class="foot">
 	<div class="inner">
-		<p class="wordmark">{lab.name}</p>
+		<p class="wordmark"><Wordmark size="xs" label={lab.name} /></p>
 		<p class="line">{lab.fullName} · {lab.school}, {lab.university}</p>
 		<p class="line ko" id="ko" lang="ko">{lab.nameKo} · {lab.universityKo}</p>
 		<ul class="later" aria-label="Sections">
@@ -38,9 +39,16 @@
 	p {
 		margin: 0;
 	}
+	/* The logo stands on the baseline of the line it took the place of, which the row aligns on. */
 	.wordmark {
-		font: 500 17px/24px var(--a-sans);
+		font-size: 17px;
+		line-height: 24px;
 		color: var(--a-text);
+	}
+	.wordmark :global(svg) {
+		display: inline-block;
+		vertical-align: baseline;
+		height: var(--wordmark-xs);
 	}
 	.line {
 		font: 400 13px/20px var(--a-sans);
