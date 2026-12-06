@@ -2,19 +2,20 @@
 	// Board v6: v5 with a flow bar and side panels that hold at every screen size. The board in
 	// the order it is used — ① 시안 (where each study goes; its elements
 	// follow), ② 요소 (parts; only the exceptions need choosing), ③ the request (elements, studies
-	// and pinned moments from the flow bar), ④ 내 취향. Built on v4 (shadcn-svelte, Tailwind only on
+	// and pinned moments from the flow bar); then the reference tabs (비교, 스펙, 용어 사전). Built on v4 (shadcn-svelte, Tailwind only on
 	// this route via a <link> in <svelte:head>, every leaving link a full page load); the logic is
 	// shared: store and drafts (board/), facets (board-v6/facets.ts on top of v3), keys (board-v2).
 	import { onMount, tick, untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import Eye from '@lucide/svelte/icons/eye';
+	import Film from '@lucide/svelte/icons/film';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import Play from '@lucide/svelte/icons/play';
 	import GalleryVertical from '@lucide/svelte/icons/gallery-vertical';
-	import Heart from '@lucide/svelte/icons/heart';
 	import History from '@lucide/svelte/icons/history';
-	import BookOpenText from '@lucide/svelte/icons/book-open-text';
+	import BookA from '@lucide/svelte/icons/book-a';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import Keyboard from '@lucide/svelte/icons/keyboard';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import ListFilter from '@lucide/svelte/icons/list-filter';
@@ -43,13 +44,11 @@
 	import { boardMarkdown } from '#lib/board/exportMd.js';
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import { boardElements, elementById, studies, studyBySlug, type BoardEl } from '#lib/board/studies.js';
-	import { tasteStatements } from '#lib/board/taste.js';
 	import type { Bucket } from '#lib/board/types.js';
 	import { copy, loadBasket, toggleBasket, ui } from '#lib/board/ui.svelte.js';
 	import { ROOT, commandOf, neighbour, type Cmd } from '#lib/board-v2/model.js';
 	import FacetList from '#lib/board-v4/FacetList.svelte';
 	import ShortcutsDialog from '#lib/board-v4/ShortcutsDialog.svelte';
-	import TasteView from '#lib/board-v4/TasteView.svelte';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import FacetButton from '#lib/board-v6/FacetButton.svelte';
 	import Inspector from '#lib/board-v6/Inspector.svelte';
@@ -85,6 +84,10 @@
 	const cssHref = appCss.startsWith('/') ? `..${appCss}` : appCss;
 
 	let view = $state<V5View>('studies');
+	/** Where the 스펙·용어 사전 view stands (?s=, ?term=); kept while another tab is open. */
+	let specPlace = $state({ s: '', term: '' });
+	/** The query string the board last asked to write (not reactive). */
+	let written = '';
 	let choice = $state<Choice>({});
 	let q = $state('');
 	let group = $state(DEFAULT_GROUP);
@@ -135,12 +138,14 @@
 		let lastTab: V5View = 'studies';
 		try {
 			const t = localStorage.getItem(TAB_KEY);
-			if (t === 'library' || t === 'triage' || t === 'taste' || t === 'studies') lastTab = t;
+			if (t === 'library' || t === 'triage' || t === 'studies' || t === 'compare' || t === 'specs' || t === 'terms') lastTab = t;
 		} catch {
 			// No storage: start on 시안.
 		}
 		const fromUrl = readV5(sp, lastTab);
 		view = fromUrl.view;
+		specPlace = { s: sp.get('s') ?? '', term: sp.get('term') ?? '' };
+		written = location.search;
 		choice = fromUrl.choice;
 		q = fromUrl.q;
 		group = fromUrl.group;
@@ -202,8 +207,7 @@
 	const unsortedAll = $derived(shown.filter((e) => !effective(board, e).bucket).length);
 	const progress = $derived({
 		studies: studies.filter((s) => board.item(s.slug).bucket).length,
-		library: boardElements.filter((e) => !effective(board, e).bucket).length,
-		taste: tasteStatements.filter((t) => board.state.taste[t.id]?.verdict).length
+		library: boardElements.filter((e) => !effective(board, e).bucket).length
 	});
 	$effect(() => {
 		const v = view;
@@ -227,7 +231,14 @@
 			sel: view === 'triage' ? (current?.id ?? '') : sel.length === 1 ? sel[0] : ''
 		});
 		if (!ready) return;
-		if (qs !== location.search) replaceState(qs || location.pathname, {});
+		// The 스펙·용어 사전 view's place goes next to the board's parameters.
+		const sp = new URLSearchParams(qs.slice(1));
+		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', specPlace.s);
+		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
+		const next = sp.size ? `?${sp.toString().replace(/%2C/g, ',')}` : '';
+		// replaceState lands a tick late: compare with what was last written, not with location.
+		if (next !== written) replaceState(next || location.pathname, {});
+		written = next;
 	});
 
 	// The queue of 하나씩 보기 is a snapshot of the filters, taken when it opens or they change.
@@ -465,16 +476,19 @@
 
 	// Tabs in the order of use. 하나씩 보기 is a view of the 요소 tab, not a tab of its own.
 	const tabs = [
-		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${studies.length}`, countTip: '정한 시안' },
-		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}`, countTip: '안 고른 요소' },
-		{ id: 'taste', label: '내 취향', icon: Heart, tip: '④ Claude가 이해한 취향을 맞음·아님으로 고른다', count: () => `${progress.taste}/${tasteStatements.length}`, countTip: '답한 문장' }
+		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${studies.length}`, countTip: '정한 시안', ref: false },
+		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}`, countTip: '안 고른 요소', ref: false },
+		// Reference tabs: no step, no count; on a phone they show their icon only.
+		{ id: 'compare', label: '비교', icon: Film, tip: '시안마다 랜딩 전체를 처음부터 끝까지 스크롤한 녹화를 크게 나란히', count: undefined, countTip: '', ref: true },
+		{ id: 'specs', label: '스펙', icon: ScrollText, tip: '시안마다 서체·색·움직임·효과를 정리한 스펙', count: undefined, countTip: '', ref: true },
+		{ id: 'terms', label: '용어 사전', icon: BookA, tip: '전환·움직임·효과의 업계 용어와 공통 예시, 시안에서 쓰인 자리', count: undefined, countTip: '', ref: true }
 	] as const;
+	const firstRef = tabs.find((t) => t.ref)?.id;
 	const tabValue = $derived(view === 'triage' ? 'library' : view);
 	const howTo = [
 		'시안마다 어디에 쓸지 고른다. 그 시안의 요소가 따라간다.',
 		'요소 탭에서 좋은 부품에 좋아요를 누르고, 시안과 다르게 둘 요소만 따로 고른다.',
-		'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청한다. 보낸 뒤 대화창에서 "보드 봐줘".',
-		'내 취향 탭에서 Claude가 이해한 문장을 맞음·아님으로 고른다.'
+		'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청한다. 보낸 뒤 대화창에서 "보드 봐줘".'
 	];
 	/** In 기본 order each study starts its own row inside a group. */
 	const rowsByStudy = $derived(sort === 'board');
@@ -559,7 +573,7 @@
 <Tooltip.Provider delayDuration={300}>
 	<Tabs.Root
 		bind:value={() => tabValue, (v) => (view = v as V5View)}
-		class={cn('flex min-h-dvh flex-col gap-0 bg-background text-[13px]', view === 'triage' && 'h-dvh overflow-hidden')}
+		class={cn('flex min-h-dvh flex-col gap-0 bg-background text-[13px]', (view === 'triage' || view === 'specs' || view === 'terms') && 'h-dvh overflow-hidden')}
 		style="--top-h: {topH}px; --sheet-h: 8px"
 		data-sveltekit-reload
 		data-board-v6
@@ -570,33 +584,23 @@
 				<h1 class="text-sm font-semibold whitespace-nowrap max-md:sr-only">betlab 보드</h1>
 				<Tabs.List class="h-8 min-w-0 max-md:flex-1">
 					{#each tabs as t (t.id)}
+						{@const iconOnly = t.ref}
+						{#if t.id === firstRef}<span class="mx-1 h-4 w-px shrink-0 bg-foreground/15 max-md:mx-0.5" aria-hidden="true"></span>{/if}
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
-									<Tabs.Trigger {...props} value={t.id} class="h-7 min-w-0 gap-1.5 px-3 text-[13px] whitespace-nowrap max-md:flex-1 max-md:gap-1 max-md:px-1 max-[420px]:text-xs">
-										<t.icon class="size-3.5 max-[420px]:hidden" />
-										{t.label}
-										<span class="text-[11px] text-muted-foreground tabular-nums" data-progress={t.id} aria-label="{t.countTip} {t.count()}">{t.count()}</span>
+									<Tabs.Trigger {...props} value={t.id} class={cn('h-7 min-w-0 gap-1.5 px-3 text-[13px] whitespace-nowrap max-md:flex-1 max-md:gap-1 max-md:px-1 max-[420px]:text-xs', iconOnly && 'max-md:flex-none max-md:px-2.5')}>
+										<t.icon class={cn('size-3.5', !iconOnly && 'max-[420px]:hidden')} />
+										{#if iconOnly}<span class="max-md:sr-only">{t.label}</span>{:else}{t.label}{/if}
+										{#if t.count}<span class="text-[11px] text-muted-foreground tabular-nums" data-progress={t.id} aria-label="{t.countTip} {t.count()}">{t.count()}</span>{/if}
 									</Tabs.Trigger>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content class="max-w-64">{t.tip} ({t.countTip} {t.count()})</Tooltip.Content>
+							<Tooltip.Content class="max-w-64">{t.tip}{#if t.count} ({t.countTip} {t.count()}){/if}</Tooltip.Content>
 						</Tooltip.Root>
 					{/each}
 				</Tabs.List>
 				<span class="flex-1 max-md:hidden"></span>
-				<!-- The spec page: each study's type, colour, motion and effects, and the glossary. -->
-				<Tooltip.Root>
-					<Tooltip.Trigger>
-						{#snippet child({ props })}
-							<Button {...props} href="{ROOT}specs-draft-v2/" variant="ghost" size="sm" class="h-8 shrink-0 gap-1.5 max-md:w-9 max-md:px-0" data-sveltekit-reload aria-label="시안 스펙" data-spec-link>
-								<BookOpenText />
-								<span class="max-md:hidden">시안 스펙</span>
-							</Button>
-						{/snippet}
-					</Tooltip.Trigger>
-					<Tooltip.Content class="max-w-60">시안마다 서체·색·움직임·효과를 정리한 스펙과 용어 사전</Tooltip.Content>
-				</Tooltip.Root>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
@@ -895,8 +899,24 @@
 		<Tabs.Content value="studies" class="m-0">
 			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} />{/if}
 		</Tabs.Content>
-		<Tabs.Content value="taste" class="m-0">
-			{#if view === 'taste'}<TasteView {board} />{/if}
+		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
+		<Tabs.Content value="compare" class="m-0">
+			{#if view === 'compare'}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => flowOf(slug).length > 0} />{/await}
+			{/if}
+		</Tabs.Content>
+		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->
+		<Tabs.Content value={view === 'terms' ? 'terms' : 'specs'} class="m-0 flex min-h-0 flex-1 flex-col">
+			{#if view === 'specs' || view === 'terms'}
+				{#await import('#lib/specs-draft/SpecsView.svelte') then m}
+					<m.default
+						embedded
+						bind:tab={() => (view === 'terms' ? 'terms' : 'studies'), (t) => (view = t === 'terms' ? 'terms' : 'specs')}
+						place={specPlace}
+						onplace={(p) => (specPlace = p)}
+					/>
+				{/await}
+			{/if}
 		</Tabs.Content>
 	</Tabs.Root>
 

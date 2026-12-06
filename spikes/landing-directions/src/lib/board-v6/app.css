@@ -12,6 +12,8 @@
 @source "../board-v4";
 @source "../components/ui";
 @source "../../routes/board-v6";
+@source "../compare";
+@source "../specs-draft";
 
 @custom-variant dark (&:is(.dark *));
 

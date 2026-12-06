@@ -143,7 +143,7 @@ export function studyRuns(items: BoardEl[]): { study: string; items: BoardEl[] }
 }
 
 // --- Address ---
-export type V5View = 'studies' | 'library' | 'triage' | 'taste';
+export type V5View = 'studies' | 'library' | 'triage' | 'compare' | 'specs' | 'terms';
 export type V5Query = { view: V5View; choice: Choice; q: string; group: string; sort: SortId; sel: string };
 export const DEFAULT_GROUP = 'style';
 
@@ -158,7 +158,7 @@ export function readV5(sp: URLSearchParams, fallback: V5View = 'studies'): V5Que
 	const g = sp.get('g');
 	const s = sp.get('sort');
 	return {
-		view: v === 'library' || v === 'triage' || v === 'taste' || v === 'studies' ? v : fallback,
+		view: v === 'library' || v === 'triage' || v === 'studies' || v === 'compare' || v === 'specs' || v === 'terms' ? v : fallback,
 		choice,
 		q: sp.get('q') ?? '',
 		group: g && groupings.some(([id]) => id === g) ? g : DEFAULT_GROUP,

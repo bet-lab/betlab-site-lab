@@ -1,0 +1,67 @@
+<script lang="ts">
+	// The board's 비교 tab: each study's landing recorded from top to bottom (the /k/ recordings),
+	// large and side by side, with the scenes in order. A clip plays only while it is on screen.
+	import Waves from '@lucide/svelte/icons/waves';
+	import { ROOT } from '#lib/board-v2/model.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { groups } from './concepts.js';
+
+	type Props = {
+		/** Open the study live at the top (and play it through); absent when the study has no elements. */
+		onflow: (slug: string) => void;
+		canFlow: (slug: string) => boolean;
+	};
+	let { onflow, canFlow }: Props = $props();
+
+	function playWhenVisible(video: HTMLVideoElement) {
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const io = new IntersectionObserver(
+			([entry]) => {
+				if (entry.isIntersecting) video.play().catch(() => {});
+				else video.pause();
+			},
+			{ threshold: 0.4 }
+		);
+		io.observe(video);
+		return () => io.disconnect();
+	}
+</script>
+
+<div class="grid gap-10 px-4 pt-4 pb-16 sm:px-5" data-compare-view>
+	{#each groups as g (g.title)}
+		<section class="grid gap-4">
+			<h2 class="border-b pb-2 text-[13px] font-semibold text-muted-foreground">{g.title}</h2>
+			<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,440px),1fr))] gap-x-5 gap-y-8">
+				{#each g.items as c (c.id)}
+					<article class="grid min-w-0 content-start gap-2" data-compare={c.slug}>
+						<!-- svelte-ignore a11y_media_has_caption -->
+						<video
+							{@attach playWhenVisible}
+							src="{ROOT}k/media/{c.slug}.mp4"
+							poster="{ROOT}k/media/{c.slug}.jpg"
+							muted
+							loop
+							playsinline
+							controls
+							preload="none"
+							class="aspect-video w-full rounded-md border bg-black"
+							aria-label="{c.id} {c.title} 전체 스크롤 녹화"
+						></video>
+						<div class="mt-1 flex items-baseline gap-2">
+							<span class="text-sm font-semibold tabular-nums">{c.id}</span>
+							<span class="min-w-0 text-sm font-semibold">{c.title}</span>
+						</div>
+						<p class="text-xs text-muted-foreground">{c.status}</p>
+						<p class="text-[13px] leading-relaxed">{c.story}</p>
+						<ol class="grid list-decimal gap-0.5 pl-4 text-xs leading-relaxed text-muted-foreground">
+							{#each c.flow as line, i (i)}<li>{line}</li>{/each}
+						</ol>
+						<div class="mt-1">
+							<Button variant="outline" size="sm" onclick={() => onflow(c.slug)} disabled={!canFlow(c.slug)} data-flow-study={c.slug}><Waves />흐름 보기</Button>
+						</div>
+					</article>
+				{/each}
+			</div>
+		</section>
+	{/each}
+</div>
