@@ -6,6 +6,7 @@
 	// must change before a real site is listed in notes/d4-depthdots.md, media in static/…/MEDIA.md.
 	import '@fontsource-variable/archivo/wdth.css';
 	import '@fontsource-variable/ibm-plex-sans/wght.css';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav } from '#lib/content.js';
 	import Nav from '#lib/d4-depthdots/Nav.svelte';
 	import Stage from '#lib/d4-depthdots/Stage.svelte';
@@ -41,7 +42,7 @@
 	<footer>
 		<div class="foot-main">
 			<div class="who">
-				<p class="mark">{lab.name}</p>
+				<p class="mark"><Wordmark size="s" /></p>
 				<p class="where">
 					<span>{lab.fullName}</span>
 					<span>{lab.school}, {lab.university}</span>
@@ -122,14 +123,16 @@
 		padding-top: 28px;
 		border-top: 1px solid var(--rule);
 	}
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
 	.mark {
 		margin: 0 0 14px;
 		font-family: var(--display);
-		font-stretch: 112%;
 		font-size: 22px;
-		font-weight: 400;
-		letter-spacing: -0.02em;
 		line-height: 1;
+	}
+	.mark :global(svg) {
+		display: inline-block;
+		height: var(--wordmark-s);
 	}
 	.where {
 		margin: 0;
@@ -209,6 +212,9 @@
 		.mark {
 			margin: 0;
 			font-size: 18px;
+		}
+		.mark :global(svg) {
+			height: var(--wordmark-xs);
 		}
 		.where {
 			display: flex;

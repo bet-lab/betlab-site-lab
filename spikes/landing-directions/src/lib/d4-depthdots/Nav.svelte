@@ -3,6 +3,7 @@
 	// 1000px the links fold into a Menu button that opens a full-screen sheet in the stage's own dark.
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { nav } from '#lib/content.js';
 
 	let open = $state(false);
@@ -59,7 +60,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:open>
-	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}>betlab</a>
+	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}><Wordmark size="s" /></a>
 
 	<nav class="links" aria-label="Primary">
 		<ul>
@@ -137,13 +138,15 @@
 		outline: 2px solid var(--accent);
 		outline-offset: 4px;
 	}
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
 	.wordmark {
 		font-family: var(--display);
-		font-stretch: 112%;
 		font-size: 21px;
-		font-weight: 400;
-		letter-spacing: -0.02em;
 		line-height: 1;
+	}
+	.wordmark :global(svg) {
+		display: inline-block;
+		height: var(--wordmark-s);
 	}
 	.links {
 		margin-left: auto;
