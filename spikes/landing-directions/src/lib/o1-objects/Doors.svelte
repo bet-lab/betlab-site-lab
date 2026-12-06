@@ -75,7 +75,7 @@
 
 	<footer>
 		<div class="id">
-			<span class="mark"><Wordmark label="betlab" /></span>
+			<span class="mark"><Wordmark size="xs" label="betlab" /></span>
 			<span>{lab.fullName}</span>
 		</div>
 		<nav aria-label="Index">

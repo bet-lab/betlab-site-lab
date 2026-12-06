@@ -397,7 +397,7 @@
 
 	<footer>
 		<div class="fcol">
-			<p class="fname"><Wordmark label="betlab" /></p>
+			<p class="fname"><Wordmark size="xs" label="betlab" /></p>
 			<p>{lab.fullName}<br />{lab.school}, {lab.university}<br />{lab.city}</p>
 			<p class="ko" lang="ko">{lab.nameKo} · {lab.universityKo}</p>
 		</div>

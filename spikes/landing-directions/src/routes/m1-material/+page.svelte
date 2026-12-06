@@ -47,7 +47,7 @@
 
 	<footer id="m1-end">
 		<p class="who">
-			<span class="mark"><Wordmark label="betlab" /></span>
+			<span class="mark"><Wordmark size="xs" label="betlab" /></span>
 			<span>{lab.fullName}</span>
 		</p>
 		<p class="where">{lab.school}, {lab.university} · {lab.city}</p>

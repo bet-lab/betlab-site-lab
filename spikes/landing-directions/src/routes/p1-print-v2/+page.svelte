@@ -580,7 +580,7 @@
 	<footer class="foot">
 		<div class="foot-in">
 			<div class="colophon">
-				<p class="foot-mark"><Wordmark label="betlab" /></p>
+				<p class="foot-mark"><Wordmark size="s" label="betlab" /></p>
 				<p>{lab.fullName}<br />{lab.school}, {lab.university}<br />{lab.city}</p>
 			</div>
 			<nav class="foot-nav" aria-label="Footer">
