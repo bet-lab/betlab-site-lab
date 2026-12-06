@@ -5,17 +5,17 @@
 		"from": 0,
 		"to": 3.6,
 		"seconds": 10.7,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/seq-1": {
 		"file": "/specs/media/b4-footage/seq-1.mp4",
 		"poster": "/specs/media/b4-footage/seq-1.jpg",
 		"from": 0,
 		"to": 0.8,
-		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"seconds": 5,
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/seq-2": {
 		"file": "/specs/media/b4-footage/seq-2.mp4",
@@ -23,8 +23,8 @@
 		"from": 0.8,
 		"to": 1.4,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/seq-3": {
 		"file": "/specs/media/b4-footage/seq-3.mp4",
@@ -32,26 +32,26 @@
 		"from": 1.6,
 		"to": 2.6,
 		"seconds": 4.1,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/seq-4": {
 		"file": "/specs/media/b4-footage/seq-4.mp4",
 		"poster": "/specs/media/b4-footage/seq-4.jpg",
 		"from": 2.7,
 		"to": 3,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/seq-5": {
 		"file": "/specs/media/b4-footage/seq-5.mp4",
 		"poster": "/specs/media/b4-footage/seq-5.jpg",
 		"from": 3,
 		"to": 3.6,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/fx-0": {
 		"file": "/specs/media/b4-footage/fx-0.mp4",
@@ -59,8 +59,8 @@
 		"from": 0.7,
 		"to": 0.7,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/fx-1": {
 		"file": "/specs/media/b4-footage/fx-1.mp4",
@@ -68,8 +68,8 @@
 		"from": 2.85,
 		"to": 2.85,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/fx-2": {
 		"file": "/specs/media/b4-footage/fx-2.mp4",
@@ -77,8 +77,8 @@
 		"from": 0.7,
 		"to": 0.7,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/fx-3": {
 		"file": "/specs/media/b4-footage/fx-3.mp4",
@@ -86,8 +86,8 @@
 		"from": 0.7,
 		"to": 0.7,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"b4-footage/fx-4": {
 		"file": "/specs/media/b4-footage/fx-4.mp4",
@@ -95,8 +95,8 @@
 		"from": 0.08,
 		"to": 0.36,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "62a266a"
+		"captured": "2026-12-06",
+		"commit": "bf2b050"
 	},
 	"h1-haze-v2/seq-0": {
 		"file": "/specs/media/h1-haze-v2/seq-0.mp4",
@@ -104,26 +104,26 @@
 		"from": 0,
 		"to": 0.72,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/seq-1": {
 		"file": "/specs/media/h1-haze-v2/seq-1.mp4",
 		"poster": "/specs/media/h1-haze-v2/seq-1.jpg",
 		"from": 0.72,
 		"to": 1.08,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/seq-2": {
 		"file": "/specs/media/h1-haze-v2/seq-2.mp4",
 		"poster": "/specs/media/h1-haze-v2/seq-2.jpg",
 		"from": 1.08,
 		"to": 1.62,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/seq-3": {
 		"file": "/specs/media/h1-haze-v2/seq-3.mp4",
@@ -131,8 +131,8 @@
 		"from": 1.98,
 		"to": 2.52,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/seq-4": {
 		"file": "/specs/media/h1-haze-v2/seq-4.mp4",
@@ -140,8 +140,8 @@
 		"from": 2.88,
 		"to": 3.42,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/seq-5": {
 		"file": "/specs/media/h1-haze-v2/seq-5.mp4",
@@ -149,8 +149,8 @@
 		"from": 3.5,
 		"to": 3.85,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/seq-6": {
 		"file": "/specs/media/h1-haze-v2/seq-6.mp4",
@@ -158,8 +158,8 @@
 		"from": 3.87,
 		"to": 4.5,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/fx-0": {
 		"file": "/specs/media/h1-haze-v2/fx-0.mp4",
@@ -167,17 +167,17 @@
 		"from": 2.25,
 		"to": 2.25,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/fx-1": {
 		"file": "/specs/media/h1-haze-v2/fx-1.mp4",
 		"poster": "/specs/media/h1-haze-v2/fx-1.jpg",
 		"from": 2.9,
 		"to": 3.4,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/fx-2": {
 		"file": "/specs/media/h1-haze-v2/fx-2.mp4",
@@ -185,8 +185,8 @@
 		"from": 2.25,
 		"to": 2.25,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/fx-3": {
 		"file": "/specs/media/h1-haze-v2/fx-3.mp4",
@@ -194,8 +194,8 @@
 		"from": 0,
 		"to": 0.45,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/fx-4": {
 		"file": "/specs/media/h1-haze-v2/fx-4.mp4",
@@ -203,8 +203,8 @@
 		"from": 4,
 		"to": 4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/fx-5": {
 		"file": "/specs/media/h1-haze-v2/fx-5.mp4",
@@ -212,8 +212,8 @@
 		"from": 3.1,
 		"to": 3.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"h1-haze-v2/fx-6": {
 		"file": "/specs/media/h1-haze-v2/fx-6.mp4",
@@ -221,17 +221,17 @@
 		"from": 1.3,
 		"to": 1.3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "771fb52"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/seq-0": {
 		"file": "/specs/media/d4-depthdots/seq-0.mp4",
 		"poster": "/specs/media/d4-depthdots/seq-0.jpg",
 		"from": 0,
 		"to": 0.9,
-		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"seconds": 5,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/seq-1": {
 		"file": "/specs/media/d4-depthdots/seq-1.mp4",
@@ -239,8 +239,8 @@
 		"from": 1,
 		"to": 1.6,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/seq-2": {
 		"file": "/specs/media/d4-depthdots/seq-2.mp4",
@@ -248,17 +248,17 @@
 		"from": 1.6,
 		"to": 4.2,
 		"seconds": 8.2,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/seq-3": {
 		"file": "/specs/media/d4-depthdots/seq-3.mp4",
 		"poster": "/specs/media/d4-depthdots/seq-3.jpg",
 		"from": 4.2,
 		"to": 4.8,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/seq-4": {
 		"file": "/specs/media/d4-depthdots/seq-4.mp4",
@@ -266,8 +266,8 @@
 		"from": 4.8,
 		"to": 5.52,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/fx-0": {
 		"file": "/specs/media/d4-depthdots/fx-0.mp4",
@@ -275,8 +275,8 @@
 		"from": 3.27,
 		"to": 3.27,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/fx-1": {
 		"file": "/specs/media/d4-depthdots/fx-1.mp4",
@@ -284,8 +284,8 @@
 		"from": 0.4,
 		"to": 0.95,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/fx-2": {
 		"file": "/specs/media/d4-depthdots/fx-2.mp4",
@@ -293,8 +293,8 @@
 		"from": 3.8,
 		"to": 3.8,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/fx-3": {
 		"file": "/specs/media/d4-depthdots/fx-3.mp4",
@@ -302,8 +302,8 @@
 		"from": 2.4,
 		"to": 2.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/fx-4": {
 		"file": "/specs/media/d4-depthdots/fx-4.mp4",
@@ -311,8 +311,8 @@
 		"from": 2.1,
 		"to": 2.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"d4-depthdots/fx-5": {
 		"file": "/specs/media/d4-depthdots/fx-5.mp4",
@@ -320,17 +320,17 @@
 		"from": 1.82,
 		"to": 1.82,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "15f2b9c"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"p1-print-v2/seq-0": {
 		"file": "/specs/media/p1-print-v2/seq-0.mp4",
 		"poster": "/specs/media/p1-print-v2/seq-0.jpg",
 		"from": 0,
 		"to": 0.9,
-		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 5.1,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/seq-1": {
 		"file": "/specs/media/p1-print-v2/seq-1.mp4",
@@ -338,8 +338,8 @@
 		"from": 0.3,
 		"to": 1.62,
 		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/seq-2": {
 		"file": "/specs/media/p1-print-v2/seq-2.mp4",
@@ -347,8 +347,8 @@
 		"from": 0.98,
 		"to": 1.46,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/seq-3": {
 		"file": "/specs/media/p1-print-v2/seq-3.mp4",
@@ -356,8 +356,8 @@
 		"from": 1.4,
 		"to": 2.34,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/seq-4": {
 		"file": "/specs/media/p1-print-v2/seq-4.mp4",
@@ -365,8 +365,8 @@
 		"from": 2.16,
 		"to": 2.5,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/seq-5": {
 		"file": "/specs/media/p1-print-v2/seq-5.mp4",
@@ -374,8 +374,8 @@
 		"from": 2.5,
 		"to": 3.5,
 		"seconds": 4.1,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/fx-0": {
 		"file": "/specs/media/p1-print-v2/fx-0.mp4",
@@ -383,8 +383,8 @@
 		"from": 0.96,
 		"to": 0.96,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/fx-1": {
 		"file": "/specs/media/p1-print-v2/fx-1.mp4",
@@ -392,8 +392,8 @@
 		"from": 1.36,
 		"to": 1.36,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/fx-2": {
 		"file": "/specs/media/p1-print-v2/fx-2.mp4",
@@ -401,8 +401,8 @@
 		"from": 0.96,
 		"to": 0.96,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/fx-3": {
 		"file": "/specs/media/p1-print-v2/fx-3.mp4",
@@ -410,8 +410,8 @@
 		"from": 1.36,
 		"to": 1.36,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/fx-4": {
 		"file": "/specs/media/p1-print-v2/fx-4.mp4",
@@ -419,8 +419,8 @@
 		"from": 1.36,
 		"to": 1.36,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"p1-print-v2/fx-5": {
 		"file": "/specs/media/p1-print-v2/fx-5.mp4",
@@ -428,17 +428,17 @@
 		"from": 1.2,
 		"to": 1.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"f1-flow-v2/seq-0": {
 		"file": "/specs/media/f1-flow-v2/seq-0.mp4",
 		"poster": "/specs/media/f1-flow-v2/seq-0.jpg",
 		"from": 0,
 		"to": 0.88,
-		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 5,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a-instrument/seq-0": {
 		"file": "/specs/media/a-instrument/seq-0.mp4",
@@ -446,17 +446,17 @@
 		"from": 0,
 		"to": 0.1,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "12021ff"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a-instrument/seq-1": {
 		"file": "/specs/media/a-instrument/seq-1.mp4",
 		"poster": "/specs/media/a-instrument/seq-1.jpg",
 		"from": 0.02,
 		"to": 0.12,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "12021ff"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/seq-1": {
 		"file": "/specs/media/f1-flow-v2/seq-1.mp4",
@@ -464,17 +464,17 @@
 		"from": 0.88,
 		"to": 2.13,
 		"seconds": 4.7,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a-instrument/seq-2": {
 		"file": "/specs/media/a-instrument/seq-2.mp4",
 		"poster": "/specs/media/a-instrument/seq-2.jpg",
 		"from": 0.04,
 		"to": 0.24,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "12021ff"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/seq-2": {
 		"file": "/specs/media/f1-flow-v2/seq-2.mp4",
@@ -482,8 +482,8 @@
 		"from": 2.13,
 		"to": 2.67,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a-instrument/seq-3": {
 		"file": "/specs/media/a-instrument/seq-3.mp4",
@@ -491,8 +491,8 @@
 		"from": 0.1,
 		"to": 1,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "12021ff"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/seq-3": {
 		"file": "/specs/media/f1-flow-v2/seq-3.mp4",
@@ -500,8 +500,8 @@
 		"from": 2.67,
 		"to": 3.4,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a-instrument/seq-4": {
 		"file": "/specs/media/a-instrument/seq-4.mp4",
@@ -509,8 +509,8 @@
 		"from": 0.5,
 		"to": 1.2,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "12021ff"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a-instrument/fx-0": {
 		"file": "/specs/media/a-instrument/fx-0.mp4",
@@ -518,17 +518,17 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "12021ff"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/seq-4": {
 		"file": "/specs/media/f1-flow-v2/seq-4.mp4",
 		"poster": "/specs/media/f1-flow-v2/seq-4.jpg",
 		"from": 3.4,
 		"to": 4.7,
-		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 4.8,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a-instrument/fx-1": {
 		"file": "/specs/media/a-instrument/fx-1.mp4",
@@ -536,8 +536,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "12021ff"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/fx-0": {
 		"file": "/specs/media/f1-flow-v2/fx-0.mp4",
@@ -545,8 +545,8 @@
 		"from": 0.5,
 		"to": 0.5,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a-instrument/fx-2": {
 		"file": "/specs/media/a-instrument/fx-2.mp4",
@@ -554,8 +554,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "12021ff"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/fx-1": {
 		"file": "/specs/media/f1-flow-v2/fx-1.mp4",
@@ -563,8 +563,8 @@
 		"from": 1.6,
 		"to": 1.6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/seq-0": {
 		"file": "/specs/media/a2-instrument/seq-0.mp4",
@@ -572,8 +572,8 @@
 		"from": 0,
 		"to": 0.1,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/fx-2": {
 		"file": "/specs/media/f1-flow-v2/fx-2.mp4",
@@ -581,8 +581,8 @@
 		"from": 2.6,
 		"to": 2.6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/seq-1": {
 		"file": "/specs/media/a2-instrument/seq-1.mp4",
@@ -590,8 +590,8 @@
 		"from": 0.02,
 		"to": 0.15,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/fx-3": {
 		"file": "/specs/media/f1-flow-v2/fx-3.mp4",
@@ -599,8 +599,8 @@
 		"from": 3,
 		"to": 3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/seq-2": {
 		"file": "/specs/media/a2-instrument/seq-2.mp4",
@@ -608,8 +608,8 @@
 		"from": 0.02,
 		"to": 0.12,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow-v2/fx-4": {
 		"file": "/specs/media/f1-flow-v2/fx-4.mp4",
@@ -617,8 +617,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/seq-3": {
 		"file": "/specs/media/a2-instrument/seq-3.mp4",
@@ -626,8 +626,8 @@
 		"from": 0.04,
 		"to": 0.2,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/seq-0": {
 		"file": "/specs/media/f1-flow/seq-0.mp4",
@@ -635,17 +635,17 @@
 		"from": 0,
 		"to": 0.5,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/seq-4": {
 		"file": "/specs/media/a2-instrument/seq-4.mp4",
 		"poster": "/specs/media/a2-instrument/seq-4.jpg",
 		"from": 0.1,
 		"to": 1,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/seq-1": {
 		"file": "/specs/media/f1-flow/seq-1.mp4",
@@ -653,8 +653,8 @@
 		"from": 0.5,
 		"to": 0.9,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/seq-5": {
 		"file": "/specs/media/a2-instrument/seq-5.mp4",
@@ -662,8 +662,8 @@
 		"from": 0.5,
 		"to": 1.15,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/seq-2": {
 		"file": "/specs/media/f1-flow/seq-2.mp4",
@@ -671,8 +671,8 @@
 		"from": 0.9,
 		"to": 1.8,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/fx-0": {
 		"file": "/specs/media/a2-instrument/fx-0.mp4",
@@ -680,8 +680,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/seq-3": {
 		"file": "/specs/media/f1-flow/seq-3.mp4",
@@ -689,8 +689,8 @@
 		"from": 1.8,
 		"to": 3.1,
 		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/fx-1": {
 		"file": "/specs/media/a2-instrument/fx-1.mp4",
@@ -698,8 +698,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/seq-4": {
 		"file": "/specs/media/f1-flow/seq-4.mp4",
@@ -707,8 +707,8 @@
 		"from": 3.1,
 		"to": 4.4,
 		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/fx-2": {
 		"file": "/specs/media/a2-instrument/fx-2.mp4",
@@ -716,8 +716,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/seq-5": {
 		"file": "/specs/media/f1-flow/seq-5.mp4",
@@ -725,8 +725,8 @@
 		"from": 4.4,
 		"to": 5.9,
 		"seconds": 5.4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a2-instrument/fx-3": {
 		"file": "/specs/media/a2-instrument/fx-3.mp4",
@@ -734,8 +734,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "102eb30"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a3-instrument-v2/seq-0": {
 		"file": "/specs/media/a3-instrument-v2/seq-0.mp4",
@@ -743,17 +743,17 @@
 		"from": 0,
 		"to": 0.5,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ff3a482"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/seq-6": {
 		"file": "/specs/media/f1-flow/seq-6.mp4",
 		"poster": "/specs/media/f1-flow/seq-6.jpg",
 		"from": 5.9,
 		"to": 7.4,
-		"seconds": 5.3,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 5.4,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a3-instrument-v2/seq-1": {
 		"file": "/specs/media/a3-instrument-v2/seq-1.mp4",
@@ -761,17 +761,17 @@
 		"from": 0.35,
 		"to": 1.6,
 		"seconds": 4.7,
-		"captured": "2026-12-05",
-		"commit": "ff3a482"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/seq-7": {
 		"file": "/specs/media/f1-flow/seq-7.mp4",
 		"poster": "/specs/media/f1-flow/seq-7.jpg",
 		"from": 7.4,
 		"to": 10.95,
-		"seconds": 9.4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 9.5,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a3-instrument-v2/seq-2": {
 		"file": "/specs/media/a3-instrument-v2/seq-2.mp4",
@@ -779,8 +779,8 @@
 		"from": 1.6,
 		"to": 3.05,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "ff3a482"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/fx-0": {
 		"file": "/specs/media/f1-flow/fx-0.mp4",
@@ -788,8 +788,8 @@
 		"from": 0.4,
 		"to": 0.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a3-instrument-v2/seq-3": {
 		"file": "/specs/media/a3-instrument-v2/seq-3.mp4",
@@ -797,8 +797,8 @@
 		"from": 2.9,
 		"to": 4.3,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ff3a482"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/fx-1": {
 		"file": "/specs/media/f1-flow/fx-1.mp4",
@@ -806,8 +806,8 @@
 		"from": 3.9,
 		"to": 3.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a3-instrument-v2/fx-0": {
 		"file": "/specs/media/a3-instrument-v2/fx-0.mp4",
@@ -815,8 +815,8 @@
 		"from": 2.6,
 		"to": 2.6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ff3a482"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/fx-2": {
 		"file": "/specs/media/f1-flow/fx-2.mp4",
@@ -824,8 +824,8 @@
 		"from": 7,
 		"to": 7,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a3-instrument-v2/fx-1": {
 		"file": "/specs/media/a3-instrument-v2/fx-1.mp4",
@@ -833,8 +833,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "ff3a482"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"f1-flow/fx-3": {
 		"file": "/specs/media/f1-flow/fx-3.mp4",
@@ -842,8 +842,8 @@
 		"from": 0.1,
 		"to": 0.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"a3-instrument-v2/fx-2": {
 		"file": "/specs/media/a3-instrument-v2/fx-2.mp4",
@@ -851,8 +851,8 @@
 		"from": 1.3,
 		"to": 1.3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ff3a482"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/seq-0": {
 		"file": "/specs/media/h1-haze/seq-0.mp4",
@@ -860,8 +860,8 @@
 		"from": 0,
 		"to": 0.76,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument-v2/fx-3": {
 		"file": "/specs/media/a3-instrument-v2/fx-3.mp4",
@@ -869,8 +869,8 @@
 		"from": 3,
 		"to": 3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ff3a482"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/seq-1": {
 		"file": "/specs/media/h1-haze/seq-1.mp4",
@@ -878,8 +878,8 @@
 		"from": 0.76,
 		"to": 1.1,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/seq-0": {
 		"file": "/specs/media/a3-instrument/seq-0.mp4",
@@ -887,17 +887,17 @@
 		"from": 0,
 		"to": 0.6,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/seq-2": {
 		"file": "/specs/media/h1-haze/seq-2.mp4",
 		"poster": "/specs/media/h1-haze/seq-2.jpg",
 		"from": 1.1,
 		"to": 1.66,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/seq-1": {
 		"file": "/specs/media/a3-instrument/seq-1.mp4",
@@ -905,17 +905,17 @@
 		"from": 0.25,
 		"to": 1.4,
 		"seconds": 4.4,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/seq-3": {
 		"file": "/specs/media/h1-haze/seq-3.mp4",
 		"poster": "/specs/media/h1-haze/seq-3.jpg",
 		"from": 2,
 		"to": 2.56,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/seq-2": {
 		"file": "/specs/media/a3-instrument/seq-2.mp4",
@@ -923,8 +923,8 @@
 		"from": 1.5,
 		"to": 2.6,
 		"seconds": 4.3,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/seq-4": {
 		"file": "/specs/media/h1-haze/seq-4.mp4",
@@ -932,17 +932,17 @@
 		"from": 2.9,
 		"to": 3.46,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/seq-3": {
 		"file": "/specs/media/a3-instrument/seq-3.mp4",
 		"poster": "/specs/media/a3-instrument/seq-3.jpg",
 		"from": 3.3,
 		"to": 4.8,
-		"seconds": 5.4,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"seconds": 5.3,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/seq-5": {
 		"file": "/specs/media/h1-haze/seq-5.mp4",
@@ -950,8 +950,8 @@
 		"from": 3.46,
 		"to": 4.1,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/seq-4": {
 		"file": "/specs/media/a3-instrument/seq-4.mp4",
@@ -959,17 +959,17 @@
 		"from": 5.1,
 		"to": 6.6,
 		"seconds": 5.4,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/seq-6": {
 		"file": "/specs/media/h1-haze/seq-6.mp4",
 		"poster": "/specs/media/h1-haze/seq-6.jpg",
 		"from": 4.1,
 		"to": 4.76,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/seq-5": {
 		"file": "/specs/media/a3-instrument/seq-5.mp4",
@@ -977,8 +977,8 @@
 		"from": 6.9,
 		"to": 8.3,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/fx-0": {
 		"file": "/specs/media/h1-haze/fx-0.mp4",
@@ -986,17 +986,17 @@
 		"from": 2.25,
 		"to": 2.25,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/seq-6": {
 		"file": "/specs/media/a3-instrument/seq-6.mp4",
 		"poster": "/specs/media/a3-instrument/seq-6.jpg",
 		"from": 8.4,
 		"to": 9.4,
-		"seconds": 4.1,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"seconds": 4,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/fx-1": {
 		"file": "/specs/media/h1-haze/fx-1.mp4",
@@ -1004,8 +1004,8 @@
 		"from": 2,
 		"to": 2.5,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/seq-7": {
 		"file": "/specs/media/a3-instrument/seq-7.mp4",
@@ -1013,8 +1013,8 @@
 		"from": 10.3,
 		"to": 12.4,
 		"seconds": 6.9,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/fx-2": {
 		"file": "/specs/media/h1-haze/fx-2.mp4",
@@ -1022,8 +1022,8 @@
 		"from": 2.25,
 		"to": 2.25,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/fx-0": {
 		"file": "/specs/media/a3-instrument/fx-0.mp4",
@@ -1031,17 +1031,17 @@
 		"from": 6.6,
 		"to": 6.6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/fx-3": {
 		"file": "/specs/media/h1-haze/fx-3.mp4",
 		"poster": "/specs/media/h1-haze/fx-3.jpg",
 		"from": 0.05,
 		"to": 0.4,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/fx-1": {
 		"file": "/specs/media/a3-instrument/fx-1.mp4",
@@ -1049,8 +1049,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/fx-4": {
 		"file": "/specs/media/h1-haze/fx-4.mp4",
@@ -1058,8 +1058,8 @@
 		"from": 4,
 		"to": 4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/fx-2": {
 		"file": "/specs/media/a3-instrument/fx-2.mp4",
@@ -1067,8 +1067,8 @@
 		"from": 2.6,
 		"to": 2.6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"h1-haze/fx-5": {
 		"file": "/specs/media/h1-haze/fx-5.mp4",
@@ -1076,8 +1076,8 @@
 		"from": 3.1,
 		"to": 3.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "fa74acc"
+		"captured": "2026-12-06",
+		"commit": "207b6b9"
 	},
 	"a3-instrument/fx-3": {
 		"file": "/specs/media/a3-instrument/fx-3.mp4",
@@ -1085,17 +1085,17 @@
 		"from": 4.8,
 		"to": 4.8,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"k5-data-v2/seq-0": {
 		"file": "/specs/media/k5-data-v2/seq-0.mp4",
 		"poster": "/specs/media/k5-data-v2/seq-0.jpg",
 		"from": 0,
 		"to": 0.36,
-		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"seconds": 5.1,
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a3-instrument/fx-4": {
 		"file": "/specs/media/a3-instrument/fx-4.mp4",
@@ -1103,8 +1103,8 @@
 		"from": 8.2,
 		"to": 8.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"k5-data-v2/seq-1": {
 		"file": "/specs/media/k5-data-v2/seq-1.mp4",
@@ -1112,8 +1112,8 @@
 		"from": 0.36,
 		"to": 1.8,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a3-instrument/fx-5": {
 		"file": "/specs/media/a3-instrument/fx-5.mp4",
@@ -1121,8 +1121,8 @@
 		"from": 1.3,
 		"to": 1.3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5d43d9e"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"k5-data-v2/seq-2": {
 		"file": "/specs/media/k5-data-v2/seq-2.mp4",
@@ -1130,17 +1130,17 @@
 		"from": 1.8,
 		"to": 2.52,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/seq-0": {
 		"file": "/specs/media/a4-lightlines/seq-0.mp4",
 		"poster": "/specs/media/a4-lightlines/seq-0.jpg",
 		"from": 0,
 		"to": 0.05,
-		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"seconds": 5,
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/seq-3": {
 		"file": "/specs/media/k5-data-v2/seq-3.mp4",
@@ -1148,17 +1148,17 @@
 		"from": 2.52,
 		"to": 3.24,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/seq-1": {
 		"file": "/specs/media/a4-lightlines/seq-1.mp4",
 		"poster": "/specs/media/a4-lightlines/seq-1.jpg",
 		"from": 0.05,
 		"to": 0.52,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/seq-4": {
 		"file": "/specs/media/k5-data-v2/seq-4.mp4",
@@ -1166,8 +1166,8 @@
 		"from": 3.24,
 		"to": 4.68,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/seq-2": {
 		"file": "/specs/media/a4-lightlines/seq-2.mp4",
@@ -1175,8 +1175,8 @@
 		"from": 0.5,
 		"to": 1.2,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"a4-lightlines/seq-3": {
 		"file": "/specs/media/a4-lightlines/seq-3.mp4",
@@ -1184,8 +1184,8 @@
 		"from": 1.2,
 		"to": 2.02,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/seq-5": {
 		"file": "/specs/media/k5-data-v2/seq-5.mp4",
@@ -1193,8 +1193,8 @@
 		"from": 4.68,
 		"to": 6.47,
 		"seconds": 6.1,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/seq-4": {
 		"file": "/specs/media/a4-lightlines/seq-4.mp4",
@@ -1202,8 +1202,8 @@
 		"from": 2,
 		"to": 2.84,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/seq-6": {
 		"file": "/specs/media/k5-data-v2/seq-6.mp4",
@@ -1211,8 +1211,8 @@
 		"from": 6.47,
 		"to": 8.67,
 		"seconds": 7.2,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/fx-0": {
 		"file": "/specs/media/a4-lightlines/fx-0.mp4",
@@ -1220,8 +1220,8 @@
 		"from": 1.08,
 		"to": 1.08,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/seq-7": {
 		"file": "/specs/media/k5-data-v2/seq-7.mp4",
@@ -1229,8 +1229,8 @@
 		"from": 8.67,
 		"to": 10.82,
 		"seconds": 7,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/fx-1": {
 		"file": "/specs/media/a4-lightlines/fx-1.mp4",
@@ -1238,8 +1238,8 @@
 		"from": 1.08,
 		"to": 1.08,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/fx-0": {
 		"file": "/specs/media/k5-data-v2/fx-0.mp4",
@@ -1247,8 +1247,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/fx-2": {
 		"file": "/specs/media/a4-lightlines/fx-2.mp4",
@@ -1256,8 +1256,8 @@
 		"from": 1.9,
 		"to": 1.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/fx-1": {
 		"file": "/specs/media/k5-data-v2/fx-1.mp4",
@@ -1265,8 +1265,8 @@
 		"from": 2.95,
 		"to": 2.95,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/fx-3": {
 		"file": "/specs/media/a4-lightlines/fx-3.mp4",
@@ -1274,8 +1274,8 @@
 		"from": 0.44,
 		"to": 0.44,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/fx-2": {
 		"file": "/specs/media/k5-data-v2/fx-2.mp4",
@@ -1283,8 +1283,8 @@
 		"from": 2.95,
 		"to": 2.95,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"a4-lightlines/fx-4": {
 		"file": "/specs/media/a4-lightlines/fx-4.mp4",
@@ -1292,8 +1292,8 @@
 		"from": 1.9,
 		"to": 1.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "d2f6f63"
+		"captured": "2026-12-06",
+		"commit": "34cf636"
 	},
 	"k5-data-v2/fx-3": {
 		"file": "/specs/media/k5-data-v2/fx-3.mp4",
@@ -1301,8 +1301,8 @@
 		"from": 4.3,
 		"to": 4.3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"b-cinematic/seq-0": {
 		"file": "/specs/media/b-cinematic/seq-0.mp4",
@@ -1310,8 +1310,8 @@
 		"from": 0,
 		"to": 0.1,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k5-data-v2/fx-4": {
 		"file": "/specs/media/k5-data-v2/fx-4.mp4",
@@ -1319,8 +1319,8 @@
 		"from": 10.82,
 		"to": 10.82,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "26fecb6"
+		"captured": "2026-12-06",
+		"commit": "4347383"
 	},
 	"b-cinematic/seq-1": {
 		"file": "/specs/media/b-cinematic/seq-1.mp4",
@@ -1328,17 +1328,17 @@
 		"from": 0.02,
 		"to": 0.06,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/seq-0": {
 		"file": "/specs/media/k6-model/seq-0.mp4",
 		"poster": "/specs/media/k6-model/seq-0.jpg",
 		"from": 0,
 		"to": 0.8,
-		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"seconds": 5,
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b-cinematic/seq-2": {
 		"file": "/specs/media/b-cinematic/seq-2.mp4",
@@ -1346,8 +1346,8 @@
 		"from": 0.02,
 		"to": 0.6,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/seq-1": {
 		"file": "/specs/media/k6-model/seq-1.mp4",
@@ -1355,8 +1355,8 @@
 		"from": 0.65,
 		"to": 2.5,
 		"seconds": 6.3,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b-cinematic/seq-3": {
 		"file": "/specs/media/b-cinematic/seq-3.mp4",
@@ -1364,8 +1364,8 @@
 		"from": 0.1,
 		"to": 0.7,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/seq-2": {
 		"file": "/specs/media/k6-model/seq-2.mp4",
@@ -1373,8 +1373,8 @@
 		"from": 2.45,
 		"to": 3.4,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b-cinematic/seq-4": {
 		"file": "/specs/media/b-cinematic/seq-4.mp4",
@@ -1382,8 +1382,8 @@
 		"from": 0.8,
 		"to": 1.1,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/seq-3": {
 		"file": "/specs/media/k6-model/seq-3.mp4",
@@ -1391,8 +1391,8 @@
 		"from": 3.4,
 		"to": 4.31,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b-cinematic/fx-0": {
 		"file": "/specs/media/b-cinematic/fx-0.mp4",
@@ -1400,8 +1400,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/fx-0": {
 		"file": "/specs/media/k6-model/fx-0.mp4",
@@ -1409,8 +1409,8 @@
 		"from": 0.5,
 		"to": 0.5,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b-cinematic/fx-1": {
 		"file": "/specs/media/b-cinematic/fx-1.mp4",
@@ -1418,8 +1418,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/fx-1": {
 		"file": "/specs/media/k6-model/fx-1.mp4",
@@ -1427,8 +1427,8 @@
 		"from": 0.5,
 		"to": 0.5,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b-cinematic/fx-2": {
 		"file": "/specs/media/b-cinematic/fx-2.mp4",
@@ -1436,8 +1436,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/fx-2": {
 		"file": "/specs/media/k6-model/fx-2.mp4",
@@ -1445,8 +1445,8 @@
 		"from": 1.25,
 		"to": 1.25,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b-cinematic/fx-3": {
 		"file": "/specs/media/b-cinematic/fx-3.mp4",
@@ -1454,8 +1454,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/fx-3": {
 		"file": "/specs/media/k6-model/fx-3.mp4",
@@ -1463,8 +1463,8 @@
 		"from": 2,
 		"to": 2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b-cinematic/fx-4": {
 		"file": "/specs/media/b-cinematic/fx-4.mp4",
@@ -1472,8 +1472,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"k6-model/fx-4": {
 		"file": "/specs/media/k6-model/fx-4.mp4",
@@ -1481,8 +1481,8 @@
 		"from": 4,
 		"to": 4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "1de1ca2"
+		"captured": "2026-12-06",
+		"commit": "e5dda4c"
 	},
 	"b3-cinematic-v2/seq-0": {
 		"file": "/specs/media/b3-cinematic-v2/seq-0.mp4",
@@ -1490,8 +1490,8 @@
 		"from": 0,
 		"to": 0.1,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/seq-0": {
 		"file": "/specs/media/l1-lens/seq-0.mp4",
@@ -1499,8 +1499,8 @@
 		"from": 0,
 		"to": 1.5,
 		"seconds": 6.6,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/seq-1": {
 		"file": "/specs/media/b3-cinematic-v2/seq-1.mp4",
@@ -1508,17 +1508,17 @@
 		"from": 0.02,
 		"to": 1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/seq-1": {
 		"file": "/specs/media/l1-lens/seq-1.mp4",
 		"poster": "/specs/media/l1-lens/seq-1.jpg",
 		"from": 1,
 		"to": 2.3,
-		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"seconds": 4.8,
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/seq-2": {
 		"file": "/specs/media/b3-cinematic-v2/seq-2.mp4",
@@ -1526,8 +1526,8 @@
 		"from": 0.72,
 		"to": 1.6,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/seq-2": {
 		"file": "/specs/media/l1-lens/seq-2.mp4",
@@ -1535,8 +1535,8 @@
 		"from": 2.1,
 		"to": 3.5,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/seq-3": {
 		"file": "/specs/media/b3-cinematic-v2/seq-3.mp4",
@@ -1544,8 +1544,8 @@
 		"from": 2,
 		"to": 3.1,
 		"seconds": 4.3,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/seq-3": {
 		"file": "/specs/media/l1-lens/seq-3.mp4",
@@ -1553,8 +1553,8 @@
 		"from": 3.9,
 		"to": 5,
 		"seconds": 4.3,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/seq-4": {
 		"file": "/specs/media/b3-cinematic-v2/seq-4.mp4",
@@ -1562,8 +1562,8 @@
 		"from": 3.2,
 		"to": 4.3,
 		"seconds": 4.3,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/seq-4": {
 		"file": "/specs/media/l1-lens/seq-4.mp4",
@@ -1571,8 +1571,8 @@
 		"from": 5.3,
 		"to": 6.7,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/fx-0": {
 		"file": "/specs/media/b3-cinematic-v2/fx-0.mp4",
@@ -1580,8 +1580,8 @@
 		"from": 1.45,
 		"to": 1.45,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"b3-cinematic-v2/fx-1": {
 		"file": "/specs/media/b3-cinematic-v2/fx-1.mp4",
@@ -1589,8 +1589,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/seq-5": {
 		"file": "/specs/media/l1-lens/seq-5.mp4",
@@ -1598,8 +1598,8 @@
 		"from": 7.1,
 		"to": 8.3,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/fx-2": {
 		"file": "/specs/media/b3-cinematic-v2/fx-2.mp4",
@@ -1607,8 +1607,8 @@
 		"from": 1.45,
 		"to": 1.45,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/seq-6": {
 		"file": "/specs/media/l1-lens/seq-6.mp4",
@@ -1616,8 +1616,8 @@
 		"from": 8.7,
 		"to": 9.9,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/fx-3": {
 		"file": "/specs/media/b3-cinematic-v2/fx-3.mp4",
@@ -1625,8 +1625,8 @@
 		"from": 3.1,
 		"to": 3.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/seq-7": {
 		"file": "/specs/media/l1-lens/seq-7.mp4",
@@ -1634,8 +1634,8 @@
 		"from": 10.3,
 		"to": 12.13,
 		"seconds": 6.2,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/fx-4": {
 		"file": "/specs/media/b3-cinematic-v2/fx-4.mp4",
@@ -1643,8 +1643,8 @@
 		"from": 1.45,
 		"to": 1.45,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/fx-0": {
 		"file": "/specs/media/l1-lens/fx-0.mp4",
@@ -1652,8 +1652,8 @@
 		"from": 0.4,
 		"to": 0.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"b3-cinematic-v2/fx-5": {
 		"file": "/specs/media/b3-cinematic-v2/fx-5.mp4",
@@ -1661,8 +1661,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"l1-lens/fx-1": {
 		"file": "/specs/media/l1-lens/fx-1.mp4",
@@ -1670,8 +1670,8 @@
 		"from": 0.4,
 		"to": 0.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"l1-lens/fx-2": {
 		"file": "/specs/media/l1-lens/fx-2.mp4",
@@ -1679,8 +1679,8 @@
 		"from": 3,
 		"to": 3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"l1-lens/fx-3": {
 		"file": "/specs/media/l1-lens/fx-3.mp4",
@@ -1688,8 +1688,8 @@
 		"from": 3,
 		"to": 3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"l1-lens/fx-4": {
 		"file": "/specs/media/l1-lens/fx-4.mp4",
@@ -1697,8 +1697,8 @@
 		"from": 4.75,
 		"to": 4.75,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"l1-lens/fx-5": {
 		"file": "/specs/media/l1-lens/fx-5.mp4",
@@ -1706,8 +1706,8 @@
 		"from": 6.5,
 		"to": 6.5,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"l1-lens/fx-6": {
 		"file": "/specs/media/l1-lens/fx-6.mp4",
@@ -1715,8 +1715,8 @@
 		"from": 7.9,
 		"to": 7.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"l1-lens/fx-7": {
 		"file": "/specs/media/l1-lens/fx-7.mp4",
@@ -1724,8 +1724,8 @@
 		"from": 7.55,
 		"to": 8.1,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"l1-lens/fx-8": {
 		"file": "/specs/media/l1-lens/fx-8.mp4",
@@ -1733,8 +1733,8 @@
 		"from": 3,
 		"to": 3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "19061be"
+		"captured": "2026-12-06",
+		"commit": "7c31112"
 	},
 	"m1-material-v2/seq-0": {
 		"file": "/specs/media/m1-material-v2/seq-0.mp4",
@@ -1742,8 +1742,8 @@
 		"from": 0,
 		"to": 0.3,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material-v2/seq-1": {
 		"file": "/specs/media/m1-material-v2/seq-1.mp4",
@@ -1751,8 +1751,8 @@
 		"from": 0.2,
 		"to": 0.75,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material-v2/seq-2": {
 		"file": "/specs/media/m1-material-v2/seq-2.mp4",
@@ -1760,26 +1760,26 @@
 		"from": 0.7,
 		"to": 1.1,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material-v2/seq-3": {
 		"file": "/specs/media/m1-material-v2/seq-3.mp4",
 		"poster": "/specs/media/m1-material-v2/seq-3.jpg",
 		"from": 1.1,
 		"to": 1.95,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material-v2/seq-4": {
 		"file": "/specs/media/m1-material-v2/seq-4.mp4",
 		"poster": "/specs/media/m1-material-v2/seq-4.jpg",
 		"from": 1.95,
 		"to": 2.75,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material-v2/seq-5": {
 		"file": "/specs/media/m1-material-v2/seq-5.mp4",
@@ -1787,17 +1787,17 @@
 		"from": 2.75,
 		"to": 3.81,
 		"seconds": 4.2,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material-v2/fx-0": {
 		"file": "/specs/media/m1-material-v2/fx-0.mp4",
 		"poster": "/specs/media/m1-material-v2/fx-0.jpg",
 		"from": 0.2,
 		"to": 0.7,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material-v2/fx-1": {
 		"file": "/specs/media/m1-material-v2/fx-1.mp4",
@@ -1805,8 +1805,8 @@
 		"from": 0.9,
 		"to": 0.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/seq-0": {
 		"file": "/specs/media/b3-cinematic/seq-0.mp4",
@@ -1814,8 +1814,8 @@
 		"from": 0,
 		"to": 0.1,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"m1-material-v2/fx-2": {
 		"file": "/specs/media/m1-material-v2/fx-2.mp4",
@@ -1823,8 +1823,8 @@
 		"from": 2.54,
 		"to": 2.54,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material/seq-0": {
 		"file": "/specs/media/m1-material/seq-0.mp4",
@@ -1832,8 +1832,8 @@
 		"from": 0,
 		"to": 0.3,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/seq-1": {
 		"file": "/specs/media/b3-cinematic/seq-1.mp4",
@@ -1841,8 +1841,8 @@
 		"from": 0.02,
 		"to": 0.6,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"m1-material/seq-1": {
 		"file": "/specs/media/m1-material/seq-1.mp4",
@@ -1850,17 +1850,17 @@
 		"from": 0.2,
 		"to": 0.75,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/seq-2": {
 		"file": "/specs/media/b3-cinematic/seq-2.mp4",
 		"poster": "/specs/media/b3-cinematic/seq-2.jpg",
 		"from": 0.05,
 		"to": 1.05,
-		"seconds": 4.1,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"seconds": 4,
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"m1-material/seq-2": {
 		"file": "/specs/media/m1-material/seq-2.mp4",
@@ -1868,8 +1868,8 @@
 		"from": 0.7,
 		"to": 1.1,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/seq-3": {
 		"file": "/specs/media/b3-cinematic/seq-3.mp4",
@@ -1877,8 +1877,8 @@
 		"from": 1,
 		"to": 2.6,
 		"seconds": 5.6,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"m1-material/seq-3": {
 		"file": "/specs/media/m1-material/seq-3.mp4",
@@ -1886,8 +1886,8 @@
 		"from": 1.1,
 		"to": 1.95,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/seq-4": {
 		"file": "/specs/media/b3-cinematic/seq-4.mp4",
@@ -1895,17 +1895,17 @@
 		"from": 3,
 		"to": 4.3,
 		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"m1-material/seq-4": {
 		"file": "/specs/media/m1-material/seq-4.mp4",
 		"poster": "/specs/media/m1-material/seq-4.jpg",
 		"from": 1.95,
 		"to": 2.75,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/seq-5": {
 		"file": "/specs/media/b3-cinematic/seq-5.mp4",
@@ -1913,8 +1913,8 @@
 		"from": 5,
 		"to": 6.1,
 		"seconds": 4.3,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"m1-material/seq-5": {
 		"file": "/specs/media/m1-material/seq-5.mp4",
@@ -1922,8 +1922,8 @@
 		"from": 2.75,
 		"to": 3.81,
 		"seconds": 4.2,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/seq-6": {
 		"file": "/specs/media/b3-cinematic/seq-6.mp4",
@@ -1931,8 +1931,8 @@
 		"from": 6.8,
 		"to": 7.9,
 		"seconds": 4.3,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"m1-material/fx-0": {
 		"file": "/specs/media/m1-material/fx-0.mp4",
@@ -1940,8 +1940,8 @@
 		"from": 0.2,
 		"to": 0.7,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"m1-material/fx-1": {
 		"file": "/specs/media/m1-material/fx-1.mp4",
@@ -1949,8 +1949,8 @@
 		"from": 0.9,
 		"to": 0.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/seq-7": {
 		"file": "/specs/media/b3-cinematic/seq-7.mp4",
@@ -1958,8 +1958,8 @@
 		"from": 8.4,
 		"to": 11.19,
 		"seconds": 8.7,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"m1-material/fx-2": {
 		"file": "/specs/media/m1-material/fx-2.mp4",
@@ -1967,8 +1967,8 @@
 		"from": 2.54,
 		"to": 2.54,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"b3-cinematic/fx-0": {
 		"file": "/specs/media/b3-cinematic/fx-0.mp4",
@@ -1976,8 +1976,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"o1-objects-v2/seq-0": {
 		"file": "/specs/media/o1-objects-v2/seq-0.mp4",
@@ -1985,8 +1985,8 @@
 		"from": 0,
 		"to": 0.5,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"b3-cinematic/fx-1": {
 		"file": "/specs/media/b3-cinematic/fx-1.mp4",
@@ -1994,8 +1994,8 @@
 		"from": 4.2,
 		"to": 4.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"o1-objects-v2/seq-1": {
 		"file": "/specs/media/o1-objects-v2/seq-1.mp4",
@@ -2003,8 +2003,8 @@
 		"from": 0.37,
 		"to": 2.1,
 		"seconds": 5.9,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"b3-cinematic/fx-2": {
 		"file": "/specs/media/b3-cinematic/fx-2.mp4",
@@ -2012,8 +2012,8 @@
 		"from": 7.8,
 		"to": 7.8,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"o1-objects-v2/seq-2": {
 		"file": "/specs/media/o1-objects-v2/seq-2.mp4",
@@ -2021,8 +2021,8 @@
 		"from": 2.1,
 		"to": 2.8,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"b3-cinematic/fx-3": {
 		"file": "/specs/media/b3-cinematic/fx-3.mp4",
@@ -2030,8 +2030,8 @@
 		"from": 6,
 		"to": 6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"o1-objects-v2/seq-3": {
 		"file": "/specs/media/o1-objects-v2/seq-3.mp4",
@@ -2039,8 +2039,8 @@
 		"from": 2.8,
 		"to": 4,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"b3-cinematic/fx-4": {
 		"file": "/specs/media/b3-cinematic/fx-4.mp4",
@@ -2048,17 +2048,17 @@
 		"from": 2.4,
 		"to": 2.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"o1-objects-v2/seq-4": {
 		"file": "/specs/media/o1-objects-v2/seq-4.mp4",
 		"poster": "/specs/media/o1-objects-v2/seq-4.jpg",
 		"from": 4,
 		"to": 5,
-		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"seconds": 4.1,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"b3-cinematic/fx-5": {
 		"file": "/specs/media/b3-cinematic/fx-5.mp4",
@@ -2066,8 +2066,8 @@
 		"from": 2.4,
 		"to": 2.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"o1-objects-v2/fx-0": {
 		"file": "/specs/media/o1-objects-v2/fx-0.mp4",
@@ -2075,8 +2075,8 @@
 		"from": 0.3,
 		"to": 0.3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"b3-cinematic/fx-6": {
 		"file": "/specs/media/b3-cinematic/fx-6.mp4",
@@ -2084,8 +2084,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "46f9885"
+		"captured": "2026-12-06",
+		"commit": "a7c63f9"
 	},
 	"o1-objects-v2/fx-1": {
 		"file": "/specs/media/o1-objects-v2/fx-1.mp4",
@@ -2093,8 +2093,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/seq-0": {
 		"file": "/specs/media/c-editorial/seq-0.mp4",
@@ -2102,8 +2102,8 @@
 		"from": 0,
 		"to": 0.1,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects-v2/fx-2": {
 		"file": "/specs/media/o1-objects-v2/fx-2.mp4",
@@ -2111,8 +2111,8 @@
 		"from": 1,
 		"to": 1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/seq-1": {
 		"file": "/specs/media/c-editorial/seq-1.mp4",
@@ -2120,8 +2120,8 @@
 		"from": 0.02,
 		"to": 0.06,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects-v2/fx-3": {
 		"file": "/specs/media/o1-objects-v2/fx-3.mp4",
@@ -2129,8 +2129,8 @@
 		"from": 1,
 		"to": 1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/seq-2": {
 		"file": "/specs/media/c-editorial/seq-2.mp4",
@@ -2138,8 +2138,8 @@
 		"from": 0.02,
 		"to": 0.5,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects-v2/fx-4": {
 		"file": "/specs/media/o1-objects-v2/fx-4.mp4",
@@ -2147,8 +2147,8 @@
 		"from": 2.79,
 		"to": 2.79,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/seq-3": {
 		"file": "/specs/media/c-editorial/seq-3.mp4",
@@ -2156,17 +2156,17 @@
 		"from": 0.6,
 		"to": 2.1,
 		"seconds": 5.3,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects-v2/fx-5": {
 		"file": "/specs/media/o1-objects-v2/fx-5.mp4",
 		"poster": "/specs/media/o1-objects-v2/fx-5.jpg",
 		"from": 3.1,
 		"to": 3.72,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/fx-0": {
 		"file": "/specs/media/c-editorial/fx-0.mp4",
@@ -2174,8 +2174,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects-v2/fx-6": {
 		"file": "/specs/media/o1-objects-v2/fx-6.mp4",
@@ -2183,8 +2183,8 @@
 		"from": 3.3,
 		"to": 3.3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ed0b641"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/fx-1": {
 		"file": "/specs/media/c-editorial/fx-1.mp4",
@@ -2192,8 +2192,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/seq-0": {
 		"file": "/specs/media/o1-objects/seq-0.mp4",
@@ -2201,8 +2201,8 @@
 		"from": 0,
 		"to": 0.5,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/fx-2": {
 		"file": "/specs/media/c-editorial/fx-2.mp4",
@@ -2210,8 +2210,8 @@
 		"from": 1.2,
 		"to": 1.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/fx-3": {
 		"file": "/specs/media/c-editorial/fx-3.mp4",
@@ -2219,26 +2219,26 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/seq-1": {
 		"file": "/specs/media/o1-objects/seq-1.mp4",
 		"poster": "/specs/media/o1-objects/seq-1.jpg",
 		"from": 0.37,
 		"to": 2.1,
-		"seconds": 6,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"seconds": 5.9,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/seq-2": {
 		"file": "/specs/media/o1-objects/seq-2.mp4",
 		"poster": "/specs/media/o1-objects/seq-2.jpg",
 		"from": 2.1,
 		"to": 2.74,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c-editorial/fx-4": {
 		"file": "/specs/media/c-editorial/fx-4.mp4",
@@ -2246,8 +2246,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "5ec548a"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c2-editorial/seq-0": {
 		"file": "/specs/media/c2-editorial/seq-0.mp4",
@@ -2255,8 +2255,8 @@
 		"from": 0,
 		"to": 0.1,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/seq-3": {
 		"file": "/specs/media/o1-objects/seq-3.mp4",
@@ -2264,8 +2264,8 @@
 		"from": 2.74,
 		"to": 4.05,
 		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c2-editorial/seq-1": {
 		"file": "/specs/media/c2-editorial/seq-1.mp4",
@@ -2273,8 +2273,8 @@
 		"from": 0.02,
 		"to": 0.08,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/seq-4": {
 		"file": "/specs/media/o1-objects/seq-4.mp4",
@@ -2282,8 +2282,8 @@
 		"from": 4.05,
 		"to": 5.27,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c2-editorial/seq-2": {
 		"file": "/specs/media/c2-editorial/seq-2.mp4",
@@ -2291,8 +2291,8 @@
 		"from": 0.02,
 		"to": 0.08,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/fx-0": {
 		"file": "/specs/media/o1-objects/fx-0.mp4",
@@ -2300,8 +2300,8 @@
 		"from": 0.3,
 		"to": 0.3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c2-editorial/seq-3": {
 		"file": "/specs/media/c2-editorial/seq-3.mp4",
@@ -2309,8 +2309,8 @@
 		"from": 0.02,
 		"to": 0.5,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/fx-1": {
 		"file": "/specs/media/o1-objects/fx-1.mp4",
@@ -2318,8 +2318,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/fx-2": {
 		"file": "/specs/media/o1-objects/fx-2.mp4",
@@ -2327,8 +2327,8 @@
 		"from": 1,
 		"to": 1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c2-editorial/seq-4": {
 		"file": "/specs/media/c2-editorial/seq-4.mp4",
@@ -2336,8 +2336,8 @@
 		"from": 0.6,
 		"to": 2.2,
 		"seconds": 5.6,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/fx-3": {
 		"file": "/specs/media/o1-objects/fx-3.mp4",
@@ -2345,8 +2345,8 @@
 		"from": 1,
 		"to": 1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c2-editorial/fx-0": {
 		"file": "/specs/media/c2-editorial/fx-0.mp4",
@@ -2354,8 +2354,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/fx-4": {
 		"file": "/specs/media/o1-objects/fx-4.mp4",
@@ -2363,8 +2363,8 @@
 		"from": 2.9,
 		"to": 2.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c2-editorial/fx-1": {
 		"file": "/specs/media/c2-editorial/fx-1.mp4",
@@ -2372,17 +2372,17 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"o1-objects/fx-5": {
 		"file": "/specs/media/o1-objects/fx-5.mp4",
 		"poster": "/specs/media/o1-objects/fx-5.jpg",
 		"from": 3.06,
 		"to": 3.66,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "f643225"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"c2-editorial/fx-2": {
 		"file": "/specs/media/c2-editorial/fx-2.mp4",
@@ -2390,17 +2390,17 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"p1-print/seq-0": {
 		"file": "/specs/media/p1-print/seq-0.mp4",
 		"poster": "/specs/media/p1-print/seq-0.jpg",
 		"from": 0,
 		"to": 0.44,
-		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 5,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"c2-editorial/fx-3": {
 		"file": "/specs/media/c2-editorial/fx-3.mp4",
@@ -2408,17 +2408,17 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"p1-print/seq-1": {
 		"file": "/specs/media/p1-print/seq-1.mp4",
 		"poster": "/specs/media/p1-print/seq-1.jpg",
 		"from": 0.28,
 		"to": 1.18,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"c2-editorial/fx-4": {
 		"file": "/specs/media/c2-editorial/fx-4.mp4",
@@ -2426,17 +2426,17 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "f4899f8"
+		"captured": "2026-12-06",
+		"commit": "16bc067"
 	},
 	"p1-print/seq-2": {
 		"file": "/specs/media/p1-print/seq-2.mp4",
 		"poster": "/specs/media/p1-print/seq-2.jpg",
 		"from": 0.98,
 		"to": 1.46,
-		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/seq-0": {
 		"file": "/specs/media/d2-nature/seq-0.mp4",
@@ -2444,8 +2444,8 @@
 		"from": 0,
 		"to": 0.12,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/seq-3": {
 		"file": "/specs/media/p1-print/seq-3.mp4",
@@ -2453,26 +2453,26 @@
 		"from": 1.4,
 		"to": 2.34,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/seq-1": {
 		"file": "/specs/media/d2-nature/seq-1.mp4",
 		"poster": "/specs/media/d2-nature/seq-1.jpg",
 		"from": 0.02,
 		"to": 0.4,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/seq-4": {
 		"file": "/specs/media/p1-print/seq-4.mp4",
 		"poster": "/specs/media/p1-print/seq-4.jpg",
 		"from": 2.16,
 		"to": 2.5,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/seq-2": {
 		"file": "/specs/media/d2-nature/seq-2.mp4",
@@ -2480,26 +2480,26 @@
 		"from": 0.15,
 		"to": 0.8,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/seq-5": {
 		"file": "/specs/media/p1-print/seq-5.mp4",
 		"poster": "/specs/media/p1-print/seq-5.jpg",
 		"from": 2.5,
 		"to": 3.69,
-		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 4.5,
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/seq-3": {
 		"file": "/specs/media/d2-nature/seq-3.mp4",
 		"poster": "/specs/media/d2-nature/seq-3.jpg",
 		"from": 0.8,
 		"to": 1.5,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/fx-0": {
 		"file": "/specs/media/p1-print/fx-0.mp4",
@@ -2507,8 +2507,8 @@
 		"from": 0.96,
 		"to": 0.96,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/fx-0": {
 		"file": "/specs/media/d2-nature/fx-0.mp4",
@@ -2516,8 +2516,8 @@
 		"from": 0.1,
 		"to": 0.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/fx-1": {
 		"file": "/specs/media/p1-print/fx-1.mp4",
@@ -2525,8 +2525,8 @@
 		"from": 1.36,
 		"to": 1.36,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/fx-1": {
 		"file": "/specs/media/d2-nature/fx-1.mp4",
@@ -2534,8 +2534,8 @@
 		"from": 0.4,
 		"to": 0.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/fx-2": {
 		"file": "/specs/media/p1-print/fx-2.mp4",
@@ -2543,8 +2543,8 @@
 		"from": 1.36,
 		"to": 1.36,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/fx-2": {
 		"file": "/specs/media/d2-nature/fx-2.mp4",
@@ -2552,8 +2552,8 @@
 		"from": 0.85,
 		"to": 0.85,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/fx-3": {
 		"file": "/specs/media/p1-print/fx-3.mp4",
@@ -2561,8 +2561,8 @@
 		"from": 1.36,
 		"to": 1.36,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/fx-3": {
 		"file": "/specs/media/d2-nature/fx-3.mp4",
@@ -2570,8 +2570,8 @@
 		"from": 0.1,
 		"to": 0.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/fx-4": {
 		"file": "/specs/media/p1-print/fx-4.mp4",
@@ -2579,8 +2579,8 @@
 		"from": 1.36,
 		"to": 1.36,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"d2-nature/fx-4": {
 		"file": "/specs/media/d2-nature/fx-4.mp4",
@@ -2588,8 +2588,8 @@
 		"from": 0.1,
 		"to": 0.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"p1-print/fx-5": {
 		"file": "/specs/media/p1-print/fx-5.mp4",
@@ -2597,8 +2597,8 @@
 		"from": 1.28,
 		"to": 1.28,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "f29268c"
 	},
 	"s1-reality-v2/seq-0": {
 		"file": "/specs/media/s1-reality-v2/seq-0.mp4",
@@ -2606,8 +2606,8 @@
 		"from": 0,
 		"to": 0.9,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d2-nature/fx-5": {
 		"file": "/specs/media/d2-nature/fx-5.mp4",
@@ -2615,17 +2615,17 @@
 		"from": 0.4,
 		"to": 0.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0c8526f"
+		"captured": "2026-12-06",
+		"commit": "ba8a9d0"
 	},
 	"d3-nature/seq-0": {
 		"file": "/specs/media/d3-nature/seq-0.mp4",
 		"poster": "/specs/media/d3-nature/seq-0.jpg",
 		"from": 0,
 		"to": 0.3,
-		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"seconds": 5.1,
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/seq-1": {
 		"file": "/specs/media/s1-reality-v2/seq-1.mp4",
@@ -2633,17 +2633,17 @@
 		"from": 1,
 		"to": 2.4,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/seq-1": {
 		"file": "/specs/media/d3-nature/seq-1.mp4",
 		"poster": "/specs/media/d3-nature/seq-1.jpg",
 		"from": 0.3,
 		"to": 0.8,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/seq-2": {
 		"file": "/specs/media/s1-reality-v2/seq-2.mp4",
@@ -2651,17 +2651,17 @@
 		"from": 2.9,
 		"to": 3.9,
 		"seconds": 4.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/seq-2": {
 		"file": "/specs/media/d3-nature/seq-2.mp4",
 		"poster": "/specs/media/d3-nature/seq-2.jpg",
 		"from": 0.8,
 		"to": 1.3,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/seq-3": {
 		"file": "/specs/media/s1-reality-v2/seq-3.mp4",
@@ -2669,8 +2669,8 @@
 		"from": 3.8,
 		"to": 5.5,
 		"seconds": 5.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/seq-3": {
 		"file": "/specs/media/d3-nature/seq-3.mp4",
@@ -2678,8 +2678,8 @@
 		"from": 1.3,
 		"to": 2.25,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/seq-4": {
 		"file": "/specs/media/s1-reality-v2/seq-4.mp4",
@@ -2687,17 +2687,17 @@
 		"from": 5.1,
 		"to": 6.3,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/seq-4": {
 		"file": "/specs/media/d3-nature/seq-4.mp4",
 		"poster": "/specs/media/d3-nature/seq-4.jpg",
 		"from": 2.25,
 		"to": 3.2,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"seconds": 4,
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/seq-5": {
 		"file": "/specs/media/s1-reality-v2/seq-5.mp4",
@@ -2705,8 +2705,8 @@
 		"from": 13.5,
 		"to": 14.8,
 		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/seq-5": {
 		"file": "/specs/media/d3-nature/seq-5.mp4",
@@ -2714,8 +2714,8 @@
 		"from": 3.2,
 		"to": 4.34,
 		"seconds": 4.4,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/seq-6": {
 		"file": "/specs/media/s1-reality-v2/seq-6.mp4",
@@ -2723,17 +2723,17 @@
 		"from": 15.2,
 		"to": 16.5,
 		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/fx-0": {
 		"file": "/specs/media/d3-nature/fx-0.mp4",
 		"poster": "/specs/media/d3-nature/fx-0.jpg",
 		"from": 0.05,
 		"to": 0.3,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/seq-7": {
 		"file": "/specs/media/s1-reality-v2/seq-7.mp4",
@@ -2741,8 +2741,8 @@
 		"from": 17.9,
 		"to": 18.41,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/fx-1": {
 		"file": "/specs/media/d3-nature/fx-1.mp4",
@@ -2750,8 +2750,8 @@
 		"from": 1.5,
 		"to": 1.5,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/fx-0": {
 		"file": "/specs/media/s1-reality-v2/fx-0.mp4",
@@ -2759,8 +2759,8 @@
 		"from": 0.95,
 		"to": 0.95,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/fx-2": {
 		"file": "/specs/media/d3-nature/fx-2.mp4",
@@ -2768,17 +2768,17 @@
 		"from": 2,
 		"to": 2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/fx-1": {
 		"file": "/specs/media/s1-reality-v2/fx-1.mp4",
 		"poster": "/specs/media/s1-reality-v2/fx-1.jpg",
 		"from": 4.9,
 		"to": 5.5,
-		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"seconds": 3.8,
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/fx-3": {
 		"file": "/specs/media/d3-nature/fx-3.mp4",
@@ -2786,8 +2786,8 @@
 		"from": 3,
 		"to": 3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/fx-2": {
 		"file": "/specs/media/s1-reality-v2/fx-2.mp4",
@@ -2795,8 +2795,8 @@
 		"from": 2.35,
 		"to": 2.35,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/fx-4": {
 		"file": "/specs/media/d3-nature/fx-4.mp4",
@@ -2804,8 +2804,8 @@
 		"from": 0.1,
 		"to": 0.1,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/fx-3": {
 		"file": "/specs/media/s1-reality-v2/fx-3.mp4",
@@ -2813,8 +2813,8 @@
 		"from": 14.6,
 		"to": 14.6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"d3-nature/fx-5": {
 		"file": "/specs/media/d3-nature/fx-5.mp4",
@@ -2822,8 +2822,8 @@
 		"from": 0.3,
 		"to": 0.3,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "0cbfd03"
+		"captured": "2026-12-06",
+		"commit": "fb3037f"
 	},
 	"s1-reality-v2/fx-4": {
 		"file": "/specs/media/s1-reality-v2/fx-4.mp4",
@@ -2831,8 +2831,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality-v2/fx-5": {
 		"file": "/specs/media/s1-reality-v2/fx-5.mp4",
@@ -2840,8 +2840,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality-v3/seq-0": {
 		"file": "/specs/media/s1-reality-v3/seq-0.mp4",
@@ -2849,8 +2849,8 @@
 		"from": 0,
 		"to": 0.3,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/seq-1": {
 		"file": "/specs/media/s1-reality-v3/seq-1.mp4",
@@ -2858,8 +2858,8 @@
 		"from": 0.4,
 		"to": 1.8,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/seq-2": {
 		"file": "/specs/media/s1-reality-v3/seq-2.mp4",
@@ -2867,8 +2867,8 @@
 		"from": 2.3,
 		"to": 3.3,
 		"seconds": 4.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/seq-3": {
 		"file": "/specs/media/s1-reality-v3/seq-3.mp4",
@@ -2876,8 +2876,8 @@
 		"from": 3.2,
 		"to": 4.9,
 		"seconds": 5.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/seq-4": {
 		"file": "/specs/media/s1-reality-v3/seq-4.mp4",
@@ -2885,8 +2885,8 @@
 		"from": 4.5,
 		"to": 5.7,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/seq-5": {
 		"file": "/specs/media/s1-reality-v3/seq-5.mp4",
@@ -2894,8 +2894,8 @@
 		"from": 12.9,
 		"to": 14.2,
 		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/seq-6": {
 		"file": "/specs/media/s1-reality-v3/seq-6.mp4",
@@ -2903,8 +2903,8 @@
 		"from": 14.6,
 		"to": 15.9,
 		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/seq-7": {
 		"file": "/specs/media/s1-reality-v3/seq-7.mp4",
@@ -2912,8 +2912,8 @@
 		"from": 17.3,
 		"to": 17.81,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/fx-0": {
 		"file": "/specs/media/s1-reality-v3/fx-0.mp4",
@@ -2921,8 +2921,8 @@
 		"from": 0.35,
 		"to": 0.35,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/fx-1": {
 		"file": "/specs/media/s1-reality-v3/fx-1.mp4",
@@ -2930,8 +2930,8 @@
 		"from": 4.3,
 		"to": 4.9,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/fx-2": {
 		"file": "/specs/media/s1-reality-v3/fx-2.mp4",
@@ -2939,8 +2939,8 @@
 		"from": 1.75,
 		"to": 1.75,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/fx-3": {
 		"file": "/specs/media/s1-reality-v3/fx-3.mp4",
@@ -2948,8 +2948,8 @@
 		"from": 14,
 		"to": 14,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/fx-4": {
 		"file": "/specs/media/s1-reality-v3/fx-4.mp4",
@@ -2957,8 +2957,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v3/fx-5": {
 		"file": "/specs/media/s1-reality-v3/fx-5.mp4",
@@ -2966,8 +2966,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/seq-0": {
 		"file": "/specs/media/s1-reality-v4/seq-0.mp4",
@@ -2975,17 +2975,17 @@
 		"from": 0,
 		"to": 0.3,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/seq-1": {
 		"file": "/specs/media/s1-reality-v4/seq-1.mp4",
 		"poster": "/specs/media/s1-reality-v4/seq-1.jpg",
 		"from": 0.2,
 		"to": 1.5,
-		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"seconds": 4.9,
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/seq-2": {
 		"file": "/specs/media/s1-reality-v4/seq-2.mp4",
@@ -2993,8 +2993,8 @@
 		"from": 2,
 		"to": 3,
 		"seconds": 4.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/seq-3": {
 		"file": "/specs/media/s1-reality-v4/seq-3.mp4",
@@ -3002,8 +3002,8 @@
 		"from": 2.9,
 		"to": 4.6,
 		"seconds": 5.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/seq-4": {
 		"file": "/specs/media/s1-reality-v4/seq-4.mp4",
@@ -3011,26 +3011,26 @@
 		"from": 4.2,
 		"to": 5.4,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/seq-5": {
 		"file": "/specs/media/s1-reality-v4/seq-5.mp4",
 		"poster": "/specs/media/s1-reality-v4/seq-5.jpg",
 		"from": 12.6,
 		"to": 13.9,
-		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"seconds": 4.8,
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/seq-6": {
 		"file": "/specs/media/s1-reality-v4/seq-6.mp4",
 		"poster": "/specs/media/s1-reality-v4/seq-6.jpg",
 		"from": 14.3,
 		"to": 15.6,
-		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"seconds": 4.9,
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/seq-7": {
 		"file": "/specs/media/s1-reality-v4/seq-7.mp4",
@@ -3038,8 +3038,8 @@
 		"from": 17,
 		"to": 17.51,
 		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/fx-0": {
 		"file": "/specs/media/s1-reality-v4/fx-0.mp4",
@@ -3047,8 +3047,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/fx-1": {
 		"file": "/specs/media/s1-reality-v4/fx-1.mp4",
@@ -3056,8 +3056,8 @@
 		"from": 4,
 		"to": 4.6,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/fx-2": {
 		"file": "/specs/media/s1-reality-v4/fx-2.mp4",
@@ -3065,8 +3065,8 @@
 		"from": 1.45,
 		"to": 1.45,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/fx-3": {
 		"file": "/specs/media/s1-reality-v4/fx-3.mp4",
@@ -3074,8 +3074,8 @@
 		"from": 13.7,
 		"to": 13.7,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/fx-4": {
 		"file": "/specs/media/s1-reality-v4/fx-4.mp4",
@@ -3083,8 +3083,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality-v4/fx-5": {
 		"file": "/specs/media/s1-reality-v4/fx-5.mp4",
@@ -3092,8 +3092,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "d33f3eb"
 	},
 	"s1-reality/seq-0": {
 		"file": "/specs/media/s1-reality/seq-0.mp4",
@@ -3101,8 +3101,8 @@
 		"from": 0,
 		"to": 0.3,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/seq-1": {
 		"file": "/specs/media/s1-reality/seq-1.mp4",
@@ -3110,8 +3110,8 @@
 		"from": 0.2,
 		"to": 1.5,
 		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/seq-2": {
 		"file": "/specs/media/s1-reality/seq-2.mp4",
@@ -3119,8 +3119,8 @@
 		"from": 2,
 		"to": 3,
 		"seconds": 4.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/seq-3": {
 		"file": "/specs/media/s1-reality/seq-3.mp4",
@@ -3128,8 +3128,8 @@
 		"from": 2.9,
 		"to": 4.6,
 		"seconds": 5.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/seq-4": {
 		"file": "/specs/media/s1-reality/seq-4.mp4",
@@ -3137,8 +3137,8 @@
 		"from": 4.2,
 		"to": 5.4,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/seq-5": {
 		"file": "/specs/media/s1-reality/seq-5.mp4",
@@ -3146,17 +3146,17 @@
 		"from": 12.6,
 		"to": 13.9,
 		"seconds": 4.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/seq-6": {
 		"file": "/specs/media/s1-reality/seq-6.mp4",
 		"poster": "/specs/media/s1-reality/seq-6.jpg",
 		"from": 14.3,
 		"to": 15.6,
-		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"seconds": 4.8,
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/seq-7": {
 		"file": "/specs/media/s1-reality/seq-7.mp4",
@@ -3164,8 +3164,8 @@
 		"from": 17,
 		"to": 17.51,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/fx-0": {
 		"file": "/specs/media/s1-reality/fx-0.mp4",
@@ -3173,17 +3173,17 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/fx-1": {
 		"file": "/specs/media/s1-reality/fx-1.mp4",
 		"poster": "/specs/media/s1-reality/fx-1.jpg",
 		"from": 4,
 		"to": 4.6,
-		"seconds": 3.8,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"seconds": 3.9,
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/fx-2": {
 		"file": "/specs/media/s1-reality/fx-2.mp4",
@@ -3191,8 +3191,8 @@
 		"from": 1.45,
 		"to": 1.45,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/fx-3": {
 		"file": "/specs/media/s1-reality/fx-3.mp4",
@@ -3200,8 +3200,8 @@
 		"from": 13.7,
 		"to": 13.7,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/fx-4": {
 		"file": "/specs/media/s1-reality/fx-4.mp4",
@@ -3209,8 +3209,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s1-reality/fx-5": {
 		"file": "/specs/media/s1-reality/fx-5.mp4",
@@ -3218,8 +3218,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "e32a30d"
 	},
 	"s2-swarm-v2/seq-0": {
 		"file": "/specs/media/s2-swarm-v2/seq-0.mp4",
@@ -3227,8 +3227,8 @@
 		"from": 0,
 		"to": 0.04,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/seq-1": {
 		"file": "/specs/media/s2-swarm-v2/seq-1.mp4",
@@ -3236,8 +3236,8 @@
 		"from": 0.04,
 		"to": 0.9,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/seq-2": {
 		"file": "/specs/media/s2-swarm-v2/seq-2.mp4",
@@ -3245,8 +3245,8 @@
 		"from": 0.9,
 		"to": 1.95,
 		"seconds": 4.2,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/seq-3": {
 		"file": "/specs/media/s2-swarm-v2/seq-3.mp4",
@@ -3254,8 +3254,8 @@
 		"from": 2,
 		"to": 3.4,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/seq-4": {
 		"file": "/specs/media/s2-swarm-v2/seq-4.mp4",
@@ -3263,8 +3263,8 @@
 		"from": 3.55,
 		"to": 4.95,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/seq-5": {
 		"file": "/specs/media/s2-swarm-v2/seq-5.mp4",
@@ -3272,8 +3272,8 @@
 		"from": 5.1,
 		"to": 8.1,
 		"seconds": 9.3,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/seq-6": {
 		"file": "/specs/media/s2-swarm-v2/seq-6.mp4",
@@ -3281,8 +3281,8 @@
 		"from": 8.2,
 		"to": 9.75,
 		"seconds": 5.5,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/seq-7": {
 		"file": "/specs/media/s2-swarm-v2/seq-7.mp4",
@@ -3290,8 +3290,8 @@
 		"from": 9.8,
 		"to": 12.65,
 		"seconds": 8.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/fx-0": {
 		"file": "/specs/media/s2-swarm-v2/fx-0.mp4",
@@ -3299,8 +3299,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/fx-1": {
 		"file": "/specs/media/s2-swarm-v2/fx-1.mp4",
@@ -3308,8 +3308,8 @@
 		"from": 0.88,
 		"to": 0.88,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/fx-2": {
 		"file": "/specs/media/s2-swarm-v2/fx-2.mp4",
@@ -3317,8 +3317,8 @@
 		"from": 0.02,
 		"to": 0.02,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/fx-3": {
 		"file": "/specs/media/s2-swarm-v2/fx-3.mp4",
@@ -3326,8 +3326,8 @@
 		"from": 3.2,
 		"to": 3.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/fx-4": {
 		"file": "/specs/media/s2-swarm-v2/fx-4.mp4",
@@ -3335,8 +3335,8 @@
 		"from": 3.2,
 		"to": 3.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/fx-5": {
 		"file": "/specs/media/s2-swarm-v2/fx-5.mp4",
@@ -3344,8 +3344,8 @@
 		"from": 4.8,
 		"to": 4.8,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm-v2/fx-6": {
 		"file": "/specs/media/s2-swarm-v2/fx-6.mp4",
@@ -3353,8 +3353,8 @@
 		"from": 7.85,
 		"to": 7.85,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/seq-0": {
 		"file": "/specs/media/s2-swarm/seq-0.mp4",
@@ -3362,8 +3362,8 @@
 		"from": 0,
 		"to": 0.1,
 		"seconds": 5,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/seq-1": {
 		"file": "/specs/media/s2-swarm/seq-1.mp4",
@@ -3371,8 +3371,8 @@
 		"from": 0.1,
 		"to": 1.15,
 		"seconds": 4.2,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/seq-2": {
 		"file": "/specs/media/s2-swarm/seq-2.mp4",
@@ -3380,17 +3380,17 @@
 		"from": 1.2,
 		"to": 2.6,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/seq-3": {
 		"file": "/specs/media/s2-swarm/seq-3.mp4",
 		"poster": "/specs/media/s2-swarm/seq-3.jpg",
 		"from": 2.75,
 		"to": 4.15,
-		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"seconds": 5.1,
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/seq-4": {
 		"file": "/specs/media/s2-swarm/seq-4.mp4",
@@ -3398,8 +3398,8 @@
 		"from": 4.3,
 		"to": 5.7,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/seq-5": {
 		"file": "/specs/media/s2-swarm/seq-5.mp4",
@@ -3407,8 +3407,8 @@
 		"from": 5.85,
 		"to": 7.3,
 		"seconds": 5.3,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/seq-6": {
 		"file": "/specs/media/s2-swarm/seq-6.mp4",
@@ -3416,8 +3416,8 @@
 		"from": 7.4,
 		"to": 8.95,
 		"seconds": 5.5,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/seq-7": {
 		"file": "/specs/media/s2-swarm/seq-7.mp4",
@@ -3425,8 +3425,8 @@
 		"from": 9,
 		"to": 11.85,
 		"seconds": 8.9,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/fx-0": {
 		"file": "/specs/media/s2-swarm/fx-0.mp4",
@@ -3434,8 +3434,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/fx-1": {
 		"file": "/specs/media/s2-swarm/fx-1.mp4",
@@ -3443,8 +3443,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/fx-2": {
 		"file": "/specs/media/s2-swarm/fx-2.mp4",
@@ -3452,8 +3452,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/fx-3": {
 		"file": "/specs/media/s2-swarm/fx-3.mp4",
@@ -3461,8 +3461,8 @@
 		"from": 2.4,
 		"to": 2.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/fx-4": {
 		"file": "/specs/media/s2-swarm/fx-4.mp4",
@@ -3470,8 +3470,8 @@
 		"from": 2.4,
 		"to": 2.4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/fx-5": {
 		"file": "/specs/media/s2-swarm/fx-5.mp4",
@@ -3479,8 +3479,8 @@
 		"from": 4,
 		"to": 4,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"s2-swarm/fx-6": {
 		"file": "/specs/media/s2-swarm/fx-6.mp4",
@@ -3488,8 +3488,8 @@
 		"from": 7.05,
 		"to": 7.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "ec96a37"
+		"captured": "2026-12-06",
+		"commit": "aff7b0e"
 	},
 	"w1-weave-v2/seq-0": {
 		"file": "/specs/media/w1-weave-v2/seq-0.mp4",
@@ -3497,8 +3497,8 @@
 		"from": 0,
 		"to": 0.46,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/seq-1": {
 		"file": "/specs/media/w1-weave-v2/seq-1.mp4",
@@ -3506,8 +3506,8 @@
 		"from": 0.24,
 		"to": 1.04,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/seq-2": {
 		"file": "/specs/media/w1-weave-v2/seq-2.mp4",
@@ -3515,8 +3515,8 @@
 		"from": 0.92,
 		"to": 2.05,
 		"seconds": 4.5,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/seq-3": {
 		"file": "/specs/media/w1-weave-v2/seq-3.mp4",
@@ -3524,8 +3524,8 @@
 		"from": 2.05,
 		"to": 3.24,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/seq-4": {
 		"file": "/specs/media/w1-weave-v2/seq-4.mp4",
@@ -3533,8 +3533,8 @@
 		"from": 3.24,
 		"to": 4.53,
 		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/fx-0": {
 		"file": "/specs/media/w1-weave-v2/fx-0.mp4",
@@ -3542,8 +3542,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/fx-1": {
 		"file": "/specs/media/w1-weave-v2/fx-1.mp4",
@@ -3551,8 +3551,8 @@
 		"from": 1.2,
 		"to": 1.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/fx-2": {
 		"file": "/specs/media/w1-weave-v2/fx-2.mp4",
@@ -3560,8 +3560,8 @@
 		"from": 1.2,
 		"to": 1.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/fx-3": {
 		"file": "/specs/media/w1-weave-v2/fx-3.mp4",
@@ -3569,8 +3569,8 @@
 		"from": 3.22,
 		"to": 3.22,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/fx-4": {
 		"file": "/specs/media/w1-weave-v2/fx-4.mp4",
@@ -3578,8 +3578,8 @@
 		"from": 3.6,
 		"to": 3.6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/fx-5": {
 		"file": "/specs/media/w1-weave-v2/fx-5.mp4",
@@ -3587,8 +3587,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave-v2/fx-6": {
 		"file": "/specs/media/w1-weave-v2/fx-6.mp4",
@@ -3596,8 +3596,8 @@
 		"from": 2.9,
 		"to": 2.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/seq-0": {
 		"file": "/specs/media/w1-weave/seq-0.mp4",
@@ -3605,8 +3605,8 @@
 		"from": 0,
 		"to": 0.46,
 		"seconds": 5.1,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/seq-1": {
 		"file": "/specs/media/w1-weave/seq-1.mp4",
@@ -3614,8 +3614,8 @@
 		"from": 0.24,
 		"to": 1.04,
 		"seconds": 3.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/seq-2": {
 		"file": "/specs/media/w1-weave/seq-2.mp4",
@@ -3623,8 +3623,8 @@
 		"from": 0.92,
 		"to": 2.05,
 		"seconds": 4.5,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/seq-3": {
 		"file": "/specs/media/w1-weave/seq-3.mp4",
@@ -3632,17 +3632,17 @@
 		"from": 2.05,
 		"to": 3.24,
 		"seconds": 4.6,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/seq-4": {
 		"file": "/specs/media/w1-weave/seq-4.mp4",
 		"poster": "/specs/media/w1-weave/seq-4.jpg",
 		"from": 3.24,
 		"to": 4.53,
-		"seconds": 4.9,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"seconds": 4.8,
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/fx-0": {
 		"file": "/specs/media/w1-weave/fx-0.mp4",
@@ -3650,8 +3650,8 @@
 		"from": 0,
 		"to": 0,
 		"seconds": 5.2,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/fx-1": {
 		"file": "/specs/media/w1-weave/fx-1.mp4",
@@ -3659,8 +3659,8 @@
 		"from": 1.2,
 		"to": 1.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/fx-2": {
 		"file": "/specs/media/w1-weave/fx-2.mp4",
@@ -3668,8 +3668,8 @@
 		"from": 1.2,
 		"to": 1.2,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/fx-3": {
 		"file": "/specs/media/w1-weave/fx-3.mp4",
@@ -3677,8 +3677,8 @@
 		"from": 3.22,
 		"to": 3.22,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/fx-4": {
 		"file": "/specs/media/w1-weave/fx-4.mp4",
@@ -3686,8 +3686,8 @@
 		"from": 3.6,
 		"to": 3.6,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/fx-5": {
 		"file": "/specs/media/w1-weave/fx-5.mp4",
@@ -3695,8 +3695,8 @@
 		"from": 0.05,
 		"to": 0.05,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"w1-weave/fx-6": {
 		"file": "/specs/media/w1-weave/fx-6.mp4",
@@ -3704,17 +3704,17 @@
 		"from": 2.9,
 		"to": 2.9,
 		"seconds": 4,
-		"captured": "2026-12-05",
-		"commit": "41df8f9"
+		"captured": "2026-12-06",
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/seq-0": {
 		"file": "/specs/media/b3-cinematic-v8/seq-0.mp4",
 		"poster": "/specs/media/b3-cinematic-v8/seq-0.jpg",
 		"from": 0,
 		"to": 0.1,
-		"seconds": 5,
+		"seconds": 5.1,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/seq-1": {
 		"file": "/specs/media/b3-cinematic-v8/seq-1.mp4",
@@ -3723,16 +3723,16 @@
 		"to": 0.6,
 		"seconds": 3.9,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/seq-2": {
 		"file": "/specs/media/b3-cinematic-v8/seq-2.mp4",
 		"poster": "/specs/media/b3-cinematic-v8/seq-2.jpg",
 		"from": 0.05,
 		"to": 1.05,
-		"seconds": 4.1,
+		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/seq-3": {
 		"file": "/specs/media/b3-cinematic-v8/seq-3.mp4",
@@ -3741,7 +3741,7 @@
 		"to": 2.6,
 		"seconds": 5.6,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/seq-4": {
 		"file": "/specs/media/b3-cinematic-v8/seq-4.mp4",
@@ -3750,7 +3750,7 @@
 		"to": 4.3,
 		"seconds": 4.8,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/seq-5": {
 		"file": "/specs/media/b3-cinematic-v8/seq-5.mp4",
@@ -3759,7 +3759,7 @@
 		"to": 6.1,
 		"seconds": 4.3,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/seq-6": {
 		"file": "/specs/media/b3-cinematic-v8/seq-6.mp4",
@@ -3768,7 +3768,7 @@
 		"to": 7.9,
 		"seconds": 4.3,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/seq-7": {
 		"file": "/specs/media/b3-cinematic-v8/seq-7.mp4",
@@ -3777,7 +3777,7 @@
 		"to": 11.19,
 		"seconds": 8.7,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-0": {
 		"file": "/specs/media/b3-cinematic-v8/fx-0.mp4",
@@ -3786,7 +3786,7 @@
 		"to": 0,
 		"seconds": 5.2,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-1": {
 		"file": "/specs/media/b3-cinematic-v8/fx-1.mp4",
@@ -3795,7 +3795,7 @@
 		"to": 4.2,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-2": {
 		"file": "/specs/media/b3-cinematic-v8/fx-2.mp4",
@@ -3804,7 +3804,7 @@
 		"to": 7.5,
 		"seconds": 3.9,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-3": {
 		"file": "/specs/media/b3-cinematic-v8/fx-3.mp4",
@@ -3813,7 +3813,7 @@
 		"to": 7.6,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-4": {
 		"file": "/specs/media/b3-cinematic-v8/fx-4.mp4",
@@ -3822,7 +3822,7 @@
 		"to": 6,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-5": {
 		"file": "/specs/media/b3-cinematic-v8/fx-5.mp4",
@@ -3831,7 +3831,7 @@
 		"to": 2.4,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-6": {
 		"file": "/specs/media/b3-cinematic-v8/fx-6.mp4",
@@ -3840,7 +3840,7 @@
 		"to": 2.4,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-7": {
 		"file": "/specs/media/b3-cinematic-v8/fx-7.mp4",
@@ -3849,25 +3849,25 @@
 		"to": 0.02,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v8/fx-8": {
 		"file": "/specs/media/b3-cinematic-v8/fx-8.mp4",
 		"poster": "/specs/media/b3-cinematic-v8/fx-8.jpg",
 		"from": 8.3,
 		"to": 8.8,
-		"seconds": 3.8,
+		"seconds": 3.9,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/seq-0": {
 		"file": "/specs/media/b3-cinematic-v9/seq-0.mp4",
 		"poster": "/specs/media/b3-cinematic-v9/seq-0.jpg",
 		"from": 0,
 		"to": 0.1,
-		"seconds": 5.1,
+		"seconds": 5,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/seq-1": {
 		"file": "/specs/media/b3-cinematic-v9/seq-1.mp4",
@@ -3876,25 +3876,25 @@
 		"to": 1,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/seq-2": {
 		"file": "/specs/media/b3-cinematic-v9/seq-2.mp4",
 		"poster": "/specs/media/b3-cinematic-v9/seq-2.jpg",
 		"from": 0.72,
 		"to": 1.6,
-		"seconds": 3.9,
+		"seconds": 3.8,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/seq-3": {
 		"file": "/specs/media/b3-cinematic-v9/seq-3.mp4",
 		"poster": "/specs/media/b3-cinematic-v9/seq-3.jpg",
 		"from": 2,
 		"to": 3.1,
-		"seconds": 4.3,
+		"seconds": 4.4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/seq-4": {
 		"file": "/specs/media/b3-cinematic-v9/seq-4.mp4",
@@ -3903,7 +3903,7 @@
 		"to": 4.3,
 		"seconds": 4.3,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-0": {
 		"file": "/specs/media/b3-cinematic-v9/fx-0.mp4",
@@ -3912,7 +3912,7 @@
 		"to": 1.45,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-1": {
 		"file": "/specs/media/b3-cinematic-v9/fx-1.mp4",
@@ -3921,7 +3921,7 @@
 		"to": 0,
 		"seconds": 5.2,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-2": {
 		"file": "/specs/media/b3-cinematic-v9/fx-2.mp4",
@@ -3930,7 +3930,7 @@
 		"to": 1.45,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-3": {
 		"file": "/specs/media/b3-cinematic-v9/fx-3.mp4",
@@ -3939,7 +3939,7 @@
 		"to": 2.75,
 		"seconds": 3.9,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-4": {
 		"file": "/specs/media/b3-cinematic-v9/fx-4.mp4",
@@ -3948,7 +3948,7 @@
 		"to": 2.82,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-5": {
 		"file": "/specs/media/b3-cinematic-v9/fx-5.mp4",
@@ -3957,7 +3957,7 @@
 		"to": 3,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-6": {
 		"file": "/specs/media/b3-cinematic-v9/fx-6.mp4",
@@ -3966,7 +3966,7 @@
 		"to": 1.45,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-7": {
 		"file": "/specs/media/b3-cinematic-v9/fx-7.mp4",
@@ -3975,15 +3975,15 @@
 		"to": 0.02,
 		"seconds": 4,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	},
 	"b3-cinematic-v9/fx-8": {
 		"file": "/specs/media/b3-cinematic-v9/fx-8.mp4",
 		"poster": "/specs/media/b3-cinematic-v9/fx-8.jpg",
 		"from": 3.15,
 		"to": 3.6,
-		"seconds": 3.9,
+		"seconds": 3.8,
 		"captured": "2026-12-06",
-		"commit": "386162e"
+		"commit": "b055613"
 	}
 }
