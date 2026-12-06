@@ -3,6 +3,7 @@
 	// weight curves being compared, on a light and on a dark ground. A working page, not a study.
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { curves, sizes, weightAt, type Scheme, type Size } from '#lib/brand/standard.svelte.js';
+	import { directions } from '#lib/directions.js';
 
 	const use: Record<Size, string> = {
 		xs: '바닥글의 작은 표시',
@@ -26,10 +27,11 @@
 		{ id: 'light', name: '밝은 바탕' },
 		{ id: 'dark', name: '어두운 바탕' }
 	];
-	const pages = [
-		{ slug: 'b3-cinematic-v9', name: 'B3 v9' },
-		{ slug: 'b3-cinematic-v8', name: 'B3 v8' }
-	];
+	// Every study that is built, newest round first as the list has them.
+	const built = new Set(
+		Object.keys(import.meta.glob('/src/routes/*/+page.svelte')).map((p) => p.split('/')[3])
+	);
+	const pages = directions.filter((d) => built.has(d.slug)).map((d) => ({ slug: d.slug, name: d.label }));
 	const s = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 </script>
 
@@ -205,15 +207,19 @@
 		margin-top: 32px;
 	}
 	.live ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+		column-gap: 28px;
+		max-width: 1100px;
 		margin: 14px 0 0;
 		padding: 0;
 		list-style: none;
 	}
 	.live li {
 		display: flex;
-		gap: 18px;
+		gap: 14px;
 		align-items: baseline;
-		padding: 6px 0;
+		padding: 5px 0;
 	}
 	.live b {
 		width: 64px;
