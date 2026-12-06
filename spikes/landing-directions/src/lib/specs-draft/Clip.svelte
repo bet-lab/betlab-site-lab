@@ -1,7 +1,9 @@
 <script lang="ts">
 	// Draft v2: a recorded clip of a study (the spec's own record, see scripts/specs-clips.mjs).
-	// Plays muted while on screen (or, `hover`, only while pointed at), with an optional dashed
-	// outline around where the technique shows. Recordings are media, kept out of git like all
+	// Plays muted while on screen, and a click or tap pauses or resumes it; with reduced motion it
+	// waits on its poster until clicked. With `hover` (thumbnails inside a link or button) it plays
+	// only while pointed at or while that control has keyboard focus. An optional dashed outline
+	// marks where the technique shows. Recordings are media, kept out of git like all
 	// media: the file is linked only in the browser (the prerender never follows it, so a clean
 	// checkout still builds), and a recording that is not on this machine shows an empty plate.
 	import { onMount } from 'svelte';
@@ -20,16 +22,30 @@
 	let { rec, area, label, hover = false, class: cls = '' }: Props = $props();
 
 	let video: HTMLVideoElement | undefined = $state();
+	let root: HTMLDivElement | undefined = $state();
 	let mounted = $state(false);
+	/** Paused by a click: stays paused until clicked again, even when it scrolls back into view. */
+	let held = $state(false);
+	let reduced = $state(false);
 	// A failure belongs to the file that failed: the same Clip is reused when the page switches to
 	// another study, and the next recording must get its own chance to load.
 	let failedFile = $state<string | null>(null);
+	/** The file was there but would not play (MEDIA_ERR_DECODE), rather than missing. */
+	let undecodable = $state(false);
 	const failed = $derived(!!rec && failedFile === rec.file);
-	onMount(() => (mounted = true));
+	onMount(() => {
+		mounted = true;
+		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+		reduced = mq.matches;
+		held = reduced;
+		const on = () => (reduced = mq.matches);
+		mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
 
 	$effect(() => {
 		const v = video;
-		if (!v || hover) return;
+		if (!v || hover || held) return;
 		const io = new IntersectionObserver(
 			([e]) => {
 				if (e.isIntersecting) void v.play().catch(() => {});
@@ -38,7 +54,10 @@
 			{ threshold: 0.35 }
 		);
 		io.observe(v);
-		return () => io.disconnect();
+		return () => {
+			io.disconnect();
+			v.pause();
+		};
 	});
 
 	const play = () => void video?.play().catch(() => {});
@@ -47,20 +66,38 @@
 		video.pause();
 		video.currentTime = 0;
 	};
+	const toggle = () => (held = !held);
+
+	// A thumbnail sits inside a link or button: play while that control has keyboard focus too.
+	$effect(() => {
+		const host = hover ? root?.closest('a, button') : null;
+		if (!host) return;
+		host.addEventListener('focus', play);
+		host.addEventListener('blur', stop);
+		return () => {
+			host.removeEventListener('focus', play);
+			host.removeEventListener('blur', stop);
+		};
+	});
 </script>
 
 <div
+	bind:this={root}
 	class="relative aspect-[16/10] overflow-hidden bg-[#11161c] {cls}"
 	role="presentation"
 	onpointerenter={hover ? play : undefined}
 	onpointerleave={hover ? stop : undefined}
+	onclick={hover ? undefined : toggle}
 >
 	{#if rec && mounted && !failed}
 		<video
 			bind:this={video}
 			src="..{rec.file}"
 			poster="..{rec.poster}"
-			onerror={() => (failedFile = rec.file)}
+			onerror={(e) => {
+				undecodable = (e.currentTarget as HTMLVideoElement).error?.code === 3;
+				failedFile = rec.file;
+			}}
 			muted
 			loop
 			playsinline
@@ -81,7 +118,7 @@
 	{:else if !rec}
 		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">녹화 전</span>
 	{:else if failed}
-		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">녹화 파일이 이 컴퓨터에 없음</span>
+		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">{undecodable ? '녹화를 재생하지 못함' : '녹화 파일이 이 컴퓨터에 없음'}</span>
 	{/if}
 </div>
 

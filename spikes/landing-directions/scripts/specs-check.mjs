@@ -2,13 +2,16 @@
 //   node scripts/specs-check.mjs [slug …]     (all files by default; exit 1 on any error)
 // Checks shape, that every term id exists (terms.ts, terms-proposed.ts or a study file's
 // proposedTerms), that `n` is an element of that study in the board catalog, that spans and clip
-// positions are sane, that effect areas lie inside the frame, and that no text carries a maker's
-// note or a private detail.
+// positions lie within the study's page (its measured scroll length, board-v6/lengths.ts), that
+// effect areas lie inside the frame, that each font family is loaded by fonts.ts, and that no text
+// carries a maker's note or a private detail. Extra private words to refuse can be given, outside
+// the repository, as a regular expression in SPECS_CHECK_PRIVATE.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { terms } from '../src/lib/specs-draft/terms.ts';
 import { proposedTerms } from '../src/lib/specs-draft/terms-proposed.ts';
+import { refLength } from '../src/lib/board-v6/lengths.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = join(root, 'src/lib/specs-draft/studies');
@@ -16,6 +19,11 @@ const only = process.argv.slice(2);
 
 const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
 const all = files.map((f) => ({ file: f, data: JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
+const unknown = only.filter((slug) => !all.some((x) => x.data.study === slug));
+if (unknown.length) {
+	console.log(`no spec file for: ${unknown.join(', ')}`);
+	process.exit(1);
+}
 
 const known = new Map([...terms, ...proposedTerms].map((t) => [t.id, 'glossary']));
 for (const { file, data } of all)
@@ -24,16 +32,19 @@ for (const { file, data } of all)
 		else known.set(t.id, file);
 	}
 
-// Board elements: study → set of n, read from the catalog sources.
+// Board elements: study → set of n, from the catalog's data (each file exports `elements`).
 const catDir = join(root, 'src/lib/board/catalog');
 const elements = new Map();
-for (const f of readdirSync(catDir)) {
-	const src = readFileSync(join(catDir, f), 'utf8');
-	for (const m of src.matchAll(/study:\s*['"]([^'"]+)['"],\s*n:\s*(\d+)/g)) {
-		if (!elements.has(m[1])) elements.set(m[1], new Set());
-		elements.get(m[1]).add(Number(m[2]));
+for (const f of readdirSync(catDir).filter((f) => f.endsWith('.ts'))) {
+	const mod = await import(pathToFileURL(join(catDir, f)).href);
+	for (const e of mod.elements ?? []) {
+		if (!elements.has(e.study)) elements.set(e.study, new Set());
+		elements.get(e.study).add(e.n);
 	}
 }
+// Families fonts.ts loads, as the package names it imports ("public-sans", "ibm-plex-mono").
+const loaded = new Set([...readFileSync(join(root, 'src/lib/specs-draft/fonts.ts'), 'utf8').matchAll(/@fontsource(?:-variable)?\/([a-z0-9-]+)/g)].map((m) => m[1]));
+const fontSlug = (css) => (css.match(/'([^']+)'/)?.[1] ?? '').replace(/ Variable$/, '').toLowerCase().replace(/\s+/g, '-');
 const routes = new Set(readdirSync(join(root, 'src/routes')));
 
 const GROUPS = ['scroll', 'transition', 'timing', 'draw', 'type', 'image', 'particle', 'camera', 'tech'];
@@ -41,10 +52,12 @@ const BANNED = [
 	[/placeholder|illustrative|stock|temporary|lorem/i, "maker's note"],
 	[/임시|가짜|설명용|예시 데이터|지어낸|생성 이미지|생성 영상|생성물/, "maker's note"],
 	[/magnific|freepik|fal\.ai|\bfal\b/i, 'tool name'],
-	[/\/Users\/|ts\.net|tailnet/i, 'private detail']
+	[/\/Users\/|\/home\/|ts\.net|tailnet/i, 'private detail'],
+	...(process.env.SPECS_CHECK_PRIVATE ? [[new RegExp(process.env.SPECS_CHECK_PRIVATE, 'i'), 'private detail']] : [])
 ];
 
 let errors = 0;
+let checked = 0;
 const err = (file, msg) => {
 	errors++;
 	console.log(`${file}: ${msg}`);
@@ -53,15 +66,21 @@ const isNum = (x) => typeof x === 'number' && Number.isFinite(x);
 
 for (const { file, data: s } of all) {
 	if (only.length && !only.includes(s.study)) continue;
+	checked++;
 	const f = file;
+	// The page's scroll length in screens (positions past it cannot be scrolled to); 30 when unmeasured.
+	const max = (refLength[s.study]?.desk ?? 29.95) + 0.05;
 	if (`${s.study}.json` !== file) err(f, `study "${s.study}" does not match the file name`);
 	if (!routes.has(s.study)) err(f, `no route src/routes/${s.study}`);
 	for (const k of ['oneLine']) if (typeof s[k] !== 'string' || !s[k].trim()) err(f, `${k} missing`);
 	for (const k of ['fonts', 'colors', 'layout', 'sequence', 'effects', 'tech', 'rules'])
 		if (!Array.isArray(s[k])) err(f, `${k} must be an array`);
 	if (!s.fonts?.length) err(f, 'fonts empty');
-	for (const ft of s.fonts ?? [])
+	for (const ft of s.fonts ?? []) {
 		for (const k of ['family', 'weights', 'role', 'css']) if (!ft[k]) err(f, `font ${ft.family ?? '?'}: ${k} missing`);
+		const slug = fontSlug(ft.css ?? '');
+		if (slug && !loaded.has(slug)) err(f, `font ${ft.family}: fonts.ts does not load "${slug}" (its specimen would show a fallback)`);
+	}
 	for (const c of s.colors ?? []) {
 		if (!/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c.hex ?? '')) err(f, `colour "${c.hex}" is not a hex value`);
 		if (!c.name || !c.role) err(f, `colour ${c.hex}: name or role missing`);
@@ -77,8 +96,8 @@ for (const { file, data: s } of all) {
 		checkTerms(w, st.terms);
 		if (st.n !== undefined && !els.has(st.n)) err(f, `${w}: n=${st.n} is not a board element of ${s.study} (has ${[...els].join(',') || 'none'})`);
 		if (!st.span) err(f, `${w}: span missing (needed for its clip)`);
-		else if (!(isNum(st.span[0]) && isNum(st.span[1]) && st.span[0] >= 0 && st.span[1] > st.span[0] && st.span[1] <= 30))
-			err(f, `${w}: span ${JSON.stringify(st.span)} is not [from, to] with 0 ≤ from < to ≤ 30`);
+		else if (!(isNum(st.span[0]) && isNum(st.span[1]) && st.span[0] >= 0 && st.span[1] > st.span[0] && st.span[1] <= max))
+			err(f, `${w}: span ${JSON.stringify(st.span)} is not [from, to] with 0 ≤ from < to ≤ ${max.toFixed(2)} (the page's length)`);
 	});
 	for (const where of ['layout', 'tech']) (s[where] ?? []).forEach((x, i) => {
 		if (!x.what) err(f, `${where}[${i}]: what missing`);
@@ -90,8 +109,8 @@ for (const { file, data: s } of all) {
 		checkTerms(w, x.terms);
 		const c = x.clip;
 		if (!c) return err(f, `${w}: clip missing`);
-		if (!(isNum(c.at) && c.at >= 0 && c.at <= 30)) err(f, `${w}: clip.at ${c.at} out of range`);
-		if (c.to !== undefined && !(isNum(c.to) && c.to > c.at && c.to <= 30)) err(f, `${w}: clip.to ${c.to} must be after at`);
+		if (!(isNum(c.at) && c.at >= 0 && c.at <= max)) err(f, `${w}: clip.at ${c.at} is outside the page (0–${max.toFixed(2)})`);
+		if (c.to !== undefined && !(isNum(c.to) && c.to > c.at && c.to <= max)) err(f, `${w}: clip.to ${c.to} must be after at and within the page (≤ ${max.toFixed(2)})`);
 		if (c.area !== undefined) {
 			const a = c.area;
 			if (!(Array.isArray(a) && a.length === 4 && a.every((v) => isNum(v) && v >= 0 && v <= 1) && a[0] + a[2] <= 1.01 && a[1] + a[3] <= 1.01 && a[2] > 0 && a[3] > 0))
@@ -108,5 +127,5 @@ for (const { file, data: s } of all) {
 		if (m) err(f, `${why}: "${m[0]}"`);
 	}
 }
-console.log(errors ? `${errors} problem(s)` : `ok (${only.length || all.length} file(s))`);
+console.log(errors ? `${errors} problem(s) in ${checked} file(s)` : `ok (${checked} file(s))`);
 process.exit(errors ? 1 : 0);

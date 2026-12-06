@@ -8,12 +8,7 @@
 	// study page exists.
 	import { onMount, tick } from 'svelte';
 	import { replaceState } from '$app/navigation';
-	import '@fontsource-variable/onest/wght.css';
-	import '@fontsource-variable/archivo';
-	import '@fontsource-variable/archivo/wdth.css';
-	import '@fontsource-variable/instrument-sans/wght.css';
-	import '@fontsource-variable/spline-sans-mono/wght.css';
-	import '@fontsource-variable/ibm-plex-sans/wght.css';
+	import '#lib/specs-draft/fonts.js';
 	import Copy from '@lucide/svelte/icons/copy';
 	import MonitorPlay from '@lucide/svelte/icons/monitor-play';
 	import Search from '@lucide/svelte/icons/search';

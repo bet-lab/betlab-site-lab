@@ -15,13 +15,26 @@
 	let frame: HTMLIFrameElement | undefined = $state();
 	let box = $state(960);
 	let raf = 0;
+	let timer = 0;
 
 	const scale = $derived(box / W);
+
+	/** Stops a pending start and a running scroll (closing, another study, or leaving the page). */
+	function stop() {
+		clearTimeout(timer);
+		cancelAnimationFrame(raf);
+	}
+
+	// A new target (or none) ends whatever the last one started.
+	$effect(() => {
+		void target;
+		return stop;
+	});
 
 	function run() {
 		const w = frame?.contentWindow;
 		if (!w || !target) return;
-		cancelAnimationFrame(raf);
+		stop();
 		const a = target.from * H;
 		const b = (target.to ?? target.from) * H;
 		w.scrollTo(0, a);
@@ -39,12 +52,16 @@
 
 	function onLoad() {
 		// Give the page its entrance and its own scroll set-up before moving it.
-		setTimeout(run, 1200);
+		stop();
+		const t = target;
+		timer = window.setTimeout(() => {
+			if (target === t) run();
+		}, 1200);
 	}
 
 	function onOpenChange(v: boolean) {
 		if (!v) {
-			cancelAnimationFrame(raf);
+			stop();
 			target = null;
 		}
 	}

@@ -15,9 +15,13 @@
 // page shows an empty plate for each until this script is run on that machine (the page links the
 // files only in the browser, so the build never depends on them). For the same reason they are not
 // on media-manifest.json: copy static/specs/media to another checkout and the page shows them there.
-import { chromium } from 'playwright';
+//
+// `--check` compares each record with the spec (position) and with the last commit of the study's
+// own folders (src/lib/<slug>, src/routes/<slug>); a change in code the study shares with others is
+// not seen, so record that study again by hand. It also lists clips whose files are not on this
+// machine. Record from a build of the commit you are on: the record keeps that commit.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +62,7 @@ function wanted(only) {
 
 if (process.argv.includes('--check')) {
 	let stale = 0;
+	const absent = [];
 	for (const c of wanted([])) {
 		const m = manifest[`${c.study}/${c.key}`];
 		const why = !m
@@ -70,10 +75,15 @@ if (process.argv.includes('--check')) {
 		if (why) {
 			stale++;
 			console.log(`${c.study}/${c.key}: ${why}`);
-		}
+		} else if (![m.file, m.poster].every((f) => existsSync(join(root, 'static', f)))) absent.push(`${c.study}/${c.key}`);
 	}
 	console.log(stale ? `${stale} clip(s) to record again` : 'all clips current');
-	process.exit(stale ? 1 : 0);
+	if (absent.length) {
+		console.log(`${absent.length} current clip(s) have no file on this machine (copy static/specs/media here, or record them):`);
+		for (const k of absent.slice(0, 20)) console.log(`  ${k}`);
+		if (absent.length > 20) console.log(`  … and ${absent.length - 20} more`);
+	}
+	process.exit(stale || absent.length ? 1 : 0);
 }
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -101,6 +111,31 @@ async function wheelTo(page, y, seconds) {
 	}
 }
 
+// Several recorders may run at once (on different studies). Each write of clips.json takes a lock
+// (a directory, made atomically), merges into the file as it is now, and replaces it in one rename.
+const lockDir = `${manifestPath}.lock`;
+async function withLock(fn) {
+	const t0 = Date.now();
+	for (;;) {
+		try {
+			mkdirSync(lockDir);
+			break;
+		} catch (e) {
+			if (e.code !== 'EEXIST') throw e;
+			// A lock left by a recorder that died holds no write: take it over after two minutes.
+			if (Date.now() - statSync(lockDir).mtimeMs > 120000) rmSync(lockDir, { recursive: true, force: true });
+			else if (Date.now() - t0 > 60000) throw new Error(`clips.json is locked (${lockDir})`);
+			await new Promise((r) => setTimeout(r, 100));
+		}
+	}
+	try {
+		return fn();
+	} finally {
+		rmSync(lockDir, { recursive: true, force: true });
+	}
+}
+
+const { chromium } = await import('playwright');
 const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const today = new Date().toISOString().slice(0, 10);
 
@@ -114,7 +149,12 @@ for (const c of wanted(only)) {
 	const page = await ctx.newPage();
 	const born = Date.now();
 	const since = () => (Date.now() - born) / 1000;
-	await page.goto(`${base}/${c.study}/`, { waitUntil: 'load', timeout: 60000 });
+	const res = await page.goto(`${base}/${c.study}/`, { waitUntil: 'load', timeout: 60000 });
+	if (!res?.ok()) {
+		await ctx.close();
+		rmSync(tmp, { recursive: true, force: true });
+		throw new Error(`${base}/${c.study}/ answered ${res?.status() ?? 'nothing'}: is the build current and serving?`);
+	}
 	let start;
 	if (c.from <= 0.01) {
 		// From the top: keep the entrance (what plays on load is part of the first step).
@@ -154,10 +194,7 @@ for (const c of wanted(only)) {
 	]);
 	rmSync(tmp, { recursive: true, force: true });
 
-	// Several recorders may run at once (on different studies): merge into the file as it is now.
-	const current = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
-	Object.assign(manifest, current);
-	manifest[`${c.study}/${c.key}`] = {
+	const record = {
 		file: `/specs/media/${c.study}/${c.key}.mp4`,
 		poster: `/specs/media/${c.study}/${c.key}.jpg`,
 		from: c.from,
@@ -166,7 +203,13 @@ for (const c of wanted(only)) {
 		captured: today,
 		commit: commitOf(c.study)
 	};
-	writeFileSync(manifestPath, JSON.stringify(manifest, null, '\t') + '\n');
+	await withLock(() => {
+		const current = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
+		current[`${c.study}/${c.key}`] = record;
+		const next = `${manifestPath}.${process.pid}.tmp`;
+		writeFileSync(next, JSON.stringify(current, null, '\t') + '\n');
+		renameSync(next, manifestPath);
+	});
 	console.log(`${c.study}/${c.key}  ${c.from}→${c.to}  ${dur.toFixed(1)} s`);
 }
 await browser.close();
