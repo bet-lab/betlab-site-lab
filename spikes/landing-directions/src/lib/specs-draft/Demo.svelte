@@ -21,6 +21,7 @@
 		seedParticles,
 		snapAt,
 		stepParticles,
+		onScreen,
 		ticker,
 		typedAt,
 		typeTimes,
@@ -49,7 +50,8 @@
 	// Hide-on-scroll: the header hides on the way down and comes back on any scroll up.
 	let hdrHidden = $state(false);
 	// The kind of a demo never changes after it is made; read it once for the particle count.
-	const parts = seedParticles(untrack(() => (kind === 'flow-field' ? 420 : 520)));
+	const partCount = untrack(() => (kind === 'flow-field' ? 420 : 520));
+	const parts = seedParticles(partCount);
 
 	const frame = (s: number) => {
 		t = s;
@@ -102,9 +104,16 @@
 		orbit: 1.5
 	};
 	let reduced = $state(false);
+	let root: HTMLDivElement | undefined = $state();
 	$effect(() => {
 		const mq = matchMedia('(prefers-reduced-motion: reduce)');
-		const on = () => (reduced = mq.matches);
+		const on = () => {
+			reduced = mq.matches;
+			// CSS demos pause under reduced motion (below). Turned on while one runs, it would stop on
+			// whatever frame it was at (a fade on black): put each back on its first frame, where a
+			// page opened with reduced motion shows it.
+			if (reduced) for (const a of root?.getAnimations({ subtree: true }) ?? []) a.currentTime = 0;
+		};
 		on();
 		mq.addEventListener('change', on);
 		return () => mq.removeEventListener('change', on);
@@ -116,11 +125,13 @@
 		const draw = () =>
 			untrack(() => {
 				// Start from nothing: the moving demo may have left a trigger fired, a header hidden, a
-				// later grain frame or a picture on the canvas that the still would otherwise keep.
+				// later grain frame, particles moved on, or a picture on the canvas that the still would
+				// otherwise keep — so the still is the same however long the demo ran before.
 				prevP = 0;
 				firedAt = -1;
 				hdrHidden = false;
 				lastGrain = -1;
+				seedParticles(partCount).forEach((q, i) => Object.assign(parts[i], q));
 				canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
 				at.forEach(frame);
 			});
@@ -260,7 +271,7 @@
 	</div>
 {/snippet}
 
-<div class="demo" data-kind={kind} {@attach live && !still ? tick : () => {}}>
+<div class="demo" data-kind={kind} bind:this={root} {@attach onScreen} {@attach live && !still ? tick : () => {}}>
 	{#if kind === 'cut' || kind === 'crossfade' || kind === 'dip'}
 		{@render sceneA()}
 		{@render sceneB('b-' + kind)}
@@ -1697,13 +1708,16 @@
 		0% {
 			translate: 0 0;
 			scale: 1;
+			font-weight: 800;
 			animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
 		}
 		8% {
 			scale: 1.16;
+			font-weight: 900;
 		}
 		18% {
 			scale: 1;
+			font-weight: 800;
 		}
 		30% {
 			translate: 0 0;
@@ -1714,19 +1728,23 @@
 		}
 		44.01% {
 			translate: calc(var(--d) * 120cqi) 0;
+			font-weight: 300;
 			animation-timing-function: cubic-bezier(0.15, 0.7, 0.2, 1);
 		}
 		64% {
 			translate: 0 0;
 			scale: 1;
+			font-weight: 800;
 		}
 		72% {
 			scale: 1.1;
+			font-weight: 900;
 		}
 		80%,
 		100% {
 			translate: 0 0;
 			scale: 1;
+			font-weight: 800;
 		}
 	}
 	.vf {
@@ -1974,6 +1992,10 @@
 		opacity: 1;
 	}
 
+	/* Off screen, CSS demos wait (the script demos stop their frames there too). */
+	.demo:global([data-off]) * {
+		animation-play-state: paused !important;
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.demo * {
 			animation-play-state: paused !important;

@@ -7,12 +7,16 @@ export function ticker(frame: (t: number) => void): Attachment<HTMLElement> {
 	return (node) => {
 		let raf = 0;
 		let on = false;
+		// Once removed, a frame or an observer callback already queued must not start the loop again.
+		let alive = true;
 		const t0 = performance.now();
 		const step = (now: number) => {
+			if (!alive || !on) return;
 			frame((now - t0) / 1000);
 			raf = requestAnimationFrame(step);
 		};
 		const io = new IntersectionObserver(([e]) => {
+			if (!alive) return;
 			if (e.isIntersecting && !on) {
 				on = true;
 				raf = requestAnimationFrame(step);
@@ -23,11 +27,20 @@ export function ticker(frame: (t: number) => void): Attachment<HTMLElement> {
 		});
 		io.observe(node);
 		return () => {
+			alive = false;
+			on = false;
 			io.disconnect();
 			cancelAnimationFrame(raf);
 		};
 	};
 }
+
+/** Marks the element `data-off` while it is off screen (its CSS animations pause there). */
+export const onScreen: Attachment<HTMLElement> = (node) => {
+	const io = new IntersectionObserver(([e]) => node.toggleAttribute('data-off', !e.isIntersecting));
+	io.observe(node);
+	return () => io.disconnect();
+};
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -80,9 +93,11 @@ export function fit(canvas: HTMLCanvasElement): { g: CanvasRenderingContext2D; w
 	const w = canvas.clientWidth;
 	const h = canvas.clientHeight;
 	const dpr = Math.min(2, window.devicePixelRatio || 1);
-	if (canvas.width !== Math.round(w * dpr)) {
-		canvas.width = Math.round(w * dpr);
-		canvas.height = Math.round(h * dpr);
+	const bw = Math.round(w * dpr);
+	const bh = Math.round(h * dpr);
+	if (canvas.width !== bw || canvas.height !== bh) {
+		canvas.width = bw;
+		canvas.height = bh;
 	}
 	g.setTransform(dpr, 0, 0, dpr, 0, 0);
 	return { g, w, h };
