@@ -77,9 +77,9 @@ if (process.argv.includes('--check')) {
 			console.log(`${c.study}/${c.key}: ${why}`);
 		} else if (![m.file, m.poster].every((f) => existsSync(join(root, 'static', f)))) absent.push(`${c.study}/${c.key}`);
 	}
-	console.log(stale ? `${stale} clip(s) to record again` : 'all clips current');
+	console.log(stale ? `${stale} clip(s) to record again` : 'every record matches its spec and study');
 	if (absent.length) {
-		console.log(`${absent.length} current clip(s) have no file on this machine (copy static/specs/media here, or record them):`);
+		console.log(`${absent.length} clip(s) have no file on this machine (copy static/specs/media here, or record them):`);
 		for (const k of absent.slice(0, 20)) console.log(`  ${k}`);
 		if (absent.length > 20) console.log(`  … and ${absent.length - 20} more`);
 	}
@@ -113,25 +113,43 @@ async function wheelTo(page, y, seconds) {
 
 // Several recorders may run at once (on different studies). Each write of clips.json takes a lock
 // (a directory, made atomically), merges into the file as it is now, and replaces it in one rename.
+// The lock is held for milliseconds and released even when the write fails, so one older than two
+// minutes was left by a recorder that was killed: stop and say so rather than take it over, since two
+// waiters taking over the same old lock could each think the lock is theirs.
 const lockDir = `${manifestPath}.lock`;
+const me = `${process.pid}-${Math.random().toString(36).slice(2)}`;
 async function withLock(fn) {
 	const t0 = Date.now();
 	for (;;) {
 		try {
 			mkdirSync(lockDir);
+			writeFileSync(join(lockDir, 'owner'), me);
 			break;
 		} catch (e) {
 			if (e.code !== 'EEXIST') throw e;
-			// A lock left by a recorder that died holds no write: take it over after two minutes.
-			if (Date.now() - statSync(lockDir).mtimeMs > 120000) rmSync(lockDir, { recursive: true, force: true });
-			else if (Date.now() - t0 > 60000) throw new Error(`clips.json is locked (${lockDir})`);
-			await new Promise((r) => setTimeout(r, 100));
+			let age = 0;
+			try {
+				age = Date.now() - statSync(lockDir).mtimeMs;
+			} catch (e2) {
+				if (e2.code !== 'ENOENT') throw e2; // released just now: try again at once
+				continue;
+			}
+			if (age > 120000) throw new Error(`${lockDir} is ${Math.round(age / 1000)} s old: if no recorder is running, remove it and record again`);
+			if (Date.now() - t0 > 60000) throw new Error(`clips.json stayed locked for a minute (${lockDir})`);
+			await new Promise((r) => setTimeout(r, 50));
 		}
 	}
 	try {
 		return fn();
 	} finally {
-		rmSync(lockDir, { recursive: true, force: true });
+		// Release only our own lock.
+		let owner = '';
+		try {
+			owner = readFileSync(join(lockDir, 'owner'), 'utf8');
+		} catch {
+			// already gone
+		}
+		if (owner === me) rmSync(lockDir, { recursive: true, force: true });
 	}
 }
 

@@ -42,9 +42,16 @@ for (const f of readdirSync(catDir).filter((f) => f.endsWith('.ts'))) {
 		elements.get(e.study).add(e.n);
 	}
 }
-// Families fonts.ts loads, as the package names it imports ("public-sans", "ibm-plex-mono").
-const loaded = new Set([...readFileSync(join(root, 'src/lib/specs-draft/fonts.ts'), 'utf8').matchAll(/@fontsource(?:-variable)?\/([a-z0-9-]+)/g)].map((m) => m[1]));
-const fontSlug = (css) => (css.match(/'([^']+)'/)?.[1] ?? '').replace(/ Variable$/, '').toLowerCase().replace(/\s+/g, '-');
+// Family names fonts.ts loads: the font-family of every @font-face in the stylesheets it imports.
+const loaded = new Set();
+for (const m of readFileSync(join(root, 'src/lib/specs-draft/fonts.ts'), 'utf8').matchAll(/^import '(@fontsource[^']+)';/gm)) {
+	const spec = m[1].endsWith('.css') ? m[1] : `${m[1]}/index.css`;
+	const css = readFileSync(join(root, 'node_modules', spec), 'utf8');
+	for (const f of css.matchAll(/font-family:\s*['"]?([^'";]+?)['"]?\s*;/g)) loaded.add(f[1]);
+}
+/** The first family a CSS font-family list names, without quotes. */
+const firstFamily = (css) => css.split(',')[0].trim().replace(/^(['"])(.*)\1$/, '$2');
+const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'cursive', 'fantasy']);
 const routes = new Set(readdirSync(join(root, 'src/routes')));
 
 const GROUPS = ['scroll', 'transition', 'timing', 'draw', 'type', 'image', 'particle', 'camera', 'tech'];
@@ -70,6 +77,7 @@ for (const { file, data: s } of all) {
 	const f = file;
 	// The page's scroll length in screens (positions past it cannot be scrolled to); 30 when unmeasured.
 	const max = (refLength[s.study]?.desk ?? 29.95) + 0.05;
+	if (!refLength[s.study]) console.log(`${f}: (note) no measured length in board-v6/lengths.ts — positions checked only against 30 screens`);
 	if (`${s.study}.json` !== file) err(f, `study "${s.study}" does not match the file name`);
 	if (!routes.has(s.study)) err(f, `no route src/routes/${s.study}`);
 	for (const k of ['oneLine']) if (typeof s[k] !== 'string' || !s[k].trim()) err(f, `${k} missing`);
@@ -78,8 +86,9 @@ for (const { file, data: s } of all) {
 	if (!s.fonts?.length) err(f, 'fonts empty');
 	for (const ft of s.fonts ?? []) {
 		for (const k of ['family', 'weights', 'role', 'css']) if (!ft[k]) err(f, `font ${ft.family ?? '?'}: ${k} missing`);
-		const slug = fontSlug(ft.css ?? '');
-		if (slug && !loaded.has(slug)) err(f, `font ${ft.family}: fonts.ts does not load "${slug}" (its specimen would show a fallback)`);
+		const fam = firstFamily(ft.css ?? '');
+		if (fam && !GENERIC.has(fam) && !loaded.has(fam))
+			err(f, `font ${ft.family}: no stylesheet fonts.ts imports defines "${fam}" (its specimen would show a fallback)`);
 	}
 	for (const c of s.colors ?? []) {
 		if (!/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c.hex ?? '')) err(f, `colour "${c.hex}" is not a hex value`);

@@ -1,8 +1,9 @@
 <script lang="ts">
 	// Draft v2: a recorded clip of a study (the spec's own record, see scripts/specs-clips.mjs).
-	// Plays muted while on screen, and a click or tap pauses or resumes it; with reduced motion it
-	// waits on its poster until clicked. With `hover` (thumbnails inside a link or button) it plays
-	// only while pointed at or while that control has keyboard focus. An optional dashed outline
+	// Plays muted while on screen; a button over it (click, tap, or Space/Enter) pauses or resumes it.
+	// With reduced motion it waits on its poster until asked. With `hover` (thumbnails inside a link
+	// or button) it plays only while pointed at or while that control has keyboard focus, and not at
+	// all with reduced motion. An optional dashed outline
 	// marks where the technique shows. Recordings are media, kept out of git like all
 	// media: the file is linked only in the browser (the prerender never follows it, so a clean
 	// checkout still builds), and a recording that is not on this machine shows an empty plate.
@@ -38,7 +39,14 @@
 		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 		reduced = mq.matches;
 		held = reduced;
-		const on = () => (reduced = mq.matches);
+		const on = () => {
+			reduced = mq.matches;
+			// Turned on while the page is open: stop what is playing now.
+			if (reduced) {
+				held = true;
+				stop();
+			}
+		};
 		mq.addEventListener('change', on);
 		return () => mq.removeEventListener('change', on);
 	});
@@ -46,8 +54,11 @@
 	$effect(() => {
 		const v = video;
 		if (!v || hover || held) return;
+		// A callback already queued when this ends must not start the clip again.
+		let live = true;
 		const io = new IntersectionObserver(
 			([e]) => {
+				if (!live) return;
 				if (e.isIntersecting) void v.play().catch(() => {});
 				else v.pause();
 			},
@@ -55,28 +66,38 @@
 		);
 		io.observe(v);
 		return () => {
+			live = false;
 			io.disconnect();
 			v.pause();
 		};
 	});
 
-	const play = () => void video?.play().catch(() => {});
+	/** The link or button a thumbnail sits in. */
+	const host = () => (hover ? root?.closest('a, button') : null);
+	const play = () => {
+		if (!reduced) void video?.play().catch(() => {});
+	};
 	const stop = () => {
 		if (!video) return;
 		video.pause();
 		video.currentTime = 0;
 	};
-	const toggle = () => (held = !held);
+	// A thumbnail keeps playing while either the pointer or the keyboard focus is on it.
+	const leave = () => {
+		if (!host()?.matches(':focus-visible')) stop();
+	};
+	const blur = () => {
+		if (!root?.matches(':hover')) stop();
+	};
 
-	// A thumbnail sits inside a link or button: play while that control has keyboard focus too.
 	$effect(() => {
-		const host = hover ? root?.closest('a, button') : null;
-		if (!host) return;
-		host.addEventListener('focus', play);
-		host.addEventListener('blur', stop);
+		const h = host();
+		if (!h) return;
+		h.addEventListener('focus', play);
+		h.addEventListener('blur', blur);
 		return () => {
-			host.removeEventListener('focus', play);
-			host.removeEventListener('blur', stop);
+			h.removeEventListener('focus', play);
+			h.removeEventListener('blur', blur);
 		};
 	});
 </script>
@@ -86,8 +107,7 @@
 	class="relative aspect-[16/10] overflow-hidden bg-[#11161c] {cls}"
 	role="presentation"
 	onpointerenter={hover ? play : undefined}
-	onpointerleave={hover ? stop : undefined}
-	onclick={hover ? undefined : toggle}
+	onpointerleave={hover ? leave : undefined}
 >
 	{#if rec && mounted && !failed}
 		<video
@@ -114,6 +134,15 @@
 			>
 				{#if label}<span class="tag">{label}</span>{/if}
 			</span>
+		{/if}
+		{#if !hover}
+			<button
+				type="button"
+				class="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-white"
+				aria-label="녹화 멈춤"
+				aria-pressed={held}
+				onclick={() => (held = !held)}
+			></button>
 		{/if}
 	{:else if !rec}
 		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">녹화 전</span>
