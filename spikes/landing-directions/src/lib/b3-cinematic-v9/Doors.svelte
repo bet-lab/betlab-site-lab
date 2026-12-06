@@ -247,13 +247,8 @@
 			margin-top: 56px;
 		}
 		.mark {
+			--wordmark-pick: 1;
 			font-size: 56px;
-		}
-		.mark :global(svg[data-size='2xl']) {
-			display: none;
-		}
-		.mark :global(svg[data-size='xl']) {
-			display: block;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

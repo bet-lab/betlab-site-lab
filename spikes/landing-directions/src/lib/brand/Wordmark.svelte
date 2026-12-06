@@ -5,15 +5,15 @@
 	// `size` names the standard height it is set at (standard.svelte.ts): `<Wordmark size="s" />`
 	// is 16px tall and needs nothing else. Where the size changes with the width of the window,
 	// name them all — `size={['l', 'm']}` — and the wordmark is drawn once for each, the first one
-	// showing; the place shows another where it wants it:
+	// showing; the place picks another by its place in the list:
 	//
 	//   @media (max-width: 1099px) {
-	//     .mark :global(svg[data-size='l']) { display: none; }
-	//     .mark :global(svg[data-size='m']) { display: block; }
+	//     .mark { --wordmark-pick: 1; }
 	//   }
 	//
 	// Each drawing has the stroke weight and the letter gaps of its own height, so the prerendered
-	// page is right at every width before any script runs. A number (px) or no size at all leaves
+	// page is right at every width before any script runs. The ones not picked close up to nothing
+	// but stay on the page (keep the holder free of `gap`). A number (px) or no size at all leaves
 	// the height to the place's CSS (`height: …` on the svg; 1em otherwise), and the wordmark
 	// follows the height it finds itself at once it is on screen.
 	//
@@ -32,4 +32,5 @@
 	const each = $derived(typeof size === 'object' ? [...size] : [size]);
 </script>
 
-{#each each as one, i (i)}<Drawing size={one} {weight} {label} alt={i > 0} />{/each}
+<!-- Only the first drawing carries the name: the others are the same word again. -->
+{#each each as one, i (i)}<Drawing size={one} {weight} label={i ? undefined : label} index={i} />{/each}

@@ -4,7 +4,8 @@
 	// (standard.svelte.ts), and at 24px and below the brand's small cut, which moves the letters
 	// apart so the gaps between them stay open. `size` is the height it is drawn for before it can
 	// look — on the prerendered page — and, when it names a standard size, its height unless the
-	// place says otherwise. `alt` marks a drawing that waits for the place to show it.
+	// place says otherwise. `index` is its place among the drawings of one wordmark: the place
+	// picks one of them (`--wordmark-pick`) and the others close up to nothing.
 	import { gapAt, sizes, weightAt, type Size } from './standard.svelte.js';
 	import { wordmark as w } from './wordmark.js';
 
@@ -12,8 +13,8 @@
 		size,
 		weight,
 		label,
-		alt = false
-	}: { size?: Size | number; weight?: number; label?: string; alt?: boolean } = $props();
+		index = 0
+	}: { size?: Size | number; weight?: number; label?: string; index?: number } = $props();
 
 	let svg: SVGSVGElement | undefined = $state();
 	/** The height it is laid out at, once it is on screen. */
@@ -82,8 +83,8 @@
 	bind:this={svg}
 	viewBox="0 0 {drawn.width} {w.height}"
 	style={heights}
+	style:--k={index}
 	data-size={typeof size === 'string' ? size : undefined}
-	data-alt={alt ? '' : undefined}
 	style:aspect-ratio="{drawn.width} / {w.height}"
 	role={label ? 'img' : undefined}
 	aria-label={label}
@@ -96,41 +97,45 @@
 </svg>
 
 <style>
+	/*
+	 * Which drawing shows: the one whose place (--k) the holder picks (--wordmark-pick, 0 unless
+	 * it says otherwise). --off is 0 for that one and 1 for the others, which close up to nothing
+	 * rather than leave the page: they stay drawn, so whatever a place sets moving on the letters
+	 * runs on all of them together, and picking another one mid-way carries on instead of
+	 * starting over.
+	 */
 	svg {
+		--off: min(1, max(var(--k) - var(--wordmark-pick, 0), var(--wordmark-pick, 0) - var(--k)));
 		display: block;
 		flex: none;
-		height: 1em;
+		height: calc((1 - var(--off)) * var(--tall, 1em));
 		width: auto;
 		fill: currentColor;
 	}
 	/* A standard size is its own height. :where() keeps these below any rule of the place, so a
-	   place's own `height` or `display` always wins. The lengths ride on the element (`heights`). */
+	   place's own `height` always wins. The lengths ride on the element (`heights`). */
 	svg:where([data-size='xs']) {
-		height: var(--wordmark-xs);
+		--tall: var(--wordmark-xs);
 	}
 	svg:where([data-size='s']) {
-		height: var(--wordmark-s);
+		--tall: var(--wordmark-s);
 	}
 	svg:where([data-size='m']) {
-		height: var(--wordmark-m);
+		--tall: var(--wordmark-m);
 	}
 	svg:where([data-size='l']) {
-		height: var(--wordmark-l);
+		--tall: var(--wordmark-l);
 	}
 	svg:where([data-size='xl']) {
-		height: var(--wordmark-xl);
+		--tall: var(--wordmark-xl);
 	}
 	svg:where([data-size='2xl']) {
-		height: var(--wordmark-2xl);
+		--tall: var(--wordmark-2xl);
 	}
 	svg:where([data-size='3xl']) {
-		height: var(--wordmark-3xl);
+		--tall: var(--wordmark-3xl);
 	}
 	svg:where([data-size='4xl']) {
-		height: var(--wordmark-4xl);
-	}
-	/* Of several sizes only the first shows, until the place shows another. */
-	svg:where([data-alt]) {
-		display: none;
+		--tall: var(--wordmark-4xl);
 	}
 </style>

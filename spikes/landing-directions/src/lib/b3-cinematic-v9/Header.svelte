@@ -9,11 +9,6 @@
 	let { onLight = false }: { onLight?: boolean } = $props();
 
 	let open = $state(false);
-	/**
-	 * The wordmark's entrance has played. It is drawn once for each size, and a drawing that only
-	 * shows at another window width would otherwise play the entrance again when it appears.
-	 */
-	let entered = $state(false);
 	let menuButton: HTMLButtonElement | undefined = $state();
 	let panel: HTMLElement | undefined = $state();
 
@@ -42,18 +37,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:on-light={onLight}>
-	<a
-		class="wordmark"
-		class:entered
-		href="#top"
-		aria-label="betlab — home"
-		onanimationend={(e) => {
-			// the last letter is the last to arrive
-			if ((e.target as Element).parentElement?.matches(':last-child')) entered = true;
-		}}
-	>
-		<Wordmark size={['l', 'm']} />
-	</a>
+	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size={['l', 'm']} /></a>
 
 	<nav class="glass desktop" aria-label="Primary">
 		<ul>
@@ -142,9 +126,6 @@
 	.wordmark :global(path) {
 		animation: glyph-in 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) both;
 		animation-delay: calc(0.95s + var(--i) * 70ms);
-	}
-	.wordmark.entered :global(path) {
-		animation: none;
 	}
 	@keyframes glyph-in {
 		from {
@@ -354,11 +335,8 @@
 		.menu-button {
 			display: inline-flex;
 		}
-		.wordmark :global(svg[data-size='l']) {
-			display: none;
-		}
-		.wordmark :global(svg[data-size='m']) {
-			display: block;
+		.wordmark {
+			--wordmark-pick: 1;
 		}
 	}
 	@media (min-width: 1100px) {

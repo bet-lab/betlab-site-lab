@@ -308,14 +308,9 @@
 			padding: 0 16px;
 		}
 		.wordmark {
+			--wordmark-pick: 1;
 			height: 27px;
 			padding-bottom: 8px;
-		}
-		.wordmark :global(svg[data-size='m']) {
-			display: none;
-		}
-		.wordmark :global(svg[data-size='s']) {
-			display: block;
 		}
 	}
 </style>

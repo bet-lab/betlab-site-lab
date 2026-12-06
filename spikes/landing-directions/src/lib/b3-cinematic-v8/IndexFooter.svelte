@@ -97,13 +97,8 @@
 			margin-top: 96px;
 		}
 		.mark {
+			--wordmark-pick: 1;
 			font-size: 88px;
-		}
-		.mark :global(svg[data-size='4xl']) {
-			display: none;
-		}
-		.mark :global(svg[data-size='3xl']) {
-			display: block;
 		}
 		.rights {
 			text-align: left;
