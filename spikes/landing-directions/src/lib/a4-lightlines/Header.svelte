@@ -62,7 +62,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:open {@attach closeWhenWide}>
-	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}><Wordmark size={['s', 'xs']} /></a>
+	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}><Wordmark size="s" /></a>
 
 	<nav class="links" aria-label="Primary">
 		<ul>
@@ -133,7 +133,9 @@
 		outline: 1px solid var(--amber);
 		outline-offset: 5px;
 	}
-	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box.
+	   It takes no room above the baseline, so the line keeps its height where the type gets smaller
+	   (a very low window) and the wordmark does not. */
 	.wordmark {
 		justify-self: start;
 		font-family: var(--display);
@@ -142,6 +144,7 @@
 	}
 	.wordmark :global(svg) {
 		display: inline-block;
+		margin-top: calc(-1 * var(--wordmark-s));
 	}
 	.links ul {
 		display: flex;
@@ -333,7 +336,6 @@
 			height: 44px;
 		}
 		.wordmark {
-			--wordmark-pick: 1;
 			font-size: 18px;
 		}
 	}
