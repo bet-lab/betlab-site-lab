@@ -4,6 +4,7 @@
 	// `data-nav-lit` and `--k6-nav-o` on the page root).
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav } from '#lib/content.js';
 
 	let open = $state(false);
@@ -52,7 +53,7 @@
 />
 
 <header class="nav" class:open {@attach narrow}>
-	<a class="mark" href="#top" aria-label="{lab.name}, home">{lab.name}</a>
+	<a class="mark" href="#top" aria-label="{lab.name}, home"><Wordmark size="s" /></a>
 	<nav class="links" aria-label="Primary">
 		{#each nav as item (item.id)}
 			<a href={target(item.id)}>{item.en}</a>
@@ -116,11 +117,13 @@
 	.mark {
 		justify-self: start;
 		padding: 8px 0;
-		font-size: 20px;
-		font-weight: 500;
-		letter-spacing: -0.035em;
-		line-height: 1;
-		text-transform: none;
+		/* The logo keeps the box of the line of type it took the place of, centred in the bar. */
+		display: flex;
+		align-items: center;
+		height: 20px;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.links {
 		display: flex;
