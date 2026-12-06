@@ -7,6 +7,7 @@
 	// column, every line drawn): it is what reduced motion and no-JS get. With motion allowed the
 	// same sections stack into one pinned stage and `engine.ts` takes over.
 	import { tick } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { lab, nav } from '#lib/content.js';
 	import { EXIT_AT, LENGTH, TALL_QUERY, cuts, media, restingMarks } from './cuts.js';
@@ -124,7 +125,7 @@
 {#snippet foot(on: boolean)}
 	<footer class="foot" class:on data-foot>
 		<p class="foot-who">
-			<span class="foot-mark">{lab.name}</span>
+			<span class="foot-mark"><Wordmark size="xs" label="betlab" /></span>
 			{lab.fullName}, {lab.school}, {lab.university}, {lab.city}
 		</p>
 		<nav aria-label="Index">
@@ -574,12 +575,15 @@
 	.foot-who {
 		margin: 0;
 	}
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
 	.foot-mark {
 		margin-right: 12px;
 		font-size: 15px;
-		font-weight: 500;
-		letter-spacing: -0.035em;
 		color: var(--text);
+	}
+	.foot-mark :global(svg) {
+		display: inline-block;
+		height: var(--wordmark-xs);
 	}
 	.foot ul {
 		display: flex;

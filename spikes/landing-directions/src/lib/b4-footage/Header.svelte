@@ -2,6 +2,7 @@
 	// Navigation set straight on the footage (no bar): the stage's top shade carries it. Below
 	// 1000px the links fold into a Menu button that opens a solid sheet in the plate's shadow colour.
 	import { tick } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { nav } from '#lib/content.js';
 
@@ -108,7 +109,7 @@
 <svelte:document onfocusin={onFocusIn} onpointerdown={forget} />
 
 <header class="bar" class:pinned class:open {@attach keepBar}>
-	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}>betlab</a>
+	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}><Wordmark size="s" /></a>
 
 	<nav class="links" aria-label="Primary">
 		<ul>
@@ -179,11 +180,14 @@
 		outline: 2px solid var(--focus);
 		outline-offset: 4px;
 	}
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
 	.wordmark {
 		font-size: 21px;
-		font-weight: 500;
-		letter-spacing: -0.035em;
 		line-height: 1;
+	}
+	.wordmark :global(svg) {
+		display: inline-block;
+		height: var(--wordmark-s);
 	}
 	.links {
 		margin-left: auto;
