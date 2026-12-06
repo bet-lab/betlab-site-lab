@@ -2,6 +2,7 @@
 	// Fixed utility strip: wordmark left, mono menu right, an outlined Join capsule. It flips to
 	// ink on the light paper and amber sections. Below 900px the menu folds into a full-screen panel.
 	import { tick } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { nav, join } from '#lib/content.js';
 
 	let { tone = 'dark' }: { tone?: 'dark' | 'light' | 'amber' } = $props();
@@ -30,7 +31,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:light={tone !== 'dark' && !open} class:amber={tone === 'amber' && !open}>
-	<a class="wordmark" href="#top">betlab</a>
+	<a class="wordmark" href="#top" aria-label="betlab, home"><Wordmark size="s" /></a>
 	<p class="desc">Building energy, by data</p>
 	<nav class="links" aria-label="Primary">
 		<ul>
@@ -90,11 +91,16 @@
 	.bar.amber {
 		background: linear-gradient(rgba(255, 176, 0, 0.94), rgba(255, 176, 0, 0.7) 60%, rgba(255, 176, 0, 0));
 	}
+	/* The logo keeps the box of the line of type it took the place of, centred in the bar. */
 	.wordmark {
-		font: 500 21px/1 var(--k5-sans);
-		letter-spacing: -0.01em;
+		display: flex;
+		align-items: center;
+		height: 21px;
 		color: inherit;
 		text-decoration: none;
+	}
+	.wordmark :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.desc {
 		margin: 0;

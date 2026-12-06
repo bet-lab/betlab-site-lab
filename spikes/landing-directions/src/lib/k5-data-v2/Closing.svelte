@@ -4,6 +4,7 @@
 	// measurements → signals → distribution → forecast → exergy → calm curve. Amber stays in the
 	// dots and hairlines. Below: the index footer.
 	import { onMount } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav, join } from '#lib/content.js';
 	import { fitted, layoutsFor, seedsFor } from './draw2d.js';
 	import { STEP_LAYOUT, type LayoutSet } from './layouts.js';
@@ -164,7 +165,7 @@
 
 	<footer class="index">
 		<div class="lab">
-			<p class="wm">{lab.name}</p>
+			<p class="wm"><Wordmark size="s" label={lab.name} /></p>
 			<p>{lab.fullName}</p>
 			<p>{lab.school}, {lab.university}</p>
 			<p>{lab.city}</p>
@@ -299,11 +300,18 @@
 	.index p {
 		margin: 0;
 	}
+	/* The logo keeps the box and the baseline of the line of type it took the place of. */
 	.wm {
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 22px;
+		padding-bottom: 3px;
 		margin-bottom: 12px !important;
-		font: 500 22px/1 var(--k5-sans);
-		letter-spacing: -0.01em;
 		color: var(--k5-chalk);
+	}
+	.wm :global(svg) {
+		height: var(--wordmark-s);
 	}
 	ol {
 		margin: 0;
