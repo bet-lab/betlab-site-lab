@@ -14,6 +14,7 @@
 	import '@fontsource-variable/archivo';
 	import '@fontsource-variable/spline-sans-mono';
 	import { onMount, tick } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import Nav from '#lib/p1-print-v2/Nav.svelte';
 	import { lab, nav } from '#lib/content.js';
 	import { DEFAULT_INK, INK_SETS, PAPER, PHOTOS, VIDEO, inkSetFromSearch, type InkKey, type PlateId, type Rgb } from '#lib/p1-print-v2/media.js';
@@ -579,7 +580,7 @@
 	<footer class="foot">
 		<div class="foot-in">
 			<div class="colophon">
-				<p class="foot-mark">{lab.name}</p>
+				<p class="foot-mark"><Wordmark label="betlab" /></p>
 				<p>{lab.fullName}<br />{lab.school}, {lab.university}<br />{lab.city}</p>
 			</div>
 			<nav class="foot-nav" aria-label="Footer">
@@ -1044,12 +1045,18 @@
 	.colophon p {
 		margin: 0;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.foot-mark {
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 31.5px;
+		padding-bottom: 9px;
 		margin-bottom: 10px !important;
-		font-weight: 500;
-		font-size: 21px;
-		letter-spacing: -0.02em;
 		color: var(--ink);
+	}
+	.foot-mark :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.foot-nav ul {
 		list-style: none;

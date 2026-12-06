@@ -2,6 +2,7 @@
 	// P1 navigation: a paper bar with a plain lowercase wordmark, the agreed menu, EN/KO and Join.
 	// Under 760px the menu folds into a full-height paper sheet that opens and closes (Esc too).
 	import { tick } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { nav, join } from '#lib/content.js';
 
 	let open = $state(false);
@@ -40,7 +41,7 @@
 <svelte:window onkeydown={onKey} />
 
 <header class="nav" class:open>
-	<a class="mark" href="#top" aria-label="betlab, top of page">betlab</a>
+	<a class="mark" href="#top" aria-label="betlab, top of page"><Wordmark size="s" /></a>
 
 	<nav class="menu" aria-label="Main">
 		<ul>
@@ -103,14 +104,19 @@
 		box-shadow: 0 1px 0 var(--rule);
 		color: var(--ink);
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
 		justify-self: start;
-		font-weight: 500;
-		font-size: 21px;
-		letter-spacing: -0.02em;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 34px;
+		padding: 6px 2px 10px;
 		color: var(--ink);
 		text-decoration: none;
-		padding: 6px 2px;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.menu ul {
 		display: flex;
