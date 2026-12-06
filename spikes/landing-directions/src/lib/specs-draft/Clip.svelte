@@ -82,7 +82,11 @@
 		video.pause();
 		video.currentTime = 0;
 	};
-	// A thumbnail keeps playing while either the pointer or the keyboard focus is on it.
+	// A thumbnail keeps playing while either the pointer or the keyboard focus is on it (focus from
+	// a mouse press that was let go elsewhere does not count).
+	const focus = () => {
+		if (host()?.matches(':focus-visible')) play();
+	};
 	const leave = () => {
 		if (!host()?.matches(':focus-visible')) stop();
 	};
@@ -93,10 +97,10 @@
 	$effect(() => {
 		const h = host();
 		if (!h) return;
-		h.addEventListener('focus', play);
+		h.addEventListener('focus', focus);
 		h.addEventListener('blur', blur);
 		return () => {
-			h.removeEventListener('focus', play);
+			h.removeEventListener('focus', focus);
 			h.removeEventListener('blur', blur);
 		};
 	});

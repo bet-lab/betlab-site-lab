@@ -121,10 +121,9 @@ const me = `${process.pid}-${Math.random().toString(36).slice(2)}`;
 async function withLock(fn) {
 	const t0 = Date.now();
 	for (;;) {
+		if (Date.now() - t0 > 60000) throw new Error(`clips.json stayed locked for a minute (${lockDir})`);
 		try {
 			mkdirSync(lockDir);
-			writeFileSync(join(lockDir, 'owner'), me);
-			break;
 		} catch (e) {
 			if (e.code !== 'EEXIST') throw e;
 			let age = 0;
@@ -135,9 +134,17 @@ async function withLock(fn) {
 				continue;
 			}
 			if (age > 120000) throw new Error(`${lockDir} is ${Math.round(age / 1000)} s old: if no recorder is running, remove it and record again`);
-			if (Date.now() - t0 > 60000) throw new Error(`clips.json stayed locked for a minute (${lockDir})`);
 			await new Promise((r) => setTimeout(r, 50));
+			continue;
 		}
+		// The lock is ours from here: if marking it fails (a full disk), take it down again.
+		try {
+			writeFileSync(join(lockDir, 'owner'), me);
+		} catch (e) {
+			rmSync(lockDir, { recursive: true, force: true });
+			throw e;
+		}
+		break;
 	}
 	try {
 		return fn();
