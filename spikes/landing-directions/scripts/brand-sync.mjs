@@ -43,10 +43,29 @@ const NORMAL = 56;
 const ARITY = { M: 2, L: 2, C: 6, Z: 0 };
 /** How far the outlines drawn at the logo weight may lie from the logo file, in their units. */
 const TOLERANCE = 1;
+// What this takes from the path data, said here rather than read off the data: the weight masters,
+// the sizes of the small cut, and (further down, BETWEEN) the weights the masters are held against.
+// If the brand's data stops giving any of these the run stops — taking whatever is there would
+// write fewer weights or a coarser small cut and call it checked.
+const MASTERS = [32, 48, 64, 80];
+const SMALL_SIZES = [16, 21.9178, 32.8767];
+
+const read = (file) => {
+	try {
+		return readFileSync(file, 'utf8');
+	} catch {
+		return fail(`cannot read ${file}: build the brand repository first (scripts/build_site.sh there)`);
+	}
+};
 
 // The path data: every letter at a ladder of weights, with one command structure throughout.
 const pathsFile = resolve(brand, 'dist/paths/betlab-paths.json');
-const data = JSON.parse(readFileSync(pathsFile, 'utf8'));
+let data;
+try {
+	data = JSON.parse(read(pathsFile));
+} catch {
+	fail(`${pathsFile} is not JSON`);
+}
 const [upm, ascender] = [positive(data.upm, 'upm'), positive(data.ascender, 'ascender')];
 for (const ch of GLYPHS) if (!Array.isArray(data.glyphs?.[ch])) fail(`the path data has no states for ${ch}`);
 const state = (ch, S, opsz) =>
@@ -59,6 +78,9 @@ const small = data.glyphs[GLYPHS[0]].filter((s) => s.opsz !== NORMAL && s.corner
 const sizes = [...new Set(small.map((s) => positive(s.opsz, 'opsz')))].sort((a, b) => a - b);
 const weights = [...new Set(small.map((s) => positive(s.S, 'S')))].sort((a, b) => a - b);
 if (!sizes.length || weights.length < 2) fail('the path data has no small-cut states to take the masters from');
+const same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-3);
+if (!same(weights, MASTERS)) fail(`the weight masters in the path data are ${weights}, not ${MASTERS}`);
+if (!same(sizes, SMALL_SIZES)) fail(`the small-cut sizes in the path data are ${sizes}, not ${SMALL_SIZES}`);
 if (!(weights[0] < LOGO_WEIGHT && LOGO_WEIGHT < weights.at(-1))) fail(`the masters ${weights} do not hold the logo weight`);
 const smallCut = sizes.map((opsz) => {
 	const gains = new Set();
@@ -132,17 +154,24 @@ for (const g of glyphs)
 // The path data also gives the letters at weights between the masters, straight from the brand's
 // own drawing rules. Those are not written out, but they are a second opinion on the masters: a
 // weight drawn between two masters has to land on what the brand drew there, number for number.
+// BETWEEN names the ones this relies on. If the data stops giving one of them the run stops — a
+// check that quietly had nothing to compare would vouch for masters nobody looked at.
+const BETWEEN = [56, 72];
+for (const S of BETWEEN)
+	if (!(S > weights[0] && S < weights.at(-1)) || weights.includes(S)) fail(`S ${S} is no longer a weight between the masters ${weights}: nothing to hold them against`);
 for (const g of glyphs) {
-	const between = data.glyphs[g.ch].filter(
-		(s) => s.opsz === NORMAL && s.corner === 100 && s.ebar === 4 && !weights.includes(s.S) && s.S > weights[0] && s.S < weights.at(-1)
-	);
-	for (const s of between) {
+	const given = data.glyphs[g.ch]
+		.filter((s) => s.opsz === NORMAL && s.corner === 100 && s.ebar === 4 && !weights.includes(s.S) && s.S > weights[0] && s.S < weights.at(-1))
+		.map((s) => s.S);
+	for (const S of new Set([...BETWEEN, ...given])) {
+		const s = state(g.ch, S, NORMAL);
+		if (!s) fail(`the path data does not draw ${g.ch} at S ${S}, which the masters are held against`);
 		const nums = [s.advance, ...(Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [])];
-		const ours = drawn(g, s.S);
+		const ours = drawn(g, S);
 		if (!Array.isArray(s.commands) || s.commands.map((c) => c[0]).join('') !== g.ops || nums.length !== ours.length)
-			fail(`${g.ch} at S ${s.S} does not have the commands of the masters`);
-		const off = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch} at S ${s.S}`) - ours[k])));
-		if (!(off <= TOLERANCE)) fail(`${g.ch} drawn at S ${s.S} between its masters is ${off.toFixed(2)} units from the brand's own S ${s.S}`);
+			fail(`${g.ch} at S ${S} does not have the commands of the masters`);
+		const off = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch} at S ${S}`) - ours[k])));
+		if (!(off <= TOLERANCE)) fail(`${g.ch} drawn at S ${S} between its masters is ${off.toFixed(2)} units from the brand's own S ${S}`);
 	}
 }
 
@@ -151,7 +180,7 @@ for (const g of glyphs) {
 // contour, inner ones too, within TOLERANCE — and have to paint the same ground: a contour that
 // runs the other way round lies in the same place and still fills a letter's counter.
 const logo = resolve(brand, 'dist/logo/betlab-wordmark-light.svg');
-const svg = readFileSync(logo, 'utf8');
+const svg = read(logo);
 const box = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(svg);
 if (!box) fail('the logo file has no viewBox that starts at 0 0');
 const all = [...svg.matchAll(/<path\b[^>]*>/g)];
