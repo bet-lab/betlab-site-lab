@@ -207,48 +207,61 @@ const reach = (a, b) => {
 	for (const run of a) for (const [px, py] of run) far = Math.max(far, distance(b, px, py));
 	return far;
 };
-/** Whether a point is painted: how many times the contours wind round it is not zero (the fill rule both use). */
-const painted = (runs, px, py) => {
-	let turns = 0;
-	for (const run of runs)
-		for (let i = 1; i < run.length; i++) {
-			const [x0, y0] = run[i - 1];
-			const [x1, y1] = run[i];
-			const side = (x1 - x0) * (py - y0) - (px - x0) * (y1 - y0);
-			if (y0 <= py) {
-				if (y1 > py && side > 0) turns++;
-			} else if (y1 <= py && side < 0) turns--;
-		}
-	return turns !== 0;
+/** The way round a closed run goes: the sign of its area. */
+const turn = (run) => {
+	let twice = 0;
+	for (let i = 1; i < run.length; i++) twice += run[i - 1][0] * run[i][1] - run[i][0] * run[i - 1][1];
+	return Math.sign(twice);
 };
-/** A point where the two paint differently, away from both outlines; nothing if they paint alike. */
-const GRID = 12;
-const mismatch = (a, b) => {
-	const xs = b.flat().map((p) => p[0]);
-	const ys = b.flat().map((p) => p[1]);
-	let probes = 0;
-	for (let py = Math.min(...ys) - GRID / 2; py <= Math.max(...ys) + GRID; py += GRID)
-		for (let px = Math.min(...xs) - GRID / 2; px <= Math.max(...xs) + GRID; px += GRID) {
-			// right by an outline the two may differ by the tolerance; that is the other check's business
-			if (distance(a, px, py) <= TOLERANCE * 2 || distance(b, px, py) <= TOLERANCE * 2) continue;
-			probes++;
-			if (painted(a, px, py) !== painted(b, px, py)) return [px, py];
-		}
-	if (probes < 100) fail('too few points to compare what the outlines paint');
-	return null;
+/** Whether a point lies inside one closed run. */
+const within = (run, px, py) => {
+	let odd = false;
+	for (let i = 1; i < run.length; i++) {
+		const [x0, y0] = run[i - 1];
+		const [x1, y1] = run[i];
+		if (y0 > py !== y1 > py && px < x0 + ((py - y0) * (x1 - x0)) / (y1 - y0)) odd = !odd;
+	}
+	return odd;
 };
+/**
+ * For every contour, whether the ground just inside it and just outside it is painted. Both the
+ * logo file and the page fill where the contours wind round a point a number of times that is not
+ * zero, and that number changes only on crossing a contour: outside a contour it is the turns of
+ * the contours that hold it, inside it is that plus its own. This is exact for contours that do not
+ * cross one another, whatever their size — nothing is sampled.
+ */
+const ground = (runs) =>
+	runs.map((run, i) => {
+		const own = turn(run);
+		if (!own) fail('a contour encloses nothing');
+		const [px, py] = run[0];
+		const outside = runs.reduce((n, other, k) => (k !== i && within(other, px, py) ? n + turn(other) : n), 0);
+		return [outside + own !== 0, outside !== 0];
+	});
 let x = 0;
 let worst = 0;
 [...WORD].forEach((ch, i) => {
 	const g = glyphs[GLYPHS.indexOf(ch)];
 	const nums = drawn(g, LOGO_WEIGHT);
 	const [file, ours] = [trace(readFile(paths[i])), trace(readDrawn(g, nums), x)];
-	if (file.length !== ours.length) fail(`letter ${i + 1} (${ch}) has ${ours.length} contours, the logo file ${file.length}`);
-	const off = Math.max(reach(ours, file), reach(file, ours));
-	if (!(off <= TOLERANCE)) fail(`letter ${i + 1} (${ch}) lies ${off.toFixed(2)} units off the logo file`);
-	const at = mismatch(ours, file);
-	if (at) fail(`letter ${i + 1} (${ch}) paints differently from the logo file at ${at.map((v) => v.toFixed(0))} (a contour runs the wrong way round?)`);
-	worst = Math.max(worst, off);
+	const name = `letter ${i + 1} (${ch})`;
+	if (file.length !== ours.length) fail(`${name} has ${ours.length} contours, the logo file ${file.length}`);
+	const [painted, wanted] = [ground(ours), ground(file)];
+	const taken = new Set();
+	ours.forEach((run, k) => {
+		// the contour of the logo file this one traces: the nearest, and no other of ours may claim it
+		let [match, off] = [-1, Infinity];
+		file.forEach((other, j) => {
+			const d = Math.max(reach([run], [other]), reach([other], [run]));
+			if (d < off) [match, off] = [j, d];
+		});
+		if (!(off <= TOLERANCE)) fail(`${name} lies ${off.toFixed(2)} units off the logo file`);
+		if (taken.has(match)) fail(`${name} draws two contours where the logo file has one`);
+		taken.add(match);
+		if (painted[k][0] !== wanted[match][0] || painted[k][1] !== wanted[match][1])
+			fail(`${name} paints differently from the logo file: a contour runs the wrong way round, so a counter fills or the letter empties`);
+		worst = Math.max(worst, off);
+	});
 	x += nums[0];
 });
 if (Math.abs(x - width) > 0.01) fail(`the letters add up to ${x}, the logo file is ${width} wide`);
