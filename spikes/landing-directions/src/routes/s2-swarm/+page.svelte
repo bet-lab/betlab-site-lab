@@ -7,6 +7,7 @@
 	import { onMount, tick } from 'svelte';
 	import GlassNav from '#lib/s2-swarm/GlassNav.svelte';
 	import VectorLayer from '#lib/s2-swarm/VectorLayer.svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, papers, software, topics, type TopicId } from '#lib/content.js';
 	import type { Vec } from '#lib/s2-swarm/figure.js';
 	import { emptyVec } from '#lib/s2-swarm/figure.js';
@@ -291,7 +292,7 @@
 			</div>
 		</div>
 		<div class="strip">
-			<span class="wm">{lab.name}</span>
+			<span class="wm"><Wordmark size="s" label="betlab" /></span>
 			<span class="credit">Photo: K. Trolle, <a href="https://creativecommons.org/licenses/by/4.0/" rel="license noopener" target="_blank">CC BY 4.0</a>, modified</span>
 			<span id="en" class="anchor"></span><span id="ko" class="anchor"></span>
 		</div>
@@ -753,8 +754,12 @@
 		border-top: 1px solid var(--rule);
 	}
 	.wm {
-		font: 500 22px/1 var(--display);
-		letter-spacing: -0.04em;
+		display: flex;
+		align-items: center;
+		height: 22px;
+	}
+	.wm :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.credit {
 		margin-left: auto;
