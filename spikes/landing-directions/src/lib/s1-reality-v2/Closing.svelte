@@ -2,6 +2,7 @@
 	// Join and footer. The opening's flow comes back on the dark ground: dots stream in from the
 	// left along braided threads and gather at the Join button. Canvas 2D, runs only while visible.
 	import { onMount } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { join, lab, nav } from '#lib/content.js';
 	import { gauss, lerp, rng, sstep } from './geom.js';
 
@@ -152,7 +153,7 @@
 	<footer class="foot">
 		<div class="cols">
 			<div>
-				<p class="mark">{lab.name}</p>
+				<p class="mark"><Wordmark size="s" label="betlab" /></p>
 				<p class="addr">
 					{lab.fullName}<br />{lab.school}, {lab.university}<br />{lab.city}
 				</p>
@@ -264,9 +265,13 @@
 		gap: 40px;
 	}
 	.mark {
+		display: flex;
+		align-items: center;
+		height: 24px;
 		margin: 0 0 12px;
-		font: 500 24px/1 var(--display);
-		letter-spacing: -0.04em;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.addr {
 		margin: 0;
