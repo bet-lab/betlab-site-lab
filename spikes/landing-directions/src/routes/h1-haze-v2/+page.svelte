@@ -6,6 +6,7 @@
 	import '@fontsource-variable/instrument-sans/wght.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
 	import type { Attachment } from 'svelte/attachments';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav } from '#lib/content.js';
 	import Header from '#lib/h1-haze-v2/Header.svelte';
 	import Stage from '#lib/h1-haze-v2/Stage.svelte';
@@ -122,7 +123,7 @@
 	<footer {@attach fit}>
 		<div class="foot-main">
 			<div class="who">
-				<p class="mark">{lab.name}</p>
+				<p class="mark"><Wordmark size="s" /></p>
 				<p class="where">
 					<span>{lab.fullName}</span>
 					<span>{lab.school}, {lab.university}</span>
@@ -194,12 +195,15 @@
 		padding-top: 32px;
 		border-top: 1px solid var(--rule);
 	}
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
 	.mark {
 		margin: 0 0 14px;
 		font-size: 20px;
-		font-weight: 500;
-		letter-spacing: -0.03em;
 		line-height: 1;
+	}
+	.mark :global(svg) {
+		display: inline-block;
+		height: var(--wordmark-s);
 	}
 	.where span {
 		display: block;
@@ -270,6 +274,9 @@
 			margin-bottom: 6px;
 			font-size: 18px;
 		}
+		.mark :global(svg) {
+			height: var(--wordmark-xs);
+		}
 		.where {
 			font-size: 12px;
 			line-height: 1.45;
@@ -313,6 +320,9 @@
 		.mark {
 			margin-bottom: 4px;
 			font-size: 16px;
+		}
+		.mark :global(svg) {
+			height: var(--wordmark-xs);
 		}
 		.where {
 			font-size: 12px;

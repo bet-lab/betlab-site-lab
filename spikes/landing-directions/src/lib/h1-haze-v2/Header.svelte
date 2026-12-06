@@ -3,6 +3,7 @@
 	// into a Menu button that opens a full-screen sheet of fog.
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { nav } from '#lib/content.js';
 
 	/** `away`: the stage has scrolled off; the bar slides out unless the menu is open or focused. */
@@ -62,7 +63,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:open class:away={away && !open}>
-	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}>betlab</a>
+	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}><Wordmark size="s" /></a>
 
 	<nav class="links" aria-label="Primary">
 		<ul>
@@ -140,11 +141,14 @@
 		outline: 2px solid var(--focus);
 		outline-offset: 4px;
 	}
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
 	.wordmark {
 		font-size: 20px;
-		font-weight: 500;
-		letter-spacing: -0.03em;
 		line-height: 1;
+	}
+	.wordmark :global(svg) {
+		display: inline-block;
+		height: var(--wordmark-s);
 	}
 	.links {
 		margin-left: auto;

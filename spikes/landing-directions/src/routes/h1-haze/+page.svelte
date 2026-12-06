@@ -6,6 +6,7 @@
 	import '@fontsource-variable/instrument-sans/wght.css';
 	import '@fontsource-variable/spline-sans-mono/wght.css';
 	import type { Attachment } from 'svelte/attachments';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import SpikeBadge from '#lib/SpikeBadge.svelte';
 	import { lab, nav } from '#lib/content.js';
 	import Header from '#lib/h1-haze/Header.svelte';
@@ -64,7 +65,7 @@
 	<footer>
 		<div class="foot-main">
 			<div class="who">
-				<p class="mark">{lab.name}</p>
+				<p class="mark"><Wordmark size="s" /></p>
 				<p class="where">
 					{lab.fullName}<br />
 					{lab.school}, {lab.university}<br />
@@ -135,12 +136,15 @@
 		padding-top: 32px;
 		border-top: 1px solid var(--rule);
 	}
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
 	.mark {
 		margin: 0 0 14px;
 		font-size: 20px;
-		font-weight: 500;
-		letter-spacing: -0.03em;
 		line-height: 1;
+	}
+	.mark :global(svg) {
+		display: inline-block;
+		height: var(--wordmark-s);
 	}
 	.where {
 		margin: 0;
