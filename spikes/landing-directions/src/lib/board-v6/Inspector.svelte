@@ -157,7 +157,7 @@
 				aria-keyshortcuts="R"
 				onclick={() => toggleBasket(el.id)}
 			>
-				<Send />{inBasket ? 'Claude에게 요청할 것에 담김' : 'Claude에게 요청할 것에 담기'}<Kbd class="ml-auto">R</Kbd>
+				<Send />{inBasket ? '요청에 담김' : '요청에 담기'}<Kbd class="ml-auto">R</Kbd>
 			</Button>
 			<Button
 				variant="ghost"
@@ -199,7 +199,7 @@
 			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => bulkLike(-1)}><ThumbsDown />모두 싫어요</Button>
 			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => bulkLike(0)}><Kbd>0</Kbd>평가 지우기</Button>
 			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={bulkBasket}
-				><Send />{allInBasket ? '요청에서 빼기' : '요청할 것에 담기'}</Button
+				><Send />{allInBasket ? '요청에서 빼기' : '요청에 담기'}</Button
 			>
 		</div>
 		<p class="text-xs text-muted-foreground">메모는 하나씩 고른 뒤에 쓸 수 있다.</p>

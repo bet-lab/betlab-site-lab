@@ -29,6 +29,8 @@
 	import Clip from '#lib/specs-draft/Clip.svelte';
 	import Demo from '#lib/specs-draft/Demo.svelte';
 	import LiveDialog from '#lib/specs-draft/LiveDialog.svelte';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
 	import { clipOf, studyBuilt, type ClipRec } from '#lib/specs-draft/clips.js';
 	import { isOnBoard, specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
 	import { terms } from '#lib/specs-draft/terms.js';
@@ -402,7 +404,7 @@
 
 			<main bind:this={mainEl} class="min-h-0 flex-1 overflow-y-auto">
 				<!-- section bar -->
-				<div class="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+				<div class="sticky top-0 z-10 border-b bg-background">
 					<div class="mx-auto flex max-w-[1180px] items-center gap-1 overflow-x-auto px-6 py-2 max-[600px]:px-4">
 						<span class="mr-2 text-[13px] font-semibold whitespace-nowrap">{labelOf(spec.study)}</span>
 						{#each sections as [id, name] (id)}
@@ -596,10 +598,10 @@
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
 					<Input bind:value={q} placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
-				<label class="mb-2 flex items-center gap-2 px-1.5 text-[13px]">
-					<input type="checkbox" bind:checked={usedOnly} class="size-3.5 accent-[var(--brand)]" />
-					시안에 쓰인 것만
-				</label>
+				<div class="mb-2 flex items-center gap-2 px-1.5">
+					<Checkbox id="terms-used-only" bind:checked={usedOnly} />
+					<Label for="terms-used-only" class="text-[13px] font-normal">시안에 쓰인 것만</Label>
+				</div>
 				<ul class="grid gap-0.5 max-[900px]:flex max-[900px]:overflow-x-auto">
 					{#each ['all', ...groups] as g (g)}
 						<li class="max-[900px]:shrink-0">
@@ -631,10 +633,10 @@
 									{@const withClip = us.filter((u) => u.clip)}
 									<li id={t.id} class={cn('grid content-start overflow-hidden rounded-lg border bg-card', lit === t.id && 'ring-2 ring-brand')}>
 										{#if t.demo}
-											<div class="relative">
+											<figure class="grid">
 												<Demo kind={t.demo} />
-												<span class="absolute top-2 left-2 bg-background/90 px-1.5 py-0.5 text-[11px]">공통 예시</span>
-											</div>
+												<figcaption class="border-b px-3 py-1 text-[11px] text-muted-foreground">공통 예시</figcaption>
+											</figure>
 										{/if}
 										<div class="grid gap-2 p-3">
 											<div class="flex items-start gap-2">

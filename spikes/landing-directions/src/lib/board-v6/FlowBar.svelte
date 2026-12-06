@@ -248,7 +248,7 @@
 						>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content class="max-w-64">지금 보이는 순간(이 시안의 {fmt(pos)}화면)을 Claude에게 요청할 것에 담는다</Tooltip.Content>
+				<Tooltip.Content class="max-w-64">지금 보이는 순간(이 시안의 {fmt(pos)}화면)을 Claude에게 보낼 요청에 담는다</Tooltip.Content>
 			</Tooltip.Root>
 			<Tooltip.Root>
 				<Tooltip.Trigger>
@@ -260,13 +260,13 @@
 							class={actBtn}
 							onclick={onbasket}
 							aria-pressed={inBasket}
-							aria-label={inBasket ? '담김' : '담기'}
+							aria-label={inBasket ? '요청에 담김' : '요청에 담기'}
 							aria-keyshortcuts="R"
-							data-basket><Send /><span class="@max-[360px]:sr-only">{inBasket ? '담김' : '담기'}</span><Kbd class="ml-0.5 @max-[360px]:hidden">R</Kbd></Button
+							data-basket><Send /><span class="@max-[360px]:sr-only">{inBasket ? '요청에 담김' : '요청에 담기'}</span><Kbd class="ml-0.5 @max-[360px]:hidden">R</Kbd></Button
 						>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content>지금 요소를 Claude에게 요청할 것에 담는다 (R)</Tooltip.Content>
+				<Tooltip.Content>지금 요소를 Claude에게 보낼 요청에 담는다 (R)</Tooltip.Content>
 			</Tooltip.Root>
 		</div>
 	</div>

@@ -48,7 +48,7 @@
 	import { copy, loadBasket, toggleBasket, ui } from '#lib/board/ui.svelte.js';
 	import { ROOT, commandOf, neighbour, type Cmd } from '#lib/board-v2/model.js';
 	import FacetList from '#lib/board-v4/FacetList.svelte';
-	import ShortcutsDialog from '#lib/board-v4/ShortcutsDialog.svelte';
+	import ShortcutsDialog from '#lib/board-v6/ShortcutsDialog.svelte';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import FacetButton from '#lib/board-v6/FacetButton.svelte';
 	import Inspector from '#lib/board-v6/Inspector.svelte';
@@ -207,7 +207,7 @@
 	const unsortedAll = $derived(shown.filter((e) => !effective(board, e).bucket).length);
 	const progress = $derived({
 		studies: studies.filter((s) => board.item(s.slug).bucket).length,
-		library: boardElements.filter((e) => !effective(board, e).bucket).length
+		library: boardElements.filter((e) => effective(board, e).bucket).length
 	});
 	$effect(() => {
 		const v = view;
@@ -217,6 +217,21 @@
 		} catch {
 			// Not fatal.
 		}
+	});
+	// 시안 and 요소 are drawn anew each time their tab opens: come back to where each was left
+	// (not after 하나씩, which brings its element into view itself).
+	const scrollAt: Partial<Record<V5View, number>> = {};
+	let drawn: V5View | '' = '';
+	$effect.pre(() => {
+		const v = view;
+		untrack(() => {
+			const from = drawn;
+			if (from === 'studies' || from === 'library') scrollAt[from] = window.scrollY;
+			drawn = v;
+			const y = scrollAt[v];
+			if ((v === 'studies' || v === 'library') && from && from !== 'triage' && y)
+				void tick().then(() => requestAnimationFrame(() => window.scrollTo({ top: y })));
+		});
 	});
 	const queue = $derived(queueIds.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
 	const current = $derived(queue[triIndex]);
@@ -254,9 +269,12 @@
 		void q;
 		void sort;
 		void unsortedOnly;
+		// The queue filters on choices, so wait for the saved board (before it arrives the store holds
+		// only its starting values and the queue would list elements already sorted).
+		const loading = board.mode === 'loading';
 		const entering = lastView !== 'triage';
 		lastView = view;
-		if (view !== 'triage' || !ready) return;
+		if (view !== 'triage' || !ready || loading) return;
 		untrack(() => buildQueue(entering ? active : (current?.id ?? active)));
 	});
 	function jump(i: number) {
@@ -477,7 +495,7 @@
 	// Tabs in the order of use. 하나씩 보기 is a view of the 요소 tab, not a tab of its own.
 	const tabs = [
 		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${studies.length}`, countTip: '정한 시안', ref: false },
-		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}`, countTip: '안 고른 요소', ref: false },
+		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}/${boardElements.length}`, countTip: '정한 요소', ref: false },
 		// Reference tabs: no step, no count; on a phone they show their icon only.
 		{ id: 'compare', label: '비교', icon: Film, tip: '시안마다 랜딩 전체를 처음부터 끝까지 스크롤한 녹화를 크게 나란히', count: undefined, countTip: '', ref: true },
 		{ id: 'specs', label: '스펙', icon: ScrollText, tip: '시안마다 서체·색·움직임·효과를 정리한 스펙', count: undefined, countTip: '', ref: true },
@@ -578,7 +596,7 @@
 		data-sveltekit-reload
 		data-board-v6
 	>
-		<header class="sticky top-0 z-30 border-b bg-background/95 backdrop-blur" bind:clientHeight={topH}>
+		<header class="sticky top-0 z-30 border-b bg-background" bind:clientHeight={topH}>
 			<!-- Header: title · tabs · actions -->
 			<div class="flex h-13 min-w-0 items-center gap-3 px-4 max-md:h-12 max-md:gap-1.5 max-md:px-2">
 				<h1 class="text-sm font-semibold whitespace-nowrap max-md:sr-only">betlab 보드</h1>
@@ -589,7 +607,7 @@
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
-									<Tabs.Trigger {...props} value={t.id} class={cn('h-7 min-w-0 gap-1.5 px-3 text-[13px] whitespace-nowrap max-md:flex-1 max-md:gap-1 max-md:px-1 max-[420px]:text-xs', iconOnly && 'max-md:flex-none max-md:px-2.5')}>
+									<Tabs.Trigger {...props} value={t.id} class={cn('h-7 min-w-0 gap-1.5 px-3 text-[13px] whitespace-nowrap md:flex-none max-md:flex-1 max-md:gap-1 max-md:px-1 max-[420px]:text-xs', iconOnly && 'max-md:flex-none max-md:px-2.5')}>
 										<t.icon class={cn('size-3.5', !iconOnly && 'max-[420px]:hidden')} />
 										{#if iconOnly}<span class="max-md:sr-only">{t.label}</span>{:else}{t.label}{/if}
 										{#if t.count}<span class="text-[11px] text-muted-foreground tabular-nums" data-progress={t.id} aria-label="{t.countTip} {t.count()}">{t.count()}</span>{/if}
@@ -782,7 +800,7 @@
 							{@const shut = isCollapsed(g.key)}
 							<section role="group" aria-label={g.option?.title ?? '모든 요소'} class="mb-2">
 								{#if g.option}
-									<h2 class="sticky z-10 -mx-4 bg-background/95 px-4 backdrop-blur max-md:-mx-2 max-md:px-2" style="top: var(--top-h)">
+									<h2 class="sticky z-10 -mx-4 bg-background px-4 max-md:-mx-2 max-md:px-2" style="top: var(--top-h)">
 										<button
 											type="button"
 											class="flex h-9 w-full items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
@@ -968,7 +986,7 @@
 	<Sheet.Root bind:open={showRequests}>
 		<Sheet.Content side="right" class="w-full gap-3 overflow-y-auto sm:max-w-md" data-sveltekit-reload>
 			<Sheet.Header class="pb-0">
-				<Sheet.Title>Claude에게 보낸 요청</Sheet.Title>
+				<Sheet.Title>Claude에게 요청</Sheet.Title>
 				<Sheet.Description>요소·시안·짚은 지점을 담고 한 줄 적어 보낸다. <b class="font-semibold text-foreground">보낸 뒤 대화창에서 '보드 봐줘'라고 하면</b> Claude가 읽고 여기에 답을 단다.</Sheet.Description>
 			</Sheet.Header>
 			<div class="px-4 pb-6">

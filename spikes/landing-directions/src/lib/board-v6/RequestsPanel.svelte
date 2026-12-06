@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Requests to Claude, in shadcn parts: what was gathered with "담기", a text box, and the sent
+	// Requests to Claude, in shadcn parts: what was gathered with "요청에 담기", a text box, and the sent
 	// requests with status and Claude's reply. Same rules as board/Requests.svelte: a request is
 	// editable only once the server has confirmed it, edits go through drafts bound to the request,
 	// and its unsaved text is dropped only after a removal went through.
@@ -72,7 +72,7 @@
 				</Badge>
 			{:else}
 				<p class="text-xs text-muted-foreground">
-					요소·시안을 "담기"(R)로, 크게 보기의 흐름 막대에서 "이 지점 짚기"로 담으면 여기에 모인다.
+					요소·시안을 "요청에 담기"(R)로, 크게 보기의 흐름 막대에서 "이 지점 짚기"로 담으면 여기에 모인다.
 				</p>
 			{/each}
 		</div>

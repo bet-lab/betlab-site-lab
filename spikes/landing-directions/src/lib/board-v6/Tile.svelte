@@ -46,7 +46,7 @@
 			bucket ? `${bucketNames.element[bucket]}${inherited ? ` (시안 ${studyLabel}를 따름)` : ''}` : '안 고름',
 			item.like === 1 ? '좋아요' : item.like === -1 ? '싫어요' : '',
 			item.note?.trim() ? '메모 있음' : '',
-			inBasket ? '요청할 것에 담김' : ''
+			inBasket ? '요청에 담김' : ''
 		]
 			.filter(Boolean)
 			.join(', ')

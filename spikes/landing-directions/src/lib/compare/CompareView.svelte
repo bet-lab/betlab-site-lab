@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The board's 비교 tab: each study's landing recorded from top to bottom (the /k/ recordings),
 	// large and side by side, with the scenes in order. A clip plays only while it is on screen.
-	import Waves from '@lucide/svelte/icons/waves';
+	import Waves from '@lucide/svelte/icons/audio-waveform';
 	import { ROOT } from '#lib/board-v2/model.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { groups } from './concepts.js';

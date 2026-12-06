@@ -111,9 +111,9 @@
 					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={false} />
 					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">
 						<Button variant="outline" size="sm" onclick={() => onflow(s.slug)} disabled={!els.length} data-flow-study={s.slug}><Waves />흐름 보기</Button>
-						<Button variant="outline" size="sm" href="{ROOT}{s.slug}/" data-sveltekit-reload><ExternalLink />직접 열기</Button>
+						<Button variant="outline" size="sm" href="{ROOT}{s.slug}/" target="_blank" rel="noopener"><ExternalLink />직접 열기</Button>
 						<Button variant={inBasket ? 'secondary' : 'outline'} size="sm" aria-pressed={inBasket} onclick={() => toggleBasket(s.slug)}
-							><Send />{inBasket ? '담김' : '요청에 담기'}</Button
+							><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button
 						>
 					</div>
 				</div>

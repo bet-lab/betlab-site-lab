@@ -73,7 +73,7 @@
 	}
 	function pin(target: string) {
 		if (!ui.basket.includes(target)) toggleBasket(target);
-		toast.success(`${targetLabel(target)} 지점을 요청할 것에 담았다`);
+		toast.success(`${targetLabel(target)} 지점을 요청에 담았다`);
 	}
 
 	const el = $derived(queue[index]);
@@ -160,7 +160,7 @@
 					class="h-8 text-[13px]"
 					aria-pressed={inBasket}
 					onclick={() => toggleBasket(el.id)}
-					><Send />{inBasket ? 'Claude에게 요청할 것에 담김' : 'Claude에게 요청할 것에 담기'}<Kbd class="ml-auto">R</Kbd></Button
+					><Send />{inBasket ? '요청에 담김' : '요청에 담기'}<Kbd class="ml-auto">R</Kbd></Button
 				>
 			</aside>
 		</div>
