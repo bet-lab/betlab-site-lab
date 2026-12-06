@@ -15,7 +15,7 @@
 <svelte:window onkeydown={onkey} />
 
 <header class="nav" class:open>
-	<a class="mark" href="#top" aria-label="betlab, back to top"><Wordmark size="xs" /></a>
+	<a class="mark" href="#top" aria-label="betlab, back to top"><Wordmark size="s" /></a>
 	<nav aria-label="Primary">
 		<ul>
 			{#each items as n (n.id)}
@@ -74,13 +74,16 @@
 		outline: 1px solid var(--ember);
 		outline-offset: 4px;
 	}
-	/* The line of type the wordmark took the place of is still set; it stands on its baseline. */
+	/* The line of type the wordmark took the place of is still set; it stands on its baseline. It
+	   is taller than that type was, and takes no room above the baseline, so the line keeps its
+	   height and the wordmark rises out of it. */
 	.mark {
 		font: 500 17px/1 var(--sans);
 	}
 	.mark :global(svg) {
 		display: inline-block;
 		vertical-align: baseline;
+		margin-top: calc(-1 * var(--wordmark-s));
 	}
 	ul {
 		display: flex;

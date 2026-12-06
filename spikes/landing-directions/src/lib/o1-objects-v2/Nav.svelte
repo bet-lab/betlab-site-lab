@@ -35,7 +35,7 @@
 />
 
 <header class="nav" class:dark={dark && !open} class:open>
-	<a class="mark" href="#top" aria-label="betlab, home"><Wordmark size="xs" /></a>
+	<a class="mark" href="#top" aria-label="betlab, home"><Wordmark size="s" /></a>
 	<nav class="links" aria-label="Primary">
 		{#each nav as item (item.id)}
 			<a href={target(item.id)}>{item.en}</a>
@@ -111,7 +111,7 @@
 		padding: 8px 0 10px;
 	}
 	.mark :global(svg) {
-		height: var(--wordmark-xs);
+		height: var(--wordmark-s);
 	}
 	.links {
 		display: flex;

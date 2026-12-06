@@ -92,7 +92,7 @@
 				</mask>
 				<rect width="24" height="24" fill="currentColor" mask="url(#c-mark-cut)" />
 			</svg>
-			<span class="word"><Wordmark size="xs" /></span>
+			<span class="word"><Wordmark size="s" /></span>
 		</a>
 
 		<nav class="links" aria-label="Main">
@@ -257,7 +257,7 @@
 		height: 17px;
 	}
 	.word :global(svg) {
-		height: var(--wordmark-xs);
+		height: var(--wordmark-s);
 	}
 
 	.news {

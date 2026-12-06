@@ -32,7 +32,7 @@
 
 <header class="nav" class:open>
 	<div class="row">
-		<a class="wordmark" href="#top" aria-label="{lab.name} home"><Wordmark size="xs" /></a>
+		<a class="wordmark" href="#top" aria-label="{lab.name} home"><Wordmark size="s" /></a>
 		<nav class="links" aria-label="Primary">
 			<ul>
 				{#each nav as item (item.id)}
@@ -114,7 +114,7 @@
 		text-decoration: none;
 	}
 	.wordmark :global(svg) {
-		height: var(--wordmark-xs);
+		height: var(--wordmark-s);
 	}
 	.links ul {
 		display: flex;
