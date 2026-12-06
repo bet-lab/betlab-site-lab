@@ -10,6 +10,7 @@
 	import Header from '#lib/a4-lightlines/Header.svelte';
 	import Stage from '#lib/a4-lightlines/Stage.svelte';
 	import StillList from '#lib/a4-lightlines/StillList.svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab } from '#lib/content.js';
 	import { media } from '#lib/a4-lightlines/scenes.js';
 </script>
@@ -48,7 +49,7 @@
 
 	<footer id="a4-end">
 		<p class="who">
-			<span class="mark">{lab.name}</span>
+			<span class="mark"><Wordmark size="s" /></span>
 			<span>{lab.fullName}</span>
 		</p>
 		<p class="where">{lab.school}, {lab.university} · {lab.city}</p>
@@ -137,14 +138,16 @@
 		align-items: baseline;
 		gap: 16px;
 	}
+	/* The wordmark sits on the baseline of the line of type it took the place of, in that line's box. */
 	.mark {
 		font-family: var(--display);
-		font-stretch: 118%;
 		font-size: 20px;
-		font-weight: 400;
 		line-height: 1;
 		color: var(--text);
-		text-transform: none;
+	}
+	.mark :global(svg) {
+		display: inline-block;
+		height: var(--wordmark-s);
 	}
 	.up {
 		position: relative;
@@ -188,6 +191,9 @@
 		.mark {
 			font-size: 18px;
 		}
+		.mark :global(svg) {
+			height: var(--wordmark-xs);
+		}
 		.where {
 			grid-column: 1 / -1;
 			grid-row: 2;
@@ -217,6 +223,9 @@
 		}
 		.mark {
 			font-size: 16px;
+		}
+		.mark :global(svg) {
+			height: var(--wordmark-xs);
 		}
 		.where {
 			grid-column: 2;
@@ -251,6 +260,9 @@
 		}
 		.mark {
 			font-size: 14px;
+		}
+		.mark :global(svg) {
+			height: var(--wordmark-xs);
 		}
 		.where {
 			font-size: 10.5px;
