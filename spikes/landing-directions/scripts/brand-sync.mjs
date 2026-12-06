@@ -110,6 +110,42 @@ const drawn = (g, S) => {
 	return g.at[i - 1].map((v, k) => v + (g.at[i][k] - v) * t);
 };
 
+// The path data holds every master's outline more than once: the small cut redraws the same letter
+// at each of its sizes with only the sidebearing wider. So each master read above has copies to be
+// held against — the same numbers, moved sideways by half of what the advance gained. A master
+// damaged on its own no longer agrees with them. (What this cannot tell is a master the brand's
+// rules themselves drew differently everywhere; that is the brand's design, not damage.)
+for (const g of glyphs)
+	weights.forEach((S, k) => {
+		for (const opsz of sizes) {
+			const s = state(g.ch, S, opsz);
+			const shift = (s.advance - g.at[k][0]) / 2;
+			const nums = Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [];
+			if (!Array.isArray(s.commands) || s.commands.map((c) => c[0]).join('') !== g.ops || nums.length !== g.at[k].length - 1)
+				fail(`${g.ch} at S ${S}, opsz ${opsz} does not have the commands of the normal cut`);
+			// numbers come in x, y pairs; the path data is rounded to hundredths
+			const off = Math.max(...nums.map((v, i) => Math.abs(finite(v, `a number of ${g.ch}`) - (g.at[k][i + 1] + (i % 2 ? 0 : shift)))));
+			if (!(off <= 0.05)) fail(`${g.ch} at S ${S} is ${off.toFixed(2)} units from the same letter in the small cut (opsz ${opsz})`);
+		}
+	});
+
+// The path data also gives the letters at weights between the masters, straight from the brand's
+// own drawing rules. Those are not written out, but they are a second opinion on the masters: a
+// weight drawn between two masters has to land on what the brand drew there, number for number.
+for (const g of glyphs) {
+	const between = data.glyphs[g.ch].filter(
+		(s) => s.opsz === NORMAL && s.corner === 100 && s.ebar === 4 && !weights.includes(s.S) && s.S > weights[0] && s.S < weights.at(-1)
+	);
+	for (const s of between) {
+		const nums = [s.advance, ...(Array.isArray(s.commands) ? s.commands.flatMap((c) => c.slice(1)) : [])];
+		const ours = drawn(g, s.S);
+		if (!Array.isArray(s.commands) || s.commands.map((c) => c[0]).join('') !== g.ops || nums.length !== ours.length)
+			fail(`${g.ch} at S ${s.S} does not have the commands of the masters`);
+		const off = Math.max(...nums.map((v, k) => Math.abs(finite(v, `a number of ${g.ch} at S ${s.S}`) - ours[k])));
+		if (!(off <= TOLERANCE)) fail(`${g.ch} drawn at S ${s.S} between its masters is ${off.toFixed(2)} units from the brand's own S ${s.S}`);
+	}
+}
+
 // The logo file: one path per letter. It is the same word at the logo weight, so the outlines
 // above, drawn at that weight and set side by side, have to trace it — the whole of every
 // contour, inner ones too, within TOLERANCE — and have to paint the same ground: a contour that
@@ -305,6 +341,32 @@ for (const g of glyphs) {
 	});
 	if (new Set(ways).size !== 1) fail(`${g.ch} has a contour that runs a different way round between weights`);
 }
+
+// Between two masters. Each may be a sound letter and the weight between them still collapse: it
+// is drawn point by point, so the two have to pair up point for point — a master whose contour
+// starts somewhere else, say, does not. Told three ways, none of which trusts the pairing itself:
+// no point moves much farther than the two outlines are apart; the outline drawn part of the way
+// lies that part of the way between them; and it is a sound letter too.
+const apart = (a, b) => Math.max(reach(a, b), reach(b, a));
+for (const g of glyphs)
+	for (let i = 1; i < weights.length; i++) {
+		const [from, to] = [g.at[i - 1], g.at[i]];
+		const [a, b] = [trace(readDrawn(g, from)), trace(readDrawn(g, to))];
+		const gap = apart(a, b);
+		const span = `${g.ch} between S ${weights[i - 1]} and S ${weights[i]}`;
+		let move = 0;
+		for (let k = 1; k + 1 < from.length; k += 2) move = Math.max(move, Math.hypot(to[k] - from[k], to[k + 1] - from[k + 1]));
+		if (move > gap * 1.5 + TOLERANCE)
+			fail(`${span}: a point moves ${move.toFixed(1)} units where the outlines are ${gap.toFixed(1)} apart, so the two do not pair up point for point`);
+		for (const t of [0.25, 0.5, 0.75]) {
+			const mid = trace(readDrawn(g, from.map((v, k) => v + (to[k] - v) * t)));
+			const [da, db] = [apart(mid, a), apart(mid, b)];
+			if (da > gap * t * 1.25 + TOLERANCE || db > gap * (1 - t) * 1.25 + TOLERANCE)
+				fail(`${span}: the outline drawn ${t * 100}% of the way lies ${da.toFixed(1)} and ${db.toFixed(1)} units from them, not between them`);
+			const at = unsound(mid);
+			if (at) fail(`${span}: the outline drawn ${t * 100}% of the way is not a sound letter at ${at.map((v) => v.toFixed(1))}`);
+		}
+	}
 
 let x = 0;
 let worst = 0;
