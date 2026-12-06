@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Top navigation: ink on the light field, no bar behind it. Below 1080px the menu folds into a
 	// full-screen sheet. Links have no pages yet, so they point at #top.
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav, join } from '#lib/content.js';
 
 	let open = $state(false);
@@ -33,7 +34,7 @@
 <svelte:window onkeydown={onKey} />
 
 <header class="bar" class:open>
-	<a class="mark" href="#top" aria-label="{lab.name} — home">{lab.name}</a>
+	<a class="mark" href="#top" aria-label="{lab.name} — home"><Wordmark size="s" /></a>
 
 	<nav class="links" aria-label="Primary">
 		{#each nav as item (item.id)}
@@ -95,12 +96,18 @@
 		gap: 40px;
 		color: var(--ink);
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
-		font: 500 21px/1 var(--sans);
-		letter-spacing: -0.035em;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 33px;
+		padding: 6px 0 8px;
 		color: inherit;
 		text-decoration: none;
-		padding: 6px 0;
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-s);
 	}
 	.links {
 		margin-left: auto;

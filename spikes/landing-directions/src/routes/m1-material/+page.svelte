@@ -8,6 +8,7 @@
 	import Header from '#lib/m1-material/Header.svelte';
 	import Stage from '#lib/m1-material/Stage.svelte';
 	import StillList from '#lib/m1-material/StillList.svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab } from '#lib/content.js';
 	import { media } from '#lib/m1-material/scenes.js';
 </script>
@@ -46,7 +47,7 @@
 
 	<footer id="m1-end">
 		<p class="who">
-			<span class="mark">{lab.name}</span>
+			<span class="mark"><Wordmark label="betlab" /></span>
 			<span>{lab.fullName}</span>
 		</p>
 		<p class="where">{lab.school}, {lab.university} · {lab.city}</p>
@@ -114,10 +115,17 @@
 		align-items: baseline;
 		gap: 14px;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
-		font: 500 18px/1 var(--sans);
-		letter-spacing: -0.035em;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 18px;
+		padding-bottom: 3px;
 		color: var(--ink);
+	}
+	.mark :global(svg) {
+		height: var(--wordmark-xs);
 	}
 	.up {
 		font: 500 11px/1 var(--mono);
