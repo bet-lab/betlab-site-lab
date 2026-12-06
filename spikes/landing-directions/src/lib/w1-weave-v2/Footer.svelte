@@ -1,11 +1,12 @@
 <script lang="ts">
 	// Small closing index on the wall: wordmark and affiliation at left, the menu at right.
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav, join } from '#lib/content.js';
 </script>
 
 <footer class="foot">
 	<div class="sig">
-		<a class="wordmark" href="#top">betlab</a>
+		<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size="l" /></a>
 		<p>
 			{lab.fullName}<br />
 			{lab.school}, {lab.university}<br />
@@ -33,12 +34,19 @@
 		border-top: 1px solid rgba(35, 38, 47, 0.16);
 		color: var(--w-ink);
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.wordmark {
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		width: fit-content;
+		height: 30px;
+		padding-bottom: 8px;
 		color: inherit;
 		text-decoration: none;
-		font: 400 30px/1 var(--w-serif);
-		font-optical-sizing: auto;
-		letter-spacing: -0.02em;
+	}
+	.wordmark :global(svg) {
+		height: var(--wordmark-l);
 	}
 	p {
 		margin: 16px 0 0;
