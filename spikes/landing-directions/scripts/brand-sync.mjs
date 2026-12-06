@@ -207,37 +207,105 @@ const reach = (a, b) => {
 	for (const run of a) for (const [px, py] of run) far = Math.max(far, distance(b, px, py));
 	return far;
 };
+/** How many times the contours wind round a point. Both the logo file and the page paint where it is not zero. */
+const winding = (runs, px, py) => {
+	let turns = 0;
+	for (const run of runs)
+		for (let i = 1; i < run.length; i++) {
+			const [x0, y0] = run[i - 1];
+			const [x1, y1] = run[i];
+			const side = (x1 - x0) * (py - y0) - (px - x0) * (y1 - y0);
+			if (y0 <= py) {
+				if (y1 > py && side > 0) turns++;
+			} else if (y1 <= py && side < 0) turns--;
+		}
+	return turns;
+};
+/**
+ * Whether two sets of contours paint the same ground. The count of turns round a point changes
+ * only on crossing a contour, so every painted or unpainted region lies along some contour: walk
+ * all of them, of both sets, and ask on each side, a little way off, whether the two paint there.
+ * The count itself is taken — not the way round a contour goes — so a contour that doubles back on
+ * itself, or runs round twice, is seen for what it paints. What it cannot see is ground thinner
+ * than twice OFF, which is inside what TOLERANCE lets the outlines differ by anyway.
+ * Returns a point where they differ, or nothing.
+ */
+const OFF = TOLERANCE * 2;
+const STRIDE = 8;
+const differs = (a, b) => {
+	let [asked, clear] = [0, 0];
+	for (const runs of [a, b])
+		for (const run of runs)
+			for (let i = 1; i < run.length; i++) {
+				const [x0, y0] = run[i - 1];
+				const [ux, uy] = [run[i][0] - x0, run[i][1] - y0];
+				const len = Math.hypot(ux, uy);
+				if (!len) continue;
+				const pieces = Math.ceil(len / STRIDE);
+				for (let k = 0; k < pieces; k++) {
+					const t = (k + 0.5) / pieces;
+					for (const way of [1, -1]) {
+						const [px, py] = [x0 + ux * t + (-uy / len) * OFF * way, y0 + uy * t + (ux / len) * OFF * way];
+						asked++;
+						// too near an outline of either to say which side of both it is on
+						if (distance(a, px, py) <= TOLERANCE * 1.25 || distance(b, px, py) <= TOLERANCE * 1.25) continue;
+						clear++;
+						if ((winding(a, px, py) !== 0) !== (winding(b, px, py) !== 0)) return [px, py];
+					}
+				}
+			}
+	// corners and near-touching outlines drop some points; if most are dropped nothing was compared
+	if (!(clear >= asked * 0.8 && clear >= 200)) fail(`only ${clear} of ${asked} points were clear of the outlines: what they paint could not be compared`);
+	return null;
+};
+/**
+ * Whether a set of contours is a sound letter on its own: every stretch of every contour is an edge
+ * between painted and unpainted ground, wound round once. A contour that runs the wrong way, runs
+ * over itself or runs round twice fails this, at whatever weight — which matters for the masters
+ * the logo file cannot vouch for (it is drawn between two of them only).
+ * Returns a point where it is not, or nothing.
+ */
+const unsound = (runs) => {
+	let [asked, clear] = [0, 0];
+	for (const run of runs)
+		for (let i = 1; i < run.length; i++) {
+			const [x0, y0] = run[i - 1];
+			const [ux, uy] = [run[i][0] - x0, run[i][1] - y0];
+			const len = Math.hypot(ux, uy);
+			if (!len) continue;
+			const pieces = Math.ceil(len / STRIDE);
+			for (let k = 0; k < pieces; k++) {
+				const t = (k + 0.5) / pieces;
+				const [mx, my] = [x0 + ux * t, y0 + uy * t];
+				const sides = [1, -1].map((way) => [mx + (-uy / len) * OFF * way, my + (ux / len) * OFF * way]);
+				asked++;
+				if (sides.some(([px, py]) => distance(runs, px, py) <= TOLERANCE * 1.25)) continue;
+				clear++;
+				const turns = sides.map(([px, py]) => Math.abs(winding(runs, px, py))).sort();
+				if (turns[0] !== 0 || turns[1] !== 1) return [mx, my];
+			}
+		}
+	if (!(clear >= asked * 0.8 && clear >= 100)) fail(`only ${clear} of ${asked} points were clear of the outlines: the contours could not be checked`);
+	return null;
+};
 /** The way round a closed run goes: the sign of its area. */
 const turn = (run) => {
 	let twice = 0;
 	for (let i = 1; i < run.length; i++) twice += run[i - 1][0] * run[i][1] - run[i][0] * run[i - 1][1];
 	return Math.sign(twice);
 };
-/** Whether a point lies inside one closed run. */
-const within = (run, px, py) => {
-	let odd = false;
-	for (let i = 1; i < run.length; i++) {
-		const [x0, y0] = run[i - 1];
-		const [x1, y1] = run[i];
-		if (y0 > py !== y1 > py && px < x0 + ((py - y0) * (x1 - x0)) / (y1 - y0)) odd = !odd;
-	}
-	return odd;
-};
-/**
- * For every contour, whether the ground just inside it and just outside it is painted. Both the
- * logo file and the page fill where the contours wind round a point a number of times that is not
- * zero, and that number changes only on crossing a contour: outside a contour it is the turns of
- * the contours that hold it, inside it is that plus its own. This is exact for contours that do not
- * cross one another, whatever their size — nothing is sampled.
- */
-const ground = (runs) =>
-	runs.map((run, i) => {
-		const own = turn(run);
-		if (!own) fail('a contour encloses nothing');
-		const [px, py] = run[0];
-		const outside = runs.reduce((n, other, k) => (k !== i && within(other, px, py) ? n + turn(other) : n), 0);
-		return [outside + own !== 0, outside !== 0];
+// Every master on its own, and its contours running the same way round at every weight: between
+// two masters each number moves in a straight line, which only draws a letter if they agree.
+for (const g of glyphs) {
+	const ways = g.at.map((nums, k) => {
+		const runs = trace(readDrawn(g, nums));
+		const at = unsound(runs);
+		if (at) fail(`${g.ch} at S ${weights[k]} is not a sound outline at ${at.map((v) => v.toFixed(1))}: a contour runs the wrong way round or over itself`);
+		return runs.map(turn).join();
 	});
+	if (new Set(ways).size !== 1) fail(`${g.ch} has a contour that runs a different way round between weights`);
+}
+
 let x = 0;
 let worst = 0;
 [...WORD].forEach((ch, i) => {
@@ -246,9 +314,8 @@ let worst = 0;
 	const [file, ours] = [trace(readFile(paths[i])), trace(readDrawn(g, nums), x)];
 	const name = `letter ${i + 1} (${ch})`;
 	if (file.length !== ours.length) fail(`${name} has ${ours.length} contours, the logo file ${file.length}`);
-	const [painted, wanted] = [ground(ours), ground(file)];
 	const taken = new Set();
-	ours.forEach((run, k) => {
+	ours.forEach((run) => {
 		// the contour of the logo file this one traces: the nearest, and no other of ours may claim it
 		let [match, off] = [-1, Infinity];
 		file.forEach((other, j) => {
@@ -258,10 +325,11 @@ let worst = 0;
 		if (!(off <= TOLERANCE)) fail(`${name} lies ${off.toFixed(2)} units off the logo file`);
 		if (taken.has(match)) fail(`${name} draws two contours where the logo file has one`);
 		taken.add(match);
-		if (painted[k][0] !== wanted[match][0] || painted[k][1] !== wanted[match][1])
-			fail(`${name} paints differently from the logo file: a contour runs the wrong way round, so a counter fills or the letter empties`);
 		worst = Math.max(worst, off);
 	});
+	const at = differs(ours, file);
+	if (at)
+		fail(`${name} paints differently from the logo file at ${at.map((v) => v.toFixed(1))}: a contour runs the wrong way round or over itself, so a counter fills or the letter empties`);
 	x += nums[0];
 });
 if (Math.abs(x - width) > 0.01) fail(`the letters add up to ${x}, the logo file is ${width} wide`);
