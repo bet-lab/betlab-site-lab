@@ -37,6 +37,14 @@
 	let noRecording = $state<string[]>([]);
 </script>
 
+{#snippet actions(slug: string, n: number, inBasket: boolean)}
+	<Button variant="outline" size="sm" onclick={() => onflow(slug)} disabled={!n} data-flow-study={slug}><Waves />흐름 보기</Button>
+	<Button variant="outline" size="sm" href="{ROOT}{slug}/" target="_blank" rel="noopener"><ExternalLink />직접 열기</Button>
+	<Button variant={inBasket ? 'secondary' : 'outline'} size="sm" aria-pressed={inBasket} onclick={() => toggleBasket(slug)}
+		><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button
+	>
+{/snippet}
+
 <div class="grid gap-3 px-4 py-3 sm:px-5">
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
 		<p class="text-xs text-muted-foreground">
@@ -89,9 +97,13 @@
 						<div class="grid aspect-[16/10] place-items-center rounded-md bg-muted text-xs text-muted-foreground">녹화 없음</div>
 					{/if}
 				</div>
-				<div class="flex gap-2 overflow-x-auto pb-1 max-lg:col-span-2 max-lg:row-start-2 max-sm:col-span-1 max-sm:row-start-auto" aria-label="{s.label}의 요소">
+				<!-- Every element in view: the tiles wrap and share the row (a scrolling row hid 38 at 1440). -->
+				<div
+					class="grid grid-cols-[repeat(auto-fill,minmax(144px,1fr))] content-start gap-x-2 gap-y-3 max-lg:col-span-2 max-lg:row-start-2 max-sm:col-span-1 max-sm:row-start-auto"
+					aria-label="{s.label}의 요소"
+				>
 					{#each els as e (e.id)}
-						<div class="w-36 shrink-0">
+						<div class="min-w-0">
 							<Tile
 								el={e}
 								item={board.item(e.id)}
@@ -109,13 +121,7 @@
 				</div>
 				<div class="grid content-start gap-2">
 					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={false} />
-					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">
-						<Button variant="outline" size="sm" onclick={() => onflow(s.slug)} disabled={!els.length} data-flow-study={s.slug}><Waves />흐름 보기</Button>
-						<Button variant="outline" size="sm" href="{ROOT}{s.slug}/" target="_blank" rel="noopener"><ExternalLink />직접 열기</Button>
-						<Button variant={inBasket ? 'secondary' : 'outline'} size="sm" aria-pressed={inBasket} onclick={() => toggleBasket(s.slug)}
-							><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button
-						>
-					</div>
+					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">{@render actions(s.slug, els.length, inBasket)}</div>
 				</div>
 			</Card.Content>
 		</Card.Root>
