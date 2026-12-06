@@ -21,6 +21,19 @@ pnpm build               # 정적 출력(build/)
 node scripts/capture.mjs http://127.0.0.1:4173 a-instrument out/   # 1440×900·390×844 캡처
 ```
 
+## 워드마크
+
+머리줄과 끝 장면의 `betlab` 로고는 브랜드 리포(`bet-lab/betlab-brand`)가 그린 윤곽을 그대로 쓴다. `src/lib/brand/wordmark.ts`는 그 리포의 빌드에서 옮겨 적은 파일이라 손으로 고치지 않는다. 로고가 바뀌면 브랜드 리포를 받아 빌드한 뒤(`scripts/build_site.sh`) 다시 옮긴다.
+
+```sh
+node scripts/brand-sync.mjs <브랜드 리포를 받은 폴더>
+```
+
+- `src/lib/brand/Wordmark.svelte`가 글자마다 한 경로로 그린다. 색은 둘레 글의 색(`currentColor`)을 따르고, 높이는 놓는 자리의 CSS가 정한다.
+- 기본 굵기(S 54)·보통 판이다. `size`(보이는 높이, px)를 주면 24px 아래에서 브랜드의 작은 판 규칙대로 글자 사이가 벌어진다.
+- 로고 파일은 오픈 라이선스가 아니다. 쓰임은 브랜드 리포의 `LOGO.md`를 따른다(연구실 홈페이지는 써도 되는 자리다).
+- 지금 이 컴포넌트를 쓰는 판은 B3 v8·B3 v9다. 나머지 판의 머리줄은 그 판의 본문 서체로 친 글자다.
+
 ## 미리보기 서버
 
 `serve/serve.mjs`는 `build/`를 127.0.0.1에서만 내보내고 `/healthz`와 접근 기록을 둔다.

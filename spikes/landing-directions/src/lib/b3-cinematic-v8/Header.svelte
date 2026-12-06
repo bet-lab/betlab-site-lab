@@ -1,8 +1,9 @@
 <script lang="ts">
-	// Fixed header: the plain `betlab` wordmark on its own at upper left, a slim smoked-glass
+	// Fixed header: the betlab wordmark on its own at upper left, a slim smoked-glass
 	// navigation at upper right (T1 header recipe). Below 1100px the links fold into a Menu
 	// button that opens a glass panel.
 	import { tick } from 'svelte';
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { nav, join } from '#lib/content.js';
 
 	let { onLight = false }: { onLight?: boolean } = $props();
@@ -10,8 +11,6 @@
 	let open = $state(false);
 	let menuButton: HTMLButtonElement | undefined = $state();
 	let panel: HTMLElement | undefined = $state();
-
-	const letters = 'betlab'.split('');
 
 	async function toggle() {
 		open = !open;
@@ -35,11 +34,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:on-light={onLight}>
-	<a class="wordmark" href="#top" aria-label="betlab — home">
-		{#each letters as l, i (i)}
-			<span class="glyph" style:--i={i} aria-hidden="true">{l}</span>
-		{/each}
-	</a>
+	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size={22} /></a>
 
 	<nav class="glass desktop" aria-label="Primary">
 		<ul>
@@ -113,30 +108,29 @@
 		pointer-events: auto;
 	}
 
-	/* Wordmark: plain lowercase type, assembled letter by letter after the white veil lifts. */
+	/* Wordmark: the lab's logo. Its letters rise from the baseline one by one after the white veil lifts. */
 	.wordmark {
 		display: inline-flex;
-		align-items: flex-end;
+		align-items: center;
 		height: 44px;
 		color: #fff;
-		font: 400 31px/1 var(--b-sans);
-		letter-spacing: -0.035em;
 		text-decoration: none;
 		transition: color 0.4s ease;
 	}
 	.on-light .wordmark {
 		color: var(--b-ink);
 	}
-	.glyph {
-		display: inline-block;
-		padding-bottom: 6px;
-		clip-path: inset(-10% -10% 0 -10%);
+	.wordmark :global(svg) {
+		height: var(--wm, 22px);
+	}
+	.wordmark :global(path) {
 		animation: glyph-in 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) both;
 		animation-delay: calc(0.95s + var(--i) * 70ms);
 	}
 	@keyframes glyph-in {
 		from {
-			transform: translateY(105%);
+			/* In the units of the outlines: just past the height of the wordmark. */
+			transform: translateY(770px);
 			opacity: 0;
 		}
 		40% {
@@ -341,8 +335,8 @@
 		.menu-button {
 			display: inline-flex;
 		}
-		.wordmark {
-			font-size: 27px;
+		.wordmark :global(svg) {
+			height: var(--wm-s, 20px);
 		}
 	}
 	@media (min-width: 1100px) {
@@ -353,7 +347,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.glyph {
+		.wordmark :global(path) {
 			animation: none;
 		}
 		.menu-panel,

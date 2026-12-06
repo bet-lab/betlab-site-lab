@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Closing index (round-1 B "indexed identity ending"): numbered mono entries on night, then the
-	// plain wordmark. People, News and Blog have no material yet, so they are index entries here — this
+	// wordmark. People, News and Blog have no material yet, so they are index entries here — this
 	// also gives every remaining menu fragment (#people, #news, #blog, #ko) a real target.
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav } from '#lib/content.js';
 
 	const built = new Set(['research', 'projects', 'software', 'publications']);
@@ -17,7 +18,7 @@
 		<li id="ko" lang="ko"><span class="n">KO</span>{lab.nameKo}</li>
 	</ol>
 	<div class="identity">
-		<span class="mark" aria-hidden="true">betlab</span>
+		<span class="mark"><Wordmark /></span>
 		<p class="rights">{lab.fullName} · {lab.school}, {lab.university} · {lab.city}</p>
 	</div>
 </footer>
@@ -65,9 +66,17 @@
 		gap: 24px;
 		margin-top: 180px;
 	}
+	/* The wordmark keeps the box and the baseline of the line of type it took the place of. */
 	.mark {
-		font: 300 128px/0.8 var(--b-sans);
-		letter-spacing: -0.045em;
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 0.8em;
+		padding-bottom: 0.04em;
+		font-size: 128px;
+	}
+	.mark :global(svg) {
+		height: 0.656em;
 	}
 	.rights {
 		margin: 0;
