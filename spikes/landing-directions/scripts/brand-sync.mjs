@@ -68,6 +68,18 @@ try {
 }
 const [upm, ascender] = [positive(data.upm, 'upm'), positive(data.ascender, 'ascender')];
 for (const ch of GLYPHS) if (!Array.isArray(data.glyphs?.[ch])) fail(`the path data has no states for ${ch}`);
+// A state is told by its weight, size, corner and e bar. With two under one name it is anyone's
+// guess which a reader takes, and holding one of them against the rest says nothing of the other:
+// there may be only one.
+for (const ch of GLYPHS) {
+	const seen = new Set();
+	for (const s of data.glyphs[ch]) {
+		if (!s || typeof s !== 'object') fail(`a state of ${ch} is not an object`);
+		const name = `S ${s.S}, opsz ${s.opsz}, corner ${s.corner}, ebar ${s.ebar}`;
+		if (seen.has(name)) fail(`the path data draws ${ch} more than once at ${name}`);
+		seen.add(name);
+	}
+}
 const state = (ch, S, opsz) =>
 	data.glyphs[ch].find((s) => s.S === S && s.opsz === opsz && s.corner === 100 && s.ebar === 4);
 
