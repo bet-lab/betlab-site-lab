@@ -45,7 +45,7 @@
 		<li id="ko" lang="ko"><span class="n">KO</span>{lab.nameKo}</li>
 	</ol>
 	<div class="identity">
-		<span class="mark"><Wordmark size="2xl" /></span>
+		<span class="mark"><Wordmark size={['2xl', 'xl']} /></span>
 		<p>{lab.school}, {lab.university} · {lab.city}</p>
 	</div>
 </footer>
@@ -183,9 +183,6 @@
 		padding-bottom: 0.04em;
 		font-size: 72px;
 	}
-	.mark :global(svg) {
-		height: var(--wordmark-2xl);
-	}
 	.identity p {
 		margin: 0;
 		font: 400 11px/1.4 var(--b-mono);
@@ -252,8 +249,11 @@
 		.mark {
 			font-size: 56px;
 		}
-		.mark :global(svg) {
-			height: var(--wordmark-xl);
+		.mark :global(svg[data-size='2xl']) {
+			display: none;
+		}
+		.mark :global(svg[data-size='xl']) {
+			display: block;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

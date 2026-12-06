@@ -37,7 +37,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:on-light={onLight}>
-	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size="l" /></a>
+	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size={['l', 'm']} /></a>
 
 	<nav class="glass desktop" aria-label="Primary">
 		<ul>
@@ -122,9 +122,6 @@
 	}
 	.on-light .wordmark {
 		color: var(--b-ink);
-	}
-	.wordmark :global(svg) {
-		height: var(--wordmark-l);
 	}
 	.wordmark :global(path) {
 		animation: glyph-in 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) both;
@@ -338,8 +335,11 @@
 		.menu-button {
 			display: inline-flex;
 		}
-		.wordmark :global(svg) {
-			height: var(--wordmark-m);
+		.wordmark :global(svg[data-size='l']) {
+			display: none;
+		}
+		.wordmark :global(svg[data-size='m']) {
+			display: block;
 		}
 	}
 	@media (min-width: 1100px) {

@@ -32,7 +32,7 @@
 <svelte:window {onkeydown} />
 
 <header class="bar tone-{open ? 'paper' : tone}">
-	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size="m" /></a>
+	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size={['m', 's']} /></a>
 	<nav class="menu" aria-label="Primary">
 		<ul>
 			{#each nav as item (item.id)}
@@ -129,9 +129,6 @@
 		padding-bottom: 10px;
 		color: inherit;
 		text-decoration: none;
-	}
-	.wordmark :global(svg) {
-		height: var(--wordmark-m);
 	}
 	.menu {
 		display: flex;
@@ -314,8 +311,11 @@
 			height: 27px;
 			padding-bottom: 8px;
 		}
-		.wordmark :global(svg) {
-			height: var(--wordmark-s);
+		.wordmark :global(svg[data-size='m']) {
+			display: none;
+		}
+		.wordmark :global(svg[data-size='s']) {
+			display: block;
 		}
 	}
 </style>
