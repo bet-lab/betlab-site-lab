@@ -1,12 +1,17 @@
 <script lang="ts">
 	// The betlab wordmark, drawn from the brand repository's outlines (wordmark.ts) in the colour of
-	// the text around it. Its height is set in CSS (1em unless the place says otherwise) and the
-	// width follows. At 24px and below the brand's small cut moves the letters apart so the gaps
-	// between them stay open: the wordmark reads the height it is shown at and follows it, whatever
-	// set that height. `size` (px) is only what to draw before it can look — on the prerendered page.
+	// the text around it. Its height is set in CSS — one of the standard heights,
+	// `height: var(--wordmark-l)` — and the width follows. The wordmark reads the height it is shown
+	// at and follows it, whatever set that height: the stroke weight that goes with the size
+	// (standard.svelte.ts), and at 24px and below the brand's small cut, which moves the letters
+	// apart so the gaps between them stay open.
+	//
+	// `size` is the height to draw for before it can look — on the prerendered page: a standard
+	// size or px. `weight` (S) pins the stroke weight instead of following the size.
+	import { gapAt, sizes, weightAt, type Size } from './standard.svelte.js';
 	import { wordmark as w } from './wordmark.js';
 
-	let { size }: { size?: number } = $props();
+	let { size, weight }: { size?: Size | number; weight?: number } = $props();
 
 	let svg: SVGSVGElement | undefined = $state();
 	/** The height it is laid out at, once it is on screen. */
@@ -21,32 +26,56 @@
 		return () => watch.disconnect();
 	});
 
+	const height = $derived(shown ?? (typeof size === 'string' ? sizes[size] : size));
+	const stroke = $derived(weight ?? (height === undefined ? w.weight : weightAt(height)));
 	/** What every gap between letters gains at this height, in the units of the outlines. */
-	const gain = $derived.by(() => {
-		const h = shown ?? size;
-		if (h === undefined) return 0;
-		const rows = w.smallCut;
-		if (h <= rows[0][0]) return rows[0][1];
-		for (let i = 1; i < rows.length; i++) {
-			const [h0, g0] = rows[i - 1];
-			const [h1, g1] = rows[i];
-			if (h <= h1) return g0 + ((g1 - g0) * (h - h0)) / (h1 - h0);
-		}
-		return 0;
+	const gain = $derived(height === undefined ? 0 : gapAt(height));
+
+	/** Numbers each path command takes. */
+	const takes: Record<string, number> = { M: 2, L: 2, C: 6, Z: 0 };
+
+	/** The letters at this weight, each with the place it starts at, and the width of the word. */
+	const drawn = $derived.by(() => {
+		const marks = w.weights;
+		const S = Math.min(marks[marks.length - 1], Math.max(marks[0], stroke));
+		let hi = 1;
+		while (hi < marks.length - 1 && marks[hi] < S) hi++;
+		const t = (S - marks[hi - 1]) / (marks[hi] - marks[hi - 1]);
+		let x = 0;
+		const letters = w.word.map((g, i) => {
+			const { ops, at } = w.glyphs[g];
+			const [from, to] = [at[hi - 1], at[hi]];
+			const n = (k: number) => +(from[k] + (to[k] - from[k]) * t).toFixed(2);
+			let d = '';
+			let k = 1;
+			for (const op of ops) {
+				d += op;
+				for (let j = 0; j < takes[op]; j++) d += (j ? ' ' : '') + n(k++);
+			}
+			const letter = { d, x: +(x + gain * 0.5).toFixed(2) };
+			x += n(0) + gain;
+			return letter;
+		});
+		return { letters, width: +x.toFixed(2) };
 	});
-	const width = $derived(w.width + gain * w.letters.length);
+
+	/** The standard heights, where the place that sets this wordmark's height can read them. */
+	const heights = Object.entries(sizes)
+		.map(([name, px]) => `--wordmark-${name}:${px}px`)
+		.join(';');
 </script>
 
 <!-- Each letter sits in a group that carries its place, so a place may move the letter itself. -->
 <svg
 	bind:this={svg}
-	viewBox="0 0 {width} {w.height}"
-	style:aspect-ratio="{width} / {w.height}"
+	viewBox="0 0 {drawn.width} {w.height}"
+	style={heights}
+	style:aspect-ratio="{drawn.width} / {w.height}"
 	aria-hidden="true"
 	focusable="false"
 >
-	{#each w.letters as d, i (i)}
-		<g transform="translate({gain * (i + 0.5)})"><path {d} style:--i={i} /></g>
+	{#each drawn.letters as letter, i (i)}
+		<g transform="translate({letter.x})"><path d={letter.d} style:--i={i} /></g>
 	{/each}
 </svg>
 

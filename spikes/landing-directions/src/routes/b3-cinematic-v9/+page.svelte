@@ -64,17 +64,6 @@
 
 	/** Header switches its wordmark to ink while it sits over a light section. */
 	let onLight = $state(false);
-	/**
-	 * Header wordmark height to compare: `?wm=26` (px, 14–40, on wide screens; narrow screens take
-	 * nine tenths of it, not below 14). For choosing a size; goes once one is chosen.
-	 */
-	const wordmarkSize: Attachment<HTMLElement> = (root) => {
-		const px = Number(new URLSearchParams(location.search).get('wm'));
-		if (!(px >= 14 && px <= 40)) return;
-		root.style.setProperty('--wm', `${px}px`);
-		root.style.setProperty('--wm-s', `${Math.max(14, Math.round(px * 0.9))}px`);
-	};
-
 	const toneWatch: Attachment<HTMLElement> = (root) => {
 		let raf = 0;
 		const update = () => {
@@ -139,7 +128,7 @@
 	</dl>
 {/snippet}
 
-<div class="b-root" id="top" {@attach toneWatch} {@attach guard} {@attach wordmarkSize}>
+<div class="b-root" id="top" {@attach toneWatch} {@attach guard}>
 	<a class="skip" href="#doors">Skip to content</a>
 	<Header {onLight} />
 
