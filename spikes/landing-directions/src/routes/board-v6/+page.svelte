@@ -92,9 +92,12 @@
 	let pushFrom: From = '';
 	/** The tab whose card added the current history step ('' for any other step). */
 	let entryFrom = $state<From>('');
+	/** How many steps back that card is. */
+	let entryDepth = $state(0);
 	$effect(() => {
 		// Back and forward land on a step: its origin comes with the step's state.
 		entryFrom = page.state.specFrom ?? '';
+		entryDepth = page.state.specDepth ?? (entryFrom ? 1 : 0);
 	});
 	function openSpec(slug: string) {
 		pushFrom = view === 'studies' || view === 'compare' ? view : '';
@@ -103,6 +106,8 @@
 	}
 	/** The query string the board last asked to write (not reactive). */
 	let written = '';
+	/** The tab of the last write (not reactive): a change of tab adds a history step. */
+	let writtenView: V5View | '' = '';
 	let choice = $state<Choice>({});
 	let q = $state('');
 	let group = $state(DEFAULT_GROUP);
@@ -161,13 +166,19 @@
 		view = fromUrl.view;
 		specPlace = { s: sp.get('s') ?? '', term: sp.get('term') ?? '' };
 		written = location.search;
+		writtenView = view;
 		// Back and forward through the steps the board added: take the tab and place from the URL.
 		const onpop = () => {
 			const at = new URLSearchParams(location.search);
 			written = location.search;
 			specPlace = { s: at.get('s') ?? '', term: at.get('term') ?? '' };
 			// No ?v= is the 시안 tab: the board leaves it out when writing.
-			view = readV5(at, 'studies').view;
+			const back = readV5(at, 'studies');
+			writtenView = back.view;
+			// Back from 하나씩 to the grid: as its own exit does, select and show the element it was on.
+			if (view === 'triage' && back.view === 'library') return void exitTriage();
+			if (elementById.has(back.sel)) active = anchor = back.sel;
+			view = back.view;
 		};
 		addEventListener('popstate', onpop);
 		choice = fromUrl.choice;
@@ -265,7 +276,8 @@
 			if (from === 'studies' || from === 'library' || from === 'compare') scrollAt[from] = window.scrollY;
 			drawn = v;
 			const y = scrollAt[v];
-			if ((v === 'studies' || v === 'library' || v === 'compare') && from && from !== 'triage' && y) scrollBackTo(y);
+			// A tab not opened yet starts at its top, not at the last tab's depth.
+			if ((v === 'studies' || v === 'library' || v === 'compare') && from && from !== 'triage') scrollBackTo(y ?? 0);
 		});
 	});
 	const queue = $derived(queueIds.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
@@ -288,18 +300,29 @@
 		const next = sp.size ? `?${sp.toString().replace(/%2C/g, ',')}` : '';
 		const push = pushFrom;
 		pushFrom = '';
+		const tabStep = writtenView !== '' && view !== writtenView;
 		// replaceState lands a tick late: compare with what was last written, not with location.
 		if (next !== written)
 			untrack(() => {
+				const inSpec = (v: V5View | '') => v === 'specs' || v === 'terms';
 				if (push) {
 					entryFrom = push;
-					pushState(next, { specFrom: push });
-				} else if (entryFrom && view === entryFrom) {
-					// A card's step, left by the tab row for the tab it came from: step back instead, so
-					// no second, identical step waits behind it.
-					history.back();
-				} else replaceState(next || location.pathname, entryFrom ? { specFrom: entryFrom } : {});
+					entryDepth = 1;
+					pushState(next, { specFrom: push, specDepth: 1 });
+				} else if (tabStep) {
+					// Every change of tab is a step back can retrace; filters, search and selection are not.
+					// Between 스펙 and 용어 사전 the card stays reachable, one step further back.
+					if (entryFrom && inSpec(view) && inSpec(writtenView)) {
+						entryDepth += 1;
+						pushState(next, { specFrom: entryFrom, specDepth: entryDepth });
+					} else {
+						entryFrom = '';
+						entryDepth = 0;
+						pushState(next || location.pathname, {});
+					}
+				} else replaceState(next || location.pathname, entryFrom ? { specFrom: entryFrom, specDepth: entryDepth } : {});
 			});
+		writtenView = view;
 		written = next;
 	});
 
@@ -979,7 +1002,7 @@
 						bind:tab={() => (view === 'terms' ? 'terms' : 'studies'), (t) => (view = t === 'terms' ? 'terms' : 'specs')}
 						place={specPlace}
 						onplace={(p) => (specPlace = p)}
-						back={entryFrom ? { label: entryFrom === 'compare' ? '비교로 돌아가기' : '시안으로 돌아가기', go: () => history.back() } : undefined}
+						back={entryFrom ? { label: entryFrom === 'compare' ? '비교로 돌아가기' : '시안으로 돌아가기', go: () => history.go(-entryDepth) } : undefined}
 					/>
 				{/await}
 			{/if}

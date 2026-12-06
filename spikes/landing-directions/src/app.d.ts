@@ -8,6 +8,8 @@ declare global {
 		interface PageState {
 			/** Board v6: this history step opened 스펙 from a card on this tab; going back returns there. */
 			specFrom?: 'studies' | 'compare';
+			/** How many steps back that card is (1 on the card's own step, more after 스펙 ↔ 용어 사전). */
+			specDepth?: number;
 		}
 		// interface Platform {}
 	}
