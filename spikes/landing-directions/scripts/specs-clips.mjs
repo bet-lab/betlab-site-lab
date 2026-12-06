@@ -13,8 +13,8 @@
 //
 // The recordings are media, not source: a fresh checkout has clips.json but no files, and the spec
 // page shows an empty plate for each until this script is run on that machine (the page links the
-// files only in the browser, so the build never depends on them). On the machine that keeps the
-// media, run `pnpm media:manifest` after recording, as for any new media file.
+// files only in the browser, so the build never depends on them). For the same reason they are not
+// on media-manifest.json: copy static/specs/media to another checkout and the page shows them there.
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -170,4 +170,4 @@ for (const c of wanted(only)) {
 	console.log(`${c.study}/${c.key}  ${c.from}→${c.to}  ${dur.toFixed(1)} s`);
 }
 await browser.close();
-console.log('recorded. Where this machine keeps the media list, run: pnpm media:manifest');
+console.log('recorded.');

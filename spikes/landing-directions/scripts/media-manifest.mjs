@@ -29,8 +29,14 @@ function walk(dir, url) {
 	return found;
 }
 
+// The spec page's recordings (static/specs/media, made by scripts/specs-clips.mjs) are left off:
+// the page links them only in the browser, so no build follows them, and a machine without them
+// shows an empty plate in their place. Listing them would fail every build that has not copied them.
+const UNLISTED = new Set(['specs']);
+
 const files = [];
 for (const dir of readdirSync(staticDir).sort()) {
+	if (UNLISTED.has(dir)) continue;
 	const media = join(staticDir, dir, 'media');
 	if (existsSync(media) && statSync(media).isDirectory()) files.push(...walk(media, `/${dir}/media`));
 }
