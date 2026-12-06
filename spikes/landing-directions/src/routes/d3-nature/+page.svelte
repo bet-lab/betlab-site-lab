@@ -300,17 +300,9 @@
 		height: 20px;
 		margin: 0;
 	}
+	/* the row is set on a common baseline: the wordmark stands on the baseline of the address */
 	.foot .mark :global(svg) {
 		height: var(--wordmark-s);
-		/* a hair below the old line's baseline, so the footer keeps its height in both engines */
-		margin-top: 0.3px;
-	}
-	/* the logo is wider than the old word; where the line is tight it takes the gap, so the address
-	   wraps at the width it always did */
-	@media (min-width: 700px) and (max-width: 800px) {
-		.foot .mark {
-			margin-right: -10.3px;
-		}
 	}
 	.aff {
 		margin: 0;
