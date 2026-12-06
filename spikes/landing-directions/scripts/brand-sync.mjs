@@ -112,7 +112,8 @@ const drawn = (g, S) => {
 
 // The logo file: one path per letter. It is the same word at the logo weight, so the outlines
 // above, drawn at that weight and set side by side, have to trace it — the whole of every
-// contour, inner ones too, within TOLERANCE.
+// contour, inner ones too, within TOLERANCE — and have to paint the same ground: a contour that
+// runs the other way round lies in the same place and still fills a letter's counter.
 const logo = resolve(brand, 'dist/logo/betlab-wordmark-light.svg');
 const svg = readFileSync(logo, 'utf8');
 const box = /viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/.exec(svg);
@@ -186,24 +187,55 @@ const readDrawn = (g, nums) => {
 	}
 	return commands;
 };
+/** How far a point lies from the lines of `runs`. */
+const distance = (runs, px, py) => {
+	let near = Infinity;
+	for (const run of runs)
+		for (let i = 1; i < run.length; i++) {
+			const [x0, y0] = run[i - 1];
+			const [x1, y1] = run[i];
+			const [ux, uy] = [x1 - x0, y1 - y0];
+			const len = ux * ux + uy * uy;
+			const t = len ? Math.min(1, Math.max(0, ((px - x0) * ux + (py - y0) * uy) / len)) : 0;
+			near = Math.min(near, Math.hypot(px - (x0 + ux * t), py - (y0 + uy * t)));
+		}
+	return near;
+};
 /** The farthest any point of `a` lies from the lines of `b`. */
 const reach = (a, b) => {
 	let far = 0;
-	for (const run of a)
-		for (const [px, py] of run) {
-			let near = Infinity;
-			for (const other of b)
-				for (let i = 1; i < other.length; i++) {
-					const [x0, y0] = other[i - 1];
-					const [x1, y1] = other[i];
-					const [ux, uy] = [x1 - x0, y1 - y0];
-					const len = ux * ux + uy * uy;
-					const t = len ? Math.min(1, Math.max(0, ((px - x0) * ux + (py - y0) * uy) / len)) : 0;
-					near = Math.min(near, Math.hypot(px - (x0 + ux * t), py - (y0 + uy * t)));
-				}
-			far = Math.max(far, near);
-		}
+	for (const run of a) for (const [px, py] of run) far = Math.max(far, distance(b, px, py));
 	return far;
+};
+/** Whether a point is painted: how many times the contours wind round it is not zero (the fill rule both use). */
+const painted = (runs, px, py) => {
+	let turns = 0;
+	for (const run of runs)
+		for (let i = 1; i < run.length; i++) {
+			const [x0, y0] = run[i - 1];
+			const [x1, y1] = run[i];
+			const side = (x1 - x0) * (py - y0) - (px - x0) * (y1 - y0);
+			if (y0 <= py) {
+				if (y1 > py && side > 0) turns++;
+			} else if (y1 <= py && side < 0) turns--;
+		}
+	return turns !== 0;
+};
+/** A point where the two paint differently, away from both outlines; nothing if they paint alike. */
+const GRID = 12;
+const mismatch = (a, b) => {
+	const xs = b.flat().map((p) => p[0]);
+	const ys = b.flat().map((p) => p[1]);
+	let probes = 0;
+	for (let py = Math.min(...ys) - GRID / 2; py <= Math.max(...ys) + GRID; py += GRID)
+		for (let px = Math.min(...xs) - GRID / 2; px <= Math.max(...xs) + GRID; px += GRID) {
+			// right by an outline the two may differ by the tolerance; that is the other check's business
+			if (distance(a, px, py) <= TOLERANCE * 2 || distance(b, px, py) <= TOLERANCE * 2) continue;
+			probes++;
+			if (painted(a, px, py) !== painted(b, px, py)) return [px, py];
+		}
+	if (probes < 100) fail('too few points to compare what the outlines paint');
+	return null;
 };
 let x = 0;
 let worst = 0;
@@ -214,6 +246,8 @@ let worst = 0;
 	if (file.length !== ours.length) fail(`letter ${i + 1} (${ch}) has ${ours.length} contours, the logo file ${file.length}`);
 	const off = Math.max(reach(ours, file), reach(file, ours));
 	if (!(off <= TOLERANCE)) fail(`letter ${i + 1} (${ch}) lies ${off.toFixed(2)} units off the logo file`);
+	const at = mismatch(ours, file);
+	if (at) fail(`letter ${i + 1} (${ch}) paints differently from the logo file at ${at.map((v) => v.toFixed(0))} (a contour runs the wrong way round?)`);
 	worst = Math.max(worst, off);
 	x += nums[0];
 });
