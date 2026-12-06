@@ -8,6 +8,8 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
+	import MessageSquareText from '@lucide/svelte/icons/message-square-text';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import type { BoardStore } from '../board/store.svelte.js';
@@ -28,8 +30,11 @@
 		/** Start playing the whole study (from `startAt`, usually 0). */
 		autoplay?: boolean;
 		onclose: (lastId: string) => void;
+		/** Open the request panel over the viewer (the board's "Claude에게 요청", with its count) — under the verdict. */
+		onrequest?: () => void;
+		requestCount?: number;
 	};
-	let { board, list, startId, startAt, autoplay = false, onclose }: Props = $props();
+	let { board, list, startId, startAt, autoplay = false, onclose, onrequest, requestCount = 0 }: Props = $props();
 
 	let open = $state(true);
 	// The viewer is created anew (keyed) for each opening, so the start props are read once.
@@ -78,12 +83,21 @@
 </script>
 
 <!-- Esc always closes the live view, even when another layer (the phone sheet it was opened
-     from) took over the dialog's own Esc handling. -->
+     from) took over the dialog's own Esc handling; but not from the request panel opened over it. -->
 <svelte:window
 	onkeydown={(e) => {
-		if (e.key === 'Escape' && open) open = false;
+		if (e.key !== 'Escape' || !open) return;
+		if ((e.target as Element | null)?.closest?.('[data-over-viewer]')) return;
+		open = false;
 	}}
 />
+
+{#snippet request()}
+	<Button variant="outline" size="sm" class="h-8 gap-1.5" onclick={onrequest} aria-label="Claude에게 요청{requestCount ? ` (${requestCount})` : ''}" data-viewer-request>
+		<MessageSquareText />Claude에게 요청
+		{#if requestCount}<Badge class="h-4.5 min-w-4.5 rounded-full bg-brand px-1 text-[11px] text-brand-foreground tabular-nums">{requestCount}</Badge>{/if}
+	</Button>
+{/snippet}
 
 <Dialog.Root
 	bind:open
@@ -134,7 +148,11 @@
 					>
 				</p>
 				<Verdict {board} id={el.id} name={el.handle} kind="element" study={el.study} />
-				<p class="text-xs text-muted-foreground" aria-hidden="true">요청에 담긴 것: {ui.basket.length}개</p>
+				{#if onrequest}
+					<div>{@render request()}</div>
+				{:else}
+					<p class="text-xs text-muted-foreground" aria-hidden="true">요청에 담긴 것: {ui.basket.length}개</p>
+				{/if}
 				<p class="text-xs text-muted-foreground">
 					아래 막대의 띠가 이 시안의 요소다. 스크롤하면 지금 요소가 따라 바뀌고, "이 지점 짚기"로 지금 순간을 담을 수 있다.
 				</p>

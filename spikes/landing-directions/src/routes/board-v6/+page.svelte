@@ -123,6 +123,7 @@
 	let viewer = $state<{ list: string[]; startId: string; startAt?: number; autoplay?: boolean } | null>(null);
 	let showHowTo = $state(false);
 	let showRequests = $state(false);
+	let requestsMounted = $state(false);
 	let showHelp = $state(false);
 	let filterSheet = $state(false);
 	let searchOpen = $state(false);
@@ -1053,9 +1054,10 @@
 		</Sheet.Content>
 	</Sheet.Root>
 
-	<!-- Requests to Claude -->
-	<Sheet.Root bind:open={showRequests}>
-		<Sheet.Content side="right" class="w-full gap-3 overflow-y-auto sm:max-w-md" data-sveltekit-reload>
+	<!-- Requests to Claude. Mounted only while open, so it lands above the live view when opened from it. -->
+	{#if showRequests || requestsMounted}
+	<Sheet.Root bind:open={showRequests} onOpenChangeComplete={(o) => (requestsMounted = o)}>
+		<Sheet.Content side="right" class="w-full gap-3 overflow-y-auto sm:max-w-md" data-sveltekit-reload data-over-viewer>
 			<Sheet.Header class="pb-0">
 				<Sheet.Title>Claude에게 요청</Sheet.Title>
 				<Sheet.Description>요소·시안·짚은 지점을 담고 한 줄 적어 보낸다. <b class="font-semibold text-foreground">보낸 뒤 대화창에서 '보드 봐줘'라고 하면</b> Claude가 읽고 여기에 답을 단다.</Sheet.Description>
@@ -1065,6 +1067,7 @@
 			</div>
 		</Sheet.Content>
 	</Sheet.Root>
+	{/if}
 
 	{#if viewer}
 		{#key viewer}
@@ -1075,6 +1078,8 @@
 				startAt={viewer.startAt}
 				autoplay={viewer.autoplay}
 				onclose={closeViewer}
+				onrequest={() => (showRequests = true)}
+				requestCount={requestBadge}
 			/>
 		{/key}
 	{/if}
