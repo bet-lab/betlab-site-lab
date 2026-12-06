@@ -4,24 +4,38 @@
 	// street with two towers) are reused by every transition, so only the transition differs. The
 	// scroll demos draw a small scrollbar on the right: its thumb is the pretend scroll position.
 	import {
+		axesAt,
+		camAt,
 		drawDither,
 		drawDuotone,
+		drawFlyThrough,
 		drawGradientWipe,
 		drawGrain,
 		drawHalftone,
+		drawOrbit,
 		drawStipple,
+		HOLD_SPAN,
+		holdProgress,
+		holdScrollAt,
 		scrollAt,
 		seedParticles,
+		snapAt,
 		stepParticles,
-		ticker
+		ticker,
+		typedAt,
+		typeTimes,
+		WHEEL_MAX,
+		wheelAt
 	} from './demos.js';
 
 	let { kind }: { kind: string } = $props();
 
-	const SCROLLERS = ['scrub', 'trigger', 'pin', 'parallax', 'scrollytelling'];
-	const CANVAS_LOOP = ['grain', 'particles', 'flow-field', 'gradient-wipe'];
+	const SCROLLERS = ['scrub', 'trigger', 'pin', 'parallax', 'scrollytelling', 'hide-on-scroll'];
+	const CANVAS_LOOP = ['grain', 'particles', 'flow-field', 'gradient-wipe', 'fly-through', 'orbit'];
 	const CANVAS_STILL = ['halftone', 'stippling', 'dithering', 'duotone', 'spot-color'];
-	const live = $derived(SCROLLERS.includes(kind) || CANVAS_LOOP.includes(kind));
+	// Driven by time from script (their own paths in demos.ts) rather than by CSS keyframes.
+	const TIMED = ['hold', 'smooth-scroll', 'snap', 'typewriter', 'variable-font', 'dolly', 'truck'];
+	const live = $derived(SCROLLERS.includes(kind) || CANVAS_LOOP.includes(kind) || TIMED.includes(kind));
 
 	let t = $state(0);
 	let canvas: HTMLCanvasElement | undefined = $state();
@@ -32,6 +46,8 @@
 	let firedAt = $state(-1);
 	let prevP = 0;
 	let lastGrain = 0;
+	// Hide-on-scroll: the header hides on the way down and comes back on any scroll up.
+	let hdrHidden = $state(false);
 	// The kind of a demo never changes after it is made; read it once for the particle count.
 	const parts = seedParticles(untrack(() => (kind === 'flow-field' ? 420 : 520)));
 
@@ -40,6 +56,12 @@
 		const pp = scrollAt(s);
 		if (prevP < 0.5 && pp >= 0.5 && firedAt < 0) firedAt = s;
 		if (pp < 0.12) firedAt = -1;
+		if (kind === 'hide-on-scroll') {
+			const dp = pp - prevP;
+			if (pp < 0.08) hdrHidden = false;
+			else if (dp > 0.0006) hdrHidden = true;
+			else if (dp < -0.0006) hdrHidden = false;
+		}
 		prevP = pp;
 		if (!canvas) return;
 		if (kind === 'grain' && s - lastGrain > 1 / 24) {
@@ -48,8 +70,54 @@
 		} else if (kind === 'particles') stepParticles(canvas, parts, s, false);
 		else if (kind === 'flow-field') stepParticles(canvas, parts, s, true);
 		else if (kind === 'gradient-wipe') drawGradientWipe(canvas, s);
+		else if (kind === 'fly-through') drawFlyThrough(canvas, s);
+		else if (kind === 'orbit') drawOrbit(canvas, s);
 	};
 	const tick = ticker(frame);
+
+	// Reduced motion: every script-driven demo draws one telling moment of its loop and stays still
+	// (CSS demos pause on their own below). A list runs those frames in order and stays on the last
+	// (a scroll trigger has to see the mark passed before it shows the fired state).
+	const STILL_AT: Record<string, number | number[]> = {
+		scrub: 2,
+		trigger: [1.6, 2.6],
+		pin: 2,
+		parallax: 2,
+		scrollytelling: 2,
+		grain: 0.5,
+		particles: 2,
+		'flow-field': 2,
+		'gradient-wipe': 1.5,
+		hold: 3,
+		'smooth-scroll': 2.6,
+		snap: 2.2,
+		typewriter: 3.5,
+		'variable-font': 1.65,
+		dolly: 1.9,
+		truck: 1.9,
+		'hide-on-scroll': 0.2,
+		'fly-through': 0.5,
+		orbit: 1.5
+	};
+	let reduced = $state(false);
+	$effect(() => {
+		const mq = matchMedia('(prefers-reduced-motion: reduce)');
+		const on = () => (reduced = mq.matches);
+		on();
+		mq.addEventListener('change', on);
+		return () => mq.removeEventListener('change', on);
+	});
+	const still = $derived(reduced && kind in STILL_AT);
+	$effect(() => {
+		if (!still) return;
+		const at = [STILL_AT[kind]].flat();
+		const draw = () => untrack(() => at.forEach(frame));
+		draw();
+		if (!canvas) return;
+		const ro = new ResizeObserver(draw);
+		ro.observe(canvas);
+		return () => ro.disconnect();
+	});
 
 	const p = $derived(scrollAt(t));
 	const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
@@ -64,6 +132,54 @@
 
 	// Scrollytelling: which of three steps is on.
 	const step = $derived(p < 0.33 ? 0 : p < 0.72 ? 1 : 2);
+
+	// Hold: the scroll keeps going; the sequence stops for a stretch of it.
+	const hp = $derived(holdScrollAt(t));
+	const hk = $derived(holdProgress(hp));
+	const held = $derived(hp >= HOLD_SPAN[0] && hp <= HOLD_SPAN[1]);
+
+	// Smooth scroll, snap: page positions in screens / sections.
+	const wheel = $derived(wheelAt(t));
+	const snapPos = $derived(snapAt(t));
+
+	// Typewriter.
+	const TYPED = 'Heat moves through rooms';
+	const typeAt = typeTimes(TYPED);
+	const typed = $derived(typedAt(t, typeAt));
+
+	// Variable font.
+	const axes = $derived(axesAt(t));
+
+	// Dolly / truck: one layered street; each layer sits at a depth z (the towers at 4). A dolly
+	// moves the camera forward, so a layer grows by z / (z − d): near layers far more than far
+	// ones. A zoom scales the picture, so every layer grows alike (matched here to the towers).
+	// A truck moves the camera sideways, so a layer shifts by 1 / z; a pan turns the camera, so
+	// every layer shifts alike.
+	const cam = $derived(camAt(t));
+	const DOLLY = 1.1;
+	const TRUCK = 56;
+	const layerT = (z: number) => {
+		const { mode, k } = cam;
+		if (kind === 'dolly') return `scale(${mode === 0 ? z / (z - k * DOLLY) : 1 + k * (4 / (4 - DOLLY) - 1)})`;
+		return `translateX(${-k * (mode === 0 ? TRUCK / z : TRUCK / 4)}cqi)`;
+	};
+
+	// A plain article page (fractions of one screen) for the page-scroll demos.
+	const PAGE = [
+		{ y: 0.08, k: 'h' },
+		{ y: 0.22, k: 'l' },
+		{ y: 0.29, k: 'l' },
+		{ y: 0.36, k: 's' },
+		{ y: 0.48, k: 'img a' },
+		{ y: 0.9, k: 'l' },
+		{ y: 0.97, k: 'l' },
+		{ y: 1.04, k: 's' },
+		{ y: 1.16, k: 'img b' },
+		{ y: 1.58, k: 'l' },
+		{ y: 1.65, k: 'l' },
+		{ y: 1.72, k: 's' },
+		{ y: 1.84, k: 'l' }
+	];
 
 	$effect(() => {
 		if (!canvas || !CANVAS_STILL.includes(kind)) return;
@@ -99,14 +215,40 @@
 {#snippet sceneB(cls = '')}
 	<div class="scene sb {cls}"><span class="tw"></span><span class="tw t2"></span><span class="road"></span></div>
 {/snippet}
-{#snippet scrollbar(mark = false)}
-	<div class="sbar" aria-hidden="true">
+{#snippet scrollbar(mark = false, at = -1, cls = '')}
+	<div class="sbar {cls}" aria-hidden="true">
 		{#if mark}<span class="mark"></span>{/if}
-		<span class="thumb" style:top="{p * 70}%"></span>
+		<span class="thumb" style:top="{(at < 0 ? p : at) * 70}%"></span>
+	</div>
+{/snippet}
+{#snippet page(pos: number, top = 0)}
+	{#each PAGE as it, i (i)}
+		<span class="pg {it.k}" style:top="{(top + it.y - pos) * 100}%"></span>
+	{/each}
+{/snippet}
+{#snippet seg(names: string[], on: number)}
+	<span class="seg">
+		{#each names as nm, i (i)}<span class:on={on === i}>{nm}</span>{/each}
+	</span>
+{/snippet}
+{#snippet street()}
+	<div class="scene sb">
+		<div class="dl" style:transform={layerT(40)}><span class="dsun"></span></div>
+		<div class="dl" style:transform={layerT(10)}><span class="ridge"></span></div>
+		<div class="dl" style:transform={layerT(4)}>
+			{#each [[-58, 8, 30], [-16, 11, 46], [-3, 7, 30], [30, 9, 38], [62, 7, 26]] as [x, wd, ht], i (i)}
+				<span class="dtw" class:t2={i % 2 === 0} style:left="calc(50% + {x}cqi)" style:width="{wd}cqi" style:height="{ht}%"></span>
+			{/each}
+			<span class="droad"></span>
+		</div>
+		<div class="dl" style:transform={layerT(1.6)}>
+			{#each [-92, -38, 24, 78] as x (x)}<span class="pole" style:left="calc(50% + {x}cqi)"></span>{/each}
+			<span class="dground"></span>
+		</div>
 	</div>
 {/snippet}
 
-<div class="demo" data-kind={kind} {@attach live ? tick : () => {}}>
+<div class="demo" data-kind={kind} {@attach live && !still ? tick : () => {}}>
 	{#if kind === 'cut' || kind === 'crossfade' || kind === 'dip'}
 		{@render sceneA()}
 		{@render sceneB('b-' + kind)}
@@ -295,6 +437,76 @@
 			<div class="fig s{step}"><span></span><span></span><span></span></div>
 			{@render scrollbar()}
 		</div>
+	{:else if kind === 'fade'}
+		{@render sceneA()}
+		<div class="scene veil"></div>
+	{:else if kind === 'push'}
+		{@render sceneA('push-a')}
+		{@render sceneB('push-b')}
+	{:else if kind === 'typewriter'}
+		<div class="scene ink type">
+			<span class="typed">{TYPED.slice(0, typed.n)}<span class="caret" class:blink={!typed.active}></span></span>
+		</div>
+	{:else if kind === 'kinetic-type'}
+		<div class="scene ink kin">
+			{#each ['ROOMS', 'STREETS', 'GRIDS'] as w, i (i)}
+				<span class="kw" style:--d={i % 2 ? -1 : 1} style:animation-delay="{i * 0.12}s">{w}</span>
+			{/each}
+		</div>
+	{:else if kind === 'variable-font'}
+		<div class="scene ink vf">
+			<span class="vword" style:font-weight={axes.wght} style:font-stretch="{axes.wdth}%">Energy</span>
+			<span class="vread">wght {Math.round(axes.wght)} · wdth {Math.round(axes.wdth)}</span>
+		</div>
+	{:else if kind === 'hold'}
+		<div class="scene paper vp">
+			<span class="track2"><span class="fill" style:width={pct(hk)}></span></span>
+			<span class="sdot" class:held style:left="calc(10% + {hk * 72}%)"></span>
+			<span class="readout">스크롤 {pct(hp)} · 진행 {pct(hk)}</span>
+			{@render scrollbar(false, hp)}
+		</div>
+	{:else if kind === 'ambient'}
+		<div class="scene sa amb">
+			<span class="halo"></span><span class="sun"></span>
+			{#each [[16, 26, -4], [30, 34, -20], [22, 42, -31]] as [top, dur, delay], i (i)}
+				<span class="drift" style:top="{top}%" style:animation-duration="{dur}s" style:animation-delay="{delay}s"></span>
+			{/each}
+			<span class="hill"></span>
+			{#each [[14, 82], [23, 79], [31, 84], [47, 80], [56, 86], [68, 81], [83, 85]] as [x, y], i (i)}
+				<span class="lamp" style:left="{x}%" style:top="{y}%" style:animation-delay="{-i * 0.7}s"></span>
+			{/each}
+			{@render scrollbar(false, 0.35, 'dual')}
+		</div>
+	{:else if kind === 'hide-on-scroll'}
+		<div class="scene paper vp hide">
+			{@render page(p * 0.9, 0.18)}
+			<div class="hdr" class:up={hdrHidden}>
+				<span class="logo"></span><span class="nav"><span></span><span></span><span></span></span>
+			</div>
+			{@render scrollbar()}
+		</div>
+	{:else if kind === 'smooth-scroll'}
+		<div class="scene paper ss">
+			{#each [wheel.stepped, wheel.smooth] as pos, i (i)}
+				<div class="pane">
+					{@render page(pos)}
+					<span class="plab">{i ? '관성' : '기본'}</span>
+					{@render scrollbar(false, pos / WHEEL_MAX)}
+				</div>
+			{/each}
+		</div>
+	{:else if kind === 'snap'}
+		<div class="scene vp">
+			<div class="snsec sa" style:top="{-snapPos * 100}%"><span class="sun"></span><span class="hill"></span></div>
+			<div class="snsec sb" style:top="{(1 - snapPos) * 100}%">
+				<span class="tw"></span><span class="tw t2"></span><span class="road"></span>
+			</div>
+			<div class="snsec paper" style:top="{(2 - snapPos) * 100}%">{@render page(0, 0.04)}</div>
+			{@render scrollbar(false, snapPos / 2, 'dual')}
+		</div>
+	{:else if kind === 'dolly' || kind === 'truck'}
+		{@render street()}
+		{@render seg(kind === 'dolly' ? ['돌리', '줌'] : ['트럭', '팬'], cam.mode)}
 	{/if}
 </div>
 
@@ -1371,9 +1583,393 @@
 		height: 95%;
 	}
 
+	/* ── fade, push ── */
+	.veil {
+		background: #000;
+		animation: k-fade 4.8s ease-in-out infinite;
+	}
+	@keyframes k-fade {
+		0%,
+		15% {
+			opacity: 0;
+		}
+		42%,
+		58% {
+			opacity: 1;
+		}
+		85%,
+		100% {
+			opacity: 0;
+		}
+	}
+	.push-a,
+	.push-b {
+		animation: 4.8s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+	}
+	.push-a {
+		animation-name: k-push-a;
+	}
+	.push-b {
+		animation-name: k-push-b;
+	}
+	@keyframes k-push-a {
+		0%,
+		25% {
+			transform: translateY(0);
+		}
+		45%,
+		75% {
+			transform: translateY(-100%);
+		}
+		95%,
+		100% {
+			transform: translateY(0);
+		}
+	}
+	@keyframes k-push-b {
+		0%,
+		25% {
+			transform: translateY(100%);
+		}
+		45%,
+		75% {
+			transform: translateY(0);
+		}
+		95%,
+		100% {
+			transform: translateY(100%);
+		}
+	}
+
+	/* ── typewriter, kinetic type, variable font ── */
+	.typed {
+		max-width: 11em;
+	}
+	.caret {
+		display: inline-block;
+		width: 0.07em;
+		height: 1em;
+		margin-left: 0.06em;
+		vertical-align: -0.14em;
+		background: #f4f1ec;
+	}
+	.caret.blink {
+		animation: k-blink 1s steps(1, end) infinite;
+	}
+	@keyframes k-blink {
+		50% {
+			opacity: 0;
+		}
+	}
+	.kin {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: 0 8%;
+		color: #f4f1ec;
+		font: 800 13cqi / 0.94 'Archivo Variable', system-ui, sans-serif;
+		font-stretch: 112%;
+		letter-spacing: -0.01em;
+	}
+	.kw {
+		display: block;
+		transform-origin: 0 60%;
+		animation: k-kin 4.8s infinite;
+	}
+	.kw:nth-child(2) {
+		align-self: flex-end;
+		transform-origin: 100% 60%;
+		color: #f2b45a;
+	}
+	@keyframes k-kin {
+		0% {
+			translate: 0 0;
+			scale: 1;
+			animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+		}
+		8% {
+			scale: 1.16;
+		}
+		18% {
+			scale: 1;
+		}
+		30% {
+			translate: 0 0;
+			animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.4);
+		}
+		44% {
+			translate: calc(var(--d) * -120cqi) 0;
+		}
+		44.01% {
+			translate: calc(var(--d) * 120cqi) 0;
+			animation-timing-function: cubic-bezier(0.15, 0.7, 0.2, 1);
+		}
+		64% {
+			translate: 0 0;
+			scale: 1;
+		}
+		72% {
+			scale: 1.1;
+		}
+		80%,
+		100% {
+			translate: 0 0;
+			scale: 1;
+		}
+	}
+	.vf {
+		display: grid;
+		place-items: center;
+	}
+	.vword {
+		color: #f4f1ec;
+		font-family: 'Archivo Variable', system-ui, sans-serif;
+		font-size: 15cqi;
+		line-height: 1;
+	}
+	.vread {
+		position: absolute;
+		left: 6%;
+		bottom: 8%;
+		font: 11px/1 ui-monospace, monospace;
+		color: #8b95a1;
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* ── hold, ambient ── */
+	.sdot.held {
+		background: #c2410c;
+	}
+	.sbar.dual {
+		background: rgb(128 128 128 / 0.28);
+	}
+	.sbar.dual .thumb {
+		box-shadow: 0 0 0 1px rgb(241 237 228 / 0.8);
+	}
+	.halo {
+		position: absolute;
+		left: 52%;
+		top: 16.5%;
+		width: 30%;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: radial-gradient(circle, rgb(244 231 200 / 0.4), rgb(244 231 200 / 0) 68%);
+		animation: k-breathe 4s ease-in-out infinite alternate;
+	}
+	@keyframes k-breathe {
+		from {
+			opacity: 0.35;
+			scale: 0.9;
+		}
+		to {
+			opacity: 1;
+			scale: 1.12;
+		}
+	}
+	.drift {
+		position: absolute;
+		left: 0;
+		width: 16%;
+		height: 7%;
+		border-radius: 999px;
+		background: rgb(240 244 248 / 0.45);
+		filter: blur(2px);
+		animation: k-drift 30s linear infinite;
+	}
+	@keyframes k-drift {
+		from {
+			translate: -20cqi 0;
+		}
+		to {
+			translate: 104cqi 0;
+		}
+	}
+	.lamp {
+		position: absolute;
+		width: 3px;
+		height: 3px;
+		border-radius: 50%;
+		background: #f4e7c8;
+		animation: k-lamp 2.8s ease-in-out infinite alternate;
+	}
+	@keyframes k-lamp {
+		from {
+			opacity: 0.25;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+
+	/* ── page scrolls: hide-on-scroll, smooth scroll, snap ── */
+	.pg {
+		position: absolute;
+		left: 8%;
+		right: 22%;
+		height: 3%;
+		background: #cfc8bb;
+	}
+	.pg.s {
+		right: 44%;
+	}
+	.pg.h {
+		height: 7%;
+		right: 40%;
+		background: #1d2026;
+	}
+	.pg.img {
+		height: 34%;
+		right: 16%;
+	}
+	.pg.a {
+		background: linear-gradient(#1c2a3a, #2f4458);
+	}
+	.pg.b {
+		background: linear-gradient(#efe6d6, #d9cdb8);
+	}
+	.hdr {
+		position: absolute;
+		inset: 0 0 auto 0;
+		height: 15%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 16px 0 8%;
+		background: #1d2026;
+		transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+	.hdr.up {
+		transform: translateY(-100%);
+	}
+	.logo {
+		width: 9%;
+		height: 32%;
+		background: #f1ede4;
+	}
+	.nav {
+		display: flex;
+		gap: 8px;
+	}
+	.nav span {
+		width: 18px;
+		height: 3px;
+		background: rgb(241 237 228 / 0.7);
+	}
+	.hide .sbar {
+		z-index: 1;
+	}
+	.ss {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 1px;
+		background: #cfc8bb;
+	}
+	.pane {
+		position: relative;
+		overflow: hidden;
+		background: #f1ede4;
+	}
+	.pane .pg {
+		right: 26%;
+	}
+	.pane .pg.s {
+		right: 46%;
+	}
+	.pane .pg.img {
+		right: 20%;
+	}
+	.plab {
+		position: absolute;
+		left: 8%;
+		bottom: 6%;
+		padding: 2px 5px;
+		background: #f1ede4;
+		font: 11px/1.2 system-ui, sans-serif;
+		color: #1d2026;
+	}
+	.snsec {
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: 100%;
+		overflow: hidden;
+	}
+
+	/* ── camera: dolly, truck (one layered street) ── */
+	.dl {
+		position: absolute;
+		inset: 0 -60%;
+		transform-origin: 50% 50%;
+	}
+	.dsun {
+		position: absolute;
+		left: calc(50% + 4cqi);
+		top: 12%;
+		width: 11cqi;
+		aspect-ratio: 1;
+		border-radius: 50%;
+		background: #fbf6ec;
+	}
+	.ridge {
+		position: absolute;
+		inset: 52% 0 -40% 0;
+		background: #cdbfa6;
+		border-radius: 40% 60% 0 0 / 22% 30% 0 0;
+	}
+	.dtw {
+		position: absolute;
+		bottom: 26%;
+		translate: -50% 0;
+		background: #2a2f37;
+	}
+	.dtw.t2 {
+		background: #4a515c;
+	}
+	.droad {
+		position: absolute;
+		inset: 74% 0 -60% 0;
+		background: #8b8172;
+	}
+	.pole {
+		position: absolute;
+		top: 8%;
+		bottom: 0;
+		width: 2.4cqi;
+		translate: -50% 0;
+		background: #1d2026;
+	}
+	.dground {
+		position: absolute;
+		inset: 90% 0 -80% 0;
+		background: #6f665a;
+	}
+	.seg {
+		position: absolute;
+		right: 4%;
+		top: 6%;
+		display: flex;
+		gap: 10px;
+		padding: 3px 6px;
+		background: #f1ede4;
+		font: 11px/1.2 system-ui, sans-serif;
+		color: #1d2026;
+	}
+	.seg span {
+		opacity: 0.35;
+		transition: opacity 0.2s;
+	}
+	.seg span.on {
+		opacity: 1;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.demo * {
 			animation-play-state: paused !important;
+		}
+		/* The new demos jump to their still moment instead of gliding into it. */
+		.hdr,
+		.seg span {
+			transition: none;
 		}
 	}
 </style>

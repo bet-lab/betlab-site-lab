@@ -273,7 +273,8 @@
 			"vs": [
 				"dip",
 				"crossfade"
-			]
+			],
+			"demo": "fade"
 		},
 		{
 			"id": "typewriter",
@@ -288,7 +289,8 @@
 			"vs": [
 				"text-reveal",
 				"text-swap"
-			]
+			],
+			"demo": "typewriter"
 		}
 	]
 }

@@ -57,14 +57,16 @@ export const terms: Term[] = [
 		ko: '관성 스크롤',
 		aka: ['Lenis'],
 		group: 'scroll',
-		def: '휠·트랙패드의 입력을 부드럽게 이어 미끄러지듯 멈추게 하는 스크롤. 스크롤 연동 연출이 덜컥거리지 않게 받쳐 준다.'
+		def: '휠·트랙패드의 입력을 부드럽게 이어 미끄러지듯 멈추게 하는 스크롤. 스크롤 연동 연출이 덜컥거리지 않게 받쳐 준다.',
+		demo: 'smooth-scroll'
 	},
 	{
 		id: 'snap',
 		en: 'Scroll snap',
 		ko: '스냅',
 		group: 'scroll',
-		def: '스크롤이 장면의 경계에 맞춰 딱 멈춘다. 장면을 한 장씩 넘기는 느낌.'
+		def: '스크롤이 장면의 경계에 맞춰 딱 멈춘다. 장면을 한 장씩 넘기는 느낌.',
+		demo: 'snap'
 	},
 
 	// ── 장면 전환 ───────────────────────────────────────────────────────────────────────────────
@@ -161,7 +163,8 @@ export const terms: Term[] = [
 		en: 'Hold',
 		ko: '홀드(멈춤 구간)',
 		group: 'timing',
-		def: '움직임 사이에 일부러 멈춰 두는 구간. 읽을 시간을 준다.'
+		def: '움직임 사이에 일부러 멈춰 두는 구간. 읽을 시간을 준다.',
+		demo: 'hold'
 	},
 	{
 		id: 'loop',
@@ -187,7 +190,8 @@ export const terms: Term[] = [
 		ko: '상시 움직임',
 		aka: ['늘 도는 것'],
 		group: 'timing',
-		def: '아무것도 하지 않아도 잔잔하게 계속 도는 움직임. 김·구름·숨 쉬는 점처럼 화면이 살아 있게 한다.'
+		def: '아무것도 하지 않아도 잔잔하게 계속 도는 움직임. 김·구름·숨 쉬는 점처럼 화면이 살아 있게 한다.',
+		demo: 'ambient'
 	},
 
 	// ── 선·주석 ─────────────────────────────────────────────────────────────────────────────────
@@ -255,7 +259,8 @@ export const terms: Term[] = [
 		en: 'Kinetic typography',
 		ko: '키네틱 타이포',
 		group: 'type',
-		def: '글자 자체가 주인공이 되어 크기·위치·굵기가 움직인다.'
+		def: '글자 자체가 주인공이 되어 크기·위치·굵기가 움직인다.',
+		demo: 'kinetic-type'
 	},
 	{
 		id: 'variable-font',
@@ -263,7 +268,8 @@ export const terms: Term[] = [
 		ko: '가변 서체 축',
 		aka: ['wght', 'wdth'],
 		group: 'type',
-		def: '한 서체 안에서 굵기(wght)·폭(wdth) 같은 축을 연속 값으로 조절한다. "Archivo wdth 82"는 폭 축을 82%로 좁혔다는 뜻.'
+		def: '한 서체 안에서 굵기(wght)·폭(wdth) 같은 축을 연속 값으로 조절한다. "Archivo wdth 82"는 폭 축을 82%로 좁혔다는 뜻.',
+		demo: 'variable-font'
 	},
 
 	// ── 이미지 효과 ─────────────────────────────────────────────────────────────────────────────
@@ -420,22 +426,32 @@ export const terms: Term[] = [
 		en: 'Dolly (push in / pull out)',
 		ko: '돌리',
 		group: 'camera',
-		def: '카메라가 앞뒤로 움직인다. 확대(줌)와 달리 원근이 바뀐다.'
+		def: '카메라가 앞뒤로 움직인다. 확대(줌)와 달리 원근이 바뀐다.',
+		demo: 'dolly'
 	},
 	{
 		id: 'truck',
 		en: 'Truck / pan',
 		ko: '트럭·팬',
 		group: 'camera',
-		def: '트럭은 카메라가 옆으로 이동, 팬은 제자리에서 고개를 돌린다.'
+		def: '트럭은 카메라가 옆으로 이동, 팬은 제자리에서 고개를 돌린다.',
+		demo: 'truck'
 	},
-	{ id: 'orbit', en: 'Orbit', ko: '오빗', group: 'camera', def: '대상을 가운데 두고 둘레를 돌며 본다.' },
+	{
+		id: 'orbit',
+		en: 'Orbit',
+		ko: '오빗',
+		group: 'camera',
+		def: '대상을 가운데 두고 둘레를 돌며 본다.',
+		demo: 'orbit'
+	},
 	{
 		id: 'fly-through',
 		en: 'Fly-through',
 		ko: '플라이스루',
 		group: 'camera',
-		def: '공간 속을 카메라가 날아서 통과한다.'
+		def: '공간 속을 카메라가 날아서 통과한다.',
+		demo: 'fly-through'
 	},
 	{
 		id: 'rack-focus',

@@ -251,3 +251,378 @@ export function drawGradientWipe(c: HTMLCanvasElement, t: number) {
 			g.fillRect(i * px, j * px, px, px);
 		}
 }
+
+// ── Timed paths for the scroll, type and camera demos ───────────────────────────────────────────
+
+type Ease = (x: number) => number;
+const linear: Ease = (x) => x;
+const easeOut: Ease = (x) => 1 - Math.pow(1 - x, 3);
+/** A key: [time, value, easing of the segment that ends at this key (smooth by default)]. */
+type Key = [number, number, Ease?];
+
+/** Value of a keyed path at time t; the path loops every last key's time. */
+function keyed(keys: Key[], t: number): number {
+	const period = keys[keys.length - 1][0];
+	const u = ((t % period) + period) % period;
+	for (let i = 1; i < keys.length; i++) {
+		const [t1, v1, e = smooth] = keys[i];
+		const [t0, v0] = keys[i - 1];
+		if (u <= t1) return lerp(v0, v1, e(Math.min(1, Math.max(0, (u - t0) / (t1 - t0 || 1)))));
+	}
+	return keys[keys.length - 1][1];
+}
+
+/** Hold: the thumb moves down at one steady speed, waits, then goes back to the top. */
+const HOLD_SCROLL: Key[] = [
+	[0, 0],
+	[0.5, 0],
+	[5.1, 1, linear],
+	[5.8, 1],
+	[7.0, 0],
+	[7.5, 0]
+];
+export const holdScrollAt = (t: number) => keyed(HOLD_SCROLL, t);
+/** The scroll range over which the sequence holds still. */
+export const HOLD_SPAN: [number, number] = [0.36, 0.64];
+/** Sequence progress for a scroll position: half, a hold while the scroll goes on, the rest. */
+export function holdProgress(p: number): number {
+	const [a, b] = HOLD_SPAN;
+	if (p < a) return (p / a) * 0.5;
+	if (p < b) return 0.5;
+	return 0.5 + ((p - b) / (1 - b)) * 0.5;
+}
+
+/** Smooth scroll: wheel notches over time ([time, distance]); six down, a pause, six up. */
+const WHEEL_STEP = 0.14;
+const WHEEL: [number, number][] = [
+	...[0.4, 0.72, 1.04, 1.36, 1.68, 2.0].map((s): [number, number] => [s, WHEEL_STEP]),
+	...[3.6, 3.92, 4.24, 4.56, 4.88, 5.2].map((s): [number, number] => [s, -WHEEL_STEP])
+];
+const WHEEL_PERIOD = 6.4;
+/** The furthest the wheel takes the page, in screens. */
+export const WHEEL_MAX = WHEEL_STEP * 6;
+/** Page position in screens: as the wheel sets it (jumps per notch) and eased toward it. */
+export function wheelAt(t: number): { stepped: number; smooth: number } {
+	const u = t % WHEEL_PERIOD;
+	let stepped = 0;
+	let eased = 0;
+	for (const [s, d] of WHEEL)
+		if (s <= u) {
+			stepped += d;
+			eased += d * (1 - Math.exp(-(u - s) * 5));
+		}
+	return { stepped, smooth: eased };
+}
+
+/** Snap: free scrolls that stop between sections, each followed by a settle onto a section edge. */
+const SNAP: Key[] = [
+	[0, 0],
+	[0.5, 0],
+	[1.2, 0.62, easeOut],
+	[1.35, 0.62],
+	[1.85, 1],
+	[2.6, 1],
+	[3.1, 1.3, easeOut],
+	[3.25, 1.3],
+	[3.7, 1],
+	[4.3, 1],
+	[5.0, 1.7, easeOut],
+	[5.15, 1.7],
+	[5.65, 2],
+	[6.4, 2],
+	[7.2, 0.4, easeOut],
+	[7.35, 0.4],
+	[7.85, 0],
+	[8.4, 0]
+];
+/** Page position in sections (0–2). */
+export const snapAt = (t: number) => keyed(SNAP, t);
+
+/** Typewriter: when each character lands, with a small uneven rhythm like real typing. */
+export function typeTimes(text: string, start = 0.5): number[] {
+	const rand = rng(11);
+	let s = start;
+	return [...text].map((ch) => {
+		const at = s;
+		s += 0.055 + 0.06 * rand() + (ch === ' ' ? 0.05 : 0);
+		return at;
+	});
+}
+const TYPE_PERIOD = 6;
+const TYPE_HOLD = 4.4;
+const TYPE_ERASE = 0.03;
+/** Characters on screen at time t, and whether the caret is moving (typing or erasing). */
+export function typedAt(t: number, times: number[]): { n: number; active: boolean } {
+	const u = t % TYPE_PERIOD;
+	const n = times.length;
+	if (u < TYPE_HOLD) {
+		const k = times.filter((s) => s <= u).length;
+		return { n: k, active: u >= times[0] - 0.05 && u < times[n - 1] + 0.2 };
+	}
+	const gone = Math.floor((u - TYPE_HOLD) / TYPE_ERASE);
+	return gone < n ? { n: n - gone, active: true } : { n: 0, active: false };
+}
+
+/** Variable font: weight 100→900, then width 100→125→62, then back, with short holds. */
+const AX_T = [0, 0.3, 1.5, 1.8, 2.8, 3.1, 4.3, 4.6, 5.6, 5.9, 6.9];
+const WGHT = [100, 100, 900, 900, 900, 900, 900, 900, 100, 100, 100];
+const WDTH = [100, 100, 100, 100, 125, 125, 62, 62, 62, 62, 100];
+export function axesAt(t: number): { wght: number; wdth: number } {
+	return {
+		wght: keyed(AX_T.map((s, i): Key => [s, WGHT[i]]), t),
+		wdth: keyed(AX_T.map((s, i): Key => [s, WDTH[i]]), t)
+	};
+}
+
+/**
+ * Camera demos: two halves of 3.2 s, the camera move (mode 0) then its look-alike (mode 1: zoom
+ * for dolly, pan for truck); each goes 0→1, holds, and comes back to 0 before the switch.
+ */
+const CAM: Key[] = [
+	[0, 0],
+	[0.3, 0],
+	[1.6, 1],
+	[2.2, 1],
+	[3.0, 0],
+	[3.2, 0]
+];
+export function camAt(t: number): { mode: 0 | 1; k: number } {
+	const u = t % 6.4;
+	return { mode: u < 3.2 ? 0 : 1, k: keyed(CAM, u % 3.2) };
+}
+
+/**
+ * Fly-through: the camera travels down a street of towers; each tower grows as it nears and
+ * slides off the side of the frame as it is passed. Distance fades into the sky colour.
+ */
+export function drawFlyThrough(c: HTMLCanvasElement, t: number) {
+	const f = fit(c);
+	if (!f) return;
+	const { g, w, h } = f;
+	const sky = g.createLinearGradient(0, 0, 0, h);
+	sky.addColorStop(0, '#1c2a3a');
+	sky.addColorStop(1, '#2f4458');
+	g.fillStyle = sky;
+	g.fillRect(0, 0, w, h);
+	const hy = h * 0.56;
+	g.fillStyle = '#0f1720';
+	g.fillRect(0, hy, w, h - hy);
+
+	const focal = h * 0.9;
+	const camZ = t * 7;
+	const camX = 0.5 * Math.sin(t * 0.45);
+	const camY = 1.4;
+	const far = 70;
+	const px = (x: number, z: number) => w / 2 + ((x - camX) * focal) / z;
+	const py = (y: number, z: number) => hy + ((camY - y) * focal) / z;
+	const fog = (z: number) => Math.min(1, Math.max(0, (z - 6) / (far - 6)));
+	const mix = (a: number[], b: number[], k: number) => `rgb(${a.map((x, i) => Math.round(lerp(x, b[i], k))).join(' ')})`;
+	const SKY = [46, 66, 86];
+
+	// Centre-line dashes on the road, every 4 units.
+	g.fillStyle = 'rgb(244 231 200 / 0.55)';
+	for (let k = Math.floor(camZ / 4); k * 4 - camZ < far; k++) {
+		const z0 = k * 4 - camZ;
+		const z1 = z0 + 1.6;
+		if (z1 < 0.6) continue;
+		const a = Math.max(0.6, z0);
+		g.beginPath();
+		g.moveTo(px(-0.08, a), py(0, a));
+		g.lineTo(px(0.08, a), py(0, a));
+		g.lineTo(px(0.08, z1), py(0, z1));
+		g.lineTo(px(-0.08, z1), py(0, z1));
+		g.fill();
+	}
+
+	// Towers on both sides, every 6 units, drawn far to near.
+	type Tower = { x0: number; x1: number; z0: number; z1: number; top: number; side: number };
+	const towers: Tower[] = [];
+	for (let k = Math.floor(camZ / 6); k * 6 - camZ < far; k++)
+		for (const side of [-1, 1]) {
+			const r = rng(k * 2 + (side > 0 ? 1 : 0) + 1000);
+			const z0 = k * 6 - camZ + (side > 0 ? 3 : 0);
+			const depth = 2.2 + 1.6 * r();
+			if (z0 + depth < 0.5) continue;
+			const inner = 2.2 + 0.8 * r();
+			const width = 1.6 + 1.4 * r();
+			const top = 3 + 7 * r();
+			towers.push({
+				x0: side * inner,
+				x1: side * (inner + width),
+				z0,
+				z1: z0 + depth,
+				top,
+				side
+			});
+		}
+	towers.sort((a, b) => b.z0 - a.z0);
+	for (const tw of towers) {
+		const zn = Math.max(0.5, tw.z0);
+		// Street-facing side: from the near edge to the far edge.
+		g.fillStyle = mix([26, 34, 44], SKY, fog(tw.z1));
+		g.beginPath();
+		g.moveTo(px(tw.x0, zn), py(0, zn));
+		g.lineTo(px(tw.x0, zn), py(tw.top, zn));
+		g.lineTo(px(tw.x0, tw.z1), py(tw.top, tw.z1));
+		g.lineTo(px(tw.x0, tw.z1), py(0, tw.z1));
+		g.fill();
+		// Front face, with a few lit windows.
+		if (tw.z0 < 0.5) continue;
+		const l = px(Math.min(tw.x0, tw.x1), zn);
+		const r = px(Math.max(tw.x0, tw.x1), zn);
+		const top = py(tw.top, zn);
+		const bot = py(0, zn);
+		g.fillStyle = mix([58, 74, 92], SKY, fog(zn));
+		g.fillRect(l, top, r - l, bot - top);
+		const k = 1 - fog(zn);
+		if (k <= 0.05) continue;
+		g.fillStyle = `rgb(244 231 200 / ${0.75 * k})`;
+		const cw = (r - l) / 4;
+		const ch = (bot - top) / Math.round(tw.top * 1.4);
+		for (let yy = top + ch * 0.4; yy < bot - ch; yy += ch)
+			for (let xx = l + cw * 0.4; xx < r - cw * 0.5; xx += cw) g.fillRect(xx, yy, cw * 0.4, ch * 0.4);
+	}
+}
+
+/**
+ * Orbit: the camera circles a tower once every 12 s, looking down a little, so each side comes
+ * into view in turn; the far hills slide the other way, as they do when a camera goes round.
+ * Drawn by projecting the box by hand (CSS 3D is flattened by some renderers).
+ */
+export function drawOrbit(c: HTMLCanvasElement, t: number) {
+	const f = fit(c);
+	if (!f) return;
+	const { g, w, h } = f;
+	const th = ((t % 12) / 12) * Math.PI * 2;
+	const hy = h * 0.66;
+	const sky = g.createLinearGradient(0, 0, 0, hy);
+	sky.addColorStop(0, '#efe6d6');
+	sky.addColorStop(1, '#d9cdb8');
+	g.fillStyle = sky;
+	g.fillRect(0, 0, w, hy);
+
+	// Far hills: one turn of the camera slides them by three tiles.
+	const tile = w * 0.4;
+	const off = (((th / (Math.PI * 2)) * 3 * tile) % tile) - tile;
+	g.fillStyle = '#cdbfa6';
+	g.fillRect(0, h * 0.57, w, hy - h * 0.57);
+	for (let x = off; x < w + tile; x += tile)
+		for (const [dx, rx, ry, col] of [
+			[0.2, 0.22, 0.09, '#cdbfa6'],
+			[0.62, 0.14, 0.06, '#c2b398']
+		] as const) {
+			g.fillStyle = col;
+			g.beginPath();
+			g.ellipse(x + dx * tile, h * 0.57, rx * w, ry * w, 0, Math.PI, 0);
+			g.fill();
+		}
+	g.fillStyle = '#bfb199';
+	g.fillRect(0, hy, w, h - hy);
+
+	// Camera: world turned by th about the tower's axis, tilted 14° down, 6 units away.
+	const cx = w / 2;
+	const cy = h * 0.7;
+	const focal = w * 0.66;
+	const tilt = (14 * Math.PI) / 180;
+	const view = (x: number, y: number, z: number): [number, number, number] => {
+		const x1 = x * Math.cos(th) + z * Math.sin(th);
+		const z1 = -x * Math.sin(th) + z * Math.cos(th);
+		return [x1, y * Math.cos(tilt) + z1 * Math.sin(tilt), -y * Math.sin(tilt) + z1 * Math.cos(tilt) + 6];
+	};
+	const proj = ([x, y, z]: [number, number, number]): [number, number] => [cx + (focal * x) / z, cy - (focal * y) / z];
+
+	// Shadow on the ground.
+	g.save();
+	g.translate(cx, h * 0.69);
+	g.scale(1, 0.2);
+	const sh = g.createRadialGradient(0, 0, 0, 0, 0, w * 0.22);
+	sh.addColorStop(0, 'rgb(29 32 38 / 0.3)');
+	sh.addColorStop(1, 'rgb(29 32 38 / 0)');
+	g.fillStyle = sh;
+	g.beginPath();
+	g.arc(0, 0, w * 0.22, 0, Math.PI * 2);
+	g.fill();
+	g.restore();
+
+	// The tower: 2 × 2 wide, 2.7 high. Each face: four corners (bottom-left, bottom-right,
+	// top-right, top-left as seen from outside), its outward normal, a fill and its marks.
+	const H = 2.7;
+	type P3 = [number, number, number];
+	type Face = { pts: P3[]; n: P3; fill: string; marks?: (q: (u: number, v: number) => [number, number]) => void };
+	const quad = (q: (u: number, v: number) => [number, number], u0: number, v0: number, u1: number, v1: number) => {
+		const a = q(u0, v0);
+		const b = q(u1, v0);
+		const d = q(u1, v1);
+		const e = q(u0, v1);
+		g.beginPath();
+		g.moveTo(a[0], a[1]);
+		g.lineTo(b[0], b[1]);
+		g.lineTo(d[0], d[1]);
+		g.lineTo(e[0], e[1]);
+		g.fill();
+	};
+	const faces: Face[] = [
+		{
+			pts: [[-1, 0, -1], [1, 0, -1], [1, H, -1], [-1, H, -1]],
+			n: [0, 0, -1],
+			fill: '#2a2f37',
+			marks: (q) => {
+				g.fillStyle = '#f4e7c8';
+				for (let i = 0; i < 6; i++) for (let j = 0; j < 9; j++) quad(q, (i + 0.3) / 6, (j + 0.25) / 9, (i + 0.75) / 6, (j + 0.7) / 9);
+			}
+		},
+		{
+			pts: [[1, 0, -1], [1, 0, 1], [1, H, 1], [1, H, -1]],
+			n: [1, 0, 0],
+			fill: '#4a515c',
+			marks: (q) => {
+				g.fillStyle = '#343a43';
+				for (let i = 0; i < 8; i++) quad(q, (i + 0.72) / 8, 0, (i + 0.95) / 8, 1);
+			}
+		},
+		{
+			pts: [[1, 0, 1], [-1, 0, 1], [-1, H, 1], [1, H, 1]],
+			n: [0, 0, 1],
+			fill: '#3a414b',
+			marks: (q) => {
+				g.fillStyle = '#9fb0c0';
+				quad(q, 0.36, 0, 0.64, 1);
+			}
+		},
+		{
+			pts: [[-1, 0, 1], [-1, 0, -1], [-1, H, -1], [-1, H, 1]],
+			n: [-1, 0, 0],
+			fill: '#4a515c',
+			marks: (q) => {
+				g.fillStyle = '#6b7380';
+				for (let j = 0; j < 9; j++) quad(q, 0, (j + 0.8) / 9, 1, (j + 1) / 9);
+			}
+		},
+		{ pts: [[-1, H, -1], [1, H, -1], [1, H, 1], [-1, H, 1]], n: [0, 1, 0], fill: '#8a929e' }
+	];
+	const shown = faces
+		.map((fc) => {
+			const vs = fc.pts.map((p) => view(...p));
+			const mid = vs.reduce((s, v) => [s[0] + v[0] / 4, s[1] + v[1] / 4, s[2] + v[2] / 4] as P3, [0, 0, 0] as P3);
+			const o = view(0, 0, 0);
+			const tip = view(fc.n[0], fc.n[1], fc.n[2]);
+			const n = [tip[0] - o[0], tip[1] - o[1], tip[2] - o[2]];
+			return { fc, vs, mid, facing: n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2] < 0 };
+		})
+		.filter((x) => x.facing)
+		.sort((a, b) => b.mid[2] - a.mid[2]);
+	for (const { fc, vs } of shown) {
+		const s = vs.map(proj);
+		g.fillStyle = fc.fill;
+		g.beginPath();
+		s.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+		g.fill();
+		if (fc.marks) {
+			// A point on the face at (u across, v up), projected.
+			const [a, b, , d] = fc.pts;
+			fc.marks((u, v) =>
+				proj(view(a[0] + (b[0] - a[0]) * u, a[1] + (d[1] - a[1]) * v, a[2] + (b[2] - a[2]) * u))
+			);
+		}
+	}
+}

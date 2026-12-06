@@ -369,7 +369,8 @@
 				"wipe",
 				"crossfade",
 				"hard-cut"
-			]
+			],
+			"demo": "push"
 		},
 		{
 			"id": "motion-path",
