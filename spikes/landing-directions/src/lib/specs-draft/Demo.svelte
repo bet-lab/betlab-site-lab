@@ -64,7 +64,8 @@
 		}
 		prevP = pp;
 		if (!canvas) return;
-		if (kind === 'grain' && s - lastGrain > 1 / 24) {
+		// Time restarts when the demo starts again (after reduced motion, or off screen): redraw then too.
+		if (kind === 'grain' && (s < lastGrain || s - lastGrain > 1 / 24)) {
 			lastGrain = s;
 			drawGrain(canvas, Math.floor(s * 24));
 		} else if (kind === 'particles') stepParticles(canvas, parts, s, false);
@@ -86,7 +87,8 @@
 		scrollytelling: 2,
 		grain: 0.5,
 		particles: 2,
-		'flow-field': 2,
+		// Trails build up over frames: draw a short run of them from a cleared canvas.
+		'flow-field': Array.from({ length: 30 }, (_, i) => 1 + i / 30),
 		'gradient-wipe': 1.5,
 		hold: 3,
 		'smooth-scroll': 2.6,
@@ -111,7 +113,17 @@
 	$effect(() => {
 		if (!still) return;
 		const at = [STILL_AT[kind]].flat();
-		const draw = () => untrack(() => at.forEach(frame));
+		const draw = () =>
+			untrack(() => {
+				// Start from nothing: the moving demo may have left a trigger fired, a header hidden, a
+				// later grain frame or a picture on the canvas that the still would otherwise keep.
+				prevP = 0;
+				firedAt = -1;
+				hdrHidden = false;
+				lastGrain = -1;
+				canvas?.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+				at.forEach(frame);
+			});
 		draw();
 		if (!canvas) return;
 		const ro = new ResizeObserver(draw);
