@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Compact footer. It also holds the fragment targets the menu points at (#projects, #join, #ko…),
 	// because this spike builds only the first screen and its first chapter.
+	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { lab, nav, join } from '#lib/content.js';
 
 	const rest = nav.filter((n) => n.id !== 'research');
@@ -9,7 +10,7 @@
 <footer class="foot">
 	<div class="inner">
 		<div class="id">
-			<p class="wordmark">{lab.name}</p>
+			<p class="wordmark"><Wordmark size="xs" label={lab.name} /></p>
 			<p class="line">{lab.fullName}</p>
 			<p class="line">{lab.school}, {lab.university}</p>
 			<p class="line">{lab.city}</p>
@@ -43,10 +44,18 @@
 	p {
 		margin: 0;
 	}
+	/* The logo keeps the box and the baseline of the line of type it took the place of. */
 	.wordmark {
+		display: flex;
+		align-items: flex-end;
+		box-sizing: border-box;
+		height: 19px;
+		padding-bottom: 2.67px;
 		margin-bottom: 16px;
-		font: 500 19px/1 var(--a-sans);
 		color: var(--a-text);
+	}
+	.wordmark :global(svg) {
+		height: var(--wordmark-xs);
 	}
 	.line {
 		font: 400 14px/24px var(--a-sans);
