@@ -34,7 +34,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:on-light={onLight}>
-	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size="l" /></a>
+	<a class="wordmark" href="#top" aria-label="betlab — home"><Wordmark size={['l', 'm']} /></a>
 
 	<nav class="glass desktop" aria-label="Primary">
 		<ul>
@@ -119,9 +119,6 @@
 	}
 	.on-light .wordmark {
 		color: var(--b-ink);
-	}
-	.wordmark :global(svg) {
-		height: var(--wordmark-l);
 	}
 	.wordmark :global(path) {
 		animation: glyph-in 0.7s cubic-bezier(0.2, 0.7, 0.1, 1) both;
@@ -337,12 +334,10 @@
 		}
 		/* On a phone the old type sat below the middle of the bar: the logo keeps its baseline. */
 		.wordmark {
+			--wordmark-pick: 1;
 			align-items: flex-end;
 			box-sizing: border-box;
 			padding-bottom: 10px;
-		}
-		.wordmark :global(svg) {
-			height: var(--wordmark-m);
 		}
 	}
 	@media (min-width: 1100px) {

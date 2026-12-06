@@ -123,7 +123,7 @@
 	<footer {@attach fit}>
 		<div class="foot-main">
 			<div class="who">
-				<p class="mark"><Wordmark size="s" /></p>
+				<p class="mark"><Wordmark size={['s', 'xs']} /></p>
 				<p class="where">
 					<span>{lab.fullName}</span>
 					<span>{lab.school}, {lab.university}</span>
@@ -203,7 +203,6 @@
 	}
 	.mark :global(svg) {
 		display: inline-block;
-		height: var(--wordmark-s);
 	}
 	.where span {
 		display: block;
@@ -271,11 +270,9 @@
 			padding-top: 14px;
 		}
 		.mark {
+			--wordmark-pick: 1;
 			margin-bottom: 6px;
 			font-size: 18px;
-		}
-		.mark :global(svg) {
-			height: var(--wordmark-xs);
 		}
 		.where {
 			font-size: 12px;
@@ -318,11 +315,9 @@
 			flex: 0 1 15rem;
 		}
 		.mark {
+			--wordmark-pick: 1;
 			margin-bottom: 4px;
 			font-size: 16px;
-		}
-		.mark :global(svg) {
-			height: var(--wordmark-xs);
 		}
 		.where {
 			font-size: 12px;

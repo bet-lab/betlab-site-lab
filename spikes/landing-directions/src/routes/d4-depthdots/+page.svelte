@@ -42,7 +42,7 @@
 	<footer>
 		<div class="foot-main">
 			<div class="who">
-				<p class="mark"><Wordmark size="s" /></p>
+				<p class="mark"><Wordmark size={['s', 'xs']} /></p>
 				<p class="where">
 					<span>{lab.fullName}</span>
 					<span>{lab.school}, {lab.university}</span>
@@ -132,7 +132,6 @@
 	}
 	.mark :global(svg) {
 		display: inline-block;
-		height: var(--wordmark-s);
 	}
 	.where {
 		margin: 0;
@@ -210,11 +209,9 @@
 			gap: 18px;
 		}
 		.mark {
+			--wordmark-pick: 1;
 			margin: 0;
 			font-size: 18px;
-		}
-		.mark :global(svg) {
-			height: var(--wordmark-xs);
 		}
 		.where {
 			display: flex;

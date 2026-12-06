@@ -49,7 +49,7 @@
 
 	<footer id="a4-end">
 		<p class="who">
-			<span class="mark"><Wordmark size="s" /></span>
+			<span class="mark"><Wordmark size={['s', 'xs']} /></span>
 			<span>{lab.fullName}</span>
 		</p>
 		<p class="where">{lab.school}, {lab.university} · {lab.city}</p>
@@ -147,7 +147,6 @@
 	}
 	.mark :global(svg) {
 		display: inline-block;
-		height: var(--wordmark-s);
 	}
 	.up {
 		position: relative;
@@ -189,10 +188,8 @@
 			gap: 4px;
 		}
 		.mark {
+			--wordmark-pick: 1;
 			font-size: 18px;
-		}
-		.mark :global(svg) {
-			height: var(--wordmark-xs);
 		}
 		.where {
 			grid-column: 1 / -1;
@@ -222,10 +219,8 @@
 			gap: 12px;
 		}
 		.mark {
+			--wordmark-pick: 1;
 			font-size: 16px;
-		}
-		.mark :global(svg) {
-			height: var(--wordmark-xs);
 		}
 		.where {
 			grid-column: 2;
@@ -259,10 +254,8 @@
 			font-size: 11px;
 		}
 		.mark {
+			--wordmark-pick: 1;
 			font-size: 14px;
-		}
-		.mark :global(svg) {
-			height: var(--wordmark-xs);
 		}
 		.where {
 			font-size: 10.5px;

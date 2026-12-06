@@ -62,7 +62,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 <header class="bar" class:open {@attach closeWhenWide}>
-	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}><Wordmark size="s" /></a>
+	<a class="wordmark" href="#top" aria-label="betlab, home" onclick={() => close()}><Wordmark size={['s', 'xs']} /></a>
 
 	<nav class="links" aria-label="Primary">
 		<ul>
@@ -142,7 +142,6 @@
 	}
 	.wordmark :global(svg) {
 		display: inline-block;
-		height: var(--wordmark-s);
 	}
 	.links ul {
 		display: flex;
@@ -334,10 +333,8 @@
 			height: 44px;
 		}
 		.wordmark {
+			--wordmark-pick: 1;
 			font-size: 18px;
-		}
-		.wordmark :global(svg) {
-			height: var(--wordmark-xs);
 		}
 	}
 </style>
