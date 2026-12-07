@@ -215,6 +215,7 @@
 								bucket={effective(board, e).bucket}
 								inherited={effective(board, e).inherited}
 								mini
+								opens
 								onpick={() => onopen(e.id)}
 							/>
 							<p class="mt-1 line-clamp-2 text-xs leading-snug"><b class="mr-1 font-semibold tabular-nums">{e.handle}</b>{e.title}</p>

@@ -3,6 +3,7 @@
 	// corner (top left, one colour per bucket; faded when the bucket is the study's, inherited),
 	// rating and basket (top right), note dot (bottom right). Title on hover and keyboard focus.
 	import { onMount } from 'svelte';
+	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Send from '@lucide/svelte/icons/send';
 	import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
@@ -24,6 +25,8 @@
 		selected?: boolean;
 		active?: boolean;
 		mini?: boolean;
+		/** A click opens the element large (시안 tab) instead of selecting it (요소 tab): shown on hover. */
+		opens?: boolean;
 		onpick: (id: string, e: MouseEvent) => void;
 		onopen?: (id: string) => void;
 	};
@@ -36,6 +39,7 @@
 		selected = false,
 		active = false,
 		mini = false,
+		opens = false,
 		onpick,
 		onopen
 	}: Props = $props();
@@ -67,7 +71,8 @@
 
 <div
 	class={cn(
-		'group/tile relative block aspect-[16/10] cursor-pointer overflow-hidden rounded-md bg-muted outline-none select-none',
+		'group/tile relative block aspect-[16/10] overflow-hidden rounded-md bg-muted outline-none select-none',
+		opens ? 'cursor-zoom-in' : 'cursor-pointer',
 		'focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background',
 		selected && 'ring-2 ring-brand ring-offset-2 ring-offset-background'
 	)}
@@ -120,6 +125,15 @@
 	{#if item.note?.trim()}
 		<span aria-hidden="true" class="absolute right-1 bottom-1 grid size-4 place-items-center rounded-sm bg-background/90 text-foreground"
 			><MessageSquare class="size-2.5" /></span
+		>
+	{/if}
+	{#if opens}
+		<span
+			aria-hidden="true"
+			class="pointer-events-none absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition-opacity group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100"
+			><span class="flex items-center gap-1 rounded-full bg-background/95 px-2.5 py-1 text-[12px] font-medium text-foreground shadow-sm"
+				><Maximize2 class="size-3.5" />크게 보기</span
+			></span
 		>
 	{/if}
 	{#if !mini}
