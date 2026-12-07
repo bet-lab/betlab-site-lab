@@ -8,19 +8,23 @@
 //   node scripts/specs-clips.mjs --check                 list clips whose study changed since
 //
 // <base-url> serves the built spike with the studies' media: the preview server of this folder
-// (serve/serve.mjs), e.g. http://127.0.0.1:<port>.
-// Writes static/specs/media/<study>/<key>.mp4 and .jpg (git-ignored, like all media) and
-// src/lib/specs-draft/clips.json. Needs ffmpeg.
+// (serve/serve.mjs), e.g. http://127.0.0.1:<port>. The studies are betlab's, under /sites/betlab/.
+// Writes static/sites/betlab/specs/media/<study>/<key>.mp4 and .jpg (git-ignored, like all media)
+// and src/lib/specs-draft/clips.json. Needs ffmpeg.
 //
 // The recordings are media, not source: a fresh checkout has clips.json but no files, and the spec
 // page shows an empty plate for each until this script is run on that machine (the page links the
 // files only in the browser, so the build never depends on them). For the same reason they are not
-// on media-manifest.json: copy static/specs/media to another checkout and the page shows them there.
+// on media-manifest.json: copy static/sites/betlab/specs/media to another checkout and the page shows them there.
 //
-// `--check` compares each record with the spec (position) and with the last commit of the study's
-// own folders (src/lib/<slug>, src/routes/<slug>); a change in code the study shares with others is
-// not seen, so record that study again by hand. It also lists clips whose files are not on this
-// machine. Record from a build of the commit you are on: the record keeps that commit.
+// `--check` compares each record with the spec (position) and the study's own code now with that
+// code at the commit the record keeps (src/lib/<slug>, and its route: src/routes/sites/betlab/<slug>,
+// before the hub move src/routes/<slug>). It compares content, not commits, so moving or rebasing
+// a study does not make its clips look stale; a record from before the hub move is compared with
+// the move's rewrite of root media paths applied ('/<dir>/media' → '/sites/betlab/<dir>/media').
+// A change in code the study shares with others is not seen, so record that study again by hand.
+// It also lists clips whose files are not on this machine. Record from a build of the commit you
+// are on: the record keeps that commit.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,15 +38,56 @@ const specs = readdirSync(studyDir)
 	.sort()
 	.map((f) => JSON.parse(readFileSync(join(studyDir, f), 'utf8')));
 const manifestPath = join(root, 'src/lib/specs-draft/clips.json');
-const mediaRoot = join(root, 'static/specs/media');
+const PROJECT = 'sites/betlab';
+const mediaRoot = join(root, `static/${PROJECT}/specs/media`);
 const W = 1440;
 const H = 900;
 
-const commitOf = (slug) =>
-	execFileSync('git', ['log', '-1', '--format=%h', '--', `src/lib/${slug}`, `src/routes/${slug}`], {
-		cwd: root,
-		encoding: 'utf8'
-	}).trim();
+const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 });
+const routeOf = (slug) => `src/routes/${PROJECT}/${slug}`;
+const commitOf = (slug) => git(['log', '-1', '--format=%h', '--', `src/lib/${slug}`, routeOf(slug)]).trim();
+
+/** The study's own files at a commit, as { path inside its folder: content }, '' paths absent. */
+function codeAt(rev, slug) {
+	// Before the hub move the route was src/routes/<slug>; after it, under the project.
+	const routes = [routeOf(slug), `src/routes/${slug}`];
+	const out = {};
+	const read = (dir, tag) => {
+		let list = '';
+		try {
+			list = git(['ls-tree', '-r', '--name-only', rev, '--', `${dir}/`]);
+		} catch {
+			return false;
+		}
+		const files = list.split('\n').filter(Boolean);
+		// ls-tree names paths from the current folder; show wants them so marked (rev:./path).
+		for (const f of files) out[`${tag}/${f.slice(dir.length + 1)}`] = git(['show', `${rev}:./${f}`]);
+		return files.length > 0;
+	};
+	read(`src/lib/${slug}`, 'lib');
+	for (const r of routes) if (read(r, 'route')) break;
+	return out;
+}
+/** The hub move rewrote root-absolute media paths to the project's; an older record reads its code so. */
+const asMoved = (text) => text.replace(/(['"])\/([a-z0-9-]+)\/media/g, (m, q, dir) => (dir === 'sites' ? m : `${q}/${PROJECT}/${dir}/media`));
+const unchanged = new Map();
+/** True when the study's own code now is the code it had at `rev` (moved or not). */
+function sameCode(rev, slug) {
+	const key = `${rev}:${slug}`;
+	if (!unchanged.has(key)) {
+		let same = false;
+		try {
+			const then = codeAt(rev, slug);
+			const now = codeAt('HEAD', slug);
+			const names = new Set([...Object.keys(then), ...Object.keys(now)]);
+			same = names.size > 0 && [...names].every((n) => n in then && n in now && asMoved(then[n]) === now[n]);
+		} catch {
+			same = false;
+		}
+		unchanged.set(key, same);
+	}
+	return unchanged.get(key);
+}
 
 const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
 
@@ -70,7 +115,7 @@ if (process.argv.includes('--check')) {
 			? 'not recorded'
 			: m.from !== c.from || m.to !== c.to
 				? 'position changed in specs.ts'
-				: m.commit !== commitOf(c.study)
+				: !sameCode(m.commit, c.study)
 					? `study changed since ${m.captured} (${m.commit} → ${commitOf(c.study)})`
 					: '';
 		if (why) {
@@ -80,7 +125,7 @@ if (process.argv.includes('--check')) {
 	}
 	console.log(stale ? `${stale} clip(s) to record again` : 'every record matches its spec and study');
 	if (absent.length) {
-		console.log(`${absent.length} clip(s) have no file on this machine (copy static/specs/media here, or record them):`);
+		console.log(`${absent.length} clip(s) have no file on this machine (copy static/${PROJECT}/specs/media here, or record them):`);
 		for (const k of absent.slice(0, 20)) console.log(`  ${k}`);
 		if (absent.length > 20) console.log(`  … and ${absent.length - 20} more`);
 	}
@@ -175,11 +220,11 @@ for (const c of wanted(only)) {
 	const page = await ctx.newPage();
 	const born = Date.now();
 	const since = () => (Date.now() - born) / 1000;
-	const res = await page.goto(`${base}/${c.study}/`, { waitUntil: 'load', timeout: 60000 });
+	const res = await page.goto(`${base}/${PROJECT}/${c.study}/`, { waitUntil: 'load', timeout: 60000 });
 	if (!res?.ok()) {
 		await ctx.close();
 		rmSync(tmp, { recursive: true, force: true });
-		throw new Error(`${base}/${c.study}/ answered ${res?.status() ?? 'nothing'}: is the build current and serving?`);
+		throw new Error(`${base}/${PROJECT}/${c.study}/ answered ${res?.status() ?? 'nothing'}: is the build current and serving?`);
 	}
 	let start;
 	if (c.from <= 0.01) {
@@ -221,8 +266,8 @@ for (const c of wanted(only)) {
 	rmSync(tmp, { recursive: true, force: true });
 
 	const record = {
-		file: `/specs/media/${c.study}/${c.key}.mp4`,
-		poster: `/specs/media/${c.study}/${c.key}.jpg`,
+		file: `/${PROJECT}/specs/media/${c.study}/${c.key}.mp4`,
+		poster: `/${PROJECT}/specs/media/${c.study}/${c.key}.jpg`,
 		from: c.from,
 		to: c.to,
 		seconds: Math.round(dur * 10) / 10,

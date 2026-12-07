@@ -52,7 +52,8 @@ for (const m of readFileSync(join(root, 'src/lib/specs-draft/fonts.ts'), 'utf8')
 /** The first family a CSS font-family list names, without quotes. */
 const firstFamily = (css) => css.split(',')[0].trim().replace(/^(['"])(.*)\1$/, '$2');
 const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', 'cursive', 'fantasy']);
-const routes = new Set(readdirSync(join(root, 'src/routes')));
+// The studies are betlab's: their routes are under src/routes/sites/betlab/.
+const routes = new Set(readdirSync(join(root, 'src/routes/sites/betlab')));
 
 const GROUPS = ['scroll', 'transition', 'timing', 'draw', 'type', 'image', 'particle', 'camera', 'tech'];
 const BANNED = [
@@ -79,7 +80,7 @@ for (const { file, data: s } of all) {
 	const max = (refLength[s.study]?.desk ?? 29.95) + 0.05;
 	if (!refLength[s.study]) console.log(`${f}: (note) no measured length in board-v6/lengths.ts — positions checked only against 30 screens`);
 	if (`${s.study}.json` !== file) err(f, `study "${s.study}" does not match the file name`);
-	if (!routes.has(s.study)) err(f, `no route src/routes/${s.study}`);
+	if (!routes.has(s.study)) err(f, `no route src/routes/sites/betlab/${s.study}`);
 	for (const k of ['oneLine']) if (typeof s[k] !== 'string' || !s[k].trim()) err(f, `${k} missing`);
 	for (const k of ['fonts', 'colors', 'layout', 'sequence', 'effects', 'tech', 'rules'])
 		if (!Array.isArray(s[k])) err(f, `${k} must be an array`);

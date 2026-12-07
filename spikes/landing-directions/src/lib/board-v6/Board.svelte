@@ -1,0 +1,1112 @@
+<script lang="ts">
+	// Board v6: v5 with a flow bar and side panels that hold at every screen size. The board in
+	// the order it is used — ① 시안 (where each study goes; its elements
+	// follow), ② 요소 (parts; only the exceptions need choosing), ③ the request (elements, studies
+	// and pinned moments from the flow bar); then the reference tabs (비교, 스펙, 용어 사전). Built on v4 (shadcn-svelte, Tailwind only on
+	// this route via a <link> in <svelte:head>, every leaving link a full page load); the logic is
+	// shared: store and drafts (board/), facets (board-v6/facets.ts on top of v3), keys (board-v2).
+	//
+	// One board for every project: a route passes its project (#lib/board/projects/), and the board
+	// shows that project's studies, keeps its state under the project's key (the server reads it from
+	// the address: /<kind>/<project>/api/board) and shows only the tabs the project has material for.
+	// The route stands at /<kind>/<project>/board/, so the project is one step up (ROOT) and the site
+	// root three.
+	import { onMount, tick, untrack } from 'svelte';
+	import { pushState, replaceState } from '$app/navigation';
+	import { page } from '$app/state';
+	import { toast } from 'svelte-sonner';
+	import Eye from '@lucide/svelte/icons/eye';
+	import Film from '@lucide/svelte/icons/film';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
+	import Play from '@lucide/svelte/icons/play';
+	import GalleryVertical from '@lucide/svelte/icons/gallery-vertical';
+	import BookA from '@lucide/svelte/icons/book-a';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
+	import Keyboard from '@lucide/svelte/icons/keyboard';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
+	import ListFilter from '@lucide/svelte/icons/list-filter';
+	import MessageSquareText from '@lucide/svelte/icons/message-square-text';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import ClipboardCopy from '@lucide/svelte/icons/clipboard-copy';
+	import Search from '@lucide/svelte/icons/search';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import X from '@lucide/svelte/icons/x';
+	import appCss from '#lib/board-v6/app.css?url';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import * as Popover from '#lib/components/ui/popover/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
+	import * as Sheet from '#lib/components/ui/sheet/index.js';
+	import { Slider } from '#lib/components/ui/slider/index.js';
+	import { Toaster } from '#lib/components/ui/sonner/index.js';
+	import * as Tabs from '#lib/components/ui/tabs/index.js';
+	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import { cn } from '#lib/utils.js';
+	import { boardMarkdown } from '#lib/board/exportMd.js';
+	import { BoardStore } from '#lib/board/store.svelte.js';
+	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
+	import type { Bucket } from '#lib/board/types.js';
+	import { copy, loadBasket, toggleBasket, ui, useBasketKey } from '#lib/board/ui.svelte.js';
+	import { ROOT, commandOf, neighbour, type Cmd } from '#lib/board-v2/model.js';
+	import FacetList from '#lib/board-v4/FacetList.svelte';
+	import ShortcutsDialog from '#lib/board-v6/ShortcutsDialog.svelte';
+	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
+	import FacetButton from '#lib/board-v6/FacetButton.svelte';
+	import Inspector from '#lib/board-v6/Inspector.svelte';
+	import LiveViewer from '#lib/board-v6/LiveViewer.svelte';
+	import RequestsPanel from '#lib/board-v6/RequestsPanel.svelte';
+	import StudiesView from '#lib/board-v6/StudiesView.svelte';
+	import Tile from '#lib/board-v6/Tile.svelte';
+	import Triage from '#lib/board-v6/Triage.svelte';
+	import {
+		DEFAULT_GROUP,
+		bucketNames,
+		effective,
+		facets,
+		filterAll,
+		groupBy,
+		groupings,
+		liveCounts,
+		readV5,
+		sortElements,
+		sorts,
+		studyRuns,
+		useBoard,
+		writeV5,
+		type Choice,
+		type SortId,
+		type V5View
+	} from '#lib/board-v6/facets.js';
+	import { elementsOf, parsePin } from '#lib/board-v6/flow.js';
+
+	let { project }: { project: BoardProject } = $props();
+	// Before anything reads the lists: they are the project's from here on (studies.ts).
+	// svelte-ignore state_referenced_locally
+	useProject(project);
+	// svelte-ignore state_referenced_locally
+	const { boardElements, elementById, studies, studyBySlug } = project.data;
+	// svelte-ignore state_referenced_locally
+	const { storage, tabs: has, seed } = project;
+	useBasketKey(storage.basket);
+	/** A tab this project has the material for (요소 needs elements; 비교 and 스펙 their own). */
+	const hasView = (v: V5View) =>
+		v === 'library' || v === 'triage' ? has.elements : v === 'compare' ? has.compare : v === 'specs' || v === 'terms' ? has.specs : true;
+	const board = new BoardStore(`${ROOT}api/board`, { seed, localKey: storage.board });
+	useBoard(board);
+	// Vite gives a root-absolute URL; make it relative (three routes up to the site root) so the page
+	// also works under a path prefix.
+	const cssHref = appCss.startsWith('/') ? `../../..${appCss}` : appCss;
+
+	let view = $state<V5View>('studies');
+	/** Where the 스펙·용어 사전 view stands (?s=, ?term=); kept while another tab is open. */
+	let specPlace = $state({ s: '', term: '' });
+	type From = '' | 'studies' | 'compare';
+	/** Set when a card opens 스펙: the next URL write adds a history step, so going back returns to the card. */
+	let pushFrom: From = '';
+	/** The tab whose card added the current history step ('' for any other step). */
+	let entryFrom = $state<From>('');
+	/** How many steps back that card is. */
+	let entryDepth = $state(0);
+	$effect(() => {
+		// Back and forward land on a step: its origin comes with the step's state.
+		entryFrom = page.state.specFrom ?? '';
+		entryDepth = page.state.specDepth ?? (entryFrom ? 1 : 0);
+	});
+	function openSpec(slug: string) {
+		pushFrom = view === 'studies' || view === 'compare' ? view : '';
+		specPlace = { s: slug, term: '' };
+		view = 'specs';
+	}
+	/** The query string the board last asked to write (not reactive). */
+	let written = '';
+	/** The tab of the last write (not reactive): a change of tab adds a history step. */
+	let writtenView: V5View | '' = '';
+	let choice = $state<Choice>({});
+	let q = $state('');
+	let group = $state(DEFAULT_GROUP);
+	let sort = $state<SortId>('board');
+	let collapsed = $state<string[]>([]);
+	let size = $state(168);
+	let sizeMin = $state(110);
+	let phone = $state(false);
+	let sel = $state<string[]>([]);
+	let active = $state('');
+	let anchor = $state('');
+	/** The live view: the list ← → move through, where it starts, optionally a position and play. */
+	let viewer = $state<{ list: string[]; startId: string; startAt?: number; autoplay?: boolean } | null>(null);
+	let showHowTo = $state(false);
+	let showRequests = $state(false);
+	let requestsMounted = $state(false);
+	let showHelp = $state(false);
+	let filterSheet = $state(false);
+	let searchOpen = $state(false);
+	let ready = $state(false);
+	let topH = $state(100);
+	let searchEl: HTMLInputElement | null = $state(null);
+	let gridEl: HTMLElement | undefined = $state();
+
+	let unsortedOnly = $state(true);
+	let advance = $state(true);
+	let live = $state(true);
+	let queueIds = $state<string[]>([]);
+	let triIndex = $state(0);
+
+	const sizeKey = () => `${storage.prefix}-size-${phone ? 'phone' : 'desk'}`;
+	const TAB_KEY = `${storage.prefix}-tab`;
+
+	onMount(() => {
+		phone = window.matchMedia('(max-width: 767px)').matches;
+		if (phone) {
+			size = 104;
+			sizeMin = 80;
+			live = false;
+		}
+		try {
+			const s = Number(localStorage.getItem(sizeKey()));
+			if (s >= sizeMin && s <= 360) size = s;
+		} catch {
+			// No storage: keep the default size.
+		}
+		const sp = new URLSearchParams(location.search);
+		// Without ?v=, the tab last used on this device (else 시안, the first step).
+		let lastTab: V5View = 'studies';
+		try {
+			const t = localStorage.getItem(TAB_KEY);
+			if (t === 'library' || t === 'triage' || t === 'studies' || t === 'compare' || t === 'specs' || t === 'terms') lastTab = t;
+		} catch {
+			// No storage: start on 시안.
+		}
+		const fromUrl = readV5(sp, hasView(lastTab) ? lastTab : 'studies');
+		view = hasView(fromUrl.view) ? fromUrl.view : 'studies';
+		specPlace = { s: sp.get('s') ?? '', term: sp.get('term') ?? '' };
+		written = location.search;
+		writtenView = view;
+		// Back and forward through the steps the board added: take the tab and place from the URL.
+		const onpop = () => {
+			const at = new URLSearchParams(location.search);
+			written = location.search;
+			specPlace = { s: at.get('s') ?? '', term: at.get('term') ?? '' };
+			// No ?v= is the 시안 tab: the board leaves it out when writing.
+			const back = readV5(at, 'studies');
+			writtenView = back.view;
+			// Back from 하나씩 to the grid: as its own exit does, select and show the element it was on.
+			if (view === 'triage' && back.view === 'library') return void exitTriage();
+			if (elementById.has(back.sel)) active = anchor = back.sel;
+			view = hasView(back.view) ? back.view : 'studies';
+		};
+		addEventListener('popstate', onpop);
+		choice = fromUrl.choice;
+		q = fromUrl.q;
+		group = fromUrl.group;
+		sort = fromUrl.sort;
+		if (elementById.has(fromUrl.sel)) {
+			active = anchor = fromUrl.sel;
+			if (view === 'library') sel = [fromUrl.sel];
+		}
+		loadBasket();
+		ready = true;
+		void board.start();
+		return () => {
+			removeEventListener('popstate', onpop);
+			scrollJob += 1;
+			board.stop();
+		};
+	});
+
+	function setSize(n: number) {
+		size = n;
+		try {
+			localStorage.setItem(sizeKey(), String(n));
+		} catch {
+			// Not fatal.
+		}
+	}
+
+	// Filtering (all from the facet registry)
+	const ctx = $derived({ board, choice, q });
+	const shown = $derived(sortElements(filterAll(ctx), sort, board));
+	const counts = $derived(liveCounts(ctx));
+	const groups = $derived(
+		group === 'none' ? [{ key: 'all', option: undefined, items: shown }] : groupBy(shown, group, board)
+	);
+	const isCollapsed = (key: string) => collapsed.includes(`${group}:${key}`);
+	function toggleGroup(key: string) {
+		const k = `${group}:${key}`;
+		collapsed = collapsed.includes(k) ? collapsed.filter((x) => x !== k) : [...collapsed, k];
+	}
+	const order = $derived(groups.flatMap((g) => (isCollapsed(g.key) ? [] : g.items.map((e) => e.id))));
+	const primary = facets.filter((f) => f.place === 'primary');
+	const more = facets.filter((f) => f.place === 'more');
+	const filterable = facets.filter((f) => f.place !== 'group');
+	const chosenCount = $derived(filterable.reduce((n, f) => n + (choice[f.id]?.length ?? 0), 0));
+	function toggle(facet: string, option: string) {
+		const cur = choice[facet] ?? [];
+		const next = cur.includes(option) ? cur.filter((x) => x !== option) : [...cur, option];
+		const c: Choice = { ...choice };
+		if (next.length) c[facet] = next;
+		else delete c[facet];
+		choice = c;
+	}
+	function only(facet: string, option: string) {
+		choice = { ...choice, [facet]: [option] };
+	}
+	function clearAll() {
+		choice = {};
+		q = '';
+	}
+
+	const selEls = $derived(sel.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
+	// "안 고름": neither the element nor its study has a bucket.
+	const unsortedAll = $derived(shown.filter((e) => !effective(board, e).bucket).length);
+	const progress = $derived({
+		studies: studies.filter((s) => board.item(s.slug).bucket).length,
+		library: boardElements.filter((e) => effective(board, e).bucket).length
+	});
+	$effect(() => {
+		const v = view;
+		if (!ready) return;
+		try {
+			localStorage.setItem(TAB_KEY, v);
+		} catch {
+			// Not fatal.
+		}
+	});
+	// 시안, 요소 and 비교 are drawn anew each time their tab opens: come back to where each was left
+	// (not after 하나씩, which brings its element into view itself).
+	const scrollAt: Partial<Record<V5View, number>> = {};
+	let drawn: V5View | '' = '';
+	/** Counts tab changes: a scroll still waiting for its page gives up once another tab opens. */
+	let scrollJob = 0;
+	/** The tab whose way back has not landed yet: leaving it keeps the place it was left at. */
+	let restoring: V5View | '' = '';
+	/** Scroll to y once the page is tall enough for it (비교 draws a frame or two later), for at most ~0.5 s. */
+	function scrollBackTo(v: V5View, y: number) {
+		const job = scrollJob;
+		restoring = v;
+		let frames = 0;
+		const go = () => {
+			if (job !== scrollJob) return;
+			if (document.documentElement.scrollHeight - innerHeight >= y || ++frames > 30) {
+				window.scrollTo({ top: y });
+				restoring = '';
+			} else requestAnimationFrame(go);
+		};
+		void tick().then(() => requestAnimationFrame(go));
+	}
+	$effect.pre(() => {
+		const v = view;
+		untrack(() => {
+			scrollJob += 1;
+			const from = drawn;
+			if ((from === 'studies' || from === 'library' || from === 'compare') && restoring !== from) scrollAt[from] = window.scrollY;
+			restoring = '';
+			drawn = v;
+			const y = scrollAt[v];
+			// A tab not opened yet starts at its top, not at the last tab's depth.
+			if ((v === 'studies' || v === 'library' || v === 'compare') && from && from !== 'triage') scrollBackTo(v, y ?? 0);
+		});
+	});
+	const queue = $derived(queueIds.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
+	const current = $derived(queue[triIndex]);
+
+	$effect(() => {
+		const qs = writeV5({
+			view,
+			choice,
+			q,
+			group,
+			sort,
+			sel: view === 'triage' ? (current?.id ?? '') : sel.length === 1 ? sel[0] : ''
+		});
+		if (!ready) return;
+		// The 스펙·용어 사전 view's place goes next to the board's parameters.
+		const sp = new URLSearchParams(qs.slice(1));
+		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', specPlace.s);
+		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
+		const next = sp.size ? `?${sp.toString().replace(/%2C/g, ',')}` : '';
+		const push = pushFrom;
+		pushFrom = '';
+		const tabStep = writtenView !== '' && view !== writtenView;
+		// replaceState lands a tick late: compare with what was last written, not with location.
+		if (next !== written)
+			untrack(() => {
+				const inSpec = (v: V5View | '') => v === 'specs' || v === 'terms';
+				if (push) {
+					entryFrom = push;
+					entryDepth = 1;
+					pushState(next, { specFrom: push, specDepth: 1 });
+				} else if (tabStep) {
+					// Every change of tab is a step back can retrace; filters, search and selection are not.
+					// Between 스펙 and 용어 사전 the card stays reachable, one step further back.
+					if (entryFrom && inSpec(view) && inSpec(writtenView)) {
+						entryDepth += 1;
+						pushState(next, { specFrom: entryFrom, specDepth: entryDepth });
+					} else {
+						entryFrom = '';
+						entryDepth = 0;
+						pushState(next || location.pathname, {});
+					}
+				} else replaceState(next || location.pathname, entryFrom ? { specFrom: entryFrom, specDepth: entryDepth } : {});
+			});
+		writtenView = view;
+		written = next;
+	});
+
+	// The queue of 하나씩 보기 is a snapshot of the filters, taken when it opens or they change.
+	let lastView: V5View | '' = '';
+	function buildQueue(startId?: string) {
+		const list = shown.filter((e) => !unsortedOnly || !effective(board, e).bucket);
+		queueIds = list.map((e) => e.id);
+		const at = startId ? queueIds.indexOf(startId) : -1;
+		triIndex = at >= 0 ? at : 0;
+	}
+	$effect(() => {
+		void JSON.stringify(choice);
+		void q;
+		void sort;
+		void unsortedOnly;
+		// The queue filters on choices, so wait for the saved board (before it arrives the store holds
+		// only its starting values and the queue would list elements already sorted).
+		const loading = board.mode === 'loading';
+		const entering = lastView !== 'triage';
+		lastView = view;
+		if (view !== 'triage' || !ready || loading) return;
+		untrack(() => buildQueue(entering ? active : (current?.id ?? active)));
+	});
+	function jump(i: number) {
+		if (queue.length === 0) return;
+		triIndex = Math.max(0, Math.min(queue.length - 1, i));
+	}
+	async function exitTriage() {
+		const id = current?.id;
+		view = 'library';
+		if (id) {
+			sel = [id];
+			active = anchor = id;
+			await tick();
+			focusTile(id);
+		}
+	}
+
+	// Selection
+	function focusTile(id: string) {
+		const t = gridEl?.querySelector<HTMLElement>(`[data-tile="${CSS.escape(id)}"]`);
+		if (!t) return;
+		t.focus({ preventScroll: true });
+		t.scrollIntoView({ block: 'nearest' });
+	}
+	function range(a: string, b: string) {
+		const i = order.indexOf(a);
+		const j = order.indexOf(b);
+		if (i < 0 || j < 0) return [b];
+		return order.slice(Math.min(i, j), Math.max(i, j) + 1);
+	}
+	let multi = $state(false);
+	/** Phone, several selected: the sheet opens only on request so more tiles can be tapped. */
+	let multiSheet = $state(false);
+	function pick(id: string, e: MouseEvent) {
+		if (e.shiftKey && anchor) sel = range(anchor, id);
+		else if (e.metaKey || e.ctrlKey || multi) {
+			sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
+			anchor = id;
+		} else {
+			sel = [id];
+			anchor = id;
+		}
+		active = id;
+	}
+	function clearSelection() {
+		sel = [];
+		multi = false;
+		multiSheet = false;
+	}
+
+	const targets = () => (view === 'triage' ? (current ? [current.id] : []) : sel);
+	function setBucket(ids: string[], b: Bucket) {
+		for (const id of ids) void board.send({ op: 'item', id, patch: { bucket: b } });
+	}
+	function rate(ids: string[], v: -1 | 0 | 1) {
+		for (const id of ids) {
+			const cur = board.item(id).like ?? 0;
+			const next = ids.length === 1 && v !== 0 && cur === v ? 0 : v;
+			void board.send({ op: 'item', id, patch: { like: next, reasons: [] } });
+		}
+	}
+	function basket(ids: string[]) {
+		if (ids.length === 1) return toggleBasket(ids[0]);
+		const all = ids.every((id) => ui.basket.includes(id));
+		for (const id of ids) if (all === ui.basket.includes(id)) toggleBasket(id);
+	}
+	function focusNote() {
+		document.querySelector<HTMLTextAreaElement>('[data-note-host] textarea')?.focus();
+	}
+
+	// Keyboard
+	function onkeydown(e: KeyboardEvent) {
+		if (e.defaultPrevented || keyBelongsElsewhere(e)) return;
+		if (view !== 'library' && view !== 'triage') return;
+		const c = commandOf(e);
+		if (!c) return;
+		if (view === 'library') libraryKey(c, e);
+		else triageKey(c, e);
+	}
+	function common(c: Cmd, e: KeyboardEvent): boolean {
+		const ids = targets();
+		switch (c.k) {
+			case 'bucket':
+				if (!ids.length) return false;
+				setBucket(ids, c.b);
+				return true;
+			case 'like':
+				if (ids.length) rate(ids, 1);
+				return ids.length > 0;
+			case 'dislike':
+				if (ids.length) rate(ids, -1);
+				return ids.length > 0;
+			case 'clear':
+				if (ids.length) rate(ids, 0);
+				return ids.length > 0;
+			case 'basket':
+				if (ids.length) basket(ids);
+				return ids.length > 0;
+			case 'note':
+				if (ids.length !== 1) return false;
+				e.preventDefault();
+				focusNote();
+				return true;
+			case 'search':
+				e.preventDefault();
+				searchOpen = true;
+				void tick().then(() => searchEl?.focus());
+				return true;
+			case 'help':
+				e.preventDefault();
+				showHelp = true;
+				return true;
+		}
+		return false;
+	}
+	function onBoardSurface(e: KeyboardEvent) {
+		const t = e.target as HTMLElement;
+		return t === document.body || !!t.closest?.('[data-tile]');
+	}
+	function libraryKey(c: Cmd, e: KeyboardEvent) {
+		if (c.k === 'move') {
+			if (!onBoardSurface(e)) return;
+			e.preventDefault();
+			const tiles = gridEl ? [...gridEl.querySelectorAll<HTMLElement>('[data-tile]')] : [];
+			if (!tiles.length) return;
+			const from = tiles.find((t) => t.dataset.tile === active);
+			const to = from ? neighbour(tiles, from, c.dir) : tiles[0];
+			const id = to?.dataset.tile;
+			if (!id) return;
+			if (c.extend && anchor) sel = range(anchor, id);
+			else {
+				sel = [id];
+				anchor = id;
+			}
+			active = id;
+			focusTile(id);
+			return;
+		}
+		if (c.k === 'open') {
+			if (!onBoardSurface(e) || !active) return;
+			e.preventDefault();
+			openViewer(active);
+			return;
+		}
+		if (c.k === 'esc') {
+			if (sel.length) {
+				e.preventDefault();
+				clearSelection();
+			}
+			return;
+		}
+		if (c.k === 'prev' || c.k === 'next') return;
+		common(c, e);
+	}
+	function triageKey(c: Cmd, e: KeyboardEvent) {
+		if (c.k === 'move' || c.k === 'prev' || c.k === 'next') {
+			const dir =
+				c.k === 'prev' || (c.k === 'move' && c.dir === 'left')
+					? -1
+					: c.k === 'next' || (c.k === 'move' && c.dir === 'right')
+						? 1
+						: 0;
+			if (!dir) return;
+			e.preventDefault();
+			jump(triIndex + dir);
+			return;
+		}
+		if (c.k === 'esc') {
+			e.preventDefault();
+			void exitTriage();
+			return;
+		}
+		if (c.k === 'open') return;
+		if (common(c, e) && c.k === 'bucket' && advance) jump(triIndex + 1);
+	}
+
+	async function exportMd() {
+		const md = boardMarkdown(board.state, (id) => board.item(id));
+		if (await copy(md)) toast.success('지금까지의 선택을 글(Markdown)로 복사했다', { description: '대화창에 붙여 넣으면 된다.' });
+		else toast.error('복사하지 못했다');
+	}
+
+	// Live view
+	function openViewer(id: string) {
+		const list = view === 'library' && order.includes(id) ? order : boardElements.map((e) => e.id);
+		viewer = { list, startId: id };
+	}
+	/** A study's elements in scroll order. */
+	const flowOf = (slug: string) => [...elementsOf(slug)].sort((a, b) => a.at - b.at);
+	/** "전체 재생" / "흐름 보기": the study live from the top, playing (not with reduced motion). */
+	function playStudy(slug: string) {
+		const els = flowOf(slug);
+		if (!els.length) return;
+		const list = view === 'library' && els.every((e) => order.includes(e.id)) ? order : els.map((e) => e.id);
+		viewer = { list, startId: els[0].id, startAt: 0, autoplay: true };
+	}
+	/** A pinned moment from a request: the study at that position. */
+	function openPin(target: string) {
+		const p = parsePin(target);
+		if (!p) return;
+		const els = flowOf(p.slug);
+		if (!els.length) return;
+		showRequests = false;
+		viewer = { list: els.map((e) => e.id), startId: els[0].id, startAt: p.pos };
+	}
+	async function closeViewer(lastId: string) {
+		const id = lastId;
+		viewer = null;
+		if (view === 'library' && id) {
+			await tick();
+			focusTile(id);
+		}
+	}
+
+	const elsByStudy: Record<string, BoardEl[]> = {};
+	for (const e of boardElements) (elsByStudy[e.study] ??= []).push(e);
+
+	// Tabs in the order of use. 하나씩 보기 is a view of the 요소 tab, not a tab of its own.
+	const allTabs = [
+		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${studies.length}`, countTip: '정한 시안', ref: false },
+		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}/${boardElements.length}`, countTip: '정한 요소', ref: false },
+		// Reference tabs: no step, no count; on a phone they show their icon only.
+		{ id: 'compare', label: '비교', icon: Film, tip: '시안마다 랜딩 전체를 처음부터 끝까지 스크롤한 녹화를 크게 나란히', count: undefined, countTip: '', ref: true },
+		{ id: 'specs', label: '스펙', icon: ScrollText, tip: '시안마다 서체·색·움직임·효과를 정리한 스펙', count: undefined, countTip: '', ref: true },
+		{ id: 'terms', label: '용어 사전', icon: BookA, tip: '전환·움직임·효과의 업계 용어와 공통 예시, 시안에서 쓰인 자리', count: undefined, countTip: '', ref: true }
+	] as const;
+	const tabs = allTabs.filter((t) => hasView(t.id));
+	const firstRef = tabs.find((t) => t.ref)?.id;
+	const tabValue = $derived(view === 'triage' ? 'library' : view);
+	const howTo = has.elements
+		? [
+				'시안마다 어디에 쓸지 고른다. 그 시안의 요소가 따라간다.',
+				'요소 탭에서 좋은 부품에 좋아요를 누르고, 시안과 다르게 둘 요소만 따로 고른다.',
+				'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청한다. 보낸 뒤 대화창에서 "보드 봐줘".'
+			]
+		: ['시안마다 어디에 쓸지 고른다.', '고칠 곳은 시안을 요청에 담아 한 줄 적어 보낸다. 보낸 뒤 대화창에서 "보드 봐줘".'];
+	/** In 기본 order each study starts its own row inside a group. */
+	const rowsByStudy = $derived(sort === 'board');
+	function selectStudy(slug: string, items: BoardEl[]) {
+		sel = items.map((e) => e.id);
+		active = anchor = items[0]?.id ?? '';
+		multi = true;
+		void slug;
+	}
+	const openRequests = $derived(board.state.requests.filter((r) => r.status !== 'done').length);
+	const requestBadge = $derived(ui.basket.length + openRequests);
+	const inspecting = $derived(view === 'library' && selEls.length > 0);
+	const groupLabel = $derived(groupings.find(([id]) => id === group)?.[1] ?? '');
+	const sortLabel = $derived(sorts.find(([id]) => id === sort)?.[1] ?? '');
+	const searching = $derived(searchOpen || q !== '');
+</script>
+
+<svelte:head>
+	<title>{project.name} 보드</title>
+	<link rel="stylesheet" href={cssHref} />
+</svelte:head>
+
+<svelte:window {onkeydown} />
+
+{#snippet viewToggle()}
+	<ToggleGroup.Root
+		type="single"
+		variant="outline"
+		size="sm"
+		spacing={0}
+		aria-label="요소 보기"
+		bind:value={() => view, (v) => v && (view = v as V5View)}
+	>
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<ToggleGroup.Item {...props} value="library" class="h-8 gap-1 px-2 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background max-md:h-9" data-view-toggle="library"
+						><LayoutGrid class="size-3.5" /><span class="max-md:sr-only">격자</span></ToggleGroup.Item
+					>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content>격자 — 요소를 썸네일로 훑고 고른다</Tooltip.Content>
+		</Tooltip.Root>
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<ToggleGroup.Item {...props} value="triage" class="h-8 gap-1 px-2 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background max-md:h-9" data-view-toggle="triage"
+						><Eye class="size-3.5" /><span class="max-md:sr-only">하나씩</span><span class="text-[11px] opacity-70 tabular-nums max-md:hidden">{unsortedAll}</span></ToggleGroup.Item
+					>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content>하나씩 — 안 고른 요소를 하나씩 크게 보며 고른다 ({unsortedAll}개)</Tooltip.Content>
+		</Tooltip.Root>
+	</ToggleGroup.Root>
+{/snippet}
+
+{#snippet viewControls()}
+	<label class="grid gap-1 text-xs text-muted-foreground"
+		>묶기
+		<Select.Root type="single" bind:value={group}>
+			<Select.Trigger class="w-full text-[13px] text-foreground" aria-label="묶기">{groupLabel}</Select.Trigger>
+			<Select.Content>
+				{#each groupings as [id, label] (id)}<Select.Item value={id} {label} />{/each}
+			</Select.Content>
+		</Select.Root></label
+	>
+	<label class="grid gap-1 text-xs text-muted-foreground"
+		>정렬
+		<Select.Root type="single" bind:value={() => sort, (v) => (sort = v as SortId)}>
+			<Select.Trigger class="w-full text-[13px] text-foreground" aria-label="정렬">{sortLabel}</Select.Trigger>
+			<Select.Content>
+				{#each sorts as [id, label] (id)}<Select.Item value={id} {label} />{/each}
+			</Select.Content>
+		</Select.Root></label
+	>
+	<div class="grid gap-2 text-xs text-muted-foreground">
+		썸네일 크기
+		<Slider type="single" min={sizeMin} max={360} step={2} value={size} onValueChange={setSize} aria-label="썸네일 크기" />
+	</div>
+{/snippet}
+
+<Tooltip.Provider delayDuration={300}>
+	<Tabs.Root
+		bind:value={() => tabValue, (v) => (view = v as V5View)}
+		class={cn('flex min-h-dvh flex-col gap-0 bg-background text-[13px]', (view === 'triage' || view === 'specs' || view === 'terms') && 'h-dvh overflow-hidden')}
+		style="--top-h: {topH}px; --sheet-h: 8px"
+		data-sveltekit-reload
+		data-board-v6
+	>
+		<header class="sticky top-0 z-30 border-b bg-background" bind:clientHeight={topH}>
+			<!-- Header: title · tabs · actions -->
+			<div class="flex h-13 min-w-0 items-center gap-3 px-4 max-md:h-12 max-md:gap-1.5 max-md:px-2">
+				<h1 class="text-sm font-semibold whitespace-nowrap max-md:sr-only"><a href="{ROOT}../../" class="underline-offset-4 hover:underline" title="제작 허브" data-hub-link>{project.name}</a> 보드</h1>
+				<Tabs.List class="h-8 min-w-0 max-md:flex-1">
+					{#each tabs as t (t.id)}
+						{@const iconOnly = t.ref}
+						{#if t.id === firstRef}<span class="mx-1 h-4 w-px shrink-0 bg-foreground/15 max-md:mx-0.5" aria-hidden="true"></span>{/if}
+						<Tooltip.Root>
+							<Tooltip.Trigger>
+								{#snippet child({ props })}
+									<Tabs.Trigger {...props} value={t.id} class={cn('h-7 min-w-0 gap-1.5 px-3 text-[13px] whitespace-nowrap md:flex-none max-md:flex-1 max-md:gap-1 max-md:px-1 max-[420px]:text-xs', iconOnly && 'max-md:flex-none max-md:px-2.5')}>
+										<t.icon class={cn('size-3.5', !iconOnly && 'max-[420px]:hidden')} />
+										{#if iconOnly}<span class="max-md:sr-only">{t.label}</span>{:else}{t.label}{/if}
+										{#if t.count}<span class="text-[11px] text-muted-foreground tabular-nums" data-progress={t.id} aria-label="{t.countTip} {t.count()}">{t.count()}</span>{/if}
+									</Tabs.Trigger>
+								{/snippet}
+							</Tooltip.Trigger>
+							<Tooltip.Content class="max-w-64">{t.tip}{#if t.count} ({t.countTip} {t.count()}){/if}</Tooltip.Content>
+						</Tooltip.Root>
+					{/each}
+				</Tabs.List>
+				<span class="flex-1 max-md:hidden"></span>
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button {...props} variant="outline" size="sm" class="relative h-8 shrink-0 gap-1.5 text-[13px] max-md:w-9 max-md:px-0" onclick={() => (showRequests = true)} aria-label="Claude에게 요청{requestBadge ? ` (${requestBadge})` : ''}">
+								<MessageSquareText />
+								<span class="max-md:hidden">Claude에게 요청</span>
+								{#if requestBadge}<Badge class="h-4.5 min-w-4.5 rounded-full bg-brand px-1 text-[11px] text-brand-foreground tabular-nums max-md:absolute max-md:-top-1 max-md:-right-1">{requestBadge}</Badge>{/if}
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content class="max-w-60">③ 요소·시안·짚은 지점을 담아 '여기에 써 줘', '이렇게 고쳐 줘'를 적어 보내는 곳</Tooltip.Content>
+				</Tooltip.Root>
+				<DropdownMenu.Root>
+					<Tooltip.Root>
+						<Tooltip.Trigger>
+							{#snippet child({ props: tipProps })}
+								<DropdownMenu.Trigger {...tipProps}>
+									{#snippet child({ props })}
+										<Button {...props} variant="ghost" size="icon" class="size-8" aria-label="더 보기"><Ellipsis /></Button>
+									{/snippet}
+								</DropdownMenu.Trigger>
+							{/snippet}
+						</Tooltip.Trigger>
+						<Tooltip.Content>더 보기</Tooltip.Content>
+					</Tooltip.Root>
+					<DropdownMenu.Content align="end" class="w-60">
+						<DropdownMenu.Item onSelect={() => (showHowTo = true)} data-howto><CircleHelp />쓰는 법</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={exportMd}><ClipboardCopy />지금까지의 선택을 글로 복사</DropdownMenu.Item>
+						<DropdownMenu.Item onSelect={() => (showHelp = true)}><Keyboard />단축키 보기<DropdownMenu.Shortcut>?</DropdownMenu.Shortcut></DropdownMenu.Item>
+					</DropdownMenu.Content>
+				</DropdownMenu.Root>
+			</div>
+
+			<!-- Toolbar: search · facet filters · result · grouping, sort, size -->
+			{#if view === 'library' || view === 'triage'}
+				<div class="flex h-11 min-w-0 items-center gap-1.5 overflow-x-auto border-t px-4 [scrollbar-width:none] max-md:px-2">
+					{@render viewToggle()}
+					{#if phone}
+						{#if searching}
+							<Input bind:ref={searchEl} bind:value={q} type="search" placeholder="검색" aria-label="글 검색" class="h-8 flex-1 text-[13px]" onblur={() => (searchOpen = false)} />
+						{:else}
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									{#snippet child({ props })}
+										<Button {...props} variant="ghost" size="icon" class="size-9" aria-label="검색" onclick={() => { searchOpen = true; void tick().then(() => searchEl?.focus()); }}><Search /></Button>
+									{/snippet}
+								</Tooltip.Trigger>
+								<Tooltip.Content>검색</Tooltip.Content>
+							</Tooltip.Root>
+							<Button variant="outline" size="sm" class="h-9 gap-1.5 text-[13px]" onclick={() => (filterSheet = true)} data-filter-sheet-button>
+								<ListFilter />필터{#if chosenCount}<Badge class="h-4.5 min-w-4.5 rounded-full bg-brand px-1 text-[11px] text-brand-foreground">{chosenCount}</Badge>{/if}
+							</Button>
+							{#if chosenCount || q}
+								<Button variant="ghost" size="sm" class="h-9 px-2 text-[13px] text-muted-foreground" onclick={clearAll}><X />지우기</Button>
+							{/if}
+							<span class="flex-1"></span>
+							<span class="text-[13px] text-muted-foreground tabular-nums" data-result><b class="font-semibold text-foreground">{shown.length}</b>개</span>
+							{#if view === 'library'}
+								<Popover.Root>
+									<Tooltip.Root>
+										<Tooltip.Trigger>
+											{#snippet child({ props: tipProps })}
+												<Popover.Trigger {...tipProps}>
+													{#snippet child({ props })}
+														<Button {...props} variant="ghost" size="icon" class="size-9" aria-label="보기 설정: 묶기, 정렬, 크기"><SlidersHorizontal /></Button>
+													{/snippet}
+												</Popover.Trigger>
+											{/snippet}
+										</Tooltip.Trigger>
+										<Tooltip.Content>묶기 · 정렬 · 크기</Tooltip.Content>
+									</Tooltip.Root>
+									<Popover.Content align="end" class="w-64 gap-3">{@render viewControls()}</Popover.Content>
+								</Popover.Root>
+							{/if}
+						{/if}
+					{:else}
+						<div class="relative">
+							<Search class="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+							<Input
+								bind:ref={searchEl}
+								bind:value={q}
+								type="search"
+								placeholder="검색"
+								aria-label="글 검색"
+								aria-keyshortcuts="/"
+								class="h-8 w-40 pl-7 text-[13px] transition-[width] focus:w-64 md:text-[13px]"
+							/>
+						</div>
+						{#each primary as f (f.id)}
+							<FacetButton label={f.title} facets={[f]} {choice} {counts} ontoggle={toggle} width={f.look === 'cover' ? 'w-72' : 'w-60'} />
+						{/each}
+						<FacetButton label="필터" facets={more} {choice} {counts} ontoggle={toggle} more width="w-60" />
+						{#if chosenCount || q}
+							<Button variant="ghost" size="sm" class="h-8 px-2 text-[13px] text-muted-foreground" onclick={clearAll}><X />지우기</Button>
+						{/if}
+						<span class="flex-1"></span>
+						<span class="text-[13px] whitespace-nowrap text-muted-foreground tabular-nums" data-result><b class="font-semibold text-foreground">{shown.length}</b>개</span>
+						{#if view === 'library'}
+							<Popover.Root>
+								<Tooltip.Root>
+									<Tooltip.Trigger>
+										{#snippet child({ props: tipProps })}
+											<Popover.Trigger {...tipProps}>
+												{#snippet child({ props })}
+													<Button {...props} variant="ghost" size="icon" class="size-8 shrink-0 min-[1100px]:hidden" aria-label="보기 설정: 묶기, 정렬, 크기" data-view-settings><SlidersHorizontal /></Button>
+												{/snippet}
+											</Popover.Trigger>
+										{/snippet}
+									</Tooltip.Trigger>
+									<Tooltip.Content>묶기 · 정렬 · 크기</Tooltip.Content>
+								</Tooltip.Root>
+								<Popover.Content align="end" class="w-64 gap-3">{@render viewControls()}</Popover.Content>
+							</Popover.Root>
+							<Select.Root type="single" bind:value={group}>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="묶기"><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
+								<Select.Content>
+									{#each groupings as [id, label] (id)}<Select.Item value={id} {label} />{/each}
+								</Select.Content>
+							</Select.Root>
+							<Select.Root type="single" bind:value={() => sort, (v) => (sort = v as SortId)}>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="정렬"><span class="text-muted-foreground">정렬</span>{sortLabel}</Select.Trigger>
+								<Select.Content>
+									{#each sorts as [id, label] (id)}<Select.Item value={id} {label} />{/each}
+								</Select.Content>
+							</Select.Root>
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									{#snippet child({ props })}
+										<div {...props} class="w-24 shrink-0 px-1 max-[1099px]:hidden">
+											<Slider type="single" min={sizeMin} max={360} step={2} value={size} onValueChange={setSize} aria-label="썸네일 크기" />
+										</div>
+									{/snippet}
+								</Tooltip.Trigger>
+								<Tooltip.Content>썸네일 크기</Tooltip.Content>
+							</Tooltip.Root>
+						{/if}
+					{/if}
+				</div>
+			{/if}
+			{#if board.mode === 'local'}
+				<p class="border-t bg-muted px-4 py-1 text-xs text-muted-foreground">이 기기에만 저장됨 — 미리보기 서버의 저장 API에 닿지 않아 이 브라우저에 저장한다.</p>
+			{/if}
+			{#if board.error}<p class="border-t bg-destructive/10 px-4 py-1 text-xs text-destructive" role="alert">{board.error}</p>{/if}
+		</header>
+
+		<Tabs.Content value="library" class="m-0 min-h-0">
+			{#if view === 'library'}
+			<div class={cn('grid items-start', inspecting && !phone ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1')}>
+				<main class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
+					{#if shown.length === 0}
+						<div class="mt-6 grid justify-items-center gap-2 rounded-lg border border-dashed py-12 text-center">
+							<p class="text-sm font-medium">조건에 맞는 요소가 없다</p>
+							<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={clearAll}>조건 지우기</Button>
+						</div>
+					{/if}
+					<div bind:this={gridEl} role="listbox" aria-label="요소" aria-multiselectable="true" data-grid>
+						{#each groups as g (g.key)}
+							{@const shut = isCollapsed(g.key)}
+							<section role="group" aria-label={g.option?.title ?? '모든 요소'} class="mb-2">
+								{#if g.option}
+									<h2 class="sticky z-10 -mx-4 bg-background px-4 max-md:-mx-2 max-md:px-2" style="top: var(--top-h)">
+										<button
+											type="button"
+											class="flex h-9 w-full items-center gap-2 rounded-md px-1 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+											aria-expanded={!shut}
+											aria-controls="g-{g.key}"
+											onclick={() => toggleGroup(g.key)}
+											data-group-head
+										>
+											<ChevronDown class={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', shut && '-rotate-90')} />
+											{#if g.option.cover}
+												<span class="h-[22px] w-9 shrink-0 overflow-hidden rounded-[3px] bg-muted" aria-hidden="true"
+													>{#if ready}<img src={g.option.cover} alt="" loading="lazy" class="size-full object-cover" />{/if}</span
+												>
+											{/if}
+											<span class="text-[13px] font-semibold whitespace-nowrap">{g.option.title}</span>
+											{#if g.option.what}<span class="min-w-0 truncate text-xs text-muted-foreground max-md:hidden">{g.option.what}</span>{/if}
+											<span class="ml-auto shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums" data-count>{g.items.length}</span>
+										</button>
+									</h2>
+								{/if}
+								{#if !shut}
+									<div id="g-{g.key}" class="py-1">
+										{#each rowsByStudy ? studyRuns(g.items) : [{ study: '', items: g.items }] as run (run.study + run.items[0].id)}
+											{#if run.study}
+												{@const st = studyBySlug.get(run.study)}
+												{@const sb = board.item(run.study).bucket}
+												<div class="mt-1 flex h-6 items-center gap-2 text-xs first:mt-0" data-study-row={run.study}>
+													<button
+														type="button"
+														class="flex h-6 min-w-0 items-center gap-2 rounded-sm px-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+														onclick={() => selectStudy(run.study, run.items)}
+														title="이 시안의 요소 {run.items.length}개를 모두 고른다"
+													>
+														<span class="shrink-0 font-semibold whitespace-nowrap tabular-nums">{st?.label}</span>
+														<span class="truncate text-muted-foreground">{st?.nameKo}</span>
+														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-[11px] font-normal" data-study-bucket={sb}>{bucketNames.study[sb]}</Badge>{/if}
+														<span class="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{run.items.length}</span>
+													</button>
+													<Button variant="ghost" size="xs" class="ml-auto h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground" onclick={() => playStudy(run.study)} data-play-study
+														><Play class="size-3" />전체 재생</Button
+													>
+												</div>
+											{/if}
+											<div class="grid gap-2 py-1 max-md:gap-1.5" style="grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr))">
+												{#each run.items as el (el.id)}
+													{@const eff = effective(board, el)}
+													<Tile
+														{el}
+														item={board.item(el.id)}
+														inBasket={ui.basket.includes(el.id)}
+														bucket={eff.bucket}
+														inherited={eff.inherited}
+														selected={sel.includes(el.id)}
+														active={active ? active === el.id : el.id === order[0]}
+														onpick={pick}
+														onopen={openViewer}
+													/>
+												{/each}
+											</div>
+										{/each}
+									</div>
+								{/if}
+							</section>
+						{/each}
+					</div>
+					{#if phone}
+						<div class="fixed inset-x-3 bottom-3 z-20 flex justify-end gap-2">
+							{#if multi}
+								<span class="mr-auto self-center rounded-md bg-background/95 px-2 py-1 text-[13px] shadow-sm">{sel.length}개 선택</span>
+								<Button size="sm" class="h-10 text-[13px] shadow-md" disabled={!sel.length} onclick={() => (multiSheet = true)}>고른 것 정리</Button>
+								<Button variant="outline" size="sm" class="h-10 bg-background text-[13px] shadow-md" onclick={clearSelection}>그만</Button>
+							{:else}
+								<Button variant="outline" size="sm" class="h-10 bg-background text-[13px] shadow-md" aria-pressed={multi} onclick={() => (multi = true)}>여러 개 고르기</Button>
+							{/if}
+						</div>
+					{/if}
+				</main>
+				{#if inspecting && !phone}
+					<aside class="sticky overflow-y-auto overscroll-contain border-l bg-card" style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 요소">
+						<Inspector
+							{board}
+							els={selEls}
+							{choice}
+							onopen={openViewer}
+							onclose={clearSelection}
+							onpick={pick}
+							{only}
+							bulkBucket={(b) => setBucket(sel, b)}
+							bulkLike={(v) => rate(sel, v)}
+							bulkBasket={() => basket(sel)}
+							onplaystudy={playStudy}
+						/>
+					</aside>
+				{/if}
+			</div>
+			{:else if view === 'triage'}
+			<Triage
+				{board}
+				{queue}
+				index={triIndex}
+				unsorted={unsortedAll}
+				{unsortedOnly}
+				{advance}
+				{live}
+				onjump={jump}
+				onunsortedOnly={(v) => (unsortedOnly = v)}
+				onadvance={(v) => (advance = v)}
+				onlive={(v) => (live = v)}
+				onexit={exitTriage}
+				onfollow={(i) => (triIndex = i)}
+			/>
+			{/if}
+		</Tabs.Content>
+		<Tabs.Content value="studies" class="m-0">
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={has.specs ? openSpec : undefined} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} />{/if}
+		</Tabs.Content>
+		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
+		<Tabs.Content value="compare" class="m-0">
+			{#if view === 'compare'}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => flowOf(slug).length > 0} onspec={openSpec} />{/await}
+			{/if}
+		</Tabs.Content>
+		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->
+		<Tabs.Content value={view === 'terms' ? 'terms' : 'specs'} class="m-0 flex min-h-0 flex-1 flex-col">
+			{#if view === 'specs' || view === 'terms'}
+				{#await import('#lib/specs-draft/SpecsView.svelte') then m}
+					<m.default
+						bind:tab={() => (view === 'terms' ? 'terms' : 'studies'), (t) => (view = t === 'terms' ? 'terms' : 'specs')}
+						place={specPlace}
+						onplace={(p) => (specPlace = p)}
+						back={entryFrom ? { label: entryFrom === 'compare' ? '비교로 돌아가기' : '시안으로 돌아가기', go: () => history.go(-entryDepth) } : undefined}
+					/>
+				{/await}
+			{/if}
+		</Tabs.Content>
+	</Tabs.Root>
+
+	<!-- Phone: the inspector as a bottom sheet -->
+	<Sheet.Root
+		open={phone && inspecting && (!multi || multiSheet) && !viewer}
+		onOpenChange={(o) => {
+			// Hidden while the live view is open (it comes back after); only a real close clears.
+			if (o || viewer) return;
+			if (multi) multiSheet = false;
+			else clearSelection();
+		}}
+	>
+		<Sheet.Content side="bottom" class="max-h-[62dvh] gap-0 overflow-y-auto p-0" data-sveltekit-reload>
+			<Sheet.Header class="sr-only"><Sheet.Title>고른 요소</Sheet.Title><Sheet.Description>분류·평가·메모</Sheet.Description></Sheet.Header>
+			<Inspector
+				{board}
+				els={selEls}
+				{choice}
+				closable={false}
+				onopen={openViewer}
+				onclose={clearSelection}
+				onpick={pick}
+				{only}
+				bulkBucket={(b) => setBucket(sel, b)}
+				bulkLike={(v) => rate(sel, v)}
+				bulkBasket={() => basket(sel)}
+				onplaystudy={playStudy}
+			/>
+		</Sheet.Content>
+	</Sheet.Root>
+
+	<!-- Phone: every facet in one bottom sheet -->
+	<Sheet.Root bind:open={filterSheet}>
+		<Sheet.Content side="bottom" class="max-h-[80dvh] gap-2 p-0" data-sveltekit-reload>
+			<Sheet.Header class="px-4 pt-4 pb-0">
+				<Sheet.Title>필터</Sheet.Title>
+				<Sheet.Description>스타일·주제·쓰임 등으로 좁힌다. 같은 항목 안에서는 하나라도 맞으면, 항목끼리는 모두 맞아야 보인다.</Sheet.Description>
+			</Sheet.Header>
+			<FacetList facets={filterable} {choice} {counts} ontoggle={toggle} placeholder="스타일·주제·쓰임 찾기" class="min-h-0 flex-1 px-2" />
+			<Sheet.Footer class="flex-row gap-2 border-t p-3">
+				<Button variant="ghost" class="flex-1" onclick={clearAll} disabled={!chosenCount && !q}>지우기</Button>
+				<Button class="flex-1" onclick={() => (filterSheet = false)}>{shown.length}개 보기</Button>
+			</Sheet.Footer>
+		</Sheet.Content>
+	</Sheet.Root>
+
+	<!-- Requests to Claude. Mounted only while open, so it lands above the live view when opened from it. -->
+	{#if showRequests || requestsMounted}
+	<Sheet.Root bind:open={showRequests} onOpenChangeComplete={(o) => (requestsMounted = o)}>
+		<Sheet.Content side="right" class="w-full gap-3 overflow-y-auto sm:max-w-md" data-sveltekit-reload data-over-viewer>
+			<Sheet.Header class="pb-0">
+				<Sheet.Title>Claude에게 요청</Sheet.Title>
+				<Sheet.Description>요소·시안·짚은 지점을 담고 한 줄 적어 보낸다. <b class="font-semibold text-foreground">보낸 뒤 대화창에서 '보드 봐줘'라고 하면</b> Claude가 읽고 여기에 답을 단다.</Sheet.Description>
+			</Sheet.Header>
+			<div class="px-4 pb-6">
+				<RequestsPanel {board} onopen={(id) => { showRequests = false; openViewer(id); }} onopenpin={openPin} />
+			</div>
+		</Sheet.Content>
+	</Sheet.Root>
+	{/if}
+
+	{#if viewer}
+		{#key viewer}
+			<LiveViewer
+				{board}
+				list={viewer.list}
+				startId={viewer.startId}
+				startAt={viewer.startAt}
+				autoplay={viewer.autoplay}
+				onclose={closeViewer}
+				onrequest={() => (showRequests = true)}
+				requestCount={requestBadge}
+			/>
+		{/key}
+	{/if}
+	<ShortcutsDialog bind:open={showHelp} />
+	<Dialog.Root bind:open={showHowTo}>
+		<Dialog.Content class="sm:max-w-md" data-sveltekit-reload>
+			<Dialog.Header>
+				<Dialog.Title>쓰는 법</Dialog.Title>
+				<Dialog.Description>위의 탭 순서대로 쓴다.</Dialog.Description>
+			</Dialog.Header>
+			<ol class="grid gap-2 text-[13px] leading-relaxed">
+				{#each howTo as line, i (i)}
+					<li class="grid grid-cols-[20px_1fr] gap-1"><span class="font-semibold tabular-nums">{'①②③④'[i]}</span>{line}</li>
+				{/each}
+			</ol>
+		</Dialog.Content>
+	</Dialog.Root>
+	<Toaster position="bottom-right" richColors={false} />
+</Tooltip.Provider>

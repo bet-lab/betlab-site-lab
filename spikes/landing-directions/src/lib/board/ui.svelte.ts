@@ -1,5 +1,10 @@
 // Page-only conveniences of the board, kept per device: the request basket and a one-line notice.
-const BASKET_KEY = 'betlab-board-basket';
+// The basket is kept per project: a board of another project names its own (useBasketKey) before
+// it loads the basket.
+let basketKey = 'betlab-board-basket';
+export function useBasketKey(key: string) {
+	basketKey = key;
+}
 
 export const ui = $state({ basket: [] as string[], notice: '' });
 
@@ -12,7 +17,7 @@ export function notify(text: string) {
 
 export function loadBasket() {
 	try {
-		const v = JSON.parse(localStorage.getItem(BASKET_KEY) ?? '[]');
+		const v = JSON.parse(localStorage.getItem(basketKey) ?? '[]');
 		if (Array.isArray(v)) ui.basket = v.filter((x) => typeof x === 'string');
 	} catch {
 		// Storage unavailable (private mode): the basket simply starts empty.
@@ -20,7 +25,7 @@ export function loadBasket() {
 }
 function saveBasket() {
 	try {
-		localStorage.setItem(BASKET_KEY, JSON.stringify(ui.basket));
+		localStorage.setItem(basketKey, JSON.stringify(ui.basket));
 	} catch {
 		// Not fatal: the basket lives for this visit only.
 	}

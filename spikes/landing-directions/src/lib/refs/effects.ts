@@ -1,6 +1,6 @@
 // Effect references for the next PoC round: what each third-party site does when you scroll,
 // and where the same KIND of effect could serve betlab. The clips are private screen recordings
-// kept out of git (static/refs/media/); only names, links and notes live here.
+// kept out of git (static/sites/betlab/refs/media/); only names, links and notes live here.
 
 export type Effect = {
 	id: string;

@@ -4,16 +4,39 @@ betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려�
 방향이 정해지면 설계 문서(`docs/superpowers/specs/2026-12-03-betlab-site-design.md`)에 결과만 옮기고 이 폴더는 지운다.
 
 - 방향별 근거와 규칙: [DIRECTIONS.md](DIRECTIONS.md), 방향별 구현 기록: `notes/`
-- 페이지: `/a-instrument/`, `/b-cinematic/`, `/c-editorial/`(1차 D `/d-nature/`는 2026-12-04에 지움)
+- 페이지: `/sites/betlab/a-instrument/`, `/sites/betlab/b-cinematic/` …(아래 '주소 구조', 1차 D `d-nature`는 2026-12-04에 지움)
 - 공통 내용: `src/lib/content.ts`(논문 제목·학술지·연도는 실적 데이터 그대로, 그림 속 수치는 설명용 가짜)
-- 사진·영상은 저장소에 넣지 않는다(`static/*/media/`는 무시). 출처·허가는 `static/<방향>/MEDIA.md`에 적는다.
+- 사진·영상은 저장소에 넣지 않는다(`static/**/media/`는 무시). 출처·허가는 `static/<종류>/<프로젝트>/<방향>/MEDIA.md`에 적는다.
   매체 파일을 더하거나 지우면 `pnpm media:manifest`로 `media-manifest.json`(이 기기에 있는 매체 파일 목록)을 다시 쓰고 함께 커밋한다.
   CI는 매체 없이 빌드하면서 이 목록에 있는 파일이 없는 것만 넘어가고, 목록에 없는 매체 경로는 실패시킨다.
   CI에는 파일이 없어 목록이 맞는지 알 수 없으므로, 파일이 있는 곳의 `pnpm build`가 먼저 목록과 디스크를 대조해 어긋나면 실패한다
   (목록에 없는 파일, 목록에는 있는데 지워진 파일 둘 다). 푸시 전에 여기서 빌드한다.
-  예외는 시안 스펙(보드의 스펙 탭, `/board-v6/?v=specs`)의 녹화 `static/specs/media/`다. 목록에 올리지 않는다 — 페이지가 녹화 주소를 브라우저에서만
+  예외는 시안 스펙(보드의 스펙 탭, `/sites/betlab/board/?v=specs`)의 녹화 `static/sites/betlab/specs/media/`다. 목록에 올리지 않는다 — 페이지가 녹화 주소를 브라우저에서만
   이어 어느 빌드도 따라가지 않고, 녹화가 없는 기기에서는 그 자리에 빈 판이 보인다. 녹화의 기록(구간·찍은 날·커밋)은 `src/lib/specs-draft/clips.json`에 있고,
   `node scripts/specs-clips.mjs <주소> [시안…]`이 찍고 `--check`가 다시 찍을 것과 이 기기에 없는 녹화를 알린다. 다른 체크아웃에서는 녹화 폴더를 복사해 넣으면 보인다.
+
+## 주소 구조
+
+작업을 종류와 프로젝트로 나눈다 — `/<종류>/<프로젝트>/<페이지>/`. 지금 종류는 Svelte 웹 페이지(`sites`) 하나다.
+
+| 주소 | 무엇 | 코드 |
+|---|---|---|
+| `/` | 허브 — 종류와 프로젝트 | `src/routes/+page.svelte`, `src/lib/hub/` |
+| `/sites/` | 한 종류의 프로젝트 | `src/routes/sites/+page.svelte` |
+| `/sites/betlab/` | 보드로 바로 넘긴다 | `src/routes/sites/betlab/+page.svelte` |
+| `/sites/betlab/board/` | 보드(탭: 시안·요소·비교·스펙·용어 사전) | `src/lib/board-v6/Board.svelte`가 프로젝트를 받는다 |
+| `/sites/betlab/<시안>/` | 시안 하나 | `src/routes/sites/betlab/<시안>/`, `src/lib/<시안>/` |
+| `/sites/betlab/brand/`, `refs/` | 워드마크 표준 크기, 효과 참고 | |
+
+- 허브에 무엇이 오르는지는 `src/lib/hub/projects.ts`가 정한다. 지어진 페이지만 보이고, 페이지가 하나도 없는 프로젝트는 빠진다.
+- 보드는 하나다. 프로젝트의 시안·요소·저장 이름은 `src/lib/board/projects/<프로젝트>.ts`(형식 `BoardProject`, `src/lib/board/data.ts`)에 두고,
+  `src/routes/<종류>/<프로젝트>/board/+page.svelte`가 `<Board project={…} />`로 띄운다. 요소가 없는 프로젝트는 시안 탭만 보인다(`tabs`).
+- 매체 폴더도 같은 길을 따른다 — `static/<종류>/<프로젝트>/<방향>/media/`.
+- 옮긴 주소: 허브 이전에 루트에 있던 주소(`/b3-cinematic/`, `/board-v6/`, `/k/`, `/specs-draft/` …)는 `src/routes/[...old=moved]/`의 작은 페이지가
+  새 주소로 넘긴다(물음표 뒤와 `#` 뒤를 그대로, 보드 탭의 옛 페이지는 그 탭의 물음으로 바꿔서). 목록은 `src/lib/hub/moved.ts`다.
+  옮기면서 없앤 페이지(옛 보드 v2–v5, `/list/`, `/concepts-7/`)와 첫 보드의 물음이 붙은 `/`(`/?view=…`)는 물음 없이 보드로 간다.
+- 옮기기 전에 만든 체크아웃을 최신으로 올리면 git은 추적하는 파일만 옮기고 매체는 옛 자리에 남긴다. `node scripts/hub-move-media.mjs`(`--dry`로 먼저 보기)가
+  `moved.ts`의 표대로 매체를 새 자리로 옮긴다. 새 자리에 이미 있는 파일은 덮어쓰지 않는다.
 
 ## 돌리기
 
@@ -21,7 +44,7 @@ betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려�
 pnpm install
 pnpm dev                 # 개발 서버
 pnpm build               # 정적 출력(build/)
-node scripts/capture.mjs http://127.0.0.1:4173 a-instrument out/   # 1440×900·390×844 캡처
+node scripts/capture.mjs http://127.0.0.1:4173 a-instrument out/   # 1440×900·390×844 캡처(이름만 주면 betlab의 시안, 경로를 주면 그 경로)
 ```
 
 ## 워드마크
@@ -81,7 +104,7 @@ node scripts/brand-sync.mjs <브랜드 리포를 받은 폴더>
 - 숫자(px)를 주거나 크기를 주지 않으면(한 그림일 때만) 높이는 놓는 자리의 CSS가 정하고(없으면 1em), 로고가 화면에서 제 높이를 재서 굵기와 글자 사이를 맞춘다. 표준 밖의 크기가 꼭 필요한 자리에만 쓴다.
 - 옛 글줄의 기준선에 로고를 세우려면 그 글줄의 `font`(크기·줄 높이·서체)를 그대로 두고 로고를 `display: inline-block; vertical-align: baseline`으로 놓는다. 잰 값으로 여백을 맞추지 않는다.
 - 굵기는 크기를 따라간다. 같은 획도 크면 무겁게, 작으면 가늘게 읽히기 때문이다. 24px에서 로고 파일의 굵기(S 54)이고, 커질수록 가볍게(48px에서 S 50, 96px에서 S 46), 작아질수록 조금 굵게(16px에서 S 57, 12px에서 S 58) 그린다 — 곡선은 `standard.ts`의 `weights`. 24px 아래에서는 브랜드의 작은 판 규칙대로 글자 사이가 벌어진다.
-- `/brand/`는 표준 크기를 실제 크기로 한 장에 놓은 작업용 페이지다.
+- `/sites/betlab/brand/`는 표준 크기를 실제 크기로 한 장에 놓은 작업용 페이지다.
 - 머리줄의 로고는 16px(`s`)부터 쓴다 — 머리줄의 크기는 16 · 20 · 24 셋이다. 12px(`xs`)은 끝 줄의 작은 표시에만 쓴다.
 - 옛 글줄보다 키가 큰 로고를 그 기준선에 세울 때는 `margin-top: calc(-1 * var(--wordmark-…))`을 함께 준다. 로고가 기준선 위로 자리를 차지하지 않아 글줄의 높이가 그대로다.
 - 로고로 바꾸는 것은 혼자 서 있는 표시(머리줄의 이름, 끝 장면의 서명)다. 문장이나 저작권 줄 안의 연구실 이름은 글자로 둔다.
@@ -93,5 +116,8 @@ node scripts/brand-sync.mjs <브랜드 리포를 받은 폴더>
 `serve/serve.mjs`는 `build/`를 127.0.0.1에서만 내보내고 `/healthz`와 접근 기록을 둔다.
 `serve/install.sh install <port>`가 사용자 LaunchAgent로 띄우고(기록은 `~/Library/Logs/betlab-site/`),
 `serve/install.sh uninstall`이 내린다. 사설망 프록시는 따로 붙인다.
-`--state <폴더>`를 주면 첫 화면 보드의 저장 API(`GET/POST /api/board`, `serve/board-api.mjs`)를 열고 그 폴더에 `board.json`과 변경 기록을 둔다
-(설치기는 `~/Library/Application Support/betlab-site/`, `SPIKE_STATE`로 바꿀 수 있다). 옛 목록 첫 화면은 `/list/`로 옮겼다.
+`--state <폴더>`를 주면 보드의 저장 API(`GET/POST /<종류>/<프로젝트>/api/board`, `serve/board-api.mjs`)를 연다. 빌드에 보드 페이지가 있는
+프로젝트만 답하고, 프로젝트마다 `<폴더>/<종류>/<프로젝트>/board.json`과 변경 기록을 둔다. `/api/board`만 쓰면 betlab의 것이다(프로젝트 이전의 주소).
+(설치기는 `~/Library/Application Support/betlab-site/`, `SPIKE_STATE`로 바꿀 수 있다.) 여러 서버가 한 폴더를 같이 써도 된다 — 쓰기는 폴더의 잠금 아래에서 한다.
+프로젝트 이전의 `<폴더>/board.json`은 새 코드의 서버가 처음 뜰 때 `sites/betlab/`으로 옮기고, 옮기기 전 사본을 `<폴더>/backup/before-projects-<시각>/`에 남긴다.
+옛 자리에는 옮겼다는 표시만 남아, 옛 코드의 서버는 그 파일을 읽지 못하고 쓰지도 않는다.

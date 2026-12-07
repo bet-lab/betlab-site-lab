@@ -1,5 +1,5 @@
-// Board v2: URL state, groups, keyboard helpers. The saved state (store, ops, types, catalog) is
-// the same as the board at /, so a choice made on either board shows on the other.
+// The board's URL state, groups and keyboard helpers (first written for board v2; the board of
+// board-v6/ uses them). The saved state is in board/ (store, ops, types, catalog).
 import { emptyFilters, matchElement, type Filters } from '../board/filters.js';
 import type { BoardStore } from '../board/store.svelte.js';
 import { studies, type BoardEl } from '../board/studies.js';
@@ -8,7 +8,7 @@ import { bucketKo, type Bucket, type ItemState } from '../board/types.js';
 export type V2View = 'library' | 'triage' | 'studies' | 'taste';
 export type GroupBy = 'none' | 'study' | 'bucket';
 
-/** The site root seen from /board-v2/. */
+/** The project's folder (/<kind>/<project>/) seen from its board. */
 export const ROOT = '../';
 
 export const bucketOrder: (Bucket | 'none')[] = ['landing', 'element', 'drop', 'undecided', 'none'];

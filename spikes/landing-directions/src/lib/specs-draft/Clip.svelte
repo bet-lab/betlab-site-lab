@@ -8,7 +8,7 @@
 	// media: the file is linked only in the browser (the prerender never follows it, so a clean
 	// checkout still builds), and a recording that is not on this machine shows an empty plate.
 	import { onMount } from 'svelte';
-	import type { ClipRec } from './clips.js';
+	import { clipSrc, type ClipRec } from './clips.js';
 
 	type Props = {
 		rec?: ClipRec;
@@ -116,8 +116,8 @@
 	{#if rec && mounted && !failed}
 		<video
 			bind:this={video}
-			src="..{rec.file}"
-			poster="..{rec.poster}"
+			src={clipSrc(rec.file)}
+			poster={clipSrc(rec.poster)}
 			onerror={(e) => {
 				undecodable = (e.currentTarget as HTMLVideoElement).error?.code === 3;
 				failedFile = rec.file;

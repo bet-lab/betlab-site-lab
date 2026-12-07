@@ -1,8 +1,9 @@
 // The board's 비교 tab reads this list (the old /k/ page forwards there).
 // Side-by-side overview of the concept landings (every round): one full-scroll recording each,
-// with a link to the live page. Recordings are private clips kept out of git (static/k/media/).
+// with a link to the live page. Recordings are private clips kept out of git (static/sites/betlab/k/media/).
 // A revision is a separate card ("v2") next to the study it revises; the original stays as built.
-import { studies } from '../board/studies.js';
+import { betlab } from '../board/projects/betlab.js';
+import { isBuilt } from '../board/data.js';
 
 export type Concept = {
 	id: string;
@@ -15,10 +16,10 @@ export type Concept = {
 	flow: string[];
 };
 
-// Show only studies whose route is built, so a card never points at a missing page.
-const built = new Set(
-	Object.keys(import.meta.glob('/src/routes/*/+page.svelte')).map((p) => p.split('/')[3])
-);
+// betlab's studies (the 비교 tab is betlab's). Only studies whose route is built are shown, so a card
+// never points at a missing page.
+const { studies } = betlab.data;
+const built = { has: (slug: string) => isBuilt('sites', 'betlab', slug) };
 
 const all: Concept[] = [
 	{

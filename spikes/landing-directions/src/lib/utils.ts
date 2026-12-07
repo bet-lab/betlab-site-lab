@@ -1,5 +1,5 @@
-// Class-name helpers used by the shadcn-svelte components (src/lib/components/ui), which only
-// the /board-v4/ route uses.
+// Class-name helpers used by the shadcn-svelte components (src/lib/components/ui), which the
+// board and the hub pages use.
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 

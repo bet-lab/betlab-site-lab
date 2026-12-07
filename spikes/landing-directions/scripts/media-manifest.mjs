@@ -1,4 +1,4 @@
-// Media files (static/<dir>/media/**) are not in the repository. This writes the list of the ones
+// Media files (static/**/media/**, e.g. static/sites/<project>/<dir>/media/) are not in the repository. This writes the list of the ones
 // that exist on this machine to media-manifest.json, as the URL paths pages link to. A build in a
 // clean checkout (CI, BUILD_WITHOUT_MEDIA=1) skips a missing file only when it is on this list, so
 // a mistyped or forgotten media path still fails there.
@@ -29,17 +29,29 @@ function walk(dir, url) {
 	return found;
 }
 
-// The spec page's recordings (static/specs/media, made by scripts/specs-clips.mjs) are left off:
-// the page links them only in the browser, so no build follows them, and a machine without them
-// shows an empty plate in their place. Listing them would fail every build that has not copied them.
-const UNLISTED = new Set(['specs']);
+// The spec tab's recordings (static/<kind>/<project>/specs/media, made by scripts/specs-clips.mjs)
+// are left off: the page links them only in the browser, so no build follows them, and a machine
+// without them shows an empty plate in their place. Listing them would fail every build that has
+// not copied them.
+const UNLISTED = /^\/[a-z0-9-]+\/[a-z0-9-]+\/specs$/;
+
+// Every folder named `media` under static/, at any depth (static/sites/<project>/<dir>/media, …).
+// A media folder's own subfolders belong to it and are not searched for further media folders.
+function mediaDirs(dir, url) {
+	const found = [];
+	for (const name of readdirSync(dir).sort()) {
+		if (name.startsWith('.')) continue;
+		const path = join(dir, name);
+		if (!statSync(path).isDirectory()) continue;
+		if (name === 'media') {
+			if (!UNLISTED.test(url)) found.push([path, `${url}/media`]);
+		} else found.push(...mediaDirs(path, `${url}/${name}`));
+	}
+	return found;
+}
 
 const files = [];
-for (const dir of readdirSync(staticDir).sort()) {
-	if (UNLISTED.has(dir)) continue;
-	const media = join(staticDir, dir, 'media');
-	if (existsSync(media) && statSync(media).isDirectory()) files.push(...walk(media, `/${dir}/media`));
-}
+for (const [dir, url] of mediaDirs(staticDir, '')) if (existsSync(dir)) files.push(...walk(dir, url));
 files.sort();
 const text = JSON.stringify(files, null, '\t') + '\n';
 

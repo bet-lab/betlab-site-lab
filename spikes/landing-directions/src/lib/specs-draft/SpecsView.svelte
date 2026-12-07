@@ -27,7 +27,7 @@
 	import LiveDialog from '#lib/specs-draft/LiveDialog.svelte';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import { clipOf, studyBuilt, type ClipRec } from '#lib/specs-draft/clips.js';
+	import { clipOf, clipSrc, studyBuilt, type ClipRec } from '#lib/specs-draft/clips.js';
 	import { isOnBoard, specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
 	import { terms } from '#lib/specs-draft/terms.js';
 	import { proposedTerms } from '#lib/specs-draft/terms-proposed.js';
@@ -394,7 +394,7 @@
 								data-cur={cur === s.study ? '' : undefined}
 							>
 								{#if cover && mounted && !coverFailed.includes(s.study)}
-									<img src="..{cover.poster}" alt="" class="h-9 w-14 shrink-0 object-cover" onerror={() => (coverFailed = [...coverFailed, s.study])} />
+									<img src={clipSrc(cover.poster)} alt="" class="h-9 w-14 shrink-0 object-cover" onerror={() => (coverFailed = [...coverFailed, s.study])} />
 								{:else if elementById.has(`${s.study}:1`) && !coverFailed.includes(`${s.study}#board`)}
 									<img
 										src="../board/media/{s.study}-1.webp"

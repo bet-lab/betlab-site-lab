@@ -1,7 +1,7 @@
 // P1 media: three grayscale photographs (ink, screen and paper are drawn by the shader) and one
 // rooftop video. Files live in static/p1-print/media/ (git-ignored); sources in static/p1-print/MEDIA.md.
 
-const base = '/p1-print/media';
+const base = '/sites/betlab/p1-print/media';
 
 export type PlateId = 'a' | 'b' | 'c';
 

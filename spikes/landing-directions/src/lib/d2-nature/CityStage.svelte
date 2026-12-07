@@ -131,7 +131,7 @@
 				sizeNow();
 				const small = Math.min(window.innerWidth, window.innerHeight) < 700;
 				await scene.load(
-					small ? '/d2-nature/media/copenhagen-dusk-1400.webp' : '/d2-nature/media/copenhagen-dusk-2400.webp'
+					small ? '/sites/betlab/d2-nature/media/copenhagen-dusk-1400.webp' : '/sites/betlab/d2-nature/media/copenhagen-dusk-2400.webp'
 				);
 				if (disposed) return;
 				loadedAt = performance.now();
@@ -161,7 +161,7 @@
 
 <canvas bind:this={canvas} class="gl" class:failed aria-hidden="true"></canvas>
 {#if failed}
-	<img class="still" src="/d2-nature/media/copenhagen-dusk-1400.webp" alt="" decoding="async" />
+	<img class="still" src="/sites/betlab/d2-nature/media/copenhagen-dusk-1400.webp" alt="" decoding="async" />
 {/if}
 
 <style>

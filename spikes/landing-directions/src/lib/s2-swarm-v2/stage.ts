@@ -98,7 +98,7 @@ export async function startStage(o: StageOpts): Promise<() => void> {
 
 	// v2: the opening is a sharp photograph now, so phones get the 2400 px file too (a 390 px
 	// phone at DPR 2 shows ~2700 device px of the framed photo; 1400 px looked soft)
-	const url = '/s2-swarm/media/copenhagen-dusk-2400.webp';
+	const url = '/sites/betlab/s2-swarm/media/copenhagen-dusk-2400.webp';
 	let img: HTMLImageElement;
 	try {
 		img = await loadImage(url);

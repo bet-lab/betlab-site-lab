@@ -19,9 +19,18 @@ export type Flow = {
 	at: Map<string, number>;
 };
 
-const byStudy = new Map<string, BoardEl[]>();
-for (const e of boardElements) byStudy.set(e.study, [...(byStudy.get(e.study) ?? []), e]);
-export const elementsOf = (slug: string) => byStudy.get(slug) ?? [];
+// A study's elements, for the project on screen (kept per list of elements, so a board of another
+// project gets its own).
+const byStudyOf = new WeakMap<BoardEl[], Map<string, BoardEl[]>>();
+export function elementsOf(slug: string): BoardEl[] {
+	let m = byStudyOf.get(boardElements);
+	if (!m) {
+		m = new Map();
+		for (const e of boardElements) m.set(e.study, [...(m.get(e.study) ?? []), e]);
+		byStudyOf.set(boardElements, m);
+	}
+	return m.get(slug) ?? [];
+}
 
 const MIN_CELL = 0.02;
 const GAP = 0.05;

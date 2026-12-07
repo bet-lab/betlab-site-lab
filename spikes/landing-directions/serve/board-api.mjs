@@ -1,7 +1,15 @@
-// Board state API for the preview server: GET/POST /api/board.
-// State lives outside the repository in <stateDir>/board.json (written atomically: temp file,
-// then rename) with one line per change appended to <stateDir>/board-events.jsonl.
+// Board state API for the preview server: GET/POST /<kind>/<project>/api/board, one state per
+// project. State lives outside the repository in <stateDir>/<kind>/<project>/board.json (written
+// atomically: temp file, then rename) with one line per change appended to board-events.jsonl
+// beside it. Two servers may share a state folder (one per checkout): every change is read, applied
+// and written under a lock file, so neither writes over the other's change.
 // The shape is BoardState in src/lib/board/types.ts; the op rules mirror src/lib/board/ops.ts.
+//
+// Before projects there was one board, betlab's, in <stateDir>/board.json. The first start of this
+// version copies it (and its history) to <stateDir>/backup/before-projects-<time>/, puts it in
+// <stateDir>/sites/betlab/, and leaves in the old place a file an older server cannot read as a
+// board — so a server not yet restarted on this version refuses to save (its page says so) instead
+// of starting a second betlab board there.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -23,6 +31,89 @@ const REQUEST_ID = /^r\d{1,9}$/;
 const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
 
 const empty = () => ({ v: 1, rev: 0, items: {}, requests: [], taste: {} });
+const KEY = /^[a-z0-9][a-z0-9-]{0,63}\/[a-z0-9][a-z0-9-]{0,63}$/;
+const LEGACY_KEY = 'sites/betlab';
+
+/** Wait without giving up the thread (the read-change-write below is synchronous). */
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * Run fn while holding <dir>/.lock (a directory: making one is atomic). Another process holding it
+ * is waited for; a lock left by a process that died (older than STALE_MS) is taken over.
+ */
+const STALE_MS = 15000;
+function locked(dir, fn) {
+	const lock = path.join(dir, '.lock');
+	const until = Date.now() + 5000;
+	for (;;) {
+		try {
+			fs.mkdirSync(lock);
+			break;
+		} catch (e) {
+			if (e.code !== 'EEXIST') throw e;
+			let age = 0;
+			try {
+				age = Date.now() - fs.statSync(lock).mtimeMs;
+			} catch {
+				continue; // released meanwhile
+			}
+			if (age > STALE_MS) {
+				fs.rmSync(lock, { recursive: true, force: true });
+				continue;
+			}
+			if (Date.now() > until) throw new Error(`board state is locked (${lock})`);
+			pause(20);
+		}
+	}
+	try {
+		return fn();
+	} finally {
+		fs.rmSync(lock, { recursive: true, force: true });
+	}
+}
+
+/** The one-time move of the board from before projects (see the top of this file). */
+function migrateLegacy(base) {
+	const legacy = path.join(base, 'board.json');
+	const target = path.join(base, ...LEGACY_KEY.split('/'));
+	locked(base, () => {
+		let raw;
+		try {
+			raw = fs.readFileSync(legacy, 'utf8');
+		} catch (e) {
+			if (e.code === 'ENOENT') return;
+			throw e;
+		}
+		let parsed;
+		try {
+			parsed = JSON.parse(raw);
+		} catch {
+			parsed = undefined;
+		}
+		if (parsed && parsed.moved) return; // already moved
+		if (fs.existsSync(path.join(target, 'board.json'))) {
+			console.error(`board api: ${legacy} and ${target}/board.json both exist; the second is used, the first left as it is`);
+			return;
+		}
+		const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+		const backup = path.join(base, 'backup', `before-projects-${stamp}`);
+		fs.mkdirSync(backup, { recursive: true });
+		const events = path.join(base, 'board-events.jsonl');
+		fs.copyFileSync(legacy, path.join(backup, 'board.json'), fs.constants.COPYFILE_EXCL);
+		if (fs.existsSync(events)) fs.copyFileSync(events, path.join(backup, 'board-events.jsonl'), fs.constants.COPYFILE_EXCL);
+		fs.mkdirSync(target, { recursive: true });
+		// The board goes in whole (copied, then put in place by rename), then the history; only then
+		// is the old place marked.
+		const tmp = path.join(target, `board.json.tmp-${process.pid}`);
+		fs.copyFileSync(legacy, tmp);
+		fs.renameSync(tmp, path.join(target, 'board.json'));
+		if (fs.existsSync(events)) fs.renameSync(events, path.join(target, 'board-events.jsonl'));
+		const mark = `${legacy}.tmp-${process.pid}`;
+		fs.writeFileSync(mark, JSON.stringify({ moved: `${LEGACY_KEY}/board.json`, backup: path.relative(base, backup) }, null, '\t') + '\n');
+		fs.renameSync(mark, legacy);
+		console.log(`board api: moved ${legacy} to ${target}/ (copy in ${backup})`);
+	});
+}
 
 class BadRequest extends Error {
 	constructor(message, status = 400) {
@@ -216,35 +307,20 @@ function apply(s, op, now) {
 }
 
 export function createBoardApi(stateDir) {
-	const dir = path.resolve(stateDir);
-	const file = path.join(dir, 'board.json');
-	const events = path.join(dir, 'board-events.jsonl');
-	fs.mkdirSync(dir, { recursive: true });
+	const base = path.resolve(stateDir);
+	fs.mkdirSync(base, { recursive: true });
+	migrateLegacy(base);
 
-	const read = () => {
-		let raw;
-		try {
-			raw = fs.readFileSync(file, 'utf8');
-		} catch (e) {
-			if (e.code === 'ENOENT') return empty();
-			throw e;
-		}
-		// A file that does not parse is left untouched for a person to look at; the API refuses
-		// to write over it.
-		const s = JSON.parse(raw);
-		// The same goes for a file damaged in part (requests that are not a list, an entry or a
-		// request whose fields are not of their kind, …): writing would lose or harden the damage.
-		if (!whole(s)) throw new Error('board.json has an unknown shape');
-		return { ...empty(), ...s };
-	};
-	const write = (s) => {
-		const tmp = `${file}.tmp-${process.pid}`;
-		fs.writeFileSync(tmp, JSON.stringify(s, null, '\t') + '\n');
-		fs.renameSync(tmp, file);
+	/** One project's state: its folder, read and write. */
+	const stores = new Map();
+	const storeOf = (key) => {
+		if (!KEY.test(key)) throw new Error(`bad board key ${key}`);
+		if (!stores.has(key)) stores.set(key, makeStore(path.join(base, ...key.split('/'))));
+		return stores.get(key);
 	};
 
 	// Every request runs after the previous one finished, so two POSTs never interleave a
-	// read-modify-write.
+	// read-modify-write in this process (the lock does the same between processes).
 	let queue = Promise.resolve();
 	const serial = (fn) => {
 		const run = queue.then(fn, fn);
@@ -279,11 +355,12 @@ export function createBoardApi(stateDir) {
 			req.on('error', reject);
 		});
 
-	/** Handle /api/board. Resolves to the HTTP status written. */
-	return async function handle(req, res, from) {
+	/** Handle one project's board API. Resolves to the HTTP status written. */
+	return async function handle(req, res, from, key = LEGACY_KEY) {
 		try {
+			const store = storeOf(key);
 			if (req.method === 'GET' || req.method === 'HEAD') {
-				const s = await serial(read);
+				const s = await serial(store.read);
 				send(res, 200, s);
 				return 200;
 			}
@@ -304,20 +381,7 @@ export function createBoardApi(stateDir) {
 				throw new BadRequest('body is not JSON');
 			}
 			const op = validate(body);
-			const s = await serial(() => {
-				const s = read();
-				const now = new Date().toISOString();
-				const extra = apply(s, op, now);
-				write(s);
-				// The change is saved once the state file is written. A history line that cannot be
-				// appended must not turn that into an error: the page would send the change again.
-				try {
-					fs.appendFileSync(events, JSON.stringify({ t: now, from, ...op, ...extra, rev: s.rev }) + '\n');
-				} catch (e) {
-					console.error('board api: change saved, but the history line was not written:', e?.message ?? e);
-				}
-				return s;
-			});
+			const s = await serial(() => store.change(op, from));
 			send(res, 200, s);
 			return 200;
 		} catch (e) {
@@ -330,4 +394,52 @@ export function createBoardApi(stateDir) {
 			return 500;
 		}
 	};
+}
+
+function makeStore(dir) {
+	const file = path.join(dir, 'board.json');
+	const events = path.join(dir, 'board-events.jsonl');
+
+	const read = () => {
+		let raw;
+		try {
+			raw = fs.readFileSync(file, 'utf8');
+		} catch (e) {
+			if (e.code === 'ENOENT') return empty();
+			throw e;
+		}
+		// A file that does not parse is left untouched for a person to look at; the API refuses
+		// to write over it.
+		const s = JSON.parse(raw);
+		// The same goes for a file damaged in part (requests that are not a list, an entry or a
+		// request whose fields are not of their kind, …): writing would lose or harden the damage.
+		if (!whole(s)) throw new Error('board.json has an unknown shape');
+		return { ...empty(), ...s };
+	};
+	const write = (s) => {
+		const tmp = `${file}.tmp-${process.pid}`;
+		fs.writeFileSync(tmp, JSON.stringify(s, null, '\t') + '\n');
+		fs.renameSync(tmp, file);
+	};
+
+	/** Read, apply and write one change under the lock (another server may share the folder). */
+	const change = (op, from) => {
+		fs.mkdirSync(dir, { recursive: true });
+		return locked(dir, () => {
+			const s = read();
+			const now = new Date().toISOString();
+			const extra = apply(s, op, now);
+			write(s);
+			// The change is saved once the state file is written. A history line that cannot be
+			// appended must not turn that into an error: the page would send the change again.
+			try {
+				fs.appendFileSync(events, JSON.stringify({ t: now, from, ...op, ...extra, rev: s.rev }) + '\n');
+			} catch (e) {
+				console.error('board api: change saved, but the history line was not written:', e?.message ?? e);
+			}
+			return s;
+		});
+	};
+
+	return { read, change };
 }

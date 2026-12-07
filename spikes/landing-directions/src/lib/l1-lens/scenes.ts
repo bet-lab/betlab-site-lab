@@ -4,8 +4,8 @@
 import { along, smooth, type Key } from './geom.js';
 import type { LensPlan, PlanCtx, SceneConfig } from './types.js';
 
-const S1 = '/s1-reality/media';
-const L1 = '/l1-lens/media';
+const S1 = '/sites/betlab/s1-reality/media';
+const L1 = '/sites/betlab/l1-lens/media';
 
 export const photos = {
 	city: { src: `${S1}/city-2400.webp`, small: `${S1}/city-1400.webp`, aspect: 2400 / 1598, alt: 'A harbour city at dusk, lit windows and a footbridge' },

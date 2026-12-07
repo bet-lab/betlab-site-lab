@@ -93,7 +93,7 @@ export async function startStage(o: StageOpts): Promise<() => void> {
 	const cleanups: (() => void)[] = [];
 
 	const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-	const url = small ? '/s2-swarm/media/copenhagen-dusk-1400.webp' : '/s2-swarm/media/copenhagen-dusk-2400.webp';
+	const url = small ? '/sites/betlab/s2-swarm/media/copenhagen-dusk-1400.webp' : '/sites/betlab/s2-swarm/media/copenhagen-dusk-2400.webp';
 	let img: HTMLImageElement;
 	try {
 		img = await loadImage(url);

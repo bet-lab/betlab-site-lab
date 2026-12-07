@@ -2,8 +2,8 @@
 // the same `frame()` numbers, so the GL layer can fade in over the photo without a visible seam.
 
 export const PHOTO = {
-	large: '/s1-reality/media/city-2400.webp',
-	small: '/s1-reality/media/city-1400.webp',
+	large: '/sites/betlab/s1-reality/media/city-2400.webp',
+	small: '/sites/betlab/s1-reality/media/city-1400.webp',
 	aspect: 2400 / 1598,
 	credit: 'K. Trolle, CC BY 4.0, modified'
 } as const;

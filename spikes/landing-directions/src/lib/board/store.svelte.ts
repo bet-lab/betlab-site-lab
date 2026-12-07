@@ -3,13 +3,15 @@
 // rolled back on failure); the page re-reads every 8 s and when the tab becomes visible, so
 // answers the assistant writes with curl show up. Without a server (dev server, static hosting)
 // the state lives in this browser's storage only.
-import { seed } from './seed.js';
+import { seed as betlabSeed } from './seed.js';
 import { withSeed } from './merge.js';
 import { applyOp, asState, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
 
 const API = './api/board';
 const LOCAL_KEY = 'betlab-board-v1';
+/** A board of another project passes its own seed and storage name (betlab's are the defaults). */
+type Options = { seed?: Record<string, ItemState>; localKey?: string };
 const POLL_MS = 8000;
 const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
@@ -30,15 +32,22 @@ export class BoardStore {
 
 	#nextKey = 1;
 	#api: string;
-	/** `api` is the API path relative to the page; a board on a deeper route passes e.g. '../api/board'. */
-	constructor(api = API) {
+	#seed: Record<string, ItemState>;
+	#localKey: string;
+	/**
+	 * `api` is the API path relative to the page; a board one route below its project passes
+	 * '../api/board' (the server reads the project from the path: /<kind>/<project>/api/board).
+	 */
+	constructor(api = API, { seed = betlabSeed, localKey = LOCAL_KEY }: Options = {}) {
 		this.#api = api;
+		this.#seed = seed;
+		this.#localKey = localKey;
 	}
 	#timer: ReturnType<typeof setInterval> | undefined;
 
 	/** Seed verdicts overlaid with the saved state; the later word of the owner wins (see withSeed). */
 	item(id: string): ItemState {
-		return withSeed(seed[id], this.state.items[id]);
+		return withSeed(this.#seed[id], this.state.items[id]);
 	}
 
 	/** Server mode, and the server has not yet given a state: what is on screen is not the board. */
@@ -83,7 +92,7 @@ export class BoardStore {
 		if (document.visibilityState === 'visible') void this.refresh();
 	};
 	#onStorage = (e: StorageEvent) => {
-		if (e.key !== LOCAL_KEY) return;
+		if (e.key !== this.#localKey) return;
 		// what cannot be read does not blank the board: the last state read stays up
 		const stored = this.#stored();
 		if (stored !== undefined) this.base = stored ?? emptyState();
@@ -135,7 +144,7 @@ export class BoardStore {
 	#stored(): BoardState | null | undefined {
 		let raw: string | null;
 		try {
-			raw = localStorage.getItem(LOCAL_KEY);
+			raw = localStorage.getItem(this.#localKey);
 		} catch {
 			return undefined;
 		}
@@ -164,7 +173,7 @@ export class BoardStore {
 			}
 			const next = applyOp(stored ?? emptyState(), op, new Date().toISOString());
 			try {
-				localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
+				localStorage.setItem(this.#localKey, JSON.stringify(next));
 			} catch {
 				this.error = '이 브라우저에 저장하지 못했습니다(저장 공간을 쓸 수 없음). 누른 것은 되돌렸습니다.';
 				return false;

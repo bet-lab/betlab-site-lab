@@ -1,5 +1,6 @@
-// The old standalone pages (/k/, /specs-draft/, /specs-draft-v2/) now open the board's tabs. Their
+// The old standalone pages (/k/, /specs-draft/, /specs-draft-v2/) open the board's tabs. Their
 // deep links carry over: ?s=<study> to the study's spec, ?tab=terms&term=<id> to the term (with ?s= kept).
+/** The board's query for an old tab page's query. */
 export function boardTab(page: 'compare' | 'specs', search: string): string {
 	const from = new URLSearchParams(search);
 	const to = new URLSearchParams();
@@ -11,5 +12,5 @@ export function boardTab(page: 'compare' | 'specs', search: string): string {
 		if (from.get('s')) to.set('s', from.get('s')!);
 		if (terms && from.get('term')) to.set('term', from.get('term')!);
 	}
-	return `../board-v6/?${to}`;
+	return `?${to}`;
 }

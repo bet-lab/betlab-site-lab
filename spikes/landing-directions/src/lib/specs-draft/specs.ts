@@ -4,7 +4,7 @@
 // `proposedTerms`. Spans are in screens at 1440×900; `n` is the board element the step belongs to.
 // One file per study so several people can write specs at once; `node scripts/specs-check.mjs`
 // checks every file.
-import { studies } from '../board/studies.js';
+import { betlab } from '../board/projects/betlab.js';
 import type { StudySpec, Term } from './types.js';
 
 export type StudySpecFile = StudySpec & { proposedTerms?: Term[] };
@@ -16,6 +16,8 @@ const strip = (f: StudySpecFile): StudySpec => {
 	const { proposedTerms: _proposed, ...spec } = f;
 	return spec;
 };
+// The specs are of betlab's studies (the 스펙 tab is betlab's).
+const { studies } = betlab.data;
 const onBoard = new Set(studies.map((s) => s.slug));
 
 /** Specs of the studies on the board, in board order, then any study not on the board yet. */

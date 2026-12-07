@@ -1,9 +1,10 @@
 /*
- * Tailwind CSS v4 + shadcn-svelte theme for the /board-v6/ route ONLY (same theme as v4; it also
- * scans the v4 parts that v6 reuses).
- * The route loads this file as a <link> inside <svelte:head>, so it is removed from the document
- * when the route is left; no other page of the spike ever has Tailwind's reset or utilities.
- * Only the board UI (v6, the v4 parts it reuses) and the shadcn components are scanned.
+ * Tailwind CSS v4 + shadcn-svelte theme for the tool pages ONLY: the board (Board.svelte, at
+ * /<kind>/<project>/board/) and the hub's index pages (/, /<kind>/, /<kind>/<project>/). Same theme
+ * as v4; it also scans the v4 parts that v6 reuses.
+ * Those pages load this file as a <link> inside <svelte:head>, so it is removed from the document
+ * when the page is left; no study page ever has Tailwind's reset or utilities.
+ * Only the board UI (v6, the v4 parts it reuses), the hub and the shadcn components are scanned.
  */
 @import 'tailwindcss' source(none);
 @import 'tw-animate-css';
@@ -11,7 +12,7 @@
 @source "./";
 @source "../board-v4";
 @source "../components/ui";
-@source "../../routes/board-v6";
+@source "../hub";
 @source "../compare";
 @source "../specs-draft";
 

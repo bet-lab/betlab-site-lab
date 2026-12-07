@@ -2,8 +2,10 @@
 // Usage: node serve/serve.mjs --root <build dir> --port <port> [--log <access log file>]
 //        [--state <dir>]
 // Serves files, answers /healthz, and appends one access-log line per request.
-// With --state, also answers GET/POST /api/board (board state kept in <dir>; see board-api.mjs).
-// Without it, /api/board is 404 and the board page falls back to the browser's storage.
+// With --state, also answers GET/POST /<kind>/<project>/api/board (one board state per project,
+// kept in <dir>/<kind>/<project>/; see board-api.mjs) for every project whose board page is in the
+// build. /api/board alone is betlab's (the address the board had before projects).
+// Without it, the board API is 404 and the board page falls back to the browser's storage.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -91,10 +93,16 @@ const handler = (req, res) => {
 			res.writeHead(200, { 'content-type': 'text/plain' }).end(instanceId ? `ok ${instanceId}\n` : 'ok\n');
 			return done(200);
 		}
-		if (url.pathname.startsWith('/api/')) {
-			if (boardApi && url.pathname === '/api/board') {
+		const api = /^(?:\/([a-z0-9][a-z0-9-]{0,63})\/([a-z0-9][a-z0-9-]{0,63}))?\/api\/(.*)$/.exec(url.pathname);
+		if (api) {
+			// The project whose board this is: from the address, betlab's for the bare /api/board.
+			const key = api[1] ? `${api[1]}/${api[2]}` : 'sites/betlab';
+			// Only a project with a board page in the build has a board state (a mistyped address
+			// does not start a new one).
+			const known = fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html'));
+			if (boardApi && api[3] === 'board' && known) {
 				// A rejected promise nobody handles ends the process: answer 500 instead.
-				boardApi(req, res, String(from ?? ''))
+				boardApi(req, res, String(from ?? ''), key)
 					.then(done)
 					.catch((e) => {
 						console.error(`board api failed: ${e?.stack ?? e}`);

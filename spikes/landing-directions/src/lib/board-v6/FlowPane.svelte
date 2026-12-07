@@ -1,6 +1,6 @@
 <script lang="ts">
-	// Board v6 (from v5): the live study (same-origin iframe) with the flow bar under it. Unlike
-	// board-v2/LiveStage it reports the study's scroll position: the element under the position
+	// Board v6 (from v5): the live study (same-origin iframe) with the flow bar under it. It
+	// reports the study's scroll position: the element under the position
 	// becomes "current" (`oncurrent`), and only an explicit move (`nav.n` changes) scrolls the
 	// study to an element. It can also play the whole study (scroll by itself at a steady speed).
 	// Positions given to and reported from here are in reference units (flow.ts): the page's own

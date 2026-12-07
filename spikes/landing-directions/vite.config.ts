@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv } from 'vite';
 import mediaFiles from './media-manifest.json' with { type: 'json' };
 
-// Media files (photos, videos, recordings) are not in the repository: static/*/media/ is ignored.
+// Media files (photos, videos, recordings) are not in the repository: static/**/media/ is ignored.
 // A build in a clean checkout (CI) sets BUILD_WITHOUT_MEDIA=1. It then skips exactly one kind of
 // prerender error: a linked file that is missing (404) and that media-manifest.json lists as
 // existing on the workspace machine (written by scripts/media-manifest.mjs). A media path that is
@@ -20,8 +20,8 @@ const knownMedia = new Set<string>(mediaFiles);
 // Throwaway spike: four landing first-screen directions, built as static pages.
 export default defineConfig({
 	plugins: [
-		// Tailwind only transforms stylesheets that import it: src/lib/board-v4/app.css, which only
-		// the /board-v4/ route loads (see that file).
+		// Tailwind only transforms stylesheets that import it: src/lib/board-v4/app.css and
+		// src/lib/board-v6/app.css, which only the boards and the hub's index pages load (see those files).
 		tailwindcss(),
 		sveltekit({
 			compilerOptions: {

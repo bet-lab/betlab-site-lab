@@ -23,6 +23,6 @@ Thumbs.db
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# Spike media (licensed stock, documented in static/<dir>/MEDIA.md) and captures stay out of git
-static/*/media/
+# Spike media (licensed stock, documented in static/<kind>/<project>/<dir>/MEDIA.md) and captures stay out of git
+static/**/media/
 out/

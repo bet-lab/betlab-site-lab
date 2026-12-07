@@ -1,7 +1,6 @@
 // The board as Markdown a person (or the assistant in chat) can read: buckets with handles,
 // notes, requests and the taste verdicts.
-import { boardElements, handleForId, studies } from './studies.js';
-import { tasteStatements } from './taste.js';
+import { boardElements, handleForId, project, studies } from './studies.js';
 import { bucketKo, type Bucket, type BoardState, type ItemState } from './types.js';
 
 const buckets: Bucket[] = ['landing', 'element', 'drop', 'undecided'];
@@ -23,7 +22,7 @@ function line(handle: string, title: string, it: ItemState): string {
 export function boardMarkdown(state: BoardState, item: (id: string) => ItemState): string {
 	const out: string[] = [];
 	const date = new Date().toISOString().slice(0, 10);
-	out.push(`# betlab 보드 (${date}, rev ${state.rev})`, '');
+	out.push(`# ${project.name} 보드 (${date}, rev ${state.rev})`, '');
 
 	const section = <T>(
 		title: string,
@@ -73,7 +72,7 @@ export function boardMarkdown(state: BoardState, item: (id: string) => ItemState
 	out.push('');
 
 	out.push('## 취향 문장', '');
-	for (const s of tasteStatements) {
+	for (const s of project.taste) {
 		const v = state.taste[s.id];
 		const mark = v?.verdict ? verdictKo[v.verdict] : '판정 없음';
 		out.push(`- [${mark}] ${s.id} ${s.text}${s.basis === 'guess' ? ' (추정)' : ''}`);
