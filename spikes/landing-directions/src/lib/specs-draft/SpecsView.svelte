@@ -23,8 +23,7 @@
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import { toast } from 'svelte-sonner';
 	import { cn } from '#lib/utils.js';
-	import { elementById, studyBySlug } from '#lib/board/studies.js';
-	import { styleFamilies, studyStyle } from '#lib/board/styles.js';
+	import { elementById, studies, studyBySlug } from '#lib/board/studies.js';
 	import { handleOf } from '#lib/board/types.js';
 	import Clip from '#lib/specs-draft/Clip.svelte';
 	import Demo from '#lib/specs-draft/Demo.svelte';
@@ -136,16 +135,26 @@
 
 	const spec = $derived(specs.find((s) => s.study === cur) ?? specs[0]);
 
-	/** The study list grouped by style family (the board's axis), each family in board order. */
-	const familyOf = (slug: string) => studyStyle[slug] ?? studyStyle[slug.replace(/-v\d+$/, '')];
-	const railGroups = (() => {
-		const groups = styleFamilies
-			.map((f) => ({ id: f.id as string, title: f.title, items: specs.filter((s) => familyOf(s.study) === f.id) }))
-			.filter((g) => g.items.length);
-		const rest = specs.filter((s) => !familyOf(s.study));
-		if (rest.length) groups.push({ id: 'other', title: '그 밖의 시안', items: rest });
-		return groups;
-	})();
+	/** The study list in board order, as on the 시안 tab (each revision under its original); a study not
+	 *  yet on the board comes last. */
+	const boardOrder = new Map(studies.map((s, i) => [s.slug, i]));
+	const railItems = [...specs].sort(
+		(a, b) => (boardOrder.get(a.study) ?? Infinity) - (boardOrder.get(b.study) ?? Infinity)
+	);
+	let find = $state('');
+	/** What a study answers to in the list's search: its label, both names, its round, its fonts. */
+	const railText = new Map(
+		railItems.map((s) => {
+			const b = studyBySlug.get(s.study);
+			const words = [labelOf(s.study), compact(labelOf(s.study)), titleOf(s.study), b?.nameKo ?? '', b?.name ?? ''];
+			if (b) words.push(`${b.round}차`);
+			return [s.study, [...words, ...s.fonts.map((f) => f.family)].join(' ').toLowerCase()];
+		})
+	);
+	const shownRail = $derived.by(() => {
+		const k = find.trim().toLowerCase();
+		return k ? railItems.filter((s) => railText.get(s.study)!.includes(k)) : railItems;
+	});
 
 	const shownTerms = $derived.by(() => {
 		const k = q.trim().toLowerCase();
@@ -223,7 +232,7 @@
 			const t = embedded ? place?.term : sp.get('term');
 			if (t && termById.has(t)) void flash(t);
 		} else {
-			// The list is grouped by family, so the chosen study can sit far down: bring it into view.
+			// The list is long, so the chosen study can sit far down: bring it into view.
 			void tick().then(() => document.querySelector('nav [data-cur]')?.scrollIntoView({ block: 'center' }));
 		}
 	});
@@ -371,12 +380,17 @@
 		<!-- ── 시안별 스펙 ── -->
 		<Tabs.Content value="studies" class="m-0 flex min-h-0 flex-1 max-[900px]:flex-col">
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
+				<div class="relative mb-2">
+					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
+					<Input bind:value={find} placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
+				</div>
+				{#if !shownRail.length}
+					<p class="px-1.5 py-2 text-[13px] text-muted-foreground">맞는 시안이 없다.</p>
+				{/if}
 				<ul class="grid gap-1 max-[900px]:flex max-[900px]:overflow-x-auto">
-					{#each railGroups as g (g.id)}
-						<li class="px-1.5 pt-3 pb-1 text-[12px] font-semibold text-muted-foreground first:pt-1 max-[900px]:hidden">{g.title}</li>
-					{#each g.items as s (s.study)}
+					{#each shownRail as s (s.study)}
 						{@const cover = clipOf(s.study, 'seq-0')}
-						<li class="max-[900px]:shrink-0">
+						<li class={cn('max-[900px]:shrink-0', studyBySlug.get(s.study)?.revises && 'ml-4 max-[900px]:ml-0')}>
 							<Button
 								variant="ghost"
 								class={cn(
@@ -404,7 +418,6 @@
 								</span>
 							</Button>
 						</li>
-					{/each}
 					{/each}
 				</ul>
 			</nav>
