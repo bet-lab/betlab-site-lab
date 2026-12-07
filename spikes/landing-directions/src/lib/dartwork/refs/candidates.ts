@@ -1,0 +1,389 @@
+// Candidate directions for the dartwork site, gathered from Refero styles (2026-12-07).
+// Media is not stored here: `media` points at Refero's own CDN, so the page streams the recording
+// Refero made of the live site. Ids are Refero style UUIDs (refero_get_style).
+// Left out on purpose: the current site's direction (dark stage + light paper, monochrome —
+// Palantir, Figure, SpaceX, Anduril, T1 Energy) and the sites betlab's studies lead with (Modal,
+// Until Labs, Etched), so the two sites do not grow alike.
+
+export type Family = {
+	id: string;
+	title: string;
+	note: string;
+};
+
+export type Candidate = {
+	/** Number shown on the page; the owner answers with these. */
+	n: number;
+	/** Refero style UUID. */
+	id: string;
+	site: string;
+	url: string;
+	/** Refero CDN folder holding keyframes/0.jpg and (usually) video.mp4. */
+	media: string;
+	/** Refero has no recording for this site, only stills. */
+	still?: boolean;
+	family: string;
+	/** What the site looks like. */
+	look: string;
+	/** What dartwork would take from it. */
+	use: string;
+	fonts: string[];
+	palette: string[];
+};
+
+const cdn = 'https://images.refero.design/videos/';
+
+export const families: Family[] = [
+	{
+		id: 'light-tool',
+		title: '밝은 기술 도구',
+		note: '개발 도구·인프라 회사의 밝은 판입니다. 넓은 흰 여백에 가는 선의 도해와 떠 있는 조형 하나로 기술을 보여 줍니다.'
+	},
+	{
+		id: 'dark-tool',
+		title: '어두운 기술 무대',
+		note: '검은 바탕에 빛으로 지은 조형, 가는 격자, 작은 고정폭 표시가 놓입니다. 지금 사이트의 흑백 무대와 달리 색 신호가 하나씩 있습니다.'
+	},
+	{
+		id: 'science',
+		title: '계측과 과학 도해',
+		note: '연구·계측 회사들의 판입니다. 가는 규칙선과 도면 같은 배치 위에서 데이터 그림이 주인공이 됩니다. dartwork의 연구 이력과 가장 바로 이어집니다.'
+	},
+	{
+		id: 'editorial',
+		title: '연구소 에디토리얼',
+		note: 'AI 연구 조직이 쓰는 차분한 종이와 세리프입니다. 블로그와 책 연재가 많은 dartwork에서 글을 주인공으로 세우는 결입니다.'
+	},
+	{
+		id: 'scene',
+		title: '장면으로 여는 첫 화면',
+		note: '첫 화면을 영상·3D·생성 이미지 한 장면으로 엽니다. 그림은 Magnific으로 한 톤의 세트를 만들어 쓸 수 있습니다.'
+	},
+	{
+		id: 'code',
+		title: '코드와 터미널의 말투',
+		note: '개발자가 읽는 문서와 터미널의 말투를 사이트 전체에 씁니다. 오픈소스 제품을 앞에 세울 때 맞는 결입니다.'
+	},
+	{
+		id: 'swiss',
+		title: '스위스 격자와 과감한 한 방',
+		note: '흰 바탕의 엄격한 격자와 큰 그로테스크 위에, 강한 이미지나 색을 한 번씩 터뜨립니다.'
+	}
+];
+
+export const candidates: Candidate[] = [
+	// 밝은 기술 도구
+	{
+		n: 1,
+		id: '15e8dcf5-17da-4012-9326-f9e8bbca5c4d',
+		site: 'Vercel',
+		url: 'https://vercel.com',
+		media: cdn + 'vercel.com/c40d810f-3abe-4590-9dc0-2fac50b22f99',
+		family: 'light-tool',
+		look: '거의 흰 바탕에 촘촘한 그로테스크, 따로 떨어진 기하 조형과 가는 선의 도해가 놓이고, 파랑은 아주 작게만 드러납니다.',
+		use: 'dartwork-mpl로 그린 실제 그래프와 계산 결과를 조형처럼 한 점씩 놓는 첫 화면.',
+		fonts: ['Geist', 'Geist Mono', 'Geist Pixel'],
+		palette: ['#fafafa', '#171717', '#52aeff', '#0072f5']
+	},
+	{
+		n: 2,
+		id: '20fc9591-fcc3-486d-a799-b6d4ee773c81',
+		site: 'Coder',
+		url: 'https://coder.com',
+		media: cdn + 'coder.com/5bf38fbe-bf9f-4d19-8b1a-b1b95823ee08',
+		family: 'light-tool',
+		look: '흰 종이와 거의 검은 무대가 번갈아 나오고, 라일락·복숭아빛 굴절과 분해도가 붙습니다.',
+		use: '연구에서 시스템, 제품으로 가는 과정을 분해도로 펼치는 구역. 빛의 굴절을 한 곳에만.',
+		fonts: ['Lay Grotesk', 'FT System Mono'],
+		palette: ['#ffffff', '#09090b', '#efb1af']
+	},
+	{
+		n: 3,
+		id: 'f959c186-f104-472f-aeaa-591594fa4346',
+		site: 'WorkOS',
+		url: 'https://workos.com',
+		media: cdn + 'workos.com/5b8bc31c-4e7b-4a3b-b554-1fb75fbb0865',
+		family: 'light-tool',
+		look: '여유 있는 밝은 판에 촘촘한 글자, 보라·파랑 포인트, 손에 잡힐 듯한 인터페이스 조각이 오고, 끝은 짙은 남색입니다.',
+		use: 'Limn·dartwork-mpl을 실제 화면 조각으로 보여 주고, 마무리를 짙은 색 한 장으로.',
+		fonts: ['Untitled Sans', 'IBM Plex Mono'],
+		palette: ['#ffffff', '#29363d', '#6363f1', '#030527', '#23f0c3']
+	},
+	{
+		n: 4,
+		id: 'e52ca0e2-503a-4eec-8e97-41e87f0c9ad5',
+		site: 'Render',
+		url: 'https://render.com',
+		media: cdn + 'render.com/03dca595-c5aa-4245-9273-88a3a0a33737',
+		still: true,
+		family: 'light-tool',
+		look: '밝고 공기가 많은 판에 가벼운 그로테스크, 드러난 건축적 격자, 보라 면과 평평한 도해가 놓입니다.',
+		use: '연구·시스템·솔루션 세 사업 영역을 격자 칸으로 나눠 정돈된 지도처럼.',
+		fonts: ['Roobert', 'PP Neue Montreal', 'PP Neue Montreal Mono'],
+		palette: ['#ffffff', '#0d0d0d', '#8a05ff', '#e7dbff', '#d67f2e']
+	},
+
+	// 어두운 기술 무대
+	{
+		n: 5,
+		id: '243e5bba-b6bc-483d-9a0b-6413968ba15c',
+		site: 'Sourcegraph',
+		url: 'https://sourcegraph.com',
+		media: cdn + 'sourcegraph.com/4c5fb3d0-44fa-4e06-af1a-fd025e27593e',
+		family: 'dark-tool',
+		look: '검은 건축적 캔버스에 옅은 그로테스크, 가는 원근 격자와 픽셀 면, 작은 산호색 신호가 놓입니다.',
+		use: '계산 격자나 시뮬레이션 메시 같은 원근 격자 위에 산출물을 띄우는 첫 화면.',
+		fonts: ['Poly Sans', 'Poly Sans Mono'],
+		palette: ['#020202', '#ededed', '#410604', '#f34e3f', '#ffcdc3']
+	},
+	{
+		n: 6,
+		id: '39f9e47d-d764-4326-b9e6-0dea27b9c2e0',
+		site: 'Axiom',
+		url: 'https://axiom.co',
+		media: cdn + 'axiom.co/af4bcdcb-e136-4b01-9e12-c26abb69646f',
+		family: 'dark-tool',
+		look: '검은 계기판 같은 판에 흰 글자와 회색 본문, 고정폭 표시, 타는 주황 버튼과 빛의 궤적이 지나갑니다.',
+		use: '데이터가 흐르는 궤적을 빛으로 그려 현장에서 돌아가는 시스템을 보여 주기.',
+		fonts: ['Geist', 'Berkeley Mono'],
+		palette: ['#090909', '#757575', '#da5c2b', '#f97316']
+	},
+	{
+		n: 7,
+		id: 'afd725f0-1182-48bc-be7a-7e643412f1a9',
+		site: 'Lightdash',
+		url: 'https://lightdash.com',
+		media: cdn + 'lightdash.com/e1b3917f-491b-4d5a-adc2-0174adc09ef8',
+		family: 'dark-tool',
+		look: '콘솔 같은 검정과 흰 블록이 줄로 나뉘고, 보라 버튼과 글자·기호로 지은 조형이 섭니다.',
+		use: '코드·수식·문서의 기호를 모아 짓는 조형과, 줄로 나눈 블록 구성.',
+		fonts: ['Inter', 'Britti Sans'],
+		palette: ['#0d0d12', '#5e4cff', '#8b7fff', '#d1ccff']
+	},
+
+	// 계측과 과학 도해
+	{
+		n: 8,
+		id: 'c71f500b-0717-4a99-ac0d-709984bb60ce',
+		site: 'Hume',
+		url: 'https://hume.ai',
+		media: cdn + 'hume.ai/e7893edb-c9fe-4880-8b61-d7563c9e9906',
+		family: 'science',
+		look: '흰·옅은 회색에 가는 선과 네모 칸, 성긴 도해가 이어지다가 검은 무대에서 여러 색의 데이터 아트가 터집니다.',
+		use: '연구 데이터를 색이 풍부한 데이터 아트로 보이는 한 장면. 나머지는 차분한 칸으로.',
+		fonts: ['Fellix', 'PP Fraktion Mono'],
+		palette: ['#ffffff', '#000000', '#3452aa', '#4ebc9c', '#6e50aa', '#d29c7c']
+	},
+	{
+		n: 9,
+		id: 'be78c106-8eac-44b0-9ac1-97b2c6b64944',
+		site: 'Nominal',
+		url: 'https://nominal.io',
+		media: cdn + 'nominal.io/313e288d-b066-4b66-b2bf-6a6ff48a885e',
+		family: 'science',
+		look: '밝은 제도판 같은 배치와 검은 기술 무대가 번갈아 나오고, 레귤러 그로테스크와 작은 고정폭 표시, 초록은 아주 조금 씁니다.',
+		use: '시험·계측 데이터를 다루는 엔지니어링 회사의 말투. 과제 이력을 계측 기록처럼.',
+		fonts: ['Muoto', 'Fraktion Mono', 'Inter'],
+		palette: ['#000000', '#ffffff', '#357f46']
+	},
+	{
+		n: 10,
+		id: '6a3c0a8c-faf3-4366-8e96-5b16ffef09a4',
+		site: 'Baseten',
+		url: 'https://baseten.co',
+		media: cdn + 'baseten.co/4fd9653a-3753-4df5-ba57-822432b3a71e',
+		family: 'science',
+		look: '흰 바탕과 옅은 세이지에 빛나는 아이소메트릭 도해, 드러난 제도 격자, 전기 초록과 고정폭 라벨이 놓입니다.',
+		use: '데이터에서 모델, 운영으로 이어지는 시스템 구성을 아이소메트릭 도해로.',
+		fonts: ['Neue Alte Grotesk', 'Chivo Mono'],
+		palette: ['#ffffff', '#000000', '#19e76e', '#ffa9fd']
+	},
+	{
+		n: 11,
+		id: '7b195fd2-723f-4052-8b67-7807697ebb16',
+		site: 'Inferact',
+		url: 'https://inferact.ai',
+		media: cdn + 'inferact.ai/3e37606c-4742-4588-9705-bce270a1d631',
+		family: 'science',
+		look: '밝은 종이와 얼음빛 파랑의 현장 노트 같은 판에 에디토리얼 세리프, 반고정폭 라벨, 청사진 도해, 레몬색 섬광이 놓입니다.',
+		use: '블로그·책 연재와 연구 노트를 현장 기록처럼 묶는 결.',
+		fonts: ['STK Bureau Serif', 'STK Bureau Sans', 'STK Bureau Semi Mono'],
+		palette: ['#fafafd', '#000000', '#f0ee82', '#3b9eff', '#d8ecfe']
+	},
+
+	// 연구소 에디토리얼
+	{
+		n: 12,
+		id: '2a85b0ae-de76-45ed-9ab8-7efd414c3f92',
+		site: 'Microsoft AI',
+		url: 'https://microsoft.ai',
+		media: cdn + 'microsoft.ai/61571e8c-e5a9-462d-9a74-52d7e5c2ee99',
+		family: 'editorial',
+		look: '따뜻한 종이와 갈색 잉크에 표정 있는 세리프와 고정폭 주석, 퍼지는 복숭아빛과 수채 자국이 놓입니다.',
+		use: '책 연재와 블로그 글을 첫 화면 가까이 올리는, 읽히는 회사.',
+		fonts: ['Bradford LL', 'Red Hat Mono'],
+		palette: ['#fef9ed', '#5d524b', '#fbd3be']
+	},
+	{
+		n: 13,
+		id: 'ee52d703-ccbc-4a8e-a021-2d23c7727ff1',
+		site: 'Arrakis',
+		url: 'https://arrakis.tech',
+		media: cdn + 'arrakis.tech/a19ef99c-7d0a-4245-a9a2-0a53785b90d5',
+		family: 'editorial',
+		look: '따뜻한 종이와 거의 검은색에 먼지 낀 현장 사진, 불씨 같은 빛, 짙은 파랑 도해, 가벼운 세리프와 장비 라벨 같은 표시가 놓입니다.',
+		use: '건물·설비 현장 사진 위에 짙은 파랑 도해를 얹어 현장의 문제를 보여 주기.',
+		fonts: ['Terrane Serif', 'Terrane Sans', 'PX Grotesk'],
+		palette: ['#fcf9f4', '#1a1714', '#e08a3c', '#c46a2a', '#7993e2']
+	},
+	{
+		n: 14,
+		id: '17dfeba8-0938-4240-b7fb-555694c6bfe8',
+		site: 'Hyperliquid',
+		url: 'https://hyperliquid.xyz',
+		media: cdn + 'hyperliquid.xyz/a7dee30f-e02b-4915-ac99-33a966a91b45',
+		family: 'editorial',
+		look: '차가운 흰색과 짙은 숲색에 액체 같은 민트, 섬세한 세리프, 점구름 조형이 놓입니다.',
+		use: '점구름으로 지은 조형 하나가 첫 화면을 끌고, 글은 에디토리얼하게.',
+		fonts: ['ABC Diatype', 'Teodor'],
+		palette: ['#f8f9f9', '#03211c', '#97fce3', '#77b694', '#0f3933']
+	},
+	{
+		n: 15,
+		id: 'e1590395-c7a2-471d-a6ba-327e785132d5',
+		site: 'Ankar',
+		url: 'https://ankar.ai',
+		media: cdn + 'ankar.ai/eab8ef10-fa33-4e75-980d-69cf71e97581',
+		family: 'editorial',
+		look: '문학적인 세리프와 아주 작은 고정폭 라벨, 옅은 회색의 읽는 자리, 넓은 와인·남색·자정색 면이 놓입니다.',
+		use: '논문·과제 같은 학술 이력을 품위 있게 읽히게 하는 결.',
+		fonts: ['Crimson Pro', 'EB Garamond', 'DM Mono', 'Switzer'],
+		palette: ['#eef2f6', '#000000', '#ba484f', '#2f3d86', '#162247', '#94b9eb']
+	},
+
+	// 장면으로 여는 첫 화면
+	{
+		n: 16,
+		id: '46e0ed97-6b7d-4dcc-9a68-5b5e7e6cd549',
+		site: 'Congrue',
+		url: 'https://congrue.ai',
+		media: cdn + 'congrue.ai/37e871e2-0a51-4de9-9863-b26c0e062809',
+		family: 'scene',
+		look: '작업실 같은 숯빛에 형광 라임·민트·주황, 고정폭 계기 라벨, 따뜻하게 불 켜진 미니어처 장면과 기술 문서가 놓입니다.',
+		use: '연구실·현장·서버실을 미니어처 장면으로 만들어 복잡한 일을 보이게 하는 회사로.',
+		fonts: ['Perfektta', 'Instrument Sans', 'DM Mono'],
+		palette: ['#282828', '#d8ff8f', '#b9d5c3', '#f46d2f']
+	},
+	{
+		n: 17,
+		id: '18a6de39-5549-40f5-87bd-c247e6ff5426',
+		site: 'Channel Studio',
+		url: 'https://channel.studio',
+		media: cdn + 'channel.studio/0797c7f3-f70c-4477-b8fd-77dafa587a94',
+		family: 'scene',
+		look: '검은 미술관 같은 판에 은빛 그로테스크와 산호색 제목, 거의 흑백인 계산 이미지가 넓은 무대를 채우고 내비는 작습니다.',
+		use: '시뮬레이션·계산 결과를 전시 작품처럼 크게 거는 연구 회사.',
+		fonts: ['Lausanne'],
+		palette: ['#000000', '#727272', '#ff7777']
+	},
+	{
+		n: 18,
+		id: '156fc893-1a3a-4a94-8011-af8fce05b61f',
+		site: 'Shader',
+		url: 'https://shader.se',
+		media: cdn + 'shader.se/88ee6452-fb89-4485-b204-be0070371672',
+		family: 'scene',
+		look: '늦은 밤 방송 같은 레트로 미래 분위기에 숯빛 무대와 상아색, 바랜 스펙트럼 띠, 만질 듯한 CG 사물과 문학적 세리프가 놓입니다.',
+		use: 'CG 사물 하나에 이야기를 싣는 첫 화면. 가장 과감한 쪽입니다.',
+		fonts: ['STIX Two Text'],
+		palette: ['#000000', '#34362f', '#251a83', '#7daba5', '#b77e9b', '#bd8063']
+	},
+	{
+		n: 19,
+		id: '9f9aa876-0e7e-46ba-9bc9-37791c5fc5d1',
+		site: 'Sharplink',
+		url: 'https://sharplink.com',
+		media: cdn + 'sharplink.com/f6174aab-e31b-4761-a53c-a67ed1982632',
+		family: 'scene',
+		look: '밤의 기계실 같은 판에 은빛 산업 렌더와 짙은 푸른 안개, 좁은 대문자 라벨이 놓이고, 종이빛 흰 면이 숨을 돌립니다.',
+		use: '설비·에너지 시스템을 은빛 렌더로 보여 주는 산업 기술 회사의 결.',
+		fonts: ['Archivo', 'Archivo Narrow'],
+		palette: ['#f7f7f5', '#000000', '#c4d5e7', '#0e76ff']
+	},
+
+	// 코드와 터미널의 말투
+	{
+		n: 20,
+		id: '927152b9-0309-47aa-aeb4-06a4c1b946ef',
+		site: 'Warp',
+		url: 'https://warp.dev',
+		media: cdn + 'warp.dev/7c0629f0-8363-4693-bd9d-06ad8ac5402c',
+		family: 'code',
+		look: '옅은 라벤더 종이에 거의 검은 글자와 전기 파랑, 반고정폭 헤드라인, 가는 줄 틀과 살아 움직이는 듯한 도해가 놓입니다.',
+		use: 'dartwork-mpl·Limn 같은 오픈소스를 실행되는 노트처럼 보여 주기.',
+		fonts: ['Azeret Semi Mono', 'The Future', 'Matter', 'Matter Mono'],
+		palette: ['#fbf9fe', '#1a1522', '#2a1eff']
+	},
+	{
+		n: 21,
+		id: 'a51a281b-a72c-4f29-81ec-9dc4173397eb',
+		site: 'Hyperstudio',
+		url: 'https://hyperstudio.org',
+		media: cdn + 'hyperstudio.org/63feb5e8-5d99-4670-b896-a4bc4ea405c8',
+		family: 'code',
+		look: '검은 기술 작업실에 모래빛 주석, 부드러운 그로테스크, 초기 컴퓨터의 도트 매트릭스 그래픽이 놓입니다.',
+		use: '도트 매트릭스로 그린 그래프·도식으로 기술 회사의 손맛을 내기.',
+		fonts: ['Aeonik', 'Input'],
+		palette: ['#080808', '#e7c59a']
+	},
+	{
+		n: 22,
+		id: 'd26e085c-fb77-4a28-9416-2b9edc580be9',
+		site: 'Reflag',
+		url: 'https://reflag.com',
+		media: cdn + 'reflag.com/9e663c3e-c973-457e-a4da-a9ff1be13747',
+		family: 'code',
+		look: '문서 같은 검은 판에 밝은 그로테스크 제목과 회색 본문, 고정폭 주석, 어두운 UI 시연이 이어집니다.',
+		use: '제품 페이지를 문서처럼 정직하게. 장점마다 실제 제품 그림 한 장씩.',
+		fonts: ['Overused Grotesk', 'Geist', 'Geist Mono'],
+		palette: ['#09090b', '#ffffff', '#48bb78']
+	},
+
+	// 스위스 격자와 과감한 한 방
+	{
+		n: 23,
+		id: '3ce50793-adf1-425b-866b-339f431f9645',
+		site: 'Krea',
+		url: 'https://krea.ai',
+		media: cdn + 'krea.ai/df3c31a9-a9ba-4319-93c7-779fc80301a4',
+		family: 'swiss',
+		look: '미술관 같은 흰 바탕에 큰 스위스 그로테스크, 진줏빛 리본 아트, 검은 시연 구역이 놓입니다.',
+		use: '큰 글자와 진줏빛 3D 리본 하나로, 단단하지만 차갑지 않은 첫 화면.',
+		fonts: ['Suisse Intl'],
+		palette: ['#ffffff', '#000000', '#006eff']
+	},
+	{
+		n: 24,
+		id: 'fe0ac316-3a0e-4041-9da6-39c05efe2d59',
+		site: 'Displace',
+		url: 'https://displace.agency',
+		media: cdn + 'displace.agency/af1159dc-a171-4f02-9f26-3f31e11c5ae1',
+		family: 'swiss',
+		look: '흰 에디토리얼 격자와 시네마틱 사진, 큰 레귤러 문장이 번갈아 나오고, 작은 색 타일이 절제를 깹니다.',
+		use: '사업 영역을 색 타일 몇 개로 정리하고, 사진은 크게 한 장씩.',
+		fonts: ['Suisse Intl'],
+		palette: ['#ffffff', '#000000', '#048060', '#146ef5', '#f03e2f', '#635bff']
+	},
+	{
+		n: 25,
+		id: '78d3afcc-b61d-4b1f-b723-541e7f751082',
+		site: 'Plaid',
+		url: 'https://plaid.com',
+		media: cdn + 'plaid.com/ae748cc3-e13b-47bb-a759-cde8b641ffdf',
+		family: 'swiss',
+		look: '지폐 같은 판화 결에 전기 파랑·민트의 데이터 필라멘트, 둥근 기하 산세리프, 남색 무대가 놓입니다.',
+		use: '데이터 흐름을 판화 같은 가는 선으로 그리는 장면.',
+		fonts: ['Plaid Sans', 'Cern', 'Inconsolata'],
+		palette: ['#ffffff', '#111111', '#0dadf2', '#42f0cd', '#07578c']
+	}
+];

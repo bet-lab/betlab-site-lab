@@ -3,6 +3,7 @@
 // is left out, and so is a project with no page yet, so an entry can be added before its routes are.
 import { isBuilt } from '#lib/board/data.js';
 import { betlab } from '#lib/board/projects/betlab.js';
+import { dartwork } from '#lib/board/projects/dartwork.js';
 import type { BoardProject } from '#lib/board/data.js';
 
 export type HubPage = {
@@ -62,6 +63,18 @@ const allKinds: HubKind[] = [
 				],
 				studies: studiesOf(betlab),
 				still: (slug) => `k/media/${slug}.jpg`
+			},
+			{
+				kind: 'sites',
+				id: 'dartwork',
+				name: 'dartwork',
+				about: '회사 홈페이지',
+				pages: [
+					{ slug: 'board', label: '보드 열기', about: '시안을 고르고 요청한다' },
+					{ slug: 'logo', label: '워드마크', about: '워드마크 후보 비교' },
+					{ slug: 'refs', label: '방향 후보', about: '참고한 사이트의 스타일' }
+				],
+				studies: studiesOf(dartwork)
 			}
 		]
 	}

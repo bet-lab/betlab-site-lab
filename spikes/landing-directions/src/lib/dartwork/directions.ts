@@ -1,0 +1,17 @@
+// The dartwork landing studies, in board order. Each lives in its own route
+// (src/routes/sites/dartwork/<slug>/) and its own src/lib/dartwork/<slug>/ folder, so the studies
+// never share styling. A revision never replaces the study it revises: it gets its own
+// `<slug>-v2` route and folder and is listed right after the original.
+import type { Direction } from '#lib/board/data.js';
+
+export const directions: Direction[] = [
+	// Round 2: one device that carries the whole scroll, taking a different form in each field.
+	{ slug: 'quiet-v2', round: 2, label: 'Q1 v2', name: 'One point cloud, a form for each field', nameKo: 'Q1 수정판 — 점구름 한 벌이 분야마다 다른 형태로 바뀌며 페이지 끝까지 이어진다' },
+	{ slug: 'object-v2', round: 2, label: 'O1 v2', name: 'One beam through a different piece of glass for each field', nameKo: 'O1 수정판 — 한 줄기 빛이 분야마다 다른 유리 조각을 지나 끝까지 간다' },
+	{ slug: 'journey-v2', round: 2, label: 'J1 v2', name: 'One building, walked to the end', nameKo: 'J1 수정판 — 한 건물의 방을 걸으며 방마다 분야의 물건이 서 있다' },
+	// Round 1: four directions for the first screen and the page under it.
+	{ slug: 'quiet', round: 1, label: 'Q1', name: 'A quiet page with a particle scene', nameKo: '절제 + 입자 장면 — 정돈된 밝은 페이지 위에서 점구름이 한 다발로 모인다' },
+	{ slug: 'object', round: 1, label: 'O1', name: 'One object', nameKo: '오브제 하나 — 거친 유리가 광학면이 되는 막대를 빛이 지나간다' },
+	{ slug: 'miniature', round: 1, label: 'M1', name: 'A miniature world', nameKo: '미니어처 세계 — 한 판에 놓인 모형을 따라가며 불이 켜진다' },
+	{ slug: 'journey', round: 1, label: 'J1', name: 'A scroll-driven 3D scene', nameKo: '스크롤 3D 장면 — 한 건물의 홀 넷을 걸어서 지나간다' }
+];

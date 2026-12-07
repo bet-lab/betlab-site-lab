@@ -29,6 +29,9 @@ const betlabRoot = [
 	'w1-weave', 'w1-weave-v2'
 ];
 
+/** dartwork's studies and pages that stood under /dartwork/. */
+const dartworkRoot = ['quiet', 'quiet-v2', 'object', 'object-v2', 'miniature', 'journey', 'journey-v2', 'logo', 'refs'];
+
 export const moves: Move[] = [
 	...betlabRoot.map((slug) => ({ from: slug, to: `sites/betlab/${slug}` })),
 	// The latest board is the project's board.
@@ -40,7 +43,10 @@ export const moves: Move[] = [
 	),
 	{ from: 'k', to: 'sites/betlab/board', tab: 'compare' },
 	{ from: 'specs-draft', to: 'sites/betlab/board', tab: 'specs' },
-	{ from: 'specs-draft-v2', to: 'sites/betlab/board', tab: 'specs' }
+	{ from: 'specs-draft-v2', to: 'sites/betlab/board', tab: 'specs' },
+	// dartwork's pages stood under /dartwork/ before projects; its index became the project's board.
+	...dartworkRoot.map((slug) => ({ from: `dartwork/${slug}`, to: `sites/dartwork/${slug}` })),
+	{ from: 'dartwork', to: 'sites/dartwork/board', dropQuery: true }
 ];
 
 /** The first board stood at the root (/); a root address with that board's query goes to the board. */
@@ -54,7 +60,8 @@ export const movedStatic: [string, string][] = [
 		'k', 'k6-model', 'k7-miniature', 'l1-lens', 'm1-material', 'm1-material-v2', 'o1-objects',
 		'o1-objects-v2', 'p1-print', 'p1-print-v2', 'refs', 's1-reality', 's2-swarm', 'specs', 'w1-weave',
 		'w1-weave-v2'
-	].map((d): [string, string] => [d, `sites/betlab/${d}`])
+	].map((d): [string, string] => [d, `sites/betlab/${d}`]),
+	['dartwork', 'sites/dartwork']
 ];
 
 /** Media folders under static/ whose pages were removed with the move: an older checkout still has

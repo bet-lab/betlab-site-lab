@@ -10,6 +10,8 @@
 
 - `spikes/landing-directions/` — 랜딩 시안(고른 뒤 버리는 코드)과 시안 보드. 띄우는 법은 그 폴더의 README.
 - `docs/superpowers/specs/` — 홈페이지 설계 기록(진행 중).
+- dartwork 홈페이지 시안 — 같은 앱의 `/sites/dartwork/` 아래(`src/routes/sites/dartwork/`, `src/lib/dartwork/`). 설계 기록은
+  `docs/dartwork/`.
 
 ## 읽을 때 알아 둘 것
 
