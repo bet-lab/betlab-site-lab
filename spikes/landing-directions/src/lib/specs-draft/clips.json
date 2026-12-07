@@ -3985,5 +3985,104 @@
 		"seconds": 3.8,
 		"captured": "2026-12-06",
 		"commit": "b055613"
+	},
+	"k7-miniature/seq-0": {
+		"file": "/specs/media/k7-miniature/seq-0.mp4",
+		"poster": "/specs/media/k7-miniature/seq-0.jpg",
+		"from": 0,
+		"to": 0.5,
+		"seconds": 5,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/seq-1": {
+		"file": "/specs/media/k7-miniature/seq-1.mp4",
+		"poster": "/specs/media/k7-miniature/seq-1.jpg",
+		"from": 0.5,
+		"to": 1.18,
+		"seconds": 3.9,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/seq-2": {
+		"file": "/specs/media/k7-miniature/seq-2.mp4",
+		"poster": "/specs/media/k7-miniature/seq-2.jpg",
+		"from": 1.18,
+		"to": 2.14,
+		"seconds": 4,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/seq-3": {
+		"file": "/specs/media/k7-miniature/seq-3.mp4",
+		"poster": "/specs/media/k7-miniature/seq-3.jpg",
+		"from": 2.14,
+		"to": 3.08,
+		"seconds": 3.9,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/seq-4": {
+		"file": "/specs/media/k7-miniature/seq-4.mp4",
+		"poster": "/specs/media/k7-miniature/seq-4.jpg",
+		"from": 3.08,
+		"to": 3.9,
+		"seconds": 3.9,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/seq-5": {
+		"file": "/specs/media/k7-miniature/seq-5.mp4",
+		"poster": "/specs/media/k7-miniature/seq-5.jpg",
+		"from": 3.9,
+		"to": 4.9,
+		"seconds": 4.1,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/fx-0": {
+		"file": "/specs/media/k7-miniature/fx-0.mp4",
+		"poster": "/specs/media/k7-miniature/fx-0.jpg",
+		"from": 1.25,
+		"to": 1.68,
+		"seconds": 3.8,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/fx-1": {
+		"file": "/specs/media/k7-miniature/fx-1.mp4",
+		"poster": "/specs/media/k7-miniature/fx-1.jpg",
+		"from": 0.9,
+		"to": 0.9,
+		"seconds": 4,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/fx-2": {
+		"file": "/specs/media/k7-miniature/fx-2.mp4",
+		"poster": "/specs/media/k7-miniature/fx-2.jpg",
+		"from": 2.85,
+		"to": 2.85,
+		"seconds": 4,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/fx-3": {
+		"file": "/specs/media/k7-miniature/fx-3.mp4",
+		"poster": "/specs/media/k7-miniature/fx-3.jpg",
+		"from": 0.9,
+		"to": 0.9,
+		"seconds": 4,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
+	},
+	"k7-miniature/fx-4": {
+		"file": "/specs/media/k7-miniature/fx-4.mp4",
+		"poster": "/specs/media/k7-miniature/fx-4.jpg",
+		"from": 4.35,
+		"to": 4.9,
+		"seconds": 3.8,
+		"captured": "2026-12-07",
+		"commit": "e4ad506"
 	}
 }
