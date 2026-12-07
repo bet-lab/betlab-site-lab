@@ -138,9 +138,8 @@
 	/** The study list in board order, as on the 시안 tab (each revision under its original); a study not
 	 *  yet on the board comes last. */
 	const boardOrder = new Map(studies.map((s, i) => [s.slug, i]));
-	const railItems = [...specs].sort(
-		(a, b) => (boardOrder.get(a.study) ?? Infinity) - (boardOrder.get(b.study) ?? Infinity)
-	);
+	const rank = (slug: string) => boardOrder.get(slug) ?? studies.length;
+	const railItems = [...specs].sort((a, b) => rank(a.study) - rank(b.study));
 	let find = $state('');
 	/** What a study answers to in the list's search: its label, both names, its round, its fonts. */
 	const railText = new Map(

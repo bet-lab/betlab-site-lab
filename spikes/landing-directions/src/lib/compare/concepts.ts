@@ -2,6 +2,8 @@
 // Side-by-side overview of the concept landings (every round): one full-scroll recording each,
 // with a link to the live page. Recordings are private clips kept out of git (static/k/media/).
 // A revision is a separate card ("v2") next to the study it revises; the original stays as built.
+import { studies } from '../board/studies.js';
+
 export type Concept = {
 	id: string;
 	slug: string;
@@ -374,7 +376,10 @@ const all: Concept[] = [
 		flow: ['1년 부하 원근 능선', '제도 채널과 범주 한 줄', '고정된 예측 표본과 장 서술']
 	},
 ];
-export const concepts = all.filter((c) => built.has(c.slug));
+// Board order (the 시안 tab's), so a study sits in the same place on every tab; each round keeps it.
+const boardOrder = new Map(studies.map((s, i) => [s.slug, i]));
+const rank = (slug: string) => boardOrder.get(slug) ?? studies.length;
+export const concepts = all.filter((c) => built.has(c.slug)).sort((a, b) => rank(a.slug) - rank(b.slug));
 export const groups = [
 	{ title: '8차 — 앞선 계열을 생성 이미지·영상으로 다시 짓기', items: concepts.filter((c) => c.round === 8) },
 	{ title: '7차 — 그림이 주가 되는 새 컨셉', items: concepts.filter((c) => c.round === 7) },
