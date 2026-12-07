@@ -7,6 +7,7 @@
 	let { links }: { links: Link[] } = $props();
 
 	let open = $state(false);
+	let bar = $state<HTMLElement>();
 	let toggle = $state<HTMLButtonElement>();
 	let sheet = $state<HTMLElement>();
 
@@ -28,20 +29,65 @@
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') close();
 		};
-		const wide = matchMedia('(min-width: 761px)');
-		const onWide = () => wide.matches && close(false);
 		window.addEventListener('keydown', onKey);
-		wide.addEventListener('change', onWide);
 		return () => {
 			root.style.overflow = before;
 			if (behind) behind.inert = wasInert;
 			window.removeEventListener('keydown', onKey);
-			wide.removeEventListener('change', onWide);
+		};
+	});
+
+	// On a narrow screen the row of links folds into the menu button, and on a wide one it unfolds
+	// again. Keyboard focus goes with it, to whatever now stands in the place of the control it
+	// was on.
+	$effect(() => {
+		const header = bar;
+		const button = toggle;
+		if (!header || !button) return;
+		const wide = matchMedia('(min-width: 761px)');
+		const row = () => Array.from(header.querySelectorAll<HTMLElement>('nav a, a.contact'));
+		const shown = (el: Element) => el.getClientRects().length > 0;
+		const carry = (from: Element | null) => {
+			if (!(from instanceof HTMLElement)) return;
+			const links = row();
+			let to: HTMLElement | undefined;
+			if (links.includes(from)) to = button;
+			else if (from === button) to = links[0];
+			else if (sheet?.contains(from)) {
+				to = links.find((a) => a.getAttribute('href') === from.getAttribute('href')) ?? links[0];
+			}
+			if (to && shown(to)) to.focus({ preventScroll: true });
+		};
+		const onChange = () => {
+			const at = document.activeElement;
+			if (!wide.matches) {
+				if (at instanceof HTMLElement && row().includes(at)) carry(at);
+				return;
+			}
+			const inMenu = !!at && !!sheet?.contains(at);
+			if (open) close(false);
+			if (inMenu || at === button) carry(at);
+		};
+		// Some browsers take the focus off a control the moment it folds away, before the window
+		// reports its new size: the control is gone from the screen and nothing else has the focus.
+		const onOut = (e: FocusEvent) => {
+			const from = e.target;
+			if (e.relatedTarget || !(from instanceof HTMLElement) || shown(from)) return;
+			queueMicrotask(() => {
+				const at = document.activeElement;
+				if (!at || at === document.body) carry(from);
+			});
+		};
+		wide.addEventListener('change', onChange);
+		header.addEventListener('focusout', onOut);
+		return () => {
+			wide.removeEventListener('change', onChange);
+			header.removeEventListener('focusout', onOut);
 		};
 	});
 </script>
 
-<header class="bar" class:open>
+<header class="bar" class:open bind:this={bar}>
 	<a class="logo" href="#top"><Wordmark height={18} label="dartwork" /></a>
 	<nav aria-label="Primary">
 		{#each links as link (link.name)}

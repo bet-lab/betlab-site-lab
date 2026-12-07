@@ -42,6 +42,7 @@ export function drive(): Attachment<HTMLElement> {
 		let screens = 0; // pinned: how far down the page, in screens
 		let into = 0; // flat: how far into the scene the top of the screen is, 0 to 1
 		let held = false; // the window is changing: stop following until the layout has settled
+		let focusAt = -1; // the scene whose focused link is on screen (none: -1)
 		let W = 0;
 		let H = 0;
 		let top = 0;
@@ -174,11 +175,30 @@ export function drive(): Attachment<HTMLElement> {
 			into = Math.min(1, Math.max(0, -r.top / Math.max(r.height, 1)));
 		};
 
-		/** The scene that holds the keyboard focus, if one does: that is where the reader is. */
+		/** The scene that holds the keyboard focus, if one does. */
 		const focusScene = (): number => {
 			const el = document.activeElement;
 			return el && el !== document.body ? sceneEls.findIndex((scene) => scene.contains(el)) : -1;
 		};
+
+		/**
+		 * Note the scene whose focused link can be seen. A link that was focused and then scrolled
+		 * off the screen is no longer where the reader is; the scroll says that. Like the reading
+		 * place, this is kept while the page is read and not asked for once the window has changed.
+		 */
+		const noteFocus = () => {
+			const i = focusScene();
+			if (i < 0) {
+				focusAt = -1;
+				return;
+			}
+			const r = document.activeElement!.getBoundingClientRect();
+			const seen = r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+			focusAt = seen ? i : -1;
+		};
+		/** That scene, if the focus is still in it. */
+		const seenFocus = (): number =>
+			focusAt >= 0 && sceneEls[focusAt].contains(document.activeElement) ? focusAt : -1;
 
 		const layout = () => {
 			const was = pinned;
@@ -201,10 +221,11 @@ export function drive(): Attachment<HTMLElement> {
 			// A page that changed shape is a different length: go back to the place that was being read.
 			// (Nothing changed, as when a phone's toolbar slides away mid-scroll: leave the scroll alone.)
 			if (laid && current >= 0 && (was !== pinned || W !== wasW || H !== wasH)) {
-				// Between the two layouts the focus decides: the pinned screen shuts every scene but the
-				// one on show, so the scene that holds the focus has to be that one, and on the flat page
-				// the focused link has to be on screen.
-				const focus = was !== pinned ? focusScene() : -1;
+				// Between the two layouts a focused link that was on screen decides: the pinned screen
+				// shuts every scene but the one on show, so the scene that holds that link has to be that
+				// one, and on the flat page the link has to stay on screen. A focused link the reader had
+				// scrolled away from decides nothing; the place being read does.
+				const focus = was !== pinned ? seenFocus() : -1;
 				let to: number;
 				if (pinned) to = was ? screens * H : sheet.scenes[focus >= 0 ? focus : current].anchor * H;
 				else {
@@ -220,6 +241,7 @@ export function drive(): Attachment<HTMLElement> {
 			laid = true;
 			held = false;
 			if (!pinned) follow();
+			noteFocus();
 			if (pinned) {
 				size(canvas, W, H);
 				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -402,7 +424,12 @@ export function drive(): Attachment<HTMLElement> {
 			resizeTimer = window.setTimeout(layout, 60);
 		};
 		const onScroll = () => {
-			if (!pinned && !held) follow();
+			if (held) return;
+			if (!pinned) follow();
+			noteFocus();
+		};
+		const onFocus = () => {
+			if (!held) noteFocus();
 		};
 
 		layout();
@@ -430,6 +457,8 @@ export function drive(): Attachment<HTMLElement> {
 		document.documentElement.addEventListener('pointerleave', onLeave);
 		addEventListener('blur', onLeave);
 		root.addEventListener('click', onClick);
+		root.addEventListener('focusin', onFocus);
+		root.addEventListener('focusout', onFocus);
 
 		return () => {
 			cancelAnimationFrame(raf);
@@ -446,6 +475,8 @@ export function drive(): Attachment<HTMLElement> {
 			document.documentElement.removeEventListener('pointerleave', onLeave);
 			removeEventListener('blur', onLeave);
 			root.removeEventListener('click', onClick);
+			root.removeEventListener('focusin', onFocus);
+			root.removeEventListener('focusout', onFocus);
 			root.classList.remove('pinned', 'scripted');
 		};
 	};
