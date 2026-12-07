@@ -45,5 +45,7 @@ export const refLength: Record<string, { desk: number; phone: number }> = {
 	'b4-footage': { desk: 3.6, phone: 3.6 },
 	'k6-model': { desk: 4.31, phone: 4.34 },
 	'd4-depthdots': { desk: 5.52, phone: 5.57 },
-	'a4-lightlines': { desk: 2.84, phone: 2.84 }
+	'a4-lightlines': { desk: 2.84, phone: 2.84 },
+	// Round 9, measured 2026-12-07 on the served build.
+	'k7-miniature': { desk: 4.9, phone: 4.9 }
 };

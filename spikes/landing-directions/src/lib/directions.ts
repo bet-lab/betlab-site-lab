@@ -7,6 +7,9 @@
 // A revision never replaces the study it revises: it gets its own `<slug>-v2` route and lib folder
 // and is listed right after the original, so both stay comparable.
 export const directions = [
+	// Round 9 (2026-12-07): a study from outside the earlier families. It was first built as the
+	// landing of another site and brought here with the lab's words, header and ending.
+	{ slug: 'k7-miniature', round: 9, label: 'K7', name: 'One model, lit where the camera looks', nameKo: '불이 켜지는 단면 모형 — 땅속까지 자른 긴 모형 위를 카메라가 옮겨 가고, 닿은 데까지 불이 들어온다', primary: 'Congrue' },
 	// Round 8 (2026-12-04): earlier families rebuilt on generated images and video. Only the device of
 	// each family is kept; the older studies stay as they are.
 	{ slug: 'b4-footage', round: 8, label: 'B4', name: 'Instruments over footage', nameKo: '영상 위의 계측 — 설비·입면·기계실·거리의 영상 위에 계측선이 사물에 붙어 따라간다', primary: 'T1 Energy' },

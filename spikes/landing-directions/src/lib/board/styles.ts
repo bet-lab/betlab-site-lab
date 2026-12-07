@@ -105,7 +105,7 @@ export const styleFamilies: StyleFamily[] = [
 	{
 		id: 'miniature',
 		title: '미니어처 도시',
-		what: '받침 위의 아이소메트릭 도시 모형을 렌즈마다 다르게 본다.',
+		what: '받침 위의 아이소메트릭 모형을 렌즈나 불빛으로 부분마다 다르게 본다.',
 		cover: 'k6-model:1'
 	}
 ];
@@ -113,6 +113,7 @@ export const styleFamilies: StyleFamily[] = [
 export const studyStyle: Record<string, StyleId> = {
 	'b4-footage': 'footage',
 	'k6-model': 'miniature',
+	'k7-miniature': 'miniature',
 	'd4-depthdots': 'photo-dots',
 	'a4-lightlines': 'glow-lines',
 	'm1-material': 'one-form',
