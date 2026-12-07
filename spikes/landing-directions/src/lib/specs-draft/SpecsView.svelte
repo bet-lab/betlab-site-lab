@@ -377,10 +377,11 @@
 					{#each g.items as s (s.study)}
 						{@const cover = clipOf(s.study, 'seq-0')}
 						<li class="max-[900px]:shrink-0">
-							<button
+							<Button
+								variant="ghost"
 								class={cn(
-									'flex w-full items-center gap-2.5 rounded-md p-1.5 text-left hover:bg-accent',
-									cur === s.study && 'bg-background shadow-sm ring-1 ring-foreground/10'
+									'h-auto w-full justify-start gap-2.5 p-[5px] text-left font-normal hover:bg-accent',
+									cur === s.study && 'bg-background shadow-sm ring-1 ring-foreground/10 hover:bg-background'
 								)}
 								onclick={() => pickStudy(s.study)}
 								data-cur={cur === s.study ? '' : undefined}
@@ -401,7 +402,7 @@
 									<span class="text-[13px] font-semibold">{labelOf(s.study)}</span>
 									<span class="truncate text-[12px] text-muted-foreground">{titleOf(s.study)}</span>
 								</span>
-							</button>
+							</Button>
 						</li>
 					{/each}
 					{/each}
@@ -411,12 +412,12 @@
 			<main bind:this={mainEl} class="min-h-0 flex-1 overflow-y-auto">
 				<!-- section bar -->
 				<div class="sticky top-0 z-10 border-b bg-background">
-					<div class="mx-auto flex max-w-[1180px] items-center gap-1 overflow-x-auto px-6 py-2 max-[600px]:px-4">
+					<div class="mx-auto flex max-w-[1180px] items-center gap-1 overflow-x-auto px-6 py-1.5 max-[600px]:px-4">
 						<span class="mr-2 text-[13px] font-semibold whitespace-nowrap">{labelOf(spec.study)}</span>
 						{#each sections as [id, name] (id)}
-							<button class="rounded-md px-2 py-1 text-[13px] whitespace-nowrap text-muted-foreground hover:bg-accent hover:text-foreground" onclick={() => goSection(id)}>{name}</button>
+							<Button variant="ghost" size="sm" class="h-8 px-2 text-[13px] font-normal text-muted-foreground" onclick={() => goSection(id)}>{name}</Button>
 						{/each}
-						{#if back}<Button variant="outline" size="sm" class="-my-1 ml-auto h-7 shrink-0 px-2.5 text-[13px]" onclick={back.go} data-spec-back>{back.label}</Button>{/if}
+						{#if back}<Button variant="outline" size="sm" class="ml-auto h-8 shrink-0 px-2.5 text-[13px]" onclick={back.go} data-spec-back>{back.label}</Button>{/if}
 					</div>
 				</div>
 
@@ -612,16 +613,18 @@
 				<ul class="grid gap-0.5 max-[900px]:flex max-[900px]:overflow-x-auto">
 					{#each ['all', ...groups] as g (g)}
 						<li class="max-[900px]:shrink-0">
-							<button
+							<Button
+								variant="ghost"
 								class={cn(
-									'flex w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-accent',
-									group === g && 'bg-background font-medium shadow-sm ring-1 ring-foreground/10'
+									'h-8 w-full justify-between gap-3 px-2 text-left text-[13px] font-normal hover:bg-accent',
+									group === g && 'bg-background font-medium shadow-sm ring-1 ring-foreground/10 hover:bg-background'
 								)}
+								aria-pressed={group === g}
 								onclick={() => (group = g as 'all' | TermGroup)}
 							>
 								<span class="whitespace-nowrap">{g === 'all' ? '전체' : groupKo[g as TermGroup]}</span>
 								<span class="text-[12px] text-muted-foreground tabular-nums">{groupCount(g as 'all' | TermGroup)}</span>
-							</button>
+							</Button>
 						</li>
 					{/each}
 				</ul>
