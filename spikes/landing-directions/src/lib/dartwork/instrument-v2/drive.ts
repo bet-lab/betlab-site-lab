@@ -2,8 +2,9 @@
 // and follows scroll and the pointer.
 //
 // Two modes. Pinned (the default): one canvas the size of the screen stays put while the page
-// scrolls, and the scroll position chooses the scene. Flat (reduced motion): no pinning and no
-// clock; every scene is drawn once, in place, in its finished state.
+// scrolls, and the scroll position chooses the scene. Flat (reduced motion, or a screen too short
+// to hold a scene — a low window, a zoomed page, a phone on its side): no pinning and no clock;
+// every scene is a block of its own on a page that scrolls, drawn once in its finished state.
 
 import type { Attachment } from 'svelte/attachments';
 import { Stage, locate, type Place, type Rect, type Slots, type View } from './stage.js';
@@ -13,6 +14,11 @@ export const START = 96; // seconds of record already written when the page open
 // The opening sweep, the same numbers as the stylesheet's (the server-rendered sheet starts it).
 const SWEEP_DELAY = 150;
 const SWEEP = 1250;
+
+// The least room a drawing needs to be worth pinning the screen for: the large ones, and the two
+// small ones beside the tools.
+const MIN_PLOT = 120;
+const MIN_GLYPH = 90;
 
 export function drive(): Attachment<HTMLElement> {
 	return (root) => {
@@ -29,6 +35,13 @@ export function drive(): Attachment<HTMLElement> {
 
 		let sheet = new Stage(innerWidth < 760, START);
 		let pinned = false;
+		let laid = false; // the first layout has run
+		// The place being read, kept while the page is read. It cannot be asked for when the window
+		// changes: by then the browser has re-laid the page and moved the scroll.
+		let current = -1; // the scene
+		let screens = 0; // pinned: how far down the page, in screens
+		let into = 0; // flat: how far into the scene the top of the screen is, 0 to 1
+		let held = false; // the window is changing: stop following until the layout has settled
 		let W = 0;
 		let H = 0;
 		let top = 0;
@@ -127,18 +140,75 @@ export function drive(): Attachment<HTMLElement> {
 			root.dataset.live = '';
 		};
 
+		/**
+		 * Does one screen hold every scene? Asked of the pinned layout itself rather than guessed
+		 * from the window's size: the words must end above the foot of the stage (or above the
+		 * footer), and no drawing may be squeezed shut.
+		 */
+		const fits = (): boolean => {
+			const floor = stage.clientHeight;
+			for (let i = 0; i < sceneEls.length; i++) {
+				const scene = sceneEls[i];
+				const foot = scene.querySelector<HTMLElement>('.foot');
+				const end = foot ? foot.offsetTop : floor;
+				for (const el of bodyEls[i]) {
+					if (el === foot) continue;
+					// A block held top and bottom keeps its box; what it cannot hold spills past it.
+					if (el.offsetTop + Math.max(el.offsetHeight, el.scrollHeight) > end + 1) return false;
+				}
+				for (const el of scene.querySelectorAll<HTMLElement>('[data-slot]')) {
+					if (el.offsetHeight < (el.dataset.slot === 'plot' ? MIN_PLOT : MIN_GLYPH)) return false;
+				}
+			}
+			return true;
+		};
+
+		/** Flat: note the scene crossing the top of the screen, and how far into it the screen is. */
+		const follow = () => {
+			let at = 0;
+			sceneEls.forEach((el, i) => {
+				if (el.getBoundingClientRect().top <= 1) at = i;
+			});
+			const r = sceneEls[at].getBoundingClientRect();
+			current = at;
+			into = Math.min(1, Math.max(0, -r.top / Math.max(r.height, 1)));
+		};
+
 		const layout = () => {
+			const was = pinned;
+			const wasW = W;
+			const wasH = H;
+			const from = scrollY;
 			const lite = innerWidth < 760;
 			if (lite !== sheet.lite) sheet = new Stage(lite, time);
 			dpr = Math.min(devicePixelRatio || 1, 2);
-			pinned = !reduce.matches;
 			// The drawings' places open only once there is something to draw in them.
 			root.classList.add('scripted');
-			root.classList.toggle('pinned', pinned);
 			root.style.setProperty('--len', String(sheet.length));
+			// Lay the page out pinned, then keep it so only if the screen holds it.
+			root.classList.toggle('pinned', !reduce.matches);
+			pinned = !reduce.matches && fits();
+			root.classList.toggle('pinned', pinned);
 			W = stage.clientWidth;
 			H = stage.clientHeight;
 			measure();
+			// A page that changed shape is a different length: go back to the place that was being read.
+			// (Nothing changed, as when a phone's toolbar slides away mid-scroll: leave the scroll alone.)
+			if (laid && current >= 0 && (was !== pinned || W !== wasW || H !== wasH)) {
+				let to: number;
+				if (pinned) to = was ? screens * H : sheet.scenes[current].anchor * H;
+				else {
+					const r = sceneEls[current].getBoundingClientRect();
+					to = r.top + scrollY + (was ? 0 : into * r.height);
+				}
+				if (Math.abs(to - scrollY) > 1) scrollTo({ top: Math.round(to), behavior: 'instant' });
+			} else if (laid && Math.abs(scrollY - from) > 1) {
+				// Trying the pinned layout on a long flat page shortens it for a moment and pulls the scroll up.
+				scrollTo({ top: from, behavior: 'instant' });
+			}
+			laid = true;
+			held = false;
+			if (!pinned) follow();
 			if (pinned) {
 				size(canvas, W, H);
 				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -214,6 +284,10 @@ export function drive(): Attachment<HTMLElement> {
 			const s = Math.min(sheet.length, Math.max(0, scrollY / Math.max(H, 1)));
 			locate(sheet.scenes, s, place);
 			const two = place.a !== place.b;
+			if (!held) {
+				current = two && place.x > 0.5 ? place.b : place.a;
+				screens = s;
+			}
 
 			// The words of each scene.
 			for (let i = 0; i < sceneEls.length; i++) {
@@ -309,14 +383,23 @@ export function drive(): Attachment<HTMLElement> {
 
 		let resizeTimer = 0;
 		const onResize = () => {
+			held = true;
 			clearTimeout(resizeTimer);
 			resizeTimer = window.setTimeout(layout, 60);
+		};
+		const onScroll = () => {
+			if (!pinned && !held) follow();
 		};
 
 		layout();
 		// A link straight to a section: go there once the browser has finished its own scrolling.
 		const toHash = () => {
-			if (!pinned || !location.hash) return;
+			if (!location.hash) return;
+			if (!pinned) {
+				// The drawings' places opened after the browser went to the section; go there again.
+				document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+				return;
+			}
 			const at = targetOf(location.hash);
 			if (at !== null) scrollTo({ top: Math.round(at * H), behavior: 'instant' });
 		};
@@ -325,6 +408,7 @@ export function drive(): Attachment<HTMLElement> {
 		document.fonts?.ready.then(() => layout());
 
 		addEventListener('resize', onResize);
+		addEventListener('scroll', onScroll, { passive: true });
 		reduce.addEventListener('change', layout);
 		document.addEventListener('visibilitychange', onVisibility);
 		addEventListener('pointermove', onPointer, { passive: true });
@@ -340,6 +424,7 @@ export function drive(): Attachment<HTMLElement> {
 			clearTimeout(hashTimer);
 			removeEventListener('hashchange', toHash);
 			removeEventListener('resize', onResize);
+			removeEventListener('scroll', onScroll);
 			reduce.removeEventListener('change', layout);
 			document.removeEventListener('visibilitychange', onVisibility);
 			removeEventListener('pointermove', onPointer);
