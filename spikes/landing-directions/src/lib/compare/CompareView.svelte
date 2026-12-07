@@ -33,11 +33,13 @@
 	const keeps = (v: HTMLVideoElement) => (seen.get(v) ?? 0) >= (held.has(v) ? 0.25 : 0.001);
 	function current() {
 		if (chosen && keeps(chosen)) return chosen;
-		if (focus && (seen.get(focus) ?? 0) >= 0.5) return focus;
+		// Past the clip in charge, a clip paused by hand is passed over: it does not keep the others quiet
+		// once it has let go (scrolled away and back).
+		if (focus && !held.has(focus) && (seen.get(focus) ?? 0) >= 0.5) return focus;
 		let best: HTMLVideoElement | null = null;
 		let top = 0.4;
 		// The map keeps page order, so among equals the first (top left) wins.
-		for (const [v, r] of seen) if (r > top + 0.01) ((best = v), (top = r));
+		for (const [v, r] of seen) if (!held.has(v) && r > top + 0.01) ((best = v), (top = r));
 		return best;
 	}
 	function settle() {
