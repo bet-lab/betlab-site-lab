@@ -7,7 +7,7 @@ import { studies } from '../board/studies.js';
 export type Concept = {
 	id: string;
 	slug: string;
-	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 	status: string;
 	folded?: boolean;
 	title: string;
@@ -21,6 +21,15 @@ const built = new Set(
 );
 
 const all: Concept[] = [
+	{
+		id: 'K7',
+		slug: 'k7-miniature',
+		round: 9,
+		status: '9차 — 생성 모형의 불 켜진 판과 꺼진 판',
+		title: '불이 켜지는 단면 모형',
+		story: '땅속까지 자른 긴 모형 위를 카메라가 옮겨 가고, 닿은 데까지 창과 땅속 관에 불이 들어온다.',
+		flow: ['왼쪽부터 한 번 켜지는 불', '시험 시추공에만 남는 불', '실험동과 건물로 번지는 불', '다시 전부 켜진 판', '판의 끝과 문 셋']
+	},
 	{
 		id: 'B4',
 		slug: 'b4-footage',
@@ -381,6 +390,7 @@ const boardOrder = new Map(studies.map((s, i) => [s.slug, i]));
 const rank = (slug: string) => boardOrder.get(slug) ?? studies.length;
 export const concepts = all.filter((c) => built.has(c.slug)).sort((a, b) => rank(a.slug) - rank(b.slug));
 export const groups = [
+	{ title: '9차 — 불이 켜지는 단면 모형', items: concepts.filter((c) => c.round === 9) },
 	{ title: '8차 — 앞선 계열을 생성 이미지·영상으로 다시 짓기', items: concepts.filter((c) => c.round === 8) },
 	{ title: '7차 — 그림이 주가 되는 새 컨셉', items: concepts.filter((c) => c.round === 7) },
 	{ title: '6차 — 랜딩 후보, 디자인 완성도와 임팩트만', items: concepts.filter((c) => c.round === 6) },
