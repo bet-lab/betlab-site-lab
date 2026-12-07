@@ -428,7 +428,9 @@ export function createStage(options: StageOptions) {
 
 	// ---- the scenes ------------------------------------------------------------------------
 
-	const visible = new Set<HTMLElement>();
+	// before the first scene is drawn the stylesheet shows the opening: a stage that starts further
+	// down the page (a reload, a screen that has just become tall enough) has to put it away
+	const visible = new Set<HTMLElement>([hero.root]);
 	const show = (...roots: HTMLElement[]) => {
 		for (const r of visible) if (!roots.includes(r)) r.style.visibility = 'hidden';
 		visible.clear();

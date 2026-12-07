@@ -18,29 +18,50 @@
 	let live = $state(false);
 	let seen = $state(false);
 
+	/** Scrolls to a place inside the pinned stage. False where the link is an ordinary one. */
+	const go = (hash: string, smooth: boolean) => {
+		const tall = section;
+		const at = inside[hash];
+		if (!tall || !live || at === undefined) return false;
+		// one screen is the height of the pinned stage; the section itself may be longer than its score
+		const screen = (tall.firstElementChild as HTMLElement | null)?.offsetHeight || innerHeight;
+		window.scrollTo({
+			top: tall.offsetTop + at * screen,
+			behavior: smooth ? 'smooth' : 'instant'
+		});
+		return true;
+	};
+
+	// A link into the page lands once, when the page has its layout: the stage is several screens
+	// longer than the document the browser first scrolled. (Not on a reload: the stage sees to that.)
+	const arrive = () => {
+		const hash = location.hash;
+		if (hash.length < 2) return;
+		if (go(hash, false)) return;
+		document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ behavior: 'instant', block: 'start' });
+	};
+
 	$effect(() => {
 		const el = root;
-		const tall = section;
-		if (!el || !tall || !live) return;
-		const go = (hash: string, smooth: boolean) => {
-			const at = inside[hash];
-			if (at === undefined) return false;
-			// one screen is the height of the pinned stage; the section itself may be longer than its score
-			const screen = (tall.firstElementChild as HTMLElement | null)?.offsetHeight || innerHeight;
-			window.scrollTo({
-				top: tall.offsetTop + at * screen,
-				behavior: smooth ? 'smooth' : 'instant'
-			});
-			return true;
-		};
+		if (!el) return;
 		const onClick = (ev: MouseEvent) => {
+			// a click that opens the link elsewhere is not a move within the page
+			if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+				return;
+			}
 			const a = (ev.target as Element | null)?.closest?.('a[href^="#"]');
 			const hash = a?.getAttribute('href');
 			if (!hash || !go(hash, true)) return;
-			ev.preventDefault();
-			history.replaceState(history.state, '', hash);
+			// The link stays an ordinary one: the browser gives it an entry of its own in the history,
+			// as it does for Works and Contact, and Back returns from it to where the reader was. Only
+			// the scrolling is the page's. Where the browser would put the target is not where it reads
+			// in the pinned stage, so for the moment of the click the link has no target to jump to.
+			const id = decodeURIComponent(hash.slice(1));
+			const target = document.getElementById(id);
+			if (!target) return;
+			target.removeAttribute('id');
+			setTimeout(() => (target.id = id), 0);
 		};
-		if (location.hash) go(location.hash, false);
 		el.addEventListener('click', onClick);
 		return () => el.removeEventListener('click', onClick);
 	});
@@ -121,7 +142,7 @@
 	<Header links={LINKS} email={CONTACT.email} place={CONTACT.place} bind:logo />
 
 	<main>
-		<Stage logo={() => logo} bind:live bind:section />
+		<Stage logo={() => logo} bind:live bind:section onsettle={arrive} />
 
 		<section class="works" id="works">
 			<h2 data-fade>{WORKS.headline}</h2>

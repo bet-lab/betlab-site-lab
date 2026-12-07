@@ -5,29 +5,227 @@
 	import { ABOUT, BRAND, HERO, THEMES } from './content.js';
 	import Type from './Type.svelte';
 	import { ACTS } from './acts.js';
+	import { tick } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { createStage } from './engine.js';
+	import { createPlace, entry, keep, named, recall } from './place.js';
 	import { score } from './score.js';
 
 	let {
 		logo,
 		live = $bindable(false),
-		section = $bindable()
+		section = $bindable(),
+		onsettle
 	}: {
 		logo: () => HTMLElement | null | undefined;
 		live?: boolean;
 		section?: HTMLElement;
+		/** Called once, when the page has first decided whether it is a stage or a document. */
+		onsettle?: () => void;
 	} = $props();
 
 	const { total } = score(THEMES.length);
 	let stage = $state<HTMLElement>();
 	let current = $state(-1);
 
+	// Coming from another page of the site, the router scrolls the page itself once it has brought
+	// it in (to the offset the entry had, or to the link's target). What puts the reader in place
+	// is done once more after that.
+	let navigated = false;
+	let redo: (() => void) | null = null;
+	let again: (() => void) | null = null;
+	afterNavigate(() => {
+		navigated = true;
+		redo?.();
+		redo = null;
+		again?.();
+	});
+
+	// The stage is pinned only on a screen that can hold it. Whether it can is measured, not
+	// guessed from the size of the screen: laid out as a stage, the opening, every question and
+	// every word must end above the row of fields. Where they do not, the page stays a document.
+	const holds = (el: HTMLElement, floor: HTMLElement) => {
+		const was = el.classList.contains('live');
+		el.classList.add('live');
+		const limit = floor.getBoundingClientRect().top - 12;
+		const sheets = el.querySelectorAll<HTMLElement>(
+			'[data-sheet="hero"], [data-sheet="q"], [data-sheet="w"]'
+		);
+		const ok = [...sheets].every((s) => s.getBoundingClientRect().bottom <= limit);
+		if (!was) el.classList.remove('live');
+		return ok;
+	};
+
 	$effect(() => {
+		const el = section;
+		const st = stage;
+		const floor = st?.querySelector<HTMLElement>('.head');
+		if (!el || !st || !floor) return;
 		const calm = matchMedia('(prefers-reduced-motion: reduce)');
-		const set = () => (live = !calm.matches);
+		// The reader's place is kept while the page is read, and found again whenever the screen
+		// changes size or the page changes between stage and document.
+		const keeper = createPlace(el, st, THEMES.length);
+		let place = keeper.read();
+		let shape = keeper.shape();
+		// the page as it loads is where the browser put it: there is no place to bring it back to yet
+		let settled = false;
+		let on = false;
+		let busy = false;
+		let timer = 0;
+		let gone = false;
+		// Where our own restoring left the page. A scroll event at that offset is ours; any other is
+		// the reader's, however soon after a change of screen it comes.
+		let mine = NaN;
+		// the entry of the browser's history the place belongs to
+		let tag: string | null = null;
+		// Whether `place` is the place of that entry. It is not for a moment after a step through
+		// the history to an entry whose place was not kept: then it is still the place of the entry
+		// left, and must not be kept under the name of the one reached.
+		let known = true;
+		// a step through the history that the router is still answering (a timer), and whether the
+		// entry reached was put at a place of its own that the reader has not moved from
+		let crossing = 0;
+		let held = false;
+		// A step through the history to another page of the site is not over when the event comes:
+		// the address and the entry are the other page's at once, and this page stays on the screen
+		// until the router has brought the other one in. For that while nothing is read from the
+		// screen and nothing is written to the entry: neither is this page's.
+		const home = location.pathname;
+		const away = () => location.pathname !== home;
+		const note = () => {
+			// the offset is the router's while it answers a step through the history
+			if (crossing || away()) return;
+			const now = entry();
+			if (now !== tag) {
+				// a link within the page has made an entry of its own: the one before keeps the
+				// place it was left at
+				if (known) keep(place, tag);
+				tag = now;
+			}
+			if (Math.abs(scrollY - mine) <= 1) return;
+			mine = NaN;
+			// the screen has changed and the page has not answered yet: this offset is not a place
+			if (keeper.shape() !== shape) return;
+			place = keeper.read();
+			known = true;
+			held = false;
+			tag = named();
+		};
+		const put = () => {
+			if (!known) return;
+			keeper.restore(place);
+			mine = scrollY;
+		};
+		const set = async () => {
+			if (gone) return;
+			const was = on;
+			on = !calm.matches && holds(el, floor);
+			live = on;
+			await tick();
+			if (gone) return;
+			if (settled) {
+				if (busy || was !== on) put();
+			} else {
+				settled = true;
+				const back = entry();
+				// back on an entry that has been read before: where it was left, if that was kept.
+				// A new entry: a link into the page lands now that the page has its layout
+				const kept = back ? recall(back) : null;
+				const land = back ? (kept ? () => keeper.restore(kept) : null) : (onsettle ?? null);
+				land?.();
+				if (land && !navigated) {
+					redo = () => {
+						if (gone) return;
+						land();
+						place = keeper.read();
+					};
+				}
+				tag = named();
+				place = keeper.read();
+			}
+			busy = false;
+		};
+		const later = () => {
+			if (away()) return;
+			// a toolbar sliding away is not a change of screen
+			const now = keeper.shape();
+			if (now === shape) return;
+			shape = now;
+			busy = true;
+			put();
+			clearTimeout(timer);
+			timer = window.setTimeout(set, 140);
+		};
 		set();
 		calm.addEventListener('change', set);
-		return () => calm.removeEventListener('change', set);
+		window.addEventListener('resize', later);
+		window.addEventListener('scroll', note, { passive: true });
+		const leave = () => {
+			note();
+			if (known) keep(place, away() ? tag : (entry() ?? tag));
+		};
+		// Back or forward within the page. The router puts the entry reached at the offset it had,
+		// which is another place if the screen has changed since: it gets its own place instead.
+		// Which entry the page is on, and what its place is, change here and now, so that a second
+		// step right after the first keeps and finds the right ones. Only the scrolling waits.
+		const cross = () => {
+			if (away()) {
+				// on the way to another page: the place stays with the entry that is being left
+				clearTimeout(crossing);
+				crossing = 0;
+				if (known) keep(place, tag);
+				return;
+			}
+			const reached = entry();
+			if (reached === tag) return;
+			if (known) keep(place, tag);
+			tag = reached;
+			const kept = reached ? recall(reached) : null;
+			if (kept) place = kept;
+			known = held = !!kept;
+			// the router answers the same event after this one, and reads where the page is as it
+			// does: the page is moved once it has
+			clearTimeout(crossing);
+			crossing = window.setTimeout(() => {
+				crossing = 0;
+				if (gone || away() || entry() !== tag) return;
+				if (known) put();
+				else {
+					place = keeper.read();
+					known = true;
+				}
+				tag = named();
+			}, 0);
+		};
+		// a step to another visit of this page: the router scrolls once more when it has brought it in
+		again = () => {
+			if (crossing || away() || entry() !== tag) return;
+			if (held) put();
+			else if (keeper.shape() === shape) {
+				// the router has put the page where the entry was: that is its place now
+				place = keeper.read();
+				known = true;
+			}
+		};
+		window.addEventListener('pagehide', leave);
+		window.addEventListener('popstate', cross);
+		// the real font is not as wide as the fallback: measure again once it is in
+		document.fonts?.ready.then(set);
+		return () => {
+			gone = true;
+			redo = null;
+			again = null;
+			clearTimeout(timer);
+			clearTimeout(crossing);
+			calm.removeEventListener('change', set);
+			window.removeEventListener('resize', later);
+			window.removeEventListener('scroll', note);
+			window.removeEventListener('pagehide', leave);
+			window.removeEventListener('popstate', cross);
+			// left without leaving the document (another page of the site): kept for the way back
+			if (settled && known) keep(place, tag);
+			keeper.destroy();
+		};
 	});
 
 	$effect(() => {
@@ -303,6 +501,12 @@
 		border-top: 1px solid var(--rule);
 	}
 
+	/* as a document the marks are simply there */
+	.breadth:not(.live) :global(.g.t::before) {
+		opacity: 1;
+		transform: none;
+	}
+
 	/* ---- as a stage ---- */
 	.live {
 		/* the engine adds to this on a screen too short for the last scene */
@@ -434,6 +638,15 @@
 		.live .all .head p {
 			opacity: 0;
 			transition: none;
+		}
+	}
+	/* a short phone: less air under the opening sentence */
+	@media (max-width: 860px) and (max-height: 620px) {
+		.live .hero .under {
+			margin-top: 18px;
+		}
+		.live .hero .actions {
+			margin-top: 16px;
 		}
 	}
 	/* a phone on its side: the opening is set tighter, so that it clears the row of fields */
