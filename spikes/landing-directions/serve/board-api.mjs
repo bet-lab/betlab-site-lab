@@ -11,7 +11,8 @@
 // board — so a server not yet restarted on this version refuses to save (its page says so) instead
 // of starting a second betlab board there. A move cut short is finished on the next start. An older
 // server must be stopped before this version starts on the same folder: a save it has already begun
-// would land in the old place.
+// would land in the old place. Going back to an older server on the same folder means putting
+// sites/betlab/board.json back in the old place (over the mark).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -49,90 +50,123 @@ function alive(pid) {
 	}
 }
 
+/** The owner written in a lock file, or undefined (gone, being written, or not a lock file). */
 const readOwner = (lock) => {
 	try {
-		return JSON.parse(fs.readFileSync(path.join(lock, 'owner'), 'utf8'));
+		return JSON.parse(fs.readFileSync(lock, 'utf8'));
 	} catch {
 		return undefined;
 	}
 };
 
+const ageOf = (p) => {
+	try {
+		return Date.now() - fs.statSync(p).mtimeMs;
+	} catch {
+		return undefined; // gone
+	}
+};
+
+/** Take a file or folder out of the way atomically (rename), then delete it. */
+const discard = (p, tag) => {
+	const away = `${p}.gone-${tag}`;
+	try {
+		fs.renameSync(p, away);
+	} catch {
+		return false; // gone already
+	}
+	fs.rmSync(away, { recursive: true, force: true });
+	return true;
+};
+
 /**
- * Run fn while holding <dir>/.lock (a directory: making one is atomic; the owner file inside names
- * the process). Another running process's lock is waited for, never taken. A lock whose process has
- * ended is taken over: it is renamed away first and checked to be the one judged dead, so two
- * processes taking over the same lock cannot remove a fresh one. A lock without an owner file (its
- * process ended between making it and naming itself) is taken over once older than STALE_MS.
+ * Run fn while holding <dir>/.lock. The lock is a file naming its owner (process id and a token). It
+ * is written under a temporary name and linked into place, which fails when the name is taken, so a
+ * lock always names its owner; it is released by renaming it away, so it never stands half deleted.
+ * A running owner's lock is waited for. A lock is taken over when its owner has ended, or when it is
+ * older than HUNG_MS (a change takes milliseconds; this also covers a process id used again). A lock
+ * that names no owner (a folder left by an earlier version) is taken over after STALE_MS. Taking over
+ * goes through a second lock (.lock.reclaim), under which the lock is read again and removed only if
+ * it is still the one judged dead; while it stands no new lock can be made, so none is removed by
+ * mistake. A reclaim lock older than RECLAIM_MS was left by a process that ended while taking over.
  */
+const HUNG_MS = 60000;
 const STALE_MS = 15000;
+const RECLAIM_MS = 10000;
 function locked(dir, fn) {
 	const lock = path.join(dir, '.lock');
+	const reclaim = `${lock}.reclaim`;
 	const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-	const until = Date.now() + 5000;
-	for (;;) {
-		try {
-			fs.mkdirSync(lock);
-			fs.writeFileSync(path.join(lock, 'owner'), JSON.stringify({ pid: process.pid, token }));
-			break;
-		} catch (e) {
-			if (e.code !== 'EEXIST') throw e;
-			const owner = readOwner(lock);
-			let dead = owner ? !alive(owner.pid) : false;
-			if (!owner) {
-				try {
-					dead = Date.now() - fs.statSync(lock).mtimeMs > STALE_MS;
-				} catch {
-					continue; // released meanwhile
-				}
+	const until = Date.now() + 10000;
+	const dead = (owner) => {
+		const age = ageOf(lock);
+		if (age === undefined) return false; // released meanwhile
+		if (!owner) return age > STALE_MS;
+		return !alive(owner.pid) || age > HUNG_MS;
+	};
+	const tmp = `${lock}.new-${token}`;
+	fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, token }));
+	try {
+		for (;;) {
+			try {
+				fs.linkSync(tmp, lock);
+				break;
+			} catch (e) {
+				if (e.code !== 'EEXIST') throw e;
 			}
-			if (dead) {
-				const grave = `${lock}.dead-${token}`;
+			const owner = readOwner(lock);
+			if (dead(owner)) {
 				try {
-					fs.renameSync(lock, grave);
-				} catch {
-					continue; // someone else took it over or it was released
+					fs.mkdirSync(reclaim);
+				} catch (e) {
+					if (e.code !== 'EEXIST') throw e;
+					if ((ageOf(reclaim) ?? 0) > RECLAIM_MS) discard(reclaim, token);
+					else pause(2);
+					continue;
 				}
-				const moved = readOwner(grave);
-				if (moved?.token === owner?.token) fs.rmSync(grave, { recursive: true, force: true });
-				else {
-					// Renamed a lock made after the dead one was judged: give it back.
-					try {
-						fs.renameSync(grave, lock);
-					} catch {
-						fs.rmSync(grave, { recursive: true, force: true });
-					}
+				try {
+					const now = readOwner(lock);
+					if (now?.token === owner?.token && dead(now)) discard(lock, token);
+				} finally {
+					fs.rmSync(reclaim, { recursive: true, force: true });
 				}
 				continue;
 			}
 			if (Date.now() > until) throw new Error(`board state is locked (${lock})`);
-			pause(20);
+			pause(1 + Math.random() * 4); // a change takes milliseconds; the jitter keeps waiters out of step
 		}
+	} finally {
+		fs.rmSync(tmp, { force: true });
+	}
+	// Holding the lock: clear the temporary names of processes that ended (killed while waiting).
+	for (const name of fs.readdirSync(dir)) {
+		const m = /^\.lock(?:\.reclaim)?\.(?:new|gone)-(\d+)-/.exec(name);
+		if (m && Number(m[1]) !== process.pid && !alive(Number(m[1]))) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
 	}
 	try {
 		return fn();
 	} finally {
-		if (readOwner(lock)?.token === token) fs.rmSync(lock, { recursive: true, force: true });
+		if (readOwner(lock)?.token === token) discard(lock, token);
 	}
 }
 
-/** The newest backup made by an earlier move whose board.json has exactly these bytes. */
-function backupWith(base, raw) {
-	const dir = path.join(base, 'backup');
-	let names = [];
+/** The newest finished backup of an earlier move (a backup is put in place whole, by rename). */
+function newestBackup(base) {
 	try {
-		names = fs.readdirSync(dir).filter((n) => n.startsWith('before-projects-')).sort().reverse();
+		const names = fs.readdirSync(path.join(base, 'backup')).filter((n) => n.startsWith('before-projects-')).sort();
+		return names.length ? path.join(base, 'backup', names.at(-1)) : undefined;
 	} catch {
 		return undefined;
 	}
-	for (const n of names) {
-		try {
-			if (fs.readFileSync(path.join(dir, n, 'board.json'), 'utf8') === raw) return path.join(dir, n);
-		} catch {
-			/* not a finished backup */
-		}
-	}
-	return undefined;
 }
+
+const bytesOf = (p) => {
+	try {
+		return fs.readFileSync(p);
+	} catch {
+		return undefined;
+	}
+};
 
 /** The one-time move of the board from before projects (see the top of this file). */
 function migrateLegacy(base) {
@@ -140,12 +174,7 @@ function migrateLegacy(base) {
 	const target = path.join(base, ...LEGACY_KEY.split('/'));
 	const events = path.join(base, 'board-events.jsonl');
 	const targetEvents = path.join(target, 'board-events.jsonl');
-	/** Put the mark in the old place (atomically), so an older server refuses to save there. */
-	const mark = (backup) => {
-		const tmp = `${legacy}.tmp-${process.pid}`;
-		fs.writeFileSync(tmp, JSON.stringify({ moved: `${LEGACY_KEY}/board.json`, backup }, null, '\t') + '\n');
-		fs.renameSync(tmp, legacy);
-	};
+	const markText = (backup) => JSON.stringify({ moved: `${LEGACY_KEY}/board.json`, backup }, null, '\t') + '\n';
 	/** The old history goes after the board, unless the new place already has one. */
 	const moveEvents = () => {
 		if (!fs.existsSync(events)) return;
@@ -157,47 +186,64 @@ function migrateLegacy(base) {
 	};
 	fs.mkdirSync(base, { recursive: true });
 	locked(base, () => {
-		let raw;
-		try {
-			raw = fs.readFileSync(legacy, 'utf8');
-		} catch (e) {
-			if (e.code !== 'ENOENT') throw e;
+		const raw = bytesOf(legacy);
+		if (raw === undefined) {
 			// No board from before projects: mark the place anyway, so an older server started on
-			// this folder cannot begin a betlab board there that this version would never read.
-			mark(null);
+			// this folder cannot begin a betlab board there that this version would never read. The
+			// mark goes in only if the name is still free (a link fails when it is taken).
+			const tmp = `${legacy}.tmp-${process.pid}`;
+			fs.writeFileSync(tmp, markText(null));
+			try {
+				fs.linkSync(tmp, legacy);
+			} catch (e) {
+				if (e.code !== 'EEXIST') throw e;
+				console.error(`board api: ${legacy} appeared while being marked; left as it is, moved on the next start`);
+			} finally {
+				fs.rmSync(tmp, { force: true });
+			}
 			return;
 		}
 		let parsed;
 		try {
-			parsed = JSON.parse(raw);
+			parsed = JSON.parse(raw.toString('utf8'));
 		} catch {
 			parsed = undefined;
 		}
 		if (parsed && parsed.moved) return; // already moved
+		/** Put the mark in the old place (atomically, over the old board). */
+		const mark = (backup) => {
+			const tmp = `${legacy}.tmp-${process.pid}`;
+			fs.writeFileSync(tmp, markText(backup));
+			fs.renameSync(tmp, legacy);
+		};
 		if (fs.existsSync(path.join(target, 'board.json'))) {
-			// A move cut short after the board went in but before the mark: the old file is still
-			// exactly the backup, so nothing was saved there since. Finish the move.
-			const backup = backupWith(base, raw);
-			if (backup) {
+			// A move cut short after the board went in but before the mark: the old board, the
+			// newest backup and the new board are still the same bytes (nothing was saved to either
+			// since). Finish the move. Anything else is left for a person to look at.
+			const backup = newestBackup(base);
+			const same = (p) => bytesOf(p)?.equals(raw) === true;
+			if (backup && same(path.join(backup, 'board.json')) && same(path.join(target, 'board.json'))) {
 				moveEvents();
 				mark(path.relative(base, backup));
 				console.log(`board api: finished moving ${legacy} to ${target}/ (copy in ${backup})`);
 				return;
 			}
-			console.error(`board api: ${legacy} and ${target}/board.json both exist and the first differs from every backup; the second is used, the first left as it is`);
+			console.error(`board api: ${legacy} and ${target}/board.json both exist and differ; the second is used, the first left as it is`);
 			return;
 		}
+		// The backup is written in a temporary folder and put in place whole.
 		const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 		const backup = path.join(base, 'backup', `before-projects-${stamp}`);
-		fs.mkdirSync(backup, { recursive: true });
-		if (fs.existsSync(events)) fs.copyFileSync(events, path.join(backup, 'board-events.jsonl'), fs.constants.COPYFILE_EXCL);
-		// The board's copy goes last: a backup holding board.json is a finished one (see backupWith).
-		fs.copyFileSync(legacy, path.join(backup, 'board.json'), fs.constants.COPYFILE_EXCL);
+		const backupTmp = path.join(base, 'backup', `.tmp-${process.pid}-${stamp}`);
+		fs.mkdirSync(backupTmp, { recursive: true });
+		fs.writeFileSync(path.join(backupTmp, 'board.json'), raw);
+		if (fs.existsSync(events)) fs.copyFileSync(events, path.join(backupTmp, 'board-events.jsonl'));
+		fs.renameSync(backupTmp, backup);
+		// The board goes in whole (written, then put in place by rename), then the history; only
+		// then is the old place marked.
 		fs.mkdirSync(target, { recursive: true });
-		// The board goes in whole (copied, then put in place by rename), then the history; only then
-		// is the old place marked.
 		const tmp = path.join(target, `board.json.tmp-${process.pid}`);
-		fs.copyFileSync(legacy, tmp);
+		fs.writeFileSync(tmp, raw);
 		fs.renameSync(tmp, path.join(target, 'board.json'));
 		moveEvents();
 		mark(path.relative(base, backup));

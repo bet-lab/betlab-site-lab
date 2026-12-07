@@ -24,8 +24,22 @@ const logFile = opt('log', '');
 const instanceId = opt('id', '');
 const stateDir = opt('state', '');
 const boardApi = stateDir ? createBoardApi(stateDir) : null;
-/** Projects (<kind>/<project>) whose board page this server has seen in the build. */
+/**
+ * Projects (<kind>/<project>) with a board page in the build: read at start, and a project whose
+ * board page appears later is added when its state is first asked for. A project stays known until
+ * the server restarts, so a page opened while the build is being replaced is not told there is no
+ * server (it would then keep its changes in the browser).
+ */
 const knownBoards = new Set();
+for (const kind of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+	const kindDir = path.join(root, kind);
+	if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(kind) || !fs.statSync(kindDir).isDirectory()) continue;
+	for (const project of fs.readdirSync(kindDir)) {
+		if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(project) && fs.existsSync(path.join(kindDir, project, 'board', 'index.html'))) {
+			knownBoards.add(`${kind}/${project}`);
+		}
+	}
+}
 const types = {
 	'.html': 'text/html; charset=utf-8',
 	'.js': 'text/javascript; charset=utf-8',
@@ -100,8 +114,7 @@ const handler = (req, res) => {
 			// The project whose board this is: from the address, betlab's for the bare /api/board.
 			const key = api[1] ? `${api[1]}/${api[2]}` : 'sites/betlab';
 			// Only a project with a board page in the build has a board state (a mistyped address
-			// does not start a new one). Once seen, a project stays known, so a page opened while the
-			// build is being replaced is not told there is no server (it would keep changes locally).
+			// does not start a new one); see knownBoards.
 			if (!knownBoards.has(key) && fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html'))) knownBoards.add(key);
 			const known = knownBoards.has(key);
 			if (boardApi && api[3] === 'board' && known) {
