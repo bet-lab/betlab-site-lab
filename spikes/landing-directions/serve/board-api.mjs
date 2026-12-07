@@ -3,26 +3,31 @@
 //   revs/<n>.json       every saved revision; the board is the one with the highest n
 //   board-events.jsonl  one line per change
 //   board.json          a mark saying the board is in revs/ (in a folder from before revisions, the board)
-// A change reads the newest revision n, applies itself and makes revision n+1. A revision is written
-// whole under a temporary name and linked into place, and a link fails when the name is taken, so
-// each revision is made once, from the one before it. Two servers may share a state folder (one per
-// checkout): when the other made n+1 first, the change is applied again on top of that, so neither
-// writes over a change the other has saved, and there is no lock to lose. Revisions are never
-// deleted, and must not be: a freed name could be made again from an old revision, and a folder whose
-// board.json is the mark but whose revs/ holds none is refused rather than read as an empty board.
-// In a folder from before revisions, the first read makes board.json the first revision and then puts
-// the mark in its place (a board.json byte for byte equal to revs/<its rev> is that first revision
-// whose mark is not in yet: a server stopped between the two, or a folder it could not write). A new
-// board's first save marks board.json too. An older server cannot read the mark as a board, so it
-// refuses to save there instead of saving where this version does not read. An older server must not
-// be saving in a folder while it is marked: a save landing between the check and the mark is written
-// over. A board found in board.json beside revisions (an older server saved there after all) is not
-// built over: the API refuses until a person makes it the next revision or removes it. A folder that
-// cannot be written is still read (the board in board.json, or the revisions with board.json left
-// unmarked); a change there is refused until the first revision and the mark can go in. A new board's
-// mark is written before its first revision is placed and linked in after; a folder that stops taking
-// writes in between leaves that one saved revision unmarked (logged), and the next change waits for
-// the mark.
+// A change reads the newest revision n, applies itself and makes revision n+1. A revision is
+// written whole under a temporary name and linked into place, and a link fails when the name is
+// taken, so each revision is made once, from the one before it. Two servers may share a state
+// folder (one per checkout): when the other made n+1 first, the change is applied again on top of
+// that, so neither writes over a change the other has saved, and there is no lock to lose.
+// Revisions are never deleted, and must not be: a freed name could be made again from an old
+// revision, and a folder whose board.json is a mark but whose revs/ holds none is refused rather
+// than read as an empty board. No change is saved while board.json holds no mark (save for an older
+// server writing at the same moment, below), so an older server never finds a saved change it could
+// start over. In a folder from before revisions, the first read makes board.json the first revision
+// (the same board, not a change) and then puts the mark in its place (a board.json byte for byte
+// equal to revs/<its rev> is that first revision whose mark is not in yet: a server stopped between
+// the two, or a folder it could not write). A new board's first save puts in a mark of its own
+// (began: empty) before its first revision; with no revision and no line in the history it reads as
+// an empty board (that save stopped in between), and otherwise like the mark. A change built on an
+// empty board goes in only under that first mark. An older server cannot read either mark as a
+// board, so it refuses to save there instead of saving where this version does not read. An older
+// server must not be saving in a folder while this version marks it: a save it began before the
+// mark can land just before the mark and be written over, or just after it and write over the mark
+// (a new board's first mark goes in before its first revision, so such a save can then stand beside
+// or above that revision). Nothing here guards against that; keep older servers off a shared
+// folder. A board found in board.json beside revisions (an older server saved there after all) is
+// not built over: the API refuses until a person makes it the next revision or removes it. A folder
+// that cannot be written is still read (the board in board.json, or the revisions with board.json
+// left unmarked); a change there is refused until the first revision and the mark can go in.
 // The shape is BoardState in src/lib/board/types.ts; the op rules mirror src/lib/board/ops.ts.
 //
 // Before projects there was one board, betlab's, in <stateDir>/board.json. The first start of this
@@ -60,6 +65,13 @@ const LEGACY_KEY = 'sites/betlab';
 const text = (o) => JSON.stringify(o, null, '\t') + '\n';
 /** board.json once revisions began (see the top of this file). */
 const REVS_MARK = text({ moved: 'revs/', board: 'the highest revs/<n>.json' });
+/**
+ * board.json of a board begun empty, put in before its first revision. With no revision in revs/ and
+ * no line in the history, it is an empty board (a first save stopped between this mark and its
+ * revision); otherwise it is the mark above.
+ */
+const NEW_MARK = text({ moved: 'revs/', board: 'the highest revs/<n>.json', began: 'empty' });
+const NEW_MARK_BYTES = Buffer.from(NEW_MARK);
 
 /** Whether a process with this id is running on this machine (another user's counts as running). */
 function alive(pid) {
@@ -150,7 +162,25 @@ function newestIn(revs) {
 export function hasState(stateDir, key) {
 	if (!KEY.test(key)) return false;
 	const dir = path.join(path.resolve(stateDir), ...key.split('/'));
-	return newestIn(path.join(dir, 'revs')) !== undefined || fs.existsSync(path.join(dir, 'board.json'));
+	if (newestIn(path.join(dir, 'revs')) !== undefined) return true;
+	const absent = (e) => {
+		if (e.code === 'ENOENT') return false;
+		throw e;
+	};
+	let raw;
+	try {
+		raw = fs.readFileSync(path.join(dir, 'board.json'));
+	} catch (e) {
+		return absent(e);
+	}
+	if (!raw.equals(NEW_MARK_BYTES)) return true;
+	// A first mark with nothing in the history holds no saved change (with a history it stands over
+	// an emptied revs/, which the API refuses rather than hide).
+	try {
+		return fs.statSync(path.join(dir, 'board-events.jsonl')).size > 0;
+	} catch (e) {
+		return absent(e);
+	}
 }
 
 /** The newest finished backup of an earlier move (a backup is put in place whole, by rename). */
@@ -581,7 +611,8 @@ function makeStore(dir) {
 	 * The board now: the newest revision (in a folder from before revisions, board.json becomes the
 	 * first). Writing to the folder is a step on the way, not the point of a read: when it fails (a
 	 * folder that cannot be written), a read still answers. A change (`writing`) needs the first
-	 * revision in place, or the next one would stand without it.
+	 * revision in place, or the next one would stand without it. Returns the board and whether it
+	 * is a revision (not an empty board, nor one read from board.json alone).
 	 */
 	const load = (writing) => {
 		for (let i = 0; i < 3; i++) {
@@ -601,7 +632,8 @@ function makeStore(dir) {
 			const marked = isObj(old) && old.moved !== undefined;
 			const n = newestIn(revs);
 			if (n !== undefined) {
-				// No board.json beside revisions (its mark failed to go in after the first save): put it in.
+				// No board.json beside revisions (removed, or a mark that failed after the first save of
+				// an earlier version of this file): put it in.
 				// A board.json that appeared meanwhile is read and judged again; a mark that cannot be
 				// written does not stop the revisions from being read.
 				if (raw === undefined) {
@@ -630,9 +662,17 @@ function makeStore(dir) {
 				}
 				const s = parse(fs.readFileSync(revFile(n), 'utf8'), revFile(n));
 				if (s.rev !== n) throw new Error(`${revFile(n)} holds revision ${s.rev}`);
-				return s;
+				return { s, revision: true };
 			}
-			if (raw === undefined) return empty();
+			if (raw === undefined) return { s: empty(), revision: false };
+			if (raw.equals(NEW_MARK_BYTES)) {
+				// A first mark whose save stopped before its revision: nothing was saved. A change is
+				// put in the history only after its revision, so once the history holds one, revs/ held
+				// a revision: one placed since revs/ was looked at is read, and an emptied revs/ is
+				// refused like any other (a history copied in from elsewhere is refused too).
+				if (!historyHasLines()) return { s: empty(), revision: false };
+				if (newestIn(revs) !== undefined) continue;
+			}
 			if (marked) throw new Error(`${file} says the board is in ${revs}, which holds no revision`);
 			const s = parse(raw.toString('utf8'), file);
 			try {
@@ -641,12 +681,42 @@ function makeStore(dir) {
 			} catch (e) {
 				if (writing) throw e;
 				console.error(`board api: could not make ${file} the first revision: ${e?.message ?? e}`);
-				return s;
+				return { s, revision: false };
 			}
 		}
 		throw new Error(`board state: could not read ${revs}`);
 	};
-	const read = () => load(false);
+	const read = () => load(false).s;
+
+	/** Whether the history holds a change. */
+	const historyHasLines = () => {
+		try {
+			return fs.statSync(events).size > 0;
+		} catch (e) {
+			if (e.code === 'ENOENT') return false;
+			throw e;
+		}
+	};
+	/**
+	 * What board.json holds now: 'absent', a new board's 'first' mark, another 'mark', or 'other' (a
+	 * board, or what does not parse).
+	 */
+	const markIn = () => {
+		let raw;
+		try {
+			raw = fs.readFileSync(file);
+		} catch (e) {
+			if (e.code === 'ENOENT') return 'absent';
+			throw e;
+		}
+		if (raw.equals(NEW_MARK_BYTES)) return 'first';
+		try {
+			const o = JSON.parse(raw.toString('utf8'));
+			return isObj(o) && o.moved !== undefined ? 'mark' : 'other';
+		} catch {
+			return 'other';
+		}
+	};
 
 	let swept = false;
 	/** Make one change the revision after the newest (another server may share the folder). */
@@ -657,33 +727,26 @@ function makeStore(dir) {
 			swept = true;
 		}
 		for (let attempt = 0; attempt < 100; attempt++) {
-			const s = load(true);
+			const { s, revision } = load(true);
 			const now = new Date().toISOString();
 			const extra = apply(s, op, now);
 			if (!Number.isSafeInteger(s.rev)) throw new Error('board state: revision number out of range');
 			fs.mkdirSync(revs, { recursive: true });
-			// A new board's first revision: board.json is marked too, so an older server does not start
-			// a board there. The mark is written first, under a temporary name, so a folder that cannot
-			// take it refuses the change before any revision is placed; it is linked in after.
-			let mark;
-			try {
-				if (!fs.existsSync(file)) {
-					mark = tmpIn(dir);
-					fs.writeFileSync(mark, REVS_MARK, { flag: 'wx' });
-				}
-				// Taken: another server made this revision first. Apply the change again on top of it.
-				if (!place(text(s), revFile(s.rev))) continue;
-				// The change is saved once its revision is in place. What follows must not turn that
-				// into an error: the page would send the change again.
-				try {
-					if (mark) fs.linkSync(mark, file);
-				} catch (e) {
-					// Taken: another server's first save marked it.
-					if (e.code !== 'EEXIST') console.error('board api: change saved, but board.json was not marked:', e?.message ?? e);
-				}
-			} finally {
-				if (mark) quietRm(mark);
-			}
+			// board.json holds a mark before a change goes in, so no saved change is ever without one an
+			// older server refuses. A new board's first mark goes in here (a folder that cannot take it
+			// refuses the change; taken: another server put one in first, read again). Anything else
+			// that came in since the read (an older server's board) is read and judged again.
+			const inFile = markIn();
+			if (inFile === 'other') continue;
+			// Built on an empty board, the change goes in only under a first mark: a plain mark means
+			// another server has since made a board there its first revision, numbered as that board
+			// was, and this revision would stand below it unread.
+			if (!revision && inFile === 'mark') continue;
+			if (inFile === 'absent' && !place(NEW_MARK, file)) continue;
+			// Taken: another server made this revision first. Apply the change again on top of it.
+			if (!place(text(s), revFile(s.rev))) continue;
+			// The change is saved once its revision is in place. What follows must not turn that into
+			// an error: the page would send the change again.
 			try {
 				fs.appendFileSync(events, JSON.stringify({ t: now, from, ...op, ...extra, rev: s.rev }) + '\n');
 			} catch (e) {
