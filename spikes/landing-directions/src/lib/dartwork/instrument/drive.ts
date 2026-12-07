@@ -45,6 +45,9 @@ export function drive(opts: DriveOptions): Attachment<HTMLElement> {
 		// live: null until the first frame has decided it, so that decision is always applied.
 		const shown = sceneEls.map(() => ({ a: -1, y: 999, live: null as boolean | null }));
 		const nameOn = nameEls.map(() => null as boolean | null);
+		// Where each topic name sits at the index and how wide it is, and how far one stop moves it.
+		const nameBox = nameEls.map(() => ({ x: 0, w: 0 }));
+		let stop = 0;
 		let shownF = NaN;
 		let shownTrack = NaN;
 		let shownOn = -2;
@@ -77,6 +80,12 @@ export function drive(opts: DriveOptions): Attachment<HTMLElement> {
 			});
 			meter = null;
 			if (pinned && meterEl && meterEl.offsetWidth > 0) meter = boxIn(meterEl, stage);
+			stop = parseFloat(getComputedStyle(root).getPropertyValue('--stop')) || 0;
+			nameEls.forEach((el, i) => {
+				if (!el) return;
+				nameBox[i].x = el.offsetLeft;
+				nameBox[i].w = el.offsetWidth;
+			});
 		};
 
 		const size = (c: HTMLCanvasElement, w: number, h: number) => {
@@ -218,12 +227,17 @@ export function drive(opts: DriveOptions): Attachment<HTMLElement> {
 				nameEls.forEach((el, i) => el?.toggleAttribute('data-at', i - firstTopic === on));
 				shownOn = on;
 			}
-			// A name can be reached only while it can be seen (the same fade as the stylesheet's).
+			// A name can be reached only while it can be seen: opaque enough (the same fade as the
+			// stylesheet's) and most of it inside the screen, not slid past either edge.
 			for (let i = 0; i < nameEls.length; i++) {
 				const el = nameEls[i];
 				if (!el) continue;
 				const d = i - firstTopic - f;
-				const seen = track * Math.min(1, Math.max(0, 1.9 - d)) * Math.min(1, Math.max(0, 1 + d * 5)) > 0.5;
+				const opaque = track * Math.min(1, Math.max(0, 1.9 - d)) * Math.min(1, Math.max(0, 1 + d * 5));
+				const box = nameBox[i];
+				const left = box.x + d * stop;
+				const inside = box.w > 0 ? (Math.min(W, left + box.w) - Math.max(0, left)) / box.w : 0;
+				const seen = opaque > 0.5 && inside > 0.8;
 				if (nameOn[i] !== seen) {
 					nameOn[i] = seen;
 					el.inert = !seen;
