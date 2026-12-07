@@ -129,9 +129,15 @@
 		}
 	}
 	const marked = (slug: string) => byKey && active === slug;
+	/** Tab into another card: the keys act on that card now (and its mark moves with them). */
+	function onfocusin(e: FocusEvent) {
+		if (!byKey) return;
+		const slug = (e.target as HTMLElement).closest?.('[data-study-card]')?.getAttribute('data-study-card');
+		if (slug && slug !== active && shownStudies.some((s) => s.slug === slug)) active = slug;
+	}
 </script>
 
-<svelte:window {onkeydown} onpointerdown={() => (byKey = false)} />
+<svelte:window {onkeydown} {onfocusin} onpointerdown={() => (byKey = false)} />
 
 {#snippet actions(slug: string, n: number, inBasket: boolean)}
 	<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onflow(slug)} disabled={!n} data-flow-study={slug}><Waves />흐름 보기</Button>

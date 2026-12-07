@@ -1,8 +1,7 @@
 <script lang="ts">
-	// The board's spec page, inside the board as its 스펙 and
-	// 용어 사전 tabs (embedded: the board's tab row replaces this page's header and chooses `tab`; the
-	// board starts it at `place` and is the only writer of the URL, from what `onplace` reports —
-	// SvelteKit's replaceState lands a tick late, so two writers would overwrite each other).
+	// The board's 스펙 and 용어 사전 tabs. The board's tab row chooses `tab`; the board starts this view at
+	// `place`, moves it there again on back and forward, and is the only writer of the URL, from what
+	// `onplace` reports (SvelteKit's replaceState lands a tick late, so two writers would overwrite each other).
 	// Draft v2 (throwaway spike) of the board's spec page. Changes from v1 (/specs-draft/): sections
 	// read as sections (larger headings, rules, more space, a section bar); every motion step and
 	// every effect plays a clip recorded from the study at that moment — effects with a dashed
@@ -11,7 +10,6 @@
 	// they survive a study being changed or removed; "지금 시안에서 보기" is offered only while the
 	// study page exists.
 	import { onMount, tick, untrack } from 'svelte';
-	import { replaceState } from '$app/navigation';
 	import '#lib/specs-draft/fonts.js';
 	import Copy from '@lucide/svelte/icons/copy';
 	import MonitorPlay from '@lucide/svelte/icons/monitor-play';
@@ -20,7 +18,6 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import { Toaster } from '#lib/components/ui/sonner/index.js';
 	import { toast } from 'svelte-sonner';
 	import { cn } from '#lib/utils.js';
 	import { elementById, studies, studyBySlug } from '#lib/board/studies.js';
@@ -38,19 +35,17 @@
 
 	type Place = { s: string; term: string };
 	let {
-		embedded = false,
 		tab = $bindable('studies'),
 		place,
 		onplace,
 		back
 	}: {
-		embedded?: boolean;
 		tab?: 'studies' | 'terms';
-		/** Embedded: where to open (the study, and the term to show on the 용어 사전 tab). */
+		/** Where to open (the study, and the term to show on the 용어 사전 tab). */
 		place?: Place;
-		/** Embedded: called with the study and the shown term whenever either changes. */
+		/** Called with the study and the shown term whenever either changes. */
 		onplace?: (p: Place) => void;
-		/** Embedded: a way back to the card that opened this spec (shown at the section bar's end). */
+		/** A way back to the card that opened this spec (shown at the section bar's end). */
 		back?: { label: string; go: () => void };
 	} = $props();
 	/** A term card shows this many of its other uses; the rest wait behind "+N" (a common term has 100). */
@@ -168,21 +163,10 @@
 		allTerms.filter((t) => (g === 'all' || t.group === g) && (!usedOnly || uses.has(t.id))).length;
 
 	// ── navigation ──
-	function syncUrl() {
-		if (embedded) return; // the board writes the URL from onplace
-		const u = new URL(location.href);
-		u.search = '';
-		if (tab === 'terms') {
-			u.searchParams.set('tab', 'terms');
-			if (lit && termById.has(lit)) u.searchParams.set('term', lit);
-		} else u.searchParams.set('s', cur);
-		replaceState(u, {});
-	}
 	async function flash(id: string) {
 		lit = id;
 		await tick();
 		document.getElementById(id)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-		syncUrl();
 	}
 	/** Shows a term's card; lifts the search and filters only when they hide it. */
 	function openTerm(id: string) {
@@ -202,7 +186,6 @@
 	function pickStudy(slug: string) {
 		cur = slug;
 		lit = '';
-		syncUrl();
 		mainEl?.scrollTo({ top: 0 });
 	}
 	function goSection(id: string) {
@@ -223,22 +206,35 @@
 
 	onMount(() => {
 		mounted = true;
-		const sp = new URLSearchParams(location.search);
-		if (!embedded && sp.get('tab') === 'terms') tab = 'terms';
-		const s = embedded ? place?.s : sp.get('s');
+		const s = place?.s;
 		if (s && specs.some((x) => x.study === s)) cur = s;
 		if (tab === 'terms') {
-			const t = embedded ? place?.term : sp.get('term');
+			const t = place?.term;
 			if (t && termById.has(t)) void flash(t);
 		} else {
 			// The list is long, so the chosen study can sit far down: bring it into view.
 			void tick().then(() => document.querySelector('nav [data-cur]')?.scrollIntoView({ block: 'center' }));
 		}
 	});
-	// In the board: report the place (a lit study spot is not a term, so it reports none).
+	// Report the place (a lit study spot is not a term, so it reports none).
 	$effect(() => {
 		const p = { s: cur, term: lit && termById.has(lit) ? lit : '' };
-		if (embedded && mounted) untrack(() => onplace?.(p));
+		if (mounted) untrack(() => onplace?.(p));
+	});
+	// Back and forward move the board's place while this view stays open: follow it. A place this view
+	// reported itself comes back equal and changes nothing.
+	$effect(() => {
+		const s = place?.s ?? '';
+		const term = place?.term ?? '';
+		if (!mounted) return;
+		untrack(() => {
+			if (s && s !== cur && specs.some((x) => x.study === s)) {
+				cur = s;
+				lit = '';
+				mainEl?.scrollTo({ top: 0 });
+			}
+			if (tab === 'terms' && term && term !== lit && termById.has(term)) void flash(term);
+		});
 	});
 
 	// ── type specimens ──
@@ -359,22 +355,10 @@
 	</ul>
 {/snippet}
 
-{#if !embedded}<Toaster position="bottom-center" />{/if}
 <LiveDialog bind:target={live} />
 
-<div class={cn('flex flex-col', embedded ? 'min-h-0 flex-1' : 'h-dvh')} data-specs-view>
-	<Tabs.Root bind:value={tab} onValueChange={() => syncUrl()} class="flex min-h-0 flex-1 flex-col gap-0">
-		{#if !embedded}
-		<header class="flex h-13 shrink-0 items-center gap-3 border-b bg-background px-4">
-			<a href="../board-v6/" class="text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" data-sveltekit-reload data-board-link>보드</a>
-			<span class="text-muted-foreground/50">/</span>
-			<h1 class="text-[16px] font-semibold whitespace-nowrap">시안 스펙</h1>
-			<Tabs.List class="ml-2 h-8">
-				<Tabs.Trigger value="studies" class="h-7 px-3 text-[13px]">시안별 스펙</Tabs.Trigger>
-				<Tabs.Trigger value="terms" class="h-7 px-3 text-[13px]">용어 사전</Tabs.Trigger>
-			</Tabs.List>
-		</header>
-		{/if}
+<div class="flex min-h-0 flex-1 flex-col" data-specs-view>
+	<Tabs.Root bind:value={tab} class="flex min-h-0 flex-1 flex-col gap-0">
 
 		<!-- ── 시안별 스펙 ── -->
 		<Tabs.Content value="studies" class="m-0 flex min-h-0 flex-1 max-[900px]:flex-col">

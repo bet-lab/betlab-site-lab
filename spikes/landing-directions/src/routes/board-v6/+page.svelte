@@ -195,6 +195,7 @@
 		void board.start();
 		return () => {
 			removeEventListener('popstate', onpop);
+			scrollJob += 1;
 			board.stop();
 		};
 	});
@@ -261,10 +262,14 @@
 	// (not after 하나씩, which brings its element into view itself).
 	const scrollAt: Partial<Record<V5View, number>> = {};
 	let drawn: V5View | '' = '';
+	/** Counts tab changes: a scroll still waiting for its page gives up once another tab opens. */
+	let scrollJob = 0;
 	/** Scroll to y once the page is tall enough for it (비교 draws a frame or two later), for at most ~0.5 s. */
 	function scrollBackTo(y: number) {
+		const job = scrollJob;
 		let frames = 0;
 		const go = () => {
+			if (job !== scrollJob) return;
 			if (document.documentElement.scrollHeight - innerHeight >= y || ++frames > 30) window.scrollTo({ top: y });
 			else requestAnimationFrame(go);
 		};
@@ -273,6 +278,7 @@
 	$effect.pre(() => {
 		const v = view;
 		untrack(() => {
+			scrollJob += 1;
 			const from = drawn;
 			if (from === 'studies' || from === 'library' || from === 'compare') scrollAt[from] = window.scrollY;
 			drawn = v;
@@ -999,7 +1005,6 @@
 			{#if view === 'specs' || view === 'terms'}
 				{#await import('#lib/specs-draft/SpecsView.svelte') then m}
 					<m.default
-						embedded
 						bind:tab={() => (view === 'terms' ? 'terms' : 'studies'), (t) => (view = t === 'terms' ? 'terms' : 'specs')}
 						place={specPlace}
 						onplace={(p) => (specPlace = p)}

@@ -69,6 +69,8 @@
 	};
 </script>
 
+<!-- The role is a button or an option, both interactive; the check cannot read a role chosen at runtime. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
 	class={cn(
 		'group/tile relative block aspect-[16/10] overflow-hidden rounded-md bg-muted outline-none select-none',
@@ -77,10 +79,10 @@
 		selected && 'ring-2 ring-brand ring-offset-2 ring-offset-background'
 	)}
 	style="scroll-margin: calc(var(--top-h, 112px) + 44px) 0 var(--sheet-h, 8px)"
-	role="option"
-	tabindex={active ? 0 : -1}
-	aria-selected={selected}
-	aria-label={label}
+	role={opens ? 'button' : 'option'}
+	tabindex={opens || active ? 0 : -1}
+	aria-selected={opens ? undefined : selected}
+	aria-label={opens ? `크게 보기: ${label}` : label}
 	title={inherited && bucket ? `시안 ${studyLabel}를 따름` : undefined}
 	data-tile={el.id}
 	data-id={el.id}
@@ -88,7 +90,12 @@
 	data-inherited={inherited || undefined}
 	onclick={(e) => onpick(el.id, e)}
 	ondblclick={() => onopen?.(el.id)}
-	onkeydown={() => {}}
+	onkeydown={(e) => {
+		// A tile that opens is a button: Enter and Space open it (the 요소 tab's keys live on its grid).
+		if (!opens || (e.key !== 'Enter' && e.key !== ' ')) return;
+		e.preventDefault();
+		(e.currentTarget as HTMLElement).click();
+	}}
 >
 	{#if mounted && !failed}
 		<img

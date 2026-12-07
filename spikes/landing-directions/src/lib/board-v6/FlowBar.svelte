@@ -249,7 +249,7 @@
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
 						<Button {...props} variant="outline" size="sm" class={actBtn} onclick={onpin} aria-label="이 지점 짚기" data-pin
-							><Pin /><span class="@max-[360px]:sr-only">이 지점 짚기</span></Button
+							><Pin /><span class="@max-[520px]:sr-only">이 지점 짚기</span></Button
 						>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -267,7 +267,7 @@
 							aria-pressed={inBasket}
 							aria-label={inBasket ? '요청에 담김' : '요청에 담기'}
 							aria-keyshortcuts="R"
-							data-basket><Send /><span class="@max-[360px]:sr-only">{inBasket ? '요청에 담김' : '요청에 담기'}</span><Kbd class="ml-0.5 @max-[360px]:hidden">R</Kbd></Button
+							data-basket><Send /><span class="@max-[520px]:sr-only">{inBasket ? '요청에 담김' : '요청에 담기'}</span><Kbd class="ml-0.5 @max-[520px]:hidden">R</Kbd></Button
 						>
 					{/snippet}
 				</Tooltip.Trigger>

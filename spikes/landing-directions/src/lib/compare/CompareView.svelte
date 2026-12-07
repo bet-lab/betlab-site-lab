@@ -16,15 +16,21 @@
 	};
 	let { onflow, canFlow, onspec }: Props = $props();
 
-	// One clip plays at a time: the one last pointed at while it stays half on screen, else the most visible.
+	// One clip plays at a time: the one started from its own controls while any of it is on screen, else
+	// the one last pointed at while it stays half on screen, else the most visible. With reduced motion
+	// nothing starts by itself, but starting a clip still stops the others.
 	const seen = new Map<HTMLVideoElement, number>();
+	let chosen: HTMLVideoElement | null = null;
 	let focus: HTMLVideoElement | null = null;
+	/** Paused from its own controls: it stays paused until started again. */
 	let held: HTMLVideoElement | null = null;
 	let watch: IntersectionObserver | undefined;
 	// The board's own play and pause calls, so their events are not read as the viewer's.
 	const selfPlay = new WeakSet<HTMLVideoElement>();
 	const selfPause = new WeakSet<HTMLVideoElement>();
+	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 	function current() {
+		if (chosen && (seen.get(chosen) ?? 0) > 0) return chosen;
 		if (focus && (seen.get(focus) ?? 0) >= 0.5) return focus;
 		let best: HTMLVideoElement | null = null;
 		let top = 0.4;
@@ -36,7 +42,7 @@
 		const now = current();
 		for (const v of seen.keys()) {
 			if (v === now) {
-				if (v.paused && v !== held) {
+				if (v.paused && v !== held && !still()) {
 					selfPlay.add(v);
 					v.play().catch(() => {});
 				}
@@ -47,27 +53,29 @@
 		}
 	}
 	function playOne(video: HTMLVideoElement) {
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		seen.set(video, 0);
 		// One observer for every clip, so the first look at the page settles on one clip in one go.
 		watch ??= new IntersectionObserver(
 			(entries) => {
 				for (const e of entries) seen.set(e.target as HTMLVideoElement, e.isIntersecting ? e.intersectionRatio : 0);
+				// A clip started by hand lets go once it has left the screen.
+				if (chosen && !seen.get(chosen)) chosen = null;
 				settle();
 			},
 			{ threshold: [0, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1] }
 		);
 		watch.observe(video);
 		const point = () => {
-			if (focus === video) return;
+			if (focus === video || still()) return;
+			chosen = null;
 			focus = video;
 			settle();
 		};
 		const onplay = () => {
-			if (selfPlay.delete(video) || current() === video) return;
-			// Started from its own controls: this one becomes the clip that plays.
-			held = null;
-			focus = video;
+			if (selfPlay.delete(video)) return;
+			// Started from its own controls: this one becomes the clip that plays, and is no longer held.
+			if (held === video) held = null;
+			chosen = focus = video;
 			settle();
 		};
 		const onpause = () => {
@@ -80,6 +88,9 @@
 		return () => {
 			watch?.unobserve(video);
 			seen.delete(video);
+			if (chosen === video) chosen = null;
+			if (focus === video) focus = null;
+			if (held === video) held = null;
 			video.removeEventListener('pointerenter', point);
 			video.removeEventListener('play', onplay);
 			video.removeEventListener('pause', onpause);
