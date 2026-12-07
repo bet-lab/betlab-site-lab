@@ -174,6 +174,12 @@ export function drive(): Attachment<HTMLElement> {
 			into = Math.min(1, Math.max(0, -r.top / Math.max(r.height, 1)));
 		};
 
+		/** The scene that holds the keyboard focus, if one does: that is where the reader is. */
+		const focusScene = (): number => {
+			const el = document.activeElement;
+			return el && el !== document.body ? sceneEls.findIndex((scene) => scene.contains(el)) : -1;
+		};
+
 		const layout = () => {
 			const was = pinned;
 			const wasW = W;
@@ -195,13 +201,18 @@ export function drive(): Attachment<HTMLElement> {
 			// A page that changed shape is a different length: go back to the place that was being read.
 			// (Nothing changed, as when a phone's toolbar slides away mid-scroll: leave the scroll alone.)
 			if (laid && current >= 0 && (was !== pinned || W !== wasW || H !== wasH)) {
+				// Between the two layouts the focus decides: the pinned screen shuts every scene but the
+				// one on show, so the scene that holds the focus has to be that one, and on the flat page
+				// the focused link has to be on screen.
+				const focus = was !== pinned ? focusScene() : -1;
 				let to: number;
-				if (pinned) to = was ? screens * H : sheet.scenes[current].anchor * H;
+				if (pinned) to = was ? screens * H : sheet.scenes[focus >= 0 ? focus : current].anchor * H;
 				else {
 					const r = sceneEls[current].getBoundingClientRect();
 					to = r.top + scrollY + (was ? 0 : into * r.height);
 				}
 				if (Math.abs(to - scrollY) > 1) scrollTo({ top: Math.round(to), behavior: 'instant' });
+				if (!pinned && focus >= 0) document.activeElement?.scrollIntoView({ block: 'center', behavior: 'instant' });
 			} else if (laid && Math.abs(scrollY - from) > 1) {
 				// Trying the pinned layout on a long flat page shortens it for a moment and pulls the scroll up.
 				scrollTo({ top: from, behavior: 'instant' });
@@ -276,6 +287,9 @@ export function drive(): Attachment<HTMLElement> {
 
 		const frame = (ts: number) => {
 			raf = requestAnimationFrame(frame);
+			// While the window is changing the scroll no longer says which scene is being read. Deciding
+			// from it would shut the scene on show, and with it drop the keyboard focus inside.
+			if (held) return;
 			const dt = last ? Math.min((ts - last) / 1000, 0.1) : 0;
 			last = ts;
 			time += dt;
