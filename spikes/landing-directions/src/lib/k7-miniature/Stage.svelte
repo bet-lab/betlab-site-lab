@@ -75,10 +75,15 @@
 			ks = keys(p, hero, vw, vh);
 		};
 
+		/** the latest request for a plate: one that comes back after the screen has turned again, or
+		 *  after a newer request for the same plate, is dropped whether it loaded or failed */
+		let asked = 0;
 		const fetchPlate = (p: Plate) => {
+			const mine = ++asked;
+			const stale = () => dead || mine !== asked || p !== wanted;
 			Promise.all([load(p.lit), load(p.unlit)]).then(
 				([lit, unlit]) => {
-					if (dead || p !== wanted) return;
+					if (stale()) return;
 					const first = plate === null;
 					renderer.setPlate(p, lit, unlit);
 					matchPaper(lit);
@@ -90,7 +95,9 @@
 					wake();
 				},
 				() => {
-					if (!dead && plate === null) onfail?.();
+					// only the plate wanted now can tell that the scene cannot be drawn
+					if (stale()) return;
+					if (plate === null) onfail?.();
 				}
 			);
 		};
