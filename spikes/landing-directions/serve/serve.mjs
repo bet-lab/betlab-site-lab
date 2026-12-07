@@ -120,7 +120,9 @@ const handler = (req, res) => {
 			const key = api[1] ? `${api[1]}/${api[2]}` : 'sites/betlab';
 			// Only a project with a board page in the build has a board state (a mistyped address
 			// does not start a new one); see knownBoards.
-			if (!knownBoards.has(key) && fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html'))) knownBoards.add(key);
+			// A project with saved state is known too, so a server started while the build is empty
+			// still answers for it.
+			if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (stateDir && fs.existsSync(path.join(stateDir, ...key.split('/'), 'board.json'))))) knownBoards.add(key);
 			const known = knownBoards.has(key);
 			if (boardApi && api[3] === 'board' && known) {
 				// A rejected promise nobody handles ends the process: answer 500 instead.

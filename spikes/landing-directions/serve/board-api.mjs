@@ -90,11 +90,10 @@ const discard = (p, tag) => {
  * it is older than HUNG_MS (a change takes milliseconds; this also covers a process id used again),
  * or, naming no owner (a folder left by an earlier version), when older than STALE_MS.
  *
- * Taking over renames the lock away and reads it: if it is not the one judged dead (a lock made in
- * between), it is linked back when the name is still free. A lock that could not be put back is
- * still safe: every write checks held() and the board's revision just before it lands (see
- * makeStore), so a writer that lost its lock, or whose board changed under it, refuses instead of
- * writing over another change.
+ * Taking over renames the lock away. If two processes take over at once, one may take away a lock the
+ * other has just made; that is safe: every write checks held() and the board's revision just before
+ * it lands (see makeStore), so a writer that lost its lock, or whose board changed under it, refuses
+ * that change (the page sends it again) instead of writing over another one.
  */
 const HUNG_MS = 60000;
 const STALE_MS = 15000;
@@ -116,14 +115,8 @@ function locked(dir, fn) {
 			if (e.code === 'ENOENT') return;
 			throw e;
 		}
-		if (readOwner(grave)?.token !== judged?.token) {
-			// A lock made after the dead one was judged: put it back if no one has taken the name.
-			try {
-				if (!fs.lstatSync(grave).isDirectory()) fs.linkSync(grave, lock);
-			} catch {
-				/* its owner finds it gone before writing (held()) */
-			}
-		}
+		// A lock made after the dead one was judged is not put back (its owner may have released it
+		// meanwhile): its owner finds it gone before writing (held()) and refuses that one change.
 		fs.rmSync(grave, { recursive: true, force: true });
 	};
 	const tmp = `${lock}.new-${token}`;
@@ -196,7 +189,7 @@ function migrateLegacy(base) {
 		fs.renameSync(events, targetEvents);
 	};
 	fs.mkdirSync(base, { recursive: true });
-	const step = (again) => {
+	const step = (again, held) => {
 		let raw;
 		try {
 			raw = fs.readFileSync(legacy);
@@ -218,7 +211,7 @@ function migrateLegacy(base) {
 			} finally {
 				fs.rmSync(tmp, { force: true });
 			}
-			if (appeared && !again) step(true);
+			if (appeared && !again) step(true, held);
 			return;
 		}
 		let parsed;
@@ -262,12 +255,22 @@ function migrateLegacy(base) {
 		fs.mkdirSync(target, { recursive: true });
 		const tmp = path.join(target, `board.json.tmp-${process.pid}`);
 		fs.writeFileSync(tmp, raw);
-		fs.renameSync(tmp, path.join(target, 'board.json'));
+		// Only into a free name: a board another server put there meanwhile is judged, not replaced.
+		try {
+			fs.linkSync(tmp, path.join(target, 'board.json'));
+		} catch (e) {
+			if (e.code !== 'EEXIST') throw e;
+			if (!again) step(true, held);
+			return;
+		} finally {
+			fs.rmSync(tmp, { force: true });
+		}
+		if (!held()) throw new Error('board state move: lock lost before marking the old place');
 		moveEvents();
 		mark(path.relative(base, backup));
 		console.log(`board api: moved ${legacy} to ${target}/ (copy in ${backup})`);
 	};
-	locked(base, () => step(false));
+	locked(base, (held) => step(false, held));
 }
 
 class BadRequest extends Error {

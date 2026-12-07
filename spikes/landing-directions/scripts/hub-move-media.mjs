@@ -75,6 +75,17 @@ function same(a, b) {
 	return x.size === y.size && readFileSync(a).equals(readFileSync(b));
 }
 
+/** Whether two paths name one folder (same device and inode). */
+function sameDir(x, y) {
+	try {
+		const a = statSync(x);
+		const b = statSync(y);
+		return a.dev === b.dev && a.ino === b.ino;
+	} catch {
+		return false;
+	}
+}
+
 let conflicts = 0;
 
 /**
@@ -92,13 +103,21 @@ function moveAll(src, dst, outside) {
 	const rs = realOf(src);
 	const rd = realOf(dst);
 	const placed = (d) => (outside ? !within(d, repo) : within(d, realStatic));
-	if (within(rd, rs) || within(rs, rd) || !placed(rd)) {
+	if (within(rd, rs) || within(rs, rd) || !placed(rd) || sameDir(src, dst)) {
 		conflicts++;
 		console.log(`skip  ${relative(root, src)}  (${dst} resolves to ${rd})`);
 		return undefined;
 	}
 	/** The new name is taken: the old file goes if it is the same file, else both stay. */
 	const taken = (a, b) => {
+		if (sameDir(dirname(a), dirname(b))) {
+			// Two names for one folder (a link, or a different case on a disk that ignores case):
+			// deleting the old name would delete the only file.
+			kept++;
+			conflicts++;
+			console.log(`skip  ${relative(root, a)}  (${dirname(b)} is the same folder)`);
+			return;
+		}
 		if (same(a, b)) {
 			if (!dry) unlinkSync(a);
 			n++;
