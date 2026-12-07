@@ -81,6 +81,8 @@
 		const point = () => {
 			if (focus === video || still()) return;
 			focus = video;
+			// A paused clip that has already slipped below its quarter lets go now, not at the next report.
+			if (chosen && !keeps(chosen)) chosen = null;
 			if (!chosen) settle();
 		};
 		const onplay = () => {
