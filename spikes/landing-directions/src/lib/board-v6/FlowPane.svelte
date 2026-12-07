@@ -224,6 +224,8 @@
 		else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && !live) onlive(true);
 	}
 	const isLive = $derived(live && shown && loaded === src);
+	/** What the stage shows now, said in the flow bar so nothing sits over the study's own corner. */
+	const status = $derived(!live ? '정지 화면' : isLive ? (playing ? '재생 중' : '실시간') : '불러오는 중');
 	$effect(() => {
 		// A new study starts hidden (and not followed) until its first placement.
 		void src;
@@ -256,9 +258,6 @@
 				}}
 			></iframe>
 		{/if}
-		<span class="pointer-events-none absolute top-2 left-2 rounded bg-black/55 px-2 py-0.5 text-xs text-white" aria-live="polite">
-			{#if !live}정지 화면{:else if isLive}{playing ? '재생 중' : '시안 실시간'}{:else}시안 불러오는 중…{/if}
-		</span>
 	</div>
 	<FlowBar
 		{flow}
@@ -267,6 +266,7 @@
 		{playing}
 		{speed}
 		{inBasket}
+		{status}
 		onseek={seek}
 		onband={band}
 		onplay={togglePlay}

@@ -36,8 +36,10 @@
 		onspeed: () => void;
 		onpin: () => void;
 		onbasket: () => void;
+		/** What the stage shows (live, a still…), beside the position instead of over the study. */
+		status: string;
 	};
-	let { flow, pos, currentId, playing, speed, inBasket, onseek, onband, onplay, onrestart, onspeed, onpin, onbasket }: Props =
+	let { flow, pos, currentId, playing, speed, inBasket, status, onseek, onband, onplay, onrestart, onspeed, onpin, onbasket }: Props =
 		$props();
 
 	const fmt = (x: number) => x.toFixed(2);
@@ -237,7 +239,10 @@
 			</div>
 		</div>
 
-		<span class="w-11 text-right text-xs text-muted-foreground tabular-nums [grid-area:pos] @max-[760px]:justify-self-start" aria-hidden="true">{fmt(pos)}</span>
+		<span class="flex items-baseline gap-1.5 text-xs whitespace-nowrap text-muted-foreground [grid-area:pos] @max-[760px]:justify-self-start" data-bar-status>
+			<!-- A fixed width, so the row of cells does not shift when the status changes. -->
+			<span class="w-[4.5rem] text-right" aria-live="polite">{status}</span><span class="min-w-8 text-right tabular-nums" aria-hidden="true">{fmt(pos)}</span>
+		</span>
 
 		<div class="flex items-center gap-1 justify-self-end [grid-area:act]">
 			<Tooltip.Root>
