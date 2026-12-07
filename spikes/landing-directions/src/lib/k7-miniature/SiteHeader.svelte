@@ -8,31 +8,43 @@
 	import { lab, nav } from '#lib/content.js';
 
 	let open = $state(false);
+	let toggle: HTMLButtonElement | undefined = $state();
 
-	/** While the panel is open the page behind it holds still; Escape, or widening the window
-	 *  past the point where the sections fit in the header, puts it away. */
-	const panel: Attachment<HTMLElement> = () => {
+	/** While the panel is open the page behind it holds still and is out of reach of the
+	 *  keyboard; Escape, or widening the window past the point where the sections fit in the
+	 *  header, puts it away. */
+	const panel: Attachment<HTMLElement> = (node) => {
 		const root = document.documentElement;
 		const was = root.style.overflow;
 		root.style.overflow = 'hidden';
-		const mq = matchMedia('(min-width: 861px)');
+		// everything beside the header and the panel: the skip link, the page, the footer
+		const behind = [...(node.parentElement?.children ?? [])].filter(
+			(el): el is HTMLElement =>
+				el instanceof HTMLElement && el !== node && el.tagName !== 'HEADER' && !el.inert
+		);
+		for (const el of behind) el.inert = true;
+		// the same width the stylesheet folds the header at
+		const mq = matchMedia('(max-width: 860px)');
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') open = false;
+			if (e.key !== 'Escape') return;
+			open = false;
+			toggle?.focus();
 		};
 		const onWide = () => {
-			if (mq.matches) open = false;
+			if (!mq.matches) open = false;
 		};
 		addEventListener('keydown', onKey);
 		mq.addEventListener('change', onWide);
 		return () => {
 			root.style.overflow = was;
+			for (const el of behind) el.inert = false;
 			removeEventListener('keydown', onKey);
 			mq.removeEventListener('change', onWide);
 		};
 	};
 </script>
 
-<header class:open>
+<header>
 	<a class="home" href="#top" aria-label="{lab.name}, home" onclick={() => (open = false)}>
 		<Wordmark size={['m', 's']} />
 	</a>
@@ -48,6 +60,7 @@
 	<button
 		class="toggle"
 		type="button"
+		bind:this={toggle}
 		aria-expanded={open}
 		aria-controls={open ? 'mn-panel' : undefined}
 		onclick={() => (open = !open)}

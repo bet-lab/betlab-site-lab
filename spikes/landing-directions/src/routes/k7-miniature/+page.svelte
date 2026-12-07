@@ -34,7 +34,8 @@
 			const head = parseFloat(getComputedStyle(root).getPropertyValue('--mn-head')) || 72;
 			for (const el of root.querySelectorAll<HTMLElement>('[data-under]')) {
 				const r = el.getBoundingClientRect();
-				if (r.top < head + 8 && r.bottom > 0) el.style.setProperty('--cut', `${head - r.top}px`);
+				// from the point where the fade's opaque end reaches the block's top edge (see the mask)
+				if (r.top < head + 46 && r.bottom > 0) el.style.setProperty('--cut', `${head - r.top}px`);
 				else el.style.removeProperty('--cut');
 			}
 		};
@@ -46,7 +47,15 @@
 		fade();
 
 		const end = root.querySelector('#end')!;
-		const io = new IntersectionObserver(([e]) => (arrived = e.isIntersecting), { threshold: 0.45 });
+		// the light at the end comes on once, when nearly half of the section is in view
+		const io = new IntersectionObserver(
+			([e]) => {
+				if (e.intersectionRatio < 0.45) return;
+				arrived = true;
+				io.disconnect();
+			},
+			{ threshold: 0.45 }
+		);
 		io.observe(end);
 
 		return () => {
@@ -81,8 +90,8 @@
 				<h2>{lab.fullName}</h2>
 				<p class="lead">{lab.school}, {lab.university}</p>
 				<nav class="doors" aria-label="Continue">
-					{#each doors as door (door)}
-						<a href="#top">{door}</a>
+					{#each doors as door (door.id)}
+						<a href="#top">{door.en}</a>
 					{/each}
 				</nav>
 			</div>
@@ -121,10 +130,8 @@
 		--mn-ink: #15171c;
 		--mn-ink-2: #3b3e48;
 		--mn-ink-3: #4b4e59;
-		--mn-line: rgb(21 23 28 / 0.16);
 		/* the copper of the model's pipes */
 		--mn-copper: #b0561f;
-		--mn-copper-deep: #8a4014;
 		--mn-gut: clamp(20px, 4.6vw, 72px);
 		--mn-head: 72px;
 		--mn-foot: 104px;

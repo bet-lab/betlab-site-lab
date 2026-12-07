@@ -1,13 +1,14 @@
 /** The words of the page, in one place so the moving scene and the still composition say exactly
- *  the same thing. The lab's name and place come from `#lib/content.js`; the sentences are
- *  proposed copy (see notes/k7-miniature.md). */
-import { lab } from '#lib/content.js';
+ *  the same thing. The lab's name, place and menu come from `#lib/content.js`; the sentences are
+ *  proposed copy (see notes/k7-miniature.md). They say what the lab studies, in the order the
+ *  model shows it, and claim no result. */
+import { lab, nav } from '#lib/content.js';
 
 export const site = {
 	title: `${lab.name} — ${lab.fullName}`,
-	description: `${lab.name}, the ${lab.fullName} at ${lab.university}. We measure how buildings and the ground under them exchange heat, forecast it, and run their energy systems on less.`,
+	description: `${lab.name}, the ${lab.fullName} at ${lab.university}: research on measuring, forecasting and controlling the energy of buildings, down to the ground they stand on.`,
 	tagline: 'Building energy, from the ground up.',
-	intro: `${lab.name} is the ${lab.fullName} at ${lab.university}. We measure, forecast and control the energy a building draws, down to the ground it stands on.`,
+	intro: `${lab.name} is the ${lab.fullName} at ${lab.university}. We study how to measure, forecast and control the energy a building draws, down to the ground it stands on.`,
 	modelAlt:
 		'An architectural model cut through the ground: a test borehole in a survey field, a glass research pavilion, and an office building standing on a field of borehole heat exchangers.'
 };
@@ -27,14 +28,14 @@ export const steps = [
 	{
 		id: 'run',
 		name: 'Run',
-		line: 'The forecasts steer the heat pumps, the storage and the ground loop of a working building.'
+		line: 'Predictive control uses the forecasts to decide when the heat pumps, the storage and the ground loop should run.'
 	},
 	{
 		id: 'whole',
 		name: 'One system',
-		line: 'From the borehole to the roof, measured and run as one, so a building heats and cools on less.'
+		line: 'From the borehole to the roof, we study a building and its ground as one system, to heat and cool it with less energy.'
 	}
 ] as const;
 
-/** Where the page ends: the ways on into the site. None of them has a page in this study. */
-export const doors = ['Research', 'Publications', 'People'] as const;
+/** Where the page ends: three of the menu's sections. None of them has a page in this study. */
+export const doors = nav.filter((item) => ['research', 'publications', 'people'].includes(item.id));

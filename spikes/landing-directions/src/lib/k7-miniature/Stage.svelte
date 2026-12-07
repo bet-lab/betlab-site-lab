@@ -179,7 +179,8 @@
 		mq.addEventListener('change', onShape);
 		canvas.addEventListener('webglcontextlost', (e) => {
 			e.preventDefault();
-			onfail?.();
+			// leaving the scene gives the context back on purpose: that is not a failure
+			if (!dead) onfail?.();
 		});
 
 		measure();

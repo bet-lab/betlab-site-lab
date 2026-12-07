@@ -19,14 +19,14 @@ type Rect = readonly [number, number, number, number];
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 /** 0 → 1 between `a` and `b`, eased at both ends */
-export const ramp = (v: number, a: number, b: number) => {
+const ramp = (v: number, a: number, b: number) => {
 	const x = clamp((v - a) / (b - a));
 	return x * x * x * (x * (x * 6 - 15) + 10);
 };
 
 /** The camera that puts `box` inside `rect`, as large as it goes, held to the rect's right and
  *  bottom edges (the model stands on the lower right, the words on the upper left). */
-export function fit(box: Box, rect: Rect, vw: number, vh: number, alignX = 1, alignY = 1): Cam {
+function fit(box: Box, rect: Rect, vw: number, vh: number, alignX = 1, alignY = 1): Cam {
 	const [x0, y0, x1, y1] = box;
 	const rw = (rect[2] - rect[0]) * vw;
 	const rh = (rect[3] - rect[1]) * vh;
