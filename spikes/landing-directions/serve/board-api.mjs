@@ -91,9 +91,11 @@ const discard = (p, tag) => {
  * or, naming no owner (a folder left by an earlier version), when older than STALE_MS.
  *
  * Taking over renames the lock away. If two processes take over at once, one may take away a lock the
- * other has just made; that is safe: every write checks held() and the board's revision just before
- * it lands (see makeStore), so a writer that lost its lock, or whose board changed under it, refuses
- * that change (the page sends it again) instead of writing over another one.
+ * other has just made; every write checks held() and the board's revision just before it lands (see
+ * makeStore), so a writer that lost its lock, or whose board changed under it, refuses that change
+ * (the page sends it again) instead of writing over another one. What is left is the instant between
+ * that check and the rename that follows it: another process would have to read, change and write
+ * the whole board inside it, right after a server died holding the lock or held it past HUNG_MS.
  */
 const HUNG_MS = 60000;
 const STALE_MS = 15000;
@@ -186,7 +188,11 @@ function migrateLegacy(base) {
 			console.error(`board api: ${events} left as it is (${targetEvents} exists)`);
 			return;
 		}
-		fs.renameSync(events, targetEvents);
+		try {
+			fs.renameSync(events, targetEvents);
+		} catch (e) {
+			if (e.code !== 'ENOENT') throw e; // moved by another server meanwhile
+		}
 	};
 	fs.mkdirSync(base, { recursive: true });
 	const step = (again, held) => {
@@ -234,6 +240,7 @@ function migrateLegacy(base) {
 			const backup = newestBackup(base);
 			const same = (p) => bytesOf(p)?.equals(raw) === true;
 			if (backup && same(path.join(backup, 'board.json')) && same(path.join(target, 'board.json'))) {
+				if (!held()) throw new Error('board state move: lock lost before marking the old place');
 				moveEvents();
 				mark(path.relative(base, backup));
 				console.log(`board api: finished moving ${legacy} to ${target}/ (copy in ${backup})`);
