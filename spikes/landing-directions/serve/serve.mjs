@@ -122,8 +122,18 @@ const handler = (req, res) => {
 			// does not start a new one); see knownBoards.
 			// A project with saved state is known too, so a server started while the build is empty
 			// still answers for it.
-			if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (stateDir && hasState(stateDir, key)))) knownBoards.add(key);
-			const known = knownBoards.has(key);
+			// Looking at the state folder can fail (a folder that cannot be read): answer 500 here, with
+			// the request named in the error and a line in the access log (when there is one), rather
+			// than leave it to the catch-all in safe(), which writes no access line.
+			let known;
+			try {
+				if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (stateDir && hasState(stateDir, key)))) knownBoards.add(key);
+				known = knownBoards.has(key);
+			} catch (e) {
+				console.error(`board state lookup failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
+				res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
+				return done(500);
+			}
 			if (boardApi && api[3] === 'board' && known) {
 				// A rejected promise nobody handles ends the process: answer 500 instead.
 				boardApi(req, res, String(from ?? ''), key)
