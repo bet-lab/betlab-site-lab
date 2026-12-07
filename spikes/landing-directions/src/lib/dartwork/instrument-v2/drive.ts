@@ -30,10 +30,12 @@ export function drive(): Attachment<HTMLElement> {
 		const nameEls = sceneEls.map((el) => el.querySelector<HTMLElement>('.name'));
 		const bodyEls = sceneEls.map((el) => Array.from(el.querySelectorAll<HTMLElement>('.body, .foot')));
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+		// The stylesheet's own question: the narrow drawings go with the narrow layout, at every width.
+		const narrow = matchMedia('(max-width: 760px)');
 		const ctx = canvas.getContext('2d');
 		if (!ctx) return;
 
-		let sheet = new Stage(innerWidth < 760, START);
+		let sheet = new Stage(narrow.matches, START);
 		let pinned = false;
 		let laid = false; // the first layout has run
 		// The place being read, kept while the page is read. It cannot be asked for when the window
@@ -205,7 +207,7 @@ export function drive(): Attachment<HTMLElement> {
 			const wasW = W;
 			const wasH = H;
 			const from = scrollY;
-			const lite = innerWidth < 760;
+			const lite = narrow.matches;
 			if (lite !== sheet.lite) sheet = new Stage(lite, time);
 			dpr = Math.min(devicePixelRatio || 1, 2);
 			// The drawings' places open only once there is something to draw in them.

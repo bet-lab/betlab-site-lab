@@ -44,7 +44,9 @@
 		const header = bar;
 		const button = toggle;
 		if (!header || !button) return;
-		const wide = matchMedia('(min-width: 761px)');
+		// The stylesheet's own question, so that the two cannot disagree at a width between two
+		// pixels (a zoomed screen has those).
+		const narrow = matchMedia('(max-width: 760px)');
 		const row = () => Array.from(header.querySelectorAll<HTMLElement>('nav a, a.contact'));
 		const shown = (el: Element) => el.getClientRects().length > 0;
 		const carry = (from: Element | null) => {
@@ -58,15 +60,21 @@
 			}
 			if (to && shown(to)) to.focus({ preventScroll: true });
 		};
-		const onChange = () => {
+		const fold = () => {
 			const at = document.activeElement;
-			if (!wide.matches) {
-				if (at instanceof HTMLElement && row().includes(at)) carry(at);
-				return;
-			}
+			if (at instanceof HTMLElement && row().includes(at)) carry(at);
+		};
+		const unfold = () => {
+			const at = document.activeElement;
 			const inMenu = !!at && !!sheet?.contains(at);
 			if (open) close(false);
 			if (inMenu || at === button) carry(at);
+		};
+		const onChange = () => (narrow.matches ? fold() : unfold());
+		// The menu belongs to its button: with the button off the screen there is no way to shut
+		// it, so it shuts, however the button came to go.
+		const onResize = () => {
+			if (open && !shown(button)) unfold();
 		};
 		// Some browsers take the focus off a control the moment it folds away, before the window
 		// reports its new size: the control is gone from the screen and nothing else has the focus.
@@ -78,10 +86,12 @@
 				if (!at || at === document.body) carry(from);
 			});
 		};
-		wide.addEventListener('change', onChange);
+		narrow.addEventListener('change', onChange);
+		window.addEventListener('resize', onResize);
 		header.addEventListener('focusout', onOut);
 		return () => {
-			wide.removeEventListener('change', onChange);
+			narrow.removeEventListener('change', onChange);
+			window.removeEventListener('resize', onResize);
 			header.removeEventListener('focusout', onOut);
 		};
 	});
