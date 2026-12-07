@@ -3377,5 +3377,12 @@
 	"/sites/dartwork/media/quiet/hero-portrait.webp",
 	"/sites/dartwork/media/quiet/hero.webp",
 	"/sites/dartwork/media/quiet/limn-viewer.webp",
-	"/sites/dartwork/media/quiet/mpl-gallery.webp"
+	"/sites/dartwork/media/quiet/mpl-gallery.webp",
+	"/sites/dartwork/media/solver/control.webp",
+	"/sites/dartwork/media/solver/heat.webp",
+	"/sites/dartwork/media/solver/inference.webp",
+	"/sites/dartwork/media/solver/learning.webp",
+	"/sites/dartwork/media/solver/molecules.webp",
+	"/sites/dartwork/media/solver/open-portrait.webp",
+	"/sites/dartwork/media/solver/open.webp"
 ]
