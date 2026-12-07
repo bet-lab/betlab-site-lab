@@ -264,14 +264,19 @@
 	let drawn: V5View | '' = '';
 	/** Counts tab changes: a scroll still waiting for its page gives up once another tab opens. */
 	let scrollJob = 0;
+	/** The tab whose way back has not landed yet: leaving it keeps the place it was left at. */
+	let restoring: V5View | '' = '';
 	/** Scroll to y once the page is tall enough for it (비교 draws a frame or two later), for at most ~0.5 s. */
-	function scrollBackTo(y: number) {
+	function scrollBackTo(v: V5View, y: number) {
 		const job = scrollJob;
+		restoring = v;
 		let frames = 0;
 		const go = () => {
 			if (job !== scrollJob) return;
-			if (document.documentElement.scrollHeight - innerHeight >= y || ++frames > 30) window.scrollTo({ top: y });
-			else requestAnimationFrame(go);
+			if (document.documentElement.scrollHeight - innerHeight >= y || ++frames > 30) {
+				window.scrollTo({ top: y });
+				restoring = '';
+			} else requestAnimationFrame(go);
 		};
 		void tick().then(() => requestAnimationFrame(go));
 	}
@@ -280,11 +285,12 @@
 		untrack(() => {
 			scrollJob += 1;
 			const from = drawn;
-			if (from === 'studies' || from === 'library' || from === 'compare') scrollAt[from] = window.scrollY;
+			if ((from === 'studies' || from === 'library' || from === 'compare') && restoring !== from) scrollAt[from] = window.scrollY;
+			restoring = '';
 			drawn = v;
 			const y = scrollAt[v];
 			// A tab not opened yet starts at its top, not at the last tab's depth.
-			if ((v === 'studies' || v === 'library' || v === 'compare') && from && from !== 'triage') scrollBackTo(y ?? 0);
+			if ((v === 'studies' || v === 'library' || v === 'compare') && from && from !== 'triage') scrollBackTo(v, y ?? 0);
 		});
 	});
 	const queue = $derived(queueIds.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));

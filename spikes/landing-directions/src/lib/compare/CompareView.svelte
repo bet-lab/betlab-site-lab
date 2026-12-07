@@ -22,8 +22,8 @@
 	const seen = new Map<HTMLVideoElement, number>();
 	let chosen: HTMLVideoElement | null = null;
 	let focus: HTMLVideoElement | null = null;
-	/** Paused from its own controls: it stays paused until started again. */
-	let held: HTMLVideoElement | null = null;
+	/** Paused from their own controls: each stays paused until started again. */
+	const held = new Set<HTMLVideoElement>();
 	let watch: IntersectionObserver | undefined;
 	// The board's own play and pause calls, so their events are not read as the viewer's.
 	const selfPlay = new WeakSet<HTMLVideoElement>();
@@ -42,9 +42,13 @@
 		const now = current();
 		for (const v of seen.keys()) {
 			if (v === now) {
-				if (v.paused && v !== held && !still()) {
+				if (v.paused && !held.has(v) && !still()) {
 					selfPlay.add(v);
-					v.play().catch(() => {});
+					// Refused before it started (no play event will come): drop the mark, or the viewer's
+					// next start of this clip would be read as the board's.
+					v.play().catch(() => {
+						if (v.paused) selfPlay.delete(v);
+					});
 				}
 			} else if (!v.paused) {
 				selfPause.add(v);
@@ -57,7 +61,13 @@
 		// One observer for every clip, so the first look at the page settles on one clip in one go.
 		watch ??= new IntersectionObserver(
 			(entries) => {
-				for (const e of entries) seen.set(e.target as HTMLVideoElement, e.isIntersecting ? e.intersectionRatio : 0);
+				for (const e of entries) {
+					const v = e.target as HTMLVideoElement;
+					// A report that lands after its clip was taken away does not bring it back.
+					if (!seen.has(v)) continue;
+					// Touching the edge reports 0 while showing: count it as on screen until the next threshold.
+					seen.set(v, e.isIntersecting ? Math.max(e.intersectionRatio, 0.001) : 0);
+				}
 				// A clip started by hand lets go once it has left the screen.
 				if (chosen && !seen.get(chosen)) chosen = null;
 				settle();
@@ -65,22 +75,23 @@
 			{ threshold: [0, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1] }
 		);
 		watch.observe(video);
+		// Pointing at a clip makes it the next to play, but a clip started by hand keeps playing while on screen.
 		const point = () => {
 			if (focus === video || still()) return;
-			chosen = null;
 			focus = video;
-			settle();
+			if (!chosen) settle();
 		};
 		const onplay = () => {
 			if (selfPlay.delete(video)) return;
 			// Started from its own controls: this one becomes the clip that plays, and is no longer held.
-			if (held === video) held = null;
+			held.delete(video);
 			chosen = focus = video;
 			settle();
 		};
 		const onpause = () => {
 			if (selfPause.delete(video)) return;
-			if (current() === video) held = video;
+			// It stays the clip in charge, so pausing one does not start another.
+			held.add(video);
 		};
 		video.addEventListener('pointerenter', point);
 		video.addEventListener('play', onplay);
@@ -90,7 +101,7 @@
 			seen.delete(video);
 			if (chosen === video) chosen = null;
 			if (focus === video) focus = null;
-			if (held === video) held = null;
+			held.delete(video);
 			video.removeEventListener('pointerenter', point);
 			video.removeEventListener('play', onplay);
 			video.removeEventListener('pause', onpause);

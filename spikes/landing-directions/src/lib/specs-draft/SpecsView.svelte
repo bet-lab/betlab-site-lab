@@ -222,10 +222,15 @@
 		if (mounted) untrack(() => onplace?.(p));
 	});
 	// Back and forward move the board's place while this view stays open: follow it. A place this view
-	// reported itself comes back equal and changes nothing.
+	// reported itself comes back equal and changes nothing. The 용어 사전 is drawn anew each time its tab
+	// opens, so coming back to it brings its term into view again.
+	let lastTab = tab;
 	$effect(() => {
 		const s = place?.s ?? '';
 		const term = place?.term ?? '';
+		const onTerms = tab === 'terms';
+		const entered = onTerms && lastTab !== 'terms';
+		lastTab = tab;
 		if (!mounted) return;
 		untrack(() => {
 			if (s && s !== cur && specs.some((x) => x.study === s)) {
@@ -233,7 +238,10 @@
 				lit = '';
 				mainEl?.scrollTo({ top: 0 });
 			}
-			if (tab === 'terms' && term && term !== lit && termById.has(term)) void flash(term);
+			if (!onTerms) return;
+			if (term && termById.has(term)) {
+				if (term !== lit || entered) openTerm(term);
+			} else if (termById.has(lit)) lit = '';
 		});
 	});
 
