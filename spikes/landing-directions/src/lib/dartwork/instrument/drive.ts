@@ -1,0 +1,327 @@
+// Runs the sheet in the browser: sizes the canvas, reads the layout from the page's own slots,
+// follows scroll and the pointer, and hands the numbers back to the page.
+//
+// Two modes. Pinned (the default): one canvas the size of the screen stays put while the page
+// scrolls, and the scroll position chooses the scene. Flat (reduced motion): no pinning and no
+// clock; every scene is drawn once, in place, in its finished state.
+
+import type { Attachment } from 'svelte/attachments';
+import { Sheet, locate, type Place, type Readout, type Rect, type Slots, type View } from './stage.js';
+
+export type DriveOptions = {
+	onreadout: (scene: number, rows: Readout) => void;
+	onclock: (clock: string) => void;
+};
+
+export const START = 96; // seconds of record already written when the page opens (the first render shows this moment)
+
+export function drive(opts: DriveOptions): Attachment<HTMLElement> {
+	return (root) => {
+		const stage = root.querySelector<HTMLElement>('.stage')!;
+		const canvas = root.querySelector<HTMLCanvasElement>('canvas.sheet')!;
+		const meterEl = root.querySelector<HTMLElement>('[data-meter]');
+		const sceneEls = Array.from(root.querySelectorAll<HTMLElement>('[data-scene]'));
+		const nameEls = sceneEls.map((el) => el.querySelector<HTMLElement>('.name'));
+		const bodyEls = sceneEls.map((el) => Array.from(el.querySelectorAll<HTMLElement>('.body, .foot')));
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+		const ctx = canvas.getContext('2d');
+		if (!ctx) return;
+
+		let sheet = new Sheet(innerWidth < 760, START);
+		let pinned = false;
+		let W = 0;
+		let H = 0;
+		let dpr = 1;
+		let slots: Slots[] = [];
+		let meter: Rect | null = null;
+		let probe: { x: number; y: number } | null = null;
+		let probeTimer = 0;
+		let raf = 0;
+		let last = 0;
+		let time = START;
+		let lastReadout = 0;
+		let lastClock = 0;
+		const place: Place = { a: 0, b: 0, x: 0, ua: 0, ub: 0 };
+		// live: null until the first frame has decided it, so that decision is always applied.
+		const shown = sceneEls.map(() => ({ a: -1, y: 999, live: null as boolean | null }));
+		const nameOn = nameEls.map(() => null as boolean | null);
+		let shownF = NaN;
+		let shownTrack = NaN;
+		let shownOn = -2;
+
+		const firstTopic = sheet.scenes.findIndex((s) => s.kind !== 'hero');
+		const topicCount = sheet.scenes.filter(
+			(s) => s.kind !== 'hero' && s.kind !== 'path' && s.kind !== 'works' && s.kind !== 'contact'
+		).length;
+
+		/** A slot's box relative to its scene, whatever transforms are in play. */
+		const boxIn = (el: HTMLElement, scene: HTMLElement): Rect => {
+			let x = 0;
+			let y = 0;
+			let node: HTMLElement | null = el;
+			while (node && node !== scene) {
+				x += node.offsetLeft;
+				y += node.offsetTop;
+				node = node.offsetParent as HTMLElement | null;
+			}
+			return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+		};
+
+		const measure = () => {
+			slots = sceneEls.map((scene) => {
+				const plotEl = scene.querySelector<HTMLElement>('[data-slot="plot"]');
+				const chEls = Array.from(scene.querySelectorAll<HTMLElement>('[data-slot="ch"]'));
+				const ch = chEls.map((el) => boxIn(el, scene));
+				const plot = plotEl ? boxIn(plotEl, scene) : (ch[0] ?? { x: 0, y: 0, w: 1, h: 1 });
+				return ch.length ? { plot, ch } : { plot };
+			});
+			meter = null;
+			if (pinned && meterEl && meterEl.offsetWidth > 0) meter = boxIn(meterEl, stage);
+		};
+
+		const size = (c: HTMLCanvasElement, w: number, h: number) => {
+			const bw = Math.max(1, Math.round(w * dpr));
+			const bh = Math.max(1, Math.round(h * dpr));
+			if (c.width !== bw || c.height !== bh) {
+				c.width = bw;
+				c.height = bh;
+			}
+		};
+
+		const drawStills = () => {
+			sheet.setTime(START);
+			sceneEls.forEach((scene, i) => {
+				const still = scene.querySelector<HTMLCanvasElement>('canvas.still');
+				const c2 = still?.getContext('2d');
+				if (!still || !c2) return;
+				const w = scene.offsetWidth;
+				const h = scene.offsetHeight;
+				size(still, w, h);
+				c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+				const u = sheet.scenes[i].kind === 'hero' ? 0 : 1;
+				const view: View = {
+					w,
+					h,
+					slots,
+					place: { a: i, b: i, x: 0, ua: u, ub: u },
+					probe: null,
+					meter: null,
+					dt: 0
+				};
+				sheet.render(c2, view);
+				opts.onreadout(i, sheet.readout(i, u));
+			});
+			root.dataset.live = '';
+		};
+
+		const layout = () => {
+			const lite = innerWidth < 760;
+			if (lite !== sheet.lite) sheet = new Sheet(lite, time);
+			dpr = Math.min(devicePixelRatio || 1, 2);
+			pinned = !reduce.matches;
+			root.classList.toggle('pinned', pinned);
+			root.style.setProperty('--len', String(sheet.length));
+			W = stage.clientWidth;
+			H = stage.clientHeight;
+			measure();
+			if (pinned) {
+				size(canvas, W, H);
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+				for (const s of shown) {
+					s.a = -1;
+					s.live = null;
+				}
+				nameOn.fill(null);
+				shownF = NaN;
+				shownOn = -2;
+				if (!raf && document.visibilityState === 'visible') {
+					last = 0;
+					raf = requestAnimationFrame(frame);
+				}
+			} else {
+				cancelAnimationFrame(raf);
+				raf = 0;
+				for (const el of sceneEls) {
+					el.style.removeProperty('--a');
+					el.style.removeProperty('--y');
+				}
+				for (const els of bodyEls) for (const el of els) el.inert = false;
+				for (const el of nameEls) if (el) el.inert = false;
+				drawStills();
+			}
+		};
+
+		const setScene = (i: number, a: number, y: number) => {
+			const s = shown[i];
+			const live = a > 0.5;
+			if (Math.abs(s.a - a) > 0.002) {
+				sceneEls[i].style.setProperty('--a', a.toFixed(3));
+				s.a = a;
+			}
+			if (Math.abs(s.y - y) > 0.2) {
+				sceneEls[i].style.setProperty('--y', `${y.toFixed(1)}px`);
+				s.y = y;
+			}
+			if (s.live !== live) {
+				s.live = live;
+				for (const el of bodyEls[i]) el.inert = !live;
+				sceneEls[i].toggleAttribute('data-on', live);
+			}
+		};
+
+		const ease = (v: number) => {
+			const t = Math.min(1, Math.max(0, v));
+			return t * t * (3 - 2 * t);
+		};
+
+		const frame = (ts: number) => {
+			raf = requestAnimationFrame(frame);
+			const dt = last ? Math.min((ts - last) / 1000, 0.1) : 0;
+			last = ts;
+			time += dt;
+			sheet.setTime(time);
+
+			const s = Math.min(sheet.length, Math.max(0, scrollY / Math.max(H, 1)));
+			locate(sheet.scenes, s, place);
+			const two = place.a !== place.b;
+
+			// The words of each scene.
+			for (let i = 0; i < sceneEls.length; i++) {
+				if (i === place.a) {
+					const out = two ? ease(place.x / 0.42) : 0;
+					setScene(i, 1 - out, -16 * out);
+				} else if (two && i === place.b) {
+					const inn = ease((place.x - 0.58) / 0.42);
+					setScene(i, inn, 16 * (1 - inn));
+				} else setScene(i, 0, 0);
+			}
+
+			// The row of topic names: the one being read sits at the index.
+			const topicA = place.a - firstTopic;
+			let f = topicA;
+			if (two) f = topicA + ease(place.x);
+			// After the last topic the row fades where it stands instead of sliding on.
+			// It comes in only once the opening words have gone.
+			const track = ease((f + 0.65) / 0.65) * (1 - ease((f - (topicCount - 1)) / 0.45));
+			f = Math.min(f, topicCount - 1);
+			if (f !== shownF) {
+				stage.style.setProperty('--f', f.toFixed(4));
+				shownF = f;
+			}
+			if (Math.abs(track - shownTrack) > 0.002 || shownTrack !== shownTrack) {
+				stage.style.setProperty('--track', track.toFixed(3));
+				shownTrack = track;
+			}
+			// The name at the index is the one being read.
+			const on = track > 0.5 ? Math.round(f) : -9;
+			if (on !== shownOn) {
+				nameEls.forEach((el, i) => el?.toggleAttribute('data-at', i - firstTopic === on));
+				shownOn = on;
+			}
+			// A name can be reached only while it can be seen (the same fade as the stylesheet's).
+			for (let i = 0; i < nameEls.length; i++) {
+				const el = nameEls[i];
+				if (!el) continue;
+				const d = i - firstTopic - f;
+				const seen = track * Math.min(1, Math.max(0, 1.9 - d)) * Math.min(1, Math.max(0, 1 + d * 5)) > 0.5;
+				if (nameOn[i] !== seen) {
+					nameOn[i] = seen;
+					el.inert = !seen;
+				}
+			}
+
+			sheet.render(ctx, { w: W, h: H, slots, place, probe, meter, dt });
+			if (!root.dataset.live) root.dataset.live = '';
+
+			if (ts - lastReadout > 180) {
+				lastReadout = ts;
+				opts.onreadout(place.a, sheet.readout(place.a, place.ua));
+				if (two) opts.onreadout(place.b, sheet.readout(place.b, place.ub));
+			}
+			if (ts - lastClock > 90) {
+				lastClock = ts;
+				opts.onclock(sheet.clock());
+			}
+		};
+
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') {
+				cancelAnimationFrame(raf);
+				raf = 0;
+			} else if (pinned && !raf) {
+				last = 0;
+				raf = requestAnimationFrame(frame);
+			}
+		};
+
+		const onPointer = (e: PointerEvent) => {
+			if (!pinned) return;
+			const r = stage.getBoundingClientRect();
+			probe = { x: e.clientX - r.left, y: e.clientY - r.top };
+			clearTimeout(probeTimer);
+			if (e.pointerType !== 'mouse') probeTimer = window.setTimeout(() => (probe = null), 2600);
+		};
+		const onLeave = () => (probe = null);
+
+		const targetOf = (hash: string): number | null => {
+			const id = hash.replace(/^#/, '');
+			if (id === 'top') return 0;
+			if (id === 'fields') return sheet.scenes[firstTopic].anchor;
+			const sc = sheet.scenes.find((x) => x.id === id);
+			return sc ? sc.anchor : null;
+		};
+		const onClick = (e: MouseEvent) => {
+			if (!pinned || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+			const a = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+			if (!a || !root.contains(a)) return;
+			const at = targetOf(a.getAttribute('href')!);
+			if (at === null) return;
+			e.preventDefault();
+			scrollTo({ top: Math.round(at * H), behavior: 'smooth' });
+			history.replaceState(null, '', a.getAttribute('href'));
+		};
+
+		let resizeTimer = 0;
+		const onResize = () => {
+			clearTimeout(resizeTimer);
+			resizeTimer = window.setTimeout(layout, 60);
+		};
+
+		layout();
+		// A link straight to a section: go there once the browser has finished its own scrolling.
+		const toHash = () => {
+			if (!pinned || !location.hash) return;
+			const at = targetOf(location.hash);
+			if (at !== null) scrollTo({ top: Math.round(at * H), behavior: 'instant' });
+		};
+		const hashTimer = window.setTimeout(toHash, 120);
+		addEventListener('hashchange', toHash);
+		document.fonts?.ready.then(() => layout());
+
+		addEventListener('resize', onResize);
+		reduce.addEventListener('change', layout);
+		document.addEventListener('visibilitychange', onVisibility);
+		addEventListener('pointermove', onPointer, { passive: true });
+		addEventListener('pointerdown', onPointer, { passive: true });
+		document.documentElement.addEventListener('pointerleave', onLeave);
+		addEventListener('blur', onLeave);
+		root.addEventListener('click', onClick);
+
+		return () => {
+			cancelAnimationFrame(raf);
+			clearTimeout(resizeTimer);
+			clearTimeout(probeTimer);
+			clearTimeout(hashTimer);
+			removeEventListener('hashchange', toHash);
+			removeEventListener('resize', onResize);
+			reduce.removeEventListener('change', layout);
+			document.removeEventListener('visibilitychange', onVisibility);
+			removeEventListener('pointermove', onPointer);
+			removeEventListener('pointerdown', onPointer);
+			document.documentElement.removeEventListener('pointerleave', onLeave);
+			removeEventListener('blur', onLeave);
+			root.removeEventListener('click', onClick);
+			root.classList.remove('pinned');
+		};
+	};
+}
