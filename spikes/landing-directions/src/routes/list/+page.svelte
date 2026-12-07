@@ -71,7 +71,7 @@
 <main>
 	<h1>betlab landing — first-screen directions</h1>
 	<p>Throwaway spike. Each page is one design direction, rendered in SvelteKit.</p>
-	<p><a href="../k/"><b>시안 비교</b> — 3차·4차 랜딩의 전체 스크롤 녹화를 한 화면에서(원본과 수정판을 나란히)</a></p>
+	<p><a href="../board-v6/?v=compare"><b>시안 비교</b> — 차수별 랜딩의 전체 스크롤 녹화를 한 화면에서(보드의 비교 탭)</a></p>
 	<p><a href="../refs/"><b>효과 참고</b> — 다른 사이트의 스크롤 효과 녹화와 컨셉 후보</a></p>
 
 	<section class="shortlist">

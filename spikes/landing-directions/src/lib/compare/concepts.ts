@@ -1,4 +1,4 @@
-// The comparison page (/k/) and the board's 비교 tab read the same list.
+// The board's 비교 tab reads this list (the old /k/ page forwards there).
 // Side-by-side overview of the concept landings (every round): one full-scroll recording each,
 // with a link to the live page. Recordings are private clips kept out of git (static/k/media/).
 // A revision is a separate card ("v2") next to the study it revises; the original stays as built.

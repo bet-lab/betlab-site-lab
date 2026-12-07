@@ -1,15 +1,17 @@
 <script lang="ts">
-	// The spec page on its own (deep links: ?s=<study>, ?tab=terms&term=<id>). The same view is the
-	// board's 스펙 tab.
-	import appCss from '#lib/specs-draft/app.css?url';
-	import SpecsView from '#lib/specs-draft/SpecsView.svelte';
+	// Moved to the board's 스펙 tab: this address forwards there.
+	import { onMount } from 'svelte';
+	import { boardTab } from '#lib/board-v6/forward.js';
 
-	const cssHref = appCss.startsWith('/') ? `..${appCss}` : appCss;
+	let href = $state('../board-v6/?v=specs');
+	onMount(() => {
+		href = boardTab('specs', location.search);
+		location.replace(href);
+	});
 </script>
 
 <svelte:head>
-	<title>betlab 보드 · 시안 스펙 v2 (초안)</title>
-	<link rel="stylesheet" href={cssHref} />
+	<title>betlab 보드 · 시안 스펙</title>
 </svelte:head>
 
-<SpecsView />
+<p style="font: 14px/1.5 system-ui, sans-serif; margin: 24px;"><a href={href}>보드의 스펙 탭</a></p>

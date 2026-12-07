@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The board's spec page, drawn standalone at /specs-draft-v2/ and inside the board as its 스펙 and
+	// The board's spec page, inside the board as its 스펙 and
 	// 용어 사전 tabs (embedded: the board's tab row replaces this page's header and chooses `tab`; the
 	// board starts it at `place` and is the only writer of the URL, from what `onplace` reports —
 	// SvelteKit's replaceState lands a tick late, so two writers would overwrite each other).

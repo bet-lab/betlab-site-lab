@@ -219,7 +219,7 @@
 				<Taste {board} />
 			{/if}
 			<p class="foot">
-				<a href="./list/">옛 목록</a> · <a href="./k/">시안 비교(녹화)</a> · <a href="./refs/">효과 참고</a>
+				<a href="./list/">옛 목록</a> · <a href="./board-v6/?v=compare">시안 비교(녹화)</a> · <a href="./refs/">효과 참고</a>
 			</p>
 		</main>
 
