@@ -3991,7 +3991,7 @@
 		"poster": "/specs/media/k7-miniature/seq-0.jpg",
 		"from": 0,
 		"to": 0.5,
-		"seconds": 5,
+		"seconds": 5.1,
 		"captured": "2026-12-07",
 		"commit": "e4ad506"
 	},
@@ -4000,7 +4000,7 @@
 		"poster": "/specs/media/k7-miniature/seq-1.jpg",
 		"from": 0.5,
 		"to": 1.18,
-		"seconds": 3.9,
+		"seconds": 3.8,
 		"captured": "2026-12-07",
 		"commit": "e4ad506"
 	},
@@ -4027,7 +4027,7 @@
 		"poster": "/specs/media/k7-miniature/seq-4.jpg",
 		"from": 3.08,
 		"to": 3.9,
-		"seconds": 3.9,
+		"seconds": 3.8,
 		"captured": "2026-12-07",
 		"commit": "e4ad506"
 	},
@@ -4070,16 +4070,16 @@
 	"k7-miniature/fx-3": {
 		"file": "/specs/media/k7-miniature/fx-3.mp4",
 		"poster": "/specs/media/k7-miniature/fx-3.jpg",
-		"from": 0.9,
-		"to": 0.9,
-		"seconds": 4,
+		"from": 3.9,
+		"to": 4.25,
+		"seconds": 3.8,
 		"captured": "2026-12-07",
 		"commit": "e4ad506"
 	},
 	"k7-miniature/fx-4": {
 		"file": "/specs/media/k7-miniature/fx-4.mp4",
 		"poster": "/specs/media/k7-miniature/fx-4.jpg",
-		"from": 4.35,
+		"from": 4.25,
 		"to": 4.9,
 		"seconds": 3.8,
 		"captured": "2026-12-07",
