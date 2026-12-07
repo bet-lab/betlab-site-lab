@@ -1,18 +1,31 @@
 // Board state API for the preview server: GET/POST /<kind>/<project>/api/board, one state per
-// project. State lives outside the repository in <stateDir>/<kind>/<project>/board.json (written
-// atomically: temp file, then rename) with one line per change appended to board-events.jsonl
-// beside it. Two servers may share a state folder (one per checkout): every change is read, applied
-// and written under a lock file, so neither writes over the other's change.
+// project, kept outside the repository in <stateDir>/<kind>/<project>/:
+//   revs/<n>.json       every saved revision; the board is the one with the highest n
+//   board-events.jsonl  one line per change
+//   board.json          a mark saying the board is in revs/ (in a folder from before revisions, the board)
+// A change reads the newest revision n, applies itself and makes revision n+1. A revision is written
+// whole under a temporary name and linked into place, and a link fails when the name is taken, so
+// each revision is made once, from the one before it. Two servers may share a state folder (one per
+// checkout): when the other made n+1 first, the change is applied again on top of that, so neither
+// writes over a change the other has saved, and there is no lock to lose. Revisions are never
+// deleted, and must not be: a freed name could be made again from an old revision, and a folder whose
+// board.json is the mark but whose revs/ holds none is refused rather than read as an empty board.
+// In a folder from before revisions, the first read makes board.json the first revision and puts the
+// mark in its place. An older server cannot read the mark as a board, so it refuses to save there
+// instead of saving where this version does not read. A board found in board.json beside revisions
+// (an older server saved there after all) is not built over: the API refuses until a person makes it
+// the next revision or removes it.
 // The shape is BoardState in src/lib/board/types.ts; the op rules mirror src/lib/board/ops.ts.
 //
 // Before projects there was one board, betlab's, in <stateDir>/board.json. The first start of this
-// version copies it (and its history) to <stateDir>/backup/before-projects-<time>/, puts it in
+// version copies it (and its history) to <stateDir>/backup/before-projects-<time>-<pid>/, puts it in
 // <stateDir>/sites/betlab/, and leaves in the old place a file an older server cannot read as a
 // board — so a server not yet restarted on this version refuses to save (its page says so) instead
 // of starting a second betlab board there. A move cut short is finished on the next start. An older
 // server must be stopped before this version starts on the same folder: a save it has already begun
-// would land in the old place. Going back to an older server on the same folder means putting
-// sites/betlab/board.json back in the old place (over the mark).
+// would land where this version does not read it. Going back to an older version means stopping this
+// one and copying the newest revs/<n>.json to the board.json that version reads; coming back means
+// making the board it saved last the next revision by hand and putting the mark back.
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -36,9 +49,9 @@ const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
 const empty = () => ({ v: 1, rev: 0, items: {}, requests: [], taste: {} });
 const KEY = /^[a-z0-9][a-z0-9-]{0,63}\/[a-z0-9][a-z0-9-]{0,63}$/;
 const LEGACY_KEY = 'sites/betlab';
-
-/** Wait without giving up the thread (the read-change-write below is synchronous). */
-const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const text = (o) => JSON.stringify(o, null, '\t') + '\n';
+/** board.json once revisions began (see the top of this file). */
+const REVS_MARK = text({ moved: 'revs/', board: 'the highest revs/<n>.json' });
 
 /** Whether a process with this id is running on this machine (another user's counts as running). */
 function alive(pid) {
@@ -50,110 +63,86 @@ function alive(pid) {
 	}
 }
 
-/** The owner written in a lock file, or undefined (gone, being written, or not a lock file). */
-const readOwner = (lock) => {
+/** Remove a name without failing what called it (a temporary name left over is cleared by sweep). */
+const quietRm = (p) => {
 	try {
-		return JSON.parse(fs.readFileSync(lock, 'utf8'));
-	} catch {
-		return undefined;
-	}
-};
-
-const ageOf = (p) => {
-	try {
-		return Date.now() - fs.statSync(p).mtimeMs;
-	} catch {
-		return undefined; // gone
-	}
-};
-
-/** Take a file or folder out of the way atomically (rename), then delete it. False when it was gone. */
-const discard = (p, tag) => {
-	const away = `${p}.gone-${tag}`;
-	try {
-		fs.renameSync(p, away);
+		fs.rmSync(p, { recursive: true, force: true });
 	} catch (e) {
-		if (e.code === 'ENOENT') return false;
-		throw e;
+		console.error(`board api: could not remove ${p}: ${e?.message ?? e}`);
 	}
-	fs.rmSync(away, { recursive: true, force: true });
-	return true;
 };
+
+/** Remove what processes that ended (killed while writing) left under temporary names in a folder. */
+function sweep(where) {
+	try {
+		for (const name of fs.readdirSync(where)) {
+			const m = /^\.tmp-(\d+)-/.exec(name);
+			if (m && Number(m[1]) !== process.pid && !alive(Number(m[1]))) quietRm(path.join(where, name));
+		}
+	} catch (e) {
+		if (e.code !== 'ENOENT') console.error(`board api: could not clear old temporary files in ${where}: ${e?.message ?? e}`);
+	}
+}
+
+/** A temporary name in a folder, this process's and this call's alone. */
+const tmpIn = (where) => path.join(where, `.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`);
 
 /**
- * Run fn(held) while holding <dir>/.lock; held() says whether the lock is still this call's.
- *
- * The lock is a file naming its owner (process id and a token). It is written under a temporary name
- * and linked into place, which fails when the name is taken, so a lock always names its owner; it is
- * released by renaming it away, so it never stands half deleted. A running owner's lock is waited
- * for (up to 10 s, then the change is refused). A lock is taken over when its owner has ended, when
- * it is older than HUNG_MS (a change takes milliseconds; this also covers a process id used again),
- * or, naming no owner (a folder left by an earlier version), when older than STALE_MS.
- *
- * Taking over renames the lock away. If two processes take over at once, one may take away a lock the
- * other has just made; every write checks held() and the board's revision just before it lands (see
- * makeStore), so a writer that lost its lock, or whose board changed under it, refuses that change
- * (the page sends it again) instead of writing over another one. What is left is the instant between
- * that check and the rename that follows it: another process would have to read, change and write
- * the whole board inside it, right after a server died holding the lock or held it past HUNG_MS.
+ * Put content under a name that is still free: written whole as a new file (never through a name
+ * that is already there), then linked. False when the name is taken.
  */
-const HUNG_MS = 60000;
-const STALE_MS = 15000;
-function locked(dir, fn) {
-	const lock = path.join(dir, '.lock');
-	const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-	const until = Date.now() + 10000;
-	const dead = (owner) => {
-		const age = ageOf(lock);
-		if (age === undefined) return false; // released meanwhile
-		if (!owner) return age > STALE_MS;
-		return !alive(owner.pid) || age > HUNG_MS;
-	};
-	const takeOver = (judged) => {
-		const grave = `${lock}.gone-${token}`;
+function place(content, name) {
+	const tmp = tmpIn(path.dirname(name));
+	try {
+		fs.writeFileSync(tmp, content, { flag: 'wx' });
 		try {
-			fs.renameSync(lock, grave);
+			fs.linkSync(tmp, name);
+			return true;
 		} catch (e) {
-			if (e.code === 'ENOENT') return;
+			if (e.code === 'EEXIST') return false;
 			throw e;
 		}
-		// A lock made after the dead one was judged is not put back (its owner may have released it
-		// meanwhile): its owner finds it gone before writing (held()) and refuses that one change.
-		fs.rmSync(grave, { recursive: true, force: true });
-	};
-	const tmp = `${lock}.new-${token}`;
-	fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, token }));
-	try {
-		for (;;) {
-			try {
-				fs.linkSync(tmp, lock);
-				break;
-			} catch (e) {
-				if (e.code !== 'EEXIST') throw e;
-			}
-			if (Date.now() > until) throw new Error(`board state is locked (${lock})`);
-			const owner = readOwner(lock);
-			if (dead(owner)) takeOver(owner);
-			else pause(1 + Math.random() * 4); // a change takes milliseconds; the jitter keeps waiters out of step
-		}
 	} finally {
-		fs.rmSync(tmp, { force: true });
+		quietRm(tmp);
 	}
-	const held = () => readOwner(lock)?.token === token;
+}
+
+/** Put content in place of a name, whole (written as a new file, then renamed over it). */
+function replace(content, name) {
+	const tmp = tmpIn(path.dirname(name));
 	try {
-		// Clear the temporary names of processes that ended (killed while waiting); never in the way.
-		try {
-			for (const name of fs.readdirSync(dir)) {
-				const m = /^\.lock\.(?:new|gone)-(\d+)-/.exec(name);
-				if (m && Number(m[1]) !== process.pid && !alive(Number(m[1]))) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
-			}
-		} catch (e) {
-			console.error(`board api: could not clear old lock names in ${dir}: ${e?.message ?? e}`);
-		}
-		return fn(held);
+		fs.writeFileSync(tmp, content, { flag: 'wx' });
+		fs.renameSync(tmp, name);
 	} finally {
-		if (held()) discard(lock, token);
+		quietRm(tmp);
 	}
+}
+
+const REV_NAME = /^(0|[1-9]\d*)\.json$/;
+
+/** The highest revision number in a revs/ folder, or undefined when it holds none. */
+function newestIn(revs) {
+	let names;
+	try {
+		names = fs.readdirSync(revs);
+	} catch (e) {
+		if (e.code === 'ENOENT') return undefined;
+		throw e;
+	}
+	let n;
+	for (const name of names) {
+		const m = REV_NAME.exec(name);
+		const k = m ? Number(m[1]) : NaN;
+		if (Number.isSafeInteger(k) && (n === undefined || k > n)) n = k;
+	}
+	return n;
+}
+
+/** Whether a project's folder holds a saved board (a revision, or board.json from before revisions). */
+export function hasState(stateDir, key) {
+	if (!KEY.test(key)) return false;
+	const dir = path.join(path.resolve(stateDir), ...key.split('/'));
+	return newestIn(path.join(dir, 'revs')) !== undefined || fs.existsSync(path.join(dir, 'board.json'));
 }
 
 /** The newest finished backup of an earlier move (a backup is put in place whole, by rename). */
@@ -178,24 +167,32 @@ const bytesOf = (p) => {
 function migrateLegacy(base) {
 	const legacy = path.join(base, 'board.json');
 	const target = path.join(base, ...LEGACY_KEY.split('/'));
+	const targetBoard = path.join(target, 'board.json');
 	const events = path.join(base, 'board-events.jsonl');
 	const targetEvents = path.join(target, 'board-events.jsonl');
-	const markText = (backup) => JSON.stringify({ moved: `${LEGACY_KEY}/board.json`, backup }, null, '\t') + '\n';
-	/** The old history goes after the board, unless the new place already has one. */
+	const markText = (backup) => text({ moved: `${LEGACY_KEY}/board.json`, backup });
+	/** The old history goes after the board, into a free name only (a link), unless the new place has one. */
 	const moveEvents = () => {
-		if (!fs.existsSync(events)) return;
-		if (fs.existsSync(targetEvents)) {
-			console.error(`board api: ${events} left as it is (${targetEvents} exists)`);
-			return;
-		}
 		try {
-			fs.renameSync(events, targetEvents);
+			fs.linkSync(events, targetEvents);
 		} catch (e) {
-			if (e.code !== 'ENOENT') throw e; // moved by another server meanwhile
+			if (e.code === 'ENOENT') return; // none, or moved by another server meanwhile
+			if (e.code !== 'EEXIST') throw e;
+			const a = fs.statSync(events, { throwIfNoEntry: false });
+			const b = fs.statSync(targetEvents, { throwIfNoEntry: false });
+			if (!a || !b || a.ino !== b.ino || a.dev !== b.dev) {
+				// Another server's link of this same file is the move itself; anything else stays.
+				if (a) console.error(`board api: ${events} left as it is (${targetEvents} exists)`);
+				return;
+			}
 		}
+		quietRm(events);
 	};
 	fs.mkdirSync(base, { recursive: true });
-	const step = (again, held) => {
+	sweep(path.join(base, 'backup')); // a backup a killed server was still writing
+	// Two servers starting at once may both run this. Each step either puts something under a name
+	// that is still free (a link) or does what the other would do too, so the move ends the same.
+	const step = (again) => {
 		let raw;
 		try {
 			raw = fs.readFileSync(legacy);
@@ -205,19 +202,9 @@ function migrateLegacy(base) {
 		if (raw === undefined) {
 			// No board from before projects: mark the place anyway, so an older server started on
 			// this folder cannot begin a betlab board there that this version would never read. The
-			// mark goes in only if the name is still free (a link fails when it is taken).
-			const tmp = `${legacy}.tmp-${process.pid}`;
-			fs.writeFileSync(tmp, markText(null));
-			let appeared = false;
-			try {
-				fs.linkSync(tmp, legacy);
-			} catch (e) {
-				if (e.code !== 'EEXIST') throw e;
-				appeared = true; // a board was saved there meanwhile: judge it like any other
-			} finally {
-				fs.rmSync(tmp, { force: true });
-			}
-			if (appeared && !again) step(true, held);
+			// mark goes in only if the name is still free; a board saved there meanwhile is judged
+			// like any other.
+			if (!place(markText(null), legacy) && !again) step(true);
 			return;
 		}
 		let parsed;
@@ -227,57 +214,61 @@ function migrateLegacy(base) {
 			parsed = undefined;
 		}
 		if (parsed && parsed.moved) return; // already moved
-		/** Put the mark in the old place (atomically, over the old board). */
-		const mark = (backup) => {
-			const tmp = `${legacy}.tmp-${process.pid}`;
-			fs.writeFileSync(tmp, markText(backup));
-			fs.renameSync(tmp, legacy);
-		};
-		if (fs.existsSync(path.join(target, 'board.json'))) {
+		if (fs.existsSync(targetBoard) || newestIn(path.join(target, 'revs')) !== undefined) {
 			// A move cut short after the board went in but before the mark: the old board, the
-			// newest backup and the new board are still the same bytes (nothing was saved to either
-			// since). Finish the move. Anything else is left for a person to look at.
+			// newest backup and the new board are still the same bytes (nothing was read or saved at
+			// the new place since; the first read there makes it a revision). Finish the move.
+			// Anything else is left for a person to look at.
 			const backup = newestBackup(base);
 			const same = (p) => bytesOf(p)?.equals(raw) === true;
-			if (backup && same(path.join(backup, 'board.json')) && same(path.join(target, 'board.json'))) {
-				if (!held()) throw new Error('board state move: lock lost before marking the old place');
+			if (backup && same(path.join(backup, 'board.json')) && same(targetBoard)) {
 				moveEvents();
-				mark(path.relative(base, backup));
+				replace(markText(path.relative(base, backup)), legacy);
 				console.log(`board api: finished moving ${legacy} to ${target}/ (copy in ${backup})`);
 				return;
 			}
-			console.error(`board api: ${legacy} and ${target}/board.json both exist and differ; the second is used, the first left as it is`);
+			console.error(`board api: ${legacy} left as it is: ${target}/ already holds a board that differs`);
 			return;
 		}
-		// The backup is written in a temporary folder and put in place whole.
+		// The backup is written in a temporary folder and put in place whole. Its name carries this
+		// process's id, so two servers starting in the same millisecond do not meet.
 		const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-		const backup = path.join(base, 'backup', `before-projects-${stamp}`);
-		const backupTmp = path.join(base, 'backup', `.tmp-${process.pid}-${stamp}`);
-		fs.mkdirSync(backupTmp, { recursive: true });
-		fs.writeFileSync(path.join(backupTmp, 'board.json'), raw);
-		if (fs.existsSync(events)) fs.copyFileSync(events, path.join(backupTmp, 'board-events.jsonl'));
-		fs.renameSync(backupTmp, backup);
-		// The board goes in whole (written, then put in place by rename), then the history; only
-		// then is the old place marked.
-		fs.mkdirSync(target, { recursive: true });
-		const tmp = path.join(target, `board.json.tmp-${process.pid}`);
-		fs.writeFileSync(tmp, raw);
-		// Only into a free name: a board another server put there meanwhile is judged, not replaced.
+		const backupDir = path.join(base, 'backup');
+		const backup = path.join(backupDir, `before-projects-${stamp}-${process.pid}`);
+		fs.mkdirSync(backupDir, { recursive: true });
+		const backupTmp = tmpIn(backupDir);
 		try {
-			fs.linkSync(tmp, path.join(target, 'board.json'));
-		} catch (e) {
-			if (e.code !== 'EEXIST') throw e;
-			if (!again) step(true, held);
-			return;
+			fs.mkdirSync(backupTmp);
+			fs.writeFileSync(path.join(backupTmp, 'board.json'), raw);
+			try {
+				fs.copyFileSync(events, path.join(backupTmp, 'board-events.jsonl'));
+			} catch (e) {
+				if (e.code !== 'ENOENT') throw e;
+				// None, or moved to the new place by another server meanwhile. Then this backup only
+				// duplicates that server's, made first; the history is copied from there if it can be
+				// (it may hold changes saved since, never fewer than before projects).
+				try {
+					fs.copyFileSync(targetEvents, path.join(backupTmp, 'board-events.jsonl'));
+				} catch (e2) {
+					if (e2.code !== 'ENOENT') console.error(`board api: backup without history (${targetEvents}: ${e2?.message ?? e2})`);
+				}
+			}
+			fs.renameSync(backupTmp, backup);
 		} finally {
-			fs.rmSync(tmp, { force: true });
+			quietRm(backupTmp);
 		}
-		if (!held()) throw new Error('board state move: lock lost before marking the old place');
+		// The board goes in whole, into a free name only: a board another server put there meanwhile
+		// is judged, not replaced. Then the history; only then is the old place marked.
+		fs.mkdirSync(target, { recursive: true });
+		if (!place(raw, targetBoard)) {
+			if (!again) step(true);
+			return;
+		}
 		moveEvents();
-		mark(path.relative(base, backup));
+		replace(markText(path.relative(base, backup)), legacy);
 		console.log(`board api: moved ${legacy} to ${target}/ (copy in ${backup})`);
 	};
-	locked(base, (held) => step(false, held));
+	step(false);
 }
 
 class BadRequest extends Error {
@@ -485,7 +476,7 @@ export function createBoardApi(stateDir) {
 	};
 
 	// Every request runs after the previous one finished, so two POSTs never interleave a
-	// read-modify-write in this process (the lock does the same between processes).
+	// read-modify-write in this process (between processes, see makeStore).
 	let queue = Promise.resolve();
 	const serial = (fn) => {
 		const run = queue.then(fn, fn);
@@ -563,65 +554,104 @@ export function createBoardApi(stateDir) {
 
 function makeStore(dir) {
 	const file = path.join(dir, 'board.json');
+	const revs = path.join(dir, 'revs');
 	const events = path.join(dir, 'board-events.jsonl');
+	const revFile = (n) => path.join(revs, `${n}.json`);
 
-	const read = () => {
-		let raw;
-		try {
-			raw = fs.readFileSync(file, 'utf8');
-		} catch (e) {
-			if (e.code === 'ENOENT') return empty();
-			throw e;
-		}
-		// A file that does not parse is left untouched for a person to look at; the API refuses
-		// to write over it.
+	/**
+	 * A saved state. A file that does not parse is left untouched for a person to look at, and so is
+	 * one damaged in part (requests that are not a list, an entry or a request whose fields are not of
+	 * their kind, …): a change made on top of it would lose or harden the damage.
+	 */
+	const parse = (raw, where) => {
 		const s = JSON.parse(raw);
-		// The same goes for a file damaged in part (requests that are not a list, an entry or a
-		// request whose fields are not of their kind, …): writing would lose or harden the damage.
-		if (!whole(s)) throw new Error('board.json has an unknown shape');
+		if (!whole(s)) throw new Error(`${where} has an unknown shape`);
 		return { ...empty(), ...s };
 	};
-	/** The revision now on disk (0 for no file). */
-	const revOnDisk = () => {
-		try {
-			return JSON.parse(fs.readFileSync(file, 'utf8')).rev ?? 0;
-		} catch (e) {
-			if (e.code === 'ENOENT') return 0;
-			throw e;
+
+	/** The board now: the newest revision (in a folder from before revisions, board.json becomes the first). */
+	const read = () => {
+		for (let i = 0; i < 3; i++) {
+			// board.json first, then revs/: a board.json that became a revision is in revs/ by then.
+			let raw;
+			try {
+				raw = fs.readFileSync(file);
+			} catch (e) {
+				if (e.code !== 'ENOENT') throw e;
+			}
+			let old;
+			try {
+				old = raw === undefined ? undefined : JSON.parse(raw.toString('utf8'));
+			} catch {
+				old = undefined;
+			}
+			const marked = isObj(old) && old.moved !== undefined;
+			const n = newestIn(revs);
+			if (n !== undefined) {
+				// No board.json beside revisions (its mark failed to go in after the first save): put it in.
+				// A board.json that appeared meanwhile is read and judged again; a mark that cannot be
+				// written does not stop the revisions from being read.
+				if (raw === undefined) {
+					try {
+						if (!place(REVS_MARK, file)) continue;
+					} catch (e) {
+						console.error(`board api: could not mark ${file}: ${e?.message ?? e}`);
+					}
+				}
+				if (raw !== undefined && !marked) {
+					// The board the first revision was made from (its server stopped or has yet to mark
+					// it) is marked here. Any other board there was saved beside the revisions, by an
+					// older server: building on the revisions would drop it, so nothing is read or saved
+					// until a person makes it the next revision or removes it.
+					const madeFirst = isObj(old) && Number.isSafeInteger(old.rev) && bytesOf(revFile(old.rev))?.equals(raw) === true;
+					if (!madeFirst) throw new Error(`${file} holds a board saved beside ${revs} (by an older server?): make it the next revision by hand, or remove it`);
+					replace(REVS_MARK, file);
+				}
+				const s = parse(fs.readFileSync(revFile(n), 'utf8'), revFile(n));
+				if (s.rev !== n) throw new Error(`${revFile(n)} holds revision ${s.rev}`);
+				return s;
+			}
+			if (raw === undefined) return empty();
+			if (marked) throw new Error(`${file} says the board is in ${revs}, which holds no revision`);
+			const s = parse(raw.toString('utf8'), file);
+			fs.mkdirSync(revs, { recursive: true });
+			place(raw, revFile(s.rev)); // taken: another server's first read did the same; read again either way
 		}
-	};
-	/**
-	 * Write s over the board read at revision base. Just before it lands, the lock must still be
-	 * this writer's and the board still at base; otherwise nothing is written (the page sends again).
-	 */
-	const write = (s, held, base) => {
-		const tmp = `${file}.tmp-${process.pid}`;
-		fs.writeFileSync(tmp, JSON.stringify(s, null, '\t') + '\n');
-		if (!held() || revOnDisk() !== base) {
-			fs.rmSync(tmp, { force: true });
-			throw new Error('board state changed while saving; not saved');
-		}
-		fs.renameSync(tmp, file);
+		throw new Error(`board state: could not read ${revs}`);
 	};
 
-	/** Read, apply and write one change under the lock (another server may share the folder). */
+	let swept = false;
+	/** Make one change the revision after the newest (another server may share the folder). */
 	const change = (op, from) => {
-		fs.mkdirSync(dir, { recursive: true });
-		return locked(dir, (held) => {
+		if (!swept) {
+			sweep(dir);
+			sweep(revs);
+			swept = true;
+		}
+		for (let attempt = 0; attempt < 100; attempt++) {
 			const s = read();
-			const base = s.rev;
 			const now = new Date().toISOString();
 			const extra = apply(s, op, now);
-			write(s, held, base);
-			// The change is saved once the state file is written. A history line that cannot be
-			// appended must not turn that into an error: the page would send the change again.
+			if (!Number.isSafeInteger(s.rev)) throw new Error('board state: revision number out of range');
+			fs.mkdirSync(revs, { recursive: true });
+			// Taken: another server made this revision first. Apply the change again on top of it.
+			if (!place(text(s), revFile(s.rev))) continue;
+			// The change is saved once its revision is in place. What follows must not turn that into
+			// an error: the page would send the change again.
+			try {
+				// A new board's first revision: mark board.json too, so an older server does not start one there.
+				if (!fs.existsSync(file)) place(REVS_MARK, file);
+			} catch (e) {
+				console.error('board api: change saved, but board.json was not marked:', e?.message ?? e);
+			}
 			try {
 				fs.appendFileSync(events, JSON.stringify({ t: now, from, ...op, ...extra, rev: s.rev }) + '\n');
 			} catch (e) {
 				console.error('board api: change saved, but the history line was not written:', e?.message ?? e);
 			}
 			return s;
-		});
+		}
+		throw new Error('board state: other saves kept coming first; not saved');
 	};
 
 	return { read, change };

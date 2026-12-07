@@ -9,7 +9,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createBoardApi } from './board-api.mjs';
+import { createBoardApi, hasState } from './board-api.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => {
@@ -122,7 +122,7 @@ const handler = (req, res) => {
 			// does not start a new one); see knownBoards.
 			// A project with saved state is known too, so a server started while the build is empty
 			// still answers for it.
-			if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (stateDir && fs.existsSync(path.join(stateDir, ...key.split('/'), 'board.json'))))) knownBoards.add(key);
+			if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (stateDir && hasState(stateDir, key)))) knownBoards.add(key);
 			const known = knownBoards.has(key);
 			if (boardApi && api[3] === 'board' && known) {
 				// A rejected promise nobody handles ends the process: answer 500 instead.

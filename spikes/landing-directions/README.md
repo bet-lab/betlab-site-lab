@@ -118,7 +118,12 @@ node scripts/brand-sync.mjs <브랜드 리포를 받은 폴더>
 `serve/install.sh install <port>`가 사용자 LaunchAgent로 띄우고(기록은 `~/Library/Logs/betlab-site/`),
 `serve/install.sh uninstall`이 내린다. 사설망 프록시는 따로 붙인다.
 `--state <폴더>`를 주면 보드의 저장 API(`GET/POST /<종류>/<프로젝트>/api/board`, `serve/board-api.mjs`)를 연다. 빌드에 보드 페이지가 있는
-프로젝트만 답하고, 프로젝트마다 `<폴더>/<종류>/<프로젝트>/board.json`과 변경 기록을 둔다. `/api/board`만 쓰면 betlab의 것이다(프로젝트 이전의 주소).
-(설치기는 `~/Library/Application Support/betlab-site/`, `SPIKE_STATE`로 바꿀 수 있다.) 여러 서버가 한 폴더를 같이 써도 된다 — 쓰기는 폴더의 잠금 아래에서 한다.
+프로젝트만 답한다. `/api/board`만 쓰면 betlab의 것이다(프로젝트 이전의 주소).
+(설치기는 `~/Library/Application Support/betlab-site/`, `SPIKE_STATE`로 바꿀 수 있다.) 프로젝트마다 `<폴더>/<종류>/<프로젝트>/`에
+저장한 판을 하나씩 `revs/<판 번호>.json`으로 두고(가장 큰 번호가 지금의 보드), 변경 기록을 `board-events.jsonl`에 둔다.
+지금의 보드는 API(`curl …/<종류>/<프로젝트>/api/board`)나 가장 큰 번호의 판 파일로 읽는다. `board.json`은 판이 `revs/`에 있다는 표시다.
+여러 서버가 한 폴더를 같이 써도 된다 — 판 하나는 한 번만 만들어지고, 다른 서버가 같은 번호를 먼저 만들었으면 그 위에 다시 적용한다.
+`revs/`의 파일은 지우지 않는다. 판 파일이 생기기 전의 폴더는 처음 읽을 때 `board.json`을 첫 판으로 삼고 그 자리에 표시를 둔다.
+옛 코드의 서버는 표시를 보드로 읽지 못해 저장을 거절한다. 판 옆의 `board.json`에 보드가 다시 저장돼 있으면 서버는 그 위에 쌓지 않고 거절한다.
 프로젝트 이전의 `<폴더>/board.json`은 새 코드의 서버가 처음 뜰 때 `sites/betlab/`으로 옮기고, 옮기기 전 사본을 `<폴더>/backup/before-projects-<시각>/`에 남긴다.
 옛 자리에는 옮겼다는 표시만 남아, 옛 코드의 서버는 그 파일을 읽지 못하고 쓰지도 않는다.
