@@ -2,7 +2,7 @@
 	// The hub's first screen: every kind of work (/<kind>/) and its projects (/<kind>/<project>/).
 	// The first board stood here before the hub; an address with that board's query (?view=, ?open=,
 	// the filters) goes to the project's board. That board is gone and its query meant other things,
-	// so the query is dropped.
+	// so the query is dropped (the anchor is kept).
 	import { onMount } from 'svelte';
 	import HubFrame from '#lib/hub/HubFrame.svelte';
 	import KindList from '#lib/hub/KindList.svelte';
@@ -14,7 +14,7 @@
 
 	onMount(() => {
 		const sp = new URLSearchParams(location.search);
-		if (firstBoardKeys.some((k) => sp.has(k))) location.replace(`${rootBoard}/`);
+		if (firstBoardKeys.some((k) => sp.has(k))) location.replace(`${rootBoard}/${location.hash}`);
 	});
 </script>
 

@@ -8,14 +8,24 @@
 // A file already at the new place is kept as it is and the old one left where it was (listed as
 // "both"); nothing is overwritten or deleted. Run `pnpm media:manifest` afterwards if the list of
 // media changed.
-import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, statSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+//
+// The media of pages removed with the move (removedStatic) is only listed; no page uses it, and the
+// build's media check fails while it is on disk. `--removed-to <folder>` moves it there, out of the
+// repository (<folder>/<old>/media/), keeping what is already there.
+import { constants, copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, rmdirSync, statSync, unlinkSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { movedStatic } from '../src/lib/hub/moved.ts';
+import { movedStatic, removedStatic } from '../src/lib/hub/moved.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const staticDir = join(root, 'static');
 const dry = process.argv.includes('--dry');
+const at = process.argv.indexOf('--removed-to');
+const removedTo = at > 0 ? process.argv[at + 1] : undefined;
+if (at > 0 && !removedTo) {
+	console.error('--removed-to needs a folder');
+	process.exit(2);
+}
 
 /** Every file under dir, as paths relative to it. */
 function files(dir) {
@@ -35,25 +45,53 @@ function pruneEmpty(dir) {
 	if (readdirSync(dir).length === 0) rmdirSync(dir);
 }
 
+/** Move every file of src to the same place under dst; a file already there stays and is counted. */
+function moveAll(src, dst) {
+	let n = 0;
+	let kept = 0;
+	for (const f of files(src)) {
+		const a = join(src, f);
+		const b = join(dst, f);
+		if (existsSync(b)) {
+			kept++;
+			console.log(`both  ${relative(root, a)}  (kept; ${b} exists)`);
+			continue;
+		}
+		if (dry) {
+			n++;
+			continue;
+		}
+		mkdirSync(dirname(b), { recursive: true });
+		// Never over a file that appeared meanwhile: a hard link (or, across disks, a copy) fails
+		// when the name is taken, and the old name goes only once the new one is in place.
+		try {
+			try {
+				linkSync(a, b);
+			} catch (e) {
+				if (e.code !== 'EXDEV') throw e;
+				copyFileSync(a, b, constants.COPYFILE_EXCL);
+			}
+		} catch (e) {
+			if (e.code !== 'EEXIST') throw e;
+			kept++;
+			console.log(`both  ${relative(root, a)}  (kept; ${b} exists)`);
+			continue;
+		}
+		unlinkSync(a);
+		n++;
+	}
+	return [n, kept];
+}
+
 let moved = 0;
 let both = 0;
 for (const [from, to] of movedStatic) {
 	const src = join(staticDir, from, 'media');
 	const dst = join(staticDir, to, 'media');
 	if (!existsSync(src)) continue;
-	for (const f of files(src)) {
-		const a = join(src, f);
-		const b = join(dst, f);
-		if (existsSync(b)) {
-			both++;
-			console.log(`both  ${relative(root, a)}  (kept; ${relative(root, b)} is used)`);
-			continue;
-		}
-		moved++;
-		if (dry) continue;
-		mkdirSync(dirname(b), { recursive: true });
-		renameSync(a, b);
-	}
+	const [n, kept] = moveAll(src, dst);
+	moved += n;
+	both += kept;
 	if (!dry) {
 		pruneEmpty(src);
 		// The old folder itself goes too once nothing is left in it (git moved its tracked files).
@@ -62,3 +100,22 @@ for (const [from, to] of movedStatic) {
 	console.log(`${dry ? 'would move' : 'moved'}  static/${from}/media → static/${to}/media`);
 }
 console.log(`${moved} file(s) ${dry ? 'to move' : 'moved'}${both ? `, ${both} left at the old place (already at the new one)` : ''}`);
+
+let left = 0;
+for (const slug of removedStatic) {
+	const src = join(staticDir, slug, 'media');
+	if (!existsSync(src)) continue;
+	if (!removedTo) {
+		left++;
+		console.log(`removed page: static/${slug}/media is unused (move it out with --removed-to <folder>)`);
+		continue;
+	}
+	const dst = resolve(removedTo, slug, 'media');
+	const [n, kept] = moveAll(src, dst);
+	if (!dry) {
+		pruneEmpty(src);
+		pruneEmpty(join(staticDir, slug));
+	}
+	console.log(`${dry ? 'would move' : 'moved'}  static/${slug}/media → ${dst} (${n} file(s)${kept ? `, ${kept} kept` : ''})`);
+}
+if (left) process.exitCode = 1;

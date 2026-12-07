@@ -57,4 +57,8 @@ export const movedStatic: [string, string][] = [
 	].map((d): [string, string] => [d, `sites/betlab/${d}`])
 ];
 
+/** Media folders under static/ whose pages were removed with the move: an older checkout still has
+ * their git-ignored files, which no page uses (scripts/hub-move-media.mjs --removed-to moves them out). */
+export const removedStatic = ['concepts-7'];
+
 export const moveOf = (from: string) => moves.find((m) => m.from === from);

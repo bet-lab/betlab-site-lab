@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A moved address: go to the new one at once, with the query and the anchor (a board tab's old
-	// page turns its query into the tab's; a removed page's query is dropped). The link is there for
+	// page turns its query into the tab's; a removed page's query is dropped, its anchor kept). The link is there for
 	// a browser without scripts.
 	import { onMount } from 'svelte';
 	import { boardTab } from '#lib/board-v6/forward.js';
@@ -15,7 +15,7 @@
 	onMount(() => {
 		const { tab, dropQuery } = data.move;
 		if (tab) href = `${target}${boardTab(tab, location.search)}${location.hash}`;
-		else if (!dropQuery) href = `${target}${location.search}${location.hash}`;
+		else href = `${target}${dropQuery ? '' : location.search}${location.hash}`;
 		location.replace(href);
 	});
 </script>

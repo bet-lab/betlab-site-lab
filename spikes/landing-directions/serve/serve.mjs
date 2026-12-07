@@ -24,6 +24,8 @@ const logFile = opt('log', '');
 const instanceId = opt('id', '');
 const stateDir = opt('state', '');
 const boardApi = stateDir ? createBoardApi(stateDir) : null;
+/** Projects (<kind>/<project>) whose board page this server has seen in the build. */
+const knownBoards = new Set();
 const types = {
 	'.html': 'text/html; charset=utf-8',
 	'.js': 'text/javascript; charset=utf-8',
@@ -98,8 +100,10 @@ const handler = (req, res) => {
 			// The project whose board this is: from the address, betlab's for the bare /api/board.
 			const key = api[1] ? `${api[1]}/${api[2]}` : 'sites/betlab';
 			// Only a project with a board page in the build has a board state (a mistyped address
-			// does not start a new one).
-			const known = fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html'));
+			// does not start a new one). Once seen, a project stays known, so a page opened while the
+			// build is being replaced is not told there is no server (it would keep changes locally).
+			if (!knownBoards.has(key) && fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html'))) knownBoards.add(key);
+			const known = knownBoards.has(key);
 			if (boardApi && api[3] === 'board' && known) {
 				// A rejected promise nobody handles ends the process: answer 500 instead.
 				boardApi(req, res, String(from ?? ''), key)
