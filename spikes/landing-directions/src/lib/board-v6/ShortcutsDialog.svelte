@@ -11,6 +11,19 @@
 
 	const groups: { title: string; rows: [string[], string][] }[] = [
 		{
+			title: '시안 탭',
+			rows: [
+				[['↑', '↓'], '앞 시안 · 다음 시안 (J · K도 같다)'],
+				[['1', '2', '3', '4'], bucketKeys.map((b) => bucketNames.study[b]).join(' · ')],
+				[['+', '−'], '좋아요 · 싫어요'],
+				[['0'], '평가 지우기'],
+				[['N'], '메모 쓰기'],
+				[['R'], '요청에 담기 · 빼기'],
+				[['Enter'], '흐름 보기'],
+				[['Esc'], '시안 놓기']
+			]
+		},
+		{
 			title: '요소 탭 (격자 · 하나씩)',
 			rows: [
 				[['←', '→', '↑', '↓'], '옮기기 (Shift와 함께: 여러 개 고르기)'],
@@ -45,14 +58,15 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="sm:max-w-md">
+	<!-- One column would be 888 px tall (too tall for a low window): two columns, side by side. -->
+	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>단축키</Dialog.Title>
 			<Dialog.Description>글을 쓰는 칸 안에서는 동작하지 않는다.</Dialog.Description>
 		</Dialog.Header>
-		<div class="grid gap-5">
+		<div class="grid gap-5 sm:grid-cols-2 sm:gap-x-8">
 			{#each groups as g (g.title)}
-				<section class="grid gap-2">
+				<section class="grid gap-2 self-start">
 					<h3 class="text-xs font-medium text-muted-foreground">{g.title}</h3>
 					<dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-[13px]">
 						{#each g.rows as [keys, what] (what)}

@@ -2,7 +2,7 @@
 	// Board v6 (from v5) 시안 tab (the first step): one Card per study — its recording, its elements in scroll
 	// order, and where the study goes (its elements follow it). "흐름 보기" opens the study live
 	// from the top, ready to play. Revisions sit under the original.
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Play from '@lucide/svelte/icons/play';
 	import Waves from '@lucide/svelte/icons/audio-waveform';
@@ -15,7 +15,8 @@
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studies, type BoardEl } from '../board/studies.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
-	import { ROOT } from '../board-v2/model.js';
+	import { ROOT, commandOf } from '../board-v2/model.js';
+	import { keyBelongsElsewhere } from '../board-v4/keys.js';
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
@@ -29,8 +30,11 @@
 		onflow: (slug: string) => void;
 		/** Open the study's spec on the 스펙 tab (a quiet link at the title row's right end). */
 		onspec?: (slug: string) => void;
+		onhelp?: () => void;
+		/** A layer is open over the tab (the live view, the request panel): keys belong to it. */
+		paused?: boolean;
 	};
-	let { board, elsByStudy, onopen, onflow, onspec }: Props = $props();
+	let { board, elsByStudy, onopen, onflow, onspec, onhelp, paused = false }: Props = $props();
 	let undecidedOnly = $state(false);
 	const shownStudies = $derived(undecidedOnly ? studies.filter((s) => !board.item(s.slug).bucket) : studies);
 
@@ -38,7 +42,96 @@
 	onMount(() => (mounted = true));
 	let playing = $state<string[]>([]);
 	let noRecording = $state<string[]>([]);
+
+	// Keys: ↑↓ (J K) move between cards; the keys of the 요소 tab act on the card moved to.
+	// The card is marked only after a key moved to it, as a focus ring is (a click marks nothing), and
+	// only that card shows the keys: the other cards look as they do for the mouse.
+	let active = $state('');
+	let byKey = $state(false);
+	const cardOf = (slug: string) => document.querySelector<HTMLElement>(`[data-study-card="${slug}"]`);
+	function headerBottom() {
+		return document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+	}
+	/** The first card still showing below the sticky header (the one being read). */
+	function cardInView() {
+		const hb = headerBottom();
+		return (
+			shownStudies.find((s) => (cardOf(s.slug)?.getBoundingClientRect().bottom ?? 0) > hb + 24)?.slug ?? shownStudies[0]?.slug
+		);
+	}
+	async function moveTo(slug: string | undefined) {
+		if (!slug) return;
+		active = slug;
+		byKey = true;
+		await tick();
+		const el = cardOf(slug);
+		if (!el) return;
+		// The card's top just under the header, so each step reads from the title.
+		window.scrollBy({ top: el.getBoundingClientRect().top - headerBottom() - 12 });
+		el.focus({ preventScroll: true });
+	}
+	function step(dir: 1 | -1) {
+		const i = shownStudies.findIndex((s) => s.slug === active);
+		if (i < 0 || !byKey) return void moveTo(cardInView());
+		void moveTo(shownStudies[Math.min(shownStudies.length - 1, Math.max(0, i + dir))]?.slug);
+	}
+	function onkeydown(e: KeyboardEvent) {
+		if (paused || e.defaultPrevented || keyBelongsElsewhere(e)) return;
+		const c = commandOf(e);
+		if (!c) return;
+		if (c.k === 'help') {
+			e.preventDefault();
+			return void onhelp?.();
+		}
+		const down = c.k === 'next' || (c.k === 'move' && c.dir === 'down');
+		const up = c.k === 'prev' || (c.k === 'move' && c.dir === 'up');
+		if (down || up) {
+			e.preventDefault();
+			return step(down ? 1 : -1);
+		}
+		if (!active || !byKey || !shownStudies.some((s) => s.slug === active)) return;
+		const slug = active;
+		const t = e.target as HTMLElement;
+		const onCard = t === document.body || t === cardOf(slug);
+		switch (c.k) {
+			case 'bucket': {
+				// With "안 정한 것만" the card leaves the list: carry on to the next one.
+				const i = shownStudies.findIndex((s) => s.slug === slug);
+				const after = shownStudies[i + 1]?.slug ?? shownStudies[i - 1]?.slug;
+				void board.send({ op: 'item', id: slug, patch: { bucket: c.b } });
+				if (undecidedOnly && after) void moveTo(after);
+				return;
+			}
+			case 'like':
+			case 'dislike': {
+				const v = c.k === 'like' ? 1 : -1;
+				const cur = board.item(slug).like ?? 0;
+				void board.send({ op: 'item', id: slug, patch: { like: cur === v ? 0 : v, reasons: [] } });
+				return;
+			}
+			case 'clear':
+				void board.send({ op: 'item', id: slug, patch: { like: 0, reasons: [] } });
+				return;
+			case 'basket':
+				return toggleBasket(slug);
+			case 'note':
+				e.preventDefault();
+				return void cardOf(slug)?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+			case 'open':
+				if (!onCard) return;
+				e.preventDefault();
+				return onflow(slug);
+			case 'esc':
+				byKey = false;
+				active = '';
+				t.blur?.();
+				return;
+		}
+	}
+	const marked = (slug: string) => byKey && active === slug;
 </script>
+
+<svelte:window {onkeydown} onpointerdown={() => (byKey = false)} />
 
 {#snippet actions(slug: string, n: number, inBasket: boolean)}
 	<Button variant="outline" size="sm" onclick={() => onflow(slug)} disabled={!n} data-flow-study={slug}><Waves />흐름 보기</Button>
@@ -60,7 +153,12 @@
 	{#each shownStudies as s (s.slug)}
 		{@const els = [...(elsByStudy[s.slug] ?? [])].sort((a, b) => a.at - b.at)}
 		{@const inBasket = ui.basket.includes(s.slug)}
-		<Card.Root class="gap-3 py-3 shadow-none {s.revises ? 'ml-6 bg-muted/30 max-sm:ml-3' : ''}">
+		<Card.Root
+			class="gap-3 py-3 shadow-none outline-none {s.revises ? 'ml-6 bg-muted/30 max-sm:ml-3' : ''} {marked(s.slug) ? 'ring-2 ring-foreground' : ''}"
+			tabindex={-1}
+			data-study-card={s.slug}
+			data-key-target={marked(s.slug) ? '' : undefined}
+		>
 			<Card.Header class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4">
 				<Card.Title class="text-sm"><span class="mr-1.5 tabular-nums">{s.label}</span>{s.nameKo}</Card.Title>
 				<Card.Description class="text-xs">{s.round}차 · {s.name}</Card.Description>
@@ -126,7 +224,7 @@
 					{/each}
 				</div>
 				<div class="grid content-start gap-2">
-					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={false} />
+					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={marked(s.slug)} />
 					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">{@render actions(s.slug, els.length, inBasket)}</div>
 				</div>
 			</Card.Content>

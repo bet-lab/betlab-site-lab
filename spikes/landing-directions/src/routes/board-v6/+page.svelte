@@ -986,7 +986,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={openSpec} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={openSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
