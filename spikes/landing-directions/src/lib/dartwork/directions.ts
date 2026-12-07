@@ -8,6 +8,7 @@ export const directions: Direction[] = [
 	// Round 3: effects the earlier studies do not use, one per study, each carrying the five fields.
 	{ slug: 'solver', round: 3, label: 'S1', name: 'A field solved live, handed from one problem to the next', nameKo: '살아 있는 계산 — 그 자리에서 풀리는 장 하나가 주제마다 다음 문제를 넘겨받는다' },
 	{ slug: 'liquid', round: 3, label: 'L1', name: 'One liquid-metal surface, a state for each field', nameKo: '액체 금속 표면 — 표면 한 장이 끊기지 않은 채 주제마다 다른 상태가 된다' },
+	{ slug: 'type', round: 3, label: 'T1', name: 'The letters of a question move to spell its field', nameKo: '문제가 답이 되는 글자 — 물음 문장의 글자가 자리를 옮겨 주제의 낱말이 된다' },
 	// Round 2: one device that carries the whole scroll, taking a different form in each field.
 	{ slug: 'quiet-v2', round: 2, label: 'Q1 v2', name: 'One point cloud, a form for each field', nameKo: 'Q1 수정판 — 점구름 한 벌이 분야마다 다른 형태로 바뀌며 페이지 끝까지 이어진다' },
 	{ slug: 'object-v2', round: 2, label: 'O1 v2', name: 'One beam through a different piece of glass for each field', nameKo: 'O1 수정판 — 한 줄기 빛이 분야마다 다른 유리 조각을 지나 끝까지 간다' },
