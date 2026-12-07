@@ -126,8 +126,8 @@
 		</div>
 		<aside bind:this={panel} class="flex min-h-0 flex-col border-l max-md:max-h-[42dvh] max-md:border-t max-md:border-l-0">
 			<div class="flex items-center gap-1.5 border-b p-2">
-				<Button variant="outline" size="sm" class="h-8 text-[13px]" disabled={!prev} onclick={() => go(prev)} aria-keyshortcuts="ArrowLeft"><ChevronLeft />이전</Button>
-				<Button variant="outline" size="sm" class="h-8 text-[13px]" disabled={!next} onclick={() => go(next)} aria-keyshortcuts="ArrowRight">다음<ChevronRight /></Button>
+				<Button variant="outline" size="icon" class="size-8" disabled={!prev} onclick={() => go(prev)} aria-keyshortcuts="ArrowLeft" aria-label="이전" title="이전 (←)"><ChevronLeft /></Button>
+				<Button variant="outline" size="icon" class="size-8" disabled={!next} onclick={() => go(next)} aria-keyshortcuts="ArrowRight" aria-label="다음" title="다음 (→)"><ChevronRight /></Button>
 				<span class="flex-1"></span>
 				<Dialog.Close>
 					{#snippet child({ props })}

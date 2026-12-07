@@ -105,16 +105,18 @@
 		>
 		<span class="flex-1"></span>
 		<div class="flex items-center gap-1.5">
-			<Button variant="outline" size="sm" class="h-8 text-[13px]" disabled={index === 0} onclick={() => onjump(index - 1)} aria-keyshortcuts="ArrowLeft"
-				><ChevronLeft />이전</Button
+			<Button variant="outline" size="icon" class="size-8" disabled={index === 0} onclick={() => onjump(index - 1)} aria-keyshortcuts="ArrowLeft" aria-label="이전" title="이전 (←)"
+				><ChevronLeft /></Button
 			>
 			<Button
 				variant="outline"
-				size="sm"
-				class="h-8 text-[13px]"
+				size="icon"
+				class="size-8"
 				disabled={index >= queue.length - 1}
 				onclick={() => onjump(index + 1)}
-				aria-keyshortcuts="ArrowRight">다음<ChevronRight /></Button
+				aria-keyshortcuts="ArrowRight"
+				aria-label="다음"
+				title="다음 (→)"><ChevronRight /></Button
 			>
 			<Button variant="ghost" size="sm" onclick={onexit} class="h-8 text-[13px] max-md:hidden" aria-keyshortcuts="Escape"
 				>격자로 <Kbd>Esc</Kbd></Button
