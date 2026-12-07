@@ -31,13 +31,18 @@ const boardApi = stateDir ? createBoardApi(stateDir) : null;
  * server (it would then keep its changes in the browser).
  */
 const knownBoards = new Set();
-for (const kind of fs.existsSync(root) ? fs.readdirSync(root) : []) {
-	const kindDir = path.join(root, kind);
-	if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(kind) || !fs.statSync(kindDir).isDirectory()) continue;
-	for (const project of fs.readdirSync(kindDir)) {
-		if (/^[a-z0-9][a-z0-9-]{0,63}$/.test(project) && fs.existsSync(path.join(kindDir, project, 'board', 'index.html'))) {
-			knownBoards.add(`${kind}/${project}`);
-		}
+const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** A folder's entries; none when it is gone or not a folder (the build may be being replaced). */
+const entries = (dir) => {
+	try {
+		return fs.readdirSync(dir);
+	} catch {
+		return [];
+	}
+};
+for (const kind of entries(root).filter((n) => NAME.test(n))) {
+	for (const project of entries(path.join(root, kind)).filter((n) => NAME.test(n))) {
+		if (fs.existsSync(path.join(root, kind, project, 'board', 'index.html'))) knownBoards.add(`${kind}/${project}`);
 	}
 }
 const types = {

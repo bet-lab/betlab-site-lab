@@ -67,35 +67,39 @@ const ageOf = (p) => {
 	}
 };
 
-/** Take a file or folder out of the way atomically (rename), then delete it. */
+/** Take a file or folder out of the way atomically (rename), then delete it. False when it was gone. */
 const discard = (p, tag) => {
 	const away = `${p}.gone-${tag}`;
 	try {
 		fs.renameSync(p, away);
-	} catch {
-		return false; // gone already
+	} catch (e) {
+		if (e.code === 'ENOENT') return false;
+		throw e;
 	}
 	fs.rmSync(away, { recursive: true, force: true });
 	return true;
 };
 
 /**
- * Run fn while holding <dir>/.lock. The lock is a file naming its owner (process id and a token). It
- * is written under a temporary name and linked into place, which fails when the name is taken, so a
- * lock always names its owner; it is released by renaming it away, so it never stands half deleted.
- * A running owner's lock is waited for. A lock is taken over when its owner has ended, or when it is
- * older than HUNG_MS (a change takes milliseconds; this also covers a process id used again). A lock
- * that names no owner (a folder left by an earlier version) is taken over after STALE_MS. Taking over
- * goes through a second lock (.lock.reclaim), under which the lock is read again and removed only if
- * it is still the one judged dead; while it stands no new lock can be made, so none is removed by
- * mistake. A reclaim lock older than RECLAIM_MS was left by a process that ended while taking over.
+ * Run fn(held) while holding <dir>/.lock; held() says whether the lock is still this call's.
+ *
+ * The lock is a file naming its owner (process id and a token). It is written under a temporary name
+ * and linked into place, which fails when the name is taken, so a lock always names its owner; it is
+ * released by renaming it away, so it never stands half deleted. A running owner's lock is waited
+ * for (up to 10 s, then the change is refused). A lock is taken over when its owner has ended, when
+ * it is older than HUNG_MS (a change takes milliseconds; this also covers a process id used again),
+ * or, naming no owner (a folder left by an earlier version), when older than STALE_MS.
+ *
+ * Taking over renames the lock away and reads it: if it is not the one judged dead (a lock made in
+ * between), it is linked back when the name is still free. A lock that could not be put back is
+ * still safe: every write checks held() and the board's revision just before it lands (see
+ * makeStore), so a writer that lost its lock, or whose board changed under it, refuses instead of
+ * writing over another change.
  */
 const HUNG_MS = 60000;
 const STALE_MS = 15000;
-const RECLAIM_MS = 10000;
 function locked(dir, fn) {
 	const lock = path.join(dir, '.lock');
-	const reclaim = `${lock}.reclaim`;
 	const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 	const until = Date.now() + 10000;
 	const dead = (owner) => {
@@ -103,6 +107,24 @@ function locked(dir, fn) {
 		if (age === undefined) return false; // released meanwhile
 		if (!owner) return age > STALE_MS;
 		return !alive(owner.pid) || age > HUNG_MS;
+	};
+	const takeOver = (judged) => {
+		const grave = `${lock}.gone-${token}`;
+		try {
+			fs.renameSync(lock, grave);
+		} catch (e) {
+			if (e.code === 'ENOENT') return;
+			throw e;
+		}
+		if (readOwner(grave)?.token !== judged?.token) {
+			// A lock made after the dead one was judged: put it back if no one has taken the name.
+			try {
+				if (!fs.lstatSync(grave).isDirectory()) fs.linkSync(grave, lock);
+			} catch {
+				/* its owner finds it gone before writing (held()) */
+			}
+		}
+		fs.rmSync(grave, { recursive: true, force: true });
 	};
 	const tmp = `${lock}.new-${token}`;
 	fs.writeFileSync(tmp, JSON.stringify({ pid: process.pid, token }));
@@ -114,39 +136,28 @@ function locked(dir, fn) {
 			} catch (e) {
 				if (e.code !== 'EEXIST') throw e;
 			}
-			const owner = readOwner(lock);
-			if (dead(owner)) {
-				try {
-					fs.mkdirSync(reclaim);
-				} catch (e) {
-					if (e.code !== 'EEXIST') throw e;
-					if ((ageOf(reclaim) ?? 0) > RECLAIM_MS) discard(reclaim, token);
-					else pause(2);
-					continue;
-				}
-				try {
-					const now = readOwner(lock);
-					if (now?.token === owner?.token && dead(now)) discard(lock, token);
-				} finally {
-					fs.rmSync(reclaim, { recursive: true, force: true });
-				}
-				continue;
-			}
 			if (Date.now() > until) throw new Error(`board state is locked (${lock})`);
-			pause(1 + Math.random() * 4); // a change takes milliseconds; the jitter keeps waiters out of step
+			const owner = readOwner(lock);
+			if (dead(owner)) takeOver(owner);
+			else pause(1 + Math.random() * 4); // a change takes milliseconds; the jitter keeps waiters out of step
 		}
 	} finally {
 		fs.rmSync(tmp, { force: true });
 	}
-	// Holding the lock: clear the temporary names of processes that ended (killed while waiting).
-	for (const name of fs.readdirSync(dir)) {
-		const m = /^\.lock(?:\.reclaim)?\.(?:new|gone)-(\d+)-/.exec(name);
-		if (m && Number(m[1]) !== process.pid && !alive(Number(m[1]))) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
-	}
+	const held = () => readOwner(lock)?.token === token;
 	try {
-		return fn();
+		// Clear the temporary names of processes that ended (killed while waiting); never in the way.
+		try {
+			for (const name of fs.readdirSync(dir)) {
+				const m = /^\.lock\.(?:new|gone)-(\d+)-/.exec(name);
+				if (m && Number(m[1]) !== process.pid && !alive(Number(m[1]))) fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+			}
+		} catch (e) {
+			console.error(`board api: could not clear old lock names in ${dir}: ${e?.message ?? e}`);
+		}
+		return fn(held);
 	} finally {
-		if (readOwner(lock)?.token === token) discard(lock, token);
+		if (held()) discard(lock, token);
 	}
 }
 
@@ -185,22 +196,29 @@ function migrateLegacy(base) {
 		fs.renameSync(events, targetEvents);
 	};
 	fs.mkdirSync(base, { recursive: true });
-	locked(base, () => {
-		const raw = bytesOf(legacy);
+	const step = (again) => {
+		let raw;
+		try {
+			raw = fs.readFileSync(legacy);
+		} catch (e) {
+			if (e.code !== 'ENOENT') throw e; // unreadable is not absent: stop rather than start empty
+		}
 		if (raw === undefined) {
 			// No board from before projects: mark the place anyway, so an older server started on
 			// this folder cannot begin a betlab board there that this version would never read. The
 			// mark goes in only if the name is still free (a link fails when it is taken).
 			const tmp = `${legacy}.tmp-${process.pid}`;
 			fs.writeFileSync(tmp, markText(null));
+			let appeared = false;
 			try {
 				fs.linkSync(tmp, legacy);
 			} catch (e) {
 				if (e.code !== 'EEXIST') throw e;
-				console.error(`board api: ${legacy} appeared while being marked; left as it is, moved on the next start`);
+				appeared = true; // a board was saved there meanwhile: judge it like any other
 			} finally {
 				fs.rmSync(tmp, { force: true });
 			}
+			if (appeared && !again) step(true);
 			return;
 		}
 		let parsed;
@@ -248,7 +266,8 @@ function migrateLegacy(base) {
 		moveEvents();
 		mark(path.relative(base, backup));
 		console.log(`board api: moved ${legacy} to ${target}/ (copy in ${backup})`);
-	});
+	};
+	locked(base, () => step(false));
 }
 
 class BadRequest extends Error {
@@ -552,20 +571,38 @@ function makeStore(dir) {
 		if (!whole(s)) throw new Error('board.json has an unknown shape');
 		return { ...empty(), ...s };
 	};
-	const write = (s) => {
+	/** The revision now on disk (0 for no file). */
+	const revOnDisk = () => {
+		try {
+			return JSON.parse(fs.readFileSync(file, 'utf8')).rev ?? 0;
+		} catch (e) {
+			if (e.code === 'ENOENT') return 0;
+			throw e;
+		}
+	};
+	/**
+	 * Write s over the board read at revision base. Just before it lands, the lock must still be
+	 * this writer's and the board still at base; otherwise nothing is written (the page sends again).
+	 */
+	const write = (s, held, base) => {
 		const tmp = `${file}.tmp-${process.pid}`;
 		fs.writeFileSync(tmp, JSON.stringify(s, null, '\t') + '\n');
+		if (!held() || revOnDisk() !== base) {
+			fs.rmSync(tmp, { force: true });
+			throw new Error('board state changed while saving; not saved');
+		}
 		fs.renameSync(tmp, file);
 	};
 
 	/** Read, apply and write one change under the lock (another server may share the folder). */
 	const change = (op, from) => {
 		fs.mkdirSync(dir, { recursive: true });
-		return locked(dir, () => {
+		return locked(dir, (held) => {
 			const s = read();
+			const base = s.rev;
 			const now = new Date().toISOString();
 			const extra = apply(s, op, now);
-			write(s);
+			write(s, held, base);
 			// The change is saved once the state file is written. A history line that cannot be
 			// appended must not turn that into an error: the page would send the change again.
 			try {

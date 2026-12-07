@@ -16,7 +16,7 @@
 import { spawnSync } from 'node:child_process';
 import {
 	constants, copyFileSync, existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync,
-	rmdirSync, statSync, unlinkSync
+	renameSync, rmSync, rmdirSync, statSync, unlinkSync
 } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,17 +31,19 @@ if (at > 0 && (!removedTo || removedTo.startsWith('--'))) {
 	console.error('--removed-to needs a folder');
 	process.exit(2);
 }
-if (removedTo) {
-	// The folder, or its nearest existing parent, with links resolved, must be outside the work tree.
-	let probe = resolve(removedTo);
+/** A path with links resolved: its nearest existing parent's real path, then the rest. */
+function realOf(p) {
+	let probe = resolve(p);
 	while (!existsSync(probe)) probe = dirname(probe);
-	const real = join(realpathSync(probe), relative(probe, resolve(removedTo)));
-	const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8' }).stdout.trim();
-	const repo = realpathSync(top || root);
-	if (real === repo || real.startsWith(repo + sep)) {
-		console.error(`--removed-to must be outside the repository (${repo})`);
-		process.exit(2);
-	}
+	return join(realpathSync(probe), relative(probe, resolve(p)));
+}
+const within = (p, dir) => p === dir || p.startsWith(dir + sep);
+const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: root, encoding: 'utf8' }).stdout.trim();
+const repo = realpathSync(top || root);
+const realStatic = realOf(staticDir);
+if (removedTo && within(realOf(removedTo), repo)) {
+	console.error(`--removed-to must be outside the repository (${repo})`);
+	process.exit(2);
 }
 
 /** Every file under dir, as paths relative to it. Links are not followed (they are listed and left). */
@@ -64,10 +66,11 @@ function pruneEmpty(dir) {
 	if (readdirSync(dir).length === 0) rmdirSync(dir);
 }
 
-/** Whether two paths hold the same file (one file under two names) or the same bytes. */
+/** Whether b holds the file a (one file under two names) or the same bytes. A link at b never does. */
 function same(a, b) {
+	const y = lstatSync(b);
+	if (!y.isFile()) return false;
 	const x = statSync(a);
-	const y = statSync(b);
 	if (x.dev === y.dev && x.ino === y.ino) return true;
 	return x.size === y.size && readFileSync(a).equals(readFileSync(b));
 }
@@ -75,14 +78,25 @@ function same(a, b) {
 let conflicts = 0;
 
 /**
- * Move every file of src to the same place under dst, never over a file that is there: a hard link
+ * Move every file of src to the same place under dst (undefined when dst is refused), never over a
+ * file that is there: a hard link
  * fails when the name is taken; where links cannot be made (another disk), the file is copied to a
  * temporary name beside the new place first and linked from there. The old name goes only once the
  * new one is in place.
  */
-function moveAll(src, dst) {
+function moveAll(src, dst, outside) {
 	let n = 0;
 	let kept = 0;
+	// The new place, with links resolved, must not be the old place or inside or around it, and must
+	// stay where it belongs (under static/ for a moved folder, outside the repository for a removed one).
+	const rs = realOf(src);
+	const rd = realOf(dst);
+	const placed = (d) => (outside ? !within(d, repo) : within(d, realStatic));
+	if (within(rd, rs) || within(rs, rd) || !placed(rd)) {
+		conflicts++;
+		console.log(`skip  ${relative(root, src)}  (${dst} resolves to ${rd})`);
+		return undefined;
+	}
 	/** The new name is taken: the old file goes if it is the same file, else both stay. */
 	const taken = (a, b) => {
 		if (same(a, b)) {
@@ -97,7 +111,14 @@ function moveAll(src, dst) {
 	for (const f of files(src)) {
 		const a = join(src, f);
 		const b = join(dst, f);
-		if (existsSync(b)) {
+		const rb = realOf(dirname(b));
+		if (!within(rb, rd)) {
+			kept++;
+			conflicts++;
+			console.log(`skip  ${relative(root, a)}  (${dirname(b)} resolves to ${rb})`);
+			continue;
+		}
+		if (lstatSync(b, { throwIfNoEntry: false })) {
 			taken(a, b); // a run cut short leaves the same file at both names
 			continue;
 		}
@@ -113,17 +134,23 @@ function moveAll(src, dst) {
 				taken(a, b);
 				continue;
 			}
-			// No link possible here (another disk): copy beside the new place, then link that copy in.
-			const tmp = join(dirname(b), `.hub-move-${process.pid}-${f.split(sep).pop()}`);
+			// No link possible from here (another disk): copy beside the new place, then link that copy
+			// in. On a disk without hard links at all, the copy is renamed in if the name is still free
+			// (checked just before; nothing else writes there during a move).
+			const tmp = join(dirname(b), `.hub-move-${process.pid}-${Math.random().toString(36).slice(2)}-${f.split(sep).pop()}`);
 			copyFileSync(a, tmp, constants.COPYFILE_EXCL);
 			try {
-				linkSync(tmp, b);
-			} catch (e2) {
-				if (e2.code !== 'EEXIST') throw e2;
-				taken(a, b);
-				continue;
+				try {
+					linkSync(tmp, b);
+				} catch (e2) {
+					if (e2.code === 'EEXIST' || existsSync(b)) {
+						taken(a, b);
+						continue;
+					}
+					renameSync(tmp, b);
+				}
 			} finally {
-				unlinkSync(tmp);
+				rmSync(tmp, { force: true });
 			}
 		}
 		unlinkSync(a);
@@ -138,7 +165,9 @@ for (const [from, to] of movedStatic) {
 	const src = join(staticDir, from, 'media');
 	const dst = join(staticDir, to, 'media');
 	if (!existsSync(src)) continue;
-	const [n, kept] = moveAll(src, dst);
+	const got = moveAll(src, dst, false);
+	if (!got) continue;
+	const [n, kept] = got;
 	moved += n;
 	both += kept;
 	if (!dry) {
@@ -160,7 +189,9 @@ for (const slug of removedStatic) {
 		continue;
 	}
 	const dst = resolve(removedTo, slug, 'media');
-	const [n, kept] = moveAll(src, dst);
+	const got = moveAll(src, dst, true);
+	if (!got) continue;
+	const [n, kept] = got;
 	if (!dry) {
 		pruneEmpty(src);
 		pruneEmpty(join(staticDir, slug));
