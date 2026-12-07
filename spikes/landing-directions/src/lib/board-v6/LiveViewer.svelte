@@ -93,7 +93,7 @@
 />
 
 {#snippet request()}
-	<Button variant="outline" size="sm" class="h-8 gap-1.5" onclick={onrequest} aria-label="Claude에게 요청{requestCount ? ` (${requestCount})` : ''}" data-viewer-request>
+	<Button variant="outline" size="sm" class="h-8 gap-1.5 text-[13px]" onclick={onrequest} aria-label="Claude에게 요청{requestCount ? ` (${requestCount})` : ''}" data-viewer-request>
 		<MessageSquareText />Claude에게 요청
 		{#if requestCount}<Badge class="h-4.5 min-w-4.5 rounded-full bg-brand px-1 text-[11px] text-brand-foreground tabular-nums">{requestCount}</Badge>{/if}
 	</Button>
@@ -126,12 +126,12 @@
 		</div>
 		<aside bind:this={panel} class="flex min-h-0 flex-col border-l max-md:max-h-[42dvh] max-md:border-t max-md:border-l-0">
 			<div class="flex items-center gap-1.5 border-b p-2">
-				<Button variant="outline" size="sm" disabled={!prev} onclick={() => go(prev)} aria-keyshortcuts="ArrowLeft"><ChevronLeft />이전</Button>
-				<Button variant="outline" size="sm" disabled={!next} onclick={() => go(next)} aria-keyshortcuts="ArrowRight">다음<ChevronRight /></Button>
+				<Button variant="outline" size="sm" class="h-8 text-[13px]" disabled={!prev} onclick={() => go(prev)} aria-keyshortcuts="ArrowLeft"><ChevronLeft />이전</Button>
+				<Button variant="outline" size="sm" class="h-8 text-[13px]" disabled={!next} onclick={() => go(next)} aria-keyshortcuts="ArrowRight">다음<ChevronRight /></Button>
 				<span class="flex-1"></span>
 				<Dialog.Close>
 					{#snippet child({ props })}
-						<Button {...props} variant="secondary" size="sm" class="close">닫기</Button>
+						<Button {...props} variant="secondary" size="sm" class="close h-8 text-[13px]">닫기</Button>
 					{/snippet}
 				</Dialog.Close>
 			</div>

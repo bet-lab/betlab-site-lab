@@ -638,7 +638,7 @@
 	<label class="grid gap-1 text-xs text-muted-foreground"
 		>묶기
 		<Select.Root type="single" bind:value={group}>
-			<Select.Trigger size="sm" class="h-8 w-full text-[13px] text-foreground" aria-label="묶기">{groupLabel}</Select.Trigger>
+			<Select.Trigger class="w-full text-[13px] text-foreground" aria-label="묶기">{groupLabel}</Select.Trigger>
 			<Select.Content>
 				{#each groupings as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 			</Select.Content>
@@ -647,7 +647,7 @@
 	<label class="grid gap-1 text-xs text-muted-foreground"
 		>정렬
 		<Select.Root type="single" bind:value={() => sort, (v) => (sort = v as SortId)}>
-			<Select.Trigger size="sm" class="h-8 w-full text-[13px] text-foreground" aria-label="정렬">{sortLabel}</Select.Trigger>
+			<Select.Trigger class="w-full text-[13px] text-foreground" aria-label="정렬">{sortLabel}</Select.Trigger>
 			<Select.Content>
 				{#each sorts as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 			</Select.Content>
@@ -693,7 +693,7 @@
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
-							<Button {...props} variant="outline" size="sm" class="relative h-8 shrink-0 gap-1.5 max-md:w-9 max-md:px-0" onclick={() => (showRequests = true)} aria-label="Claude에게 요청{requestBadge ? ` (${requestBadge})` : ''}">
+							<Button {...props} variant="outline" size="sm" class="relative h-8 shrink-0 gap-1.5 text-[13px] max-md:w-9 max-md:px-0" onclick={() => (showRequests = true)} aria-label="Claude에게 요청{requestBadge ? ` (${requestBadge})` : ''}">
 								<MessageSquareText />
 								<span class="max-md:hidden">Claude에게 요청</span>
 								{#if requestBadge}<Badge class="h-4.5 min-w-4.5 rounded-full bg-brand px-1 text-[11px] text-brand-foreground tabular-nums max-md:absolute max-md:-top-1 max-md:-right-1">{requestBadge}</Badge>{/if}
@@ -825,13 +825,13 @@
 								<Popover.Content align="end" class="w-64 gap-3">{@render viewControls()}</Popover.Content>
 							</Popover.Root>
 							<Select.Root type="single" bind:value={group}>
-								<Select.Trigger size="sm" class="h-8 shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="묶기"><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="묶기"><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
 								<Select.Content>
 									{#each groupings as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 								</Select.Content>
 							</Select.Root>
 							<Select.Root type="single" bind:value={() => sort, (v) => (sort = v as SortId)}>
-								<Select.Trigger size="sm" class="h-8 shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="정렬"><span class="text-muted-foreground">정렬</span>{sortLabel}</Select.Trigger>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="정렬"><span class="text-muted-foreground">정렬</span>{sortLabel}</Select.Trigger>
 								<Select.Content>
 									{#each sorts as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 								</Select.Content>
@@ -863,7 +863,7 @@
 					{#if shown.length === 0}
 						<div class="mt-6 grid justify-items-center gap-2 rounded-lg border border-dashed py-12 text-center">
 							<p class="text-sm font-medium">조건에 맞는 요소가 없다</p>
-							<Button variant="outline" size="sm" onclick={clearAll}>조건 지우기</Button>
+							<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={clearAll}>조건 지우기</Button>
 						</div>
 					{/if}
 					<div bind:this={gridEl} role="listbox" aria-label="요소" aria-multiselectable="true" data-grid>
@@ -941,10 +941,10 @@
 						<div class="fixed inset-x-3 bottom-3 z-20 flex justify-end gap-2">
 							{#if multi}
 								<span class="mr-auto self-center rounded-md bg-background/95 px-2 py-1 text-[13px] shadow-sm">{sel.length}개 선택</span>
-								<Button size="sm" class="h-10 shadow-md" disabled={!sel.length} onclick={() => (multiSheet = true)}>고른 것 정리</Button>
-								<Button variant="outline" size="sm" class="h-10 bg-background shadow-md" onclick={clearSelection}>그만</Button>
+								<Button size="sm" class="h-10 text-[13px] shadow-md" disabled={!sel.length} onclick={() => (multiSheet = true)}>고른 것 정리</Button>
+								<Button variant="outline" size="sm" class="h-10 bg-background text-[13px] shadow-md" onclick={clearSelection}>그만</Button>
 							{:else}
-								<Button variant="outline" size="sm" class="h-10 bg-background shadow-md" aria-pressed={multi} onclick={() => (multi = true)}>여러 개 고르기</Button>
+								<Button variant="outline" size="sm" class="h-10 bg-background text-[13px] shadow-md" aria-pressed={multi} onclick={() => (multi = true)}>여러 개 고르기</Button>
 							{/if}
 						</div>
 					{/if}

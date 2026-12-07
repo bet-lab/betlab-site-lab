@@ -149,7 +149,7 @@
 			<Tooltip.Root>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="sm" class="h-8 w-9 shrink-0 px-0 tabular-nums pointer-coarse:h-10" onclick={onspeed} aria-label="재생 속도 {speed}배"
+						<Button {...props} variant="ghost" size="sm" class="h-8 w-9 shrink-0 px-0 text-[13px] tabular-nums pointer-coarse:h-10" onclick={onspeed} aria-label="재생 속도 {speed}배"
 							>{speed}×</Button
 						>
 					{/snippet}
@@ -175,7 +175,7 @@
 								{...props}
 								type="button"
 								class={cn(
-									'grid h-7 min-w-7 shrink-0 place-items-center rounded-[4px] border border-dashed px-1 text-[11px] font-semibold whitespace-nowrap tabular-nums pointer-coarse:h-9 pointer-coarse:min-w-9',
+									'grid h-8 min-w-8 shrink-0 place-items-center rounded-[4px] border border-dashed px-1 text-[11px] font-semibold whitespace-nowrap tabular-nums pointer-coarse:h-9 pointer-coarse:min-w-9',
 									el.id === currentId ? 'border-foreground bg-foreground text-background' : 'border-foreground/40 text-foreground/80 hover:bg-accent'
 								)}
 								aria-label="{el.handle} {el.title} · 내내 보임"
@@ -189,7 +189,7 @@
 			{/each}
 			<div
 				bind:this={track}
-				class="relative flex h-7 min-w-0 flex-1 cursor-pointer touch-none gap-0.5 overflow-x-auto overflow-y-hidden rounded-[4px] bg-muted outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-9"
+				class="relative flex h-8 min-w-0 flex-1 cursor-pointer touch-none gap-0.5 overflow-x-auto overflow-y-hidden rounded-[4px] bg-muted outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-9"
 				role="slider"
 				tabindex="0"
 				aria-label="시안 스크롤 위치 (기준 화면 단위)"

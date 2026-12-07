@@ -105,17 +105,18 @@
 		>
 		<span class="flex-1"></span>
 		<div class="flex items-center gap-1.5">
-			<Button variant="outline" size="sm" disabled={index === 0} onclick={() => onjump(index - 1)} aria-keyshortcuts="ArrowLeft"
+			<Button variant="outline" size="sm" class="h-8 text-[13px]" disabled={index === 0} onclick={() => onjump(index - 1)} aria-keyshortcuts="ArrowLeft"
 				><ChevronLeft />이전</Button
 			>
 			<Button
 				variant="outline"
 				size="sm"
+				class="h-8 text-[13px]"
 				disabled={index >= queue.length - 1}
 				onclick={() => onjump(index + 1)}
 				aria-keyshortcuts="ArrowRight">다음<ChevronRight /></Button
 			>
-			<Button variant="ghost" size="sm" onclick={onexit} class="max-md:hidden" aria-keyshortcuts="Escape"
+			<Button variant="ghost" size="sm" onclick={onexit} class="h-8 text-[13px] max-md:hidden" aria-keyshortcuts="Escape"
 				>격자로 <Kbd>Esc</Kbd></Button
 			>
 		</div>
@@ -183,7 +184,7 @@
 	{:else}
 		<div class="grid place-content-center justify-items-center gap-3 text-sm text-muted-foreground">
 			<p>{unsortedOnly ? '안 고른 요소가 없다. 모두 분류했다.' : '조건에 맞는 요소가 없다.'}</p>
-			{#if unsortedOnly}<Button variant="outline" size="sm" onclick={() => onunsortedOnly(false)}>모두 보기</Button>{/if}
+			{#if unsortedOnly}<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onunsortedOnly(false)}>모두 보기</Button>{/if}
 		</div>
 	{/if}
 </div>

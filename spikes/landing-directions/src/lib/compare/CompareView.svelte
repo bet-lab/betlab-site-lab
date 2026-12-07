@@ -87,7 +87,7 @@
 	}
 </script>
 
-<div class="grid gap-10 px-4 pt-4 pb-16 sm:px-5" data-compare-view>
+<div class="grid gap-10 px-4 pt-4 pb-16" data-compare-view>
 	{#each groups as g (g.title)}
 		<section class="grid gap-4">
 			<h2 class="border-b pb-2 text-[13px] font-semibold text-muted-foreground">{g.title}</h2>
@@ -117,8 +117,8 @@
 							{#each c.flow as line, i (i)}<li>{line}</li>{/each}
 						</ol>
 						<div class="mt-1 flex gap-2">
-							<Button variant="outline" size="sm" onclick={() => onflow(c.slug)} disabled={!canFlow(c.slug)} data-flow-study={c.slug}><Waves />흐름 보기</Button>
-							{#if onspec}<Button variant="outline" size="sm" onclick={() => onspec(c.slug)} data-spec-study={c.slug}><ScrollText />스펙</Button>{/if}
+							<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onflow(c.slug)} disabled={!canFlow(c.slug)} data-flow-study={c.slug}><Waves />흐름 보기</Button>
+							{#if onspec}<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onspec(c.slug)} data-spec-study={c.slug}><ScrollText />스펙</Button>{/if}
 						</div>
 					</article>
 				{/each}

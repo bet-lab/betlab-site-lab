@@ -299,7 +299,7 @@
 				{/if}
 				<div class="grid gap-1.5 p-3 pt-1.5">
 					<div class="flex items-baseline gap-2">
-						<span class="text-[15px] font-semibold">{t.ko}</span>
+						<span class="text-[16px] font-semibold">{t.ko}</span>
 						<span class="text-[13px] text-muted-foreground">{t.en}</span>
 					</div>
 					<p class="text-[13px] leading-relaxed">{t.def}</p>
@@ -360,7 +360,7 @@
 		<header class="flex h-13 shrink-0 items-center gap-3 border-b bg-background px-4">
 			<a href="../board-v6/" class="text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" data-sveltekit-reload data-board-link>보드</a>
 			<span class="text-muted-foreground/50">/</span>
-			<h1 class="text-[15px] font-semibold whitespace-nowrap">시안 스펙</h1>
+			<h1 class="text-[16px] font-semibold whitespace-nowrap">시안 스펙</h1>
 			<Tabs.List class="ml-2 h-8">
 				<Tabs.Trigger value="studies" class="h-7 px-3 text-[13px]">시안별 스펙</Tabs.Trigger>
 				<Tabs.Trigger value="terms" class="h-7 px-3 text-[13px]">용어 사전</Tabs.Trigger>
@@ -426,12 +426,12 @@
 							<h2 class="text-[26px] font-semibold tracking-tight">{labelOf(spec.study)}</h2>
 							<span class="text-[16px] text-muted-foreground">{titleOf(spec.study)}</span>
 							{#if studyBuilt.has(spec.study)}
-								<Button variant="outline" size="sm" class="ml-auto h-8 gap-1.5" onclick={() => watch(spec.study, 0, undefined, `${labelOf(spec.study)} ${titleOf(spec.study)}`)}
+								<Button variant="outline" size="sm" class="ml-auto h-8 gap-1.5 text-[13px]" onclick={() => watch(spec.study, 0, undefined, `${labelOf(spec.study)} ${titleOf(spec.study)}`)}
 									><MonitorPlay class="size-4" />지금 시안 보기</Button
 								>
 							{/if}
 						</div>
-						<p class="max-w-[72ch] text-[15px] leading-relaxed">{spec.oneLine}</p>
+						<p class="max-w-[72ch] text-[16px] leading-relaxed">{spec.oneLine}</p>
 						<div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
 							<span>서체 <span class="text-foreground">{spec.fonts.map((f) => f.family).join(' · ')}</span></span>
 							<span class="flex items-center gap-1.5"
@@ -462,7 +462,7 @@
 									</button>
 								{/each}
 							</div>
-							<div class="relative h-4 border-t text-[10px] text-muted-foreground tabular-nums">
+							<div class="relative h-4 border-t text-[11px] text-muted-foreground tabular-nums">
 								{#each Array(Math.floor(tl.end) + 1) as _, k (k)}
 									<span class="absolute top-0.5 -translate-x-1/2" style:left="{(k / tl.end) * 100}%">{k}</span>
 								{/each}
@@ -542,7 +542,7 @@
 							{#each spec.fonts as f (f.family + f.role)}
 								<div class="grid gap-2">
 									<div class="flex flex-wrap items-baseline gap-x-2">
-										<span class="text-[15px] font-semibold">{f.family}</span>
+										<span class="text-[16px] font-semibold">{f.family}</span>
 										<span class="text-[13px] text-muted-foreground tabular-nums">{f.weights}{f.axes ? ` · ${f.axes}` : ''}</span>
 									</div>
 									<div class="flex flex-wrap items-end gap-x-5 gap-y-1">
@@ -650,7 +650,7 @@
 										<div class="grid gap-2 p-3">
 											<div class="flex items-start gap-2">
 												<div class="grid min-w-0 gap-0.5">
-													<span class="text-[15px] font-semibold">{t.ko}</span>
+													<span class="text-[16px] font-semibold">{t.ko}</span>
 													<span class="text-[13px] text-muted-foreground">{t.en}</span>
 												</div>
 												<Button variant="ghost" size="icon" class="ml-auto size-7 shrink-0 text-muted-foreground" aria-label="이름 복사: {t.ko}({short(t)})" onclick={() => copyName(t)}><Copy class="size-3.5" /></Button>
@@ -664,7 +664,7 @@
 													헷갈리기 쉬운 것
 													{#each t.vs as v (v)}
 														{@const o = termById.get(v)}
-														{#if o}<button class="rounded-md border px-1.5 py-0.5 text-foreground hover:bg-accent" onclick={() => openTerm(v)}>{o.ko}</button>{/if}
+														{#if o}<button class="rounded-md border px-1.5 py-px text-foreground hover:bg-accent" onclick={() => openTerm(v)}>{o.ko}</button>{/if}
 													{/each}
 												</div>
 											{/if}
@@ -690,7 +690,7 @@
 													{/each}
 													{#if rest.length > FOLD}
 														<button
-															class="rounded-md border px-1.5 py-0.5 text-foreground tabular-nums hover:bg-accent"
+															class="rounded-md border px-1.5 py-px text-foreground tabular-nums hover:bg-accent"
 															aria-expanded={open}
 															onclick={() => (unfolded = open ? unfolded.filter((x) => x !== t.id) : [...unfolded, t.id])}
 															data-term-fold>{open ? '접기' : `+${rest.length - FOLD}`}</button

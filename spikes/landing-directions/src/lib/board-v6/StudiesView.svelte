@@ -134,14 +134,14 @@
 <svelte:window {onkeydown} onpointerdown={() => (byKey = false)} />
 
 {#snippet actions(slug: string, n: number, inBasket: boolean)}
-	<Button variant="outline" size="sm" onclick={() => onflow(slug)} disabled={!n} data-flow-study={slug}><Waves />흐름 보기</Button>
-	<Button variant="outline" size="sm" href="{ROOT}{slug}/" target="_blank" rel="noopener"><ExternalLink />직접 열기</Button>
-	<Button variant={inBasket ? 'secondary' : 'outline'} size="sm" aria-pressed={inBasket} onclick={() => toggleBasket(slug)}
+	<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onflow(slug)} disabled={!n} data-flow-study={slug}><Waves />흐름 보기</Button>
+	<Button variant="outline" size="sm" class="h-8 text-[13px]" href="{ROOT}{slug}/" target="_blank" rel="noopener"><ExternalLink />직접 열기</Button>
+	<Button variant={inBasket ? 'secondary' : 'outline'} size="sm" class="h-8 text-[13px]" aria-pressed={inBasket} onclick={() => toggleBasket(slug)}
 		><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button
 	>
 {/snippet}
 
-<div class="grid gap-3 px-4 py-3 sm:px-5">
+<div class="grid gap-3 px-4 py-3">
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
 		<p class="text-xs text-muted-foreground">
 			시안마다 어디에 쓸지 고르면 그 시안의 요소가 따라간다. 요소 하나만 다르게 두려면 요소 탭에서 고른다.

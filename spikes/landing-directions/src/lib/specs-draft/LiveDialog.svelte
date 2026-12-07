@@ -71,7 +71,7 @@
 	<Dialog.Content class="w-[min(1100px,94vw)] gap-3 p-3 sm:max-w-none">
 		{#if target}
 			<Dialog.Header class="flex-row flex-wrap items-center gap-x-3 gap-y-1 pr-8">
-				<Dialog.Title class="text-[15px]">{target.title}</Dialog.Title>
+				<Dialog.Title class="text-[16px]">{target.title}</Dialog.Title>
 				<span class="text-[13px] text-muted-foreground tabular-nums">
 					{target.to !== undefined && target.to !== target.from ? `${target.from}–${target.to}화면` : `${target.from}화면`}
 				</span>

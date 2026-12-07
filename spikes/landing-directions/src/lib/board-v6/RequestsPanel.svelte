@@ -84,7 +84,7 @@
 			placeholder="예: 이걸 연구 상세 페이지에 써 줘 / 이 부분을 이렇게 고쳐 줘"
 			class="min-h-20 text-[13px] md:text-[13px]"
 		/>
-		<Button type="submit" size="sm" disabled={!canSend} class="justify-self-end"><Send />보내기</Button>
+		<Button type="submit" size="sm" disabled={!canSend} class="h-8 text-[13px] justify-self-end"><Send />보내기</Button>
 	</form>
 
 	<div class="grid gap-2">
@@ -133,11 +133,11 @@
 						{/if}
 						<div class="flex justify-end gap-1.5">
 							{#if r.status === 'done'}
-								<Button variant="ghost" size="sm" onclick={() => board.send({ op: 'request.set', id: r.id, patch: { status: 'open' } })}
+								<Button variant="ghost" size="sm" class="h-8 text-[13px]" onclick={() => board.send({ op: 'request.set', id: r.id, patch: { status: 'open' } })}
 									>다시 열기</Button
 								>
 							{/if}
-							<Button variant="ghost" size="sm" class="text-muted-foreground" onclick={() => remove(r.id)}><Trash />지우기</Button>
+							<Button variant="ghost" size="sm" class="h-8 text-[13px] text-muted-foreground" onclick={() => remove(r.id)}><Trash />지우기</Button>
 						</div>
 					{:else}
 						<p class="leading-relaxed whitespace-pre-wrap">{r.text}</p>
