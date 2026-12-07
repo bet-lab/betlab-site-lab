@@ -4,7 +4,8 @@
 // Serves files, answers /healthz, and appends one access-log line per request.
 // With --state, also answers GET/POST /<kind>/<project>/api/board (one board state per project,
 // kept in <dir>/<kind>/<project>/; see board-api.mjs) for every project whose board page is in the
-// build. /api/board alone is betlab's (the address the board had before projects).
+// build, whose board has saved state, or (betlab) whose move from before projects waits; see the
+// request handler below. /api/board alone is betlab's (the address the board had before projects).
 // Without it, the board API is 404 and the board page falls back to the browser's storage.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -118,23 +119,35 @@ const handler = (req, res) => {
 		if (api) {
 			// The project whose board this is: from the address, betlab's for the bare /api/board.
 			const key = api[1] ? `${api[1]}/${api[2]}` : 'sites/betlab';
-			// Only a project with a board page in the build has a board state (a mistyped address
-			// does not start a new one); see knownBoards.
-			// A project with saved state is known too, so a server started while the build is empty
-			// still answers for it.
+			// A project is answered for where the build has its board page, where its board has saved
+			// state (so a server started while the build is empty still answers for it), and, for betlab,
+			// while this server's move of its board from before projects waits; any other address is
+			// 404 (a mistyped one does not start a new board). A project answered for once stays so until
+			// the server restarts, though its page leaves the build; see knownBoards.
+			// A betlab board that waits is known before its state is looked at: it reaches the board API, which
+			// refuses it while it waits and sweeps its folder meanwhile, even where that state cannot be read. It is
+			// known so only while it waits (not kept in knownBoards): a wait that ends with no board there (another
+			// server marked the old place, finding none) leaves betlab to its build page or saved state, as any board.
+			// Its build page is looked at while it waits too (a page that came into the build meanwhile keeps it known
+			// after the wait, as any board's); only its state is not.
 			// Looking at the state folder can fail (a folder that cannot be read): answer 500 here, with
 			// the request named in the error and a line in the access log (when there is one), rather
 			// than leave it to the catch-all in safe(), which writes no access line.
-			let known;
-			try {
-				if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (stateDir && hasState(stateDir, key)))) knownBoards.add(key);
-				known = knownBoards.has(key);
-			} catch (e) {
-				console.error(`board state lookup failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
-				res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
-				return done(500);
+			// Only a request for the board API itself makes a project known: any other /api/ address is 404 and
+			// leaves knownBoards as it was.
+			let known = false;
+			if (boardApi && api[3] === 'board') {
+				try {
+					const waits = Boolean(stateDir) && boardApi.waiting(key);
+					if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (!waits && stateDir && hasState(stateDir, key)))) knownBoards.add(key);
+					known = waits || knownBoards.has(key);
+				} catch (e) {
+					console.error(`board state lookup failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
+					res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
+					return done(500);
+				}
 			}
-			if (boardApi && api[3] === 'board' && known) {
+			if (known) {
 				// A rejected promise nobody handles ends the process: answer 500 instead.
 				boardApi(req, res, String(from ?? ''), key)
 					.then(done)
