@@ -17,8 +17,9 @@
 	let { onflow, canFlow, onspec }: Props = $props();
 
 	// One clip plays at a time: the one started from its own controls while any of it is on screen, else
-	// the one last pointed at while it stays half on screen, else the most visible. With reduced motion
-	// nothing starts by itself, but starting a clip still stops the others.
+	// the one last pointed at while it stays half on screen, else the most visible. A clip paused from its
+	// own controls stays in charge (so nothing else starts) while a quarter of it is on screen. With reduced
+	// motion nothing starts by itself, but starting a clip still stops the others.
 	const seen = new Map<HTMLVideoElement, number>();
 	let chosen: HTMLVideoElement | null = null;
 	let focus: HTMLVideoElement | null = null;
@@ -29,8 +30,9 @@
 	const selfPlay = new WeakSet<HTMLVideoElement>();
 	const selfPause = new WeakSet<HTMLVideoElement>();
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const keeps = (v: HTMLVideoElement) => (seen.get(v) ?? 0) >= (held.has(v) ? 0.25 : 0.001);
 	function current() {
-		if (chosen && (seen.get(chosen) ?? 0) > 0) return chosen;
+		if (chosen && keeps(chosen)) return chosen;
 		if (focus && (seen.get(focus) ?? 0) >= 0.5) return focus;
 		let best: HTMLVideoElement | null = null;
 		let top = 0.4;
@@ -68,8 +70,8 @@
 					// Touching the edge reports 0 while showing: count it as on screen until the next threshold.
 					seen.set(v, e.isIntersecting ? Math.max(e.intersectionRatio, 0.001) : 0);
 				}
-				// A clip started by hand lets go once it has left the screen.
-				if (chosen && !seen.get(chosen)) chosen = null;
+				// A clip started by hand lets go once it has left the screen (a paused one, below a quarter).
+				if (chosen && !keeps(chosen)) chosen = null;
 				settle();
 			},
 			{ threshold: [0, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1] }
@@ -90,8 +92,9 @@
 		};
 		const onpause = () => {
 			if (selfPause.delete(video)) return;
-			// It stays the clip in charge, so pausing one does not start another.
+			// It becomes the clip in charge, so pausing one does not start another.
 			held.add(video);
+			chosen = video;
 		};
 		video.addEventListener('pointerenter', point);
 		video.addEventListener('play', onplay);

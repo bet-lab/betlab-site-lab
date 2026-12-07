@@ -171,6 +171,8 @@
 	/** Shows a term's card; lifts the search and filters only when they hide it. */
 	function openTerm(id: string) {
 		tab = 'terms';
+		// Opened here: the place-follow effect below need not bring it into view a second time.
+		lastTab = 'terms';
 		if (!shownTerms.some((t) => t.id === id)) {
 			group = 'all';
 			q = '';
