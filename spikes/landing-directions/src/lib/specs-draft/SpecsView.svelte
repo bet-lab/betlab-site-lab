@@ -54,6 +54,9 @@
 		/** Embedded: a way back to the card that opened this spec (shown at the section bar's end). */
 		back?: { label: string; go: () => void };
 	} = $props();
+	/** A term card shows this many of its other uses; the rest wait behind "+N" (a common term has 100). */
+	const FOLD = 10;
+	let unfolded = $state<string[]>([]);
 
 	// Glossary terms first; a term proposed in a study file joins unless its id is already taken.
 	const allTerms: Term[] = [...terms, ...proposedTerms];
@@ -635,6 +638,8 @@
 								{#each shownTerms.filter((t) => t.group === g) as t (t.id)}
 									{@const us = uses.get(t.id) ?? []}
 									{@const withClip = us.filter((u) => u.clip)}
+									<!-- Every use past the six clips, as chips: none is left as a count that can't be opened. -->
+									{@const rest = [...withClip.slice(6), ...us.filter((u) => !u.clip)]}
 									<li id={t.id} class={cn('grid content-start overflow-hidden rounded-lg border bg-card', lit === t.id && 'ring-2 ring-brand')}>
 										{#if t.demo}
 											<figure class="grid">
@@ -674,15 +679,23 @@
 															</button>
 														{/each}
 													</div>
-													{#if withClip.length > 6}<span class="text-[11px] text-muted-foreground">그 밖에 {withClip.length - 6}곳</span>{/if}
 												</div>
 											{/if}
-											{#if us.some((u) => !u.clip)}
-												<div class="flex flex-wrap items-center gap-1 text-[12px] text-muted-foreground">
-													{withClip.length ? '그리고' : '쓴 곳'}
-													{#each us.filter((u) => !u.clip) as u (u.study + u.where + u.i)}
+											{#if rest.length}
+												{@const open = rest.length <= FOLD || unfolded.includes(t.id)}
+												<div class="flex flex-wrap items-center gap-1 text-[12px] text-muted-foreground" data-term-uses>
+													{withClip.length ? '그 밖에' : '쓴 곳'}
+													{#each open ? rest : rest.slice(0, FOLD) as u (u.study + u.where + u.i)}
 														<button class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-foreground hover:bg-accent" onclick={() => openUse(u)}>{u.handle}</button>
 													{/each}
+													{#if rest.length > FOLD}
+														<button
+															class="rounded-md border px-1.5 py-0.5 text-foreground tabular-nums hover:bg-accent"
+															aria-expanded={open}
+															onclick={() => (unfolded = open ? unfolded.filter((x) => x !== t.id) : [...unfolded, t.id])}
+															data-term-fold>{open ? '접기' : `+${rest.length - FOLD}`}</button
+														>
+													{/if}
 												</div>
 											{/if}
 										</div>
