@@ -115,8 +115,8 @@ export function cameraAt(ks: Key[], t: number): Cam {
 }
 
 /** Where the line between lit and unlit stands at `t`. Everything is lit on arrival; moving in on
- *  the open question the light draws back to the one test borehole, then it follows the camera
- *  along the board until the whole system runs. */
+ *  the survey field the light draws back to the one test borehole, then it follows the camera
+ *  along the board until the whole of it is lit again. */
 export function frontAt(plate: Plate, t: number): number {
 	const f = plate.front;
 	if (t < 1) return f.all + (f.a - f.all) * ramp(t, 0.16, 0.6);
