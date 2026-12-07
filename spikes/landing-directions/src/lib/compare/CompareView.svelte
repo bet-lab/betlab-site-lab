@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The board's 비교 tab: each study's landing recorded from top to bottom (the /k/ recordings),
-	// large and side by side, with the scenes in order. A clip plays only while it is on screen.
+	// large and side by side, with the scenes in order. One clip plays at a time, so the eye has one place to go.
 	import Waves from '@lucide/svelte/icons/audio-waveform';
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import { ROOT } from '#lib/board-v2/model.js';
@@ -16,17 +16,74 @@
 	};
 	let { onflow, canFlow, onspec }: Props = $props();
 
-	function playWhenVisible(video: HTMLVideoElement) {
+	// One clip plays at a time: the one last pointed at while it stays half on screen, else the most visible.
+	const seen = new Map<HTMLVideoElement, number>();
+	let focus: HTMLVideoElement | null = null;
+	let held: HTMLVideoElement | null = null;
+	let watch: IntersectionObserver | undefined;
+	// The board's own play and pause calls, so their events are not read as the viewer's.
+	const selfPlay = new WeakSet<HTMLVideoElement>();
+	const selfPause = new WeakSet<HTMLVideoElement>();
+	function current() {
+		if (focus && (seen.get(focus) ?? 0) >= 0.5) return focus;
+		let best: HTMLVideoElement | null = null;
+		let top = 0.4;
+		// The map keeps page order, so among equals the first (top left) wins.
+		for (const [v, r] of seen) if (r > top + 0.01) ((best = v), (top = r));
+		return best;
+	}
+	function settle() {
+		const now = current();
+		for (const v of seen.keys()) {
+			if (v === now) {
+				if (v.paused && v !== held) {
+					selfPlay.add(v);
+					v.play().catch(() => {});
+				}
+			} else if (!v.paused) {
+				selfPause.add(v);
+				v.pause();
+			}
+		}
+	}
+	function playOne(video: HTMLVideoElement) {
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		const io = new IntersectionObserver(
-			([entry]) => {
-				if (entry.isIntersecting) video.play().catch(() => {});
-				else video.pause();
+		seen.set(video, 0);
+		// One observer for every clip, so the first look at the page settles on one clip in one go.
+		watch ??= new IntersectionObserver(
+			(entries) => {
+				for (const e of entries) seen.set(e.target as HTMLVideoElement, e.isIntersecting ? e.intersectionRatio : 0);
+				settle();
 			},
-			{ threshold: 0.4 }
+			{ threshold: [0, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1] }
 		);
-		io.observe(video);
-		return () => io.disconnect();
+		watch.observe(video);
+		const point = () => {
+			if (focus === video) return;
+			focus = video;
+			settle();
+		};
+		const onplay = () => {
+			if (selfPlay.delete(video) || current() === video) return;
+			// Started from its own controls: this one becomes the clip that plays.
+			held = null;
+			focus = video;
+			settle();
+		};
+		const onpause = () => {
+			if (selfPause.delete(video)) return;
+			if (current() === video) held = video;
+		};
+		video.addEventListener('pointerenter', point);
+		video.addEventListener('play', onplay);
+		video.addEventListener('pause', onpause);
+		return () => {
+			watch?.unobserve(video);
+			seen.delete(video);
+			video.removeEventListener('pointerenter', point);
+			video.removeEventListener('play', onplay);
+			video.removeEventListener('pause', onpause);
+		};
 	}
 </script>
 
@@ -39,7 +96,7 @@
 					<article class="grid min-w-0 content-start gap-2" data-compare={c.slug}>
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video
-							{@attach playWhenVisible}
+							{@attach playOne}
 							src="{ROOT}k/media/{c.slug}.mp4"
 							poster="{ROOT}k/media/{c.slug}.jpg"
 							muted
