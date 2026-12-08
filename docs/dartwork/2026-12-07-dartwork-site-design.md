@@ -1,12 +1,12 @@
 # dartwork 홈페이지 다시 설계 (진행 중)
 
 dartwork(Dartwork Co., Ltd.) 공식 사이트의 랜딩과 전체 구성을 처음부터 다시 잡는 기록이다. 게시하는 사이트의
-소스는 `dartworklabs/dartwork.io`(비공개)이고, 여기에는 고르는 과정의 시안과 후보만 둔다. 고른 최종본만
-dartwork.io로 옮긴다.
+소스는 따로 있는 비공개 리포이고, 여기에는 고르는 과정의 시안과 후보만 둔다. 고른 최종본만 그 리포로
+옮긴다.
 
 ## 왜 다시 하는가
 
-- 2026-12-07 사용자: 지금 사이트에 앵커링되지 말고 **테크 중심의 스타트업 느낌**으로 다시 구성한다. 작업 방식은
+- 2026-12-07 결정: 지금 사이트에 기대지 않고, 기술 기업의 인상으로 처음부터 다시 구성한다. 작업 방식은
   betlab 홈페이지와 같다(Refero로 후보를 뽑고, 고른 것에서 시안 여럿을 짓고, 보드에서 고른다).
 - 지금 사이트의 방향은 dartwork.io `DESIGN.md`의 "Stage"다. 어두운 무대 한 장과 밝은 종이, 흑백만, 굵기 하나,
   Palantir AIP·Figure 참고. 이번 후보에서는 이 방향을 일부러 빼고 시작한다.
@@ -18,8 +18,7 @@ dartwork.io로 옮긴다.
 - dartwork 시안은 이 리포(`bet-lab/betlab-site-lab`)의 같은 SvelteKit 앱(`spikes/landing-directions/`)에서
   `/sites/dartwork/` 아래에 둔다(`src/routes/sites/dartwork/`). 코드는 `src/lib/dartwork/`, 노트는 `notes/dartwork/`,
   시안 목록은 `src/lib/dartwork/directions.ts`.
-- 고른 까닭: 보드 코드를 한 벌로 유지하고, 게시 리포에 버릴 시안 코드를 섞지 않는다. 공개 여부는 판단에서 뺐다
-  (사용자: betlab 리포도 나중에 비공개로 돌린다).
+- 고른 까닭: 보드 코드를 한 벌로 유지하고, 게시 리포에 버릴 시안 코드를 섞지 않는다.
 - 장기적으로 이 리포는 홈페이지·동적 HTML·Svelte 발표자료의 시안 허브로 자란다. 리포 이름과 org는 나중에 정한다.
 - 허브(`/sites/`)가 프로젝트별로 나뉘어, dartwork는 betlab과 따로 제 보드(`/sites/dartwork/board/`)를 갖는다.
   보드는 `src/lib/board/projects/dartwork.ts`가 시안 목록을 읽어 보인다.
@@ -42,7 +41,7 @@ dartwork.io로 옮긴다.
    - **워드마크 후보** — `/sites/dartwork/logo/`. 사용자 제안(2026-12-07)으로 betlab Sans(bet-lab/betlab-brand
      5ebdc85, OFL 1.1) 소문자로 `dartwork`를 짰다. 윤곽은 커닝을 켠 채 서체에서 뽑았고(`src/lib/dartwork/logo/`),
      24px 이하는 작은 판(opsz 24), 큰 크기는 보통 판(opsz 56)이다. A 둥근 끝 S57/S50, B 곧은 끝(CRNR 0) S57/S50,
-     C 둥근 끝 굵게 S66/S60(작은/큰 크기). 지금 로고는 2026-12-02 dartwork.io #74의 F2 대문자 워드마크다.
+     C 둥근 끝 굵게 S66/S60(작은/큰 크기). 지금 로고는 2026-12-02에 채택한 F2 대문자 워드마크다.
      서체에 대문자가 아직 없어 소문자 워드마크만 된다. betlab 로고 사용 지침은 betlab 워드마크 파일에만 걸리고
      서체로 다른 이름을 짜는 데는 걸리지 않는다.
      **사용자가 B(곧은 끝)를 골랐다(2026-12-07).** 시안은 `#lib/dartwork/Wordmark.svelte`(`height`=d 높이 px,

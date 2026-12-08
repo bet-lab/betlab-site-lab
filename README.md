@@ -17,5 +17,6 @@
 
 - 시안의 수치·문구·그림 일부는 자리를 채우려고 넣은 것이며 실제 연구 결과가 아니다. 화면의 "SPIKE" 표시가 그 뜻이다.
 - 사진·영상·녹화 같은 매체 파일은 이 리포에 넣지 않는다. 매체를 쓰는 시안은 출처와 사용 조건을
-  `spikes/landing-directions/static/<시안>/MEDIA.md`에 적는다.
+  `spikes/landing-directions/static/sites/betlab/<시안>/MEDIA.md`에 적는다. dartwork 시안은 `spikes/landing-directions/notes/dartwork/`의
+  노트에 적는다.
 - 시안은 고친 판을 덮어쓰지 않고 `-v2`, `-v3`으로 따로 둔다.
