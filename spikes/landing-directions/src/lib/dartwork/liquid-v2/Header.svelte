@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { flushSync } from 'svelte';
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import { NAV } from './content.js';
 
@@ -34,6 +35,30 @@
 			window.removeEventListener('keydown', onKey);
 		};
 	});
+
+	// A link of the menu, chosen: the menu shuts and the browser follows the link, taking the
+	// keyboard with it. A link to the place the address already names is not followed, though (nothing
+	// is added to the history), and the link that had the focus is gone with the menu. The focus is
+	// then put on that place here, so the next Tab finds the links there and not the top of the page.
+	const pick = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
+		const href = event.currentTarget.getAttribute('href') ?? '';
+		open = false;
+		if (href.length < 2 || href !== location.hash) return;
+		const place = document.getElementById(href.slice(1));
+		if (!place) return;
+		// The page under the menu takes the focus again before it is asked to.
+		flushSync();
+		if (place.tabIndex < 0 && !place.hasAttribute('tabindex')) {
+			place.setAttribute('tabindex', '-1');
+			place.style.outline = 'none';
+			const tidy = () => {
+				place.removeAttribute('tabindex');
+				place.style.outline = '';
+			};
+			place.addEventListener('blur', tidy, { once: true });
+		}
+		place.focus({ preventScroll: true });
+	};
 
 	// On a narrow screen the row of links folds into the menu button, and on a wide one it unfolds
 	// again. The keyboard focus goes with it, to what now stands in the place of the control it
@@ -124,9 +149,9 @@
 <div class="sheet" id="dw-liquid-menu" class:open inert={!open} bind:this={sheet}>
 	<nav aria-label="Menu">
 		{#each NAV as item (item.label)}
-			<a href={item.href} onclick={() => (open = false)}>{item.label}</a>
+			<a href={item.href} onclick={pick}>{item.label}</a>
 		{/each}
-		<a href="#contact" onclick={() => (open = false)}>Contact</a>
+		<a href="#contact" onclick={pick}>Contact</a>
 	</nav>
 </div>
 
