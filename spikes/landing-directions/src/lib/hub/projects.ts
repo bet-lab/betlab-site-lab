@@ -1,6 +1,8 @@
 // The hub's map: the kinds of work (/<kind>/) and their projects (/<kind>/<project>/), each with its
-// pages. The first screen (/), a kind's page and a project's page read it. A page that is not built
-// is left out, and so is a project with no page yet, so an entry can be added before its routes are.
+// pages. The boards read it (boards.ts): the board's project switch and its menu of the project's
+// other pages. A page that is not built is left out, and so is a project with no page yet, so an
+// entry can be added before its routes are. (The studies and stills fed a list page that stood in
+// front of the board; nothing shows them now.)
 import { isBuilt } from '#lib/board/data.js';
 import { betlab } from '#lib/board/projects/betlab.js';
 import type { BoardProject } from '#lib/board/data.js';
