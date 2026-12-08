@@ -68,9 +68,12 @@
 		] as const
 	);
 	/** What the stage is showing, said in a line — for the sites whose stills are described. */
-	const caption = $derived(
-		current.shots ? (view === 'clip' ? '랜딩의 스크롤 녹화' : (current.shots[view] ?? '')) : undefined
-	);
+	const caption = $derived.by(() => {
+		if (!current.shots) return undefined;
+		// Nothing on the stage (the file is not on this machine): the stage says so, the line stays empty.
+		if (missing[view === 'clip' ? current.slug : `${current.slug}:${view}`]) return '';
+		return view === 'clip' ? '랜딩의 스크롤 녹화' : (current.shots[view] ?? '');
+	});
 
 	const host = (url: string) => new URL(url).host.replace(/^www\./, '');
 	const likes = (l: Lens, v: 1 | -1) => refsOf(l).filter((r) => store.item(r.id).like === v).length;
@@ -199,7 +202,7 @@
 >
 	<Tabs.Root value={lens} onValueChange={pickLens} class="grid gap-3">
 		<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-			<Tabs.List aria-label="참고 묶음">
+			<Tabs.List aria-label="참고 묶음" class="max-w-full max-sm:flex-wrap max-sm:group-data-horizontal/tabs:h-auto">
 				{#each lenses as l (l.id)}
 					<Tabs.Trigger value={l.id} class="gap-1.5 px-2.5">
 						{l.name}
@@ -311,7 +314,7 @@
 								{/if}
 							</div>
 							{#if caption !== undefined}
-								<p class="truncate text-xs leading-5 text-muted-foreground" aria-live="polite">{caption}</p>
+								<p class="min-h-5 text-xs leading-5 text-muted-foreground lg:truncate" aria-live="polite">{caption}</p>
 							{/if}
 							<div class="grid grid-cols-7 gap-1.5" role="group" aria-label="{current.name} 녹화와 화면">
 								<button type="button" class={thumb(view === 'clip')} aria-pressed={view === 'clip'} onclick={() => (view = 'clip')}>
