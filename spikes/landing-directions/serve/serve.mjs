@@ -107,9 +107,10 @@ const climbs = (rel) => rel === '..' || rel.startsWith(`..${path.sep}`) || path.
 // following links, so a link put on that way does not pass for the folder it leads to.
 const within = (real, home) => {
 	try {
-		const h = fs.statSync(home);
+		// as BigInt: an inode number past 2^53 would be rounded as a Number and could match another
+		const h = fs.statSync(home, { bigint: true });
 		for (let d = real; ; d = path.dirname(d)) {
-			const st = fs.lstatSync(d);
+			const st = fs.lstatSync(d, { bigint: true });
 			if (st.dev === h.dev && st.ino === h.ino) return true;
 			if (path.dirname(d) === d) return false;
 		}
@@ -123,13 +124,10 @@ const within = (real, home) => {
 // does not exist; 'unusable' when it cannot be followed for another reason (a folder on the way
 // that this server may not enter, a loop of links) — not found either, but not missing: a
 // picture the root has behind such a folder is not taken from a --media build instead.
-// The system's own resolution (`.native`: one call, not a look at every folder on the way, which
-// keeps the moments between a check and the open short) is given the path without a slash at the
-// end, so "clip.mp4/" still names the file as it always has.
 const locate = (p, base = root) => {
 	try {
-		const real = fs.realpathSync.native(path.resolve(p));
-		const home = fs.realpathSync.native(path.resolve(base));
+		const real = fs.realpathSync(p);
+		const home = fs.realpathSync(base);
 		return climbs(path.relative(home, real)) && !within(real, home) ? 'outside' : real;
 	} catch (e) {
 		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
@@ -233,19 +231,20 @@ const handler = (req, res) => {
 			res.writeHead(403).end();
 			return done(403);
 		}
+		// A page's relative links (media/…) resolve against its directory only when the address ends
+		// with a slash, so a directory asked for without one is sent to the slash form.
+		const toFolder = () => {
+			// The target is rebuilt from the directory's place inside the root, never echoed from the
+			// request: "//board" names the directory "board" too, and a Location that begins with two
+			// slashes sends the browser to another host.
+			const here = rel.split(path.sep).filter(Boolean).map(encodeURIComponent).join('/');
+			// The root itself ("/%2F" decodes to it) has no segments: its address is "/", not "//".
+			res.writeHead(308, { location: `${here ? `/${here}/` : '/'}${url.search}` }).end();
+			return done(308);
+		};
 		try {
 			if (fs.statSync(file).isDirectory()) {
-				// A page's relative links (media/…) resolve against its directory only when the address
-				// ends with a slash, so a directory asked for without one is sent to the slash form.
-				if (!url.pathname.endsWith('/')) {
-					// The target is rebuilt from the directory's place inside the root, never echoed from
-					// the request: "//board" names the directory "board" too, and a Location that begins
-					// with two slashes sends the browser to another host.
-					const here = rel.split(path.sep).filter(Boolean).map(encodeURIComponent).join('/');
-					// The root itself ("/%2F" decodes to it) has no segments: its address is "/", not "//".
-					res.writeHead(308, { location: `${here ? `/${here}/` : '/'}${url.search}` }).end();
-					return done(308);
-				}
+				if (!url.pathname.endsWith('/')) return toFolder();
 				file = path.join(file, 'index.html');
 			}
 		} catch {
@@ -260,22 +259,24 @@ const handler = (req, res) => {
 		// a build whose file fell through for this request is then looked at last.
 		const own = file;
 		const asked = path.join(root, p);
-		// The root's answer when sending starts over, looked for as above: the asked-for file itself,
-		// else its page "<name>.html" (either may have come or gone during a rebuild); a folder's index
-		// page stays as chosen.
+		const page = `${asked}.html`;
+		// Only a file's place lends (the file itself, or its page "<name>.html" when the root answered
+		// with that page, which may be gone during a rebuild): a folder's index page is the folder's,
+		// there or not. The name is the path as resolved ("clip.mp4%2F." names clip.mp4 as well).
+		const lends = mediaRoots.length > 0 && (own === asked || own === page) && MEDIA.has(path.extname(asked).toLowerCase());
+		/** A folder that has come in the file's place while it was being sent. */
+		const FOLDER = Symbol('folder');
+		// The root's answer when sending starts over, looked for as above: the file itself, else its page
+		// (either may have come or gone during a rebuild), and a folder there is that folder.
 		const rootAnswer = () => {
-			if (own !== asked && own !== `${asked}.html`) return own;
 			let st = null;
 			try {
 				st = fs.statSync(asked);
 			} catch {}
-			if (st?.isDirectory()) return own;
+			if (st?.isDirectory()) return url.pathname.endsWith('/') ? path.join(asked, 'index.html') : FOLDER;
 			if (st) return asked;
-			return fs.existsSync(`${asked}.html`) ? `${asked}.html` : asked;
+			return fs.existsSync(page) ? page : asked;
 		};
-		// by the asked-for name: a picture the root answers with "<name>.html" may still be borrowed
-		// once that page is gone (a rebuild)
-		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(p).toLowerCase());
 		/** The last attempt at sending: two more for the root, and one more for each --media build. */
 		const last = lends ? 2 + mediaRoots.length : 2;
 		/** --media builds whose file fell through for this request, the latest last. */
@@ -283,7 +284,8 @@ const handler = (req, res) => {
 		const choose = () => {
 			if (!lends) return [root, own];
 			const mine = rootAnswer();
-			if (locate(mine) !== 'missing') return [root, mine];
+			// a folder in the file's place is the root's answer, there or not; so is a file the root has
+			if (mine === FOLDER || (mine !== asked && mine !== page) || locate(mine) !== 'missing') return [root, mine];
 			const order = [...mediaRoots.filter((m) => !fellThrough.includes(m)), ...fellThrough];
 			for (const other of order) {
 				const there = path.join(other, p);
@@ -324,6 +326,7 @@ const handler = (req, res) => {
 				}
 				[base, file] = choose();
 			}
+			if (file === FOLDER) return toFolder();
 			const real = locate(file, base);
 			const borrowed = base !== root;
 			if (real === 'outside' && !borrowed) {
@@ -389,10 +392,12 @@ const handler = (req, res) => {
 						// in a directory above it could swap directories in step with these few lines. The
 						// same holds for each --media build: give only builds that such a person could not
 						// already rewrite anyway — this machine's own preview builds.)
-						const is = (x) => x !== null && x.dev === st.dev && x.ino === st.ino;
+						// as BigInt: an inode number past 2^53 would be rounded as a Number and could match another
+						const id = fs.fstatSync(fd, { bigint: true });
+						const is = (x) => x !== null && x.dev === id.dev && x.ino === id.ino;
 						const look = () => {
 							try {
-								return fs.statSync(real);
+								return fs.statSync(real, { bigint: true });
 							} catch {
 								return null;
 							}
