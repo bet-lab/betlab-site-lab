@@ -32,7 +32,9 @@
 	// without storage it opens unfolded). On a tablet the sidebar is always a rail first; unfolding it
 	// lays it over the page for the moment, and it folds again on Escape or a click on the page.
 	const railKey = 'hub-sidebar';
-	const foldScript = `<script>try{var s=null;try{s=localStorage.getItem('${railKey}')}catch(e){}if(s==='rail'||matchMedia('${tabletQuery}').matches)document.documentElement.classList.add('hub-rail')}catch(e){}<\/script>`;
+	// It also notes whether the focus is in the sidebar until the app takes over, because a browser
+	// drops the focus of an element that a resize hides.
+	const foldScript = `<script>try{var s=null;try{s=localStorage.getItem('${railKey}')}catch(e){}if(s==='rail'||matchMedia('${tabletQuery}').matches)document.documentElement.classList.add('hub-rail');window.__hubFocus=function(e){window.__hubInSide=!!(e.target.closest&&e.target.closest('.hub-side'))};addEventListener('focusin',window.__hubFocus,true)}catch(e){}<\/script>`;
 
 	const isRail = () => document.documentElement.classList.contains('hub-rail');
 	const isTablet = () => matchMedia(tabletQuery).matches;
@@ -111,19 +113,31 @@
 	}
 
 	function onfocusout(e: FocusEvent) {
-		if (!isTablet() || isRail()) return;
 		const to = e.relatedTarget;
-		if (to) {
-			if (!inSide(to) && !inProjectList(to)) setRail(true);
-			return;
-		}
-		// No target: the focus went into a frame of the page (a live preview), or nowhere (a press on a
-		// bare part of the sidebar), which keeps it open.
+		if (!to || !isTablet() || isRail() || inSide(to) || inProjectList(to)) return;
+		setRail(true);
+	}
+
+	// A press inside a frame of the page (a live preview) reaches neither listener above: the window
+	// only loses the focus to the frame. (Safari does not focus a pressed button, so there may be no
+	// focusout either.)
+	function onblur() {
 		setTimeout(() => {
 			const a = document.activeElement;
-			if (a instanceof HTMLIFrameElement && !inSide(a) && isTablet()) setRail(true);
+			if (a instanceof HTMLIFrameElement && !inSide(a) && isTablet() && !isRail()) setRail(true);
 		});
 	}
+
+	// Keys pressed in the sidebar are the sidebar's: they never reach the page's own shortcuts (the board
+	// rates and files the shown element on digits and letters). Escape goes on, for the layers above.
+	const ownKeys = (e: KeyboardEvent) => {
+		if (e.key !== 'Escape') e.stopPropagation();
+	};
+	// On the sidebar as a plain listener: it only fences keys off, it makes nothing interactive.
+	const fenceKeys = (node: HTMLElement) => {
+		node.addEventListener('keydown', ownKeys);
+		return () => node.removeEventListener('keydown', ownKeys);
+	};
 
 	onMount(() => {
 		rememberProject(here.project);
@@ -146,8 +160,12 @@
 		const onTablet = () => setRail(tabletMedia.matches || storedRail());
 		phone = phoneMedia.matches;
 		onTablet();
-		// A focus left in the sidebar by a resize to a phone before this ran goes to the opener.
-		if (phone && inSide(document.activeElement)) void tick().then(() => opener?.focus());
+		// A focus left in the sidebar by a resize to a phone before this ran goes to the opener, also when
+		// the browser has already dropped it to the page.
+		const w = window as typeof window & { __hubFocus?: (e: FocusEvent) => void; __hubInSide?: boolean };
+		const wasInSide = inSide(document.activeElement) || (document.activeElement === document.body && !!w.__hubInSide);
+		if (w.__hubFocus) removeEventListener('focusin', w.__hubFocus, true);
+		if (phone && wasInSide) void tick().then(() => opener?.focus());
 		phoneMedia.addEventListener('change', onPhone);
 		tabletMedia.addEventListener('change', onTablet);
 		return () => {
@@ -162,7 +180,7 @@
 	{@html foldScript}
 </svelte:head>
 
-<svelte:window {onkeydowncapture} {onpointerdowncapture} />
+<svelte:window {onkeydowncapture} {onpointerdowncapture} {onblur} />
 
 <div class="hub" data-sveltekit-reload>
 	<div class="hub-bar" inert={phone && drawer}>
@@ -172,9 +190,9 @@
 		<span class="hub-bar-where"><span class="hub-bar-project">{here.project.name}</span><span aria-hidden="true">/</span>{here.page.label}</span>
 	</div>
 	{#if drawer}<button class="hub-scrim" type="button" aria-label="탐색 닫기" tabindex="-1" onclick={closeDrawer}></button>{/if}
-	<aside class="hub-side" data-open={drawer || undefined} inert={phone && !drawer} aria-label="허브 탐색" bind:this={side} {onfocusout}>
+	<aside class="hub-side" data-open={drawer || undefined} inert={phone && !drawer} aria-label="허브 탐색" bind:this={side} {onfocusout} {@attach fenceKeys}>
 		<div class="hub-side-head">
-			<ProjectSwitch {here} {root} bind:open={switchOpen} />
+			<ProjectSwitch {here} {root} bind:open={switchOpen} onkeydown={ownKeys} />
 		</div>
 		<nav class="hub-pages" aria-label="{here.project.name} 페이지">
 			{#each here.project.pages as g (g.slug)}

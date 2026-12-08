@@ -10,12 +10,15 @@
 	let {
 		here,
 		root,
-		open = $bindable(false)
+		open = $bindable(false),
+		onkeydown
 	}: {
 		here: HubHere;
 		/** Path from this page to the site's root. */
 		root: string;
 		open?: boolean;
+		/** Keys pressed in the list (it stands outside the sidebar, at the end of the page). */
+		onkeydown?: (e: KeyboardEvent) => void;
 	} = $props();
 
 	// The item the list opens on Enter is the one with the focus. The items are links, so Tab moves the
@@ -44,7 +47,7 @@
 		<ChevronsUpDown class="hub-switch-icon" size={14} aria-hidden="true" />
 	</Popover.Trigger>
 	<Popover.Portal>
-		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload>
+		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload {onkeydown}>
 			<Command.Root class="hub-cmd" loop disablePointerSelection bind:value={selected} bind:ref={list} onValueChange={follow}>
 				{#if searchable}
 					<Command.Input class="hub-cmd-input" placeholder="프로젝트 찾기" aria-label="프로젝트 찾기" />
