@@ -1,7 +1,11 @@
 // Static preview server for the spike build, bound to loopback only.
 // Usage: node serve/serve.mjs --root <build dir> --port <port> [--log <access log file>]
-//        [--state <dir>]
+//        [--state <dir>] [--media <another build dir>]…
 // Serves files, answers /healthz, and appends one access-log line per request.
+// With --media (repeatable), a picture or film missing from the root is looked for in those builds,
+// in order: media are kept out of git, so a build made in one work folder has every project's pages
+// but only the media copied into that folder. Only those file types are borrowed, never a page or
+// script, and a borrowed file goes through the same checks as the root's.
 // With --state, also answers GET/POST /<kind>/<project>/api/board (one board state per project,
 // kept in <dir>/<kind>/<project>/; see board-api.mjs) for every project whose board page is in the
 // build, whose board has saved state, or (betlab) whose move from before projects waits; see the
@@ -25,6 +29,10 @@ const logFile = opt('log', '');
 const instanceId = opt('id', '');
 const stateDir = opt('state', '');
 const boardApi = stateDir ? createBoardApi(stateDir) : null;
+/** Other builds to take a missing picture or film from (--media <dir>, in the order given). */
+const mediaRoots = args.flatMap((a, i) => (a === '--media' && args[i + 1] ? [path.resolve(args[i + 1])] : []));
+/** The file types --media lends: pictures and films only. */
+const MEDIA = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.mp4', '.webm']);
 /**
  * Projects (<kind>/<project>) with a board page in the build: read at start, and a project whose
  * board page appears later is added when its state is first asked for. A project stays known until
@@ -75,11 +83,12 @@ const log = (line) => {
 };
 
 // Where a path really is once every link in it is followed, and whether that is inside the root
-// (itself resolved). 'missing' when it does not exist.
-const locate = (p) => {
+// (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when it
+// does not exist.
+const locate = (p, base = root) => {
 	try {
 		const real = fs.realpathSync(p);
-		const inside = path.relative(fs.realpathSync(root), real);
+		const inside = path.relative(fs.realpathSync(base), real);
 		return inside.startsWith('..') || path.isAbsolute(inside) ? 'outside' : real;
 	} catch {
 		return 'missing';
@@ -201,6 +210,23 @@ const handler = (req, res) => {
 		} catch {
 			if (fs.existsSync(file + '.html')) file = file + '.html';
 		}
+		// A picture or film the root does not have may come from a --media build: the first that has
+		// it, at the same place inside that build. A file the root has is the root's answer, and so is a
+		// link in the root that leads out of it (refused above); a link in a --media build that leads out
+		// of that build is passed over.
+		let base = root;
+		if (mediaRoots.length > 0 && MEDIA.has(path.extname(file).toLowerCase()) && locate(file) === 'missing') {
+			for (const other of mediaRoots) {
+				const there = path.join(other, p);
+				const away = path.relative(other, there);
+				if (away.startsWith('..') || path.isAbsolute(away)) continue;
+				const found = locate(there, other);
+				if (found === 'missing' || found === 'outside') continue;
+				base = other;
+				file = there;
+				break;
+			}
+		}
 		// The build directory is replaced while the server runs (`pnpm build` empties and refills it),
 		// so a file can vanish between looking at it and reading it. The file is therefore opened
 		// first and everything after works on that descriptor: a file that is gone is a 404, and one
@@ -209,10 +235,11 @@ const handler = (req, res) => {
 		//
 		// A link inside the build can point anywhere, and the path check above only looked at names.
 		// So the path is resolved (every link followed) and the result must still lie inside the
-		// resolved root; then exactly that resolved file is opened, refusing a link in its place.
+		// resolved root (the --media build, for a file taken from one); then exactly that resolved file
+		// is opened, refusing a link in its place.
 		// One attempt at sending the file; it starts over (twice at most) when the file changed under it.
 		const send = (attempt) => {
-			const real = locate(file);
+			const real = locate(file, base);
 			if (real === 'outside') {
 				res.writeHead(403).end();
 				return done(403);
@@ -264,7 +291,7 @@ const handler = (req, res) => {
 							}
 						};
 						const first = look();
-						const where = locate(real);
+						const where = locate(real, base);
 						// the path now leads out of the root: refused
 						if (where === 'outside') return fail(403, '');
 						const same = where === real && is(first) && is(look());
@@ -377,4 +404,5 @@ server.on('error', (e) => {
 server.listen(port, '127.0.0.1', () => {
 	listening = true;
 	console.log(`serving ${root} on http://127.0.0.1:${port}`);
+	for (const other of mediaRoots) console.log(`media missing from the build are looked for in ${other}`);
 });

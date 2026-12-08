@@ -5,6 +5,8 @@
 #   serve/install.sh uninstall
 # Logs go outside the repository, to ~/Library/Logs/betlab-site/.
 # Board state (/api/board) goes to ~/Library/Application Support/betlab-site/ (SPIKE_STATE overrides).
+# SPIKE_MEDIA (folders joined with ':') passes each as --media: other preview builds whose pictures
+# and films this build lacks (see serve.mjs).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 # SPIKE_LABEL lets a test install run beside the real one.
@@ -77,6 +79,28 @@ install)
 		exit 1
 	fi
 
+	# --media folders, one pair of plist strings each. A name the plist would need escaped is refused
+	# before anything changes; a folder that is not there yet is allowed (the server skips it).
+	media_args=""
+	rest="${SPIKE_MEDIA:-}"
+	nl='
+'
+	while [ -n "$rest" ]; do
+		dir="${rest%%:*}"
+		case "$rest" in *:*) rest="${rest#*:}" ;; *) rest="" ;; esac
+		[ -n "$dir" ] || continue
+		case "$dir" in
+		/*) ;;
+		*) echo "SPIKE_MEDIA: $dir is not an absolute path — nothing changed" >&2; exit 1 ;;
+		esac
+		case "$dir" in
+		*'&'* | *'<'* | *'>'* | *"$nl"*) echo "SPIKE_MEDIA: $dir has a character the plist cannot hold as is — nothing changed" >&2; exit 1 ;;
+		esac
+		[ -d "$dir" ] || echo "SPIKE_MEDIA: $dir is not a folder yet; the server skips it until it is" >&2
+		media_args="$media_args
+    <string>--media</string><string>$dir</string>"
+	done
+
 	# Each install gets its own id; /healthz echoes it, so we can tell our server from any other.
 	id="$( exec 9>&-; uuidgen | tr 'A-Z' 'a-z' )"
 	mkdir -p "$logdir" "${plist%/*}" 9>&-
@@ -95,7 +119,7 @@ install)
     <string>--port</string><string>$port</string>
     <string>--log</string><string>$logdir/$label-access.log</string>
     <string>--id</string><string>$id</string>
-    <string>--state</string><string>$statedir</string>
+    <string>--state</string><string>$statedir</string>$media_args
   </array>
   <key>WorkingDirectory</key><string>$here</string>
   <key>RunAtLoad</key><true/>
