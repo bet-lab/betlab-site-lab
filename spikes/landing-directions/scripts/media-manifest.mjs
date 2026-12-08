@@ -32,8 +32,9 @@ function walk(dir, url) {
 // The spec tab's recordings (static/<kind>/<project>/specs/media, made by scripts/specs-clips.mjs)
 // are left off: the page links them only in the browser, so no build follows them, and a machine
 // without them shows an empty plate in their place. Listing them would fail every build that has
-// not copied them.
-const UNLISTED = /^\/[a-z0-9-]+\/[a-z0-9-]+\/specs$/;
+// not copied them. The recordings and stills of the reference sites by reader
+// (static/<kind>/<project>/refs-audience/media) are left off for the same reason.
+const UNLISTED = /^\/[a-z0-9-]+\/[a-z0-9-]+\/(specs|refs-audience)$/;
 
 // Every folder named `media` under static/, at any depth (static/sites/<project>/<dir>/media, …).
 // A media folder's own subfolders belong to it and are not searched for further media folders.
