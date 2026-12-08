@@ -60,13 +60,17 @@
 		if (!sheet) return;
 		const menu = sheet;
 		const onPick = (event: MouseEvent) => {
-			if (event.defaultPrevented || event.detail !== 0) return;
+			if (event.detail !== 0) return;
 			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 			const a = event.target instanceof Element ? event.target.closest('a') : null;
 			const href = a && menu.contains(a) ? a.getAttribute('href') : null;
 			const id = href?.startsWith('#') ? href.slice(1) : '';
 			const target = id ? document.getElementById(id) : null;
 			if (!target) return;
+			// The place the address already names, chosen again: the router does not follow that link
+			// (nothing is added to the history), so nothing else carries the keyboard there and it is
+			// done here all the same. Any other click that was stopped is left alone.
+			if (event.defaultPrevented && location.hash !== href) return;
 			// The menu is shut by now: the page takes focus again and the scroll is free.
 			flushSync();
 			target.scrollIntoView({ behavior: 'instant', block: 'start' });
