@@ -28,7 +28,7 @@ port="${2:-18380}"
 #   (1) this shell is alive, or
 #   (2) a state-changing command it started is still running, even if the shell was killed.
 # Rule for everything below, which makes (2) true and nothing else:
-#   - state-changing commands (launchctl bootout/bootstrap, the plist write/mv/rm) inherit fd 9;
+#   - state-changing commands (launchctl bootout/bootstrap, mkdir, the plist write/mv/rm) inherit fd 9;
 #   - every other command runs with fd 9 closed: `cmd … 9>&-`, and every command substitution
 #     starts with `exec 9>&-;`. A sleep or curl that outlives a killed shell holds nothing.
 # Nothing is inferred from the environment or from a parent's command line.
@@ -85,8 +85,6 @@ install)
 	media_args=""
 	media_count=0
 	rest="${SPIKE_MEDIA:-}"
-	nl='
-'
 	while [ -n "$rest" ]; do
 		dir="${rest%%:*}"
 		case "$rest" in *:*) rest="${rest#*:}" ;; *) rest="" ;; esac
@@ -95,9 +93,12 @@ install)
 		/*) ;;
 		*) echo "SPIKE_MEDIA: $dir is not an absolute path — nothing changed" >&2; exit 1 ;;
 		esac
-		case "$dir" in
-		*'&'* | *'<'* | *'>'* | *"$nl"* | *[[:cntrl:]]*) echo "SPIKE_MEDIA: $dir has a character the plist cannot hold as is — nothing changed" >&2; exit 1 ;;
-		esac
+		# & < > and control characters, looked at as bytes whatever the locale: C0, DEL and the C1
+		# controls as UTF-8 encodes them (0xC2 0x80-0x9F)
+		if ! /usr/bin/perl -e 'exit(($ARGV[0] =~ /[&<>\x00-\x1f\x7f]|\xc2[\x80-\x9f]/) ? 1 : 0)' "$dir" 9>&-; then
+			echo "SPIKE_MEDIA: $dir has a character the plist cannot hold as is — nothing changed" >&2
+			exit 1
+		fi
 		media_count=$((media_count + 1))
 		# the server takes at most eight (serve.mjs MEDIA_MAX) and would not start with more
 		if [ "$media_count" -gt 8 ]; then echo "SPIKE_MEDIA: more than 8 folders — nothing changed" >&2; exit 1; fi
@@ -108,10 +109,14 @@ install)
 
 	# Each install gets its own id; /healthz echoes it, so we can tell our server from any other.
 	id="$( exec 9>&-; uuidgen | tr 'A-Z' 'a-z' )"
-	mkdir -p "$logdir" "${plist%/*}" 9>&-
+	mkdir -p "$logdir" "${plist%/*}"
 	# Written beside the target and moved into place, so launchd never reads half a file.
 	# The write holds the lock too: a writer that outlived a killed install must not change the file
-	# after the next install has checked it.
+	# after the next install has checked it. Written only as a new file (noclobber): whatever stood at
+	# that name (a link to the live plist, say) is removed first, and the write does not follow one put
+	# there since.
+	rm -f "$plist.new"
+	set -C
 	cat >"$plist.new" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -137,6 +142,7 @@ install)
 </dict>
 </plist>
 EOF
+	set +C
 	# A plist launchd cannot read (a path in bytes it cannot take, say) would leave no job at all once
 	# the old one is unloaded below: check it first, while the old one still runs.
 	if ! plutil -lint -s "$plist.new" >/dev/null 2>&1 9>&-; then

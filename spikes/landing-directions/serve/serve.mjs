@@ -142,6 +142,10 @@ const locate = (p, base = root) => {
 	try {
 		const real = realpath(p);
 		const home = realpath(base);
+		// A name that is not valid UTF-8 (possible on Linux) comes back with U+FFFD in its place, and
+		// that string can name another entry (one whose name holds U+FFFD itself): such a path is not
+		// followed at all.
+		if (real.includes('\uFFFD') || home.includes('\uFFFD')) return 'unusable';
 		return climbs(path.relative(home, real)) && !within(real, home) ? 'outside' : real;
 	} catch (e) {
 		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
