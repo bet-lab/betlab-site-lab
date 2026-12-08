@@ -152,10 +152,11 @@ const locate = (p, base = root) => {
  * What stands at `p`, which `locate` resolved to `where` (inside its build); null for anything it did
  * not resolve. Looked at where it resolved, not followed again: a link put at that place since is a
  * link here, not what it leads to. Where only Node's own walk resolves (it can name another file than
- * opening would), the path itself is looked at as the system follows it.
+ * opening would, or none), the path itself is looked at as the system follows it, as long as it does
+ * not lead out of the root.
  */
 const statOf = (p, where) => {
-	if (!path.isAbsolute(where)) return null;
+	if (systemRealpath ? !path.isAbsolute(where) : where === 'outside') return null;
 	try {
 		return systemRealpath ? fs.lstatSync(where) : fs.statSync(p);
 	} catch {
