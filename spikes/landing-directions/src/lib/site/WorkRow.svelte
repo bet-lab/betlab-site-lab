@@ -6,7 +6,7 @@
 	let { work }: { work: Work } = $props();
 </script>
 
-<li>
+<li lang="en">
 	<div>
 		{#if work.doi}
 			<a class="title" href="https://doi.org/{work.doi}" rel="external">{work.title}</a>

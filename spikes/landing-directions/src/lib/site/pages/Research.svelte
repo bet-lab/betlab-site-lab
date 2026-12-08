@@ -15,7 +15,7 @@
 </svelte:head>
 
 <section class="wrap opening">
-	<h1 class="h-page">Research</h1>
+	<h1 class="h-page" lang="en">Research</h1>
 	<p class="lead">{t.researchLead[lang]}</p>
 </section>
 
@@ -24,7 +24,7 @@
 		<li>
 			<a href={site.to(`research/${topic.slug}/`)} style:--h={topic.hue}>
 				<span class="tile"><TopicArt id={topic.id} /></span>
-				<span class="name">{topic.name}</span>
+				<span class="name" lang="en">{topic.name}</span>
 				<span class="text">
 					<strong>{topic.about[lang]}</strong>
 					<span>{topic.lead[lang]}</span>

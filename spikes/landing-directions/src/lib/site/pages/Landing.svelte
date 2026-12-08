@@ -37,7 +37,7 @@
 		</div>
 		<ul class="rows">
 			{#each papers as w (w.title)}
-				<li class="paper">
+				<li class="paper" lang="en">
 					{#if w.doi}
 						<a class="title" href="https://doi.org/{w.doi}" rel="external">{w.title}</a>
 					{:else}
@@ -56,7 +56,7 @@
 		<ul class="rows">
 			{#each latest as n (n.date + n.title)}
 				<li class="item">
-					<p class="title">{n.title}</p>
+					<p class="title" lang="en">{n.title}</p>
 					<p class="meta">{day(n.date, lang, n.until)}</p>
 				</li>
 			{/each}
@@ -69,7 +69,7 @@
 		<h2 class="h-sec">{t.openSource[lang]}</h2>
 		<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
 	</div>
-	<ul class="grid">
+	<ul class="grid" lang="en">
 		{#each tools as r (r.name)}
 			<li>
 				<a href={r.docs ?? repoUrl(r.name)} rel="external">

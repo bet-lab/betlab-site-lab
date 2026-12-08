@@ -28,6 +28,9 @@
 	let step = (_by: number) => {};
 
 	const track: Attachment<HTMLElement> = (node) => {
+		// Only the two buttons glide, and not for a reader who asked for less motion. Scrolling that
+		// follows the keyboard's focus stays immediate, so the focused card is in view at once.
+		const calm = matchMedia('(prefers-reduced-motion: reduce)');
 		const stride = () => {
 			const first = node.querySelector<HTMLElement>('.card');
 			return first ? first.getBoundingClientRect().width + parseFloat(getComputedStyle(node).columnGap || '20') : 1;
@@ -37,7 +40,7 @@
 			atEnd = node.scrollLeft > node.scrollWidth - node.clientWidth - 4;
 			at = atEnd && !atStart ? items.length - 1 : Math.round(node.scrollLeft / stride());
 		};
-		step = (by) => node.scrollBy({ left: by * stride() });
+		step = (by) => node.scrollBy({ left: by * stride(), behavior: calm.matches ? 'auto' : 'smooth' });
 		node.addEventListener('scroll', sync, { passive: true });
 		addEventListener('resize', sync);
 		sync();
@@ -65,7 +68,7 @@
 			<a class="card" href={site.to(`research/${topic.slug}/`)} style:--h={topic.hue}>
 				<span class="art"><TopicArt id={topic.id} /></span>
 				<span class="txt">
-					<strong>{topic.name}</strong>
+					<strong lang="en">{topic.name}</strong>
 					<em>{topic.about[lang]}</em>
 				</span>
 			</a>
@@ -117,8 +120,6 @@
 		display: flex;
 		gap: 20px;
 		overflow-x: auto;
-		/* the buttons glide; site.css turns this off for readers who asked for less motion */
-		scroll-behavior: smooth;
 		scroll-snap-type: x mandatory;
 		scroll-padding-inline: var(--edge);
 		padding-inline: var(--edge);

@@ -96,14 +96,14 @@ export const recent: Work[] = [...works].sort((a, b) => b.year - a.year);
 
 /** The areas each open-source tool is listed under. Sorted for this study, like the publications
  *  above: the repositories do not name an area themselves. A tool left out belongs to none. */
-const toolAreas: Record<string, TopicId[]> = {
-	TMHP: ['renewable'],
-	DeepTimeSeries: ['ai'],
-	'enex-analysis-engine': ['exergy'],
-	PPTL: ['ai'],
-	ceit: ['ai']
-};
-export const areasOfTool = (name: string): TopicId[] => toolAreas[name] ?? [];
+const toolAreas = new Map<string, TopicId[]>([
+	['TMHP', ['renewable']],
+	['DeepTimeSeries', ['ai']],
+	['enex-analysis-engine', ['exergy']],
+	['PPTL', ['ai']],
+	['ceit', ['ai']]
+]);
+export const areasOfTool = (name: string): TopicId[] => toolAreas.get(name) ?? [];
 
 /** An area's publications, newest year first. */
 export const worksOf = (id: TopicId): Work[] => {

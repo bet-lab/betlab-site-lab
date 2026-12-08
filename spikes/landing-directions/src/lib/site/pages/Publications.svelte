@@ -41,7 +41,7 @@
 </svelte:head>
 
 <section class="wrap opening">
-	<h1 class="h-page">Publications</h1>
+	<h1 class="h-page" lang="en">Publications</h1>
 	<p class="lead">{t.pubsLead[lang]}</p>
 </section>
 
@@ -51,7 +51,7 @@
 			{t.allTopics[lang]}
 		</button>
 		{#each topics as topic (topic.id)}
-			<button class="chip" type="button" aria-pressed={area === topic.id} onclick={() => (area = topic.id)}>
+			<button class="chip" type="button" lang="en" aria-pressed={area === topic.id} onclick={() => (area = topic.id)}>
 				{topic.name}
 			</button>
 		{/each}

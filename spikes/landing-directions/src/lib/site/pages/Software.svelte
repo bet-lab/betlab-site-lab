@@ -17,18 +17,18 @@
 </svelte:head>
 
 <section class="wrap opening">
-	<h1 class="h-page">Software</h1>
+	<h1 class="h-page" lang="en">Software</h1>
 	<p class="lead">{t.softwareLead[lang]}</p>
 </section>
 
 <ul class="wrap rows tools">
 	{#each repos as r (r.name)}
 		<li>
-			<div class="what">
+			<div class="what" lang="en">
 				<h2>{r.name}</h2>
 				<p>{r.about}</p>
 			</div>
-			<p class="meta">
+			<p class="meta" lang="en">
 				<span>{r.language}</span>
 				{#each areasOfTool(r.name) as id (id)}
 					<a class="link" href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
@@ -49,7 +49,7 @@
 	<p class="lead">{t.datasetsLead[lang]}</p>
 	<ul class="rows">
 		{#each datasets as d (d.title)}
-			<li>
+			<li lang="en">
 				<p class="title">{d.title}</p>
 				<p class="in">{d.venue} · {d.year}</p>
 			</li>

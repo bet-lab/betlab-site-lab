@@ -36,7 +36,7 @@
 </svelte:head>
 
 <section class="wrap opening">
-	<h1 class="h-page">News &amp; Blog</h1>
+	<h1 class="h-page" lang="en">News &amp; Blog</h1>
 	<p class="lead">{t.newsLead[lang]}</p>
 </section>
 
@@ -56,7 +56,7 @@
 				{#each group.items as r (r.date + r.title)}
 					<li>
 						<p class="when">{day(r.date, lang, r.until)}</p>
-						<div class="what">
+						<div class="what" lang="en">
 							{#if r.slug}
 								<a class="title" href={site.to(`news/${r.slug}/`)}>{r.title}</a>
 								<p class="about">{r.about}</p>

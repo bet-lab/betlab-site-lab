@@ -30,7 +30,7 @@
 <section class="hero" data-st-hero style:--h={topic.hue}>
 	<div class="wrap in">
 		<div>
-			<h1 class="h-page">{topic.name}</h1>
+			<h1 class="h-page" lang="en">{topic.name}</h1>
 			<p class="lead">{topic.lead[lang]}</p>
 		</div>
 		<div class="art"><TopicArt id={topic.id} /></div>
@@ -38,7 +38,7 @@
 </section>
 
 {#if feature}
-	<article class="wrap piece">
+	<article class="wrap piece" lang="en">
 		<header>
 			<h2 class="h-sec">{feature.title}</h2>
 			{#if feature.venue}<p class="venue">{feature.venue}</p>{/if}
@@ -66,7 +66,7 @@
 			<h2 class="h-sec">{t.softwareInArea[lang]}</h2>
 			<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
 		</div>
-		<ul class="rows">
+		<ul class="rows" lang="en">
 			{#each tools as r (r.name)}
 				<li class="tool">
 					<a href={r.docs ?? repoUrl(r.name)} rel="external">

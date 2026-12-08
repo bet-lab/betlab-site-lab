@@ -16,9 +16,9 @@
 		<div class="lab">
 			<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="xl" /></a>
 			<p>{t.footLine[lang]}</p>
-			<p class="addr">{contact.address}</p>
+			<p class="addr" lang="en">{contact.address}</p>
 		</div>
-		<nav class="cols" aria-label="Site">
+		<nav class="cols" aria-label="Site" lang="en">
 			<div class="wide">
 				<a class="name" href={site.to('research/')}>Research</a>
 				<ul>

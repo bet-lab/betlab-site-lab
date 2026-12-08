@@ -23,12 +23,12 @@
 <article class="wrap post">
 	<header>
 		<p class="when">{day(post.date, lang)}</p>
-		<h1>{post.title}</h1>
-		<p class="lead">{post.about}</p>
+		<h1 lang="en">{post.title}</h1>
+		<p class="lead" lang="en">{post.about}</p>
 	</header>
 
 	<div class="cols">
-		<div class="body">
+		<div class="body" lang="en">
 			{#each text?.body ?? [] as p (p)}
 				<p>{p}</p>
 			{/each}
@@ -46,8 +46,8 @@
 		{#if tool}
 			<aside>
 				<h2>{t.aboutTool[lang]}</h2>
-				<p class="name">{tool.name}</p>
-				<p class="about">{tool.about}</p>
+				<p class="name" lang="en">{tool.name}</p>
+				<p class="about" lang="en">{tool.about}</p>
 				<p class="go">
 					{#if tool.docs}<a class="link" href={tool.docs} rel="external">{t.docs[lang]}</a>{/if}
 					<a class="link" href={repoUrl(tool.name)} rel="external">{t.code[lang]}</a>
@@ -66,7 +66,7 @@
 		{#each others as p (p.slug)}
 			<li>
 				<p class="when">{day(p.date, lang)}</p>
-				<a class="title" href={site.to(`news/${p.slug}/`)}>{p.title}</a>
+				<a class="title" lang="en" href={site.to(`news/${p.slug}/`)}>{p.title}</a>
 			</li>
 		{/each}
 	</ul>

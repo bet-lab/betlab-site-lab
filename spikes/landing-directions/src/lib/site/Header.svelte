@@ -49,12 +49,17 @@
 	const enterResearch = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse') wait(90, () => (open = 'research'));
 	};
+	/** A mouse that moves away closes the panel, unless the keyboard is inside it by then. */
+	const closeSoon = (ms: number) =>
+		wait(ms, () => {
+			if (!researchPanel?.contains(document.activeElement)) close();
+		});
 	const enterOther = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' && open === 'research') wait(120, close);
+		if (e.pointerType === 'mouse' && open === 'research') closeSoon(120);
 	};
 	const leaveHead = (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
-		if (open === 'research') wait(220, close);
+		if (open === 'research') closeSoon(220);
 		else clearTimeout(timer);
 	};
 	const stay = (e: PointerEvent) => {
@@ -67,7 +72,9 @@
 
 	const head: Attachment<HTMLElement> = (node) => {
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key !== 'Escape' || !open) return;
+			if (e.key !== 'Escape') return;
+			clearTimeout(timer);
+			if (!open) return;
 			const back = open === 'research' ? researchButton : open === 'contact' ? contactButton : menuButton;
 			close();
 			back?.focus();
@@ -75,17 +82,18 @@
 		const onDown = (e: PointerEvent) => {
 			if (open && !node.contains(e.target as Node)) close();
 		};
-		// Keyboard focus that moves on from what is open closes it, so the focus never rests on
-		// something a panel covers.
-		const onFocusOut = (e: FocusEvent) => {
-			const next = e.relatedTarget;
-			if (!open || !(next instanceof Node)) return;
+		// Keyboard focus that lands outside what is open closes it, so the focus never rests on
+		// something a panel covers. This looks at where the focus arrives, anywhere in the document:
+		// the panel may have been opened by the mouse while the focus was in the page.
+		const onFocusIn = (e: FocusEvent) => {
+			const now = e.target;
+			if (!open || !(now instanceof Node)) return;
 			const inside =
 				open === 'research'
-					? next === researchButton || researchPanel?.contains(next)
+					? now === researchButton || researchPanel?.contains(now)
 					: open === 'contact'
-						? contactWrap?.contains(next)
-						: node.contains(next);
+						? contactWrap?.contains(now)
+						: node.contains(now);
 			if (!inside) close();
 		};
 		// The wide and the narrow window have different things to open.
@@ -102,18 +110,18 @@
 			if (!raf) raf = requestAnimationFrame(measure);
 		};
 		node.addEventListener('pointerleave', leaveHead);
-		node.addEventListener('focusout', onFocusOut);
 		narrow.addEventListener('change', onWidth);
 		addEventListener('keydown', onKey);
+		addEventListener('focusin', onFocusIn);
 		addEventListener('pointerdown', onDown);
 		addEventListener('scroll', onScroll, { passive: true });
 		addEventListener('resize', onScroll);
 		measure();
 		return () => {
 			node.removeEventListener('pointerleave', leaveHead);
-			node.removeEventListener('focusout', onFocusOut);
 			narrow.removeEventListener('change', onWidth);
 			removeEventListener('keydown', onKey);
+			removeEventListener('focusin', onFocusIn);
 			removeEventListener('pointerdown', onDown);
 			removeEventListener('scroll', onScroll);
 			removeEventListener('resize', onScroll);
@@ -144,6 +152,7 @@
 				bind:this={researchButton}
 				type="button"
 				class="item"
+				lang="en"
 				class:on={section === 'research' || open === 'research'}
 				aria-expanded={open === 'research'}
 				aria-controls="st-research"
@@ -162,7 +171,7 @@
 								<li>
 									<a href={site.to(`research/${topic.slug}/`)} style:--h={topic.hue}>
 										<span class="tile"><TopicArt id={topic.id} /></span>
-										<span class="txt"><strong>{topic.name}</strong><em>{topic.about[lang]}</em></span>
+										<span class="txt"><strong lang="en">{topic.name}</strong><em>{topic.about[lang]}</em></span>
 									</a>
 								</li>
 							{/each}
@@ -171,8 +180,13 @@
 				</div>
 			{/if}
 			{#each menu.slice(1) as m (m.id)}
-				<a class="item" class:on={section === m.id} href={site.to(m.path)} aria-current={section === m.id ? 'page' : undefined} onpointerenter={enterOther}
-					>{m.name}</a
+				<a
+					class="item"
+					lang="en"
+					class:on={section === m.id}
+					href={site.to(m.path)}
+					aria-current={section === m.id ? 'page' : undefined}
+					onpointerenter={enterOther}>{m.name}</a
 				>
 			{/each}
 		</nav>
@@ -194,6 +208,7 @@
 					bind:this={contactButton}
 					type="button"
 					class="contact"
+					lang="en"
 					class:on={section === 'contact' || open === 'contact'}
 					aria-expanded={open === 'contact'}
 					aria-controls="st-contact"
@@ -203,7 +218,7 @@
 					<div class="cpanel" id="st-contact">
 						{#each ways as w (w.id)}
 							<a href={site.to(w.path)}>
-								<strong>{w.name}</strong>
+								<strong lang="en">{w.name}</strong>
 								<span>{w.title[lang]}</span>
 							</a>
 						{/each}
@@ -219,17 +234,17 @@
 	{#if open === 'menu'}
 		<div class="sheet" id="st-menu">
 			<div class="wrap">
-				<ul class="big">
+				<ul class="big" lang="en">
 					{#each menu as m (m.id)}
 						<li><a href={site.to(m.path)} aria-current={section === m.id ? 'page' : undefined}>{m.name}</a></li>
 					{/each}
 				</ul>
-				<ul class="small">
+				<ul class="small" lang="en">
 					{#each topics as topic (topic.id)}
 						<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
 					{/each}
 				</ul>
-				<ul class="small">
+				<ul class="small" lang="en">
 					{#each ways as w (w.id)}
 						<li><a href={site.to(w.path)}>{w.name}</a></li>
 					{/each}

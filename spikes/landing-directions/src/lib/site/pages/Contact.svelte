@@ -29,11 +29,11 @@
 <div class="wrap cols">
 	<div class="main">
 		{#if way.id === 'students'}
-			<p class="intro">{study.intro}</p>
+			<p class="intro" lang="en">{study.intro}</p>
 
 			<section>
 				<h2>{t.fitHead[lang]}</h2>
-				<ul class="rows">
+				<ul class="rows" lang="en">
 					{#each study.fit as line (line)}
 						<li>{line}</li>
 					{/each}
@@ -42,7 +42,7 @@
 
 			<section>
 				<h2>{t.disciplines[lang]}</h2>
-				<ul class="rows">
+				<ul class="rows" lang="en">
 					{#each study.disciplines as line (line)}
 						<li>{line}</li>
 					{/each}
@@ -51,7 +51,7 @@
 
 			<section>
 				<h2>{t.tools[lang]}</h2>
-				<dl class="rows">
+				<dl class="rows" lang="en">
 					{#each study.tools as [what, which] (what)}
 						<div>
 							<dt>{what}</dt>
@@ -68,7 +68,7 @@
 				<ul class="rows">
 					{#each joint as n (n.date)}
 						<li class="pair">
-							<span>{n.title}</span>
+							<span lang="en">{n.title}</span>
 							<span class="when">{day(n.date, lang, n.until)}</span>
 						</li>
 					{/each}
@@ -96,7 +96,7 @@
 			</div>
 			<div>
 				<dt>{t.visit[lang]}</dt>
-				<dd>{contact.place}<br />{contact.address}</dd>
+				<dd lang="en">{contact.place}<br />{contact.address}</dd>
 			</div>
 		</dl>
 	</aside>
@@ -105,7 +105,7 @@
 <section class="wrap else">
 	<p>{t.otherWay[lang]}</p>
 	<a href={site.to(other.path)}>
-		<strong>{other.name}</strong>
+		<strong lang="en">{other.name}</strong>
 		<span>{other.title[lang]}</span>
 	</a>
 </section>

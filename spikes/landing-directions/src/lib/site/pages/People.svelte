@@ -14,8 +14,8 @@
 </svelte:head>
 
 <section class="wrap opening">
-	<h1 class="h-page">People</h1>
-	<div class="statement">
+	<h1 class="h-page" lang="en">People</h1>
+	<div class="statement" lang="en">
 		{#each lab.statement as p (p)}
 			<p>{p}</p>
 		{/each}
@@ -25,7 +25,7 @@
 <section class="wrap leader">
 	<h2 class="h-sec">{t.leaderHead[lang]}</h2>
 	<div class="card">
-		<div class="who">
+		<div class="who" lang="en">
 			<h3>{leader.name}</h3>
 			<p>{leader.title}</p>
 			<p>{leader.affiliation}</p>
@@ -37,7 +37,7 @@
 		<div class="cols">
 			<div>
 				<h4>{t.education[lang]}</h4>
-				<dl>
+				<dl lang="en">
 					{#each leader.education as [year, what] (year)}
 						<div>
 							<dt>{year}</dt>
@@ -49,13 +49,13 @@
 			<div>
 				<h4>{t.teaching[lang]}</h4>
 				<p class="sub">{t.undergraduate[lang]}</p>
-				<ul>
+				<ul lang="en">
 					{#each leader.teaching.undergraduate as c (c)}
 						<li>{c}</li>
 					{/each}
 				</ul>
 				<p class="sub">{t.graduate[lang]}</p>
-				<ul>
+				<ul lang="en">
 					{#each leader.teaching.graduate as c (c)}
 						<li>{c}</li>
 					{/each}
@@ -68,7 +68,7 @@
 {#each members as group (group.group)}
 	<section class="wrap group">
 		<h2 class="h-sec">{t.groups[group.group][lang]}</h2>
-		<ul class="rows">
+		<ul class="rows" lang="en">
 			{#each group.people as m (m.name)}
 				<li>
 					<h3>{m.name}</h3>
