@@ -400,6 +400,12 @@
 		height: auto;
 		overflow: visible;
 	}
+	/* here the text scrolls and fades at the head line: room around for its link's focus outline */
+	.flow .say {
+		box-sizing: content-box;
+		margin: -8px;
+		padding: 8px;
+	}
 	.flow .scene {
 		position: relative;
 		inset: auto;
@@ -476,6 +482,11 @@
 		grid-auto-flow: column;
 		gap: clamp(40px, 3.6vw, 56px);
 		margin-top: clamp(64px, 9svh, 92px);
+	}
+	/* room around for the door's focus outline: the fade at the head line masks the item to its box */
+	.doors li {
+		margin: -8px;
+		padding: 8px;
 	}
 	.doors a {
 		display: grid;
