@@ -215,12 +215,15 @@ const handler = (req, res) => {
 		// and is a picture or film too. Anything else there (a folder, a link out of the build or to a
 		// page) is passed over for the next build. A file the root has is the root's answer, and so is a
 		// link in the root that leads out of it (refused above). The choice is made again each time the
-		// sending below starts over, so a file that leaves one build during a rebuild is looked for anew.
+		// sending below starts over, so a file that leaves one build during a rebuild is looked for anew;
+		// a build whose file fell through for this request is then looked at last.
 		const own = file;
 		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(own).toLowerCase());
+		const fellThrough = new Set();
 		const choose = () => {
 			if (!lends || locate(own) !== 'missing') return [root, own];
-			for (const other of mediaRoots) {
+			const order = [...mediaRoots.filter((m) => !fellThrough.has(m)), ...mediaRoots.filter((m) => fellThrough.has(m))];
+			for (const other of order) {
 				const there = path.join(other, p);
 				const away = path.relative(other, there);
 				if (away.startsWith('..') || path.isAbsolute(away)) continue;
@@ -228,7 +231,9 @@ const handler = (req, res) => {
 				if (found === 'missing' || found === 'outside') continue;
 				if (!MEDIA.has(path.extname(found).toLowerCase())) continue;
 				try {
+					// a file this server can read (one it cannot is passed over for the next build)
 					if (!fs.statSync(found).isFile()) continue;
+					fs.accessSync(found, fs.constants.R_OK);
 				} catch {
 					continue;
 				}
@@ -250,23 +255,28 @@ const handler = (req, res) => {
 		// is opened, refusing a link in its place.
 		// One attempt at sending the file; it starts over (twice at most) when the file changed under it.
 		const send = (attempt) => {
-			if (attempt > 0 && lends) [base, file] = choose();
+			if (attempt > 0 && lends) {
+				if (base !== root) fellThrough.add(base);
+				[base, file] = choose();
+			}
 			const real = locate(file, base);
-			if (real === 'outside') {
+			const borrowed = base !== root;
+			if (real === 'outside' && !borrowed) {
 				res.writeHead(403).end();
 				return done(403);
 			}
-			// Gone since the choice, or (taken from a --media build) its link now leads to something that
-			// is not a picture or film: chosen again, twice at most.
-			if (real === 'missing' || (base !== root && !MEDIA.has(path.extname(real).toLowerCase()))) {
+			// Gone since the choice, or (taken from a --media build) its link now leads out of that build
+			// or to something that is not a picture or film: chosen again, twice at most.
+			if (real === 'missing' || (borrowed && (real === 'outside' || !MEDIA.has(path.extname(real).toLowerCase())))) {
 				if (lends && attempt < 2) return send(attempt + 1);
 				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 				return done(404);
 			}
 			fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW, (openErr, fd) => {
 				if (openErr) {
+					if (gone) return done(499);
 					// gone between the choice and the open (a rebuild): a picture or film is chosen again
-					if (lends && attempt < 2 && !gone) return send(attempt + 1);
+					if (lends && attempt < 2) return send(attempt + 1);
 					if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
 					res.end('not found\n');
 					return done(404);
@@ -316,8 +326,18 @@ const handler = (req, res) => {
 							}
 						};
 						const first = look();
-						const where = locate(real, base);
-						// the path now leads out of the root: refused
+						// A file taken from a --media build is looked up again by the asked-for path: a link
+						// there that was taken away or turned elsewhere since (a rebuild) means choosing anew.
+						const where = locate(borrowed ? file : real, base);
+						if (where === 'outside' && borrowed) {
+							// passed over like any link out of a --media build: not found there
+							if (attempt < 2) {
+								close();
+								return send(attempt + 1);
+							}
+							return fail(404, 'not found\n');
+						}
+						// the path now leads out of the root (or of its --media build): refused
 						if (where === 'outside') return fail(403, '');
 						const same = where === real && is(first) && is(look());
 						if (!same) {
@@ -330,7 +350,8 @@ const handler = (req, res) => {
 							res.end('not found\n');
 							return done(404);
 						}
-						const type = types[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
+						// a borrowed file's type is its target's (a link clip.mp4 may lead to a .webm)
+						const type = types[path.extname(borrowed ? real : file).toLowerCase()] ?? 'application/octet-stream';
 						const head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
 						const range = req.headers.range;
 						let status = 200;
