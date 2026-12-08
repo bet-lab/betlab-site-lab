@@ -80,7 +80,8 @@ install)
 	fi
 
 	# --media folders, one pair of plist strings each. A name the plist would need escaped is refused
-	# before anything changes; a folder that is not there yet is allowed (the server skips it).
+	# before anything changes (and the whole plist is checked below before it replaces the old one);
+	# a folder that is not there yet is allowed (the server skips it).
 	media_args=""
 	rest="${SPIKE_MEDIA:-}"
 	nl='
@@ -94,7 +95,7 @@ install)
 		*) echo "SPIKE_MEDIA: $dir is not an absolute path — nothing changed" >&2; exit 1 ;;
 		esac
 		case "$dir" in
-		*'&'* | *'<'* | *'>'* | *"$nl"*) echo "SPIKE_MEDIA: $dir has a character the plist cannot hold as is — nothing changed" >&2; exit 1 ;;
+		*'&'* | *'<'* | *'>'* | *"$nl"* | *[[:cntrl:]]*) echo "SPIKE_MEDIA: $dir has a character the plist cannot hold as is — nothing changed" >&2; exit 1 ;;
 		esac
 		[ -d "$dir" ] || echo "SPIKE_MEDIA: $dir is not a folder yet; the server skips it until it is" >&2
 		media_args="$media_args
@@ -130,6 +131,13 @@ install)
 </dict>
 </plist>
 EOF
+	# A plist launchd cannot read (a path in bytes it cannot take, say) would leave no job at all once
+	# the old one is unloaded below: check it first, while the old one still runs.
+	if ! plutil -lint -s "$plist.new" >/dev/null 2>&1 9>&-; then
+		rm -f "$plist.new"
+		echo "the new plist for $label would not be valid (a path it cannot hold?) — nothing changed" >&2
+		exit 1
+	fi
 	mv -f "$plist.new" "$plist"
 	launchctl bootout "$domain/$label" 2>/dev/null || true
 	# bootout returns before the old job is gone; wait for it, because an immediate bootstrap

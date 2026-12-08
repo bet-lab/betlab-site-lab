@@ -210,23 +210,34 @@ const handler = (req, res) => {
 		} catch {
 			if (fs.existsSync(file + '.html')) file = file + '.html';
 		}
-		// A picture or film the root does not have may come from a --media build: the first that has
-		// it, at the same place inside that build. A file the root has is the root's answer, and so is a
-		// link in the root that leads out of it (refused above); a link in a --media build that leads out
-		// of that build is passed over.
-		let base = root;
-		if (mediaRoots.length > 0 && MEDIA.has(path.extname(file).toLowerCase()) && locate(file) === 'missing') {
+		// A picture or film the root does not have may come from a --media build: the first that has a
+		// file at the same place inside it, whose target (every link followed) lies inside that build
+		// and is a picture or film too. Anything else there (a folder, a link out of the build or to a
+		// page) is passed over for the next build. A file the root has is the root's answer, and so is a
+		// link in the root that leads out of it (refused above). The choice is made again each time the
+		// sending below starts over, so a file that leaves one build during a rebuild is looked for anew.
+		const own = file;
+		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(own).toLowerCase());
+		const choose = () => {
+			if (!lends || locate(own) !== 'missing') return [root, own];
 			for (const other of mediaRoots) {
 				const there = path.join(other, p);
 				const away = path.relative(other, there);
 				if (away.startsWith('..') || path.isAbsolute(away)) continue;
 				const found = locate(there, other);
 				if (found === 'missing' || found === 'outside') continue;
-				base = other;
-				file = there;
-				break;
+				if (!MEDIA.has(path.extname(found).toLowerCase())) continue;
+				try {
+					if (!fs.statSync(found).isFile()) continue;
+				} catch {
+					continue;
+				}
+				return [other, there];
 			}
-		}
+			return [root, own];
+		};
+		let base;
+		[base, file] = choose();
 		// The build directory is replaced while the server runs (`pnpm build` empties and refills it),
 		// so a file can vanish between looking at it and reading it. The file is therefore opened
 		// first and everything after works on that descriptor: a file that is gone is a 404, and one
@@ -239,17 +250,23 @@ const handler = (req, res) => {
 		// is opened, refusing a link in its place.
 		// One attempt at sending the file; it starts over (twice at most) when the file changed under it.
 		const send = (attempt) => {
+			if (attempt > 0 && lends) [base, file] = choose();
 			const real = locate(file, base);
 			if (real === 'outside') {
 				res.writeHead(403).end();
 				return done(403);
 			}
-			if (real === 'missing') {
+			// Gone since the choice, or (taken from a --media build) its link now leads to something that
+			// is not a picture or film: chosen again, twice at most.
+			if (real === 'missing' || (base !== root && !MEDIA.has(path.extname(real).toLowerCase()))) {
+				if (lends && attempt < 2) return send(attempt + 1);
 				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 				return done(404);
 			}
 			fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW, (openErr, fd) => {
 				if (openErr) {
+					// gone between the choice and the open (a rebuild): a picture or film is chosen again
+					if (lends && attempt < 2 && !gone) return send(attempt + 1);
 					if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
 					res.end('not found\n');
 					return done(404);
@@ -272,7 +289,13 @@ const handler = (req, res) => {
 							close();
 							return done(499);
 						}
-						if (statErr || !st.isFile()) return fail(404, 'not found\n');
+						if (statErr || !st.isFile()) {
+							if (lends && attempt < 2) {
+								close();
+								return send(attempt + 1);
+							}
+							return fail(404, 'not found\n');
+						}
 						// The check above was made on a path, and the tree can change between a check and an
 						// open. So it is made again now, after the open, and tied to the descriptor: the path
 						// must still resolve to the same place inside the root, and the file standing there —
@@ -281,7 +304,9 @@ const handler = (req, res) => {
 						// directories above it could have led elsewhere at that moment.
 						// (Node cannot open a path relative to an open directory, so this is as tight as it
 						// gets here: only someone who can already rename entries in the build directory or
-						// in a directory above it could swap directories in step with these few lines.)
+						// in a directory above it could swap directories in step with these few lines. The
+						// same holds for each --media build: give only builds that such a person could not
+						// already rewrite anyway — this machine's own preview builds.)
 						const is = (x) => x !== null && x.dev === st.dev && x.ino === st.ino;
 						const look = () => {
 							try {
