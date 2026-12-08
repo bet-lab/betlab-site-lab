@@ -143,7 +143,10 @@ EOF
 		exit 1
 	fi
 	mkdir -p "${plist%/*}"
-	# Written beside the target and moved into place, so launchd never reads half a file.
+	# Written beside the target and moved into place, so launchd never reads half a file. The folder is
+	# the user's own: what this guards against is another run of this installer (held off by the lock)
+	# and what a killed run left behind, not another process of the same user writing there, which could
+	# change the live plist directly anyway.
 	# The write holds the lock too: a writer that outlived a killed install must not change the file
 	# after the next install has checked it. Written only as a new file (O_CREAT|O_EXCL): whatever stood
 	# at that name (a link to the live plist, say) is removed first, and anything put there since (a

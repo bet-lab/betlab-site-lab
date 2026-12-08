@@ -171,8 +171,10 @@ const walk = (p) => {
 const realpath = systemRealpath ? (p) => fs.realpathSync.native(path.resolve(p)) : walk;
 
 // Where a path really is once every link in it is followed, and whether that is inside the root
-// (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when it
-// does not exist (or opening it would find no folder where one is asked for: "image.png/");
+// (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when
+// opening it finds nothing there, as the system reports it: no such name, a link to nothing, or a
+// link to "image.png/" (no folder where one is asked for) — the same on every system, whichever
+// resolution ran;
 // 'unusable' when it cannot be followed for another reason (a folder on the way that this server
 // may not enter, a loop of links, a name holding U+FFFD, a name the system resolves to another file
 // than opening reaches) — not found either, but not missing: a picture the root has behind such a
@@ -189,6 +191,7 @@ const locate = (p, base = root) => {
 		// The system's resolution can name a file that opening the path would not reach (macOS takes
 		// "image.png/" in a link's target as the file; opening it is "not a folder"): the path, followed
 		// by the system as opening follows it, must reach the very file that was named (BigInt dev/ino).
+		// Where it reaches nothing (ENOENT, ENOTDIR) the name is missing, as below; another file, unusable.
 		const reached = fs.statSync(path.resolve(p), { bigint: true });
 		const named = fs.statSync(real, { bigint: true });
 		return reached.dev === named.dev && reached.ino === named.ino ? real : 'unusable';
@@ -426,9 +429,9 @@ const handler = (req, res) => {
 			// open; it is turned away by the check that follows (regular files ignore the flag).
 			fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK, (openErr, fd) => {
 				if (openErr) {
-					if (gone) return done(499);
-					// gone between the choice and the open (a rebuild): the answer is looked for again
-					if (attempt < last) return send(attempt + 1);
+					// gone between the choice and the open (a rebuild): the answer is looked for again, while the
+					// visitor is still there; otherwise "not found", as before --media
+					if (!gone && attempt < last) return send(attempt + 1);
 					if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
 					res.end('not found\n');
 					return done(404);
