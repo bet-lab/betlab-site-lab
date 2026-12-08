@@ -30,11 +30,13 @@
 		onflow: (slug: string) => void;
 		/** Open the study's spec on the 스펙 tab (a quiet link at the title row's right end). */
 		onspec?: (slug: string) => void;
+		/** Whether the study has a spec to open (a study without one gets no link). */
+		canSpec?: (slug: string) => boolean;
 		onhelp?: () => void;
 		/** A layer is open over the tab (the live view, the request panel): keys belong to it. */
 		paused?: boolean;
 	};
-	let { board, elsByStudy, onopen, onflow, onspec, onhelp, paused = false }: Props = $props();
+	let { board, elsByStudy, onopen, onflow, onspec, canSpec = () => true, onhelp, paused = false }: Props = $props();
 	let undecidedOnly = $state(false);
 	const shownStudies = $derived(undecidedOnly ? studies.filter((s) => !board.item(s.slug).bucket) : studies);
 
@@ -168,7 +170,7 @@
 			<Card.Header class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4">
 				<Card.Title class="text-sm"><span class="mr-1.5 tabular-nums">{s.label}</span>{s.nameKo}</Card.Title>
 				<Card.Description class="text-xs">{s.round}차 · {s.name}</Card.Description>
-				{#if onspec}
+				{#if onspec && canSpec(s.slug)}
 					<Button variant="ghost" size="sm" class="-my-1 ml-auto h-7 self-center px-2 text-xs text-muted-foreground" onclick={() => onspec(s.slug)} data-spec-study={s.slug}><ScrollText />스펙</Button>
 				{/if}
 			</Card.Header>

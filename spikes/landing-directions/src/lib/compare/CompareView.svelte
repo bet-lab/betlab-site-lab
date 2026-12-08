@@ -13,8 +13,10 @@
 		canFlow: (slug: string) => boolean;
 		/** Open the study's spec on the 스펙 tab (absent: no button). */
 		onspec?: (slug: string) => void;
+		/** Whether the study has a spec to open (a study without one gets no button). */
+		canSpec?: (slug: string) => boolean;
 	};
-	let { onflow, canFlow, onspec }: Props = $props();
+	let { onflow, canFlow, onspec, canSpec = () => true }: Props = $props();
 
 	// One clip plays at a time: the one started from its own controls while any of it is on screen, else
 	// the one last pointed at while it stays half on screen, else the most visible. A clip paused from its
@@ -147,7 +149,7 @@
 						</ol>
 						<div class="mt-1 flex gap-2">
 							<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onflow(c.slug)} disabled={!canFlow(c.slug)} data-flow-study={c.slug}><Waves />흐름 보기</Button>
-							{#if onspec}<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onspec(c.slug)} data-spec-study={c.slug}><ScrollText />스펙</Button>{/if}
+							{#if onspec && canSpec(c.slug)}<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onspec(c.slug)} data-spec-study={c.slug}><ScrollText />스펙</Button>{/if}
 						</div>
 					</article>
 				{/each}
