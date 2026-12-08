@@ -22,8 +22,12 @@ const args = process.argv.slice(2);
 const given = new Map();
 /** Other builds to take a missing picture or film from (--media <dir>, in the order given). */
 const mediaRoots = [];
-for (let i = 0; i + 1 < args.length; i++) {
+for (let i = 0; i < args.length; i++) {
 	if (!args[i].startsWith('--')) continue;
+	if (i + 1 >= args.length) {
+		console.error(`${args[i]} needs a value`);
+		process.exit(2);
+	}
 	if (args[i] === '--media') mediaRoots.push(path.resolve(args[i + 1]));
 	else if (!given.has(args[i])) given.set(args[i], args[i + 1]);
 	i++;
@@ -229,6 +233,8 @@ const handler = (req, res) => {
 		// a build whose file fell through for this request is then looked at last.
 		const own = file;
 		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(own).toLowerCase());
+		/** The last attempt at sending: two more for the root, and one more for each --media build. */
+		const last = lends ? 2 + mediaRoots.length : 2;
 		/** --media builds whose file fell through for this request, the latest last. */
 		const fellThrough = [];
 		const choose = () => {
@@ -264,7 +270,8 @@ const handler = (req, res) => {
 		// So the path is resolved (every link followed) and the result must still lie inside the
 		// resolved root (the --media build, for a file taken from one); then exactly that resolved file
 		// is opened, refusing a link in its place.
-		// One attempt at sending the file; it starts over (twice at most) when the file changed under it.
+		// One attempt at sending the file; it starts over when the file changed under it — twice at most,
+		// and once more for each --media build when a picture or film is chosen again.
 		const send = (attempt) => {
 			if (attempt > 0 && lends) {
 				if (base !== root) {
@@ -279,9 +286,9 @@ const handler = (req, res) => {
 				return done(403);
 			}
 			// Gone since the choice, or (taken from a --media build) its link now leads out of that build
-			// or to something that is not a picture or film: chosen again, twice at most.
+			// or to something that is not a picture or film: chosen again (see `last`).
 			if (real === 'missing' || real === 'unusable' || (borrowed && (real === 'outside' || !MEDIA.has(path.extname(real).toLowerCase())))) {
-				if (lends && attempt < 2) return send(attempt + 1);
+				if (lends && attempt < last) return send(attempt + 1);
 				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 				return done(404);
 			}
@@ -291,7 +298,7 @@ const handler = (req, res) => {
 				if (openErr) {
 					if (gone) return done(499);
 					// gone between the choice and the open (a rebuild): a picture or film is chosen again
-					if (lends && attempt < 2) return send(attempt + 1);
+					if (lends && attempt < last) return send(attempt + 1);
 					if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
 					res.end('not found\n');
 					return done(404);
@@ -315,7 +322,7 @@ const handler = (req, res) => {
 							return done(499);
 						}
 						if (statErr || !st.isFile()) {
-							if (lends && attempt < 2) {
+							if (lends && attempt < last) {
 								close();
 								return send(attempt + 1);
 							}
@@ -341,12 +348,12 @@ const handler = (req, res) => {
 							}
 						};
 						const first = look();
-						// A file taken from a --media build is looked up again by the asked-for path: a link
-						// there that was taken away or turned elsewhere since (a rebuild) means choosing anew.
-						const where = locate(borrowed ? file : real, base);
+						// Looked up again by the asked-for path: a link there that was taken away or turned
+						// elsewhere since (a rebuild) means starting over (choosing anew, for a picture or film).
+						const where = locate(file, base);
 						if (where === 'outside' && borrowed) {
 							// passed over like any link out of a --media build: not found there
-							if (attempt < 2) {
+							if (attempt < last) {
 								close();
 								return send(attempt + 1);
 							}
@@ -360,7 +367,7 @@ const handler = (req, res) => {
 							// opened (a build in progress). This descriptor is no longer that file, so it is
 							// dropped and the request starts over; a path that keeps changing is "not found".
 							close();
-							if (attempt < 2) return send(attempt + 1);
+							if (attempt < last) return send(attempt + 1);
 							if (!res.headersSent) res.writeHead(404, { 'content-type': 'text/plain' });
 							res.end('not found\n');
 							return done(404);
