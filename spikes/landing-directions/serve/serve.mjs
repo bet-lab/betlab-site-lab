@@ -475,7 +475,8 @@ const handler = (req, res) => {
 					done(status);
 				};
 				let stream = null;
-				fs.fstat(fd, (statErr, st) => {
+				// as BigInt: an inode number past 2^53 would be rounded as a Number and could match another
+				fs.fstat(fd, { bigint: true }, (statErr, st) => {
 					try {
 						if (gone) {
 							close();
@@ -490,7 +491,7 @@ const handler = (req, res) => {
 								if (statErr) return false;
 								if (borrowed || rootAnswer() !== file) return true;
 								try {
-									const held = fs.fstatSync(fd, { bigint: true });
+									const held = st;
 									const there = fs.lstatSync(real, { bigint: true });
 									return held.dev !== there.dev || held.ino !== there.ino;
 								} catch {
@@ -514,8 +515,9 @@ const handler = (req, res) => {
 						// in a directory above it could swap directories in step with these few lines. The
 						// same holds for each --media build: give only builds that such a person could not
 						// already rewrite anyway — this machine's own preview builds.)
-						// as BigInt: an inode number past 2^53 would be rounded as a Number and could match another
-						const id = fs.fstatSync(fd, { bigint: true });
+						// the descriptor's own identity (BigInt, from the one fstat above)
+						const id = st;
+						const size = Number(st.size);
 						const is = (x) => x !== null && x.dev === id.dev && x.ino === id.ino;
 						const look = () => {
 							try {
@@ -568,24 +570,24 @@ const handler = (req, res) => {
 							let end = NaN;
 							if (m && (m[1] || m[2])) {
 								if (m[1] === '') {
-									start = Number(m[2]) === 0 ? NaN : Math.max(0, st.size - Number(m[2]));
-									end = st.size - 1;
+									start = Number(m[2]) === 0 ? NaN : Math.max(0, size - Number(m[2]));
+									end = size - 1;
 								} else {
 									start = Number(m[1]);
-									end = m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
+									end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
 								}
 							}
-							if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && start < st.size)) {
-								return fail(416, 'range not satisfiable\n', { 'content-range': `bytes */${st.size}` });
+							if (!(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && start < size)) {
+								return fail(416, 'range not satisfiable\n', { 'content-range': `bytes */${size}` });
 							}
 							status = 206;
 							span = { start, end };
-							head['content-range'] = `bytes ${start}-${end}/${st.size}`;
+							head['content-range'] = `bytes ${start}-${end}/${size}`;
 							head['content-length'] = end - start + 1;
 						} else {
-							head['content-length'] = st.size;
+							head['content-length'] = size;
 						}
-						if (st.size === 0) {
+						if (size === 0) {
 							close();
 							res.writeHead(status, head).end();
 							return done(status);
