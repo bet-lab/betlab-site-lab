@@ -151,10 +151,10 @@ const walk = (p) => {
 		if (st.isSymbolicLink()) {
 			if (++links > 40) throw fail('ELOOP');
 			const target = fs.readlinkSync(next);
-			// a link to nothing names nothing; one whose target is not valid UTF-8 cannot be named as a
-			// string (it comes back with U+FFFD, which can name another entry)
+			// A link to nothing names nothing. A target that is not valid UTF-8 comes back with U+FFFD in
+			// place of its bytes and may name another entry or none: locate then finds that the walk did
+			// not reach the file opening reaches.
 			if (target === '') throw fail('ENOENT');
-			if (target.includes('�')) throw fail('EILSEQ');
 			if (path.isAbsolute(target)) at = path.parse(target).root;
 			// a slash at the end of a target asks for a folder there, as "." after it does
 			const parts = target.split(path.sep).filter(Boolean);
@@ -171,15 +171,22 @@ const walk = (p) => {
 const realpath = systemRealpath ? (p) => fs.realpathSync.native(path.resolve(p)) : walk;
 
 // Where a path really is once every link in it is followed, and whether that is inside the root
-// (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when
-// opening it finds nothing there, as the system reports it: no such name, a link to nothing, or a
-// link to "image.png/" (no folder where one is asked for) — the same on every system, whichever
-// resolution ran;
-// 'unusable' when it cannot be followed for another reason (a folder on the way that this server
-// may not enter, a loop of links, a name holding U+FFFD, a name the system resolves to another file
-// than opening reaches) — not found either, but not missing: a picture the root has behind such a
-// folder is not taken from a --media build instead, nor answered by its page "<name>.html".
+// (itself resolved; or inside `base`, the --media build a file is taken from). Whether anything is
+// there at all is what opening finds, as the system reports it, and is asked first: 'missing' when
+// it finds nothing (no such name, a link to nothing, a link to "image.png/": no folder where one is
+// asked for) — the same on every system, whichever resolution runs, and wherever such a link points.
+// 'unusable' when something is there that cannot be followed or named here (a folder on the way that
+// this server may not enter, a loop of links, a name holding U+FFFD, a name the resolution takes to
+// another file than opening reaches) — not found either, but not missing: a picture the root has
+// behind such a folder is not taken from a --media build instead, nor answered by its page
+// "<name>.html".
 const locate = (p, base = root) => {
+	let reached;
+	try {
+		reached = fs.statSync(path.resolve(p), { bigint: true });
+	} catch (e) {
+		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
+	}
 	try {
 		const real = realpath(p);
 		const home = realpath(base);
@@ -187,16 +194,14 @@ const locate = (p, base = root) => {
 		// that string can name another entry (one whose name holds U+FFFD itself): such a path is not
 		// followed at all.
 		if (real.includes('\uFFFD') || home.includes('\uFFFD')) return 'unusable';
-		if (climbs(path.relative(home, real)) && !within(real, home)) return 'outside';
-		// The system's resolution can name a file that opening the path would not reach (macOS takes
-		// "image.png/" in a link's target as the file; opening it is "not a folder"): the path, followed
-		// by the system as opening follows it, must reach the very file that was named (BigInt dev/ino).
-		// Where it reaches nothing (ENOENT, ENOTDIR) the name is missing, as below; another file, unusable.
-		const reached = fs.statSync(path.resolve(p), { bigint: true });
+		// The resolution can name a file that opening the path does not reach (macOS takes "image.png/"
+		// in a link's target as the file): it must name the very file that opening reached (BigInt dev/ino).
 		const named = fs.statSync(real, { bigint: true });
-		return reached.dev === named.dev && reached.ino === named.ino ? real : 'unusable';
-	} catch (e) {
-		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
+		if (reached.dev !== named.dev || reached.ino !== named.ino) return 'unusable';
+		return climbs(path.relative(home, real)) && !within(real, home) ? 'outside' : real;
+	} catch {
+		// something is there (opening reached it), but it cannot be named here
+		return 'unusable';
 	}
 };
 
@@ -308,7 +313,7 @@ const handler = (req, res) => {
 			return done(403);
 		}
 		// A name holding U+FFFD is never followed (see locate): not found, whatever stands there.
-		if (p.includes('�')) {
+		if (p.includes('\uFFFD')) {
 			res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 			return done(404);
 		}
