@@ -17,6 +17,9 @@
 	} = $props();
 
 	let open = $state(false);
+	// The item the list will open on Enter. The items are links, so Tab can move the focus between them;
+	// the selection follows the focus, so Enter opens the project that has it.
+	let selected = $state('');
 	const current = (kind: string, id: string) => kind === here.project.kind && id === here.project.id;
 </script>
 
@@ -31,7 +34,7 @@
 	</Popover.Trigger>
 	<Popover.Portal>
 		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload>
-			<Command.Root class="hub-cmd" loop>
+			<Command.Root class="hub-cmd" loop bind:value={selected}>
 				{#if projects.length > 5}
 					<Command.Input class="hub-cmd-input" placeholder="프로젝트 찾기" aria-label="프로젝트 찾기" />
 				{/if}
@@ -49,6 +52,7 @@
 											keywords={[p.name, p.about, k.name]}
 											class="hub-cmd-item"
 											aria-current={current(p.kind, p.id) ? 'page' : undefined}
+											onfocus={() => (selected = `${k.id}/${p.id}`)}
 										>
 											<span class="hub-cmd-item-text">
 												<span class="hub-cmd-item-name">{p.name}</span>
