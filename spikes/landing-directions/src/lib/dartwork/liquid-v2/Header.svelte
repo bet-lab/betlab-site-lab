@@ -15,12 +15,22 @@
 		const root = document.documentElement;
 		const before = root.style.overflow;
 		root.style.overflow = 'hidden';
+		// The page under the open menu is covered, so it must not take the focus either.
+		const behind = Array.from(
+			head?.parentElement?.querySelectorAll<HTMLElement>(':scope > main, :scope > footer') ?? []
+		);
+		const was = behind.map((el) => el.inert);
+		for (const el of behind) el.inert = true;
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') open = false;
+			if (event.key !== 'Escape') return;
+			open = false;
+			// Shut without going anywhere: the focus returns to the button that opened the menu.
+			toggle?.focus();
 		};
 		window.addEventListener('keydown', onKey);
 		return () => {
 			root.style.overflow = before;
+			behind.forEach((el, i) => (el.inert = was[i]));
 			window.removeEventListener('keydown', onKey);
 		};
 	});
