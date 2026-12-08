@@ -89,7 +89,7 @@
 	// page) it is left to that layer. Taken in the capture phase, so the page's own shortcuts (the board
 	// leaves its triage on Escape) never see the Escape that closed the frame.
 	function onkeydowncapture(e: KeyboardEvent) {
-		if (e.key !== 'Escape' || e.defaultPrevented || inProjectList(e.target)) return;
+		if (e.key !== 'Escape' || e.defaultPrevented || switchOpen || inProjectList(e.target)) return;
 		if (!inSide(e.target) && !unfocused(e.target)) return;
 		if (drawer) {
 			e.preventDefault();
@@ -111,9 +111,18 @@
 	}
 
 	function onfocusout(e: FocusEvent) {
+		if (!isTablet() || isRail()) return;
 		const to = e.relatedTarget;
-		if (!to || !isTablet() || isRail() || inSide(to) || inProjectList(to)) return;
-		setRail(true);
+		if (to) {
+			if (!inSide(to) && !inProjectList(to)) setRail(true);
+			return;
+		}
+		// No target: the focus went into a frame of the page (a live preview), or nowhere (a press on a
+		// bare part of the sidebar), which keeps it open.
+		setTimeout(() => {
+			const a = document.activeElement;
+			if (a instanceof HTMLIFrameElement && !inSide(a) && isTablet()) setRail(true);
+		});
 	}
 
 	onMount(() => {
@@ -137,6 +146,8 @@
 		const onTablet = () => setRail(tabletMedia.matches || storedRail());
 		phone = phoneMedia.matches;
 		onTablet();
+		// A focus left in the sidebar by a resize to a phone before this ran goes to the opener.
+		if (phone && inSide(document.activeElement)) void tick().then(() => opener?.focus());
 		phoneMedia.addEventListener('change', onPhone);
 		tabletMedia.addEventListener('change', onTablet);
 		return () => {

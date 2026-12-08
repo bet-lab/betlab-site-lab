@@ -19,15 +19,17 @@
 	} = $props();
 
 	// The item the list opens on Enter is the one with the focus. The items are links, so Tab moves the
-	// focus between them and the selection follows it; without the search field the arrow keys move the
-	// focus with the selection. The pointer only shows where it is (shell.css), so hovering one item
-	// while another has the focus never changes what Enter opens.
+	// focus between them and the selection follows it; while the focus is on an item, the arrow keys
+	// move it with the selection (in the search field it stays there). The pointer only shows where it
+	// is (shell.css), so hovering one item while another has the focus never changes what Enter opens.
 	const searchable = projects.length > 5;
 	let selected = $state('');
 	let list = $state<HTMLElement | null>(null);
 	function follow(v: string) {
-		if (searchable) return;
-		list?.querySelector<HTMLElement>(`[data-value="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
+		if (!(document.activeElement instanceof Element) || !document.activeElement.closest('.hub-cmd-item')) return;
+		const item = list?.querySelector<HTMLElement>(`[data-value="${CSS.escape(v)}"]`);
+		item?.focus({ preventScroll: true });
+		item?.scrollIntoView({ block: 'nearest' });
 	}
 	const current = (kind: string, id: string) => kind === here.project.kind && id === here.project.id;
 </script>

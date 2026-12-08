@@ -340,7 +340,11 @@ body:has(.hub) {
 	outline: none;
 }
 
-.hub-cmd-item:hover,
+/* The selected item (the one Enter opens) is darker than the one under the pointer. */
+.hub-cmd-item:hover {
+	background: var(--hub-side);
+}
+
 .hub-cmd-item[data-selected] {
 	background: var(--hub-hover);
 }
