@@ -119,6 +119,19 @@ const within = (real, home) => {
 	}
 };
 
+// Where a path leads once every link in it is followed. The system's resolution follows links the
+// way opening a file does (Node's own walk folds "link/.." away before following the link, and so
+// can name another file); where the system's cannot run at all (musl without /proc), Node's is used.
+// The system's is given the path without a slash at the end, so "clip.mp4/" names the file as before.
+const realpath = (() => {
+	try {
+		fs.realpathSync.native(path.dirname(process.execPath));
+		return (p) => fs.realpathSync.native(path.resolve(p));
+	} catch {
+		return (p) => fs.realpathSync(p);
+	}
+})();
+
 // Where a path really is once every link in it is followed, and whether that is inside the root
 // (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when it
 // does not exist; 'unusable' when it cannot be followed for another reason (a folder on the way
@@ -126,19 +139,22 @@ const within = (real, home) => {
 // picture the root has behind such a folder is not taken from a --media build instead.
 const locate = (p, base = root) => {
 	try {
-		const real = fs.realpathSync(p);
-		const home = fs.realpathSync(base);
+		const real = realpath(p);
+		const home = realpath(base);
 		return climbs(path.relative(home, real)) && !within(real, home) ? 'outside' : real;
 	} catch (e) {
 		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
 	}
 };
 
-/** What stands at a path `locate` resolved (inside its build), or null for anything it did not resolve. */
+/**
+ * What stands at a path `locate` resolved (inside its build), or null for anything it did not
+ * resolve. Not followed: a link put at that place since is a link here, not what it leads to.
+ */
 const statOf = (where) => {
 	if (!path.isAbsolute(where)) return null;
 	try {
-		return fs.statSync(where);
+		return fs.lstatSync(where);
 	} catch {
 		return null;
 	}
@@ -270,8 +286,9 @@ const handler = (req, res) => {
 		const own = file;
 		const asked = path.join(root, p);
 		const page = `${asked}.html`;
-		// By the name as resolved ("clip.mp4%2F." names clip.mp4 as well).
-		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(asked).toLowerCase());
+		// By the name as resolved inside the root ("clip.mp4%2F." names clip.mp4 as well); the root itself
+		// (an empty name) never lends.
+		const lends = mediaRoots.length > 0 && rel !== '' && MEDIA.has(path.extname(rel).toLowerCase());
 		/** A folder that has come in the file's place while it was being sent. */
 		const FOLDER = Symbol('folder');
 		// The root's answer when sending starts over, looked for exactly as above (either may have come
@@ -285,6 +302,10 @@ const handler = (req, res) => {
 			if (st) return asked;
 			return fs.existsSync(page) ? page : asked;
 		};
+		// Whether the root has an answer of its own (`mine`, from rootAnswer): only a file's place lends
+		// (the file, or its page when the root answered with that); a folder is the root's answer, its
+		// index page there or not, and so is anything the root has.
+		const rootHas = (mine) => mine === FOLDER || (mine !== asked && mine !== page) || locate(mine) !== 'missing';
 		/** The last attempt at sending: two more for the root, and one more for each --media build. */
 		const last = lends ? 2 + mediaRoots.length : 2;
 		/** --media builds whose file fell through for this request, the latest last. */
@@ -292,9 +313,7 @@ const handler = (req, res) => {
 		const choose = () => {
 			if (!lends) return [root, own];
 			const mine = rootAnswer();
-			// Only a file's place lends (the file, or its page when the root answered with that): a folder
-			// is the root's answer, its index page there or not; so is anything the root has.
-			if (mine === FOLDER || (mine !== asked && mine !== page) || locate(mine) !== 'missing') return [root, mine];
+			if (rootHas(mine)) return [root, mine];
 			const order = [...mediaRoots.filter((m) => !fellThrough.includes(m)), ...fellThrough];
 			for (const other of order) {
 				// the same place inside it as inside the root (the path as resolved there)
@@ -426,7 +445,12 @@ const handler = (req, res) => {
 						}
 						// the path now leads out of the root (or of its --media build): refused
 						if (where === 'outside') return fail(403, '');
-						const same = where === real && is(first) && is(look());
+						// For a picture or film, the answer itself must also still be the one a request now gets:
+						// the root's file, page or folder as looked for now, or a borrowed file while the root has
+						// none (a folder or the file may have come in the root since).
+						const mine = lends ? rootAnswer() : null;
+						const answer = !lends || (borrowed ? !rootHas(mine) : mine === file);
+						const same = where === real && is(first) && is(look()) && answer;
 						if (!same) {
 							// Not an escape: the file at that path was replaced or removed while it was being
 							// opened (a build in progress). This descriptor is no longer that file, so it is
