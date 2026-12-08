@@ -198,6 +198,12 @@ const locate = (p, base = root) => {
 		// in a link's target as the file): it must name the very file that opening reached (BigInt dev/ino).
 		const named = fs.statSync(real, { bigint: true });
 		if (reached.dev !== named.dev || reached.ino !== named.ino) return 'unusable';
+		// and so must the build's own resolution: the folder opening `base` reaches (a name on its way
+		// that is not UTF-8 could otherwise lead the resolution to another folder, which inside and
+		// outside would then be judged against)
+		const opened = fs.statSync(path.resolve(base), { bigint: true });
+		const folder = fs.statSync(home, { bigint: true });
+		if (opened.dev !== folder.dev || opened.ino !== folder.ino) return 'unusable';
 		return climbs(path.relative(home, real)) && !within(real, home) ? 'outside' : real;
 	} catch {
 		// something is there (opening reached it), but it cannot be named here
@@ -420,6 +426,9 @@ const handler = (req, res) => {
 			const real = locate(file, base);
 			const borrowed = base !== root;
 			if (real === 'outside' && !borrowed) {
+				// refused while it is still the root's answer (as after the open below); one that is no
+				// longer the answer (the page has left for the file since it was chosen) is looked for again
+				if (attempt < last && rootAnswer() !== file) return send(attempt + 1);
 				res.writeHead(403).end();
 				return done(403);
 			}
