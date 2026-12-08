@@ -24,6 +24,8 @@ export type View = {
 	skip: ReadonlySet<string>;
 	/** Whether the picture keeps the ground clear where the field's name is set over it. */
 	words: boolean;
+	/** No words or figures in the picture at all: it is shown too small for them to be read. */
+	mute?: boolean;
 };
 
 export const WHOLE: View = { x0: 0, x1: W, margin: 100, skip: new Set(), words: true };
@@ -277,7 +279,7 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 	const stage = (g: Ctx) => g.setTransform(ratio, 0, 0, ratio, -view.x0 * ratio, 0);
 
 	function label(text: string, x: number, y: number, alpha = 0.72, align: CanvasTextAlign = 'left', size = 13) {
-		if (view.skip.has(text)) return;
+		if (view.mute || view.skip.has(text)) return;
 		ctx.font = `500 ${size * k}px ${FONT}`;
 		// On a cut of the stage, a word that would run off either edge is left out whole. (Some
 		// words follow what is active in the picture, and are inside the cut only part of the time.)
@@ -771,11 +773,13 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 			};
 			bar(r1, (bw * rspent) / C, white(0.5), ahead.ru / T.umax);
 			bar(r2, (bw * spent) / C, warm(1), uOf(cur.plan[0]) / T.umax);
-			ctx.font = figure;
-			ctx.textAlign = 'right';
-			ctx.textBaseline = 'alphabetic';
-			ctx.fillStyle = warm(1);
-			ctx.fillText(`−${Math.round((1 - spent / rspent) * 100)}%`, right, r2 + 1.5 * k);
+			if (!view.mute) {
+				ctx.font = figure;
+				ctx.textAlign = 'right';
+				ctx.textBaseline = 'alphabetic';
+				ctx.fillStyle = warm(1);
+				ctx.fillText(`−${Math.round((1 - spent / rspent) * 100)}%`, right, r2 + 1.5 * k);
+			}
 		}
 	}
 
@@ -935,7 +939,7 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		g.restore();
 		ctx.drawImage(deep, view.x0, 0, span, H);
 
-		if (!view.skip.has('legend')) {
+		if (!view.mute && !view.skip.has('legend')) {
 			molecule(ctx, { kind: 'a', x: 112, y: 150, a: 0, z: 0, key: 1 });
 			label('the molecule to capture', 136, 155, 0.82);
 			molecule(ctx, { kind: 'b', x: 112, y: 184, a: 0, z: 0, key: 1 });
@@ -1039,7 +1043,7 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		ctx.lineCap = 'butt';
 
 		const port = (T: number, word: string, x: number, y: number, align: CanvasTextAlign) => {
-			if (view.skip.has(word)) return;
+			if (view.mute || view.skip.has(word)) return;
 			ctx.font = `500 ${26 * k}px ${FONT}`;
 			ctx.textAlign = align;
 			ctx.textBaseline = 'alphabetic';

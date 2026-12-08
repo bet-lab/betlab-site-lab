@@ -20,6 +20,8 @@
 	let freeze = $state<number | null>(null);
 	/** `?reel=<seconds>` stands the opening's reel at that time. */
 	let turn = $state<number | null>(null);
+	/** `?bands=0` cuts the bands of the last screen, on a narrow one, from the footage alone. */
+	let bands = $state(true);
 	let ready = false;
 
 	const asked = (name: string) => {
@@ -33,6 +35,7 @@
 		motion.control = new URLSearchParams(location.search).get('pause') !== '0';
 		// `?hush=0` leaves every picture whole under the opening lines.
 		motion.hush = new URLSearchParams(location.search).get('hush') !== '0';
+		bands = new URLSearchParams(location.search).get('bands') !== '0';
 		// `?paused` opens the page with its motion stopped.
 		motion.paused = new URLSearchParams(location.search).has('paused');
 	});
@@ -281,7 +284,7 @@
 			</section>
 		</div>
 
-		<Close {freeze} foot={footEl} />
+		<Close {freeze} foot={footEl} drawn={bands} />
 	</main>
 
 	<footer bind:this={footEl}>

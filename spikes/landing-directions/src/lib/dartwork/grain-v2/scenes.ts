@@ -41,6 +41,28 @@ export const LOOK: Record<Topic, { x: number; y: number; zoom: number }> = {
 };
 
 /**
+ * The part of each scene its band on the last screen of a narrow one shows: a stretch of the stage
+ * (its middle, its width and height) that is always seen whole, with as much more of the stage
+ * round it as the band's shape takes. Each is where the drawing and its subject meet.
+ */
+export const BAND: Record<Topic, { x: number; y: number; w: number; h: number }> = {
+	// Gas on the left, the first pores filling on the right.
+	mol: { x: 735, y: 395, w: 870, h: 300 },
+	// The shell, and the two pipes of the cold stream under it.
+	heat: { x: 985, y: 575, w: 960, h: 332 },
+	// The near turbine, the series running over it, and the range opening ahead of now: the left
+	// of the stage, so that now stands clear of the band's name.
+	forecast: { x: 600, y: 388, w: 1200, h: 415 },
+	// The readings that are learned from, and the one building predicted from them.
+	ml: { x: 885, y: 307, w: 910, h: 315 },
+	// The store beside the tanks, and the plan for it over the hours ahead.
+	mpc: { x: 790, y: 385, w: 1180, h: 408 }
+};
+
+/** The whole stage with no words in it: a band shows it too small for them to be read. */
+export const QUIET: View = { ...WHOLE, words: false, mute: true };
+
+/**
  * Where the first frame of the footage is held when it has to fill a box of another shape (the
  * opening laid out as a document, a band on the last screen of a narrow one): the point of the
  * picture kept in view, as `object-position`.

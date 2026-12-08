@@ -8,14 +8,15 @@
 	// only while this screen is near.
 	// Laid out as a document it is the last section of the page. On a wide screen the strips stand
 	// as they do on the stage, their drawings running while they are on screen, or held at one
-	// moment where less motion is asked for. On a narrow one each field is a band cut from the first
-	// frame of its film.
+	// moment where less motion is asked for. On a narrow one each field is a band across the page: a
+	// window on its scene, the first frame of the film with the drawing standing over it at one
+	// moment. (Asked to, the bands are cut from the first frame alone, as they first were.)
 	import { CONTACT, EMAIL, FIELDS } from './content.js';
 	import { WHOLE } from './engine.js';
 	import { smooth } from './grains.js';
 	import { MEDIA } from './media.js';
 	import { motion } from './motion.svelte.js';
-	import { FOOTAGE, KEEP, LOOK, Runner, STILL, UNDER } from './scenes.js';
+	import { BAND, FOOTAGE, KEEP, LOOK, QUIET, Runner, STILL, UNDER } from './scenes.js';
 	import { CALM, PINNED, WIDE } from './screens.js';
 
 	type Props = {
@@ -23,8 +24,10 @@
 		freeze?: number | null;
 		/** The page's footer. On the pinned stage it is the foot of this screen and moves with it. */
 		foot?: HTMLElement;
+		/** A narrow screen's bands have their fields' drawings in them. */
+		drawn?: boolean;
 	};
-	let { freeze = null, foot }: Props = $props();
+	let { freeze = null, foot, drawn = true }: Props = $props();
 
 	const n = FIELDS.length;
 
@@ -249,8 +252,10 @@
 	$effect(() => {
 		const end = root;
 		const screen = board;
-		if (!alive || !wide || !end || !screen) return;
-		const held = freeze ?? (calm ? STILL : null);
+		// A narrow screen's bands: the drawings stand in them at one moment, and no film runs.
+		const bands = !wide && drawn;
+		if (!alive || !(wide || bands) || !end || !screen) return;
+		const held = freeze ?? (calm || bands ? STILL : null);
 		const runners: Runner[] = [];
 		for (let k = 0; k < n; k++) {
 			const el = doorEls[k];
@@ -258,15 +263,18 @@
 			const draw = el?.querySelector<HTMLCanvasElement>('canvas.draw');
 			if (!el || !film || !draw) return;
 			const under = el.querySelector<HTMLCanvasElement>('canvas.under');
-			// A strip shows the stage at about half size: its canvases need no more than it shows.
-			const runner = new Runner(FIELDS[k].id, { film, video: filmEls[k] ?? null, draw, under }, WHOLE, held !== null, false, 0.75);
+			// A strip shows the stage at about half size: its canvases need no more than it shows. A
+			// band shows it smaller still, too small for the words in the picture: they are left out.
+			const runner = new Runner(FIELDS[k].id, { film, video: filmEls[k] ?? null, draw, under }, bands ? QUIET : WHOLE, held !== null, false, 0.75);
 			// Each drawing is met well under way, at the moment it stands at where nothing moves.
 			runner.clock = held ?? STILL;
+			// A band's name is set over the lower left of its picture.
+			if (bands) runner.hush(1);
 			runners.push(runner);
 		}
 		const strips = screen.querySelector<HTMLElement>('.doors');
 		if (!strips) return;
-		const stop = pinned ? fixed(runners, held, end, screen, foot) : standing(runners, held, strips);
+		const stop = wide && pinned ? fixed(runners, held, end, screen, foot) : standing(runners, held, strips);
 		// The drawings that take a while to get going do it between frames, before they are asked for.
 		let at = 0,
 			idle = 0;
@@ -283,7 +291,7 @@
 	});
 </script>
 
-<section class="end" id="contact" bind:this={root}>
+<section class="end" class:drawn id="contact" bind:this={root}>
 	<div class="last" bind:this={board}>
 		<div class="top">
 			<h2 class="say" data-fade="document">{CONTACT.lead}<br />{CONTACT.rest}</h2>
@@ -303,6 +311,10 @@
 						style:--ly={LOOK[field.id].y}
 						style:--zoom={LOOK[field.id].zoom}
 						style:--keep={KEEP[field.id]}
+						style:--bx={BAND[field.id].x}
+						style:--by={BAND[field.id].y}
+						style:--bw={BAND[field.id].w}
+						style:--bh={BAND[field.id].h}
 					>
 						<span class="view" aria-hidden="true">
 							<span class="film">
@@ -450,6 +462,64 @@
 	.door:focus-visible {
 		outline-offset: 2px;
 		border-radius: 0;
+	}
+
+	/* A band with its drawing: a window on the field's scene. The stage is laid out whole behind
+	   it, as large as shows the band's stretch of it (`BAND`) whole, and never with an edge of the
+	   stage inside the band. `--k` is one stage px. */
+	@media (max-width: 1119.98px) {
+		.drawn .door {
+			container-type: size;
+		}
+		.drawn .view {
+			overflow: hidden;
+		}
+		.drawn .film {
+			--k: max(min(100cqw / var(--bw), 100cqh / var(--bh)), 100cqw / 1600, 100cqh / 900);
+			inset: auto;
+			left: clamp(100cqw - 1600 * var(--k), 50cqw - var(--bx) * var(--k), 0px);
+			top: clamp(100cqh - 900 * var(--k), 50cqh - var(--by) * var(--k), 0px);
+			width: calc(1600 * var(--k));
+			height: calc(900 * var(--k));
+		}
+		.drawn .bg {
+			object-position: 50% 50%;
+		}
+		/* The picture is held back evenly, and under the name a little more. */
+		.drawn .grade {
+			background: rgb(8 12 20 / 0.14);
+		}
+		.drawn .view::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			background: linear-gradient(0deg, rgb(6 9 14 / 0.7) 0%, rgb(6 9 14 / 0.26) 36%, rgb(6 9 14 / 0) 64%);
+		}
+		/* A band much wider than it is tall (the page is not a narrow upright one, Stage.svelte):
+		   the stage's whole width, so that nothing in the drawing is cut through at the sides. */
+		@media (min-width: 720px) {
+			.drawn .film {
+				--k: max(100cqw / 1600, 100cqh / 900);
+			}
+		}
+		.drawn canvas {
+			display: block;
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+		}
+		.drawn .refl {
+			filter: blur(calc(5 * var(--k)));
+			opacity: 0.34;
+			mix-blend-mode: screen;
+			-webkit-mask-image: linear-gradient(0deg, #000 0%, rgb(0 0 0 / 0.5) 55%, transparent 100%);
+			mask-image: linear-gradient(0deg, #000 0%, rgb(0 0 0 / 0.5) 55%, transparent 100%);
+		}
+		.drawn .glow {
+			filter: blur(calc(1.6 * var(--k)));
+			mix-blend-mode: overlay;
+		}
 	}
 
 	/* A wide screen: the composition of the stage. `--u` is one stage px, as the page frames it. */
