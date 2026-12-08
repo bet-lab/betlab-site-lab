@@ -156,10 +156,13 @@ const walk = (p) => {
 			if (target === '') throw fail('ENOENT');
 			if (target.includes('�')) throw fail('EILSEQ');
 			if (path.isAbsolute(target)) at = path.parse(target).root;
-			rest = [...target.split(path.sep).filter(Boolean), ...rest];
+			// a slash at the end of a target asks for a folder there, as "." after it does
+			const parts = target.split(path.sep).filter(Boolean);
+			if (target.endsWith(path.sep)) parts.push('.');
+			rest = [...parts, ...rest];
 			continue;
 		}
-		// anything but a folder ends the walk: a name after it is not found there
+		// anything but a folder ends the walk: a name after it (even ".") is not found there
 		if (rest.length > 0 && !st.isDirectory()) throw fail('ENOTDIR');
 		at = next;
 	}
@@ -169,9 +172,11 @@ const realpath = systemRealpath ? (p) => fs.realpathSync.native(path.resolve(p))
 
 // Where a path really is once every link in it is followed, and whether that is inside the root
 // (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when it
-// does not exist; 'unusable' when it cannot be followed for another reason (a folder on the way
-// that this server may not enter, a loop of links) — not found either, but not missing: a
-// picture the root has behind such a folder is not taken from a --media build instead.
+// does not exist (or opening it would find no folder where one is asked for: "image.png/");
+// 'unusable' when it cannot be followed for another reason (a folder on the way that this server
+// may not enter, a loop of links, a name holding U+FFFD, a name the system resolves to another file
+// than opening reaches) — not found either, but not missing: a picture the root has behind such a
+// folder is not taken from a --media build instead, nor answered by its page "<name>.html".
 const locate = (p, base = root) => {
 	try {
 		const real = realpath(p);
@@ -180,7 +185,13 @@ const locate = (p, base = root) => {
 		// that string can name another entry (one whose name holds U+FFFD itself): such a path is not
 		// followed at all.
 		if (real.includes('\uFFFD') || home.includes('\uFFFD')) return 'unusable';
-		return climbs(path.relative(home, real)) && !within(real, home) ? 'outside' : real;
+		if (climbs(path.relative(home, real)) && !within(real, home)) return 'outside';
+		// The system's resolution can name a file that opening the path would not reach (macOS takes
+		// "image.png/" in a link's target as the file; opening it is "not a folder"): the path, followed
+		// by the system as opening follows it, must reach the very file that was named (BigInt dev/ino).
+		const reached = fs.statSync(path.resolve(p), { bigint: true });
+		const named = fs.statSync(real, { bigint: true });
+		return reached.dev === named.dev && reached.ino === named.ino ? real : 'unusable';
 	} catch (e) {
 		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
 	}
@@ -315,12 +326,13 @@ const handler = (req, res) => {
 			return done(308);
 		};
 		// What stands there is looked at where the check above resolved it, so a link put in its place
-		// since is not followed out of the root.
+		// since is not followed out of the root. The page "<name>.html" answers only where nothing stands:
+		// a name that stands there but cannot be followed ('unusable') is not found, not replaced.
 		const standing = statOf(at);
 		if (standing?.isDirectory()) {
 			if (!url.pathname.endsWith('/')) return toFolder();
 			file = path.join(file, 'index.html');
-		} else if (!standing && fs.existsSync(file + '.html')) file = file + '.html';
+		} else if (!standing && at !== 'unusable' && fs.existsSync(file + '.html')) file = file + '.html';
 		// A picture or film the root does not have may come from a --media build: the first that has a
 		// file at the same place inside it, whose target (every link followed) lies inside that build
 		// and is a picture or film too. Anything else there (a folder, a link out of the build or to a
@@ -338,13 +350,14 @@ const handler = (req, res) => {
 		const FOLDER = Symbol('folder');
 		// The root's answer when sending starts over, looked for exactly as above (either may have come
 		// or gone during a rebuild): a link out of the root (refused when sent), a folder (its index page,
-		// or its slash form), the file itself, else its page "<name>.html".
+		// or its slash form), the file itself (or a name that stands there but cannot be followed), else
+		// its page "<name>.html".
 		const rootAnswer = () => {
 			const where = locate(asked);
 			if (where === 'outside') return asked;
 			const st = statOf(where);
 			if (st?.isDirectory()) return url.pathname.endsWith('/') ? path.join(asked, 'index.html') : FOLDER;
-			if (st) return asked;
+			if (st || where === 'unusable') return asked;
 			return fs.existsSync(page) ? page : asked;
 		};
 		// Whether the root has an answer of its own (`mine`, from rootAnswer): only a file's place lends

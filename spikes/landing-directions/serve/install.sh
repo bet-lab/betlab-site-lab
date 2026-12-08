@@ -145,13 +145,21 @@ EOF
 	mkdir -p "${plist%/*}"
 	# Written beside the target and moved into place, so launchd never reads half a file.
 	# The write holds the lock too: a writer that outlived a killed install must not change the file
-	# after the next install has checked it. Written only as a new file (noclobber): whatever stood at
-	# that name (a link to the live plist, say) is removed first, and the write does not follow one put
-	# there since.
+	# after the next install has checked it. Written only as a new file (O_CREAT|O_EXCL): whatever stood
+	# at that name (a link to the live plist, say) is removed first, and anything put there since (a
+	# link, a FIFO) makes the write fail instead of being followed or opened.
 	rm -f "$plist.new"
-	set -C
-	printf '%s\n' "$plist_text" >"$plist.new"
-	set +C
+	if ! printf '%s\n' "$plist_text" 9>&- | /usr/bin/env -i /usr/bin/perl -e '
+		use Fcntl;
+		sysopen(my $fh, $ARGV[0], O_WRONLY | O_CREAT | O_EXCL, 0644) or exit 1;
+		local $/;
+		my $text = <STDIN>;
+		print {$fh} $text or exit 1;
+		close($fh) or exit 1;
+	' "$plist.new"; then
+		echo "could not write $plist.new (something was put at that name meanwhile?) — the old plist is unchanged" >&2
+		exit 1
+	fi
 	mv -f "$plist.new" "$plist"
 	launchctl bootout "$domain/$label" 2>/dev/null || true
 	# bootout returns before the old job is gone; wait for it, because an immediate bootstrap
