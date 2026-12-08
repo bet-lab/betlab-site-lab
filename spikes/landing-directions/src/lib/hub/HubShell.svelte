@@ -65,6 +65,7 @@
 	let opener = $state<HTMLButtonElement>();
 	let side = $state<HTMLElement>();
 	let folder = $state<HTMLButtonElement>();
+	let switchOpen = $state(false);
 
 	async function openDrawer() {
 		drawer = true;
@@ -80,12 +81,16 @@
 	}
 
 	const inProjectList = (t: EventTarget | null) => t instanceof Element && t.closest('.hub-pop') !== null;
+	const inSide = (t: EventTarget | null) => t instanceof Node && !!side?.contains(t);
+	const unfocused = (t: EventTarget | null) => t === document.body || t === document.documentElement || t === document;
 
-	// Escape closes the top layer only: the project list first (bits-ui closes it), then the drawer or
-	// the unfolded tablet sidebar. Taken in the capture phase, so the page's own shortcuts (the board
+	// Escape closes the top layer only. It is the frame's when the focus is in the sidebar (or nowhere):
+	// the drawer or the unfolded tablet sidebar closes. Anywhere else (the project list, a dialog of the
+	// page) it is left to that layer. Taken in the capture phase, so the page's own shortcuts (the board
 	// leaves its triage on Escape) never see the Escape that closed the frame.
 	function onkeydowncapture(e: KeyboardEvent) {
 		if (e.key !== 'Escape' || e.defaultPrevented || inProjectList(e.target)) return;
+		if (!inSide(e.target) && !unfocused(e.target)) return;
 		if (drawer) {
 			e.preventDefault();
 			e.stopPropagation();
@@ -98,10 +103,16 @@
 		}
 	}
 
-	// A press on the page folds the unfolded tablet sidebar back.
+	// A press on the page folds the unfolded tablet sidebar back, and so does the focus leaving it, so
+	// the keyboard never lands on what the sidebar covers.
 	function onpointerdowncapture(e: PointerEvent) {
-		if (!isTablet() || isRail() || inProjectList(e.target)) return;
-		if (e.target instanceof Node && side?.contains(e.target)) return;
+		if (!isTablet() || isRail() || inProjectList(e.target) || inSide(e.target)) return;
+		setRail(true);
+	}
+
+	function onfocusout(e: FocusEvent) {
+		const to = e.relatedTarget;
+		if (!to || !isTablet() || isRail() || inSide(to) || inProjectList(to)) return;
 		setRail(true);
 	}
 
@@ -109,12 +120,23 @@
 		rememberProject(here.project);
 		const phoneMedia = matchMedia(phoneQuery);
 		const tabletMedia = matchMedia(tabletQuery);
-		const onPhone = () => {
+		// Crossing to another width closes what was open in the sidebar; a focus left in the now hidden
+		// sidebar goes to the phone's opener.
+		const onPhone = async () => {
+			const was = phone;
 			phone = phoneMedia.matches;
+			if (phone === was) return;
+			switchOpen = false;
 			if (!phone) drawer = false;
+			else if (!drawer && (inSide(document.activeElement) || inProjectList(document.activeElement))) {
+				await tick();
+				opener?.focus();
+			}
 		};
+		// Also once now: the width may have changed between the head script and this.
 		const onTablet = () => setRail(tabletMedia.matches || storedRail());
-		onPhone();
+		phone = phoneMedia.matches;
+		onTablet();
 		phoneMedia.addEventListener('change', onPhone);
 		tabletMedia.addEventListener('change', onTablet);
 		return () => {
@@ -139,9 +161,9 @@
 		<span class="hub-bar-where"><span class="hub-bar-project">{here.project.name}</span><span aria-hidden="true">/</span>{here.page.label}</span>
 	</div>
 	{#if drawer}<button class="hub-scrim" type="button" aria-label="탐색 닫기" tabindex="-1" onclick={closeDrawer}></button>{/if}
-	<aside class="hub-side" data-open={drawer || undefined} inert={phone && !drawer} aria-label="허브 탐색" bind:this={side}>
+	<aside class="hub-side" data-open={drawer || undefined} inert={phone && !drawer} aria-label="허브 탐색" bind:this={side} {onfocusout}>
 		<div class="hub-side-head">
-			<ProjectSwitch {here} {root} />
+			<ProjectSwitch {here} {root} bind:open={switchOpen} />
 		</div>
 		<nav class="hub-pages" aria-label="{here.project.name} 페이지">
 			{#each here.project.pages as g (g.slug)}

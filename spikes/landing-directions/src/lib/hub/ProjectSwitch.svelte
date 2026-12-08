@@ -9,17 +9,26 @@
 
 	let {
 		here,
-		root
+		root,
+		open = $bindable(false)
 	}: {
 		here: HubHere;
 		/** Path from this page to the site's root. */
 		root: string;
+		open?: boolean;
 	} = $props();
 
-	let open = $state(false);
-	// The item the list will open on Enter. The items are links, so Tab can move the focus between them;
-	// the selection follows the focus, so Enter opens the project that has it.
+	// The item the list opens on Enter is the one with the focus. The items are links, so Tab moves the
+	// focus between them and the selection follows it; without the search field the arrow keys move the
+	// focus with the selection. The pointer only shows where it is (shell.css), so hovering one item
+	// while another has the focus never changes what Enter opens.
+	const searchable = projects.length > 5;
 	let selected = $state('');
+	let list = $state<HTMLElement | null>(null);
+	function follow(v: string) {
+		if (searchable) return;
+		list?.querySelector<HTMLElement>(`[data-value="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
+	}
 	const current = (kind: string, id: string) => kind === here.project.kind && id === here.project.id;
 </script>
 
@@ -34,8 +43,8 @@
 	</Popover.Trigger>
 	<Popover.Portal>
 		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload>
-			<Command.Root class="hub-cmd" loop bind:value={selected}>
-				{#if projects.length > 5}
+			<Command.Root class="hub-cmd" loop disablePointerSelection bind:value={selected} bind:ref={list} onValueChange={follow}>
+				{#if searchable}
 					<Command.Input class="hub-cmd-input" placeholder="프로젝트 찾기" aria-label="프로젝트 찾기" />
 				{/if}
 				<Command.List class="hub-cmd-list">

@@ -340,6 +340,7 @@ body:has(.hub) {
 	outline: none;
 }
 
+.hub-cmd-item:hover,
 .hub-cmd-item[data-selected] {
 	background: var(--hub-hover);
 }
