@@ -119,10 +119,12 @@ const within = (real, home) => {
 	}
 };
 
-// Where a path leads once every link in it is followed. The system's resolution follows links the
-// way opening a file does (Node's own walk folds "link/.." away before following the link, and so
-// can name another file); where the system's cannot run at all (musl without /proc), Node's is used.
-// The system's is given the path without a slash at the end, so "clip.mp4/" names the file as before.
+// Where a path leads once every link in it is followed, as opening a file follows them. The system's
+// own resolution is used where it runs (Node's own walk folds "link/.." away before following the
+// link, and so can name another file, or go round forever); where it cannot run at all (musl without
+// /proc), the path is walked here the way the system walks it: name by name from the left, each link
+// read and put in its place, ".." going up from where the walk has got to, at most 40 links (Linux's
+// limit). Either is given the path without a slash at the end, so "clip.mp4/" names the file as before.
 const systemRealpath = (() => {
 	try {
 		fs.realpathSync.native(path.dirname(process.execPath));
@@ -131,7 +133,39 @@ const systemRealpath = (() => {
 		return false;
 	}
 })();
-const realpath = systemRealpath ? (p) => fs.realpathSync.native(path.resolve(p)) : (p) => fs.realpathSync(p);
+const walk = (p) => {
+	const fail = (code) => Object.assign(new Error(`${code}: ${p}`), { code });
+	const whole = path.resolve(p);
+	let at = path.parse(whole).root;
+	let rest = whole.split(path.sep).filter(Boolean);
+	let links = 0;
+	while (rest.length > 0) {
+		const name = rest.shift();
+		if (name === '.') continue;
+		if (name === '..') {
+			at = path.dirname(at);
+			continue;
+		}
+		const next = path.join(at, name);
+		const st = fs.lstatSync(next);
+		if (st.isSymbolicLink()) {
+			if (++links > 40) throw fail('ELOOP');
+			const target = fs.readlinkSync(next);
+			// a link to nothing names nothing; one whose target is not valid UTF-8 cannot be named as a
+			// string (it comes back with U+FFFD, which can name another entry)
+			if (target === '') throw fail('ENOENT');
+			if (target.includes('�')) throw fail('EILSEQ');
+			if (path.isAbsolute(target)) at = path.parse(target).root;
+			rest = [...target.split(path.sep).filter(Boolean), ...rest];
+			continue;
+		}
+		// anything but a folder ends the walk: a name after it is not found there
+		if (rest.length > 0 && !st.isDirectory()) throw fail('ENOTDIR');
+		at = next;
+	}
+	return at;
+};
+const realpath = systemRealpath ? (p) => fs.realpathSync.native(path.resolve(p)) : walk;
 
 // Where a path really is once every link in it is followed, and whether that is inside the root
 // (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when it
@@ -153,16 +187,14 @@ const locate = (p, base = root) => {
 };
 
 /**
- * What stands at `p`, which `locate` resolved to `where` (inside its build); null for anything it did
- * not resolve. Looked at where it resolved, not followed again: a link put at that place since is a
- * link here, not what it leads to. Where only Node's own walk resolves (it can name another file than
- * opening would, or none), the path itself is looked at as the system follows it, as long as it does
- * not lead out of the root.
+ * What stands where `locate` resolved a path to (`where`, inside its build); null for anything it did
+ * not resolve. Looked at there, not followed again: a link put at that place since is a link here,
+ * not what it leads to.
  */
-const statOf = (p, where) => {
-	if (systemRealpath ? !path.isAbsolute(where) : where === 'outside') return null;
+const statOf = (where) => {
+	if (!path.isAbsolute(where)) return null;
 	try {
-		return systemRealpath ? fs.lstatSync(where) : fs.statSync(p);
+		return fs.lstatSync(where);
 	} catch {
 		return null;
 	}
@@ -261,6 +293,11 @@ const handler = (req, res) => {
 			res.writeHead(403).end();
 			return done(403);
 		}
+		// A name holding U+FFFD is never followed (see locate): not found, whatever stands there.
+		if (p.includes('�')) {
+			res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
+			return done(404);
+		}
 		const at = locate(file);
 		if (at === 'outside') {
 			res.writeHead(403).end();
@@ -279,7 +316,7 @@ const handler = (req, res) => {
 		};
 		// What stands there is looked at where the check above resolved it, so a link put in its place
 		// since is not followed out of the root.
-		const standing = statOf(file, at);
+		const standing = statOf(at);
 		if (standing?.isDirectory()) {
 			if (!url.pathname.endsWith('/')) return toFolder();
 			file = path.join(file, 'index.html');
@@ -305,7 +342,7 @@ const handler = (req, res) => {
 		const rootAnswer = () => {
 			const where = locate(asked);
 			if (where === 'outside') return asked;
-			const st = statOf(asked, where);
+			const st = statOf(where);
 			if (st?.isDirectory()) return url.pathname.endsWith('/') ? path.join(asked, 'index.html') : FOLDER;
 			if (st) return asked;
 			return fs.existsSync(page) ? page : asked;
@@ -330,13 +367,9 @@ const handler = (req, res) => {
 				const found = locate(there, other);
 				if (found === 'missing' || found === 'outside' || found === 'unusable') continue;
 				if (!MEDIA.has(path.extname(found).toLowerCase())) continue;
-				try {
-					// a file this server can read (one it cannot is passed over for the next build)
-					if (!fs.statSync(found).isFile()) continue;
-					fs.accessSync(found, fs.constants.R_OK);
-				} catch {
-					continue;
-				}
+				// A file (one this server cannot read fails when it is opened below, and its build is then
+				// looked at last, so the next build's file is sent instead).
+				if (!statOf(found)?.isFile()) continue;
 				return [other, there];
 			}
 			return [root, mine];

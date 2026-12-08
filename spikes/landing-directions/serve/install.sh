@@ -94,8 +94,9 @@ install)
 		*) echo "SPIKE_MEDIA: $dir is not an absolute path — nothing changed" >&2; exit 1 ;;
 		esac
 		# & < > and control characters, looked at as bytes whatever the locale: C0, DEL and the C1
-		# controls as UTF-8 encodes them (0xC2 0x80-0x9F)
-		if ! /usr/bin/perl -e 'exit(($ARGV[0] =~ /[&<>\x00-\x1f\x7f]|\xc2[\x80-\x9f]/) ? 1 : 0)' "$dir" 9>&-; then
+		# controls as UTF-8 encodes them (0xC2 0x80-0x9F). perl runs with an empty environment, so no
+		# PERL_UNICODE or PERL5OPT makes it read the argument as characters instead.
+		if ! /usr/bin/env -i /usr/bin/perl -e 'exit(($ARGV[0] =~ /[&<>\x00-\x1f\x7f]|\xc2[\x80-\x9f]/) ? 1 : 0)' "$dir" 9>&-; then
 			echo "SPIKE_MEDIA: $dir has a character the plist cannot hold as is — nothing changed" >&2
 			exit 1
 		fi
@@ -109,15 +110,7 @@ install)
 
 	# Each install gets its own id; /healthz echoes it, so we can tell our server from any other.
 	id="$( exec 9>&-; uuidgen | tr 'A-Z' 'a-z' )"
-	mkdir -p "$logdir" "${plist%/*}"
-	# Written beside the target and moved into place, so launchd never reads half a file.
-	# The write holds the lock too: a writer that outlived a killed install must not change the file
-	# after the next install has checked it. Written only as a new file (noclobber): whatever stood at
-	# that name (a link to the live plist, say) is removed first, and the write does not follow one put
-	# there since.
-	rm -f "$plist.new"
-	set -C
-	cat >"$plist.new" <<EOF
+	plist_text="$( exec 9>&-; cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -142,14 +135,23 @@ install)
 </dict>
 </plist>
 EOF
-	set +C
+)"
 	# A plist launchd cannot read (a path in bytes it cannot take, say) would leave no job at all once
-	# the old one is unloaded below: check it first, while the old one still runs.
-	if ! plutil -lint -s "$plist.new" >/dev/null 2>&1 9>&-; then
-		rm -f "$plist.new"
+	# the old one is unloaded below: it is checked before anything is written, while the old one still runs.
+	if ! printf '%s\n' "$plist_text" 9>&- | plutil -lint -s - >/dev/null 2>&1 9>&-; then
 		echo "the new plist for $label would not be valid (a path it cannot hold?) — nothing changed" >&2
 		exit 1
 	fi
+	mkdir -p "${plist%/*}"
+	# Written beside the target and moved into place, so launchd never reads half a file.
+	# The write holds the lock too: a writer that outlived a killed install must not change the file
+	# after the next install has checked it. Written only as a new file (noclobber): whatever stood at
+	# that name (a link to the live plist, say) is removed first, and the write does not follow one put
+	# there since.
+	rm -f "$plist.new"
+	set -C
+	printf '%s\n' "$plist_text" >"$plist.new"
+	set +C
 	mv -f "$plist.new" "$plist"
 	launchctl bootout "$domain/$label" 2>/dev/null || true
 	# bootout returns before the old job is gone; wait for it, because an immediate bootstrap
