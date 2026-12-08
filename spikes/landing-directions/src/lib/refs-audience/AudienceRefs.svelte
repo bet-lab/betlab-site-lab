@@ -15,11 +15,11 @@
 	import Film from '@lucide/svelte/icons/film';
 	import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
+	import NoteArea from '#lib/board-v4/NoteArea.svelte';
 	import HubFrame from '#lib/hub/HubFrame.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { Toggle } from '#lib/components/ui/toggle/index.js';
 	import { cn } from '#lib/utils.js';
 	import { BoardStore } from '#lib/board/store.svelte.js';
@@ -39,14 +39,19 @@
 	});
 	/** What the stage shows: the recording, or one of the stills. */
 	let view = $state<'clip' | number>('clip');
-	/** Recordings that would not load here (the media is not on this machine). */
+	/** Media that would not load here (not on this machine): `<slug>` a recording, `<slug>:<i>` a
+	 * still, `poster:<slug>` a poster. */
 	let missing = $state<Record<string, boolean>>({});
+	/** The recording on the stage, to stop it when reduced motion is turned on. */
+	let playing: HTMLVideoElement | undefined;
 
 	const info = $derived(lenses.find((l) => l.id === lens) ?? lenses[0]);
 	const list = $derived(refsOf(lens));
 	const current = $derived(list.find((r) => r.slug === open[lens]) ?? list[0]);
 	const at = $derived(list.indexOf(current));
 	const mark = $derived(store.item(current.id));
+	/** The saved marks have been read: a press before that would be made on an empty screen. */
+	const ready = $derived(store.mode !== 'loading');
 	const isFirst = $derived(lens === lenses[0].id && at === 0);
 	const isLast = $derived(lens === lenses[lenses.length - 1].id && at === list.length - 1);
 
@@ -73,7 +78,10 @@
 
 		const mq = matchMedia('(prefers-reduced-motion: reduce)');
 		reduced = mq.matches;
-		const onMotion = () => (reduced = mq.matches);
+		const onMotion = () => {
+			reduced = mq.matches;
+			if (reduced) playing?.pause();
+		};
 		mq.addEventListener('change', onMotion);
 		mounted = true;
 		void store.start();
@@ -105,44 +113,63 @@
 	/** The next or the previous site; past the end of a group, the neighbouring group's. */
 	function step(d: 1 | -1) {
 		const next = list[at + d];
-		if (next) return select(next);
-		const group = lenses[lenses.findIndex((l) => l.id === lens) + d];
-		if (!group) return;
-		const theirs = refsOf(group.id);
-		select(d === 1 ? theirs[0] : theirs[theirs.length - 1]);
+		if (next) select(next);
+		else {
+			const group = lenses[lenses.findIndex((l) => l.id === lens) + d];
+			if (!group) return;
+			const theirs = refsOf(group.id);
+			select(d === 1 ? theirs[0] : theirs[theirs.length - 1]);
+		}
+		// The pressed button may be gone (another group's panel is built anew) or disabled (the
+		// first or the last site): the keyboard stays on a step button.
+		void tick().then(() =>
+			(
+				document.querySelector<HTMLElement>(`[data-step="${d}"]:not(:disabled)`) ??
+				document.querySelector<HTMLElement>('[data-step]:not(:disabled)')
+			)?.focus()
+		);
 	}
 
 	function onListKey(e: KeyboardEvent) {
 		const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
 		if (!d) return;
-		const next = list[at + d];
+		const nav = e.currentTarget as HTMLElement;
+		const from = (e.target as HTMLElement).closest<HTMLElement>('[data-ref]')?.dataset.ref;
+		const i = list.findIndex((r) => r.slug === from);
+		const next = list[(i < 0 ? at : i) + d];
 		if (!next) return;
 		e.preventDefault();
 		select(next);
-		const nav = e.currentTarget as HTMLElement;
-		void tick().then(() => nav.querySelector<HTMLElement>('[aria-current="true"]')?.focus());
+		void tick().then(() => nav.querySelector<HTMLElement>(`[data-ref="${next.slug}"]`)?.focus());
 	}
 
 	function setLike(v: 1 | -1) {
+		if (!ready) return;
 		// The reasons of a like are not those of a dislike: a change of mark starts them over.
 		void store.send({ op: 'item', id: current.id, patch: { like: mark.like === v ? 0 : v, reasons: [] } });
 	}
 
 	function toggleReason(reason: string) {
+		if (!ready) return;
 		const had = mark.reasons ?? [];
 		const reasons = had.includes(reason) ? had.filter((x) => x !== reason) : [...had, reason];
 		void store.send({ op: 'item', id: current.id, patch: { reasons } });
 	}
 
-	function saveNote(id: string, text: string) {
-		if (text === (store.item(id).note ?? '')) return;
-		void store.send({ op: 'item', id, patch: { note: text } });
-	}
+	// The note goes to the site it was typed for, also when another site has been opened since.
+	const saveNote = $derived.by(() => {
+		const target = current.id;
+		return (note: string) => store.send({ op: 'item', id: target, patch: { note } });
+	});
 
 	// A recording starts when it is shown, muted; with reduced motion it waits on its poster.
 	function start(video: HTMLVideoElement) {
+		playing = video;
 		video.muted = true;
 		if (!reduced) video.play().catch(() => {});
+		return () => {
+			if (playing === video) playing = undefined;
+		};
 	}
 
 	const thumb = (on: boolean) =>
@@ -203,6 +230,7 @@
 									{@const m = store.item(r.id)}
 									<button
 										type="button"
+										data-ref={r.slug}
 										aria-current={r.slug === current.slug ? 'true' : undefined}
 										class={cn(
 											'flex min-w-0 items-center gap-2 rounded-lg border border-transparent p-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
@@ -211,7 +239,9 @@
 										onclick={() => select(r)}
 									>
 										<span class="aspect-video w-[5.5rem] shrink-0 overflow-hidden rounded-md bg-muted max-xl:w-14">
-											{#if mounted}<img src={posterOf(r)} alt="" loading="lazy" class="size-full object-cover" />{/if}
+											{#if mounted && !missing[`poster:${r.slug}`]}
+												<img src={posterOf(r)} alt="" loading="lazy" class="size-full object-cover" onerror={() => (missing[`poster:${r.slug}`] = true)} />
+											{/if}
 										</span>
 										<span class="min-w-0 flex-1 truncate text-sm">{r.name}</span>
 										{#if m.like === 1}
@@ -229,10 +259,22 @@
 							<div class="relative aspect-video max-h-[calc(100dvh-11.5rem)] w-full overflow-hidden rounded-lg border bg-muted max-lg:max-h-none">
 								{#if mounted}
 									{#if view !== 'clip'}
-										<img src={stillOf(current, view)} alt="{current.name} 화면 {view + 1}" class="size-full object-contain" />
+										{@const shown = view}
+										{#if missing[`${current.slug}:${shown}`]}
+											<p class="absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
+												이 기기에는 이 화면이 없습니다. 사이트 링크로 직접 볼 수 있습니다.
+											</p>
+										{:else}
+											<img
+												src={stillOf(current, shown)}
+												alt="{current.name} 화면 {shown + 1}"
+												class="size-full object-contain"
+												onerror={() => (missing[`${current.slug}:${shown}`] = true)}
+											/>
+										{/if}
 									{:else if missing[current.slug]}
 										<p class="absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
-											이 기기에는 녹화가 없습니다. 아래 화면이나 사이트 링크로 볼 수 있습니다.
+											이 기기에는 녹화가 없습니다. 사이트 링크로 직접 볼 수 있습니다.
 										</p>
 									{:else}
 										{#key current.slug}
@@ -255,7 +297,9 @@
 							</div>
 							<div class="grid grid-cols-7 gap-1.5" role="group" aria-label="{current.name} 녹화와 화면">
 								<button type="button" class={thumb(view === 'clip')} aria-pressed={view === 'clip'} onclick={() => (view = 'clip')}>
-									{#if mounted}<img src={posterOf(current)} alt="" class="size-full object-cover" />{/if}
+									{#if mounted && !missing[`poster:${current.slug}`]}
+										<img src={posterOf(current)} alt="" class="size-full object-cover" onerror={() => (missing[`poster:${current.slug}`] = true)} />
+									{/if}
 									<span class="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-sm bg-background/90 px-1 py-0.5 text-[11px] leading-none">
 										<Film class="size-3" aria-hidden="true" />녹화
 									</span>
@@ -268,7 +312,9 @@
 										aria-label="{current.name} 화면 {i + 1}"
 										onclick={() => (view = i)}
 									>
-										{#if mounted}<img src={stillOf(current, i)} alt="" loading="lazy" class="size-full object-cover" />{/if}
+										{#if mounted && !missing[`${current.slug}:${i}`]}
+											<img src={stillOf(current, i)} alt="" loading="lazy" class="size-full object-cover" onerror={() => (missing[`${current.slug}:${i}`] = true)} />
+										{/if}
 									</button>
 								{/each}
 							</div>
@@ -290,20 +336,20 @@
 								</div>
 								<div class="flex shrink-0 items-center gap-1">
 									<span class="mr-1 text-xs text-muted-foreground tabular-nums">{at + 1} / {list.length}</span>
-									<Button variant="outline" size="icon-sm" aria-label="이전 사이트" disabled={isFirst} onclick={() => step(-1)}>
+									<Button variant="outline" size="icon-sm" aria-label="이전 사이트" data-step="-1" disabled={isFirst} onclick={() => step(-1)}>
 										<ChevronLeft />
 									</Button>
-									<Button variant="outline" size="icon-sm" aria-label="다음 사이트" disabled={isLast} onclick={() => step(1)}>
+									<Button variant="outline" size="icon-sm" aria-label="다음 사이트" data-step="1" disabled={isLast} onclick={() => step(1)}>
 										<ChevronRight />
 									</Button>
 								</div>
 							</div>
 
 							<div class="grid grid-cols-2 gap-1.5">
-								<Button variant={mark.like === 1 ? 'default' : 'outline'} aria-pressed={mark.like === 1} onclick={() => setLike(1)}>
+								<Button variant={mark.like === 1 ? 'default' : 'outline'} aria-pressed={mark.like === 1} disabled={!ready} onclick={() => setLike(1)}>
 									<ThumbsUp />좋아요
 								</Button>
-								<Button variant={mark.like === -1 ? 'default' : 'outline'} aria-pressed={mark.like === -1} onclick={() => setLike(-1)}>
+								<Button variant={mark.like === -1 ? 'default' : 'outline'} aria-pressed={mark.like === -1} disabled={!ready} onclick={() => setLike(-1)}>
 									<ThumbsDown />싫어요
 								</Button>
 							</div>
@@ -334,14 +380,14 @@
 								<p class="text-xs text-muted-foreground">시안 {current.alreadyIn}이 같은 계열의 장치를 이미 썼습니다.</p>
 							{/if}
 
-							{#key current.id}
-								<Textarea
-									value={mark.note ?? ''}
-									placeholder="메모 (선택) — 무엇이 좋았는지, 어디가 걸리는지"
-									aria-label="{current.name} 메모"
-									onchange={(e) => saveNote(current.id, e.currentTarget.value)}
-								/>
-							{/key}
+							<NoteArea
+								value={mark.note ?? ''}
+								draftKey="item:{current.id}"
+								label="{current.name} 메모"
+								placeholder="메모 (선택) — 무엇이 좋았는지, 어디가 걸리는지"
+								onsave={saveNote}
+								class="min-h-16"
+							/>
 						</section>
 					</div>
 				{/if}

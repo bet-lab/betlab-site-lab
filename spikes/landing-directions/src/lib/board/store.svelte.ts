@@ -52,6 +52,8 @@ export class BoardStore {
 
 	/** Server mode, and the server has not yet given a state: what is on screen is not the board. */
 	#unread = false;
+	/** stop() was called: a first read still under way must not start the polling after it. */
+	#stopped = false;
 	#started: Promise<void> | undefined;
 	start(): Promise<void> {
 		this.#started ??= this.#start();
@@ -68,6 +70,7 @@ export class BoardStore {
 				this.error = BROKEN;
 				this.#unread = true;
 			} else this.base = got;
+			if (this.#stopped) return;
 			this.#timer = setInterval(this.#onFocus, POLL_MS);
 			document.addEventListener('visibilitychange', this.#onVisible);
 			window.addEventListener('focus', this.#onFocus);
@@ -76,11 +79,13 @@ export class BoardStore {
 			const stored = this.#stored();
 			this.base = stored ?? emptyState();
 			if (stored === undefined) this.error = UNREADABLE;
+			if (this.#stopped) return;
 			window.addEventListener('storage', this.#onStorage);
 		}
 	}
 
 	stop() {
+		this.#stopped = true;
 		clearInterval(this.#timer);
 		document.removeEventListener('visibilitychange', this.#onVisible);
 		window.removeEventListener('focus', this.#onFocus);
