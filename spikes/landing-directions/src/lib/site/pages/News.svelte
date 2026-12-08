@@ -3,7 +3,7 @@
 	// visits and joint work, awards); a blog post is a piece of writing with a page of its own.
 	// One choice narrows the list: All, News, Blog.
 	import { getSite } from '../context.js';
-	import { posts, t } from '../copy.js';
+	import { kindOf, posts, t } from '../copy.js';
 	import { day, yearOf } from '../dates.js';
 	import { news } from '../facts.js';
 
@@ -12,7 +12,7 @@
 
 	type Row = { date: string; until?: string; title: string; kind: keyof typeof t.newsKinds; about?: string; slug?: string };
 	const all: Row[] = [
-		...news,
+		...news.map((n) => ({ ...n, kind: kindOf(n.title) })),
 		...posts.map((p) => ({ date: p.date, title: p.title, kind: 'blog' as const, about: p.about, slug: p.slug }))
 	].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 

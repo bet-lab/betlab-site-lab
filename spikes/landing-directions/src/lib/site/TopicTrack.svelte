@@ -37,7 +37,7 @@
 			atEnd = node.scrollLeft > node.scrollWidth - node.clientWidth - 4;
 			at = atEnd && !atStart ? items.length - 1 : Math.round(node.scrollLeft / stride());
 		};
-		step = (by) => node.scrollBy({ left: by * stride(), behavior: 'smooth' });
+		step = (by) => node.scrollBy({ left: by * stride() });
 		node.addEventListener('scroll', sync, { passive: true });
 		addEventListener('resize', sync);
 		sync();
@@ -117,6 +117,8 @@
 		display: flex;
 		gap: 20px;
 		overflow-x: auto;
+		/* the buttons glide; site.css turns this off for readers who asked for less motion */
+		scroll-behavior: smooth;
 		scroll-snap-type: x mandatory;
 		scroll-padding-inline: var(--edge);
 		padding-inline: var(--edge);

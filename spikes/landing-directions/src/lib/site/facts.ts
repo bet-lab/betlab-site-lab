@@ -1,8 +1,6 @@
 // What the pages say about the lab. Everything here is already public: the lab's current website
 // (its statement, members, news, notes on its research), its GitHub organization, and the group
 // leader's contact details and record. Wording written for this study lives in copy.ts and topics.ts.
-import type { TopicId } from './topics.js';
-
 export const lab = {
 	name: 'betlab',
 	fullName: 'Building Energy Technology lab',
@@ -69,45 +67,34 @@ export type Repo = {
 	about: string;
 	language: string;
 	docs?: string;
-	topics: TopicId[];
 };
-const repo = (name: string, about: string, language: string, topicIds: TopicId[], docs?: string): Repo => ({
-	name,
-	about,
-	language,
-	topics: topicIds,
-	docs
-});
+const repo = (name: string, about: string, language: string, docs?: string): Repo => ({ name, about, language, docs });
 /** Public repositories of the lab's GitHub organization that describe themselves. */
 export const repos: Repo[] = [
-	repo('TMHP', 'Thermodynamic model for heat pumps', 'Python', ['renewable'], 'https://bet-lab.github.io/TMHP/'),
+	repo('TMHP', 'Thermodynamic model for heat pumps', 'Python', 'https://bet-lab.github.io/TMHP/'),
 	repo(
 		'DeepTimeSeries',
 		'Deep learning library for time series forecasting based on PyTorch',
 		'Python',
-		['ai'],
 		'https://bet-lab.github.io/DeepTimeSeries/'
 	),
 	repo(
 		'enex-analysis-engine',
 		'Energy-Exergy Analysis Engine for Building Energy Systems',
 		'Python',
-		['exergy'],
 		'https://bet-lab.github.io/enex-analysis-engine'
 	),
 	repo(
 		'reference-validator',
 		'Validate cited references from a BibTeX file',
 		'Python',
-		[],
 		'https://bet-lab.github.io/reference-validator'
 	),
-	repo('PPTL', 'Privacy preserving transfer learning framework for anonymized time-series data', 'Shell', ['ai']),
+	repo('PPTL', 'Privacy preserving transfer learning framework for anonymized time-series data', 'Shell'),
 	repo(
 		'ceit',
 		'CEiT: Contextually Extended iTransformer for query-based virtual sensing in heterogeneous spatial sensor networks',
-		'Python',
-		['ai']
+		'Python'
 	)
 ];
 export const repoUrl = (name: string) => `${lab.github}/${name}`;
@@ -121,38 +108,36 @@ export const datasets = [
 	}
 ] as const;
 
-export type NewsKind = 'conference' | 'activity' | 'award' | 'paper';
-export type NewsItem = { date: string; until?: string; title: string; kind: NewsKind };
+export type NewsItem = { date: string; until?: string; title: string };
 /** The lab's news of 2025 and 2026, newest first. */
 export const news: NewsItem[] = [
-	{ date: '2026-10-29', until: '2026-10-30', title: '2026 KSGHE Autumn Conference', kind: 'conference' },
-	{ date: '2026-08-11', until: '2026-08-28', title: 'Collaborative research with University of Cambridge', kind: 'activity' },
-	{ date: '2026-06-26', title: 'Excellent presentation paper award at the summer conference of SAREK 2026', kind: 'award' },
-	{ date: '2026-06-24', until: '2026-06-26', title: '2026 SAREK Summer Conference', kind: 'conference' },
-	{ date: '2026-05-16', title: '2026 AIK Spring Conference', kind: 'conference' },
-	{ date: '2026-04-14', until: '2026-04-18', title: 'Collaborative research with Prof. Shukuya in Korea', kind: 'activity' },
+	{ date: '2026-10-29', until: '2026-10-30', title: '2026 KSGHE Autumn Conference' },
+	{ date: '2026-08-11', until: '2026-08-28', title: 'Collaborative research with University of Cambridge' },
+	{ date: '2026-06-26', title: 'Excellent presentation paper award at the summer conference of SAREK 2026' },
+	{ date: '2026-06-24', until: '2026-06-26', title: '2026 SAREK Summer Conference' },
+	{ date: '2026-05-16', title: '2026 AIK Spring Conference' },
+	{ date: '2026-04-14', until: '2026-04-18', title: 'Collaborative research with Prof. Shukuya in Korea' },
 	{
 		date: '2026-01-15',
 		until: '2026-01-30',
-		title: 'Collaborative research with Hosei university and Tokyo city university',
-		kind: 'activity'
+		title: 'Collaborative research with Hosei university and Tokyo city university'
 	},
-	{ date: '2026-01-07', title: 'Seminar on refrigerant trends and heat pump systems with Prof. Moonkeun Kim', kind: 'activity' },
-	{ date: '2025-11-28', title: 'Excellent presentation paper award at the winter conference of SAREK 2025', kind: 'award' },
-	{ date: '2025-11-28', title: '2025 SAREK winter Conference', kind: 'conference' },
-	{ date: '2025-11-14', title: '2025 KIAEBS Autumn Conference', kind: 'conference' },
-	{ date: '2025-11-03', title: '2025 KSGHE Autumn Conference', kind: 'conference' },
-	{ date: '2025-10-30', title: 'Excellent paper award at the autumn conference of KSGHE 2025', kind: 'award' },
-	{ date: '2025-10-22', until: '2025-10-29', title: 'Collaborative research with Prof. Shukuya in Korea', kind: 'activity' },
-	{ date: '2025-09-11', title: 'The 2nd Green Building Future Forum 2025', kind: 'activity' },
-	{ date: '2025-09-03', until: '2025-09-04', title: 'Workshop on Public Green Remodeling Policies and Research', kind: 'activity' },
-	{ date: '2025-07-08', title: '2025 COBEE Conference', kind: 'conference' },
-	{ date: '2025-07-02', title: 'Visit to Technical University of Denmark', kind: 'activity' },
-	{ date: '2025-06-19', title: 'Excellent presentation paper award at the summer conference of SAREK 2025', kind: 'award' },
-	{ date: '2025-06-18', until: '2025-06-20', title: '2025 SAREK Summer Conference', kind: 'conference' },
-	{ date: '2025-05-02', title: '2025 AIK Spring Conference', kind: 'conference' },
-	{ date: '2025-04-04', title: '2025 BRL Kickoff Meeting', kind: 'activity' },
-	{ date: '2025-01-08', until: '2025-01-22', title: 'Collaborative research with Prof. Shukuya and Prof. Kayo', kind: 'activity' }
+	{ date: '2026-01-07', title: 'Seminar on refrigerant trends and heat pump systems with Prof. Moonkeun Kim' },
+	{ date: '2025-11-28', title: 'Excellent presentation paper award at the winter conference of SAREK 2025' },
+	{ date: '2025-11-28', title: '2025 SAREK winter Conference' },
+	{ date: '2025-11-14', title: '2025 KIAEBS Autumn Conference' },
+	{ date: '2025-11-03', title: '2025 KSGHE Autumn Conference' },
+	{ date: '2025-10-30', title: 'Excellent paper award at the autumn conference of KSGHE 2025' },
+	{ date: '2025-10-22', until: '2025-10-29', title: 'Collaborative research with Prof. Shukuya in Korea' },
+	{ date: '2025-09-11', title: 'The 2nd Green Building Future Forum 2025' },
+	{ date: '2025-09-03', until: '2025-09-04', title: 'Workshop on Public Green Remodeling Policies and Research' },
+	{ date: '2025-07-08', title: '2025 COBEE Conference' },
+	{ date: '2025-07-02', title: 'Visit to Technical University of Denmark' },
+	{ date: '2025-06-19', title: 'Excellent presentation paper award at the summer conference of SAREK 2025' },
+	{ date: '2025-06-18', until: '2025-06-20', title: '2025 SAREK Summer Conference' },
+	{ date: '2025-05-02', title: '2025 AIK Spring Conference' },
+	{ date: '2025-04-04', title: '2025 BRL Kickoff Meeting' },
+	{ date: '2025-01-08', until: '2025-01-22', title: 'Collaborative research with Prof. Shukuya and Prof. Kayo' }
 ];
 
 /** What the lab asks of prospective students (from its notes for prospective members). */

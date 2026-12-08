@@ -668,7 +668,7 @@ B3의 넷째 주제 장면(굴뚝 김 위의 엑서지)을 여러 판으로 지�
 - **머리줄.** 왼쪽에 워드마크와 메뉴 다섯 — Research · Publications · Software · People · News & Blog. Research만 패널을 열어 주제(그림 타일 · 이름 · 한 문장)를 보인다.
   오른쪽에 `EN · KO`(지금 언어가 굵다)와 Contact 버튼. Contact는 두 갈래 — Prospective students · Collaboration — 를 보이고, 갈래마다 제 페이지가 있다.
 - **최상위에 두지 않는 것.** About(랜딩과 People 첫머리가 맡는다), Teaching(People의 지도교수 아래), Projects(비공개 과제 정보라 쓰지 않는다), Datasets(Software 안), Talks · Awards(News & Blog 안),
-  Alumni(People 안), 검색(나중). Join과 모집 문구는 랜딩과 메뉴에 넣지 않는다(위 「공통 규칙」).
+  Alumni(명단이 생기면 People 안에 둔다 — 지금 화면에는 없다), 검색(나중). Join과 모집 문구는 랜딩과 메뉴에 넣지 않는다(위 「공통 규칙」).
 - **언어.** 영어가 기본이고 한국어는 `ko/` 아래 같은 주소다. 전환은 같은 페이지의 다른 언어로 간다. 메뉴 이름은 한국어 페이지에서도 영어다. 글은 한 언어로만 있을 수 있다.
 - **아직 정하지 않은 것.** Research 패널의 오른쪽 칸, News & Blog의 꼴, 주제 페이지의 자유 영역을 보이는 법, People · Software의 내용, 한국어 페이지에서 옮길 범위, 랜딩의 여는 장면.
   하나씩 후보 화면을 지어 정한다.

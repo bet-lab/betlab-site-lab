@@ -5,16 +5,21 @@ import type { Lang } from './topics.js';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const parts = (iso: string) => iso.split('-').map(Number) as [number, number, number];
 
-/** '2026-10-29' → '29 Oct 2026' / '2026. 10. 29.'; with `until` in the same month, '29–30 Oct 2026'. */
+/**
+ * '2026-10-29' → '29 Oct 2026' / '2026. 10. 29.'. With `until`: '29–30 Oct 2026' in one month,
+ * '29 Oct – 2 Nov 2026' across months, '31 Dec 2025 – 2 Jan 2026' across years.
+ */
 export const day = (iso: string, lang: Lang, until?: string) => {
 	const [y, m, d] = parts(iso);
+	const [y2, m2, d2] = until ? parts(until) : [y, m, d];
 	if (lang === 'ko') {
-		if (!until) return `${y}. ${m}. ${d}.`;
-		const [, m2, d2] = parts(until);
-		return m2 === m ? `${y}. ${m}. ${d}.–${d2}.` : `${y}. ${m}. ${d}.–${m2}. ${d2}.`;
+		const from = `${y}. ${m}. ${d}.`;
+		if (!until) return from;
+		if (y2 !== y) return `${from}–${y2}. ${m2}. ${d2}.`;
+		return m2 === m ? `${from}–${d2}.` : `${from}–${m2}. ${d2}.`;
 	}
 	if (!until) return `${d} ${MONTHS[m - 1]} ${y}`;
-	const [, m2, d2] = parts(until);
+	if (y2 !== y) return `${d} ${MONTHS[m - 1]} ${y} – ${d2} ${MONTHS[m2 - 1]} ${y2}`;
 	return m2 === m ? `${d}–${d2} ${MONTHS[m - 1]} ${y}` : `${d} ${MONTHS[m - 1]} – ${d2} ${MONTHS[m2 - 1]} ${y}`;
 };
 

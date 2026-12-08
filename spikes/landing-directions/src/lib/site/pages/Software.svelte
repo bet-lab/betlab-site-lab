@@ -4,7 +4,7 @@
 	import { getSite } from '../context.js';
 	import { t } from '../copy.js';
 	import { datasets, lab, repos, repoUrl } from '../facts.js';
-	import { topics } from '../topics.js';
+	import { areasOfTool, topics } from '../topics.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -30,7 +30,7 @@
 			</div>
 			<p class="meta">
 				<span>{r.language}</span>
-				{#each r.topics as id (id)}
+				{#each areasOfTool(r.name) as id (id)}
 					<a class="link" href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
 				{/each}
 			</p>

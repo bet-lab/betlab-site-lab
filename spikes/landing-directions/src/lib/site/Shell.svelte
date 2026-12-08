@@ -5,6 +5,7 @@
 	import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 	import './site.css';
 	import type { Snippet } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { addressOf, read, setSite } from './context.js';
 	import { t } from './copy.js';
@@ -14,12 +15,28 @@
 	let { children }: { children: Snippet } = $props();
 
 	const at = $derived(read(page.url.pathname));
+	// The query is read in the browser: the pages are written out ahead of time, without one.
+	let search = $state('');
+	afterNavigate(() => {
+		search = location.search;
+	});
+	// The written page already names its language (hooks.server.ts); this follows the reader from
+	// one language to the other, and hands the document back as it was on leaving the study.
+	$effect(() => {
+		document.documentElement.lang = at.lang;
+		return () => {
+			document.documentElement.lang = 'en';
+		};
+	});
 	setSite({
 		get lang() {
 			return at.lang;
 		},
 		get path() {
 			return at.path;
+		},
+		get search() {
+			return search;
 		},
 		to: (path = '') => addressOf(at.lang, path)
 	});

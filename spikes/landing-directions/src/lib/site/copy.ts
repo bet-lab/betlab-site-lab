@@ -85,7 +85,7 @@ export const t = {
 	moreAreas: { en: 'More research areas', ko: '다른 연구 분야' },
 	inThisArea: { en: 'Publications in this area', ko: '이 분야의 논문' },
 	allInArea: { en: 'All publications in this area', ko: '이 분야의 논문 전체' },
-	softwareInArea: { en: 'Software from this work', ko: '이 연구에서 나온 소프트웨어' },
+	softwareInArea: { en: 'Software in this area', ko: '이 분야의 소프트웨어' },
 	relatedPapers: { en: 'Related publications', ko: '관련 논문' },
 
 	pubsLead: {
@@ -143,7 +143,6 @@ export const t = {
 		conference: { en: 'Conference', ko: '학술대회' },
 		activity: { en: 'Activity', ko: '활동' },
 		award: { en: 'Award', ko: '수상' },
-		paper: { en: 'Paper', ko: '논문' },
 		blog: { en: 'Blog', ko: 'Blog' }
 	},
 	show: { en: 'Show', ko: '보기' },
@@ -245,6 +244,11 @@ export const approach: Partial<Record<TopicId, { head: Text; body: Text }[]>> = 
 /** Technical writing outside the research itself: each post introduces a tool the lab has released.
  *  The title and the one-line summary are written here; the post's text is the tool's own README
  *  (facts.ts). */
+/** The label a news item is listed under. The lab's news carries no labels; this reads one from
+ *  the title. */
+export type NewsKind = 'conference' | 'activity' | 'award';
+export const kindOf = (title: string): NewsKind => (/\baward\b/i.test(title) ? 'award' : /\bconference\b/i.test(title) ? 'conference' : 'activity');
+
 export type Post = { slug: string; date: string; title: string; about: string; repo: string };
 export const posts: Post[] = [
 	{

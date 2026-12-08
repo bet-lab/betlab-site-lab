@@ -9,7 +9,7 @@
 	import { getSite } from '../context.js';
 	import { approach, t } from '../copy.js';
 	import { features, repos, repoUrl } from '../facts.js';
-	import { topics, worksOf, type Topic } from '../topics.js';
+	import { areasOfTool, topics, worksOf, type Topic } from '../topics.js';
 
 	let { topic }: { topic: Topic } = $props();
 
@@ -18,7 +18,7 @@
 
 	const feature = $derived(topic.id === 'ai' || topic.id === 'exergy' ? features[topic.id] : undefined);
 	const statements = $derived(approach[topic.id]);
-	const tools = $derived(repos.filter((r) => r.topics.includes(topic.id)));
+	const tools = $derived(repos.filter((r) => areasOfTool(r.name).includes(topic.id)));
 	const papers = $derived(worksOf(topic.id));
 	const others = $derived(topics.filter((x) => x.id !== topic.id));
 </script>

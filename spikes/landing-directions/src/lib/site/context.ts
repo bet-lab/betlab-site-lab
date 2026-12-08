@@ -16,6 +16,8 @@ export type Site = {
 	to: (path?: string) => string;
 	/** The page under the study's root that is open, without the language ('research/', ''). */
 	readonly path: string;
+	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */
+	readonly search: string;
 };
 
 /** The language and the page of an address inside the study. */

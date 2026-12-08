@@ -27,12 +27,10 @@
 	const other = $derived(lang === 'en' ? 'ko' : 'en');
 
 	let researchButton: HTMLButtonElement | undefined = $state();
+	let researchPanel: HTMLElement | undefined = $state();
 	let contactButton: HTMLButtonElement | undefined = $state();
+	let contactWrap: HTMLElement | undefined = $state();
 	let menuButton: HTMLButtonElement | undefined = $state();
-
-	afterNavigate(() => {
-		open = null;
-	});
 
 	// The Research panel also opens when a mouse rests on its name and closes a moment after the
 	// mouse has left the head line and the panel. Touch and keyboard use the click.
@@ -41,15 +39,22 @@
 		clearTimeout(timer);
 		timer = setTimeout(then, ms);
 	};
+	/** Closing also drops an opening the mouse had asked for a moment ago. */
+	const close = () => {
+		clearTimeout(timer);
+		open = null;
+	};
+
+	afterNavigate(close);
 	const enterResearch = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse') wait(90, () => (open = 'research'));
 	};
 	const enterOther = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' && open === 'research') wait(120, () => (open = null));
+		if (e.pointerType === 'mouse' && open === 'research') wait(120, close);
 	};
 	const leaveHead = (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
-		if (open === 'research') wait(220, () => (open = null));
+		if (open === 'research') wait(220, close);
 		else clearTimeout(timer);
 	};
 	const stay = (e: PointerEvent) => {
@@ -64,12 +69,28 @@
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== 'Escape' || !open) return;
 			const back = open === 'research' ? researchButton : open === 'contact' ? contactButton : menuButton;
-			open = null;
+			close();
 			back?.focus();
 		};
 		const onDown = (e: PointerEvent) => {
-			if (open && !node.contains(e.target as Node)) open = null;
+			if (open && !node.contains(e.target as Node)) close();
 		};
+		// Keyboard focus that moves on from what is open closes it, so the focus never rests on
+		// something a panel covers.
+		const onFocusOut = (e: FocusEvent) => {
+			const next = e.relatedTarget;
+			if (!open || !(next instanceof Node)) return;
+			const inside =
+				open === 'research'
+					? next === researchButton || researchPanel?.contains(next)
+					: open === 'contact'
+						? contactWrap?.contains(next)
+						: node.contains(next);
+			if (!inside) close();
+		};
+		// The wide and the narrow window have different things to open.
+		const narrow = matchMedia('(max-width: 900px)');
+		const onWidth = () => close();
 		let raf = 0;
 		const measure = () => {
 			raf = 0;
@@ -81,6 +102,8 @@
 			if (!raf) raf = requestAnimationFrame(measure);
 		};
 		node.addEventListener('pointerleave', leaveHead);
+		node.addEventListener('focusout', onFocusOut);
+		narrow.addEventListener('change', onWidth);
 		addEventListener('keydown', onKey);
 		addEventListener('pointerdown', onDown);
 		addEventListener('scroll', onScroll, { passive: true });
@@ -88,6 +111,8 @@
 		measure();
 		return () => {
 			node.removeEventListener('pointerleave', leaveHead);
+			node.removeEventListener('focusout', onFocusOut);
+			narrow.removeEventListener('change', onWidth);
 			removeEventListener('keydown', onKey);
 			removeEventListener('pointerdown', onDown);
 			removeEventListener('scroll', onScroll);
@@ -125,6 +150,26 @@
 				onclick={() => toggle('research')}
 				onpointerenter={enterResearch}>Research</button
 			>
+			{#if open === 'research'}
+				<div bind:this={researchPanel} class="panel" id="st-research" {@attach panel}>
+					<div class="wrap cols">
+						<div class="intro">
+							<p class="say">{t.panelHead[lang]}</p>
+							<a class="btn quiet" href={site.to('research/')}>{t.allAreas[lang]}</a>
+						</div>
+						<ul class="areas">
+							{#each topics as topic (topic.id)}
+								<li>
+									<a href={site.to(`research/${topic.slug}/`)} style:--h={topic.hue}>
+										<span class="tile"><TopicArt id={topic.id} /></span>
+										<span class="txt"><strong>{topic.name}</strong><em>{topic.about[lang]}</em></span>
+									</a>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				</div>
+			{/if}
 			{#each menu.slice(1) as m (m.id)}
 				<a class="item" class:on={section === m.id} href={site.to(m.path)} aria-current={section === m.id ? 'page' : undefined} onpointerenter={enterOther}
 					>{m.name}</a
@@ -138,11 +183,13 @@
 					{#if l === lang}
 						<b aria-current="true">{l.toUpperCase()}</b>
 					{:else}
-						<a href={addressOf(l, site.path)} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}>{l.toUpperCase()}</a>
+						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}
+							>{l.toUpperCase()}</a
+						>
 					{/if}
 				{/each}
 			</span>
-			<div class="cwrap">
+			<div class="cwrap" bind:this={contactWrap}>
 				<button
 					bind:this={contactButton}
 					type="button"
@@ -169,27 +216,6 @@
 		</div>
 	</div>
 
-	{#if open === 'research'}
-		<div class="panel" id="st-research" {@attach panel}>
-			<div class="wrap cols">
-				<div class="intro">
-					<p class="say">{t.panelHead[lang]}</p>
-					<a class="btn quiet" href={site.to('research/')}>{t.allAreas[lang]}</a>
-				</div>
-				<ul class="areas">
-					{#each topics as topic (topic.id)}
-						<li>
-							<a href={site.to(`research/${topic.slug}/`)} style:--h={topic.hue}>
-								<span class="tile"><TopicArt id={topic.id} /></span>
-								<span class="txt"><strong>{topic.name}</strong><em>{topic.about[lang]}</em></span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			</div>
-		</div>
-	{/if}
-
 	{#if open === 'menu'}
 		<div class="sheet" id="st-menu">
 			<div class="wrap">
@@ -213,7 +239,9 @@
 						{#if l === lang}
 							<b aria-current="true">{l.toUpperCase()}</b>
 						{:else}
-							<a href={addressOf(l, site.path)} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}>{l.toUpperCase()}</a>
+							<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}
+							>{l.toUpperCase()}</a
+						>
 						{/if}
 					{/each}
 				</p>
@@ -389,12 +417,16 @@
 		color: var(--ink-3);
 	}
 
-	/* the research panel: a sheet under the line, as wide as the window */
+	/* the research panel: a sheet under the line, as wide as the window (it comes right after its
+	   button so that the keyboard reaches it next) */
 	.panel {
 		position: absolute;
 		left: 0;
 		right: 0;
 		top: 100%;
+		max-height: calc(100svh - var(--head));
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		background: var(--bg);
 		box-shadow:
 			inset 0 1px 0 var(--line),
