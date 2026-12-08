@@ -26,6 +26,7 @@ betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려�
 | `/sites/betlab/board/` | 보드(탭: 시안·요소·비교·스펙·용어 사전) | `src/lib/board-v6/Board.svelte`가 프로젝트를 받는다 |
 | `/sites/betlab/<시안>/` | 시안 하나 | `src/routes/sites/betlab/<시안>/`, `src/lib/<시안>/` |
 | `/sites/betlab/brand/`, `refs/`, `refs-audience/` | 워드마크 표준 크기, 효과 참고, 참고 사이트 | 허브 사이드바에서 연다 |
+| `/sites/betlab/site/` | 사이트 뼈대 — 머리줄 · 메뉴와 그 메뉴가 여는 페이지들(한국어는 `site/ko/` 아래). 시안처럼 틀 없이 서고 허브 목록에는 없다 | `src/routes/sites/betlab/site/`, `src/lib/site/`, 기록 `notes/site.md` |
 
 - 허브의 작업 페이지(보드, 브랜드, 참고 …)는 모두 한 틀 안에 선다 — 왼쪽 사이드바(`src/lib/hub/HubShell.svelte`). 위에 프로젝트 전환(종류별로 묶이고,
   여섯 이상이면 찾기 칸이 생긴다), 아래에 그 프로젝트의 페이지 목록. 사이드바는 아이콘 줄로 접히고(브라우저가 기억한다), 태블릿 폭(768–1023px)에서는
