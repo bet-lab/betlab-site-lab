@@ -1,0 +1,233 @@
+/* The site study's shared look. Every rule sits under .st (the study's root), so nothing here
+   reaches the other studies. */
+.st {
+	/* the ink of the lab's wordmark, and the greys that go with it */
+	--ink: #17181b;
+	--ink-2: #454a53;
+	--ink-3: #666c77;
+	--line: #e3e5e9;
+	--soft: #f3f4f6;
+	--bg: #fff;
+	--page: min(1240px, 100vw - 64px);
+	--edge: calc((100vw - var(--page)) / 2);
+	--head: 72px;
+	--ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	font-family: 'Figtree Variable', 'Pretendard Variable', 'Apple SD Gothic Neo', 'Helvetica Neue', Arial, sans-serif;
+	font-size: 17px;
+	line-height: 1.55;
+	color: var(--ink);
+	background: var(--bg);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+	overflow-x: clip;
+}
+.st[lang='ko'] {
+	word-break: keep-all;
+	line-height: 1.65;
+}
+.st *,
+.st *::before,
+.st *::after {
+	box-sizing: border-box;
+}
+.st h1,
+.st h2,
+.st h3,
+.st p,
+.st ul,
+.st ol,
+.st dl,
+.st dd,
+.st figure {
+	margin: 0;
+	padding: 0;
+}
+.st ul,
+.st ol {
+	list-style: none;
+}
+.st a {
+	color: inherit;
+	text-decoration: none;
+}
+.st button {
+	font: inherit;
+	color: inherit;
+}
+.st :focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+	border-radius: 4px;
+}
+.st main {
+	flex: 1;
+}
+.st .wrap {
+	width: var(--page);
+	margin-inline: auto;
+}
+
+/* headings: one family, one colour; size and weight carry the order */
+.st .h-page {
+	font-size: clamp(44px, 5.4vw, 76px);
+	line-height: 1.02;
+	font-weight: 560;
+	letter-spacing: -0.034em;
+	text-wrap: balance;
+}
+.st .h-sec {
+	font-size: clamp(28px, 2.6vw, 38px);
+	line-height: 1.12;
+	font-weight: 560;
+	letter-spacing: -0.024em;
+	text-wrap: balance;
+}
+.st .lead {
+	max-width: 34em;
+	font-size: clamp(18px, 1.5vw, 21px);
+	line-height: 1.5;
+	color: var(--ink-2);
+	text-wrap: pretty;
+}
+.st[lang='ko'] .h-page {
+	letter-spacing: -0.03em;
+	line-height: 1.12;
+}
+.st[lang='ko'] .lead {
+	line-height: 1.65;
+}
+
+/* a link inside running text or a list: an underline that darkens */
+.st .link {
+	text-decoration: underline;
+	text-decoration-color: rgb(23 24 27 / 0.28);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.22em;
+	transition: text-decoration-color 0.18s var(--ease);
+}
+.st .link:hover {
+	text-decoration-color: currentColor;
+}
+
+/* the two buttons: filled for the one thing a page asks for, outlined for the rest */
+.st .btn {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 22px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--ink);
+	color: #fff;
+	font-size: 15.5px;
+	font-weight: 520;
+	cursor: pointer;
+	transition: background 0.18s var(--ease);
+}
+.st .btn:hover {
+	background: #2c2e34;
+}
+.st .btn.quiet {
+	background: none;
+	color: var(--ink);
+	box-shadow: inset 0 0 0 1px rgb(23 24 27 / 0.2);
+	transition: box-shadow 0.18s var(--ease);
+}
+.st .btn.quiet:hover {
+	box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+/* a page's opening: its name and one sentence */
+.st .opening {
+	padding: clamp(56px, 7vw, 104px) 0 clamp(40px, 4.4vw, 64px);
+}
+.st .opening .lead {
+	margin-top: 22px;
+}
+
+/* a section's first line: its heading, and what leads on from it at the far end */
+.st .sec-head {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 24px;
+	margin-bottom: 28px;
+}
+.st .sec-head .link {
+	flex: none;
+	font-size: 15.5px;
+	font-weight: 520;
+	padding-bottom: 6px;
+}
+
+/* rows of a list, ruled */
+.st .rows > li,
+.st .rows > div {
+	border-top: 1px solid var(--line);
+}
+.st .rows > li:last-child,
+.st .rows > div:last-child {
+	border-bottom: 1px solid var(--line);
+}
+
+/* the segmented choice and the chips above a list */
+.st .seg {
+	display: inline-flex;
+	padding: 3px;
+	border-radius: 999px;
+	background: var(--soft);
+}
+.st .seg button,
+.st .chip {
+	min-height: 36px;
+	padding: 0 16px;
+	border: 0;
+	border-radius: 999px;
+	background: none;
+	font-size: 14.5px;
+	font-weight: 520;
+	color: var(--ink-2);
+	cursor: pointer;
+	transition:
+		background 0.18s var(--ease),
+		color 0.18s var(--ease);
+}
+.st .seg button[aria-pressed='true'] {
+	background: #fff;
+	color: var(--ink);
+	box-shadow: 0 1px 2px rgb(23 24 27 / 0.12);
+}
+.st .chip {
+	box-shadow: inset 0 0 0 1px var(--line);
+}
+.st .chip:hover {
+	box-shadow: inset 0 0 0 1px rgb(23 24 27 / 0.4);
+}
+.st .chip[aria-pressed='true'] {
+	background: var(--ink);
+	color: #fff;
+	box-shadow: none;
+}
+
+@media (max-width: 900px) {
+	.st {
+		--page: calc(100vw - 40px);
+		--head: 60px;
+		font-size: 16px;
+	}
+	.st .sec-head {
+		flex-wrap: wrap;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.st *,
+	.st *::before,
+	.st *::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}

@@ -10,5 +10,8 @@ export const params = defineParams({
 	// Only an address that moved (src/lib/hub/moved.ts) reaches the forwarding page; anything else is
 	// left unmatched, so a missing file (a media path in a checkout without media) is a plain 404 and
 	// not a page that adds a slash and fails one step later.
-	moved: (param) => (moveOf(movedPath(param)) ? param : undefined)
+	moved: (param) => (moveOf(movedPath(param)) ? param : undefined),
+	// The lab site's skeleton (/sites/betlab/site/): its Korean pages sit under ko/, its English
+	// pages have no language in the address.
+	sitelang: (param) => (param === 'ko' ? param : undefined)
 });

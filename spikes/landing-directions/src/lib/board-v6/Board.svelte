@@ -10,8 +10,10 @@
 	// shows that project's studies, keeps its state under the project's key (the server reads it from
 	// the address: /<kind>/<project>/api/board) and shows only the tabs the project has material for.
 	// The route stands at /<kind>/<project>/board/, so the project is one step up (ROOT) and the site
-	// root three.
+	// root three. The hub's frame (#lib/hub/HubShell.svelte, from the root layout) stands around it:
+	// the project switch and the project's other pages.
 	import { onMount, tick, untrack } from 'svelte';
+	import { browser } from '$app/env';
 	import { pushState, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
@@ -98,9 +100,13 @@
 		v === 'library' || v === 'triage' ? has.elements : v === 'compare' ? has.compare : v === 'specs' || v === 'terms' ? has.specs : true;
 	const board = new BoardStore(`${ROOT}api/board`, { seed, localKey: storage.board });
 	useBoard(board);
-	// Vite gives a root-absolute URL; make it relative (three routes up to the site root) so the page
-	// also works under a path prefix.
-	const cssHref = appCss.startsWith('/') ? `../../..${appCss}` : appCss;
+	// The stylesheet. On the server (prerender) Vite gives a root-absolute URL: make it relative (three
+	// routes up to the site root) so the page also works under a path prefix. In the browser the URL
+	// is already absolute (resolved against the script) and is used as it is. Decide by `browser`, a
+	// build-time constant, never by testing the URL: the bundler turned such a test into one that is
+	// always true in the browser, so arriving here from another page put '../../..' before the full
+	// URL and the page lost its styles.
+	const cssHref = browser ? appCss : appCss.startsWith('/') ? `../../..${appCss}` : appCss;
 
 	let view = $state<V5View>('studies');
 	/** Where the 스펙·용어 사전 view stands (?s=, ?term=); kept while another tab is open. */
@@ -703,7 +709,7 @@
 		<header class="sticky top-0 z-30 border-b bg-background" bind:clientHeight={topH}>
 			<!-- Header: title · tabs · actions -->
 			<div class="flex h-13 min-w-0 items-center gap-3 px-4 max-md:h-12 max-md:gap-1.5 max-md:px-2">
-				<h1 class="text-sm font-semibold whitespace-nowrap max-md:sr-only"><a href="{ROOT}../../" class="underline-offset-4 hover:underline" title="제작 허브" data-hub-link>{project.name}</a> 보드</h1>
+				<h1 class="sr-only">{project.name} 보드</h1>
 				<Tabs.List class="h-8 min-w-0 max-md:flex-1">
 					{#each tabs as t (t.id)}
 						{@const iconOnly = t.ref}

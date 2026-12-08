@@ -1,11 +1,15 @@
 <script lang="ts">
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 </script>
 
 <svelte:head>
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-{@render children()}
+{#if data.hub}
+	<data.hub.Shell here={data.hub.here}>{@render children()}</data.hub.Shell>
+{:else}
+	{@render children()}
+{/if}

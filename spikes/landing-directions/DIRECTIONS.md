@@ -18,7 +18,8 @@ K2 `k2-scale`, K4 `k4-masterplan`, K5 `k5-data`, B2 `b2-cinematic`, D `d-nature`
 
 ## 공통 규칙
 
-- 메뉴: Research · Projects · Software · Publications · People · News · Blog, EN/KO. 기본 언어 영어.
+- 메뉴: Research · Publications · Software · People · News & Blog, 오른쪽에 EN/KO와 Contact. 기본 언어 영어.
+  (2026-12-09에 바뀌었다 — 앞의 목록은 Research · Projects · Software · Publications · People · News · Blog였다. 아래 「큰 주제 다섯과 사이트 뼈대」.)
   **Join은 넣지 않는다**(2026-12-04 사용자 지시 — 메인에 두지 않고, 앞으로도 넣지 않는다). 내비의 Join 버튼, 끝 장면의 Join 문, 모집 문구 모두 해당한다.
   이 날짜 앞의 시안과 아래 브리프에는 Join이 남아 있다 — 사용자에게 다시 보이는 시안부터 걷는다.
 - **화면에 제작 메모를 넣지 않는다 — 시안을 최종판처럼 다룬다**(2026-12-04 사용자 지시 — 작은 글 한 줄도 화면의 배치와 느낌을 바꾸므로,
@@ -655,3 +656,20 @@ B3의 넷째 주제 장면(굴뚝 김 위의 엑서지)을 여러 판으로 지�
   같은 페이지(`/sites/betlab/refs-audience/?lens=lab`)의 넷째 탭이고, 항목의 첫 두 줄은 "구성"과 "디테일"이다.
 - 독자별 묶음에서 좋게 본 것은 네 곳이다(Synaptrix Labs, Topology, Neon, Scale AI). 공통점은 도입부만이 아니라 그 뒤까지 같은 디자인 언어로 유기적으로 이어진다는 것이다.
 - Chromium·WebKit으로 넷째 탭의 여덟 곳(녹화, 화면, 화면 설명)과 앞의 세 탭이 그대로인지, 1440×900과 1280×800에서 한 화면에 드는지 확인했다.
+
+### 큰 주제 다섯과 사이트 뼈대 (2026-12-09)
+
+구조를 정한 뒤 주제와 메뉴를 정했고, 그 뼈대를 눌러서 오갈 수 있는 시안으로 지었다(`/sites/betlab/site/`, 기록은 `notes/site.md`).
+
+- **큰 주제 다섯**(이 순서). Probabilistic decision making · AI-driven forecasting and control · Exergy analysis · Renewable energy systems · Indoor and urban environment.
+  다섯은 시작점이고 늘거나 줄 수 있다. 그래서 배치가 개수에 기대지 않는다: 메뉴 패널은 한 줄 목록, 랜딩은 가로로 넘기는 카드 줄, Research 페이지는 주제마다 한 줄이다(2×2 · 3×2 격자를 쓰지 않는다).
+  주제 아래를 세부 주제 · 응용 목록으로 잘게 쪼개지 않는다 — 훑기 어려워진다.
+- **주제 페이지.** 그 주제의 소개 랜딩으로 시작하고, 그 아래는 자유 형식이다(논문에 기반한 글, 아티클). 주제마다 같은 섹션 틀을 강제하지 않는다. 끝에는 다른 주제로 가는 카드 줄이 있다.
+- **머리줄.** 왼쪽에 워드마크와 메뉴 다섯 — Research · Publications · Software · People · News & Blog. Research만 패널을 열어 주제(그림 타일 · 이름 · 한 문장)를 보인다.
+  오른쪽에 `EN · KO`(지금 언어가 굵다)와 Contact 버튼. Contact는 두 갈래 — Prospective students · Collaboration — 를 보이고, 갈래마다 제 페이지가 있다.
+- **최상위에 두지 않는 것.** About(랜딩과 People 첫머리가 맡는다), Teaching(People의 지도교수 아래), Projects(비공개 과제 정보라 쓰지 않는다), Datasets(Software 안), Talks · Awards(News & Blog 안),
+  Alumni(명단이 생기면 People 안에 둔다 — 지금 화면에는 없다), 검색(나중). Join과 모집 문구는 랜딩과 메뉴에 넣지 않는다(위 「공통 규칙」).
+- **언어.** 영어가 기본이고 한국어는 `ko/` 아래 같은 주소다. 전환은 같은 페이지의 다른 언어로 간다. 메뉴 이름은 한국어 페이지에서도 영어다. 글은 한 언어로만 있을 수 있다.
+- **아직 정하지 않은 것 — 모양부터.** 뼈대의 겉은 기본값이고 디자인 방향이 아니다. 먼저 랜딩의 컨셉과 메인 레이아웃(여는 장면, 주제 다섯을 지나 주제 페이지로 넘기는 흐름,
+  그 디자인 언어가 속 페이지로 이어지는 모양)을 컨셉 후보로 정하고, 정한 것을 움직이는 시안으로 지어 뼈대에 입힌다.
+  세부 — Research 패널의 오른쪽 칸, News & Blog의 꼴, 주제 페이지의 자유 영역을 보이는 법, People · Software의 내용, 한국어 페이지에서 옮길 범위 — 는 그 뒤에 그 언어 안에서 하나씩 정한다.
