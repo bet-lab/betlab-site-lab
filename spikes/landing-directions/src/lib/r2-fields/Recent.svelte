@@ -38,7 +38,8 @@
 				<li data-under>
 					{#if scene}
 						<span class="chip" style:--fx="{scene.id === 'steam' ? 30 : 50}%">
-							<img src={media(`${scene.id}-p-read.webp`)} alt="" loading="lazy" />
+							<img src={media(`${scene.id}-p-seen.webp`)} alt="" loading="lazy" />
+							<img class="read" src={media(`${scene.id}-p-read.webp`)} alt="" loading="lazy" />
 						</span>
 					{/if}
 					<div>
@@ -146,6 +147,21 @@
 		height: 100%;
 		object-fit: cover;
 		object-position: var(--fx) 50%;
+	}
+	/* under the pointer the fragment is read again, as on the stage */
+	@keyframes r2-chip {
+		from {
+			clip-path: inset(0 100% 0 0);
+		}
+		to {
+			clip-path: inset(0 0 0 0);
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		li:hover .read,
+		li:focus-within .read {
+			animation: r2-chip 0.7s cubic-bezier(0.35, 0, 0.25, 1);
+		}
 	}
 	.title {
 		display: block;

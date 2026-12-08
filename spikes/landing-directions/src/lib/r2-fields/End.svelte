@@ -100,6 +100,15 @@
 	.band a:focus-visible img {
 		transform: scale(1.05);
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.pic img {
+			transition: none;
+		}
+		.band a:hover img,
+		.band a:focus-visible img {
+			transform: none;
+		}
+	}
 	.name {
 		display: block;
 		padding: 14px 16px 0 0;

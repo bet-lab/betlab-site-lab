@@ -93,7 +93,7 @@
 		content: '';
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(to top right, rgb(8 10 14 / 0.62), rgb(8 10 14 / 0) 52%);
+		background: linear-gradient(to top right, rgb(8 10 14 / 0.72), rgb(8 10 14 / 0.5) 26%, rgb(8 10 14 / 0) 56%);
 	}
 	.words {
 		position: absolute;

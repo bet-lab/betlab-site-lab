@@ -148,6 +148,11 @@
 				const to = i === n - 1 ? END : starts[i + 1] + SWEEP * 0.68;
 				return 1 + 0.045 * clamp((p - from) / (to - from));
 			};
+			// the quantity deepens while its scene stands
+			const grown = (i: number) => {
+				const from = i === 0 ? HERO : starts[i] + SWEEP;
+				return smooth(from - 0.2, from + HOLD + 0.1, p);
+			};
 			const drawn = stage.draw({
 				s0,
 				s1,
@@ -156,7 +161,10 @@
 				c,
 				z0: push(s0),
 				z1: push(s1),
-				scrim: upright.matches ? 0 : 1,
+				g0: grown(s0),
+				g1: grown(s1),
+				// a low frame leaves the words less room to keep clear of the picture
+				scrim: upright.matches ? 0 : vh < 480 ? 1.35 : 1,
 				time
 			});
 			if (drawn && !born) {
@@ -339,9 +347,6 @@
 		line-height: 1.5;
 		color: var(--r2-soft);
 		text-wrap: pretty;
-	}
-	.open p {
-		color: var(--r2-dim);
 	}
 
 	/* A screen held upright: the photograph has the upper part of the screen to itself and the

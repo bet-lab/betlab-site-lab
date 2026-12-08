@@ -23,6 +23,9 @@ export type Frame = {
 	/** how far the camera has pushed in on each (1 = not at all) */
 	z0: number;
 	z1: number;
+	/** how far each scene's quantity has come up (0–1): it deepens while the scene stands */
+	g0: number;
+	g1: number;
 	/** how much the lower left is darkened for the words that stand there (0–1) */
 	scrim: number;
 	/** seconds */
@@ -36,7 +39,7 @@ void main() { gl_Position = vec4(p, 0., 1.); }`;
 const FRAG = `#version 300 es
 precision highp float;
 uniform vec2 uRes;
-uniform float uTime, uA, uB, uC, uScrim, uWave, uPx;
+uniform float uTime, uA, uB, uC, uScrim, uWave, uPx, uG0, uG1;
 uniform sampler2D uP0, uM0, uX0, uP1, uM1, uX1;
 uniform int uK0, uK1;
 uniform vec4 uFit0, uFit1;   // aspect of the picture, focus x, focus y, push
@@ -73,7 +76,7 @@ float bend(float y, float seed) {
 	return uWave * ((vn(vec2(y * 2.1 + seed, uTime * .07 + seed)) - .5) * 2. + (vn(vec2(y * 5.7 - seed, uTime * .12)) - .5) * .55);
 }
 
-vec3 look(int k, sampler2D P, sampler2D M, sampler2D X, vec2 uv, vec4 lk, float read, float wake) {
+vec3 look(int k, sampler2D P, sampler2D M, sampler2D X, vec2 uv, vec4 lk, float read, float wake, float g) {
 	vec3 rgb; float A; vec2 vs;
 	if (k == 2) {
 		// steam: the photograph is pushed along the plume and back, two phases crossed, and the
@@ -100,7 +103,7 @@ vec3 look(int k, sampler2D P, sampler2D M, sampler2D X, vec2 uv, vec4 lk, float 
 		if (V > .45) {
 			// tank: the charged part stands above a level that rises and falls
 			float h = (V - .5) * 2.;
-			float lv = .46 + .15 * sin(uTime * .21) + .012 * sin(uv.x * 9. + uTime * .5);
+			float lv = .66 - .34 * g + .05 * sin(uTime * .21) + .012 * sin(uv.x * 9. + uTime * .5);
 			T = .1 + .9 * smoothstep(lv - .16, lv + .16, h);
 		} else {
 			// pipes: bands travel along them
@@ -117,6 +120,7 @@ vec3 look(int k, sampler2D P, sampler2D M, sampler2D X, vec2 uv, vec4 lk, float 
 		float n = S < .4 ? vn(vec2(uv.x * 70., S * 26. - uTime * .55)) : vn(vec2(uv.x * 16., S * 9. - uTime * .22));
 		T = clamp(V * (.74 + .42 * n), 0., 1.);
 	}
+	if (k != 1) T = pow(T, mix(1.5, .8, g));
 	T = mix(T, sqrt(T), wake * .6);
 	vec3 lab = lin2ok(lin);
 	vec3 ground = vec3(lab.x * .84, lab.yz * .22 - vec2(0., .006));
@@ -145,11 +149,11 @@ void main() {
 	float read = smoothstep(-2. * px, 6. * px, dB);
 	float wake = dB > 0. ? exp(-dB / .07) : 0.;
 	vec3 col = vec3(0.);
-	if (uA > -.3) col += inNew * look(uK1, uP1, uM1, uX1, fit(uv, uFit1), uLook1, read, wake);
+	if (uA > -.3) col += inNew * look(uK1, uP1, uM1, uX1, fit(uv, uFit1), uLook1, read, wake, uG1);
 	float dC = uC + bend(uv.y, 19.1) - uv.x;
-	if (uA < 1.3) col += (1. - inNew) * look(uK0, uP0, uM0, uX0, fit(uv, uFit0), uLook0, smoothstep(-2. * px, 6. * px, dC), dC > 0. ? exp(-dC / .07) : 0.);
-	float sc = uScrim * smoothstep(.66, .04, uv.x) * smoothstep(.28, .92, uv.y);
-	col *= 1. - .52 * sc;
+	if (uA < 1.3) col += (1. - inNew) * look(uK0, uP0, uM0, uX0, fit(uv, uFit0), uLook0, smoothstep(-2. * px, 6. * px, dC), dC > 0. ? exp(-dC / .07) : 0., uG0);
+	float sc = uScrim * smoothstep(.64, .28, uv.x) * smoothstep(.3, .74, uv.y);
+	col *= 1. - .6 * sc;
 	float near = min(abs(dA), min(dA > 0. ? abs(dB) : 9., dA > 0. ? 9. : abs(dC)));
 	float line = 1. - smoothstep(.45 * uPx, 1.3 * uPx, near * uRes.x);
 	col = mix(col, vec3(.82, .87, .93), line * .9);
@@ -215,6 +219,7 @@ export function createStage(canvas: HTMLCanvasElement, scenes: Scene[], lost: ()
 		a: u('uA'),
 		b: u('uB'),
 		c: u('uC'),
+		g: [u('uG0'), u('uG1')],
 		scrim: u('uScrim'),
 		wave: u('uWave'),
 		px: u('uPx'),
@@ -324,6 +329,8 @@ export function createStage(canvas: HTMLCanvasElement, scenes: Scene[], lost: ()
 			gl.uniform1f(loc.a, a);
 			gl.uniform1f(loc.b, f.b);
 			gl.uniform1f(loc.c, f.c);
+			gl.uniform1f(loc.g[0], t0 ? f.g0 : f.g1);
+			gl.uniform1f(loc.g[1], t1 ? f.g1 : f.g0);
 			gl.uniform1f(loc.scrim, f.scrim);
 			gl.uniform1f(loc.wave, canvas.width < canvas.height ? 0.04 : 0.026);
 			gl.uniform1f(loc.px, Math.max(1, canvas.width / Math.max(1, canvas.clientWidth)));
