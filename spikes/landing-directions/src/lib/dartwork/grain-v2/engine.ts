@@ -82,15 +82,80 @@ function forecastFrom(tau: number, k: number): [number, number] {
 }
 
 /* ---------- Model predictive control: the plant ---------- */
-const M = { speed: 0.55, past: 6, n: 16, umax: 0.13, lo: 0.22, hi: 0.88, ref: 0.4, start: 24, NX: 41, NU: 11, top: 0.25 };
-const surge = (t: number) => {
-	const p = ((((t + 6) / 23) % 1) + 1) % 1 - 0.5;
-	return Math.exp(-(((p * 23) / 2.6) ** 2));
+// A heat store through its days. One step is an hour and a day is `period` of them: heat is drawn
+// off in a large peak and a small one, and energy costs most a little ahead of the large one.
+const T = {
+	speed: 1.1,
+	n: 32,
+	show: 30,
+	start: 96,
+	period: 24,
+	NX: 81,
+	NU: 9,
+	umax: 0.1,
+	lo: 0.12,
+	hi: 0.9,
+	base: 0.01,
+	peak: 0.11,
+	wide: 2.8,
+	second: 0.03,
+	wide2: 2,
+	cheap: 0.62,
+	dear: 1,
+	lead: 1.2,
+	pw: 4.6,
+	on: 0.6,
+	smooth: 4.8,
+	worth: 0.7,
+	drift: 0.007,
+	morph: 0.45
 };
-const need = (t: number) => 0.04 + 0.03 * (0.5 + 0.5 * Math.sin(0.31 * t - 1)) + 0.17 * surge(t);
-const needSeenFrom = (tau: number, k: number) =>
-	need(tau) + 0.016 * (Math.sin(1.7 * tau) + Math.sin(0.9 * tau + 2)) * clamp((tau - k) / M.n, 0, 1);
-type Step = { x: number; plan: number[]; path: number[] };
+const bump = (t: number, at: number, w: number) => {
+	const p = (((((t - at) / T.period) % 1) + 1.5) % 1) - 0.5;
+	return Math.exp(-(((p * T.period) / w) ** 2));
+};
+const drawnOff = (t: number) => T.base + T.peak * bump(t, 0, T.wide) + T.second * bump(t, T.period / 2, T.wide2);
+const price = (t: number) => T.cheap + (T.dear - T.cheap) * bump(t, -T.lead, T.pw);
+// What the controller expects to be drawn off drifts from what will be, the further ahead it looks.
+// The hour being taken is known exactly, so the store lands where the plan said it would.
+const expectedFrom = (tau: number, hour: number) =>
+	Math.max(0, drawnOff(tau) + T.drift * (Math.sin(0.85 * tau) + Math.sin(0.45 * tau + 2)) * clamp((tau - hour - 0.5) / T.n, 0, 1));
+/** The store at one hour, run by the plan (x, spent) and by the rule (rx, rspent), and the plan made then. */
+type Hour = { x: number; spent: number; rx: number; ron: boolean; ru: number; rspent: number; plan: number[]; path: number[] };
+// A smooth line through values one step apart that never swings past them.
+function through(v: number[]) {
+	const n = v.length,
+		m = new Float64Array(n);
+	for (let i = 0; i < n; i++) {
+		const a = i > 0 ? v[i] - v[i - 1] : v[1] - v[0],
+			b = i < n - 1 ? v[i + 1] - v[i] : a;
+		m[i] = a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+	}
+	return (t: number) => {
+		const i = clamp(Math.floor(t), 0, n - 2),
+			u = t - i,
+			u2 = u * u,
+			u3 = u2 * u;
+		return (2 * u3 - 3 * u2 + 1) * v[i] + (u3 - 2 * u2 + u) * m[i] + (3 * u2 - 2 * u3) * v[i + 1] + (u3 - u2) * m[i + 1];
+	};
+}
+// The tank in the footage, measured from a frame: its two edges, and how a level ring on its shell
+// bends. A ring that meets the edges at height y is the near half of an ellipse whose rise at the
+// middle shrinks toward eye level, as the seams between the courses of the shell do.
+const TANK = { left: 295.83, right: 471.77, rightK: 0.0074, lean: -0.006, rise: 19.445, riseAt: 386.3, riseK: -0.04407 };
+function ring(y: number, n = 56) {
+	const xl = TANK.left,
+		xr = TANK.right + TANK.rightK * y,
+		xc = (xl + xr) / 2,
+		a = (xr - xl) / 2,
+		b = TANK.rise + TANK.riseK * (y - TANK.riseAt);
+	const pts: [number, number][] = [];
+	for (let i = 0; i <= n; i++) {
+		const u = -Math.cos((Math.PI * i) / n);
+		pts.push([xc + a * u, y + TANK.lean * a * u - b * Math.sqrt(Math.max(0, 1 - u * u))]);
+	}
+	return pts;
+}
 
 /* ---------- Molecular chemistry: the framework ---------- */
 const L = { xs: [446, 649, 842, 1036, 1230, 1422, 1614], ys: [-103, 95, 293, 492, 693, 873, 1071], node: 32, bar: [9, 7] };
@@ -370,38 +435,42 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 	}
 
 	/* ---------- Model predictive control ---------- */
-	// A store is kept between two limits while demand comes and goes. At every step the controller
-	// solves for the best moves over the hours it can see, applies only the first, and solves again.
-	const V = new Float32Array((M.n + 1) * M.NX * M.NU);
-	function solve(x0: number, j0: number, step: number) {
-		const { n, NX, NU, umax, lo, hi, ref } = M;
+	// A heat store is kept between full and a minimum while heat is drawn off and the price of energy
+	// moves. Every hour the controller plans the charging for the hours it can see, takes only the
+	// first hour of that plan, and plans again. Beside it the same store is run by a fixed rule (fill
+	// up whenever it runs low), and what each has spent on energy is kept.
+	const TV = new Float32Array(topic === 'mpc' ? (T.n + 1) * T.NX * T.NU : 0);
+	function solve(x0: number, j0: number, hour: number) {
+		const { n, NX, NU, umax, lo, hi } = T;
 		const us = (j: number) => (umax * j) / (NU - 1),
 			xs = (i: number) => i / (NX - 1);
-		const cost = (x: number, j: number, jp: number, d: number): [number, number] => {
+		const cost = (x: number, j: number, jp: number, d: number, p: number): [number, number] => {
 			const xn = x + us(j) - d,
 				over = Math.max(0, xn - hi),
 				below = Math.max(0, lo - xn);
-			return [(xn - ref) ** 2 + 1.5 * us(j) ** 2 + 25 * (us(j) - us(jp)) ** 2 + 600 * (over * over + below * below), clamp(xn, 0, 1)];
+			return [p * us(j) + T.smooth * (us(j) - us(jp)) ** 2 + 400 * (over * over + below * below) + 6 * (over + below), clamp(xn, 0, 1)];
 		};
 		const val = (s: number, xn: number, j: number) => {
 			const f = xn * (NX - 1),
 				i = Math.min(NX - 2, Math.floor(f)),
 				t = f - i,
 				o = (s * NX + i) * NU + j;
-			return V[o] * (1 - t) + V[o + NU] * t;
+			return TV[o] * (1 - t) + TV[o + NU] * t;
 		};
-		for (let i = 0; i < NX; i++) for (let j = 0; j < NU; j++) V[(n * NX + i) * NU + j] = 2 * (xs(i) - ref) ** 2;
+		// Heat left at the end of the plan is worth an ordinary hour's price, so the plan fills up on cheaper ones.
+		for (let i = 0; i < NX; i++) for (let j = 0; j < NU; j++) TV[(n * NX + i) * NU + j] = -T.worth * xs(i);
 		for (let s = n - 1; s >= 0; s--) {
-			const d = needSeenFrom(step + s, step);
+			const d = expectedFrom(hour + s + 0.5, hour),
+				p = price(hour + s + 0.5);
 			for (let i = 0; i < NX; i++)
 				for (let jp = 0; jp < NU; jp++) {
 					let best = Infinity;
 					for (let j = 0; j < NU; j++) {
-						const [c, xn] = cost(xs(i), j, jp, d);
+						const [c, xn] = cost(xs(i), j, jp, d, p);
 						const v = c + val(s + 1, xn, j);
 						if (v < best) best = v;
 					}
-					V[(s * NX + i) * NU + jp] = best;
+					TV[(s * NX + i) * NU + jp] = best;
 				}
 		}
 		const plan: number[] = [],
@@ -409,12 +478,13 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		let x = x0,
 			jp = j0;
 		for (let s = 0; s < n; s++) {
-			const d = needSeenFrom(step + s, step);
+			const d = expectedFrom(hour + s + 0.5, hour),
+				p = price(hour + s + 0.5);
 			let best = Infinity,
 				bj = 0,
 				bx = x;
 			for (let j = 0; j < NU; j++) {
-				const [c, xn] = cost(x, j, jp, d);
+				const [c, xn] = cost(x, j, jp, d, p);
 				const v = c + val(s + 1, xn, j);
 				if (v < best) {
 					best = v;
@@ -429,181 +499,274 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		}
 		return { plan, path };
 	}
-	const run: Step[] = []; // run[step] = { x, plan, path } for every step simulated so far
+	const run: Hour[] = []; // run[hour], for every hour simulated so far
 	function next() {
 		const i = run.length,
 			prev = run[i - 1];
-		const x = prev ? clamp(prev.x + (M.umax * prev.plan[0]) / (M.NU - 1) - need(i - 1) - (hash(i + 0.5) - 0.5) * 0.012, 0, 1) : 0.4;
-		run.push({ x, ...solve(x, prev ? prev.plan[0] : 5, i) });
+		if (!prev) {
+			run.push({ x: 0.5, spent: 0, rx: 0.5, ron: false, ru: 0, rspent: 0, ...solve(0.5, 0, 0) });
+			return;
+		}
+		const d = drawnOff(i - 0.5),
+			p = price(i - 0.5),
+			u = (T.umax * prev.plan[0]) / (T.NU - 1);
+		const x = clamp(prev.x + u - d, 0, 1);
+		// The rule: once the store is down to `on`, charge at full power until it is full.
+		const ron = prev.rx <= T.on ? true : prev.rx >= T.hi - 0.02 ? false : prev.ron;
+		const ru = ron ? Math.min(T.umax, Math.max(0, T.hi - prev.rx + d)) : 0;
+		run.push({ x, spent: prev.spent + p * u, rx: clamp(prev.rx + ru - d, 0, 1), ron, ru, rspent: prev.rspent + p * ru, ...solve(x, prev.plan[0], i) });
 	}
-	function upTo(step: number) {
-		while (run.length <= step) next();
-		return run[step];
+	function upTo(hour: number) {
+		while (run.length <= hour) next();
+		return run[hour];
+	}
+	// The light under a line: strongest at the line, gone a little way below it.
+	const FALL = 104;
+	const fall = topic === 'mpc' ? document.createElement('canvas') : null;
+	if (fall) {
+		fall.width = 1;
+		fall.height = FALL * 2;
+		const g = fall.getContext('2d');
+		if (g)
+			for (let i = 0; i < FALL * 2; i++) {
+				g.fillStyle = warm(0.3 * (1 - i / (FALL * 2)) ** 1.7);
+				g.fillRect(0, i, 1, 1);
+			}
 	}
 	function drawMpc(time: number) {
-		// Time runs left to right; the tank itself stands at "now".
+		// Time runs left to right from the tank, which stands at "now".
 		const xNow = 476,
 			right = view.x1 - view.margin;
-		const now = M.start + time * M.speed,
+		const now = T.start + time * T.speed,
 			k0 = Math.floor(now),
 			frac = now - k0,
-			e = ease(clamp(frac / M.speed / 0.6, 0, 1));
+			e = ease(clamp(frac / T.speed / T.morph, 0, 1));
 		upTo(k0 + 1);
 		const cur = run[k0],
-			old = run[k0 - 1];
-		const X = (tau: number) => xNow + ((tau - now) / M.n) * (right - xNow);
-		const band = { need: [118, 196], store: [236, 470], move: [498, 548] };
-		const Yx = (v: number) => lerp(band.store[1], band.store[0], v);
-		const Yd = (d: number) => lerp(band.need[1], band.need[0], d / M.top);
-		const Yu = (u: number) => lerp(band.move[1], band.move[0], u / M.umax);
-		const uOf = (j: number) => (M.umax * j) / (M.NU - 1);
-		const left = xNow,
-			tauLeft = now;
-
-		// The stretch it can see.
-		ctx.fillStyle = white(0.035);
-		ctx.fillRect(xNow, band.need[0] - 22, right - xNow, band.move[1] - band.need[0] + 44);
-
-		// Demand: known behind, expected ahead.
-		ctx.beginPath();
-		for (let tau = Math.max(tauLeft, now - M.past); tau <= now + 1e-6; tau += 0.2) ctx.lineTo(X(tau), Yd(need(tau)));
-		ctx.strokeStyle = white(0.6);
-		ctx.lineWidth = 1.5;
-		ctx.stroke();
-		ctx.beginPath();
-		for (let tau = now; tau <= now + M.n + 1e-6; tau += 0.2) ctx.lineTo(X(tau), Yd(lerp(needSeenFrom(tau, k0 - 1), needSeenFrom(tau, k0), e)));
-		ctx.setLineDash([5, 5]);
-		ctx.stroke();
-		ctx.setLineDash([]);
-		ctx.lineTo(X(now + M.n), band.need[1]);
-		ctx.lineTo(xNow, band.need[1]);
-		ctx.closePath();
-		const gd = ctx.createLinearGradient(0, band.need[0], 0, band.need[1]);
-		gd.addColorStop(0, white(0.13));
-		gd.addColorStop(1, white(0));
-		ctx.fillStyle = gd;
-		ctx.fill();
-
-		// Limits.
-		ctx.setLineDash([2, 6]);
-		ctx.strokeStyle = white(0.5);
-		ctx.lineWidth = 1.2;
-		for (const v of [M.lo, M.hi]) {
+			old = run[k0 - 1],
+			ahead = run[k0 + 1];
+		// The rows are named beside them where there is room for that, across and (at the size the
+		// names are set in) between the rows; the hours take the rest.
+		ctx.font = `500 ${13 * k}px ${FONT}`;
+		const names = ['expected demand', 'full', 'minimum', 'energy price', 'planned charging', 'planned stored heat'];
+		const wNames = Math.max(...names.map((t) => ctx.measureText(t).width));
+		const beside = k <= 1.15 && right - wNames - 20 - xNow >= 16 * T.show;
+		const xMax = beside ? right - wNames - 20 : right,
+			xLab = xMax + 20,
+			step = (xMax - xNow) / T.show;
+		// Where the hours stand close, every second one carries a point and a tick.
+		const every = step < 16 ? 2 : 1;
+		const X = (tau: number) => xNow + (tau - now) * step;
+		const yHi = 306,
+			yLo = 486;
+		const Yx = (v: number) => lerp(yLo, yHi, (v - T.lo) / (T.hi - T.lo));
+		const uOf = (j: number) => (T.umax * j) / (T.NU - 1);
+		// The plan's points, each sliding from where the last plan had it to where this one has it.
+		const was = (i: number) => (i + 1 <= T.n ? old.path[i + 1] : clamp(2 * old.path[T.n] - old.path[T.n - 1], 0, 1));
+		const P = (i: number) => lerp(was(i), cur.path[i], e);
+		// One line through the last hour, this one and the plan; the level in the tank rides it.
+		const knots = [old.x, cur.x];
+		for (let i = 1; i <= T.n; i++) knots.push(P(i));
+		const curve = through(knots),
+			at = (tau: number) => curve(tau - k0 + 1);
+		const xAt = at(now);
+		const U = (i: number) => lerp(i + 1 < T.n ? uOf(old.plan[i + 1]) : uOf(cur.plan[i]), uOf(cur.plan[i]), e);
+		const D = (tau: number) => lerp(expectedFrom(tau, k0 - 1), expectedFrom(tau, k0), e);
+		const line = (x0: number, y0: number, x1: number, y1: number, style: string, w = 1) => {
 			ctx.beginPath();
-			ctx.moveTo(left, Yx(v));
-			ctx.lineTo(right, Yx(v));
+			ctx.moveTo(x0, y0);
+			ctx.lineTo(x1, y1);
+			ctx.strokeStyle = style;
+			ctx.lineWidth = w;
 			ctx.stroke();
-		}
-		ctx.setLineDash([]);
-
-		// Moves: being made (solid), planned (open).
-		const base = band.move[1];
-		for (let i = 0; i < M.n + 1; i++) {
-			const s = k0 + i;
-			const uNew = i < M.n ? uOf(cur.plan[i]) : 0,
-				uOld = old && i + 1 < M.n ? uOf(old.plan[i + 1]) : uNew * (i === M.n - 1 ? 0 : 1);
-			const u = i < M.n ? lerp(uOld, uNew, e) : 0;
-			if (i === M.n) break;
-			const x0 = Math.max(X(s) + 1.5, left),
-				x1 = X(s + 1) - 1.5,
-				y = Yu(u);
-			if (x1 <= x0) continue;
-			ctx.fillStyle = warm(i === 0 ? 0.82 : 0.16);
-			ctx.fillRect(x0, y, x1 - x0, base - y);
-			ctx.fillStyle = warm(0.95);
-			ctx.fillRect(x0, y - 1, x1 - x0, 2);
-		}
-		ctx.fillStyle = white(0.3);
-		ctx.fillRect(left, base, right - left, 1);
-
-		// The store: where the plan takes it.
-		const xAt = lerp(cur.x, run[k0 + 1].x, frac);
-		ctx.beginPath();
-		ctx.moveTo(xNow, Yx(xAt));
-		for (let i = 1; i <= M.n; i++) {
-			const v = lerp(old && i + 1 <= M.n ? old.path[i + 1] : cur.path[i], cur.path[i], e);
-			ctx.lineTo(X(k0 + i), Yx(v));
-		}
-		const gp = ctx.createLinearGradient(xNow, 0, right, 0);
-		gp.addColorStop(0, warm(1));
-		gp.addColorStop(1, warm(0.55));
-		ctx.strokeStyle = gp;
-		ctx.lineWidth = 2.2;
-		ctx.setLineDash([8, 6]);
-		ctx.stroke();
-		ctx.setLineDash([]);
-		for (let i = 1; i <= M.n; i++) {
-			const v = lerp(old && i + 1 <= M.n ? old.path[i + 1] : cur.path[i], cur.path[i], e);
+		};
+		const trace = (pts: [number, number][]) => {
 			ctx.beginPath();
-			ctx.arc(X(k0 + i), Yx(v), 2.4, 0, 6.2832);
-			ctx.fillStyle = warm(0.9);
-			ctx.fill();
-		}
-		fadeEnds(-400, right, 0, 70);
+			pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+		};
+		// Rows: what is drawn off above the store, what energy costs and what the plan buys under it.
+		// Where they are not named beside them, each is named over its right end and makes room for that.
+		const cap = 9.2 * k; // how tall a capital of a name stands
+		const SD = { top: 276, bot: 290 },
+			SP = beside ? { top: 502, bot: 514 } : { top: yLo + 15 + cap, bot: yLo + 27 + cap },
+			SC = beside ? { top: 520, bot: 534 } : { top: SP.bot + 15 + cap, bot: SP.bot + 29 + cap };
+		const yRule = SC.bot + 12,
+			yHead = SD.top - 12;
 
-		{
-			// The level, drawn on the tank that holds it.
-			const t0 = 300,
-				t1 = 474,
-				y = Yx(xAt),
-				bow = 5;
+		ctx.save();
+		ctx.beginPath();
+		ctx.rect(xNow, 0, xMax - xNow, H);
+		ctx.clip();
+		// The range the store may use.
+		ctx.fillStyle = white(0.045);
+		ctx.fillRect(xNow, yHi, xMax - xNow, yLo - yHi);
+		ctx.setLineDash([2, 6]);
+		line(xNow, yHi, xMax, yHi, white(0.55), 1.2);
+		line(xNow, yLo, xMax, yLo, white(0.55), 1.2);
+		ctx.setLineDash([]);
+		// The stored heat the plan leads to, lit from the line down as the tank is.
+		const yAt = (x: number) => Yx(at(now + (x - xNow) / step));
+		if (fall) {
 			ctx.save();
 			ctx.beginPath();
-			ctx.rect(t0, band.store[0] - 30, t1 - t0, 360);
+			ctx.rect(xNow, yHi, xMax - xNow, yLo - yHi);
 			ctx.clip();
-			const gl = ctx.createLinearGradient(0, y, 0, y + 190);
-			gl.addColorStop(0, warm(0.3));
-			gl.addColorStop(1, warm(0));
-			ctx.beginPath();
-			ctx.moveTo(t0, y);
-			ctx.quadraticCurveTo((t0 + t1) / 2, y - 2 * bow, t1, y);
-			ctx.lineTo(t1, y + 190);
-			ctx.lineTo(t0, y + 190);
-			ctx.closePath();
-			ctx.fillStyle = gl;
-			ctx.fill();
+			for (let x = xNow; x < xMax; x += 0.5) ctx.drawImage(fall, x, yAt(x), 0.5, FALL);
 			ctx.restore();
-			ctx.beginPath();
-			ctx.moveTo(t0, y);
-			ctx.quadraticCurveTo((t0 + t1) / 2, y - 2 * bow, t1, y);
-			ctx.strokeStyle = warm(1);
-			ctx.lineWidth = 2.2;
-			ctx.stroke();
-			ctx.setLineDash([2, 6]);
-			ctx.strokeStyle = white(0.5);
-			ctx.lineWidth = 1.2;
-			for (const v of [M.lo, M.hi]) {
-				const yy = Yx(v);
-				ctx.beginPath();
-				ctx.moveTo(t0, yy);
-				ctx.quadraticCurveTo((t0 + t1) / 2, yy - 2 * bow, t1, yy);
-				ctx.stroke();
-			}
-			ctx.setLineDash([]);
 		}
+		const pts: [number, number][] = [[xNow, Yx(xAt)]];
+		for (let x = xNow + 3; x < xMax + 3; x += 3) pts.push([x, yAt(x)]);
+		trace(pts);
+		const gp = ctx.createLinearGradient(xNow, 0, xMax, 0);
+		gp.addColorStop(0, warm(1));
+		gp.addColorStop(1, warm(0.7));
+		ctx.strokeStyle = gp;
+		ctx.lineWidth = 1.8;
+		ctx.lineJoin = 'round';
+		ctx.stroke();
+		// The plan's own points, on the line through them. One coming into view grows out of the edge.
+		ctx.fillStyle = warm(1);
+		for (let i = 1; i <= T.n; i++) {
+			if ((k0 + i) % every) continue;
+			const x = X(k0 + i),
+				r = 2.9 * clamp((xMax - x) / 9, 0, 1);
+			if (r <= 0) continue;
+			ctx.beginPath();
+			ctx.arc(x, Yx(P(i)), r, 0, 6.2832);
+			ctx.fill();
+		}
+		// The rows, one cell an hour.
+		const dTop = T.base + T.peak;
+		for (let i = 0; i < T.n; i++) {
+			const x0 = X(k0 + i) + 1,
+				x1 = X(k0 + i + 1) - 1,
+				tau = k0 + i + 0.5;
+			ctx.fillStyle = white(0.06 + 0.8 * clamp(D(tau) / dTop, 0, 1) ** 1.15);
+			ctx.fillRect(x0, SD.top, x1 - x0, SD.bot - SD.top);
+			ctx.fillStyle = white(0.06 + 0.5 * clamp((price(tau) - T.cheap) / (T.dear - T.cheap), 0, 1) ** 1.2);
+			ctx.fillRect(x0, SP.top, x1 - x0, SP.bot - SP.top);
+			ctx.fillStyle = white(0.07);
+			ctx.fillRect(x0, SC.top, x1 - x0, SC.bot - SC.top);
+			ctx.fillStyle = warm(clamp(U(i) / T.umax, 0, 1) * (i === 0 ? 1 : 0.88));
+			ctx.fillRect(x0, SC.top, x1 - x0, SC.bot - SC.top);
+		}
+		// The ruler.
+		line(xNow, yRule, xMax, yRule, white(0.36));
+		for (let s = k0 + 1; s <= k0 + T.n; s++) if (s % every === 0) line(X(s), yRule, X(s), yRule + 5, white(0.36));
+		ctx.restore();
+		line(xMax, yRule, xMax, yRule + 9, white(0.5));
+
+		// The stored heat on the tank that holds it: a ring of the shell at that height, lit from the ring down.
+		const y = Yx(xAt),
+			lvl = ring(y),
+			deep = 170;
+		const gl = ctx.createLinearGradient(0, y - 18, 0, y + deep);
+		gl.addColorStop(0, warm(0.36));
+		gl.addColorStop(0.5, warm(0.13));
+		gl.addColorStop(1, warm(0));
+		trace(lvl);
+		ctx.lineTo(TANK.right + TANK.rightK * (y + deep), y + deep);
+		ctx.lineTo(TANK.left, y + deep);
+		ctx.closePath();
+		ctx.fillStyle = gl;
+		ctx.fill();
+		ctx.setLineDash([2, 6]);
+		ctx.strokeStyle = white(0.55);
+		ctx.lineWidth = 1.2;
+		for (const yy of [yHi, yLo]) {
+			trace(ring(yy));
+			ctx.stroke();
+		}
+		ctx.setLineDash([]);
+		trace(lvl);
+		ctx.strokeStyle = warm(1);
+		ctx.lineWidth = 2.4;
+		ctx.lineJoin = 'round';
+		ctx.stroke();
+		label('stored heat', (lvl[0][0] + lvl[lvl.length - 1][0]) / 2, yLo + 11 + 13 * k, 0.9, 'center');
+
+		// now, and what the rows are
+		line(xNow, yHead, xNow, yRule + 9, white(0.5));
 		ctx.beginPath();
-		ctx.arc(xNow, Yx(xAt), 4.2, 0, 6.2832);
+		ctx.arc(xNow, y, 4.4, 0, 6.2832);
 		ctx.fillStyle = white(1);
 		ctx.fill();
+		label('now', xNow, yHead - 10, 0.82, 'center');
+		label('what it can see ahead', (xNow + xMax) / 2, yRule + 17 + 13 * k, 0.68, 'center');
+		if (beside) {
+			const mid = 4.5 * k;
+			label('expected demand', xLab, (SD.top + SD.bot) / 2 + mid, 0.7);
+			label('full', xLab, yHi + mid, 0.62);
+			label('minimum', xLab, yLo + mid, 0.62);
+			label('energy price', xLab, (SP.top + SP.bot) / 2 + mid, 0.7);
+			label('planned charging', xLab, (SC.top + SC.bot) / 2 + mid, 0.7);
+			// The plan is named where it ends, kept clear of the names of the two limits.
+			label('planned stored heat', xLab, clamp(Yx(at(now + T.show)), yHi + 22 * k, yLo - 22 * k) + mid, 0.9);
+		} else {
+			label('expected demand', xMax, yHead - 10, 0.7, 'right');
+			label('energy price', xMax, SP.top - 7, 0.7, 'right');
+			label('planned charging', xMax, SC.top - 7, 0.7, 'right');
+		}
 
-		// now, and the reach of the plan
-		ctx.beginPath();
-		ctx.moveTo(xNow, band.need[0] - 22);
-		ctx.lineTo(xNow, band.move[1] + 22);
-		ctx.strokeStyle = white(0.42);
-		ctx.lineWidth = 1;
-		ctx.stroke();
-		label('now', xNow, band.need[0] - 34, 0.8, 'center');
-		ctx.fillStyle = white(0.4);
-		ctx.fillRect(xNow, band.need[0] - 22, right - 70 - xNow, 1);
-		label('what it can see ahead', (xNow + right - 70) / 2, band.need[0] - 34, 0.66, 'center');
-		let dTop = 0;
-		for (let tau = now + M.n - 5; tau <= now + M.n; tau += 0.25) dTop = Math.max(dTop, needSeenFrom(tau, k0));
-		label('expected demand', right - 96 * inset, Yd(dTop) - 12, 0.7, 'right');
-		label('limit', right - 96 * inset, Yx(M.hi) - 9, 0.62, 'right');
-		label('limit', right - 96 * inset, Yx(M.lo) + 20 * k, 0.62, 'right');
-		label('planned path', X(now + 9.5), Yx(cur.path[Math.min(M.n, 10)]) - 14, 0.86, 'center');
-		label('planned moves', right - 96 * inset, band.move[1] + 22 * k, 0.7, 'right');
+		// The two bills as they run: what each way of running the store has spent on energy so far.
+		// A bar grows while that way is buying.
+		const paid = (rule: boolean) => {
+			const p = price(k0 + 0.5);
+			return rule ? cur.rspent + frac * p * ahead.ru : cur.spent + frac * p * uOf(cur.plan[0]);
+		};
+		const spent = paid(false),
+			rspent = paid(true);
+		// The track holds a little more than the rule had spent when the scene opened; whenever the
+		// longer bar fills it, the scale doubles over about a second.
+		const C0 = run[T.start].rspent * 1.3,
+			L = Math.log2((rspent * 1.02) / C0);
+		let C = C0;
+		if (L > 0) {
+			const m = Math.ceil(L),
+				th = (C0 * 2 ** (m - 1)) / 1.02;
+			let h = k0;
+			while (h > T.start && run[h].rspent > th) h--;
+			const tc = h + (th - run[h].rspent) / Math.max(1e-9, run[h + 1].rspent - run[h].rspent);
+			C = C0 * 2 ** (m - 1 + ease(clamp((now - tc) / T.speed / 1.2, 0, 1)));
+		}
+		// Set from the right edge in: the figure, as tall as a bar is thick; the bars; their names.
+		const figure = `600 ${18 * k}px ${FONT}`;
+		ctx.font = figure;
+		const wFig = ctx.measureText('−30%').width;
+		ctx.font = `500 ${13 * k}px ${FONT}`;
+		const wRow = Math.max(ctx.measureText('fixed rule').width, ctx.measureText('planned ahead').width);
+		// On the whole stage it stands by the field's line, bottom right; on a cut of the stage it
+		// runs the width of the cut, in the sky over the tanks.
+		const cut = view.x0 > 0 || view.x1 < W;
+		const tx = cut ? view.x0 + view.margin : right - wFig - 20 - 240 - 24 - wRow,
+			bx = tx + wRow + 24,
+			bw = right - wFig - 20 - bx;
+		const r2 = cut ? 150 : 835,
+			r1 = r2 - 22 * k,
+			thick = 12.5 * k;
+		{
+			label('energy cost so far', tx, r1 - 22 * k, 0.68);
+			label('fixed rule', tx, r1, 0.7);
+			label('planned ahead', tx, r2, 0.9);
+			const bar = (r: number, len: number, body: string, buying: number) => {
+				const top = r - 11 * k;
+				ctx.fillStyle = white(0.1);
+				ctx.fillRect(bx, top, bw, thick);
+				ctx.fillStyle = body;
+				ctx.fillRect(bx, top, len, thick);
+				if (buying > 0.02) {
+					ctx.fillStyle = white(clamp(buying * 1.4, 0, 1));
+					ctx.fillRect(bx + len - 3, top - 2, 3, thick + 4);
+				}
+			};
+			bar(r1, (bw * rspent) / C, white(0.5), ahead.ru / T.umax);
+			bar(r2, (bw * spent) / C, warm(1), uOf(cur.plan[0]) / T.umax);
+			ctx.font = figure;
+			ctx.textAlign = 'right';
+			ctx.textBaseline = 'alphabetic';
+			ctx.fillStyle = warm(1);
+			ctx.fillText(`−${Math.round((1 - spent / rspent) * 100)}%`, right, r2 + 1.5 * k);
+		}
 	}
 
 	/* ---------- Molecular chemistry ---------- */
@@ -1053,7 +1216,7 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 				return G.t >= 0;
 			}
 			if (topic === 'mpc') {
-				const first = Math.floor(M.start) + 1;
+				const first = T.start + 1;
 				while (run.length <= first && performance.now() < until) next();
 				return run.length > first;
 			}

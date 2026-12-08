@@ -24,7 +24,7 @@ export const TALL: Record<Topic, View> = {
 	// One building with a history between two without.
 	ml: { x0: 400, x1: 1120, margin: 40, skip: new Set(['measured']), words: true },
 	// Both tanks, and the hours ahead laid out again across what is left of this width.
-	mpc: { x0: 84, x1: 804, margin: 36, skip: new Set(['what it can see ahead', 'expected demand']), words: true }
+	mpc: { x0: 84, x1: 804, margin: 36, skip: new Set(['what it can see ahead']), words: true }
 };
 
 /**
