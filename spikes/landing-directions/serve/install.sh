@@ -28,7 +28,7 @@ port="${2:-18380}"
 #   (1) this shell is alive, or
 #   (2) a state-changing command it started is still running, even if the shell was killed.
 # Rule for everything below, which makes (2) true and nothing else:
-#   - state-changing commands (launchctl bootout/bootstrap, the plist mv/rm) inherit fd 9;
+#   - state-changing commands (launchctl bootout/bootstrap, the plist write/mv/rm) inherit fd 9;
 #   - every other command runs with fd 9 closed: `cmd … 9>&-`, and every command substitution
 #     starts with `exec 9>&-;`. A sleep or curl that outlives a killed shell holds nothing.
 # Nothing is inferred from the environment or from a parent's command line.
@@ -106,7 +106,9 @@ install)
 	id="$( exec 9>&-; uuidgen | tr 'A-Z' 'a-z' )"
 	mkdir -p "$logdir" "${plist%/*}" 9>&-
 	# Written beside the target and moved into place, so launchd never reads half a file.
-	cat >"$plist.new" 9>&- <<EOF
+	# The write holds the lock too: a writer that outlived a killed install must not change the file
+	# after the next install has checked it.
+	cat >"$plist.new" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

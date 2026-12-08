@@ -17,10 +17,18 @@ import path from 'node:path';
 import { createBoardApi, hasState } from './board-api.mjs';
 
 const args = process.argv.slice(2);
-const opt = (name, dflt) => {
-	const i = args.indexOf(`--${name}`);
-	return i >= 0 ? args[i + 1] : dflt;
-};
+// Options in pairs (--name value), read left to right so that a value is never read as an option
+// (an id "--media" stays an id). The first of a repeated option counts, except --media, which adds.
+const given = new Map();
+/** Other builds to take a missing picture or film from (--media <dir>, in the order given). */
+const mediaRoots = [];
+for (let i = 0; i + 1 < args.length; i++) {
+	if (!args[i].startsWith('--')) continue;
+	if (args[i] === '--media') mediaRoots.push(path.resolve(args[i + 1]));
+	else if (!given.has(args[i])) given.set(args[i], args[i + 1]);
+	i++;
+}
+const opt = (name, dflt) => (given.has(`--${name}`) ? given.get(`--${name}`) : dflt);
 const root = path.resolve(opt('root', 'build'));
 const port = Number(opt('port', '4318'));
 const logFile = opt('log', '');
@@ -29,8 +37,6 @@ const logFile = opt('log', '');
 const instanceId = opt('id', '');
 const stateDir = opt('state', '');
 const boardApi = stateDir ? createBoardApi(stateDir) : null;
-/** Other builds to take a missing picture or film from (--media <dir>, in the order given). */
-const mediaRoots = args.flatMap((a, i) => (a === '--media' && args[i + 1] ? [path.resolve(args[i + 1])] : []));
 /** The file types --media lends: pictures and films only. */
 const MEDIA = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.mp4', '.webm']);
 /**
@@ -82,16 +88,20 @@ const log = (line) => {
 	}
 };
 
+/** Whether a relative path climbs out of where it is relative to (a name that only begins with ".." does not). */
+const climbs = (rel) => rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+
 // Where a path really is once every link in it is followed, and whether that is inside the root
 // (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when it
-// does not exist.
+// does not exist; 'unusable' when it cannot be followed for another reason (a folder on the way
+// that this server may not enter, a loop of links) — not found either, but not missing: a
+// picture the root has behind such a folder is not taken from a --media build instead.
 const locate = (p, base = root) => {
 	try {
 		const real = fs.realpathSync(p);
-		const inside = path.relative(fs.realpathSync(base), real);
-		return inside.startsWith('..') || path.isAbsolute(inside) ? 'outside' : real;
-	} catch {
-		return 'missing';
+		return climbs(path.relative(fs.realpathSync(base), real)) ? 'outside' : real;
+	} catch (e) {
+		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
 	}
 };
 
@@ -184,7 +194,7 @@ const handler = (req, res) => {
 		// Inside the root directory itself, not merely a path that begins with its name
 		// (a sibling "build-old" begins with "build" too).
 		const rel = path.relative(root, file);
-		if (rel.startsWith('..') || path.isAbsolute(rel) || p.includes('\0')) {
+		if (climbs(rel) || p.includes('\0')) {
 			res.writeHead(403).end();
 			return done(403);
 		}
@@ -219,16 +229,17 @@ const handler = (req, res) => {
 		// a build whose file fell through for this request is then looked at last.
 		const own = file;
 		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(own).toLowerCase());
-		const fellThrough = new Set();
+		/** --media builds whose file fell through for this request, the latest last. */
+		const fellThrough = [];
 		const choose = () => {
 			if (!lends || locate(own) !== 'missing') return [root, own];
-			const order = [...mediaRoots.filter((m) => !fellThrough.has(m)), ...mediaRoots.filter((m) => fellThrough.has(m))];
+			const order = [...mediaRoots.filter((m) => !fellThrough.includes(m)), ...fellThrough];
 			for (const other of order) {
 				const there = path.join(other, p);
 				const away = path.relative(other, there);
-				if (away.startsWith('..') || path.isAbsolute(away)) continue;
+				if (climbs(away)) continue;
 				const found = locate(there, other);
-				if (found === 'missing' || found === 'outside') continue;
+				if (found === 'missing' || found === 'outside' || found === 'unusable') continue;
 				if (!MEDIA.has(path.extname(found).toLowerCase())) continue;
 				try {
 					// a file this server can read (one it cannot is passed over for the next build)
@@ -256,7 +267,9 @@ const handler = (req, res) => {
 		// One attempt at sending the file; it starts over (twice at most) when the file changed under it.
 		const send = (attempt) => {
 			if (attempt > 0 && lends) {
-				if (base !== root) fellThrough.add(base);
+				if (base !== root) {
+					fellThrough.splice(0, fellThrough.length, ...fellThrough.filter((m) => m !== base), base);
+				}
 				[base, file] = choose();
 			}
 			const real = locate(file, base);
@@ -267,12 +280,14 @@ const handler = (req, res) => {
 			}
 			// Gone since the choice, or (taken from a --media build) its link now leads out of that build
 			// or to something that is not a picture or film: chosen again, twice at most.
-			if (real === 'missing' || (borrowed && (real === 'outside' || !MEDIA.has(path.extname(real).toLowerCase())))) {
+			if (real === 'missing' || real === 'unusable' || (borrowed && (real === 'outside' || !MEDIA.has(path.extname(real).toLowerCase())))) {
 				if (lends && attempt < 2) return send(attempt + 1);
 				res.writeHead(404, { 'content-type': 'text/plain' }).end('not found\n');
 				return done(404);
 			}
-			fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW, (openErr, fd) => {
+			// O_NONBLOCK: something put in a file's place that is not a file (a FIFO) must not hold the
+			// open; it is turned away by the check that follows (regular files ignore the flag).
+			fs.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK, (openErr, fd) => {
 				if (openErr) {
 					if (gone) return done(499);
 					// gone between the choice and the open (a rebuild): a picture or film is chosen again
