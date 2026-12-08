@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { flushSync, tick, untrack } from 'svelte';
 	import '@fontsource-variable/archivo/wght.css';
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import Header from '#lib/dartwork/solver-v2/Header.svelte';
@@ -354,6 +354,18 @@
 		return held;
 	}
 
+	// Where the keyboard lands when a place is chosen from the menu. The fields are reached through
+	// their row of names; on the pinned screen that row only takes focus once the scroll has
+	// brought the names in, so the scene is read off the scroll here and now, not on the next frame.
+	function landing(id: string) {
+		if (id !== 'fields') return document.getElementById(id);
+		if (live) {
+			track((stacked ??= matchMedia(STACKED)).matches);
+			flushSync();
+		}
+		return indexEl;
+	}
+
 	// A field's name jumps to the middle of its stretch of the scroll.
 	function jump(event: MouseEvent, index: number) {
 		if (!live || !stageEl) return;
@@ -395,7 +407,7 @@
 		</div>
 	{/if}
 
-	<Header landing={(id) => (id === 'fields' ? indexEl : document.getElementById(id))} />
+	<Header {landing} />
 
 	<main>
 		<section class="stage" bind:this={stageEl}>

@@ -1,11 +1,16 @@
 <script lang="ts">
 	// The fixed header. It has no ground of its own: the field keeps clear of it and text that
 	// scrolls up fades before it gets there, so it needs no band or shadow behind it.
+	import { flushSync } from 'svelte';
+	import { pushState } from '$app/navigation';
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import { EMAIL, NAV, CONTACT } from './content.js';
 
 	type Props = {
-		/** Where the keyboard lands after a menu link is chosen: by default the place the link names. */
+		/**
+		 * Where the keyboard lands after a menu link is chosen: by default the place the link names.
+		 * It is asked once the page is already at that place, and what it gives must take focus now.
+		 */
 		landing?: (id: string) => HTMLElement | null | undefined;
 	};
 	let { landing = (id: string) => document.getElementById(id) }: Props = $props();
@@ -43,40 +48,35 @@
 	});
 
 	// A link chosen in the menu by keyboard: the menu shuts and the page goes there. The link that
-	// had the focus is gone with the menu, so once the page has stopped moving the focus is put on
-	// the place it went to, and the next Tab finds the links there instead of starting from the top.
+	// had the focus is gone with the menu, so the focus is put on the place the page went to, and
+	// the next Tab finds the links there instead of starting from the top. All of it happens in the
+	// one keystroke (the page jumps rather than glides), so a Tab pressed straight after cannot
+	// arrive before the focus does. A pointer leaves the link to the browser.
 	const choose = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
 		const id = event.currentTarget.getAttribute('href')?.slice(1);
-		const keyboard = event.detail === 0;
-		close(false);
-		if (!id || !keyboard) return;
-		let last = -1;
-		let still = 0;
-		let frames = 0;
-		const step = () => {
-			if (open) return;
-			still = scrollY === last ? still + 1 : 0;
-			last = scrollY;
-			if (still < 8 && ++frames < 150) {
-				requestAnimationFrame(step);
-				return;
-			}
-			const at = document.activeElement;
-			if (at && at !== document.body && !sheet?.contains(at)) return;
-			const to = landing(id);
-			if (!to) return;
-			if (to.tabIndex < 0 && !to.hasAttribute('tabindex')) {
-				to.setAttribute('tabindex', '-1');
-				to.style.outline = 'none';
-				const tidy = () => {
-					to.removeAttribute('tabindex');
-					to.style.outline = '';
-				};
-				to.addEventListener('blur', tidy, { once: true });
-			}
-			to.focus({ preventScroll: true });
-		};
-		requestAnimationFrame(step);
+		const target = id ? document.getElementById(id) : null;
+		const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+		if (!id || !target || !plain || event.detail !== 0) {
+			close(false);
+			return;
+		}
+		event.preventDefault();
+		open = false;
+		// The page takes focus again and the scroll is free before anything is asked of them.
+		flushSync();
+		target.scrollIntoView({ behavior: 'instant', block: 'start' });
+		pushState(`#${id}`, {});
+		const to = landing(id) ?? target;
+		if (to.tabIndex < 0 && !to.hasAttribute('tabindex')) {
+			to.setAttribute('tabindex', '-1');
+			to.style.outline = 'none';
+			const tidy = () => {
+				to.removeAttribute('tabindex');
+				to.style.outline = '';
+			};
+			to.addEventListener('blur', tidy, { once: true });
+		}
+		to.focus({ preventScroll: true });
 	};
 
 	// The row of links folds into the menu button on a narrow screen and unfolds on a wide one.
