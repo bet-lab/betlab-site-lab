@@ -32,6 +32,12 @@ for (let i = 0; i < args.length; i++) {
 	else if (!given.has(args[i])) given.set(args[i], args[i + 1]);
 	i++;
 }
+/** At most this many --media builds: each one adds a try when sending starts over. */
+const MEDIA_MAX = 8;
+if (mediaRoots.length > MEDIA_MAX) {
+	console.error(`at most ${MEDIA_MAX} --media builds (${mediaRoots.length} given)`);
+	process.exit(2);
+}
 const opt = (name, dflt) => (given.has(`--${name}`) ? given.get(`--${name}`) : dflt);
 const root = path.resolve(opt('root', 'build'));
 const port = Number(opt('port', '4318'));
@@ -100,10 +106,12 @@ const climbs = (rel) => rel === '..' || rel.startsWith(`..${path.sep}`) || path.
 // does not exist; 'unusable' when it cannot be followed for another reason (a folder on the way
 // that this server may not enter, a loop of links) — not found either, but not missing: a
 // picture the root has behind such a folder is not taken from a --media build instead.
+// The system's own resolution (`.native`) spells every name as the volume stores it, so on a volume
+// that does not tell case apart, a link spelled "media/…" into a build given as "Media" is inside.
 const locate = (p, base = root) => {
 	try {
-		const real = fs.realpathSync(p);
-		return climbs(path.relative(fs.realpathSync(base), real)) ? 'outside' : real;
+		const real = fs.realpathSync.native(p);
+		return climbs(path.relative(fs.realpathSync.native(base), real)) ? 'outside' : real;
 	} catch (e) {
 		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
 	}
@@ -232,7 +240,9 @@ const handler = (req, res) => {
 		// sending below starts over, so a file that leaves one build during a rebuild is looked for anew;
 		// a build whose file fell through for this request is then looked at last.
 		const own = file;
-		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(own).toLowerCase());
+		// by the asked-for name: a picture the root answers with "<name>.html" may still be borrowed
+		// once that page is gone (a rebuild)
+		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(p).toLowerCase());
 		/** The last attempt at sending: two more for the root, and one more for each --media build. */
 		const last = lends ? 2 + mediaRoots.length : 2;
 		/** --media builds whose file fell through for this request, the latest last. */
@@ -303,7 +313,12 @@ const handler = (req, res) => {
 					res.end('not found\n');
 					return done(404);
 				}
-				const close = () => fs.close(fd, () => {});
+				let closed = false;
+				const close = () => {
+					if (closed) return;
+					closed = true;
+					fs.close(fd, () => {});
+				};
 				if (gone) {
 					close();
 					return done(499);

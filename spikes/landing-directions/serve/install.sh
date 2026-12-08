@@ -83,6 +83,7 @@ install)
 	# before anything changes (and the whole plist is checked below before it replaces the old one);
 	# a folder that is not there yet is allowed (the server skips it).
 	media_args=""
+	media_count=0
 	rest="${SPIKE_MEDIA:-}"
 	nl='
 '
@@ -97,6 +98,9 @@ install)
 		case "$dir" in
 		*'&'* | *'<'* | *'>'* | *"$nl"* | *[[:cntrl:]]*) echo "SPIKE_MEDIA: $dir has a character the plist cannot hold as is — nothing changed" >&2; exit 1 ;;
 		esac
+		media_count=$((media_count + 1))
+		# the server takes at most eight (serve.mjs MEDIA_MAX) and would not start with more
+		if [ "$media_count" -gt 8 ]; then echo "SPIKE_MEDIA: more than 8 folders — nothing changed" >&2; exit 1; fi
 		[ -d "$dir" ] || echo "SPIKE_MEDIA: $dir is not a folder yet; the server skips it until it is" >&2
 		media_args="$media_args
     <string>--media</string><string>$dir</string>"
