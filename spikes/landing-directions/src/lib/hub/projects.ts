@@ -58,7 +58,7 @@ const allKinds: HubKind[] = [
 					{ slug: 'board', label: '보드 열기', about: '시안·요소를 고르고 요청한다' },
 					{ slug: 'brand', label: '브랜드', about: '워드마크 표준 크기' },
 					{ slug: 'refs', label: '효과 참고', about: '참고한 사이트의 효과' },
-					{ slug: 'refs-audience', label: '독자별 참고', about: '독자 셋으로 모은 참고 사이트를 보고 고른다' }
+					{ slug: 'refs-audience', label: '참고 사이트', about: '독자 셋과 연구소 구성으로 모은 참고 사이트를 보고 고른다' }
 				],
 				studies: studiesOf(betlab),
 				still: (slug) => `k/media/${slug}.jpg`

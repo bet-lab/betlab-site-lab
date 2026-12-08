@@ -1,22 +1,22 @@
-// Reference sites for the next landing studies, gathered by the reader the page would speak to.
-// Each entry says what the site feels like, the one moment that makes it, and what a study could
-// take from it or should leave behind. The page (AudienceRefs.svelte) shows a scroll recording and
-// stills of each and saves the owner's like or dislike on the project's board state under `id`.
+// Reference sites for the next landing studies. Three groups are gathered by the reader the page
+// would speak to; the fourth gathers research-lab sites for how they lay out a whole site (a menu of
+// big topics, topic cards, a page per topic). Each entry says what the site is like, the detail that
+// makes it, and what a study could take from it or should leave behind. The page
+// (AudienceRefs.svelte) shows a scroll recording and stills of each and saves the owner's like or
+// dislike on the project's board state under `id`.
 //
 // Recordings and stills are media (static/sites/betlab/refs-audience/media/, not in git): the page
 // links them only in the browser, and scripts/media-manifest.mjs leaves the folder off its list.
 
-export type Lens = 'public' | 'industry' | 'research';
+export type Lens = 'public' | 'industry' | 'research' | 'lab';
 
 export type LensInfo = {
 	id: Lens;
 	name: string;
-	/** Who the page would speak to. */
-	reader: string;
-	/** What the first five seconds should leave. */
-	first: string;
-	/** The kind of moment the sites of this group are built around. */
-	wow: string;
+	/** What to look for in this group: a short label and a line each. */
+	about: [string, string][];
+	/** How the first two lines of an entry are named in this group. */
+	labels: { feel: string; wow: string };
 };
 
 export type Ref = {
@@ -32,31 +32,54 @@ export type Ref = {
 	leave: string;
 	/** Stills kept beside the recording: <slug>-0.webp … <slug>-<stills-1>.webp. */
 	stills: number;
+	/** What each still shows, in order (the stills of a site's structure need saying). */
+	shots?: string[];
 	/** A study already built on a device of the same family. */
 	alreadyIn?: string;
 };
+
+const byReader = { feel: '느낌', wow: '와우 순간' };
 
 export const lenses: LensInfo[] = [
 	{
 		id: 'public',
 		name: '일반인',
-		reader: '연구를 처음 듣는 사람',
-		first: '생활 장면이 먼저 오고, 기술은 그 위에 얇게 얹힌다',
-		wow: '사진·영상이 화면을 여는 순간'
+		about: [
+			['독자', '연구를 처음 듣는 사람'],
+			['첫 5초', '생활 장면이 먼저 오고, 기술은 그 위에 얇게 얹힌다'],
+			['와우', '사진·영상이 화면을 여는 순간']
+		],
+		labels: byReader
 	},
 	{
 		id: 'industry',
 		name: '인더스트리',
-		reader: '함께 일할 회사·기관',
-		first: '물체 하나가 무대에 서고, 실제로 돌아가는 것이 보인다',
-		wow: '실물이 도면·계측 화면으로 바뀌는 순간'
+		about: [
+			['독자', '함께 일할 회사·기관'],
+			['첫 5초', '물체 하나가 무대에 서고, 실제로 돌아가는 것이 보인다'],
+			['와우', '실물이 도면·계측 화면으로 바뀌는 순간']
+		],
+		labels: byReader
 	},
 	{
 		id: 'research',
 		name: '연구자',
-		reader: '같은 분야의 연구자·학생',
-		first: '데이터가 그림이 된다 — 선, 면, 지형',
-		wow: '한 무대에서 단계마다 한 가지씩 달라지는 순간'
+		about: [
+			['독자', '같은 분야의 연구자·학생'],
+			['첫 5초', '데이터가 그림이 된다 — 선, 면, 지형'],
+			['와우', '한 무대에서 단계마다 한 가지씩 달라지는 순간']
+		],
+		labels: byReader
+	},
+	{
+		id: 'lab',
+		name: '연구소 구성',
+		about: [
+			['볼 것', '큰 주제를 어떻게 늘어놓고, 주제 페이지로 어떻게 넘기는가'],
+			['기준', 'Google DeepMind의 메뉴와 페이지 구성'],
+			['디테일', '주제마다 그려 넣은 아이콘과 카드']
+		],
+		labels: { feel: '구성', wow: '디테일' }
 	}
 ];
 
@@ -308,6 +331,133 @@ const entries: Record<Lens, Entry[]> = {
 			take: '사진과 선 그림의 교대.',
 			leave: '기능 카드 격자.',
 			stills: 6
+		}
+	],
+	lab: [
+		{
+			slug: 'deepmind',
+			name: 'Google DeepMind',
+			url: 'https://deepmind.google',
+			feel: '메뉴 넷(Models · Research · Science · About)이 곧 사이트의 지도다. 메뉴를 열면 그 갈래의 주제가 아이콘 타일로 늘어서고, 랜딩은 같은 주제를 영상 카드로 다시 보여 준 뒤 주제 페이지로 넘긴다.',
+			wow: '주제마다 한 색의 선 아이콘이 둥근 타일에 들어 있고, 이름 아래 설명이 꼭 한 줄이다. 열린 메뉴도 하늘빛 바탕 위의 반투명 판이라 랜딩과 한 장면으로 읽힌다.',
+			take: '메뉴 = 주제 목록(아이콘 · 이름 · 한 줄), 랜딩의 주제 카드, 주제마다 같은 틀의 페이지.',
+			leave: '제품 체험 버튼(Try)과 모델 이름 중심의 분류.',
+			stills: 6,
+			shots: [
+				'Science 메뉴 — 머리글 한 줄, 아이콘 타일과 한 줄 설명, 옆에 묶음 링크',
+				'Models 메뉴 — 같은 틀에 두 묶음',
+				'랜딩의 주제 카드 — 영상이 든 세로 카드에 이름 · 한 줄 · 버튼',
+				'Science 페이지 — 머리글 아래 사례 카드 줄',
+				'주제 페이지(AlphaFold) — 큰 그림 하나와 이름',
+				'Models 페이지 — 아이콘과 한 줄로 늘어놓은 목록'
+			]
+		},
+		{
+			slug: 'google-research',
+			name: 'Google Research',
+			url: 'https://research.google',
+			feel: '연구 분야 열여섯을 세 묶음으로 나눠 메뉴에 펼친다. 분야 페이지는 모두 같은 틀이다.',
+			wow: '랜딩의 큰 글 사이로 작은 그림(나비, 위성)이 떠다니고, 메뉴의 분야마다 작은 아이콘이 붙는다.',
+			take: '주제가 많을 때 묶음 제목으로 먼저 나누기. 분야 페이지의 같은 틀.',
+			leave: '블로그 · 행사 · 채용이 섞인 긴 랜딩.',
+			stills: 5,
+			shots: [
+				'랜딩 — 큰 글 사이에 작은 그림이 떠다님',
+				'Research 메뉴 — 세 묶음으로 나눈 연구 분야, 분야마다 작은 아이콘',
+				'연구 분야 페이지의 머리',
+				'묶음마다 분야 카드',
+				'분야 페이지 — 큰 제목과 사진 띠'
+			]
+		},
+		{
+			slug: 'anthropic',
+			name: 'Anthropic',
+			url: 'https://www.anthropic.com/research',
+			feel: '연구 페이지 맨 위에 문장 하나, 그 아래 팀이 한 줄로 선다. 팀을 누르면 팀 페이지로 간다.',
+			wow: '팀마다 손으로 그린 듯한 검은 픽토그램 하나와 설명 두세 줄. 사진 없이 아이콘과 글만으로 구분된다.',
+			take: '주제 줄: 픽토그램 + 이름 + 글 수 + 두세 줄. 팀 페이지의 큰 문장과 두 단 설명.',
+			leave: '글 목록이 대부분인 아래쪽.',
+			stills: 4,
+			shots: [
+				'Research 페이지 — 팀마다 픽토그램과 설명',
+				'Research 메뉴 — 팀 이름 목록',
+				'팀 페이지 — 큰 문장과 두 단 설명',
+				'팀 페이지 아래 — 대표 글과 글 목록'
+			]
+		},
+		{
+			slug: 'allenai',
+			name: 'Ai2',
+			url: 'https://allenai.org',
+			feel: '첫 화면은 흐르는 천 같은 그림 하나. 내려가면 응용 분야가 한 화면씩 차지하고, 메뉴는 분야를 세 묶음으로 보여 준다.',
+			wow: '분야 구역마다 실제 자료 화면(위성 지도, 현미경 사진)이 크게 깔리고 글은 짙은 상자 하나에 담긴다.',
+			take: '임팩트 있는 첫 화면 뒤에 분야마다 한 화면. 그림 한 장과 묶음 목록으로 된 메뉴.',
+			leave: '분홍 버튼과 긴 소식 구역.',
+			stills: 6,
+			shots: [
+				'랜딩 첫 화면',
+				'Applications 메뉴 — 그림 한 장과 세 묶음',
+				'응용 분야 구역 — 자료 화면 위에 글 상자',
+				'다음 응용 분야 구역',
+				'주제 페이지(Climate)',
+				'주제 페이지(AI for science)'
+			]
+		},
+		{
+			slug: 'schmidt-sciences',
+			name: 'Schmidt Sciences',
+			url: 'https://www.schmidtsciences.org',
+			feel: '첫 화면의 원 하나가 다섯 분야를 차례로 보여 준다. 메뉴를 열면 다섯 분야가 사진 카드로 늘어서고, 분야마다 같은 틀의 페이지가 있다.',
+			wow: '원 안의 사진과 이름이 바뀌며 분야가 넘어간다 — 랜딩 한 장면이 전체를 포괄한다.',
+			take: '한 장치로 분야 여럿을 돌려 보이기. 분야 페이지의 목표 넷(아이콘 + 한 단락).',
+			leave: '보라색 그라데이션과 행성 같은 장식.',
+			stills: 5,
+			shots: [
+				'랜딩 — 원 하나에 분야 이름, 돌아가며 다섯 분야',
+				'Centers 메뉴 — 다섯 분야가 사진 카드로',
+				'랜딩 아래 — 분야 탭',
+				'분야 페이지(Climate) — 원 사진과 옆 메뉴',
+				'분야 페이지 아래 — 목표 넷에 아이콘'
+			]
+		},
+		{
+			slug: 'autodesk-research',
+			name: 'Autodesk Research',
+			url: 'https://www.research.autodesk.com',
+			feel: '첫 화면 바로 아래 연구 초점 넷이 한 줄로 서고, 초점마다 세부 분야 목록이 달린다. 건축 · 건설 분야가 그 안에 있다.',
+			wow: '초점마다 가는 선 아이콘 하나. 큰 주제 → 세부 분야 → 분야 페이지의 세 층이 한 화면에서 읽힌다.',
+			take: '큰 주제 아래 세부 분야 목록을 바로 보여 주는 표 같은 구성.',
+			leave: '검은 바탕의 기업 틀과 로봇 얼굴 영상.',
+			stills: 5,
+			shots: [
+				'랜딩 — 영상 위 머리글, 아래 연구 초점 넷',
+				'연구 초점 넷 — 선 아이콘과 세부 분야 목록',
+				'Research Areas 페이지',
+				'분야 페이지(Industry Futures)',
+				'분야 페이지 아래 — 개요와 세부 분야'
+			]
+		},
+		{
+			slug: 'disney-research',
+			name: 'Disney Research Studios',
+			url: 'https://studios.disneyresearch.com',
+			feel: '연구 분야가 둘뿐이라 카드 두 장으로 끝난다. 구성은 단순하다.',
+			wow: '분야 카드마다 보라색 입체 아이콘(그물, 얼굴)이 하나씩 — 추상 아이콘 하나가 분야를 대표한다.',
+			take: '분야마다 입체 아이콘 하나를 정해 카드 · 메뉴 · 분야 페이지에 되풀이하기.',
+			leave: '사례 슬라이드와 평범한 흰 틀.',
+			stills: 4,
+			shots: ['랜딩 — 사례 슬라이드', '연구 분야 카드 — 분야마다 입체 아이콘', 'Research 메뉴 — 분야 목록', 'Research 페이지']
+		},
+		{
+			slug: 'isomorphic',
+			name: 'Isomorphic Labs',
+			url: 'https://www.isomorphiclabs.com',
+			feel: '연구소인데 랜딩은 한 장면처럼 흐른다. 메뉴는 작은 상자 다섯.',
+			wow: '구름 같은 입체 덩어리와 분자가 첫 화면을 채우고, 내려가도 같은 재질과 점 무늬가 이어진다.',
+			take: '첫 화면의 재질을 아래 구역과 하위 페이지까지 끌고 가는 일관성.',
+			leave: '주제 구조가 얕다 — 주제 페이지가 하나뿐.',
+			stills: 5,
+			shots: ['랜딩 첫 화면', '랜딩 — 점으로 된 구와 글', '랜딩 — 같은 재질 위의 글 상자', '기술 페이지의 머리', '기술 페이지 아래']
 		}
 	]
 };

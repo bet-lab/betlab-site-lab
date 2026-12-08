@@ -1,7 +1,9 @@
 <script lang="ts">
-	// Reference sites by reader (see refs.ts): pick a group, watch a site's scroll recording, press
-	// like or dislike. One site at a time, large, with the list of its group beside it, so the eight
-	// of a group fit one screen and nothing needs a long scroll.
+	// Reference sites in groups (see refs.ts: three by reader, one of research-lab sites for their
+	// structure): pick a group, watch a site's scroll recording, press like or dislike. One site at a
+	// time, large, with the list of its group beside it, so the eight of a group fit one screen and
+	// nothing needs a long scroll. Where the stills are described, a line under the stage says what
+	// is on it.
 	// The marks are saved on the project's board state (its API, one route up) under `ref-<slug>`
 	// ids, which the board's own views never list; without the preview server they stay in this
 	// browser, as on the board.
@@ -35,7 +37,8 @@
 	let open = $state<Record<Lens, string>>({
 		public: refsOf('public')[0].slug,
 		industry: refsOf('industry')[0].slug,
-		research: refsOf('research')[0].slug
+		research: refsOf('research')[0].slug,
+		lab: refsOf('lab')[0].slug
 	});
 	/** What the stage shows: the recording, or one of the stills. */
 	let view = $state<'clip' | number>('clip');
@@ -55,12 +58,19 @@
 	const isFirst = $derived(lens === lenses[0].id && at === 0);
 	const isLast = $derived(lens === lenses[lenses.length - 1].id && at === list.length - 1);
 
-	const fields = [
-		['느낌', 'feel'],
-		['와우 순간', 'wow'],
-		['가져올 것', 'take'],
-		['두고 올 것', 'leave']
-	] as const;
+	/** The four lines of an entry; the first two are named by the group. */
+	const fields = $derived(
+		[
+			[info.labels.feel, 'feel'],
+			[info.labels.wow, 'wow'],
+			['가져올 것', 'take'],
+			['두고 올 것', 'leave']
+		] as const
+	);
+	/** What the stage is showing, said in a line — for the sites whose stills are described. */
+	const caption = $derived(
+		current.shots ? (view === 'clip' ? '랜딩의 스크롤 녹화' : (current.shots[view] ?? '')) : undefined
+	);
 
 	const host = (url: string) => new URL(url).host.replace(/^www\./, '');
 	const likes = (l: Lens, v: 1 | -1) => refsOf(l).filter((r) => store.item(r.id).like === v).length;
@@ -181,7 +191,7 @@
 
 <HubFrame
 	base="../../../"
-	title="betlab · 독자별 참고"
+	title="betlab · 참고 사이트"
 	trail={[
 		['제작 허브', '../../../'],
 		['웹 페이지', '../../']
@@ -189,7 +199,7 @@
 >
 	<Tabs.Root value={lens} onValueChange={pickLens} class="grid gap-3">
 		<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-			<Tabs.List aria-label="독자">
+			<Tabs.List aria-label="참고 묶음">
 				{#each lenses as l (l.id)}
 					<Tabs.Trigger value={l.id} class="gap-1.5 px-2.5">
 						{l.name}
@@ -216,9 +226,9 @@
 						<!-- The group and its sites -->
 						<div class="grid content-start gap-3">
 							<dl class="grid gap-1 text-xs leading-snug text-muted-foreground">
-								<div><dt class="inline font-medium text-foreground">독자</dt> <dd class="inline">{info.reader}</dd></div>
-								<div><dt class="inline font-medium text-foreground">첫 5초</dt> <dd class="inline">{info.first}</dd></div>
-								<div><dt class="inline font-medium text-foreground">와우</dt> <dd class="inline">{info.wow}</dd></div>
+								{#each info.about as [label, text] (label)}
+									<div><dt class="inline font-medium text-foreground">{label}</dt> <dd class="inline">{text}</dd></div>
+								{/each}
 							</dl>
 							<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 							<nav
@@ -256,7 +266,12 @@
 
 						<!-- The stage: the recording, or a still -->
 						<div class="grid min-w-0 content-start gap-2">
-							<div class="relative aspect-video max-h-[calc(100dvh-11.5rem)] w-full overflow-hidden rounded-lg border bg-muted max-lg:max-h-none">
+							<div
+								class={cn(
+									'relative aspect-video w-full overflow-hidden rounded-lg border bg-muted max-lg:max-h-none',
+									caption === undefined ? 'max-h-[calc(100dvh-11.5rem)]' : 'max-h-[calc(100dvh-13.25rem)]'
+								)}
+							>
 								{#if mounted}
 									{#if view !== 'clip'}
 										{@const shown = view}
@@ -267,7 +282,7 @@
 										{:else}
 											<img
 												src={stillOf(current, shown)}
-												alt="{current.name} 화면 {shown + 1}"
+												alt={current.shots?.[shown] ?? `${current.name} 화면 ${shown + 1}`}
 												class="size-full object-contain"
 												onerror={() => (missing[`${current.slug}:${shown}`] = true)}
 											/>
@@ -295,6 +310,9 @@
 									{/if}
 								{/if}
 							</div>
+							{#if caption !== undefined}
+								<p class="truncate text-xs leading-5 text-muted-foreground" aria-live="polite">{caption}</p>
+							{/if}
 							<div class="grid grid-cols-7 gap-1.5" role="group" aria-label="{current.name} 녹화와 화면">
 								<button type="button" class={thumb(view === 'clip')} aria-pressed={view === 'clip'} onclick={() => (view = 'clip')}>
 									{#if mounted && !missing[`poster:${current.slug}`]}
@@ -309,7 +327,8 @@
 										type="button"
 										class={thumb(view === i)}
 										aria-pressed={view === i}
-										aria-label="{current.name} 화면 {i + 1}"
+										aria-label={current.shots?.[i] ?? `${current.name} 화면 ${i + 1}`}
+										title={current.shots?.[i]}
 										onclick={() => (view = i)}
 									>
 										{#if mounted && !missing[`${current.slug}:${i}`]}
