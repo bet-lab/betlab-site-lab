@@ -7,6 +7,14 @@
 // A revision never replaces the study it revises: it gets its own `<slug>-v2` route and lib folder
 // and is listed right after the original, so both stay comparable.
 export const directions = [
+	// Round 10 (2026-12-09): landings for the lab site itself. All five carry the same header, the
+	// five research topics and a way into each topic page; each is built in a different language so
+	// the direction can be chosen before any detail.
+	{ slug: 'r1-films', round: 10, label: 'R1', name: 'Five films', nameKo: '다섯 편의 필름 — 한 편의 영상이 세로 띠 다섯으로 갈라지고, 같은 다섯 영상이 목록과 문으로 자리를 옮긴다', primary: 'Lightship' },
+	{ slug: 'r2-fields', round: 10, label: 'R2', name: 'Fields on the photograph', nameKo: '사진 위의 물리량 — 선 하나가 사진을 지나가며 사물에 그 양을 칠한다', primary: 'Scale AI' },
+	{ slug: 'r3-ensemble', round: 10, label: 'R3', name: 'A bundle of possible futures', nameKo: '가능한 미래의 다발 — 선 다발 하나가 주제마다 꼴을 바꾸며 페이지 끝까지 이어진다', primary: 'Topology' },
+	{ slug: 'r4-twin', round: 10, label: 'R4', name: 'The plant and its model', nameKo: '실물과 모델 — 스캔선이 설비 사진을 선 도면으로 바꾸고 그 위에 운영 화면이 맞물린다', primary: 'Etched' },
+	{ slug: 'r5-emblems', round: 10, label: 'R5', name: 'One emblem, five forms', nameKo: '주제의 조형 — 밝은 바탕의 조형 하나가 주제마다 형태를 바꾼다', primary: 'Google DeepMind' },
 	// Round 9 (2026-12-07): a study from outside the earlier families. It was first built as the
 	// landing of another site and brought here with the lab's words, header and ending.
 	{ slug: 'k7-miniature', round: 9, label: 'K7', name: 'One model, lit where the camera looks', nameKo: '불이 켜지는 단면 모형 — 땅속까지 자른 긴 모형 위를 카메라가 옮겨 가고, 닿은 데까지 불이 들어온다', primary: 'Congrue' },

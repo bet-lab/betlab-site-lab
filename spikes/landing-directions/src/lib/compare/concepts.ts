@@ -8,7 +8,7 @@ import { isBuilt } from '../board/data.js';
 export type Concept = {
 	id: string;
 	slug: string;
-	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 	status: string;
 	folded?: boolean;
 	title: string;
@@ -22,6 +22,51 @@ const { studies } = betlab.data;
 const built = { has: (slug: string) => isBuilt('sites', 'betlab', slug) };
 
 const all: Concept[] = [
+	{
+		id: 'R1',
+		slug: 'r1-films',
+		round: 10,
+		status: '10차 — 생성 영상 여섯 편',
+		title: '다섯 편의 필름',
+		story: '화면을 채운 한 편의 영상이 세로 띠 다섯으로 갈라지고, 같은 다섯 영상이 목록과 문으로 자리를 옮긴다.',
+		flow: ['화면을 채운 한 편', '다섯 띠로 잘려 걷힘', '주제 하나씩 넓어지는 띠', '목록의 줄로 내려앉음', '다시 선 문 다섯']
+	},
+	{
+		id: 'R2',
+		slug: 'r2-fields',
+		round: 10,
+		status: '10차 — 생성 사진과 그 위에 칠한 물리량',
+		title: '사진 위의 물리량',
+		story: '어두운 실사 사진 위를 선 하나가 지나가며 창 · 탱크 · 김 · 지붕 · 실내 공기에 그 양을 칠한다.',
+		flow: ['창을 읽다 서는 선', '탱크에 차는 열', '김에 남는 붉은색', '햇빛이 닿은 면', '유리를 타고 내려오는 찬 공기', '한 번 읽히는 문 다섯']
+	},
+	{
+		id: 'R3',
+		slug: 'r3-ensemble',
+		round: 10,
+		status: '10차 — 코드로 그린 선 다발',
+		title: '가능한 미래의 다발',
+		story: '가는 가닥 수백 올의 다발 하나가 주제마다 꼴을 바꾸며 목록의 가로줄과 문, 푸터까지 이어진다.',
+		flow: ['다섯 색의 타래', '수백 갈래와 남는 한 갈래', '띠 안으로 들어오는 궤적', '굴뚝을 타고 오르는 김', '해의 길과 땅속 고리', '지붕을 넘는 바람', '다섯 갈래의 문']
+	},
+	{
+		id: 'R4',
+		slug: 'r4-twin',
+		round: 10,
+		status: '10차 — 생성 사진과 거기에 맞춘 선 도면',
+		title: '실물과 모델',
+		story: '스캔선이 설비 사진을 같은 자리의 선 도면으로 바꾸고, 도면 위에 예보 · 운전 계획 · 축열이 맞물린다.',
+		flow: ['사진 반 · 선 반의 설비', '전체를 건너는 스캔선', '설비에 맞물리는 운영 화면', '주제마다 실물이 모델로', '사진으로 돌아오는 문 다섯']
+	},
+	{
+		id: 'R5',
+		slug: 'r5-emblems',
+		round: 10,
+		status: '10차 — 생성 조형과 형태가 바뀌는 영상',
+		title: '주제의 조형',
+		story: '밝은 바탕의 조형 하나가 같은 자리에서 주제마다 형태를 바꾸고, 다섯 조형이 한 줄의 문이 된다.',
+		flow: ['밝은 바탕의 조형 하나', '주제마다 바뀌는 형태', '한 줄로 서는 다섯', '읽는 구간', '조형이 붙은 주제 목록']
+	},
 	{
 		id: 'K7',
 		slug: 'k7-miniature',
@@ -391,6 +436,7 @@ const boardOrder = new Map(studies.map((s, i) => [s.slug, i]));
 const rank = (slug: string) => boardOrder.get(slug) ?? studies.length;
 export const concepts = all.filter((c) => built.has(c.slug)).sort((a, b) => rank(a.slug) - rank(b.slug));
 export const groups = [
+	{ title: '10차 — 연구소 사이트의 랜딩, 다섯 가지 언어', items: concepts.filter((c) => c.round === 10) },
 	{ title: '9차 — 불이 켜지는 단면 모형', items: concepts.filter((c) => c.round === 9) },
 	{ title: '8차 — 앞선 계열을 생성 이미지·영상으로 다시 짓기', items: concepts.filter((c) => c.round === 8) },
 	{ title: '7차 — 그림이 주가 되는 새 컨셉', items: concepts.filter((c) => c.round === 7) },

@@ -15,7 +15,12 @@ export type StyleId =
 	| 'flow-lines'
 	| 'lens'
 	| 'dot-data'
-	| 'miniature';
+	| 'miniature'
+	| 'film-strips'
+	| 'field-front'
+	| 'strands'
+	| 'twin'
+	| 'emblems';
 
 export type StyleFamily = {
 	id: StyleId;
@@ -29,6 +34,37 @@ export type StyleFamily = {
 
 /** In browsing order: the families the owner kept as landing candidates first. */
 export const styleFamilies: StyleFamily[] = [
+	// Round 10 (verdict pending): five landings for the lab site, one language each.
+	{
+		id: 'film-strips',
+		title: '다섯 편의 필름',
+		what: '전면 영상이 세로 띠 다섯으로 갈라지고, 같은 영상들이 흰 종이 위에서 자리를 옮긴다.',
+		cover: 'r1-films:3'
+	},
+	{
+		id: 'field-front',
+		title: '사진 위의 물리량',
+		what: '어두운 실사 사진 위를 선 하나가 지나가며 사물에 열 · 빛 · 공기의 양을 칠한다.',
+		cover: 'r2-fields:5'
+	},
+	{
+		id: 'strands',
+		title: '선 다발',
+		what: '밝은 종이 위 가는 가닥 수백 올이 한 다발로 남아 주제마다 다른 꼴을 이룬다.',
+		cover: 'r3-ensemble:2'
+	},
+	{
+		id: 'twin',
+		title: '실물과 선 도면',
+		what: '설비 사진과 같은 자리에 맞춘 선 도면이 스캔선 하나로 갈리고, 도면 위에 운영 화면이 맞물린다.',
+		cover: 'r4-twin:1'
+	},
+	{
+		id: 'emblems',
+		title: '주제의 조형',
+		what: '밝은 바탕의 조형 하나가 주제마다 형태를 바꾸고, 같은 조형이 문과 목록에 다시 쓰인다.',
+		cover: 'r5-emblems:3'
+	},
 	// Round 7 (verdict pending): generated images and video, or stock under a coded treatment.
 	{
 		id: 'one-form',
@@ -111,6 +147,11 @@ export const styleFamilies: StyleFamily[] = [
 ];
 
 export const studyStyle: Record<string, StyleId> = {
+	'r1-films': 'film-strips',
+	'r2-fields': 'field-front',
+	'r3-ensemble': 'strands',
+	'r4-twin': 'twin',
+	'r5-emblems': 'emblems',
 	'b4-footage': 'footage',
 	'k6-model': 'miniature',
 	'k7-miniature': 'miniature',
