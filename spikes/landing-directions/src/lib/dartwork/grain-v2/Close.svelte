@@ -265,7 +265,9 @@
 			const under = el.querySelector<HTMLCanvasElement>('canvas.under');
 			// A strip shows the stage at about half size: its canvases need no more than it shows. A
 			// band shows it smaller still, too small for the words in the picture: they are left out.
-			const runner = new Runner(FIELDS[k].id, { film, video: filmEls[k] ?? null, draw, under }, bands ? QUIET : WHOLE, held !== null, false, 0.75);
+			// A band shows a part of the stage: what its edge would cut through is left out of the drawing.
+			const port = bands ? el.querySelector<HTMLElement>('.view') : null;
+			const runner = new Runner(FIELDS[k].id, { film, video: filmEls[k] ?? null, draw, under, port }, bands ? QUIET : WHOLE, held !== null, false, 0.75);
 			// Each drawing is met well under way, at the moment it stands at where nothing moves.
 			runner.clock = held ?? STILL;
 			// A band's name is set over the lower left of its picture.

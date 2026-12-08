@@ -54,7 +54,16 @@ export type Engine = {
 	 * what the picture has under them steps back by as much. Seen from the next frame.
 	 */
 	hush(amount: number): void;
+	/**
+	 * The stretch of the stage that is on show, where a box shows less of it than the canvases hold
+	 * (a band on the last screen): what the picture has as whole pieces is left out where the edge
+	 * of that stretch would cut through one. Seen from the next frame.
+	 */
+	within(box: Box | null): void;
 };
+
+/** A stretch of the stage. */
+export type Box = { x0: number; y0: number; x1: number; y1: number };
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -273,6 +282,7 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 	const span = view.x1 - view.x0;
 	let k = 1;
 	let hushed = 0;
+	let shown: Box | null = null;
 	const inset = view.margin / 100;
 	let ratio = 1;
 	// Stage coordinates, with the left edge of the view at the left edge of the canvas.
@@ -1098,8 +1108,21 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 			ctx.stroke();
 		};
 
+		// A place's chart, its stem and its mark are one piece: where the edge of what is on show
+		// would cut through it, it is left out, and so is what is carried from it.
+		const cut = (b: Building) => {
+			if (!shown) return false;
+			const x0 = b.x - N.w / 2 - 8,
+				x1 = b.x + N.w / 2 + 8,
+				y0 = b.top - 8,
+				y1 = b.y + 6;
+			const out = x1 <= shown.x0 || x0 >= shown.x1 || y1 <= shown.y0 || y0 >= shown.y1;
+			return !out && !(x0 >= shown.x0 && x1 <= shown.x1 && y0 >= shown.y0 && y1 <= shown.y1);
+		};
+
 		// Measured: a history that keeps arriving.
 		for (const b of SRC) {
+			if (cut(b)) continue;
 			const i = B.indexOf(b),
 				seenAt = (tau: number) => own(b, tau) + 0.03 * Math.sin(37 * tau + i) + 0.02 * Math.sin(91 * tau + 2 * i);
 			plate(b, 1);
@@ -1124,13 +1147,14 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		// Carried over, one place at a time.
 		NEW.forEach((b, i) => {
 			const at = tc - i * N.slot;
-			if (at <= 0 || stay <= 0) return;
+			if (at <= 0 || stay <= 0 || cut(b)) return;
 			const active = at < N.slot,
 				link = ease(clamp(at / 1.2, 0, 1)),
 				write = clamp((at - 0.9) / 1.5, 0, 1),
 				fit = ease(clamp((at - 3.3) / 0.9, 0, 1));
 			const rest = active ? 1 : lerp(1, 0.16, ease(clamp((at - N.slot) / 1.2, 0, 1)));
 			for (const s of SRC) {
+				if (cut(s)) continue;
 				const x0 = s.x,
 					y0 = s.top - 10,
 					x1 = b.x,
@@ -1242,6 +1266,9 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		},
 		hush(amount) {
 			hushed = clamp(amount, 0, 1);
+		},
+		within(box) {
+			shown = box;
 		}
 	};
 }

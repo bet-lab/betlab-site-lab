@@ -53,8 +53,9 @@ export const BAND: Record<Topic, { x: number; y: number; w: number; h: number }>
 	// The near turbine, the series running over it, and the range opening ahead of now: the left
 	// of the stage, so that now stands clear of the band's name.
 	forecast: { x: 600, y: 388, w: 1200, h: 415 },
-	// The readings that are learned from, and the one building predicted from them.
-	ml: { x: 885, y: 307, w: 910, h: 315 },
+	// The readings that are learned from, and the one building predicted from them. Every stem
+	// ends above the band's name.
+	ml: { x: 885, y: 335, w: 910, h: 315 },
 	// The store beside the tanks, and the plan for it over the hours ahead.
 	mpc: { x: 790, y: 385, w: 1180, h: 408 }
 };
@@ -85,6 +86,11 @@ export type Parts = {
 	video: HTMLVideoElement | null;
 	draw: HTMLCanvasElement;
 	under: HTMLCanvasElement | null;
+	/**
+	 * The box that shows a part of the view, where one does (a band on the last screen): what its
+	 * edge would cut through is left out of the drawing.
+	 */
+	port?: HTMLElement | null;
 };
 
 export class Runner {
@@ -93,6 +99,7 @@ export class Runner {
 	#engine: Engine | null;
 	#ratio = 0;
 	#text = 0;
+	#port = '';
 	#awake = false;
 	#playing = false;
 
@@ -122,6 +129,7 @@ export class Runner {
 		if (this.#awake) return;
 		this.#awake = true;
 		this.#ratio = 0;
+		this.#port = '';
 		this.fit();
 	}
 
@@ -136,12 +144,30 @@ export class Runner {
 	/** Match the canvases to the size the stage is shown at. True when they were cleared. */
 	fit() {
 		if (!this.#awake || !this.#engine) return false;
-		const u = this.parts.film.getBoundingClientRect().width / (this.view.x1 - this.view.x0);
+		const film = this.parts.film.getBoundingClientRect();
+		const u = film.width / (this.view.x1 - this.view.x0);
 		if (!(u > 0)) return false;
+		// What of the stage the box round the view shows, to the nearest stage px.
+		let moved = false;
+		if (this.parts.port) {
+			const port = this.parts.port.getBoundingClientRect();
+			const box = {
+				x0: this.view.x0 + Math.round((port.left - film.left) / u),
+				y0: Math.round((port.top - film.top) / u),
+				x1: this.view.x0 + Math.round((port.right - film.left) / u),
+				y1: Math.round((port.bottom - film.top) / u)
+			};
+			const key = `${box.x0} ${box.y0} ${box.x1} ${box.y1}`;
+			if (key !== this.#port) {
+				this.#port = key;
+				this.#engine.within(box);
+				moved = true;
+			}
+		}
 		const ratio = Math.min(2, Math.max(this.least, (devicePixelRatio || 1) * u));
 		// Words in the picture are 13 px on the stage: keep them near 11 px on the screen.
 		const text = this.grow ? Math.round(Math.min(1.7, Math.max(1, 11 / (13 * u))) * 20) / 20 : 1;
-		if (ratio === this.#ratio && text === this.#text) return false;
+		if (ratio === this.#ratio && text === this.#text) return moved;
 		this.#ratio = ratio;
 		this.#text = text;
 		this.#engine.size(ratio, text);
