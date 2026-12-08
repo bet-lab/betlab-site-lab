@@ -101,17 +101,36 @@ const log = (line) => {
 /** Whether a relative path climbs out of where it is relative to (a name that only begins with ".." does not). */
 const climbs = (rel) => rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
 
+// Whether a resolved path lies in the resolved folder `home` by what the folders are, not how they
+// are spelled: on a volume that folds case (or normalizes names), "media/…" and "Media/…" are one
+// folder. Asked only when the spelling says outside. The folders on the way are looked at without
+// following links, so a link put on that way does not pass for the folder it leads to.
+const within = (real, home) => {
+	try {
+		const h = fs.statSync(home);
+		for (let d = real; ; d = path.dirname(d)) {
+			const st = fs.lstatSync(d);
+			if (st.dev === h.dev && st.ino === h.ino) return true;
+			if (path.dirname(d) === d) return false;
+		}
+	} catch {
+		return false;
+	}
+};
+
 // Where a path really is once every link in it is followed, and whether that is inside the root
 // (itself resolved; or inside `base`, the --media build a file is taken from). 'missing' when it
 // does not exist; 'unusable' when it cannot be followed for another reason (a folder on the way
 // that this server may not enter, a loop of links) — not found either, but not missing: a
 // picture the root has behind such a folder is not taken from a --media build instead.
-// The system's own resolution (`.native`) spells every name as the volume stores it, so on a volume
-// that does not tell case apart, a link spelled "media/…" into a build given as "Media" is inside.
+// The system's own resolution (`.native`: one call, not a look at every folder on the way, which
+// keeps the moments between a check and the open short) is given the path without a slash at the
+// end, so "clip.mp4/" still names the file as it always has.
 const locate = (p, base = root) => {
 	try {
-		const real = fs.realpathSync.native(p);
-		return climbs(path.relative(fs.realpathSync.native(base), real)) ? 'outside' : real;
+		const real = fs.realpathSync.native(path.resolve(p));
+		const home = fs.realpathSync.native(path.resolve(base));
+		return climbs(path.relative(home, real)) && !within(real, home) ? 'outside' : real;
 	} catch (e) {
 		return e?.code === 'ENOENT' || e?.code === 'ENOTDIR' ? 'missing' : 'unusable';
 	}
@@ -240,6 +259,20 @@ const handler = (req, res) => {
 		// sending below starts over, so a file that leaves one build during a rebuild is looked for anew;
 		// a build whose file fell through for this request is then looked at last.
 		const own = file;
+		const asked = path.join(root, p);
+		// The root's answer when sending starts over, looked for as above: the asked-for file itself,
+		// else its page "<name>.html" (either may have come or gone during a rebuild); a folder's index
+		// page stays as chosen.
+		const rootAnswer = () => {
+			if (own !== asked && own !== `${asked}.html`) return own;
+			let st = null;
+			try {
+				st = fs.statSync(asked);
+			} catch {}
+			if (st?.isDirectory()) return own;
+			if (st) return asked;
+			return fs.existsSync(`${asked}.html`) ? `${asked}.html` : asked;
+		};
 		// by the asked-for name: a picture the root answers with "<name>.html" may still be borrowed
 		// once that page is gone (a rebuild)
 		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(p).toLowerCase());
@@ -248,7 +281,9 @@ const handler = (req, res) => {
 		/** --media builds whose file fell through for this request, the latest last. */
 		const fellThrough = [];
 		const choose = () => {
-			if (!lends || locate(own) !== 'missing') return [root, own];
+			if (!lends) return [root, own];
+			const mine = rootAnswer();
+			if (locate(mine) !== 'missing') return [root, mine];
 			const order = [...mediaRoots.filter((m) => !fellThrough.includes(m)), ...fellThrough];
 			for (const other of order) {
 				const there = path.join(other, p);
