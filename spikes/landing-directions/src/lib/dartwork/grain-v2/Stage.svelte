@@ -14,6 +14,7 @@
 	import { soften } from './backdrop.js';
 	import { H, W, WHOLE } from './engine.js';
 	import { drawGrains, drawLifting, GRAINS, sample, smooth, type Grain, type Pair } from './grains.js';
+	import { motion } from './motion.svelte.js';
 	import { FOOTAGE, Runner, STILL, TALL, UNDER } from './scenes.js';
 	import { CALM, PINNED, UPRIGHT } from './screens.js';
 	import { beat, HOLD, lead, length, OPEN, reel, TAIL } from './timeline.js';
@@ -256,8 +257,12 @@
 				first = 1;
 			if (b.kind === 'open') {
 				const t = b.t;
-				// The reel runs only while the page is at the top, in front of someone.
-				if (t === 0 && stood === null && !document.hidden) clock += dt;
+				// The reel runs only while the page is at the top, in front of someone. Paused, it goes
+				// on to the end of a turn it is in, and until the name of the field it has reached stands.
+				if (t === 0 && stood === null && !document.hidden) {
+					const on = reel(clock, n);
+					if (!motion.paused || on.t > 0 || on.v < 0.4) clock += dt;
+				}
 				const at = reel(clock, n);
 				lines = 1 - smooth(0.02, 0.3, t);
 				dark = 1 - smooth(0.04, 0.6, t);
@@ -309,7 +314,14 @@
 				if (i !== a && i !== to && i !== k1 && i !== k2 && i !== k3) return sc.runner.sleep();
 				const woke = !sc.runner.awake;
 				sc.runner.wake();
-				if (held === null) {
+				if (held === null && motion.paused) {
+					// One met for the first time while the motion is stopped is met well under way.
+					if (woke && sc.runner.clock === 0) {
+						sc.runner.clock = STILL;
+						sc.runner.hold(STILL);
+					}
+					sc.runner.play(false);
+				} else if (held === null) {
 					sc.runner.clock += dt;
 					sc.runner.play(true);
 				} else if (woke) {
@@ -445,7 +457,8 @@
 			const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
 			last = now;
 			for (const sc of seen) {
-				sc.runner.clock += dt;
+				if (!motion.paused) sc.runner.clock += dt;
+				sc.runner.play(!motion.paused);
 				sc.runner.paint();
 			}
 		};
@@ -462,7 +475,11 @@
 					seen.add(sc);
 					sc.runner.wake();
 					if (held === null) {
-						sc.runner.play(true);
+						if (motion.paused && sc.runner.clock === 0) {
+							sc.runner.clock = STILL;
+							sc.runner.hold(STILL);
+						}
+						sc.runner.play(!motion.paused);
 						if (!raf) {
 							last = performance.now();
 							raf = requestAnimationFrame(frame);

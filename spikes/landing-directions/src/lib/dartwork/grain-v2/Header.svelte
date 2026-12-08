@@ -5,6 +5,8 @@
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import { EMAIL, NAV, CONTACT } from './content.js';
 	import { land } from './land.js';
+	import { motion } from './motion.svelte.js';
+	import Pause from './Pause.svelte';
 
 	type Props = {
 		/**
@@ -135,6 +137,7 @@
 
 <header class="bar" bind:this={bar}>
 	<a class="logo" href="#top"><Wordmark height={18} label="dartwork" /></a>
+	{#if motion.control}<Pause />{/if}
 	<nav aria-label="Primary">
 		{#each NAV as link (link.href)}
 			<a href={link.href}>{link.label}</a>

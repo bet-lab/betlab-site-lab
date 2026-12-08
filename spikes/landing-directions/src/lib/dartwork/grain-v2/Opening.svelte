@@ -10,6 +10,7 @@
 	import { EMAIL, FIELDS, HERO } from './content.js';
 	import { smooth } from './grains.js';
 	import { MEDIA } from './media.js';
+	import { motion } from './motion.svelte.js';
 	import { FOOTAGE, KEEP } from './scenes.js';
 	import { reel } from './timeline.js';
 
@@ -55,8 +56,11 @@
 			seen = false;
 		const frame = (now: number) => {
 			raf = seen ? requestAnimationFrame(frame) : 0;
-			clock += Math.min(0.1, Math.max(0, (now - last) / 1000));
+			const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
 			last = now;
+			// Paused, the reel goes on to the end of a turn it is in, and until the name has come.
+			const on = reel(clock, n);
+			if (!motion.paused || on.t > 0 || on.v < 0.4) clock += dt;
 			const at = reel(clock, n);
 			plates.forEach((img, i) => {
 				if (!img) return;

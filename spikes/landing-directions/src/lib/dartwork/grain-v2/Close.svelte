@@ -14,6 +14,7 @@
 	import { WHOLE } from './engine.js';
 	import { smooth } from './grains.js';
 	import { MEDIA } from './media.js';
+	import { motion } from './motion.svelte.js';
 	import { FOOTAGE, KEEP, LOOK, Runner, STILL, UNDER } from './scenes.js';
 	import { CALM, PINNED, WIDE } from './screens.js';
 
@@ -109,7 +110,10 @@
 			move((1 - smooth(0, 1, r)) * 0.1 * tall, edge);
 			count++;
 			runners.forEach((runner, k) => {
-				if (held === null) runner.clock += dt;
+				if (held === null) {
+					if (!motion.paused) runner.clock += dt;
+					runner.play(!motion.paused);
+				}
 				if (r > 0 && (count + k) % every === 0) runner.paint();
 			});
 			if (r <= 0) {
@@ -150,7 +154,7 @@
 						continue;
 					}
 					runner.wake();
-					if (held === null) runner.play(true);
+					if (held === null) runner.play(!motion.paused);
 					else {
 						runner.clock = held;
 						runner.hold(held);
@@ -204,7 +208,8 @@
 			const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
 			last = now;
 			for (const runner of runners) {
-				runner.clock += dt;
+				if (!motion.paused) runner.clock += dt;
+				runner.play(!motion.paused);
 				runner.paint();
 			}
 		};
@@ -217,7 +222,7 @@
 						continue;
 					}
 					runner.wake();
-					if (held === null) runner.play(true);
+					if (held === null) runner.play(!motion.paused);
 					else runner.clock = held;
 					runner.paint();
 				}

@@ -8,6 +8,7 @@
 	import Stage from '#lib/dartwork/grain-v2/Stage.svelte';
 	import { CONTACT, FIELDS, NAV, PATH, WORKS } from '#lib/dartwork/grain-v2/content.js';
 	import { fadeUnderHeader } from '#lib/dartwork/grain-v2/fade.js';
+	import { motion } from '#lib/dartwork/grain-v2/motion.svelte.js';
 	import { PINNED } from '#lib/dartwork/grain-v2/screens.js';
 	import { beat } from '#lib/dartwork/grain-v2/timeline.js';
 
@@ -28,6 +29,10 @@
 	$effect(() => {
 		freeze = asked('freeze');
 		turn = asked('reel');
+		// `?pause=0` leaves the control that stops the page's motion out of the header.
+		motion.control = new URLSearchParams(location.search).get('pause') !== '0';
+		// `?paused` opens the page with its motion stopped.
+		motion.paused = new URLSearchParams(location.search).has('paused');
 	});
 
 	$effect(() => {
