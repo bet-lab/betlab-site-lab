@@ -28,8 +28,15 @@ for (let i = 0; i < args.length; i++) {
 		console.error(`${args[i]} needs a value`);
 		process.exit(2);
 	}
-	if (args[i] === '--media') mediaRoots.push(path.resolve(args[i + 1]));
-	else if (!given.has(args[i])) given.set(args[i], args[i + 1]);
+	if (args[i] === '--media') {
+		// ".." is taken away by the name before the path is resolved (path.resolve), while the system
+		// goes up from where a link before it leads: a --media folder is given without it
+		if (args[i + 1].split('/').includes('..')) {
+			console.error(`--media ${args[i + 1]}: give the folder without ".."`);
+			process.exit(2);
+		}
+		mediaRoots.push(path.resolve(args[i + 1]));
+	} else if (!given.has(args[i])) given.set(args[i], args[i + 1]);
 	i++;
 }
 /** At most this many --media builds: each one adds a try when sending starts over. */
@@ -152,9 +159,10 @@ const walk = (p) => {
 			if (++links > 40) throw fail('ELOOP');
 			const target = fs.readlinkSync(next);
 			// A link to nothing names nothing. A target that is not valid UTF-8 comes back with U+FFFD in
-			// place of its bytes and may name another entry or none: locate then finds that the walk did
-			// not reach the file opening reaches.
+			// place of its bytes and can name another entry (one reaching the same file by a hard link):
+			// a target holding U+FFFD is not followed here at all.
 			if (target === '') throw fail('ENOENT');
+			if (target.includes('\uFFFD')) throw fail('EILSEQ');
 			if (path.isAbsolute(target)) at = path.parse(target).root;
 			// a slash at the end of a target asks for a folder there, as "." after it does
 			const parts = target.split(path.sep).filter(Boolean);

@@ -93,6 +93,10 @@ install)
 		/*) ;;
 		*) echo "SPIKE_MEDIA: $dir is not an absolute path — nothing changed" >&2; exit 1 ;;
 		esac
+		# the server takes no ".." in a --media folder (see serve.mjs) and would not start
+		case "/$dir/" in
+		*/../*) echo "SPIKE_MEDIA: $dir has \"..\" — give the folder without it; nothing changed" >&2; exit 1 ;;
+		esac
 		# & < > and control characters, looked at as bytes whatever the locale: C0, DEL and the C1
 		# controls as UTF-8 encodes them (0xC2 0x80-0x9F). perl runs with an empty environment, so no
 		# PERL_UNICODE or PERL5OPT makes it read the argument as characters instead.
