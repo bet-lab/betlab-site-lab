@@ -401,12 +401,18 @@ body:has(.hub) {
 		z-index: 60;
 		width: min(280px, 86vw);
 		height: auto;
+		/* Closed, hidden as well as moved out, so its links take no focus; it stays visible while it slides out. */
+		visibility: hidden;
 		transform: translateX(-100%);
-		transition: transform 0.2s ease;
+		transition:
+			transform 0.2s ease,
+			visibility 0s linear 0.2s;
 	}
 	.hub-side[data-open] {
+		visibility: visible;
 		transform: none;
 		box-shadow: 0 0 40px oklch(0 0 0 / 0.2);
+		transition: transform 0.2s ease;
 	}
 	.hub-side-foot {
 		display: none;
@@ -414,7 +420,8 @@ body:has(.hub) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.hub-side {
+	.hub-side,
+	.hub-side[data-open] {
 		transition: none;
 	}
 }
