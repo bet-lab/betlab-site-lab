@@ -134,6 +134,16 @@ const locate = (p, base = root) => {
 	}
 };
 
+/** What stands at a path `locate` resolved (inside its build), or null for anything it did not resolve. */
+const statOf = (where) => {
+	if (!path.isAbsolute(where)) return null;
+	try {
+		return fs.statSync(where);
+	} catch {
+		return null;
+	}
+};
+
 const handler = (req, res) => {
 		const started = Date.now();
 		// Behind the tailnet proxy the socket peer is loopback; X-Forwarded-For names the device.
@@ -227,7 +237,8 @@ const handler = (req, res) => {
 			res.writeHead(403).end();
 			return done(403);
 		}
-		if (locate(file) === 'outside') {
+		const at = locate(file);
+		if (at === 'outside') {
 			res.writeHead(403).end();
 			return done(403);
 		}
@@ -242,14 +253,13 @@ const handler = (req, res) => {
 			res.writeHead(308, { location: `${here ? `/${here}/` : '/'}${url.search}` }).end();
 			return done(308);
 		};
-		try {
-			if (fs.statSync(file).isDirectory()) {
-				if (!url.pathname.endsWith('/')) return toFolder();
-				file = path.join(file, 'index.html');
-			}
-		} catch {
-			if (fs.existsSync(file + '.html')) file = file + '.html';
-		}
+		// What stands there is looked at where the check above resolved it, so a link put in its place
+		// since is not followed out of the root.
+		const standing = statOf(at);
+		if (standing?.isDirectory()) {
+			if (!url.pathname.endsWith('/')) return toFolder();
+			file = path.join(file, 'index.html');
+		} else if (!standing && fs.existsSync(file + '.html')) file = file + '.html';
 		// A picture or film the root does not have may come from a --media build: the first that has a
 		// file at the same place inside it, whose target (every link followed) lies inside that build
 		// and is a picture or film too. Anything else there (a folder, a link out of the build or to a
@@ -260,19 +270,17 @@ const handler = (req, res) => {
 		const own = file;
 		const asked = path.join(root, p);
 		const page = `${asked}.html`;
-		// Only a file's place lends (the file itself, or its page "<name>.html" when the root answered
-		// with that page, which may be gone during a rebuild): a folder's index page is the folder's,
-		// there or not. The name is the path as resolved ("clip.mp4%2F." names clip.mp4 as well).
-		const lends = mediaRoots.length > 0 && (own === asked || own === page) && MEDIA.has(path.extname(asked).toLowerCase());
+		// By the name as resolved ("clip.mp4%2F." names clip.mp4 as well).
+		const lends = mediaRoots.length > 0 && MEDIA.has(path.extname(asked).toLowerCase());
 		/** A folder that has come in the file's place while it was being sent. */
 		const FOLDER = Symbol('folder');
-		// The root's answer when sending starts over, looked for as above: the file itself, else its page
-		// (either may have come or gone during a rebuild), and a folder there is that folder.
+		// The root's answer when sending starts over, looked for exactly as above (either may have come
+		// or gone during a rebuild): a link out of the root (refused when sent), a folder (its index page,
+		// or its slash form), the file itself, else its page "<name>.html".
 		const rootAnswer = () => {
-			let st = null;
-			try {
-				st = fs.statSync(asked);
-			} catch {}
+			const where = locate(asked);
+			if (where === 'outside') return asked;
+			const st = statOf(where);
 			if (st?.isDirectory()) return url.pathname.endsWith('/') ? path.join(asked, 'index.html') : FOLDER;
 			if (st) return asked;
 			return fs.existsSync(page) ? page : asked;
@@ -284,11 +292,13 @@ const handler = (req, res) => {
 		const choose = () => {
 			if (!lends) return [root, own];
 			const mine = rootAnswer();
-			// a folder in the file's place is the root's answer, there or not; so is a file the root has
+			// Only a file's place lends (the file, or its page when the root answered with that): a folder
+			// is the root's answer, its index page there or not; so is anything the root has.
 			if (mine === FOLDER || (mine !== asked && mine !== page) || locate(mine) !== 'missing') return [root, mine];
 			const order = [...mediaRoots.filter((m) => !fellThrough.includes(m)), ...fellThrough];
 			for (const other of order) {
-				const there = path.join(other, p);
+				// the same place inside it as inside the root (the path as resolved there)
+				const there = path.join(other, rel);
 				const away = path.relative(other, there);
 				if (climbs(away)) continue;
 				const found = locate(there, other);
