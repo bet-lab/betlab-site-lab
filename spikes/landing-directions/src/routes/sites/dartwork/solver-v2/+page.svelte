@@ -9,6 +9,7 @@
 	import { fadeUnderHeader } from '#lib/dartwork/solver-v2/fade.js';
 	import type { Kind } from '#lib/dartwork/solver-v2/engine.js';
 	import { STACKED } from '#lib/dartwork/solver-v2/types.js';
+	import { land } from '#lib/dartwork/solver-v2/land.js';
 
 	// One scene to open, one per field, one that stays on while the page talks, one to close.
 	const kinds: Kind[] = ['sources', ...FIELDS.map((f) => f.kind), 'rest', 'open'];
@@ -366,6 +367,13 @@
 		return indexEl;
 	}
 
+	// The place the Fields links name is a bare mark on the scroll. A browser that has followed such
+	// a link hands it the focus; the focus belongs on the row of names, when the row can take it.
+	function toNames() {
+		const row = landing('fields');
+		if (row) land(row);
+	}
+
 	// A field's name jumps to the middle of its stretch of the scroll.
 	function jump(event: MouseEvent, index: number) {
 		if (!live || !stageEl) return;
@@ -452,7 +460,7 @@
 					</nav>
 				</div>
 			</div>
-			<span class="at" id="fields"></span>
+			<span class="at" id="fields" tabindex="-1" onfocus={toNames}></span>
 		</section>
 
 		<section class="path" id="about" bind:this={pathEl}>

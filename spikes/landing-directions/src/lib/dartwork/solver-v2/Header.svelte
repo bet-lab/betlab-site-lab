@@ -2,14 +2,16 @@
 	// The fixed header. It has no ground of its own: the field keeps clear of it and text that
 	// scrolls up fades before it gets there, so it needs no band or shadow behind it.
 	import { flushSync } from 'svelte';
-	import { pushState } from '$app/navigation';
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import { EMAIL, NAV, CONTACT } from './content.js';
+	import { land } from './land.js';
 
 	type Props = {
 		/**
 		 * Where the keyboard lands after a menu link is chosen: by default the place the link names.
 		 * It is asked once the page is already at that place, and what it gives must take focus now.
+		 * When it is not the named place itself, that place has to take focus and pass it on: the
+		 * browser, following the link, gives the focus to the named place or else takes it away.
 		 */
 		landing?: (id: string) => HTMLElement | null | undefined;
 	};
@@ -47,37 +49,32 @@
 		};
 	});
 
-	// A link chosen in the menu by keyboard: the menu shuts and the page goes there. The link that
-	// had the focus is gone with the menu, so the focus is put on the place the page went to, and
-	// the next Tab finds the links there instead of starting from the top. All of it happens in the
-	// one keystroke (the page jumps rather than glides), so a Tab pressed straight after cannot
-	// arrive before the focus does. A pointer leaves the link to the browser.
-	const choose = (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => {
-		const id = event.currentTarget.getAttribute('href')?.slice(1);
-		const target = id ? document.getElementById(id) : null;
-		const plain = !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
-		if (!id || !target || !plain || event.detail !== 0) {
-			close(false);
-			return;
-		}
-		event.preventDefault();
-		open = false;
-		// The page takes focus again and the scroll is free before anything is asked of them.
-		flushSync();
-		target.scrollIntoView({ behavior: 'instant', block: 'start' });
-		pushState(`#${id}`, {});
-		const to = landing(id) ?? target;
-		if (to.tabIndex < 0 && !to.hasAttribute('tabindex')) {
-			to.setAttribute('tabindex', '-1');
-			to.style.outline = 'none';
-			const tidy = () => {
-				to.removeAttribute('tabindex');
-				to.style.outline = '';
-			};
-			to.addEventListener('blur', tidy, { once: true });
-		}
-		to.focus({ preventScroll: true });
-	};
+	// A link chosen in the menu by keyboard. The link itself is followed by the browser, as it is for
+	// a pointer, so the history is the browser's: Back returns to where the page was. What is added
+	// is the focus: the link that had it is gone with the menu, so the focus is put on the place the
+	// page goes to, and the next Tab finds the links there instead of starting from the top.
+	// It is done in the same keystroke, with the page already jumped there, so a Tab pressed straight
+	// after cannot arrive first. This listens on the document, after the router has noted where the
+	// page was and before the browser follows the link.
+	$effect(() => {
+		if (!sheet) return;
+		const menu = sheet;
+		const onPick = (event: MouseEvent) => {
+			if (event.defaultPrevented || event.detail !== 0) return;
+			if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			const a = event.target instanceof Element ? event.target.closest('a') : null;
+			const href = a && menu.contains(a) ? a.getAttribute('href') : null;
+			const id = href?.startsWith('#') ? href.slice(1) : '';
+			const target = id ? document.getElementById(id) : null;
+			if (!target) return;
+			// The menu is shut by now: the page takes focus again and the scroll is free.
+			flushSync();
+			target.scrollIntoView({ behavior: 'instant', block: 'start' });
+			land(landing(id) ?? target);
+		};
+		document.addEventListener('click', onPick);
+		return () => document.removeEventListener('click', onPick);
+	});
 
 	// The row of links folds into the menu button on a narrow screen and unfolds on a wide one.
 	// Keyboard focus goes with it: from a link to the button, from the button to the first link,
@@ -150,9 +147,9 @@
 <div id="site-menu" class="sheet" class:open bind:this={sheet} inert={!open}>
 	<nav aria-label="Menu">
 		{#each NAV as link (link.href)}
-			<a href={link.href} onclick={choose}>{link.label}</a>
+			<a href={link.href} onclick={() => close(false)}>{link.label}</a>
 		{/each}
-		<a href="#contact" onclick={choose}>Contact</a>
+		<a href="#contact" onclick={() => close(false)}>Contact</a>
 	</nav>
 	<p>
 		<a href="mailto:{EMAIL}">{EMAIL}</a>
