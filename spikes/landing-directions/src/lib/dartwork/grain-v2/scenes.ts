@@ -130,6 +130,11 @@ export class Runner {
 		if (this.#awake) this.#engine?.frame(time);
 	}
 
+	/** How much lines of text stand over the picture's lower left (the opening's), 0 to 1. */
+	hush(amount: number) {
+		this.#engine?.hush(amount);
+	}
+
 	warm(ms: number) {
 		return this.#engine ? this.#engine.warm(ms) : true;
 	}

@@ -47,6 +47,11 @@ export type Engine = {
 	warm(ms: number): boolean;
 	/** Give the canvas memory back. `size` takes it again. */
 	release(): void;
+	/**
+	 * How much lines of text are set over the lower left of the picture (the opening's), 0 to 1:
+	 * what the picture has under them steps back by as much. Seen from the next frame.
+	 */
+	hush(amount: number): void;
 };
 
 type Ctx = CanvasRenderingContext2D;
@@ -265,6 +270,7 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 	const under = layers.under ?? null;
 	const span = view.x1 - view.x0;
 	let k = 1;
+	let hushed = 0;
 	const inset = view.margin / 100;
 	let ratio = 1;
 	// Stage coordinates, with the left edge of the view at the left edge of the canvas.
@@ -559,6 +565,9 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		const X = (tau: number) => xNow + (tau - now) * step;
 		const yHi = 306,
 			yLo = 486;
+		// Under lines set over the picture, the rows below the store and their words step back:
+		// the store, its plan and the two bills are left.
+		const loud = 1 - hushed;
 		const Yx = (v: number) => lerp(yLo, yHi, (v - T.lo) / (T.hi - T.lo));
 		const uOf = (j: number) => (T.umax * j) / (T.NU - 1);
 		// The plan's points, each sliding from where the last plan had it to where this one has it.
@@ -643,18 +652,19 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 				tau = k0 + i + 0.5;
 			ctx.fillStyle = white(0.06 + 0.8 * clamp(D(tau) / dTop, 0, 1) ** 1.15);
 			ctx.fillRect(x0, SD.top, x1 - x0, SD.bot - SD.top);
-			ctx.fillStyle = white(0.06 + 0.5 * clamp((price(tau) - T.cheap) / (T.dear - T.cheap), 0, 1) ** 1.2);
+			if (loud <= 0) continue;
+			ctx.fillStyle = white(loud * (0.06 + 0.5 * clamp((price(tau) - T.cheap) / (T.dear - T.cheap), 0, 1) ** 1.2));
 			ctx.fillRect(x0, SP.top, x1 - x0, SP.bot - SP.top);
-			ctx.fillStyle = white(0.07);
+			ctx.fillStyle = white(loud * 0.07);
 			ctx.fillRect(x0, SC.top, x1 - x0, SC.bot - SC.top);
-			ctx.fillStyle = warm(clamp(U(i) / T.umax, 0, 1) * (i === 0 ? 1 : 0.88));
+			ctx.fillStyle = warm(loud * clamp(U(i) / T.umax, 0, 1) * (i === 0 ? 1 : 0.88));
 			ctx.fillRect(x0, SC.top, x1 - x0, SC.bot - SC.top);
 		}
 		// The ruler.
-		line(xNow, yRule, xMax, yRule, white(0.36));
-		for (let s = k0 + 1; s <= k0 + T.n; s++) if (s % every === 0) line(X(s), yRule, X(s), yRule + 5, white(0.36));
+		line(xNow, yRule, xMax, yRule, white(loud * 0.36));
+		for (let s = k0 + 1; s <= k0 + T.n; s++) if (s % every === 0) line(X(s), yRule, X(s), yRule + 5, white(loud * 0.36));
 		ctx.restore();
-		line(xMax, yRule, xMax, yRule + 9, white(0.5));
+		line(xMax, yRule, xMax, yRule + 9, white(loud * 0.5));
 
 		// The stored heat on the tank that holds it: a ring of the shell at that height, lit from the ring down.
 		const y = Yx(xAt),
@@ -683,29 +693,29 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		ctx.lineWidth = 2.4;
 		ctx.lineJoin = 'round';
 		ctx.stroke();
-		label('stored heat', (lvl[0][0] + lvl[lvl.length - 1][0]) / 2, yLo + 11 + 13 * k, 0.9, 'center');
+		label('stored heat', (lvl[0][0] + lvl[lvl.length - 1][0]) / 2, yLo + 11 + 13 * k, loud * 0.9, 'center');
 
 		// now, and what the rows are
-		line(xNow, yHead, xNow, yRule + 9, white(0.5));
+		line(xNow, yHead, xNow, lerp(yRule + 9, yLo, hushed), white(0.5));
 		ctx.beginPath();
 		ctx.arc(xNow, y, 4.4, 0, 6.2832);
 		ctx.fillStyle = white(1);
 		ctx.fill();
 		label('now', xNow, yHead - 10, 0.82, 'center');
-		label('what it can see ahead', (xNow + xMax) / 2, yRule + 17 + 13 * k, 0.68, 'center');
+		label('what it can see ahead', (xNow + xMax) / 2, yRule + 17 + 13 * k, loud * 0.68, 'center');
 		if (beside) {
 			const mid = 4.5 * k;
 			label('expected demand', xLab, (SD.top + SD.bot) / 2 + mid, 0.7);
 			label('full', xLab, yHi + mid, 0.62);
 			label('minimum', xLab, yLo + mid, 0.62);
-			label('energy price', xLab, (SP.top + SP.bot) / 2 + mid, 0.7);
-			label('planned charging', xLab, (SC.top + SC.bot) / 2 + mid, 0.7);
+			label('energy price', xLab, (SP.top + SP.bot) / 2 + mid, loud * 0.7);
+			label('planned charging', xLab, (SC.top + SC.bot) / 2 + mid, loud * 0.7);
 			// The plan is named where it ends, kept clear of the names of the two limits.
 			label('planned stored heat', xLab, clamp(Yx(at(now + T.show)), yHi + 22 * k, yLo - 22 * k) + mid, 0.9);
 		} else {
 			label('expected demand', xMax, yHead - 10, 0.7, 'right');
-			label('energy price', xMax, SP.top - 7, 0.7, 'right');
-			label('planned charging', xMax, SC.top - 7, 0.7, 'right');
+			label('energy price', xMax, SP.top - 7, loud * 0.7, 'right');
+			label('planned charging', xMax, SC.top - 7, loud * 0.7, 'right');
 		}
 
 		// The two bills as they run: what each way of running the store has spent on energy so far.
@@ -1225,6 +1235,9 @@ export function createEngine(topic: Topic, layers: Layers, view: View = WHOLE, s
 		release() {
 			for (const c of sheets) c.width = c.height = 0;
 			held = false;
+		},
+		hush(amount) {
+			hushed = clamp(amount, 0, 1);
 		}
 	};
 }

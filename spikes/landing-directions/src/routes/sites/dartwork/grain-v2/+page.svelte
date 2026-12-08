@@ -31,6 +31,8 @@
 		turn = asked('reel');
 		// `?pause=0` leaves the control that stops the page's motion out of the header.
 		motion.control = new URLSearchParams(location.search).get('pause') !== '0';
+		// `?hush=0` leaves every picture whole under the opening lines.
+		motion.hush = new URLSearchParams(location.search).get('hush') !== '0';
 		// `?paused` opens the page with its motion stopped.
 		motion.paused = new URLSearchParams(location.search).has('paused');
 	});

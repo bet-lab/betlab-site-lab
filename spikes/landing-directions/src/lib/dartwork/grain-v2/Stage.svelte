@@ -314,6 +314,8 @@
 				if (i !== a && i !== to && i !== k1 && i !== k2 && i !== k3) return sc.runner.sleep();
 				const woke = !sc.runner.awake;
 				sc.runner.wake();
+				// What a picture has under the opening lines steps back while they stand.
+				sc.runner.hush(motion.hush ? lines : 0);
 				if (held === null && motion.paused) {
 					// One met for the first time while the motion is stopped is met well under way.
 					if (woke && sc.runner.clock === 0) {
