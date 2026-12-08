@@ -79,7 +79,7 @@
 		<h2>시안에서 보기</h2>
 		<ul>
 			{#each pages as page (page.slug)}
-				<li><a href="/{page.slug}/">{page.name}</a></li>
+				<li><a href="../{page.slug}/">{page.name}</a></li>
 			{/each}
 		</ul>
 	</section>
