@@ -7,6 +7,7 @@ import type { Direction } from '#lib/board/data.js';
 export const directions: Direction[] = [
 	// Round 4: revisions of round 3. Each field gets a subject of its own; one drawing hand and a
 	// transition between scenes hold the page together.
+	{ slug: 'solver-v2', round: 4, label: 'S1 v2', name: 'A different problem solved live for each field, drawn as matter in light', nameKo: 'S1 다듬기 판 — 주제마다 다른 문제가 그 자리에서 풀려 빛을 받는 물질로 그려진다' },
 	{ slug: 'liquid-v2', round: 4, label: 'L1 v2', name: 'Liquid metal that draws a different subject for each field', nameKo: 'L1 다듬기 판 — 액체 금속이 주제마다 다른 대상을 그린다' },
 	{ slug: 'instrument-v2', round: 4, label: 'I1 v2', name: 'A drawing for each field, in one ink line and one red', nameKo: 'I1 다듬기 판 — 주제마다 그 주제의 대상을 같은 먹선과 붉은 선 하나로 따로 그린다' },
 	// Round 3: effects the earlier studies do not use, one per study, each carrying the five fields.
