@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { flushSync, tick, untrack } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import '@fontsource-variable/archivo/wght.css';
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import Header from '#lib/dartwork/solver-v2/Header.svelte';
@@ -243,6 +244,7 @@
 			});
 		again();
 		ready = true;
+		untrack(arrive);
 		// The window, the zoom, the text size or a font arriving: each can change the answer.
 		// Answered on the next frame: changing the layout inside the observer's own turn would
 		// leave it with sizes it could not report.
@@ -273,6 +275,51 @@
 			here.removeEventListener('focusout', note);
 		};
 	});
+
+	// The document is laid out once before this script runs, and the browser puts the page where it
+	// was asked to (a place named in the address, or where a reload found it) in that layout. The
+	// pinned screen is longer, so the page is put there again once the layout is the one that stays.
+	let entry: { id: string } | { y: number } | undefined;
+	afterNavigate((nav) => {
+		if (nav.type !== 'enter') return;
+		const [timing] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+		// The address is whatever was typed or pasted: its last part may name no place here, or
+		// not be well-formed at all.
+		let id = location.hash.slice(1);
+		try {
+			id = decodeURIComponent(id);
+		} catch {
+			id = '';
+		}
+		if (timing?.type !== 'navigate' && nav.to?.scroll) entry = { y: nav.to.scroll.y };
+		else if (id && document.getElementById(id)) entry = { id };
+		arrive();
+	});
+	function arrive() {
+		const how = entry;
+		if (!ready || !how) return;
+		entry = undefined;
+		tick().then(() => {
+			if ('y' in how) {
+				if (live && Math.abs(scrollY - how.y) > 1) scrollTo({ top: how.y, behavior: 'instant' });
+				return;
+			}
+			const place = document.getElementById(how.id);
+			if (!place) return;
+			if (live) {
+				const put = () => place.scrollIntoView({ behavior: 'instant', block: 'start' });
+				put();
+				// A glide the browser had begun toward the old place can still nudge the page: once
+				// more, a frame on.
+				requestAnimationFrame(put);
+			}
+			// A place reached through something else (the fields, through their names) passes the
+			// focus on, unless the visitor has already put it somewhere.
+			const at = document.activeElement;
+			const to = landing(how.id);
+			if (to && to !== place && (!at || at === document.body || at === place)) land(to);
+		});
+	}
 
 	/** Where a field's name and line end on the pinned screen: the picture starts under them. */
 	const clear = () => (pinEl && topicsEl ? topicsEl.getBoundingClientRect().bottom - pinEl.getBoundingClientRect().top : 0);
@@ -369,9 +416,20 @@
 
 	// The place the Fields links name is a bare mark on the scroll. A browser that has followed such
 	// a link hands it the focus; the focus belongs on the row of names, when the row can take it.
-	function toNames() {
-		const row = landing('fields');
-		if (row) land(row);
+	function toNames(event: FocusEvent) {
+		const mark = event.currentTarget as HTMLElement;
+		// Whatever gave the mark the focus meant the page to stand here. A browser that brings a
+		// focused element to the middle of the window is put right.
+		mark.scrollIntoView({ block: 'start' });
+		// On the pinned screen the row is shut until the scroll has brought the names in: the mark
+		// keeps the focus until then.
+		const pass = () => {
+			if (document.activeElement !== mark) return removeEventListener('scroll', pass);
+			const row = landing('fields');
+			if (row && !row.closest('[inert]')) land(row);
+		};
+		addEventListener('scroll', pass, { passive: true });
+		pass();
 	}
 
 	// A field's name jumps to the middle of its stretch of the scroll.
