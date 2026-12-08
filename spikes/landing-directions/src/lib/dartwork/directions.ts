@@ -8,6 +8,7 @@ export const directions: Direction[] = [
 	// Round 5: the five fields as footage with the field's work drawn on it; each drawing comes apart
 	// into grains that gather into the next.
 	{ slug: 'grain', round: 5, label: 'G1', name: 'Five fields on footage, each drawing coming apart into grains that gather into the next', nameKo: '실사 영상 위의 그림 다섯 — 그림이 입자로 풀려 다음 분야의 그림으로 모인다' },
+	{ slug: 'grain-v2', round: 5, label: 'G1 v2', name: 'The five fields take turns on the first screen, and stand side by side under the last', nameKo: 'G1 다듬기 판 — 여는 화면에서 다섯 분야가 스스로 차례로 넘어가고, 끝에서 글 면이 걷히면 다섯이 나란히 선다' },
 	// Round 4: revisions of round 3. Each field gets a subject of its own; one drawing hand and a
 	// transition between scenes hold the page together.
 	{ slug: 'solver-v2', round: 4, label: 'S1 v2', name: 'A different problem solved live for each field, drawn as matter in light', nameKo: 'S1 다듬기 판 — 주제마다 다른 문제가 그 자리에서 풀려 빛을 받는 물질로 그려진다' },
