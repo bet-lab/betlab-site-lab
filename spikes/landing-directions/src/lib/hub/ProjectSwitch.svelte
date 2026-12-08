@@ -1,0 +1,68 @@
+<script lang="ts">
+	// The hub's project switch: a button that names the project, opening a searchable list of every
+	// project, grouped by kind. Picking one opens that project's first page. Headless bits-ui, styled by
+	// shell.css, so it needs no Tailwind and sits on any working page.
+	import { Command, Popover } from 'bits-ui';
+	import Check from '@lucide/svelte/icons/check';
+	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
+	import { kinds, pathOf, projects, type HubHere } from './projects.js';
+
+	let {
+		here,
+		root
+	}: {
+		here: HubHere;
+		/** Path from this page to the site's root. */
+		root: string;
+	} = $props();
+
+	let open = $state(false);
+	const current = (kind: string, id: string) => kind === here.project.kind && id === here.project.id;
+</script>
+
+<Popover.Root bind:open>
+	<Popover.Trigger class="hub-switch" aria-label="프로젝트 바꾸기 — 지금 {here.project.name}" data-hub-project>
+		<span class="hub-switch-mark" aria-hidden="true">{here.project.name.slice(0, 1)}</span>
+		<span class="hub-switch-text">
+			<span class="hub-switch-name">{here.project.name}</span>
+			<span class="hub-switch-kind">{here.kind.name}</span>
+		</span>
+		<ChevronsUpDown class="hub-switch-icon" size={14} aria-hidden="true" />
+	</Popover.Trigger>
+	<Popover.Portal>
+		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload>
+			<Command.Root class="hub-cmd" loop>
+				{#if projects.length > 5}
+					<Command.Input class="hub-cmd-input" placeholder="프로젝트 찾기" aria-label="프로젝트 찾기" />
+				{/if}
+				<Command.List class="hub-cmd-list">
+					<Command.Viewport>
+						<Command.Empty class="hub-cmd-empty">맞는 프로젝트가 없다</Command.Empty>
+						{#each kinds as k (k.id)}
+							<Command.Group class="hub-cmd-group" value={k.id}>
+								<Command.GroupHeading class="hub-cmd-heading">{k.name}</Command.GroupHeading>
+								<Command.GroupItems>
+									{#each k.projects as p (p.id)}
+										<Command.LinkItem
+											href="{root}{pathOf(p)}/"
+											value="{k.id}/{p.id}"
+											keywords={[p.name, p.about, k.name]}
+											class="hub-cmd-item"
+											aria-current={current(p.kind, p.id) ? 'page' : undefined}
+										>
+											<span class="hub-cmd-item-text">
+												<span class="hub-cmd-item-name">{p.name}</span>
+												<span class="hub-cmd-item-about">{p.about}</span>
+											</span>
+											{#if current(p.kind, p.id)}<Check class="hub-cmd-check" size={14} aria-hidden="true" />{/if}
+										</Command.LinkItem>
+									{/each}
+								</Command.GroupItems>
+							</Command.Group>
+						{/each}
+					</Command.Viewport>
+				</Command.List>
+			</Command.Root>
+		</Popover.Content>
+	</Popover.Portal>
+</Popover.Root>

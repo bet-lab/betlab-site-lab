@@ -1,0 +1,420 @@
+/*
+ * The hub's frame (HubShell.svelte) and its switches. Plain CSS under .hub-* names, with no reset
+ * and nothing set on the page's own elements, so the pages inside keep their styles. The values are
+ * the board's (app.css): its greys, its font stack, its 52px header.
+ * Loaded as a <link> by the frame, so no study page ever has it.
+ */
+:root {
+	--hub-fg: oklch(0.145 0 0);
+	--hub-muted: oklch(0.53 0 0);
+	--hub-border: oklch(0.922 0 0);
+	--hub-side: oklch(0.975 0 0);
+	--hub-hover: oklch(0.95 0 0);
+	--hub-current: oklch(0.925 0 0);
+	--hub-ring: oklch(0.708 0 0);
+	--hub-font: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Segoe UI', sans-serif;
+	--hub-side-w: 232px;
+	--hub-rail-w: 53px;
+}
+
+/* The frame takes the whole window; a page's default body margin would ring it. */
+body:has(.hub) {
+	margin: 0;
+}
+
+.hub {
+	display: flex;
+	min-height: 100dvh;
+}
+
+.hub-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+/* The frame's own parts: their type, never the page's. */
+.hub-side,
+.hub-bar,
+.hub-pop {
+	box-sizing: border-box;
+	font-family: var(--hub-font);
+	font-size: 13px;
+	line-height: 1.4;
+	color: var(--hub-fg);
+	-webkit-font-smoothing: antialiased;
+	word-break: keep-all;
+}
+
+.hub-side *,
+.hub-bar *,
+.hub-pop * {
+	box-sizing: border-box;
+}
+
+/* ---- sidebar ---- */
+
+.hub-side {
+	position: sticky;
+	top: 0;
+	z-index: 40;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	width: var(--hub-side-w);
+	height: 100dvh;
+	border-right: 1px solid var(--hub-border);
+	background: var(--hub-side);
+}
+
+.hub-side-head {
+	display: flex;
+	align-items: center;
+	height: 52px;
+	padding: 0 8px;
+	border-bottom: 1px solid var(--hub-border);
+}
+
+.hub-pages {
+	display: grid;
+	flex: 1 1 auto;
+	align-content: start;
+	gap: 2px;
+	padding: 8px;
+	overflow-y: auto;
+}
+
+.hub-page,
+.hub-fold {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 32px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: oklch(0.32 0 0);
+	font: inherit;
+	text-decoration: none;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.hub-page:hover,
+.hub-fold:hover {
+	background: var(--hub-hover);
+	color: var(--hub-fg);
+}
+
+.hub-page[aria-current='page'] {
+	background: var(--hub-current);
+	color: var(--hub-fg);
+	font-weight: 600;
+}
+
+.hub-page-icon {
+	flex: none;
+	color: var(--hub-muted);
+}
+
+.hub-page[aria-current='page'] .hub-page-icon {
+	color: var(--hub-fg);
+}
+
+.hub-page-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.hub-side-foot {
+	padding: 8px;
+	border-top: 1px solid var(--hub-border);
+}
+
+.hub-fold {
+	width: 100%;
+	color: var(--hub-muted);
+	font-size: 12.5px;
+}
+
+.hub-page:focus-visible,
+.hub-fold:focus-visible,
+.hub-switch:focus-visible,
+.hub-icon-button:focus-visible {
+	outline: 2px solid var(--hub-ring);
+	outline-offset: 1px;
+}
+
+/* The rail: the sidebar folded to its icons. */
+@media (min-width: 768px) {
+	.hub-rail .hub-side {
+		width: var(--hub-rail-w);
+	}
+	.hub-rail .hub-side-head,
+	.hub-rail .hub-pages,
+	.hub-rail .hub-side-foot {
+		padding-inline: 8px;
+	}
+	.hub-rail .hub-switch {
+		width: auto;
+		padding: 4px;
+	}
+	.hub-rail .hub-switch-text,
+	.hub-rail .hub-switch-icon {
+		display: none;
+	}
+	.hub-rail .hub-page,
+	.hub-rail .hub-fold {
+		justify-content: center;
+		width: 36px;
+		padding: 0;
+	}
+	.hub-rail .hub-page-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+}
+
+/* ---- switches ---- */
+
+.hub-switch {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	padding: 6px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.hub-switch:hover,
+.hub-switch[data-state='open'] {
+	background: var(--hub-hover);
+}
+
+.hub-switch-mark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	border-radius: 6px;
+	background: var(--hub-fg);
+	color: oklch(0.985 0 0);
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.hub-switch-text {
+	display: grid;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.hub-switch-name {
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hub-switch-kind {
+	overflow: hidden;
+	color: var(--hub-muted);
+	font-size: 11.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hub-switch-icon {
+	flex: none;
+	color: var(--hub-muted);
+}
+
+.hub-pop {
+	z-index: 70;
+	display: flex;
+	flex-direction: column;
+	width: 288px;
+	max-height: min(440px, var(--bits-popover-content-available-height, 440px));
+	padding: 4px;
+	border: 1px solid var(--hub-border);
+	border-radius: 10px;
+	background: oklch(1 0 0);
+	box-shadow:
+		0 1px 2px oklch(0 0 0 / 0.06),
+		0 10px 28px oklch(0 0 0 / 0.12);
+	outline: none;
+}
+
+.hub-cmd {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.hub-cmd-input {
+	height: 34px;
+	margin: 4px 4px 6px;
+	padding: 0 10px;
+	border: 1px solid var(--hub-border);
+	border-radius: 7px;
+	background: var(--hub-side);
+	color: inherit;
+	font: inherit;
+	outline: none;
+}
+
+.hub-cmd-input:focus {
+	border-color: var(--hub-ring);
+}
+
+.hub-cmd-list {
+	min-height: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.hub-cmd-heading {
+	padding: 8px 8px 4px;
+	color: var(--hub-muted);
+	font-size: 11.5px;
+	font-weight: 500;
+}
+
+.hub-cmd-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 7px 8px;
+	border-radius: 6px;
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	outline: none;
+}
+
+.hub-cmd-item[data-selected] {
+	background: var(--hub-hover);
+}
+
+.hub-cmd-item-text {
+	display: grid;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.hub-cmd-item-name {
+	font-weight: 500;
+}
+
+.hub-cmd-item[aria-current='page'] .hub-cmd-item-name {
+	font-weight: 600;
+}
+
+.hub-cmd-item-about {
+	overflow: hidden;
+	color: var(--hub-muted);
+	font-size: 11.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hub-cmd-check {
+	flex: none;
+}
+
+.hub-cmd-empty {
+	padding: 16px 8px;
+	color: var(--hub-muted);
+	font-size: 12.5px;
+	text-align: center;
+}
+
+/* ---- phone: the sidebar is a drawer under a one-line bar ---- */
+
+.hub-bar,
+.hub-scrim {
+	display: none;
+}
+
+.hub-icon-button {
+	display: grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	cursor: pointer;
+}
+
+@media (max-width: 767px) {
+	.hub {
+		display: block;
+	}
+	.hub-bar {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		height: 44px;
+		padding: 0 6px;
+		border-bottom: 1px solid var(--hub-border);
+		background: var(--hub-side);
+	}
+	.hub-bar-where {
+		display: flex;
+		gap: 6px;
+		min-width: 0;
+		overflow: hidden;
+		color: var(--hub-muted);
+		white-space: nowrap;
+	}
+	.hub-bar-project {
+		color: var(--hub-fg);
+		font-weight: 600;
+	}
+	.hub-scrim {
+		position: fixed;
+		inset: 0;
+		z-index: 59;
+		display: block;
+		border: 0;
+		background: oklch(0 0 0 / 0.3);
+	}
+	.hub-side {
+		position: fixed;
+		top: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 60;
+		width: min(280px, 86vw);
+		height: auto;
+		transform: translateX(-100%);
+		transition: transform 0.2s ease;
+	}
+	.hub-side[data-open] {
+		transform: none;
+		box-shadow: 0 0 40px oklch(0 0 0 / 0.2);
+	}
+	.hub-side-foot {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hub-side {
+		transition: none;
+	}
+}

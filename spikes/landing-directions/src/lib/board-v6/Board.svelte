@@ -10,8 +10,8 @@
 	// shows that project's studies, keeps its state under the project's key (the server reads it from
 	// the address: /<kind>/<project>/api/board) and shows only the tabs the project has material for.
 	// The route stands at /<kind>/<project>/board/, so the project is one step up (ROOT) and the site
-	// root three. The board is the hub's one screen: its header switches between the projects' boards
-	// (#lib/hub/boards.ts) and its menu holds the project's other pages.
+	// root three. The hub's frame (#lib/hub/HubShell.svelte, from the root layout) stands around it:
+	// the project switch and the project's other pages.
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { pushState, replaceState } from '$app/navigation';
@@ -85,7 +85,6 @@
 		type V5View
 	} from '#lib/board-v6/facets.js';
 	import { elementsOf, parsePin } from '#lib/board-v6/flow.js';
-	import { boards, pagesOf, rememberBoard } from '#lib/hub/boards.js';
 
 	let { project }: { project: BoardProject } = $props();
 	// Before anything reads the lists: they are the project's from here on (studies.ts).
@@ -108,10 +107,6 @@
 	// always true in the browser, so arriving here from another page put '../../..' before the full
 	// URL and the page lost its styles.
 	const cssHref = browser ? appCss : appCss.startsWith('/') ? `../../..${appCss}` : appCss;
-	// svelte-ignore state_referenced_locally
-	const boardPath = `${project.kind}/${project.id}/board`;
-	// svelte-ignore state_referenced_locally
-	const otherPages = pagesOf(project.kind, project.id);
 
 	let view = $state<V5View>('studies');
 	/** Where the 스펙·용어 사전 view stands (?s=, ?term=); kept while another tab is open. */
@@ -171,7 +166,6 @@
 	const TAB_KEY = `${storage.prefix}-tab`;
 
 	onMount(() => {
-		rememberBoard(boardPath);
 		phone = window.matchMedia('(max-width: 767px)').matches;
 		if (phone) {
 			size = 104;
@@ -715,21 +709,7 @@
 		<header class="sticky top-0 z-30 border-b bg-background" bind:clientHeight={topH}>
 			<!-- Header: title · tabs · actions -->
 			<div class="flex h-13 min-w-0 items-center gap-3 px-4 max-md:h-12 max-md:gap-1.5 max-md:px-2">
-				{#if boards.length > 1}
-					<h1 class="sr-only">{project.name} 보드</h1>
-					<nav aria-label="프로젝트" class="flex shrink-0 items-center gap-3 max-md:gap-2" data-board-projects>
-						{#each boards as b (b.path)}
-							<a
-								href="{ROOT}../../{b.path}/"
-								aria-current={b.path === boardPath ? 'page' : undefined}
-								class={cn('text-sm font-semibold whitespace-nowrap underline-offset-4', b.path === boardPath ? 'text-foreground' : 'text-muted-foreground hover:text-foreground hover:underline')}
-							>{b.name}</a>
-						{/each}
-					</nav>
-					<span class="h-4 w-px shrink-0 bg-foreground/15 max-md:hidden" aria-hidden="true"></span>
-				{:else}
-					<h1 class="text-sm font-semibold whitespace-nowrap max-md:sr-only">{project.name} 보드</h1>
-				{/if}
+				<h1 class="sr-only">{project.name} 보드</h1>
 				<Tabs.List class="h-8 min-w-0 max-md:flex-1">
 					{#each tabs as t (t.id)}
 						{@const iconOnly = t.ref}
@@ -775,19 +755,6 @@
 						<Tooltip.Content>더 보기</Tooltip.Content>
 					</Tooltip.Root>
 					<DropdownMenu.Content align="end" class="w-60">
-						{#if otherPages.length}
-							<DropdownMenu.Group data-board-pages>
-								<DropdownMenu.Label>{project.name} 페이지</DropdownMenu.Label>
-								{#each otherPages as g (g.slug)}
-									<DropdownMenu.Item>
-										{#snippet child({ props })}
-											<a {...props} href="{ROOT}{g.slug}/" data-sveltekit-reload>{g.label}</a>
-										{/snippet}
-									</DropdownMenu.Item>
-								{/each}
-							</DropdownMenu.Group>
-							<DropdownMenu.Separator />
-						{/if}
 						<DropdownMenu.Item onSelect={() => (showHowTo = true)} data-howto><CircleHelp />쓰는 법</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={exportMd}><ClipboardCopy />지금까지의 선택을 글로 복사</DropdownMenu.Item>
 						<DropdownMenu.Item onSelect={() => (showHelp = true)}><Keyboard />단축키 보기<DropdownMenu.Shortcut>?</DropdownMenu.Shortcut></DropdownMenu.Item>

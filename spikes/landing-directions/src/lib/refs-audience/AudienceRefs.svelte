@@ -195,7 +195,6 @@
 <HubFrame
 	base="../../../"
 	title="참고 사이트"
-	trail={[['betlab 보드', '../board/']]}
 >
 	<Tabs.Root value={lens} onValueChange={pickLens} class="grid gap-3">
 		<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
