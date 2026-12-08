@@ -484,9 +484,11 @@ const handler = (req, res) => {
 						if (statErr || !st.isFile()) {
 							// Not a file. Looked for again only when something changed since it was chosen (a
 							// rebuild put a folder in a file's place, say); a folder that is still the root's
-							// answer at that very place is "not found" at once, as before --media.
+							// answer at that very place, or a descriptor that cannot be looked at (an I/O error),
+							// is "not found" at once, as before --media.
 							const changed = () => {
-								if (borrowed || statErr || rootAnswer() !== file) return true;
+								if (statErr) return false;
+								if (borrowed || rootAnswer() !== file) return true;
 								try {
 									const held = fs.fstatSync(fd, { bigint: true });
 									const there = fs.lstatSync(real, { bigint: true });
