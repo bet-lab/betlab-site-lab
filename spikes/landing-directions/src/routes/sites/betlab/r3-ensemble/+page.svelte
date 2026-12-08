@@ -44,7 +44,10 @@
 			const head = parseFloat(getComputedStyle(root).getPropertyValue('--head')) || 72;
 			for (const el of root.querySelectorAll<HTMLElement>('[data-under]')) {
 				const r = el.getBoundingClientRect();
-				if (r.top < head + 46 && r.bottom > 0) el.style.setProperty('--cut', `${head - r.top}px`);
+				// only a block that is at the head line is masked: a mask would cut a focus outline off at the block's edge
+				const near = r.top < head + 46 && r.bottom > 0;
+				el.classList.toggle('under', near);
+				if (near) el.style.setProperty('--cut', `${head - r.top}px`);
 				else el.style.removeProperty('--cut');
 			}
 		};
@@ -240,7 +243,7 @@
 		outline: 2px solid var(--ink);
 		outline-offset: 3px;
 	}
-	.r3 :global([data-under]) {
+	.r3 :global([data-under].under) {
 		-webkit-mask-image: linear-gradient(to bottom, transparent calc(var(--cut, -400px) - 6px), #000 calc(var(--cut, -400px) + 46px));
 		mask-image: linear-gradient(to bottom, transparent calc(var(--cut, -400px) - 6px), #000 calc(var(--cut, -400px) + 46px));
 	}
@@ -417,6 +420,9 @@
 		display: grid;
 		grid-row: 1 / span 6;
 		grid-template-rows: subgrid;
+		/* room around for a focus outline: the fade at the head line masks the block to its box */
+		margin: 0 -8px -8px;
+		padding: 0 8px 8px;
 	}
 	.col ul {
 		display: contents;
@@ -518,6 +524,8 @@
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto auto;
 		gap: 16px clamp(28px, 5vw, 80px);
 		align-items: start;
+		margin: -8px;
+		padding: 8px;
 	}
 	.home {
 		display: inline-flex;
