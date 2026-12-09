@@ -7,6 +7,8 @@
 # Board state (/api/board) goes to ~/Library/Application Support/betlab-site/ (SPIKE_STATE overrides).
 # SPIKE_MEDIA (folders joined with ':') passes each as --media: other preview builds whose pictures
 # and films this build lacks (see serve.mjs).
+# SPIKE_TASTE (one folder) passes it as --taste: the style canvases kept outside the repository,
+# served under /refs/taste/ (see serve.mjs).
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 # SPIKE_LABEL lets a test install run beside the real one.
@@ -112,6 +114,26 @@ install)
     <string>--media</string><string>$dir</string>"
 	done
 
+	# The style canvases' folder (--taste), checked as a --media folder is.
+	taste_args=""
+	if [ -n "${SPIKE_TASTE:-}" ]; then
+		dir="$SPIKE_TASTE"
+		case "$dir" in
+		/*) ;;
+		*) echo "SPIKE_TASTE: $dir is not an absolute path — nothing changed" >&2; exit 1 ;;
+		esac
+		case "/$dir/" in
+		*/../*) echo "SPIKE_TASTE: $dir has \"..\" — give the folder without it; nothing changed" >&2; exit 1 ;;
+		esac
+		if ! /usr/bin/env -i /usr/bin/perl -e 'exit(($ARGV[0] =~ /[&<>\x00-\x1f\x7f]|\xc2[\x80-\x9f]/) ? 1 : 0)' "$dir" 9>&-; then
+			echo "SPIKE_TASTE: $dir has a character the plist cannot hold as is — nothing changed" >&2
+			exit 1
+		fi
+		[ -d "$dir" ] || echo "SPIKE_TASTE: $dir is not a folder yet; the list stays empty until it is" >&2
+		taste_args="
+    <string>--taste</string><string>$dir</string>"
+	fi
+
 	# Each install gets its own id; /healthz echoes it, so we can tell our server from any other.
 	id="$( exec 9>&-; uuidgen | tr 'A-Z' 'a-z' )"
 	plist_text="$( exec 9>&-; cat <<EOF
@@ -128,7 +150,7 @@ install)
     <string>--port</string><string>$port</string>
     <string>--log</string><string>$logdir/$label-access.log</string>
     <string>--id</string><string>$id</string>
-    <string>--state</string><string>$statedir</string>$media_args
+    <string>--state</string><string>$statedir</string>$media_args$taste_args
   </array>
   <key>WorkingDirectory</key><string>$here</string>
   <key>RunAtLoad</key><true/>
