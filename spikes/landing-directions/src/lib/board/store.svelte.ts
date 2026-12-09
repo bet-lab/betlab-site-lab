@@ -3,6 +3,7 @@
 // rolled back on failure); the page re-reads every 8 s and when the tab becomes visible, so
 // answers the assistant writes with curl show up. Without a server (dev server, static hosting)
 // the state lives in this browser's storage only.
+import { beforeNavigate } from '$app/navigation';
 import { seed as betlabSeed } from './seed.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
@@ -31,8 +32,11 @@ export class BoardStore {
 	);
 
 	#nextKey = 1;
-	/** One store sends its edits in click order, including after a rejected edit. */
-	#writes: Promise<boolean> = Promise.resolve(true);
+	/** Item patches commute across IDs. Collection edits wait for all earlier writes because
+	 * their optimistic IDs and their acknowledgments depend on the whole board revision. */
+	#writes = new Map<string | null, Promise<boolean>>();
+	/** Only these acknowledgments still gate a POST that the browser has not received. */
+	#waiting = new Set<Promise<unknown>>();
 	#api: string;
 	#seed: Record<string, ItemState>;
 	#localKey: string;
@@ -44,6 +48,18 @@ export class BoardStore {
 		this.#api = api;
 		this.#seed = seed;
 		this.#localKey = localKey;
+		let navigation = 0;
+		beforeNavigate((event) => {
+			const turn = ++navigation;
+			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
+			const url = event.to.url;
+			event.cancel();
+			// A full-page link can leave as soon as all dependent edits have been dispatched.
+			void (async () => {
+				while (this.#waiting.size && turn === navigation) await Promise.all(this.#waiting);
+				if (turn === navigation) location.assign(url);
+			})();
+		});
 	}
 	#timer: ReturnType<typeof setInterval> | undefined;
 
@@ -203,8 +219,25 @@ export class BoardStore {
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
 		const p: Pending = { key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
-		this.#writes = this.#writes.then(() => this.#save(p));
-		return this.#writes;
+		const target = op.op === 'item' ? op.id : null;
+		const previous = target === null && this.#writes.size
+			? Promise.all(this.#writes.values())
+			: this.#writes.get(target) ?? this.#writes.get(null);
+		let write: Promise<boolean>;
+		if (previous) {
+			this.#waiting.add(previous);
+			write = previous.then(() => {
+				this.#waiting.delete(previous);
+				return this.#save(p);
+			});
+		} else write = this.#save(p);
+		if (target === null) this.#writes.clear();
+		this.#writes.set(target, write);
+		try {
+			return await write;
+		} finally {
+			if (this.#writes.get(target) === write) this.#writes.delete(target);
+		}
 	}
 
 	/** Confirm this pending edit against the server or remove its optimistic effect on failure. */
@@ -213,6 +246,7 @@ export class BoardStore {
 		try {
 			const r = await fetch(this.#api, {
 				method: 'POST',
+				keepalive: true,
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
 				body: JSON.stringify(p.op)
 			});
