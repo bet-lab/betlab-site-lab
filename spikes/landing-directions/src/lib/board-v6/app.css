@@ -18,6 +18,7 @@
 @source "../compare";
 @source "../specs-draft";
 @source "../refs-audience";
+@source "../taste-refs";
 
 @custom-variant dark (&:is(.dark *));
 

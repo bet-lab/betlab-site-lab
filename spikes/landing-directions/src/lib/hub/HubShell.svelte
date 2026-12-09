@@ -13,7 +13,7 @@
 	import shellCss from './shell.css?url';
 	import ProjectSwitch from './ProjectSwitch.svelte';
 	import { rememberProject } from './home.js';
-	import { pathOf, type HubHere } from './projects.js';
+	import { pathOf, type HubHere, type HubPage } from './projects.js';
 
 	let { here, children }: { here: HubHere; children: Snippet } = $props();
 
@@ -194,20 +194,30 @@
 		<div class="hub-side-head">
 			<ProjectSwitch {here} {root} bind:open={switchOpen} onkeydown={ownKeys} />
 		</div>
-		<nav class="hub-pages" aria-label="{here.project.name} 페이지">
-			{#each here.project.pages as g (g.slug)}
-				<a
-					class="hub-page"
-					href="{root}{pathOf(here.project, g)}/"
-					aria-current={g.slug === here.page.slug ? 'page' : undefined}
-					title="{g.label} — {g.about}"
-					data-hub-page={g.slug}
-				>
-					<g.icon class="hub-page-icon" size={16} aria-hidden="true" />
-					<span class="hub-page-label">{g.label}</span>
-				</a>
-			{/each}
-		</nav>
+		{#snippet pageLink(g: HubPage)}
+			<a
+				class="hub-page"
+				href="{root}{pathOf(here.project, g)}/"
+				aria-current={g.slug === here.page.slug ? 'page' : undefined}
+				title="{g.label} — {g.about}"
+				data-hub-page={g.slug}
+			>
+				<g.icon class="hub-page-icon" size={16} aria-hidden="true" />
+				<span class="hub-page-label">{g.label}</span>
+			</a>
+		{/snippet}
+		<div class="hub-navs">
+			<nav class="hub-pages" aria-label="{here.project.name} 페이지">
+				{#each here.project.pages as g (g.slug)}{@render pageLink(g)}{/each}
+			</nav>
+			{#if here.project.shared.length > 0}
+				<!-- The common library: the same in every project (registry.ts, shared). -->
+				<nav class="hub-pages hub-shared" aria-labelledby="hub-shared-title">
+					<span class="hub-group-title" id="hub-shared-title">공통</span>
+					{#each here.project.shared as g (g.slug)}{@render pageLink(g)}{/each}
+				</nav>
+			{/if}
+		</div>
 		<div class="hub-side-foot">
 			<!-- Both faces are in the page; shell.css shows the one the rail calls for, so the button is
 			     right before the script runs. -->
