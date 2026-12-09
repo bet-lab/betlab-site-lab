@@ -215,7 +215,11 @@
 	let playTimer: ReturnType<typeof setTimeout> | undefined;
 	function playLater(ms: number) {
 		clearTimeout(playTimer);
-		playTimer = setTimeout(play, ms);
+		playTimer = setTimeout(() => {
+			playTimer = undefined;
+			// Switched to still images meanwhile: no live study to play (and no turning it back on).
+			if (live) play();
+		}, ms);
 	}
 	function togglePlay() {
 		if (!live) {
