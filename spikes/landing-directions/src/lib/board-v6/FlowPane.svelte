@@ -33,7 +33,10 @@
 	onMount(() => {
 		mounted = true;
 		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		return () => stop();
+		return () => {
+			stop();
+			[...timers, ...retries].forEach(clearTimeout);
+		};
 	});
 
 	const study = $derived(el.study);
@@ -141,7 +144,7 @@
 			currentId = el.id;
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
-			if (pendingPlay || (nav.play && !reduced)) setTimeout(() => play(), 1200);
+			if (pendingPlay || (nav.play && !reduced)) playLater(1200);
 			pendingPlay = false;
 			pendingStart = false;
 		});
@@ -155,7 +158,7 @@
 			// A new size can switch the study between its layouts (phone or desktop positions).
 			w.addEventListener('resize', onScroll, { passive: true });
 			// The person scrolling or pressing keys in the study stops playback.
-			const userStop = () => playing && stop();
+			const userStop = () => (playing || playTimer) && stop();
 			w.addEventListener('wheel', userStop, { passive: true });
 			w.addEventListener('touchmove', userStop, { passive: true });
 			w.addEventListener('keydown', (e) => {
@@ -205,6 +208,14 @@
 	function stop() {
 		playing = false;
 		cancelAnimationFrame(playRaf);
+		// A play still waiting to start (after opening or restarting) gives way to whatever came next.
+		clearTimeout(playTimer);
+		playTimer = undefined;
+	}
+	let playTimer: ReturnType<typeof setTimeout> | undefined;
+	function playLater(ms: number) {
+		clearTimeout(playTimer);
+		playTimer = setTimeout(play, ms);
 	}
 	function togglePlay() {
 		if (!live) {
@@ -224,7 +235,7 @@
 			return;
 		}
 		moveTo(0, false);
-		setTimeout(() => play(), 300);
+		playLater(300);
 	}
 	function seek(p: number) {
 		stop();
