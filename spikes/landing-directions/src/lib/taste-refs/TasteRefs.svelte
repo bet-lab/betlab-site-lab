@@ -365,8 +365,9 @@
 		if (!alive) return;
 		if (ok) {
 			// said once the saved board has it discarded (not a later press of it still saving)
-			// (it takes the place of an earlier discard of the same thing: that one is this one now)
-			if (common.base.items[id]?.bucket === 'drop') saved = [...saved.filter((e) => e.id !== id), { n: mine, id, name }];
+			// (it takes the place of an earlier discard of the same thing, and not of a later one whose save answered first)
+			if (common.base.items[id]?.bucket === 'drop' && !saved.some((e) => e.id === id && e.n > mine))
+				saved = [...saved.filter((e) => e.id !== id), { n: mine, id, name }];
 			copied = false;
 			sendNote = '';
 			reconcile();

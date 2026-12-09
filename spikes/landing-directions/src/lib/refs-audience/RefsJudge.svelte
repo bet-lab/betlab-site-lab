@@ -322,8 +322,8 @@
 		if (!alive) return;
 		if (ok) {
 			// said once the saved board has it discarded (not a later press of it still saving)
-			if (store.base.items[gone.id]?.bucket === 'drop')
-				// (it takes the place of an earlier discard of the same site: that one is this one now)
+			// (it takes the place of an earlier discard of the same site, and not of a later one whose save answered first)
+			if (store.base.items[gone.id]?.bucket === 'drop' && !saved.some((e) => e.id === gone.id && e.n > mine))
 				saved = [...saved.filter((e) => e.id !== gone.id), { n: mine, id: gone.id, slug: gone.slug, group: g, name: gone.name }];
 			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
 			if (!next) toUndo();

@@ -59,8 +59,9 @@
 		if (!button(id)) put?.focus({ preventScroll: true });
 		if (await saving) {
 			// said once the saved board has it discarded (not a later press of it still saving)
-			// (it takes the place of an earlier discard of the same effect: that one is this one now)
-			if (store.base.items[effectEntry(id)]?.bucket === 'drop') saved = [...saved.filter((e) => e.id !== id), { n: mine, id, name }];
+			// (it takes the place of an earlier discard of the same effect, and not of a later one whose save answered first)
+			if (store.base.items[effectEntry(id)]?.bucket === 'drop' && !saved.some((e) => e.id === id && e.n > mine))
+				saved = [...saved.filter((e) => e.id !== id), { n: mine, id, name }];
 			return;
 		}
 		await tick();
