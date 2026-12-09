@@ -1,6 +1,9 @@
 <script lang="ts">
-	// The wordmark's standard on one sheet: every height at its true size with the stroke weight
-	// that goes with it, on a light and on a dark ground. A working page, not a study.
+	// betlab's 브랜드 page, one of the pages every project has (src/lib/hub/registry.ts). Its one view
+	// is the wordmark's standard on one sheet: every height at its true size with the stroke weight
+	// that goes with it, on a light and on a dark ground.
+	import Type from '@lucide/svelte/icons/type';
+	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { sizes, weightAt, type Size } from '#lib/brand/standard.js';
 	import { isBuilt } from '#lib/board/data.js';
@@ -30,91 +33,71 @@
 	// Every study that is built, newest round first as the list has them.
 	const built = { has: (slug: string) => isBuilt('sites', 'betlab', slug) };
 	const pages = directions.filter((d) => built.has(d.slug)).map((d) => ({ slug: d.slug, name: d.label }));
+
+	const tabs: FrameTab[] = [
+		{
+			id: 'wordmark',
+			label: '워드마크',
+			icon: Type,
+			lead: '표준 크기. 높이는 b의 높이(px)다. 줄마다 실제 크기로 그렸고, S는 그 크기에 쓰는 획 굵기다(24px에서 로고 파일의 굵기, 커질수록 가볍게, 작아질수록 조금 굵게). 24px 아래에서는 브랜드의 작은 판 규칙대로 글자 사이가 벌어진다.'
+		}
+	];
 </script>
 
-<svelte:head>
-	<title>betlab 워드마크 — 표준 크기</title>
-</svelte:head>
-
-<main>
-	<header>
-		<h1>betlab 워드마크 — 표준 크기</h1>
-		<p>
-			높이는 b의 높이(px)다. 줄마다 실제 크기로 그렸고, S는 그 크기에 쓰는 획 굵기다(24px에서 로고 파일의 굵기,
-			커질수록 가볍게, 작아질수록 조금 굵게). 24px 아래에서는 브랜드의 작은 판 규칙대로 글자 사이가 벌어진다.
-		</p>
-	</header>
-
-	<div class="sheets">
-		{#each grounds as ground (ground.id)}
-			<!-- The widest row is wider than a small window: the sheet scrolls sideways, by keyboard too. -->
-			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-			<section class="sheet {ground.id}" aria-label="표준 크기, {ground.name}" tabindex="0">
-				<table>
-					<thead>
-						<tr>
-							<th scope="col" class="size">{ground.name}</th>
-							<th scope="col">실제 크기</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each rows as row (row.name)}
+<HubFrame base="../../../" title="betlab · 브랜드" {tabs}>
+	<div class="brand">
+		<div class="sheets">
+			{#each grounds as ground (ground.id)}
+				<!-- The widest row is wider than a small window: the sheet scrolls sideways, by keyboard too. -->
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<section class="sheet {ground.id}" aria-label="표준 크기, {ground.name}" tabindex="0">
+					<table>
+						<thead>
 							<tr>
-								<th scope="row" class="size">
-									<b>{row.px}px</b><code>{row.name}</code><span>{row.use}</span>
-								</th>
-								<td>
-									<Wordmark size={row.name} />
-									<span class="s">S {row.weight}</span>
-								</td>
+								<th scope="col" class="size">{ground.name}</th>
+								<th scope="col">실제 크기</th>
 							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</section>
-		{/each}
-	</div>
-
-	<section class="live">
-		<h2>시안에서 보기</h2>
-		<ul>
-			{#each pages as page (page.slug)}
-				<li><a href="../{page.slug}/">{page.name}</a></li>
+						</thead>
+						<tbody>
+							{#each rows as row (row.name)}
+								<tr>
+									<th scope="row" class="size">
+										<b>{row.px}px</b><code>{row.name}</code><span>{row.use}</span>
+									</th>
+									<td>
+										<Wordmark size={row.name} />
+										<span class="s">S {row.weight}</span>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</section>
 			{/each}
-		</ul>
-	</section>
-</main>
+		</div>
+
+		<section class="live">
+			<h2>시안에서 보기</h2>
+			<ul>
+				{#each pages as page (page.slug)}
+					<li><a href="../{page.slug}/">{page.name}</a></li>
+				{/each}
+			</ul>
+		</section>
+	</div>
+</HubFrame>
 
 <style>
-	main {
-		min-height: 100vh;
-		padding: 32px 24px 80px;
-		background: #f4f4f2;
+	.brand {
+		padding-bottom: 32px;
 		color: #17181b;
-		font:
-			400 14px/1.5 system-ui,
-			-apple-system,
-			'Apple SD Gothic Neo',
-			sans-serif;
-	}
-	header {
-		max-width: 720px;
-		margin-bottom: 28px;
-	}
-	h1 {
-		margin: 0 0 8px;
-		font-size: 22px;
-		font-weight: 600;
-		letter-spacing: -0.01em;
+		font-size: 14px;
+		line-height: 1.5;
 	}
 	h2 {
 		margin: 0 0 6px;
 		font-size: 16px;
 		font-weight: 600;
-	}
-	p {
-		margin: 0;
-		color: #55585e;
 	}
 	code {
 		font:
@@ -202,6 +185,7 @@
 	}
 	.live a {
 		color: inherit;
+		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
 </style>

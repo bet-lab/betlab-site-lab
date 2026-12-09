@@ -4,13 +4,11 @@
 import type { Component } from 'svelte';
 import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 import Type from '@lucide/svelte/icons/type';
-import Sparkles from '@lucide/svelte/icons/sparkles';
-import Users from '@lucide/svelte/icons/users';
-import Palette from '@lucide/svelte/icons/palette';
+import Library from '@lucide/svelte/icons/library';
 import { isBuilt } from '#lib/board/data.js';
 import { registry, type HubIcon, type RegistryPage } from './registry.js';
 
-const icons: Record<HubIcon, Component> = { board: LayoutDashboard, type: Type, sparkles: Sparkles, users: Users, palette: Palette };
+const icons: Record<HubIcon, Component> = { board: LayoutDashboard, type: Type, library: Library };
 
 export type HubPage = Omit<RegistryPage, 'icon'> & { icon: Component };
 

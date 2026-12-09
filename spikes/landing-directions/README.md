@@ -25,7 +25,7 @@ betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려�
 | `/sites/betlab/` | 보드로 바로 넘긴다 | `src/routes/sites/betlab/+page.svelte` |
 | `/sites/betlab/board/` | 보드(탭: 시안·요소·비교·스펙·용어 사전) | `src/lib/board-v6/Board.svelte`가 프로젝트를 받는다 |
 | `/sites/betlab/<시안>/` | 시안 하나 | `src/routes/sites/betlab/<시안>/`, `src/lib/<시안>/` |
-| `/sites/betlab/brand/`, `refs/`, `refs-audience/` | 워드마크 표준 크기, 효과 참고, 참고 사이트 | 허브 사이드바에서 연다 |
+| `/sites/<프로젝트>/brand/`, `refs/` | 브랜드(워드마크), 참고(탭: 사이트 · 효과) — 모든 프로젝트에 같은 이름으로 있는 페이지 | 허브 사이드바에서 연다 |
 | `/sites/betlab/site/` | 사이트 뼈대 — 머리줄 · 메뉴와 그 메뉴가 여는 페이지들(한국어는 `site/ko/` 아래). 시안처럼 틀 없이 서고 허브 목록에는 없다 | `src/routes/sites/betlab/site/`, `src/lib/site/`, 기록 `notes/site.md` |
 
 - 허브의 작업 페이지(보드, 브랜드, 참고 …)는 모두 한 틀 안에 선다 — 왼쪽 사이드바(`src/lib/hub/HubShell.svelte`). 위에 프로젝트 전환(종류별로 묶이고,
@@ -35,8 +35,12 @@ betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려�
   프로젝트나 작업 페이지를 더할 때는 여기에 한 줄을 적고 그 페이지를 짓는다 — 루트 레이아웃(`src/routes/+layout.ts`)이
   목록에 있는 페이지(`/<종류>/<프로젝트>/<페이지>/`)에만 틀을 씌우고, 프로젝트의 첫 페이지가 그 프로젝트가 열리는 곳이다. 지어진 페이지만 보이며 페이지가 하나도
   없는 프로젝트는 빠진다. 시안 페이지는 목록에 넣지 않는다 — 틀도, 틀의 코드도 싣지 않는다.
-- 틀은 자기 스타일 파일(`src/lib/hub/shell.css`, Tailwind 리셋 없음)만 가져와 페이지 안의 디자인을 바꾸지 않는다. Tailwind 페이지는 `src/lib/hub/HubFrame.svelte`
-  (보드와 같은 머리줄)로 짓는다.
+- **모든 프로젝트는 같은 페이지를 같은 이름 · 아이콘 · 주소로 가진다** — 보드(`board`) · 브랜드(`brand`) · 참고(`refs`), 이 순서(`registry.ts`의 `standard`).
+  프로젝트는 각 페이지가 무엇을 담는지만 적는다. 한 프로젝트에만 더 있는 자료는 페이지를 늘리지 않고 그 페이지의 탭으로 둔다(betlab 참고의 효과 탭).
+  어디에도 맞지 않는 페이지만 셋 뒤에 둔다.
+- 틀은 자기 스타일 파일(`src/lib/hub/shell.css`, Tailwind 리셋 없음)만 가져와 페이지 안의 디자인을 바꾸지 않는다. 보드 밖의 작업 페이지는
+  `src/lib/hub/HubFrame.svelte`로 짓는다 — 보드와 같은 머리줄에 그 페이지의 보기를 탭으로 두고(하나여도 탭, 주소는 `?v=<탭>`, 첫 탭은 물음 없음),
+  그 아래 안내 한 줄과 내용.
 - 보드는 하나다. 프로젝트의 시안·요소·저장 이름은 `src/lib/board/projects/<프로젝트>.ts`(형식 `BoardProject`, `src/lib/board/data.ts`)에 두고,
   `src/routes/<종류>/<프로젝트>/board/+page.svelte`가 `<Board project={…} />`로 띄운다. 요소가 없는 프로젝트는 시안 탭만 보인다(`tabs`).
 - 매체 폴더도 같은 길을 따른다 — `static/<종류>/<프로젝트>/<방향>/media/`.

@@ -1,7 +1,10 @@
 <script lang="ts">
-	// dartwork wordmark candidates set in betlab Sans (lowercase), beside the current F2 wordmark.
+	// dartwork's 브랜드 page, one of the pages every project has (src/lib/hub/registry.ts). Its one view
+	// is the wordmark: candidates set in betlab Sans (lowercase), beside the current F2 wordmark.
 	// The outlines were drawn from betlab Sans (bet-lab/betlab-brand at 5ebdc85) with kerning on:
 	// `-nav` at the small optical cut (opsz 24) for heights up to 24px, `-big` at the normal cut.
+	import Type from '@lucide/svelte/icons/type';
+	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import current from '#lib/dartwork/logo/logo-current.svg';
 	import aNav from '#lib/dartwork/logo/logo-a-nav.svg';
@@ -49,11 +52,17 @@
 
 	// Heights of the box: cap height for the current wordmark, height of the d for the candidates.
 	const small = [12, 16, 18, 24];
+
+	const tabs: FrameTab[] = [
+		{
+			id: 'wordmark',
+			label: '워드마크',
+			icon: Type,
+			lead: '후보. betlab Sans 소문자로 짠 dartwork 세 가지와 지금 로고. 큰 크기는 보통 판, 24px 이하는 작은 판 윤곽이다. 지금 로고는 대문자 높이, 후보는 d의 높이를 같은 값에 맞췄다.'
+		}
+	];
 </script>
 
-<svelte:head>
-	<title>dartwork · 워드마크 후보</title>
-</svelte:head>
 
 {#snippet glyph(m: Mark, h: number)}
 	<span
@@ -64,110 +73,78 @@
 	></span>
 {/snippet}
 
-<main>
-	<header class="top">
-		<p class="kicker">dartwork 홈페이지</p>
-		<h1>워드마크 후보</h1>
-		<p class="lede">
-			betlab Sans 소문자로 짠 dartwork 세 가지와 지금 로고. 큰 크기는 보통 판, 24px 이하는 작은 판
-			윤곽이다. 지금 로고는 대문자 높이, 후보는 d의 높이를 같은 값에 맞췄다.
-		</p>
-	</header>
-
-	<section class="band light" id="big-light">
-		<h2>큰 크기 · 밝은 바탕 · 72px</h2>
-		{#each options as o (o.id)}
-			<div class="row">
-				<div class="label"><b>{o.name}</b><span>{o.spec}</span></div>
-				<div class="mark">{@render glyph(o.big, 72)}</div>
-			</div>
-		{/each}
-	</section>
-
-	<section class="band dark" id="big-dark">
-		<h2>큰 크기 · 어두운 바탕 · 72px</h2>
-		{#each options as o (o.id)}
-			<div class="row">
-				<div class="label"><b>{o.name}</b><span>{o.spec}</span></div>
-				<div class="mark">{@render glyph(o.big, 72)}</div>
-			</div>
-		{/each}
-	</section>
-
-	<section class="band light" id="small">
-		<h2>작은 크기 · 12 · 16 · 18 · 24px</h2>
-		{#each options as o (o.id)}
-			<div class="row">
-				<div class="label"><b>{o.name}</b><span>{o.spec}</span></div>
-				<div class="mark sizes">
-					{#each small as h (h)}{@render glyph(o.nav, h)}{/each}
+<HubFrame base="../../../" title="dartwork · 브랜드" {tabs}>
+	<div class="brand">
+		<section class="band light" id="big-light">
+			<h2>큰 크기 · 밝은 바탕 · 72px</h2>
+			{#each options as o (o.id)}
+				<div class="row">
+					<div class="label"><b>{o.name}</b><span>{o.spec}</span></div>
+					<div class="mark">{@render glyph(o.big, 72)}</div>
 				</div>
-			</div>
-		{/each}
-	</section>
+			{/each}
+		</section>
 
-	<section class="band light" id="family">
-		<h2>betlab과 나란히 · 48px</h2>
-		{#each candidates as o (o.id)}
-			<div class="row">
-				<div class="label"><b>{o.name}</b><span>{o.spec}</span></div>
-				<div class="mark pair">
-					<Wordmark size="2xl" label="betlab" />
-					{@render glyph(o.big, 48)}
+		<section class="band dark" id="big-dark">
+			<h2>큰 크기 · 어두운 바탕 · 72px</h2>
+			{#each options as o (o.id)}
+				<div class="row">
+					<div class="label"><b>{o.name}</b><span>{o.spec}</span></div>
+					<div class="mark">{@render glyph(o.big, 72)}</div>
 				</div>
-			</div>
-		{/each}
-	</section>
-</main>
+			{/each}
+		</section>
+
+		<section class="band light" id="small">
+			<h2>작은 크기 · 12 · 16 · 18 · 24px</h2>
+			{#each options as o (o.id)}
+				<div class="row">
+					<div class="label"><b>{o.name}</b><span>{o.spec}</span></div>
+					<div class="mark sizes">
+						{#each small as h (h)}{@render glyph(o.nav, h)}{/each}
+					</div>
+				</div>
+			{/each}
+		</section>
+
+		<section class="band light" id="family">
+			<h2>betlab과 나란히 · 48px</h2>
+			{#each candidates as o (o.id)}
+				<div class="row">
+					<div class="label"><b>{o.name}</b><span>{o.spec}</span></div>
+					<div class="mark pair">
+						<Wordmark size="2xl" label="betlab" />
+						{@render glyph(o.big, 48)}
+					</div>
+				</div>
+			{/each}
+		</section>
+	</div>
+</HubFrame>
 
 <style>
-	:global(body) {
-		margin: 0;
-		background: #f4f4f1;
-	}
-	main {
+	.brand {
 		--ink: #17181b;
-		--paper: #f4f4f1;
+		--paper: #fff;
 		--stage: #1e1f2b;
 		--mute: #6b6c72;
 		color: var(--ink);
-		font-family:
-			'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
-			sans-serif;
 		word-break: keep-all;
+		display: grid;
+		gap: 20px;
+		padding-bottom: 32px;
 	}
-	.top {
-		padding: 56px clamp(16px, 5vw, 64px) 32px;
-		max-width: 880px;
-	}
-	.kicker {
-		margin: 0 0 8px;
-		font-size: 13px;
-		color: var(--mute);
-	}
-	h1 {
-		margin: 0 0 16px;
-		font-size: 32px;
-		font-weight: 600;
-		letter-spacing: -0.01em;
-	}
-	.lede {
-		margin: 0;
-		font-size: 15px;
-		line-height: 1.65;
-		color: #3c3d43;
-	}
+	/* Each ground on a sheet of its own, as on betlab's 브랜드 page. */
 	.band {
-		padding: 40px clamp(16px, 5vw, 64px) 48px;
+		padding: 24px 28px 28px;
+		border: 1px solid #dcdcd8;
 	}
 	.band.light {
 		background: var(--paper);
 		color: var(--ink);
 	}
-	.band.light + .band.light {
-		border-top: 1px solid #deded8;
-	}
 	.band.dark {
+		border-color: var(--stage);
 		background: var(--stage);
 		color: #f1f1ee;
 		--mute: #9a9ba6;

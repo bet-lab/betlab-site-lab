@@ -9,7 +9,7 @@
 // study, so a study loads nothing more than this.
 
 /** A page's icon in the hub's navigation; projects.ts maps each name to its drawing. */
-export type HubIcon = 'board' | 'type' | 'sparkles' | 'users' | 'palette';
+export type HubIcon = 'board' | 'type' | 'library';
 
 export type RegistryPage = {
 	/** Route under the project (/<kind>/<project>/<slug>/). */
@@ -34,7 +34,18 @@ export type RegistryKind = {
 	projects: RegistryProject[];
 };
 
-const board: RegistryPage = { slug: 'board', label: '보드', about: '시안·요소를 고르고 요청한다', icon: 'board' };
+// The pages every project has, in this order, under these names and at these addresses: the frame
+// that is the same from one project to the next. A project says only what each holds for it. A
+// collection a project has more of (betlab's effect recordings beside its reference sites) is a tab
+// of the page, never a page of its own. A page that fits none of these comes after them.
+const standard = {
+	board: { slug: 'board', label: '보드', icon: 'board' },
+	brand: { slug: 'brand', label: '브랜드', icon: 'type' },
+	refs: { slug: 'refs', label: '참고', icon: 'library' }
+} as const satisfies Record<string, Omit<RegistryPage, 'about'>>;
+
+/** One of the standard pages, with what it holds in this project. */
+const page = (which: keyof typeof standard, about: string): RegistryPage => ({ ...standard[which], about });
 
 export const registry: RegistryKind[] = [
 	{
@@ -45,22 +56,13 @@ export const registry: RegistryKind[] = [
 				id: 'betlab',
 				name: 'betlab',
 				about: '연구실 홈페이지',
-				pages: [
-					board,
-					{ slug: 'brand', label: '브랜드', about: '워드마크 표준 크기', icon: 'type' },
-					{ slug: 'refs', label: '효과 참고', about: '참고한 사이트의 효과', icon: 'sparkles' },
-					{ slug: 'refs-audience', label: '참고 사이트', about: '독자 셋과 연구소 구성으로 모은 참고 사이트', icon: 'users' }
-				]
+				pages: [page('board', '시안·요소를 고르고 요청한다'), page('brand', '워드마크 표준 크기'), page('refs', '참고 사이트와 효과 녹화')]
 			},
 			{
 				id: 'dartwork',
 				name: 'dartwork',
 				about: '회사 홈페이지',
-				pages: [
-					board,
-					{ slug: 'logo', label: '워드마크', about: '워드마크 후보 비교', icon: 'type' },
-					{ slug: 'refs', label: '방향 후보', about: '참고한 사이트의 스타일', icon: 'palette' }
-				]
+				pages: [page('board', '시안을 고르고 요청한다'), page('brand', '워드마크 후보 비교'), page('refs', '방향 후보로 모은 참고 사이트')]
 			}
 		]
 	}

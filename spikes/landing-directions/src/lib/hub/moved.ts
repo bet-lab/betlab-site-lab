@@ -48,8 +48,13 @@ export const moves: Move[] = [
 	{ from: 'specs-draft', to: 'sites/betlab/board', tab: 'specs' },
 	{ from: 'specs-draft-v2', to: 'sites/betlab/board', tab: 'specs' },
 	// dartwork's pages stood under /dartwork/ before projects; its index became the project's board.
-	...dartworkRoot.map((slug) => ({ from: `dartwork/${slug}`, to: `sites/dartwork/${slug}` })),
-	{ from: 'dartwork', to: 'sites/dartwork/board', dropQuery: true }
+	...dartworkRoot.map((slug) => ({ from: `dartwork/${slug}`, to: `sites/dartwork/${slug === 'logo' ? 'brand' : slug}` })),
+	{ from: 'dartwork', to: 'sites/dartwork/board', dropQuery: true },
+	// Every project has the same pages under the same names (registry.ts): dartwork's 워드마크 became
+	// its 브랜드, and betlab's reference sites became the 사이트 tab of its 참고 page (the first tab, so
+	// the query of a site, ?lens=…&ref=…, means the same there).
+	{ from: 'sites/dartwork/logo', to: 'sites/dartwork/brand' },
+	{ from: 'sites/betlab/refs-audience', to: 'sites/betlab/refs' }
 ];
 
 /** The first board stood at the root (/); a root address with that board's query goes to the board. */

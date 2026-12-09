@@ -468,7 +468,10 @@ export const refs: Ref[] = lenses.flatMap((l) =>
 
 export const refsOf = (lens: Lens) => refs.filter((r) => r.lens === lens);
 
-/** Path of a reference's file from the page (/<kind>/<project>/refs-audience/). */
-export const clipOf = (r: Ref) => `./media/${r.slug}.mp4`;
-export const posterOf = (r: Ref) => `./media/${r.slug}.jpg`;
-export const stillOf = (r: Ref, i: number) => `./media/${r.slug}-${i}.webp`;
+/** Path of a reference's file from the page (/<kind>/<project>/refs/). The files stay where the page
+ * stood before it became the 참고 page's 사이트 tab (static/sites/betlab/refs-audience/media/): they
+ * are kept out of git, so moving them would break every checkout and preview that has them. */
+const media = '../refs-audience/media';
+export const clipOf = (r: Ref) => `${media}/${r.slug}.mp4`;
+export const posterOf = (r: Ref) => `${media}/${r.slug}.jpg`;
+export const stillOf = (r: Ref, i: number) => `${media}/${r.slug}-${i}.webp`;
