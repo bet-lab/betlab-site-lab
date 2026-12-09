@@ -64,7 +64,7 @@
 	]);
 
 	function restore(id: string) {
-		void store.send({ op: 'item', id, patch: { bucket: null } });
+		return store.send({ op: 'item', id, patch: { bucket: null } });
 	}
 
 	// An effect's old address (/sites/betlab/refs/#e13, from before the tabs) opens its tab at it.

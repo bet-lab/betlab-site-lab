@@ -7,9 +7,11 @@
 	// The marks are saved on the project's board state (its API, one route up; the page holds the
 	// store, so its tab can count them) under each site's id (`ref-<slug>`), which the board's own
 	// views never list; without the preview server they stay in this browser, as on the board.
+	// A site the owner discards (bucket 'drop' on the same entry, as the board's 버림) leaves its group,
+	// its counts and the steps between sites, and waits on the page's 「버린 것」 tab (hub/Discarded.svelte).
 	// Recordings and stills are linked only in the browser (the prerender never follows them), so a
 	// checkout without the media still builds; a file that is not on this machine says so.
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -17,6 +19,7 @@
 	import Film from '@lucide/svelte/icons/film';
 	import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import NoteArea from '#lib/board-v4/NoteArea.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -49,7 +52,8 @@
 		boundList?: boolean;
 	} = $props();
 
-	const sitesOf = (g: string) => sites.filter((s) => s.group === g);
+	/** A group's sites the owner has not discarded. */
+	const sitesOf = (g: string) => sites.filter((s) => s.group === g && store.item(s.id).bucket !== 'drop');
 	const aspect = $derived(ratio === '16/10' ? 'aspect-[16/10]' : 'aspect-video');
 
 	let mounted = $state(false);
@@ -69,10 +73,18 @@
 
 	const info = $derived(groups.find((g) => g.id === group) ?? groups[0]);
 	const list = $derived(sitesOf(info.id));
+	/** The site shown; none when every site of the group was discarded. */
 	const current = $derived(list.find((s) => s.slug === open[info.id]) ?? list[0]);
-	const at = $derived(list.indexOf(current));
-	const mark = $derived(store.item(current.id));
-	const section = $derived(info.sections?.find((s) => s.id === current.section));
+	const at = $derived(current ? list.indexOf(current) : -1);
+	/** Every group's sites in turn: the steps between sites go over a group left empty. */
+	const order = $derived(groups.flatMap((g) => sitesOf(g.id)));
+	const pos = $derived(current ? order.indexOf(current) : -1);
+	const mark = $derived(current ? store.item(current.id) : {});
+	const section = $derived(info.sections?.find((s) => s.id === current?.section));
+	/** The last site discarded here, said under the button with a way back. */
+	let dropped = $state<{ id: string; slug: string; group: string; name: string } | null>(null);
+	/** False once the view is left: a save that answers later changes nothing on the page or in the address. */
+	let alive = true;
 	/** The list under its section headings (one run with no heading when the group has none). */
 	const runs = $derived.by(() => {
 		const out: { heading?: string; sites: JudgeSite[] }[] = [];
@@ -86,15 +98,15 @@
 	});
 	/** The saved marks have been read: a press before that would be made on an empty screen. */
 	const ready = $derived(store.mode !== 'loading');
-	const isFirst = $derived(info.id === groups[0].id && at === 0);
-	const isLast = $derived(info.id === groups[groups.length - 1].id && at === list.length - 1);
+	const isFirst = $derived(pos <= 0);
+	const isLast = $derived(pos < 0 || pos === order.length - 1);
 	/** The recording's button and the stills, under the stage: one row of up to seven, else rows of six. */
-	const cells = $derived((current.clip ? 1 : 0) + current.stills.length);
-	const captioned = $derived(current.stills.some((s) => s.caption));
+	const cells = $derived(current ? (current.clip ? 1 : 0) + current.stills.length : 0);
+	const captioned = $derived(current?.stills.some((s) => s.caption) ?? false);
 
 	/** What the stage is showing, said in a line — for the sites whose stills are described. */
 	const caption = $derived.by(() => {
-		if (!captioned) return undefined;
+		if (!captioned || !current) return undefined;
 		// Nothing on the stage (the file is not on this machine): the stage says so, the line stays empty.
 		if (missing[view === 'clip' ? current.slug : `${current.slug}:${view}`]) return '';
 		return view === 'clip' ? (current.clipCaption ?? '') : (current.stills[view]?.caption ?? '');
@@ -113,7 +125,7 @@
 			group = named.group;
 			open[named.group] = named.slug;
 		} else if (g) group = g.id;
-		view = firstView(current);
+		if (current) view = firstView(current);
 		reveal();
 
 		const mq = matchMedia('(prefers-reduced-motion: reduce)');
@@ -124,13 +136,36 @@
 		};
 		mq.addEventListener('change', onMotion);
 		mounted = true;
-		return () => mq.removeEventListener('change', onMotion);
+		return () => {
+			alive = false;
+			mq.removeEventListener('change', onMotion);
+		};
+	});
+
+	// The shown site changes under the view (a site discarded in another window, read with the store's polling): the
+	// stage starts over on the new one, and the address names it.
+	let shownSlug = '';
+	$effect(() => {
+		const s = current;
+		const slug = s?.slug ?? '';
+		if (slug === shownSlug) return;
+		const before = shownSlug;
+		shownSlug = slug;
+		if (!before || !s) return;
+		untrack(() => {
+			view = firstView(s);
+			if (open[info.id] !== s.slug) {
+				open[info.id] = s.slug;
+				place();
+			}
+		});
 	});
 
 	/** Brings the open site's row into sight inside the list's own scroll (down a bounded list on a
 	 * wide screen, across the row of a narrow one). The page itself does not move. */
 	function reveal() {
 		void tick().then(() => {
+			if (!current) return;
 			const row = document.querySelector<HTMLElement>(`[data-ref="${current.slug}"]`);
 			const nav = row?.closest('nav');
 			if (!row || !nav) return;
@@ -161,12 +196,13 @@
 		const g = groups.find((x) => x.id === next);
 		if (!g || g.id === group) return;
 		group = g.id;
-		view = firstView(current);
+		if (current) view = firstView(current);
 		place();
 		reveal();
 	}
 
 	function select(s: JudgeSite) {
+		dropped = null;
 		group = s.group;
 		open[s.group] = s.slug;
 		view = firstView(s);
@@ -174,16 +210,11 @@
 		reveal();
 	}
 
-	/** The next or the previous site; past the end of a group, the neighbouring group's. */
+	/** The next or the previous site; past the end of a group, the nearest group's with a site left. */
 	function step(d: 1 | -1) {
-		const next = list[at + d];
-		if (next) select(next);
-		else {
-			const g = groups[groups.findIndex((x) => x.id === info.id) + d];
-			if (!g) return;
-			const theirs = sitesOf(g.id);
-			select(d === 1 ? theirs[0] : theirs[theirs.length - 1]);
-		}
+		const next = order[pos + d];
+		if (!next) return;
+		select(next);
 		// The pressed button may be gone (another group's panel is built anew) or disabled (the
 		// first or the last site): the keyboard stays on a step button.
 		void tick().then(() =>
@@ -221,14 +252,51 @@
 		next.focus();
 	}
 
+	/**
+	 * Discard the site shown: the next of its group (else the one before) opens at once, and the address names it. A save
+	 * that fails puts the site back, if the owner is still where the press left the view.
+	 */
+	async function discard() {
+		if (!ready || !current) return;
+		const gone = current;
+		const g = info.id;
+		const next = list[at + 1] ?? list[at - 1];
+		dropped = null;
+		if (next) {
+			open[g] = next.slug;
+			view = firstView(next);
+			place();
+		}
+		const ok = await store.send({ op: 'item', id: gone.id, patch: { bucket: 'drop' } });
+		if (!alive) return;
+		if (ok) {
+			dropped = { id: gone.id, slug: gone.slug, group: g, name: gone.name };
+			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
+			if (!next) void tick().then(() => document.querySelector<HTMLElement>('[data-undo]')?.focus());
+		} else if (next && group === g && open[g] === next.slug) {
+			open[g] = gone.slug;
+			view = firstView(gone);
+			place();
+		}
+	}
+
+	/** 되돌리기: the site comes back, and is opened again. */
+	async function undo() {
+		const d = dropped;
+		if (!d || !(await store.send({ op: 'item', id: d.id, patch: { bucket: null } })) || !alive) return;
+		dropped = null;
+		const s = sites.find((x) => x.slug === d.slug);
+		if (s) select(s);
+	}
+
 	function setLike(v: 1 | -1) {
-		if (!ready) return;
+		if (!ready || !current) return;
 		// The reasons of a like are not those of a dislike: a change of mark starts them over.
 		void store.send({ op: 'item', id: current.id, patch: { like: mark.like === v ? 0 : v, reasons: [] } });
 	}
 
 	function toggleReason(reason: string) {
-		if (!ready) return;
+		if (!ready || !current) return;
 		const had = mark.reasons ?? [];
 		const reasons = had.includes(reason) ? had.filter((x) => x !== reason) : [...had, reason];
 		void store.send({ op: 'item', id: current.id, patch: { reasons } });
@@ -236,7 +304,7 @@
 
 	// The note goes to the site it was typed for, also when another site has been opened since.
 	const saveNote = $derived.by(() => {
-		const target = current.id;
+		const target = current?.id ?? '';
 		return (note: string) => store.send({ op: 'item', id: target, patch: { note } });
 	});
 
@@ -262,7 +330,7 @@
 	<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
 		<Tabs.List aria-label="참고 묶음" class="max-w-full max-sm:flex-wrap max-sm:group-data-horizontal/tabs:h-auto">
 			{#each groups as g (g.id)}
-				<Tabs.Trigger value={g.id} class="gap-1.5 px-2.5">
+				<Tabs.Trigger value={g.id} class="gap-1.5 px-2.5" data-group-tab={g.id}>
 					{g.name}
 					<span class="text-xs text-muted-foreground tabular-nums" aria-label="좋아요 {likes(g.id, 1)}, 싫어요 {likes(g.id, -1)}">
 						{likes(g.id, 1) + likes(g.id, -1)}/{sitesOf(g.id).length}
@@ -277,7 +345,20 @@
 
 	{#each groups as g (g.id)}
 		<Tabs.Content value={g.id} class="mt-0">
-			{#if g.id === info.id}
+			{#if g.id === info.id && !current}
+				<div class="grid h-[calc(100dvh-11.5rem)] place-items-center rounded-lg border bg-muted/40">
+					<div class="grid max-w-sm gap-1 text-center">
+						<p class="text-sm font-medium">{info.name} 묶음의 사이트를 모두 버렸습니다</p>
+						<p class="text-xs text-muted-foreground">「버린 것」 탭에서 되살릴 수 있습니다.</p>
+						{#if dropped}
+							<p class="text-xs text-muted-foreground" role="status">
+								버렸습니다: {dropped.name}
+								<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>
+							</p>
+						{/if}
+					</div>
+				</div>
+			{:else if g.id === info.id && current}
 				<div class="grid grid-cols-[15rem_minmax(0,1fr)_21rem] items-start gap-4 max-xl:grid-cols-[11.5rem_minmax(0,1fr)_17.5rem] max-xl:gap-3 max-lg:grid-cols-1">
 					<!-- The group and its sites -->
 					<div class={cn('grid content-start gap-3', boundList && 'lg:flex lg:max-h-[calc(100dvh-7.5rem)] lg:flex-col')}>
@@ -503,6 +584,18 @@
 							onsave={saveNote}
 							class="min-h-16"
 						/>
+
+						<div class="grid gap-1.5 pt-1">
+							<Button variant="outline" size="sm" class="justify-self-start" disabled={!ready} onclick={discard}><Trash2 />이 사이트 버림</Button>
+							<p class="text-xs leading-relaxed text-muted-foreground" role="status">
+								{#if dropped}
+									버렸습니다: {dropped.name}
+									<button type="button" class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>
+								{:else}
+									낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
+								{/if}
+							</p>
+						</div>
 					</section>
 				</div>
 			{/if}

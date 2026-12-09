@@ -12,7 +12,7 @@
 	// or discard it. A discarded canvas or piece (bucket 'drop' under the same id, in the hub's common
 	// store: serve.mjs, shared/common) leaves the list and the agent's references and waits on the
 	// 「버린 것」 tab, to be brought back or, when the owner asks, cleaned up from the folder.
-	import { onMount } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import Check from '@lucide/svelte/icons/check';
@@ -20,6 +20,7 @@
 	import Search from '@lucide/svelte/icons/search';
 	import SwatchBook from '@lucide/svelte/icons/swatch-book';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
@@ -82,10 +83,15 @@
 	const isDropped = (id: string) => common.item(id).bucket === 'drop';
 	/** The canvases and pieces not discarded. */
 	const live = $derived(canvases.filter((c) => !isDropped(tasteTarget({ canvas: c.slug }))));
-	const piecesOf = (c: Canvas) => c.pieces.filter((p) => !isDropped(tasteTarget({ canvas: c.slug, piece: p.id })));
 	let tab = $state('canvases');
 	/** The last thing discarded here, said under the button with a way back. */
 	let dropped = $state<{ id: string; name: string } | null>(null);
+	/**
+	 * What the address named when the page opened ("taste:<canvas>[/<piece>]", a board request's link, say), if it was
+	 * discarded by then: shown all the same, with 되살리기, so the link keeps its meaning, until the owner opens something
+	 * else. One discarded later, while it is open (in another window), gives way like any other.
+	 */
+	let pinned = $state('');
 
 	// One view, as every hub page shows its views: the canvases, with how many there are.
 	/** What the 「버린 것」 tab lists: a discarded canvas, and a discarded piece of any canvas still in the folder. */
@@ -113,9 +119,28 @@
 			lead: '버린 캔버스와 조각은 목록과 에이전트의 참고에서 빠집니다. 파일은 대화에서 "버린 것 정리해"라고 하면 목록을 확인받고 지웁니다.'
 		}
 	]);
-	const current = $derived(live.find((c) => c.slug === open) ?? live[0]);
-	const currentPieces = $derived(current ? piecesOf(current) : []);
+	const current = $derived(
+		live.find((c) => c.slug === open) ??
+			(pinned && parseTasteTarget(pinned)?.canvas === open ? canvases.find((c) => c.slug === open) : undefined) ??
+			live[0]
+	);
+	const currentPieces = $derived.by(() => {
+		const c = current;
+		if (!c) return [];
+		return c.pieces.filter((p) => {
+			const id = tasteTarget({ canvas: c.slug, piece: p.id });
+			return !isDropped(id) || id === pinned;
+		});
+	});
 	const currentPiece = $derived(currentPieces.find((p) => p.id === piece));
+	/** What is shown was discarded (opened by a link that named it): the 정리 section offers 되살리기 instead. */
+	const shownDropped = $derived.by(() => {
+		if (!current) return '';
+		const whole = tasteTarget({ canvas: current.slug });
+		if (isDropped(whole)) return whole;
+		const one = currentPiece && tasteTarget({ canvas: current.slug, piece: currentPiece.id });
+		return one && isDropped(one) ? one : '';
+	});
 	/** Pieces of the shown canvas that were discarded: the canvas itself still draws them until it is cleaned up. */
 	const droppedHere = $derived(current ? current.pieces.length - currentPieces.length : 0);
 	const shown = $derived.by(() => {
@@ -224,6 +249,9 @@
 	}
 
 	function place() {
+		// Only the canvas view says its place: on the 「버린 것」 tab the address names that tab (HubFrame), and the frame
+		// keeps the canvas view's place for when it comes back.
+		if (tab !== 'canvases') return;
 		const q = new URLSearchParams();
 		if (current) q.set('ref', current.slug);
 		if (piece) q.set('piece', piece);
@@ -233,6 +261,7 @@
 
 	function select(c: Canvas) {
 		if (c.slug === current?.slug) return;
+		pinned = '';
 		open = c.slug;
 		piece = WHOLE;
 		copied = false;
@@ -241,6 +270,7 @@
 	}
 
 	function pickPiece(id: string) {
+		pinned = '';
 		piece = currentPieces.some((p) => p.id === id) ? id : WHOLE;
 		copied = false;
 		place();
@@ -262,20 +292,42 @@
 		if (!ref || !current) return;
 		const id = tasteTarget(ref);
 		const name = handle;
+		pinned = '';
 		if (await common.send({ op: 'item', id, patch: { bucket: 'drop' } })) {
 			dropped = { id, name };
 			copied = false;
 			sendNote = '';
 			reconcile();
+			// With nothing left the page shows its empty state: the keyboard goes to its 되돌리기.
+			if (!live.length) void tick().then(() => document.querySelector<HTMLElement>('[data-undo]')?.focus());
 		}
 	}
 
-	async function restore(id: string) {
-		if (await common.send({ op: 'item', id, patch: { bucket: null } })) {
-			if (dropped?.id === id) dropped = null;
-			reconcile();
+	/** Bring back what was discarded; what 되돌리기 brings back is opened again. */
+	async function restore(id: string, reopen = false) {
+		if (!(await common.send({ op: 'item', id, patch: { bucket: null } }))) return false;
+		if (dropped?.id === id) dropped = null;
+		const t = parseTasteTarget(id);
+		if (reopen && t) {
+			open = t.canvas;
+			piece = t.piece ?? WHOLE;
+			place();
 		}
+		reconcile();
+		return true;
 	}
+
+	// The list changes under the page (a canvas discarded in another window, read with the store's polling; a canvas
+	// that left the folder): the shown canvas and piece follow, and the address with them.
+	$effect(() => {
+		void current?.slug;
+		void currentPieces;
+		untrack(reconcile);
+	});
+	// Back on the canvas view from the 「버린 것」 tab: the address says what is shown again.
+	$effect(() => {
+		if (tab === 'canvases' && status === 'ready') untrack(place);
+	});
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -303,9 +355,15 @@
 		const q = new URLSearchParams(location.search);
 		open = q.get('ref') ?? '';
 		piece = q.get('piece') ?? WHOLE;
+		const named = parseTasteTarget(tasteTarget({ canvas: open, piece: piece || undefined }));
+		if (named) pinned = tasteTarget(named);
 		void load();
 		void loadSent();
-		void common.start().then(reconcile);
+		void common.start().then(() => {
+			const t = parseTasteTarget(pinned);
+			if (t && !isDropped(pinned) && !isDropped(tasteTarget({ canvas: t.canvas }))) pinned = '';
+			reconcile();
+		});
 		// A canvas made, or a request answered, while the page was open shows when the window comes back.
 		const onFocus = () => {
 			void load();
@@ -335,7 +393,7 @@
 
 <HubFrame base={SITE} title="스타일 참고" {tabs} bind:tab>
 	{#if tab === 'dropped'}
-		<Discarded rows={droppedRows} ready={common.mode !== 'loading'} onrestore={restore}>
+		<Discarded rows={droppedRows} ready={common.mode !== 'loading'} onrestore={(id) => restore(id)}>
 			{#snippet thumb(r)}
 				{@const c = canvases.find((x) => x.slug === parseTasteTarget(r.id)?.canvas)}
 				<span class="flex size-full" aria-hidden="true">
@@ -363,6 +421,12 @@
 							? '버린 캔버스는 「버린 것」 탭에서 되살릴 수 있습니다.'
 							: '참고 사이트의 스타일을 캔버스로 뽑으면 여기에 쌓입니다.'}
 				</p>
+				{#if dropped}
+					<p class="text-xs text-muted-foreground" role="status">
+						버렸습니다: <span class="font-mono">{dropped.name}</span>
+						<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>
+					</p>
+				{/if}
 			</div>
 		</div>
 	{:else}
@@ -522,15 +586,23 @@
 
 				<section class="grid content-start gap-2" aria-labelledby="taste-drop-title">
 					<h3 id="taste-drop-title" class="text-xs font-medium text-muted-foreground">정리</h3>
-					<Button variant="outline" size="sm" class="justify-self-start" disabled={common.mode === 'loading'} onclick={discard}>
-						<Trash2 />{currentPiece ? '이 조각 버림' : '이 캔버스 버림'}
-					</Button>
+					{#if shownDropped}
+						<Button variant="outline" size="sm" class="justify-self-start" disabled={common.mode === 'loading'} onclick={() => restore(shownDropped)}>
+							<Undo2 />되살리기
+						</Button>
+					{:else}
+						<Button variant="outline" size="sm" class="justify-self-start" disabled={common.mode === 'loading'} onclick={discard}>
+							<Trash2 />{currentPiece ? '이 조각 버림' : '이 캔버스 버림'}
+						</Button>
+					{/if}
 					<p class="text-xs leading-relaxed text-muted-foreground" role="status">
 						{#if common.error}
 							<span class="text-destructive">{common.error}</span>
+						{:else if shownDropped}
+							{shownDropped === tasteTarget({ canvas: current.slug }) ? '버린 캔버스입니다.' : '버린 조각입니다.'} 목록과 참고에서 빠져 있습니다.
 						{:else if dropped}
 							버렸습니다: <span class="font-mono">{dropped.name}</span>
-							<button type="button" class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id)}>되돌리기</button>
+							<button type="button" class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>
 						{:else}
 							낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 							{#if droppedHere && !currentPiece}버린 조각 {droppedHere}개는 정리할 때까지 전체 보기에 남습니다.{/if}

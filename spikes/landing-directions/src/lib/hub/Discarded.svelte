@@ -21,7 +21,7 @@
 	// The 「버린 것」 tab of a hub page: what the owner discarded there (bucket 'drop' in the page's
 	// store, as on the board), newest first, each with 되살리기. Discarded things leave the page's
 	// lists and an agent's references; their files go when the owner asks for them to be cleaned up.
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { Button } from '#lib/components/ui/button/index.js';
 
@@ -34,17 +34,30 @@
 		rows: DiscardedRow[];
 		/** A small picture of the row (its poster, its colours). */
 		thumb?: Snippet<[DiscardedRow]>;
-		onrestore: (id: string) => void;
+		/** Brings one back; resolves once the store has it (false: not saved, the row stays). */
+		onrestore: (id: string) => Promise<unknown> | void;
 		/** The store has been read: a press before that would be made on an empty screen. */
 		ready?: boolean;
 	} = $props();
 
 	const sorted = $derived([...rows].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')));
+
+	let list = $state<HTMLUListElement>();
+	/** The pressed row goes, and its button with it: the keyboard moves to the row that takes its place, or, with none
+	 * left, to the page's tab. */
+	async function restore(id: string, i: number) {
+		await onrestore(id);
+		await tick();
+		const buttons = list ? [...list.querySelectorAll<HTMLElement>('[data-restore]')] : [];
+		const next = buttons[Math.min(i, buttons.length - 1)];
+		if (next) next.focus();
+		else document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]')?.focus();
+	}
 </script>
 
 {#if sorted.length}
-	<ul class="grid max-w-3xl gap-1.5">
-		{#each sorted as r (r.id)}
+	<ul class="grid max-w-3xl gap-1.5" bind:this={list}>
+		{#each sorted as r, i (r.id)}
 			<li class="flex min-w-0 items-center gap-3 rounded-lg border p-2">
 				{#if thumb}
 					<span class="aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-muted">{@render thumb(r)}</span>
@@ -54,7 +67,7 @@
 					<span class="truncate text-xs text-muted-foreground">{r.sub}</span>
 				</span>
 				{#if dayOf(r.at)}<span class="shrink-0 text-xs text-muted-foreground tabular-nums">{dayOf(r.at)}</span>{/if}
-				<Button variant="outline" size="sm" class="shrink-0" disabled={!ready} onclick={() => onrestore(r.id)}><Undo2 />되살리기</Button>
+				<Button variant="outline" size="sm" class="shrink-0" data-restore disabled={!ready} onclick={() => restore(r.id, i)}><Undo2 />되살리기</Button>
 			</li>
 		{/each}
 	</ul>

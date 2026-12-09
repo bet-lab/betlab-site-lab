@@ -4,6 +4,7 @@
 	// (static/sites/betlab/refs/media/), beside the page. An effect the owner discards (bucket 'drop'
 	// under `fx-<id>` in the project's board state, as the 사이트 tab's sites) leaves the list and
 	// waits on the page's 「버린 것」 tab.
+	import { tick } from 'svelte';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import { effects, concepts, effectEntry } from '#lib/refs/effects.js';
 
@@ -12,8 +13,15 @@
 	/** The last effect discarded here, said at the top with a way back. */
 	let dropped = $state<{ id: string; name: string } | null>(null);
 
+	/** The card goes, and its button with it: the keyboard moves to the next card's 버림 (else the one before). */
 	async function discard(id: string, name: string) {
-		if (await store.send({ op: 'item', id: effectEntry(id), patch: { bucket: 'drop' } })) dropped = { id, name };
+		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
+		const i = all.indexOf(id);
+		const near = all[i + 1] ?? all[i - 1];
+		if (!(await store.send({ op: 'item', id: effectEntry(id), patch: { bucket: 'drop' } }))) return;
+		dropped = { id, name };
+		await tick();
+		document.querySelector<HTMLElement>(`.effects [data-drop="${near}"]`)?.focus({ preventScroll: true });
 	}
 	async function restore(id: string) {
 		if (await store.send({ op: 'item', id: effectEntry(id), patch: { bucket: null } })) dropped = null;
@@ -43,6 +51,7 @@
 </script>
 
 <div class="effects">
+	{#if store.error}<p class="dropped error" role="status">{store.error}</p>{/if}
 	{#if dropped}
 		<p class="dropped" role="status">
 			버렸습니다: {dropped.name}
@@ -71,7 +80,7 @@
 						<p class="use"><b>betlab에서라면</b> {e.use}</p>
 						<p class="actions">
 							<a href={e.url} target="_blank" rel="noopener noreferrer">{e.site} 열기 ↗</a>
-							<button type="button" disabled={store.mode === 'loading'} onclick={() => discard(e.id, `${e.n} ${e.title}`)}>버림</button>
+							<button type="button" data-drop={e.id} disabled={store.mode === 'loading'} onclick={() => discard(e.id, `${e.n} ${e.title}`)}>버림</button>
 						</p>
 					</article>
 				{/each}
@@ -212,6 +221,9 @@
 		margin: 0 0 12px;
 		color: #3c3c39;
 		font-size: 14px;
+	}
+	.error {
+		color: #b42318;
 	}
 	.dropped button {
 		margin-left: 6px;

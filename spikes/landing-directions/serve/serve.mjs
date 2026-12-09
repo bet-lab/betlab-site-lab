@@ -21,7 +21,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { createBoardApi, hasState } from './board-api.mjs';
+import { COMMON, createBoardApi, hasState } from './board-api.mjs';
 
 const args = process.argv.slice(2);
 // Options in pairs (--name value), read left to right so that a value is never read as an option
@@ -77,12 +77,6 @@ const MEDIA = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.mp4', '.webm
  * server (it would then keep its changes in the browser).
  */
 const knownBoards = new Set();
-/**
- * The hub's common store: the state of what every project shares (the 「공통」 pages of the sidebar,
- * src/lib/hub/registry.ts), at /shared/common/api/board, kept like a project's board in
- * <state>/shared/common/. Known whenever there is a state folder: it has no board page of its own.
- */
-const COMMON = 'shared/common';
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** A folder's entries; none when it is gone or not a folder (the build may be being replaced). */
 const entries = (dir) => {
@@ -459,6 +453,7 @@ const handler = (req, res) => {
 				try {
 					const waits = Boolean(stateDir) && boardApi.waiting(key);
 					if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (!waits && stateDir && hasState(stateDir, key)))) knownBoards.add(key);
+					// The hub's common store (board-api.mjs, COMMON) has no board page: it is known wherever state is kept.
 					known = waits || knownBoards.has(key) || (Boolean(stateDir) && key === COMMON);
 				} catch (e) {
 					console.error(`board state lookup failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
