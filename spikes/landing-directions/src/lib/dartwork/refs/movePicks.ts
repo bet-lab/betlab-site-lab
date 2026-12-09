@@ -51,8 +51,14 @@ export async function movePicks(store: BoardStore): Promise<number> {
 		const slug = slugOf(c.url);
 		if (done.has(slug)) continue;
 		const id = `ref-${slug}`;
-		// (the board's own state, with the saves still on their way: a seed is no mark)
-		if (store.state.items[id]?.like === undefined) {
+		// A mark of this site still on its way may yet fail and be undone: the site waits for the
+		// next time, when the board says what it kept.
+		if (store.pending.some((p) => p.op.op === 'item' && p.op.id === id)) {
+			failed = true;
+			continue;
+		}
+		// (the board's confirmed state: a seed is no mark)
+		if (store.base.items[id]?.like === undefined) {
 			if (!(await store.send({ op: 'item', id, patch: { like: 1 } }))) {
 				failed = true;
 				continue;
