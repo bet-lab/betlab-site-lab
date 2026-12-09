@@ -46,7 +46,8 @@ const GAP = 0.05;
  *   what is left before the first and after the last element is empty.
  */
 export function flowOf(slug: string, phone: boolean): Flow {
-	const ref = refLength[slug];
+	// Own entries only: a slug like "constructor" must not find the object's prototype.
+	const ref = Object.hasOwn(refLength, slug) ? refLength[slug] : undefined;
 	const items = elementsOf(slug).map((el) => {
 		// On a phone-width page an element may sit elsewhere (`phoneAt`); its span moves with it,
 		// unless the element gives its phone range itself (`phoneSpan`).
@@ -158,9 +159,10 @@ function stretches(flow: Flow, ids: Set<string>) {
 /**
  * A position carried from one layout's reference units to the other's: to the same element's stretch
  * (its cell and the nearer halves of the empty stretches beside it), whatever order the other layout
- * puts the elements in. Inside the stretch the cell's ends meet their counterparts where both layouts
- * have room on that side; an empty half that one layout lacks goes in with the cell. Carried there and
- * back, a position comes home, and it lands on the element that holds it.
+ * puts the elements in. The element is the one the bar marks there (`currentAt`, ties included). Inside
+ * the stretch the cell's ends meet their counterparts where both layouts have room on that side; an empty
+ * half that one layout lacks goes in with the cell. The result stays just inside the stretch, so the other
+ * layout reads the same element; carried there and back, a position comes home (to well under a pixel).
  */
 export function carryPos(slug: string, pos: number, fromPhone: boolean): number {
 	const from = flowOf(slug, fromPhone);
@@ -171,22 +173,38 @@ export function carryPos(slug: string, pos: number, fromPhone: boolean): number 
 	const ids = new Set(from.cells.flatMap((c) => (c.el && inTo.has(c.el.id) ? [c.el.id] : [])));
 	const src = stretches(from, ids);
 	const dst = stretches(to, ids);
-	const eps = 1e-6;
-	for (const [id, s] of src) {
-		if (pos >= s.b) continue;
-		const d = dst.get(id)!;
-		const pts: [number, number][] = [[s.a, d.a]];
-		if (s.start - s.a > eps && d.start - d.a > eps) pts.push([s.start, d.start]);
-		if (s.b - s.end > eps && d.b - d.end > eps) pts.push([s.end, d.end]);
-		pts.push([s.b, d.b]);
-		let k = 0;
-		while (k + 2 < pts.length && pts[k + 1][0] <= pos) k++;
-		const [x0, y0] = pts[k];
-		const [x1, y1] = pts[k + 1];
-		return x1 > x0 ? y0 + ((pos - x0) / (x1 - x0)) * (y1 - y0) : y0;
-	}
+	const here = currentAt(from, pos)?.id;
+	const id = here && src.has(here) ? here : [...src].find(([, s]) => pos < s.b)?.[0];
 	// No element in both layouts: the same share of the study.
-	return (pos * to.length) / from.length;
+	if (id == null) return (pos * to.length) / from.length;
+	const s = src.get(id)!;
+	const d = dst.get(id)!;
+	const eps = 1e-6;
+	const pts: [number, number][] = [[s.a, d.a]];
+	if (s.start - s.a > eps && d.start - d.a > eps) pts.push([s.start, d.start]);
+	if (s.b - s.end > eps && d.b - d.end > eps) pts.push([s.end, d.end]);
+	pts.push([s.b, d.b]);
+	const x = Math.min(s.b, Math.max(s.a, pos));
+	let k = 0;
+	while (k + 2 < pts.length && pts[k + 1][0] <= x) k++;
+	const [x0, y0] = pts[k];
+	const [x1, y1] = pts[k + 1];
+	const y = x1 > x0 ? y0 + ((x - x0) / (x1 - x0)) * (y1 - y0) : y0;
+	// A stretch's ends are shared with its neighbours: keep off them.
+	const inset = Math.min(1e-5, (d.b - d.a) / 4);
+	return Math.min(d.b - inset, Math.max(d.a + inset, y));
+}
+
+/**
+ * A position rounded to two decimals, as a pin writes it, without leaving the element the bar marks there:
+ * of the two neighbouring values, the nearer one that stays (a stretch is wider than one step, so one does).
+ */
+export function roundInPlace(flow: Flow, pos: number): number {
+	const el = currentAt(flow, pos)?.id;
+	const lo = Math.floor(pos * 100) / 100;
+	const hi = Math.ceil(pos * 100) / 100;
+	const near = pos - lo <= hi - pos ? [lo, hi] : [hi, lo];
+	return near.find((v) => currentAt(flow, v)?.id === el) ?? near[0];
 }
 
 /** The element at a position: the one whose cell holds it (in an empty cell, the nearer side). */
@@ -222,8 +240,9 @@ export const fromRef = (refPos: number, pageLen: number, refLen: number) =>
 
 // --- Pins ---
 export const PIN = /^([a-z0-9][a-z0-9-]{0,63})@(m?)(\d{1,3}(?:\.\d{1,2})?)$/;
+/** A pin's id: the position in the units of the layout it is written in ("@m": phone), rounded in place. */
 export const pinId = (slug: string, pos: number, phone: boolean) =>
-	`${slug}@${phone ? 'm' : ''}${(Math.round(pos * 100) / 100).toFixed(2)}`;
+	`${slug}@${phone ? 'm' : ''}${roundInPlace(flowOf(slug, phone), pos).toFixed(2)}`;
 /**
  * A pin read: `raw` is the position as written (phone units for "@m"), `pos` the position to open it at,
  * in desktop units for every pin (a phone pin carried with `carryPos`). Whoever opens a pin passes only

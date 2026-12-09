@@ -9,7 +9,7 @@
 	import { thumbOf, type BoardEl } from '../board/studies.js';
 	import { ROOT } from '../board-v2/model.js';
 	import FlowBar from './FlowBar.svelte';
-	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinsInDesktopUnits, toRef } from './flow.js';
+	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinId, pinsInDesktopUnits, toRef } from './flow.js';
 
 	type Props = {
 		/** The element shown in the panel (the still image is its thumbnail). */
@@ -220,8 +220,7 @@
 		// A pin is in reference units too, so it points at the same scene from any screen size.
 		measure();
 		const desk = phone && pinsInDesktopUnits(study);
-		const at = desk ? carryPos(study, pos, true) : pos;
-		onpin(`${study}@${phone && !desk ? 'm' : ''}${(Math.round(at * 100) / 100).toFixed(2)}`);
+		onpin(pinId(study, desk ? carryPos(study, pos, true) : pos, phone && !desk));
 	}
 
 	let startX = 0;
