@@ -227,8 +227,11 @@
 		reveal();
 	}
 
+	/** The discards whose 되돌리기 is saving: opening another site keeps them, so one that fails is said again. */
+	const undoing = new Set<string>();
+
 	function select(s: JudgeSite) {
-		saved = [];
+		saved = saved.filter((e) => undoing.has(e.id));
 		show(s);
 	}
 
@@ -320,7 +323,9 @@
 	function undo() {
 		const d = dropped;
 		if (!d) return;
+		undoing.add(d.id);
 		const saving = store.send({ op: 'item', id: d.id, patch: { bucket: null } });
+		void saving.then(() => undoing.delete(d.id));
 		// Only what the store shows as back is opened (a change it could not even start to save leaves the view as it is).
 		if (store.item(d.id).bucket !== 'drop') {
 			const s = sites.find((x) => x.slug === d.slug);
@@ -400,7 +405,7 @@
 						{#if dropped}
 							<p class="text-xs text-muted-foreground" role="status">
 								버렸습니다: {dropped.name}
-								<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>
+								{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>{/key}
 							</p>
 						{/if}
 					</div>
@@ -637,7 +642,7 @@
 							<p class="text-xs leading-relaxed text-muted-foreground" role="status">
 								{#if dropped}
 									버렸습니다: {dropped.name}
-									<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>
+									{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>{/key}
 								{:else}
 									낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 								{/if}

@@ -94,7 +94,7 @@
 	{#if dropped}
 		<p class="dropped" role="status">
 			버렸습니다: {dropped.name}
-			<button type="button" data-undo onclick={() => dropped && restore(dropped.id)}>되돌리기</button>
+			{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} onclick={() => dropped && restore(dropped.id)}>되돌리기</button>{/key}
 		</p>
 	{/if}
 	{#each groups as g (g.id)}

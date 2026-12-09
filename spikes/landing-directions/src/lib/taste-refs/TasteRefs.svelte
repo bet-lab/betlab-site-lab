@@ -494,7 +494,7 @@
 				{#if dropped}
 					<p class="text-xs text-muted-foreground" role="status">
 						버렸습니다: <span class="font-mono">{dropped.name}</span>
-						<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>
+						{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
 					</p>
 				{/if}
 			</div>
@@ -671,7 +671,7 @@
 							{shownDropped === tasteTarget({ canvas: current.slug }) ? '버린 캔버스입니다.' : '버린 조각입니다.'} 목록과 참고에서 빠져 있습니다.
 						{:else if dropped}
 							버렸습니다: <span class="font-mono">{dropped.name}</span>
-							<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>
+							{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
 						{:else if !common.error}
 							낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 							{#if droppedHere && !currentPiece}버린 조각 {droppedHere}개는 정리할 때까지 전체 보기에 남습니다.{/if}
