@@ -68,6 +68,8 @@
 	/** Requests naming a canvas, from every project's board; null where the board cannot be read. */
 	let sent = $state<Sent[]>([]);
 	let boardsReachable = $state(true);
+	/** False once the page is left: a list that arrives later changes nothing, least of all the address. */
+	let alive = true;
 
 	// One view, as every hub page shows its views: the canvases, with how many there are.
 	const tabs: FrameTab[] = $derived([
@@ -171,10 +173,12 @@
 	 * shown canvas does not have is dropped, and the address says what is shown.
 	 */
 	function reconcile() {
-		if (!current) return;
-		const changed = open !== current.slug || (piece !== WHOLE && !current.pieces.some((p) => p.id === piece));
+		if (!alive || !current) return;
+		// another canvas shown in place of one that is gone starts whole, even if it has a piece of the same name
+		const gone = open !== '' && open !== current.slug;
+		const changed = gone || open !== current.slug || (piece !== WHOLE && !current.pieces.some((p) => p.id === piece));
 		open = current.slug;
-		if (!current.pieces.some((p) => p.id === piece)) piece = WHOLE;
+		if (gone || !current.pieces.some((p) => p.id === piece)) piece = WHOLE;
 		if (changed) place();
 	}
 
@@ -246,7 +250,10 @@
 			void loadSent();
 		};
 		window.addEventListener('focus', onFocus);
-		return () => window.removeEventListener('focus', onFocus);
+		return () => {
+			alive = false;
+			window.removeEventListener('focus', onFocus);
+		};
 	});
 
 	function onListKey(e: KeyboardEvent) {
