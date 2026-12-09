@@ -254,22 +254,47 @@ const TASTE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 /** Larger than any canvas file; a bigger one is refused rather than read into memory. */
 const TASTE_MAX = 4 * 1024 * 1024;
 
+/** A piece's id, as a board request may name it (board-api.mjs, taste:<canvas>/<piece>). */
+const TASTE_PIECE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
 /**
  * A file inside the canvases' folder, read whole: null when it is not there, not a file, too large,
- * or leads out of the folder. Opened as `locate` resolved it, refusing a link in its place, and the
- * open file must be the one standing there (same device and inode), as for the build's files.
+ * or reached through a link. Nothing in the folder may be a link: the path, resolved, must be the
+ * path asked for, so a name can never lend another file's bytes (a "preview.svg" leading to the
+ * source capture) or step outside. Opened refusing a link in its place; then the open file must still
+ * be the one standing at that path (same device and inode, the path again free of links), so a folder
+ * swapped for a link while it was being opened is refused too. At most TASTE_MAX bytes are read, even
+ * from a file that grows meanwhile.
  */
 const readTaste = async (file) => {
 	const real = locate(file, tasteRoot);
 	if (real === 'missing' || real === 'unusable' || real === 'outside') return null;
+	let expected;
+	try {
+		expected = path.join(realpath(tasteRoot), path.relative(tasteRoot, file));
+	} catch {
+		return null;
+	}
+	if (real !== expected) return null;
 	let handle;
 	try {
 		handle = await fs.promises.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
 		const st = await handle.stat({ bigint: true });
 		if (!st.isFile() || st.size > BigInt(TASTE_MAX)) return null;
-		const there = fs.lstatSync(real, { bigint: true });
+		if (realpath(file) !== expected) return null;
+		const there = fs.lstatSync(expected, { bigint: true });
 		if (there.dev !== st.dev || there.ino !== st.ino) return null;
-		return { body: await handle.readFile(), mtime: Number(st.mtimeMs) };
+		const chunks = [];
+		let total = 0;
+		const buf = Buffer.allocUnsafe(64 * 1024);
+		for (;;) {
+			const { bytesRead } = await handle.read(buf, 0, buf.length, null);
+			if (!bytesRead) break;
+			total += bytesRead;
+			if (total > TASTE_MAX) return null;
+			chunks.push(Buffer.from(buf.subarray(0, bytesRead)));
+		}
+		return { body: Buffer.concat(chunks, total), mtime: Number(st.mtimeMs) };
 	} catch {
 		return null;
 	} finally {
@@ -310,7 +335,8 @@ const describeTaste = async (slug) => {
 		const name = /\bdata-name="([^"]*)"/.exec(m[1])?.[1];
 		// its width at 1:1 (data-w; the canvas's own default when absent), for showing it alone
 		const w = Number(/\bdata-w="(\d{2,4})"/.exec(m[1])?.[1] ?? 640);
-		if (id && name) pieces.push({ id: unescapeHtml(id), name: unescapeHtml(name), w });
+		// only an id a board request can name: one the request form could not send is not offered
+		if (id && name && TASTE_PIECE.test(unescapeHtml(id))) pieces.push({ id: unescapeHtml(id), name: unescapeHtml(name), w });
 	}
 	// Where the canvas is on this machine, for a reference an agent can open (home written as ~).
 	const home = os.homedir();
@@ -323,8 +349,12 @@ const describeTaste = async (slug) => {
 const tasteRoute = (req, res, url, done) => {
 	const m = /^\/refs\/taste\/(?:(index\.json)|([a-z0-9][a-z0-9-]{0,63})(\/(.*))?)$/.exec(url.pathname);
 	if (!tasteRoot || !/^\/refs\/taste(\/|$)/.test(url.pathname)) return false;
+	// A canvas is a page copied from another site's styles: opened anywhere, also directly in a tab, it
+	// runs sandboxed (its own opaque origin, scripts only), never with the hub's origin, so it cannot
+	// read or change a board.
 	const send = (status, type, body) => {
-		res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+		const sandbox = /^(text\/html|image\/svg\+xml)/.test(type) ? { 'content-security-policy': 'sandbox allow-scripts' } : {};
+		res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', ...sandbox });
 		res.end(req.method === 'HEAD' ? undefined : body);
 		done(status);
 	};
