@@ -5,7 +5,7 @@
 // the state lives in this browser's storage only.
 import { seed as betlabSeed } from './seed.js';
 import { withSeed } from './merge.js';
-import { applyOp, asState, emptyState, wholeState, type BoardOp } from './ops.js';
+import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
 
 const API = './api/board';
@@ -105,10 +105,9 @@ export class BoardStore {
 
 	/**
 	 * What the board API answered: the state; 'none' when it is certain there is no board API here
-	 * (an answer that is neither JSON nor a server error: the 404 of static hosting or of a dev
-	 * server); 'broken' when there may be one and it gave no state — a server error of any kind (a
-	 * proxy's 502 page while the server restarts, the API's own 500), no connection, an unknown
-	 * shape. Only 'none' sends the page to browser storage: after anything else the board is read
+	 * (a 404 or the non-JSON page of a static host); 'broken' when there may be one and it gave
+	 * no state (a temporary HTTP refusal, no connection, or an unreadable board).
+	 * Only 'none' sends the page to browser storage: after anything else the board is read
 	 * again, or presses made meanwhile would stay in this browser and look saved.
 	 */
 	async #fetch(): Promise<BoardState | 'none' | 'broken'> {
@@ -118,10 +117,11 @@ export class BoardStore {
 		} catch {
 			return 'broken';
 		}
-		if (r.status >= 500) return 'broken';
-		if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return 'none';
+		if (r.status === 404) return 'none';
+		if (!r.ok) return 'broken';
+		if (!(r.headers.get('content-type') ?? '').includes('json')) return 'none';
 		try {
-			return asState(await r.json()) ?? 'broken';
+			return wholeState(await r.json()) ?? 'broken';
 		} catch {
 			return 'broken';
 		}
@@ -206,7 +206,7 @@ export class BoardStore {
 				body: JSON.stringify(op)
 			});
 			const body = await r.json().catch(() => null);
-			const got = r.ok ? asState(body) : null;
+			const got = r.ok ? wholeState(body) : undefined;
 			if (got) {
 				if (got.rev >= this.base.rev) this.base = got;
 				ok = true;
