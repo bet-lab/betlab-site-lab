@@ -89,8 +89,9 @@
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
 	/**
-	 * Counts the discards pressed here. The line says the last one pressed of those saved: one pressed earlier whose save
-	 * answers later does not take its place, and one pressed later that fails leaves it.
+	 * Counts the discards pressed here. The line says the last one pressed of those saved and still discarded: one pressed
+	 * earlier whose save answers later does not take its place, one pressed later that fails leaves it, and one brought
+	 * back before its save answered is not said at all.
 	 */
 	let discards = 0;
 	let saidOf = 0;
@@ -347,7 +348,7 @@
 		const ok = await common.send({ op: 'item', id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
-			if (mine > saidOf) {
+			if (mine > saidOf && isDropped(id)) {
 				saidOf = mine;
 				lastDropped = { id, name };
 			}
@@ -495,6 +496,7 @@
 							? '버린 캔버스는 「버린 것」 탭에서 되살릴 수 있습니다.'
 							: '참고 사이트의 스타일을 캔버스로 뽑으면 여기에 쌓입니다.'}
 				</p>
+				{#if common.error}<p class="text-xs text-destructive" role="status">{common.error}</p>{/if}
 				{#if dropped}
 					<p class="text-xs text-muted-foreground" role="status">
 						버렸습니다: <span class="font-mono">{dropped.name}</span>

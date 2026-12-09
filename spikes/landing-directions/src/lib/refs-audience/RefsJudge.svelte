@@ -86,8 +86,9 @@
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && store.item(lastDropped.id).bucket === 'drop' ? lastDropped : null);
 	/**
-	 * Counts the discards pressed here. The line says the last one pressed of those saved: one pressed earlier whose save
-	 * answers later does not take its place, and one pressed later that fails leaves it.
+	 * Counts the discards pressed here. The line says the last one pressed of those saved and still discarded: one pressed
+	 * earlier whose save answers later does not take its place, one pressed later that fails leaves it, and one brought
+	 * back before its save answered is not said at all.
 	 */
 	let discards = 0;
 	let saidOf = 0;
@@ -293,7 +294,7 @@
 		const ok = await store.send({ op: 'item', id: gone.id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
-			if (mine > saidOf) {
+			if (mine > saidOf && store.item(gone.id).bucket === 'drop') {
 				saidOf = mine;
 				lastDropped = { id: gone.id, slug: gone.slug, group: g, name: gone.name };
 			}
