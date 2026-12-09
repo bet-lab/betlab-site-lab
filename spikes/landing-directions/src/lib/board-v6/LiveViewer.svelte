@@ -25,7 +25,7 @@
 		/** Element ids that ← → move through (and that the panel may follow to). */
 		list: string[];
 		startId: string;
-		/** Open at this scroll position instead of the element's (a pin). */
+		/** Open at this scroll position instead of the element's (a pin; desktop units, carried to the layout on screen). */
 		startAt?: number;
 		/** Start playing the whole study (from `startAt`, usually 0). */
 		autoplay?: boolean;

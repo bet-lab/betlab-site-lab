@@ -114,12 +114,11 @@
 			const start = pendingStart;
 			const at = nav.at;
 			const e = el;
-			const desk = pinsInDesktopUnits(study);
-			// Worked out for the layout on screen at each try. A pin of a study kept in desktop units is
-			// carried to that layout.
+			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
+			// (`parsePin`) and is carried to that layout.
 			moveTo((ph) => {
 				if (start) return 0;
-				if (at != null) return ph && desk ? carryPos(study, at, false) : at;
+				if (at != null) return ph ? carryPos(study, at, false) : at;
 				return ph ? (e.phoneAt ?? e.at) : e.at;
 			}, true);
 			currentId = el.id;

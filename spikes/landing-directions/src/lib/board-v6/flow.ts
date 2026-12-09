@@ -130,58 +130,63 @@ export function phoneLayout(slug: string, w: Window) {
 }
 
 /**
- * A study that gives `desktopWhen` keeps its pins in desktop units, whichever layout they were made in:
- * which layout a page takes depends on more than the window's width there, so a pin opens on the same
- * scene in either layout (a request carries only the position).
+ * A study that gives `desktopWhen` writes its pins in desktop units, whichever layout they were made in
+ * (which layout its page takes depends on more than the window's width, so "@m" would say little); other
+ * studies write a pin made on a phone-width page as "@m" in phone units. Either way `parsePin` gives the
+ * position to open in desktop units.
  */
 export const pinsInDesktopUnits = (slug: string) => !!refLength[slug]?.desktopWhen;
 
 /**
- * A position carried from one layout's reference units to the other's. The two ends of each element's
- * cell meet their counterparts in the other layout, and so do the two ends of the study; between them the
- * position keeps its share of the stretch (inside a cell, or in the empty stretch between two cells).
- * A stretch that one layout has and the other lacks does not shrink to a point: between two cells its two
- * ends meet halfway, so each half goes with the cell beside it (as `currentAt` reads an empty cell); at
- * either end of the study it joins the cell beside it. Carried there and back, a position comes home.
+ * Each element's stretch of a flow: its cell and the nearer half of the empty stretch on either side (the
+ * first and last also reach the study's ends) — where `currentAt` reads that element. Only elements in
+ * `ids` count; the stretches follow one another and cover the study.
+ */
+function stretches(flow: Flow, ids: Set<string>) {
+	const cells = flow.cells.filter((c) => c.el && ids.has(c.el.id));
+	return new Map(
+		cells.map((c, i) => {
+			const prev = cells[i - 1];
+			const next = cells[i + 1];
+			const a = prev ? (prev.end + c.start) / 2 : 0;
+			const b = next ? (c.end + next.start) / 2 : flow.length;
+			return [c.el!.id, { a, b, start: c.start, end: c.end }];
+		})
+	);
+}
+
+/**
+ * A position carried from one layout's reference units to the other's: to the same element's stretch
+ * (its cell and the nearer halves of the empty stretches beside it), whatever order the other layout
+ * puts the elements in. Inside the stretch the cell's ends meet their counterparts where both layouts
+ * have room on that side; an empty half that one layout lacks goes in with the cell. Carried there and
+ * back, a position comes home, and it lands on the element that holds it.
  */
 export function carryPos(slug: string, pos: number, fromPhone: boolean): number {
 	const from = flowOf(slug, fromPhone);
 	const to = flowOf(slug, !fromPhone);
 	if (pos <= 0) return 0;
 	if (pos >= from.length) return to.length;
+	const inTo = new Set(to.cells.flatMap((c) => (c.el ? [c.el.id] : [])));
+	const ids = new Set(from.cells.flatMap((c) => (c.el && inTo.has(c.el.id) ? [c.el.id] : [])));
+	const src = stretches(from, ids);
+	const dst = stretches(to, ids);
 	const eps = 1e-6;
-	const end: [number, number] = [from.length, to.length];
-	const matched: [number, number][] = [];
-	for (const c of from.cells) {
-		const d = c.el ? to.cells.find((x) => x.el?.id === c.el?.id) : undefined;
-		if (!d) continue;
-		for (const p of [
-			[c.start, d.start],
-			[c.end, d.end]
-		] as [number, number][]) {
-			const last = matched[matched.length - 1];
-			// Cells the other layout puts in another order are left out: both sides stay in order.
-			if (!last || (p[0] >= last[0] && p[1] >= last[1])) matched.push(p);
-		}
+	for (const [id, s] of src) {
+		if (pos >= s.b) continue;
+		const d = dst.get(id)!;
+		const pts: [number, number][] = [[s.a, d.a]];
+		if (s.start - s.a > eps && d.start - d.a > eps) pts.push([s.start, d.start]);
+		if (s.b - s.end > eps && d.b - d.end > eps) pts.push([s.end, d.end]);
+		pts.push([s.b, d.b]);
+		let k = 0;
+		while (k + 2 < pts.length && pts[k + 1][0] <= pos) k++;
+		const [x0, y0] = pts[k];
+		const [x1, y1] = pts[k + 1];
+		return x1 > x0 ? y0 + ((pos - x0) / (x1 - x0)) * (y1 - y0) : y0;
 	}
-	const pts: [number, number][] = [[0, 0]];
-	for (const p of [...matched, end]) {
-		const n = pts.length - 1;
-		const last = pts[n];
-		const flatX = p[0] - last[0] < eps;
-		const flatY = p[1] - last[1] < eps;
-		if (!flatX && !flatY) pts.push(p);
-		else if (p === end) {
-			if (n > 0) pts[n] = p;
-			else pts.push(p);
-		} else if (n > 0 && !(flatX && flatY)) pts[n] = [(last[0] + p[0]) / 2, (last[1] + p[1]) / 2];
-	}
-	let k = 0;
-	while (k + 1 < pts.length && pts[k + 1][0] <= pos) k++;
-	const [x0, y0] = pts[k];
-	const [x1, y1] = pts[Math.min(k + 1, pts.length - 1)];
-	const y = x1 > x0 ? y0 + ((pos - x0) / (x1 - x0)) * (y1 - y0) : y0;
-	return Math.min(to.length, Math.max(0, y));
+	// No element in both layouts: the same share of the study.
+	return (pos * to.length) / from.length;
 }
 
 /** The element at a position: the one whose cell holds it (in an empty cell, the nearer side). */
@@ -219,9 +224,29 @@ export const fromRef = (refPos: number, pageLen: number, refLen: number) =>
 export const PIN = /^([a-z0-9][a-z0-9-]{0,63})@(m?)(\d{1,3}(?:\.\d{1,2})?)$/;
 export const pinId = (slug: string, pos: number, phone: boolean) =>
 	`${slug}@${phone ? 'm' : ''}${(Math.round(pos * 100) / 100).toFixed(2)}`;
-export function parsePin(id: string): { slug: string; pos: number; phone: boolean } | undefined {
+/**
+ * A pin read: `raw` is the position as written (phone units for "@m"), `pos` the position to open it at,
+ * in desktop units for every pin (a phone pin carried with `carryPos`). Whoever opens a pin passes only
+ * `pos`, and the viewer carries it to the layout on screen, so a pin opens on the scene it was made on
+ * in either layout.
+ */
+export function parsePin(
+	id: string
+): { slug: string; pos: number; raw: number; phone: boolean } | undefined {
 	const m = PIN.exec(id);
-	return m ? { slug: m[1], pos: Number(m[3]), phone: m[2] === 'm' } : undefined;
+	if (!m) return undefined;
+	const slug = m[1];
+	const raw = Number(m[3]);
+	const phone = m[2] === 'm';
+	return {
+		slug,
+		raw,
+		phone,
+		// Worked out only when read (labels need only `raw`).
+		get pos() {
+			return phone ? carryPos(slug, raw, true) : raw;
+		}
+	};
 }
 
 const studyShort = (slug: string) => studyBySlug.get(slug)?.label.replace(/\s+/g, '') ?? slug;
@@ -233,7 +258,7 @@ export function targetLabel(id: string): string {
 	const taste = parseTasteTarget(id);
 	if (taste) return `스타일 ${tasteHandle(taste)}`;
 	const p = parsePin(id);
-	if (p) return `${studyShort(p.slug)}@${p.phone ? 'm' : ''}${p.pos.toFixed(2)}`;
+	if (p) return `${studyShort(p.slug)}@${p.phone ? 'm' : ''}${p.raw.toFixed(2)}`;
 	return studyShort(id);
 }
 
