@@ -9,10 +9,13 @@
 	import { firstBoardKeys, homePath, lastProject } from './home.js';
 
 	let {
-		base
+		base,
+		legacyBoard = false
 	}: {
 		/** Path from this page to the site's root ('./', '../'). */
 		base: string;
+		/** Only the site root once hosted the board with the old query format. */
+		legacyBoard?: boolean;
 	} = $props();
 
 	const first = projects[0];
@@ -20,7 +23,7 @@
 	onMount(() => {
 		const to = lastProject() ?? first;
 		const sp = new URLSearchParams(location.search);
-		const search = firstBoardKeys.some((k) => sp.has(k)) ? '' : location.search;
+		const search = legacyBoard && firstBoardKeys.some((k) => sp.has(k)) ? '' : location.search;
 		location.replace(`${base}${homePath(to)}/${search}${location.hash}`);
 	});
 </script>
