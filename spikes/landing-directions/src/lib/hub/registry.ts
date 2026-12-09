@@ -9,7 +9,7 @@
 // study, so a study loads nothing more than this.
 
 /** A page's icon in the hub's navigation; projects.ts maps each name to its drawing. */
-export type HubIcon = 'board' | 'type' | 'library';
+export type HubIcon = 'board' | 'type' | 'library' | 'swatches';
 
 export type RegistryPage = {
 	/** Route under the project (/<kind>/<project>/<slug>/). */
@@ -68,6 +68,19 @@ export const registry: RegistryKind[] = [
 	}
 ];
 
+/**
+ * Pages of the common library: the same page and the same material in every project, shown under
+ * 공통 in the sidebar whichever project is open. Each stands under every project
+ * (/<kind>/<project>/<slug>/, a route for each), so it opens with the project you are in, and what
+ * it sends to a project (a request) goes to that one unless another is chosen. A project without the
+ * route leaves it out (projects.ts).
+ */
+export const shared: RegistryPage[] = [{ slug: 'taste', label: '스타일 참고', about: '참고 사이트에서 뽑은 색·서체·요소', icon: 'swatches' }];
+
 /** Whether /<kind>/<project>/<slug>/ is a listed page (the hub's frame goes around it). */
 export const isListed = (kind: string, project: string, slug: string) =>
-	registry.some((k) => k.id === kind && k.projects.some((p) => p.id === project && p.pages.some((g) => g.slug === slug)));
+	registry.some(
+		(k) =>
+			k.id === kind &&
+			k.projects.some((p) => p.id === project && (p.pages.some((g) => g.slug === slug) || shared.some((g) => g.slug === slug)))
+	);

@@ -74,13 +74,28 @@ body:has(.hub) {
 	border-bottom: 1px solid var(--hub-border);
 }
 
+/* The project's pages, then the common library's under its title; the two scroll together. */
+.hub-navs {
+	flex: 1 1 auto;
+	overflow-y: auto;
+}
+
 .hub-pages {
 	display: grid;
-	flex: 1 1 auto;
 	align-content: start;
 	gap: 2px;
 	padding: 8px;
-	overflow-y: auto;
+}
+
+.hub-shared {
+	padding-top: 0;
+}
+
+.hub-group-title {
+	padding: 12px 10px 6px;
+	border-top: 1px solid var(--hub-border);
+	color: var(--hub-muted);
+	font-size: 12px;
 }
 
 .hub-page,
@@ -204,6 +219,14 @@ body:has(.hub) {
 		justify-content: center;
 		width: 36px;
 		padding: 0;
+	}
+	/* In the rail the group's title is a rule only (its name stays for screen readers). */
+	.hub-rail .hub-group-title {
+		height: 0;
+		margin: 6px 4px;
+		padding: 0;
+		overflow: hidden;
+		color: transparent;
 	}
 	.hub-rail .hub-page-label {
 		position: absolute;

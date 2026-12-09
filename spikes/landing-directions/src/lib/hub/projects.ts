@@ -5,10 +5,11 @@ import type { Component } from 'svelte';
 import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 import Type from '@lucide/svelte/icons/type';
 import Library from '@lucide/svelte/icons/library';
+import SwatchBook from '@lucide/svelte/icons/swatch-book';
 import { isBuilt } from '#lib/board/data.js';
-import { registry, type HubIcon, type RegistryPage } from './registry.js';
+import { registry, shared, type HubIcon, type RegistryPage } from './registry.js';
 
-const icons: Record<HubIcon, Component> = { board: LayoutDashboard, type: Type, library: Library };
+const icons: Record<HubIcon, Component> = { board: LayoutDashboard, type: Type, library: Library, swatches: SwatchBook };
 
 export type HubPage = Omit<RegistryPage, 'icon'> & { icon: Component };
 
@@ -19,6 +20,8 @@ export type HubProject = {
 	about: string;
 	/** The project's built pages; the first is where the project opens. */
 	pages: HubPage[];
+	/** The common library's pages built under this project (registry.ts, shared). */
+	shared: HubPage[];
 };
 
 export type HubKind = {
@@ -38,7 +41,8 @@ export const kinds: HubKind[] = registry
 				id: p.id,
 				name: p.name,
 				about: p.about,
-				pages: p.pages.filter((g) => isBuilt(k.id, p.id, g.slug)).map((g) => ({ ...g, icon: icons[g.icon] }))
+				pages: p.pages.filter((g) => isBuilt(k.id, p.id, g.slug)).map((g) => ({ ...g, icon: icons[g.icon] })),
+				shared: shared.filter((g) => isBuilt(k.id, p.id, g.slug)).map((g) => ({ ...g, icon: icons[g.icon] }))
 			}))
 			.filter((p) => p.pages.length > 0)
 	}))
@@ -55,6 +59,6 @@ export type HubHere = { kind: HubKind; project: HubProject; page: HubPage };
 export function hubPageAt(kind: string, id: string, slug: string): HubHere | undefined {
 	const k = kinds.find((x) => x.id === kind);
 	const project = k?.projects.find((p) => p.id === id);
-	const page = project?.pages.find((g) => g.slug === slug);
+	const page = project?.pages.find((g) => g.slug === slug) ?? project?.shared.find((g) => g.slug === slug);
 	return k && project && page ? { kind: k, project, page } : undefined;
 }
