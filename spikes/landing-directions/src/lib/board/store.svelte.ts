@@ -18,6 +18,9 @@ const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니�
 
 type Pending = { key: number; op: BoardOp };
 
+/** How long a save waits for the one before it to the same thing (ms). */
+const WAIT_FOR_PREVIOUS = 10_000;
+
 export class BoardStore {
 	mode = $state<'loading' | 'server' | 'local'>('loading');
 	/** Last state confirmed by the server (or read from browser storage). */
@@ -203,7 +206,11 @@ export class BoardStore {
 		// once, as before (a bucket given to many tiles, a request added).
 		const target = op.op === 'request.add' || op.op === 'taste.add' ? undefined : `${op.op.split('.')[0]}:${op.id}`;
 		const before = target === undefined ? undefined : this.#last.get(target);
-		const turn = before ? before.then(() => this.#save(op)) : this.#save(op);
+		// A save that never answers holds the next one back only so long: after that it goes anyway (not cancelled, so a
+		// save that did land is not sent twice).
+		const turn = before
+			? Promise.race([before, new Promise((go) => setTimeout(go, WAIT_FOR_PREVIOUS))]).then(() => this.#save(op))
+			: this.#save(op);
 		if (target !== undefined) {
 			this.#last.set(target, turn);
 			void turn.then(() => {
