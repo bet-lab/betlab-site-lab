@@ -14,6 +14,8 @@
 	let lastDropped = $state<{ id: string; name: string } | null>(null);
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
+	/** Counts the discards pressed here: only the last one pressed says it was discarded (its save may answer first). */
+	let discards = 0;
 	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
 	$effect(() => {
 		if (lastDropped && !dropped) lastDropped = null;
@@ -29,12 +31,13 @@
 		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
 		const i = all.indexOf(id);
 		const near = all[i + 1] ?? all[i - 1];
+		const mine = ++discards;
 		const saving = store.send({ op: 'item', id: effectEntry(id), patch: { bucket: 'drop' } });
 		await tick();
 		const put = button(near) ?? document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]');
 		if (!button(id)) put?.focus({ preventScroll: true });
 		if (await saving) {
-			lastDropped = { id, name };
+			if (mine === discards) lastDropped = { id, name };
 			return;
 		}
 		await tick();

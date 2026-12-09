@@ -88,6 +88,8 @@
 	let lastDropped = $state<{ id: string; name: string } | null>(null);
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
+	/** Counts the discards pressed here: only the last one pressed says it was discarded (its save may answer first). */
+	let discards = 0;
 	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
 	$effect(() => {
 		if (lastDropped && !dropped) lastDropped = null;
@@ -336,11 +338,12 @@
 		const name = handle;
 		// a discard is a move too: a later one, made while this one is saving, is not undone by this one failing
 		const was = { open, piece, pinned, navs: ++navs };
+		const mine = ++discards;
 		pinned = '';
 		const ok = await common.send({ op: 'item', id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
-			lastDropped = { id, name };
+			if (mine === discards) lastDropped = { id, name };
 			copied = false;
 			sendNote = '';
 			reconcile();
@@ -660,14 +663,13 @@
 						</Button>
 					{/if}
 					<p class="text-xs leading-relaxed text-muted-foreground" role="status">
-						{#if common.error}
-							<span class="text-destructive">{common.error}</span>
-						{:else if shownDropped}
+						{#if common.error}<span class="text-destructive">{common.error}</span>{/if}
+						{#if shownDropped}
 							{shownDropped === tasteTarget({ canvas: current.slug }) ? '버린 캔버스입니다.' : '버린 조각입니다.'} 목록과 참고에서 빠져 있습니다.
 						{:else if dropped}
 							버렸습니다: <span class="font-mono">{dropped.name}</span>
 							<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>
-						{:else}
+						{:else if !common.error}
 							낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 							{#if droppedHere && !currentPiece}버린 조각 {droppedHere}개는 정리할 때까지 전체 보기에 남습니다.{/if}
 						{/if}
