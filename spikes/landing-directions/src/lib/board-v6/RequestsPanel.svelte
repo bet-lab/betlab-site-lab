@@ -18,7 +18,7 @@
 	import { parseTasteTarget, tasteHref } from '../taste-refs/target.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import type { BoardRequest } from '../board/types.js';
-	import { clearBasket, toggleBasket, ui } from '../board/ui.svelte.js';
+	import { basketSnapshot, clearBasket, toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
 
@@ -43,12 +43,13 @@
 		if (!canSend) return;
 		sending = true;
 		const submitted = text;
-		const targets = [...ui.basket];
+		const basket = basketSnapshot();
+		const targets = basket.map((entry) => entry.id);
 		const ok = await board.send({ op: 'request.add', targets, text: submitted.trim() });
 		sending = false;
 		if (ok) {
 			if (text === submitted) text = '';
-			clearBasket(targets);
+			clearBasket(basket);
 			toast.success('보냈다', { description: '대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 단다.' });
 		}
 	}
