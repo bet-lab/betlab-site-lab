@@ -14,7 +14,7 @@
 	// the project switch and the project's other pages.
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/env';
-	import { pushState, replaceState } from '$app/navigation';
+	import { pushState, replaceState, snapshot } from '$app/navigation';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -433,6 +433,19 @@
 	let multi = $state(false);
 	/** Phone, several selected: the sheet opens only on request so more tiles can be tapped. */
 	let multiSheet = $state(false);
+	// The shareable URL has one selection. Each grid history entry also keeps its
+	// multi-selection and keyboard anchors for back/forward within this browser.
+	snapshot({
+		id: 'board-grid-selection',
+		capture: () => multi || sel.length > 1 ? { ids: [...sel], active, anchor, multi } : null,
+		restore: (saved) => {
+			if (!saved || new URLSearchParams(location.search).get('v') !== 'library') return;
+			sel = saved.ids.filter((id) => elementById.has(id));
+			active = elementById.has(saved.active) ? saved.active : '';
+			anchor = elementById.has(saved.anchor) ? saved.anchor : '';
+			multi = saved.multi;
+		}
+	});
 	function pick(id: string, e: MouseEvent) {
 		if (e.shiftKey && anchor) sel = range(anchor, id);
 		else if (e.metaKey || e.ctrlKey || multi) {
