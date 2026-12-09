@@ -354,7 +354,9 @@ const tasteRoute = (req, res, url, done) => {
 	// read or change a board.
 	const send = (status, type, body) => {
 		const sandbox = /^(text\/html|image\/svg\+xml)/.test(type) ? { 'content-security-policy': 'sandbox allow-scripts' } : {};
-		res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', ...sandbox });
+		// a sandboxed page asks for its fonts from no origin, and a font is lent only with this header
+		const font = /^font\//.test(type) ? { 'access-control-allow-origin': '*' } : {};
+		res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', ...sandbox, ...font });
 		res.end(req.method === 'HEAD' ? undefined : body);
 		done(status);
 	};
