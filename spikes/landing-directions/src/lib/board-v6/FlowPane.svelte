@@ -85,6 +85,8 @@
 		const w = win();
 		if (!w) return;
 		const go = () => {
+			// Playback started meanwhile moves the page itself; a settling retry must not pull it back.
+			if (playing) return;
 			const ih = w.innerHeight || 1;
 			const len = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
 			const ph = phoneLayout(study, w);
@@ -101,7 +103,10 @@
 				const dy = [1, -1, 2, -2, 3, -3].find((d) => y + d >= 0 && y + d <= max && elAt(y + d) === want);
 				if (dy != null) y += dy;
 			}
-			if (Math.abs(w.scrollY - y) > 8 || (want && elAt(w.scrollY) !== want)) w.scrollTo(0, y);
+			// Instant: a study may ask for smooth scrolling (`scroll-behavior: smooth`), which would glide
+			// instead of jumping and be cut short by the settling retries.
+			if (Math.abs(w.scrollY - y) > 8 || (want && elAt(w.scrollY) !== want))
+				w.scrollTo({ top: y, behavior: 'instant' });
 		};
 		go();
 		if (settle) {
@@ -185,7 +190,9 @@
 			const ih = ww.innerHeight;
 			const end = ww.document.documentElement.scrollHeight - ih;
 			y = Math.min(end, y + (dt * ih * speed) / 4000);
-			ww.scrollTo(0, y);
+			// Instant: under `scroll-behavior: smooth` each frame's call would restart a glide and the
+			// page would not move (Chromium).
+			ww.scrollTo({ top: y, behavior: 'instant' });
 			if (y >= end - 1) return stop();
 			playRaf = requestAnimationFrame(step);
 		};
