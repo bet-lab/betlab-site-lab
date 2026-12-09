@@ -76,17 +76,18 @@
 	}
 
 	let timers: ReturnType<typeof setTimeout>[] = [];
+	/** The settling retries of the last move (playback cancels them: from then on it moves the page). */
+	let retries: ReturnType<typeof setTimeout>[] = [];
 	/** Scroll the study to a position (reference units, or the position for the layout on screen);
 	 * pages that settle late may move back, so set it again. The page length and layout are read at
 	 * each try: the page can grow while it settles, and a new frame size can switch its layout. */
 	function moveTo(target: number | ((phone: boolean) => number), settle: boolean) {
-		timers.forEach(clearTimeout);
+		[...timers, ...retries].forEach(clearTimeout);
 		timers = [];
+		retries = [];
 		const w = win();
 		if (!w) return;
 		const go = () => {
-			// Playback started meanwhile moves the page itself; a settling retry must not pull it back.
-			if (playing) return;
 			const ih = w.innerHeight || 1;
 			const len = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
 			const ph = phoneLayout(study, w);
@@ -106,12 +107,12 @@
 			// Instant: a study may ask for smooth scrolling (`scroll-behavior: smooth`), which would glide
 			// instead of jumping and be cut short by the settling retries.
 			if (Math.abs(w.scrollY - y) > 8 || (want && elAt(w.scrollY) !== want))
-				w.scrollTo({ top: y, behavior: 'instant' });
+				w.scrollTo({ top: y, left: 0, behavior: 'instant' });
 		};
 		go();
 		if (settle) {
 			followMuteUntil = performance.now() + 1500;
-			timers = [300, 900].map((ms) => setTimeout(go, ms));
+			retries = [300, 900].map((ms) => setTimeout(go, ms));
 		}
 		timers.push(setTimeout(() => (shown = true), settle ? 900 : 0));
 	}
@@ -178,6 +179,9 @@
 			return;
 		}
 		stop();
+		// A move still settling would pull playback back (also after a pause): playback takes over.
+		retries.forEach(clearTimeout);
+		retries = [];
 		playing = true;
 		y = w.scrollY;
 		last = performance.now();
@@ -192,7 +196,7 @@
 			y = Math.min(end, y + (dt * ih * speed) / 4000);
 			// Instant: under `scroll-behavior: smooth` each frame's call would restart a glide and the
 			// page would not move (Chromium).
-			ww.scrollTo({ top: y, behavior: 'instant' });
+			ww.scrollTo({ top: y, left: 0, behavior: 'instant' });
 			if (y >= end - 1) return stop();
 			playRaf = requestAnimationFrame(step);
 		};
