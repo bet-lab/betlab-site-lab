@@ -88,9 +88,20 @@
 			const ih = w.innerHeight || 1;
 			const len = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
 			const ph = phoneLayout(study, w);
+			const f = flowOf(study, ph);
 			const t = typeof target === 'function' ? target(ph) : target;
-			const y = Math.round(fromRef(t, len, flowOf(study, ph).length) * ih);
-			if (Math.abs(w.scrollY - y) > 8) w.scrollTo(0, y);
+			// The element the bar marks at a scroll position (as `measure` reads it; pages scroll by pixels).
+			const elAt = (py: number) => currentAt(f, toRef(py / ih, len, f.length))?.id;
+			const want = currentAt(f, t)?.id;
+			const max = Math.round(len * ih);
+			let y = Math.min(max, Math.max(0, Math.round(fromRef(t, len, f.length) * ih)));
+			// A target on the edge of an element's stretch can round onto the neighbour: take the nearest
+			// pixel that keeps the element.
+			if (want && elAt(y) !== want) {
+				const dy = [1, -1, 2, -2, 3, -3].find((d) => y + d >= 0 && y + d <= max && elAt(y + d) === want);
+				if (dy != null) y += dy;
+			}
+			if (Math.abs(w.scrollY - y) > 8 || (want && elAt(w.scrollY) !== want)) w.scrollTo(0, y);
 		};
 		go();
 		if (settle) {

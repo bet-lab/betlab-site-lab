@@ -197,13 +197,17 @@ export function carryPos(slug: string, pos: number, fromPhone: boolean): number 
 
 /**
  * A position rounded to two decimals, as a pin writes it, without leaving the element the bar marks there:
- * of the two neighbouring values, the nearer one that stays (a stretch is wider than one step, so one does).
+ * the nearest hundredth that stays (a stretch is wider than one step, so one of the two around it does).
  */
 export function roundInPlace(flow: Flow, pos: number): number {
 	const el = currentAt(flow, pos)?.id;
-	const lo = Math.floor(pos * 100) / 100;
-	const hi = Math.ceil(pos * 100) / 100;
-	const near = pos - lo <= hi - pos ? [lo, hi] : [hi, lo];
+	// The nearest hundredth and the ones beside it (so two distinct values bracket the position whatever
+	// the floating-point product says), nearest first.
+	const n = Math.round(pos * 100);
+	const near = [n, n - 1, n + 1]
+		.filter((k) => k >= 0)
+		.map((k) => k / 100)
+		.sort((a, b) => Math.abs(a - pos) - Math.abs(b - pos));
 	return near.find((v) => currentAt(flow, v)?.id === el) ?? near[0];
 }
 
