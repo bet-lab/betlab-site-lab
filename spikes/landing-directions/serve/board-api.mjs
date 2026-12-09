@@ -84,6 +84,9 @@ const PIN_ID = /^[a-z0-9][a-z0-9-]{0,63}@m?\d{1,3}(\.\d{1,2})?$/;
 // A style canvas or one piece of it (the hub's common 스타일 참고 page), for request targets only:
 // "taste:<canvas>" or "taste:<canvas>/<piece id>".
 const TASTE_TARGET = /^taste:[a-z0-9][a-z0-9-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9_-]{0,63})?$/;
+// The id of an entry: a board's element or study (ITEM_ID), or a style canvas or one piece of it (TASTE_TARGET), which
+// the hub's common store keeps (serve.mjs, shared/common: 스타일 참고 marks one as discarded with bucket 'drop').
+const ENTRY_ID = { test: (x) => ITEM_ID.test(x) || TASTE_TARGET.test(x) };
 const REQUEST_ID = /^r\d{1,9}$/;
 const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
 
@@ -1701,7 +1704,7 @@ export function validate(body) {
 	switch (body.op) {
 		case 'item': {
 			onlyKeys(body, ['op', 'id', 'patch', 'seed'], 'body');
-			id(body.id, ITEM_ID, 'id');
+			id(body.id, ENTRY_ID, 'id');
 			// null clears the element's own bucket (it then follows its study again).
 			itemFields(body.patch, 'patch');
 			// `seed`: pages built while verdicts were still saved along with a change send it. It is

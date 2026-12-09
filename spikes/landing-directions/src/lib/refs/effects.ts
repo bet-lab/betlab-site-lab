@@ -14,6 +14,9 @@ export type Effect = {
 	url: string;
 };
 
+/** An effect's entry in the project's board state (the owner's marks on it, as `ref-<slug>` for a site). */
+export const effectEntry = (id: string) => `fx-${id}`;
+
 export const effects: Effect[] = [
 	{
 		id: 'atlasmotion',

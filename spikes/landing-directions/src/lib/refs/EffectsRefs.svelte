@@ -1,8 +1,23 @@
 <script lang="ts">
 	// The 효과 tab of betlab's 참고 page (/sites/betlab/refs/): what other sites do while they scroll,
 	// recorded, to choose the kinds of effect from. The recordings are kept out of git
-	// (static/sites/betlab/refs/media/), beside the page.
-	import { effects, concepts } from '#lib/refs/effects.js';
+	// (static/sites/betlab/refs/media/), beside the page. An effect the owner discards (bucket 'drop'
+	// under `fx-<id>` in the project's board state, as the 사이트 tab's sites) leaves the list and
+	// waits on the page's 「버린 것」 tab.
+	import type { BoardStore } from '#lib/board/store.svelte.js';
+	import { effects, concepts, effectEntry } from '#lib/refs/effects.js';
+
+	let { store }: { store: BoardStore } = $props();
+	const isDropped = (id: string) => store.item(effectEntry(id)).bucket === 'drop';
+	/** The last effect discarded here, said at the top with a way back. */
+	let dropped = $state<{ id: string; name: string } | null>(null);
+
+	async function discard(id: string, name: string) {
+		if (await store.send({ op: 'item', id: effectEntry(id), patch: { bucket: 'drop' } })) dropped = { id, name };
+	}
+	async function restore(id: string) {
+		if (await store.send({ op: 'item', id: effectEntry(id), patch: { bucket: null } })) dropped = null;
+	}
 
 	const groups = [
 		{ id: 'motion', title: '점이 아닌 동적 장치 — 흐르는 선, 렌즈, 등고선, 띠' },
@@ -28,11 +43,17 @@
 </script>
 
 <div class="effects">
+	{#if dropped}
+		<p class="dropped" role="status">
+			버렸습니다: {dropped.name}
+			<button type="button" onclick={() => dropped && restore(dropped.id)}>되돌리기</button>
+		</p>
+	{/if}
 	{#each groups as g (g.id)}
 		<section>
 			<h2>{g.title}</h2>
 			<div class="grid">
-				{#each effects.filter((e) => e.group === g.id) as e (e.id)}
+				{#each effects.filter((e) => e.group === g.id && !isDropped(e.id)) as e (e.id)}
 					<article id="e{e.n}">
 						<video
 							{@attach playWhenVisible}
@@ -48,7 +69,10 @@
 						<h3><span class="n">{e.n}</span>{e.title}</h3>
 						<p>{e.what}</p>
 						<p class="use"><b>betlab에서라면</b> {e.use}</p>
-						<a href={e.url} target="_blank" rel="noopener noreferrer">{e.site} 열기 ↗</a>
+						<p class="actions">
+							<a href={e.url} target="_blank" rel="noopener noreferrer">{e.site} 열기 ↗</a>
+							<button type="button" disabled={store.mode === 'loading'} onclick={() => discard(e.id, `${e.n} ${e.title}`)}>버림</button>
+						</p>
 					</article>
 				{/each}
 			</div>
@@ -67,7 +91,12 @@
 					<p class="use">
 						<b>효과</b>
 						{#each c.uses as n (n)}
-							<a class="chip" href="#e{n}">{n} {byNumber.get(n)?.site}</a>
+							{@const e = byNumber.get(n)}
+							{#if e && isDropped(e.id)}
+								<span class="chip">{n} {e.site}</span>
+							{:else}
+								<a class="chip" href="#e{n}">{n} {e?.site}</a>
+							{/if}
 						{/each}
 					</p>
 				</article>
@@ -156,7 +185,40 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
+	.actions {
+		display: flex;
+		gap: 16px;
+		align-items: baseline;
+	}
+	button {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: #6a6a66;
+		font: inherit;
+		font-size: 14px;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	button:hover {
+		color: #141414;
+	}
+	button:disabled {
+		cursor: default;
+		opacity: 0.5;
+	}
+	.dropped {
+		margin: 0 0 12px;
+		color: #3c3c39;
+		font-size: 14px;
+	}
+	.dropped button {
+		margin-left: 6px;
+		color: #141414;
+	}
 	a:focus-visible,
+	button:focus-visible,
 	video:focus-visible {
 		outline: 2px solid #a0481c;
 		outline-offset: 2px;

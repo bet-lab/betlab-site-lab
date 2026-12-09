@@ -10,6 +10,7 @@
 // kept in <dir>/<kind>/<project>/; see board-api.mjs) for every project whose board page is in the
 // build, whose board has saved state, or (betlab) whose move from before projects waits; see the
 // request handler below. /api/board alone is betlab's (the address the board had before projects).
+// /shared/common/api/board is the hub's common store, for the pages every project shares (COMMON).
 // Without it, the board API is 404 and the board page falls back to the browser's storage.
 // With --taste <dir>, also serves the style canvases kept outside the repository (one folder per
 // canvas, <dir>/<slug>/index.html + canvas.js, as the web-design-taste skill writes them) under
@@ -76,6 +77,12 @@ const MEDIA = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.mp4', '.webm
  * server (it would then keep its changes in the browser).
  */
 const knownBoards = new Set();
+/**
+ * The hub's common store: the state of what every project shares (the 「공통」 pages of the sidebar,
+ * src/lib/hub/registry.ts), at /shared/common/api/board, kept like a project's board in
+ * <state>/shared/common/. Known whenever there is a state folder: it has no board page of its own.
+ */
+const COMMON = 'shared/common';
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 /** A folder's entries; none when it is gone or not a folder (the build may be being replaced). */
 const entries = (dir) => {
@@ -452,7 +459,7 @@ const handler = (req, res) => {
 				try {
 					const waits = Boolean(stateDir) && boardApi.waiting(key);
 					if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (!waits && stateDir && hasState(stateDir, key)))) knownBoards.add(key);
-					known = waits || knownBoards.has(key);
+					known = waits || knownBoards.has(key) || (Boolean(stateDir) && key === COMMON);
 				} catch (e) {
 					console.error(`board state lookup failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
 					res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');
