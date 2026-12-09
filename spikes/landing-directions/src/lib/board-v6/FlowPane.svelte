@@ -33,13 +33,16 @@
 	onMount(() => {
 		mounted = true;
 		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-		return () => stop();
+		return () => {
+			cancelAnimationFrame(raf);
+		};
 	});
 
 	const study = $derived(el.study);
 	const src = $derived(`${ROOT}${study}/`);
 	let frame: HTMLIFrameElement | undefined = $state();
 	let loaded = $state('');
+	let loadedFrame = $state<HTMLIFrameElement>();
 	let shown = $state(false);
 	/** Position now, in reference units. */
 	let pos = $state(0);
@@ -48,6 +51,7 @@
 	let speed = $state<1 | 2>(1);
 	let currentId = $state('');
 	const flow = $derived(flowOf(study, phone));
+	const frameReady = $derived(live && !!frame && frame === loadedFrame && loaded === src);
 
 	const win = () => frame?.contentWindow ?? null;
 	// No following until the study has been placed at the element it was opened at.
@@ -103,10 +107,11 @@
 	// Explicit moves (open, ← →, a jump from the list or a pin).
 	let pendingPlay = false;
 	let pendingStart = false;
+	/** A flow-bar move made before this frame was ready, in the layout shown on the bar. */
+	let pendingMove: { study: string; n: number; at: (phone: boolean) => number } | undefined;
 	$effect(() => {
 		const n = nav.n;
-		void n;
-		if (!live || loaded !== src) return;
+		if (!frameReady) return;
 		// The element itself is read untracked: when it changes because the scroll moved on
 		// (following), the study must not be moved back.
 		untrack(() => {
@@ -115,9 +120,12 @@
 			const at = nav.at;
 			const e = el;
 			const desk = pinsInDesktopUnits(study);
+			const move = pendingMove?.study === study && pendingMove.n === n ? pendingMove : undefined;
+			pendingMove = undefined;
 			// Worked out for the layout on screen at each try. A pin of a study kept in desktop units is
 			// carried to that layout.
 			moveTo((ph) => {
+				if (move) return move.at(ph);
 				if (start) return 0;
 				if (at != null) return ph && desk ? carryPos(study, at, false) : at;
 				return ph ? (e.phoneAt ?? e.at) : e.at;
@@ -125,10 +133,14 @@
 			currentId = el.id;
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
-			if (pendingPlay || (nav.play && !reduced)) setTimeout(() => play(), 1200);
+			if (pendingPlay || (nav.play && !reduced && !move)) playTimer = setTimeout(play, 1200);
 			pendingPlay = false;
 			pendingStart = false;
 		});
+		return () => {
+			stop();
+			timers.forEach(clearTimeout);
+		};
 	});
 
 	function attach() {
@@ -139,7 +151,7 @@
 			// A new size can switch the study between its layouts (phone or desktop positions).
 			w.addEventListener('resize', onScroll, { passive: true });
 			// The person scrolling or pressing keys in the study stops playback.
-			const userStop = () => playing && stop();
+			const userStop = () => stop();
 			w.addEventListener('wheel', userStop, { passive: true });
 			w.addEventListener('touchmove', userStop, { passive: true });
 			w.addEventListener('keydown', (e) => {
@@ -153,6 +165,7 @@
 
 	// Playback: a steady scroll from here to the end; about 4 s per screen at 1×.
 	let playRaf = 0;
+	let playTimer: ReturnType<typeof setTimeout> | undefined;
 	let y = 0;
 	let last = 0;
 	function play() {
@@ -181,12 +194,14 @@
 		};
 		playRaf = requestAnimationFrame(step);
 	}
+	/** Cancel active playback and any start waiting for the frame to settle. */
 	function stop() {
+		clearTimeout(playTimer);
 		playing = false;
 		cancelAnimationFrame(playRaf);
 	}
 	function togglePlay() {
-		if (!live) {
+		if (!frameReady) {
 			pendingPlay = true;
 			onlive(true);
 			return;
@@ -194,26 +209,38 @@
 		if (playing) stop();
 		else play();
 	}
+	/** Restart at the top once the current document is ready, superseding an earlier seek. */
 	function restart() {
 		stop();
-		if (!live) {
+		if (!frameReady) {
+			pendingMove = undefined;
 			pendingPlay = true;
 			pendingStart = true;
 			onlive(true);
 			return;
 		}
 		moveTo(0, false);
-		setTimeout(() => play(), 300);
+		playTimer = setTimeout(play, 300);
 	}
+	/** Seek in the layout of the flow bar that received the input, including from a still. */
 	function seek(p: number) {
 		stop();
-		if (!live) return onlive(true);
+		if (!frameReady) {
+			const fromPhone = phone;
+			pendingPlay = pendingStart = false;
+			pendingMove = { study, n: nav.n, at: (ph) => ph === fromPhone ? p : carryPos(study, p, fromPhone) };
+			return onlive(true);
+		}
 		moveTo(p, false);
 	}
+	/** Select a band now and place the frame at that element once its document is ready. */
 	function band(e: BoardEl) {
 		stop();
-		if (!live) return onlive(true);
-		moveTo(flow.at.get(e.id) ?? e.at, false);
+		if (!frameReady) {
+			pendingPlay = pendingStart = false;
+			pendingMove = { study, n: nav.n, at: (ph) => ph ? (e.phoneAt ?? e.at) : e.at };
+			onlive(true);
+		} else moveTo(flow.at.get(e.id) ?? e.at, false);
 		currentId = e.id;
 		oncurrent(e.id);
 	}
@@ -237,7 +264,7 @@
 		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) onswipe?.(dx < 0 ? 1 : -1);
 		else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && !live) onlive(true);
 	}
-	const isLive = $derived(live && shown && loaded === src);
+	const isLive = $derived(frameReady && shown);
 	/** What the stage shows now, said in the flow bar so nothing sits over the study's own corner. */
 	const status = $derived(!live ? '정지 화면' : isLive ? (playing ? '재생 중' : '실시간') : '불러오는 중');
 	$effect(() => {
@@ -262,10 +289,13 @@
 		{#if live && mounted}
 			<iframe
 				bind:this={frame}
+				{@attach (node) => () => { if (loadedFrame === node) loadedFrame = undefined; }}
 				{src}
 				title="{el.handle} 시안"
 				class={isLive ? 'absolute inset-0 size-full border-0 opacity-100 transition-opacity' : 'pointer-events-none absolute inset-0 size-full border-0 opacity-0'}
-				onload={() => {
+				onload={(e) => {
+					if (e.currentTarget !== frame) return;
+					loadedFrame = frame;
 					loaded = src;
 					attach();
 					measure();
