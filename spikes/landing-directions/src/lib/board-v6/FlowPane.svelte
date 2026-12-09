@@ -9,7 +9,7 @@
 	import { thumbOf, type BoardEl } from '../board/studies.js';
 	import { ROOT } from '../board-v2/model.js';
 	import FlowBar from './FlowBar.svelte';
-	import { currentAt, flowOf, fromRef, phoneLayout, toRef } from './flow.js';
+	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinsInDesktopUnits, toRef } from './flow.js';
 
 	type Props = {
 		/** The element shown in the panel (the still image is its thumbnail). */
@@ -110,7 +110,9 @@
 			stop();
 			const w = win();
 			const ph = w ? phoneLayout(study, w) : false;
-			const target = pendingStart ? 0 : (nav.at ?? (ph ? (el.phoneAt ?? el.at) : el.at));
+			// A pin of a study kept in desktop units is carried to the layout on screen.
+			const at = nav.at != null && ph && pinsInDesktopUnits(study) ? carryPos(study, nav.at, false) : nav.at;
+			const target = pendingStart ? 0 : (at ?? (ph ? (el.phoneAt ?? el.at) : el.at));
 			moveTo(target, true);
 			currentId = el.id;
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
@@ -210,7 +212,9 @@
 	function pin() {
 		// A pin is in reference units too, so it points at the same scene from any screen size.
 		measure();
-		onpin(`${study}@${phone ? 'm' : ''}${(Math.round(pos * 100) / 100).toFixed(2)}`);
+		const desk = phone && pinsInDesktopUnits(study);
+		const at = desk ? carryPos(study, pos, true) : pos;
+		onpin(`${study}@${phone && !desk ? 'm' : ''}${(Math.round(at * 100) / 100).toFixed(2)}`);
 	}
 
 	let startX = 0;

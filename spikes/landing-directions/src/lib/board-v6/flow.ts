@@ -129,6 +129,30 @@ export function phoneLayout(slug: string, w: Window) {
 	return q ? !w.matchMedia(q).matches : w.innerWidth < 700;
 }
 
+/**
+ * A study that gives `desktopWhen` keeps its pins in desktop units, whichever layout they were made in:
+ * which layout a page takes depends on more than the window's width there, so a pin opens on the same
+ * scene in either layout (a request carries only the position).
+ */
+export const pinsInDesktopUnits = (slug: string) => !!refLength[slug]?.desktopWhen;
+
+/**
+ * A position carried from one layout's reference units to the other's: to the same share of the cell of
+ * the element that holds it (in an empty stretch, the same share of the study).
+ */
+export function carryPos(slug: string, pos: number, fromPhone: boolean): number {
+	const from = flowOf(slug, fromPhone);
+	const to = flowOf(slug, !fromPhone);
+	const i = from.cells.findIndex((c) => pos < c.end);
+	const c = from.cells[i < 0 ? from.cells.length - 1 : i];
+	const d = c?.el ? to.cells.find((x) => x.el?.id === c.el?.id) : undefined;
+	if (c && d) {
+		const f = c.end > c.start ? Math.min(1, Math.max(0, (pos - c.start) / (c.end - c.start))) : 0;
+		return d.start + f * (d.end - d.start);
+	}
+	return from.length > 0 ? (pos * to.length) / from.length : pos;
+}
+
 /** The element at a position: the one whose cell holds it (in an empty cell, the nearer side). */
 export function currentAt(flow: Flow, pos: number): BoardEl | undefined {
 	const cells = flow.cells;
