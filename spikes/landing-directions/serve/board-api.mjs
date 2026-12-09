@@ -81,6 +81,9 @@ const VERDICTS = ['yes', 'no', 'edit'];
 const ITEM_ID = /^[a-z0-9][a-z0-9-]{0,63}(:\d{1,3})?$/;
 // A moment of a study, for request targets only: "<slug>@<pos>" (phone-width page: "@m<pos>").
 const PIN_ID = /^[a-z0-9][a-z0-9-]{0,63}@m?\d{1,3}(\.\d{1,2})?$/;
+// A style canvas or one piece of it (the hub's common 스타일 참고 page), for request targets only:
+// "taste:<canvas>" or "taste:<canvas>/<piece id>".
+const TASTE_TARGET = /^taste:[a-z0-9][a-z0-9-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9_-]{0,63})?$/;
 const REQUEST_ID = /^r\d{1,9}$/;
 const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
 
@@ -1710,7 +1713,7 @@ export function validate(body) {
 			onlyKeys(body, ['op', 'targets', 'text'], 'body');
 			if (!Array.isArray(body.targets) || body.targets.length > MAX_TARGETS) fail('bad targets');
 			body.targets.forEach((t) => {
-				if (typeof t !== 'string' || !(ITEM_ID.test(t) || PIN_ID.test(t))) fail('bad target');
+				if (typeof t !== 'string' || !(ITEM_ID.test(t) || PIN_ID.test(t) || TASTE_TARGET.test(t))) fail('bad target');
 			});
 			if (new Set(body.targets).size !== body.targets.length) fail('a target is named twice');
 			str(body.text, MAX_TEXT, 'text');

@@ -11,9 +11,15 @@
 // build, whose board has saved state, or (betlab) whose move from before projects waits; see the
 // request handler below. /api/board alone is betlab's (the address the board had before projects).
 // Without it, the board API is 404 and the board page falls back to the browser's storage.
+// With --taste <dir>, also serves the style canvases kept outside the repository (one folder per
+// canvas, <dir>/<slug>/index.html + canvas.js, as the web-design-taste skill writes them) under
+// /refs/taste/<slug>/, and their list under /refs/taste/index.json, read from the folder on each
+// request, so a canvas added there shows without a rebuild. Only a canvas's own text files are
+// served (no pictures: a canvas has none but the source capture, which is never served).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { createBoardApi, hasState } from './board-api.mjs';
 
 const args = process.argv.slice(2);
@@ -54,6 +60,13 @@ const logFile = opt('log', '');
 const instanceId = opt('id', '');
 const stateDir = opt('state', '');
 const boardApi = stateDir ? createBoardApi(stateDir) : null;
+// The style canvases' folder (--taste), resolved like a --media folder: given without "..".
+const tasteOpt = opt('taste', '');
+if (tasteOpt.split('/').includes('..')) {
+	console.error(`--taste ${tasteOpt}: give the folder without ".."`);
+	process.exit(2);
+}
+const tasteRoot = tasteOpt ? path.resolve(tasteOpt) : '';
 /** The file types --media lends: pictures and films only. */
 const MEDIA = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.mp4', '.webm']);
 /**
@@ -233,6 +246,125 @@ const statOf = (where) => {
 	}
 };
 
+// ── Style canvases (--taste) ──────────────────────────────────────────────────────────────────
+/** The file types a canvas folder lends: its page, its script, styles, a drawing and fonts. */
+const TASTE_TYPES = new Set(['.html', '.js', '.css', '.svg', '.woff2', '.woff']);
+/** A file name in a canvas folder: no folders, no hidden files. */
+const TASTE_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+/** Larger than any canvas file; a bigger one is refused rather than read into memory. */
+const TASTE_MAX = 4 * 1024 * 1024;
+
+/**
+ * A file inside the canvases' folder, read whole: null when it is not there, not a file, too large,
+ * or leads out of the folder. Opened as `locate` resolved it, refusing a link in its place, and the
+ * open file must be the one standing there (same device and inode), as for the build's files.
+ */
+const readTaste = async (file) => {
+	const real = locate(file, tasteRoot);
+	if (real === 'missing' || real === 'unusable' || real === 'outside') return null;
+	let handle;
+	try {
+		handle = await fs.promises.open(real, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+		const st = await handle.stat({ bigint: true });
+		if (!st.isFile() || st.size > BigInt(TASTE_MAX)) return null;
+		const there = fs.lstatSync(real, { bigint: true });
+		if (there.dev !== st.dev || there.ino !== st.ino) return null;
+		return { body: await handle.readFile(), mtime: Number(st.mtimeMs) };
+	} catch {
+		return null;
+	} finally {
+		await handle?.close().catch(() => {});
+	}
+};
+
+const unescapeHtml = (s) =>
+	s.replace(/&(amp|lt|gt|quot|#39|#x27);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x27': "'" })[e]);
+
+/**
+ * What the hub lists for one canvas, read from its page as data (never run): the title, the lines of
+ * its header, its values (the --taste-* custom properties in <head>) and its pieces (<template id
+ * data-name>). A page this cannot read is left out of the list.
+ */
+const describeTaste = async (slug) => {
+	const got = await readTaste(path.join(tasteRoot, slug, 'index.html'));
+	if (!got) return null;
+	const html = got.body.toString('utf8');
+	const head = html.split(/<\/head>/i)[0];
+	const title = unescapeHtml(/<title>([^<]*)<\/title>/i.exec(head)?.[1] ?? slug)
+		.trim()
+		.replace(/^Taste\s*·\s*/i, '');
+	const header = /<!--([\s\S]*?)-->/.exec(html.slice(head.length))?.[1] ?? '';
+	const line = (name) => new RegExp(`^\\s*${name}:\\s*(.+)$`, 'mi').exec(header)?.[1].trim() ?? '';
+	let source = '';
+	try {
+		const url = /https?:\/\/\S+/.exec(line('Source'))?.[0];
+		if (url) source = new URL(url).host.replace(/^www\./, '');
+	} catch {}
+	const values = [];
+	for (const m of head.matchAll(/--taste-([a-z0-9-]+)\s*:\s*([^;}]+)[;}]/g)) {
+		if (!values.some((v) => v.name === m[1])) values.push({ name: m[1], value: m[2].trim() });
+	}
+	const pieces = [];
+	for (const m of html.matchAll(/<template\b([^>]*)>/gi)) {
+		const id = /\bid="([^"]*)"/.exec(m[1])?.[1];
+		const name = /\bdata-name="([^"]*)"/.exec(m[1])?.[1];
+		// its width at 1:1 (data-w; the canvas's own default when absent), for showing it alone
+		const w = Number(/\bdata-w="(\d{2,4})"/.exec(m[1])?.[1] ?? 640);
+		if (id && name) pieces.push({ id: unescapeHtml(id), name: unescapeHtml(name), w });
+	}
+	// Where the canvas is on this machine, for a reference an agent can open (home written as ~).
+	const home = os.homedir();
+	const at = path.join(tasteRoot, slug);
+	const dir = home && (at === home || at.startsWith(home + path.sep)) ? `~${at.slice(home.length)}` : at;
+	return { slug, title, source, feels: line('Feels'), dir, values, pieces, updated: new Date(got.mtime).toISOString() };
+};
+
+/** GET /refs/taste/index.json and /refs/taste/<slug>/<file>; false for any other address. */
+const tasteRoute = (req, res, url, done) => {
+	const m = /^\/refs\/taste\/(?:(index\.json)|([a-z0-9][a-z0-9-]{0,63})(\/(.*))?)$/.exec(url.pathname);
+	if (!tasteRoot || !/^\/refs\/taste(\/|$)/.test(url.pathname)) return false;
+	const send = (status, type, body) => {
+		res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+		res.end(req.method === 'HEAD' ? undefined : body);
+		done(status);
+	};
+	const notFound = () => send(404, 'text/plain', 'not found\n');
+	if (req.method !== 'GET' && req.method !== 'HEAD') {
+		res.writeHead(405, { 'content-type': 'text/plain', allow: 'GET, HEAD' }).end('method not allowed\n');
+		done(405);
+		return true;
+	}
+	if (!m) {
+		notFound();
+		return true;
+	}
+	(async () => {
+		if (m[1]) {
+			const slugs = entries(tasteRoot).filter((n) => NAME.test(n)).sort();
+			const canvases = (await Promise.all(slugs.map(describeTaste))).filter(Boolean);
+			canvases.sort((a, b) => b.updated.localeCompare(a.updated) || a.slug.localeCompare(b.slug));
+			return send(200, types['.json'], JSON.stringify({ canvases }));
+		}
+		const slug = m[2];
+		// The canvas's folder asked for without its slash: its relative links need the slash form.
+		if (m[3] === undefined) {
+			res.writeHead(308, { location: `/refs/taste/${slug}/${url.search}` }).end();
+			return done(308);
+		}
+		const name = m[4] === '' ? 'index.html' : m[4];
+		if (!TASTE_FILE.test(name) || /^source\./i.test(name) || !TASTE_TYPES.has(path.extname(name).toLowerCase())) return notFound();
+		const got = await readTaste(path.join(tasteRoot, slug, name));
+		if (!got) return notFound();
+		return send(200, types[path.extname(name).toLowerCase()] ?? 'application/octet-stream', got.body);
+	})().catch((e) => {
+		console.error(`taste route failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
+		if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' });
+		res.end('server error\n');
+		done(500);
+	});
+	return true;
+};
+
 const handler = (req, res) => {
 		const started = Date.now();
 		// Behind the tailnet proxy the socket peer is loopback; X-Forwarded-For names the device.
@@ -262,7 +394,8 @@ const handler = (req, res) => {
 			res.writeHead(200, { 'content-type': 'text/plain' }).end(instanceId ? `ok ${instanceId}\n` : 'ok\n');
 			return done(200);
 		}
-		const api = /^(?:\/([a-z0-9][a-z0-9-]{0,63})\/([a-z0-9][a-z0-9-]{0,63}))?\/api\/(.*)$/.exec(url.pathname);
+		if (tasteRoute(req, res, url, done)) return;
+		const api =/^(?:\/([a-z0-9][a-z0-9-]{0,63})\/([a-z0-9][a-z0-9-]{0,63}))?\/api\/(.*)$/.exec(url.pathname);
 		if (api) {
 			// The project whose board this is: from the address, betlab's for the bare /api/board.
 			const key = api[1] ? `${api[1]}/${api[2]}` : 'sites/betlab';
@@ -657,4 +790,5 @@ server.listen(port, '127.0.0.1', () => {
 	listening = true;
 	console.log(`serving ${root} on http://127.0.0.1:${port}`);
 	for (const other of mediaRoots) console.log(`media missing from the build are looked for in ${other}`);
+	if (tasteRoot) console.log(`style canvases are served from ${tasteRoot} under /refs/taste/`);
 });
