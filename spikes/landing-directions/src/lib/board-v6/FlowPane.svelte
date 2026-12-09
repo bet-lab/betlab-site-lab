@@ -76,9 +76,10 @@
 	}
 
 	let timers: ReturnType<typeof setTimeout>[] = [];
-	/** Scroll the study to a position (reference units); pages that settle late may move back, so
-	 * set it again. The page length is read at each try: it can grow while the page settles. */
-	function moveTo(target: number, settle: boolean) {
+	/** Scroll the study to a position (reference units, or the position for the layout on screen);
+	 * pages that settle late may move back, so set it again. The page length and layout are read at
+	 * each try: the page can grow while it settles, and a new frame size can switch its layout. */
+	function moveTo(target: number | ((phone: boolean) => number), settle: boolean) {
 		timers.forEach(clearTimeout);
 		timers = [];
 		const w = win();
@@ -86,7 +87,9 @@
 		const go = () => {
 			const ih = w.innerHeight || 1;
 			const len = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
-			const y = Math.round(fromRef(target, len, flowOf(study, phoneLayout(study, w)).length) * ih);
+			const ph = phoneLayout(study, w);
+			const t = typeof target === 'function' ? target(ph) : target;
+			const y = Math.round(fromRef(t, len, flowOf(study, ph).length) * ih);
 			if (Math.abs(w.scrollY - y) > 8) w.scrollTo(0, y);
 		};
 		go();
@@ -108,12 +111,17 @@
 		// (following), the study must not be moved back.
 		untrack(() => {
 			stop();
-			const w = win();
-			const ph = w ? phoneLayout(study, w) : false;
-			// A pin of a study kept in desktop units is carried to the layout on screen.
-			const at = nav.at != null && ph && pinsInDesktopUnits(study) ? carryPos(study, nav.at, false) : nav.at;
-			const target = pendingStart ? 0 : (at ?? (ph ? (el.phoneAt ?? el.at) : el.at));
-			moveTo(target, true);
+			const start = pendingStart;
+			const at = nav.at;
+			const e = el;
+			const desk = pinsInDesktopUnits(study);
+			// Worked out for the layout on screen at each try. A pin of a study kept in desktop units is
+			// carried to that layout.
+			moveTo((ph) => {
+				if (start) return 0;
+				if (at != null) return ph && desk ? carryPos(study, at, false) : at;
+				return ph ? (e.phoneAt ?? e.at) : e.at;
+			}, true);
 			currentId = el.id;
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.

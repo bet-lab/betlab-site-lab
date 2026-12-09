@@ -137,20 +137,30 @@ export function phoneLayout(slug: string, w: Window) {
 export const pinsInDesktopUnits = (slug: string) => !!refLength[slug]?.desktopWhen;
 
 /**
- * A position carried from one layout's reference units to the other's: to the same share of the cell of
- * the element that holds it (in an empty stretch, the same share of the study).
+ * A position carried from one layout's reference units to the other's. The two ends of each element's
+ * cell meet their counterparts in the other layout, and so do the two ends of the study; between them the
+ * position keeps its share of the stretch (inside a cell, or in the empty stretch between two cells).
  */
 export function carryPos(slug: string, pos: number, fromPhone: boolean): number {
 	const from = flowOf(slug, fromPhone);
 	const to = flowOf(slug, !fromPhone);
-	const i = from.cells.findIndex((c) => pos < c.end);
-	const c = from.cells[i < 0 ? from.cells.length - 1 : i];
-	const d = c?.el ? to.cells.find((x) => x.el?.id === c.el?.id) : undefined;
-	if (c && d) {
-		const f = c.end > c.start ? Math.min(1, Math.max(0, (pos - c.start) / (c.end - c.start))) : 0;
-		return d.start + f * (d.end - d.start);
+	if (pos <= 0) return 0;
+	if (pos >= from.length) return to.length;
+	const pts: [number, number][] = [[0, 0]];
+	for (const c of from.cells) {
+		const d = c.el ? to.cells.find((x) => x.el?.id === c.el?.id) : undefined;
+		if (d) pts.push([c.start, d.start], [c.end, d.end]);
 	}
-	return from.length > 0 ? (pos * to.length) / from.length : pos;
+	pts.push([from.length, to.length]);
+	// Stable: where one cell ends as the next begins, the next one's point comes last and holds the
+	// position, as the cell lookup does.
+	pts.sort((a, b) => a[0] - b[0]);
+	let k = 0;
+	while (k + 1 < pts.length && pts[k + 1][0] <= pos) k++;
+	const [x0, y0] = pts[k];
+	const [x1, y1] = pts[Math.min(k + 1, pts.length - 1)];
+	const y = x1 > x0 ? y0 + ((pos - x0) / (x1 - x0)) * (y1 - y0) : y0;
+	return Math.min(to.length, Math.max(0, y));
 }
 
 /** The element at a position: the one whose cell holds it (in an empty cell, the nearer side). */
