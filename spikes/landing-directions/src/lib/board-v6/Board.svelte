@@ -194,17 +194,25 @@
 		written = location.search;
 		writtenView = view;
 		// Back and forward through the steps the board added: take the tab and place from the URL.
+		const boardPath = location.pathname;
 		const onpop = () => {
+			if (location.pathname !== boardPath) return;
 			const at = new URLSearchParams(location.search);
 			written = location.search;
 			specPlace = { s: at.get('s') ?? '', term: at.get('term') ?? '' };
 			// No ?v= is the 시안 tab: the board leaves it out when writing.
 			const back = readV5(at, 'studies');
-			writtenView = back.view;
+			writtenView = hasView(back.view) ? back.view : 'studies';
+			choice = back.choice;
+			q = back.q;
+			group = back.group;
+			sort = back.sort;
 			// Back from 하나씩 to the grid: as its own exit does, select and show the element it was on.
 			if (view === 'triage' && back.view === 'library') return void exitTriage();
-			if (elementById.has(back.sel)) active = anchor = back.sel;
-			view = hasView(back.view) ? back.view : 'studies';
+			active = anchor = elementById.has(back.sel) ? back.sel : '';
+			sel = active && back.view !== 'triage' ? [active] : [];
+			multi = multiSheet = false;
+			view = writtenView;
 		};
 		addEventListener('popstate', onpop);
 		choice = fromUrl.choice;
