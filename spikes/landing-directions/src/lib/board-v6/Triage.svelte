@@ -2,6 +2,7 @@
 	// Board v6 (from v5) 하나씩 보기: one element at a time. One top bar with progress and switches, the live
 	// study with the flow bar (FlowPane), the verdict beside it, and a slim filmstrip. Scrolling the
 	// study moves to the element under the position when it is in the list (not while typing).
+	import { untrack } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Send from '@lucide/svelte/icons/send';
@@ -53,22 +54,22 @@
 
 	// Each explicit move (anything but following the scroll) moves the study.
 	let nav = $state({ n: 1 });
-	let followed = -1;
-	let lastIndex = -1;
+	let followed: string | undefined;
+	const el = $derived(queue[index]);
 	$effect(() => {
-		const i = index;
-		if (i === lastIndex) return;
-		lastIndex = i;
-		if (i === followed) return;
-		nav = { n: nav.n + 1 };
+		const id = el?.id;
+		const fromScroll = id === followed;
+		followed = undefined;
+		if (id && !fromScroll) nav = { n: untrack(() => nav.n) + 1 };
 	});
 	let panel: HTMLElement | undefined = $state();
+	/** Suppress a frame seek only for the selection made by this scroll event. */
 	function follow(id: string) {
 		const a = document.activeElement;
 		if (a && panel?.contains(a) && a.closest('textarea, input')) return;
 		const i = queue.findIndex((e) => e.id === id);
 		if (i < 0 || i === index) return;
-		followed = i;
+		followed = id;
 		onfollow(i);
 	}
 	function pin(target: string) {
@@ -76,7 +77,6 @@
 		toast.success(`${targetLabel(target)} 지점을 요청에 담았다`);
 	}
 
-	const el = $derived(queue[index]);
 	const study = $derived(el ? studyBySlug.get(el.study) : undefined);
 	const inBasket = $derived(el ? ui.basket.includes(el.id) : false);
 	const from = $derived(Math.max(0, Math.min(index - 8, queue.length - 17)));
