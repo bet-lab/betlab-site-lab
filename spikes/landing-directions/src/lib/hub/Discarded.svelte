@@ -43,15 +43,17 @@
 	const sorted = $derived([...rows].sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '')));
 
 	let list = $state<HTMLUListElement>();
-	/** The pressed row goes, and its button with it: the keyboard moves to the row that takes its place, or, with none
-	 * left, to the page's tab. */
+	/** The pressed row goes at once (the store shows a change before it is saved), and its button with it: the keyboard
+	 * moves straight away, before the save answers, to the row that takes its place, or, with none left, to the page's
+	 * tab. */
 	async function restore(id: string, i: number) {
-		await onrestore(id);
+		const saving = onrestore(id);
 		await tick();
 		const buttons = list ? [...list.querySelectorAll<HTMLElement>('[data-restore]')] : [];
 		const next = buttons[Math.min(i, buttons.length - 1)];
 		if (next) next.focus();
 		else document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]')?.focus();
+		await saving;
 	}
 </script>
 

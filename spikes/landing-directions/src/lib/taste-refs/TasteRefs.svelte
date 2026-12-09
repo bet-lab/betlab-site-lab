@@ -85,13 +85,24 @@
 	const live = $derived(canvases.filter((c) => !isDropped(tasteTarget({ canvas: c.slug }))));
 	let tab = $state('canvases');
 	/** The last thing discarded here, said under the button with a way back. */
-	let dropped = $state<{ id: string; name: string } | null>(null);
+	let lastDropped = $state<{ id: string; name: string } | null>(null);
+	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
+	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
+	/** Counts the owner's moves (a canvas, a piece, 되돌리기): a failed save puts the view back only if there was none since. */
+	let navs = 0;
 	/**
 	 * What the address named when the page opened ("taste:<canvas>[/<piece>]", a board request's link, say), if it was
 	 * discarded by then: shown all the same, with 되살리기, so the link keeps its meaning, until the owner opens something
 	 * else. One discarded later, while it is open (in another window), gives way like any other.
 	 */
 	let pinned = $state('');
+	// The link's target, once the store has been read and it is not (or no longer) discarded (brought back here or in
+	// another window), is shown as any other, and gives way like any other when it is discarded again.
+	$effect(() => {
+		if (common.mode === 'loading' || !pinned) return;
+		const t = parseTasteTarget(pinned);
+		if (!t || (!isDropped(pinned) && !isDropped(tasteTarget({ canvas: t.canvas })))) pinned = '';
+	});
 
 	// One view, as every hub page shows its views: the canvases, with how many there are.
 	/** What the 「버린 것」 tab lists: a discarded canvas, and a discarded piece of any canvas still in the folder. */
@@ -239,7 +250,16 @@
 	 * shown canvas does not have is dropped, and the address says what is shown.
 	 */
 	function reconcile() {
-		if (!alive || !current) return;
+		if (!alive) return;
+		if (!current) {
+			// Nothing left to show (the last canvas discarded): the address stops naming what has gone.
+			if (status === 'ready' && (open !== '' || piece !== WHOLE)) {
+				open = '';
+				piece = WHOLE;
+				place();
+			}
+			return;
+		}
 		// another canvas shown in place of one that is gone starts whole, even if it has a piece of the same name
 		const gone = open !== '' && open !== current.slug;
 		const changed = gone || open !== current.slug || (piece !== WHOLE && !currentPieces.some((p) => p.id === piece));
@@ -260,6 +280,7 @@
 	}
 
 	function select(c: Canvas) {
+		navs++;
 		if (c.slug === current?.slug) return;
 		pinned = '';
 		open = c.slug;
@@ -270,6 +291,7 @@
 	}
 
 	function pickPiece(id: string) {
+		navs++;
 		pinned = '';
 		piece = currentPieces.some((p) => p.id === id) ? id : WHOLE;
 		copied = false;
@@ -287,34 +309,57 @@
 		}
 	}
 
-	/** Discard what is shown (the piece, else the whole canvas); the page goes on to the canvas whole, or to the next canvas. */
+	/**
+	 * Discard what is shown (the piece, else the whole canvas); the page goes on at once to the canvas whole, or to the
+	 * next canvas. A save that fails puts back what was shown, if the owner has not moved since.
+	 */
 	async function discard() {
 		if (!ref || !current) return;
 		const id = tasteTarget(ref);
 		const name = handle;
+		const was = { open, piece, pinned, navs };
 		pinned = '';
-		if (await common.send({ op: 'item', id, patch: { bucket: 'drop' } })) {
-			dropped = { id, name };
+		const ok = await common.send({ op: 'item', id, patch: { bucket: 'drop' } });
+		if (!alive) return;
+		if (ok) {
+			lastDropped = { id, name };
 			copied = false;
 			sendNote = '';
 			reconcile();
 			// With nothing left the page shows its empty state: the keyboard goes to its 되돌리기.
 			if (!live.length) void tick().then(() => document.querySelector<HTMLElement>('[data-undo]')?.focus());
+		} else if (navs === was.navs) {
+			pinned = was.pinned;
+			open = was.open;
+			piece = was.piece;
+			place();
 		}
 	}
 
-	/** Bring back what was discarded; what 되돌리기 brings back is opened again. */
-	async function restore(id: string, reopen = false) {
-		if (!(await common.send({ op: 'item', id, patch: { bucket: null } }))) return false;
-		if (dropped?.id === id) dropped = null;
+	/**
+	 * Bring back what was discarded, at once; what 되돌리기 brings back is opened again, and the keyboard goes to its
+	 * canvas. A save that fails takes it away again, and 되돌리기 with it comes back.
+	 */
+	function restore(id: string, reopen = false): Promise<boolean> {
+		const saving = common.send({ op: 'item', id, patch: { bucket: null } });
+		const was = lastDropped;
+		if (was?.id === id) lastDropped = null;
 		const t = parseTasteTarget(id);
 		if (reopen && t) {
+			navs++;
+			pinned = '';
 			open = t.canvas;
 			piece = t.piece ?? WHOLE;
+			copied = false;
+			sendNote = '';
 			place();
+			// 되돌리기 is gone with the line: the keyboard goes to the canvas's row, straight away (not when the save answers)
+			void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${t.canvas}"]`)?.focus());
 		}
-		reconcile();
-		return true;
+		return saving.then((ok) => {
+			if (!ok && alive && was?.id === id && !lastDropped) lastDropped = was;
+			return ok;
+		});
 	}
 
 	// The list changes under the page (a canvas discarded in another window, read with the store's polling; a canvas
@@ -359,11 +404,7 @@
 		if (named) pinned = tasteTarget(named);
 		void load();
 		void loadSent();
-		void common.start().then(() => {
-			const t = parseTasteTarget(pinned);
-			if (t && !isDropped(pinned) && !isDropped(tasteTarget({ canvas: t.canvas }))) pinned = '';
-			reconcile();
-		});
+		void common.start().then(reconcile);
 		// A canvas made, or a request answered, while the page was open shows when the window comes back.
 		const onFocus = () => {
 			void load();

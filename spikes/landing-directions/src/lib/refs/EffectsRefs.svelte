@@ -11,20 +11,39 @@
 	let { store }: { store: BoardStore } = $props();
 	const isDropped = (id: string) => store.item(effectEntry(id)).bucket === 'drop';
 	/** The last effect discarded here, said at the top with a way back. */
-	let dropped = $state<{ id: string; name: string } | null>(null);
+	let lastDropped = $state<{ id: string; name: string } | null>(null);
+	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
+	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
+	const button = (id: string | undefined) =>
+		id === undefined ? null : document.querySelector<HTMLElement>(`.effects [data-drop="${id}"]`);
 
-	/** The card goes, and its button with it: the keyboard moves to the next card's 버림 (else the one before). */
+	/**
+	 * The card goes at once, and its button with it: the keyboard moves to the next card's 버림 (else the one before, else
+	 * the page's tab). A save that fails brings the card back, and the keyboard to it if it has stayed where it was put.
+	 */
 	async function discard(id: string, name: string) {
 		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
 		const i = all.indexOf(id);
 		const near = all[i + 1] ?? all[i - 1];
-		if (!(await store.send({ op: 'item', id: effectEntry(id), patch: { bucket: 'drop' } }))) return;
-		dropped = { id, name };
+		const saving = store.send({ op: 'item', id: effectEntry(id), patch: { bucket: 'drop' } });
 		await tick();
-		document.querySelector<HTMLElement>(`.effects [data-drop="${near}"]`)?.focus({ preventScroll: true });
+		const put = button(near) ?? document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]');
+		if (!button(id)) put?.focus({ preventScroll: true });
+		if (await saving) {
+			lastDropped = { id, name };
+			return;
+		}
+		await tick();
+		if (document.activeElement === put || document.activeElement === document.body) button(id)?.focus({ preventScroll: true });
 	}
+	/** The card comes back at once, and the keyboard goes to it; a save that fails leaves 되돌리기 to press again. */
 	async function restore(id: string) {
-		if (await store.send({ op: 'item', id: effectEntry(id), patch: { bucket: null } })) dropped = null;
+		const was = lastDropped;
+		lastDropped = null;
+		const saving = store.send({ op: 'item', id: effectEntry(id), patch: { bucket: null } });
+		await tick();
+		button(id)?.focus();
+		if (!(await saving) && !lastDropped) lastDropped = was;
 	}
 
 	const groups = [

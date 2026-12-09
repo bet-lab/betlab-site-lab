@@ -82,7 +82,9 @@
 	const mark = $derived(current ? store.item(current.id) : {});
 	const section = $derived(info.sections?.find((s) => s.id === current?.section));
 	/** The last site discarded here, said under the button with a way back. */
-	let dropped = $state<{ id: string; slug: string; group: string; name: string } | null>(null);
+	let lastDropped = $state<{ id: string; slug: string; group: string; name: string } | null>(null);
+	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
+	const dropped = $derived(lastDropped && store.item(lastDropped.id).bucket === 'drop' ? lastDropped : null);
 	/** False once the view is left: a save that answers later changes nothing on the page or in the address. */
 	let alive = true;
 	/** The list under its section headings (one run with no heading when the group has none). */
@@ -142,22 +144,23 @@
 		};
 	});
 
-	// The shown site changes under the view (a site discarded in another window, read with the store's polling): the
-	// stage starts over on the new one, and the address names it.
-	let shownSlug = '';
+	// The shown site changes, also under the view (a site discarded or brought back in another window, read with the
+	// store's polling; the last site of a group discarded, or one brought back into an empty group): the stage starts
+	// over on the new one, and the address names it, or only the group when none is left.
+	let shownSlug: string | undefined;
 	$effect(() => {
 		const s = current;
 		const slug = s?.slug ?? '';
 		if (slug === shownSlug) return;
-		const before = shownSlug;
+		const first = shownSlug === undefined;
 		shownSlug = slug;
-		if (!before || !s) return;
+		if (first) return;
 		untrack(() => {
-			view = firstView(s);
-			if (open[info.id] !== s.slug) {
+			if (s) {
+				view = firstView(s);
 				open[info.id] = s.slug;
-				place();
 			}
+			place();
 		});
 	});
 
@@ -187,7 +190,7 @@
 	const writePlace = framePlace();
 
 	function place() {
-		const search = `lens=${info.id}&ref=${open[info.id]}`;
+		const search = current ? `lens=${info.id}&ref=${current.slug}` : `lens=${info.id}`;
 		if (writePlace) writePlace(search);
 		else void replaceState(`?${search}`, {});
 	}
@@ -202,7 +205,7 @@
 	}
 
 	function select(s: JudgeSite) {
-		dropped = null;
+		lastDropped = null;
 		group = s.group;
 		open[s.group] = s.slug;
 		view = firstView(s);
@@ -261,7 +264,7 @@
 		const gone = current;
 		const g = info.id;
 		const next = list[at + 1] ?? list[at - 1];
-		dropped = null;
+		lastDropped = null;
 		if (next) {
 			open[g] = next.slug;
 			view = firstView(next);
@@ -270,7 +273,7 @@
 		const ok = await store.send({ op: 'item', id: gone.id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
-			dropped = { id: gone.id, slug: gone.slug, group: g, name: gone.name };
+			lastDropped = { id: gone.id, slug: gone.slug, group: g, name: gone.name };
 			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
 			if (!next) void tick().then(() => document.querySelector<HTMLElement>('[data-undo]')?.focus());
 		} else if (next && group === g && open[g] === next.slug) {
@@ -280,13 +283,23 @@
 		}
 	}
 
-	/** 되돌리기: the site comes back, and is opened again. */
-	async function undo() {
+	/**
+	 * 되돌리기: the site comes back and is opened again at once, and the keyboard goes to its row. A save that fails takes
+	 * it away again (the site in its place is shown) and leaves 되돌리기 to press again.
+	 */
+	function undo() {
 		const d = dropped;
-		if (!d || !(await store.send({ op: 'item', id: d.id, patch: { bucket: null } })) || !alive) return;
-		dropped = null;
+		if (!d) return;
+		const saving = store.send({ op: 'item', id: d.id, patch: { bucket: null } });
 		const s = sites.find((x) => x.slug === d.slug);
-		if (s) select(s);
+		if (s) {
+			select(s);
+			// 되돌리기 is gone with the line: the keyboard goes to the site's row, straight away (not when the save answers)
+			void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${s.slug}"]`)?.focus());
+		} else lastDropped = null;
+		void saving.then((ok) => {
+			if (!ok && alive && !lastDropped) lastDropped = d;
+		});
 	}
 
 	function setLike(v: 1 | -1) {

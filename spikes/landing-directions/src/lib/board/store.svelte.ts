@@ -198,12 +198,27 @@ export class BoardStore {
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
 		const p: Pending = { key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
+		// Saves go to the server one after another, in the order they were made, so two changes to one item (a discard and
+		// the 되살리기 pressed just after it) land as they were pressed; each shows on screen at once all the same.
+		const turn = this.#line.then(() => this.#save(op));
+		this.#line = turn;
+		const ok = await turn;
+		this.pending = this.pending.filter((x) => x.key !== p.key);
+		return ok;
+	}
+
+	#line: Promise<unknown> = Promise.resolve();
+
+	/** One save, after those made before it. Resolves to false when it failed (the error says so); never rejects. */
+	async #save(op: BoardOp): Promise<boolean> {
 		let ok = false;
 		try {
 			const r = await fetch(this.#api, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify(op)
+				body: JSON.stringify(op),
+				// a save that never answers would hold up every one after it
+				signal: AbortSignal.timeout(20_000)
 			});
 			const body = await r.json().catch(() => null);
 			const got = r.ok ? asState(body) : null;
@@ -219,7 +234,6 @@ export class BoardStore {
 			this.error =
 				'서버에 닿지 않아 저장하지 못했습니다. 누른 것은 되돌렸고, 쓰던 글은 칸에 남아 다시 보냅니다.';
 		}
-		this.pending = this.pending.filter((x) => x.key !== p.key);
 		return ok;
 	}
 }
