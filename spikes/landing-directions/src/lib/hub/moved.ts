@@ -30,7 +30,10 @@ const betlabRoot = [
 ];
 
 /** dartwork's studies and pages that stood under /dartwork/. */
-const dartworkRoot = ['quiet', 'quiet-v2', 'object', 'object-v2', 'miniature', 'journey', 'journey-v2', 'logo', 'refs'];
+const dartworkRoot = [
+	'quiet', 'quiet-v2', 'object', 'object-v2', 'miniature', 'journey', 'journey-v2', 'logo', 'refs',
+	'lens', 'lens-v2', 'scale', 'scale-v2', 'ember', 'ember-v2'
+];
 
 export const moves: Move[] = [
 	...betlabRoot.map((slug) => ({ from: slug, to: `sites/betlab/${slug}` })),

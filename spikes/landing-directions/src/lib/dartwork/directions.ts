@@ -5,6 +5,15 @@
 import type { Direction } from '#lib/board/data.js';
 
 export const directions: Direction[] = [
+	// Round 6: three directions led by the first screen's impression, from a wider set of references,
+	// each with a revision that gives every field a scene of its own. The letters already taken go on
+	// to the next number (L1 is liquid, S1 is solver).
+	{ slug: 'lens', round: 6, label: 'L2', name: 'One desk, read five ways through a glass lens', nameKo: '한 책상, 다섯 가지 눈 — 책상 사진 위를 지나는 유리 렌즈 안에서만 같은 물건이 분야마다 다르게 읽힌다' },
+	{ slug: 'lens-v2', round: 6, label: 'L2 v2', name: 'One lens over the object of each field', nameKo: 'L2 수정판 — 렌즈는 하나, 렌즈 밑의 장면은 분야마다 그 분야의 물건' },
+	{ slug: 'scale', round: 6, label: 'S2', name: 'From a molecule to a city, the camera keeps pulling back', nameKo: '분자에서 도시까지 — 스크롤이 한 번의 긴 숏이 되어 카메라가 계속 물러난다' },
+	{ slug: 'scale-v2', round: 6, label: 'S2 v2', name: 'Five scenes at five scales, a zoom between each', nameKo: 'S2 수정판 — 척도마다 선 장면 다섯, 그 사이를 넘기는 줌' },
+	{ slug: 'ember', round: 6, label: 'E1', name: 'One amber light in a dark studio', nameKo: '한 불빛 — 어두운 스튜디오의 호박색 불빛 하나가 분야마다 다른 현상이 된다' },
+	{ slug: 'ember-v2', round: 6, label: 'E1 v2', name: 'Five scenes in a dark studio, one subject for each field', nameKo: 'E1 수정판 — 어두운 스튜디오에서 분야마다 그 분야로 읽히는 대상 하나' },
 	// Round 5: the five fields as footage with the field's work drawn on it; each drawing comes apart
 	// into grains that gather into the next.
 	{ slug: 'grain', round: 5, label: 'G1', name: 'Five fields on footage, each drawing coming apart into grains that gather into the next', nameKo: '실사 영상 위의 그림 다섯 — 그림이 입자로 풀려 다음 분야의 그림으로 모인다' },
