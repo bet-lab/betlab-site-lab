@@ -31,6 +31,8 @@ export class BoardStore {
 	);
 
 	#nextKey = 1;
+	/** One store sends its edits in click order, including after a rejected edit. */
+	#writes: Promise<boolean> = Promise.resolve(true);
 	#api: string;
 	#seed: Record<string, ItemState>;
 	#localKey: string;
@@ -127,9 +129,12 @@ export class BoardStore {
 		}
 	}
 
+	/** Read confirmed state between edits. A snapshot taken during an edit may already contain it. */
 	async refresh() {
-		if (this.mode !== 'server' || document.visibilityState === 'hidden') return;
+		if (this.mode !== 'server' || document.visibilityState === 'hidden' || this.pending.length) return;
+		const nextKey = this.#nextKey;
 		const got = await this.#fetch();
+		if (nextKey !== this.#nextKey) return;
 		if (got === 'none' || got === 'broken') {
 			// (in server mode an answer that is not the API's is the server being away, too)
 			this.error = this.#unread ? BROKEN : '서버의 보드를 새로 읽지 못했습니다. 다시 닿으면 새로 읽습니다.';
@@ -198,12 +203,18 @@ export class BoardStore {
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
 		const p: Pending = { key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
+		this.#writes = this.#writes.then(() => this.#save(p));
+		return this.#writes;
+	}
+
+	/** Confirm this pending edit against the server or remove its optimistic effect on failure. */
+	async #save(p: Pending): Promise<boolean> {
 		let ok = false;
 		try {
 			const r = await fetch(this.#api, {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify(op)
+				body: JSON.stringify(p.op)
 			});
 			const body = await r.json().catch(() => null);
 			const got = r.ok ? wholeState(body) : undefined;
