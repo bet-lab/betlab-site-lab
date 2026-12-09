@@ -1,4 +1,4 @@
-// The board's 비교 tab reads this list (the old /k/ page forwards there).
+// betlab's list for the board's 비교 tab (compare/registry.ts holds each project's; the old /k/ page forwards there).
 // Side-by-side overview of the concept landings (every round): one full-scroll recording each,
 // with a link to the live page. Recordings are private clips kept out of git (static/sites/betlab/k/media/).
 // A revision is a separate card ("v2") next to the study it revises; the original stays as built.
@@ -15,6 +15,8 @@ export type Concept = {
 	story: string;
 	flow: string[];
 };
+
+export type ConceptGroup = { title: string; items: Concept[] };
 
 // betlab's studies (the 비교 tab is betlab's). Only studies whose route is built are shown, so a card
 // never points at a missing page.
@@ -435,7 +437,7 @@ const all: Concept[] = [
 const boardOrder = new Map(studies.map((s, i) => [s.slug, i]));
 const rank = (slug: string) => boardOrder.get(slug) ?? studies.length;
 export const concepts = all.filter((c) => built.has(c.slug)).sort((a, b) => rank(a.slug) - rank(b.slug));
-export const groups = [
+export const groups: ConceptGroup[] = [
 	{ title: '10차 — 연구소 사이트의 랜딩, 다섯 가지 언어', items: concepts.filter((c) => c.round === 10) },
 	{ title: '9차 — 불이 켜지는 단면 모형', items: concepts.filter((c) => c.round === 9) },
 	{ title: '8차 — 앞선 계열을 생성 이미지·영상으로 다시 짓기', items: concepts.filter((c) => c.round === 8) },

@@ -9,7 +9,7 @@
 	import { thumbOf, type BoardEl } from '../board/studies.js';
 	import { ROOT } from '../board-v2/model.js';
 	import FlowBar from './FlowBar.svelte';
-	import { currentAt, flowOf, fromRef, toRef } from './flow.js';
+	import { currentAt, flowOf, fromRef, phoneLayout, toRef } from './flow.js';
 
 	type Props = {
 		/** The element shown in the panel (the still image is its thumbnail). */
@@ -57,7 +57,7 @@
 		const w = win();
 		if (!w) return;
 		const ih = w.innerHeight || 1;
-		phone = w.innerWidth < 700;
+		phone = phoneLayout(study, w);
 		// The page's own scroll length, in its screen heights.
 		const pageLen = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
 		pos = toRef(w.scrollY / ih, pageLen, flow.length);
@@ -86,7 +86,7 @@
 		const go = () => {
 			const ih = w.innerHeight || 1;
 			const len = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
-			const y = Math.round(fromRef(target, len, flowOf(study, w.innerWidth < 700).length) * ih);
+			const y = Math.round(fromRef(target, len, flowOf(study, phoneLayout(study, w)).length) * ih);
 			if (Math.abs(w.scrollY - y) > 8) w.scrollTo(0, y);
 		};
 		go();
@@ -109,7 +109,7 @@
 		untrack(() => {
 			stop();
 			const w = win();
-			const ph = w ? w.innerWidth < 700 : false;
+			const ph = w ? phoneLayout(study, w) : false;
 			const target = pendingStart ? 0 : (nav.at ?? (ph ? (el.phoneAt ?? el.at) : el.at));
 			moveTo(target, true);
 			currentId = el.id;
@@ -126,6 +126,8 @@
 		if (!w) return;
 		try {
 			w.addEventListener('scroll', onScroll, { passive: true });
+			// A new size can switch the study between its layouts (phone or desktop positions).
+			w.addEventListener('resize', onScroll, { passive: true });
 			// The person scrolling or pressing keys in the study stops playback.
 			const userStop = () => playing && stop();
 			w.addEventListener('wheel', userStop, { passive: true });

@@ -1,3 +1,6 @@
+import { PINNED as grainPinned } from '../dartwork/grain/screens.js';
+import { PINNED as grainV2Pinned } from '../dartwork/grain-v2/screens.js';
+
 // Board v6: each study's scroll length in screen heights, MEASURED in the served build with a
 // 1440×900 window (desktop) and a 390×844 window (phone) — the units element positions (`at`,
 // `span`, `phoneAt`) were read in. A page of another size scrolls a different number of its own
@@ -5,7 +8,11 @@
 // Measured 2026-12-03 by the coordinator; re-measure when a study's length changes.
 // (2026-12-04: re-measured for the studies whose pages got shorter when maker's notes and the
 // placeholder project blocks were taken out; element positions after those blocks moved with them.)
-export const refLength: Record<string, { desk: number; phone: number }> = {
+// `desktopWhen`: the study's own media query for its desktop layout, for a study that keeps its phone
+// layout well above the board's 700 px split (a window too narrow, short or square, or less motion). The
+// flow viewer's frame is narrower than the window (1440 less the 360 px panel), so such a study can show
+// its phone layout there; where the query fails, it is read in phone positions.
+export const refLength: Record<string, { desk: number; phone: number; desktopWhen?: string }> = {
 	'a-instrument': { desk: 1.21, phone: 2.15 },
 	'a2-instrument': { desk: 1.16, phone: 2.11 },
 	'a3-instrument': { desk: 12.4, phone: 13.33 },
@@ -53,5 +60,31 @@ export const refLength: Record<string, { desk: number; phone: number }> = {
 	'r2-fields': { desk: 7.3, phone: 9.4 },
 	'r3-ensemble': { desk: 7.14, phone: 9.22 },
 	'r4-twin': { desk: 7.9, phone: 9.01 },
-	'r5-emblems': { desk: 8.23, phone: 9.07 }
+	'r5-emblems': { desk: 8.23, phone: 9.07 },
+	// dartwork (/sites/dartwork/<slug>/), measured 2026-12-09 on the served build as the furthest scroll
+	// (page height less one window). Keys are slugs of
+	// either project: dartwork's never take the letter-and-number prefix betlab's carry.
+	'lens': { desk: 7.2, phone: 7.2 },
+	'lens-v2': { desk: 7.75, phone: 7.75 },
+	'scale': { desk: 7.78, phone: 7.79 },
+	'scale-v2': { desk: 7.83, phone: 7.84 },
+	'ember': { desk: 7.75, phone: 7.75 },
+	'ember-v2': { desk: 6.75, phone: 6.75 },
+	'grain': { desk: 12.98, phone: 6.36, desktopWhen: grainPinned },
+	'grain-v2': { desk: 13.32, phone: 6.91, desktopWhen: grainV2Pinned },
+	'solver-v2': { desk: 7.02, phone: 7.2 },
+	'liquid-v2': { desk: 7.64, phone: 7.75 },
+	'type-v2': { desk: 8.11, phone: 8.43 },
+	'instrument-v2': { desk: 6.66, phone: 6.66 },
+	'solver': { desk: 7.29, phone: 7.46 },
+	'liquid': { desk: 7.64, phone: 7.75 },
+	'type': { desk: 7.55, phone: 7.83 },
+	'instrument': { desk: 6.42, phone: 6.42 },
+	'quiet-v2': { desk: 5.3, phone: 5.49 },
+	'object-v2': { desk: 4.6, phone: 4.73 },
+	'journey-v2': { desk: 5.76, phone: 5.89 },
+	'quiet': { desk: 5.04, phone: 5.54 },
+	'object': { desk: 5.56, phone: 5.87 },
+	'miniature': { desk: 6.21, phone: 6.09 },
+	'journey': { desk: 5.57, phone: 5.83 }
 };

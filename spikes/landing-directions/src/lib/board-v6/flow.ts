@@ -48,12 +48,16 @@ const GAP = 0.05;
 export function flowOf(slug: string, phone: boolean): Flow {
 	const ref = refLength[slug];
 	const items = elementsOf(slug).map((el) => {
-		// On a phone-width page an element may sit elsewhere (`phoneAt`); its span moves with it.
+		// On a phone-width page an element may sit elsewhere (`phoneAt`); its span moves with it,
+		// unless the element gives its phone range itself (`phoneSpan`).
 		const at = phone && el.phoneAt != null ? el.phoneAt : el.at;
 		const shift = at - el.at;
-		const span: [number, number] | undefined = el.span
-			? [Math.max(0, el.span[0] + shift), Math.max(0, el.span[1] + shift)]
-			: undefined;
+		const span: [number, number] | undefined =
+			phone && el.phoneSpan
+				? el.phoneSpan
+				: el.span
+					? [Math.max(0, el.span[0] + shift), Math.max(0, el.span[1] + shift)]
+					: undefined;
 		return { el, at, span };
 	});
 	const furthest = Math.max(0.5, ...items.map((x) => x.span?.[1] ?? x.at));
@@ -114,6 +118,15 @@ export function flowOf(slug: string, phone: boolean): Flow {
 	if (total - prev >= GAP) cells.push({ start: prev, end: total });
 	else cells[cells.length - 1].end = total;
 	return { chips, cells, length: total, at };
+}
+
+/**
+ * Whether a study's page in this window is in its phone layout (read in phone positions): the study's
+ * own test for its desktop layout when it gives one (`desktopWhen`), else a window under 700 px wide.
+ */
+export function phoneLayout(slug: string, w: Window) {
+	const q = refLength[slug]?.desktopWhen;
+	return q ? !w.matchMedia(q).matches : w.innerWidth < 700;
 }
 
 /** The element at a position: the one whose cell holds it (in an empty cell, the nearer side). */

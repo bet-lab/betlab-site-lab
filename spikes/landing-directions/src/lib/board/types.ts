@@ -16,8 +16,12 @@ export type Device =
 	| 'chart'
 	| 'type'
 	| 'layout';
-/** The research theme it speaks about, if any. */
-export type Topic = 'network' | 'uncertainty' | 'ml' | 'exergy' | 'general';
+/**
+ * The research theme it speaks about, if any. Each project names its own (its BoardProject's
+ * `themes`): betlab network · uncertainty · ml · exergy; dartwork molecular · heat · uncertainty
+ * (probabilistic forecasting) · ml · control.
+ */
+export type Topic = 'network' | 'uncertainty' | 'ml' | 'exergy' | 'molecular' | 'heat' | 'control' | 'general';
 
 export type BoardElement = {
 	/** Slug of the study the element lives in (a route of this spike). */
@@ -37,6 +41,11 @@ export type BoardElement = {
 	span?: [number, number];
 	/** Representative scroll position on the phone layout (390×844), when it differs. */
 	phoneAt?: number;
+	/**
+	 * Scroll range on the phone layout, when it is not `span` moved to `phoneAt` (a phone layout that
+	 * stacks what the desktop pins runs at another pace).
+	 */
+	phoneSpan?: [number, number];
 };
 
 export const roleKo: Record<Role, string> = {
@@ -66,6 +75,9 @@ export const topicKo: Record<Topic, string> = {
 	uncertainty: '불확실성',
 	ml: 'ML',
 	exergy: '엑서지',
+	molecular: '분자 화학',
+	heat: '열역학·열전달',
+	control: '모델예측제어',
 	general: '공통'
 };
 

@@ -2,7 +2,7 @@
 // followed directly by its revisions, and the elements joined with their study. One board (the
 // latest, src/lib/board-v6/Board.svelte) takes a project; studies.ts holds the one on screen.
 import type { TasteStatement } from './taste.js';
-import { elementId, handleOf, type BoardElement, type ItemState } from './types.js';
+import { elementId, handleOf, type BoardElement, type ItemState, type Topic } from './types.js';
 
 /** A study as a project lists it (betlab: src/lib/directions.ts). */
 export type Direction = {
@@ -41,6 +41,20 @@ export type BoardData = {
 	elementById: Map<string, BoardEl>;
 };
 
+/** Studies that share one design language (betlab: board/styles.ts). */
+export type StyleFamily = {
+	id: string;
+	/** Short Korean name the owner can say aloud. */
+	title: string;
+	/** One line: what the language looks like. */
+	what: string;
+	/** Element id whose thumbnail stands for the family. */
+	cover: string;
+};
+
+/** A research theme of the project, as the 주제 filter names it. */
+export type Theme = { id: Topic; title: string; what: string };
+
 export type BoardProject = {
 	/** The kind of work (the first part of the address: /sites/…). */
 	kind: string;
@@ -53,6 +67,11 @@ export type BoardProject = {
 	seed: Record<string, ItemState>;
 	/** Statements about the owner's taste for the board to confirm (older boards; exported with the board). */
 	taste: TasteStatement[];
+	/**
+	 * What the 요소 tab sorts the elements by: the style families (each study in one, by slug) and
+	 * the research themes, in the order the filters list them.
+	 */
+	sorting: { styles: StyleFamily[]; studyStyle: Record<string, string>; themes: Theme[] };
 	/** The tabs beyond 시안 that this project has the material for. */
 	tabs: { elements: boolean; compare: boolean; specs: boolean };
 	/**

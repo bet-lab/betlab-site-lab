@@ -5,7 +5,8 @@
 	import ScrollText from '@lucide/svelte/icons/scroll-text';
 	import { ROOT } from '#lib/board-v2/model.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { groups } from './concepts.js';
+	import { project } from '#lib/board/studies.js';
+	import { compareGroups } from './registry.js';
 
 	type Props = {
 		/** Open the study live at the top (and play it through); absent when the study has no elements. */
@@ -17,6 +18,8 @@
 		canSpec?: (slug: string) => boolean;
 	};
 	let { onflow, canFlow, onspec, canSpec = () => true }: Props = $props();
+	// The list of the project on the board (it is set before the board draws).
+	const groups = compareGroups[project.id] ?? [];
 
 	// One clip plays at a time: the one started from its own controls while any of it is on screen, else
 	// the one last pointed at while it stays half on screen, else the most visible. A clip paused from its

@@ -1,10 +1,11 @@
 // Board v6 (from v5): the facet registry of v3 with one change — an element without its own bucket takes
 // its study's bucket (the "inherited" bucket). Filtering, live counts, grouping, sorting and the
-// address are generated from `facets` here, as in v3.
+// address are generated from `facets` here, as in v3. The facets are the project's (its style families,
+// themes and studies): they are made again when a board of another project starts (useBoard).
 import type { BoardStore } from '../board/store.svelte.js';
-import { boardElements, type BoardEl } from '../board/studies.js';
+import { boardElements, project, type BoardEl, type BoardProject } from '../board/studies.js';
 import type { Bucket, ItemState } from '../board/types.js';
-import { facets as v3Facets, type Choice, type Facet, type FacetOption } from '../board-v3/facets.js';
+import { facetsFor, type Choice, type Facet, type FacetOption } from '../board-v3/facets.js';
 
 export type { Choice, Facet, FacetOption };
 
@@ -22,9 +23,13 @@ export const bucketTips: Record<Bucket, string> = {
 export const bucketOrder: Bucket[] = ['landing', 'element', 'drop', 'undecided'];
 
 let board: BoardStore | undefined;
-/** The page's store; the bucket facet reads the study's bucket through it. */
+/**
+ * The page's store (the bucket facet reads the study's bucket through it). The board calls this right
+ * after it sets its project (studies.ts useProject), so the facets are made for that project here.
+ */
 export function useBoard(b: BoardStore) {
 	board = b;
+	makeFacets(project);
 }
 
 export type Effective = { bucket?: Bucket; inherited: boolean };
@@ -50,9 +55,22 @@ const bucketFacet: Facet = {
 	live: true
 };
 
-export const facets: Facet[] = v3Facets.map((f) => (f.id === 'bucket' ? bucketFacet : f));
-export const facetById = new Map(facets.map((f) => [f.id, f]));
-const optionMaps = new Map(facets.map((f) => [f.id, new Map(f.options.map((o) => [o.id, o]))]));
+// Live bindings: a module that reads them after the board started (a component drawing, a function
+// called) sees the facets of the project on screen.
+export let facets: Facet[] = [];
+export let facetById = new Map<string, Facet>();
+let optionMaps = new Map<string, Map<string, FacetOption>>();
+export let groupings: [string, string][] = [];
+let madeFor: BoardProject | undefined;
+function makeFacets(p: BoardProject) {
+	if (p === madeFor) return;
+	madeFor = p;
+	facets = facetsFor(p).map((f) => (f.id === 'bucket' ? bucketFacet : f));
+	facetById = new Map(facets.map((f) => [f.id, f]));
+	optionMaps = new Map(facets.map((f) => [f.id, new Map(f.options.map((o) => [o.id, o]))]));
+	groupings = [...facets.filter((f) => f.groupable).map((f): [string, string] => [f.id, `${f.title}별`]), ['none', '없음']];
+}
+makeFacets(project);
 export const optionOf = (facet: string, id: string) => optionMaps.get(facet)?.get(id);
 
 const lower = (s: string | undefined) => (s ?? '').toLowerCase();
@@ -112,11 +130,6 @@ export function sortElements(list: BoardEl[], by: SortId, b: BoardStore): BoardE
 	};
 	return [...list].sort((x, y) => key(x) - key(y) || idx.get(x.id)! - idx.get(y.id)!);
 }
-
-export const groupings: [string, string][] = [
-	...facets.filter((f) => f.groupable).map((f): [string, string] => [f.id, `${f.title}별`]),
-	['none', '없음']
-];
 
 export type Group = { key: string; option?: FacetOption; items: BoardEl[] };
 

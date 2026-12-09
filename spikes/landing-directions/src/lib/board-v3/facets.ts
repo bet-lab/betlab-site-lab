@@ -1,8 +1,7 @@
 // Board v3: the facet registry. The filter UI, live counts, grouping and the address are all
 // generated from `facets`; adding a facet (or an option) here needs no UI code.
 import type { BoardStore } from '../board/store.svelte.js';
-import { boardElements, elementById, studies, thumbOf, type BoardEl } from '../board/studies.js';
-import { styleFamilies, studyStyle, themeTitle } from '../board/styles.js';
+import { boardElements, project, thumbOf, type BoardEl, type BoardProject } from '../board/studies.js';
 import { bucketKo, deviceKo, roleKo, type ItemState } from '../board/types.js';
 import { ROOT } from '../board-v2/model.js';
 
@@ -33,104 +32,100 @@ export type Facet = {
 	live?: boolean;
 };
 
-const coverOf = (id: string) => {
-	const e = elementById.get(id);
-	return e ? thumbOf(e, ROOT) : undefined;
-};
+/**
+ * The facets of one project's board: its style families, research themes and studies come from the
+ * project (BoardProject.sorting, .data); the uses, devices and verdicts are the same for every project.
+ */
+export function facetsFor(p: BoardProject): Facet[] {
+	const { studies, elementById, boardElements: els } = p.data;
+	const { styles, studyStyle, themes } = p.sorting;
+	const coverOf = (id: string) => {
+		const e = elementById.get(id);
+		return e ? thumbOf(e, ROOT) : undefined;
+	};
+	const styleOptions: FacetOption[] = styles.map((f) => ({ id: f.id, title: f.title, what: f.what, cover: coverOf(f.cover) }));
+	// A study that has not been given a family yet still shows up, under its own option.
+	if (els.some((e) => !studyStyle[e.study]))
+		styleOptions.push({ id: 'other', title: '스타일 미정', what: '스타일 목록에 아직 묶이지 않은 시안.' });
 
-const styleOptions: FacetOption[] = styleFamilies.map((f) => ({
-	id: f.id,
-	title: f.title,
-	what: f.what,
-	cover: coverOf(f.cover)
-}));
-// A study that has not been given a family yet still shows up, under its own option.
-if (boardElements.some((e) => !studyStyle[e.study]))
-	styleOptions.push({ id: 'other', title: '스타일 미정', what: 'styles.ts에 아직 묶이지 않은 시안.' });
+	return [
+		{
+			id: 'style',
+			title: '스타일',
+			place: 'primary',
+			look: 'cover',
+			options: styleOptions,
+			of: (e) => [studyStyle[e.study] ?? 'other'],
+			groupable: true
+		},
+		{
+			id: 'theme',
+			title: '주제',
+			place: 'primary',
+			look: 'text',
+			options: themes.map((t) => ({ id: t.id, title: t.title, what: t.what })),
+			of: (e) => [e.topic],
+			groupable: true
+		},
+		{
+			id: 'use',
+			title: '쓰임',
+			place: 'primary',
+			look: 'text',
+			options: Object.entries(roleKo).map(([id, title]) => ({ id, title })),
+			of: (e) => [e.role],
+			groupable: true
+		},
+		{
+			id: 'study',
+			title: '시안',
+			place: 'group',
+			look: 'text',
+			options: studies.map((s) => ({ id: s.slug, title: s.label, what: s.nameKo })),
+			of: (e) => [e.study],
+			groupable: true
+		},
+		{
+			id: 'device',
+			title: '장치',
+			place: 'more',
+			look: 'text',
+			options: Object.entries(deviceKo).map(([id, title]) => ({ id, title })),
+			of: (e) => e.device,
+			groupable: false
+		},
+		{
+			id: 'bucket',
+			title: '분류',
+			place: 'more',
+			look: 'text',
+			options: [
+				...Object.entries(bucketKo).map(([id, title]) => ({ id, title })),
+				{ id: 'none', title: '안 고름' }
+			],
+			of: (_e, it) => [it.bucket ?? 'none'],
+			groupable: true,
+			live: true
+		},
+		{
+			id: 'rating',
+			title: '평가',
+			place: 'more',
+			look: 'text',
+			options: [
+				{ id: 'up', title: '좋아요' },
+				{ id: 'down', title: '싫어요' },
+				{ id: 'none', title: '안 고름' }
+			],
+			of: (_e, it) => [it.like === 1 ? 'up' : it.like === -1 ? 'down' : 'none'],
+			groupable: false,
+			live: true
+		}
+	];
+}
 
-const themeOrder = ['network', 'uncertainty', 'ml', 'exergy', 'general'] as const;
-const themeShort: Record<(typeof themeOrder)[number], string> = {
-	network: '재생에너지 네트워크',
-	uncertainty: '확률 예측·불확실성',
-	ml: 'ML·전이학습',
-	exergy: '엑서지',
-	general: '주제와 무관'
-};
-
-export const facets: Facet[] = [
-	{
-		id: 'style',
-		title: '스타일',
-		place: 'primary',
-		look: 'cover',
-		options: styleOptions,
-		of: (e) => [studyStyle[e.study] ?? 'other'],
-		groupable: true
-	},
-	{
-		id: 'theme',
-		title: '주제',
-		place: 'primary',
-		look: 'text',
-		options: themeOrder.map((t) => ({ id: t, title: themeShort[t], what: themeTitle[t] })),
-		of: (e) => [e.topic],
-		groupable: true
-	},
-	{
-		id: 'use',
-		title: '쓰임',
-		place: 'primary',
-		look: 'text',
-		options: Object.entries(roleKo).map(([id, title]) => ({ id, title })),
-		of: (e) => [e.role],
-		groupable: true
-	},
-	{
-		id: 'study',
-		title: '시안',
-		place: 'group',
-		look: 'text',
-		options: studies.map((s) => ({ id: s.slug, title: s.label, what: s.nameKo })),
-		of: (e) => [e.study],
-		groupable: true
-	},
-	{
-		id: 'device',
-		title: '장치',
-		place: 'more',
-		look: 'text',
-		options: Object.entries(deviceKo).map(([id, title]) => ({ id, title })),
-		of: (e) => e.device,
-		groupable: false
-	},
-	{
-		id: 'bucket',
-		title: '분류',
-		place: 'more',
-		look: 'text',
-		options: [
-			...Object.entries(bucketKo).map(([id, title]) => ({ id, title })),
-			{ id: 'none', title: '안 고름' }
-		],
-		of: (_e, it) => [it.bucket ?? 'none'],
-		groupable: true,
-		live: true
-	},
-	{
-		id: 'rating',
-		title: '평가',
-		place: 'more',
-		look: 'text',
-		options: [
-			{ id: 'up', title: '좋아요' },
-			{ id: 'down', title: '싫어요' },
-			{ id: 'none', title: '안 고름' }
-		],
-		of: (_e, it) => [it.like === 1 ? 'up' : it.like === -1 ? 'down' : 'none'],
-		groupable: false,
-		live: true
-	}
-];
+/** The facets of the project in use when this module loads (betlab); board v6 makes its own per project. */
+export const facets: Facet[] = facetsFor(project);
 
 export const facetById = new Map(facets.map((f) => [f.id, f]));
 const optionMaps = new Map(facets.map((f) => [f.id, new Map(f.options.map((o) => [o.id, o]))]));
