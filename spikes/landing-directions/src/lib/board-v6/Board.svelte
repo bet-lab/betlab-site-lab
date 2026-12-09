@@ -213,8 +213,10 @@
 			q = back.q;
 			group = back.group;
 			sort = back.sort;
-			// Back from 하나씩 to the grid: as its own exit does, select and show the element it was on.
-			if (view === 'triage' && back.view === 'library') return void exitTriage();
+			// Follow the last reviewed element only if the restored grid can show it.
+			if (view === 'triage' && back.view === 'library' && current && shown.some((e) => e.id === current.id)) {
+				return void exitTriage();
+			}
 			active = anchor = elementById.has(back.sel) ? back.sel : '';
 			sel = active && back.view !== 'triage' ? [active] : [];
 			multi = multiSheet = false;
