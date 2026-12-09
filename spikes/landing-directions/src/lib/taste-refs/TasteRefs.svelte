@@ -88,7 +88,8 @@
 	let lastDropped = $state<{ id: string; name: string } | null>(null);
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
-	/** Counts the owner's moves (a canvas, a piece, 되돌리기): a failed save puts the view back only if there was none since. */
+	/** Counts the owner's moves (a canvas, a piece, a discard, 되돌리기): a failed discard puts the view back only if there
+	 * was none since. */
 	let navs = 0;
 	/**
 	 * What the address named when the page opened ("taste:<canvas>[/<piece>]", a board request's link, say), if it was
@@ -317,7 +318,8 @@
 		if (!ref || !current) return;
 		const id = tasteTarget(ref);
 		const name = handle;
-		const was = { open, piece, pinned, navs };
+		// a discard is a move too: a later one, made while this one is saving, is not undone by this one failing
+		const was = { open, piece, pinned, navs: ++navs };
 		pinned = '';
 		const ok = await common.send({ op: 'item', id, patch: { bucket: 'drop' } });
 		if (!alive) return;
