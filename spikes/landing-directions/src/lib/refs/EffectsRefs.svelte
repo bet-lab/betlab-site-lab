@@ -14,6 +14,10 @@
 	let lastDropped = $state<{ id: string; name: string } | null>(null);
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
+	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
+	$effect(() => {
+		if (lastDropped && !dropped) lastDropped = null;
+	});
 	const button = (id: string | undefined) =>
 		id === undefined ? null : document.querySelector<HTMLElement>(`.effects [data-drop="${id}"]`);
 
@@ -34,16 +38,25 @@
 			return;
 		}
 		await tick();
-		if (document.activeElement === put || document.activeElement === document.body) button(id)?.focus({ preventScroll: true });
+		const at = document.activeElement;
+		const back = button(id);
+		if (back && (!at || at === put || at === document.body || at.contains(back))) back.focus({ preventScroll: true });
 	}
 	/** The card comes back at once, and the keyboard goes to it; a save that fails leaves 되돌리기 to press again. */
 	async function restore(id: string) {
 		const was = lastDropped;
-		lastDropped = null;
 		const saving = store.send({ op: 'item', id: effectEntry(id), patch: { bucket: null } });
+		// a change the store could not even start to save leaves the line and the keyboard where they are
+		if (isDropped(id)) return;
+		lastDropped = null;
 		await tick();
 		button(id)?.focus();
-		if (!(await saving) && !lastDropped) lastDropped = was;
+		if ((await saving) || lastDropped) return;
+		lastDropped = was;
+		await tick();
+		const undo = document.querySelector<HTMLElement>('.effects [data-undo]');
+		const at = document.activeElement;
+		if (undo && (!at || at === document.body || at.contains(undo))) undo.focus();
 	}
 
 	const groups = [
@@ -74,7 +87,7 @@
 	{#if dropped}
 		<p class="dropped" role="status">
 			버렸습니다: {dropped.name}
-			<button type="button" onclick={() => dropped && restore(dropped.id)}>되돌리기</button>
+			<button type="button" data-undo onclick={() => dropped && restore(dropped.id)}>되돌리기</button>
 		</p>
 	{/if}
 	{#each groups as g (g.id)}

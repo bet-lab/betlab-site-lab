@@ -88,6 +88,18 @@
 	let lastDropped = $state<{ id: string; name: string } | null>(null);
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
+	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
+	$effect(() => {
+		if (lastDropped && !dropped) lastDropped = null;
+	});
+	/** The keyboard was on a control that has just gone (a button, a row): it goes on to 되돌리기 — unless it has moved
+	 * to another control meanwhile (it is then neither on the page's body nor on a panel around 되돌리기). */
+	const toUndo = () =>
+		void tick().then(() => {
+			const undo = document.querySelector<HTMLElement>('[data-undo]');
+			const at = document.activeElement;
+			if (undo && (!at || at === document.body || at.contains(undo))) undo.focus();
+		});
 	/** Counts the owner's moves (a canvas, a piece, a discard, 되돌리기): a failed discard puts the view back only if there
 	 * was none since. */
 	let navs = 0;
@@ -98,11 +110,13 @@
 	 */
 	let pinned = $state('');
 	// The link's target, once the store has been read and it is not (or no longer) discarded (brought back here or in
-	// another window), is shown as any other, and gives way like any other when it is discarded again.
+	// another window), is shown as any other, and gives way like any other when it is discarded again. What counts is the
+	// saved state, not a 되살리기 still saving: one that fails leaves the link as it was.
 	$effect(() => {
 		if (common.mode === 'loading' || !pinned) return;
+		const saved = (id: string) => common.base.items[id]?.bucket === 'drop';
 		const t = parseTasteTarget(pinned);
-		if (!t || (!isDropped(pinned) && !isDropped(tasteTarget({ canvas: t.canvas })))) pinned = '';
+		if (!t || (!saved(pinned) && !saved(tasteTarget({ canvas: t.canvas })))) pinned = '';
 	});
 
 	// One view, as every hub page shows its views: the canvases, with how many there are.
@@ -274,8 +288,10 @@
 		// keeps the canvas view's place for when it comes back.
 		if (tab !== 'canvases') return;
 		const q = new URLSearchParams();
-		if (current) q.set('ref', current.slug);
-		if (piece) q.set('piece', piece);
+		if (current) {
+			q.set('ref', current.slug);
+			if (piece) q.set('piece', piece);
+		}
 		const s = q.toString();
 		replaceState(s ? `?${s}` : location.pathname, {});
 	}
@@ -329,7 +345,7 @@
 			sendNote = '';
 			reconcile();
 			// With nothing left the page shows its empty state: the keyboard goes to its 되돌리기.
-			if (!live.length) void tick().then(() => document.querySelector<HTMLElement>('[data-undo]')?.focus());
+			if (!live.length) toUndo();
 		} else if (navs === was.navs) {
 			pinned = was.pinned;
 			open = was.open;
@@ -347,7 +363,9 @@
 		const was = lastDropped;
 		if (was?.id === id) lastDropped = null;
 		const t = parseTasteTarget(id);
-		if (reopen && t) {
+		// Only what the store shows as back, on a canvas that is shown, is opened (a change it could not even start to save,
+		// or a piece of a canvas discarded meanwhile, leaves the view as it is).
+		if (reopen && t && !isDropped(id) && live.some((c) => c.slug === t.canvas)) {
 			navs++;
 			pinned = '';
 			open = t.canvas;
@@ -359,7 +377,10 @@
 			void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${t.canvas}"]`)?.focus());
 		}
 		return saving.then((ok) => {
-			if (!ok && alive && was?.id === id && !lastDropped) lastDropped = was;
+			if (!ok && alive && was?.id === id && !lastDropped) {
+				lastDropped = was;
+				toUndo();
+			}
 			return ok;
 		});
 	}
@@ -645,7 +666,7 @@
 							{shownDropped === tasteTarget({ canvas: current.slug }) ? '버린 캔버스입니다.' : '버린 조각입니다.'} 목록과 참고에서 빠져 있습니다.
 						{:else if dropped}
 							버렸습니다: <span class="font-mono">{dropped.name}</span>
-							<button type="button" class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>
+							<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>
 						{:else}
 							낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 							{#if droppedHere && !currentPiece}버린 조각 {droppedHere}개는 정리할 때까지 전체 보기에 남습니다.{/if}

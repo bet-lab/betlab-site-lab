@@ -85,6 +85,18 @@
 	let lastDropped = $state<{ id: string; slug: string; group: string; name: string } | null>(null);
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && store.item(lastDropped.id).bucket === 'drop' ? lastDropped : null);
+	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
+	$effect(() => {
+		if (lastDropped && !dropped) lastDropped = null;
+	});
+	/** The keyboard was on a control that has just gone (a button, a row): it goes on to 되돌리기 — unless it has moved
+	 * to another control meanwhile (it is then neither on the page's body nor on a panel around 되돌리기). */
+	const toUndo = () =>
+		void tick().then(() => {
+			const undo = document.querySelector<HTMLElement>('[data-undo]');
+			const at = document.activeElement;
+			if (undo && (!at || at === document.body || at.contains(undo))) undo.focus();
+		});
 	/** False once the view is left: a save that answers later changes nothing on the page or in the address. */
 	let alive = true;
 	/** The list under its section headings (one run with no heading when the group has none). */
@@ -154,7 +166,9 @@
 		if (slug === shownSlug) return;
 		const first = shownSlug === undefined;
 		shownSlug = slug;
-		if (first) return;
+		// Opened again with the store already read (back on this tab): the address the frame kept may name a site
+		// discarded meanwhile, so it is written once from what is shown.
+		if (first && !untrack(() => ready)) return;
 		untrack(() => {
 			if (s) {
 				view = firstView(s);
@@ -275,7 +289,7 @@
 		if (ok) {
 			lastDropped = { id: gone.id, slug: gone.slug, group: g, name: gone.name };
 			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
-			if (!next) void tick().then(() => document.querySelector<HTMLElement>('[data-undo]')?.focus());
+			if (!next) toUndo();
 		} else if (next && group === g && open[g] === next.slug) {
 			open[g] = gone.slug;
 			view = firstView(gone);
@@ -291,14 +305,19 @@
 		const d = dropped;
 		if (!d) return;
 		const saving = store.send({ op: 'item', id: d.id, patch: { bucket: null } });
-		const s = sites.find((x) => x.slug === d.slug);
-		if (s) {
-			select(s);
-			// 되돌리기 is gone with the line: the keyboard goes to the site's row, straight away (not when the save answers)
-			void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${s.slug}"]`)?.focus());
-		} else lastDropped = null;
+		// Only what the store shows as back is opened (a change it could not even start to save leaves the view as it is).
+		if (store.item(d.id).bucket !== 'drop') {
+			const s = sites.find((x) => x.slug === d.slug);
+			if (s) {
+				select(s);
+				// 되돌리기 is gone with the line: the keyboard goes to the site's row, straight away (not when the save answers)
+				void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${s.slug}"]`)?.focus());
+			} else lastDropped = null;
+		}
 		void saving.then((ok) => {
-			if (!ok && alive && !lastDropped) lastDropped = d;
+			if (ok || !alive || lastDropped) return;
+			lastDropped = d;
+			toUndo();
 		});
 	}
 
@@ -603,7 +622,7 @@
 							<p class="text-xs leading-relaxed text-muted-foreground" role="status">
 								{#if dropped}
 									버렸습니다: {dropped.name}
-									<button type="button" class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>
+									<button type="button" data-undo class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>
 								{:else}
 									낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 								{/if}
