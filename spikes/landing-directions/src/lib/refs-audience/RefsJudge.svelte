@@ -85,8 +85,12 @@
 	let lastDropped = $state<{ id: string; slug: string; group: string; name: string } | null>(null);
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && store.item(lastDropped.id).bucket === 'drop' ? lastDropped : null);
-	/** Counts the discards pressed here: only the last one pressed says it was discarded (its save may answer first). */
+	/**
+	 * Counts the discards pressed here. The line says the last one pressed of those saved: one pressed earlier whose save
+	 * answers later does not take its place, and one pressed later that fails leaves it.
+	 */
 	let discards = 0;
+	let saidOf = 0;
 	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
 	$effect(() => {
 		if (lastDropped && !dropped) lastDropped = null;
@@ -281,7 +285,6 @@
 		const gone = current;
 		const g = info.id;
 		const next = list[at + 1] ?? list[at - 1];
-		lastDropped = null;
 		if (next) {
 			open[g] = next.slug;
 			view = firstView(next);
@@ -290,7 +293,10 @@
 		const ok = await store.send({ op: 'item', id: gone.id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
-			if (mine === discards) lastDropped = { id: gone.id, slug: gone.slug, group: g, name: gone.name };
+			if (mine > saidOf) {
+				saidOf = mine;
+				lastDropped = { id: gone.id, slug: gone.slug, group: g, name: gone.name };
+			}
 			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
 			if (!next) toUndo();
 		} else if (next && group === g && open[g] === next.slug) {

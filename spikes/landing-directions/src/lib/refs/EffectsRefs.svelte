@@ -14,8 +14,12 @@
 	let lastDropped = $state<{ id: string; name: string } | null>(null);
 	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
 	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
-	/** Counts the discards pressed here: only the last one pressed says it was discarded (its save may answer first). */
+	/**
+	 * Counts the discards pressed here. The line says the last one pressed of those saved: one pressed earlier whose save
+	 * answers later does not take its place, and one pressed later that fails leaves it.
+	 */
 	let discards = 0;
+	let saidOf = 0;
 	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
 	$effect(() => {
 		if (lastDropped && !dropped) lastDropped = null;
@@ -37,7 +41,10 @@
 		const put = button(near) ?? document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]');
 		if (!button(id)) put?.focus({ preventScroll: true });
 		if (await saving) {
-			if (mine === discards) lastDropped = { id, name };
+			if (mine > saidOf) {
+				saidOf = mine;
+				lastDropped = { id, name };
+			}
 			return;
 		}
 		await tick();
