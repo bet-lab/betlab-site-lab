@@ -160,6 +160,7 @@
 	let unsortedOnly = $state(true);
 	let advance = $state(true);
 	let live = $state(true);
+	let choseLive = false;
 	let queueIds = $state<string[]>([]);
 	let triIndex = $state(0);
 
@@ -167,18 +168,22 @@
 	const TAB_KEY = `${storage.prefix}-tab`;
 
 	onMount(() => {
-		phone = window.matchMedia('(max-width: 767px)').matches;
-		if (phone) {
-			size = 104;
-			sizeMin = 80;
-			live = false;
-		}
-		try {
-			const s = Number(localStorage.getItem(sizeKey()));
-			if (s >= sizeMin && s <= 360) size = s;
-		} catch {
-			// No storage: keep the default size.
-		}
+		const phoneMedia = window.matchMedia('(max-width: 767px)');
+		const layout = () => {
+			phone = phoneMedia.matches;
+			sizeMin = phone ? 80 : 110;
+			size = phone ? 104 : 168;
+			if (!choseLive) live = !phone;
+			if (!phone) filterSheet = multiSheet = false;
+			try {
+				const s = Number(localStorage.getItem(sizeKey()));
+				if (s >= sizeMin && s <= 360) size = s;
+			} catch {
+				// No storage: keep this layout's default size.
+			}
+		};
+		layout();
+		phoneMedia.addEventListener('change', layout);
 		const sp = new URLSearchParams(location.search);
 		// Without ?v=, the tab last used on this device (else 시안, the first step).
 		let lastTab: V5View = 'studies';
@@ -227,6 +232,7 @@
 		ready = true;
 		void board.start();
 		return () => {
+			phoneMedia.removeEventListener('change', layout);
 			removeEventListener('popstate', onpop);
 			scrollJob += 1;
 			board.stop();
@@ -1006,7 +1012,7 @@
 				onjump={jump}
 				onunsortedOnly={(v) => (unsortedOnly = v)}
 				onadvance={(v) => (advance = v)}
-				onlive={(v) => (live = v)}
+				onlive={(v) => { choseLive = true; live = v; }}
 				onexit={exitTriage}
 				onfollow={(i) => (triIndex = i)}
 			/>
