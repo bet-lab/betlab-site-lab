@@ -2,6 +2,7 @@
 	// The hub's project switch: a button that names the project, opening a searchable list of every
 	// project, grouped by kind. Picking one opens that project's first page. Headless bits-ui, styled by
 	// shell.css, so it needs no Tailwind and sits on any working page.
+	import { tick } from 'svelte';
 	import { Command, Popover } from 'bits-ui';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
@@ -35,9 +36,29 @@
 		item?.scrollIntoView({ block: 'nearest' });
 	}
 	const current = (kind: string, id: string) => kind === here.project.kind && id === here.project.id;
+
+	// The list opens on the project you are in: it is the one selected, and (with no search field to
+	// take the focus) the one with the focus, so Enter right away keeps you where you are. The
+	// selection is set before the list is drawn, since a list drawn with none selects its first item
+	// (and the focus follows it); the popover's own focus would go to the first item too.
+	const here_ = () => `${here.project.kind}/${here.project.id}`;
+	function onOpenChange(o: boolean) {
+		if (o) selected = here_();
+	}
+	// The items are in the page only once the list has drawn them, after this runs.
+	function openOnCurrent(e: Event) {
+		if (searchable) return;
+		e.preventDefault();
+		const value = here_();
+		void tick().then(() => {
+			const item = document.querySelector<HTMLElement>(`.hub-pop .hub-cmd-item[data-value="${CSS.escape(value)}"]`);
+			item?.focus({ preventScroll: true });
+			item?.scrollIntoView({ block: 'nearest' });
+		});
+	}
 </script>
 
-<Popover.Root bind:open>
+<Popover.Root bind:open {onOpenChange}>
 	<Popover.Trigger class="hub-switch" aria-label="프로젝트 바꾸기 — 지금 {here.project.name}" data-hub-project>
 		<span class="hub-switch-mark" aria-hidden="true">{here.project.name.slice(0, 1)}</span>
 		<span class="hub-switch-text">
@@ -47,7 +68,7 @@
 		<ChevronsUpDown class="hub-switch-icon" size={14} aria-hidden="true" />
 	</Popover.Trigger>
 	<Popover.Portal>
-		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload {onkeydown}>
+		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload {onkeydown} onOpenAutoFocus={openOnCurrent}>
 			<Command.Root class="hub-cmd" loop disablePointerSelection bind:value={selected} bind:ref={list} onValueChange={follow}>
 				{#if searchable}
 					<Command.Input class="hub-cmd-input" placeholder="프로젝트 찾기" aria-label="프로젝트 찾기" />
