@@ -33,6 +33,8 @@ export function useProject(p: BoardProject) {
 
 /** A request target whose element or study is no longer on the board (the study was removed). */
 export function targetGone(id: string): boolean {
+	// A style canvas of the common library is not the board's to judge.
+	if (id.startsWith('taste:')) return false;
 	return id.includes(':') ? !elementById.has(id) : !studyBySlug.has(id.split('@')[0]);
 }
 

@@ -3,6 +3,7 @@
 // a position, "pins" (a moment of a study, `<slug>@<pos>` / `<slug>@m<pos>` on a phone-width page)
 // and the labels requests show for their targets. All positions are in reference units: screen
 // heights of the 1440×900 window (390×844 on a phone layout) that element positions were read in.
+import { parseTasteTarget, tasteHandle } from '../taste-refs/target.js';
 import { boardElements, elementById, studyBySlug, type BoardEl } from '../board/studies.js';
 import { refLength } from './lengths.js';
 
@@ -157,16 +158,18 @@ export function parsePin(id: string): { slug: string; pos: number; phone: boolea
 
 const studyShort = (slug: string) => studyBySlug.get(slug)?.label.replace(/\s+/g, '') ?? slug;
 
-/** What a target is called on screen: "D3-2", "D3", "D3@1.12", "D3@m1.12". */
+/** What a target is called on screen: "D3-2", "D3", "D3@1.12", "D3@m1.12", "스타일 site/hero". */
 export function targetLabel(id: string): string {
 	const e = elementById.get(id);
 	if (e) return e.handle;
+	const taste = parseTasteTarget(id);
+	if (taste) return `스타일 ${tasteHandle(taste)}`;
 	const p = parsePin(id);
 	if (p) return `${studyShort(p.slug)}@${p.phone ? 'm' : ''}${p.pos.toFixed(2)}`;
 	return studyShort(id);
 }
 
-export type Chip = { label: string; ids: string[]; kind: 'element' | 'study' | 'pin' | 'gone' };
+export type Chip = { label: string; ids: string[]; kind: 'element' | 'study' | 'pin' | 'taste' | 'gone' };
 /** Targets for display: consecutive elements of one study become one chip ("D3-1~3"). */
 export function chipsOf(ids: string[]): Chip[] {
 	const out: Chip[] = [];
@@ -188,7 +191,18 @@ export function chipsOf(ids: string[]): Chip[] {
 		}
 		// A target whose study is no longer on the board (removed) stays in the request as text.
 		const pin = e ? null : parsePin(id);
-		const kind = e ? 'element' : pin ? (studyBySlug.has(pin.slug) ? 'pin' : 'gone') : studyBySlug.has(id) ? 'study' : 'gone';
+		// A style canvas of the common library (whether it is still there is the library page's to say).
+		const kind = e
+			? 'element'
+			: pin
+				? studyBySlug.has(pin.slug)
+					? 'pin'
+					: 'gone'
+				: parseTasteTarget(id)
+					? 'taste'
+					: studyBySlug.has(id)
+						? 'study'
+						: 'gone';
 		out.push({ label: targetLabel(id), ids: [id], kind });
 	}
 	return out;
