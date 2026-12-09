@@ -34,8 +34,9 @@ export function toggleBasket(id: string) {
 	ui.basket = ui.basket.includes(id) ? ui.basket.filter((x) => x !== id) : [...ui.basket, id];
 	saveBasket();
 }
-export function clearBasket() {
-	ui.basket = [];
+/** Remove acknowledged targets, preserving targets added while the request was being sent. */
+export function clearBasket(submitted: readonly string[]) {
+	ui.basket = ui.basket.filter((id) => !submitted.includes(id));
 	saveBasket();
 }
 
