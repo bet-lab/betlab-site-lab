@@ -33,8 +33,10 @@ function walk(dir, url) {
 // are left off: the page links them only in the browser, so no build follows them, and a machine
 // without them shows an empty plate in their place. Listing them would fail every build that has
 // not copied them. The recordings and stills of the reference sites by reader
-// (static/<kind>/<project>/refs-audience/media) are left off for the same reason.
-const UNLISTED = /^\/[a-z0-9-]+\/[a-z0-9-]+\/(specs|refs-audience)$/;
+// (static/<kind>/<project>/refs-audience/media) and the scroll frames of dartwork's reference sites
+// (static/sites/dartwork/refs/media) are left off for the same reason. betlab's refs/media (the
+// effects' recordings, which the build follows) stays listed.
+const UNLISTED = /^\/[a-z0-9-]+\/[a-z0-9-]+\/(specs|refs-audience)$|^\/sites\/dartwork\/refs$/;
 
 // Every folder named `media` under static/, at any depth (static/sites/<project>/<dir>/media, …).
 // A media folder's own subfolders belong to it and are not searched for further media folders.
