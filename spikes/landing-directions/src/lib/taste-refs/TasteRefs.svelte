@@ -89,7 +89,7 @@
 	 */
 	const soloW = $derived(currentPiece ? (currentPiece.w ?? 640) + 16 : 0);
 	const scale = $derived(currentPiece && boxW > 0 ? Math.min(1, boxW / soloW) : 1);
-	const frameSrc = $derived(current ? `${ROOT}${current.slug}/${piece ? `?solo=${encodeURIComponent(piece)}` : ''}` : '');
+	const frameSrc = $derived(current ? `${ROOT}${current.slug}/${currentPiece ? `?solo=${encodeURIComponent(currentPiece.id)}` : ''}` : '');
 	/** What 「참조 복사」 puts on the clipboard: the name, what it is, and the file an agent opens. */
 	const reference = $derived(
 		current
@@ -136,6 +136,7 @@
 			const data = (await res.json()) as { canvases?: Canvas[] };
 			canvases = Array.isArray(data.canvases) ? data.canvases : [];
 			status = 'ready';
+			reconcile();
 		} catch {
 			if (status === 'loading') status = 'unavailable';
 		}
@@ -163,6 +164,18 @@
 		sent = got
 			.flatMap((g) => g ?? [])
 			.sort((a, b) => b.t.localeCompare(a.t));
+	}
+
+	/**
+	 * After each reading of the list: a canvas that is gone gives way to the first one, a piece the
+	 * shown canvas does not have is dropped, and the address says what is shown.
+	 */
+	function reconcile() {
+		if (!current) return;
+		const changed = open !== current.slug || (piece !== WHOLE && !current.pieces.some((p) => p.id === piece));
+		open = current.slug;
+		if (!current.pieces.some((p) => p.id === piece)) piece = WHOLE;
+		if (changed) place();
 	}
 
 	function place() {
@@ -225,11 +238,7 @@
 		const q = new URLSearchParams(location.search);
 		open = q.get('ref') ?? '';
 		piece = q.get('piece') ?? WHOLE;
-		void load().then(() => {
-			// A piece the opened canvas does not have is dropped; so is a canvas that is gone.
-			if (current && !current.pieces.some((p) => p.id === piece)) piece = WHOLE;
-			if (current) open = current.slug;
-		});
+		void load();
 		void loadSent();
 		// A canvas made, or a request answered, while the page was open shows when the window comes back.
 		const onFocus = () => {
