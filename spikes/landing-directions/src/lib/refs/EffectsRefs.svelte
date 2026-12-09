@@ -25,6 +25,22 @@
 		const keep = saved.filter((e) => store.base.items[effectEntry(e.id)]?.bucket === 'drop');
 		if (keep.length !== saved.length) saved = keep;
 	});
+	// The line comes to name another discard (a save answering, another window's change read): its 되돌리기 is a new
+	// button. One that held the keyboard hands it on — to the new 되돌리기, else to the button that discards.
+	let undoHeld = false;
+	$effect.pre(() => {
+		void dropped?.n;
+		undoHeld = document.activeElement?.matches('.effects [data-undo]') ?? false;
+	});
+	$effect(() => {
+		void dropped?.n;
+		if (!undoHeld) return;
+		undoHeld = false;
+		void tick().then(() => {
+			if (document.activeElement !== document.body) return;
+			(document.querySelector<HTMLElement>('.effects [data-undo]') ?? document.querySelector<HTMLElement>('.effects [data-drop]'))?.focus();
+		});
+	});
 	const button = (id: string | undefined) =>
 		id === undefined ? null : document.querySelector<HTMLElement>(`.effects [data-drop="${id}"]`);
 
@@ -43,7 +59,8 @@
 		if (!button(id)) put?.focus({ preventScroll: true });
 		if (await saving) {
 			// said once the saved board has it discarded (not a later press of it still saving)
-			if (store.base.items[effectEntry(id)]?.bucket === 'drop') saved = [...saved, { n: mine, id, name }];
+			// (it takes the place of an earlier discard of the same effect: that one is this one now)
+			if (store.base.items[effectEntry(id)]?.bucket === 'drop') saved = [...saved.filter((e) => e.id !== id), { n: mine, id, name }];
 			return;
 		}
 		await tick();

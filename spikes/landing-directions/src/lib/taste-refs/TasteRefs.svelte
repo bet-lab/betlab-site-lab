@@ -99,6 +99,22 @@
 		const keep = saved.filter((e) => common.base.items[e.id]?.bucket === 'drop');
 		if (keep.length !== saved.length) saved = keep;
 	});
+	// The line comes to name another discard (a save answering, another window's change read): its 되돌리기 is a new
+	// button. One that held the keyboard hands it on — to the new 되돌리기, else to the button that discards.
+	let undoHeld = false;
+	$effect.pre(() => {
+		void dropped?.n;
+		undoHeld = document.activeElement?.matches('[data-undo]') ?? false;
+	});
+	$effect(() => {
+		void dropped?.n;
+		if (!undoHeld) return;
+		undoHeld = false;
+		void tick().then(() => {
+			if (document.activeElement !== document.body) return;
+			(document.querySelector<HTMLElement>('[data-undo]') ?? document.querySelector<HTMLElement>('[data-discard]'))?.focus();
+		});
+	});
 	/** The keyboard was on a control that has just gone (a button, a row): it goes on to 되돌리기 — unless it has moved
 	 * to another control meanwhile (it is then neither on the page's body nor on a panel around 되돌리기). */
 	const toUndo = () =>
@@ -349,7 +365,8 @@
 		if (!alive) return;
 		if (ok) {
 			// said once the saved board has it discarded (not a later press of it still saving)
-			if (common.base.items[id]?.bucket === 'drop') saved = [...saved, { n: mine, id, name }];
+			// (it takes the place of an earlier discard of the same thing: that one is this one now)
+			if (common.base.items[id]?.bucket === 'drop') saved = [...saved.filter((e) => e.id !== id), { n: mine, id, name }];
 			copied = false;
 			sendNote = '';
 			reconcile();
@@ -661,7 +678,7 @@
 							<Undo2 />되살리기
 						</Button>
 					{:else}
-						<Button variant="outline" size="sm" class="justify-self-start" disabled={common.mode === 'loading'} onclick={discard}>
+						<Button variant="outline" size="sm" class="justify-self-start" disabled={common.mode === 'loading'} data-discard onclick={discard}>
 							<Trash2 />{currentPiece ? '이 조각 버림' : '이 캔버스 버림'}
 						</Button>
 					{/if}

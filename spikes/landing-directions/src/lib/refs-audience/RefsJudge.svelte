@@ -98,6 +98,22 @@
 		const keep = saved.filter((e) => store.base.items[e.id]?.bucket === 'drop');
 		if (keep.length !== saved.length) saved = keep;
 	});
+	// The line comes to name another discard (a save answering, another window's change read): its 되돌리기 is a new
+	// button. One that held the keyboard hands it on — to the new 되돌리기, else to the button that discards.
+	let undoHeld = false;
+	$effect.pre(() => {
+		void dropped?.n;
+		undoHeld = document.activeElement?.matches('[data-undo]') ?? false;
+	});
+	$effect(() => {
+		void dropped?.n;
+		if (!undoHeld) return;
+		undoHeld = false;
+		void tick().then(() => {
+			if (document.activeElement !== document.body) return;
+			(document.querySelector<HTMLElement>('[data-undo]') ?? document.querySelector<HTMLElement>('[data-discard]'))?.focus();
+		});
+	});
 	/** The keyboard was on a control that has just gone (a button, a row): it goes on to 되돌리기 — unless it has moved
 	 * to another control meanwhile (it is then neither on the page's body nor on a panel around 되돌리기). */
 	const toUndo = () =>
@@ -227,11 +243,12 @@
 		reveal();
 	}
 
-	/** The discards whose 되돌리기 is saving: opening another site keeps them, so one that fails is said again. */
-	const undoing = new Set<string>();
+	/** The discards (by their press) whose 되돌리기 is saving: opening another site keeps them, so one that fails is said
+	 * again. */
+	const undoing = new Set<number>();
 
 	function select(s: JudgeSite) {
-		saved = saved.filter((e) => undoing.has(e.id));
+		saved = saved.filter((e) => undoing.has(e.n));
 		show(s);
 	}
 
@@ -306,7 +323,8 @@
 		if (ok) {
 			// said once the saved board has it discarded (not a later press of it still saving)
 			if (store.base.items[gone.id]?.bucket === 'drop')
-				saved = [...saved, { n: mine, id: gone.id, slug: gone.slug, group: g, name: gone.name }];
+				// (it takes the place of an earlier discard of the same site: that one is this one now)
+				saved = [...saved.filter((e) => e.id !== gone.id), { n: mine, id: gone.id, slug: gone.slug, group: g, name: gone.name }];
 			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
 			if (!next) toUndo();
 		} else if (next && group === g && open[g] === next.slug) {
@@ -323,9 +341,9 @@
 	function undo() {
 		const d = dropped;
 		if (!d) return;
-		undoing.add(d.id);
+		undoing.add(d.n);
 		const saving = store.send({ op: 'item', id: d.id, patch: { bucket: null } });
-		void saving.then(() => undoing.delete(d.id));
+		void saving.then(() => undoing.delete(d.n));
 		// Only what the store shows as back is opened (a change it could not even start to save leaves the view as it is).
 		if (store.item(d.id).bucket !== 'drop') {
 			const s = sites.find((x) => x.slug === d.slug);
@@ -638,7 +656,7 @@
 						/>
 
 						<div class="grid gap-1.5 pt-1">
-							<Button variant="outline" size="sm" class="justify-self-start" disabled={!ready} onclick={discard}><Trash2 />이 사이트 버림</Button>
+							<Button variant="outline" size="sm" class="justify-self-start" disabled={!ready} data-discard onclick={discard}><Trash2 />이 사이트 버림</Button>
 							<p class="text-xs leading-relaxed text-muted-foreground" role="status">
 								{#if dropped}
 									버렸습니다: {dropped.name}
