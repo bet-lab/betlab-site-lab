@@ -135,9 +135,9 @@ export class BoardStore {
 		} catch {
 			return 'broken';
 		}
-		if (r.status === 404) return 'none';
+		if (r.status === 404) return r.redirected ? 'broken' : 'none';
 		if (!r.ok) return 'broken';
-		if (!(r.headers.get('content-type') ?? '').includes('json')) return 'none';
+		if (!(r.headers.get('content-type') ?? '').includes('json')) return r.redirected ? 'broken' : 'none';
 		try {
 			return wholeState(await r.json()) ?? 'broken';
 		} catch {
