@@ -23,6 +23,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { Toggle } from '#lib/components/ui/toggle/index.js';
+	import { framePlace } from '#lib/hub/HubFrame.svelte';
 	import { cn } from '#lib/utils.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import { dislikeReasons, likeReasons } from '#lib/board/types.js';
@@ -99,8 +100,14 @@
 		return () => mq.removeEventListener('change', onMotion);
 	});
 
+	// Inside the page's frame the place is written through it, so the frame brings this tab back at
+	// the same site after the 효과 tab or Back.
+	const writePlace = framePlace();
+
 	function place() {
-		replaceState(`?lens=${lens}&ref=${open[lens]}`, {});
+		const search = `lens=${lens}&ref=${open[lens]}`;
+		if (writePlace) writePlace(search);
+		else void replaceState(`?${search}`, {});
 	}
 
 	function pickLens(next: string) {

@@ -1,5 +1,17 @@
 <script lang="ts" module>
-	import type { Component } from 'svelte';
+	import { getContext, type Component } from 'svelte';
+
+	const placeKey = Symbol('hub-frame-place');
+
+	/** For a view that keeps its place in the address (the site open on the 사이트 tab): a function
+	 * that writes the place (`lens=research&ref=x`) into the address under the view's ?v=, and hands
+	 * it to the frame, so the view comes back at it when it is shown again, however it was left (by
+	 * a tab or by Back). Call it while the component is set up; outside a frame it is undefined. */
+	export function framePlace(): ((search: string) => void) | undefined {
+		const frame = getContext<{ join: () => void; write: (search: string) => void } | undefined>(placeKey);
+		frame?.join();
+		return frame?.write;
+	}
 
 	/** One view of a working page, as a tab in the header bar (the board's tabs, for every page). */
 	export type FrameTab = {
@@ -24,7 +36,7 @@
 	// to the next: a page with one view still shows it as a tab. Under the bar, the view's line, then
 	// the view. Tailwind comes in as a <link> only while one of these pages is mounted, as on the
 	// board, so it never reaches a study page.
-	import { onMount, tick, type Snippet } from 'svelte';
+	import { onMount, setContext, tick, type Snippet } from 'svelte';
 	import { browser } from '$app/env';
 	import { replaceState } from '$app/navigation';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
@@ -67,26 +79,97 @@
 		return tabs.find((t) => t.id === id)?.id ?? tabs[0].id;
 	}
 
+	/** Scrolls to an anchor of the view once it is in the page. */
+	function toAnchor(hash: string) {
+		if (hash.length < 2) return;
+		const id = decodeURIComponent(hash.slice(1));
+		void tick().then(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView()));
+	}
+
 	// The address names the view (?v=), so a link can open one. The page is prerendered with the first
 	// view, so an anchor in another view is reached once that view is in the page.
+	/** This page's path: Back to another page is SvelteKit's to handle, not a view's history. */
+	let path = '';
+
 	onMount(() => {
+		path = location.pathname;
 		tab = fromAddress();
-		if (location.hash.length > 1) {
-			const id = decodeURIComponent(location.hash.slice(1));
-			void tick().then(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView()));
+		places[tab] = here();
+		toAnchor(location.hash);
+	});
+
+	/** A view's own place in the address: what follows its ?v= (the site open on the 사이트 tab:
+	 * lens=…&ref=…), and its anchor (an effect on the 효과 tab: #e14). */
+	type Place = { search: string; hash: string };
+
+	/** Each view's place: the shown view's as it shows it, the others' as they were left. A view is
+	 * built anew when it comes back and reads its place from the address, so without this it would
+	 * open at its start. */
+	const places: Record<string, Place> = {};
+
+	/** The place the address says now. */
+	function here(): Place {
+		const q = new URLSearchParams(location.search);
+		q.delete('v');
+		return { search: q.toString(), hash: location.hash };
+	}
+
+	/** Counts the times the shown view is built anew in place (see onPop). */
+	let built = $state(0);
+	/** The views that write their place through the frame (framePlace): their place here is always
+	 * the one they show, and they read it only as they are built. A view joins as it is built, while
+	 * it is the shown one (only the shown view is in the page). */
+	const writers = new Set<string>();
+
+	/** The address of a view at a place: the view first, then its place. */
+	function address(id: string, place: Place) {
+		const q = new URLSearchParams(id === tabs[0].id ? '' : { v: id });
+		for (const [k, v] of new URLSearchParams(place.search)) q.append(k, v);
+		const search = q.toString();
+		return `${search ? `?${search}` : location.pathname}${place.hash}`;
+	}
+
+	// A view that keeps its place in the address writes it through the frame (framePlace): the frame
+	// then knows it also when the view is left by Back, when the address no longer says it.
+	setContext(placeKey, {
+		join: () => writers.add(tab),
+		write: (search: string) => {
+			places[tab] = { search, hash: '' };
+			void replaceState(address(tab, places[tab]), {});
 		}
 	});
 
-	function choose(next: string) {
+	async function choose(next: string) {
 		if (next === tab || !tabs.some((t) => t.id === next)) return;
+		places[tab] = here();
+		// Another view's place means nothing to this one. The view is built only once the address
+		// names its place: it reads it from the address as it is built, and SvelteKit changes the
+		// address a few microtasks after the call (with no reroute hook, nothing it waits on leaves
+		// the page): before the next paint and before another click can land.
+		const place = (places[next] ??= { search: '', hash: '' });
+		await replaceState(address(next, place), {});
 		tab = next;
-		// A view's own place (the site open on the 사이트 tab) means nothing to another view.
-		replaceState(next === tabs[0].id ? location.pathname : `?v=${next}`, {});
+		toAnchor(place.hash);
+	}
+
+	// Back and forward over an anchor link (a view's own history entries) bring that entry's view
+	// back, at that entry's place, which becomes the view's. A view reads its place only as it is
+	// built, so when the entry is the shown view's at another place (another site), it is built anew;
+	// another anchor alone is the browser's to scroll to. A view that comes back goes to its anchor
+	// itself: the scroll the browser restores was measured on the other view, maybe at another width.
+	function onPop() {
+		if (location.pathname !== path) return;
+		const next = fromAddress();
+		const place = here();
+		if (next === tab && writers.has(tab) && place.search !== places[tab]?.search) built++;
+		const back = next !== tab;
+		places[next] = place;
+		tab = next;
+		if (back) toAnchor(place.hash);
 	}
 </script>
 
-<!-- Back and forward over an anchor link (a view's own history entries) bring that entry's view back. -->
-<svelte:window onpopstate={() => (tab = fromAddress())} />
+<svelte:window onpopstate={onPop} />
 
 <svelte:head>
 	<title>{title}</title>
@@ -113,7 +196,7 @@
 			<Tabs.Content value={t.id} class="mt-0 grid content-start gap-3 px-4 py-3 max-md:px-2">
 				{#if t.id === current.id}
 					{#if t.lead}<p class="max-w-[72ch] text-xs text-muted-foreground">{t.lead}</p>{/if}
-					{@render children()}
+					{#key built}{@render children()}{/key}
 				{/if}
 			</Tabs.Content>
 		{/each}
