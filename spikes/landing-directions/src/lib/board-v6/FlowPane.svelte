@@ -105,10 +105,10 @@
 	}
 
 	// Explicit moves (open, ← →, a jump from the list or a pin).
-	let pendingPlay = false;
-	let pendingStart = false;
+	/** A play request belongs to the explicit navigation that opened this frame. */
+	let pendingPlay: { study: string; n: number; restart: boolean } | undefined;
 	/** A flow-bar move made before this frame was ready, in the layout shown on the bar. */
-	let pendingMove: { study: string; n: number; at: (phone: boolean) => number } | undefined;
+	let pendingMove: { study: string; n: number; band?: boolean; at: (phone: boolean) => number } | undefined;
 	$effect(() => {
 		const n = nav.n;
 		if (!frameReady) return;
@@ -116,7 +116,7 @@
 		// (following), the study must not be moved back.
 		untrack(() => {
 			stop();
-			const start = pendingStart;
+			const playback = pendingPlay?.study === study && pendingPlay.n === n ? pendingPlay : undefined;
 			const at = nav.at;
 			const e = el;
 			const desk = pinsInDesktopUnits(study);
@@ -126,16 +126,24 @@
 			// carried to that layout.
 			moveTo((ph) => {
 				if (move) return move.at(ph);
-				if (start) return 0;
+				if (playback?.restart) return 0;
 				if (at != null) return ph && desk ? carryPos(study, at, false) : at;
 				return ph ? (e.phoneAt ?? e.at) : e.at;
 			}, true);
-			currentId = el.id;
+			currentId = e.id;
+			const w = win();
+			if (move && !move.band && w) {
+				const ph = phoneLayout(study, w);
+				const destination = currentAt(flowOf(study, ph), move.at(ph));
+				if (destination) {
+					currentId = destination.id;
+					oncurrent(destination.id);
+				}
+			}
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
-			if (pendingPlay || (nav.play && !reduced && !move)) playTimer = setTimeout(play, 1200);
-			pendingPlay = false;
-			pendingStart = false;
+			if (playback || (nav.play && !reduced && !move)) playTimer = setTimeout(play, 1200);
+			pendingPlay = undefined;
 		});
 		return () => {
 			stop();
@@ -171,7 +179,9 @@
 	function play() {
 		const w = win();
 		if (!w) {
-			pendingPlay = true;
+			if (pendingPlay?.study !== study || pendingPlay.n !== nav.n) {
+				pendingPlay = { study, n: nav.n, restart: false };
+			}
 			onlive(true);
 			return;
 		}
@@ -202,7 +212,9 @@
 	}
 	function togglePlay() {
 		if (!frameReady) {
-			pendingPlay = true;
+			if (pendingPlay?.study !== study || pendingPlay.n !== nav.n) {
+				pendingPlay = { study, n: nav.n, restart: false };
+			}
 			onlive(true);
 			return;
 		}
@@ -214,8 +226,7 @@
 		stop();
 		if (!frameReady) {
 			pendingMove = undefined;
-			pendingPlay = true;
-			pendingStart = true;
+			pendingPlay = { study, n: nav.n, restart: true };
 			onlive(true);
 			return;
 		}
@@ -227,7 +238,7 @@
 		stop();
 		if (!frameReady) {
 			const fromPhone = phone;
-			pendingPlay = pendingStart = false;
+			pendingPlay = undefined;
 			pendingMove = { study, n: nav.n, at: (ph) => ph === fromPhone ? p : carryPos(study, p, fromPhone) };
 			return onlive(true);
 		}
@@ -237,8 +248,8 @@
 	function band(e: BoardEl) {
 		stop();
 		if (!frameReady) {
-			pendingPlay = pendingStart = false;
-			pendingMove = { study, n: nav.n, at: (ph) => ph ? (e.phoneAt ?? e.at) : e.at };
+			pendingPlay = undefined;
+			pendingMove = { study, n: nav.n, band: true, at: (ph) => ph ? (e.phoneAt ?? e.at) : e.at };
 			onlive(true);
 		} else moveTo(flow.at.get(e.id) ?? e.at, false);
 		currentId = e.id;
