@@ -139,6 +139,8 @@ export function run(root: HTMLElement, shots: readonly Shot[]): () => void {
 	// a policy), its still frame stays and the next press or key anywhere asks again.
 	const playing = new Map<HTMLVideoElement, Playing>();
 	let refused = false;
+	/** the page has let go of the stage: an answer that arrives after this changes nothing */
+	let gone = false;
 	const onGesture = () => {
 		refused = false;
 		removeEventListener('pointerdown', onGesture);
@@ -164,6 +166,7 @@ export function run(root: HTMLElement, shots: readonly Shot[]): () => void {
 			(err: unknown) => {
 				mine.state = 'idle';
 				mine.again = performance.now() + 1500;
+				if (gone) return;
 				if (err instanceof DOMException && err.name === 'NotAllowedError' && !refused) {
 					refused = true;
 					addEventListener('pointerdown', onGesture, { passive: true });
@@ -414,6 +417,7 @@ export function run(root: HTMLElement, shots: readonly Shot[]): () => void {
 	raf = requestAnimationFrame(frame);
 
 	return () => {
+		gone = true;
 		cancelAnimationFrame(raf);
 		clearTimeout(soon);
 		removeEventListener('scroll', onScroll);

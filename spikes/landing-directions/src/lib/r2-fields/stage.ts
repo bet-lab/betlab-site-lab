@@ -193,16 +193,25 @@ export function createStage(canvas: HTMLCanvasElement, scenes: Scene[], lost: ()
 		if (!s) return null;
 		gl.shaderSource(s, src);
 		gl.compileShader(s);
-		return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+		if (gl.getShaderParameter(s, gl.COMPILE_STATUS)) return s;
+		gl.deleteShader(s);
+		return null;
 	};
 	const vs = shader(gl.VERTEX_SHADER, VERT);
 	const fs = shader(gl.FRAGMENT_SHADER, FRAG);
 	const prog = gl.createProgram();
-	if (!vs || !fs || !prog) return null;
+	/** The stage cannot be set up: nothing made so far is left behind. */
+	const giveUp = () => {
+		gl.deleteShader(vs);
+		gl.deleteShader(fs);
+		gl.deleteProgram(prog);
+		return null;
+	};
+	if (!vs || !fs || !prog) return giveUp();
 	gl.attachShader(prog, vs);
 	gl.attachShader(prog, fs);
 	gl.linkProgram(prog);
-	if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+	if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return giveUp();
 	gl.useProgram(prog);
 
 	const quad = gl.createBuffer();
@@ -236,16 +245,21 @@ export function createStage(canvas: HTMLCanvasElement, scenes: Scene[], lost: ()
 	let dead = false;
 	let tall = false;
 
+	/** Uploads one picture. `null` when the graphics memory will not take it. */
 	const texture = (src: TexImageSource, mips: boolean) => {
 		const t = gl.createTexture();
 		gl.bindTexture(gl.TEXTURE_2D, t);
+		// an error left by an earlier call is not this upload's
+		for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, src);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
 		if (mips) gl.generateMipmap(gl.TEXTURE_2D);
-		return t;
+		if (t && gl.getError() === gl.NO_ERROR) return t;
+		gl.deleteTexture(t);
+		return null;
 	};
 
 	const key = (i: number, t: boolean) => `${i}${t ? 'p' : ''}`;
@@ -262,8 +276,18 @@ export function createStage(canvas: HTMLCanvasElement, scenes: Scene[], lost: ()
 			.then(([p, m, x]) => {
 				if (dead) return;
 				gl.activeTexture(gl.TEXTURE7);
-				ready.set(k, { photo: texture(p, true), mask: texture(m, true), aux: texture(x, false), aspect });
+				const photo = texture(p, true);
+				const mask = texture(m, true);
+				const aux = texture(x, false);
 				for (const b of [p, m, x]) if ('close' in b) b.close();
+				if (photo && mask && aux) {
+					ready.set(k, { photo, mask, aux, aspect });
+					return;
+				}
+				// the pictures did not fit in the graphics memory: the still composition takes over
+				for (const t of [photo, mask, aux]) gl.deleteTexture(t);
+				dead = true;
+				lost();
 			})
 			.catch(() => asked.delete(k));
 	};

@@ -137,18 +137,29 @@ export class Bundle {
 		const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
 		if (!gl) throw new Error('no webgl2');
 		this.gl = gl;
+		const shaders: WebGLShader[] = [];
 		const compile = (type: number, src: string) => {
 			const sh = gl.createShader(type)!;
+			shaders.push(sh);
 			gl.shaderSource(sh, src);
 			gl.compileShader(sh);
 			if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) ?? 'shader');
 			return sh;
 		};
 		const program = gl.createProgram()!;
-		gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
-		gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
-		gl.linkProgram(program);
-		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'link');
+		try {
+			gl.attachShader(program, compile(gl.VERTEX_SHADER, VERT));
+			gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FRAG));
+			gl.linkProgram(program);
+			if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'link');
+		} catch (err) {
+			// the bundle cannot be set up: nothing made so far is left behind
+			for (const sh of shaders) gl.deleteShader(sh);
+			gl.deleteProgram(program);
+			throw err;
+		}
+		// a linked program keeps what it needs of its shaders
+		for (const sh of shaders) gl.deleteShader(sh);
 		this.program = program;
 		for (const name of ['uPos', 'uCol', 'uRes', 'uTurn', 'uN', 'uMix', 'uSweep', 'uGather', 'uMean', 'uDy', 'uTime', 'uPx', 'uReveal', 'uHead', 'uAlpha', 'uHot', 'uLife', 'uOrdered', 'uA', 'uB'])
 			this.u[name] = gl.getUniformLocation(program, name);
@@ -161,6 +172,17 @@ export class Bundle {
 		this.lost = true;
 	};
 
+	/** Forgets an error left by an earlier call, so the next check reads only what follows. */
+	private clear() {
+		const gl = this.gl;
+		for (let i = 0; i < 8 && gl.getError() !== gl.NO_ERROR; i++);
+	}
+
+	/** The strands did not fit in the graphics memory: the bundle counts as lost. */
+	private check() {
+		if (this.gl.getError() !== this.gl.NO_ERROR) this.lost = true;
+	}
+
 	/**
 	 * The strands (`count` of them, `n` points each) in every shape: `pos` holds x, y, depth and
 	 * looseness, `col` holds r, g, b, alpha, shape after shape. `strands` holds index, seed, width
@@ -168,6 +190,7 @@ export class Bundle {
 	 */
 	load(n: number, count: number, shapes: number, pos: Float32Array, col: Uint8Array, strands: Float32Array) {
 		const gl = this.gl;
+		this.clear();
 		gl.bindVertexArray(this.vao);
 		if (n !== this.n || count !== this.count) {
 			for (const b of this.buffers) gl.deleteBuffer(b);
@@ -223,6 +246,7 @@ export class Bundle {
 		gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.col);
 		gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, n, count, shapes, gl.RGBA, gl.UNSIGNED_BYTE, col);
 		this.middle(0, shapes, pos);
+		this.check();
 	}
 
 	/** The bundle's middle line in each shape: where its strands are on average, smoothed along. */
@@ -262,6 +286,7 @@ export class Bundle {
 	/** Replaces some shapes (from layer `first`) without touching the rest. */
 	patch(first: number, shapes: number, pos: Float32Array, col: Uint8Array) {
 		const gl = this.gl;
+		this.clear();
 		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.pos);
@@ -270,6 +295,7 @@ export class Bundle {
 		gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.col);
 		gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, first, this.n, this.count, shapes, gl.RGBA, gl.UNSIGNED_BYTE, col);
 		this.middle(first, shapes, pos);
+		this.check();
 	}
 
 	/** `w`, `h`: the canvas in CSS pixels. `head`: nothing is drawn above this line (the header). */
