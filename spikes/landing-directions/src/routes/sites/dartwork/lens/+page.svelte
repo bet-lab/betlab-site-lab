@@ -7,7 +7,12 @@
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import { mount } from '#lib/dartwork/lens/engine.js';
 	import { media } from '#lib/dartwork/lens/media.js';
+	import { page as route } from '$app/state';
 	import { LENGTH, SCENES, sceneAt, view, wordsAt, wordsBox } from '#lib/dartwork/lens/score.js';
+
+	// A url() inside a custom property is resolved against the stylesheet that reads it, not the
+	// page, so the pictures the stylesheet shows are addressed from the root of the site.
+	const rooted = (name: string): string => new URL(media(name), route.url.href).pathname;
 
 	const eyes = [
 		{
@@ -152,8 +157,8 @@
 			<div class="stage">
 				<div
 					class="desk"
-					style:--wide={`url("${media('desk.webp')}")`}
-					style:--tall={`url("${media('desk-portrait.webp')}")`}
+					style:--wide={`url("${rooted('desk.webp')}")`}
+					style:--tall={`url("${rooted('desk-portrait.webp')}")`}
 				></div>
 				<canvas class:on={ready && !undrawable} aria-hidden="true"></canvas>
 
