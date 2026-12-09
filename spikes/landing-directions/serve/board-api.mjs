@@ -84,6 +84,13 @@ const PIN_ID = /^[a-z0-9][a-z0-9-]{0,63}@m?\d{1,3}(\.\d{1,2})?$/;
 // A style canvas or one piece of it (the hub's common 스타일 참고 page), for request targets only:
 // "taste:<canvas>" or "taste:<canvas>/<piece id>".
 const TASTE_TARGET = /^taste:[a-z0-9][a-z0-9-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9_-]{0,63})?$/;
+/**
+ * The hub's common store: the state of what every project shares (the 「공통」 pages of the sidebar), answered at
+ * /shared/common/api/board (serve.mjs) and kept like a board in <state>/shared/common/. It holds one thing only: the
+ * style canvases and pieces the owner discarded on 스타일 참고, as entries "taste:<canvas>[/<piece>]" whose bucket is
+ * 'drop' (or cleared). Every other change is refused there (validate), and a board keeps its own entries as before.
+ */
+export const COMMON = 'shared/common';
 const REQUEST_ID = /^r\d{1,9}$/;
 const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
 
@@ -1695,9 +1702,71 @@ function itemFields(p, where) {
 	if ('note' in p) str(p.note, MAX_TEXT, `${where}.note`);
 }
 
-/** Validate a POST body and return the op, or throw BadRequest. */
-export function validate(body) {
+/**
+ * The order of a page's presses, from its `x-board-order` header ("<page>:<n>", n counting up in that page). Two saves
+ * of one page to one field can arrive out of order (the first held up on the way); the later press is the one that
+ * stays. Undefined without the header (an older page) or with one that is not of that form: saved as it comes.
+ */
+export function orderOf(header) {
+	const m = typeof header === 'string' ? /^([A-Za-z0-9-]{8,64}):(\d{1,15})$/.exec(header) : null;
+	return m ? { page: m[1], n: Number(m[2]) } : undefined;
+}
+
+/** The fields an op sets, by name, for keeping the order of a page's presses (ops that set no named field: none). */
+function fieldsOf(op) {
+	if (op.op === 'item' || op.op === 'taste' || op.op === 'request.set') {
+		return Object.keys(op.patch).map((f) => [`${op.op}|${op.id}|${f}`, f]);
+	}
+	return [];
+}
+
+/**
+ * Keeps, per store, page and field, the number of the last press saved. A save whose fields a later press of the same
+ * page has already set loses those fields (all of them: it changes nothing). Held in memory only: a server that starts
+ * again has no saves on the way to it.
+ */
+export function createOrder(limit = 50_000) {
+	const last = new Map();
+	return {
+		/** The op with the fields a later press of the page already set taken out; null when none is left. */
+		fresh(key, op, order) {
+			if (!order) return op;
+			const fields = fieldsOf(op);
+			if (!fields.length) return op;
+			const keep = fields.filter(([name]) => !((last.get(`${key}|${order.page}|${name}`) ?? -1) > order.n));
+			if (keep.length === fields.length) return op;
+			if (!keep.length) return null;
+			return { ...op, patch: Object.fromEntries(keep.map(([, f]) => [f, op.patch[f]])) };
+		},
+		/** Notes the fields of a saved op as set by this press. */
+		saved(key, op, order) {
+			if (!order) return;
+			for (const [name] of fieldsOf(op)) {
+				const k = `${key}|${order.page}|${name}`;
+				last.delete(k);
+				last.set(k, order.n);
+			}
+			// the oldest go first (a Map keeps the order things were put in)
+			for (const k of last.keys()) {
+				if (last.size <= limit) break;
+				last.delete(k);
+			}
+		}
+	};
+}
+
+/** Validate a POST body for the store `key` (a project's board, or COMMON) and return the op, or throw BadRequest. */
+export function validate(body, key) {
 	if (!isObj(body)) fail('body must be a JSON object');
+	if (key === COMMON) {
+		// a discarded style canvas or piece, or one brought back: nothing else
+		onlyKeys(body, ['op', 'id', 'patch'], 'body');
+		if (body.op !== 'item') fail('the common store takes only item');
+		id(body.id, TASTE_TARGET, 'id');
+		onlyKeys(body.patch, ['bucket'], 'patch');
+		if (body.patch.bucket !== 'drop' && body.patch.bucket !== null) fail('bad patch.bucket');
+		return body;
+	}
 	switch (body.op) {
 		case 'item': {
 			onlyKeys(body, ['op', 'id', 'patch', 'seed'], 'body');
@@ -1829,6 +1898,8 @@ export function createBoardApi(stateDir) {
 	// Timed by a clock that never goes back (performance.now), not the time of day: a clock set back puts off no sweep.
 	let sweptAt = -Infinity;
 	const answered = new Set();
+	/** The order of each page's presses (see createOrder). */
+	const presses = createOrder();
 	const sweepIfDue = () => {
 		if (performance.now() - sweptAt <= STALE_MS) return;
 		let pending = sweepState(base);
@@ -2024,7 +2095,8 @@ export function createBoardApi(stateDir) {
 			} catch {
 				throw new BadRequest('body is not JSON');
 			}
-			const op = validate(body);
+			const op = validate(body, key);
+			const order = orderOf(req.headers['x-board-order']);
 			// A first save waiting for another's revision (see FirstPending) is tried again a moment later, out of the queue,
 			// for FIRST_WAIT_MS from the first time it waits (not from when the request came: the queue may have held it),
 			// in the folders it waited in: each held by its file number from the first wait that found it there (revs/ made
@@ -2048,7 +2120,12 @@ export function createBoardApi(stateDir) {
 					s = await serial(() => {
 						sweepIfDue();
 						due();
-						return storeOf(key, look).change(op, from, look, due);
+						// what a later press of the same page has already saved stays (looked at in the queue, so in order)
+						const fresh = presses.fresh(key, op, order);
+						if (!fresh) return storeOf(key, look).read();
+						const out = storeOf(key, look).change(fresh, from, look, due);
+						presses.saved(key, fresh, order);
+						return out;
 					});
 					break;
 				} catch (e) {

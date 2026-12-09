@@ -18,6 +18,25 @@ const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니�
 
 type Pending = { key: number; op: BoardOp };
 
+/**
+ * A pending change with the fields a later saved change to the same thing has set taken out ([] when none is left):
+ * the server has that later value, and will keep it when this one arrives.
+ */
+function without(x: Pending, later: BoardOp): Pending[] {
+	const a = x.op;
+	if (
+		(a.op !== 'item' && a.op !== 'taste' && a.op !== 'request.set') ||
+		later.op !== a.op ||
+		later.id !== a.id
+	)
+		return [x];
+	const set = new Set(Object.keys(later.patch));
+	const left = Object.entries(a.patch).filter(([f]) => !set.has(f));
+	if (left.length === Object.keys(a.patch).length) return [x];
+	if (!left.length) return [];
+	return [{ ...x, op: { ...a, patch: Object.fromEntries(left) } as BoardOp }];
+}
+
 export class BoardStore {
 	mode = $state<'loading' | 'server' | 'local'>('loading');
 	/** Last state confirmed by the server (or read from browser storage). */
@@ -198,11 +217,25 @@ export class BoardStore {
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
 		const p: Pending = { key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
+		const ok = await this.#save(op, `${this.#page}:${p.key}`);
+		this.pending = this.pending
+			.filter((x) => x.key !== p.key)
+			// A change pressed earlier and still on its way loses on screen what this one, saved, has set: the server keeps
+			// the later press of a page for each field (see the order header), whichever save reaches it last.
+			.flatMap((x) => (ok && x.key < p.key ? without(x, op) : [x]));
+		return ok;
+	}
+
+	/** This page, for the order of its presses: the server keeps the later press for each field ("<page>:<n>"). */
+	#page = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+
+	/** One save. Resolves to false when it failed (the error says so); never rejects. */
+	async #save(op: BoardOp, order: string): Promise<boolean> {
 		let ok = false;
 		try {
 			const r = await fetch(this.#api, {
 				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				headers: { 'content-type': 'application/json', accept: 'application/json', 'x-board-order': order },
 				body: JSON.stringify(op)
 			});
 			const body = await r.json().catch(() => null);
@@ -219,7 +252,6 @@ export class BoardStore {
 			this.error =
 				'서버에 닿지 않아 저장하지 못했습니다. 누른 것은 되돌렸고, 쓰던 글은 칸에 남아 다시 보냅니다.';
 		}
-		this.pending = this.pending.filter((x) => x.key !== p.key);
 		return ok;
 	}
 }
