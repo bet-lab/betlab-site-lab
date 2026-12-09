@@ -8,6 +8,13 @@
 // Plain data with no imports: the root layout reads it on every page to tell a listed page from a
 // study, so a study loads nothing more than this.
 
+/** The hub's own name: at the top of its sidebar and after every working page's title in the
+ * browser's tab. */
+export const hubName = '웹페이지 제작 허브';
+
+/** A working page's title in the browser's tab: the page, then the hub. */
+export const hubTitle = (page: string) => `${page} · ${hubName}`;
+
 /** A page's icon in the hub's navigation; projects.ts maps each name to its drawing. */
 export type HubIcon = 'board' | 'type' | 'library' | 'swatches';
 

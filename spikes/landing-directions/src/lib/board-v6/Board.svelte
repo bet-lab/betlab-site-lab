@@ -35,6 +35,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import X from '@lucide/svelte/icons/x';
 	import appCss from '#lib/board-v6/app.css?url';
+	import { hubTitle } from '#lib/hub/registry.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -650,7 +651,7 @@
 </script>
 
 <svelte:head>
-	<title>{project.name} 보드</title>
+	<title>{hubTitle(`${project.name} 보드`)}</title>
 	<link rel="stylesheet" href={cssHref} />
 </svelte:head>
 

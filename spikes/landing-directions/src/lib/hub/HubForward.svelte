@@ -6,6 +6,7 @@
 	// scripts.
 	import { onMount } from 'svelte';
 	import { projects } from './projects.js';
+	import { hubName } from './registry.js';
 	import { firstBoardKeys, homePath, lastProject } from './home.js';
 
 	let {
@@ -29,7 +30,7 @@
 </script>
 
 <svelte:head>
-	<title>{first.name}</title>
+	<title>{hubName}</title>
 </svelte:head>
 
 <p style="font: 14px/1.5 system-ui, sans-serif; margin: 24px;"><a href="{base}{homePath(first)}/">{first.name}</a></p>

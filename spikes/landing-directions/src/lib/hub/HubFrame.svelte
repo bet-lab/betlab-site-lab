@@ -41,6 +41,7 @@
 	import { replaceState } from '$app/navigation';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import appCss from '#lib/board-v6/app.css?url';
+	import { hubTitle } from './registry.js';
 
 	let {
 		base,
@@ -177,7 +178,7 @@
 <svelte:window onpopstate={onPop} />
 
 <svelte:head>
-	<title>{title}</title>
+	<title>{hubTitle(title)}</title>
 	<link rel="stylesheet" href={cssHref} />
 </svelte:head>
 
