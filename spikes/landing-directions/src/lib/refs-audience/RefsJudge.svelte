@@ -81,20 +81,22 @@
 	const pos = $derived(current ? order.indexOf(current) : -1);
 	const mark = $derived(current ? store.item(current.id) : {});
 	const section = $derived(info.sections?.find((s) => s.id === current?.section));
-	/** The last site discarded here, said under the button with a way back. */
-	let lastDropped = $state<{ id: string; slug: string; group: string; name: string } | null>(null);
-	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
-	const dropped = $derived(lastDropped && store.item(lastDropped.id).bucket === 'drop' ? lastDropped : null);
 	/**
-	 * Counts the discards pressed here. The line says the last one pressed of those saved and still discarded: one pressed
-	 * earlier whose save answers later does not take its place, one pressed later that fails leaves it, and one brought
-	 * back before its save answered is not said at all.
+	 * The discards pressed here and saved, with the order they were pressed in. The line under the button names the last
+	 * one pressed that is discarded still: a later one that failed, or one brought back, leaves the one before it said; a
+	 * 되살리기 that fails says it again. One the saved board shows brought back (here, or in another window) leaves the
+	 * list: discarded again elsewhere, it is not this page's to undo.
 	 */
+	let saved = $state<{ n: number; id: string; slug: string; group: string; name: string }[]>([]);
 	let discards = 0;
-	let saidOf = 0;
-	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
+	const dropped = $derived(
+		saved
+			.filter((e) => store.item(e.id).bucket === 'drop')
+			.reduce<(typeof saved)[number] | null>((a, e) => (!a || e.n > a.n ? e : a), null)
+	);
 	$effect(() => {
-		if (lastDropped && !dropped) lastDropped = null;
+		const keep = saved.filter((e) => store.base.items[e.id]?.bucket === 'drop');
+		if (keep.length !== saved.length) saved = keep;
 	});
 	/** The keyboard was on a control that has just gone (a button, a row): it goes on to 되돌리기 — unless it has moved
 	 * to another control meanwhile (it is then neither on the page's body nor on a panel around 되돌리기). */
@@ -226,7 +228,12 @@
 	}
 
 	function select(s: JudgeSite) {
-		lastDropped = null;
+		saved = [];
+		show(s);
+	}
+
+	/** Opens a site, leaving the line under the button as it is. */
+	function show(s: JudgeSite) {
 		group = s.group;
 		open[s.group] = s.slug;
 		view = firstView(s);
@@ -294,10 +301,9 @@
 		const ok = await store.send({ op: 'item', id: gone.id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
-			if (mine > saidOf && store.item(gone.id).bucket === 'drop') {
-				saidOf = mine;
-				lastDropped = { id: gone.id, slug: gone.slug, group: g, name: gone.name };
-			}
+			// said once the saved board has it discarded (not a later press of it still saving)
+			if (store.base.items[gone.id]?.bucket === 'drop')
+				saved = [...saved, { n: mine, id: gone.id, slug: gone.slug, group: g, name: gone.name }];
 			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
 			if (!next) toUndo();
 		} else if (next && group === g && open[g] === next.slug) {
@@ -319,15 +325,14 @@
 		if (store.item(d.id).bucket !== 'drop') {
 			const s = sites.find((x) => x.slug === d.slug);
 			if (s) {
-				select(s);
+				show(s);
 				// 되돌리기 is gone with the line: the keyboard goes to the site's row, straight away (not when the save answers)
 				void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${s.slug}"]`)?.focus());
-			} else lastDropped = null;
+			}
 		}
+		// failed, the site is discarded again and the line says it once more
 		void saving.then((ok) => {
-			if (ok || !alive || lastDropped) return;
-			lastDropped = d;
-			toUndo();
+			if (!ok && alive) toUndo();
 		});
 	}
 

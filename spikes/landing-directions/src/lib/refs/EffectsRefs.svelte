@@ -10,20 +10,20 @@
 
 	let { store }: { store: BoardStore } = $props();
 	const isDropped = (id: string) => store.item(effectEntry(id)).bucket === 'drop';
-	/** The last effect discarded here, said at the top with a way back. */
-	let lastDropped = $state<{ id: string; name: string } | null>(null);
-	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
-	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
 	/**
-	 * Counts the discards pressed here. The line says the last one pressed of those saved and still discarded: one pressed
-	 * earlier whose save answers later does not take its place, one pressed later that fails leaves it, and one brought
-	 * back before its save answered is not said at all.
+	 * The effects discarded here and saved, with the order they were pressed in, said at the top with a way back. The line
+	 * names the last one pressed that is discarded still: a later one that failed, or one brought back, leaves the one
+	 * before it said; a 되돌리기 that fails says it again. One the saved board shows brought back (here, or in another
+	 * window) leaves the list: discarded again elsewhere, it is not this page's to undo.
 	 */
+	let saved = $state<{ n: number; id: string; name: string }[]>([]);
 	let discards = 0;
-	let saidOf = 0;
-	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
+	const dropped = $derived(
+		saved.filter((e) => isDropped(e.id)).reduce<(typeof saved)[number] | null>((a, e) => (!a || e.n > a.n ? e : a), null)
+	);
 	$effect(() => {
-		if (lastDropped && !dropped) lastDropped = null;
+		const keep = saved.filter((e) => store.base.items[effectEntry(e.id)]?.bucket === 'drop');
+		if (keep.length !== saved.length) saved = keep;
 	});
 	const button = (id: string | undefined) =>
 		id === undefined ? null : document.querySelector<HTMLElement>(`.effects [data-drop="${id}"]`);
@@ -42,10 +42,8 @@
 		const put = button(near) ?? document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]');
 		if (!button(id)) put?.focus({ preventScroll: true });
 		if (await saving) {
-			if (mine > saidOf && isDropped(id)) {
-				saidOf = mine;
-				lastDropped = { id, name };
-			}
+			// said once the saved board has it discarded (not a later press of it still saving)
+			if (store.base.items[effectEntry(id)]?.bucket === 'drop') saved = [...saved, { n: mine, id, name }];
 			return;
 		}
 		await tick();
@@ -55,15 +53,13 @@
 	}
 	/** The card comes back at once, and the keyboard goes to it; a save that fails leaves 되돌리기 to press again. */
 	async function restore(id: string) {
-		const was = lastDropped;
 		const saving = store.send({ op: 'item', id: effectEntry(id), patch: { bucket: null } });
 		// a change the store could not even start to save leaves the line and the keyboard where they are
 		if (isDropped(id)) return;
-		lastDropped = null;
 		await tick();
 		button(id)?.focus();
-		if ((await saving) || lastDropped) return;
-		lastDropped = was;
+		// failed, the effect is discarded again and the line says it once more
+		if (await saving) return;
 		await tick();
 		const undo = document.querySelector<HTMLElement>('.effects [data-undo]');
 		const at = document.activeElement;

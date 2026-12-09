@@ -84,20 +84,20 @@
 	/** The canvases and pieces not discarded. */
 	const live = $derived(canvases.filter((c) => !isDropped(tasteTarget({ canvas: c.slug }))));
 	let tab = $state('canvases');
-	/** The last thing discarded here, said under the button with a way back. */
-	let lastDropped = $state<{ id: string; name: string } | null>(null);
-	/** Said only while it is still discarded: brought back in another window, the line goes with the store's polling. */
-	const dropped = $derived(lastDropped && isDropped(lastDropped.id) ? lastDropped : null);
 	/**
-	 * Counts the discards pressed here. The line says the last one pressed of those saved and still discarded: one pressed
-	 * earlier whose save answers later does not take its place, one pressed later that fails leaves it, and one brought
-	 * back before its save answered is not said at all.
+	 * The discards pressed here and saved, with the order they were pressed in. The line names the last one pressed that
+	 * is discarded still: a later one that failed, or one brought back, leaves the one before it said; a 되살리기 that
+	 * fails says it again. One the saved board shows brought back (here, or in another window) leaves the list: discarded
+	 * again elsewhere, it is not this page's to undo.
 	 */
+	let saved = $state<{ n: number; id: string; name: string }[]>([]);
 	let discards = 0;
-	let saidOf = 0;
-	// ... and it is over then: discarded again later (in that window) it is not this page's discard to undo.
+	const dropped = $derived(
+		saved.filter((e) => isDropped(e.id)).reduce<(typeof saved)[number] | null>((a, e) => (!a || e.n > a.n ? e : a), null)
+	);
 	$effect(() => {
-		if (lastDropped && !dropped) lastDropped = null;
+		const keep = saved.filter((e) => common.base.items[e.id]?.bucket === 'drop');
+		if (keep.length !== saved.length) saved = keep;
 	});
 	/** The keyboard was on a control that has just gone (a button, a row): it goes on to 되돌리기 — unless it has moved
 	 * to another control meanwhile (it is then neither on the page's body nor on a panel around 되돌리기). */
@@ -348,10 +348,8 @@
 		const ok = await common.send({ op: 'item', id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
-			if (mine > saidOf && isDropped(id)) {
-				saidOf = mine;
-				lastDropped = { id, name };
-			}
+			// said once the saved board has it discarded (not a later press of it still saving)
+			if (common.base.items[id]?.bucket === 'drop') saved = [...saved, { n: mine, id, name }];
 			copied = false;
 			sendNote = '';
 			reconcile();
@@ -371,8 +369,6 @@
 	 */
 	function restore(id: string, reopen = false): Promise<boolean> {
 		const saving = common.send({ op: 'item', id, patch: { bucket: null } });
-		const was = lastDropped;
-		if (was?.id === id) lastDropped = null;
 		const t = parseTasteTarget(id);
 		// Only what the store shows as back, on a canvas that is shown, is opened (a change it could not even start to save,
 		// or a piece of a canvas discarded meanwhile, leaves the view as it is).
@@ -388,10 +384,8 @@
 			void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${t.canvas}"]`)?.focus());
 		}
 		return saving.then((ok) => {
-			if (!ok && alive && was?.id === id && !lastDropped) {
-				lastDropped = was;
-				toUndo();
-			}
+			// failed, it is discarded again, and the line says it once more if it was this page's discard
+			if (!ok && alive && saved.some((e) => e.id === id)) toUndo();
 			return ok;
 		});
 	}
