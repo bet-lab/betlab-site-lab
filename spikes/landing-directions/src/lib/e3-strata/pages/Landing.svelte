@@ -190,7 +190,9 @@
 					<a class="act" href={site.to(`research/${topic.slug}/`)}>{e3.moreOn[lang]}</a>
 				</div>
 			{/each}
-			<ol class="index" lang="en" aria-label={t.areas[lang]} inert={drawn < 0.8}>
+			<!-- the index takes the focus (and shows) only once the opening has drawn in: before that the
+			     words ride under the picture's edge or are cut at it, and nothing in them can take the focus -->
+			<ol class="index" lang="en" aria-label={t.areas[lang]} inert={drawn < 1}>
 				{#each topics as topic, k (topic.id)}
 					<li class:on={current === k}>
 						<button type="button" onclick={() => go(k)} aria-current={current === k ? 'step' : undefined}>
