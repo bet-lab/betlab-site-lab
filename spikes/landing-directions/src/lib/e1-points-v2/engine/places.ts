@@ -84,7 +84,7 @@ export const places: Place[] = [
 		work: {
 			wide: { cam: [0, 0, 0.9], shift: [0.145, -0.05], focus: 4.8, aperture: 0.018 },
 			phone: { cam: [0, 0, 0.55], shift: [0, -0.02], focus: 5.2, aperture: 0.018 },
-			door: { cam: [0, 0, 0.25], shift: [0, -0.03], focus: 5.4, aperture: 0.018 }
+			door: { cam: [0, 0, 0.25], shift: [0, -0.01], focus: 5.4, aperture: 0.018, zoom: 1.3 }
 		},
 		band: [0.56, 0.36],
 		windows: (tall) => ({ wins: lattice(tall ? facadeTall : facade, 11) }),
@@ -103,7 +103,7 @@ export const places: Place[] = [
 		work: {
 			wide: { cam: [0.06, 0, 1.5], shift: [0.03, 0.035], focus: 5.5, aperture: 0.006 },
 			phone: { cam: [0, 0, 0.3], shift: [0, 0], focus: 6.4, aperture: 0.018 },
-			door: { cam: [0, 0, 0.3], shift: [0, 0.03], focus: 6.4, aperture: 0.012, zoom: 0.92 }
+			door: { cam: [0, 0, 0.1], shift: [0.03, -0.05], focus: 6.4, aperture: 0.012, zoom: 1.3 }
 		},
 		band: [0.44, 0.33],
 		zone: (u) => (u < 0.335 ? 1 : u < 0.665 ? 2 : 3),
@@ -146,7 +146,7 @@ export const places: Place[] = [
 			// it, the ground in section below
 			wide: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.098], focus: 3.4, aperture: 0.006 },
 			phone: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.14], focus: 3.4, aperture: 0.006 },
-			door: { cam: [0, -(EYE - 0.024), 0.25], shift: [0.18, -0.215], focus: 3.4, aperture: 0.006, zoom: 1.12 }
+			door: { cam: [0, -(EYE - 0.024), 0.25], shift: [0.2, -0.17], focus: 3.4, aperture: 0.006, zoom: 1.35 }
 		},
 		band: [0.5, 0.53],
 		build: (cloud, kind, _w, look) => ground(cloud, 51, kind === 'phone' ? 0.6 : 1, look)
@@ -173,7 +173,7 @@ export const places: Place[] = [
 		work: {
 			wide: { cam: [0, 0, 0], shift: [0.035, -0.03], focus: 3.5, aperture: 0.003 },
 			phone: { cam: [0, 0, 0], shift: [0.29, -0.04], focus: 3.5, aperture: 0.003 },
-			door: { cam: [0, 0, 0], shift: [0.2, -0.08], focus: 3.5, aperture: 0.003, zoom: 1.2 }
+			door: { cam: [0, 0, 0], shift: [0.06, -0.1], focus: 3.5, aperture: 0.003, zoom: 1.4 }
 		},
 		band: [0.56, 0.36],
 		build: () => none(),

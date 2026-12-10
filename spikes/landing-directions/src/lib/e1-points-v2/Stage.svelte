@@ -122,7 +122,7 @@
 
 		let full: Rect = { x: 0, y: 0, w: 1, h: 1 };
 		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
-		let headH = 64;
+		let headH = 64, railY = 0;
 		const within = (el: HTMLElement, o: DOMRect): Rect => {
 			const r = el.getBoundingClientRect();
 			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
@@ -136,6 +136,7 @@
 			wordRects = words.map((el) => within(el, o));
 			doorRects = pics.map((el) => within(el, o));
 			openRect = within(open, o);
+			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
 			const def = placeOf(ids[0]);
 			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, def.arrive).photo;
@@ -167,7 +168,12 @@
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
 			if (!seen) return;
-			const target = Math.min(LEN, Math.max(0, -track.getBoundingClientRect().top / full.h));
+			const tr = track.getBoundingClientRect();
+			const target = Math.min(LEN, Math.max(0, -tr.top / full.h));
+			// once the stage starts to leave at its end, the band under the head line moves down the canvas with it
+			const gone = Math.max(0, full.h - tr.bottom);
+			// and what stands on the stage goes before it reaches the head line, not under it
+			const clear = (y: number) => (gone > 0 ? smooth(headH + 4, headH + 56, y - gone) : 1);
 			// the sheet: how far it has come over the stage, and how far it has left it again
 			let cover = 0, back = -1;
 			if (body) {
@@ -205,7 +211,7 @@
 				const into = i === 0 ? 1 : clamp01((p - (s0 - MOVE)) / MOVE);
 				const out = i === N - 1 ? 0 : clamp01((p - (s0 + HOLD)) / MOVE);
 				const wa = smooth(0.24, 0.38, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
-				show(words[i], wa, 12);
+				show(words[i], wa * clear(wordRects[i]?.y ?? full.h), 12);
 				if (into <= 0 || out >= 1) continue;
 				const k = clamp01(u / 0.42);
 				const pose = mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
@@ -221,7 +227,7 @@
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					text: i === 0 && openA > 0.01 ? openRect : wa > 0.01 ? wordRects[i] : null,
 					textA: i === 0 && openA > 0.01 ? openA * 0.8 : wa,
-					nav: headH
+					nav: headH + gone
 				};
 				if (i === N - 1 && q > 0 && doorRects[i]) {
 					// the last place draws back into its door
@@ -251,7 +257,7 @@
 
 			const here = p < OPEN - MOVE ? -1 : Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE))));
 			marks.forEach((m, i) => m.classList.toggle('on', i === here));
-			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover))).toFixed(3);
+			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover)) * clear(railY)).toFixed(3);
 
 			// a missing place's still goes wherever its view is: on the stage, or in its door at the end
 			stands.forEach((el, i) => {
@@ -361,10 +367,13 @@
 				</ul>
 			</div>
 			<div class="flow">
-				<div class="run" data-e1v2-under></div>
+				<!-- the head line stands clear over the stage; once the stage starts to leave at its end, it takes its own ground -->
+				<div class="run" data-e1v2-under={phone ? undefined : ''}>
+					{#if phone}<span class="under" data-e1v2-under></span>{/if}
+				</div>
 				{#if !phone}
 					<div class="body">{@render children?.()}</div>
-					<div class="tail" data-e1v2-under></div>
+					<div class="tail"><span class="under" data-e1v2-under></span></div>
 				{/if}
 			</div>
 		</div>
@@ -402,6 +411,16 @@
 	.tail {
 		height: calc(var(--tail) * 100vh);
 		height: calc(var(--tail) * 100svh);
+	}
+	.run,
+	.tail {
+		position: relative;
+	}
+	/* ends one screen (less the head line) before the stage does: under the head line exactly while the stage fills the window */
+	.under {
+		position: absolute;
+		inset: 0 0 calc(100vh - var(--head)) 0;
+		inset-block-end: calc(100svh - var(--head));
 	}
 	.body {
 		position: relative;
