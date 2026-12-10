@@ -117,14 +117,22 @@
 
 	/** In a window too low for the words (the checked sizes from 240 px up all fit), a control that
 	 *  would fall past the bottom of the words' box (the index, an area's link) is hidden and cannot
-	 *  be reached: the areas still come with scrolling and the menu still leads to each. Measured on
-	 *  the untransformed layout whenever the box or anything in it changes size. */
+	 *  be reached: the areas still come with scrolling and the menu still leads to each. Measured to the
+	 *  sub-pixel whenever the box or anything in it changes size, each control against the box that
+	 *  moves with it (the index against the words' box, a link against its area, which starts at the
+	 *  box's top), so the panels' rise and the draw-in shift cancel out. The index sits flush with the
+	 *  box's bottom when everything fits, hence the half-pixel allowance. */
 	let spill = $state({ index: false, act: topics.map(() => false) });
 	const fit: Attachment<HTMLElement> = (side) => {
-		const past = (e: HTMLElement | null) => !!e && e.offsetTop + e.offsetHeight > side.clientHeight + 1;
+		const below = (e: HTMLElement, frame: HTMLElement) => e.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
 		const check = () => {
-			const index = past(side.querySelector<HTMLElement>('.index'));
-			const act = [...side.querySelectorAll<HTMLElement>('.area .act')].map(past);
+			const room = side.getBoundingClientRect().height + 0.5;
+			const ix = side.querySelector<HTMLElement>('.index');
+			const index = !!ix && ix.getClientRects().length > 0 && below(ix, side) > room;
+			const act = [...side.querySelectorAll<HTMLElement>('.area')].map((area) => {
+				const a = area.querySelector<HTMLElement>('.act');
+				return !!a && area.offsetTop + below(a, area) > room;
+			});
 			if (index !== spill.index || act.some((a, k) => a !== spill.act[k])) spill = { index, act };
 		};
 		const ro = new ResizeObserver(check);
