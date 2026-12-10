@@ -41,8 +41,10 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 	const ctx = canvas.getContext('2d', { alpha: false });
 	const stills: Slot[] = Array.from({ length: 5 }, () => ({ img: null, state: 0 }));
 	const runs: Slot[][] = RUNS.map(() => Array.from({ length: cut.frames }, () => ({ img: null, state: 0 })));
-	/** Pictures on their way, each with the slot it is for and — for a frame outside the thin spread — its place. */
+	/** Pictures on their way, each with the slot it is for and — for a frame — its place in the film. */
 	const flying = new Map<HTMLImageElement, { slot: Slot; at?: [number, number] }>();
+	/** How many of them are frames. The stills are few and are not counted against the frames. */
+	let frames = 0;
 	let all = false;
 	let stopped = false;
 	let now = 0;
@@ -65,13 +67,15 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 		const img = new Image();
 		img.decoding = 'async';
 		flying.set(img, { slot, at });
+		if (at) frames++;
 		const done = (ok: boolean) => {
 			if (!flying.delete(img)) return;
+			if (at) frames--;
 			img.onload = null;
 			img.onerror = null;
 			if (stopped) return;
 			// A frame the film has left behind while it was on its way is not kept.
-			if (ok && at && away(at[0], at[1], place(now)) > HOLD) {
+			if (ok && at && !thin(at[1]) && away(at[0], at[1], place(now)) > HOLD) {
 				drop(img);
 				slot.state = 0;
 			} else {
@@ -129,14 +133,14 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 				const spread = thin(n);
 				const far = away(r, n, here);
 				if (!spread && (!all || far > NEAR)) continue;
-				offer(far - (spread ? 3 * cut.frames : 0), () => fetchInto(runs[r][n], frame(cut, r, n), spread ? undefined : [r, n]));
+				offer(far - (spread ? 3 * cut.frames : 0), () => fetchInto(runs[r][n], frame(cut, r, n), [r, n]));
 			}
 		}
 		return best;
 	}
 
 	function pump() {
-		while (!stopped && flying.size < AT_ONCE) {
+		while (!stopped && frames < AT_ONCE) {
 			const go = next();
 			if (!go) return;
 			go();
@@ -148,8 +152,11 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 	function prune() {
 		const here = place(now);
 		for (const [img, { slot, at }] of flying) {
-			if (!at || away(at[0], at[1], here) <= HOLD) continue;
+			if (!at) continue;
+			// A frame of the thin spread is worth finishing unless the film is a whole run away.
+			if (away(at[0], at[1], here) <= (thin(at[1]) ? cut.frames : HOLD)) continue;
 			flying.delete(img);
+			frames--;
 			drop(img);
 			slot.state = 0;
 		}
@@ -166,7 +173,8 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 
 	/** Cover the canvas with a picture, holding the cut's focus. */
 	const cover = (img: HTMLImageElement, alpha: number) => {
-		if (!ctx || alpha <= 0) return;
+		// A context the browser has taken away draws nothing.
+		if (!ctx || alpha <= 0 || ctx.isContextLost?.()) return;
 		const cw = canvas.width;
 		const ch = canvas.height;
 		const iw = img.naturalWidth;
@@ -226,6 +234,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 		if (!ctx) return;
 		const m = moment(p);
 		wet = false;
+		if (ctx.isContextLost?.()) cleared = true;
 		paint(m);
 		if (!wet) {
 			// Nothing this moment asks for has arrived: the still that stands nearest, if any has.
@@ -245,6 +254,16 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 			onready(has);
 		}
 	}
+
+	// The browser can take the canvas's picture away and give the canvas back later. While it is
+	// gone the canvas is empty — the draw paints nothing, so the poster shows through — and when it
+	// is back the film is drawn again.
+	const emptied = () => {
+		cleared = true;
+		draw(now);
+	};
+	canvas.addEventListener('contextlost', emptied);
+	canvas.addEventListener('contextrestored', emptied);
 
 	const fit = () => {
 		const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -281,8 +300,11 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 		},
 		stop() {
 			stopped = true;
+			canvas.removeEventListener('contextlost', emptied);
+			canvas.removeEventListener('contextrestored', emptied);
 			for (const img of flying.keys()) drop(img);
 			flying.clear();
+			frames = 0;
 			for (const s of [...stills, ...runs.flat()]) {
 				if (s.img) drop(s.img);
 				s.img = null;
