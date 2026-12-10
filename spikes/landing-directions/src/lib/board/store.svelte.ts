@@ -4,7 +4,6 @@
 // answers the assistant writes with curl show up. Without a server (dev server, static hosting)
 // the state lives in this browser's storage only.
 import { beforeNavigate } from '$app/navigation';
-import { stepsTaken } from './deferred-link.js';
 import { seed as betlabSeed } from './seed.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
@@ -54,14 +53,23 @@ export class BoardStore {
 			const turn = ++this.#navigation;
 			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
 			const url = event.to.url;
-			const steps = stepsTaken();
 			event.cancel();
-			// A full-page link can leave as soon as all dependent edits have been dispatched. Any step
-			// the person takes meanwhile on this page (a tab, Back or Forward) supersedes it; the page
-			// changing its own address (playback moving the selection) does not.
-			const live = () => turn === this.#navigation && steps === stepsTaken();
+			// A full-page link can leave as soon as all dependent edits have been dispatched. Anything the
+			// person does meanwhile on this page supersedes it: a press or a key (another element or site,
+			// a tab, an anchor), Back or Forward (also to an entry SvelteKit does not announce). The page
+			// changing its own address with replaceState (playback moving the selection) does not. The
+			// link's own press came before this.
+			let acted = false;
+			const act = () => (acted = true);
+			const kinds = ['pointerdown', 'keydown', 'popstate', 'hashchange'] as const;
+			for (const k of kinds) addEventListener(k, act, { capture: true, passive: true });
+			const live = () => !acted && turn === this.#navigation;
 			void (async () => {
-				while (this.#waiting.size && live()) await Promise.all(this.#waiting);
+				try {
+					while (this.#waiting.size && live()) await Promise.all(this.#waiting);
+				} finally {
+					for (const k of kinds) removeEventListener(k, act, { capture: true });
+				}
 				if (live()) location.assign(url);
 			})();
 		});

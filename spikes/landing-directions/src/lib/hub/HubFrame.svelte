@@ -41,7 +41,6 @@
 	import { replaceState } from '$app/navigation';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import appCss from '#lib/board-v6/app.css?url';
-	import { supersedeWaitingLinks } from '#lib/board/deferred-link.js';
 	import { hubTitle } from './registry.js';
 
 	let {
@@ -148,8 +147,6 @@
 
 	async function choose(next: string) {
 		if (next === tab || !tabs.some((t) => t.id === next)) return;
-		// Choosing another view is a step: a link still waiting for the board's edits gives way.
-		supersedeWaitingLinks();
 		places[tab] = here();
 		// Another view's place means nothing to this one. The view is built only once the address
 		// names its place: it reads it from the address as it is built, and SvelteKit changes the
