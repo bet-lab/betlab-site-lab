@@ -38,15 +38,15 @@ export const open: Scene = {
 	focus: [0.42, 0.78],
 	focusTall: [0.36, 0.86],
 	ink: { l: 0.62, c: 0.19, h: 30 },
-	create(gl, prog) {
+	create(gl, prog, shown) {
 		const u = U(gl, prog);
 		let t0 = -1;
 		return {
 			frame(t, dt) {
 				if (t0 < 0) t0 = t;
 				// The film runs bare for a beat, then the colour comes along the row. A frame held still
-				// (motion reduced) has it all.
-				const s = dt === 0 ? 1 : Math.max(0, t - t0 - 1.1) / 2.4;
+				// (motion reduced), or one already seen in colour, has it all.
+				const s = dt === 0 || shown ? 1 : Math.max(0, t - t0 - 1.1) / 2.4;
 				gl.uniform1f(u('uBloom'), Math.min(s, 1) * 1.25);
 			},
 			reading: () => ({ title: '', rows: [], chart: { kind: 'bars', bars: [], mark: 0 } })
