@@ -54,12 +54,12 @@
 
 	const shown = $derived(recent.filter((w) => (type === 'all' || w.type === type) && (area === 'all' || topicsOf(w).includes(area))));
 	// What a screen reader hears when a choice changes the list: the choices in force, never a count
-	// (the page shows no number of publications), or that nothing matches.
-	const status = $derived(
-		shown.length === 0
-			? t.none[lang]
-			: `${area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? '')} · ${t.filterType[lang]}: ${t.types[type][lang]}`
+	// (the page shows no number of publications), and that nothing matches when so. The choices lead
+	// even then, so moving between two empty results still changes what is read.
+	const choices = $derived(
+		`${area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? '')} · ${t.filterType[lang]}: ${t.types[type][lang]}`
 	);
+	const status = $derived(shown.length === 0 ? `${choices} — ${t.none[lang]}` : choices);
 	const years = $derived.by(() => {
 		const by: { year: number; items: Work[] }[] = [];
 		for (const w of shown) {
