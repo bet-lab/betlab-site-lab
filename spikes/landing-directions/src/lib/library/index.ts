@@ -13,6 +13,7 @@ import { items as betlabEffects } from './items/betlab-effects.js';
 import { items as dartworkRefero } from './items/dartwork-refero.js';
 import { items as dartworkScroll } from './items/dartwork-scroll.js';
 import { items as dartworkIdeas } from './items/dartwork-ideas.js';
+import { items as dartworkUsed } from './items/dartwork-used.js';
 import { sets } from './sets.js';
 import { sources } from './sources.js';
 import { registry } from '#lib/hub/registry.js';
@@ -21,7 +22,7 @@ import type { EffectRef, IdeaRef, RefItem, RefKind, RefSet, SiteRef } from './ty
 export type * from './types.js';
 export { sets, sources };
 
-export const library: RefItem[] = [...betlabSites, ...betlabUsed, ...betlabEffects, ...dartworkRefero, ...dartworkScroll, ...dartworkIdeas];
+export const library: RefItem[] = [...betlabSites, ...betlabUsed, ...betlabEffects, ...dartworkRefero, ...dartworkScroll, ...dartworkUsed, ...dartworkIdeas];
 
 const prefix: Record<RefKind, string> = { site: 'ref', effect: 'fx', idea: 'idea' };
 

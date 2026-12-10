@@ -46,17 +46,6 @@ export const sets: RefSet[] = [
 		]
 	},
 	{
-		id: 'used',
-		kind: 'site',
-		name: '시안에 쓴 참고',
-		about: [
-			['볼 것', '시안이 구조나 움직임을 빌려 온 곳 — 무엇을 빌렸고 무엇은 두고 왔는지'],
-			['쓰인 시안', '사이트마다 아래에, 시안 번호로'],
-			['화면', '스크롤 녹화 한 편']
-		],
-		sections: [{ id: 'r7', name: '7차 — 컨셉을 고를 때 함께 본 녹화' }]
-	},
-	{
 		id: 'r1',
 		kind: 'site',
 		name: '1차 · 스타일',
@@ -92,6 +81,27 @@ export const sets: RefSet[] = [
 			{ id: 'E', name: 'E · 빛과 시간, 수미상관', note: '낮에서 밤으로 빛이 바뀌거나, 첫 장면이 끝에 돌아와 한 편으로 닫힌다.' },
 			{ id: 'anti', name: '반면교사', note: '앞에서 세운 장치가 중간에 꺼지고, 뒤는 목록이나 표로 끝난다.' },
 			{ id: 'more', name: '그 밖' }
+		]
+	},
+	{
+		id: 'used',
+		kind: 'site',
+		name: '시안에 쓴 참고',
+		about: [
+			['볼 것', '시안이 구조나 움직임을 빌려 온 곳 — 무엇을 빌렸고 무엇은 두고 왔는지'],
+			['쓰인 시안', '사이트마다 아래에, 시안 번호나 구상 이름으로'],
+			['화면', '스크롤 녹화 한 편']
+		],
+		// Shared by every project: each page shows its own project's items under these headings.
+		sections: [
+			{ id: 'r7', name: '7차 — 컨셉을 고를 때 함께 본 녹화' },
+			{ id: 'main', name: '주 참고 — 시안의 틀을 잡은 곳', note: '시안의 구도, 서체, 색의 규율을 이 사이트에 맞춰 정했습니다.' },
+			{ id: 'borrow', name: '한 수만 빌린 곳', note: '시안이 이 사이트에서 장치 하나만 가져왔습니다. 나머지는 시안의 주 참고를 따릅니다.' },
+			{
+				id: 'ideas',
+				name: '구상 첫 묶음이 본 곳',
+				note: '어느 구상이 이 사이트를 봤는지는 기록에 있고, 무엇을 빌렸는지는 구상 페이지를 보고 되짚었습니다.'
+			}
 		]
 	},
 	// Effects (the 효과 tab)

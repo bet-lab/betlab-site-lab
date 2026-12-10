@@ -17,6 +17,30 @@ export const sources: RefSource[] = [
 		what: '7차 컨셉 다섯이 구조나 움직임을 빌려 온 사이트의 녹화'
 	},
 	{
+		id: 'betlab-notes-1',
+		date: '2026-12-03',
+		session: 'betlab 홈페이지 디자인 방향·시안',
+		what: '1~5차와 8차 시안의 노트가 주 참고나 한 수를 빌린 곳으로 적은 사이트 — 녹화는 다시 찍음'
+	},
+	{
+		id: 'betlab-notes-7',
+		date: '2026-12-04',
+		session: 'betlab 랜딩 새 시안 — Refero·Magnific',
+		what: '7차 시안의 노트가 한 수를 빌린 곳으로 적은 사이트 — 녹화는 다시 찍음'
+	},
+	{
+		id: 'dartwork-directions',
+		date: '2026-12-07',
+		session: 'dartwork 랜딩 시안 네 방향 (Magnific·fal)',
+		what: '첫 네 방향의 노트가 주 참고나 한 수를 빌린 곳으로 적은 사이트 — 녹화는 다시 찍음'
+	},
+	{
+		id: 'dartwork-ideas-1-refs',
+		date: '2026-12-08',
+		session: 'dartwork 랜딩 PoC — 서로 완전히 다른 아이디어들',
+		what: '구상 첫 묶음이 본 사이트 — 빌린 것은 구상 페이지에서 되짚음, 녹화는 다시 찍음'
+	},
+	{
 		id: 'betlab-audience',
 		date: '2026-12-08',
 		session: 'BET-Lab 홈페이지의 대상별 연구 홍보 랜딩 페이지 구상',
