@@ -45,13 +45,31 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall') => media(`${cu
 /** The name a picture takes while it moves from a door to the head of its area's page. */
 export const SCENE = 'e1-scene';
 
+/** The picture of the door that was pressed, until the change of page it asked for. */
+let pressed: HTMLElement | null = null;
+
 /** Called when a door is pressed: its picture is the one that travels. */
 export const carry = (e: MouseEvent) => {
 	if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-	const door = e.currentTarget as HTMLElement;
-	const pic = door.querySelector<HTMLElement>('[data-e1-pic]');
-	if (!pic) return;
-	for (const el of document.querySelectorAll<HTMLElement>('[data-e1-hero]')) el.style.viewTransitionName = 'none';
-	for (const el of document.querySelectorAll<HTMLElement>('[data-e1-pic]')) el.style.viewTransitionName = '';
+	pressed = (e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-e1-pic]');
+};
+/** The change of page runs without a transition: nothing travels. */
+export const forget = () => {
+	pressed = null;
+};
+/**
+ * Called as a transition starts: names the pressed door's picture, and the open area's head stands
+ * down for it. The returned call takes the names back, before the next page's picture is taken.
+ */
+export const depart = () => {
+	const pic = pressed;
+	pressed = null;
+	if (!pic?.isConnected) return () => {};
+	const heads = [...document.querySelectorAll<HTMLElement>('[data-e1-hero]')];
+	for (const el of heads) el.style.viewTransitionName = 'none';
 	pic.style.viewTransitionName = SCENE;
+	return () => {
+		pic.style.viewTransitionName = '';
+		for (const el of heads) el.style.viewTransitionName = '';
+	};
 };
