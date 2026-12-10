@@ -7,7 +7,7 @@
 	import { getSite, media, still } from './context.js';
 	import { say } from './copy.js';
 	import { Points, watchRatio } from './engine/engine.js';
-	import { grainOf } from './engine/grain.js';
+	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
 
 	let { topic }: { topic: Topic } = $props();
@@ -34,7 +34,7 @@
 			const def = placeOf(topic.id);
 			let eng: Points;
 			try {
-				eng = new Points(canvas, media, small, grainOf(location.search));
+				eng = new Points(canvas, media, small, GRAIN);
 			} catch {
 				return;
 			}

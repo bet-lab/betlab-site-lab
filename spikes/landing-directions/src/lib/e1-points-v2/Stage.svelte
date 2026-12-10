@@ -19,7 +19,7 @@
 	import Doors from './Doors.svelte';
 	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
-	import { grainOf } from './engine/grain.js';
+	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
 
 	let { children }: { children?: Snippet } = $props();
@@ -170,7 +170,7 @@
 
 		let eng: Points;
 		try {
-			eng = new Points(canvas, media, small, grainOf(location.search));
+			eng = new Points(canvas, media, small, GRAIN);
 		} catch {
 			failed = true;
 			return;
