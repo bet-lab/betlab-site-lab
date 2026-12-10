@@ -18,7 +18,7 @@
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import Footer from './Footer.svelte';
-	import { frameOf, Points, type View } from './engine/engine.js';
+	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
 
@@ -76,6 +76,7 @@
 		const pics = [...doors.querySelectorAll<HTMLElement>('.pic')];
 		const names = [...doors.querySelectorAll<HTMLElement>('.txt')];
 		const body = track.querySelector<HTMLElement>('.body');
+		const stands = [...pin.querySelectorAll<HTMLImageElement>('.stand')];
 		const small = track.classList.contains('phone');
 		// The page is first built for a wide window in motion; where that is not the case the right
 		// stage is on its way, and this one has nothing to start.
@@ -94,17 +95,27 @@
 		let first = false;
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
+		// places whose media could not be had: their stills stand where their dots would be drawn
+		const missing = new Set<string>();
 		(async () => {
 			for (const id of ids) {
-				await eng.load(id, ctl.signal);
-				fresh[id] = true;
-				first = true;
+				try {
+					await eng.load(id, ctl.signal);
+					fresh[id] = true;
+					first = true;
+				} catch {
+					if (ctl.signal.aborted) return;
+					// without the first place the stage cannot open: the page of stills stands instead
+					if (!first) {
+						failed = true;
+						return;
+					}
+					missing.add(id);
+				}
 				// let the page breathe between places
 				await new Promise((r) => setTimeout(r, 40));
 			}
-		})().catch(() => {
-			if (!first && !ctl.signal.aborted) failed = true;
-		});
+		})();
 		const onLost = () => (failed = true);
 		canvas.addEventListener('webglcontextlost', onLost);
 
@@ -135,7 +146,10 @@
 		const ro = new ResizeObserver(size);
 		ro.observe(pin);
 		size();
-		void document.fonts?.ready.then(size);
+		const unwatch = watchRatio(size);
+		void document.fonts?.ready.then(() => {
+			if (!ctl.signal.aborted) size();
+		});
 
 		let seen = true;
 		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
@@ -239,6 +253,20 @@
 			marks.forEach((m, i) => m.classList.toggle('on', i === here));
 			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover))).toFixed(3);
 
+			// a missing place's still goes wherever its view is: on the stage, or in its door at the end
+			stands.forEach((el, i) => {
+				const v = missing.has(ids[i]) ? views.find((x) => x.id === ids[i]) : undefined;
+				// a still is not dimmed under the words, as the dots are: they get their own ground
+				words[i].classList.toggle('stood', missing.has(ids[i]));
+				show(el, v?.alpha ?? 0);
+				if (!v) return;
+				// the last place keeps the larger still until it has drawn most of the way into its door
+				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
+				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
+				if (el.getAttribute('src') !== src) el.src = src;
+				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
+			});
+
 			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
 			eng.render(views, dt);
 			if (first) track.classList.add('live');
@@ -249,6 +277,7 @@
 			cancelAnimationFrame(raf);
 			io.disconnect();
 			ro.disconnect();
+			unwatch();
 			ctl.abort();
 			canvas.removeEventListener('webglcontextlost', onLost);
 			eng.dispose();
@@ -300,6 +329,9 @@
 					<img class="photo" src={media('open-desk.webp')} alt={say.opening[lang]} fetchpriority="high" decoding="async" />
 				</picture>
 				<canvas aria-hidden="true"></canvas>
+				{#each topics as topic (topic.id)}
+					<img class="stand" alt="" decoding="async" />
+				{/each}
 				<div class="open">
 					<h1>{t.heroTitle[lang]}</h1>
 					<p class="lead">{t.heroLead[lang]}</p>
@@ -419,6 +451,15 @@
 	:global(.track.live) canvas {
 		opacity: 1;
 	}
+	/* the still of a place that could not be loaded, over the canvas where its dots would be */
+	.stand {
+		position: absolute;
+		z-index: 1;
+		max-width: none;
+		object-fit: cover;
+		pointer-events: none;
+		visibility: hidden;
+	}
 	.photo {
 		position: absolute;
 		z-index: 2;
@@ -475,6 +516,14 @@
 		width: min(430px, calc(100% - 2 * var(--pad)));
 		opacity: 0;
 		visibility: hidden;
+	}
+	.words:global(.stood)::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: -64px -96px -64px calc(-1 * var(--pad));
+		background: radial-gradient(ellipse closest-side, rgb(6 13 22 / 0.86) 0%, rgb(6 13 22 / 0.7) 58%, rgb(6 13 22 / 0) 100%);
+		pointer-events: none;
 	}
 	.words.high {
 		top: calc(var(--head) + 7vh);

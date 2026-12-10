@@ -6,7 +6,7 @@
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media, still } from './context.js';
 	import { say } from './copy.js';
-	import { Points } from './engine/engine.js';
+	import { Points, watchRatio } from './engine/engine.js';
 	import { placeOf, type Pose } from './engine/places.js';
 
 	let { topic }: { topic: Topic } = $props();
@@ -22,7 +22,11 @@
 			stop = undefined;
 			hero.classList.remove('live');
 			if (less.matches) return;
-			const canvas = hero.querySelector('canvas')!;
+			// An engine that has gone leaves its canvas with a context that stays lost, so each start
+			// draws on a new one.
+			const old = hero.querySelector('canvas')!;
+			const canvas = old.cloneNode() as HTMLCanvasElement;
+			old.replaceWith(canvas);
 			const words = hero.querySelector<HTMLElement>('.words')!;
 			const small = matchMedia('(max-width: 700px)').matches;
 			const kind = small ? 'phone' : 'wide';
@@ -51,7 +55,10 @@
 			const ro = new ResizeObserver(size);
 			ro.observe(hero);
 			size();
-			void document.fonts?.ready.then(size);
+			const unwatch = watchRatio(size);
+			void document.fonts?.ready.then(() => {
+				if (!ctl.signal.aborted) size();
+			});
 			let seen = true;
 			const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
 			io.observe(hero);
@@ -64,14 +71,17 @@
 				my = (e.clientY - r.top) / r.height - 0.5;
 			};
 			hero.addEventListener('pointermove', onMove);
-			// where the browser takes the drawing surface away, the still stands again
+			// where the browser takes the drawing surface away, the still stands again, until the
+			// browser gives it back and the picture starts over
 			let raf = 0, last = performance.now(), lost = false;
-			const onLost = () => {
+			const onLost = (e: Event) => {
+				e.preventDefault();
 				lost = true;
 				cancelAnimationFrame(raf);
 				hero.classList.remove('live');
 			};
 			canvas.addEventListener('webglcontextlost', onLost);
+			canvas.addEventListener('webglcontextrestored', begin);
 			const frame = (now: number) => {
 				if (lost) return;
 				raf = requestAnimationFrame(frame);
@@ -109,9 +119,11 @@
 				cancelAnimationFrame(raf);
 				io.disconnect();
 				ro.disconnect();
+				unwatch();
 				ctl.abort();
 				hero.removeEventListener('pointermove', onMove);
 				canvas.removeEventListener('webglcontextlost', onLost);
+				canvas.removeEventListener('webglcontextrestored', begin);
 				eng.dispose();
 			};
 		};

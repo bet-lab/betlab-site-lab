@@ -80,6 +80,8 @@ export class DotsGL {
 	private cloudP: Prog;
 	private flowP: Prog;
 	private owned = new Set<GPU>();
+	/** the browser has taken the context away at least once: what was made before is gone with it */
+	private taken = false;
 	private dpr = 1;
 	private time = 0;
 
@@ -94,6 +96,15 @@ export class DotsGL {
 		});
 		if (!gl) throw new Error('no webgl2');
 		this.gl = gl;
+		// nothing made on a taken context may be deleted on the one given back
+		canvas.addEventListener(
+			'webglcontextlost',
+			() => {
+				this.taken = true;
+				this.owned.clear();
+			},
+			{ once: true }
+		);
 		const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null;
 		this.maxPt = range ? range[1] : 64;
 		this.cloudP = compile(gl, cloudVert, dotFrag);
@@ -250,8 +261,10 @@ export class DotsGL {
 		for (const g of [...this.owned]) this.release(g);
 		const gl = this.gl;
 		if (gl.isContextLost()) return;
-		gl.deleteProgram(this.cloudP.p);
-		gl.deleteProgram(this.flowP.p);
+		if (!this.taken) {
+			gl.deleteProgram(this.cloudP.p);
+			gl.deleteProgram(this.flowP.p);
+		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();
 	}
 }
