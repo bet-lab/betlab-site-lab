@@ -88,7 +88,9 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'miniature': { desk: 6.21, phone: 6.09 },
 	'journey': { desk: 5.57, phone: 5.83 },
 	// gr-cnu (/sites/gr-cnu/<slug>/), round 1, measured 2026-12-10 on the served build.
-	'section': { desk: 11.21, phone: 11.84 },
-	'overlay': { desk: 12.25, phone: 13.05 },
-	'magazine': { desk: 9.97, phone: 12.37 }
+	// Each keeps its phone layout above the board's 700 px split, so each gives its own query.
+	'section': { desk: 11.21, phone: 11.84, desktopWhen: '(min-width: 900px)' },
+	'overlay': { desk: 12.25, phone: 13.05, desktopWhen: '(min-width: 900px)' },
+	'magazine': { desk: 9.97, phone: 12.37, desktopWhen: '(min-width: 761px)' },
+	'film': { desk: 12.14, phone: 11.6, desktopWhen: '(min-width: 900px)' }
 };

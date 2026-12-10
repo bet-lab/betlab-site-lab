@@ -13,6 +13,17 @@
 		asked = false;
 		if (refocus) document.getElementById('sx-toggle')?.focus();
 	};
+
+	// while the sheet is open, the page behind it takes neither focus nor clicks
+	$effect(() => {
+		if (!open) return;
+		const behind = document.querySelector<HTMLElement>('.sx > main');
+		if (!behind) return;
+		behind.inert = true;
+		return () => {
+			behind.inert = false;
+		};
+	});
 </script>
 
 <svelte:window

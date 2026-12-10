@@ -102,7 +102,16 @@ export async function createHeatScene(canvas: HTMLCanvasElement, urls: HeatUrls,
 		preserveDrawingBuffer: false
 	});
 	if (!gl) throw new Error('webgl');
+	try {
+		return await build(gl, canvas, urls, signal);
+	} catch (reason) {
+		// 만들다 만 셰이더 · 버퍼 · 텍스처를 돌려준다(중단된 경우는 아직 만든 것이 없다)
+		if (!signal.aborted) gl.getExtension('WEBGL_lose_context')?.loseContext();
+		throw reason;
+	}
+}
 
+async function build(gl: WebGLRenderingContext, canvas: HTMLCanvasElement, urls: HeatUrls, signal: AbortSignal): Promise<HeatScene> {
 	const names = ['before', 'after', 'mask', 'heat', 'order'] as const;
 	const images = await Promise.all(names.map((n) => loadImage(urls[n])));
 	if (signal.aborted) throw new Error('aborted');

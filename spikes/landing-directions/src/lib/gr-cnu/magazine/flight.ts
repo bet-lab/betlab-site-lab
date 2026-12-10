@@ -262,7 +262,10 @@ function run(root: HTMLElement): () => void {
 		if (!raf) raf = requestAnimationFrame(frame);
 	};
 	let settle = 0;
+	let over = false;
 	const again = () => {
+		// a late call (the fonts arriving after the page asked for less motion) must not start it again
+		if (over) return;
 		clearTimeout(settle);
 		settle = window.setTimeout(measure, 80);
 	};
@@ -279,6 +282,7 @@ function run(root: HTMLElement): () => void {
 	document.fonts?.ready.then(again);
 
 	return () => {
+		over = true;
 		removeEventListener('scroll', tick);
 		removeEventListener('resize', again);
 		watch.disconnect();

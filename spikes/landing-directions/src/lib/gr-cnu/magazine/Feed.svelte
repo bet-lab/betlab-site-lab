@@ -2,6 +2,7 @@
 	// The activity records: photographs the operators post, each at its own proportion, standing in
 	// rows on a common line the way the pieces stood on the ground. Under every photograph the same
 	// three things in the same order: the kind, the date, one or two sentences. A record opens large.
+	import { onMount, tick } from 'svelte';
 	import { FEED, day, type Entry } from './copy.js';
 	import { PHOTOS, media } from './media.js';
 
@@ -14,7 +15,20 @@
 		shown = r;
 		sheet?.showModal();
 	};
+
+	// A piece of the cover can lead to a record a narrow screen has not shown yet: show them all,
+	// then go to it.
+	const sought = async () => {
+		const i = FEED.records.findIndex((r) => `#${r.id}` === location.hash);
+		if (i < FIRST || all) return;
+		all = true;
+		await tick();
+		document.getElementById(FEED.records[i].id)?.scrollIntoView();
+	};
+	onMount(() => void sought());
 </script>
+
+<svelte:window onhashchange={sought} />
 
 <section class="feed" id="feed" aria-labelledby="mz-feed">
 	<div class="mz-wrap">

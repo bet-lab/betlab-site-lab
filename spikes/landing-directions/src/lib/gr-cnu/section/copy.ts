@@ -81,7 +81,7 @@ export const activity = {
 
 export const close = {
 	h2: ['건물을 고치는 일,', '여기서 시작합니다'],
-	body: '모집 일정과 지원 방법은 공지로 알립니다. 궁금한 점은 건축학부 사무실에서 안내합니다.',
+	body: '모집 일정과 지원 방법은 공지로 알립니다. 궁금한 점은 사업단으로 문의해 주세요.',
 	actions: [
 		{ href: '#notice', text: '모집 공지 보기' },
 		{ href: '#course', text: '과정 다시 보기' }

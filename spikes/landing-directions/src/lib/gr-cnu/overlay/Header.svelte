@@ -19,11 +19,15 @@
 		const wide = window.matchMedia('(min-width: 900px)');
 		const onWide = () => wide.matches && close();
 		const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close(true);
+		// 열려 있는 동안 패널 뒤의 쪽은 포커스도 누름도 받지 않는다
+		const behind = document.querySelector<HTMLElement>('.overlay > main');
+		if (behind) behind.inert = true;
 		document.documentElement.style.overflow = 'hidden';
 		wide.addEventListener('change', onWide);
 		window.addEventListener('keydown', onKey);
 		panel?.querySelector('a')?.focus();
 		return () => {
+			if (behind) behind.inert = false;
 			document.documentElement.style.overflow = '';
 			wide.removeEventListener('change', onWide);
 			window.removeEventListener('keydown', onKey);

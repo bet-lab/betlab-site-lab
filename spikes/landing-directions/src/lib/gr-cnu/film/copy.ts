@@ -181,7 +181,7 @@ export const FEED: { date: string; title: string; text: string; shot: string; al
 		alt: '건물 모형과 도면이 놓인 큰 탁자에 몸을 기울인 학생들'
 	},
 	{
-		date: '2026-12-11',
+		date: '2026-12-09',
 		title: '학기말 발표',
 		text: '한 학기 동안 고친 한 채를 도면과 모형으로 내놓았습니다.',
 		shot: 'a7',
@@ -192,8 +192,8 @@ export const FEED: { date: string; title: string; text: string; shot: string; al
 export const CLOSING = {
 	title: ['다음 건물을 고칠', '학생을 기다립니다.'],
 	rows: [
-		{ name: '지원', text: '지원 방법과 일정은 학기마다 공지로 안내합니다.' },
-		{ name: '문의', text: '궁금한 점은 공지에 적힌 담당자에게 물어 주세요.' }
+		{ name: '지원', text: '지원 방법과 일정은 공지로 안내합니다.' },
+		{ name: '문의', text: '궁금한 점은 사업단으로 문의해 주세요.' }
 	],
 	action: { href: '#notice', label: '지원 안내 공지 보기' },
 	again: { href: '#top', label: '처음부터 다시 보기' }

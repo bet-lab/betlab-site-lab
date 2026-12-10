@@ -24,10 +24,13 @@
 		return () => wide.removeEventListener('change', close);
 	};
 
-	// While the sheet is open the page behind it does not scroll.
+	// While the sheet is open the page behind it does not scroll, and takes neither focus nor clicks.
 	const lock: Attachment<HTMLElement> = () => {
+		const behind = document.querySelector<HTMLElement>('.mz > main');
+		if (behind) behind.inert = true;
 		document.documentElement.style.overflow = 'hidden';
 		return () => {
+			if (behind) behind.inert = false;
 			document.documentElement.style.overflow = '';
 		};
 	};
