@@ -9,7 +9,7 @@
 	// draws back into a row of five doors, each still running: the end of the page. On a phone
 	// window the stage lets go after the fifth place and the doors stand as a list. With reduced
 	// motion, or where the dots cannot be drawn, the same content stands as a page of still pictures.
-	import type { Snippet } from 'svelte';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
@@ -43,6 +43,8 @@
 	/** how far the camera travels sideways between two places */
 	const PAN = 2.6;
 	const start = (i: number) => OPEN + i * (HOLD + MOVE);
+	/** the place the sequence is at after `p` screens; -1 while it is still the opening */
+	const placeAt = (p: number) => (p < OPEN - MOVE ? -1 : Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE)))));
 	const END = start(N - 1) + HOLD;
 	const LEN = END + 0.12;
 	const TAIL = 1 - EARLY + SHRINK + REST;
@@ -61,6 +63,64 @@
 		focus: lerp(a.focus, b.focus, k),
 		aperture: lerp(a.aperture, b.aperture, k),
 		zoom: lerp(za, zb, k)
+	});
+
+	// A change of the motion preference (or a drawing surface lost on the way) swaps the whole
+	// landing. The reader stays where they were in what they read, not at the same pixel: at an
+	// area (-1 is the opening), so far into what follows the places, or at the doors that end it.
+	type Shape = 'wide' | 'phone' | 'plain';
+	type Spot = { area: number } | { after: number } | { end: boolean };
+	const one = (selector: string) => document.querySelector<HTMLElement>(selector);
+	const locate = (shape: Shape): Spot | null => {
+		const middle = innerHeight / 2;
+		const after = one('[data-e1-after]')?.getBoundingClientRect();
+		// the doors: in the pinned stage once the sheet has left half of it, elsewhere their own list
+		const doors = shape === 'wide' ? one('.track .body')?.getBoundingClientRect().bottom : one('[data-e1-end]')?.getBoundingClientRect().top;
+		const bottom = scrollY > 0 && scrollY >= document.documentElement.scrollHeight - innerHeight - 4;
+		if (bottom || (doors !== undefined && doors < middle)) return { end: bottom };
+		if (after && after.top < middle) return { after: after.top };
+		if (shape === 'plain') {
+			const places = [...document.querySelectorAll('.p-place')];
+			return { area: places.findLastIndex((el) => el.getBoundingClientRect().top <= middle) };
+		}
+		const track = one('.track'), pin = one('.track .pin');
+		return track && pin ? { area: placeAt(-track.getBoundingClientRect().top / pin.clientHeight) } : null;
+	};
+	const returnTo = (shape: Shape, spot: Spot) => {
+		const to = (top: number) => scrollTo({ top, behavior: 'instant' });
+		const topOf = (el: Element) => el.getBoundingClientRect().top + scrollY;
+		if ('end' in spot) {
+			const list = one('[data-e1-end]');
+			if (spot.end || !list) to(document.documentElement.scrollHeight);
+			else to(topOf(list));
+		} else if ('after' in spot) {
+			const after = one('[data-e1-after]');
+			if (after) to(topOf(after) - spot.after);
+		} else if (spot.area < 0) to(0);
+		else if (shape === 'plain') {
+			const place = document.querySelectorAll('.p-place')[spot.area];
+			if (place) to(topOf(place) - Math.max(0, (innerHeight - place.getBoundingClientRect().height) / 2));
+		} else {
+			// well into the place: its words are up and its dots are at work
+			const track = one('.track'), pin = one('.track .pin');
+			if (track && pin) to(topOf(track) + (start(spot.area) + 0.62 * HOLD) * pin.clientHeight);
+		}
+	};
+	const shape = $derived<Shape>(plain ? 'plain' : phone ? 'phone' : 'wide');
+	let mounted = false, was: Shape = 'wide';
+	onMount(() => {
+		mounted = true;
+		was = shape;
+	});
+	// read before the page changes, put back once it has
+	$effect.pre(() => {
+		const now = shape;
+		untrack(() => {
+			if (!mounted || now === was) return;
+			const spot = (now === 'plain') !== (was === 'plain') ? locate(was) : null;
+			was = now;
+			if (spot) void tick().then(() => returnTo(now, spot));
+		});
 	});
 
 	const run: Attachment<HTMLElement> = (track) => {
@@ -92,30 +152,46 @@
 			return;
 		}
 		const ctl = new AbortController();
-		let first = false;
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
-		// places whose media could not be had: their stills stand where their dots would be drawn
+		// Until a place's media has come (or when it cannot be had) its still stands where its dots
+		// would be drawn. Places are asked for one at a time, in order; a second request goes out for
+		// the place the reader is at, or once the one that is out has become slow. Never more than two.
+		const got = new Set<string>();
 		const missing = new Set<string>();
-		(async () => {
-			for (const id of ids) {
-				try {
-					await eng.load(id, ctl.signal);
+		const asked = new Map<string, number>();
+		let wanted: string[] = [ids[0]], rest = 0;
+		const pump = () => {
+			if (ctl.signal.aborted || asked.size >= 2) return;
+			const idle = (id: string) => !got.has(id) && !missing.has(id) && !asked.has(id);
+			const near = ids.find((id) => wanted.includes(id) && idle(id));
+			const id = near ?? ids.find(idle);
+			if (!id) return;
+			// in order: let the page breathe between places, and wait for the one that is out
+			const now = performance.now();
+			if (!near && (now < rest || (asked.size && now - Math.min(...asked.values()) < 4000))) return;
+			asked.set(id, now);
+			const settle = () => {
+				asked.delete(id);
+				rest = performance.now() + 40;
+				setTimeout(pump, 50);
+			};
+			eng.load(id, ctl.signal).then(
+				() => {
+					got.add(id);
 					fresh[id] = true;
-					first = true;
-				} catch {
+					settle();
+				},
+				() => {
 					if (ctl.signal.aborted) return;
 					// without the first place the stage cannot open: the page of stills stands instead
-					if (!first) {
-						failed = true;
-						return;
-					}
-					missing.add(id);
+					if (id === ids[0]) failed = true;
+					else missing.add(id);
+					settle();
 				}
-				// let the page breathe between places
-				await new Promise((r) => setTimeout(r, 40));
-			}
-		})();
+			);
+		};
+		pump();
 		const onLost = () => (failed = true);
 		canvas.addEventListener('webglcontextlost', onLost);
 
@@ -165,8 +241,10 @@
 			raf = requestAnimationFrame(frame);
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
+			pump();
 			if (!seen) return;
 			const target = Math.min(LEN, Math.max(0, -track.getBoundingClientRect().top / full.h));
+			wanted = [ids[Math.max(0, placeAt(target))]];
 			// the sheet: how far it has come over the stage, and how far it has left it again
 			let cover = 0, back = -1;
 			if (body) {
@@ -195,7 +273,10 @@
 			const openA = 1 - smooth(0.1, 0.32, p);
 			show(open, openA);
 			open.style.transform = `translate3d(0, ${(-p * 70).toFixed(1)}px, 0)`;
-			show(photo, first ? 1 - smooth(0.012, 0.11, p) : 1);
+			// the photograph is the first place's picture: it gives way to the dots, or, while they have
+			// not come, to the stills as the page moves on
+			const photoA = got.has(ids[0]) ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(0.1, OPEN, p);
+			show(photo, photoA);
 
 			const views: View[] = [];
 			for (let i = 0; i < N; i++) {
@@ -246,18 +327,22 @@
 				}
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
 			}
+			// at the end all five are looked at
+			if (q > 0) wanted = ids;
 			doors.style.visibility = q > 0.02 ? 'visible' : 'hidden';
 			if (foot) show(foot, smooth(0.8, 1, eq));
 
-			const here = p < OPEN - MOVE ? -1 : Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE))));
+			const here = placeAt(p);
 			marks.forEach((m, i) => m.classList.toggle('on', i === here));
 			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover))).toFixed(3);
 
-			// a missing place's still goes wherever its view is: on the stage, or in its door at the end
+			// the still of a place that has not come goes wherever its view is: on the stage, or in its
+			// door at the end (the first one waits while the opening photograph is whole)
 			stands.forEach((el, i) => {
-				const v = missing.has(ids[i]) ? views.find((x) => x.id === ids[i]) : undefined;
+				const waits = !got.has(ids[i]) && (i > 0 || photoA < 1);
+				const v = waits ? views.find((x) => x.id === ids[i]) : undefined;
 				// a still is not dimmed under the words, as the dots are: they get their own ground
-				words[i].classList.toggle('stood', missing.has(ids[i]));
+				words[i].classList.toggle('stood', waits);
 				show(el, v?.alpha ?? 0);
 				if (!v) return;
 				// the last place keeps the larger still until it has drawn most of the way into its door
@@ -269,7 +354,7 @@
 
 			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
 			eng.render(views, dt);
-			if (first) track.classList.add('live');
+			if (got.size) track.classList.add('live');
 		};
 		raf = requestAnimationFrame(frame);
 
@@ -285,8 +370,12 @@
 	};
 </script>
 
+{#snippet after()}
+	<div data-e1-after>{@render children?.()}</div>
+{/snippet}
+
 {#snippet list()}
-	<section class="wrap end">
+	<section class="wrap end" data-e1-end>
 		<div class="sec-head">
 			<h2 class="h-sec">{t.areas[lang]}</h2>
 			<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
@@ -310,7 +399,14 @@
 		</section>
 		{#each topics as topic (topic.id)}
 			<section class="p-place">
-				<img src={still(topic.id, phone ? 'tall' : 'wide')} alt={say.scenes[topic.id][lang]} loading="lazy" decoding="async" />
+				<img
+					src={still(topic.id, phone ? 'tall' : 'wide')}
+					alt={say.scenes[topic.id][lang]}
+					width={phone ? 780 : 1920}
+					height={phone ? 1486 : 1056}
+					loading="lazy"
+					decoding="async"
+				/>
 				<div class="wrap">
 					<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
 					<p>{topic.about[lang]}</p>
@@ -318,7 +414,7 @@
 			</section>
 		{/each}
 	</div>
-	{@render children?.()}
+	{@render after()}
 	{@render list()}
 {:else}
 	{#key phone}
@@ -365,13 +461,13 @@
 			<div class="flow">
 				<div class="run" data-e1-under></div>
 				{#if !phone}
-					<div class="body">{@render children?.()}</div>
+					<div class="body">{@render after()}</div>
 					<div class="tail" data-e1-under></div>
 				{/if}
 			</div>
 		</div>
 		{#if phone}
-			{@render children?.()}
+			{@render after()}
 			{@render list()}
 		{/if}
 	{/key}
@@ -451,7 +547,7 @@
 	:global(.track.live) canvas {
 		opacity: 1;
 	}
-	/* the still of a place that could not be loaded, over the canvas where its dots would be */
+	/* the still of a place whose media has not come, over the canvas where its dots would be */
 	.stand {
 		position: absolute;
 		z-index: 1;
@@ -772,6 +868,7 @@
 	}
 	.p-place img {
 		width: 100%;
+		height: auto;
 		max-height: 82vh;
 		object-fit: cover;
 	}
