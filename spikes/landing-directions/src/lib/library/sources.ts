@@ -17,6 +17,18 @@ export const sources: RefSource[] = [
 		what: '7차 컨셉 다섯이 구조나 움직임을 빌려 온 사이트의 녹화'
 	},
 	{
+		id: 'betlab-observe-7',
+		date: '2026-12-04',
+		session: 'betlab 랜딩 새 시안 — Refero·Magnific',
+		what: '7차 컨셉을 찾을 때 스크롤만 관찰하고 녹화하지 않은 사이트 — 열두 장은 다시 찍음'
+	},
+	{
+		id: 'betlab-observe-3',
+		date: '2026-12-03',
+		session: 'betlab 홈페이지 디자인 방향·시안',
+		what: '3차 컨셉 참고 시트에 붙인 사이트 — 열두 장은 다시 찍음'
+	},
+	{
 		id: 'betlab-notes-1',
 		date: '2026-12-03',
 		session: 'betlab 홈페이지 디자인 방향·시안',

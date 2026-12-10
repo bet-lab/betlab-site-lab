@@ -9,6 +9,7 @@
 // projects (the same site gathered twice), never twice in one.
 import { items as betlabSites } from './items/betlab-sites.js';
 import { items as betlabUsed } from './items/betlab-used.js';
+import { items as betlabSeen } from './items/betlab-seen.js';
 import { items as betlabEffects } from './items/betlab-effects.js';
 import { items as dartworkRefero } from './items/dartwork-refero.js';
 import { items as dartworkScroll } from './items/dartwork-scroll.js';
@@ -22,7 +23,7 @@ import type { EffectRef, IdeaRef, RefItem, RefKind, RefPlacement, RefSet, SiteRe
 export type * from './types.js';
 export { sets, sources };
 
-export const library: RefItem[] = [...betlabSites, ...betlabUsed, ...betlabEffects, ...dartworkRefero, ...dartworkScroll, ...dartworkUsed, ...dartworkIdeas];
+export const library: RefItem[] = [...betlabSites, ...betlabUsed, ...betlabSeen, ...betlabEffects, ...dartworkRefero, ...dartworkScroll, ...dartworkUsed, ...dartworkIdeas];
 
 const prefix: Record<RefKind, string> = { site: 'ref', effect: 'fx', idea: 'idea' };
 
