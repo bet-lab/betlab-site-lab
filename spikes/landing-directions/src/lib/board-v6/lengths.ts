@@ -61,6 +61,8 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'r3-ensemble': { desk: 7.14, phone: 9.22 },
 	'r4-twin': { desk: 7.9, phone: 9.01 },
 	'r5-emblems': { desk: 8.23, phone: 9.07 },
+	// measured 2026-12-10 on the served build.
+	'r5-emblems-v4': { desk: 8.83, phone: 9.67 },
 	// Round 11, measured 2026-12-10 on the served build.
 	'e1-points': { desk: 10.51, phone: 10.58 },
 	'e2-film': { desk: 9.13, phone: 10.25 },

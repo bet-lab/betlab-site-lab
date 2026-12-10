@@ -1,0 +1,211 @@
+<script lang="ts">
+	// Below the stage: what the lab is, what it has published lately, what it has been doing. Each
+	// part stands beside a close view of one of the sculptures, like a material sample beside its
+	// entry in a catalogue.
+	import { lab, news } from '#lib/site/facts.js';
+	import { recent } from '#lib/site/topics.js';
+	import { media } from './forms.js';
+	import { say, to } from './copy.js';
+
+	const papers = recent.filter((w) => w.type === 'journal').slice(0, 4);
+	const items = news.slice(0, 5);
+
+	const full = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+	const short = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+	const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
+	const when = (date: string, until?: string) => (until ? `${short.format(at(date))} to ${full.format(at(until))}` : full.format(at(date)));
+</script>
+
+<div class="lower">
+	<section class="blk">
+		<img
+			class="sample"
+			data-under
+			src={media('m1.webp')}
+			alt="Close view of the coil: thin aluminium fins around copper tubes, lit from inside, and one copper return bend."
+			width="1024"
+			height="1536"
+			loading="lazy"
+		/>
+		<div class="body" data-under>
+			<h2>{say.aboutHead}</h2>
+			{#each lab.statement as para (para)}
+				<p class="para">{para}</p>
+			{/each}
+			<p class="links">
+				<a href={to('people/')}>{say.people}</a>
+				<a href={to('software/')}>{say.software}</a>
+			</p>
+		</div>
+	</section>
+
+	<section class="blk">
+		<img
+			class="sample"
+			data-under
+			src={media('m2.webp')}
+			alt="Close view of three copper nodes above glass roofs, joined by fine wires. Two of the wires carry a line of light from node to node."
+			width="1024"
+			height="1536"
+			loading="lazy"
+		/>
+		<div class="body" data-under>
+			<h2>{say.pubsHead}</h2>
+			<ul class="list">
+				{#each papers as w (w.title)}
+					<li>
+						{#if w.doi}
+							<a class="ttl" href="https://doi.org/{w.doi}">{w.title}</a>
+						{:else}
+							<span class="ttl">{w.title}</span>
+						{/if}
+						<span class="meta">{w.authors}. {w.venue}</span>
+					</li>
+				{/each}
+			</ul>
+			<p class="links"><a href={to('publications/')}>{say.allPubs}</a></p>
+		</div>
+	</section>
+
+	<section class="blk">
+		<img
+			class="sample"
+			data-under
+			src={media('m3.webp')}
+			alt="Close view under the glass buildings: a warm pipe and a cool pipe run side by side around the clear base, above a bundle of short copper loops set into the ground."
+			width="1024"
+			height="1536"
+			loading="lazy"
+		/>
+		<div class="body" data-under>
+			<h2>{say.newsHead}</h2>
+			<ul class="list dated">
+				{#each items as n (n.date + n.title)}
+					<li>
+						<time datetime={n.date}>{when(n.date, n.until)}</time>
+						<span class="ttl">{n.title}</span>
+					</li>
+				{/each}
+			</ul>
+			<p class="links"><a href={to('news/')}>{say.allNews}</a></p>
+		</div>
+	</section>
+</div>
+
+<style>
+	.lower {
+		display: grid;
+		gap: clamp(64px, 11vw, 150px);
+		padding: clamp(24px, 3vw, 44px) var(--em-gut) clamp(64px, 11vw, 150px);
+	}
+	.blk {
+		display: grid;
+		grid-template-columns: clamp(180px, 23vw, 330px) minmax(0, 760px);
+		gap: 24px clamp(32px, 8vw, 120px);
+		align-items: start;
+	}
+	.sample {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 5 / 8;
+		object-fit: cover;
+	}
+	.body {
+		padding-top: clamp(0px, 2vw, 28px);
+	}
+	h2 {
+		margin: 0 0 clamp(18px, 2.4vw, 32px);
+		font-size: clamp(24px, 2.6vw, 38px);
+		font-stretch: var(--em-wide);
+		font-weight: 420;
+		letter-spacing: -0.018em;
+		line-height: 1.08;
+		text-wrap: balance;
+	}
+	.para {
+		margin: 0 0 1em;
+		max-width: 34em;
+		font-size: clamp(17px, 1.45vw, 21px);
+		line-height: 1.5;
+		text-wrap: pretty;
+	}
+	.para + .para {
+		color: var(--em-ink-2);
+	}
+	.list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		border-bottom: 1px solid var(--em-line);
+	}
+	.list li {
+		display: grid;
+		gap: 6px;
+		padding: 18px 0 20px;
+		border-top: 1px solid var(--em-line);
+	}
+	.ttl {
+		font-size: clamp(16.5px, 1.35vw, 19px);
+		line-height: 1.35;
+		font-weight: 450;
+		color: var(--em-ink);
+		text-decoration: none;
+		text-wrap: pretty;
+	}
+	a.ttl:hover {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 4px;
+	}
+	.meta,
+	time {
+		font-size: 14px;
+		line-height: 1.45;
+		color: var(--em-ink-2);
+	}
+	.dated li {
+		grid-template-columns: 13.5em minmax(0, 1fr);
+		gap: 4px 20px;
+		align-items: baseline;
+		padding: 15px 0 16px;
+	}
+	time {
+		font-variant-numeric: tabular-nums;
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 32px;
+		margin: clamp(18px, 2.2vw, 30px) 0 0;
+	}
+	.links a {
+		padding: 6px 0;
+		font-size: 15px;
+		font-weight: 500;
+		color: var(--em-ink);
+		text-decoration: underline;
+		text-decoration-color: var(--em-glow);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
+	}
+	.links a:hover {
+		text-decoration-color: currentColor;
+	}
+	a:focus-visible {
+		outline: 2px solid var(--em-ink);
+		outline-offset: 3px;
+	}
+
+	@media (max-width: 700px) {
+		.blk {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.sample {
+			aspect-ratio: 16 / 10;
+		}
+		.dated li {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>
