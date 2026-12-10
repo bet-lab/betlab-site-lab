@@ -66,6 +66,11 @@
 		clearTimeout(timer);
 		open = open === which ? null : which;
 	};
+	const toggleMenu = () => {
+		// Safari does not focus a pressed button, so closing hands the focus back itself
+		if (open === 'menu') menuButton?.focus();
+		toggle('menu');
+	};
 
 	const measure = (node: HTMLElement) => {
 		const h = node.offsetHeight;
@@ -152,17 +157,22 @@
 		return () => node.removeEventListener('pointerenter', stay);
 	};
 
-	// The open sheet is the whole screen: the page behind it does not scroll. Closing it (also when
-	// the window grows wide) hands the scroll back.
-	$effect(() => {
-		if (open !== 'menu') return;
+	// The open sheet is the whole screen: the page behind it neither scrolls nor takes the focus,
+	// and the focus starts inside the sheet. Closing it (also when the window grows wide) hands the
+	// page back.
+	const sheet: Attachment<HTMLElement> = (node) => {
 		const root = document.documentElement;
 		const was = root.style.overflow;
 		root.style.overflow = 'hidden';
+		const header = node.closest('header')!;
+		const behind = [...header.parentElement!.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== header && !el.inert);
+		for (const el of behind) el.inert = true;
+		node.querySelector('a')?.focus();
 		return () => {
 			root.style.overflow = was;
+			for (const el of behind) el.inert = false;
 		};
-	});
+	};
 </script>
 
 <header class="top" class:clear class:panelled={open === 'research' || open === 'menu'} {@attach head}>
@@ -250,14 +260,14 @@
 					</div>
 				{/if}
 			</div>
-			<button bind:this={menuButton} type="button" class="menu" aria-expanded={open === 'menu'} aria-controls="e1-menu" onclick={() => toggle('menu')}
+			<button bind:this={menuButton} type="button" class="menu" aria-expanded={open === 'menu'} aria-controls="e1-menu" onclick={toggleMenu}
 				>{open === 'menu' ? t.close[lang] : t.menuButton[lang]}</button
 			>
 		</div>
 	</div>
 
 	{#if open === 'menu'}
-		<div class="sheet" id="e1-menu">
+		<div class="sheet" id="e1-menu" {@attach sheet}>
 			<nav class="wrap" aria-label={say.menuTitle[lang]}>
 				<ul class="big" lang="en">
 					{#each menu as m (m.id)}
@@ -461,6 +471,11 @@
 		left: 0;
 		right: 0;
 		top: 100%;
+		/* a low window: the panel ends at the window's edge and the rest is reached inside it */
+		max-height: calc(100vh - var(--head));
+		max-height: calc(100dvh - var(--head));
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		background: var(--bg-2);
 		border-bottom: 1px dotted var(--rule);
 		box-shadow: 0 40px 80px rgb(0 0 0 / 0.45);
