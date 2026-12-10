@@ -11,5 +11,6 @@ export const directions: Direction[] = [
 	// Round 1: the four recommended families, each built as one landing page (first scene to the end;
 	// course, notices, news and activities as sections of the page).
 	{ slug: 'section', round: 1, label: 'G1', name: 'The building whose walls open', nameKo: '벽 속이 열리는 건물 — 코드로 그린 건물 한 채의 외피가 층층이 벌어지고, 벌어진 층이 과정의 지도가 된다' },
+	{ slug: 'overlay', round: 1, label: 'G2', name: 'Energy drawn on a photograph', nameKo: '사진 위에 그리는 에너지 — 낡은 건물 사진 위에 열이 새는 자리가 붉게 올라오고, 고친 자리부터 그 색이 걷힌다' },
 	{ slug: 'magazine', round: 1, label: 'G3', name: 'A field magazine', nameKo: '현장 매거진 — 활동 사진 조각이 건물의 윤곽을 이루고, 풀리면 소식과 활동의 격자가 된다' }
 ];

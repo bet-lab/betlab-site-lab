@@ -89,5 +89,6 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'journey': { desk: 5.57, phone: 5.83 },
 	// gr-cnu (/sites/gr-cnu/<slug>/), round 1, measured 2026-12-10 on the served build.
 	'section': { desk: 11.21, phone: 11.84 },
+	'overlay': { desk: 12.25, phone: 13.05 },
 	'magazine': { desk: 9.97, phone: 12.37 }
 };
