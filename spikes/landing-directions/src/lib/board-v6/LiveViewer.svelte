@@ -2,7 +2,8 @@
 	// Board v6 (from v5) 큰 화면: the study live with the flow bar under it, and the element now beside it
 	// (below on a phone). The panel follows the scroll — when the element under the position is
 	// in the list being browsed — except while its text field has focus (a note must never move
-	// to another element). ← → move through the list; Esc closes; R adds the element now.
+	// to another element); an element chosen on the bar is taken even then (the note stays with
+	// the element it was written for). ← → move through the list; Esc closes; R adds the element now.
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -17,6 +18,7 @@
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import FlowPane from './FlowPane.svelte';
+	import { onVerdict, verdictRepeat } from './held.js';
 	import Verdict from './Verdict.svelte';
 	import { targetLabel } from './flow.js';
 
@@ -61,9 +63,23 @@
 		const a = document.activeElement;
 		return !!a && !!panel?.contains(a) && !!a.closest('textarea, input');
 	}
-	function follow(id: string) {
-		if (id === curId || typing()) return;
-		if (list.includes(id)) curId = id;
+	/** A press in the panel (a verdict, by pointer or a held Space or Enter) is under way: until it ends
+	 * the panel stays on its element, also when the press took the focus from a note and playback reaches
+	 * another meanwhile (a held Enter repeats its click). Each kind is kept apart: one ending does not end
+	 * the other. A release ends its press after the click that follows it, unless a newer press began
+	 * meanwhile (the browser can take a new press before that timer). */
+	let pointerPress = false;
+	let keyPress = false;
+	let pointerN = 0;
+	let keyN = 0;
+	/** Shows the element when it is in the list; says whether the panel now shows it. */
+	function follow(id: string, chosen = false) {
+		if (id === curId) return true;
+		// Following the scroll waits while a note is being written or the panel is pressed; a choice on
+		// the bar does not.
+		if ((!chosen && (pointerPress || keyPress || typing())) || !list.includes(id)) return false;
+		curId = id;
+		return true;
 	}
 	function pin(target: string) {
 		if (!ui.basket.includes(target)) toggleBasket(target);
@@ -73,6 +89,8 @@
 		toggleBasket(curId);
 	}
 	function onkeydown(e: KeyboardEvent) {
+		// Taken already (the classification choices move the focus by the arrows).
+		if (e.defaultPrevented) return;
 		const t = e.target as HTMLElement;
 		if (t.closest('textarea, input, [role="slider"]')) return;
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -82,9 +100,42 @@
 	}
 </script>
 
+<!-- No guard for a held move key here (Triage has one): the board leaves keys alone while this dialog
+     is open, so the number pad's Page Down (NumLock off) scrolls the panel on each repeat. -->
 <!-- Esc always closes the live view, even when another layer (the phone sheet it was opened
      from) took over the dialog's own Esc handling; but not from the request panel opened over it. -->
 <svelte:window
+	onpointerdowncapture={(e) => {
+		pointerN++;
+		pointerPress = onVerdict(panel, e.target);
+	}}
+	onpointerupcapture={() => {
+		const n = pointerN;
+		setTimeout(() => {
+			if (n === pointerN) pointerPress = false;
+		});
+	}}
+	onpointercancelcapture={() => (pointerPress = false)}
+	onkeydowncapture={(e) => {
+		if ((e.key === ' ' || e.key === 'Enter') && onVerdict(panel, e.target)) {
+			keyN++;
+			keyPress = true;
+		}
+		// A held key's repeats give no verdict again. A verdict's buttons and the board's shortcuts act
+		// on the key itself, so it stops here.
+		if (verdictRepeat(e, panel)) {
+			e.preventDefault();
+			e.stopPropagation();
+		}
+	}}
+	onkeyupcapture={(e) => {
+		if (e.key !== ' ' && e.key !== 'Enter') return;
+		const n = keyN;
+		setTimeout(() => {
+			if (n === keyN) keyPress = false;
+		});
+	}}
+	onblur={() => (pointerPress = keyPress = false)}
 	onkeydown={(e) => {
 		if (e.key !== 'Escape' || !open) return;
 		if ((e.target as Element | null)?.closest?.('[data-over-viewer]')) return;
@@ -125,7 +176,7 @@
 			/>
 		</div>
 		<aside bind:this={panel} class="flex min-h-0 flex-col border-l max-md:max-h-[42dvh] max-md:border-t max-md:border-l-0">
-			<div class="flex items-center gap-1.5 border-b p-2">
+			<div class="flex items-center gap-1.5 border-b p-2" data-panel-nav>
 				<Button variant="outline" size="icon" class="size-8" disabled={!prev} onclick={() => go(prev)} aria-keyshortcuts="ArrowLeft" aria-label="이전" title="이전 (←)"><ChevronLeft /></Button>
 				<Button variant="outline" size="icon" class="size-8" disabled={!next} onclick={() => go(next)} aria-keyshortcuts="ArrowRight" aria-label="다음" title="다음 (→)"><ChevronRight /></Button>
 				<span class="flex-1"></span>

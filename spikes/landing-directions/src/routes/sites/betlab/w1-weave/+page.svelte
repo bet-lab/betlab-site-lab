@@ -11,6 +11,7 @@
 	import Footer from '#lib/w1-weave/Footer.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { T } from '#lib/w1-weave/layout.js';
+	import { giveWay } from '#lib/lenis-give-way.js';
 
 	let tone = $state<'photo' | 'wall' | 'paper'>('photo');
 	const motion = new MediaQuery('prefers-reduced-motion: reduce', false);
@@ -19,14 +20,17 @@
 	// Smooth wheel scrolling (not for reduced motion; touch and keys stay native).
 	$effect(() => {
 		if (reduced) return;
-		let lenis: { destroy: () => void } | null = null;
+		let lenis: { destroy: () => void; reset: () => void } | null = null;
 		let gone = false;
+		// Before Lenis exists: the glide gives way to the board's scrolls, links on the page and keys.
+		const unGive = giveWay(() => lenis);
 		import('lenis').then(({ default: Lenis }) => {
 			if (gone) return;
 			lenis = new Lenis({ lerp: 0.11, smoothWheel: true, autoRaf: true });
 		});
 		return () => {
 			gone = true;
+			unGive();
 			lenis?.destroy();
 		};
 	});
