@@ -14,6 +14,7 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"board:check": "node scripts/board-check.mjs",
 		"media:manifest": "node scripts/media-manifest.mjs",
 		"media:check": "node scripts/media-manifest.mjs --check"
 	},

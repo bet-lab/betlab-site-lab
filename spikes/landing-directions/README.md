@@ -3,6 +3,7 @@
 betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려고 만든 **버릴 수 있는 시안**이다. 제품 코드가 아니다.
 방향이 정해지면 설계 문서(`docs/superpowers/specs/2026-12-03-betlab-site-design.md`)에 결과만 옮기고 이 폴더는 지운다.
 
+- 허브에 시안 · 매체 · 프로젝트를 올리는 절차: [HUB.md](HUB.md)
 - 방향별 근거와 규칙: [DIRECTIONS.md](DIRECTIONS.md), 방향별 구현 기록: `notes/`
 - 페이지: `/sites/betlab/a-instrument/`, `/sites/betlab/b-cinematic/` …(아래 '주소 구조', 1차 D `d-nature`는 2026-12-04에 지움)
 - 공통 내용: `src/lib/content.ts`(논문 제목·학술지·연도는 실적 데이터 그대로, 그림 속 수치는 설명용 가짜)
@@ -125,6 +126,8 @@ node scripts/brand-sync.mjs <브랜드 리포를 받은 폴더>
 - `src/lib/brand/Wordmark.svelte`가 페이지에서 쓰는 것이고, `WordmarkDrawing.svelte`는 그 안의 그림 하나다.
 
 ## 미리보기 서버
+
+미리보기는 체크아웃 밖의 미리보기 자리 한 곳에서 돈다. 얹는 법(`node serve/deploy.mjs`)과 설치·자리의 구성은 [serve/README.md](serve/README.md)에 있다. 아래는 서버 자체의 동작이다.
 
 `serve/serve.mjs`는 `build/`를 127.0.0.1에서만 내보내고 `/healthz`와 접근 기록을 둔다.
 `serve/install.sh install <port>`가 사용자 LaunchAgent로 띄우고(기록은 `~/Library/Logs/betlab-site/`. 설치의 잠금 파일도 여기 두므로, 아래처럼 설치가 아무것도 바꾸지 않고 멈출 때도 이 폴더는 생긴다),
