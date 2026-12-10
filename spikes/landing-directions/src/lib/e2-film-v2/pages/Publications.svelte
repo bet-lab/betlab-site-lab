@@ -7,6 +7,7 @@
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work, WorkType } from '#lib/site/works.js';
 	import { getSite } from '../context.js';
+	import Frame from '../Frame.svelte';
 	import { inkOf } from '../film/index.js';
 	import { thinned } from '../motion.js';
 	import WorkRow from '../WorkRow.svelte';
@@ -66,6 +67,12 @@
 		<p class="lead">{t.pubsLead[lang]}</p>
 	</header>
 
+	<!-- The film above the list: the chosen area's frame, its colour coming in as it is chosen; with
+	     every area, the opening frame. -->
+	<div class="wrap strip" aria-hidden="true">
+		{#key area}<Frame id={area === 'all' ? 'open' : area} when="now" eager />{/key}
+	</div>
+
 	<div class="wrap filters">
 		<div class="pick" role="group" aria-label={t.filterArea[lang]}>
 			<button type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>{t.allTopics[lang]}</button>
@@ -100,6 +107,14 @@
 </div>
 
 <style>
+	.strip {
+		position: relative;
+		height: clamp(132px, 15vw, 264px);
+		margin-top: -20px;
+		margin-bottom: 40px;
+		overflow: hidden;
+		border-radius: 4px;
+	}
 	.filters {
 		display: grid;
 		gap: 14px;

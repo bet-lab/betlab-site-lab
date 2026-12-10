@@ -3,9 +3,10 @@
 	// the way to its publications. The frame is the door to the area's page.
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media } from '../context.js';
+	import { getSite } from '../context.js';
 	import { pictures, say } from '../copy.js';
-	import { inkOf, scenes, still } from '../film/index.js';
+	import Frame from '../Frame.svelte';
+	import { inkOf } from '../film/index.js';
 	import { carry, thinned } from '../motion.js';
 
 	const site = getSite();
@@ -24,16 +25,9 @@
 
 	<ul class="wrap areas">
 		{#each topics as topic (topic.id)}
-			{@const f = scenes[topic.id]}
 			<li style:--tone={inkOf(topic.id)}>
 				<a class="shot" href={site.to(`research/${topic.slug}/`)} tabindex="-1" aria-hidden="true" onclick={(e) => carry(e, e.currentTarget)}>
-					<img
-						src={media(still(topic.id))}
-						alt=""
-						loading="lazy"
-						decoding="async"
-						style:object-position="{f.focus[0] * 100}% {f.focus[1] * 100}%"
-					/>
+					<Frame id={topic.id} />
 				</a>
 				<div class="words">
 					<h2 class="t-sec" lang="en">
@@ -65,21 +59,18 @@
 		align-items: end;
 	}
 	.shot {
+		position: relative;
 		display: block;
 		aspect-ratio: 16 / 9;
 		overflow: hidden;
 		border-radius: 4px;
 		background: var(--film);
 	}
-	.shot img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
+	.shot :global(.frame) {
 		transition: scale 0.7s var(--ease);
 	}
-	li:has(a:hover) .shot img,
-	li:has(a:focus-visible) .shot img {
+	li:has(a:hover) .shot :global(.frame),
+	li:has(a:focus-visible) .shot :global(.frame) {
 		scale: 1.025;
 	}
 	.words {

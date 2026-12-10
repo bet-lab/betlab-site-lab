@@ -5,6 +5,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
+	import { inkOf } from '../film/index.js';
 	import { getSite } from '../context.js';
 
 	const site = getSite();
@@ -33,7 +34,7 @@
 				<p class="meta" lang="en">
 					<span class="num">{r.language}</span>
 					{#each areasOfTool(r.name) as id (id)}
-						<a class="link" href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
+						<a class="link area" style:--tone={inkOf(id)} href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
 					{/each}
 				</p>
 				<p class="go">
@@ -65,6 +66,15 @@
 </div>
 
 <style>
+	/* An area named beside a tool is underlined in the colour its frame lays on. */
+	.meta .area {
+		text-decoration-color: var(--tone);
+		text-decoration-thickness: 1.5px;
+	}
+	.meta .area:hover,
+	.meta .area:focus-visible {
+		text-decoration-color: currentColor;
+	}
 	.tools li {
 		display: grid;
 		grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 236px;
