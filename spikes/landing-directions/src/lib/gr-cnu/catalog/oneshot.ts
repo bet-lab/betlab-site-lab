@@ -27,6 +27,7 @@ export const elements: BoardElement[] = [
 		device: ['video', 'type'],
 		topic: 'problem',
 		at: 2.3,
+		phoneAt: 2.3,
 		span: [0.9, 2.75]
 	},
 	{
@@ -37,7 +38,8 @@ export const elements: BoardElement[] = [
 		role: 'transition',
 		device: ['video', 'type'],
 		topic: 'problem',
-		at: 3.78,
+		at: 5.5,
+		phoneAt: 5.5,
 		span: [2.75, 5.95]
 	},
 	{
@@ -49,6 +51,7 @@ export const elements: BoardElement[] = [
 		device: ['video', 'type'],
 		topic: 'problem',
 		at: 7.45,
+		phoneAt: 7.45,
 		span: [5.95, 7.9]
 	},
 	{
@@ -60,6 +63,7 @@ export const elements: BoardElement[] = [
 		device: ['video', 'type'],
 		topic: 'problem',
 		at: 9.65,
+		phoneAt: 9.65,
 		span: [7.9, 10.1]
 	},
 	{
@@ -71,6 +75,7 @@ export const elements: BoardElement[] = [
 		device: ['video', 'type'],
 		topic: 'problem',
 		at: 11.7,
+		phoneAt: 11.7,
 		span: [10.1, 12.15]
 	},
 	{
@@ -82,6 +87,7 @@ export const elements: BoardElement[] = [
 		device: ['video', 'type'],
 		topic: 'general',
 		at: 14.0,
+		phoneAt: 14.0,
 		span: [12.15, 14.55]
 	},
 	{
@@ -120,7 +126,7 @@ export const elements: BoardElement[] = [
 		topic: 'general',
 		at: 16.75,
 		span: [16.7, 16.75],
-		phoneAt: 18.07,
+		phoneAt: 18,
 		phoneSpan: [18.0, 18.07]
 	}
 ];
