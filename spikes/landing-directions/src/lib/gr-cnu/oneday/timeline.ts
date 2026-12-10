@@ -78,15 +78,56 @@ export const mixPaint = (a: Paint, b: Paint, t: number): Paint => {
 	return { ground, ink: dark(ground) === dark(a.ground) ? a.ink : b.ink };
 };
 
-/** CSS colours of a paint: the ground, the ink, and the quieter inks and the rule mixed toward the ground. */
+const contrast = (a: RGB, b: RGB) => {
+	const x = luminance(a);
+	const y = luminance(b);
+	return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+const toward = (c: RGB, to: RGB, k: number) => [0, 1, 2].map((i) => lerp(c[i], to[i], k)) as RGB;
+/** The ink is kept at least this far from the ground, so the quieter inks can still reach READ. */
+const ENOUGH = 4.8;
+/** Every word on the ground reads at least this well (WCAG AA for body text is 4.5; a little over it, for rounding). */
+const READ = 4.6;
+const rgb = (c: RGB) => `rgb(${c.map(Math.round).join(' ')})`;
+
+/**
+ * CSS colours of a paint: the ground, the ink, and the quieter inks and the rule mixed toward the
+ * ground. Between a dark hour and a light one the ground passes a middle grey on which neither ink
+ * reads; there the ground is pushed away from the ink (darker under light ink, lighter under dark
+ * ink) just far enough, so the clock and the header read at every place of the day, not only where
+ * it stops. The quieter inks give up some of their quiet where the ground is close to the ink.
+ */
 export function colours(p: Paint) {
-	const mix = (k: number) => `rgb(${[0, 1, 2].map((i) => Math.round(lerp(p.ink[i], p.ground[i], k))).join(' ')})`;
+	const ink = p.ink;
+	let ground = p.ground;
+	if (contrast(ground, ink) < ENOUGH) {
+		const away: RGB = luminance(ink) > luminance(ground) ? [0, 0, 0] : [255, 255, 255];
+		let lo = 0;
+		let hi = 1;
+		for (let i = 0; i < 18; i++) {
+			const m = (lo + hi) / 2;
+			if (contrast(toward(p.ground, away, m), ink) >= ENOUGH) hi = m;
+			else lo = m;
+		}
+		ground = toward(p.ground, away, hi);
+	}
+	const quiet = (k: number) => {
+		if (contrast(toward(ink, ground, k), ground) >= READ) return rgb(toward(ink, ground, k));
+		let lo = 0;
+		let hi = k;
+		for (let i = 0; i < 18; i++) {
+			const m = (lo + hi) / 2;
+			if (contrast(toward(ink, ground, m), ground) >= READ) lo = m;
+			else hi = m;
+		}
+		return rgb(toward(ink, ground, lo));
+	};
 	return {
-		ground: `rgb(${p.ground.map(Math.round).join(' ')})`,
-		ink: `rgb(${p.ink.map(Math.round).join(' ')})`,
-		ink2: mix(0.2),
-		ink3: mix(0.28),
-		rule: mix(0.78)
+		ground: rgb(ground),
+		ink: rgb(ink),
+		ink2: quiet(0.2),
+		ink3: quiet(0.28),
+		rule: rgb(toward(ink, ground, 0.78))
 	};
 }
 
