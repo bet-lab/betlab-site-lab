@@ -33,6 +33,27 @@ const smooth = (a: number, b: number, x: number) => {
 	return t * t * (3 - 2 * t);
 };
 
+/**
+ * Calls `change` each time the screen's pixel ratio changes (zoom, a move to another screen). The CSS
+ * size stays the same then, so a size observer says nothing. Returns what ends the watch.
+ */
+export function watchRatio(change: () => void): () => void {
+	// a query matches one ratio only, so each change arms the next one
+	let query: MediaQueryList;
+	const arm = () => {
+		query = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+		query.addEventListener('change', onChange);
+	};
+	const disarm = () => query.removeEventListener('change', onChange);
+	const onChange = () => {
+		disarm();
+		arm();
+		change();
+	};
+	arm();
+	return disarm;
+}
+
 /** Where a plate lands in a view, and the lens that puts it there. */
 export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: Pose) {
 	let hp: number, cy = rect.h / 2;
@@ -77,10 +98,6 @@ export class Points {
 		return this.phone && def.tall ? def.tall : def.plate;
 	}
 
-	has(id: TopicId) {
-		return this.loaded.has(id);
-	}
-
 	load(id: TopicId, signal?: AbortSignal): Promise<void> {
 		const known = this.pending.get(id);
 		if (known) return known;
@@ -116,11 +133,6 @@ export class Points {
 
 	get lost() {
 		return this.glx.gl.isContextLost();
-	}
-
-	/** What a place's clock reads (for the page to follow, e.g. to time its words). */
-	clockOf(id: TopicId) {
-		return this.loaded.get(id)?.clock ?? 0;
 	}
 
 	render(views: View[], dt: number) {

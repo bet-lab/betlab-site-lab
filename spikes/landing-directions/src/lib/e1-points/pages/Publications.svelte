@@ -2,7 +2,7 @@
 	// Every publication of the lab's record. At the head, the record as dots by year; two choices
 	// phone both the dots and the list under them: the research area and the kind of publication.
 	// `?area=<an area's address>` opens the page on that area (the link an area's own page uses).
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work, WorkType } from '#lib/site/works.js';
@@ -21,6 +21,19 @@
 		const slug = to?.url.searchParams.get('area');
 		area = topics.find((x) => x.slug === slug)?.id ?? 'all';
 	});
+
+	/**
+	 * A chosen area goes into the address too, in place of the current history entry, so that the
+	 * other language's link and a way back both keep it.
+	 */
+	const choose = (next: TopicId | 'all') => {
+		area = next;
+		const url = new URL(location.href);
+		const slug = topics.find((x) => x.id === next)?.slug;
+		if (slug) url.searchParams.set('area', slug);
+		else url.searchParams.delete('area');
+		void goto(url, { shallow: true, replace: true });
+	};
 
 	const types = ['all', 'journal', 'conference', 'other'] as const;
 	const shown = $derived(recent.filter((w) => (type === 'all' || w.type === type) && (area === 'all' || topicsOf(w).includes(area))));
@@ -50,11 +63,11 @@
 
 <div class="wrap bar">
 	<div class="chips" role="group" aria-label={t.filterArea[lang]}>
-		<button class="chip" type="button" aria-pressed={area === 'all'} onclick={() => (area = 'all')}>
+		<button class="chip" type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>
 			{t.allTopics[lang]}
 		</button>
 		{#each topics as topic (topic.id)}
-			<button class="chip" type="button" lang="en" aria-pressed={area === topic.id} onclick={() => (area = topic.id)}>
+			<button class="chip" type="button" lang="en" aria-pressed={area === topic.id} onclick={() => choose(topic.id)}>
 				{topic.name}
 			</button>
 		{/each}
