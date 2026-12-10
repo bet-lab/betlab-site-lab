@@ -142,13 +142,14 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 				look();
 			}
 			if (ended) return;
+			const most = Math.max(0, Math.min(1000, limit - performance.now()));
 			const screens: Promise<void>[] = [];
 			for (const f of document.querySelectorAll('iframe')) {
 				try {
 					const w = f.contentWindow;
 					if (w && fresh.has(w.performance) && !shown.has(w.performance)) {
 						shown.add(w.performance);
-						screens.push(nextScreen(w));
+						screens.push(nextScreen(w, most));
 					}
 				} catch {
 					// Another origin.
@@ -188,9 +189,9 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 }
 
 /** Settles once the frame has shown two more screens, or after a second (a loading frame can hold its screens). */
-function nextScreen(w: Window): Promise<void> {
+function nextScreen(w: Window, most: number): Promise<void> {
 	return new Promise((done) => {
-		const limit = setTimeout(done, 1000);
+		const limit = setTimeout(done, most);
 		try {
 			w.requestAnimationFrame(() => w.requestAnimationFrame(() => {
 				clearTimeout(limit);
