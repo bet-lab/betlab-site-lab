@@ -42,8 +42,9 @@
 	const study = $derived(el.study);
 	const src = $derived(`${ROOT}${study}/`);
 	let frame: HTMLIFrameElement | undefined = $state();
-	// Which iframe has loaded which page. The iframe goes with live (still images only), so a new
-	// one has to load before the study is placed or played.
+	// Which iframe has loaded which page. Each page gets its own iframe (keyed by `src`), and the
+	// iframe goes with live (still images only): a new one has to load before the study is placed
+	// or played.
 	let loaded = $state.raw<{ frame: HTMLIFrameElement; src: string } | null>(null);
 	const ready = $derived(live && !!frame && loaded?.frame === frame && loaded.src === src);
 	let shown = $state(false);
@@ -130,14 +131,24 @@
 	let pendingN = 0;
 	$effect(() => {
 		const n = nav.n;
-		void n;
-		if (!ready) return;
+		const isReady = ready;
+		const isOn = live;
 		// The element itself is read untracked: when it changes because the scroll moved on
 		// (following), the study must not be moved back.
 		untrack(() => {
+			// A move, still images or a page still loading: nothing goes on playing or waits to start,
+			// and a queued play or restart outlives neither a newer move nor still images.
 			stop();
-			const mine = pendingN === n;
-			const start = mine && pendingStart;
+			if (pendingN !== n || !isOn) {
+				pendingPlay = false;
+				pendingStart = false;
+			}
+			if (!isReady) {
+				// The page that loads is measured at its top: no following until it has been placed.
+				followMuteUntil = Infinity;
+				return;
+			}
+			const start = pendingStart;
 			const at = nav.at;
 			const e = el;
 			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
@@ -150,7 +161,7 @@
 			currentId = el.id;
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
-			if ((mine && pendingPlay) || (nav.play && !reduced)) playLater(1200);
+			if (pendingPlay || (nav.play && !reduced)) playLater(1200);
 			pendingPlay = false;
 			pendingStart = false;
 		});
@@ -306,7 +317,7 @@
 			{#if mounted}<img src={thumbOf(el, ROOT)} alt="" draggable="false" class="size-full object-contain" />{/if}
 		</button>
 		{#if live && mounted}
-			<iframe
+			{#key src}<iframe
 				bind:this={frame}
 				{src}
 				title="{el.handle} 시안"
@@ -316,7 +327,7 @@
 					attach();
 					measure();
 				}}
-			></iframe>
+			></iframe>{/key}
 		{/if}
 	</div>
 	<FlowBar
