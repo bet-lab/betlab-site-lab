@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Who the lab is: its own statement first (this page is also where the site says what the lab
 	// is), then the group leader with education and teaching, then the members by group.
+	import { thinned } from '../motion.js';
 	import { t } from '#lib/site/copy.js';
 	import { lab, leader, members } from '#lib/site/facts.js';
 	import { getSite } from '../context.js';
@@ -13,7 +14,7 @@
 	<title>People · betlab</title>
 </svelte:head>
 
-<div class="page">
+<div class="page" {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">People</h1>
 		<div class="statement" lang="en">

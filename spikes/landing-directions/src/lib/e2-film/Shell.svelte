@@ -13,6 +13,7 @@
 	import { say } from './copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
+	import { depart, forget } from './motion.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -44,15 +45,24 @@
 	});
 
 	// Between pages of the site the change is one short dissolve; a door's frame travels to the head
-	// of its research area (the frame carries the transition's name on both pages).
+	// of its research area (one frame carries the transition's name in each of the two pictures).
 	onNavigate((nav) => {
-		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		if (!nav.to?.url.pathname.includes('/e2-film/') || !nav.from?.url.pathname.includes('/e2-film/')) return;
-		if (nav.to.url.pathname === nav.from.url.pathname) return;
+		const still =
+			!document.startViewTransition ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches ||
+			!nav.to?.url.pathname.includes('/e2-film/') ||
+			!nav.from?.url.pathname.includes('/e2-film/') ||
+			nav.to.url.pathname === nav.from.url.pathname;
+		if (still) return forget();
 		return new Promise((ready) => {
+			const arrived = depart();
 			document.startViewTransition(async () => {
 				ready();
-				await nav.complete;
+				try {
+					await nav.complete;
+				} finally {
+					arrived();
+				}
 			});
 		});
 	});

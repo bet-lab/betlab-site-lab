@@ -6,7 +6,7 @@
 	import { getSite, media } from '../context.js';
 	import { pictures, say } from '../copy.js';
 	import { inkOf, scenes, still } from '../film/index.js';
-	import { carry } from '../motion.js';
+	import { carry, thinned } from '../motion.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -16,7 +16,7 @@
 	<title>Research · betlab</title>
 </svelte:head>
 
-<div class="page">
+<div class="page" {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">Research</h1>
 		<p class="lead">{t.researchLead[lang]} {say.areasLead[lang]}</p>
@@ -26,7 +26,7 @@
 		{#each topics as topic (topic.id)}
 			{@const f = scenes[topic.id]}
 			<li style:--tone={inkOf(topic.id)}>
-				<a class="shot" href={site.to(`research/${topic.slug}/`)} tabindex="-1" aria-hidden="true" onclick={(e) => carry(e.currentTarget)}>
+				<a class="shot" href={site.to(`research/${topic.slug}/`)} tabindex="-1" aria-hidden="true" onclick={(e) => carry(e, e.currentTarget)}>
 					<img
 						src={media(still(topic.id))}
 						alt=""
@@ -37,7 +37,7 @@
 				</a>
 				<div class="words">
 					<h2 class="t-sec" lang="en">
-						<a href={site.to(`research/${topic.slug}/`)} onclick={(e) => carry(e.currentTarget.closest('li')?.querySelector<HTMLElement>('.shot'))}
+						<a href={site.to(`research/${topic.slug}/`)} onclick={(e) => carry(e, e.currentTarget.closest('li')?.querySelector<HTMLElement>('.shot'))}
 							>{topic.name}</a
 						>
 					</h2>

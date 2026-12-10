@@ -2,6 +2,7 @@
 	// News and blog in one list, newest first, by year. News is what the lab did (conferences, visits
 	// and joint work, awards); a blog post is a piece of writing with a page of its own. One choice
 	// narrows the list: All, News, Blog.
+	import { thinned } from '../motion.js';
 	import { kindOf, posts, t } from '#lib/site/copy.js';
 	import { day, yearOf } from '#lib/site/dates.js';
 	import { news } from '#lib/site/facts.js';
@@ -35,7 +36,7 @@
 	<title>News &amp; Blog · betlab</title>
 </svelte:head>
 
-<div class="page">
+<div class="page" {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">News &amp; Blog</h1>
 		<p class="lead">{t.newsLead[lang]}</p>

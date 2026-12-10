@@ -6,7 +6,7 @@
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media } from './context.js';
 	import { scenes, still } from './film/index.js';
-	import { carry } from './motion.js';
+	import { carry, thinned } from './motion.js';
 
 	let { items }: { items: Topic[] } = $props();
 
@@ -26,14 +26,14 @@
 	};
 </script>
 
-<ul class="doors">
+<ul class="doors" {@attach thinned}>
 	{#each items as topic (topic.id)}
 		{@const f = scenes[topic.id]}
 		<li>
 			<a
 				href={site.to(`research/${topic.slug}/`)}
 				onfocus={show}
-				onclick={(e) => carry(e.currentTarget.querySelector<HTMLElement>('.shot'))}
+				onclick={(e) => carry(e, e.currentTarget.querySelector<HTMLElement>('.shot'))}
 			>
 				<span class="shot">
 					<img

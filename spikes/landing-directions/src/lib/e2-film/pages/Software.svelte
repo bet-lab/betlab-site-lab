@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The lab's open-source tools, each with where its documentation and code are, then the datasets
 	// it has published.
+	import { thinned } from '../motion.js';
 	import { t } from '#lib/site/copy.js';
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
@@ -16,7 +17,7 @@
 	<title>Software · betlab</title>
 </svelte:head>
 
-<div class="page">
+<div class="page" {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">Software</h1>
 		<p class="lead">{t.softwareLead[lang]}</p>
