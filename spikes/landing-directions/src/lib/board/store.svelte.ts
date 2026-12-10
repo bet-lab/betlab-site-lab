@@ -14,6 +14,68 @@ const LOCAL_KEY = 'betlab-board-v1';
 /** A board of another project passes its own seed and storage name (betlab's are the defaults). */
 type Options = { seed?: Record<string, ItemState>; localKey?: string };
 const POLL_MS = 8000;
+
+const INPUT = ['pointerdown', 'keydown', 'click'];
+const HISTORY = ['popstate', 'hashchange'];
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'AltGraph']);
+const OPTS = { capture: true, passive: true } as const;
+
+/**
+ * Calls `onStep` at the person's next step on this page: a press, a key or an activation (assistive
+ * technology clicks without pressing; also inside a same-origin frame, which keeps its input to
+ * itself and gets a new window on each load), Back or Forward. A held key's repeats, a modifier
+ * alone, a press or key no person gave and a wheel (a trackpad's glide goes on after a press) are
+ * not steps. Returns the function that stops listening.
+ */
+function onNextStep(onStep: () => void): () => void {
+	const studies = new Set<Window>();
+	let ended = false;
+	const end = () => {
+		if (ended) return;
+		ended = true;
+		for (const k of INPUT) removeEventListener(k, input, { capture: true });
+		for (const k of HISTORY) removeEventListener(k, step, { capture: true });
+		document.removeEventListener('load', loaded, { capture: true });
+		for (const w of studies) {
+			try {
+				for (const k of INPUT) w.removeEventListener(k, input, { capture: true });
+			} catch {
+				// The frame is gone.
+			}
+		}
+	};
+	const step = () => {
+		end();
+		onStep();
+	};
+	// Events from a frame are of its own realm: read them by type, not by class.
+	function input(e: Event) {
+		const key = e as KeyboardEvent;
+		if (e.type !== 'click' && !e.isTrusted) return;
+		if (e.type === 'keydown' && (key.repeat || MODIFIERS.has(key.key))) return;
+		step();
+	}
+	const watch = (f: HTMLIFrameElement) => {
+		try {
+			const w = f.contentWindow;
+			if (!w) return;
+			for (const k of INPUT) w.addEventListener(k, input, OPTS);
+			studies.add(w);
+		} catch {
+			// Another origin: nothing of ours to read there.
+		}
+	};
+	function loaded(e: Event) {
+		if (e.target instanceof HTMLIFrameElement) watch(e.target);
+	}
+	for (const k of INPUT) addEventListener(k, input, OPTS);
+	for (const k of HISTORY) addEventListener(k, step, OPTS);
+	// A load does not reach the window (it stops at the document).
+	document.addEventListener('load', loaded, { capture: true });
+	document.querySelectorAll('iframe').forEach(watch);
+	return end;
+}
+
 const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
@@ -51,46 +113,29 @@ export class BoardStore {
 		this.#localKey = localKey;
 		beforeNavigate((event) => {
 			const turn = ++this.#navigation;
+			this.#endDeferral();
 			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
 			const url = event.to.url;
 			event.cancel();
-			// A full-page link can leave as soon as all dependent edits have been dispatched. Anything the
-			// person does meanwhile on this page supersedes it: a press or a key (another element or site,
-			// a tab, an anchor), Back or Forward (also to an entry SvelteKit does not announce). The page
-			// changing its own address with replaceState (playback moving the selection) does not. The
-			// link's own press came before this.
-			let acted = false;
-			const act = () => (acted = true);
-			// Input in a live study (a same-origin frame) stays in its own window. A wheel is not counted:
-			// a trackpad's glide goes on after the link's press.
-			const studies = [...document.querySelectorAll('iframe')].flatMap((f) => f.contentWindow ?? []);
-			const listen = (add: boolean) => {
-				const on = (w: Window, k: string) =>
-					add ? w.addEventListener(k, act, { capture: true, passive: true }) : w.removeEventListener(k, act, { capture: true });
-				for (const k of ['pointerdown', 'keydown', 'popstate', 'hashchange']) on(window, k);
-				for (const w of studies) {
-					try {
-						for (const k of ['pointerdown', 'keydown']) on(w, k);
-					} catch {
-						// Another origin: nothing of ours to read there.
-					}
-				}
-			};
-			listen(true);
-			const live = () => !acted && turn === this.#navigation;
+			// A full-page link can leave as soon as all dependent edits have been dispatched. The person's
+			// next step on this page supersedes it (another element or site, a tab, an anchor, a press in
+			// the study, Back or Forward); the page changing its own address with replaceState (playback
+			// moving the selection) does not. The link's own press came before this.
+			this.#endDeferral = onNextStep(() => this.cancelDeferredNavigation());
 			void (async () => {
-				try {
-					while (this.#waiting.size && live()) await Promise.all(this.#waiting);
-				} finally {
-					listen(false);
-				}
-				if (live()) location.assign(url);
+				while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
+				if (turn !== this.#navigation) return;
+				this.#endDeferral();
+				location.assign(url);
 			})();
 		});
 	}
+	/** Stops listening for the step that would supersede a link still waiting for edits. */
+	#endDeferral = () => {};
 	/** Shallow history changes can supersede a deferred link without running beforeNavigate. */
 	cancelDeferredNavigation() {
 		this.#navigation++;
+		this.#endDeferral();
 	}
 	#timer: ReturnType<typeof setInterval> | undefined;
 
