@@ -258,7 +258,10 @@
 		position: absolute;
 		left: 0;
 		top: 0;
-		width: 100%;
+		/* Less wide than the opening line: while the wall is wrapped the scaffold stands a little
+		   wider than the building, and the sentence keeps clear of its poles. */
+		width: min(22vw, 420px);
+		max-width: 100%;
 		opacity: var(--o);
 		font-size: clamp(1.25rem, 1.95vw, 2.25rem);
 		font-weight: 600;
@@ -334,6 +337,9 @@
 			width: auto;
 			max-width: 30rem;
 		}
+		.line {
+			width: 100%;
+		}
 	}
 	@media (max-width: 899.98px) {
 		.opening {
@@ -374,6 +380,13 @@
 			position: absolute;
 			inset: 0;
 			background: linear-gradient(to right, transparent calc(100% - 4px), var(--night) 0) 0 0 / 20% 100%;
+		}
+	}
+	/* A landscape screen squarer than 16:10 crops the sides of the picture, and the building stands
+	   further left: the sentence takes a slimmer column. */
+	@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 159/100) {
+		.line {
+			width: min(17.5vw, 100%);
 		}
 	}
 	/* A wide screen that is short of sky beside the building (a small landscape): smaller words. */
