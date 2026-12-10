@@ -131,9 +131,10 @@
 	let pendingStart = false;
 	// The move a queued play or restart was asked at: a newer one (← →, a jump) drops it.
 	let pendingN = 0;
-	/** An element picked on the bar while the page loads: the page opens there instead of where the
-	 * move asked (a pin, the top for "전체 재생"), and without the move's own autoplay. */
-	let picked: { n: number; el: BoardEl } | null = null;
+	/** The last element picked or position scrubbed on the bar while the page loads (`at` in the units
+	 * of the bar then, `phone` its layout): the page opens there instead of where the move asked (a
+	 * pin, the top for "전체 재생"), and without the move's own autoplay. */
+	let picked: { n: number; el?: BoardEl; at?: number; phone?: boolean } | null = null;
 	$effect(() => {
 		const n = nav.n;
 		const isReady = ready;
@@ -151,26 +152,32 @@
 			}
 			if (picked && (picked.n !== n || !isOn)) picked = null;
 			if (!isReady) {
-				// The page that loads is measured at its top: no following until it has been placed.
+				// The page that loads is measured at its top: no following until it has been placed, and
+				// it stays hidden until then (a placement of the page before must not show it early).
 				followMuteUntil = Infinity;
+				[...timers, ...retries].forEach(clearTimeout);
+				timers = [];
+				retries = [];
+				shown = false;
 				return;
 			}
 			const start = pendingStart;
-			const pick = picked?.el;
+			const pick = picked;
 			picked = null;
 			const at = pick ? undefined : nav.at;
-			const e = pick ?? el;
+			const e = pick?.el ?? el;
 			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
-			// (`parsePin`) and is carried to that layout.
+			// (`parsePin`), a scrub in the bar's layout then; both are carried to the layout on screen.
 			moveTo((ph) => {
 				if (start) return 0;
+				if (pick?.at != null) return ph === pick.phone ? pick.at : carryPos(study, pick.at, !!pick.phone);
 				if (at != null) return ph ? carryPos(study, at, false) : at;
 				return ph ? (e.phoneAt ?? e.at) : e.at;
 			}, true);
 			currentId = e.id;
-			// Opened at a pin: the element under it is not always the one opened (a pin in a later
-			// element), and following is off while the page settles, so say it once it is on again.
-			if (at != null && !start)
+			// Opened at a position (a pin, a scrub): the element under it is not always the one opened,
+			// and following is off while the page settles, so say it once it is on again.
+			if ((at != null || pick?.at != null) && !start)
 				unmute = setTimeout(() => {
 					if (!ready) return;
 					measure();
@@ -285,19 +292,31 @@
 		pendingPlay = false;
 		pendingStart = false;
 	}
+	// Newer than a pin's delayed report, too. Not on screen yet (loading, still images): kept for the
+	// page's first placement.
 	function seek(p: number) {
 		stop();
 		dropQueued();
-		if (!live) return onlive(true);
+		clearTimeout(unmute);
+		if (!ready) {
+			picked = { n: nav.n, at: p, phone };
+			if (!live) onlive(true);
+			return;
+		}
 		moveTo(p, false);
 	}
 	function band(e: BoardEl) {
 		stop();
 		dropQueued();
-		if (!live) return onlive(true);
-		if (!ready) picked = { n: nav.n, el: e };
-		moveTo(flow.at.get(e.id) ?? e.at, false);
-		currentId = e.id;
+		clearTimeout(unmute);
+		const to = flow.at.get(e.id) ?? e.at;
+		if (!ready) {
+			picked = { n: nav.n, el: e };
+			if (!live) onlive(true);
+		} else moveTo(to, false);
+		// What the bar will read there: a background element (a chip) reads as the cell under it, which
+		// following must not take for a move away from the element picked.
+		currentId = currentAt(flow, to)?.id ?? e.id;
 		oncurrent(e.id);
 	}
 	function pin() {
