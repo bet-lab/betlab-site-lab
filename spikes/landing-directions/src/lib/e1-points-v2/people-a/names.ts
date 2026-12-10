@@ -54,6 +54,9 @@ export class NameDots {
 	private size = 0;
 	private dpr = 1;
 	private dead = false;
+	/** a read that failed is tried again a few times, further apart each time */
+	private retries = 0;
+	private retry: ReturnType<typeof setTimeout> | undefined;
 	private io: IntersectionObserver;
 	private ro: ResizeObserver;
 	private surface: HTMLElement;
@@ -79,6 +82,8 @@ export class NameDots {
 		this.surface.addEventListener('pointerleave', this.onLeave);
 		this.io = new IntersectionObserver(([e]) => {
 			this.visible = e.isIntersecting;
+			// a name still in its letters tries its dots again as it comes into view
+			if (this.visible && this.bare) this.measure();
 			this.wake();
 		});
 		this.io.observe(box);
@@ -113,20 +118,38 @@ export class NameDots {
 		this.box.classList.add('bare');
 	}
 
+	/** Reads again a little later (0.5, 1.5, 4.5, 13.5 s after the reads that failed). */
+	private later() {
+		if (this.dead || this.retry !== undefined || this.retries >= 4) return;
+		this.retry = setTimeout(() => {
+			this.retry = undefined;
+			this.measure();
+		}, 500 * 3 ** this.retries++);
+	}
+
 	private measure(first = false) {
-		if (this.dead || (!first && !this.dots)) return;
+		// before the first read only start() reads; a name in its letters is read again when asked
+		if (this.dead || !this.g || (!first && !this.dots && !this.bare)) return;
 		const s = parseFloat(getComputedStyle(this.box).fontSize) || 16;
 		const dpr = density();
 		if (s === this.size && dpr === this.dpr && this.dots) return;
 		const dots = sample(this.person.name, s, this.palette.length, hash(this.slug));
 		if (!dots) {
 			// the browser gives the type back blank or scrambled: a name already drawn keeps its
-			// dots at the old size; a name never drawn stays in its letters
+			// dots at the old size; a name never drawn stays in its letters. Either is read again later.
 			if (!this.dots) {
 				this.goBare();
 				if (first) this.onReady?.();
 			}
+			this.later();
 			return;
+		}
+		clearTimeout(this.retry);
+		this.retry = undefined;
+		this.retries = 0;
+		if (this.bare) {
+			this.bare = false;
+			this.box.classList.remove('bare');
 		}
 		this.size = s;
 		this.dpr = dpr;
@@ -292,6 +315,8 @@ export class NameDots {
 
 	destroy() {
 		this.dead = true;
+		clearTimeout(this.retry);
+		this.retry = undefined;
 		this.stop?.();
 		this.stop = null;
 		this.io.disconnect();
