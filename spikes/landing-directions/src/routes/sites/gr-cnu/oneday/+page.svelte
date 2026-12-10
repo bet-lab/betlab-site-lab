@@ -49,7 +49,7 @@
 	<noscript>{@html bare}</noscript>
 </svelte:head>
 
-<div class="od" id="top">
+<div class="od" id="top" lang="ko">
 	<a class="skip" href="#about">본문으로 건너뛰기</a>
 	<Header />
 	<main>
