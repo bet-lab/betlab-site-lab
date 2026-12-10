@@ -50,8 +50,12 @@ export const areasOf = (p: Person): TopicId[] => {
 	return topics.filter((t) => seen.has(t.id)).map((t) => t.id);
 };
 
-/** the other members a member has written with, in the order of the list */
+/**
+ * The other members a member has written with, in the order of the list. A member is known by the
+ * slug, not by the object handed in (a copy from a page's data is the same member), and one whose
+ * byline is the member's own cannot be told apart in the record, so is never counted as a co-author.
+ */
 export const coauthorsOf = (p: Person): Person[] => {
 	const mine = worksBy(p);
-	return people.filter((q) => q !== p && mine.some((w) => w.authors.split(', ').includes(q.byline)));
+	return people.filter((q) => q.slug !== p.slug && q.byline !== p.byline && mine.some((w) => w.authors.split(', ').includes(q.byline)));
 };
