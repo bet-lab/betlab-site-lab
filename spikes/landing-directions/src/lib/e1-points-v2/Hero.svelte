@@ -5,7 +5,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media, still } from './context.js';
-	import { say } from './copy.js';
+	import { sceneOf } from './copy.js';
 	import { Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
@@ -83,6 +83,7 @@
 				e.preventDefault();
 				lost = true;
 				cancelAnimationFrame(raf);
+				eng.hold();
 				hero.classList.remove('live');
 			};
 			canvas.addEventListener('webglcontextlost', onLost);
@@ -92,7 +93,10 @@
 				raf = requestAnimationFrame(frame);
 				const dt = Math.min(0.1, (now - last) / 1000);
 				last = now;
-				if (!seen || !ready) return;
+				if (!seen || !ready) {
+					eng.hold();
+					return;
+				}
 				since += dt;
 				cx += (mx - cx) * (1 - Math.exp(-dt * 3));
 				cy += (my - cy) * (1 - Math.exp(-dt * 3));
@@ -152,7 +156,7 @@
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
 		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall')} />
-		<img src={still(topic.id, 'wide')} alt={say.scenes[topic.id][lang]} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide')} alt={sceneOf(topic.id, lang)} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">

@@ -10,6 +10,7 @@
 	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { addressOf, depart, forget, read, setSite } from './context.js';
+	import { asked, keep } from './readings.svelte.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 
@@ -20,6 +21,7 @@
 	let search = $state('');
 	afterNavigate(() => {
 		search = location.search;
+		asked.search = location.search;
 	});
 	// The document follows the reader from one language to the other, and is handed back as it was
 	// on leaving the site.
@@ -39,7 +41,12 @@
 		get search() {
 			return search;
 		},
-		to: (path = '') => addressOf(at.lang, path)
+		to: (path = '', terms = {}) => {
+			const query = new URLSearchParams(keep());
+			for (const [k, v] of Object.entries(terms)) query.set(k, v);
+			const q = query.toString();
+			return addressOf(at.lang, path) + (q ? `?${q}` : '');
+		}
 	});
 
 	// One page gives way to the next in a short fade; a door's picture travels to the head of its

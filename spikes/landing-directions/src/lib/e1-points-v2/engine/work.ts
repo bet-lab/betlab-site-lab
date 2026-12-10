@@ -1,15 +1,14 @@
 // The dots that work in each place. Each one runs along a lane (a cubic Bézier in the place's
 // space) on the place's own clock: once and stay (a sample that falls and rests), again and again
-// (heat, water), or not at all (a dot that marks where something is, or a dot of a line that takes
-// the light when a wave passes).
+// (heat, water), or not at all (a dot that marks where something is).
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 
 type V3 = [number, number, number];
 type RGBA = [number, number, number, number];
 
-/** A wave of light crosses the net every WAVE seconds, four waves make a cycle. The window program
- *  in shaders.ts counts with the same number. */
+/** A wave of signals starts every WAVE seconds, four waves make a cycle. The window program in
+ *  shaders.ts counts with the same number. */
 export const WAVE = 2.6;
 /** The focal length (CSS px) the sizes below were tuned at: a size of n / REF at distance 1 is n px. */
 const REF = 1590;
@@ -50,10 +49,6 @@ class Flow {
 	still(p: V3, size: number, col: RGBA, wobble: number, r: number) {
 		this.add(p, p, p, p, [0, 1, 1, 2], [r, size, wobble, 1], col, col);
 	}
-	/** a dot that stays put and takes the light: `at` seconds into every `period`, for `hold` seconds, from `base` to `lit` */
-	glow(p: V3, size: number, at: number, hold: number, period: number, base: RGBA, lit: RGBA) {
-		this.add(p, p, p, p, [at, hold, period, 4], [0, size, 0, 1], base, lit);
-	}
 	data(): FlowData {
 		return { count: this.count, f: Float32Array.from(this.f), c: Uint8Array.from(this.c) };
 	}
@@ -82,177 +77,261 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 
 // ---- 1 · samples ----------------------------------------------------------------------------------
 
-/** How long the distribution takes to fill (s). */
-export const FILL = 15;
+/** How the first place reads (places.ts picks one): 'two' — two options stand side by side on the
+ *  water, each the distribution of what it would give, one wide and low, one narrow and tall (the one
+ *  to take); 'narrow' — one wide distribution stands across a limit, then, as more is known, gathers
+ *  into a narrow one that is clear of the limit. */
+export type Piles = 'two' | 'narrow';
 
-/** Each time a window changes, a few samples leave it and fall into the water under the facade,
- *  where they stack by value: the reflection of the building becomes a distribution. */
-export function samples(cloud: Cloud, wins: Win[], seed: number, o: { waterV: number; cols: number; peak: number }, look: Look): FlowData {
+/** The windows send samples until SEND (s); a 'narrow' pile gathers from GATHER on. */
+export const SEND = 8;
+export const GATHER = 9.4;
+const GATHER_D = 1.9;
+
+const GOLD: RGBA = [246, 198, 128, 255];
+const PALE: RGBA = [150, 168, 194, 225];
+const FAINT_LINE: RGBA = [190, 204, 222, 170];
+
+/** Each time a window changes, a few samples leave it, come forward over the water and stand there,
+ *  stacked by value from a line on the water: the distribution stands upright, as it is drawn. */
+export function piles(cloud: Cloud, wins: Win[], seed: number, o: { waterV: number; cols: number; near: number }, look: Look, how: Piles): FlowData {
 	const rand = mulberry32(seed);
 	const fl = new Flow();
-	// a coarser place gets a coarser pile: fewer columns of larger dots
+	// a coarser place gets coarser piles: fewer columns of larger dots
 	const coarse = Math.pow(look.k, 0.6);
 	const cols = Math.round(o.cols / coarse);
 	const zf = median(wins.map((w) => cloud.zAt((w.u0 + w.u1) / 2, (w.v0 + w.v1) / 2)));
 	const us = wins.map((w) => (w.u0 + w.u1) / 2);
-	const left = cloud.at(Math.min(...us), 0.5, zf)[0], right = cloud.at(Math.max(...us), 0.5, zf)[0];
+	// the piles stand nearer than the facade, under it as the eye sees it
+	const zb = zf * o.near, k = o.near;
+	const left = cloud.at(Math.min(...us), 0.5, zf)[0] * k, right = cloud.at(Math.max(...us), 0.5, zf)[0] * k;
 	const width = (right - left) * 1.1, cx = (left + right) / 2;
-	const water = cloud.at(0.5, o.waterV, zf)[1];
+	const base = cloud.at(0.5, o.waterV, zf)[1] + 0.002;
 	const pitch = width / cols;
-	const sigma = cols * 0.15;
-	const rows = (o.peak * width) / pitch;
-	const total = Math.round(rows * sigma * 2.5066);
+	const size = px(2.4 * coarse, zb - 0.6);
+	const at = (c: number, row: number): V3 => [cx + (c + (rand() - 0.5) * 0.16) * pitch, base + (row + 0.55 + (rand() - 0.5) * 0.12) * pitch, zb];
 
-	// the values: an even spread through the bell, met in a random order (so the pile fills as a
-	// distribution does, without the raggedness of a small sample)
-	const values: number[] = [];
-	for (let i = 0; i < total; i++) values.push(probit((i + 0.5) / total));
-	for (let i = total - 1; i > 0; i--) {
-		const j = Math.floor(rand() * (i + 1));
-		[values[i], values[j]] = [values[j], values[i]];
-	}
-	const events: { t: number; win: Win }[] = [];
-	for (const win of wins) for (let t = win.a; t < FILL - 2.4; t += win.b) events.push({ t, win });
-	events.sort((a, b) => a.t - b.t);
-	const each = total / events.length;
-	const stack = new Map<number, number>();
-	let owed = 0, next = 0;
-	for (const e of events) {
-		owed += each;
-		const n = Math.floor(owed);
-		owed -= n;
-		for (let j = 0; j < n && next < total; j++) {
-			const g = Math.max(-3.1, Math.min(3.1, values[next++]));
-			const col = Math.round(g * sigma);
-			const row = stack.get(col) ?? 0;
-			stack.set(col, row + 1);
-			const slot: V3 = [cx + (col + (rand() - 0.5) * 0.16) * pitch, water - (row + 0.9 + (rand() - 0.5) * 0.16) * pitch, zf];
-			const from = cloud.at(e.win.u0 + rand() * (e.win.u1 - e.win.u0), e.win.v0 + rand() * (e.win.v1 - e.win.v0), zf - 0.02);
-			const drop = from[1] - water;
-			fl.add(
-				from,
-				plus(from, 0, -drop * 0.3, -0.05),
-				[slot[0], water + drop * 0.22, zf - 0.05],
-				slot,
-				[e.t + j * 0.075 + rand() * 0.06, 1.5 + rand() * 0.8, 1, 1],
-				[rand(), px(2.5 * coarse, zf - 0.9), 0, 1],
-				[255, 232, 190, 255],
-				[240, 190, 124, 255]
-			);
+	/** values met in a random order, evenly through the bell (a pile that fills as a distribution does) */
+	const bell = (n: number) => {
+		const v: number[] = [];
+		for (let i = 0; i < n; i++) v.push(probit((i + 0.5) / n));
+		for (let i = n - 1; i > 0; i--) {
+			const j = Math.floor(rand() * (i + 1));
+			[v[i], v[j]] = [v[j], v[i]];
 		}
+		return v;
+	};
+	/** the moments windows change, and which window */
+	const events = (ws: Win[]) => {
+		const out: { t: number; win: Win }[] = [];
+		for (const win of ws) for (let t = win.a; t < SEND; t += win.b) out.push({ t, win });
+		return out.sort((a, b) => a.t - b.t);
+	};
+	/** one sample: from a window, forward and down to its place in a pile */
+	const fall = (e: { t: number; win: Win }, j: number, slot: V3, ca: RGBA, cb: RGBA, kind: 1 | 4, leave = 0) => {
+		const from = cloud.at(e.win.u0 + rand() * (e.win.u1 - e.win.u0), e.win.v0 + rand() * (e.win.v1 - e.win.v0), zf - 0.02);
+		const drop = from[1] - slot[1];
+		fl.add(
+			from,
+			[from[0], from[1] - drop * 0.25, from[2] - (from[2] - slot[2]) * 0.35],
+			[slot[0], slot[1] + drop * 0.3, slot[2] + (from[2] - slot[2]) * 0.15],
+			slot,
+			[e.t + j * 0.07 + rand() * 0.06, 1.6 + rand() * 0.8, leave, kind],
+			[rand(), size, 0, 1],
+			ca,
+			cb
+		);
+	};
+	/** a line of faint dots on the water, or up from it */
+	const line = (a: V3, b: V3, step: number, col: RGBA, r: number, when?: number) => {
+		const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+		for (let i = 0; i <= n; i++) {
+			const p = mix(a, b, i / n);
+			if (when === undefined) fl.still(p, size * r, col, 0, rand());
+			else fl.add(p, p, p, p, [when + rand() * 0.3, 0.9, 1, 1], [rand(), size * r, 0, 1], col, col);
+		}
+	};
+
+	if (how === 'two') {
+		// two options: the same number of samples each, so the narrow one stands taller
+		const sw = cols * 0.105, sn = sw / 2.6;
+		const peak = cols * 0.075;
+		const n = Math.round(peak * sw * 2.5066);
+		const mid = (Math.min(...us) + Math.max(...us)) / 2;
+		const sides = [
+			{ c0: -cols * 0.25, sigma: sw, col: PALE, ws: wins.filter((w) => (w.u0 + w.u1) / 2 < mid) },
+			{ c0: cols * 0.25, sigma: sn, col: GOLD, ws: wins.filter((w) => (w.u0 + w.u1) / 2 >= mid) }
+		];
+		for (const side of sides) {
+			const values = bell(n);
+			const ev = events(side.ws);
+			const each = n / ev.length;
+			const stack = new Map<number, number>();
+			let owed = 0, next = 0;
+			for (const e of ev) {
+				owed += each;
+				const m = Math.floor(owed);
+				owed -= m;
+				for (let j = 0; j < m && next < n; j++) {
+					const c = Math.round(side.c0 + Math.max(-3.1, Math.min(3.1, values[next++])) * side.sigma);
+					const row = stack.get(c) ?? 0;
+					stack.set(c, row + 1);
+					fall(e, j, at(c, row), [255, 236, 204, 255], side.col, 1);
+				}
+			}
+			// the line each stands on
+			const half = 3.3 * side.sigma;
+			line([cx + (side.c0 - half) * pitch, base, zb], [cx + (side.c0 + half) * pitch, base, zb], pitch * 1.2, FAINT_LINE, 0.7);
+		}
+		// the one to take: its line lights once both stand
+		const s = sides[1], half = 3.3 * s.sigma;
+		line([cx + (s.c0 - half) * pitch, base - pitch * 0.3, zb], [cx + (s.c0 + half) * pitch, base - pitch * 0.3, zb], pitch * 0.7, GOLD, 0.8, SEND + 1.4);
+		return fl.data();
+	}
+
+	// 'narrow': one wide distribution across a limit, then a narrow one clear of it
+	const sp = cols * 0.16, sq = sp * 0.4;
+	const mp = 0, mq = -0.45 * sp, limit = 0.55 * sp;
+	const peak = cols * 0.12;
+	const n = Math.round(peak * sp * 2.5066);
+	const values = bell(n);
+	const ev = events(wins);
+	const each = n / ev.length;
+	const stack = new Map<number, number>();
+	const prior: { c: number; slot: V3; v: number; e: { t: number; win: Win }; j: number }[] = [];
+	let owed = 0, next = 0;
+	for (const e of ev) {
+		owed += each;
+		const m = Math.floor(owed);
+		owed -= m;
+		for (let j = 0; j < m && next < n; j++) {
+			const v = Math.max(-3.1, Math.min(3.1, values[next++]));
+			const c = Math.round(mp + v * sp);
+			const row = stack.get(c) ?? 0;
+			stack.set(c, row + 1);
+			prior.push({ c, slot: at(c, row), v, e, j });
+		}
+	}
+	// the narrow one: the same samples in the same order of value (none crosses another on the way)
+	const order = [...prior.keys()].sort((a, b) => prior[a].v - prior[b].v);
+	const post = new Map<number, number>();
+	order.forEach((i, rank) => {
+		const q = prior[i];
+		const c = Math.round(mq + probit((rank + 0.5) / prior.length) * sq);
+		const row = post.get(c) ?? 0;
+		post.set(c, row + 1);
+		const to = at(c, row);
+		const over = q.c >= limit;
+		const go = GATHER + rand() * 0.7;
+		fall(q.e, q.j, q.slot, [255, 236, 204, 255], over ? PALE : GOLD, 4, go);
+		const lift = (Math.abs(to[0] - q.slot[0]) * 0.35 + pitch * 2) * (0.8 + rand() * 0.4);
+		fl.add(q.slot, plus(q.slot, 0, lift, 0), plus(to, 0, lift, 0), to, [go, GATHER_D * (0.75 + rand() * 0.25), 0, 5], [rand(), size, 0, 1], over ? PALE : GOLD, GOLD);
+	});
+	// the line on the water, the limit standing up from it, and what the wide one was, left as a trace
+	const span = 3.4 * sp;
+	line([cx + (mp - span) * pitch, base, zb], [cx + (mp + span) * pitch, base, zb], pitch * 1.2, FAINT_LINE, 0.7);
+	const tall = (n / (sq * 2.5066)) * 1.15;
+	line([cx + limit * pitch, base, zb], [cx + limit * pitch, base + tall * pitch, zb], pitch * 0.8, [222, 230, 242, 235], 1);
+	for (let c = -span; c <= span; c += 0.9) {
+		const h = (n / (sp * 2.5066)) * Math.exp((-0.5 * (c - mp) * (c - mp)) / (sp * sp));
+		if (h < 0.4) continue;
+		const p: V3 = [cx + c * pitch, base + h * pitch, zb];
+		fl.add(p, p, p, p, [GATHER + 0.4, 1.2, 1, 1], [rand(), size * 0.9, 0, 1], [160, 178, 204, 200], [160, 178, 204, 200]);
 	}
 	return fl.data();
 }
 
-// ---- 2 · the net ----------------------------------------------------------------------------------
+// ---- 2 · signals ----------------------------------------------------------------------------------
 
-/** A line of the net, in the plate's own coordinates: where it runs, when the light reaches its
- *  start (s after a wave begins) and how long the light takes to run its length. An arc crosses the
- *  air between two buildings; a straight line lies on the facade across the plaza. */
-export type Line = { from: [number, number]; to: [number, number]; start: number; dur: number; arc: boolean };
-export type Net = { lines: Line[] };
+/** One hop of a signal: which two windows, in which wave, when (s after the wave starts), how long. */
+export type Link = { from: number; to: number; wave: number; start: number; dur: number; arc: boolean };
+export type Net = { links: Link[]; wires: [number, number][] };
 
-/** an arc from the building on the left · one floor to the next · the length of a floor · an arc to the right */
-const IN = 0.9, FLOOR = 0.17, ALONG = 0.95, OUT = 0.9;
+const IN = 0.85, STEP = 0.34, OUT = 0.85;
 
-/** The buildings round the plaza are the nodes of one net. Its lines glow evenly: arcs join building
- *  to building, and on the facade across the plaza a line runs along every floor with risers between
- *  them. In every wave the light leaves the building on the left, comes down the facade floor by
- *  floor and along each floor, and goes on to the building on the right; the rooms it passes take a
- *  new state, and the windows on the right answer. Writes, for each window, when a wave reaches it
- *  (a) and in which of the four waves it is lit (b). `wins` holds the facade's windows first (row by
- *  row), then the others. */
-export function wire(wins: Win[], l: { cols: number; rows: number; x0: number; dx: number; y0: number; dy: number }, seed: number): Net {
+/** The facade across the plaza is the net: each column of windows is a layer, each window a node
+ *  wired to its neighbours in the next column. In every wave a few signals leave windows of the
+ *  building on the left, thread their way through the net, and reach the building on the right,
+ *  whose windows answer. Writes, for each window, when a wave reaches it (a) and which waves it
+ *  takes part in (b). `wins` holds the net's windows first (row by row), then the others. */
+export function wire(wins: Win[], cols: number, rows: number, seed: number): Net {
 	const rand = mulberry32(seed);
-	const { cols, rows } = l;
-	const sides = wins.map((w, i) => ({ i, u: (w.u0 + w.u1) / 2, v: (w.v0 + w.v1) / 2 })).filter((x) => x.i >= cols * rows);
-	const left = sides.filter((x) => x.u < 0.33).sort((a, b) => b.u - a.u), right = sides.filter((x) => x.u > 0.67).sort((a, b) => a.u - b.u);
-	// the facade's grid: a line under the roof and under every floor, a riser at each end and in the middle
-	const xl = l.x0 - l.dx / 2, xr = l.x0 + (cols - 0.5) * l.dx;
-	const floor = (r: number) => l.y0 + (r - 0.5) * l.dy;
-	const lines: Line[] = [];
-	for (let r = 0; r <= rows; r++) lines.push({ from: [xl, floor(r)], to: [xr, floor(r)], start: IN + r * FLOOR, dur: ALONG, arc: false });
-	for (const k of [0, 0.5, 1]) {
-		const u = xl + (xr - xl) * k;
-		lines.push({ from: [u, floor(0)], to: [u, floor(rows)], start: IN + k * ALONG, dur: rows * FLOOR, arc: false });
-	}
-	// arcs: three from windows of the building on the left to the near riser, three from the far riser
-	// to windows of the building on the right, each meeting the riser at a floor of about its own height
-	const pick = <T,>(xs: T[], n: number) => Array.from({ length: n }, (_, i) => xs[Math.min(xs.length - 1, Math.round((i * (xs.length - 1)) / Math.max(1, n - 1)))]);
-	const srcs = left.filter((x) => x.u > 0.14 && x.v > 0.25 && x.v < 0.55).slice(0, 3).sort((a, b) => a.v - b.v);
-	const dsts = pick(right.filter((x) => x.u < 0.84), 3).sort((a, b) => a.v - b.v);
-	srcs.forEach((x, i) => lines.push({ from: [x.u, x.v], to: [xl, floor(2 * i)], start: 0, dur: IN + 2 * i * FLOOR, arc: true }));
-	const leave = [2, 3, 4].map((r) => Math.min(rows, r));
-	dsts.forEach((x, i) => lines.push({ from: [xr, floor(leave[i])], to: [x.u, x.v], start: IN + leave[i] * FLOOR + ALONG, dur: OUT, arc: true }));
-
-	const end = IN + 3 * FLOOR + ALONG + OUT;
+	const node = (c: number, r: number) => r * cols + c;
+	const sides = wins.map((w, i) => ({ i, u: (w.u0 + w.u1) / 2 })).filter((x) => x.i >= cols * rows);
+	const left = sides.filter((x) => x.u < 0.33).sort((a, b) => b.u - a.u).slice(0, 9), right = sides.filter((x) => x.u > 0.67);
 	wins.forEach((w, i) => {
 		w.b = 0;
-		if (i < cols * rows) {
-			const c = i % cols, r = Math.floor(i / cols);
-			w.a = IN + (r + 0.5) * FLOOR + ((c + 0.5) / cols) * ALONG;
-		} else w.a = (w.u0 + w.u1) / 2 < 0.5 ? 0 : end;
+		w.a = i < cols * rows ? IN + (i % cols) * STEP : (w.u0 + w.u1) / 2 < 0.5 ? 0 : IN + (cols - 1) * STEP + OUT;
 	});
+	const wires: [number, number][] = [];
+	for (let c = 0; c + 1 < cols; c++) for (let r = 0; r < rows; r++) for (let d = -1; d <= 1; d++) if (r + d >= 0 && r + d < rows) wires.push([node(c, r), node(c + 1, r + d)]);
+	const links: Link[] = [];
 	for (let k = 0; k < 4; k++) {
-		// the rooms of the facade take a new pattern with each wave, as do the windows that answer
-		for (let i = 0; i < cols * rows; i++) if (rand() < 0.5) wins[i].b |= 1 << k;
-		for (const x of right) if (rand() < 0.5) wins[x.i].b |= 1 << k;
-		for (const x of left) if (rand() < 0.4) wins[x.i].b |= 1 << k;
-		for (const x of srcs) wins[x.i].b |= 1 << k;
-		for (const x of dsts) wins[x.i].b |= 1 << k;
+		for (let t = 0; t < 4; t++) {
+			const src = left[Math.floor(rand() * left.length)].i;
+			let r = Math.floor(rand() * rows);
+			wins[src].b |= 1 << k;
+			links.push({ from: src, to: node(0, r), wave: k, start: 0, dur: IN, arc: true });
+			for (let c = 0; c + 1 < cols; c++) {
+				wins[node(c, r)].b |= 1 << k;
+				const step = Math.floor(rand() * 3) - 1;
+				const next = Math.max(0, Math.min(rows - 1, r + step));
+				links.push({ from: node(c, r), to: node(c + 1, next), wave: k, start: IN + c * STEP, dur: STEP, arc: false });
+				r = next;
+			}
+			wins[node(cols - 1, r)].b |= 1 << k;
+			const dst = right[Math.floor(rand() * right.length)].i;
+			wins[dst].b |= 1 << k;
+			links.push({ from: node(cols - 1, r), to: dst, wave: k, start: IN + (cols - 1) * STEP, dur: OUT, arc: true });
+		}
+		// the building on the right answers with a pattern of its own each time
+		for (const x of right) if (rand() < 0.45) wins[x.i].b |= 1 << k;
 	}
-	return { lines };
+	return { links, wires };
 }
 
-/** The lines of the net as even rows of dots: each dot takes the light when the wave passes it and
- *  holds it for a while, so that a line lights along its length and then glows as a whole. A small
- *  view draws its working dots larger than their place (see `sizeK` in engine.ts): `small` says by
- *  how much, so that the rows stay rows of dots there. */
-export function signals(cloud: Cloud, wins: Win[], net: Net, cells: number, look: Look, small = 1): FlowData {
+/** The wires of the net as faint rows of dots, and the trains of dots that run along them. */
+export function signals(cloud: Cloud, wins: Win[], net: Net, seed: number, look: Look): FlowData {
+	const rand = mulberry32(seed);
 	const fl = new Flow(look.work);
-	// the facade is flat: its lines lie on one plane, a little in front of the glass
-	const zf = median(wins.slice(0, cells).map((w) => cloud.zAt((w.u0 + w.u1) / 2, (w.v0 + w.v1) / 2))) - 0.04;
-	const BASE: RGBA = [150, 188, 228, 112], LIT: RGBA = [230, 242, 255, 255];
-	/** the diameter of a dot of the net, and how far forward the camera stands when the net is at work */
-	const DOT = 2.5 / Math.sqrt(small), CAM = 1.2;
-	for (const l of net.lines) {
-		let a: V3, b: V3, p1: V3, p2: V3;
+	const centre = (w: Win) => cloud.at((w.u0 + w.u1) / 2, (w.v0 + w.v1) / 2);
+	const cycle = 4 * WAVE;
+	const FAINT: RGBA = [176, 206, 236, 150];
+	for (const [i, j] of net.wires) {
+		const a = plus(centre(wins[i]), 0, 0, -0.04), b = plus(centre(wins[j]), 0, 0, -0.04);
+		for (let n = 1; n < 24; n++) {
+			const p = mix(a, b, n / 24);
+			fl.still(p, px(1.5, p[2]), FAINT, 0, rand());
+		}
+	}
+	for (const l of net.links) {
+		const a = plus(centre(wins[l.from]), 0, 0, -0.04), b = plus(centre(wins[l.to]), 0, 0, -0.04);
+		const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+		const lift = l.arc ? 0.16 * d + 0.1 : 0, out = l.arc ? -0.1 * d : 0;
+		const p1 = plus(mix(a, b, 0.3), 0, lift, out), p2 = plus(mix(a, b, 0.7), 0, lift, out);
+		const z = (a[2] + b[2]) / 2;
 		if (l.arc) {
-			const onFacade = (u: number) => u > 0.335 && u < 0.665;
-			a = onFacade(l.from[0]) ? cloud.at(l.from[0], l.from[1], zf) : plus(cloud.at(l.from[0], l.from[1]), 0, 0, -0.04);
-			b = onFacade(l.to[0]) ? cloud.at(l.to[0], l.to[1], zf) : plus(cloud.at(l.to[0], l.to[1]), 0, 0, -0.04);
-			// a low arc: it rises with the distance it crosses
-			const lift = 0.2 * Math.abs(b[0] - a[0]) + 0.03;
-			p1 = plus(mix(a, b, 0.3), 0, lift, 0);
-			p2 = plus(mix(a, b, 0.7), 0, lift, 0);
-		} else {
-			a = cloud.at(l.from[0], l.from[1], zf);
-			b = cloud.at(l.to[0], l.to[1], zf);
-			p1 = mix(a, b, 1 / 3);
-			p2 = mix(a, b, 2 / 3);
+			for (let n = 1; n < 34; n++) {
+				const e = n / 34, v = 1 - e;
+				const p = [0, 1, 2].map((i) => v * v * v * a[i] + 3 * v * v * e * p1[i] + 3 * v * e * e * p2[i] + e * e * e * b[i]) as V3;
+				fl.still(p, px(1.7, p[2]), FAINT, 0, rand());
+			}
 		}
-		const at = (e: number): V3 => {
-			const v = 1 - e;
-			return [0, 1, 2].map((i) => v * v * v * a[i] + 3 * v * v * e * p1[i] + 3 * v * e * e * p2[i] + e * e * e * b[i]) as V3;
-		};
-		// dots of one size at one pitch as the camera sees them, whatever the line's length and depth
-		const seen = (p: V3): [number, number] => [p[0] / (p[2] - CAM), p[1] / (p[2] - CAM)];
-		let len = 0, prev = seen(a);
-		const cum = [0];
-		for (let i = 1; i <= 64; i++) {
-			const q = seen(at(i / 64));
-			len += Math.hypot(q[0] - prev[0], q[1] - prev[1]);
-			cum.push(len);
-			prev = q;
-		}
-		const n = Math.max(2, Math.round((len * REF) / (DOT * look.work * 1.9 * small)));
-		let seg = 0;
-		for (let i = 0; i <= n; i++) {
-			const want = (i / n) * len;
-			while (seg < 63 && cum[seg + 1] < want) seg++;
-			const e = (seg + (want - cum[seg]) / Math.max(1e-9, cum[seg + 1] - cum[seg])) / 64;
-			const p = at(e);
-			fl.glow(p, px(DOT, p[2] - CAM), l.start + e * l.dur, 0.75, WAVE, BASE, LIT);
+		// a signal is a small bright knot of dots with a short tail
+		const n = l.arc ? 34 : 22;
+		for (let j = 0; j < n; j++) {
+			const lag = j < 8 ? 0 : (j - 8) / (n - 8);
+			const fade = Math.round(255 * (1 - lag) * (1 - lag));
+			fl.add(
+				a,
+				p1,
+				p2,
+				b,
+				[l.wave * WAVE + l.start + lag * (l.arc ? 0.16 : 0.07), l.dur, cycle, 0],
+				[rand(), px(j < 8 ? 3.0 : 2.3, z), j < 8 ? 0.005 * (z / 6) : 0, 1],
+				[226, 240, 255, fade],
+				[255, 236, 200, fade]
+			);
 		}
 	}
 	return fl.data();

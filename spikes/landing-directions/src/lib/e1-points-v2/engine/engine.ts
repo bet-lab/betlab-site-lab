@@ -1,7 +1,7 @@
 // Draws places on one canvas. The caller owns the loop and says, each frame, which places to draw
 // where and how (a view); this keeps what is loaded, each place's working clock, and the lenses.
 import type { TopicId } from '#lib/site/topics.js';
-import { paths, TRAIL } from './air.js';
+import { readWays, TRAIL } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid } from './cloud.js';
 import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type PathGPU, type Rect } from './gl.js';
 import type { Grain } from './grain.js';
@@ -29,7 +29,44 @@ export type View = {
 };
 
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; air?: PathGPU; clock: number; idle: number };
+type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; air?: PathGPU; film?: Film; clock: number; idle: number };
+
+/** A film that plays off the page, muted, round and round; null if it cannot play here. */
+function openFilm(src: (ext: string) => string, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
+	const video = document.createElement('video');
+	const mp4 = video.canPlayType('video/mp4; codecs="avc1.42E01E"') !== '';
+	if (!mp4 && video.canPlayType('video/webm; codecs="vp9"') === '') return Promise.resolve(null);
+	video.muted = true;
+	video.loop = true;
+	video.playsInline = true;
+	video.preload = 'auto';
+	video.src = src(mp4 ? 'mp4' : 'webm');
+	return new Promise((done) => {
+		const end = (ok: boolean) => {
+			clearTimeout(late);
+			video.removeEventListener('loadeddata', yes);
+			video.removeEventListener('error', no);
+			signal?.removeEventListener('abort', no);
+			if (!ok) shut(video);
+			done(ok ? video : null);
+		};
+		const yes = () => end(true),
+			no = () => end(false);
+		const late = setTimeout(no, 15000);
+		video.addEventListener('loadeddata', yes);
+		video.addEventListener('error', no);
+		signal?.addEventListener('abort', no);
+		video.load();
+	});
+}
+
+/** Stops a film and lets go of what it holds. */
+function shut(video: HTMLVideoElement) {
+	video.pause();
+	video.removeAttribute('src');
+	video.load();
+}
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -83,6 +120,12 @@ export class Points {
 	private pending = new Map<TopicId, Promise<void>>();
 	private gone = false;
 	private time = 0;
+	// a hidden tab draws nothing, so nothing would stop its films: they stop here
+	private onHide = () => {
+		if (document.hidden) this.hold();
+	};
+	// nor does a canvas whose drawing surface the browser has taken away
+	private onLost = () => this.hold();
 	readonly kind: Kind;
 	w = 1;
 	h = 1;
@@ -95,6 +138,13 @@ export class Points {
 	) {
 		this.glx = new DotsGL(canvas);
 		this.kind = phone ? 'phone' : 'wide';
+		document.addEventListener('visibilitychange', this.onHide);
+		canvas.addEventListener('webglcontextlost', this.onLost);
+	}
+
+	/** Stops every film; for a frame that draws nothing (the stage off the screen or covered, the surface lost). */
+	hold() {
+		for (const p of this.loaded.values()) if (p.film && !p.film.video.paused) p.film.video.pause();
 	}
 
 	plateOf(id: TopicId): Plate {
@@ -107,12 +157,16 @@ export class Points {
 		if (known) return known;
 		const run = (async () => {
 			const def = placeOf(id), plate = this.plateOf(id);
-			const [colour, depth, field] = await Promise.all([
+			const [colour, depth, ways, video] = await Promise.all([
 				loadGrid(this.media(`${plate.file}-c.webp`), signal),
 				loadGrid(this.media(`${plate.file}-d.png`), signal),
-				def.air ? loadGrid(this.media(`${plate.file}-f.png`), signal) : undefined
+				def.ways ? fetch(this.media(def.ways), { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
+				def.video ? openFilm((ext) => this.media(`${def.video}.${ext}`), signal) : null
 			]);
-			if (this.gone) return;
+			if (this.gone) {
+				if (video) shut(video);
+				return;
+			}
 			const tall = plate.aspect < 1;
 			const w = def.windows?.(tall) ?? { wins: [] };
 			const zone = def.zone;
@@ -130,14 +184,19 @@ export class Points {
 					seed: 7 + plate.file.length * 31,
 					windows: w.wins,
 					zone: zone ? (u, v) => zone(u, v, tall) : undefined,
-					far: def.far
+					far: def.far,
+					// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
+					night: def.video ? 0.5 : undefined
 				},
 				grid,
 				depth
 			);
 			const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
-			const air = field ? paths(field, this.kind, plate.aspect, 61) : undefined;
-			if (this.gone) return;
+			const air = ways ? readWays(ways, this.kind, this.glx.maxTex) : undefined;
+			if (this.gone) {
+				if (video) shut(video);
+				return;
+			}
 			this.loaded.set(id, {
 				def,
 				plate,
@@ -145,6 +204,7 @@ export class Points {
 				cloud: this.glx.uploadCloud(cloud),
 				flow: this.glx.uploadFlow(flow),
 				air: air && this.glx.uploadPaths(air, TRAIL),
+				film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 				clock: 0,
 				idle: 0
 			});
@@ -168,7 +228,10 @@ export class Points {
 	}
 
 	render(views: View[], dt: number) {
-		if (this.gone || this.lost) return;
+		if (this.gone || this.lost) {
+			this.hold();
+			return;
+		}
 		this.time += dt;
 		// clocks: a place's dots work while some view asks for them, and start over once none does
 		for (const [id, p] of this.loaded) {
@@ -180,6 +243,17 @@ export class Points {
 				if (floor > p.clock) p.clock = floor;
 				if (p.def.cycle && p.clock >= p.def.cycle) p.clock -= p.def.cycle;
 			} else if ((p.idle += dt) > 0.5) p.clock = 0;
+			// a film plays while its place is seen, and its newest frame colours the dots
+			const f = p.film;
+			if (f) {
+				const seen = !document.hidden && views.some((v) => v.id === id && v.alpha > 0.001);
+				if (seen && f.video.paused) f.video.play().catch(() => {});
+				else if (!seen && !f.video.paused) f.video.pause();
+				if (f.video.readyState >= 2 && f.video.currentTime !== f.at) {
+					this.glx.frame(f.tex, f.video);
+					f.at = f.video.currentTime;
+				}
+			}
 		}
 		this.glx.begin(this.time);
 		for (const v of views) {
@@ -212,7 +286,9 @@ export class Points {
 				add: dots,
 				share: share * thin,
 				depth: g.depth,
-				rim: g.rim
+				rim: g.rim,
+				film: p.film && p.film.at >= 0 ? p.film.tex : null,
+				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA)
 			});
 			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
 			if (p.air && p.def.air)
@@ -230,6 +306,9 @@ export class Points {
 
 	dispose() {
 		this.gone = true;
+		document.removeEventListener('visibilitychange', this.onHide);
+		this.canvas.removeEventListener('webglcontextlost', this.onLost);
+		for (const p of this.loaded.values()) if (p.film) shut(p.film.video);
 		this.loaded.clear();
 		this.glx.dispose();
 	}

@@ -15,7 +15,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
 	import { carry, getSite, media, still } from './context.js';
-	import { say } from './copy.js';
+	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
@@ -273,7 +273,10 @@
 			raf = requestAnimationFrame(frame);
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
-			if (!seen) return;
+			if (!seen) {
+				eng.hold();
+				return;
+			}
 			const tr = track.getBoundingClientRect();
 			const target = Math.min(LEN, Math.max(0, -tr.top / full.h));
 			// once the stage starts to leave at its end, the band under the head line moves down the canvas with it
@@ -290,6 +293,7 @@
 					// nothing of the stage shows
 					at = target;
 					qa = 0;
+					eng.hold();
 					return;
 				}
 			}
@@ -433,7 +437,7 @@
 				<!-- its size is known before it loads, so the page has its final shape from the start -->
 				<img
 					src={still(topic.id, phone ? 'tall' : 'wide')}
-					alt={say.scenes[topic.id][lang]}
+					alt={sceneOf(topic.id, lang)}
 					width={phone ? 780 : 1920}
 					height={phone ? 1486 : 1056}
 					loading="lazy"
@@ -478,7 +482,7 @@
 						<li>
 							<a href={site.to(`research/${topic.slug}/`)} onclick={carry}>
 								<span class="pic" data-e1v2-pic>
-									<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
+									<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="600" height="750" loading="lazy" decoding="async" />
 								</span>
 								<span class="txt">
 									<strong lang="en">{topic.name}</strong>

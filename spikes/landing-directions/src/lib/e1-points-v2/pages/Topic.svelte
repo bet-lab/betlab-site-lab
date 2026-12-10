@@ -85,7 +85,7 @@
 		<div class="sec-head">
 			<h2 class="h-sec">{t.inThisArea[lang]}</h2>
 			{#if papers.length > 6}
-				<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
+				<a class="link" href={site.to('publications/', { area: topic.slug })}>{t.allInArea[lang]}</a>
 			{/if}
 		</div>
 		<ul class="rows">
