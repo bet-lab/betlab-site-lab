@@ -19,7 +19,8 @@ export type RefTags = {
 	/** 묶음: the set it is listed under on those pages (sets.ts), and its heading inside the set. */
 	set: string;
 	section?: string;
-	/** 쓰인 시안: studies built on it, as `<project>/<study slug>`. */
+	/** 쓰인 시안: studies built on it, as `<project>/<study slug>`, and idea pages of ours built on it,
+	 * as `<project>/idea-<slug>` (the page's mark key). A page lists its own project's only. */
 	usedIn?: string[];
 };
 

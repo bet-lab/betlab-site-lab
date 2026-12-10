@@ -1,5 +1,5 @@
 // Checks the hub's one reference list (src/lib/library/): every mark key once per project, every set,
-// section and source known, every study an item names built. `pnpm build` runs it first, so a broken
+// section and source known, every study and idea page an item names built. `pnpm build` runs it first, so a broken
 // list fails the build (and CI) before any page is made.
 //   node scripts/library-check.mjs   exit 1 and list what is wrong, else say how many items it holds
 //
@@ -24,7 +24,7 @@ registerHooks({
 	}
 });
 
-const { library, problems } = await import('../src/lib/library/index.js');
+const { library, problems, markKey } = await import('../src/lib/library/index.js');
 const { directions: betlab } = await import('../src/lib/directions.js');
 const { directions: dartwork } = await import('../src/lib/dartwork/directions.js');
 
@@ -33,7 +33,10 @@ const found = problems();
 for (const item of library)
 	for (const used of item.tags.usedIn ?? []) {
 		const [project, slug] = used.split('/');
-		if (!studies[project]?.some((d) => d.slug === slug)) found.push(`${item.kind} ${item.slug}: no study ${used}`);
+		// An idea page of the project, named by its mark key (idea-<slug>), or one of its studies.
+		if (slug.startsWith('idea-')) {
+			if (!library.some((i) => i.kind === 'idea' && i.tags.projects.includes(project) && markKey(i) === slug)) found.push(`${item.kind} ${item.slug}: no idea page ${used}`);
+		} else if (!studies[project]?.some((d) => d.slug === slug)) found.push(`${item.kind} ${item.slug}: no study ${used}`);
 	}
 
 if (found.length > 0) {
