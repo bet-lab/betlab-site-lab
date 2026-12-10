@@ -1,13 +1,13 @@
 <script lang="ts">
-	// Every publication of the lab's record, by year. Two choices narrow the list: the research area
-	// and the kind of publication. Each area has a sign made of a few dots; a publication carries the
-	// signs of its areas, and the sign of the area chosen (or pointed at) takes the light down the list.
-	// Both choices are written into the address: `?area=<an area's address>` (the link an area's own
-	// page uses) and `&type=<kind>`.
+	// Every publication of the lab's record, in three parts by kind — journal articles, conference
+	// papers, other publications — and each part by year. One choice narrows the list: the research
+	// area. Each area has a sign made of a few dots; a publication carries the signs of its areas, and
+	// the sign of the area chosen (or pointed at) takes the light down the list. The choice is written
+	// into the address as `?area=<an area's address>` (the link an area's own page uses).
 	import { afterNavigate, goto } from '$app/navigation';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
-	import type { Work, WorkType } from '#lib/site/works.js';
+	import type { Work } from '#lib/site/works.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import WorkRow from '../WorkRow.svelte';
@@ -15,56 +15,30 @@
 	const site = getSite();
 	const lang = $derived(site.lang);
 
-	const types = ['all', 'journal', 'conference', 'other'] as const;
 	let area = $state<TopicId | 'all'>('all');
-	let type = $state<WorkType | 'all'>('all');
 	/** the area whose choice is under the pointer or has the focus */
 	let near = $state<TopicId | null>(null);
 	const lit = $derived(area === 'all' ? near : area);
-	/**
-	 * A candidate under comparison (`?by=kind`): the list in parts by the kind of publication, each
-	 * part by year, in place of the choice of kind.
-	 */
-	let byKind = $state(false);
 
 	// The address is read in the browser only: a prerendered page has no query.
-	// Values the page does not know stand for All.
+	// A value the page does not know stands for All.
 	afterNavigate(({ to }) => {
-		const query = to?.url.searchParams;
-		area = topics.find((x) => x.slug === query?.get('area'))?.id ?? 'all';
-		type = types.find((k) => k === query?.get('type')) ?? 'all';
-		byKind = query?.get('by') === 'kind';
+		area = topics.find((x) => x.slug === to?.url.searchParams.get('area'))?.id ?? 'all';
 	});
 
 	/**
-	 * A choice goes into the address too, in place of the current history entry, so that a reload,
+	 * The choice goes into the address too, in place of the current history entry, so that a reload,
 	 * the other language's link and a way back all keep it. Other parts of the query stay.
 	 */
-	const write = () => {
+	const choose = (next: TopicId | 'all') => {
+		area = next;
 		const url = new URL(location.href);
 		const slug = topics.find((x) => x.id === area)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		if (type !== 'all') url.searchParams.set('type', type);
-		else url.searchParams.delete('type');
 		void goto(url, { shallow: true, replace: true });
 	};
-	const choose = (next: TopicId | 'all') => {
-		area = next;
-		write();
-	};
-	const chooseType = (next: WorkType | 'all') => {
-		type = next;
-		write();
-	};
 
-	const shown = $derived(recent.filter((w) => (type === 'all' || w.type === type) && (area === 'all' || topicsOf(w).includes(area))));
-	// What a screen reader hears when a choice changes the list: the choices in force, never a count
-	// (the page shows no number of publications), and that nothing matches when so. The choices lead
-	// even then, so moving between two empty results still changes what is read.
-	const choices = $derived(
-		`${area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? '')} · ${t.filterType[lang]}: ${t.types[type][lang]}`
-	);
 	const byYear = (list: Work[]) => {
 		const by: { year: number; items: Work[] }[] = [];
 		for (const w of list) {
@@ -74,27 +48,16 @@
 		}
 		return by;
 	};
-	const years = $derived(byYear(shown));
-
-	const kinds = [
-		{ id: 'journal', name: { en: 'Journal Articles', ko: '학술지 논문' } },
-		{ id: 'conference', name: { en: 'Conference Papers', ko: '학술대회 논문' } },
-		{ id: 'other', name: { en: 'Other Publications', ko: '기타' } }
-	] as const;
+	const kinds = ['journal', 'conference', 'other'] as const;
 	const inArea = $derived(recent.filter((w) => area === 'all' || topicsOf(w).includes(area)));
+	/** the parts that have something in the chosen area, in their order */
 	const parts = $derived(
-		kinds.map((k) => ({ ...k, years: byYear(inArea.filter((w) => w.type === k.id)) })).filter((k) => k.years.length > 0)
+		kinds.map((id) => ({ id, years: byYear(inArea.filter((w) => w.type === id)) })).filter((k) => k.years.length > 0)
 	);
+	// What a screen reader hears when the choice changes the list: the area chosen, never a count
+	// (the page shows no number of publications), and that nothing matches when so.
 	const areaName = $derived(area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? ''));
-	const status = $derived(
-		byKind
-			? parts.length === 0
-				? `${areaName} — ${t.none[lang]}`
-				: areaName
-			: shown.length === 0
-				? `${choices} — ${t.none[lang]}`
-				: choices
-	);
+	const status = $derived(parts.length === 0 ? `${areaName} — ${t.none[lang]}` : areaName);
 </script>
 
 <svelte:head>
@@ -129,59 +92,34 @@
 		{/each}
 	</div>
 	<div class="line">
-		{#if byKind}
-			<nav class="to-kind" aria-label={t.filterType[lang]}>
-				{#each parts as k (k.id)}
-					<a href="#{k.id}">{k.name[lang]}</a>
-				{/each}
-			</nav>
-		{:else}
-			<div class="seg" role="group" aria-label={t.filterType[lang]}>
-				{#each types as k (k)}
-					<button type="button" aria-pressed={type === k} onclick={() => chooseType(k)}>{t.types[k][lang]}</button>
-				{/each}
-			</div>
-		{/if}
+		<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
+			{#each parts as k (k.id)}
+				<a href="#{k.id}">{t.pubKinds[k.id][lang]}</a>
+			{/each}
+		</nav>
 		<p class="status" role="status">{status}</p>
 	</div>
 </div>
 
-{#if byKind}
-	<div class="wrap list">
-		{#each parts as k (k.id)}
-			<section class="kind" id={k.id}>
-				<h2 class="h-sec">{k.name[lang]}</h2>
-				{#each k.years as group (group.year)}
-					<section class="year">
-						<h3>{group.year}</h3>
-						<ul class="rows">
-							{#each group.items as w (w.title + w.venue)}
-								<WorkRow work={w} {lit} />
-							{/each}
-						</ul>
-					</section>
-				{/each}
-			</section>
-		{:else}
-			<p class="none">{t.none[lang]}</p>
-		{/each}
-	</div>
-{:else}
 <div class="wrap list">
-	{#each years as group (group.year)}
-		<section class="year">
-			<h2>{group.year}</h2>
-			<ul class="rows">
-				{#each group.items as w (w.title + w.venue)}
-					<WorkRow work={w} {lit} />
-				{/each}
-			</ul>
+	{#each parts as k (k.id)}
+		<section class="kind" id={k.id}>
+			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
+			{#each k.years as group (group.year)}
+				<section class="year">
+					<h3>{group.year}</h3>
+					<ul class="rows">
+						{#each group.items as w (w.title + w.venue)}
+							<WorkRow work={w} {lit} />
+						{/each}
+					</ul>
+				</section>
+			{/each}
 		</section>
 	{:else}
 		<p class="none">{t.none[lang]}</p>
 	{/each}
 </div>
-{/if}
 
 <style>
 	.opening {
@@ -219,7 +157,7 @@
 	.list {
 		padding-top: 28px;
 	}
-	/* ---- the list in parts by kind ---- */
+	/* ---- the parts ---- */
 	.to-kind {
 		display: flex;
 		flex-wrap: wrap;
