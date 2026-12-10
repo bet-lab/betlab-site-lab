@@ -612,6 +612,12 @@
 		.area {
 			padding-top: 0;
 		}
+		/* at exactly 7 : 5 the frame-beside rules above match too: the sentence under the name comes
+		   back here, and the low frame-on-top rules below decide again */
+		.say p,
+		.area .about {
+			display: block;
+		}
 	}
 	/* the frame on top in a low window: the sentence under the name goes, so the frame can keep more */
 	@media (max-aspect-ratio: 1/1) and (max-height: 440px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 440px), (max-width: 559px) and (max-height: 440px) {
@@ -694,7 +700,7 @@
 		}
 	}
 	/* and lower still: no room for the index under the name; the scroll itself walks the areas */
-	@media (max-aspect-ratio: 1/1) and (max-height: 300px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 300px), (max-width: 559px) and (max-height: 300px) {
+	@media (max-aspect-ratio: 1/1) and (max-height: 330px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 330px), (max-width: 559px) and (max-height: 330px) {
 		.index {
 			display: none;
 		}
