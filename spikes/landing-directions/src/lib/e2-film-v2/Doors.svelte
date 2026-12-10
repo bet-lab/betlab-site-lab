@@ -1,17 +1,22 @@
 <script lang="ts">
-	// The research areas as doors: one strip of each area's frame, side by side. On a wide window all
-	// of them stand in the row and the one under the pointer opens wider; on a small one the strip
-	// runs off the right edge and slides sideways. The frames take the height the last window leaves
-	// them (`.last` in e2.css). A door's frame is the same frame its page opens with.
+	// The research areas as doors: one frame for each area, side by side. On a wide window all of them
+	// stand in the row and the one under the pointer opens wider; on a small one the strip runs off
+	// the right edge and slides sideways. The frames take the height the last window leaves them
+	// (`.last` in e2.css). A door shows its area's frame composed upright, so the subject fills it.
+	// When the row comes into view the doors light one after another: the area's line rises over the
+	// bare photograph and the colour comes in behind it, as it does on the film. Lit, a door keeps
+	// drifting slowly, so the row is never a set of stills.
+	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media } from './context.js';
-	import { scenes, still } from './film/index.js';
+	import { inkOf, photo, still } from './film/index.js';
 	import { carry, thinned } from './motion.js';
 
 	let { items }: { items: Topic[] } = $props();
 
 	const site = getSite();
 	const lang = $derived(site.lang);
+	let lit = $state(false);
 
 	// Reached from the keyboard, a door that stands partly off the strip's edge slides whole into view.
 	const show = (e: FocusEvent & { currentTarget: HTMLAnchorElement }) => {
@@ -24,26 +29,41 @@
 		if (at.left < box.left + gut) strip.scrollBy({ left: at.left - box.left - gut });
 		else if (at.right > box.right - gut) strip.scrollBy({ left: at.right - box.right + gut });
 	};
+
+	/** The row lights once, the first time most of it is in view (or at once, without motion). */
+	const light: Attachment<HTMLElement> = (el) => {
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+			lit = true;
+			return;
+		}
+		const io = new IntersectionObserver(
+			(seen) => {
+				if (seen.some((e) => e.isIntersecting)) {
+					lit = true;
+					io.disconnect();
+				}
+			},
+			{ threshold: 0.45 }
+		);
+		io.observe(el);
+		return () => io.disconnect();
+	};
 </script>
 
-<ul class="doors" {@attach thinned}>
-	{#each items as topic (topic.id)}
-		{@const f = scenes[topic.id]}
-		<li>
+<ul class="doors" class:lit {@attach thinned} {@attach light}>
+	{#each items as topic, i (topic.id)}
+		<li style:--ink={inkOf(topic.id)} style:--at="{i * 0.16}s">
 			<a
 				href={site.to(`research/${topic.slug}/`)}
 				onfocus={show}
 				onclick={(e) => carry(e, e.currentTarget.querySelector<HTMLElement>('.shot'))}
 			>
 				<span class="shot">
-					<img
-						src={media(still(topic.id, 'l'))}
-						alt=""
-						loading="lazy"
-						decoding="async"
-						style:--fx="{f.focus[0] * 100}%"
-						style:--fy="{f.focus[1] * 100}%"
-					/>
+					<span class="pan">
+						<img class="bare" src={media(photo(topic.id, true))} alt="" loading="lazy" decoding="async" />
+						<img class="read" src={media(still(topic.id, 'p'))} alt="" loading="lazy" decoding="async" />
+					</span>
+					<span class="sweep" aria-hidden="true"></span>
 				</span>
 				<span class="words">
 					<strong lang="en">{topic.name}</strong>
@@ -78,14 +98,85 @@
 		background: var(--film-2);
 	}
 	/* The frame keeps its size while the door opens: more of it comes into view on both sides. */
-	img {
+	.pan {
+		position: absolute;
+		inset: 0;
+	}
+	.pan img {
 		position: absolute;
 		inset: 0;
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: var(--fx) var(--fy);
-		transition: scale 0.7s var(--ease);
+	}
+	/* The colour waits under the bare photograph until the area's line has passed over it. */
+	.read {
+		clip-path: inset(100% 0 0 0);
+	}
+	.sweep {
+		position: absolute;
+		inset: 0;
+		border-top: 1.5px solid var(--ink);
+		box-shadow: 0 -10px 24px -14px var(--ink);
+		translate: 0 100%;
+		opacity: 0;
+		pointer-events: none;
+		transition:
+			translate 1.5s var(--ease) var(--at),
+			opacity 0.5s linear calc(var(--at) + 1.15s);
+	}
+	.lit .read {
+		clip-path: inset(0 0 0 0);
+	}
+	.lit .sweep {
+		translate: 0 0;
+		opacity: 0;
+		animation: brink 1.5s var(--ease) var(--at) both;
+	}
+	@keyframes brink {
+		0% {
+			opacity: 0;
+		}
+		12%,
+		70% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+		}
+	}
+	/* Lit, the frame drifts: a slow push and settle, each door on its own beat. */
+	.lit .pan {
+		animation: drift 16s ease-in-out calc(var(--at) + 1.5s) infinite alternate;
+	}
+	@keyframes drift {
+		from {
+			transform: scale(1) translate3d(0, 0, 0);
+		}
+		to {
+			transform: scale(1.045) translate3d(0, -1.2%, 0);
+		}
+	}
+	a:hover .read,
+	a:focus-visible .read {
+		filter: saturate(1.18) brightness(1.04);
+	}
+	.doors .read {
+		transition:
+			clip-path 1.5s var(--ease) var(--at),
+			filter 0.3s var(--ease);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.doors .read,
+		.sweep {
+			transition: none;
+		}
+		.lit .sweep {
+			animation: none;
+		}
+		.lit .pan {
+			animation: none;
+		}
 	}
 	.words {
 		display: grid;
@@ -110,10 +201,6 @@
 	a:hover strong,
 	a:focus-visible strong {
 		text-decoration-color: currentColor;
-	}
-	a:hover img,
-	a:focus-visible img {
-		scale: 1.03;
 	}
 	@media (hover: hover) and (min-width: 901px) {
 		li:has(a:hover),

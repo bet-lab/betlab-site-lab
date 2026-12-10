@@ -144,14 +144,9 @@
 	};
 
 	// Below the film.
-	const journal = works.filter((w) => w.type === 'journal');
-	const papers = journal.slice(0, 4);
+	const papers = works.filter((w) => w.type === 'journal').slice(0, 4);
 	const latest = news.slice(0, 5);
 	const tools = repos.filter((r) => r.docs);
-	const y0 = Math.min(...journal.map((w) => w.year));
-	const y1 = Math.max(...journal.map((w) => w.year));
-	const perYear = Array.from({ length: y1 - y0 + 1 }, (_, i) => journal.filter((w) => w.year === y0 + i).length);
-	const most = Math.max(...perYear);
 </script>
 
 <svelte:head>
@@ -223,33 +218,18 @@
 		</p>
 	</section>
 
+	<!-- The newest papers: their heading stands to the left of the rows, as the lab's line stands
+	     over the page. No count and no chart of how many: the papers speak for themselves. -->
 	<section class="wrap papers">
-		<div class="list">
-			<div class="sec-head">
-				<h2 class="t-sec">{t.recentPapers[lang]}</h2>
-				<a class="link" href={site.to('publications/')}>{t.allPapers[lang]}</a>
-			</div>
-			<ul class="rows">
-				{#each papers as w (w.title)}
-					<WorkRow work={w} />
-				{/each}
-			</ul>
+		<div class="sec-head side">
+			<h2 class="t-sec">{t.recentPapers[lang]}</h2>
+			<a class="link" href={site.to('publications/')}>{t.allPapers[lang]}</a>
 		</div>
-		<figure class="years">
-			<figcaption>{say.papersByYear[lang]}</figcaption>
-			<svg viewBox="0 0 {perYear.length * 24} 96" role="img" aria-label="{say.papersByYear[lang]}, {y0}–{y1}">
-				{#each perYear as n, i (i)}
-					{@const h = (n / most) * 62}
-					{#if n}
-						<rect x={i * 24 + 3} y={78 - h} width="18" height={h} />
-						<text class="n" x={i * 24 + 12} y={78 - h - 5}>{n}</text>
-					{/if}
-				{/each}
-				<line x1="0" x2={perYear.length * 24} y1="78.5" y2="78.5" />
-				<text class="y" x="3" y="93">{y0}</text>
-				<text class="y end" x={perYear.length * 24 - 3} y="93">{y1}</text>
-			</svg>
-		</figure>
+		<ul class="rows">
+			{#each papers as w (w.title)}
+				<WorkRow work={w} />
+			{/each}
+		</ul>
 	</section>
 
 	<div class="wrap two">
@@ -422,43 +402,18 @@
 	}
 	.papers {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 264px;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
 		gap: 72px;
 		margin-top: clamp(84px, 9vw, 132px);
 		align-items: start;
 	}
-	.years {
-		padding-top: 6px;
-	}
-	.years figcaption {
-		font-size: 14.5px;
-		color: var(--ink-2);
-		margin-bottom: 14px;
-	}
-	.years svg {
-		display: block;
-		width: 100%;
-		height: auto;
-		overflow: visible;
-	}
-	.years rect {
-		fill: var(--ink);
-	}
-	.years line {
-		stroke: var(--ink-2);
-		stroke-width: 1;
-	}
-	.years text {
-		font-family: var(--mono);
-		font-size: 10.5px;
-		fill: var(--ink-2);
-	}
-	.years .n {
-		text-anchor: middle;
-		fill: var(--ink);
-	}
-	.years .end {
-		text-anchor: end;
+	/* The heading of the papers stands beside them: the title, and under it the way to all of them. */
+	.sec-head.side {
+		display: grid;
+		justify-items: start;
+		gap: 10px;
+		padding-top: 14px;
+		border-top: 1px solid var(--ink);
 	}
 	.two {
 		display: grid;
@@ -597,9 +552,6 @@
 		.two {
 			grid-template-columns: 1fr;
 			gap: 56px;
-		}
-		.years {
-			max-width: 300px;
 		}
 		.item {
 			grid-template-columns: 1fr;

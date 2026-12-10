@@ -5,6 +5,7 @@
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { contact } from '#lib/site/facts.js';
+	import { topics } from '#lib/site/topics.js';
 	import { addressOf, getSite } from './context.js';
 	import { thinned } from './motion.js';
 
@@ -36,6 +37,11 @@
 			<ul class="menu">
 				{#each menu as m (m.id)}
 					<li><a href={site.to(m.path)}>{m.name}</a></li>
+				{/each}
+			</ul>
+			<ul class="areas">
+				{#each topics as topic (topic.id)}
+					<li><a href={site.to(`research//`)}>{topic.name}</a></li>
 				{/each}
 			</ul>
 			<ul class="reach">
@@ -72,7 +78,7 @@
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 0.9fr) minmax(0, 2fr);
 		gap: 56px;
 		align-items: start;
 	}
@@ -91,7 +97,7 @@
 	}
 	nav {
 		display: grid;
-		grid-template-columns: 1fr 1.25fr;
+		grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 1.2fr);
 		gap: 40px;
 	}
 	li a {
@@ -139,6 +145,7 @@
 			padding: 36px 0 20px;
 		}
 		.grid {
+			grid-template-columns: 1fr;
 			gap: 32px;
 		}
 		nav {
@@ -167,11 +174,13 @@
 			display: block;
 		}
 		.menu,
+		.areas,
 		.reach {
 			display: flex;
 			flex-wrap: wrap;
 			gap: 0 20px;
 		}
+		.areas,
 		.reach {
 			margin-top: 6px;
 		}
@@ -204,7 +213,8 @@
 		nav {
 			display: block;
 		}
-		.menu {
+		.menu,
+		.areas {
 			display: none;
 		}
 		.reach {

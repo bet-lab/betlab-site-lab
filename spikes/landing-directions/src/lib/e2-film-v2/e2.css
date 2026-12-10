@@ -13,7 +13,8 @@
 	--sans: 'Instrument Sans Variable', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
 	--mono: 'Spline Sans Mono Variable', ui-monospace, 'SF Mono', monospace;
 	--head: 64px;
-	--gut: 40px;
+	/* The outer margin follows the window: 60px at 1440, never shut into a narrow middle on a wide one. */
+	--gut: clamp(40px, 4.17vw, 96px);
 	--ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 	min-height: 100vh;
 	background: var(--paper);
@@ -73,7 +74,7 @@
 }
 
 .e2 .wrap {
-	width: min(100% - 2 * var(--gut), 1320px);
+	width: calc(100% - 2 * var(--gut));
 	margin-inline: auto;
 }
 

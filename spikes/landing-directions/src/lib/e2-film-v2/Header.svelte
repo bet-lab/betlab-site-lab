@@ -335,14 +335,19 @@
 		opacity: 1;
 		background: var(--film);
 	}
+	/* The full width of the window: the mark at the left margin, the five menus in the middle, the
+	   languages and Contact at the right margin. A side never gives up room its own things need, so in
+	   a tight window the menus lean off centre rather than run into either. */
 	.bar {
 		position: relative;
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
 		align-items: center;
-		gap: 40px;
+		gap: 24px;
 		height: var(--head);
 	}
 	.mark {
+		justify-self: start;
 		display: flex;
 		align-items: center;
 		padding: 6px 0;
@@ -351,7 +356,6 @@
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		flex: 1;
 	}
 	.item {
 		position: relative;
@@ -381,6 +385,7 @@
 		transform: scaleX(1);
 	}
 	.right {
+		justify-self: end;
 		display: flex;
 		align-items: center;
 		gap: 20px;
@@ -596,6 +601,7 @@
 			display: none;
 		}
 		.bar {
+			display: flex;
 			justify-content: space-between;
 		}
 		.menu {

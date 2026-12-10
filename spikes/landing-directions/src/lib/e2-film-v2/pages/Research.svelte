@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The research areas, one row each: the area's frame of the film, its name, what it is about, and
-	// how many of the lab's publications fall in it. The frame is the door to the area's page.
+	// the way to its publications. The frame is the door to the area's page.
 	import { t } from '#lib/site/copy.js';
-	import { topics, worksOf } from '#lib/site/topics.js';
+	import { topics } from '#lib/site/topics.js';
 	import { getSite, media } from '../context.js';
 	import { pictures, say } from '../copy.js';
 	import { inkOf, scenes, still } from '../film/index.js';
@@ -43,8 +43,8 @@
 					</h2>
 					<p class="about">{topic.about[lang]}</p>
 					<p class="lead-in">{topic.lead[lang]}</p>
-					<p class="count">
-						<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.count[lang](worksOf(topic.id).length)}</a>
+					<p class="papers">
+						<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
 					</p>
 					<p class="sees">{pictures[topic.id][lang]}</p>
 				</div>
@@ -108,7 +108,7 @@
 		max-width: 33em;
 		text-wrap: pretty;
 	}
-	.count {
+	.papers {
 		margin-top: 6px;
 		font-size: 15.5px;
 	}
