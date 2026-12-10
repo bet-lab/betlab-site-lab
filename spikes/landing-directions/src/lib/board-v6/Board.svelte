@@ -86,7 +86,7 @@
 		type SortId,
 		type V5View
 	} from '#lib/board-v6/facets.js';
-	import { elementsOf, parsePin } from '#lib/board-v6/flow.js';
+	import { currentAt, elementsOf, flowOf, parsePin } from '#lib/board-v6/flow.js';
 
 	let { project }: { project: BoardProject } = $props();
 	// Before anything reads the lists: they are the project's from here on (studies.ts).
@@ -603,10 +603,10 @@
 		viewer = { list, startId: id };
 	}
 	/** A study's elements in scroll order. */
-	const flowOf = (slug: string) => [...elementsOf(slug)].sort((a, b) => a.at - b.at);
+	const orderedElements = (slug: string) => [...elementsOf(slug)].sort((a, b) => a.at - b.at);
 	/** "전체 재생" / "흐름 보기": the study live from the top, playing (not with reduced motion). */
 	function playStudy(slug: string) {
-		const els = flowOf(slug);
+		const els = orderedElements(slug);
 		if (!els.length) return;
 		const list = view === 'library' && els.every((e) => order.includes(e.id)) ? order : els.map((e) => e.id);
 		viewer = { list, startId: els[0].id, startAt: 0, autoplay: true };
@@ -615,10 +615,12 @@
 	function openPin(target: string) {
 		const p = parsePin(target);
 		if (!p) return;
-		const els = flowOf(p.slug);
+		const els = orderedElements(p.slug);
 		if (!els.length) return;
 		showRequests = false;
-		viewer = { list: els.map((e) => e.id), startId: els[0].id, startAt: p.pos };
+		const startAt = p.pos;
+		const start = currentAt(flowOf(p.slug, false), startAt) ?? els[0];
+		viewer = { list: els.map((e) => e.id), startId: start.id, startAt };
 	}
 	async function closeViewer(lastId: string) {
 		const id = lastId;
@@ -1042,7 +1044,7 @@
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
 			{#if view === 'compare'}
-				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => flowOf(slug).length > 0} onspec={openSpec} canSpec={hasSpec} />{/await}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={openSpec} canSpec={hasSpec} />{/await}
 			{/if}
 		</Tabs.Content>
 		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->

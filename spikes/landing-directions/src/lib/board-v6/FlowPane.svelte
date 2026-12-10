@@ -114,13 +114,15 @@
 			// instead of jumping and be cut short by the settling retries.
 			if (Math.abs(w.scrollY - y) > 8 || (want && elAt(w.scrollY) !== want))
 				w.scrollTo({ top: y, left: 0, behavior: 'instant' });
+			return want;
 		};
-		go();
+		const destination = go();
 		if (settle) {
 			followMuteUntil = performance.now() + 1500;
 			retries = [300, 900].map((ms) => setTimeout(go, ms));
 		}
 		timers.push(setTimeout(() => (shown = true), settle ? 900 : 0));
+		return destination;
 	}
 
 	// Explicit moves (open, ← →, a jump from the list or a pin).
@@ -142,21 +144,17 @@
 			pendingMove = undefined;
 			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
 			// (`parsePin`) and is carried to that layout.
-			moveTo((ph) => {
+			const destination = moveTo((ph) => {
 				if (move) return move.at(ph);
 				if (playback?.restart) return 0;
 				if (at != null) return ph ? carryPos(study, at, false) : at;
 				return ph ? (e.phoneAt ?? e.at) : e.at;
 			}, true);
 			currentId = e.id;
-			const w = win();
-			if (move && !move.band && w) {
-				const ph = phoneLayout(study, w);
-				const destination = currentAt(flowOf(study, ph), move.at(ph));
-				if (destination) {
-					currentId = destination.id;
-					oncurrent(destination.id);
-				}
+			// A pin or a bar seek names a position. Use the same layout and boundary as the scroll.
+			if (destination && (move ? !move.band : at != null && !nav.play && !playback)) {
+				currentId = destination;
+				oncurrent(destination);
 			}
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
