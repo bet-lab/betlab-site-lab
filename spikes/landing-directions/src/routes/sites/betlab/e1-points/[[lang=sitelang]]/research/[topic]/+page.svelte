@@ -1,0 +1,13 @@
+<script lang="ts">
+	import Topic from '#lib/e1-points/pages/Topic.svelte';
+	import { topicBySlug } from '#lib/site/topics.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	const topic = $derived(topicBySlug(data.slug)!);
+</script>
+
+<!-- A new area is a new page: its place is set up from the start. -->
+{#key topic.id}
+	<Topic {topic} />
+{/key}
