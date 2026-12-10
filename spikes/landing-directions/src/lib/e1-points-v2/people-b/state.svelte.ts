@@ -54,6 +54,13 @@ export const pageOf = (pathname: string | undefined): { kind: 'list' } | { kind:
  */
 export const moves = $state({ travel: null as string | null, listY: 0, byKey: false });
 
+/**
+ * Only looked up, never shown (so outside the reactive state): where the mouse was last seen in the
+ * window (`x`, `y`; NaN until it is), and when a key was last pressed (`keyAt`, on the clock of
+ * `performance.now()`).
+ */
+export const hand = { x: NaN, y: NaN, keyAt: -Infinity };
+
 /** The view-transition names of the two things that travel between the pages. */
 export const NAME = 'e1v2-pb-name';
 export const ROLE = 'e1v2-pb-role';

@@ -11,7 +11,7 @@
 	import { onNavigate } from '$app/navigation';
 	import './people-b.css';
 	import Field from './Field.svelte';
-	import { Band, indexOf, moves, pageOf, setBand } from './state.svelte.js';
+	import { Band, hand, indexOf, moves, pageOf, setBand } from './state.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -25,6 +25,9 @@
 		const to = pageOf(navigation.to?.url.pathname);
 		const root = document.documentElement;
 		if (from.kind === 'list') moves.listY = scrollY;
+		// a move through the history is the keyboard's only if a key was pressed just before it (not the
+		// browser's own back button, after the reader had last used the keyboard on the page)
+		if (navigation.type === 'popstate' && performance.now() - hand.keyAt > 1500) moves.byKey = false;
 		// between the list and a profile, that person's name and role in the list are the ones that travel
 		moves.travel =
 			from.kind === 'list' && to.kind === 'profile' ? to.slug : from.kind === 'profile' && to.kind === 'list' ? from.slug : null;
@@ -33,14 +36,28 @@
 			root.dataset.pbTurn = indexOf(to.slug) > indexOf(from.slug) ? 'next' : 'prev';
 		else delete root.dataset.pbTurn;
 	});
+	// Which hand the reader used last, and where the mouse is.
 	$effect(() => {
-		const key = () => (moves.byKey = true);
-		const pointer = () => (moves.byKey = false);
+		const key = () => {
+			moves.byKey = true;
+			hand.keyAt = performance.now();
+		};
+		const seen = (e: PointerEvent) => {
+			if (e.pointerType !== 'mouse') return;
+			hand.x = e.clientX;
+			hand.y = e.clientY;
+		};
+		const pointer = (e: PointerEvent) => {
+			moves.byKey = false;
+			seen(e);
+		};
 		addEventListener('keydown', key, true);
 		addEventListener('pointerdown', pointer, true);
+		addEventListener('pointermove', seen, true);
 		return () => {
 			removeEventListener('keydown', key, true);
 			removeEventListener('pointerdown', pointer, true);
+			removeEventListener('pointermove', seen, true);
 		};
 	});
 	$effect(() => () => {

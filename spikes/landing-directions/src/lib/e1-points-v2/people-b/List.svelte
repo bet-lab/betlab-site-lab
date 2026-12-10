@@ -10,7 +10,7 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { say } from './copy.js';
-	import { getBand, HERE, moves, NAME, pageOf, ROLE, tonesOf } from './state.svelte.js';
+	import { getBand, hand, HERE, moves, NAME, pageOf, ROLE, tonesOf } from './state.svelte.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -25,20 +25,27 @@
 	type Els = { name?: HTMLElement; side?: HTMLElement; link?: HTMLAnchorElement };
 	const els: Record<string, Els> = $state(Object.fromEntries(people.map((p) => [p.slug, {}])));
 
-	/** the row under a mouse, the row with the focus, the row a finger is on, the row come back to */
+	// Which row is open. Each hand keeps its own row: the row under the mouse, the row the keyboard has
+	// reached, the row of the last touch, the row come back to from a profile. The hand used last leads
+	// and its row is open; if it points at no row, the mouse's or the keyboard's row (whichever is there)
+	// stands in. A row come back to, or a touch's row, stays open until another hand is used.
+	type Hand = 'mouse' | 'key' | 'touch' | 'back';
 	let hovered = $state<string | null>(null);
-	let focused = $state<string | null>(null);
+	/** reached with the keyboard (a focus given by a pointer does not count) */
+	let keyed = $state<string | null>(null);
+	/** where the last touch was lifted: the row under that finger, or none */
+	let touched = $state<string | null>(null);
+	/** the row come back to from a profile by a pointer */
+	let back = $state<string | null>(null);
+	/** while a touch leads, the row its latest finger came down on */
 	let pressed = $state<string | null>(null);
-	let kept = $state<string | null>(null);
-	/**
-	 * the hand the reader used last. Each row above stays true to its own hand (a mouse resting on a
-	 * row still rests there after a finger has scrolled the list); this only says which of them leads,
-	 * on a device with a mouse, a keyboard and a touch screen at once.
-	 */
-	let lead = $state<'mouse' | 'key' | 'touch'>('mouse');
-	const active = $derived(
-		pressed ?? (lead === 'key' ? focused : null) ?? (lead === 'touch' ? kept : null) ?? hovered ?? focused ?? kept
-	);
+	let lead = $state<Hand>('mouse');
+	const active = $derived.by(() => {
+		if (lead === 'back') return back;
+		if (lead === 'touch') return pressed ?? touched;
+		if (lead === 'key') return keyed ?? hovered;
+		return hovered ?? keyed;
+	});
 	let from: { x: number; y: number } | undefined;
 
 	$effect(() => {
@@ -54,73 +61,135 @@
 		band.aim = { el: e.name, end: beside ? e.side : undefined, tones: row.tones, key: row.p.slug, reach: beside ? 0.66 : 0.95, from };
 	});
 
-	// One touch runs from the first finger down to the last one up. Before it, what led is put aside, to
-	// go back to if every finger of it turns into a scroll; a finger lifted on a row keeps that row.
+	// The mouse is used when it really moves (more than a hair from where it stood when another hand
+	// took over: the browser also reports a mouse standing still when the page changes under it) or
+	// presses. A key is used when it moves the focus, in the list or out of it. One touch runs from the
+	// first finger down to the last one up, wherever the fingers are: a finger on a row leads at once; a
+	// finger lifted (not turned into a scroll) leaves the row under it open, or none; if every finger
+	// turned into a scroll, the hand that led before leads again. If another hand is used during a
+	// touch, that touch no longer leads, whatever its fingers do until it ends.
+	/** where the mouse stood when another hand took over (none: not seen yet) */
+	let anchor: { x: number; y: number } | null = null;
+	const still = () => (Number.isNaN(hand.x) ? null : { x: hand.x, y: hand.y });
 	/** the fingers down now, and the row each came down on */
-	const touches = new Map<number, string>();
-	let before: { lead: typeof lead; kept: string | null } | null = null;
-	let lifted: string | null = null;
+	const touches = new Map<number, string | null>();
+	let touch: { was: Hand; done: boolean; lost: boolean } | null = null;
+	const take = (to: Hand) => {
+		lead = to;
+		if (to !== 'touch') {
+			if (touch) touch.lost = true;
+			pressed = null;
+		}
+		if (to !== 'mouse') anchor = still();
+	};
+	const rowOf = (el: EventTarget | null) =>
+		el instanceof Element ? (el.closest('[data-pb-row]') as HTMLElement | null)?.dataset.pbRow ?? null : null;
 
+	$effect(() => {
+		const move = (e: PointerEvent) => {
+			if (e.pointerType !== 'mouse' || (lead === 'mouse' && !touch)) return;
+			const at = { x: e.clientX, y: e.clientY };
+			if (!anchor) anchor = at;
+			else if (Math.hypot(at.x - anchor.x, at.y - anchor.y) > 3) {
+				anchor = at;
+				from = at;
+				take('mouse');
+			}
+		};
+		const down = (e: PointerEvent) => {
+			const at = { x: e.clientX, y: e.clientY };
+			if (e.pointerType === 'mouse') {
+				from = at;
+				take('mouse');
+				return;
+			}
+			// the first finger of a touch (a fresh one also clears fingers whose end never came)
+			if (e.isPrimary) {
+				touches.clear();
+				touch = null;
+			}
+			if (!touch) {
+				touch = { was: lead, done: false, lost: false };
+				anchor = still();
+			}
+			const slug = rowOf(e.target);
+			touches.set(e.pointerId, slug);
+			if (touch.lost || !slug) return;
+			from = at;
+			pressed = slug;
+			take('touch');
+		};
+		// a finger lifted (`done`) or turned into a scroll
+		const up = (done: boolean) => (e: PointerEvent) => {
+			if (e.pointerType === 'mouse' || !touch || !touches.has(e.pointerId)) return;
+			touches.delete(e.pointerId);
+			if (!touch.lost) {
+				if (done) {
+					// the row under the finger where it left the glass (a finger keeps the row it came down on
+					// as its target, wherever it goes)
+					touch.done = true;
+					touched = rowOf(document.elementFromPoint(e.clientX, e.clientY));
+				}
+				pressed = [...touches.values()].filter(Boolean).at(-1) ?? null;
+				// no finger on a row and none lifted yet: what was open before the touch shows meanwhile
+				lead = pressed || touch.done ? 'touch' : touch.was;
+			}
+			if (touches.size) return;
+			const link = keyed ? els[keyed]?.link : undefined;
+			if (!touch.lost && !touch.done && touch.was === 'key' && link) {
+				// every finger scrolled: as it was, with the focus back on the keyboard's row if a finger moved it
+				lead = 'key';
+				if (document.activeElement !== link) link.focus({ preventScroll: true });
+			} else {
+				if (!touch.lost && !touch.done) lead = touch.was;
+				// a focus a finger moved during the touch stays where it went: the keyboard's row is let go
+				if (link && document.activeElement !== link) keyed = null;
+			}
+			touch = null;
+		};
+		const lift = up(true);
+		const cancel = up(false);
+		const focusin = (e: FocusEvent) => {
+			if (!moves.byKey) return;
+			from = undefined;
+			keyed = rowOf(e.target);
+			take('key');
+		};
+		addEventListener('pointermove', move, true);
+		addEventListener('pointerdown', down, true);
+		addEventListener('pointerup', lift, true);
+		addEventListener('pointercancel', cancel, true);
+		document.addEventListener('focusin', focusin, true);
+		return () => {
+			removeEventListener('pointermove', move, true);
+			removeEventListener('pointerdown', down, true);
+			removeEventListener('pointerup', lift, true);
+			removeEventListener('pointercancel', cancel, true);
+			document.removeEventListener('focusin', focusin, true);
+		};
+	});
+
+	// the mouse's row is the row under it, whichever hand leads
 	const enter = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
-		from = { x: e.clientX, y: e.clientY };
-		kept = null;
 		hovered = slug;
-		lead = 'mouse';
-		before = null;
+		from = { x: e.clientX, y: e.clientY };
 	};
 	const leave = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && hovered === slug) hovered = null;
 	};
-	// a finger on a row leads over a row the keyboard left open or a mouse rests on, also after it lifts
-	const down = (slug: string) => (e: PointerEvent) => {
-		if (e.pointerType === 'mouse') return;
-		from = { x: e.clientX, y: e.clientY };
-		// the first finger of a touch (a fresh one also clears fingers whose end never came)
-		if (e.isPrimary) touches.clear();
-		if (!touches.size) {
-			before = { lead, kept };
-			lifted = null;
-		}
-		touches.set(e.pointerId, slug);
-		kept = null;
-		pressed = slug;
-		lead = 'touch';
-	};
-	// A finger lifted (`done`) or turned into a scroll. While others are down the latest of them stays
-	// pressed; when the last is up, a row a finger was lifted on stays open like a row come back to, and
-	// if every finger scrolled, everything is as it was before the touch.
-	const end = (done: boolean) => (e: PointerEvent) => {
-		const slug = touches.get(e.pointerId);
-		if (e.pointerType === 'mouse' || slug === undefined) return;
-		touches.delete(e.pointerId);
-		if (done) lifted = slug;
-		pressed = [...touches.values()].at(-1) ?? null;
-		if (touches.size) return;
-		if (lifted) kept = lifted;
-		else if (before) ({ lead, kept } = before);
-		before = lifted = null;
-	};
-	const focus = (slug: string) => () => {
-		focused = slug;
-		// a row reached with the keyboard leads, even while a mouse rests on another or a finger was last on one
-		if (moves.byKey) {
-			from = undefined;
-			kept = pressed = null;
-			lead = 'key';
-			before = null;
-		}
-	};
+	// the keyboard's row is let go when the focus leaves it, except for a focus a finger moved during a
+	// touch: if that touch turns into a scroll, the keyboard's row is open again
 	const blur = (slug: string) => () => {
-		if (focused === slug) focused = null;
+		if (keyed === slug && !(touches.size && !moves.byKey)) keyed = null;
 	};
 
 	// Back from a profile by its link, the list is where it was left and that person's row open: from
-	// the keyboard the focus is on their name, from a pointer the row stays open until another is met.
-	// If the reader went on from profile to profile (or came to a profile directly), that row may not be
-	// where the list was left: then the list moves just enough to show it under the header.
-	// Through the browser's history the list is put back where the browser kept it, and the row is only
-	// taken up if it is there to see.
+	// the keyboard the focus is on their name, from a pointer the row stays open until another hand is
+	// used (the mouse moves, a key moves the focus, a finger touches). If the reader went on from profile
+	// to profile (or came to a profile directly), that row may not be where the list was left: then the
+	// list moves just enough to show it under the header. Through the browser's history the list is put
+	// back where the browser kept it, and the row is only taken up if it is there to see.
 	afterNavigate((nav) => {
 		const left = pageOf(nav.from?.url.pathname);
 		if (left.kind !== 'profile') return;
@@ -142,7 +211,10 @@
 			}
 		}
 		if (moves.byKey) link.focus({ preventScroll: true });
-		else kept = left.slug;
+		else {
+			back = left.slug;
+			take('back');
+		}
 	});
 </script>
 
@@ -169,10 +241,6 @@
 				aria-describedby={[p.interest && `${id}-interest`, areas.length && `${id}-areas`].filter(Boolean).join(' ') || undefined}
 				onpointerenter={enter(p.slug)}
 				onpointerleave={leave(p.slug)}
-				onpointerdown={down(p.slug)}
-				onpointerup={end(true)}
-				onpointercancel={end(false)}
-				onfocus={focus(p.slug)}
 				onblur={blur(p.slug)}
 			>
 				<span
