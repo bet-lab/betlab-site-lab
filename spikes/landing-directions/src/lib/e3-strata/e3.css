@@ -223,5 +223,6 @@
 	.e3 *::before,
 	.e3 *::after {
 		transition-duration: 0.01ms !important;
+		transition-delay: 0s !important;
 	}
 }

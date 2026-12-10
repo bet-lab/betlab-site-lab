@@ -353,12 +353,14 @@
 	.area.gone {
 		transform: translateY(-22px);
 	}
+	/* the incoming words start to show the moment they can be reached (no wait on the opacity);
+	   only their rise waits a beat behind the outgoing words */
 	.say.on,
 	.area.on {
 		opacity: 1;
 		transform: none;
 		pointer-events: auto;
-		transition-delay: 0.12s;
+		transition-delay: 0s, 0.12s;
 	}
 	.say h2,
 	.area h2 {
@@ -405,6 +407,13 @@
 	   once when it cannot */
 	.index[inert] {
 		opacity: 0;
+		transition: none;
+	}
+	/* the words go the same way when the picture draws back out (scrolling up): the panel stops
+	   taking the focus and what it showed goes at once, not over the fade, so nothing stays on screen
+	   that the pointer, the focus or a screen reader cannot reach */
+	.side[inert] .say,
+	.side[inert] .area {
 		transition: none;
 	}
 	.index button {
