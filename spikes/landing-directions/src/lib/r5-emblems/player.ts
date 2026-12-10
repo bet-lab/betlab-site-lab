@@ -24,6 +24,10 @@ const LOOP_RATE = 13;
 const FOLLOW = 0.09;
 /** Seconds of running the canvas may stay empty once four frames have come to nothing. */
 const GRACE = 3;
+/** Seconds of running the canvas may stay empty at all, whatever has or has not come. */
+const STARTUP = 10;
+/** Seconds past either limit that what is still on its way is waited for. */
+const LAST = 1;
 
 type Pic = ImageBitmap | HTMLImageElement;
 type Frame = {
@@ -84,6 +88,8 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	const loopStep = small ? 4 : 2;
 	const loop: Frame[] = Array.from({ length: LOOP / loopStep }, (_, i) => make(i * loopStep, `h/${small ? 'p' : 'd'}-${two(i)}.webp`, i));
 
+	const frames = [...table, ...loop];
+
 	// decoded frames kept at once: fewer of the large ones on a touch device, whose memory is the smaller
 	const CAP = small ? 20 : matchMedia('(pointer: coarse)').matches ? 8 : 14;
 	const abort = new AbortController();
@@ -107,14 +113,22 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	let decoded = 0;
 	/** Until a frame is on the canvas: the frames that have arrived and not yet been through the decoder. */
 	const untried: Frame[] = [];
-	/** A frame has decoded since the canvas was last drawn: it has not had its turn on it yet. */
-	let fresh = false;
-	/** Seconds run under suspicion (below). */
+	/** Seconds run with nothing on the canvas: in all, under suspicion (below), and past a limit. */
+	let blank = 0;
 	let doubt = 0;
+	let over = 0;
 
+	/** Nothing more is fetched, decoded or drawn, and the frames are let go. */
+	const stop = () => {
+		dead = true;
+		if (raf) cancelAnimationFrame(raf);
+		raf = 0;
+		abort.abort();
+		for (const f of frames) release(f);
+	};
 	const fail = () => {
 		if (dead || drawn) return;
-		dead = true;
+		stop();
 		onfail();
 	};
 	/** Four frames have come to nothing and nothing is on the canvas: the frames may not be there,
@@ -122,16 +136,29 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	const suspect = () => lost >= 4 && !drawn;
 	/** … and none has even decoded: no more frames are asked for. */
 	const barred = () => suspect() && decoded === 0;
-	/** Nothing is on its way, in the decoder or waiting for it, and nothing decoded is still to have
-	 * its turn on the canvas. */
-	const settled = () => fetching === 0 && decodingNow === 0 && untried.length === 0 && !fresh;
-	// Under suspicion a frame still on its way, or in the decoder, may be the one that works. Once
-	// those have settled and nothing is drawn, nothing can be: at once if none decoded, and if some
-	// did (frames that are no use where the playhead is) once there are no more frames to ask for.
-	// Either way the canvas is given GRACE seconds and no longer (tick).
-	const judge = () => {
-		if (suspect() && settled() && (decoded === 0 || !next())) fail();
-	};
+
+	/**
+	 * Whether to give up, asked once a frame of running, after the draw, while the canvas is empty —
+	 * so whatever has decoded, and wherever the playhead has got to, has had its turn first.
+	 * `soon`: something in hand may still put a picture up within moments.
+	 */
+	function verdict(dt: number, soon: boolean) {
+		blank += dt;
+		if (suspect()) doubt += dt;
+		// … as may a frame on its way, in the decoder, or arrived and about to be tried
+		const near = soon || fetching > 0 || decodingNow > 0 || (suspect() && untried.length > 0);
+		if (doubt > GRACE || blank > STARTUP) {
+			// Time is up: GRACE seconds under suspicion, STARTUP seconds with or without it. What is
+			// still on its way gets LAST seconds more and no longer: a request that neither arrives nor
+			// fails is not waited on for ever.
+			over += dt;
+			if (!near || over > LAST) fail();
+		} else if (suspect() && !near && (decoded === 0 || !next())) {
+			// Before then: nothing is on its way and there is nothing left to ask for — none decoded
+			// (no more are asked for), or some did, no use where the playhead is, and every frame is spent.
+			fail();
+		}
+	}
 
 	// ── fetching ────────────────────────────────────────────────────────────────────────────────
 	function next(): Frame | undefined {
@@ -172,14 +199,13 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				})
 				.finally(() => {
 					fetching--;
-					judge();
 				});
 		}
 	}
 
 	// ── decoding ────────────────────────────────────────────────────────────────────────────────
 	async function decode(f: Frame) {
-		if (f.pic || f.decoding || !f.blob || decodingNow >= 4) return;
+		if (dead || f.pic || f.decoding || !f.blob || decodingNow >= 4) return;
 		const waiting = untried.indexOf(f);
 		if (waiting >= 0) untried.splice(waiting, 1);
 		f.decoding = true;
@@ -195,7 +221,6 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				f.pic = img;
 			}
 			decoded++;
-			fresh = true;
 			dirty = true;
 		} catch {
 			// it arrived and is not a picture: the frame is out, and its bytes are let go
@@ -207,7 +232,6 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 			f.decoding = false;
 			decodingNow--;
 		}
-		judge();
 		if (dead) release(f);
 	}
 
@@ -323,6 +347,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 			target -= (IDLE * (1 - Math.cos((2 * Math.PI * idleT) / IDLE_PERIOD))) / 2;
 		} else idleT = 0;
 
+		const there = Math.abs(target - G) < 1;
 		const hero = pos === 0 && G < 1;
 		const mix = Math.min(1, Math.max(0, heroMix + (hero ? dt / 0.35 : -dt / 0.2)));
 		if (mix !== heroMix) dirty = true;
@@ -338,29 +363,21 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 			dirty = true;
 		}
 
-		// nothing is on the canvas yet: whatever has arrived goes through the decoder, wherever it lies,
-		// so that frames that are not pictures are found out rather than waited on
-		if (!drawn) for (const f of [...untried]) void decode(f);
-		if (suspect()) {
-			doubt += dt;
-			if (doubt > GRACE) {
-				fail();
-				return;
-			}
-		}
 		pump();
+		// the frames wanted where the playhead is take the decoder first
 		if (heroMix < 1 || !drawn) want(table, G, gap);
 		if (heroMix > 0) want(loop, loopAt, 1, LOOP);
+		// under suspicion whatever else has arrived is tried too, wherever it lies: frames that are not
+		// pictures are found out rather than waited on
+		if (suspect()) for (const f of [...untried]) void decode(f);
 		if (dirty) {
 			dirty = false;
 			draw();
 			trim();
 		}
-		// what has decoded has had its turn on the canvas
-		if (fresh) {
-			fresh = false;
-			judge();
-		}
+		// a playhead that was still on its way to where the scroll is when this frame began (the loop
+		// takes over a frame after it arrives) may yet draw
+		if (!drawn) verdict(dt, !there);
 	}
 
 	return {
@@ -389,12 +406,6 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				raf = 0;
 			}
 		},
-		destroy() {
-			dead = true;
-			if (raf) cancelAnimationFrame(raf);
-			raf = 0;
-			abort.abort();
-			for (const f of [...table, ...loop]) release(f);
-		}
+		destroy: stop
 	};
 }
