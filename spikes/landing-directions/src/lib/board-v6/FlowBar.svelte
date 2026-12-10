@@ -35,11 +35,13 @@
 		onrestart: () => void;
 		onspeed: () => void;
 		onpin: () => void;
+		/** Off while the study is not on screen (loading, still images): no position to point at. */
+		canPin?: boolean;
 		onbasket: () => void;
 		/** What the stage shows (live, a still…), beside the position instead of over the study. */
 		status: string;
 	};
-	let { flow, pos, currentId, playing, speed, inBasket, status, onseek, onband, onplay, onrestart, onspeed, onpin, onbasket }: Props =
+	let { flow, pos, currentId, playing, speed, inBasket, status, onseek, onband, onplay, onrestart, onspeed, onpin, canPin = true, onbasket }: Props =
 		$props();
 
 	const fmt = (x: number) => x.toFixed(2);
@@ -92,6 +94,8 @@
 		});
 		const b = boxes[best];
 		const c = cs[best];
+		// Boxes measured for a layout the bar has just left (more cells than now): no position to read.
+		if (!c) return pos;
 		const f = Math.max(0, Math.min(1, (x - b.left) / Math.max(1, b.width)));
 		return c.start + f * (c.end - c.start);
 	}
@@ -248,7 +252,7 @@
 			<Tooltip.Root>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
-						<Button {...props} variant="outline" size="sm" class={actBtn} onclick={onpin} aria-label="이 지점 짚기" data-pin
+						<Button {...props} variant="outline" size="sm" class={actBtn} onclick={onpin} disabled={!canPin} aria-label="이 지점 짚기" data-pin
 							><Pin /><span class="@max-[520px]:sr-only">이 지점 짚기</span></Button
 						>
 					{/snippet}

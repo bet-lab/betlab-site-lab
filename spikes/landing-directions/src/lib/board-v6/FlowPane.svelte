@@ -9,7 +9,7 @@
 	import { thumbOf, type BoardEl } from '../board/studies.js';
 	import { ROOT } from '../board-v2/model.js';
 	import FlowBar from './FlowBar.svelte';
-	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinId, pinsInDesktopUnits, toRef } from './flow.js';
+	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinId, pinsInDesktopUnits, toRef, type Flow } from './flow.js';
 
 	type Props = {
 		/** The element shown in the panel (the still image is its thumbnail). */
@@ -36,13 +36,18 @@
 		return () => {
 			stop();
 			[...timers, ...retries].forEach(clearTimeout);
+			clearTimeout(unmute);
 		};
 	});
 
 	const study = $derived(el.study);
 	const src = $derived(`${ROOT}${study}/`);
 	let frame: HTMLIFrameElement | undefined = $state();
-	let loaded = $state('');
+	// Which iframe has loaded which page. Each page gets its own iframe (keyed by `src`), and the
+	// iframe goes with live (still images only): a new one has to load before the study is placed
+	// or played.
+	let loaded = $state.raw<{ frame: HTMLIFrameElement; src: string } | null>(null);
+	const ready = $derived(live && !!frame && loaded?.frame === frame && loaded.src === src);
 	let shown = $state(false);
 	/** Position now, in reference units. */
 	let pos = $state(0);
@@ -55,10 +60,13 @@
 	const win = () => frame?.contentWindow ?? null;
 	// No following until the study has been placed at the element it was opened at.
 	let followMuteUntil = Infinity;
+	let unmute: ReturnType<typeof setTimeout> | undefined;
 	let raf = 0;
 	function measure() {
 		const w = win();
-		if (!w) return;
+		// A page still loading is at its top (and a scroll read queued for the page before would read
+		// the new one): the bar keeps showing where the page will open.
+		if (!w || !ready) return;
 		const ih = w.innerHeight || 1;
 		phone = phoneLayout(study, w);
 		// The page's own scroll length, in its screen heights.
@@ -117,34 +125,118 @@
 			followMuteUntil = performance.now() + 1500;
 			retries = [300, 900].map((ms) => setTimeout(go, ms));
 		}
-		timers.push(setTimeout(() => (shown = true), settle ? 900 : 0));
+		timers.push(
+			setTimeout(
+				() => {
+					shown = true;
+					// A play asked for while the page was being placed.
+					if (pendingPlay && pendingN === nav.n) {
+						pendingPlay = false;
+						play();
+					}
+				},
+				settle ? 900 : 0
+			)
+		);
 	}
 
 	// Explicit moves (open, ← →, a jump from the list or a pin).
 	let pendingPlay = false;
 	let pendingStart = false;
+	// The move a queued play or restart was asked at: a newer one (← →, a jump) drops it.
+	let pendingN = 0;
+	/** The last element picked or position scrubbed on the bar while the page loads (`at` in the units
+	 * of the bar then, `phone` its layout): the page opens there instead of where the move asked (a
+	 * pin, the top for "전체 재생"), and without the move's own autoplay. */
+	let picked: { n: number; el?: BoardEl; at?: number; phone?: boolean } | null = null;
+	/** Where an element opens (picked on the bar or anywhere else): its position, or, when that reads as
+	 * a neighbour (the element's cell is elsewhere on the bar), the nearest point inside its cell, so the
+	 * bar marks the element opened. A background element (a chip) has no cell: its own position. */
+	function pickPos(f: Flow, e: BoardEl) {
+		const at = f.at.get(e.id) ?? e.at;
+		const c = f.cells.find((x) => x.el?.id === e.id);
+		if (!c || currentAt(f, at)?.id === e.id) return at;
+		const inset = Math.min(0.01, (c.end - c.start) / 4);
+		return Math.min(c.end - inset, Math.max(c.start + inset, at));
+	}
+	/** Where the page opens, in the units of layout `ph`: the top for a restart, else the last pick or
+	 * scrub on the bar, else the move's position (a pin's comes in desktop units, `parsePin`; a scrub's in
+	 * the bar's layout then; both are carried to the layout asked for), else the element's. */
+	function openPos(ph: boolean, start: boolean, pick: typeof picked, at: number | undefined, e: BoardEl) {
+		if (start) return 0;
+		if (pick?.el) return pickPos(flowOf(study, ph), pick.el);
+		if (pick?.at != null) return ph === pick.phone ? pick.at : carryPos(study, pick.at, !!pick.phone);
+		if (at != null) return ph ? carryPos(study, at, false) : at;
+		return pickPos(flowOf(study, ph), e);
+	}
 	$effect(() => {
 		const n = nav.n;
-		void n;
-		if (!live || loaded !== src) return;
+		const isReady = ready;
+		const isOn = live;
+		// A new frame (each page has its own) gives the layout to show while its page loads.
+		void frame;
 		// The element itself is read untracked: when it changes because the scroll moved on
 		// (following), the study must not be moved back.
 		untrack(() => {
+			// A move, still images or a page still loading: nothing goes on playing or waits to start,
+			// and a queued play or restart outlives neither a newer move nor still images.
 			stop();
+			clearTimeout(unmute);
+			if (pendingN !== n || !isOn) {
+				pendingPlay = false;
+				pendingStart = false;
+			}
+			if (picked && (picked.n !== n || !isOn)) picked = null;
+			if (!isReady) {
+				// The page that loads is measured at its top: no following until it has been placed, and
+				// it stays hidden until then (a placement of the page before must not show it early).
+				followMuteUntil = Infinity;
+				[...timers, ...retries].forEach(clearTimeout);
+				timers = [];
+				retries = [];
+				cancelAnimationFrame(raf);
+				raf = 0;
+				shown = false;
+				// The bar shows where the page will open and what it reads there, so a step from the keys
+				// starts there (not from a scrub a newer move has dropped). The layout comes from the
+				// frame's size, which the page loading in it does not change.
+				const w = win();
+				if (w) phone = phoneLayout(study, w);
+				const e = picked?.el ?? el;
+				pos = openPos(phone, pendingStart, picked, picked ? undefined : nav.at, e);
+				currentId = currentAt(flow, pos)?.id ?? e.id;
+				return;
+			}
 			const start = pendingStart;
-			const at = nav.at;
-			const e = el;
-			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
-			// (`parsePin`) and is carried to that layout.
-			moveTo((ph) => {
-				if (start) return 0;
-				if (at != null) return ph ? carryPos(study, at, false) : at;
-				return ph ? (e.phoneAt ?? e.at) : e.at;
-			}, true);
-			currentId = el.id;
+			const pick = picked;
+			picked = null;
+			const at = pick ? undefined : nav.at;
+			const e = pick?.el ?? el;
+			// Worked out for the layout on screen at each try.
+			moveTo((ph) => openPos(ph, start, pick, at, e), true);
+			currentId = e.id;
+			// The bar's current as read where the page now is (following is off): a background element
+			// reads as the cell under it, and a later scroll within that cell is no move away from it.
+			measure();
+			// Following is off while the page settles. Once placed (the last settling try and the reveal
+			// are at 900 ms): opened at a position (a pin, a scrub, the top for a restart), the element read
+			// there is told, as it is not always the one opened. Once following is on again: the element
+			// read then is told if the page has moved on since it was placed (a scroll meanwhile).
+			const atPos = at != null || (pick?.at != null && !pick.el) || start;
+			unmute = setTimeout(() => {
+				if (!ready) return;
+				measure();
+				const placed = currentId;
+				if (atPos && currentId !== el.id) oncurrent(currentId);
+				unmute = setTimeout(() => {
+					if (!ready) return;
+					measure();
+					if (currentId !== el.id && (atPos || currentId !== placed)) oncurrent(currentId);
+				}, 700);
+			}, 900);
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
-			if (pendingPlay || (nav.play && !reduced)) playLater(1200);
+			if (pendingPlay || (!pick && nav.play && !reduced)) playLater(1200);
 			pendingPlay = false;
 			pendingStart = false;
 		});
@@ -176,15 +268,20 @@
 	let last = 0;
 	function play() {
 		const w = win();
-		if (!w) {
+		// Not loaded yet: played once it has (the open move then starts it). Loaded but still being
+		// placed (hidden): played once it is shown.
+		if (!w || !ready || !shown) {
 			pendingPlay = true;
+			pendingN = nav.n;
 			onlive(true);
 			return;
 		}
 		stop();
-		// A move still settling would pull playback back (also after a pause): playback takes over.
+		// A move still settling would pull playback back (also after a pause): playback takes over,
+		// and following is on from here.
 		retries.forEach(clearTimeout);
 		retries = [];
+		followMuteUntil = 0;
 		playing = true;
 		y = w.scrollY;
 		last = performance.now();
@@ -224,6 +321,7 @@
 	function togglePlay() {
 		if (!live) {
 			pendingPlay = true;
+			pendingN = nav.n;
 			onlive(true);
 			return;
 		}
@@ -232,28 +330,74 @@
 	}
 	function restart() {
 		stop();
-		if (!live) {
+		// Still images, or the study still loading: from the top and playing once it has loaded.
+		if (!ready) {
 			pendingPlay = true;
 			pendingStart = true;
+			pendingN = nav.n;
+			pos = 0;
+			currentId = currentAt(flow, 0)?.id ?? currentId;
 			onlive(true);
 			return;
 		}
+		// Newer than a play asked for while the page was being placed: the restart's own play starts it.
+		dropQueued();
 		moveTo(0, false);
+		followNow();
 		playLater(300);
 	}
+	/** After a move the person made on the bar: the page is where they put it, so following (off while
+	 * an open move settles) is on again, and the element read there is told, also when the reading
+	 * itself did not change: the element chosen before (one opened, a background element) may not be
+	 * the one the page shows now. */
+	function followNow() {
+		followMuteUntil = 0;
+		measure();
+		if (currentId && currentId !== el.id) oncurrent(currentId);
+	}
+	// A move on the bar is newer than a queued play or restart.
+	function dropQueued() {
+		pendingPlay = false;
+		pendingStart = false;
+	}
+	// Not on screen yet (loading, still images): kept for the page's first placement, the bar showing
+	// it. On screen: the element read there is told at once; an open's later reports stay, reading the
+	// page again (a report the viewer passed over, a page that grew).
 	function seek(p: number) {
 		stop();
-		if (!live) return onlive(true);
+		dropQueued();
+		if (!ready) {
+			picked = { n: nav.n, at: p, phone };
+			// Shown on the bar, so the next step from the keys starts there.
+			pos = p;
+			currentId = currentAt(flow, p)?.id ?? currentId;
+			if (!live) onlive(true);
+			return;
+		}
 		moveTo(p, false);
+		followNow();
 	}
+	// An element picked is what the person chose: newer than a pin's delayed report.
 	function band(e: BoardEl) {
 		stop();
-		if (!live) return onlive(true);
-		moveTo(flow.at.get(e.id) ?? e.at, false);
-		currentId = e.id;
+		dropQueued();
+		clearTimeout(unmute);
+		const to = pickPos(flow, e);
+		if (!ready) {
+			picked = { n: nav.n, el: e };
+			pos = to;
+			if (!live) onlive(true);
+		} else {
+			moveTo(to, false);
+			followMuteUntil = 0;
+		}
+		// What the bar will read there: a background element (a chip) reads as the cell under it, which
+		// following must not take for a move away from the element picked.
+		currentId = currentAt(flow, to)?.id ?? e.id;
 		oncurrent(e.id);
 	}
 	function pin() {
+		if (!isLive) return;
 		// A pin is in reference units too, so it points at the same scene from any screen size.
 		measure();
 		const desk = phone && pinsInDesktopUnits(study);
@@ -272,7 +416,7 @@
 		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) onswipe?.(dx < 0 ? 1 : -1);
 		else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && !live) onlive(true);
 	}
-	const isLive = $derived(live && shown && loaded === src);
+	const isLive = $derived(shown && ready);
 	/** What the stage shows now, said in the flow bar so nothing sits over the study's own corner. */
 	const status = $derived(!live ? '정지 화면' : isLive ? (playing ? '재생 중' : '실시간') : '불러오는 중');
 	$effect(() => {
@@ -295,17 +439,17 @@
 			{#if mounted}<img src={thumbOf(el, ROOT)} alt="" draggable="false" class="size-full object-contain" />{/if}
 		</button>
 		{#if live && mounted}
-			<iframe
+			{#key src}<iframe
 				bind:this={frame}
 				{src}
 				title="{el.handle} 시안"
 				class={isLive ? 'absolute inset-0 size-full border-0 opacity-100 transition-opacity' : 'pointer-events-none absolute inset-0 size-full border-0 opacity-0'}
-				onload={() => {
-					loaded = src;
+				onload={(e) => {
+					loaded = { frame: e.currentTarget as HTMLIFrameElement, src };
 					attach();
 					measure();
 				}}
-			></iframe>
+			></iframe>{/key}
 		{/if}
 	</div>
 	<FlowBar
@@ -322,6 +466,7 @@
 		onrestart={restart}
 		onspeed={() => (speed = speed === 1 ? 2 : 1)}
 		onpin={pin}
+		canPin={isLive}
 		{onbasket}
 	/>
 </div>
