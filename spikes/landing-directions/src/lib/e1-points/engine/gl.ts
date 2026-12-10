@@ -1,0 +1,257 @@
+// Small WebGL2 renderer: one program for the dots of a place, one for the dots that work in it,
+// both drawing point sprites. A frame can hold several views (the row of doors draws five places
+// side by side); each view has its own lens.
+import type { Cloud } from './cloud.js';
+import { cloudVert, dotFrag, flowVert } from './shaders.js';
+
+export type Rect = { x: number; y: number; w: number; h: number };
+
+export type Lens = {
+	cam: [number, number, number];
+	/** focal length (CSS px) */
+	f: number;
+	/** where the lens axis meets the view, from its centre (CSS px) */
+	shift: [number, number];
+	focus: number;
+	aperture: number;
+};
+
+export type CloudDraw = {
+	dot: number;
+	cell: number;
+	morph: number;
+	gain: number;
+	alpha: number;
+	edge: number;
+	mode: number;
+	work: number;
+	workA: number;
+	zone: [number, number, number];
+	/** mid-tones between the two brightnesses fade toward the third number (busy plates) */
+	cut: [number, number, number];
+	add: number;
+	/** share of the dots drawn (the buffer is shuffled) */
+	share: number;
+};
+
+export type FlowDraw = { work: number; alpha: number; sizeK: number };
+
+export type FlowData = {
+	count: number;
+	/** p0 p1 p2 p3 (3 each), t (4), k (4) */
+	f: Float32Array;
+	/** colA, colB */
+	c: Uint8Array;
+};
+
+type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };
+export type CloudGPU = GPU & { zRange: [number, number] };
+export type FlowGPU = GPU;
+
+type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
+
+/** Background of the stage: the darkest sky of the plates (see the notes). */
+export const BG: [number, number, number] = [6 / 255, 13 / 255, 22 / 255];
+
+function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Prog {
+	const mk = (type: number, src: string) => {
+		const s = gl.createShader(type);
+		if (!s) throw new Error('shader');
+		gl.shaderSource(s, src);
+		gl.compileShader(s);
+		if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? 'compile');
+		return s;
+	};
+	const p = gl.createProgram();
+	if (!p) throw new Error('program');
+	const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
+	gl.attachShader(p, v);
+	gl.attachShader(p, f);
+	gl.linkProgram(p);
+	if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
+	gl.deleteShader(v);
+	gl.deleteShader(f);
+	return { p, u: new Map() };
+}
+
+export class DotsGL {
+	readonly gl: WebGL2RenderingContext;
+	readonly maxPt: number;
+	private cloudP: Prog;
+	private flowP: Prog;
+	private owned = new Set<GPU>();
+	private dpr = 1;
+	private time = 0;
+
+	constructor(readonly canvas: HTMLCanvasElement) {
+		const gl = canvas.getContext('webgl2', {
+			alpha: false,
+			antialias: false,
+			depth: false,
+			stencil: false,
+			premultipliedAlpha: true,
+			powerPreference: 'high-performance'
+		});
+		if (!gl) throw new Error('no webgl2');
+		this.gl = gl;
+		const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null;
+		this.maxPt = range ? range[1] : 64;
+		this.cloudP = compile(gl, cloudVert, dotFrag);
+		this.flowP = compile(gl, flowVert, dotFrag);
+	}
+
+	private loc(pr: Prog, name: string) {
+		if (!pr.u.has(name)) pr.u.set(name, this.gl.getUniformLocation(pr.p, name));
+		return pr.u.get(name) ?? null;
+	}
+
+	setSize(w: number, h: number, dpr: number) {
+		this.dpr = dpr;
+		const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
+		if (this.canvas.width !== cw || this.canvas.height !== ch) {
+			this.canvas.width = cw;
+			this.canvas.height = ch;
+		}
+	}
+
+	private attr(data: ArrayBufferView, usage: number) {
+		const gl = this.gl;
+		const b = gl.createBuffer();
+		if (!b) throw new Error('buffer');
+		gl.bindBuffer(gl.ARRAY_BUFFER, b);
+		gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+		return b;
+	}
+
+	uploadCloud(c: Cloud): CloudGPU {
+		const gl = this.gl;
+		const vao = gl.createVertexArray();
+		if (!vao) throw new Error('vao');
+		gl.bindVertexArray(vao);
+		const bufs: WebGLBuffer[] = [];
+		const put = (data: ArrayBufferView, loc: number, type: number, norm: boolean) => {
+			bufs.push(this.attr(data, gl.STATIC_DRAW));
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, 4, type, norm, 0, 0);
+		};
+		put(c.pos, 0, gl.FLOAT, false);
+		put(c.uvr, 1, gl.FLOAT, false);
+		put(c.col, 2, gl.UNSIGNED_BYTE, true);
+		put(c.aux, 3, gl.FLOAT, false);
+		gl.bindVertexArray(null);
+		const g: CloudGPU = { vao, bufs, count: c.count, zRange: c.zRange };
+		this.owned.add(g);
+		return g;
+	}
+
+	uploadFlow(d: FlowData): FlowGPU {
+		const gl = this.gl;
+		const vao = gl.createVertexArray();
+		if (!vao) throw new Error('vao');
+		gl.bindVertexArray(vao);
+		const fb = this.attr(d.f, gl.STATIC_DRAW);
+		const stride = 20 * 4;
+		[3, 3, 3, 3, 4, 4].reduce((off, size, loc) => {
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off * 4);
+			return off + size;
+		}, 0);
+		const cb = this.attr(d.c, gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(6);
+		gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, 8, 0);
+		gl.enableVertexAttribArray(7);
+		gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, 8, 4);
+		gl.bindVertexArray(null);
+		const g: FlowGPU = { vao, bufs: [fb, cb], count: d.count };
+		this.owned.add(g);
+		return g;
+	}
+
+	release(g: GPU) {
+		if (!this.owned.has(g)) return;
+		this.owned.delete(g);
+		const gl = this.gl;
+		gl.deleteVertexArray(g.vao);
+		g.bufs.forEach((b) => gl.deleteBuffer(b));
+	}
+
+	begin(time: number) {
+		const gl = this.gl;
+		this.time = time;
+		gl.disable(gl.SCISSOR_TEST);
+		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+		gl.clearColor(BG[0], BG[1], BG[2], 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		gl.enable(gl.BLEND);
+		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+	}
+
+	/** Everything drawn after this lands inside `r` (CSS px from the canvas's top-left corner). */
+	view(r: Rect, lens: Lens, text: [number, number, number, number], textA: number, nav: number) {
+		const gl = this.gl, d = this.dpr;
+		const x = Math.round(r.x * d), w = Math.round(r.w * d), h = Math.round(r.h * d);
+		const y = this.canvas.height - Math.round(r.y * d) - h;
+		gl.enable(gl.SCISSOR_TEST);
+		gl.viewport(x, y, w, h);
+		gl.scissor(x, y, w, h);
+		for (const pr of [this.cloudP, this.flowP]) {
+			gl.useProgram(pr.p);
+			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
+			gl.uniform1f(this.loc(pr, 'uF'), lens.f);
+			gl.uniform2f(this.loc(pr, 'uRes'), r.w, r.h);
+			gl.uniform2fv(this.loc(pr, 'uShift'), lens.shift);
+			gl.uniform1f(this.loc(pr, 'uDpr'), d);
+			gl.uniform1f(this.loc(pr, 'uFocus'), lens.focus);
+			gl.uniform1f(this.loc(pr, 'uAperture'), lens.aperture);
+			gl.uniform1f(this.loc(pr, 'uMaxPt'), this.maxPt);
+			gl.uniform1f(this.loc(pr, 'uTime'), this.time);
+			gl.uniform4fv(this.loc(pr, 'uText'), text);
+			gl.uniform1f(this.loc(pr, 'uTextA'), textA);
+			gl.uniform1f(this.loc(pr, 'uNav'), nav);
+		}
+	}
+
+	drawCloud(c: CloudGPU, d: CloudDraw) {
+		if (d.alpha <= 0.002) return;
+		const gl = this.gl, pr = this.cloudP;
+		gl.useProgram(pr.p);
+		gl.uniform2f(this.loc(pr, 'uZ'), c.zRange[0], c.zRange[1]);
+		gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
+		gl.uniform1f(this.loc(pr, 'uCell'), d.cell);
+		gl.uniform1f(this.loc(pr, 'uMorph'), d.morph);
+		gl.uniform1f(this.loc(pr, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
+		gl.uniform1f(this.loc(pr, 'uEdge'), d.edge);
+		gl.uniform1i(this.loc(pr, 'uMode'), d.mode);
+		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
+		gl.uniform1f(this.loc(pr, 'uWorkA'), d.workA);
+		gl.uniform3fv(this.loc(pr, 'uZone'), d.zone);
+		gl.uniform3fv(this.loc(pr, 'uCut'), d.cut);
+		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
+		gl.bindVertexArray(c.vao);
+		gl.drawArrays(gl.POINTS, 0, Math.max(1, Math.floor(c.count * Math.min(1, d.share))));
+		gl.bindVertexArray(null);
+	}
+
+	drawFlow(f: FlowGPU, d: FlowDraw) {
+		if (d.alpha <= 0.002 || !f.count) return;
+		const gl = this.gl, pr = this.flowP;
+		gl.useProgram(pr.p);
+		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
+		gl.uniform1f(this.loc(pr, 'uFlowA'), d.alpha);
+		gl.uniform1f(this.loc(pr, 'uSizeK'), d.sizeK);
+		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
+		gl.bindVertexArray(f.vao);
+		gl.drawArrays(gl.POINTS, 0, f.count);
+		gl.bindVertexArray(null);
+	}
+
+	dispose() {
+		for (const g of [...this.owned]) this.release(g);
+		const gl = this.gl;
+		if (gl.isContextLost()) return;
+		gl.deleteProgram(this.cloudP.p);
+		gl.deleteProgram(this.flowP.p);
+		gl.getExtension('WEBGL_lose_context')?.loseContext();
+	}
+}

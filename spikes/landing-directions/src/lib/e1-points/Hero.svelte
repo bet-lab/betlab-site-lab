@@ -1,0 +1,232 @@
+<script lang="ts">
+	// The head of a research area's page: that area's place, its dots at work on their own clock,
+	// with the area's name and opening paragraph beside them. The still of the place stands until
+	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
+	import type { Attachment } from 'svelte/attachments';
+	import type { Topic } from '#lib/site/topics.js';
+	import { getSite, media, still } from './context.js';
+	import { say } from './copy.js';
+	import { Points } from './engine/engine.js';
+	import { placeOf, type Pose } from './engine/places.js';
+
+	let { topic }: { topic: Topic } = $props();
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	const scene: Attachment<HTMLElement> = (hero) => {
+		const less = matchMedia('(prefers-reduced-motion: reduce)');
+		let stop: (() => void) | undefined;
+		const begin = () => {
+			stop?.();
+			stop = undefined;
+			hero.classList.remove('live');
+			if (less.matches) return;
+			const canvas = hero.querySelector('canvas')!;
+			const words = hero.querySelector<HTMLElement>('.words')!;
+			const small = matchMedia('(max-width: 700px)').matches;
+			const kind = small ? 'phone' : 'wide';
+			const def = placeOf(topic.id);
+			let eng: Points;
+			try {
+				eng = new Points(canvas, media, small);
+			} catch {
+				return;
+			}
+			const ctl = new AbortController();
+			let ready = false, since = 0;
+			eng.load(topic.id, ctl.signal).then(
+				() => (ready = true),
+				() => {}
+			);
+			let text = { x: 0, y: 0, w: 0, h: 0 }, headH = 64;
+			const size = () => {
+				const w = hero.clientWidth, h = hero.clientHeight;
+				if (!w || !h) return;
+				eng.resize(w, h);
+				const o = hero.getBoundingClientRect(), r = words.getBoundingClientRect();
+				text = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
+				headH = parseFloat(getComputedStyle(hero).getPropertyValue('--head')) || 64;
+			};
+			const ro = new ResizeObserver(size);
+			ro.observe(hero);
+			size();
+			void document.fonts?.ready.then(size);
+			let seen = true;
+			const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting));
+			io.observe(hero);
+			// the pointer moves the camera a little
+			let mx = 0, my = 0, cx = 0, cy = 0;
+			const onMove = (e: PointerEvent) => {
+				if (e.pointerType !== 'mouse') return;
+				const r = hero.getBoundingClientRect();
+				mx = (e.clientX - r.left) / r.width - 0.5;
+				my = (e.clientY - r.top) / r.height - 0.5;
+			};
+			hero.addEventListener('pointermove', onMove);
+			// where the browser takes the drawing surface away, the still stands again
+			let raf = 0, last = performance.now(), lost = false;
+			const onLost = () => {
+				lost = true;
+				cancelAnimationFrame(raf);
+				hero.classList.remove('live');
+			};
+			canvas.addEventListener('webglcontextlost', onLost);
+			const frame = (now: number) => {
+				if (lost) return;
+				raf = requestAnimationFrame(frame);
+				const dt = Math.min(0.1, (now - last) / 1000);
+				last = now;
+				if (!seen || !ready) return;
+				since += dt;
+				cx += (mx - cx) * (1 - Math.exp(-dt * 3));
+				cy += (my - cy) * (1 - Math.exp(-dt * 3));
+				const w = def.work[kind];
+				const pose: Pose = { ...w, cam: [w.cam[0] + cx * 0.05, w.cam[1] - cy * 0.012, w.cam[2]] };
+				eng.render(
+					[
+						{
+							id: topic.id,
+							rect: { x: 0, y: 0, w: eng.w, h: eng.h },
+							kind,
+							pose,
+							morph: 1,
+							alpha: 1,
+							work: 1,
+							// the picture opens at the moment its still shows, and runs on from there
+							floor: since < 0.3 ? def.moment : 0,
+							text,
+							textA: 1,
+							nav: headH
+						}
+					],
+					dt
+				);
+				if (since > 0.05) hero.classList.add('live');
+			};
+			raf = requestAnimationFrame(frame);
+			stop = () => {
+				cancelAnimationFrame(raf);
+				io.disconnect();
+				ro.disconnect();
+				ctl.abort();
+				hero.removeEventListener('pointermove', onMove);
+				canvas.removeEventListener('webglcontextlost', onLost);
+				eng.dispose();
+			};
+		};
+		begin();
+		less.addEventListener('change', begin);
+		// a window that crosses from wide to phone needs the other plate
+		const small = matchMedia('(max-width: 700px)');
+		small.addEventListener('change', begin);
+		return () => {
+			less.removeEventListener('change', begin);
+			small.removeEventListener('change', begin);
+			stop?.();
+		};
+	};
+</script>
+
+<section class="hero" data-e1-under data-e1-hero {@attach scene}>
+	<picture class="poster">
+		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall')} />
+		<img src={still(topic.id, 'wide')} alt={say.scenes[topic.id][lang]} fetchpriority="high" decoding="async" />
+	</picture>
+	<canvas aria-hidden="true"></canvas>
+	<div class="words {topic.id}">
+		<h1 class="h-page" lang="en">{topic.name}</h1>
+		<p class="lead">{topic.lead[lang]}</p>
+	</div>
+</section>
+
+<style>
+	.hero {
+		position: relative;
+		height: 88vh;
+		height: 88svh;
+		min-height: 560px;
+		overflow: hidden;
+		background: var(--bg);
+		view-transition-name: e1-scene;
+	}
+	.poster,
+	.poster img,
+	canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+	}
+	.poster img {
+		object-fit: cover;
+	}
+	canvas {
+		display: block;
+		opacity: 0;
+		transition: opacity 0.7s;
+		pointer-events: none;
+	}
+	:global(.hero.live) canvas {
+		opacity: 1;
+	}
+	.words {
+		position: absolute;
+		z-index: 1;
+		left: var(--pad);
+		bottom: clamp(36px, 8vh, 80px);
+		width: min(640px, calc(100% - 2 * var(--pad)));
+	}
+	/* the ground the words stand on where the picture is a still */
+	.words::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: -64px -96px -64px calc(-1 * var(--pad));
+		background: radial-gradient(ellipse closest-side, rgb(6 13 22 / 0.86) 0%, rgb(6 13 22 / 0.7) 58%, rgb(6 13 22 / 0) 100%);
+		pointer-events: none;
+	}
+	/* each place keeps its words clear of where its dots work */
+	.words.probabilistic {
+		bottom: auto;
+		top: 30%;
+		width: min(520px, calc(100% - 2 * var(--pad)));
+	}
+	.words.exergy,
+	.words.renewable {
+		bottom: auto;
+		top: calc(var(--head) + 6vh);
+		width: min(520px, calc(100% - 2 * var(--pad)));
+	}
+	.words h1 {
+		font-size: clamp(38px, 4.6vw, 68px);
+	}
+	.words .lead {
+		margin-top: 18px;
+		max-width: 42ch;
+		color: var(--ink);
+	}
+	@media (max-width: 700px) {
+		.hero {
+			min-height: 620px;
+		}
+		.words,
+		.words.exergy,
+		.words.renewable,
+		.words.probabilistic {
+			top: 65%;
+			bottom: auto;
+			width: calc(100% - 2 * var(--pad));
+		}
+		.words.probabilistic {
+			top: calc(var(--head) + 3.5vh);
+		}
+		.words h1 {
+			font-size: clamp(30px, 8.6vw, 38px);
+		}
+		.words .lead {
+			margin-top: 12px;
+			font-size: 16.5px;
+		}
+	}
+</style>
