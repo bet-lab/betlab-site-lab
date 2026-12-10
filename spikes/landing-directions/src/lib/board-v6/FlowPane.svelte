@@ -132,6 +132,11 @@
 	let pendingMove: { study: string; n: number; band?: boolean; at: (phone: boolean) => number } | undefined;
 	$effect(() => {
 		const n = nav.n;
+		if (!live) {
+			pendingPlay = undefined;
+			pendingMove = undefined;
+			return;
+		}
 		if (!frameReady) return;
 		// The element itself is read untracked: when it changes because the scroll moved on
 		// (following), the study must not be moved back.
