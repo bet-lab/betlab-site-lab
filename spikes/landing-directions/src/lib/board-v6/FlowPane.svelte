@@ -328,20 +328,22 @@
 			{#if mounted}<img src={thumbOf(el, ROOT)} alt="" draggable="false" class="size-full object-contain" />{/if}
 		</button>
 		{#if live && mounted}
-			<iframe
-				bind:this={frame}
-				{@attach (node) => () => { if (loadedFrame === node) loadedFrame = undefined; }}
-				{src}
-				title="{el.handle} 시안"
-				class={isLive ? 'absolute inset-0 size-full border-0 opacity-100 transition-opacity' : 'pointer-events-none absolute inset-0 size-full border-0 opacity-0'}
-				onload={(e) => {
-					if (e.currentTarget !== frame) return;
-					loadedFrame = frame;
-					loaded = src;
-					attach();
-					measure();
-				}}
-			></iframe>
+			{#key src}
+				<iframe
+					bind:this={frame}
+					{@attach (node) => () => { if (loadedFrame === node) loadedFrame = undefined; }}
+					{src}
+					title="{el.handle} 시안"
+					class={isLive ? 'absolute inset-0 size-full border-0 opacity-100 transition-opacity' : 'pointer-events-none absolute inset-0 size-full border-0 opacity-0'}
+					onload={(e) => {
+						if (e.currentTarget !== frame) return;
+						loadedFrame = frame;
+						loaded = src;
+						attach();
+						measure();
+					}}
+				></iframe>
+			{/key}
 		{/if}
 	</div>
 	<FlowBar
