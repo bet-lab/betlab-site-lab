@@ -60,25 +60,29 @@
 	const held = $derived(current < 0 ? 0 : clamp((s - (START + current * STEP + WIPE)) / (STEP - WIPE)));
 
 	/** The incoming scene's outline: bands from the ground up, each sliding in from the right. */
+	const LAG = 0.16;
+	/** how far in a band is, 0 → 1; the band at the ground (order 0) comes first, the top one last */
+	const reach = (q: number, order: number) => ease(clamp(q * (1 + LAG * (BANDS - 1)) - order * LAG));
+	/** a band's edge as the clip path writes it (to a hundredth of a percent) */
+	const edge = (local: number) => ((1 - local) * 100).toFixed(2);
 	const bands = (q: number) => {
 		if (q <= 0) return 'polygon(100% 0, 100% 0, 100% 100%, 100% 100%)';
 		if (q >= 1) return 'none';
-		const lag = 0.16;
 		const pts: string[] = ['100% 0'];
 		for (let b = 0; b < BANDS; b++) {
 			// the top band (b = 0) comes last
-			const order = BANDS - 1 - b;
-			const local = ease(clamp(q * (1 + lag * (BANDS - 1)) - order * lag));
-			const x = (1 - local) * 100;
-			pts.push(`${x.toFixed(2)}% ${((b / BANDS) * 100).toFixed(2)}%`, `${x.toFixed(2)}% ${(((b + 1) / BANDS) * 100).toFixed(2)}%`);
+			const x = edge(reach(q, BANDS - 1 - b));
+			pts.push(`${x}% ${((b / BANDS) * 100).toFixed(2)}%`, `${x}% ${(((b + 1) / BANDS) * 100).toFixed(2)}%`);
 		}
 		pts.push('100% 100%');
 		return `polygon(${pts.join(', ')})`;
 	};
 
-	/** a scene can be seen (so it is described to screen readers) from when it starts coming in until
-	 *  the next has covered it */
-	const shown = (k: number) => (k < 0 ? into[0] < 0.99 : into[k] > 0.01 && (into[k + 1] ?? 0) < 0.99);
+	/** a scene can be seen (so it is described to screen readers) from when its first band shows until
+	 *  the next scene's last band has closed over it — judged on the clip path's own numbers */
+	const showing = (q: number) => q >= 1 || (q > 0 && edge(reach(q, 0)) !== '100.00');
+	const covering = (q: number) => q >= 1 || (q > 0 && edge(reach(q, BANDS - 1)) === '0.00');
+	const shown = (k: number) => (k < 0 || showing(into[k])) && !covering(into[k + 1] ?? 0);
 
 	/** a scene is drawn while it can be seen (and a moment before, so it is ready) */
 	const liveArea = (k: number) => s > START + k * STEP - 0.4 && (k === topics.length - 1 || into[k + 1] < 1);
@@ -380,9 +384,11 @@
 		border-top: 1px solid var(--line);
 		transition: opacity 0.3s var(--ease);
 	}
-	/* while it cannot take the focus it is not shown either: it comes in when it can */
+	/* while it cannot take the focus it is not shown either: it comes in when it can, and goes at
+	   once when it cannot */
 	.index[inert] {
 		opacity: 0;
+		transition: none;
 	}
 	.index button {
 		position: relative;
