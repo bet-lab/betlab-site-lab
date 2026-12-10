@@ -340,6 +340,8 @@
 			onlive(true);
 			return;
 		}
+		// Newer than a play asked for while the page was being placed: the restart's own play starts it.
+		dropQueued();
 		moveTo(0, false);
 		followNow();
 		playLater(300);
