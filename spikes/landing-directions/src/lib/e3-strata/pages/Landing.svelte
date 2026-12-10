@@ -171,7 +171,13 @@
 		{/each}
 
 		<!-- the words beside the frame -->
-		<div class="side" style:--in={drawn}>
+		<!-- while the opening draws in, the words are cut where the picture's left edge is, so none of
+		     them shows over it (with the frame on top the cut is nothing: the words ride under it) -->
+		<div
+			class="side"
+			style:--in={drawn}
+			style:clip-path={drawn < 1 ? 'inset(0 max(0px, calc((1 - var(--in)) * var(--fl) - 56px)) 0 0)' : undefined}
+		>
 			<div class="say" class:on={current < 0 && drawn > 0.9} inert={!(current < 0 && drawn > 0.9)}>
 				<h2>{t.areas[lang]}</h2>
 				<p>{t.panelHead[lang]}</p>
@@ -615,6 +621,9 @@
 			bottom: 20px;
 			width: auto;
 			right: var(--gut);
+			/* while the opening draws in to the frame the words ride just under its bottom edge, so
+			   they never show over the picture */
+			transform: translateY(calc((1 - var(--in)) * var(--fb)));
 		}
 		.say,
 		.area {
