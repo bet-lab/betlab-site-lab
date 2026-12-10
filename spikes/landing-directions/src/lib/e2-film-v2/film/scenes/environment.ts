@@ -16,6 +16,10 @@ uniform float uGust;
 uniform float uPool;
 uniform float uDrift;
 const float K = ${M.vel_scale.toFixed(2)};
+// Where the computed section sits in the picture (flow.py): the ceiling, and the floor line where the
+// back wall meets the floor.
+const float CEIL = 0.045;
+const float FLOOR = 0.775;
 vec2 vel(vec2 p) { return (texture(uMore, p).rg - 0.5) * 2.0 * K; }
 // Streaks carried by the flow: fine noise smeared along the air's path (so it draws the streamlines)
 // and moved downstream, in two phases that hand over to each other so it travels without jumping.
@@ -45,11 +49,20 @@ void main() {
 		float n = carried(p, v);
 		// How much cool air is here now: the computed mean, breathing with the gusts, thinner where
 		// the pool has not yet built up, and streaked along the flow where the air is moving.
+		// The streaks only show the air's motion; they do not make it colder, so they are weaker where
+		// the air has warmed (the return under the ceiling) than in the pool on the floor.
 		float reach = smoothstep(0.0, 0.5, d.r + (uPool - 0.5) * 0.5);
-		float cool = d.r * reach * (0.72 + 0.28 * uGust) * mix(1.0, 0.42 + 1.1 * n, clamp(sp * 4.0, 0.0, 0.9));
-		cool = clamp(cool * 1.25, 0.0, 1.0);
-		// It passes behind the desk and the person, and half shows through the curtain.
-		amt = smoothstep(0.02, 0.3, cool) * come(d.g) * (1.0 - m.b);
+		float streaked = mix(1.0, 0.55 + 0.9 * n, clamp(sp * 4.0, 0.0, 0.9) * smoothstep(0.08, 0.45, d.r));
+		// Height in the room: the section's floor meets the back wall at FLOOR; below it is the floor
+		// running toward us, where the cold air pools. Cold air is heavy: the pool keeps its depth,
+		// the air that has risen and returns under the ceiling has given up most of its coolness.
+		float h = clamp((FLOOR - p.y) / (FLOOR - CEIL), 0.0, 1.0);
+		float pool = smoothstep(FLOOR - 0.01, FLOOR + 0.025, p.y);
+		float layer = mix(mix(1.1, 0.4, smoothstep(0.12, 0.7, h)), 1.0 + 0.8 * (1.0 - reach), pool);
+		float cool = clamp(d.r * mix(reach, 1.0, pool * 0.7) * (0.72 + 0.28 * uGust) * streaked * layer * 1.25, 0.0, 1.0);
+		// It passes behind the desk and the person, and half shows through the curtain. The depth
+		// follows how cold the air is over the whole range, so the pool on the floor reads deepest.
+		amt = smoothstep(0.03, 0.62, cool) * come(d.g) * (1.0 - m.b);
 		c = stain(c, amt * (0.42 + 0.5 * cool), cool, 197.0, 0.115, 1.12, 0.3);
 		c += brink(d.g) * d.r * (1.0 - m.b) * vec3(0.03, 0.1, 0.11);
 	}
