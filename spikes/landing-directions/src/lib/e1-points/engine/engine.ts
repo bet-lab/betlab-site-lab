@@ -149,6 +149,9 @@ export class Points {
 			const workA = v.work * env;
 			const dots = smooth(0.12, 0.7, v.morph);
 			const share = v.share ?? 1;
+			// a door much smaller than its plate has fewer pixels than the plate has dots; it draws
+			// only as many as it can show, or the picture goes white
+			const thin = v.kind === 'door' ? Math.min(1, (cell / 0.6) ** 2) : 1;
 			this.glx.drawCloud(p.cloud, {
 				dot: Math.max(cell * 0.74, 0.5),
 				cell,
@@ -162,7 +165,7 @@ export class Points {
 				zone: [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				cut: p.def.cut ?? [0, 0.001, 1],
 				add: dots,
-				share
+				share: share * thin
 			});
 			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)) });
 		}
