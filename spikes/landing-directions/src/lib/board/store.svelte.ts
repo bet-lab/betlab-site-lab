@@ -29,30 +29,35 @@ const OPTS = { capture: true, passive: true } as const;
  * technology clicks without pressing), Back or Forward. Presses and keys inside a same-origin frame
  * count too: a frame keeps its input to itself and gets a new document on each load, which takes
  * input while it is still loading. A held key's repeats, a modifier alone, a press or key no person
- * gave and a wheel (a trackpad's glide goes on after a press) are not steps. Returns the function
- * that stops listening.
+ * gave and a wheel (a trackpad's glide goes on after a press) are not steps. Returns `end`, which
+ * stops listening, and `last`, the final reading before the link opens.
  */
-function onNextStep(onStep: () => void): () => void {
+function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<void> } {
 	const seen = new WeakSet<Document>();
 	const studies = new Set<Window>();
+	/** Documents that appeared while waiting, with the moment of each (its own clock) they were watched from. */
+	const fresh = new Map<Performance, number>();
+	let started = false;
 	let ended = false;
-	let scan = 0;
+	let scan: ReturnType<typeof setTimeout> | undefined;
 	const end = () => {
 		if (ended) return;
 		ended = true;
-		cancelAnimationFrame(scan);
+		clearTimeout(scan);
 		for (const k of INPUT) removeEventListener(k, input, { capture: true });
 		for (const k of HISTORY) removeEventListener(k, step, { capture: true });
 		removeEventListener('blur', left, { capture: true });
 		for (const w of studies) {
 			try {
 				for (const k of INPUT) w.removeEventListener(k, input, { capture: true });
+				w.removeEventListener('pagehide', soon, { capture: true });
 			} catch {
 				// The frame is gone.
 			}
 		}
-		// The store keeps this function: let go of the frames' windows.
+		// The store keeps these functions: let go of the frames' windows.
 		studies.clear();
+		fresh.clear();
 	};
 	const step = () => {
 		end();
@@ -65,16 +70,14 @@ function onNextStep(onStep: () => void): () => void {
 		if (e.type === 'keydown' && (key.repeat || MODIFIERS.has(key.key))) return;
 		step();
 	}
-	// Each frame's document is watched from the first screen it shows, loaded or not (a load that keeps
-	// the frame's window gets the listeners again; adding the same listener twice adds it once).
-	// A document that appeared since the last screen may have taken a press or a key before them: a
-	// press or a key gives its window user activation, which a new window starts without. Which key it
-	// was is not known then, so in that screen's time any key counts (a modifier too: staying is the
-	// safer mistake). A window seen before counts from then; one there when the wait began, not at all
-	// (the link's own press reached it). A frame's window object stays across loads while the window
-	// behind it may not, so each window is told apart by its own `performance`.
-	const activated = new WeakMap<Performance, boolean>();
-	let started = false;
+	// Each frame's document is watched from its first moments, loaded or not (a load that keeps the
+	// frame's window gets the listeners again; adding the same listener twice adds it once). The frames
+	// are read on a timer, not on each screen (screens can pause while a frame loads, in WebKit), and
+	// again right after a watched document leaves. A document that appeared while waiting can still take
+	// a press or key in the moments before it is watched: its own record of its first input says so. The
+	// record is kept from the document's next screen on, so it is read on each round and, before the
+	// link opens, once more after that screen. It leaves out Escape in WebKit and holds a press until it
+	// ends.
 	const watch = (f: HTMLIFrameElement) => {
 		if (ended) return;
 		try {
@@ -83,19 +86,46 @@ function onNextStep(onStep: () => void): () => void {
 			if (!d || !w || seen.has(d)) return;
 			seen.add(d);
 			for (const k of INPUT) w.addEventListener(k, input, OPTS);
+			w.addEventListener('pagehide', soon, OPTS);
 			studies.add(w);
-			const now = w.navigator.userActivation?.hasBeenActive ?? false;
-			const before = activated.get(w.performance) ?? !started;
-			activated.set(w.performance, now);
-			if (now && !before) step();
+			if (started) fresh.set(w.performance, w.performance.now());
 		} catch {
 			// Another origin: nothing of ours to read there.
 		}
 	};
-	const frames = () => {
+	const look = () => {
 		document.querySelectorAll('iframe').forEach(watch);
 		started = true;
-		if (!ended) scan = requestAnimationFrame(frames);
+		for (const [record, from] of fresh) {
+			if (ended) return;
+			try {
+				if (record.getEntriesByType('first-input').some((e) => e.startTime < from)) step();
+			} catch {
+				// The document is gone.
+			}
+		}
+	};
+	function soon() {
+		setTimeout(look);
+	}
+	const last = async () => {
+		look();
+		const screens: Promise<void>[] = [];
+		for (const f of document.querySelectorAll('iframe')) {
+			try {
+				const w = f.contentWindow;
+				if (w && fresh.has(w.performance)) screens.push(nextScreen(w));
+			} catch {
+				// Another origin.
+			}
+		}
+		if (!screens.length) return;
+		await Promise.all(screens);
+		look();
+	};
+	const frames = () => {
+		look();
+		if (!ended) scan = setTimeout(frames);
 	};
 	// A press in a frame of another origin shows here only as the focus moving into the frame (read
 	// once the move is done), when the focus was on this page.
@@ -108,7 +138,23 @@ function onNextStep(onStep: () => void): () => void {
 	for (const k of HISTORY) addEventListener(k, step, OPTS);
 	addEventListener('blur', left, OPTS);
 	frames();
-	return end;
+	return { end, last };
+}
+
+/** Settles once the frame has shown two more screens, or after a second (a loading frame can hold its screens). */
+function nextScreen(w: Window): Promise<void> {
+	return new Promise((done) => {
+		const limit = setTimeout(done, 1000);
+		try {
+			w.requestAnimationFrame(() => w.requestAnimationFrame(() => {
+				clearTimeout(limit);
+				done();
+			}));
+		} catch {
+			clearTimeout(limit);
+			done();
+		}
+	});
 }
 
 const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
@@ -148,7 +194,7 @@ export class BoardStore {
 		this.#localKey = localKey;
 		beforeNavigate((event) => {
 			const turn = ++this.#navigation;
-			this.#endDeferral();
+			this.#deferral.end();
 			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
 			const url = event.to.url;
 			event.cancel();
@@ -156,7 +202,7 @@ export class BoardStore {
 			// next step on this page supersedes it (another element or site, a tab, an anchor, a press in
 			// the study, Back or Forward); the page changing its own address with replaceState (playback
 			// moving the selection) does not. The link's own press came before this.
-			this.#endDeferral = onNextStep(() => this.cancelDeferredNavigation());
+			this.#deferral = onNextStep(() => this.cancelDeferredNavigation());
 			void (async () => {
 				// One more turn after the last edit is sent: a step read a moment after it happened (the
 				// focus moving into a frame) comes before the link.
@@ -164,18 +210,19 @@ export class BoardStore {
 					while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
 					await new Promise<void>((done) => setTimeout(done));
 				} while (this.#waiting.size && turn === this.#navigation);
+				if (turn === this.#navigation) await this.#deferral.last();
 				if (turn !== this.#navigation) return;
-				this.#endDeferral();
+				this.#deferral.end();
 				location.assign(url);
 			})();
 		});
 	}
-	/** Stops listening for the step that would supersede a link still waiting for edits. */
-	#endDeferral = () => {};
+	/** Listens for the step that would supersede a link still waiting for edits. */
+	#deferral = { end() {}, last: async () => {} };
 	/** Shallow history changes can supersede a deferred link without running beforeNavigate. */
 	cancelDeferredNavigation() {
 		this.#navigation++;
-		this.#endDeferral();
+		this.#deferral.end();
 	}
 	#timer: ReturnType<typeof setInterval> | undefined;
 
