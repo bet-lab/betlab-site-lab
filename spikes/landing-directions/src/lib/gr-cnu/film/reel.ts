@@ -7,11 +7,18 @@
 // The reel never holds the whole film. It keeps the stills and a thin spread of every run (each
 // eighth frame), so a fast scroll or a jump finds something close; every other frame is fetched
 // only while the film's time is near it and let go once the film has moved away. Frames are
-// fetched a few at a time, the nearest first.
+// fetched a few at a time, the nearest first, and the frames far from the film's time never take
+// every place in the queue: whatever is still on its way from somewhere else, the frames the film
+// is at now can start.
 import { frame, still, type Cut } from './media.js';
 import { RUNS, clamp, moment, smooth, type Moment } from './timeline.js';
 
+/** Frames near the film's time on their way at once… */
 const AT_ONCE = 6;
+/** …frames far from it (the thin spread of other runs) only while fewer than this are on their way… */
+const FAR_AT_ONCE = 4;
+/** …and never more frames than this in all: past it, the farthest one on its way gives up its place. */
+const MOST = 10;
 const SPREAD = 8;
 /** Every frame this near the film's time is fetched… */
 const NEAR = 20;
@@ -43,8 +50,6 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 	const runs: Slot[][] = RUNS.map(() => Array.from({ length: cut.frames }, () => ({ img: null, state: 0 })));
 	/** Pictures on their way, each with the slot it is for and — for a frame — its place in the film. */
 	const flying = new Map<HTMLImageElement, { slot: Slot; at?: [number, number] }>();
-	/** How many of them are frames. The stills are few and are not counted against the frames. */
-	let frames = 0;
 	let all = false;
 	let stopped = false;
 	let now = 0;
@@ -67,10 +72,8 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 		const img = new Image();
 		img.decoding = 'async';
 		flying.set(img, { slot, at });
-		if (at) frames++;
 		const done = (ok: boolean) => {
 			if (!flying.delete(img)) return;
-			if (at) frames--;
 			img.onload = null;
 			img.onerror = null;
 			if (stopped) return;
@@ -109,9 +112,13 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 	/** A frame of the thin spread: kept for as long as the reel runs. */
 	const thin = (n: number) => n % SPREAD === SPREAD - 1 || n === cut.frames - 1;
 
-	/** What to fetch next: lower is sooner. */
-	function next(): (() => void) | null {
-		const here = place(now);
+	type Place = { run: number; n: number };
+
+	/**
+	 * What to fetch next: lower is sooner. The stills are always offered (they are few); a frame is
+	 * offered only if its kind — near the film's time, or far from it — is let in.
+	 */
+	function next(here: Place, near: boolean, far: boolean): (() => void) | null {
 		let best: (() => void) | null = null;
 		let low = Infinity;
 		const offer = (score: number, go: () => void) => {
@@ -122,41 +129,71 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 		};
 		for (let s = 0; s < stills.length; s++) {
 			if (stills[s].state !== 0) continue;
-			const near = Math.abs(s - (here.run + (here.n > cut.frames / 2 ? 1 : 0)));
 			if (!all && s > 1) continue;
-			offer(near * 30 - 200, () => fetchInto(stills[s], still(cut, s)));
+			const d = Math.abs(s - (here.run + (here.n > cut.frames / 2 ? 1 : 0)));
+			offer(d * 30 - 200, () => fetchInto(stills[s], still(cut, s)));
 		}
+		if (!near && !far) return best;
 		for (let r = 0; r < runs.length; r++) {
 			if (!all && r > 0) continue;
 			for (let n = 0; n < cut.frames; n++) {
 				if (runs[r][n].state !== 0) continue;
 				const spread = thin(n);
-				const far = away(r, n, here);
-				if (!spread && (!all || far > NEAR)) continue;
-				offer(far - (spread ? 3 * cut.frames : 0), () => fetchInto(runs[r][n], frame(cut, r, n), [r, n]));
+				const d = away(r, n, here);
+				if (!spread && (!all || d > NEAR)) continue;
+				if (d <= HOLD ? !near : !far) continue;
+				offer(d - (spread ? 3 * cut.frames : 0), () => fetchInto(runs[r][n], frame(cut, r, n), [r, n]));
 			}
 		}
 		return best;
 	}
 
+	/** The frames on their way: how many are near the film's time, how many far, and the farthest. */
+	function onTheWay(here: Place) {
+		let near = 0;
+		let far = 0;
+		let farthest: HTMLImageElement | null = null;
+		let most = HOLD;
+		for (const [img, { at }] of flying) {
+			if (!at) continue;
+			const d = away(at[0], at[1], here);
+			if (d <= HOLD) near++;
+			else far++;
+			if (d > most) {
+				most = d;
+				farthest = img;
+			}
+		}
+		return { near, far, farthest };
+	}
+
 	function pump() {
-		while (!stopped && frames < AT_ONCE) {
-			const go = next();
+		while (!stopped) {
+			const here = place(now);
+			const { near, far, farthest } = onTheWay(here);
+			const room = near + far < MOST;
+			let go = next(here, room && near < AT_ONCE, near + far < FAR_AT_ONCE);
+			if (!go && !room && near < AT_ONCE && farthest && next(here, true, false)) {
+				// Everything on its way is from somewhere the film has left, and it is not arriving:
+				// the farthest gives up its place to a frame the film is at.
+				const left = flying.get(farthest);
+				flying.delete(farthest);
+				drop(farthest);
+				if (left) left.slot.state = 0;
+				go = next(here, true, false);
+			}
 			if (!go) return;
 			go();
 		}
 	}
 
-	/** Let go of the frames the film has left behind — the ones still on their way too, so a jump
-	    along the film does not wait for them. */
+	/** Let go of the frames the film has left behind — the ones still on their way too. A frame of
+	    the thin spread is wanted wherever the film is, so one on its way is left to finish. */
 	function prune() {
 		const here = place(now);
 		for (const [img, { slot, at }] of flying) {
-			if (!at) continue;
-			// A frame of the thin spread is worth finishing unless the film is a whole run away.
-			if (away(at[0], at[1], here) <= (thin(at[1]) ? cut.frames : HOLD)) continue;
+			if (!at || thin(at[1]) || away(at[0], at[1], here) <= HOLD) continue;
 			flying.delete(img);
-			frames--;
 			drop(img);
 			slot.state = 0;
 		}
@@ -304,7 +341,6 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 			canvas.removeEventListener('contextrestored', emptied);
 			for (const img of flying.keys()) drop(img);
 			flying.clear();
-			frames = 0;
 			for (const s of [...stills, ...runs.flat()]) {
 				if (s.img) drop(s.img);
 				s.img = null;
