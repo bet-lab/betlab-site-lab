@@ -175,9 +175,12 @@
 				return ph ? (e.phoneAt ?? e.at) : e.at;
 			}, true);
 			currentId = e.id;
-			// Opened at a position (a pin, a scrub): the element under it is not always the one opened,
-			// and following is off while the page settles, so say it once it is on again.
-			if ((at != null || pick?.at != null) && !start)
+			// The bar's current as read where the page now is (following is off): a background element
+			// reads as the cell under it, and a later scroll within that cell is no move away from it.
+			measure();
+			// Opened at a position (a pin, a scrub, the top for a restart): the element under it is not
+			// always the one opened, and following is off while the page settles, so say it once it is on.
+			if (at != null || pick?.at != null || start)
 				unmute = setTimeout(() => {
 					if (!ready) return;
 					measure();
@@ -225,9 +228,11 @@
 			return;
 		}
 		stop();
-		// A move still settling would pull playback back (also after a pause): playback takes over.
+		// A move still settling would pull playback back (also after a pause): playback takes over,
+		// and following is on from here.
 		retries.forEach(clearTimeout);
 		retries = [];
+		followMuteUntil = 0;
 		playing = true;
 		y = w.scrollY;
 		last = performance.now();
@@ -285,26 +290,39 @@
 			return;
 		}
 		moveTo(0, false);
+		followNow();
 		playLater(300);
+	}
+	/** After a move the person made on the bar: the page is where they put it, so following (off while
+	 * an open move settles) is on again, and the element read there is told, also when the reading
+	 * itself did not change: the element chosen before (one opened, a background element) may not be
+	 * the one the page shows now. */
+	function followNow() {
+		followMuteUntil = 0;
+		measure();
+		if (currentId && currentId !== el.id) oncurrent(currentId);
 	}
 	// A move on the bar is newer than a queued play or restart.
 	function dropQueued() {
 		pendingPlay = false;
 		pendingStart = false;
 	}
-	// Newer than a pin's delayed report, too. Not on screen yet (loading, still images): kept for the
-	// page's first placement.
+	// Not on screen yet (loading, still images): kept for the page's first placement. A pin's delayed
+	// report stays: it tells the element under the page wherever it is then.
 	function seek(p: number) {
 		stop();
 		dropQueued();
-		clearTimeout(unmute);
 		if (!ready) {
 			picked = { n: nav.n, at: p, phone };
+			// Shown on the bar, so the next step from the keys starts there.
+			pos = p;
 			if (!live) onlive(true);
 			return;
 		}
 		moveTo(p, false);
+		followNow();
 	}
+	// An element picked is what the person chose: newer than a pin's delayed report.
 	function band(e: BoardEl) {
 		stop();
 		dropQueued();
@@ -312,8 +330,12 @@
 		const to = flow.at.get(e.id) ?? e.at;
 		if (!ready) {
 			picked = { n: nav.n, el: e };
+			pos = to;
 			if (!live) onlive(true);
-		} else moveTo(to, false);
+		} else {
+			moveTo(to, false);
+			followMuteUntil = 0;
+		}
 		// What the bar will read there: a background element (a chip) reads as the cell under it, which
 		// following must not take for a move away from the element picked.
 		currentId = currentAt(flow, to)?.id ?? e.id;

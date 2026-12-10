@@ -94,6 +94,8 @@
 		});
 		const b = boxes[best];
 		const c = cs[best];
+		// Boxes measured for a layout the bar has just left (more cells than now): no position to read.
+		if (!c) return pos;
 		const f = Math.max(0, Math.min(1, (x - b.left) / Math.max(1, b.width)));
 		return c.start + f * (c.end - c.start);
 	}
