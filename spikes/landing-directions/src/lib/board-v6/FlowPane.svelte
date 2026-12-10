@@ -273,7 +273,12 @@
 			pendingMove = { study, n: nav.n, at: (ph) => ph === fromPhone ? p : carryPos(study, p, fromPhone) };
 			return onlive(true);
 		}
-		moveTo(p, false);
+		followMuteUntil = 0;
+		const destination = moveTo(p, false);
+		if (destination) {
+			currentId = destination;
+			oncurrent(destination);
+		}
 	}
 	/** Select a band now and place the frame at that element once its document is ready. */
 	function band(e: BoardEl) {
