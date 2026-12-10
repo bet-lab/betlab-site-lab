@@ -1,8 +1,8 @@
-// The language the written page declares: Korean under the site study's ko/ addresses, English
-// everywhere else.
+// The language the written page declares: Korean under the ko/ addresses of the studies that are
+// whole sites (the skeleton and the sites built on it), English everywhere else.
 import type { Handle } from '@sveltejs/kit/hooks';
 
-const KOREAN = /\/sites\/betlab\/site\/ko(\/|$)/;
+const KOREAN = /\/sites\/betlab\/(site|e1-points)\/ko(\/|$)/;
 
 export const handle: Handle = ({ event, resolve }) => {
 	const lang = KOREAN.test(event.url.pathname) ? 'ko' : 'en';

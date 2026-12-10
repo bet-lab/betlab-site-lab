@@ -121,15 +121,11 @@
 	text-wrap: pretty;
 }
 .e1 .label {
-	font-size: 13px;
+	font-size: 14px;
 	line-height: 1.3;
 	font-weight: 520;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+	letter-spacing: 0.01em;
 	color: var(--ink-3);
-}
-.e1:lang(ko) .label:not([lang='en']) {
-	letter-spacing: 0.02em;
 }
 
 /* ---- links and buttons ---- */
