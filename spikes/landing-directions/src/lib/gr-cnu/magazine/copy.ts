@@ -205,7 +205,7 @@ export const NOTICES = {
 	list: [
 		{
 			id: 'apply',
-			status: 'open',
+			status: 'soon',
 			kind: '지원',
 			title: '봄 학기 과정 지원 안내',
 			date: '2026-12-07',
@@ -225,7 +225,7 @@ export const NOTICES = {
 			kind: '답사',
 			title: '겨울 현장 답사 참가 신청',
 			date: '2026-11-25',
-			body: '신청이 열리면 이 공지에 방법을 올립니다. 답사에는 안전모와 편한 신발이 필요합니다.'
+			body: '답사에는 안전모와 편한 신발이 필요합니다.'
 		},
 		{
 			id: 'notice-4',

@@ -31,23 +31,27 @@ export type Reel = {
 	open(): void;
 	/** Fetch the rest of the stills, the spread of every run and the frames near the film's time. */
 	fill(): void;
-	/** True once the canvas has a picture on it. */
+	/** True while the canvas has a picture on it. */
 	readonly ready: boolean;
 	stop(): void;
 };
 
-export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): Reel {
+/** `onready` is told when the canvas gets its first picture, and again if a new size leaves it empty. */
+export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boolean) => void): Reel {
 	const ctx = canvas.getContext('2d', { alpha: false });
 	const stills: Slot[] = Array.from({ length: 5 }, () => ({ img: null, state: 0 }));
 	const runs: Slot[][] = RUNS.map(() => Array.from({ length: cut.frames }, () => ({ img: null, state: 0 })));
-	/** Pictures on their way. */
-	const flying = new Set<HTMLImageElement>();
+	/** Pictures on their way, each with the slot it is for and — for a frame outside the thin spread — its place. */
+	const flying = new Map<HTMLImageElement, { slot: Slot; at?: [number, number] }>();
 	let all = false;
 	let stopped = false;
 	let now = 0;
 	/** The place the window was last set around. */
 	let anchor = 0;
-	let painted = false;
+	/** The canvas was painted in the draw that is running. */
+	let wet = false;
+	/** The canvas took a new size and has not been painted since. */
+	let cleared = false;
 	let ready = false;
 
 	const drop = (img: HTMLImageElement) => {
@@ -56,20 +60,26 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		img.src = '';
 	};
 
-	const fetchInto = (slot: Slot, src: string) => {
+	const fetchInto = (slot: Slot, src: string, at?: [number, number]) => {
 		slot.state = 1;
 		const img = new Image();
 		img.decoding = 'async';
-		flying.add(img);
+		flying.set(img, { slot, at });
 		const done = (ok: boolean) => {
 			if (!flying.delete(img)) return;
 			img.onload = null;
 			img.onerror = null;
 			if (stopped) return;
-			slot.state = ok ? 2 : 3;
-			if (ok) {
-				slot.img = img;
-				draw(now);
+			// A frame the film has left behind while it was on its way is not kept.
+			if (ok && at && away(at[0], at[1], place(now)) > HOLD) {
+				drop(img);
+				slot.state = 0;
+			} else {
+				slot.state = ok ? 2 : 3;
+				if (ok) {
+					slot.img = img;
+					draw(now);
+				}
 			}
 			pump();
 		};
@@ -119,7 +129,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 				const spread = thin(n);
 				const far = away(r, n, here);
 				if (!spread && (!all || far > NEAR)) continue;
-				offer(far - (spread ? 3 * cut.frames : 0), () => fetchInto(runs[r][n], frame(cut, r, n)));
+				offer(far - (spread ? 3 * cut.frames : 0), () => fetchInto(runs[r][n], frame(cut, r, n), spread ? undefined : [r, n]));
 			}
 		}
 		return best;
@@ -133,9 +143,16 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		}
 	}
 
-	/** Let go of the frames the film has left behind. */
+	/** Let go of the frames the film has left behind — the ones still on their way too, so a jump
+	    along the film does not wait for them. */
 	function prune() {
 		const here = place(now);
+		for (const [img, { slot, at }] of flying) {
+			if (!at || away(at[0], at[1], here) <= HOLD) continue;
+			flying.delete(img);
+			drop(img);
+			slot.state = 0;
+		}
 		for (let r = 0; r < runs.length; r++) {
 			for (let n = 0; n < cut.frames; n++) {
 				const slot = runs[r][n];
@@ -160,7 +177,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		const h = ih * scale;
 		ctx.globalAlpha = alpha;
 		ctx.drawImage(img, (cw - w) * cut.focus[0], (ch - h) * cut.focus[1], w, h);
-		painted = true;
+		wet = true;
 	};
 
 	/** The loaded frame of a run nearest to n, no farther than `reach` away. */
@@ -207,12 +224,25 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 	function draw(p: number) {
 		now = p;
 		if (!ctx) return;
-		paint(moment(p));
+		const m = moment(p);
+		wet = false;
+		paint(m);
+		if (!wet) {
+			// Nothing this moment asks for has arrived: the still that stands nearest, if any has.
+			const near = stills
+				.map((s, i) => ({ img: s.img, d: Math.abs(i - (m.run + m.t)) }))
+				.filter((s) => s.img)
+				.sort((a, b) => a.d - b.d)[0];
+			if (near?.img) cover(near.img, 1);
+		}
 		ctx.globalAlpha = 1;
-		// Ready means a picture is on the canvas — whichever one arrived first.
-		if (painted && !ready) {
-			ready = true;
-			onready();
+		if (wet) cleared = false;
+		// Ready means a picture is on the canvas — whichever one arrived first. A canvas that took a
+		// new size with nothing to paint is empty again, and says so (the poster shows through).
+		const has = wet || (ready && !cleared);
+		if (has !== ready) {
+			ready = has;
+			onready(has);
 		}
 	}
 
@@ -223,6 +253,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		if (w && h && (canvas.width !== w || canvas.height !== h)) {
 			canvas.width = w;
 			canvas.height = h;
+			cleared = true;
 		}
 		draw(now);
 	};
@@ -250,7 +281,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		},
 		stop() {
 			stopped = true;
-			for (const img of flying) drop(img);
+			for (const img of flying.keys()) drop(img);
 			flying.clear();
 			for (const s of [...stills, ...runs.flat()]) {
 				if (s.img) drop(s.img);

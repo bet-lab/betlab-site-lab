@@ -18,7 +18,7 @@
 	let canvas = $state<HTMLCanvasElement>();
 	/** The field the film is in. */
 	let field = $state(0);
-	/** The canvas has drawn its first still. */
+	/** The canvas has a picture on it. */
 	let drawn = $state(false);
 	/** The film has run to its end: the names on its edge are now the heads of the course's cards. */
 	let over = $state(false);
@@ -32,7 +32,7 @@
 		const el = stage;
 		const track = scroller;
 		drawn = false;
-		const film = reel(canvas, cut, () => (drawn = true));
+		const film = reel(canvas, cut, (on) => (drawn = on));
 		let target = 0;
 		let now = -1;
 		let raf = 0;
