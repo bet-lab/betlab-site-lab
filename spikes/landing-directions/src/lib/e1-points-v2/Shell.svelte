@@ -1,0 +1,112 @@
+<script lang="ts">
+	// The frame every page of the site stands in: the head line, the page, the foot. The language is
+	// read from the address (…/e1-points-v2/ is English, …/e1-points-v2/ko/ Korean).
+	import '@fontsource-variable/onest/wght.css';
+	import '@fontsource-variable/hanken-grotesk/wght.css';
+	import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+	import './style.css';
+	import type { Snippet } from 'svelte';
+	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { page } from '$app/state';
+	import { t } from '#lib/site/copy.js';
+	import { addressOf, depart, forget, read, setSite } from './context.js';
+	import Header from './Header.svelte';
+	import Footer from './Footer.svelte';
+
+	let { children }: { children: Snippet } = $props();
+
+	const at = $derived(read(page.url.pathname));
+	// The query is read in the browser: the pages are written out ahead of time, without one.
+	let search = $state('');
+	afterNavigate(() => {
+		search = location.search;
+	});
+	// The document follows the reader from one language to the other, and is handed back as it was
+	// on leaving the site.
+	$effect(() => {
+		document.documentElement.lang = at.lang;
+		return () => {
+			document.documentElement.lang = 'en';
+		};
+	});
+	setSite({
+		get lang() {
+			return at.lang;
+		},
+		get path() {
+			return at.path;
+		},
+		get search() {
+			return search;
+		},
+		to: (path = '') => addressOf(at.lang, path)
+	});
+
+	// One page gives way to the next in a short fade; a door's picture travels to the head of its
+	// area's page (context.ts names it). Browsers without view transitions change pages at once.
+	onNavigate((navigation) => {
+		if (
+			!document.startViewTransition ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches ||
+			navigation.to?.url.pathname === navigation.from?.url.pathname
+		)
+			return forget();
+		return new Promise((resolve) => {
+			// the pressed door's picture is named only for the picture of the page that leaves
+			const back = depart();
+			const transition = document.startViewTransition(async () => {
+				back();
+				resolve();
+				await navigation.complete;
+			});
+			// a transition that cannot run (two pictures with one name) just does not animate
+			transition.ready.catch(() => {});
+			transition.finished.catch(back);
+		});
+	});
+</script>
+
+<svelte:head>
+	<meta name="description" content={t.siteAbout[at.lang]} />
+	<meta name="theme-color" content="#060d16" />
+	<link rel="icon" href="data:," />
+</svelte:head>
+
+<div class="e1v2" lang={at.lang}>
+	<a class="skip" href="#content">{t.skip[at.lang]}</a>
+	<Header />
+	<main id="content">
+		{@render children()}
+	</main>
+	<Footer />
+</div>
+
+<style>
+	:global(html:has(.e1v2)) {
+		background: #060d16;
+		color-scheme: dark;
+	}
+	:global(body:has(.e1v2)) {
+		margin: 0;
+	}
+	.skip {
+		position: fixed;
+		left: 12px;
+		top: 12px;
+		z-index: 100;
+		padding: 10px 14px;
+		border-radius: 2px;
+		background: var(--ink);
+		color: var(--bg);
+		font-size: 14px;
+		font-weight: 560;
+		transform: translateY(-220%);
+	}
+	.skip:focus-visible {
+		transform: none;
+	}
+	main {
+		display: block;
+		min-height: 70vh;
+	}
+</style>
