@@ -166,7 +166,8 @@
 
 /* A page that ends on the doors: its last section and the foot fill one window exactly, so the page
    comes to rest with the head line, the section's title, the doors whole, and the foot. The foot
-   reports its own height (--foot); --rest is everything else in that window but the frames. */
+   reports its own height (--foot); --rest is everything else in that window but the frames. A window
+   too short for both runs on from the doors into the foot, which keeps to its own height. */
 .e2 .last {
 	--door: clamp(96px, calc(100svh - var(--foot, 279px) - var(--head) - var(--rest, 215px)), 520px);
 	display: flex;
@@ -244,16 +245,10 @@
 		padding: calc(var(--head) + 18px) 0 20px;
 	}
 }
-/* A window too short to hold the doors and the foot together: the foot alone is the last window. */
-@media (max-width: 599px) and (max-height: 649px),
-	(min-width: 600px) and (max-width: 900px) and (max-height: 699px),
-	(min-width: 901px) and (max-height: 649px) {
-	.e2:has(.last) > footer {
-		min-height: calc(100svh - var(--head));
-	}
-	/* There the head line's wordmark stands right above: the foot does not repeat it. */
-	.e2:has(.last) > footer .mark {
-		display: none;
+/* A phone on its side: the last window is too short to spare room under the doors' words. */
+@media (min-width: 600px) and (max-height: 520px) {
+	.e2 .last {
+		padding-bottom: 8px;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

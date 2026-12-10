@@ -4,7 +4,7 @@
 	// the one before; then the area's quantity is laid on the things in it and the area is named.
 	// Below the film the page is paper: what the lab is, its newest papers, its news. It ends where
 	// the film began, with the five frames side by side as doors.
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -17,7 +17,7 @@
 	import Readout from '../film/Readout.svelte';
 	import { inkOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
-	import { carry, underHead } from '../motion.js';
+	import { carry, thinned, underHead } from '../motion.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -67,10 +67,45 @@
 		})
 	);
 
+	// Where the reader stands: a frame of the film, or so far past its end. It is kept for the moment
+	// the preference for motion changes the film's shape under them.
+	let place: { frame: number } | { past: number } = { frame: 0 };
+	const locate = () => {
+		if (!track || !stage) return;
+		const into = scrollY - track.offsetTop;
+		const middle = into + innerHeight / 2;
+		if (middle >= track.offsetHeight) place = { past: into - track.offsetHeight };
+		else if (calm) place = { frame: Math.max(0, Math.floor(middle / (track.offsetHeight / frames.length))) };
+		else {
+			// The last frame that has risen past the middle of its wipe.
+			let k = last;
+			while (k > 0 && p < startOf(k) + WIPE / 2) k--;
+			place = { frame: k };
+		}
+	};
+	const returnTo = (was: typeof place) => {
+		if (!track || !stage) return;
+		const into =
+			'past' in was
+				? track.offsetHeight + was.past
+				: calm
+					? was.frame * (track.offsetHeight / frames.length)
+					: was.frame === 0
+						? 0
+						: (startOf(was.frame) + WIPE + 0.3) * stage.offsetHeight;
+		scrollTo({ top: track.offsetTop + into, behavior: 'instant' });
+	};
+
 	onMount(() => {
 		const still = matchMedia('(prefers-reduced-motion: reduce)');
 		calm = still.matches;
-		const onCalm = () => (calm = still.matches);
+		const onCalm = async () => {
+			const was = place;
+			calm = still.matches;
+			await tick();
+			returnTo(was);
+			set();
+		};
 		still.addEventListener('change', onCalm);
 		const phone = matchMedia('(max-width: 900px) and (orientation: portrait)');
 		upright = phone.matches;
@@ -81,6 +116,8 @@
 			raf = 0;
 			if (!track || !stage) return;
 			p = Math.min(LEN, Math.max(0, -track.getBoundingClientRect().top / Math.max(stage.offsetHeight, 1)));
+			// Not while the page already has the new shape and the film does not know it yet.
+			if (still.matches === calm) locate();
 		};
 		const on = () => {
 			if (!raf) raf = requestAnimationFrame(set);
@@ -158,7 +195,7 @@
 								href={site.to(`research/${f.topic.slug}/`)}
 								aria-label="{say.openArea[lang]}: {f.topic.name}"
 								onfocus={() => bring(k)}
-								onclick={(e) => carry(e.currentTarget.closest('.scene')?.querySelector<HTMLElement>('.pic'))}
+								onclick={(e) => carry(e, e.currentTarget.closest('.scene')?.querySelector<HTMLElement>('.pic'))}
 								{@attach underHead}>{say.openArea[lang]}</a
 							>
 						{:else}
@@ -177,7 +214,7 @@
 	</div>
 </section>
 
-<div class="paper">
+<div class="paper" {@attach thinned}>
 	<section class="wrap lab">
 		<p class="say">{t.heroLead[lang]}</p>
 		<p class="ways">
@@ -251,7 +288,7 @@
 
 <section class="end last" data-film="slate">
 	<div class="wrap">
-		<div class="end-head">
+		<div class="end-head" {@attach thinned}>
 			<h2 class="t-sec">{t.areas[lang]}</h2>
 			<p>{say.areasLead[lang]}</p>
 		</div>
@@ -500,9 +537,16 @@
 
 	/* A phone held upright: the frame above, its words and reading on the slate below. */
 	@media (max-width: 900px) and (orientation: portrait) {
+		/* The words and reading take the height they need; in a short window the frame gives way. */
+		.scene {
+			display: flex;
+			flex-direction: column;
+		}
 		.pic {
-			inset: 0 0 auto 0;
-			height: 52svh;
+			position: relative;
+			inset: auto;
+			flex: 0 1 52svh;
+			min-height: 0;
 		}
 		.shade,
 		.first .shade {
@@ -510,22 +554,22 @@
 			height: 52svh;
 			background: linear-gradient(to bottom, rgb(11 15 19 / 0.68), rgb(11 15 19 / 0.5) 12%, rgb(11 15 19 / 0) 32%);
 		}
-		.first .pic,
+		.first .pic {
+			flex-basis: 60svh;
+		}
 		.first .shade {
 			height: 60svh;
 		}
 		.low,
 		.first .low {
-			top: 52svh;
-			bottom: 0;
+			position: relative;
+			inset: auto;
+			flex: none;
 			flex-direction: column;
 			align-items: stretch;
 			justify-content: flex-start;
 			gap: 16px;
 			padding: 20px 0 16px;
-		}
-		.scene.first .low {
-			top: 60svh;
 		}
 		.words {
 			gap: 8px;

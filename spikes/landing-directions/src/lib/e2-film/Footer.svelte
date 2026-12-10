@@ -6,6 +6,7 @@
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { contact } from '#lib/site/facts.js';
 	import { addressOf, getSite } from './context.js';
+	import { thinned } from './motion.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -25,7 +26,7 @@
 </script>
 
 <footer data-film="slate" {@attach stand}>
-	<div class="wrap grid">
+	<div class="wrap grid" {@attach thinned}>
 		<div class="lab">
 			<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="l" /></a>
 			<p>{t.footLine[lang]}</p>
@@ -46,7 +47,7 @@
 			</ul>
 		</nav>
 	</div>
-	<div class="wrap base">
+	<div class="wrap base" {@attach thinned}>
 		<p>{t.rights[lang]}</p>
 		<p class="lang">
 			{#each ['en', 'ko'] as const as l (l)}
@@ -145,6 +146,42 @@
 		}
 		.base {
 			margin-top: 28px;
+		}
+	}
+	/* A phone on its side: the foot is kept low, so the doors keep a place in the last window. */
+	@media (min-width: 600px) and (max-height: 520px) {
+		footer {
+			padding: 16px 0 10px;
+		}
+		.grid {
+			gap: 24px;
+		}
+		.mark {
+			margin-bottom: 8px;
+		}
+		.lab p {
+			font-size: 13.5px;
+			line-height: 1.45;
+		}
+		nav {
+			display: block;
+		}
+		.menu,
+		.reach {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0 20px;
+		}
+		.reach {
+			margin-top: 6px;
+		}
+		li a {
+			padding: 1px 0;
+			font-size: 14px;
+		}
+		.base {
+			margin-top: 10px;
+			padding-top: 8px;
 		}
 	}
 	/* A phone: the head line's menu already holds the pages, so the foot keeps to where the lab is

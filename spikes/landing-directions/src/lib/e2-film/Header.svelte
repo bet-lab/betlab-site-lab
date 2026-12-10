@@ -2,8 +2,9 @@
 	// The head line: the wordmark and the five menu names on the left, the language pair and the
 	// Contact button on the right. Research opens a strip of the film's five frames; Contact opens a
 	// small panel with the two ways to write to the lab, each leading to its own page.
-	// Over the film the line is clear and its words white. Over paper it is paper, and what scrolls
-	// up to it thins out just beneath it (the line's own ground runs out below its foot).
+	// Over the film the line is clear and its words white. Over paper it is paper, no taller than the
+	// line itself; what scrolls up to it thins out before it gets there (motion.ts).
+	import { tick } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
@@ -12,6 +13,7 @@
 	import { addressOf, getSite, media } from './context.js';
 	import { say } from './copy.js';
 	import { still } from './film/index.js';
+	import { carry } from './motion.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -96,8 +98,19 @@
 			else if (e.shiftKey && now === links[0]) go(researchButton);
 			else if (!e.shiftKey && now === links.at(-1)) go(researchButton.nextElementSibling);
 		};
+		const shows = (x: Element) => x.getClientRects().length > 0;
+		// The sheet covers the page, so while it is open Tab goes round the head line and the sheet
+		// only. Every step is taken by hand: Safari's own Tab passes over links.
+		const round = (e: KeyboardEvent) => {
+			if (e.ctrlKey || e.metaKey) return;
+			const stops = [...el.querySelectorAll<HTMLElement>('a[href], button')].filter(shows);
+			if (!stops.length) return;
+			e.preventDefault();
+			const i = stops.indexOf(document.activeElement as HTMLElement);
+			stops[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+		};
 		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Tab') return onTab(e);
+			if (e.key === 'Tab') return open === 'menu' ? round(e) : onTab(e);
 			if (e.key !== 'Escape') return;
 			clearTimeout(timer);
 			if (!open) return;
@@ -105,13 +118,19 @@
 			close();
 			back?.focus();
 		};
+		// The control of the head line that held the focus, kept because a change of width can hide it
+		// (and drop the focus) before the change is told.
+		let held: HTMLElement | null = null;
 		const onDown = (e: PointerEvent) => {
-			if (open && !el.contains(e.target as Node)) close();
+			if (el.contains(e.target as Node)) return;
+			held = null;
+			if (open) close();
 		};
 		// Keyboard focus that lands outside what is open closes it, so the focus never rests on
 		// something a panel covers.
 		const onFocusIn = (e: FocusEvent) => {
 			const now = e.target;
+			held = now instanceof HTMLElement && el.contains(now) ? now : null;
 			if (!open || !(now instanceof Node)) return;
 			const inside =
 				open === 'research'
@@ -122,7 +141,22 @@
 			if (!inside) close();
 		};
 		const narrow = matchMedia('(max-width: 900px)');
-		const onWidth = () => close();
+		// What answers, in the other layout, to a control that is gone from this one.
+		const answer = (was: HTMLElement) => {
+			if (narrow.matches) return menuButton;
+			const href = was.getAttribute('href');
+			const same = href && [...el.querySelectorAll('a')].find((a) => a.getAttribute('href') === href && shows(a));
+			if (same) return same;
+			return href?.includes('/contact/') ? contactButton : researchButton;
+		};
+		const onWidth = async () => {
+			const now = document.activeElement;
+			const was = now instanceof HTMLElement && now !== document.body ? (el.contains(now) ? now : null) : held;
+			close();
+			if (!was) return;
+			await tick();
+			(was.isConnected && shows(was) ? was : answer(was))?.focus();
+		};
 		let raf = 0;
 		const onScroll = () => {
 			if (!raf)
@@ -210,7 +244,8 @@
 				>
 				{#if open === 'contact'}
 					<div class="cpanel" id="e2-contact">
-						{#each ways as w (w.id)}
+						{#each ways as w, i (w.id)}
+							{#if i}<hr />{/if}
 							<a href={site.to(w.path)}>
 								<strong lang="en">{w.name}</strong>
 								<span>{wayLine[w.id][lang]}</span>
@@ -231,7 +266,7 @@
 				<ul class="frames">
 					{#each topics as topic (topic.id)}
 						<li>
-							<a href={site.to(`research/${topic.slug}/`)}>
+							<a href={site.to(`research/${topic.slug}/`)} onclick={(e) => carry(e, e.currentTarget.querySelector<HTMLElement>('.shot'))}>
 								<span class="shot"><img src={media(still(topic.id, 's'))} alt="" loading="lazy" decoding="async" /></span>
 								<strong lang="en">{topic.name}</strong>
 								<span class="about">{topic.about[lang]}</span>
@@ -279,12 +314,12 @@
 		color: var(--ink);
 		transition: color 0.2s var(--ease);
 	}
-	/* The line's ground: paper that runs out below its foot, so what passes beneath thins away. */
+	/* The line's ground ends at its foot: nothing hangs over the page below it. */
 	.top::before {
 		content: '';
 		position: absolute;
-		inset: 0 0 -26px 0;
-		background: linear-gradient(var(--paper) 0, var(--paper) calc(100% - 26px), transparent 100%);
+		inset: 0;
+		background: var(--paper);
 		pointer-events: none;
 		transition: opacity 0.2s var(--ease);
 	}
@@ -294,14 +329,10 @@
 	.top.dark::before {
 		opacity: 0;
 	}
-	/* Over the slate the line has the slate's own ground, running out below its foot the same way. */
-	.top.slate::before {
-		opacity: 1;
-		background: linear-gradient(var(--film) 0, var(--film) calc(100% - 26px), transparent 100%);
-	}
+	/* Over the slate, and with a panel open, the line has the slate's own ground. */
+	.top.slate::before,
 	.top.solid::before {
 		opacity: 1;
-		inset: 0;
 		background: var(--film);
 	}
 	.bar {
@@ -422,8 +453,12 @@
 		padding: 12px 14px;
 		border-radius: 5px;
 	}
-	.cpanel a + a {
-		box-shadow: 0 -1px 0 rgb(255 255 255 / 0.14);
+	/* The two ways are parted by a straight line of their own, clear of the rounded rows. */
+	.cpanel hr {
+		height: 1px;
+		margin: 3px 14px;
+		border: 0;
+		background: rgb(255 255 255 / 0.14);
 	}
 	.cpanel a:hover,
 	.cpanel a:focus-visible {
@@ -438,8 +473,11 @@
 		color: var(--on-film-2);
 	}
 
+	/* In a low window the panel scrolls within what is left under the line. */
 	.panel {
 		position: relative;
+		max-height: calc(100dvh - var(--head));
+		overflow-y: auto;
 		background: var(--film);
 		color: #fff;
 		padding: 18px 0 30px;

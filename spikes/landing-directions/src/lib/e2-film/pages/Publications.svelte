@@ -1,39 +1,49 @@
 <script lang="ts">
 	// Every publication of the lab's record, by year. Two choices narrow the list: the research area
-	// and the kind of publication. `?area=<an area's address>` opens the page on that area (the link
-	// an area's own page uses).
+	// and the kind of publication. Both are written into the address (`?area=<an area's address>`, the
+	// link an area's own page uses, and `&type=<kind>`).
 	import { afterNavigate, goto } from '$app/navigation';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work, WorkType } from '#lib/site/works.js';
 	import { getSite } from '../context.js';
 	import { inkOf } from '../film/index.js';
+	import { thinned } from '../motion.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
 
+	const types = ['all', 'journal', 'conference', 'other'] as const;
 	let area = $state<TopicId | 'all'>('all');
 	let type = $state<WorkType | 'all'>('all');
 
 	// The address is read in the browser only: a page written out ahead of time has no query.
 	afterNavigate(({ to }) => {
-		const slug = to?.url.searchParams.get('area');
-		area = topics.find((x) => x.slug === slug)?.id ?? 'all';
+		const query = to?.url.searchParams;
+		area = topics.find((x) => x.slug === query?.get('area'))?.id ?? 'all';
+		type = types.find((k) => k === query?.get('type')) ?? 'all';
 	});
 
-	// Choosing an area writes it into the address, so the choice survives a reload, can be passed
+	// A choice is written into the address, so it survives a reload and the way back, can be passed
 	// on, and is kept when the language is changed.
-	const choose = (id: TopicId | 'all') => {
-		area = id;
+	const write = () => {
 		const url = new URL(location.href);
-		const slug = topics.find((x) => x.id === id)?.slug;
+		const slug = topics.find((x) => x.id === area)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
+		if (type !== 'all') url.searchParams.set('type', type);
+		else url.searchParams.delete('type');
 		void goto(url, { replace: true, reset: false });
 	};
-
-	const types = ['all', 'journal', 'conference', 'other'] as const;
+	const choose = (id: TopicId | 'all') => {
+		area = id;
+		write();
+	};
+	const chooseType = (kind: WorkType | 'all') => {
+		type = kind;
+		write();
+	};
 	const shown = $derived(recent.filter((w) => (type === 'all' || w.type === type) && (area === 'all' || topicsOf(w).includes(area))));
 	const years = $derived.by(() => {
 		const by: { year: number; items: Work[] }[] = [];
@@ -50,7 +60,7 @@
 	<title>Publications · betlab</title>
 </svelte:head>
 
-<div class="page" style:--accent={area === 'all' ? undefined : inkOf(area)}>
+<div class="page" style:--accent={area === 'all' ? undefined : inkOf(area)} {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">Publications</h1>
 		<p class="lead">{t.pubsLead[lang]}</p>
@@ -66,7 +76,7 @@
 		<div class="tools-bar">
 			<div class="pick" role="group" aria-label={t.filterType[lang]}>
 				{#each types as k (k)}
-					<button type="button" aria-pressed={type === k} onclick={() => (type = k)}>{t.types[k][lang]}</button>
+					<button type="button" aria-pressed={type === k} onclick={() => chooseType(k)}>{t.types[k][lang]}</button>
 				{/each}
 			</div>
 			<p class="tally" aria-live="polite">{t.count[lang](shown.length)}</p>
