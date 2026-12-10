@@ -2,7 +2,7 @@
 // whole sites (the skeleton and the sites built on it), English everywhere else.
 import type { Handle } from '@sveltejs/kit/hooks';
 
-const KOREAN = /\/sites\/betlab\/(site|e1-points)\/ko(\/|$)/;
+const KOREAN = /^\/sites\/betlab\/(site|e1-points)\/ko(\/|$)/;
 
 export const handle: Handle = ({ event, resolve }) => {
 	const lang = KOREAN.test(event.url.pathname) ? 'ko' : 'en';
