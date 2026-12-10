@@ -327,8 +327,6 @@
 			onlive(true);
 			return;
 		}
-		// Told now (below): an open's later reports have nothing left to say.
-		clearTimeout(unmute);
 		moveTo(0, false);
 		followNow();
 		playLater(300);
@@ -348,7 +346,8 @@
 		pendingStart = false;
 	}
 	// Not on screen yet (loading, still images): kept for the page's first placement, the bar showing
-	// it. On screen: the element read there is told at once, newer than an open's later reports.
+	// it. On screen: the element read there is told at once; an open's later reports stay, reading the
+	// page again (a report the viewer passed over, a page that grew).
 	function seek(p: number) {
 		stop();
 		dropQueued();
@@ -360,7 +359,6 @@
 			if (!live) onlive(true);
 			return;
 		}
-		clearTimeout(unmute);
 		moveTo(p, false);
 		followNow();
 	}
