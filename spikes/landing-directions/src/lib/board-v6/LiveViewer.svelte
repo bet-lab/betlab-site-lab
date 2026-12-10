@@ -18,7 +18,7 @@
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import FlowPane from './FlowPane.svelte';
-	import { onVerdict, verdictRepeat, verdictRepeatLeft } from './held.js';
+	import { onVerdict, verdictRepeat } from './held.js';
 	import Verdict from './Verdict.svelte';
 	import { targetLabel } from './flow.js';
 
@@ -100,10 +100,10 @@
 	}
 </script>
 
+<!-- No guard for a held move key here (Triage has one): the board leaves keys alone while this dialog
+     is open, so the number pad's Page Down (NumLock off) scrolls the panel on each repeat. -->
 <!-- Esc always closes the live view, even when another layer (the phone sheet it was opened
      from) took over the dialog's own Esc handling; but not from the request panel opened over it. -->
-<!-- A held move key (the number pad's, NumLock off) that no control took gives no verdict again. -->
-<svelte:document onkeydown={verdictRepeatLeft} />
 <svelte:window
 	onpointerdowncapture={(e) => {
 		pointerN++;

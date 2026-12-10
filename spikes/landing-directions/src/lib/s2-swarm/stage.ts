@@ -3,6 +3,7 @@
 // layers (CSS variables) and the nav tone. With reduced motion or without WebGL2 it draws one
 // Canvas 2D still per chapter instead and the chapters stop pinning.
 import Lenis from 'lenis';
+import { giveWay } from '../lenis-give-way.js';
 import { Engine } from './engine.js';
 import type { Vec } from './figure.js';
 import {
@@ -271,12 +272,10 @@ export async function startStage(o: StageOpts): Promise<() => void> {
 	}
 
 	// ---------------------------------------------------------------- live path
+	// Before Lenis exists (its anchor handling then reckons from where a link put the page): the glide
+	// gives way to the board's scrolls, links on the page and keys.
+	cleanups.push(giveWay(() => lenis, { anchors: true }));
 	lenis = new Lenis({ lerp: 0.11, anchors: true, wheelMultiplier: 1 });
-	// The board's flow view is about to scroll the page itself: the glide gives way (it would carry the
-	// page back).
-	const giveWay = () => lenis?.reset();
-	window.addEventListener('flow:scroll', giveWay);
-	cleanups.push(() => window.removeEventListener('flow:scroll', giveWay));
 	const frameTop = (s: Sec, y: number) => {
 		if (y < s.T) return s.T - y;
 		const end = s.T + s.H - H;

@@ -12,6 +12,7 @@
 	import Footer from '#lib/w1-weave-v2/Footer.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { T } from '#lib/w1-weave-v2/layout.js';
+	import { giveWay } from '#lib/lenis-give-way.js';
 
 	let tone = $state<'photo' | 'wall' | 'paper'>('photo');
 	const motion = new MediaQuery('prefers-reduced-motion: reduce', false);
@@ -22,17 +23,15 @@
 		if (reduced) return;
 		let lenis: { destroy: () => void; reset: () => void } | null = null;
 		let gone = false;
+		// Before Lenis exists: the glide gives way to the board's scrolls, links on the page and keys.
+		const unGive = giveWay(() => lenis);
 		import('lenis').then(({ default: Lenis }) => {
 			if (gone) return;
 			lenis = new Lenis({ lerp: 0.11, smoothWheel: true, autoRaf: true });
 		});
-		// The board's flow view is about to scroll the page itself: the glide gives way (it would carry
-		// the page back).
-		const giveWay = () => lenis?.reset();
-		window.addEventListener('flow:scroll', giveWay);
 		return () => {
 			gone = true;
-			window.removeEventListener('flow:scroll', giveWay);
+			unGive();
 			lenis?.destroy();
 		};
 	});

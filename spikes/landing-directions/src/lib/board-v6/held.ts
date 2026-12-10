@@ -2,6 +2,7 @@
 // would land on each element shown meanwhile (as after "분류하면 다음으로"), so they give no verdict
 // again. Moves (arrows, j/k) repeat as usual.
 import { commandOf } from '../board-v2/model.js';
+import { keyBelongsElsewhere } from '../board-v4/keys.js';
 
 const verdicts = new Set(['bucket', 'like', 'dislike', 'clear', 'basket']);
 /** The keys a focused control may move by (the number pad's too, NumLock off, whose `code` the board
@@ -25,9 +26,11 @@ export function verdictRepeat(e: KeyboardEvent, panel: HTMLElement | undefined):
 /** For the document's bubbling phase, after the page's own handlers and before the board's shortcuts
  * (on the window, which pass over a key already handled): a move key's repeat that no control took
  * (the flow track seeking, choices moving the focus) and that the board would read as a verdict is
- * marked handled. */
+ * marked handled. Not while the board leaves keys alone (`keyBelongsElsewhere`: a dialog, sheet or menu
+ * open — the live viewer, the request sheet), where it scrolls on as usual; so Triage only. */
 export function verdictRepeatLeft(e: KeyboardEvent) {
-	if (!e.defaultPrevented && moveKeys.test(e.key) && repeatOutsideText(e) && isVerdict(e)) e.preventDefault();
+	if (!e.defaultPrevented && moveKeys.test(e.key) && repeatOutsideText(e) && isVerdict(e) && !keyBelongsElsewhere(e))
+		e.preventDefault();
 }
 
 /** A press on what acts on the element the panel shows: the panel (not its row of moves, ← → and

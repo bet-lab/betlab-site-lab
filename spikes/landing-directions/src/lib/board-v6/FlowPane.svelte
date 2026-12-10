@@ -165,9 +165,10 @@
 	}
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	/** After the panel's own handling of the event (a press ending, a focus leaving, a filter toggled),
-	 * also when that waits for the click that follows a press (a timer of its own). */
+	 * also when that waits for the click that follows a press (a timer of its own). Asked even when
+	 * nothing is turned down yet: a scroll read in the same frame, before the panel's timer ends the
+	 * press, may turn one down after this event. */
 	function retryLater() {
-		if (!declinedId) return;
 		clearTimeout(retryTimer);
 		retryTimer = setTimeout(retryDeclined, 20);
 	}
@@ -214,8 +215,9 @@
 			takeOver(w);
 			// Instant: a study may ask for smooth scrolling (`scroll-behavior: smooth`), which would glide
 			// instead of jumping and be cut short by the settling retries.
-			// The top exactly (a restart plays from there); elsewhere a few pixels off is where it was put.
-			if (Math.abs(w.scrollY - y) > (y === 0 ? 0 : 8) || (want && elAt(w.scrollY) !== want))
+			// The top and the bottom exactly (a restart plays from the top, End is the end); elsewhere a few
+			// pixels off is where it was put.
+			if (Math.abs(w.scrollY - y) > (y === 0 || y === max ? 0 : 8) || (want && elAt(w.scrollY) !== want))
 				w.scrollTo({ top: y, left: 0, behavior: 'instant' });
 		};
 		go();
@@ -396,6 +398,13 @@
 			w.addEventListener('keydown', (e) => {
 				if (e.key === 'Escape') onescape?.();
 				else userStop();
+			});
+			// And the browser's Back or Forward in the study, which puts its page back where it was.
+			w.addEventListener('popstate', userStop);
+			// And the keyboard's focus arriving in the study (Shift+Tab from the bar): the browser scrolls to
+			// what takes it, which playback would carry away again.
+			w.addEventListener('focusin', (e) => {
+				if ((e.target as Element | null)?.matches?.(':focus-visible')) userStop();
 			});
 		} catch {
 			// Another origin: no position to follow.
