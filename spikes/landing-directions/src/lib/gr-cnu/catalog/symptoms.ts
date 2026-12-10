@@ -89,7 +89,7 @@ export const elements: BoardElement[] = [
 		study: 'symptoms',
 		n: 8,
 		title: '걷힌 공기 너머의 맑은 동네',
-		what: '골목이 옅은 공기 속으로 흐려지고 그 사이로 맑게 갠 언덕 동네가 떠올라 또렷해지며, 판이 머리줄 아래 화면 전체로 열린다. 왼쪽 아래에 닫는 문장과 사업단 이름, 전남대학교 건축학부가 선다.',
+		what: '골목이 옅은 공기 속으로 흐려지고 그 사이로 맑게 갠 언덕 동네가 떠올라 또렷해지며, 판이 머리줄 아래 화면 전체로 열린다. 오른쪽 위 하늘에 닫는 문장과 사업단 이름, 전남대학교 건축학부가 먹색으로 선다(휴대폰은 왼쪽 위).',
 		role: 'closing',
 		device: ['photo', 'type'],
 		topic: 'general',
@@ -104,9 +104,9 @@ export const elements: BoardElement[] = [
 		role: 'section',
 		device: ['photo', 'type', 'layout'],
 		topic: 'course',
-		at: 10.6,
+		at: 10.49,
 		span: [10.44, 11.8],
-		phoneAt: 10.6,
+		phoneAt: 10.44,
 		phoneSpan: [10.44, 11.74]
 	},
 	{

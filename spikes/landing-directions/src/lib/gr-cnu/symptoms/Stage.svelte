@@ -17,6 +17,9 @@
 	let root = $state<HTMLElement>();
 	let pin = $state<HTMLElement>();
 	let plate = $state<HTMLElement>();
+	let rev = $state<HTMLElement>();
+	// the closing words fade as the stage leaves the screen, gone before they reach the header
+	let out = $state(1);
 	let canvas = $state<HTMLCanvasElement>();
 	let drawn = $state(false);
 	let words = $state<Words>({ opening: 1, scene: [0, 0, 0, 0, 0], reveal: 0, now: 0, open: 0 });
@@ -60,6 +63,7 @@
 			const r = pl.getBoundingClientRect();
 			rest = [r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top];
 			const head = parseFloat(getComputedStyle(box).getPropertyValue('--head-h')) || 0;
+			headH = head;
 			full = [0, head, b.width, b.height];
 			const next: Cut = r.width * Math.min(devicePixelRatio || 1, 2) > 1150 ? 'd' : 'p';
 			if (next !== cut) {
@@ -69,6 +73,7 @@
 			}
 		};
 		let wantedKey = '';
+		let headH = 0;
 		measure();
 		const ro = new ResizeObserver(measure);
 		ro.observe(box);
@@ -95,7 +100,16 @@
 			if (failed || !visible || document.hidden) return;
 			const now = (performance.now() - t0) / 1000;
 			const h = box.clientHeight || 1;
-			const u = Math.min(END, Math.max(0, -sec.getBoundingClientRect().top / h));
+			const top = sec.getBoundingClientRect().top;
+			const u = Math.min(END, Math.max(0, -top / h));
+			// how far the stage has moved up since it let go, against the room the closing words had above them
+			const past = Math.max(0, -top - END * h);
+			let o2 = 1;
+			if (past > 0 && rev) {
+				const room = rev.getBoundingClientRect().top + past - headH;
+				o2 = 1 - Math.min(1, past / Math.max(1, room));
+			}
+			if (!near(out, o2)) out = o2;
 			// the frost begins to give on its own a moment after the first picture is drawn, and stops early
 			const auto = drawn ? ease(Math.min(1, Math.max(0, (now - shownAt - 0.6) / 5))) : 0;
 			const { f, w } = at(u, now, auto);
@@ -188,9 +202,10 @@
 		<div class="shade" style:opacity={words.reveal} aria-hidden="true"></div>
 		<div
 			class="reveal"
-			style:opacity={words.reveal}
+			bind:this={rev}
+			style:opacity={words.reveal * out}
 			style:transform="translateY({(1 - words.reveal) * 10}px)"
-			style:visibility={vis(words.reveal)}
+			style:visibility={vis(words.reveal * out)}
 		>
 			<h2 class="say"><Lines lines={REVEAL.title} /></h2>
 			<p class="mark">{SITE.name}</p>
