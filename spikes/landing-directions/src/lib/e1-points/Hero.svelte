@@ -41,7 +41,14 @@
 			let ready = false, since = 0;
 			eng.load(topic.id, ctl.signal).then(
 				() => (ready = true),
-				() => {}
+				() => {
+					// Without its media this run has nothing to draw: the still stands and the surface and
+					// the loop are let go. Not for a run that is already over, nor for a surface the browser
+					// has taken (the picture starts over when it is given back).
+					if (ctl.signal.aborted || eng.lost) return;
+					stop?.();
+					stop = undefined;
+				}
 			);
 			let text = { x: 0, y: 0, w: 0, h: 0 }, headH = 64;
 			const size = () => {
