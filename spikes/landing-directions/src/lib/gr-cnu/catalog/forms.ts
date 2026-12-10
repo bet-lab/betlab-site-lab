@@ -24,7 +24,7 @@ export const elements: BoardElement[] = [
 		what: '같은 받침 위의 모형이 스크롤을 따라 다른 조형이 된다 — 틈마다 열이 새어 나오는 건물, 한 방만 잘라 연 단면, 실외기와 배관이 매달린 벽, 빈 옥상과 그 아래 땅의 켜, 골목 사이로 열이 고인 건물 무리. 바뀌는 동안은 영상의 프레임을 스크롤로 넘기고, 멈추면 그 조형이 조금씩 숨을 쉰다.',
 		role: 'figure',
 		device: ['video', 'photo'],
-		topic: 'general',
+		topic: 'problem',
 		at: 2.23,
 		span: [0.45, 5.45]
 	},
