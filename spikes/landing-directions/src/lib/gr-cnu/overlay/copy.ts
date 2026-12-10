@@ -312,8 +312,8 @@ export const activity: { title: string; lead: string; prev: string; next: string
 
 export const closing = {
 	title: ['고치는 일을 배울', '학생을 기다립니다'],
-	body: '지원 방법과 일정은 모집 공지에서 안내합니다. 문의하실 곳도 공지에 함께 적어 둡니다.',
-	primary: { label: '모집 공지 확인하기', href: '#notice' },
+	body: '낡은 건물을 읽고, 고치고, 고친 뒤를 확인하는 일을 함께 배웁니다. 모집 소식은 공지에 올립니다.',
+	primary: { label: '공지 보기', href: '#notice' },
 	secondary: { label: '과정 다시 보기', href: '#course' },
 	alt: '해 질 무렵, 외단열과 새 창호로 고친 건물의 창마다 불이 켜진 모습',
 	spotsLabel: '고친 자리',
