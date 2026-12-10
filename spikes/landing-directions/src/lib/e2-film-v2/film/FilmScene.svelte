@@ -83,6 +83,8 @@
 		/** Refusals in a row once a context has been had; a few are waited out, then the still stays. */
 		let refused = 0;
 		let retry = 0;
+		/** Until then a refusal is being waited out: other wake-ups (scroll, size) do not count against it. */
+		let holdUntil = 0;
 		/** The canvas whose context was given up, until its successor is on the page. */
 		let spent: HTMLCanvasElement | null = null;
 		/** The next run takes over a frame that was in view, rather than showing it for the first time. */
@@ -280,7 +282,7 @@
 		};
 
 		const start = async () => {
-			if (gl || failed || lost || !canvas || canvas === spent) return;
+			if (gl || failed || lost || !canvas || canvas === spent || performance.now() < holdUntil) return;
 			const d = untrack(() => def);
 			const c = ctx ?? canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
 			if (!c) {
@@ -289,7 +291,8 @@
 				if (!ever || ++refused > 3) failed = true;
 				else {
 					clearTimeout(retry);
-					retry = window.setTimeout(settle, 300 * refused);
+					holdUntil = performance.now() + 300 * refused;
+					retry = window.setTimeout(settle, 300 * refused + 20);
 				}
 				return;
 			}

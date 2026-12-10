@@ -13,7 +13,7 @@
 	import Readout from '../film/Readout.svelte';
 	import { inkOf } from '../film/index.js';
 	import type { Reading } from '../film/types.js';
-	import { underHead } from '../motion.js';
+	import { thinned, underHead } from '../motion.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	let { topic }: { topic: Topic } = $props();
@@ -36,7 +36,7 @@
 
 <div class="area" style:--tone={inkOf(topic.id)}>
 	<section class="head" data-film>
-		<div class="pic"><FilmScene scene={topic.id} eager alt={pictures[topic.id][lang]} bind:reading /></div>
+		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={pictures[topic.id][lang]} bind:reading /></div>
 		<div class="shade"></div>
 		<div class="wrap low">
 			<div class="words">
@@ -49,12 +49,12 @@
 		</div>
 	</section>
 
-	<div class="wrap opening">
+	<div class="wrap opening" {@attach thinned}>
 		<p class="say">{topic.lead[lang]}</p>
 	</div>
 
 	{#if feature}
-		<article class="wrap piece">
+		<article class="wrap piece" {@attach thinned}>
 			<header>
 				<h2 class="t-sec" lang="en">{feature.title}</h2>
 				{#if feature.venue}<p class="from">{feature.venue}</p>{/if}
@@ -66,7 +66,7 @@
 			</div>
 		</article>
 	{:else if statements}
-		<section class="wrap piece">
+		<section class="wrap piece" {@attach thinned}>
 			<header>
 				<h2 class="t-sec">{say.approach[lang]}</h2>
 			</header>
@@ -82,7 +82,7 @@
 	{/if}
 
 	{#if tools.length}
-		<section class="wrap sec">
+		<section class="wrap sec" {@attach thinned}>
 			<div class="sec-head">
 				<h2 class="t-sec">{t.softwareInArea[lang]}</h2>
 				<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
@@ -101,7 +101,7 @@
 	{/if}
 
 	{#if papers.length}
-		<section class="wrap sec">
+		<section class="wrap sec" {@attach thinned}>
 			<div class="sec-head">
 				<h2 class="t-sec">{t.inThisArea[lang]}</h2>
 				{#if papers.length > 6}
@@ -118,7 +118,7 @@
 
 	<section class="others last">
 		<div class="wrap">
-			<div class="sec-head">
+			<div class="sec-head" {@attach thinned}>
 				<h2 class="t-sec">{say.otherAreas[lang]}</h2>
 				<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
 			</div>
@@ -149,6 +149,11 @@
 		}
 		.others :global(.sec-head) {
 			margin-bottom: 16px;
+		}
+	}
+	@media (min-width: 600px) and (max-height: 520px) {
+		.others.last {
+			padding-bottom: 8px;
 		}
 	}
 	.head {

@@ -2,6 +2,7 @@
 	// One of the two ways to reach the lab. Both pages have the same frame: who the page is for, what
 	// the lab would like to know, and one button that opens a message with its subject set; beside
 	// it, the address. What the left column says is the page's own.
+	import { thinned } from '../motion.js';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { contact, news, study } from '#lib/site/facts.js';
@@ -21,7 +22,7 @@
 	<title>{way.name} · betlab</title>
 </svelte:head>
 
-<div class="page">
+<div class="page" {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page">{way.title[lang]}</h1>
 		<p class="lead">{way.about[lang]}</p>

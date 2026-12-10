@@ -1,14 +1,16 @@
 <script lang="ts">
 	// One frame of the film. A still of the frame is on the page from the first paint; once the frame
 	// is near the window a WebGL canvas draws the same photograph over it, with the reading laid on
-	// its things and moving. The canvas and everything it holds are let go when the frame is far
-	// away, when its context is lost, and when it leaves the page. With motion reduced, or where the
-	// canvas cannot draw, the still stays.
-	import { onMount, untrack } from 'svelte';
+	// its things and moving. The canvas, everything it holds and its context are given up when the
+	// frame is far away, when the page is hidden and when the frame leaves. A context the browser
+	// takes away comes back with its restore event. Where the canvas cannot draw at all, the still
+	// stays. The panel's reading does not wait for the canvas: one moment of it stands from the start.
+	// With motion reduced the frame is drawn but holds still.
+	import { onMount, tick, untrack } from 'svelte';
 	import { media, getSite } from '../context.js';
 	import { VS } from './glsl.js';
 	import { scenes, still } from './index.js';
-	import type { Reading, Run, SceneId } from './types.js';
+	import { noGL, type Reading, type Run, type SceneId } from './types.js';
 
 	let {
 		scene,
@@ -45,7 +47,12 @@
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let drawn = $state(false);
 	let tall = $state(false);
+	/** The canvas cannot draw this frame (no WebGL, a shader or a file that does not load). */
 	let failed = $state(false);
+	/** The canvas was taken from a frame that was in view; its still stands in meanwhile. */
+	let standing = $state(false);
+	/** A canvas whose context was given up cannot take another: a new canvas takes its place. */
+	let gen = $state(0);
 
 	const focus = $derived(tall ? def.focusTall : def.focus);
 
@@ -55,7 +62,24 @@
 		let ioClose = false;
 		const isSeen = () => untrack(() => driven) || ioSeen;
 		const isClose = () => untrack(() => driven) || ioClose;
+		/** The context of the canvas on the page, once taken. */
+		let ctx: WebGL2RenderingContext | null = null;
+		/** The same context while a run holds it (building or drawing). */
 		let gl: WebGL2RenderingContext | null = null;
+		/** The browser took the context and has not given it back. */
+		let lost = false;
+		/** A context was had at least once, so a refusal later may be for a moment only. */
+		let ever = false;
+		/** Refusals in a row once a context has been had; a few are waited out, then the still stays. */
+		let refused = 0;
+		let retry = 0;
+		/** Until then a refusal is being waited out: other wake-ups (scroll, size) do not count against it. */
+		let holdUntil = 0;
+		/** The canvas whose context was given up, until its successor is on the page. */
+		let spent: HTMLCanvasElement | null = null;
+		/** The next run takes over a frame that was in view, rather than showing it for the first time. */
+		let resumed = false;
+		let dead = false;
 		let run: Run | null = null;
 		let prog: WebGLProgram | null = null;
 		let buf: WebGLBuffer | null = null;
@@ -67,6 +91,21 @@
 		let last = 0;
 		let clock = 0;
 		let said = 0;
+		/** The pixel ratio the canvas was last sized for. */
+		let ratio = 0;
+		const dense = () => Math.min(devicePixelRatio || 1, 2);
+
+		/** The scene's model run without a canvas, for the reading that stands before one draws. */
+		let paper: Run | null = null;
+		let told = '';
+		const tell = () => {
+			if (!paper) {
+				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true);
+				paper.frame(6, 0);
+			}
+			told = untrack(() => site.lang);
+			reading = paper.reading(untrack(() => site.lang));
+		};
 
 		const size = () => {
 			if (!canvas) return;
@@ -76,9 +115,9 @@
 			tall = cw / Math.max(ch, 1) < 1.2;
 			// A canvas that holds nothing keeps no drawing buffer.
 			if (!gl) return;
-			const dpr = Math.min(devicePixelRatio || 1, 2);
-			const w = Math.max(2, Math.round(cw * dpr));
-			const h = Math.max(2, Math.round(ch * dpr));
+			ratio = dense();
+			const w = Math.max(2, Math.round(cw * ratio));
+			const h = Math.max(2, Math.round(ch * ratio));
 			if (canvas.width !== w || canvas.height !== h) {
 				canvas.width = w;
 				canvas.height = h;
@@ -88,6 +127,8 @@
 		const draw = (now: number) => {
 			raf = 0;
 			if (!gl || !run || !canvas) return;
+			// Not every change of pixel ratio is told, so a frame that moves checks for itself.
+			if (dense() !== ratio) size();
 			const dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016;
 			last = now;
 			const moving = !still_.matches;
@@ -107,6 +148,7 @@
 			if (!drawn) drawn = true;
 			if (now - said > 140) {
 				said = now;
+				told = untrack(() => site.lang);
 				reading = run.reading(untrack(() => site.lang));
 			}
 			if (moving && isSeen() && untrack(() => live) && document.visibilityState === 'visible') raf = requestAnimationFrame(draw);
@@ -127,9 +169,8 @@
 				img.src = media(file);
 			});
 
-		// Let go of what the canvas holds. A frame that is only far away keeps its (emptied) context so
-		// it can draw again when it comes back; a frame leaving the page gives the context up as well.
-		const drop = (forGood = false) => {
+		/** End the run and free what it holds. */
+		const clear = () => {
 			token++;
 			cancelAnimationFrame(raf);
 			raf = 0;
@@ -139,12 +180,6 @@
 				if (prog) gl.deleteProgram(prog);
 				if (buf) gl.deleteBuffer(buf);
 				if (vao) gl.deleteVertexArray(vao);
-				if (forGood) gl.getExtension('WEBGL_lose_context')?.loseContext();
-				else if (canvas) {
-					// the drawing buffer goes with the size
-					canvas.width = 2;
-					canvas.height = 2;
-				}
 			}
 			gl = null;
 			run = null;
@@ -155,15 +190,62 @@
 			drawn = false;
 		};
 
+		// The browser takes a context: wait for it to come back, with the still in the canvas's place.
+		const onLost = (e: Event) => {
+			e.preventDefault();
+			lost = true;
+			resumed = standing = resumed || drawn;
+			clear();
+		};
+		const onRestored = () => {
+			lost = false;
+			settle();
+		};
+
+		// Give the canvas up, context and all. One policy for a frame that is far away, a page that is
+		// hidden (`inView`: the frame will be looked at again where it stands) and a frame that leaves.
+		const release = (inView = false, leaving = false) => {
+			if (!ctx) return;
+			const cv = ctx.canvas as HTMLCanvasElement;
+			resumed = standing = inView && (resumed || drawn);
+			clear();
+			cv.removeEventListener('webglcontextlost', onLost);
+			cv.removeEventListener('webglcontextrestored', onRestored);
+			ctx.getExtension('WEBGL_lose_context')?.loseContext();
+			ctx = null;
+			lost = false;
+			if (leaving) return;
+			spent = cv;
+			gen++;
+			void tick().then(() => {
+				if (!dead) settle();
+			});
+		};
+
 		const start = async () => {
-			if (gl || failed || !canvas) return;
-			const mine = ++token;
+			if (gl || failed || lost || !canvas || canvas === spent || performance.now() < holdUntil) return;
 			const d = untrack(() => def);
-			const c = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
+			const c = ctx ?? canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
 			if (!c) {
-				failed = true;
+				// The first refusal is for good. After a context has been had, it may be short of
+				// memory for a moment: try again a few times, then keep the still.
+				if (!ever || ++refused > 3) failed = true;
+				else {
+					clearTimeout(retry);
+					holdUntil = performance.now() + 300 * refused;
+					retry = window.setTimeout(settle, 300 * refused + 20);
+				}
 				return;
 			}
+			refused = 0;
+			if (!ctx) {
+				ctx = c;
+				ever = true;
+				canvas.addEventListener('webglcontextlost', onLost);
+				canvas.addEventListener('webglcontextrestored', onRestored);
+			}
+			if (c.isContextLost()) return;
+			const mine = ++token;
 			gl = c;
 			try {
 				const sh = (type: number, src: string) => {
@@ -213,22 +295,23 @@
 					c.uniform1i(c.getUniformLocation(prog!, names[i]), i);
 					img.src = '';
 				});
-				run = d.create(c, prog);
+				run = d.create(c, prog, resumed);
 				size();
 				kick();
 			} catch {
 				// A run that was let go while it loaded has nothing left to give up, and must not close
-				// the run that took its place.
-				if (mine !== token) return;
+				// the run that took its place. A context lost mid-way is not a failure either.
+				if (mine !== token || c.isContextLost()) return;
 				// The still stays; the canvas is not tried again on this page.
 				failed = true;
-				drop(true);
+				release();
 			}
 		};
 
 		const settle = () => {
-			if (isClose() && untrack(() => near)) void start();
-			else drop();
+			const shown = document.visibilityState === 'visible';
+			if (shown && isClose() && untrack(() => near)) void start();
+			else release(!shown);
 			if (isSeen()) kick();
 		};
 
@@ -250,21 +333,28 @@
 		);
 		far.observe(host);
 		seen.observe(host);
-		const ro = new ResizeObserver(() => {
+		const resized = () => {
 			size();
 			kick();
-		});
-		ro.observe(host);
-
-		const lost = (e: Event) => {
-			e.preventDefault();
-			failed = true;
-			drop();
 		};
-		canvas?.addEventListener('webglcontextlost', lost);
-		const wake = () => kick();
-		document.addEventListener('visibilitychange', wake);
-		still_.addEventListener('change', wake);
+		const ro = new ResizeObserver(resized);
+		ro.observe(host);
+		// A change of pixel ratio (another screen, a zoom) leaves the CSS size as it was.
+		let density: MediaQueryList | null = null;
+		const denser = () => {
+			watchDensity();
+			resized();
+		};
+		const watchDensity = () => {
+			density?.removeEventListener('change', denser);
+			density = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+			density.addEventListener('change', denser);
+		};
+		watchDensity();
+		addEventListener('resize', resized);
+		document.addEventListener('visibilitychange', settle);
+		still_.addEventListener('change', kick);
+		tell();
 
 		// The parent turning a frame on or off, or laying the reading on by scroll.
 		const stop = $effect.root(() => {
@@ -276,28 +366,39 @@
 				void site.lang;
 				// Only the five above wake this; what settling reads and writes is its own business.
 				untrack(() => {
+					if (!run && told !== site.lang) tell();
 					settle();
-					kick();
 				});
 			});
 		});
 
 		return () => {
+			dead = true;
+			clearTimeout(retry);
 			stop();
 			far.disconnect();
 			seen.disconnect();
 			ro.disconnect();
-			canvas?.removeEventListener('webglcontextlost', lost);
-			document.removeEventListener('visibilitychange', wake);
-			still_.removeEventListener('change', wake);
-			drop(true);
+			density?.removeEventListener('change', denser);
+			removeEventListener('resize', resized);
+			document.removeEventListener('visibilitychange', settle);
+			still_.removeEventListener('change', kick);
+			release(false, true);
 		};
 	});
 </script>
 
 <div class="frame" bind:this={host} style:--fx="{focus[0] * 100}%" style:--fy="{focus[1] * 100}%">
-	<img src={media(bare && !failed ? def.base : still(scene))} {alt} fetchpriority={eager ? 'high' : 'auto'} loading={eager ? 'eager' : 'lazy'} decoding="async" />
-	<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
+	<img
+		src={media(bare && !(failed || (standing && read >= 0.99)) ? def.base : still(scene))}
+		{alt}
+		fetchpriority={eager ? 'high' : 'auto'}
+		loading={eager ? 'eager' : 'lazy'}
+		decoding="async"
+	/>
+	{#key gen}
+		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
+	{/key}
 </div>
 
 <style>

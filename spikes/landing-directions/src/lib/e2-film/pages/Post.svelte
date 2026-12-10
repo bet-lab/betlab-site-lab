@@ -1,6 +1,7 @@
 <script lang="ts">
 	// One blog post: its date, title and summary, the text, and where the tool it writes about lives.
 	// The other posts follow at the end.
+	import { thinned } from '../motion.js';
 	import { posts, t, type Post } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { readme, repos, repoUrl } from '#lib/site/facts.js';
@@ -21,7 +22,7 @@
 	<title>{post.title} · betlab</title>
 </svelte:head>
 
-<div class="page">
+<div class="page" {@attach thinned}>
 	<article class="wrap post">
 		<header>
 			<p class="when">{day(post.date, lang)}</p>
