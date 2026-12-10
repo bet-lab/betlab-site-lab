@@ -101,7 +101,6 @@
 				<button type="button" aria-pressed={type === k} onclick={() => chooseType(k)}>{t.types[k][lang]}</button>
 			{/each}
 		</div>
-		<p class="count" aria-live="polite">{t.count[lang](shown.length)}</p>
 	</div>
 </div>
 
@@ -140,11 +139,6 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 10px 24px;
-	}
-	.count {
-		font-size: 14.5px;
-		color: var(--ink-3);
-		font-variant-numeric: tabular-nums;
 	}
 	.list {
 		padding-top: 28px;
