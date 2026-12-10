@@ -2,7 +2,7 @@
 
 웹페이지 제작 허브(보드 + 왼쪽 사이드바)에 새 시안 · 매체 · 프로젝트를 올리는 절차다. 허브의 모양과 주소는 [README.md](README.md)의 「주소 구조」에 있다.
 
-아래에서 `<kind>`는 종류(지금은 `sites` 하나), `<p>`는 프로젝트(`src/lib/hub/registry.ts`의 `id` — `betlab`, `dartwork`), `<slug>`는 시안의 이름이다.
+아래에서 `<kind>`는 종류(지금은 `sites` 하나), `<p>`는 프로젝트(`src/lib/hub/registry.ts`의 `id` — `betlab`, `dartwork`, `gr-cnu`), `<slug>`는 시안의 이름이다.
 `<주소>`는 그 시안을 매체와 함께 내보내는 미리보기 서버의 주소다(`http://127.0.0.1:<포트>`). 도구는 시안 페이지를 열어 보기만 한다.
 
 ## 시안 올리기
@@ -11,8 +11,8 @@
 
 추적하는 파일 일곱:
 
-1. **목록** — betlab `src/lib/directions.ts`, dartwork `src/lib/dartwork/directions.ts`에 한 줄(`slug` · `round` · `label` · `name` · `nameKo`). 이 줄이 없으면 라우트가 있어도 보드에 서지 않는다. 수정판은 `<slug>-v2`처럼 따로 두고, 보드는 원본 바로 뒤에 놓는다.
-2. **요소** — betlab `src/lib/board/catalog/`, dartwork `src/lib/dartwork/catalog/`의 파일에 장면마다 하나(형식은 `src/lib/board/types.ts`). 새 회차는 새 파일로 두면 저절로 읽힌다. `n`은 1부터, 한 번 매긴 번호는 바꾸지 않는다. `topic`은 그 프로젝트의 주제 거르개에 있는 것으로.
+1. **목록** — betlab `src/lib/directions.ts`, dartwork `src/lib/dartwork/directions.ts`, gr-cnu `src/lib/gr-cnu/directions.ts`에 한 줄(`slug` · `round` · `label` · `name` · `nameKo`). 이 줄이 없으면 라우트가 있어도 보드에 서지 않는다. 수정판은 `<slug>-v2`처럼 따로 두고, 보드는 원본 바로 뒤에 놓는다.
+2. **요소** — betlab `src/lib/board/catalog/`, dartwork `src/lib/dartwork/catalog/`, gr-cnu `src/lib/gr-cnu/catalog/`의 파일에 장면마다 하나(형식은 `src/lib/board/types.ts`). 새 회차는 새 파일로 두면 저절로 읽힌다. `n`은 1부터, 한 번 매긴 번호는 바꾸지 않는다. `topic`은 그 프로젝트의 주제 거르개에 있는 것으로.
    위치(`at` · `span` · `phoneAt` · `phoneSpan`)는 1440×900 창과 390×844 창의 화면 높이 단위다. `lengths.mjs --outline`이 페이지의 구역을 화면 단위로 보여 준다.
 3. **길이** — `src/lib/board-v6/lengths.ts`에 한 줄. `node scripts/board/lengths.mjs <p> <slug> <주소>`가 그 줄을 낸다. 길이는 끝까지 스크롤한 거리(문서 높이 − 한 화면)이고, 문서 높이가 아니다.
    두 프로젝트의 시안 이름이 한 목록에 있으니 이름이 겹치지 않게 한다. 데스크톱 구성이 시안 자신의 미디어 쿼리에 달린 시안은 `desktopWhen`을 둔다.
@@ -41,7 +41,7 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 
 - 사진 · 영상은 `static/<kind>/<p>/<slug>/media/`에 둔다. git은 이 폴더를 무시한다. 출처와 사용 허가는 같은 자리의 `MEDIA.md`(추적한다)에 적는다.
 - 매체를 더하거나 지우면 `pnpm media:manifest`로 `media-manifest.json`을 다시 쓰고 함께 커밋한다(위 7의 주의 그대로). 매체가 있는 곳의 `pnpm build`는 목록과 디스크가 어긋나면 멈추고, 매체 없이 짓는 CI(`BUILD_WITHOUT_MEDIA=1`)는 목록에 있는 파일이 없는 것만 넘어간다.
-- 목록에 올리지 않는 매체 폴더(스펙 녹화 · betlab 독자 참고 · dartwork 참고)는 `scripts/media-manifest.mjs`의 `UNLISTED`가 정한다.
+- 목록에 올리지 않는 매체 폴더(스펙 녹화 · betlab 독자 참고 · dartwork와 gr-cnu의 참고)는 `scripts/media-manifest.mjs`의 `UNLISTED`가 정한다.
 - 미리보기 서버가 내보내는 매체 자리에 옮기는 것은 「배포」다(위 11).
 
 ## 프로젝트 더하기

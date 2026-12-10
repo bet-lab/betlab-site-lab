@@ -28,7 +28,9 @@ const { library, problems, markKey } = await import('../src/lib/library/index.js
 const { directions: betlab } = await import('../src/lib/directions.js');
 const { directions: dartwork } = await import('../src/lib/dartwork/directions.js');
 
-const studies = { betlab, dartwork };
+const { directions: grCnu } = await import('../src/lib/gr-cnu/directions.js');
+
+const studies = { betlab, dartwork, 'gr-cnu': grCnu };
 const found = problems();
 for (const item of library)
 	for (const used of [...(item.tags.usedIn ?? []), ...(item.also ?? []).flatMap((a) => a.usedIn ?? [])]) {

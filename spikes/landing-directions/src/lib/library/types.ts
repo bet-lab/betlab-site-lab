@@ -89,9 +89,11 @@ export type SiteRef = Common & {
 	palette?: string[];
 	/** A line under the notes. */
 	aside?: string;
-	/** A site picked from Refero's styles: the number it had on the first list (the owner answered
-	 * with these), the style's id, and how many stills Refero keeps of it. */
-	refero?: { n: number; id: string; keyframes: number };
+	/** Its number on its project's page, shown before its name (`H3`): what the owner answers with. */
+	code?: string;
+	/** A site picked from Refero's styles: the number it had on the first list where the owner
+	 * answered with these (dartwork's), the style's id, and how many stills Refero keeps of it. */
+	refero?: { n?: number; id: string; keyframes: number };
 	/** Scores from the notes it was written from, 1–5 (not shown). */
 	scores?: Record<string, number>;
 };

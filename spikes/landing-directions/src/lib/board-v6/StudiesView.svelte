@@ -239,6 +239,6 @@
 			</Card.Content>
 		</Card.Root>
 	{:else}
-		<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">모든 시안을 정했다.</p>
+		<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{studies.length === 0 ? '아직 시안이 없다. 시안을 지으면 여기에 선다.' : '모든 시안을 정했다.'}</p>
 	{/each}
 </div>

@@ -4,9 +4,10 @@
 import type { JudgeGroup, JudgeSite } from '#lib/refs-audience/judge.js';
 import { directions as betlabStudies } from '#lib/directions.js';
 import { directions as dartworkStudies } from '#lib/dartwork/directions.js';
+import { directions as grCnuStudies } from '#lib/gr-cnu/directions.js';
 import { itemsOf, library, markKey, mediaUrl, setsOf } from './index.js';
 
-const studies: Record<string, readonly { slug: string; label: string; nameKo: string }[]> = { betlab: betlabStudies, dartwork: dartworkStudies };
+const studies: Record<string, readonly { slug: string; label: string; nameKo: string }[]> = { betlab: betlabStudies, dartwork: dartworkStudies, 'gr-cnu': grCnuStudies };
 
 /** The entries of 쓰인 시안 that name one of the project's own studies or idea pages: a page shows
  * what its project built on the item, not what another project did. */
@@ -47,7 +48,7 @@ export function judgeSites(project: string, kind: 'site' | 'idea', root: string)
 			slug: i.slug,
 			group: i.tags.set,
 			section: i.tags.section,
-			name: i.name,
+			name: i.kind === 'site' && i.code ? `${i.code} · ${i.name}` : i.name,
 			url: page ? root + i.url : i.url,
 			linkText: page ? '페이지 열기' : undefined,
 			clip: i.media.clip ? file(i.media.clip) : undefined,
