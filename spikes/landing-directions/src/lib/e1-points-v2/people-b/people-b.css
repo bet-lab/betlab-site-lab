@@ -1,0 +1,105 @@
+/* What travels between the People pages (view transitions); see Frame.svelte. */
+/* ---- what travels between the pages ---- */
+/* the pressed name grows into the title (and back): one picture of it, the sharp one */
+:root:has(.e1v2)::view-transition-group(e1v2-pb-name),
+:root:has(.e1v2)::view-transition-group(e1v2-pb-role) {
+	animation-duration: 0.72s;
+	animation-timing-function: cubic-bezier(0.32, 0.72, 0.12, 1);
+}
+:root:has(.e1v2)::view-transition-old(e1v2-pb-name),
+:root:has(.e1v2)::view-transition-old(e1v2-pb-role) {
+	animation-duration: 0.18s;
+}
+:root:has(.e1v2)::view-transition-new(e1v2-pb-name),
+:root:has(.e1v2)::view-transition-new(e1v2-pb-role) {
+	animation-duration: 0.2s;
+}
+/* from one profile to another, the name and the role turn like a page: the old one leaves to one
+   side while the new one comes in from the other, each at its own size */
+:root[data-pb-turn]::view-transition-group(e1v2-pb-name),
+:root[data-pb-turn]::view-transition-group(e1v2-pb-role) {
+	animation: none;
+}
+:root[data-pb-turn]::view-transition-old(e1v2-pb-name),
+:root[data-pb-turn]::view-transition-new(e1v2-pb-name),
+:root[data-pb-turn]::view-transition-old(e1v2-pb-role),
+:root[data-pb-turn]::view-transition-new(e1v2-pb-role) {
+	inline-size: auto;
+	block-size: auto;
+	animation-fill-mode: both;
+}
+/* the old one is mostly gone before the new one is mostly there, so the two never sit on top of
+   each other at half strength */
+:root[data-pb-turn]::view-transition-old(e1v2-pb-name),
+:root[data-pb-turn]::view-transition-old(e1v2-pb-role) {
+	animation-duration: 0.3s;
+	animation-timing-function: linear;
+}
+:root[data-pb-turn]::view-transition-new(e1v2-pb-name),
+:root[data-pb-turn]::view-transition-new(e1v2-pb-role) {
+	animation-duration: 0.56s;
+	animation-delay: 0.16s;
+	animation-timing-function: cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+:root[data-pb-turn]::view-transition-old(e1v2-pb-role) {
+	animation-delay: 0.04s;
+}
+:root[data-pb-turn]::view-transition-new(e1v2-pb-role) {
+	animation-delay: 0.2s;
+}
+:root[data-pb-turn='next']::view-transition-old(e1v2-pb-name),
+:root[data-pb-turn='next']::view-transition-old(e1v2-pb-role) {
+	animation-name: e1v2-pb-out-left;
+}
+:root[data-pb-turn='next']::view-transition-new(e1v2-pb-name),
+:root[data-pb-turn='next']::view-transition-new(e1v2-pb-role) {
+	animation-name: e1v2-pb-in-right;
+}
+:root[data-pb-turn='prev']::view-transition-old(e1v2-pb-name),
+:root[data-pb-turn='prev']::view-transition-old(e1v2-pb-role) {
+	animation-name: e1v2-pb-out-right;
+}
+:root[data-pb-turn='prev']::view-transition-new(e1v2-pb-name),
+:root[data-pb-turn='prev']::view-transition-new(e1v2-pb-role) {
+	animation-name: e1v2-pb-in-left;
+}
+/* the one leaving is faint within a third of its way, and gathers speed as it goes */
+@keyframes e1v2-pb-out-left {
+	40% {
+		opacity: 0.12;
+		transform: translateX(-1.6vw);
+	}
+	to {
+		opacity: 0;
+		transform: translateX(-9vw);
+	}
+}
+@keyframes e1v2-pb-in-right {
+	from {
+		opacity: 0;
+		transform: translateX(12vw);
+	}
+}
+@keyframes e1v2-pb-out-right {
+	40% {
+		opacity: 0.12;
+		transform: translateX(1.6vw);
+	}
+	to {
+		opacity: 0;
+		transform: translateX(9vw);
+	}
+}
+@keyframes e1v2-pb-in-left {
+	from {
+		opacity: 0;
+		transform: translateX(-12vw);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	:root:has(.e1v2)::view-transition-group(*),
+	:root:has(.e1v2)::view-transition-old(*),
+	:root:has(.e1v2)::view-transition-new(*) {
+		animation: none !important;
+	}
+}
