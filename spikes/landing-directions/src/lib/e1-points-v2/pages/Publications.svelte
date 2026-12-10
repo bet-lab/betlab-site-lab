@@ -21,6 +21,11 @@
 	/** the area whose choice is under the pointer or has the focus */
 	let near = $state<TopicId | null>(null);
 	const lit = $derived(area === 'all' ? near : area);
+	/**
+	 * A candidate under comparison (`?by=kind`): the list in parts by the kind of publication, each
+	 * part by year, in place of the choice of kind.
+	 */
+	let byKind = $state(false);
 
 	// The address is read in the browser only: a prerendered page has no query.
 	// Values the page does not know stand for All.
@@ -28,6 +33,7 @@
 		const query = to?.url.searchParams;
 		area = topics.find((x) => x.slug === query?.get('area'))?.id ?? 'all';
 		type = types.find((k) => k === query?.get('type')) ?? 'all';
+		byKind = query?.get('by') === 'kind';
 	});
 
 	/**
@@ -59,16 +65,36 @@
 	const choices = $derived(
 		`${area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? '')} · ${t.filterType[lang]}: ${t.types[type][lang]}`
 	);
-	const status = $derived(shown.length === 0 ? `${choices} — ${t.none[lang]}` : choices);
-	const years = $derived.by(() => {
+	const byYear = (list: Work[]) => {
 		const by: { year: number; items: Work[] }[] = [];
-		for (const w of shown) {
+		for (const w of list) {
 			const last = by.at(-1);
 			if (last && last.year === w.year) last.items.push(w);
 			else by.push({ year: w.year, items: [w] });
 		}
 		return by;
-	});
+	};
+	const years = $derived(byYear(shown));
+
+	const kinds = [
+		{ id: 'journal', name: { en: 'Journal Articles', ko: '학술지 논문' } },
+		{ id: 'conference', name: { en: 'Conference Papers', ko: '학술대회 논문' } },
+		{ id: 'other', name: { en: 'Other Publications', ko: '기타' } }
+	] as const;
+	const inArea = $derived(recent.filter((w) => area === 'all' || topicsOf(w).includes(area)));
+	const parts = $derived(
+		kinds.map((k) => ({ ...k, years: byYear(inArea.filter((w) => w.type === k.id)) })).filter((k) => k.years.length > 0)
+	);
+	const areaName = $derived(area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? ''));
+	const status = $derived(
+		byKind
+			? parts.length === 0
+				? `${areaName} — ${t.none[lang]}`
+				: areaName
+			: shown.length === 0
+				? `${choices} — ${t.none[lang]}`
+				: choices
+	);
 </script>
 
 <svelte:head>
@@ -103,15 +129,44 @@
 		{/each}
 	</div>
 	<div class="line">
-		<div class="seg" role="group" aria-label={t.filterType[lang]}>
-			{#each types as k (k)}
-				<button type="button" aria-pressed={type === k} onclick={() => chooseType(k)}>{t.types[k][lang]}</button>
-			{/each}
-		</div>
+		{#if byKind}
+			<nav class="to-kind" aria-label={t.filterType[lang]}>
+				{#each parts as k (k.id)}
+					<a href="#{k.id}">{k.name[lang]}</a>
+				{/each}
+			</nav>
+		{:else}
+			<div class="seg" role="group" aria-label={t.filterType[lang]}>
+				{#each types as k (k)}
+					<button type="button" aria-pressed={type === k} onclick={() => chooseType(k)}>{t.types[k][lang]}</button>
+				{/each}
+			</div>
+		{/if}
 		<p class="status" role="status">{status}</p>
 	</div>
 </div>
 
+{#if byKind}
+	<div class="wrap list">
+		{#each parts as k (k.id)}
+			<section class="kind" id={k.id}>
+				<h2 class="h-sec">{k.name[lang]}</h2>
+				{#each k.years as group (group.year)}
+					<section class="year">
+						<h3>{group.year}</h3>
+						<ul class="rows">
+							{#each group.items as w (w.title + w.venue)}
+								<WorkRow work={w} {lit} />
+							{/each}
+						</ul>
+					</section>
+				{/each}
+			</section>
+		{:else}
+			<p class="none">{t.none[lang]}</p>
+		{/each}
+	</div>
+{:else}
 <div class="wrap list">
 	{#each years as group (group.year)}
 		<section class="year">
@@ -126,6 +181,7 @@
 		<p class="none">{t.none[lang]}</p>
 	{/each}
 </div>
+{/if}
 
 <style>
 	.opening {
@@ -163,6 +219,50 @@
 	.list {
 		padding-top: 28px;
 	}
+	/* ---- the list in parts by kind ---- */
+	.to-kind {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 28px;
+		font-size: 15px;
+	}
+	.to-kind a {
+		padding-block: 6px;
+		color: var(--ink-2);
+		text-decoration: underline;
+		text-decoration-color: transparent;
+		text-underline-offset: 0.25em;
+		transition:
+			color 0.2s,
+			text-decoration-color 0.2s;
+	}
+	.to-kind a:hover,
+	.to-kind a:focus-visible {
+		color: var(--ink);
+		text-decoration-color: currentColor;
+	}
+	.kind {
+		scroll-margin-top: calc(var(--head) + 150px);
+	}
+	.kind + .kind {
+		margin-top: clamp(72px, 8vw, 112px);
+	}
+	.kind > .h-sec {
+		padding-bottom: 6px;
+	}
+	.kind .year > h3 {
+		position: sticky;
+		top: calc(var(--head) + 16px);
+		align-self: start;
+		padding-top: 18px;
+		font-family: var(--display);
+		font-size: 26px;
+		line-height: 1;
+		font-weight: 360;
+		letter-spacing: -0.01em;
+		color: var(--ink-2);
+		font-variant-numeric: tabular-nums;
+	}
 	.none {
 		padding-block: 56px;
 		color: var(--ink-2);
@@ -170,6 +270,13 @@
 	@media (max-width: 900px) {
 		.bar {
 			position: static;
+		}
+		.kind {
+			scroll-margin-top: calc(var(--head) + 16px);
+		}
+		.kind .year > h3 {
+			position: static;
+			padding: 0 0 14px;
 		}
 	}
 </style>
