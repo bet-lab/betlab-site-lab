@@ -533,13 +533,13 @@
 		}
 	}
 	/* a narrow window held on its side (a phone turned): the words keep a wider column */
-	@media (max-width: 900px) and (min-aspect-ratio: 1401/1000) {
+	@media (max-width: 900px) and (min-aspect-ratio: 7/5) {
 		.scroll {
 			--fl: 47vw;
 		}
 	}
-	/* the shortest of these: the name and the way in, without the sentence under the name */
-	@media (min-aspect-ratio: 1001/1000) and (max-height: 340px) {
+	/* the shortest windows: the name and the way in, without the sentence under the name */
+	@media (max-height: 340px) {
 		.say p,
 		.area .about {
 			display: none;
@@ -552,7 +552,8 @@
 		.scroll {
 			--ft: calc(var(--head) + 2px);
 			--fr: var(--gut);
-			--fb: 37svh;
+			/* the words under the frame keep at least room for a name, its sentence, a link and the index */
+			--fb: max(37svh, 240px);
 			--fl: var(--gut);
 		}
 		.hero {
@@ -572,6 +573,16 @@
 		.say,
 		.area {
 			padding-top: 0;
+		}
+	}
+	/* the frame on top in a low window: the sentence under the name goes, so the frame can keep more */
+	@media (max-aspect-ratio: 1/1) and (max-height: 440px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 440px) {
+		.scroll {
+			--fb: max(37svh, 176px);
+		}
+		.say p,
+		.area .about {
+			display: none;
 		}
 	}
 	/* the shorter words: under the frame, or beside it in a window too short for the list */
@@ -616,7 +627,7 @@
 			margin-top: 6px;
 		}
 	}
-	@media (max-width: 900px) {
+	@media (max-aspect-ratio: 1/1), (max-width: 900px) {
 		.two {
 			grid-template-columns: 1fr;
 		}
