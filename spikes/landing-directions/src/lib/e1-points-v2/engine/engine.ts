@@ -124,6 +124,8 @@ export class Points {
 	private onHide = () => {
 		if (document.hidden) this.hold();
 	};
+	// nor does a canvas whose drawing surface the browser has taken away
+	private onLost = () => this.hold();
 	readonly kind: Kind;
 	w = 1;
 	h = 1;
@@ -137,9 +139,10 @@ export class Points {
 		this.glx = new DotsGL(canvas);
 		this.kind = phone ? 'phone' : 'wide';
 		document.addEventListener('visibilitychange', this.onHide);
+		canvas.addEventListener('webglcontextlost', this.onLost);
 	}
 
-	/** Stops every film; for a frame that draws nothing (the stage off the screen or covered). */
+	/** Stops every film; for a frame that draws nothing (the stage off the screen or covered, the surface lost). */
 	hold() {
 		for (const p of this.loaded.values()) if (p.film && !p.film.video.paused) p.film.video.pause();
 	}
@@ -225,7 +228,10 @@ export class Points {
 	}
 
 	render(views: View[], dt: number) {
-		if (this.gone || this.lost) return;
+		if (this.gone || this.lost) {
+			this.hold();
+			return;
+		}
 		this.time += dt;
 		// clocks: a place's dots work while some view asks for them, and start over once none does
 		for (const [id, p] of this.loaded) {
@@ -301,6 +307,7 @@ export class Points {
 	dispose() {
 		this.gone = true;
 		document.removeEventListener('visibilitychange', this.onHide);
+		this.canvas.removeEventListener('webglcontextlost', this.onLost);
 		for (const p of this.loaded.values()) if (p.film) shut(p.film.video);
 		this.loaded.clear();
 		this.glx.dispose();
