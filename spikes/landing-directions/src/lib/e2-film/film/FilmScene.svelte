@@ -68,8 +68,11 @@
 		let gl: WebGL2RenderingContext | null = null;
 		/** The browser took the context and has not given it back. */
 		let lost = false;
-		/** A context was had at least once, so a refusal later is not for good. */
+		/** A context was had at least once, so a refusal later may be for a moment only. */
 		let ever = false;
+		/** Refusals in a row once a context has been had; a few are waited out, then the still stays. */
+		let refused = 0;
+		let retry = 0;
 		/** The canvas whose context was given up, until its successor is on the page. */
 		let spent: HTMLCanvasElement | null = null;
 		/** The next run takes over a frame that was in view, rather than showing it for the first time. */
@@ -222,9 +225,16 @@
 			const d = untrack(() => def);
 			const c = ctx ?? canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
 			if (!c) {
-				if (!ever) failed = true;
+				// The first refusal is for good. After a context has been had, it may be short of
+				// memory for a moment: try again a few times, then keep the still.
+				if (!ever || ++refused > 3) failed = true;
+				else {
+					clearTimeout(retry);
+					retry = window.setTimeout(settle, 300 * refused);
+				}
 				return;
 			}
+			refused = 0;
 			if (!ctx) {
 				ctx = c;
 				ever = true;
@@ -361,6 +371,7 @@
 
 		return () => {
 			dead = true;
+			clearTimeout(retry);
 			stop();
 			far.disconnect();
 			seen.disconnect();
