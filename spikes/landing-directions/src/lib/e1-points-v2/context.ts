@@ -45,13 +45,35 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall') => media(`${cu
 /** The name a picture takes while it moves from a door to the head of its area's page. */
 export const SCENE = 'e1v2-scene';
 
+// The picture of the door that was pressed. It only takes the name once a transition really starts
+// (depart); a press that goes nowhere new (the area whose page is open) leaves every name as it was.
+let from: HTMLElement | null = null;
+
 /** Called when a door is pressed: its picture is the one that travels. */
 export const carry = (e: MouseEvent) => {
-	if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-	const door = e.currentTarget as HTMLElement;
-	const pic = door.querySelector<HTMLElement>('[data-e1v2-pic]');
-	if (!pic) return;
-	for (const el of document.querySelectorAll<HTMLElement>('[data-e1v2-hero]')) el.style.viewTransitionName = 'none';
-	for (const el of document.querySelectorAll<HTMLElement>('[data-e1v2-pic]')) el.style.viewTransitionName = '';
+	const plain = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
+	from = plain ? ((e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-e1v2-pic]') ?? null) : null;
+};
+
+/** A navigation that does not animate drops the pressed door. */
+export const forget = () => {
+	from = null;
+};
+
+/**
+ * Names the pressed door's picture as the one that leaves with this page, and the head of an area's
+ * page (which holds the name by style) stands down meanwhile. The returned call gives the names back,
+ * whether the transition ran, was skipped or failed.
+ */
+export const depart = () => {
+	const pic = from?.isConnected ? from : null;
+	from = null;
+	if (!pic) return () => {};
+	const heads = [...document.querySelectorAll<HTMLElement>('[data-e1v2-hero]')];
+	for (const el of heads) el.style.viewTransitionName = 'none';
 	pic.style.viewTransitionName = SCENE;
+	return () => {
+		pic.style.viewTransitionName = '';
+		for (const el of heads) el.style.viewTransitionName = '';
+	};
 };

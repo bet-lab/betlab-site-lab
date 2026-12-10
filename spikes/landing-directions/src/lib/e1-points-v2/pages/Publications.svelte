@@ -2,7 +2,8 @@
 	// Every publication of the lab's record, by year. Two choices narrow the list: the research area
 	// and the kind of publication. Each area has a sign made of a few dots; a publication carries the
 	// signs of its areas, and the sign of the area chosen (or pointed at) takes the light down the list.
-	// `?area=<an area's address>` opens the page on that area (the link an area's own page uses).
+	// Both choices are written into the address: `?area=<an area's address>` (the link an area's own
+	// page uses) and `&type=<kind>`.
 	import { afterNavigate, goto } from '$app/navigation';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
@@ -14,6 +15,7 @@
 	const site = getSite();
 	const lang = $derived(site.lang);
 
+	const types = ['all', 'journal', 'conference', 'other'] as const;
 	let area = $state<TopicId | 'all'>('all');
 	let type = $state<WorkType | 'all'>('all');
 	/** the area whose choice is under the pointer or has the focus */
@@ -21,25 +23,35 @@
 	const lit = $derived(area === 'all' ? near : area);
 
 	// The address is read in the browser only: a prerendered page has no query.
+	// Values the page does not know stand for All.
 	afterNavigate(({ to }) => {
-		const slug = to?.url.searchParams.get('area');
-		area = topics.find((x) => x.slug === slug)?.id ?? 'all';
+		const query = to?.url.searchParams;
+		area = topics.find((x) => x.slug === query?.get('area'))?.id ?? 'all';
+		type = types.find((k) => k === query?.get('type')) ?? 'all';
 	});
 
 	/**
-	 * A chosen area goes into the address too, in place of the current history entry, so that the
-	 * other language's link and a way back both keep it.
+	 * A choice goes into the address too, in place of the current history entry, so that a reload,
+	 * the other language's link and a way back all keep it. Other parts of the query stay.
 	 */
-	const choose = (next: TopicId | 'all') => {
-		area = next;
+	const write = () => {
 		const url = new URL(location.href);
-		const slug = topics.find((x) => x.id === next)?.slug;
+		const slug = topics.find((x) => x.id === area)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
+		if (type !== 'all') url.searchParams.set('type', type);
+		else url.searchParams.delete('type');
 		void goto(url, { shallow: true, replace: true });
 	};
+	const choose = (next: TopicId | 'all') => {
+		area = next;
+		write();
+	};
+	const chooseType = (next: WorkType | 'all') => {
+		type = next;
+		write();
+	};
 
-	const types = ['all', 'journal', 'conference', 'other'] as const;
 	const shown = $derived(recent.filter((w) => (type === 'all' || w.type === type) && (area === 'all' || topicsOf(w).includes(area))));
 	const years = $derived.by(() => {
 		const by: { year: number; items: Work[] }[] = [];
@@ -86,7 +98,7 @@
 	<div class="line">
 		<div class="seg" role="group" aria-label={t.filterType[lang]}>
 			{#each types as k (k)}
-				<button type="button" aria-pressed={type === k} onclick={() => (type = k)}>{t.types[k][lang]}</button>
+				<button type="button" aria-pressed={type === k} onclick={() => chooseType(k)}>{t.types[k][lang]}</button>
 			{/each}
 		</div>
 		<p class="count" aria-live="polite">{t.count[lang](shown.length)}</p>

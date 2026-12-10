@@ -9,7 +9,7 @@
 	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
-	import { addressOf, read, setSite } from './context.js';
+	import { addressOf, depart, forget, read, setSite } from './context.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 
@@ -45,16 +45,23 @@
 	// One page gives way to the next in a short fade; a door's picture travels to the head of its
 	// area's page (context.ts names it). Browsers without view transitions change pages at once.
 	onNavigate((navigation) => {
-		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		if (navigation.to?.url.pathname === navigation.from?.url.pathname) return;
+		if (
+			!document.startViewTransition ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches ||
+			navigation.to?.url.pathname === navigation.from?.url.pathname
+		)
+			return forget();
 		return new Promise((resolve) => {
+			// the pressed door's picture is named only for the picture of the page that leaves
+			const back = depart();
 			const transition = document.startViewTransition(async () => {
+				back();
 				resolve();
 				await navigation.complete;
 			});
 			// a transition that cannot run (two pictures with one name) just does not animate
 			transition.ready.catch(() => {});
-			transition.finished.catch(() => {});
+			transition.finished.catch(back);
 		});
 	});
 </script>

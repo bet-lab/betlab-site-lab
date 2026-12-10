@@ -9,7 +9,7 @@
 	// draws back into a row of five doors, each still running. The foot of the site follows them. On
 	// a phone window the stage lets go after the fifth place and the doors stand as a list. With reduced
 	// motion, or where the dots cannot be drawn, the same content stands as a page of still pictures.
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
@@ -65,6 +65,89 @@
 		zoom: lerp(za, zb, k)
 	});
 
+	// Where the reader stands: the opening, one of the places, so far into the rest of the page, or
+	// at the doors. It is kept for the moment the stage changes its shape under them (the preference
+	// for motion, the width of the window, a stage that falls back to stills) and they are put back
+	// on the same thing in the new shape, not on the same pixel.
+	type Place = { open: true } | { place: number } | { rest: number } | { end: true };
+	let root = $state<HTMLElement>();
+	let where: Place = { open: true };
+	const top = (el: Element) => el.getBoundingClientRect().top + scrollY;
+	const locate = () => {
+		if (!root) return;
+		const mid = innerHeight / 2;
+		const rest = root.querySelector('[data-e1v2-rest]');
+		if (rest) {
+			const r = rest.getBoundingClientRect();
+			if (r.top < mid) {
+				where = r.bottom > mid ? { rest: mid - r.top } : { end: true };
+				return;
+			}
+		}
+		const track = root.querySelector('.track');
+		if (track) {
+			const p = -track.getBoundingClientRect().top / innerHeight;
+			where = p < OPEN - MOVE ? { open: true } : { place: Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE)))) };
+			return;
+		}
+		const passed = [...root.querySelectorAll('.p-place')].filter((el) => el.getBoundingClientRect().top < mid).length;
+		where = passed ? { place: passed - 1 } : { open: true };
+	};
+	const returnTo = (was: Place) => {
+		if (!root) return;
+		const track = root.querySelector<HTMLElement>('.track');
+		let y = 0;
+		if ('open' in was) y = top(root.querySelector('.track, .plain') ?? root);
+		else if ('place' in was) {
+			const el = root.querySelectorAll('.p-place')[was.place];
+			// on the stage, where the place's words have come in and stay
+			y = track ? top(track) + (start(was.place) + 0.6 * HOLD) * innerHeight : el ? top(el) : 0;
+		} else if ('rest' in was) {
+			const el = root.querySelector('[data-e1v2-rest]');
+			y = el ? top(el) + was.rest - innerHeight / 2 : 0;
+		} else {
+			// the doors: at the end of the stage they stand whole when it is about to let go
+			const tail = root.querySelector('.tail');
+			const end = root.querySelector('.end');
+			y = tail && track ? top(track) + track.offsetHeight - innerHeight : end ? top(end) : 0;
+		}
+		scrollTo({ top: Math.max(0, y), behavior: 'instant' });
+	};
+	$effect(() => {
+		let raf = 0;
+		const on = () => {
+			if (!raf)
+				raf = requestAnimationFrame(() => {
+					raf = 0;
+					locate();
+				});
+		};
+		addEventListener('scroll', on, { passive: true });
+		return () => {
+			removeEventListener('scroll', on);
+			cancelAnimationFrame(raf);
+		};
+	});
+	// before the new shape is built, keep where the reader was; once it stands, put them back there
+	let shape = '', was: Place | null = null;
+	$effect.pre(() => {
+		const now = `${plain} ${phone}`;
+		untrack(() => {
+			if (shape && now !== shape) {
+				locate();
+				was = where;
+			}
+		});
+	});
+	$effect(() => {
+		const now = `${plain} ${phone}`;
+		untrack(() => {
+			if (shape && now !== shape && was) returnTo(was);
+			was = null;
+			shape = now;
+		});
+	});
+
 	const run: Attachment<HTMLElement> = (track) => {
 		const pin = track.querySelector<HTMLElement>('.pin')!;
 		const canvas = pin.querySelector('canvas')!;
@@ -93,30 +176,53 @@
 			return;
 		}
 		const ctl = new AbortController();
-		let first = false;
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
-		// places whose media could not be had: their stills stand where their dots would be drawn
-		const missing = new Set<string>();
-		(async () => {
-			for (const id of ids) {
-				try {
-					await eng.load(id, ctl.signal);
-					fresh[id] = true;
-					first = true;
-				} catch {
-					if (ctl.signal.aborted) return;
-					// without the first place the stage cannot open: the page of stills stands instead
-					if (!first) {
-						failed = true;
-						return;
-					}
-					missing.add(id);
+		// when each place's media came in: until then (and for good, if they never come) its still
+		// stands where its dots would be drawn, and gives way to them over half a second
+		const got: Record<string, number> = {};
+		const lost = new Set<string>();
+		let zero = false, any = false;
+		// the place nearest the reader, set by every frame: the next place to be fetched is the
+		// waiting one nearest to it, those ahead before those behind, and never more than two at once
+		let near = 0, busy = 0;
+		const waiting = new Set(ids);
+		// a page that opens part of the way down starts with the place it opens on
+		{
+			const p0 = -track.getBoundingClientRect().top / innerHeight;
+			near = p0 < OPEN - MOVE ? 0 : Math.min(N - 1, Math.max(0, Math.floor((p0 - OPEN + MOVE / 2) / (HOLD + MOVE))));
+		}
+		const pump = () => {
+			while (busy < 2 && waiting.size && !ctl.signal.aborted) {
+				let pick = ids[0], best = Infinity;
+				for (const id of waiting) {
+					const i = ids.indexOf(id);
+					const d = Math.abs(i - near) + (i < near ? 0.5 : 0);
+					if (d < best) [pick, best] = [id, d];
 				}
-				// let the page breathe between places
-				await new Promise((r) => setTimeout(r, 40));
+				waiting.delete(pick);
+				busy++;
+				eng.load(pick, ctl.signal).then(
+					() => {
+						fresh[pick] = true;
+						got[pick] = performance.now();
+						any = true;
+						if (pick === ids[0]) zero = true;
+					},
+					() => {
+						if (ctl.signal.aborted) return;
+						// without the first place the opening cannot resolve: the page of stills stands instead
+						if (pick === ids[0]) failed = true;
+						lost.add(pick);
+					}
+				).finally(() => {
+					busy--;
+					// let the page breathe between places
+					setTimeout(pump, 40);
+				});
 			}
-		})();
+		};
+		pump();
 		const onLost = () => (failed = true);
 		canvas.addEventListener('webglcontextlost', onLost);
 
@@ -202,7 +308,8 @@
 			const openA = 1 - smooth(0.1, 0.32, p);
 			show(open, openA);
 			open.style.transform = `translate3d(0, ${(-p * 70).toFixed(1)}px, 0)`;
-			show(photo, first ? 1 - smooth(0.012, 0.11, p) : 1);
+			// the photograph gives way to the first place's dots; while they have not come, to its still
+			show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(OPEN - MOVE, OPEN, p));
 
 			const views: View[] = [];
 			for (let i = 0; i < N; i++) {
@@ -256,15 +363,22 @@
 			doors.style.visibility = q > 0.02 ? 'visible' : 'hidden';
 
 			const here = p < OPEN - MOVE ? -1 : Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE))));
+			if (Math.max(0, here) !== near) {
+				near = Math.max(0, here);
+				pump();
+			}
 			marks.forEach((m, i) => m.classList.toggle('on', i === here));
 			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover)) * clear(railY)).toFixed(3);
 
-			// a missing place's still goes wherever its view is: on the stage, or in its door at the end
+			// the still of a place whose dots are not there (yet) goes wherever its view is: on the
+			// stage, or in its door at the end
 			stands.forEach((el, i) => {
-				const v = missing.has(ids[i]) ? views.find((x) => x.id === ids[i]) : undefined;
+				const id = ids[i];
+				const k = lost.has(id) || got[id] === undefined ? 1 : 1 - clamp01((now - got[id]) / 500);
+				const v = k > 0 ? views.find((x) => x.id === id) : undefined;
 				// a still is not dimmed under the words, as the dots are: they get their own ground
-				words[i].classList.toggle('stood', missing.has(ids[i]));
-				show(el, v?.alpha ?? 0);
+				words[i].classList.toggle('stood', k > 0.5);
+				show(el, (v?.alpha ?? 0) * k);
 				if (!v) return;
 				// the last place keeps the larger still until it has drawn most of the way into its door
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
@@ -275,7 +389,7 @@
 
 			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
 			eng.render(views, dt);
-			if (first) track.classList.add('live');
+			if (any) track.classList.add('live');
 		};
 		raf = requestAnimationFrame(frame);
 
@@ -301,6 +415,7 @@
 	</section>
 {/snippet}
 
+<div class="stage" bind:this={root}>
 {#if plain}
 	<div class="plain">
 		<section class="p-open" data-e1v2-under>
@@ -315,7 +430,15 @@
 		</section>
 		{#each topics as topic (topic.id)}
 			<section class="p-place">
-				<img src={still(topic.id, phone ? 'tall' : 'wide')} alt={say.scenes[topic.id][lang]} loading="lazy" decoding="async" />
+				<!-- its size is known before it loads, so the page has its final shape from the start -->
+				<img
+					src={still(topic.id, phone ? 'tall' : 'wide')}
+					alt={say.scenes[topic.id][lang]}
+					width={phone ? 780 : 1920}
+					height={phone ? 1486 : 1056}
+					loading="lazy"
+					decoding="async"
+				/>
 				<div class="wrap">
 					<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
 					<p>{topic.about[lang]}</p>
@@ -323,7 +446,7 @@
 			</section>
 		{/each}
 	</div>
-	{@render children?.()}
+	<div data-e1v2-rest>{@render children?.()}</div>
 	{@render list()}
 {:else}
 	{#key phone}
@@ -372,19 +495,24 @@
 					{#if phone}<span class="under" data-e1v2-under></span>{/if}
 				</div>
 				{#if !phone}
-					<div class="body">{@render children?.()}</div>
+					<div class="body" data-e1v2-rest>{@render children?.()}</div>
 					<div class="tail"><span class="under" data-e1v2-under></span></div>
 				{/if}
 			</div>
 		</div>
 		{#if phone}
-			{@render children?.()}
+			<div data-e1v2-rest>{@render children?.()}</div>
 			{@render list()}
 		{/if}
 	{/key}
 {/if}
+</div>
 
 <style>
+	/* a handle on all of the stage's shapes, with no box of its own */
+	.stage {
+		display: contents;
+	}
 	.track {
 		position: relative;
 		background: var(--bg);

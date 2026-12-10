@@ -42,7 +42,11 @@
 			let ready = false, since = 0;
 			eng.load(topic.id, ctl.signal).then(
 				() => (ready = true),
-				() => {}
+				() => {
+					// the place's media could not be had: the still stays, and this run lets go of its
+					// loop and its drawing surface (a run that has been stopped already is left alone)
+					if (!ctl.signal.aborted) stop?.();
+				}
 			);
 			let text = { x: 0, y: 0, w: 0, h: 0 }, headH = 64;
 			const size = () => {
@@ -120,6 +124,7 @@
 			};
 			raf = requestAnimationFrame(frame);
 			stop = () => {
+				stop = undefined;
 				cancelAnimationFrame(raf);
 				io.disconnect();
 				ro.disconnect();

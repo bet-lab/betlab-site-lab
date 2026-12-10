@@ -5,6 +5,7 @@
 	// The line is clear over a picture (the landing's stage, the head of an area's page) and takes
 	// the night ground once the page has moved under it or something is open.
 	import { afterNavigate } from '$app/navigation';
+	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
@@ -81,7 +82,19 @@
 	};
 
 	const head: Attachment<HTMLElement> = (node) => {
+		const shows = (x: Element) => x.getClientRects().length > 0;
+		// The sheet covers the page, so while it is open Tab goes round the head line and the sheet
+		// only. Every step is taken by hand: Safari's own Tab passes over links.
+		const round = (e: KeyboardEvent) => {
+			if (e.ctrlKey || e.metaKey) return;
+			const stops = [...node.querySelectorAll<HTMLElement>('a[href], button')].filter((x) => shows(x) && x.tabIndex >= 0);
+			if (!stops.length) return;
+			e.preventDefault();
+			const i = stops.indexOf(document.activeElement as HTMLElement);
+			stops[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+		};
 		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Tab' && open === 'menu') return round(e);
 			if (e.key !== 'Escape') return;
 			clearTimeout(timer);
 			if (!open) return;
@@ -89,13 +102,19 @@
 			close();
 			back?.focus();
 		};
+		// The control of the head line that held the focus, kept because a change of width can hide it
+		// (and drop the focus) before the change is told.
+		let held: HTMLElement | null = null;
 		const onDown = (e: PointerEvent) => {
-			if (open && !node.contains(e.target as Node)) close();
+			if (node.contains(e.target as Node)) return;
+			held = null;
+			if (open) close();
 		};
 		// Keyboard focus that lands outside what is open closes it, so the focus never rests on
 		// something a panel covers.
 		const onFocusIn = (e: FocusEvent) => {
 			const now = e.target;
+			held = now instanceof HTMLElement && node.contains(now) ? now : null;
 			if (!open || !(now instanceof Node)) return;
 			const inside =
 				open === 'research'
@@ -105,9 +124,24 @@
 						: node.contains(now);
 			if (!inside) close();
 		};
-		// The wide and the phone window have different things to open.
+		// The wide and the phone window have different things to open. What was open closes; the focus
+		// stays on the same control if it still shows, or goes to what answers to it in the other layout.
 		const phone = matchMedia('(max-width: 900px)');
-		const onWidth = () => close();
+		const answer = (was: HTMLElement) => {
+			if (phone.matches) return menuButton;
+			const href = was.getAttribute('href');
+			const same = href && [...node.querySelectorAll('a')].find((a) => a.getAttribute('href') === href && shows(a));
+			if (same) return same;
+			return href?.includes('/contact/') ? contactButton : researchButton;
+		};
+		const onWidth = async () => {
+			const now = document.activeElement;
+			const was = now instanceof HTMLElement && now !== document.body ? (node.contains(now) ? now : null) : held;
+			close();
+			if (!was) return;
+			await tick();
+			(was.isConnected && shows(was) ? was : answer(was))?.focus();
+		};
 		let raf = 0;
 		const onScroll = () => {
 			if (!raf)
