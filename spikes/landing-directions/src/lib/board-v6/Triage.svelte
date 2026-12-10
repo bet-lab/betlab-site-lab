@@ -2,7 +2,6 @@
 	// Board v6 (from v5) 하나씩 보기: one element at a time. One top bar with progress and switches, the live
 	// study with the flow bar (FlowPane), the verdict beside it, and a slim filmstrip. Scrolling the
 	// study moves to the element under the position when it is in the list (not while typing).
-	import { untrack } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Send from '@lucide/svelte/icons/send';
@@ -52,35 +51,37 @@
 		onfollow
 	}: Props = $props();
 
-	// Each explicit move (anything but following the scroll) moves the study.
+	// Each explicit move (anything but following the scroll) moves the study. Keyed on the element,
+	// not its place in the queue: "안 고른 것만" can put another element at the same index, or the same
+	// element at another one. Picking the element already chosen (its tile) is a move to it too.
 	let nav = $state({ n: 1 });
-	let followed: string | undefined;
-	const el = $derived(queue[index]);
+	let followed = '';
+	let lastId: string | undefined;
 	$effect(() => {
-		const id = el?.id;
-		const fromScroll = id === followed;
-		followed = undefined;
-		if (id && !fromScroll) nav = { n: untrack(() => nav.n) + 1 };
+		const id = queue[index]?.id ?? '';
+		if (id === lastId) return;
+		lastId = id;
+		// A follow counts once: coming back to that element later is an explicit move again.
+		const wasFollowed = id === followed;
+		followed = '';
+		if (wasFollowed) return;
+		nav = { n: nav.n + 1 };
 	});
 	let panel: HTMLElement | undefined = $state();
-	/** Suppress a frame seek only for the selection made by this scroll event. */
-	/** Shows the element if it is in the list being judged; says whether the panel now shows it. */
-	function follow(id: string, chosen = false) {
-		// Following the scroll waits while a note is being written; a choice on the bar does not.
+	function follow(id: string) {
 		const a = document.activeElement;
-		if (!chosen && a && panel?.contains(a) && a.closest('textarea, input')) return false;
+		if (a && panel?.contains(a) && a.closest('textarea, input')) return;
 		const i = queue.findIndex((e) => e.id === id);
-		if (i < 0) return false;
-		if (i === index) return true;
+		if (i < 0 || i === index) return;
 		followed = id;
 		onfollow(i);
-		return true;
 	}
 	function pin(target: string) {
 		if (!ui.basket.includes(target)) toggleBasket(target);
 		toast.success(`${targetLabel(target)} 지점을 요청에 담았다`);
 	}
 
+	const el = $derived(queue[index]);
 	const study = $derived(el ? studyBySlug.get(el.study) : undefined);
 	const inBasket = $derived(el ? ui.basket.includes(el.id) : false);
 	const from = $derived(Math.max(0, Math.min(index - 8, queue.length - 17)));
@@ -182,7 +183,7 @@
 						inherited={effective(board, e).inherited}
 						selected={from + i === index}
 						mini
-						onpick={() => onjump(from + i)}
+						onpick={() => (from + i === index ? (nav = { n: nav.n + 1 }) : onjump(from + i))}
 					/>
 				</div>
 			{/each}

@@ -1,15 +1,23 @@
 <script lang="ts">
-	// The 효과 tab of betlab's 참고 page (/sites/betlab/refs/): what other sites do while they scroll,
-	// recorded, to choose the kinds of effect from. The recordings are kept out of git
-	// (static/sites/betlab/refs/media/), beside the page.
-	import { effects, concepts } from '#lib/refs/effects.js';
+	// The 효과 tab of a project's 참고 page: what other sites do while they scroll, recorded, to choose
+	// the kinds of effect from. It shows the effects of the hub's one list (src/lib/library/) that
+	// the page gives it, under their sets; the recordings are kept out of git.
+	import { mediaUrl, type EffectRef, type RefSet } from '#lib/library/index.js';
+	import { concepts } from '#lib/refs/concepts.js';
 
-	const groups = [
-		{ id: 'motion', title: '점이 아닌 동적 장치 — 흐르는 선, 렌즈, 등고선, 띠' },
-		{ id: 'stage', title: '주 무대 — 스크롤 전체를 끌고 가는 효과' },
-		{ id: 'section', title: '구역 — 넘어가고, 읽히고, 이어지는 효과' }
-	] as const;
-	const byNumber = new Map(effects.map((e) => [e.n, e]));
+	let {
+		effects,
+		groups,
+		root
+	}: {
+		effects: EffectRef[];
+		/** The sets of the effects, in order. */
+		groups: RefSet[];
+		/** The relative way from the page to the site root (its files are addressed from there). */
+		root: string;
+	} = $props();
+
+	const byNumber = $derived(new Map(effects.map((e) => [e.n, e])));
 
 	// Play a clip only while it is on screen, so the videos never all run at once.
 	function playWhenVisible(video: HTMLVideoElement) {
@@ -30,25 +38,25 @@
 <div class="effects">
 	{#each groups as g (g.id)}
 		<section>
-			<h2>{g.title}</h2>
+			<h2>{g.name}</h2>
 			<div class="grid">
-				{#each effects.filter((e) => e.group === g.id) as e (e.id)}
+				{#each effects.filter((e) => e.tags.set === g.id) as e (e.slug)}
 					<article id="e{e.n}">
 						<video
 							{@attach playWhenVisible}
-							src="./media/{e.id}.mp4"
-							poster="./media/{e.id}.jpg"
+							src={e.media.clip && mediaUrl(root, e.media.dir, e.media.clip)}
+							poster={mediaUrl(root, e.media.dir, e.media.poster)}
 							muted
 							loop
 							playsinline
 							controls
 							preload="none"
-							aria-label="{e.site} 스크롤 녹화"
+							aria-label="{e.name} 스크롤 녹화"
 						></video>
 						<h3><span class="n">{e.n}</span>{e.title}</h3>
 						<p>{e.what}</p>
 						<p class="use"><b>betlab에서라면</b> {e.use}</p>
-						<a href={e.url} target="_blank" rel="noopener noreferrer">{e.site} 열기 ↗</a>
+						<a href={e.url} target="_blank" rel="noopener noreferrer">{e.name} 열기 ↗</a>
 					</article>
 				{/each}
 			</div>
@@ -67,7 +75,7 @@
 					<p class="use">
 						<b>효과</b>
 						{#each c.uses as n (n)}
-							<a class="chip" href="#e{n}">{n} {byNumber.get(n)?.site}</a>
+							<a class="chip" href="#e{n}">{n} {byNumber.get(n)?.name}</a>
 						{/each}
 					</p>
 				</article>

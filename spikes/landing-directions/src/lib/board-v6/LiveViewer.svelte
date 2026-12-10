@@ -61,13 +61,9 @@
 		const a = document.activeElement;
 		return !!a && !!panel?.contains(a) && !!a.closest('textarea, input');
 	}
-	/** Shows the element if it is in the list; says whether the panel now shows it. */
-	function follow(id: string, chosen = false) {
-		if (id === curId) return true;
-		// Following the scroll waits while a note is being written; a choice on the bar does not.
-		if ((!chosen && typing()) || !list.includes(id)) return false;
-		curId = id;
-		return true;
+	function follow(id: string) {
+		if (id === curId || typing()) return;
+		if (list.includes(id)) curId = id;
 	}
 	function pin(target: string) {
 		if (!ui.basket.includes(target)) toggleBasket(target);
