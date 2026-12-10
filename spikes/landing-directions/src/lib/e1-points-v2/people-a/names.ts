@@ -67,8 +67,10 @@ export class NameDots {
 		this.palette = lights.colors;
 		this.areas = lights.areas;
 		this.litTo = kind === 'head' ? 1 : 0;
-		this.look = { lit: this.litTo, rise: this.kind === 'head' ? 0.22 : 1, lensX: 0, lensY: 0, lens: 0, emph: 0, emphA: 0, dim: 0, t: clock(), flicker: 0 };
+		this.look = { lit: this.litTo, rise: this.kind === 'head' ? 0.22 : 1, move: reducedMotion() ? 0 : 1, lensX: 0, lensY: 0, lens: 0, emph: 0, emphA: 0, dim: 0, t: clock(), flicker: 0 };
 		this.g = canvas.getContext('2d');
+		// no canvas to draw in: the name stays in its letters
+		if (!this.g) box.classList.add('bare');
 		// the pointer counts over the whole link (or the head) the name belongs to
 		this.surface = box.closest<HTMLElement>('a, [data-pa-lens]') ?? box;
 		this.surface.addEventListener('pointermove', this.onMove);
@@ -84,6 +86,8 @@ export class NameDots {
 
 	/** Reads the dots once the type is there. */
 	async start() {
+		// no canvas: the letters stand as they are, and the name never travels
+		if (!this.g) return;
 		const s = parseFloat(getComputedStyle(this.box).fontSize) || 16;
 		try {
 			await document.fonts.load(`${WEIGHT} ${s}px ${FAMILY}`, this.person.name);
@@ -185,7 +189,7 @@ export class NameDots {
 	}
 	/** The dots as they will be drawn at `lit` at time `t` (no pointer), in window coordinates. */
 	target(lit: number, t: number): Part {
-		return this.part({ lit, rise: this.look.rise, lensX: 0, lensY: 0, lens: 0, emph: 0, emphA: 0, dim: 0, t, flicker: reducedMotion() ? 0 : 1 });
+		return this.part({ lit, rise: this.look.rise, move: reducedMotion() ? 0 : 1, lensX: 0, lensY: 0, lens: 0, emph: 0, emphA: 0, dim: 0, t, flicker: reducedMotion() ? 0 : 1 });
 	}
 	private part(look: Look): Part {
 		const d = this.dots!;
@@ -250,9 +254,12 @@ export class NameDots {
 		look.emphA += ((this.emphTo ? 1 : 0) - look.emphA) * k;
 		look.dim += (this.dimTo - look.dim) * k;
 		if (calm) look.lens = 0;
+		const move = calm ? 0 : 1;
+		const moved = move !== look.move;
+		look.move = move;
 		look.t = t;
 		look.flicker = calm ? 0 : 1;
-		const moving = Math.abs(look.lit + look.lens + look.emphA + look.dim - before) > 1e-4;
+		const moving = moved || Math.abs(look.lit + look.lens + look.emphA + look.dim - before) > 1e-4;
 		if (moving || look.flicker) this.draw();
 		// a still name with nothing changing sleeps until asked again
 		if (!moving && !look.flicker && this.stop) {

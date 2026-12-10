@@ -188,6 +188,8 @@ export type Look = {
 	/** how far lit dots rise out of the letters: all the way in a list, a little in a page's head,
 	    where the name stays lit and must keep its letters clean */
 	rise: number;
+	/** 1, or 0 when motion is reduced: then the dots keep their places and sizes, only their light changes */
+	move: number;
 	/** the pointer over the name (box coordinates) and how much it counts (0..1) */
 	lensX: number;
 	lensY: number;
@@ -202,7 +204,7 @@ export type Look = {
 	flicker: number;
 };
 
-export const still = (lit: number): Look => ({ lit, rise: 1, lensX: 0, lensY: 0, lens: 0, emph: 0, emphA: 0, dim: 0, t: 0, flicker: 0 });
+export const still = (lit: number): Look => ({ lit, rise: 1, move: 1, lensX: 0, lensY: 0, lens: 0, emph: 0, emphA: 0, dim: 0, t: 0, flicker: 0 });
 
 /** One dot as drawn: position (box coordinates), radius, colour and alpha. */
 export type Drawn = { x: number; y: number; r: number; c: [number, number, number]; a: number };
@@ -216,7 +218,7 @@ const mix = (a: RGB, b: RGB, t: number, out: [number, number, number]) => {
 
 /** Where dot `i` is and how it shines in `look`. The palette is the name's lights. */
 export const dotAt = (d: Dots, i: number, look: Look, palette: readonly RGB[], out: Drawn): Drawn => {
-	const up = look.lit * d.z[i];
+	const up = look.lit * d.z[i] * look.move;
 	const lift = up * look.rise;
 	let x = d.x[i] + (d.x[i] - d.w / 2) * 0.016 * lift;
 	let y = d.y[i] - 0.05 * d.s * lift;
@@ -227,10 +229,10 @@ export const dotAt = (d: Dots, i: number, look: Look, palette: readonly RGB[], o
 		const R = 0.42 * d.s;
 		lens = look.lens * Math.exp(-(dx * dx + dy * dy) / (2 * R * R));
 		// the dots under the pointer lean a little toward it
-		x -= dx * 0.05 * lens;
-		y -= dy * 0.05 * lens;
+		x -= dx * 0.05 * lens * look.move;
+		y -= dy * 0.05 * lens * look.move;
 	}
-	let r = d.r[i] * (1 + 0.34 * up + 0.3 * lens);
+	let r = d.r[i] * (1 + 0.34 * up + 0.3 * lens * look.move);
 	let a = d.b[i] * (0.95 + 0.05 * look.lit + 0.3 * lens) * (1 - 0.42 * look.dim);
 	if (look.flicker > 0 && d.tw[i]) a *= 1 - look.flicker * 0.42 * (0.5 + 0.5 * Math.sin(look.t * (0.55 + 0.6 * d.z[i]) + d.ph[i]));
 	const k = d.k[i];
@@ -326,18 +328,25 @@ type Tick = (t: number, dt: number) => void;
 const ticks = new Set<Tick>();
 let frame = 0;
 let last = 0;
+/** inside a frame: a name that starts ticking now is picked up by the request at the frame's end */
+let inFrame = false;
 const loop = (now: number) => {
 	frame = 0;
+	inFrame = true;
 	const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
 	last = now;
-	for (const fn of [...ticks]) fn(now / 1000, dt);
+	try {
+		for (const fn of [...ticks]) fn(now / 1000, dt);
+	} finally {
+		inFrame = false;
+	}
 	if (ticks.size) frame = requestAnimationFrame(loop);
 	else last = 0;
 };
 /** Calls `fn` every frame until the returned function is called. */
 export const onTick = (fn: Tick) => {
 	ticks.add(fn);
-	if (!frame) frame = requestAnimationFrame(loop);
+	if (!frame && !inFrame) frame = requestAnimationFrame(loop);
 	return () => {
 		ticks.delete(fn);
 		if (!ticks.size && frame) {

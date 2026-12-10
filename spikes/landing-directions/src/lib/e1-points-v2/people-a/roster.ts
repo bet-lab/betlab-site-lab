@@ -56,7 +56,17 @@ export class Roster {
 		};
 		addEventListener('pointerdown', pointer, true);
 		addEventListener('keydown', keys, true);
+		// motion reduced while names are on their way: everything arrives at once
+		const motion = matchMedia('(prefers-reduced-motion: reduce)');
+		const calm = () => {
+			if (!motion.matches) return;
+			this.sky?.finish();
+			for (const [nd, a] of this.arriving) nd.land(a.lit);
+			this.arriving.clear();
+		};
+		motion.addEventListener('change', calm);
 		return () => {
+			motion.removeEventListener('change', calm);
 			removeEventListener('pointerdown', pointer, true);
 			removeEventListener('keydown', keys, true);
 			this.sky?.destroy();
@@ -179,7 +189,11 @@ export class Roster {
 		const a = this.arriving.get(nd);
 		this.arriving.delete(nd);
 		if (!a) return;
-		if (!this.sky || reducedMotion() || !nd.inView()) return nd.land(a.lit);
+		if (!this.sky || reducedMotion() || !nd.inView()) {
+			// nothing travels: the picture of the name that left goes with it
+			if (a.src) this.sky?.dropStill();
+			return nd.land(a.lit);
+		}
 		this.sky.fly(a.src, nd, a.lit, a.style);
 	}
 }

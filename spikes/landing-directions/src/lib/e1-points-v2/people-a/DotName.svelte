@@ -58,6 +58,10 @@
 	.tx {
 		color: transparent;
 	}
+	/* a browser that gives no canvas shows the letters */
+	.pa-name:global(.bare) .tx {
+		color: inherit;
+	}
 	/* no size until the name is measured: a canvas is 300 × 150 by default, which Safari keeps
 	   counting as overflow to the right after it has been sized */
 	canvas {
