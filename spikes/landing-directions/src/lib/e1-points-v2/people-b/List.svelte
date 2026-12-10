@@ -58,8 +58,9 @@
 	const down = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType === 'mouse') return;
 		from = { x: e.clientX, y: e.clientY };
-		// a finger on a row takes over from a row the keyboard left open, also after it lifts
-		kept = focused = null;
+		// a finger on a row takes over from a row the keyboard left open or a mouse rests on (a device with
+		// both), also after it lifts
+		kept = focused = hovered = null;
 		pressed = slug;
 	};
 	// a finger lifted: the row it was on stays open like a row come back to, and gives way to the keyboard
