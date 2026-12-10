@@ -538,10 +538,41 @@
 			--fl: 47vw;
 		}
 	}
-	/* the shortest windows: the name and the way in, without the sentence under the name */
+	/* a phone on its side: the opening's words take the width, a little smaller, so they stay in the
+	   sky (as they do when the frame is on top) */
+	@media (max-width: 900px) and (max-height: 560px) {
+		.hero {
+			top: calc(var(--head) + 12px);
+			max-width: none;
+			right: var(--gut);
+		}
+		.hero p {
+			font-size: 15.5px;
+		}
+	}
+	/* the shortest windows (a small phone on its side, under the browser's bars): the name and the
+	   way in, without the sentence under the name; the frame and the opening's words keep less margin
+	   (the frame-on-top blocks below set their own) */
 	@media (max-height: 340px) {
+		.scroll {
+			--fb: 16px;
+		}
+		.hero {
+			top: calc(var(--head) + 8px);
+		}
+		.hero p {
+			margin-top: 10px;
+			font-size: 15.5px;
+		}
 		.say p,
 		.area .about {
+			display: none;
+		}
+	}
+	/* too low for the opening's sentence to stay in the sky (in a narrower window the roofs stand
+	   higher): the title alone */
+	@media (max-height: 300px), (max-height: 400px) and (max-width: 820px) {
+		.hero p {
 			display: none;
 		}
 	}
