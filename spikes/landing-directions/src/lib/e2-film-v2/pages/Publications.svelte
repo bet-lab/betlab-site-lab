@@ -7,6 +7,7 @@
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { afterNavigate, goto } from '$app/navigation';
+	import { navigating } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
@@ -19,26 +20,52 @@
 	const site = getSite();
 	const lang = $derived(site.lang);
 
-	let area = $state<TopicId | 'all'>('all');
+	const kinds = ['journal', 'conference', 'other'] as const;
+	/** what an address asks for: an area (a value the page does not know stands for every one) and a part */
+	const read = (url: URL | null | undefined) => ({
+		area: topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? ('all' as const),
+		part: kinds.find((k) => `#${k}` === url?.hash) ?? ''
+	});
+	const bring = (part: string) => document.getElementById(part)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+	/** whether the window has come to the end of the page, where a way back would have been cut short */
+	const atEnd = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+
+	// The address is read in the browser only: a page written out ahead of time has no query, so a
+	// page opened afresh is drawn with every area and set from its address once it is up. Come to from
+	// another page of the site, it is set from the address before it is drawn, so the scroll that
+	// follows — to a part, or back to where the reader was — lands on the list as it will stand.
+	const coming = read(navigating.to?.url);
+	let area = $state<TopicId | 'all'>(coming.area);
 	/**
 	 * The part a link was followed to. The last part can be short enough that the page would end
 	 * before its title came up under the bar; the part followed to is given that room, and only it,
 	 * so a list read from the top still ends where it ends.
 	 */
-	let reached = $state('');
-	const kinds = ['journal', 'conference', 'other'] as const;
+	let reached = $state(coming.part);
 
-	// The address is read in the browser only: a page written out ahead of time has no query. A value
-	// the page does not know stands for every area; an old link's `type=` is let be. An address that
-	// names a part (`#conference`) is brought to that part once it has its room.
+	// An old link's `type=` is let be. A part named in an address the page was not yet set for (a page
+	// opened afresh, or this page asked again for another part) is brought up once it has its room.
 	afterNavigate(async ({ to, type }) => {
-		area = topics.find((x) => x.slug === to?.url.searchParams.get('area'))?.id ?? 'all';
-		reached = kinds.find((k) => `#${k}` === to?.url.hash) ?? '';
-		if (type === 'enter' && reached) {
-			await tick();
-			document.getElementById(reached)?.scrollIntoView({ block: 'start', behavior: 'instant' });
-		}
+		const now = read(to?.url);
+		const changed = now.area !== area || now.part !== reached;
+		area = now.area;
+		reached = now.part;
+		if (!now.part || !changed || type === 'popstate') return;
+		await tick();
+		bring(now.part);
 	});
+
+	// Back and forward between the parts of this page move only the `#`: the part come back to is
+	// given its room, and if the way back was cut short at the end of the page, its title is brought up.
+	const onHash = async () => {
+		const part = read(new URL(location.href)).part;
+		if (part === reached) return;
+		const cut = atEnd();
+		reached = part;
+		if (!part || !cut) return;
+		await tick();
+		bring(part);
+	};
 
 	// A choice is written into the address, so it survives a reload and the way back, can be passed
 	// on, and is kept when the language is changed. Other parts of the query stay; a part named after
@@ -122,6 +149,8 @@
 		};
 	};
 </script>
+
+<svelte:window onhashchange={onHash} />
 
 <svelte:head>
 	<title>Publications · betlab</title>
