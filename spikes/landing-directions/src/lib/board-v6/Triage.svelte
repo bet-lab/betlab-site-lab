@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Board v6 (from v5) 하나씩 보기: one element at a time. One top bar with progress and switches, the live
 	// study with the flow bar (FlowPane), the verdict beside it, and a slim filmstrip. Scrolling the
-	// study moves to the element under the position when it is in the list (not while typing).
+	// study moves to the element under the position when it is in the list (not while typing); an
+	// element chosen on the bar is taken even while typing.
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Send from '@lucide/svelte/icons/send';
@@ -14,6 +15,7 @@
 	import { toast } from 'svelte-sonner';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import FlowPane from './FlowPane.svelte';
+	import { onVerdict, verdictRepeat, verdictRepeatLeft } from './held.js';
 	import Tile from './Tile.svelte';
 	import { effective } from './facets.js';
 	import { targetLabel } from './flow.js';
@@ -68,13 +70,27 @@
 		nav = { n: nav.n + 1 };
 	});
 	let panel: HTMLElement | undefined = $state();
-	function follow(id: string) {
-		const a = document.activeElement;
-		if (a && panel?.contains(a) && a.closest('textarea, input')) return;
+	/** A press in the panel (a verdict, by pointer or a held Space or Enter) is under way: until it ends
+	 * the panel stays on its element, also when the press took the focus from a note and playback reaches
+	 * another meanwhile (a held Enter repeats its click). Each kind is kept apart: one ending does not end
+	 * the other. A release ends its press after the click that follows it, unless a newer press began
+	 * meanwhile (the browser can take a new press before that timer). */
+	let pointerPress = false;
+	let keyPress = false;
+	let pointerN = 0;
+	let keyN = 0;
+	/** Shows the element when it is in the list being judged; says whether the panel now shows it. */
+	function follow(id: string, chosen = false) {
 		const i = queue.findIndex((e) => e.id === id);
-		if (i < 0 || i === index) return;
+		if (i >= 0 && i === index) return true;
+		// Following the scroll waits while a note is being written or the panel is pressed; a choice on
+		// the bar does not.
+		const a = document.activeElement;
+		if (!chosen && (pointerPress || keyPress || (a && panel?.contains(a) && a.closest('textarea, input')))) return false;
+		if (i < 0) return false;
 		followed = id;
 		onfollow(i);
+		return true;
 	}
 	function pin(target: string) {
 		if (!ui.basket.includes(target)) toggleBasket(target);
@@ -92,6 +108,42 @@
 		if (el && cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	});
 </script>
+
+<!-- A held move key (the number pad's, NumLock off) that no control took gives no verdict again. -->
+<svelte:document onkeydown={verdictRepeatLeft} />
+<svelte:window
+	onpointerdowncapture={(e) => {
+		pointerN++;
+		pointerPress = onVerdict(panel, e.target);
+	}}
+	onpointerupcapture={() => {
+		const n = pointerN;
+		setTimeout(() => {
+			if (n === pointerN) pointerPress = false;
+		});
+	}}
+	onpointercancelcapture={() => (pointerPress = false)}
+	onkeydowncapture={(e) => {
+		if ((e.key === ' ' || e.key === 'Enter') && onVerdict(panel, e.target)) {
+			keyN++;
+			keyPress = true;
+		}
+		// A held key's repeats give no verdict again. A verdict's buttons and the board's shortcuts act
+		// on the key itself, so it stops here.
+		if (verdictRepeat(e, panel)) {
+			e.preventDefault();
+			e.stopPropagation();
+		}
+	}}
+	onkeyupcapture={(e) => {
+		if (e.key !== ' ' && e.key !== 'Enter') return;
+		const n = keyN;
+		setTimeout(() => {
+			if (n === keyN) keyPress = false;
+		});
+	}}
+	onblur={() => (pointerPress = keyPress = false)}
+/>
 
 <div class="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
 	<div class="flex h-11 items-center gap-x-4 gap-y-1 border-b px-4 max-md:h-auto max-md:flex-wrap max-md:py-1.5">
