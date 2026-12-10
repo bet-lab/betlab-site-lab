@@ -41,7 +41,7 @@
 			</ul>
 			<ul class="areas">
 				{#each topics as topic (topic.id)}
-					<li><a href={site.to(`research//`)}>{topic.name}</a></li>
+					<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
 				{/each}
 			</ul>
 			<ul class="reach">

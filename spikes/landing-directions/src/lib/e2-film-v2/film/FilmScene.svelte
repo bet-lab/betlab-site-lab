@@ -63,6 +63,8 @@
 	let gen = $state(0);
 
 	const focus = $derived<[number, number]>(upright ? [0.5, 0.5] : def.focus);
+	/** The bare photograph stands until the canvas has drawn the reading over it. */
+	const shows = $derived(bare && !(failed || (standing && read >= 0.99)));
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -475,17 +477,19 @@
 </script>
 
 <div class="frame" bind:this={host} style:--fx="{focus[0] * 100}%" style:--fy="{focus[1] * 100}%">
-	<picture>
-		<source media={UPRIGHT} srcset={media(bare && !(failed || (standing && read >= 0.99)) ? photo(scene, true) : still(scene, 'p'))} />
-		<img
-			src={media(bare && !(failed || (standing && read >= 0.99)) ? photo(scene) : still(scene))}
-			{alt}
-			fetchpriority={eager ? 'high' : 'auto'}
-			loading={eager ? 'eager' : 'lazy'}
-			decoding="async"
-		/>
-	</picture>
-	<video bind:this={video} muted loop playsinline preload="auto" poster={media(photo(scene, upright))} aria-hidden="true" tabindex="-1"></video>
+	<!-- Two pictures rather than <picture><source media>: Chromium keeps a source-matching <img> on the
+	     document's media-query list after it leaves the page, and with it the whole page it left. The
+	     one that does not fit the window is not shown, and (lazy) not fetched. -->
+	<img
+		class="wide"
+		src={media(shows ? photo(scene) : still(scene))}
+		{alt}
+		fetchpriority={eager ? 'high' : 'auto'}
+		loading={eager ? 'eager' : 'lazy'}
+		decoding="async"
+	/>
+	<img class="tall" src={media(shows ? photo(scene, true) : still(scene, 'p'))} {alt} loading="lazy" decoding="async" />
+	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
 	{/key}
@@ -510,6 +514,17 @@
 	img {
 		object-fit: cover;
 		object-position: var(--fx) var(--fy);
+	}
+	.tall {
+		display: none;
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		.wide {
+			display: none;
+		}
+		.tall {
+			display: block;
+		}
 	}
 	/* The film is read by the canvas, frame by frame; it is not itself looked at. */
 	video {
