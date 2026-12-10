@@ -138,7 +138,7 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 			look();
 			while (!ended && going.size && performance.now() < limit) {
 				for (const w of going) if (w.closed) going.delete(w);
-				await new Promise((done) => setTimeout(done, 20));
+				await new Promise((done) => setTimeout(done, Math.max(0, Math.min(20, limit - performance.now()))));
 				look();
 			}
 			if (ended) return;
