@@ -17,6 +17,5 @@ export const directions: Direction[] = [
 	// Round 2: the landing starts from the problem — five scenes of old buildings and the city, wall to
 	// street, then the programme as the one that trains the people to solve them. P for problem.
 	{ slug: 'thermal', round: 2, label: 'P1', name: 'The city seen in heat', nameKo: '열화상으로 본 도시 — 밤 외벽에서 골목까지 다섯 문제를 열화상 렌즈로 열어 보이고, 열 화면이 카메라를 든 손으로 줄어든다' },
-	{ slug: 'points', round: 2, label: 'P2', name: 'A town in ink dots', nameKo: '점으로 풀리는 동네 — 언덕 동네의 사진 한 장이 종이 위 먹색 점의 판화가 되고, 점이 풀려 외벽 · 방 · 설비 · 옥상 · 골목으로 다시 모이며 열이 새고 고이는 자리만 붉어진다' },
 	{ slug: 'forms', round: 2, label: 'P3', name: 'One building, five forms', nameKo: '한 채의 조형 — 석고 모형 한 채가 스크롤을 따라 다섯 문제의 조형으로 바뀌고, 끝에 다섯이 한 줄로 서며 그 위에 사업단의 이름이 선다' }
 ];
