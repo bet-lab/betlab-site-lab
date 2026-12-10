@@ -1,10 +1,11 @@
 // The five places of the site, one for each research area: which plate each stands on, how the
 // camera looks at it, and which dots work there.
 import type { TopicId } from '#lib/site/topics.js';
+import { readingOf } from '../readings.svelte.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
-import { FILL, ground, heat, none, samples, signals, WAVE, wire, type Look, type Net } from './work.js';
+import { GATHER, ground, heat, none, piles, SEND, signals, WAVE, wire, type Look, type Net } from './work.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -50,12 +51,24 @@ export type Place = {
 	band: [number, number];
 	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
 	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look) => FlowData;
-	/** the place has air that moves as computed (a field beside its plate, see air.ts): the distance of its
-	 *  near building and of its far one, and the u between which one gives way to the other */
+	/** the place has air that moves as computed (see air.ts): the distance of its near building and of its
+	 *  far one, and the u between which one gives way to the other */
 	air?: [number, number, number, number];
+	/** the file of the ways its air takes */
+	ways?: string;
+	/** a film whose moving light the place's dots carry (its name without the ending) */
+	video?: string;
+	/** a place that can be seen in more than one way: the address names one (`?key=letter`), the first
+	 *  is shown without one; each way changes some of the place's numbers */
+	/** what each of the other ways of showing the place changes (readings.svelte.ts names them) */
+	readings?: { each: Record<string, Partial<Place>> };
 };
 
 const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
+
+/** where the piles of the first place stand: the water line under the facade, how many columns across
+ *  it, and how much nearer than the facade (a share of its distance) */
+const pileSpec = (tall: boolean) => (tall ? { waterV: 0.574, cols: 160, near: 0.42 } : { waterV: 0.676, cols: 240, near: 0.38 });
 
 const lattice = (l: Lattice, seed: number): Win[] => {
 	const rand = mulberry32(seed);
@@ -75,21 +88,34 @@ export const places: Place[] = [
 		plate: { file: 's1', aspect: 16 / 9, horizon: 0.645, rows: 540 },
 		tall: { file: 's1p', aspect: 9 / 16, horizon: 0.552, rows: 960 },
 		mode: 1,
-		cycle: FILL + 9,
-		fill: FILL + 3,
-		moment: 13.5,
+		cycle: GATHER + 11,
+		fill: GATHER + 3.4,
+		moment: GATHER + 3.4,
 		dim: [0.82, 0, 0],
 		zone: (_u, v, tall) => (v > (tall ? 0.578 : 0.682) ? 1 : 0),
 		arrive: still,
+		// the eye comes forward over the water and the piles are in focus; the facade behind softens
 		work: {
-			wide: { cam: [0, 0, 0.9], shift: [0.145, -0.05], focus: 4.8, aperture: 0.018 },
-			phone: { cam: [0, 0, 0.55], shift: [0, -0.02], focus: 5.2, aperture: 0.018 },
-			door: { cam: [0, 0, 0.25], shift: [0, -0.01], focus: 5.4, aperture: 0.018, zoom: 1.3 }
+			wide: { cam: [0, 0, 0.9], shift: [0.145, -0.05], focus: 2.4, aperture: 0.008 },
+			phone: { cam: [0, 0, 0.55], shift: [0, -0.02], focus: 4.5, aperture: 0.01 },
+			door: { cam: [0, 0, 0.25], shift: [0, -0.01], focus: 3.0, aperture: 0.008, zoom: 1.3 }
 		},
 		band: [0.56, 0.36],
 		windows: (tall) => ({ wins: lattice(tall ? facadeTall : facade, 11) }),
-		build: (cloud, _kind, w, look) =>
-			samples(cloud, w.wins, 21, cloud.aspect < 1 ? { waterV: 0.574, cols: 96, peak: 0.3 } : { waterV: 0.676, cols: 168, peak: 0.25 }, look)
+		build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, pileSpec(cloud.aspect < 1), look, 'narrow'),
+		readings: {
+			each: {
+				// two options side by side, the narrow one to take
+				a: {
+					cycle: SEND + 10,
+					fill: SEND + 3,
+					moment: SEND + 3,
+					build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, pileSpec(cloud.aspect < 1), look, 'two')
+				},
+				// one distribution across a limit gathers into a narrow one clear of it
+				b: {}
+			}
+		}
 	},
 	{
 		id: 'ai',
@@ -177,8 +203,40 @@ export const places: Place[] = [
 		},
 		band: [0.56, 0.36],
 		build: () => none(),
-		air: [3.4, 7.6, 0.47, 0.56]
+		air: [3.4, 7.6, 0.47, 0.56],
+		ways: 's6-tracers.bin',
+		readings: {
+			each: {
+				// dots spread evenly through the air
+				a: {},
+				// a film of the place in a storm, its moving light carried by the dots: the small views
+				// look further right, where the steam is blown across the taller building
+				b: {
+					air: undefined,
+					ways: undefined,
+					video: 's6-wind',
+					dim: [0.4, 0, 0],
+					work: {
+						wide: { cam: [0, 0, 0], shift: [0.035, -0.03], focus: 3.5, aperture: 0.003 },
+						phone: { cam: [0, 0, 0], shift: [0.12, -0.04], focus: 3.5, aperture: 0.003 },
+						door: { cam: [0, 0, 0], shift: [0, -0.1], focus: 3.5, aperture: 0.003, zoom: 1.4 }
+					}
+				},
+				// smoke let go from fixed points
+				c: { ways: 's6-smoke.bin' }
+			}
+		}
 	}
 ];
 
-export const placeOf = (id: TopicId) => places.find((p) => p.id === id)!;
+const read = new Map<string, Place>();
+export const placeOf = (id: TopicId): Place => {
+	const p = places.find((q) => q.id === id)!;
+	// the drawing reads the address itself: it may start before the site has read the query
+	const v = readingOf(id, typeof location === 'undefined' ? '' : location.search);
+	if (!v || !p.readings) return p;
+	const key = `${id}:${v}`;
+	let made = read.get(key);
+	if (!made) read.set(key, (made = { ...p, ...p.readings.each[v] }));
+	return made;
+};

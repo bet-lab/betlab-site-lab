@@ -5,7 +5,7 @@
 // never move: only the camera does. The working dots travel along lanes (cubic Béziers) on a clock
 // of their own: samples that fall and stay, packets that cross between windows, heat that rises and
 // fades to grey, water in pipes. The air of the last place is a third kind: its dots follow ways
-// computed beforehand and kept in a texture (air.ts).
+// computed beforehand through a changing field and kept in a texture (air.ts).
 //
 // Blending is premultiplied "over" with the alpha written as a·(1 − add): add = 0 lays dots like
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
@@ -91,6 +91,7 @@ float hash(vec2 p) {
 
 export const cloudVert = /* glsl */ `#version 300 es
 precision highp float;
+precision highp sampler2D;
 layout(location = 0) in vec4 aPos;   // xyz in the place's camera space, w = cover scale
 layout(location = 1) in vec4 aUvr;   // u, v, random, size factor
 layout(location = 2) in vec4 aCol;   // rgb, lit flag
@@ -109,6 +110,8 @@ uniform float uWork;      // the working clock (s)
 uniform float uWorkA;     // how far the work has taken over (0..1)
 uniform vec3 uZone;       // dimming of zones 1, 2, 3
 uniform vec3 uCut;        // brightness below .x fades toward .z, full from .y up
+uniform sampler2D uFilm;  // a film of the place: its frame at the plate's u, v gives the dot its colour
+uniform float uFilmA;     // 0 the photograph's colours · 1 the film's
 ${common}
 
 const float WAVE = 2.6;   // a wave of signals starts every WAVE seconds, four waves in a cycle
@@ -119,7 +122,10 @@ void main() {
 	vec2 scr = toScreen(q);
 	if (scr.x < -70.0 || scr.x > uRes.x + 70.0 || scr.y < -70.0 || scr.y > uRes.y + 70.0) { cull(); return; }
 
-	float lum = dot(aCol.rgb, vec3(0.2126, 0.7152, 0.0722));
+	// a place may carry a film: its frame takes over the colour of the dots
+	vec3 tint = aCol.rgb;
+	if (uFilmA > 0.0) tint = mix(tint, texture(uFilm, aUvr.xy).rgb, uFilmA);
+	float lum = dot(tint, vec3(0.2126, 0.7152, 0.0722));
 
 	// photograph -> dots: far cells shrink first, near ones last
 	float dn = clamp((aPos.z - uZ.x) / (uZ.y - uZ.x), 0.0, 1.0);
@@ -184,7 +190,7 @@ void main() {
 	// the sky's sprinkle stays quiet
 	a *= mix(0.5, 1.0, smoothstep(0.03, 0.12, lum)) * shine * (1.0 - dim) * rim * uAlpha;
 	// as dots the place covers less of the screen than its photograph did: lift the shadows a little
-	vec3 col = mix(aCol.rgb, pow(aCol.rgb, vec3(0.8)) * uGain, m);
+	vec3 col = mix(tint, pow(tint, vec3(0.8)) * uGain, m);
 	finish(scr, size, mix(0.0, soft, m), col, a, mask);
 }
 `;
@@ -195,7 +201,8 @@ layout(location = 0) in vec3 aP0;
 layout(location = 1) in vec3 aP1;
 layout(location = 2) in vec3 aP2;
 layout(location = 3) in vec3 aP3;
-layout(location = 4) in vec4 aT;     // start, duration, period, kind (0 loop · 1 once and stay · 2 stay put · 3 loop, slow at first)
+layout(location = 4) in vec4 aT;     // start, duration, period, kind (0 loop · 1 once and stay · 2 stay put · 3 loop, slow at first ·
+                                     // 4 once, stay, and leave at the clock in the third number · 5 once and stay, seen from the start)
 layout(location = 5) in vec4 aK;     // random, world diameter, wobble, colour curve
 layout(location = 6) in vec4 aColA;
 layout(location = 7) in vec4 aColB;
@@ -209,7 +216,14 @@ void main() {
 	if (uFlowA <= 0.001) { cull(); return; }
 	float s;
 	float vis = 1.0;
-	if (aT.w < 0.5 || aT.w > 2.5) {
+	if (aT.w > 3.5) {
+		if (uWork < aT.x) { cull(); return; }
+		s = clamp((uWork - aT.x) / aT.y, 0.0, 1.0);
+		if (aT.w < 4.5) {
+			if (uWork > aT.z + 0.15) { cull(); return; }
+			vis = smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(aT.z, aT.z + 0.15, uWork));
+		}
+	} else if (aT.w < 0.5 || aT.w > 2.5) {
 		s = fract((uWork - aT.x) / aT.z) * aT.z / aT.y;
 		if (s > 1.0) { cull(); return; }
 		vis = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.9, 1.0, s));
@@ -221,7 +235,7 @@ void main() {
 		s = 1.0;
 	}
 	// falling things start slowly and settle; flowing things keep their pace
-	float e = aT.w > 2.5 ? pow(s, 1.8) : aT.w > 0.5 ? s * s * (3.0 - 2.0 * s) : s;
+	float e = aT.w > 3.5 || (aT.w > 0.5 && aT.w < 1.5) ? s * s * (3.0 - 2.0 * s) : aT.w > 2.5 ? pow(s, 1.8) : s;
 	float v = 1.0 - e;
 	vec3 p = v * v * v * aP0 + 3.0 * v * v * e * aP1 + 3.0 * v * e * e * aP2 + e * e * e * aP3;
 	float wob = aK.z * (aT.w > 1.5 && aT.w < 2.5 ? 1.0 : s);
@@ -246,13 +260,15 @@ void main() {
 export const pathVert = /* glsl */ `#version 300 es
 precision highp float;
 precision highp sampler2D;
-layout(location = 0) in vec4 aA;   // row of the way, place in the trail (0 the head), start (s), life (s)
-layout(location = 1) in vec4 aB;   // random, size factor
+layout(location = 0) in vec4 aA;   // row of the way, place in the trail (0 the head), moment it is let go (s), life (s)
+layout(location = 1) in vec4 aB;   // random, size factor, share of the life it takes to appear, share at which it starts to go
 
 uniform sampler2D uPaths;   // one row for each way: u, v of the plate, the quantity (0…1), 0 gone · 1 outdoors · 2 in the room
 uniform float uSteps;       // samples in a row
 uniform float uTrail;       // dots in a trail
 uniform float uWork;
+uniform float uPeriod;      // the gusts of the field come again after this (s)
+uniform float uGap;         // seconds between the dots of a trail
 uniform float uFlowA;
 uniform float uDotPx;       // diameter of a head (CSS px)
 uniform vec3 uPlate;        // aspect, horizon, plate height ÷ distance
@@ -262,9 +278,11 @@ ${common}
 void main() {
 	if (uFlowA <= 0.001) { cull(); return; }
 	float life = aA.w;
-	float s = fract((uWork + aA.z) / life);
+	// the dot is let go at its moment of the gusts' period, and is followed for its life
+	float s = mod(uWork - aA.z, uPeriod) / life;
+	if (s > 1.0) { cull(); return; }
 	// each dot of the trail is where the head was a moment before
-	float e = s - aA.y * 0.055 / life;
+	float e = s - aA.y * uGap / life;
 	if (e < 0.0) { cull(); return; }
 	float x = e * (uSteps - 1.0);
 	float i0 = floor(x);
@@ -283,7 +301,7 @@ void main() {
 	if (scr.x < -40.0 || scr.x > uRes.x + 40.0 || scr.y < -40.0 || scr.y > uRes.y + 40.0) { cull(); return; }
 
 	float tail = 1.0 - aA.y / uTrail;
-	float vis = smoothstep(0.0, 0.1, s) * (1.0 - smoothstep(0.84, 1.0, s)) * (p1.w < 0.5 ? 0.0 : 1.0);
+	float vis = smoothstep(0.0, aB.z, s) * (1.0 - smoothstep(aB.w, 1.0, s)) * (p1.w < 0.5 ? 0.0 : 1.0);
 	// the plate has an edge; the air ends with it
 	vis *= smoothstep(0.0, 0.06, p.y) * smoothstep(0.0, 0.05, p.x) * smoothstep(0.0, 0.05, 1.0 - p.x);
 	// one colour, the area's own (hue 176): the more of the quantity, the deeper and brighter it is;

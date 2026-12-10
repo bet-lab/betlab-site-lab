@@ -3,7 +3,7 @@
 	// carries its picture to the head of that area's page. The row takes as many as it is given.
 	import type { Topic } from '#lib/site/topics.js';
 	import { carry, getSite, still } from './context.js';
-	import { say } from './copy.js';
+	import { sceneOf } from './copy.js';
 
 	let { items }: { items: Topic[] } = $props();
 
@@ -16,7 +16,7 @@
 		<li>
 			<a href={site.to(`research/${topic.slug}/`)} onclick={carry}>
 				<span class="pic" data-e1v2-pic>
-					<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
+					<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="600" height="750" loading="lazy" decoding="async" />
 				</span>
 				<span class="txt">
 					<strong lang="en">{topic.name}</strong>

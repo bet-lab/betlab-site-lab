@@ -3,6 +3,7 @@
 import { getContext, setContext } from 'svelte';
 import { asset, resolve } from '$app/paths';
 import type { Lang, TopicId } from '#lib/site/topics.js';
+import { READINGS, readingOf } from './readings.svelte.js';
 
 export const ROOT = '/sites/betlab/e1-points-v2/';
 const KEY = Symbol('e1-points-v2');
@@ -12,8 +13,11 @@ const address = resolve as unknown as (path: string) => string;
 
 export type Site = {
 	readonly lang: Lang;
-	/** The address of a page of the site in the current language ('' is the landing). */
-	to: (path?: string) => string;
+	/**
+	 * The address of a page of the site in the current language ('' is the landing). It keeps the
+	 * part of the query that picks the ways of the places, and adds the given terms.
+	 */
+	to: (path?: string, terms?: Record<string, string>) => string;
 	/** The page under the site's root that is open, without the language ('research/', ''). */
 	readonly path: string;
 	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */
@@ -39,8 +43,14 @@ const file = asset as unknown as (path: string) => string;
 /** A file of the site's pictures. */
 export const media = (name: string) => file(`sites/betlab/e1-points-v2/media/${name}`);
 
-/** The still picture of an area's place: the small upright one, the wide one, the tall one. */
-export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall') => media(`${cut}-${id}.webp`);
+/**
+ * The still picture of an area's place: the small upright one, the wide one, the tall one. A place
+ * shown another way than its first has its own (…-environment-c.webp).
+ */
+export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall') => {
+	const v = readingOf(id);
+	return media(`${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
+};
 
 /** The name a picture takes while it moves from a door to the head of its area's page. */
 export const SCENE = 'e1v2-scene';

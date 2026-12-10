@@ -37,6 +37,9 @@ export type CloudDraw = {
 	depth: number;
 	/** width of a dot's soft rim (device px) */
 	rim: number;
+	/** a film whose frame colours the dots, and how far it does */
+	film?: WebGLTexture | null;
+	filmA?: number;
 };
 
 export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number };
@@ -64,7 +67,7 @@ export type FlowData = {
 type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number; tex?: WebGLTexture };
 export type CloudGPU = GPU & { zRange: [number, number] };
 export type FlowGPU = GPU;
-export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number };
+export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number; period: number; gap: number };
 
 type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
 
@@ -95,6 +98,9 @@ function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Prog {
 export class DotsGL {
 	readonly gl: WebGL2RenderingContext;
 	readonly maxPt: number;
+	/** the most rows a texture can hold */
+	readonly maxTex: number;
+	private films = new Set<WebGLTexture>();
 	private cloudP: Prog;
 	private flowP: Prog;
 	private pathP: Prog;
@@ -126,6 +132,7 @@ export class DotsGL {
 		);
 		const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null;
 		this.maxPt = range ? range[1] : 64;
+		this.maxTex = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
 		this.cloudP = compile(gl, cloudVert, dotFrag);
 		this.flowP = compile(gl, flowVert, dotFrag);
 		this.pathP = compile(gl, pathVert, dotFrag);
@@ -221,7 +228,7 @@ export class DotsGL {
 			return buf;
 		});
 		gl.bindVertexArray(null);
-		const g: PathGPU = { vao, bufs, count: d.count, tex, steps: d.steps, trail };
+		const g: PathGPU = { vao, bufs, count: d.count, tex, steps: d.steps, trail, period: d.period, gap: d.gap };
 		this.owned.add(g);
 		return g;
 	}
@@ -290,9 +297,41 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
 		gl.uniform1f(this.loc(pr, 'uDepth'), d.depth);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+		const film = d.film && (d.filmA ?? 0) > 0 ? d.film : null;
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, film);
+		gl.uniform1i(this.loc(pr, 'uFilm'), 1);
+		gl.uniform1f(this.loc(pr, 'uFilmA'), film ? (d.filmA ?? 0) : 0);
 		gl.bindVertexArray(c.vao);
 		gl.drawArrays(gl.POINTS, 0, Math.max(1, Math.floor(c.count * Math.min(1, d.share))));
 		gl.bindVertexArray(null);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		gl.activeTexture(gl.TEXTURE0);
+	}
+
+	/** A texture for the frames of a film. */
+	makeFilm(): WebGLTexture {
+		const gl = this.gl;
+		const tex = gl.createTexture();
+		if (!tex) throw new Error('texture');
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		this.films.add(tex);
+		return tex;
+	}
+
+	/** The film's current frame into its texture. */
+	frame(tex: WebGLTexture, video: HTMLVideoElement) {
+		const gl = this.gl;
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+		gl.bindTexture(gl.TEXTURE_2D, null);
 	}
 
 	drawFlow(f: FlowGPU, d: FlowDraw) {
@@ -319,6 +358,8 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uSteps'), f.steps);
 		gl.uniform1f(this.loc(pr, 'uTrail'), f.trail);
 		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
+		gl.uniform1f(this.loc(pr, 'uPeriod'), f.period);
+		gl.uniform1f(this.loc(pr, 'uGap'), f.gap);
 		gl.uniform1f(this.loc(pr, 'uFlowA'), d.alpha);
 		gl.uniform1f(this.loc(pr, 'uDotPx'), d.dot);
 		gl.uniform3fv(this.loc(pr, 'uPlate'), d.plate);
@@ -334,6 +375,8 @@ export class DotsGL {
 	dispose() {
 		for (const g of [...this.owned]) this.release(g);
 		const gl = this.gl;
+		for (const t of this.films) gl.deleteTexture(t);
+		this.films.clear();
 		if (gl.isContextLost()) return;
 		if (!this.taken) {
 			gl.deleteProgram(this.cloudP.p);

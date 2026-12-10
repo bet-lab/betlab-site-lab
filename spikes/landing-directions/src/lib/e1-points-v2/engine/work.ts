@@ -77,64 +77,166 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 
 // ---- 1 · samples ----------------------------------------------------------------------------------
 
-/** How long the distribution takes to fill (s). */
-export const FILL = 15;
+/** How the first place reads (places.ts picks one): 'two' — two options stand side by side on the
+ *  water, each the distribution of what it would give, one wide and low, one narrow and tall (the one
+ *  to take); 'narrow' — one wide distribution stands across a limit, then, as more is known, gathers
+ *  into a narrow one that is clear of the limit. */
+export type Piles = 'two' | 'narrow';
 
-/** Each time a window changes, a few samples leave it and fall into the water under the facade,
- *  where they stack by value: the reflection of the building becomes a distribution. */
-export function samples(cloud: Cloud, wins: Win[], seed: number, o: { waterV: number; cols: number; peak: number }, look: Look): FlowData {
+/** The windows send samples until SEND (s); a 'narrow' pile gathers from GATHER on. */
+export const SEND = 8;
+export const GATHER = 9.4;
+const GATHER_D = 1.9;
+
+const GOLD: RGBA = [246, 198, 128, 255];
+const PALE: RGBA = [150, 168, 194, 225];
+const FAINT_LINE: RGBA = [190, 204, 222, 170];
+
+/** Each time a window changes, a few samples leave it, come forward over the water and stand there,
+ *  stacked by value from a line on the water: the distribution stands upright, as it is drawn. */
+export function piles(cloud: Cloud, wins: Win[], seed: number, o: { waterV: number; cols: number; near: number }, look: Look, how: Piles): FlowData {
 	const rand = mulberry32(seed);
 	const fl = new Flow();
-	// a coarser place gets a coarser pile: fewer columns of larger dots
+	// a coarser place gets coarser piles: fewer columns of larger dots
 	const coarse = Math.pow(look.k, 0.6);
 	const cols = Math.round(o.cols / coarse);
 	const zf = median(wins.map((w) => cloud.zAt((w.u0 + w.u1) / 2, (w.v0 + w.v1) / 2)));
 	const us = wins.map((w) => (w.u0 + w.u1) / 2);
-	const left = cloud.at(Math.min(...us), 0.5, zf)[0], right = cloud.at(Math.max(...us), 0.5, zf)[0];
+	// the piles stand nearer than the facade, under it as the eye sees it
+	const zb = zf * o.near, k = o.near;
+	const left = cloud.at(Math.min(...us), 0.5, zf)[0] * k, right = cloud.at(Math.max(...us), 0.5, zf)[0] * k;
 	const width = (right - left) * 1.1, cx = (left + right) / 2;
-	const water = cloud.at(0.5, o.waterV, zf)[1];
+	const base = cloud.at(0.5, o.waterV, zf)[1] + 0.002;
 	const pitch = width / cols;
-	const sigma = cols * 0.15;
-	const rows = (o.peak * width) / pitch;
-	const total = Math.round(rows * sigma * 2.5066);
+	const size = px(2.4 * coarse, zb - 0.6);
+	const at = (c: number, row: number): V3 => [cx + (c + (rand() - 0.5) * 0.16) * pitch, base + (row + 0.55 + (rand() - 0.5) * 0.12) * pitch, zb];
 
-	// the values: an even spread through the bell, met in a random order (so the pile fills as a
-	// distribution does, without the raggedness of a small sample)
-	const values: number[] = [];
-	for (let i = 0; i < total; i++) values.push(probit((i + 0.5) / total));
-	for (let i = total - 1; i > 0; i--) {
-		const j = Math.floor(rand() * (i + 1));
-		[values[i], values[j]] = [values[j], values[i]];
-	}
-	const events: { t: number; win: Win }[] = [];
-	for (const win of wins) for (let t = win.a; t < FILL - 2.4; t += win.b) events.push({ t, win });
-	events.sort((a, b) => a.t - b.t);
-	const each = total / events.length;
-	const stack = new Map<number, number>();
-	let owed = 0, next = 0;
-	for (const e of events) {
-		owed += each;
-		const n = Math.floor(owed);
-		owed -= n;
-		for (let j = 0; j < n && next < total; j++) {
-			const g = Math.max(-3.1, Math.min(3.1, values[next++]));
-			const col = Math.round(g * sigma);
-			const row = stack.get(col) ?? 0;
-			stack.set(col, row + 1);
-			const slot: V3 = [cx + (col + (rand() - 0.5) * 0.16) * pitch, water - (row + 0.9 + (rand() - 0.5) * 0.16) * pitch, zf];
-			const from = cloud.at(e.win.u0 + rand() * (e.win.u1 - e.win.u0), e.win.v0 + rand() * (e.win.v1 - e.win.v0), zf - 0.02);
-			const drop = from[1] - water;
-			fl.add(
-				from,
-				plus(from, 0, -drop * 0.3, -0.05),
-				[slot[0], water + drop * 0.22, zf - 0.05],
-				slot,
-				[e.t + j * 0.075 + rand() * 0.06, 1.5 + rand() * 0.8, 1, 1],
-				[rand(), px(2.5 * coarse, zf - 0.9), 0, 1],
-				[255, 232, 190, 255],
-				[240, 190, 124, 255]
-			);
+	/** values met in a random order, evenly through the bell (a pile that fills as a distribution does) */
+	const bell = (n: number) => {
+		const v: number[] = [];
+		for (let i = 0; i < n; i++) v.push(probit((i + 0.5) / n));
+		for (let i = n - 1; i > 0; i--) {
+			const j = Math.floor(rand() * (i + 1));
+			[v[i], v[j]] = [v[j], v[i]];
 		}
+		return v;
+	};
+	/** the moments windows change, and which window */
+	const events = (ws: Win[]) => {
+		const out: { t: number; win: Win }[] = [];
+		for (const win of ws) for (let t = win.a; t < SEND; t += win.b) out.push({ t, win });
+		return out.sort((a, b) => a.t - b.t);
+	};
+	/** one sample: from a window, forward and down to its place in a pile */
+	const fall = (e: { t: number; win: Win }, j: number, slot: V3, ca: RGBA, cb: RGBA, kind: 1 | 4, leave = 0) => {
+		const from = cloud.at(e.win.u0 + rand() * (e.win.u1 - e.win.u0), e.win.v0 + rand() * (e.win.v1 - e.win.v0), zf - 0.02);
+		const drop = from[1] - slot[1];
+		fl.add(
+			from,
+			[from[0], from[1] - drop * 0.25, from[2] - (from[2] - slot[2]) * 0.35],
+			[slot[0], slot[1] + drop * 0.3, slot[2] + (from[2] - slot[2]) * 0.15],
+			slot,
+			[e.t + j * 0.07 + rand() * 0.06, 1.6 + rand() * 0.8, leave, kind],
+			[rand(), size, 0, 1],
+			ca,
+			cb
+		);
+	};
+	/** a line of faint dots on the water, or up from it */
+	const line = (a: V3, b: V3, step: number, col: RGBA, r: number, when?: number) => {
+		const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+		for (let i = 0; i <= n; i++) {
+			const p = mix(a, b, i / n);
+			if (when === undefined) fl.still(p, size * r, col, 0, rand());
+			else fl.add(p, p, p, p, [when + rand() * 0.3, 0.9, 1, 1], [rand(), size * r, 0, 1], col, col);
+		}
+	};
+
+	if (how === 'two') {
+		// two options: the same number of samples each, so the narrow one stands taller
+		const sw = cols * 0.105, sn = sw / 2.6;
+		const peak = cols * 0.075;
+		const n = Math.round(peak * sw * 2.5066);
+		const mid = (Math.min(...us) + Math.max(...us)) / 2;
+		const sides = [
+			{ c0: -cols * 0.25, sigma: sw, col: PALE, ws: wins.filter((w) => (w.u0 + w.u1) / 2 < mid) },
+			{ c0: cols * 0.25, sigma: sn, col: GOLD, ws: wins.filter((w) => (w.u0 + w.u1) / 2 >= mid) }
+		];
+		for (const side of sides) {
+			const values = bell(n);
+			const ev = events(side.ws);
+			const each = n / ev.length;
+			const stack = new Map<number, number>();
+			let owed = 0, next = 0;
+			for (const e of ev) {
+				owed += each;
+				const m = Math.floor(owed);
+				owed -= m;
+				for (let j = 0; j < m && next < n; j++) {
+					const c = Math.round(side.c0 + Math.max(-3.1, Math.min(3.1, values[next++])) * side.sigma);
+					const row = stack.get(c) ?? 0;
+					stack.set(c, row + 1);
+					fall(e, j, at(c, row), [255, 236, 204, 255], side.col, 1);
+				}
+			}
+			// the line each stands on
+			const half = 3.3 * side.sigma;
+			line([cx + (side.c0 - half) * pitch, base, zb], [cx + (side.c0 + half) * pitch, base, zb], pitch * 1.2, FAINT_LINE, 0.7);
+		}
+		// the one to take: its line lights once both stand
+		const s = sides[1], half = 3.3 * s.sigma;
+		line([cx + (s.c0 - half) * pitch, base - pitch * 0.3, zb], [cx + (s.c0 + half) * pitch, base - pitch * 0.3, zb], pitch * 0.7, GOLD, 0.8, SEND + 1.4);
+		return fl.data();
+	}
+
+	// 'narrow': one wide distribution across a limit, then a narrow one clear of it
+	const sp = cols * 0.16, sq = sp * 0.4;
+	const mp = 0, mq = -0.45 * sp, limit = 0.55 * sp;
+	const peak = cols * 0.12;
+	const n = Math.round(peak * sp * 2.5066);
+	const values = bell(n);
+	const ev = events(wins);
+	const each = n / ev.length;
+	const stack = new Map<number, number>();
+	const prior: { c: number; slot: V3; v: number; e: { t: number; win: Win }; j: number }[] = [];
+	let owed = 0, next = 0;
+	for (const e of ev) {
+		owed += each;
+		const m = Math.floor(owed);
+		owed -= m;
+		for (let j = 0; j < m && next < n; j++) {
+			const v = Math.max(-3.1, Math.min(3.1, values[next++]));
+			const c = Math.round(mp + v * sp);
+			const row = stack.get(c) ?? 0;
+			stack.set(c, row + 1);
+			prior.push({ c, slot: at(c, row), v, e, j });
+		}
+	}
+	// the narrow one: the same samples in the same order of value (none crosses another on the way)
+	const order = [...prior.keys()].sort((a, b) => prior[a].v - prior[b].v);
+	const post = new Map<number, number>();
+	order.forEach((i, rank) => {
+		const q = prior[i];
+		const c = Math.round(mq + probit((rank + 0.5) / prior.length) * sq);
+		const row = post.get(c) ?? 0;
+		post.set(c, row + 1);
+		const to = at(c, row);
+		const over = q.c >= limit;
+		const go = GATHER + rand() * 0.7;
+		fall(q.e, q.j, q.slot, [255, 236, 204, 255], over ? PALE : GOLD, 4, go);
+		const lift = (Math.abs(to[0] - q.slot[0]) * 0.35 + pitch * 2) * (0.8 + rand() * 0.4);
+		fl.add(q.slot, plus(q.slot, 0, lift, 0), plus(to, 0, lift, 0), to, [go, GATHER_D * (0.75 + rand() * 0.25), 0, 5], [rand(), size, 0, 1], over ? PALE : GOLD, GOLD);
+	});
+	// the line on the water, the limit standing up from it, and what the wide one was, left as a trace
+	const span = 3.4 * sp;
+	line([cx + (mp - span) * pitch, base, zb], [cx + (mp + span) * pitch, base, zb], pitch * 1.2, FAINT_LINE, 0.7);
+	const tall = (n / (sq * 2.5066)) * 1.15;
+	line([cx + limit * pitch, base, zb], [cx + limit * pitch, base + tall * pitch, zb], pitch * 0.8, [222, 230, 242, 235], 1);
+	for (let c = -span; c <= span; c += 0.9) {
+		const h = (n / (sp * 2.5066)) * Math.exp((-0.5 * (c - mp) * (c - mp)) / (sp * sp));
+		if (h < 0.4) continue;
+		const p: V3 = [cx + c * pitch, base + h * pitch, zb];
+		fl.add(p, p, p, p, [GATHER + 0.4, 1.2, 1, 1], [rand(), size * 0.9, 0, 1], [160, 178, 204, 200], [160, 178, 204, 200]);
 	}
 	return fl.data();
 }
