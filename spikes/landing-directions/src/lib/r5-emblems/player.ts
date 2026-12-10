@@ -22,10 +22,10 @@ const LOOP = 96;
 const LOOP_RATE = 13;
 /** Seconds the playhead takes to close most of the gap to where the scroll is. */
 const FOLLOW = 0.09;
-// The three limits below are seconds by the clock while the player runs (not the capped step the
-// motion advances by, which falls behind the clock when frames come slowly). Each is the least
-// that is waited: the player gives up on a frame, after that frame's draw, so a picture that has
-// decoded by the first frame past a limit still goes up.
+// The three limits below are seconds the player has run, by the clock (not the capped step the
+// motion advances by, which falls behind the clock when frames come slowly; and not the time it
+// stood stopped). Each is the least that is waited: the player gives up on a frame, after that
+// frame's draw, so a picture that has decoded by the first frame past a limit still goes up.
 /** Seconds the canvas may stay empty once four frames have come to nothing. */
 const GRACE = 3;
 /** Seconds the canvas may stay empty at all, whatever has or has not come. */
@@ -107,21 +107,27 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	let idleT = 0;
 	let raf = 0;
 	let last = 0;
+	/** Seconds the player has run, by the clock, up to `last` (the last frame, or where it was stopped). */
+	let ran = 0;
+	/** … and up to this moment. */
+	const clock = () => ran + (raf ? Math.max(0, performance.now() - last) / 1000 : 0);
 	let dirty = true;
 	let drawn = false;
 	let fetching = 0;
 	let decodingNow = 0;
 	/** Frames that came to nothing: not fetched, or fetched and not a picture this browser decodes. */
 	let lost = 0;
+	/** What the player had run when the fourth of them did. */
+	let lostAt = 0;
+	const lose = () => {
+		if (++lost === 4) lostAt = clock();
+	};
 	/** Frames decoded. */
 	let decoded = 0;
 	/** Until a frame is on the canvas: the frames that have arrived and not yet been through the decoder. */
 	const untried: Frame[] = [];
-	/** Seconds run with nothing on the canvas: in all, under suspicion (below), and since a limit was
-	 * found passed (-1: none has been). */
-	let blank = 0;
-	let doubt = 0;
-	let over = -1;
+	/** What the player had run at the frame that found a limit (below) passed; -1: none has been. */
+	let overAt = -1;
 
 	/** Nothing more is fetched, decoded or drawn, and the frames are let go. */
 	const stop = () => {
@@ -147,18 +153,18 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	 * so whatever has decoded, and wherever the playhead has got to, has had its turn first.
 	 * `soon`: something in hand may still put a picture up within moments.
 	 */
-	function verdict(real: number, soon: boolean) {
-		blank += real;
-		if (suspect()) doubt += real;
-		// … as may a frame on its way, in the decoder, or arrived and about to be tried
+	function verdict(soon: boolean) {
+		// suspicion is timed from the moment the fourth frame was lost, not from the frame before it
+		const doubt = suspect() ? ran - lostAt : 0;
+		// a picture may yet go up: `soon`, or a frame on its way, in the decoder, or arrived and about to be tried
 		const near = soon || fetching > 0 || decodingNow > 0 || (suspect() && untried.length > 0);
-		if (doubt > GRACE || blank > STARTUP) {
+		if (doubt > GRACE || ran > STARTUP) {
 			// Time is up: GRACE seconds under suspicion, STARTUP seconds with or without it. What is
 			// still on its way gets LAST seconds more and no longer: a request that neither arrives nor
 			// fails is not waited on for ever. Those seconds count from the frame that finds the limit
 			// passed, so that a long gap between frames does not use them up unseen.
-			over = over < 0 ? 0 : over + real;
-			if (!near || over > LAST) fail();
+			if (overAt < 0) overAt = ran;
+			if (!near || ran - overAt > LAST) fail();
 		} else if (suspect() && !near && (decoded === 0 || !next())) {
 			// Before then: nothing is on its way and there is nothing left to ask for — none decoded
 			// (no more are asked for), or some did, no use where the playhead is, and every frame is spent.
@@ -201,7 +207,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				})
 				.catch(() => {
 					f.state = 'failed';
-					lost++;
+					lose();
 				})
 				.finally(() => {
 					fetching--;
@@ -233,7 +239,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 			f.state = 'failed';
 			f.blob = undefined;
 			release(f);
-			lost++;
+			lose();
 		} finally {
 			f.decoding = false;
 			decodingNow--;
@@ -345,6 +351,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 		raf = requestAnimationFrame(tick);
 		const real = Math.max(0, (now - last) / 1000);
 		const dt = Math.min(0.1, real);
+		ran += real;
 		last = now;
 
 		let target = pos * SPAN;
@@ -384,7 +391,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 		}
 		// a playhead that was still on its way to where the scroll is when this frame began (the loop
 		// takes over a frame after it arrives) may yet draw
-		if (!drawn) verdict(real, !there);
+		if (!drawn) verdict(!there);
 	}
 
 	return {
@@ -409,6 +416,8 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				last = performance.now();
 				raf = requestAnimationFrame(tick);
 			} else if (!on && raf) {
+				// what it ran since the last frame still counts
+				ran = clock();
 				cancelAnimationFrame(raf);
 				raf = 0;
 			}
