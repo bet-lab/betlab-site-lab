@@ -9,7 +9,7 @@
 	import { thumbOf, type BoardEl } from '../board/studies.js';
 	import { ROOT } from '../board-v2/model.js';
 	import FlowBar from './FlowBar.svelte';
-	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinId, pinsInDesktopUnits, toRef } from './flow.js';
+	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinId, pinsInDesktopUnits, toRef, type Flow } from './flow.js';
 
 	type Props = {
 		/** The element shown in the panel (the still image is its thumbnail). */
@@ -135,6 +135,26 @@
 	 * of the bar then, `phone` its layout): the page opens there instead of where the move asked (a
 	 * pin, the top for "전체 재생"), and without the move's own autoplay. */
 	let picked: { n: number; el?: BoardEl; at?: number; phone?: boolean } | null = null;
+	/** Where a pick on the bar goes: the element's position, or, when that reads as a neighbour (the
+	 * element's cell starts after it), the nearest point inside its cell, so the bar marks the element
+	 * picked. A background element (a chip) has no cell: its own position. */
+	function pickPos(f: Flow, e: BoardEl) {
+		const at = f.at.get(e.id) ?? e.at;
+		const c = f.cells.find((x) => x.el?.id === e.id);
+		if (!c || currentAt(f, at)?.id === e.id) return at;
+		const inset = Math.min(0.01, (c.end - c.start) / 4);
+		return Math.min(c.end - inset, Math.max(c.start + inset, at));
+	}
+	/** Where the page opens, in the units of layout `ph`: the top for a restart, else the last pick or
+	 * scrub on the bar, else the move's position (a pin's comes in desktop units, `parsePin`; a scrub's in
+	 * the bar's layout then; both are carried to the layout asked for), else the element's. */
+	function openPos(ph: boolean, start: boolean, pick: typeof picked, at: number | undefined, e: BoardEl) {
+		if (start) return 0;
+		if (pick?.el) return pickPos(flowOf(study, ph), pick.el);
+		if (pick?.at != null) return ph === pick.phone ? pick.at : carryPos(study, pick.at, !!pick.phone);
+		if (at != null) return ph ? carryPos(study, at, false) : at;
+		return ph ? (e.phoneAt ?? e.at) : e.at;
+	}
 	$effect(() => {
 		const n = nav.n;
 		const isReady = ready;
@@ -159,6 +179,9 @@
 				timers = [];
 				retries = [];
 				shown = false;
+				// The bar shows where the page will open, so a step from the keys starts there (not from
+				// a scrub a newer move has dropped).
+				pos = openPos(phone, pendingStart, picked, picked ? undefined : nav.at, picked?.el ?? el);
 				return;
 			}
 			const start = pendingStart;
@@ -166,26 +189,27 @@
 			picked = null;
 			const at = pick ? undefined : nav.at;
 			const e = pick?.el ?? el;
-			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
-			// (`parsePin`), a scrub in the bar's layout then; both are carried to the layout on screen.
-			moveTo((ph) => {
-				if (start) return 0;
-				if (pick?.at != null) return ph === pick.phone ? pick.at : carryPos(study, pick.at, !!pick.phone);
-				if (at != null) return ph ? carryPos(study, at, false) : at;
-				return ph ? (e.phoneAt ?? e.at) : e.at;
-			}, true);
+			// Worked out for the layout on screen at each try.
+			moveTo((ph) => openPos(ph, start, pick, at, e), true);
 			currentId = e.id;
 			// The bar's current as read where the page now is (following is off): a background element
 			// reads as the cell under it, and a later scroll within that cell is no move away from it.
 			measure();
 			// Opened at a position (a pin, a scrub, the top for a restart): the element under it is not
-			// always the one opened, and following is off while the page settles, so say it once it is on.
-			if (at != null || pick?.at != null || start)
-				unmute = setTimeout(() => {
+			// always the one opened, and following is off while the page settles, so say it when the page
+			// is shown (the last settling try and the reveal are at 900 ms), and again once following is on
+			// in case the page moved on meanwhile.
+			if (at != null || (pick?.at != null && !pick.el) || start) {
+				const tell = () => {
 					if (!ready) return;
 					measure();
 					if (currentId !== el.id) oncurrent(currentId);
-				}, 1600);
+				};
+				unmute = setTimeout(() => {
+					tell();
+					unmute = setTimeout(tell, 700);
+				}, 900);
+			}
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
 			if (pendingPlay || (!pick && nav.play && !reduced)) playLater(1200);
@@ -286,6 +310,7 @@
 			pendingPlay = true;
 			pendingStart = true;
 			pendingN = nav.n;
+			pos = 0;
 			onlive(true);
 			return;
 		}
@@ -327,7 +352,7 @@
 		stop();
 		dropQueued();
 		clearTimeout(unmute);
-		const to = flow.at.get(e.id) ?? e.at;
+		const to = pickPos(flow, e);
 		if (!ready) {
 			picked = { n: nav.n, el: e };
 			pos = to;

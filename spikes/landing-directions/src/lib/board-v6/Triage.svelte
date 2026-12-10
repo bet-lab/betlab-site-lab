@@ -53,7 +53,7 @@
 
 	// Each explicit move (anything but following the scroll) moves the study. Keyed on the element,
 	// not its place in the queue: "안 고른 것만" can put another element at the same index, or the same
-	// element at another one.
+	// element at another one. Picking the element already chosen (its tile) is a move to it too.
 	let nav = $state({ n: 1 });
 	let followed = '';
 	let lastId: string | undefined;
@@ -183,7 +183,7 @@
 						inherited={effective(board, e).inherited}
 						selected={from + i === index}
 						mini
-						onpick={() => onjump(from + i)}
+						onpick={() => (from + i === index ? (nav = { n: nav.n + 1 }) : onjump(from + i))}
 					/>
 				</div>
 			{/each}
