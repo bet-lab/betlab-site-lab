@@ -33,8 +33,11 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 // Whether the last thing the reader did was on the keyboard: the room they come back to takes the
 // keyboard only then (Safari would otherwise draw the focus ring after a click as well). Watched only
-// while one of these pages is open (each page calls `watchInput` in an effect).
+// while one of these pages is open (each page calls `watchInput` in an effect). Leaving these pages
+// for another part of the site, the state is dropped once the page that watched is gone: what the
+// reader does there goes unwatched, so a later return through the history starts from the pointer.
 let keyed = false;
+let exiting = false;
 const onKey = () => (keyed = true);
 const onPointer = () => (keyed = false);
 export const watchInput = () => {
@@ -44,6 +47,7 @@ export const watchInput = () => {
 	return () => {
 		window.removeEventListener('keydown', onKey, opts);
 		window.removeEventListener('pointerdown', onPointer, opts);
+		if (exiting) keyed = exiting = false;
 	};
 };
 
@@ -111,7 +115,8 @@ export const leave = (nav: Change) => {
 	// where to come back to is kept whether or not the move is shown (reduced motion, no transitions)
 	if (from?.kind === 'list') origin = to?.kind === 'person' ? scrollY : null;
 	else if (!to) origin = null;
-	// leaving these pages, what the reader does elsewhere goes unwatched: start again from the pointer
+	// leaving these pages: the keyboard state goes with the page that watched it (see `watchInput`)
+	exiting = !to;
 	if (!to) keyed = false;
 	if (from?.kind === 'person' && to?.kind === 'list') returning = from.slug;
 	if (!from || !to || still() || nav.to?.url.pathname === nav.from?.url.pathname) return;
@@ -150,25 +155,36 @@ export const leave = (nav: Change) => {
  * Going back in the browser's history (`restored`), the browser's own place for that entry stands.
  * When the place does not show the room (the reader came straight to the person, or went on from the
  * first person to another), the room is brought into view; a place from the history is left as it is,
- * and a room out of sight there neither draws the move nor takes the keyboard.
+ * and a room whose name is out of sight there neither draws the move nor takes the keyboard.
  */
 export const arrive = (room: HTMLElement | null, restored: boolean) => {
 	if (!restored && origin !== null) scrollTo({ top: origin, behavior: 'instant' });
 	origin = null;
 	if (!room) return;
-	if (!restored && !shows(room, true)) room.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-	if (restored && !shows(room, false)) {
+	const link = room.querySelector<HTMLElement>('a');
+	if (!restored && !shows(room)) reveal(room);
+	if (restored && !(link && shows(link))) {
 		delete html().dataset.pc;
 		for (const el of [room, room.querySelector<HTMLElement>('[data-pc-name]')]) if (el) el.style.viewTransitionName = 'none';
 		return;
 	}
 	if (html().dataset.pc === 'out') aim(room.getBoundingClientRect());
-	if (keyed) room.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
+	// a room taller than the window below the head line may still hide its name: let the focus show it
+	if (keyed && link) link.focus({ preventScroll: shows(link) });
 };
 
-/** Whether a room is in the window below the head line, whole or in part. */
-const shows = (el: HTMLElement, whole: boolean) => {
+/** Whether an element is whole in the window below the head line. */
+const shows = (el: HTMLElement) => {
+	const r = el.getBoundingClientRect();
+	return r.top >= headTop() - 1 && r.bottom <= innerHeight + 1;
+};
+
+/** Scrolls the least that brings a room whole below the head line, with a little air where there is room. */
+const reveal = (el: HTMLElement) => {
 	const r = el.getBoundingClientRect();
 	const top = headTop();
-	return whole ? r.top >= top - 1 && r.bottom <= innerHeight + 1 : r.bottom > top && r.top < innerHeight;
+	const space = innerHeight - top;
+	const air = Math.max(0, Math.min(16, (space - r.height) / 2));
+	const by = r.top < top || r.height > space ? r.top - top - air : r.bottom - innerHeight + air;
+	scrollBy({ top: by, behavior: 'instant' });
 };

@@ -266,8 +266,6 @@
 		grid-template-rows: minmax(0, 1fr) auto auto;
 		height: var(--room);
 		padding: clamp(16px, 1.5vw, 26px) clamp(16px, 1.5vw, 24px);
-		/* brought into view below the head line, not under it */
-		scroll-margin: calc(var(--head, 64px) + 16px) 0 16px;
 	}
 	a {
 		grid-row: 2;
