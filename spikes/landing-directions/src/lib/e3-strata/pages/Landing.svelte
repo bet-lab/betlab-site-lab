@@ -311,7 +311,9 @@
 		color: var(--ink-2);
 	}
 
-	/* the words beside the frame */
+	/* the words beside the frame: one cell holds the opening's words and the five areas' words, one
+	   over another, and the index keeps its own row at the foot, so the two can never meet — in a
+	   window too short for both, the index goes down rather than over the words */
 	.side {
 		position: absolute;
 		z-index: 9;
@@ -319,14 +321,17 @@
 		top: var(--ft);
 		bottom: var(--fb);
 		width: calc(var(--fl) - var(--gut) - 56px);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr) auto;
 		opacity: clamp(0, calc((var(--in) - 0.7) * 4), 1);
 	}
 	.say,
 	.area {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: clamp(12px, 6svh, 64px);
+		grid-area: 1 / 1;
+		align-self: start;
+		min-width: 0;
+		padding-top: clamp(12px, 6svh, 64px);
 		opacity: 0;
 		transform: translateY(22px);
 		transition:
@@ -376,10 +381,7 @@
 		margin-top: 14px;
 	}
 	.index {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
+		grid-area: 3 / 1;
 		display: grid;
 		border-top: 1px solid var(--line);
 		transition: opacity 0.3s var(--ease);
@@ -517,8 +519,36 @@
 		text-decoration-thickness: 1px;
 	}
 
-	/* ---------- a window taller than wide, or narrow: the frame on top, the words under it ---------- */
-	@media (max-aspect-ratio: 1/1), (max-width: 900px) {
+	/* ---------- a window wider than tall but short: the longer paragraph goes, the words come up ---------- */
+	@media (min-aspect-ratio: 1001/1000) and (max-height: 760px) {
+		.say,
+		.area {
+			padding-top: clamp(8px, 3svh, 24px);
+		}
+		.area .lead {
+			display: none;
+		}
+		.index button {
+			padding: 7px 0 8px;
+		}
+	}
+	/* a narrow window held on its side (a phone turned): the words keep a wider column */
+	@media (max-width: 900px) and (min-aspect-ratio: 1401/1000) {
+		.scroll {
+			--fl: 47vw;
+		}
+	}
+	/* the shortest of these: the name and the way in, without the sentence under the name */
+	@media (min-aspect-ratio: 1001/1000) and (max-height: 340px) {
+		.say p,
+		.area .about {
+			display: none;
+		}
+	}
+
+	/* ---------- a window taller than wide, or narrow and not much wider than tall: the frame on top,
+	   the words under it ---------- */
+	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5) {
 		.scroll {
 			--ft: calc(var(--head) + 2px);
 			--fr: var(--gut);
@@ -541,8 +571,11 @@
 		}
 		.say,
 		.area {
-			top: 0;
+			padding-top: 0;
 		}
+	}
+	/* the shorter words: under the frame, or beside it in a window too short for the list */
+	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5), (max-height: 560px) {
 		.say h2,
 		.area h2 {
 			font-size: 28px;
@@ -582,6 +615,8 @@
 		.area .act {
 			margin-top: 6px;
 		}
+	}
+	@media (max-width: 900px) {
 		.two {
 			grid-template-columns: 1fr;
 		}
