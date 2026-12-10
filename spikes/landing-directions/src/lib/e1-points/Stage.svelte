@@ -43,6 +43,8 @@
 	/** how far the camera travels sideways between two places */
 	const PAN = 2.6;
 	const start = (i: number) => OPEN + i * (HOLD + MOVE);
+	/** the place the sequence is at after `p` screens; -1 while it is still the opening */
+	const placeAt = (p: number) => (p < OPEN - MOVE ? -1 : Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE)))));
 	const END = start(N - 1) + HOLD;
 	const LEN = END + 0.12;
 	const TAIL = 1 - EARLY + SHRINK + REST;
@@ -92,30 +94,46 @@
 			return;
 		}
 		const ctl = new AbortController();
-		let first = false;
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
-		// places whose media could not be had: their stills stand where their dots would be drawn
+		// Until a place's media has come (or when it cannot be had) its still stands where its dots
+		// would be drawn. Places are asked for one at a time, in order; a second request goes out for
+		// the place the reader is at, or once the one that is out has become slow. Never more than two.
+		const got = new Set<string>();
 		const missing = new Set<string>();
-		(async () => {
-			for (const id of ids) {
-				try {
-					await eng.load(id, ctl.signal);
+		const asked = new Map<string, number>();
+		let wanted: string[] = [ids[0]], rest = 0;
+		const pump = () => {
+			if (ctl.signal.aborted || asked.size >= 2) return;
+			const idle = (id: string) => !got.has(id) && !missing.has(id) && !asked.has(id);
+			const near = ids.find((id) => wanted.includes(id) && idle(id));
+			const id = near ?? ids.find(idle);
+			if (!id) return;
+			// in order: let the page breathe between places, and wait for the one that is out
+			const now = performance.now();
+			if (!near && (now < rest || (asked.size && now - Math.min(...asked.values()) < 4000))) return;
+			asked.set(id, now);
+			const settle = () => {
+				asked.delete(id);
+				rest = performance.now() + 40;
+				setTimeout(pump, 50);
+			};
+			eng.load(id, ctl.signal).then(
+				() => {
+					got.add(id);
 					fresh[id] = true;
-					first = true;
-				} catch {
+					settle();
+				},
+				() => {
 					if (ctl.signal.aborted) return;
 					// without the first place the stage cannot open: the page of stills stands instead
-					if (!first) {
-						failed = true;
-						return;
-					}
-					missing.add(id);
+					if (id === ids[0]) failed = true;
+					else missing.add(id);
+					settle();
 				}
-				// let the page breathe between places
-				await new Promise((r) => setTimeout(r, 40));
-			}
-		})();
+			);
+		};
+		pump();
 		const onLost = () => (failed = true);
 		canvas.addEventListener('webglcontextlost', onLost);
 
@@ -165,8 +183,10 @@
 			raf = requestAnimationFrame(frame);
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
+			pump();
 			if (!seen) return;
 			const target = Math.min(LEN, Math.max(0, -track.getBoundingClientRect().top / full.h));
+			wanted = [ids[Math.max(0, placeAt(target))]];
 			// the sheet: how far it has come over the stage, and how far it has left it again
 			let cover = 0, back = -1;
 			if (body) {
@@ -195,7 +215,10 @@
 			const openA = 1 - smooth(0.1, 0.32, p);
 			show(open, openA);
 			open.style.transform = `translate3d(0, ${(-p * 70).toFixed(1)}px, 0)`;
-			show(photo, first ? 1 - smooth(0.012, 0.11, p) : 1);
+			// the photograph is the first place's picture: it gives way to the dots, or, while they have
+			// not come, to the stills as the page moves on
+			const photoA = got.has(ids[0]) ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(0.1, OPEN, p);
+			show(photo, photoA);
 
 			const views: View[] = [];
 			for (let i = 0; i < N; i++) {
@@ -246,18 +269,22 @@
 				}
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
 			}
+			// at the end all five are looked at
+			if (q > 0) wanted = ids;
 			doors.style.visibility = q > 0.02 ? 'visible' : 'hidden';
 			if (foot) show(foot, smooth(0.8, 1, eq));
 
-			const here = p < OPEN - MOVE ? -1 : Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE))));
+			const here = placeAt(p);
 			marks.forEach((m, i) => m.classList.toggle('on', i === here));
 			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover))).toFixed(3);
 
-			// a missing place's still goes wherever its view is: on the stage, or in its door at the end
+			// the still of a place that has not come goes wherever its view is: on the stage, or in its
+			// door at the end (the first one waits while the opening photograph is whole)
 			stands.forEach((el, i) => {
-				const v = missing.has(ids[i]) ? views.find((x) => x.id === ids[i]) : undefined;
+				const waits = !got.has(ids[i]) && (i > 0 || photoA < 1);
+				const v = waits ? views.find((x) => x.id === ids[i]) : undefined;
 				// a still is not dimmed under the words, as the dots are: they get their own ground
-				words[i].classList.toggle('stood', missing.has(ids[i]));
+				words[i].classList.toggle('stood', waits);
 				show(el, v?.alpha ?? 0);
 				if (!v) return;
 				// the last place keeps the larger still until it has drawn most of the way into its door
@@ -269,7 +296,7 @@
 
 			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
 			eng.render(views, dt);
-			if (first) track.classList.add('live');
+			if (got.size) track.classList.add('live');
 		};
 		raf = requestAnimationFrame(frame);
 
@@ -451,7 +478,7 @@
 	:global(.track.live) canvas {
 		opacity: 1;
 	}
-	/* the still of a place that could not be loaded, over the canvas where its dots would be */
+	/* the still of a place whose media has not come, over the canvas where its dots would be */
 	.stand {
 		position: absolute;
 		z-index: 1;
