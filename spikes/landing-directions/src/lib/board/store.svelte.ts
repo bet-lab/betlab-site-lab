@@ -4,6 +4,7 @@
 // answers the assistant writes with curl show up. Without a server (dev server, static hosting)
 // the state lives in this browser's storage only.
 import { beforeNavigate } from '$app/navigation';
+import { stepsTaken } from './deferred-link.js';
 import { seed as betlabSeed } from './seed.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
@@ -53,14 +54,15 @@ export class BoardStore {
 			const turn = ++this.#navigation;
 			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
 			const url = event.to.url;
-			const from = location.href;
+			const steps = stepsTaken();
 			event.cancel();
 			// A full-page link can leave as soon as all dependent edits have been dispatched. Any step
-			// taken meanwhile on this page (a tab, back or forward: any change of its address, on every
-			// page that keeps a store) supersedes it.
+			// the person takes meanwhile on this page (a tab, Back or Forward) supersedes it; the page
+			// changing its own address (playback moving the selection) does not.
+			const live = () => turn === this.#navigation && steps === stepsTaken();
 			void (async () => {
-				while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
-				if (turn === this.#navigation && location.href === from) location.assign(url);
+				while (this.#waiting.size && live()) await Promise.all(this.#waiting);
+				if (live()) location.assign(url);
 			})();
 		});
 	}
