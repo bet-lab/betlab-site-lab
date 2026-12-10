@@ -125,6 +125,14 @@
 			row-gap: 20px;
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.sw {
+			transition: none;
+		}
+		li a:hover .sw {
+			transform: none;
+		}
+	}
 	@media (pointer: coarse) {
 		li a {
 			min-height: 44px;

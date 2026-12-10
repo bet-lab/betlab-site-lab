@@ -387,11 +387,11 @@ export function createStage(
 		// an upload the GPU refused (out of memory) would sample black: report it instead of keeping it
 		while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost());
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, img);
+		if (!isMap) gl.generateMipmap(gl.TEXTURE_2D);
 		if (gl.getError() !== gl.NO_ERROR) {
 			gl.deleteTexture(tex);
 			return null;
 		}
-		if (!isMap) gl.generateMipmap(gl.TEXTURE_2D);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, isMap ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -416,7 +416,10 @@ export function createStage(
 				inflight.delete(path);
 				if (gone || lost || cache.get(path) !== 'loading') return;
 				const t = upload(img, path.startsWith('map/'));
-				if (t) cache.set(path, t);
+				if (t) {
+					cache.set(path, t);
+					misses.delete(path);
+				}
 				else {
 					cache.delete(path);
 					opts.onFail();

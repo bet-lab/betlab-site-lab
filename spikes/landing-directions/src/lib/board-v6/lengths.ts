@@ -100,5 +100,5 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'forms': { desk: 8.64, phone: 10.1, desktopWhen: '(min-width: 900px) and (min-aspect-ratio: 1/1)' },
 	// round 3, measured 2026-12-11 on the served build.
 	'symptoms': { desk: 12.23, phone: 13.42, desktopWhen: '(min-width: 721px)' },
-	'oneday': { desk: 10.62, phone: 12.16, desktopWhen: '(orientation: landscape)' }
+	'oneday': { desk: 10.62, phone: 12.16, desktopWhen: '(min-width: 961px)' }
 };
