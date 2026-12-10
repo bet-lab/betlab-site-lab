@@ -42,7 +42,10 @@
 	const study = $derived(el.study);
 	const src = $derived(`${ROOT}${study}/`);
 	let frame: HTMLIFrameElement | undefined = $state();
-	let loaded = $state('');
+	// Which iframe has loaded which page. The iframe goes with live (still images only), so a new
+	// one has to load before the study is placed or played.
+	let loaded = $state.raw<{ frame: HTMLIFrameElement; src: string } | null>(null);
+	const ready = $derived(live && !!frame && loaded?.frame === frame && loaded.src === src);
 	let shown = $state(false);
 	/** Position now, in reference units. */
 	let pos = $state(0);
@@ -123,15 +126,18 @@
 	// Explicit moves (open, ← →, a jump from the list or a pin).
 	let pendingPlay = false;
 	let pendingStart = false;
+	// The move a queued play or restart was asked at: a newer one (← →, a jump) drops it.
+	let pendingN = 0;
 	$effect(() => {
 		const n = nav.n;
 		void n;
-		if (!live || loaded !== src) return;
+		if (!ready) return;
 		// The element itself is read untracked: when it changes because the scroll moved on
 		// (following), the study must not be moved back.
 		untrack(() => {
 			stop();
-			const start = pendingStart;
+			const mine = pendingN === n;
+			const start = mine && pendingStart;
 			const at = nav.at;
 			const e = el;
 			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
@@ -144,7 +150,7 @@
 			currentId = el.id;
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
-			if (pendingPlay || (nav.play && !reduced)) playLater(1200);
+			if ((mine && pendingPlay) || (nav.play && !reduced)) playLater(1200);
 			pendingPlay = false;
 			pendingStart = false;
 		});
@@ -176,8 +182,10 @@
 	let last = 0;
 	function play() {
 		const w = win();
-		if (!w) {
+		// Not loaded yet: played once it has (the open move then starts it).
+		if (!w || !ready) {
 			pendingPlay = true;
+			pendingN = nav.n;
 			onlive(true);
 			return;
 		}
@@ -224,6 +232,7 @@
 	function togglePlay() {
 		if (!live) {
 			pendingPlay = true;
+			pendingN = nav.n;
 			onlive(true);
 			return;
 		}
@@ -232,9 +241,11 @@
 	}
 	function restart() {
 		stop();
-		if (!live) {
+		// Still images, or the study still loading: from the top and playing once it has loaded.
+		if (!ready) {
 			pendingPlay = true;
 			pendingStart = true;
+			pendingN = nav.n;
 			onlive(true);
 			return;
 		}
@@ -272,7 +283,7 @@
 		if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) onswipe?.(dx < 0 ? 1 : -1);
 		else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && !live) onlive(true);
 	}
-	const isLive = $derived(live && shown && loaded === src);
+	const isLive = $derived(shown && ready);
 	/** What the stage shows now, said in the flow bar so nothing sits over the study's own corner. */
 	const status = $derived(!live ? '정지 화면' : isLive ? (playing ? '재생 중' : '실시간') : '불러오는 중');
 	$effect(() => {
@@ -300,8 +311,8 @@
 				{src}
 				title="{el.handle} 시안"
 				class={isLive ? 'absolute inset-0 size-full border-0 opacity-100 transition-opacity' : 'pointer-events-none absolute inset-0 size-full border-0 opacity-0'}
-				onload={() => {
-					loaded = src;
+				onload={(e) => {
+					loaded = { frame: e.currentTarget as HTMLIFrameElement, src };
 					attach();
 					measure();
 				}}
