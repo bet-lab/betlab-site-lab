@@ -1,0 +1,104 @@
+/* The page's own ground. Every colour is taken from the film: the dark from the evening sky and
+   the shade of the street in its last scene, the paper from the new render of the walls, the one
+   accent from the light in the windows. The typeface (Wanted Sans) is loaded by the page. */
+
+html:has(.gf) {
+	background: #0c1520;
+	scroll-padding-top: 72px;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+html:has(.gf) body {
+	margin: 0;
+}
+
+.gf {
+	--night: #0c1520;
+	--night-2: #131e2c;
+	--snow: #f3f5f7;
+	--mist: #aab7c6;
+	--hair-night: rgb(255 255 255 / 0.16);
+	--lamp: #f3c57d;
+	--paper: #f1efeb;
+	--paper-2: #e8e5df;
+	--ink: #111922;
+	--ink-2: #434d5a;
+	--ink-3: #5b6571;
+	--rule: #d5d2cb;
+	--blue: #1d4877;
+	--gut: clamp(20px, 3.9vw, 56px);
+	--head: 64px;
+
+	font-family: 'Wanted Sans Variable', 'Wanted Sans', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+	font-size: 16px;
+	line-height: 1.7;
+	color: var(--snow);
+	background: var(--night);
+	word-break: keep-all;
+	overflow-wrap: break-word;
+	-webkit-font-smoothing: antialiased;
+	font-synthesis: none;
+}
+@media (max-width: 899.98px) {
+	.gf {
+		--head: 56px;
+	}
+}
+
+.gf *,
+.gf *::before,
+.gf *::after {
+	box-sizing: border-box;
+}
+.gf h1,
+.gf h2,
+.gf h3,
+.gf p,
+.gf ul,
+.gf ol,
+.gf dl,
+.gf dd,
+.gf figure {
+	margin: 0;
+	padding: 0;
+}
+.gf ul,
+.gf ol {
+	list-style: none;
+}
+.gf img,
+.gf canvas,
+.gf picture {
+	display: block;
+}
+.gf a {
+	color: inherit;
+	text-decoration: none;
+}
+.gf button {
+	font: inherit;
+	color: inherit;
+}
+.gf :focus-visible {
+	outline: 2px solid var(--lamp);
+	outline-offset: 3px;
+}
+.gf [data-tone='paper'] :focus-visible {
+	outline-color: var(--blue);
+}
+.gf .num {
+	font-variant-numeric: tabular-nums;
+	font-feature-settings: 'tnum';
+}
+/* A link in running text or at the foot of a list: an underline that thickens under the pointer. */
+.gf .more {
+	display: inline-block;
+	padding: 10px 0;
+	font-weight: 600;
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 6px;
+}
+.gf .more:hover {
+	text-decoration-thickness: 2px;
+}
