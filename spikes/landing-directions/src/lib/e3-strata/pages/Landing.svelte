@@ -382,6 +382,10 @@
 	}
 	.index {
 		grid-area: 3 / 1;
+		/* above the words: while an area's words rise into place they may pass over the index for a
+		   moment, and the index keeps its buttons */
+		position: relative;
+		z-index: 1;
 		display: grid;
 		border-top: 1px solid var(--line);
 		transition: opacity 0.3s var(--ease);
