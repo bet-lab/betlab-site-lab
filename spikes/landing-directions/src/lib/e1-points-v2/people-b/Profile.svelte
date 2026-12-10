@@ -15,7 +15,7 @@
 	import type { Work } from '#lib/site/works.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
-		import { say } from './copy.js';
+	import { say } from './copy.js';
 	import Paper from './Paper.svelte';
 	import { getBand, HERE, NAME, nextOf, ROLE, tonesOf } from './state.svelte.js';
 	import { tie } from './words.js';

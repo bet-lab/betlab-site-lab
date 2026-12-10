@@ -111,10 +111,21 @@
 				from = origin;
 			} else tones = next;
 			key = aim.key;
+			if (still.matches) settle();
+			kick();
+		};
+
+		/** stand where it belongs at once: no slide, no bloom, no change of colour under way */
+		const settle = () => {
+			Object.assign(cur, tgt);
+			was = null;
+			bloomAt = -1e9;
+		};
+		// reduced motion asked for while the band moves: it stops where it was going
+		const onStill = () => {
 			if (still.matches) {
-				Object.assign(cur, tgt);
-				was = null;
-				bloomAt = -1e9;
+				measure();
+				settle();
 			}
 			kick();
 		};
@@ -149,11 +160,11 @@
 
 			draw(now, blooming, turning);
 
+			// with nothing aimed at, the band only fades where it stands: its place no longer counts
 			const moving =
-				Math.abs(tgt.cy - cur.cy) > 0.3 ||
-				Math.abs(tgt.hh - cur.hh) > 0.3 ||
-				Math.abs(tgt.end - cur.end) > 0.5 ||
-				Math.abs(tgt.a - cur.a) > 0.004;
+				Math.abs(tgt.a - cur.a) > 0.004 ||
+				(tgt.a > 0 &&
+					(Math.abs(tgt.cy - cur.cy) > 0.3 || Math.abs(tgt.hh - cur.hh) > 0.3 || Math.abs(tgt.end - cur.end) > 0.5));
 			if (moving || blooming || turning) raf = requestAnimationFrame(frame);
 			else {
 				if (tgt.a === 0) cur.a = 0;
@@ -241,7 +252,7 @@
 			if (cur.a > 0.004) kick();
 		};
 		addEventListener('scroll', onScroll, { passive: true });
-		still.addEventListener('change', kick);
+		still.addEventListener('change', onStill);
 
 		// follow the aim
 		$effect(() => {
@@ -252,7 +263,7 @@
 		return () => {
 			ro.disconnect();
 			removeEventListener('scroll', onScroll);
-			still.removeEventListener('change', kick);
+			still.removeEventListener('change', onStill);
 			if (raf) cancelAnimationFrame(raf);
 		};
 	});

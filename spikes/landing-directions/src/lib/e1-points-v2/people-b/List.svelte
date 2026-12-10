@@ -65,6 +65,8 @@
 	const focus = (slug: string) => () => {
 		from = undefined;
 		kept = null;
+		// a row reached with the keyboard opens even while a mouse rests on another, or a finger was last on one
+		if (moves.byKey) hovered = pressed = null;
 		focused = slug;
 	};
 	const blur = (slug: string) => () => {
@@ -73,11 +75,22 @@
 
 	// Back from a profile by its link, the list is where it was left and that person's row open: from
 	// the keyboard the focus is on their name, from a pointer the row stays open until another is met.
+	// If the reader went on from profile to profile (or came to a profile directly), that row may not be
+	// where the list was left: then the list moves just enough to show it under the header.
 	afterNavigate((nav) => {
 		const left = pageOf(nav.from?.url.pathname);
 		if (left.kind !== 'profile') return;
-		if (nav.type !== 'popstate') scrollTo({ top: moves.listY, behavior: 'instant' });
-		if (moves.byKey) els[left.slug]?.link?.focus({ preventScroll: true });
+		const link = els[left.slug]?.link;
+		if (nav.type !== 'popstate') {
+			scrollTo({ top: moves.listY, behavior: 'instant' });
+			if (link) {
+				const r = link.getBoundingClientRect();
+				const head = parseFloat(getComputedStyle(link).getPropertyValue('--head')) || 64;
+				if (r.top < head || r.bottom > innerHeight)
+					scrollTo({ top: scrollY + r.top - Math.max(head, (innerHeight - r.height) / 2), behavior: 'instant' });
+			}
+		}
+		if (moves.byKey) link?.focus({ preventScroll: true });
 		else kept = left.slug;
 	});
 </script>
@@ -95,10 +108,14 @@
 
 <ul class={['wrap list rows', { open: active !== null }]}>
 	{#each rows as { p, areas } (p.slug)}
+		{@const id = `pb-${p.slug}`}
 		<li data-pb-row={p.slug} class={{ on: active === p.slug }}>
+			<!-- the link is named by the name and the position; the interest and the areas describe it -->
 			<a
 				bind:this={els[p.slug].link}
 				href={site.to(`${HERE}${p.slug}/`)}
+				aria-labelledby="{id}-name {id}-role"
+				aria-describedby={[p.interest && `${id}-interest`, areas.length && `${id}-areas`].filter(Boolean).join(' ') || undefined}
 				onpointerenter={enter(p.slug)}
 				onpointerleave={leave(p.slug)}
 				onpointerdown={down(p.slug)}
@@ -106,16 +123,23 @@
 				onfocus={focus(p.slug)}
 				onblur={blur(p.slug)}
 			>
-				<span class="name" lang="en" data-pb-name bind:this={els[p.slug].name} style:view-transition-name={moves.travel === p.slug ? NAME : null}
-					>{p.name}</span
+				<span
+					id="{id}-name"
+					class="name"
+					lang="en"
+					data-pb-name
+					bind:this={els[p.slug].name}
+					style:view-transition-name={moves.travel === p.slug ? NAME : null}>{p.name}</span
 				>
 				<span class="side" bind:this={els[p.slug].side}>
-					<span class="role" lang="en" data-pb-role style:view-transition-name={moves.travel === p.slug ? ROLE : null}>{p.role}</span>
+					<span id="{id}-role" class="role" lang="en" data-pb-role style:view-transition-name={moves.travel === p.slug ? ROLE : null}
+						>{p.role}</span
+					>
 					{#if p.interest}
-						<span class="more interest" lang="en">{p.interest}</span>
+						<span id="{id}-interest" class="more interest" lang="en">{p.interest}</span>
 					{/if}
 					{#if areas.length}
-						<span class="more areas" lang="en">
+						<span id="{id}-areas" class="more areas" lang="en">
 							{#each areas as a (a.id)}
 								<span class="area" style:--tone={a.hue}><AreaMark area={a.id} />{a.name}</span>
 							{/each}
