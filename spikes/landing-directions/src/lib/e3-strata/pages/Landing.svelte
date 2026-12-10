@@ -78,7 +78,7 @@
 
 	/** a scene can be seen (so it is described to screen readers) from when it starts coming in until
 	 *  the next has covered it */
-	const shown = (k: number) => (k < 0 ? into[0] < 1 : into[k] > 0 && (into[k + 1] ?? 0) < 1);
+	const shown = (k: number) => (k < 0 ? into[0] < 0.99 : into[k] > 0.01 && (into[k + 1] ?? 0) < 0.99);
 
 	/** a scene is drawn while it can be seen (and a moment before, so it is ready) */
 	const liveArea = (k: number) => s > START + k * STEP - 0.4 && (k === topics.length - 1 || into[k + 1] < 1);
@@ -139,7 +139,11 @@
 				class="fill"
 			/>
 		</div>
-		<div class="hero" style:--o={1 - (calm ? cut(HOLD * 0.6, HOLD + 0.42) : smooth(HOLD * 0.6, HOLD + 0.42, s))} inert={s > HOLD + 0.3}>
+		<div
+			class="hero"
+			style:--o={1 - (calm ? cut(HOLD * 0.6, HOLD + 0.42) : smooth(HOLD * 0.6, HOLD + 0.42, s))}
+			inert={calm ? cut(HOLD * 0.6, HOLD + 0.42) === 1 : s > HOLD + 0.3}
+		>
 			<h1>{t.heroTitle[lang]}</h1>
 			<p>{t.heroLead[lang]}</p>
 		</div>
@@ -374,6 +378,11 @@
 		bottom: 0;
 		display: grid;
 		border-top: 1px solid var(--line);
+		transition: opacity 0.3s var(--ease);
+	}
+	/* while it cannot take the focus it is not shown either: it comes in when it can */
+	.index[inert] {
+		opacity: 0;
 	}
 	.index button {
 		position: relative;
