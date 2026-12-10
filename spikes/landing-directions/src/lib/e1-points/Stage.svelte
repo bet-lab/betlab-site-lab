@@ -92,9 +92,12 @@
 		}
 		const ctl = new AbortController();
 		let first = false;
+		// a place that has only now come in takes its time from where the page stands, once
+		const fresh: Record<string, boolean> = {};
 		(async () => {
 			for (const id of ids) {
 				await eng.load(id, ctl.signal);
+				fresh[id] = true;
 				first = true;
 				// let the page breathe between places
 				await new Promise((r) => setTimeout(r, 40));
@@ -173,7 +176,7 @@
 			const eq = q * q * (3 - 2 * q);
 			// the doors open on the moment their stills show, and run on from there
 			doorT = q > 0 ? doorT + dt : 0;
-			const fresh = doorT < 0.3;
+			const opening = doorT < 0.3;
 
 			const openA = 1 - smooth(0.1, 0.32, p);
 			show(open, openA);
@@ -200,7 +203,7 @@
 					morph: i === 0 ? smooth(0.05, 0.42, p) : 1,
 					alpha: (i === 0 ? 1 : smooth(0.22, 0.8, into)) * (1 - smooth(0.2, 0.78, out)),
 					work: smooth(0.08, 0.3, u),
-					floor: moving ? clamp01(u) * def.fill : 0,
+					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					text: i === 0 && openA > 0.01 ? openRect : wa > 0.01 ? wordRects[i] : null,
 					textA: i === 0 && openA > 0.01 ? openA * 0.8 : wa,
 					nav: headH
@@ -225,7 +228,7 @@
 					const a = i === N - 2 ? smooth(0.8, 1, eq) : smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge);
 					names[i].style.opacity = a.toFixed(3);
 					const def = placeOf(ids[i]);
-					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: fresh ? def.moment : 0 });
+					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: opening || fresh[ids[i]] ? def.moment : 0 });
 				}
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
 			}
@@ -236,6 +239,7 @@
 			marks.forEach((m, i) => m.classList.toggle('on', i === here));
 			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover))).toFixed(3);
 
+			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
 			eng.render(views, dt);
 			if (first) track.classList.add('live');
 		};
