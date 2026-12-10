@@ -1,7 +1,7 @@
 <script lang="ts">
 	// One member's page: their room (Room.svelte), then the sheet of what the lab's record holds on them
 	// — only the parts there is something for — and the building again, small, to go to another room.
-	import { onNavigate } from '$app/navigation';
+	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { t } from '#lib/site/copy.js';
 	import { contact, leader } from '#lib/site/facts.js';
 	import { areasOf, coauthorsOf, worksBy, type Person } from '#lib/site/people.js';
@@ -9,7 +9,7 @@
 	import { getSite } from '../context.js';
 	import AreaMark from '../AreaMark.svelte';
 	import WorkRow from '../WorkRow.svelte';
-	import { leave, watchInput } from './camera.js';
+	import { land, leave, watchInput } from './camera.js';
 	import { say } from './copy.js';
 	import { areaLight, css } from './light.js';
 	import Building from './Building.svelte';
@@ -40,6 +40,9 @@
 	const more = $derived(!!(person.interest || lead || areas.length || others.length || years.length));
 
 	onNavigate(leave);
+	afterNavigate((nav) => {
+		if (nav.type === 'popstate') land();
+	});
 	$effect(watchInput);
 </script>
 

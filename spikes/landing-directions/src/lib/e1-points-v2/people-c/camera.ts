@@ -44,9 +44,13 @@ export const watchInput = () => {
 	const opts = { capture: true, passive: true } as const;
 	window.addEventListener('keydown', onKey, opts);
 	window.addEventListener('pointerdown', onPointer, opts);
+	// leaving the document (an article's link in the same tab): if the browser keeps the page and brings
+	// it back, nothing here unmounted, so the state is dropped as the page is hidden
+	window.addEventListener('pagehide', onPointer);
 	return () => {
 		window.removeEventListener('keydown', onKey, opts);
 		window.removeEventListener('pointerdown', onPointer, opts);
+		window.removeEventListener('pagehide', onPointer);
 		if (exiting) keyed = exiting = false;
 	};
 };
@@ -139,6 +143,10 @@ export const leave = (nav: Change) => {
 		}
 		aim(p.room.getBoundingClientRect());
 		html().dataset.pc = 'in';
+	} else if (from.kind === 'person' && !headShows()) {
+		// the reader has scrolled past this person's head (and goes back in the history): it would come in
+		// from out of sight, so the page changes the frame's plain way
+		standDown();
 	} else if (from.kind === 'person' && to.kind === 'list') {
 		html().dataset.pc = 'out';
 	} else if (from.kind === 'person' && to.kind === 'person' && from.slug !== to.slug) {
@@ -147,6 +155,29 @@ export const leave = (nav: Change) => {
 		html().dataset.pc = j > i ? 'next' : 'prev';
 	}
 	settle();
+};
+
+const headShows = () => {
+	const name = document.querySelector<HTMLElement>('[data-pc-head] [data-pc-name]');
+	return !!name && shows(name);
+};
+
+/** The head of the person's page in the window takes no part in the move; the frame's plain change stands. */
+const standDown = () => {
+	delete html().dataset.pc;
+	for (const el of document.querySelectorAll<HTMLElement>('[data-pc-head], [data-pc-head] [data-pc-name]')) {
+		el.style.viewTransitionName = 'none';
+		named.push(el);
+	}
+};
+
+/**
+ * Called by a person's page as it stands after a move through the browser's history: the browser's
+ * place for that entry may lie below the head, and then the head does not slide in from out of sight.
+ */
+export const land = () => {
+	const pc = html().dataset.pc;
+	if ((pc === 'next' || pc === 'prev') && !headShows()) standDown();
 };
 
 /**
