@@ -1,0 +1,34 @@
+// What every part of the site shares: the language of the page and how to reach its pages.
+// The English version is at /sites/betlab/e3-strata/, the Korean one under /sites/betlab/e3-strata/ko/.
+import { getContext, setContext } from 'svelte';
+import { resolve } from '$app/paths';
+import type { Lang } from '#lib/site/topics.js';
+
+export const ROOT = '/sites/betlab/e3-strata/';
+const KEY = Symbol('site');
+
+/** `resolve` is typed by the app's own routes; these addresses are built from data. */
+const address = resolve as unknown as (path: string) => string;
+
+export type Site = {
+	readonly lang: Lang;
+	/** The address of a page of the study in the current language ('' is the landing). */
+	to: (path?: string) => string;
+	/** The page under the study's root that is open, without the language ('research/', ''). */
+	readonly path: string;
+	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */
+	readonly search: string;
+};
+
+/** The language and the page of an address inside the study. */
+export const read = (pathname: string): { lang: Lang; path: string } => {
+	const at = pathname.indexOf(ROOT);
+	const rest = at < 0 ? '' : pathname.slice(at + ROOT.length);
+	const ko = rest === 'ko' || rest.startsWith('ko/');
+	return { lang: ko ? 'ko' : 'en', path: ko ? rest.slice(3) : rest };
+};
+
+export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
+
+export const setSite = (site: Site) => setContext(KEY, site);
+export const getSite = () => getContext<Site>(KEY);

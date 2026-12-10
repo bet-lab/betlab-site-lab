@@ -1,0 +1,42 @@
+// The words this site adds to the shared ones (src/lib/site/copy.ts): what each scene shows, for
+// readers who cannot see it, and the few lines of the landing. Written for this site; the notes
+// (notes/e3-strata.md) list them.
+import type { Lang, Text } from '#lib/site/topics.js';
+import type { SceneId } from './scenes.js';
+
+export const sceneLabel: Record<SceneId, Text> = {
+	open: {
+		en: 'A row of pale apartment buildings on a paved square under an overcast sky, with wind streaming over the roofs.',
+		ko: '흐린 하늘 아래 포장된 광장에 선 밝은 공동주택들, 그 지붕 위로 바람이 흐릅니다.'
+	},
+	prob: {
+		en: 'Two houses in a field. Above each, samples fall and stack into a distribution: narrow over one house, wide over the other.',
+		ko: '들판의 두 집. 집마다 위에서 표본이 떨어져 분포로 쌓입니다. 한 집은 좁고, 다른 집은 넓습니다.'
+	},
+	ai: {
+		en: 'An apartment block seen from above. The machines on its roofs send signals up to a network in the sky, which feeds a forecast and sends decisions back.',
+		ko: '위에서 본 공동주택 단지. 지붕의 기기들이 하늘의 네트워크로 신호를 보내고, 네트워크는 예측을 내어 결정을 다시 기기로 보냅니다.'
+	},
+	exergy: {
+		en: 'A terraced building. Energy runs down its terraces; its red fades at every step, from electricity at the top to grey at the ground.',
+		ko: '계단처럼 물러나는 건물. 에너지가 테라스를 따라 내려오며, 단마다 붉은색이 옅어져 맨 위의 전기에서 땅의 회색이 됩니다.'
+	},
+	renew: {
+		en: 'Three houses with solar roofs above a cut-away ground. Short boreholes under each share one pipe; the ground warms under some and cools under others.',
+		ko: '태양광 지붕을 얹은 세 집과 그 아래 잘라 보인 땅. 집마다 짧은 보어홀이 하나의 배관을 나눠 쓰고, 땅은 어떤 집 아래에서 따뜻해지고 어떤 집 아래에서 식습니다.'
+	},
+	env: {
+		en: 'A street between apartment buildings. Wind passes over the roofs and warm air rises out of the street, coloured from cool to warm.',
+		ko: '공동주택 사이의 길. 바람이 지붕 위를 지나고, 길에서 따뜻한 공기가 올라옵니다. 찬 공기에서 따뜻한 공기까지 색으로 보입니다.'
+	}
+};
+
+export const e3 = {
+	moreOn: { en: 'More on this area', ko: '이 분야 더 보기' },
+	latest: { en: 'Latest from the lab', ko: '연구실의 최근' },
+	toAreas: { en: 'Research areas', ko: '연구 분야' },
+	approach: { en: 'How we work on it', ko: '이렇게 연구합니다' },
+	byYear: { en: 'By year', ko: '연도별' },
+	papers: { en: 'Publications', ko: '논문' },
+	writtenWith: { en: 'Written with', ko: '함께 쓴 구성원' }
+} satisfies Record<string, Record<Lang, string>>;

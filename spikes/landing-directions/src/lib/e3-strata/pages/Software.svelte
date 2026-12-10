@@ -1,0 +1,167 @@
+<script lang="ts">
+	// The lab's open-source tools, each with where its documentation and code are, then the
+	// datasets it has published.
+	import Band from '../Band.svelte';
+	import { getSite } from '../context.js';
+	import { t } from '#lib/site/copy.js';
+	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
+	import { areasOfTool, topics } from '#lib/site/topics.js';
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	const areaOf = (id: string) => topics.find((x) => x.id === id)!;
+</script>
+
+<svelte:head>
+	<title>Software · betlab</title>
+</svelte:head>
+
+<section class="pad pg-top">
+	<h1 class="page-h hg" lang="en">Software</h1>
+	<p class="lead hg">{t.softwareLead[lang]}</p>
+</section>
+
+<div class="pad">
+	<Band id="ai" eager class="strip" sizes="100vw" />
+</div>
+
+<ul class="pad tools">
+	{#each repos as r (r.name)}
+		<li class="hg">
+			<div class="what" lang="en">
+				<h2>{r.name}</h2>
+				<p>{r.about}</p>
+			</div>
+			<div class="meta">
+				<p class="lang" lang="en">{r.language}</p>
+				{#each areasOfTool(r.name) as id (id)}
+					<a class="area hover-u" lang="en" href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
+				{/each}
+			</div>
+			<p class="go">
+				{#if r.docs}<a class="act" href={r.docs} rel="external">{t.docs[lang]}</a>{/if}
+				<a class="act" href={repoUrl(r.name)} rel="external">{t.code[lang]}</a>
+			</p>
+		</li>
+	{/each}
+</ul>
+
+<section class="pad data">
+	<div class="data-head hg">
+		<h2 class="sec-h">{t.datasets[lang]}</h2>
+		<p>{t.datasetsLead[lang]}</p>
+	</div>
+	<ul class="ln">
+		{#each datasets as d (d.title)}
+			<li class="hg" lang="en">
+				<p class="title">{d.title}</p>
+				<p class="in">{d.venue} · {d.year}</p>
+			</li>
+		{/each}
+	</ul>
+	<a class="act org hg" href={lab.github} rel="external">{t.organization[lang]}</a>
+</section>
+
+<style>
+	.pad > :global(.strip) {
+		height: clamp(132px, 13vw, 210px);
+		margin-top: clamp(40px, 4.4vw, 64px);
+	}
+	.tools {
+		margin-top: clamp(48px, 5vw, 80px);
+		border-top: 1px solid var(--line-2);
+	}
+	.tools li {
+		display: grid;
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr) auto;
+		gap: 10px clamp(24px, 3.4vw, 56px);
+		align-items: start;
+		padding: 26px 0 28px;
+		border-bottom: 1px solid var(--line);
+	}
+	.what h2 {
+		font-size: var(--t-3);
+		line-height: 1.2;
+		font-weight: 600;
+		letter-spacing: -0.012em;
+	}
+	.what p {
+		margin-top: 8px;
+		max-width: 34em;
+		color: var(--ink-2);
+	}
+	.meta {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding-top: 3px;
+		font-size: 14.5px;
+	}
+	.lang {
+		font-family: var(--mono);
+		font-size: 12.5px;
+		color: var(--ink-3);
+	}
+	.area {
+		color: var(--ink-2);
+	}
+	.go {
+		display: flex;
+		gap: 0 22px;
+		margin-top: -9px;
+	}
+	.data {
+		display: grid;
+		grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.6fr);
+		gap: 0 clamp(28px, 4vw, 64px);
+		margin-top: clamp(88px, 9vw, 136px);
+		padding-bottom: clamp(96px, 10vw, 160px);
+	}
+	.data-head p {
+		margin-top: 12px;
+		max-width: 22em;
+		color: var(--ink-2);
+	}
+	.data ul {
+		border-top: 1px solid var(--line-2);
+	}
+	.data li {
+		padding: 18px 0 19px;
+	}
+	.data .title {
+		font-size: 16px;
+		line-height: 1.45;
+		font-weight: 600;
+	}
+	.in {
+		margin-top: 4px;
+		font-size: 14px;
+		color: var(--ink-3);
+	}
+	.org {
+		grid-column: 2;
+		justify-self: start;
+		margin-top: 14px;
+	}
+	@media (max-width: 900px) {
+		.tools li,
+		.data {
+			grid-template-columns: 1fr;
+		}
+		.meta {
+			flex-direction: row;
+			flex-wrap: wrap;
+			gap: 4px 16px;
+		}
+		.go {
+			margin-top: 0;
+		}
+		.data ul {
+			margin-top: 28px;
+		}
+		.org {
+			grid-column: 1;
+		}
+	}
+</style>

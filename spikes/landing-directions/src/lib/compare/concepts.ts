@@ -8,7 +8,7 @@ import { isBuilt } from '../board/data.js';
 export type Concept = {
 	id: string;
 	slug: string;
-	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 	status: string;
 	folded?: boolean;
 	title: string;
@@ -24,6 +24,15 @@ const { studies } = betlab.data;
 const built = { has: (slug: string) => isBuilt('sites', 'betlab', slug) };
 
 const all: Concept[] = [
+	{
+		id: 'E3',
+		slug: 'e3-strata',
+		round: 11,
+		status: '11차 — 밝은 바탕, 사진의 층 사이에 그린 물리, 속 페이지까지 한 벌',
+		title: '사진의 층',
+		story: '흐린 날의 건축 사진을 하늘과 건물로 갈라, 그 사이와 건물 위에서 그 분야의 계산이 움직이고, 주제의 장면이 한 틀에 땅에서부터 차례로 쌓인다.',
+		flow: ['지붕 위를 지나는 바람', '오른쪽 틀로 물러나는 사진', '두 집 위에 쌓이는 표본', '지붕의 기기와 하늘의 그물', '테라스를 따라 바래는 붉은 흐름', '보어홀 위로 데워지고 식는 땅', '길의 틈을 빠져나가는 따뜻한 공기', '논문 · 소식과 전체 폭 발치']
+	},
 	{
 		id: 'R1',
 		slug: 'r1-films',
@@ -447,6 +456,7 @@ const boardOrder = new Map(studies.map((s, i) => [s.slug, i]));
 const rank = (slug: string) => boardOrder.get(slug) ?? studies.length;
 export const concepts = all.filter((c) => built.has(c.slug)).sort((a, b) => rank(a.slug) - rank(b.slug));
 export const groups: ConceptGroup[] = [
+	{ title: '11차 — 랜딩부터 속 페이지까지 한 벌', items: concepts.filter((c) => c.round === 11) },
 	{ title: '10차 — 연구소 사이트의 랜딩, 다섯 가지 언어', items: concepts.filter((c) => c.round === 10) },
 	{ title: '9차 — 불이 켜지는 단면 모형', items: concepts.filter((c) => c.round === 9) },
 	{ title: '8차 — 앞선 계열을 생성 이미지·영상으로 다시 짓기', items: concepts.filter((c) => c.round === 8) },
