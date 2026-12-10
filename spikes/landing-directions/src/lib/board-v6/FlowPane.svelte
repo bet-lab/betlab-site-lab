@@ -19,8 +19,10 @@
 		live: boolean;
 		inBasket: boolean;
 		onlive: (v: boolean) => void;
-		/** The element under the scroll position changed (not after an explicit move settles). */
-		oncurrent: (id: string) => void;
+		/** The element under the scroll position changed (not after an explicit move settles), or the
+		 * person chose one on the bar or with a pin (`chosen`: the panel takes it even while a note has
+		 * the focus; a press on the bar comes before the note loses it). */
+		oncurrent: (id: string, chosen?: boolean) => void;
 		onpin: (target: string) => void;
 		onbasket: () => void;
 		onswipe?: (dir: 1 | -1) => void;
@@ -159,7 +161,7 @@
 			// A pin or a bar seek names a position. Use the same layout and boundary as the scroll.
 			if (destination && (move ? !move.band : at != null && !nav.play && !playback)) {
 				currentId = destination;
-				oncurrent(destination);
+				oncurrent(destination, true);
 			}
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
@@ -281,16 +283,18 @@
 			const marked = currentAt(flow, p)?.id;
 			if (marked) {
 				currentId = marked;
-				oncurrent(marked);
+				oncurrent(marked, true);
 			}
 			return onlive(true);
 		}
 		followMuteUntil = 0;
 		const destination = moveTo(p, false);
-		// Reported now, so a verdict given before the scroll lands is for this element. `currentId` is
-		// left to the scroll that follows: a click on the bar takes the focus from a note only after
-		// this, and the panel turns the report down while a note has it; the scroll then reports again.
-		if (destination) oncurrent(destination);
+		// Reported now, so a verdict given before the scroll lands is for this element (the page may not
+		// scroll at all: Home at its top).
+		if (destination) {
+			currentId = destination;
+			oncurrent(destination, true);
+		}
 	}
 	/** Select a band now and place the frame at that element once its document is ready. */
 	function band(e: BoardEl) {
@@ -301,7 +305,7 @@
 			onlive(true);
 		} else moveTo(flow.at.get(e.id) ?? e.at, false);
 		currentId = e.id;
-		oncurrent(e.id);
+		oncurrent(e.id, true);
 	}
 	function pin() {
 		// A pin is in reference units too, so it points at the same scene from any screen size.

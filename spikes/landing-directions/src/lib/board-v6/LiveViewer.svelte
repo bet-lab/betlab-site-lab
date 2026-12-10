@@ -61,8 +61,9 @@
 		const a = document.activeElement;
 		return !!a && !!panel?.contains(a) && !!a.closest('textarea, input');
 	}
-	function follow(id: string) {
-		if (id === curId || typing()) return;
+	function follow(id: string, chosen = false) {
+		// Following the scroll waits while a note is being written; a choice on the bar does not.
+		if (id === curId || (!chosen && typing())) return;
 		if (list.includes(id)) curId = id;
 	}
 	function pin(target: string) {

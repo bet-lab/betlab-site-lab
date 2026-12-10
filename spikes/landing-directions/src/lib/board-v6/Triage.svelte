@@ -64,9 +64,10 @@
 	});
 	let panel: HTMLElement | undefined = $state();
 	/** Suppress a frame seek only for the selection made by this scroll event. */
-	function follow(id: string) {
+	function follow(id: string, chosen = false) {
+		// Following the scroll waits while a note is being written; a choice on the bar does not.
 		const a = document.activeElement;
-		if (a && panel?.contains(a) && a.closest('textarea, input')) return;
+		if (!chosen && a && panel?.contains(a) && a.closest('textarea, input')) return;
 		const i = queue.findIndex((e) => e.id === id);
 		if (i < 0 || i === index) return;
 		followed = id;
