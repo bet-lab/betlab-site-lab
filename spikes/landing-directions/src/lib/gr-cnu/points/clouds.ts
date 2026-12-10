@@ -88,7 +88,7 @@ export function gatherCloud(
   let k = 0;
   let s = 1;
   // 시도의 상한: 화면이 아주 작아 빈칸이 판을 거의 덮으면 고리 자리가 모자라 끝나지 않는다. 상한을 넘으면
-  // 빈칸 밖이면 어디든 받고, 그 두 배를 넘으면(빈칸이 판 전체를 덮은 경우) 아무 자리나 받는다.
+  // 빈칸 밖이면 어디든 받고, 그 두 배를 넘으면(빈칸이 판 전체를 덮은 경우) 남은 점을 판 바깥에 둔다.
   const cap = n * 200;
   while (k < n) {
     s++;
@@ -113,7 +113,9 @@ export function gatherCloud(
       }
     }
     if (s > cap || hash(s * 3 + 2) < p) {
-      xs[k] = x;
+      // 빈칸이 판 전체를 덮은 화면: 남은 점은 글 뒤가 아니라 판의 양옆 바깥(보이지 않는 자리)으로
+      const inside = d < 0.97;
+      xs[k] = inside ? (x < 0.5 ? -0.04 - 0.04 * x : 1.04 + 0.04 * x) : x;
       ys[k] = y;
       ring[k] = best;
       k++;
@@ -147,8 +149,8 @@ function hilbertOrder(xs: Float32Array, ys: Float32Array) {
   const N = 1024;
   const d = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    let x = Math.min(N - 1, Math.floor(xs[i] * N));
-    let y = Math.min(N - 1, Math.floor(ys[i] * N));
+    let x = Math.max(0, Math.min(N - 1, Math.floor(xs[i] * N)));
+    let y = Math.max(0, Math.min(N - 1, Math.floor(ys[i] * N)));
     let acc = 0;
     for (let s = N >> 1; s > 0; s >>= 1) {
       const rx = (x & s) > 0 ? 1 : 0;

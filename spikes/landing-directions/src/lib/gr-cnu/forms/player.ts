@@ -151,7 +151,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				.finally(() => {
 					fetching--;
 					settled++;
-					if (settled >= 4 && failures === settled) fail();
+					if (settled >= 4 && fetching === 0 && failures >= settled) fail();
 				});
 		}
 	}
@@ -173,10 +173,11 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 			dirty = true;
 		} catch {
 			// the frame was already counted as settled when its fetch ended; a frame that came but cannot
-			// be decoded is one more failure, so all frames coming back unreadable still ends in the still layout
+			// be decoded is one more failure, so all frames coming back unreadable still ends in the still
+			// layout — but only once no frame is still on its way, as one of those may yet be good
 			f.state = 'failed';
 			failures++;
-			if (settled >= 4 && failures >= settled) fail();
+			if (settled >= 4 && fetching === 0 && failures >= settled) fail();
 		} finally {
 			f.decoding = false;
 			decodingNow--;

@@ -485,6 +485,10 @@
 		.pin {
 			--plate: min(100svh - var(--head) - 12px, 50vw);
 			--cx: 66%;
+			/* the column beside the plate is narrow: the hand-set lines must still fit it whole */
+			--fs-hero: clamp(18px, 3.2vw, 29px);
+			--fs-scene: clamp(17px, 2.8vw, 23px);
+			--fs-reveal: clamp(20px, 3vw, 27px);
 		}
 		.plate {
 			top: calc(var(--head) + (100svh - var(--head) - var(--plate)) / 2);
@@ -507,10 +511,21 @@
 			gap: 14px;
 		}
 		.row {
-			--tile: min(calc((100vw - 2 * var(--gut) - 4 * 12px) / 5), calc(100svh - var(--head) - 215px));
+			--tile: min(calc((100vw - 2 * var(--gut) - 4 * 12px) / 5), max(72px, calc(100svh - var(--head) - 215px)));
 			flex-wrap: nowrap;
 			gap: 12px;
 			max-width: none;
+		}
+	}
+	/* lower still (a small phone on its side with the browser's bars): the forms speak without their names */
+	@media (max-height: 340px) and (min-aspect-ratio: 1/1) {
+		.cap,
+		.hm {
+			display: none;
+		}
+		.line {
+			gap: 10px;
+			padding-bottom: 0;
 		}
 	}
 </style>

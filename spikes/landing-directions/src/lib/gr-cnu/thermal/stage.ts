@@ -205,6 +205,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: { maxDpr: number; o
 
 	const cache = new Map<string, Tex | 'loading'>();
 	const misses = new Map<string, number>();
+	let wanted = new Set<string>();
 	const upload = (img: HTMLImageElement, one: boolean): Tex => {
 		const tex = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -229,11 +230,12 @@ export function createStage(canvas: HTMLCanvasElement, opts: { maxDpr: number; o
 			},
 			() => {
 				// one more try, then the still layout: a picture that never comes would leave the stage dark
+				// (a picture no longer wanted — the screen turned, the reader moved on — is only dropped)
+				cache.delete(name);
+				if (!wanted.has(name)) return;
 				const n = (misses.get(name) ?? 0) + 1;
 				misses.set(name, n);
-				if (n >= 2) {
-					if (!lost) opts.onFail();
-				} else cache.delete(name);
+				if (n >= 2 && !lost) opts.onFail();
 			}
 		);
 	};
@@ -286,6 +288,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: { maxDpr: number; o
 		resize,
 		want(ids, pics) {
 			const keep = new Set<string>(['heat-lut.png']);
+			wanted = keep;
 			for (const id of ids) {
 				const p = pics[id];
 				if (!p) continue;

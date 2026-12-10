@@ -12,7 +12,8 @@
 
 	let { onfail }: { onfail: () => void } = $props();
 
-	const PHONE = '(max-width: 759px)';
+	// an upright narrow screen; a phone on its side keeps the wide layout (picture beside the words)
+	const PHONE = '(max-width: 759px) and (max-aspect-ratio: 1/1)';
 	const COLORS = { paper: '#e8ebee', ink: '#1c1a17', hot: '#c5481f' };
 
 	let track: HTMLElement | undefined = $state();
@@ -453,7 +454,7 @@
 		color: var(--paper);
 	}
 
-	@media (max-width: 759px) {
+	@media (max-width: 759px) and (max-aspect-ratio: 1/1) {
 		.wide,
 		.frame {
 			--frame-w: min(calc(100vw - 32px), max(140px, calc((100svh - var(--head) - 250px) * 0.8)));
