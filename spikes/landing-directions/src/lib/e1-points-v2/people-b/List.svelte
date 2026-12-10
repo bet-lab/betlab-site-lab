@@ -54,21 +54,25 @@
 		band.aim = { el: e.name, end: beside ? e.side : undefined, tones: row.tones, key: row.p.slug, reach: beside ? 0.66 : 0.95, from };
 	});
 
+	/** what led before a finger came down, to go back to if the touch turns into a scroll */
+	let before: { lead: typeof lead; kept: string | null } | null = null;
+
 	const enter = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
 		from = { x: e.clientX, y: e.clientY };
 		kept = null;
 		hovered = slug;
 		lead = 'mouse';
+		before = null;
 	};
 	const leave = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && hovered === slug) hovered = null;
 	};
-	// a finger on a row leads over a row the keyboard left open or a mouse rests on, also after it lifts;
-	// if the touch turns into a scroll, the mouse's row (still under it) comes back
+	// a finger on a row leads over a row the keyboard left open or a mouse rests on, also after it lifts
 	const down = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType === 'mouse') return;
 		from = { x: e.clientX, y: e.clientY };
+		before = { lead, kept };
 		kept = null;
 		pressed = slug;
 		lead = 'touch';
@@ -78,8 +82,14 @@
 		if (e.pointerType === 'mouse' || pressed !== slug) return;
 		pressed = null;
 		kept = slug;
+		before = null;
 	};
-	const lift = () => (pressed = null);
+	// the touch turned into a scroll (or was taken away): everything is as it was before the finger came
+	const lift = () => {
+		pressed = null;
+		if (before) ({ lead, kept } = before);
+		before = null;
+	};
 	const focus = (slug: string) => () => {
 		focused = slug;
 		// a row reached with the keyboard leads, even while a mouse rests on another or a finger was last on one
@@ -87,6 +97,7 @@
 			from = undefined;
 			kept = pressed = null;
 			lead = 'key';
+			before = null;
 		}
 	};
 	const blur = (slug: string) => () => {
