@@ -8,7 +8,7 @@ import { isBuilt } from '../board/data.js';
 export type Concept = {
 	id: string;
 	slug: string;
-	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+	round: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 	status: string;
 	folded?: boolean;
 	title: string;
@@ -24,6 +24,24 @@ const { studies } = betlab.data;
 const built = { has: (slug: string) => isBuilt('sites', 'betlab', slug) };
 
 const all: Concept[] = [
+	{
+		id: 'E1',
+		slug: 'e1-points',
+		round: 11,
+		status: '11차 — 생성 사진을 빛의 점으로, 속 페이지까지 한 벌',
+		title: '점이 하는 일',
+		story: '밤의 실사 사진이 고운 점으로 줄어들고, 주제마다 같은 동네의 다른 자리에서 점이 그 분야의 일을 한다.',
+		flow: ['물에 비친 밤의 입면', '창에서 떨어져 쌓이는 표본', '창을 잇는 망과 건너는 신호', '붉게 올라 회색으로 식는 점', '땅속의 관과 보어홀', '골목을 지나는 바람', '해마다의 논문 점', '마지막 장면이 줄어든 다섯 문']
+	},
+	{
+		id: 'E2',
+		slug: 'e2-film',
+		round: 11,
+		status: '11차 — 생성 사진에 입힌 물리량, 속 페이지까지 한 벌',
+		title: '낮의 도시에 입힌 물리량',
+		story: '흐린 낮의 실사 장면에서 주제마다의 양을 사물에 한 색의 짙기로 입히고, 곁의 작은 패널이 같은 양을 곡선으로 말한다.',
+		flow: ['붉게 물드는 실외기 줄', '창마다 켜질 확률', '지붕의 예측 부하', '붉은색이 빠지는 김', '태양광 지붕과 땅의 열', '방 안으로 드는 찬 공기', '종이 위의 논문과 소식', '다섯 문과 발치']
+	},
 	{
 		id: 'R1',
 		slug: 'r1-films',
@@ -438,6 +456,7 @@ const boardOrder = new Map(studies.map((s, i) => [s.slug, i]));
 const rank = (slug: string) => boardOrder.get(slug) ?? studies.length;
 export const concepts = all.filter((c) => built.has(c.slug)).sort((a, b) => rank(a.slug) - rank(b.slug));
 export const groups: ConceptGroup[] = [
+	{ title: '11차 — 랜딩부터 속 페이지까지 한 벌', items: concepts.filter((c) => c.round === 11) },
 	{ title: '10차 — 연구소 사이트의 랜딩, 다섯 가지 언어', items: concepts.filter((c) => c.round === 10) },
 	{ title: '9차 — 불이 켜지는 단면 모형', items: concepts.filter((c) => c.round === 9) },
 	{ title: '8차 — 앞선 계열을 생성 이미지·영상으로 다시 짓기', items: concepts.filter((c) => c.round === 8) },

@@ -7,6 +7,10 @@
 // A revision never replaces the study it revises: it gets its own `<slug>-v2` route and lib folder
 // and is listed right after the original, so both stay comparable.
 export const directions = [
+	// Round 11 (2026-12-10): two whole sites, from the landing through every page of the menu, each
+	// carrying the landing's language into the inner pages. The board shows the landing.
+	{ slug: 'e1-points', round: 11, label: 'E1', name: 'Dots that do the field’s work', nameKo: '점이 그 분야의 일을 한다 — 밤의 실사가 빛의 점으로 풀리고, 주제마다 같은 동네의 다른 자리에서 점이 일한다', primary: 'Josephmark' },
+	{ slug: 'e2-film', round: 11, label: 'E2', name: 'Readings painted onto the film', nameKo: '필름 속 사물에 읽기를 입힌다 — 흐린 낮의 실사 도시에 주제의 물리량을 한 색의 짙기로 입히고 작은 판독 패널이 선다', primary: 'T1 Energy' },
 	// Round 10 (2026-12-09): landings for the lab site itself. All five carry the same header, the
 	// five research topics and a way into each topic page; each is built in a different language so
 	// the direction can be chosen before any detail.
