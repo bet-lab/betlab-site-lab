@@ -538,6 +538,13 @@
 			--fl: 47vw;
 		}
 	}
+	/* and the narrowest of these: the column is too narrow for the sentence under the name */
+	@media (max-width: 639px) and (min-aspect-ratio: 7/5) {
+		.say p,
+		.area .about {
+			display: none;
+		}
+	}
 	/* a phone on its side: the opening's words take the width, a little smaller, so they stay in the
 	   sky (as they do when the frame is on top) */
 	@media (max-width: 900px) and (max-height: 560px) {
@@ -577,9 +584,9 @@
 		}
 	}
 
-	/* ---------- a window taller than wide, or narrow and not much wider than tall: the frame on top,
-	   the words under it ---------- */
-	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5) {
+	/* ---------- a window taller than wide, or narrow and not much wider than tall, or too narrow for a
+	   column of words beside the frame: the frame on top, the words under it ---------- */
+	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5), (max-width: 559px) {
 		.scroll {
 			--ft: calc(var(--head) + 2px);
 			--fr: var(--gut);
@@ -607,7 +614,7 @@
 		}
 	}
 	/* the frame on top in a low window: the sentence under the name goes, so the frame can keep more */
-	@media (max-aspect-ratio: 1/1) and (max-height: 440px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 440px) {
+	@media (max-aspect-ratio: 1/1) and (max-height: 440px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 440px), (max-width: 559px) and (max-height: 440px) {
 		.scroll {
 			--fb: max(37svh, 176px);
 		}
@@ -617,7 +624,7 @@
 		}
 	}
 	/* the shorter words: under the frame, or beside it in a window too short for the list */
-	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5), (max-height: 560px) {
+	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5), (max-width: 559px), (max-height: 560px) {
 		.say h2,
 		.area h2 {
 			font-size: 28px;
@@ -656,6 +663,40 @@
 		}
 		.area .act {
 			margin-top: 6px;
+		}
+	}
+	/* the frame on top in the lowest windows: the frame keeps close to half the room under the header,
+	   the words keep enough for the name and the way in, and the name is a little smaller */
+	@media (max-aspect-ratio: 1/1) and (max-height: 360px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 360px), (max-width: 559px) and (max-height: 360px) {
+		.scroll {
+			--fb: max(108px, min(176px, calc((100svh - var(--ft)) * 0.55)));
+		}
+		.side {
+			top: calc(100svh - var(--fb) + 8px);
+			bottom: 8px;
+		}
+		.say h2,
+		.area h2 {
+			font-size: 22px;
+		}
+		.area .act {
+			margin-top: 4px;
+		}
+	}
+	/* any window this low: the name a little smaller beside the frame too */
+	@media (max-height: 300px) {
+		.say h2,
+		.area h2 {
+			font-size: 22px;
+		}
+		.area .act {
+			margin-top: 4px;
+		}
+	}
+	/* and lower still: no room for the index under the name; the scroll itself walks the areas */
+	@media (max-aspect-ratio: 1/1) and (max-height: 300px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 300px), (max-width: 559px) and (max-height: 300px) {
+		.index {
+			display: none;
 		}
 	}
 	@media (max-aspect-ratio: 1/1), (max-width: 900px) {
