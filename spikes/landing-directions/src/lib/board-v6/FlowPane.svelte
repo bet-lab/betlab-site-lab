@@ -276,14 +276,21 @@
 			const fromPhone = phone;
 			pendingPlay = undefined;
 			pendingMove = { study, n: nav.n, at: (ph) => ph === fromPhone ? p : carryPos(study, p, fromPhone) };
+			// As with a band: the element the bar now marks is the one a verdict given while the study
+			// loads is for. Placing the frame reports it again, in the layout it then has.
+			const marked = currentAt(flow, p)?.id;
+			if (marked) {
+				currentId = marked;
+				oncurrent(marked);
+			}
 			return onlive(true);
 		}
 		followMuteUntil = 0;
 		const destination = moveTo(p, false);
-		if (destination) {
-			currentId = destination;
-			oncurrent(destination);
-		}
+		// Reported now, so a verdict given before the scroll lands is for this element. `currentId` is
+		// left to the scroll that follows: a click on the bar takes the focus from a note only after
+		// this, and the panel turns the report down while a note has it; the scroll then reports again.
+		if (destination) oncurrent(destination);
 	}
 	/** Select a band now and place the frame at that element once its document is ready. */
 	function band(e: BoardEl) {
@@ -318,12 +325,15 @@
 	const isLive = $derived(frameReady && shown);
 	/** What the stage shows now, said in the flow bar so nothing sits over the study's own corner. */
 	const status = $derived(!live ? '정지 화면' : isLive ? (playing ? '재생 중' : '실시간') : '불러오는 중');
-	$effect(() => {
-		// A new study starts hidden (and not followed) until its first placement.
-		void src;
+	/** A new frame (another study, or the same one again after still images) opens at its top: it stays
+	 * hidden, and its scroll is not followed, until it is placed at the selected element. */
+	function frameAttached(node: HTMLIFrameElement) {
 		shown = false;
 		followMuteUntil = Infinity;
-	});
+		return () => {
+			if (loadedFrame === node) loadedFrame = undefined;
+		};
+	}
 </script>
 
 <div class="grid h-full min-h-0 grid-rows-[minmax(0,1fr)_auto]">
@@ -341,7 +351,7 @@
 			{#key src}
 				<iframe
 					bind:this={frame}
-					{@attach (node) => () => { if (loadedFrame === node) loadedFrame = undefined; }}
+					{@attach frameAttached}
 					{src}
 					title="{el.handle} 시안"
 					class={isLive ? 'absolute inset-0 size-full border-0 opacity-100 transition-opacity' : 'pointer-events-none absolute inset-0 size-full border-0 opacity-0'}
