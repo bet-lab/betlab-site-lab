@@ -32,7 +32,8 @@ const concepts: Concept[] = studies.map((s) => {
 });
 
 const roundTitle: Record<number, string> = {
-	1: '1차 — 계열 넷을 랜딩 한 쪽으로'
+	1: '1차 — 계열 넷을 랜딩 한 쪽으로',
+	2: '2차 — 문제에서 시작하는 랜딩'
 };
 
 export const groups: ConceptGroup[] = rounds

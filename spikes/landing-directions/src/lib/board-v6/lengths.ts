@@ -92,5 +92,7 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'section': { desk: 11.21, phone: 11.84, desktopWhen: '(min-width: 900px)' },
 	'overlay': { desk: 12.25, phone: 13.05, desktopWhen: '(min-width: 900px)' },
 	'magazine': { desk: 9.97, phone: 12.37, desktopWhen: '(min-width: 761px)' },
-	'film': { desk: 12.14, phone: 11.6, desktopWhen: '(min-width: 900px)' }
+	'film': { desk: 12.14, phone: 11.6, desktopWhen: '(min-width: 900px)' },
+	// round 2, measured 2026-12-11 on the served build.
+	'thermal': { desk: 10.88, phone: 12.99, desktopWhen: '(min-width: 961px)' }
 };

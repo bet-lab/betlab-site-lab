@@ -24,7 +24,7 @@ export const elements: BoardElement[] = [
 		what: '스크롤하면 렌즈가 창가로 돌아와 화면 전체로 커지고, 건물이 열화상으로 바뀐다 — 창 둘레와 층마다 드러난 슬래브 끝이 밝게 탄다. 그림이 다 열린 뒤에 장면 문장이 들어오고, 오른쪽에 따뜻함·차가움의 눈금이 선다. 열은 위로 아지랑이처럼 흔들린다.',
 		role: 'figure',
 		device: ['photo', 'lens', 'type'],
-		topic: 'heat',
+		topic: 'problem',
 		at: 0.85,
 		span: [0.3, 1.3]
 	},
@@ -46,7 +46,7 @@ export const elements: BoardElement[] = [
 		what: '같은 방식으로 네 장면이 이어진다 — 바닥은 덥고 창가는 차가운 방, 실외기와 배관이 골목으로 열을 쏟는 외벽, 해가 드는데 비어 있는 옥상, 해가 져도 식지 않는 포장 골목. 장면마다 렌즈가 그 장면의 문제 자리에서 열린다.',
 		role: 'figure',
 		device: ['photo', 'lens', 'type'],
-		topic: 'heat',
+		topic: 'problem',
 		at: 2.57,
 		span: [1.72, 6.98]
 	},
@@ -80,7 +80,7 @@ export const elements: BoardElement[] = [
 		role: 'section',
 		device: ['photo', 'layout'],
 		topic: 'course',
-		at: 9.9,
+		at: 9.62,
 		span: [9.59, 10.6],
 		phoneAt: 10.2,
 		phoneSpan: [9.59, 11.1]
