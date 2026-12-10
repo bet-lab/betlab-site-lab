@@ -352,7 +352,9 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 		const real = Math.max(0, (now - last) / 1000);
 		const dt = Math.min(0.1, real);
 		ran += real;
-		last = now;
+		// the first frame after a restart may be stamped a little before it: the clock is not wound back
+		// over the stop, to be counted a second time
+		if (now > last) last = now;
 
 		let target = pos * SPAN;
 		const rest = Number.isInteger(pos);
@@ -363,7 +365,10 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 
 		const there = Math.abs(target - G) < 1;
 		const hero = pos === 0 && G < 1;
-		const mix = Math.min(1, Math.max(0, heroMix + (hero ? dt / 0.35 : -dt / 0.2)));
+		let mix = Math.min(1, Math.max(0, heroMix + (hero ? dt / 0.35 : -dt / 0.2)));
+		// while the canvas is empty there is no picture to fade it in over: the loop is on at once,
+		// whatever step this frame advanced by
+		if (hero && !drawn) mix = 1;
 		if (mix !== heroMix) dirty = true;
 		heroMix = mix;
 		if (heroMix > 0) {
