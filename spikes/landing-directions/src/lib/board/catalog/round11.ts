@@ -149,7 +149,7 @@ export const elements: BoardElement[] = [
 		study: 'e2-film',
 		n: 3,
 		title: '지붕의 예측 부하',
-		what: '교차로 둘레 지붕에 몇 걸음 앞의 예측 부하가 파랑의 짙기로 칠해지고 젖은 길을 따라 신호가 달린다. 패널에는 측정과 예측의 곡선.',
+		what: '교차로 둘레 지붕에 몇 걸음 앞의 예측 부하가 파랑의 짙기로 칠해지고 젖은 길을 따라 신호가 달린다. 패널에는 장면의 모형이 낸 지구 부하의 지금까지와 그 예측 곡선.',
 		role: 'figure',
 		device: ['photo', 'chart', 'lines'],
 		topic: 'ml',
