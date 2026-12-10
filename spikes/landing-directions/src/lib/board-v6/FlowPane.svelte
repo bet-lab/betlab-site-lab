@@ -71,10 +71,9 @@
 		const pageLen = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
 		pos = toRef(w.scrollY / ih, pageLen, flow.length);
 		const cur = currentAt(flow, pos);
-		if (cur && cur.id !== currentId) {
-			currentId = cur.id;
-			if (performance.now() > followMuteUntil) oncurrent(cur.id);
-		}
+		// The bar marks what the panel shows; the playhead shows where the page is. An element filtered
+		// out of the list being judged, or a scroll while a note is written, moves only the playhead.
+		if (cur && cur.id !== currentId && performance.now() > followMuteUntil && oncurrent(cur.id)) currentId = cur.id;
 	}
 	function onScroll() {
 		if (raf) return;
@@ -160,10 +159,7 @@
 			}, true);
 			currentId = e.id;
 			// A pin or a bar seek names a position. Use the same layout and boundary as the scroll.
-			if (destination && (move ? !move.band : at != null && !nav.play && !playback)) {
-				currentId = destination;
-				oncurrent(destination, true);
-			}
+			if (destination && (move ? !move.band : at != null && !nav.play && !playback) && oncurrent(destination, true)) currentId = destination;
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
 			if (playback || (nav.play && !reduced && !move)) playLater(1200);
@@ -290,10 +286,7 @@
 		const destination = moveTo(p, false);
 		// Reported now, so a verdict given before the scroll lands is for this element (the page may not
 		// scroll at all: Home at its top).
-		if (destination) {
-			currentId = destination;
-			oncurrent(destination, true);
-		}
+		if (destination && oncurrent(destination, true)) currentId = destination;
 	}
 	/** Select a band now and place the frame at that element once its document is ready. */
 	function band(e: BoardEl) {
