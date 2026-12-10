@@ -535,6 +535,10 @@
 		.index button {
 			padding: 7px 0 8px;
 		}
+		/* the words leave upward only as far as their own margin, so they never reach the header */
+		.area.gone {
+			transform: translateY(-8px);
+		}
 	}
 	/* a narrow window held on its side (a phone turned): the words keep a wider column */
 	@media (max-width: 900px) and (min-aspect-ratio: 7/5) {
@@ -615,6 +619,11 @@
 		.say,
 		.area {
 			padding-top: 0;
+		}
+		/* the frame is right above the words: the words that leave fade where they are, rather than
+		   rising into the frame */
+		.area.gone {
+			transform: none;
 		}
 		/* at exactly 7 : 5 the frame-beside rules above match too: the sentence under the name comes
 		   back here, and the low frame-on-top rules below decide again */
