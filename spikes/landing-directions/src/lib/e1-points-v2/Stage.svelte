@@ -273,7 +273,10 @@
 			raf = requestAnimationFrame(frame);
 			const dt = Math.min(0.1, (now - last) / 1000);
 			last = now;
-			if (!seen) return;
+			if (!seen) {
+				eng.hold();
+				return;
+			}
 			const tr = track.getBoundingClientRect();
 			const target = Math.min(LEN, Math.max(0, -tr.top / full.h));
 			// once the stage starts to leave at its end, the band under the head line moves down the canvas with it
@@ -290,6 +293,7 @@
 					// nothing of the stage shows
 					at = target;
 					qa = 0;
+					eng.hold();
 					return;
 				}
 			}

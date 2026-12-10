@@ -120,6 +120,10 @@ export class Points {
 	private pending = new Map<TopicId, Promise<void>>();
 	private gone = false;
 	private time = 0;
+	// a hidden tab draws nothing, so nothing would stop its films: they stop here
+	private onHide = () => {
+		if (document.hidden) this.hold();
+	};
 	readonly kind: Kind;
 	w = 1;
 	h = 1;
@@ -132,6 +136,12 @@ export class Points {
 	) {
 		this.glx = new DotsGL(canvas);
 		this.kind = phone ? 'phone' : 'wide';
+		document.addEventListener('visibilitychange', this.onHide);
+	}
+
+	/** Stops every film; for a frame that draws nothing (the stage off the screen or covered). */
+	hold() {
+		for (const p of this.loaded.values()) if (p.film && !p.film.video.paused) p.film.video.pause();
 	}
 
 	plateOf(id: TopicId): Plate {
@@ -230,7 +240,7 @@ export class Points {
 			// a film plays while its place is seen, and its newest frame colours the dots
 			const f = p.film;
 			if (f) {
-				const seen = views.some((v) => v.id === id && v.alpha > 0.001);
+				const seen = !document.hidden && views.some((v) => v.id === id && v.alpha > 0.001);
 				if (seen && f.video.paused) f.video.play().catch(() => {});
 				else if (!seen && !f.video.paused) f.video.pause();
 				if (f.video.readyState >= 2 && f.video.currentTime !== f.at) {
@@ -290,6 +300,7 @@ export class Points {
 
 	dispose() {
 		this.gone = true;
+		document.removeEventListener('visibilitychange', this.onHide);
 		for (const p of this.loaded.values()) if (p.film) shut(p.film.video);
 		this.loaded.clear();
 		this.glx.dispose();

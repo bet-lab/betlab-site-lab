@@ -83,6 +83,7 @@
 				e.preventDefault();
 				lost = true;
 				cancelAnimationFrame(raf);
+				eng.hold();
 				hero.classList.remove('live');
 			};
 			canvas.addEventListener('webglcontextlost', onLost);
@@ -92,7 +93,10 @@
 				raf = requestAnimationFrame(frame);
 				const dt = Math.min(0.1, (now - last) / 1000);
 				last = now;
-				if (!seen || !ready) return;
+				if (!seen || !ready) {
+					eng.hold();
+					return;
+				}
 				since += dt;
 				cx += (mx - cx) * (1 - Math.exp(-dt * 3));
 				cy += (my - cy) * (1 - Math.exp(-dt * 3));
