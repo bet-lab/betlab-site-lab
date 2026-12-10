@@ -50,6 +50,13 @@
 	-webkit-font-smoothing: antialiased;
 	min-height: 100vh;
 }
+/* the page runs edge to edge: no browser margin, and the overscroll shows the same ground */
+html:has(.th) {
+	background: #0b0b0b;
+}
+body:has(.th) {
+	margin: 0;
+}
 @media (max-width: 720px) {
 	.th {
 		--fs-body: 15px;
