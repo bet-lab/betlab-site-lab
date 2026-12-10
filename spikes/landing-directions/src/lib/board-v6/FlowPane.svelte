@@ -36,6 +36,7 @@
 		return () => {
 			stop();
 			[...timers, ...retries].forEach(clearTimeout);
+			clearTimeout(unmute);
 		};
 	});
 
@@ -59,6 +60,9 @@
 	const win = () => frame?.contentWindow ?? null;
 	// No following until the study has been placed at the element it was opened at.
 	let followMuteUntil = Infinity;
+	/** The element last made current outside (opened at, followed or chosen on the bar). */
+	let told = '';
+	let unmute: ReturnType<typeof setTimeout> | undefined;
 	let raf = 0;
 	function measure() {
 		const w = win();
@@ -69,9 +73,13 @@
 		const pageLen = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
 		pos = toRef(w.scrollY / ih, pageLen, flow.length);
 		const cur = currentAt(flow, pos);
-		if (cur && cur.id !== currentId) {
-			currentId = cur.id;
-			if (performance.now() > followMuteUntil) oncurrent(cur.id);
+		if (!cur) return;
+		currentId = cur.id;
+		// Against what was last told, not the last reading: an element reached while following was
+		// off (the open move to a pin in a later element) is still told once it is on again.
+		if (cur.id !== told && performance.now() > followMuteUntil) {
+			told = cur.id;
+			oncurrent(cur.id);
 		}
 	}
 	function onScroll() {
@@ -120,6 +128,9 @@
 		if (settle) {
 			followMuteUntil = performance.now() + 1500;
 			retries = [300, 900].map((ms) => setTimeout(go, ms));
+			// Read once following is on again, even if nothing scrolls then.
+			clearTimeout(unmute);
+			unmute = setTimeout(() => ready && measure(), 1600);
 		}
 		timers.push(setTimeout(() => (shown = true), settle ? 900 : 0));
 	}
@@ -159,6 +170,7 @@
 				return ph ? (e.phoneAt ?? e.at) : e.at;
 			}, true);
 			currentId = el.id;
+			told = el.id;
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
 			if (pendingPlay || (nav.play && !reduced)) playLater(1200);
@@ -263,19 +275,28 @@
 		moveTo(0, false);
 		playLater(300);
 	}
+	// A move on the bar is newer than a queued play or restart.
+	function dropQueued() {
+		pendingPlay = false;
+		pendingStart = false;
+	}
 	function seek(p: number) {
 		stop();
+		dropQueued();
 		if (!live) return onlive(true);
 		moveTo(p, false);
 	}
 	function band(e: BoardEl) {
 		stop();
+		dropQueued();
 		if (!live) return onlive(true);
 		moveTo(flow.at.get(e.id) ?? e.at, false);
 		currentId = e.id;
+		told = e.id;
 		oncurrent(e.id);
 	}
 	function pin() {
+		if (!ready) return;
 		// A pin is in reference units too, so it points at the same scene from any screen size.
 		measure();
 		const desk = phone && pinsInDesktopUnits(study);
@@ -344,6 +365,7 @@
 		onrestart={restart}
 		onspeed={() => (speed = speed === 1 ? 2 : 1)}
 		onpin={pin}
+		canPin={ready}
 		{onbasket}
 	/>
 </div>

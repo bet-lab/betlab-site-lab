@@ -59,7 +59,10 @@
 		const i = index;
 		if (i === lastIndex) return;
 		lastIndex = i;
-		if (i === followed) return;
+		// A follow counts once: coming back to that element later is an explicit move again.
+		const wasFollowed = i === followed;
+		followed = -1;
+		if (wasFollowed) return;
 		nav = { n: nav.n + 1 };
 	});
 	let panel: HTMLElement | undefined = $state();
