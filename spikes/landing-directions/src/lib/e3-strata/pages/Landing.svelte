@@ -172,9 +172,11 @@
 
 		<!-- the words beside the frame -->
 		<!-- while the opening draws in, the words are cut where the picture's left edge is, so none of
-		     them shows over it (with the frame on top the cut is nothing: the words ride under it) -->
+		     them shows over it (with the frame on top the cut is nothing: the words ride under it); until
+		     it has drawn in, nothing in them takes the pointer, a selection or the focus -->
 		<div
 			class="side"
+			inert={drawn < 1}
 			style:--in={drawn}
 			style:clip-path={drawn < 1 ? 'inset(0 max(0px, calc((1 - var(--in)) * var(--fl) - 56px)) 0 0)' : undefined}
 		>
