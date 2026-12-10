@@ -135,7 +135,11 @@
 				// no finger on a row and none lifted yet: what was open before the touch shows meanwhile
 				lead = pressed || touch.done ? 'touch' : touch.was;
 			}
-			if (touches.size) return;
+			if (!touches.size) finish();
+		};
+		// the last finger is up: the touch is over
+		const finish = () => {
+			if (!touch) return;
 			const link = keyed ? els[keyed]?.link : undefined;
 			if (!touch.lost && !touch.done && touch.was === 'key' && link) {
 				// every finger scrolled: as it was, with the focus back on the keyboard's row if a finger moved it
@@ -150,6 +154,17 @@
 		};
 		const lift = up(true);
 		const cancel = up(false);
+		// the window loses the input (another window, another app): the ends of the fingers and pens down
+		// may never come, so the touch ends here as if they had all scrolled
+		const lose = () => {
+			if (!touch) return;
+			touches.clear();
+			if (!touch.lost) {
+				pressed = null;
+				lead = touch.done ? 'touch' : touch.was;
+			}
+			finish();
+		};
 		const focusin = (e: FocusEvent) => {
 			if (!moves.byKey) return;
 			from = undefined;
@@ -161,7 +176,9 @@
 		addEventListener('pointerup', lift, true);
 		addEventListener('pointercancel', cancel, true);
 		document.addEventListener('focusin', focusin, true);
+		addEventListener('blur', lose);
 		return () => {
+			removeEventListener('blur', lose);
 			removeEventListener('pointermove', move, true);
 			removeEventListener('pointerdown', down, true);
 			removeEventListener('pointerup', lift, true);
