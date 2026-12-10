@@ -21,8 +21,9 @@
 		onlive: (v: boolean) => void;
 		/** The element under the scroll position changed (not after an explicit move settles), or the
 		 * person chose one on the bar or with a pin (`chosen`: the panel takes it even while a note has
-		 * the focus; a press on the bar comes before the note loses it). */
-		oncurrent: (id: string, chosen?: boolean) => void;
+		 * the focus; a press on the bar comes before the note loses it). Says whether the panel now
+		 * shows it (it may be filtered out of the list being judged). */
+		oncurrent: (id: string, chosen?: boolean) => boolean;
 		onpin: (target: string) => void;
 		onbasket: () => void;
 		onswipe?: (dir: 1 | -1) => void;
@@ -281,10 +282,8 @@
 			// As with a band: the element the bar now marks is the one a verdict given while the study
 			// loads is for. Placing the frame reports it again, in the layout it then has.
 			const marked = currentAt(flow, p)?.id;
-			if (marked) {
-				currentId = marked;
-				oncurrent(marked, true);
-			}
+			// With no frame, the bar marks what the panel shows (an element filtered out of the list stays unmarked).
+			if (marked && oncurrent(marked, true)) currentId = marked;
 			return onlive(true);
 		}
 		followMuteUntil = 0;
@@ -304,8 +303,7 @@
 			pendingMove = { study, n: nav.n, band: true, at: (ph) => ph ? (e.phoneAt ?? e.at) : e.at };
 			onlive(true);
 		} else moveTo(flow.at.get(e.id) ?? e.at, false);
-		currentId = e.id;
-		oncurrent(e.id, true);
+		if (oncurrent(e.id, true)) currentId = e.id;
 	}
 	function pin() {
 		// A pin is in reference units too, so it points at the same scene from any screen size.

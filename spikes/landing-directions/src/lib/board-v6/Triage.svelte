@@ -64,14 +64,17 @@
 	});
 	let panel: HTMLElement | undefined = $state();
 	/** Suppress a frame seek only for the selection made by this scroll event. */
+	/** Shows the element if it is in the list being judged; says whether the panel now shows it. */
 	function follow(id: string, chosen = false) {
 		// Following the scroll waits while a note is being written; a choice on the bar does not.
 		const a = document.activeElement;
-		if (!chosen && a && panel?.contains(a) && a.closest('textarea, input')) return;
+		if (!chosen && a && panel?.contains(a) && a.closest('textarea, input')) return false;
 		const i = queue.findIndex((e) => e.id === id);
-		if (i < 0 || i === index) return;
+		if (i < 0) return false;
+		if (i === index) return true;
 		followed = id;
 		onfollow(i);
+		return true;
 	}
 	function pin(target: string) {
 		if (!ui.basket.includes(target)) toggleBasket(target);
