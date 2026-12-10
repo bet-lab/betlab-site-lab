@@ -291,20 +291,22 @@ void main() {
 	float vis = smoothstep(0.0, 0.1, s) * (1.0 - smoothstep(0.84, 1.0, s)) * (p1.w < 0.5 ? 0.0 : 1.0);
 	// the plate has an edge; the air ends with it
 	vis *= smoothstep(0.0, 0.06, p.y) * smoothstep(0.0, 0.05, p.x) * smoothstep(0.0, 0.05, 1.0 - p.x);
-	vec3 col;
+	// one colour, the area's own (hue 176): the more of the quantity, the deeper and brighter it is;
+	// little of it fades to a dim grey. The hue never moves.
+	const vec3 deep = vec3(0.27, 0.90, 0.85);
+	const vec3 grey = vec3(0.44, 0.50, 0.50);
+	float k;
 	float a;
 	if (room) {
-		// temperature: cool air blue, warm air amber, and what leaves a body brighter still
-		float t = smoothstep(0.12, 0.78, p.z);
-		col = mix(vec3(0.30, 0.60, 1.0), vec3(1.0, 0.62, 0.24), t);
-		col = mix(col, vec3(1.0, 0.80, 0.52), smoothstep(0.95, 1.3, p.z));
-		a = 0.92;
+		// temperature: the cold layer on the floor grey, warm air under the ceiling and over a body deep
+		k = smoothstep(0.12, 0.82, p.z);
+		a = mix(0.42, 1.0, k);
 	} else {
-		// wind: the faster, the brighter
-		float k = smoothstep(0.02, 0.95, p.z);
-		col = mix(vec3(0.40, 0.52, 0.68), vec3(0.86, 0.94, 1.0), k);
+		// wind speed: still air grey and faint, the fast alley deep
+		k = smoothstep(0.02, 0.95, p.z);
 		a = mix(0.2, 1.0, k);
 	}
+	vec3 col = mix(grey, deep, k);
 	float size = uDotPx * aB.y * mix(0.5, 1.0, tail);
 	finish(scr, size, 0.0, col, a * vis * pow(tail, 1.3) * uFlowA, 0.75);
 }
