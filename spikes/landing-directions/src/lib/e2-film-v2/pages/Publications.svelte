@@ -52,21 +52,34 @@
 		return now;
 	};
 
-	// Moving within this page to another address (an area from elsewhere, the other language, back
-	// and forward across them), the list is set before it is drawn, as above.
+	/** the address an area chosen in the bar is being written into, while it is (see `choose`) */
+	let choosing = '';
+	// Moving within this page to another address (an area from elsewhere or from the bar, the other
+	// language, back and forward across them), the list is set before it is drawn, as above. This
+	// comes after the router has kept where the reader was on the address left, so a way back finds
+	// them there. An area chosen in the bar starts without room, and once the list is drawn and the
+	// reader left where they were, its start is brought back under the bar if they were deep in it.
 	onNavigate(({ from, to }) => {
-		if (to?.route.id && to.route.id === from?.route.id) take(to.url);
+		if (!to?.route.id || to.route.id !== from?.route.id) return;
+		const chosen = choosing !== '' && to.url.href === choosing;
+		if (chosen) roomed = [];
+		take(to.url);
+		if (chosen) return bringListBack;
 	});
 
 	/** what a way back to this address needs: whether the list had its room, and where the reader was */
 	export const capture = () => ({ named, y: Math.round(scrollY) });
-	/** Called once the router has put the reader back: a room the list had then is laid again, and the
-	 *  reader put where they were, should the page have ended short of it without the room. */
+	/** Called once the router is done with a way back or forward to an address: a room the list had
+	 *  then is laid again, and the reader put where they were. The router leaves the page where it is
+	 *  between addresses an area was chosen across (those are written with `reset: false`, so the
+	 *  focus stays on the bar), and a page without the room may have ended short of the place. */
 	export const restore = (kept: { named: boolean; y: number } | undefined) => {
-		if (!kept?.named || named) return;
-		lay();
-		flushSync();
-		scrollTo(scrollX, kept.y);
+		if (!kept) return;
+		if (kept.named && !named) {
+			lay();
+			flushSync();
+		}
+		if (Math.round(scrollY) !== kept.y) scrollTo(scrollX, kept.y);
 	};
 
 	// A part typed into the address on this page: the room comes with it, then the part is brought up.
@@ -96,22 +109,23 @@
 	// on, and is kept when the language is changed. Other parts of the query stay; a part named after
 	// `#` goes, as the new list may not have it. The area already chosen, pressed again, changes nothing.
 	// The choice takes the place of the address it was made at, except where that address names a
-	// part: the way back then returns to that part, in the area it was in. (Taken over, that address
-	// would sit in the history beside the list before it as one page, and the way back would come to
-	// an address of one area over the list of another.)
+	// part: the way back then returns to that part, in the area it was in, where the reader was.
+	// (Taken over, that address would sit in the history beside the list before it as one page, and
+	// the way back would come to an address of one area over the list of another.) The list itself
+	// changes as the address does (see `onNavigate`), not before: the router keeps where the reader
+	// was only then, and the list must still stand as they read it.
 	const choose = async (id: TopicId | 'all') => {
 		if (id === area) return;
-		const fromPart = read(new URL(location.href)).part !== '';
-		area = id;
-		roomed = [];
 		const url = new URL(location.href);
-		const slug = topics.find((x) => x.id === area)?.slug;
+		const fromPart = read(url).part !== '';
+		const slug = topics.find((x) => x.id === id)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
 		url.hash = '';
-		void goto(url, { replace: !fromPart, reset: false });
-		await tick();
-		bringListBack();
+		const href = (choosing = url.href);
+		// a choice overtaken by another, sooner than it is written, is let go
+		await goto(url, { replace: !fromPart, reset: false }).catch(() => {});
+		if (choosing === href) choosing = '';
 	};
 
 	let filters = $state<HTMLElement>();
