@@ -51,17 +51,19 @@
 		onfollow
 	}: Props = $props();
 
-	// Each explicit move (anything but following the scroll) moves the study.
+	// Each explicit move (anything but following the scroll) moves the study. Keyed on the element,
+	// not its place in the queue: "안 고른 것만" can put another element at the same index, or the same
+	// element at another one.
 	let nav = $state({ n: 1 });
-	let followed = -1;
-	let lastIndex = -1;
+	let followed = '';
+	let lastId: string | undefined;
 	$effect(() => {
-		const i = index;
-		if (i === lastIndex) return;
-		lastIndex = i;
+		const id = queue[index]?.id ?? '';
+		if (id === lastId) return;
+		lastId = id;
 		// A follow counts once: coming back to that element later is an explicit move again.
-		const wasFollowed = i === followed;
-		followed = -1;
+		const wasFollowed = id === followed;
+		followed = '';
 		if (wasFollowed) return;
 		nav = { n: nav.n + 1 };
 	});
@@ -71,7 +73,7 @@
 		if (a && panel?.contains(a) && a.closest('textarea, input')) return;
 		const i = queue.findIndex((e) => e.id === id);
 		if (i < 0 || i === index) return;
-		followed = i;
+		followed = id;
 		onfollow(i);
 	}
 	function pin(target: string) {

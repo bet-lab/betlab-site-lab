@@ -60,8 +60,6 @@
 	const win = () => frame?.contentWindow ?? null;
 	// No following until the study has been placed at the element it was opened at.
 	let followMuteUntil = Infinity;
-	/** The element last made current outside (opened at, followed or chosen on the bar). */
-	let told = '';
 	let unmute: ReturnType<typeof setTimeout> | undefined;
 	let raf = 0;
 	function measure() {
@@ -73,13 +71,9 @@
 		const pageLen = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
 		pos = toRef(w.scrollY / ih, pageLen, flow.length);
 		const cur = currentAt(flow, pos);
-		if (!cur) return;
-		currentId = cur.id;
-		// Against what was last told, not the last reading: an element reached while following was
-		// off (the open move to a pin in a later element) is still told once it is on again.
-		if (cur.id !== told && performance.now() > followMuteUntil) {
-			told = cur.id;
-			oncurrent(cur.id);
+		if (cur && cur.id !== currentId) {
+			currentId = cur.id;
+			if (performance.now() > followMuteUntil) oncurrent(cur.id);
 		}
 	}
 	function onScroll() {
@@ -128,9 +122,6 @@
 		if (settle) {
 			followMuteUntil = performance.now() + 1500;
 			retries = [300, 900].map((ms) => setTimeout(go, ms));
-			// Read once following is on again, even if nothing scrolls then.
-			clearTimeout(unmute);
-			unmute = setTimeout(() => ready && measure(), 1600);
 		}
 		timers.push(setTimeout(() => (shown = true), settle ? 900 : 0));
 	}
@@ -140,6 +131,9 @@
 	let pendingStart = false;
 	// The move a queued play or restart was asked at: a newer one (← →, a jump) drops it.
 	let pendingN = 0;
+	/** An element picked on the bar while the page loads: the page opens there instead of where the
+	 * move asked (a pin, the top for "전체 재생"), and without the move's own autoplay. */
+	let picked: { n: number; el: BoardEl } | null = null;
 	$effect(() => {
 		const n = nav.n;
 		const isReady = ready;
@@ -150,18 +144,22 @@
 			// A move, still images or a page still loading: nothing goes on playing or waits to start,
 			// and a queued play or restart outlives neither a newer move nor still images.
 			stop();
+			clearTimeout(unmute);
 			if (pendingN !== n || !isOn) {
 				pendingPlay = false;
 				pendingStart = false;
 			}
+			if (picked && (picked.n !== n || !isOn)) picked = null;
 			if (!isReady) {
 				// The page that loads is measured at its top: no following until it has been placed.
 				followMuteUntil = Infinity;
 				return;
 			}
 			const start = pendingStart;
-			const at = nav.at;
-			const e = el;
+			const pick = picked?.el;
+			picked = null;
+			const at = pick ? undefined : nav.at;
+			const e = pick ?? el;
 			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
 			// (`parsePin`) and is carried to that layout.
 			moveTo((ph) => {
@@ -169,11 +167,18 @@
 				if (at != null) return ph ? carryPos(study, at, false) : at;
 				return ph ? (e.phoneAt ?? e.at) : e.at;
 			}, true);
-			currentId = el.id;
-			told = el.id;
+			currentId = e.id;
+			// Opened at a pin: the element under it is not always the one opened (a pin in a later
+			// element), and following is off while the page settles, so say it once it is on again.
+			if (at != null && !start)
+				unmute = setTimeout(() => {
+					if (!ready) return;
+					measure();
+					if (currentId !== el.id) oncurrent(currentId);
+				}, 1600);
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
-			if (pendingPlay || (nav.play && !reduced)) playLater(1200);
+			if (pendingPlay || (!pick && nav.play && !reduced)) playLater(1200);
 			pendingPlay = false;
 			pendingStart = false;
 		});
@@ -290,13 +295,13 @@
 		stop();
 		dropQueued();
 		if (!live) return onlive(true);
+		if (!ready) picked = { n: nav.n, el: e };
 		moveTo(flow.at.get(e.id) ?? e.at, false);
 		currentId = e.id;
-		told = e.id;
 		oncurrent(e.id);
 	}
 	function pin() {
-		if (!ready) return;
+		if (!isLive) return;
 		// A pin is in reference units too, so it points at the same scene from any screen size.
 		measure();
 		const desk = phone && pinsInDesktopUnits(study);
@@ -365,7 +370,7 @@
 		onrestart={restart}
 		onspeed={() => (speed = speed === 1 ? 2 : 1)}
 		onpin={pin}
-		canPin={ready}
+		canPin={isLive}
 		{onbasket}
 	/>
 </div>
