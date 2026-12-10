@@ -1,0 +1,355 @@
+// Draws the sculpture on a 2D canvas from picture frames, the way the scroll asks for it.
+//
+// Each change of form is a short film unpacked into frames (media/t1 … t5). The canvas shows the
+// frame the scroll position falls on, cross-faded with its neighbour so a slow scroll does not
+// step. Every form has a loop of its own (media/h for the opening form, media/l1 … l5 for the
+// areas') that plays by the clock while the form rests: a glow swells and eases, a flame sways,
+// the air streams. A loop begins on the frame its form's change ends on.
+//
+// Frames are fetched coarse to fine, nearest the scroll position first, and only a handful are
+// kept decoded at a time.
+import { media } from './forms.js';
+import { COUNT } from './timeline.js';
+
+/** Source frames in one change of form. */
+const SPAN = 96;
+/** Source frames in a resting form's loop, and how many it plays per second. */
+const LOOP = 96;
+const LOOP_RATE = 16;
+/** Seconds the playhead takes to close most of the gap to where the scroll is. */
+const FOLLOW = 0.09;
+
+type Pic = ImageBitmap | HTMLImageElement;
+type Frame = {
+	/** Position on its sequence, in source frames. */
+	g: number;
+	url: string;
+	/** Fetch order within the sequence: 0 first. */
+	level: number;
+	state: 'new' | 'fetching' | 'ready' | 'failed';
+	blob?: Blob;
+	pic?: Pic;
+	/** An object URL to release with the picture (the fallback decoder's). */
+	held?: string;
+	decoding?: boolean;
+};
+
+export type Player = {
+	/** 0…COUNT: the form to show (timeline.ts). */
+	set(pos: number): void;
+	/** The canvas's box changed. */
+	resize(): void;
+	/** Start or stop drawing (off screen, hidden tab). */
+	run(on: boolean): void;
+	destroy(): void;
+};
+
+type Options = {
+	/** Small frames, for plates up to about 400 CSS px. */
+	small: boolean;
+	/** The first frame is on the canvas. */
+	onready: () => void;
+	/** Nothing could be drawn. */
+	onfail: () => void;
+};
+
+const two = (n: number) => String(n).padStart(2, '0');
+const levelOf = (i: number) => (i % 8 === 0 ? 0 : i % 4 === 0 ? 1 : i % 2 === 0 ? 2 : 3);
+
+export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail }: Options): Player {
+	const ctx = canvas.getContext('2d');
+	if (!ctx) {
+		onfail();
+		return { set() {}, resize() {}, run() {}, destroy() {} };
+	}
+
+	const make = (g: number, url: string, i: number): Frame => ({ g, url: media(url), level: levelOf(i), state: 'new' });
+
+	// The changes, end to end: 0 is the opening form, SPAN the first area's, … Each film's first
+	// frame repeats the one before it, so it is left out after the first film.
+	const table: Frame[] = [];
+	for (let k = 1; k <= COUNT; k++) {
+		const base = (k - 1) * SPAN;
+		for (let i = k === 1 ? 0 : 1; i < 39; i++) table.push(make(base + 2 * i, `t${k}/${small ? 'pa' : 'a'}-${two(i)}.webp`, table.length));
+		// the frames a resting form drifts through are kept at full size
+		if (small) for (let j = 0; j < 10; j++) table.push(make(base + 78 + 2 * j, `t${k}/pb-${two(j)}.webp`, table.length));
+		else for (let j = 0; j < 19; j++) table.push(make(base + 78 + j, `t${k}/b-${two(j)}.webp`, table.length));
+	}
+	const loopStep = small ? 4 : 2;
+	// one loop per form: 0 the opening form's, k the k-th area's
+	const loops: Frame[][] = Array.from({ length: COUNT + 1 }, (_, k) =>
+		Array.from({ length: LOOP / loopStep }, (_, i) => make(i * loopStep, `${k ? `l${k}` : 'h'}/${small ? 'p' : 'd'}-${two(i)}.webp`, i))
+	);
+
+	// decoded frames kept at once: fewer of the large ones on a touch device, whose memory is the smaller
+	const CAP = small ? 20 : matchMedia('(pointer: coarse)').matches ? 8 : 14;
+	const abort = new AbortController();
+	let dead = false;
+	let pos = 0;
+	/** Where the playhead is on the table, and on the loop. */
+	let G = 0;
+	let loopAt = 0;
+	/** The form whose loop is on (or fading from) the canvas. */
+	let cur = 0;
+	/** 0…1: how much of the picture is that loop. */
+	let heroMix = 1;
+	let raf = 0;
+	let last = 0;
+	let dirty = true;
+	let drawn = false;
+	let fetching = 0;
+	let decodingNow = 0;
+	let settled = 0;
+	let failures = 0;
+
+	const fail = () => {
+		if (dead || drawn) return;
+		dead = true;
+		onfail();
+	};
+
+	// ── fetching ────────────────────────────────────────────────────────────────────────────────
+	function next(): Frame | undefined {
+		let best: Frame | undefined;
+		let bestScore = Infinity;
+		// the loop of the form the playhead is nearest: ahead of the films' frames once it has arrived
+		const near = Math.min(COUNT, Math.max(0, Math.round(G / SPAN)));
+		for (const f of loops[near]) {
+			if (f.state !== 'new') continue;
+			const s = f.level * SPAN + 2 * Math.abs(near * SPAN - G) - 40;
+			if (s < bestScore) (best = f), (bestScore = s);
+		}
+		for (const f of table) {
+			if (f.state !== 'new') continue;
+			const s = f.level * SPAN + Math.abs(f.g - G);
+			if (s < bestScore) (best = f), (bestScore = s);
+		}
+		return best;
+	}
+
+	function pump() {
+		while (!dead && fetching < 6) {
+			const f = next();
+			if (!f) return;
+			f.state = 'fetching';
+			fetching++;
+			fetch(f.url, { signal: abort.signal })
+				.then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+				.then((blob) => {
+					f.blob = blob;
+					f.state = 'ready';
+				})
+				.catch(() => {
+					f.state = 'failed';
+					failures++;
+				})
+				.finally(() => {
+					fetching--;
+					settled++;
+					// the first few all failing means the frames are not there
+					if (settled >= 4 && failures === settled) fail();
+				});
+		}
+	}
+
+	// ── decoding ────────────────────────────────────────────────────────────────────────────────
+	async function decode(f: Frame) {
+		if (f.pic || f.decoding || !f.blob || decodingNow >= 4) return;
+		f.decoding = true;
+		decodingNow++;
+		try {
+			if ('createImageBitmap' in window) {
+				f.pic = await createImageBitmap(f.blob);
+			} else {
+				const img = new Image();
+				f.held = URL.createObjectURL(f.blob);
+				img.src = f.held;
+				await img.decode();
+				f.pic = img;
+			}
+			dirty = true;
+		} catch {
+			f.state = 'failed';
+			failures++;
+			settled++;
+			if (settled >= 4 && failures === settled) fail();
+		} finally {
+			f.decoding = false;
+			decodingNow--;
+		}
+		if (dead) release(f);
+	}
+
+	function release(f: Frame) {
+		if (f.pic && 'close' in f.pic) f.pic.close();
+		if (f.held) URL.revokeObjectURL(f.held);
+		f.pic = undefined;
+		f.held = undefined;
+	}
+
+	const loopGap = (g: number) => {
+		const d = Math.abs(g - loopAt) % LOOP;
+		return Math.min(d, LOOP - d);
+	};
+
+	function trim() {
+		const held: [number, Frame][] = [];
+		for (const f of table) if (f.pic) held.push([Math.abs(f.g - G) + (heroMix >= 1 ? 4 : 0), f]);
+		for (const [k, loop] of loops.entries()) for (const f of loop) if (f.pic) held.push([k === cur && heroMix > 0 ? loopGap(f.g) : 1e6, f]);
+		if (held.length <= CAP) return;
+		held.sort((a, b) => b[0] - a[0]);
+		for (let i = 0; i < held.length - CAP; i++) release(held[i][1]);
+	}
+
+	// ── picking frames ──────────────────────────────────────────────────────────────────────────
+	/** The frames either side of `g` that pass `ok`; `wrap` ties the sequence's ends together. */
+	function around(list: Frame[], g: number, ok: (f: Frame) => boolean, wrap = 0): [Frame | undefined, Frame | undefined] {
+		let lo: Frame | undefined;
+		let hi: Frame | undefined;
+		for (const f of list) {
+			if (!ok(f)) continue;
+			if (f.g <= g) lo = f;
+			else if (!hi) hi = f;
+		}
+		if (wrap && list.length) {
+			// past the last frame the loop runs on into its first
+			if (!hi) hi = list.find(ok);
+			if (!lo) lo = [...list].reverse().find(ok);
+		}
+		return [lo, hi];
+	}
+
+	const span = (a: Frame, b: Frame, g: number, wrap = 0) => {
+		let d = b.g - a.g;
+		let t = g - a.g;
+		if (wrap) {
+			if (d <= 0) d += wrap;
+			if (t < 0) t += wrap;
+		}
+		return d > 0 ? Math.min(1, Math.max(0, t / d)) : 0;
+	};
+
+	const ready = (f: Frame) => f.state === 'ready';
+	const has = (f: Frame) => !!f.pic;
+
+	function want(list: Frame[], g: number, ahead: number, wrap = 0) {
+		const [lo, hi] = around(list, g, ready, wrap);
+		if (lo) void decode(lo);
+		if (hi) void decode(hi);
+		// and the one after, in the direction of travel
+		const further = ahead >= 0 ? hi : lo;
+		if (further) {
+			const [a, b] = around(list, further.g + (ahead >= 0 ? 0.5 : -0.5), ready, wrap);
+			const one = ahead >= 0 ? b : a;
+			if (one) void decode(one);
+		}
+	}
+
+	// ── drawing ─────────────────────────────────────────────────────────────────────────────────
+	function pair(list: Frame[], g: number, alpha: number, wrap = 0): boolean {
+		const [lo, hi] = around(list, g, has, wrap);
+		const a = lo ?? hi;
+		if (!a?.pic || !ctx) return false;
+		const w = canvas.width;
+		ctx.globalAlpha = alpha;
+		ctx.drawImage(a.pic, 0, 0, w, w);
+		if (lo && hi?.pic && hi !== lo) {
+			const t = span(lo, hi, g, wrap);
+			if (t > 0.004) {
+				ctx.globalAlpha = alpha * t;
+				ctx.drawImage(hi.pic, 0, 0, w, w);
+			}
+		}
+		ctx.globalAlpha = 1;
+		return true;
+	}
+
+	function draw() {
+		let any = false;
+		if (heroMix < 1) any = pair(table, G, 1);
+		if (heroMix > 0) {
+			// before the loop arrives the first film's first frame stands in for it
+			const did = pair(loops[cur], loopAt, any ? heroMix : 1, LOOP);
+			if (!did && !any) any = pair(table, G, 1);
+			any ||= did;
+		}
+		if (any && !drawn) {
+			drawn = true;
+			onready();
+		}
+	}
+
+	function tick(now: number) {
+		raf = requestAnimationFrame(tick);
+		const dt = Math.min(0.1, (now - last) / 1000);
+		last = now;
+
+		const target = pos * SPAN;
+		// the playhead has arrived on a form: its loop takes over, from the frame the change ended on
+		const rest = Number.isInteger(pos) && Math.abs(G - target) < 1;
+		if (rest && heroMix === 0 && cur !== pos) {
+			cur = pos;
+			loopAt = 0;
+		}
+		const hero = rest && cur === pos;
+		const mix = Math.min(1, Math.max(0, heroMix + (hero ? dt / 0.35 : -dt / 0.2)));
+		if (mix !== heroMix) dirty = true;
+		heroMix = mix;
+		if (heroMix > 0) {
+			loopAt = (loopAt + dt * LOOP_RATE) % LOOP;
+			dirty = true;
+		}
+
+		const gap = target - G;
+		if (Math.abs(gap) > 0.004) {
+			G = Math.abs(gap) < 0.02 ? target : G + gap * (1 - Math.exp(-dt / FOLLOW));
+			dirty = true;
+		}
+
+		pump();
+		if (heroMix < 1 || !drawn) want(table, G, gap);
+		if (heroMix > 0) want(loops[cur], loopAt, 1, LOOP);
+		// the first frames of the loop the playhead is about to arrive on
+		else if (Number.isInteger(pos) && Math.abs(gap) < SPAN / 2) want(loops[pos], 0, 1, LOOP);
+		if (dirty) {
+			dirty = false;
+			draw();
+			trim();
+		}
+	}
+
+	return {
+		set(p) {
+			pos = p;
+		},
+		resize() {
+			const box = canvas.getBoundingClientRect();
+			// the plate may be scaled down on its way into the row: size the canvas for its full box
+			const css = canvas.offsetWidth || box.width;
+			const w = Math.max(1, Math.round(css * Math.min(devicePixelRatio || 1, 2)));
+			if (canvas.width !== w) {
+				canvas.width = w;
+				canvas.height = w;
+				ctx.imageSmoothingQuality = 'high';
+				dirty = true;
+			}
+		},
+		run(on) {
+			if (dead) return;
+			if (on && !raf) {
+				last = performance.now();
+				raf = requestAnimationFrame(tick);
+			} else if (!on && raf) {
+				cancelAnimationFrame(raf);
+				raf = 0;
+			}
+		},
+		destroy() {
+			dead = true;
+			if (raf) cancelAnimationFrame(raf);
+			raf = 0;
+			abort.abort();
+			for (const f of [...table, ...loops.flat()]) release(f);
+		}
+	};
+}

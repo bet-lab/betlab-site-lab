@@ -152,6 +152,7 @@ export const studyStyle: Record<string, StyleId> = {
 	'r3-ensemble': 'strands',
 	'r4-twin': 'twin',
 	'r5-emblems': 'emblems',
+	'r5-emblems-v4': 'emblems',
 	'b4-footage': 'footage',
 	'k6-model': 'miniature',
 	'k7-miniature': 'miniature',

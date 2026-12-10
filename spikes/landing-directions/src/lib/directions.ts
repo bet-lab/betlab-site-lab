@@ -15,6 +15,7 @@ export const directions = [
 	{ slug: 'r3-ensemble', round: 10, label: 'R3', name: 'A bundle of possible futures', nameKo: '가능한 미래의 다발 — 선 다발 하나가 주제마다 꼴을 바꾸며 페이지 끝까지 이어진다', primary: 'Topology' },
 	{ slug: 'r4-twin', round: 10, label: 'R4', name: 'The plant and its model', nameKo: '실물과 모델 — 스캔선이 설비 사진을 선 도면으로 바꾸고 그 위에 운영 화면이 맞물린다', primary: 'Etched' },
 	{ slug: 'r5-emblems', round: 10, label: 'R5', name: 'One emblem, five forms', nameKo: '주제의 조형 — 밝은 바탕의 조형 하나가 주제마다 형태를 바꾼다', primary: 'Google DeepMind' },
+	{ slug: 'r5-emblems-v4', round: 10, label: 'R5 v4', name: 'R5 revised: each form is a small piece of the built environment, and rests in motion', nameKo: 'R5 수정판 — 조형 다섯을 건물과 도시의 모형으로 바꾸고, 머무는 동안에도 조형이 움직인다', primary: 'Google DeepMind' },
 	// Round 9 (2026-12-07): a study from outside the earlier families. It was first built as the
 	// landing of another site and brought here with the lab's words, header and ending.
 	{ slug: 'k7-miniature', round: 9, label: 'K7', name: 'One model, lit where the camera looks', nameKo: '불이 켜지는 단면 모형 — 땅속까지 자른 긴 모형 위를 카메라가 옮겨 가고, 닿은 데까지 불이 들어온다', primary: 'Congrue' },
