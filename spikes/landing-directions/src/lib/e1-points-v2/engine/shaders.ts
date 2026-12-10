@@ -3,9 +3,9 @@
 //
 // Two kinds of dots share one camera and one lens. The dots of a place (a photograph and its depth)
 // never move: only the camera does. The working dots travel along lanes (cubic Béziers) on a clock
-// of their own: samples that fall and stay, heat that rises and fades to grey, water in pipes; or
-// they stay where they are and take the light in turn (the lines of a net). The air of the last
-// place is a third kind: its dots follow ways computed beforehand and kept in a texture (air.ts).
+// of their own: samples that fall and stay, packets that cross between windows, heat that rises and
+// fades to grey, water in pipes. The air of the last place is a third kind: its dots follow ways
+// computed beforehand and kept in a texture (air.ts).
 //
 // Blending is premultiplied "over" with the alpha written as a·(1 − add): add = 0 lays dots like
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
@@ -111,7 +111,7 @@ uniform vec3 uZone;       // dimming of zones 1, 2, 3
 uniform vec3 uCut;        // brightness below .x fades toward .z, full from .y up
 ${common}
 
-const float WAVE = 2.6;   // a wave of light crosses the net every WAVE seconds, four waves in a cycle
+const float WAVE = 2.6;   // a wave of signals starts every WAVE seconds, four waves in a cycle
 
 void main() {
 	vec3 q = aPos.xyz - uCam;
@@ -151,9 +151,9 @@ void main() {
 				flash = exp(-f / 0.16);
 			}
 		} else if (uMode == 2) {
-			// aAux.z: when a wave reaches this window (s after the wave starts) · aAux.w: in which of
-			// the four waves it is lit · the region says what the window is: 1 a window of the building
-			// the wave leaves, 2 a room on the facade the net runs over, 3 a window that answers
+			// aAux.z: when a wave reaches this window (s after the wave starts) · aAux.w: which of the
+			// four waves it takes part in · the region says what the window is: 1 a source, 2 a node of
+			// the net (dark until a signal arrives), 3 a window that answers
 			int bits = int(aAux.w + 0.5);
 			float cycle = 4.0 * WAVE;
 			float newest = 1e3;
@@ -165,8 +165,8 @@ void main() {
 				if (f < newest) { newest = f; on = hit; }
 			}
 			float role = aAux.y;
-			state = role > 1.5 ? mix(0.14, 1.0, on) : 0.7;
-			flash *= role > 2.5 ? 0.4 : role > 1.5 ? 0.5 : 0.7;
+			state = role > 2.5 ? mix(0.16, 1.0, on) : role > 1.5 ? 0.2 : 0.7;
+			flash *= role > 2.5 ? 0.4 : role > 1.5 ? 1.5 : 0.7;
 		}
 		state = mix(was, state, uWorkA);
 		shine = mix(0.07, 1.0, state) + flash * uWorkA * 0.9;
@@ -195,7 +195,7 @@ layout(location = 0) in vec3 aP0;
 layout(location = 1) in vec3 aP1;
 layout(location = 2) in vec3 aP2;
 layout(location = 3) in vec3 aP3;
-layout(location = 4) in vec4 aT;     // start, duration, period, kind (0 loop · 1 once and stay · 2 stay put · 3 loop, slow at first · 4 stay put and take the light)
+layout(location = 4) in vec4 aT;     // start, duration, period, kind (0 loop · 1 once and stay · 2 stay put · 3 loop, slow at first)
 layout(location = 5) in vec4 aK;     // random, world diameter, wobble, colour curve
 layout(location = 6) in vec4 aColA;
 layout(location = 7) in vec4 aColB;
@@ -209,11 +209,7 @@ void main() {
 	if (uFlowA <= 0.001) { cull(); return; }
 	float s;
 	float vis = 1.0;
-	if (aT.w > 3.5) {
-		// lit at its start time in every period, held for its duration, then let go slowly
-		float f = mod(uWork - aT.x, aT.z);
-		s = smoothstep(0.0, 0.2, f) * (1.0 - smoothstep(aT.y, aT.y + 1.2, f));
-	} else if (aT.w < 0.5 || aT.w > 2.5) {
+	if (aT.w < 0.5 || aT.w > 2.5) {
 		s = fract((uWork - aT.x) / aT.z) * aT.z / aT.y;
 		if (s > 1.0) { cull(); return; }
 		vis = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.9, 1.0, s));
@@ -225,10 +221,10 @@ void main() {
 		s = 1.0;
 	}
 	// falling things start slowly and settle; flowing things keep their pace
-	float e = aT.w > 3.5 ? 0.0 : aT.w > 2.5 ? pow(s, 1.8) : aT.w > 0.5 ? s * s * (3.0 - 2.0 * s) : s;
+	float e = aT.w > 2.5 ? pow(s, 1.8) : aT.w > 0.5 ? s * s * (3.0 - 2.0 * s) : s;
 	float v = 1.0 - e;
 	vec3 p = v * v * v * aP0 + 3.0 * v * v * e * aP1 + 3.0 * v * e * e * aP2 + e * e * e * aP3;
-	float wob = aT.w > 3.5 ? 0.0 : aK.z * (aT.w > 1.5 && aT.w < 2.5 ? 1.0 : s);
+	float wob = aK.z * (aT.w > 1.5 && aT.w < 2.5 ? 1.0 : s);
 	p += wob * vec3(sin(aK.x * 40.0 + uTime * 0.9 + s * 9.0), cos(aK.x * 23.0 + uTime * 0.7 + s * 7.0), 0.0);
 
 	vec3 q = p - uCam;
@@ -236,8 +232,7 @@ void main() {
 	vec2 scr = toScreen(q);
 	if (scr.x < -70.0 || scr.x > uRes.x + 70.0 || scr.y < -70.0 || scr.y > uRes.y + 70.0) { cull(); return; }
 
-	// a dot of a line swells a little while it holds the light
-	float core = max(aK.y * uSizeK * uF / q.z, 0.9) * (aT.w > 3.5 ? 1.0 + 0.3 * s : 1.0);
+	float core = max(aK.y * uSizeK * uF / q.z, 0.9);
 	float energy, soft;
 	float size = lens(core, q.z, energy, soft);
 	float a = thin(energy, fract(aK.x * 7.31));

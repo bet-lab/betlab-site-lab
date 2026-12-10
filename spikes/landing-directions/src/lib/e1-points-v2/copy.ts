@@ -10,8 +10,8 @@ export const say = {
 			ko: '밤의 입면에서 불 켜진 창이 켜지고 꺼지며, 창에서 떨어진 표본이 아래 물가에 분포로 쌓입니다.'
 		},
 		ai: {
-			en: 'Buildings round a plaza joined as one net: light runs along its lines from building to building and from floor to floor, and the rooms it passes change their state.',
-			ko: '광장을 둘러싼 건물들이 하나의 망으로 이어집니다. 빛이 선을 따라 건물에서 건물로, 층에서 층으로 번지고, 지나간 방의 불이 바뀝니다.'
+			en: 'A facade across a plaza wired as a network; signals leave one building, run through it, and the next building answers.',
+			ko: '광장 건너편 입면이 하나의 망으로 이어지고, 한 건물에서 나온 신호가 망을 지나 옆 건물에 닿습니다.'
 		},
 		exergy: {
 			en: 'Rooftop plant at night; heat leaves a flue, heat pumps and an air handler as red dots that keep rising and fade to grey.',

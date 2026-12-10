@@ -109,9 +109,9 @@ export const places: Place[] = [
 		zone: (u) => (u < 0.335 ? 1 : u < 0.665 ? 2 : 3),
 		windows: () => {
 			const wins: Win[] = [...lattice(hall, 3), ...plaza.map(([u0, v0, u1, v1]) => ({ u0, v0, u1, v1, lit: true, a: 0, b: 0 }))];
-			return { wins, net: wire(wins, hall, 5) };
+			return { wins, net: wire(wins, hall.cols, hall.rows, 5) };
 		},
-		build: (cloud, kind, w, look) => signals(cloud, w.wins, w.net ?? { lines: [] }, hall.cols * hall.rows, look, kind === 'phone' ? 2.3 : 1)
+		build: (cloud, _kind, w, look) => signals(cloud, w.wins, w.net ?? { links: [], wires: [] }, 31, look)
 	},
 	{
 		id: 'exergy',
@@ -142,14 +142,14 @@ export const places: Place[] = [
 		zone: (_u, v) => (v > 0.69 ? 1 : 0),
 		arrive: { ...still, focus: 6 },
 		work: {
-			// the line of the ground lies a little below the middle of the view: buildings and sky above
-			// it, the ground in section below
-			wide: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.098], focus: 3.4, aperture: 0.006 },
-			phone: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.14], focus: 3.4, aperture: 0.006 },
-			door: { cam: [0, -(EYE - 0.024), 0.25], shift: [0.2, -0.17], focus: 3.4, aperture: 0.006, zoom: 1.35 }
+			// the line of the ground lies at about five eighths of the view: buildings and sky above it,
+			// the ground in section below
+			wide: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.02], focus: 3.4, aperture: 0.006 },
+			phone: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, 0.02], focus: 3.4, aperture: 0.006 },
+			door: { cam: [0, -(EYE - 0.024), 0.25], shift: [0.13, -0.065], focus: 3.4, aperture: 0.006, zoom: 1.45 }
 		},
-		band: [0.5, 0.53],
-		build: (cloud, kind, _w, look) => ground(cloud, 51, kind === 'phone' ? 0.6 : 1, look)
+		band: [0.56, 0.53],
+		build: (cloud, kind, _w, look) => ground(cloud, 51, kind === 'phone' ? 0.54 : 1, look)
 	},
 	{
 		id: 'environment',
