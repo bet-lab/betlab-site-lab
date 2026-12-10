@@ -5,10 +5,11 @@
 import type { RefMedia, SiteRef } from '../types.js';
 
 /** Twelve scroll frames, evenly spaced from the first screen to the end (<slug>/00.webp … 11.webp),
- * with a small copy of each for the strip (t00.webp …); the first small one is its picture. */
-const frames = (slug: string): RefMedia => ({
+ * with a small copy of each for the strip (t00.webp …); the first small one is its picture, or the
+ * one named when the first screen says nothing of the site (a black intro, an empty stage). */
+const frames = (slug: string, picture = 0): RefMedia => ({
 	dir: `sites/dartwork/refs/media/${slug}`,
-	poster: 't00.webp',
+	poster: `t${String(picture).padStart(2, '0')}.webp`,
 	stills: Array.from({ length: 12 }, (_, i) => {
 		const n = String(i).padStart(2, '0');
 		return { file: `${n}.webp`, thumb: `t${n}.webp` };
@@ -457,6 +458,22 @@ export const items: SiteRef[] = [
 			'두고 올 것': '끝 직전에 톤이 다른 일러스트 포스터를 넣는 것. 다른 톤의 이미지가 끼면 흐름이 끊긴다.'
 		},
 		scores: { continuity: 2, fit: 4 }
+,
+		also: [
+			{
+				project: 'betlab',
+				set: 'used',
+				section: 'borrow',
+				usedIn: ['betlab/b-cinematic', 'betlab/b3-cinematic', 'betlab/b3-cinematic-v2', 'betlab/b3-cinematic-v8', 'betlab/b3-cinematic-v9'],
+				media: { dir: 'sites/betlab/refs-audience/media', clip: 'anduril.mp4', poster: 'anduril.jpg' },
+				notes: {
+					'볼 것': '첫 표어의 고정폭 글자가 뒤섞이다 제자리를 찾고, 제품 격자의 타일 위에 원형 표지와 작은 라벨이 붙는다.',
+					'빌린 것': '영상 속 사물에 붙는 원형 표지와 꺾인 가는 지시선, 타이핑되듯 나타나는 작은 고정폭 측정 라벨.',
+					'두고 온 것': '영상 가운데의 큰 헤드라인, 밝은 버튼 여럿, 굵은 디스플레이 서체.'
+				},
+				aside: 'B3는 이 지시선 라벨을 한 장면이 아니라 랜딩 전체의 장치로 넓혔습니다.'
+			}
+		]
 	},
 	{
 		kind: 'site',
@@ -695,5 +712,178 @@ export const items: SiteRef[] = [
 			'두고 올 것': '화면 폭 연두 행동 바와 링크 옆 화살표의 반복. 흔한 템플릿 꼴이다.'
 		},
 		scores: { continuity: 1, fit: 2 }
+	},
+	// Taken again: sites the first pass could not get past (an entry gate, a scroll that does not move
+	// the page). Where the page does not scroll, its twelve frames follow what the site asks the visitor
+	// to do instead — hold the button, move the pointer, drive, press through to the work.
+	{
+		kind: 'site',
+		slug: 'boom',
+		name: 'Boom Supersonic',
+		url: 'https://boomsupersonic.com/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('boom'),
+		notes: {
+			'와우 순간': '검은 화면의 노란 구호 아래 엔진 코어 사진으로 연 뒤, 전체 화면 영상마다 문장 하나를 붙여 이야기를 잇는다. 콩코드가 날던 1969년, 멈춘 미래, 다시 꾼 꿈, 2025년의 시험기, 같은 기술로 전력을 만드는 일, 새 회사를 짓는 일 순으로 넘어가 "THIS IS BOOM"으로 닫는다.',
+			'이음매': '장면마다 영상 하나, 같은 자리의 문장 하나, 그 아래 작은 글 두세 열. 자리와 서체가 같아 영상이 바뀌어도 한 문장씩 읽어 내려가는 한 편이 되고, 연도와 접속어(But, Yet, And)가 장면 사이를 잇는다.',
+			'끝까지 가는가': '서사 구간은 "THIS IS BOOM"까지 끊기지 않는다. 그 뒤로는 두 사업으로 갈리는 판, 채용 목록, 뉴스레터, 푸터가 이어진다.',
+			'가져올 것': '전체 화면 영상에 한 문장을 같은 자리로 얹어, 한 장면에 한 생각만 둔다. 서사가 끝나면 사업 갈래 판으로 나뉘는 끝도 분야가 여럿인 랜딩에 맞는다.',
+			'두고 올 것': '연도로 한 줄기를 잇는 회사 서사. 분야마다 따로 서야 하는 랜딩에는 문장 형식만 빌린다. 노란 굵은 이탤릭 구호의 과시적인 톤도 두고 온다.'
+		},
+		scores: { continuity: 4, fit: 4 }
+	},
+	{
+		kind: 'site',
+		slug: 'onformative',
+		name: 'onformative',
+		url: 'https://onformative.com/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('onformative'),
+		notes: {
+			'와우 순간': '소개 글 한 단락을 화면 왼쪽에 둔 채, 뒤의 작업 장면이 전체 화면으로 바뀐다. 주황 빛 속 사람 실루엣, 기울어진 세로 화면의 원형 그래픽, 어두운 홀에 뜬 무지갯빛 구, 색색의 밑창 조형, 흰 판 위 석고 조각이 차례로 지나간다.',
+			'이음매': '다음 장면이 앞 장면 위로 겹치며 밝아지는 디졸브다. 글과 머리줄은 움직이지 않아 장면이 바뀌어도 한 화면으로 읽히고, 아래 한 줄의 작업 이름만 장면을 따라 바뀐다.',
+			'끝까지 가는가': '첫 화면의 장치가 끝까지 같다. 다만 단락이 그대로라 이야기가 쌓이지는 않고 작업 장면이 도는 쪽에 가깝다.',
+			'가져올 것': '소개 글을 고정하고 뒤의 장면만 분야별 작업으로 디졸브한다. 아래 한 줄이 지금 어느 사례인지 알려, 여러 분야의 장면을 첫 화면 하나에 차례로 띄우는 데 맞는다.',
+			'두고 올 것': '밝은 사진 위에 흰 글자를 그대로 얹어 글이 묻히는 구간(밑창, 석고 장면).'
+		},
+		scores: { continuity: 4, fit: 4 }
+	},
+	{
+		kind: 'site',
+		slug: 'terminal',
+		name: 'Terminal Industries',
+		url: 'https://terminal-industries.com/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('terminal', 5),
+		notes: {
+			'와우 순간': '검은 화면에 큰 흰 글자를 한 글자씩 쳐 넣어 문장을 쓰고, 쓰는 중인 글자만 연두로 둔다. 중간에는 야적장을 위에서 본 선 도면(번호 붙은 도크, 트럭, 배정 표시)이 같은 도크의 항공 사진으로 바뀐다.',
+			'이음매': '선 도면과 항공 사진이 같은 번호의 도크로 겹쳐 이어진다. 나머지는 고객 로고 격자, 비용 계산기, 모듈 탭, 추천사, 자주 묻는 질문을 차례로 쌓았다.',
+			'끝까지 가는가': '도면과 사진을 겹치는 장치는 한 구간에서 끝나고, 뒤로는 제품 소개 섹션 목록이 이어져 짙은 초록 푸터로 닫는다.',
+			'가져올 것': '같은 대상을 선 도면과 실사로 번호까지 맞춰 겹쳐, 기술이 현장을 어떻게 읽는지 보여 준다. 검은 화면에 문장을 쳐 넣는 첫 화면도 빌릴 만하다.',
+			'두고 올 것': '로고 벽 두 번, 비용 계산기, 머리줄의 버튼 셋. 제품 소개 페이지의 흔한 꼴이다.'
+		},
+		scores: { continuity: 2, fit: 4 }
+	},
+	{
+		kind: 'site',
+		slug: 'joby',
+		name: 'Joby Aviation',
+		url: 'https://www.jobyaviation.com/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('joby'),
+		notes: {
+			'와우 순간': '기체 창가에 앉은 사람 너머로 노을 진 도시가 보이는 영상으로 연다. 아래 모서리가 둥근 영상 판이 스크롤을 따라 화면 가득 커지고, 영상은 그대로 둔 채 그 위의 글 단락만 차례로 바뀐다.',
+			'이음매': '영상 판이 둥근 모서리째 위로 빠지며 파란 판의 큰 글자에 자리를 내준다. 그 뒤로는 크림 바탕에 기내 사진, 앱 화면, 뉴스 카드, 협력사 목록이 섹션으로 쌓이고, 끝에서 다시 파란 판과 일러스트 하늘이 나온다.',
+			'끝까지 가는가': '앞뒤의 파란 판과 하늘이 처음과 끝을 맞춘다. 가운데의 뉴스와 협력사 목록에서는 힘이 빠진다.',
+			'가져올 것': '첫 장면의 하늘을 끝에서 일러스트 하늘로 다시 불러와 닫는 수미상관. 파란 큰 글자 판을 장면 사이의 쉼표로 쓴다.',
+			'두고 올 것': '가운데에 끼운 뉴스 카드와 협력사 로고 목록.'
+		},
+		scores: { continuity: 3, fit: 3 }
+	},
+	{
+		kind: 'site',
+		slug: 'fauna',
+		name: 'Fauna Robotics',
+		url: 'https://faunarobotics.com/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('fauna'),
+		notes: {
+			'와우 순간': '크림 바탕에 연두 귀를 단 로봇 얼굴을 가까이 찍은 영상. 겨자, 적갈, 청록, 하늘색의 반원, 네모, 아치 같은 기본 도형이 아이콘으로 쓰인다.',
+			'이음매': '쓰임새 띠에서 그 도형들이 커져 반원 판으로 솟고, 판마다 분야 이름이 들어간다. 사진 카드 사이사이에 같은 도형이 작은 아이콘으로 다시 나온다.',
+			'끝까지 가는가': '도형 한 벌이 끝까지 간다. 끝 장면에서는 도형을 쌓아 로봇 모양을 만들고, 푸터 위에도 도형 로봇이 한 줄로 선다. 중간의 로고 띠와 사진 격자는 흔한 섹션이다.',
+			'가져올 것': '몇 가지 색의 기본 도형 한 벌을 아이콘, 분야 띠, 끝 장면의 조립 그림에 두루 써서 페이지를 한 벌로 묶는다.',
+			'두고 올 것': '장난감 같은 톤과 화면마다 따라붙는 주황 버튼.'
+		},
+		scores: { continuity: 3, fit: 3 }
+	},
+	{
+		kind: 'site',
+		slug: 'arup',
+		name: 'Arup',
+		url: 'https://www.arup.com/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('arup'),
+		notes: {
+			'와우 순간': '뚜렷한 와우는 없다. 세리프 제목 아래 바다를 건너는 다리 사진, 해변 산책로 사진, 크레인이 선 사그라다 파밀리아 사진처럼 큰 사진을 넉넉하게 쓴다.',
+			'이음매': '섹션을 쌓은 구성이다. 특집 기사, 가로로 넘기는 작업 목록, 사례 한 건, 사람 카드, 이슈 카드, 빨간 푸터 순으로 놓인다.',
+			'끝까지 가는가': '세리프 제목과 사진의 톤은 끝까지 같고 빨간 판으로 닫는다. 장면을 잇는 장치는 처음부터 없다.',
+			'가져올 것': '분야별 문제를 고객의 물음으로 제목을 단 이슈 카드("도시를 더위에서 어떻게 지킬까" 같은)를 원색 판 셋에 나눠 놓는다. 사례는 대표 한 건을 크게 보인다.',
+			'두고 올 것': '기사 목록과 사람 카드가 이어지는 회사 소식지 꼴.'
+		},
+		scores: { continuity: 1, fit: 3 }
+	},
+	{
+		kind: 'site',
+		slug: 'resn',
+		name: 'Resn',
+		url: 'https://resn.co.nz/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('resn', 5),
+		notes: {
+			'와우 순간': '어두운 회색 바탕에 삼각 조각이 모인 물방울 모양 수정 하나가 떠 있다. 화면을 누르고 있으면 검은 사과와 잎이 좌우 대칭 만화경으로 피어나고, 가운데에 은빛 둥근 무늬가 돈다.',
+			'이음매': '스크롤로 넘어가는 장면은 없다. 누르는 동안 아래 진행 선이 차며 만화경이 열리고, 손을 떼면 다시 수정 하나로 돌아온다. 휠을 돌리면 수정의 조각이 흩어졌다 모인다.',
+			'끝까지 가는가': '한 장면 안에서 돈다. 작업은 맨 위의 링크로 따로 나간다.',
+			'가져올 것': '누르고 있는 동안만 다른 층이 열리는 조작. 첫 화면의 오브젝트 하나가 조작에 따라 흩어지고 다시 모이는 상태를 가진다.',
+			'두고 올 것': '회사 이름 말고 아무 설명이 없는 첫 화면. 외주 공학 집단은 무엇을 하는지가 먼저 읽혀야 한다.'
+		},
+		scores: { continuity: 3, fit: 2 }
+	},
+	{
+		kind: 'site',
+		slug: 'cleverfranke',
+		name: 'CLEVER°FRANKE',
+		url: 'https://www.cleverfranke.com/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('cleverfranke'),
+		notes: {
+			'와우 순간': '흰 바탕 가득 색색의 원이 떠 있는 첫 화면. 원 하나가 작업 하나이고 색이 그 작업의 대표색이라, 포인터를 원에 올리면 같은 색의 원이 모이고 나머지는 흩어진다.',
+			'이음매': '스크롤 없이 첫 화면 한 장이 포인터를 따라 바뀐다. 원 무리가 지날 때마다 다시 놓이고, 아래 안내 글이 둘러볼 색이 몇 개 남았는지 센다.',
+			'끝까지 가는가': '첫 화면 안에서만 이어진다. 휠로는 넘어가지 않고, 다음 페이지는 머리줄 메뉴로 간다.',
+			'가져올 것': '작업 목록을 원의 장으로 바꿔 색이나 분야로 모이고 흩어지게 한다. 첫 화면이 곧 포트폴리오 데이터라 데이터 디자인 회사라는 것이 바로 읽힌다.',
+			'두고 올 것': '큰 검은 글자를 원 무리 위에 바로 얹어 겹치는 구도와 수상 배지.'
+		},
+		scores: { continuity: 2, fit: 3 }
+	},
+	{
+		kind: 'site',
+		slug: 'unseen',
+		name: 'Unseen Studio',
+		url: 'https://unseen.co/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('unseen'),
+		notes: {
+			'와우 순간': '분홍 벽의 방, 아치, 물에 잠긴 계단과 바위를 3D로 렌더한 첫 장면. 포인터를 따라 작은 원이 움직이고 물이 흔들린다.',
+			'이음매': '첫 장면은 스크롤로 넘어가지 않는다. 작업 보기를 누르면 방이 흰 빛으로 바래며 같은 아치의 흰 방이 되고, 그 안에 작업 카드가 두 열로 놓인다. 카드는 화면 위 가장자리를 지날 때 종이처럼 휘어 말려 올라간다.',
+			'끝까지 가는가': '첫 장면은 한 화면에서 멈추고, 작업 목록은 짧게 끝나 연락 띠로 닫힌다. 스크롤로 한 편을 끄는 구성은 아니다.',
+			'가져올 것': '화면을 바꿀 때 같은 공간(아치의 방)의 색만 바래게 해 다음 화면의 무대로 쓴다. 목록 카드가 가장자리에서 휘어지는 작은 변형으로 평범한 격자에 재질감을 준다.',
+			'두고 올 것': '소리를 고르고 들어가는 입장 화면과 넘어가지 않는 첫 장면. 무엇을 하는 곳인지가 늦게 읽힌다.'
+		},
+		scores: { continuity: 2, fit: 2 }
+	},
+	{
+		kind: 'site',
+		slug: 'bruno',
+		name: 'Bruno Simon',
+		url: 'https://bruno-simon.com/',
+		source: 'dartwork-scroll',
+		tags: { projects: ['dartwork'], set: 'r2', section: 'later' },
+		media: frames('bruno', 2),
+		notes: {
+			'와우 순간': '3D 섬에서 장난감 차를 키보드로 몬다. 빛나는 원형 착륙장에서 출발하면 큰 글자 조형, 노랗게 타오르는 조형물, 빨간 지붕의 작은 상점, 다리와 물가가 나온다. 섬의 빛은 주황빛 낮에서 보랏빛 밤으로 바뀐다.',
+			'이음매': '스크롤이 아니라 운전이 장면을 바꾼다. 카메라가 차를 따라가 한 공간이 끊김 없이 이어지고, 해낸 과제 카드와 접속 표시가 화면 위에 뜬다.',
+			'끝까지 가는가': '정해진 끝이 없다. 방문자가 어디까지 몰고 가는지에 달렸다.',
+			'가져올 것': '사이트 전체를 한 공간으로 짓고 내용(작업, 연락)을 그 공간의 장소마다 둔다. 공간이 하나라 장면 사이의 이음매가 생기지 않는다.',
+			'두고 올 것': '조작을 배워야 들어갈 수 있는 게임식 진입. 외주를 맡기려는 사람은 몇 초 안에 무엇을 하는 곳인지 알아야 한다.'
+		},
+		scores: { continuity: 4, fit: 1 }
 	}
 ];

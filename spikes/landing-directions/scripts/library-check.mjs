@@ -31,7 +31,7 @@ const { directions: dartwork } = await import('../src/lib/dartwork/directions.js
 const studies = { betlab, dartwork };
 const found = problems();
 for (const item of library)
-	for (const used of item.tags.usedIn ?? []) {
+	for (const used of [...(item.tags.usedIn ?? []), ...(item.also ?? []).flatMap((a) => a.usedIn ?? [])]) {
 		const [project, slug] = used.split('/');
 		// A malformed tag is already among problems(): there is nothing to look up.
 		if (slug === undefined) continue;
