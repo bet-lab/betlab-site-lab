@@ -32,6 +32,8 @@
 	 * the other language's link and a way back all keep it. Other parts of the query stay.
 	 */
 	const choose = async (next: TopicId | 'all') => {
+		// the area already chosen changes nothing: the reader stays where they are
+		if (next === area) return;
 		area = next;
 		const url = new URL(location.href);
 		const slug = topics.find((x) => x.id === area)?.slug;
