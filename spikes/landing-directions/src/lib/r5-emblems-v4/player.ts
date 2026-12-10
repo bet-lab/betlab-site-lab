@@ -24,9 +24,13 @@ const LEAVE = 6;
 const PATIENCE = 1;
 /** Seconds the playhead takes to close most of the gap to where the scroll is. */
 const FOLLOW = 0.09;
-/** Seconds of running the canvas may stay empty once four frames have come to nothing. */
+// The three limits below are seconds by the clock while the player runs (not the capped step the
+// motion advances by, which falls behind the clock when frames come slowly). Each is the least
+// that is waited: the player gives up on a frame, after that frame's draw, so a picture that has
+// decoded by the first frame past a limit still goes up.
+/** Seconds the canvas may stay empty once four frames have come to nothing. */
 const GRACE = 3;
-/** Seconds of running the canvas may stay empty at all, whatever has or has not come. */
+/** Seconds the canvas may stay empty at all, whatever has or has not come. */
 const STARTUP = 10;
 /** Seconds past either limit that what is still on its way is waited for. */
 const LAST = 1;
@@ -123,10 +127,11 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	let decoded = 0;
 	/** Until a frame is on the canvas: the frames that have arrived and not yet been through the decoder. */
 	const untried: Frame[] = [];
-	/** Seconds run with nothing on the canvas: in all, under suspicion (below), and past a limit. */
+	/** Seconds run with nothing on the canvas: in all, under suspicion (below), and since a limit was
+	 * found passed (-1: none has been). */
 	let blank = 0;
 	let doubt = 0;
-	let over = 0;
+	let over = -1;
 
 	/** Nothing more is fetched, decoded or drawn, and the frames are let go. */
 	const stop = () => {
@@ -152,16 +157,17 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	 * so whatever has decoded, and wherever the playhead has got to, has had its turn first.
 	 * `soon`: something in hand may still put a picture up within moments.
 	 */
-	function verdict(dt: number, soon: boolean) {
-		blank += dt;
-		if (suspect()) doubt += dt;
+	function verdict(real: number, soon: boolean) {
+		blank += real;
+		if (suspect()) doubt += real;
 		// … as may a frame on its way, in the decoder, or arrived and about to be tried
 		const near = soon || fetching > 0 || decodingNow > 0 || (suspect() && untried.length > 0);
 		if (doubt > GRACE || blank > STARTUP) {
 			// Time is up: GRACE seconds under suspicion, STARTUP seconds with or without it. What is
 			// still on its way gets LAST seconds more and no longer: a request that neither arrives nor
-			// fails is not waited on for ever.
-			over += dt;
+			// fails is not waited on for ever. Those seconds count from the frame that finds the limit
+			// passed, so that a long gap between frames does not use them up unseen.
+			over = over < 0 ? 0 : over + real;
 			if (!near || over > LAST) fail();
 		} else if (suspect() && !near && (decoded === 0 || !next())) {
 			// Before then: nothing is on its way and there is nothing left to ask for — none decoded
@@ -351,7 +357,8 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 
 	function tick(now: number) {
 		raf = requestAnimationFrame(tick);
-		const dt = Math.min(0.1, (now - last) / 1000);
+		const real = Math.max(0, (now - last) / 1000);
+		const dt = Math.min(0.1, real);
 		last = now;
 
 		const target = pos * SPAN;
@@ -374,7 +381,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 		const others = !has(first) && loops[cur].some(has);
 		waited = others && heroMix === 0 && rest && cur === pos ? waited + dt : 0;
 		// (nor is it while the canvas is empty and time is short: there is no picture to cut into)
-		const hurry = !drawn && (suspect() || over > 0);
+		const hurry = !drawn && (suspect() || over >= 0);
 		const begun = heroMix > 0 || has(first) || (others && (first.state === 'failed' || waited > PATIENCE || hurry));
 		const hero = rest && cur === pos && begun;
 		const mix = Math.min(1, Math.max(0, heroMix + (hero ? dt / 0.35 : -dt / 0.2)));
@@ -410,7 +417,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 		}
 		// a playhead that was still on its way to where the scroll is when this frame began (the loop
 		// takes over a frame after it arrives), or a loop about to begin, may yet draw
-		if (!drawn) verdict(dt, !there || waited > 0);
+		if (!drawn) verdict(real, !there || waited > 0);
 	}
 
 	return {
