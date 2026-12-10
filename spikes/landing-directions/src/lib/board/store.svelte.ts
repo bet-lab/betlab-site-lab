@@ -61,14 +61,28 @@ export class BoardStore {
 			// link's own press came before this.
 			let acted = false;
 			const act = () => (acted = true);
-			const kinds = ['pointerdown', 'keydown', 'popstate', 'hashchange'] as const;
-			for (const k of kinds) addEventListener(k, act, { capture: true, passive: true });
+			// Input in a live study (a same-origin frame) stays in its own window. A wheel is not counted:
+			// a trackpad's glide goes on after the link's press.
+			const studies = [...document.querySelectorAll('iframe')].flatMap((f) => f.contentWindow ?? []);
+			const listen = (add: boolean) => {
+				const on = (w: Window, k: string) =>
+					add ? w.addEventListener(k, act, { capture: true, passive: true }) : w.removeEventListener(k, act, { capture: true });
+				for (const k of ['pointerdown', 'keydown', 'popstate', 'hashchange']) on(window, k);
+				for (const w of studies) {
+					try {
+						for (const k of ['pointerdown', 'keydown']) on(w, k);
+					} catch {
+						// Another origin: nothing of ours to read there.
+					}
+				}
+			};
+			listen(true);
 			const live = () => !acted && turn === this.#navigation;
 			void (async () => {
 				try {
 					while (this.#waiting.size && live()) await Promise.all(this.#waiting);
 				} finally {
-					for (const k of kinds) removeEventListener(k, act, { capture: true });
+					listen(false);
 				}
 				if (live()) location.assign(url);
 			})();
