@@ -173,14 +173,15 @@
 		<!-- the words beside the frame -->
 		<!-- while the opening draws in, the words are cut where the picture's left edge is, so none of
 		     them shows over it (with the frame on top the cut is nothing: the words ride under it); until
-		     it has drawn in, nothing in them takes the pointer, a selection or the focus -->
+		     it has drawn in, nothing in them shows (opening line, index) or takes the pointer, a
+		     selection or the focus, so what is seen and what can be reached stay the same -->
 		<div
 			class="side"
 			inert={drawn < 1}
 			style:--in={drawn}
 			style:clip-path={drawn < 1 ? 'inset(0 max(0px, calc((1 - var(--in)) * var(--fl) - 56px)) 0 0)' : undefined}
 		>
-			<div class="say" class:on={current < 0 && drawn > 0.9} inert={!(current < 0 && drawn > 0.9)}>
+			<div class="say" class:on={current < 0 && drawn >= 1} inert={!(current < 0 && drawn >= 1)}>
 				<h2>{t.areas[lang]}</h2>
 				<p>{t.panelHead[lang]}</p>
 			</div>
