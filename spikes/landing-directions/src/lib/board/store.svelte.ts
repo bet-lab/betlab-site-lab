@@ -37,6 +37,8 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 	const studies = new Set<Window>();
 	/** Documents that appeared while waiting, with the moment of each (its own clock) they were watched from. */
 	const fresh = new Map<Performance, number>();
+	/** Frames whose document has begun to leave (another page, a reload, Back or Forward) for one not watched yet. */
+	const going = new Set<Window>();
 	let started = false;
 	let ended = false;
 	let scan: ReturnType<typeof setTimeout> | undefined;
@@ -45,13 +47,14 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 		ended = true;
 		clearTimeout(scan);
 		for (const k of INPUT) removeEventListener(k, input, { capture: true });
-		for (const k of HISTORY) removeEventListener(k, step, { capture: true });
+		for (const k of HISTORY) removeEventListener(k, moved, { capture: true });
 		removeEventListener('blur', left, { capture: true });
 		for (const w of studies) {
 			try {
 				for (const k of INPUT) w.removeEventListener(k, input, { capture: true });
-				for (const k of HISTORY) w.removeEventListener(k, step, { capture: true });
+				for (const k of HISTORY) w.removeEventListener(k, moved, { capture: true });
 				w.removeEventListener('pagehide', soon, { capture: true });
+				w.removeEventListener('beforeunload', leaving, { capture: true });
 			} catch {
 				// The frame is gone.
 			}
@@ -59,6 +62,7 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 		// The store keeps these functions: let go of the frames' windows.
 		studies.clear();
 		fresh.clear();
+		going.clear();
 	};
 	const step = () => {
 		end();
@@ -71,6 +75,14 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 		if (e.type === 'keydown' && (key.repeat || MODIFIERS.has(key.key))) return;
 		step();
 	}
+	/** Back or Forward the browser made (a page can send these events itself). */
+	function moved(e: Event) {
+		if (e.isTrusted) step();
+	}
+	/** The document may be leaving for one reached by Back or Forward, which says so only once it appears. */
+	function leaving(e: Event) {
+		going.add(e.currentTarget as Window);
+	}
 	// Each frame's document is watched from its first moments, loaded or not (a load that keeps the
 	// frame's window gets the listeners again; adding the same listener twice adds it once). The frames
 	// are read on a timer, not on each screen (screens can pause while a frame loads, in WebKit), and
@@ -78,8 +90,10 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 	// a press or key in the moments before it is watched: its own record of its first input says so. The
 	// record is kept from the document's next screen on, so it is read on each round and, before the
 	// link opens, once more after that screen. It leaves out Escape in WebKit and holds a press until it
-	// ends. A document the frame reached by Back or Forward says so in its record of how it was opened.
-	// (The studies change their own address only with replaceState, which moves no history.)
+	// ends. A document the frame reached by Back or Forward says so in its record of how it was opened;
+	// one still on its way (its page answering slowly) is waited for before the link opens, when its
+	// predecessor has begun to leave. (The studies change their own address only with replaceState,
+	// which moves no history.)
 	const watch = (f: HTMLIFrameElement) => {
 		if (ended) return;
 		try {
@@ -88,8 +102,10 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 			if (!d || !w || seen.has(d)) return;
 			seen.add(d);
 			for (const k of INPUT) w.addEventListener(k, input, OPTS);
-			for (const k of HISTORY) w.addEventListener(k, step, OPTS);
+			for (const k of HISTORY) w.addEventListener(k, moved, OPTS);
 			w.addEventListener('pagehide', soon, OPTS);
+			w.addEventListener('beforeunload', leaving, OPTS);
+			going.delete(w);
 			studies.add(w);
 			if (started) fresh.set(w.performance, w.performance.now());
 		} catch {
@@ -114,6 +130,14 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 	}
 	const last = async () => {
 		look();
+		// A frame between documents: its next one (or five seconds; a navigation can end without one).
+		const limit = performance.now() + 5000;
+		while (!ended && going.size && performance.now() < limit) {
+			for (const w of going) if (w.closed) going.delete(w);
+			await new Promise((done) => setTimeout(done, 20));
+			look();
+		}
+		if (ended) return;
 		const screens: Promise<void>[] = [];
 		for (const f of document.querySelectorAll('iframe')) {
 			try {
@@ -149,7 +173,7 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 		});
 	}
 	for (const k of INPUT) addEventListener(k, input, OPTS);
-	for (const k of HISTORY) addEventListener(k, step, OPTS);
+	for (const k of HISTORY) addEventListener(k, moved, OPTS);
 	addEventListener('blur', left, OPTS);
 	frames();
 	return { end, last };
