@@ -299,9 +299,8 @@
 		inset: 0 0 auto;
 		z-index: 60;
 		height: var(--head);
-		background: rgb(6 13 22 / 0.95);
-		-webkit-backdrop-filter: blur(14px);
-		backdrop-filter: blur(14px);
+		/* the page's own ground, whole: nothing that passes under the head line shows through it */
+		background: rgb(6 13 22);
 		border-bottom: 1px dotted var(--rule);
 		transition:
 			background 0.3s,
@@ -309,14 +308,10 @@
 	}
 	.top.clear {
 		background: rgb(6 13 22 / 0);
-		-webkit-backdrop-filter: none;
-		backdrop-filter: none;
 		border-bottom-color: transparent;
 	}
 	.top.panelled {
 		background: var(--bg-2);
-		-webkit-backdrop-filter: none;
-		backdrop-filter: none;
 	}
 	.bar {
 		display: flex;
