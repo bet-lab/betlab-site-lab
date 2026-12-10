@@ -292,6 +292,11 @@ export async function startStage(o: StageOpts): Promise<() => void> {
 
 	// ---------------------------------------------------------------- live path
 	lenis = new Lenis({ lerp: 0.11, anchors: true, wheelMultiplier: 1 });
+	// The board's flow view is about to scroll the page itself: the glide gives way (it would carry the
+	// page back).
+	const giveWay = () => lenis?.reset();
+	window.addEventListener('flow:scroll', giveWay);
+	cleanups.push(() => window.removeEventListener('flow:scroll', giveWay));
 	const frameTop = (s: Sec, y: number) => {
 		if (y < s.T) return s.T - y;
 		const end = s.T + s.H - H;

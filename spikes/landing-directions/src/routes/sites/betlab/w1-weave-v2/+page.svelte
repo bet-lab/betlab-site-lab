@@ -20,14 +20,19 @@
 	// Smooth wheel scrolling (not for reduced motion; touch and keys stay native).
 	$effect(() => {
 		if (reduced) return;
-		let lenis: { destroy: () => void } | null = null;
+		let lenis: { destroy: () => void; reset: () => void } | null = null;
 		let gone = false;
 		import('lenis').then(({ default: Lenis }) => {
 			if (gone) return;
 			lenis = new Lenis({ lerp: 0.11, smoothWheel: true, autoRaf: true });
 		});
+		// The board's flow view is about to scroll the page itself: the glide gives way (it would carry
+		// the page back).
+		const giveWay = () => lenis?.reset();
+		window.addEventListener('flow:scroll', giveWay);
 		return () => {
 			gone = true;
+			window.removeEventListener('flow:scroll', giveWay);
 			lenis?.destroy();
 		};
 	});
