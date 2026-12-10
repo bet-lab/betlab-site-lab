@@ -125,7 +125,19 @@
 			followMuteUntil = performance.now() + 1500;
 			retries = [300, 900].map((ms) => setTimeout(go, ms));
 		}
-		timers.push(setTimeout(() => (shown = true), settle ? 900 : 0));
+		timers.push(
+			setTimeout(
+				() => {
+					shown = true;
+					// A play asked for while the page was being placed.
+					if (pendingPlay && pendingN === nav.n) {
+						pendingPlay = false;
+						play();
+					}
+				},
+				settle ? 900 : 0
+			)
+		);
 	}
 
 	// Explicit moves (open, ← →, a jump from the list or a pin).
@@ -256,8 +268,9 @@
 	let last = 0;
 	function play() {
 		const w = win();
-		// Not loaded yet: played once it has (the open move then starts it).
-		if (!w || !ready) {
+		// Not loaded yet: played once it has (the open move then starts it). Loaded but still being
+		// placed (hidden): played once it is shown.
+		if (!w || !ready || !shown) {
 			pendingPlay = true;
 			pendingN = nav.n;
 			onlive(true);
