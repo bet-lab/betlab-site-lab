@@ -49,7 +49,7 @@ export type Reel = {
 
 /**
  * `onready` is told when the canvas gets its first picture, and again if a new size leaves it
- * empty; `onfail` once, when the pictures are not coming (the first still, or two stills, failed).
+ * empty; `onfail` once, when the pictures are not coming (a still failed, or no canvas to draw on).
  */
 export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boolean) => void, onfail: () => void): Reel {
 	const ctx = canvas.getContext('2d', { alpha: false });
@@ -79,6 +79,14 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 			onfail();
 		}
 	};
+	// No 2D context (the browser could not allocate one): nothing will ever be drawn, so the still
+	// layout at once — told after this call returns, so the caller has its handle first.
+	if (!ctx)
+		queueMicrotask(() => {
+			if (failed || stopped) return;
+			failed = true;
+			onfail();
+		});
 
 	const fetchInto = (slot: Slot, src: string, at?: [number, number]) => {
 		slot.state = 1;
