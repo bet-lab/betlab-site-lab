@@ -1,0 +1,225 @@
+<script lang="ts">
+	// A research area's own page. Its head is the area's place with its dots at work. What follows
+	// is for reading: an area with a longer piece shows that piece in a reading column, an area
+	// without one shows three statements; then the software and the publications that belong to it,
+	// and the doors to the other areas.
+	import { approach, t } from '#lib/site/copy.js';
+	import { features, repos, repoUrl } from '#lib/site/facts.js';
+	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
+	import { getSite } from '../context.js';
+	import { say } from '../copy.js';
+	import Doors from '../Doors.svelte';
+	import Hero from '../Hero.svelte';
+	import WorkRow from '../WorkRow.svelte';
+
+	let { topic }: { topic: Topic } = $props();
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	const feature = $derived(topic.id === 'ai' || topic.id === 'exergy' ? features[topic.id] : undefined);
+	const statements = $derived(approach[topic.id]);
+	const tools = $derived(repos.filter((r) => areasOfTool(r.name).includes(topic.id)));
+	const papers = $derived(worksOf(topic.id));
+	const others = $derived(topics.filter((x) => x.id !== topic.id));
+</script>
+
+<svelte:head>
+	<title>{topic.name} · betlab</title>
+</svelte:head>
+
+<Hero {topic} />
+
+<p class="wrap facts">
+	<span>{topic.about[lang]}</span>
+	<span class="n">{say.inArea[lang](papers.length)}</span>
+	{#if tools.length}<span class="n">{say.tools[lang](tools.length)}</span>{/if}
+</p>
+
+{#if feature}
+	<article class="wrap piece" lang="en">
+		<header>
+			<h2>{feature.title}</h2>
+			{#if feature.venue}<p class="venue">{feature.venue}</p>{/if}
+		</header>
+		<div class="body">
+			{#each feature.body as p (p)}
+				<p>{p}</p>
+			{/each}
+		</div>
+	</article>
+{:else if statements}
+	<section class="wrap three">
+		{#each statements as s (s.head.en)}
+			<div>
+				<h2>{s.head[lang]}</h2>
+				<p>{s.body[lang]}</p>
+			</div>
+		{/each}
+	</section>
+{/if}
+
+{#if tools.length}
+	<section class="wrap block">
+		<div class="sec-head">
+			<h2 class="h-sec">{t.softwareInArea[lang]}</h2>
+			<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
+		</div>
+		<ul class="rows" lang="en">
+			{#each tools as r (r.name)}
+				<li class="tool">
+					<a href={r.docs ?? repoUrl(r.name)} rel="external">
+						<strong>{r.name}</strong>
+						<span>{r.about}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+{#if papers.length}
+	<section class="wrap block">
+		<div class="sec-head">
+			<h2 class="h-sec">{t.inThisArea[lang]}</h2>
+			{#if papers.length > 6}
+				<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
+			{/if}
+		</div>
+		<ul class="rows">
+			{#each papers.slice(0, 6) as w (w.title + w.venue)}
+				<WorkRow work={w} />
+			{/each}
+		</ul>
+	</section>
+{/if}
+
+<section class="wrap block more">
+	<div class="sec-head">
+		<h2 class="h-sec">{t.moreAreas[lang]}</h2>
+		<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
+	</div>
+	<Doors items={others} />
+</section>
+
+<style>
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 28px;
+		padding-block: 22px;
+		font-size: 15px;
+		color: var(--ink-2);
+	}
+	.facts .n {
+		color: var(--ink-3);
+		font-variant-numeric: tabular-nums;
+	}
+	.facts::after {
+		content: '';
+		flex-basis: 100%;
+		margin-top: 16px;
+		border-bottom: 1px dotted var(--rule);
+	}
+
+	/* ---- the longer piece: a column for reading ---- */
+	.piece {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 66ch);
+		gap: 28px clamp(32px, 6vw, 104px);
+		padding-top: clamp(40px, 6vw, 88px);
+	}
+	.piece h2 {
+		max-width: 20ch;
+		font-family: var(--display);
+		font-size: clamp(26px, 2.7vw, 38px);
+		line-height: 1.14;
+		font-weight: 360;
+		letter-spacing: -0.02em;
+		text-wrap: balance;
+	}
+	.venue {
+		margin-top: 16px;
+		font-size: 15px;
+		color: var(--ink-3);
+	}
+	.body {
+		display: grid;
+		gap: 1.25em;
+		font-size: 18.5px;
+		line-height: 1.72;
+		/* long text on a dark ground: one step below the brightest ink */
+		color: #d2d0ca;
+		text-wrap: pretty;
+	}
+	.body p:first-child::first-line {
+		color: var(--ink);
+	}
+
+	/* ---- three statements ---- */
+	.three {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: 0 clamp(28px, 4vw, 64px);
+		padding-top: clamp(40px, 6vw, 88px);
+	}
+	.three > div {
+		padding-block: 24px 28px;
+		border-top: 1px dotted var(--rule);
+	}
+	.three h2 {
+		font-family: var(--display);
+		font-size: clamp(24px, 2.3vw, 32px);
+		line-height: 1.1;
+		font-weight: 360;
+		letter-spacing: -0.02em;
+		color: var(--amber);
+	}
+	.three p {
+		margin-top: 14px;
+		max-width: 38ch;
+		font-size: 18px;
+		line-height: 1.6;
+		color: #d2d0ca;
+		text-wrap: pretty;
+	}
+
+	.block {
+		padding-top: clamp(64px, 8vw, 120px);
+	}
+	.tool a {
+		display: grid;
+		grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+		gap: 6px 32px;
+		padding: 20px 0;
+	}
+	.tool strong {
+		font-size: 18px;
+		font-weight: 520;
+		text-decoration: underline;
+		text-decoration-color: var(--rule);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.22em;
+		transition:
+			color 0.2s,
+			text-decoration-color 0.2s;
+	}
+	.tool a:hover strong {
+		color: var(--amber);
+		text-decoration-color: var(--amber);
+	}
+	.tool span {
+		color: var(--ink-2);
+	}
+	@media (max-width: 900px) {
+		.piece {
+			grid-template-columns: 1fr;
+		}
+		.body {
+			font-size: 17.5px;
+		}
+		.tool a {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

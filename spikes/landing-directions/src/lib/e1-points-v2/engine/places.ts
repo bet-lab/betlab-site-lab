@@ -1,0 +1,173 @@
+// The five places of the site, one for each research area: which plate each stands on, how the
+// camera looks at it, and which dots work there.
+import type { TopicId } from '#lib/site/topics.js';
+import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
+import type { FlowData } from './gl.js';
+import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
+import { air, FILL, ground, heat, samples, signals, WAVE, wire, type Net } from './work.js';
+
+/** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
+ *  phone · door: the small view of a place (the row of doors, the tiles) */
+export type Kind = 'wide' | 'phone' | 'door';
+
+export type Pose = {
+	cam: [number, number, number];
+	/** lens shift, in plate heights */
+	shift: [number, number];
+	/** focus distance from the camera */
+	focus: number;
+	aperture: number;
+	/** plate height ÷ the height the view would give it */
+	zoom?: number;
+};
+
+export type Plate = { file: string; aspect: number; horizon: number; rows: number };
+
+export type Place = {
+	id: TopicId;
+	plate: Plate;
+	/** a portrait plate for phone views, where there is one */
+	tall?: Plate;
+	/** what the windows do (see shaders.ts) */
+	mode: 0 | 1 | 2;
+	/** the clock starts again after this many seconds (0: it runs on) */
+	cycle: number;
+	/** the clock reaches this by the end of the place's stretch of the landing */
+	fill: number;
+	/** the clock at which the place's stills were taken; a page that opens on the place starts here */
+	moment: number;
+	/** how far the regions 1–3 dim while the dots work */
+	dim: [number, number, number];
+	zone?: (u: number, v: number, tall: boolean) => number;
+	/** busy plates: dots darker than the first brightness fade toward the third number, full from the second up */
+	cut?: [number, number, number];
+	/** [distance, brightness]: dots farther and darker than this thin out as the sky does */
+	far?: [number, number];
+	/** the view on arriving: the plate as photographed */
+	arrive: Pose;
+	work: Record<Kind, Pose>;
+	/** phone views: the plate's share of the view's height, and where its middle sits */
+	band: [number, number];
+	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
+	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }) => FlowData;
+};
+
+const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
+
+const lattice = (l: Lattice, seed: number): Win[] => {
+	const rand = mulberry32(seed);
+	const out: Win[] = [];
+	for (let r = 0; r < l.rows; r++) {
+		for (let c = 0; c < l.cols; c++) {
+			const u = l.x0 + c * l.dx, v = l.y0 + r * l.dy;
+			out.push({ u0: u - l.ww / 2, v0: v - l.wh / 2, u1: u + l.ww / 2, v1: v + l.wh / 2, lit: l.lit[r * l.cols + c] === '1', a: rand() * 3.6, b: 2.4 + rand() * 2 });
+		}
+	}
+	return out;
+};
+
+export const places: Place[] = [
+	{
+		id: 'probabilistic',
+		plate: { file: 's1', aspect: 16 / 9, horizon: 0.645, rows: 540 },
+		tall: { file: 's1p', aspect: 9 / 16, horizon: 0.552, rows: 960 },
+		mode: 1,
+		cycle: FILL + 9,
+		fill: FILL + 3,
+		moment: 13.5,
+		dim: [0.82, 0, 0],
+		zone: (_u, v, tall) => (v > (tall ? 0.578 : 0.682) ? 1 : 0),
+		arrive: still,
+		work: {
+			wide: { cam: [0, 0, 0.9], shift: [0.145, -0.05], focus: 4.8, aperture: 0.018 },
+			phone: { cam: [0, 0, 0.55], shift: [0, -0.02], focus: 5.2, aperture: 0.018 },
+			door: { cam: [0, 0, 0.25], shift: [0, -0.03], focus: 5.4, aperture: 0.018 }
+		},
+		band: [0.56, 0.36],
+		windows: (tall) => ({ wins: lattice(tall ? facadeTall : facade, 11) }),
+		build: (cloud, _kind, w) =>
+			samples(cloud, w.wins, 21, cloud.aspect < 1 ? { waterV: 0.574, cols: 96, peak: 0.3 } : { waterV: 0.676, cols: 168, peak: 0.25 })
+	},
+	{
+		id: 'ai',
+		plate: { file: 's2', aspect: 16 / 9, horizon: 0.685, rows: 540 },
+		mode: 2,
+		cycle: 0,
+		fill: 4 * WAVE,
+		moment: 3.2,
+		dim: [0, 0.45, 0],
+		arrive: { ...still, focus: 6.6 },
+		work: {
+			wide: { cam: [0.06, 0, 1.5], shift: [0.03, 0.035], focus: 5.5, aperture: 0.006 },
+			phone: { cam: [0, 0, 0.3], shift: [0, 0], focus: 6.4, aperture: 0.018 },
+			door: { cam: [0, 0, 0.3], shift: [0, 0.03], focus: 6.4, aperture: 0.012, zoom: 0.92 }
+		},
+		band: [0.44, 0.33],
+		zone: (u) => (u < 0.335 ? 1 : u < 0.665 ? 2 : 3),
+		windows: () => {
+			const wins: Win[] = [...lattice(hall, 3), ...plaza.map(([u0, v0, u1, v1]) => ({ u0, v0, u1, v1, lit: true, a: 0, b: 0 }))];
+			return { wins, net: wire(wins, hall.cols, hall.rows, 5) };
+		},
+		build: (cloud, _kind, w) => signals(cloud, w.wins, w.net ?? { links: [], wires: [] }, 31)
+	},
+	{
+		id: 'exergy',
+		plate: { file: 's3', aspect: 16 / 9, horizon: 0.585, rows: 540 },
+		mode: 0,
+		cycle: 0,
+		fill: 0,
+		moment: 6,
+		dim: [0, 0, 0],
+		far: [5.5, 0.34],
+		arrive: { ...still, focus: 1.9, aperture: 0.007 },
+		work: {
+			wide: { cam: [0.04, 0.01, 0.1], shift: [0.08, 0.1], focus: 1.8, aperture: 0.007 },
+			phone: { cam: [0, 0, 0.05], shift: [0.16, 0.06], focus: 1.85, aperture: 0.007 },
+			door: { cam: [0, 0, 0.05], shift: [0.11, 0.05], focus: 1.85, aperture: 0.007, zoom: 0.9 }
+		},
+		band: [0.5, 0.35],
+		build: (cloud) => heat(cloud, 41)
+	},
+	{
+		id: 'renewable',
+		plate: { file: 's4', aspect: 16 / 9, horizon: 0.64, rows: 540 },
+		mode: 0,
+		cycle: 0,
+		fill: 0,
+		moment: 6,
+		dim: [0.8, 0, 0],
+		zone: (_u, v) => (v > 0.69 ? 1 : 0),
+		arrive: { ...still, focus: 6 },
+		work: {
+			wide: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.225], focus: 3.4, aperture: 0.006 },
+			phone: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.14], focus: 3.4, aperture: 0.006 },
+			door: { cam: [0, -(EYE - 0.024), 0.25], shift: [0.18, -0.215], focus: 3.4, aperture: 0.006, zoom: 1.12 }
+		},
+		band: [0.5, 0.35],
+		build: (cloud, kind) => ground(cloud, 51, kind === 'phone' ? 0.6 : 1)
+	},
+	{
+		id: 'environment',
+		plate: { file: 's5', aspect: 16 / 9, horizon: 0.69, rows: 540 },
+		mode: 0,
+		cycle: 0,
+		fill: 0,
+		moment: 6,
+		dim: [0, 0.78, 0],
+		cut: [0.08, 0.4, 0.3],
+		zone: (u, v) => {
+			const s = (u - 0.678) / 0.262;
+			return s > 0 && s < 1 && v > 0.478 - 0.146 * s && v < 0.762 + 0.1 * s ? 2 : 0;
+		},
+		arrive: { ...still, focus: 1.9, aperture: 0.005 },
+		work: {
+			wide: { cam: [-0.03, 0, 0.12], shift: [-0.02, 0.01], focus: 1.9, aperture: 0.005 },
+			phone: { cam: [0, 0, 0.1], shift: [-0.34, 0], focus: 1.9, aperture: 0.005 },
+			door: { cam: [0, 0, 0.1], shift: [-0.36, 0.02], focus: 1.9, aperture: 0.005, zoom: 0.84 }
+		},
+		band: [0.56, 0.36],
+		build: (cloud) => air(cloud, 61)
+	}
+];
+
+export const placeOf = (id: TopicId) => places.find((p) => p.id === id)!;
