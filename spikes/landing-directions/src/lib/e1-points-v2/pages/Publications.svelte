@@ -4,6 +4,7 @@
 	// area. Each area has a sign made of a few dots; a publication carries the signs of its areas, and
 	// the sign of the area chosen (or pointed at) takes the light down the list. The choice is written
 	// into the address as `?area=<an area's address>` (the link an area's own page uses).
+	import { tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
@@ -30,13 +31,31 @@
 	 * The choice goes into the address too, in place of the current history entry, so that a reload,
 	 * the other language's link and a way back all keep it. Other parts of the query stay.
 	 */
-	const choose = (next: TopicId | 'all') => {
+	const choose = async (next: TopicId | 'all') => {
 		area = next;
 		const url = new URL(location.href);
 		const slug = topics.find((x) => x.id === area)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
 		void goto(url, { shallow: true, replace: true });
+		await tick();
+		bringListBack();
+	};
+
+	let bar = $state<HTMLElement>();
+	let list = $state<HTMLElement>();
+	/**
+	 * A reader who chose an area from deep inside the list (the bar stays on screen there) would be
+	 * left past the end of a shorter list, at the footer. Bring the start of the list back under the
+	 * bar then; a reader above the list stays where they are.
+	 */
+	const bringListBack = () => {
+		if (!bar || !list) return;
+		const stuck = getComputedStyle(bar).position === 'sticky';
+		const cover = stuck ? bar.getBoundingClientRect().bottom : (document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
+		const top = list.getBoundingClientRect().top;
+		if (top >= cover) return;
+		window.scrollTo({ top: window.scrollY + top - cover, behavior: 'instant' });
 	};
 
 	const byYear = (list: Work[]) => {
@@ -69,7 +88,7 @@
 	<p class="lead">{t.pubsLead[lang]}</p>
 </section>
 
-<div class="wrap bar">
+<div class="wrap bar" bind:this={bar}>
 	<div class="chips" role="group" aria-label={t.filterArea[lang]}>
 		<button class="chip" type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>
 			{t.allTopics[lang]}
@@ -101,7 +120,7 @@
 	</div>
 </div>
 
-<div class="wrap list">
+<div class="wrap list" bind:this={list}>
 	{#each parts as k (k.id)}
 		<section class="kind" id={k.id}>
 			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
