@@ -115,6 +115,24 @@
 		};
 	};
 
+	/** In a window too low for the words (the checked sizes from 240 px up all fit), a control that
+	 *  would fall past the bottom of the words' box (the index, an area's link) is hidden and cannot
+	 *  be reached: the areas still come with scrolling and the menu still leads to each. Measured on
+	 *  the untransformed layout whenever the box or anything in it changes size. */
+	let spill = $state({ index: false, act: topics.map(() => false) });
+	const fit: Attachment<HTMLElement> = (side) => {
+		const past = (e: HTMLElement | null) => !!e && e.offsetTop + e.offsetHeight > side.clientHeight + 1;
+		const check = () => {
+			const index = past(side.querySelector<HTMLElement>('.index'));
+			const act = [...side.querySelectorAll<HTMLElement>('.area .act')].map(past);
+			if (index !== spill.index || act.some((a, k) => a !== spill.act[k])) spill = { index, act };
+		};
+		const ro = new ResizeObserver(check);
+		ro.observe(side);
+		for (const e of side.children) ro.observe(e);
+		return () => ro.disconnect();
+	};
+
 	/** take the reader to an area's place in the pinned stage */
 	const go = (k: number) => {
 		if (!section || !pin) return;
@@ -177,6 +195,7 @@
 		     selection or the focus, so what is seen and what can be reached stay the same -->
 		<div
 			class="side"
+			{@attach fit}
 			inert={drawn < 1}
 			style:--in={drawn}
 			style:clip-path={drawn < 1 ? 'inset(0 max(0px, calc((1 - var(--in)) * var(--fl) - 56px)) 0 0)' : undefined}
@@ -190,12 +209,12 @@
 					<h2 lang="en">{topic.name}</h2>
 					<p class="about">{topic.about[lang]}</p>
 					<p class="lead">{topic.lead[lang]}</p>
-					<a class="act" href={site.to(`research/${topic.slug}/`)}>{e3.moreOn[lang]}</a>
+					<a class="act" class:spill={spill.act[k]} inert={spill.act[k]} href={site.to(`research/${topic.slug}/`)}>{e3.moreOn[lang]}</a>
 				</div>
 			{/each}
 			<!-- the index takes the focus (and shows) only once the opening has drawn in: before that the
 			     words ride under the picture's edge or are cut at it, and nothing in them can take the focus -->
-			<ol class="index" lang="en" aria-label={t.areas[lang]} inert={drawn < 1}>
+			<ol class="index" lang="en" aria-label={t.areas[lang]} inert={drawn < 1 || spill.index}>
 				{#each topics as topic, k (topic.id)}
 					<li class:on={current === k}>
 						<button type="button" onclick={() => go(k)} aria-current={current === k ? 'step' : undefined}>
@@ -392,6 +411,10 @@
 	}
 	.area .act {
 		margin-top: 14px;
+	}
+	/* past the words' box in a window too low for it: not shown, not reachable */
+	.area .act.spill {
+		visibility: hidden;
 	}
 	.index {
 		grid-area: 3 / 1;
