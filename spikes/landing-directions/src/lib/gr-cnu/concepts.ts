@@ -1,0 +1,40 @@
+// gr-cnu's list for the board's 비교 tab: one full-scroll recording per study (private clips kept out
+// of git, static/sites/gr-cnu/k/media/), with the study's name, its line and its elements in scroll
+// order. Everything is read from directions.ts and the elements, so a new study needs no line here.
+import type { Concept, ConceptGroup } from '../compare/concepts.js';
+import { grCnu } from '../board/projects/gr-cnu.js';
+
+const { studies, studyBySlug, boardElements, rounds } = grCnu.data;
+
+/** "name — line" (directions.ts nameKo) as its two parts. */
+function parts(nameKo: string): [string, string] {
+	const i = nameKo.indexOf(' — ');
+	return i < 0 ? [nameKo, ''] : [nameKo.slice(0, i), nameKo.slice(i + 3)];
+}
+
+// Board order (the 시안 tab's), so a study sits in the same place on every tab.
+const concepts: Concept[] = studies.map((s) => {
+	const [name, line] = parts(s.nameKo);
+	const original = s.revises ? studyBySlug.get(s.revises) : undefined;
+	return {
+		id: s.label,
+		slug: s.slug,
+		round: s.round as Concept['round'],
+		status: original ? `${s.round}차 수정판` : `${s.round}차`,
+		// A revision carries its original's name; its line says what it changed.
+		title: original ? parts(original.nameKo)[0] : name,
+		story: line || name,
+		flow: boardElements
+			.filter((e) => e.study === s.slug)
+			.sort((a, b) => a.at - b.at)
+			.map((e) => e.title)
+	};
+});
+
+const roundTitle: Record<number, string> = {
+	1: '1차 — 계열 넷을 랜딩 한 쪽으로'
+};
+
+export const groups: ConceptGroup[] = rounds
+	.map((r) => ({ title: roundTitle[r] ?? `${r}차`, items: concepts.filter((c) => c.round === r) }))
+	.filter((g) => g.items.length > 0);

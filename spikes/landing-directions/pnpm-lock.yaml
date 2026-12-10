@@ -20,6 +20,9 @@ importers:
       '@fontsource-variable/fraunces':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource-variable/hahmlet':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/hanken-grotesk':
         specifier: ^5.3.0
         version: 5.3.0
@@ -38,6 +41,12 @@ importers:
       '@fontsource-variable/newsreader':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource-variable/noto-sans-kr':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/noto-serif-kr':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@fontsource-variable/onest':
         specifier: ^5.3.1
         version: 5.3.1
@@ -53,6 +62,9 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource/ibm-plex-sans-kr':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@lucide/svelte':
         specifier: 1.82.0
         version: 1.82.0(svelte@5.59.2)
@@ -167,6 +179,9 @@ packages:
   '@fontsource-variable/fraunces@5.3.0':
     resolution: {integrity: sha512-9BYGySn4AHEJdgp9Z28tQ3X+laJMEOITXkQarZXeloWQZDq5oOvXJ3kDA8c7MGIfpogIaZfjrQBqmda8POOCKA==}
 
+  '@fontsource-variable/hahmlet@5.3.1':
+    resolution: {integrity: sha512-vWqc0LzRybdGO/syUlLgjDUyTIlOLQVocpMJ0i1Iqi+Kk2dk3xGbrr+HebLyIX6tjHKcjUS459ew1m+XEcZ0yg==}
+
   '@fontsource-variable/hanken-grotesk@5.3.0':
     resolution: {integrity: sha512-DOd0FqL+3cH2dfNy0JtSq9tUfxBz5mLmHMjTU0DOr3E9Zo6wxuatCl53DIPNrSPgCsnuKyM739BTIG5glCLirw==}
 
@@ -185,6 +200,12 @@ packages:
   '@fontsource-variable/newsreader@5.3.0':
     resolution: {integrity: sha512-rrzYi43qMpbzwuFtf9OkWH8sxAPVPcQQQEwXpPtwaKYeJ8yVg5aLs5kawmo1f2Q1t1M38TLmEKCkGVDsYwgdFw==}
 
+  '@fontsource-variable/noto-sans-kr@5.3.2':
+    resolution: {integrity: sha512-WdxYhoZ76gVkTyqsRN+9nC+IkfVbeTRmg0lLkm+e7WW4h4bs2wKlRYb8nbbQqKCe+MMwQcYvNgI2vT7lVEsDcw==}
+
+  '@fontsource-variable/noto-serif-kr@5.3.2':
+    resolution: {integrity: sha512-RCOCMgGz5szw5oFrBRpJPhbdSENMnneBDXJaM88a0fMgp2Totv01Frnh+MwMPU9MONR3JY5CeJmLCzdFGZzUUA==}
+
   '@fontsource-variable/onest@5.3.1':
     resolution: {integrity: sha512-xaaw6G4HDB2/RczsWLD/2bnib4ykmQlTlBUN3GOEOiyErilZukQWVJG95h9zwAy0i8KY+QzDa+COPfqhI72Acw==}
 
@@ -199,6 +220,9 @@ packages:
 
   '@fontsource/ibm-plex-mono@5.3.0':
     resolution: {integrity: sha512-eTgnZjZEGk1QtD3ZstF+Vclo2HLAni8YMy34/DxllwZvyz1lR/1RF/xTiAquOBO7MvqBx8D2Ig2WCPMVfdZu7Q==}
+
+  '@fontsource/ibm-plex-sans-kr@5.3.1':
+    resolution: {integrity: sha512-IxgGv2ZDqHmhuKcg7Zn8dev3iJFq+rapTM7OW5eenharc9RPuV3cqWoKpTOtRXFugMiffrdu+PgrpCYBm7TvkQ==}
 
   '@internationalized/date@3.12.4':
     resolution: {integrity: sha512-M1dEn4c1U1HsSlaVR8upZtSqvXrTkHDfv18H01uCSJyjVLDxnBR38v/fMxecmlwXKR4i9HeZcmgQAPE6A+aGJQ==}
@@ -970,6 +994,8 @@ snapshots:
 
   '@fontsource-variable/fraunces@5.3.0': {}
 
+  '@fontsource-variable/hahmlet@5.3.1': {}
+
   '@fontsource-variable/hanken-grotesk@5.3.0': {}
 
   '@fontsource-variable/ibm-plex-sans@5.3.0': {}
@@ -982,6 +1008,10 @@ snapshots:
 
   '@fontsource-variable/newsreader@5.3.0': {}
 
+  '@fontsource-variable/noto-sans-kr@5.3.2': {}
+
+  '@fontsource-variable/noto-serif-kr@5.3.2': {}
+
   '@fontsource-variable/onest@5.3.1': {}
 
   '@fontsource-variable/public-sans@5.3.0': {}
@@ -991,6 +1021,8 @@ snapshots:
   '@fontsource-variable/spline-sans-mono@5.3.0': {}
 
   '@fontsource/ibm-plex-mono@5.3.0': {}
+
+  '@fontsource/ibm-plex-sans-kr@5.3.1': {}
 
   '@internationalized/date@3.12.4':
     dependencies:

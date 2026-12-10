@@ -1,0 +1,223 @@
+/* The page's own tokens and base rules. Everything is under .mz, so no other study is touched;
+   the two rules on html and body only hold while this page is the open one (set by +page.svelte). */
+
+.mz {
+	--paper: #ffffff;
+	--ink: #141414;
+	--ink-2: #595959;
+	--rule: #dcdcdc;
+	--wash: #f3f3f2;
+	--pink: #f7729a;
+	--pink-pale: #fde6ec;
+	--serif: 'Noto Serif KR Variable', 'Noto Serif KR', 'Apple SD Gothic Neo', serif;
+	--sans: 'Noto Sans KR Variable', 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+	--gutter: 48px;
+	--measure: 1344px;
+	--head: 72px;
+
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--sans);
+	font-size: 16px;
+	line-height: 1.7;
+	font-weight: 400;
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+	font-synthesis: none;
+	overflow-x: clip;
+}
+
+@media (max-width: 760px) {
+	.mz {
+		--gutter: 20px;
+		--head: 56px;
+	}
+}
+
+.mz *,
+.mz *::before,
+.mz *::after {
+	box-sizing: border-box;
+}
+
+.mz h1,
+.mz h2,
+.mz h3,
+.mz p,
+.mz figure,
+.mz ul,
+.mz ol,
+.mz dl,
+.mz dd {
+	margin: 0;
+	padding: 0;
+}
+
+.mz ul,
+.mz ol {
+	list-style: none;
+}
+
+.mz a {
+	color: inherit;
+}
+
+.mz img {
+	display: block;
+	max-width: 100%;
+}
+
+.mz :focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
+}
+
+/* A section starts under one heavy ink rule; the rule is the ground the building stood on. */
+.mz .mz-wrap {
+	width: 100%;
+	max-width: calc(var(--measure) + 2 * var(--gutter));
+	margin-inline: auto;
+	padding-inline: var(--gutter);
+}
+
+.mz .mz-ground {
+	border-top: 3px solid var(--ink);
+}
+
+.mz .mz-h2 {
+	font-family: var(--serif);
+	font-weight: 700;
+	font-size: clamp(28px, 2.9vw, 42px);
+	line-height: 1.28;
+	letter-spacing: -0.035em;
+}
+
+/* Text links: an underline that thickens under the pointer. No arrows. */
+.mz .mz-link {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.28em;
+	font-weight: 500;
+	transition: text-decoration-color 0.2s;
+}
+
+.mz .mz-link:hover {
+	text-decoration-thickness: 2px;
+	text-decoration-color: var(--pink);
+}
+
+/* The one filled action: the colour of a mended place. */
+.mz .mz-act {
+	display: inline-flex;
+	align-items: center;
+	min-height: 48px;
+	padding: 0 22px;
+	background: var(--pink);
+	color: var(--ink);
+	font-weight: 500;
+	font-size: 15px;
+	text-decoration: none;
+	transition: background-color 0.2s;
+}
+
+.mz .mz-act:hover {
+	background: var(--ink);
+	color: var(--paper);
+}
+
+.mz .mz-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 12px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--ink-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.mz .mz-meta b {
+	font-weight: 500;
+	color: var(--ink);
+}
+
+/* A photograph keeps its place before it loads: the frame has the ratio and a quiet ground. */
+.mz .mz-frame {
+	position: relative;
+	display: block;
+	background: var(--wash);
+	overflow: hidden;
+}
+
+.mz .mz-frame img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* A frame whose piece is still on its way from the cover is drawn as its outline. */
+.mz .mz-frame[data-await] {
+	background: none;
+	box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.mz .mz-frame[data-await] img {
+	opacity: 0;
+}
+
+/* Sections reached from the menu stop below the fixed header. */
+.mz [id] {
+	scroll-margin-top: calc(var(--head) + 20px);
+}
+
+/* A record reached from a piece of the building is marked the way a mended place is. */
+.mz :target .mz-frame {
+	outline: 3px solid var(--pink);
+	outline-offset: 4px;
+}
+
+/* The pieces that fly from the building to their articles (flight.ts). */
+.mz .mz-flyers {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	pointer-events: none;
+	overflow: hidden;
+}
+
+.mz .mz-flyer {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: none;
+	overflow: hidden;
+	background: var(--wash);
+	will-change: transform, width, height;
+}
+
+.mz .mz-flyer img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+/* A photograph comes in grey, like a piece of the wall, and takes its colour once it is in place. */
+.mz.mz-on [data-arrive] img {
+	filter: grayscale(1) brightness(0.92);
+	transition: filter 0.8s ease;
+}
+
+.mz.mz-on [data-arrive].is-in img {
+	filter: none;
+}
+
+.mz.mz-on [data-arrive] {
+	will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mz .mz-flyers {
+		display: none;
+	}
+}
