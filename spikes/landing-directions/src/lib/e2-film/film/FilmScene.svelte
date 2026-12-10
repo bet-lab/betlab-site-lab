@@ -217,6 +217,9 @@
 				size();
 				kick();
 			} catch {
+				// A run that was let go while it loaded has nothing left to give up, and must not close
+				// the run that took its place.
+				if (mine !== token) return;
 				// The still stays; the canvas is not tried again on this page.
 				failed = true;
 				drop(true);

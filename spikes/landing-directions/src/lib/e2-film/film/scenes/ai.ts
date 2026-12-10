@@ -1,7 +1,8 @@
 // AI-driven forecasting and control: a crossroads and the buildings around it. Every roof carries,
 // as depth of one blue, the load forecast for that building a few steps ahead, so the roofs turn
 // before the load does; signals run along the wet streets between them. The panel draws the
-// district's measured load up to now and the forecast past it, with the forecast's spread.
+// district's load up to now and the forecast past it, with the forecast's spread. Both come from the
+// scene's own small model, not from a meter.
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, gauss, ring, rng, warm, type Scene } from '../types.js';
@@ -106,7 +107,7 @@ export const ai: Scene = {
 				}
 				const e = errs.values.reduce((a, b) => a + b, 0) / errs.values.length;
 				return {
-					title: lang === 'ko' ? '지구 부하: 측정값과 예측' : 'District load, measured and forecast',
+					title: lang === 'ko' ? '지구 부하: 지금까지와 예측' : 'District load, up to now and forecast',
 					rows:
 						lang === 'ko'
 							? [

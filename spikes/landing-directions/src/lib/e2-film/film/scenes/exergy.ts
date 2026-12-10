@@ -83,7 +83,7 @@ export const exergy: Scene = {
 			reading(lang) {
 				const curve = Array.from({ length: 33 }, (_, k) => pl.at(share(k / 32)).exergy / mouth);
 				return {
-					title: lang === 'ko' ? '굴뚝 입에서 대기까지, 배기 1 kg이 가진 것' : 'From the mouth of the stack to the air, per kg of exhaust',
+					title: lang === 'ko' ? '굴뚝 입에서 대기까지, 배기의 건공기 1 kg당' : 'From the mouth of the stack to the air, per kg of dry air in the exhaust',
 					rows:
 						lang === 'ko'
 							? [
