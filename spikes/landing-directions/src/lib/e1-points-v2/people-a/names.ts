@@ -36,7 +36,9 @@ export class NameDots {
 	readonly areas: TopicId[];
 	dots: Dots | null = null;
 	held = false;
-	/** asked for by the roster once the dots exist */
+	/** the name could not be read into dots and stays in its letters */
+	bare = false;
+	/** asked for by the roster once the dots exist, or once it is known there will be none */
 	onReady: (() => void) | null = null;
 
 	private g: CanvasRenderingContext2D | null;
@@ -70,7 +72,7 @@ export class NameDots {
 		this.look = { lit: this.litTo, rise: this.kind === 'head' ? 0.22 : 1, move: reducedMotion() ? 0 : 1, lensX: 0, lensY: 0, lens: 0, emph: 0, emphA: 0, dim: 0, t: clock(), flicker: 0 };
 		this.g = canvas.getContext('2d');
 		// no canvas to draw in: the name stays in its letters
-		if (!this.g) box.classList.add('bare');
+		if (!this.g) this.goBare();
 		// the pointer counts over the whole link (or the head) the name belongs to
 		this.surface = box.closest<HTMLElement>('a, [data-pa-lens]') ?? box;
 		this.surface.addEventListener('pointermove', this.onMove);
@@ -87,7 +89,7 @@ export class NameDots {
 	/** Reads the dots once the type is there. */
 	async start() {
 		// no canvas: the letters stand as they are, and the name never travels
-		if (!this.g) return;
+		if (!this.g) return this.onReady?.();
 		const s = parseFloat(getComputedStyle(this.box).fontSize) || 16;
 		try {
 			await document.fonts.load(`${WEIGHT} ${s}px ${FAMILY}`, this.person.name);
@@ -101,15 +103,34 @@ export class NameDots {
 	get ready() {
 		return !!this.dots;
 	}
+	/** the dots are read, or it is known there will be none */
+	get settled() {
+		return !!this.dots || this.bare;
+	}
+
+	private goBare() {
+		this.bare = true;
+		this.box.classList.add('bare');
+	}
 
 	private measure(first = false) {
 		if (this.dead || (!first && !this.dots)) return;
 		const s = parseFloat(getComputedStyle(this.box).fontSize) || 16;
 		const dpr = density();
 		if (s === this.size && dpr === this.dpr && this.dots) return;
+		const dots = sample(this.person.name, s, this.palette.length, hash(this.slug));
+		if (!dots) {
+			// the browser gives the type back blank or scrambled: a name already drawn keeps its
+			// dots at the old size; a name never drawn stays in its letters
+			if (!this.dots) {
+				this.goBare();
+				if (first) this.onReady?.();
+			}
+			return;
+		}
 		this.size = s;
 		this.dpr = dpr;
-		this.dots = sample(this.person.name, s, this.palette.length, hash(this.slug));
+		this.dots = dots;
 		this.bleed = Math.ceil(0.32 * s);
 		const w = this.dots.w + 2 * this.bleed;
 		const h = this.dots.h + 2 * this.bleed;

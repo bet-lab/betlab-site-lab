@@ -178,7 +178,7 @@ export class Roster {
 		this.settled = true;
 		this.opening = false;
 		this.skip = false;
-		for (const nd of [...this.arriving.keys()]) if (nd.ready) this.launch(nd);
+		for (const nd of [...this.arriving.keys()]) if (nd.settled) this.launch(nd);
 	}
 
 	private ready(nd: NameDots) {
@@ -189,8 +189,8 @@ export class Roster {
 		const a = this.arriving.get(nd);
 		this.arriving.delete(nd);
 		if (!a) return;
-		if (!this.sky || reducedMotion() || !nd.inView()) {
-			// nothing travels: the picture of the name that left goes with it
+		if (!this.sky || reducedMotion() || !nd.ready || !nd.inView()) {
+			// nothing travels (or the name stays in its letters): the picture of the name that left goes with it
 			if (a.src) this.sky?.dropStill();
 			return nd.land(a.lit);
 		}

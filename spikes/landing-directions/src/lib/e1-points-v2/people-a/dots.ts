@@ -71,12 +71,35 @@ export const hash = (text: string) => {
 export const pitchFor = (s: number) => Math.min(3.6, Math.max(2.2, 1.55 + 0.0115 * s));
 
 /**
+ * Whether the pixels read back can be the type: some of the box is covered, and the margin
+ * before the first letter is empty. A browser that blanks, fills or scrambles what a canvas
+ * gives back (a privacy setting) fails one of the two.
+ */
+const readable = (alpha: Uint8ClampedArray, cw: number, ch: number, margin: number) => {
+	let covered = 0;
+	let edge = 0;
+	let edgeAll = 0;
+	for (let j = 0; j < ch; j++)
+		for (let i = 0; i < cw; i++) {
+			const on = alpha[(j * cw + i) * 4 + 3] > 127;
+			if (on) covered++;
+			if (i < margin) {
+				edgeAll++;
+				if (on) edge++;
+			}
+		}
+	return covered > 0.02 * cw * ch && edge <= 0.02 * edgeAll;
+};
+
+/**
  * Reads a name into dots. `lights` is how many lights the name has (warm plus the person's own).
  * The line box is `s` high (line-height 1), as the element that holds the name.
+ * Null when the browser does not give the type back: the name then stays in its letters.
  */
-export const sample = (text: string, s: number, lights: number, seed: number): Dots => {
+export const sample = (text: string, s: number, lights: number, seed: number): Dots | null => {
 	const font = `${WEIGHT} ${s}px ${FAMILY}`;
-	const probe = document.createElement('canvas').getContext('2d')!;
+	const probe = document.createElement('canvas').getContext('2d');
+	if (!probe) return null;
 	probe.font = font;
 	const m = probe.measureText(text);
 	const w = m.width;
@@ -95,14 +118,23 @@ export const sample = (text: string, s: number, lights: number, seed: number): D
 	const c = document.createElement('canvas');
 	c.width = cw;
 	c.height = ch;
-	const g = c.getContext('2d', { willReadFrequently: true })!;
+	const g = c.getContext('2d', { willReadFrequently: true });
+	if (!g || !cw || !ch) return null;
 	g.scale(Q, Q);
 	g.font = font;
 	g.fillStyle = '#fff';
 	g.textBaseline = 'alphabetic';
 	g.fillText(text, -x0, base - y0);
-	const alpha = g.getImageData(0, 0, cw, ch).data;
-	c.width = c.height = 0;
+	let alpha: Uint8ClampedArray;
+	try {
+		alpha = g.getImageData(0, 0, cw, ch).data;
+	} catch {
+		return null;
+	} finally {
+		c.width = c.height = 0;
+	}
+	// the type starts 0.08 s in; the first 0.05 s is empty
+	if (!readable(alpha, cw, ch, Math.floor(0.05 * s * Q))) return null;
 	const at = (x: number, y: number) => {
 		const i = Math.round((x - x0) * Q);
 		const j = Math.round((y - y0) * Q);
@@ -159,6 +191,7 @@ export const sample = (text: string, s: number, lights: number, seed: number): D
 		}
 	}
 	const n = xs.length;
+	if (!n) return null;
 	const dots: Dots = {
 		n,
 		s,
