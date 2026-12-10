@@ -9,7 +9,7 @@
 	import { thumbOf, type BoardEl } from '../board/studies.js';
 	import { ROOT } from '../board-v2/model.js';
 	import FlowBar from './FlowBar.svelte';
-	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinsInDesktopUnits, toRef } from './flow.js';
+	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinId, pinsInDesktopUnits, toRef } from './flow.js';
 
 	type Props = {
 		/** The element shown in the panel (the still image is its thumbnail). */
@@ -35,6 +35,8 @@
 		reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		return () => {
 			cancelAnimationFrame(raf);
+			stop();
+			[...timers, ...retries].forEach(clearTimeout);
 		};
 	});
 
@@ -80,26 +82,43 @@
 	}
 
 	let timers: ReturnType<typeof setTimeout>[] = [];
+	/** The settling retries of the last move (playback cancels them: from then on it moves the page). */
+	let retries: ReturnType<typeof setTimeout>[] = [];
 	/** Scroll the study to a position (reference units, or the position for the layout on screen);
 	 * pages that settle late may move back, so set it again. The page length and layout are read at
 	 * each try: the page can grow while it settles, and a new frame size can switch its layout. */
 	function moveTo(target: number | ((phone: boolean) => number), settle: boolean) {
-		timers.forEach(clearTimeout);
+		[...timers, ...retries].forEach(clearTimeout);
 		timers = [];
+		retries = [];
 		const w = win();
 		if (!w) return;
 		const go = () => {
 			const ih = w.innerHeight || 1;
 			const len = Math.max(0, (w.document.documentElement.scrollHeight - ih) / ih);
 			const ph = phoneLayout(study, w);
+			const f = flowOf(study, ph);
 			const t = typeof target === 'function' ? target(ph) : target;
-			const y = Math.round(fromRef(t, len, flowOf(study, ph).length) * ih);
-			if (Math.abs(w.scrollY - y) > 8) w.scrollTo(0, y);
+			// The element the bar marks at a scroll position (as `measure` reads it; pages scroll by pixels).
+			const elAt = (py: number) => currentAt(f, toRef(py / ih, len, f.length))?.id;
+			const want = currentAt(f, t)?.id;
+			const max = Math.round(len * ih);
+			let y = Math.min(max, Math.max(0, Math.round(fromRef(t, len, f.length) * ih)));
+			// A target on the edge of an element's stretch can round onto the neighbour: take the nearest
+			// pixel that keeps the element.
+			if (want && elAt(y) !== want) {
+				const dy = [1, -1, 2, -2, 3, -3].find((d) => y + d >= 0 && y + d <= max && elAt(y + d) === want);
+				if (dy != null) y += dy;
+			}
+			// Instant: a study may ask for smooth scrolling (`scroll-behavior: smooth`), which would glide
+			// instead of jumping and be cut short by the settling retries.
+			if (Math.abs(w.scrollY - y) > 8 || (want && elAt(w.scrollY) !== want))
+				w.scrollTo({ top: y, left: 0, behavior: 'instant' });
 		};
 		go();
 		if (settle) {
 			followMuteUntil = performance.now() + 1500;
-			timers = [300, 900].map((ms) => setTimeout(go, ms));
+			retries = [300, 900].map((ms) => setTimeout(go, ms));
 		}
 		timers.push(setTimeout(() => (shown = true), settle ? 900 : 0));
 	}
@@ -119,15 +138,14 @@
 			const playback = pendingPlay?.study === study && pendingPlay.n === n ? pendingPlay : undefined;
 			const at = nav.at;
 			const e = el;
-			const desk = pinsInDesktopUnits(study);
 			const move = pendingMove?.study === study && pendingMove.n === n ? pendingMove : undefined;
 			pendingMove = undefined;
-			// Worked out for the layout on screen at each try. A pin of a study kept in desktop units is
-			// carried to that layout.
+			// Worked out for the layout on screen at each try. A pin's position comes in desktop units
+			// (`parsePin`) and is carried to that layout.
 			moveTo((ph) => {
 				if (move) return move.at(ph);
 				if (playback?.restart) return 0;
-				if (at != null) return ph && desk ? carryPos(study, at, false) : at;
+				if (at != null) return ph ? carryPos(study, at, false) : at;
 				return ph ? (e.phoneAt ?? e.at) : e.at;
 			}, true);
 			currentId = e.id;
@@ -142,12 +160,12 @@
 			}
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
-			if (playback || (nav.play && !reduced && !move)) playTimer = setTimeout(play, 1200);
+			if (playback || (nav.play && !reduced && !move)) playLater(1200);
 			pendingPlay = undefined;
 		});
 		return () => {
 			stop();
-			timers.forEach(clearTimeout);
+			[...timers, ...retries].forEach(clearTimeout);
 		};
 	});
 
@@ -159,7 +177,7 @@
 			// A new size can switch the study between its layouts (phone or desktop positions).
 			w.addEventListener('resize', onScroll, { passive: true });
 			// The person scrolling or pressing keys in the study stops playback.
-			const userStop = () => stop();
+			const userStop = () => (playing || playTimer) && stop();
 			w.addEventListener('wheel', userStop, { passive: true });
 			w.addEventListener('touchmove', userStop, { passive: true });
 			w.addEventListener('keydown', (e) => {
@@ -186,6 +204,9 @@
 			return;
 		}
 		stop();
+		// A move still settling would pull playback back (also after a pause): playback takes over.
+		retries.forEach(clearTimeout);
+		retries = [];
 		playing = true;
 		y = w.scrollY;
 		last = performance.now();
@@ -198,7 +219,9 @@
 			const ih = ww.innerHeight;
 			const end = ww.document.documentElement.scrollHeight - ih;
 			y = Math.min(end, y + (dt * ih * speed) / 4000);
-			ww.scrollTo(0, y);
+			// Instant: under `scroll-behavior: smooth` each frame's call would restart a glide and the
+			// page would not move (Chromium).
+			ww.scrollTo({ top: y, left: 0, behavior: 'instant' });
 			if (y >= end - 1) return stop();
 			playRaf = requestAnimationFrame(step);
 		};
@@ -206,9 +229,19 @@
 	}
 	/** Cancel active playback and any start waiting for the frame to settle. */
 	function stop() {
-		clearTimeout(playTimer);
 		playing = false;
 		cancelAnimationFrame(playRaf);
+		// A play still waiting to start (after opening or restarting) gives way to whatever came next.
+		clearTimeout(playTimer);
+		playTimer = undefined;
+	}
+	function playLater(ms: number) {
+		clearTimeout(playTimer);
+		playTimer = setTimeout(() => {
+			playTimer = undefined;
+			// Switched to still images meanwhile: no live study to play (and no turning it back on).
+			if (live) play();
+		}, ms);
 	}
 	function togglePlay() {
 		if (!frameReady) {
@@ -231,7 +264,7 @@
 			return;
 		}
 		moveTo(0, false);
-		playTimer = setTimeout(play, 300);
+		playLater(300);
 	}
 	/** Seek in the layout of the flow bar that received the input, including from a still. */
 	function seek(p: number) {
@@ -259,8 +292,7 @@
 		// A pin is in reference units too, so it points at the same scene from any screen size.
 		measure();
 		const desk = phone && pinsInDesktopUnits(study);
-		const at = desk ? carryPos(study, pos, true) : pos;
-		onpin(`${study}@${phone && !desk ? 'm' : ''}${(Math.round(at * 100) / 100).toFixed(2)}`);
+		onpin(pinId(study, desk ? carryPos(study, pos, true) : pos, phone && !desk));
 	}
 
 	let startX = 0;
