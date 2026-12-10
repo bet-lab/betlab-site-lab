@@ -116,19 +116,40 @@
 		</section>
 	{/if}
 
-	<section class="wrap sec others">
-		<div class="sec-head">
-			<h2 class="t-sec">{say.otherAreas[lang]}</h2>
-			<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
+	<section class="others last">
+		<div class="wrap">
+			<div class="sec-head">
+				<h2 class="t-sec">{say.otherAreas[lang]}</h2>
+				<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
+			</div>
+			<Doors items={others} />
 		</div>
-		<Doors items={others} />
 	</section>
 </div>
 
 <style>
 	.area {
 		--accent: var(--tone);
-		padding-bottom: clamp(88px, 9vw, 132px);
+	}
+	/* The page ends on the other areas' doors, which with the foot fill the last window. */
+	.others.last {
+		--rest: 238px;
+		margin-top: 40px;
+		padding-bottom: 48px;
+	}
+	.others :global(.sec-head) {
+		flex: none;
+		flex-wrap: wrap;
+		gap: 6px 24px;
+	}
+	@media (max-width: 900px) {
+		.others.last {
+			margin-top: 24px;
+			padding-bottom: 32px;
+		}
+		.others :global(.sec-head) {
+			margin-bottom: 16px;
+		}
 	}
 	.head {
 		position: relative;

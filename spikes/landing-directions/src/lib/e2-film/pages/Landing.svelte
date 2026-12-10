@@ -249,13 +249,13 @@
 	</div>
 </div>
 
-<section class="end" data-film="slate">
+<section class="end last" data-film="slate">
 	<div class="wrap">
 		<div class="end-head">
 			<h2 class="t-sec">{t.areas[lang]}</h2>
 			<p>{say.areasLead[lang]}</p>
 		</div>
-		<Doors items={topics} tall />
+		<Doors items={topics} />
 	</div>
 </section>
 
@@ -469,15 +469,13 @@
 		color: var(--ink-2);
 	}
 
-	/* The last screen: the doors and the foot fill one window exactly, so the page comes to rest with
-	   the head line, the five doors whole, and the foot. 552px is everything on it but the doors. */
+	/* The last screen, back on the film's slate: the five doors (`.last` sizes it to the window). */
 	.end {
-		--door: clamp(240px, calc(100svh - 552px), 520px);
 		background: var(--film);
 		color: #fff;
-		padding: calc(var(--head) + 28px) 0 28px;
 	}
 	.end-head {
+		flex: none;
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
@@ -488,6 +486,16 @@
 	.end-head p {
 		font-size: 16px;
 		color: var(--on-film-2);
+	}
+	@media (max-width: 900px) {
+		.end-head {
+			margin-bottom: 16px;
+		}
+	}
+	@media (max-width: 599px) {
+		.end-head p {
+			display: none;
+		}
 	}
 
 	/* A phone held upright: the frame above, its words and reading on the slate below. */

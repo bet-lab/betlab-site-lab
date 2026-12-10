@@ -72,7 +72,9 @@
 		const h = node?.offsetHeight ?? 64;
 		const behind = [...document.querySelectorAll<HTMLElement>('[data-film]')].find((el) => {
 			const r = el.getBoundingClientRect();
-			return r.top <= h * 0.5 && r.bottom > h;
+			// The line takes a dark ground as soon as that ground reaches its foot, so its own paper never
+			// hangs over the slate; a ground that ends exactly at the foot still lies behind all of it.
+			return r.top <= h + 1 && r.bottom > h - 1;
 		});
 		ground = !behind ? 'paper' : behind.dataset.film === 'slate' ? 'slate' : 'film';
 	};

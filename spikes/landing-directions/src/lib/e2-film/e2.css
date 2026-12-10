@@ -164,6 +164,22 @@
 	margin-bottom: 20px;
 }
 
+/* A page that ends on the doors: its last section and the foot fill one window exactly, so the page
+   comes to rest with the head line, the section's title, the doors whole, and the foot. The foot
+   reports its own height (--foot); --rest is everything else in that window but the frames. */
+.e2 .last {
+	--door: clamp(96px, calc(100svh - var(--foot, 279px) - var(--head) - var(--rest, 215px)), 520px);
+	display: flex;
+	flex-direction: column;
+	min-height: calc(100svh - var(--foot, 279px));
+	padding: calc(var(--head) + 28px) 0 28px;
+}
+.e2 .last > .wrap {
+	flex: 1 0 auto;
+	display: flex;
+	flex-direction: column;
+}
+
 /* Rows of a list, parted by hairlines. */
 .e2 .rows > li,
 .e2 .rows > div {
@@ -223,6 +239,21 @@
 	}
 	.e2 .sec {
 		margin-top: 68px;
+	}
+	.e2 .last {
+		padding: calc(var(--head) + 18px) 0 20px;
+	}
+}
+/* A window too short to hold the doors and the foot together: the foot alone is the last window. */
+@media (max-width: 599px) and (max-height: 649px),
+	(min-width: 600px) and (max-width: 900px) and (max-height: 699px),
+	(min-width: 901px) and (max-height: 649px) {
+	.e2:has(.last) > footer {
+		min-height: calc(100svh - var(--head));
+	}
+	/* There the head line's wordmark stands right above: the foot does not repeat it. */
+	.e2:has(.last) > footer .mark {
+		display: none;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

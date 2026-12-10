@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The foot of every page, on the film's own slate: where the lab is, the menu in the head line's
-	// order, and how to reach it.
+	// order, and how to reach it. It tells the page how tall it stands, so a page that ends on the
+	// doors can give them exactly the rest of the last window.
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { contact } from '#lib/site/facts.js';
@@ -8,9 +9,22 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
+
+	function stand(node: HTMLElement) {
+		const root = node.closest<HTMLElement>('.e2');
+		if (!root) return;
+		const tell = () => root.style.setProperty('--foot', `${node.getBoundingClientRect().height}px`);
+		const watch = new ResizeObserver(tell);
+		watch.observe(node);
+		tell();
+		return () => {
+			watch.disconnect();
+			root.style.removeProperty('--foot');
+		};
+	}
 </script>
 
-<footer data-film="slate">
+<footer data-film="slate" {@attach stand}>
 	<div class="wrap grid">
 		<div class="lab">
 			<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="l" /></a>
@@ -18,12 +32,12 @@
 			<p class="addr" lang="en">{contact.address}</p>
 		</div>
 		<nav aria-label="Site" lang="en">
-			<ul>
+			<ul class="menu">
 				{#each menu as m (m.id)}
 					<li><a href={site.to(m.path)}>{m.name}</a></li>
 				{/each}
 			</ul>
-			<ul>
+			<ul class="reach">
 				{#each ways as w (w.id)}
 					<li><a href={site.to(w.path)}>{w.name}</a></li>
 				{/each}
@@ -48,6 +62,9 @@
 
 <style>
 	footer {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
 		background: var(--film);
 		color: #fff;
 		padding: 44px 0 22px;
@@ -118,20 +135,53 @@
 	}
 	@media (max-width: 900px) {
 		footer {
-			padding: 44px 0 22px;
+			padding: 36px 0 20px;
 		}
 		.grid {
-			grid-template-columns: 1fr;
-			gap: 36px;
+			gap: 32px;
 		}
 		nav {
 			gap: 24px;
 		}
+		.base {
+			margin-top: 28px;
+		}
+	}
+	/* A phone: the head line's menu already holds the pages, so the foot keeps to where the lab is
+	   and how to reach it. */
+	@media (max-width: 599px) {
+		footer {
+			padding: 26px 0 14px;
+		}
+		.grid {
+			grid-template-columns: 1fr;
+			gap: 14px;
+		}
+		.mark {
+			margin-bottom: 12px;
+		}
+		.lab p {
+			font-size: 14px;
+			line-height: 1.5;
+		}
+		nav {
+			display: block;
+		}
+		.menu {
+			display: none;
+		}
+		.reach {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0 26px;
+		}
 		li a {
 			padding: 6px 0;
+			font-size: 15px;
 		}
 		.base {
-			margin-top: 40px;
+			margin-top: 14px;
+			padding-top: 12px;
 		}
 	}
 </style>
