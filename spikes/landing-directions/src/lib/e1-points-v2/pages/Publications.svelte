@@ -53,6 +53,13 @@
 	};
 
 	const shown = $derived(recent.filter((w) => (type === 'all' || w.type === type) && (area === 'all' || topicsOf(w).includes(area))));
+	// What a screen reader hears when a choice changes the list: the choices in force, never a count
+	// (the page shows no number of publications), or that nothing matches.
+	const status = $derived(
+		shown.length === 0
+			? t.none[lang]
+			: `${area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? '')} · ${t.filterType[lang]}: ${t.types[type][lang]}`
+	);
 	const years = $derived.by(() => {
 		const by: { year: number; items: Work[] }[] = [];
 		for (const w of shown) {
@@ -101,6 +108,7 @@
 				<button type="button" aria-pressed={type === k} onclick={() => chooseType(k)}>{t.types[k][lang]}</button>
 			{/each}
 		</div>
+		<p class="status" role="status">{status}</p>
 	</div>
 </div>
 
@@ -139,6 +147,18 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 10px 24px;
+	}
+	/* read out, not shown: the visible state of the choices is their pressed look */
+	.status {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		border: 0;
 	}
 	.list {
 		padding-top: 28px;
