@@ -32,6 +32,20 @@ export const items: EffectRef[] = [
 		title: '스크롤로 3D 세계를 통과한다',
 		what: '페이지가 내려가지 않는다. 스크롤이 카메라를 움직여 3D 장면 안을 지나간다.',
 		use: '미니어처 도시 안으로 들어가 건물과 설비 사이를 지나는 장면.'
+,
+		also: [
+			{
+				project: 'dartwork',
+				set: 'used',
+				section: 'main',
+				usedIn: ['dartwork/journey', 'dartwork/journey-v2'],
+				notes: {
+					'볼 것': '잿빛 얼음 세계 안을 스크롤이 카메라가 되어 지나가고, 고정폭 글자가 계기처럼 붙는다.',
+					'빌린 것': '스크롤이 카메라 위치가 되는 기법, 그리고 한 세계 안에서 단계마다 물질이 달라지는 구성.',
+					'두고 온 것': '얼음과 잿빛 단색, 계기 숫자, 소리 켜기.'
+				}
+			}
+		]
 	},
 	{
 		kind: 'effect',
@@ -149,6 +163,21 @@ export const items: EffectRef[] = [
 		title: '둥근 틀 안의 3D 오브젝트와 큰 글자',
 		what: '3D 물체가 든 큰 틀이 스크롤에 따라 움직이고, 화면 폭을 채우는 글자가 뒤따른다.',
 		use: '합류 안내처럼 힘을 줘야 하는 마무리 구역.'
+,
+		also: [
+			{
+				project: 'dartwork',
+				set: 'used',
+				section: 'main',
+				usedIn: ['dartwork/journey', 'dartwork/journey-v2'],
+				media: { dir: 'sites/dartwork/refs/media/used', clip: 'lusion.mp4', poster: 'lusion.jpg' },
+				notes: {
+					'볼 것': '밝은 바탕에 파란 3D 블록이 든 큰 틀이 스크롤에 따라 움직이고, 파란 리본 곡선이 글 위를 가로지르며 작업 목록으로 이어진다.',
+					'빌린 것': '기법만 — 스크롤이 카메라 위치가 되고, 컷 없이 깊이와 빛으로 다음 장면에 닿는 이동.',
+					'두고 온 것': '대행사 포트폴리오 구성(작업 목록, 수상, 큰 커서, 숫자 로더)과 파랑.'
+				}
+			}
+		]
 	},
 	{
 		kind: 'effect',
@@ -162,6 +191,21 @@ export const items: EffectRef[] = [
 		title: '그림은 고정, 글이 옆에서 흐른다',
 		what: '왼쪽의 표본 그림은 화면에 머물고 오른쪽 글만 흐른다. 글의 장이 바뀌면 그림도 바뀐다.',
 		use: '연구 주제를 깊게 설명하는 구역.'
+,
+		also: [
+			{
+				project: 'dartwork',
+				set: 'used',
+				section: 'ideas',
+				usedIn: ['dartwork/idea-apart'],
+				media: { dir: 'sites/dartwork/refs/media/used', clip: 'etched.mp4', poster: 'etched.jpg' },
+				notes: {
+					'볼 것': '밝은 회색 바탕에서 장비 그림 하나는 머물고 옆의 글만 흐르며, 글의 장이 바뀌면 그림도 바뀐다.',
+					'빌린 것': '물체 하나를 붙잡아 둔 고정 무대와, 그 옆에 사양서처럼 작게 놓인 글.',
+					'두고 온 것': '사람 사진과 투자자 이름 목록, 검은 버튼.'
+				}
+			}
+		]
 	},
 	{
 		kind: 'effect',

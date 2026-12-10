@@ -150,6 +150,22 @@ export const items: SiteRef[] = [
 		fonts: ['Fellix', 'PP Fraktion Mono'],
 		palette: ['#ffffff', '#000000', '#3452aa', '#4ebc9c', '#6e50aa', '#d29c7c'],
 		refero: { n: 8, id: 'c71f500b-0717-4a99-ac0d-709984bb60ce', keyframes: 8 }
+,
+		also: [
+			{
+				project: 'betlab',
+				set: 'used',
+				section: 'borrow',
+				usedIn: ['betlab/a-instrument', 'betlab/a2-instrument', 'betlab/a3-instrument', 'betlab/f1-flow'],
+				media: { dir: 'sites/betlab/refs-audience/media', clip: 'hume.mp4', poster: 'hume.jpg' },
+				notes: {
+					'볼 것': '어두운 첫 화면에서 점선 원과 작은 고정폭 글자가 데이터 위를 떠다니고, 아래로 가면 밝은 칸과 가는 선의 도해가 이어진다.',
+					'빌린 것': '조형 위를 떠다니는 레티클(점선 원과 눈금, 중심점)과 아주 작은 대문자 고정폭 라벨. 계측기라는 인상을 작게 준다.',
+					'두고 온 것': '레티클과 라벨 밖의 것 — 밝은 칸 구성, 사람 사진, 여러 색의 데이터 아트.'
+				},
+				aside: 'F1은 이 레티클을 주석에만 썼고, A3 v2와 F1 v2에서는 걷었습니다.'
+			}
+		]
 	},
 	{
 		kind: 'site',
@@ -294,6 +310,21 @@ export const items: SiteRef[] = [
 		fonts: ['Lausanne'],
 		palette: ['#000000', '#727272', '#ff7777'],
 		refero: { n: 17, id: '18a6de39-5549-40f5-87bd-c247e6ff5426', keyframes: 9 }
+,
+		also: [
+			{
+				project: 'betlab',
+				set: 'used',
+				section: 'main',
+				usedIn: ['betlab/f1-flow', 'betlab/f1-flow-v2'],
+				media: { dir: 'sites/betlab/refs-audience/media', clip: 'channel.mp4', poster: 'channel.jpg' },
+				notes: {
+					'볼 것': '검은 무대에 은빛으로 일렁이는 면과 한 줄 소개로 열고, 프로젝트마다 큰 사진·영상이 화면 폭을 채우며 이름은 작게 붙는다.',
+					'빌린 것': '검은 무대, 굵기 하나의 글자, 미디어가 곧 구조가 되는 배치, 작은 사실 캡션, 작은 내비.',
+					'두고 온 것': '산호색 제목과 Lausanne, 화면을 채우는 큰 글자, 은빛 입자 조각, 둥근 카드.'
+				}
+			}
+		]
 	},
 	{
 		kind: 'site',

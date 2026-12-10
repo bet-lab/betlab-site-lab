@@ -46,6 +46,25 @@ export type RefMedia = {
 	clipCaption?: string;
 };
 
+/** The same reference listed on another project's 참고 page too, under a site set of that project:
+ * where it goes there, what that project saw in it and built on it, and its recording at that page's
+ * stage size. On that page it is a site, whatever it is on its own, so its mark key there is
+ * `ref-<slug>`; its key on its own project's page does not change. */
+export type RefPlacement = {
+	/** The other project (an id of src/lib/hub/registry.ts). */
+	project: string;
+	/** A site set (sets.ts) and its heading, as RefTags. */
+	set: string;
+	section?: string;
+	/** 쓰인 시안 on that page, as RefTags (`<project>/<study>` or `<project>/idea-<slug>`). */
+	usedIn?: string[];
+	/** What that project saw in it, label → text, as a site's notes. */
+	notes: Record<string, string>;
+	aside?: string;
+	/** Its files on that page, when they are not the item's own (another stage size). */
+	media?: RefMedia;
+};
+
 type Common = {
 	/** Its name in its set: unique among the items of a kind within a project, and the key of the
 	 * marks on that project's board state (markKey in index.ts — `ref-<slug>` for a site). */
@@ -57,6 +76,8 @@ type Common = {
 	source: string;
 	tags: RefTags;
 	media: RefMedia;
+	/** Other projects whose 참고 page lists it too, each with what it is to that project. */
+	also?: RefPlacement[];
 };
 
 export type SiteRef = Common & {

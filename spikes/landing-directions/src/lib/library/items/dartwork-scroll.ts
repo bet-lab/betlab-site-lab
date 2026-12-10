@@ -457,6 +457,22 @@ export const items: SiteRef[] = [
 			'두고 올 것': '끝 직전에 톤이 다른 일러스트 포스터를 넣는 것. 다른 톤의 이미지가 끼면 흐름이 끊긴다.'
 		},
 		scores: { continuity: 2, fit: 4 }
+,
+		also: [
+			{
+				project: 'betlab',
+				set: 'used',
+				section: 'borrow',
+				usedIn: ['betlab/b-cinematic', 'betlab/b3-cinematic', 'betlab/b3-cinematic-v2', 'betlab/b3-cinematic-v8', 'betlab/b3-cinematic-v9'],
+				media: { dir: 'sites/betlab/refs-audience/media', clip: 'anduril.mp4', poster: 'anduril.jpg' },
+				notes: {
+					'볼 것': '첫 표어의 고정폭 글자가 뒤섞이다 제자리를 찾고, 제품 격자의 타일 위에 원형 표지와 작은 라벨이 붙는다.',
+					'빌린 것': '영상 속 사물에 붙는 원형 표지와 꺾인 가는 지시선, 타이핑되듯 나타나는 작은 고정폭 측정 라벨.',
+					'두고 온 것': '영상 가운데의 큰 헤드라인, 밝은 버튼 여럿, 굵은 디스플레이 서체.'
+				},
+				aside: 'B3는 이 지시선 라벨을 한 장면이 아니라 랜딩 전체의 장치로 넓혔습니다.'
+			}
+		]
 	},
 	{
 		kind: 'site',

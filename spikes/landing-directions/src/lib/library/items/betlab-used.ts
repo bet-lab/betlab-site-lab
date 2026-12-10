@@ -65,6 +65,21 @@ export const items: SiteRef[] = [
 			'빌린 것': '글보다 물체가 먼저 나오고, 회색 무대 위의 스튜디오 렌더가 화면을 채우는 구성.',
 			'두고 온 것': '제품 판매 구성(가격, 리뷰).'
 		}
+,
+		also: [
+			{
+				project: 'dartwork',
+				set: 'used',
+				section: 'ideas',
+				usedIn: ['dartwork/idea-apart'],
+				media: { dir: 'sites/dartwork/refs/media/used', clip: 'analogue.mp4', poster: 'analogue.jpg' },
+				notes: {
+					'볼 것': '스튜디오 조명 아래 하드웨어 하나가 화면을 차지하고, 밝은 회색 무대에서 제품마다 작은 제목과 버튼만 붙는다.',
+					'빌린 것': '밝은 은회색 무대 위에 스튜디오 사진 같은 물건 하나를 크게 세우는 구성.',
+					'두고 온 것': '제품 판매 구성(구매 버튼, 재고 띠)과 비스듬히 자른 색면.'
+				}
+			}
+		]
 	},
 	{
 		kind: 'site',
@@ -136,6 +151,21 @@ export const items: SiteRef[] = [
 			'두고 온 것': '녹색과 녹흑 바탕, 굵은 디스플레이, 전면 사진, 그라디언트 헤드라인.'
 		},
 		aside: '기호 조형의 재료는 betlab 쪽에서 땅속 온도장으로 바꾼 것입니다.'
+,
+		also: [
+			{
+				project: 'dartwork',
+				set: 'used',
+				section: 'ideas',
+				usedIn: ['dartwork/idea-shell'],
+				media: { dir: 'sites/dartwork/refs/media/used', clip: 'modal.mp4', poster: 'modal.jpg' },
+				notes: {
+					'볼 것': '검은 바탕에 초록 기호로 쌓은 조형이 밝아지고, 아래로 가면 코드 창과 고정폭 글자의 판이 이어진다.',
+					'빌린 것': '어두운 바탕과, 코드 창처럼 고정폭 글자로 짠 판.',
+					'두고 온 것': '초록 강조색과 초록 기호 조형, 고객사 로고 띠.'
+				}
+			}
+		]
 	},
 	{
 		kind: 'site',

@@ -17,7 +17,7 @@ import { items as dartworkUsed } from './items/dartwork-used.js';
 import { sets } from './sets.js';
 import { sources } from './sources.js';
 import { registry } from '#lib/hub/registry.js';
-import type { EffectRef, IdeaRef, RefItem, RefKind, RefSet, SiteRef } from './types.js';
+import type { EffectRef, IdeaRef, RefItem, RefKind, RefPlacement, RefSet, SiteRef } from './types.js';
 
 export type * from './types.js';
 export { sets, sources };
@@ -32,9 +32,39 @@ export const markKey = (item: RefItem) => `${prefix[item.kind]}-${item.slug}`;
 
 type OfKind = { site: SiteRef; effect: EffectRef; idea: IdeaRef };
 
-/** The items of a kind that a project's page lists, in the list's order. */
-export const itemsOf = <K extends RefKind>(project: string, kind: K): OfKind[K][] =>
-	library.filter((i): i is OfKind[K] => i.kind === kind && i.tags.projects.includes(project));
+/** An item as another project's page lists it (`also`): a site of that project's set, with that
+ * project's tags, notes and files; its name, address and source are its own. */
+const placed = (item: RefItem, p: RefPlacement): SiteRef => ({
+	kind: 'site',
+	slug: item.slug,
+	name: item.name,
+	url: item.url,
+	source: item.source,
+	tags: { projects: [p.project], set: p.set, section: p.section, usedIn: p.usedIn },
+	media: p.media ?? item.media,
+	notes: p.notes,
+	aside: p.aside
+});
+
+/** Everything a project's page lists: its own items, and other projects' items it lists too. */
+const shownIn = (project: string, list: RefItem[] = library): RefItem[] => [
+	...list.filter((i) => i.tags.projects.includes(project)),
+	...list.flatMap((i) => (i.also ?? []).filter((p) => p.project === project).map((p) => placed(i, p)))
+];
+
+/** The items of a kind that a project's page lists, in the list's order, except that the items of a
+ * set stand together and, inside it, under its headings in the set's order (the page makes a heading
+ * of each run of one section). The project's own items come first, so they place the sets; one listed
+ * from another project's item joins its set and heading after them. */
+export const itemsOf = <K extends RefKind>(project: string, kind: K): OfKind[K][] => {
+	const mine = shownIn(project).filter((i): i is OfKind[K] => i.kind === kind);
+	const firstOfSet = (set: string) => mine.findIndex((i) => i.tags.set === set);
+	const heading = (i: RefItem) => sets.find((s) => s.id === i.tags.set)?.sections?.findIndex((s) => s.id === i.tags.section) ?? 0;
+	return mine
+		.map((i, n) => ({ i, n, set: firstOfSet(i.tags.set), heading: heading(i) }))
+		.sort((a, b) => a.set - b.set || a.heading - b.heading || a.n - b.n)
+		.map((x) => x.i);
+};
 
 /** The sets those items are listed under, in the order of sets.ts. */
 export const setsOf = (project: string, kind: RefKind): RefSet[] => {
@@ -49,20 +79,36 @@ export const mediaUrl = (root: string, dir: string, file: string) => `${/^https?
 /** The projects of the hub (src/lib/hub/registry.ts): a tag naming another would list the item nowhere. */
 const projects = new Set(registry.flatMap((k) => k.projects.map((p) => p.id)));
 
-/** What is wrong with the list, one line each (none when it is sound): a key twice in a project, an
- * unknown project, set, section or source, a set of another kind, a malformed tag. */
+/** What is wrong with the list, one line each (none when it is sound): a key twice on a project's
+ * page (with the items it lists from elsewhere), an unknown project, set, section or source, a set of
+ * another kind, a malformed tag, a placement elsewhere that is not under a site set or has no notes. */
 export function problems(list: RefItem[] = library): string[] {
 	const out: string[] = [];
-	const seen = new Set<string>();
+	for (const p of projects) {
+		const seen = new Set<string>();
+		for (const i of shownIn(p, list)) {
+			if (seen.has(markKey(i))) out.push(`${i.kind} ${i.slug}: ${markKey(i)} twice in ${p}`);
+			seen.add(markKey(i));
+		}
+	}
 	for (const i of list) {
 		const name = `${i.kind} ${i.slug}`;
 		if (!/^[a-z0-9][a-z0-9-]*$/.test(i.slug)) out.push(`${name}: the slug is not lower-case letters, digits and hyphens`);
 		if (i.tags.projects.length === 0) out.push(`${name}: no project`);
-		for (const p of i.tags.projects) {
-			if (!projects.has(p)) out.push(`${name}: no project ${p} in the hub (src/lib/hub/registry.ts)`);
-			const key = `${p} ${markKey(i)}`;
-			if (seen.has(key)) out.push(`${name}: ${markKey(i)} twice in ${p}`);
-			seen.add(key);
+		for (const p of i.tags.projects) if (!projects.has(p)) out.push(`${name}: no project ${p} in the hub (src/lib/hub/registry.ts)`);
+		for (const a of i.also ?? []) {
+			const where = `${name} also in ${a.project}`;
+			if (!projects.has(a.project)) out.push(`${where}: no project ${a.project} in the hub (src/lib/hub/registry.ts)`);
+			if (i.tags.projects.includes(a.project)) out.push(`${where}: listed there already by its own tags`);
+			const set = sets.find((s) => s.id === a.set);
+			if (!set) out.push(`${where}: no set ${a.set}`);
+			else {
+				if (set.kind !== 'site') out.push(`${where}: set ${set.id} holds ${set.kind}; an item from elsewhere goes under a site set`);
+				if (a.section && !set.sections?.some((s) => s.id === a.section)) out.push(`${where}: no section ${a.section} in ${set.id}`);
+				if (!a.section && set.sections) out.push(`${where}: set ${set.id} has sections, the placement names none`);
+			}
+			if (Object.keys(a.notes).length === 0) out.push(`${where}: no notes`);
+			for (const u of a.usedIn ?? []) if (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(u)) out.push(`${where}: usedIn ${u} is not <project>/<study>`);
 		}
 		const set = sets.find((s) => s.id === i.tags.set);
 		if (!set) out.push(`${name}: no set ${i.tags.set}`);
