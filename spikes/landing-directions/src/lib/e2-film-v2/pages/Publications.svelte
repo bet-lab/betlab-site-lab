@@ -33,8 +33,7 @@
 	// an area is chosen in the bar: a page that never grows shorter under the reader puts back and
 	// forward, and a change of language, where they were, the foot of the page included; the list of an
 	// area no part was gone to in has none. A page drawn again (come back to from another page, or
-	// reloaded) gets the room back, and the reader their place, from what the router kept for that
-	// address (`capture` and `restore`, through the route's snapshot).
+	// reloaded) gets the room back where the reader's place asks for it (see `putBack`).
 	// The address is read in the browser only: a page written out ahead of time has no query. Come to
 	// from another page of the site, the list is set from the address before the page is drawn.
 	const coming = read(navigating.to?.url);
@@ -52,6 +51,26 @@
 		return now;
 	};
 
+	type Place = { x: number; y: number };
+	/**
+	 * The place a way back or forward comes to: the router keeps one for each entry of the history,
+	 * each part gone to included, however many entries the way spans. The router puts the reader
+	 * there itself, except between addresses an area was chosen across (written with `reset: false`,
+	 * so the focus stays on the bar); and a list drawn anew, without the room its last part had, may
+	 * end short of the place. Once the list stands, the room is laid if the place asks for it, and the
+	 * reader put there.
+	 */
+	const putBack = (at: Place | null) => {
+		if (!at) return;
+		if (!named && at.y > document.documentElement.scrollHeight - innerHeight + 1) {
+			lay();
+			flushSync();
+		}
+		if (Math.round(scrollY) !== Math.round(at.y)) scrollTo(at.x, at.y);
+	};
+	/** the place of the entry a way back or forward is coming to, until the list stands */
+	let coming_to: Place | null = navigating.type === 'popstate' ? (navigating.to?.scroll ?? null) : null;
+
 	/** the address an area chosen in the bar is being written into, while it is (see `choose`) */
 	let choosing = '';
 	// Moving within this page to another address (an area from elsewhere or from the bar, the other
@@ -59,28 +78,14 @@
 	// comes after the router has kept where the reader was on the address left, so a way back finds
 	// them there. An area chosen in the bar starts without room, and once the list is drawn and the
 	// reader left where they were, its start is brought back under the bar if they were deep in it.
-	onNavigate(({ from, to }) => {
+	onNavigate(({ from, to, type }) => {
 		if (!to?.route.id || to.route.id !== from?.route.id) return;
+		coming_to = type === 'popstate' ? to.scroll : null;
 		const chosen = choosing !== '' && to.url.href === choosing;
 		if (chosen) roomed = [];
 		take(to.url);
 		if (chosen) return bringListBack;
 	});
-
-	/** what a way back to this address needs: whether the list had its room, and where the reader was */
-	export const capture = () => ({ named, y: Math.round(scrollY) });
-	/** Called once the router is done with a way back or forward to an address: a room the list had
-	 *  then is laid again, and the reader put where they were. The router leaves the page where it is
-	 *  between addresses an area was chosen across (those are written with `reset: false`, so the
-	 *  focus stays on the bar), and a page without the room may have ended short of the place. */
-	export const restore = (kept: { named: boolean; y: number } | undefined) => {
-		if (!kept) return;
-		if (kept.named && !named) {
-			lay();
-			flushSync();
-		}
-		if (Math.round(scrollY) !== kept.y) scrollTo(scrollX, kept.y);
-	};
 
 	// A part typed into the address on this page: the room comes with it, then the part is brought up.
 	const onHash = async () => {
@@ -95,13 +100,19 @@
 	// brought to the part its address names; a page reloaded, or returned to from another site, is
 	// put back where the reader was, now that the list stands as it did. An old link's `type=` is let be.
 	afterNavigate(async ({ to, type }) => {
+		if (type === 'popstate') {
+			const at = coming_to;
+			coming_to = null;
+			putBack(at);
+			return;
+		}
 		if (type !== 'enter') return;
 		const now = take(to?.url);
 		const how = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
 		const was = how === 'reload' || how === 'back_forward' ? to?.scroll : null;
 		if (!was && !now.part) return;
 		await tick();
-		if (was) scrollTo(was.x, was.y);
+		if (was) putBack(was);
 		else bring(now.part);
 	});
 
