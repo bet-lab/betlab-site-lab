@@ -15,6 +15,7 @@ import { items as dartworkScroll } from './items/dartwork-scroll.js';
 import { items as dartworkIdeas } from './items/dartwork-ideas.js';
 import { sets } from './sets.js';
 import { sources } from './sources.js';
+import { registry } from '#lib/hub/registry.js';
 import type { EffectRef, IdeaRef, RefItem, RefKind, RefSet, SiteRef } from './types.js';
 
 export type * from './types.js';
@@ -44,8 +45,11 @@ export const setsOf = (project: string, kind: RefKind): RefSet[] => {
  * site root, e.g. '../../../'); a folder on another server is used as it is. */
 export const mediaUrl = (root: string, dir: string, file: string) => `${/^https?:\/\//.test(dir) ? '' : root}${dir}/${file}`;
 
+/** The projects of the hub (src/lib/hub/registry.ts): a tag naming another would list the item nowhere. */
+const projects = new Set(registry.flatMap((k) => k.projects.map((p) => p.id)));
+
 /** What is wrong with the list, one line each (none when it is sound): a key twice in a project, an
- * unknown set, section or source, a set of another kind, a malformed tag. */
+ * unknown project, set, section or source, a set of another kind, a malformed tag. */
 export function problems(list: RefItem[] = library): string[] {
 	const out: string[] = [];
 	const seen = new Set<string>();
@@ -54,6 +58,7 @@ export function problems(list: RefItem[] = library): string[] {
 		if (!/^[a-z0-9][a-z0-9-]*$/.test(i.slug)) out.push(`${name}: the slug is not lower-case letters, digits and hyphens`);
 		if (i.tags.projects.length === 0) out.push(`${name}: no project`);
 		for (const p of i.tags.projects) {
+			if (!projects.has(p)) out.push(`${name}: no project ${p} in the hub (src/lib/hub/registry.ts)`);
 			const key = `${p} ${markKey(i)}`;
 			if (seen.has(key)) out.push(`${name}: ${markKey(i)} twice in ${p}`);
 			seen.add(key);
