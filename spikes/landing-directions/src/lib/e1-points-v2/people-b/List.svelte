@@ -30,7 +30,15 @@
 	let focused = $state<string | null>(null);
 	let pressed = $state<string | null>(null);
 	let kept = $state<string | null>(null);
-	const active = $derived(hovered ?? pressed ?? focused ?? kept);
+	/**
+	 * the hand the reader used last. Each row above stays true to its own hand (a mouse resting on a
+	 * row still rests there after a finger has scrolled the list); this only says which of them leads,
+	 * on a device with a mouse, a keyboard and a touch screen at once.
+	 */
+	let lead = $state<'mouse' | 'key' | 'touch'>('mouse');
+	const active = $derived(
+		pressed ?? (lead === 'key' ? focused : null) ?? (lead === 'touch' ? kept : null) ?? hovered ?? focused ?? kept
+	);
 	let from: { x: number; y: number } | undefined;
 
 	$effect(() => {
@@ -51,19 +59,21 @@
 		from = { x: e.clientX, y: e.clientY };
 		kept = null;
 		hovered = slug;
+		lead = 'mouse';
 	};
 	const leave = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && hovered === slug) hovered = null;
 	};
+	// a finger on a row leads over a row the keyboard left open or a mouse rests on, also after it lifts;
+	// if the touch turns into a scroll, the mouse's row (still under it) comes back
 	const down = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType === 'mouse') return;
 		from = { x: e.clientX, y: e.clientY };
-		// a finger on a row takes over from a row the keyboard left open or a mouse rests on (a device with
-		// both), also after it lifts
-		kept = focused = hovered = null;
+		kept = null;
 		pressed = slug;
+		lead = 'touch';
 	};
-	// a finger lifted: the row it was on stays open like a row come back to, and gives way to the keyboard
+	// a finger lifted: the row it was on stays open like a row come back to
 	const up = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' || pressed !== slug) return;
 		pressed = null;
@@ -71,11 +81,13 @@
 	};
 	const lift = () => (pressed = null);
 	const focus = (slug: string) => () => {
-		from = undefined;
-		kept = null;
-		// a row reached with the keyboard opens even while a mouse rests on another, or a finger was last on one
-		if (moves.byKey) hovered = pressed = null;
 		focused = slug;
+		// a row reached with the keyboard leads, even while a mouse rests on another or a finger was last on one
+		if (moves.byKey) {
+			from = undefined;
+			kept = pressed = null;
+			lead = 'key';
+		}
 	};
 	const blur = (slug: string) => () => {
 		if (focused === slug) focused = null;
