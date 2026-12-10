@@ -6,7 +6,7 @@
 	// stays under the head line while the list passes.
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { navigating } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
@@ -27,8 +27,6 @@
 		part: kinds.find((k) => `#${k}` === url?.hash) ?? ''
 	});
 	const bring = (part: string) => document.getElementById(part)?.scrollIntoView({ block: 'start', behavior: 'instant' });
-	/** whether the window has come to the end of the page, where a way back would have been cut short */
-	const atEnd = () => scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
 
 	// The address is read in the browser only: a page written out ahead of time has no query, so a
 	// page opened afresh is drawn with every area and set from its address once it is up. Come to from
@@ -37,32 +35,51 @@
 	const coming = read(navigating.to?.url);
 	let area = $state<TopicId | 'all'>(coming.area);
 	/**
-	 * The part a link was followed to. The last part can be short enough that the page would end
-	 * before its title came up under the bar; the part followed to is given that room, and only it,
-	 * so a list read from the top still ends where it ends.
+	 * The parts links were followed to while this list has been open. The last part can be short
+	 * enough that the page would end before its title came up under the bar; the list is given that
+	 * room at its end, and only once a part is followed to, so a list read from the top still ends
+	 * where it ends. The room is kept until the area changes: a page that never grows shorter under
+	 * the reader brings back and forward to where they were, the foot of the page included.
 	 */
-	let reached = $state(coming.part);
-
-	// An old link's `type=` is let be. A part named in an address the page was not yet set for (a page
-	// opened afresh, or this page asked again for another part) is brought up once it has its room.
-	afterNavigate(async ({ to, type }) => {
-		const now = read(to?.url);
-		const changed = now.area !== area || now.part !== reached;
+	let followed = $state<string[]>(coming.part ? [coming.part] : []);
+	const follow = (part: string) => {
+		if (!followed.includes(part)) followed = [...followed, part];
+	};
+	const take = (url: URL | null | undefined) => {
+		const now = read(url);
 		area = now.area;
-		reached = now.part;
-		if (!now.part || !changed || type === 'popstate') return;
-		await tick();
-		bring(now.part);
+		followed = now.part ? [now.part] : [];
+		return now;
+	};
+
+	// Moving within this page to another address (an area from elsewhere, the other language, back
+	// and forward across them), the list is set before it is drawn, as above.
+	onNavigate(({ from, to }) => {
+		if (to?.route.id && to.route.id === from?.route.id) take(to.url);
 	});
 
-	// Back and forward between the parts of this page move only the `#`: the part come back to is
-	// given its room, and if the way back was cut short at the end of the page, its title is brought up.
+	// A page opened afresh is set once it is up, then brought to the part its address names; a page
+	// reloaded, or returned to from another site, is put back where the reader was, now that the list
+	// stands as it did. An old link's `type=` is let be.
+	afterNavigate(async ({ to, type }) => {
+		if (type !== 'enter') return;
+		const now = take(to?.url);
+		if (!now.part && now.area === 'all') return;
+		const was = to?.scroll;
+		const how = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
+		await tick();
+		if (how === 'reload' || how === 'back_forward') {
+			if (was) scrollTo(was.x, was.y);
+		} else if (now.part) bring(now.part);
+	});
+
+	// A part named after `#` that no link here was followed to (an address typed in) is given its
+	// room and brought up. Back and forward between parts already followed need nothing: the page
+	// has kept its length, so the reader is put back where they were.
 	const onHash = async () => {
 		const part = read(new URL(location.href)).part;
-		if (part === reached) return;
-		const cut = atEnd();
-		reached = part;
-		if (!part || !cut) return;
+		if (!part || followed.includes(part)) return;
+		follow(part);
 		await tick();
 		bring(part);
 	};
@@ -73,6 +90,7 @@
 	const choose = async (id: TopicId | 'all') => {
 		if (id === area) return;
 		area = id;
+		followed = [];
 		const url = new URL(location.href);
 		const slug = topics.find((x) => x.id === area)?.slug;
 		if (slug) url.searchParams.set('area', slug);
@@ -118,6 +136,25 @@
 	// (the page shows no number of publications), and that nothing matches when so.
 	const areaName = $derived(area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? ''));
 	const status = $derived(parts.length === 0 ? `${areaName} — ${t.none[lang]}` : areaName);
+
+	/** of the parts followed to, the one furthest down the list: the room that serves it serves the rest */
+	const deepest = $derived(parts.filter((k) => followed.includes(k.id)).at(-1)?.id);
+	/**
+	 * The room at the end of the list measures how far that part's title stands above the list's end;
+	 * the style makes up what a window less the head line, the bar and the foot still lacks.
+	 */
+	const fit =
+		(part: string): Attachment<HTMLElement> =>
+		(node) => {
+			const measure = () => {
+				const title = document.getElementById(part);
+				if (title) node.style.setProperty('--below', `${node.getBoundingClientRect().top - title.getBoundingClientRect().top}px`);
+			};
+			measure();
+			const watch = new ResizeObserver(measure);
+			if (node.parentElement) watch.observe(node.parentElement);
+			return () => watch.disconnect();
+		};
 
 	/** whether the bar has come up against the head line and stays there */
 	let stuck = $state(false);
@@ -179,7 +216,7 @@
 			{#if parts.length > 1}
 				<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
 					{#each parts as k (k.id)}
-						<a href="#{k.id}" onclick={() => (reached = k.id)}>{t.pubKinds[k.id][lang]}</a>
+						<a href="#{k.id}" onclick={() => follow(k.id)}>{t.pubKinds[k.id][lang]}</a>
 					{/each}
 				</nav>
 			{/if}
@@ -189,7 +226,7 @@
 
 	<div class="wrap list" bind:this={list}>
 		{#each parts as k (k.id)}
-			<section class="kind" class:reached={reached === k.id} id={k.id}>
+			<section class="kind" id={k.id}>
 				<h2 class="t-sec">{t.pubKinds[k.id][lang]}</h2>
 				{#each k.years as group (group.year)}
 					<section class="by-year">
@@ -205,6 +242,7 @@
 		{:else}
 			<p class="none">{t.none[lang]}</p>
 		{/each}
+		{#if deepest}<div class="room" {@attach fit(deepest)}></div>{/if}
 	</div>
 </div>
 
@@ -285,10 +323,10 @@
 	.kind:first-child {
 		margin-top: 44px;
 	}
-	/* Room for the part followed to: a window less the head line, the bar, the gap above the rule,
-	   and the foot that follows the list. */
-	.kind.reached {
-		min-height: calc(100lvh - var(--head) - var(--bar, 0px) - 28px - var(--foot, 0px));
+	/* Room for the parts followed to: what a window less the head line, the bar, the gap above the
+	   rule and the foot that follows the list lacks below the furthest one's title. */
+	.room {
+		height: max(0px, calc(100lvh - var(--head) - var(--bar, 0px) - 28px - var(--foot, 0px) - var(--below, 100lvh)));
 	}
 	.kind .by-year {
 		margin-top: 22px;
@@ -322,8 +360,8 @@
 		.kind:first-child {
 			margin-top: 36px;
 		}
-		.kind.reached {
-			min-height: calc(100lvh - var(--head) - 20px - var(--foot, 0px));
+		.room {
+			height: max(0px, calc(100lvh - var(--head) - 20px - var(--foot, 0px) - var(--below, 100lvh)));
 		}
 		.kind .by-year {
 			margin-top: 18px;
