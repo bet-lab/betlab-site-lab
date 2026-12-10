@@ -3,4 +3,4 @@
 	import HubForward from '#lib/hub/HubForward.svelte';
 </script>
 
-<HubForward base="./" />
+<HubForward base="./" legacyBoard />

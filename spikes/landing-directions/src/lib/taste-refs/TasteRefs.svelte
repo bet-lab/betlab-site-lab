@@ -216,23 +216,29 @@
 		}
 	}
 
+	/** Attribute the response to the submitted project and keep any text typed while it was pending. */
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!ref || sending || text.trim() === '') return;
 		sending = true;
 		sendNote = '';
+		const submitted = text;
+		const recipient = projectLabel;
+		const target = tasteTarget(ref);
 		try {
 			const res = await fetch(boardApi(sendTo), {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify({ op: 'request.add', targets: [tasteTarget(ref)], text: text.trim() })
+				body: JSON.stringify({ op: 'request.add', targets: [target], text: submitted.trim() })
 			});
 			if (!res.ok) throw new Error(String(res.status));
-			text = '';
-			sendNote = `${projectLabel} 보드의 요청함에 남겼습니다.`;
+			if (ref && tasteTarget(ref) === target) {
+				if (text === submitted) text = '';
+				sendNote = `${recipient} 보드의 요청함에 남겼습니다.`;
+			}
 			await loadSent();
 		} catch {
-			sendNote = `${projectLabel} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`;
+			if (ref && tasteTarget(ref) === target) sendNote = `${recipient} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`;
 		} finally {
 			sending = false;
 		}

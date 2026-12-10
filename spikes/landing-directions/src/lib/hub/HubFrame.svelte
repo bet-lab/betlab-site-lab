@@ -41,6 +41,7 @@
 	import { replaceState } from '$app/navigation';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import appCss from '#lib/board-v6/app.css?url';
+	import { hubTitle } from './registry.js';
 
 	let {
 		base,
@@ -79,10 +80,15 @@
 		return tabs.find((t) => t.id === id)?.id ?? tabs[0].id;
 	}
 
-	/** Scrolls to an anchor of the view once it is in the page. */
+	/** Scrolls to the decoded anchor, or its literal name when it contains a bare percent sign. */
 	function toAnchor(hash: string) {
 		if (hash.length < 2) return;
-		const id = decodeURIComponent(hash.slice(1));
+		let id = hash.slice(1);
+		try {
+			id = decodeURIComponent(id);
+		} catch {
+			// A literal percent sign is valid in an element id.
+		}
 		void tick().then(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView()));
 	}
 
@@ -172,7 +178,7 @@
 <svelte:window onpopstate={onPop} />
 
 <svelte:head>
-	<title>{title}</title>
+	<title>{hubTitle(title)}</title>
 	<link rel="stylesheet" href={cssHref} />
 </svelte:head>
 

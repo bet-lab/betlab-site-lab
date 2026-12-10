@@ -8,6 +8,13 @@
 // Plain data with no imports: the root layout reads it on every page to tell a listed page from a
 // study, so a study loads nothing more than this.
 
+/** The hub's own name: at the top of its sidebar and after every working page's title in the
+ * browser's tab. */
+export const hubName = '웹페이지 제작 허브';
+
+/** A working page's title in the browser's tab: the page, then the hub. */
+export const hubTitle = (page: string) => `${page} · ${hubName}`;
+
 /** A page's icon in the hub's navigation; projects.ts maps each name to its drawing. */
 export type HubIcon = 'board' | 'type' | 'library' | 'swatches';
 
@@ -63,6 +70,12 @@ export const registry: RegistryKind[] = [
 				name: 'dartwork',
 				about: '회사 홈페이지',
 				pages: [page('board', '시안을 고르고 요청한다'), page('brand', '워드마크 후보 비교'), page('refs', '방향 후보로 모은 참고 사이트')]
+			},
+			{
+				id: 'gr-cnu',
+				name: 'GR 인재양성',
+				about: '사업단 공개 사이트',
+				pages: [page('board', '시안을 고르고 요청한다'), page('brand', '이름 표기와 기준선의 색·서체'), page('refs', '구역별 참고 사이트와 계열 후보')]
 			}
 		]
 	}

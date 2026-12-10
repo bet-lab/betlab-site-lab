@@ -18,7 +18,7 @@
 	import { parseTasteTarget, tasteHref } from '../taste-refs/target.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import type { BoardRequest } from '../board/types.js';
-	import { clearBasket, toggleBasket, ui } from '../board/ui.svelte.js';
+	import { basketSnapshot, clearBasket, toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
 
@@ -37,15 +37,19 @@
 	const confirmed = $derived(new Set(board.base.requests.map((r) => r.id)));
 	const canSend = $derived(!sending && (ui.basket.length > 0 || text.trim() !== ''));
 
+	/** Send the current draft and remove only the text and targets that were acknowledged. */
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!canSend) return;
 		sending = true;
-		const ok = await board.send({ op: 'request.add', targets: [...ui.basket], text: text.trim() });
+		const submitted = text;
+		const basket = basketSnapshot();
+		const targets = basket.map((entry) => entry.id);
+		const ok = await board.send({ op: 'request.add', targets, text: submitted.trim() });
 		sending = false;
 		if (ok) {
-			text = '';
-			clearBasket();
+			if (text === submitted) text = '';
+			clearBasket(basket);
 			toast.success('보냈다', { description: '대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 단다.' });
 		}
 	}

@@ -17,6 +17,18 @@ export const sources: RefSource[] = [
 		what: '7차 컨셉 다섯이 구조나 움직임을 빌려 온 사이트의 녹화'
 	},
 	{
+		id: 'betlab-observe-7',
+		date: '2026-12-04',
+		session: 'betlab 랜딩 새 시안 — Refero·Magnific',
+		what: '7차 컨셉을 찾을 때 스크롤만 관찰하고 녹화하지 않은 사이트 — 열두 장은 다시 찍음'
+	},
+	{
+		id: 'betlab-observe-3',
+		date: '2026-12-03',
+		session: 'betlab 홈페이지 디자인 방향·시안',
+		what: '3차 컨셉 참고 시트에 붙인 사이트 — 열두 장은 다시 찍음'
+	},
+	{
 		id: 'betlab-notes-1',
 		date: '2026-12-03',
 		session: 'betlab 홈페이지 디자인 방향·시안',
@@ -81,5 +93,17 @@ export const sources: RefSource[] = [
 		date: '2026-12-09',
 		session: 'dartwork 랜딩 PoC — 둘째 묶음',
 		what: '첫 묶음과도 서로도 겹치지 않는 랜딩 구상, 둘째 묶음'
+	},
+	{
+		id: 'gr-cnu-refero',
+		date: '2026-12-10',
+		session: 'GR 인재양성 공개 사이트 — 허브 등록과 레퍼런스 탐색',
+		what: 'Refero 스타일에서 고른 구역별 후보 — 첫 장면, 과정 소개, 공지·뉴스, 활동'
+	},
+	{
+		id: 'gr-cnu-captured',
+		date: '2026-12-10',
+		session: 'GR 인재양성 공개 사이트 — 허브 등록과 레퍼런스 탐색',
+		what: '실제 사이트를 열어 첫 화면부터 끝까지 찍은 구역별 후보'
 	}
 ];

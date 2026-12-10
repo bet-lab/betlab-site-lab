@@ -12,6 +12,8 @@
 - `docs/superpowers/specs/` — 홈페이지 설계 기록(진행 중).
 - dartwork 홈페이지 시안 — 같은 앱의 `/sites/dartwork/` 아래(`src/routes/sites/dartwork/`, `src/lib/dartwork/`). 설계 기록은
   `docs/dartwork/`.
+- 그린리모델링 인재양성 사업단 공개 사이트 시안 — 같은 앱의 `/sites/gr-cnu/` 아래(`src/routes/sites/gr-cnu/`,
+  `src/lib/gr-cnu/`). 설계 기록은 `docs/gr-cnu/`.
 
 ## 읽을 때 알아 둘 것
 

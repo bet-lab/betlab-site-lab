@@ -13,6 +13,7 @@
 	import shellCss from './shell.css?url';
 	import ProjectSwitch from './ProjectSwitch.svelte';
 	import { rememberProject } from './home.js';
+	import { hubName } from './registry.js';
 	import { pathOf, type HubHere, type HubPage } from './projects.js';
 
 	let { here, children }: { here: HubHere; children: Snippet } = $props();
@@ -190,7 +191,7 @@
 		<span class="hub-bar-where"><span class="hub-bar-project">{here.project.name}</span><span aria-hidden="true">/</span>{here.page.label}</span>
 	</div>
 	{#if drawer}<button class="hub-scrim" type="button" aria-label="탐색 닫기" tabindex="-1" onclick={closeDrawer}></button>{/if}
-	<aside class="hub-side" data-open={drawer || undefined} inert={phone && !drawer} aria-label="허브 탐색" bind:this={side} {onfocusout} {@attach fenceKeys}>
+	<aside class="hub-side" data-open={drawer || undefined} inert={phone && !drawer} aria-label="{hubName} 탐색" bind:this={side} {onfocusout} {@attach fenceKeys}>
 		<div class="hub-side-head">
 			<ProjectSwitch {here} {root} bind:open={switchOpen} onkeydown={ownKeys} />
 		</div>

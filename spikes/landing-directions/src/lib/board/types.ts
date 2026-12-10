@@ -19,9 +19,9 @@ export type Device =
 /**
  * The research theme it speaks about, if any. Each project names its own (its BoardProject's
  * `themes`): betlab network · uncertainty · ml · exergy; dartwork molecular · heat · uncertainty
- * (probabilistic forecasting) · ml · control.
+ * (probabilistic forecasting) · ml · control; gr-cnu the site's sections, course · notice · feed.
  */
-export type Topic = 'network' | 'uncertainty' | 'ml' | 'exergy' | 'molecular' | 'heat' | 'control' | 'general';
+export type Topic = 'network' | 'uncertainty' | 'ml' | 'exergy' | 'molecular' | 'heat' | 'control' | 'course' | 'notice' | 'feed' | 'general';
 
 export type BoardElement = {
 	/** Slug of the study the element lives in (a route of this spike). */
@@ -78,6 +78,9 @@ export const topicKo: Record<Topic, string> = {
 	molecular: '분자 화학',
 	heat: '열역학·열전달',
 	control: '모델예측제어',
+	course: '과정 소개',
+	notice: '공지·뉴스',
+	feed: '활동',
 	general: '공통'
 };
 

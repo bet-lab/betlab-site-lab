@@ -208,7 +208,7 @@ body:has(.hub) {
 	}
 	.hub-rail .hub-switch {
 		width: auto;
-		padding: 4px;
+		padding: 3px;
 	}
 	.hub-rail .hub-switch-text,
 	.hub-rail .hub-switch-icon {
@@ -245,10 +245,11 @@ body:has(.hub) {
 	align-items: center;
 	gap: 10px;
 	min-width: 0;
-	padding: 6px;
-	border: 0;
+	padding: 5px 8px 5px 5px;
+	border: 1px solid oklch(0.87 0 0);
 	border-radius: 8px;
-	background: transparent;
+	background: oklch(1 0 0);
+	box-shadow: 0 1px 2px oklch(0 0 0 / 0.06);
 	color: inherit;
 	font: inherit;
 	text-align: left;
@@ -257,7 +258,8 @@ body:has(.hub) {
 
 .hub-switch:hover,
 .hub-switch[data-state='open'] {
-	background: var(--hub-hover);
+	border-color: oklch(0.78 0 0);
+	background: oklch(0.985 0 0);
 }
 
 .hub-switch-mark {
@@ -297,7 +299,7 @@ body:has(.hub) {
 
 .hub-switch-icon {
 	flex: none;
-	color: var(--hub-muted);
+	color: var(--hub-fg);
 }
 
 .hub-pop {

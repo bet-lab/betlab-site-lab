@@ -7,7 +7,7 @@
 </script>
 
 <svelte:head>
-	<title>dartwork 보드</title>
+	<title>dartwork 보드 · 웹페이지 제작 허브</title>
 </svelte:head>
 
 <p style="font: 14px/1.5 system-ui, sans-serif; margin: 24px;"><a href="board/">dartwork 보드</a></p>

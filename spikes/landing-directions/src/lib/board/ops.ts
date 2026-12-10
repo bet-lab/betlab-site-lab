@@ -63,7 +63,6 @@ export function applyOp(s: BoardState, op: BoardOp, now: string): BoardState {
 	}
 }
 
-/** Accepts only something shaped like BoardState (from the server or browser storage). */
 const isRecord = (x: unknown): x is Record<string, unknown> =>
 	typeof x === 'object' && x !== null && !Array.isArray(x);
 const isStr = (x: unknown): x is string => typeof x === 'string';
@@ -98,10 +97,9 @@ const wholeTaste = (x: unknown) =>
  * A stored state that is whole enough to be shown, changed and written back: version 1, a usable
  * `rev`, and entries, requests and taste verdicts whose known fields are of their kind (requests
  * with distinct ids, each naming a target once). Anything else — another version, a copy damaged
- * in part — gives undefined and must not be written over: `asState` fills a damaged part with an
- * empty one, a damaged request breaks the page that lists it, and saving either loses or hardens
- * the damage. Keys this page does not know are kept as they are. The preview server holds its
- * file to the same rule (serve/board-api.mjs, `whole`).
+ * in part — gives undefined and must not be written over. A damaged request can break the page
+ * that lists it, and replacing a damaged part with an empty one would lose the original data.
+ * Unknown keys are preserved. The preview server holds its file to the same rule (serve/board-api.mjs, `whole`).
  */
 export function wholeState(x: unknown): BoardState | undefined {
 	if (!isRecord(x) || x.v !== 1 || !Number.isSafeInteger(x.rev) || (x.rev as number) < 0) return undefined;
@@ -112,17 +110,4 @@ export function wholeState(x: unknown): BoardState | undefined {
 		if (new Set(x.requests.map((r) => r.id)).size !== x.requests.length) return undefined;
 	}
 	return { items: {}, requests: [], taste: {}, ...x } as unknown as BoardState;
-}
-
-export function asState(x: unknown): BoardState | null {
-	if (typeof x !== 'object' || x === null) return null;
-	const s = x as Partial<BoardState>;
-	if (s.v !== 1 || typeof s.rev !== 'number') return null;
-	return {
-		v: 1,
-		rev: s.rev,
-		items: s.items ?? {},
-		requests: Array.isArray(s.requests) ? s.requests : [],
-		taste: s.taste ?? {}
-	};
 }

@@ -3,9 +3,10 @@
 // rolled back on failure); the page re-reads every 8 s and when the tab becomes visible, so
 // answers the assistant writes with curl show up. Without a server (dev server, static hosting)
 // the state lives in this browser's storage only.
+import { beforeNavigate } from '$app/navigation';
 import { seed as betlabSeed } from './seed.js';
 import { withSeed } from './merge.js';
-import { applyOp, asState, emptyState, wholeState, type BoardOp } from './ops.js';
+import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
 
 const API = './api/board';
@@ -13,6 +14,196 @@ const LOCAL_KEY = 'betlab-board-v1';
 /** A board of another project passes its own seed and storage name (betlab's are the defaults). */
 type Options = { seed?: Record<string, ItemState>; localKey?: string };
 const POLL_MS = 8000;
+
+const INPUT = ['pointerdown', 'keydown', 'click'];
+const HISTORY = ['popstate', 'hashchange'];
+/** The modifier and lock keys of the UI Events key values (`OS` is an older name of `Meta`). */
+const MODIFIERS = new Set([
+	'Alt', 'AltGraph', 'CapsLock', 'Control', 'Fn', 'FnLock', 'Hyper', 'Meta', 'NumLock', 'OS',
+	'ScrollLock', 'Shift', 'Super', 'Symbol', 'SymbolLock'
+]);
+const OPTS = { capture: true, passive: true } as const;
+
+/**
+ * Calls `onStep` at the person's next step on this page: a press, a key or an activation (assistive
+ * technology clicks without pressing), Back or Forward. Presses, keys and Back or Forward inside a
+ * same-origin frame count too: a frame keeps its input and its history moves to itself and gets a new
+ * document on each load, which takes input while it is still loading. A held key's repeats, a modifier alone, a press or key no person
+ * gave and a wheel (a trackpad's glide goes on after a press) are not steps. Returns `end`, which
+ * stops listening, and `last`, the final reading before the link opens.
+ */
+function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<void> } {
+	const seen = new WeakSet<Document>();
+	const studies = new Set<Window>();
+	/** Documents that appeared while waiting, with the moment of each (its own clock) they were watched from. */
+	const fresh = new Map<Performance, number>();
+	/** Frames whose document has begun to leave (another page, a reload, Back or Forward) for one not watched yet. */
+	const going = new Set<Window>();
+	let started = false;
+	let ended = false;
+	let scan: ReturnType<typeof setTimeout> | undefined;
+	const end = () => {
+		if (ended) return;
+		ended = true;
+		clearTimeout(scan);
+		for (const k of INPUT) removeEventListener(k, input, { capture: true });
+		for (const k of HISTORY) removeEventListener(k, moved, { capture: true });
+		removeEventListener('blur', left, { capture: true });
+		for (const w of studies) {
+			try {
+				for (const k of INPUT) w.removeEventListener(k, input, { capture: true });
+				for (const k of HISTORY) w.removeEventListener(k, moved, { capture: true });
+				w.removeEventListener('pagehide', soon, { capture: true });
+				w.removeEventListener('beforeunload', leaving, { capture: true });
+			} catch {
+				// The frame is gone.
+			}
+		}
+		// The store keeps these functions: let go of the frames' windows.
+		studies.clear();
+		fresh.clear();
+		going.clear();
+	};
+	const step = () => {
+		end();
+		onStep();
+	};
+	// Events from a frame are of its own realm: read them by type, not by class.
+	function input(e: Event) {
+		const key = e as KeyboardEvent;
+		if (e.type !== 'click' && !e.isTrusted) return;
+		if (e.type === 'keydown' && (key.repeat || MODIFIERS.has(key.key))) return;
+		step();
+	}
+	/** Back or Forward the browser made (a page can send these events itself). */
+	function moved(e: Event) {
+		if (e.isTrusted) step();
+	}
+	/** The document may be leaving for one reached by Back or Forward, which says so only once it appears. */
+	function leaving(e: Event) {
+		if (e.isTrusted) going.add(e.currentTarget as Window);
+	}
+	// Each frame's document is watched from its first moments, loaded or not (a load that keeps the
+	// frame's window gets the listeners again; adding the same listener twice adds it once). The frames
+	// are read on a timer, not on each screen (screens can pause while a frame loads, in WebKit), and
+	// again right after a watched document leaves. A document that appeared while waiting can still take
+	// a press or key in the moments before it is watched: its own record of its first input says so. The
+	// record is kept from the document's next screen on, so it is read on each round and, before the
+	// link opens, once more after that screen. It leaves out Escape in WebKit and holds a press until it
+	// ends. A document the frame reached by Back or Forward says so in its record of how it was opened;
+	// one still on its way (its page answering slowly) is waited for before the link opens, when its
+	// predecessor has begun to leave. (The studies change their own address only with replaceState,
+	// which moves no history.)
+	const watch = (f: HTMLIFrameElement) => {
+		if (ended) return;
+		try {
+			const d = f.contentDocument;
+			const w = d?.defaultView;
+			if (!d || !w || seen.has(d)) return;
+			seen.add(d);
+			for (const k of INPUT) w.addEventListener(k, input, OPTS);
+			for (const k of HISTORY) w.addEventListener(k, moved, OPTS);
+			w.addEventListener('pagehide', soon, OPTS);
+			w.addEventListener('beforeunload', leaving, OPTS);
+			going.delete(w);
+			studies.add(w);
+			if (started) fresh.set(w.performance, w.performance.now());
+		} catch {
+			// Another origin: nothing of ours to read there.
+		}
+	};
+	const look = () => {
+		document.querySelectorAll('iframe').forEach(watch);
+		started = true;
+		for (const [record, from] of fresh) {
+			if (ended) return;
+			try {
+				const opened = record.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+				if (opened?.type === 'back_forward' || record.getEntriesByType('first-input').some((e) => e.startTime < from)) step();
+			} catch {
+				// The document is gone.
+			}
+		}
+	};
+	function soon() {
+		setTimeout(look);
+	}
+	// Before the link opens: a frame between documents gets its next one (or five seconds in all; a
+	// navigation can end without one), and each new document its next screen, until neither is left
+	// (a frame can begin to leave while a screen is awaited).
+	const last = async () => {
+		const limit = performance.now() + 5000;
+		const shown = new Set<Performance>();
+		for (;;) {
+			look();
+			while (!ended && going.size && performance.now() < limit) {
+				for (const w of going) if (w.closed) going.delete(w);
+				await new Promise((done) => setTimeout(done, Math.max(0, Math.min(20, limit - performance.now()))));
+				look();
+			}
+			if (ended) return;
+			const most = Math.max(0, Math.min(1000, limit - performance.now()));
+			const screens: Promise<void>[] = [];
+			for (const f of document.querySelectorAll('iframe')) {
+				try {
+					const w = f.contentWindow;
+					if (w && fresh.has(w.performance) && !shown.has(w.performance)) {
+						shown.add(w.performance);
+						screens.push(nextScreen(w, most));
+					}
+				} catch {
+					// Another origin.
+				}
+			}
+			if (!screens.length) return;
+			await Promise.all(screens);
+			if (performance.now() >= limit) return void look();
+		}
+	};
+	const frames = () => {
+		look();
+		if (!ended) scan = setTimeout(frames);
+	};
+	// A press in a frame of another origin, or in a frame's document not watched yet, shows here only
+	// as the focus moving into the frame (read once the move is done), when the focus was on this page.
+	// A watched document moving the focus itself is no step: a press there was heard.
+	function left() {
+		const watched = new Set<HTMLIFrameElement>();
+		for (const f of document.querySelectorAll('iframe')) {
+			try {
+				if (f.contentDocument && seen.has(f.contentDocument)) watched.add(f);
+			} catch {
+				// Another origin.
+			}
+		}
+		setTimeout(() => {
+			const a = document.activeElement;
+			if (!ended && a instanceof HTMLIFrameElement && !watched.has(a)) step();
+		});
+	}
+	for (const k of INPUT) addEventListener(k, input, OPTS);
+	for (const k of HISTORY) addEventListener(k, moved, OPTS);
+	addEventListener('blur', left, OPTS);
+	frames();
+	return { end, last };
+}
+
+/** Settles once the frame has shown two more screens, or after a second (a loading frame can hold its screens). */
+function nextScreen(w: Window, most: number): Promise<void> {
+	return new Promise((done) => {
+		const limit = setTimeout(done, most);
+		try {
+			w.requestAnimationFrame(() => w.requestAnimationFrame(() => {
+				clearTimeout(limit);
+				done();
+			}));
+		} catch {
+			clearTimeout(limit);
+			done();
+		}
+	});
+}
+
 const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
@@ -31,6 +222,12 @@ export class BoardStore {
 	);
 
 	#nextKey = 1;
+	#navigation = 0;
+	/** Item patches commute across IDs. Collection edits wait for all earlier writes because
+	 * their optimistic IDs and their acknowledgments depend on the whole board revision. */
+	#writes = new Map<string | null, Promise<boolean>>();
+	/** Only these acknowledgments still gate a POST that the browser has not received. */
+	#waiting = new Set<Promise<unknown>>();
 	#api: string;
 	#seed: Record<string, ItemState>;
 	#localKey: string;
@@ -42,6 +239,37 @@ export class BoardStore {
 		this.#api = api;
 		this.#seed = seed;
 		this.#localKey = localKey;
+		beforeNavigate((event) => {
+			const turn = ++this.#navigation;
+			this.#deferral.end();
+			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
+			const url = event.to.url;
+			event.cancel();
+			// A full-page link can leave as soon as all dependent edits have been dispatched. The person's
+			// next step on this page supersedes it (another element or site, a tab, an anchor, a press in
+			// the study, Back or Forward); the page changing its own address with replaceState (playback
+			// moving the selection) does not. The link's own press came before this.
+			this.#deferral = onNextStep(() => this.cancelDeferredNavigation());
+			void (async () => {
+				// One more turn after the last edit is sent: a step read a moment after it happened (the
+				// focus moving into a frame) comes before the link.
+				do {
+					while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
+					await new Promise<void>((done) => setTimeout(done));
+				} while (this.#waiting.size && turn === this.#navigation);
+				if (turn === this.#navigation) await this.#deferral.last();
+				if (turn !== this.#navigation) return;
+				this.#deferral.end();
+				location.assign(url);
+			})();
+		});
+	}
+	/** Listens for the step that would supersede a link still waiting for edits. */
+	#deferral = { end() {}, last: async () => {} };
+	/** Shallow history changes can supersede a deferred link without running beforeNavigate. */
+	cancelDeferredNavigation() {
+		this.#navigation++;
+		this.#deferral.end();
 	}
 	#timer: ReturnType<typeof setInterval> | undefined;
 
@@ -86,6 +314,7 @@ export class BoardStore {
 
 	stop() {
 		this.#stopped = true;
+		this.cancelDeferredNavigation();
 		clearInterval(this.#timer);
 		document.removeEventListener('visibilitychange', this.#onVisible);
 		window.removeEventListener('focus', this.#onFocus);
@@ -105,10 +334,9 @@ export class BoardStore {
 
 	/**
 	 * What the board API answered: the state; 'none' when it is certain there is no board API here
-	 * (an answer that is neither JSON nor a server error: the 404 of static hosting or of a dev
-	 * server); 'broken' when there may be one and it gave no state — a server error of any kind (a
-	 * proxy's 502 page while the server restarts, the API's own 500), no connection, an unknown
-	 * shape. Only 'none' sends the page to browser storage: after anything else the board is read
+	 * (a 404 or the non-JSON page of a static host); 'broken' when there may be one and it gave
+	 * no state (a temporary HTTP refusal, no connection, or an unreadable board).
+	 * Only 'none' sends the page to browser storage: after anything else the board is read
 	 * again, or presses made meanwhile would stay in this browser and look saved.
 	 */
 	async #fetch(): Promise<BoardState | 'none' | 'broken'> {
@@ -118,18 +346,22 @@ export class BoardStore {
 		} catch {
 			return 'broken';
 		}
-		if (r.status >= 500) return 'broken';
-		if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return 'none';
+		if (r.status === 404) return r.redirected ? 'broken' : 'none';
+		if (!r.ok) return 'broken';
+		if (!(r.headers.get('content-type') ?? '').includes('json')) return r.redirected ? 'broken' : 'none';
 		try {
-			return asState(await r.json()) ?? 'broken';
+			return wholeState(await r.json()) ?? 'broken';
 		} catch {
 			return 'broken';
 		}
 	}
 
+	/** Read confirmed state between edits. A snapshot taken during an edit may already contain it. */
 	async refresh() {
-		if (this.mode !== 'server' || document.visibilityState === 'hidden') return;
+		if (this.mode !== 'server' || document.visibilityState === 'hidden' || this.pending.length) return;
+		const nextKey = this.#nextKey;
 		const got = await this.#fetch();
+		if (nextKey !== this.#nextKey) return;
 		if (got === 'none' || got === 'broken') {
 			// (in server mode an answer that is not the API's is the server being away, too)
 			this.error = this.#unread ? BROKEN : '서버의 보드를 새로 읽지 못했습니다. 다시 닿으면 새로 읽습니다.';
@@ -163,8 +395,17 @@ export class BoardStore {
 
 	/** Apply a change at once and save it. Resolves to false when the save failed (rolled back). */
 	async send(op: BoardOp): Promise<boolean> {
-		// A press before the first read finished waits for it, so it goes to the right place.
-		if (this.mode === 'loading') await this.start();
+		// A press before the first read finished waits for it, so it goes to the right place. A link
+		// waits with it: the edit is sent only after that read.
+		if (this.mode === 'loading') {
+			const first = this.start();
+			this.#waiting.add(first);
+			try {
+				await first;
+			} finally {
+				this.#waiting.delete(first);
+			}
+		}
 		if (this.mode === 'local') {
 			// The change is applied to what is in storage at this moment, not to this tab's copy:
 			// another tab may have saved since this one last heard of it (a storage event can be late
@@ -198,15 +439,39 @@ export class BoardStore {
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
 		const p: Pending = { key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
+		const target = op.op === 'item' ? op.id : null;
+		const previous = target === null && this.#writes.size
+			? Promise.all(this.#writes.values())
+			: this.#writes.get(target) ?? this.#writes.get(null);
+		let write: Promise<boolean>;
+		if (previous) {
+			this.#waiting.add(previous);
+			write = previous.then(() => {
+				this.#waiting.delete(previous);
+				return this.#save(p);
+			});
+		} else write = this.#save(p);
+		if (target === null) this.#writes.clear();
+		this.#writes.set(target, write);
+		try {
+			return await write;
+		} finally {
+			if (this.#writes.get(target) === write) this.#writes.delete(target);
+		}
+	}
+
+	/** Confirm this pending edit against the server or remove its optimistic effect on failure. */
+	async #save(p: Pending): Promise<boolean> {
 		let ok = false;
 		try {
 			const r = await fetch(this.#api, {
 				method: 'POST',
+				keepalive: true,
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify(op)
+				body: JSON.stringify(p.op)
 			});
 			const body = await r.json().catch(() => null);
-			const got = r.ok ? asState(body) : null;
+			const got = r.ok ? wholeState(body) : undefined;
 			if (got) {
 				if (got.rev >= this.base.rev) this.base = got;
 				ok = true;
