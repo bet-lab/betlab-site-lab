@@ -202,6 +202,7 @@
 		// Back and forward through the steps the board added: take the tab and place from the URL.
 		const boardPath = location.pathname;
 		const onpop = () => {
+			board.cancelDeferredNavigation();
 			if (location.pathname !== boardPath) return;
 			const at = new URLSearchParams(location.search);
 			written = location.search;
@@ -360,6 +361,7 @@
 		if (next !== written)
 			untrack(() => {
 				const inSpec = (v: V5View | '') => v === 'specs' || v === 'terms';
+				if (push || tabStep) board.cancelDeferredNavigation();
 				if (push) {
 					entryFrom = push;
 					entryDepth = 1;

@@ -32,6 +32,7 @@ export class BoardStore {
 	);
 
 	#nextKey = 1;
+	#navigation = 0;
 	/** Item patches commute across IDs. Collection edits wait for all earlier writes because
 	 * their optimistic IDs and their acknowledgments depend on the whole board revision. */
 	#writes = new Map<string | null, Promise<boolean>>();
@@ -48,18 +49,21 @@ export class BoardStore {
 		this.#api = api;
 		this.#seed = seed;
 		this.#localKey = localKey;
-		let navigation = 0;
 		beforeNavigate((event) => {
-			const turn = ++navigation;
+			const turn = ++this.#navigation;
 			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
 			const url = event.to.url;
 			event.cancel();
 			// A full-page link can leave as soon as all dependent edits have been dispatched.
 			void (async () => {
-				while (this.#waiting.size && turn === navigation) await Promise.all(this.#waiting);
-				if (turn === navigation) location.assign(url);
+				while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
+				if (turn === this.#navigation) location.assign(url);
 			})();
 		});
+	}
+	/** Shallow history changes can supersede a deferred link without running beforeNavigate. */
+	cancelDeferredNavigation() {
+		this.#navigation++;
 	}
 	#timer: ReturnType<typeof setInterval> | undefined;
 
@@ -104,6 +108,7 @@ export class BoardStore {
 
 	stop() {
 		this.#stopped = true;
+		this.cancelDeferredNavigation();
 		clearInterval(this.#timer);
 		document.removeEventListener('visibilitychange', this.#onVisible);
 		window.removeEventListener('focus', this.#onFocus);
