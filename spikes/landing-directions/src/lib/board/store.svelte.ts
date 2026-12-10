@@ -26,22 +26,24 @@ const OPTS = { capture: true, passive: true } as const;
 
 /**
  * Calls `onStep` at the person's next step on this page: a press, a key or an activation (assistive
- * technology clicks without pressing; also inside a same-origin frame, which keeps its input to
- * itself and gets a new window on each load; a press in a frame still loading shows only as the
- * focus moving into it), Back or Forward. A held key's repeats, a modifier
- * alone, a press or key no person gave and a wheel (a trackpad's glide goes on after a press) are
- * not steps. Returns the function that stops listening.
+ * technology clicks without pressing), Back or Forward. Presses and keys inside a same-origin frame
+ * count too: a frame keeps its input to itself and gets a new document on each load, which takes
+ * input while it is still loading. A held key's repeats, a modifier alone, a press or key no person
+ * gave and a wheel (a trackpad's glide goes on after a press) are not steps. Returns the function
+ * that stops listening.
  */
 function onNextStep(onStep: () => void): () => void {
+	const seen = new Set<Document>();
 	const studies = new Set<Window>();
 	let ended = false;
+	let scan = 0;
 	const end = () => {
 		if (ended) return;
 		ended = true;
+		cancelAnimationFrame(scan);
 		for (const k of INPUT) removeEventListener(k, input, { capture: true });
 		for (const k of HISTORY) removeEventListener(k, step, { capture: true });
 		removeEventListener('blur', left, { capture: true });
-		document.removeEventListener('load', loaded, { capture: true });
 		for (const w of studies) {
 			try {
 				for (const k of INPUT) w.removeEventListener(k, input, { capture: true });
@@ -61,21 +63,27 @@ function onNextStep(onStep: () => void): () => void {
 		if (e.type === 'keydown' && (key.repeat || MODIFIERS.has(key.key))) return;
 		step();
 	}
+	// Each frame's document is watched from the first screen it shows, loaded or not (a load that keeps
+	// the frame's window gets the listeners again; adding the same listener twice adds it once).
 	const watch = (f: HTMLIFrameElement) => {
 		try {
-			const w = f.contentWindow;
-			if (!w) return;
+			const d = f.contentDocument;
+			const w = d?.defaultView;
+			if (!d || !w || seen.has(d)) return;
+			seen.add(d);
 			for (const k of INPUT) w.addEventListener(k, input, OPTS);
 			studies.add(w);
 		} catch {
 			// Another origin: nothing of ours to read there.
 		}
 	};
-	function loaded(e: Event) {
-		if (e.target instanceof HTMLIFrameElement) watch(e.target);
-	}
-	// A frame's new document takes presses before it has loaded, out of reach of the listeners above,
-	// but a press there moves the focus into the frame. The step began on this page, so the focus was here.
+	const frames = () => {
+		document.querySelectorAll('iframe').forEach(watch);
+		scan = requestAnimationFrame(frames);
+	};
+	// A press in a frame of another origin, or in one whose document appeared since the last screen,
+	// shows here only as the focus moving into the frame (read once the move is done). The step that
+	// began the wait was on this page, so the focus was here.
 	function left() {
 		setTimeout(() => {
 			if (!ended && document.activeElement instanceof HTMLIFrameElement) step();
@@ -84,9 +92,7 @@ function onNextStep(onStep: () => void): () => void {
 	for (const k of INPUT) addEventListener(k, input, OPTS);
 	for (const k of HISTORY) addEventListener(k, step, OPTS);
 	addEventListener('blur', left, OPTS);
-	// A load does not reach the window (it stops at the document).
-	document.addEventListener('load', loaded, { capture: true });
-	document.querySelectorAll('iframe').forEach(watch);
+	frames();
 	return end;
 }
 
@@ -137,7 +143,12 @@ export class BoardStore {
 			// moving the selection) does not. The link's own press came before this.
 			this.#endDeferral = onNextStep(() => this.cancelDeferredNavigation());
 			void (async () => {
-				while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
+				// One more turn after the last edit is sent: a step read a moment after it happened (the
+				// focus moving into a frame) comes before the link.
+				do {
+					while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
+					await new Promise<void>((done) => setTimeout(done));
+				} while (this.#waiting.size && turn === this.#navigation);
 				if (turn !== this.#navigation) return;
 				this.#endDeferral();
 				location.assign(url);
