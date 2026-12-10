@@ -26,9 +26,9 @@ const OPTS = { capture: true, passive: true } as const;
 
 /**
  * Calls `onStep` at the person's next step on this page: a press, a key or an activation (assistive
- * technology clicks without pressing), Back or Forward. Presses and keys inside a same-origin frame
- * count too: a frame keeps its input to itself and gets a new document on each load, which takes
- * input while it is still loading. A held key's repeats, a modifier alone, a press or key no person
+ * technology clicks without pressing), Back or Forward. Presses, keys and Back or Forward inside a
+ * same-origin frame count too: a frame keeps its input and its history moves to itself and gets a new
+ * document on each load, which takes input while it is still loading. A held key's repeats, a modifier alone, a press or key no person
  * gave and a wheel (a trackpad's glide goes on after a press) are not steps. Returns `end`, which
  * stops listening, and `last`, the final reading before the link opens.
  */
@@ -50,6 +50,7 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 		for (const w of studies) {
 			try {
 				for (const k of INPUT) w.removeEventListener(k, input, { capture: true });
+				for (const k of HISTORY) w.removeEventListener(k, step, { capture: true });
 				w.removeEventListener('pagehide', soon, { capture: true });
 			} catch {
 				// The frame is gone.
@@ -77,7 +78,8 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 	// a press or key in the moments before it is watched: its own record of its first input says so. The
 	// record is kept from the document's next screen on, so it is read on each round and, before the
 	// link opens, once more after that screen. It leaves out Escape in WebKit and holds a press until it
-	// ends.
+	// ends. A document the frame reached by Back or Forward says so in its record of how it was opened.
+	// (The studies change their own address only with replaceState, which moves no history.)
 	const watch = (f: HTMLIFrameElement) => {
 		if (ended) return;
 		try {
@@ -86,6 +88,7 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 			if (!d || !w || seen.has(d)) return;
 			seen.add(d);
 			for (const k of INPUT) w.addEventListener(k, input, OPTS);
+			for (const k of HISTORY) w.addEventListener(k, step, OPTS);
 			w.addEventListener('pagehide', soon, OPTS);
 			studies.add(w);
 			if (started) fresh.set(w.performance, w.performance.now());
@@ -99,7 +102,8 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 		for (const [record, from] of fresh) {
 			if (ended) return;
 			try {
-				if (record.getEntriesByType('first-input').some((e) => e.startTime < from)) step();
+				const opened = record.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+				if (opened?.type === 'back_forward' || record.getEntriesByType('first-input').some((e) => e.startTime < from)) step();
 			} catch {
 				// The document is gone.
 			}
@@ -127,11 +131,21 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 		look();
 		if (!ended) scan = setTimeout(frames);
 	};
-	// A press in a frame of another origin shows here only as the focus moving into the frame (read
-	// once the move is done), when the focus was on this page.
+	// A press in a frame of another origin, or in a frame's document not watched yet, shows here only
+	// as the focus moving into the frame (read once the move is done), when the focus was on this page.
+	// A watched document moving the focus itself is no step: a press there was heard.
 	function left() {
+		const watched = new Set<HTMLIFrameElement>();
+		for (const f of document.querySelectorAll('iframe')) {
+			try {
+				if (f.contentDocument && seen.has(f.contentDocument)) watched.add(f);
+			} catch {
+				// Another origin.
+			}
+		}
 		setTimeout(() => {
-			if (!ended && document.activeElement instanceof HTMLIFrameElement) step();
+			const a = document.activeElement;
+			if (!ended && a instanceof HTMLIFrameElement && !watched.has(a)) step();
 		});
 	}
 	for (const k of INPUT) addEventListener(k, input, OPTS);
@@ -348,8 +362,17 @@ export class BoardStore {
 
 	/** Apply a change at once and save it. Resolves to false when the save failed (rolled back). */
 	async send(op: BoardOp): Promise<boolean> {
-		// A press before the first read finished waits for it, so it goes to the right place.
-		if (this.mode === 'loading') await this.start();
+		// A press before the first read finished waits for it, so it goes to the right place. A link
+		// waits with it: the edit is sent only after that read.
+		if (this.mode === 'loading') {
+			const first = this.start();
+			this.#waiting.add(first);
+			try {
+				await first;
+			} finally {
+				this.#waiting.delete(first);
+			}
+		}
 		if (this.mode === 'local') {
 			// The change is applied to what is in storage at this moment, not to this tab's copy:
 			// another tab may have saved since this one last heard of it (a storage event can be late
