@@ -42,7 +42,8 @@ void main() {
 	float amt = 0.0;
 	if (d.r > 0.003 && id >= 0) {
 		amt = d.r * come(d.g);
-		c = stain(c, amt * (0.5 + 0.36 * uDepth[id]), uDepth[id], 252.0, 0.17, 0.78, 0.14);
+		// A block with little load ahead keeps nearly its own grey; one with much is deep blue.
+		c = stain(c, amt * (0.18 + 0.62 * uDepth[id]), uDepth[id], 252.0, 0.145, 0.82, 0.14);
 		c += brink(d.g) * d.r * vec3(0.05, 0.09, 0.18);
 	}
 	// The links: a line from roof to roof, hidden where a nearer block stands in front of it.
@@ -85,7 +86,7 @@ export const ai: Scene = {
 		const u = U(gl, prog);
 		const r = rng(40721);
 		// The blocks share the day's shape, each a little early or late and with its own small swings.
-		const ph = Array.from({ length: N }, () => [1.5 * (r() - 0.5), r() * 6.28, 0.9 + 0.2 * r()]);
+		const ph = Array.from({ length: N }, () => [3.6 * (r() - 0.5), r() * 6.28, 0.9 + 0.2 * r()]);
 		// What a model can know (the daily shape) and what it cannot (the weather's noise, shared by all).
 		const shape = (i: number, t: number) => 0.52 + 0.28 * Math.sin(0.4 * t + ph[i][0]) + 0.09 * ph[i][2] * Math.sin(1.07 * t + ph[i][1]);
 		let noise = 0;
@@ -123,7 +124,7 @@ export const ai: Scene = {
 				for (let i = 0; i < N; i++) {
 					if (!got[i] && since >= reach[i] * CROSS) {
 						got[i] = 1;
-						held[i] = clamp((forecast(i, t, AHEAD) - 0.2) / 0.62, 0.1, 1);
+						held[i] = clamp((forecast(i, t, AHEAD) - 0.28) / 0.52, 0.06, 1);
 					}
 					shown[i] += (held[i] - shown[i]) * (1 - Math.exp(-dt / 0.7));
 				}

@@ -33,7 +33,8 @@ void main() {
 		float load = mix(uLoad[k], uLoad[k + 1], smoothstep(0.3, 0.7, t - float(k)));
 		float on = smoothstep(-0.04, 0.05, uBloom * 1.1 - s / ${N}.0);
 		float amt = d.r * on * uRead;
-		c = stain(c, amt * 0.93, load, 30.0, 0.2, 0.74, 0.1);
+		// A unit that idles keeps nearly its own grey; one that runs hard is deep red.
+		c = stain(c, amt * (0.3 + 0.66 * load), load, 30.0, 0.19, 0.76, 0.1);
 		c = grain(c, amt);
 	}
 	o = vec4(under(c, p), 1.0);
@@ -56,7 +57,7 @@ export const open: Scene = {
 		return {
 			frame(t, dt) {
 				if (t0 < 0) t0 = t;
-				for (let i = 0; i < N; i++) load[i] = clamp(0.62 + 0.3 * Math.sin(t * 0.42 * ph[i][1] + ph[i][0]) + 0.1 * Math.sin(t * 1.1 + ph[i][2]), 0.18, 1);
+				for (let i = 0; i < N; i++) load[i] = clamp(0.55 + 0.4 * Math.sin(t * 0.42 * ph[i][1] + ph[i][0]) + 0.1 * Math.sin(t * 1.1 + ph[i][2]), 0.08, 1);
 				gl.uniform1fv(u('uLoad[0]'), load);
 				// The film runs bare for a beat, then the colour comes along the row. A frame held still
 				// (motion reduced), or one already seen in colour, has it all.

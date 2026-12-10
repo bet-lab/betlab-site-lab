@@ -161,6 +161,7 @@
 			padding: 16px 0 10px;
 		}
 		.grid {
+			grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
 			gap: 24px;
 		}
 		.mark {
@@ -174,13 +175,15 @@
 			display: block;
 		}
 		.menu,
-		.areas,
 		.reach {
 			display: flex;
 			flex-wrap: wrap;
 			gap: 0 20px;
 		}
-		.areas,
+		/* The areas are in the head line's menu; here they would fold onto lines the doors need. */
+		.areas {
+			display: none;
+		}
 		.reach {
 			margin-top: 6px;
 		}
