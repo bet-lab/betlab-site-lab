@@ -101,6 +101,13 @@ export const t = {
 	},
 	filterArea: { en: 'Research area', ko: '연구 분야' },
 	filterType: { en: 'Type', ko: '종류' },
+	/** the parts of a publication list, in their order */
+	pubKinds: {
+		journal: { en: 'Journal Articles', ko: '학술지 논문' },
+		conference: { en: 'Conference Papers', ko: '학술대회 논문' },
+		other: { en: 'Other Publications', ko: '기타' }
+	},
+	pubKindsNav: { en: 'Kinds of publication', ko: '논문의 갈래' },
 	count: { en: (n: number) => `${n} publication${n === 1 ? '' : 's'}`, ko: (n: number) => `논문 ${n}편` },
 	none: { en: 'Nothing matches these filters.', ko: '이 조건에 맞는 항목이 없습니다.' },
 

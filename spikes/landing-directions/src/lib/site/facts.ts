@@ -14,11 +14,20 @@ export const lab = {
 	github: 'https://github.com/bet-lab'
 } as const;
 
+/**
+ * The address in the parts a line may break between (street and district; city, postcode and
+ * country): a page that sets them as unbreakable pieces never leaves a lone word on the last line.
+ */
+const addressParts = ['77, Yongbong-ro, Buk-gu,', 'Gwangju 61186, Republic of Korea'] as const;
+
 export const contact = {
 	email: 'wonjun.choi@jnu.ac.kr',
 	phone: '+82-62-530-1634',
 	place: 'School of Architecture, Chonnam National University',
-	address: 'Eng. Bld. #2-202, 77, Yongbong-ro, Buk-gu, Gwangju, 61186, Republic of Korea'
+	/** the same place in the parts a line may break between */
+	placeParts: ['School of Architecture,', 'Chonnam National University'],
+	address: addressParts.join(' '),
+	addressParts
 } as const;
 
 export const leader = {

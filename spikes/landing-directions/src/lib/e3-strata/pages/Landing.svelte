@@ -1,0 +1,575 @@
+<script lang="ts">
+	// The landing. One pinned stage carries the opening and the five research areas: the opening
+	// street fills the window with wind over its roofs, then draws in to a frame on the right; each
+	// area's scene comes into the frame in bands, from the ground up, like strata laid one on
+	// another, while its name and lines take the left. Below: the newest publications, news and
+	// software, then the site map.
+	import type { Attachment } from 'svelte/attachments';
+	import Stage from '../Stage.svelte';
+	import { getSite } from '../context.js';
+	import { e3, sceneLabel } from '../copy.js';
+	import { sceneOf } from '../scenes.js';
+	import { t } from '#lib/site/copy.js';
+	import { day } from '#lib/site/dates.js';
+	import { news, repos, repoUrl } from '#lib/site/facts.js';
+	import { topics } from '#lib/site/topics.js';
+	import { works } from '#lib/site/works.js';
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	const papers = works.filter((w) => w.type === 'journal').slice(0, 4);
+	const latest = news.slice(0, 5);
+	const tools = repos.filter((r) => r.docs);
+
+	// The script of the pinned stage, in window heights of scrolling.
+	const HOLD = 0.4; // the opening, full window
+	const DRAWN = 1.15; // the opening has drawn in to the frame
+	const START = 1.5; // the first area begins to come in
+	const STEP = 1.1; // each area: its bands come in, then it holds
+	const WIPE = 0.5;
+	const END = START + topics.length * STEP;
+	const BANDS = 6;
+
+	/** how far down the pinned stage, in window heights */
+	let s = $state(0);
+	let calm = $state(false);
+
+	const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+	const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
+	const smooth = (a: number, b: number, x: number) => ease(clamp((x - a) / (b - a)));
+
+	/** 0 → 1 while the opening draws in to the frame */
+	const drawn = $derived(smooth(HOLD, DRAWN, s));
+	/** for each area, 0 → 1 while its bands come in */
+	const into = $derived(topics.map((_, k) => clamp((s - (START + k * STEP)) / WIPE)));
+	/** the area whose words are showing (-1: the opening's) */
+	const current = $derived.by(() => {
+		let c = -1;
+		into.forEach((q, k) => {
+			if (q > 0.45) c = k;
+		});
+		return c;
+	});
+	/** how far into its hold the current area is (for the line under its name) */
+	const held = $derived(current < 0 ? 0 : clamp((s - (START + current * STEP + WIPE)) / (STEP - WIPE)));
+
+	/** The incoming scene's outline: bands from the ground up, each sliding in from the right. */
+	const bands = (q: number) => {
+		if (q <= 0) return 'polygon(100% 0, 100% 0, 100% 100%, 100% 100%)';
+		if (q >= 1) return 'none';
+		const lag = 0.16;
+		const pts: string[] = ['100% 0'];
+		for (let b = 0; b < BANDS; b++) {
+			// the top band (b = 0) comes last
+			const order = BANDS - 1 - b;
+			const local = ease(clamp(q * (1 + lag * (BANDS - 1)) - order * lag));
+			const x = (1 - local) * 100;
+			pts.push(`${x.toFixed(2)}% ${((b / BANDS) * 100).toFixed(2)}%`, `${x.toFixed(2)}% ${(((b + 1) / BANDS) * 100).toFixed(2)}%`);
+		}
+		pts.push('100% 100%');
+		return `polygon(${pts.join(', ')})`;
+	};
+
+	/** a scene is drawn while it can be seen (and a moment before, so it is ready) */
+	const liveArea = (k: number) => s > START + k * STEP - 0.4 && (k === topics.length - 1 || into[k + 1] < 1);
+
+	let section: HTMLElement | undefined = $state();
+	let pin: HTMLElement | undefined = $state();
+	const track: Attachment<HTMLElement> = (node) => {
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+		calm = reduce.matches;
+		let raf = 0;
+		const measure = () => {
+			raf = 0;
+			const r = node.getBoundingClientRect();
+			const room = r.height - (pin?.clientHeight ?? innerHeight);
+			s = room > 0 ? clamp(-r.top / room) * END : 0;
+		};
+		const onScroll = () => {
+			if (!raf) raf = requestAnimationFrame(measure);
+		};
+		const onCalm = () => (calm = reduce.matches);
+		addEventListener('scroll', onScroll, { passive: true });
+		addEventListener('resize', onScroll);
+		reduce.addEventListener('change', onCalm);
+		measure();
+		return () => {
+			removeEventListener('scroll', onScroll);
+			removeEventListener('resize', onScroll);
+			reduce.removeEventListener('change', onCalm);
+			if (raf) cancelAnimationFrame(raf);
+		};
+	};
+
+	/** take the reader to an area's place in the pinned stage */
+	const go = (k: number) => {
+		if (!section || !pin) return;
+		const room = section.offsetHeight - pin.clientHeight;
+		const top = section.getBoundingClientRect().top + scrollY + ((START + k * STEP + WIPE + 0.12) / END) * room;
+		scrollTo({ top, behavior: calm ? 'auto' : 'smooth' });
+	};
+</script>
+
+<svelte:head>
+	<title>{t.siteTitle[lang]}</title>
+</svelte:head>
+
+<section class="scroll" bind:this={section} style:--end={END + 1} {@attach track}>
+	<div class="pin" bind:this={pin}>
+		<!-- the opening: the whole window, then a frame on the right -->
+		<div class="open" style:--q={drawn}>
+			<Stage
+				id="open"
+				label={sceneLabel.open[lang]}
+				eager
+				live={into[0] < 1}
+				sizes="100vw"
+				drift={Math.min(s, DRAWN) * 46}
+				lift={-Math.min(s, DRAWN) * 14}
+				class="fill"
+			/>
+		</div>
+		<div class="hero" style:--o={1 - smooth(HOLD * 0.6, HOLD + 0.42, s)} inert={s > HOLD + 0.3}>
+			<h1>{t.heroTitle[lang]}</h1>
+			<p>{t.heroLead[lang]}</p>
+		</div>
+
+		<!-- the five areas, each over the last -->
+		{#each topics as topic, k (topic.id)}
+			{@const q = into[k]}
+			{@const next = into[k + 1] ?? 0}
+			<div class="frame" style:clip-path={bands(q)} style:z-index={k + 2}>
+				<Stage
+					id={sceneOf[topic.id]}
+					label={sceneLabel[sceneOf[topic.id]][lang]}
+					live={liveArea(k)}
+					sizes="(max-aspect-ratio: 1/1) 100vw, 58vw"
+					drift={(s - (START + k * STEP + WIPE)) * 34 + next * 30}
+					lift={-next * 18}
+					class="fill"
+					vt={current === k ? 'e3-scene' : undefined}
+				/>
+			</div>
+		{/each}
+
+		<!-- the words beside the frame -->
+		<div class="side" style:--in={drawn}>
+			<div class="say" class:on={current < 0 && drawn > 0.9} inert={!(current < 0 && drawn > 0.9)}>
+				<h2>{t.areas[lang]}</h2>
+				<p>{t.panelHead[lang]}</p>
+			</div>
+			{#each topics as topic, k (topic.id)}
+				<div class="area" class:on={current === k} class:gone={current > k} inert={current !== k}>
+					<h2 lang="en">{topic.name}</h2>
+					<p class="about">{topic.about[lang]}</p>
+					<p class="lead">{topic.lead[lang]}</p>
+					<a class="act" href={site.to(`research/${topic.slug}/`)}>{e3.moreOn[lang]}</a>
+				</div>
+			{/each}
+			<ol class="index" lang="en" aria-label={t.areas[lang]}>
+				{#each topics as topic, k (topic.id)}
+					<li class:on={current === k}>
+						<button type="button" onclick={() => go(k)} aria-current={current === k ? 'step' : undefined}>
+							<span>{topic.name}</span>
+							<i style:--held={current === k ? held : current > k ? 1 : 0}></i>
+						</button>
+					</li>
+				{/each}
+			</ol>
+		</div>
+	</div>
+</section>
+
+<section class="latest pad">
+	<h2 class="hg">{e3.latest[lang]}</h2>
+	<div class="two">
+		<div>
+			<h3 class="hg">{t.recentPapers[lang]}</h3>
+			<ul class="rows">
+				{#each papers as w (w.title)}
+					<li class="paper hg" lang="en">
+						{#if w.doi}
+							<a class="title" href="https://doi.org/{w.doi}" rel="external">{w.title}</a>
+						{:else}
+							<span class="title">{w.title}</span>
+						{/if}
+						<p class="meta">{w.venue.split('.')[0]} · {w.year}</p>
+					</li>
+				{/each}
+			</ul>
+			<a class="act hg" href={site.to('publications/')}>{t.allPapers[lang]}</a>
+		</div>
+		<div>
+			<h3 class="hg">{t.latestNews[lang]}</h3>
+			<ul class="rows">
+				{#each latest as n (n.date + n.title)}
+					<li class="news hg">
+						<p class="when">{day(n.date, lang, n.until)}</p>
+						<p class="title" lang="en">{n.title}</p>
+					</li>
+				{/each}
+			</ul>
+			<a class="act hg" href={site.to('news/')}>{t.allNews[lang]}</a>
+		</div>
+	</div>
+	<div class="tools">
+		<h3 class="hg">{t.openSource[lang]}</h3>
+		<ul lang="en">
+			{#each tools as r (r.name)}
+				<li class="hg">
+					<a href={r.docs ?? repoUrl(r.name)} rel="external">
+						<strong>{r.name}</strong>
+						<span>{r.about}</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+		<a class="act hg" href={site.to('software/')}>{t.allSoftware[lang]}</a>
+	</div>
+</section>
+
+<style>
+	/* ---------- the pinned stage ---------- */
+	.scroll {
+		position: relative;
+		height: calc(var(--end) * 100svh);
+		/* where the frame sits once the opening has drawn in */
+		--ft: calc(var(--head) + 8px);
+		--fr: var(--gut);
+		--fb: 28px;
+		--fl: 42vw;
+	}
+	.pin {
+		position: sticky;
+		top: 0;
+		height: 100svh;
+		overflow: hidden;
+	}
+	.open,
+	.frame {
+		position: absolute;
+	}
+	.open {
+		inset: 0;
+		z-index: 1;
+		clip-path: inset(
+			calc(var(--q) * var(--ft)) calc(var(--q) * var(--fr)) calc(var(--q) * var(--fb)) calc(var(--q) * var(--fl)) round calc(var(--q) * 4px)
+		);
+	}
+	.frame {
+		top: var(--ft);
+		right: var(--fr);
+		bottom: var(--fb);
+		left: var(--fl);
+		border-radius: 4px;
+		overflow: hidden;
+	}
+	.open :global(.fill),
+	.frame :global(.fill) {
+		position: absolute;
+		inset: 0;
+	}
+
+	/* the opening's words, in the sky */
+	.hero {
+		position: absolute;
+		z-index: 9;
+		left: var(--gut);
+		top: calc(var(--head) + clamp(24px, 5svh, 72px));
+		max-width: min(42rem, 62vw);
+		opacity: var(--o);
+		transform: translateY(calc((1 - var(--o)) * -28px));
+	}
+	.hero h1 {
+		font-size: var(--t-1);
+		line-height: 1.08;
+	}
+	.hero p {
+		margin-top: 18px;
+		max-width: 35em;
+		text-wrap: balance;
+		font-size: 17px;
+		line-height: 1.55;
+		color: var(--ink-2);
+	}
+
+	/* the words beside the frame */
+	.side {
+		position: absolute;
+		z-index: 9;
+		left: var(--gut);
+		top: var(--ft);
+		bottom: var(--fb);
+		width: calc(var(--fl) - var(--gut) - 56px);
+		opacity: clamp(0, calc((var(--in) - 0.7) * 4), 1);
+	}
+	.say,
+	.area {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: clamp(12px, 6svh, 64px);
+		opacity: 0;
+		transform: translateY(22px);
+		transition:
+			opacity 0.5s var(--ease),
+			transform 0.6s var(--ease);
+		pointer-events: none;
+	}
+	.area.gone {
+		transform: translateY(-22px);
+	}
+	.say.on,
+	.area.on {
+		opacity: 1;
+		transform: none;
+		pointer-events: auto;
+		transition-delay: 0.12s;
+	}
+	.say h2,
+	.area h2 {
+		font-size: var(--t-1);
+		line-height: 1.06;
+		max-width: 11em;
+	}
+	.say p {
+		margin-top: 18px;
+		max-width: 22em;
+		font-size: 18px;
+		line-height: 1.5;
+		color: var(--ink-2);
+	}
+	.area .about {
+		text-wrap: balance;
+		margin-top: 16px;
+		font-size: 18px;
+		line-height: 1.45;
+		color: var(--ink);
+		max-width: 24em;
+	}
+	.area .lead {
+		margin-top: 12px;
+		max-width: 30em;
+		font-size: 16px;
+		line-height: 1.6;
+		color: var(--ink-3);
+	}
+	.area .act {
+		margin-top: 14px;
+	}
+	.index {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		display: grid;
+		border-top: 1px solid var(--line);
+	}
+	.index button {
+		position: relative;
+		display: block;
+		width: 100%;
+		padding: 9px 0 10px;
+		border: 0;
+		border-bottom: 1px solid var(--line);
+		background: none;
+		text-align: left;
+		font-size: 14.5px;
+		font-weight: 500;
+		color: var(--ink-3);
+		cursor: pointer;
+		transition: color 0.3s var(--ease);
+	}
+	.index button:hover,
+	.index li.on button {
+		color: var(--ink);
+	}
+	/* how far into the area the reader is */
+	.index i {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: -1px;
+		height: 1px;
+		background: var(--ink);
+		transform: scaleX(var(--held));
+		transform-origin: 0 50%;
+	}
+
+	/* ---------- the newest ---------- */
+	.latest {
+		padding-top: clamp(96px, 11vw, 168px);
+		padding-bottom: clamp(96px, 10vw, 160px);
+	}
+	.latest > h2 {
+		font-size: var(--t-1);
+		line-height: 1.1;
+		max-width: 16em;
+	}
+	.two {
+		display: grid;
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+		gap: clamp(40px, 6vw, 112px);
+		margin-top: clamp(48px, 5vw, 80px);
+	}
+	h3 {
+		padding-bottom: 14px;
+		font-size: 15px;
+		font-weight: 500;
+		letter-spacing: 0;
+		color: var(--ink-3);
+		border-bottom: 1px solid var(--line-2);
+	}
+	.rows {
+		margin-bottom: 12px;
+	}
+	.rows li {
+		padding: 18px 0 19px;
+		border-bottom: 1px solid var(--line);
+	}
+	.paper .title {
+		display: block;
+		font-size: 17px;
+		line-height: 1.4;
+		font-weight: 600;
+		letter-spacing: -0.008em;
+		max-width: 38em;
+	}
+	a.title:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.22em;
+		text-decoration-thickness: 1px;
+	}
+	.meta {
+		margin-top: 6px;
+		font-size: 14px;
+		color: var(--ink-3);
+	}
+	.news {
+		display: grid;
+		grid-template-columns: 7.6em minmax(0, 1fr);
+		gap: 18px;
+	}
+	.when {
+		font-family: var(--mono);
+		font-size: 12.5px;
+		line-height: 1.9;
+		color: var(--ink-3);
+	}
+	.news .title {
+		font-size: 16px;
+		line-height: 1.5;
+		font-weight: 600;
+	}
+	.tools {
+		margin-top: clamp(64px, 7vw, 112px);
+	}
+	.tools ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+		column-gap: clamp(32px, 4vw, 64px);
+		margin-bottom: 12px;
+	}
+	.tools li a {
+		display: grid;
+		grid-template-columns: minmax(8.5em, auto) minmax(0, 1fr);
+		gap: 18px;
+		padding: 16px 0 17px;
+		border-bottom: 1px solid var(--line);
+	}
+	.tools strong {
+		font-size: 16px;
+		font-weight: 600;
+	}
+	.tools span {
+		font-size: 14.5px;
+		line-height: 1.5;
+		color: var(--ink-3);
+	}
+	.tools li a:hover strong {
+		text-decoration: underline;
+		text-underline-offset: 0.22em;
+		text-decoration-thickness: 1px;
+	}
+
+	/* ---------- a window taller than wide, or narrow: the frame on top, the words under it ---------- */
+	@media (max-aspect-ratio: 1/1), (max-width: 900px) {
+		.scroll {
+			--ft: calc(var(--head) + 2px);
+			--fr: var(--gut);
+			--fb: 37svh;
+			--fl: var(--gut);
+		}
+		.hero {
+			top: calc(var(--head) + 12px);
+			max-width: none;
+			right: var(--gut);
+		}
+		.hero p {
+			font-size: 15.5px;
+		}
+		.side {
+			top: calc(100svh - var(--fb) + 20px);
+			bottom: 20px;
+			width: auto;
+			right: var(--gut);
+		}
+		.say,
+		.area {
+			top: 0;
+		}
+		.say h2,
+		.area h2 {
+			font-size: 28px;
+			max-width: none;
+		}
+		.say p,
+		.area .about {
+			margin-top: 10px;
+			font-size: 16px;
+		}
+		.area .lead {
+			display: none;
+		}
+		/* the five areas as five short lines along the foot */
+		.index {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: 6px;
+			border-top: 0;
+		}
+		.index button {
+			height: 28px;
+			padding: 0;
+			border-bottom: 2px solid var(--line);
+		}
+		.index span {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.index i {
+			bottom: -2px;
+			height: 2px;
+		}
+		.area .act {
+			margin-top: 6px;
+		}
+		.two {
+			grid-template-columns: 1fr;
+		}
+	}
+	@media (max-width: 640px) {
+		.news {
+			grid-template-columns: 1fr;
+			gap: 2px;
+		}
+		.tools li a {
+			grid-template-columns: 1fr;
+			gap: 4px;
+		}
+	}
+</style>
