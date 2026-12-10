@@ -3,6 +3,7 @@
 betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려고 만든 **버릴 수 있는 시안**이다. 제품 코드가 아니다.
 방향이 정해지면 설계 문서(`docs/superpowers/specs/2026-12-03-betlab-site-design.md`)에 결과만 옮기고 이 폴더는 지운다.
 
+- 허브에 시안 · 매체 · 프로젝트를 올리는 절차: [HUB.md](HUB.md)
 - 방향별 근거와 규칙: [DIRECTIONS.md](DIRECTIONS.md), 방향별 구현 기록: `notes/`
 - 페이지: `/sites/betlab/a-instrument/`, `/sites/betlab/b-cinematic/` …(아래 '주소 구조', 1차 D `d-nature`는 2026-12-04에 지움)
 - 공통 내용: `src/lib/content.ts`(논문 제목·학술지·연도는 실적 데이터 그대로, 그림 속 수치는 설명용 가짜)
