@@ -135,9 +135,9 @@
 	 * of the bar then, `phone` its layout): the page opens there instead of where the move asked (a
 	 * pin, the top for "전체 재생"), and without the move's own autoplay. */
 	let picked: { n: number; el?: BoardEl; at?: number; phone?: boolean } | null = null;
-	/** Where a pick on the bar goes: the element's position, or, when that reads as a neighbour (the
-	 * element's cell starts after it), the nearest point inside its cell, so the bar marks the element
-	 * picked. A background element (a chip) has no cell: its own position. */
+	/** Where an element opens (picked on the bar or anywhere else): its position, or, when that reads as
+	 * a neighbour (the element's cell is elsewhere on the bar), the nearest point inside its cell, so the
+	 * bar marks the element opened. A background element (a chip) has no cell: its own position. */
 	function pickPos(f: Flow, e: BoardEl) {
 		const at = f.at.get(e.id) ?? e.at;
 		const c = f.cells.find((x) => x.el?.id === e.id);
@@ -153,7 +153,7 @@
 		if (pick?.el) return pickPos(flowOf(study, ph), pick.el);
 		if (pick?.at != null) return ph === pick.phone ? pick.at : carryPos(study, pick.at, !!pick.phone);
 		if (at != null) return ph ? carryPos(study, at, false) : at;
-		return ph ? (e.phoneAt ?? e.at) : e.at;
+		return pickPos(flowOf(study, ph), e);
 	}
 	$effect(() => {
 		const n = nav.n;
@@ -179,9 +179,14 @@
 				timers = [];
 				retries = [];
 				shown = false;
-				// The bar shows where the page will open, so a step from the keys starts there (not from
-				// a scrub a newer move has dropped).
-				pos = openPos(phone, pendingStart, picked, picked ? undefined : nav.at, picked?.el ?? el);
+				// The bar shows where the page will open and what it reads there, so a step from the keys
+				// starts there (not from a scrub a newer move has dropped). The layout comes from the
+				// frame's size, which the page loading in it does not change.
+				const w = win();
+				if (w) phone = phoneLayout(study, w);
+				const e = picked?.el ?? el;
+				pos = openPos(phone, pendingStart, picked, picked ? undefined : nav.at, e);
+				currentId = currentAt(flow, pos)?.id ?? e.id;
 				return;
 			}
 			const start = pendingStart;
@@ -195,21 +200,22 @@
 			// The bar's current as read where the page now is (following is off): a background element
 			// reads as the cell under it, and a later scroll within that cell is no move away from it.
 			measure();
-			// Opened at a position (a pin, a scrub, the top for a restart): the element under it is not
-			// always the one opened, and following is off while the page settles, so say it when the page
-			// is shown (the last settling try and the reveal are at 900 ms), and again once following is on
-			// in case the page moved on meanwhile.
-			if (at != null || (pick?.at != null && !pick.el) || start) {
-				const tell = () => {
+			// Following is off while the page settles. Once placed (the last settling try and the reveal
+			// are at 900 ms): opened at a position (a pin, a scrub, the top for a restart), the element read
+			// there is told, as it is not always the one opened. Once following is on again: the element
+			// read then is told if the page has moved on since it was placed (a scroll meanwhile).
+			const atPos = at != null || (pick?.at != null && !pick.el) || start;
+			unmute = setTimeout(() => {
+				if (!ready) return;
+				measure();
+				const placed = currentId;
+				if (atPos && currentId !== el.id) oncurrent(currentId);
+				unmute = setTimeout(() => {
 					if (!ready) return;
 					measure();
-					if (currentId !== el.id) oncurrent(currentId);
-				};
-				unmute = setTimeout(() => {
-					tell();
-					unmute = setTimeout(tell, 700);
-				}, 900);
-			}
+					if (currentId !== el.id && (atPos || currentId !== placed)) oncurrent(currentId);
+				}, 700);
+			}, 900);
 			// A play the person asked for always starts; an automatic one (opening "전체 재생")
 			// waits for the play button when the system asks for reduced motion.
 			if (pendingPlay || (!pick && nav.play && !reduced)) playLater(1200);
