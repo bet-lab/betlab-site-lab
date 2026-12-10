@@ -177,7 +177,8 @@
 
 <header class="top" class:clear class:panelled={open === 'research' || open === 'menu'} {@attach head}>
 	<div class="wrap bar">
-		<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="m" /></a>
+		<!-- under the open sheet the keyboard stays with the sheet and its Close button -->
+		<a class="mark" href={site.to()} aria-label={t.home[lang]} tabindex={open === 'menu' ? -1 : undefined}><Wordmark size="m" /></a>
 
 		<nav class="main" aria-label="Main">
 			<button
