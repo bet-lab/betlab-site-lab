@@ -14,7 +14,7 @@
 	// the project switch and the project's other pages.
 	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/env';
-	import { pushState, replaceState } from '$app/navigation';
+	import { pushState, replaceState, snapshot } from '$app/navigation';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -35,6 +35,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import X from '@lucide/svelte/icons/x';
 	import appCss from '#lib/board-v6/app.css?url';
+	import { hubTitle } from '#lib/hub/registry.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -85,7 +86,7 @@
 		type SortId,
 		type V5View
 	} from '#lib/board-v6/facets.js';
-	import { elementsOf, parsePin } from '#lib/board-v6/flow.js';
+	import { currentAt, elementsOf, flowOf, parsePin } from '#lib/board-v6/flow.js';
 
 	let { project }: { project: BoardProject } = $props();
 	// Before anything reads the lists: they are the project's from here on (studies.ts).
@@ -160,6 +161,7 @@
 	let unsortedOnly = $state(true);
 	let advance = $state(true);
 	let live = $state(true);
+	let choseLive = false;
 	let queueIds = $state<string[]>([]);
 	let triIndex = $state(0);
 
@@ -167,18 +169,22 @@
 	const TAB_KEY = `${storage.prefix}-tab`;
 
 	onMount(() => {
-		phone = window.matchMedia('(max-width: 767px)').matches;
-		if (phone) {
-			size = 104;
-			sizeMin = 80;
-			live = false;
-		}
-		try {
-			const s = Number(localStorage.getItem(sizeKey()));
-			if (s >= sizeMin && s <= 360) size = s;
-		} catch {
-			// No storage: keep the default size.
-		}
+		const phoneMedia = window.matchMedia('(max-width: 767px)');
+		const layout = () => {
+			phone = phoneMedia.matches;
+			sizeMin = phone ? 80 : 110;
+			size = phone ? 104 : 168;
+			if (!choseLive) live = !phone;
+			if (!phone) filterSheet = multiSheet = false;
+			try {
+				const s = Number(localStorage.getItem(sizeKey()));
+				if (s >= sizeMin && s <= 360) size = s;
+			} catch {
+				// No storage: keep this layout's default size.
+			}
+		};
+		layout();
+		phoneMedia.addEventListener('change', layout);
 		const sp = new URLSearchParams(location.search);
 		// Without ?v=, the tab last used on this device (else 시안, the first step).
 		let lastTab: V5View = 'studies';
@@ -194,17 +200,29 @@
 		written = location.search;
 		writtenView = view;
 		// Back and forward through the steps the board added: take the tab and place from the URL.
-		const onpop = () => {
+		const boardPath = location.pathname;
+		const onpop = (e: PopStateEvent) => {
+			// Back or Forward the browser made is the person's step (a page can send this event itself).
+			if (e.isTrusted) board.cancelDeferredNavigation();
+			if (location.pathname !== boardPath) return;
 			const at = new URLSearchParams(location.search);
 			written = location.search;
 			specPlace = { s: at.get('s') ?? '', term: at.get('term') ?? '' };
 			// No ?v= is the 시안 tab: the board leaves it out when writing.
 			const back = readV5(at, 'studies');
-			writtenView = back.view;
-			// Back from 하나씩 to the grid: as its own exit does, select and show the element it was on.
-			if (view === 'triage' && back.view === 'library') return void exitTriage();
-			if (elementById.has(back.sel)) active = anchor = back.sel;
-			view = hasView(back.view) ? back.view : 'studies';
+			writtenView = hasView(back.view) ? back.view : 'studies';
+			choice = back.choice;
+			q = back.q;
+			group = back.group;
+			sort = back.sort;
+			// Follow the last reviewed element only if the restored grid can show it.
+			if (view === 'triage' && back.view === 'library' && current && shown.some((e) => e.id === current.id)) {
+				return void exitTriage();
+			}
+			active = anchor = elementById.has(back.sel) ? back.sel : '';
+			sel = active && back.view !== 'triage' ? [active] : [];
+			multi = multiSheet = false;
+			view = writtenView;
 		};
 		addEventListener('popstate', onpop);
 		choice = fromUrl.choice;
@@ -219,6 +237,7 @@
 		ready = true;
 		void board.start();
 		return () => {
+			phoneMedia.removeEventListener('change', layout);
 			removeEventListener('popstate', onpop);
 			scrollJob += 1;
 			board.stop();
@@ -343,6 +362,7 @@
 		if (next !== written)
 			untrack(() => {
 				const inSpec = (v: V5View | '') => v === 'specs' || v === 'terms';
+				if (push || tabStep) board.cancelDeferredNavigation();
 				if (push) {
 					entryFrom = push;
 					entryDepth = 1;
@@ -416,6 +436,19 @@
 	let multi = $state(false);
 	/** Phone, several selected: the sheet opens only on request so more tiles can be tapped. */
 	let multiSheet = $state(false);
+	// The shareable URL has one selection. Each grid history entry also keeps its
+	// multi-selection and keyboard anchors for back/forward within this browser.
+	snapshot({
+		id: 'board-grid-selection',
+		capture: () => multi || sel.length > 1 ? { ids: [...sel], active, anchor, multi } : null,
+		restore: (saved) => {
+			if (!saved || new URLSearchParams(location.search).get('v') !== 'library') return;
+			sel = saved.ids.filter((id) => elementById.has(id));
+			active = elementById.has(saved.active) ? saved.active : '';
+			anchor = elementById.has(saved.anchor) ? saved.anchor : '';
+			multi = saved.multi;
+		}
+	});
 	function pick(id: string, e: MouseEvent) {
 		if (e.shiftKey && anchor) sel = range(anchor, id);
 		else if (e.metaKey || e.ctrlKey || multi) {
@@ -571,10 +604,10 @@
 		viewer = { list, startId: id };
 	}
 	/** A study's elements in scroll order. */
-	const flowOf = (slug: string) => [...elementsOf(slug)].sort((a, b) => a.at - b.at);
+	const orderedElements = (slug: string) => [...elementsOf(slug)].sort((a, b) => a.at - b.at);
 	/** "전체 재생" / "흐름 보기": the study live from the top, playing (not with reduced motion). */
 	function playStudy(slug: string) {
-		const els = flowOf(slug);
+		const els = orderedElements(slug);
 		if (!els.length) return;
 		const list = view === 'library' && els.every((e) => order.includes(e.id)) ? order : els.map((e) => e.id);
 		viewer = { list, startId: els[0].id, startAt: 0, autoplay: true };
@@ -583,10 +616,12 @@
 	function openPin(target: string) {
 		const p = parsePin(target);
 		if (!p) return;
-		const els = flowOf(p.slug);
+		const els = orderedElements(p.slug);
 		if (!els.length) return;
 		showRequests = false;
-		viewer = { list: els.map((e) => e.id), startId: els[0].id, startAt: p.pos };
+		const startAt = p.pos;
+		const start = currentAt(flowOf(p.slug, false), startAt) ?? els[0];
+		viewer = { list: els.map((e) => e.id), startId: start.id, startAt };
 	}
 	async function closeViewer(lastId: string) {
 		const id = lastId;
@@ -636,7 +671,7 @@
 </script>
 
 <svelte:head>
-	<title>{project.name} 보드</title>
+	<title>{hubTitle(`${project.name} 보드`)}</title>
 	<link rel="stylesheet" href={cssHref} />
 </svelte:head>
 
@@ -998,7 +1033,7 @@
 				onjump={jump}
 				onunsortedOnly={(v) => (unsortedOnly = v)}
 				onadvance={(v) => (advance = v)}
-				onlive={(v) => (live = v)}
+				onlive={(v) => { choseLive = true; live = v; }}
 				onexit={exitTriage}
 				onfollow={(i) => (triIndex = i)}
 			/>
@@ -1010,7 +1045,7 @@
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
 			{#if view === 'compare'}
-				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => flowOf(slug).length > 0} onspec={openSpec} canSpec={hasSpec} />{/await}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={openSpec} canSpec={hasSpec} />{/await}
 			{/if}
 		</Tabs.Content>
 		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->

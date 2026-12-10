@@ -6,7 +6,11 @@ export function useBasketKey(key: string) {
 	basketKey = key;
 }
 
-export const ui = $state({ basket: [] as string[], notice: '' });
+// Each addition has its own identity, even when the same target is removed and added again.
+type BasketEntry = { id: string };
+let entries = $state.raw<BasketEntry[]>([]);
+const ids = $derived(entries.map((entry) => entry.id));
+export const ui = $state({ get basket() { return ids; }, notice: '' });
 
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 export function notify(text: string) {
@@ -18,7 +22,7 @@ export function notify(text: string) {
 export function loadBasket() {
 	try {
 		const v = JSON.parse(localStorage.getItem(basketKey) ?? '[]');
-		if (Array.isArray(v)) ui.basket = v.filter((x) => typeof x === 'string');
+		if (Array.isArray(v)) entries = v.filter((x) => typeof x === 'string').map((id) => ({ id }));
 	} catch {
 		// Storage unavailable (private mode): the basket simply starts empty.
 	}
@@ -31,11 +35,16 @@ function saveBasket() {
 	}
 }
 export function toggleBasket(id: string) {
-	ui.basket = ui.basket.includes(id) ? ui.basket.filter((x) => x !== id) : [...ui.basket, id];
+	entries = ui.basket.includes(id) ? entries.filter((entry) => entry.id !== id) : [...entries, { id }];
 	saveBasket();
 }
-export function clearBasket() {
-	ui.basket = [];
+/** Capture the exact additions being sent, before waiting for acknowledgment. */
+export function basketSnapshot(): readonly BasketEntry[] {
+	return entries;
+}
+/** Remove only the additions included in the acknowledged request. */
+export function clearBasket(submitted: readonly BasketEntry[]) {
+	entries = entries.filter((entry) => !submitted.includes(entry));
 	saveBasket();
 }
 
