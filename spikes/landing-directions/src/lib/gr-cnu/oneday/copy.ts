@@ -29,7 +29,7 @@ export const APPLY = { label: '지원 안내', href: page('apply') };
 export const LOGIN = '로그인';
 
 export const OPENING = {
-	title: { d: ['한 동네의 하루를', '곁에서 지켜보았습니다'], p: ['한 동네의 하루를', '곁에서 지켜보았습니다'] } as Lines,
+	title: { d: ['한 동네의 하루를', '곁에서 지켜봅니다'], p: ['한 동네의 하루를', '곁에서 지켜봅니다'] } as Lines,
 	lead: {
 		d: ['겨울 새벽부터 한여름 밤까지,', '낡은 건물 한 채가 제 문제를 차례로 드러냅니다.'],
 		p: ['겨울 새벽부터 한여름 밤까지,', '낡은 건물 한 채가', '제 문제를 차례로 드러냅니다.']

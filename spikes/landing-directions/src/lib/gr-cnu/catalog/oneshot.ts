@@ -127,6 +127,6 @@ export const elements: BoardElement[] = [
 		at: 16.75,
 		span: [16.7, 16.75],
 		phoneAt: 18,
-		phoneSpan: [18.0, 18.07]
+		phoneSpan: [17.95, 18]
 	}
 ];

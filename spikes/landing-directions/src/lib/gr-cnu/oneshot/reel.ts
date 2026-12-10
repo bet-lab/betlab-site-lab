@@ -25,8 +25,9 @@ const NEAR = 20;
 const HOLD = 32;
 /** The window is looked at again once the walk has moved this many frames. */
 const SHIFT = 4;
-/** Stills that fail before the reel gives up on the walk. */
-const GIVE_UP = 2;
+/** Stills that fail before the reel gives up on the walk: one — a place with no picture would leave the
+ * last place on the canvas under the next scene's words. */
+const GIVE_UP = 1;
 
 /** Where each clip's frames start, counted along the whole walk. */
 const OFFSET = RUNS.map((_, r) => RUNS.slice(0, r).reduce((a, run) => a + run.frames, 0));

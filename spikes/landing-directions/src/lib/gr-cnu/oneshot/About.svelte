@@ -100,6 +100,14 @@
 		transform: scale(1.04);
 		filter: none;
 	}
+	@media (prefers-reduced-motion: reduce) {
+		img {
+			transition: filter 300ms ease;
+		}
+		a:hover img {
+			transform: none;
+		}
+	}
 	.name {
 		display: block;
 		margin-top: 12px;

@@ -99,6 +99,14 @@
 	article a:hover img {
 		transform: scale(1.03);
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.pic img {
+			transition: none;
+		}
+		article a:hover img {
+			transform: none;
+		}
+	}
 	.title {
 		display: block;
 		margin-top: 16px;
