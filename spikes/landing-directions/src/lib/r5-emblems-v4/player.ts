@@ -394,9 +394,9 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 		const begun = heroMix > 0 || has(first) || (others && (first.state === 'failed' || waited > PATIENCE || hurry));
 		const hero = rest && cur === pos && begun;
 		let mix = Math.min(1, Math.max(0, heroMix + (hero ? dt / 0.35 : -dt / 0.2)));
-		// while the canvas is empty there is no picture to fade it in over: a loop that begins is on at
-		// once, whatever step this frame advanced by
-		if (hero && !drawn) mix = 1;
+		// a loop that begins has begun to fade in even on a frame that advanced by nothing (the first after
+		// a restart may): while the canvas is empty, that is enough for it to be drawn
+		if (hero && !drawn && mix === 0) mix = 0.001;
 		if (mix !== heroMix) dirty = true;
 		heroMix = mix;
 		if (heroMix > 0) {
