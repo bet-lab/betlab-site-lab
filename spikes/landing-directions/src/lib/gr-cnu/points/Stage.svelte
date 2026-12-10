@@ -454,6 +454,13 @@
 		color: var(--paper);
 	}
 
+	/* a small phone on its side (with the browser's bars): the scene's line under the title folds — the
+	   title alone must fit the screen */
+	@media (max-height: 340px) and (min-aspect-ratio: 1/1) {
+		.isle:not(.reveal) .text {
+			display: none;
+		}
+	}
 	@media (max-width: 759px) and (max-aspect-ratio: 1/1) {
 		.wide,
 		.frame {

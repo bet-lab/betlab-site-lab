@@ -519,7 +519,15 @@
 	}
 	/* lower still (a small phone on its side with the browser's bars): the forms speak without their names */
 	@media (max-height: 340px) and (min-aspect-ratio: 1/1) {
-		.cap,
+		/* out of sight, still read aloud: the names tell the five forms apart */
+		.cap {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 		.hm {
 			display: none;
 		}

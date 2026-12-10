@@ -217,18 +217,26 @@ export function createStage(canvas: HTMLCanvasElement, opts: { maxDpr: number; o
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		return { tex, w: img.naturalWidth, h: img.naturalHeight };
 	};
+	// the request in flight for each name: an older request that settles late (the screen turned and
+	// back) must neither fill nor clear the entry of the newer one
+	const inflight = new Map<string, HTMLImageElement>();
 	const load = (name: string, one: boolean) => {
 		if (cache.has(name)) return;
 		cache.set(name, 'loading');
 		const img = new Image();
+		inflight.set(name, img);
 		img.decoding = 'async';
 		img.src = media(name);
 		img.decode().then(
 			() => {
+				if (inflight.get(name) !== img) return;
+				inflight.delete(name);
 				if (lost || cache.get(name) !== 'loading') return;
 				cache.set(name, upload(img, one));
 			},
 			() => {
+				if (inflight.get(name) !== img) return;
+				inflight.delete(name);
 				// one more try, then the still layout: a picture that never comes would leave the stage dark
 				// (a picture no longer wanted — the screen turned, the reader moved on — is only dropped)
 				cache.delete(name);
