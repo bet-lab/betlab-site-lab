@@ -104,11 +104,15 @@ const aim = (r: DOMRect) => {
 	st.setProperty('--pc-oy', `${(s * r.top - top) / (s - 1)}px`);
 };
 
-/** Called by these pages at the start of every change of page they are left by. */
-/** what these pages need to know of a change of page */
-type Change = { from: { url: URL } | null; to: { url: URL } | null };
+/** what these pages need to know of a change of page (`to.scroll`: the place a move through the history stands at) */
+type Change = { from: { url: URL } | null; to: { url: URL; scroll?: { x: number; y: number } | null } | null };
 
+// the person's page that comes takes no part in the move either (its head is set down as it stands)
+let bare = false;
+
+/** Called by these pages at the start of every change of page they are left by. */
 export const leave = (nav: Change) => {
+	bare = false;
 	clearTimeout(timer);
 	unname();
 	delete html().dataset.pc;
@@ -143,10 +147,12 @@ export const leave = (nav: Change) => {
 		}
 		aim(p.room.getBoundingClientRect());
 		html().dataset.pc = 'in';
-	} else if (from.kind === 'person' && !headShows()) {
-		// the reader has scrolled past this person's head (and goes back in the history): it would come in
-		// from out of sight, so the page changes the frame's plain way
+	} else if (from.kind === 'person' && (!headShows() || (to.kind === 'person' && !headShowsAt(nav.to?.scroll?.y)))) {
+		// one of the two heads is out of sight: the reader has scrolled past this one, or the history's place
+		// for the person to come lies below theirs (the pages share one layout, so this head's place in its
+		// page says where that one will be). Neither takes part; the page changes the frame's plain way.
 		standDown();
+		bare = to.kind === 'person';
 	} else if (from.kind === 'person' && to.kind === 'list') {
 		html().dataset.pc = 'out';
 	} else if (from.kind === 'person' && to.kind === 'person' && from.slug !== to.slug) {
@@ -162,6 +168,15 @@ const headShows = () => {
 	return !!name && shows(name);
 };
 
+/** Whether the head's name would be whole below the head line with the page scrolled to `y` (unknown: the top). */
+const headShowsAt = (y: number | undefined) => {
+	const name = document.querySelector<HTMLElement>('[data-pc-head] [data-pc-name]');
+	if (!name || y === undefined) return true;
+	const r = name.getBoundingClientRect();
+	const d = scrollY - y;
+	return r.top + d >= headTop() - 1 && r.bottom + d <= innerHeight + 1;
+};
+
 /** The head of the person's page in the window takes no part in the move; the frame's plain change stands. */
 const standDown = () => {
 	delete html().dataset.pc;
@@ -172,12 +187,13 @@ const standDown = () => {
 };
 
 /**
- * Called by a person's page as it stands after a move through the browser's history: the browser's
- * place for that entry may lie below the head, and then the head does not slide in from out of sight.
+ * Called by a person's page as it stands after every change of page: its head takes no part when the
+ * page that left said so, or (should the guess have missed) when the place it stands at hides the head.
  */
 export const land = () => {
 	const pc = html().dataset.pc;
-	if ((pc === 'next' || pc === 'prev') && !headShows()) standDown();
+	if (bare || ((pc === 'next' || pc === 'prev') && !headShows())) standDown();
+	bare = false;
 };
 
 /**

@@ -40,9 +40,7 @@
 	const more = $derived(!!(person.interest || lead || areas.length || others.length || years.length));
 
 	onNavigate(leave);
-	afterNavigate((nav) => {
-		if (nav.type === 'popstate') land();
-	});
+	afterNavigate(land);
 	$effect(watchInput);
 </script>
 
