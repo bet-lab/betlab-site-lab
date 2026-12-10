@@ -1,0 +1,348 @@
+<script lang="ts">
+	// A research area's own page. It opens with the area's frame of the film, alive, with its name
+	// and its reading: the same frame its door showed. What follows is paper and free in form: an
+	// area with a longer piece shows the piece, an area without one shows how the work goes in three
+	// rows; then the software and the publications that belong to it, and the other areas.
+	import { approach, t } from '#lib/site/copy.js';
+	import { features, repos, repoUrl } from '#lib/site/facts.js';
+	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
+	import { getSite } from '../context.js';
+	import { pictures, say } from '../copy.js';
+	import Doors from '../Doors.svelte';
+	import FilmScene from '../film/FilmScene.svelte';
+	import Readout from '../film/Readout.svelte';
+	import { inkOf } from '../film/index.js';
+	import type { Reading } from '../film/types.js';
+	import { underHead } from '../motion.js';
+	import WorkRow from '../WorkRow.svelte';
+
+	let { topic }: { topic: Topic } = $props();
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	const feature = $derived(topic.id === 'ai' || topic.id === 'exergy' ? features[topic.id] : undefined);
+	const statements = $derived(approach[topic.id]);
+	const tools = $derived(repos.filter((r) => areasOfTool(r.name).includes(topic.id)));
+	const papers = $derived(worksOf(topic.id));
+	const others = $derived(topics.filter((x) => x.id !== topic.id));
+
+	let reading: Reading | null = $state(null);
+</script>
+
+<svelte:head>
+	<title>{topic.name} · betlab</title>
+</svelte:head>
+
+<div class="area" style:--tone={inkOf(topic.id)}>
+	<section class="head" data-film>
+		<div class="pic"><FilmScene scene={topic.id} eager alt={pictures[topic.id][lang]} bind:reading /></div>
+		<div class="shade"></div>
+		<div class="wrap low">
+			<div class="words">
+				<h1 class="t-page" lang="en" {@attach underHead}>{topic.name}</h1>
+				<p class="about" {@attach underHead}>{topic.about[lang]}</p>
+			</div>
+			{#if reading && reading.rows.length}
+				<div class="panel" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} /></div>
+			{/if}
+		</div>
+	</section>
+
+	<div class="wrap opening">
+		<p class="say">{topic.lead[lang]}</p>
+	</div>
+
+	{#if feature}
+		<article class="wrap piece">
+			<header>
+				<h2 class="t-sec" lang="en">{feature.title}</h2>
+				{#if feature.venue}<p class="from">{feature.venue}</p>{/if}
+			</header>
+			<div class="text" lang="en">
+				{#each feature.body as para (para)}
+					<p>{para}</p>
+				{/each}
+			</div>
+		</article>
+	{:else if statements}
+		<section class="wrap piece">
+			<header>
+				<h2 class="t-sec">{say.approach[lang]}</h2>
+			</header>
+			<dl class="how rows">
+				{#each statements as s (s.head.en)}
+					<div>
+						<dt class="t-item">{s.head[lang]}</dt>
+						<dd>{s.body[lang]}</dd>
+					</div>
+				{/each}
+			</dl>
+		</section>
+	{/if}
+
+	{#if tools.length}
+		<section class="wrap sec">
+			<div class="sec-head">
+				<h2 class="t-sec">{t.softwareInArea[lang]}</h2>
+				<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
+			</div>
+			<ul class="rows" lang="en">
+				{#each tools as r (r.name)}
+					<li class="tool">
+						<a href={r.docs ?? repoUrl(r.name)} rel="external">
+							<strong>{r.name}</strong>
+							<span>{r.about}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	{#if papers.length}
+		<section class="wrap sec">
+			<div class="sec-head">
+				<h2 class="t-sec">{t.inThisArea[lang]}</h2>
+				{#if papers.length > 6}
+					<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
+				{/if}
+			</div>
+			<ul class="rows">
+				{#each papers.slice(0, 6) as w (w.title)}
+					<WorkRow work={w} />
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
+	<section class="others last">
+		<div class="wrap">
+			<div class="sec-head">
+				<h2 class="t-sec">{say.otherAreas[lang]}</h2>
+				<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
+			</div>
+			<Doors items={others} />
+		</div>
+	</section>
+</div>
+
+<style>
+	.area {
+		--accent: var(--tone);
+	}
+	/* The page ends on the other areas' doors, which with the foot fill the last window. */
+	.others.last {
+		--rest: 238px;
+		margin-top: 40px;
+		padding-bottom: 48px;
+	}
+	.others :global(.sec-head) {
+		flex: none;
+		flex-wrap: wrap;
+		gap: 6px 24px;
+	}
+	@media (max-width: 900px) {
+		.others.last {
+			margin-top: 24px;
+			padding-bottom: 32px;
+		}
+		.others :global(.sec-head) {
+			margin-bottom: 16px;
+		}
+	}
+	.head {
+		position: relative;
+		height: clamp(500px, 82svh, 860px);
+		background: var(--film);
+		color: #fff;
+		overflow: hidden;
+	}
+	.pic {
+		position: absolute;
+		inset: 0;
+		view-transition-name: e2-film;
+	}
+	.shade {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background:
+			linear-gradient(to top, rgb(11 15 19 / 0.86), rgb(11 15 19 / 0.56) 24%, rgb(11 15 19 / 0) 56%),
+			linear-gradient(to bottom, rgb(11 15 19 / 0.66), rgb(11 15 19 / 0.52) 9%, rgb(11 15 19 / 0) 25%);
+	}
+	.low {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: clamp(28px, 6vh, 52px);
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 40px;
+	}
+	.words {
+		display: grid;
+		gap: 12px;
+		max-width: 660px;
+	}
+	.about {
+		font-size: clamp(17px, 1.4vw, 19.5px);
+		line-height: 1.45;
+		color: rgb(255 255 255 / 0.86);
+		max-width: 31em;
+	}
+	.panel {
+		flex: none;
+	}
+
+	.opening {
+		padding-top: clamp(64px, 7.5vw, 108px);
+	}
+	.say {
+		font-size: clamp(24px, 2.7vw, 38px);
+		line-height: 1.24;
+		font-weight: 440;
+		font-stretch: 92%;
+		letter-spacing: -0.014em;
+		max-width: 25em;
+		text-wrap: pretty;
+	}
+	.area:lang(ko) .say {
+		font-stretch: 100%;
+		line-height: 1.4;
+		letter-spacing: -0.02em;
+		max-width: 23em;
+	}
+
+	.piece {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+		gap: 24px 72px;
+		margin-top: clamp(72px, 8vw, 116px);
+		align-items: start;
+	}
+	.piece header {
+		display: grid;
+		gap: 14px;
+		position: sticky;
+		top: calc(var(--head) + 28px);
+	}
+	.from {
+		font-size: 14.5px;
+		color: var(--ink-2);
+	}
+	.text {
+		display: grid;
+		gap: 1.05em;
+		font-size: 18px;
+		line-height: 1.62;
+		max-width: 38em;
+		text-wrap: pretty;
+		hyphens: auto;
+	}
+	.text p:first-child {
+		font-size: 20px;
+		line-height: 1.54;
+	}
+	.how > div {
+		display: grid;
+		grid-template-columns: 9.5em minmax(0, 1fr);
+		gap: 24px;
+		padding: 20px 0 22px;
+	}
+	.how dd {
+		font-size: 18px;
+		line-height: 1.55;
+		max-width: 34em;
+		text-wrap: pretty;
+	}
+
+	.tool a {
+		display: grid;
+		grid-template-columns: 15em minmax(0, 1fr);
+		gap: 6px 24px;
+		padding: 16px 0 17px;
+		align-items: baseline;
+	}
+	.tool strong {
+		font-size: 17.5px;
+		font-weight: 480;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
+		text-decoration-color: color-mix(in oklch, currentColor 26%, transparent);
+		transition: text-decoration-color 0.18s var(--ease);
+	}
+	.tool a:hover strong,
+	.tool a:focus-visible strong {
+		text-decoration-color: var(--accent);
+	}
+	.tool span {
+		font-size: 15.5px;
+		line-height: 1.45;
+		color: var(--ink-2);
+	}
+
+	@media (max-width: 900px) and (orientation: portrait) {
+		.head {
+			height: auto;
+			overflow: visible;
+		}
+		.pic,
+		.shade {
+			position: relative;
+			inset: auto;
+			height: 50svh;
+		}
+		.shade {
+			position: absolute;
+			inset: 0 0 auto 0;
+			background: linear-gradient(to bottom, rgb(11 15 19 / 0.68), rgb(11 15 19 / 0.5) 12%, rgb(11 15 19 / 0) 32%);
+		}
+		.low {
+			position: relative;
+			bottom: auto;
+			flex-direction: column;
+			align-items: stretch;
+			gap: 18px;
+			padding: 22px 0 24px;
+		}
+		.words {
+			gap: 8px;
+		}
+		.about {
+			font-size: 16px;
+		}
+	}
+	@media (max-width: 900px) {
+		.piece {
+			grid-template-columns: 1fr;
+		}
+		.piece header {
+			position: static;
+		}
+		.text {
+			font-size: 17px;
+		}
+		.text p:first-child {
+			font-size: 18.5px;
+		}
+		.how > div,
+		.tool a {
+			grid-template-columns: 1fr;
+			gap: 4px;
+		}
+	}
+	@media (max-height: 520px) and (orientation: landscape) {
+		.head {
+			height: 100svh;
+		}
+		.panel :global(svg) {
+			display: none;
+		}
+		.panel :global(dl) {
+			margin-top: 0;
+		}
+	}
+</style>
