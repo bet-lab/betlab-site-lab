@@ -147,6 +147,8 @@ export const styleFamilies: StyleFamily[] = [
 ];
 
 export const studyStyle: Record<string, StyleId> = {
+	'e1-points': 'photo-dots',
+	'e2-film': 'field-front',
 	'r1-films': 'film-strips',
 	'r2-fields': 'field-front',
 	'r3-ensemble': 'strands',
