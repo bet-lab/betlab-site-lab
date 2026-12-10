@@ -1,6 +1,6 @@
 <script lang="ts">
-	// gr-cnu's 브랜드 page, one of the pages every project has (src/lib/hub/registry.ts). The site has
-	// no logo: its wordmark is the name set in type. So the page holds what is known today: how the
+	// gr-cnu's 브랜드 page, one of the pages every project has (src/lib/hub/registry.ts). The studies
+	// draw no logo or emblem: the wordmark is the name set in type. So the page holds what is known today: how the
 	// name is written (이름), and the colours and type of the site as it stands now (기준선), which
 	// the studies are measured against and are not bound to.
 	import Type from '@lucide/svelte/icons/type';
@@ -10,7 +10,8 @@
 
 	let tab = $state('name');
 
-	// The name as the site writes it: the unit's own name, and the line that says where it belongs.
+	// The name as the site as it stands writes it: the unit's own name, and the line that says where it
+	// belongs. Both are copied from that site, letter for letter.
 	const name = '그린리모델링 인재양성 사업단';
 	const belongs = '전남대학교 건축학부';
 
@@ -63,13 +64,13 @@
 			id: 'name',
 			label: '이름',
 			icon: Type,
-			lead: '로고는 없다. 워드마크는 이름을 짠 글자다 — 사업단 이름과 소속 줄. 밝은 바탕과 어두운 바탕, 쓰이는 크기마다 놓았다.'
+			lead: '워드마크는 이름을 짠 글자다. 이름과 소속 줄은 지금 사이트의 표기를 그대로 옮겼고, 로고와 심볼은 그리지 않는다. 밝은 바탕과 어두운 바탕, 쓰이는 크기마다 놓았다.'
 		},
 		{
 			id: 'baseline',
 			label: '기준선',
 			icon: Swatches,
-			lead: '지금 사이트의 색과 서체. 시안은 이 값에 묶이지 않는다 — 새 방향이 얼마나 달라졌는지 견주는 자리다.'
+			lead: '지금 사이트의 색과 서체. 새 방향이 얼마나 달라졌는지 견주는 기준이다.'
 		}
 	];
 </script>
@@ -85,7 +86,7 @@
 							<div class="label"><b>{s.px}px</b><span>{s.use} · 굵기 {s.weight} · 자간 {s.track}</span></div>
 							<div class="mark">
 								{#if s.px >= 30}<span class="belongs" style:font-size={`${Math.max(13, Math.round(s.px * 0.24))}px`}>{belongs}</span>{/if}
-								<span class="word" style:font-size={`${s.px}px`} style:font-weight={s.weight} style:letter-spacing={s.track}>
+								<span class="word" style:font-size={`min(${s.px}px, 13vw)`} style:font-weight={s.weight} style:letter-spacing={s.track}>
 									{#if s.px < 30}<span class="inline-belongs">{belongs}</span>{/if}{name}
 								</span>
 							</div>

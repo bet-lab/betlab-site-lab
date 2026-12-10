@@ -51,5 +51,5 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 1. `src/lib/hub/registry.ts` — 종류 아래 한 항목. 페이지는 표준 셋(`page('board', …)`, `page('brand', …)`, `page('refs', …)`)을 이 순서로.
 2. 라우트 — `src/routes/<kind>/<p>/`에 `+page.svelte`(보드로 넘김)와 `board/` · `brand/` · `refs/` · `taste/`(공통 스타일 참고). `board/+page.svelte`는 `<Board project={…} />` 한 줄이다.
 3. 보드 — `src/lib/board/projects/<p>.ts`(`BoardProject`: `boardData(kind, p, directions, elements)`, 주제 · 스타일 거르개 `sorting`, 탭 `tabs`, 다른 프로젝트와 겹치지 않는 브라우저 저장 이름 `storage`).
-4. 목록 — 목록(directions), 요소 폴더와 그것을 모으는 파일(`src/lib/dartwork/catalog.ts`처럼), 스타일 · 주제, 비교 목록(`src/lib/compare/registry.ts`에 한 줄). 새 주제는 `src/lib/board/types.ts`의 `Topic`에도 더한다.
+4. 목록 — 목록(directions), 요소 폴더와 그것을 모으는 파일(`src/lib/dartwork/catalog.ts`처럼), 스타일 · 주제, 비교 목록(`src/lib/compare/registry.ts`에 한 줄 — 비교 탭을 켜는 프로젝트만. 시안이 아직 없어 `tabs.compare`를 끈 프로젝트는 첫 시안을 올릴 때 더한다). 새 주제는 `src/lib/board/types.ts`의 `Topic`에도 더한다.
 5. 시안을 하나씩 「시안 올리기」대로 올린다. `pnpm board:check`는 registry에 있는 프로젝트를 저절로 본다.

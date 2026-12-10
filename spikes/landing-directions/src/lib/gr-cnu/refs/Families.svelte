@@ -2,10 +2,20 @@
 	// The 계열 tab of gr-cnu's 참고 page: the family candidates (../families.ts), in the order they are
 	// recommended, each with its references as pictures that open on the 사이트 tab. A family is a
 	// direction for the whole site, so each says how the four parts of the site would look in it.
+	import { onMount } from 'svelte';
 	import type { JudgeSite } from '#lib/refs-audience/judge.js';
 	import { families, mediumKo } from '../families.js';
 
 	let { sites }: { sites: JudgeSite[] } = $props();
+
+	// The captured pictures are media kept outside git, so a checkout may not hold them: they are drawn
+	// once the page is in a browser (the build never asks for them), and one that does not load leaves
+	// its frame empty.
+	let mounted = $state(false);
+	let missing = $state<Record<string, boolean>>({});
+	onMount(() => {
+		mounted = true;
+	});
 
 	const bySlug = $derived(new Map(sites.map((s) => [s.slug, s])));
 	const known = (slugs: string[]) => slugs.map((s) => bySlug.get(s)).filter((s) => s !== undefined);
@@ -36,7 +46,11 @@
 					{#if lead}
 						{@const [code, name] = parts(lead.name)}
 						<a class="lead" href={at(lead.slug)}>
-							<img src={lead.poster} alt="" loading="lazy" />
+							<span class="pic">
+								{#if mounted && !missing[lead.slug]}
+									<img src={lead.poster} alt="" loading="lazy" onerror={() => (missing[lead.slug] = true)} />
+								{/if}
+							</span>
 							<span><b>{code}</b> {name}<i>주 레퍼런스</i></span>
 						</a>
 					{/if}
@@ -45,7 +59,11 @@
 							{@const [code, name] = parts(s.name)}
 							<li>
 								<a href={at(s.slug)}>
-									<img src={s.poster} alt="" loading="lazy" />
+									<span class="pic">
+										{#if mounted && !missing[s.slug]}
+											<img src={s.poster} alt="" loading="lazy" onerror={() => (missing[s.slug] = true)} />
+										{/if}
+									</span>
 									<span><b>{code}</b> {name}</span>
 								</a>
 							</li>
@@ -146,21 +164,26 @@
 		color: inherit;
 		text-decoration: none;
 	}
-	a img {
+	.pic {
 		display: block;
-		width: 100%;
 		aspect-ratio: 16 / 10;
-		object-fit: cover;
-		object-position: top;
+		overflow: hidden;
 		background: var(--muted);
 		border: 1px solid var(--border);
 	}
-	a span {
+	.pic img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: top;
+	}
+	a > span:not(.pic) {
 		font-size: 13px;
 		line-height: 1.4;
 	}
-	a:hover span,
-	a:focus-visible span {
+	a:hover > span:not(.pic),
+	a:focus-visible > span:not(.pic) {
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
@@ -178,7 +201,7 @@
 		padding: 0;
 		list-style: none;
 	}
-	.support span {
+	.support a > span:not(.pic) {
 		font-size: 12px;
 	}
 
