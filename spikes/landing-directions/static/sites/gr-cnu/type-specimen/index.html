@@ -90,14 +90,16 @@ const set = sizes[size];
 // keeps its titles at 400.
 const ladder = (f) => ({ '--w': Math.max(300, f.min ?? 0), '--w-b': 400, '--w-ui': 500, '--w-item': 600, '--w-btn': 600, '--w-mark': 700 });
 const ladderNote = (f) => `제목 ${Math.max(300, f.min ?? 0)} · 본문 400 · 메뉴 500 · 목록 600 · 이름 700`;
+// ?w=flat keeps each face's own weights at the 'a'/'b' sizes: the screen the ladder was compared with.
+const flat = q.get('w') === 'flat';
 const vars = (f) => {
 	if (!set) return f.v;
-	const v = { ...f.v, ...ladder(f), '--ls': '-0.02em', '--lh': 1.22 };
+	const v = { ...f.v, ...(flat ? {} : ladder(f)), '--ls': '-0.02em', '--lh': 1.22 };
 	delete v['--h'];
 	for (const [k, px] of Object.entries(set.px)) v[k] = `${+(px / 14.4).toFixed(4)}cqw`;
 	return v;
 };
-const note = (f) => (set ? `${ladderNote(f)} · 자간 −0.02em · ${set.label}` : f.note);
+const note = (f) => (set ? `${flat ? f.note.replace(/ · 자간 [^·]+/, '').replace(' · 크게', '') : ladderNote(f)} · 자간 −0.02em · ${set.label}` : f.note);
 if (only) document.body.classList.add('one');
 document.getElementById('list').innerHTML = fonts.filter((f) => !only || f.id === only).map((f) => `
 <section class="sp" id="${f.id}" style="font-family:${f.css};${Object.entries(vars(f)).map(([k, v]) => `${k}:${v}`).join(';')}">
