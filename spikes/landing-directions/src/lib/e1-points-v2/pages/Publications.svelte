@@ -1,13 +1,14 @@
 <script lang="ts">
-	// Every publication of the lab's record. At the head, the record as dots by year; two choices
-	// phone both the dots and the list under them: the research area and the kind of publication.
+	// Every publication of the lab's record, by year. Two choices narrow the list: the research area
+	// and the kind of publication. Each area has a sign made of a few dots; a publication carries the
+	// signs of its areas, and the sign of the area chosen (or pointed at) takes the light down the list.
 	// `?area=<an area's address>` opens the page on that area (the link an area's own page uses).
 	import { afterNavigate, goto } from '$app/navigation';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work, WorkType } from '#lib/site/works.js';
+	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
-	import PaperDots from '../PaperDots.svelte';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -15,6 +16,9 @@
 
 	let area = $state<TopicId | 'all'>('all');
 	let type = $state<WorkType | 'all'>('all');
+	/** the area whose choice is under the pointer or has the focus */
+	let near = $state<TopicId | null>(null);
+	const lit = $derived(area === 'all' ? near : area);
 
 	// The address is read in the browser only: a prerendered page has no query.
 	afterNavigate(({ to }) => {
@@ -57,17 +61,24 @@
 	<p class="lead">{t.pubsLead[lang]}</p>
 </section>
 
-<div class="wrap chart">
-	<PaperDots {area} {type} />
-</div>
-
 <div class="wrap bar">
 	<div class="chips" role="group" aria-label={t.filterArea[lang]}>
 		<button class="chip" type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>
 			{t.allTopics[lang]}
 		</button>
 		{#each topics as topic (topic.id)}
-			<button class="chip" type="button" lang="en" aria-pressed={area === topic.id} onclick={() => choose(topic.id)}>
+			<button
+				class="chip"
+				type="button"
+				lang="en"
+				aria-pressed={area === topic.id}
+				onclick={() => choose(topic.id)}
+				onpointerenter={() => (near = topic.id)}
+				onpointerleave={() => (near = null)}
+				onfocus={() => (near = topic.id)}
+				onblur={() => (near = null)}
+			>
+				<AreaMark area={topic.id} live={area === topic.id} lit={near === topic.id} />
 				{topic.name}
 			</button>
 		{/each}
@@ -88,7 +99,7 @@
 			<h2>{group.year}</h2>
 			<ul class="rows">
 				{#each group.items as w (w.title + w.venue)}
-					<WorkRow work={w} />
+					<WorkRow work={w} {lit} />
 				{/each}
 			</ul>
 		</section>
@@ -99,10 +110,7 @@
 
 <style>
 	.opening {
-		padding-bottom: clamp(28px, 4vw, 48px);
-	}
-	.chart {
-		padding-bottom: clamp(20px, 3vw, 36px);
+		padding-bottom: clamp(36px, 5vw, 64px);
 	}
 	.bar {
 		position: sticky;

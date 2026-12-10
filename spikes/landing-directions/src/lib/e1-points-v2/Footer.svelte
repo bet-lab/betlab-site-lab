@@ -1,21 +1,18 @@
 <script lang="ts">
-	// The foot of every page: the same menu in the same order, with the research areas and the two
-	// ways to write to the lab under their names. `slim` is the one line that closes the landing,
-	// where the five doors above it already are the menu.
+	// The foot of every page, the landing too: the lab's name and address, the same menu in the same
+	// order with the research areas and the two ways to write to the lab under their names, and the
+	// language.
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { contact } from '#lib/site/facts.js';
 	import { topics } from '#lib/site/topics.js';
 	import { addressOf, getSite } from './context.js';
 
-	let { slim = false }: { slim?: boolean } = $props();
-
 	const site = getSite();
 	const lang = $derived(site.lang);
 </script>
 
-<footer class:slim>
-	{#if !slim}
+<footer>
 	<div class="wrap grid">
 		<div class="lab">
 			<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="l" /></a>
@@ -46,10 +43,8 @@
 			</div>
 		</nav>
 	</div>
-	{/if}
 	<div class="wrap base">
 		<p>{t.rights[lang]}</p>
-		{#if slim}<p class="where">{t.footLine[lang]}</p>{/if}
 		<p class="lang">
 			{#each ['en', 'ko'] as const as l (l)}
 				{#if l === lang}
@@ -125,26 +120,6 @@
 	.lang {
 		display: flex;
 		gap: 18px;
-	}
-	.slim {
-		margin-top: 0;
-		border-top: 0;
-		background: none;
-	}
-	.slim .base {
-		flex-wrap: wrap;
-		padding-block: 17px 21px;
-	}
-	.where {
-		margin-right: auto;
-		padding-left: 12px;
-	}
-	@media (max-width: 760px) {
-		.where {
-			order: 3;
-			flex-basis: 100%;
-			padding-left: 0;
-		}
 	}
 	@media (max-width: 900px) {
 		.grid {

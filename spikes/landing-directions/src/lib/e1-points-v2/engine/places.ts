@@ -4,7 +4,7 @@ import type { TopicId } from '#lib/site/topics.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
-import { air, FILL, ground, heat, samples, signals, WAVE, wire, type Net } from './work.js';
+import { FILL, ground, heat, none, samples, signals, WAVE, wire, type Look, type Net } from './work.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -49,7 +49,10 @@ export type Place = {
 	/** phone views: the plate's share of the view's height, and where its middle sits */
 	band: [number, number];
 	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
-	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }) => FlowData;
+	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look) => FlowData;
+	/** the place has air that moves as computed (a field beside its plate, see air.ts): the distance of its
+	 *  near building and of its far one, and the u between which one gives way to the other */
+	air?: [number, number, number, number];
 };
 
 const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
@@ -85,8 +88,8 @@ export const places: Place[] = [
 		},
 		band: [0.56, 0.36],
 		windows: (tall) => ({ wins: lattice(tall ? facadeTall : facade, 11) }),
-		build: (cloud, _kind, w) =>
-			samples(cloud, w.wins, 21, cloud.aspect < 1 ? { waterV: 0.574, cols: 96, peak: 0.3 } : { waterV: 0.676, cols: 168, peak: 0.25 })
+		build: (cloud, _kind, w, look) =>
+			samples(cloud, w.wins, 21, cloud.aspect < 1 ? { waterV: 0.574, cols: 96, peak: 0.3 } : { waterV: 0.676, cols: 168, peak: 0.25 }, look)
 	},
 	{
 		id: 'ai',
@@ -106,9 +109,9 @@ export const places: Place[] = [
 		zone: (u) => (u < 0.335 ? 1 : u < 0.665 ? 2 : 3),
 		windows: () => {
 			const wins: Win[] = [...lattice(hall, 3), ...plaza.map(([u0, v0, u1, v1]) => ({ u0, v0, u1, v1, lit: true, a: 0, b: 0 }))];
-			return { wins, net: wire(wins, hall.cols, hall.rows, 5) };
+			return { wins, net: wire(wins, hall, 5) };
 		},
-		build: (cloud, _kind, w) => signals(cloud, w.wins, w.net ?? { links: [], wires: [] }, 31)
+		build: (cloud, kind, w, look) => signals(cloud, w.wins, w.net ?? { lines: [] }, hall.cols * hall.rows, look, kind === 'phone' ? 2.3 : 1)
 	},
 	{
 		id: 'exergy',
@@ -126,7 +129,7 @@ export const places: Place[] = [
 			door: { cam: [0, 0, 0.05], shift: [0.11, 0.05], focus: 1.85, aperture: 0.007, zoom: 0.9 }
 		},
 		band: [0.5, 0.35],
-		build: (cloud) => heat(cloud, 41)
+		build: (cloud, _kind, _w, look) => heat(cloud, 41, look)
 	},
 	{
 		id: 'renewable',
@@ -139,34 +142,42 @@ export const places: Place[] = [
 		zone: (_u, v) => (v > 0.69 ? 1 : 0),
 		arrive: { ...still, focus: 6 },
 		work: {
-			wide: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.225], focus: 3.4, aperture: 0.006 },
+			// the line of the ground lies a little below the middle of the view: buildings and sky above
+			// it, the ground in section below
+			wide: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.098], focus: 3.4, aperture: 0.006 },
 			phone: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.14], focus: 3.4, aperture: 0.006 },
 			door: { cam: [0, -(EYE - 0.024), 0.25], shift: [0.18, -0.215], focus: 3.4, aperture: 0.006, zoom: 1.12 }
 		},
-		band: [0.5, 0.35],
-		build: (cloud, kind) => ground(cloud, 51, kind === 'phone' ? 0.6 : 1)
+		band: [0.5, 0.53],
+		build: (cloud, kind, _w, look) => ground(cloud, 51, kind === 'phone' ? 0.6 : 1, look)
 	},
 	{
 		id: 'environment',
-		plate: { file: 's5', aspect: 16 / 9, horizon: 0.69, rows: 540 },
+		// seen from the front: a low pavilion with one lit room, an alley, a taller building
+		plate: { file: 's6', aspect: 16 / 9, horizon: 0.725, rows: 540 },
 		mode: 0,
 		cycle: 0,
 		fill: 0,
-		moment: 6,
-		dim: [0, 0.78, 0],
-		cut: [0.08, 0.4, 0.3],
+		moment: 9,
+		// the wet ground and the room's own light step back so that the air can be read; the person and
+		// the desk stay
+		dim: [0.55, 0.86, 0],
 		zone: (u, v) => {
-			const s = (u - 0.678) / 0.262;
-			return s > 0 && s < 1 && v > 0.478 - 0.146 * s && v < 0.762 + 0.1 * s ? 2 : 0;
+			if (v > 0.785) return 1;
+			if (u < 0.095 || u > 0.472 || v < 0.518 || v > 0.768) return 0;
+			const body = u > 0.376 && u < 0.404 && v > 0.692, desk = u > 0.318 && u < 0.38 && v > 0.716;
+			return body || desk ? 0 : 2;
 		},
-		arrive: { ...still, focus: 1.9, aperture: 0.005 },
+		arrive: { ...still, focus: 3.5, aperture: 0.004 },
+		// the camera stays where the photograph was taken: the air is computed for this view
 		work: {
-			wide: { cam: [-0.03, 0, 0.12], shift: [-0.02, 0.01], focus: 1.9, aperture: 0.005 },
-			phone: { cam: [0, 0, 0.1], shift: [-0.34, 0], focus: 1.9, aperture: 0.005 },
-			door: { cam: [0, 0, 0.1], shift: [-0.36, 0.02], focus: 1.9, aperture: 0.005, zoom: 0.84 }
+			wide: { cam: [0, 0, 0], shift: [0.035, -0.03], focus: 3.5, aperture: 0.003 },
+			phone: { cam: [0, 0, 0], shift: [0.29, -0.04], focus: 3.5, aperture: 0.003 },
+			door: { cam: [0, 0, 0], shift: [0.2, -0.08], focus: 3.5, aperture: 0.003, zoom: 1.2 }
 		},
 		band: [0.56, 0.36],
-		build: (cloud) => air(cloud, 61)
+		build: () => none(),
+		air: [3.4, 7.6, 0.47, 0.56]
 	}
 ];
 

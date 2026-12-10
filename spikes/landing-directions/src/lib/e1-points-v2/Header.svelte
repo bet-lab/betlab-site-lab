@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The head line: the wordmark and the five menu names on the left, the language pair and the
-	// Contact button on the right. Research opens a panel with the research areas, each with the
+	// The head line runs the whole width of the window: the wordmark on the left margin, and on the
+	// right the five menu names, the language pair and the Contact button. Research opens a panel with the research areas, each with the
 	// still of its place; Contact opens a small panel with the two ways to write to the lab.
 	// The line is clear over a picture (the landing's stage, the head of an area's page) and takes
 	// the night ground once the page has moved under it or something is open.
@@ -328,7 +328,7 @@
 		display: flex;
 		align-items: center;
 		height: 100%;
-		gap: clamp(20px, 3.4vw, 52px);
+		gap: clamp(18px, 2.6vw, 40px);
 	}
 	.mark {
 		display: inline-flex;
@@ -341,6 +341,7 @@
 		align-items: center;
 		gap: clamp(14px, 2.1vw, 30px);
 		height: 100%;
+		margin-left: auto;
 	}
 	.item {
 		position: relative;
@@ -375,7 +376,6 @@
 		display: flex;
 		align-items: center;
 		gap: 18px;
-		margin-left: auto;
 	}
 	.lang {
 		display: inline-flex;
@@ -612,6 +612,9 @@
 		.menu {
 			display: inline-flex;
 			align-items: center;
+		}
+		.right {
+			margin-left: auto;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

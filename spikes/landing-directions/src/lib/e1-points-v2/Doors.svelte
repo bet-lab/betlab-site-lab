@@ -2,11 +2,10 @@
 	// A row of doors: one research area each, the still of its place above its name. Pressing one
 	// carries its picture to the head of that area's page. The row takes as many as it is given.
 	import type { Topic } from '#lib/site/topics.js';
-	import { worksOf } from '#lib/site/topics.js';
 	import { carry, getSite, still } from './context.js';
 	import { say } from './copy.js';
 
-	let { items, counts = false }: { items: Topic[]; counts?: boolean } = $props();
+	let { items }: { items: Topic[] } = $props();
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -14,7 +13,6 @@
 
 <ul class="doors">
 	{#each items as topic (topic.id)}
-		{@const n = worksOf(topic.id).length}
 		<li>
 			<a href={site.to(`research/${topic.slug}/`)} onclick={carry}>
 				<span class="pic" data-e1v2-pic>
@@ -23,14 +21,6 @@
 				<span class="txt">
 					<strong lang="en">{topic.name}</strong>
 					<em>{topic.about[lang]}</em>
-					{#if counts}
-						<span class="n">
-							<span class="row" aria-hidden="true">
-								{#each { length: n }, i (i)}<i></i>{/each}
-							</span>
-							{say.inArea[lang](n)}
-						</span>
-					{/if}
 				</span>
 			</a>
 		</li>
@@ -99,27 +89,6 @@
 		line-height: 1.42;
 		color: var(--ink-2);
 		text-wrap: pretty;
-	}
-	.n {
-		display: block;
-		margin-top: 14px;
-		font-size: 13.5px;
-		color: var(--ink-3);
-		font-variant-numeric: tabular-nums;
-	}
-	/* one dot for each publication of the area */
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-		margin-bottom: 8px;
-	}
-	.row i {
-		width: 4px;
-		height: 4px;
-		border-radius: 50%;
-		background: var(--amber);
-		opacity: 0.8;
 	}
 	@media (max-width: 700px) {
 		.doors {

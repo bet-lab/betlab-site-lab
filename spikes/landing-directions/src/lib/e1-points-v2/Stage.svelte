@@ -6,8 +6,8 @@
 	// The stage stays pinned for the whole landing. The scroll says where in the sequence we are, and
 	// each place's own clock runs the work. After the fifth place the rest of the page (the children)
 	// passes over the stage like a sheet; when it has gone by, the last place is still there, and it
-	// draws back into a row of five doors, each still running: the end of the page. On a phone
-	// window the stage lets go after the fifth place and the doors stand as a list. With reduced
+	// draws back into a row of five doors, each still running. The foot of the site follows them. On
+	// a phone window the stage lets go after the fifth place and the doors stand as a list. With reduced
 	// motion, or where the dots cannot be drawn, the same content stands as a page of still pictures.
 	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
@@ -17,9 +17,9 @@
 	import { carry, getSite, media, still } from './context.js';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
-	import Footer from './Footer.svelte';
 	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
+	import { grainOf } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
 
 	let { children }: { children?: Snippet } = $props();
@@ -47,7 +47,9 @@
 	const LEN = END + 0.12;
 	const TAIL = 1 - EARLY + SHRINK + REST;
 	/** where each place's words sit on a wide window: clear of where its dots work */
-	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'mid', ai: 'low', exergy: 'high', renewable: 'high', environment: 'low' };
+	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'mid', ai: 'low', exergy: 'high', renewable: 'high', environment: 'high' };
+	/** on a phone the words stand below the picture, except where the picture's work is in its lower half */
+	const above = new Set(['renewable']);
 
 	const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 	const smooth = (a: number, b: number, x: number) => {
@@ -72,7 +74,6 @@
 		const marks = [...pin.querySelectorAll<HTMLElement>('.rail li')];
 		const rail = pin.querySelector<HTMLElement>('.rail')!;
 		const doors = pin.querySelector<HTMLElement>('.doors')!;
-		const foot = pin.querySelector<HTMLElement>('.foot');
 		const pics = [...doors.querySelectorAll<HTMLElement>('.pic')];
 		const names = [...doors.querySelectorAll<HTMLElement>('.txt')];
 		const body = track.querySelector<HTMLElement>('.body');
@@ -86,7 +87,7 @@
 
 		let eng: Points;
 		try {
-			eng = new Points(canvas, media, small);
+			eng = new Points(canvas, media, small, grainOf(location.search));
 		} catch {
 			failed = true;
 			return;
@@ -247,7 +248,6 @@
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
 			}
 			doors.style.visibility = q > 0.02 ? 'visible' : 'hidden';
-			if (foot) show(foot, smooth(0.8, 1, eq));
 
 			const here = p < OPEN - MOVE ? -1 : Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE))));
 			marks.forEach((m, i) => m.classList.toggle('on', i === here));
@@ -293,11 +293,10 @@
 		</div>
 		<Doors items={topics} />
 	</section>
-	<div class="last"><Footer slim /></div>
 {/snippet}
 
 {#if plain}
-	<div class="plain e1v2-ends">
+	<div class="plain">
 		<section class="p-open" data-e1v2-under>
 			<picture>
 				<source media="(max-width: 700px)" srcset={media('open-phone.webp')} />
@@ -322,7 +321,7 @@
 	{@render list()}
 {:else}
 	{#key phone}
-		<div class="track e1v2-ends" class:phone style:--len={LEN} style:--tail={TAIL} {@attach run}>
+		<div class="track" class:e1v2-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} {@attach run}>
 			<div class="pin">
 				<picture>
 					<source media="(max-width: 700px)" srcset={media('open-phone.webp')} />
@@ -337,7 +336,7 @@
 					<p class="lead">{t.heroLead[lang]}</p>
 				</div>
 				{#each topics as topic (topic.id)}
-					<div class="words {seat[topic.id] ?? 'low'}">
+					<div class="words {seat[topic.id] ?? 'low'}" class:above={above.has(topic.id)}>
 						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
 						<p>{topic.about[lang]}</p>
 					</div>
@@ -360,7 +359,6 @@
 						</li>
 					{/each}
 				</ul>
-				{#if !phone}<div class="foot"><Footer slim /></div>{/if}
 			</div>
 			<div class="flow">
 				<div class="run" data-e1v2-under></div>
@@ -430,9 +428,6 @@
 	}
 	.end {
 		padding-top: clamp(80px, 11vw, 160px);
-	}
-	.last {
-		margin-top: clamp(40px, 6vw, 80px);
 	}
 	/* The stills of the doors lie under the canvas (it is opaque and draws the same views live);
 	   everything that must be read lies over it. None of the door's ancestors may make a stacking
@@ -592,7 +587,7 @@
 		--gap: clamp(12px, 1.6vw, 24px);
 		--names: 112px;
 		top: calc(var(--head) + 4.5vh);
-		bottom: calc(60px + 5vh);
+		bottom: 5vh;
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 		grid-template-rows: auto auto;
@@ -614,11 +609,11 @@
 		position: relative;
 		z-index: 0;
 		height: min(
-			calc(100vh - var(--head) - 9.5vh - 60px - var(--names)),
+			calc(100vh - var(--head) - 9.5vh - var(--names)),
 			calc((100vw - 2 * var(--pad) - 4 * var(--gap)) / 5 * 2.4)
 		);
 		height: min(
-			calc(100svh - var(--head) - 9.5vh - 60px - var(--names)),
+			calc(100svh - var(--head) - 9.5vh - var(--names)),
 			calc((100vw - 2 * var(--pad) - 4 * var(--gap)) / 5 * 2.4)
 		);
 		min-height: 90px;
@@ -659,15 +654,6 @@
 		color: var(--ink-2);
 		text-wrap: pretty;
 	}
-	.foot {
-		position: absolute;
-		z-index: 3;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		opacity: 0;
-		visibility: hidden;
-	}
 	@media (max-width: 1000px), (max-height: 560px) {
 		.doors {
 			--names: 84px;
@@ -698,6 +684,9 @@
 	}
 	.phone .words.mid {
 		top: 73%;
+	}
+	.phone .words.above {
+		top: calc(var(--head) + 3.5vh);
 	}
 	.phone .open::before {
 		top: calc(-1 * (var(--head) + 3.5vh));

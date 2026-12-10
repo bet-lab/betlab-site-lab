@@ -6,8 +6,8 @@
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
+	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
-	import { say } from '../copy.js';
 	import Doors from '../Doors.svelte';
 	import Hero from '../Hero.svelte';
 	import WorkRow from '../WorkRow.svelte';
@@ -30,11 +30,13 @@
 
 <Hero {topic} />
 
-<p class="wrap facts">
-	<span>{topic.about[lang]}</span>
-	<span class="n">{say.inArea[lang](papers.length)}</span>
-	{#if tools.length}<span class="n">{say.tools[lang](tools.length)}</span>{/if}
-</p>
+<div class="wrap facts">
+	<p><AreaMark area={topic.id} lit />{topic.about[lang]}</p>
+	<p class="on">
+		{#if papers.length}<a class="link" href="#publications">{t.inThisArea[lang]}</a>{/if}
+		{#if tools.length}<a class="link" href="#software">{t.softwareInArea[lang]}</a>{/if}
+	</p>
+</div>
 
 {#if feature}
 	<article class="wrap piece" lang="en">
@@ -60,7 +62,7 @@
 {/if}
 
 {#if tools.length}
-	<section class="wrap block">
+	<section class="wrap block" id="software">
 		<div class="sec-head">
 			<h2 class="h-sec">{t.softwareInArea[lang]}</h2>
 			<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
@@ -79,7 +81,7 @@
 {/if}
 
 {#if papers.length}
-	<section class="wrap block">
+	<section class="wrap block" id="publications">
 		<div class="sec-head">
 			<h2 class="h-sec">{t.inThisArea[lang]}</h2>
 			{#if papers.length > 6}
@@ -106,20 +108,29 @@
 	.facts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px 28px;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 8px 40px;
 		padding-block: 22px;
 		font-size: 15px;
 		color: var(--ink-2);
 	}
-	.facts .n {
-		color: var(--ink-3);
-		font-variant-numeric: tabular-nums;
+	.facts :global(.mark) {
+		margin-right: 12px;
+	}
+	.on {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 28px;
 	}
 	.facts::after {
 		content: '';
 		flex-basis: 100%;
-		margin-top: 16px;
+		margin-top: 8px;
 		border-bottom: 1px dotted var(--rule);
+	}
+	.block[id] {
+		scroll-margin-top: calc(var(--head) + 8px);
 	}
 
 	/* ---- the longer piece: a column for reading ---- */

@@ -7,6 +7,7 @@
 	import { getSite, media, still } from './context.js';
 	import { say } from './copy.js';
 	import { Points, watchRatio } from './engine/engine.js';
+	import { grainOf } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
 
 	let { topic }: { topic: Topic } = $props();
@@ -33,7 +34,7 @@
 			const def = placeOf(topic.id);
 			let eng: Points;
 			try {
-				eng = new Points(canvas, media, small);
+				eng = new Points(canvas, media, small, grainOf(location.search));
 			} catch {
 				return;
 			}
@@ -92,6 +93,9 @@
 				cx += (mx - cx) * (1 - Math.exp(-dt * 3));
 				cy += (my - cy) * (1 - Math.exp(-dt * 3));
 				const w = def.work[kind];
+				// the head line stays at the top of the window while the picture leaves under it: the dots
+				// dim where the line is now
+				const gone = Math.max(0, -hero.getBoundingClientRect().top);
 				const pose: Pose = { ...w, cam: [w.cam[0] + cx * 0.05, w.cam[1] - cy * 0.012, w.cam[2]] };
 				eng.render(
 					[
@@ -107,7 +111,7 @@
 							floor: since < 0.3 ? def.moment : 0,
 							text,
 							textA: 1,
-							nav: headH
+							nav: headH + gone
 						}
 					],
 					dt
@@ -205,7 +209,8 @@
 		width: min(520px, calc(100% - 2 * var(--pad)));
 	}
 	.words.exergy,
-	.words.renewable {
+	.words.renewable,
+	.words.environment {
 		bottom: auto;
 		top: calc(var(--head) + 6vh);
 		width: min(520px, calc(100% - 2 * var(--pad)));
@@ -230,7 +235,8 @@
 			bottom: auto;
 			width: calc(100% - 2 * var(--pad));
 		}
-		.words.probabilistic {
+		.words.probabilistic,
+		.words.renewable {
 			top: calc(var(--head) + 3.5vh);
 		}
 		.words h1 {

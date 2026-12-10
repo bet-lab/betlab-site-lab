@@ -4,6 +4,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
+	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 
 	const site = getSite();
@@ -31,7 +32,7 @@
 			<p class="meta" lang="en">
 				<span>{r.language}</span>
 				{#each areasOfTool(r.name) as id (id)}
-					<a class="link" href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
+					<a class="area" href={site.to(`research/${areaOf(id).slug}/`)}><AreaMark area={id} />{areaOf(id).name}</a>
 				{/each}
 			</p>
 			<p class="go">
@@ -61,13 +62,11 @@
 <style>
 	.wrap-list {
 		width: 100%;
-		max-width: 1368px;
-		margin-inline: auto;
 		padding-inline: var(--pad);
 	}
 	.tools li {
 		display: grid;
-		grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) auto;
+		grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) 252px;
 		gap: 10px 40px;
 		align-items: baseline;
 		padding: 26px 0;
@@ -92,12 +91,26 @@
 		font-size: 15px;
 		color: var(--ink-3);
 	}
-	.meta .link {
+	.area {
+		display: inline-flex;
+		align-items: center;
+		gap: 9px;
 		color: var(--ink-2);
+		transition: color 0.2s;
+	}
+	.area:hover {
+		color: var(--amber);
+	}
+	.area :global(.mark) {
+		transition: color 0.2s;
+	}
+	.area:hover :global(.mark) {
+		color: var(--amber);
 	}
 	.go {
 		display: flex;
 		flex-wrap: wrap;
+		justify-content: flex-end;
 		gap: 4px 22px;
 		font-size: 15.5px;
 	}

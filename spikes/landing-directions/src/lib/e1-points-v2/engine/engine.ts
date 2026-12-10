@@ -1,8 +1,10 @@
 // Draws places on one canvas. The caller owns the loop and says, each frame, which places to draw
 // where and how (a view); this keeps what is loaded, each place's working clock, and the lenses.
 import type { TopicId } from '#lib/site/topics.js';
-import { buildCloud, LENS_K, loadGrid } from './cloud.js';
-import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type Rect } from './gl.js';
+import { paths, TRAIL } from './air.js';
+import { buildCloud, coarser, LENS_K, loadGrid } from './cloud.js';
+import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type PathGPU, type Rect } from './gl.js';
+import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 
 export type View = {
@@ -26,7 +28,8 @@ export type View = {
 	floor?: number;
 };
 
-type Loaded = { def: Place; plate: Plate; cloud: CloudGPU; flow: FlowGPU; clock: number; idle: number };
+/** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has) */
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; air?: PathGPU; clock: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -54,8 +57,8 @@ export function watchRatio(change: () => void): () => void {
 	return disarm;
 }
 
-/** Where a plate lands in a view, and the lens that puts it there. */
-export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: Pose) {
+/** Where a plate lands in a view, and the lens that puts it there. `rows`: the rows of dots it was built with. */
+export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: Pose, rows = plate.rows) {
 	let hp: number, cy = rect.h / 2;
 	if (plate.aspect < 1) {
 		// a portrait plate fills the width; on a taller view it stands on the bottom edge and the sky goes on above
@@ -68,7 +71,7 @@ export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: 
 	hp *= pose.zoom ?? 1;
 	const sx = pose.shift[0] * hp, sy = cy - rect.h / 2 + pose.shift[1] * hp;
 	const lens: Lens = { cam: pose.cam, f: hp / LENS_K, shift: [sx, (plate.horizon - 0.5) * hp + sy], focus: pose.focus, aperture: pose.aperture };
-	const cell = hp / plate.rows;
+	const cell = hp / rows;
 	/** the plate as the photograph shows it (camera at the place's own viewpoint) */
 	const photo: Rect = { x: rect.w / 2 + sx - (hp * plate.aspect) / 2, y: rect.h / 2 + sy - hp / 2, w: hp * plate.aspect, h: hp };
 	return { lens, cell, photo };
@@ -87,7 +90,8 @@ export class Points {
 	constructor(
 		readonly canvas: HTMLCanvasElement,
 		private media: (file: string) => string,
-		readonly phone: boolean
+		readonly phone: boolean,
+		readonly grain: Grain
 	) {
 		this.glx = new DotsGL(canvas);
 		this.kind = phone ? 'phone' : 'wide';
@@ -103,19 +107,47 @@ export class Points {
 		if (known) return known;
 		const run = (async () => {
 			const def = placeOf(id), plate = this.plateOf(id);
-			const [colour, depth] = await Promise.all([loadGrid(this.media(`${plate.file}-c.webp`), signal), loadGrid(this.media(`${plate.file}-d.png`), signal)]);
+			const [colour, depth, field] = await Promise.all([
+				loadGrid(this.media(`${plate.file}-c.webp`), signal),
+				loadGrid(this.media(`${plate.file}-d.png`), signal),
+				def.air ? loadGrid(this.media(`${plate.file}-f.png`), signal) : undefined
+			]);
 			if (this.gone) return;
 			const tall = plate.aspect < 1;
 			const w = def.windows?.(tall) ?? { wins: [] };
 			const zone = def.zone;
+			// the grain: as many rows of dots as give a cell of the asked size in the main view
+			const want = this.grain.cell[this.phone ? 1 : 0];
+			const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, def.work[this.kind]).photo.h;
+			const rows = want > 0 && this.h > 1 ? Math.min(plate.rows, Math.max(120, Math.round(main / want))) : plate.rows;
+			const grid = rows < plate.rows ? coarser(colour, Math.round(rows * plate.aspect), rows) : colour;
 			const cloud = buildCloud(
-				{ aspect: plate.aspect, horizon: plate.horizon, density: this.phone ? 0.72 : 1, seed: 7 + plate.file.length * 31, windows: w.wins, zone: zone ? (u, v) => zone(u, v, tall) : undefined, far: def.far },
-				colour,
+				{
+					aspect: plate.aspect,
+					horizon: plate.horizon,
+					density: this.phone ? 0.72 : 1,
+					dark: this.grain.dark,
+					seed: 7 + plate.file.length * 31,
+					windows: w.wins,
+					zone: zone ? (u, v) => zone(u, v, tall) : undefined,
+					far: def.far
+				},
+				grid,
 				depth
 			);
-			const flow = def.build(cloud, this.kind, w);
+			const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
+			const air = field ? paths(field, this.kind, plate.aspect, 61) : undefined;
 			if (this.gone) return;
-			this.loaded.set(id, { def, plate, cloud: this.glx.uploadCloud(cloud), flow: this.glx.uploadFlow(flow), clock: 0, idle: 0 });
+			this.loaded.set(id, {
+				def,
+				plate,
+				rows,
+				cloud: this.glx.uploadCloud(cloud),
+				flow: this.glx.uploadFlow(flow),
+				air: air && this.glx.uploadPaths(air, TRAIL),
+				clock: 0,
+				idle: 0
+			});
 		})();
 		this.pending.set(id, run);
 		run.catch(() => this.pending.delete(id));
@@ -153,7 +185,7 @@ export class Points {
 		for (const v of views) {
 			const p = this.loaded.get(v.id);
 			if (!p || v.alpha <= 0.002 || v.rect.w < 2 || v.rect.h < 2) continue;
-			const { lens, cell } = frameOf(p.def, p.plate, v.kind, v.rect, v.pose);
+			const { lens, cell } = frameOf(p.def, p.plate, v.kind, v.rect, v.pose, p.rows);
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200);
 			const cyc = p.def.cycle;
@@ -164,11 +196,12 @@ export class Points {
 			// a door much smaller than its plate has fewer pixels than the plate has dots; it draws
 			// only as many as it can show, or the picture goes white
 			const thin = v.kind === 'door' ? Math.min(1, (cell / 0.6) ** 2) : 1;
+			const g = this.grain;
 			this.glx.drawCloud(p.cloud, {
-				dot: Math.max(cell * 0.74, 0.5),
+				dot: Math.max(cell * g.fill, 0.5),
 				cell,
 				morph: v.morph,
-				gain: v.gain ?? 1.7,
+				gain: v.gain ?? g.gain,
 				alpha: v.alpha / Math.sqrt(share),
 				edge: dots,
 				mode: p.def.mode,
@@ -177,9 +210,21 @@ export class Points {
 				zone: [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				cut: p.def.cut ?? [0, 0.001, 1],
 				add: dots,
-				share: share * thin
+				share: share * thin,
+				depth: g.depth,
+				rim: g.rim
 			});
-			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)) });
+			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
+			if (p.air && p.def.air)
+				this.glx.drawPaths(p.air, {
+					work: p.clock,
+					alpha: workA * v.alpha,
+					// a dot of air is about the size of a dot of the place, and never too small to see
+					dot: Math.max(1.7, Math.min(4.2, cell * g.fill * 1.08)),
+					rim: g.rim,
+					plate: [p.plate.aspect, p.plate.horizon, LENS_K],
+					near: p.def.air
+				});
 		}
 	}
 

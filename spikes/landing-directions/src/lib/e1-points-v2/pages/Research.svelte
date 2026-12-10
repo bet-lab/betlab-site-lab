@@ -1,6 +1,6 @@
 <script lang="ts">
-	// The research areas as a row of doors, each with the still of its place and how many of the
-	// lab's publications fall in it (one dot each, counted from the record).
+	// The research areas as a row of doors, each with the still of its place, and under them what the
+	// lab says of itself.
 	import { t } from '#lib/site/copy.js';
 	import { lab } from '#lib/site/facts.js';
 	import { topics } from '#lib/site/topics.js';
@@ -21,7 +21,7 @@
 </section>
 
 <section class="wrap">
-	<Doors items={topics} counts />
+	<Doors items={topics} />
 </section>
 
 <section class="wrap lab">

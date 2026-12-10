@@ -13,7 +13,9 @@
 	--rule-2: rgb(235 230 220 / 0.11);
 	--display: 'Onest Variable', 'Pretendard Variable', system-ui, sans-serif;
 	--body: 'Hanken Grotesk Variable', 'Pretendard Variable', system-ui, sans-serif;
-	--pad: clamp(20px, 4.4vw, 64px);
+	/* the one outer margin of the site: the head line, every page and the foot start and end on it,
+	   and it grows with the window instead of closing the page into a column */
+	--pad: clamp(20px, 4.4vw, 112px);
 	--head: 64px;
 	--ease: cubic-bezier(0.22, 0.61, 0.21, 1);
 
@@ -86,8 +88,6 @@
 
 .e1v2 .wrap {
 	width: 100%;
-	max-width: 1368px;
-	margin-inline: auto;
 	padding-inline: var(--pad);
 }
 
@@ -176,6 +176,9 @@
 	gap: 8px;
 }
 .e1v2 .chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
 	min-height: 38px;
 	padding: 0 14px;
 	border: 1px solid var(--rule);
@@ -194,6 +197,9 @@
 .e1v2 .chip[aria-pressed='true'] {
 	border-color: var(--amber);
 	background: rgb(224 176 116 / 0.12);
+	color: var(--ink);
+}
+.e1v2 .chip:hover svg {
 	color: var(--ink);
 }
 /* a choice of one among a few (the kind of a list) */
@@ -311,7 +317,7 @@
 	}
 }
 
-/* The landing ends with its five doors and one line; the full foot belongs to the other pages. */
+/* On a wide window the landing's stage ends as five doors; the foot follows them directly. */
 .e1v2:has(.e1v2-ends) > footer {
-	display: none;
+	margin-top: 0;
 }

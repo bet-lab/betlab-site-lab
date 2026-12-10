@@ -32,6 +32,8 @@ export type CloudSpec = {
 	/** height of the horizon in the plate (0 top … 1 bottom): the plates are shot with a shifted lens */
 	horizon: number;
 	density: number;
+	/** share of the dark cells that keep a dot */
+	dark: number;
 	seed: number;
 	windows?: Win[];
 	/** 0 for most dots; 1–3 name regions a scene dims while its dots work there */
@@ -89,6 +91,33 @@ const smooth = (a: number, b: number, x: number) => {
 	return t * t * (3 - 2 * t);
 };
 
+/** The same picture on a coarser grid: every cell is the mean of the cells it covers. */
+export function coarser(g: Grid, w: number, h: number): Grid {
+	if (w >= g.w && h >= g.h) return g;
+	const out = new Uint8ClampedArray(w * h * 4);
+	for (let j = 0; j < h; j++) {
+		const y0 = Math.floor((j * g.h) / h), y1 = Math.max(y0 + 1, Math.floor(((j + 1) * g.h) / h));
+		for (let i = 0; i < w; i++) {
+			const x0 = Math.floor((i * g.w) / w), x1 = Math.max(x0 + 1, Math.floor(((i + 1) * g.w) / w));
+			let r = 0, gg = 0, b = 0;
+			for (let y = y0; y < y1; y++) {
+				for (let x = x0; x < x1; x++) {
+					const o = (y * g.w + x) * 4;
+					r += g.data[o];
+					gg += g.data[o + 1];
+					b += g.data[o + 2];
+				}
+			}
+			const n = (y1 - y0) * (x1 - x0), o = (j * w + i) * 4;
+			out[o] = r / n;
+			out[o + 1] = gg / n;
+			out[o + 2] = b / n;
+			out[o + 3] = 255;
+		}
+	}
+	return { w, h, data: out };
+}
+
 export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 	const { w, h } = color;
 	const { aspect, horizon } = spec;
@@ -109,8 +138,10 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 	const wins = spec.windows ?? [];
 	const owner = new Int16Array(w * h).fill(-1);
 	wins.forEach((win, id) => {
-		const i0 = Math.max(0, Math.ceil(win.u0 * w - 0.5)), i1 = Math.min(w - 1, Math.floor(win.u1 * w - 0.5));
-		const j0 = Math.max(0, Math.ceil(win.v0 * h - 0.5)), j1 = Math.min(h - 1, Math.floor(win.v1 * h - 0.5));
+		// on a coarse grid a small window still owns the cell at its middle
+		const ic = Math.min(w - 1, Math.floor(((win.u0 + win.u1) / 2) * w)), jc = Math.min(h - 1, Math.floor(((win.v0 + win.v1) / 2) * h));
+		const i0 = Math.min(ic, Math.max(0, Math.ceil(win.u0 * w - 0.5))), i1 = Math.max(ic, Math.min(w - 1, Math.floor(win.u1 * w - 0.5)));
+		const j0 = Math.min(jc, Math.max(0, Math.ceil(win.v0 * h - 0.5))), j1 = Math.max(jc, Math.min(h - 1, Math.floor(win.v1 * h - 0.5)));
 		for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) owner[j * w + i] = id;
 	});
 	const lit = wins.map((x, id) => (x.lit ? id : -1)).filter((id) => id >= 0);
@@ -141,7 +172,7 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 			// Dark cells keep a thin sprinkle; the share falls smoothly with brightness so no edge shows
 			// where it changes. The open sky keeps least of all: it is the quiet part of every place.
 			const sky = (z0 >= Z_FAR - 0.01 && lum < 0.2) || (spec.far !== undefined && z0 > spec.far[0] && lum < spec.far[1]);
-			const keep = id >= 0 ? 1 : sky ? 0.04 : (lum < 0.02 ? 0.1 : 0.24 + 0.76 * smooth(0.02, 0.13, lum)) * spec.density;
+			const keep = id >= 0 ? 1 : sky ? 0.04 : (lum < 0.02 ? 0.1 : spec.dark + (1 - spec.dark) * smooth(0.02, 0.13, lum)) * spec.density;
 			// the plate has no top edge: its sky thins out toward it
 			if (rand() > keep * smooth(0, 0.09, (j + 0.5) / h)) continue;
 
