@@ -76,6 +76,10 @@
 		return `polygon(${pts.join(', ')})`;
 	};
 
+	/** a scene can be seen (so it is described to screen readers) from when it starts coming in until
+	 *  the next has covered it */
+	const shown = (k: number) => (k < 0 ? into[0] < 1 : into[k] > 0 && (into[k + 1] ?? 0) < 1);
+
 	/** a scene is drawn while it can be seen (and a moment before, so it is ready) */
 	const liveArea = (k: number) => s > START + k * STEP - 0.4 && (k === topics.length - 1 || into[k + 1] < 1);
 
@@ -126,7 +130,7 @@
 		<div class="open" style:--q={drawn}>
 			<Stage
 				id="open"
-				label={current < 0 ? sceneLabel.open[lang] : undefined}
+				label={shown(-1) ? sceneLabel.open[lang] : undefined}
 				eager
 				live={into[0] < 1}
 				sizes="100vw"
@@ -135,7 +139,7 @@
 				class="fill"
 			/>
 		</div>
-		<div class="hero" style:--o={1 - smooth(HOLD * 0.6, HOLD + 0.42, s)} inert={s > HOLD + 0.3}>
+		<div class="hero" style:--o={1 - (calm ? cut(HOLD * 0.6, HOLD + 0.42) : smooth(HOLD * 0.6, HOLD + 0.42, s))} inert={s > HOLD + 0.3}>
 			<h1>{t.heroTitle[lang]}</h1>
 			<p>{t.heroLead[lang]}</p>
 		</div>
@@ -147,7 +151,7 @@
 			<div class="frame" style:clip-path={bands(q)} style:z-index={k + 2}>
 				<Stage
 					id={sceneOf[topic.id]}
-					label={current === k ? sceneLabel[sceneOf[topic.id]][lang] : undefined}
+					label={shown(k) ? sceneLabel[sceneOf[topic.id]][lang] : undefined}
 					live={liveArea(k)}
 					sizes="(max-aspect-ratio: 1/1) 100vw, 58vw"
 					drift={calm ? 0 : (s - (START + k * STEP + WIPE)) * 34 + next * 30}
@@ -172,7 +176,7 @@
 					<a class="act" href={site.to(`research/${topic.slug}/`)}>{e3.moreOn[lang]}</a>
 				</div>
 			{/each}
-			<ol class="index" lang="en" aria-label={t.areas[lang]} inert={drawn < 0.95}>
+			<ol class="index" lang="en" aria-label={t.areas[lang]} inert={drawn < 0.8}>
 				{#each topics as topic, k (topic.id)}
 					<li class:on={current === k}>
 						<button type="button" onclick={() => go(k)} aria-current={current === k ? 'step' : undefined}>

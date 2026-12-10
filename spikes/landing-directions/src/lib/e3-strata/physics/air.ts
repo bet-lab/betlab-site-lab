@@ -23,7 +23,8 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 const surface = (cw: number, ch: number): { canvas: CanvasImageSource; ctx: Ctx | null } => {
 	if (typeof OffscreenCanvas !== 'undefined') {
 		const c = new OffscreenCanvas(cw, ch);
-		return { canvas: c, ctx: c.getContext('2d') };
+		const ctx = c.getContext('2d');
+		if (ctx) return { canvas: c, ctx };
 	}
 	const c = document.createElement('canvas');
 	c.width = cw;
@@ -188,8 +189,13 @@ export const makeAir =
 				if (!view) return;
 				// as many steps as the time owes, rounded so that a 60 Hz display steps once a frame
 				// through its jitter; at most three a frame, so a slow frame does not pile up work
-				owed = Math.min(owed + dt, 3 * STEP);
-				const steps = Math.round(owed / STEP);
+				// (only time beyond those three is let go)
+				owed += dt;
+				let steps = Math.round(owed / STEP);
+				if (steps > 3) {
+					steps = 3;
+					owed = 3 * STEP;
+				}
 				if (!steps) return;
 				owed -= steps * STEP;
 				const target = kind === 'open' ? back : tctx;
