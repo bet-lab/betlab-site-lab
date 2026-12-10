@@ -1,0 +1,315 @@
+/* The site's shared language. Paper and ink are measured from the film: the paper is the overcast
+   sky's light, the ink the slate of its shadows, the film's surround the deepest of them. */
+.e2 {
+	--paper: #f1f3f5;
+	--paper-2: #e5e9ec;
+	--ink: #1b2127;
+	--ink-2: #4a535c;
+	--line: #cdd3d8;
+	--film: #12171c;
+	--film-2: #1c2329;
+	--on-film-2: rgb(255 255 255 / 0.76);
+	--accent: oklch(0.5 0.185 30);
+	--sans: 'Instrument Sans Variable', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+	--mono: 'Spline Sans Mono Variable', ui-monospace, 'SF Mono', monospace;
+	--head: 64px;
+	--gut: 40px;
+	--ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+	min-height: 100vh;
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--sans);
+	font-size: 17px;
+	line-height: 1.55;
+	font-weight: 400;
+	font-synthesis: none;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+.e2:lang(ko) {
+	--sans: 'Pretendard Variable', Pretendard, 'Instrument Sans Variable', system-ui, sans-serif;
+	word-break: keep-all;
+	line-break: strict;
+}
+.e2 [lang='en'] {
+	font-family: 'Instrument Sans Variable', 'Pretendard Variable', system-ui, sans-serif;
+}
+.e2 *,
+.e2 *::before,
+.e2 *::after {
+	box-sizing: border-box;
+}
+.e2 h1,
+.e2 h2,
+.e2 h3,
+.e2 p,
+.e2 ul,
+.e2 ol,
+.e2 dl,
+.e2 dd,
+.e2 figure {
+	margin: 0;
+}
+.e2 ul,
+.e2 ol {
+	padding: 0;
+	list-style: none;
+}
+.e2 a {
+	color: inherit;
+	text-decoration: none;
+}
+.e2 button {
+	font: inherit;
+	color: inherit;
+}
+.e2 :focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+	border-radius: 2px;
+}
+.e2 img {
+	max-width: 100%;
+}
+
+.e2 .wrap {
+	width: min(100% - 2 * var(--gut), 1320px);
+	margin-inline: auto;
+}
+
+/* Titles: the same face a little narrower, like a film's title card. Never heavier than 500. */
+.e2 .t-page {
+	font-size: clamp(34px, 4.2vw, 56px);
+	line-height: 1.06;
+	font-weight: 470;
+	font-stretch: 88%;
+	letter-spacing: -0.018em;
+	text-wrap: balance;
+}
+.e2 .t-sec {
+	font-size: clamp(24px, 2.3vw, 31px);
+	line-height: 1.16;
+	font-weight: 470;
+	font-stretch: 90%;
+	letter-spacing: -0.012em;
+	text-wrap: balance;
+}
+.e2 .t-item {
+	font-size: 19px;
+	line-height: 1.32;
+	font-weight: 480;
+	letter-spacing: -0.006em;
+}
+.e2:lang(ko) .t-page,
+.e2:lang(ko) .t-sec {
+	font-stretch: 100%;
+	letter-spacing: -0.02em;
+	line-height: 1.22;
+}
+.e2 .lead {
+	font-size: clamp(19px, 1.6vw, 22px);
+	line-height: 1.46;
+	color: var(--ink);
+	text-wrap: pretty;
+	max-width: 34em;
+}
+.e2 .quiet {
+	color: var(--ink-2);
+}
+.e2 .small {
+	font-size: 14.5px;
+	line-height: 1.5;
+}
+
+/* A link in running text or at the foot of a section: underlined, the line darkening under the pointer. */
+.e2 .link {
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.22em;
+	text-decoration-color: color-mix(in oklch, currentColor 38%, transparent);
+	transition: text-decoration-color 0.18s var(--ease);
+}
+.e2 .link:hover,
+.e2 .link:focus-visible {
+	text-decoration-color: currentColor;
+}
+.e2 .link.strong {
+	font-weight: 480;
+	text-decoration-color: var(--accent);
+	text-decoration-thickness: 2px;
+}
+.e2 .link.strong:hover,
+.e2 .link.strong:focus-visible {
+	text-decoration-color: currentColor;
+}
+
+/* A plain page: room for the head line, then the page's title. */
+.e2 .page {
+	padding-top: calc(var(--head) + 72px);
+	padding-bottom: 120px;
+}
+.e2 .page-head {
+	display: grid;
+	gap: 20px;
+	margin-bottom: 64px;
+}
+.e2 .sec {
+	margin-top: 96px;
+}
+.e2 .sec-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 24px;
+	margin-bottom: 20px;
+}
+
+/* Rows of a list, parted by hairlines. */
+.e2 .rows > li,
+.e2 .rows > div {
+	border-top: 1px solid var(--line);
+}
+.e2 .rows > li:last-child,
+.e2 .rows > div:last-child {
+	border-bottom: 1px solid var(--line);
+}
+
+/* Choices that filter a list. */
+.e2 .pick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.e2 .pick button {
+	padding: 7px 13px;
+	border: 1px solid var(--line);
+	border-radius: 999px;
+	background: transparent;
+	font-size: 14.5px;
+	line-height: 1.3;
+	cursor: pointer;
+	transition:
+		background 0.16s var(--ease),
+		border-color 0.16s var(--ease),
+		color 0.16s var(--ease);
+}
+.e2 .pick button:hover {
+	border-color: var(--ink-2);
+}
+.e2 .pick button[aria-pressed='true'] {
+	background: var(--ink);
+	border-color: var(--ink);
+	color: var(--paper);
+}
+
+.e2 .num {
+	font-family: var(--mono);
+	font-variant-numeric: tabular-nums;
+	font-size: 0.86em;
+}
+
+@media (max-width: 900px) {
+	.e2 {
+		--gut: 20px;
+		--head: 56px;
+		font-size: 16.5px;
+	}
+	.e2 .page {
+		padding-top: calc(var(--head) + 40px);
+		padding-bottom: 80px;
+	}
+	.e2 .page-head {
+		margin-bottom: 44px;
+	}
+	.e2 .sec {
+		margin-top: 68px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.e2 *,
+	.e2 *::before,
+	.e2 *::after {
+		transition: none !important;
+		animation-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* From a door to its research area: the frame itself travels, the rest of the page changes quietly. */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 0.26s;
+}
+::view-transition-group(e2-film) {
+	animation-duration: 0.52s;
+	animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+::view-transition-old(e2-film),
+::view-transition-new(e2-film) {
+	height: 100%;
+	object-fit: cover;
+}
+
+/* The one filled control: writing to the lab. */
+.e2 .btn {
+	display: inline-flex;
+	align-items: center;
+	padding: 12px 22px;
+	border-radius: 999px;
+	background: var(--ink);
+	color: var(--paper);
+	font-size: 16px;
+	line-height: 1.3;
+	font-weight: 480;
+	transition: background 0.18s var(--ease);
+}
+.e2 .btn:hover,
+.e2 .btn:focus-visible {
+	background: var(--accent);
+	color: #fff;
+}
+
+/* A list gathered by year: the year stands in the margin and stays while its rows pass. */
+.e2 .by-year {
+	display: grid;
+	grid-template-columns: 6.5em minmax(0, 1fr);
+	gap: 0 32px;
+	margin-top: 56px;
+}
+.e2 .by-year > h2 {
+	position: sticky;
+	top: calc(var(--head) + 22px);
+	align-self: start;
+	padding-top: 17px;
+	font-family: var(--mono);
+	font-size: 15px;
+	line-height: 1.5;
+	font-weight: 400;
+	color: var(--ink-2);
+	font-variant-numeric: tabular-nums;
+}
+.e2 .by-year:first-of-type {
+	margin-top: 28px;
+}
+.e2 .tools-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px 28px;
+}
+.e2 .tally {
+	font-size: 14.5px;
+	color: var(--ink-2);
+	font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+	.e2 .by-year {
+		grid-template-columns: 1fr;
+		margin-top: 40px;
+	}
+	.e2 .by-year > h2 {
+		position: static;
+		padding: 0 0 8px;
+	}
+}

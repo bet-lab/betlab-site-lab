@@ -1,0 +1,606 @@
+<script lang="ts">
+	// The landing. A film of six frames is pinned to the window and scrolled through: the opening,
+	// then one frame for each research area. A frame arrives as the bare photograph, wiped up over
+	// the one before; then the area's quantity is laid on the things in it and the area is named.
+	// Below the film the page is paper: what the lab is, its newest papers, its news. It ends where
+	// the film began, with the five frames side by side as doors.
+	import { onMount } from 'svelte';
+	import { t } from '#lib/site/copy.js';
+	import { day } from '#lib/site/dates.js';
+	import { news, repos, repoUrl } from '#lib/site/facts.js';
+	import { topics, type Topic } from '#lib/site/topics.js';
+	import { works } from '#lib/site/works.js';
+	import { getSite } from '../context.js';
+	import { pictures, say } from '../copy.js';
+	import Doors from '../Doors.svelte';
+	import FilmScene from '../film/FilmScene.svelte';
+	import Readout from '../film/Readout.svelte';
+	import { inkOf } from '../film/index.js';
+	import type { Reading, SceneId } from '../film/types.js';
+	import { carry, underHead } from '../motion.js';
+	import WorkRow from '../WorkRow.svelte';
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	// The film's timing, in screens scrolled.
+	const OPEN = 0.55;
+	const STEP = 1.15;
+	const WIPE = 0.4;
+	const frames: { id: SceneId; topic?: Topic }[] = [{ id: 'open' }, ...topics.map((topic) => ({ id: topic.id, topic }))];
+	const LEN = OPEN + topics.length * STEP;
+	const startOf = (k: number) => (k === 0 ? -9 : OPEN + (k - 1) * STEP);
+
+	let track: HTMLElement | undefined = $state();
+	let stage: HTMLElement | undefined = $state();
+	let p = $state(0);
+	let calm = $state(false);
+	/** A phone held upright: the words stand on the slate under the frame, not on the frame. */
+	let upright = $state(false);
+	let inFilm = $state(true);
+	let readings = $state<(Reading | null)[]>(frames.map(() => null));
+
+	const unit = (x: number) => Math.min(1, Math.max(0, x));
+	const ease = (x: number) => x * x * (3 - 2 * x);
+	const last = frames.length - 1;
+
+	const at = $derived(
+		frames.map((_, k) => {
+			if (calm) return { wipe: 1, read: 1, words: 1, clear: true, seen: true, near: true, zoom: 1 };
+			const s = startOf(k);
+			const next = startOf(k + 1);
+			const wipe = k === 0 ? 1 : unit((p - s) / WIPE);
+			const covered = k === last ? 0 : unit((p - next) / WIPE);
+			const come = k === 0 ? 1 : unit((p - s - 0.36) / 0.14);
+			const go = k === last ? 1 : 1 - unit((p - next + 0.04) / 0.12);
+			return {
+				wipe,
+				read: k === 0 ? 1 : ease(unit((p - s - 0.3) / 0.24)),
+				// On the frame the words wait for the frame to be whole and leave before the next one
+				// rises. On an upright phone they are part of what rises, so the slate is never empty.
+				words: upright ? 1 : come * go,
+				clear: wipe === 1 && covered === 0,
+				seen: inFilm && wipe > 0 && covered < 1,
+				near: inFilm && p > s - 1 && (k === last || p < next + WIPE + 0.3),
+				zoom: 1 + 0.035 * unit((p - Math.max(s, 0)) / (STEP + WIPE))
+			};
+		})
+	);
+
+	onMount(() => {
+		const still = matchMedia('(prefers-reduced-motion: reduce)');
+		calm = still.matches;
+		const onCalm = () => (calm = still.matches);
+		still.addEventListener('change', onCalm);
+		const phone = matchMedia('(max-width: 900px) and (orientation: portrait)');
+		upright = phone.matches;
+		const onPhone = () => (upright = phone.matches);
+		phone.addEventListener('change', onPhone);
+		let raf = 0;
+		const set = () => {
+			raf = 0;
+			if (!track || !stage) return;
+			p = Math.min(LEN, Math.max(0, -track.getBoundingClientRect().top / Math.max(stage.offsetHeight, 1)));
+		};
+		const on = () => {
+			if (!raf) raf = requestAnimationFrame(set);
+		};
+		addEventListener('scroll', on, { passive: true });
+		addEventListener('resize', on);
+		set();
+		const io = new IntersectionObserver(([e]) => (inFilm = e.isIntersecting), { rootMargin: '40% 0px 40% 0px' });
+		if (track) io.observe(track);
+		return () => {
+			still.removeEventListener('change', onCalm);
+			phone.removeEventListener('change', onPhone);
+			removeEventListener('scroll', on);
+			removeEventListener('resize', on);
+			io.disconnect();
+			if (raf) cancelAnimationFrame(raf);
+		};
+	});
+
+	/** Keyboard focus on a frame that is not on screen brings the film to it. */
+	const bring = (k: number) => {
+		if (calm || !track || !stage || at[k].clear) return;
+		scrollTo({ top: track.offsetTop + (startOf(k) + WIPE + 0.3) * stage.offsetHeight, behavior: 'instant' });
+	};
+
+	// Below the film.
+	const journal = works.filter((w) => w.type === 'journal');
+	const papers = journal.slice(0, 4);
+	const latest = news.slice(0, 5);
+	const tools = repos.filter((r) => r.docs);
+	const y0 = Math.min(...journal.map((w) => w.year));
+	const y1 = Math.max(...journal.map((w) => w.year));
+	const perYear = Array.from({ length: y1 - y0 + 1 }, (_, i) => journal.filter((w) => w.year === y0 + i).length);
+	const most = Math.max(...perYear);
+</script>
+
+<svelte:head>
+	<title>{t.siteTitle[lang]}</title>
+</svelte:head>
+
+<section class="film" data-film bind:this={track} style:--len={LEN + 1}>
+	<div class="stage" bind:this={stage}>
+		{#each frames as f, k (f.id)}
+			{@const a = at[k]}
+			{@const r = readings[k]}
+			<!-- On the frame the next one wipes up over it. On an upright phone, where words stand under
+			     the frame, the next frame and its words rise as one sheet, so no line of words is cut. -->
+			<article
+				class="scene"
+				class:first={k === 0}
+				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
+				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
+			>
+				<div class="pic" style:scale={a.zoom.toFixed(4)}>
+					<FilmScene
+						scene={f.id}
+						read={a.read}
+						live={a.seen}
+						near={a.near}
+						eager={k === 0}
+						alt={pictures[f.id][lang]}
+						bare
+						driven={!calm}
+						bind:reading={readings[k]}
+					/>
+				</div>
+				<div class="shade"></div>
+				<div class="wrap low">
+					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
+						{#if f.topic}
+							<h2 class="t-page" lang="en" {@attach underHead}>{f.topic.name}</h2>
+							<p class="about" {@attach underHead}>{f.topic.about[lang]}</p>
+							<a
+								class="go"
+								href={site.to(`research/${f.topic.slug}/`)}
+								aria-label="{say.openArea[lang]}: {f.topic.name}"
+								onfocus={() => bring(k)}
+								onclick={(e) => carry(e.currentTarget.closest('.scene')?.querySelector<HTMLElement>('.pic'))}
+								{@attach underHead}>{say.openArea[lang]}</a
+							>
+						{:else}
+							<h1 class="t-page" {@attach underHead}>{say.openTitle[lang]}</h1>
+							<p class="about" {@attach underHead}>{say.about[lang]}</p>
+						{/if}
+					</div>
+					{#if r && r.rows.length}
+						<div class="panel" style:opacity={a.words.toFixed(3)}>
+							<div {@attach underHead}><Readout reading={r} ink={inkOf(f.id)} /></div>
+						</div>
+					{/if}
+				</div>
+			</article>
+		{/each}
+	</div>
+</section>
+
+<div class="paper">
+	<section class="wrap lab">
+		<p class="say">{t.heroLead[lang]}</p>
+		<p class="ways">
+			<a class="link" href={site.to('research/')}>{say.startFrom[lang]}</a>
+			<a class="link" href={site.to('people/')}>{say.seePeople[lang]}</a>
+		</p>
+	</section>
+
+	<section class="wrap papers">
+		<div class="list">
+			<div class="sec-head">
+				<h2 class="t-sec">{t.recentPapers[lang]}</h2>
+				<a class="link" href={site.to('publications/')}>{t.allPapers[lang]}</a>
+			</div>
+			<ul class="rows">
+				{#each papers as w (w.title)}
+					<WorkRow work={w} />
+				{/each}
+			</ul>
+		</div>
+		<figure class="years">
+			<figcaption>{say.papersByYear[lang]}</figcaption>
+			<svg viewBox="0 0 {perYear.length * 24} 96" role="img" aria-label="{say.papersByYear[lang]}, {y0}–{y1}">
+				{#each perYear as n, i (i)}
+					{@const h = (n / most) * 62}
+					{#if n}
+						<rect x={i * 24 + 3} y={78 - h} width="18" height={h} />
+						<text class="n" x={i * 24 + 12} y={78 - h - 5}>{n}</text>
+					{/if}
+				{/each}
+				<line x1="0" x2={perYear.length * 24} y1="78.5" y2="78.5" />
+				<text class="y" x="3" y="93">{y0}</text>
+				<text class="y end" x={perYear.length * 24 - 3} y="93">{y1}</text>
+			</svg>
+		</figure>
+	</section>
+
+	<div class="wrap two">
+		<section>
+			<div class="sec-head">
+				<h2 class="t-sec">{t.latestNews[lang]}</h2>
+				<a class="link" href={site.to('news/')}>{t.allNews[lang]}</a>
+			</div>
+			<ul class="rows">
+				{#each latest as n (n.date + n.title)}
+					<li class="item">
+						<p class="when">{day(n.date, lang, n.until)}</p>
+						<p class="title" lang="en">{n.title}</p>
+					</li>
+				{/each}
+			</ul>
+		</section>
+		<section>
+			<div class="sec-head">
+				<h2 class="t-sec">{t.openSource[lang]}</h2>
+				<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
+			</div>
+			<ul class="rows" lang="en">
+				{#each tools as r (r.name)}
+					<li class="tool">
+						<a href={r.docs ?? repoUrl(r.name)} rel="external">
+							<strong>{r.name}</strong>
+							<span>{r.about}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	</div>
+</div>
+
+<section class="end" data-film="slate">
+	<div class="wrap">
+		<div class="end-head">
+			<h2 class="t-sec">{t.areas[lang]}</h2>
+			<p>{say.areasLead[lang]}</p>
+		</div>
+		<Doors items={topics} tall />
+	</div>
+</section>
+
+<style>
+	.film {
+		position: relative;
+		height: calc(var(--len) * 100svh);
+		background: var(--film);
+	}
+	.stage {
+		position: sticky;
+		top: 0;
+		height: 100svh;
+		overflow: hidden;
+	}
+	.scene {
+		position: absolute;
+		inset: 0;
+		background: var(--film);
+		color: #fff;
+	}
+	.pic {
+		position: absolute;
+		inset: 0;
+		transform-origin: 50% 62%;
+	}
+	/* The film's own grading: the frame darkens toward its foot, where the words stand, and a
+	   little at its head. */
+	.shade {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background:
+			linear-gradient(to top, rgb(11 15 19 / 0.86), rgb(11 15 19 / 0.56) 24%, rgb(11 15 19 / 0) 56%),
+			linear-gradient(to bottom, rgb(11 15 19 / 0.66), rgb(11 15 19 / 0.52) 9%, rgb(11 15 19 / 0) 25%);
+	}
+	.low {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: clamp(28px, 6.2vh, 60px);
+		display: flex;
+		align-items: flex-end;
+		justify-content: space-between;
+		gap: 40px;
+	}
+	.words {
+		display: grid;
+		gap: 12px;
+		max-width: 640px;
+	}
+	/* The opening's words stand in its sky; the roof below them is left clear. */
+	.first .low {
+		bottom: auto;
+		top: clamp(100px, 15.5vh, 176px);
+	}
+	.first .words {
+		gap: 16px;
+		max-width: 760px;
+	}
+	.first .about {
+		max-width: 37em;
+		color: rgb(255 255 255 / 0.95);
+	}
+	.first .shade {
+		background:
+			linear-gradient(to bottom, rgb(11 15 19 / 0.68), rgb(11 15 19 / 0.5) 28%, rgb(11 15 19 / 0) 60%),
+			linear-gradient(to top, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0) 22%);
+	}
+	.words .t-page {
+		font-size: clamp(34px, 4vw, 54px);
+	}
+	.about {
+		font-size: clamp(17px, 1.4vw, 19.5px);
+		line-height: 1.45;
+		color: rgb(255 255 255 / 0.86);
+		max-width: 31em;
+		text-wrap: pretty;
+	}
+	.go {
+		justify-self: start;
+		margin-top: 6px;
+		padding: 4px 0;
+		font-size: 16px;
+		font-weight: 480;
+		text-decoration: underline;
+		text-decoration-thickness: 1.5px;
+		text-underline-offset: 0.26em;
+		text-decoration-color: rgb(255 255 255 / 0.5);
+		transition: text-decoration-color 0.18s var(--ease);
+	}
+	.go:hover,
+	.go:focus-visible {
+		text-decoration-color: #fff;
+	}
+	.panel {
+		flex: none;
+	}
+
+	.paper {
+		padding: clamp(84px, 10vw, 148px) 0 clamp(96px, 10vw, 150px);
+	}
+	.lab {
+		display: grid;
+		gap: 28px;
+	}
+	.say {
+		font-size: clamp(25px, 3vw, 42px);
+		line-height: 1.2;
+		font-weight: 440;
+		font-stretch: 92%;
+		letter-spacing: -0.016em;
+		max-width: 23em;
+		text-wrap: balance;
+	}
+	.paper:lang(ko) .say {
+		font-stretch: 100%;
+		line-height: 1.36;
+		letter-spacing: -0.022em;
+		max-width: 21em;
+	}
+	.ways {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px 32px;
+		font-size: 17px;
+	}
+	.papers {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 264px;
+		gap: 72px;
+		margin-top: clamp(84px, 9vw, 132px);
+		align-items: start;
+	}
+	.years {
+		padding-top: 6px;
+	}
+	.years figcaption {
+		font-size: 14.5px;
+		color: var(--ink-2);
+		margin-bottom: 14px;
+	}
+	.years svg {
+		display: block;
+		width: 100%;
+		height: auto;
+		overflow: visible;
+	}
+	.years rect {
+		fill: var(--ink);
+	}
+	.years line {
+		stroke: var(--ink-2);
+		stroke-width: 1;
+	}
+	.years text {
+		font-family: var(--mono);
+		font-size: 10.5px;
+		fill: var(--ink-2);
+	}
+	.years .n {
+		text-anchor: middle;
+		fill: var(--ink);
+	}
+	.years .end {
+		text-anchor: end;
+	}
+	.two {
+		display: grid;
+		grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+		gap: 72px;
+		margin-top: clamp(84px, 9vw, 132px);
+	}
+	.item {
+		display: grid;
+		grid-template-columns: 11.5em minmax(0, 1fr);
+		gap: 20px;
+		padding: 15px 0 16px;
+	}
+	.when {
+		font-size: 14.5px;
+		line-height: 1.7;
+		color: var(--ink-2);
+		font-variant-numeric: tabular-nums;
+	}
+	.title {
+		font-size: 17px;
+		line-height: 1.4;
+	}
+	.tool a {
+		display: grid;
+		gap: 2px;
+		padding: 15px 0 16px;
+	}
+	.tool strong {
+		font-size: 17px;
+		font-weight: 480;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
+		text-decoration-color: color-mix(in oklch, currentColor 26%, transparent);
+		transition: text-decoration-color 0.18s var(--ease);
+	}
+	.tool a:hover strong,
+	.tool a:focus-visible strong {
+		text-decoration-color: var(--accent);
+	}
+	.tool span {
+		font-size: 14.5px;
+		line-height: 1.45;
+		color: var(--ink-2);
+	}
+
+	/* The last screen: the doors and the foot fill one window exactly, so the page comes to rest with
+	   the head line, the five doors whole, and the foot. 552px is everything on it but the doors. */
+	.end {
+		--door: clamp(240px, calc(100svh - 552px), 520px);
+		background: var(--film);
+		color: #fff;
+		padding: calc(var(--head) + 28px) 0 28px;
+	}
+	.end-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px 40px;
+		flex-wrap: wrap;
+		margin-bottom: 22px;
+	}
+	.end-head p {
+		font-size: 16px;
+		color: var(--on-film-2);
+	}
+
+	/* A phone held upright: the frame above, its words and reading on the slate below. */
+	@media (max-width: 900px) and (orientation: portrait) {
+		.pic {
+			inset: 0 0 auto 0;
+			height: 52svh;
+		}
+		.shade,
+		.first .shade {
+			inset: 0 0 auto 0;
+			height: 52svh;
+			background: linear-gradient(to bottom, rgb(11 15 19 / 0.68), rgb(11 15 19 / 0.5) 12%, rgb(11 15 19 / 0) 32%);
+		}
+		.first .pic,
+		.first .shade {
+			height: 60svh;
+		}
+		.low,
+		.first .low {
+			top: 52svh;
+			bottom: 0;
+			flex-direction: column;
+			align-items: stretch;
+			justify-content: flex-start;
+			gap: 16px;
+			padding: 20px 0 16px;
+		}
+		.scene.first .low {
+			top: 60svh;
+		}
+		.words {
+			gap: 8px;
+		}
+		.words .t-page {
+			font-size: clamp(27px, 7.6vw, 34px);
+		}
+		.about {
+			font-size: 16px;
+		}
+		.go {
+			margin-top: 2px;
+		}
+	}
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 720px) {
+		.panel :global(svg) {
+			display: none;
+		}
+		.panel :global(dl) {
+			margin-top: 0;
+		}
+	}
+	@media (max-width: 900px) {
+		.papers,
+		.two {
+			grid-template-columns: 1fr;
+			gap: 56px;
+		}
+		.years {
+			max-width: 300px;
+		}
+		.item {
+			grid-template-columns: 1fr;
+			gap: 2px;
+		}
+		.when {
+			line-height: 1.5;
+		}
+	}
+	/* A short, wide window (a phone on its side): the words stay over the frame, smaller. */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.words .t-page {
+			font-size: 30px;
+		}
+		.words {
+			gap: 6px;
+			max-width: 440px;
+		}
+		.about {
+			font-size: 15.5px;
+		}
+		.panel :global(svg) {
+			display: none;
+		}
+		.panel :global(dl) {
+			margin-top: 0;
+		}
+	}
+
+	/* With motion reduced the film is not pinned: its frames follow one another down the page, each
+	   with its reading already laid on. */
+	@media (prefers-reduced-motion: reduce) {
+		.film {
+			height: auto;
+		}
+		.stage {
+			position: static;
+			height: auto;
+			overflow: visible;
+		}
+		.scene {
+			position: relative;
+			inset: auto;
+			height: 100svh;
+			clip-path: none !important;
+		}
+		.words,
+		.panel {
+			opacity: 1 !important;
+			pointer-events: auto !important;
+		}
+		.pic {
+			scale: 1 !important;
+		}
+	}
+</style>
