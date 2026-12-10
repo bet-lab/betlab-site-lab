@@ -201,8 +201,9 @@
 		writtenView = view;
 		// Back and forward through the steps the board added: take the tab and place from the URL.
 		const boardPath = location.pathname;
-		const onpop = () => {
-			board.cancelDeferredNavigation();
+		const onpop = (e: PopStateEvent) => {
+			// Back or Forward the browser made is the person's step (a page can send this event itself).
+			if (e.isTrusted) board.cancelDeferredNavigation();
 			if (location.pathname !== boardPath) return;
 			const at = new URLSearchParams(location.search);
 			written = location.search;

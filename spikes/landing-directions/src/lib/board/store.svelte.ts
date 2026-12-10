@@ -81,7 +81,7 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 	}
 	/** The document may be leaving for one reached by Back or Forward, which says so only once it appears. */
 	function leaving(e: Event) {
-		going.add(e.currentTarget as Window);
+		if (e.isTrusted) going.add(e.currentTarget as Window);
 	}
 	// Each frame's document is watched from its first moments, loaded or not (a load that keeps the
 	// frame's window gets the listeners again; adding the same listener twice adds it once). The frames
@@ -128,28 +128,36 @@ function onNextStep(onStep: () => void): { end: () => void; last: () => Promise<
 	function soon() {
 		setTimeout(look);
 	}
+	// Before the link opens: a frame between documents gets its next one (or five seconds in all; a
+	// navigation can end without one), and each new document its next screen, until neither is left
+	// (a frame can begin to leave while a screen is awaited).
 	const last = async () => {
-		look();
-		// A frame between documents: its next one (or five seconds; a navigation can end without one).
 		const limit = performance.now() + 5000;
-		while (!ended && going.size && performance.now() < limit) {
-			for (const w of going) if (w.closed) going.delete(w);
-			await new Promise((done) => setTimeout(done, 20));
+		const shown = new Set<Performance>();
+		for (;;) {
 			look();
-		}
-		if (ended) return;
-		const screens: Promise<void>[] = [];
-		for (const f of document.querySelectorAll('iframe')) {
-			try {
-				const w = f.contentWindow;
-				if (w && fresh.has(w.performance)) screens.push(nextScreen(w));
-			} catch {
-				// Another origin.
+			while (!ended && going.size && performance.now() < limit) {
+				for (const w of going) if (w.closed) going.delete(w);
+				await new Promise((done) => setTimeout(done, 20));
+				look();
 			}
+			if (ended) return;
+			const screens: Promise<void>[] = [];
+			for (const f of document.querySelectorAll('iframe')) {
+				try {
+					const w = f.contentWindow;
+					if (w && fresh.has(w.performance) && !shown.has(w.performance)) {
+						shown.add(w.performance);
+						screens.push(nextScreen(w));
+					}
+				} catch {
+					// Another origin.
+				}
+			}
+			if (!screens.length) return;
+			await Promise.all(screens);
+			if (performance.now() >= limit) return void look();
 		}
-		if (!screens.length) return;
-		await Promise.all(screens);
-		look();
 	};
 	const frames = () => {
 		look();
