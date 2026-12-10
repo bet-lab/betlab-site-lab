@@ -13,6 +13,8 @@
 	import Readout from '../film/Readout.svelte';
 	import { inkOf } from '../film/index.js';
 	import type { Reading } from '../film/types.js';
+	import Held from '../Held.svelte';
+	import { nameParts } from '../lines.js';
 	import { thinned, underHead } from '../motion.js';
 	import WorkRow from '../WorkRow.svelte';
 
@@ -40,8 +42,8 @@
 		<div class="shade"></div>
 		<div class="wrap low">
 			<div class="words">
-				<h1 class="t-page" lang="en" {@attach underHead}>{topic.name}</h1>
-				<p class="about" {@attach underHead}>{topic.about[lang]}</p>
+				<h1 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(topic)} /></h1>
+				<p class="about" {@attach underHead}><Held text={topic.about[lang]} /></p>
 			</div>
 			{#if reading && reading.rows.length}
 				<div class="panel" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} /></div>
@@ -50,7 +52,7 @@
 	</section>
 
 	<div class="wrap opening" {@attach thinned}>
-		<p class="say">{topic.lead[lang]}</p>
+		<p class="say"><Held text={topic.lead[lang]} /></p>
 	</div>
 
 	{#if feature}
@@ -73,8 +75,8 @@
 			<dl class="how rows">
 				{#each statements as s (s.head.en)}
 					<div>
-						<dt class="t-item">{s.head[lang]}</dt>
-						<dd>{s.body[lang]}</dd>
+						<dt class="t-item"><Held text={s.head[lang]} /></dt>
+						<dd><Held text={s.body[lang]} /></dd>
 					</div>
 				{/each}
 			</dl>
@@ -139,8 +141,6 @@
 	}
 	.others :global(.sec-head) {
 		flex: none;
-		flex-wrap: wrap;
-		gap: 6px 24px;
 	}
 	@media (max-width: 900px) {
 		.others.last {

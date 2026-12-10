@@ -7,6 +7,8 @@
 	import { contact } from '#lib/site/facts.js';
 	import { topics } from '#lib/site/topics.js';
 	import { addressOf, getSite } from './context.js';
+	import Held from './Held.svelte';
+	import { nameParts } from './lines.js';
 	import { thinned } from './motion.js';
 
 	const site = getSite();
@@ -30,8 +32,13 @@
 	<div class="wrap grid" {@attach thinned}>
 		<div class="lab">
 			<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="l" /></a>
-			<p>{t.footLine[lang]}</p>
-			<p class="addr" lang="en">{contact.address}</p>
+			<!-- A line breaks only between the parts of the name or the address, never inside one. -->
+			{#if lang === 'en'}
+				<p>{#each contact.placeParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}</p>
+			{:else}
+				<p>{t.footLine[lang]}</p>
+			{/if}
+			<p class="addr" lang="en">{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}</p>
 		</div>
 		<nav aria-label="Site" lang="en">
 			<ul class="menu">
@@ -41,7 +48,7 @@
 			</ul>
 			<ul class="areas">
 				{#each topics as topic (topic.id)}
-					<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
+					<li><a href={site.to(`research/${topic.slug}/`)}><Held parts={nameParts(topic)} /></a></li>
 				{/each}
 			</ul>
 			<ul class="reach">
@@ -94,6 +101,9 @@
 	.lab .addr {
 		max-width: 27em;
 		color: rgb(255 255 255 / 0.62);
+	}
+	.unit {
+		white-space: nowrap;
 	}
 	nav {
 		display: grid;

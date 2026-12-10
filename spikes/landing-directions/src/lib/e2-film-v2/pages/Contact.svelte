@@ -2,6 +2,7 @@
 	// One of the two ways to reach the lab. Both pages have the same frame: who the page is for, what
 	// the lab would like to know, and one button that opens a message with its subject set; beside
 	// it, the address. What the left column says is the page's own.
+	import Held from '../Held.svelte';
 	import { thinned } from '../motion.js';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
@@ -24,20 +25,20 @@
 
 <div class="page" {@attach thinned}>
 	<header class="wrap page-head">
-		<h1 class="t-page">{way.title[lang]}</h1>
+		<h1 class="t-page"><Held text={way.title[lang]} /></h1>
 		<p class="lead">{way.about[lang]}</p>
 	</header>
 
 	<div class="wrap cols">
 		<div class="main">
 			{#if way.id === 'students'}
-				<p class="intro" lang="en">{study.intro}</p>
+				<p class="intro" lang="en"><Held text={study.intro} /></p>
 
 				<section>
 					<h2 class="t-item">{t.fitHead[lang]}</h2>
 					<ul class="rows" lang="en">
 						{#each study.fit as line (line)}
-							<li>{line}</li>
+							<li><Held text={line} /></li>
 						{/each}
 					</ul>
 				</section>
@@ -46,7 +47,7 @@
 					<h2 class="t-item">{t.disciplines[lang]}</h2>
 					<ul class="rows" lang="en">
 						{#each study.disciplines as line (line)}
-							<li>{line}</li>
+							<li><Held text={line} /></li>
 						{/each}
 					</ul>
 				</section>
@@ -57,13 +58,13 @@
 						{#each study.tools as [what, which] (what)}
 							<div>
 								<dt>{what}</dt>
-								<dd>{which}</dd>
+								<dd><Held text={which} /></dd>
 							</div>
 						{/each}
 					</dl>
 				</section>
 			{:else}
-				<p class="intro">{t.collabLead[lang]}</p>
+				<p class="intro"><Held text={t.collabLead[lang]} /></p>
 
 				<section>
 					<h2 class="t-item">{t.recentWork[lang]}</h2>
@@ -83,7 +84,7 @@
 			<h2 class="t-item">{t.include[lang]}</h2>
 			<ul class="ask">
 				{#each way.ask[lang] as line (line)}
-					<li>{line}</li>
+					<li><Held text={line} /></li>
 				{/each}
 			</ul>
 			<p><a class="btn" href={mail}>{way.cta[lang]}</a></p>
@@ -98,7 +99,11 @@
 				</div>
 				<div>
 					<dt>{t.visit[lang]}</dt>
-					<dd lang="en">{contact.place}<br />{contact.address}</dd>
+					<!-- A line breaks only between the parts of the name or the address, never inside one. -->
+					<dd lang="en">
+						{#each contact.placeParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}<br />
+						{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}
+					</dd>
 				</div>
 			</dl>
 		</aside>
@@ -114,6 +119,9 @@
 </div>
 
 <style>
+	.unit {
+		white-space: nowrap;
+	}
 	.cols {
 		display: grid;
 		grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);

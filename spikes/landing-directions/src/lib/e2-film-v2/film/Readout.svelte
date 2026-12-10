@@ -137,20 +137,24 @@
 		display: grid;
 		gap: 4px;
 	}
+	/* A row's name stays on one line; when it and its value cannot share the width, the value steps
+	   down under it, still at the right edge. */
 	dl div {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: 12px;
+		gap: 0 12px;
 	}
 	dt {
 		color: rgb(255 255 255 / 0.8);
 		display: flex;
 		align-items: center;
 		gap: 7px;
+		white-space: nowrap;
 	}
 	dd {
-		margin: 0;
+		margin: 0 0 0 auto;
 		font-family: var(--mono);
 		font-size: 14px;
 		font-weight: 500;

@@ -26,14 +26,19 @@
 	font-synthesis: none;
 	-webkit-font-smoothing: antialiased;
 	text-rendering: optimizeLegibility;
+	/* Every block of text breaks its lines so the last is never one word alone; titles balance theirs. */
+	text-wrap-style: pretty;
 }
 .e2:lang(ko) {
 	--sans: 'Pretendard Variable', Pretendard, 'Instrument Sans Variable', system-ui, sans-serif;
 	word-break: keep-all;
 	line-break: strict;
 }
+/* English set inside the Korean pages breaks as English does, after a hyphen too. */
 .e2 [lang='en'] {
 	font-family: 'Instrument Sans Variable', 'Pretendard Variable', system-ui, sans-serif;
+	word-break: normal;
+	line-break: auto;
 }
 .e2 *,
 .e2 *::before,
@@ -80,7 +85,7 @@
 
 /* Titles: the same face a little narrower, like a film's title card. Never heavier than 500. */
 .e2 .t-page {
-	font-size: clamp(34px, 4.2vw, 56px);
+	font-size: clamp(33px, 4.2vw, 56px);
 	line-height: 1.06;
 	font-weight: 470;
 	font-stretch: 88%;
@@ -157,12 +162,18 @@
 .e2 .sec {
 	margin-top: 96px;
 }
+/* A section's title and the way to the rest of it share a line while both fit whole; in narrower room
+   the way steps under the title rather than squeezing it into lines of a word each. */
 .e2 .sec-head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
 	justify-content: space-between;
-	gap: 24px;
+	gap: 6px 24px;
 	margin-bottom: 20px;
+}
+.e2 .sec-head > a {
+	white-space: nowrap;
 }
 
 /* A page that ends on the doors: its last section and the foot fill one window exactly, so the page
@@ -303,7 +314,7 @@
 	gap: 0 32px;
 	margin-top: 56px;
 }
-.e2 .by-year > h2 {
+.e2 .by-year > :is(h2, h3) {
 	position: sticky;
 	top: calc(var(--head) + 22px);
 	align-self: start;
@@ -325,17 +336,12 @@
 	justify-content: space-between;
 	gap: 14px 28px;
 }
-.e2 .tally {
-	font-size: 14.5px;
-	color: var(--ink-2);
-	font-variant-numeric: tabular-nums;
-}
 @media (max-width: 900px) {
 	.e2 .by-year {
 		grid-template-columns: 1fr;
 		margin-top: 40px;
 	}
-	.e2 .by-year > h2 {
+	.e2 .by-year > :is(h2, h3) {
 		position: static;
 		padding: 0 0 8px;
 	}

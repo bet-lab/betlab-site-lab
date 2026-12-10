@@ -13,6 +13,8 @@
 	import { addressOf, getSite, media } from './context.js';
 	import { say } from './copy.js';
 	import { still } from './film/index.js';
+	import Held from './Held.svelte';
+	import { nameParts } from './lines.js';
 	import { carry } from './motion.js';
 
 	const site = getSite();
@@ -268,8 +270,8 @@
 						<li>
 							<a href={site.to(`research/${topic.slug}/`)} onclick={(e) => carry(e, e.currentTarget.querySelector<HTMLElement>('.shot'))}>
 								<span class="shot"><img src={media(still(topic.id, 's'))} alt="" loading="lazy" decoding="async" /></span>
-								<strong lang="en">{topic.name}</strong>
-								<span class="about">{topic.about[lang]}</span>
+								<strong lang="en"><Held parts={nameParts(topic)} /></strong>
+								<span class="about"><Held text={topic.about[lang]} /></span>
 							</a>
 						</li>
 					{/each}
@@ -289,7 +291,7 @@
 				</ul>
 				<ul class="less" lang="en">
 					{#each topics as topic (topic.id)}
-						<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
+						<li><a href={site.to(`research/${topic.slug}/`)}><Held parts={nameParts(topic)} /></a></li>
 					{/each}
 				</ul>
 				<ul class="less" lang="en">
