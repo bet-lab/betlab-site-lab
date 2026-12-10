@@ -33,7 +33,7 @@ const OPTS = { capture: true, passive: true } as const;
  * that stops listening.
  */
 function onNextStep(onStep: () => void): () => void {
-	const seen = new Set<Document>();
+	const seen = new WeakSet<Document>();
 	const studies = new Set<Window>();
 	let ended = false;
 	let scan = 0;
@@ -51,6 +51,8 @@ function onNextStep(onStep: () => void): () => void {
 				// The frame is gone.
 			}
 		}
+		// The store keeps this function: let go of the frames' windows.
+		studies.clear();
 	};
 	const step = () => {
 		end();
@@ -65,7 +67,16 @@ function onNextStep(onStep: () => void): () => void {
 	}
 	// Each frame's document is watched from the first screen it shows, loaded or not (a load that keeps
 	// the frame's window gets the listeners again; adding the same listener twice adds it once).
+	// A document that appeared since the last screen may have taken a press or a key before them: a
+	// press or a key gives its window user activation, which a new window starts without. Which key it
+	// was is not known then, so in that screen's time any key counts (a modifier too: staying is the
+	// safer mistake). A window seen before counts from then; one there when the wait began, not at all
+	// (the link's own press reached it). A frame's window object stays across loads while the window
+	// behind it may not, so each window is told apart by its own `performance`.
+	const activated = new WeakMap<Performance, boolean>();
+	let started = false;
 	const watch = (f: HTMLIFrameElement) => {
+		if (ended) return;
 		try {
 			const d = f.contentDocument;
 			const w = d?.defaultView;
@@ -73,17 +84,21 @@ function onNextStep(onStep: () => void): () => void {
 			seen.add(d);
 			for (const k of INPUT) w.addEventListener(k, input, OPTS);
 			studies.add(w);
+			const now = w.navigator.userActivation?.hasBeenActive ?? false;
+			const before = activated.get(w.performance) ?? !started;
+			activated.set(w.performance, now);
+			if (now && !before) step();
 		} catch {
 			// Another origin: nothing of ours to read there.
 		}
 	};
 	const frames = () => {
 		document.querySelectorAll('iframe').forEach(watch);
-		scan = requestAnimationFrame(frames);
+		started = true;
+		if (!ended) scan = requestAnimationFrame(frames);
 	};
-	// A press in a frame of another origin, or in one whose document appeared since the last screen,
-	// shows here only as the focus moving into the frame (read once the move is done). The step that
-	// began the wait was on this page, so the focus was here.
+	// A press in a frame of another origin shows here only as the focus moving into the frame (read
+	// once the move is done), when the focus was on this page.
 	function left() {
 		setTimeout(() => {
 			if (!ended && document.activeElement instanceof HTMLIFrameElement) step();
