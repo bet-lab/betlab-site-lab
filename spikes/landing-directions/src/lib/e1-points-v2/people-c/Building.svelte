@@ -168,9 +168,13 @@
 		list.addEventListener('focusout', focusOut);
 		document.addEventListener('visibilitychange', visibility);
 		reduce.addEventListener('change', wake);
-		document.fonts?.ready.then(relayout);
+		let gone = false;
+		document.fonts?.ready.then(() => {
+			if (!gone) relayout();
+		});
 
 		return () => {
+			gone = true;
 			cancelAnimationFrame(raf);
 			cancelAnimationFrame(queued);
 			ro.disconnect();
@@ -327,8 +331,9 @@
 		pointer-events: none;
 	}
 
-	/* the words come in at once; the drawing is drawn under them */
-	.intro a,
+	/* the words come in at once; the drawing is drawn under them. The name moves, not its link: a
+	   transform on the link would shrink the room-wide target (a::after) to the link's own box */
+	.intro .name,
 	.intro .more {
 		animation: pc-words 0.5s calc(0.08s + var(--i) * 0.06s) var(--ease) both;
 	}
@@ -396,7 +401,7 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.intro a,
+		.intro .name,
 		.intro .more {
 			animation: none;
 		}

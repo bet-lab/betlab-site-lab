@@ -97,8 +97,12 @@
 		const visibility = () => wake();
 		document.addEventListener('visibilitychange', visibility);
 		reduce.addEventListener('change', wake);
-		document.fonts?.ready.then(relayout);
+		let gone = false;
+		document.fonts?.ready.then(() => {
+			if (!gone) relayout();
+		});
 		return () => {
+			gone = true;
 			cancelAnimationFrame(raf);
 			cancelAnimationFrame(queued);
 			ro.disconnect();

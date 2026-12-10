@@ -23,20 +23,29 @@ export const where = (pathname: string | undefined): Here | null => {
 const still = () => !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The room that was pressed (a plain click), and the room the list gives the names to when the reader
-// comes back from that person's page; the list's scroll when it was left.
+// comes back from that person's page; the list's scroll when it was left for a person (null when the
+// reader came to the people's pages straight to a person, or has been elsewhere since).
 let pressed: { room: HTMLElement; slug: string } | null = null;
 let returning: string | null = null;
-let listScroll = 0;
+let origin: number | null = null;
 let named: HTMLElement[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 // Whether the last thing the reader did was on the keyboard: the room they come back to takes the
-// keyboard only then (Safari would otherwise draw the focus ring after a click as well).
+// keyboard only then (Safari would otherwise draw the focus ring after a click as well). Watched only
+// while one of these pages is open (each page calls `watchInput` in an effect).
 let keyed = false;
-if (typeof window !== 'undefined') {
-	window.addEventListener('keydown', () => (keyed = true), { capture: true, passive: true });
-	window.addEventListener('pointerdown', () => (keyed = false), { capture: true, passive: true });
-}
+const onKey = () => (keyed = true);
+const onPointer = () => (keyed = false);
+export const watchInput = () => {
+	const opts = { capture: true, passive: true } as const;
+	window.addEventListener('keydown', onKey, opts);
+	window.addEventListener('pointerdown', onPointer, opts);
+	return () => {
+		window.removeEventListener('keydown', onKey, opts);
+		window.removeEventListener('pointerdown', onPointer, opts);
+	};
+};
 
 /** A room's link was clicked: with a plain click, that room is the one that travels. */
 export const press = (e: MouseEvent, slug: string) => {
@@ -99,7 +108,10 @@ export const leave = (nav: Change) => {
 	const to = where(nav.to?.url.pathname);
 	const p = pressed;
 	pressed = null;
-	if (from?.kind === 'list') listScroll = scrollY;
+	// where to come back to is kept whether or not the move is shown (reduced motion, no transitions)
+	if (from?.kind === 'list') origin = to?.kind === 'person' ? scrollY : null;
+	else if (!to) origin = null;
+	if (from?.kind === 'person' && to?.kind === 'list') returning = from.slug;
 	if (!from || !to || still() || nav.to?.url.pathname === nav.from?.url.pathname) return;
 
 	if (to.kind === 'person' && p && p.slug === to.slug && p.room.isConnected) {
@@ -121,7 +133,6 @@ export const leave = (nav: Change) => {
 		aim(p.room.getBoundingClientRect());
 		html().dataset.pc = 'in';
 	} else if (from.kind === 'person' && to.kind === 'list') {
-		returning = from.slug;
 		html().dataset.pc = 'out';
 	} else if (from.kind === 'person' && to.kind === 'person' && from.slug !== to.slug) {
 		const i = people.findIndex((q) => q.slug === from.slug);
@@ -134,9 +145,15 @@ export const leave = (nav: Change) => {
 /**
  * Called by the list as it stands again after a person's page: back to where it was, the camera set
  * on the room it comes out of, and (for a reader on the keyboard) the keyboard on that room's link.
+ * Going back in the browser's history (`restored`), the browser's own place for that entry stands.
+ * With no place to go back to (the reader came straight to the person), the room is brought into view.
  */
-export const arrive = (room: HTMLElement | null) => {
-	scrollTo({ top: listScroll, behavior: 'instant' });
+export const arrive = (room: HTMLElement | null, restored: boolean) => {
+	if (!restored) {
+		if (origin !== null) scrollTo({ top: origin, behavior: 'instant' });
+		else room?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+	}
+	origin = null;
 	if (!room) return;
 	if (html().dataset.pc === 'out') aim(room.getBoundingClientRect());
 	if (keyed) room.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });

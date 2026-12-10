@@ -2,8 +2,9 @@
 	// People, as the lab's building in section: one room to each member, all of one size. A room is a
 	// link to its person's page, and pressing it takes the eye into that room (camera.ts).
 	import { afterNavigate, onNavigate } from '$app/navigation';
+	import type { Attachment } from 'svelte/attachments';
 	import { getSite } from '../context.js';
-	import { arrive, leave, takeReturning, where } from './camera.js';
+	import { arrive, leave, takeReturning, watchInput, where } from './camera.js';
 	import { say } from './copy.js';
 	import Building from './Building.svelte';
 	import './camera.css';
@@ -14,13 +15,18 @@
 	// coming back from a person's page, their room takes the travelling names and the drawing is
 	// already standing; arriving from anywhere else, the building is drawn and its rooms light up
 	const back = takeReturning();
-	let figure: HTMLElement | undefined = $state();
+	let figure: HTMLElement | undefined;
+	const hold: Attachment<HTMLElement> = (el) => {
+		figure = el;
+		return () => (figure = undefined);
+	};
 
 	onNavigate(leave);
 	afterNavigate((nav) => {
 		if (back && where(nav.from?.url.pathname)?.kind === 'person')
-			arrive(figure?.querySelector<HTMLElement>(`[data-pc-room="${back}"]`) ?? null);
+			arrive(figure?.querySelector<HTMLElement>(`[data-pc-room="${back}"]`) ?? null, nav.type === 'popstate');
 	});
+	$effect(watchInput);
 </script>
 
 <svelte:head>
@@ -32,7 +38,7 @@
 	<p class="lead">{say.lead[lang]}</p>
 </section>
 
-<div bind:this={figure}>
+<div {@attach hold}>
 	<Building intro={!back} carry={back} />
 </div>
 

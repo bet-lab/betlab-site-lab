@@ -9,7 +9,7 @@
 	import { getSite } from '../context.js';
 	import AreaMark from '../AreaMark.svelte';
 	import WorkRow from '../WorkRow.svelte';
-	import { leave } from './camera.js';
+	import { leave, watchInput } from './camera.js';
 	import { say } from './copy.js';
 	import { areaLight, css } from './light.js';
 	import Building from './Building.svelte';
@@ -40,6 +40,7 @@
 	const more = $derived(!!(person.interest || lead || areas.length || others.length || years.length));
 
 	onNavigate(leave);
+	$effect(watchInput);
 </script>
 
 <svelte:head>
