@@ -4,6 +4,7 @@
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const TALL = '(max-aspect-ratio: 1/1)';
 export const SMALL = '(max-width: 899.98px)';
+const LOW = '(max-height: 619.98px)';
 
 const asks = (query: string) => typeof matchMedia === 'function' && matchMedia(query).matches;
 /** The visitor asked for less motion, read from the browser now (true before `view` has caught up). */
@@ -18,7 +19,9 @@ export const view = $state({
 	 */
 	tall: asks(TALL),
 	/** the small-screen layout (one column, the menu behind a button) */
-	small: false
+	small: false,
+	/** a window too low to hold the list of dates on one screen */
+	low: false
 });
 
 /** Keep `view` true to the screen. Returns the undo. */
@@ -26,7 +29,8 @@ export function watch() {
 	const queries: [MediaQueryList, (m: boolean) => void][] = [
 		[matchMedia(REDUCED), (m) => (view.reduced = m)],
 		[matchMedia(TALL), (m) => (view.tall = m)],
-		[matchMedia(SMALL), (m) => (view.small = m)]
+		[matchMedia(SMALL), (m) => (view.small = m)],
+		[matchMedia(LOW), (m) => (view.low = m)]
 	];
 	const offs = queries.map(([q, set]) => {
 		const on = () => set(q.matches);

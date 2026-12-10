@@ -10,6 +10,7 @@
 	let all = $state(false);
 	let shown = $state<Entry | null>(null);
 	let sheet = $state<HTMLDialogElement>();
+	let rows = $state<HTMLElement>();
 
 	const show = (r: Entry) => {
 		shown = r;
@@ -19,11 +20,21 @@
 	// A piece of the cover can lead to a record a narrow screen has not shown yet: show them all,
 	// then go to it.
 	const sought = async () => {
-		const i = FEED.records.findIndex((r) => `#${r.id}` === location.hash);
+		let id = location.hash.slice(1);
+		try {
+			id = decodeURIComponent(id);
+		} catch {
+			// not a fragment of this page
+		}
+		const i = FEED.records.findIndex((r) => r.id === id);
 		if (i < FIRST || all) return;
+		// On a wide screen every record already stands, and the browser has gone to it (or back to
+		// where the visitor was): only a folded one needs fetching out.
+		const folded = rows?.children[i] instanceof HTMLElement && getComputedStyle(rows.children[i]).display === 'none';
 		all = true;
+		if (!folded) return;
 		await tick();
-		document.getElementById(FEED.records[i].id)?.scrollIntoView();
+		document.getElementById(id)?.scrollIntoView();
 	};
 	onMount(() => void sought());
 </script>
@@ -36,7 +47,7 @@
 			<h2 class="mz-h2" id="mz-feed">{FEED.title}</h2>
 			<p class="say">{FEED.body}</p>
 		</div>
-		<ul class="rows" class:all>
+		<ul class="rows" class:all bind:this={rows}>
 			{#each FEED.records as r, i (r.id)}
 				{@const p = PHOTOS[r.photo]}
 				<li class="rec" class:late={i >= FIRST} id={r.id}>

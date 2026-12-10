@@ -4,13 +4,21 @@
 // of a run have not arrived — the two stills on either side dissolved into each other, so the
 // building never stops changing under the scroll.
 //
-// Frames are fetched a few at a time, the ones nearest the film's time first, and a thin spread
-// of every run (each eighth frame) before the rest, so a fast scroll finds something close.
+// The reel never holds the whole film. It keeps the stills and a thin spread of every run (each
+// eighth frame), so a fast scroll or a jump finds something close; every other frame is fetched
+// only while the film's time is near it and let go once the film has moved away. Frames are
+// fetched a few at a time, the nearest first.
 import { frame, still, type Cut } from './media.js';
-import { RUNS, clamp, moment, smooth } from './timeline.js';
+import { RUNS, clamp, moment, smooth, type Moment } from './timeline.js';
 
 const AT_ONCE = 6;
 const SPREAD = 8;
+/** Every frame this near the film's time is fetched… */
+const NEAR = 20;
+/** …and let go once the film is this far from it. */
+const HOLD = 32;
+/** The window is looked at again once the film has moved this many frames. */
+const SHIFT = 4;
 
 type Slot = { img: HTMLImageElement | null; state: 0 | 1 | 2 | 3 };
 
@@ -21,9 +29,9 @@ export type Reel = {
 	fit(): void;
 	/** Fetch what the opening needs: the first two stills and a spread of the first run. */
 	open(): void;
-	/** Fetch everything else, nearest first. */
+	/** Fetch the rest of the stills, the spread of every run and the frames near the film's time. */
 	fill(): void;
-	/** True once the first still can be drawn. */
+	/** True once the canvas has a picture on it. */
 	readonly ready: boolean;
 	stop(): void;
 };
@@ -32,35 +40,44 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 	const ctx = canvas.getContext('2d', { alpha: false });
 	const stills: Slot[] = Array.from({ length: 5 }, () => ({ img: null, state: 0 }));
 	const runs: Slot[][] = RUNS.map(() => Array.from({ length: cut.frames }, () => ({ img: null, state: 0 })));
-	let loading = 0;
+	/** Pictures on their way. */
+	const flying = new Set<HTMLImageElement>();
 	let all = false;
 	let stopped = false;
 	let now = 0;
+	/** The place the window was last set around. */
+	let anchor = 0;
+	let painted = false;
 	let ready = false;
+
+	const drop = (img: HTMLImageElement) => {
+		img.onload = null;
+		img.onerror = null;
+		img.src = '';
+	};
 
 	const fetchInto = (slot: Slot, src: string) => {
 		slot.state = 1;
-		loading++;
 		const img = new Image();
 		img.decoding = 'async';
+		flying.add(img);
 		const done = (ok: boolean) => {
-			loading--;
+			if (!flying.delete(img)) return;
+			img.onload = null;
+			img.onerror = null;
 			if (stopped) return;
 			slot.state = ok ? 2 : 3;
 			if (ok) {
 				slot.img = img;
-				if (slot === stills[0] && !ready) {
-					ready = true;
-					onready();
-				}
 				draw(now);
 			}
 			pump();
 		};
 		img.onload = () => {
-			// Decoded off the main thread before it is drawn, where the browser can.
-			if (img.decode) img.decode().then(() => done(true), () => done(true));
-			else done(true);
+			// Decoded off the main thread before it is drawn, where the browser can. A picture the
+			// browser would not decode ahead of time is still good if it has a size.
+			if (img.decode) img.decode().then(() => done(true), () => done(img.naturalWidth > 0));
+			else done(img.naturalWidth > 0);
 		};
 		img.onerror = () => done(false);
 		img.src = src;
@@ -70,8 +87,13 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 	const place = (p: number) => {
 		const m = moment(p);
 		const run = clamp(m.run, 0, RUNS.length - 1);
-		return { run, n: m.run < 0 ? 0 : Math.round(m.t * (cut.frames - 1)) };
+		return { run, n: m.run < 0 ? 0 : Math.round(clamp(m.t) * (cut.frames - 1)) };
 	};
+	/** Frames between a frame and a place, counted along the whole film. */
+	const away = (r: number, n: number, here: { run: number; n: number }) =>
+		Math.abs((r - here.run) * cut.frames + (n - here.n));
+	/** A frame of the thin spread: kept for as long as the reel runs. */
+	const thin = (n: number) => n % SPREAD === SPREAD - 1 || n === cut.frames - 1;
 
 	/** What to fetch next: lower is sooner. */
 	function next(): (() => void) | null {
@@ -94,20 +116,34 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 			if (!all && r > 0) continue;
 			for (let n = 0; n < cut.frames; n++) {
 				if (runs[r][n].state !== 0) continue;
-				const thin = n % SPREAD === SPREAD - 1 || n === cut.frames - 1;
-				if (!all && !thin) continue;
-				const away = Math.abs((r - here.run) * cut.frames + (n - here.n));
-				offer(away - (thin ? 3 * cut.frames : 0), () => fetchInto(runs[r][n], frame(cut, r, n)));
+				const spread = thin(n);
+				const far = away(r, n, here);
+				if (!spread && (!all || far > NEAR)) continue;
+				offer(far - (spread ? 3 * cut.frames : 0), () => fetchInto(runs[r][n], frame(cut, r, n)));
 			}
 		}
 		return best;
 	}
 
 	function pump() {
-		while (!stopped && loading < AT_ONCE) {
+		while (!stopped && flying.size < AT_ONCE) {
 			const go = next();
 			if (!go) return;
 			go();
+		}
+	}
+
+	/** Let go of the frames the film has left behind. */
+	function prune() {
+		const here = place(now);
+		for (let r = 0; r < runs.length; r++) {
+			for (let n = 0; n < cut.frames; n++) {
+				const slot = runs[r][n];
+				if (slot.state !== 2 || thin(n) || away(r, n, here) <= HOLD) continue;
+				if (slot.img) drop(slot.img);
+				slot.img = null;
+				slot.state = 0;
+			}
 		}
 	}
 
@@ -118,12 +154,13 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		const ch = canvas.height;
 		const iw = img.naturalWidth;
 		const ih = img.naturalHeight;
-		if (!iw || !ih) return;
+		if (!iw || !ih || !cw || !ch) return;
 		const scale = Math.max(cw / iw, ch / ih);
 		const w = iw * scale;
 		const h = ih * scale;
 		ctx.globalAlpha = alpha;
 		ctx.drawImage(img, (cw - w) * cut.focus[0], (ch - h) * cut.focus[1], w, h);
+		painted = true;
 	};
 
 	/** The loaded frame of a run nearest to n, no farther than `reach` away. */
@@ -138,14 +175,13 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		return null;
 	};
 
-	function draw(p: number) {
-		now = p;
-		if (!ctx) return;
-		const m = moment(p);
+	function paint(m: Moment) {
 		const before = stills[Math.max(0, m.run)].img;
 		const after = stills[Math.min(4, m.run + 1)].img;
 		if (m.run < 0) {
-			if (before) cover(before, 1);
+			// Before the first run: the first still, or the frame the run starts on, which shows the same.
+			const first = before ?? nearest(0, 0, SPREAD);
+			if (first) cover(first, 1);
 			return;
 		}
 		// Standing after a run: the still alone.
@@ -166,7 +202,18 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		} else if (after) {
 			cover(after, 1);
 		}
+	}
+
+	function draw(p: number) {
+		now = p;
+		if (!ctx) return;
+		paint(moment(p));
 		ctx.globalAlpha = 1;
+		// Ready means a picture is on the canvas — whichever one arrived first.
+		if (painted && !ready) {
+			ready = true;
+			onready();
+		}
 	}
 
 	const fit = () => {
@@ -182,11 +229,15 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 
 	return {
 		draw(p) {
-			const moved = Math.abs(p - now) > 0.02;
 			draw(p);
-			// A jump along the film changes what is nearest: what is already being fetched finishes,
-			// and the next picks start from here.
-			if (moved) pump();
+			// The film has moved: what is near it has changed. What is already on its way finishes,
+			// what was left behind is let go, and the next picks start from here.
+			const here = place(p);
+			const at = here.run * cut.frames + here.n;
+			if (Math.abs(at - anchor) < SHIFT) return;
+			anchor = at;
+			prune();
+			pump();
 		},
 		fit,
 		open: pump,
@@ -199,8 +250,10 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: () => void): 
 		},
 		stop() {
 			stopped = true;
+			for (const img of flying) drop(img);
+			flying.clear();
 			for (const s of [...stills, ...runs.flat()]) {
-				if (s.img) s.img.src = '';
+				if (s.img) drop(s.img);
 				s.img = null;
 			}
 		}

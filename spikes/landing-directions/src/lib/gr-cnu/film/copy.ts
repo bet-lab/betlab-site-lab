@@ -192,10 +192,10 @@ export const FEED: { date: string; title: string; text: string; shot: string; al
 export const CLOSING = {
 	title: ['다음 건물을 고칠', '학생을 기다립니다.'],
 	rows: [
-		{ name: '지원', text: '지원 방법과 일정은 공지로 안내합니다.' },
+		{ name: '지원', text: '모집 소식은 공지에 올립니다.' },
 		{ name: '문의', text: '궁금한 점은 사업단으로 문의해 주세요.' }
 	],
-	action: { href: '#notice', label: '지원 안내 공지 보기' },
+	action: { href: '#notice', label: '공지 보기' },
 	again: { href: '#top', label: '처음부터 다시 보기' }
 };
 

@@ -21,7 +21,7 @@ export const COVER = {
 	body: '단열과 창호, 환기와 냉난방, 태양광까지. 그린리모델링을 배우는 학생들의 하루를 조각마다 담았습니다.',
 	hint: '조각을 고르면 그날의 기록으로 갑니다',
 	actions: [
-		{ label: '지원 안내 보기', href: '#apply' },
+		{ label: '공지 보기', href: '#apply' },
 		{ label: '과정 소개 읽기', href: '#course' }
 	]
 } as const;
@@ -200,7 +200,7 @@ export const STATUS: { [K in Status]: string } = { open: '접수 중', soon: '�
 export type Notice = { id: string; status: Status; kind: string; title: string; date: string; body: string };
 
 export const NOTICES = {
-	title: '지원과 일정은 공지에 먼저 올립니다',
+	title: '모집과 행사 소식은 공지에 먼저 올립니다',
 	body: '과정 지원, 설명회, 답사 신청처럼 날짜가 있는 안내는 모두 이 목록에 모읍니다.',
 	list: [
 		{
@@ -209,7 +209,7 @@ export const NOTICES = {
 			kind: '지원',
 			title: '봄 학기 과정 지원 안내',
 			date: '2026-12-07',
-			body: '지원 방법과 제출할 서류를 안내합니다. 지원하기 전에 과정 소개를 먼저 읽어 주세요.'
+			body: '지원하기 전에 과정 소개를 먼저 읽어 주세요.'
 		},
 		{
 			id: 'notice-2',
@@ -248,9 +248,9 @@ export const NOTICES = {
 
 export const CLOSING = {
 	title: ['다음 조각은', '당신의 현장입니다'],
-	body: '지원 방법과 일정은 공지에 올립니다. 궁금한 점은 전남대학교 건축학부 그린리모델링 인재양성 사업단으로 문의해 주세요.',
+	body: '모집 소식은 공지에 올립니다. 궁금한 점은 전남대학교 건축학부 그린리모델링 인재양성 사업단으로 문의해 주세요.',
 	actions: [
-		{ label: '지원 안내 보기', href: '#apply' },
+		{ label: '공지 보기', href: '#apply' },
 		{ label: '과정 소개 읽기', href: '#course' }
 	]
 } as const;

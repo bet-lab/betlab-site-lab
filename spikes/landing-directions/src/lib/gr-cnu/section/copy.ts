@@ -20,7 +20,7 @@ export const lead = {
 	body: '단열과 창호, 기밀과 설비, 그리고 재생에너지. 그린리모델링은 건물이 에너지를 덜 쓰고도 더 쾌적하도록 고치는 일입니다. 이 과정은 그 일을 할 사람을 기릅니다.',
 	actions: [
 		{ href: '#course', text: '과정 살펴보기' },
-		{ href: '#notice', text: '모집 공지 보기' }
+		{ href: '#notice', text: '공지 보기' }
 	]
 };
 
@@ -81,9 +81,9 @@ export const activity = {
 
 export const close = {
 	h2: ['건물을 고치는 일,', '여기서 시작합니다'],
-	body: '모집 일정과 지원 방법은 공지로 알립니다. 궁금한 점은 사업단으로 문의해 주세요.',
+	body: '모집 소식은 공지에 올립니다. 궁금한 점은 사업단으로 문의해 주세요.',
 	actions: [
-		{ href: '#notice', text: '모집 공지 보기' },
+		{ href: '#notice', text: '공지 보기' },
 		{ href: '#course', text: '과정 다시 보기' }
 	],
 	foot: ['전남대학교 건축학부', '그린리모델링 인재양성 사업단']

@@ -4,10 +4,11 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { applyLink, menu, site } from './copy.js';
 
-	const wide = new MediaQuery('min-width: 900px');
+	// the same query the style sheet folds the menu on
+	const narrow = new MediaQuery('max-width: 899px');
 	let asked = $state(false);
 	// the sheet is only ever open on a narrow screen, whatever was asked for
-	const open = $derived(asked && !wide.current);
+	const open = $derived(asked && narrow.current);
 
 	const shut = (refocus = false) => {
 		asked = false;
@@ -31,7 +32,7 @@
 		if (e.key === 'Escape' && open) shut(true);
 	}}
 	onresize={() => {
-		if (wide.current) asked = false;
+		if (!narrow.current) asked = false;
 	}}
 />
 

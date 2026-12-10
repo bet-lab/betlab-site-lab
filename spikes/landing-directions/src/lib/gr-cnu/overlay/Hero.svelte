@@ -69,8 +69,12 @@
 		return total > 0 ? clamp01(-rect.top / total) : 0;
 	}
 
+	// 캔버스의 크기를 다시 맞춘 횟수. 크기가 바뀌면 그림이 지워지므로, 그린 그림은 그 뒤로 낡은 것이다
+	let fitted = 0;
+
 	function fit() {
 		if (!frame || !scene) return;
+		fitted++;
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
 		scene.resize(frame.clientWidth * dpr, frame.clientHeight * dpr);
 	}
@@ -164,8 +168,8 @@
 
 			if (scene && mode === 'webgl') {
 				const still = rev[2] >= 1 && develop >= 1;
-				// 캔버스의 크기가 바뀌면 그림이 지워지므로, 크기도 같은 그림의 조건이다
-				const key = still ? `${rev[0]}|${rev[1]}|1|${canvas?.width}x${canvas?.height}` : '';
+				// 크기를 바꿨다가 되돌려도 그림은 지워져 있으므로, 크기가 아니라 맞춘 횟수를 같은 그림의 조건으로 본다
+				const key = still ? `${rev[0]}|${rev[1]}|1|${fitted}` : '';
 				// 붉은색이 다 걷히면 일렁일 것이 없으니 같은 그림을 다시 그리지 않는다
 				if (!still || key !== drawn) {
 					scene.draw(rev, develop, (now - origin) / 1000);

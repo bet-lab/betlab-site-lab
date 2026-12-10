@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The activities, in the order of their dates. One is chosen at a time, and its photograph
 	// stands wide. On a wide screen the section is pinned and the scroll is the term going by: it
-	// walks down the dates. On a small screen, and for a visitor who asked for less motion, nothing
-	// is pinned and a press chooses.
+	// walks down the dates. On a small screen, in a window too low to hold the dates, and for a
+	// visitor who asked for less motion, nothing is pinned and a press chooses.
 	import { tick } from 'svelte';
 	import { FEED, monthDay } from './copy.js';
 	import { photo } from './media.js';
@@ -13,7 +13,7 @@
 	let stage = $state<HTMLElement>();
 	let pick = $state(0);
 
-	const pinned = $derived(!view.small && !view.reduced);
+	const pinned = $derived(!view.small && !view.low && !view.reduced);
 	const last = FEED.length - 1;
 
 	$effect(() => {

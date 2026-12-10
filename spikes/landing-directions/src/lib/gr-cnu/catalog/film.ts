@@ -3,6 +3,9 @@
 // Positions were read from the served build (1440×900 and 390×844) on 2026-12-10. The film runs
 // over the first five screens at both sizes; below it the phone layout stacks what the desktop sets
 // side by side and does not pin the activities, so every later element carries its phone position.
+// The repair and its sentences run together over the whole film; the board gives each its own
+// stretch — the sentences where the first one fills, the repair from there on — so that each
+// element's own stop falls inside its own cell.
 import type { BoardElement } from '../../board/types.js';
 
 export const elements: BoardElement[] = [
@@ -28,7 +31,7 @@ export const elements: BoardElement[] = [
 		device: ['video'],
 		topic: 'course',
 		at: 2.05,
-		span: [0.25, 4.75]
+		span: [1.4, 4.75]
 	},
 	{
 		study: 'film',
@@ -39,7 +42,7 @@ export const elements: BoardElement[] = [
 		device: ['type', 'lines'],
 		topic: 'course',
 		at: 0.85,
-		span: [0.25, 4.75]
+		span: [0.25, 1.4]
 	},
 	{
 		study: 'film',

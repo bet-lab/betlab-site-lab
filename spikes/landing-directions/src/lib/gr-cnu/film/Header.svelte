@@ -11,6 +11,7 @@
 	let bar = $state<HTMLElement>();
 	let sheet = $state<HTMLDialogElement>();
 	let opener = $state<HTMLButtonElement>();
+	let brand = $state<HTMLAnchorElement>();
 
 	// The ground under the header: the last toned section whose top has passed the header's middle.
 	// The film is clear ground only while it fills the screen; once its lower edge has come up into
@@ -43,8 +44,11 @@
 		const was = root.style.overflow;
 		root.style.overflow = 'hidden';
 		const wide = matchMedia(SMALL);
+		// The button that opened it is gone on a wide screen: the focus goes to the name instead.
 		const grown = () => {
-			if (!wide.matches) open = false;
+			if (wide.matches) return;
+			open = false;
+			void tick().then(() => brand?.focus());
 		};
 		wide.addEventListener('change', grown);
 		return () => {
@@ -62,7 +66,7 @@
 </script>
 
 <header class="bar {tone}" bind:this={bar}>
-	<a class="brand" href="#top">
+	<a class="brand" href="#top" bind:this={brand}>
 		<span class="name">{SITE.name}</span>
 		<span class="home">{SITE.home}</span>
 	</a>
