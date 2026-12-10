@@ -54,8 +54,12 @@
 		band.aim = { el: e.name, end: beside ? e.side : undefined, tones: row.tones, key: row.p.slug, reach: beside ? 0.66 : 0.95, from };
 	});
 
-	/** what led before a finger came down, to go back to if the touch turns into a scroll */
+	// One touch runs from the first finger down to the last one up. Before it, what led is put aside, to
+	// go back to if every finger of it turns into a scroll; a finger lifted on a row keeps that row.
+	/** the fingers down now, and the row each came down on */
+	const touches = new Map<number, string>();
 	let before: { lead: typeof lead; kept: string | null } | null = null;
+	let lifted: string | null = null;
 
 	const enter = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
@@ -72,23 +76,30 @@
 	const down = (slug: string) => (e: PointerEvent) => {
 		if (e.pointerType === 'mouse') return;
 		from = { x: e.clientX, y: e.clientY };
-		before = { lead, kept };
+		// the first finger of a touch (a fresh one also clears fingers whose end never came)
+		if (e.isPrimary) touches.clear();
+		if (!touches.size) {
+			before = { lead, kept };
+			lifted = null;
+		}
+		touches.set(e.pointerId, slug);
 		kept = null;
 		pressed = slug;
 		lead = 'touch';
 	};
-	// a finger lifted: the row it was on stays open like a row come back to
-	const up = (slug: string) => (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' || pressed !== slug) return;
-		pressed = null;
-		kept = slug;
-		before = null;
-	};
-	// the touch turned into a scroll (or was taken away): everything is as it was before the finger came
-	const lift = () => {
-		pressed = null;
-		if (before) ({ lead, kept } = before);
-		before = null;
+	// A finger lifted (`done`) or turned into a scroll. While others are down the latest of them stays
+	// pressed; when the last is up, a row a finger was lifted on stays open like a row come back to, and
+	// if every finger scrolled, everything is as it was before the touch.
+	const end = (done: boolean) => (e: PointerEvent) => {
+		const slug = touches.get(e.pointerId);
+		if (e.pointerType === 'mouse' || slug === undefined) return;
+		touches.delete(e.pointerId);
+		if (done) lifted = slug;
+		pressed = [...touches.values()].at(-1) ?? null;
+		if (touches.size) return;
+		if (lifted) kept = lifted;
+		else if (before) ({ lead, kept } = before);
+		before = lifted = null;
 	};
 	const focus = (slug: string) => () => {
 		focused = slug;
@@ -159,8 +170,8 @@
 				onpointerenter={enter(p.slug)}
 				onpointerleave={leave(p.slug)}
 				onpointerdown={down(p.slug)}
-				onpointerup={up(p.slug)}
-				onpointercancel={lift}
+				onpointerup={end(true)}
+				onpointercancel={end(false)}
 				onfocus={focus(p.slug)}
 				onblur={blur(p.slug)}
 			>
