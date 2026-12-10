@@ -379,12 +379,18 @@ export function createStage(
 	const cache = new Map<string, Tex | 'loading'>();
 	const misses = new Map<string, number>();
 	let wanted = new Set<string>();
-	const upload = (img: HTMLImageElement, isMap: boolean): Tex => {
+	const upload = (img: HTMLImageElement, isMap: boolean): Tex | null => {
 		const tex = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, tex);
 		// a map holds numbers, not colours: no colour management on the way in
 		gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, isMap ? gl.NONE : gl.BROWSER_DEFAULT_WEBGL);
+		// an upload the GPU refused (out of memory) would sample black: report it instead of keeping it
+		while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost());
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, img);
+		if (gl.getError() !== gl.NO_ERROR) {
+			gl.deleteTexture(tex);
+			return null;
+		}
 		if (!isMap) gl.generateMipmap(gl.TEXTURE_2D);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, isMap ? gl.LINEAR : gl.LINEAR_MIPMAP_LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -395,6 +401,8 @@ export function createStage(
 	// the request in flight for each name: an older request that settles late (the screen turned and
 	// back) must neither fill nor clear the entry of the newer one
 	const inflight = new Map<string, HTMLImageElement>();
+	// set once the stage is torn down: a request that settles after that touches nothing
+	let gone = false;
 	const load = (path: string) => {
 		if (cache.has(path)) return;
 		cache.set(path, 'loading');
@@ -406,8 +414,13 @@ export function createStage(
 			() => {
 				if (inflight.get(path) !== img) return;
 				inflight.delete(path);
-				if (lost || cache.get(path) !== 'loading') return;
-				cache.set(path, upload(img, path.startsWith('map/')));
+				if (gone || lost || cache.get(path) !== 'loading') return;
+				const t = upload(img, path.startsWith('map/'));
+				if (t) cache.set(path, t);
+				else {
+					cache.delete(path);
+					opts.onFail();
+				}
 			},
 			() => {
 				if (inflight.get(path) !== img) return;
@@ -415,10 +428,17 @@ export function createStage(
 				// one more try, then the still layout: a picture that never comes would leave the stage empty
 				// (a picture no longer wanted is only dropped)
 				cache.delete(path);
-				if (!wanted.has(path)) return;
+				if (gone || !wanted.has(path)) return;
 				const n = (misses.get(path) ?? 0) + 1;
 				misses.set(path, n);
-				if (n >= 2 && !lost) opts.onFail();
+				if (n >= 2) {
+					if (!lost) opts.onFail();
+					return;
+				}
+				// ask again on its own: the frame loop only asks when the wanted set changes
+				setTimeout(() => {
+					if (!gone && !lost && wanted.has(path)) load(path);
+				}, 600);
 			}
 		);
 	};
@@ -495,6 +515,8 @@ export function createStage(
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		},
 		dispose() {
+			gone = true;
+			inflight.clear();
 			canvas.removeEventListener('webglcontextlost', onLost);
 			for (const [, t] of cache) if (t !== 'loading') gl.deleteTexture(t.tex);
 			cache.clear();

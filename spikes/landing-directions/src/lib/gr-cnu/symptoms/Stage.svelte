@@ -35,8 +35,10 @@
 		const sec = root;
 		const pl = plate;
 		let failed = false;
+		// set when this run of the effect is torn down: a late observer or image callback does nothing
+		let gone = false;
 		const fail = () => {
-			if (failed) return;
+			if (failed || gone) return;
 			failed = true;
 			onfail();
 		};
@@ -81,12 +83,13 @@
 
 		let visible = true;
 		const io = new IntersectionObserver(([e]) => {
+			if (gone) return;
 			visible = e.isIntersecting;
 			if (visible) loop();
 		});
 		io.observe(sec);
 		const onVis = () => {
-			if (!document.hidden) loop();
+			if (!gone && !document.hidden) loop();
 		};
 		document.addEventListener('visibilitychange', onVis);
 
@@ -97,7 +100,7 @@
 		const near = (a: number, b: number) => Math.abs(a - b) <= 0.003 && !(b === 0 && a !== 0) && !(b === 1 && a !== 1);
 		const frame = () => {
 			raf = 0;
-			if (failed || !visible || document.hidden) return;
+			if (gone || failed || !visible || document.hidden) return;
 			const now = (performance.now() - t0) / 1000;
 			const h = box.clientHeight || 1;
 			const top = sec.getBoundingClientRect().top;
@@ -141,11 +144,12 @@
 			loop();
 		};
 		function loop() {
-			if (!raf) raf = requestAnimationFrame(frame);
+			if (!raf && !gone) raf = requestAnimationFrame(frame);
 		}
 		loop();
 
 		return () => {
+			gone = true;
 			cancelAnimationFrame(raf);
 			raf = 0;
 			ro.disconnect();
@@ -382,6 +386,19 @@
 			right: var(--pad);
 			width: auto;
 			top: calc(var(--head-h) + 28px);
+		}
+	}
+	/* a small tall screen: a shorter plate, so two lines of title and two of words still fit below it */
+	@media (max-aspect-ratio: 17/20) and (max-height: 600px) {
+		.plate {
+			height: 44svh;
+		}
+		.col {
+			top: calc(var(--head-h) + 44svh + 14px);
+		}
+		.lead,
+		.line {
+			margin-top: 10px;
 		}
 	}
 	/* a short wide screen: the same two columns, smaller */
