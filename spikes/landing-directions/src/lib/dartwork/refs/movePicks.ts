@@ -1,12 +1,14 @@
 // Before the 사이트 tab saved its marks on the board state, the first-round candidates were picked
 // on the page and the picks were kept in this browser only (localStorage `dartwork-refs-picks`, the
-// candidate numbers). A browser that still has them gives them to the board once, as likes: a site
-// whose mark was ever given on the board (liked, disliked, or cleared) keeps it. The old list is
-// left in place. What has been moved is noted per board (the server's, or this browser's when there
-// is no server), site by site, so a move that fails in part goes on with the rest the next time.
+// candidate numbers, which the hub's one list keeps as each site's `refero.n`). A browser that still
+// has them gives them to the board once, as likes: a site whose mark was ever given on the board
+// (liked, disliked, or cleared) keeps it. The old list is left in place. What has been moved is
+// noted per board (the server's, or this browser's when there is no server), site by site, so a
+// move that fails in part goes on with the rest the next time.
 import type { BoardStore } from '#lib/board/store.svelte.js';
-import { candidates } from './candidates.js';
-import { slugOf } from './sites.js';
+import { itemsOf, markKey } from '#lib/library/index.js';
+
+const candidates = itemsOf('dartwork', 'site').filter((s) => s.refero);
 
 const PICKS = 'dartwork-refs-picks';
 /** `<key>-server` or `<key>-local`: the whole move made, and the sites moved so far. */
@@ -46,11 +48,11 @@ export async function movePicks(store: BoardStore): Promise<number> {
 	let moved = 0;
 	let failed = false;
 	for (const n of picks) {
-		const c = candidates.find((x) => x.n === n);
+		const c = candidates.find((x) => x.refero?.n === n);
 		if (!c) continue;
-		const slug = slugOf(c.url);
+		const slug = c.slug;
 		if (done.has(slug)) continue;
-		const id = `ref-${slug}`;
+		const id = markKey(c);
 		// A mark of this site still on its way may yet fail and be undone: the site waits for the
 		// next time, when the board says what it kept.
 		if (store.pending.some((p) => p.op.op === 'item' && p.op.id === id)) {

@@ -1,7 +1,7 @@
-// What the reference-judging view (RefsJudge.svelte) shows, for any project: the 사이트 tab of a
-// project's 참고 page. A project gives its groups and its sites in this shape and keeps its own data
-// (betlab: refs.ts by reader, dartwork: src/lib/dartwork/refs/). The view saves the owner's like,
-// dislike, reasons and note on the project's board state under each site's `id`.
+// What the reference-judging view (RefsJudge.svelte) shows, for any project: the 사이트 and 구상 tabs
+// of a project's 참고 page. The page gives its groups and its sites in this shape, made from the hub's
+// one reference list (src/lib/library/judge.ts). The view saves the owner's like, dislike, reasons
+// and note on the project's board state under each site's `id`.
 
 export type JudgeSection = {
 	id: string;
@@ -28,7 +28,8 @@ export type JudgeStill = {
 };
 
 export type JudgeSite = {
-	/** Key of the saved like, dislike and note (an item id of the board API): `ref-<slug>`. */
+	/** Key of the saved like, dislike and note (an item id of the board API): `ref-<slug>` for a
+	 * site, `idea-<slug>` for a page of ours. */
 	id: string;
 	slug: string;
 	group: string;
@@ -36,6 +37,8 @@ export type JudgeSite = {
 	section?: string;
 	name: string;
 	url: string;
+	/** The link's words, when they are not the site's host (a page of ours). */
+	linkText?: string;
 	/** The scroll recording; a site without one opens on its first still. */
 	clip?: string;
 	/** The picture of the site in the list (and the recording's poster). */

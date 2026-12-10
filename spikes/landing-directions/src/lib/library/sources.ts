@@ -1,0 +1,61 @@
+// 출처: the gatherings the hub's references came from, one per collection a working session made.
+// An item names its own (`source`), so a reference can always be traced to when and why it was
+// gathered, whichever project's page shows it.
+import type { RefSource } from './types.js';
+
+export const sources: RefSource[] = [
+	{
+		id: 'betlab-effects',
+		date: '2026-12-03',
+		session: 'betlab 홈페이지 디자인 방향·시안',
+		what: '다른 사이트가 스크롤할 때 하는 일의 녹화 — 효과의 종류를 고르는 자료'
+	},
+	{
+		id: 'betlab-concepts-7',
+		date: '2026-12-04',
+		session: 'betlab 랜딩 새 시안 — Refero·Magnific',
+		what: '7차 컨셉 다섯이 구조나 움직임을 빌려 온 사이트의 녹화'
+	},
+	{
+		id: 'betlab-audience',
+		date: '2026-12-08',
+		session: 'BET-Lab 홈페이지의 대상별 연구 홍보 랜딩 페이지 구상',
+		what: '독자(일반인 · 인더스트리 · 연구자)마다 모은 참고 사이트'
+	},
+	{
+		id: 'betlab-lab',
+		date: '2026-12-08',
+		session: 'BET-Lab 홈페이지의 대상별 연구 홍보 랜딩 페이지 구상',
+		what: '연구소 사이트가 주제를 늘어놓고 주제 페이지로 넘기는 구성'
+	},
+	{
+		id: 'dartwork-refero',
+		date: '2026-12-07',
+		session: 'dartwork 랜딩 시안 네 방향 (Magnific·fal)',
+		what: 'Refero 스타일에서 고른 dartwork 방향 후보'
+	},
+	{
+		id: 'dartwork-scroll',
+		date: '2026-12-07',
+		session: 'dartwork 랜딩 — 레퍼런스를 넓혀 다시 구상',
+		what: '한 대상을 스크롤 끝까지 끌고 가는 랜딩'
+	},
+	{
+		id: 'dartwork-effects-board',
+		date: '2026-12-09',
+		session: 'dartwork 랜딩 시안 네 방향 (Magnific·fal)',
+		what: '같은 다섯 분야 장면에 효과만 달리 입힌 스케치'
+	},
+	{
+		id: 'dartwork-ideas-1',
+		date: '2026-12-09',
+		session: 'dartwork 랜딩 PoC — 서로 완전히 다른 아이디어들',
+		what: '뼈대 · 조작 · 매체가 서로 다른 랜딩 구상, 첫 묶음'
+	},
+	{
+		id: 'dartwork-ideas-2',
+		date: '2026-12-09',
+		session: 'dartwork 랜딩 PoC — 둘째 묶음',
+		what: '첫 묶음과도 서로도 겹치지 않는 랜딩 구상, 둘째 묶음'
+	}
+];

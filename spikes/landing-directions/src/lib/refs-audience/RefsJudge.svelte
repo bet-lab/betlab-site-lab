@@ -1,14 +1,15 @@
 <script lang="ts">
-	// The 사이트 tab of a project's 참고 page (/sites/<project>/refs/): reference sites in groups (a
-	// project's own, see judge.ts). Pick a group, watch a site's scroll recording or step through its
-	// stills, press like or dislike. One site at a time, large, with the list of its group beside it;
-	// a long group scrolls in its own column, under the headings of its sections, so the page itself
-	// needs no long scroll. Where the stills are described, a line under the stage says what is on it.
-	// The marks are saved on the project's board state (its API, one route up; the page holds the
-	// store, so its tab can count them) under each site's id (`ref-<slug>`), which the board's own
-	// views never list; without the preview server they stay in this browser, as on the board.
-	// Recordings and stills are linked only in the browser (the prerender never follows them), so a
-	// checkout without the media still builds; a file that is not on this machine says so.
+	// The 사이트 and 구상 tabs of a project's 참고 page (/sites/<project>/refs/): items of the hub's one
+	// reference list in groups (its sets, see judge.ts). Pick a group, watch an item's scroll recording
+	// or step through its stills, press like or dislike. One at a time, large, with the list of its
+	// group beside it; a long group scrolls in its own column, under the headings of its sections, so
+	// the page itself needs no long scroll. Where the stills are described, a line under the stage says
+	// what is on it. The marks are saved on the project's board state (its API, one route up; the page
+	// holds the store, so its tab can count them) under each item's id (`ref-<slug>`, `idea-<slug>`),
+	// which the board's own views never list; without the preview server they stay in this browser,
+	// as on the board. Recordings and stills are linked only in the browser (the prerender never
+	// follows them), so a checkout without the media still builds; a file that is not on this machine
+	// says so.
 	import { onMount, tick } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
@@ -34,7 +35,8 @@
 		sites,
 		hint,
 		ratio = '16/9',
-		boundList = false
+		boundList = false,
+		noun = '사이트'
 	}: {
 		store: BoardStore;
 		groups: JudgeGroup[];
@@ -47,6 +49,8 @@
 		/** On a wide screen, the list scrolls in its own column, no taller than the window (for
 		 * groups too long to read beside the stage). */
 		boundList?: boolean;
+		/** What one item is called in the labels and messages ('사이트', or '페이지' for pages of ours). */
+		noun?: string;
 	} = $props();
 
 	const sitesOf = (g: string) => sites.filter((s) => s.group === g);
@@ -288,7 +292,7 @@
 						</dl>
 						<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 						<nav
-							aria-label="{info.name} 참고 사이트"
+							aria-label="{info.name} 참고 {noun}"
 							class={cn(
 								'grid content-start gap-0.5 max-lg:grid-flow-col max-lg:auto-cols-[9.5rem] max-lg:overflow-x-auto max-lg:pb-1',
 								boundList && 'min-h-0 lg:-mx-1 lg:overflow-y-auto lg:px-1'
@@ -346,7 +350,7 @@
 									{@const shown = view}
 									{#if missing[`${current.slug}:${shown}`]}
 										<p class="absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
-											이 기기에는 이 화면이 없습니다. 사이트 링크로 직접 볼 수 있습니다.
+											이 기기에는 이 화면이 없습니다. {noun} 링크로 직접 볼 수 있습니다.
 										</p>
 									{:else}
 										<img
@@ -358,7 +362,7 @@
 									{/if}
 								{:else if missing[current.slug]}
 									<p class="absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted-foreground">
-										이 기기에는 녹화가 없습니다. 사이트 링크로 직접 볼 수 있습니다.
+										이 기기에는 녹화가 없습니다. {noun} 링크로 직접 볼 수 있습니다.
 									</p>
 								{:else}
 									{#key current.slug}
@@ -428,15 +432,15 @@
 									rel="noreferrer"
 									class="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
 								>
-									{host(current.url)}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 창)</span>
+									{current.linkText ?? host(current.url)}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 창)</span>
 								</a>
 							</div>
 							<div class="flex shrink-0 items-center gap-1">
 								<span class="mr-1 text-xs text-muted-foreground tabular-nums">{at + 1} / {list.length}</span>
-								<Button variant="outline" size="icon-sm" aria-label="이전 사이트" data-step="-1" disabled={isFirst} onclick={() => step(-1)}>
+								<Button variant="outline" size="icon-sm" aria-label="이전 {noun}" data-step="-1" disabled={isFirst} onclick={() => step(-1)}>
 									<ChevronLeft />
 								</Button>
-								<Button variant="outline" size="icon-sm" aria-label="다음 사이트" data-step="1" disabled={isLast} onclick={() => step(1)}>
+								<Button variant="outline" size="icon-sm" aria-label="다음 {noun}" data-step="1" disabled={isLast} onclick={() => step(1)}>
 									<ChevronRight />
 								</Button>
 							</div>
