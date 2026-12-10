@@ -17,7 +17,7 @@ body { margin: 0; background: #e9e8e4; color: #17181a; font-family: 'Pretendard 
 .top { padding: 28px 32px 8px; display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
 .top h1 { margin: 0; font-size: 20px; font-weight: 600; }
 .top p { margin: 0; font-size: 14px; color: #5b5c5e; }
-.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(620px, 1fr)); gap: 28px; padding: 20px 32px 64px; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(620px, 100%), 1fr)); gap: 28px; padding: 20px clamp(16px, 4vw, 32px) 64px; }
 body.one .top { display: none; }
 body.one .list { grid-template-columns: 1fr; padding: 0; gap: 0; }
 body.one .tag { display: none; }

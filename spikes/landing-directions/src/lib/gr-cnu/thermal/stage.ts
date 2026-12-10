@@ -204,6 +204,7 @@ export function createStage(canvas: HTMLCanvasElement, opts: { maxDpr: number; o
 	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([11, 11, 11, 255]));
 
 	const cache = new Map<string, Tex | 'loading'>();
+	const misses = new Map<string, number>();
 	const upload = (img: HTMLImageElement, one: boolean): Tex => {
 		const tex = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -226,7 +227,14 @@ export function createStage(canvas: HTMLCanvasElement, opts: { maxDpr: number; o
 				if (lost || cache.get(name) !== 'loading') return;
 				cache.set(name, upload(img, one));
 			},
-			() => cache.delete(name)
+			() => {
+				// one more try, then the still layout: a picture that never comes would leave the stage dark
+				const n = (misses.get(name) ?? 0) + 1;
+				misses.set(name, n);
+				if (n >= 2) {
+					if (!lost) opts.onFail();
+				} else cache.delete(name);
+			}
 		);
 	};
 	const get = (name?: string) => {
@@ -252,6 +260,9 @@ export function createStage(canvas: HTMLCanvasElement, opts: { maxDpr: number; o
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 			lutReady = true;
+		}, () => {
+			// without the heat ramp nothing can be drawn: hand the page to the still layout
+			if (!lost) opts.onFail();
 		});
 	}
 	let lutReady = false;

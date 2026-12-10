@@ -479,19 +479,38 @@
 			gap: 8px;
 		}
 	}
-	/* a low wide window (a phone on its side): smaller words */
+	/* a low wide window (a phone on its side): the plate beside the words again, as on a wide screen,
+	   smaller words, and the five forms back in one row — stacked, they would not fit the height */
 	@media (max-height: 560px) and (min-aspect-ratio: 1/1) {
 		.pin {
 			--plate: min(100svh - var(--head) - 12px, 50vw);
+			--cx: 66%;
+		}
+		.plate {
+			top: calc(var(--head) + (100svh - var(--head) - var(--plate)) / 2);
 		}
 		.index {
 			display: none;
 		}
 		.says {
+			left: var(--gut);
+			right: auto;
+			top: var(--head);
+			width: min(30em, calc(var(--cx) - var(--plate) / 2 - var(--gut) - 16px));
+			align-items: end;
 			padding-bottom: 8svh;
 		}
 		.say p {
 			display: none;
+		}
+		.line {
+			gap: 14px;
+		}
+		.row {
+			--tile: min(calc((100vw - 2 * var(--gut) - 4 * 12px) / 5), calc(100svh - var(--head) - 215px));
+			flex-wrap: nowrap;
+			gap: 12px;
+			max-width: none;
 		}
 	}
 </style>

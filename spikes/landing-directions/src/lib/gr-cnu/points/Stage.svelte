@@ -57,7 +57,8 @@
 		if (!track) return;
 		const top = track.getBoundingClientRect().top + window.scrollY;
 		const p = starts[COUNT - 1] + HOLD[COUNT - 1] * 0.7;
-		window.scrollTo({ top: top + p * window.innerHeight, behavior: 'instant' as ScrollBehavior });
+		// in the stage's own unit (100svh), not innerHeight: on a phone the two differ while the address bar shows
+		window.scrollTo({ top: top + p * (stage?.clientHeight || window.innerHeight), behavior: 'instant' as ScrollBehavior });
 	}
 
 	onMount(() => {
@@ -157,7 +158,7 @@
 
 		function progress() {
 			const top = track!.getBoundingClientRect().top;
-			return Math.max(0, -top / window.innerHeight);
+			return Math.max(0, -top / (stage!.clientHeight || window.innerHeight));
 		}
 
 		function loop() {
@@ -455,7 +456,7 @@
 	@media (max-width: 759px) {
 		.wide,
 		.frame {
-			--frame-w: min(calc(100vw - 32px), calc((100svh - var(--head) - 250px) * 0.8));
+			--frame-w: min(calc(100vw - 32px), max(140px, calc((100svh - var(--head) - 250px) * 0.8)));
 			left: 50%;
 			right: auto;
 			bottom: auto;
@@ -470,7 +471,7 @@
 			left: 20px;
 			right: 20px;
 			width: auto;
-			top: calc(var(--head) + 10px + min(calc(100vw - 32px), calc((100svh - var(--head) - 250px) * 0.8)) * 1.25 + 22px);
+			top: calc(var(--head) + 10px + min(calc(100vw - 32px), max(140px, calc((100svh - var(--head) - 250px) * 0.8))) * 1.25 + 22px);
 			transform: none;
 		}
 		.text {

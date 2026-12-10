@@ -87,6 +87,9 @@ export function gatherCloud(
   const R = [1.0, 1.13, 1.29, 1.48, 1.71, 1.98, 2.3, 2.68, 3.12];
   let k = 0;
   let s = 1;
+  // 시도의 상한: 화면이 아주 작아 빈칸이 판을 거의 덮으면 고리 자리가 모자라 끝나지 않는다. 상한을 넘으면
+  // 빈칸 밖이면 어디든 받고, 그 두 배를 넘으면(빈칸이 판 전체를 덮은 경우) 아무 자리나 받는다.
+  const cap = n * 200;
   while (k < n) {
     s++;
     const x = hash(s * 3);
@@ -98,7 +101,7 @@ export function gatherCloud(
     const d =
       Math.sqrt(dx * dx + dy * dy) *
       (1 + 0.035 * Math.sin(3 * th + 0.7) + 0.022 * Math.sin(5 * th + 2.1));
-    if (d < 0.97) continue;
+    if (d < 0.97 && s <= cap * 2) continue;
     let p = 0.006;
     let best = 0;
     for (let i = 0; i < R.length; i++) {
@@ -109,7 +112,7 @@ export function gatherCloud(
         best = i + 1;
       }
     }
-    if (hash(s * 3 + 2) < p) {
+    if (s > cap || hash(s * 3 + 2) < p) {
       xs[k] = x;
       ys[k] = y;
       ring[k] = best;
