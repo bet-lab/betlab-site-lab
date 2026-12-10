@@ -61,6 +61,12 @@
 		kept = null;
 		pressed = slug;
 	};
+	// a finger lifted: the row it was on stays open like a row come back to, and gives way to the keyboard
+	const up = (slug: string) => (e: PointerEvent) => {
+		if (e.pointerType === 'mouse' || pressed !== slug) return;
+		pressed = null;
+		kept = slug;
+	};
 	const lift = () => (pressed = null);
 	const focus = (slug: string) => () => {
 		from = undefined;
@@ -77,20 +83,29 @@
 	// the keyboard the focus is on their name, from a pointer the row stays open until another is met.
 	// If the reader went on from profile to profile (or came to a profile directly), that row may not be
 	// where the list was left: then the list moves just enough to show it under the header.
+	// Through the browser's history the list is put back where the browser kept it, and the row is only
+	// taken up if it is there to see.
 	afterNavigate((nav) => {
 		const left = pageOf(nav.from?.url.pathname);
 		if (left.kind !== 'profile') return;
 		const link = els[left.slug]?.link;
-		if (nav.type !== 'popstate') {
+		if (!link) return;
+		const head = parseFloat(getComputedStyle(link).getPropertyValue('--head')) || 64;
+		const shown = () => {
+			const r = link.getBoundingClientRect();
+			return r.top >= head && r.bottom <= innerHeight;
+		};
+		if (nav.type === 'popstate') {
+			if (!shown()) return;
+		} else {
 			scrollTo({ top: moves.listY, behavior: 'instant' });
-			if (link) {
+			if (!shown()) {
+				// under the header, towards the middle of the window
 				const r = link.getBoundingClientRect();
-				const head = parseFloat(getComputedStyle(link).getPropertyValue('--head')) || 64;
-				if (r.top < head || r.bottom > innerHeight)
-					scrollTo({ top: scrollY + r.top - Math.max(head, (innerHeight - r.height) / 2), behavior: 'instant' });
+				scrollTo({ top: scrollY + r.top - Math.max(head, (innerHeight - r.height) / 2), behavior: 'instant' });
 			}
 		}
-		if (moves.byKey) link?.focus({ preventScroll: true });
+		if (moves.byKey) link.focus({ preventScroll: true });
 		else kept = left.slug;
 	});
 </script>
@@ -119,6 +134,7 @@
 				onpointerenter={enter(p.slug)}
 				onpointerleave={leave(p.slug)}
 				onpointerdown={down(p.slug)}
+				onpointerup={up(p.slug)}
 				onpointercancel={lift}
 				onfocus={focus(p.slug)}
 				onblur={blur(p.slug)}
