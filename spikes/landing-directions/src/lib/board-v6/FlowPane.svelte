@@ -64,7 +64,9 @@
 	let raf = 0;
 	function measure() {
 		const w = win();
-		if (!w) return;
+		// A page still loading is at its top (and a scroll read queued for the page before would read
+		// the new one): the bar keeps showing where the page will open.
+		if (!w || !ready) return;
 		const ih = w.innerHeight || 1;
 		phone = phoneLayout(study, w);
 		// The page's own scroll length, in its screen heights.
@@ -159,6 +161,8 @@
 		const n = nav.n;
 		const isReady = ready;
 		const isOn = live;
+		// A new frame (each page has its own) gives the layout to show while its page loads.
+		void frame;
 		// The element itself is read untracked: when it changes because the scroll moved on
 		// (following), the study must not be moved back.
 		untrack(() => {
@@ -178,6 +182,8 @@
 				[...timers, ...retries].forEach(clearTimeout);
 				timers = [];
 				retries = [];
+				cancelAnimationFrame(raf);
+				raf = 0;
 				shown = false;
 				// The bar shows where the page will open and what it reads there, so a step from the keys
 				// starts there (not from a scrub a newer move has dropped). The layout comes from the
@@ -317,9 +323,12 @@
 			pendingStart = true;
 			pendingN = nav.n;
 			pos = 0;
+			currentId = currentAt(flow, 0)?.id ?? currentId;
 			onlive(true);
 			return;
 		}
+		// Told now (below): an open's later reports have nothing left to say.
+		clearTimeout(unmute);
 		moveTo(0, false);
 		followNow();
 		playLater(300);
@@ -338,8 +347,8 @@
 		pendingPlay = false;
 		pendingStart = false;
 	}
-	// Not on screen yet (loading, still images): kept for the page's first placement. A pin's delayed
-	// report stays: it tells the element under the page wherever it is then.
+	// Not on screen yet (loading, still images): kept for the page's first placement, the bar showing
+	// it. On screen: the element read there is told at once, newer than an open's later reports.
 	function seek(p: number) {
 		stop();
 		dropQueued();
@@ -347,9 +356,11 @@
 			picked = { n: nav.n, at: p, phone };
 			// Shown on the bar, so the next step from the keys starts there.
 			pos = p;
+			currentId = currentAt(flow, p)?.id ?? currentId;
 			if (!live) onlive(true);
 			return;
 		}
+		clearTimeout(unmute);
 		moveTo(p, false);
 		followNow();
 	}
