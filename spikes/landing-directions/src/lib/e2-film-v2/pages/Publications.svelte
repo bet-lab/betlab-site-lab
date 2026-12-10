@@ -28,22 +28,27 @@
 	});
 	const bring = (part: string) => document.getElementById(part)?.scrollIntoView({ block: 'start', behavior: 'instant' });
 
-	// A list read from the top ends where it ends. Once a part has been gone to, the list ends with room
-	// for its last part (see `fit`), and keeps it while this page stays open, until the area is changed:
-	// a page that never grows shorter under the reader puts back and forward, and a change of language,
-	// where they were, the foot of the page included. A page drawn again (come back to from another
-	// page, or reloaded) gets the room back, and the reader their place, from what the router kept for
-	// that address (`capture` and `restore`, through the route's snapshot).
+	// A list read from the top ends where it ends. Once a part has been gone to in an area, that area's
+	// list ends with room for its last part (see `fit`), and keeps it while this page stays open, until
+	// an area is chosen in the bar: a page that never grows shorter under the reader puts back and
+	// forward, and a change of language, where they were, the foot of the page included; the list of an
+	// area no part was gone to in has none. A page drawn again (come back to from another page, or
+	// reloaded) gets the room back, and the reader their place, from what the router kept for that
+	// address (`capture` and `restore`, through the route's snapshot).
 	// The address is read in the browser only: a page written out ahead of time has no query. Come to
 	// from another page of the site, the list is set from the address before the page is drawn.
 	const coming = read(navigating.to?.url);
 	let area = $state<TopicId | 'all'>(coming.area);
-	/** whether a part has been gone to while the list has stood as it does */
-	let named = $state(coming.part !== '');
+	/** the areas a part has been gone to in */
+	let roomed = $state<(TopicId | 'all')[]>(coming.part ? [coming.area] : []);
+	const named = $derived(roomed.includes(area));
+	const lay = () => {
+		if (!roomed.includes(area)) roomed = [...roomed, area];
+	};
 	const take = (url: URL | null | undefined) => {
 		const now = read(url);
 		area = now.area;
-		if (now.part) named = true;
+		if (now.part) lay();
 		return now;
 	};
 
@@ -59,7 +64,7 @@
 	 *  reader put where they were, should the page have ended short of it without the room. */
 	export const restore = (kept: { named: boolean; y: number } | undefined) => {
 		if (!kept?.named || named) return;
-		named = true;
+		lay();
 		flushSync();
 		scrollTo(scrollX, kept.y);
 	};
@@ -68,7 +73,7 @@
 	const onHash = async () => {
 		const part = read(new URL(location.href)).part;
 		if (!part || named) return;
-		named = true;
+		lay();
 		await tick();
 		bring(part);
 	};
@@ -90,16 +95,21 @@
 	// A choice is written into the address, so it survives a reload and the way back, can be passed
 	// on, and is kept when the language is changed. Other parts of the query stay; a part named after
 	// `#` goes, as the new list may not have it. The area already chosen, pressed again, changes nothing.
+	// The choice takes the place of the address it was made at, except where that address names a
+	// part: the way back then returns to that part, in the area it was in. (Taken over, that address
+	// would sit in the history beside the list before it as one page, and the way back would come to
+	// an address of one area over the list of another.)
 	const choose = async (id: TopicId | 'all') => {
 		if (id === area) return;
+		const fromPart = read(new URL(location.href)).part !== '';
 		area = id;
-		named = false;
+		roomed = [];
 		const url = new URL(location.href);
 		const slug = topics.find((x) => x.id === area)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
 		url.hash = '';
-		void goto(url, { replace: true, reset: false });
+		void goto(url, { replace: !fromPart, reset: false });
 		await tick();
 		bringListBack();
 	};
@@ -232,7 +242,7 @@
 			{#if parts.length > 1}
 				<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
 					{#each parts as k (k.id)}
-						<a href="#{k.id}" onclick={() => (named = true)}>{t.pubKinds[k.id][lang]}</a>
+						<a href="#{k.id}" onclick={lay}>{t.pubKinds[k.id][lang]}</a>
 					{/each}
 				</nav>
 			{/if}
