@@ -99,13 +99,21 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	let drawn = false;
 	let fetching = 0;
 	let decodingNow = 0;
-	let settled = 0;
-	let failures = 0;
+	/** Frames that came to nothing: not fetched, or fetched and not a picture this browser decodes. */
+	let lost = 0;
+	/** Frames decoded. */
+	let decoded = 0;
 
 	const fail = () => {
 		if (dead || drawn) return;
 		dead = true;
 		onfail();
+	};
+	// the first few all coming to nothing, with none decoded: the frames are not there, or what
+	// arrives in their place cannot be drawn
+	const lose = () => {
+		lost++;
+		if (lost >= 4 && decoded === 0) fail();
 	};
 
 	// ── fetching ────────────────────────────────────────────────────────────────────────────────
@@ -142,13 +150,10 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				})
 				.catch(() => {
 					f.state = 'failed';
-					failures++;
+					lose();
 				})
 				.finally(() => {
 					fetching--;
-					settled++;
-					// the first few all failing means the frames are not there
-					if (settled >= 4 && failures === settled) fail();
 				});
 		}
 	}
@@ -168,12 +173,14 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				await img.decode();
 				f.pic = img;
 			}
+			decoded++;
 			dirty = true;
 		} catch {
+			// it arrived and is not a picture: the frame is out, and its bytes are let go
 			f.state = 'failed';
-			failures++;
-			settled++;
-			if (settled >= 4 && failures === settled) fail();
+			f.blob = undefined;
+			release(f);
+			lose();
 		} finally {
 			f.decoding = false;
 			decodingNow--;

@@ -395,9 +395,9 @@ export const elements: BoardElement[] = [
 		role: 'transition',
 		device: ['video'],
 		topic: 'general',
-		at: 1.38,
-		span: [1.1, 1.6],
-		phoneAt: 1.38
+		at: 0.55,
+		span: [0.3, 0.8],
+		phoneAt: 0.55
 	},
 	{
 		study: 'r5-emblems',
@@ -408,7 +408,7 @@ export const elements: BoardElement[] = [
 		device: ['video', 'type'],
 		topic: 'general',
 		at: 2.55,
-		span: [0.3, 4.3],
+		span: [0.8, 4.3],
 		phoneAt: 2.55
 	},
 	{
@@ -466,13 +466,13 @@ export const elements: BoardElement[] = [
 		study: 'r5-emblems-v4',
 		n: 2,
 		title: '다음 조형으로 바로 바뀌는 조형',
-		what: '조형이 같은 자리 · 같은 카메라에서 다음 주제의 조형으로 바로 바뀐다 — 분포 둘이 건물의 무리로, 무리가 계단으로, 계단이 단지로. 변하는 한가운데에는 글이 없다. 주제가 바뀔 때마다. 스크롤.',
+		what: '조형이 같은 자리 · 같은 카메라에서 다음 주제의 조형으로 바로 바뀐다 — 코일이 분포 둘로, 분포 둘이 건물의 무리로, 무리가 계단으로, 계단이 단지로. 변하는 한가운데에는 글이 없다. 주제가 바뀔 때마다. 스크롤.',
 		role: 'transition',
 		device: ['video'],
 		topic: 'general',
-		at: 1.47,
-		span: [1.22, 1.72],
-		phoneAt: 1.47
+		at: 0.55,
+		span: [0.3, 0.8],
+		phoneAt: 0.55
 	},
 	{
 		study: 'r5-emblems-v4',
@@ -483,7 +483,7 @@ export const elements: BoardElement[] = [
 		device: ['video', 'type'],
 		topic: 'general',
 		at: 2.85,
-		span: [0.3, 4.9],
+		span: [0.8, 4.9],
 		phoneAt: 2.85
 	},
 	{
@@ -507,8 +507,9 @@ export const elements: BoardElement[] = [
 		device: ['photo', 'layout'],
 		topic: 'general',
 		at: 6.6,
-		span: [5.8, 8.2],
-		phoneAt: 6.63
+		span: [5.65, 8.1],
+		phoneAt: 6.63,
+		phoneSpan: [5.65, 8.76]
 	},
 	{
 		study: 'r5-emblems-v4',
@@ -519,7 +520,8 @@ export const elements: BoardElement[] = [
 		device: ['photo', 'type', 'layout'],
 		topic: 'general',
 		at: 8.83,
-		span: [8.2, 8.83],
-		phoneAt: 9.67
+		span: [8.1, 8.83],
+		phoneAt: 9.67,
+		phoneSpan: [8.76, 9.67]
 	}
 ];

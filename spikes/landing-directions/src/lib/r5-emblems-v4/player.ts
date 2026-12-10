@@ -4,7 +4,8 @@
 // frame the scroll position falls on, cross-faded with its neighbour so a slow scroll does not
 // step. Every form has a loop of its own (media/h for the opening form, media/l1 … l5 for the
 // areas') that plays by the clock while the form rests: a glow swells and eases, a flame sways,
-// the air streams. A loop begins on the frame its form's change ends on.
+// the air streams. A loop begins on the frame its form's change ends on, once that frame is in
+// hand, and it is off the canvas as soon as the playhead has left its form.
 //
 // Frames are fetched coarse to fine, nearest the scroll position first, and only a handful are
 // kept decoded at a time.
@@ -16,6 +17,8 @@ const SPAN = 96;
 /** Source frames in a resting form's loop, and how many it plays per second. */
 const LOOP = 96;
 const LOOP_RATE = 16;
+/** Source frames the playhead may be from a form before that form's loop is off the canvas. */
+const LEAVE = 6;
 /** Seconds the playhead takes to close most of the gap to where the scroll is. */
 const FOLLOW = 0.09;
 
@@ -92,20 +95,30 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	/** The form whose loop is on (or fading from) the canvas. */
 	let cur = 0;
 	/** 0…1: how much of the picture is that loop. */
-	let heroMix = 1;
+	let heroMix = 0;
+	/** The form whose loop is about to begin (the playhead rests on it or is nearly there), or -1. */
+	let coming = -1;
 	let raf = 0;
 	let last = 0;
 	let dirty = true;
 	let drawn = false;
 	let fetching = 0;
 	let decodingNow = 0;
-	let settled = 0;
-	let failures = 0;
+	/** Frames that came to nothing: not fetched, or fetched and not a picture this browser decodes. */
+	let lost = 0;
+	/** Frames decoded. */
+	let decoded = 0;
 
 	const fail = () => {
 		if (dead || drawn) return;
 		dead = true;
 		onfail();
+	};
+	// the first few all coming to nothing, with none decoded: the frames are not there, or what
+	// arrives in their place cannot be drawn
+	const lose = () => {
+		lost++;
+		if (lost >= 4 && decoded === 0) fail();
 	};
 
 	// ── fetching ────────────────────────────────────────────────────────────────────────────────
@@ -141,13 +154,10 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				})
 				.catch(() => {
 					f.state = 'failed';
-					failures++;
+					lose();
 				})
 				.finally(() => {
 					fetching--;
-					settled++;
-					// the first few all failing means the frames are not there
-					if (settled >= 4 && failures === settled) fail();
 				});
 		}
 	}
@@ -167,12 +177,14 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				await img.decode();
 				f.pic = img;
 			}
+			decoded++;
 			dirty = true;
 		} catch {
+			// it arrived and is not a picture: the frame is out, and its bytes are let go
 			f.state = 'failed';
-			failures++;
-			settled++;
-			if (settled >= 4 && failures === settled) fail();
+			f.blob = undefined;
+			release(f);
+			lose();
 		} finally {
 			f.decoding = false;
 			decodingNow--;
@@ -195,7 +207,10 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	function trim() {
 		const held: [number, Frame][] = [];
 		for (const f of table) if (f.pic) held.push([Math.abs(f.g - G) + (heroMix >= 1 ? 4 : 0), f]);
-		for (const [k, loop] of loops.entries()) for (const f of loop) if (f.pic) held.push([k === cur && heroMix > 0 ? loopGap(f.g) : 1e6, f]);
+		// the loop on the canvas, by distance from the frame playing; the first frames of the loop about
+		// to begin stay in hand (dropped, they would be decoded again every frame); other loops' go first
+		for (const [k, loop] of loops.entries())
+			for (const f of loop) if (f.pic) held.push([k === cur && heroMix > 0 ? loopGap(f.g) : k === coming ? f.g : 1e6, f]);
 		if (held.length <= CAP) return;
 		held.sort((a, b) => b[0] - a[0]);
 		for (let i = 0; i < held.length - CAP; i++) release(held[i][1]);
@@ -265,11 +280,13 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	}
 
 	function draw() {
+		// the loop thins out with the playhead's distance from its form as well as by the clock, so a
+		// quick scroll does not carry one form's loop over the change to the next
+		const mix = heroMix * Math.max(0, 1 - Math.abs(G - cur * SPAN) / LEAVE);
 		let any = false;
-		if (heroMix < 1) any = pair(table, G, 1);
-		if (heroMix > 0) {
-			// before the loop arrives the first film's first frame stands in for it
-			const did = pair(loops[cur], loopAt, any ? heroMix : 1, LOOP);
+		if (mix < 1) any = pair(table, G, 1);
+		if (mix > 0) {
+			const did = pair(loops[cur], loopAt, any ? mix : 1, LOOP);
 			if (!did && !any) any = pair(table, G, 1);
 			any ||= did;
 		}
@@ -285,13 +302,22 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 		last = now;
 
 		const target = pos * SPAN;
+		// the playhead has left the form: its loop is off the canvas, however quickly that was
+		if (heroMix > 0 && Math.abs(G - cur * SPAN) >= LEAVE) {
+			heroMix = 0;
+			dirty = true;
+		}
 		// the playhead has arrived on a form: its loop takes over, from the frame the change ended on
 		const rest = Number.isInteger(pos) && Math.abs(G - target) < 1;
-		if (rest && heroMix === 0 && cur !== pos) {
-			cur = pos;
+		if (heroMix === 0) {
 			loopAt = 0;
+			if (rest) cur = pos;
 		}
-		const hero = rest && cur === pos;
+		// … once that frame is in hand: a loop that arrives late starts at its start, not part-way in
+		// (without its first frame, with whatever of it there is)
+		const first = loops[cur][0];
+		const begun = heroMix > 0 || has(first) || (first.state === 'failed' && loops[cur].some(has));
+		const hero = rest && cur === pos && begun;
 		const mix = Math.min(1, Math.max(0, heroMix + (hero ? dt / 0.35 : -dt / 0.2)));
 		if (mix !== heroMix) dirty = true;
 		heroMix = mix;
@@ -306,11 +332,14 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 			dirty = true;
 		}
 
+		// the loop the playhead rests on or is about to arrive on, until it begins: its first frames
+		// are decoded ahead and kept
+		coming = heroMix === 0 && Number.isInteger(pos) && Math.abs(gap) < SPAN / 2 ? pos : -1;
+
 		pump();
 		if (heroMix < 1 || !drawn) want(table, G, gap);
 		if (heroMix > 0) want(loops[cur], loopAt, 1, LOOP);
-		// the first frames of the loop the playhead is about to arrive on
-		else if (Number.isInteger(pos) && Math.abs(gap) < SPAN / 2) want(loops[pos], 0, 1, LOOP);
+		else if (coming >= 0) want(loops[coming], 0, 1, LOOP);
 		if (dirty) {
 			dirty = false;
 			draw();
