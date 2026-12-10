@@ -47,9 +47,9 @@ const placed = (item: RefItem, p: RefPlacement): SiteRef => ({
 });
 
 /** Everything a project's page lists: its own items, and other projects' items it lists too. */
-const shownIn = (project: string, list: RefItem[] = library): RefItem[] => [
-	...list.filter((i) => i.tags.projects.includes(project)),
-	...list.flatMap((i) => (i.also ?? []).filter((p) => p.project === project).map((p) => placed(i, p)))
+const shownIn = (project: string): RefItem[] => [
+	...library.filter((i) => i.tags.projects.includes(project)),
+	...library.flatMap((i) => (i.also ?? []).filter((p) => p.project === project).map((p) => placed(i, p)))
 ];
 
 /** The items of a kind that a project's page lists, in the list's order, except that the items of a
@@ -81,15 +81,19 @@ const projects = new Set(registry.flatMap((k) => k.projects.map((p) => p.id)));
 
 /** What is wrong with the list, one line each (none when it is sound): a key twice on a project's
  * page (with the items it lists from elsewhere), an unknown project, set, section or source, a set of
- * another kind, a malformed tag, a placement elsewhere that is not under a site set or has no notes. */
+ * another kind, a malformed tag, a placement elsewhere that is not a site set's, names another
+ * project's studies, has a blank note, or carries a page of the hub (whose address is relative). */
 export function problems(list: RefItem[] = library): string[] {
 	const out: string[] = [];
-	for (const p of projects) {
-		const seen = new Set<string>();
-		for (const i of shownIn(p, list)) {
-			if (seen.has(markKey(i))) out.push(`${i.kind} ${i.slug}: ${markKey(i)} twice in ${p}`);
-			seen.add(markKey(i));
-		}
+	const seen = new Map<string, Set<string>>();
+	const once = (project: string, key: string, name: string) => {
+		const keys = seen.get(project) ?? seen.set(project, new Set()).get(project)!;
+		if (keys.has(key)) out.push(`${name}: ${key} twice in ${project}`);
+		keys.add(key);
+	};
+	for (const i of list) {
+		for (const p of i.tags.projects) once(p, markKey(i), `${i.kind} ${i.slug}`);
+		for (const a of i.also ?? []) once(a.project, markKey(placed(i, a)), `${i.kind} ${i.slug} also in ${a.project}`);
 	}
 	for (const i of list) {
 		const name = `${i.kind} ${i.slug}`;
@@ -107,8 +111,14 @@ export function problems(list: RefItem[] = library): string[] {
 				if (a.section && !set.sections?.some((s) => s.id === a.section)) out.push(`${where}: no section ${a.section} in ${set.id}`);
 				if (!a.section && set.sections) out.push(`${where}: set ${set.id} has sections, the placement names none`);
 			}
-			if (Object.keys(a.notes).length === 0) out.push(`${where}: no notes`);
-			for (const u of a.usedIn ?? []) if (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(u)) out.push(`${where}: usedIn ${u} is not <project>/<study>`);
+			if (!/^https?:\/\//i.test(i.url)) out.push(`${where}: ${i.url} is a page of the hub; only an outside site is listed elsewhere`);
+			const notes = Object.entries(a.notes ?? {});
+			if (notes.length === 0) out.push(`${where}: no notes`);
+			for (const [label, text] of notes) if (!label.trim() || typeof text !== 'string' || !text.trim()) out.push(`${where}: a blank note (${label || 'no label'})`);
+			for (const u of a.usedIn ?? []) {
+				if (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(u)) out.push(`${where}: usedIn ${u} is not <project>/<study>`);
+				else if (u.split('/')[0] !== a.project) out.push(`${where}: usedIn ${u} names another project's study; that page shows only ${a.project}'s`);
+			}
 		}
 		const set = sets.find((s) => s.id === i.tags.set);
 		if (!set) out.push(`${name}: no set ${i.tags.set}`);
