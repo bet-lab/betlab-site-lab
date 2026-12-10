@@ -15,10 +15,23 @@ const scrollKeys = /^(Home|End|PageUp|PageDown|ArrowUp|ArrowDown| |Tab)$/;
  * on the window too, after this, so it reckons from where the page is, not from where the glide was.
  * `anchors`: Lenis glides to a link's place itself; when the router has already jumped there (a link
  * to the place the address names already), the page is put back first, so the glide starts from where
- * the person was. Returns the cleanup. */
+ * the person was; a modified click on such a link (opened in another tab) is kept from it. Returns the
+ * cleanup. */
 export function giveWay(lenis: () => { reset(): void } | null | undefined, { anchors = false } = {}): () => void {
 	const stop = () => lenis()?.reset();
-	const inPage = (e: Event) => (e.target as Element | null)?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
+	// A plain click only: a modified one (Cmd, Ctrl, Shift, Alt, another button) opens the link elsewhere,
+	// and the page itself does not move.
+	const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+	const inPage = (e: MouseEvent) =>
+		plain(e) ? ((e.target as Element | null)?.closest?.('a[href^="#"]') as HTMLAnchorElement | null) : null;
+	/** A link to a place on this page, as Lenis's own anchor handling finds it (any link the click went
+	 * through, to this page with a fragment). */
+	const toPlace = (e: MouseEvent) =>
+		e.composedPath().some((n) => {
+			if (!(n instanceof HTMLAnchorElement) || !n.href) return false;
+			const to = new URL(n.href);
+			return to.host === location.host && to.pathname === location.pathname && !!to.hash;
+		});
 	let link = { at: -Infinity, hash: '' };
 	// Before the router's own handling of the click.
 	let before: number | null = null;
@@ -26,6 +39,9 @@ export function giveWay(lenis: () => { reset(): void } | null | undefined, { anc
 		before = inPage(e) ? scrollY : null;
 	};
 	const onLink = (e: MouseEvent) => {
+		// A modified click on such a link opens it elsewhere: Lenis's own anchor handling, on the window
+		// after this, would glide this page there too.
+		if (anchors && !plain(e) && toPlace(e)) return e.stopImmediatePropagation();
 		const a = inPage(e);
 		if (!a) return;
 		if (anchors && before != null && Math.abs(scrollY - before) > 1) scrollTo({ top: before, behavior: 'instant' });

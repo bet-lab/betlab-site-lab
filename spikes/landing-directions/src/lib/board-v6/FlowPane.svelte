@@ -93,9 +93,35 @@
 		loaded = null;
 		frame.src = src;
 	}
+	/** The load whose page has followed a link out of it, the link's page not loaded yet (the study still
+	 * in the frame). */
+	let leaving: typeof loaded = null;
+	/** Whether a click in the study follows a link out of its page, in its own frame: a plain click that
+	 * nothing on the page has taken (its smooth scrolling; its router leaves links to other pages to the
+	 * browser, see `attach`), on a web link to another page. */
+	function leavesBy(w: Window, e: MouseEvent) {
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
+		const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+		// (An SVG link's `href` is not a string.)
+		if (!a || typeof a.href !== 'string' || a.hasAttribute('download') || (a.target && a.target !== '_self')) return false;
+		const to = new URL(a.href);
+		// Not mail or a phone number, which leave the page where it is.
+		if (to.protocol !== 'http:' && to.protocol !== 'https:') return false;
+		const here = w.location;
+		return !to.hash || to.origin + to.pathname + to.search !== here.origin + here.pathname + here.search;
+	}
+	/** A move on the bar is newer than a link the study is still following: the link's page, not loaded
+	 * yet, is not loaded, and the study stays (the move then made on it). A link's page that has replaced
+	 * the study already is for `comeBack`. */
+	function stay() {
+		if (!leaving || leaving !== loaded) return;
+		leaving = null;
+		win()?.stop();
+	}
 	/** A move on the bar while a link has taken the frame elsewhere brings the study back (to be placed
 	 * where the move puts it, or at `at`, for a play). Says whether it did. */
 	function comeBack(at?: number) {
+		stay();
 		if (!ledAway()) return false;
 		if (at != null && !picked) picked = { n: nav.n, at, phone, resume: true };
 		reload();
@@ -331,7 +357,9 @@
 				currentId = el.id;
 				return;
 			}
-			// A link in the study took the frame elsewhere: the study is loaded again, then placed.
+			// A link the study is still following gives way to the move; one that took the frame elsewhere
+			// already: the study is loaded again, then placed.
+			stay();
 			if (!win()) return reload();
 			const start = pendingStart;
 			const pick = picked;
@@ -373,6 +401,10 @@
 		const w = win();
 		if (!w) return;
 		try {
+			// The study's links to its site's other pages load as the browser loads a page (SvelteKit's
+			// `data-sveltekit-reload`), not by the study's own router, whose loading the board cannot stop: a
+			// move on the bar meanwhile keeps the study (`stay`). Links to places on the page are as before.
+			w.document.body?.setAttribute('data-sveltekit-reload', '');
 			w.addEventListener('scroll', onScroll, { passive: true });
 			// A new size can switch the study between its layouts (phone or desktop positions).
 			w.addEventListener('resize', onScroll, { passive: true });
@@ -398,6 +430,11 @@
 			w.addEventListener('keydown', (e) => {
 				if (e.key === 'Escape') onescape?.();
 				else userStop();
+			});
+			// A link the study follows out of its page: until its page has loaded, a move on the bar keeps the
+			// study (`stay`). After the page's own handling of the click (its router may take it).
+			w.addEventListener('click', (e) => {
+				if (leavesBy(w, e)) leaving = loaded;
 			});
 			// And the browser's Back or Forward in the study, which puts its page back where it was.
 			w.addEventListener('popstate', userStop);
@@ -428,6 +465,7 @@
 			return;
 		}
 		stop();
+		stay();
 		// A move still settling would pull playback back (also after a pause): playback takes over,
 		// and following is on from here.
 		retries.forEach(clearTimeout);
@@ -446,10 +484,12 @@
 			const ih = ww.innerHeight;
 			const end = ww.document.documentElement.scrollHeight - ih;
 			y = Math.min(end, y + (dt * ih * speed) / 4000);
+			// Within a pixel of the end: the end itself (the page's very bottom), and playback stops there.
+			if (y >= end - 1) y = end;
 			// Instant: under `scroll-behavior: smooth` each frame's call would restart a glide and the
 			// page would not move (Chromium).
 			ww.scrollTo({ top: y, left: 0, behavior: 'instant' });
-			if (y >= end - 1) return stop();
+			if (y >= end) return stop();
 			playRaf = requestAnimationFrame(step);
 		};
 		playRaf = requestAnimationFrame(step);
