@@ -20,11 +20,24 @@
 	const lang = $derived(site.lang);
 
 	let area = $state<TopicId | 'all'>('all');
+	/**
+	 * The part a link was followed to. The last part can be short enough that the page would end
+	 * before its title came up under the bar; the part followed to is given that room, and only it,
+	 * so a list read from the top still ends where it ends.
+	 */
+	let reached = $state('');
+	const kinds = ['journal', 'conference', 'other'] as const;
 
 	// The address is read in the browser only: a page written out ahead of time has no query. A value
-	// the page does not know stands for every area; an old link's `type=` is let be.
-	afterNavigate(({ to }) => {
+	// the page does not know stands for every area; an old link's `type=` is let be. An address that
+	// names a part (`#conference`) is brought to that part once it has its room.
+	afterNavigate(async ({ to, type }) => {
 		area = topics.find((x) => x.slug === to?.url.searchParams.get('area'))?.id ?? 'all';
+		reached = kinds.find((k) => `#${k}` === to?.url.hash) ?? '';
+		if (type === 'enter' && reached) {
+			await tick();
+			document.getElementById(reached)?.scrollIntoView({ block: 'start', behavior: 'instant' });
+		}
 	});
 
 	// A choice is written into the address, so it survives a reload and the way back, can be passed
@@ -69,7 +82,6 @@
 		}
 		return by;
 	};
-	const kinds = ['journal', 'conference', 'other'] as const;
 	const inArea = $derived(recent.filter((w) => area === 'all' || topicsOf(w).includes(area)));
 	/** the parts that have something in the chosen area, in their order */
 	const parts = $derived(
@@ -138,7 +150,7 @@
 			{#if parts.length > 1}
 				<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
 					{#each parts as k (k.id)}
-						<a href="#{k.id}">{t.pubKinds[k.id][lang]}</a>
+						<a href="#{k.id}" onclick={() => (reached = k.id)}>{t.pubKinds[k.id][lang]}</a>
 					{/each}
 				</nav>
 			{/if}
@@ -148,7 +160,7 @@
 
 	<div class="wrap list" bind:this={list}>
 		{#each parts as k (k.id)}
-			<section class="kind" id={k.id}>
+			<section class="kind" class:reached={reached === k.id} id={k.id}>
 				<h2 class="t-sec">{t.pubKinds[k.id][lang]}</h2>
 				{#each k.years as group (group.year)}
 					<section class="by-year">
@@ -244,6 +256,11 @@
 	.kind:first-child {
 		margin-top: 44px;
 	}
+	/* Room for the part followed to: a window less the head line, the bar, the gap above the rule,
+	   and the foot that follows the list. */
+	.kind.reached {
+		min-height: calc(100lvh - var(--head) - var(--bar, 0px) - 28px - var(--foot, 0px));
+	}
 	.kind .by-year {
 		margin-top: 22px;
 	}
@@ -275,6 +292,9 @@
 		}
 		.kind:first-child {
 			margin-top: 36px;
+		}
+		.kind.reached {
+			min-height: calc(100lvh - var(--head) - 20px - var(--foot, 0px));
 		}
 		.kind .by-year {
 			margin-top: 18px;
