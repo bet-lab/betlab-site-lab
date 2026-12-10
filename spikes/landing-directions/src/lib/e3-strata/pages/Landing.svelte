@@ -115,30 +115,62 @@
 		};
 	};
 
-	/** In a window too low for the words (the checked sizes from 240 px up all fit), a control that
-	 *  would fall past the bottom of the words' box (the index, an area's link) is hidden and cannot
-	 *  be reached: the areas still come with scrolling and the menu still leads to each. Measured to the
-	 *  sub-pixel whenever the box or anything in it changes size, each control against the box that
-	 *  moves with it (the index against the words' box, a link against its area, which starts at the
-	 *  box's top), so the panels' rise and the draw-in shift cancel out. The index sits flush with the
-	 *  box's bottom when everything fits, hence the half-pixel allowance. */
+	/** In a window too low for the words (under about 240 px), a control that could not be seen whole
+	 *  (the index, an area's link) is hidden and cannot be reached: the areas still come with scrolling
+	 *  and the menu still leads to each. "Seen" means inside the stage the whole time: the index where
+	 *  it sits, a link all the way along its area's rise (it starts --rise below its place, none with
+	 *  reduced motion). Measured to
+	 *  the sub-pixel, each control against the box that moves with it (the index against the words'
+	 *  box, a link against its area, which starts at the box's top), and the stage's bottom against the
+	 *  words' box as laid out, before the draw-in shift; again whenever the box or anything in it
+	 *  changes size or the motion setting changes. When the rise gets shorter (less motion asked for,
+	 *  or the window drops under 360 px) words already on their way keep their longer rise until they
+	 *  land, so the check keeps it too for that long. */
 	let spill = $state({ index: false, act: topics.map(() => false) });
 	const fit: Attachment<HTMLElement> = (side) => {
+		const stage = side.parentElement!;
 		const below = (e: HTMLElement, frame: HTMLElement) => e.getBoundingClientRect().bottom - frame.getBoundingClientRect().top;
+		const shift = (e: HTMLElement) => {
+			const tf = getComputedStyle(e).transform;
+			return tf === 'none' ? 0 : new DOMMatrixReadOnly(tf).m42;
+		};
+		/** a rise words already on their way may still be using, and the rise last read */
+		let held = 0;
+		let last = Number.NaN;
+		let timer = 0;
 		const check = () => {
-			const room = side.getBoundingClientRect().height + 0.5;
+			const now = parseFloat(getComputedStyle(side).getPropertyValue('--rise')) || 0;
+			if (now < last) {
+				held = Math.max(held, last);
+				clearTimeout(timer);
+				// a rise takes 0.6 s after a 0.12 s wait
+				timer = window.setTimeout(() => {
+					held = 0;
+					check();
+				}, 800);
+			}
+			last = now;
+			const rise = Math.max(now, held);
+			const room = stage.getBoundingClientRect().bottom - (side.getBoundingClientRect().top - shift(side)) + 0.01;
 			const ix = side.querySelector<HTMLElement>('.index');
 			const index = !!ix && ix.getClientRects().length > 0 && below(ix, side) > room;
 			const act = [...side.querySelectorAll<HTMLElement>('.area')].map((area) => {
 				const a = area.querySelector<HTMLElement>('.act');
-				return !!a && area.offsetTop + below(a, area) > room;
+				return !!a && area.offsetTop + below(a, area) + rise > room;
 			});
 			if (index !== spill.index || act.some((a, k) => a !== spill.act[k])) spill = { index, act };
 		};
 		const ro = new ResizeObserver(check);
 		ro.observe(side);
 		for (const e of side.children) ro.observe(e);
-		return () => ro.disconnect();
+		// the rise changes with the motion setting, which changes no size
+		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+		reduce.addEventListener('change', check);
+		return () => {
+			ro.disconnect();
+			reduce.removeEventListener('change', check);
+			clearTimeout(timer);
+		};
 	};
 
 	/** take the reader to an area's place in the pinned stage */
@@ -363,6 +395,20 @@
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto minmax(0, 1fr) auto;
 		opacity: clamp(0, calc((var(--in) - 0.7) * 4), 1);
+		/* how far below its place an incoming area's words start their rise (read by the fit check) */
+		--rise: 22px;
+	}
+	/* in a very low window the words rise a shorter way, so a link that fits still fits on its way in */
+	@media (max-height: 360px) {
+		.side {
+			--rise: 8px;
+		}
+	}
+	/* for readers who ask for less motion the words do not rise at all */
+	@media (prefers-reduced-motion: reduce) {
+		.side {
+			--rise: 0px;
+		}
 	}
 	.say,
 	.area {
@@ -371,7 +417,7 @@
 		min-width: 0;
 		padding-top: clamp(12px, 6svh, 64px);
 		opacity: 0;
-		transform: translateY(22px);
+		transform: translateY(var(--rise));
 		transition:
 			opacity 0.5s var(--ease),
 			transform 0.6s var(--ease);
