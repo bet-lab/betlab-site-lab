@@ -96,7 +96,7 @@ export const elements: BoardElement[] = [
 		study: 'e3-strata',
 		n: 8,
 		title: '최근 논문과 소식 두 단',
-		what: '고정이 풀리면 장면의 하늘에서 가져온 밝은 종이 위에 최근 논문 넷과 소식 다섯이 두 단으로 선다. 줄은 머리줄에 닿기 전에 사라진다. 스크롤.',
+		what: '고정이 풀리면 장면의 하늘에서 가져온 밝은 종이 위에 최근 논문과 소식이 두 단으로 선다. 줄은 머리줄에 닿기 전에 사라진다. 스크롤.',
 		role: 'list',
 		device: ['type', 'layout'],
 		topic: 'general',

@@ -39,10 +39,15 @@
 	const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
 	const smooth = (a: number, b: number, x: number) => ease(clamp((x - a) / (b - a)));
 
+	// For readers who ask for less motion the stage cuts instead of moving: the opening is either
+	// the whole window or the frame, an area's scene is either out or in, and the layers keep still.
+	const cut = (a: number, b: number) => (s >= (a + b) / 2 ? 1 : 0);
 	/** 0 → 1 while the opening draws in to the frame */
-	const drawn = $derived(smooth(HOLD, DRAWN, s));
+	const drawn = $derived(calm ? cut(HOLD, DRAWN) : smooth(HOLD, DRAWN, s));
 	/** for each area, 0 → 1 while its bands come in */
-	const into = $derived(topics.map((_, k) => clamp((s - (START + k * STEP)) / WIPE)));
+	const into = $derived(
+		topics.map((_, k) => (calm ? cut(START + k * STEP, START + k * STEP + WIPE) : clamp((s - (START + k * STEP)) / WIPE)))
+	);
 	/** the area whose words are showing (-1: the opening's) */
 	const current = $derived.by(() => {
 		let c = -1;
@@ -121,12 +126,12 @@
 		<div class="open" style:--q={drawn}>
 			<Stage
 				id="open"
-				label={sceneLabel.open[lang]}
+				label={current < 0 ? sceneLabel.open[lang] : undefined}
 				eager
 				live={into[0] < 1}
 				sizes="100vw"
-				drift={Math.min(s, DRAWN) * 46}
-				lift={-Math.min(s, DRAWN) * 14}
+				drift={calm ? 0 : Math.min(s, DRAWN) * 46}
+				lift={calm ? 0 : -Math.min(s, DRAWN) * 14}
 				class="fill"
 			/>
 		</div>
@@ -142,11 +147,11 @@
 			<div class="frame" style:clip-path={bands(q)} style:z-index={k + 2}>
 				<Stage
 					id={sceneOf[topic.id]}
-					label={sceneLabel[sceneOf[topic.id]][lang]}
+					label={current === k ? sceneLabel[sceneOf[topic.id]][lang] : undefined}
 					live={liveArea(k)}
 					sizes="(max-aspect-ratio: 1/1) 100vw, 58vw"
-					drift={(s - (START + k * STEP + WIPE)) * 34 + next * 30}
-					lift={-next * 18}
+					drift={calm ? 0 : (s - (START + k * STEP + WIPE)) * 34 + next * 30}
+					lift={calm ? 0 : -next * 18}
 					class="fill"
 					vt={current === k ? 'e3-scene' : undefined}
 				/>
@@ -167,7 +172,7 @@
 					<a class="act" href={site.to(`research/${topic.slug}/`)}>{e3.moreOn[lang]}</a>
 				</div>
 			{/each}
-			<ol class="index" lang="en" aria-label={t.areas[lang]}>
+			<ol class="index" lang="en" aria-label={t.areas[lang]} inert={drawn < 0.95}>
 				{#each topics as topic, k (topic.id)}
 					<li class:on={current === k}>
 						<button type="button" onclick={() => go(k)} aria-current={current === k ? 'step' : undefined}>

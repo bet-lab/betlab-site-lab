@@ -195,6 +195,11 @@
 			transform: translateY(14px);
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.words {
+			animation: none;
+		}
+	}
 	.role {
 		font-size: 15px;
 		line-height: 1.45;

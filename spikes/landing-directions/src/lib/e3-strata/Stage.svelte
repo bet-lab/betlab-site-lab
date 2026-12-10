@@ -63,6 +63,10 @@
 		const air = id === 'open' || id === 'env';
 		let painter: Painter | undefined;
 		let made: FrameId | undefined;
+		// the language the painter writes its words in (the exergy readout)
+		let madeIn: string | undefined;
+		// set when the stage is taken down: an observer's entry queued before that must not start it again
+		let gone = false;
 		let visible = false;
 		let raf = 0;
 		let last = 0;
@@ -88,9 +92,10 @@
 		const make = () => {
 			const frame: FrameId = tall.matches ? 'V' : 'L';
 			const dpr = size();
-			if (!painter || made !== frame) {
+			if (!painter || made !== frame || madeIn !== site.lang) {
 				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
+				madeIn = site.lang;
 			}
 			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : focus[id][frame]));
 			if (calm.matches) painter.still();
@@ -98,14 +103,14 @@
 
 		const tick = (t: number) => {
 			raf = 0;
-			if (!painter) return;
+			if (gone || !painter) return;
 			const dt = Math.min(0.05, last ? (t - last) / 1000 : 1 / 60);
 			last = t;
 			painter.frame(t / 1000, dt);
 			loop();
 		};
 		const loop = () => {
-			const go = visible && live && !calm.matches && !document.hidden;
+			const go = !gone && visible && live && !calm.matches && !document.hidden;
 			if (go && !raf) raf = requestAnimationFrame(tick);
 			if (!go && raf) {
 				cancelAnimationFrame(raf);
@@ -116,7 +121,7 @@
 
 		// a scene is set up when it is first needed: on screen and allowed to move (or still)
 		const ready = () => {
-			if (!painter && visible && (live || calm.matches)) make();
+			if (!gone && !painter && visible && (live || calm.matches)) make();
 		};
 		const seen = new IntersectionObserver(
 			([e]) => {
@@ -129,9 +134,10 @@
 		seen.observe(node);
 		let pending = 0;
 		const resized = new ResizeObserver(() => {
-			if (!painter) return;
+			if (gone || !painter) return;
 			cancelAnimationFrame(pending);
 			pending = requestAnimationFrame(() => {
+				if (gone) return;
 				make();
 				pending = 0;
 			});
@@ -147,10 +153,13 @@
 		calm.addEventListener('change', onCalm);
 		// `live` changes come through the effect below
 		poke = () => {
+			// a page in the other language reuses the stage: the painter is made again in it
+			if (painter && madeIn !== site.lang) make();
 			ready();
 			loop();
 		};
 		return () => {
+			gone = true;
 			seen.disconnect();
 			resized.disconnect();
 			cancelAnimationFrame(pending);
@@ -163,6 +172,7 @@
 	let poke: (() => void) | undefined;
 	$effect(() => {
 		void live;
+		void site.lang;
 		poke?.();
 	});
 </script>

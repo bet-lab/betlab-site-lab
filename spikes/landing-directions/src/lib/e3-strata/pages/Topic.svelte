@@ -169,6 +169,11 @@
 			transform: translateY(14px);
 		}
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.words {
+			animation: none;
+		}
+	}
 	h1 {
 		font-size: var(--t-1);
 		line-height: 1.06;

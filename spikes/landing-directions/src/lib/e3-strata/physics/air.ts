@@ -17,6 +17,22 @@ const cool = [56, 128, 124];
 const warm = [214, 96, 36];
 const mix = (t: number) => cool.map((c, i) => Math.round(c + (warm[i] - c) * t));
 
+type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+/** a drawing surface off the page: an OffscreenCanvas where the browser has one, a canvas that is
+ *  never put on the page where it does not */
+const surface = (cw: number, ch: number): { canvas: CanvasImageSource; ctx: Ctx | null } => {
+	if (typeof OffscreenCanvas !== 'undefined') {
+		const c = new OffscreenCanvas(cw, ch);
+		return { canvas: c, ctx: c.getContext('2d') };
+	}
+	const c = document.createElement('canvas');
+	c.width = cw;
+	c.height = ch;
+	return { canvas: c, ctx: c.getContext('2d') };
+};
+/** the flow and the streaks advance in steps of this many seconds, whatever the display's rate */
+const STEP = 1 / 60;
+
 export const makeAir =
 	(kind: Kind): MakePainter =>
 	({ back, frame }) => {
@@ -36,12 +52,15 @@ export const makeAir =
 		let age = new Float32Array(0);
 		let life = new Float32Array(0);
 		// the warm-air wash, one pixel per cell
-		const wash = kind === 'env' ? new OffscreenCanvas(w, h) : undefined;
-		const washCtx = wash?.getContext('2d');
+		const washLayer = kind === 'env' ? surface(w, h) : undefined;
+		const wash = washLayer?.canvas;
+		const washCtx = washLayer?.ctx;
 		const washData = washCtx?.createImageData(w, h);
 		// the streaks keep their own layer so the wash can be drawn under them each frame
-		let trails: OffscreenCanvas | undefined;
-		let tctx: OffscreenCanvasRenderingContext2D | null = null;
+		let trails: CanvasImageSource | undefined;
+		let tctx: Ctx | null = null;
+		// time not yet stepped through
+		let owed = 0;
 
 		const spawn = (p: number, anywhere: boolean) => {
 			for (let tries = 0; tries < 24; tries++) {
@@ -82,7 +101,7 @@ export const makeAir =
 			return [v.ox + (cx / w) * v.dw, v.oy + (cy / h) * v.dh];
 		};
 
-		const drawWash = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => {
+		const drawWash = (ctx: Ctx) => {
 			if (!washCtx || !washData || !view) return;
 			const d = washData.data;
 			const T = flow.T;
@@ -105,7 +124,7 @@ export const makeAir =
 
 		const BINS = 6;
 		const paths: Path2D[] = [];
-		const move = (draw: boolean, target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => {
+		const move = (draw: boolean, target: Ctx) => {
 			for (let b = 0; b < BINS; b++) paths[b] = new Path2D();
 			const speed = 0.62;
 			for (let p = 0; p < n; p++) {
@@ -160,23 +179,27 @@ export const makeAir =
 				view = v;
 				dpr = back.canvas.width / Math.max(1, v.W);
 				if (kind === 'env') {
-					trails = new OffscreenCanvas(back.canvas.width, back.canvas.height);
-					tctx = trails.getContext('2d');
+					({ canvas: trails, ctx: tctx } = surface(back.canvas.width, back.canvas.height));
 					tctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
 				}
 				seed();
 			},
-			frame() {
+			frame(_t, dt) {
 				if (!view) return;
-				flow.step(1, heat);
-				if (kind === 'open') {
-					fade(back, 0.085);
-					move(true, back);
-					return;
+				// as many steps as the time owes, rounded so that a 60 Hz display steps once a frame
+				// through its jitter; at most three a frame, so a slow frame does not pile up work
+				owed = Math.min(owed + dt, 3 * STEP);
+				const steps = Math.round(owed / STEP);
+				if (!steps) return;
+				owed -= steps * STEP;
+				const target = kind === 'open' ? back : tctx;
+				if (!target) return;
+				for (let k = 0; k < steps; k++) {
+					flow.step(1, heat);
+					fade(target, kind === 'open' ? 0.085 : 0.1);
+					move(true, target);
 				}
-				if (!tctx || !trails) return;
-				fade(tctx, 0.1);
-				move(true, tctx);
+				if (kind === 'open' || !trails) return;
 				back.save();
 				back.setTransform(1, 0, 0, 1, 0, 0);
 				back.clearRect(0, 0, back.canvas.width, back.canvas.height);
