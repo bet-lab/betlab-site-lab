@@ -9,7 +9,7 @@
 	// draws back into a row of five doors, each still running: the end of the page. On a phone
 	// window the stage lets go after the fifth place and the doors stand as a list. With reduced
 	// motion, or where the dots cannot be drawn, the same content stands as a page of still pictures.
-	import type { Snippet } from 'svelte';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
@@ -63,6 +63,64 @@
 		focus: lerp(a.focus, b.focus, k),
 		aperture: lerp(a.aperture, b.aperture, k),
 		zoom: lerp(za, zb, k)
+	});
+
+	// A change of the motion preference (or a drawing surface lost on the way) swaps the whole
+	// landing. The reader stays where they were in what they read, not at the same pixel: at an
+	// area (-1 is the opening), so far into what follows the places, or at the doors that end it.
+	type Shape = 'wide' | 'phone' | 'plain';
+	type Spot = { area: number } | { after: number } | { end: boolean };
+	const one = (selector: string) => document.querySelector<HTMLElement>(selector);
+	const locate = (shape: Shape): Spot | null => {
+		const middle = innerHeight / 2;
+		const after = one('[data-e1-after]')?.getBoundingClientRect();
+		// the doors: in the pinned stage once the sheet has left half of it, elsewhere their own list
+		const doors = shape === 'wide' ? one('.track .body')?.getBoundingClientRect().bottom : one('[data-e1-end]')?.getBoundingClientRect().top;
+		const bottom = scrollY > 0 && scrollY >= document.documentElement.scrollHeight - innerHeight - 4;
+		if (bottom || (doors !== undefined && doors < middle)) return { end: bottom };
+		if (after && after.top < middle) return { after: after.top };
+		if (shape === 'plain') {
+			const places = [...document.querySelectorAll('.p-place')];
+			return { area: places.findLastIndex((el) => el.getBoundingClientRect().top <= middle) };
+		}
+		const track = one('.track'), pin = one('.track .pin');
+		return track && pin ? { area: placeAt(-track.getBoundingClientRect().top / pin.clientHeight) } : null;
+	};
+	const returnTo = (shape: Shape, spot: Spot) => {
+		const to = (top: number) => scrollTo({ top, behavior: 'instant' });
+		const topOf = (el: Element) => el.getBoundingClientRect().top + scrollY;
+		if ('end' in spot) {
+			const list = one('[data-e1-end]');
+			if (spot.end || !list) to(document.documentElement.scrollHeight);
+			else to(topOf(list));
+		} else if ('after' in spot) {
+			const after = one('[data-e1-after]');
+			if (after) to(topOf(after) - spot.after);
+		} else if (spot.area < 0) to(0);
+		else if (shape === 'plain') {
+			const place = document.querySelectorAll('.p-place')[spot.area];
+			if (place) to(topOf(place) - Math.max(0, (innerHeight - place.getBoundingClientRect().height) / 2));
+		} else {
+			// well into the place: its words are up and its dots are at work
+			const track = one('.track'), pin = one('.track .pin');
+			if (track && pin) to(topOf(track) + (start(spot.area) + 0.62 * HOLD) * pin.clientHeight);
+		}
+	};
+	const shape = $derived<Shape>(plain ? 'plain' : phone ? 'phone' : 'wide');
+	let mounted = false, was: Shape = 'wide';
+	onMount(() => {
+		mounted = true;
+		was = shape;
+	});
+	// read before the page changes, put back once it has
+	$effect.pre(() => {
+		const now = shape;
+		untrack(() => {
+			if (!mounted || now === was) return;
+			const spot = (now === 'plain') !== (was === 'plain') ? locate(was) : null;
+			was = now;
+			if (spot) void tick().then(() => returnTo(now, spot));
+		});
 	});
 
 	const run: Attachment<HTMLElement> = (track) => {
@@ -312,8 +370,12 @@
 	};
 </script>
 
+{#snippet after()}
+	<div data-e1-after>{@render children?.()}</div>
+{/snippet}
+
 {#snippet list()}
-	<section class="wrap end">
+	<section class="wrap end" data-e1-end>
 		<div class="sec-head">
 			<h2 class="h-sec">{t.areas[lang]}</h2>
 			<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
@@ -337,7 +399,14 @@
 		</section>
 		{#each topics as topic (topic.id)}
 			<section class="p-place">
-				<img src={still(topic.id, phone ? 'tall' : 'wide')} alt={say.scenes[topic.id][lang]} loading="lazy" decoding="async" />
+				<img
+					src={still(topic.id, phone ? 'tall' : 'wide')}
+					alt={say.scenes[topic.id][lang]}
+					width={phone ? 780 : 1920}
+					height={phone ? 1486 : 1056}
+					loading="lazy"
+					decoding="async"
+				/>
 				<div class="wrap">
 					<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
 					<p>{topic.about[lang]}</p>
@@ -345,7 +414,7 @@
 			</section>
 		{/each}
 	</div>
-	{@render children?.()}
+	{@render after()}
 	{@render list()}
 {:else}
 	{#key phone}
@@ -392,13 +461,13 @@
 			<div class="flow">
 				<div class="run" data-e1-under></div>
 				{#if !phone}
-					<div class="body">{@render children?.()}</div>
+					<div class="body">{@render after()}</div>
 					<div class="tail" data-e1-under></div>
 				{/if}
 			</div>
 		</div>
 		{#if phone}
-			{@render children?.()}
+			{@render after()}
 			{@render list()}
 		{/if}
 	{/key}
@@ -799,6 +868,7 @@
 	}
 	.p-place img {
 		width: 100%;
+		height: auto;
 		max-height: 82vh;
 		object-fit: cover;
 	}
