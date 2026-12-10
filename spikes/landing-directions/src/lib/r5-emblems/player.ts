@@ -103,17 +103,21 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	let lost = 0;
 	/** Frames decoded. */
 	let decoded = 0;
+	/** Until the first frame decodes: the frames that have arrived and not yet been through the decoder. */
+	const untried: Frame[] = [];
 
 	const fail = () => {
 		if (dead || drawn) return;
 		dead = true;
 		onfail();
 	};
-	// the first few all coming to nothing, with none decoded: the frames are not there, or what
-	// arrives in their place cannot be drawn
-	const lose = () => {
-		lost++;
-		if (lost >= 4 && decoded === 0) fail();
+	/** Four frames have come to nothing and none has decoded: the frames may not be there, or what
+	 * arrives in their place may not be pictures. */
+	const suspect = () => lost >= 4 && decoded === 0;
+	// Under suspicion no more frames are asked for. A frame still on its way, or in the decoder, may
+	// be the one that works; once those have settled too and none has decoded, nothing can be drawn.
+	const judge = () => {
+		if (suspect() && fetching === 0 && decodingNow === 0 && untried.length === 0) fail();
 	};
 
 	// ── fetching ────────────────────────────────────────────────────────────────────────────────
@@ -137,7 +141,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	}
 
 	function pump() {
-		while (!dead && fetching < 6) {
+		while (!dead && fetching < 6 && !suspect()) {
 			const f = next();
 			if (!f) return;
 			f.state = 'fetching';
@@ -147,13 +151,15 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				.then((blob) => {
 					f.blob = blob;
 					f.state = 'ready';
+					if (decoded === 0) untried.push(f);
 				})
 				.catch(() => {
 					f.state = 'failed';
-					lose();
+					lost++;
 				})
 				.finally(() => {
 					fetching--;
+					judge();
 				});
 		}
 	}
@@ -161,6 +167,8 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	// ── decoding ────────────────────────────────────────────────────────────────────────────────
 	async function decode(f: Frame) {
 		if (f.pic || f.decoding || !f.blob || decodingNow >= 4) return;
+		const waiting = untried.indexOf(f);
+		if (waiting >= 0) untried.splice(waiting, 1);
 		f.decoding = true;
 		decodingNow++;
 		try {
@@ -174,17 +182,19 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				f.pic = img;
 			}
 			decoded++;
+			untried.length = 0;
 			dirty = true;
 		} catch {
 			// it arrived and is not a picture: the frame is out, and its bytes are let go
 			f.state = 'failed';
 			f.blob = undefined;
 			release(f);
-			lose();
+			lost++;
 		} finally {
 			f.decoding = false;
 			decodingNow--;
 		}
+		judge();
 		if (dead) release(f);
 	}
 
@@ -314,6 +324,9 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 			dirty = true;
 		}
 
+		// nothing has decoded yet: whatever has arrived goes through the decoder, wherever it lies, so
+		// that frames that are not pictures are found out rather than waited on
+		if (decoded === 0) for (const f of [...untried]) void decode(f);
 		pump();
 		if (heroMix < 1 || !drawn) want(table, G, gap);
 		if (heroMix > 0) want(loop, loopAt, 1, LOOP);

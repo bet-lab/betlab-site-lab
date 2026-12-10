@@ -5,7 +5,8 @@
 // step. Every form has a loop of its own (media/h for the opening form, media/l1 … l5 for the
 // areas') that plays by the clock while the form rests: a glow swells and eases, a flame sways,
 // the air streams. A loop begins on the frame its form's change ends on, once that frame is in
-// hand, and it is off the canvas as soon as the playhead has left its form.
+// hand (or is plainly not coming), and it is off the canvas as soon as the playhead has left its
+// form.
 //
 // Frames are fetched coarse to fine, nearest the scroll position first, and only a handful are
 // kept decoded at a time.
@@ -19,6 +20,8 @@ const LOOP = 96;
 const LOOP_RATE = 16;
 /** Source frames the playhead may be from a form before that form's loop is off the canvas. */
 const LEAVE = 6;
+/** Seconds a loop waits for its first frame once other frames of it are in hand. */
+const PATIENCE = 1;
 /** Seconds the playhead takes to close most of the gap to where the scroll is. */
 const FOLLOW = 0.09;
 
@@ -98,6 +101,8 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	let heroMix = 0;
 	/** The form whose loop is about to begin (the playhead rests on it or is nearly there), or -1. */
 	let coming = -1;
+	/** Seconds the loop the playhead rests on has had other frames in hand and not its first. */
+	let waited = 0;
 	let raf = 0;
 	let last = 0;
 	let dirty = true;
@@ -108,17 +113,21 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	let lost = 0;
 	/** Frames decoded. */
 	let decoded = 0;
+	/** Until the first frame decodes: the frames that have arrived and not yet been through the decoder. */
+	const untried: Frame[] = [];
 
 	const fail = () => {
 		if (dead || drawn) return;
 		dead = true;
 		onfail();
 	};
-	// the first few all coming to nothing, with none decoded: the frames are not there, or what
-	// arrives in their place cannot be drawn
-	const lose = () => {
-		lost++;
-		if (lost >= 4 && decoded === 0) fail();
+	/** Four frames have come to nothing and none has decoded: the frames may not be there, or what
+	 * arrives in their place may not be pictures. */
+	const suspect = () => lost >= 4 && decoded === 0;
+	// Under suspicion no more frames are asked for. A frame still on its way, or in the decoder, may
+	// be the one that works; once those have settled too and none has decoded, nothing can be drawn.
+	const judge = () => {
+		if (suspect() && fetching === 0 && decodingNow === 0 && untried.length === 0) fail();
 	};
 
 	// ── fetching ────────────────────────────────────────────────────────────────────────────────
@@ -141,7 +150,7 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	}
 
 	function pump() {
-		while (!dead && fetching < 6) {
+		while (!dead && fetching < 6 && !suspect()) {
 			const f = next();
 			if (!f) return;
 			f.state = 'fetching';
@@ -151,13 +160,15 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				.then((blob) => {
 					f.blob = blob;
 					f.state = 'ready';
+					if (decoded === 0) untried.push(f);
 				})
 				.catch(() => {
 					f.state = 'failed';
-					lose();
+					lost++;
 				})
 				.finally(() => {
 					fetching--;
+					judge();
 				});
 		}
 	}
@@ -165,6 +176,8 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 	// ── decoding ────────────────────────────────────────────────────────────────────────────────
 	async function decode(f: Frame) {
 		if (f.pic || f.decoding || !f.blob || decodingNow >= 4) return;
+		const waiting = untried.indexOf(f);
+		if (waiting >= 0) untried.splice(waiting, 1);
 		f.decoding = true;
 		decodingNow++;
 		try {
@@ -178,17 +191,19 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 				f.pic = img;
 			}
 			decoded++;
+			untried.length = 0;
 			dirty = true;
 		} catch {
 			// it arrived and is not a picture: the frame is out, and its bytes are let go
 			f.state = 'failed';
 			f.blob = undefined;
 			release(f);
-			lose();
+			lost++;
 		} finally {
 			f.decoding = false;
 			decodingNow--;
 		}
+		judge();
 		if (dead) release(f);
 	}
 
@@ -313,10 +328,13 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 			loopAt = 0;
 			if (rest) cur = pos;
 		}
-		// … once that frame is in hand: a loop that arrives late starts at its start, not part-way in
-		// (without its first frame, with whatever of it there is)
+		// … once that frame is in hand: a loop that arrives late starts at its start, not part-way in.
+		// A first frame that failed, or that is still not here a while after the rest of its loop, is
+		// not waited for: the loop starts at its start with the frames there are.
 		const first = loops[cur][0];
-		const begun = heroMix > 0 || has(first) || (first.state === 'failed' && loops[cur].some(has));
+		const others = !has(first) && loops[cur].some(has);
+		waited = others && heroMix === 0 && rest && cur === pos ? waited + dt : 0;
+		const begun = heroMix > 0 || has(first) || (others && (first.state === 'failed' || waited > PATIENCE));
 		const hero = rest && cur === pos && begun;
 		const mix = Math.min(1, Math.max(0, heroMix + (hero ? dt / 0.35 : -dt / 0.2)));
 		if (mix !== heroMix) dirty = true;
@@ -336,6 +354,9 @@ export function createPlayer(canvas: HTMLCanvasElement, { small, onready, onfail
 		// are decoded ahead and kept
 		coming = heroMix === 0 && Number.isInteger(pos) && Math.abs(gap) < SPAN / 2 ? pos : -1;
 
+		// nothing has decoded yet: whatever has arrived goes through the decoder, wherever it lies, so
+		// that frames that are not pictures are found out rather than waited on
+		if (decoded === 0) for (const f of [...untried]) void decode(f);
 		pump();
 		if (heroMix < 1 || !drawn) want(table, G, gap);
 		if (heroMix > 0) want(loops[cur], loopAt, 1, LOOP);
