@@ -111,6 +111,8 @@ export const leave = (nav: Change) => {
 	// where to come back to is kept whether or not the move is shown (reduced motion, no transitions)
 	if (from?.kind === 'list') origin = to?.kind === 'person' ? scrollY : null;
 	else if (!to) origin = null;
+	// leaving these pages, what the reader does elsewhere goes unwatched: start again from the pointer
+	if (!to) keyed = false;
 	if (from?.kind === 'person' && to?.kind === 'list') returning = from.slug;
 	if (!from || !to || still() || nav.to?.url.pathname === nav.from?.url.pathname) return;
 
@@ -146,15 +148,27 @@ export const leave = (nav: Change) => {
  * Called by the list as it stands again after a person's page: back to where it was, the camera set
  * on the room it comes out of, and (for a reader on the keyboard) the keyboard on that room's link.
  * Going back in the browser's history (`restored`), the browser's own place for that entry stands.
- * With no place to go back to (the reader came straight to the person), the room is brought into view.
+ * When the place does not show the room (the reader came straight to the person, or went on from the
+ * first person to another), the room is brought into view; a place from the history is left as it is,
+ * and a room out of sight there neither draws the move nor takes the keyboard.
  */
 export const arrive = (room: HTMLElement | null, restored: boolean) => {
-	if (!restored) {
-		if (origin !== null) scrollTo({ top: origin, behavior: 'instant' });
-		else room?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-	}
+	if (!restored && origin !== null) scrollTo({ top: origin, behavior: 'instant' });
 	origin = null;
 	if (!room) return;
+	if (!restored && !shows(room, true)) room.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+	if (restored && !shows(room, false)) {
+		delete html().dataset.pc;
+		for (const el of [room, room.querySelector<HTMLElement>('[data-pc-name]')]) if (el) el.style.viewTransitionName = 'none';
+		return;
+	}
 	if (html().dataset.pc === 'out') aim(room.getBoundingClientRect());
 	if (keyed) room.querySelector<HTMLElement>('a')?.focus({ preventScroll: true });
+};
+
+/** Whether a room is in the window below the head line, whole or in part. */
+const shows = (el: HTMLElement, whole: boolean) => {
+	const r = el.getBoundingClientRect();
+	const top = headTop();
+	return whole ? r.top >= top - 1 && r.bottom <= innerHeight + 1 : r.bottom > top && r.top < innerHeight;
 };
