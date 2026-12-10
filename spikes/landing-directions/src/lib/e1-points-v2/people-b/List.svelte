@@ -26,9 +26,10 @@
 	const els: Record<string, Els> = $state(Object.fromEntries(people.map((p) => [p.slug, {}])));
 
 	// Which row is open. Each hand keeps its own row: the row under the mouse, the row the keyboard has
-	// reached, the row of the last touch, the row come back to from a profile. The hand used last leads
-	// and its row is open; if it points at no row, the mouse's or the keyboard's row (whichever is there)
-	// stands in. A row come back to, or a touch's row, stays open until another hand is used.
+	// reached, the row where the last touch was lifted, the row come back to from a profile. The hand
+	// used last leads and its row is open. Between the mouse and the keyboard, if the one leading points
+	// at no row, the other's row stands in; a touch lifted off the rows leaves none open. A row come back
+	// to, or a touch's row, stays open until another hand is used.
 	type Hand = 'mouse' | 'key' | 'touch' | 'back';
 	let hovered = $state<string | null>(null);
 	/** reached with the keyboard (a focus given by a pointer does not count) */
@@ -62,17 +63,18 @@
 	});
 
 	// The mouse is used when it really moves (more than a hair from where it stood when another hand
-	// took over: the browser also reports a mouse standing still when the page changes under it) or
-	// presses. A key is used when it moves the focus, in the list or out of it. One touch runs from the
-	// first finger down to the last one up, wherever the fingers are: a finger on a row leads at once; a
-	// finger lifted (not turned into a scroll) leaves the row under it open, or none; if every finger
-	// turned into a scroll, the hand that led before leads again. If another hand is used during a
-	// touch, that touch no longer leads, whatever its fingers do until it ends.
+	// took over, or by itself if it has not been seen yet: the browser also reports a mouse standing
+	// still when the page changes under it) or presses. A key is used when it moves the focus, in the
+	// list or out of it. One touch runs from the first finger (or pen) down to the last one up, wherever
+	// they are: a finger on a row leads at once; a finger lifted (not turned into a scroll) leaves the row
+	// under it open, or none; if every finger turned into a scroll, the hand that led before leads again.
+	// If another hand is used during a touch, that touch no longer leads, whatever its fingers do until
+	// it ends.
 	/** where the mouse stood when another hand took over (none: not seen yet) */
 	let anchor: { x: number; y: number } | null = null;
 	const still = () => (Number.isNaN(hand.x) ? null : { x: hand.x, y: hand.y });
-	/** the fingers down now, and the row each came down on */
-	const touches = new Map<number, string | null>();
+	/** the fingers (and pens) down now: what each is, and the row it came down on */
+	const touches = new Map<number, { type: string; row: string | null }>();
 	let touch: { was: Hand; done: boolean; lost: boolean } | null = null;
 	const take = (to: Hand) => {
 		lead = to;
@@ -89,8 +91,8 @@
 		const move = (e: PointerEvent) => {
 			if (e.pointerType !== 'mouse' || (lead === 'mouse' && !touch)) return;
 			const at = { x: e.clientX, y: e.clientY };
-			if (!anchor) anchor = at;
-			else if (Math.hypot(at.x - anchor.x, at.y - anchor.y) > 3) {
+			if (!anchor && !e.movementX && !e.movementY) anchor = at;
+			else if (!anchor || Math.hypot(at.x - anchor.x, at.y - anchor.y) > 3) {
 				anchor = at;
 				from = at;
 				take('mouse');
@@ -103,17 +105,16 @@
 				take('mouse');
 				return;
 			}
-			// the first finger of a touch (a fresh one also clears fingers whose end never came)
-			if (e.isPrimary) {
-				touches.clear();
-				touch = null;
-			}
+			// a first finger (or pen) clears the ones of its kind whose end never came; with none left, a
+			// touch begins
+			if (e.isPrimary) for (const [id, f] of touches) if (f.type === e.pointerType) touches.delete(id);
+			if (!touches.size) touch = null;
 			if (!touch) {
 				touch = { was: lead, done: false, lost: false };
 				anchor = still();
 			}
 			const slug = rowOf(e.target);
-			touches.set(e.pointerId, slug);
+			touches.set(e.pointerId, { type: e.pointerType, row: slug });
 			if (touch.lost || !slug) return;
 			from = at;
 			pressed = slug;
@@ -130,7 +131,7 @@
 					touch.done = true;
 					touched = rowOf(document.elementFromPoint(e.clientX, e.clientY));
 				}
-				pressed = [...touches.values()].filter(Boolean).at(-1) ?? null;
+				pressed = [...touches.values()].findLast((f) => f.row)?.row ?? null;
 				// no finger on a row and none lifted yet: what was open before the touch shows meanwhile
 				lead = pressed || touch.done ? 'touch' : touch.was;
 			}

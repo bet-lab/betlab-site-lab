@@ -11,7 +11,7 @@
 	import { onNavigate } from '$app/navigation';
 	import './people-b.css';
 	import Field from './Field.svelte';
-	import { Band, hand, indexOf, moves, pageOf, setBand } from './state.svelte.js';
+	import { Band, hand, indexOf, moves, movesHistory, pageOf, setBand } from './state.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -25,9 +25,9 @@
 		const to = pageOf(navigation.to?.url.pathname);
 		const root = document.documentElement;
 		if (from.kind === 'list') moves.listY = scrollY;
-		// a move through the history is the keyboard's only if a key was pressed just before it (not the
-		// browser's own back button, after the reader had last used the keyboard on the page)
-		if (navigation.type === 'popstate' && performance.now() - hand.keyAt > 1500) moves.byKey = false;
+		// a move through the history is the keyboard's only if the browser's key for it was pressed just
+		// before (not its back button, or a mouse's, after the reader had last used the keyboard on the page)
+		if (navigation.type === 'popstate' && performance.now() - hand.historyAt > 1500) moves.byKey = false;
 		// between the list and a profile, that person's name and role in the list are the ones that travel
 		moves.travel =
 			from.kind === 'list' && to.kind === 'profile' ? to.slug : from.kind === 'profile' && to.kind === 'list' ? from.slug : null;
@@ -38,9 +38,9 @@
 	});
 	// Which hand the reader used last, and where the mouse is.
 	$effect(() => {
-		const key = () => {
+		const key = (e: KeyboardEvent) => {
 			moves.byKey = true;
-			hand.keyAt = performance.now();
+			if (movesHistory(e)) hand.historyAt = performance.now();
 		};
 		const seen = (e: PointerEvent) => {
 			if (e.pointerType !== 'mouse') return;

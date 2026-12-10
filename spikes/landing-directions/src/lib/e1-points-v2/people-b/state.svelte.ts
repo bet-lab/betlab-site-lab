@@ -56,10 +56,17 @@ export const moves = $state({ travel: null as string | null, listY: 0, byKey: fa
 
 /**
  * Only looked up, never shown (so outside the reactive state): where the mouse was last seen in the
- * window (`x`, `y`; NaN until it is), and when a key was last pressed (`keyAt`, on the clock of
- * `performance.now()`).
+ * window (`x`, `y`; NaN until it is), and when a key that moves through the browser's history was last
+ * pressed (`historyAt`, on the clock of `performance.now()`).
  */
-export const hand = { x: NaN, y: NaN, keyAt: -Infinity };
+export const hand = { x: NaN, y: NaN, historyAt: -Infinity };
+
+/** The keys browsers give to back and forward: Alt+←/→, ⌘+←/→ and ⌘+[ / ], and the keyboard's own keys. */
+export const movesHistory = (e: KeyboardEvent) =>
+	e.key === 'BrowserBack' ||
+	e.key === 'BrowserForward' ||
+	(e.altKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) ||
+	(e.metaKey && !e.altKey && ['ArrowLeft', 'ArrowRight', '[', ']'].includes(e.key));
 
 /** The view-transition names of the two things that travel between the pages. */
 export const NAME = 'e1v2-pb-name';
