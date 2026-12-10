@@ -1,0 +1,11 @@
+{
+	"about": "scripts/board-check.mjs가 빠진 것으로 치지 않는 것. 항목마다 project · slug · check(directions | elements | length | style | compare | thumb-manifest | clip-manifest | thumb | clip) · reason. 더는 걸리지 않는 항목은 검사가 알려 준다 — 그때 지운다.",
+	"exceptions": [
+		{
+			"project": "betlab",
+			"slug": "site",
+			"check": "directions",
+			"reason": "사이트 뼈대(머리줄 · 메뉴 · 주제 페이지, notes/site.md) — 시안이 아니라 보드에 올리지 않는다"
+		}
+	]
+}
