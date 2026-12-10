@@ -53,11 +53,14 @@ export class BoardStore {
 			const turn = ++this.#navigation;
 			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
 			const url = event.to.url;
+			const from = location.href;
 			event.cancel();
-			// A full-page link can leave as soon as all dependent edits have been dispatched.
+			// A full-page link can leave as soon as all dependent edits have been dispatched. Any step
+			// taken meanwhile on this page (a tab, back or forward: any change of its address, on every
+			// page that keeps a store) supersedes it.
 			void (async () => {
 				while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
-				if (turn === this.#navigation) location.assign(url);
+				if (turn === this.#navigation && location.href === from) location.assign(url);
 			})();
 		});
 	}
