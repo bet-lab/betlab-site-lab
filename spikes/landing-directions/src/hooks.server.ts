@@ -3,7 +3,7 @@
 // they are), English everywhere else.
 import type { Handle } from '@sveltejs/kit/hooks';
 
-const KOREAN = /\/sites\/betlab\/(site|e1-points|e2-film|e3-strata)(-v\d+)?\/ko(\/|$)|\/sites\/gr-cnu\/(section|overlay|magazine|film|thermal|points|forms)(-v\d+)?(\/|$)/;
+const KOREAN = /\/sites\/betlab\/(site|e3-strata)(-v\d+)?\/ko(\/|$)|\/sites\/gr-cnu\/(section|overlay|magazine|film|thermal|forms)(-v\d+)?(\/|$)/;
 
 export const handle: Handle = ({ event, resolve }) => {
 	const lang = KOREAN.test(event.url.pathname) ? 'ko' : 'en';
