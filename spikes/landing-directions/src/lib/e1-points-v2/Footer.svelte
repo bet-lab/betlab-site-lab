@@ -16,8 +16,13 @@
 	<div class="wrap grid">
 		<div class="lab">
 			<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="l" /></a>
-			<p>{t.footLine[lang]}</p>
-			<p class="addr" lang="en">{contact.address}</p>
+			<!-- lines break only between the parts of a name or an address, never inside one -->
+			{#if lang === 'en'}
+				<p>{#each contact.placeParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}</p>
+			{:else}
+				<p>{t.footLine[lang]}</p>
+			{/if}
+			<p class="addr" lang="en">{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}</p>
 		</div>
 		<nav class="cols" aria-label="Site" lang="en">
 			<div class="wide">
@@ -78,6 +83,9 @@
 	}
 	.lab p {
 		max-width: 36ch;
+	}
+	.unit {
+		white-space: nowrap;
 	}
 	.addr {
 		margin-top: 6px;

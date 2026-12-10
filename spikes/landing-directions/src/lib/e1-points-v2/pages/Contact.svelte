@@ -97,7 +97,11 @@
 			</div>
 			<div>
 				<dt>{t.visit[lang]}</dt>
-				<dd lang="en">{contact.place}<br />{contact.address}</dd>
+				<!-- lines break only between the parts of a name or an address, never inside one -->
+				<dd lang="en">
+					{#each contact.placeParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}<br />
+					{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}
+				</dd>
 			</div>
 		</dl>
 	</aside>
@@ -112,6 +116,9 @@
 </section>
 
 <style>
+	.unit {
+		white-space: nowrap;
+	}
 	.opening .label {
 		margin-bottom: 18px;
 		color: var(--amber);
