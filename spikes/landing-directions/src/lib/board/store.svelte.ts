@@ -17,13 +17,18 @@ const POLL_MS = 8000;
 
 const INPUT = ['pointerdown', 'keydown', 'click'];
 const HISTORY = ['popstate', 'hashchange'];
-const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Fn', 'AltGraph']);
+/** The modifier and lock keys of the UI Events key values (`OS` is an older name of `Meta`). */
+const MODIFIERS = new Set([
+	'Alt', 'AltGraph', 'CapsLock', 'Control', 'Fn', 'FnLock', 'Hyper', 'Meta', 'NumLock', 'OS',
+	'ScrollLock', 'Shift', 'Super', 'Symbol', 'SymbolLock'
+]);
 const OPTS = { capture: true, passive: true } as const;
 
 /**
  * Calls `onStep` at the person's next step on this page: a press, a key or an activation (assistive
  * technology clicks without pressing; also inside a same-origin frame, which keeps its input to
- * itself and gets a new window on each load), Back or Forward. A held key's repeats, a modifier
+ * itself and gets a new window on each load; a press in a frame still loading shows only as the
+ * focus moving into it), Back or Forward. A held key's repeats, a modifier
  * alone, a press or key no person gave and a wheel (a trackpad's glide goes on after a press) are
  * not steps. Returns the function that stops listening.
  */
@@ -35,6 +40,7 @@ function onNextStep(onStep: () => void): () => void {
 		ended = true;
 		for (const k of INPUT) removeEventListener(k, input, { capture: true });
 		for (const k of HISTORY) removeEventListener(k, step, { capture: true });
+		removeEventListener('blur', left, { capture: true });
 		document.removeEventListener('load', loaded, { capture: true });
 		for (const w of studies) {
 			try {
@@ -68,8 +74,16 @@ function onNextStep(onStep: () => void): () => void {
 	function loaded(e: Event) {
 		if (e.target instanceof HTMLIFrameElement) watch(e.target);
 	}
+	// A frame's new document takes presses before it has loaded, out of reach of the listeners above,
+	// but a press there moves the focus into the frame. The step began on this page, so the focus was here.
+	function left() {
+		setTimeout(() => {
+			if (!ended && document.activeElement instanceof HTMLIFrameElement) step();
+		});
+	}
 	for (const k of INPUT) addEventListener(k, input, OPTS);
 	for (const k of HISTORY) addEventListener(k, step, OPTS);
+	addEventListener('blur', left, OPTS);
 	// A load does not reach the window (it stops at the document).
 	document.addEventListener('load', loaded, { capture: true });
 	document.querySelectorAll('iframe').forEach(watch);
