@@ -21,6 +21,8 @@
 		<div class="draw">
 			<Drawing {pose} {still} />
 		</div>
+		<!-- once the list is up, the opened drawing must not run under it: the paper comes back over the list's column -->
+		<div class="veil" style:opacity={courseIn}></div>
 
 		<div class="lead" style:opacity={1 - leadOut} style:transform="translate3d(0, {-leadOut * 48}px, 0)" style:visibility={leadOut >= 1 ? 'hidden' : 'visible'}>
 			<h1>
@@ -75,6 +77,14 @@
 		top: calc(var(--sx-bar) + (100svh - var(--sx-bar) - var(--side)) / 2);
 		left: calc(38vw + (62vw - var(--side)) / 2 - 1vw);
 		width: var(--side);
+	}
+
+	.veil {
+		position: absolute;
+		inset: var(--sx-bar) auto 0 0;
+		width: 44vw;
+		background: linear-gradient(to right, var(--sx-paper) 92%, transparent);
+		pointer-events: none;
 	}
 
 	.lead,
@@ -228,6 +238,9 @@
 	}
 
 	@media (max-width: 899px) {
+		.veil {
+			display: none;
+		}
 		.draw {
 			--side: min(112vw, 54svh);
 			top: var(--sx-bar);
