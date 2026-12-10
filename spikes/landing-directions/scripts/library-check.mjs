@@ -33,10 +33,12 @@ const found = problems();
 for (const item of library)
 	for (const used of item.tags.usedIn ?? []) {
 		const [project, slug] = used.split('/');
+		// A malformed tag is already among problems(): there is nothing to look up.
+		if (slug === undefined) continue;
 		// An idea page of the project, named by its mark key (idea-<slug>), or one of its studies.
 		if (slug.startsWith('idea-')) {
 			if (!library.some((i) => i.kind === 'idea' && i.tags.projects.includes(project) && markKey(i) === slug)) found.push(`${item.kind} ${item.slug}: no idea page ${used}`);
-		} else if (!studies[project]?.some((d) => d.slug === slug)) found.push(`${item.kind} ${item.slug}: no study ${used}`);
+		} else if (!(Object.hasOwn(studies, project) && studies[project].some((d) => d.slug === slug))) found.push(`${item.kind} ${item.slug}: no study ${used}`);
 	}
 
 if (found.length > 0) {
