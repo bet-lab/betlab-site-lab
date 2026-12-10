@@ -1,0 +1,138 @@
+<script lang="ts">
+	// Under the walk, still on the dusk ground: what the programme is, the one door to the course, and
+	// the five places the camera stood, small, in a row — a press on one goes back up to it.
+	import Lines from './Lines.svelte';
+	import { ABOUT, SCENES } from './copy.js';
+	import { TALL, still } from './media.js';
+	import { back } from './view.svelte.js';
+
+	/** The still each problem shows. */
+	const AT = [1, 4, 5, 6, 7];
+
+	function revisit(event: MouseEvent, problem: number) {
+		if (!back.to) return;
+		event.preventDefault();
+		back.to(problem);
+	}
+</script>
+
+<section class="about" id="about" aria-labelledby="about-title">
+	<div class="head">
+		<h2 id="about-title"><Lines lines={ABOUT.title} /></h2>
+		<div class="body">
+			{#each ABOUT.body as p (p)}<p>{p}</p>{/each}
+			<a class="door under" href={ABOUT.door.href}>{ABOUT.door.label}</a>
+		</div>
+	</div>
+	<nav class="strip" aria-label={ABOUT.stripLabel}>
+		<ol>
+			{#each SCENES as s, i (s.name)}
+				<li>
+					<a href="#walk-{i + 1}" onclick={(e) => revisit(e, i + 1)}>
+						<span class="pic"><img src={still(TALL, AT[i])} alt="" loading="lazy" decoding="async" width="1080" height="1350" /></span>
+						<span class="name">{s.name}</span>
+					</a>
+				</li>
+			{/each}
+		</ol>
+	</nav>
+</section>
+
+<style>
+	.about {
+		max-width: var(--max);
+		margin: 0 auto;
+		padding: clamp(80px, 10vw, 144px) var(--pad) clamp(72px, 9vw, 120px);
+	}
+	.head {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		gap: clamp(32px, 5vw, 96px);
+		align-items: start;
+	}
+	h2 {
+		font-size: var(--fs-head);
+	}
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+		max-width: 36em;
+		color: var(--ink-2);
+	}
+	.door {
+		align-self: flex-start;
+		margin-top: 10px;
+		padding: 6px 0;
+		color: var(--ink);
+		font-weight: var(--fw-item);
+		text-decoration-color: rgb(227 167 116 / 0.7);
+	}
+	.strip {
+		margin-top: clamp(56px, 7vw, 96px);
+	}
+	ol {
+		list-style: none;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: clamp(10px, 1.4vw, 20px);
+	}
+	a {
+		display: block;
+		text-decoration: none;
+	}
+	.pic {
+		display: block;
+		aspect-ratio: 4 / 5;
+		overflow: hidden;
+		background: var(--ground-2);
+	}
+	img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 300ms ease;
+		filter: saturate(0.85) brightness(0.92);
+	}
+	a:hover img {
+		transform: scale(1.04);
+		filter: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		img {
+			transition: filter 300ms ease;
+		}
+		a:hover img {
+			transform: none;
+		}
+	}
+	.name {
+		display: block;
+		margin-top: 12px;
+		font-size: var(--fs-small);
+		font-weight: var(--fw-item);
+		color: var(--ink-2);
+		transition: color 160ms ease;
+	}
+	a:hover .name {
+		color: var(--ink);
+	}
+	@media (max-width: 860px) {
+		.head {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		ol {
+			grid-template-columns: repeat(5, minmax(42vw, 1fr));
+			overflow-x: auto;
+			scroll-snap-type: x mandatory;
+			margin: 0 calc(-1 * var(--pad));
+			padding: 0 var(--pad) 8px;
+			scroll-padding: 0 var(--pad);
+		}
+		li {
+			scroll-snap-align: start;
+		}
+	}
+</style>

@@ -17,5 +17,10 @@ export const directions: Direction[] = [
 	// Round 2: the landing starts from the problem — five scenes of old buildings and the city, wall to
 	// street, then the programme as the one that trains the people to solve them. P for problem.
 	{ slug: 'thermal', round: 2, label: 'P1', name: 'The city seen in heat', nameKo: '열화상으로 본 도시 — 밤 외벽에서 골목까지 다섯 문제를 열화상 렌즈로 열어 보이고, 열 화면이 카메라를 든 손으로 줄어든다' },
-	{ slug: 'forms', round: 2, label: 'P3', name: 'One building, five forms', nameKo: '한 채의 조형 — 석고 모형 한 채가 스크롤을 따라 다섯 문제의 조형으로 바뀌고, 끝에 다섯이 한 줄로 서며 그 위에 사업단의 이름이 선다' }
+	{ slug: 'forms', round: 2, label: 'P3', name: 'One building, five forms', nameKo: '한 채의 조형 — 석고 모형 한 채가 스크롤을 따라 다섯 문제의 조형으로 바뀌고, 끝에 다섯이 한 줄로 서며 그 위에 사업단의 이름이 선다' },
+	// Round 3: the same five problems and closing, each study a device the first seven did not use. N for a
+	// new direction.
+	{ slug: 'symptoms', round: 3, label: 'N1', name: 'Symptoms you can see', nameKo: '눈에 보이는 증상 — 열화상 없이 서리 · 이슬 · 김 · 볕 · 아지랑이를 다큐 사진 위에 실제로 일으키고, 한 증상의 매질이 다음 장면을 연다' },
+	{ slug: 'oneday', round: 3, label: 'N2', name: 'One day of a street', nameKo: '한 동네의 하루 — 멈춘 카메라 한 자리에서 스크롤이 시계가 되어, 겨울 새벽부터 열대야까지 시간마다 낡은 건물의 문제 하나가 드러나고 바탕색이 하늘을 따라간다' },
+	{ slug: 'oneshot', round: 3, label: 'N3', name: 'One walk through the street', nameKo: '한 번에 걷는 동네 — 끊기지 않는 카메라 하나가 겨울 골목에서 벽 · 찬 방 · 보일러 · 빈 옥상 · 식지 않는 골목을 지나 해 질 녘 동네로 걷고, 스크롤이 그 걸음이다' }
 ];
