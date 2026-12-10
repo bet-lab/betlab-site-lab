@@ -454,11 +454,17 @@
 		color: var(--paper);
 	}
 
-	/* a small phone on its side (with the browser's bars): the scene's line under the title folds — the
-	   title alone must fit the screen */
+	/* a small phone on its side (with the browser's bars): the scene's line under the title folds out of
+	   sight — the title alone must fit the screen — but is still read aloud */
 	@media (max-height: 340px) and (min-aspect-ratio: 1/1) {
 		.isle:not(.reveal) .text {
-			display: none;
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			margin: 0;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
 	}
 	@media (max-width: 759px) and (max-aspect-ratio: 1/1) {
