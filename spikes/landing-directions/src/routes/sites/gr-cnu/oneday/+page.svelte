@@ -10,6 +10,12 @@
 	import Stage from '#lib/gr-cnu/oneday/Stage.svelte';
 	import Still from '#lib/gr-cnu/oneday/Still.svelte';
 	import { SITE } from '#lib/gr-cnu/oneday/copy.js';
+	import { MORNING, colours } from '#lib/gr-cnu/oneday/timeline.js';
+
+	// without scripts the day cannot play: the page stands as the still day on the morning ground
+	// (:root lifts these over the same rules in oneday.css, which load later)
+	const morning = colours(MORNING);
+	const bare = `<style>:root .od .stage{display:none}:root .od{--ground:${morning.ground};--ink:${morning.ink};--ink-2:${morning.ink2};--ink-3:${morning.ink3};--rule:${morning.rule}}html:root:has(.od){background:${morning.ground}}</style>`;
 
 	let reduced = $state(false);
 	let failed = $state(false);
@@ -39,6 +45,8 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
 	<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -- a fixed style built from the page's own colours -->
+	<noscript>{@html bare}</noscript>
 </svelte:head>
 
 <div class="od" id="top">
@@ -49,6 +57,7 @@
 			<Still />
 		{:else}
 			<Stage onfail={() => (failed = true)} />
+			<noscript><Still /></noscript>
 		{/if}
 		<About />
 		<News />

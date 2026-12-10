@@ -17,6 +17,8 @@
 	let pin = $state<HTMLElement>();
 	let canvas = $state<HTMLCanvasElement>();
 	let ready = $state(false);
+	/** the anchors of the hours stand only where the day can play (without scripts the still day has them) */
+	let live = $state(false);
 	let small = $state(false);
 	let clock = $state(clockText(CLOCK[0][0], CLOCK[0][1]));
 	let w = $state<Words>(words(0));
@@ -47,6 +49,7 @@
 			broken = true;
 			onfail();
 		};
+		live = true;
 		const r: Reel = makeReel(canvas, cut, (on) => (ready = on), fail);
 
 		let target = 0;
@@ -138,9 +141,11 @@
 </script>
 
 <section class="stage" bind:this={root} style="--len:{END + 1}" aria-label="한 동네의 하루">
-	{#each marks as at, k (k)}
-		<span class="mark" id="hour-{k + 1}" style="top:calc({at} * 100svh)"></span>
-	{/each}
+	{#if live}
+		{#each marks as at, k (k)}
+			<span class="mark" id="hour-{k + 1}" style="top:calc({at} * 100svh)"></span>
+		{/each}
+	{/if}
 	<div class="pin" bind:this={pin}>
 		<div class="frame">
 			<img class="poster" class:gone={ready} src={poster(small ? SMALL : LARGE)} alt="" width="640" height="800" />
