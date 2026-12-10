@@ -6,8 +6,8 @@
 	// (760, not 640: between the two a dozen touch-size cells did not fit beside the buttons and the
 	// row had to scroll.)
 	// On a bar under 420px a cell may be 20px wide (two digits still fit), so a study of a dozen
-	// elements stays in one row without scrolling. The playhead and dragging use the cells' real boxes (linear inside a cell), re-measured on
-	// resize.
+	// elements stays in one row without scrolling. The playhead and dragging use the cells' real boxes (linear inside a cell): the
+	// playhead's are re-measured on resize, a press or drag reads them as they are then.
 	import { onMount } from 'svelte';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Pin from '@lucide/svelte/icons/map-pin';
@@ -77,37 +77,46 @@
 		return b.left + f * b.width;
 	});
 
-	function posAt(clientX: number) {
-		if (!track || !boxes.length) return 0;
+	/** The position under x, or null when there is none to read. The cells' boxes are read as they are
+	 * now, not the measured ones (those follow a switch of layout a frame late, and the press would
+	 * read the cells the bar has just left). */
+	function posAt(clientX: number): number | null {
+		if (!track) return null;
+		const cs = flow.cells;
+		const now = [...track.querySelectorAll<HTMLElement>('[data-cell]')].map((c) => ({ left: c.offsetLeft, width: c.offsetWidth }));
+		if (!now.length || now.length !== cs.length) return null;
 		const r = track.getBoundingClientRect();
 		const x = clientX - r.left + track.scrollLeft;
-		const cs = flow.cells;
 		// The cell under x, or the nearest one (the 2px gaps between cells).
 		let best = 0;
 		let d = Infinity;
-		boxes.forEach((b, i) => {
+		now.forEach((b, i) => {
 			const dd = x < b.left ? b.left - x : x > b.left + b.width ? x - b.left - b.width : 0;
 			if (dd < d) {
 				d = dd;
 				best = i;
 			}
 		});
-		const b = boxes[best];
+		const b = now[best];
 		const c = cs[best];
-		// Boxes measured for a layout the bar has just left (more cells than now): no position to read.
-		if (!c) return pos;
 		const f = Math.max(0, Math.min(1, (x - b.left) / Math.max(1, b.width)));
 		return c.start + f * (c.end - c.start);
 	}
 	let dragging = false;
+	// A press or drag with no position to read moves nothing, so it does not count as a move either (a
+	// move drops a play or restart still waiting to start).
+	function seekAt(clientX: number) {
+		const p = posAt(clientX);
+		if (p != null) onseek(p);
+	}
 	function down(e: PointerEvent) {
 		if ((e.target as HTMLElement).closest('[data-seg]')) return;
 		dragging = true;
 		track?.setPointerCapture(e.pointerId);
-		onseek(posAt(e.clientX));
+		seekAt(e.clientX);
 	}
 	function move(e: PointerEvent) {
-		if (dragging) onseek(posAt(e.clientX));
+		if (dragging) seekAt(e.clientX);
 	}
 	function up(e: PointerEvent) {
 		dragging = false;
