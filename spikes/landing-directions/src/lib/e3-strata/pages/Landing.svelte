@@ -676,10 +676,11 @@
 		}
 	}
 	/* the frame on top in the lowest windows: the frame keeps close to half the room under the header,
-	   the words keep enough for the name and the way in, and the name is a little smaller */
+	   the words keep enough for the name and the way in, and the name is a little smaller; however low
+	   the window, the words never take more than 65 % of that room, so the frame never closes up */
 	@media (max-aspect-ratio: 1/1) and (max-height: 360px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 360px), (max-width: 559px) and (max-height: 360px) {
 		.scroll {
-			--fb: max(108px, min(176px, calc((100svh - var(--ft)) * 0.55)));
+			--fb: min(max(108px, min(176px, calc((100svh - var(--ft)) * 0.55))), calc((100svh - var(--ft)) * 0.65));
 		}
 		.side {
 			top: calc(100svh - var(--fb) + 8px);
