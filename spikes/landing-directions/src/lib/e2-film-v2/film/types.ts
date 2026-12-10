@@ -8,26 +8,36 @@ export type Chart =
 	| { kind: 'forecast'; past: number[]; ahead: number[]; spread: number[]; now: number }
 	| { kind: 'fall'; flat: number[]; fall: number[] }
 	| { kind: 'pair'; a: number[]; b: number[] }
-	| { kind: 'band'; lo: number; hi: number; trail: number[] };
+	| { kind: 'band'; lo: number; hi: number; trail: number[] }
+	| { kind: 'odds'; cells: number[]; cols: number; cut: number };
 
 export type Reading = { title: string; rows: [string, string][]; chart: Chart };
 
 export type Run = {
-	/** Advance the model and write this frame's uniforms. The program is in use. */
-	frame(t: number, dt: number): void;
+	/**
+	 * Advance the model and write this frame's uniforms. The program is in use. `clip` is where the
+	 * frame's loop of film is (0..1), so what the model draws keeps time with the film.
+	 */
+	frame(t: number, dt: number, clip: number): void;
 	reading(lang: Lang): Reading;
 	dispose?(): void;
 };
 
 export type Scene = {
-	/** The photograph every other texture is registered to. */
-	base: string;
-	/** Further textures: uniform name → file. */
-	textures: Record<string, string>;
+	/**
+	 * The frame's files share a stem. `<stem>.webp` is the photograph; `-b` the same with the thing in
+	 * front taken out, `-f` that thing alone, `-d` the numbers registered to it (red: the thing the
+	 * colour is laid on, green: when the colour reaches it, blue: where the film moves), `.mp4` the
+	 * loop of film. `<stem>-p…` is the same set composed for a phone held upright.
+	 */
+	stem: string;
+	/** Further textures: uniform name → the end of the file's name (`e.png` → `<stem>-e.png`). */
+	more: Record<string, string>;
 	frag: string;
-	/** The point of the photograph kept in view when the frame is cropped (wide, then tall). */
+	/** The point of the photograph kept in view when the frame is cropped. */
 	focus: [number, number];
-	focusTall: [number, number];
+	/** Where the upright composition sits in the wide photograph: x, y, width, height (0..1). */
+	upright: [number, number, number, number];
 	/** OKLCH of the colour laid on: for the panel and the page around it. */
 	ink: { l: number; c: number; h: number };
 	/** `shown`: the frame has been seen with its reading already, so nothing need arrive again. */
@@ -72,8 +82,14 @@ export const rng = (seed: number) => {
 };
 /** Run a frame's model for a while before it is first seen, so its panel opens with a history. */
 export const warm = (run: Run, seconds = 24, dt = 0.05): Run => {
-	for (let t = -seconds; t < 0; t += dt) run.frame(t, dt);
+	for (let t = -seconds; t < 0; t += dt) run.frame(t, dt, (((t / 5) % 1) + 1) % 1);
 	return run;
 };
 export const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+/** A value read off a looped list at a phase 0..1, between its entries. */
+export const loopAt = (v: readonly number[], phase: number) => {
+	const x = (((phase % 1) + 1) % 1) * v.length;
+	const i = Math.floor(x) % v.length;
+	return v[i] + (v[(i + 1) % v.length] - v[i]) * (x - Math.floor(x));
+};

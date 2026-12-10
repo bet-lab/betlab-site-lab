@@ -41,8 +41,8 @@
 						alt=""
 						loading="lazy"
 						decoding="async"
-						style:--fx="{f.focusTall[0] * 100}%"
-						style:--fy="{f.focusTall[1] * 100}%"
+						style:--fx="{f.focus[0] * 100}%"
+						style:--fy="{f.focus[1] * 100}%"
 					/>
 				</span>
 				<span class="words">

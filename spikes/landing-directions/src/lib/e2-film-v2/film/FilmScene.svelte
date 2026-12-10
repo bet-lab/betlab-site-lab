@@ -1,15 +1,18 @@
 <script lang="ts">
 	// One frame of the film. A still of the frame is on the page from the first paint; once the frame
-	// is near the window a WebGL canvas draws the same photograph over it, with the reading laid on
-	// its things and moving. The canvas, everything it holds and its context are given up when the
-	// frame is far away, when the page is hidden and when the frame leaves. A context the browser
-	// takes away comes back with its restore event. Where the canvas cannot draw at all, the still
-	// stays. The panel's reading does not wait for the canvas: one moment of it stands from the start.
-	// With motion reduced the frame is drawn but holds still.
+	// is near the window a WebGL canvas draws it in layers: the photograph, the loop of film where
+	// something in it moves, the reading laid on its things, and the thing that stands in front. The
+	// reading arrives along a line that crosses the frame; however fast the page asked for it, its
+	// arrival takes long enough to be watched. The canvas, everything it holds and its context are
+	// given up when the frame is far away, when the page is hidden and when the frame leaves. A
+	// context the browser takes away comes back with its restore event. Where the canvas cannot draw
+	// at all, the still stays; where the film cannot play, the photograph stands in for it. The
+	// panel's reading does not wait for the canvas: one moment of it stands from the start. With
+	// motion reduced the frame is drawn but holds still.
 	import { onMount, tick, untrack } from 'svelte';
 	import { media, getSite } from '../context.js';
 	import { VS } from './glsl.js';
-	import { scenes, still } from './index.js';
+	import { UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { noGL, type Reading, type Run, type SceneId } from './types.js';
 
 	let {
@@ -21,6 +24,7 @@
 		alt = '',
 		bare = false,
 		driven = false,
+		drift = 0,
 		reading = $bindable(null)
 	}: {
 		scene: SceneId;
@@ -37,6 +41,8 @@
 		bare?: boolean;
 		/** `near` and `live` alone decide (frames stacked in one pinned stage). */
 		driven?: boolean;
+		/** Where the page is in its passage through the frame (-1 arriving … 1 leaving): what stands in front slides by it. */
+		drift?: number;
 		reading?: Reading | null;
 	} = $props();
 
@@ -45,8 +51,10 @@
 
 	let host: HTMLElement;
 	let canvas: HTMLCanvasElement | undefined = $state();
+	let video: HTMLVideoElement | undefined = $state();
 	let drawn = $state(false);
-	let tall = $state(false);
+	/** A phone held upright: the frame's upright composition and the files cut for it. */
+	let upright = $state(false);
 	/** The canvas cannot draw this frame (no WebGL, a shader or a file that does not load). */
 	let failed = $state(false);
 	/** The canvas was taken from a frame that was in view; its still stands in meanwhile. */
@@ -54,10 +62,12 @@
 	/** A canvas whose context was given up cannot take another: a new canvas takes its place. */
 	let gen = $state(0);
 
-	const focus = $derived(tall ? def.focusTall : def.focus);
+	const focus = $derived<[number, number]>(upright ? [0.5, 0.5] : def.focus);
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
+		const phone = matchMedia(UPRIGHT);
+		upright = phone.matches;
 		let ioSeen = false;
 		let ioClose = false;
 		const isSeen = () => untrack(() => driven) || ioSeen;
@@ -89,6 +99,16 @@
 		let last = 0;
 		let clock = 0;
 		let said = 0;
+		/** How much of the reading is on the frame now; it follows `read`. */
+		let shown = 0;
+		/** The texture the film's frames go to, the unit it is on, and whether one has arrived. */
+		let filmTex: WebGLTexture | null = null;
+		let filmUnit = 0;
+		let filmed = false;
+		let fresh = false;
+		// Safari before 15.4 and some engines have no per-frame call: there a new time means a new frame.
+		const byFrame = typeof HTMLVideoElement !== 'undefined' && 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+		let seenAt = -1;
 		/** The pixel ratio the canvas was last sized for. */
 		let ratio = 0;
 		const dense = () => Math.min(devicePixelRatio || 1, 2);
@@ -99,7 +119,7 @@
 		const tell = () => {
 			if (!paper) {
 				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true);
-				paper.frame(6, 0);
+				paper.frame(6, 0, 0);
 			}
 			told = untrack(() => site.lang);
 			reading = paper.reading(untrack(() => site.lang));
@@ -110,7 +130,6 @@
 			// The laid-out size, not the one a parent's slow zoom has scaled it to.
 			const cw = host.clientWidth;
 			const ch = host.clientHeight;
-			tall = cw / Math.max(ch, 1) < 1.2;
 			// A canvas that holds nothing keeps no drawing buffer.
 			if (!gl) return;
 			ratio = dense();
@@ -131,17 +150,42 @@
 			last = now;
 			const moving = !still_.matches;
 			if (moving) clock += dt;
-			// Cover the canvas with the 16:9 photograph around the frame's point of interest.
+			const d = untrack(() => def);
+			const up = untrack(() => upright);
+			// The colour follows where the page has asked it to be, no faster than its arrival can be watched.
+			const want = untrack(() => read);
+			if (!moving) shown = want;
+			else shown += Math.sign(want - shown) * Math.min(Math.abs(want - shown), dt / (want > shown ? 1.25 : 0.45));
+			// The film: a frame of it goes to its texture when a new one has come.
+			if (video && moving && video.readyState >= 2 && (fresh || (!byFrame && video.currentTime !== seenAt))) {
+				seenAt = video.currentTime;
+				fresh = false;
+				try {
+					gl.activeTexture(gl.TEXTURE0 + filmUnit);
+					gl.bindTexture(gl.TEXTURE_2D, filmTex);
+					gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video);
+					filmed = true;
+				} catch {
+					filmed = false;
+				}
+			}
+			const clip = filmed && video && video.duration ? video.currentTime / video.duration : moving ? (clock / 5) % 1 : 0;
+			// Cover the canvas with the picture (16:9, or the upright cut of it) around its point of interest.
 			const ac = canvas.width / canvas.height;
-			const ai = 16 / 9;
+			const map = up ? d.upright : ([0, 0, 1, 1] as const);
+			const ai = (16 / 9) * (map[2] / map[3]);
 			const [fx, fy] = untrack(() => focus);
 			const zw = ac > ai ? [1, ai / ac] : [ac / ai, 1];
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.uniform2f(loc.uRes, canvas.width, canvas.height);
 			gl.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy, zw[0], zw[1]);
+			gl.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
+			gl.uniform2f(loc.uPar, 0, moving ? untrack(() => drift) * 0.004 : 0);
 			gl.uniform1f(loc.uTime, moving ? clock : 6);
-			gl.uniform1f(loc.uRead, untrack(() => read));
-			run.frame(moving ? clock : 6, moving ? dt : 0);
+			gl.uniform1f(loc.uClip, clip);
+			gl.uniform1f(loc.uRead, shown);
+			gl.uniform1f(loc.uHasVideo, filmed && moving ? 1 : 0);
+			run.frame(moving ? clock : 6, moving ? dt : 0, clip);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 			if (!drawn) drawn = true;
 			if (now - said > 140) {
@@ -150,12 +194,19 @@
 				reading = run.reading(untrack(() => site.lang));
 			}
 			if (moving && isSeen() && untrack(() => live) && document.visibilityState === 'visible') raf = requestAnimationFrame(draw);
+			else video?.pause();
 		};
 		const kick = () => {
 			if (gl && run && !raf) {
 				last = 0;
 				raf = requestAnimationFrame(draw);
+				// The film runs only while the frame is watched. A browser that will not start it leaves the photograph.
+				if (video && video.src && !still_.matches && isSeen() && untrack(() => live) && document.visibilityState === 'visible') video.play().catch(() => {});
 			}
+		};
+		const onFilm = () => {
+			fresh = true;
+			video?.requestVideoFrameCallback?.(onFilm);
 		};
 
 		const load = (file: string, mine: number) =>
@@ -179,12 +230,20 @@
 				if (buf) gl.deleteBuffer(buf);
 				if (vao) gl.deleteVertexArray(vao);
 			}
+			if (video) {
+				video.pause();
+				video.removeAttribute('src');
+				video.load();
+			}
 			gl = null;
 			run = null;
 			prog = null;
 			buf = null;
 			vao = null;
 			textures = [];
+			filmTex = null;
+			filmed = false;
+			fresh = false;
 			drawn = false;
 		};
 
@@ -270,28 +329,45 @@
 				const at = c.getAttribLocation(prog, 'aXY');
 				c.enableVertexAttribArray(at);
 				c.vertexAttribPointer(at, 2, c.FLOAT, false, 0, 0);
-				for (const n of ['uRes', 'uCrop', 'uTime', 'uRead']) loc[n] = c.getUniformLocation(prog, n);
+				for (const n of ['uRes', 'uCrop', 'uMap', 'uFilm', 'uMatte', 'uPar', 'uTime', 'uClip', 'uRead', 'uHasVideo']) loc[n] = c.getUniformLocation(prog, n);
 
-				const names = ['uBase', ...Object.keys(d.textures)];
-				const files = [d.base, ...Object.values(d.textures)];
+				const stem = `${d.stem}${untrack(() => upright) ? '-p' : ''}`;
+				const names = ['uBase', 'uFront', 'uData', ...Object.keys(d.more)];
+				const files = [`${stem}-b.webp`, `${stem}-f.webp`, `${stem}-d.png`, ...Object.values(d.more).map((end) => `${stem}-${end}`)];
 				const imgs = await Promise.all(files.map((f) => load(f, mine)));
 				if (mine !== token || c.isContextLost()) return;
 				// The data textures hold numbers, not colours: nothing may convert them on the way in.
 				c.pixelStorei(c.UNPACK_COLORSPACE_CONVERSION_WEBGL, c.NONE);
 				c.pixelStorei(c.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-				imgs.forEach((img, i) => {
+				const texture = (i: number, name: string, src: TexImageSource | null) => {
 					const t = c.createTexture()!;
 					textures.push(t);
 					c.activeTexture(c.TEXTURE0 + i);
 					c.bindTexture(c.TEXTURE_2D, t);
-					c.texImage2D(c.TEXTURE_2D, 0, c.RGBA8, c.RGBA, c.UNSIGNED_BYTE, img);
+					if (src) c.texImage2D(c.TEXTURE_2D, 0, c.RGBA8, c.RGBA, c.UNSIGNED_BYTE, src);
+					else c.texImage2D(c.TEXTURE_2D, 0, c.RGBA8, 2, 2, 0, c.RGBA, c.UNSIGNED_BYTE, new Uint8Array(16));
 					c.texParameteri(c.TEXTURE_2D, c.TEXTURE_MIN_FILTER, c.LINEAR);
 					c.texParameteri(c.TEXTURE_2D, c.TEXTURE_MAG_FILTER, c.LINEAR);
 					c.texParameteri(c.TEXTURE_2D, c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE);
 					c.texParameteri(c.TEXTURE_2D, c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE);
-					c.uniform1i(c.getUniformLocation(prog!, names[i]), i);
+					c.uniform1i(c.getUniformLocation(prog!, name), i);
+					return t;
+				};
+				imgs.forEach((img, i) => {
+					texture(i, names[i], img);
 					img.src = '';
 				});
+				filmUnit = names.length;
+				filmTex = texture(filmUnit, 'uVideo', null);
+				const film = filmOf(untrack(() => scene));
+				c.uniform4f(loc.uFilm, film.box[0], film.box[1], film.box[2], film.box[3]);
+				c.uniform1f(loc.uMatte, film.matte);
+				if (video && !still_.matches) {
+					video.src = media(`${d.stem}.mp4`);
+					video.requestVideoFrameCallback?.(onFilm);
+				}
+				// A frame seen in colour before comes back in colour.
+				shown = resumed ? untrack(() => read) : Math.min(shown, untrack(() => read));
 				run = d.create(c, prog, resumed);
 				size();
 				kick();
@@ -350,7 +426,16 @@
 		watchDensity();
 		addEventListener('resize', resized);
 		document.addEventListener('visibilitychange', settle);
-		still_.addEventListener('change', kick);
+		// Motion turned off or on, or the phone turned: the frame is built again for what it now is.
+		const rebuild = () => {
+			upright = phone.matches;
+			const was = drawn;
+			clear();
+			resumed = standing = was;
+			settle();
+		};
+		still_.addEventListener('change', rebuild);
+		phone.addEventListener('change', rebuild);
 		tell();
 
 		// The parent turning a frame on or off, or laying the reading on by scroll.
@@ -379,20 +464,25 @@
 			density?.removeEventListener('change', denser);
 			removeEventListener('resize', resized);
 			document.removeEventListener('visibilitychange', settle);
-			still_.removeEventListener('change', kick);
+			still_.removeEventListener('change', rebuild);
+			phone.removeEventListener('change', rebuild);
 			release(false, true);
 		};
 	});
 </script>
 
 <div class="frame" bind:this={host} style:--fx="{focus[0] * 100}%" style:--fy="{focus[1] * 100}%">
-	<img
-		src={media(bare && !(failed || (standing && read >= 0.99)) ? def.base : still(scene))}
-		{alt}
-		fetchpriority={eager ? 'high' : 'auto'}
-		loading={eager ? 'eager' : 'lazy'}
-		decoding="async"
-	/>
+	<picture>
+		<source media={UPRIGHT} srcset={media(bare && !(failed || (standing && read >= 0.99)) ? photo(scene, true) : still(scene, 'p'))} />
+		<img
+			src={media(bare && !(failed || (standing && read >= 0.99)) ? photo(scene) : still(scene))}
+			{alt}
+			fetchpriority={eager ? 'high' : 'auto'}
+			loading={eager ? 'eager' : 'lazy'}
+			decoding="async"
+		/>
+	</picture>
+	<video bind:this={video} muted loop playsinline preload="auto" poster={media(photo(scene, upright))} aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
 	{/key}
@@ -406,6 +496,7 @@
 		background: var(--film);
 	}
 	img,
+	video,
 	canvas {
 		position: absolute;
 		inset: 0;
@@ -416,6 +507,11 @@
 	img {
 		object-fit: cover;
 		object-position: var(--fx) var(--fy);
+	}
+	/* The film is read by the canvas, frame by frame; it is not itself looked at. */
+	video {
+		opacity: 0;
+		pointer-events: none;
 	}
 	canvas {
 		opacity: 0;

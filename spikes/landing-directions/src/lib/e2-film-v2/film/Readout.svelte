@@ -19,7 +19,7 @@
 	const chart = $derived(reading.chart);
 	/** Which mark each of the two lines answers to in the chart. */
 	const keys = $derived(
-		({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''] } as const)[chart.kind]
+		({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'] } as const)[chart.kind]
 	);
 </script>
 
@@ -46,6 +46,13 @@
 			<path class="fill" d={area(chart.a, chart.b)} />
 			<path class="plain" d={path(chart.b)} />
 			<path class="inkline" d={path(chart.a)} />
+		{:else if chart.kind === 'odds'}
+			{@const rows = Math.ceil(chart.cells.length / chart.cols)}
+			{@const cw = W / chart.cols}
+			{@const ch = (H - 2) / rows}
+			{#each chart.cells as q, i (i)}
+				<rect class="ink" x={(i % chart.cols) * cw + 1} y={Math.floor(i / chart.cols) * ch + 1} width={cw - 2} height={ch - 2} fill-opacity={(0.1 + 0.9 * q).toFixed(3)} />
+			{/each}
 		{:else}
 			{@const last = chart.trail[chart.trail.length - 1]}
 			<rect class="zone" x="0" width={W} y={y(chart.hi)} height={y(chart.lo) - y(chart.hi)} />
@@ -64,19 +71,22 @@
 </aside>
 
 <style>
+	/* A slate laid on the film: square, the film showing dimly through it, one hairline all round. */
 	.readout {
 		box-sizing: border-box;
-		width: 288px;
-		padding: 14px 16px 13px;
-		border-radius: 6px;
-		background: #0f1418;
+		width: 320px;
+		padding: 16px 18px 15px;
+		border: 1px solid rgb(255 255 255 / 0.16);
+		background: rgb(13 18 22 / 0.78);
+		-webkit-backdrop-filter: blur(14px) saturate(1.1);
+		backdrop-filter: blur(14px) saturate(1.1);
 		color: #fff;
-		font-size: 13px;
-		line-height: 1.35;
+		font-size: 14px;
+		line-height: 1.36;
 	}
 	.what {
-		margin: 0 0 10px;
-		color: rgb(255 255 255 / 0.72);
+		margin: 0 0 12px;
+		color: rgb(255 255 255 / 0.8);
 		text-wrap: balance;
 	}
 	svg {
@@ -91,7 +101,7 @@
 	.inkline,
 	.plain {
 		fill: none;
-		stroke-width: 1.6;
+		stroke-width: 1.5;
 		stroke-linejoin: round;
 		stroke-linecap: round;
 		vector-effect: non-scaling-stroke;
@@ -123,9 +133,9 @@
 		vector-effect: non-scaling-stroke;
 	}
 	dl {
-		margin: 10px 0 0;
+		margin: 12px 0 0;
 		display: grid;
-		gap: 3px;
+		gap: 4px;
 	}
 	dl div {
 		display: flex;
@@ -134,7 +144,7 @@
 		gap: 12px;
 	}
 	dt {
-		color: rgb(255 255 255 / 0.74);
+		color: rgb(255 255 255 / 0.8);
 		display: flex;
 		align-items: center;
 		gap: 7px;
@@ -142,7 +152,8 @@
 	dd {
 		margin: 0;
 		font-family: var(--mono);
-		font-size: 12.5px;
+		font-size: 14px;
+		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
 	}
@@ -172,6 +183,9 @@
 		.readout {
 			width: 100%;
 			padding: 12px 14px 11px;
+			background: #0d1216;
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
 		}
 	}
 </style>

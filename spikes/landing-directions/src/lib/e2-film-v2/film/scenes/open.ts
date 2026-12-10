@@ -1,53 +1,66 @@
-// The opening frame: a rooftop plant over the city. The clouds drift (the sky is moved along a slow
-// flow, two phases blended so it never jumps), and the condensing units take colour one after
-// another along the row: the heat each is rejecting now.
+// The opening frame: a row of condensing units on a roof, the city behind. The sky is the film's
+// own; the units take colour one after another along the row, each as deep as the heat it is
+// rejecting now, and the air above the row wavers with that heat.
 import { HEAD } from '../glsl.js';
-import { U, type Scene } from '../types.js';
+import { meta } from '../meta.js';
+import { U, clamp, rng, type Scene } from '../types.js';
 
+const N = meta.open.units;
+const B = [...meta.open.unit_runs.map((r) => r[0]), meta.open.unit_runs[N - 1][1]].map((v) => (v / 1920).toFixed(5)).join(', ');
 const frag = `${HEAD}
-uniform sampler2D uD; // r: sky, g: units, b: order along the row
+uniform sampler2D uMore; // green: the air just above the row
+uniform float uLoad[${N}];
+const float EDGE[${N + 1}] = float[](${B});
 uniform float uBloom;
 void main() {
 	vec2 p = photo();
-	vec3 c = texture(uBase, p).rgb;
-	vec4 d = texture(uD, p);
-	if (d.r > 0.003) {
-		const float T = 44.0;
-		const vec2 dir = vec2(0.026, 0.0018);
-		float a = fract(uTime / T), b = fract(uTime / T + 0.5);
-		vec2 pa = p - dir * (a - 0.5), pb = p - dir * (b - 0.5);
-		float wa = 1.0 - abs(2.0 * a - 1.0);
-		vec3 s = mix(texture(uBase, pb).rgb, texture(uBase, pa).rgb, wa);
-		float k = d.r * mix(texture(uD, pb).r, texture(uD, pa).r, wa);
-		c = mix(c, s, k);
+	vec3 m = texture(uMore, p).rgb;
+	// Heat haze over the row: the plate behind it is read a hair to the side.
+	vec2 q = p;
+	if (m.g > 0.01) {
+		float n1 = vnoise(vec2(p.x * 90.0, p.y * 70.0 - uTime * 1.6));
+		float n2 = vnoise(vec2(p.x * 41.0 + 7.0, p.y * 52.0 - uTime * 1.1));
+		q += vec2(n1 - 0.5, (n2 - 0.5) * 0.6) * 0.0028 * m.g * uBloom;
 	}
-	if (d.g > 0.003) {
-		float load = 0.6 + 0.4 * sin(d.b * 15.0 - uTime * 0.85) * (0.62 + 0.38 * sin(d.b * 5.3 + uTime * 0.21));
-		float come = 1.0 - smoothstep(uBloom - 0.2, uBloom, d.b);
-		float amt = d.g * uRead * come;
-		c = stain(c, amt * 0.94, clamp(load, 0.0, 1.0), 30.0, 0.2, 0.74, 0.12);
+	vec3 d = texture(uData, q).rgb;
+	vec3 c = plate(q, d.b);
+	if (d.r > 0.003) {
+		// Where along the row: the units' own boundaries, with a soft seam between neighbours.
+		float x = wide(p).x, s = 0.0;
+		for (int i = 0; i < ${N}; i++) if (x >= EDGE[i]) s = float(i) + clamp((x - EDGE[i]) / (EDGE[i + 1] - EDGE[i]), 0.0, 1.0);
+		float t = clamp(s - 0.5, 0.0, ${N - 1}.0 - 0.001);
+		int k = int(floor(t));
+		float load = mix(uLoad[k], uLoad[k + 1], smoothstep(0.3, 0.7, t - float(k)));
+		float on = smoothstep(-0.04, 0.05, uBloom * 1.1 - s / ${N}.0);
+		float amt = d.r * on * uRead;
+		c = stain(c, amt * 0.93, load, 30.0, 0.2, 0.74, 0.1);
 		c = grain(c, amt);
 	}
-	o = vec4(c, 1.0);
+	o = vec4(under(c, p), 1.0);
 }`;
 
 export const open: Scene = {
-	base: 'open.webp',
-	textures: { uD: 'open-d.png' },
+	stem: 'open',
+	more: { uMore: 'e.png' },
 	frag,
-	focus: [0.42, 0.78],
-	focusTall: [0.36, 0.86],
+	focus: [0.4, 0.74],
+	upright: [0.03, 0, 0.5, 1],
 	ink: { l: 0.62, c: 0.19, h: 30 },
 	create(gl, prog, shown) {
 		const u = U(gl, prog);
+		const r = rng(77031);
+		// Each unit follows the building's load in its own time: some run hard while others idle.
+		const ph = Array.from({ length: N }, () => [r() * 6.28, 0.5 + r() * 0.5, r() * 6.28]);
+		const load = new Float32Array(N);
 		let t0 = -1;
 		return {
 			frame(t, dt) {
 				if (t0 < 0) t0 = t;
+				for (let i = 0; i < N; i++) load[i] = clamp(0.62 + 0.3 * Math.sin(t * 0.42 * ph[i][1] + ph[i][0]) + 0.1 * Math.sin(t * 1.1 + ph[i][2]), 0.18, 1);
+				gl.uniform1fv(u('uLoad[0]'), load);
 				// The film runs bare for a beat, then the colour comes along the row. A frame held still
 				// (motion reduced), or one already seen in colour, has it all.
-				const s = dt === 0 || shown ? 1 : Math.max(0, t - t0 - 1.1) / 2.4;
-				gl.uniform1f(u('uBloom'), Math.min(s, 1) * 1.25);
+				gl.uniform1f(u('uBloom'), dt === 0 || shown ? 1 : Math.min(1, Math.max(0, t - t0 - 0.9) / 2.6));
 			},
 			reading: () => ({ title: '', rows: [], chart: { kind: 'bars', bars: [], mark: 0 } })
 		};

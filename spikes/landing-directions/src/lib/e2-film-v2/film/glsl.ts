@@ -1,18 +1,31 @@
-// Shader text every film frame shares: where a canvas pixel falls on the photograph, colour in
-// OKLCH (so a stain keeps the photograph's own light and grain), and a little noise.
+// Shader text every film frame shares: where a canvas pixel falls on the photograph, the layers of
+// a frame (the plate, the film that moves in it, the thing in front), colour in OKLCH (so a stain
+// keeps the photograph's own light and grain), the line the colour arrives along, and a little noise.
 
 export const VS = `#version 300 es
 in vec2 aXY;
 void main() { gl_Position = vec4(aXY, 0.0, 1.0); }`;
 
-/** `suv` is the point on the 16:9 photograph (origin at its top left); `uRead` is how much of the
- *  reading is laid on (0 the bare film, 1 all of it). */
+/**
+ * `photo()` is the point on the frame's picture (origin at its top left); `wide()` is the same point
+ * on the 16:9 photograph the measurements were taken from (an upright frame is a part of it).
+ * `uRead` is how much of the reading is laid on (0 the bare film, 1 all of it).
+ */
 export const HEAD = `#version 300 es
 precision highp float;
 uniform sampler2D uBase;
+uniform sampler2D uFront;
+uniform sampler2D uData;
+uniform sampler2D uVideo;
+uniform float uHasVideo;
+uniform vec4 uFilm;
+uniform float uMatte;
 uniform vec2 uRes;
 uniform vec4 uCrop;
+uniform vec4 uMap;
+uniform vec2 uPar;
 uniform float uTime;
+uniform float uClip;
 uniform float uRead;
 out vec4 o;
 
@@ -41,15 +54,20 @@ vec3 labToLin(vec3 lab) {
 		-1.2684380046 * lms.x + 2.6097574011 * lms.y - 0.3413193965 * lms.z,
 		-0.0041960863 * lms.x - 0.7034186147 * lms.y + 1.7076147010 * lms.z);
 }
-// OKLCH to sRGB; chroma is reduced (not clipped per channel) until it fits, so the hue holds.
+// OKLCH to sRGB. Chroma that does not fit is brought down to what does (found by halving, so a wide
+// stain has no steps in it), not clipped per channel: the hue holds.
+bool fits(vec3 lin) { return all(greaterThanEqual(lin, vec3(-0.0005))) && all(lessThanEqual(lin, vec3(1.0005))); }
 vec3 lch(float L, float C, float hdeg) {
 	float h = radians(hdeg);
 	vec2 ab = vec2(cos(h), sin(h));
 	vec3 lin = labToLin(vec3(L, C * ab));
-	for (int i = 0; i < 5; i++) {
-		if (all(greaterThanEqual(lin, vec3(-0.0005))) && all(lessThanEqual(lin, vec3(1.0005)))) break;
-		C *= 0.85;
-		lin = labToLin(vec3(L, C * ab));
+	if (!fits(lin)) {
+		float lo = 0.0, hi = C;
+		for (int i = 0; i < 7; i++) {
+			float mid = 0.5 * (lo + hi);
+			if (fits(labToLin(vec3(L, mid * ab)))) lo = mid; else hi = mid;
+		}
+		lin = labToLin(vec3(L, lo * ab));
 	}
 	return toSrgb(clamp(lin, 0.0, 1.0));
 }
@@ -60,6 +78,7 @@ vec3 stain(vec3 c, float amt, float depth, float hue, float cmax, float lmul, fl
 	float L = lab.x * mix(1.0, lmul, depth) + lift * depth * (1.0 - lab.x);
 	return mix(c, lch(L, cmax * depth, hue), clamp(amt, 0.0, 1.0));
 }
+float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -74,6 +93,35 @@ float fbm(vec2 p) {
 vec2 photo() {
 	vec2 uv = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) / uRes;
 	return uCrop.xy + uv * uCrop.zw;
+}
+vec2 wide(vec2 p) { return uMap.xy + p * uMap.zw; }
+// The loop of film covers a part of the wide photograph (\`uFilm\`); where it carries a matte of what
+// moves in it, the matte is its right half.
+vec2 filmAt(vec2 p) { return clamp((wide(p) - uFilm.xy) / uFilm.zw, 0.003, 0.997); }
+// The plate, with the frame's loop of film where something in it moves.
+vec3 plate(vec2 p, float moves) {
+	vec3 c = texture(uBase, p).rgb;
+	if (uHasVideo > 0.5 && moves > 0.003) {
+		vec2 q = filmAt(p);
+		q.x *= 1.0 - 0.5 * uMatte;
+		c = mix(c, texture(uVideo, q).rgb, moves);
+	}
+	return c;
+}
+float matte(vec2 p) {
+	vec2 q = filmAt(p);
+	return texture(uVideo, vec2(0.5 + q.x * 0.5, q.y)).r;
+}
+// The thing that stands in front of the plate: nearer, so it slides a little as the page moves.
+vec4 before(vec2 p) { return texture(uFront, p - uPar); }
+vec3 under(vec3 c, vec2 p) { vec4 f = before(p); return mix(c, f.rgb, f.a); }
+// The colour arrives along a line that crosses the frame as the reading comes on. \`a\` is when the
+// line reaches a point (0 first … 1 last).
+float lineAt() { return uRead * 1.22 - 0.11; }
+float come(float a) { return smoothstep(-0.03, 0.03, lineAt() - a); }
+float brink(float a) {
+	float d = (lineAt() - a) / 0.032;
+	return exp(-d * d) * smoothstep(0.0, 0.05, uRead) * (1.0 - smoothstep(0.93, 1.0, uRead));
 }
 // A grain of dither where colour was laid, so a wide stain does not band.
 vec3 grain(vec3 c, float amt) { return c + (hash(gl_FragCoord.xy + uTime) - 0.5) / 255.0 * 1.6 * amt; }

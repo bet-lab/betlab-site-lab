@@ -1,81 +1,70 @@
-// Indoor and urban environment: a room with an open window over a street. Outside, the wind over
-// the city is one teal, deeper where it gusts; through the open casement the cool air comes in and
-// lies over the floor, further when the wind is up. The curtain moves (frames of its own loop over
-// the still photograph). The panel draws thermal comfort at the desk (PMV) against the comfort band.
+// Indoor and urban environment: a room with its window open, someone at a desk. The colour is the
+// cool air that has come in, and it moves the way that air moves: the flow was computed for this
+// room (buoyancy-driven, incompressible, with the desk and the person standing in it), so the air
+// falls from the window, runs along the floor, parts round the desk, rises where the person warms
+// it and returns under the ceiling. The gusts are the film's: the curtain and the air share one
+// wind. The panel draws the thermal comfort (PMV) at the desk against the comfort band.
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { pmv } from '../physics.js';
-import { U, clamp, gauss, ring, rng, warm, type Scene } from '../types.js';
+import { U, clamp, loopAt, ring, warm, type Scene } from '../types.js';
 
-const S = meta.s5;
+const M = meta.environment;
 const frag = `${HEAD}
-uniform sampler2D uD; // r: outdoors seen through the glass, g: floor and wall, b: where the curtain moves
-uniform sampler2D uCurtain;
-uniform float uFrame;
+uniform sampler2D uMore; // red, green: the air's velocity (0.5 is still), blue: what stands in front of the air
 uniform float uGust;
 uniform float uPool;
 uniform float uDrift;
-const vec4 BOX = vec4(${S.bbox.map((v) => v.toFixed(5)).join(', ')});
-const vec2 GRID = vec2(${S.cols}.0, ${S.rows}.0);
-const float FRAMES = ${S.frames}.0;
-const vec2 INLET = vec2(${S.inlet[0].toFixed(5)}, ${S.inlet[1].toFixed(5)});
-vec3 curtain(vec2 q, float k) {
-	vec2 ts = 1.0 / GRID;
-	return texture(uCurtain, (vec2(mod(k, GRID.x), floor(k / GRID.x)) + q) * ts).rgb;
+const float K = ${M.vel_scale.toFixed(2)};
+vec2 vel(vec2 p) { return (texture(uMore, p).rg - 0.5) * 2.0 * K; }
+// Streaks carried by the flow: fine noise smeared along the air's path (so it draws the streamlines)
+// and moved downstream, in two phases that hand over to each other so it travels without jumping.
+float streak(vec2 q, vec2 dir, vec2 shift) {
+	float s = 0.0;
+	for (int k = -4; k <= 4; k++) s += vnoise((q + dir * float(k) * 0.0052 - shift) * vec2(96.0));
+	return s / 9.0;
+}
+float carried(vec2 p, vec2 v) {
+	vec2 q = p * vec2(1.7778, 1.0);
+	float sp = length(v);
+	vec2 dir = v / max(sp, 1e-4);
+	float a = fract(uDrift), b = fract(uDrift + 0.5);
+	float wa = 1.0 - abs(2.0 * a - 1.0);
+	float n = mix(streak(q, dir, v * 0.2 * (b - 0.5)), streak(q, dir, v * 0.2 * (a - 0.5)), wa);
+	return clamp((n - 0.5) * 3.2 + 0.5, 0.0, 1.0);
 }
 void main() {
 	vec2 p = photo();
-	vec3 c = texture(uBase, p).rgb;
-	vec4 d = texture(uD, p);
-	if (d.b > 0.004) {
-		vec2 q = clamp((p - BOX.xy) / (BOX.zw - BOX.xy), vec2(0.004), vec2(0.996));
-		float k0 = mod(floor(uFrame), FRAMES);
-		c = mix(c, mix(curtain(q, k0), curtain(q, mod(k0 + 1.0, FRAMES)), fract(uFrame)), d.b);
-	}
-	float laid = 0.0;
-	if (d.b > 0.004) {
-		// The curtain is what the wind moves: its cloth takes the colour, deeper in a gust.
-		vec3 lab = toLab(c);
-		float cloth = smoothstep(0.5, 0.72, lab.x) * (1.0 - smoothstep(0.02, 0.07, length(lab.yz)));
-		laid = d.b * cloth * uRead * (0.4 + 0.6 * uGust);
-		c = stain(c, laid * 0.9, 1.0, 197.0, 0.12, 0.9, 0.0);
-	}
+	vec3 d = texture(uData, p).rgb;
+	vec3 c = plate(p, d.b);
+	float amt = 0.0;
 	if (d.r > 0.004) {
-		// Wind: long streaks moving toward the open window.
-		float s1 = fbm(vec2(p.x * 2.4 + uDrift, p.y * 12.0 + 0.35 * sin(p.x * 5.0 + uDrift)));
-		float s2 = fbm(vec2(p.x * 6.0 + uDrift * 1.8, p.y * 36.0));
-		float w = smoothstep(0.42, 0.7, 0.66 * s1 + 0.34 * s2) * (0.4 + 0.6 * uGust);
-		float out_ = d.r * uRead * w;
-		laid = max(laid, out_);
-		c = stain(c, out_ * 0.9, 1.0, 197.0, 0.115, 0.94, 0.08);
+		vec3 m = texture(uMore, p).rgb;
+		vec2 v = vel(p);
+		float sp = length(v);
+		float n = carried(p, v);
+		// How much cool air is here now: the computed mean, breathing with the gusts, thinner where
+		// the pool has not yet built up, and streaked along the flow where the air is moving.
+		float reach = smoothstep(0.0, 0.5, d.r + (uPool - 0.5) * 0.5);
+		float cool = d.r * reach * (0.72 + 0.28 * uGust) * mix(1.0, 0.42 + 1.1 * n, clamp(sp * 4.0, 0.0, 0.9));
+		cool = clamp(cool * 1.25, 0.0, 1.0);
+		// It passes behind the desk and the person, and half shows through the curtain.
+		amt = smoothstep(0.02, 0.3, cool) * come(d.g) * (1.0 - m.b);
+		c = stain(c, amt * (0.42 + 0.5 * cool), cool, 197.0, 0.115, 1.12, 0.3);
+		c += brink(d.g) * d.r * (1.0 - m.b) * vec3(0.03, 0.1, 0.11);
 	}
-	if (d.g > 0.004) {
-		// Cool air from the window, spreading over the floor.
-		float far = length((p - INLET) * vec2(1.0, 1.5));
-		float reach = 0.1 + 0.46 * uPool;
-		float edge = far + 0.06 * (fbm(p * 9.0 + vec2(uDrift * 0.6, 0.0)) - 0.5);
-		float body = 1.0 - smoothstep(reach * 0.5, reach, edge);
-		float w = body * (0.5 + 0.5 * fbm(vec2(p.x * 7.0 + uDrift * 0.9, p.y * 18.0)));
-		// It lies on the floor; the wall takes a little just above it.
-		float rise = mix(0.9072, 0.8157, clamp(p.x / 0.3676, 0.0, 1.0)) - p.y;
-		float amt = d.g * uRead * w * (1.0 - smoothstep(0.0, 0.07, rise));
-		laid = max(laid, amt);
-		c = stain(c, amt * 0.92, 1.0, 197.0, 0.14, 1.0, 0.22);
-	}
-	o = vec4(grain(c, laid), 1.0);
+	o = vec4(grain(under(c, p), amt), 1.0);
 }`;
 
 export const environment: Scene = {
-	base: 's5.webp',
-	textures: { uD: 's5-d.png', uCurtain: 's5-curtain.webp' },
+	stem: 'env',
+	more: { uMore: 'e.png' },
 	frag,
-	focus: [0.42, 0.7],
-	focusTall: [0.36, 0.72],
+	focus: [0.45, 0.62],
+	upright: [0.3, 0, 0.5, 1],
 	ink: { l: 0.7, c: 0.11, h: 197 },
 	create(gl, prog) {
 		const u = U(gl, prog);
-		const r = rng(5519);
-		let x = 0;
 		let gust = 0.45;
 		let pool = 0.4;
 		let drift = 0;
@@ -85,16 +74,16 @@ export const environment: Scene = {
 		let v = 0.15;
 		const trail = ring(40, 0.5);
 		return warm({
-			frame(t, dt) {
-				x += -0.5 * x * dt + 0.42 * Math.sqrt(dt) * gauss(r);
-				gust = clamp(0.48 + 0.26 * Math.sin(t * 0.33) + x);
+			frame(t, dt, clip) {
+				// The wind is the film's: how far the curtain is blown in, in this frame of the loop.
+				const blown = loopAt(M.gust, clip);
+				gust += (clamp(0.25 + 0.75 * blown) - gust) * (1 - Math.exp(-dt / 0.35));
 				pool += (gust - pool) * (1 - Math.exp(-dt / 3.5));
-				drift += dt * (0.05 + 0.24 * gust);
+				drift += dt * (0.05 + 0.2 * gust);
 				// At the desk: the cool air's reach sets the air's temperature and speed there.
 				ta = 25.4 - 2.6 * pool;
 				v = 0.06 + 0.34 * pool;
 				vote = pmv(ta, ta + 0.8, v, 55);
-				gl.uniform1f(u('uFrame'), (t * S.fps) % S.frames);
 				gl.uniform1f(u('uGust'), gust);
 				gl.uniform1f(u('uPool'), pool);
 				gl.uniform1f(u('uDrift'), drift);
