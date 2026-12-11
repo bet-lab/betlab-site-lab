@@ -42,7 +42,7 @@
 					{@const ph = photoOf(p)}
 					<li class="card" data-member={p.slug}>
 						<div class="pic" data-pic>
-							{#if ph}<img {...ph} sizes="(max-width: 1023px) 120px, 176px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
+							{#if ph}<img {...ph} sizes="(max-width: 1026px) 120px, (max-width: 1504px) 11.7vw, 176px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
 							<a href={site.to(`${here}${p.slug}/`)} onclick={() => leave(here, prefix, p.slug, list)}>{p.name}</a>

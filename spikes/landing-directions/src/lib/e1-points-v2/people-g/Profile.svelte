@@ -56,7 +56,7 @@
 <article class="wrap page" data-page>
 	<header class={['band', { lone: !aside }]}>
 		<div class="pic" data-pic style:view-transition-name={picName(PREFIX, p.slug)}>
-			{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 1154px) 150px, (max-width: 1692px) 13vw, 220px" alt={p.name} decoding="async" />{/if}
+			{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 937px) 150px, (max-width: 1100px) 16vw, (max-width: 1154px) 150px, (max-width: 1692px) 13vw, 220px" alt={p.name} decoding="async" />{/if}
 		</div>
 		<div class="who">
 			<p class="label">{groupName(p.group, lang)}</p>

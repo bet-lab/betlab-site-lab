@@ -12,8 +12,8 @@ const bios: Record<string, Text> = {
 		ko: 'Wonjun Choi는 전남대학교 건축학부 부교수이며 betlab을 이끌고 있습니다. 연구실은 건축물리와 데이터 과학으로 건축 환경의 에너지 · 환경 문제를 다룹니다. 논문은 열전도의 엑서지 해석과 보어홀 열교환기의 열응답 시험에서 부하와 온도를 예측하는 딥러닝 모델까지 이어집니다.'
 	},
 	'habin-jo': {
-		en: "Habin Jo is a student in the integrated master's and doctoral program in betlab, with a research interest in exergy analysis of the built environment. Habin Jo has written on exergy analysis of heat conduction, of an electric resistance water heater, and of the ground and ground heat exchanger in a ground source heat pump system. Another paper models the refrigerant cycle of an air-source heat pump boiler.",
-		ko: 'Habin Jo는 betlab의 석박사 통합과정 학생이며, 관심 연구는 건축 환경의 엑서지 해석입니다. 열전도, 전기저항 온수기, 그리고 지열 히트펌프 시스템의 지반과 지중 열교환기에 대한 엑서지 해석 논문을 썼습니다. 공기열원 히트펌프 보일러의 냉매 사이클을 모델링한 논문도 있습니다.'
+		en: "Habin Jo is a student in the integrated master's and doctoral program in betlab, with a research interest in exergy analysis of the built environment. Habin Jo has written on exergy analysis of heat conduction and of an electric resistance water heater, and on the dynamic exergy characteristics of the ground and ground heat exchanger in a ground source heat pump system. Another paper models the refrigerant cycle of an air-source heat pump boiler.",
+		ko: 'Habin Jo는 betlab의 석박사 통합과정 학생이며, 관심 연구는 건축 환경의 엑서지 해석입니다. 열전도와 전기저항 온수기의 엑서지 해석, 그리고 지열 히트펌프 시스템에서 지반과 지중 열교환기의 동적 엑서지 특성에 관한 논문을 썼습니다. 공기열원 히트펌프 보일러의 냉매 사이클을 모델링한 논문도 있습니다.'
 	},
 	'suhyun-park': {
 		en: "Suhyun Park is a master's student in betlab, with a research interest in exergy analysis of energy systems. Suhyun Park has written on the dynamic exergy characteristics of the ground and ground heat exchanger in a ground source heat pump system.",

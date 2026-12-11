@@ -57,7 +57,7 @@
 <article class="wrap page" data-page>
 	<header class={['head', { lone: !bio }]}>
 		<div class="pic" data-pic style:view-transition-name={picName(PREFIX, p.slug)}>
-			{#if ph}<img {...ph} sizes="(max-width: 900px) 112px, (max-width: 1100px) 132px, (max-width: 1244px) 112px, (max-width: 1644px) 9vw, 148px" alt={p.name} decoding="async" />{/if}
+			{#if ph}<img {...ph} sizes="(max-width: 933px) 112px, (max-width: 1100px) 12vw, (max-width: 1244px) 112px, (max-width: 1644px) 9vw, 148px" alt={p.name} decoding="async" />{/if}
 		</div>
 		<div class="who">
 			<p class="label">{groupName(p.group, lang)}</p>
@@ -79,7 +79,8 @@
 							{#each standing.affiliation.split(', ') as part, i (part)}{i ? ', ' : ''}<span class="unit">{part}</span>{/each}
 						</dd>
 						{#if p.email}
-							<dd class="mail" lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></dd>
+							<dt class="next">{t.email[lang]}</dt>
+							<dd lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></dd>
 						{/if}
 					</div>
 				{:else if p.email}
@@ -276,8 +277,9 @@
 		font-size: 16.5px;
 		line-height: 1.5;
 	}
-	.strip .mail {
-		margin-top: 12px;
+	/* a second term in the same cell (the faculty's email under the affiliation) */
+	.strip .next {
+		margin-top: 18px;
 	}
 	.strip .edu {
 		font-size: 15.5px;
