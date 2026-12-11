@@ -72,16 +72,17 @@
 		};
 		// The part already reached is reached again, with no new entry: the router would focus only a part
 		// that takes the focus, so the keyboard is brought there the way the router does it after a
-		// navigation — the part becomes where Tab goes on from, without keeping the focus. A part (the page,
-		// an area's papers) never takes the focus itself, or a click on its text would move Tab back to it.
+		// navigation — the part becomes where Tab goes on from, without keeping the focus. No part (the page,
+		// a kind of papers, a tool) takes the focus itself, or a click on its text would move Tab back to it.
 		const again = (hash: string) => {
 			const part = document.getElementById(decodeURIComponent(hash.slice(1)));
 			if (!part) return;
 			part.scrollIntoView();
 			const kept = part.getAttribute('tabindex');
-			if (kept === null) part.setAttribute('tabindex', '-1');
+			part.setAttribute('tabindex', '-1');
 			part.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
 			if (kept === null) part.removeAttribute('tabindex');
+			else part.setAttribute('tabindex', kept);
 		};
 		// before the router's own handling of the click
 		document.addEventListener('click', toPart, true);

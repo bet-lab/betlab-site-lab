@@ -141,7 +141,7 @@
 
 <div class="wrap list" bind:this={list}>
 	{#each parts as k (k.id)}
-		<section class="kind" id={k.id} tabindex="-1">
+		<section class="kind" id={k.id}>
 			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
 			{#each k.years as group (group.year)}
 				<section class="year">
@@ -219,10 +219,6 @@
 	}
 	.kind {
 		scroll-margin-top: calc(var(--head) + 150px);
-	}
-	/* a part takes the focus when a link leads to it, without a ring around the whole list */
-	.kind:focus {
-		outline: none;
 	}
 	.kind + .kind {
 		margin-top: clamp(72px, 8vw, 112px);
