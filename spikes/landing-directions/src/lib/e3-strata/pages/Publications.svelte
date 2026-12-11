@@ -28,6 +28,7 @@
 	onNavigate(({ from, to, type }) => {
 		if (!to || from?.url.pathname !== to.url.pathname) return;
 		area = areaOf(to.url);
+		heading = null;
 		// only the press's own move keeps the place; a way back or forward puts back the one it left
 		if (type !== 'popstate' && pressed?.href === to.url.href) disableScrollHandling();
 		else pressed = null;
@@ -40,6 +41,7 @@
 		const next = areaOf(to?.url);
 		const moved = next !== area;
 		area = next;
+		heading = null;
 		const kind = to?.url.hash.slice(1);
 		if (type !== 'link' || !moved || !kind) return;
 		void tick().then(() => {
@@ -49,6 +51,14 @@
 			place.focus({ preventScroll: true });
 		});
 	});
+
+	/**
+	 * The area a move under way is taking the list to — a press, or a way back or forward (its address
+	 * is already in place) — until the list follows it. The router lets only its latest move change the
+	 * list, so that move lands on the latest press or way back, and the area is then the list's own.
+	 */
+	let heading: TopicId | 'all' | null = null;
+	const went = () => (heading = areaOf(new URL(location.href)));
 
 	/** the area pressed: its move keeps the place, and the focus goes back to it */
 	let pressed: { at: HTMLElement; href: string } | null = null;
@@ -64,8 +74,7 @@
 	 * with the entry before — after a link to a place on this page — and a way back would then pass over
 	 * the hooks and the place.) The router resets to it, so it puts the places back; the press itself
 	 * keeps the place (no scroll of the router) and gives the focus back to the area. The place on the
-	 * page (#journal …) is left out of the address: the list it pointed into has changed. The area
-	 * already shown does nothing.
+	 * page (#journal …) is left out of the address: the list it pointed into has changed.
 	 */
 	const choose = (next: TopicId | 'all', e: MouseEvent) => {
 		const url = new URL(location.href);
@@ -73,11 +82,11 @@
 		const slug = topics.find((x) => x.id === next)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		// the area shown does nothing, nor the one the address already says while a way back is under way
-		// (with a press of its own still under way, the address lags behind it, so that press goes on)
-		if (next === area || (!pressed && next === areaOf(new URL(location.href)))) return;
+		// the area the list shows, or the one a move under way is taking it to, does nothing
+		if (next === (heading ?? area)) return;
 		const press = { at: e.currentTarget as HTMLElement, href: url.href };
 		pressed = press;
+		heading = next;
 		// a move cut short (by a way back, another link) leaves no press behind for a later one
 		void goto(url, { reset: true }).finally(() => {
 			if (pressed === press) pressed = null;
@@ -103,6 +112,8 @@
 	const areaName = $derived(area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? ''));
 	const status = $derived(parts.length === 0 ? `${areaName} — ${t.none[lang]}` : areaName);
 </script>
+
+<svelte:window onpopstate={went} />
 
 <svelte:head>
 	<title>Publications · betlab</title>
