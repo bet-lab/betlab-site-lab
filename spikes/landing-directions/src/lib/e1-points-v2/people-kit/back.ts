@@ -6,8 +6,9 @@
 // or without view transitions the page just changes). Coming back — by a link or the browser's
 // history — the list stands where it was (with the choice it had, for a list that has one), the
 // picture of the member come back from takes the name again (the profile's picture goes back into the
-// card), and the focus is on that member's link, which is in sight under the site's head. The browser
-// draws the focus ring only if the keyboard was in use.
+// card), and the focus is on that member's link: by a link it is brought in sight under the site's
+// head; by the history the list stands where the browser left it, and the link takes the focus only if
+// it is in sight there. The browser draws the focus ring only if the keyboard was in use.
 import { afterNavigate } from '$app/navigation';
 import { flushSync } from 'svelte';
 
@@ -73,17 +74,23 @@ export const comeBack = (
 		}
 		// the member's link, which takes the focus, in sight under the site's head: the card in the
 		// middle of the window, and if the link is still out of sight (a tall card, a short window), as
-		// far again as the link needs. Going back or forward the place is the browser's, as it was left:
-		// the link takes the focus where it stands.
+		// far again as the link needs.
 		const link = card.querySelector<HTMLElement>('a[href]');
 		if (!link) return;
-		if (!byLink) return link.focus({ preventScroll: true });
 		const top = (parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0) + 8;
 		const bottom = innerHeight - 8; // a link on the very edge of the window counts as out of sight
 		const out = () => {
 			const r = link.getBoundingClientRect();
 			return r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
 		};
+		// Going back or forward the place is the browser's, as it was left: the link takes the focus only
+		// if it is in sight there. Out of sight the focus stays where the router put it (the page's start),
+		// so a keyboard reader is not left somewhere the window does not show, and the next Tab does not
+		// pull the page away from the place it came back to.
+		if (!byLink) {
+			if (!out()) link.focus({ preventScroll: true });
+			return;
+		}
 		if (out()) card.scrollIntoView({ block: 'center', behavior: 'instant' });
 		const still = out();
 		if (still) scrollBy({ top: still, behavior: 'instant' });
