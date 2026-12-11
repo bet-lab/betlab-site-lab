@@ -2,7 +2,7 @@
 	// The lab's open-source tools, each with where its documentation and code are, then the
 	// datasets it has published.
 	import Band from '../Band.svelte';
-	import { getSite } from '../context.js';
+	import { getSite, toolId } from '../context.js';
 	import { t } from '#lib/site/copy.js';
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
@@ -28,7 +28,7 @@
 
 <ul class="pad tools">
 	{#each repos as r (r.name)}
-		<li class="hg">
+		<li class="hg" id={toolId(r.name)} tabindex="-1">
 			<div class="what" lang="en">
 				<h2>{r.name}</h2>
 				<p>{r.about}</p>
@@ -47,7 +47,7 @@
 	{/each}
 </ul>
 
-<section class="pad data">
+<section class="pad data" id="datasets" tabindex="-1">
 	<div class="data-head hg">
 		<h2 class="sec-h">{t.datasets[lang]}</h2>
 		<p>{t.datasetsLead[lang]}</p>
@@ -79,6 +79,9 @@
 		align-items: start;
 		padding: 26px 0 28px;
 		border-bottom: 1px solid var(--line);
+		/* reached from the head line's Software panel: the tool comes to rest below the band where
+		   words fade under the line (e3.css), so its name is whole */
+		scroll-margin-top: calc(var(--head) + 48px);
 	}
 	.what h2 {
 		font-size: var(--t-3);
@@ -117,6 +120,7 @@
 		gap: 0 clamp(28px, 4vw, 64px);
 		margin-top: clamp(88px, 9vw, 136px);
 		padding-bottom: clamp(96px, 10vw, 160px);
+		scroll-margin-top: calc(var(--head) + 48px);
 	}
 	.data-head p {
 		margin-top: 12px;

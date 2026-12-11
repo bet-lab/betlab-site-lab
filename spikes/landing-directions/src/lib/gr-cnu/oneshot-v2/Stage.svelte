@@ -3,12 +3,14 @@
 	// step — up the lane to a wall, through the misted window into a cold room, on to the boiler, up
 	// the stairs to the roof, over the parapet to the street, and up to the whole neighbourhood at
 	// dusk. The words are a layer of their own: where the camera stops, a line or two stands in the
-	// part of the picture that has room for it, and goes as the camera moves on.
+	// part of the picture that has room for it, and goes as the camera moves on. At the end the camera
+	// stays on the neighbourhood: the five problems are said together, the same neighbourhood is
+	// renovated in front of it, and the last words say who the programme trains for that future.
 	//
 	// On a screen held upright the picture is a box under the header and the words stand on the
 	// ground beneath it, so the two never cover each other.
 	import Lines from './Lines.svelte';
-	import { OPENING, REVEAL, SCENES, SITE, type Ink, type Lines as LineSet, type Spot } from './copy.js';
+	import { FUTURE, OPENING, REVEAL, SCENES, SITE, WHOLE, type Ink, type Lines as LineSet, type Spot } from './copy.js';
 	import { TALL, WIDE, media } from './media.js';
 	import { reel } from './reel.js';
 	import { REEL, SAY_AT, clamp, holdTime, said } from './timeline.js';
@@ -33,6 +35,8 @@
 	const SAYS: Say[] = [
 		{ title: OPENING.title, line: OPENING.lead, spot: OPENING.spot, ink: 'light', alt: OPENING.alt },
 		...SCENES.map((s) => ({ title: s.title, line: s.line, spot: s.spot, ink: s.ink, alt: s.alt })),
+		{ title: WHOLE.title, line: WHOLE.line, spot: WHOLE.spot, ink: 'light', alt: WHOLE.alt },
+		{ title: FUTURE.title, line: FUTURE.line, spot: FUTURE.spot, ink: 'light', alt: FUTURE.alt },
 		{ title: REVEAL.title, spot: REVEAL.spot, ink: 'light', alt: REVEAL.alt }
 	];
 	const LAST = SAYS.length - 1;
@@ -143,7 +147,7 @@
 			{#each SAYS as s, k (k)}
 				<div
 					class="say {s.spot} {s.ink}"
-					id={k > 0 && k < LAST ? `walk-${k}` : undefined}
+					id={k > 0 && k <= SCENES.length ? `walk-${k}` : undefined}
 					style:--o="var(--s{k}, {k === 0 ? 1 : 0})"
 				>
 					{#if k === 0}
@@ -155,6 +159,7 @@
 					{#if k === LAST}
 						<p class="mark">
 							<span class="name">{SITE.name}</span>
+							<span class="motto">{SITE.motto}</span>
 							<span class="house">{SITE.house}</span>
 						</p>
 					{/if}
@@ -307,7 +312,13 @@
 		font-weight: var(--fw-mark);
 		letter-spacing: -0.01em;
 	}
+	.motto {
+		margin-top: 6px;
+		font-size: var(--fs-body);
+		color: rgb(238 240 242 / 0.88);
+	}
 	.house {
+		margin-top: 6px;
 		font-size: var(--fs-small);
 		color: var(--ink-2);
 	}
@@ -358,6 +369,9 @@
 		}
 		.name {
 			font-size: 15px;
+		}
+		.motto {
+			font-size: 14px;
 		}
 	}
 
@@ -420,6 +434,27 @@
 			margin-top: 8px;
 			font-size: 14px;
 			line-height: 1.6;
+		}
+	}
+	/* the last words closer together, so the programme's name, motto and house stay on the ground
+	   under the picture with room to spare (a square window 520px tall or less keeps the low-wide sizes) */
+	@media (max-aspect-ratio: 1/1) and (min-height: 521px) and (max-height: 760px) {
+		.title.big {
+			font-size: 22px;
+		}
+		.mark {
+			margin-top: 10px;
+			gap: 0;
+		}
+		.name {
+			font-size: 16px;
+		}
+		.motto {
+			margin-top: 2px;
+			font-size: 14px;
+		}
+		.house {
+			margin-top: 2px;
 		}
 	}
 </style>

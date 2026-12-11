@@ -5,7 +5,7 @@
 import type { Handle } from '@sveltejs/kit/hooks';
 
 const KOREAN =
-	/^\/sites\/betlab\/(site|e1-points|e2-film|e3-strata)(-v\d+)?\/ko(\/|$)|\/sites\/gr-cnu\/(section|overlay|magazine|film|thermal|forms|oneshot|oneday)(-v\d+)?(\/|$)/;
+	/^\/sites\/betlab\/(site|e1-points|e2-film|e3-strata)(-v\d+)?\/ko(\/|$)|\/sites\/gr-cnu\/(section|overlay|magazine|film|thermal|forms|oneshot|oneday|drawn|seam|hands)(-v\d+)?(\/|$)/;
 
 export const handle: Handle = ({ event, resolve }) => {
 	const lang = KOREAN.test(event.url.pathname) ? 'ko' : 'en';

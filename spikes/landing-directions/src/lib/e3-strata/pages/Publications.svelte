@@ -4,7 +4,8 @@
 	// area; a part with nothing in it is left out. `?area=<an area's address>` opens the page on
 	// that area (the link an area's own page uses), and a choice is written back into the address.
 	// The page does not count anything.
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, disableScrollHandling, goto, onNavigate } from '$app/navigation';
+	import { tick } from 'svelte';
 	import Band from '../Band.svelte';
 	import WorkRow from '../WorkRow.svelte';
 	import { getSite } from '../context.js';
@@ -19,19 +20,91 @@
 
 	// The address is read in the browser only: a prerendered page has no query.
 	// A value the page does not know stands for all areas.
-	afterNavigate(({ to }) => {
-		const slug = to?.url.searchParams.get('area');
-		area = topics.find((x) => x.slug === slug)?.id ?? 'all';
+	const areaOf = (url: URL | undefined) => topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? 'all';
+	// A move within this page (an area chosen here or from the head line's Publications panel, a way
+	// back or forward) changes the list once the router has kept the place being left, and before it
+	// seeks the new one: a link to one kind (#journal …) then finds its part and the focus goes there,
+	// and a way back or forward finds the place it left.
+	onNavigate(({ from, to, type }) => {
+		if (!to || from?.url.pathname !== to.url.pathname) return;
+		area = areaOf(to.url);
+		heading = null;
+		// only the press's own move keeps the place; a way back or forward puts back the one it left
+		if (type !== 'popstate' && pressed?.href === to.url.href) disableScrollHandling();
+		else pressed = null;
+	});
+	// Arriving from another page, the list follows the address only once the page is live, after the
+	// browser has already looked for the kind in the whole list: the kind comes into view again then and
+	// takes the focus, so the next Tab carries on from there. Only after a link: going back or forward
+	// keeps the place the reader had.
+	afterNavigate(({ to, type }) => {
+		const next = areaOf(to?.url);
+		const moved = next !== area;
+		area = next;
+		heading = null;
+		const kind = to?.url.hash.slice(1);
+		if (type !== 'link' || !moved || !kind) return;
+		void tick().then(() => {
+			const place = document.getElementById(decodeURIComponent(kind));
+			if (!place) return;
+			place.scrollIntoView();
+			place.focus({ preventScroll: true });
+		});
 	});
 
-	/** the choice goes into the address too (in place of this history entry), so a reload and the other language keep it */
-	const choose = (next: TopicId | 'all') => {
-		area = next;
+	/**
+	 * The area a move under way is taking the list to — a press, or a way back or forward (its address
+	 * is already in place) — until the list follows it. The router lets only its latest move change the
+	 * list, so that move lands on the latest press or way back, and the area is then the list's own.
+	 */
+	let heading: TopicId | 'all' | null = null;
+	// a way back or forward also cuts short a press under way: that press will not land. A link to a
+	// place on the page (#journal …) fires the same event as it makes its entry, with no state yet: it
+	// goes nowhere else, and a press under way still lands.
+	const went = (e: PopStateEvent) => {
+		if (e.state === null) return;
+		heading = areaOf(new URL(location.href));
+		pressed = null;
+	};
+
+	/** the area pressed: its move keeps the place, and the focus goes back to it */
+	let pressed: { at: HTMLElement; href: string } | null = null;
+	afterNavigate(({ to, type }) => {
+		if (type !== 'popstate' && pressed && pressed.href === to?.url.href) pressed.at.focus({ preventScroll: true });
+		pressed = null;
+	});
+
+	/**
+	 * The choice goes into the address too, so a reload and the other language keep it, as an entry of
+	 * its own in the history: a way back returns to the list as it was and the place the reader had in
+	 * it, a way forward to this one. (Written over the entry instead, it could share the router's count
+	 * with the entry before — after a link to a place on this page — and a way back would then pass over
+	 * the hooks and the place.) The router resets to it, so it puts the places back; the press itself
+	 * keeps the place (no scroll of the router) and gives the focus back to the area. The place on the
+	 * page (#journal …) is left out of the address: the list it pointed into has changed.
+	 */
+	const choose = (next: TopicId | 'all', e: MouseEvent) => {
 		const url = new URL(location.href);
+		url.hash = '';
 		const slug = topics.find((x) => x.id === next)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		void goto(url, { shallow: true, replace: true });
+		// the area the list shows, or the one a move under way is taking it to, does nothing
+		if (next === (heading ?? area)) return;
+		const press = { at: e.currentTarget as HTMLElement, href: url.href };
+		pressed = press;
+		heading = next;
+		// a move cut short (by a way back, another link) leaves no press behind for a later one, and a
+		// move that fails or is called off leaves its area free to be pressed again
+		// a press back to the address the list is still on (another press under way) calls that one off
+		// and writes the entry over itself, keeping its count of resets so the entries around it still put
+		// their places back: no second entry of the same list
+		const same = url.href === location.href;
+		void goto(url, { reset: !same, replace: same }).finally(() => {
+			if (pressed !== press) return;
+			pressed = null;
+			if (heading === next) heading = null;
+		});
 	};
 
 	const byYear = (list: Work[]) => {
@@ -54,6 +127,8 @@
 	const status = $derived(parts.length === 0 ? `${areaName} — ${t.none[lang]}` : areaName);
 </script>
 
+<svelte:window onpopstate={went} />
+
 <svelte:head>
 	<title>Publications · betlab</title>
 </svelte:head>
@@ -69,9 +144,9 @@
 
 <div class="pad bar">
 	<div class="pick areas" role="group" aria-label={t.filterArea[lang]}>
-		<button type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>{t.allTopics[lang]}</button>
+		<button type="button" aria-pressed={area === 'all'} onclick={(e) => choose('all', e)}>{t.allTopics[lang]}</button>
 		{#each topics as topic (topic.id)}
-			<button type="button" lang="en" aria-pressed={area === topic.id} onclick={() => choose(topic.id)}>
+			<button type="button" lang="en" aria-pressed={area === topic.id} onclick={(e) => choose(topic.id, e)}>
 				{topic.name}
 			</button>
 		{/each}
@@ -86,7 +161,7 @@
 
 <div class="pad list">
 	{#each parts as k (k.id)}
-		<section class="kind" id={k.id}>
+		<section class="kind" id={k.id} tabindex="-1">
 			<h2 class="sec-h hg">{t.pubKinds[k.id][lang]}</h2>
 			{#each k.years as group (group.year)}
 				<section class="year">

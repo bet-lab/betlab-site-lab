@@ -1,13 +1,17 @@
 <script lang="ts">
 	// The walk standing still: for a visitor who asked for less motion, or when its pictures do not
-	// come. The places the camera stops stand one under another, each with its words, and the last
-	// carries the reveal. A picture that does not arrive leaves its words on the ground.
+	// come. The places the camera stops stand one under another, each with its words: the opening,
+	// the five problems, the neighbourhood at dusk as it is and as it is renovated, and last, on the
+	// ground, who the programme trains. A picture that does not arrive leaves its words on the ground.
 	import Lines from './Lines.svelte';
-	import { OPENING, REVEAL, SCENES, SITE } from './copy.js';
+	import { FUTURE, OPENING, REVEAL, SCENES, SITE, WHOLE } from './copy.js';
 	import { TALL, WIDE, still } from './media.js';
 
-	/** The still each place shows: the opening lane, the five problems, the neighbourhood at dusk. */
-	const AT = [0, 1, 4, 5, 6, 7, 8];
+	/**
+	 * The still each place shows: the opening lane, the five problems, the neighbourhood at dusk, the
+	 * same neighbourhood renovated.
+	 */
+	const AT = [0, 1, 4, 5, 6, 7, 8, 9];
 	let lost = $state<Record<number, boolean>>({});
 </script>
 
@@ -46,16 +50,29 @@
 			</li>
 		{/each}
 	</ol>
-	<div class="place last">
-		{@render picture(6, REVEAL.alt)}
+	<div class="place">
+		{@render picture(6, WHOLE.alt)}
 		<div class="shade"></div>
 		<div class="words">
-			<h2 class="big"><Lines lines={REVEAL.title} /></h2>
-			<p class="mark">
-				<span class="name">{SITE.name}</span>
-				<span class="house">{SITE.house}</span>
-			</p>
+			<h2><Lines lines={WHOLE.title} /></h2>
+			<p class="line">{WHOLE.line}</p>
 		</div>
+	</div>
+	<div class="place">
+		{@render picture(7, FUTURE.alt)}
+		<div class="shade"></div>
+		<div class="words">
+			<h2><Lines lines={FUTURE.title} /></h2>
+			<p class="line">{FUTURE.line}</p>
+		</div>
+	</div>
+	<div class="last">
+		<h2 class="big"><Lines lines={REVEAL.title} /></h2>
+		<p class="mark">
+			<span class="name">{SITE.name}</span>
+			<span class="motto">{SITE.motto}</span>
+			<span class="house">{SITE.house}</span>
+		</p>
 	</div>
 </section>
 
@@ -122,9 +139,20 @@
 		font-weight: var(--fw-mark);
 		letter-spacing: -0.01em;
 	}
+	.motto {
+		margin-top: 6px;
+		color: rgb(238 240 242 / 0.88);
+	}
 	.house {
+		margin-top: 6px;
 		font-size: var(--fs-small);
 		color: var(--ink-2);
+	}
+	/* the reveal on the ground, after the renovated neighbourhood */
+	.last {
+		padding: clamp(72px, 10vw, 144px) var(--pad) clamp(56px, 8vw, 112px);
+		max-width: var(--max);
+		margin: 0 auto;
 	}
 	.list {
 		list-style: none;

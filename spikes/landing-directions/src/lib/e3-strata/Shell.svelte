@@ -30,8 +30,8 @@
 	});
 	onNavigate((nav) => {
 		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		// only between this site's own pages
-		if (!nav.to?.url.pathname.includes('/e3-strata/')) return;
+		// only between this site's own pages, and not within one (an area chosen on Publications)
+		if (!nav.to?.url.pathname.includes('/e3-strata/') || nav.to.url.pathname === nav.from?.url.pathname) return;
 		return new Promise((done) => {
 			document.startViewTransition(async () => {
 				done();
