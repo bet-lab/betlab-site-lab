@@ -52,7 +52,7 @@
 						{:else}
 							<span class="ttl"><Lines text={w.title} keep={paperTitle} /></span>
 						{/if}
-						<span class="meta"><Lines text={`${w.authors}.`} keep={authors} /> <span class="jn"><Lines text={v.journal} keep={journal} /></span>{#if v.cite}<Lines text={` ${v.cite}`} keep={[v.cite]} />{/if}</span>
+						<span class="meta"><Lines text={`${w.authors}.`} keep={authors} /> <span class="jn"><Lines text={v.journal} keep={journal} /></span>{#if v.cite}<Lines text={v.gap + v.cite} keep={[v.cite]} />{/if}</span>
 					</li>
 				{/each}
 			</ul>

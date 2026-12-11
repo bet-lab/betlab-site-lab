@@ -1,7 +1,7 @@
 // Where this page's lines may break. The words come whole from #lib/site (facts, topics, works)
-// and from copy.ts; here they are cut into pieces that a line may break between, never inside
-// (Lines.svelte sets each kept piece on one line). Nothing is reworded: joined again, the pieces
-// are the text. A text that no rule here matches is set as it is.
+// and from copy.ts; here they are cut into pieces that a line may break between, not inside
+// (Lines.svelte keeps each piece whole, unless it is wider than the column itself). Nothing is
+// reworded: joined again, the pieces are the text. A text that no rule here matches is set as it is.
 import { lab } from '#lib/site/facts.js';
 
 /** A run of words to keep on one line: the exact words, or a pattern for them. */
@@ -17,18 +17,29 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function pieces(text: string, keep: readonly Keep[] = [], tail = 0): Piece[] {
 	const runs: [number, number][] = [];
 	for (const k of keep) {
-		const re = typeof k === 'string' ? new RegExp(escape(k), 'g') : new RegExp(k.source, k.flags.includes('g') ? k.flags : `${k.flags}g`);
+		// every match in the text: global, never sticky (a sticky pattern would only look at the start)
+		const re = typeof k === 'string' ? new RegExp(escape(k), 'g') : new RegExp(k.source, `${k.flags.replace(/[gy]/g, '')}g`);
 		for (const m of text.matchAll(re)) if (m[0]) runs.push([m.index, m.index + m[0].length]);
 	}
-	if (tail > 0) {
+	const n = Number.isFinite(tail) ? Math.floor(tail) : 0;
+	if (n > 0) {
+		// the last n words, or all of them when there are no more than n
 		const words = [...text.matchAll(/\S+/g)];
-		if (words.length > tail) runs.push([words[words.length - tail].index, text.length]);
+		const last = words[words.length - 1];
+		if (words.length > 1) runs.push([words[Math.max(0, words.length - n)].index, last.index + last[0].length]);
+	}
+	// A piece starts and ends at a space: it takes in the punctuation that touches it («pumps,»,
+	// «R.»), as a line could otherwise break between a piece and its comma. Pieces that then touch
+	// or overlap become one.
+	for (const r of runs) {
+		while (r[0] > 0 && !/\s/.test(text[r[0] - 1])) r[0]--;
+		while (r[1] < text.length && !/\s/.test(text[r[1]])) r[1]++;
 	}
 	runs.sort((a, b) => a[0] - b[0]);
 	const merged: [number, number][] = [];
 	for (const r of runs) {
 		const last = merged[merged.length - 1];
-		if (last && r[0] < last[1]) last[1] = Math.max(last[1], r[1]);
+		if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
 		else merged.push([...r]);
 	}
 	const out: Piece[] = [];
@@ -115,7 +126,7 @@ export const authors: Keep[] = [/[A-Z][\p{L}'’-]+ [A-Z]{1,3}\b/u];
 export const journal: Keep[] = [joins];
 
 /** A publication's venue: the journal, and then its year, issue and pages («2026 Nov;38(11):608–618.»). */
-export function venueParts(venue: string): { journal: string; cite: string } {
-	const m = /^(.*?\.)\s+(\d{4}\b.*)$/.exec(venue);
-	return m ? { journal: m[1], cite: m[2] } : { journal: venue, cite: '' };
+export function venueParts(venue: string): { journal: string; gap: string; cite: string } {
+	const m = /^(.*?\.)(\s+)(\d{4}\b.*)$/.exec(venue);
+	return m ? { journal: m[1], gap: m[2], cite: m[3] } : { journal: venue, gap: '', cite: '' };
 }
