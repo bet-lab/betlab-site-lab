@@ -5,6 +5,7 @@
 // introduction here is shown without one; the profile does not need it to stand.
 import type { Person } from '#lib/site/people.js';
 import type { Text } from '#lib/site/topics.js';
+import { tieEnd } from './words.js';
 
 const bios: Record<string, Text> = {
 	'wonjun-choi': {
@@ -24,6 +25,26 @@ const bios: Record<string, Text> = {
 		ko: 'Taegyu Park은 betlab의 학부 연구생입니다.'
 	}
 };
+
+/** names and titles that stay on one line inside an introduction */
+const names = /(Associate Professor|School of Architecture|Chonnam National University|전남대학교 건축학부)/;
+
+/**
+ * An introduction in the pieces a line may break between: a title, a school's or a university's name
+ * is kept whole, and so are the last words, so the paragraph never ends on a word or two of its own.
+ */
+export function bioPieces(text: string): { text: string; keep: boolean }[] {
+	const out = text
+		.split(names)
+		.filter(Boolean)
+		.map((t) => ({ text: t, keep: names.test(t) }));
+	const last = out.at(-1);
+	if (last && !last.keep) {
+		const [head, end] = tieEnd(last.text, 20);
+		out.splice(-1, 1, ...(head ? [{ text: head, keep: false }] : []), { text: end, keep: true });
+	}
+	return out;
+}
 
 /** the member's introduction, if the record gives enough to write one */
 export const bioOf = (p: Person): Text | undefined => bios[p.slug];

@@ -13,7 +13,7 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { picName } from '../people-kit/back.js';
-	import { bioOf } from '../people-kit/bios.js';
+	import { bioOf, bioPieces } from '../people-kit/bios.js';
 	import { say } from '../people-kit/copy.js';
 	import Education from '../people-kit/Education.svelte';
 	import { isFaculty, standingOf } from '../people-kit/faculty.js';
@@ -21,7 +21,8 @@
 	import { byKind, keyOf } from '../people-kit/papers.js';
 	import { photoOf } from '../people-kit/photos.js';
 	import { groupName } from '../people-kit/roster.js';
-	import { authorNames, venueUnits } from '../people-kit/words.js';
+	import { authorNames, keepUnits, venueUnits } from '../people-kit/words.js';
+	import Tied from '../people-kit/Tied.svelte';
 	import { HERE, PREFIX } from './here.js';
 
 	let { person }: { person: Person } = $props();
@@ -64,7 +65,7 @@
 		</header>
 		<div class="more">
 			{#if bio}
-				<p class="bio" lang={lang}>{bio[lang]}</p>
+				<p class="bio" lang={lang}>{#each bioPieces(bio[lang]) as b, i (i)}{#if b.keep}<span class="nw">{b.text}</span>{:else}{b.text}{/if}{/each}</p>
 			{/if}
 			{#if faculty ? standing.affiliation || p.email : p.interest || coauthors.length}
 				<dl class="facts">
@@ -87,7 +88,7 @@
 						{#if p.interest}
 							<div>
 								<dt>{t.interest[lang]}</dt>
-								<dd lang="en">{p.interest}</dd>
+								<dd lang="en"><Tied text={p.interest} /></dd>
 							</div>
 						{/if}
 						{#if coauthors.length}
@@ -124,8 +125,8 @@
 							<li>
 								<a href={site.to(`research/${a.slug}/`)}>
 									<AreaMark area={a.id} />
-									<span class="aname" lang="en">{a.name}</span>
-									{#if faculty}<span class="about">{a.about[lang]}</span>{/if}
+									<span class="aname" lang="en"><Tied text={a.name} min={10} /></span>
+									{#if faculty}<span class="about"><Tied text={a.about[lang]} /></span>{/if}
 								</a>
 							</li>
 						{/each}
@@ -155,9 +156,9 @@
 													{#each ids as id (id)}<AreaMark area={id} />{/each}
 												</span>
 												{#if w.doi}
-													<a class="title" href="https://doi.org/{w.doi}" rel="external">{w.title}</a>
+													<a class="title" href="https://doi.org/{w.doi}" rel="external">{keepUnits(w.title)}</a>
 												{:else}
-													<span class="title">{w.title}</span>
+													<span class="title">{keepUnits(w.title)}</span>
 												{/if}
 												<div class="meta">
 													<p class="by">
@@ -470,7 +471,7 @@
 		line-height: 1.4;
 		font-weight: 480;
 		letter-spacing: -0.006em;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 	a.title {
 		text-decoration: underline;

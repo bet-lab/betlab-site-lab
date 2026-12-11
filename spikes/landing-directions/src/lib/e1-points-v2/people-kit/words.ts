@@ -27,6 +27,10 @@ const year = /\b(?:19|20)\d\d\b/;
  */
 export function venueUnits(s: string, fits = 38): { text: string; keep: boolean }[] {
 	const pieces = s.split(/(?<=[.,:]) | (?=\()/);
+	// 'Journal of the Korean Society for …': the society's name is a unit of its own, so a line breaks
+	// before it rather than inside it
+	const society = /^(Journal of (?:the )?)((?:Korean |Japanese |International )?(?:Society|Institute|Association)\b.*)$/.exec(pieces[0]);
+	if (society) pieces.splice(0, 1, society[1].trimEnd(), society[2]);
 	let at = pieces.findIndex((p, i) => i > 0 && year.test(p));
 	if (at < 0) at = pieces.length;
 	let from = at;
@@ -61,3 +65,28 @@ export function keepWhole(text: string, names: string[]): { text: string; keep: 
 	if (rest) out.push({ text: rest, keep: false });
 	return out;
 }
+
+/**
+ * The end of a short text kept together: the last words, never fewer than two (a ' · ' between
+ * words does not count as one), up to about `min` characters (a Hangul syllable counts double).
+ * [what may break, what stays together]
+ */
+export function tieEnd(text: string, min = 12): [string, string] {
+	const words = text.split(' ');
+	const width = (w: string) => [...w].reduce((n, ch) => n + (/[\u3131-\ud7a3]/.test(ch) ? 2 : 1), 0);
+	let n = 0;
+	let len = 0;
+	let real = 0;
+	while (n < words.length) {
+		const w = words[words.length - 1 - n];
+		len += width(w) + (n ? 1 : 0);
+		if (w !== '·') real++;
+		n++;
+		if (real >= 2 && len >= min) break;
+	}
+	if (n === 0 || n >= words.length) return ['', text];
+	return [words.slice(0, -n).join(' ') + ' ', words.slice(-n).join(' ')];
+}
+
+/** a number and its unit stay on one line ('30 °C') */
+export const keepUnits = (s: string) => s.replace(/(\d) (?=°C|°F|K\b|%|kWh?\b|MW\b|m²|m\b)/g, '$1\u00a0');

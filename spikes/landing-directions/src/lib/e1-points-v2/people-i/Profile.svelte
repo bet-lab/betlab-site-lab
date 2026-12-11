@@ -13,7 +13,7 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { picName } from '../people-kit/back.js';
-	import { bioOf } from '../people-kit/bios.js';
+	import { bioOf, bioPieces } from '../people-kit/bios.js';
 	import { say } from '../people-kit/copy.js';
 	import Education from '../people-kit/Education.svelte';
 	import { isFaculty, standingOf } from '../people-kit/faculty.js';
@@ -21,7 +21,8 @@
 	import { byKind, keyOf } from '../people-kit/papers.js';
 	import { photoOf } from '../people-kit/photos.js';
 	import { groupName } from '../people-kit/roster.js';
-	import { authorNames, venueUnits } from '../people-kit/words.js';
+	import { authorNames, keepUnits, venueUnits } from '../people-kit/words.js';
+	import Tied from '../people-kit/Tied.svelte';
 	import { HERE, PREFIX } from './here.js';
 
 	let { person }: { person: Person } = $props();
@@ -65,7 +66,7 @@
 			<p class="role" lang="en">{p.role}</p>
 		</div>
 		{#if bio}
-			<p class="bio" lang={lang}>{bio[lang]}</p>
+			<p class="bio" lang={lang}>{#each bioPieces(bio[lang]) as b, i (i)}{#if b.keep}<span class="nw">{b.text}</span>{:else}{b.text}{/if}{/each}</p>
 		{/if}
 	</header>
 
@@ -100,7 +101,7 @@
 			{:else if p.interest}
 				<div>
 					<dt>{t.interest[lang]}</dt>
-					<dd lang="en">{p.interest}</dd>
+					<dd lang="en"><Tied text={p.interest} /></dd>
 				</div>
 			{/if}
 			{#if areas.length}
@@ -154,9 +155,9 @@
 										</span>
 										<div class="what">
 											{#if w.doi}
-												<a class="title" href="https://doi.org/{w.doi}" rel="external">{w.title}</a>
+												<a class="title" href="https://doi.org/{w.doi}" rel="external">{keepUnits(w.title)}</a>
 											{:else}
-												<span class="title">{w.title}</span>
+												<span class="title">{keepUnits(w.title)}</span>
 											{/if}
 											<p class="by">
 												{#each authorNames(w.authors) as a, j (j)}{j ? ' ' : ''}<span class="nw">{a}</span>{/each}
@@ -401,7 +402,7 @@
 		line-height: 1.4;
 		font-weight: 480;
 		letter-spacing: -0.006em;
-		text-wrap: pretty;
+		text-wrap: balance;
 	}
 	a.title {
 		text-decoration: underline;
