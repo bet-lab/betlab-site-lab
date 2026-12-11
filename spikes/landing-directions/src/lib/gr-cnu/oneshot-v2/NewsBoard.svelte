@@ -4,17 +4,14 @@
 	// picture first: while the band is on screen the page holds it and the scroll carries it sideways;
 	// with less motion it is a row to swipe or scroll on its own.
 	//
-	// Two ways to place the section titles, chosen with `act`:
-	// - `rail`: on a wide screen each part keeps a narrow column of its own on the left, the title on a
-	//   rule at the top and the link at the bottom; the notices and the band run to its right, and the
-	//   band slides in and out at that column's edge. On a narrow screen it is `edge`.
-	// - `edge`: the title and its link in a row above; the band starts on the title's left edge, slides
-	//   out of view at that edge and runs off the right of the screen.
+	// On a wide screen each part keeps a narrow column of its own on the left: the title on a rule at the
+	// top, the link at the bottom. The notices and the band run to its right, and the band slides in and
+	// out at that column's edge. On a narrower screen the title and its link make a row above, and the
+	// band starts on the title's left edge, slides out of view there and runs off the right of the screen.
 	import PostTile from './PostTile.svelte';
 	import { ACTIVITY, NOTICES } from './copy.js';
 	import { onframe, view } from './view.svelte.js';
 
-	let { act = 'rail' }: { act?: 'rail' | 'edge' } = $props();
 
 	let pin: HTMLElement | undefined = $state();
 	let port: HTMLDivElement | undefined = $state();
@@ -88,7 +85,7 @@
 	}
 </script>
 
-<div class="news" id="news" data-act={act}>
+<div class="news" id="news">
 	<section class="board" aria-labelledby="notice-title">
 		<div class="frame">
 			<div class="head">
@@ -138,7 +135,7 @@
 	.news {
 		--post-w: clamp(260px, 22vw, 330px);
 		--gap: 28px;
-		/* the left column of a wide screen's rail layout */
+		/* the left column of a wide screen, for the titles */
 		--rail: clamp(200px, 16vw, 260px);
 		/* where the page's column begins and ends, measured in the part (a size container) it is used in */
 		--edge: max(var(--pad), calc((100cqw - var(--max)) / 2 + var(--pad)));
@@ -308,32 +305,32 @@
 		background: var(--paper-rule);
 	}
 
-	/* rail: on a wide screen each part has a narrow left column for its title */
+	/* on a wide screen each part has a narrow left column for its title */
 	@media (min-width: 900px) {
-		[data-act='rail'] .frame {
+		.frame {
 			display: grid;
 			grid-template-columns: var(--rail) minmax(0, 1fr);
 			column-gap: var(--gap);
 			align-items: start;
 		}
-		[data-act='rail'] .head {
+		.head {
 			flex-direction: column;
 			align-items: flex-start;
 			justify-content: flex-start;
 			gap: 10px;
 		}
 		/* the title stands on a rule of ink, on a line with the first notice's rule and the band's top */
-		[data-act='rail'] h2 {
+		h2 {
 			box-sizing: border-box;
 			width: 100%;
 			border-top: 1px solid var(--paper-ink);
 			padding-top: 16px;
 			line-height: 1.2;
 		}
-		[data-act='rail'] .rows {
+		.rows {
 			margin-top: 0;
 		}
-		[data-act='rail'] .stage {
+		.stage {
 			display: grid;
 			grid-template-columns: var(--rail) minmax(0, 1fr);
 			grid-template-rows: auto auto minmax(0, 1fr);
@@ -341,23 +338,23 @@
 			column-gap: var(--gap);
 			padding-left: var(--edge);
 		}
-		[data-act='rail'] .stage > .head {
+		.stage > .head {
 			display: contents;
 		}
-		[data-act='rail'] .stage h2 {
+		.stage h2 {
 			grid-area: title;
 		}
-		[data-act='rail'] .stage .head a {
+		.stage .head a {
 			grid-area: more;
 			align-self: end;
 			justify-self: start;
 			margin-bottom: -6px;
 		}
-		[data-act='rail'] .port {
+		.port {
 			grid-area: port;
 			margin: 0;
 		}
-		[data-act='rail'] .gauge {
+		.gauge {
 			grid-area: gauge;
 			max-width: none;
 			margin: 20px 0 0;
@@ -374,7 +371,7 @@
 		}
 	}
 	@media (min-width: 900px) and (max-width: 1100px) {
-		[data-act='rail'] .rows a {
+		.rows a {
 			grid-template-columns: 4.5em minmax(0, 1fr) 11.5em;
 			gap: 18px;
 		}

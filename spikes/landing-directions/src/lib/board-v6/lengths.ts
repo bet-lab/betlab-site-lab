@@ -103,5 +103,6 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'forms': { desk: 8.64, phone: 10.1, desktopWhen: '(min-width: 900px) and (min-aspect-ratio: 1/1)' },
 	// round 3, measured 2026-12-11 on the served build.
 	'oneday': { desk: 10.62, phone: 12.16, desktopWhen: '(min-width: 961px)' },
-	'oneshot': { desk: 16.75, phone: 18, desktopWhen: '(min-width: 961px)' }
+	'oneshot': { desk: 16.75, phone: 18, desktopWhen: '(min-width: 961px)' },
+	'oneshot-v2': { desk: 19.22, phone: 19.72, desktopWhen: '(min-width: 961px)' }
 };
