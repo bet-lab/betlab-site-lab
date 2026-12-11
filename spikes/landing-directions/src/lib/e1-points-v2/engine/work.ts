@@ -209,8 +209,9 @@ export function piles(cloud: Cloud, wins: Win[], seed: number, o: PileSpec, look
 export type Outlook = 'forecast' | 'act' | 'branch';
 /** Where the chart stands: its time from u0 (the start of the past) through un (now) to u1, its value from
  *  `base` (a height of the plate, on the roof) up to `top`, how much nearer than the facade it is (a share of
- *  its distance), and how many futures a fan holds (fewer where the chart is small). */
-export type ChartSpec = { u0: number; un: number; u1: number; base: number; top: number; near: number; futures: number };
+ *  its distance), how many futures a fan holds and how big the running dots are (fewer and smaller where the
+ *  chart is small). */
+export type ChartSpec = { u0: number; un: number; u1: number; base: number; top: number; near: number; futures: number; runner: number };
 
 /** the clock of the outlook (s): the past is written, now stands, the limit is drawn, the futures open,
  *  dots start to run along them; DECIDE is when the decision is taken */
@@ -276,8 +277,8 @@ export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, l
 	const nl = across(xn, 1);
 	for (let i = 0; i <= nl; i++) dot(P(xn + (i / nl) * (1 - xn), LIMIT), 0.95, LIMIT_LINE, LIMIT_AT + (i / nl) * 0.7);
 
-	if (way === 'branch') branch(fl, P, xn, now, size, across, change, rand);
-	else fan(fl, P, xn, now, size, across, change, rand, way, wins, cloud, zf, o.futures);
+	if (way === 'branch') branch(fl, P, xn, now, size, across, change, rand, size * o.runner);
+	else fan(fl, P, xn, now, size, across, change, rand, way, wins, cloud, zf, o.futures, size * o.runner);
 	return fl.data();
 }
 
@@ -293,7 +294,7 @@ const riskOf = (y: number, crosses: boolean, calm: RGBA): RGBA => (y > LIMIT ? R
 function run(fl: Flow, pieces: { p: [V3, V3, V3, V3]; ca: RGBA; cb: RGBA; len: number }[], from: number, until: number, travel: number, period: number, size: number, rand: Rand) {
 	const total = pieces.reduce((s, q) => s + q.len, 0);
 	const phase = rand() * period;
-	for (const [lag, a, r] of [[0, 1, 1.5], [0.05, 0.55, 1.25], [0.1, 0.3, 1.05]] as const) {
+	for (const [lag, a, r] of [[0, 1, 2.1], [0.05, 0.6, 1.7], [0.1, 0.36, 1.4], [0.15, 0.18, 1.15]] as const) {
 		let t = from + phase + lag;
 		pieces.forEach((q, j) => {
 			const d = (travel * q.len) / total;
@@ -306,7 +307,7 @@ function run(fl: Flow, pieces: { p: [V3, V3, V3, V3]; ca: RGBA; cb: RGBA; len: n
 
 /** many futures from now, a fan that widens with time; some cross the limit. In `act` a decision taken now
  *  brings every one of them down and closer together, under the limit, and the fan that was is left as a trace */
-function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a: number, b: number) => number, change: Change, rand: Rand, way: Outlook, wins: Win[], cloud: Cloud, zf: number, M: number) {
+function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a: number, b: number) => number, change: Change, rand: Rand, way: Outlook, wins: Win[], cloud: Cloud, zf: number, M: number, rs: number) {
 	const K = 12;
 	const shape = (tau: number, o: { mid: number; spread: number }, z: number, w: number) =>
 		now + (o.mid - now) * (1 - (1 - tau) * (1 - tau)) + o.spread * Math.sqrt(tau) * (0.8 * z + 0.6 * w);
@@ -361,8 +362,10 @@ function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a:
 				};
 			});
 		const bright = (c: RGBA): RGBA => [Math.min(255, c[0] + 40), Math.min(255, c[1] + 36), Math.min(255, c[2] + 30), 255];
-		run(fl, pieces(ys, bright(PATH), crosses), RUN_AT, decide ? DECIDE + 0.3 : 0, 3.4, 5.2, size, rand);
-		if (decide) run(fl, pieces(after[i], bright(KEPT_PATH), false), DECIDE + 2.2, 0, 3.4, 5.2, size, rand);
+		for (let r = 0; r < 2; r++) {
+			run(fl, pieces(ys, bright(PATH), crosses), RUN_AT, decide ? DECIDE + 0.3 : 0, 3.4, 4.4, rs, rand);
+			if (decide) run(fl, pieces(after[i], bright(KEPT_PATH), false), DECIDE + 1.0, 0, 3.4, 4.4, rs, rand);
+		}
 	});
 	if (!decide) return;
 	// what the fan was, left as a faint outline: its highest and lowest futures at each time
@@ -385,7 +388,7 @@ function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a:
 /** a tree of the futures: at now a choice (two ways), then chances twice over; one way leads, by some
  *  chances, over the limit. At DECIDE the other way is taken: the risky side fades to a trace and the taken
  *  side warms */
-function branch(fl: Flow, P: At, xn: number, now: number, size: number, across: (a: number, b: number) => number, change: Change, rand: Rand) {
+function branch(fl: Flow, P: At, xn: number, now: number, size: number, across: (a: number, b: number) => number, change: Change, rand: Rand, rs: number) {
 	// values at now, after the first chance, after the second: [way][chance…]
 	const x1 = xn + (1 - xn) * 0.34, x2 = xn + (1 - xn) * 0.67;
 	type Node = { x: number; y: number; kids: Node[]; way: 0 | 1 };
@@ -438,6 +441,10 @@ function branch(fl: Flow, P: At, xn: number, now: number, size: number, across: 
 		change(p, NOW_AT + 0.3, [226, 232, 242, 240], DECIDE, p, GOLD, 0.85, 0.5);
 	}
 	const bright = (c: RGBA): RGBA => [Math.min(255, c[0] + 40), Math.min(255, c[1] + 36), Math.min(255, c[2] + 30), 255];
+	/** how far up a value of 1 is, in the place's space */
+	const lift = P(0, 1)[1] - P(0, 0)[1];
+	/** where the chart is small its runners are smaller, and fewer too, or a branch fills up into one rope */
+	const dense = (rs / size) ** 2;
 	for (const a of tree) {
 		const ea = edge(xn, now, a, 0);
 		ring(a.x, a.y, a.way, 1);
@@ -449,8 +456,21 @@ function branch(fl: Flow, P: At, xn: number, now: number, size: number, across: 
 				const end = P(c.x, c.y), was: RGBA = c.y > LIMIT ? RISK : [214, 222, 236, 230];
 				change(end, at(1) + 0.1, was, DECIDE + 0.9, end, a.way === 0 ? tone(was, 0.32) : GOLD, 1.3, 0.6);
 				const path = [ea, eb, ec].map((e) => ({ ...e, ca: bright(e.ca), cb: bright(e.cb) }));
-				for (let s = 0; s < 2; s++) run(fl, path, RUN_AT, DECIDE + 0.2, 3.0, 4.6, size, rand);
-				if (a.way === 1) for (let s = 0; s < 2; s++) run(fl, path.map((e) => ({ ...e, ca: bright(TAKEN), cb: bright(TAKEN) })), DECIDE + 1.4, 0, 3.0, 4.6, size, rand);
+				// many dots run each way, at speeds of their own and each on its own slight arc about the branch, so
+				// that a branch is a loose bundle that meets at its nodes; after the choice, more along the way taken
+				const loose = (e: (typeof path)[number]): (typeof path)[number] => {
+					const d = (rand() - 0.5) * 2 * 0.045 * lift;
+					return { ...e, p: [e.p[0], plus(e.p[1], 0, d, 0), plus(e.p[2], 0, d, 0), e.p[3]] };
+				};
+				for (let s = 0; s < Math.round(7 * dense); s++) {
+					const t = 2.6 + rand() * 1.0;
+					run(fl, path.map(loose), RUN_AT, DECIDE + 0.2, t, t * 1.2, rs, rand);
+				}
+				if (a.way === 1)
+					for (let s = 0; s < Math.round(26 * dense); s++) {
+						const t = 2.4 + rand() * 1.2;
+						run(fl, path.map((e) => ({ ...loose(e), ca: bright(TAKEN), cb: bright(TAKEN) })), DECIDE + 0.2, 0, t, t * 1.15, rs * 1.1, rand);
+					}
 			}
 		}
 	}

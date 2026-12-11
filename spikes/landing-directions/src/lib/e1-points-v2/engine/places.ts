@@ -71,7 +71,7 @@ const pileSpec = (tall: boolean): PileSpec => (tall ? { waterV: 0.574, cols: 160
 /** where the chart of the outlook stands over the roof: on the wide plate it runs from over the roof's left
  *  end out into the sky past its right end; on the portrait plate across the sky over the whole roof */
 const chartSpec = (tall: boolean): ChartSpec =>
-	tall ? { u0: 0.08, un: 0.42, u1: 0.9, base: 0.235, top: -0.02, near: 0.92, futures: 22 } : { u0: 0.365, un: 0.54, u1: 0.83, base: 0.16, top: -0.17, near: 0.92, futures: 36 };
+	tall ? { u0: 0.08, un: 0.42, u1: 0.9, base: 0.235, top: -0.02, near: 0.92, futures: 22, runner: 0.7 } : { u0: 0.365, un: 0.54, u1: 0.83, base: 0.16, top: -0.17, near: 0.92, futures: 36, runner: 1 };
 
 /** the other ways of the first place: the outlook over the roof, each with its own clock and views */
 const outlookWay = (way: Outlook, moment: number, cycle: number): Partial<Place> => ({
@@ -128,7 +128,7 @@ export const places: Place[] = [
 		build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, pileSpec(cloud.aspect < 1), look),
 		readings: {
 			each: {
-				forecast: outlookWay('forecast', DECIDE - 0.2, 17.5),
+				forecast: outlookWay('forecast', DECIDE - 0.2, 19.5),
 				act: outlookWay('act', DECIDE + 2.8, 20.5),
 				branch: outlookWay('branch', DECIDE + 1.8, 19.5)
 			}
