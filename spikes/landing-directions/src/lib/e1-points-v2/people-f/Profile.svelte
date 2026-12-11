@@ -32,12 +32,10 @@
 	const coauthors = $derived(coauthorsOf(p));
 
 	// the row of everyone opens with this person's picture in view (only the row moves, not the page)
-	let strip: HTMLElement | undefined = $state();
-	$effect(() => {
-		const here = strip?.querySelector<HTMLElement>('[aria-current="page"]');
-		if (!strip || !here) return;
-		strip.scrollLeft = Math.max(0, here.offsetLeft - (strip.clientWidth - here.offsetWidth) / 2);
-	});
+	function centreHere(strip: HTMLElement) {
+		const here = strip.querySelector<HTMLElement>('[aria-current="page"]');
+		if (here) strip.scrollLeft = Math.max(0, here.offsetLeft - (strip.clientWidth - here.offsetWidth) / 2);
+	}
 </script>
 
 <svelte:head>
@@ -127,7 +125,7 @@
 {#if people.length > 1}
 	<nav class="wrap everyone" aria-label={t.members[lang]}>
 		<p class="label">{t.members[lang]}</p>
-		<ul class="strip" bind:this={strip}>
+		<ul class="strip" {@attach centreHere}>
 			{#each people as q (q.slug)}
 				{@const qsrc = photoOf(q)}
 				<li>

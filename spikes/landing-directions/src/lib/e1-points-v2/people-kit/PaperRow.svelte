@@ -35,7 +35,7 @@
 			{#each authors as a, i (i)}{i ? ' ' : ''}<span class="nw">{a}</span>{/each}
 		</p>
 		<p class="in">
-			{#each venue as v, i (i)}{i ? ' ' : ''}<span class="unit" class:nw={v.keep}>{v.text}</span>{/each}
+			{#each venue as v, i (i)}{i ? ' ' : ''}<span class={['unit', { nw: v.keep }]}>{v.text}</span>{/each}
 		</p>
 	</div>
 </li>
