@@ -67,7 +67,8 @@
 			// the part already reached is left to the router (it goes there again, with no new entry)
 			if (!to.hash || to.hash === location.hash) return;
 			e.preventDefault();
-			void goto(to);
+			// the page's own state (a group a roster shows, say) goes on with it, as with the browser's jump
+			void goto(to, { state: page.state });
 		};
 		// before the router's own handling of the click
 		document.addEventListener('click', toPart, true);
@@ -107,7 +108,7 @@
 <div class="e1v2" lang={at.lang}>
 	<a class="skip" href="#content">{t.skip[at.lang]}</a>
 	<Header />
-	<main id="content">
+	<main id="content" tabindex="-1">
 		{@render children()}
 	</main>
 	<Footer />
@@ -140,5 +141,9 @@
 	main {
 		display: block;
 		min-height: 70vh;
+	}
+	/* the page takes the focus from the skip link (again, too), without a ring around all of it */
+	main:focus {
+		outline: none;
 	}
 </style>
