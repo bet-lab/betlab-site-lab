@@ -50,15 +50,21 @@
 	// waits for the page to follow the address (a list a choice has shortened grows again), then seeks
 	// the place it left and makes the part where Tab goes on from. A link to a place the page does not
 	// have (or to no name at all) is left to the browser, which keeps the reader where they are.
+	// A broken escape names nothing, and the router reads such a name without care: a link to it from
+	// the address it already is goes nowhere, and from such an address a link is left to the browser's
+	// jump (the router's way back to it would read the name again).
 	$effect(() => {
-		/** the part an address names, as the router finds it (a name may come escaped) */
-		const partOf = (hash: string) => {
-			if (hash.length < 2) return null;
+		/** the name a fragment gives, as the router reads it (it may come escaped); null for no name */
+		const nameIn = (hash: string) => {
 			try {
-				return document.getElementById(decodeURIComponent(hash.slice(1)));
+				return decodeURIComponent(hash.slice(1));
 			} catch {
 				return null;
 			}
+		};
+		const partOf = (hash: string) => {
+			const name = nameIn(hash);
+			return name ? document.getElementById(name) : null;
 		};
 		const toPart = (e: MouseEvent) => {
 			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -66,8 +72,12 @@
 			if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
 			const to = new URL(a.href);
 			if (to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search) return;
+			if (nameIn(to.hash) === null) {
+				if (to.hash === location.hash) e.preventDefault();
+				return;
+			}
 			const part = partOf(to.hash);
-			if (!part) return;
+			if (!part || nameIn(location.hash) === null) return;
 			e.preventDefault();
 			if (part === partOf(location.hash)) return again(part);
 			// the page's own state goes on with it, as with the browser's jump

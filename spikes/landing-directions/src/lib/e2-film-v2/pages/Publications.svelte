@@ -146,7 +146,8 @@
 	// on, and is kept when the language is changed. Other parts of the query stay; a part named after
 	// `#` goes, as the new list may not have it. The area already chosen, pressed again, changes nothing.
 	// The choice takes the place of the address it was made at, except where that address names a
-	// part: the way back then returns to that part, in the area it was in, where the reader was.
+	// part the list has: the way back then returns to that part, in the area it was in, where the
+	// reader was (a part the area has no papers of was no place to be at).
 	// (Taken over, that address would sit in the history beside the list before it as one page, and
 	// the way back would come to an address of one area over the list of another.) The list itself
 	// changes as the address does (see `onNavigate`), not before: the router keeps where the reader
@@ -154,7 +155,8 @@
 	const choose = async (id: TopicId | 'all') => {
 		if (id === area) return;
 		const url = new URL(location.href);
-		const fromPart = read(url).part !== '';
+		const { part } = read(url);
+		const fromPart = part !== '' && !!document.getElementById(part);
 		const slug = topics.find((x) => x.id === id)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
