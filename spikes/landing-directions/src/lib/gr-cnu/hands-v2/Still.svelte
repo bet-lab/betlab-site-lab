@@ -28,7 +28,7 @@
 	{/if}
 {/snippet}
 
-<section class="still" aria-label="다섯 자리의 문제와 두 갈래의 답">
+<section class="still" aria-label="다섯 자리의 문제와 바뀌는 모습">
 	<div class="place first">
 		{@render picture(0, OPENING.alt)}
 		<div class="shade low"></div>
@@ -47,8 +47,8 @@
 				</h2>
 				<ol class="cuts">
 					{#each f.alts as alt, c (c)}
-						<li>
-							<div class="frame" class:gone-d={failed[`d${FIELD_AT[k] + c}`]} class:gone-p={failed[`p${FIELD_AT[k] + c}`]}>
+						<li class:gone-d={failed[`d${FIELD_AT[k] + c}`]} class:gone-p={failed[`p${FIELD_AT[k] + c}`]}>
+							<div class="frame">
 								{@render picture(FIELD_AT[k] + c, alt)}
 							</div>
 						</li>
@@ -225,7 +225,9 @@
 		padding: 0;
 		margin-top: 24px;
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		/* one column per cut that came, so a missing cut leaves no empty place */
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
 		gap: clamp(14px, 1.8vw, 28px);
 	}
 	.frame {
@@ -233,7 +235,8 @@
 		overflow: hidden;
 		background: var(--ground-2);
 	}
-	/* a picture that did not come for this shape of screen folds its frame away; the words stay */
+	/* a picture that did not come for this shape of screen folds its cut away (and a place that is
+	   not a cut, its frame); the words under the cuts stay */
 	.gone-d {
 		display: none;
 	}
@@ -289,7 +292,7 @@
 		}
 		/* the three cuts of a place side by side, swiped */
 		.cuts {
-			grid-template-columns: repeat(3, minmax(78vw, 1fr));
+			grid-auto-columns: minmax(78vw, 1fr);
 			overflow-x: auto;
 			scroll-snap-type: x mandatory;
 			margin: 24px calc(-1 * var(--pad)) 0;

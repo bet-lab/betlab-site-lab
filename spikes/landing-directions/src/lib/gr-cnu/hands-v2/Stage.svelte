@@ -148,7 +148,7 @@
 	});
 </script>
 
-<section class="film" bind:this={track} style:--reel={REEL} aria-label="다섯 자리의 문제와 두 갈래의 답">
+<section class="film" bind:this={track} style:--reel={REEL} aria-label="다섯 자리의 문제와 바뀌는 모습">
 	<div class="stage" bind:this={stage}>
 		<div class="box" bind:this={box}>
 			<!-- one poster for each shape of screen; the one the screen does not show is never fetched -->
