@@ -57,6 +57,15 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
 
+// Every move the reader makes counts here: a press of a link (Shell), a step back or forward, a choice
+// that changes the page (an area of the publications, a group of the people). A press that waits for its
+// page acts only if no move came after it.
+let moves = 0;
+/** Counts a move and returns its number. */
+export const moved = () => ++moves;
+/** Whether the move numbered `n` is still the last one. */
+export const lastMove = (n: number) => n === moves;
+
 /** The name a picture takes while it moves from a door to the head of its area's page. */
 export const SCENE = 'e1v2-scene';
 

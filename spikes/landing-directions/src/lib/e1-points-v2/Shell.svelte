@@ -6,10 +6,10 @@
 	import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 	import './style.css';
 	import type { Snippet } from 'svelte';
-	import { goto, onNavigate } from '$app/navigation';
+	import { goto, onNavigate, preloadData } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
-	import { addressOf, carry, depart, forget, read, setSite } from './context.js';
+	import { addressOf, carry, depart, forget, lastMove, moved, read, setSite } from './context.js';
 	import { asked, keep } from './readings.svelte.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -58,24 +58,8 @@
 	// The browser's jump would share the router's entry, and a way back over it would seek the place
 	// at once, in the page as it still is.
 	$effect(() => {
-		// the presses taken so far: a press acts after a wait only if none came after it — a step back or
-		// forward counts as a later press too
-		let presses = 0;
-		const stepped = () => void presses++;
-		// Where each press set out for. When the router cannot get a page's code (a newer version of the
-		// site, say) it loads the page as the browser does, also when the way there has been left
-		// meanwhile; such a load of a place left behind is not started.
-		const bound = new Map<string, number>();
-		const placeOf = (url: string | URL) => {
-			const u = new URL(url);
-			return u.pathname + u.search;
-		};
-		const stale = (e: NavigateEvent) => {
-			if (e.userInitiated || e.destination.sameDocument || !e.cancelable) return;
-			if (e.navigationType !== 'push' && e.navigationType !== 'replace') return;
-			const by = bound.get(placeOf(e.destination.url));
-			if (by !== undefined && by !== presses) e.preventDefault();
-		};
+		// a step back or forward is a move too (context.ts counts them)
+		const stepped = () => void moved();
 		// the navigations this listener has just started: the router reports one as under way
 		// (`navigating`) only once it has resolved where it goes, a few steps after the call but before
 		// the next task — until then a press in the same moment counts it here
@@ -87,7 +71,9 @@
 			if (a.relList.contains('external')) return;
 			const to = new URL(a.href);
 			if (to.origin !== location.origin) return;
-			const elsewhere = to.pathname !== location.pathname || to.search !== location.search;
+			// another page, or this one with another query: the address before the part differs (as the router
+			// tells it, a bare `?` too)
+			const elsewhere = to.href.split('#')[0] !== location.href.split('#')[0];
 			// where the page is told to load its other pages as the browser does (the board's live view), a
 			// link that leaves the page, or has no part, is the browser's, as the router has it; a link to a
 			// part of the page is still taken here
@@ -95,22 +81,33 @@
 			if ((reload === '' || reload === 'true') && (elsewhere || !to.hash)) return;
 			e.preventDefault();
 			carry(a);
-			const mine = ++presses;
-			// An address the router has no page for (a file, say) is left to the browser, unless a later
-			// press or a step back has taken over meanwhile.
+			const mine = moved();
+			const last = () => lastMove(mine);
+			// a place the router cannot take there is loaded as the browser does, if this press is still the last
+			const load = () => {
+				if (last()) location.assign(to.href);
+			};
 			const go = (opts?: Parameters<typeof goto>[1]) => {
 				leaving++;
 				setTimeout(() => leaving--);
-				bound.set(placeOf(to), mine);
-				return goto(to, opts).catch(() => {
-					if (mine === presses) location.assign(to.href);
-				});
+				return goto(to, opts).catch(load);
 			};
-			// Another page, or this page without the part the address names now, is the router's way,
-			// started here at once: the router would start it only after the next repaint, and a press on this
-			// page taken at once in the meantime would then lose to the press before it. So every press has
-			// the last word over the ones before it.
-			if (elsewhere || (!to.hash && to.href !== location.href)) return void go();
+			// Another page: its code and data are fetched first (at once, not after the next repaint as the
+			// router would), and the way starts only if no later press, step back or forward has come
+			// meanwhile — so every press has the last word over the ones before it, and a press left behind
+			// never moves the page. If they cannot be had (a newer version of the site, a file the router has
+			// no page for), the page is loaded as the browser does, again only for the last press: left to
+			// the router, that load would come even after a step back.
+			if (elsewhere) {
+				void preloadData(to.href).then((got) => {
+					if (!last()) return;
+					if (got.type === 'error') load();
+					else void go();
+				}, load);
+				return;
+			}
+			// this page without the part the address names now: the router's way, started at once
+			if (!to.hash && to.href !== location.href) return void go();
 			if (!to.hash) return over(go);
 			if (to.hash === location.hash) {
 				if (!navigating.type && !leaving) return again(to.hash);
@@ -120,7 +117,7 @@
 				// the part is reached once that is done
 				return void go({ replace: true, reset: false, state: page.state }).then(() => {
 					// not if a step back or forward has moved the address meanwhile
-					if (mine === presses && location.href === to.href) again(to.hash);
+					if (last() && location.href === to.href) again(to.hash);
 				});
 			}
 			// the page's own state (a group a roster shows, say) goes on with it, as with the browser's jump
@@ -161,13 +158,9 @@
 		// before the router's own handling of the click
 		document.addEventListener('click', toPart, true);
 		addEventListener('popstate', stepped);
-		// browsers without the Navigation API keep the router's fallback as it is
-		const nav = 'navigation' in window ? window.navigation : undefined;
-		nav?.addEventListener('navigate', stale);
 		return () => {
 			document.removeEventListener('click', toPart, true);
 			removeEventListener('popstate', stepped);
-			nav?.removeEventListener('navigate', stale);
 		};
 	});
 

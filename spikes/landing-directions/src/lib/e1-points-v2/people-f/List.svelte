@@ -14,7 +14,7 @@
 	import { areasOf, people, personBySlug } from '#lib/site/people.js';
 	import { topics } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
-	import { getSite } from '../context.js';
+	import { getSite, moved } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
 	import { groupName, groupsOf, photoOf } from '../people-kit/roster.js';
 	import { say } from './copy.js';
@@ -35,6 +35,8 @@
 	/** the group shown alone, or none (everyone): as this history step has it (back, forward) */
 	let only = $state<string | null>(keptChoice());
 	function choose(g: string | null) {
+		// a link pressed just before, still fetching its page, gives way to this choice
+		moved();
 		only = g;
 		replaceState('', { ...page.state, [KEY]: g } as App.PageState);
 	}

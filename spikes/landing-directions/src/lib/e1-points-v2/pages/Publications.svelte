@@ -11,7 +11,7 @@
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
 	import AreaMark from '../AreaMark.svelte';
-	import { getSite } from '../context.js';
+	import { getSite, moved } from '../context.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -56,6 +56,8 @@
 		else url.searchParams.delete('area');
 		// a whole navigation in place of this entry (not a shallow one), so that the router keeps the
 		// address it shows; the place and the focus stay
+		// a link pressed just before, still fetching its page, gives way to this choice
+		moved();
 		void goto(url, { replace: true, reset: false });
 		await tick();
 		bringListBack();
