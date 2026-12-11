@@ -322,6 +322,7 @@
 		gap: 8px;
 		overflow-x: auto;
 		overscroll-behavior-x: contain;
+		/* the row rests with a picture in its middle, as it opens with this member's */
 		scroll-snap-type: x proximity;
 		padding-bottom: 12px;
 		scrollbar-width: thin;
@@ -329,7 +330,7 @@
 	}
 	.strip li {
 		flex: none;
-		scroll-snap-align: start;
+		scroll-snap-align: center;
 	}
 	.strip a {
 		display: grid;

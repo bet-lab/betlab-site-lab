@@ -29,7 +29,7 @@ const name = (list: HTMLElement, prefix: string, slug: string | null) => {
 /**
  * Called from a card's link when it is pressed: the list is left for that member's profile. `here`
  * is the candidate's address ('people-d/'), `prefix` its pictures' prefix, `choice` what the list was
- * showing (F's group), given back to the list when it is come back to.
+ * showing (F's group), given back to the list when it is come back to by a link.
  */
 export const leave = (here: string, prefix: string, slug: string, list: HTMLElement | undefined, choice?: unknown) => {
 	kept.set(here, { slug, y: scrollY, choice });
@@ -38,34 +38,50 @@ export const leave = (here: string, prefix: string, slug: string, list: HTMLElem
 
 /**
  * Called once by a list: on coming back from one of its profiles, put things back as they were.
- * `restore` takes back the choice the list was left with, before the list is scrolled.
+ * Coming back by a link (a new step in the history), `restore` gets the choice the list was last left
+ * with and the member come back from, before the list is scrolled. Going back in the history, the list
+ * keeps its choice in that step itself (F) and the browser puts the scroll back.
  */
-export const comeBack = (here: string, prefix: string, list: () => HTMLElement | undefined, restore?: (choice: unknown) => void) => {
+export const comeBack = (
+	here: string,
+	prefix: string,
+	list: () => HTMLElement | undefined,
+	restore?: (choice: unknown, slug: string) => void
+) => {
 	const profile = new RegExp(`/${here.replace(/[/-]/g, '\\$&')}([a-z0-9-]+)/$`);
 	afterNavigate((nav) => {
 		const el = list();
 		if (!el) return;
 		const slug = nav.from?.url.pathname.match(profile)?.[1] ?? null;
+		const byLink = nav.type !== 'popstate';
 		const k = slug ? kept.get(here) : undefined;
-		const left = k?.slug === slug ? k : undefined;
-		if (left && restore) {
-			restore(left.choice);
+		if (slug && k && byLink && restore) {
+			restore(k.choice, slug);
 			flushSync();
 		}
 		const card = slug ? el.querySelector<HTMLElement>(`[data-member="${CSS.escape(slug)}"]`) : null;
 		name(el, prefix, card ? slug : null);
 		if (!card || !slug) return;
-		// where the list was left, if it was left from this member (by a link, or by the history when a
-		// choice changed the list's length); else the browser's own place, or this member's card
-		if (left && (nav.type !== 'popstate' || restore)) scrollTo({ top: left.y, behavior: 'instant' });
-		else if (nav.type !== 'popstate') card.scrollIntoView({ block: 'center', behavior: 'instant' });
-		// the member's link, which takes the focus, in sight under the site's head
+		// by a link: where the list was left, if it was left from this member; else this member's card in
+		// the middle of the window. By the history: the browser's own place.
+		if (byLink) {
+			if (k?.slug === slug) scrollTo({ top: k.y, behavior: 'instant' });
+			else card.scrollIntoView({ block: 'center', behavior: 'instant' });
+		}
+		// the member's link, which takes the focus, in sight under the site's head: the card in the
+		// middle of the window, and if the link is still out of sight (a tall card, a short window), as
+		// far again as the link needs
 		const link = card.querySelector<HTMLElement>('a[href]');
 		if (!link) return;
-		const head = parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0;
-		const r = link.getBoundingClientRect();
-		const edge = 8; // a link on the very edge of the window counts as out of sight
-		if (r.top < head + edge || r.bottom > innerHeight - edge) card.scrollIntoView({ block: 'center', behavior: 'instant' });
+		const top = (parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0) + 8;
+		const bottom = innerHeight - 8; // a link on the very edge of the window counts as out of sight
+		const out = () => {
+			const r = link.getBoundingClientRect();
+			return r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
+		};
+		if (out()) card.scrollIntoView({ block: 'center', behavior: 'instant' });
+		const still = out();
+		if (still) scrollBy({ top: still, behavior: 'instant' });
 		link.focus({ preventScroll: true });
 	});
 };

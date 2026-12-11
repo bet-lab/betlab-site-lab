@@ -3,11 +3,15 @@
 	// as many columns as the window allows, the name and position small under each. Pointing at a
 	// picture (or reaching it with the keyboard) brings up, over it, the research interest and the signs
 	// of the research areas (Escape puts them away again); on a touch screen they stand under the
-	// position. The groups are a choice
-	// above the wall (all, or one group), made from the members themselves: one group, no choice. The
-	// whole picture is the way to the member's profile, and the same frame opens it.
+	// position. The groups are a choice above the wall (all, or one group), made from the members
+	// themselves: one group, no choice. The choice belongs to the step in the browser's history, so going
+	// back to the list finds it as it was. The whole picture is the way to the member's profile, and the
+	// same frame opens it.
+	import { replaceState } from '$app/navigation';
+	import { page } from '$app/state';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
-	import { areasOf, people } from '#lib/site/people.js';
+	import { areasOf, people, personBySlug } from '#lib/site/people.js';
 	import { topics } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
@@ -22,24 +26,41 @@
 	const groups = groupsOf(people);
 	const tiles = people.map((p) => ({ p, areas: areasOf(p).map((id) => topics.find((x) => x.id === id)!) }));
 
-	/** the group shown alone, or none (everyone); coming back from a profile, the one it was left with */
-	let only = $state<string | null>(null);
+	/** a group this list has, or none */
+	const groupOf = (v: unknown) => (typeof v === 'string' && groups.some((g) => g.group === v) ? v : null);
+	/** the choice kept in this history step (put there by `choose`; the site's PageState does not name it) */
+	const KEY = 'peopleGroup';
+	const keptChoice = () => groupOf((page.state as Record<string, unknown>)[KEY]);
+
+	/** the group shown alone, or none (everyone): as this history step has it (back, forward) */
+	let only = $state<string | null>(keptChoice());
+	function choose(g: string | null) {
+		only = g;
+		replaceState('', { ...page.state, [KEY]: g } as App.PageState);
+	}
 
 	let list: HTMLElement | undefined = $state();
-	comeBack(HERE, PREFIX, () => list, (choice) => {
-		only = typeof choice === 'string' && groups.some((g) => g.group === choice) ? choice : null;
+	// coming back by a link (a new step): the choice the list was last left with, if the member come
+	// back from is among that group; else everyone, so that member's picture is there to come back to
+	comeBack(HERE, PREFIX, () => list, (choice, slug) => {
+		const g = groupOf(choice);
+		choose(g && personBySlug(slug)?.group === g ? g : null);
 	});
 
-	/** the member whose words over the picture were put away with Escape, until the picture is left */
-	let quiet = $state<string | null>(null);
+	/** the members whose words over the picture were put away with Escape: until neither pointer nor focus is on it */
+	const quiet = new SvelteSet<string>();
 	function hush(e: KeyboardEvent) {
 		if (e.key !== 'Escape' || !list) return;
-		const tile = list.querySelector<HTMLElement>('.tile:hover, .tile:focus-within');
-		if (tile?.dataset.member) quiet = tile.dataset.member;
+		for (const tile of list.querySelectorAll<HTMLElement>('.tile:hover, .tile:focus-within')) {
+			if (tile.dataset.member) quiet.add(tile.dataset.member);
+		}
 	}
-	const unhush = (slug: string) => {
-		if (quiet === slug) quiet = null;
-	};
+	function unhush(e: PointerEvent | FocusEvent, slug: string) {
+		const tile = e.currentTarget as HTMLElement;
+		const pointed = e.type === 'focusout' && tile.matches(':hover');
+		const focused = e.type === 'pointerleave' ? tile.matches(':focus-within') : tile.contains((e as FocusEvent).relatedTarget as Node | null);
+		if (!pointed && !focused) quiet.delete(slug);
+	}
 </script>
 
 <svelte:window onkeydown={hush} />
@@ -53,9 +74,9 @@
 <div class="wrap wall-wrap">
 	{#if groups.length > 1}
 		<div class="chips" role="group" aria-label={say.groups[lang]} data-choice>
-			<button type="button" class="chip" aria-pressed={only === null} onclick={() => (only = null)}>{say.everyone[lang]}</button>
+			<button type="button" class="chip" aria-pressed={only === null} onclick={() => choose(null)}>{say.everyone[lang]}</button>
 			{#each groups as g (g.group)}
-				<button type="button" class="chip" aria-pressed={only === g.group} onclick={() => (only = g.group)} data-group-name>{groupName(g.group, lang)}</button>
+				<button type="button" class="chip" aria-pressed={only === g.group} onclick={() => choose(g.group)} data-group-name>{groupName(g.group, lang)}</button>
 			{/each}
 		</div>
 	{/if}
@@ -64,12 +85,12 @@
 		{#each tiles as { p, areas } (p.slug)}
 			{@const src = photoOf(p)}
 			<li
-				class={['tile', { quiet: quiet === p.slug }]}
+				class={['tile', { quiet: quiet.has(p.slug) }]}
 				data-member={p.slug}
 				data-group={p.group}
 				hidden={only !== null && p.group !== only}
-				onpointerleave={() => unhush(p.slug)}
-				onfocusout={() => unhush(p.slug)}
+				onpointerleave={(e) => unhush(e, p.slug)}
+				onfocusout={(e) => unhush(e, p.slug)}
 			>
 				<div class="pic" data-pic>
 					{#if src}<img {src} alt="" loading="lazy" decoding="async" />{/if}
