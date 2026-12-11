@@ -2,7 +2,7 @@
 	// A row of doors: one research area each, the still of its place above its name. Pressing one
 	// carries its picture to the head of that area's page. The row takes as many as it is given.
 	import type { Topic } from '#lib/site/topics.js';
-	import { carry, getSite, still } from './context.js';
+	import { getSite, still } from './context.js';
 	import { sceneOf } from './copy.js';
 
 	let { items }: { items: Topic[] } = $props();
@@ -14,7 +14,7 @@
 <ul class="doors">
 	{#each items as topic (topic.id)}
 		<li>
-			<a href={site.to(`research/${topic.slug}/`)} onclick={carry}>
+			<a href={site.to(`research/${topic.slug}/`)}>
 				<span class="pic" data-e1v2-pic>
 					<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="600" height="750" loading="lazy" decoding="async" />
 				</span>

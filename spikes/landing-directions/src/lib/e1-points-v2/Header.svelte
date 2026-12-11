@@ -13,7 +13,7 @@
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { repos } from '#lib/site/facts.js';
 	import { recent, topics } from '#lib/site/topics.js';
-	import { addressOf, carry, getSite, still, toolId } from './context.js';
+	import { addressOf, getSite, still, toolId } from './context.js';
 	import { say } from './copy.js';
 
 	const site = getSite();
@@ -384,7 +384,7 @@
 											{@const name = ending(topic.name)}
 											{@const about = ending(topic.about[lang], 12)}
 											<li>
-												<a href={site.to(`research/${topic.slug}/`)} onclick={carry}>
+												<a href={site.to(`research/${topic.slug}/`)}>
 													<span class="tile" data-e1v2-pic>
 														<img src={still(topic.id, 'door')} alt="" width="600" height="750" loading="lazy" decoding="async" />
 													</span>
