@@ -29,13 +29,24 @@ export type View = {
 };
 
 /**
- * A film that colours a place's dots. at: the film time of the frame on the texture (-1 none yet).
- * fade: how much of the film shows (it comes back slowly after a jump, so the picture does not flash).
- * jumped: a jump of the film is under way and the texture shows the old moment; next: the earliest
- * engine time for the next correction; lag: how long a jump has been taking (s); asked: when the last
- * jump was asked (ms, 0 when none is under way).
+ * A film that colours a place's dots. at: the film time of the frame on the texture (-1 none yet); take: the
+ * frame showing now is taken even if its time is the same. fade: how much of the film shows (it comes back
+ * slowly after a jump, so the picture does not flash). jumped: a long jump is under way and the texture shows
+ * another moment; since: when it began (engine s). next: the earliest engine time for the next correction;
+ * lag: how long a jump has been taking (s); asked: when the jump under way was asked (ms, 0 when none).
  */
-type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number; fade: number; jumped: boolean; next: number; lag: number; asked: number };
+type Film = {
+	video: HTMLVideoElement;
+	tex: WebGLTexture;
+	at: number;
+	take: boolean;
+	fade: number;
+	jumped: boolean;
+	since: number;
+	next: number;
+	lag: number;
+	asked: number;
+};
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has) */
 type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; air?: PathGPU; film?: Film; clock: number; idle: number };
 
@@ -50,11 +61,12 @@ async function openFilm(src: (ext: string) => string, signal?: AbortSignal): Pro
 		['mp4', 'video/mp4; codecs="avc1.64001F"'],
 		['webm', 'video/webm; codecs="vp9"']
 	].filter(([, type]) => probe.canPlayType(type) !== '');
+	// one deadline for all the tries; a first try that stalls leaves time for the second
 	const until = performance.now() + 15000;
-	for (const [ext] of kinds) {
+	for (let i = 0; i < kinds.length; i++) {
 		const left = until - performance.now();
 		if (signal?.aborted || left <= 0) return null;
-		const video = await tryFilm(src(ext), left, signal);
+		const video = await tryFilm(src(kinds[i][0]), i < kinds.length - 1 ? Math.min(left, 9000) : left, signal);
 		if (video) return video;
 	}
 	return null;
@@ -91,6 +103,12 @@ function tryFilm(url: string, wait: number, signal?: AbortSignal): Promise<HTMLV
 			end(false);
 		}
 	});
+}
+
+/** Whether a film can be moved to time t (s). */
+function reaches(ranges: TimeRanges, t: number) {
+	for (let i = 0; i < ranges.length; i++) if (t >= ranges.start(i) - 0.01 && t <= ranges.end(i) + 0.01) return true;
+	return false;
 }
 
 /** Stops a film and lets go of what it holds. */
@@ -193,17 +211,26 @@ export class Points {
 			const film = def.video ? openFilm((ext) => this.media(`${def.video}.${ext}`), signal) : Promise.resolve(null);
 			let video: HTMLVideoElement | null = null,
 				kept = false;
-			// an engine let go of keeps nothing; a load called off fails, so that it can be asked for again
+			// an engine let go of keeps nothing; a load called off fails at once (a picture still being decoded is
+			// not waited for), so that it can be asked for again
+			const off = () => new DOMException('the load was called off', 'AbortError');
 			const over = () => {
-				if (signal?.aborted) throw new DOMException('the load was called off', 'AbortError');
+				if (signal?.aborted) throw off();
 				return this.gone;
 			};
+			const called = new Promise<never>((_, no) => {
+				if (signal?.aborted) no(off());
+				else signal?.addEventListener('abort', () => no(off()), { once: true });
+			});
 			try {
-				const got = await Promise.all([
-					loadGrid(this.media(`${plate.file}-c.webp`), signal),
-					loadGrid(this.media(`${plate.file}-d.png`), signal),
-					def.ways ? fetch(this.media(def.ways), { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
-					film
+				const got = await Promise.race([
+					Promise.all([
+						loadGrid(this.media(`${plate.file}-c.webp`), signal),
+						loadGrid(this.media(`${plate.file}-d.png`), signal),
+						def.ways ? fetch(this.media(def.ways), { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
+						film
+					]),
+					called
 				]);
 				const [colour, depth, ways] = got;
 				video = got[3];
@@ -242,7 +269,7 @@ export class Points {
 					cloud: this.glx.uploadCloud(cloud),
 					flow: this.glx.uploadFlow(flow),
 					air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
-					film: video ? { video, tex: this.glx.makeFilm(), at: -1, fade: 1, jumped: false, next: 0, lag: 0.1, asked: 0 } : undefined,
+					film: video ? { video, tex: this.glx.makeFilm(), at: -1, take: false, fade: 1, jumped: false, since: 0, next: 0, lag: 0.1, asked: 0 } : undefined,
 					clock: 0,
 					idle: 0
 				});
@@ -296,31 +323,43 @@ export class Points {
 				const seen = !document.hidden && views.some((w) => w.id === id && w.alpha > 0.001);
 				if (seen && v.paused) v.play().catch(() => {});
 				else if (!seen && !v.paused) v.pause();
-				// a jump that has ended: how long it took, so that the next one aims that far ahead
+				// a jump that has ended: how long it took (the next one aims that far ahead). Its frame is taken at once,
+				// even when the browser stayed on the frame it had, and the next correction waits a second from here
 				if (f.asked && !v.seeking) {
-					f.lag = Math.min(0.6, Math.max(0.05, 0.5 * f.lag + 0.5 * ((performance.now() - f.asked) / 1000)));
+					f.lag = Math.min(1.5, Math.max(0.05, 0.5 * f.lag + 0.5 * ((performance.now() - f.asked) / 1000)));
 					f.asked = 0;
+					f.take = true;
+					f.next = this.time + 1;
 				}
+				// the newest frame goes up before any correction; while a jump is under way the video still shows the
+				// old frame, and it is not taken
+				if (v.readyState >= 2 && !v.seeking && (f.take || v.currentTime !== f.at)) {
+					this.glx.frame(f.tex, v);
+					f.at = v.currentTime;
+					f.take = false;
+					f.jumped = false;
+				}
+				// a jump whose frame does not come (a stalled decoder) is not waited for long: the film comes back as it is
+				if (f.jumped && this.time - f.since > 1.5) f.jumped = false;
 				// a film computed with the place's air shows the same moment of the gusts as its dots. The dots run on
-				// the place's clock, which can start late in the period; the film is moved to it, aimed ahead by what a
-				// jump takes, and at most once a second
-				if (seen && p.air && p.idle === 0 && v.readyState >= 1 && !v.seeking && v.seekable.length > 0 && this.time >= f.next) {
+				// the place's clock, which can start late in the period; when the film is off it by more than a quarter
+				// second it is moved to it, aimed ahead by what a jump takes, at most once a second, and only to a time
+				// the browser says it can reach
+				if (seen && p.air && p.idle === 0 && v.readyState >= 1 && !v.seeking && this.time >= f.next) {
 					const per = p.air.period;
-					const want = (((p.clock + f.lag) % per) + per) % per;
-					const off = Math.abs(v.currentTime - want), miss = Math.min(off, per - off);
-					if (miss > 0.25) {
+					const round = (t: number) => ((t % per) + per) % per;
+					const off = Math.abs(v.currentTime - round(p.clock)), miss = Math.min(off, per - off);
+					const want = round(p.clock + f.lag);
+					if (miss > 0.25 && reaches(v.seekable, want)) {
 						v.currentTime = want;
 						f.asked = performance.now();
 						f.next = this.time + 1;
 						// a long jump: the frame on the texture is of another moment, so the film steps back until the new one comes
-						if (miss > 1) f.jumped = true;
+						if (miss > 1) {
+							f.jumped = true;
+							f.since = this.time;
+						}
 					}
-				}
-				// while a jump is under way the video still shows the old frame: it is not taken
-				if (v.readyState >= 2 && !v.seeking && v.currentTime !== f.at) {
-					this.glx.frame(f.tex, v);
-					f.at = v.currentTime;
-					f.jumped = false;
 				}
 				f.fade = f.jumped ? Math.max(0, f.fade - dt / 0.15) : Math.min(1, f.fade + dt / 0.5);
 			}
