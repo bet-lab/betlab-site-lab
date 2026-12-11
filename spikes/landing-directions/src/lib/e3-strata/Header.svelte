@@ -218,9 +218,21 @@
 			const a = e.target instanceof Element ? e.target.closest('a') : null;
 			if (!a) return;
 			close();
+			const to = new URL(a.href);
+			// A link to the page just as it stands goes to its top and starts the focus over, as the router
+			// would, but leaves the entry alone: written over, the entry would take the same count of resets
+			// as the entry a way forward leads to, and the places would be lost between the two.
+			if (!to.hash && to.href === location.href) {
+				e.preventDefault();
+				scrollTo(0, 0);
+				const body = document.body;
+				body.setAttribute('tabindex', '-1');
+				body.focus({ preventScroll: true });
+				body.removeAttribute('tabindex');
+				return;
+			}
 			// A link taken from the keyboard goes away with the panel. When it leads to a place on this
 			// page, the focus goes to that place, so the next Tab carries on from there.
-			const to = new URL(a.href);
 			if (e.detail !== 0 || !to.hash || to.pathname !== location.pathname || to.search !== location.search) return;
 			requestAnimationFrame(() => {
 				const place = document.getElementById(decodeURIComponent(to.hash.slice(1)));
