@@ -53,7 +53,10 @@
 	 * on (a second step back while the page still follows the first): then the page's address is not the
 	 * browser's, and the step is not known */
 	// the addresses as the router tells them apart: the file a static server answers for a folder (which the
-	// router writes with a closing slash after it), a closing slash, an empty `?` or `#` are the same place
+	// router writes with a closing slash after it), a closing slash, an empty `?` or `#` are the same place.
+	// So a choice taken while the page still follows a step back from the folder to its file (the same list
+	// on both) is the step's the browser is at: the router writes it into that step too, and a reload before
+	// the page arrives brings the list as it was last seen
 	const folder = (p: string) => p.replace(/\/index\.html\/?$/, '/').replace(/([^/])$/, '$1/');
 	const following = () =>
 		folder(page.url.pathname) !== folder(location.pathname) || page.url.search !== location.search || page.url.hash !== location.hash;
