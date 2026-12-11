@@ -11,7 +11,7 @@
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { fill } from './crop.js';
 	import { photo, sceneOf } from './scenes.js';
-	import { addressOf, getSite, toolId } from './context.js';
+	import { addressOf, getSite, startFrom, toolId } from './context.js';
 	import { e3 } from './copy.js';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { repos } from '#lib/site/facts.js';
@@ -29,8 +29,8 @@
 	let swap = $state(false);
 	/** the panel was opened by a mouse resting on its name, so a mouse press on the name keeps it open */
 	let byHover = false;
-	/** what pressed a name last (a click from the keyboard has no press) */
-	let pressedBy = '';
+	/** the panel was opened by a key on its name, so the keyboard holds it even before it goes in */
+	let byKey = false;
 
 	const section = $derived(site.path.split('/')[0] || 'home');
 	/** a name is the page on its own page, and the place the reader is in on the pages below it */
@@ -80,6 +80,7 @@
 		settle();
 		open = null;
 		byHover = false;
+		byKey = false;
 	};
 	const show = (which: Drop) => {
 		swap = isDrop(open) && open !== which;
@@ -87,10 +88,15 @@
 	};
 
 	afterNavigate(close);
-	/** the keyboard is inside the open panel (or the Contact panel): the mouse then neither closes it nor puts another in its place */
+	/**
+	 * The keyboard holds what is open: it is inside the open panel (or the Contact panel), or on the
+	 * name a key opened the panel from. The mouse then neither closes it nor puts another in its place.
+	 */
 	const holding = () => {
+		const now = document.activeElement;
+		if (isDrop(open) && byKey && now === buttonOf(open)) return true;
 		const inside = isDrop(open) ? panelOf(open) : open === 'contact' ? document.getElementById('e3-contact') : null;
-		return !!inside?.contains(document.activeElement);
+		return !!inside?.contains(now);
 	};
 	const enterDrop = (e: PointerEvent, which: Drop) => {
 		if (e.pointerType !== 'mouse') return;
@@ -99,10 +105,11 @@
 		clearTimeout(opening);
 		opening = setTimeout(
 			() => {
-				// the keyboard may have gone into the open panel while the mouse was on its way
+				// a key may have taken the panel while the mouse was on its way
 				if (holding()) return;
 				show(which);
 				byHover = true;
+				byKey = false;
 			},
 			isDrop(open) ? 40 : 90
 		);
@@ -133,27 +140,51 @@
 	const stay = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && isDrop(open)) clearTimeout(closing);
 	};
+	// What made a click is told by the press it ends: Safari calls a tap's click a mouse's, so the click
+	// alone cannot say, and the pointer that went down last may not be the one that let go. A press is
+	// the primary button (a touch, a pen's tip) going down and up on the same name, pointer by pointer;
+	// another button, a press cancelled (a scroll) or one long past says nothing, and a click with no
+	// press before it says it itself.
+	const downs = new Map<number, Drop>();
+	let ended: { which: Drop; type: string; at: number } | null = null;
+	const down = (e: PointerEvent, which: Drop) => {
+		if (e.button === 0) downs.set(e.pointerId, which);
+	};
+	const up = (e: PointerEvent, which: Drop) => {
+		const from = downs.get(e.pointerId);
+		downs.delete(e.pointerId);
+		if (e.button === 0 && from === which) ended = { which, type: e.pointerType, at: performance.now() };
+	};
+	const cancel = (e: PointerEvent) => {
+		downs.delete(e.pointerId);
+	};
 	/**
 	 * A press on a name opens or closes its panel. A mouse click on the name whose panel the mouse has
 	 * just opened keeps it open; a key, a tap or a pen toggles as usual, even on a screen that also has a
-	 * mouse (a tap carries a click count too, so the pointer that pressed is what tells them apart).
+	 * mouse (a tap carries a click count too, so the press it ends is what tells them apart). A panel a
+	 * key opened is the keyboard's while the focus is on its name or in it.
 	 * The name takes the focus, which Safari does not give a pressed button, so the focus is never left
 	 * on a link of a panel that goes.
 	 */
 	const press = (e: MouseEvent, which: Drop) => {
 		settle();
-		const kept = open === which && byHover && e.detail > 0 && pressedBy === 'mouse';
-		pressedBy = '';
+		const last = ended && ended.which === which && performance.now() - ended.at < 1000 ? ended.type : '';
+		ended = null;
+		const by = last || ('pointerType' in e ? (e as PointerEvent).pointerType : '');
+		const kept = open === which && byHover && e.detail > 0 && by === 'mouse';
 		byHover = false;
 		if (!kept) {
 			if (open === which) open = null;
 			else show(which);
 		}
+		// a key's click carries no click count; a mouse's, a tap's or a pen's always does
+		byKey = open === which && e.detail === 0;
 		buttonOf(which)?.focus({ preventScroll: true });
 	};
 	const toggle = (which: 'contact' | 'menu') => {
 		settle();
 		byHover = false;
+		byKey = false;
 		open = open === which ? null : which;
 	};
 	/** Contact takes the focus when pressed too (Safari does not give it), so Escape brings it back there. */
@@ -209,8 +240,8 @@
 		};
 	};
 
-	/** The panel keeps itself open once the mouse is in it, and closes when one of its links is taken
-	    (a link to a place on the page that is open does not change the page, so nothing else closes it). */
+	/** The panel keeps itself open once the mouse is in it, and closes as soon as one of its links is
+	    taken. A link to a place on the page that is open is the Shell's: it brings the keyboard there. */
 	const panel: Attachment<HTMLElement> = (node) => {
 		const take = (e: MouseEvent) => {
 			// a link opened elsewhere (a new tab or window) leaves the panel as it is
@@ -227,22 +258,9 @@
 				e.preventDefault();
 				scrollTo(0, 0);
 				getSelection()?.removeAllRanges();
-				const body = document.body;
-				body.setAttribute('tabindex', '-1');
-				body.focus({ preventScroll: true });
-				body.removeAttribute('tabindex');
+				startFrom(document.body);
 				void goto(to, { replace: true, reset: false }).catch(() => {});
-				return;
 			}
-			// A link taken from the keyboard goes away with the panel. When it leads to a place on this
-			// page, the focus goes to that place, so the next Tab carries on from there.
-			if (e.detail !== 0 || !to.hash || to.pathname !== location.pathname || to.search !== location.search) return;
-			requestAnimationFrame(() => {
-				const place = document.getElementById(decodeURIComponent(to.hash.slice(1)));
-				if (!place) return;
-				if (!place.hasAttribute('tabindex')) place.setAttribute('tabindex', '-1');
-				place.focus({ preventScroll: true });
-			});
 		};
 		node.addEventListener('pointerenter', stay);
 		node.addEventListener('click', take);
@@ -271,7 +289,9 @@
 						aria-controls={open === id ? `e3-${id}` : undefined}
 						aria-current={here(id)}
 						onclick={(e) => press(e, id)}
-						onpointerdown={(e) => (pressedBy = e.pointerType)}
+						onpointerdown={(e) => down(e, id)}
+						onpointerup={(e) => up(e, id)}
+						onpointercancel={cancel}
 						onpointerenter={(e) => enterDrop(e, id)}
 						onpointerleave={leaveDrop}>{m.name}</button
 					>

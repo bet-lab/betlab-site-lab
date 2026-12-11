@@ -5,7 +5,7 @@
 	// that area (the link an area's own page uses), and a choice is written back into the address.
 	// The page does not count anything.
 	import { afterNavigate, disableScrollHandling, goto, onNavigate } from '$app/navigation';
-	import { tick } from 'svelte';
+	import { page } from '$app/state';
 	import Band from '../Band.svelte';
 	import WorkRow from '../WorkRow.svelte';
 	import { getSite } from '../context.js';
@@ -18,13 +18,21 @@
 
 	let area = $state<TopicId | 'all'>('all');
 
-	// The address is read in the browser only: a prerendered page has no query.
-	// A value the page does not know stands for all areas.
-	const areaOf = (url: URL | undefined) => topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? 'all';
+	// The address is read in the browser only: a prerendered page has no query (an effect does not run
+	// while the page is written out). A value the page does not know stands for all areas.
+	const areaOf = (url: { readonly searchParams: { get(name: string): string | null } } | undefined) =>
+		topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? 'all';
+	// The list follows the address however it changes — a move within this page, a link from another
+	// page, a way back or forward in either language — as the page takes the new address, before the
+	// router seeks the place: a link to one kind (#journal …) then finds its part, and the router brings
+	// the keyboard there; a way back or forward finds the length and the place it left. On arrival the
+	// list changes once the written page has come alive.
+	$effect(() => {
+		area = areaOf(page.url);
+	});
 	// A move within this page (an area chosen here or from the head line's Publications panel, a way
-	// back or forward) changes the list once the router has kept the place being left, and before it
-	// seeks the new one: a link to one kind (#journal …) then finds its part and the focus goes there,
-	// and a way back or forward finds the place it left.
+	// back or forward) changes the list already as it starts, once the router has kept the place being
+	// left.
 	onNavigate(({ from, to, type }) => {
 		if (!to || from?.url.pathname !== to.url.pathname) return;
 		area = areaOf(to.url);
@@ -33,23 +41,8 @@
 		if (type !== 'popstate' && pressed?.href === to.url.href) disableScrollHandling();
 		else pressed = null;
 	});
-	// Arriving from another page, the list follows the address only once the page is live, after the
-	// browser has already looked for the kind in the whole list: the kind comes into view again then and
-	// takes the focus, so the next Tab carries on from there. Only after a link: going back or forward
-	// keeps the place the reader had.
-	afterNavigate(({ to, type }) => {
-		const next = areaOf(to?.url);
-		const moved = next !== area;
-		area = next;
+	afterNavigate(() => {
 		heading = null;
-		const kind = to?.url.hash.slice(1);
-		if (type !== 'link' || !moved || !kind) return;
-		void tick().then(() => {
-			const place = document.getElementById(decodeURIComponent(kind));
-			if (!place) return;
-			place.scrollIntoView();
-			place.focus({ preventScroll: true });
-		});
 	});
 
 	/**
@@ -58,9 +51,9 @@
 	 * list, so that move lands on the latest press or way back, and the area is then the list's own.
 	 */
 	let heading: TopicId | 'all' | null = null;
-	// a way back or forward also cuts short a press under way: that press will not land. A link to a
-	// place on the page (#journal …) fires the same event as it makes its entry, with no state yet: it
-	// goes nowhere else, and a press under way still lands.
+	// a way back or forward also cuts short a press under way: that press will not land. The browser's
+	// own jump to a place on the page (one made before the page came alive) fires the same event as it
+	// makes its entry, with no state yet: it goes nowhere else, and a press under way still lands.
 	const went = (e: PopStateEvent) => {
 		if (e.state === null) return;
 		heading = areaOf(new URL(location.href));
@@ -161,7 +154,7 @@
 
 <div class="pad list">
 	{#each parts as k (k.id)}
-		<section class="kind" id={k.id} tabindex="-1">
+		<section class="kind" id={k.id}>
 			<h2 class="sec-h hg">{t.pubKinds[k.id][lang]}</h2>
 			{#each k.years as group (group.year)}
 				<section class="year">

@@ -30,6 +30,19 @@ export const read = (pathname: string): { lang: Lang; path: string } => {
 
 export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
 
+/**
+ * Makes a place where the next Tab goes on from, as the router does after a navigation: the place
+ * takes the focus for a moment and gives it up again, so no part of a page ever takes the focus
+ * itself (a click on its words would then send Tab back to the part's start).
+ */
+export const startFrom = (place: HTMLElement) => {
+	const kept = place.getAttribute('tabindex');
+	place.setAttribute('tabindex', '-1');
+	place.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+	if (kept === null) place.removeAttribute('tabindex');
+	else place.setAttribute('tabindex', kept);
+};
+
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
 
