@@ -162,6 +162,7 @@ export const studyStyle: Record<string, StyleId> = {
 	'r4-twin': 'twin',
 	'r5-emblems': 'emblems',
 	'r5-emblems-v4': 'emblems',
+	'r5-emblems-v5': 'emblems',
 	'b4-footage': 'footage',
 	'k6-model': 'miniature',
 	'k7-miniature': 'miniature',

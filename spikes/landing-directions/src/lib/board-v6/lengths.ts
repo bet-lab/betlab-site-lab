@@ -65,6 +65,7 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'e3-strata': { desk: 8.94, phone: 10.46 },
 	// measured 2026-12-10 on the served build.
 	'r5-emblems-v4': { desk: 8.83, phone: 9.67 },
+	'r5-emblems-v5': { desk: 8.83, phone: 9.67 },
 	// dartwork (/sites/dartwork/<slug>/), measured 2026-12-09 on the served build as the furthest scroll
 	// (page height less one window). Keys are slugs of
 	// either project: dartwork's never take the letter-and-number prefix betlab's carry.
