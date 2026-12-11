@@ -173,9 +173,13 @@
 		byKey = open === which && e.detail === 0;
 		buttonOf(which)?.focus({ preventScroll: true });
 	};
-	/** A link of a panel that leads to a place on the page already open closes the panel (no page change will). */
+	/**
+	 * A link of a panel that leads to a place on the page already open closes the panel (no page change
+	 * will), also when the page has taken the click itself: the Shell moves to a part of the page that
+	 * way, and at the hash already in the address it moves without any navigation.
+	 */
 	const follow = (e: MouseEvent) => {
-		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 		const a = (e.target as Element).closest('a');
 		if (!a) return;
 		const to = new URL(a.href);
