@@ -28,13 +28,21 @@ export type View = {
 	floor?: number;
 };
 
+/**
+ * A film that colours a place's dots. at: the film time of the frame on the texture (-1 none yet).
+ * fade: how much of the film shows (it comes back slowly after a jump, so the picture does not flash).
+ * jumped: a jump of the film is under way and the texture shows the old moment; next: the earliest
+ * engine time for the next correction; lag: how long a jump has been taking (s); asked: when the last
+ * jump was asked (ms, 0 when none is under way).
+ */
+type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number; fade: number; jumped: boolean; next: number; lag: number; asked: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has) */
-type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; air?: PathGPU; film?: Film; clock: number; idle: number };
 
 /**
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
- * High (level 3.1) in mp4 and VP9 in webm; if the first one the browser says it can play fails, the other is tried.
+ * High (level 3.1) in mp4 and VP9 in webm; if the first one the browser says it can play fails, the other is
+ * tried. All the tries share one deadline.
  */
 async function openFilm(src: (ext: string) => string, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
 	const probe = document.createElement('video');
@@ -42,23 +50,23 @@ async function openFilm(src: (ext: string) => string, signal?: AbortSignal): Pro
 		['mp4', 'video/mp4; codecs="avc1.64001F"'],
 		['webm', 'video/webm; codecs="vp9"']
 	].filter(([, type]) => probe.canPlayType(type) !== '');
+	const until = performance.now() + 15000;
 	for (const [ext] of kinds) {
-		if (signal?.aborted) return null;
-		const video = await tryFilm(src(ext), signal);
+		const left = until - performance.now();
+		if (signal?.aborted || left <= 0) return null;
+		const video = await tryFilm(src(ext), left, signal);
 		if (video) return video;
 	}
 	return null;
 }
 
-function tryFilm(url: string, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
+function tryFilm(url: string, wait: number, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
 	const video = document.createElement('video');
-	video.muted = true;
-	video.loop = true;
-	video.playsInline = true;
-	video.preload = 'auto';
-	video.src = url;
 	return new Promise((done) => {
+		let late: ReturnType<typeof setTimeout> | undefined, over = false;
 		const end = (ok: boolean) => {
+			if (over) return;
+			over = true;
 			clearTimeout(late);
 			video.removeEventListener('loadeddata', yes);
 			video.removeEventListener('error', no);
@@ -68,11 +76,20 @@ function tryFilm(url: string, signal?: AbortSignal): Promise<HTMLVideoElement | 
 		};
 		const yes = () => end(true),
 			no = () => end(false);
-		const late = setTimeout(no, 15000);
-		video.addEventListener('loadeddata', yes);
-		video.addEventListener('error', no);
-		signal?.addEventListener('abort', no);
-		video.load();
+		try {
+			video.muted = true;
+			video.loop = true;
+			video.playsInline = true;
+			video.preload = 'auto';
+			video.src = url;
+			late = setTimeout(no, wait);
+			video.addEventListener('loadeddata', yes);
+			video.addEventListener('error', no);
+			signal?.addEventListener('abort', no);
+			video.load();
+		} catch {
+			end(false);
+		}
 	});
 }
 
@@ -172,24 +189,25 @@ export class Points {
 		if (known) return known;
 		const run = (async () => {
 			const def = placeOf(id), plate = this.plateOf(id);
-			// the film is opened on its own so that, if the rest fails, what it has taken can still be let go
+			// the film is opened on its own: whatever happens to the rest, it is either kept with the place or let go
 			const film = def.video ? openFilm((ext) => this.media(`${def.video}.${ext}`), signal) : Promise.resolve(null);
-			const [colour, depth, ways, video] = await Promise.all([
-				loadGrid(this.media(`${plate.file}-c.webp`), signal),
-				loadGrid(this.media(`${plate.file}-d.png`), signal),
-				def.ways ? fetch(this.media(def.ways), { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
-				film
-			]).catch(async (err) => {
-				const v = await film;
-				if (v) shut(v);
-				throw err;
-			});
-			if (this.gone) {
-				if (video) shut(video);
-				return;
-			}
-			// what follows can still fail (a broken file, a lost surface); the film is let go then too
+			let video: HTMLVideoElement | null = null,
+				kept = false;
+			// an engine let go of keeps nothing; a load called off fails, so that it can be asked for again
+			const over = () => {
+				if (signal?.aborted) throw new DOMException('the load was called off', 'AbortError');
+				return this.gone;
+			};
 			try {
+				const got = await Promise.all([
+					loadGrid(this.media(`${plate.file}-c.webp`), signal),
+					loadGrid(this.media(`${plate.file}-d.png`), signal),
+					def.ways ? fetch(this.media(def.ways), { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
+					film
+				]);
+				const [colour, depth, ways] = got;
+				video = got[3];
+				if (over()) return;
 				const tall = plate.aspect < 1;
 				const w = def.windows?.(tall) ?? { wins: [] };
 				const zone = def.zone;
@@ -216,10 +234,7 @@ export class Points {
 				);
 				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
 				const air = ways ? readWays(ways, this.kind, this.glx.maxTex, def.trail ?? TRAIL) : undefined;
-				if (this.gone) {
-					if (video) shut(video);
-					return;
-				}
+				if (over()) return;
 				this.loaded.set(id, {
 					def,
 					plate,
@@ -227,13 +242,17 @@ export class Points {
 					cloud: this.glx.uploadCloud(cloud),
 					flow: this.glx.uploadFlow(flow),
 					air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
-					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
+					film: video ? { video, tex: this.glx.makeFilm(), at: -1, fade: 1, jumped: false, next: 0, lag: 0.1, asked: 0 } : undefined,
 					clock: 0,
 					idle: 0
 				});
-			} catch (err) {
-				if (video) shut(video);
-				throw err;
+				kept = true;
+			} finally {
+				if (!kept) {
+					if (video) shut(video);
+					// the rest failed while the film was still opening: it is let go once it is open
+					else film.then((v) => v && shut(v)).catch(() => {});
+				}
 			}
 		})();
 		this.pending.set(id, run);
@@ -273,21 +292,37 @@ export class Points {
 			// a film plays while its place is seen, and its newest frame colours the dots
 			const f = p.film;
 			if (f) {
-				const seen = !document.hidden && views.some((v) => v.id === id && v.alpha > 0.001);
-				if (seen && f.video.paused) f.video.play().catch(() => {});
-				else if (!seen && !f.video.paused) f.video.pause();
-				// a film computed with the place's air shows the same moment of the gusts as its dots: the
-				// dots run on the place's clock (which can start late in the period), so the film follows it
-				if (seen && p.air && p.idle === 0 && f.video.readyState >= 1 && !f.video.seeking) {
+				const v = f.video;
+				const seen = !document.hidden && views.some((w) => w.id === id && w.alpha > 0.001);
+				if (seen && v.paused) v.play().catch(() => {});
+				else if (!seen && !v.paused) v.pause();
+				// a jump that has ended: how long it took, so that the next one aims that far ahead
+				if (f.asked && !v.seeking) {
+					f.lag = Math.min(0.6, Math.max(0.05, 0.5 * f.lag + 0.5 * ((performance.now() - f.asked) / 1000)));
+					f.asked = 0;
+				}
+				// a film computed with the place's air shows the same moment of the gusts as its dots. The dots run on
+				// the place's clock, which can start late in the period; the film is moved to it, aimed ahead by what a
+				// jump takes, and at most once a second
+				if (seen && p.air && p.idle === 0 && v.readyState >= 1 && !v.seeking && v.seekable.length > 0 && this.time >= f.next) {
 					const per = p.air.period;
-					const want = ((p.clock % per) + per) % per;
-					const off = Math.abs(f.video.currentTime - want);
-					if (Math.min(off, per - off) > 0.25) f.video.currentTime = want;
+					const want = (((p.clock + f.lag) % per) + per) % per;
+					const off = Math.abs(v.currentTime - want), miss = Math.min(off, per - off);
+					if (miss > 0.25) {
+						v.currentTime = want;
+						f.asked = performance.now();
+						f.next = this.time + 1;
+						// a long jump: the frame on the texture is of another moment, so the film steps back until the new one comes
+						if (miss > 1) f.jumped = true;
+					}
 				}
-				if (f.video.readyState >= 2 && f.video.currentTime !== f.at) {
-					this.glx.frame(f.tex, f.video);
-					f.at = f.video.currentTime;
+				// while a jump is under way the video still shows the old frame: it is not taken
+				if (v.readyState >= 2 && !v.seeking && v.currentTime !== f.at) {
+					this.glx.frame(f.tex, v);
+					f.at = v.currentTime;
+					f.jumped = false;
 				}
+				f.fade = f.jumped ? Math.max(0, f.fade - dt / 0.15) : Math.min(1, f.fade + dt / 0.5);
 			}
 		}
 		this.glx.begin(this.time);
@@ -323,7 +358,7 @@ export class Points {
 				depth: g.depth,
 				rim: g.rim,
 				film: p.film && p.film.at >= 0 ? p.film.tex : null,
-				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA)
+				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA) * (p.film?.fade ?? 1)
 			});
 			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
 			if (p.air && p.def.air)
