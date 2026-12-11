@@ -67,7 +67,7 @@
 			if (!to.hash) {
 				if (to.href !== location.href) return;
 				e.preventDefault();
-				return over();
+				return over(to);
 			}
 			e.preventDefault();
 			if (to.hash === location.hash) return again(to.hash);
@@ -93,16 +93,30 @@
 		// router writes the entry again as a new start, which gives it the count of the entry after it, and
 		// a way forward there would then not seek the place it left. So the page is set at its start here,
 		// and the entry is written again as it was; that navigation still calls off one under way and
-		// closes what the head line has open.
-		const over = () => {
-			scrollTo(0, 0);
-			const now = document.activeElement;
-			if (now instanceof HTMLElement && now !== document.body) now.blur();
-			const body = document.body;
-			body.setAttribute('tabindex', '-1');
-			body.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
-			body.removeAttribute('tabindex');
-			void goto(location.href, { replace: true, reset: false });
+		// closes what the head line has open. Like the router, it waits for the next repaint first, so a
+		// link clicked a moment before is followed first and this one after it; and if that link has
+		// taken the reader away by then, this one is an ordinary way back here.
+		const over = (to: URL) => {
+			const go = () => {
+				if (location.href !== to.href) return void goto(to);
+				scrollTo(0, 0);
+				const now = document.activeElement;
+				if (now instanceof HTMLElement && now !== document.body) now.blur();
+				getSelection()?.removeAllRanges();
+				const body = document.body;
+				body.setAttribute('tabindex', '-1');
+				body.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+				body.removeAttribute('tabindex');
+				void goto(to, { replace: true, reset: false });
+			};
+			let done = false;
+			const once = () => {
+				if (done) return;
+				done = true;
+				go();
+			};
+			requestAnimationFrame(() => setTimeout(once, 0));
+			setTimeout(once, 100);
 		};
 		// before the router's own handling of the click
 		document.addEventListener('click', toPart, true);
