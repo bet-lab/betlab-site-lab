@@ -225,14 +225,13 @@
 			// leads to — and the places would then be lost between the two.
 			if (!to.hash && to.href === location.href) {
 				e.preventDefault();
-				void goto(to, { replace: true, reset: false }).then(() => {
-					scrollTo(0, 0);
-					getSelection()?.removeAllRanges();
-					const body = document.body;
-					body.setAttribute('tabindex', '-1');
-					body.focus({ preventScroll: true });
-					body.removeAttribute('tabindex');
-				}, () => {});
+				scrollTo(0, 0);
+				getSelection()?.removeAllRanges();
+				const body = document.body;
+				body.setAttribute('tabindex', '-1');
+				body.focus({ preventScroll: true });
+				body.removeAttribute('tabindex');
+				void goto(to, { replace: true, reset: false }).catch(() => {});
 				return;
 			}
 			// A link taken from the keyboard goes away with the panel. When it leads to a place on this
