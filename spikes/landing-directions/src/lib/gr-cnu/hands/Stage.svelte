@@ -130,6 +130,8 @@
 		back.to = (field: number) => {
 			const top = scroller.getBoundingClientRect().top + scrollY;
 			scrollTo({ top: top + holdTime(holdOf(FIELD_AT[field])) * (scroller.offsetHeight - el.offsetHeight) });
+			// the reader goes on from the place's words, not from the strip they pressed
+			document.getElementById(`field-${field}`)?.focus({ preventScroll: true });
 		};
 
 		return () => {
@@ -165,7 +167,7 @@
 				<p class="lead">{OPENING.lead}</p>
 			</div>
 			{#each FIELDS as f, k (f.name)}
-				<article class="plate" id="field-{k}" style:--r="var(--r{k}, 0)">
+				<article class="plate" id="field-{k}" tabindex="-1" style:--r="var(--r{k}, 0)">
 					<h2 class="head">
 						<span class="no">{two(k)}</span>
 						<span class="name">{f.name}</span>
@@ -316,6 +318,9 @@
 	}
 
 	/* a place's plate: the drawing sheet, square, no line on one side */
+	.plate:focus {
+		outline: none;
+	}
 	.plate {
 		position: absolute;
 		left: var(--pad);

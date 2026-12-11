@@ -9,18 +9,22 @@
 	import { TALL, WIDE, still } from './media.js';
 	import { FIELD_AT } from './timeline.js';
 
-	/** the renovated neighbourhood, and the sky the camera rose into */
+	/** the renovated health centre (pulled back), the renovated neighbourhood, and the sky the camera rose into */
+	const CENTRE = 17;
 	const AHEAD = 18;
 	const END = 19;
-	let lost = $state<Record<number, boolean>>({});
+	/** The cuts that did not come, by shape: `d3` is the wide cut of still 3, `p3` its upright one. */
+	let failed = $state<Record<string, boolean>>({});
 	const two = (n: number) => String(n + 1).padStart(2, '0');
 </script>
 
 {#snippet picture(at: number, alt: string)}
 	<!-- one picture for each shape of screen; the one the screen does not show is never fetched -->
-	{#if !lost[at]}
-		<img class="pic d" src={still(WIDE, at)} {alt} loading="lazy" decoding="async" onerror={() => (lost[at] = true)} />
-		<img class="pic p" src={still(TALL, at)} {alt} loading="lazy" decoding="async" onerror={() => (lost[at] = true)} />
+	{#if !failed[`d${at}`]}
+		<img class="pic d" src={still(WIDE, at)} {alt} loading="lazy" decoding="async" onerror={() => (failed[`d${at}`] = true)} />
+	{/if}
+	{#if !failed[`p${at}`]}
+		<img class="pic p" src={still(TALL, at)} {alt} loading="lazy" decoding="async" onerror={() => (failed[`p${at}`] = true)} />
 	{/if}
 {/snippet}
 
@@ -44,7 +48,9 @@
 				<ol class="cuts">
 					{#each TAGS as t, c (t)}
 						<li>
-							<div class="frame">{@render picture(FIELD_AT[k] + c, f.alts[c])}</div>
+							<div class="frame" class:gone-d={failed[`d${FIELD_AT[k] + c}`]} class:gone-p={failed[`p${FIELD_AT[k] + c}`]}>
+								{@render picture(FIELD_AT[k] + c, f.alts[c])}
+							</div>
 							<p class="tag">{t}</p>
 							<p class="line">{f.lines[c]}</p>
 						</li>
@@ -53,6 +59,9 @@
 			</li>
 		{/each}
 	</ol>
+	<div class="place centre" class:gone-d={failed[`d${CENTRE}`]} class:gone-p={failed[`p${CENTRE}`]}>
+		{@render picture(CENTRE, FUTURE.alts[1])}
+	</div>
 	<div class="place ahead">
 		{@render picture(AHEAD, FUTURE.alts[2])}
 		<div class="shade top"></div>
@@ -222,6 +231,10 @@
 		overflow: hidden;
 		background: var(--ground-2);
 	}
+	/* a picture that did not come for this shape of screen folds its frame away; the words stay */
+	.gone-d {
+		display: none;
+	}
 	.tag {
 		margin-top: 14px;
 		font-size: var(--fs-tiny);
@@ -283,6 +296,12 @@
 		}
 		.frame {
 			aspect-ratio: 4 / 5;
+		}
+		.gone-d {
+			display: block;
+		}
+		.gone-p {
+			display: none;
 		}
 	}
 	@media (max-width: 720px) {
