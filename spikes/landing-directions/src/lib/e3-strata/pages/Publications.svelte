@@ -73,8 +73,9 @@
 		const slug = topics.find((x) => x.id === next)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		// the area shown, or the one the address already says (a way back still under way), does nothing
-		if (next === area || next === areaOf(new URL(location.href))) return;
+		// the area shown does nothing, nor the one the address already says while a way back is under way
+		// (with a press of its own still under way, the address lags behind it, so that press goes on)
+		if (next === area || (!pressed && next === areaOf(new URL(location.href)))) return;
 		const press = { at: e.currentTarget as HTMLElement, href: url.href };
 		pressed = press;
 		// a move cut short (by a way back, another link) leaves no press behind for a later one
