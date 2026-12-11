@@ -20,15 +20,16 @@
 
 	// The address is read in the browser only: a prerendered page has no query.
 	// A value the page does not know stands for all areas.
-	// A link to one kind (the head line's Publications panel) can come while the list shows another
+	// A link to one kind (the head line's Publications panel) can be taken while the list shows another
 	// area: the kind was looked for in that list, so once this list shows, the kind comes into view again.
-	afterNavigate(({ to }) => {
+	// Only after a link: going back or forward keeps the place the reader had.
+	afterNavigate(({ to, type }) => {
 		const slug = to?.url.searchParams.get('area');
 		const next = topics.find((x) => x.slug === slug)?.id ?? 'all';
 		const moved = next !== area;
 		area = next;
 		const kind = to?.url.hash.slice(1);
-		if (moved && kind) void tick().then(() => document.getElementById(decodeURIComponent(kind))?.scrollIntoView());
+		if (type === 'link' && moved && kind) void tick().then(() => document.getElementById(decodeURIComponent(kind))?.scrollIntoView());
 	});
 
 	/** the choice goes into the address too (in place of this history entry), so a reload and the other language keep it */

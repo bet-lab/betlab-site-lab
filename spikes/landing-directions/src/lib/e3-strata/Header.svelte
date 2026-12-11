@@ -27,8 +27,10 @@
 	let open: Open = $state(null);
 	/** the panel took the place of another one (it then comes without its opening movement) */
 	let swap = $state(false);
-	/** the panel was opened by a mouse resting on its name, so a press on the name keeps it open */
+	/** the panel was opened by a mouse resting on its name, so a mouse press on the name keeps it open */
 	let byHover = false;
+	/** what pressed a name last (a click from the keyboard has no press) */
+	let pressedBy = '';
 
 	const section = $derived(site.path.split('/')[0] || 'home');
 
@@ -80,18 +82,25 @@
 	};
 
 	afterNavigate(close);
+	/** the keyboard is inside the open panel: the mouse then neither closes it nor puts another in its place */
+	const holding = () => isDrop(open) && !!panelOf(open)?.contains(document.activeElement);
 	const enterDrop = (e: PointerEvent, which: Drop) => {
 		if (e.pointerType !== 'mouse') return;
 		if (open === which) return clearTimeout(timer);
 		wait(isDrop(open) ? 40 : 90, () => {
+			if (holding()) return;
 			show(which);
 			byHover = true;
 		});
 	};
+	/** A mouse that only passed over a name (and stopped elsewhere in the line) does not open its panel. */
+	const leaveDrop = (e: PointerEvent) => {
+		if (e.pointerType === 'mouse' && !isDrop(open)) clearTimeout(timer);
+	};
 	/** A mouse that moves away closes the panel, unless the keyboard is inside it by then. */
 	const closeSoon = (ms: number) =>
 		wait(ms, () => {
-			if (!(isDrop(open) && panelOf(open)?.contains(document.activeElement))) close();
+			if (!holding()) close();
 		});
 	/** A name without a panel: what is open closes soon, and an opening the mouse asked for on its way is dropped. */
 	const enterOther = (e: PointerEvent) => {
@@ -107,10 +116,10 @@
 	const stay = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && isDrop(open)) clearTimeout(timer);
 	};
-	/** A press on a name: the panel the mouse has just opened stays; otherwise the press opens or closes it. */
-	const press = (which: Drop) => {
+	/** A press on a name: the panel the mouse has just opened stays for a mouse press; otherwise the press opens or closes it. */
+	const press = (e: MouseEvent, which: Drop) => {
 		clearTimeout(timer);
-		if (open === which && byHover) {
+		if (open === which && byHover && e.detail > 0 && pressedBy === 'mouse') {
 			byHover = false;
 			return;
 		}
@@ -167,10 +176,18 @@
 		};
 	};
 
-	/** The panel keeps itself open once the mouse is in it. */
+	/** The panel keeps itself open once the mouse is in it, and closes when one of its links is taken
+	    (a link to a place on the page that is open does not change the page, so nothing else closes it). */
 	const panel: Attachment<HTMLElement> = (node) => {
+		const take = (e: MouseEvent) => {
+			if (e.target instanceof Element && e.target.closest('a')) close();
+		};
 		node.addEventListener('pointerenter', stay);
-		return () => node.removeEventListener('pointerenter', stay);
+		node.addEventListener('click', take);
+		return () => {
+			node.removeEventListener('pointerenter', stay);
+			node.removeEventListener('click', take);
+		};
 	};
 </script>
 
@@ -190,8 +207,10 @@
 						class:on={section === id || open === id}
 						aria-expanded={open === id}
 						aria-controls="e3-{id}"
-						onclick={() => press(id)}
-						onpointerenter={(e) => enterDrop(e, id)}>{m.name}</button
+						onclick={(e) => press(e, id)}
+						onpointerdown={(e) => (pressedBy = e.pointerType)}
+						onpointerenter={(e) => enterDrop(e, id)}
+						onpointerleave={leaveDrop}>{m.name}</button
 					>
 					<!-- each panel comes right after its button, so that the keyboard reaches it next -->
 					{#if open === id}
