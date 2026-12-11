@@ -17,8 +17,9 @@ export const SITE = {
 	name: '그린리모델링 인재양성 사업단',
 	house: '전남대학교 건축학부',
 	title: '그린리모델링 인재양성 사업단 — 전남대학교 건축학부',
+	motto: '탄소중립 건축의 기술과 공간을 잇는 융합 전문가 양성',
 	description:
-		'열이 새는 벽, 시린 창가, 낡은 보일러, 비어 있는 옥상, 식지 않는 골목. 낡은 동네의 이 문제를 풀 사람을 기르는 전남대학교 건축학부의 그린리모델링 인재양성 사업단입니다.'
+		'열이 새는 벽, 시린 창가, 낡은 보일러, 비어 있는 옥상, 식지 않는 골목. 낡은 동네를 에너지를 덜 쓰고 탄소를 덜 내는 동네로 바꿔 갈 사람을 기르는 전남대학교 건축학부의 그린리모델링 인재양성 사업단입니다.'
 };
 
 export const NAV = [
@@ -99,16 +100,35 @@ export const SCENES: Scene[] = [
 	}
 ];
 
-export const REVEAL = {
-	title: { d: ['이 문제를 풀 사람을', '여기서 기릅니다'], p: ['이 문제를 풀 사람을', '여기서 기릅니다'] } as Lines,
+/**
+ * The end of the walk, in three beats on the neighbourhood at dusk: the five problems are one
+ * neighbourhood's; the same neighbourhood renovated in front of the camera; the people who will
+ * make that future, and the programme that trains them.
+ */
+export const WHOLE = {
+	title: { d: ['다섯 문제는', '한 동네 안에 겹쳐 있습니다'], p: ['다섯 문제는', '한 동네 안에 겹쳐 있습니다'] } as Lines,
+	line: '새는 벽과 시린 창, 낡은 보일러와 빈 옥상, 더운 골목. 해 질 녘 불이 켜지는 창마다 이 문제가 함께 있습니다.',
 	spot: 'top-left' as Spot,
 	alt: '고개를 든 카메라 앞에 펼쳐진 해 질 녘의 언덕 동네. 물탱크를 인 지붕들 위로 하늘이 노을에서 짙은 남색으로 바뀌고, 창마다 불이 켜진다.'
+};
+
+export const FUTURE = {
+	title: { d: ['같은 동네가', '탄소를 덜 내는 동네로 바뀝니다'], p: ['같은 동네가', '탄소를 덜 내는 동네로 바뀝니다'] } as Lines,
+	line: '단열한 벽과 새 창은 열을 지키고, 옥상은 햇빛으로 전기를 만들고, 골목에는 나무 그늘이 듭니다. 에너지를 덜 쓰는 건물이 모여 누구에게나 더 쾌적한 동네가 됩니다.',
+	spot: 'top-left' as Spot,
+	alt: '같은 자리에서 본 해 질 녘의 같은 언덕 동네. 앞의 세 건물은 밝은 단열 마감과 나무 외장으로 새로 고쳐졌고, 물탱크가 있던 평지붕에는 태양광 판과 낮은 녹화 지붕이 들어섰다. 언덕의 지붕들에도 태양광 판이 놓였고, 창마다 따뜻한 불이 켜져 있다.'
+};
+
+export const REVEAL = {
+	title: { d: ['이 미래를 만들어 갈 사람을', '여기서 기릅니다'], p: ['이 미래를', '만들어 갈 사람을', '여기서 기릅니다'] } as Lines,
+	spot: 'top-left' as Spot,
+	alt: FUTURE.alt
 };
 
 export const ABOUT = {
 	title: { d: ['벽에서 거리까지,', '한 동네를 함께 봅니다'], p: ['벽에서 거리까지,', '한 동네를 함께 봅니다'] } as Lines,
 	body: [
-		'새는 열과 시린 창가, 낡은 설비와 비어 있는 옥상, 식지 않는 골목은 따로 떨어진 문제가 아닙니다. 모두 한 건물, 한 동네에서 함께 일어납니다.',
+		'그린리모델링은 낡은 건물의 벽과 창, 설비와 지붕, 그 둘레의 거리까지 함께 고쳐, 에너지를 덜 쓰고 탄소를 덜 내는 건물과 동네로 바꾸는 일입니다.',
 		'사업단은 건축 에너지와 환경을 함께 다루는 교육과정으로, 낡은 건물을 진단하고 고칠 길을 세우고 고친 뒤를 다시 재 보는 사람을 기릅니다.'
 	],
 	door: { label: '교육과정 살펴보기', href: page('curriculum') },

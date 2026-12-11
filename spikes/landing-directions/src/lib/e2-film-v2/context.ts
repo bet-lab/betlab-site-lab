@@ -35,3 +35,6 @@ export const media = (file: string) => address(`${ROOT}media/${file}`);
 
 export const setSite = (site: Site) => setContext(KEY, site);
 export const getSite = () => getContext<Site>(KEY);
+
+/** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
+export const toolId = (name: string) => `tool-${name.toLowerCase()}`;

@@ -68,6 +68,10 @@
 	outline-offset: 3px;
 	border-radius: 2px;
 }
+/* a place on the page that takes the focus only to be arrived at (a link from the head line's panels) */
+.e3 [tabindex='-1']:focus {
+	outline: none;
+}
 .e3 :is(h1, h2, h3) {
 	font-weight: 300;
 	letter-spacing: -0.02em;

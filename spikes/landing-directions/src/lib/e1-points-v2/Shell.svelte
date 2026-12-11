@@ -64,10 +64,25 @@
 			if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
 			const to = new URL(a.href);
 			if (to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search) return;
-			// the part already reached is left to the router (it goes there again, with no new entry)
-			if (!to.hash || to.hash === location.hash) return;
+			if (!to.hash) return;
 			e.preventDefault();
-			void goto(to);
+			if (to.hash === location.hash) return again(to.hash);
+			// the page's own state (a group a roster shows, say) goes on with it, as with the browser's jump
+			void goto(to, { state: page.state });
+		};
+		// The part already reached is reached again, with no new entry: the router would focus only a part
+		// that takes the focus, so the keyboard is brought there the way the router does it after a
+		// navigation — the part becomes where Tab goes on from, without keeping the focus. No part (the page,
+		// a kind of papers, a tool) takes the focus itself, or a click on its text would move Tab back to it.
+		const again = (hash: string) => {
+			const part = document.getElementById(decodeURIComponent(hash.slice(1)));
+			if (!part) return;
+			part.scrollIntoView();
+			const kept = part.getAttribute('tabindex');
+			part.setAttribute('tabindex', '-1');
+			part.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+			if (kept === null) part.removeAttribute('tabindex');
+			else part.setAttribute('tabindex', kept);
 		};
 		// before the router's own handling of the click
 		document.addEventListener('click', toPart, true);

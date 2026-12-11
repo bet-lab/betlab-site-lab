@@ -1,0 +1,130 @@
+/* The page's tokens. The ground is the grey of a pencil's lead, the paper of the lower sections the
+   warm white of a drawing sheet, the one accent the band of orange the film ends in. Every size,
+   spacing and weight of the type stands here so it can be changed in one place. Sizes follow the
+   hub's measure of the betlab studies, set a little smaller for Korean. Spoqa Han Sans Neo has no
+   600: a list's items stand at 500, the name at 700. */
+.hd {
+	--ground: #121518;
+	--ground-2: #1a1e22;
+	--ink: #eef0f1;
+	--ink-2: #b6bcc3;
+	--ink-3: #8a929b;
+	--rule: #2b3137;
+	/* the dusk at the end of the film */
+	--glow: #e0a46c;
+	/* the drawing sheet: the record plates over the film and the sections below it */
+	--paper: #f1eee8;
+	--paper-ink: #1b1e21;
+	--paper-ink-2: #4b5258;
+	--paper-ink-3: #6f767d;
+	--paper-rule: #d8d3ca;
+	--paper-accent: #9a5426;
+
+	--font: 'Spoqa Han Sans Neo', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+	--fw-head: 300;
+	--fw-body: 400;
+	--fw-ui: 500;
+	--fw-item: 500;
+	--fw-mark: 700;
+	--fs-hero: clamp(28px, calc(18px + 1.8vw), 44px);
+	--fs-reveal: clamp(24px, calc(15px + 1.45vw), 36px);
+	--fs-head: clamp(22px, calc(15px + 0.9vw), 28px);
+	--fs-body: 16px;
+	--fs-small: 14px;
+	--fs-menu: 15px;
+	--fs-tiny: 12px;
+	--ls-head: -0.02em;
+	--ls-body: -0.003em;
+	--lh-head: 1.36;
+	--lh-body: 1.7;
+
+	--pad: clamp(20px, 4.4vw, 64px);
+	--max: 1440px;
+	--head-h: 72px;
+
+	background: var(--ground);
+	color: var(--ink);
+	font-family: var(--font);
+	font-weight: var(--fw-body);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	letter-spacing: var(--ls-body);
+	word-break: keep-all;
+	overflow-wrap: break-word;
+	-webkit-font-smoothing: antialiased;
+	min-height: 100vh;
+}
+html:has(.hd) {
+	background: #121518;
+}
+body:has(.hd) {
+	margin: 0;
+}
+@media (max-width: 720px) {
+	.hd {
+		--fs-body: 15px;
+		--fs-small: 14px;
+		--fs-menu: 15px;
+		--head-h: 60px;
+	}
+}
+.hd :where(h1, h2, h3, p, ul, ol) {
+	margin: 0;
+}
+.hd :where(h1, h2, h3) {
+	font-weight: var(--fw-head);
+	letter-spacing: var(--ls-head);
+	line-height: var(--lh-head);
+	text-wrap: balance;
+}
+.hd p {
+	text-wrap: pretty;
+}
+.hd a {
+	color: inherit;
+}
+.hd :focus-visible {
+	outline: 2px solid var(--glow);
+	outline-offset: 3px;
+}
+/* a line set broken by hand: one block per line, a set for each screen */
+.hd .ln {
+	display: block;
+}
+.hd .for-p {
+	display: none;
+}
+@media (max-width: 720px) {
+	.hd .for-d {
+		display: none;
+	}
+	.hd .for-p {
+		display: inline;
+	}
+}
+/* the link look: a hairline that turns to the accent on hover */
+.hd .under {
+	text-decoration: underline;
+	text-decoration-color: currentColor;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.34em;
+	transition:
+		text-decoration-color 160ms ease,
+		color 160ms ease;
+}
+.hd .under:hover {
+	text-decoration-color: var(--glow);
+}
+.hd .skip {
+	position: absolute;
+	left: var(--pad);
+	top: -60px;
+	z-index: 60;
+	padding: 10px 14px;
+	background: var(--ground);
+	color: var(--ink);
+	font-size: var(--fs-small);
+}
+.hd .skip:focus {
+	top: 12px;
+}

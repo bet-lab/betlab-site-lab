@@ -24,7 +24,7 @@
 
 <ul class="wrap-list rows tools">
 	{#each repos as r (r.name)}
-		<li id={toolId(r.name)} tabindex="-1">
+		<li id={toolId(r.name)}>
 			<div class="what" lang="en">
 				<h2>{r.name}</h2>
 				<p>{r.about}</p>
@@ -43,7 +43,7 @@
 	{/each}
 </ul>
 
-<section class="wrap data" id="datasets" tabindex="-1">
+<section class="wrap data" id="datasets">
 	<h2 class="label">{t.datasets[lang]}</h2>
 	<div>
 		<p class="about">{t.datasetsLead[lang]}</p>
@@ -122,11 +122,6 @@
 		gap: 18px 24px;
 		margin-top: clamp(64px, 8vw, 120px);
 		scroll-margin-top: calc(var(--head) + 32px);
-	}
-	/* a tool or the datasets take the focus when a link leads there, without a ring around the block */
-	.tools li:focus,
-	.data:focus {
-		outline: none;
 	}
 	.data > .label {
 		padding-top: 4px;

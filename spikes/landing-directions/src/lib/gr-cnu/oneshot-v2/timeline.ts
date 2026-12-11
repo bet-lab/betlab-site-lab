@@ -1,15 +1,16 @@
 // The walk's time. The stage is pinned while the page scrolls REEL screens under it, and that
 // length is one unbroken shot: the camera walks up an old lane, comes to a wall, passes through a
 // misted window into a cold room, goes on to the boiler, climbs to the roof, looks over the
-// parapet at the street and lifts its eyes to the whole neighbourhood at dusk. Everything on the
-// stage is a function of one number, 0 – 1.
+// parapet at the street and lifts its eyes to the whole neighbourhood at dusk. There it stays,
+// and the same neighbourhood is renovated in front of it: the walls and roofs, the hill behind.
+// Everything on the stage is a function of one number, 0 – 1.
 //
 // The shot is cut into pieces. Where the camera stops (a hold) the page shows one still; where it
 // moves (a run) it shows that clip's frames; in one place — the window glass, seen from outside
 // and then from inside — two stills dissolve into each other through a breath of mist (a blend).
 
 /** The stills, in the order the camera meets them. */
-export const STILLS = ['s0', 's1', 'b1', 'b2', 's2', 's3', 's4', 's5', 's6'] as const;
+export const STILLS = ['s0', 's1', 'b1', 'b2', 's2', 's3', 's4', 's5', 's6', 's7'] as const;
 
 /** The clips: the still each starts on, the still it ends on, and how many frames it has. */
 export const RUNS = [
@@ -19,7 +20,8 @@ export const RUNS = [
 	{ from: 4, to: 5, frames: 50 },
 	{ from: 5, to: 6, frames: 60 },
 	{ from: 6, to: 7, frames: 60 },
-	{ from: 7, to: 8, frames: 60 }
+	{ from: 7, to: 8, frames: 60 },
+	{ from: 8, to: 9, frames: 60 }
 ] as const;
 
 export type Seg =
@@ -43,7 +45,10 @@ export const SEGS: Seg[] = [
 	{ kind: 'run', run: 5, len: 1.2 },
 	{ kind: 'hold', still: 7, len: 0.85 },
 	{ kind: 'run', run: 6, len: 1.35 },
-	{ kind: 'hold', still: 8, len: 1.05 }
+	{ kind: 'hold', still: 8, len: 0.85 },
+	{ kind: 'run', run: 7, len: 1.5 },
+	{ kind: 'hold', still: 9, len: 0.85 },
+	{ kind: 'hold', still: 9, len: 1.05 }
 ];
 
 /** How many screens of scrolling the walk takes. */
@@ -67,18 +72,24 @@ export function moment(p: number): Moment {
 	return { seg, t: clamp((p - START[seg]) / (end - START[seg])) };
 }
 
-/** The holds where something is said: the opening, the five problems, and the reveal. */
+/**
+ * The holds where something is said: the opening, the five problems, the five together, the same
+ * neighbourhood renewed, and the reveal.
+ */
 export const SAY_AT = SEGS.map((s, i) => (s.kind === 'hold' ? i : -1)).filter((i) => i >= 0);
 
 /**
  * How much of what is said at a hold is on the screen now, 0 – 1: it comes in as the camera
  * arrives (the end of the piece before), stays while the camera stands, and goes as it moves on.
- * The opening is there from the start; the reveal stays to the end.
+ * Where one hold follows another on the same picture, the words before go first and the next come
+ * in a little later in the second hold. The opening is there from the start; the reveal stays to
+ * the end.
  */
 export function said(hold: number, p: number) {
 	const m = moment(p);
-	if (m.seg === hold) return 1;
-	if (m.seg === hold - 1) return smooth(0.62, 0.94, m.t);
+	const after = hold > 0 && SEGS[hold - 1].kind === 'hold';
+	if (m.seg === hold) return after ? smooth(0.3, 0.55, m.t) : 1;
+	if (m.seg === hold - 1) return after ? 0 : smooth(0.62, 0.94, m.t);
 	if (m.seg === hold + 1) return 1 - smooth(0.04, 0.3, m.t);
 	return 0;
 }
@@ -90,7 +101,7 @@ export const holdTime = (hold: number) => START[hold] + 0.35 * (SEGS[hold].len /
  * Where the wide cut's crop holds, across (0 – 1, as CSS object-position), at each still: on a
  * screen squarer than the film, the part of the picture each scene is about stays on the screen.
  */
-const FOCUS = [0.64, 0.5, 0.5, 0.5, 0.38, 0.6, 0.36, 0.5, 0.42];
+const FOCUS = [0.64, 0.5, 0.5, 0.5, 0.38, 0.6, 0.36, 0.5, 0.42, 0.42];
 
 export function focusAt(m: Moment) {
 	const s = SEGS[m.seg];
@@ -100,7 +111,7 @@ export function focusAt(m: Moment) {
 	return FOCUS[r.from] + (FOCUS[r.to] - FOCUS[r.from]) * m.t;
 }
 
-/** Where along the stills the walk is: 0 at the first, 8 at the last. */
+/** Where along the stills the walk is: 0 at the first, 9 at the last. */
 export function stillPlace(m: Moment) {
 	const s = SEGS[m.seg];
 	if (s.kind === 'hold') return s.still;
