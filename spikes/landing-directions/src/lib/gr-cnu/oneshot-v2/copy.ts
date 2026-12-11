@@ -116,123 +116,79 @@ export const ABOUT = {
 	stripLabel: '지나온 다섯 자리'
 };
 
-export type Notice = { kind: string; title: string; date: string };
-export type Story = { title: string; date: string; excerpt: string; alt: string; photo: string };
-
-export const NEWS = {
-	title: '소식',
-	notices: [
-		{ kind: '모집', title: '1학기 과정 지원 안내', date: '2026.12.08' },
-		{ kind: '행사', title: '겨울 과정 설명회 안내', date: '2026.12.02' },
-		{ kind: '학사', title: '동네 답사 참가 신청', date: '2026.11.25' },
-		{ kind: '학사', title: '활동 보고서 제출 안내', date: '2026.11.18' }
-	] as Notice[],
-	noticesMore: { label: '공지 전체 보기', href: page('news/notice') },
-	stories: [
-		{
-			title: '눈 온 다음 날, 골목의 벽을 열화상으로 읽다',
-			date: '2026.12.04',
-			excerpt: '해가 기울 무렵 오래된 다세대 주택 앞에 서서, 창 둘레와 층마다 드러난 슬래브 끝을 열화상 카메라로 차례로 살폈습니다.',
-			alt: '눈이 남은 겨울 골목에서 학생 둘이 낡은 벽돌 다세대 주택을 향해 열화상 카메라를 들고 있다.',
-			photo: 'n1'
-		},
-		{
-			title: '창틀에 기록계를 두고 일주일을 재다',
-			date: '2026.11.20',
-			excerpt: '결로가 잦은 방의 창틀에 작은 기록계를 놓아 두고, 밤과 낮의 온도와 습도가 어떻게 오가는지 일주일 동안 모았습니다.',
-			alt: '물기 어린 창틀 위에 손이 작은 온습도 기록계를 놓고 있다. 창밖으로 눈 덮인 골목이 보인다.',
-			photo: 'n3'
-		}
-	] as Story[],
-	storiesMore: { label: '뉴스 전체 보기', href: page('news/story') }
-};
-
-/** One line of the news as one stream: a story or a notice, with where it leads. */
-export type Item =
-	| ({ type: 'story'; href: string } & Story)
-	| ({ type: 'notice'; href: string } & Notice);
-
-/** The stories and the notices in one stream, newest first. */
-export const FEED: Item[] = [
-	...NEWS.stories.map((s) => ({ type: 'story' as const, href: NEWS.storiesMore.href, ...s })),
-	...NEWS.notices.map((n) => ({ type: 'notice' as const, href: NEWS.noticesMore.href, ...n }))
-].sort((a, b) => b.date.localeCompare(a.date));
-
 /** A date as the `datetime` of its <time>. */
 export const iso = (date: string) => date.replaceAll('.', '-');
 
 /**
- * What the programme worked on, told the way a practice's own account tells it: a picture first, then
- * one problem and how it was met — from the side of design (space, facade, shade, planting) or of
- * engineering (envelope, airtightness, plant, renewables, measurement). The buildings are of every
- * kind green remodelling reaches, not houses alone. Newest first. `photo` names a 4:5 picture in this
- * revision's media/a/. No outcome is stated as a number.
+ * What the programme did, the way its own feed tells it: a picture first, then what kind of activity
+ * it was (a seminar, a workshop, a visit, practice on site, a measurement) and where, the day, and a
+ * line or two. The buildings are of every kind green remodelling reaches, not houses alone. Newest
+ * first. `photo` names a 4:5 picture in this revision's media/a/. No outcome is stated as a number.
  */
-export type Post = { date: string; side: '설계' | '공학'; use: string; caption: string; alt: string; photo: string };
+export type Post = { date: string; kind: string; place?: string; caption: string; alt: string; photo: string };
 export const ACTIVITY = {
 	title: '활동',
 	more: { label: '활동 전체 보기', href: page('activity') },
 	posts: [
 		{
-			date: '2026.12.09',
-			side: '설계',
-			use: '도서관',
-			caption: '오후 볕에 블라인드를 내린 채였던 남쪽 열람실. 바깥에 세로 루버를 달아 볕은 막고 창밖의 시야는 남겼습니다.',
+			date: '2026.12.10',
+			kind: '세미나',
+			caption: '저녁 초청 세미나. 열화상 한 장에서 오래된 공동주택의 열이 새는 자리를 찾아 읽는 법을 다뤘습니다.',
+			alt: '저녁의 세미나실. 뒤에서 본 청중 너머로, 화면에 띄운 공동주택 외벽의 열화상 곁에서 발표자가 설명하고 있다.',
+			photo: 's1'
+		},
+		{
+			date: '2026.12.05',
+			kind: '답사',
+			place: '도서관',
+			caption: '남쪽 열람실 바깥에 세로 루버를 단 도서관을 찾았습니다. 볕은 막고 창밖의 시야는 남긴 자리를 안팎에서 보았습니다.',
 			alt: '크림색 칠의 3층 도서관. 남쪽 열람실 층의 창 바깥에 가는 세로 루버가 줄지어 달려 있고, 위층 창은 그대로다.',
 			photo: 'p1'
 		},
 		{
-			date: '2026.12.07',
-			side: '공학',
-			use: '경로당',
+			date: '2026.12.02',
+			kind: '현장 실습',
+			place: '경로당',
 			caption: '창 둘레가 늘 먼저 젖던 경로당. 새 창틀을 기밀 테이프로 벽에 잇고, 그 둘레를 외단열로 감쌌습니다.',
 			alt: '새 창틀 둘레에 검은 기밀 테이프를 붙이는 장갑 낀 손, 둘레에 고정 앵커로 붙인 회색 단열판.',
 			photo: 'p2'
 		},
 		{
-			date: '2026.12.04',
-			side: '설계',
-			use: '다세대 주택',
-			caption: '같은 단면 위에 트레이싱지를 겹쳐, 단열선이 끊기는 창 둘레와 계절마다 달라지는 볕의 각도를 함께 그렸습니다.',
-			alt: '4층 건물의 단면도 위에 트레이싱지를 겹치고, 외단열선과 차양, 해의 각도를 연필로 그린 도면. 삼각 스케일과 연필.',
-			photo: 'p5'
+			date: '2026.11.28',
+			kind: '워크숍',
+			place: '어린이집',
+			caption: '어린이집 옥상 마당의 퍼걸러와 차양을 모형으로 세우고, 계절마다 그늘이 어디에 떨어지는지 함께 짚었습니다.',
+			alt: '도면 위에 놓인 2층 어린이집의 흰 모형. 옥상의 나무 퍼걸러와 세로 차양을 연필과 삼각 스케일로 가리키는 손들.',
+			photo: 'w1'
 		},
 		{
-			date: '2026.11.27',
-			side: '공학',
-			use: '보건소',
+			date: '2026.11.21',
+			kind: '답사',
+			place: '보건소',
 			caption: '기름보일러를 걷어 낸 보건소. 옛 연통은 막고, 공기열 히트펌프를 벽 곁에 세워 배관을 기계실로 바로 이었습니다.',
 			alt: '석재를 붙인 보건소 건물 옆, 콘크리트 받침 위의 히트펌프 실외기 두 대와 벽을 따라 기계실로 들어가는 배관. 위에 막아 둔 옛 연통.',
 			photo: 'p4'
 		},
 		{
-			date: '2026.11.20',
-			side: '공학',
-			use: '다세대 주택',
+			date: '2026.11.18',
+			kind: '실측',
+			place: '다세대 주택',
 			caption: '결로가 잦은 방의 창틀에 기록계를 두고, 일주일 동안 밤낮의 온도와 습도를 모았습니다.',
 			alt: '물기 어린 창틀 위에 손이 작은 온습도 기록계를 놓고 있다. 창밖으로 눈 덮인 골목이 보인다.',
 			photo: 'n3'
 		},
 		{
-			date: '2026.11.14',
-			side: '공학',
-			use: '복지관',
-			caption: '여름이면 꼭대기 층이 달아오르던 복지관. 지붕에 태양광을 얹고, 그 사이 바닥은 볕을 되돌리는 흰 도료로 덮었습니다.',
-			alt: '갈색 타일 난간의 복지관 평지붕에 남쪽으로 기운 태양광 판이 줄지어 있고, 그 사이 바닥이 흰 도료로 칠해져 있다.',
-			photo: 'p6'
+			date: '2026.11.12',
+			kind: '현장 답사',
+			place: '복지관',
+			caption: '지붕 단열을 새로 깔고 태양광을 얹는 복지관 현장. 단열재가 난간 벽을 타고 올라가는 끝을 함께 살폈습니다.',
+			alt: '베이지 타일 난간의 복지관 평지붕. 새로 까는 단열판과 태양광 판 곁에서 흰 안전모를 쓴 네 사람이 도면을 들고 이야기하고 있다.',
+			photo: 'v1'
 		},
 		{
-			date: '2026.11.06',
-			side: '설계',
-			use: '어린이집',
-			caption: '쓰지 않던 어린이집 지붕을 심은 땅과 그늘 있는 놀이 마당으로 다시 짰습니다.',
-			alt: '베이지 타일의 2층 어린이집 지붕. 낮은 풀을 심은 화단과 나무 데크, 그늘을 드리우는 나무 퍼걸러.',
-			photo: 'p3'
-		},
-		{
-			date: '2026.08.21',
-			side: '설계',
-			use: '주민공동시설',
+			date: '2026.10.24',
+			kind: '답사',
+			place: '주민공동시설',
 			caption: '한낮이면 아무도 서 있지 않던 앞마당. 그늘막과 나무를 들이고, 검은 포장을 물이 스미는 밝은 블록으로 바꿨습니다.',
 			alt: '여름 오후 주민공동시설 앞마당. 벤치 위의 그늘막, 새로 심은 나무 두 그루, 밝은 투수 블록 포장.',
 			photo: 'p8'
@@ -279,7 +235,6 @@ export const FOOTER = {
 			head: '소식',
 			links: [
 				{ label: '공지', href: page('news/notice') },
-				{ label: '뉴스', href: page('news/story') },
 				{ label: '활동', href: page('activity') }
 			]
 		},

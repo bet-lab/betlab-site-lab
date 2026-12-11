@@ -1,6 +1,6 @@
 <script lang="ts">
-	// One activity post: the picture first (4:5), then which side met the problem (design or
-	// engineering) and in what kind of building, the day, and the line or two that tell it.
+	// One activity post: the picture first (4:5), then what kind of activity it was and where, the day,
+	// and the line or two that tell it.
 	import { iso, type Post } from './copy.js';
 	import { post } from './media.js';
 
@@ -12,7 +12,7 @@
 		><img src={post(it.photo)} alt={it.alt} loading="lazy" decoding="async" width="960" height="1200" /></span
 	>
 	<span class="meta"
-		><span class="tag"><span class="side">{it.side}</span><span class="use">{it.use}</span></span><time
+		><span class="tag"><span class="kind">{it.kind}</span>{#if it.place}<span class="place">{it.place}</span>{/if}</span><time
 			datetime={iso(it.date)}>{it.date}</time
 		></span
 	>
@@ -57,11 +57,11 @@
 		gap: 8px;
 		white-space: nowrap;
 	}
-	.side {
+	.kind {
 		font-weight: var(--fw-ui);
 		color: #94552a;
 	}
-	.use {
+	.place {
 		color: var(--paper-ink-2);
 	}
 	time {
