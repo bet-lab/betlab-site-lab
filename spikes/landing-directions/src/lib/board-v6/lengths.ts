@@ -107,6 +107,9 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'oneshot-v2': { desk: 22.42, phone: 22.92, desktopWhen: '(min-width: 961px)' },
 	// round 4, measured 2026-12-11 on the served build.
 	'drawn': { desk: 27.03, phone: 27.4, desktopWhen: '(min-aspect-ratio: 1/1)' },
+	'drawn-v2': { desk: 26.95, phone: 27.29, desktopWhen: '(min-aspect-ratio: 1/1)' },
 	'seam': { desk: 18.09, phone: 15.1, desktopWhen: '(min-width: 1025px) and (min-height: 560px), (orientation: landscape) and (min-height: 560px)' },
-	'hands': { desk: 23.96, phone: 24.66, desktopWhen: 'not all and (max-aspect-ratio: 1/1)' }
+	'seam-v2': { desk: 18.01, phone: 14.98, desktopWhen: '(min-width: 1025px) and (min-height: 560px), (orientation: landscape) and (min-height: 560px)' },
+	'hands': { desk: 23.96, phone: 24.66, desktopWhen: 'not all and (max-aspect-ratio: 1/1)' },
+	'hands-v2': { desk: 23.85, phone: 24.43, desktopWhen: 'not all and (max-aspect-ratio: 1/1)' }
 };
