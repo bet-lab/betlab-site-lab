@@ -51,7 +51,7 @@ export type FlowData = {
 	c: Uint8Array;
 };
 
-type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number; tex?: WebGLTexture };
+type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };
 export type CloudGPU = GPU & { zRange: [number, number] };
 export type FlowGPU = GPU;
 
@@ -192,7 +192,6 @@ export class DotsGL {
 		const gl = this.gl;
 		gl.deleteVertexArray(g.vao);
 		g.bufs.forEach((b) => gl.deleteBuffer(b));
-		if (g.tex) gl.deleteTexture(g.tex);
 	}
 
 	begin(time: number) {

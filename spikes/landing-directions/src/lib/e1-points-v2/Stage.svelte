@@ -62,7 +62,9 @@
 		shift: [lerp(a.shift[0], b.shift[0], k), lerp(a.shift[1], b.shift[1], k)],
 		focus: lerp(a.focus, b.focus, k),
 		aperture: lerp(a.aperture, b.aperture, k),
-		zoom: lerp(za, zb, k)
+		zoom: lerp(za, zb, k),
+		keep: b.keep ?? a.keep,
+		hold: lerp(a.keep ? (a.hold ?? 1) : 0, b.keep ? (b.hold ?? 1) : 0, k)
 	});
 
 	// Where the reader stands: the opening, one of the places, so far into the rest of the page, or

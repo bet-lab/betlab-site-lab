@@ -179,7 +179,18 @@ export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: 
 		cy = def.band[1] * rect.h;
 	} else hp = Math.max(rect.h, rect.w / plate.aspect) * (kind === 'door' ? 1 : 1.06);
 	hp *= pose.zoom ?? 1;
-	const sx = pose.shift[0] * hp, sy = cy - rect.h / 2 + pose.shift[1] * hp;
+	let sx = pose.shift[0] * hp, sy = cy - rect.h / 2 + pose.shift[1] * hp;
+	if (pose.keep && kind !== 'door' && plate.aspect >= 1) {
+		// a part of the plate that must stay whole in view: on a view narrower than the pose was made for, the
+		// picture draws back about that part's upper left corner (to 0.7 at most) until its right end is in
+		const [u0, u1, v] = pose.keep, pw = hp * plate.aspect;
+		const x0 = rect.w / 2 + sx + (u0 - 0.5) * pw;
+		const fit = Math.min(1, Math.max(0.7, (rect.w * 0.985 - x0) / ((u1 - u0) * pw)));
+		const z = 1 - (1 - fit) * (pose.hold ?? 1);
+		sx += (u0 - 0.5) * (1 - z) * pw;
+		sy += (v - 0.5) * (1 - z) * hp;
+		hp *= z;
+	}
 	const lens: Lens = { cam: pose.cam, f: hp / LENS_K, shift: [sx, (plate.horizon - 0.5) * hp + sy], focus: pose.focus, aperture: pose.aperture };
 	const cell = hp / rows;
 	/** the plate as the photograph shows it (camera at the place's own viewpoint) */

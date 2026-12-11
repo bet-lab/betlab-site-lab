@@ -20,6 +20,10 @@ export type Pose = {
 	aperture: number;
 	/** plate height ÷ the height the view would give it */
 	zoom?: number;
+	/** a part of the plate that must stay whole in a narrower view (u from, u to, and the v of its top), and
+	 *  how fully that holds (a pose on its way from one without it) */
+	keep?: [number, number, number];
+	hold?: number;
 };
 
 export type Plate = { file: string; aspect: number; horizon: number; rows: number };
@@ -74,20 +78,25 @@ const chartSpec = (tall: boolean): ChartSpec =>
 	tall ? { u0: 0.08, un: 0.42, u1: 0.9, base: 0.235, top: -0.02, near: 0.92, futures: 22, runner: 0.7 } : { u0: 0.365, un: 0.54, u1: 0.83, base: 0.16, top: -0.17, near: 0.92, futures: 36, runner: 1 };
 
 /** the other ways of the first place: the outlook over the roof, each with its own clock and views */
+const chartWide = chartSpec(false);
+/** the chart must stay whole on the wide plate: on a view narrower than about 3:2 the picture draws back
+ *  about the chart's upper left corner, away from the words (they stand left of it and under it) */
+const keep: [number, number, number] = [chartWide.u0, chartWide.u1, chartWide.top];
+
 const outlookWay = (way: Outlook, moment: number, cycle: number): Partial<Place> => ({
 	cycle,
 	fill: moment,
 	moment,
 	dim: [0, 0, 0],
 	work: {
-		wide: { cam: [0, 0, 0], shift: [0.08, 0.325], focus: 5.3, aperture: 0.006 },
+		wide: { cam: [0, 0, 0], shift: [0.08, 0.325], focus: 5.3, aperture: 0.006, keep },
 		phone: { cam: [0, 0, 0.3], shift: [0, 0.03], focus: 4.9, aperture: 0.008 },
 		door: { cam: [0, 0, 0], shift: [-0.2, 0.34], focus: 5.3, aperture: 0.006, zoom: 0.8 }
 	},
 	// the area page's words stand wider on a wide head and at the top of a phone's: the chart moves right of
 	// them, and under them
 	head: {
-		wide: { cam: [0, 0, 0], shift: [0.143, 0.325], focus: 5.3, aperture: 0.006 },
+		wide: { cam: [0, 0, 0], shift: [0.143, 0.325], focus: 5.3, aperture: 0.006, keep },
 		phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
 	},
 	build: (cloud, _kind, w, look) => outlook(cloud, w.wins, 23, chartSpec(cloud.aspect < 1), look, way)
@@ -129,8 +138,8 @@ export const places: Place[] = [
 		readings: {
 			each: {
 				forecast: outlookWay('forecast', DECIDE - 0.2, 19.5),
-				act: outlookWay('act', DECIDE + 2.8, 20.5),
-				branch: outlookWay('branch', DECIDE + 1.8, 19.5)
+				act: outlookWay('act', DECIDE + 3.2, 20.5),
+				branch: outlookWay('branch', DECIDE + 2.2, 19.5)
 			}
 		}
 	},

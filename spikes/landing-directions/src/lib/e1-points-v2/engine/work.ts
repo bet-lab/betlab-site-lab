@@ -252,7 +252,8 @@ export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, l
 		fl.add(a, plus(a, 0, lift, 0), plus(b, 0, -lift, 0), b, [then, dur, 0, 5], [rand(), size * r, 0, 0.8], ca, cb);
 	};
 
-	// the past: each time a window changes, a sample leaves it for the tip of the line
+	// the past: each time a window changes, a sample leaves it for the tip of the line; they land in the line's
+	// order, so that it grows from its tip without gaps (a later one may fly a little longer)
 	const pastY = (x: number) => {
 		const r = x / xn;
 		return 0.27 + 0.24 * smoothstep(0.05, 0.95, r) + 0.024 * Math.sin(r * 9.1 + 0.6) + 0.012 * Math.sin(r * 23.0 + 1.1);
@@ -262,13 +263,15 @@ export function outlook(cloud: Cloud, wins: Win[], seed: number, o: ChartSpec, l
 	for (const win of wins) for (let t = win.a; t < PAST_END - 1.3; t += win.b) events.push({ t, win });
 	events.sort((a, b) => a.t - b.t);
 	const np = across(0, xn);
+	let landed = 0;
 	for (let i = 0; i <= np; i++) {
 		const e = events[Math.min(events.length - 1, Math.floor((i / (np + 1)) * events.length))];
 		const to = P((i / np) * xn, pastY((i / np) * xn));
 		const from = cloud.at(e.win.u0 + rand() * (e.win.u1 - e.win.u0), e.win.v0 + rand() * (e.win.v1 - e.win.v0), zf - 0.02);
 		const rise = to[1] - from[1];
-		const fly = 0.9 + rand() * 0.4;
-		fl.add(from, plus(from, 0, rise * 0.55, (to[2] - from[2]) * 0.3), plus(to, 0, -rise * 0.1, 0), to, [Math.max(0.3, e.t) + rand() * 0.1, fly, 0, 1], [rand(), size * 1.05, 0, 1], WARM, [246, 206, 146, 235]);
+		const start = Math.max(0.3, e.t) + rand() * 0.1;
+		landed = Math.max(landed, start + 0.9 + rand() * 0.4);
+		fl.add(from, plus(from, 0, rise * 0.55, (to[2] - from[2]) * 0.3), plus(to, 0, -rise * 0.1, 0), to, [start, landed - start, 0, 1], [rand(), size * 1.05, 0, 1], WARM, [246, 206, 146, 235]);
 	}
 	// now: a faint upright line, the last of the past held bright; the limit across the futures
 	const nu = Math.round(across(0, 1) * 0.45);
@@ -364,14 +367,15 @@ function fan(fl: Flow, P: At, xn: number, now: number, size: number, across: (a:
 		const bright = (c: RGBA): RGBA => [Math.min(255, c[0] + 40), Math.min(255, c[1] + 36), Math.min(255, c[2] + 30), 255];
 		for (let r = 0; r < 2; r++) {
 			run(fl, pieces(ys, bright(PATH), crosses), RUN_AT, decide ? DECIDE + 0.3 : 0, 3.4, 4.4, rs, rand);
-			if (decide) run(fl, pieces(after[i], bright(KEPT_PATH), false), DECIDE + 1.0, 0, 3.4, 4.4, rs, rand);
+			// on the kept ones once they have come down near now (the far end is still on its way)
+			if (decide) run(fl, pieces(after[i], bright(KEPT_PATH), false), DECIDE + 1.6, 0, 3.4, 4.4, rs, rand);
 		}
 	});
 	if (!decide) return;
 	// what the fan was, left as a faint outline: its highest and lowest futures at each time
 	for (let k = 1; k <= n; k++) {
 		const s = k / n, ys = before.map((y) => valueAt(y, s)).sort((a, b) => a - b);
-		for (const y of [ys[1], ys[M - 2]]) fl.add(P(xOf(s), y), P(xOf(s), y), P(xOf(s), y), P(xOf(s), y), [DECIDE + 1.4 + s * 0.6, 0.8, 0, 1], [rand(), size * 0.8, 0, 1], TRACE, TRACE);
+		for (const y of [ys[0], ys[M - 1]]) fl.add(P(xOf(s), y), P(xOf(s), y), P(xOf(s), y), P(xOf(s), y), [DECIDE + 1.4 + s * 0.6, 0.8, 0, 1], [rand(), size * 0.8, 0, 1], TRACE, TRACE);
 	}
 	// the decision goes down into the building: a few warm dots from now to its windows
 	const lit = wins.filter((w) => w.lit);
