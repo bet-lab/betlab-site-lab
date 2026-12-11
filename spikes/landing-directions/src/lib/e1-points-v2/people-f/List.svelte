@@ -36,11 +36,27 @@
 	const KEY = 'peopleGroup';
 	const keptChoice = () => groupOf((page.state as Record<string, unknown>)[KEY]);
 
+	/** the router's number for the history step the browser is at (its own mark in the step; none on the
+	 * server, or if the router marks its steps otherwise) */
+	const stepNow = () => {
+		if (typeof history === 'undefined') return undefined;
+		const n = (history.state as Record<string, { historyIndex?: unknown } | undefined> | null)?.['sveltekit:metadata']?.historyIndex;
+		return typeof n === 'number' ? n : undefined;
+	};
+
 	/** the group shown alone, or none (everyone): as this history step has it. A choice shows at once; the
 	 * router writes it into the step (the whole address, its part too) a moment later. */
 	let only = $state<string | null>(keptChoice());
+	/** the step whose choice the list shows: the router writes a new step before it draws its page, and the
+	 * browser is at a step it goes back or forward to before the page follows, so the step the browser is
+	 * at when the list takes a choice is the one the choice belongs to — unless the browser has already gone
+	 * on (a second step back while the page still follows the first): then the page's address is not the
+	 * browser's, and the step is not known */
+	const stepShown = () => (typeof location !== 'undefined' && page.url.href === location.href ? stepNow() : undefined);
+	let shownFor = stepShown();
 	function keep(g: string | null) {
 		only = g;
+		shownFor = stepShown();
 		replaceState(location.href, { ...page.state, [KEY]: g } as App.PageState);
 	}
 	// A step back or forward between two steps of this list (a part of it reached, then another group
@@ -54,30 +70,33 @@
 		const g = keptChoice();
 		const here = page.url.pathname.endsWith(`/${HERE}`);
 		if (first) return void (first = false);
-		if (here) only = g;
+		if (!here) return;
+		only = g;
+		shownFor = stepShown();
 	});
 	// A new load of the page (a reload, or coming back from another site when the browser no longer kept
 	// the page) does not bring a step's state, but the router keeps what each step showed, saved when the
 	// page was last hidden or left: on such a load the list shows that again and writes it into the step,
 	// so that what it shows and what the step holds stay one. Only then: within the page the step's state
-	// is the one source (the router can, in a quick step back over a page still changing, save a list's
-	// choice under another step). For the same reason the choice is saved with the list's address as it
-	// stood, and taken only by a load of that address: a reload while the page still changes (the list of
-	// the other language still there) saves that list's choice under the step it goes to. A tab copied
-	// right after a choice, before the page was hidden, opens with the choice saved before it.
+	// is the one source. The router saves whatever list is there under the step it is leaving, even when a
+	// step back is still changing the page and the list there belongs to the step before (two quick steps
+	// back, or a reload in that moment): so the choice is saved with the step it belongs to, and taken only
+	// by a load of that step. A tab copied right after a choice, before the page was hidden, opens with the
+	// choice saved before it.
 	let loaded = false;
 	afterNavigate((nav) => {
 		if (nav.type !== 'enter') return;
 		loaded = true;
 		setTimeout(() => (loaded = false));
 	});
-	snapshot<{ g: string | null; at: string }>({
+	snapshot<{ g: string | null; step?: number }>({
 		id: 'people-f-group',
-		capture: () => ({ g: only, at: page.url.pathname }),
+		capture: () => ({ g: only, step: shownFor }),
 		restore: (v) => {
 			if (!loaded) return;
 			loaded = false;
-			if (v?.at !== page.url.pathname) return;
+			const step = stepNow();
+			if (step === undefined || v?.step !== step) return;
 			const g = groupOf(v.g);
 			if (g === keptChoice()) only = g;
 			else keep(g);
