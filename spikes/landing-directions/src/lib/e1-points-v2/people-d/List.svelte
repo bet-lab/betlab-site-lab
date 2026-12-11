@@ -89,9 +89,15 @@
 	.group {
 		flex: 0 1 auto;
 		min-width: 0;
+		/* a word wider than a card (a very long name) breaks rather than runs out */
+		overflow-wrap: break-word;
 	}
-	/* the group's name over a fine rule as wide as its cards */
+	/* the group's name over a fine rule as wide as its cards: the name takes no width of its own (the
+	   cards set it), and a name longer than one card goes on to a second line */
 	.gname {
+		width: 0;
+		min-width: 100%;
+		text-wrap: balance;
 		padding-bottom: 12px;
 		margin-bottom: 20px;
 		border-bottom: 1px dotted var(--rule);
@@ -100,7 +106,6 @@
 		font-weight: 520;
 		letter-spacing: 0.01em;
 		color: var(--ink-3);
-		white-space: nowrap;
 	}
 	.cards {
 		display: flex;

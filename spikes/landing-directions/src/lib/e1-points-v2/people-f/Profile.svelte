@@ -34,7 +34,12 @@
 	// the row of everyone opens with this person's picture in view (only the row moves, not the page)
 	function centreHere(strip: HTMLElement) {
 		const here = strip.querySelector<HTMLElement>('[aria-current="page"]');
-		if (here) strip.scrollLeft = Math.max(0, here.offsetLeft - (strip.clientWidth - here.offsetWidth) / 2);
+		if (!here) return;
+		const s = strip.getBoundingClientRect();
+		const h = here.getBoundingClientRect();
+		// the member's place inside the row, whatever the row's own position on the page
+		const at = h.left - s.left + strip.scrollLeft;
+		strip.scrollLeft = Math.max(0, at - (strip.clientWidth - h.width) / 2);
 	}
 </script>
 
@@ -73,9 +78,9 @@
 				<p class="interest"><span class="label">{t.interest[lang]}</span><span lang="en">{p.interest}</span></p>
 			{/if}
 			{#if areas.length}
-				<ul class="areas" lang="en" aria-label={t.areas[lang]}>
+				<ul class="areas" aria-label={t.areas[lang]}>
 					{#each areas as a (a.id)}
-						<li><a href={site.to(`research/${a.slug}/`)}><AreaMark area={a.id} />{a.name}</a></li>
+						<li><a href={site.to(`research/${a.slug}/`)} lang="en"><AreaMark area={a.id} />{a.name}</a></li>
 					{/each}
 				</ul>
 			{/if}
@@ -123,8 +128,8 @@
 {/if}
 
 {#if people.length > 1}
-	<nav class="wrap everyone" aria-label={t.members[lang]}>
-		<p class="label">{t.members[lang]}</p>
+	<nav class="wrap everyone" aria-labelledby="pf-everyone">
+		<p class="label" id="pf-everyone">{t.members[lang]}</p>
 		<ul class="strip" {@attach centreHere}>
 			{#each people as q (q.slug)}
 				{@const qsrc = photoOf(q)}
@@ -140,6 +145,12 @@
 {/if}
 
 <style>
+	/* a word wider than its column (a very long name, an address) breaks rather than runs out */
+	.who,
+	.record,
+	.everyone {
+		overflow-wrap: break-word;
+	}
 	.top {
 		padding-top: calc(var(--head) + clamp(28px, 4vw, 52px));
 		font-size: 15.5px;
@@ -205,8 +216,11 @@
 		font-size: 17px;
 		color: var(--ink-2);
 	}
+	/* a part of the address stays on one line where it fits, and breaks inside only when wider than the column */
 	.unit {
-		white-space: nowrap;
+		display: inline-block;
+		max-width: 100%;
+		text-wrap: balance;
 	}
 	.at + .mail,
 	.mail:first-child {

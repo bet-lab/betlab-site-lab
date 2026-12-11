@@ -96,7 +96,7 @@
 							<a href={site.to(`${HERE}${q.slug}/`)}>
 								<span class="mini" style:background-color={tintOf(q)}>{#if qsrc}<img src={qsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
 								<span class="qname">{q.name}</span>
-								<span class="qrole">{qHead}<span class="unit">{qEnd}</span></span>
+								<span class="qrole">{qHead}<span class="nw">{qEnd}</span></span>
 							</a>
 						</li>
 					{/each}
@@ -131,13 +131,19 @@
 				<span class="label">{say[w.side][lang]}</span>
 				<span class="mini" style:background-color={tintOf(w.who)}>{#if wsrc}<img src={wsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
 				<span class="oname" lang="en">{w.who.name}</span>
-				<span class="orole" lang="en">{oHead}<span class="unit">{oEnd}</span></span>
+				<span class="orole" lang="en">{oHead}<span class="nw">{oEnd}</span></span>
 			</a>
 		{/each}
 	</nav>
 {/if}
 
 <style>
+	/* a word wider than its column (a very long name, an address) breaks rather than runs out */
+	.who,
+	.sheet,
+	.others {
+		overflow-wrap: break-word;
+	}
 	.top {
 		display: flex;
 		flex-wrap: wrap;
@@ -198,7 +204,14 @@
 		font-size: 16.5px;
 		color: var(--ink-2);
 	}
+	/* a part of the address stays on one line where it fits, and breaks inside only when wider than the column */
 	.unit {
+		display: inline-block;
+		max-width: 100%;
+		text-wrap: balance;
+	}
+	/* the last two words of a position (short enough for any column) */
+	.nw {
 		white-space: nowrap;
 	}
 	.at + .mail,

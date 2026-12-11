@@ -140,7 +140,7 @@
 				<span class="text">
 					<span class="label">{say[w.side][lang]}</span>
 					<span class="oname" lang="en">{w.who.name}</span>
-					<span class="orole" lang="en">{oHead}<span class="unit">{oEnd}</span></span>
+					<span class="orole" lang="en">{oHead}<span class="nw">{oEnd}</span></span>
 				</span>
 			</a>
 		{/each}
@@ -148,6 +148,11 @@
 {/if}
 
 <style>
+	/* a word wider than its column (a very long name, an address) breaks rather than runs out */
+	.sheet,
+	.others {
+		overflow-wrap: break-word;
+	}
 	.top {
 		padding-top: calc(var(--head) + clamp(28px, 4vw, 52px));
 		font-size: 15.5px;
@@ -218,7 +223,14 @@
 		font-size: 17px;
 		color: var(--ink-2);
 	}
+	/* a part of the address stays on one line where it fits, and breaks inside only when wider than the column */
 	.unit {
+		display: inline-block;
+		max-width: 100%;
+		text-wrap: balance;
+	}
+	/* the last two words of a position (short enough for any column) */
+	.nw {
 		white-space: nowrap;
 	}
 	.at + .mail,

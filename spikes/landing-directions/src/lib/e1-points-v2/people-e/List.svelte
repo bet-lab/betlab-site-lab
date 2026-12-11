@@ -58,7 +58,7 @@
 							<p class="interest" lang="en" data-interest>{p.interest}</p>
 						{/if}
 						{#if areas.length}
-							<span class="areas" role="img" aria-label={areas.map((a) => a.name).join(', ')}>
+							<span class="areas" role="img" lang="en" aria-label={areas.map((a) => a.name).join(', ')}>
 								{#each areas as a (a.id)}
 									<AreaMark area={a.id} />
 								{/each}
@@ -79,6 +79,8 @@
 		--cols: 56px minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.25fr) 148px;
 		--gap: clamp(16px, 1.7vw, 28px);
 		padding-bottom: clamp(56px, 7vw, 112px);
+		/* a word wider than its column (a very long name) breaks rather than runs out */
+		overflow-wrap: break-word;
 	}
 	.columns,
 	.line {
@@ -258,9 +260,10 @@
 			position: static;
 			padding: 18px 0 4px;
 		}
-		/* the picture, then the name, position and interest under each other, the areas beside the name */
+		/* the picture, then the name, position, interest and the areas' signs under each other: the
+		   text keeps the line's full width however many areas there are */
 		.book {
-			--cols: 52px minmax(0, 1fr) auto;
+			--cols: 52px minmax(0, 1fr);
 			--gap: 16px;
 		}
 		.line {
@@ -268,7 +271,7 @@
 			row-gap: 2px;
 		}
 		.pic {
-			grid-row: 1 / span 3;
+			grid-row: 1 / span 4;
 		}
 		.name {
 			grid-column: 2;
@@ -276,21 +279,21 @@
 		}
 		.role,
 		.line:not(:has(.interest)) .role {
-			grid-column: 2 / span 2;
+			grid-column: 2;
 			grid-row: 2;
 			align-self: start;
 			font-size: 14.5px;
 		}
 		.interest {
-			grid-column: 2 / span 2;
+			grid-column: 2;
 			grid-row: 3;
 			margin-top: 0;
 			font-size: 14.5px;
 		}
 		.areas {
-			grid-column: 3;
-			grid-row: 1;
-			padding-top: 4px;
+			grid-column: 2;
+			grid-row: 4;
+			padding-top: 6px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

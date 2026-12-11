@@ -2,7 +2,8 @@
 	// F, the wall: everyone as an upright picture of one size, set close together in one wall that takes
 	// as many columns as the window allows, the name and position small under each. Pointing at a
 	// picture (or reaching it with the keyboard) brings up, over it, the research interest and the signs
-	// of the research areas; on a touch screen they stand under the position. The groups are a choice
+	// of the research areas (Escape puts them away again); on a touch screen they stand under the
+	// position. The groups are a choice
 	// above the wall (all, or one group), made from the members themselves: one group, no choice. The
 	// whole picture is the way to the member's profile, and the same frame opens it.
 	import { t } from '#lib/site/copy.js';
@@ -21,12 +22,27 @@
 	const groups = groupsOf(people);
 	const tiles = people.map((p) => ({ p, areas: areasOf(p).map((id) => topics.find((x) => x.id === id)!) }));
 
-	/** the group shown alone, or none (everyone) */
+	/** the group shown alone, or none (everyone); coming back from a profile, the one it was left with */
 	let only = $state<string | null>(null);
 
 	let list: HTMLElement | undefined = $state();
-	comeBack(HERE, PREFIX, () => list);
+	comeBack(HERE, PREFIX, () => list, (choice) => {
+		only = typeof choice === 'string' && groups.some((g) => g.group === choice) ? choice : null;
+	});
+
+	/** the member whose words over the picture were put away with Escape, until the picture is left */
+	let quiet = $state<string | null>(null);
+	function hush(e: KeyboardEvent) {
+		if (e.key !== 'Escape' || !list) return;
+		const tile = list.querySelector<HTMLElement>('.tile:hover, .tile:focus-within');
+		if (tile?.dataset.member) quiet = tile.dataset.member;
+	}
+	const unhush = (slug: string) => {
+		if (quiet === slug) quiet = null;
+	};
 </script>
+
+<svelte:window onkeydown={hush} />
 
 <svelte:head>
 	<title>People · betlab</title>
@@ -47,26 +63,35 @@
 	<ul class="wall" aria-label={t.members[lang]} bind:this={list}>
 		{#each tiles as { p, areas } (p.slug)}
 			{@const src = photoOf(p)}
-			<li class="tile" data-member={p.slug} data-group={p.group} hidden={only !== null && p.group !== only}>
+			<li
+				class={['tile', { quiet: quiet === p.slug }]}
+				data-member={p.slug}
+				data-group={p.group}
+				hidden={only !== null && p.group !== only}
+				onpointerleave={() => unhush(p.slug)}
+				onfocusout={() => unhush(p.slug)}
+			>
 				<div class="pic" data-pic>
 					{#if src}<img {src} alt="" loading="lazy" decoding="async" />{/if}
 				</div>
 				<h2 class="name" lang="en" data-name>
-					<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list)}>{p.name}</a>
+					<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list, only)}>{p.name}</a>
 				</h2>
 				<p class="role" lang="en" data-role>{p.role}</p>
 				{#if p.interest || areas.length}
 					<div class="over">
-						{#if p.interest}
-							<p class="interest" lang="en" data-interest>{p.interest}</p>
-						{/if}
-						{#if areas.length}
-							<span class="areas" role="img" aria-label={areas.map((a) => a.name).join(', ')}>
-								{#each areas as a (a.id)}
-									<AreaMark area={a.id} />
-								{/each}
-							</span>
-						{/if}
+						<div class="veil">
+							{#if p.interest}
+								<p class="interest" lang="en" data-interest>{p.interest}</p>
+							{/if}
+							{#if areas.length}
+								<span class="areas" role="img" lang="en" aria-label={areas.map((a) => a.name).join(', ')}>
+									{#each areas as a (a.id)}
+										<AreaMark area={a.id} />
+									{/each}
+								</span>
+							{/if}
+						</div>
 					</div>
 				{/if}
 			</li>
@@ -77,6 +102,8 @@
 <style>
 	.wall-wrap {
 		padding-bottom: clamp(56px, 7vw, 112px);
+		/* a word wider than its picture (a very long name) breaks rather than runs out */
+		overflow-wrap: break-word;
 	}
 	.chips {
 		margin-bottom: 28px;
@@ -155,15 +182,21 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: flex-end;
-		gap: 10px;
-		padding: 14px 14px 13px;
-		background: linear-gradient(to top, rgb(6 13 22 / 0.94), rgb(6 13 22 / 0.78) 46%, rgb(6 13 22 / 0) 82%);
 		opacity: 0;
 		transform: translateY(6px);
 		transition:
 			opacity 0.28s var(--ease),
 			transform 0.28s var(--ease);
 		pointer-events: none;
+	}
+	/* the darkening follows the words: however many lines they take, every line stands on the dark part,
+	   and it fades out only above the first */
+	.veil {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 56px 14px 13px;
+		background: linear-gradient(to top, rgb(6 13 22 / 0.94), rgb(6 13 22 / 0.86) calc(100% - 56px), rgb(6 13 22 / 0));
 	}
 	.interest {
 		font-size: 14.5px;
@@ -195,17 +228,26 @@
 		opacity: 1;
 		transform: none;
 	}
+	/* Escape puts the words away, so the picture can be seen whole, until it is left */
+	@media (hover: hover) {
+		.tile.quiet:is(:hover, :has(a:focus-visible)) .over {
+			opacity: 0;
+			transform: translateY(6px);
+		}
+	}
 	/* no pointer to bring it up: it stands under the position */
 	@media (hover: none) {
 		.over {
 			position: static;
 			aspect-ratio: auto;
-			gap: 6px;
 			margin-top: 6px;
-			padding: 0;
-			background: none;
 			opacity: 1;
 			transform: none;
+		}
+		.veil {
+			gap: 6px;
+			padding: 0;
+			background: none;
 		}
 		.interest {
 			font-size: 13.5px;
