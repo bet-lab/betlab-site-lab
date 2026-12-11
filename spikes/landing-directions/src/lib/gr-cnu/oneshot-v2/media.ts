@@ -1,11 +1,19 @@
-// Where the page's pictures are: the original study's folder, static/sites/gr-cnu/oneshot/media/
-// (not in the repository; what each file is stands in MEDIA.md beside that folder). The addresses
-// are relative to the page (…/gr-cnu/oneshot-v2/, served with a closing slash), so they climb one
-// level to the original. The activity posts are this revision's own (see `post`).
-import { STILLS } from './timeline.js';
+// Where the page's pictures are: the walk up to the neighbourhood at dusk is the original study's,
+// static/sites/gr-cnu/oneshot/media/ (not in the repository; what each file is stands in MEDIA.md
+// beside that folder). The addresses are relative to the page (…/gr-cnu/oneshot-v2/, served with a
+// closing slash), so they climb one level to the original. What this revision added — the same
+// neighbourhood renovated (its still and the clip that turns the one into the other) and the
+// activity posts — is in its own folder, static/sites/gr-cnu/oneshot-v2/media/.
+import { RUNS, STILLS } from './timeline.js';
 
-/** A file under the media folder. */
+/** A file under the original study's media folder. */
 export const media = (name: string) => `../oneshot/media/${name}`;
+/** A file under this revision's own media folder. */
+const own = (name: string) => `media/${name}`;
+
+/** The stills and clips this revision added: the ones from the renovated neighbourhood on. */
+const FIRST_OWN_STILL = STILLS.indexOf('s7');
+const FIRST_OWN_RUN = RUNS.findIndex((r) => r.to === FIRST_OWN_STILL);
 
 /**
  * One cut of the walk. The wide cut is the film as it was shot (16:9); the upright one is a 4:5
@@ -22,8 +30,9 @@ export type Cut = {
 export const WIDE: Cut = { dir: 'd', ratio: 16 / 9, cropped: false };
 export const TALL: Cut = { dir: 'p', ratio: 4 / 5, cropped: true };
 
-export const still = (cut: Cut, i: number) => media(`${cut.dir}/${STILLS[i]}.webp`);
+export const still = (cut: Cut, i: number) => (i >= FIRST_OWN_STILL ? own : media)(`${cut.dir}/${STILLS[i]}.webp`);
 export const poster = (cut: Cut) => media(`${cut.dir}/s0-poster.webp`);
-export const frame = (cut: Cut, run: number, n: number) => media(`${cut.dir}/r${run}/${String(n).padStart(3, '0')}.webp`);
-/** A 4:5 picture of an activity post: this revision's own folder, static/sites/gr-cnu/oneshot-v2/media/a/. */
-export const post = (name: string) => `media/a/${name}.webp`;
+export const frame = (cut: Cut, run: number, n: number) =>
+	(run >= FIRST_OWN_RUN ? own : media)(`${cut.dir}/r${run}/${String(n).padStart(3, '0')}.webp`);
+/** A 4:5 picture of an activity post, in this revision's own folder. */
+export const post = (name: string) => own(`a/${name}.webp`);
