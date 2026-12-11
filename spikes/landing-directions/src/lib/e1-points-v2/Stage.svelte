@@ -14,7 +14,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { carry, getSite, media, still, stillAt } from './context.js';
+	import { carry, getSite, media, still, stillRight } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
@@ -390,7 +390,8 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				el.style.objectPosition = door ? '' : stillAt(id);
+				// a wide still whose far end must stay keeps its right end in a landscape frame (else its middle)
+				el.style.objectPosition = !door && !small && v.rect.w >= v.rect.h && stillRight(id) ? '100% 50%' : '';
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 

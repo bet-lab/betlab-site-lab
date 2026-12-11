@@ -4,7 +4,7 @@
 	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
-	import { getSite, media, still, stillAt } from './context.js';
+	import { getSite, media, still, stillRight } from './context.js';
 	import { sceneOf } from './copy.js';
 	import { Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
@@ -156,7 +156,7 @@
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
 		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} />
-		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} style:object-position={stillAt(topic.id)} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} class:right={stillRight(topic.id)} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">
@@ -185,6 +185,13 @@
 	}
 	.poster img {
 		object-fit: cover;
+	}
+	/* a wide still whose far end must stay (readings.svelte.ts `right`), in a landscape window: the left goes
+	   first. A phone has its tall still, and a portrait window keeps the middle as before */
+	@media (min-width: 701px) and (min-aspect-ratio: 1/1) {
+		.poster img.right {
+			object-position: 100% 50%;
+		}
 	}
 	canvas {
 		display: block;
