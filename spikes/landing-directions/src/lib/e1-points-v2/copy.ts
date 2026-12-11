@@ -33,6 +33,14 @@ export const say = {
 			en: 'A facade at night; samples fall from its windows and pile up on the water below into two distributions, a wide low one and a narrow tall one, and a gold line is drawn under the narrow one.',
 			ko: '밤의 입면. 창에서 떨어진 표본이 아래 물가에 넓고 낮은 분포와 좁고 높은 분포, 둘로 쌓이고 좁은 분포 아래에 금빛 선이 그어집니다.'
 		},
+		'probabilistic-high': {
+			en: 'A facade at night whose lit windows switch on and off; samples rise from them and pile up in the dark sky over the roof into a wide distribution that crosses a limit line, then gather into a narrow one on the near side of the line, the wide one left as an outline.',
+			ko: '밤의 입면에서 불 켜진 창이 켜지고 꺼지며, 창에서 오른 표본이 지붕 위 밤하늘에 한계선을 넘나드는 넓은 분포로 쌓였다가 선 안쪽의 좁은 분포로 모이고, 넓은 분포는 윤곽만 남습니다.'
+		},
+		'probabilistic-low': {
+			en: 'A facade at night whose lit windows switch on and off; samples fall from them to the water in the foreground and pile up into a wide distribution that crosses a limit line, then gather into a narrow one on the near side of the line, the wide one left as an outline.',
+			ko: '밤의 입면에서 불 켜진 창이 켜지고 꺼지며, 창에서 떨어진 표본이 건물 앞 가까운 물가에 한계선을 넘나드는 넓은 분포로 쌓였다가 선 안쪽의 좁은 분포로 모이고, 넓은 분포는 윤곽만 남습니다.'
+		},
 		'environment-a': {
 			en: 'A low pavilion and a taller building at night. Gusts of wind pass over the roofs and curl into eddies behind them and in the gap between; in the lit room cool air spreads along the floor, and warm air rises from a person at a desk.',
 			ko: '밤의 낮은 건물과 높은 건물. 돌풍이 지붕 위를 지나 그 뒤와 건물 사이에서 소용돌이치고, 불 켜진 방에서는 찬 공기가 바닥에 깔리며 책상 앞 사람에게서 따뜻한 공기가 오릅니다.'
