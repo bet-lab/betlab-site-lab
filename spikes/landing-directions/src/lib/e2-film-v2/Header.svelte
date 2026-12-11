@@ -124,7 +124,8 @@
 	// What made a click is told by the press it ends: Safari calls a tap's click a mouse's, and another
 	// button let go, or a press long past, would speak for it too. A press is the primary button (a
 	// touch, a pen's tip) going down and up on the same name, pointer by pointer; a press cancelled (a
-	// scroll) says nothing, and a click with no press before it says it itself.
+	// scroll) says nothing, and a click with no press before it says it itself. A click that says it is
+	// a touch's or a pen's is believed: only a tap's is ever called a mouse's.
 	const downs = new Map<number, Drop>();
 	let ended: { which: Drop; type: string; at: number } | null = null;
 	const down = (e: PointerEvent, which: Drop) => {
@@ -149,7 +150,8 @@
 		settle();
 		const last = ended && ended.which === which && performance.now() - ended.at < 1000 ? ended.type : '';
 		ended = null;
-		const by = last || ('pointerType' in e ? (e as PointerEvent).pointerType : '');
+		const told = 'pointerType' in e ? (e as PointerEvent).pointerType : '';
+		const by = told && told !== 'mouse' ? told : last || told;
 		const kept = open === which && byHover && e.detail > 0 && by === 'mouse';
 		byHover = false;
 		if (!kept) open = open === which ? null : which;

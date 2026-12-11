@@ -21,10 +21,18 @@
 	const lang = $derived(site.lang);
 
 	const kinds = ['journal', 'conference', 'other'] as const;
+	/** an address's fragment as the router reads it: a name may come escaped */
+	const nameIn = (url: URL | null | undefined) => {
+		try {
+			return decodeURIComponent(url?.hash.slice(1) ?? '');
+		} catch {
+			return '';
+		}
+	};
 	/** what an address asks for: an area (a value the page does not know stands for every one) and a part */
 	const read = (url: URL | null | undefined) => ({
 		area: topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? ('all' as const),
-		part: kinds.find((k) => `#${k}` === url?.hash) ?? ''
+		part: kinds.find((k) => k === nameIn(url)) ?? ''
 	});
 	const bring = (part: string) => document.getElementById(part)?.scrollIntoView({ block: 'start', behavior: 'instant' });
 
@@ -73,12 +81,14 @@
 	 * it was, on the bar, and Tab would go on from there over a list that has changed under it. Come to
 	 * an address that names a part, the part is made where Tab goes on from, as the router does after
 	 * any other navigation: it takes the focus for a moment, without keeping the means to. A focus
-	 * elsewhere on the page is let be.
+	 * elsewhere on the page is let be, and so is a page in a frame that does not have the focus (the
+	 * router leaves it too: focusing in such a frame would take the focus from the page around it).
 	 */
 	const startAt = (part: string) => {
 		const el = part ? document.getElementById(part) : null;
 		const now = document.activeElement;
 		if (!el || !(now === document.body || !!filters?.contains(now))) return;
+		if (window.parent !== window && !document.hasFocus()) return;
 		el.setAttribute('tabindex', '-1');
 		el.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
 		el.removeAttribute('tabindex');

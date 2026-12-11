@@ -48,27 +48,39 @@
 	// navigation of the router's own, not the browser's jump. The browser's jump would share the router's
 	// entry, and a way back over it would seek the place at once, in the page as it still is; the router's
 	// waits for the page to follow the address (a list a choice has shortened grows again), then seeks
-	// the place it left and makes the part where Tab goes on from.
+	// the place it left and makes the part where Tab goes on from. A link to a place the page does not
+	// have (or to no name at all) is left to the browser, which keeps the reader where they are.
 	$effect(() => {
+		/** the part an address names, as the router finds it (a name may come escaped) */
+		const partOf = (hash: string) => {
+			if (hash.length < 2) return null;
+			try {
+				return document.getElementById(decodeURIComponent(hash.slice(1)));
+			} catch {
+				return null;
+			}
+		};
 		const toPart = (e: MouseEvent) => {
 			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
 			if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
 			const to = new URL(a.href);
-			if (to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search || !to.hash) return;
+			if (to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search) return;
+			const part = partOf(to.hash);
+			if (!part) return;
 			e.preventDefault();
-			if (to.hash === location.hash) return again(to.hash);
+			if (part === partOf(location.hash)) return again(part);
 			// the page's own state goes on with it, as with the browser's jump
 			void goto(to, { state: page.state });
 		};
 		// The part already reached is reached again, with no new entry. The router would bring the keyboard
 		// there only to a part that takes the focus, and no part takes it itself (a click on its text would
 		// then send Tab back to its start), so the part is made where Tab goes on from as the router does
-		// after a navigation: it takes the focus for a moment, without keeping the means to.
-		const again = (hash: string) => {
-			const part = document.getElementById(decodeURIComponent(hash.slice(1)));
-			if (!part) return;
+		// after a navigation: it takes the focus for a moment, without keeping the means to. A page in a
+		// frame that does not have the focus leaves it where it is, as the router does.
+		const again = (part: HTMLElement) => {
 			part.scrollIntoView({ block: 'start', behavior: 'instant' });
+			if (window.parent !== window && !document.hasFocus()) return;
 			const kept = part.getAttribute('tabindex');
 			part.setAttribute('tabindex', '-1');
 			part.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
