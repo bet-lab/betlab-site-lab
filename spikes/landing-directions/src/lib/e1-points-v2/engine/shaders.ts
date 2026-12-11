@@ -4,8 +4,7 @@
 // Two kinds of dots share one camera and one lens. The dots of a place (a photograph and its depth)
 // never move: only the camera does. The working dots travel along lanes (cubic Béziers) on a clock
 // of their own: samples that fall and stay, packets that cross between windows, heat that rises and
-// fades to grey, water in pipes. The air of the last place is a third kind: its dots follow ways
-// computed beforehand through a changing field and kept in a texture (air.ts).
+// fades to grey, water in pipes.
 //
 // Blending is premultiplied "over" with the alpha written as a·(1 − add): add = 0 lays dots like
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
@@ -254,106 +253,6 @@ void main() {
 	float c = pow(s, aK.w);
 	vec4 col = mix(aColA, aColB, c);
 	finish(scr, size, soft, col.rgb, a * col.a * vis * uFlowA, 0.75);
-}
-`;
-
-export const pathVert = /* glsl */ `#version 300 es
-precision highp float;
-precision highp sampler2D;
-layout(location = 0) in vec4 aA;   // row of the way, place in the trail (0 the head), moment it is let go (s), life (s)
-layout(location = 1) in vec4 aB;   // random, size factor, share of the life it takes to appear, share at which it starts to go
-
-uniform sampler2D uPaths;   // one row for each way: u, v of the plate, the quantity (0…1), 0 gone · 1 outdoors · 2 in the room
-uniform float uSteps;       // samples in a row
-uniform float uTrail;       // dots in a trail
-uniform float uWork;
-uniform float uPeriod;      // the gusts of the field come again after this (s)
-uniform float uGap;         // seconds between the dots of a trail
-uniform float uFlowA;
-uniform float uDotPx;       // diameter of a head (CSS px)
-uniform vec3 uPlate;        // aspect, horizon, plate height ÷ distance
-uniform vec4 uNear;         // distance of the near building and of the far one, and the u between which one gives way to the other
-uniform int uTone;          // what the colour tells: 0 the area's one colour, 1 the wind's speed, 2 the air's temperature
-${common}
-
-// cool to warm, as the temperature film of the place has it (the same stops): a deep blue for the outdoor
-// air, steel, a dim neutral, the amber of the lit windows, orange, and a pale warm white for the hottest
-vec3 warmth(float t) {
-	const float S[6] = float[6](0.0, 0.06, 0.14, 0.26, 0.5, 1.0);
-	const vec3 C[6] = vec3[6](vec3(0.045, 0.085, 0.17), vec3(0.12, 0.27, 0.5), vec3(0.55, 0.52, 0.45), vec3(0.93, 0.62, 0.26), vec3(0.97, 0.40, 0.17), vec3(1.0, 0.88, 0.66));
-	t = clamp(t, S[0], S[5]);
-	for (int k = 0; k < 5; k++) {
-		if (t <= S[k + 1]) {
-			float f = (t - S[k]) / (S[k + 1] - S[k]);
-			return mix(C[k], C[k + 1], f * f * (3.0 - 2.0 * f));
-		}
-	}
-	return C[5];
-}
-
-void main() {
-	if (uFlowA <= 0.001) { cull(); return; }
-	float life = aA.w;
-	// the dot is let go at its moment of the gusts' period, and is followed for its life
-	float s = mod(uWork - aA.z, uPeriod) / life;
-	if (s > 1.0) { cull(); return; }
-	// each dot of the trail is where the head was a moment before
-	float e = s - aA.y * uGap / life;
-	if (e < 0.0) { cull(); return; }
-	float x = e * (uSteps - 1.0);
-	float i0 = floor(x);
-	int row = int(aA.x + 0.5);
-	vec4 p0 = texelFetch(uPaths, ivec2(int(i0), row), 0);
-	vec4 p1 = texelFetch(uPaths, ivec2(int(min(i0 + 1.0, uSteps - 1.0)), row), 0);
-	if (p0.w < 0.5) { cull(); return; }
-	vec4 p = p1.w < 0.5 ? p0 : mix(p0, p1, x - i0);
-	bool room = p0.w > 1.5;
-
-	float z = room ? uNear.x + 0.05 : mix(uNear.x, uNear.y, smoothstep(uNear.z, uNear.w, p.x));
-	vec3 pos = vec3((p.x - 0.5) * uPlate.x * uPlate.z * z, -(p.y - uPlate.y) * uPlate.z * z, z);
-	vec3 q = pos - uCam;
-	if (q.z < 0.06) { cull(); return; }
-	vec2 scr = toScreen(q);
-	if (scr.x < -40.0 || scr.x > uRes.x + 40.0 || scr.y < -40.0 || scr.y > uRes.y + 40.0) { cull(); return; }
-
-	float tail = 1.0 - aA.y / uTrail;
-	float vis = smoothstep(0.0, aB.z, s) * (1.0 - smoothstep(aB.w, 1.0, s)) * (p1.w < 0.5 ? 0.0 : 1.0);
-	// the plate has an edge; the air ends with it
-	vis *= smoothstep(0.0, 0.06, p.y) * smoothstep(0.0, 0.05, p.x) * smoothstep(0.0, 0.05, 1.0 - p.x);
-	// one colour, the area's own (hue 176): the more of the quantity, the deeper and brighter it is;
-	// little of it fades to a dim grey. The hue never moves.
-	const vec3 deep = vec3(0.27, 0.90, 0.85);
-	const vec3 grey = vec3(0.44, 0.50, 0.50);
-	float k;
-	float a;
-	vec3 col = deep;
-	float grow = 1.0;
-	if (uTone == 1) {
-		// wind speed: still air a dim deep blue and small, then the area's colour, the fastest air nearly
-		// white and larger; the trail of a fast dot reaches further back, so fast air draws long strokes
-		// (the root spreads the slow speeds of the sheltered air apart)
-		k = smoothstep(0.12, 1.08, sqrt(p.z));
-		col = k < 0.5 ? mix(vec3(0.22, 0.34, 0.82), deep, k * 2.0) : mix(deep, vec3(0.93, 0.99, 1.0), k * 2.0 - 1.0);
-		a = mix(0.42, 1.0, pow(k, 0.8));
-		grow = mix(0.7, 1.3, k);
-	} else if (uTone == 2) {
-		// temperature: cool air blue and faint, warm air amber to a pale white, the warmer the brighter
-		k = smoothstep(0.02, 0.8, p.z);
-		col = warmth(p.z);
-		a = mix(0.45, 1.0, k);
-		grow = mix(0.85, 1.2, k);
-	} else if (room) {
-		// temperature: the cold layer on the floor grey, warm air under the ceiling and over a body deep
-		k = smoothstep(0.12, 0.82, p.z);
-		a = mix(0.42, 1.0, k);
-	} else {
-		// wind speed: still air grey and faint, the fast alley deep
-		k = smoothstep(0.02, 0.95, p.z);
-		a = mix(0.2, 1.0, k);
-	}
-	if (uTone == 0) col = mix(grey, deep, k);
-	float size = uDotPx * aB.y * mix(0.5, 1.0, tail) * grow;
-	finish(scr, size, 0.0, col, a * vis * pow(tail, 1.3) * uFlowA, 0.75);
 }
 `;
 

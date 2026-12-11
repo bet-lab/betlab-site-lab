@@ -1,4 +1,4 @@
-// Some places can be shown in more than one way, and the address picks one (…?prob=a, …?env=c).
+// Some places can be shown in more than one way, and the address picks one (…?prob=act).
 // Without the key a place shows its first way. The pages are written out ahead of time, without a
 // query, so they open on the first ways; in the browser the query is read after each navigation,
 // and the stills, the links from page to page and the drawn places follow it.
@@ -12,10 +12,7 @@ export type Reading = {
 	readonly heads?: readonly string[];
 };
 
-export const READINGS: Partial<Record<TopicId, Reading>> = {
-	probabilistic: { key: 'prob', first: 'b', all: ['a', 'b', 'high', 'low'], heads: ['high', 'low'] },
-	environment: { key: 'env', first: 'b', all: ['a', 'b', 'c', 'd', 'e', 'f'] }
-};
+export const READINGS: Partial<Record<TopicId, Reading>> = {};
 
 /** The query of the open address, as the browser last read it. */
 export const asked = $state({ search: '' });
@@ -28,7 +25,7 @@ export function readingOf(id: TopicId, search: string = asked.search): string | 
 	return v && r.all.includes(v) ? v : r.first;
 }
 
-/** The part of the query that picks the ways of the places ('?env=c', or ''), which links keep. */
+/** The part of the query that picks the ways of the places ('?prob=act', or ''), which links keep. */
 export function keep(search: string = asked.search): string {
 	const from = new URLSearchParams(search);
 	const out = new URLSearchParams();

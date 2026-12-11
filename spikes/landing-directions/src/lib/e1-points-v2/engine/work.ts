@@ -77,14 +77,8 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 
 // ---- 1 · samples ----------------------------------------------------------------------------------
 
-/** How the first place reads (places.ts picks one): 'two' — two options stand side by side on the
- *  water, each the distribution of what it would give, one wide and low, one narrow and tall (the one
- *  to take); 'narrow' — one wide distribution stands across a limit, then, as more is known, gathers
- *  into a narrow one that is clear of the limit. */
-export type Piles = 'two' | 'narrow';
-
-/** The windows send samples until SEND (s); a 'narrow' pile gathers from GATHER on. */
-export const SEND = 8;
+/** The windows send samples until SEND (s); the pile gathers from GATHER on. */
+const SEND = 8;
 export const GATHER = 9.4;
 const GATHER_D = 1.9;
 
@@ -92,15 +86,16 @@ const GOLD: RGBA = [246, 198, 128, 255];
 const PALE: RGBA = [150, 168, 194, 225];
 const FAINT_LINE: RGBA = [190, 204, 222, 170];
 
-/** Each time a window changes, a few samples leave it, come forward over the water and stand there,
- *  stacked by value from a line on the water: the distribution stands upright, as it is drawn. */
-/** Where the piles stand: how many columns across them and how much nearer than the facade (a share of
- *  its distance); their base line on the water under the facade (`waterV`, a height of the plate at the
- *  facade) or anywhere else (`base`, a height of the plate where the piles stand); `scale` shrinks them
- *  (their width and dots) and `dx` moves them sideways (a share of their width). */
-export type PileSpec = { cols: number; near: number; scale?: number; dx?: number } & ({ waterV: number } | { base: number });
+/** Where the piles stand: their base line on the water under the facade (`waterV`, a height of the plate
+ *  at the facade), how many columns across them and how much nearer than the facade (a share of its
+ *  distance). */
+export type PileSpec = { waterV: number; cols: number; near: number };
 
-export function piles(cloud: Cloud, wins: Win[], seed: number, o: PileSpec, look: Look, how: Piles): FlowData {
+/** Each time a window changes, a few samples leave it, come forward over the water and stand there,
+ *  stacked by value from a line on the water: the distribution stands upright, as it is drawn. One wide
+ *  distribution stands across a limit, then, as more is known, gathers into a narrow one that is clear
+ *  of the limit; the wide one is left as an outline. */
+export function piles(cloud: Cloud, wins: Win[], seed: number, o: PileSpec, look: Look): FlowData {
 	const rand = mulberry32(seed);
 	const fl = new Flow();
 	// a coarser place gets coarser piles: fewer columns of larger dots
@@ -111,11 +106,10 @@ export function piles(cloud: Cloud, wins: Win[], seed: number, o: PileSpec, look
 	// the piles stand nearer than the facade, under it as the eye sees it
 	const zb = zf * o.near, k = o.near;
 	const left = cloud.at(Math.min(...us), 0.5, zf)[0] * k, right = cloud.at(Math.max(...us), 0.5, zf)[0] * k;
-	const scale = o.scale ?? 1;
-	const width = (right - left) * 1.1 * scale, cx = (left + right) / 2 + (o.dx ?? 0) * width;
-	const base = 'base' in o ? cloud.at(0.5, o.base, zb)[1] : cloud.at(0.5, o.waterV, zf)[1] + 0.002;
+	const width = (right - left) * 1.1, cx = (left + right) / 2;
+	const base = cloud.at(0.5, o.waterV, zf)[1] + 0.002;
 	const pitch = width / cols;
-	const size = px(2.4 * coarse, zb - 0.6) * scale;
+	const size = px(2.4 * coarse, zb - 0.6);
 	const at = (c: number, row: number): V3 => [cx + (c + (rand() - 0.5) * 0.16) * pitch, base + (row + 0.55 + (rand() - 0.5) * 0.12) * pitch, zb];
 
 	/** values met in a random order, evenly through the bell (a pile that fills as a distribution does) */
@@ -159,44 +153,7 @@ export function piles(cloud: Cloud, wins: Win[], seed: number, o: PileSpec, look
 		}
 	};
 
-	if (how === 'two') {
-		// two options: the same number of samples each, so the narrow one stands taller
-		const sw = cols * 0.105, sn = sw / 2.6;
-		const peak = cols * 0.075;
-		const n = Math.round(peak * sw * 2.5066);
-		const mid = (Math.min(...us) + Math.max(...us)) / 2;
-		const sides = [
-			{ c0: -cols * 0.25, sigma: sw, col: PALE, ws: wins.filter((w) => (w.u0 + w.u1) / 2 < mid) },
-			{ c0: cols * 0.25, sigma: sn, col: GOLD, ws: wins.filter((w) => (w.u0 + w.u1) / 2 >= mid) }
-		];
-		for (const side of sides) {
-			const values = bell(n);
-			const ev = events(side.ws);
-			const each = n / ev.length;
-			const stack = new Map<number, number>();
-			let owed = 0, next = 0;
-			for (const e of ev) {
-				owed += each;
-				const m = Math.floor(owed);
-				owed -= m;
-				for (let j = 0; j < m && next < n; j++) {
-					const c = Math.round(side.c0 + Math.max(-3.1, Math.min(3.1, values[next++])) * side.sigma);
-					const row = stack.get(c) ?? 0;
-					stack.set(c, row + 1);
-					fall(e, j, at(c, row), [255, 236, 204, 255], side.col, 1);
-				}
-			}
-			// the line each stands on
-			const half = 3.3 * side.sigma;
-			line([cx + (side.c0 - half) * pitch, base, zb], [cx + (side.c0 + half) * pitch, base, zb], pitch * 1.2, FAINT_LINE, 0.7);
-		}
-		// the one to take: its line lights once both stand
-		const s = sides[1], half = 3.3 * s.sigma;
-		line([cx + (s.c0 - half) * pitch, base - pitch * 0.3, zb], [cx + (s.c0 + half) * pitch, base - pitch * 0.3, zb], pitch * 0.7, GOLD, 0.8, SEND + 1.4);
-		return fl.data();
-	}
-
-	// 'narrow': one wide distribution across a limit, then a narrow one clear of it
+	// one wide distribution across a limit, then a narrow one clear of it
 	const sp = cols * 0.16, sq = sp * 0.4;
 	const mp = 0, mq = -0.45 * sp, limit = 0.55 * sp;
 	const peak = cols * 0.12;
@@ -464,7 +421,7 @@ export function ground(cloud: Cloud, seed: number, sx: number, look: Look): Flow
 	return fl.data();
 }
 
-// ---- 5 · air --------------------------------------------------------------------------------------
+// ---- 5 · film -------------------------------------------------------------------------------------
 
-/** The air of the fifth place is not drawn here: its dots follow a computed field (see air.ts). */
+/** The fifth place has no working dots: a film of it carries its moving light. */
 export const none = (): FlowData => ({ count: 0, f: new Float32Array(0), c: new Uint8Array(0) });

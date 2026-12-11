@@ -45,8 +45,8 @@ export const media = (name: string) => file(`sites/betlab/e1-points-v2/media/${n
 
 /**
  * The still picture of an area's place: the small upright one, the wide one, the tall one. A place
- * shown another way than its first has its own (…-environment-c.webp); `head`: the one for the head of
- * the area's page, which some ways show from a view of their own (head-tall-probabilistic-high.webp).
+ * shown another way than its first has its own (…-probabilistic-act.webp); `head`: the one for the head of
+ * the area's page, which some ways show from a view of their own (head-tall-probabilistic-act.webp).
  */
 export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) => {
 	const v = readingOf(id);

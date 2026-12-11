@@ -1,9 +1,8 @@
 // Draws places on one canvas. The caller owns the loop and says, each frame, which places to draw
 // where and how (a view); this keeps what is loaded, each place's working clock, and the lenses.
 import type { TopicId } from '#lib/site/topics.js';
-import { readWays, TRAIL } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid } from './cloud.js';
-import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type PathGPU, type Rect } from './gl.js';
+import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type Rect } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 
@@ -28,26 +27,10 @@ export type View = {
 	floor?: number;
 };
 
-/**
- * A film that colours a place's dots. at: the film time of the frame on the texture (-1 none yet); take: the
- * frame showing now is taken even if its time is the same; up: when the last frame was taken (engine s). fade:
- * how much of the film shows — a film computed with the place's air shows only while the frame on the texture
- * is new and of the dots' moment, and comes and goes slowly. next: the earliest engine time for the next correction; lag: how long a jump has been taking (s);
- * asked: when the jump under way was asked (ms, 0 when none).
- */
-type Film = {
-	video: HTMLVideoElement;
-	tex: WebGLTexture;
-	at: number;
-	take: boolean;
-	up: number;
-	fade: number;
-	next: number;
-	lag: number;
-	asked: number;
-};
+/** A film that colours a place's dots; at: the film time of the frame on the texture (-1 none yet). */
+type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; air?: PathGPU; film?: Film; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; film?: Film; clock: number; idle: number };
 
 /**
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
@@ -149,12 +132,6 @@ function tryFilm(url: string, wait: number, signal?: AbortSignal): Promise<HTMLV
 			end(false);
 		}
 	});
-}
-
-/** Whether a film can be moved to time t (s). */
-function reaches(ranges: TimeRanges, t: number) {
-	for (let i = 0; i < ranges.length; i++) if (t >= ranges.start(i) - 0.01 && t <= ranges.end(i) + 0.01) return true;
-	return false;
 }
 
 /** Stops a film and lets go of what it holds. */
@@ -275,13 +252,12 @@ export class Points {
 					Promise.all([
 						loadGrid(this.media(`${plate.file}-c.webp`), signal),
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
-						def.ways ? fetch(this.media(def.ways), { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
 						film
 					]),
 					called
 				]);
-				const [colour, depth, ways] = got;
-				video = got[3];
+				const [colour, depth] = got;
+				video = got[2];
 				if (over()) return;
 				const tall = plate.aspect < 1;
 				const w = def.windows?.(tall) ?? { wins: [] };
@@ -302,13 +278,12 @@ export class Points {
 						zone: zone ? (u, v) => zone(u, v, tall) : undefined,
 						far: def.far,
 						// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
-						night: def.night ?? (def.video ? 0.5 : undefined)
+						night: def.video ? 0.5 : undefined
 					},
 					grid,
 					depth
 				);
 				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
-				const air = ways ? readWays(ways, this.kind, this.glx.maxTex, def.trail ?? TRAIL) : undefined;
 				if (over()) return;
 				this.loaded.set(id, {
 					def,
@@ -316,8 +291,7 @@ export class Points {
 					rows,
 					cloud: this.glx.uploadCloud(cloud),
 					flow: this.glx.uploadFlow(flow),
-					air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
-					film: video ? { video, tex: this.glx.makeFilm(), at: -1, take: false, up: 0, fade: air ? 0 : 1, next: 0, lag: 0.1, asked: 0 } : undefined,
+					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
 					idle: 0
 				});
@@ -372,64 +346,10 @@ export class Points {
 				const seen = !document.hidden && views.some((w) => w.id === id && w.alpha > 0.001);
 				if (seen && v.paused) v.play().catch(() => {});
 				else if (!seen && !v.paused) v.pause();
-				// a jump that has ended: how long it took (the next one aims that far ahead). Its frame is taken at once,
-				// even when the browser stayed on the frame it had, and the next correction waits a second from here
-				if (f.asked && !v.seeking) {
-					f.lag = Math.min(1.5, Math.max(0.05, 0.5 * f.lag + 0.5 * ((performance.now() - f.asked) / 1000)));
-					f.asked = 0;
-					f.take = true;
-					f.next = this.time + 1;
+				if (v.readyState >= 2 && v.currentTime !== f.at) {
+					this.glx.frame(f.tex, v);
+					f.at = v.currentTime;
 				}
-				// a film computed with the place's air, while its dots work, is held to their moment: how far a film time
-				// is from it, round the air's period
-				const air = p.air && p.idle === 0 ? p.air : undefined;
-				const missOf = (t: number) => {
-					if (!air || t < 0) return Infinity;
-					const off = Math.abs((((t - p.clock) % air.period) + air.period) % air.period);
-					return Math.min(off, air.period - off);
-				};
-				// the newest frame goes up before any correction; while a jump is under way the video still shows the
-				// old frame, and it is not taken. Held to the dots' moment, a frame more than half a second from it and
-				// further from it than the one on the texture is left (a jump that lands far off does not put its frame
-				// over one that can still show; the one on the texture ages and goes instead)
-				if (v.readyState >= 2 && !v.seeking && (f.take || v.currentTime !== f.at)) {
-					const t = v.currentTime;
-					if (!air || f.at < 0 || missOf(t) <= 0.5 || missOf(t) <= missOf(f.at)) {
-						this.glx.frame(f.tex, v);
-						f.at = t;
-						f.up = this.time;
-						f.take = false;
-					}
-				}
-				// a film computed with the place's air shows the same moment of the gusts as its dots. The dots run on
-				// the place's clock, which can start late in the period; when the film is off it by more than a quarter
-				// second it is moved to it, aimed ahead by what a jump takes, at most once a second, and only to a time
-				// the browser says it can reach
-				if (seen && p.air && p.idle === 0 && v.readyState >= 1 && !v.seeking && this.time >= f.next) {
-					const per = p.air.period;
-					const round = (t: number) => ((t % per) + per) % per;
-					const off = Math.abs(v.currentTime - round(p.clock)), miss = Math.min(off, per - off);
-					const want = round(p.clock + f.lag);
-					if (miss > 0.25 && reaches(v.seekable, want)) {
-						v.currentTime = want;
-						f.asked = performance.now();
-						f.next = this.time + 1;
-					}
-				}
-				// a film computed with the air shows only while its frame is new (taken in the last quarter second) and of
-				// the dots' moment (within half a second): not the frame of another moment before a jump, nor a frame left
-				// standing by a jump that does not end, even as the dots' clock passes its moment. A frame that has grown
-				// old goes in 0.15 s. Past half a second off it may show less and less and none at 0.75 s: a frame that
-				// drifts (the next is late) goes with its drift, not from one frame to the next, and a frame far off at
-				// once (the dots' clock put on, or no frame yet) goes at once. While its place rests the film waits
-				// faded, and comes back only with a new frame of the dots' moment
-				let keep = true, cap = 1;
-				if (p.air) {
-					const miss = missOf(f.at);
-					keep = !!air && miss <= 0.5 && this.time - f.up < 0.25;
-					cap = air ? Math.min(1, Math.max(0, (0.75 - miss) / 0.25)) : 0;
-				}
-				f.fade = Math.min(cap, keep ? Math.min(1, f.fade + dt / 0.5) : Math.max(0, f.fade - dt / 0.15));
 			}
 		}
 		this.glx.begin(this.time);
@@ -465,20 +385,9 @@ export class Points {
 				depth: g.depth,
 				rim: g.rim,
 				film: p.film && p.film.at >= 0 ? p.film.tex : null,
-				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA) * (p.film?.fade ?? 1)
+				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA)
 			});
 			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
-			if (p.air && p.def.air)
-				this.glx.drawPaths(p.air, {
-					work: p.clock,
-					alpha: workA * v.alpha,
-					// a dot of air is about the size of a dot of the place, and never too small to see
-					dot: Math.max(1.7, Math.min(4.2, cell * g.fill * 1.08)),
-					rim: g.rim,
-					plate: [p.plate.aspect, p.plate.horizon, LENS_K],
-					near: p.def.air,
-					tone: p.def.tone ?? 0
-				});
 		}
 	}
 
