@@ -22,24 +22,6 @@
 	afterNavigate(() => {
 		search = location.search;
 	});
-	// A way back or forward the router passes over (between two entries of one page) runs no hook:
-	// the query is read again once the router has had its turn, if the address is still the page shown
-	// (a move to another page that has not finished yet leaves it to the hook above).
-	$effect(() => {
-		let soon: ReturnType<typeof setTimeout> | undefined;
-		const follow = () => {
-			clearTimeout(soon);
-			soon = setTimeout(() => {
-				const now = read(location.pathname);
-				if (now.lang === at.lang && now.path === at.path) search = location.search;
-			});
-		};
-		addEventListener('popstate', follow);
-		return () => {
-			clearTimeout(soon);
-			removeEventListener('popstate', follow);
-		};
-	});
 	$effect(() => {
 		document.documentElement.lang = at.lang;
 		return () => {
@@ -48,8 +30,8 @@
 	});
 	onNavigate((nav) => {
 		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		// only between this site's own pages
-		if (!nav.to?.url.pathname.includes('/e3-strata/')) return;
+		// only between this site's own pages, and not within one (an area chosen on Publications)
+		if (!nav.to?.url.pathname.includes('/e3-strata/') || nav.to.url.pathname === nav.from?.url.pathname) return;
 		return new Promise((done) => {
 			document.startViewTransition(async () => {
 				done();

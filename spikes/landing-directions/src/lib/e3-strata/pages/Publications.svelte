@@ -4,11 +4,11 @@
 	// area; a part with nothing in it is left out. `?area=<an area's address>` opens the page on
 	// that area (the link an area's own page uses), and a choice is written back into the address.
 	// The page does not count anything.
-	import { afterNavigate, goto, onNavigate } from '$app/navigation';
+	import { afterNavigate, disableScrollHandling, goto, onNavigate } from '$app/navigation';
 	import { tick } from 'svelte';
 	import Band from '../Band.svelte';
 	import WorkRow from '../WorkRow.svelte';
-	import { getSite, read } from '../context.js';
+	import { getSite } from '../context.js';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
@@ -21,49 +21,19 @@
 	// The address is read in the browser only: a prerendered page has no query.
 	// A value the page does not know stands for all areas.
 	const areaOf = (url: URL | undefined) => topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? 'all';
-	// A move within this page (another area from the head line's Publications panel, a way back or
-	// forward) changes the list before the router seeks the place: a link to one kind (#journal …)
-	// then finds its part and the focus goes there, and a way back or forward finds the place it left.
+	// A move within this page (an area chosen here or from the head line's Publications panel, a way
+	// back or forward) changes the list once the router has kept the place being left, and before it
+	// seeks the new one: a link to one kind (#journal …) then finds its part and the focus goes there,
+	// and a way back or forward finds the place it left.
 	onNavigate(({ from, to }) => {
 		if (!to || from?.url.pathname !== to.url.pathname) return;
 		area = areaOf(to.url);
+		if (pressed) disableScrollHandling();
 	});
 	// Arriving from another page, the list follows the address only once the page is live, after the
 	// browser has already looked for the kind in the whole list: the kind comes into view again then and
 	// takes the focus, so the next Tab carries on from there. Only after a link: going back or forward
 	// keeps the place the reader had.
-	// The router passes over a way back or forward between two entries of this page when the later one
-	// was written over by a choice (a place on the page, then an area chosen there): it runs no hook and
-	// puts back the place against the list still shown. The list then follows the address it returns to,
-	// and the place the reader had in that entry is put back once the list has changed. This waits for
-	// the next task, so that the router has kept the place the reader is leaving before the list changes
-	// (this listener may run before the router's own). This page in either language: one component.
-	$effect(() => {
-		// the place the reader had in each entry of the history, noted as they scroll
-		const places = new Map<string, number>();
-		const entry = () => JSON.stringify(history.state ?? null);
-		const note = () => places.set(entry(), scrollY);
-		let soon: ReturnType<typeof setTimeout> | undefined;
-		const follow = () => {
-			const place = places.get(entry());
-			clearTimeout(soon);
-			soon = setTimeout(() => {
-				if (read(location.pathname).path.split('/')[0] !== 'publications') return;
-				const next = areaOf(new URL(location.href));
-				// the same area: the router has run its hooks (or nothing changed), and keeps the place itself
-				if (next === area) return;
-				area = next;
-				if (place !== undefined) void tick().then(() => scrollTo(0, place));
-			});
-		};
-		addEventListener('scroll', note, { passive: true });
-		addEventListener('popstate', follow);
-		return () => {
-			clearTimeout(soon);
-			removeEventListener('scroll', note);
-			removeEventListener('popstate', follow);
-		};
-	});
 	afterNavigate(({ to, type }) => {
 		const next = areaOf(to?.url);
 		const moved = next !== area;
@@ -78,14 +48,39 @@
 		});
 	});
 
-	/** the choice goes into the address too (in place of this history entry), so a reload and the other language keep it */
-	const choose = (next: TopicId | 'all') => {
-		area = next;
+	// Whether the reader reached this history entry by a link to a place on this page (#journal …): the
+	// browser makes that entry, and the router counts it as one with the entry before. Written over by
+	// an area, it would be passed over by a way back, without the list following the address.
+	let byPlace = false;
+	$effect(() => {
+		const mark = () => (byPlace = true);
+		addEventListener('hashchange', mark);
+		return () => removeEventListener('hashchange', mark);
+	});
+	/** the area pressed for a move of its own (see `choose`), which keeps the place and the focus */
+	let pressed: HTMLElement | null = null;
+	afterNavigate(() => {
+		byPlace = false;
+		pressed?.focus({ preventScroll: true });
+		pressed = null;
+	});
+
+	/**
+	 * The choice goes into the address too, so a reload and the other language keep it. It is a move of
+	 * the router (a way back or forward then runs its hooks, and the list follows the address), in place
+	 * of this history entry, keeping the place and the focus. After a link to a place on this page it is
+	 * an entry of its own instead, which the router resets to, so that a way back returns to that place
+	 * in the whole list and a way forward to the place in this one; the press keeps the place (no scroll
+	 * of the router) and the focus all the same.
+	 */
+	const choose = (next: TopicId | 'all', e: MouseEvent) => {
 		const url = new URL(location.href);
 		const slug = topics.find((x) => x.id === next)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		void goto(url, { shallow: true, replace: true });
+		if (!byPlace) return void goto(url, { replace: true, reset: false });
+		pressed = e.currentTarget as HTMLElement;
+		void goto(url, { reset: true });
 	};
 
 	const byYear = (list: Work[]) => {
@@ -123,9 +118,9 @@
 
 <div class="pad bar">
 	<div class="pick areas" role="group" aria-label={t.filterArea[lang]}>
-		<button type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>{t.allTopics[lang]}</button>
+		<button type="button" aria-pressed={area === 'all'} onclick={(e) => choose('all', e)}>{t.allTopics[lang]}</button>
 		{#each topics as topic (topic.id)}
-			<button type="button" lang="en" aria-pressed={area === topic.id} onclick={() => choose(topic.id)}>
+			<button type="button" lang="en" aria-pressed={area === topic.id} onclick={(e) => choose(topic.id, e)}>
 				{topic.name}
 			</button>
 		{/each}
