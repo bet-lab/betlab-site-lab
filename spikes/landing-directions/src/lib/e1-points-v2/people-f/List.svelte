@@ -7,7 +7,7 @@
 	// themselves: one group, no choice. The choice belongs to the step in the browser's history, so going
 	// back to the list finds it as it was. The whole picture is the way to the member's profile, and the
 	// same frame opens it.
-	import { replaceState } from '$app/navigation';
+	import { afterNavigate, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
@@ -36,14 +36,32 @@
 	const KEY = 'peopleGroup';
 	const keptChoice = () => groupOf((page.state as Record<string, unknown>)[KEY]);
 
-	/** the group shown alone, or none (everyone): as this history step has it — followed on every step back or
-	 * forward, also between two steps of this list (a part of it reached, then another group chosen). A
-	 * choice shows at once; the router writes it into the step a moment later. */
-	let only = $derived(keptChoice());
+	/** the group shown alone, or none (everyone): as this history step has it. A choice shows at once; the
+	 * router writes it into the step (the whole address, its part too) a moment later. */
+	let only = $state<string | null>(keptChoice());
 	function keep(g: string | null) {
 		only = g;
-		replaceState('', { ...page.state, [KEY]: g } as App.PageState);
+		replaceState(location.href, { ...page.state, [KEY]: g } as App.PageState);
 	}
+	// A step back or forward between two steps of this list (a part of it reached, then another group
+	// chosen) brings that step's choice: the list follows the step's state while the list is the page. The
+	// state a page left for has (a profile's, none) is not this list's, even for the moment the list is
+	// still there.
+	// Only a change counts: the list starts with its step's choice above, and coming back by a link it is
+	// set back after that, whenever this first runs.
+	const at = page.url.pathname;
+	let first = true;
+	$effect(() => {
+		const g = keptChoice();
+		const here = page.url.pathname === at;
+		if (first) return void (first = false);
+		if (here) only = g;
+	});
+	// A reload starts the list with everyone (the router does not bring a step's state into a new load):
+	// the step forgets its old choice too, so that coming back to it later shows what was shown here.
+	afterNavigate((nav) => {
+		if (nav.type === 'enter' && keptChoice() === null) replaceState(location.href, { ...page.state, [KEY]: null } as App.PageState);
+	});
 	function choose(g: string | null) {
 		// a link pressed just before, still fetching its page, gives way to this choice
 		moved();

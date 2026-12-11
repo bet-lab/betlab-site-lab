@@ -73,9 +73,11 @@ export const comeBack = (
 		}
 		// the member's link, which takes the focus, in sight under the site's head: the card in the
 		// middle of the window, and if the link is still out of sight (a tall card, a short window), as
-		// far again as the link needs
+		// far again as the link needs. Going back or forward the place is the browser's, as it was left:
+		// the link takes the focus where it stands.
 		const link = card.querySelector<HTMLElement>('a[href]');
 		if (!link) return;
+		if (!byLink) return link.focus({ preventScroll: true });
 		const top = (parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0) + 8;
 		const bottom = innerHeight - 8; // a link on the very edge of the window counts as out of sight
 		const out = () => {

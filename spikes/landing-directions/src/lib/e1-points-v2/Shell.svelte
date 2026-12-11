@@ -91,10 +91,11 @@
 			const reload = a.closest('[data-sveltekit-reload]')?.getAttribute('data-sveltekit-reload');
 			if ((reload === '' || reload === 'true') && (elsewhere || !to.hash)) return;
 			e.preventDefault();
-			// While a page loads as the browser does, a press goes the browser's way too: only a newer load
-			// calls that one off, where a way of the router's would show its page and then lose it to the
-			// older load. A link to a part of this page is then the browser's jump, as on any site.
-			if (loading) {
+			// While a page loads as the browser does, a link to another page goes the browser's way too: only a
+			// newer load calls that one off, where a way of the router's would show its page and then lose it
+			// to the older load. A link on this page stays the router's (the router keeps its count of the
+			// steps), and the older load, if it comes, takes the page away after it, as on any site.
+			if (loading && elsewhere) {
 				moved();
 				return location.assign(to.href);
 			}
