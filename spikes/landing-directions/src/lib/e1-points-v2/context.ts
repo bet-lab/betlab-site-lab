@@ -45,11 +45,13 @@ export const media = (name: string) => file(`sites/betlab/e1-points-v2/media/${n
 
 /**
  * The still picture of an area's place: the small upright one, the wide one, the tall one. A place
- * shown another way than its first has its own (…-environment-c.webp).
+ * shown another way than its first has its own (…-environment-c.webp); `head`: the one for the head of
+ * the area's page, which some ways show from a view of their own (head-tall-probabilistic-high.webp).
  */
-export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall') => {
+export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) => {
 	const v = readingOf(id);
-	return media(`${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
+	const own = head && cut !== 'door' && !!v && !!READINGS[id]?.heads?.includes(v);
+	return media(`${own ? 'head-' : ''}${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
 };
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */

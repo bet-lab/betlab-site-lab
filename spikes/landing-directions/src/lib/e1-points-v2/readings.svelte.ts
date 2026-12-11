@@ -4,11 +4,17 @@
 // and the stills, the links from page to page and the drawn places follow it.
 import type { TopicId } from '#lib/site/topics.js';
 
-export type Reading = { readonly key: string; readonly first: string; readonly all: readonly string[] };
+export type Reading = {
+	readonly key: string;
+	readonly first: string;
+	readonly all: readonly string[];
+	/** the ways whose area page opens on a view of its own (places.ts `head`), with stills of its own */
+	readonly heads?: readonly string[];
+};
 
 export const READINGS: Partial<Record<TopicId, Reading>> = {
-	probabilistic: { key: 'prob', first: 'b', all: ['a', 'b'] },
-	environment: { key: 'env', first: 'b', all: ['a', 'b', 'c'] }
+	probabilistic: { key: 'prob', first: 'b', all: ['a', 'b', 'high', 'low'], heads: ['high', 'low'] },
+	environment: { key: 'env', first: 'b', all: ['a', 'b', 'c', 'd', 'e', 'f'] }
 };
 
 /** The query of the open address, as the browser last read it. */

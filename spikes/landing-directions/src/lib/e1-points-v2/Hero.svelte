@@ -100,7 +100,7 @@
 				since += dt;
 				cx += (mx - cx) * (1 - Math.exp(-dt * 3));
 				cy += (my - cy) * (1 - Math.exp(-dt * 3));
-				const w = def.work[kind];
+				const w = def.head?.[kind] ?? def.work[kind];
 				// the head line stays at the top of the window while the picture leaves under it: the dots
 				// dim where the line is now
 				const gone = Math.max(0, -hero.getBoundingClientRect().top);
@@ -155,8 +155,8 @@
 
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
-		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall')} />
-		<img src={still(topic.id, 'wide')} alt={sceneOf(topic.id, lang)} fetchpriority="high" decoding="async" />
+		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} />
+		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">

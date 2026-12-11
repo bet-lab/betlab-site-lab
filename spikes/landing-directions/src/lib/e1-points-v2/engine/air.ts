@@ -37,8 +37,8 @@ export type PathData = {
 /** A phone and the small views show fewer dots of the same crowd (the rows are in random order). */
 const SHARE: Record<Kind, number> = { wide: 1, phone: 0.62, door: 0.5 };
 
-/** Reads a file of ways. `most`: the most rows a texture can hold here. */
-export function readWays(buf: ArrayBuffer, kind: Kind, most: number): PathData {
+/** Reads a file of ways. `most`: the most rows a texture can hold here; `trail`: dots drawn for each way. */
+export function readWays(buf: ArrayBuffer, kind: Kind, most: number, trail = TRAIL): PathData {
 	const head = new Float32Array(buf, 0, 4);
 	const all = head[0], steps = head[1], period = head[2], gap = head[3];
 	let o = 16;
@@ -59,10 +59,10 @@ export function readWays(buf: ArrayBuffer, kind: Kind, most: number): PathData {
 		tex[i * 4 + 2] = (qs[i * 2] / 255) * 1.3;
 		tex[i * 4 + 3] = qs[i * 2 + 1];
 	}
-	const a = new Float32Array(rows * TRAIL * 4), b = new Float32Array(rows * TRAIL * 4);
+	const a = new Float32Array(rows * trail * 4), b = new Float32Array(rows * trail * 4);
 	for (let r = 0; r < rows; r++) {
-		for (let j = 0; j < TRAIL; j++) {
-			const k = (r * TRAIL + j) * 4;
+		for (let j = 0; j < trail; j++) {
+			const k = (r * trail + j) * 4;
 			a[k] = r;
 			a[k + 1] = j;
 			a[k + 2] = meta[r * 4];
@@ -73,5 +73,5 @@ export function readWays(buf: ArrayBuffer, kind: Kind, most: number): PathData {
 			b[k + 3] = meta[r * 4 + 3];
 		}
 	}
-	return { rows, steps, tex, count: rows * TRAIL, a, b, period, gap };
+	return { rows, steps, tex, count: rows * trail, a, b, period, gap };
 }

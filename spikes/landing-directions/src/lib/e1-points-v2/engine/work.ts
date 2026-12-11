@@ -94,7 +94,13 @@ const FAINT_LINE: RGBA = [190, 204, 222, 170];
 
 /** Each time a window changes, a few samples leave it, come forward over the water and stand there,
  *  stacked by value from a line on the water: the distribution stands upright, as it is drawn. */
-export function piles(cloud: Cloud, wins: Win[], seed: number, o: { waterV: number; cols: number; near: number }, look: Look, how: Piles): FlowData {
+/** Where the piles stand: how many columns across them and how much nearer than the facade (a share of
+ *  its distance); their base line on the water under the facade (`waterV`, a height of the plate at the
+ *  facade) or anywhere else (`base`, a height of the plate where the piles stand); `scale` shrinks them
+ *  (their width and dots) and `dx` moves them sideways (a share of their width). */
+export type PileSpec = { cols: number; near: number; scale?: number; dx?: number } & ({ waterV: number } | { base: number });
+
+export function piles(cloud: Cloud, wins: Win[], seed: number, o: PileSpec, look: Look, how: Piles): FlowData {
 	const rand = mulberry32(seed);
 	const fl = new Flow();
 	// a coarser place gets coarser piles: fewer columns of larger dots
@@ -105,10 +111,11 @@ export function piles(cloud: Cloud, wins: Win[], seed: number, o: { waterV: numb
 	// the piles stand nearer than the facade, under it as the eye sees it
 	const zb = zf * o.near, k = o.near;
 	const left = cloud.at(Math.min(...us), 0.5, zf)[0] * k, right = cloud.at(Math.max(...us), 0.5, zf)[0] * k;
-	const width = (right - left) * 1.1, cx = (left + right) / 2;
-	const base = cloud.at(0.5, o.waterV, zf)[1] + 0.002;
+	const scale = o.scale ?? 1;
+	const width = (right - left) * 1.1 * scale, cx = (left + right) / 2 + (o.dx ?? 0) * width;
+	const base = 'base' in o ? cloud.at(0.5, o.base, zb)[1] : cloud.at(0.5, o.waterV, zf)[1] + 0.002;
 	const pitch = width / cols;
-	const size = px(2.4 * coarse, zb - 0.6);
+	const size = px(2.4 * coarse, zb - 0.6) * scale;
 	const at = (c: number, row: number): V3 => [cx + (c + (rand() - 0.5) * 0.16) * pitch, base + (row + 0.55 + (rand() - 0.5) * 0.12) * pitch, zb];
 
 	/** values met in a random order, evenly through the bell (a pile that fills as a distribution does) */

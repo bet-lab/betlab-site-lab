@@ -5,7 +5,7 @@ import { readingOf } from '../readings.svelte.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
-import { GATHER, ground, heat, none, piles, SEND, signals, WAVE, wire, type Look, type Net } from './work.js';
+import { GATHER, ground, heat, none, piles, SEND, signals, WAVE, wire, type Look, type Net, type PileSpec } from './work.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -47,6 +47,10 @@ export type Place = {
 	/** the view on arriving: the plate as photographed */
 	arrive: Pose;
 	work: Record<Kind, Pose>;
+	/** the head of the area's page, where its words stand otherwise than on the landing (at the top of a
+	 *  phone's screen, wider on a wide one): a view of its own where the landing's would put them over the
+	 *  dots at work (else it is the landing's) */
+	head?: Partial<Record<'wide' | 'phone', Pose>>;
 	/** phone views: the plate's share of the view's height, and where its middle sits */
 	band: [number, number];
 	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
@@ -56,8 +60,16 @@ export type Place = {
 	air?: [number, number, number, number];
 	/** the file of the ways its air takes */
 	ways?: string;
+	/** dots drawn for each way, a head and what trails it (air.ts TRAIL when not given): the trail of a
+	 *  fast dot reaches further back, so a longer one shows the speed */
+	trail?: number;
+	/** what the colour of the air's dots tells: 0 the area's one colour (more of the quantity, deeper),
+	 *  1 the wind's speed (still air dim and blue, fast air bright), 2 the air's temperature (cool to warm) */
+	tone?: 0 | 1 | 2;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
+	/** the share of the dark sky's dots kept (a film needs more of them to carry its light) */
+	night?: number;
 	/** a place that can be seen in more than one way: the address names one (`?key=letter`), the first
 	 *  is shown without one; each way changes some of the place's numbers */
 	/** what each of the other ways of showing the place changes (readings.svelte.ts names them) */
@@ -68,7 +80,17 @@ const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018
 
 /** where the piles of the first place stand: the water line under the facade, how many columns across
  *  it, and how much nearer than the facade (a share of its distance) */
-const pileSpec = (tall: boolean) => (tall ? { waterV: 0.574, cols: 160, near: 0.42 } : { waterV: 0.676, cols: 240, near: 0.38 });
+const pileSpec = (tall: boolean): PileSpec => (tall ? { waterV: 0.574, cols: 160, near: 0.42 } : { waterV: 0.676, cols: 240, near: 0.38 });
+
+/** The same piles set clear of the building, by the plate (wide or tall): `high` stands them in the sky
+ *  just in front of the facade, over its roof (the eye looks down so that the building goes lower and
+ *  leaves sky above it); `low` stands them near, on the water close to the bottom of the view, under the
+ *  facade (on a phone the eye looks up so that the building goes higher and leaves room under it). */
+const clearOf: Record<'high' | 'low', { wide: PileSpec; tall: PileSpec }> = {
+	high: { wide: { base: 0.15, cols: 240, near: 0.9, scale: 0.85, dx: 0.06 }, tall: { base: 0.22, cols: 160, near: 0.9, scale: 0.85 } },
+	low: { wide: { base: 0.845, cols: 240, near: 0.38, scale: 0.62 }, tall: { base: 0.78, cols: 160, near: 0.42, scale: 0.8 } }
+};
+const clear = (way: 'high' | 'low', tall: boolean) => clearOf[way][tall ? 'tall' : 'wide'];
 
 const lattice = (l: Lattice, seed: number): Win[] => {
 	const rand = mulberry32(seed);
@@ -113,7 +135,40 @@ export const places: Place[] = [
 					build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, pileSpec(cloud.aspect < 1), look, 'two')
 				},
 				// one distribution across a limit gathers into a narrow one clear of it
-				b: {}
+				b: {},
+				// the same, the distribution standing in the sky over the building's roof
+				high: {
+					work: {
+						wide: { cam: [0, 0, 0.9], shift: [0.145, 0.44], focus: 4.3, aperture: 0.008 },
+						phone: { cam: [0, 0, 0.55], shift: [0, -0.02], focus: 4.7, aperture: 0.01 },
+						door: { cam: [0, 0, 0.25], shift: [0.02, 0.396], focus: 4.9, aperture: 0.008, zoom: 1.3 }
+					},
+					// the head's words: further right of them on a wide screen; on a phone, where they stand at the
+					// top, the building goes lower still (its foot leaves the head) and the distribution stands
+					// between them and its roof, clear of the words down to the shortest head (620 px)
+					head: {
+						wide: { cam: [0, 0, 0.9], shift: [0.23, 0.44], focus: 4.3, aperture: 0.008 },
+						phone: { cam: [0, 0, 0.55], shift: [0, 0.48], focus: 4.7, aperture: 0.01 }
+					},
+					build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, clear('high', cloud.aspect < 1), look, 'narrow')
+				},
+				// the same, the distribution standing on the water near the bottom of the view, under the facade
+				low: {
+					work: {
+						wide: { cam: [0, 0, 0.9], shift: [0.145, -0.05], focus: 1.35, aperture: 0.008 },
+						phone: { cam: [0, 0, 0.55], shift: [0, -0.27], focus: 1.9, aperture: 0.01 },
+						door: { cam: [0, 0, 0.25], shift: [0, -0.01], focus: 2.0, aperture: 0.008, zoom: 1.3 }
+					},
+					// the head is shorter than the window, so the view rises in it to keep the distribution's base line
+					// inside it (the top of the building leaves it on a wide screen), and stands further right of the
+					// words; on a phone, where the words stand at the top, the building stands under them and the
+					// distribution at the foot of the head, inside it down to the shortest head (620 px)
+					head: {
+						wide: { cam: [0, 0, 0.9], shift: [0.27, -0.1], focus: 1.35, aperture: 0.008 },
+						phone: { cam: [0, 0, 0.55], shift: [0, 0.04], focus: 1.9, aperture: 0.01 }
+					},
+					build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, clear('low', cloud.aspect < 1), look, 'narrow')
+				}
 			}
 		}
 	},
@@ -223,7 +278,17 @@ export const places: Place[] = [
 					}
 				},
 				// smoke let go from fixed points
-				c: { ways: 's6-smoke.bin' }
+				c: { ways: 's6-smoke.bin' },
+				// the wind's speed: dots spread through the air, their colour and the length of their trails
+				// telling how fast the air moves there
+				d: { ways: 's6-speed.bin', trail: 10, tone: 1 },
+				// the air's temperature: a film of the computed temperature colours the place's own dots, which
+				// stay where they are while the warmth moves through them, and dots spread through the air move
+				// with it, each telling the temperature of the air it is in
+				e: { ways: 's6-warmth.bin', trail: 7, tone: 2, video: 's6-heat', night: 0.95, dim: [0.4, 0, 0] },
+				// warmth carried by the wind: dots let go where the air is warmed, where cold air comes in and in
+				// the warm air the gusts bring, each carrying its warmth and cooling as it mixes
+				f: { ways: 's6-heat.bin', trail: 9, tone: 2 }
 			}
 		}
 	}
