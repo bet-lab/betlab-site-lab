@@ -7,7 +7,7 @@
 	// themselves: one group, no choice. The choice belongs to the step in the browser's history, so going
 	// back to the list, or loading it again, finds it as it was. The whole picture is the way to the member's profile, and the
 	// same frame opens it.
-	import { replaceState, snapshot } from '$app/navigation';
+	import { afterNavigate, replaceState, snapshot } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
@@ -57,13 +57,24 @@
 		if (here) only = g;
 	});
 	// A new load of the page (a reload, or coming back from another site when the browser no longer kept
-	// the page) does not bring a step's state, but the router keeps what each step showed when it was
-	// left, across such loads too: the list shows that again and writes it into the step, so that what it
-	// shows and what the step holds stay one. Within the page the step's state already says the same.
+	// the page) does not bring a step's state, but the router keeps what each step showed, saved when the
+	// page was last hidden or left: on such a load the list shows that again and writes it into the step,
+	// so that what it shows and what the step holds stay one. Only then: within the page the step's state
+	// is the one source (the router can, in a quick step back over a page still changing, save a list's
+	// choice under another step). A tab copied right after a choice, before the page was hidden, opens with
+	// the choice saved before it.
+	let loaded = false;
+	afterNavigate((nav) => {
+		if (nav.type !== 'enter') return;
+		loaded = true;
+		setTimeout(() => (loaded = false));
+	});
 	snapshot<string | null>({
 		id: 'people-f-group',
 		capture: () => only,
 		restore: (v) => {
+			if (!loaded) return;
+			loaded = false;
 			const g = groupOf(v);
 			if (g === keptChoice()) only = g;
 			else keep(g);
