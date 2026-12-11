@@ -5,8 +5,7 @@
 	// ground, who the programme trains. A picture that does not arrive leaves its words on the ground.
 	import Lines from './Lines.svelte';
 	import { FUTURE, OPENING, REVEAL, SCENES, SITE, WHOLE } from './copy.js';
-	import { onMount } from 'svelte';
-	import { TALL, WIDE, ending, still } from './media.js';
+	import { TALL, WIDE, still } from './media.js';
 
 	/**
 	 * The still each place shows: the opening lane, the five problems, the neighbourhood at dusk, the
@@ -14,9 +13,6 @@
 	 */
 	const AT = [0, 1, 4, 5, 6, 7, 8, 9];
 	let lost = $state<Record<number, boolean>>({});
-	/** The renovated neighbourhood the walk ends on, known only in the browser (see `ending`). */
-	let whole = $state(false);
-	onMount(() => (whole = ending.whole));
 </script>
 
 {#snippet picture(k: number, alt: string)}
@@ -24,13 +20,13 @@
 	{#if !lost[k]}
 		<img
 			class="pic d"
-			src={still(WIDE, AT[k], whole)}
+			src={still(WIDE, AT[k])}
 			{alt}
 			loading="lazy"
 			decoding="async"
 			onerror={() => (lost[k] = true)}
 		/>
-		<img class="pic p" src={still(TALL, AT[k], whole)} {alt} loading="lazy" decoding="async" onerror={() => (lost[k] = true)} />
+		<img class="pic p" src={still(TALL, AT[k])} {alt} loading="lazy" decoding="async" onerror={() => (lost[k] = true)} />
 	{/if}
 {/snippet}
 
