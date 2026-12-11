@@ -33,6 +33,9 @@
 	let pressedBy = '';
 
 	const section = $derived(site.path.split('/')[0] || 'home');
+	/** a name is the page on its own page, and the place the reader is in on the pages below it */
+	const here = (id: string) =>
+		section !== id ? undefined : site.path.split('/').filter(Boolean).length > 1 ? 'true' : 'page';
 
 	/**
 	 * A short line of a narrow column, split so that its end is kept in one piece: the last two words,
@@ -108,9 +111,10 @@
 	const leaveDrop = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse') clearTimeout(opening);
 	};
-	/** A mouse that moves away closes the panel, unless the keyboard is inside it by then. */
+	/** A mouse that moves away closes the panel, unless the keyboard is inside it, now or by then. */
 	const closeSoon = (ms: number) => {
 		clearTimeout(closing);
+		if (holding()) return;
 		closing = setTimeout(() => {
 			if (!holding()) close();
 		}, ms);
@@ -250,7 +254,7 @@
 						class:on={section === id || open === id}
 						aria-expanded={open === id}
 						aria-controls={open === id ? `e3-${id}` : undefined}
-						aria-current={section === id ? 'page' : undefined}
+						aria-current={here(id)}
 						onclick={(e) => press(e, id)}
 						onpointerdown={(e) => (pressedBy = e.pointerType)}
 						onpointerenter={(e) => enterDrop(e, id)}
@@ -324,7 +328,7 @@
 						lang="en"
 						class:on={section === m.id}
 						href={site.to(m.path)}
-						aria-current={section === m.id ? 'page' : undefined}
+						aria-current={here(m.id)}
 						onpointerenter={enterOther}>{m.name}</a
 					>
 				{/if}
@@ -377,7 +381,7 @@
 		<div class="sheet" id="e3-menu">
 			<ul class="big" lang="en">
 				{#each menu as m (m.id)}
-					<li><a href={site.to(m.path)} aria-current={section === m.id ? 'page' : undefined}>{m.name}</a></li>
+					<li><a href={site.to(m.path)} aria-current={here(m.id)}>{m.name}</a></li>
 				{/each}
 			</ul>
 			<ul class="small" lang="en">

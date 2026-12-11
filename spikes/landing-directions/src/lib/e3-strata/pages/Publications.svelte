@@ -32,6 +32,25 @@
 	// browser has already looked for the kind in the whole list: the kind comes into view again then and
 	// takes the focus, so the next Tab carries on from there. Only after a link: going back or forward
 	// keeps the place the reader had.
+	// The router passes over a way back or forward between two entries of this page when the later one
+	// was written over by a choice (a place on the page, then an area chosen there): the list then follows
+	// the address it returns to. It waits for the next task, so that the router has kept the length the
+	// reader is leaving before the list changes (this listener may run before the router's own).
+	$effect(() => {
+		const here = location.pathname;
+		let soon: ReturnType<typeof setTimeout> | undefined;
+		const follow = () => {
+			clearTimeout(soon);
+			soon = setTimeout(() => {
+				if (location.pathname === here) area = areaOf(new URL(location.href));
+			});
+		};
+		addEventListener('popstate', follow);
+		return () => {
+			clearTimeout(soon);
+			removeEventListener('popstate', follow);
+		};
+	});
 	afterNavigate(({ to, type }) => {
 		const next = areaOf(to?.url);
 		const moved = next !== area;
