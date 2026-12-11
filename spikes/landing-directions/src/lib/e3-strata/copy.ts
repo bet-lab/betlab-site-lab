@@ -38,5 +38,9 @@ export const e3 = {
 	approach: { en: 'How we work on it', ko: '이렇게 연구합니다' },
 	byYear: { en: 'By year', ko: '연도별' },
 	papers: { en: 'Publications', ko: '논문' },
-	writtenWith: { en: 'Written with', ko: '함께 쓴 구성원' }
+	writtenWith: { en: 'Written with', ko: '함께 쓴 구성원' },
+	/** the heads of the Publications and Software panels of the head line */
+	pubsPanel: { en: 'Papers and writing from the lab', ko: '연구실의 논문과 글' },
+	newest: { en: 'Latest', ko: '최근' },
+	toolsPanel: { en: 'Tools the lab builds and shares as open source', ko: '연구실이 만들어 오픈소스로 공개한 도구' }
 } satisfies Record<string, Record<Lang, string>>;

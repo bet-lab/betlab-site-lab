@@ -1,34 +1,68 @@
 <script lang="ts">
 	// The head line, as wide as the window: the wordmark at the page's left margin, and on the
-	// right the five menu names, the language pair and the Contact button. Research opens a panel
-	// with the research areas; Contact opens a small panel with the two ways to write to the lab,
-	// each leading to its own page. The line has no band of its own: the words of the page fade
-	// before they reach it (e3.css).
+	// right the five menu names, the language pair and the Contact button. Research, Publications and
+	// Software each open a panel under the line: the research areas, each with a still of its scene;
+	// the three kinds of publication, each with its latest paper; the lab's open-source tools and its
+	// datasets. Contact opens a small panel with the two ways to write to the lab, each leading to its
+	// own page. The line has no band of its own: the words of the page fade before they reach it
+	// (e3.css).
 	import { afterNavigate } from '$app/navigation';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { fill } from './crop.js';
 	import { photo, sceneOf } from './scenes.js';
-	import { addressOf, getSite } from './context.js';
+	import { addressOf, getSite, toolId } from './context.js';
+	import { e3 } from './copy.js';
 	import { menu, t, ways } from '#lib/site/copy.js';
-	import { topics } from '#lib/site/topics.js';
+	import { repos } from '#lib/site/facts.js';
+	import { recent, topics } from '#lib/site/topics.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
 
-	type Open = 'research' | 'contact' | 'menu' | null;
+	/** the menu names that open a panel under the head line */
+	type Drop = 'research' | 'publications' | 'software';
+	type Open = Drop | 'contact' | 'menu' | null;
+	const isDrop = (o: string | null): o is Drop => o === 'research' || o === 'publications' || o === 'software';
 	let open: Open = $state(null);
+	/** the panel took the place of another one (it then comes without its opening movement) */
+	let swap = $state(false);
+	/** the panel was opened by a mouse resting on its name, so a press on the name keeps it open */
+	let byHover = false;
 
 	const section = $derived(site.path.split('/')[0] || 'home');
 
-	let researchButton: HTMLButtonElement | undefined = $state();
-	let researchPanel: HTMLElement | undefined = $state();
+	/**
+	 * A short line of a narrow column, split so that its end is kept in one piece: the last two words,
+	 * more (up to four) while that piece is shorter than `least` letters, and a middle dot stays with
+	 * the word before it. No line then ends with a word (or a dot and a word) alone.
+	 */
+	const ending = (text: string, least = 12) => {
+		const words = text.replace(/ · /g, '\u00a0· ').split(' ');
+		let n = Math.min(2, words.length);
+		while (n < Math.min(4, words.length) && words.slice(-n).join(' ').length < least) n++;
+		const head = words.slice(0, -n).join(' ');
+		return { head: head ? `${head} ` : '', end: words.slice(-n).join(' ') };
+	};
+	/** An English head of a panel keeps each small joining word with the word after it, so no line ends on one. */
+	const joined = (text: string) =>
+		lang === 'en' ? text.replace(/(?<=^|[ \u00a0])(a|an|and|as|by|for|from|in|of|on|or|the|to|with) /gi, '$1\u00a0') : text;
+
+	// the latest paper of each kind, in the order of the Publications page
+	const kinds = (['journal', 'conference', 'other'] as const).map((id) => {
+		const last = recent.find((w) => w.type === id);
+		return { id, year: last?.year, title: last ? ending(last.title) : null };
+	});
+
+	const buttonOf = (o: Drop) => document.getElementById(`e3-to-${o}`);
+	const panelOf = (o: Drop) => document.getElementById(`e3-${o}`);
 	let contactButton: HTMLButtonElement | undefined = $state();
 	let contactWrap: HTMLElement | undefined = $state();
 	let menuButton: HTMLButtonElement | undefined = $state();
 
-	// The Research panel also opens when a mouse rests on its name and closes a moment after the
-	// mouse has left the head line and the panel. Touch and keyboard use the click.
+	// A panel also opens when a mouse rests on its name, takes the place of another one at once when
+	// the mouse moves along the names, and closes a moment after the mouse has left the head line and
+	// the panel. Touch and keyboard use the press.
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const wait = (ms: number, then: () => void) => {
 		clearTimeout(timer);
@@ -38,30 +72,55 @@
 	const close = () => {
 		clearTimeout(timer);
 		open = null;
+		byHover = false;
+	};
+	const show = (which: Drop) => {
+		swap = isDrop(open) && open !== which;
+		open = which;
 	};
 
 	afterNavigate(close);
-	const enterResearch = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse') wait(90, () => (open = 'research'));
+	const enterDrop = (e: PointerEvent, which: Drop) => {
+		if (e.pointerType !== 'mouse') return;
+		if (open === which) return clearTimeout(timer);
+		wait(isDrop(open) ? 40 : 90, () => {
+			show(which);
+			byHover = true;
+		});
 	};
 	/** A mouse that moves away closes the panel, unless the keyboard is inside it by then. */
 	const closeSoon = (ms: number) =>
 		wait(ms, () => {
-			if (!researchPanel?.contains(document.activeElement)) close();
+			if (!(isDrop(open) && panelOf(open)?.contains(document.activeElement))) close();
 		});
+	/** A name without a panel: what is open closes soon, and an opening the mouse asked for on its way is dropped. */
 	const enterOther = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' && open === 'research') closeSoon(120);
+		if (e.pointerType !== 'mouse') return;
+		if (isDrop(open)) closeSoon(120);
+		else clearTimeout(timer);
 	};
 	const leaveHead = (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
-		if (open === 'research') closeSoon(220);
+		if (isDrop(open)) closeSoon(220);
 		else clearTimeout(timer);
 	};
 	const stay = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' && open === 'research') clearTimeout(timer);
+		if (e.pointerType === 'mouse' && isDrop(open)) clearTimeout(timer);
 	};
-	const toggle = (which: Exclude<Open, null>) => {
+	/** A press on a name: the panel the mouse has just opened stays; otherwise the press opens or closes it. */
+	const press = (which: Drop) => {
 		clearTimeout(timer);
+		if (open === which && byHover) {
+			byHover = false;
+			return;
+		}
+		byHover = false;
+		if (open === which) open = null;
+		else show(which);
+	};
+	const toggle = (which: 'contact' | 'menu') => {
+		clearTimeout(timer);
+		byHover = false;
 		open = open === which ? null : which;
 	};
 
@@ -70,7 +129,7 @@
 			if (e.key !== 'Escape') return;
 			clearTimeout(timer);
 			if (!open) return;
-			const back = open === 'research' ? researchButton : open === 'contact' ? contactButton : menuButton;
+			const back = isDrop(open) ? buttonOf(open) : open === 'contact' ? contactButton : menuButton;
 			close();
 			back?.focus();
 		};
@@ -83,12 +142,11 @@
 		const onFocusIn = (e: FocusEvent) => {
 			const now = e.target;
 			if (!open || !(now instanceof Node)) return;
-			const inside =
-				open === 'research'
-					? now === researchButton || researchPanel?.contains(now)
-					: open === 'contact'
-						? contactWrap?.contains(now)
-						: node.contains(now);
+			const inside = isDrop(open)
+				? now === buttonOf(open) || panelOf(open)?.contains(now)
+				: open === 'contact'
+					? contactWrap?.contains(now)
+					: node.contains(now);
 			if (!inside) close();
 		};
 		// The wide and the narrow window have different things to open.
@@ -121,47 +179,92 @@
 		<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="m" /></a>
 
 		<nav class="main" aria-label="Main">
-			<button
-				bind:this={researchButton}
-				type="button"
-				class="item"
-				lang="en"
-				class:on={section === 'research' || open === 'research'}
-				aria-expanded={open === 'research'}
-				aria-controls="e3-research"
-				onclick={() => toggle('research')}
-				onpointerenter={enterResearch}>Research</button
-			>
-			{#if open === 'research'}
-				<div bind:this={researchPanel} class="panel" id="e3-research" {@attach panel}>
-					<div class="cols">
-						<div class="intro">
-							<p class="say">{t.panelHead[lang]}</p>
-							<a class="act" href={site.to('research/')}>{t.allAreas[lang]}</a>
+			{#each menu as m (m.id)}
+				{#if isDrop(m.id)}
+					{@const id = m.id}
+					<button
+						id="e3-to-{id}"
+						type="button"
+						class="item"
+						lang="en"
+						class:on={section === id || open === id}
+						aria-expanded={open === id}
+						aria-controls="e3-{id}"
+						onclick={() => press(id)}
+						onpointerenter={(e) => enterDrop(e, id)}>{m.name}</button
+					>
+					<!-- each panel comes right after its button, so that the keyboard reaches it next -->
+					{#if open === id}
+						<div class="panel" class:swap id="e3-{id}" {@attach panel}>
+							<div class="cols">
+								{#if id === 'research'}
+									<div class="intro">
+										<p class="say">{joined(t.panelHead[lang])}</p>
+										<a class="act" href={site.to('research/')}>{t.allAreas[lang]}</a>
+									</div>
+									<ul class="areas">
+										{#each topics as topic (topic.id)}
+											{@const scene = sceneOf[topic.id]}
+											{@const about = ending(topic.about[lang])}
+											<li>
+												<a href={site.to(`research/${topic.slug}/`)}>
+													<span class="tile" {@attach fill(scene)}><img src={photo(scene).src} alt="" loading="lazy" decoding="async" /></span>
+													<span class="txt"><strong lang="en">{topic.name}</strong><em>{about.head}<span class="nw">{about.end}</span></em></span>
+												</a>
+											</li>
+										{/each}
+									</ul>
+								{:else if id === 'publications'}
+									<div class="intro">
+										<p class="say">{joined(e3.pubsPanel[lang])}</p>
+										<a class="act" href={site.to('publications/')}>{t.allPapers[lang]}</a>
+									</div>
+									<ul class="rows kinds">
+										{#each kinds as k (k.id)}
+											<li>
+												<a href="{site.to('publications/')}#{k.id}">
+													<strong class="hover-u">{t.pubKinds[k.id][lang]}</strong>
+													{#if k.title}
+														<span class="when">{e3.newest[lang]} · {k.year}</span>
+														<span class="title" lang="en">{k.title.head}<span class="nw">{k.title.end}</span></span>
+													{/if}
+												</a>
+											</li>
+										{/each}
+									</ul>
+								{:else}
+									<div class="intro">
+										<p class="say">{joined(e3.toolsPanel[lang])}</p>
+										<p class="also">
+											<a class="act" href={site.to('software/')}>{t.allSoftware[lang]}</a>
+											<a class="act" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>
+										</p>
+									</div>
+									<ul class="rows tools" lang="en">
+										{#each repos as r (r.name)}
+											{@const about = ending(r.about)}
+											<li>
+												<a href="{site.to('software/')}#{toolId(r.name)}">
+													<strong class="hover-u">{r.name}</strong>
+													<em>{about.head}<span class="nw">{about.end}</span></em>
+												</a>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+							</div>
 						</div>
-						<ul class="areas">
-							{#each topics as topic (topic.id)}
-								{@const scene = sceneOf[topic.id]}
-								<li>
-									<a href={site.to(`research/${topic.slug}/`)}>
-										<span class="tile" {@attach fill(scene)}><img src={photo(scene).src} alt="" loading="lazy" decoding="async" /></span>
-										<span class="txt"><strong lang="en">{topic.name}</strong><em>{topic.about[lang]}</em></span>
-									</a>
-								</li>
-							{/each}
-						</ul>
-					</div>
-				</div>
-			{/if}
-			{#each menu.slice(1) as m (m.id)}
-				<a
-					class="item"
-					lang="en"
-					class:on={section === m.id}
-					href={site.to(m.path)}
-					aria-current={section === m.id ? 'page' : undefined}
-					onpointerenter={enterOther}>{m.name}</a
-				>
+					{/if}
+				{:else}
+					<a
+						class="item"
+						lang="en"
+						class:on={section === m.id}
+						href={site.to(m.path)}
+						aria-current={section === m.id ? 'page' : undefined}
+						onpointerenter={enterOther}>{m.name}</a
+					>
+				{/if}
 			{/each}
 		</nav>
 
@@ -236,7 +339,7 @@
 		</div>
 	{/if}
 </header>
-{#if open === 'research' || open === 'menu'}
+{#if isDrop(open) || open === 'menu'}
 	<div class="scrim" aria-hidden="true"></div>
 {/if}
 
@@ -478,6 +581,71 @@
 		line-height: 1.45;
 		color: var(--ink-3);
 	}
+	.nw {
+		white-space: nowrap;
+	}
+	/* one panel taking the place of another stays where it is */
+	.panel.swap {
+		animation: none;
+	}
+	.also {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 26px;
+	}
+
+	/* the Publications and Software panels: rows between the same fine lines as the research areas,
+	   with words where those have a still */
+	.rows {
+		display: grid;
+		border-top: 1px solid var(--line);
+	}
+	.rows a {
+		display: block;
+		height: 100%;
+		padding: 15px 0 16px;
+		border-bottom: 1px solid var(--line);
+	}
+	.rows strong {
+		display: block;
+		font-size: 17px;
+		line-height: 1.3;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+	}
+	.kinds .when {
+		display: block;
+		margin-top: 8px;
+	}
+	.kinds .title {
+		display: block;
+		max-width: 44em;
+		font-size: 14px;
+		line-height: 1.45;
+		color: var(--ink-2);
+		text-wrap: pretty;
+	}
+	.tools em {
+		display: block;
+		max-width: 36em;
+		margin-top: 2px;
+		font-style: normal;
+		font-size: 14px;
+		line-height: 1.45;
+		color: var(--ink-3);
+		text-wrap: pretty;
+	}
+	/* where the column is wide enough, the six tools stand in two columns of three */
+	@media (min-width: 1200px) {
+		.tools {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			column-gap: 40px;
+			border-top: 0;
+		}
+		.tools li:nth-child(-n + 2) a {
+			border-top: 1px solid var(--line);
+		}
+	}
 	.scrim {
 		position: fixed;
 		inset: 0;
@@ -543,6 +711,13 @@
 		}
 		.right {
 			margin-left: 28px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.panel,
+		.cpanel,
+		.scrim {
+			animation: none;
 		}
 	}
 	@media (max-width: 900px) {

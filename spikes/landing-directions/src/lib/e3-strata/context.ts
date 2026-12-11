@@ -30,5 +30,8 @@ export const read = (pathname: string): { lang: Lang; path: string } => {
 
 export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
 
+/** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
+export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
+
 export const setSite = (site: Site) => setContext(KEY, site);
 export const getSite = () => getContext<Site>(KEY);
