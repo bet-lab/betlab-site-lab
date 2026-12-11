@@ -61,21 +61,24 @@
 	// page was last hidden or left: on such a load the list shows that again and writes it into the step,
 	// so that what it shows and what the step holds stay one. Only then: within the page the step's state
 	// is the one source (the router can, in a quick step back over a page still changing, save a list's
-	// choice under another step). A tab copied right after a choice, before the page was hidden, opens with
-	// the choice saved before it.
+	// choice under another step). For the same reason the choice is saved with the list's address as it
+	// stood, and taken only by a load of that address: a reload while the page still changes (the list of
+	// the other language still there) saves that list's choice under the step it goes to. A tab copied
+	// right after a choice, before the page was hidden, opens with the choice saved before it.
 	let loaded = false;
 	afterNavigate((nav) => {
 		if (nav.type !== 'enter') return;
 		loaded = true;
 		setTimeout(() => (loaded = false));
 	});
-	snapshot<string | null>({
+	snapshot<{ g: string | null; at: string }>({
 		id: 'people-f-group',
-		capture: () => only,
+		capture: () => ({ g: only, at: page.url.pathname }),
 		restore: (v) => {
 			if (!loaded) return;
 			loaded = false;
-			const g = groupOf(v);
+			if (v?.at !== page.url.pathname) return;
+			const g = groupOf(v.g);
 			if (g === keptChoice()) only = g;
 			else keep(g);
 		}
