@@ -18,7 +18,7 @@ export const SITE = {
 	house: '전남대학교 건축학부',
 	title: '그린리모델링 인재양성 사업단 — 전남대학교 건축학부',
 	description:
-		'어린이집의 벽과 창, 도서관 열람실의 볕, 경로당의 공기, 보건소의 옥상, 그늘 없는 골목. 같은 자리를 설계와 공학이 함께 고칩니다. 전남대학교 건축학부 그린리모델링 인재양성 사업단.'
+		'겨울의 열을 흘리고 여름의 열을 머금는 오래된 건물과 골목. 같은 자리를 고치는 설계와 공학의 답, 그리고 같은 동네의 내일. 그 내일을 만들어 갈 사람을 기르는 전남대학교 건축학부 그린리모델링 인재양성 사업단.'
 };
 
 export const NAV = [
@@ -31,22 +31,55 @@ export const APPLY = { label: '지원 안내', href: page('apply') };
 export const LOGIN = '로그인';
 
 export const OPENING = {
-	title: { d: ['같은 자리를', '설계와 공학이 함께 고칩니다'], p: ['같은 자리를', '설계와 공학이', '함께 고칩니다'] } as Lines
+	title: {
+		d: ['오래된 건물과 골목은', '겨울의 열을 흘리고 여름의 열을 머금습니다'],
+		p: ['오래된 건물과 골목은', '겨울의 열을 흘리고', '여름의 열을 머금습니다']
+	} as Lines
 };
 
 /** One place, cut in two at a real upright of the building: the design's answer on the left, the engineering's on the right. */
 export type Scene = {
 	/** the file stem of the pair under media/ */
 	key: string;
-	/** the field, as the scene's title */
+	/** the field, as the scene's title; empty where the opening's own title stays */
 	name: string;
 	/** the problem the building has, one sentence */
 	problem: string;
+	/** the words under the left half and the right half */
 	design: string;
 	engineering: string;
+	/** the names over those words, when they are not the design's and the engineering's answers */
+	tags?: [string, string];
+	/** the place does not move: its two halves are stills, with no film */
+	still?: boolean;
 	/** what each half shows, for a reader that does not see the picture */
 	altL: string;
 	altR: string;
+};
+
+/** The neighbourhood as it stands: the page opens on it. */
+export const NOW: Scene = {
+	key: 'now',
+	name: '',
+	problem: '',
+	tags: ['건물', '골목'],
+	design: '홑겹 창과 얇은 벽은 데운 공기도 식힌 공기도 흘려보내고, 벽마다 실외기가 매달립니다.',
+	engineering: '나무 없는 길과 맨 지붕은 한낮의 볕을 머금었다가 밤까지 내놓습니다.',
+	still: true,
+	altL: '오래된 2층 공공건물. 빛바랜 도장 콘크리트 벽에 홑겹 알루미늄 창이 줄지어 있고, 창 아래마다 에어컨 실외기가 매달렸으며, 지붕에는 녹슨 물탱크가 섰다. 앞은 그늘 없는 아스팔트 주차장.',
+	altR: '가로등 건너로 이어지는 길. 금 간 미장의 다세대 주택과 갈색 타일 상가, 붉은 벽돌집이 서 있고, 지붕은 비었으며 길에는 나무도 그늘도 없다.'
+};
+
+/** The same neighbourhood, from the same place, once it has been remodelled. */
+export const NEXT: Scene = {
+	key: 'next',
+	name: '같은 동네의 내일',
+	problem: '벽과 창을 고친 공공건물, 볕을 받는 지붕, 그늘이 든 길. 같은 동네가 에너지를 덜 쓰고 덜 달궈지는 곳이 됩니다.',
+	tags: ['건물', '골목'],
+	design: '외단열과 새 창, 얇은 차양을 두른 공공건물. 지붕에는 태양광 판과 낮은 풀이 섭니다.',
+	engineering: '집의 벽을 다시 감싸고 지붕에 태양광을 얹었습니다. 덩굴 오른 담장과 가로수가 길에 그늘을 들입니다.',
+	altL: '같은 공공건물이 밝은 미장의 외단열과 새 창, 창마다 얇은 차양으로 바뀌었고, 지붕에는 기울인 태양광 판과 낮은 풀이 있다. 앞은 밝은 투수 포장과 가로수 세 그루, 연석을 따라 빗물 화단.',
+	altR: '같은 길. 다세대 주택은 매끈한 외단열 미장과 새 창, 지붕의 태양광 판으로 바뀌었고, 담장에는 덩굴이, 보도에는 가로수가 섰다. 붉은 벽돌집은 그대로다.'
 };
 
 export const SCENES: Scene[] = [
@@ -98,13 +131,18 @@ export const SCENES: Scene[] = [
 ];
 
 export const REVEAL = {
+	/** the closing line: who the programme is for */
+	title: {
+		d: ['이런 내일을 만들어 갈 사람을', '설계와 공학이 함께 기릅니다'],
+		p: ['이런 내일을', '만들어 갈 사람을', '설계와 공학이', '함께 기릅니다']
+	} as Lines,
 	motto: {
 		d: ['탄소중립 건축의 기술과 공간을 잇는', '융합 전문가 양성'],
 		p: ['탄소중립 건축의', '기술과 공간을 잇는', '융합 전문가 양성']
 	} as Lines,
 	scene: {
 		key: 'school',
-		name: '탄소중립 건축의 기술과 공간을 잇는 융합 전문가 양성',
+		name: '이런 내일을 만들어 갈 사람을 설계와 공학이 함께 기릅니다',
 		problem: '',
 		design: '고칠 입면을 나무 모형과 단면 도면으로 짓습니다.',
 		engineering: '실물 크기의 벽체를 기후 챔버에 세우고, 열이 지나는 길을 잽니다.',
