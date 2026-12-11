@@ -16,6 +16,11 @@ export type Person = {
 	role: string;
 	interest?: string;
 	email?: string;
+	/**
+	 * A picture of the member: a path under static/ (e.g. 'sites/betlab/people/habin-jo.webp'). None
+	 * yet: until there is one, a page shows the picture's frame with an even fill in its place.
+	 */
+	photo?: string;
 };
 
 const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z]+/g, '-');
