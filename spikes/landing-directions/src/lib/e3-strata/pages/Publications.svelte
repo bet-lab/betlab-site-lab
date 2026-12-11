@@ -96,7 +96,9 @@
 		heading = next;
 		// a move cut short (by a way back, another link) leaves no press behind for a later one, and a
 		// move that fails or is called off leaves its area free to be pressed again
-		void goto(url, { reset: true }).finally(() => {
+		// a press back to the address the list is still on (another press under way) calls that one off
+		// and writes the entry over itself: no second entry of the same list
+		void goto(url, { reset: true, replace: url.href === location.href }).finally(() => {
 			if (pressed !== press) return;
 			pressed = null;
 			if (heading === next) heading = null;
