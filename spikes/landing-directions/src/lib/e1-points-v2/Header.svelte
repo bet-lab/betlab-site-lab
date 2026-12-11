@@ -123,18 +123,22 @@
 	const stay = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && isDrop(open)) clearTimeout(closing);
 	};
+	// The pointer last let go over a name: a click follows the release of the pointer that made it, so
+	// this tells what made the click, even while another pointer is down (Safari calls a tap's click a
+	// mouse's). A click with no release before it says it itself.
+	let released = '';
 	/**
 	 * A press on a name opens or closes its panel. A mouse click on the name whose panel the mouse has
 	 * just opened keeps it open; a key, a tap or a pen toggles as usual, even on a screen that also has a
-	 * mouse (a tap carries a click count too, so the pointer that pressed is what tells them apart).
+	 * mouse (a tap carries a click count too, so the pointer let go is what tells them apart).
 	 * The name takes the focus, which Safari does not give a pressed button, so the focus is never left
 	 * on a link of the panel that goes.
 	 */
-	let pressedBy = '';
 	const press = (e: MouseEvent, which: Drop) => {
 		settle();
-		const kept = open === which && byHover && e.detail > 0 && pressedBy === 'mouse';
-		pressedBy = '';
+		const by = released || ('pointerType' in e && (e as PointerEvent).pointerType);
+		released = '';
+		const kept = open === which && byHover && e.detail > 0 && by === 'mouse';
 		byHover = false;
 		if (!kept) {
 			if (open === which) open = null;
@@ -328,7 +332,7 @@
 						aria-expanded={open === id}
 						aria-controls={open === id ? `e1v2-${id}` : undefined}
 						aria-current={section === id ? 'page' : undefined}
-						onpointerdown={(e) => (pressedBy = e.pointerType)}
+						onpointerup={(e) => (released = e.pointerType)}
 						onclick={(e) => press(e, id)}
 						onpointerenter={(e) => enterDrop(e, id)}
 						onpointerleave={leaveDrop}>{m.name}</button

@@ -6,7 +6,7 @@
 	import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 	import './style.css';
 	import type { Snippet } from 'svelte';
-	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { addressOf, depart, forget, read, setSite } from './context.js';
@@ -17,11 +17,14 @@
 	let { children }: { children: Snippet } = $props();
 
 	const at = $derived(read(page.url.pathname));
-	// The query is read in the browser: the pages are written out ahead of time, without one.
+	// The query is read in the browser: the pages are written out ahead of time, without one (an effect
+	// does not run while a page is written out). It follows the address however it changes, also on a
+	// way back the router takes without a navigation — after the page has come alive, not while it does:
+	// a picture's address that already differs then is not mended.
 	let search = $state('');
-	afterNavigate(() => {
-		search = location.search;
-		asked.search = location.search;
+	$effect(() => {
+		search = page.url.search;
+		asked.search = page.url.search;
 	});
 	// The document follows the reader from one language to the other, and is handed back as it was
 	// on leaving the site.

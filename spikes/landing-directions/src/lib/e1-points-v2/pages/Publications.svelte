@@ -5,7 +5,8 @@
 	// the sign of the area chosen (or pointed at) takes the light down the list. The choice is written
 	// into the address as `?area=<an area's address>` (the link an area's own page uses).
 	import { tick } from 'svelte';
-	import { afterNavigate, goto, onNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
@@ -21,24 +22,22 @@
 	let near = $state<TopicId | null>(null);
 	const lit = $derived(area === 'all' ? near : area);
 
-	// The address is read in the browser only: a prerendered page has no query.
-	// A value the page does not know stands for All.
-	const areaOf = (url: URL | undefined) => topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? 'all';
-	// A move within this page (another area from the head line's Publications panel, a way back or
-	// forward) changes the list before the router seeks the place: a link to one kind (#journal …)
-	// then finds its part, takes the focus there, and a way back or forward finds the length it left.
-	onNavigate(({ from, to }) => {
-		if (!to || from?.url.pathname !== to.url.pathname) return;
-		area = areaOf(to.url);
+	// The address is read in the browser only: a prerendered page has no query (an effect does not run
+	// while the page is written out). A value the page does not know stands for All.
+	const areaOf = (slug: string | null) => topics.find((x) => x.slug === slug)?.id ?? 'all';
+	// The list follows the address however it changes — a link, the head line's Publications panel, a
+	// way back or forward in either language, also a way back the router takes without a navigation
+	// (over a link to a part of this page) — before the router seeks the place, so that it finds the
+	// part a link names (#journal …) and the length a way back or forward left. On arrival it changes
+	// once the written page has come alive, not while it does.
+	$effect(() => {
+		area = areaOf(page.url.searchParams.get('area'));
 	});
-	// On arrival the list follows the address only once the page is live, after the browser has
-	// already tried to reach a part: the part is reached again then.
+	// On arrival the list changes only once the page is live, after the browser has already tried to
+	// reach a part: the part is reached again then.
 	afterNavigate(async ({ to, type }) => {
-		const next = areaOf(to?.url);
-		const changed = next !== area;
-		area = next;
 		const id = to?.url.hash.slice(1);
-		if (!id || !changed || type === 'popstate') return;
+		if (type !== 'enter' || !id || area === 'all') return;
 		await tick();
 		document.getElementById(decodeURIComponent(id))?.scrollIntoView({ block: 'start', behavior: 'instant' });
 	});
@@ -55,7 +54,9 @@
 		const slug = topics.find((x) => x.id === area)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		void goto(url, { shallow: true, replace: true });
+		// a whole navigation in place of this entry (not a shallow one), so that the router keeps the
+		// address it shows; the place and the focus stay
+		void goto(url, { replace: true, reset: false });
 		await tick();
 		bringListBack();
 	};
