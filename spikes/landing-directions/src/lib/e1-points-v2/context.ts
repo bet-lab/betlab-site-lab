@@ -60,17 +60,20 @@ export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
 /** The name a picture takes while it moves from a door to the head of its area's page. */
 export const SCENE = 'e1v2-scene';
 
-// The picture of the door that was pressed. It only takes the name once a transition really starts
-// (depart); a press that goes nowhere new (the area whose page is open) leaves every name as it was.
-let from: HTMLElement | null = null;
+// The picture of the door that was pressed, and where its link leads. It only takes the name once a
+// transition to that place really starts (depart); a press that goes nowhere new (the area whose page is
+// open), or a way somewhere else that comes first (a step back), leaves every name as it was.
+let from: { pic: HTMLElement; to: string } | null = null;
+const placeOf = (url: URL) => url.pathname + url.search;
 
 /**
  * Called by Shell when it takes a press on a link, before the way starts: a door's picture is the one
  * that travels, a link without one names none. (A handler on the door itself could run only after the
  * way has reached its transition, as the browser may finish Shell's first steps in between.)
  */
-export const carry = (a: Element) => {
-	from = a.querySelector<HTMLElement>('[data-e1v2-pic]');
+export const carry = (a: HTMLAnchorElement) => {
+	const pic = a.querySelector<HTMLElement>('[data-e1v2-pic]');
+	from = pic ? { pic, to: placeOf(new URL(a.href)) } : null;
 };
 
 /** A navigation that does not animate drops the pressed door. */
@@ -79,12 +82,13 @@ export const forget = () => {
 };
 
 /**
- * Names the pressed door's picture as the one that leaves with this page, and the head of an area's
+ * Names the pressed door's picture as the one that leaves with this page, if this way goes where the
+ * door leads, and the head of an area's
  * page (which holds the name by style) stands down meanwhile. The returned call gives the names back,
  * whether the transition ran, was skipped or failed.
  */
-export const depart = () => {
-	const pic = from?.isConnected ? from : null;
+export const depart = (to: URL | undefined) => {
+	const pic = from && from.pic.isConnected && to && placeOf(to) === from.to ? from.pic : null;
 	from = null;
 	if (!pic) return () => {};
 	const heads = [...document.querySelectorAll<HTMLElement>('[data-e1v2-hero]')];

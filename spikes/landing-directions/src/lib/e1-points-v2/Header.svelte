@@ -7,6 +7,7 @@
 	// The line is clear over a picture (the landing's stage, the head of an area's page) and takes
 	// the night ground once the page has moved under it or something is open.
 	import { afterNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	import { tick } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
@@ -183,7 +184,9 @@
 		const a = (e.target as Element).closest('a');
 		if (!a) return;
 		const to = new URL(a.href);
-		if (to.pathname === location.pathname && to.search === location.search) close();
+		// the page open is the one shown, not the address: the router may already have written the next
+		// page's address while this click still runs, and the tile pressed must stay for its transition
+		if (to.pathname === page.url.pathname && to.search === page.url.search) close();
 	};
 	const toggle = (which: 'contact' | 'menu') => {
 		settle();

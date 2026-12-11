@@ -60,8 +60,9 @@
 	$effect(() => {
 		// the presses taken so far: a press acts after a wait only if none came after it
 		let presses = 0;
-		// the navigations this listener has started and that have not ended: the router reports one as
-		// under way only once it has resolved where it goes, a few steps after the call
+		// the navigations this listener has just started: the router reports one as under way
+		// (`navigating`) only once it has resolved where it goes, a few steps after the call but before
+		// the next task — until then a press in the same moment counts it here
 		let leaving = 0;
 		const toPart = (e: MouseEvent) => {
 			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -83,11 +84,10 @@
 			// press has taken over meanwhile.
 			const go = (opts?: Parameters<typeof goto>[1]) => {
 				leaving++;
-				return goto(to, opts)
-					.catch(() => {
-						if (mine === presses) location.assign(to.href);
-					})
-					.finally(() => leaving--);
+				setTimeout(() => leaving--);
+				return goto(to, opts).catch(() => {
+					if (mine === presses) location.assign(to.href);
+				});
 			};
 			// Another page, or this page without the part the address names now, is the router's way,
 			// started here at once: the router would start it only after the next repaint, and a press on this
@@ -157,7 +157,7 @@
 			return forget();
 		return new Promise((resolve) => {
 			// the pressed door's picture is named only for the picture of the page that leaves
-			const back = depart();
+			const back = depart(navigation.to?.url);
 			const transition = document.startViewTransition(async () => {
 				back();
 				resolve();
