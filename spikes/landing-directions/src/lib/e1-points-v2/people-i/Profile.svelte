@@ -78,11 +78,13 @@
 						<dd lang="en">
 							{#each standing.affiliation.split(', ') as part, i (part)}{i ? ', ' : ''}<span class="unit">{part}</span>{/each}
 						</dd>
-						{#if p.email}
-							<dt class="next">{t.email[lang]}</dt>
-							<dd lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></dd>
-						{/if}
 					</div>
+					{#if p.email}
+						<div class="mail">
+							<dt>{t.email[lang]}</dt>
+							<dd lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></dd>
+						</div>
+					{/if}
 				{:else if p.email}
 					<div>
 						<dt>{t.email[lang]}</dt>
@@ -277,9 +279,22 @@
 		font-size: 16.5px;
 		line-height: 1.5;
 	}
-	/* a second term in the same cell (the faculty's email under the affiliation) */
-	.strip .next {
-		margin-top: 18px;
+	/* the faculty's email is a cell of its own (a term of its own), set under the affiliation */
+	@media (min-width: 901px) {
+		/* the second row takes what the degrees and areas need beyond the first, so the email sits
+		   right under the affiliation */
+		.strip:has(.mail) {
+			grid-template-rows: auto 1fr;
+		}
+		.strip:has(.mail) > :first-child {
+			grid-area: 1 / 1;
+		}
+		.strip:has(.mail) > .mail {
+			grid-area: 2 / 1;
+		}
+		.strip:has(.mail) > .span {
+			grid-row: 1 / span 2;
+		}
 	}
 	.strip .edu {
 		font-size: 15.5px;
@@ -426,7 +441,8 @@
 
 	/* ---- narrower windows ---- */
 	@media (max-width: 1100px) {
-		.head {
+		.head,
+		.head.lone {
 			grid-template-columns: clamp(112px, 12vw, 132px) minmax(0, 1fr);
 			grid-template-areas:
 				'pic who'
