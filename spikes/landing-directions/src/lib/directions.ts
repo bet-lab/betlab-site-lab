@@ -10,7 +10,9 @@ export const directions = [
 	// Round 11 (2026-12-10): two whole sites, from the landing through every page of the menu, each
 	// carrying the landing's language into the inner pages. The board shows the landing.
 	{ slug: 'e1-points', round: 11, label: 'E1', name: 'Dots that do the field’s work', nameKo: '점이 그 분야의 일을 한다 — 밤의 실사가 빛의 점으로 풀리고, 주제마다 같은 동네의 다른 자리에서 점이 일한다', primary: 'Josephmark' },
+	{ slug: 'e1-points-v2', round: 11, label: 'E1 v2', name: 'Dots that do the field’s work, revised', nameKo: '점이 그 분야의 일을 한다(수정판) — 점이 굵어지고 머리줄과 발치가 전체 폭이 되며, 논문 수 그림을 걷고, 환경 장면을 폭풍 영상 위의 점으로 다시 지었다', primary: 'Josephmark' },
 	{ slug: 'e2-film', round: 11, label: 'E2', name: 'Readings painted onto the film', nameKo: '필름 속 사물에 읽기를 입힌다 — 흐린 낮의 실사 도시에 주제의 물리량을 한 색의 짙기로 입히고 작은 판독 패널이 선다', primary: 'T1 Energy' },
+	{ slug: 'e2-film-v2', round: 11, label: 'E2 v2', name: 'Readings painted onto the film, rebuilt', nameKo: '필름 속 사물에 읽기를 입힌다(수정판) — 장면 여섯을 새로 찍어 레이어와 고정 카메라 영상으로 나누고, 색이 앞선을 따라 사물에 닿는다', primary: 'T1 Energy' },
 	{ slug: 'e3-strata', round: 11, label: 'E3', name: 'Strata: the photograph in layers', nameKo: '사진의 층 — 흐린 날의 건축 사진을 하늘과 건물로 갈라, 그 사이와 건물 위에서 그 분야의 계산이 움직인다', primary: 'Unknown, Untitled' },
 	// Round 10 (2026-12-09): landings for the lab site itself. All five carry the same header, the
 	// five research topics and a way into each topic page; each is built in a different language so

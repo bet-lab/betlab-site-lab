@@ -2,7 +2,7 @@
 // of the menu — and the board shows the landing: its opening, the five research topics, what
 // follows the stage and the ending.
 // Positions were read from the served build (1440×900 and 390×844): E1 and E2 on 2026-12-10, E3 on
-// 2026-12-11. The pinned stages scroll the same number of screens on both sizes; below them the
+// 2026-12-11, and so were the revisions E1 v2 and E2 v2. The pinned stages scroll the same number of screens on both sizes; below them the
 // phone layout stacks and runs at another pace, so those elements carry their own phone range.
 import type { BoardElement } from '../types.js';
 
@@ -118,6 +118,119 @@ export const elements: BoardElement[] = [
 		span: [8.9, 10.51],
 		phoneAt: 10.38,
 		phoneSpan: [10.0, 10.58]
+	},
+
+	// E1 v2 — the same night street with heavier dots; measured on the served build, 2026-12-11
+	{
+		study: 'e1-points-v2',
+		n: 1,
+		title: '점으로 줄어드는 밤의 입면',
+		what: '물에 비친 밤 건물 사진에 여는 문장이 놓인다. 넓은 창에서는 왼쪽 아래, 휴대폰에서는 위에 선다. 스크롤하면 사진의 칸이 굵은 점으로 줄어든다.',
+		role: 'hero',
+		device: ['photo', 'dots'],
+		topic: 'general',
+		at: 0,
+		span: [0, 0.5],
+		phoneAt: 0
+	},
+	{
+		study: 'e1-points-v2',
+		n: 2,
+		title: '한계선 안으로 모이는 분포',
+		what: '창에서 떨어진 표본이 바닥선 위에 세로 점선을 넘나드는 넓은 분포로 쌓였다가, 선 안쪽의 좁고 높은 분포로 모인다. 스크롤.',
+		role: 'figure',
+		device: ['dots', 'lines'],
+		topic: 'uncertainty',
+		at: 1.2,
+		span: [0.5, 1.5],
+		phoneAt: 1.2
+	},
+	{
+		study: 'e1-points-v2',
+		n: 3,
+		title: '입면의 망과 건너는 신호',
+		what: '입면에 X자 망이 서고 작은 신호 점이 그 위를 달리며, 호를 따라 옆 건물로 건너간다. 스크롤.',
+		role: 'figure',
+		device: ['dots', 'lines'],
+		topic: 'ml',
+		at: 2.6,
+		span: [1.82, 2.82],
+		phoneAt: 2.3
+	},
+	{
+		study: 'e1-points-v2',
+		n: 4,
+		title: '붉게 올라 회색으로 식는 점',
+		what: '옥상의 연도와 설비에서 점이 오른다. 붉은 한 색이 퍼지며 옅어져 회색이 된다. 스크롤.',
+		role: 'figure',
+		device: ['dots'],
+		topic: 'exergy',
+		at: 3.64,
+		span: [3.14, 4.14],
+		phoneAt: 3.64
+	},
+	{
+		study: 'e1-points-v2',
+		n: 5,
+		title: '건물 아래 열린 땅속',
+		what: '건물 아래의 단면이 열린다. 따뜻한 관과 찬 관의 고리, 짧은 보어홀 밭 둘, 층진 저장조가 보인다. 스크롤.',
+		role: 'figure',
+		device: ['dots', 'lines'],
+		topic: 'network',
+		at: 4.96,
+		span: [4.46, 5.46],
+		phoneAt: 4.96
+	},
+	{
+		study: 'e1-points-v2',
+		n: 6,
+		title: '폭풍의 영상을 옮기는 점',
+		what: '낮은 파빌리온의 불 켜진 방과 높은 건물 앞으로, 돌풍에 몰리는 비와 날리는 김을 점이 옮긴다. 스크롤.',
+		role: 'figure',
+		device: ['photo', 'video', 'dots'],
+		topic: 'general',
+		at: 6.28,
+		span: [5.78, 6.78],
+		phoneAt: 6.28
+	},
+	{
+		study: 'e1-points-v2',
+		n: 7,
+		title: '밤 바탕의 논문과 소식',
+		what: '최근 논문(줄마다 분야의 표지)과 소식이 점선으로 나뉜 줄로 선다. 넓은 창에서는 두 단, 휴대폰에서는 한 단이다. 스크롤.',
+		role: 'list',
+		device: ['type', 'layout'],
+		topic: 'general',
+		at: 7.85,
+		span: [6.9, 8.4],
+		phoneAt: 8.1,
+		phoneSpan: [7.2, 9.7]
+	},
+	{
+		study: 'e1-points-v2',
+		n: 8,
+		title: '마지막 자리가 줄어든 다섯 문',
+		what: '마지막 장면이 제 문의 칸으로 줄고 나머지 네 문이 선다. 아래에 이름과 한 줄. 휴대폰에서는 작은 그림이 붙은 줄 목록이다.',
+		role: 'closing',
+		device: ['dots', 'layout'],
+		topic: 'general',
+		at: 9.3,
+		span: [8.4, 9.8],
+		phoneAt: 9.9,
+		phoneSpan: [9.7, 10.4]
+	},
+	{
+		study: 'e1-points-v2',
+		n: 9,
+		title: '전체 폭의 사이트맵 발치',
+		what: '문 아래로 속 페이지와 같은 발치가 전체 폭으로 선다. 주소 · 주제 다섯 · 메뉴 · Contact 두 갈래 · 언어. 끝.',
+		role: 'closing',
+		device: ['type', 'layout'],
+		topic: 'general',
+		at: 10.22,
+		span: [9.8, 10.22],
+		phoneAt: 10.87,
+		phoneSpan: [10.4, 10.87]
 	},
 
 	// E2 — overcast daylight photographs; each topic's quantity is painted onto the things in them
@@ -244,6 +357,131 @@ export const elements: BoardElement[] = [
 		span: [8.7, 9.13],
 		phoneAt: 10.25,
 		phoneSpan: [9.9, 10.25]
+	},
+	// E2 v2 — six new scenes in layers with fixed-camera films; measured on the served build, 2026-12-11
+	{
+		study: 'e2-film-v2',
+		n: 1,
+		title: '차례로 붉어지는 실외기 줄',
+		what: '흐린 하늘 아래 평지붕에 실외기가 한 줄로 서고, 왼쪽 위 하늘에 여는 문장이 놓인다. 가까운 끝부터 한 대씩 붉어진다. 시간.',
+		role: 'hero',
+		device: ['photo', 'video'],
+		topic: 'general',
+		at: 0,
+		span: [0, 0.55],
+		phoneAt: 0
+	},
+	{
+		study: 'e2-film-v2',
+		n: 2,
+		title: '창마다 켜질 확률',
+		what: '사무 건물의 창이 켜지고 꺼지며, 유리마다 곧 켜져 있을 확률이 보라의 짙기로 칠해진다. 패널에는 창마다의 확률 격자와 켜진 창의 수.',
+		role: 'figure',
+		device: ['photo', 'video', 'chart'],
+		topic: 'uncertainty',
+		at: 1.4,
+		span: [0.55, 1.7],
+		phoneAt: 1.4
+	},
+	{
+		study: 'e2-film-v2',
+		n: 3,
+		title: '그물로 이어진 아파트의 예측 부하',
+		what: '아파트 동의 앞면이 몇 걸음 앞 예측 부하의 파랑으로 칠해지고, 지붕을 잇는 선을 따라 새 예측이 번진다. 패널에는 동네 부하의 곡선과 예측 오차.',
+		role: 'figure',
+		device: ['photo', 'video', 'chart', 'lines'],
+		topic: 'ml',
+		at: 2.55,
+		span: [1.7, 2.85],
+		phoneAt: 2.55
+	},
+	{
+		study: 'e2-film-v2',
+		n: 4,
+		title: '붉은색이 빠지는 김',
+		what: '옥상 연도의 김이 입에서는 붉고, 오르며 공기와 섞이는 만큼 김의 회색이 된다. 패널에는 평평한 에너지 선과 내려앉는 엑서지 곡선.',
+		role: 'figure',
+		device: ['photo', 'video', 'chart'],
+		topic: 'exergy',
+		at: 3.7,
+		span: [2.85, 4.0],
+		phoneAt: 3.7
+	},
+	{
+		study: 'e2-film-v2',
+		n: 5,
+		title: '태양광 지붕과 땅의 열',
+		what: '태양광 지붕 전체가 닿는 빛만큼 호박색이 되고, 앞 잔디의 보어홀 덮개 둘레에 온기가 번진다. 패널에는 지붕의 태양과 건물의 수요.',
+		role: 'figure',
+		device: ['photo', 'video', 'chart', 'lines'],
+		topic: 'network',
+		at: 4.85,
+		span: [4.0, 5.15],
+		phoneAt: 4.85
+	},
+	{
+		study: 'e2-film-v2',
+		n: 6,
+		title: '방 안을 도는 찬 공기',
+		what: '열린 창으로 든 찬 공기가 청록의 결로 바닥을 타고 퍼지며 커튼과 함께 움직인다. 패널에는 책상 자리의 쾌적 범위.',
+		role: 'figure',
+		device: ['photo', 'video', 'chart'],
+		topic: 'general',
+		at: 6.0,
+		span: [5.15, 6.3],
+		phoneAt: 6.0
+	},
+	{
+		study: 'e2-film-v2',
+		n: 7,
+		title: '종이 위의 연구실 한 문장',
+		what: '고정 무대가 풀려 올라가면 밝은 종이 바탕에 큰 문장 하나와 글 링크 둘이 선다. 스크롤.',
+		role: 'section',
+		device: ['type'],
+		topic: 'general',
+		at: 7.3,
+		span: [6.9, 7.5],
+		phoneAt: 7.3,
+		phoneSpan: [7.0, 7.7]
+	},
+	{
+		study: 'e2-film-v2',
+		n: 8,
+		title: '최근 논문 네 줄',
+		what: '구역 제목과 전체 보기 링크, 학술지 논문 네 줄이 선다. 넓은 창에서는 제목이 왼쪽, 목록이 오른쪽이다.',
+		role: 'list',
+		device: ['type', 'layout'],
+		topic: 'general',
+		at: 7.75,
+		span: [7.5, 8.2],
+		phoneAt: 7.75,
+		phoneSpan: [7.7, 8.8]
+	},
+	{
+		study: 'e2-film-v2',
+		n: 9,
+		title: '소식과 공개 소프트웨어',
+		what: '소식과 공개 소프트웨어가 머리털 선으로 나뉜 줄로 선다. 넓은 창에서는 두 단이다. 그 아래에서 바탕이 짙은 색으로 바뀐다.',
+		role: 'list',
+		device: ['type', 'layout'],
+		topic: 'general',
+		at: 8.45,
+		span: [8.2, 8.7],
+		phoneAt: 8.9,
+		phoneSpan: [8.8, 9.9]
+	},
+	{
+		study: 'e2-film-v2',
+		n: 10,
+		title: '읽힌 그림의 다섯 문과 사이트맵 발치',
+		what: '색이 입혀진 장면 다섯이 문 한 줄로 서고 아래에 발치가 놓인다. 넓은 창의 발치에는 주제 다섯의 사이트맵이 있고, 좁은 화면에서는 문 줄이 옆으로 밀린다. 끝.',
+		role: 'closing',
+		device: ['photo', 'layout'],
+		topic: 'general',
+		at: 9.1,
+		span: [8.7, 9.1],
+		phoneAt: 10.16,
+		phoneSpan: [9.9, 10.16]
 	},
 	// E3 — the photograph in layers: sky and buildings apart, the field's work drawn between them
 	{
