@@ -27,10 +27,19 @@ const year = /\b(?:19|20)\d\d\b/;
  */
 export function venueUnits(s: string, fits = 38): { text: string; keep: boolean }[] {
 	const pieces = s.split(/(?<=[.,:]) | (?=\()/);
+	// the year is looked for before the name is split, so a year inside the name is never taken for it
 	let at = pieces.findIndex((p, i) => i > 0 && year.test(p));
+	// 'Journal of the Korean Society for …': the society's name is a unit of its own, so a line breaks
+	// before it rather than inside it
+	const society = /^(Journal of (?:the )?)((?:Korean |Japanese |International )?(?:Society|Institute|Association)\b.*)$/.exec(pieces[0]);
+	if (society) {
+		pieces.splice(0, 1, society[1].trimEnd(), society[2]);
+		if (at > 0) at++;
+	}
 	if (at < 0) at = pieces.length;
+	const name = society ? 2 : 1;
 	let from = at;
-	while (from > 1 && at - from < 3 && pieces[from - 1].length <= 16) from--;
+	while (from > name && at - from < 3 && pieces[from - 1].length <= 16) from--;
 	const units = pieces.slice(0, from);
 	const place = pieces.slice(from, at).join(' ');
 	const tail = pieces.slice(at).join(' ');
@@ -61,3 +70,28 @@ export function keepWhole(text: string, names: string[]): { text: string; keep: 
 	if (rest) out.push({ text: rest, keep: false });
 	return out;
 }
+
+/**
+ * The end of a short text kept together: the last words, never fewer than two (a ' · ' between
+ * words does not count as one), up to about `min` characters (a Hangul syllable counts double).
+ * [what may break, what stays together]
+ */
+export function tieEnd(text: string, min = 12): [string, string] {
+	const words = [...text.matchAll(/\S+/g)];
+	const width = (w: string) => [...w].reduce((n, ch) => n + (/[\u3131-\ud7a3]/.test(ch) ? 2 : 1), 0);
+	let i = words.length;
+	let len = 0;
+	let real = 0;
+	while (i > 0) {
+		const w = words[--i][0];
+		len += width(w) + (len ? 1 : 0);
+		if (w !== '·') real++;
+		if (real >= 2 && len >= min) break;
+	}
+	// cut where the first word kept together starts; the spaces stay as they were
+	const cut = i > 0 ? (words[i].index ?? 0) : 0;
+	return [text.slice(0, cut), text.slice(cut)];
+}
+
+/** a number and its unit stay on one line ('30 °C') */
+export const keepUnits = (s: string) => s.replace(/(\d) (?=(?:°C|°F|K|%|kWh|kW|MW|m²|m)(?![\p{L}\p{N}_-]))/gu, '$1\u00a0');

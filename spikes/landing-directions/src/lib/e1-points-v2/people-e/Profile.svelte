@@ -3,7 +3,7 @@
 	// the name, the position and (for the group leader) affiliation and email beside it; under it the
 	// record in the roster's own columns — a name for each part on the left, the part on the right:
 	// research interest, the research areas of the member's publications, the members they have written
-	// with, the leader's education and teaching, the publications whose author lists carry the
+	// with, the leader's education, the publications whose author lists carry the
 	// member's name. A part the record does not have is not shown. At the foot, the lines of the members
 	// before and after this one.
 	import { t } from '#lib/site/copy.js';
@@ -16,8 +16,8 @@
 	import { say } from '../people-kit/copy.js';
 	import Education from '../people-kit/Education.svelte';
 	import Papers from '../people-kit/Papers.svelte';
-	import { groupName, neighbours, photoOf } from '../people-kit/roster.js';
-	import Teaching from '../people-kit/Teaching.svelte';
+	import { photoOf } from '../people-kit/photos.js';
+	import { groupName, neighbours } from '../people-kit/roster.js';
 	import { tie } from '../people-kit/words.js';
 	import { HERE, PREFIX } from './here.js';
 	import { tintOf } from './tint.js';
@@ -28,7 +28,7 @@
 	const lang = $derived(site.lang);
 
 	const p = $derived(person);
-	const src = $derived(photoOf(p));
+	const ph = $derived(photoOf(p));
 	const lead = $derived(p.name === leader.name);
 	const areas = $derived(areasOf(p).map((id) => topics.find((x) => x.id === id)!));
 	const works = $derived(worksBy(p));
@@ -47,7 +47,7 @@
 
 <header class="wrap who">
 	<div class="pic" data-pic style:background-color={tintOf(p)} style:view-transition-name={picName(PREFIX, p.slug)}>
-		{#if src}<img {src} alt="" decoding="async" />{/if}
+		{#if ph}<img {...ph} sizes="(max-width: 900px) 104px, 160px" alt={p.name} decoding="async" />{/if}
 	</div>
 	<div class="id">
 		<h1 lang="en">{p.name}</h1>
@@ -90,11 +90,11 @@
 				<h2>{say.writtenWith[lang]}</h2>
 				<ul class="with" lang="en">
 					{#each coauthors as q (q.slug)}
-						{@const qsrc = photoOf(q)}
+						{@const qph = photoOf(q)}
 						{@const [qHead, qEnd] = tie(q.role)}
 						<li>
 							<a href={site.to(`${HERE}${q.slug}/`)}>
-								<span class="mini" style:background-color={tintOf(q)}>{#if qsrc}<img src={qsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
+								<span class="mini" style:background-color={tintOf(q)}>{#if qph}<img {...qph} sizes="40px" alt="" loading="lazy" decoding="async" />{/if}</span>
 								<span class="qname">{q.name}</span>
 								<span class="qrole">{qHead}<span class="nw">{qEnd}</span></span>
 							</a>
@@ -107,10 +107,6 @@
 			<section class="part">
 				<h2>{t.education[lang]}</h2>
 				<Education />
-			</section>
-			<section class="part">
-				<h2>{t.teaching[lang]}</h2>
-				<Teaching {lang} />
 			</section>
 		{/if}
 		{#if works.length}
@@ -125,11 +121,11 @@
 {#if ways.length}
 	<nav class="wrap others" aria-label={say.between[lang]}>
 		{#each ways as w (w.side)}
-			{@const wsrc = photoOf(w.who)}
+			{@const wph = photoOf(w.who)}
 			{@const [oHead, oEnd] = tie(w.who.role)}
 			<a class="other {w.side}" href={site.to(`${HERE}${w.who.slug}/`)}>
 				<span class="label">{say[w.side][lang]}</span>
-				<span class="mini" style:background-color={tintOf(w.who)}>{#if wsrc}<img src={wsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
+				<span class="mini" style:background-color={tintOf(w.who)}>{#if wph}<img {...wph} sizes="48px" alt="" loading="lazy" decoding="async" />{/if}</span>
 				<span class="oname" lang="en">{w.who.name}</span>
 				<span class="orole" lang="en">{oHead}<span class="nw">{oEnd}</span></span>
 			</a>
@@ -167,9 +163,10 @@
 		margin-top: clamp(28px, 3.4vw, 48px);
 		padding-bottom: clamp(32px, 3.4vw, 48px);
 	}
+	/* smaller than the column it stands in, at the column's start */
 	.pic {
 		grid-row: span 2;
-		width: 100%;
+		width: min(100%, 160px);
 		aspect-ratio: 1;
 		overflow: hidden;
 		box-shadow: inset 0 0 0 1px rgb(235 230 220 / 0.07);

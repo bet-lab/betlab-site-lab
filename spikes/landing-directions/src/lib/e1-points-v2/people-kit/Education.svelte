@@ -1,14 +1,17 @@
 <script lang="ts">
-	// The group leader's degrees, newest first, as the record words them: the year, then the degree
-	// and, under it, the school. A line ends only where the meaning does: the field of a degree and
-	// the school stay whole, and where the column is narrow the year goes above.
+	// A member's degrees (the group leader's unless others are given), newest first, as the record
+	// words them: the year, then the degree and, under it, the school. A line ends only where the
+	// meaning does: the field of a degree and the school stay whole, and where the column is narrow
+	// the year goes above.
 	import { leader } from '#lib/site/facts.js';
 	import { degreeParts, tie } from './words.js';
+
+	let { items = leader.education }: { items?: readonly (readonly [string, string])[] } = $props();
 </script>
 
 <div class="frame">
 	<dl class="rows" lang="en">
-		{#each leader.education as [year, what] (year)}
+		{#each items as [year, what] (year + what)}
 			{@const [degree, school] = degreeParts(what)}
 			{@const [head, end] = tie(degree)}
 			<div>

@@ -1,9 +1,9 @@
 <script lang="ts">
-	// D, a profile: the card's picture grown into the left column, where it stays while the page moves;
-	// beside it the name, the position and what the record says of the person (research interest, the
-	// research areas of their publications, the members they have written with; for the group leader
-	// affiliation, email, education and teaching), then the publications whose author lists carry the
-	// person's name. What the record does not have is not given a place. The page ends with the members
+	// D, a profile: the card's picture, a little larger, in a narrow left column, where it stays while
+	// the page moves; beside it the name, the position and what the record says of the person (research
+	// interest, the research areas of their publications, the members they have written with; for the
+	// group leader affiliation, email and education), then the publications whose author
+	// lists carry the person's name. What the record does not have is not given a place. The page ends with the members
 	// before and after this one in the list.
 	import { t } from '#lib/site/copy.js';
 	import { leader } from '#lib/site/facts.js';
@@ -15,8 +15,8 @@
 	import { say } from '../people-kit/copy.js';
 	import Education from '../people-kit/Education.svelte';
 	import Papers from '../people-kit/Papers.svelte';
-	import { groupName, neighbours, photoOf } from '../people-kit/roster.js';
-	import Teaching from '../people-kit/Teaching.svelte';
+	import { photoOf } from '../people-kit/photos.js';
+	import { groupName, neighbours } from '../people-kit/roster.js';
 	import { tie } from '../people-kit/words.js';
 	import { HERE, PREFIX } from './here.js';
 
@@ -26,7 +26,7 @@
 	const lang = $derived(site.lang);
 
 	const p = $derived(person);
-	const src = $derived(photoOf(p));
+	const ph = $derived(photoOf(p));
 	const lead = $derived(p.name === leader.name);
 	const areas = $derived(areasOf(p).map((id) => topics.find((x) => x.id === id)!));
 	const works = $derived(worksBy(p));
@@ -45,7 +45,7 @@
 <article class="wrap sheet">
 	<div class="side">
 		<div class="pic" data-pic style:view-transition-name={picName(PREFIX, p.slug)}>
-			{#if src}<img {src} alt="" decoding="async" />{/if}
+			{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 900px) 150px, (max-width: 1176px) 200px, (max-width: 1458px) 17vw, 248px" alt={p.name} decoding="async" />{/if}
 		</div>
 	</div>
 
@@ -95,10 +95,10 @@
 						<dd>
 							<ul class="with" lang="en">
 								{#each coauthors as q (q.slug)}
-									{@const qsrc = photoOf(q)}
+									{@const qph = photoOf(q)}
 									<li>
 										<a href={site.to(`${HERE}${q.slug}/`)}>
-											<span class="mini">{#if qsrc}<img src={qsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
+											<span class="mini">{#if qph}<img {...qph} sizes="32px" alt="" loading="lazy" decoding="async" />{/if}</span>
 											{q.name}
 										</a>
 									</li>
@@ -115,10 +115,6 @@
 				<h2 class="h-sec">{t.education[lang]}</h2>
 				<Education />
 			</section>
-			<section class="block">
-				<h2 class="h-sec">{t.teaching[lang]}</h2>
-				<Teaching {lang} />
-			</section>
 		{/if}
 
 		{#if works.length}
@@ -133,10 +129,10 @@
 {#if ways.length}
 	<nav class="wrap others" aria-label={say.between[lang]}>
 		{#each ways as w (w.side)}
-			{@const wsrc = photoOf(w.who)}
+			{@const wph = photoOf(w.who)}
 			{@const [oHead, oEnd] = tie(w.who.role)}
 			<a class="other {w.side}" href={site.to(`${HERE}${w.who.slug}/`)}>
-				<span class="mini">{#if wsrc}<img src={wsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
+				<span class="mini">{#if wph}<img {...wph} sizes="72px" alt="" loading="lazy" decoding="async" />{/if}</span>
 				<span class="text">
 					<span class="label">{say[w.side][lang]}</span>
 					<span class="oname" lang="en">{w.who.name}</span>
@@ -158,11 +154,11 @@
 		font-size: 15.5px;
 	}
 
-	/* the picture on the left, the person on the right; the picture stays in view while the right
-	   column moves */
+	/* the picture on the left, in a column of its own width, the person on the right; the picture
+	   stays in view while the right column moves */
 	.sheet {
 		display: grid;
-		grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+		grid-template-columns: clamp(200px, 17vw, 248px) minmax(0, 1fr);
 		grid-template-areas:
 			'side who'
 			'side reach'
@@ -180,7 +176,6 @@
 	}
 	.pic {
 		position: relative;
-		max-width: 520px;
 		aspect-ratio: 4 / 5;
 		overflow: hidden;
 		background:
@@ -354,7 +349,7 @@
 	@media (max-width: 900px) {
 		/* the picture beside the name, the record under both */
 		.sheet {
-			grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.58fr);
+			grid-template-columns: clamp(104px, 30vw, 150px) minmax(0, 1fr);
 			grid-template-areas:
 				'side who'
 				'reach reach'

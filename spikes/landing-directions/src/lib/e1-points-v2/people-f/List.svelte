@@ -2,8 +2,8 @@
 	// F, the wall: everyone as an upright picture of one size, set close together in one wall that takes
 	// as many columns as the window allows, the name and position small under each. Pointing at a
 	// picture (or reaching it with the keyboard) brings up, over it, the research interest and the signs
-	// of the research areas (Escape puts them away again); on a touch screen they stand under the
-	// position. The groups are a choice above the wall (all, or one group), made from the members
+	// of the research areas (Escape puts them away again); on a touch screen, or in a tile too narrow for
+	// them, they stand under the position. The groups are a choice above the wall (all, or one group), made from the members
 	// themselves: one group, no choice. The choice belongs to the step in the browser's history, so going
 	// back to the list finds it as it was. The whole picture is the way to the member's profile, and the
 	// same frame opens it.
@@ -16,7 +16,9 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite, moved } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { groupName, groupsOf, photoOf } from '../people-kit/roster.js';
+	import { firstOf, photoOf } from '../people-kit/photos.js';
+	import { groupName, groupsOf } from '../people-kit/roster.js';
+	import { tie } from '../people-kit/words.js';
 	import { say } from './copy.js';
 	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
@@ -25,6 +27,8 @@
 	const lang = $derived(site.lang);
 	const groups = groupsOf(people);
 	const tiles = people.map((p) => ({ p, areas: areasOf(p).map((id) => topics.find((x) => x.id === id)!) }));
+	/** the first row of the wall on a wide window */
+	const early = firstOf(people, 9);
 
 	/** a group this list has, or none */
 	const groupOf = (v: unknown) => (typeof v === 'string' && groups.some((g) => g.group === v) ? v : null);
@@ -91,7 +95,9 @@
 
 	<ul class="wall" aria-label={t.members[lang]} bind:this={list}>
 		{#each tiles as { p, areas } (p.slug)}
-			{@const src = photoOf(p)}
+			{@const ph = photoOf(p)}
+			{@const [rHead, rEnd] = tie(p.role)}
+			{@const [iHead, iEnd] = tie(p.interest ?? '')}
 			<li
 				class={['tile', { quiet: quiet.has(p.slug) }]}
 				data-member={p.slug}
@@ -101,17 +107,17 @@
 				onfocusout={(e) => unhush(e, p.slug)}
 			>
 				<div class="pic" data-pic>
-					{#if src}<img {src} alt="" loading="lazy" decoding="async" />{/if}
+					{#if ph}<img {...ph} sizes="(max-width: 640px) 34vw, 168px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 				</div>
 				<h2 class="name" lang="en" data-name>
 					<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list, only)}>{p.name}</a>
 				</h2>
-				<p class="role" lang="en" data-role>{p.role}</p>
+				<p class="role" lang="en" data-role>{rHead}<span class={{ nw: rEnd.length <= 16 }}>{rEnd}</span></p>
 				{#if p.interest || areas.length}
 					<div class="over">
 						<div class="veil">
 							{#if p.interest}
-								<p class="interest" lang="en" data-interest>{p.interest}</p>
+								<p class="interest" lang="en" data-interest>{iHead}<span class={{ nw: iEnd.length <= 17 }}>{iEnd}</span></p>
 							{/if}
 							{#if areas.length}
 								<span class="areas" role="img" lang="en" aria-label={areas.map((a) => a.name).join(', ')}>
@@ -141,13 +147,15 @@
 	/* one wall, as many columns as fit, the pictures close together */
 	.wall {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 4px), 164px), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(calc(33.3% - 6px), 132px), 1fr));
 		gap: 30px 8px;
 	}
 	.tile {
 		position: relative;
 		display: flex;
 		flex-direction: column;
+		/* the tile's width, in its own em, decides what its words can do (below): larger text needs a wider tile */
+		container: tile / inline-size;
 	}
 	.tile[hidden] {
 		display: none;
@@ -168,9 +176,9 @@
 		object-position: 50% 30%;
 	}
 	.name {
-		margin-top: 12px;
+		margin-top: 10px;
 		font-family: var(--display);
-		font-size: clamp(17px, 1.4vw, 20px);
+		font-size: clamp(16px, 1.2vw, 18px);
 		line-height: 1.22;
 		font-weight: 400;
 		letter-spacing: -0.01em;
@@ -195,10 +203,17 @@
 	}
 	.role {
 		margin-top: 4px;
-		font-size: 14px;
+		font-size: 13px;
 		line-height: 1.4;
 		color: var(--ink-3);
 		text-wrap: balance;
+	}
+	/* the last two words of a position (16 letters at most) or of an interest (17) stay together while the
+	   tile holds them: at the sizes set for each width below they fit from 6.1em up */
+	@container tile (width >= 6.1em) {
+		.nw {
+			white-space: nowrap;
+		}
 	}
 
 	/* what the person works on, over the picture's lower part while it is pointed at or reached */
@@ -208,6 +223,9 @@
 		right: 0;
 		top: 0;
 		aspect-ratio: 3 / 4;
+		/* exactly the picture's height: words longer than the picture rise above it rather than
+		   covering the name below */
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		justify-content: flex-end;
@@ -223,13 +241,13 @@
 	.veil {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 56px 14px 13px;
-		background: linear-gradient(to top, rgb(6 13 22 / 0.94), rgb(6 13 22 / 0.86) calc(100% - 56px), rgb(6 13 22 / 0));
+		gap: 7px;
+		padding: 36px 10px 10px;
+		background: linear-gradient(to top, rgb(6 13 22 / 0.94), rgb(6 13 22 / 0.86) calc(100% - 36px), rgb(6 13 22 / 0));
 	}
 	.interest {
-		font-size: 14.5px;
-		line-height: 1.38;
+		font-size: 13px;
+		line-height: 1.34;
 		color: var(--ink);
 		text-wrap: balance;
 	}
@@ -283,15 +301,40 @@
 			color: var(--ink-2);
 		}
 	}
+	/* a tile too narrow for the words to fit over its picture (a narrow window, or larger text): they stand
+	   under the position, as on a touch screen, at the position's size */
+	@container tile (width < 7.5em) {
+		.over,
+		.tile.quiet:is(:hover, :has(a:focus-visible)) .over {
+			position: static;
+			aspect-ratio: auto;
+			margin-top: 6px;
+			opacity: 1;
+			transform: none;
+		}
+		.veil {
+			gap: 6px;
+			padding: 0;
+			background: none;
+		}
+		.interest {
+			font-size: 13px;
+			color: var(--ink-2);
+		}
+	}
+	/* narrower still: the position and the words a little smaller, so their last two words fit as one */
+	@container tile (width < 6.5em) {
+		.role,
+		.interest {
+			font-size: 12.5px;
+		}
+	}
 	@media (max-width: 640px) {
 		.wall {
-			gap: 26px 8px;
+			gap: 26px 6px;
 		}
 		.name {
 			margin-top: 10px;
-		}
-		.role {
-			font-size: 13.5px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

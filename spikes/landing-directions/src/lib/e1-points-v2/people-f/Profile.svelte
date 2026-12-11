@@ -1,7 +1,7 @@
 <script lang="ts">
 	// F, a profile: the picture from the wall, larger, with the name, the position and what the person
 	// works on set beside its foot like a caption; then the record in full width (the members they have
-	// written with, the group leader's education and teaching, the publications whose author lists
+	// written with, the group leader's education, the publications whose author lists
 	// carry the person's name). What the record does not have is not shown. The page ends on the wall
 	// again, as one row of small pictures of everyone that slides sideways, this person's marked: the
 	// way to any other member.
@@ -15,8 +15,8 @@
 	import { say } from '../people-kit/copy.js';
 	import Education from '../people-kit/Education.svelte';
 	import Papers from '../people-kit/Papers.svelte';
-	import { groupName, photoOf } from '../people-kit/roster.js';
-	import Teaching from '../people-kit/Teaching.svelte';
+	import { photoOf } from '../people-kit/photos.js';
+	import { groupName } from '../people-kit/roster.js';
 	import { HERE, PREFIX } from './here.js';
 
 	let { person }: { person: Person } = $props();
@@ -25,7 +25,7 @@
 	const lang = $derived(site.lang);
 
 	const p = $derived(person);
-	const src = $derived(photoOf(p));
+	const ph = $derived(photoOf(p));
 	const lead = $derived(p.name === leader.name);
 	const areas = $derived(areasOf(p).map((id) => topics.find((x) => x.id === id)!));
 	const works = $derived(worksBy(p));
@@ -53,7 +53,7 @@
 
 <header class="wrap who">
 	<div class="pic" data-pic style:view-transition-name={picName(PREFIX, p.slug)}>
-		{#if src}<img {src} alt="" decoding="async" />{/if}
+		{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 900px) 150px, (max-width: 1058px) 180px, (max-width: 1458px) 17vw, 248px" alt={p.name} decoding="async" />{/if}
 	</div>
 	<div class="caption">
 		<p class="label">{groupName(p.group, lang)}</p>
@@ -95,10 +95,10 @@
 				<h2 class="h-sec">{say.writtenWith[lang]}</h2>
 				<ul class="with" lang="en">
 					{#each coauthors as q (q.slug)}
-						{@const qsrc = photoOf(q)}
+						{@const qph = photoOf(q)}
 						<li>
 							<a href={site.to(`${HERE}${q.slug}/`)}>
-								<span class="mini">{#if qsrc}<img src={qsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
+								<span class="mini">{#if qph}<img {...qph} sizes="88px" alt="" loading="lazy" decoding="async" />{/if}</span>
 								<span class="qname">{q.name}</span>
 							</a>
 						</li>
@@ -107,16 +107,10 @@
 			</section>
 		{/if}
 		{#if lead}
-			<div class="pair">
-				<section class="block">
-					<h2 class="h-sec">{t.education[lang]}</h2>
-					<Education />
-				</section>
-				<section class="block">
-					<h2 class="h-sec">{t.teaching[lang]}</h2>
-					<Teaching {lang} />
-				</section>
-			</div>
+			<section class="block">
+				<h2 class="h-sec">{t.education[lang]}</h2>
+				<Education />
+			</section>
 		{/if}
 		{#if works.length}
 			<section class="block">
@@ -132,10 +126,10 @@
 		<p class="label" id="pf-everyone">{t.members[lang]}</p>
 		<ul class="strip" {@attach centreHere}>
 			{#each people as q (q.slug)}
-				{@const qsrc = photoOf(q)}
+				{@const qph = photoOf(q)}
 				<li>
 					<a href={site.to(`${HERE}${q.slug}/`)} aria-current={q.slug === p.slug ? 'page' : undefined}>
-						<span class="mini">{#if qsrc}<img src={qsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
+						<span class="mini">{#if qph}<img {...qph} sizes="88px" alt="" loading="lazy" decoding="async" />{/if}</span>
 						<span class="sname" lang="en">{q.name}</span>
 					</a>
 				</li>
@@ -159,7 +153,7 @@
 	/* the picture, and beside its foot who this is */
 	.who {
 		display: grid;
-		grid-template-columns: clamp(220px, 25vw, 400px) minmax(0, 1fr);
+		grid-template-columns: clamp(180px, 17vw, 248px) minmax(0, 1fr);
 		grid-template-areas:
 			'pic .'
 			'pic cap'
@@ -269,21 +263,11 @@
 	.record {
 		padding-bottom: clamp(48px, 6vw, 96px);
 	}
-	.block + .block,
-	.block + .pair,
-	.pair + .block {
+	.block + .block {
 		margin-top: clamp(48px, 5vw, 72px);
 	}
 	.block > :global(h2) {
 		margin-bottom: 18px;
-	}
-	.pair {
-		display: grid;
-		grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-		gap: 48px clamp(32px, 4vw, 72px);
-	}
-	.pair .block + .block {
-		margin-top: 0;
 	}
 	.with {
 		display: flex;
@@ -293,7 +277,7 @@
 	.with a {
 		display: grid;
 		gap: 8px;
-		width: 112px;
+		width: 88px;
 	}
 	.with .mini {
 		aspect-ratio: 3 / 4;
@@ -335,7 +319,7 @@
 	.strip a {
 		display: grid;
 		gap: 8px;
-		width: 104px;
+		width: 88px;
 		padding-bottom: 4px;
 	}
 	.strip .mini {
@@ -372,7 +356,7 @@
 	@media (max-width: 900px) {
 		/* what the person works on goes under the picture, across the page */
 		.who {
-			grid-template-columns: minmax(0, 0.44fr) minmax(0, 0.56fr);
+			grid-template-columns: clamp(104px, 30vw, 150px) minmax(0, 1fr);
 			grid-template-areas:
 				'pic cap'
 				'reach reach'
@@ -408,11 +392,8 @@
 		.interest {
 			font-size: 17px;
 		}
-		.pair {
-			grid-template-columns: 1fr;
-		}
 		.strip a {
-			width: 88px;
+			width: 72px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
