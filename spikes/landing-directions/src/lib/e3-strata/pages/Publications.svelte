@@ -28,7 +28,8 @@
 	onNavigate(({ from, to }) => {
 		if (!to || from?.url.pathname !== to.url.pathname) return;
 		area = areaOf(to.url);
-		if (pressed) disableScrollHandling();
+		if (pressed?.href === to.url.href) disableScrollHandling();
+		else pressed = null;
 	});
 	// Arriving from another page, the list follows the address only once the page is live, after the
 	// browser has already looked for the kind in the whole list: the kind comes into view again then and
@@ -48,38 +49,30 @@
 		});
 	});
 
-	// Whether the reader reached this history entry by a link to a place on this page (#journal …): the
-	// browser makes that entry, and the router counts it as one with the entry before. Written over by
-	// an area, it would be passed over by a way back, without the list following the address.
-	let byPlace = false;
-	$effect(() => {
-		const mark = () => (byPlace = true);
-		addEventListener('hashchange', mark);
-		return () => removeEventListener('hashchange', mark);
-	});
-	/** the area pressed for a move of its own (see `choose`), which keeps the place and the focus */
-	let pressed: HTMLElement | null = null;
-	afterNavigate(() => {
-		byPlace = false;
-		pressed?.focus({ preventScroll: true });
+	/** the area pressed: its move keeps the place, and the focus goes back to it */
+	let pressed: { at: HTMLElement; href: string } | null = null;
+	afterNavigate(({ to }) => {
+		if (pressed && pressed.href === to?.url.href) pressed.at.focus({ preventScroll: true });
 		pressed = null;
 	});
 
 	/**
-	 * The choice goes into the address too, so a reload and the other language keep it. It is a move of
-	 * the router (a way back or forward then runs its hooks, and the list follows the address), in place
-	 * of this history entry, keeping the place and the focus. After a link to a place on this page it is
-	 * an entry of its own instead, which the router resets to, so that a way back returns to that place
-	 * in the whole list and a way forward to the place in this one; the press keeps the place (no scroll
-	 * of the router) and the focus all the same.
+	 * The choice goes into the address too, so a reload and the other language keep it, as an entry of
+	 * its own in the history: a way back returns to the list as it was and the place the reader had in
+	 * it, a way forward to this one. (Written over the entry instead, it could share the router's count
+	 * with the entry before — after a link to a place on this page — and a way back would then pass over
+	 * the hooks and the place.) The router resets to it, so it puts the places back; the press itself
+	 * keeps the place (no scroll of the router) and gives the focus back to the area. The place on the
+	 * page (#journal …) is left out of the address: the list it pointed into has changed.
 	 */
 	const choose = (next: TopicId | 'all', e: MouseEvent) => {
 		const url = new URL(location.href);
+		url.hash = '';
 		const slug = topics.find((x) => x.id === next)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		if (!byPlace) return void goto(url, { replace: true, reset: false });
-		pressed = e.currentTarget as HTMLElement;
+		if (url.search === location.search) return;
+		pressed = { at: e.currentTarget as HTMLElement, href: url.href };
 		void goto(url, { reset: true });
 	};
 
