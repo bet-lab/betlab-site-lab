@@ -63,7 +63,8 @@
 	 * with the entry before — after a link to a place on this page — and a way back would then pass over
 	 * the hooks and the place.) The router resets to it, so it puts the places back; the press itself
 	 * keeps the place (no scroll of the router) and gives the focus back to the area. The place on the
-	 * page (#journal …) is left out of the address: the list it pointed into has changed.
+	 * page (#journal …) is left out of the address: the list it pointed into has changed. The area
+	 * already shown does nothing.
 	 */
 	const choose = (next: TopicId | 'all', e: MouseEvent) => {
 		const url = new URL(location.href);
@@ -71,9 +72,13 @@
 		const slug = topics.find((x) => x.id === next)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		if (url.search === location.search) return;
-		pressed = { at: e.currentTarget as HTMLElement, href: url.href };
-		void goto(url, { reset: true });
+		if (next === area) return;
+		const press = { at: e.currentTarget as HTMLElement, href: url.href };
+		pressed = press;
+		// a move cut short (by a way back, another link) leaves no press behind for a later one
+		void goto(url, { reset: true }).finally(() => {
+			if (pressed === press) pressed = null;
+		});
 	};
 
 	const byYear = (list: Work[]) => {
