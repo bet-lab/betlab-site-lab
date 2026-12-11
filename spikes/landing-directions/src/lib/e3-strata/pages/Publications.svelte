@@ -33,21 +33,34 @@
 	// takes the focus, so the next Tab carries on from there. Only after a link: going back or forward
 	// keeps the place the reader had.
 	// The router passes over a way back or forward between two entries of this page when the later one
-	// was written over by a choice (a place on the page, then an area chosen there): the list then follows
-	// the address it returns to. It waits for the next task, so that the router has kept the length the
-	// reader is leaving before the list changes (this listener may run before the router's own).
-	// (This page in either language: the two share one component.)
+	// was written over by a choice (a place on the page, then an area chosen there): it runs no hook and
+	// puts back the place against the list still shown. The list then follows the address it returns to,
+	// and the place the reader had in that entry is put back once the list has changed. This waits for
+	// the next task, so that the router has kept the place the reader is leaving before the list changes
+	// (this listener may run before the router's own). This page in either language: one component.
 	$effect(() => {
+		// the place the reader had in each entry of the history, noted as they scroll
+		const places = new Map<string, number>();
+		const entry = () => JSON.stringify(history.state ?? null);
+		const note = () => places.set(entry(), scrollY);
 		let soon: ReturnType<typeof setTimeout> | undefined;
 		const follow = () => {
+			const place = places.get(entry());
 			clearTimeout(soon);
 			soon = setTimeout(() => {
-				if (read(location.pathname).path.split('/')[0] === 'publications') area = areaOf(new URL(location.href));
+				if (read(location.pathname).path.split('/')[0] !== 'publications') return;
+				const next = areaOf(new URL(location.href));
+				// the same area: the router has run its hooks (or nothing changed), and keeps the place itself
+				if (next === area) return;
+				area = next;
+				if (place !== undefined) void tick().then(() => scrollTo(0, place));
 			});
 		};
+		addEventListener('scroll', note, { passive: true });
 		addEventListener('popstate', follow);
 		return () => {
 			clearTimeout(soon);
+			removeEventListener('scroll', note);
 			removeEventListener('popstate', follow);
 		};
 	});
