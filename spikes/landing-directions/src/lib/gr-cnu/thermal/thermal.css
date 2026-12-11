@@ -1,0 +1,133 @@
+/* The page's tokens. The ground is the coldest step of the heat ramp (heat-lut), the one accent is its
+   warm red-orange, and every size, spacing and weight of the type stands here so it can be changed in
+   one place. Sizes follow the hub's measure of the betlab studies, set a little smaller for Korean. */
+.th {
+	--ground: #0b0b0b;
+	--ground-2: #121110;
+	--ink: #ecebe8;
+	--ink-2: #b9b6b0;
+	--ink-3: #8c8882;
+	--rule: #2a2724;
+	/* the heat ramp, a few steps of it (same values as heat-lut.png) */
+	--h1: #311100;
+	--h2: #7e3500;
+	--h3: #b04f09;
+	--h4: #ed6c09;
+	--h5: #ffc6a9;
+	--heat: var(--h4);
+
+	--font: 'Wanted Sans Variable', 'Wanted Sans', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+	/* weights by place: large type light, small labels heavier (Wanted Sans has nothing under 400) */
+	--fw-head: 400;
+	--fw-body: 400;
+	--fw-ui: 500;
+	--fw-item: 600;
+	--fw-mark: 700;
+	--fs-hero: clamp(28px, calc(18px + 1.8vw), 44px);
+	--fs-reveal: clamp(26px, calc(16px + 1.55vw), 38px);
+	--fs-scene: clamp(22px, calc(14px + 1.25vw), 32px);
+	--fs-head: clamp(22px, calc(15px + 0.9vw), 28px);
+	--fs-body: 16px;
+	--fs-small: 14px;
+	--fs-tiny: 12px;
+	--ls-head: -0.02em;
+	--ls-body: -0.003em;
+	--lh-head: 1.32;
+	--lh-body: 1.7;
+
+	--pad: clamp(20px, 4.4vw, 64px);
+	--max: 1440px;
+
+	background: var(--ground);
+	color: var(--ink);
+	font-family: var(--font);
+	font-weight: var(--fw-body);
+	font-size: var(--fs-body);
+	line-height: var(--lh-body);
+	letter-spacing: var(--ls-body);
+	word-break: keep-all;
+	overflow-wrap: break-word;
+	-webkit-font-smoothing: antialiased;
+	min-height: 100vh;
+}
+/* the page runs edge to edge: no browser margin, and the overscroll shows the same ground */
+html:has(.th) {
+	background: #0b0b0b;
+}
+body:has(.th) {
+	margin: 0;
+}
+@media (max-width: 720px) {
+	.th {
+		--fs-body: 15px;
+		--fs-small: 15px;
+	}
+}
+.th :where(h1, h2, h3, p) {
+	margin: 0;
+}
+.th :where(h1, h2, h3) {
+	font-weight: var(--fw-head);
+	letter-spacing: var(--ls-head);
+	line-height: var(--lh-head);
+	text-wrap: balance;
+}
+.th p {
+	text-wrap: pretty;
+}
+.th a {
+	color: inherit;
+}
+.th :focus-visible {
+	outline: 2px solid var(--heat);
+	outline-offset: 3px;
+	border-radius: 1px;
+}
+/* a line set broken by hand: one block per line, a set for each screen */
+.th .ln {
+	display: block;
+}
+.th .for-p {
+	display: none;
+}
+@media (max-width: 720px) {
+	.th .for-d {
+		display: none;
+	}
+	.th .for-p {
+		display: inline;
+	}
+}
+/* the link look: a hairline in the heat colour that thickens on hover */
+.th .under {
+	text-decoration: underline;
+	text-decoration-color: var(--h3);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.32em;
+	transition: text-decoration-color 160ms ease, color 160ms ease;
+}
+.th .under:hover {
+	text-decoration-color: var(--h4);
+	color: #fff;
+}
+/* the scan line that parts the sections below the stage */
+.th .scan {
+	height: 1px;
+	border: 0;
+	margin: 0;
+	background: linear-gradient(90deg, transparent, var(--h2) 18%, var(--h4) 50%, var(--h2) 82%, transparent);
+	opacity: 0.7;
+}
+.th .skip {
+	position: absolute;
+	left: var(--pad);
+	top: -60px;
+	z-index: 60;
+	padding: 10px 14px;
+	background: var(--ground);
+	color: var(--ink);
+	font-size: var(--fs-small);
+}
+.th .skip:focus {
+	top: 12px;
+}

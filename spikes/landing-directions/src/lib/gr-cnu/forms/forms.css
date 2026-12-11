@@ -1,0 +1,143 @@
+/* The page's ground. The stage's colours come from the sculptures' own backdrops (tones.ts): the
+   page follows whatever backdrop is on the canvas. Below the stage the ground is the plaster of the
+   models, and the foot is the winter night of the leaking building. The one accent is the heat. */
+
+@font-face {
+	/* Paperlogy arrives from the web: the system Korean sans stands in at about the same size, so the
+	   lines do not jump when it lands */
+	font-family: 'Paperlogy Stand-in';
+	src: local('Apple SD Gothic Neo'), local('AppleSDGothicNeo-Regular'), local('Noto Sans KR'), local('Malgun Gothic');
+	size-adjust: 97%;
+	ascent-override: 92%;
+	descent-override: 24%;
+}
+
+html:has(.fm) {
+	background: var(--fm-ground, #707c85);
+	scroll-padding-top: 72px;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+html:has(.fm) body {
+	margin: 0;
+}
+
+.fm {
+	/* ── type: every size, tracking and weight of the page is here ── */
+	--fs-hero: 44px;
+	--fs-reveal: 38px;
+	--fs-scene: 32px;
+	--fs-item: 19px;
+	--fs-body: 16px;
+	--fs-small: 14px;
+	--fs-menu: 15px;
+	--ls-head: -0.02em;
+	--ls-body: -0.003em;
+	--fw-head: 300;
+	--fw-body: 400;
+	--fw-ui: 500;
+	--fw-item: 600;
+	--fw-mark: 700;
+	--lh-head: 1.3;
+	--lh-body: 1.7;
+
+	/* ── colour ── */
+	--plaster: #ebe7e1;
+	--plaster-2: #e2ddd5;
+	--ink: #23211f;
+	--ink-2: #57524c;
+	--rule: #cbc5bc;
+	--night: #22323e;
+	--night-ink: #eef0f2;
+	--night-ink-2: #aab5bf;
+	--heat: #ff6a1a;
+	--heat-ink: #c2470a;
+
+	/* ── frame ── */
+	--gut: clamp(20px, 3.9vw, 56px);
+	--head: 68px;
+
+	font-family: 'Paperlogy', 'Paperlogy Stand-in', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+	font-size: var(--fs-body);
+	font-weight: var(--fw-body);
+	line-height: var(--lh-body);
+	letter-spacing: var(--ls-body);
+	color: var(--ink);
+	background: var(--plaster);
+	word-break: keep-all;
+	overflow-wrap: break-word;
+	-webkit-font-smoothing: antialiased;
+	font-synthesis: none;
+}
+@media (max-width: 899.98px) {
+	.fm {
+		--fs-hero: 29px;
+		--fs-reveal: 27px;
+		--fs-scene: 23px;
+		--fs-item: 18px;
+		--fs-body: 15px;
+		--fs-small: 15px;
+		--fs-menu: 15px;
+		--head: 58px;
+	}
+}
+
+.fm *,
+.fm *::before,
+.fm *::after {
+	box-sizing: border-box;
+}
+.fm :focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+}
+.fm a {
+	color: inherit;
+}
+
+/* hand-broken lines: one block per line of sense, the desk or the phone set shown */
+.fm .ln {
+	display: block;
+}
+.fm .lines-phone {
+	display: none;
+}
+@media (max-width: 899.98px) {
+	.fm .lines-desk {
+		display: none;
+	}
+	.fm .lines-phone {
+		display: inline;
+	}
+}
+
+.fm .head-type {
+	font-weight: var(--fw-head);
+	letter-spacing: var(--ls-head);
+	line-height: var(--lh-head);
+}
+.fm p {
+	text-wrap: pretty;
+}
+
+/* a door: words, an underline in the heat's colour that fills on hover */
+.fm .door {
+	display: inline-block;
+	padding: 10px 0 6px;
+	font-size: var(--fs-menu);
+	font-weight: var(--fw-item);
+	text-decoration: underline;
+	text-decoration-color: var(--heat);
+	text-decoration-thickness: 2px;
+	text-underline-offset: 7px;
+	transition: text-decoration-color 0.2s ease;
+}
+.fm .door:hover {
+	text-decoration-color: currentColor;
+}
+
+.fm .wrap {
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: 0 var(--gut);
+}

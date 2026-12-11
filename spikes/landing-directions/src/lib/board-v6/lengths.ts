@@ -61,11 +61,14 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'r3-ensemble': { desk: 7.14, phone: 9.22 },
 	'r4-twin': { desk: 7.9, phone: 9.01 },
 	'r5-emblems': { desk: 8.23, phone: 9.07 },
+	// Round 11, measured on the served build.
+	'e3-strata': { desk: 8.94, phone: 10.46 },
 	// measured 2026-12-10 on the served build.
 	'r5-emblems-v4': { desk: 8.83, phone: 9.67 },
 	// Round 11, measured 2026-12-10 on the served build.
 	'e1-points': { desk: 10.51, phone: 10.58 },
 	'e2-film': { desk: 9.13, phone: 10.25 },
+	'r5-emblems-v5': { desk: 8.83, phone: 9.77 },
 	// dartwork (/sites/dartwork/<slug>/), measured 2026-12-09 on the served build as the furthest scroll
 	// (page height less one window). Keys are slugs of
 	// either project: dartwork's never take the letter-and-number prefix betlab's carry.
@@ -97,5 +100,12 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'section': { desk: 11.21, phone: 11.84, desktopWhen: '(min-width: 900px)' },
 	'overlay': { desk: 12.25, phone: 13.05, desktopWhen: '(min-width: 900px)' },
 	'magazine': { desk: 9.97, phone: 12.37, desktopWhen: '(min-width: 761px)' },
-	'film': { desk: 12.14, phone: 11.6, desktopWhen: '(min-width: 900px)' }
+	'film': { desk: 12.14, phone: 11.6, desktopWhen: '(min-width: 900px)' },
+	// round 2, measured 2026-12-11 on the served build.
+	'thermal': { desk: 10.88, phone: 12.99, desktopWhen: '(min-width: 961px)' },
+	'forms': { desk: 8.64, phone: 10.1, desktopWhen: '(min-width: 900px) and (min-aspect-ratio: 1/1)' },
+	// round 3, measured 2026-12-11 on the served build.
+	'oneday': { desk: 10.62, phone: 12.16, desktopWhen: '(min-width: 961px)' },
+	'oneshot': { desk: 16.75, phone: 18, desktopWhen: '(min-width: 961px)' },
+	'oneshot-v2': { desk: 19.22, phone: 19.72, desktopWhen: '(min-width: 961px)' }
 };

@@ -1,0 +1,264 @@
+<script lang="ts">
+	// One scene, layered: the sky at the back, the scene's motion drawn over the sky (behind the
+	// buildings), the buildings and the ground, and what is drawn on the buildings in front. The
+	// sky can be moved apart from the rest (depth on scroll); the drawings move with the buildings
+	// so that they stay on them. The motion runs only while the stage is on screen.
+	import type { Attachment } from 'svelte/attachments';
+	import { painters } from './physics/index.js';
+	import { FRAMES, TALL, focus, media, viewOf, type FrameId, type Painter, type Pt, type SceneId } from './scenes.js';
+	import { getSite } from './context.js';
+
+	let {
+		id,
+		label,
+		live = true,
+		eager = false,
+		sizes = '100vw',
+		drift = 0,
+		lift = 0,
+		vt,
+		at,
+		class: cls = ''
+	}: {
+		id: SceneId;
+		/** what the scene shows, for readers who cannot see it */
+		label?: string;
+		/** the motion may run (a stage hidden behind another passes false) */
+		live?: boolean;
+		/** the stage is on the first screen */
+		eager?: boolean;
+		sizes?: string;
+		/** px the sky moves apart from the buildings */
+		drift?: number;
+		/** px the buildings (and their drawings) move */
+		lift?: number;
+		/** a name for view transitions between pages */
+		vt?: string;
+		/** where to keep the wide photograph in a frame wider than the scene's own (object-position) */
+		at?: Pt;
+		class?: string;
+	} = $props();
+
+	const site = getSite();
+
+	let back: HTMLCanvasElement | undefined = $state();
+	let front: HTMLCanvasElement | undefined = $state();
+
+	const L = $derived({
+		sky: `${media(`${id}-sky-1200.webp`)} 1200w, ${media(`${id}-sky-2336.webp`)} 2336w`,
+		fg: `${media(`${id}-fg-1200.webp`)} 1200w, ${media(`${id}-fg-2336.webp`)} 2336w`
+	});
+	const fL = $derived(at ?? focus[id].L);
+	const fV = $derived(focus[id].V);
+
+	const run: Attachment<HTMLElement> = (node) => {
+		if (!back || !front) return;
+		const bc = back;
+		const fc = front;
+		const bctx = bc.getContext('2d');
+		const fctx = fc.getContext('2d');
+		if (!bctx || !fctx) return;
+		const tall = matchMedia(TALL);
+		const calm = matchMedia('(prefers-reduced-motion: reduce)');
+		const air = id === 'open' || id === 'env';
+		let painter: Painter | undefined;
+		let made: FrameId | undefined;
+		// the language the painter writes its words in (the exergy readout)
+		let madeIn: string | undefined;
+		// set when the stage is taken down: an observer's entry queued before that must not start it again
+		let gone = false;
+		let visible = false;
+		let raf = 0;
+		let last = 0;
+		let W = 0;
+		let H = 0;
+
+		const size = () => {
+			const r = node.getBoundingClientRect();
+			W = Math.max(1, Math.round(r.width));
+			H = Math.max(1, Math.round(r.height));
+			const d = devicePixelRatio || 1;
+			const bd = Math.min(d, air ? 1.25 : 2);
+			const fd = Math.min(d, 2);
+			bc.width = Math.round(W * bd);
+			bc.height = Math.round(H * bd);
+			fc.width = Math.round(W * fd);
+			fc.height = Math.round(H * fd);
+			bctx.setTransform(bd, 0, 0, bd, 0, 0);
+			fctx.setTransform(fd, 0, 0, fd, 0, 0);
+			return { bd, fd };
+		};
+
+		const make = () => {
+			const frame: FrameId = tall.matches ? 'V' : 'L';
+			const dpr = size();
+			if (!painter || made !== frame || madeIn !== site.lang) {
+				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, dpr: { back: dpr.bd, front: dpr.fd } });
+				made = frame;
+				madeIn = site.lang;
+			}
+			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : focus[id][frame]));
+			if (calm.matches) painter.still();
+		};
+
+		const tick = (t: number) => {
+			raf = 0;
+			if (gone || !painter) return;
+			const dt = Math.min(0.05, last ? (t - last) / 1000 : 1 / 60);
+			last = t;
+			painter.frame(t / 1000, dt);
+			loop();
+		};
+		const loop = () => {
+			const go = !gone && visible && live && !calm.matches && !document.hidden;
+			if (go && !raf) raf = requestAnimationFrame(tick);
+			if (!go && raf) {
+				cancelAnimationFrame(raf);
+				raf = 0;
+				last = 0;
+			}
+		};
+
+		// a scene is set up when it is first needed: on screen and allowed to move (or still)
+		const ready = () => {
+			if (!gone && !painter && visible && (live || calm.matches)) make();
+		};
+		const seen = new IntersectionObserver(
+			([e]) => {
+				visible = e.isIntersecting;
+				ready();
+				loop();
+			},
+			{ rootMargin: '120px 0px' }
+		);
+		seen.observe(node);
+		let pending = 0;
+		const resized = new ResizeObserver(() => {
+			if (gone || !painter) return;
+			cancelAnimationFrame(pending);
+			pending = requestAnimationFrame(() => {
+				if (gone) return;
+				make();
+				pending = 0;
+			});
+		});
+		resized.observe(node);
+		const onShow = () => loop();
+		const onCalm = () => {
+			ready();
+			if (painter && calm.matches) painter.still();
+			loop();
+		};
+		document.addEventListener('visibilitychange', onShow);
+		calm.addEventListener('change', onCalm);
+		// `live` changes come through the effect below
+		poke = () => {
+			// a page in the other language reuses the stage: the painter is made again in it
+			if (painter && madeIn !== site.lang) make();
+			ready();
+			loop();
+		};
+		return () => {
+			gone = true;
+			seen.disconnect();
+			resized.disconnect();
+			cancelAnimationFrame(pending);
+			if (raf) cancelAnimationFrame(raf);
+			document.removeEventListener('visibilitychange', onShow);
+			calm.removeEventListener('change', onCalm);
+			poke = undefined;
+		};
+	};
+	let poke: (() => void) | undefined;
+	$effect(() => {
+		void live;
+		void site.lang;
+		poke?.();
+	});
+</script>
+
+<div
+	class="stage {cls}"
+	role={label ? 'img' : undefined}
+	aria-label={label}
+	aria-hidden={label ? undefined : 'true'}
+	style:view-transition-name={vt}
+	style:--fl="{fL[0] * 100}% {fL[1] * 100}%"
+	style:--fv="{fV[0] * 100}% {fV[1] * 100}%"
+	{@attach run}
+>
+	<div class="sky" style:transform="translate3d(0, {drift}px, 0)">
+		<img class="L" srcset={L.sky} {sizes} src={media(`${id}-sky-1200.webp`)} alt="" width={FRAMES.L.w} height={FRAMES.L.h} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+		<img class="V" src={media(`${id}-v-sky-1080.webp`)} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
+	</div>
+	<div class="ground" style:transform={lift ? `translate3d(0, ${lift}px, 0)` : undefined}>
+		<canvas bind:this={back} class="back"></canvas>
+		<img
+			class="L"
+			srcset={L.fg}
+			{sizes}
+			src={media(`${id}-fg-1200.webp`)}
+			alt=""
+			width={FRAMES.L.w}
+			height={FRAMES.L.h}
+			loading={eager ? 'eager' : 'lazy'}
+			fetchpriority={eager ? 'high' : undefined}
+			decoding="async"
+		/>
+		<img class="V" src={media(`${id}-v-fg-1080.webp`)} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
+		<canvas bind:this={front} class="front"></canvas>
+	</div>
+</div>
+
+<style>
+	.stage {
+		position: relative;
+		overflow: hidden;
+		background: var(--sky, #cdd8e3);
+		contain: paint;
+	}
+	.sky,
+	.ground {
+		position: absolute;
+		inset: 0;
+		will-change: transform;
+	}
+	/* the sky reaches past the stage so that moving it never shows an edge */
+	.sky {
+		inset: -9% 0;
+	}
+	img,
+	canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		display: block;
+	}
+	img {
+		object-fit: cover;
+		object-position: var(--fl);
+		user-select: none;
+		-webkit-user-drag: none;
+	}
+	.sky img {
+		object-position: 50% 50%;
+	}
+	.V {
+		display: none;
+	}
+	canvas {
+		pointer-events: none;
+	}
+	@media (max-aspect-ratio: 1/1) {
+		.L {
+			display: none;
+		}
+		.V {
+			display: block;
+		}
+		.ground img {
+			object-position: var(--fv);
+		}
+	}
+</style>

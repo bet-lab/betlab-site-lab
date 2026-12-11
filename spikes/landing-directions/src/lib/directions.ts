@@ -11,6 +11,7 @@ export const directions = [
 	// carrying the landing's language into the inner pages. The board shows the landing.
 	{ slug: 'e1-points', round: 11, label: 'E1', name: 'Dots that do the field’s work', nameKo: '점이 그 분야의 일을 한다 — 밤의 실사가 빛의 점으로 풀리고, 주제마다 같은 동네의 다른 자리에서 점이 일한다', primary: 'Josephmark' },
 	{ slug: 'e2-film', round: 11, label: 'E2', name: 'Readings painted onto the film', nameKo: '필름 속 사물에 읽기를 입힌다 — 흐린 낮의 실사 도시에 주제의 물리량을 한 색의 짙기로 입히고 작은 판독 패널이 선다', primary: 'T1 Energy' },
+	{ slug: 'e3-strata', round: 11, label: 'E3', name: 'Strata: the photograph in layers', nameKo: '사진의 층 — 흐린 날의 건축 사진을 하늘과 건물로 갈라, 그 사이와 건물 위에서 그 분야의 계산이 움직인다', primary: 'Unknown, Untitled' },
 	// Round 10 (2026-12-09): landings for the lab site itself. All five carry the same header, the
 	// five research topics and a way into each topic page; each is built in a different language so
 	// the direction can be chosen before any detail.
@@ -20,6 +21,7 @@ export const directions = [
 	{ slug: 'r4-twin', round: 10, label: 'R4', name: 'The plant and its model', nameKo: '실물과 모델 — 스캔선이 설비 사진을 선 도면으로 바꾸고 그 위에 운영 화면이 맞물린다', primary: 'Etched' },
 	{ slug: 'r5-emblems', round: 10, label: 'R5', name: 'One emblem, five forms', nameKo: '주제의 조형 — 밝은 바탕의 조형 하나가 주제마다 형태를 바꾼다', primary: 'Google DeepMind' },
 	{ slug: 'r5-emblems-v4', round: 10, label: 'R5 v4', name: 'R5 revised: each form is a small piece of the built environment, and rests in motion', nameKo: 'R5 수정판 — 조형 다섯을 건물과 도시의 모형으로 바꾸고, 머무는 동안에도 조형이 움직인다', primary: 'Google DeepMind' },
+	{ slug: 'r5-emblems-v5', round: 10, label: 'R5 v5', name: 'R5 v4 refined: the forms stand at one size, rest in clearer motion, and the reading part breathes', nameKo: 'R5 v4 다듬은 판 — 조형의 크기를 맞추고, 머무는 움직임을 키우고, 읽는 구간의 그림에도 불빛이 숨쉰다', primary: 'Google DeepMind' },
 	// Round 9 (2026-12-07): a study from outside the earlier families. It was first built as the
 	// landing of another site and brought here with the lab's words, header and ending.
 	{ slug: 'k7-miniature', round: 9, label: 'K7', name: 'One model, lit where the camera looks', nameKo: '불이 켜지는 단면 모형 — 땅속까지 자른 긴 모형 위를 카메라가 옮겨 가고, 닿은 데까지 불이 들어온다', primary: 'Congrue' },

@@ -1,0 +1,228 @@
+/* The site's shared look. Every rule sits under .e3 (the site's root), so nothing here reaches
+   the other studies. */
+@property --hg {
+	syntax: '<length-percentage>';
+	inherits: false;
+	initial-value: -48px;
+}
+
+.e3 {
+	/* paper taken from the scenes' overcast sky, and the lab's ink */
+	--paper: #f1f3f4;
+	--paper-2: #e6eaed;
+	--sky: #cdd8e3;
+	--ink: #17181b;
+	--ink-2: #454a52;
+	--ink-3: #6a707a;
+	--line: rgb(23 24 27 / 0.13);
+	--line-2: rgb(23 24 27 / 0.22);
+	--gut: clamp(20px, 4.6vw, 66px);
+	--head: 72px;
+	--ease: cubic-bezier(0.22, 0.7, 0.18, 1);
+	--sans: 'Bricolage Grotesque Variable', 'Pretendard Variable', 'Apple SD Gothic Neo', system-ui, sans-serif;
+	--mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+	--t-1: clamp(30px, 3.06vw, 50px);
+	--t-2: clamp(24px, 2.08vw, 32px);
+	--t-3: 20px;
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	font-family: var(--sans);
+	font-optical-sizing: auto;
+	font-size: 16px;
+	line-height: 1.6;
+	font-weight: 400;
+	color: var(--ink);
+	background: var(--paper);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+	overflow-x: clip;
+}
+.e3[lang='ko'] {
+	word-break: keep-all;
+	line-break: strict;
+	line-height: 1.7;
+}
+.e3 *,
+.e3 *::before,
+.e3 *::after {
+	box-sizing: border-box;
+}
+.e3 :is(h1, h2, h3, h4, p, ul, ol, dl, dd, figure, blockquote) {
+	margin: 0;
+	padding: 0;
+}
+.e3 :is(ul, ol) {
+	list-style: none;
+}
+.e3 a {
+	color: inherit;
+	text-decoration: none;
+}
+.e3 button {
+	font: inherit;
+	color: inherit;
+}
+.e3 :focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
+	border-radius: 2px;
+}
+.e3 :is(h1, h2, h3) {
+	font-weight: 300;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+.e3 p {
+	text-wrap: pretty;
+}
+/* a part of a name or an address that a line never breaks inside */
+.e3 .unit {
+	white-space: nowrap;
+}
+.e3 main {
+	flex: 1;
+}
+
+/* the page's side margins, the same as the head line's */
+.e3 .pad {
+	padding-inline: var(--gut);
+}
+
+/* a link written out in words: a quiet underline that fills in on hover */
+.e3 .act {
+	display: inline-flex;
+	align-items: center;
+	min-height: 40px;
+	font-size: 15px;
+	font-weight: 500;
+	background: linear-gradient(currentColor, currentColor) 0 calc(100% - 9px) / 100% 1px no-repeat;
+	transition: background-size 0.3s var(--ease);
+}
+.e3 .act:hover {
+	background-size: 0% 1px;
+	background-position: 100% calc(100% - 9px);
+}
+
+/* ---------- inner pages ---------- */
+/* an inner page's opening: its name and the paragraph under it */
+.e3 .pg-top {
+	padding-top: calc(var(--head) + clamp(48px, 6.6vw, 112px));
+}
+.e3 .page-h {
+	font-size: var(--t-1);
+	line-height: 1.06;
+	max-width: 14em;
+}
+.e3 .lead {
+	margin-top: 20px;
+	max-width: 34em;
+	font-size: clamp(17px, 1.3vw, 19px);
+	line-height: 1.55;
+	color: var(--ink-2);
+}
+.e3[lang='ko'] .lead {
+	font-size: 17px;
+}
+.e3 .sec-h {
+	font-size: var(--t-2);
+	line-height: 1.15;
+}
+/* a section's name over a list: plain words in the quiet ink, with the list's first line under it */
+.e3 .cap {
+	padding-bottom: 14px;
+	font-size: 15px;
+	font-weight: 500;
+	letter-spacing: 0;
+	color: var(--ink-3);
+	border-bottom: 1px solid var(--line-2);
+}
+.e3 .ln > li,
+.e3 .ln > div {
+	border-bottom: 1px solid var(--line);
+}
+/* a choice among a few: words, the chosen one in ink with a line under it */
+.e3 .pick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 24px;
+}
+.e3 .pick button {
+	padding: 9px 0 11px;
+	border: 0;
+	background: linear-gradient(currentColor, currentColor) 0 calc(100% - 5px) / 0% 1.5px no-repeat;
+	font-size: 15px;
+	font-weight: 500;
+	color: var(--ink-3);
+	cursor: pointer;
+	transition:
+		color 0.25s var(--ease),
+		background-size 0.3s var(--ease);
+}
+.e3 .pick button:hover {
+	color: var(--ink);
+}
+.e3 .pick button[aria-pressed='true'] {
+	color: var(--ink);
+	background-size: 100% 1.5px;
+}
+/* the one strong button a page may have */
+.e3 .btn {
+	display: inline-flex;
+	align-items: center;
+	min-height: 48px;
+	padding: 0 22px;
+	border-radius: 2px;
+	background: var(--ink);
+	color: var(--paper);
+	font-size: 15px;
+	font-weight: 500;
+	transition: background 0.25s var(--ease);
+}
+.e3 .btn:hover {
+	background: #000;
+}
+.e3 .when {
+	font-family: var(--mono);
+	font-size: 12.5px;
+	line-height: 1.9;
+	color: var(--ink-3);
+}
+.e3 .hover-u:hover,
+.e3 a:hover > .hover-u {
+	text-decoration: underline;
+	text-underline-offset: 0.22em;
+	text-decoration-thickness: 1px;
+}
+
+/* Words that scroll up under the head line fade out before they reach it: a mask in the
+   window's coordinates (a view timeline), so a paragraph fades line by line. */
+@supports (animation-timeline: view()) {
+	.e3 .hg {
+		animation: e3-hg linear both;
+		animation-timeline: view(block calc(var(--head) + 44px) 0px);
+		animation-range: exit 0% exit calc(100% + 44px);
+		mask-image: linear-gradient(
+			to bottom,
+			transparent var(--hg),
+			rgb(0 0 0 / 0.38) calc(var(--hg) + 16px),
+			#000 calc(var(--hg) + 44px)
+		);
+	}
+}
+@keyframes e3-hg {
+	from {
+		--hg: -44px;
+	}
+	to {
+		--hg: 100%;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.e3 *,
+	.e3 *::before,
+	.e3 *::after {
+		transition-duration: 0.01ms !important;
+		transition-delay: 0s !important;
+	}
+}

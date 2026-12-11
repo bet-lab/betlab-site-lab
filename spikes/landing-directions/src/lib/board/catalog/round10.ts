@@ -523,5 +523,83 @@ export const elements: BoardElement[] = [
 		span: [8.1, 8.83],
 		phoneAt: 9.67,
 		phoneSpan: [8.76, 9.67]
+	},
+
+	// R5 v5 — R5 v4 refined: the second and third forms stand at the others' size, the light moves
+	// more while each form rests, the fourth form turns into the fifth without a stray shape, and the
+	// close views of the reading part breathe
+	{
+		study: 'r5-emblems-v5',
+		n: 1,
+		title: '밝은 바탕의 조형 하나',
+		what: '밝은 바탕 가운데 오른쪽에 구리관과 핀으로 이루어진 조형 하나. 서 있는 동안에도 관 안의 빛이 오르내린다. 왼쪽 아래에 여는 문장, 오른쪽 아래에 주제 다섯의 이름. 로드되면.',
+		role: 'hero',
+		device: ['video'],
+		topic: 'general',
+		at: 0,
+		span: [0, 0.3],
+		phoneAt: 0
+	},
+	{
+		study: 'r5-emblems-v5',
+		n: 2,
+		title: '다음 조형으로 바로 바뀌는 조형',
+		what: '조형이 같은 자리 · 같은 카메라에서 다음 주제의 조형으로 바로 바뀐다 — 코일이 분포 둘로, 분포 둘이 건물의 무리로, 무리가 계단으로, 계단이 단지로, 단지가 길을 사이에 둔 두 건물로. 변하는 한가운데에는 글이 없다. 주제가 바뀔 때마다. 스크롤.',
+		role: 'transition',
+		device: ['video'],
+		topic: 'general',
+		at: 0.55,
+		span: [0.3, 0.8],
+		phoneAt: 0.55
+	},
+	{
+		study: 'r5-emblems-v5',
+		n: 3,
+		title: '주제 하나가 선 자리 — 건물과 도시의 모형',
+		what: '조형은 건물과 도시의 작은 모형이다: 넓은 분포와 좁은 분포 아래의 집 둘, 전선으로 이어진 건물의 무리, 전기 불꽃에서 실온의 집까지 내려가는 계단, 따뜻한 배관과 찬 배관이 잇는 단지, 길을 사이에 둔 두 건물. 자리 잡으면 왼쪽에 주제 이름과 한 줄 · 링크가 들고, 머무는 동안 조형이 조금씩 움직인다(불빛이 숨쉬고, 불꽃이 흔들리고, 바람이 흐른다). 주제 다섯이 차례로. 스크롤.',
+		role: 'figure',
+		device: ['video', 'type'],
+		topic: 'general',
+		at: 2.85,
+		span: [0.8, 4.9],
+		phoneAt: 2.85
+	},
+	{
+		study: 'r5-emblems-v5',
+		n: 4,
+		title: '한 줄로 서는 조형 다섯',
+		what: '조형의 판이 작아져 줄의 마지막 자리로 가고, 앞의 넷이 차례로 나타난 뒤 이름이 든다. 다섯 조형이 주제의 문이 된다. 스크롤.',
+		role: 'section',
+		device: ['video', 'layout'],
+		topic: 'general',
+		at: 5.55,
+		span: [4.9, 5.65],
+		phoneAt: 5.55
+	},
+	{
+		study: 'r5-emblems-v5',
+		n: 5,
+		title: '불빛이 숨쉬는 가까이 본 그림과 읽는 구간',
+		what: '왼쪽에 조형을 가까이 본 세로 그림(코일의 핀, 그물의 노드, 단지 아래의 배관), 오른쪽에 연구실 소개 · 최근 논문 넷 · 소식 다섯. 그림 속 불빛이 무대의 조형처럼 6초마다 밝아졌다 어두워진다. 로드되면.',
+		role: 'list',
+		device: ['photo', 'layout'],
+		topic: 'general',
+		at: 6.6,
+		span: [5.65, 8.1],
+		phoneAt: 6.63,
+		phoneSpan: [5.65, 8.86]
+	},
+	{
+		study: 'r5-emblems-v5',
+		n: 6,
+		title: '작은 조형이 붙은 주제 목록',
+		what: '주제 이름 다섯이 큰 목록으로 서고 줄마다 작은 조형과 한 줄이 붙는다. 이름에 포인터를 올리면 밑줄이 자란다. 그 아래 작은 푸터. 끝.',
+		role: 'closing',
+		device: ['photo', 'type', 'layout'],
+		topic: 'general',
+		at: 8.83,
+		span: [8.1, 8.83],
+		phoneAt: 9.77,
+		phoneSpan: [8.86, 9.77]
 	}
 ];

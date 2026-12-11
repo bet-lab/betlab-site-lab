@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한글 서체 견본 · gr-cnu</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/Paperlogy/Paperlogy.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/Freesentation/Freesentation.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/LINESeedKR/LINESeedKR.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/SUITE/SUITE.css">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: #e9e8e4; color: #17181a; font-family: 'Pretendard Variable', sans-serif; }
+.top { padding: 28px 32px 8px; display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
+.top h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.top p { margin: 0; font-size: 14px; color: #5b5c5e; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(620px, 100%), 1fr)); gap: 28px; padding: 20px clamp(16px, 4vw, 32px) 64px; }
+body.one .top { display: none; }
+body.one .list { grid-template-columns: 1fr; padding: 0; gap: 0; }
+body.one .tag { display: none; }
+.tag { display: flex; gap: 12px; align-items: baseline; margin: 0 0 10px; font-size: 14px; }
+.tag b { font-size: 16px; font-weight: 650; }
+.tag span { color: #5b5c5e; }
+
+/* one specimen = a small landing */
+.sp { container-type: inline-size; }
+.hero {
+	position: relative; aspect-ratio: 16 / 10; overflow: hidden; color: #f3f1ea;
+	background: #101214 url('/sites/gr-cnu/overlay/media/dusk.webp') center 40% / cover;
+	display: flex; flex-direction: column; justify-content: space-between;
+}
+.hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10, 12, 14, 0.62) 0%, rgba(10, 12, 14, 0.18) 38%, rgba(10, 12, 14, 0.78) 100%); }
+.hero > * { position: relative; }
+.bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 3cqw; padding: 2.4cqw 3.6cqw; font-size: var(--menu, 1.55cqw); }
+.bar .mark { font-weight: var(--w-mark, 600); letter-spacing: var(--ls-ui, -0.01em); font-size: var(--mark, 1.7cqw); }
+.bar nav { display: flex; gap: 2.6cqw; justify-content: flex-end; font-weight: var(--w-ui, 500); letter-spacing: var(--ls-ui, -0.01em); }
+.bar .go { border: 1px solid rgba(243, 241, 234, 0.7); padding: 0.75cqw 1.5cqw; font-weight: var(--w-btn, var(--w-ui, 500)); }
+.say { padding: 0 3.6cqw 4.4cqw; }
+.say h2 { margin: 0; font-size: var(--h, 6.6cqw); line-height: var(--lh, 1.14); letter-spacing: var(--ls, -0.035em); font-weight: var(--w, 600); word-break: keep-all; max-width: none; }
+.ln { display: block; }
+.say h2, .paper h3 { text-wrap: balance; }
+.say p, .paper p { text-wrap: pretty; }
+.say p { margin: 1.8cqw 0 0; font-size: var(--sub, 1.95cqw); line-height: 1.6; letter-spacing: var(--ls-b, -0.012em); font-weight: var(--w-b, 400); max-width: none; color: rgba(243, 241, 234, 0.86); word-break: keep-all; }
+.paper { background: #f5f4f0; padding: 3.6cqw; display: grid; grid-template-columns: 5fr 7fr; gap: 4cqw; align-items: start; }
+.paper h3 { margin: 0; font-size: var(--h3, 3.5cqw); line-height: 1.22; letter-spacing: var(--ls, -0.035em); font-weight: var(--w, 600); word-break: keep-all; }
+.paper .who { margin-top: 1.6cqw; font-size: var(--who, 1.5cqw); color: #5b5c5e; letter-spacing: var(--ls-ui, -0.01em); }
+.paper p { margin: 0 0 1.6cqw; font-size: var(--body, 1.8cqw); line-height: 1.72; letter-spacing: var(--ls-b, -0.012em); font-weight: var(--w-b, 400); color: #2a2b2d; word-break: keep-all; }
+.paper ul { list-style: none; margin: 0; padding: 0; border-top: 1.5px solid #17181a; font-size: var(--list, 1.6cqw); letter-spacing: var(--ls-ui, -0.01em); }
+.paper li { display: grid; grid-template-columns: 4.6em 1fr auto; gap: 1.6cqw; padding: 1.25cqw 0; border-bottom: 1px solid #d3d1ca; }
+.paper li span:first-child { color: #5b5c5e; }
+.paper li span:last-child { color: #5b5c5e; font-variant-numeric: tabular-nums; }
+.paper li b { font-weight: var(--w-item, var(--w-ui, 500)); }
+</style>
+</head>
+<body>
+<div class="top"><h1>한글 서체 견본</h1><p>같은 화면을 서체만 바꿔 놓았습니다. 위는 어두운 장면 위의 제목, 아래는 밝은 종이 위의 제목 · 본문 · 목록.</p></div>
+<div class="list" id="list"></div>
+<script>
+const fonts = [
+	{ id: 'now', name: '지금', note: 'Apple SD Gothic Neo · 제목 650 · 자간 −0.025em', css: "-apple-system, 'Apple SD Gothic Neo', sans-serif", v: { '--w': 650, '--ls': '-0.025em', '--ls-b': '0', '--w-ui': 500, '--lh': 1.12 } },
+	{ id: 'pretendard', name: 'A Pretendard', note: '제목 600 · 자간 −0.035em', css: "'Pretendard Variable', sans-serif", v: { '--w': 600, '--ls': '-0.035em' } },
+	{ id: 'wanted', min: 400, name: 'B Wanted Sans', note: '제목 600 · 자간 −0.03em', css: "'Wanted Sans Variable', sans-serif", v: { '--w': 600, '--ls': '-0.03em' } },
+	{ id: 'suit', name: 'C SUIT', note: '제목 600 · 자간 −0.035em', css: "'SUIT Variable', sans-serif", v: { '--w': 600, '--ls': '-0.035em' } },
+	{ id: 'paperlogy', name: 'D Paperlogy', note: '제목 500 · 자간 −0.03em', css: "'Paperlogy', sans-serif", v: { '--w': 500, '--ls': '-0.03em', '--w-ui': 400, '--w-mark': 500 } },
+	{ id: 'freesentation', name: 'E Freesentation', note: '제목 600 · 자간 −0.02em', css: "'Freesentation', sans-serif", v: { '--w': 600, '--ls': '-0.02em', '--ls-b': '0', '--h': '6.9cqw' } },
+	{ id: 'lineseed', min: 400, name: 'F LINE Seed KR', note: '제목 700 · 자간 −0.035em', css: "'LINE Seed KR', sans-serif", v: { '--w': 700, '--ls': '-0.035em', '--w-ui': 400, '--w-mark': 700 } },
+	{ id: 'suite', name: 'G SUITE', note: '제목 600 · 자간 −0.03em', css: "'SUITE', sans-serif", v: { '--w': 600, '--ls': '-0.03em' } },
+	{ id: 'pretendard-light', name: 'H Pretendard 가볍게', note: '제목 400 · 자간 −0.04em · 크게', css: "'Pretendard Variable', sans-serif", v: { '--w': 400, '--ls': '-0.04em', '--h': '7.4cqw', '--lh': 1.1 } },
+	{ id: 'wanted-light', min: 400, name: 'I Wanted Sans 가볍게', note: '제목 400 · 자간 −0.035em · 크게', css: "'Wanted Sans Variable', sans-serif", v: { '--w': 400, '--ls': '-0.035em', '--h': '7.4cqw', '--lh': 1.1 } }
+];
+// Type sizes. A specimen is the 1440-wide first screen drawn at its container's width, so px at 1440
+// are written as cqw (px / 14.4) and a narrow tile is the same screen, smaller.
+// 'big' is the first set (title about 107px at 1440); 'a' sits at the size of the betlab studies'
+// English landings (first title 42–52px, body 16–17px, menu 14–15px) less a little, because Hangul
+// fills more of the em than Latin lower case; 'b' is a step smaller still.
+const sizes = {
+	big: null,
+	a: { label: '첫 제목 44px · 본문 16px', px: { '--h': 44, '--h3': 36, '--sub': 17, '--body': 16, '--menu': 15, '--mark': 16, '--list': 15, '--who': 14 } },
+	b: { label: '첫 제목 38px · 본문 16px', px: { '--h': 38, '--h3': 32, '--sub': 16, '--body': 16, '--menu': 14, '--mark': 15, '--list': 15, '--who': 13.5 } }
+};
+const q = new URLSearchParams(location.search);
+const only = q.get('f');
+const size = q.get('s') in sizes ? q.get('s') : 'a';
+const set = sizes[size];
+// Weights by role in the 'a' and 'b' sets: the big lines light, the small names heavier, a step of
+// at least 100 between neighbours. A face that does not go below 400 (Wanted Sans, LINE Seed KR)
+// keeps its titles at 400.
+const ladder = (f) => ({ '--w': Math.max(300, f.min ?? 0), '--w-b': 400, '--w-ui': 500, '--w-item': 600, '--w-btn': 600, '--w-mark': 700 });
+const ladderNote = (f) => `제목 ${Math.max(300, f.min ?? 0)} · 본문 400 · 메뉴 500 · 목록 600 · 이름 700`;
+// ?w=flat keeps each face's own weights at the 'a'/'b' sizes: the screen the ladder was compared with.
+const flat = q.get('w') === 'flat';
+const vars = (f) => {
+	if (!set) return f.v;
+	const v = { ...f.v, ...(flat ? {} : ladder(f)), '--ls': '-0.02em', '--lh': 1.22 };
+	delete v['--h'];
+	for (const [k, px] of Object.entries(set.px)) v[k] = `${+(px / 14.4).toFixed(4)}cqw`;
+	return v;
+};
+const note = (f) => (set ? `${flat ? f.note.replace(/ · 자간 [^·]+/, '').replace(' · 크게', '') : ladderNote(f)} · 자간 −0.02em · ${set.label}` : f.note);
+if (only) document.body.classList.add('one');
+document.getElementById('list').innerHTML = fonts.filter((f) => !only || f.id === only).map((f) => `
+<section class="sp" id="${f.id}" style="font-family:${f.css};${Object.entries(vars(f)).map(([k, v]) => `${k}:${v}`).join(';')}">
+	<div class="tag" style="font-family:'Pretendard Variable',sans-serif"><b>${f.name}</b><span>${note(f)}</span></div>
+	<div class="hero">
+		<div class="bar"><span class="mark">그린리모델링 인재양성 사업단</span><nav><span>그린리모델링이란?</span><span>교육과정</span><span>소식</span><span>활동</span><span>로그인</span></nav><span class="go">지원 안내</span></div>
+		<div class="say"><h2><span class="ln">낡은 건물은</span> <span class="ln">오늘도 조용히 열을 잃습니다</span></h2><p><span class="ln">새는 창, 식은 벽, 뜨거워지는 거리.</span> <span class="ln">도시의 건물이 안고 있는 에너지와 환경의 문제를 들여다봅니다.</span></p></div>
+	</div>
+	<div class="paper">
+		<div><h3><span class="ln">이 문제를 풀</span> <span class="ln">사람을 기릅니다</span></h3><div class="who">그린리모델링 인재양성 사업단 · 전남대학교 건축학부</div></div>
+		<div><p>건물 한 채의 벽 속에서 도시의 바람까지. 열과 공기, 빛과 에너지를 읽고 고치는 일을 배웁니다. <span style="white-space:nowrap">0123456789 °C % kWh</span></p>
+		<ul><li><span>공지</span><b>가나다라마바사아자차카타파하</b><span>2026.12.10</span></li><li><span>뉴스</span><b>건물과 도시, 에너지와 환경</b><span>2026.11.27</span></li></ul></div>
+	</div>
+</section>`).join('');
+</script>
+</body>
+</html>

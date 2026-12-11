@@ -1,0 +1,215 @@
+// Exergy analysis: the terraces of a stepped building as a ladder of temperatures. Energy runs
+// down the terraces' edges as a steady stream — as much leaves each step as arrived — while its
+// quality falls at every step: electricity at the top, then heat at 90, 45 and 22 °C, and at the
+// ground the surroundings (10 °C), where the same energy is worth nothing. One red that fades to
+// grey carries the quality; the readout gives each step's exergy as a share of its energy.
+import type { Lang } from '#lib/site/topics.js';
+import type { MakePainter, Pt, View } from '../scenes.js';
+import { px } from '../scenes.js';
+
+/** the surroundings, K */
+const T0 = 283.15;
+const STEPS: { name: Record<Lang, string> | null; c: number | null }[] = [
+	{ name: { en: 'Electricity', ko: '전기' }, c: null },
+	{ name: null, c: 90 },
+	{ name: null, c: 45 },
+	{ name: null, c: 22 },
+	{ name: { en: 'Surroundings', ko: '주변' }, c: 10 }
+];
+/** the share of each step's energy that is exergy (Carnot factor for heat, 1 for electricity) */
+const FACTOR = STEPS.map((s) => (s.c === null ? 1 : Math.max(0, 1 - T0 / (s.c + 273.15))));
+
+/** the path down each step: the tread, then the fall to the next one */
+const PATHS: Record<'L' | 'V', { steps: Pt[][]; marks: Pt[]; panel: Pt }> = {
+	L: {
+		steps: [
+			[
+				[0.132, 0.173],
+				[0.578, 0.355],
+				[0.578, 0.402]
+			],
+			[
+				[0.586, 0.418],
+				[0.69, 0.455],
+				[0.69, 0.5]
+			],
+			[
+				[0.7, 0.526],
+				[0.815, 0.56],
+				[0.815, 0.61]
+			],
+			[
+				[0.826, 0.658],
+				[0.95, 0.68],
+				[0.95, 0.73]
+			],
+			[
+				[0.958, 0.842],
+				[1.03, 0.858]
+			]
+		],
+		marks: [
+			[0.596, 0.338],
+			[0.706, 0.44],
+			[0.83, 0.545],
+			[0.84, 0.638]
+		],
+		panel: [0.66, 0.085]
+	},
+	V: {
+		steps: [
+			[
+				[0.13, 0.32],
+				[0.57, 0.448],
+				[0.57, 0.49]
+			],
+			[
+				[0.58, 0.503],
+				[0.685, 0.535],
+				[0.685, 0.57]
+			],
+			[
+				[0.695, 0.576],
+				[0.81, 0.6],
+				[0.81, 0.645]
+			],
+			[
+				[0.82, 0.671],
+				[0.95, 0.69],
+				[0.95, 0.73]
+			],
+			[
+				[0.958, 0.82],
+				[1.03, 0.838]
+			]
+		],
+		marks: [],
+		panel: [0.08, 0.075]
+	}
+};
+
+const HUE = 12;
+/** one red whose strength follows the quality, down to grey */
+const tone = (f: number, a = 1) => {
+	const q = Math.sqrt(f);
+	return `hsla(${HUE}, ${Math.round(80 * q)}%, ${Math.round(50 - 4 * (1 - q))}%, ${a})`;
+};
+
+export const makeExergy: MakePainter = ({ front, frame, lang }) => {
+	const P = PATHS[frame];
+	let view: View | undefined;
+	// the path in screen space, as points with the step each belongs to
+	let pts: { x: number; y: number; step: number; s: number }[] = [];
+	let length = 0;
+	let flow: { s: number; off: number }[] = [];
+	const mono = '500 11px "JetBrains Mono Variable", ui-monospace, monospace';
+	const sans = '500 12.5px "Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
+
+	const build = (v: View) => {
+		pts = [];
+		let s = 0;
+		let prev: [number, number] | null = null;
+		P.steps.forEach((step, k) =>
+			step.forEach((p) => {
+				const [x, y] = px(v, p);
+				if (prev) s += Math.hypot(x - prev[0], y - prev[1]);
+				pts.push({ x, y, step: k, s });
+				prev = [x, y];
+			})
+		);
+		length = s;
+		const n = Math.round(length / 7);
+		flow = Array.from({ length: n }, (_, i) => ({ s: (i / n) * length, off: (Math.random() - 0.5) * 3 }));
+	};
+
+	/** where along the path, and how good the energy is there (it falls during each fall) */
+	const at = (s: number) => {
+		let i = 1;
+		while (i < pts.length - 1 && pts[i].s < s) i++;
+		const a = pts[i - 1];
+		const b = pts[i];
+		const f = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0;
+		const x = a.x + (b.x - a.x) * f;
+		const y = a.y + (b.y - a.y) * f;
+		const q = a.step === b.step ? FACTOR[a.step] : FACTOR[a.step] + (FACTOR[b.step] - FACTOR[a.step]) * f;
+		const steep = Math.abs(b.y - a.y) > Math.abs(b.x - a.x);
+		return { x, y, q, nx: -(b.y - a.y), ny: b.x - a.x, steep };
+	};
+
+	const draw = () => {
+		const ctx = front;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+		ctx.restore();
+		if (!view) return;
+		const v = view;
+		// the stream
+		ctx.lineCap = 'round';
+		ctx.lineWidth = 2.2;
+		for (const p of flow) {
+			const h = at(p.s);
+			const t = at(Math.max(0, p.s - 9));
+			const n = Math.hypot(h.nx, h.ny) || 1;
+			ctx.strokeStyle = tone(h.q, 0.92);
+			ctx.beginPath();
+			ctx.moveTo(t.x + (h.nx / n) * p.off, t.y + (h.ny / n) * p.off - 2);
+			ctx.lineTo(h.x + (h.nx / n) * p.off, h.y + (h.ny / n) * p.off - 2);
+			ctx.stroke();
+		}
+		// each step's temperature, next to the step (the wide frame has room)
+		ctx.font = mono;
+		ctx.textBaseline = 'alphabetic';
+		P.marks.forEach((m, k) => {
+			const [mx, y] = px(v, m);
+			const label = STEPS[k].c === null ? (STEPS[k].name as Record<Lang, string>)[lang] : `${STEPS[k].c} °C`;
+			const w = ctx.measureText(label).width;
+			// a label the frame would cut is left out rather than cut
+			if (y < 14 || y > v.H - 6 || mx > v.W - 10) return;
+			const x = Math.min(mx, v.W - w - 12);
+			ctx.fillStyle = tone(FACTOR[k], 1);
+			ctx.fillText(label, x, y);
+		});
+		// the readout: per step, its energy as a bar and the exergy share of it in red
+		const [px0, py0] = px(v, P.panel);
+		const bar = 64;
+		ctx.font = mono;
+		const names = STEPS.map((step) => (step.name ? step.name[lang] + (step.c !== null ? ` ${step.c} °C` : '') : `${step.c} °C`));
+		const wide = bar + 52 + Math.max(...names.map((n) => ctx.measureText(n).width));
+		const x0 = Math.max(16, Math.min(px0, v.W - wide - 20));
+		ctx.font = sans;
+		ctx.fillStyle = 'rgba(23,24,27,0.78)';
+		ctx.fillText(lang === 'ko' ? '에너지 중 엑서지의 몫' : 'Exergy as a share of energy', x0, py0);
+		STEPS.forEach((step, k) => {
+			const y = py0 + 22 + k * 19;
+			ctx.fillStyle = 'rgba(23,24,27,0.16)';
+			ctx.fillRect(x0, y - 6, bar, 4);
+			ctx.fillStyle = tone(FACTOR[k]);
+			ctx.fillRect(x0, y - 6, Math.max(FACTOR[k] > 0 ? 1.5 : 0, bar * FACTOR[k]), 4);
+			ctx.font = mono;
+			ctx.fillStyle = 'rgba(23,24,27,0.82)';
+			ctx.fillText(FACTOR[k].toFixed(2), x0 + bar + 10, y);
+			ctx.fillStyle = 'rgba(23,24,27,0.6)';
+			ctx.fillText(names[k], x0 + bar + 52, y);
+		});
+	};
+
+	return {
+		resize(v) {
+			view = v;
+			build(v);
+		},
+		frame(_t, dt) {
+			if (!view) return;
+			for (const p of flow) {
+				const h = at(p.s);
+				p.s += dt * view.dw * (h.steep ? 0.11 : 0.05);
+				if (p.s > length) p.s -= length;
+			}
+			draw();
+		},
+		still() {
+			draw();
+		}
+	};
+};

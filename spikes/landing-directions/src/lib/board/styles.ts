@@ -20,7 +20,8 @@ export type StyleId =
 	| 'field-front'
 	| 'strands'
 	| 'twin'
-	| 'emblems';
+	| 'emblems'
+	| 'strata';
 
 export type StyleFamily = {
 	id: StyleId;
@@ -34,6 +35,13 @@ export type StyleFamily = {
 
 /** In browsing order: the families the owner kept as landing candidates first. */
 export const styleFamilies: StyleFamily[] = [
+	// Round 11 (verdict pending): whole sites, the landing's language carried into every page.
+	{
+		id: 'strata',
+		title: '사진의 층',
+		what: '흐린 날의 건축 사진을 하늘과 건물로 갈라, 그 사이와 건물 위에서 그 분야의 계산이 움직인다.',
+		cover: 'e3-strata:5'
+	},
 	// Round 10 (verdict pending): five landings for the lab site, one language each.
 	{
 		id: 'film-strips',
@@ -149,12 +157,14 @@ export const styleFamilies: StyleFamily[] = [
 export const studyStyle: Record<string, StyleId> = {
 	'e1-points': 'photo-dots',
 	'e2-film': 'field-front',
+	'e3-strata': 'strata',
 	'r1-films': 'film-strips',
 	'r2-fields': 'field-front',
 	'r3-ensemble': 'strands',
 	'r4-twin': 'twin',
 	'r5-emblems': 'emblems',
 	'r5-emblems-v4': 'emblems',
+	'r5-emblems-v5': 'emblems',
 	'b4-footage': 'footage',
 	'k6-model': 'miniature',
 	'k7-miniature': 'miniature',
