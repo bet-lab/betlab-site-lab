@@ -5,7 +5,7 @@ import { readingOf } from '../readings.svelte.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
-import { GATHER, ground, heat, none, piles, signals, WAVE, wire, type Look, type Net, type PileSpec } from './work.js';
+import { DECIDE, GATHER, ground, heat, none, outlook, piles, signals, WAVE, wire, type ChartSpec, type Look, type Net, type Outlook, type PileSpec } from './work.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -57,9 +57,8 @@ export type Place = {
 	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look) => FlowData;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
-	/** a place that can be seen in more than one way: the address names one (`?key=letter`), the first
-	 *  is shown without one; each way changes some of the place's numbers */
-	/** what each of the other ways of showing the place changes (readings.svelte.ts names them) */
+	/** a place that can be seen in more than one way: the address names one (`?key=way`), the first is
+	 *  shown without one (readings.svelte.ts names them); what each of the other ways changes */
 	readings?: { each: Record<string, Partial<Place>> };
 };
 
@@ -68,6 +67,31 @@ const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018
 /** where the piles of the first place stand: the water line under the facade, how many columns across
  *  it, and how much nearer than the facade (a share of its distance) */
 const pileSpec = (tall: boolean): PileSpec => (tall ? { waterV: 0.574, cols: 160, near: 0.42 } : { waterV: 0.676, cols: 240, near: 0.38 });
+
+/** where the chart of the outlook stands over the roof: on the wide plate it runs from over the roof's left
+ *  end out into the sky past its right end; on the portrait plate across the sky over the whole roof */
+const chartSpec = (tall: boolean): ChartSpec =>
+	tall ? { u0: 0.08, un: 0.42, u1: 0.9, base: 0.235, top: -0.02, near: 0.92, futures: 22 } : { u0: 0.365, un: 0.54, u1: 0.83, base: 0.16, top: -0.17, near: 0.92, futures: 36 };
+
+/** the other ways of the first place: the outlook over the roof, each with its own clock and views */
+const outlookWay = (way: Outlook, moment: number, cycle: number): Partial<Place> => ({
+	cycle,
+	fill: moment,
+	moment,
+	dim: [0, 0, 0],
+	work: {
+		wide: { cam: [0, 0, 0], shift: [0.08, 0.325], focus: 5.3, aperture: 0.006 },
+		phone: { cam: [0, 0, 0.3], shift: [0, 0.03], focus: 4.9, aperture: 0.008 },
+		door: { cam: [0, 0, 0], shift: [-0.2, 0.34], focus: 5.3, aperture: 0.006, zoom: 0.8 }
+	},
+	// the area page's words stand wider on a wide head and at the top of a phone's: the chart moves right of
+	// them, and under them
+	head: {
+		wide: { cam: [0, 0, 0], shift: [0.143, 0.325], focus: 5.3, aperture: 0.006 },
+		phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
+	},
+	build: (cloud, _kind, w, look) => outlook(cloud, w.wins, 23, chartSpec(cloud.aspect < 1), look, way)
+});
 
 const lattice = (l: Lattice, seed: number): Win[] => {
 	const rand = mulberry32(seed);
@@ -101,7 +125,14 @@ export const places: Place[] = [
 		},
 		band: [0.56, 0.36],
 		windows: (tall) => ({ wins: lattice(tall ? facadeTall : facade, 11) }),
-		build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, pileSpec(cloud.aspect < 1), look)
+		build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, pileSpec(cloud.aspect < 1), look),
+		readings: {
+			each: {
+				forecast: outlookWay('forecast', DECIDE - 0.2, 17.5),
+				act: outlookWay('act', DECIDE + 2.8, 20.5),
+				branch: outlookWay('branch', DECIDE + 1.8, 19.5)
+			}
+		}
 	},
 	{
 		id: 'ai',

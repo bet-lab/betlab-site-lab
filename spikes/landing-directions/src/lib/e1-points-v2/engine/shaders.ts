@@ -201,8 +201,9 @@ layout(location = 1) in vec3 aP1;
 layout(location = 2) in vec3 aP2;
 layout(location = 3) in vec3 aP3;
 layout(location = 4) in vec4 aT;     // start, duration, period, kind (0 loop · 1 once and stay · 2 stay put · 3 loop, slow at first ·
-                                     // 4 once, stay, and leave at the clock in the third number · 5 once and stay, seen from the start)
-layout(location = 5) in vec4 aK;     // random, world diameter, wobble, colour curve
+                                     // 4 once, stay, and leave at the clock in the third number · 5 once and stay, seen from the start ·
+                                     // 6 a loop that starts at its start: one piece of a longer path, +0.1 it fades in, +0.2 it fades out)
+layout(location = 5) in vec4 aK;     // random, world diameter, wobble (kind 6: the clock it stops at, 0 never), colour curve
 layout(location = 6) in vec4 aColA;
 layout(location = 7) in vec4 aColB;
 
@@ -215,7 +216,15 @@ void main() {
 	if (uFlowA <= 0.001) { cull(); return; }
 	float s;
 	float vis = 1.0;
-	if (aT.w > 3.5) {
+	if (aT.w > 5.5) {
+		if (uWork < aT.x || (aK.z > 0.0 && uWork > aK.z + 0.2)) { cull(); return; }
+		s = fract((uWork - aT.x) / aT.z) * aT.z / aT.y;
+		if (s > 1.0) { cull(); return; }
+		float ends = floor((aT.w - 6.0) * 10.0 + 0.5);
+		if (mod(ends, 2.0) > 0.5) vis *= smoothstep(0.0, 0.3, s);
+		if (ends > 1.5) vis *= 1.0 - smoothstep(0.6, 1.0, s);
+		if (aK.z > 0.0) vis *= 1.0 - smoothstep(aK.z, aK.z + 0.2, uWork);
+	} else if (aT.w > 3.5) {
 		if (uWork < aT.x) { cull(); return; }
 		s = clamp((uWork - aT.x) / aT.y, 0.0, 1.0);
 		if (aT.w < 4.5) {
@@ -234,10 +243,10 @@ void main() {
 		s = 1.0;
 	}
 	// falling things start slowly and settle; flowing things keep their pace
-	float e = aT.w > 3.5 || (aT.w > 0.5 && aT.w < 1.5) ? s * s * (3.0 - 2.0 * s) : aT.w > 2.5 ? pow(s, 1.8) : s;
+	float e = aT.w > 5.5 ? s : aT.w > 3.5 || (aT.w > 0.5 && aT.w < 1.5) ? s * s * (3.0 - 2.0 * s) : aT.w > 2.5 ? pow(s, 1.8) : s;
 	float v = 1.0 - e;
 	vec3 p = v * v * v * aP0 + 3.0 * v * v * e * aP1 + 3.0 * v * e * e * aP2 + e * e * e * aP3;
-	float wob = aK.z * (aT.w > 1.5 && aT.w < 2.5 ? 1.0 : s);
+	float wob = aT.w > 5.5 ? 0.0 : aK.z * (aT.w > 1.5 && aT.w < 2.5 ? 1.0 : s);
 	p += wob * vec3(sin(aK.x * 40.0 + uTime * 0.9 + s * 9.0), cos(aK.x * 23.0 + uTime * 0.7 + s * 7.0), 0.0);
 
 	vec3 q = p - uCam;

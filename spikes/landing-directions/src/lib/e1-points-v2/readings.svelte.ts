@@ -12,7 +12,9 @@ export type Reading = {
 	readonly heads?: readonly string[];
 };
 
-export const READINGS: Partial<Record<TopicId, Reading>> = {};
+export const READINGS: Partial<Record<TopicId, Reading>> = {
+	probabilistic: { key: 'prob', first: 'b', all: ['b', 'forecast', 'act', 'branch'], heads: ['forecast', 'act', 'branch'] }
+};
 
 /** The query of the open address, as the browser last read it. */
 export const asked = $state({ search: '' });

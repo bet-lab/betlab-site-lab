@@ -29,6 +29,18 @@ export const say = {
 	} satisfies Record<TopicId, Text>,
 	/** the same, for a place shown another way than its first (readings.svelte.ts) */
 	ways: {
+		'probabilistic-forecast': {
+			en: 'Over the roof of a building at night, a line drawn from its lit windows runs up to now; from now on it opens into many possible futures that spread wider with time, and those that rise over a limit line glow red.',
+			ko: '밤 건물의 지붕 위로, 불 켜진 창에서 이어진 선이 지금까지 옵니다. 지금부터는 여러 갈래의 미래로 퍼지며 갈수록 넓어지고, 한계선을 넘는 갈래는 붉게 빛납니다.'
+		},
+		'probabilistic-act': {
+			en: 'Over the roof of a building at night, a line drawn from its lit windows runs up to now and opens into many possible futures, some of them over a limit line. A decision taken now goes down into the building, and every future moves under the limit and closer together; the earlier spread is left as a faint outline.',
+			ko: '밤 건물의 지붕 위로, 불 켜진 창에서 이어진 선이 지금까지 오고 여러 갈래의 미래로 퍼지며, 몇 갈래는 한계선을 넘습니다. 지금 내린 결정이 건물로 내려가자 모든 갈래가 한계선 아래로 내려와 좁게 모이고, 앞서 퍼졌던 모양은 옅은 윤곽으로 남습니다.'
+		},
+		'probabilistic-branch': {
+			en: 'Over the roof of a building at night, a line drawn from its lit windows runs up to now and branches there: two choices, each splitting twice by chance, and one choice leads over a limit line. The other choice is taken; its branches warm, and the risky ones fade.',
+			ko: '밤 건물의 지붕 위로, 불 켜진 창에서 이어진 선이 지금에 이르러 갈라집니다. 두 선택이 저마다 두 번씩 우연으로 갈리고, 한 선택은 한계선을 넘는 데로 이어집니다. 다른 선택을 고르자 그 가지는 따뜻하게 빛나고 위험한 가지는 옅어집니다.'
+		}
 	} satisfies Record<string, Text> as Record<string, Text>,
 	opening: {
 		en: 'Buildings by a river after sunset, their windows lit.',
