@@ -405,20 +405,19 @@ export class Points {
 				}
 				// a film computed with the air shows only while its frame is new (taken in the last quarter second) and of
 				// the dots' moment (within half a second): not the frame of another moment before a jump, nor a frame left
-				// standing by a jump that does not end, even as the dots' clock passes its moment. A frame of another
-				// moment goes at once; a frame of the dots' moment that has grown old goes in 0.15 s; and a frame that
-				// drifts from the dots' moment while the next is late (a slow jump) fades as it drifts, from 0.3 s off,
-				// so that it is gone before it is half a second off rather than vanishing on that frame
-				let keep = true, wrong = false, room = 1;
+				// standing by a jump that does not end, even as the dots' clock passes its moment. A frame that has grown
+				// old, or that drifts past half a second while the next is late (a slow jump), goes in 0.15 s — gone
+				// before it is 0.65 s off, without vanishing from one frame to the next; a frame further off (the film
+				// put elsewhere at once) or none yet goes at once
+				let keep = true, gone = false;
 				if (p.air && p.idle === 0) {
 					const per = p.air.period;
 					const off = Math.abs((((f.at - p.clock) % per) + per) % per);
 					const miss = Math.min(off, per - off);
-					wrong = f.at < 0 || miss > 0.5;
-					keep = !wrong && this.time - f.up < 0.25;
-					room = wrong ? 0 : Math.min(1, (0.5 - miss) / 0.2);
+					gone = f.at < 0 || miss > 0.75;
+					keep = !gone && miss <= 0.5 && this.time - f.up < 0.25;
 				}
-				f.fade = Math.min(room, keep ? Math.min(1, f.fade + dt / 0.5) : wrong ? 0 : Math.max(0, f.fade - dt / 0.15));
+				f.fade = keep ? Math.min(1, f.fade + dt / 0.5) : gone ? 0 : Math.max(0, f.fade - dt / 0.15);
 			}
 		}
 		this.glx.begin(this.time);
