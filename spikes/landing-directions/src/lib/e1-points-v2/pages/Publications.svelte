@@ -5,7 +5,7 @@
 	// the sign of the area chosen (or pointed at) takes the light down the list. The choice is written
 	// into the address as `?area=<an area's address>` (the link an area's own page uses).
 	import { tick } from 'svelte';
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
@@ -23,11 +23,18 @@
 
 	// The address is read in the browser only: a prerendered page has no query.
 	// A value the page does not know stands for All.
-	// A link to one kind (#journal …) that also changes the area, like the head line's Publications
-	// panel from a narrowed list, finds its part only once the list has changed, after the browser has
-	// already tried to reach it: the part is reached again then. A way back keeps its own place.
+	const areaOf = (url: URL | undefined) => topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? 'all';
+	// A move within this page (another area from the head line's Publications panel, a way back or
+	// forward) changes the list before the router seeks the place: a link to one kind (#journal …)
+	// then finds its part, takes the focus there, and a way back or forward finds the length it left.
+	onNavigate(({ from, to }) => {
+		if (!to || from?.url.pathname !== to.url.pathname) return;
+		area = areaOf(to.url);
+	});
+	// On arrival the list follows the address only once the page is live, after the browser has
+	// already tried to reach a part: the part is reached again then.
 	afterNavigate(async ({ to, type }) => {
-		const next = topics.find((x) => x.slug === to?.url.searchParams.get('area'))?.id ?? 'all';
+		const next = areaOf(to?.url);
 		const changed = next !== area;
 		area = next;
 		const id = to?.url.hash.slice(1);

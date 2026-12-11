@@ -91,6 +91,8 @@
 		clearTimeout(opening);
 		opening = setTimeout(
 			() => {
+				// the keyboard may have gone into the open panel while the mouse was on its way
+				if (typing()) return;
 				show(which);
 				byHover = true;
 			},
@@ -123,13 +125,16 @@
 	};
 	/**
 	 * A press on a name opens or closes its panel. A mouse click on the name whose panel the mouse has
-	 * just opened keeps it open (keyboard and touch, whose press has no click count, toggle as usual).
+	 * just opened keeps it open; a key, a tap or a pen toggles as usual, even on a screen that also has a
+	 * mouse (a tap carries a click count too, so the pointer that pressed is what tells them apart).
 	 * The name takes the focus, which Safari does not give a pressed button, so the focus is never left
 	 * on a link of the panel that goes.
 	 */
+	let pressedBy = '';
 	const press = (e: MouseEvent, which: Drop) => {
 		settle();
-		const kept = open === which && byHover && e.detail > 0;
+		const kept = open === which && byHover && e.detail > 0 && pressedBy === 'mouse';
+		pressedBy = '';
 		byHover = false;
 		if (!kept) {
 			if (open === which) open = null;
@@ -323,6 +328,7 @@
 						aria-expanded={open === id}
 						aria-controls={open === id ? `e1v2-${id}` : undefined}
 						aria-current={section === id ? 'page' : undefined}
+						onpointerdown={(e) => (pressedBy = e.pointerType)}
 						onclick={(e) => press(e, id)}
 						onpointerenter={(e) => enterDrop(e, id)}
 						onpointerleave={leaveDrop}>{m.name}</button
