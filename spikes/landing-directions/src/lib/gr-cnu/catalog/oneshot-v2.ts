@@ -1,8 +1,10 @@
 // Elements of the gr-cnu study `oneshot-v2`, the revision of `oneshot`: the same unbroken camera walk
-// (elements 1–8 as in oneshot.ts), with the news below it in one column — the notices as a board, then
-// the activity as one band of picture posts that the page holds while the scroll carries it sideways.
-// Positions were read from the served build (1440×900 and 390×844) on 2026-12-11; the walk and the
-// introduction keep oneshot's positions.
+// (elements 1–6 as in oneshot.ts), which no longer ends on the problems — at the neighbourhood at
+// dusk the five problems are said together, the same neighbourhood is renovated in front of the
+// camera, and the last words name who the programme trains for that future (7–9). Below it, the
+// introduction, and the news in one column — the notices as a board, then the activity as one band
+// of picture posts that the page holds while the scroll carries it sideways. Positions were read
+// from the served build (1440×900 and 390×844) on 2026-12-11; elements 1–6 keep oneshot's positions.
 import type { BoardElement } from '../../board/types.js';
 
 export const elements: BoardElement[] = [
@@ -80,65 +82,89 @@ export const elements: BoardElement[] = [
 	{
 		study: 'oneshot-v2',
 		n: 7,
-		title: '해 질 녘 동네 위의 드러냄',
-		what: '카메라가 고개를 들며 해가 기울고, 노을 아래 언덕 동네의 창에 불이 하나둘 켜진다. 남색 하늘에 끝 문장과 사업단 이름, 전남대학교 건축학부가 놓인다.',
-		role: 'closing',
+		title: '다섯 문제가 겹친 해 질 녘 동네',
+		what: '카메라가 고개를 들며 해가 기울고, 노을 아래 언덕 동네의 창에 불이 하나둘 켜진다. 남색 하늘에 다섯 문제가 한 동네 안에 겹쳐 있다는 문장이 선다.',
+		role: 'figure',
 		device: ['video', 'type'],
-		topic: 'general',
-		at: 14.0,
-		phoneAt: 14.0,
-		span: [12.15, 14.55]
+		topic: 'problem',
+		at: 13.9,
+		phoneAt: 13.9,
+		span: [12.15, 14.35]
 	},
 	{
 		study: 'oneshot-v2',
 		n: 8,
+		title: '같은 자리에서 고쳐지는 같은 동네',
+		what: '카메라는 그 자리에 선 채, 물탱크가 사라진 평지붕에 태양광 판과 낮은 녹화 지붕이 들어서고, 앞의 세 건물이 밝은 단열 마감과 나무 외장으로 다시 입혀지고, 언덕의 지붕들에도 태양광이 놓이며 창마다 불이 켜진다. 같은 남색 하늘에 바뀐 동네의 문장이 선다.',
+		role: 'transition',
+		device: ['video', 'type'],
+		topic: 'general',
+		at: 16.25,
+		phoneAt: 16.25,
+		span: [14.35, 16.7]
+	},
+	{
+		study: 'oneshot-v2',
+		n: 9,
+		title: '이 미래를 만들어 갈 사람을 기른다는 끝',
+		what: '고쳐진 동네 위에서 앞의 문장이 걷히고, 끝 문장과 사업단 이름, 표어 한 줄, 전남대학교 건축학부가 놓인다.',
+		role: 'closing',
+		device: ['video', 'type'],
+		topic: 'general',
+		at: 17.4,
+		phoneAt: 17.4,
+		span: [16.7, 17.75]
+	},
+	{
+		study: 'oneshot-v2',
+		n: 10,
 		title: '사업단 소개와 지나온 다섯 자리',
 		what: '같은 남색 바탕에 짧은 소개 두 문단과 교육과정으로 가는 문 하나. 그 아래 걸음이 멈췄던 다섯 자리가 작은 세로 사진으로 나란하고, 하나를 누르면 그 장면으로 돌아간다. 휴대폰에서는 사진 띠가 옆으로 넘어간다.',
 		role: 'section',
 		device: ['photo', 'layout'],
 		topic: 'course',
-		at: 15.55,
-		span: [14.55, 16.55],
-		phoneAt: 15.55,
-		phoneSpan: [14.55, 16.48]
+		at: 18.75,
+		span: [17.75, 19.75],
+		phoneAt: 18.75,
+		phoneSpan: [17.75, 19.68]
 	},
 	{
 		study: 'oneshot-v2',
-		n: 9,
+		n: 11,
 		title: '공지 게시판',
 		what: '바탕이 밝은 종이로 바뀌고, 왼쪽 좁은 칸의 먹선 위에 제목 「공지」와 전체 보기가 선다. 오른쪽에 모집 · 학사 · 특강 · 행정의 공지가 한 줄씩 갈래 · 제목 · 일정과 장소 · 게시일로 놓인다. 휴대폰에서는 갈래와 일정이 한 줄, 제목이 그 아래.',
 		role: 'list',
 		device: ['type', 'layout'],
 		topic: 'notice',
-		at: 16.55,
-		span: [16.55, 17.06],
-		phoneAt: 16.48,
-		phoneSpan: [16.48, 17.15]
+		at: 19.75,
+		span: [19.75, 20.26],
+		phoneAt: 19.68,
+		phoneSpan: [19.68, 20.35]
 	},
 	{
 		study: 'oneshot-v2',
-		n: 10,
+		n: 12,
 		title: '머무는 동안 옆으로 넘어가는 활동 띠',
 		what: '화면이 한동안 머물고, 세로 스크롤이 사진 게시물 여덟 편의 띠를 왼쪽으로 민다. 띠는 제목 칸의 오른쪽 가장자리에서 잘려 들어가고, 제목 「활동」 아래 막대가 지나온 만큼 찬다. 게시물은 세로 사진 아래에 활동의 종류와 장소, 날짜, 두 줄 글. 휴대폰에서는 띠가 화면 양 끝까지 나간다.',
 		role: 'list',
 		device: ['photo', 'layout'],
 		topic: 'feed',
-		at: 17.4,
-		span: [17.06, 19.0],
-		phoneAt: 17.4,
-		phoneSpan: [17.15, 19.5]
+		at: 20.6,
+		span: [20.26, 22.2],
+		phoneAt: 20.6,
+		phoneSpan: [20.35, 22.7]
 	},
 	{
 		study: 'oneshot-v2',
-		n: 11,
+		n: 13,
 		title: '사이트맵 발치',
 		what: '종이 바탕 위 가는 줄 아래에 사업단 이름과 전남대학교 건축학부, 배우는 것 · 소식 · 지원 · 사업단의 네 갈래 사이트맵이 놓인다. 소식 갈래는 공지와 활동 둘.',
 		role: 'nav',
 		device: ['layout'],
 		topic: 'general',
-		at: 19.22,
-		span: [19.0, 19.22],
-		phoneAt: 19.72,
-		phoneSpan: [19.5, 19.72]
+		at: 22.42,
+		span: [22.2, 22.42],
+		phoneAt: 22.92,
+		phoneSpan: [22.7, 22.92]
 	}
 ];
