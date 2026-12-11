@@ -26,3 +26,5 @@ export const still = (cut: Cut, i: number) => media(`${cut.dir}/${STILLS[i]}.web
 export const poster = (cut: Cut) => media(`${cut.dir}/s0-poster.webp`);
 export const frame = (cut: Cut, run: number, n: number) => media(`${cut.dir}/r${run}/${String(n).padStart(3, '0')}.webp`);
 export const photo = (name: string) => media(`n/${name}.webp`);
+/** A 4:5 picture of an activity post: this revision's own folder, static/sites/gr-cnu/oneshot-v2/media/a/. */
+export const post = (name: string) => `media/a/${name}.webp`;
