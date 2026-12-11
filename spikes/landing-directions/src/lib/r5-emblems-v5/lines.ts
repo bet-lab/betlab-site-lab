@@ -28,12 +28,14 @@ export function pieces(text: string, keep: readonly Keep[] = [], tail = 0): Piec
 		const last = words[words.length - 1];
 		if (words.length > 1) runs.push([words[Math.max(0, words.length - n)].index, last.index + last[0].length]);
 	}
-	// A piece starts and ends at a space: it takes in the punctuation that touches it («pumps,»,
-	// «R.»), as a line could otherwise break between a piece and its comma. Pieces that then touch
-	// or overlap become one.
+	// A piece starts and ends where a line may break: at a space (not a no-break space, which binds
+	// the words on either side) or after a slash. It takes in the punctuation that touches it
+	// («pumps,», «R.», «J-H.»), as a line could otherwise break between a piece and its comma.
+	// Pieces that then touch or overlap become one.
+	const edge = (c: string) => c === '/' || (/\s/.test(c) && !/[   ]/.test(c));
 	for (const r of runs) {
-		while (r[0] > 0 && !/\s/.test(text[r[0] - 1])) r[0]--;
-		while (r[1] < text.length && !/\s/.test(text[r[1]])) r[1]++;
+		while (r[0] > 0 && !edge(text[r[0] - 1])) r[0]--;
+		while (r[1] < text.length && !edge(text[r[1]])) r[1]++;
 	}
 	runs.sort((a, b) => a[0] - b[0]);
 	const merged: [number, number][] = [];

@@ -11,7 +11,8 @@
 <style>
 	/* A kept piece moves to the next line whole, like a word. Where it is wider than the column
 	   itself (a narrow phone, a phone on its side), it breaks inside rather than run out of the
-	   column. Being its own box, it draws a link's underline itself. */
+	   column. Being its own box, it draws a link's underline itself: it takes the underline of the
+	   element that holds <Lines> (a link's underline is set there, not on an element further up). */
 	.kept {
 		display: inline-block;
 		text-decoration: inherit;
