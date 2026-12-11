@@ -58,7 +58,11 @@
 	 * list, so that move lands on the latest press or way back, and the area is then the list's own.
 	 */
 	let heading: TopicId | 'all' | null = null;
-	const went = () => (heading = areaOf(new URL(location.href)));
+	// a way back or forward also cuts short a press under way: that press will not land
+	const went = () => {
+		heading = areaOf(new URL(location.href));
+		pressed = null;
+	};
 
 	/** the area pressed: its move keeps the place, and the focus goes back to it */
 	let pressed: { at: HTMLElement; href: string } | null = null;
@@ -87,9 +91,12 @@
 		const press = { at: e.currentTarget as HTMLElement, href: url.href };
 		pressed = press;
 		heading = next;
-		// a move cut short (by a way back, another link) leaves no press behind for a later one
+		// a move cut short (by a way back, another link) leaves no press behind for a later one, and a
+		// move that fails or is called off leaves its area free to be pressed again
 		void goto(url, { reset: true }).finally(() => {
-			if (pressed === press) pressed = null;
+			if (pressed !== press) return;
+			pressed = null;
+			if (heading === next) heading = null;
 		});
 	};
 
