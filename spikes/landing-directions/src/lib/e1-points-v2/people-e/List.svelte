@@ -10,7 +10,8 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { groupName, groupsOf, photoOf } from '../people-kit/roster.js';
+	import { photoOf } from '../people-kit/photos.js';
+	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
 	import { say } from './copy.js';
@@ -45,10 +46,10 @@
 			<h2 class="gname" id="pe-g-{g.group}" data-group-name>{groupName(g.group, lang)}</h2>
 			<ul class="rows lines">
 				{#each g.rows as { p, areas, tint } (p.slug)}
-					{@const src = photoOf(p)}
+					{@const ph = photoOf(p)}
 					<li class="line" data-member={p.slug}>
 						<div class="pic" data-pic style:background-color={tint}>
-							{#if src}<img {src} alt="" loading="lazy" decoding="async" />{/if}
+							{#if ph}<img {...ph} sizes="64px" alt={p.name} loading="lazy" decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
 							<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list)}>{p.name}</a>
@@ -76,7 +77,7 @@
 	   and areas. The head names them once. */
 	.book {
 		--label: 200px;
-		--cols: 56px minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.25fr) 148px;
+		--cols: 64px minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.25fr) 148px;
 		--gap: clamp(16px, 1.7vw, 28px);
 		padding-bottom: clamp(56px, 7vw, 112px);
 		/* a word wider than its column (a very long name) breaks rather than runs out */
@@ -147,7 +148,7 @@
 	.pic {
 		grid-column: 1;
 		grid-row: 1;
-		width: 56px;
+		width: 100%;
 		aspect-ratio: 1;
 		overflow: hidden;
 		box-shadow: inset 0 0 0 1px rgb(235 230 220 / 0.07);
@@ -219,7 +220,7 @@
 	@media (max-width: 1180px) {
 		.book {
 			--label: 132px;
-			--cols: 52px minmax(0, 1fr) minmax(0, 1fr) 132px;
+			--cols: 56px minmax(0, 1fr) minmax(0, 1fr) 132px;
 		}
 		/* the interest goes under the position */
 		.c-interest {
@@ -263,7 +264,7 @@
 		/* the picture, then the name, position, interest and the areas' signs under each other: the
 		   text keeps the line's full width however many areas there are */
 		.book {
-			--cols: 52px minmax(0, 1fr);
+			--cols: 56px minmax(0, 1fr);
 			--gap: 16px;
 		}
 		.line {

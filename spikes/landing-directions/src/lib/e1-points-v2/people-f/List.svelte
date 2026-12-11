@@ -16,7 +16,9 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { groupName, groupsOf, photoOf } from '../people-kit/roster.js';
+	import { photoOf } from '../people-kit/photos.js';
+	import { groupName, groupsOf } from '../people-kit/roster.js';
+	import { tie } from '../people-kit/words.js';
 	import { say } from './copy.js';
 	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
@@ -83,7 +85,8 @@
 
 	<ul class="wall" aria-label={t.members[lang]} bind:this={list}>
 		{#each tiles as { p, areas } (p.slug)}
-			{@const src = photoOf(p)}
+			{@const ph = photoOf(p)}
+			{@const [rHead, rEnd] = tie(p.role)}
 			<li
 				class={['tile', { quiet: quiet.has(p.slug) }]}
 				data-member={p.slug}
@@ -93,12 +96,12 @@
 				onfocusout={(e) => unhush(e, p.slug)}
 			>
 				<div class="pic" data-pic>
-					{#if src}<img {src} alt="" loading="lazy" decoding="async" />{/if}
+					{#if ph}<img {...ph} sizes="(max-width: 640px) 33vw, 160px" alt={p.name} loading="lazy" decoding="async" />{/if}
 				</div>
 				<h2 class="name" lang="en" data-name>
 					<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list, only)}>{p.name}</a>
 				</h2>
-				<p class="role" lang="en" data-role>{p.role}</p>
+				<p class="role" lang="en" data-role>{rHead}<span class={{ nw: rEnd.length <= 16 }}>{rEnd}</span></p>
 				{#if p.interest || areas.length}
 					<div class="over">
 						<div class="veil">
@@ -133,7 +136,7 @@
 	/* one wall, as many columns as fit, the pictures close together */
 	.wall {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 4px), 164px), 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(min(calc(33.3% - 6px), 132px), 1fr));
 		gap: 30px 8px;
 	}
 	.tile {
@@ -160,9 +163,9 @@
 		object-position: 50% 30%;
 	}
 	.name {
-		margin-top: 12px;
+		margin-top: 10px;
 		font-family: var(--display);
-		font-size: clamp(17px, 1.4vw, 20px);
+		font-size: clamp(16px, 1.2vw, 18px);
 		line-height: 1.22;
 		font-weight: 400;
 		letter-spacing: -0.01em;
@@ -187,10 +190,14 @@
 	}
 	.role {
 		margin-top: 4px;
-		font-size: 14px;
+		font-size: 13px;
 		line-height: 1.4;
 		color: var(--ink-3);
 		text-wrap: balance;
+	}
+	/* the last two words of a position, when short enough for the narrowest tile */
+	.nw {
+		white-space: nowrap;
 	}
 
 	/* what the person works on, over the picture's lower part while it is pointed at or reached */
@@ -200,6 +207,9 @@
 		right: 0;
 		top: 0;
 		aspect-ratio: 3 / 4;
+		/* exactly the picture's height: words longer than the picture rise above it rather than
+		   covering the name below */
+		min-height: 0;
 		display: flex;
 		flex-direction: column;
 		justify-content: flex-end;
@@ -215,13 +225,13 @@
 	.veil {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		padding: 56px 14px 13px;
-		background: linear-gradient(to top, rgb(6 13 22 / 0.94), rgb(6 13 22 / 0.86) calc(100% - 56px), rgb(6 13 22 / 0));
+		gap: 7px;
+		padding: 36px 10px 10px;
+		background: linear-gradient(to top, rgb(6 13 22 / 0.94), rgb(6 13 22 / 0.86) calc(100% - 36px), rgb(6 13 22 / 0));
 	}
 	.interest {
-		font-size: 14.5px;
-		line-height: 1.38;
+		font-size: 13px;
+		line-height: 1.34;
 		color: var(--ink);
 		text-wrap: balance;
 	}
@@ -277,13 +287,10 @@
 	}
 	@media (max-width: 640px) {
 		.wall {
-			gap: 26px 8px;
+			gap: 26px 6px;
 		}
 		.name {
 			margin-top: 10px;
-		}
-		.role {
-			font-size: 13.5px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

@@ -1,8 +1,7 @@
 // What the People candidates share about the list itself: the members in groups (however many groups
-// and members there are), the way from one member to the one before and after, and where a member's
-// picture is. Nothing here knows how many people the lab has: a group with one member and a list of
+// and members there are) and the way from one member to the one before and after; the pictures are in
+// photos.ts. Nothing here knows how many people the lab has: a group with one member and a list of
 // forty go through the same code.
-import { asset } from '$app/paths';
 import { t } from '#lib/site/copy.js';
 import { leader } from '#lib/site/facts.js';
 import type { Person } from '#lib/site/people.js';
@@ -42,12 +41,6 @@ export const neighbours = (list: Person[], slug: string) => {
 	if (i >= 0 && i < list.length - 1) ways.push({ side: 'after', who: list[i + 1] });
 	return ways;
 };
-
-/** `asset` is typed by the files of the checkout; a member's picture may not be in it yet. */
-const file = asset as unknown as (path: string) => string;
-
-/** The address of a member's picture, or none (the frame then shows its fill). */
-export const photoOf = (p: Person) => (p.photo ? file(p.photo) : undefined);
 
 const school = leader.affiliation.split(', ').at(-1) ?? '';
 /** a paragraph of the lab's statement in pieces, with the university's name kept on one line */

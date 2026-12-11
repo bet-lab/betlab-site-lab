@@ -15,7 +15,8 @@
 	import { say } from '../people-kit/copy.js';
 	import Education from '../people-kit/Education.svelte';
 	import Papers from '../people-kit/Papers.svelte';
-	import { groupName, photoOf } from '../people-kit/roster.js';
+	import { photoOf } from '../people-kit/photos.js';
+	import { groupName } from '../people-kit/roster.js';
 	import Teaching from '../people-kit/Teaching.svelte';
 	import { HERE, PREFIX } from './here.js';
 
@@ -25,7 +26,7 @@
 	const lang = $derived(site.lang);
 
 	const p = $derived(person);
-	const src = $derived(photoOf(p));
+	const ph = $derived(photoOf(p));
 	const lead = $derived(p.name === leader.name);
 	const areas = $derived(areasOf(p).map((id) => topics.find((x) => x.id === id)!));
 	const works = $derived(worksBy(p));
@@ -53,7 +54,7 @@
 
 <header class="wrap who">
 	<div class="pic" data-pic style:view-transition-name={picName(PREFIX, p.slug)}>
-		{#if src}<img {src} alt="" decoding="async" />{/if}
+		{#if ph}<img {...ph} sizes="(max-width: 900px) 150px, 248px" alt={p.name} decoding="async" />{/if}
 	</div>
 	<div class="caption">
 		<p class="label">{groupName(p.group, lang)}</p>
@@ -95,10 +96,10 @@
 				<h2 class="h-sec">{say.writtenWith[lang]}</h2>
 				<ul class="with" lang="en">
 					{#each coauthors as q (q.slug)}
-						{@const qsrc = photoOf(q)}
+						{@const qph = photoOf(q)}
 						<li>
 							<a href={site.to(`${HERE}${q.slug}/`)}>
-								<span class="mini">{#if qsrc}<img src={qsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
+								<span class="mini">{#if qph}<img {...qph} sizes="88px" alt="" loading="lazy" decoding="async" />{/if}</span>
 								<span class="qname">{q.name}</span>
 							</a>
 						</li>
@@ -132,10 +133,10 @@
 		<p class="label" id="pf-everyone">{t.members[lang]}</p>
 		<ul class="strip" {@attach centreHere}>
 			{#each people as q (q.slug)}
-				{@const qsrc = photoOf(q)}
+				{@const qph = photoOf(q)}
 				<li>
 					<a href={site.to(`${HERE}${q.slug}/`)} aria-current={q.slug === p.slug ? 'page' : undefined}>
-						<span class="mini">{#if qsrc}<img src={qsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
+						<span class="mini">{#if qph}<img {...qph} sizes="88px" alt="" loading="lazy" decoding="async" />{/if}</span>
 						<span class="sname" lang="en">{q.name}</span>
 					</a>
 				</li>
@@ -159,7 +160,7 @@
 	/* the picture, and beside its foot who this is */
 	.who {
 		display: grid;
-		grid-template-columns: clamp(220px, 25vw, 400px) minmax(0, 1fr);
+		grid-template-columns: clamp(180px, 17vw, 248px) minmax(0, 1fr);
 		grid-template-areas:
 			'pic .'
 			'pic cap'
@@ -293,7 +294,7 @@
 	.with a {
 		display: grid;
 		gap: 8px;
-		width: 112px;
+		width: 88px;
 	}
 	.with .mini {
 		aspect-ratio: 3 / 4;
@@ -335,7 +336,7 @@
 	.strip a {
 		display: grid;
 		gap: 8px;
-		width: 104px;
+		width: 88px;
 		padding-bottom: 4px;
 	}
 	.strip .mini {
@@ -372,7 +373,7 @@
 	@media (max-width: 900px) {
 		/* what the person works on goes under the picture, across the page */
 		.who {
-			grid-template-columns: minmax(0, 0.44fr) minmax(0, 0.56fr);
+			grid-template-columns: clamp(104px, 30vw, 150px) minmax(0, 1fr);
 			grid-template-areas:
 				'pic cap'
 				'reach reach'
@@ -412,7 +413,7 @@
 			grid-template-columns: 1fr;
 		}
 		.strip a {
-			width: 88px;
+			width: 72px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
