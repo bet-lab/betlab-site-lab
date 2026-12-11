@@ -6,8 +6,7 @@
 	// datasets. Contact opens a small panel with the two ways to write to the lab, each leading to its
 	// own page. The line has no band of its own: the words of the page fade before they reach it
 	// (e3.css).
-	import { afterNavigate } from '$app/navigation';
-	import { navigating } from '$app/state';
+	import { afterNavigate, goto } from '$app/navigation';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { fill } from './crop.js';
@@ -220,18 +219,20 @@
 			if (!a) return;
 			close();
 			const to = new URL(a.href);
-			// A link to the page just as it stands goes to its top and starts the focus over, as the router
-			// would, but leaves the entry alone: written over, the entry would take the same count of resets
-			// as the entry a way forward leads to, and the places would be lost between the two. While a move
-			// is still under way, the router takes the link, so that it calls the move off.
-			if (!navigating.to && !to.hash && to.href === location.href) {
+			// A link to the page just as it stands calls off any move under way and goes to the page's top,
+			// starting the focus over, as the router would; but it keeps the entry's count of resets. The
+			// router's own way would count the entry as reset anew — the count of the entry a way forward
+			// leads to — and the places would then be lost between the two.
+			if (!to.hash && to.href === location.href) {
 				e.preventDefault();
-				scrollTo(0, 0);
-				getSelection()?.removeAllRanges();
-				const body = document.body;
-				body.setAttribute('tabindex', '-1');
-				body.focus({ preventScroll: true });
-				body.removeAttribute('tabindex');
+				void goto(to, { replace: true, reset: false }).then(() => {
+					scrollTo(0, 0);
+					getSelection()?.removeAllRanges();
+					const body = document.body;
+					body.setAttribute('tabindex', '-1');
+					body.focus({ preventScroll: true });
+					body.removeAttribute('tabindex');
+				}, () => {});
 				return;
 			}
 			// A link taken from the keyboard goes away with the panel. When it leads to a place on this
