@@ -58,8 +58,11 @@
 	 * list, so that move lands on the latest press or way back, and the area is then the list's own.
 	 */
 	let heading: TopicId | 'all' | null = null;
-	// a way back or forward also cuts short a press under way: that press will not land
-	const went = () => {
+	// a way back or forward also cuts short a press under way: that press will not land. A link to a
+	// place on the page (#journal …) fires the same event as it makes its entry, with no state yet: it
+	// goes nowhere else, and a press under way still lands.
+	const went = (e: PopStateEvent) => {
+		if (e.state === null) return;
 		heading = areaOf(new URL(location.href));
 		pressed = null;
 	};
