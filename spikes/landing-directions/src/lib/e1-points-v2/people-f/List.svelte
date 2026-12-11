@@ -52,12 +52,19 @@
 	 * at when the list takes a choice is the one the choice belongs to — unless the browser has already gone
 	 * on (a second step back while the page still follows the first): then the page's address is not the
 	 * browser's, and the step is not known */
-	const stepShown = () => (typeof location !== 'undefined' && page.url.href === location.href ? stepNow() : undefined);
+	// the addresses as the router tells them apart: the file a static server answers for a folder (which the
+	// router writes with a closing slash after it), a closing slash, an empty `?` or `#` are the same place
+	const folder = (p: string) => p.replace(/\/index\.html\/?$/, '/').replace(/([^/])$/, '$1/');
+	const following = () =>
+		folder(page.url.pathname) !== folder(location.pathname) || page.url.search !== location.search || page.url.hash !== location.hash;
+	const stepShown = () => (typeof location !== 'undefined' && !following() ? stepNow() : undefined);
 	let shownFor = stepShown();
 	function keep(g: string | null) {
 		only = g;
 		shownFor = stepShown();
-		replaceState(location.href, { ...page.state, [KEY]: g } as App.PageState);
+		// an address the router has no page for (the folder's file itself) keeps no state; the list still
+		// shows the choice
+		replaceState(location.href, { ...page.state, [KEY]: g } as App.PageState).catch(() => {});
 	}
 	// A step back or forward between two steps of this list (a part of it reached, then another group
 	// chosen) brings that step's choice: the list follows the step's state while the list is the page, in
