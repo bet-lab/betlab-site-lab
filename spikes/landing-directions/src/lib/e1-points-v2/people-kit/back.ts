@@ -59,7 +59,10 @@ export const comeBack = (
 			restore(k.choice, slug);
 			flushSync();
 		}
-		const card = slug ? el.querySelector<HTMLElement>(`[data-member="${CSS.escape(slug)}"]`) : null;
+		// the member's card, if the list shows it (F, going back or forward to a step whose group leaves
+		// that member out, does not: then the list is left as the history has it)
+		const found = slug ? el.querySelector<HTMLElement>(`[data-member="${CSS.escape(slug)}"]`) : null;
+		const card = found && found.getClientRects().length ? found : null;
 		name(el, prefix, card ? slug : null);
 		if (!card || !slug) return;
 		// by a link: where the list was left, if it was left from this member; else this member's card in
