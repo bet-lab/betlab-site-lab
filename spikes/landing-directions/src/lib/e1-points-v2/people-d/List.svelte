@@ -3,7 +3,8 @@
 	// the position, the research interest — in groups (faculty, graduate students, …). The grid takes
 	// as many columns as the window allows and fills them from the left: one member is one card at the
 	// same size as forty, and a group appears or goes with its members. The whole card is the way to
-	// the member's profile; its picture goes on to the head of that page.
+	// the member's profile; its picture goes on to the head of that page. Other candidates' profiles
+	// open from this same list under their own address (`here`) and pictures' prefix (`prefix`).
 	import { people } from '#lib/site/people.js';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
@@ -12,6 +13,8 @@
 	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
 
+	let { here = HERE, prefix = PREFIX }: { here?: string; prefix?: string } = $props();
+
 	const site = getSite();
 	const lang = $derived(site.lang);
 	const groups = groupsOf(people);
@@ -19,7 +22,9 @@
 	const early = firstOf(groups.flatMap((g) => g.people), 6);
 
 	let list: HTMLElement | undefined = $state();
-	comeBack(HERE, PREFIX, () => list);
+	// the address does not change while a list stands
+	// svelte-ignore state_referenced_locally
+	comeBack(here, prefix, () => list);
 </script>
 
 <svelte:head>
@@ -30,8 +35,8 @@
 
 <div class="wrap groups" bind:this={list}>
 	{#each groups as g (g.group)}
-		<section class="group" data-group={g.group} aria-labelledby="pd-g-{g.group}">
-			<h2 class="gname" id="pd-g-{g.group}" data-group-name>{groupName(g.group, lang)}</h2>
+		<section class="group" data-group={g.group} aria-labelledby="{prefix}-g-{g.group}">
+			<h2 class="gname" id="{prefix}-g-{g.group}" data-group-name>{groupName(g.group, lang)}</h2>
 			<ul class="cards">
 				{#each g.people as p (p.slug)}
 					{@const ph = photoOf(p)}
@@ -40,7 +45,7 @@
 							{#if ph}<img {...ph} sizes="(max-width: 1023px) 120px, 176px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
-							<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list)}>{p.name}</a>
+							<a href={site.to(`${here}${p.slug}/`)} onclick={() => leave(here, prefix, p.slug, list)}>{p.name}</a>
 						</h3>
 						<p class="role" lang="en" data-role>{p.role}</p>
 						{#if p.interest}

@@ -2,7 +2,7 @@
 	// D, a profile: the card's picture, a little larger, in a narrow left column, where it stays while
 	// the page moves; beside it the name, the position and what the record says of the person (research
 	// interest, the research areas of their publications, the members they have written with; for the
-	// group leader affiliation, email, education and teaching), then the publications whose author
+	// group leader affiliation, email and education), then the publications whose author
 	// lists carry the person's name. What the record does not have is not given a place. The page ends with the members
 	// before and after this one in the list.
 	import { t } from '#lib/site/copy.js';
@@ -17,7 +17,6 @@
 	import Papers from '../people-kit/Papers.svelte';
 	import { photoOf } from '../people-kit/photos.js';
 	import { groupName, neighbours } from '../people-kit/roster.js';
-	import Teaching from '../people-kit/Teaching.svelte';
 	import { tie } from '../people-kit/words.js';
 	import { HERE, PREFIX } from './here.js';
 
@@ -115,10 +114,6 @@
 			<section class="block">
 				<h2 class="h-sec">{t.education[lang]}</h2>
 				<Education />
-			</section>
-			<section class="block">
-				<h2 class="h-sec">{t.teaching[lang]}</h2>
-				<Teaching {lang} />
 			</section>
 		{/if}
 

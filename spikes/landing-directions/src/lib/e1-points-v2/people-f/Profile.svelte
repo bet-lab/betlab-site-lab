@@ -1,7 +1,7 @@
 <script lang="ts">
 	// F, a profile: the picture from the wall, larger, with the name, the position and what the person
 	// works on set beside its foot like a caption; then the record in full width (the members they have
-	// written with, the group leader's education and teaching, the publications whose author lists
+	// written with, the group leader's education, the publications whose author lists
 	// carry the person's name). What the record does not have is not shown. The page ends on the wall
 	// again, as one row of small pictures of everyone that slides sideways, this person's marked: the
 	// way to any other member.
@@ -17,7 +17,6 @@
 	import Papers from '../people-kit/Papers.svelte';
 	import { photoOf } from '../people-kit/photos.js';
 	import { groupName } from '../people-kit/roster.js';
-	import Teaching from '../people-kit/Teaching.svelte';
 	import { HERE, PREFIX } from './here.js';
 
 	let { person }: { person: Person } = $props();
@@ -108,16 +107,10 @@
 			</section>
 		{/if}
 		{#if lead}
-			<div class="pair">
-				<section class="block">
-					<h2 class="h-sec">{t.education[lang]}</h2>
-					<Education />
-				</section>
-				<section class="block">
-					<h2 class="h-sec">{t.teaching[lang]}</h2>
-					<Teaching {lang} />
-				</section>
-			</div>
+			<section class="block">
+				<h2 class="h-sec">{t.education[lang]}</h2>
+				<Education />
+			</section>
 		{/if}
 		{#if works.length}
 			<section class="block">
@@ -270,21 +263,11 @@
 	.record {
 		padding-bottom: clamp(48px, 6vw, 96px);
 	}
-	.block + .block,
-	.block + .pair,
-	.pair + .block {
+	.block + .block {
 		margin-top: clamp(48px, 5vw, 72px);
 	}
 	.block > :global(h2) {
 		margin-bottom: 18px;
-	}
-	.pair {
-		display: grid;
-		grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-		gap: 48px clamp(32px, 4vw, 72px);
-	}
-	.pair .block + .block {
-		margin-top: 0;
 	}
 	.with {
 		display: flex;
@@ -408,9 +391,6 @@
 		}
 		.interest {
 			font-size: 17px;
-		}
-		.pair {
-			grid-template-columns: 1fr;
 		}
 		.strip a {
 			width: 72px;

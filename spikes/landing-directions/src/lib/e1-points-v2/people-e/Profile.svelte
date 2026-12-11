@@ -3,7 +3,7 @@
 	// the name, the position and (for the group leader) affiliation and email beside it; under it the
 	// record in the roster's own columns — a name for each part on the left, the part on the right:
 	// research interest, the research areas of the member's publications, the members they have written
-	// with, the leader's education and teaching, the publications whose author lists carry the
+	// with, the leader's education, the publications whose author lists carry the
 	// member's name. A part the record does not have is not shown. At the foot, the lines of the members
 	// before and after this one.
 	import { t } from '#lib/site/copy.js';
@@ -18,7 +18,6 @@
 	import Papers from '../people-kit/Papers.svelte';
 	import { photoOf } from '../people-kit/photos.js';
 	import { groupName, neighbours } from '../people-kit/roster.js';
-	import Teaching from '../people-kit/Teaching.svelte';
 	import { tie } from '../people-kit/words.js';
 	import { HERE, PREFIX } from './here.js';
 	import { tintOf } from './tint.js';
@@ -108,10 +107,6 @@
 			<section class="part">
 				<h2>{t.education[lang]}</h2>
 				<Education />
-			</section>
-			<section class="part">
-				<h2>{t.teaching[lang]}</h2>
-				<Teaching {lang} />
 			</section>
 		{/if}
 		{#if works.length}
