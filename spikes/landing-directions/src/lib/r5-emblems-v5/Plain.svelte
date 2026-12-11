@@ -4,13 +4,15 @@
 	// cannot draw.
 	import { emblems, opening, still } from './forms.js';
 	import { say, to } from './copy.js';
+	import Lines from './Lines.svelte';
+	import { TAIL, areaName, openNote, short } from './lines.js';
 </script>
 
 <section class="open">
 	<img src={still(opening, 1536)} alt={opening.alt} width="1536" height="1536" fetchpriority="high" />
 	<div class="w">
 		<h1>{say.open}</h1>
-		<p>{say.openNote}</p>
+		<p><Lines text={say.openNote} keep={openNote} tail={TAIL} /></p>
 	</div>
 </section>
 
@@ -24,8 +26,8 @@
 			<li data-under>
 				<img src={still(e, 768)} alt={e.alt} width="768" height="768" loading="lazy" />
 				<div class="w">
-					<h3>{e.topic.name}</h3>
-					<p>{e.topic.about.en}</p>
+					<h3><Lines text={e.topic.name} keep={areaName} /></h3>
+					<p><Lines text={e.topic.about.en} keep={short} tail={TAIL} /></p>
 					<a class="go" href={to(`research/${e.topic.slug}/`)}>{say.explore}</a>
 				</div>
 			</li>
@@ -92,11 +94,17 @@
 	.areas {
 		padding: 0 var(--em-gut) clamp(48px, 9vw, 120px);
 	}
+	/* the heading and its link each stay on one line: the link goes under the heading when both do
+	   not fit */
 	.lh {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 24px;
+		gap: 6px 24px;
+	}
+	.lh a {
+		white-space: nowrap;
 	}
 	.lh a,
 	.go {
@@ -161,6 +169,37 @@
 		}
 		.go {
 			margin-top: 8px;
+		}
+	}
+
+	/* a phone: an area's name is too long for the column beside its picture (lines break where their
+	   meaning allows, lines.ts), so it runs over the whole row, with the picture (a little smaller)
+	   and the words under it */
+	@media (max-aspect-ratio: 1/1) and (max-width: 480px) {
+		li {
+			grid-template-columns: 96px minmax(0, 1fr);
+			grid-template-rows: auto auto 1fr;
+			align-items: start;
+		}
+		li .w {
+			display: contents;
+		}
+		li h3 {
+			grid-column: 1 / -1;
+			grid-row: 1;
+		}
+		li img {
+			grid-column: 1;
+			grid-row: 2 / span 2;
+		}
+		li p {
+			grid-column: 2;
+			grid-row: 2;
+		}
+		li .go {
+			grid-column: 2;
+			grid-row: 3;
+			justify-self: start;
 		}
 	}
 </style>

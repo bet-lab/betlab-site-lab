@@ -4,15 +4,16 @@
 	import { addressOf } from '#lib/site/context.js';
 	import { contact, lab } from '#lib/site/facts.js';
 	import { menu, say, to } from './copy.js';
+	import Lines from './Lines.svelte';
 </script>
 
 <footer>
 	<div class="who">
 		<a class="home" href={to()} aria-label="betlab, home"><Wordmark size="m" /></a>
 		<address>
-			{lab.fullName}<br />
-			{contact.place}<br />
-			{contact.address}
+			<Lines text={lab.fullName} keep={[lab.fullName]} /><br />
+			<Lines text={contact.place} keep={contact.placeParts} /><br />
+			<Lines text={contact.address} keep={contact.addressParts} />
 		</address>
 	</div>
 	<div class="ways">

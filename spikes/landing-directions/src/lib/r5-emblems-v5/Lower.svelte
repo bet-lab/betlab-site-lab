@@ -6,6 +6,8 @@
 	import { recent } from '#lib/site/topics.js';
 	import { media } from './forms.js';
 	import { say, to } from './copy.js';
+	import Lines from './Lines.svelte';
+	import { aboutHead, authors, journal, newsTitle, paperTitle, statement, venueParts } from './lines.js';
 
 	const papers = recent.filter((w) => w.type === 'journal').slice(0, 4);
 	const items = news.slice(0, 5);
@@ -23,9 +25,9 @@
 			<img class="lit" src={media('m1-glow.webp')} alt="" width="1024" height="1536" loading="lazy" />
 		</figure>
 		<div class="body" data-under>
-			<h2>{say.aboutHead}</h2>
+			<h2><Lines text={say.aboutHead} keep={aboutHead} /></h2>
 			{#each lab.statement as para (para)}
-				<p class="para">{para}</p>
+				<p class="para"><Lines text={para} keep={statement} /></p>
 			{/each}
 			<p class="links">
 				<a href={to('people/')}>{say.people}</a>
@@ -43,13 +45,14 @@
 			<h2>{say.pubsHead}</h2>
 			<ul class="list">
 				{#each papers as w (w.title)}
+					{@const v = venueParts(w.venue)}
 					<li>
 						{#if w.doi}
-							<a class="ttl" href="https://doi.org/{w.doi}">{w.title}</a>
+							<a class="ttl" href="https://doi.org/{w.doi}"><Lines text={w.title} keep={paperTitle} /></a>
 						{:else}
-							<span class="ttl">{w.title}</span>
+							<span class="ttl"><Lines text={w.title} keep={paperTitle} /></span>
 						{/if}
-						<span class="meta">{w.authors}. {w.venue}</span>
+						<span class="meta"><Lines text={`${w.authors}.`} keep={authors} /> <span class="jn"><Lines text={v.journal} keep={journal} /></span>{#if v.cite}<Lines text={` ${v.cite}`} keep={[v.cite]} />{/if}</span>
 					</li>
 				{/each}
 			</ul>
@@ -68,7 +71,7 @@
 				{#each items as n (n.date + n.title)}
 					<li>
 						<time datetime={n.date}>{when(n.date, n.until)}</time>
-						<span class="ttl">{n.title}</span>
+						<span class="ttl"><Lines text={n.title} keep={newsTitle} /></span>
 					</li>
 				{/each}
 			</ul>
@@ -219,6 +222,22 @@
 	a:focus-visible {
 		outline: 2px solid var(--em-ink);
 		outline-offset: 3px;
+	}
+
+	/* lines break where their meaning allows (lines.ts): a news item's short title in even lines,
+	   a journal's name whole where the column holds it (inside it, even lines), links on one line */
+	.dated .ttl {
+		text-wrap: balance;
+	}
+	.meta {
+		text-wrap: pretty;
+	}
+	.jn {
+		display: inline-block;
+		text-wrap: balance;
+	}
+	.links a {
+		white-space: nowrap;
 	}
 
 	@media (max-width: 700px) {

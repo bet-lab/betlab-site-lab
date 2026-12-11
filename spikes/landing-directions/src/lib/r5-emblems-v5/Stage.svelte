@@ -8,6 +8,8 @@
 	import { say, to } from './copy.js';
 	import { createPlayer } from './player.js';
 	import { TRACK, place } from './timeline.js';
+	import Lines from './Lines.svelte';
+	import { TAIL, areaName, openNote, short } from './lines.js';
 
 	let { onfail }: { onfail: () => void } = $props();
 
@@ -127,12 +129,12 @@
 			{#each forms as f, k (f.key)}
 				<div class="say" style:--k={k} inert={active !== k}>
 					{#if f.topic}
-						<h2>{f.topic.name}</h2>
-						<p>{f.topic.about.en}</p>
+						<h2><Lines text={f.topic.name} keep={areaName} /></h2>
+						<p><Lines text={f.topic.about.en} keep={short} tail={TAIL} /></p>
 						<a class="go" href={to(`research/${f.topic.slug}/`)}>{say.explore}</a>
 					{:else}
 						<h1>{say.open}</h1>
-						<p>{say.openNote}</p>
+						<p><Lines text={say.openNote} keep={openNote} tail={TAIL} /></p>
 					{/if}
 				</div>
 			{/each}
@@ -158,7 +160,11 @@
 							<span class="pic" bind:this={slots[i]}>
 								{#if i < last}<img src={still(e, 768)} alt="" width="768" height="768" />{/if}
 							</span>
-							<span class="txt"><span class="nm">{e.topic.name}</span><span class="ab">{e.topic.about.en}</span></span>
+							<span class="txt"
+								><span class="nm"><Lines text={e.topic.name} keep={areaName} /></span><span class="ab"
+									><Lines text={e.topic.about.en} keep={short} tail={TAIL} /></span
+								></span
+							>
 						</a>
 					</li>
 				{/each}
@@ -458,6 +464,21 @@
 	a:focus-visible {
 		outline: 2px solid var(--em-ink);
 		outline-offset: 3px;
+	}
+
+	/* lines break where their meaning allows. Each name in the list at the right stays on one line:
+	   where the column is narrower than the longest name, the list reaches left into the plate's
+	   empty margin. The heading over the doors and its link each stay on one line (the link goes
+	   under the heading when both do not fit). */
+	.index {
+		min-width: max-content;
+	}
+	.index a {
+		white-space: nowrap;
+	}
+	.lh {
+		flex-wrap: wrap;
+		row-gap: 4px;
 	}
 
 	/* short and wide (a phone on its side): the words keep clear of a smaller plate */

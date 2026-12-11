@@ -587,7 +587,7 @@ export const elements: BoardElement[] = [
 		at: 6.6,
 		span: [5.65, 8.1],
 		phoneAt: 6.63,
-		phoneSpan: [5.65, 8.76]
+		phoneSpan: [5.65, 8.86]
 	},
 	{
 		study: 'r5-emblems-v5',
@@ -599,7 +599,7 @@ export const elements: BoardElement[] = [
 		topic: 'general',
 		at: 8.83,
 		span: [8.1, 8.83],
-		phoneAt: 9.67,
-		phoneSpan: [8.76, 9.67]
+		phoneAt: 9.77,
+		phoneSpan: [8.86, 9.77]
 	}
 ];

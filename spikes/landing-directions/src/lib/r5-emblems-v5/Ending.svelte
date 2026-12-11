@@ -3,6 +3,8 @@
 	// the ways on into the site. The footer follows (Footer.svelte).
 	import { emblems, still } from './forms.js';
 	import { say, to } from './copy.js';
+	import Lines from './Lines.svelte';
+	import { TAIL, areaName, short } from './lines.js';
 </script>
 
 <section class="end" id="areas">
@@ -12,8 +14,8 @@
 			<li data-under>
 				<a href={to(`research/${e.topic.slug}/`)}>
 					<img src={still(e, 256)} alt="" width="256" height="256" loading="lazy" />
-					<span class="nm">{e.topic.name}</span>
-					<span class="ab">{e.topic.about.en}</span>
+					<span class="nm"><Lines text={e.topic.name} keep={areaName} /></span>
+					<span class="ab"><Lines text={e.topic.about.en} keep={short} tail={TAIL} /></span>
 				</a>
 			</li>
 		{/each}
