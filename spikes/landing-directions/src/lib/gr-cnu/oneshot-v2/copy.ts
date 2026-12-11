@@ -161,6 +161,117 @@ export const FEED: Item[] = [
 /** A date as the `datetime` of its <time>. */
 export const iso = (date: string) => date.replaceAll('.', '-');
 
+/**
+ * What the programme worked on, told the way a practice's own account tells it: a picture first, then
+ * one problem and how it was met — from the side of design (space, facade, shade, planting) or of
+ * engineering (envelope, airtightness, plant, renewables, measurement). The buildings are of every
+ * kind green remodelling reaches, not houses alone. Newest first. `photo` names a 4:5 picture in this
+ * revision's media/a/. No outcome is stated as a number.
+ */
+export type Post = { date: string; side: '설계' | '공학'; use: string; caption: string; alt: string; photo: string };
+export const ACTIVITY = {
+	title: '활동',
+	more: { label: '활동 전체 보기', href: page('activity') },
+	posts: [
+		{
+			date: '2026.12.09',
+			side: '설계',
+			use: '도서관',
+			caption: '오후 볕에 블라인드를 내린 채였던 남쪽 열람실. 바깥에 세로 루버를 달아 볕은 막고 창밖의 시야는 남겼습니다.',
+			alt: '크림색 칠의 3층 도서관. 남쪽 열람실 층의 창 바깥에 가는 세로 루버가 줄지어 달려 있고, 위층 창은 그대로다.',
+			photo: 'p1'
+		},
+		{
+			date: '2026.12.07',
+			side: '공학',
+			use: '경로당',
+			caption: '창 둘레가 늘 먼저 젖던 경로당. 새 창틀을 기밀 테이프로 벽에 잇고, 그 둘레를 외단열로 감쌌습니다.',
+			alt: '새 창틀 둘레에 검은 기밀 테이프를 붙이는 장갑 낀 손, 둘레에 고정 앵커로 붙인 회색 단열판.',
+			photo: 'p2'
+		},
+		{
+			date: '2026.12.04',
+			side: '설계',
+			use: '다세대 주택',
+			caption: '같은 단면 위에 트레이싱지를 겹쳐, 단열선이 끊기는 창 둘레와 계절마다 달라지는 볕의 각도를 함께 그렸습니다.',
+			alt: '4층 건물의 단면도 위에 트레이싱지를 겹치고, 외단열선과 차양, 해의 각도를 연필로 그린 도면. 삼각 스케일과 연필.',
+			photo: 'p5'
+		},
+		{
+			date: '2026.11.27',
+			side: '공학',
+			use: '보건소',
+			caption: '기름보일러를 걷어 낸 보건소. 옛 연통은 막고, 공기열 히트펌프를 벽 곁에 세워 배관을 기계실로 바로 이었습니다.',
+			alt: '석재를 붙인 보건소 건물 옆, 콘크리트 받침 위의 히트펌프 실외기 두 대와 벽을 따라 기계실로 들어가는 배관. 위에 막아 둔 옛 연통.',
+			photo: 'p4'
+		},
+		{
+			date: '2026.11.20',
+			side: '공학',
+			use: '다세대 주택',
+			caption: '결로가 잦은 방의 창틀에 기록계를 두고, 일주일 동안 밤낮의 온도와 습도를 모았습니다.',
+			alt: '물기 어린 창틀 위에 손이 작은 온습도 기록계를 놓고 있다. 창밖으로 눈 덮인 골목이 보인다.',
+			photo: 'n3'
+		},
+		{
+			date: '2026.11.14',
+			side: '공학',
+			use: '복지관',
+			caption: '여름이면 꼭대기 층이 달아오르던 복지관. 지붕에 태양광을 얹고, 그 사이 바닥은 볕을 되돌리는 흰 도료로 덮었습니다.',
+			alt: '갈색 타일 난간의 복지관 평지붕에 남쪽으로 기운 태양광 판이 줄지어 있고, 그 사이 바닥이 흰 도료로 칠해져 있다.',
+			photo: 'p6'
+		},
+		{
+			date: '2026.11.06',
+			side: '설계',
+			use: '어린이집',
+			caption: '쓰지 않던 어린이집 지붕을 심은 땅과 그늘 있는 놀이 마당으로 다시 짰습니다.',
+			alt: '베이지 타일의 2층 어린이집 지붕. 낮은 풀을 심은 화단과 나무 데크, 그늘을 드리우는 나무 퍼걸러.',
+			photo: 'p3'
+		},
+		{
+			date: '2026.08.21',
+			side: '설계',
+			use: '주민공동시설',
+			caption: '한낮이면 아무도 서 있지 않던 앞마당. 그늘막과 나무를 들이고, 검은 포장을 물이 스미는 밝은 블록으로 바꿨습니다.',
+			alt: '여름 오후 주민공동시설 앞마당. 벤치 위의 그늘막, 새로 심은 나무 두 그루, 밝은 투수 블록 포장.',
+			photo: 'p8'
+		}
+	] as Post[]
+};
+
+/**
+ * The programme's official notices: lectures to come, the steps of the school year, the call for
+ * the next term. Each carries the day it is about (`when`, its first day in `at`) and the day it was
+ * posted; the next to come stands first.
+ */
+export type Official = { kind: string; title: string; when: string; at: string; where?: string; date: string };
+export const NOTICES = {
+	title: '공지',
+	more: { label: '공지 전체 보기', href: page('news/notice') },
+	items: [
+		{ kind: '모집', title: '1학기 과정 지원 안내', when: '접수 12.14 월 – 12.26 토', at: '2026-12-14', date: '2026.12.08' },
+		{ kind: '학사', title: '겨울 계절학기 수강 신청', when: '12.15 화 – 12.19 토', at: '2026-12-15', date: '2026.12.05' },
+		{
+			kind: '특강',
+			title: '폭염의 건물, 차양\u00a0·\u00a0녹화\u00a0·\u00a0쿨루프를 함께 설계하기',
+			when: '12.18 금 16:00',
+			at: '2026-12-18',
+			where: '세미나실',
+			date: '2026.12.03'
+		},
+		{ kind: '행정', title: '활동 보고서 제출', when: '마감 12.22 화', at: '2026-12-22', date: '2026.12.01' },
+		{
+			kind: '특강',
+			title: '공공건축물 그린리모델링, 진단에서 준공까지',
+			when: '2027.01.08 금 15:00',
+			at: '2027-01-08',
+			where: '세미나실',
+			date: '2026.11.30'
+		}
+	] as Official[]
+};
+
 export const FOOTER = {
 	columns: [
 		{ head: '배우는 것', links: [{ label: '그린리모델링이란?', href: page('gr') }, { label: '교육과정', href: page('curriculum') }] },

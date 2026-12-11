@@ -9,13 +9,15 @@
 	import Footer from '#lib/gr-cnu/oneshot-v2/Footer.svelte';
 	import Header from '#lib/gr-cnu/oneshot-v2/Header.svelte';
 	import NewsBand from '#lib/gr-cnu/oneshot-v2/NewsBand.svelte';
+	import NewsBands from '#lib/gr-cnu/oneshot-v2/NewsBands.svelte';
+	import NewsBoard from '#lib/gr-cnu/oneshot-v2/NewsBoard.svelte';
 	import NewsList from '#lib/gr-cnu/oneshot-v2/NewsList.svelte';
 	import Stage from '#lib/gr-cnu/oneshot-v2/Stage.svelte';
 	import Still from '#lib/gr-cnu/oneshot-v2/Still.svelte';
 	import { SITE } from '#lib/gr-cnu/oneshot-v2/copy.js';
 	import { view, watch } from '#lib/gr-cnu/oneshot-v2/view.svelte.js';
 
-	const LAYOUTS = ['band', 'list'] as const;
+	const LAYOUTS = ['band', 'list', 'board', 'bands'] as const;
 	type Layout = (typeof LAYOUTS)[number];
 	const isLayout = (v: string | null): v is Layout => LAYOUTS.includes(v as Layout);
 
@@ -60,6 +62,10 @@
 		<About />
 		{#if news === 'list'}
 			<NewsList />
+		{:else if news === 'board'}
+			<NewsBoard />
+		{:else if news === 'bands'}
+			<NewsBands />
 		{:else}
 			<NewsBand />
 		{/if}
