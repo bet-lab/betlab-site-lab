@@ -28,7 +28,7 @@
 
 <ul class="pad tools">
 	{#each repos as r (r.name)}
-		<li class="hg" id={toolId(r.name)} tabindex="-1">
+		<li class="hg" id={toolId(r.name)}>
 			<div class="what" lang="en">
 				<h2>{r.name}</h2>
 				<p>{r.about}</p>
@@ -47,7 +47,7 @@
 	{/each}
 </ul>
 
-<section class="pad data" id="datasets" tabindex="-1">
+<section class="pad data" id="datasets">
 	<div class="data-head hg">
 		<h2 class="sec-h">{t.datasets[lang]}</h2>
 		<p>{t.datasetsLead[lang]}</p>

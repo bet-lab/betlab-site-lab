@@ -7,9 +7,10 @@
 	import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 	import './e3.css';
 	import type { Snippet } from 'svelte';
-	import { afterNavigate, onNavigate } from '$app/navigation';
+	import type { Attachment } from 'svelte/attachments';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { addressOf, read, setSite } from './context.js';
+	import { addressOf, read, setSite, startFrom } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -39,6 +40,36 @@
 			});
 		});
 	});
+	/**
+	 * A link to a part of the page already open (a kind of publication, a tool, the page itself from the
+	 * skip link) is a move of the router's own, not the browser's jump: the browser's jump would share
+	 * the router's entry, and a way back over it would only put the place back, leaving the keyboard
+	 * where it was. As the router's own entry, a way back brings the keyboard to the part as well. The
+	 * part already reached is reached again with no new entry, and becomes where Tab goes on from (the
+	 * router would only focus a part that takes the focus itself). This listens on the frame, so a panel
+	 * of the head line has closed first, and before the router's own handling of the click.
+	 */
+	const parts: Attachment<HTMLElement> = (node) => {
+		const toPart = (e: MouseEvent) => {
+			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+			if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+			const to = new URL(a.href);
+			if (!to.hash || to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search) return;
+			e.preventDefault();
+			if (to.hash !== location.hash) {
+				void goto(to, { state: page.state }).catch(() => {});
+				return;
+			}
+			const part = document.getElementById(decodeURIComponent(to.hash.slice(1)));
+			if (!part) return;
+			part.scrollIntoView();
+			startFrom(part);
+		};
+		node.addEventListener('click', toPart);
+		return () => node.removeEventListener('click', toPart);
+	};
+
 	setSite({
 		get lang() {
 			return at.lang;
@@ -58,7 +89,7 @@
 	<link rel="icon" href="data:," />
 </svelte:head>
 
-<div class="e3" lang={at.lang}>
+<div class="e3" lang={at.lang} {@attach parts}>
 	<a class="skip" href="#content">{t.skip[at.lang]}</a>
 	<Header />
 	<main id="content">

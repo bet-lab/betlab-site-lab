@@ -68,7 +68,7 @@
 	outline-offset: 3px;
 	border-radius: 2px;
 }
-/* a place on the page that takes the focus only to be arrived at (a link from the head line's panels) */
+/* a place on the page that takes the focus only for a moment, to be where Tab goes on from (context.ts) */
 .e3 [tabindex='-1']:focus {
 	outline: none;
 }
