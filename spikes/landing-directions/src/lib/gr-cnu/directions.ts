@@ -22,5 +22,11 @@ export const directions: Direction[] = [
 	// new direction.
 	{ slug: 'oneday', round: 3, label: 'N2', name: 'One day of a street', nameKo: '한 동네의 하루 — 멈춘 카메라 한 자리에서 스크롤이 시계가 되어, 겨울 새벽부터 열대야까지 시간마다 낡은 건물의 문제 하나가 드러나고 바탕색이 하늘을 따라간다' },
 	{ slug: 'oneshot', round: 3, label: 'N3', name: 'One walk through the street', nameKo: '한 번에 걷는 동네 — 끊기지 않는 카메라 하나가 겨울 골목에서 벽 · 찬 방 · 보일러 · 빈 옥상 · 식지 않는 골목을 지나 해 질 녘 동네로 걷고, 스크롤이 그 걸음이다' },
-	{ slug: 'oneshot-v2', round: 3, label: 'N3 v2', name: 'N3 revised: the news in one column, notices apart from activity', nameKo: 'N3 수정판 — 소식을 한 칼럼으로, 공지는 게시판으로 활동은 머무는 동안 옆으로 넘어가는 사진 띠로' }
+	{ slug: 'oneshot-v2', round: 3, label: 'N3 v2', name: 'N3 revised: the news in one column, notices apart from activity', nameKo: 'N3 수정판 — 소식을 한 칼럼으로, 공지는 게시판으로 활동은 머무는 동안 옆으로 넘어가는 사진 띠로' },
+	// Round 4: from the programme's motto (the technology and the space of carbon-neutral architecture, joined) —
+	// design and engineering answering the same problem in one picture, and an ending in three beats: the
+	// problem, the same place changed, the people the programme trains. M for motto.
+	{ slug: 'drawn', round: 4, label: 'M1', name: 'Tracing paper on the studio window', nameKo: '창에 붙인 트레이싱지 — 설계실 창의 트레이싱지를 지나 다섯 건물을 걷고, 건물마다 종이 위에 설계의 답과 공학의 답이 그어진 뒤 종이가 걷히면 고친 모습이 서며, 해 질 녘 동네가 고친 동네로 바뀐 뒤 같은 창의 종이 위에 표어가 놓인다' },
+	{ slug: 'seam', round: 4, label: 'M2', name: 'Two halves, one place', nameKo: '두 장, 한 곳 — 오래된 거리의 사진 두 장이 가로등 기둥에서 맞닿아 열리고, 다섯 분야마다 같은 건물의 설계의 답과 공학의 답이 그 장소의 기둥 · 멀리언 · 전봇대에서 맞닿으며, 끝에서 첫 거리가 같은 구도로 고쳐진 채 돌아온다' },
+	{ slug: 'hands', round: 4, label: 'M3', name: 'One problem, two answers', nameKo: '한 문제, 두 갈래의 답 — 다섯 자리의 문제를 설계와 공학이 고친 두 컷이 같은 모양에서 끊겨 잇고, 고친 보건소와 처음과 같은 옥상에서 본 고친 동네를 지나 하늘로 오르며 사업단 이름으로 닫는다' }
 ];

@@ -34,7 +34,8 @@ const concepts: Concept[] = studies.map((s) => {
 const roundTitle: Record<number, string> = {
 	1: '1차 — 계열 넷을 랜딩 한 쪽으로',
 	2: '2차 — 문제에서 시작하는 랜딩',
-	3: '3차 — 아예 다른 방향'
+	3: '3차 — 아예 다른 방향',
+	4: '4차 — 표어에서: 설계와 공학이 한 문제에 답하는 랜딩'
 };
 
 export const groups: ConceptGroup[] = rounds
