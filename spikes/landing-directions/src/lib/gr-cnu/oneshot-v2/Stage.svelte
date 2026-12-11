@@ -437,8 +437,8 @@
 		}
 	}
 	/* the last words closer together, so the programme's name, motto and house stay on the ground
-	   under the picture with room to spare */
-	@media (max-aspect-ratio: 1/1) and (max-height: 760px) {
+	   under the picture with room to spare (a square window 520px tall or less keeps the low-wide sizes) */
+	@media (max-aspect-ratio: 1/1) and (min-height: 521px) and (max-height: 760px) {
 		.title.big {
 			font-size: 22px;
 		}
