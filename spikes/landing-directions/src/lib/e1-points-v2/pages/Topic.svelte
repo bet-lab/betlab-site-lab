@@ -62,7 +62,7 @@
 {/if}
 
 {#if tools.length}
-	<section class="wrap block" id="software" tabindex="-1">
+	<section class="wrap block" id="software">
 		<div class="sec-head">
 			<h2 class="h-sec">{t.softwareInArea[lang]}</h2>
 			<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
@@ -81,7 +81,7 @@
 {/if}
 
 {#if papers.length}
-	<section class="wrap block" id="publications" tabindex="-1">
+	<section class="wrap block" id="publications">
 		<div class="sec-head">
 			<h2 class="h-sec">{t.inThisArea[lang]}</h2>
 			{#if papers.length > 6}
@@ -128,10 +128,6 @@
 		flex-basis: 100%;
 		margin-top: 8px;
 		border-bottom: 1px dotted var(--rule);
-	}
-	/* a part takes the focus when a link leads to it, without a ring around it */
-	.block[id]:focus {
-		outline: none;
 	}
 	.block[id] {
 		scroll-margin-top: calc(var(--head) + 8px);
