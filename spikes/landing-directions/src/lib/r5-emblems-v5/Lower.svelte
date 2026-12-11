@@ -104,17 +104,22 @@
 		object-fit: cover;
 	}
 	/* The light in each close view breathes as the sculptures' light does on the stage: the same
-	   six seconds, a third of a cycle apart from one view to the next. */
+	   six seconds, a third of a cycle apart from one view to the next. The layer is light on black
+	   and is only added to the picture, so a browser that cannot add it keeps the layer hidden. */
 	.lit {
 		opacity: 0;
 		mix-blend-mode: plus-lighter;
-		animation: breathe 6s ease-in-out infinite;
 	}
-	.blk:nth-child(2) .lit {
-		animation-delay: -2s;
-	}
-	.blk:nth-child(3) .lit {
-		animation-delay: -4s;
+	@supports (mix-blend-mode: plus-lighter) {
+		.lit {
+			animation: breathe 6s ease-in-out infinite;
+		}
+		.blk:nth-child(2) .lit {
+			animation-delay: -2s;
+		}
+		.blk:nth-child(3) .lit {
+			animation-delay: -4s;
+		}
 	}
 	@keyframes breathe {
 		0%,
