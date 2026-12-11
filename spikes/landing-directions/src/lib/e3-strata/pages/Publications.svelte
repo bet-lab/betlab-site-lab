@@ -25,10 +25,11 @@
 	// back or forward) changes the list once the router has kept the place being left, and before it
 	// seeks the new one: a link to one kind (#journal …) then finds its part and the focus goes there,
 	// and a way back or forward finds the place it left.
-	onNavigate(({ from, to }) => {
+	onNavigate(({ from, to, type }) => {
 		if (!to || from?.url.pathname !== to.url.pathname) return;
 		area = areaOf(to.url);
-		if (pressed?.href === to.url.href) disableScrollHandling();
+		// only the press's own move keeps the place; a way back or forward puts back the one it left
+		if (type !== 'popstate' && pressed?.href === to.url.href) disableScrollHandling();
 		else pressed = null;
 	});
 	// Arriving from another page, the list follows the address only once the page is live, after the
@@ -51,8 +52,8 @@
 
 	/** the area pressed: its move keeps the place, and the focus goes back to it */
 	let pressed: { at: HTMLElement; href: string } | null = null;
-	afterNavigate(({ to }) => {
-		if (pressed && pressed.href === to?.url.href) pressed.at.focus({ preventScroll: true });
+	afterNavigate(({ to, type }) => {
+		if (type !== 'popstate' && pressed && pressed.href === to?.url.href) pressed.at.focus({ preventScroll: true });
 		pressed = null;
 	});
 
@@ -72,7 +73,8 @@
 		const slug = topics.find((x) => x.id === next)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
-		if (next === area) return;
+		// the area shown, or the one the address already says (a way back still under way), does nothing
+		if (next === area || next === areaOf(new URL(location.href))) return;
 		const press = { at: e.currentTarget as HTMLElement, href: url.href };
 		pressed = press;
 		// a move cut short (by a way back, another link) leaves no press behind for a later one
