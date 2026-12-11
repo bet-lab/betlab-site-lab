@@ -109,7 +109,7 @@ export const elements: BoardElement[] = [
 		title: '이 미래를 만들어 갈 사람을 기른다는 끝',
 		what: '고쳐진 동네 위에서 앞의 문장이 걷히고, 끝 문장과 사업단 이름, 표어 한 줄, 전남대학교 건축학부가 놓인다.',
 		role: 'closing',
-		device: ['video', 'type'],
+		device: ['photo', 'type'],
 		topic: 'general',
 		at: 17.4,
 		phoneAt: 17.4,

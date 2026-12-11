@@ -436,4 +436,25 @@
 			line-height: 1.6;
 		}
 	}
+	/* the last words closer together, so the programme's name, motto and house stay on the ground
+	   under the picture with room to spare */
+	@media (max-aspect-ratio: 1/1) and (max-height: 760px) {
+		.title.big {
+			font-size: 22px;
+		}
+		.mark {
+			margin-top: 10px;
+			gap: 0;
+		}
+		.name {
+			font-size: 16px;
+		}
+		.motto {
+			margin-top: 2px;
+			font-size: 14px;
+		}
+		.house {
+			margin-top: 2px;
+		}
+	}
 </style>
