@@ -64,7 +64,11 @@
 			if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
 			const to = new URL(a.href);
 			if (to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search) return;
-			if (!to.hash) return;
+			if (!to.hash) {
+				if (to.href !== location.href) return;
+				e.preventDefault();
+				return over();
+			}
 			e.preventDefault();
 			if (to.hash === location.hash) return again(to.hash);
 			// the page's own state (a group a roster shows, say) goes on with it, as with the browser's jump
@@ -83,6 +87,22 @@
 			part.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
 			if (kept === null) part.removeAttribute('tabindex');
 			else part.setAttribute('tabindex', kept);
+		};
+		// A link to the page as it stands (the wordmark at home, a name on its own page, a panel's link to
+		// its page) starts the page over: the top, and Tab from the start, as the router does it. But the
+		// router writes the entry again as a new start, which gives it the count of the entry after it, and
+		// a way forward there would then not seek the place it left. So the page is set at its start here,
+		// and the entry is written again as it was; that navigation still calls off one under way and
+		// closes what the head line has open.
+		const over = () => {
+			scrollTo(0, 0);
+			const now = document.activeElement;
+			if (now instanceof HTMLElement && now !== document.body) now.blur();
+			const body = document.body;
+			body.setAttribute('tabindex', '-1');
+			body.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+			body.removeAttribute('tabindex');
+			void goto(location.href, { replace: true, reset: false });
 		};
 		// before the router's own handling of the click
 		document.addEventListener('click', toPart, true);
