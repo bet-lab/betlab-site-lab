@@ -6,7 +6,7 @@
 	import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 	import './style.css';
 	import type { Snippet } from 'svelte';
-	import { onNavigate } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { addressOf, depart, forget, read, setSite } from './context.js';
@@ -50,6 +50,28 @@
 			const q = query.toString();
 			return addressOf(at.lang, path) + (q ? `?${q}` : '');
 		}
+	});
+
+	// A link to another part of the page already open is a navigation of the router's own, not the
+	// browser's jump: a way back to it then waits for the page to follow the address (a list a choice
+	// has shortened grows again) before it seeks the place it left, and brings the focus to the part.
+	// The browser's jump would share the router's entry, and a way back over it would seek the place
+	// at once, in the page as it still is.
+	$effect(() => {
+		const toPart = (e: MouseEvent) => {
+			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+			if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+			const to = new URL(a.href);
+			if (to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search) return;
+			// the part already reached is left to the router (it goes there again, with no new entry)
+			if (!to.hash || to.hash === location.hash) return;
+			e.preventDefault();
+			void goto(to);
+		};
+		// before the router's own handling of the click
+		document.addEventListener('click', toPart, true);
+		return () => document.removeEventListener('click', toPart, true);
 	});
 
 	// One page gives way to the next in a short fade; a door's picture travels to the head of its

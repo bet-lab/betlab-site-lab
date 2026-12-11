@@ -30,8 +30,12 @@
 	let swap = $state(false);
 	/** the panel was opened by a mouse resting on its name, so a press on the name keeps it open */
 	let byHover = false;
+	/** the panel was opened by a key on its name, so the keyboard holds it even before it goes in */
+	let byKey = false;
 
 	const section = $derived(site.path.split('/')[0] || 'home');
+	/** A name stands for the page it opens there, and for the part it heads below it (an area's page, a member's). */
+	const current = (id: string) => (section !== id ? undefined : site.path.replace(/\/$/, '') === id ? 'page' : 'true');
 	const clear = $derived(overPicture && !isDrop(open) && open !== 'menu');
 
 	/**
@@ -74,27 +78,33 @@
 		settle();
 		open = null;
 		byHover = false;
+		byKey = false;
 	};
 	const show = (which: Drop) => {
 		swap = isDrop(open) && open !== which;
 		open = which;
 	};
-	/** the keyboard is inside the open panel */
-	const typing = () => isDrop(open) && !!panelOf(open)?.contains(document.activeElement);
+	/** The keyboard holds the open panel: it is inside it, or on the name a key opened it from. */
+	const typing = () => {
+		if (!isDrop(open)) return false;
+		const now = document.activeElement;
+		return !!panelOf(open)?.contains(now) || (byKey && now === buttonOf(open));
+	};
 
 	afterNavigate(close);
 	const enterDrop = (e: PointerEvent, which: Drop) => {
 		if (e.pointerType !== 'mouse') return;
 		clearTimeout(closing);
-		// a panel the keyboard is in is not taken away by a passing mouse
+		// a panel the keyboard holds is not taken away by a passing mouse
 		if (open === which || typing()) return;
 		clearTimeout(opening);
 		opening = setTimeout(
 			() => {
-				// the keyboard may have gone into the open panel while the mouse was on its way
+				// a key may have taken the panel while the mouse was on its way
 				if (typing()) return;
 				show(which);
 				byHover = true;
+				byKey = false;
 			},
 			isDrop(open) ? 40 : 90
 		);
@@ -123,27 +133,44 @@
 	const stay = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && isDrop(open)) clearTimeout(closing);
 	};
-	// The pointer last let go over a name: a click follows the release of the pointer that made it, so
-	// this tells what made the click, even while another pointer is down (Safari calls a tap's click a
-	// mouse's). A click with no release before it says it itself.
-	let released = '';
+	// What made a click is told by the press it ends: Safari calls a tap's click a mouse's, so the click
+	// alone cannot say. A press is the primary button (a touch, a pen's tip) going down and up on the
+	// same name, pointer by pointer; another button, a press cancelled (a scroll) or one long past says
+	// nothing, and a click with no press before it says it itself.
+	const downs = new Map<number, Drop>();
+	let ended: { which: Drop; type: string; at: number } | null = null;
+	const down = (e: PointerEvent, which: Drop) => {
+		if (e.button === 0) downs.set(e.pointerId, which);
+	};
+	const up = (e: PointerEvent, which: Drop) => {
+		const from = downs.get(e.pointerId);
+		downs.delete(e.pointerId);
+		if (e.button === 0 && from === which) ended = { which, type: e.pointerType, at: performance.now() };
+	};
+	const cancel = (e: PointerEvent) => {
+		downs.delete(e.pointerId);
+	};
 	/**
 	 * A press on a name opens or closes its panel. A mouse click on the name whose panel the mouse has
 	 * just opened keeps it open; a key, a tap or a pen toggles as usual, even on a screen that also has a
-	 * mouse (a tap carries a click count too, so the pointer let go is what tells them apart).
+	 * mouse (a tap carries a click count too, so the press it ends is what tells them apart). A panel a
+	 * key opened is the keyboard's until the focus leaves its name and the panel.
 	 * The name takes the focus, which Safari does not give a pressed button, so the focus is never left
 	 * on a link of the panel that goes.
 	 */
 	const press = (e: MouseEvent, which: Drop) => {
 		settle();
-		const by = released || ('pointerType' in e && (e as PointerEvent).pointerType);
-		released = '';
+		const last = ended && ended.which === which && performance.now() - ended.at < 1000 ? ended.type : '';
+		ended = null;
+		const by = last || ('pointerType' in e && (e as PointerEvent).pointerType);
 		const kept = open === which && byHover && e.detail > 0 && by === 'mouse';
 		byHover = false;
 		if (!kept) {
 			if (open === which) open = null;
 			else show(which);
 		}
+		// a key's click carries no click count; a mouse's, a tap's or a pen's always does
+		byKey = open === which && e.detail === 0;
 		buttonOf(which)?.focus({ preventScroll: true });
 	};
 	/** A link of a panel that leads to a place on the page already open closes the panel (no page change will). */
@@ -157,6 +184,7 @@
 	const toggle = (which: 'contact' | 'menu') => {
 		settle();
 		byHover = false;
+		byKey = false;
 		open = open === which ? null : which;
 	};
 	/** Contact takes the focus when pressed too (Safari does not give it), so Escape brings it back there. */
@@ -331,8 +359,10 @@
 						class:on={section === id || open === id}
 						aria-expanded={open === id}
 						aria-controls={open === id ? `e1v2-${id}` : undefined}
-						aria-current={section === id ? 'page' : undefined}
-						onpointerup={(e) => (released = e.pointerType)}
+						aria-current={current(id)}
+						onpointerdown={(e) => down(e, id)}
+						onpointerup={(e) => up(e, id)}
+						onpointercancel={cancel}
 						onclick={(e) => press(e, id)}
 						onpointerenter={(e) => enterDrop(e, id)}
 						onpointerleave={leaveDrop}>{m.name}</button
@@ -406,7 +436,7 @@
 						lang="en"
 						class:on={section === m.id}
 						href={site.to(m.path)}
-						aria-current={section === m.id ? 'page' : undefined}
+						aria-current={current(m.id)}
 						onpointerenter={enterOther}>{m.name}</a
 					>
 				{/if}
@@ -458,7 +488,7 @@
 			<nav class="wrap" aria-label={say.menuTitle[lang]}>
 				<ul class="big" lang="en">
 					{#each menu as m (m.id)}
-						<li><a href={site.to(m.path)} aria-current={section === m.id ? 'page' : undefined}>{m.name}</a></li>
+						<li><a href={site.to(m.path)} aria-current={current(m.id)}>{m.name}</a></li>
 					{/each}
 				</ul>
 				<ul class="small" lang="en">
@@ -853,7 +883,7 @@
 		font-weight: 360;
 		letter-spacing: -0.02em;
 	}
-	.big a[aria-current='page'] {
+	.big a[aria-current] {
 		color: var(--amber);
 	}
 	.small {
