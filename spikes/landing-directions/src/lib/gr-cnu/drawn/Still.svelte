@@ -24,10 +24,19 @@
 	/** The tracing paper in the studio window, in the window picture's units. */
 	const PAPER: Rect = { x: 528, y: 158, w: 584, h: 442 };
 
-	let lost = $state<Record<string, boolean>>({});
+	/** The cuts that did not come, by shape: `d3` is the wide cut of still 3, `p3` its upright one. */
+	let failed = $state<Record<string, boolean>>({});
 	/** The screen is held upright: the upright cut of every picture. */
 	const upright = new MediaQuery('(max-aspect-ratio: 1/1)', false);
 	const tall = $derived(upright.current);
+	/** A still whose cut for this shape of screen did not come (the other cut may still come, if the screen turns). */
+	const lost = $derived(
+		Object.fromEntries(
+			Object.keys(failed)
+				.filter((k) => k[0] === (tall ? 'p' : 'd'))
+				.map((k) => [k.slice(1), true])
+		) as Record<string, boolean>
+	);
 	let openW = $state(1440);
 	let openH = $state(900);
 	let endW = $state(1440);
@@ -53,9 +62,11 @@
 
 {#snippet picture(i: number, alt: string)}
 	<!-- one picture for each shape of screen; the one the screen does not show is never fetched -->
-	{#if !lost[i]}
-		<img class="pic d" class:hold-left={FX[i] < 0.2} src={still(WIDE, i)} {alt} loading="lazy" decoding="async" onerror={() => (lost[i] = true)} />
-		<img class="pic p" src={still(TALL, i)} {alt} loading="lazy" decoding="async" onerror={() => (lost[i] = true)} />
+	{#if !failed[`d${i}`]}
+		<img class="pic d" class:hold-left={FX[i] < 0.2} src={still(WIDE, i)} {alt} loading="lazy" decoding="async" onerror={() => (failed[`d${i}`] = true)} />
+	{/if}
+	{#if !failed[`p${i}`]}
+		<img class="pic p" src={still(TALL, i)} {alt} loading="lazy" decoding="async" onerror={() => (failed[`p${i}`] = true)} />
 	{/if}
 {/snippet}
 

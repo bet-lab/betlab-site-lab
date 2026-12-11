@@ -233,6 +233,8 @@
 		back.to = (building: number) => {
 			const top = scroller.getBoundingClientRect().top + scrollY;
 			scrollTo({ top: top + holdTime(building) * (scroller.offsetHeight - el.offsetHeight) });
+			// the reader goes on from the building's words, not from the strip they pressed
+			document.getElementById(`walk-${building}`)?.focus({ preventScroll: true });
 		};
 
 		return () => {
@@ -279,6 +281,7 @@
 				<div
 					class="say {s.spot} {s.ink}"
 					id={atBuilding(k) ? `walk-${k}` : undefined}
+					tabindex="-1"
 					style:--o="var(--s{k}, {k === 0 ? 1 : 0})"
 				>
 					{#if k === 0}
@@ -406,6 +409,9 @@
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
+	}
+	.say:focus {
+		outline: none;
 	}
 	.say {
 		position: absolute;

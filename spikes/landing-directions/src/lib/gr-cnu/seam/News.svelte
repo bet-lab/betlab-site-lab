@@ -14,8 +14,9 @@
 			{#each NEWS.stories as s (s.title)}
 				<li>
 					<article>
-						<a class="pic" href={NEWS.storiesMore.href} tabindex="-1" aria-hidden="true">
-							<img src={photo(s.photo)} alt="" loading="lazy" decoding="async" width="1200" height="800" />
+						<!-- the picture is a second way in for the pointer only; its words still reach a screen reader -->
+						<a class="pic" href={NEWS.storiesMore.href} tabindex="-1">
+							<img src={photo(s.photo)} alt={s.alt} loading="lazy" decoding="async" width="1200" height="800" />
 						</a>
 						<div class="words">
 							<h3><a href={NEWS.storiesMore.href}>{s.title}</a></h3>
