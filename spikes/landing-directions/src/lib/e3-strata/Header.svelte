@@ -93,9 +93,9 @@
 			byHover = true;
 		});
 	};
-	/** A mouse that only passed over a name (and stopped elsewhere in the line) does not open its panel. */
-	const leaveDrop = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' && !isDrop(open)) clearTimeout(timer);
+	/** A mouse that only passed over a name (and stopped elsewhere in the line) does not open its panel, nor put it in place of the open one. */
+	const leaveDrop = (e: PointerEvent, which: Drop) => {
+		if (e.pointerType === 'mouse' && open !== which) clearTimeout(timer);
 	};
 	/** A mouse that moves away closes the panel, unless the keyboard is inside it by then. */
 	const closeSoon = (ms: number) =>
@@ -180,7 +180,19 @@
 	    (a link to a place on the page that is open does not change the page, so nothing else closes it). */
 	const panel: Attachment<HTMLElement> = (node) => {
 		const take = (e: MouseEvent) => {
-			if (e.target instanceof Element && e.target.closest('a')) close();
+			const a = e.target instanceof Element ? e.target.closest('a') : null;
+			if (!a) return;
+			close();
+			// A link taken from the keyboard goes away with the panel. When it leads to a place on this
+			// page, the focus goes to that place, so the next Tab carries on from there.
+			const to = new URL(a.href);
+			if (e.detail !== 0 || !to.hash || to.pathname !== location.pathname || to.search !== location.search) return;
+			requestAnimationFrame(() => {
+				const place = document.getElementById(decodeURIComponent(to.hash.slice(1)));
+				if (!place) return;
+				if (!place.hasAttribute('tabindex')) place.setAttribute('tabindex', '-1');
+				place.focus({ preventScroll: true });
+			});
 		};
 		node.addEventListener('pointerenter', stay);
 		node.addEventListener('click', take);
@@ -210,7 +222,7 @@
 						onclick={(e) => press(e, id)}
 						onpointerdown={(e) => (pressedBy = e.pointerType)}
 						onpointerenter={(e) => enterDrop(e, id)}
-						onpointerleave={leaveDrop}>{m.name}</button
+						onpointerleave={(e) => leaveDrop(e, id)}>{m.name}</button
 					>
 					<!-- each panel comes right after its button, so that the keyboard reaches it next -->
 					{#if open === id}
