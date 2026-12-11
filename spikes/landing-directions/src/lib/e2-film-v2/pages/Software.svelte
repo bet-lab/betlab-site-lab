@@ -6,7 +6,7 @@
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
 	import { inkOf } from '../film/index.js';
-	import { getSite } from '../context.js';
+	import { getSite, toolId } from '../context.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -26,7 +26,7 @@
 
 	<ul class="wrap rows tools">
 		{#each repos as r (r.name)}
-			<li>
+			<li id={toolId(r.name)} tabindex="-1">
 				<div class="what" lang="en">
 					<h2 class="t-item">{r.name}</h2>
 					<p>{r.about}</p>
@@ -45,7 +45,7 @@
 		{/each}
 	</ul>
 
-	<section class="wrap sec">
+	<section class="wrap sec" id="datasets" tabindex="-1">
 		<div class="sec-head">
 			<h2 class="t-sec">{t.datasets[lang]}</h2>
 		</div>
@@ -81,6 +81,16 @@
 		gap: 8px 40px;
 		align-items: baseline;
 		padding: 22px 0 24px;
+		/* reached from the head line's Software panel: the tool comes to rest under the line */
+		scroll-margin-top: calc(var(--head) + 8px);
+	}
+	#datasets {
+		scroll-margin-top: calc(var(--head) + 32px);
+	}
+	/* A tool or the datasets take the focus when a link leads there, without a ring around the block. */
+	.tools li:focus,
+	#datasets:focus {
+		outline: none;
 	}
 	.what p {
 		margin-top: 4px;

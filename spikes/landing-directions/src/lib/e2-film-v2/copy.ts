@@ -19,7 +19,10 @@ export const say = {
 	panelWork: { en: 'Research and industry projects', ko: '연구 · 산업 과제' },
 	approach: { en: 'How the work goes', ko: '연구의 흐름' },
 	otherAreas: { en: 'Other research areas', ko: '다른 연구 분야' },
-	backToNews: { en: 'All news and posts', ko: '소식 · 글 전체' }
+	backToNews: { en: 'All news and posts', ko: '소식 · 글 전체' },
+	pubsPanel: { en: 'Papers and writing from the lab', ko: '연구실의 논문과 글' },
+	latest: { en: 'Latest', ko: '최근' },
+	toolsPanel: { en: 'Tools the lab builds and shares as open source', ko: '연구실이 만들어 오픈소스로 공개한 도구' }
 } as const satisfies Record<string, Text>;
 
 /** What a frame shows, for someone who cannot see it. */

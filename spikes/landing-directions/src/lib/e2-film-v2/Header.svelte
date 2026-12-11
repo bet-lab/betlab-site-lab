@@ -1,7 +1,9 @@
 <script lang="ts">
 	// The head line: the wordmark and the five menu names on the left, the language pair and the
-	// Contact button on the right. Research opens a strip of the film's five frames; Contact opens a
-	// small panel with the two ways to write to the lab, each leading to its own page.
+	// Contact button on the right. Research, Publications and Software each open a panel on the film's
+	// own ground under the line: the five frames of the film, the three kinds of publication with the
+	// latest paper of each, the lab's open-source tools. Contact opens a small panel with the two ways
+	// to write to the lab, each leading to its own page.
 	// Over the film the line is clear and its words white. Over paper it is paper, no taller than the
 	// line itself; what scrolls up to it thins out before it gets there (motion.ts).
 	import { tick } from 'svelte';
@@ -9,8 +11,9 @@
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
-	import { topics } from '#lib/site/topics.js';
-	import { addressOf, getSite, media } from './context.js';
+	import { repos } from '#lib/site/facts.js';
+	import { recent, topics } from '#lib/site/topics.js';
+	import { addressOf, getSite, media, toolId } from './context.js';
 	import { say } from './copy.js';
 	import { still } from './film/index.js';
 	import Held from './Held.svelte';
@@ -20,55 +23,138 @@
 	const site = getSite();
 	const lang = $derived(site.lang);
 
-	type Open = 'research' | 'contact' | 'menu' | null;
+	/** The menu names that open a panel under the head line. */
+	type Drop = 'research' | 'publications' | 'software';
+	type Open = Drop | 'contact' | 'menu' | null;
+	const isDrop = (o: string | null): o is Drop => o === 'research' || o === 'publications' || o === 'software';
 	let open: Open = $state(null);
+	/** The panel was opened by a mouse resting on its name, so a press on the name keeps it open. */
+	let byHover = false;
 	/** What is behind the line: a film frame, the film's slate (the doors, the foot), or paper. */
 	let ground = $state<'film' | 'slate' | 'paper'>('film');
 
 	const section = $derived(site.path.split('/')[0] || 'home');
-	const dark = $derived(ground !== 'paper' || open === 'research' || open === 'menu');
+	const covered = $derived(isDrop(open) || open === 'menu');
+	const dark = $derived(ground !== 'paper' || covered);
 	const wayLine = { students: say.panelStudy, collaboration: say.panelWork } as const;
 
-	let researchButton: HTMLButtonElement | undefined = $state();
-	let researchPanel: HTMLElement | undefined = $state();
+	// The latest paper of each kind, in the order of the Publications page.
+	const kinds = (['journal', 'conference', 'other'] as const).map((id) => {
+		const last = recent.find((w) => w.type === id);
+		return { id, year: last?.year, title: last?.title };
+	});
+
+	const buttonOf = (o: Drop) => document.getElementById(`e2-to-${o}`);
+	let dropPanel: HTMLElement | undefined = $state();
 	let contactButton: HTMLButtonElement | undefined = $state();
 	let contactWrap: HTMLElement | undefined = $state();
 	let menuButton: HTMLButtonElement | undefined = $state();
 
-	// The Research panel also opens when a mouse rests on its name and closes a moment after the
-	// mouse has left the head line and the panel. Touch and keyboard use the click.
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const wait = (ms: number, then: () => void) => {
-		clearTimeout(timer);
-		timer = setTimeout(then, ms);
+	// A panel also opens when a mouse rests on its name, and closes a moment after the mouse has left
+	// the head line and the panel. With one panel open, the next name takes its place at once. Touch
+	// and keyboard use the press. An opening the mouse asks for and a closing it asks for wait apart,
+	// so that dropping one never drops the other.
+	let opening: ReturnType<typeof setTimeout> | undefined;
+	let closing: ReturnType<typeof setTimeout> | undefined;
+	const settle = () => {
+		clearTimeout(opening);
+		clearTimeout(closing);
 	};
+	/** The open panel was opened by a key on its name, so the keyboard holds it before it has gone in. */
+	let byKey = false;
 	const close = () => {
-		clearTimeout(timer);
+		settle();
 		open = null;
+		byHover = false;
+		byKey = false;
 	};
 	afterNavigate(close);
-
-	const enterResearch = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse') wait(90, () => (open = 'research'));
+	/** The keyboard holds the open panel: it is inside it, or on the name a key opened it from. */
+	const typing = () => {
+		if (!isDrop(open)) return false;
+		const now = document.activeElement;
+		return !!dropPanel?.contains(now) || (byKey && now === buttonOf(open));
 	};
-	const closeSoon = (ms: number) =>
-		wait(ms, () => {
-			if (!researchPanel?.contains(document.activeElement)) close();
-		});
+
+	const enterDrop = (e: PointerEvent, which: Drop) => {
+		if (e.pointerType !== 'mouse') return;
+		clearTimeout(closing);
+		// A panel the keyboard is in is not taken away by a passing mouse, not even by one that was on
+		// its way before the keyboard went in.
+		if (open === which || typing()) return;
+		clearTimeout(opening);
+		opening = setTimeout(
+			() => {
+				if (typing()) return;
+				open = which;
+				byHover = true;
+				byKey = false;
+			},
+			isDrop(open) ? 40 : 90
+		);
+	};
+	/** A mouse that leaves a name before its panel has opened does not open it. */
+	const leaveDrop = (e: PointerEvent) => {
+		if (e.pointerType === 'mouse') clearTimeout(opening);
+	};
+	/** A mouse that moves away closes the panel, unless the keyboard is inside it by then. */
+	const closeSoon = (ms: number) => {
+		clearTimeout(closing);
+		closing = setTimeout(() => {
+			if (!typing()) close();
+		}, ms);
+	};
+	// A name without a panel closes the open one, and a mouse passing over a name on its way to
+	// another does not open that one.
 	const enterOther = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' && open === 'research') closeSoon(120);
+		if (e.pointerType !== 'mouse') return;
+		clearTimeout(opening);
+		if (isDrop(open)) closeSoon(120);
 	};
 	const leaveHead = (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
-		if (open === 'research') closeSoon(220);
-		else clearTimeout(timer);
+		clearTimeout(opening);
+		if (isDrop(open)) closeSoon(220);
 	};
 	const stay = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' && open === 'research') clearTimeout(timer);
+		if (e.pointerType === 'mouse' && isDrop(open)) clearTimeout(closing);
 	};
-	const toggle = (which: Exclude<Open, null>) => {
-		clearTimeout(timer);
+	/**
+	 * A press on a name opens or closes its panel. A mouse click on the name whose panel the mouse has
+	 * just opened keeps it open; a key, a tap or a pen toggles as usual, even on a screen that also has a
+	 * mouse (a tap carries a click count too, so the pointer that pressed is what tells them apart).
+	 * The name takes the focus, which Safari does not give a pressed button, so the focus is never left
+	 * on a link of the panel that goes.
+	 */
+	let pressedBy = '';
+	const press = (e: MouseEvent, which: Drop) => {
+		settle();
+		const kept = open === which && byHover && e.detail > 0 && pressedBy === 'mouse';
+		pressedBy = '';
+		byHover = false;
+		if (!kept) open = open === which ? null : which;
+		// A key press carries no click count; a mouse, a tap or a pen always does.
+		byKey = open === which && e.detail === 0;
+		buttonOf(which)?.focus({ preventScroll: true });
+	};
+	/** A link of a panel that leads to a place on the page already open closes the panel (no page change will). */
+	const follow = (e: MouseEvent) => {
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		const a = (e.target as Element).closest('a');
+		if (!a) return;
+		const to = new URL(a.href);
+		if (to.pathname === location.pathname && to.search === location.search) close();
+	};
+	const toggle = (which: 'contact' | 'menu') => {
+		settle();
+		byHover = false;
+		byKey = false;
 		open = open === which ? null : which;
+	};
+	/** Contact takes the focus when pressed too (Safari does not give it), so Escape brings it back there. */
+	const pressContact = () => {
+		toggle('contact');
+		contactButton?.focus({ preventScroll: true });
 	};
 
 	let node: HTMLElement | undefined;
@@ -85,20 +171,21 @@
 
 	const head: Attachment<HTMLElement> = (el) => {
 		node = el;
-		// The Research panel sits below the whole line, so the tab order is stitched by hand: from the
-		// Research name into the panel, and out of the panel's last link to the next menu name.
+		// A panel sits below the whole line, so the tab order is stitched by hand: from the menu name
+		// into its panel, and out of the panel's last link to the next menu name.
 		const onTab = (e: KeyboardEvent) => {
-			if (open !== 'research' || !researchPanel || !researchButton) return;
-			const links = [...researchPanel.querySelectorAll<HTMLElement>('a[href]')];
+			const button = isDrop(open) ? buttonOf(open) : null;
+			if (!button || !dropPanel) return;
+			const links = [...dropPanel.querySelectorAll<HTMLElement>('a[href]')];
 			const now = document.activeElement;
 			const go = (to: Element | null | undefined) => {
 				if (!(to instanceof HTMLElement)) return;
 				e.preventDefault();
 				to.focus();
 			};
-			if (!e.shiftKey && now === researchButton) go(links[0]);
-			else if (e.shiftKey && now === links[0]) go(researchButton);
-			else if (!e.shiftKey && now === links.at(-1)) go(researchButton.nextElementSibling);
+			if (!e.shiftKey && now === button) go(links[0]);
+			else if (e.shiftKey && now === links[0]) go(button);
+			else if (!e.shiftKey && now === links.at(-1)) go(button.nextElementSibling);
 		};
 		const shows = (x: Element) => x.getClientRects().length > 0;
 		// The sheet covers the page, so while it is open Tab goes round the head line and the sheet
@@ -114,11 +201,15 @@
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Tab') return open === 'menu' ? round(e) : onTab(e);
 			if (e.key !== 'Escape') return;
-			clearTimeout(timer);
+			settle();
 			if (!open) return;
-			const back = open === 'research' ? researchButton : open === 'contact' ? contactButton : menuButton;
+			// The focus goes back to the name only from inside what closes, never from the page.
+			const back = isDrop(open) ? buttonOf(open) : open === 'contact' ? contactButton : menuButton;
+			const area = isDrop(open) ? dropPanel : open === 'contact' ? contactWrap : el;
+			const now = document.activeElement;
+			const held = now === back || !!area?.contains(now);
 			close();
-			back?.focus();
+			if (held) back?.focus();
 		};
 		// The control of the head line that held the focus, kept because a change of width can hide it
 		// (and drop the focus) before the change is told.
@@ -134,12 +225,11 @@
 			const now = e.target;
 			held = now instanceof HTMLElement && el.contains(now) ? now : null;
 			if (!open || !(now instanceof Node)) return;
-			const inside =
-				open === 'research'
-					? now === researchButton || researchPanel?.contains(now)
-					: open === 'contact'
-						? contactWrap?.contains(now)
-						: el.contains(now);
+			const inside = isDrop(open)
+				? now === buttonOf(open) || dropPanel?.contains(now)
+				: open === 'contact'
+					? contactWrap?.contains(now)
+					: el.contains(now);
 			if (!inside) close();
 		};
 		const narrow = matchMedia('(max-width: 900px)');
@@ -149,7 +239,8 @@
 			const href = was.getAttribute('href');
 			const same = href && [...el.querySelectorAll('a')].find((a) => a.getAttribute('href') === href && shows(a));
 			if (same) return same;
-			return href?.includes('/contact/') ? contactButton : researchButton;
+			if (href?.includes('/contact/')) return contactButton;
+			return buttonOf(href?.includes('/publications/') ? 'publications' : href?.includes('/software/') ? 'software' : 'research');
 		};
 		const onWidth = async () => {
 			const now = document.activeElement;
@@ -184,12 +275,17 @@
 			removeEventListener('scroll', onScroll);
 			removeEventListener('resize', onScroll);
 			if (raf) cancelAnimationFrame(raf);
-			clearTimeout(timer);
+			settle();
 		};
 	};
+	/** The panel keeps itself open once the mouse is in it, and closes for a link to the page already open. */
 	const panel: Attachment<HTMLElement> = (el) => {
 		el.addEventListener('pointerenter', stay);
-		return () => el.removeEventListener('pointerenter', stay);
+		el.addEventListener('click', follow);
+		return () => {
+			el.removeEventListener('pointerenter', stay);
+			el.removeEventListener('click', follow);
+		};
 	};
 	afterNavigate(() => measure());
 </script>
@@ -204,31 +300,38 @@
 	{/each}
 {/snippet}
 
-<header class="top" class:dark class:slate={ground === 'slate'} class:solid={open === 'research' || open === 'menu'} {@attach head}>
+<header class="top" class:dark class:slate={ground === 'slate'} class:solid={covered} {@attach head}>
 	<div class="wrap bar">
 		<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="m" /></a>
 
 		<nav class="main" aria-label="Main">
-			<button
-				bind:this={researchButton}
-				type="button"
-				class="item"
-				lang="en"
-				class:on={section === 'research' || open === 'research'}
-				aria-expanded={open === 'research'}
-				aria-controls="e2-research"
-				onclick={() => toggle('research')}
-				onpointerenter={enterResearch}>Research</button
-			>
-			{#each menu.slice(1) as m (m.id)}
-				<a
-					class="item"
-					lang="en"
-					class:on={section === m.id}
-					href={site.to(m.path)}
-					aria-current={section === m.id ? 'page' : undefined}
-					onpointerenter={enterOther}>{m.name}</a
-				>
+			{#each menu as m (m.id)}
+				{#if isDrop(m.id)}
+					{@const id = m.id}
+					<button
+						id="e2-to-{id}"
+						type="button"
+						class="item"
+						lang="en"
+						class:on={section === id || open === id}
+						aria-expanded={open === id}
+						aria-controls={open === id ? `e2-${id}` : undefined}
+						aria-current={section === id ? 'page' : undefined}
+						onpointerdown={(e) => (pressedBy = e.pointerType)}
+						onclick={(e) => press(e, id)}
+						onpointerenter={(e) => enterDrop(e, id)}
+						onpointerleave={leaveDrop}>{m.name}</button
+					>
+				{:else}
+					<a
+						class="item"
+						lang="en"
+						class:on={section === m.id}
+						href={site.to(m.path)}
+						aria-current={section === m.id ? 'page' : undefined}
+						onpointerenter={enterOther}>{m.name}</a
+					>
+				{/if}
 			{/each}
 		</nav>
 
@@ -241,8 +344,8 @@
 					class="contact"
 					lang="en"
 					aria-expanded={open === 'contact'}
-					aria-controls="e2-contact"
-					onclick={() => toggle('contact')}>Contact</button
+					aria-controls={open === 'contact' ? 'e2-contact' : undefined}
+					onclick={pressContact}>Contact</button
 				>
 				{#if open === 'contact'}
 					<div class="cpanel" id="e2-contact">
@@ -256,27 +359,74 @@
 					</div>
 				{/if}
 			</div>
-			<button bind:this={menuButton} type="button" class="menu" aria-expanded={open === 'menu'} aria-controls="e2-menu" onclick={() => toggle('menu')}
-				>{open === 'menu' ? t.close[lang] : t.menuButton[lang]}</button
+			<button
+				bind:this={menuButton}
+				type="button"
+				class="menu"
+				aria-expanded={open === 'menu'}
+				aria-controls={open === 'menu' ? 'e2-menu' : undefined}
+				onclick={() => toggle('menu')}>{open === 'menu' ? t.close[lang] : t.menuButton[lang]}</button
 			>
 		</div>
 	</div>
 
-	{#if open === 'research'}
-		<div bind:this={researchPanel} class="panel" id="e2-research" {@attach panel}>
+	{#if isDrop(open)}
+		<div bind:this={dropPanel} class="panel" id="e2-{open}" {@attach panel}>
 			<div class="wrap">
-				<ul class="frames">
-					{#each topics as topic (topic.id)}
-						<li>
-							<a href={site.to(`research/${topic.slug}/`)} onclick={(e) => carry(e, e.currentTarget.querySelector<HTMLElement>('.shot'))}>
-								<span class="shot"><img src={media(still(topic.id, 's'))} alt="" loading="lazy" decoding="async" /></span>
-								<strong lang="en"><Held parts={nameParts(topic)} /></strong>
-								<span class="about"><Held text={topic.about[lang]} /></span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-				<p class="foot"><a class="all" href={site.to('research/')}>{t.allAreas[lang]}</a></p>
+				{#if open === 'research'}
+					<ul class="frames">
+						{#each topics as topic (topic.id)}
+							<li>
+								<a href={site.to(`research/${topic.slug}/`)} onclick={(e) => carry(e, e.currentTarget.querySelector<HTMLElement>('.shot'))}>
+									<span class="shot"><img src={media(still(topic.id, 's'))} alt="" loading="lazy" decoding="async" /></span>
+									<strong lang="en"><Held parts={nameParts(topic)} /></strong>
+									<span class="about"><Held text={topic.about[lang]} /></span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+					<p class="foot"><a class="all" href={site.to('research/')}>{t.allAreas[lang]}</a></p>
+				{:else if open === 'publications'}
+					<div class="cols">
+						<div class="intro">
+							<p class="say"><Held text={say.pubsPanel[lang]} /></p>
+							<p class="also"><a class="all" href={site.to('publications/')}>{t.allPapers[lang]}</a></p>
+						</div>
+						<ul class="list">
+							{#each kinds as k (k.id)}
+								<li>
+									<a href="{site.to('publications/')}#{k.id}">
+										<strong>{t.pubKinds[k.id][lang]}</strong>
+										{#if k.title}
+											<span class="when">{say.latest[lang]} · <span class="num">{k.year}</span></span>
+											<span class="title" lang="en"><Held text={k.title} /></span>
+										{/if}
+									</a>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{:else}
+					<div class="cols">
+						<div class="intro">
+							<p class="say"><Held text={say.toolsPanel[lang]} /></p>
+							<p class="also">
+								<a class="all" href={site.to('software/')}>{t.allSoftware[lang]}</a>
+								<a class="all" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>
+							</p>
+						</div>
+						<ul class="list tools" lang="en">
+							{#each repos as r (r.name)}
+								<li>
+									<a href="{site.to('software/')}#{toolId(r.name)}">
+										<strong>{r.name}</strong>
+										<span class="about"><Held text={r.about} /></span>
+									</a>
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
 			</div>
 		</div>
 	{/if}
@@ -304,7 +454,7 @@
 		</div>
 	{/if}
 </header>
-{#if open === 'research' || open === 'menu'}
+{#if covered}
 	<div class="scrim" aria-hidden="true"></div>
 {/if}
 
@@ -519,7 +669,7 @@
 	.frames a:focus-visible img {
 		transform: scale(1.045);
 	}
-	.frames strong {
+	.panel strong {
 		font-weight: 480;
 		font-size: 16px;
 		line-height: 1.25;
@@ -528,8 +678,8 @@
 		text-decoration-thickness: 1px;
 		transition: text-decoration-color 0.18s var(--ease);
 	}
-	.frames a:hover strong,
-	.frames a:focus-visible strong {
+	.panel a:hover strong,
+	.panel a:focus-visible strong {
 		text-decoration-color: currentColor;
 	}
 	.about {
@@ -537,8 +687,75 @@
 		line-height: 1.4;
 		color: var(--on-film-2);
 	}
+	/* Publications and Software keep the strip's five columns: what the panel holds over the first
+	   two, its items over the last three, so a column's edge stays put when one panel takes another's
+	   place. */
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 14px;
+		align-items: start;
+	}
+	.intro {
+		grid-column: 1 / 3;
+	}
+	.say {
+		max-width: 16em;
+		font-size: 20px;
+		line-height: 1.3;
+		font-weight: 470;
+		font-stretch: 90%;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+	.panel:lang(ko) .say {
+		font-stretch: 100%;
+		letter-spacing: -0.02em;
+		line-height: 1.4;
+	}
+	.list {
+		grid-column: 3 / 6;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 22px 14px;
+	}
+	/* Each item stands under a hairline of its own, the way the frames stand in their strip. */
+	.list a {
+		display: grid;
+		gap: 3px;
+		padding-top: 12px;
+		border-top: 1px solid rgb(255 255 255 / 0.16);
+		transition: border-color 0.18s var(--ease);
+	}
+	.list a:hover,
+	.list a:focus-visible {
+		border-top-color: rgb(255 255 255 / 0.6);
+	}
+	/* The focus ring keeps square corners here, so the hairline never bends at its ends. */
+	.list a:focus-visible {
+		border-radius: 0;
+	}
+	.when {
+		font-size: 13.5px;
+		line-height: 1.4;
+		color: var(--on-film-2);
+	}
+	.title {
+		margin-top: 6px;
+		font-size: 14.5px;
+		line-height: 1.42;
+		color: rgb(255 255 255 / 0.9);
+	}
 	.foot {
 		margin-top: 22px;
+		font-size: 15px;
+	}
+	/* Where the whole of the section is, right under what the panel holds. */
+	.also {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 26px;
+		margin-top: 14px;
 		font-size: 15px;
 	}
 	.all {
@@ -608,6 +825,18 @@
 		}
 		.menu {
 			display: block;
+		}
+	}
+	/* Below this a fifth of the line is too narrow for a tool's one-line description: what the panel
+	   holds goes over its items, which then share the whole width. */
+	@media (max-width: 1400px) {
+		.cols {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 18px;
+		}
+		.intro,
+		.list {
+			grid-column: auto;
 		}
 	}
 	@media (max-width: 1100px) and (min-width: 901px) {
