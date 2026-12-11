@@ -1,11 +1,12 @@
 <script lang="ts">
 	// A member's publications: the kinds in their order (journal articles, conference papers, other),
-	// and in each the years, newest first. Each paper is the site's own row, with where it appeared
-	// under the title. A kind with no paper is not shown.
+	// and in each the years, newest first, beside the papers (above them where the column is narrow).
+	// Each paper is the site's own row, with where it appeared under the title and set to break only
+	// where the meaning does. A kind with no paper is not shown.
 	import { t } from '#lib/site/copy.js';
 	import type { Lang } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
-	import WorkRow from '../WorkRow.svelte';
+	import PaperRow from './PaperRow.svelte';
 
 	let { works, lang }: { works: Work[]; lang: Lang } = $props();
 
@@ -22,21 +23,23 @@
 	const parts = $derived(kinds.map((id) => ({ id, years: byYear(works.filter((w) => w.type === id)) })).filter((k) => k.years.length > 0));
 </script>
 
-{#each parts as k (k.id)}
-	<section class="kind">
-		<h3>{t.pubKinds[k.id][lang]}</h3>
-		{#each k.years as y (y.year)}
-			<div class="in-year">
-				<p class="yr">{y.year}</p>
-				<ul class="rows">
-					{#each y.items as w (w.title + w.venue)}
-						<WorkRow work={w} stack />
-					{/each}
-				</ul>
-			</div>
-		{/each}
-	</section>
-{/each}
+<div class="papers">
+	{#each parts as k (k.id)}
+		<section class="kind">
+			<h3>{t.pubKinds[k.id][lang]}</h3>
+			{#each k.years as y (y.year)}
+				<div class="in-year">
+					<p class="yr">{y.year}</p>
+					<ul class="rows">
+						{#each y.items as w (w.title + w.venue)}
+							<PaperRow work={w} />
+						{/each}
+					</ul>
+				</div>
+			{/each}
+		</section>
+	{/each}
+</div>
 
 <style>
 	.kind + .kind {
@@ -66,7 +69,11 @@
 		color: var(--ink-2);
 		font-variant-numeric: tabular-nums;
 	}
-	@media (max-width: 640px) {
+	/* where the column is narrow, the year goes above its papers and the papers take the width */
+	.papers {
+		container-type: inline-size;
+	}
+	@container (max-width: 640px) {
 		.in-year {
 			grid-template-columns: 1fr;
 		}

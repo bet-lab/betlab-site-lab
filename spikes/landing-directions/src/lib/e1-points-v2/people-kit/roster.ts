@@ -4,8 +4,10 @@
 // forty go through the same code.
 import { asset } from '$app/paths';
 import { t } from '#lib/site/copy.js';
+import { leader } from '#lib/site/facts.js';
 import type { Person } from '#lib/site/people.js';
 import type { Lang, Text } from '#lib/site/topics.js';
+import { keepWhole } from './words.js';
 
 /** The name of a group of members, in both languages. */
 const groupNames: Record<string, Text> = {
@@ -46,3 +48,7 @@ const file = asset as unknown as (path: string) => string;
 
 /** The address of a member's picture, or none (the frame then shows its fill). */
 export const photoOf = (p: Person) => (p.photo ? file(p.photo) : undefined);
+
+const school = leader.affiliation.split(', ').at(-1) ?? '';
+/** a paragraph of the lab's statement in pieces, with the university's name kept on one line */
+export const statementParts = (text: string) => keepWhole(text, school ? [school] : []);

@@ -56,15 +56,19 @@
 		<p class="label">{groupName(p.group, lang)}</p>
 		<h1 lang="en">{p.name}</h1>
 		<p class="role" lang="en">{p.role}</p>
-		{#if lead}
-			<p class="at" lang="en">
-				{#each leader.affiliation.split(', ') as part, i (part)}{i ? ', ' : ''}<span class="unit">{part}</span>{/each}
-			</p>
-		{/if}
-		{#if p.email}
-			<p class="mail" lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></p>
-		{/if}
 	</div>
+	{#if lead || p.email}
+		<div class="reach">
+			{#if lead}
+				<p class="at" lang="en">
+					{#each leader.affiliation.split(', ') as part, i (part)}{i ? ', ' : ''}<span class="unit">{part}</span>{/each}
+				</p>
+			{/if}
+			{#if p.email}
+				<p class="mail" lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></p>
+			{/if}
+		</div>
+	{/if}
 	{#if p.interest || areas.length}
 		<div class="works-on">
 			{#if p.interest}
@@ -150,9 +154,10 @@
 		grid-template-areas:
 			'pic .'
 			'pic cap'
+			'pic reach'
 			'pic on';
-		grid-template-rows: 1fr auto auto;
-		gap: 24px clamp(32px, 4vw, 72px);
+		grid-template-rows: 1fr auto auto auto;
+		gap: 0 clamp(32px, 4vw, 72px);
 		margin-top: clamp(24px, 3vw, 40px);
 		padding-bottom: clamp(48px, 5vw, 80px);
 	}
@@ -194,16 +199,22 @@
 		line-height: 1.4;
 		text-wrap: balance;
 	}
-	.at {
+	.reach {
+		grid-area: reach;
 		margin-top: 2px;
+	}
+	.at {
 		font-size: 17px;
 		color: var(--ink-2);
 	}
 	.unit {
-		display: inline-block;
+		white-space: nowrap;
+	}
+	.at + .mail,
+	.mail:first-child {
+		margin-top: 16px;
 	}
 	.mail {
-		margin-top: 16px;
 		font-size: 16px;
 	}
 	.works-on {
@@ -211,7 +222,7 @@
 		max-width: 760px;
 		display: grid;
 		gap: 16px;
-		margin-top: 28px;
+		margin-top: 52px;
 		padding-top: 22px;
 		border-top: 1px dotted var(--rule);
 	}
@@ -351,15 +362,25 @@
 			grid-template-columns: minmax(0, 0.44fr) minmax(0, 0.56fr);
 			grid-template-areas:
 				'pic cap'
+				'reach reach'
 				'on on';
-			grid-template-rows: auto auto;
-			gap: 18px;
+			grid-template-rows: auto;
+			gap: 0 18px;
+		}
+		.reach {
+			margin-top: 22px;
+		}
+		.at + .mail {
+			margin-top: 12px;
+		}
+		.mail:first-child {
+			margin-top: 0;
 		}
 		.caption {
 			align-self: end;
 		}
 		.works-on {
-			margin-top: 6px;
+			margin-top: 24px;
 		}
 		h1 {
 			font-size: clamp(26px, 6.8vw, 32px);

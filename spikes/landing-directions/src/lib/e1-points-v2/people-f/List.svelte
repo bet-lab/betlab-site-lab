@@ -12,7 +12,7 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { groupName, groupsOf, photoOf } from '../people-kit/roster.js';
+	import { groupName, groupsOf, photoOf, statementParts } from '../people-kit/roster.js';
 	import { say } from './copy.js';
 	import { HERE, PREFIX } from './here.js';
 
@@ -36,7 +36,7 @@
 	<h1 class="h-page" lang="en">People</h1>
 	<div class="statement" lang="en">
 		{#each lab.statement as p (p)}
-			<p>{p}</p>
+			<p>{#each statementParts(p) as part, i (i)}{#if part.keep}<span class="nw">{part.text}</span>{:else}{part.text}{/if}{/each}</p>
 		{/each}
 	</div>
 </section>
@@ -253,5 +253,8 @@
 		.over {
 			transform: none;
 		}
+	}
+	.nw {
+		white-space: nowrap;
 	}
 </style>

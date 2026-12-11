@@ -17,6 +17,7 @@
 	import Papers from '../people-kit/Papers.svelte';
 	import { groupName, neighbours, photoOf } from '../people-kit/roster.js';
 	import Teaching from '../people-kit/Teaching.svelte';
+	import { tie } from '../people-kit/words.js';
 	import { HERE, PREFIX } from './here.js';
 
 	let { person }: { person: Person } = $props();
@@ -52,15 +53,20 @@
 		<p class="label">{groupName(p.group, lang)}</p>
 		<h1 lang="en">{p.name}</h1>
 		<p class="role" lang="en">{p.role}</p>
-		{#if lead}
-			<p class="at" lang="en">
-				{#each leader.affiliation.split(', ') as part, i (part)}{i ? ', ' : ''}<span class="unit">{part}</span>{/each}
-			</p>
-		{/if}
-		{#if p.email}
-			<p class="mail" lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></p>
-		{/if}
 	</header>
+
+	{#if lead || p.email}
+		<div class="reach">
+			{#if lead}
+				<p class="at" lang="en">
+					{#each leader.affiliation.split(', ') as part, i (part)}{i ? ', ' : ''}<span class="unit">{part}</span>{/each}
+				</p>
+			{/if}
+			{#if p.email}
+				<p class="mail" lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></p>
+			{/if}
+		</div>
+	{/if}
 
 	<div class="body">
 		{#if p.interest || areas.length || coauthors.length}
@@ -128,12 +134,13 @@
 	<nav class="wrap others" aria-label={say.between[lang]}>
 		{#each ways as w (w.side)}
 			{@const wsrc = photoOf(w.who)}
+			{@const [oHead, oEnd] = tie(w.who.role)}
 			<a class="other {w.side}" href={site.to(`${HERE}${w.who.slug}/`)}>
 				<span class="mini">{#if wsrc}<img src={wsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
 				<span class="text">
 					<span class="label">{say[w.side][lang]}</span>
 					<span class="oname" lang="en">{w.who.name}</span>
-					<span class="orole" lang="en">{w.who.role}</span>
+					<span class="orole" lang="en">{oHead}<span class="unit">{oEnd}</span></span>
 				</span>
 			</a>
 		{/each}
@@ -153,8 +160,9 @@
 		grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
 		grid-template-areas:
 			'side who'
+			'side reach'
 			'side body';
-		grid-template-rows: auto 1fr;
+		grid-template-rows: auto auto 1fr;
 		gap: 0 clamp(40px, 5.6vw, 104px);
 		margin-top: clamp(24px, 3vw, 40px);
 		padding-bottom: clamp(64px, 8vw, 120px);
@@ -185,7 +193,10 @@
 
 	.who {
 		grid-area: who;
-		padding-bottom: 36px;
+	}
+	.reach {
+		grid-area: reach;
+		margin-top: 4px;
 	}
 	.who h1 {
 		margin-top: 10px;
@@ -204,21 +215,24 @@
 		text-wrap: balance;
 	}
 	.at {
-		margin-top: 4px;
 		font-size: 17px;
 		color: var(--ink-2);
 	}
 	.unit {
-		display: inline-block;
+		white-space: nowrap;
+	}
+	.at + .mail,
+	.mail:first-child {
+		margin-top: 18px;
 	}
 	.mail {
-		margin-top: 18px;
 		font-size: 16px;
 	}
 
 	.body {
 		grid-area: body;
 		min-width: 0;
+		padding-top: 36px;
 	}
 	.facts > div {
 		display: grid;
@@ -314,6 +328,7 @@
 	.orole {
 		font-size: 14.5px;
 		color: var(--ink-3);
+		text-wrap: balance;
 	}
 	@media (hover: hover) {
 		.other:hover .oname {
@@ -330,7 +345,9 @@
 			grid-template-columns: minmax(0, 0.42fr) minmax(0, 0.58fr);
 			grid-template-areas:
 				'side who'
+				'reach reach'
 				'body body';
+			grid-template-rows: auto;
 			gap: 0 20px;
 		}
 		.side {
@@ -338,7 +355,9 @@
 		}
 		.who {
 			align-self: end;
-			padding-bottom: 0;
+		}
+		.reach {
+			margin-top: 22px;
 		}
 		.who h1 {
 			font-size: clamp(26px, 6.8vw, 32px);
@@ -349,12 +368,14 @@
 		.at {
 			font-size: 15.5px;
 		}
-		.mail {
+		.at + .mail {
 			margin-top: 12px;
-			font-size: 15px;
 		}
-		.body {
-			margin-top: 36px;
+		.mail:first-child {
+			margin-top: 0;
+		}
+		.mail {
+			font-size: 15px;
 		}
 		.facts > div {
 			grid-template-columns: 1fr;

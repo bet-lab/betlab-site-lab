@@ -18,6 +18,7 @@
 	import Papers from '../people-kit/Papers.svelte';
 	import { groupName, neighbours, photoOf } from '../people-kit/roster.js';
 	import Teaching from '../people-kit/Teaching.svelte';
+	import { tie } from '../people-kit/words.js';
 	import { HERE, PREFIX } from './here.js';
 	import { tintOf } from './tint.js';
 
@@ -51,15 +52,19 @@
 	<div class="id">
 		<h1 lang="en">{p.name}</h1>
 		<p class="role" lang="en">{p.role}</p>
-		{#if lead}
-			<p class="at" lang="en">
-				{#each leader.affiliation.split(', ') as part, i (part)}{i ? ', ' : ''}<span class="unit">{part}</span>{/each}
-			</p>
-		{/if}
-		{#if p.email}
-			<p class="mail" lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></p>
-		{/if}
 	</div>
+	{#if lead || p.email}
+		<div class="reach">
+			{#if lead}
+				<p class="at" lang="en">
+					{#each leader.affiliation.split(', ') as part, i (part)}{i ? ', ' : ''}<span class="unit">{part}</span>{/each}
+				</p>
+			{/if}
+			{#if p.email}
+				<p class="mail" lang="en"><a class="link" href="mailto:{p.email}">{p.email}</a></p>
+			{/if}
+		</div>
+	{/if}
 </header>
 
 {#if p.interest || areas.length || coauthors.length || lead || works.length}
@@ -86,11 +91,12 @@
 				<ul class="with" lang="en">
 					{#each coauthors as q (q.slug)}
 						{@const qsrc = photoOf(q)}
+						{@const [qHead, qEnd] = tie(q.role)}
 						<li>
 							<a href={site.to(`${HERE}${q.slug}/`)}>
 								<span class="mini" style:background-color={tintOf(q)}>{#if qsrc}<img src={qsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
 								<span class="qname">{q.name}</span>
-								<span class="qrole">{q.role}</span>
+								<span class="qrole">{qHead}<span class="unit">{qEnd}</span></span>
 							</a>
 						</li>
 					{/each}
@@ -120,11 +126,12 @@
 	<nav class="wrap others" aria-label={say.between[lang]}>
 		{#each ways as w (w.side)}
 			{@const wsrc = photoOf(w.who)}
+			{@const [oHead, oEnd] = tie(w.who.role)}
 			<a class="other {w.side}" href={site.to(`${HERE}${w.who.slug}/`)}>
 				<span class="label">{say[w.side][lang]}</span>
 				<span class="mini" style:background-color={tintOf(w.who)}>{#if wsrc}<img src={wsrc} alt="" loading="lazy" decoding="async" />{/if}</span>
 				<span class="oname" lang="en">{w.who.name}</span>
-				<span class="orole" lang="en">{w.who.role}</span>
+				<span class="orole" lang="en">{oHead}<span class="unit">{oEnd}</span></span>
 			</a>
 		{/each}
 	</nav>
@@ -150,11 +157,12 @@
 		display: grid;
 		grid-template-columns: var(--label) minmax(0, 1fr);
 		align-items: end;
-		gap: 24px var(--gap);
+		gap: 0 var(--gap);
 		margin-top: clamp(28px, 3.4vw, 48px);
 		padding-bottom: clamp(32px, 3.4vw, 48px);
 	}
 	.pic {
+		grid-row: span 2;
 		width: 100%;
 		aspect-ratio: 1;
 		overflow: hidden;
@@ -181,16 +189,23 @@
 		line-height: 1.4;
 		text-wrap: balance;
 	}
-	.at {
+	.reach {
+		grid-column: 2;
+		align-self: start;
 		margin-top: 2px;
+	}
+	.at {
 		font-size: 16.5px;
 		color: var(--ink-2);
 	}
 	.unit {
-		display: inline-block;
+		white-space: nowrap;
+	}
+	.at + .mail,
+	.mail:first-child {
+		margin-top: 14px;
 	}
 	.mail {
-		margin-top: 14px;
 		font-size: 16px;
 	}
 
@@ -266,6 +281,7 @@
 		font-size: 14px;
 		color: var(--ink-3);
 		align-self: start;
+		text-wrap: balance;
 	}
 	.with a:hover .qname {
 		color: var(--amber);
@@ -312,6 +328,7 @@
 	.orole {
 		font-size: 14px;
 		color: var(--ink-3);
+		text-wrap: balance;
 	}
 	.other:hover .oname {
 		color: var(--amber);
@@ -326,7 +343,7 @@
 	@media (max-width: 900px) {
 		.who {
 			grid-template-columns: 104px minmax(0, 1fr);
-			gap: 18px;
+			column-gap: 18px;
 		}
 		h1 {
 			font-size: clamp(26px, 6.8vw, 32px);
@@ -337,8 +354,11 @@
 		.at {
 			font-size: 15px;
 		}
-		.mail {
+		.at + .mail,
+		.mail:first-child {
 			margin-top: 10px;
+		}
+		.mail {
 			font-size: 15px;
 		}
 		.part {
@@ -350,6 +370,19 @@
 		}
 		.other.after {
 			grid-column: 1;
+		}
+	}
+	@media (max-width: 640px) {
+		/* the affiliation and the email across the page, under the picture */
+		.pic {
+			grid-row: auto;
+		}
+		.reach {
+			grid-column: 1 / -1;
+			margin-top: 18px;
+		}
+		.mail:first-child {
+			margin-top: 0;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

@@ -13,3 +13,51 @@ export function degreeParts(s: string): string[] {
 	const at = s.indexOf(', ');
 	return at < 0 ? [s] : [s.slice(0, at), s.slice(at + 2)];
 }
+
+const year = /\b(?:19|20)\d\d\b/;
+
+/**
+ * Where a paper appeared, in the units a reader takes it in: the journal or the conference, then for
+ * a conference its place ('Syracuse, NY, USA:'), then the year with what follows it (volume, pages,
+ * a paper's number). The record separates these with '. ', ', ' or ': ', and a name from what it
+ * adds in brackets ('Journal of Environmental Engineering (Transactions of AIJ).'). A year with
+ * nothing after it goes with the place (or the name) before it, so it never ends up alone on a line.
+ * A unit short enough for the narrowest column is kept on one line; a longer one is kept whole
+ * where the column can hold it and breaks inside only where it cannot.
+ */
+export function venueUnits(s: string, fits = 38): { text: string; keep: boolean }[] {
+	const pieces = s.split(/(?<=[.,:]) | (?=\()/);
+	let at = pieces.findIndex((p, i) => i > 0 && year.test(p));
+	if (at < 0) at = pieces.length;
+	let from = at;
+	while (from > 1 && at - from < 3 && pieces[from - 1].length <= 16) from--;
+	const units = pieces.slice(0, from);
+	const place = pieces.slice(from, at).join(' ');
+	const tail = pieces.slice(at).join(' ');
+	if (place) units.push(place);
+	if (tail && tail.length <= 6 && units.length) units[units.length - 1] += ' ' + tail;
+	else if (tail) units.push(tail);
+	return units.map((text) => ({ text, keep: text.length <= fits }));
+}
+
+/** an author list as names, each with the comma that follows it ('Choi W,', 'Ooka R') */
+export const authorNames = (s: string) => s.split(/(?<=,) /);
+
+/**
+ * A text in pieces, with each of `names` kept whole ('Chonnam National University' in the lab's
+ * statement): a piece with `keep` set may not break inside.
+ */
+export function keepWhole(text: string, names: string[]): { text: string; keep: boolean }[] {
+	const out: { text: string; keep: boolean }[] = [];
+	let rest = text;
+	for (;;) {
+		const hits = names.map((n) => ({ n, at: rest.indexOf(n) })).filter((h) => h.at >= 0);
+		if (!hits.length) break;
+		const first = hits.reduce((a, b) => (b.at < a.at ? b : a));
+		if (first.at > 0) out.push({ text: rest.slice(0, first.at), keep: false });
+		out.push({ text: first.n, keep: true });
+		rest = rest.slice(first.at + first.n.length);
+	}
+	if (rest) out.push({ text: rest, keep: false });
+	return out;
+}
