@@ -22,6 +22,20 @@
 	afterNavigate(() => {
 		search = location.search;
 	});
+	// A way back or forward the router passes over (between two entries of one page) runs no hook:
+	// the query is read again once the router has had its turn.
+	$effect(() => {
+		let soon: ReturnType<typeof setTimeout> | undefined;
+		const follow = () => {
+			clearTimeout(soon);
+			soon = setTimeout(() => (search = location.search));
+		};
+		addEventListener('popstate', follow);
+		return () => {
+			clearTimeout(soon);
+			removeEventListener('popstate', follow);
+		};
+	});
 	$effect(() => {
 		document.documentElement.lang = at.lang;
 		return () => {

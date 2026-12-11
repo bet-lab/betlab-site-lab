@@ -8,7 +8,7 @@
 	import { tick } from 'svelte';
 	import Band from '../Band.svelte';
 	import WorkRow from '../WorkRow.svelte';
-	import { getSite } from '../context.js';
+	import { getSite, read } from '../context.js';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
@@ -36,13 +36,13 @@
 	// was written over by a choice (a place on the page, then an area chosen there): the list then follows
 	// the address it returns to. It waits for the next task, so that the router has kept the length the
 	// reader is leaving before the list changes (this listener may run before the router's own).
+	// (This page in either language: the two share one component.)
 	$effect(() => {
-		const here = location.pathname;
 		let soon: ReturnType<typeof setTimeout> | undefined;
 		const follow = () => {
 			clearTimeout(soon);
 			soon = setTimeout(() => {
-				if (location.pathname === here) area = areaOf(new URL(location.href));
+				if (read(location.pathname).path.split('/')[0] === 'publications') area = areaOf(new URL(location.href));
 			});
 		};
 		addEventListener('popstate', follow);
