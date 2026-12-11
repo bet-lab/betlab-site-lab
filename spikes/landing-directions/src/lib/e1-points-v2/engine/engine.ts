@@ -32,16 +32,31 @@ export type View = {
 type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; air?: PathGPU; film?: Film; clock: number; idle: number };
 
-/** A film that plays off the page, muted, round and round; null if it cannot play here. */
-function openFilm(src: (ext: string) => string, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
+/**
+ * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
+ * High (level 3.1) in mp4 and VP9 in webm; if the first one the browser says it can play fails, the other is tried.
+ */
+async function openFilm(src: (ext: string) => string, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
+	const probe = document.createElement('video');
+	const kinds = [
+		['mp4', 'video/mp4; codecs="avc1.64001F"'],
+		['webm', 'video/webm; codecs="vp9"']
+	].filter(([, type]) => probe.canPlayType(type) !== '');
+	for (const [ext] of kinds) {
+		if (signal?.aborted) return null;
+		const video = await tryFilm(src(ext), signal);
+		if (video) return video;
+	}
+	return null;
+}
+
+function tryFilm(url: string, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
 	const video = document.createElement('video');
-	const mp4 = video.canPlayType('video/mp4; codecs="avc1.42E01E"') !== '';
-	if (!mp4 && video.canPlayType('video/webm; codecs="vp9"') === '') return Promise.resolve(null);
 	video.muted = true;
 	video.loop = true;
 	video.playsInline = true;
 	video.preload = 'auto';
-	video.src = src(mp4 ? 'mp4' : 'webm');
+	video.src = url;
 	return new Promise((done) => {
 		const end = (ok: boolean) => {
 			clearTimeout(late);
@@ -157,57 +172,69 @@ export class Points {
 		if (known) return known;
 		const run = (async () => {
 			const def = placeOf(id), plate = this.plateOf(id);
+			// the film is opened on its own so that, if the rest fails, what it has taken can still be let go
+			const film = def.video ? openFilm((ext) => this.media(`${def.video}.${ext}`), signal) : Promise.resolve(null);
 			const [colour, depth, ways, video] = await Promise.all([
 				loadGrid(this.media(`${plate.file}-c.webp`), signal),
 				loadGrid(this.media(`${plate.file}-d.png`), signal),
 				def.ways ? fetch(this.media(def.ways), { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
-				def.video ? openFilm((ext) => this.media(`${def.video}.${ext}`), signal) : null
-			]);
-			if (this.gone) {
-				if (video) shut(video);
-				return;
-			}
-			const tall = plate.aspect < 1;
-			const w = def.windows?.(tall) ?? { wins: [] };
-			const zone = def.zone;
-			// the grain: as many rows of dots as give a cell of the asked size in the main view
-			const want = this.grain.cell[this.phone ? 1 : 0];
-			const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, def.work[this.kind]).photo.h;
-			const rows = want > 0 && this.h > 1 ? Math.min(plate.rows, Math.max(120, Math.round(main / want))) : plate.rows;
-			const grid = rows < plate.rows ? coarser(colour, Math.round(rows * plate.aspect), rows) : colour;
-			const cloud = buildCloud(
-				{
-					aspect: plate.aspect,
-					horizon: plate.horizon,
-					density: this.phone ? 0.72 : 1,
-					dark: this.grain.dark,
-					seed: 7 + plate.file.length * 31,
-					windows: w.wins,
-					zone: zone ? (u, v) => zone(u, v, tall) : undefined,
-					far: def.far,
-					// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
-					night: def.night ?? (def.video ? 0.5 : undefined)
-				},
-				grid,
-				depth
-			);
-			const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
-			const air = ways ? readWays(ways, this.kind, this.glx.maxTex, def.trail ?? TRAIL) : undefined;
-			if (this.gone) {
-				if (video) shut(video);
-				return;
-			}
-			this.loaded.set(id, {
-				def,
-				plate,
-				rows,
-				cloud: this.glx.uploadCloud(cloud),
-				flow: this.glx.uploadFlow(flow),
-				air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
-				film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
-				clock: 0,
-				idle: 0
+				film
+			]).catch(async (err) => {
+				const v = await film;
+				if (v) shut(v);
+				throw err;
 			});
+			if (this.gone) {
+				if (video) shut(video);
+				return;
+			}
+			// what follows can still fail (a broken file, a lost surface); the film is let go then too
+			try {
+				const tall = plate.aspect < 1;
+				const w = def.windows?.(tall) ?? { wins: [] };
+				const zone = def.zone;
+				// the grain: as many rows of dots as give a cell of the asked size in the main view
+				const want = this.grain.cell[this.phone ? 1 : 0];
+				const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, def.work[this.kind]).photo.h;
+				const rows = want > 0 && this.h > 1 ? Math.min(plate.rows, Math.max(120, Math.round(main / want))) : plate.rows;
+				const grid = rows < plate.rows ? coarser(colour, Math.round(rows * plate.aspect), rows) : colour;
+				const cloud = buildCloud(
+					{
+						aspect: plate.aspect,
+						horizon: plate.horizon,
+						density: this.phone ? 0.72 : 1,
+						dark: this.grain.dark,
+						seed: 7 + plate.file.length * 31,
+						windows: w.wins,
+						zone: zone ? (u, v) => zone(u, v, tall) : undefined,
+						far: def.far,
+						// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
+						night: def.night ?? (def.video ? 0.5 : undefined)
+					},
+					grid,
+					depth
+				);
+				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
+				const air = ways ? readWays(ways, this.kind, this.glx.maxTex, def.trail ?? TRAIL) : undefined;
+				if (this.gone) {
+					if (video) shut(video);
+					return;
+				}
+				this.loaded.set(id, {
+					def,
+					plate,
+					rows,
+					cloud: this.glx.uploadCloud(cloud),
+					flow: this.glx.uploadFlow(flow),
+					air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
+					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
+					clock: 0,
+					idle: 0
+				});
+			} catch (err) {
+				if (video) shut(video);
+				throw err;
+			}
 		})();
 		this.pending.set(id, run);
 		run.catch(() => this.pending.delete(id));
@@ -249,6 +276,14 @@ export class Points {
 				const seen = !document.hidden && views.some((v) => v.id === id && v.alpha > 0.001);
 				if (seen && f.video.paused) f.video.play().catch(() => {});
 				else if (!seen && !f.video.paused) f.video.pause();
+				// a film computed with the place's air shows the same moment of the gusts as its dots: the
+				// dots run on the place's clock (which can start late in the period), so the film follows it
+				if (seen && p.air && p.idle === 0 && f.video.readyState >= 1 && !f.video.seeking) {
+					const per = p.air.period;
+					const want = ((p.clock % per) + per) % per;
+					const off = Math.abs(f.video.currentTime - want);
+					if (Math.min(off, per - off) > 0.25) f.video.currentTime = want;
+				}
 				if (f.video.readyState >= 2 && f.video.currentTime !== f.at) {
 					this.glx.frame(f.tex, f.video);
 					f.at = f.video.currentTime;
