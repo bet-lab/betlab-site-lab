@@ -23,12 +23,16 @@
 		search = location.search;
 	});
 	// A way back or forward the router passes over (between two entries of one page) runs no hook:
-	// the query is read again once the router has had its turn.
+	// the query is read again once the router has had its turn, if the address is still the page shown
+	// (a move to another page that has not finished yet leaves it to the hook above).
 	$effect(() => {
 		let soon: ReturnType<typeof setTimeout> | undefined;
 		const follow = () => {
 			clearTimeout(soon);
-			soon = setTimeout(() => (search = location.search));
+			soon = setTimeout(() => {
+				const now = read(location.pathname);
+				if (now.lang === at.lang && now.path === at.path) search = location.search;
+			});
 		};
 		addEventListener('popstate', follow);
 		return () => {
