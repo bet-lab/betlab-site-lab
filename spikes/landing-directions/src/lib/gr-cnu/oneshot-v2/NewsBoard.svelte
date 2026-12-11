@@ -60,6 +60,12 @@
 		const frame = port;
 		const shown = stage;
 		const small = screen;
+		/** the page's scroll moves a held band */
+		const follow = () => {
+			if (!held) return;
+			const top = box.getBoundingClientRect().top;
+			p = travel ? Math.min(1, Math.max(0, -top / travel)) : 0;
+		};
 		const measure = () => {
 			travel = Math.max(0, Math.round(row.scrollWidth - room(frame).inner));
 			// the room a held stage has: the small screen less the header and the hold's padding (.hold.held).
@@ -68,16 +74,24 @@
 			const head = parseFloat(getComputedStyle(box).getPropertyValue('--head-h')) || 0;
 			const bar = frame.offsetHeight - frame.clientHeight;
 			const need = shown.offsetHeight - (parseFloat(getComputedStyle(frame).paddingBottom) || 0) - bar;
-			fits = need <= small.offsetHeight - head - 64;
+			// 2px either way before it changes, so a height that rounds differently held and not held does
+			// not flip it back and forth
+			const was = fits;
+			const free = small.offsetHeight - head - 64;
+			fits = was ? need <= free + 2 : need <= free - 2;
 			if (!fits) {
 				// the row is no longer moved by the page: the gauge follows the row's own scroll
 				p = across(frame);
-			} else if (frame.scrollLeft) {
+			} else if (!was || frame.scrollLeft) {
 				// the band is moved by the scroll of the page now: a row scrolled on its own before is put
-				// back, and a post focused in it is brought into view once the band is held
+				// back, and once the band is held it is placed for the scroll and a post focused in it is
+				// brought into view
 				frame.scrollLeft = 0;
-				tick().then(refocus);
-			}
+				tick().then(() => {
+					follow();
+					refocus();
+				});
+			} else follow();
 		};
 		const ro = new ResizeObserver(measure);
 		ro.observe(row);
@@ -86,11 +100,9 @@
 		ro.observe(small);
 		addEventListener('resize', measure);
 		measure();
-		const off = onframe(() => {
-			if (!held) return;
-			const top = box.getBoundingClientRect().top;
-			p = travel ? Math.min(1, Math.max(0, -top / travel)) : 0;
-		});
+		// the band may have just started to be held (motion allowed again): a post focused before is shown
+		tick().then(refocus);
+		const off = onframe(follow);
 		return () => {
 			ro.disconnect();
 			removeEventListener('resize', measure);
