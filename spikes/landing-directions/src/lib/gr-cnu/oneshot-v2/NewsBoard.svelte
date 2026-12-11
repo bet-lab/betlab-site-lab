@@ -11,13 +11,15 @@
 	// band starts on the title's left edge, slides out of view there and runs off the right of the screen.
 	import PostTile from './PostTile.svelte';
 	import { ACTIVITY, NOTICES } from './copy.js';
+	import { tick } from 'svelte';
 	import { onframe, view } from './view.svelte.js';
-
 
 	let pin: HTMLElement | undefined = $state();
 	let port: HTMLDivElement | undefined = $state();
 	let track: HTMLOListElement | undefined = $state();
 	let stage: HTMLDivElement | undefined = $state();
+	/** an empty box one small screen (100svh) tall, the height a held stage is given */
+	let screen: HTMLSpanElement | undefined = $state();
 	/** how far the row has to move to show its last post, in px */
 	let travel = $state(0);
 	/** how far through that move the scroll is, 0 – 1 (when the band is not held: how far the row is scrolled) */
@@ -35,8 +37,20 @@
 		return { l, r, inner: frame.clientWidth - l - r };
 	}
 
+	/** how far a row that scrolls on its own is scrolled, 0 – 1 */
+	function across(frame: HTMLElement) {
+		const most = frame.scrollWidth - frame.clientWidth;
+		return most > 0 ? Math.min(1, Math.max(0, frame.scrollLeft / most)) : 0;
+	}
+
+	/** the focused post, if it is in the band, is brought into view by the page's scroll */
+	function refocus() {
+		const li = (document.activeElement as HTMLElement | null)?.closest('li');
+		if (li && port?.contains(li)) show(li);
+	}
+
 	$effect(() => {
-		if (view.reduced || !pin || !port || !track || !stage) {
+		if (view.reduced || !pin || !port || !track || !stage || !screen) {
 			travel = 0;
 			p = 0;
 			return;
@@ -45,20 +59,31 @@
 		const row = track;
 		const frame = port;
 		const shown = stage;
+		const small = screen;
 		const measure = () => {
 			travel = Math.max(0, Math.round(row.scrollWidth - room(frame).inner));
-			// the room a held stage has: the screen less the header and the hold's padding (.hold.held)
-			// (the stage is as tall held as not, but for the room under a row that scrolls on its own)
+			// the room a held stage has: the small screen less the header and the hold's padding (.hold.held).
+			// The stage is as tall held as not, but for the room under a row that scrolls on its own: its
+			// padding and its scroll bar
 			const head = parseFloat(getComputedStyle(box).getPropertyValue('--head-h')) || 0;
-			const need = shown.offsetHeight - (parseFloat(getComputedStyle(frame).paddingBottom) || 0);
-			fits = need <= innerHeight - head - 64;
-			// the band is moved by the scroll of the page now: a row scrolled on its own before is put back
-			if (fits) frame.scrollLeft = 0;
+			const bar = frame.offsetHeight - frame.clientHeight;
+			const need = shown.offsetHeight - (parseFloat(getComputedStyle(frame).paddingBottom) || 0) - bar;
+			fits = need <= small.offsetHeight - head - 64;
+			if (!fits) {
+				// the row is no longer moved by the page: the gauge follows the row's own scroll
+				p = across(frame);
+			} else if (frame.scrollLeft) {
+				// the band is moved by the scroll of the page now: a row scrolled on its own before is put
+				// back, and a post focused in it is brought into view once the band is held
+				frame.scrollLeft = 0;
+				tick().then(refocus);
+			}
 		};
 		const ro = new ResizeObserver(measure);
 		ro.observe(row);
 		ro.observe(frame);
 		ro.observe(shown);
+		ro.observe(small);
 		addEventListener('resize', measure);
 		measure();
 		const off = onframe(() => {
@@ -78,14 +103,12 @@
 	function still() {
 		if (!port) return;
 		if (!held) {
-			const most = port.scrollWidth - port.clientWidth;
-			p = most > 0 ? Math.min(1, Math.max(0, port.scrollLeft / most)) : 0;
+			p = across(port);
 			return;
 		}
 		if (!port.scrollLeft) return;
 		port.scrollLeft = 0;
-		const li = (document.activeElement as HTMLElement | null)?.closest('li');
-		if (li && port.contains(li)) show(li);
+		refocus();
 	}
 
 	/** A post reached by the keyboard is brought into the band before it is shown. */
@@ -113,6 +136,7 @@
 </script>
 
 <div class="news" id="news">
+	<span class="screen" aria-hidden="true" bind:this={screen}></span>
 	<section class="board" aria-labelledby="notice-title">
 		<div class="frame">
 			<div class="head">
@@ -164,8 +188,18 @@
 		--rail: clamp(200px, 16vw, 260px);
 		/* where the page's column begins and ends, measured in the part (a size container) it is used in */
 		--edge: max(var(--pad), calc((100cqw - var(--max)) / 2 + var(--pad)));
+		position: relative;
 		background: var(--paper);
 		color: var(--paper-ink);
+	}
+	.screen {
+		position: absolute;
+		top: 0;
+		left: 0;
+		width: 0;
+		height: 100svh;
+		visibility: hidden;
+		pointer-events: none;
 	}
 	.board,
 	.hold {
