@@ -53,7 +53,7 @@ type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: F
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
  * High (level 3.1) in mp4 and VP9 in webm. The first kind the browser says it can play is tried for up to 15 s;
  * if it has failed or not come in 9 s the other is tried beside it, within the same 15 s, and the first to
- * come is kept (the other is let go).
+ * come is kept (the other is let go at once, its download with it).
  */
 async function openFilm(src: (ext: string) => string, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
 	const probe = document.createElement('video');
@@ -64,15 +64,27 @@ async function openFilm(src: (ext: string) => string, signal?: AbortSignal): Pro
 	if (!kinds.length) return null;
 	const until = performance.now() + 15000;
 	let won: HTMLVideoElement | null = null;
-	const attempt = (ext: string) =>
-		tryFilm(src(ext), Math.max(0, until - performance.now()), signal).then((v) => {
+	// each try has its own stop: the load's, and the other try's coming in
+	const stops: AbortController[] = [];
+	const attempt = (ext: string) => {
+		const stop = new AbortController();
+		stops.push(stop);
+		const quit = () => stop.abort();
+		if (signal?.aborted) stop.abort();
+		else signal?.addEventListener('abort', quit, { once: true });
+		return tryFilm(src(ext), Math.max(0, until - performance.now()), stop.signal).then((v) => {
+			signal?.removeEventListener('abort', quit);
 			if (v && won) {
 				shut(v);
 				return null;
 			}
-			if (v) won = v;
+			if (v) {
+				won = v;
+				for (const s of stops) if (s !== stop) s.abort();
+			}
 			return v;
 		});
+	};
 	const first = attempt(kinds[0][0]);
 	if (kinds.length < 2) return first;
 	const second = new Promise<HTMLVideoElement | null>((done) => {
@@ -122,6 +134,7 @@ function tryFilm(url: string, wait: number, signal?: AbortSignal): Promise<HTMLV
 		const yes = () => end(true),
 			no = () => end(false);
 		try {
+			if (signal?.aborted) return end(false);
 			video.muted = true;
 			video.loop = true;
 			video.playsInline = true;
@@ -392,14 +405,16 @@ export class Points {
 				}
 				// a film computed with the air shows only while its frame is new (taken in the last quarter second) and of
 				// the dots' moment (within half a second): not the frame of another moment before a jump, nor a frame left
-				// standing by a jump that does not end, even as the dots' clock passes its moment
-				let keep = true;
+				// standing by a jump that does not end, even as the dots' clock passes its moment. A frame of another
+				// moment goes at once; a frame of the dots' moment that has grown old goes in 0.15 s
+				let keep = true, wrong = false;
 				if (p.air && p.idle === 0) {
 					const per = p.air.period;
 					const off = Math.abs((((f.at - p.clock) % per) + per) % per);
-					keep = f.at >= 0 && this.time - f.up < 0.25 && Math.min(off, per - off) <= 0.5;
+					wrong = f.at < 0 || Math.min(off, per - off) > 0.5;
+					keep = !wrong && this.time - f.up < 0.25;
 				}
-				f.fade = keep ? Math.min(1, f.fade + dt / 0.5) : Math.max(0, f.fade - dt / 0.15);
+				f.fade = keep ? Math.min(1, f.fade + dt / 0.5) : wrong ? 0 : Math.max(0, f.fade - dt / 0.15);
 			}
 		}
 		this.glx.begin(this.time);

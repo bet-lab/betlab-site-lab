@@ -144,10 +144,11 @@ export const places: Place[] = [
 						door: { cam: [0, 0, 0.25], shift: [0.02, 0.396], focus: 4.9, aperture: 0.008, zoom: 1.3 }
 					},
 					// the head's words: further right of them on a wide screen; on a phone, where they stand at the
-					// top, the building goes lower still and the distribution stands between them and its roof
+					// top, the building goes lower still (its foot leaves the head) and the distribution stands
+					// between them and its roof, clear of the words down to the shortest head (620 px)
 					head: {
 						wide: { cam: [0, 0, 0.9], shift: [0.23, 0.44], focus: 4.3, aperture: 0.008 },
-						phone: { cam: [0, 0, 0.55], shift: [0, 0.36], focus: 4.7, aperture: 0.01 }
+						phone: { cam: [0, 0, 0.55], shift: [0, 0.48], focus: 4.7, aperture: 0.01 }
 					},
 					build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, clear('high', cloud.aspect < 1), look, 'narrow')
 				},
@@ -158,11 +159,13 @@ export const places: Place[] = [
 						phone: { cam: [0, 0, 0.55], shift: [0, -0.27], focus: 1.9, aperture: 0.01 },
 						door: { cam: [0, 0, 0.25], shift: [0, -0.01], focus: 2.0, aperture: 0.008, zoom: 1.3 }
 					},
-					// the head's words: further right of them on a wide screen; on a phone, where they stand at the
-					// top, the building stands under them and the distribution at the foot of the head
+					// the head is shorter than the window, so the view rises in it to keep the distribution's base line
+					// inside it (the top of the building leaves it on a wide screen), and stands further right of the
+					// words; on a phone, where the words stand at the top, the building stands under them and the
+					// distribution at the foot of the head, inside it down to the shortest head (620 px)
 					head: {
-						wide: { cam: [0, 0, 0.9], shift: [0.23, -0.05], focus: 1.35, aperture: 0.008 },
-						phone: { cam: [0, 0, 0.55], shift: [0, 0.135], focus: 1.9, aperture: 0.01 }
+						wide: { cam: [0, 0, 0.9], shift: [0.27, -0.1], focus: 1.35, aperture: 0.008 },
+						phone: { cam: [0, 0, 0.55], shift: [0, 0.04], focus: 1.9, aperture: 0.01 }
 					},
 					build: (cloud, _kind, w, look) => piles(cloud, w.wins, 21, clear('low', cloud.aspect < 1), look, 'narrow')
 				}
