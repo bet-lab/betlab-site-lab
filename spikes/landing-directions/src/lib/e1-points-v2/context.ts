@@ -52,6 +52,9 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall') => {
 	return media(`${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
 };
 
+/** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
+export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
+
 /** The name a picture takes while it moves from a door to the head of its area's page. */
 export const SCENE = 'e1v2-scene';
 

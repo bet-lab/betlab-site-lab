@@ -5,7 +5,7 @@
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
-	import { getSite } from '../context.js';
+	import { getSite, toolId } from '../context.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -24,7 +24,7 @@
 
 <ul class="wrap-list rows tools">
 	{#each repos as r (r.name)}
-		<li>
+		<li id={toolId(r.name)}>
 			<div class="what" lang="en">
 				<h2>{r.name}</h2>
 				<p>{r.about}</p>
@@ -43,7 +43,7 @@
 	{/each}
 </ul>
 
-<section class="wrap data">
+<section class="wrap data" id="datasets">
 	<h2 class="label">{t.datasets[lang]}</h2>
 	<div>
 		<p class="about">{t.datasetsLead[lang]}</p>
@@ -70,6 +70,8 @@
 		gap: 10px 40px;
 		align-items: baseline;
 		padding: 26px 0;
+		/* reached from the head line's Software panel: the tool comes to rest under the line */
+		scroll-margin-top: calc(var(--head) + 8px);
 	}
 	.tools h2 {
 		font-family: var(--display);
@@ -119,6 +121,7 @@
 		grid-template-columns: 132px minmax(0, 1fr);
 		gap: 18px 24px;
 		margin-top: clamp(64px, 8vw, 120px);
+		scroll-margin-top: calc(var(--head) + 32px);
 	}
 	.data > .label {
 		padding-top: 4px;

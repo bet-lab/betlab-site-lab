@@ -47,7 +47,11 @@ export const say = {
 		ko: '해 진 뒤 강가의 건물들, 불 켜진 창.'
 	},
 
-	menuTitle: { en: 'Site menu', ko: '사이트 메뉴' }
+	menuTitle: { en: 'Site menu', ko: '사이트 메뉴' },
+	/** the heads of the Publications and Software panels of the head line */
+	pubsPanel: { en: 'Papers and writing from the lab', ko: '연구실의 논문과 글' },
+	latest: { en: 'Latest', ko: '최근' },
+	toolsPanel: { en: 'Tools the lab builds and shares as open source', ko: '연구실이 만들어 오픈소스로 공개한 도구' }
 } as const;
 
 /** What an area's place shows, in the way the address asks for it. */
