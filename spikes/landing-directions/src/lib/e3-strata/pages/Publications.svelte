@@ -4,7 +4,7 @@
 	// area; a part with nothing in it is left out. `?area=<an area's address>` opens the page on
 	// that area (the link an area's own page uses), and a choice is written back into the address.
 	// The page does not count anything.
-	import { afterNavigate, goto } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { tick } from 'svelte';
 	import Band from '../Band.svelte';
 	import WorkRow from '../WorkRow.svelte';
@@ -20,16 +20,30 @@
 
 	// The address is read in the browser only: a prerendered page has no query.
 	// A value the page does not know stands for all areas.
-	// A link to one kind (the head line's Publications panel) can be taken while the list shows another
-	// area: the kind was looked for in that list, so once this list shows, the kind comes into view again.
-	// Only after a link: going back or forward keeps the place the reader had.
+	const areaOf = (url: URL | undefined) => topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? 'all';
+	// A move within this page (another area from the head line's Publications panel, a way back or
+	// forward) changes the list before the router seeks the place: a link to one kind (#journal …)
+	// then finds its part and the focus goes there, and a way back or forward finds the place it left.
+	onNavigate(({ from, to }) => {
+		if (!to || from?.url.pathname !== to.url.pathname) return;
+		area = areaOf(to.url);
+	});
+	// Arriving from another page, the list follows the address only once the page is live, after the
+	// browser has already looked for the kind in the whole list: the kind comes into view again then and
+	// takes the focus, so the next Tab carries on from there. Only after a link: going back or forward
+	// keeps the place the reader had.
 	afterNavigate(({ to, type }) => {
-		const slug = to?.url.searchParams.get('area');
-		const next = topics.find((x) => x.slug === slug)?.id ?? 'all';
+		const next = areaOf(to?.url);
 		const moved = next !== area;
 		area = next;
 		const kind = to?.url.hash.slice(1);
-		if (type === 'link' && moved && kind) void tick().then(() => document.getElementById(decodeURIComponent(kind))?.scrollIntoView());
+		if (type !== 'link' || !moved || !kind) return;
+		void tick().then(() => {
+			const place = document.getElementById(decodeURIComponent(kind));
+			if (!place) return;
+			place.scrollIntoView();
+			place.focus({ preventScroll: true });
+		});
 	});
 
 	/** the choice goes into the address too (in place of this history entry), so a reload and the other language keep it */
@@ -94,7 +108,7 @@
 
 <div class="pad list">
 	{#each parts as k (k.id)}
-		<section class="kind" id={k.id}>
+		<section class="kind" id={k.id} tabindex="-1">
 			<h2 class="sec-h hg">{t.pubKinds[k.id][lang]}</h2>
 			{#each k.years as group (group.year)}
 				<section class="year">
