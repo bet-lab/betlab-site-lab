@@ -1,9 +1,8 @@
-// Small WebGL2 renderer: one program for the dots of a place, one for the dots that work in it,
-// one for dots that follow computed ways, all drawing point sprites. A frame can hold several views (the row of doors draws five places
-// side by side); each view has its own lens.
-import type { PathData } from './air.js';
+// Small WebGL2 renderer: one program for the dots of a place, one for the dots that work in it, both
+// drawing point sprites. A frame can hold several views (the row of doors draws five places side by
+// side); each view has its own lens.
 import type { Cloud } from './cloud.js';
-import { cloudVert, dotFrag, flowVert, pathVert } from './shaders.js';
+import { cloudVert, dotFrag, flowVert } from './shaders.js';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -44,20 +43,6 @@ export type CloudDraw = {
 
 export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number };
 
-export type PathDraw = {
-	work: number;
-	alpha: number;
-	/** diameter of a head (CSS px) */
-	dot: number;
-	rim: number;
-	/** aspect, horizon, plate height ÷ distance */
-	plate: [number, number, number];
-	/** distance of the near building and of the far one, and the u between which one gives way to the other */
-	near: [number, number, number, number];
-	/** what the colour tells (places.ts Place.tone) */
-	tone: number;
-};
-
 export type FlowData = {
 	count: number;
 	/** p0 p1 p2 p3 (3 each), t (4), k (4) */
@@ -66,10 +51,9 @@ export type FlowData = {
 	c: Uint8Array;
 };
 
-type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number; tex?: WebGLTexture };
+type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };
 export type CloudGPU = GPU & { zRange: [number, number] };
 export type FlowGPU = GPU;
-export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number; period: number; gap: number };
 
 type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
 
@@ -100,12 +84,9 @@ function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Prog {
 export class DotsGL {
 	readonly gl: WebGL2RenderingContext;
 	readonly maxPt: number;
-	/** the most rows a texture can hold */
-	readonly maxTex: number;
 	private films = new Set<WebGLTexture>();
 	private cloudP: Prog;
 	private flowP: Prog;
-	private pathP: Prog;
 	private owned = new Set<GPU>();
 	/** the browser has taken the context away at least once: what was made before is gone with it */
 	private taken = false;
@@ -134,10 +115,8 @@ export class DotsGL {
 		);
 		const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null;
 		this.maxPt = range ? range[1] : 64;
-		this.maxTex = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
 		this.cloudP = compile(gl, cloudVert, dotFrag);
 		this.flowP = compile(gl, flowVert, dotFrag);
-		this.pathP = compile(gl, pathVert, dotFrag);
 	}
 
 	private loc(pr: Prog, name: string) {
@@ -207,41 +186,12 @@ export class DotsGL {
 		return g;
 	}
 
-	/** The ways of the air: a texture with one row for each way, and one vertex for each dot drawn. */
-	uploadPaths(d: PathData, trail: number): PathGPU {
-		const gl = this.gl;
-		const tex = gl.createTexture();
-		if (!tex) throw new Error('texture');
-		gl.bindTexture(gl.TEXTURE_2D, tex);
-		// read texel by texel: float textures need no extension for that
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, d.steps, d.rows, 0, gl.RGBA, gl.FLOAT, d.tex);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-		const vao = gl.createVertexArray();
-		if (!vao) throw new Error('vao');
-		gl.bindVertexArray(vao);
-		const bufs = [d.a, d.b].map((data, loc) => {
-			const buf = this.attr(data, gl.STATIC_DRAW);
-			gl.enableVertexAttribArray(loc);
-			gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0);
-			return buf;
-		});
-		gl.bindVertexArray(null);
-		const g: PathGPU = { vao, bufs, count: d.count, tex, steps: d.steps, trail, period: d.period, gap: d.gap };
-		this.owned.add(g);
-		return g;
-	}
-
 	release(g: GPU) {
 		if (!this.owned.has(g)) return;
 		this.owned.delete(g);
 		const gl = this.gl;
 		gl.deleteVertexArray(g.vao);
 		g.bufs.forEach((b) => gl.deleteBuffer(b));
-		if (g.tex) gl.deleteTexture(g.tex);
 	}
 
 	begin(time: number) {
@@ -263,7 +213,7 @@ export class DotsGL {
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.flowP, this.pathP]) {
+		for (const pr of [this.cloudP, this.flowP]) {
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
 			gl.uniform1f(this.loc(pr, 'uF'), lens.f);
@@ -350,31 +300,6 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 	}
 
-	drawPaths(f: PathGPU, d: PathDraw) {
-		if (d.alpha <= 0.002 || !f.count) return;
-		const gl = this.gl, pr = this.pathP;
-		gl.useProgram(pr.p);
-		gl.activeTexture(gl.TEXTURE0);
-		gl.bindTexture(gl.TEXTURE_2D, f.tex);
-		gl.uniform1i(this.loc(pr, 'uPaths'), 0);
-		gl.uniform1f(this.loc(pr, 'uSteps'), f.steps);
-		gl.uniform1f(this.loc(pr, 'uTrail'), f.trail);
-		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
-		gl.uniform1f(this.loc(pr, 'uPeriod'), f.period);
-		gl.uniform1f(this.loc(pr, 'uGap'), f.gap);
-		gl.uniform1f(this.loc(pr, 'uFlowA'), d.alpha);
-		gl.uniform1f(this.loc(pr, 'uDotPx'), d.dot);
-		gl.uniform3fv(this.loc(pr, 'uPlate'), d.plate);
-		gl.uniform4fv(this.loc(pr, 'uNear'), d.near);
-		gl.uniform1i(this.loc(pr, 'uTone'), d.tone);
-		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
-		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
-		gl.bindVertexArray(f.vao);
-		gl.drawArrays(gl.POINTS, 0, f.count);
-		gl.bindVertexArray(null);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-	}
-
 	dispose() {
 		for (const g of [...this.owned]) this.release(g);
 		const gl = this.gl;
@@ -384,7 +309,6 @@ export class DotsGL {
 		if (!this.taken) {
 			gl.deleteProgram(this.cloudP.p);
 			gl.deleteProgram(this.flowP.p);
-			gl.deleteProgram(this.pathP.p);
 		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();
 	}

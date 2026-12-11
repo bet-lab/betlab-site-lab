@@ -4,7 +4,7 @@
 	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
-	import { getSite, media, still } from './context.js';
+	import { getSite, media, still, stillRight } from './context.js';
 	import { sceneOf } from './copy.js';
 	import { Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
@@ -156,7 +156,7 @@
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
 		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} />
-		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} class:right={stillRight(topic.id)} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">
@@ -183,8 +183,21 @@
 		width: 100%;
 		height: 100%;
 	}
+	.poster {
+		container-type: size;
+	}
 	.poster img {
 		object-fit: cover;
+	}
+	/* a wide still whose far end must stay (readings.svelte.ts `right`), in a landscape box: the left goes first.
+	   The width test is the exact opposite of the <picture> source's, so only the wide still moves (a phone has
+	   its tall still), and the box's own shape decides, as the landing's stand does — a portrait box keeps the middle */
+	@media not all and (max-width: 700px) {
+		@container (min-aspect-ratio: 1/1) {
+			.poster img.right {
+				object-position: 100% 50%;
+			}
+		}
 	}
 	canvas {
 		display: block;

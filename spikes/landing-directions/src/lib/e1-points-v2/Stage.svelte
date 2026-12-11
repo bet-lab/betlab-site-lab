@@ -14,7 +14,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still } from './context.js';
+	import { getSite, media, still, stillRight } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
@@ -62,7 +62,9 @@
 		shift: [lerp(a.shift[0], b.shift[0], k), lerp(a.shift[1], b.shift[1], k)],
 		focus: lerp(a.focus, b.focus, k),
 		aperture: lerp(a.aperture, b.aperture, k),
-		zoom: lerp(za, zb, k)
+		zoom: lerp(za, zb, k),
+		keep: b.keep ?? a.keep,
+		hold: lerp(a.keep ? (a.hold ?? 1) : 0, b.keep ? (b.hold ?? 1) : 0, k)
 	});
 
 	// Where the reader stands: the opening, one of the places, so far into the rest of the page, or
@@ -388,6 +390,8 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
+				// a wide still whose far end must stay keeps its right end in a landscape frame (else its middle)
+				el.style.objectPosition = !door && !small && v.rect.w >= v.rect.h && stillRight(id) ? '100% 50%' : '';
 				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 
