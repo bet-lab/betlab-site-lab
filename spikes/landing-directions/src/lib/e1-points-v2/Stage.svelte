@@ -14,7 +14,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { carry, getSite, media, still } from './context.js';
+	import { getSite, media, still } from './context.js';
 	import { sceneOf, say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { frameOf, Points, watchRatio, type View } from './engine/engine.js';
@@ -480,7 +480,7 @@
 				<ul class="doors">
 					{#each topics as topic (topic.id)}
 						<li>
-							<a href={site.to(`research/${topic.slug}/`)} onclick={carry}>
+							<a href={site.to(`research/${topic.slug}/`)}>
 								<span class="pic" data-e1v2-pic>
 									<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="600" height="750" loading="lazy" decoding="async" />
 								</span>

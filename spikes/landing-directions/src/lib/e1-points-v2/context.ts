@@ -64,10 +64,13 @@ export const SCENE = 'e1v2-scene';
 // (depart); a press that goes nowhere new (the area whose page is open) leaves every name as it was.
 let from: HTMLElement | null = null;
 
-/** Called when a door is pressed: its picture is the one that travels. */
-export const carry = (e: MouseEvent) => {
-	const plain = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
-	from = plain ? ((e.currentTarget as HTMLElement).querySelector<HTMLElement>('[data-e1v2-pic]') ?? null) : null;
+/**
+ * Called by Shell when it takes a press on a link, before the way starts: a door's picture is the one
+ * that travels, a link without one names none. (A handler on the door itself could run only after the
+ * way has reached its transition, as the browser may finish Shell's first steps in between.)
+ */
+export const carry = (a: Element) => {
+	from = a.querySelector<HTMLElement>('[data-e1v2-pic]');
 };
 
 /** A navigation that does not animate drops the pressed door. */

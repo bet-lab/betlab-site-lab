@@ -9,7 +9,7 @@
 	import { goto, onNavigate } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
-	import { addressOf, depart, forget, read, setSite } from './context.js';
+	import { addressOf, carry, depart, forget, read, setSite } from './context.js';
 	import { asked, keep } from './readings.svelte.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -60,31 +60,47 @@
 	$effect(() => {
 		// the presses taken so far: a press acts after a wait only if none came after it
 		let presses = 0;
+		// the navigations this listener has started and that have not ended: the router reports one as
+		// under way only once it has resolved where it goes, a few steps after the call
+		let leaving = 0;
 		const toPart = (e: MouseEvent) => {
 			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
 			if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
-			if (a.relList.contains('external') || a.closest('[data-sveltekit-reload]')) return;
+			if (a.relList.contains('external')) return;
 			const to = new URL(a.href);
 			if (to.origin !== location.origin) return;
+			const elsewhere = to.pathname !== location.pathname || to.search !== location.search;
+			// where the page is told to load its other pages as the browser does (the board's live view), a
+			// link that leaves the page, or has no part, is the browser's, as the router has it; a link to a
+			// part of the page is still taken here
+			const reload = a.closest('[data-sveltekit-reload]')?.getAttribute('data-sveltekit-reload');
+			if ((reload === '' || reload === 'true') && (elsewhere || !to.hash)) return;
 			e.preventDefault();
+			carry(a);
 			const mine = ++presses;
 			// An address the router has no page for (a file, say) is left to the browser, unless a later
 			// press has taken over meanwhile.
-			const go = (opts?: Parameters<typeof goto>[1]) =>
-				goto(to, opts).catch(() => {
-					if (mine === presses) location.assign(to.href);
-				});
+			const go = (opts?: Parameters<typeof goto>[1]) => {
+				leaving++;
+				return goto(to, opts)
+					.catch(() => {
+						if (mine === presses) location.assign(to.href);
+					})
+					.finally(() => leaving--);
+			};
 			// Another page, or this page without the part the address names now, is the router's way,
 			// started here at once: the router would start it only after the next repaint, and a press on this
 			// page taken at once in the meantime would then lose to the press before it. So every press has
 			// the last word over the ones before it.
-			if (to.pathname !== location.pathname || to.search !== location.search || (!to.hash && to.href !== location.href)) return void go();
+			if (elsewhere || (!to.hash && to.href !== location.href)) return void go();
 			if (!to.hash) return over(go);
 			if (to.hash === location.hash) {
-				if (!navigating.type) return again(to.hash);
-				// a way to another page under way would take this page away after this press: it is called off
-				// first, by writing the entry again as it is, and the part is reached once that is done
+				if (!navigating.type && !leaving) return again(to.hash);
+				// a way to another page under way (or just started, in the same moment) would take this page
+				// away after this press: it is called off first, by writing the entry again as it is — the
+				// router starts its ways in the order they were asked for, and the last one started wins — and
+				// the part is reached once that is done
 				return void go({ replace: true, reset: false, state: page.state }).then(() => {
 					// not if a step back or forward has moved the address meanwhile
 					if (mine === presses && location.href === to.href) again(to.hash);
