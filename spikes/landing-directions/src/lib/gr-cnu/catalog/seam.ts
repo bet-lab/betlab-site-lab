@@ -151,7 +151,7 @@ export const elements: BoardElement[] = [
 		at: 17.62,
 		span: [17.62, 18.09],
 		phoneAt: 13.77,
-		phoneSpan: [13.77, 15.15]
+		phoneSpan: [13.77, 15.1]
 	},
 	{
 		study: 'seam',
@@ -163,7 +163,7 @@ export const elements: BoardElement[] = [
 		topic: 'general',
 		at: 18.09,
 		span: [18, 18.09],
-		phoneAt: 15.15,
-		phoneSpan: [14.9, 15.15]
+		phoneAt: 15.1,
+		phoneSpan: [14.85, 15.1]
 	}
 ];

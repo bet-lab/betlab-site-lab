@@ -13,7 +13,10 @@ export const styleFamilies: StyleFamily[] = [
 	{ id: 'thermal', title: '열화상 렌즈', what: '겨울밤 골목의 실사 사진 위로 둥근 렌즈가 지나가며 그 안만 열화상으로 보이고, 강조는 열의 주황 한 색뿐이다.', cover: 'thermal:1' },
 	{ id: 'forms', title: '석고 모형', what: '회청에서 석고색으로 바뀌는 바탕 위에 석고 모형 한 채가 조형을 바꾸고, 열은 모형 속의 주황 빛으로만.', cover: 'forms:1' },
 	{ id: 'oneday', title: '멈춘 카메라의 하루', what: '한 자리에 세운 세로 액자 사진 둘레의 바탕이 새벽 청회에서 한낮 흰빛, 해 질 녘 호박, 자정 먹빛으로 바뀐다. 장식 없이 시각 한 줄과 제목 두 줄로.', cover: 'oneday:1' },
-	{ id: 'oneshot', title: '끊기지 않는 걸음', what: '화면을 채운 실사 영상 속을 카메라가 한 번도 끊기지 않고 걸어가고, 글은 걸음이 멈춘 자리의 빈 하늘과 벽에만 선다. 끝은 짙은 남색 하늘과 모래빛 주황 하나.', cover: 'oneshot:1' }
+	{ id: 'oneshot', title: '끊기지 않는 걸음', what: '화면을 채운 실사 영상 속을 카메라가 한 번도 끊기지 않고 걸어가고, 글은 걸음이 멈춘 자리의 빈 하늘과 벽에만 선다. 끝은 짙은 남색 하늘과 모래빛 주황 하나.', cover: 'oneshot:1' },
+	{ id: 'drawn', title: '창에 붙인 트레이싱지', what: '실사 영상 위에 반투명한 종이와 연필선이 겹치고, 종이가 걷히면 같은 자리가 고친 뒤로 선다. 저녁의 남색과 은행잎의 노랑.', cover: 'drawn:1' },
+	{ id: 'seam', title: '맞닿는 두 장', what: '밝은 종이 바탕 위에 같은 장소의 사진 두 장이 그 장소의 기둥 · 멀리언 · 전봇대에서 맞닿아 한 장면이 된다. 장식 없이 사진과 얇은 글.', cover: 'seam:1' },
+	{ id: 'hands', title: '끊겨 잇는 컷', what: '화면 가득한 실사 컷이 문제 · 설계 · 공학의 차례로 같은 모양에서 끊겨 이어지고, 끝은 옥상에서 하늘로 오르는 카메라.', cover: 'hands:1' }
 ];
 
 /** Each study belongs to the family of its original (a revision "-v2" to the study it revises). */
