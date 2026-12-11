@@ -23,8 +23,17 @@
 
 	// The address is read in the browser only: a prerendered page has no query.
 	// A value the page does not know stands for All.
-	afterNavigate(({ to }) => {
-		area = topics.find((x) => x.slug === to?.url.searchParams.get('area'))?.id ?? 'all';
+	// A link to one kind (#journal …) that also changes the area, like the head line's Publications
+	// panel from a narrowed list, finds its part only once the list has changed, after the browser has
+	// already tried to reach it: the part is reached again then. A way back keeps its own place.
+	afterNavigate(async ({ to, type }) => {
+		const next = topics.find((x) => x.slug === to?.url.searchParams.get('area'))?.id ?? 'all';
+		const changed = next !== area;
+		area = next;
+		const id = to?.url.hash.slice(1);
+		if (!id || !changed || type === 'popstate') return;
+		await tick();
+		document.getElementById(decodeURIComponent(id))?.scrollIntoView({ block: 'start', behavior: 'instant' });
 	});
 
 	/**
@@ -124,7 +133,7 @@
 
 <div class="wrap list" bind:this={list}>
 	{#each parts as k (k.id)}
-		<section class="kind" id={k.id}>
+		<section class="kind" id={k.id} tabindex="-1">
 			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
 			{#each k.years as group (group.year)}
 				<section class="year">
@@ -202,6 +211,10 @@
 	}
 	.kind {
 		scroll-margin-top: calc(var(--head) + 150px);
+	}
+	/* a part takes the focus when a link leads to it, without a ring around the whole list */
+	.kind:focus {
+		outline: none;
 	}
 	.kind + .kind {
 		margin-top: clamp(72px, 8vw, 112px);

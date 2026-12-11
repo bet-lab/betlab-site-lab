@@ -61,15 +61,17 @@
 
 	// A panel also opens when a mouse rests on its name, takes the place of another one at once when
 	// the mouse moves along the names, and closes a moment after the mouse has left the head line and
-	// the panel. Touch and keyboard use the press.
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	const wait = (ms: number, then: () => void) => {
-		clearTimeout(timer);
-		timer = setTimeout(then, ms);
+	// the panel. Touch and keyboard use the press. An opening the mouse asks for and a closing it asks
+	// for wait apart, so that dropping one never drops the other.
+	let opening: ReturnType<typeof setTimeout> | undefined;
+	let closing: ReturnType<typeof setTimeout> | undefined;
+	const settle = () => {
+		clearTimeout(opening);
+		clearTimeout(closing);
 	};
 	/** Closing also drops an opening the mouse had asked for a moment ago. */
 	const close = () => {
-		clearTimeout(timer);
+		settle();
 		open = null;
 		byHover = false;
 	};
@@ -77,49 +79,81 @@
 		swap = isDrop(open) && open !== which;
 		open = which;
 	};
+	/** the keyboard is inside the open panel */
+	const typing = () => isDrop(open) && !!panelOf(open)?.contains(document.activeElement);
 
 	afterNavigate(close);
 	const enterDrop = (e: PointerEvent, which: Drop) => {
 		if (e.pointerType !== 'mouse') return;
-		if (open === which) return clearTimeout(timer);
-		wait(isDrop(open) ? 40 : 90, () => {
-			show(which);
-			byHover = true;
-		});
+		clearTimeout(closing);
+		// a panel the keyboard is in is not taken away by a passing mouse
+		if (open === which || typing()) return;
+		clearTimeout(opening);
+		opening = setTimeout(
+			() => {
+				show(which);
+				byHover = true;
+			},
+			isDrop(open) ? 40 : 90
+		);
+	};
+	/** A mouse that leaves a name before its panel has opened does not open it. */
+	const leaveDrop = (e: PointerEvent) => {
+		if (e.pointerType === 'mouse') clearTimeout(opening);
 	};
 	/** A mouse that moves away closes the panel, unless the keyboard is inside it by then. */
-	const closeSoon = (ms: number) =>
-		wait(ms, () => {
-			if (!(isDrop(open) && panelOf(open)?.contains(document.activeElement))) close();
-		});
+	const closeSoon = (ms: number) => {
+		clearTimeout(closing);
+		closing = setTimeout(() => {
+			if (!typing()) close();
+		}, ms);
+	};
 	const enterOther = (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
+		clearTimeout(opening);
 		if (isDrop(open)) closeSoon(120);
-		else clearTimeout(timer);
 	};
 	const leaveHead = (e: PointerEvent) => {
 		if (e.pointerType !== 'mouse') return;
+		clearTimeout(opening);
 		if (isDrop(open)) closeSoon(220);
-		else clearTimeout(timer);
 	};
 	const stay = (e: PointerEvent) => {
-		if (e.pointerType === 'mouse' && isDrop(open)) clearTimeout(timer);
+		if (e.pointerType === 'mouse' && isDrop(open)) clearTimeout(closing);
 	};
-	/** A press on a name: the panel the mouse has just opened stays; otherwise the press opens or closes it. */
-	const press = (which: Drop) => {
-		clearTimeout(timer);
-		if (open === which && byHover) {
-			byHover = false;
-			return;
-		}
+	/**
+	 * A press on a name opens or closes its panel. A mouse click on the name whose panel the mouse has
+	 * just opened keeps it open (keyboard and touch, whose press has no click count, toggle as usual).
+	 * The name takes the focus, which Safari does not give a pressed button, so the focus is never left
+	 * on a link of the panel that goes.
+	 */
+	const press = (e: MouseEvent, which: Drop) => {
+		settle();
+		const kept = open === which && byHover && e.detail > 0;
 		byHover = false;
-		if (open === which) open = null;
-		else show(which);
+		if (!kept) {
+			if (open === which) open = null;
+			else show(which);
+		}
+		buttonOf(which)?.focus({ preventScroll: true });
+	};
+	/** A link of a panel that leads to a place on the page already open closes the panel (no page change will). */
+	const follow = (e: MouseEvent) => {
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		const a = (e.target as Element).closest('a');
+		if (!a) return;
+		const to = new URL(a.href);
+		if (to.pathname === location.pathname && to.search === location.search) close();
 	};
 	const toggle = (which: 'contact' | 'menu') => {
-		clearTimeout(timer);
+		settle();
 		byHover = false;
 		open = open === which ? null : which;
+	};
+	/** Contact takes the focus when pressed too (Safari does not give it), so Escape brings it back there. */
+	const pressContact = () => {
+		toggle('contact');
+		contactButton?.focus({ preventScroll: true });
 	};
 	const toggleMenu = () => {
 		// Safari does not focus a pressed button, so closing hands the focus back itself
@@ -150,11 +184,15 @@
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === 'Tab' && open === 'menu') return round(e);
 			if (e.key !== 'Escape') return;
-			clearTimeout(timer);
+			settle();
 			if (!open) return;
+			// the focus goes back to the name only from inside what closes, never from the page
 			const back = isDrop(open) ? buttonOf(open) : open === 'contact' ? contactButton : menuButton;
+			const area = isDrop(open) ? panelOf(open) : open === 'contact' ? contactWrap : node;
+			const now = document.activeElement;
+			const held = now === back || !!area?.contains(now);
 			close();
-			back?.focus();
+			if (held) back?.focus();
 		};
 		// The control of the head line that held the focus, kept because a change of width can hide it
 		// (and drop the focus) before the change is told.
@@ -224,7 +262,7 @@
 			removeEventListener('scroll', onScroll);
 			removeEventListener('resize', onScroll);
 			if (raf) cancelAnimationFrame(raf);
-			clearTimeout(timer);
+			settle();
 		};
 	};
 
@@ -239,10 +277,14 @@
 	};
 	afterNavigate(() => onPage?.());
 
-	/** The panel keeps itself open once the mouse is in it. */
+	/** The panel keeps itself open once the mouse is in it, and closes for a link to the page already open. */
 	const panel: Attachment<HTMLElement> = (node) => {
 		node.addEventListener('pointerenter', stay);
-		return () => node.removeEventListener('pointerenter', stay);
+		node.addEventListener('click', follow);
+		return () => {
+			node.removeEventListener('pointerenter', stay);
+			node.removeEventListener('click', follow);
+		};
 	};
 
 	// The open sheet is the whole screen: the page behind it neither scrolls nor takes the focus,
@@ -279,9 +321,11 @@
 						lang="en"
 						class:on={section === id || open === id}
 						aria-expanded={open === id}
-						aria-controls="e1v2-{id}"
-						onclick={() => press(id)}
-						onpointerenter={(e) => enterDrop(e, id)}>{m.name}</button
+						aria-controls={open === id ? `e1v2-${id}` : undefined}
+						aria-current={section === id ? 'page' : undefined}
+						onclick={(e) => press(e, id)}
+						onpointerenter={(e) => enterDrop(e, id)}
+						onpointerleave={leaveDrop}>{m.name}</button
 					>
 					{#if open === id}
 						<div class="panel" class:swap id="e1v2-{id}" {@attach panel}>
@@ -379,8 +423,8 @@
 					lang="en"
 					class:on={section === 'contact' || open === 'contact'}
 					aria-expanded={open === 'contact'}
-					aria-controls="e1v2-contact"
-					onclick={() => toggle('contact')}>Contact</button
+					aria-controls={open === 'contact' ? 'e1v2-contact' : undefined}
+					onclick={pressContact}>Contact</button
 				>
 				{#if open === 'contact'}
 					<div class="cpanel" id="e1v2-contact">
@@ -393,7 +437,7 @@
 					</div>
 				{/if}
 			</div>
-			<button bind:this={menuButton} type="button" class="menu" aria-expanded={open === 'menu'} aria-controls="e1v2-menu" onclick={toggleMenu}
+			<button bind:this={menuButton} type="button" class="menu" aria-expanded={open === 'menu'} aria-controls={open === 'menu' ? 'e1v2-menu' : undefined} onclick={toggleMenu}
 				>{open === 'menu' ? t.close[lang] : t.menuButton[lang]}</button
 			>
 		</div>
