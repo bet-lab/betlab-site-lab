@@ -183,14 +183,20 @@
 		width: 100%;
 		height: 100%;
 	}
+	.poster {
+		container-type: size;
+	}
 	.poster img {
 		object-fit: cover;
 	}
-	/* a wide still whose far end must stay (readings.svelte.ts `right`), in a landscape window: the left goes
-	   first. A phone has its tall still, and a portrait window keeps the middle as before */
-	@media (min-width: 701px) and (min-aspect-ratio: 1/1) {
-		.poster img.right {
-			object-position: 100% 50%;
+	/* a wide still whose far end must stay (readings.svelte.ts `right`), in a landscape box: the left goes first.
+	   The width test is the exact opposite of the <picture> source's, so only the wide still moves (a phone has
+	   its tall still), and the box's own shape decides, as the landing's stand does — a portrait box keeps the middle */
+	@media not all and (max-width: 700px) {
+		@container (min-aspect-ratio: 1/1) {
+			.poster img.right {
+				object-position: 100% 50%;
+			}
 		}
 	}
 	canvas {
