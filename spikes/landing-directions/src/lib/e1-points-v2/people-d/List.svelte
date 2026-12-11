@@ -4,11 +4,11 @@
 	// as many columns as the window allows and fills them from the left: one member is one card at the
 	// same size as forty, and a group appears or goes with its members. The whole card is the way to
 	// the member's profile; its picture goes on to the head of that page.
-	import { lab } from '#lib/site/facts.js';
 	import { people } from '#lib/site/people.js';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { groupName, groupsOf, photoOf, statementParts } from '../people-kit/roster.js';
+	import { groupName, groupsOf, photoOf } from '../people-kit/roster.js';
+	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
 
 	const site = getSite();
@@ -23,14 +23,7 @@
 	<title>People · betlab</title>
 </svelte:head>
 
-<section class="wrap opening">
-	<h1 class="h-page" lang="en">People</h1>
-	<div class="statement" lang="en">
-		{#each lab.statement as p (p)}
-			<p>{#each statementParts(p) as part, i (i)}{#if part.keep}<span class="nw">{part.text}</span>{:else}{part.text}{/if}{/each}</p>
-		{/each}
-	</div>
-</section>
+<Opening />
 
 <div class="wrap groups" bind:this={list}>
 	{#each groups as g (g.group)}
@@ -58,20 +51,6 @@
 </div>
 
 <style>
-	.statement {
-		display: grid;
-		gap: 18px;
-		max-width: 62ch;
-		margin-top: 30px;
-		font-size: clamp(19px, 1.65vw, 23px);
-		line-height: 1.52;
-		color: var(--ink-2);
-		text-wrap: pretty;
-	}
-	.statement p:first-child {
-		color: var(--ink);
-	}
-
 	/* One grid of columns for the whole list; the groups are laid into it one after another, so a
 	   small group shares a row with the next one and a large one takes whole rows of its own. Every
 	   card has the width of a column, whatever the number of members. */
@@ -224,8 +203,5 @@
 		.name a {
 			transition: none;
 		}
-	}
-	.nw {
-		white-space: nowrap;
 	}
 </style>

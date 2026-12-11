@@ -6,14 +6,14 @@
 	// above the wall (all, or one group), made from the members themselves: one group, no choice. The
 	// whole picture is the way to the member's profile, and the same frame opens it.
 	import { t } from '#lib/site/copy.js';
-	import { lab } from '#lib/site/facts.js';
 	import { areasOf, people } from '#lib/site/people.js';
 	import { topics } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { groupName, groupsOf, photoOf, statementParts } from '../people-kit/roster.js';
+	import { groupName, groupsOf, photoOf } from '../people-kit/roster.js';
 	import { say } from './copy.js';
+	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
 
 	const site = getSite();
@@ -32,14 +32,7 @@
 	<title>People · betlab</title>
 </svelte:head>
 
-<section class="wrap opening">
-	<h1 class="h-page" lang="en">People</h1>
-	<div class="statement" lang="en">
-		{#each lab.statement as p (p)}
-			<p>{#each statementParts(p) as part, i (i)}{#if part.keep}<span class="nw">{part.text}</span>{:else}{part.text}{/if}{/each}</p>
-		{/each}
-	</div>
-</section>
+<Opening />
 
 <div class="wrap wall-wrap">
 	{#if groups.length > 1}
@@ -82,20 +75,6 @@
 </div>
 
 <style>
-	.statement {
-		display: grid;
-		gap: 14px;
-		max-width: 60ch;
-		margin-top: 26px;
-		font-size: clamp(17px, 1.35vw, 19.5px);
-		line-height: 1.55;
-		color: var(--ink-2);
-		text-wrap: pretty;
-	}
-	.statement p:first-child {
-		color: var(--ink);
-	}
-
 	.wall-wrap {
 		padding-bottom: clamp(56px, 7vw, 112px);
 	}
@@ -253,8 +232,5 @@
 		.over {
 			transform: none;
 		}
-	}
-	.nw {
-		white-space: nowrap;
 	}
 </style>

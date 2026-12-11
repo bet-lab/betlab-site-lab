@@ -4,14 +4,14 @@
 	// names the columns, in groups whose name stays at the left while the group passes. Forty lines read
 	// as easily as four; a group appears or goes with its members. The whole line is the way to the
 	// member's profile; its picture grows into the head of that page.
-	import { lab } from '#lib/site/facts.js';
 	import { areasOf, people } from '#lib/site/people.js';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { groupName, groupsOf, photoOf, statementParts } from '../people-kit/roster.js';
+	import { groupName, groupsOf, photoOf } from '../people-kit/roster.js';
+	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
 	import { say } from './copy.js';
 	import { tintOf } from './tint.js';
@@ -31,14 +31,7 @@
 	<title>People · betlab</title>
 </svelte:head>
 
-<section class="wrap opening head">
-	<h1 class="h-page" lang="en">People</h1>
-	<div class="statement" lang="en">
-		{#each lab.statement as p (p)}
-			<p>{#each statementParts(p) as part, i (i)}{#if part.keep}<span class="nw">{part.text}</span>{:else}{part.text}{/if}{/each}</p>
-		{/each}
-	</div>
-</section>
+<Opening />
 
 <div class="wrap book" bind:this={list}>
 	<div class="columns" aria-hidden="true">
@@ -79,27 +72,6 @@
 </div>
 
 <style>
-	/* the title on the left, the lab's own statement beside it */
-	.head {
-		display: grid;
-		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-		align-items: start;
-		gap: 24px clamp(32px, 5vw, 96px);
-	}
-	.statement {
-		display: grid;
-		gap: 14px;
-		max-width: 60ch;
-		padding-top: clamp(8px, 1.2vw, 20px);
-		font-size: clamp(17px, 1.3vw, 19px);
-		line-height: 1.55;
-		color: var(--ink-2);
-		text-wrap: pretty;
-	}
-	.statement p:first-child {
-		color: var(--ink);
-	}
-
 	/* One set of columns for every line: the group's name, then the picture, name, position, interest
 	   and areas. The head names them once. */
 	.book {
@@ -276,12 +248,6 @@
 		}
 	}
 	@media (max-width: 900px) {
-		.head {
-			grid-template-columns: 1fr;
-		}
-		.statement {
-			padding-top: 0;
-		}
 		.columns {
 			display: none;
 		}
@@ -332,8 +298,5 @@
 		.name a {
 			transition: none;
 		}
-	}
-	.nw {
-		white-space: nowrap;
 	}
 </style>
