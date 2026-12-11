@@ -54,6 +54,8 @@ export type PathDraw = {
 	plate: [number, number, number];
 	/** distance of the near building and of the far one, and the u between which one gives way to the other */
 	near: [number, number, number, number];
+	/** what the colour tells (places.ts Place.tone) */
+	tone: number;
 };
 
 export type FlowData = {
@@ -364,6 +366,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uDotPx'), d.dot);
 		gl.uniform3fv(this.loc(pr, 'uPlate'), d.plate);
 		gl.uniform4fv(this.loc(pr, 'uNear'), d.near);
+		gl.uniform1i(this.loc(pr, 'uTone'), d.tone);
 		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
 		gl.bindVertexArray(f.vao);

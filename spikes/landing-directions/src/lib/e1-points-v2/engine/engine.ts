@@ -186,13 +186,13 @@ export class Points {
 					zone: zone ? (u, v) => zone(u, v, tall) : undefined,
 					far: def.far,
 					// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
-					night: def.video ? 0.5 : undefined
+					night: def.night ?? (def.video ? 0.5 : undefined)
 				},
 				grid,
 				depth
 			);
 			const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work });
-			const air = ways ? readWays(ways, this.kind, this.glx.maxTex) : undefined;
+			const air = ways ? readWays(ways, this.kind, this.glx.maxTex, def.trail ?? TRAIL) : undefined;
 			if (this.gone) {
 				if (video) shut(video);
 				return;
@@ -203,7 +203,7 @@ export class Points {
 				rows,
 				cloud: this.glx.uploadCloud(cloud),
 				flow: this.glx.uploadFlow(flow),
-				air: air && this.glx.uploadPaths(air, TRAIL),
+				air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
 				film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 				clock: 0,
 				idle: 0
@@ -299,7 +299,8 @@ export class Points {
 					dot: Math.max(1.7, Math.min(4.2, cell * g.fill * 1.08)),
 					rim: g.rim,
 					plate: [p.plate.aspect, p.plate.horizon, LENS_K],
-					near: p.def.air
+					near: p.def.air,
+					tone: p.def.tone ?? 0
 				});
 		}
 	}

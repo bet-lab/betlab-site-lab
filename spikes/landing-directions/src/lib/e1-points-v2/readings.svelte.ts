@@ -8,7 +8,7 @@ export type Reading = { readonly key: string; readonly first: string; readonly a
 
 export const READINGS: Partial<Record<TopicId, Reading>> = {
 	probabilistic: { key: 'prob', first: 'b', all: ['a', 'b'] },
-	environment: { key: 'env', first: 'b', all: ['a', 'b', 'c'] }
+	environment: { key: 'env', first: 'b', all: ['a', 'b', 'c', 'd', 'e', 'f'] }
 };
 
 /** The query of the open address, as the browser last read it. */

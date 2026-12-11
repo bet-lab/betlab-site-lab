@@ -40,6 +40,18 @@ export const say = {
 		'environment-c': {
 			en: 'A low pavilion and a taller building at night. Smoke let go at the roof edges and between the buildings shows the wind curling over and between them; in the lit room a plume rises from a person at a desk.',
 			ko: '밤의 낮은 건물과 높은 건물. 지붕 끝과 건물 사이에서 피어오른 연기가 바람이 건물 위와 사이에서 휘도는 모양을 보이고, 불 켜진 방에서는 책상 앞 사람에게서 연기 기둥이 오릅니다.'
+		},
+		'environment-d': {
+			en: 'A low pavilion and a taller building at night. Moving dots draw the wind, their colour and the length of their trails showing its speed: bright and long where it races over the roofs and peels off their edges, dim and short where the air stands still between and behind the buildings and in the lit room. Each gust changes the pattern as it passes.',
+			ko: '밤의 낮은 건물과 높은 건물. 움직이는 점이 바람을 그리고, 점의 색과 꼬리 길이가 바람의 빠르기를 보입니다. 지붕 위를 지나 모서리에서 떨어져 나가는 바람은 밝고 길게, 건물 사이와 뒤, 불 켜진 방처럼 공기가 고인 곳은 어둡고 짧게. 돌풍이 지날 때마다 그 모양이 바뀝니다.'
+		},
+		'environment-e': {
+			en: 'A low pavilion and a taller building at night, the air around them coloured by its temperature, from cool blue to warm amber, and dots moving with the air in the same colours. With each gust the wind brings warm air from the streets upstream, and it is torn and stirred into the night air as it passes over the roofs. In the lit room a warm layer lies under the ceiling, cool air from the window spreads along the floor, and a plume rises from a person at a desk; outside, warmth rises from the pavement and the walls.',
+			ko: '밤의 낮은 건물과 높은 건물. 둘레의 공기가 온도에 따라 찬 파랑에서 따뜻한 호박색으로 물들고, 공기를 따라 움직이는 점도 같은 색을 띱니다. 돌풍마다 바람이 위쪽 거리의 따뜻한 공기를 실어 오고, 그 공기는 지붕 위를 지나며 찢기고 휘저어져 밤공기와 섞입니다. 불 켜진 방에서는 천장 아래에 따뜻한 층이 깔리고, 창으로 들어온 찬 공기가 바닥을 따라 퍼지며, 책상 앞 사람에게서 열기둥이 오릅니다. 바깥에서는 포장면과 벽에서 온기가 오릅니다.'
+		},
+		'environment-f': {
+			en: 'A low pavilion and a taller building at night. Dots leave the warm places, a person at a desk, the pavement, the walls, the exhausts on the roof, and ride in the warm air that the wind brings over the roofs with each gust; the wind carries them off and curls them into eddies, their colour cooling from amber to blue as they mix with the night air. Cool air comes into the room by the window.',
+			ko: '밤의 낮은 건물과 높은 건물. 책상 앞 사람과 포장면, 벽, 옥상 배기구처럼 따뜻한 곳에서 나온 점과, 돌풍마다 바람이 지붕 위로 실어 오는 따뜻한 공기 속의 점을 바람이 실어 가 소용돌이로 맙니다. 점은 밤공기와 섞이며 호박색에서 파랑으로 식습니다. 방에는 창으로 찬 공기가 들어옵니다.'
 		}
 	} satisfies Record<string, Text> as Record<string, Text>,
 	opening: {

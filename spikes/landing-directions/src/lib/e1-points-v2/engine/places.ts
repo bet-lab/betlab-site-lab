@@ -56,8 +56,16 @@ export type Place = {
 	air?: [number, number, number, number];
 	/** the file of the ways its air takes */
 	ways?: string;
+	/** dots drawn for each way, a head and what trails it (air.ts TRAIL when not given): the trail of a
+	 *  fast dot reaches further back, so a longer one shows the speed */
+	trail?: number;
+	/** what the colour of the air's dots tells: 0 the area's one colour (more of the quantity, deeper),
+	 *  1 the wind's speed (still air dim and blue, fast air bright), 2 the air's temperature (cool to warm) */
+	tone?: 0 | 1 | 2;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
+	/** the share of the dark sky's dots kept (a film needs more of them to carry its light) */
+	night?: number;
 	/** a place that can be seen in more than one way: the address names one (`?key=letter`), the first
 	 *  is shown without one; each way changes some of the place's numbers */
 	/** what each of the other ways of showing the place changes (readings.svelte.ts names them) */
@@ -223,7 +231,17 @@ export const places: Place[] = [
 					}
 				},
 				// smoke let go from fixed points
-				c: { ways: 's6-smoke.bin' }
+				c: { ways: 's6-smoke.bin' },
+				// the wind's speed: dots spread through the air, their colour and the length of their trails
+				// telling how fast the air moves there
+				d: { ways: 's6-speed.bin', trail: 10, tone: 1 },
+				// the air's temperature: a film of the computed temperature colours the place's own dots, which
+				// stay where they are while the warmth moves through them, and dots spread through the air move
+				// with it, each telling the temperature of the air it is in
+				e: { ways: 's6-warmth.bin', trail: 7, tone: 2, video: 's6-heat', night: 0.95, dim: [0.4, 0, 0] },
+				// warmth carried by the wind: dots let go where the air is warmed, where cold air comes in and in
+				// the warm air the gusts bring, each carrying its warmth and cooling as it mixes
+				f: { ways: 's6-heat.bin', trail: 9, tone: 2 }
 			}
 		}
 	}
