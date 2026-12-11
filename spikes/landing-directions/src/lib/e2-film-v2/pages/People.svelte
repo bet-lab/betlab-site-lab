@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Who the lab is: its own statement first (this page is also where the site says what the lab
 	// is), then the group leader with education and teaching, then the members by group.
+	import Held from '../Held.svelte';
 	import { thinned } from '../motion.js';
 	import { t } from '#lib/site/copy.js';
 	import { lab, leader, members } from '#lib/site/facts.js';
@@ -54,7 +55,7 @@
 						<p class="sub">{t.undergraduate[lang]}</p>
 						<ul lang="en">
 							{#each leader.teaching.undergraduate as c (c)}
-								<li>{c}</li>
+								<li><Held text={c} /></li>
 							{/each}
 						</ul>
 					</div>
@@ -62,7 +63,7 @@
 						<p class="sub">{t.graduate[lang]}</p>
 						<ul lang="en">
 							{#each leader.teaching.graduate as c (c)}
-								<li>{c}</li>
+								<li><Held text={c} /></li>
 							{/each}
 						</ul>
 					</div>
@@ -81,7 +82,7 @@
 					<li>
 						<h3 class="t-item">{m.name}</h3>
 						<p>{m.role}</p>
-						<p class="quiet">{m.interest ?? ''}</p>
+						<p class="quiet"><Held text={m.interest ?? ''} /></p>
 					</li>
 				{/each}
 			</ul>

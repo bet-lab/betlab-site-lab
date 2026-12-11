@@ -2,6 +2,7 @@
 	// News and blog in one list, newest first, by year. News is what the lab did (conferences, visits
 	// and joint work, awards); a blog post is a piece of writing with a page of its own. One choice
 	// narrows the list: All, News, Blog.
+	import Held from '../Held.svelte';
 	import { thinned } from '../motion.js';
 	import { kindOf, posts, t } from '#lib/site/copy.js';
 	import { day, yearOf } from '#lib/site/dates.js';
@@ -63,7 +64,7 @@
 									<a class="title" href={site.to(`news/${r.slug}/`)}>{r.title}</a>
 									<p class="about">{r.about}</p>
 								{:else}
-									<p class="title">{r.title}</p>
+									<p class="title"><Held text={r.title} /></p>
 								{/if}
 							</div>
 							<p class="kind">{t.newsKinds[r.kind][lang]}</p>

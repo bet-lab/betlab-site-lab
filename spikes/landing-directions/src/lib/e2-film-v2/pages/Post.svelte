@@ -1,6 +1,7 @@
 <script lang="ts">
 	// One blog post: its date, title and summary, the text, and where the tool it writes about lives.
 	// The other posts follow at the end.
+	import Held from '../Held.svelte';
 	import { thinned } from '../motion.js';
 	import { posts, t, type Post } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
@@ -33,14 +34,14 @@
 		<div class="cols">
 			<div class="text" lang="en">
 				{#each text?.body ?? [] as p (p)}
-					<p>{p}</p>
+					<p><Held text={p} /></p>
 				{/each}
 				{#if text?.points}
 					<dl class="rows">
 						{#each text.points as [head, what] (head)}
 							<div>
-								<dt>{head}</dt>
-								<dd>{what}</dd>
+								<dt><Held text={head} /></dt>
+								<dd><Held text={what} /></dd>
 							</div>
 						{/each}
 					</dl>

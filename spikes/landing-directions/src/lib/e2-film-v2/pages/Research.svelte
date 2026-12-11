@@ -7,6 +7,8 @@
 	import { pictures, say } from '../copy.js';
 	import Frame from '../Frame.svelte';
 	import { inkOf } from '../film/index.js';
+	import Held from '../Held.svelte';
+	import { nameParts } from '../lines.js';
 	import { carry, thinned } from '../motion.js';
 
 	const site = getSite();
@@ -32,10 +34,10 @@
 				<div class="words">
 					<h2 class="t-sec" lang="en">
 						<a href={site.to(`research/${topic.slug}/`)} onclick={(e) => carry(e, e.currentTarget.closest('li')?.querySelector<HTMLElement>('.shot'))}
-							>{topic.name}</a
+							><Held parts={nameParts(topic)} /></a
 						>
 					</h2>
-					<p class="about">{topic.about[lang]}</p>
+					<p class="about"><Held text={topic.about[lang]} /></p>
 					<p class="lead-in">{topic.lead[lang]}</p>
 					<p class="papers">
 						<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>

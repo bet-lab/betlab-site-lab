@@ -17,6 +17,8 @@
 	import Readout from '../film/Readout.svelte';
 	import { inkOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
+	import Held from '../Held.svelte';
+	import { nameParts } from '../lines.js';
 	import { carry, thinned, underHead } from '../motion.js';
 	import WorkRow from '../WorkRow.svelte';
 
@@ -183,7 +185,7 @@
 				<div class="wrap low">
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
-							<h2 class="t-page" lang="en" {@attach underHead}>{f.topic.name}</h2>
+							<h2 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(f.topic)} /></h2>
 							<p class="about" {@attach underHead}>{f.topic.about[lang]}</p>
 							<a
 								class="go"
@@ -242,7 +244,7 @@
 				{#each latest as n (n.date + n.title)}
 					<li class="item">
 						<p class="when">{day(n.date, lang, n.until)}</p>
-						<p class="title" lang="en">{n.title}</p>
+						<p class="title" lang="en"><Held text={n.title} /></p>
 					</li>
 				{/each}
 			</ul>

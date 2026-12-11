@@ -2,20 +2,23 @@
 	// One publication in a list: its title (a link to the paper where there is a DOI), its authors,
 	// and where it appeared, as the lab's record words it.
 	import type { Work } from '#lib/site/works.js';
+	import Held from './Held.svelte';
+	import { venueParts } from './lines.js';
 
 	let { work }: { work: Work } = $props();
+	const venue = $derived(venueParts(work.venue));
 </script>
 
 <li lang="en">
 	<div>
 		{#if work.doi}
-			<a class="title" href="https://doi.org/{work.doi}" rel="external">{work.title}</a>
+			<a class="title" href="https://doi.org/{work.doi}" rel="external"><Held text={work.title} /></a>
 		{:else}
-			<span class="title">{work.title}</span>
+			<span class="title"><Held text={work.title} /></span>
 		{/if}
 		<p class="by">{work.authors}</p>
 	</div>
-	<p class="in">{work.venue}</p>
+	<p class="in">{venue[0]}<span class="held">{venue[1]}</span></p>
 </li>
 
 <style>
@@ -55,6 +58,10 @@
 		line-height: 1.45;
 		color: var(--ink-2);
 		padding-top: 3px;
+	}
+	/* The year and what follows it stay on one line. */
+	.held {
+		white-space: nowrap;
 	}
 	@media (max-width: 900px) {
 		li {

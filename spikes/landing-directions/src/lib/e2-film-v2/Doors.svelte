@@ -10,6 +10,8 @@
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media } from './context.js';
 	import { inkOf, photo, still } from './film/index.js';
+	import Held from './Held.svelte';
+	import { nameParts } from './lines.js';
 	import { carry, thinned } from './motion.js';
 
 	let { items }: { items: Topic[] } = $props();
@@ -66,8 +68,8 @@
 					<span class="sweep" aria-hidden="true"></span>
 				</span>
 				<span class="words">
-					<strong lang="en">{topic.name}</strong>
-					<span>{topic.about[lang]}</span>
+					<strong lang="en"><Held parts={nameParts(topic)} /></strong>
+					<span><Held text={topic.about[lang]} /></span>
 				</span>
 			</a>
 		</li>
