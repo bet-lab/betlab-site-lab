@@ -380,13 +380,26 @@ export class Points {
 					f.take = true;
 					f.next = this.time + 1;
 				}
+				// a film computed with the place's air, while its dots work, is held to their moment: how far a film time
+				// is from it, round the air's period
+				const air = p.air && p.idle === 0 ? p.air : undefined;
+				const missOf = (t: number) => {
+					if (!air || t < 0) return Infinity;
+					const off = Math.abs((((t - p.clock) % air.period) + air.period) % air.period);
+					return Math.min(off, air.period - off);
+				};
 				// the newest frame goes up before any correction; while a jump is under way the video still shows the
-				// old frame, and it is not taken
+				// old frame, and it is not taken. Held to the dots' moment, a frame more than half a second from it and
+				// further from it than the one on the texture is left (a jump that lands far off does not put its frame
+				// over one that can still show; the one on the texture ages and goes instead)
 				if (v.readyState >= 2 && !v.seeking && (f.take || v.currentTime !== f.at)) {
-					this.glx.frame(f.tex, v);
-					f.at = v.currentTime;
-					f.up = this.time;
-					f.take = false;
+					const t = v.currentTime;
+					if (!air || f.at < 0 || missOf(t) <= 0.5 || missOf(t) <= missOf(f.at)) {
+						this.glx.frame(f.tex, v);
+						f.at = t;
+						f.up = this.time;
+						f.take = false;
+					}
 				}
 				// a film computed with the place's air shows the same moment of the gusts as its dots. The dots run on
 				// the place's clock, which can start late in the period; when the film is off it by more than a quarter
@@ -406,18 +419,17 @@ export class Points {
 				// a film computed with the air shows only while its frame is new (taken in the last quarter second) and of
 				// the dots' moment (within half a second): not the frame of another moment before a jump, nor a frame left
 				// standing by a jump that does not end, even as the dots' clock passes its moment. A frame that has grown
-				// old, or that drifts past half a second while the next is late (a slow jump), goes in 0.15 s — gone
-				// before it is 0.65 s off, without vanishing from one frame to the next; a frame further off (the film
-				// put elsewhere at once) or none yet goes at once
-				let keep = true, gone = false;
-				if (p.air && p.idle === 0) {
-					const per = p.air.period;
-					const off = Math.abs((((f.at - p.clock) % per) + per) % per);
-					const miss = Math.min(off, per - off);
-					gone = f.at < 0 || miss > 0.75;
-					keep = !gone && miss <= 0.5 && this.time - f.up < 0.25;
+				// old goes in 0.15 s. Past half a second off it may show less and less and none at 0.75 s: a frame that
+				// drifts (the next is late) goes with its drift, not from one frame to the next, and a frame far off at
+				// once (the dots' clock put on, or no frame yet) goes at once. While its place rests the film waits
+				// faded, and comes back only with a new frame of the dots' moment
+				let keep = true, cap = 1;
+				if (p.air) {
+					const miss = missOf(f.at);
+					keep = !!air && miss <= 0.5 && this.time - f.up < 0.25;
+					cap = air ? Math.min(1, Math.max(0, (0.75 - miss) / 0.25)) : 0;
 				}
-				f.fade = keep ? Math.min(1, f.fade + dt / 0.5) : gone ? 0 : Math.max(0, f.fade - dt / 0.15);
+				f.fade = Math.min(cap, keep ? Math.min(1, f.fade + dt / 0.5) : Math.max(0, f.fade - dt / 0.15));
 			}
 		}
 		this.glx.begin(this.time);
