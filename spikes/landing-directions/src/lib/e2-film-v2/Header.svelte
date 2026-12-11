@@ -60,14 +60,21 @@
 		clearTimeout(opening);
 		clearTimeout(closing);
 	};
+	/** The open panel was opened by a key on its name, so the keyboard holds it before it has gone in. */
+	let byKey = false;
 	const close = () => {
 		settle();
 		open = null;
 		byHover = false;
+		byKey = false;
 	};
 	afterNavigate(close);
-	/** The keyboard is inside the open panel. */
-	const typing = () => isDrop(open) && !!dropPanel?.contains(document.activeElement);
+	/** The keyboard holds the open panel: it is inside it, or on the name a key opened it from. */
+	const typing = () => {
+		if (!isDrop(open)) return false;
+		const now = document.activeElement;
+		return !!dropPanel?.contains(now) || (byKey && now === buttonOf(open));
+	};
 
 	const enterDrop = (e: PointerEvent, which: Drop) => {
 		if (e.pointerType !== 'mouse') return;
@@ -81,6 +88,7 @@
 				if (typing()) return;
 				open = which;
 				byHover = true;
+				byKey = false;
 			},
 			isDrop(open) ? 40 : 90
 		);
@@ -125,6 +133,8 @@
 		pressedBy = '';
 		byHover = false;
 		if (!kept) open = open === which ? null : which;
+		// A key press carries no click count; a mouse, a tap or a pen always does.
+		byKey = open === which && e.detail === 0;
 		buttonOf(which)?.focus({ preventScroll: true });
 	};
 	/** A link of a panel that leads to a place on the page already open closes the panel (no page change will). */
@@ -138,6 +148,7 @@
 	const toggle = (which: 'contact' | 'menu') => {
 		settle();
 		byHover = false;
+		byKey = false;
 		open = open === which ? null : which;
 	};
 	/** Contact takes the focus when pressed too (Safari does not give it), so Escape brings it back there. */
