@@ -97,6 +97,8 @@
 					Object.assign(el.style, { left: `${left}px`, right: 'auto', top: `${f.bandTop}px`, width: `${W / 2}px`, height: `${f.hmax}px` });
 				}
 				if (caps) caps.style.top = `${f.bandTop + f.hmax + f.gapC}px`;
+				// the answers stand in the column under the pictures here: drop what the wide layout moved them by
+				for (const el of [cl, cr]) if (el) el.style.transform = '';
 			} else {
 				Object.assign(L.style, { left: `${W / 2 - f.wmax}px`, right: 'auto', top: `${f.cy - f.hmax / 2}px`, width: `${f.wmax}px`, height: `${f.hmax}px` });
 				Object.assign(R.style, { left: `${W / 2}px`, right: 'auto', top: `${f.cy - f.hmax / 2}px`, width: `${f.wmax}px`, height: `${f.hmax}px` });
