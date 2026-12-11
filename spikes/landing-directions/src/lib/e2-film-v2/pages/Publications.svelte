@@ -21,10 +21,18 @@
 	const lang = $derived(site.lang);
 
 	const kinds = ['journal', 'conference', 'other'] as const;
+	/** an address's fragment as the router reads it: a name may come escaped */
+	const nameIn = (url: URL | null | undefined) => {
+		try {
+			return decodeURIComponent(url?.hash.slice(1) ?? '');
+		} catch {
+			return '';
+		}
+	};
 	/** what an address asks for: an area (a value the page does not know stands for every one) and a part */
 	const read = (url: URL | null | undefined) => ({
 		area: topics.find((x) => x.slug === url?.searchParams.get('area'))?.id ?? ('all' as const),
-		part: kinds.find((k) => `#${k}` === url?.hash) ?? ''
+		part: kinds.find((k) => k === nameIn(url)) ?? ''
 	});
 	const bring = (part: string) => document.getElementById(part)?.scrollIntoView({ block: 'start', behavior: 'instant' });
 
@@ -68,6 +76,23 @@
 		}
 		if (Math.round(scrollY) !== Math.round(at.y)) scrollTo(at.x, at.y);
 	};
+	/**
+	 * A way back or forward across a choice of area (written with `reset: false`) leaves the focus where
+	 * it was, on the bar, and Tab would go on from there over a list that has changed under it. Come to
+	 * an address that names a part, the part is made where Tab goes on from, as the router does after
+	 * any other navigation: it takes the focus for a moment, without keeping the means to. A focus
+	 * elsewhere on the page is let be, and so is a page in a frame that does not have the focus (the
+	 * router leaves it too: focusing in such a frame would take the focus from the page around it).
+	 */
+	const startAt = (part: string) => {
+		const el = part ? document.getElementById(part) : null;
+		const now = document.activeElement;
+		if (!el || !(now === document.body || !!filters?.contains(now))) return;
+		if (window.parent !== window && !document.hasFocus()) return;
+		el.setAttribute('tabindex', '-1');
+		el.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+		el.removeAttribute('tabindex');
+	};
 	/** the place of the entry a way back or forward is coming to, until the list stands */
 	let coming_to: Place | null = navigating.type === 'popstate' ? (navigating.to?.scroll ?? null) : null;
 
@@ -104,6 +129,7 @@
 			const at = coming_to;
 			coming_to = null;
 			putBack(at);
+			startAt(read(to?.url).part);
 			return;
 		}
 		if (type !== 'enter') return;
@@ -120,7 +146,8 @@
 	// on, and is kept when the language is changed. Other parts of the query stay; a part named after
 	// `#` goes, as the new list may not have it. The area already chosen, pressed again, changes nothing.
 	// The choice takes the place of the address it was made at, except where that address names a
-	// part: the way back then returns to that part, in the area it was in, where the reader was.
+	// part the list has: the way back then returns to that part, in the area it was in, where the
+	// reader was (a part the area has no papers of was no place to be at).
 	// (Taken over, that address would sit in the history beside the list before it as one page, and
 	// the way back would come to an address of one area over the list of another.) The list itself
 	// changes as the address does (see `onNavigate`), not before: the router keeps where the reader
@@ -128,7 +155,8 @@
 	const choose = async (id: TopicId | 'all') => {
 		if (id === area) return;
 		const url = new URL(location.href);
-		const fromPart = read(url).part !== '';
+		const { part } = read(url);
+		const fromPart = part !== '' && !!document.getElementById(part);
 		const slug = topics.find((x) => x.id === id)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
@@ -277,7 +305,7 @@
 
 	<div class="wrap list" bind:this={list}>
 		{#each parts as k (k.id)}
-			<section class="kind" id={k.id} tabindex="-1">
+			<section class="kind" id={k.id}>
 				<h2 class="t-sec">{t.pubKinds[k.id][lang]}</h2>
 				{#each k.years as group (group.year)}
 					<section class="by-year">
@@ -374,7 +402,8 @@
 	.kind:first-child {
 		margin-top: 44px;
 	}
-	/* A part takes the focus when a link leads to it, without a ring around the whole list. */
+	/* A part never takes the focus itself (a click on its text would send Tab back to its start). A link
+	   that leads to it makes it, for a moment, where Tab goes on from: no ring around the whole list then. */
 	.kind:focus {
 		outline: none;
 	}
