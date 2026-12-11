@@ -34,11 +34,14 @@
 
 	/** the group shown alone, or none (everyone): as this history step has it (back, forward) */
 	let only = $state<string | null>(keptChoice());
+	function keep(g: string | null) {
+		only = g;
+		replaceState('', { ...page.state, [KEY]: g } as App.PageState);
+	}
 	function choose(g: string | null) {
 		// a link pressed just before, still fetching its page, gives way to this choice
 		moved();
-		only = g;
-		replaceState('', { ...page.state, [KEY]: g } as App.PageState);
+		keep(g);
 	}
 
 	let list: HTMLElement | undefined = $state();
@@ -46,7 +49,8 @@
 	// back from is among that group; else everyone, so that member's picture is there to come back to
 	comeBack(HERE, PREFIX, () => list, (choice, slug) => {
 		const g = groupOf(choice);
-		choose(g && personBySlug(slug)?.group === g ? g : null);
+		// the list setting itself back is no press: a link pressed meanwhile keeps its way
+		keep(g && personBySlug(slug)?.group === g ? g : null);
 	});
 
 	/** the members whose words over the picture were put away with Escape: until neither pointer nor focus is on it */

@@ -47,7 +47,10 @@
 	 * the other language's link and a way back all keep it. Other parts of the query stay.
 	 */
 	const choose = async (next: TopicId | 'all') => {
-		// the area already chosen changes nothing: the reader stays where they are
+		// a link pressed just before, still fetching its page, gives way to this choice — even to the area
+		// already chosen, which says the reader stays here
+		moved();
+		// the area already chosen changes nothing else
 		if (next === area) return;
 		area = next;
 		const url = new URL(location.href);
@@ -56,8 +59,6 @@
 		else url.searchParams.delete('area');
 		// a whole navigation in place of this entry (not a shallow one), so that the router keeps the
 		// address it shows; the place and the focus stay
-		// a link pressed just before, still fetching its page, gives way to this choice
-		moved();
 		void goto(url, { replace: true, reset: false });
 		await tick();
 		bringListBack();

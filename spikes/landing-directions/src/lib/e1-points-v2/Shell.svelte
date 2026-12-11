@@ -58,12 +58,20 @@
 	// The browser's jump would share the router's entry, and a way back over it would seek the place
 	// at once, in the page as it still is.
 	$effect(() => {
-		// a step back or forward is a move too (context.ts counts them)
+		// a step back or forward is a move too (context.ts counts them). The step itself is the router's: if
+		// its page's code cannot be had and the site has a newer version, the router loads that page as the
+		// browser does, even after a later press has opened another — no hook comes before that load.
 		const stepped = () => void moved();
 		// the navigations this listener has just started: the router reports one as under way
 		// (`navigating`) only once it has resolved where it goes, a few steps after the call but before
 		// the next task — until then a press in the same moment counts it here
 		let leaving = 0;
+		// a page this listener has begun to load as the browser does, not yet come (cleared if the browser
+		// brings this page back from its cache)
+		let loading = false;
+		const shown = (e: PageTransitionEvent) => {
+			if (e.persisted) loading = false;
+		};
 		const toPart = (e: MouseEvent) => {
 			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
@@ -80,12 +88,21 @@
 			const reload = a.closest('[data-sveltekit-reload]')?.getAttribute('data-sveltekit-reload');
 			if ((reload === '' || reload === 'true') && (elsewhere || !to.hash)) return;
 			e.preventDefault();
+			// While a page loads as the browser does, a press goes the browser's way too: only a newer load
+			// calls that one off, where a way of the router's would show its page and then lose it to the
+			// older load. A link to a part of this page is then the browser's jump, as on any site.
+			if (loading) {
+				moved();
+				return location.assign(to.href);
+			}
 			carry(a);
 			const mine = moved();
 			const last = () => lastMove(mine);
 			// a place the router cannot take there is loaded as the browser does, if this press is still the last
 			const load = () => {
-				if (last()) location.assign(to.href);
+				if (!last()) return;
+				loading = true;
+				location.assign(to.href);
 			};
 			const go = (opts?: Parameters<typeof goto>[1]) => {
 				leaving++;
@@ -158,9 +175,11 @@
 		// before the router's own handling of the click
 		document.addEventListener('click', toPart, true);
 		addEventListener('popstate', stepped);
+		addEventListener('pageshow', shown);
 		return () => {
 			document.removeEventListener('click', toPart, true);
 			removeEventListener('popstate', stepped);
+			removeEventListener('pageshow', shown);
 		};
 	});
 
