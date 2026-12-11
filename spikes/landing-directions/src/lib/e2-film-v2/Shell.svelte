@@ -6,7 +6,7 @@
 	import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 	import './e2.css';
 	import type { Snippet } from 'svelte';
-	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { addressOf, read, setSite } from './context.js';
@@ -42,6 +42,42 @@
 			return search;
 		},
 		to: (path = '') => addressOf(at.lang, path)
+	});
+
+	// A link to another part of the page already open (a kind of papers, a tool, the skip link) is a
+	// navigation of the router's own, not the browser's jump. The browser's jump would share the router's
+	// entry, and a way back over it would seek the place at once, in the page as it still is; the router's
+	// waits for the page to follow the address (a list a choice has shortened grows again), then seeks
+	// the place it left and makes the part where Tab goes on from.
+	$effect(() => {
+		const toPart = (e: MouseEvent) => {
+			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+			if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+			const to = new URL(a.href);
+			if (to.origin !== location.origin || to.pathname !== location.pathname || to.search !== location.search || !to.hash) return;
+			e.preventDefault();
+			if (to.hash === location.hash) return again(to.hash);
+			// the page's own state goes on with it, as with the browser's jump
+			void goto(to, { state: page.state });
+		};
+		// The part already reached is reached again, with no new entry. The router would bring the keyboard
+		// there only to a part that takes the focus, and no part takes it itself (a click on its text would
+		// then send Tab back to its start), so the part is made where Tab goes on from as the router does
+		// after a navigation: it takes the focus for a moment, without keeping the means to.
+		const again = (hash: string) => {
+			const part = document.getElementById(decodeURIComponent(hash.slice(1)));
+			if (!part) return;
+			part.scrollIntoView({ block: 'start', behavior: 'instant' });
+			const kept = part.getAttribute('tabindex');
+			part.setAttribute('tabindex', '-1');
+			part.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+			if (kept === null) part.removeAttribute('tabindex');
+			else part.setAttribute('tabindex', kept);
+		};
+		// before the router's own handling of the click
+		document.addEventListener('click', toPart, true);
+		return () => document.removeEventListener('click', toPart, true);
 	});
 
 	// Between pages of the site the change is one short dissolve; a door's frame travels to the head

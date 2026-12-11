@@ -26,7 +26,7 @@
 
 	<ul class="wrap rows tools">
 		{#each repos as r (r.name)}
-			<li id={toolId(r.name)} tabindex="-1">
+			<li id={toolId(r.name)}>
 				<div class="what" lang="en">
 					<h2 class="t-item">{r.name}</h2>
 					<p>{r.about}</p>
@@ -45,7 +45,7 @@
 		{/each}
 	</ul>
 
-	<section class="wrap sec" id="datasets" tabindex="-1">
+	<section class="wrap sec" id="datasets">
 		<div class="sec-head">
 			<h2 class="t-sec">{t.datasets[lang]}</h2>
 		</div>
@@ -87,7 +87,8 @@
 	#datasets {
 		scroll-margin-top: calc(var(--head) + 32px);
 	}
-	/* A tool or the datasets take the focus when a link leads there, without a ring around the block. */
+	/* A tool or the datasets never take the focus themselves (a click on their text would send Tab back to
+	   their start). A link that leads there makes them, for a moment, where Tab goes on from: no ring then. */
 	.tools li:focus,
 	#datasets:focus {
 		outline: none;

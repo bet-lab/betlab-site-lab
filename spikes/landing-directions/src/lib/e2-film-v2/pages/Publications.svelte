@@ -68,6 +68,21 @@
 		}
 		if (Math.round(scrollY) !== Math.round(at.y)) scrollTo(at.x, at.y);
 	};
+	/**
+	 * A way back or forward across a choice of area (written with `reset: false`) leaves the focus where
+	 * it was, on the bar, and Tab would go on from there over a list that has changed under it. Come to
+	 * an address that names a part, the part is made where Tab goes on from, as the router does after
+	 * any other navigation: it takes the focus for a moment, without keeping the means to. A focus
+	 * elsewhere on the page is let be.
+	 */
+	const startAt = (part: string) => {
+		const el = part ? document.getElementById(part) : null;
+		const now = document.activeElement;
+		if (!el || !(now === document.body || !!filters?.contains(now))) return;
+		el.setAttribute('tabindex', '-1');
+		el.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
+		el.removeAttribute('tabindex');
+	};
 	/** the place of the entry a way back or forward is coming to, until the list stands */
 	let coming_to: Place | null = navigating.type === 'popstate' ? (navigating.to?.scroll ?? null) : null;
 
@@ -104,6 +119,7 @@
 			const at = coming_to;
 			coming_to = null;
 			putBack(at);
+			startAt(read(to?.url).part);
 			return;
 		}
 		if (type !== 'enter') return;
@@ -277,7 +293,7 @@
 
 	<div class="wrap list" bind:this={list}>
 		{#each parts as k (k.id)}
-			<section class="kind" id={k.id} tabindex="-1">
+			<section class="kind" id={k.id}>
 				<h2 class="t-sec">{t.pubKinds[k.id][lang]}</h2>
 				{#each k.years as group (group.year)}
 					<section class="by-year">
@@ -374,7 +390,8 @@
 	.kind:first-child {
 		margin-top: 44px;
 	}
-	/* A part takes the focus when a link leads to it, without a ring around the whole list. */
+	/* A part never takes the focus itself (a click on its text would send Tab back to its start). A link
+	   that leads to it makes it, for a moment, where Tab goes on from: no ring around the whole list then. */
 	.kind:focus {
 		outline: none;
 	}
