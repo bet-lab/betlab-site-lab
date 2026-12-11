@@ -58,10 +58,27 @@
 	// The browser's jump would share the router's entry, and a way back over it would seek the place
 	// at once, in the page as it still is.
 	$effect(() => {
-		// the presses taken so far: a press acts after a wait only if none came after it
+		// the presses taken so far: a press acts after a wait only if none came after it — a step back or
+		// forward counts as a later press too
 		let presses = 0;
-		// the navigations this listener has started and that have not ended: the router reports one as
-		// under way only once it has resolved where it goes, a few steps after the call
+		const stepped = () => void presses++;
+		// Where each press set out for. When the router cannot get a page's code (a newer version of the
+		// site, say) it loads the page as the browser does, also when the way there has been left
+		// meanwhile; such a load of a place left behind is not started.
+		const bound = new Map<string, number>();
+		const placeOf = (url: string | URL) => {
+			const u = new URL(url);
+			return u.pathname + u.search;
+		};
+		const stale = (e: NavigateEvent) => {
+			if (e.userInitiated || e.destination.sameDocument || !e.cancelable) return;
+			if (e.navigationType !== 'push' && e.navigationType !== 'replace') return;
+			const by = bound.get(placeOf(e.destination.url));
+			if (by !== undefined && by !== presses) e.preventDefault();
+		};
+		// the navigations this listener has just started: the router reports one as under way
+		// (`navigating`) only once it has resolved where it goes, a few steps after the call but before
+		// the next task — until then a press in the same moment counts it here
 		let leaving = 0;
 		const toPart = (e: MouseEvent) => {
 			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -80,14 +97,14 @@
 			carry(a);
 			const mine = ++presses;
 			// An address the router has no page for (a file, say) is left to the browser, unless a later
-			// press has taken over meanwhile.
+			// press or a step back has taken over meanwhile.
 			const go = (opts?: Parameters<typeof goto>[1]) => {
 				leaving++;
-				return goto(to, opts)
-					.catch(() => {
-						if (mine === presses) location.assign(to.href);
-					})
-					.finally(() => leaving--);
+				setTimeout(() => leaving--);
+				bound.set(placeOf(to), mine);
+				return goto(to, opts).catch(() => {
+					if (mine === presses) location.assign(to.href);
+				});
 			};
 			// Another page, or this page without the part the address names now, is the router's way,
 			// started here at once: the router would start it only after the next repaint, and a press on this
@@ -143,12 +160,22 @@
 		};
 		// before the router's own handling of the click
 		document.addEventListener('click', toPart, true);
-		return () => document.removeEventListener('click', toPart, true);
+		addEventListener('popstate', stepped);
+		// browsers without the Navigation API keep the router's fallback as it is
+		const nav = 'navigation' in window ? window.navigation : undefined;
+		nav?.addEventListener('navigate', stale);
+		return () => {
+			document.removeEventListener('click', toPart, true);
+			removeEventListener('popstate', stepped);
+			nav?.removeEventListener('navigate', stale);
+		};
 	});
 
 	// One page gives way to the next in a short fade; a door's picture travels to the head of its
 	// area's page (context.ts names it). Browsers without view transitions change pages at once.
 	onNavigate((navigation) => {
+		// a step back or forward is no press on a door, whatever page it reaches
+		if (navigation.type === 'popstate') forget();
 		if (
 			!document.startViewTransition ||
 			matchMedia('(prefers-reduced-motion: reduce)').matches ||
@@ -157,7 +184,7 @@
 			return forget();
 		return new Promise((resolve) => {
 			// the pressed door's picture is named only for the picture of the page that leaves
-			const back = depart();
+			const back = depart(navigation.to?.url);
 			const transition = document.startViewTransition(async () => {
 				back();
 				resolve();
