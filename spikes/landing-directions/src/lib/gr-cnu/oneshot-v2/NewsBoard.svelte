@@ -2,7 +2,8 @@
 	// The news in two parts, one under the other. First the official notices as a board: one line each,
 	// the kind, the title, the day it is about. Then the programme's activity as one band of posts,
 	// picture first: while the band is on screen the page holds it and the scroll carries it sideways;
-	// with less motion it is a row to swipe or scroll on its own.
+	// with less motion, or on a screen too low to hold it (a phone laid on its side), it is a row to swipe or
+	// scroll on its own, and the gauge under its title follows that scroll.
 	//
 	// On a wide screen each part keeps a narrow column of its own on the left: the title on a rule at the
 	// top, the link at the bottom. The notices and the band run to its right, and the band slides in and
@@ -16,12 +17,15 @@
 	let pin: HTMLElement | undefined = $state();
 	let port: HTMLDivElement | undefined = $state();
 	let track: HTMLOListElement | undefined = $state();
+	let stage: HTMLDivElement | undefined = $state();
 	/** how far the row has to move to show its last post, in px */
 	let travel = $state(0);
-	/** how far through that move the scroll is, 0 – 1 */
+	/** how far through that move the scroll is, 0 – 1 (when the band is not held: how far the row is scrolled) */
 	let p = $state(0);
+	/** whether the band, its title and its gauge fit on one screen under the header (not on a phone laid on its side) */
+	let fits = $state(true);
 
-	const held = $derived(!view.reduced && travel > 0);
+	const held = $derived(!view.reduced && travel > 0 && fits);
 
 	/** the room the row has: the port less its padding, where the first and the last post come to rest */
 	function room(frame: HTMLElement) {
@@ -32,7 +36,7 @@
 	}
 
 	$effect(() => {
-		if (view.reduced || !pin || !port || !track) {
+		if (view.reduced || !pin || !port || !track || !stage) {
 			travel = 0;
 			p = 0;
 			return;
@@ -40,35 +44,58 @@
 		const box = pin;
 		const row = track;
 		const frame = port;
+		const shown = stage;
 		const measure = () => {
 			travel = Math.max(0, Math.round(row.scrollWidth - room(frame).inner));
+			// the room a held stage has: the screen less the header and the hold's padding (.hold.held)
+			// (the stage is as tall held as not, but for the room under a row that scrolls on its own)
+			const head = parseFloat(getComputedStyle(box).getPropertyValue('--head-h')) || 0;
+			const need = shown.offsetHeight - (parseFloat(getComputedStyle(frame).paddingBottom) || 0);
+			fits = need <= innerHeight - head - 64;
 			// the band is moved by the scroll of the page now: a row scrolled on its own before is put back
-			frame.scrollLeft = 0;
+			if (fits) frame.scrollLeft = 0;
 		};
 		const ro = new ResizeObserver(measure);
 		ro.observe(row);
 		ro.observe(frame);
+		ro.observe(shown);
+		addEventListener('resize', measure);
 		measure();
 		const off = onframe(() => {
+			if (!held) return;
 			const top = box.getBoundingClientRect().top;
 			p = travel ? Math.min(1, Math.max(0, -top / travel)) : 0;
 		});
 		return () => {
 			ro.disconnect();
+			removeEventListener('resize', measure);
 			off();
 		};
 	});
 
-	/** While the band is held, the row is never scrolled on its own (a focused post can ask it to be). */
+	/** While the band is held, the row is never scrolled on its own (a focused post can ask it to be): it is
+	 * put back, and a focused post is brought into the band by the page's scroll instead. */
 	function still() {
-		if (held && port && port.scrollLeft) port.scrollLeft = 0;
+		if (!port) return;
+		if (!held) {
+			const most = port.scrollWidth - port.clientWidth;
+			p = most > 0 ? Math.min(1, Math.max(0, port.scrollLeft / most)) : 0;
+			return;
+		}
+		if (!port.scrollLeft) return;
+		port.scrollLeft = 0;
+		const li = (document.activeElement as HTMLElement | null)?.closest('li');
+		if (li && port.contains(li)) show(li);
 	}
 
 	/** A post reached by the keyboard is brought into the band before it is shown. */
 	function reveal(e: FocusEvent) {
-		if (!held || !pin || !port) return;
 		const li = (e.target as HTMLElement).closest('li');
-		if (!li) return;
+		if (li) show(li);
+	}
+
+	function show(li: HTMLElement) {
+		if (!held || !pin || !port) return;
 		// a browser that brings the focused post into view by scrolling the row itself is undone: the
 		// row moves with the page's scroll alone
 		port.scrollLeft = 0;
@@ -111,7 +138,7 @@
 
 	<section class="pin" aria-labelledby="activity-title" bind:this={pin} style:height={held ? `calc(100svh + ${travel}px)` : null}>
 		<div class="hold" class:held>
-			<div class="stage">
+			<div class="stage" bind:this={stage}>
 				<div class="head">
 					<h2 id="activity-title">{ACTIVITY.title}</h2>
 					<a class="under" href={ACTIVITY.more.href}>{ACTIVITY.more.label}</a>
@@ -123,9 +150,7 @@
 						{/each}
 					</ol>
 				</div>
-				{#if held}
-					<div class="gauge" aria-hidden="true"><span style:transform={`scaleX(${p})`}></span></div>
-				{/if}
+				<div class="gauge" aria-hidden="true"><span style:transform={`scaleX(${p})`}></span></div>
 			</div>
 		</div>
 	</section>
