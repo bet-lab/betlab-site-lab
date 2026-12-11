@@ -7,6 +7,7 @@
 	// own page. The line has no band of its own: the words of the page fade before they reach it
 	// (e3.css).
 	import { afterNavigate } from '$app/navigation';
+	import { navigating } from '$app/state';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { fill } from './crop.js';
@@ -221,10 +222,12 @@
 			const to = new URL(a.href);
 			// A link to the page just as it stands goes to its top and starts the focus over, as the router
 			// would, but leaves the entry alone: written over, the entry would take the same count of resets
-			// as the entry a way forward leads to, and the places would be lost between the two.
-			if (!to.hash && to.href === location.href) {
+			// as the entry a way forward leads to, and the places would be lost between the two. While a move
+			// is still under way, the router takes the link, so that it calls the move off.
+			if (!navigating.to && !to.hash && to.href === location.href) {
 				e.preventDefault();
 				scrollTo(0, 0);
+				getSelection()?.removeAllRanges();
 				const body = document.body;
 				body.setAttribute('tabindex', '-1');
 				body.focus({ preventScroll: true });
