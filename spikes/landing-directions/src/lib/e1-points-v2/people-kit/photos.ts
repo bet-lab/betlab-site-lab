@@ -20,6 +20,10 @@ const HAVE = new Set(['wonjun-choi', 'habin-jo', 'suhyun-park', 'taegyu-park']);
  * picture's own size, so the frame keeps its place before the file arrives. */
 export type Photo = { src: string; srcset: string; width: number; height: number };
 
+/** The members whose pictures are in the first screen of a list (the first `n` in its order): those
+ *  load at once, the rest when they come near. */
+export const firstOf = (order: readonly Person[], n: number) => new Set(order.slice(0, n).map((p) => p.slug));
+
 /** A member's picture, or none. Each <img> adds its own `sizes` (how wide it is drawn) and `alt`. */
 export const photoOf = (p: Person): Photo | undefined => {
 	if (!HAVE.has(p.slug)) return undefined;

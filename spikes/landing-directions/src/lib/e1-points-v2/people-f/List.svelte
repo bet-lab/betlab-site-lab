@@ -2,8 +2,8 @@
 	// F, the wall: everyone as an upright picture of one size, set close together in one wall that takes
 	// as many columns as the window allows, the name and position small under each. Pointing at a
 	// picture (or reaching it with the keyboard) brings up, over it, the research interest and the signs
-	// of the research areas (Escape puts them away again); on a touch screen they stand under the
-	// position. The groups are a choice above the wall (all, or one group), made from the members
+	// of the research areas (Escape puts them away again); on a touch screen, or in a tile too narrow for
+	// them, they stand under the position. The groups are a choice above the wall (all, or one group), made from the members
 	// themselves: one group, no choice. The choice belongs to the step in the browser's history, so going
 	// back to the list finds it as it was. The whole picture is the way to the member's profile, and the
 	// same frame opens it.
@@ -16,7 +16,7 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { photoOf } from '../people-kit/photos.js';
+	import { firstOf, photoOf } from '../people-kit/photos.js';
 	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import { tie } from '../people-kit/words.js';
 	import { say } from './copy.js';
@@ -27,6 +27,8 @@
 	const lang = $derived(site.lang);
 	const groups = groupsOf(people);
 	const tiles = people.map((p) => ({ p, areas: areasOf(p).map((id) => topics.find((x) => x.id === id)!) }));
+	/** the first row of the wall on a wide window */
+	const early = firstOf(people, 9);
 
 	/** a group this list has, or none */
 	const groupOf = (v: unknown) => (typeof v === 'string' && groups.some((g) => g.group === v) ? v : null);
@@ -87,6 +89,7 @@
 		{#each tiles as { p, areas } (p.slug)}
 			{@const ph = photoOf(p)}
 			{@const [rHead, rEnd] = tie(p.role)}
+			{@const [iHead, iEnd] = tie(p.interest ?? '')}
 			<li
 				class={['tile', { quiet: quiet.has(p.slug) }]}
 				data-member={p.slug}
@@ -96,7 +99,7 @@
 				onfocusout={(e) => unhush(e, p.slug)}
 			>
 				<div class="pic" data-pic>
-					{#if ph}<img {...ph} sizes="(max-width: 640px) 33vw, 160px" alt={p.name} loading="lazy" decoding="async" />{/if}
+					{#if ph}<img {...ph} sizes="(max-width: 640px) 34vw, 168px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 				</div>
 				<h2 class="name" lang="en" data-name>
 					<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list, only)}>{p.name}</a>
@@ -106,7 +109,7 @@
 					<div class="over">
 						<div class="veil">
 							{#if p.interest}
-								<p class="interest" lang="en" data-interest>{p.interest}</p>
+								<p class="interest" lang="en" data-interest>{iHead}<span class={{ nw: iEnd.length <= 17 }}>{iEnd}</span></p>
 							{/if}
 							{#if areas.length}
 								<span class="areas" role="img" lang="en" aria-label={areas.map((a) => a.name).join(', ')}>
@@ -143,6 +146,8 @@
 		position: relative;
 		display: flex;
 		flex-direction: column;
+		/* the tile's width, in its own em, decides what its words can do (below): larger text needs a wider tile */
+		container: tile / inline-size;
 	}
 	.tile[hidden] {
 		display: none;
@@ -195,9 +200,12 @@
 		color: var(--ink-3);
 		text-wrap: balance;
 	}
-	/* the last two words of a position, when short enough for the narrowest tile */
-	.nw {
-		white-space: nowrap;
+	/* the last two words of a position (16 letters at most) or of an interest (17) stay together while the
+	   tile holds them: at the sizes set for each width below they fit from 6.1em up */
+	@container tile (width >= 6.1em) {
+		.nw {
+			white-space: nowrap;
+		}
 	}
 
 	/* what the person works on, over the picture's lower part while it is pointed at or reached */
@@ -283,6 +291,34 @@
 		.interest {
 			font-size: 13.5px;
 			color: var(--ink-2);
+		}
+	}
+	/* a tile too narrow for the words to fit over its picture (a narrow window, or larger text): they stand
+	   under the position, as on a touch screen, at the position's size */
+	@container tile (width < 7.5em) {
+		.over,
+		.tile.quiet:is(:hover, :has(a:focus-visible)) .over {
+			position: static;
+			aspect-ratio: auto;
+			margin-top: 6px;
+			opacity: 1;
+			transform: none;
+		}
+		.veil {
+			gap: 6px;
+			padding: 0;
+			background: none;
+		}
+		.interest {
+			font-size: 13px;
+			color: var(--ink-2);
+		}
+	}
+	/* narrower still: the position and the words a little smaller, so their last two words fit as one */
+	@container tile (width < 6.5em) {
+		.role,
+		.interest {
+			font-size: 12.5px;
 		}
 	}
 	@media (max-width: 640px) {

@@ -7,7 +7,7 @@
 	import { people } from '#lib/site/people.js';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { photoOf } from '../people-kit/photos.js';
+	import { firstOf, photoOf } from '../people-kit/photos.js';
 	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
@@ -15,6 +15,8 @@
 	const site = getSite();
 	const lang = $derived(site.lang);
 	const groups = groupsOf(people);
+	/** the first row of cards on a wide window */
+	const early = firstOf(groups.flatMap((g) => g.people), 6);
 
 	let list: HTMLElement | undefined = $state();
 	comeBack(HERE, PREFIX, () => list);
@@ -35,7 +37,7 @@
 					{@const ph = photoOf(p)}
 					<li class="card" data-member={p.slug}>
 						<div class="pic" data-pic>
-							{#if ph}<img {...ph} sizes="(max-width: 1023px) 120px, 176px" alt={p.name} loading="lazy" decoding="async" />{/if}
+							{#if ph}<img {...ph} sizes="(max-width: 1023px) 120px, 176px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
 							<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list)}>{p.name}</a>

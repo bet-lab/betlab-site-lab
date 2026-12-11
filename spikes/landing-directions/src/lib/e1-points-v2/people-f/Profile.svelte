@@ -54,7 +54,7 @@
 
 <header class="wrap who">
 	<div class="pic" data-pic style:view-transition-name={picName(PREFIX, p.slug)}>
-		{#if ph}<img {...ph} sizes="(max-width: 900px) 150px, 248px" alt={p.name} decoding="async" />{/if}
+		{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 900px) 150px, (max-width: 1058px) 180px, (max-width: 1458px) 17vw, 248px" alt={p.name} decoding="async" />{/if}
 	</div>
 	<div class="caption">
 		<p class="label">{groupName(p.group, lang)}</p>

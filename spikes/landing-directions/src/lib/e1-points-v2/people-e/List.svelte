@@ -10,7 +10,7 @@
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
-	import { photoOf } from '../people-kit/photos.js';
+	import { firstOf, photoOf } from '../people-kit/photos.js';
 	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
 	import { HERE, PREFIX } from './here.js';
@@ -23,6 +23,8 @@
 		...g,
 		rows: g.people.map((p) => ({ p, areas: areasOf(p).map((id) => topics.find((x) => x.id === id)!), tint: tintOf(p) }))
 	}));
+	/** the lines in the first screen on a wide window */
+	const early = firstOf(groups.flatMap((g) => g.people), 4);
 
 	let list: HTMLElement | undefined = $state();
 	comeBack(HERE, PREFIX, () => list);
@@ -49,7 +51,7 @@
 					{@const ph = photoOf(p)}
 					<li class="line" data-member={p.slug}>
 						<div class="pic" data-pic style:background-color={tint}>
-							{#if ph}<img {...ph} sizes="64px" alt={p.name} loading="lazy" decoding="async" />{/if}
+							{#if ph}<img {...ph} sizes="64px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
 							<a href={site.to(`${HERE}${p.slug}/`)} onclick={() => leave(HERE, PREFIX, p.slug, list)}>{p.name}</a>
