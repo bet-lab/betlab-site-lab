@@ -29,19 +29,20 @@ export function pieces(text: string, keep: readonly Keep[] = [], tail = 0): Piec
 		if (words.length > 1) runs.push([words[Math.max(0, words.length - n)].index, last.index + last[0].length]);
 	}
 	// A piece starts and ends where a line may break: at a space (not a no-break space, which binds
-	// the words on either side) or after a slash. It takes in the punctuation that touches it
-	// («pumps,», «R.», «J-H.»), as a line could otherwise break between a piece and its comma.
-	// Pieces that then touch or overlap become one.
-	const edge = (c: string) => c === '/' || (/\s/.test(c) && !/[   ]/.test(c));
+	// the words on either side) or after a slash, which stays with the word before it. It takes in
+	// the punctuation that touches it («pumps,», «R.», «J-H.»), as a line could otherwise break
+	// between a piece and its comma. Pieces that then overlap become one; two that meet after a slash
+	// stay two, as a line may break there.
+	const space = (c: string) => /\s/.test(c) && !/[\u00A0\u2007\u202F]/.test(c);
 	for (const r of runs) {
-		while (r[0] > 0 && !edge(text[r[0] - 1])) r[0]--;
-		while (r[1] < text.length && !edge(text[r[1]])) r[1]++;
+		while (r[0] > 0 && !space(text[r[0] - 1]) && text[r[0] - 1] !== '/') r[0]--;
+		while (r[1] < text.length && !space(text[r[1]]) && text[r[1] - 1] !== '/') r[1]++;
 	}
 	runs.sort((a, b) => a[0] - b[0]);
 	const merged: [number, number][] = [];
 	for (const r of runs) {
 		const last = merged[merged.length - 1];
-		if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+		if (last && r[0] < last[1]) last[1] = Math.max(last[1], r[1]);
 		else merged.push([...r]);
 	}
 	const out: Piece[] = [];
@@ -59,7 +60,7 @@ export function pieces(text: string, keep: readonly Keep[] = [], tail = 0): Piec
  * A short word that joins goes with the word after it, so that no line ends on «of», «and» or
  * «for the» (chained: «in and around buildings» is one piece).
  */
-const joins: Keep = /\b(?:(?:a|an|the|of|for|and|or|in|on|at|to|by|with|from|under|around|into|vs\.)\s+)+\S+/;
+const joins: Keep = /\b(?:(?:a|an|the|of|for|and|or|in|on|at|to|by|with|from|under|around|into|vs\.)\s+)+[^\s/]+/;
 
 /**
  * The five areas' names, in the parts a name may break between. Mostly an adjective or a noun
