@@ -67,7 +67,10 @@
 		// the next task — until then a press in the same moment counts it here
 		let leaving = 0;
 		// a page this listener has begun to load as the browser does, not yet come (cleared if the browser
-		// brings this page back from its cache)
+		// brings this page back from its cache). Such a load is the browser's: a choice made on this page
+		// meanwhile (an area, a group) does not call it off, as on any site. If it never comes (stopped, an
+		// empty answer), later presses still load their pages as the browser does — right, if slower, and
+		// the safe way once this page's code could not be had.
 		let loading = false;
 		const shown = (e: PageTransitionEvent) => {
 			if (e.persisted) loading = false;

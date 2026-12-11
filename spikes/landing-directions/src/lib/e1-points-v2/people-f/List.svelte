@@ -32,8 +32,10 @@
 	const KEY = 'peopleGroup';
 	const keptChoice = () => groupOf((page.state as Record<string, unknown>)[KEY]);
 
-	/** the group shown alone, or none (everyone): as this history step has it (back, forward) */
-	let only = $state<string | null>(keptChoice());
+	/** the group shown alone, or none (everyone): as this history step has it — followed on every step back or
+	 * forward, also between two steps of this list (a part of it reached, then another group chosen). A
+	 * choice shows at once; the router writes it into the step a moment later. */
+	let only = $derived(keptChoice());
 	function keep(g: string | null) {
 		only = g;
 		replaceState('', { ...page.state, [KEY]: g } as App.PageState);
