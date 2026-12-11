@@ -2,7 +2,8 @@
 	// One scene: a place cut in two at one of its real uprights — a downpipe, a column, a mullion, a
 	// pole. The design's answer is on the left, the engineering's on the right. The scroll slides the
 	// two together until they touch, and the band then grows to the screen's width as one place. The
-	// first scene opens the page and comes together by itself; the last carries the motto and the name.
+	// first scene opens the page on the neighbourhood as it stands and comes together by itself; the
+	// last carries the closing line, the motto and the name.
 	// With less motion, each scene is the joined band, still, with its words.
 	import Half from './Half.svelte';
 	import Lines from './Lines.svelte';
@@ -14,6 +15,8 @@
 
 	const open = $derived(kind === 'open');
 	const reveal = $derived(kind === 'reveal');
+	/** the names over the two captions */
+	const tags = $derived(scene.tags ?? ['설계', '공학']);
 
 	let section = $state<HTMLElement>();
 	let track = $state<HTMLDivElement>();
@@ -29,6 +32,8 @@
 	/** the films are loaded (the scene is near), and running (it is on screen) */
 	let near = $state(false);
 	let run = $state(false);
+	/** a place that does not move has no films */
+	const films = $derived(near && !scene.still);
 	/** the words that wait for a beat */
 	let joined = $state(false);
 	let swapped = $state(false);
@@ -121,7 +126,8 @@
 			}
 			if (sign) sign.style.transform = `translate3d(${f.pad}px,${f.mode === 'tall' ? f.bandTop + f.hmax + f.gapC : at.capY}px,0)`;
 			joined = b.j > 0.995;
-			swapped = b.swap;
+			// the opening hands its title to the scene's name, when the scene has one
+			swapped = b.swap && !!scene.name;
 			grown = f.mode === 'tall' ? b.j > 0.995 : b.k > 0.9;
 			// the first scene comes together by itself: keep the frames coming until it has
 			if (open && t < 1) ask();
@@ -146,8 +152,8 @@
 </script>
 
 {#snippet answers()}
-	<p class="cap l" bind:this={cl}><span class="tag">설계</span>{scene.design}</p>
-	<p class="cap r" bind:this={cr}><span class="tag">공학</span>{scene.engineering}</p>
+	<p class="cap l" bind:this={cl}><span class="tag">{tags[0]}</span>{scene.design}</p>
+	<p class="cap r" bind:this={cr}><span class="tag">{tags[1]}</span>{scene.engineering}</p>
 {/snippet}
 
 {#snippet named()}
@@ -156,6 +162,7 @@
 {/snippet}
 
 {#snippet signature()}
+	<p class="motto"><Lines lines={REVEAL.motto} /></p>
 	<p class="mark">{SITE.name}</p>
 	<p class="house">{SITE.house}</p>
 {/snippet}
@@ -165,8 +172,8 @@
 		<div class="words">
 			{#if open}<h1 class="hero"><Lines lines={OPENING.title} /></h1>{/if}
 			{#if reveal}
-				<h2 class="motto"><Lines lines={REVEAL.motto} /></h2>
-			{:else}
+				<h2 class="closing"><Lines lines={REVEAL.title} /></h2>
+			{:else if scene.name}
 				{@render named()}
 			{/if}
 		</div>
@@ -178,8 +185,8 @@
 			<div class="sign">{@render signature()}</div>
 		{:else}
 			<div class="answers">
-				<p class="cap"><span class="tag">설계</span>{scene.design}</p>
-				<p class="cap"><span class="tag">공학</span>{scene.engineering}</p>
+				<p class="cap"><span class="tag">{tags[0]}</span>{scene.design}</p>
+				<p class="cap"><span class="tag">{tags[1]}</span>{scene.engineering}</p>
 			</div>
 		{/if}
 	</section>
@@ -190,15 +197,15 @@
 				<div class="title" bind:this={title}>
 					{#if open}
 						<h1 class="hero" class:off={swapped}><Lines lines={OPENING.title} /></h1>
-						<div class="named" class:off={!swapped}>{@render named()}</div>
+						{#if scene.name}<div class="named" class:off={!swapped}>{@render named()}</div>{/if}
 					{:else if reveal}
-						<h2 class="motto"><Lines lines={REVEAL.motto} /></h2>
+						<h2 class="closing"><Lines lines={REVEAL.title} /></h2>
 					{:else}
 						<div class="named">{@render named()}</div>
 					{/if}
 				</div>
-				<Half key={scene.key} side="l" alt={scene.altL} film={near} {run} eager={open} bind:el={hl} />
-				<Half key={scene.key} side="r" alt={scene.altR} film={near} {run} eager={open} bind:el={hr} />
+				<Half key={scene.key} side="l" alt={scene.altL} film={films} {run} eager={open} bind:el={hl} />
+				<Half key={scene.key} side="r" alt={scene.altR} film={films} {run} eager={open} bind:el={hr} />
 				{#if reveal}
 					<div class="sign" class:on={grown} bind:this={sign}>{@render signature()}</div>
 				{:else}
@@ -210,9 +217,9 @@
 			{#if reveal}
 				<div>{@render signature()}</div>
 			{:else}
-				<p class="problem">{scene.problem}</p>
-				<p class="cap"><span class="tag">설계</span>{scene.design}</p>
-				<p class="cap"><span class="tag">공학</span>{scene.engineering}</p>
+				{#if scene.problem}<p class="problem">{scene.problem}</p>{/if}
+				<p class="cap"><span class="tag">{tags[0]}</span>{scene.design}</p>
+				<p class="cap"><span class="tag">{tags[1]}</span>{scene.engineering}</p>
 			{/if}
 		</div>
 	</section>
@@ -226,8 +233,16 @@
 	.name {
 		font-size: var(--fs-scene);
 	}
-	.motto {
+	.closing {
 		font-size: var(--fs-reveal);
+	}
+	/* the motto heads the signature under the last band: the programme's own words, then its name */
+	.motto {
+		margin-bottom: 14px;
+		font-size: var(--fs-head);
+		font-weight: var(--fw-head);
+		letter-spacing: var(--ls-head);
+		line-height: var(--lh-head);
 	}
 	.problem {
 		margin-top: 10px;
