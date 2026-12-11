@@ -10,10 +10,13 @@ export type Reading = {
 	readonly all: readonly string[];
 	/** the ways whose area page opens on a view of its own (places.ts `head`), with stills of its own */
 	readonly heads?: readonly string[];
+	/** the ways whose wide stills must keep their right end where a narrower frame crops them (the far end
+	 *  of the chart over the roof stands near the right edge) */
+	readonly right?: readonly string[];
 };
 
 export const READINGS: Partial<Record<TopicId, Reading>> = {
-	probabilistic: { key: 'prob', first: 'b', all: ['b', 'forecast', 'act', 'branch'], heads: ['forecast', 'act', 'branch'] }
+	probabilistic: { key: 'prob', first: 'b', all: ['b', 'forecast', 'act', 'branch'], heads: ['forecast', 'act', 'branch'], right: ['forecast', 'act', 'branch'] }
 };
 
 /** The query of the open address, as the browser last read it. */

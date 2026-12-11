@@ -54,6 +54,12 @@ export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) 
 	return media(`${own ? 'head-' : ''}${cut}-${id}${v && v !== READINGS[id]?.first ? `-${v}` : ''}.webp`);
 };
 
+/** Where a still of a place is held when its frame crops it (CSS object-position). */
+export const stillAt = (id: TopicId) => {
+	const v = readingOf(id);
+	return v && READINGS[id]?.right?.includes(v) ? '100% 50%' : '50% 50%';
+};
+
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
 

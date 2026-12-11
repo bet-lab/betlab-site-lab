@@ -4,7 +4,7 @@
 	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
-	import { getSite, media, still } from './context.js';
+	import { getSite, media, still, stillAt } from './context.js';
 	import { sceneOf } from './copy.js';
 	import { Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
@@ -156,7 +156,7 @@
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
 		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} />
-		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} alt={sceneOf(topic.id, lang)} style:object-position={stillAt(topic.id)} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">
