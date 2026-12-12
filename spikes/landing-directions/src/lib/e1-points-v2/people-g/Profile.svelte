@@ -25,7 +25,8 @@
 	import Tied from '../people-kit/Tied.svelte';
 	import { HERE, PREFIX } from './here.js';
 
-	let { person }: { person: Person } = $props();
+	// the site's own People pages open this profile under their address (`here`) and pictures' prefix
+	let { person, here = HERE, prefix = PREFIX }: { person: Person; here?: string; prefix?: string } = $props();
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -51,12 +52,12 @@
 </svelte:head>
 
 <div class="wrap top">
-	<a class="link" href={site.to(HERE)}>{say.back[lang]}</a>
+	<a class="link" href={site.to(here)}>{say.back[lang]}</a>
 </div>
 
 <article class="wrap page" data-page>
 	<header class={['band', { lone: !aside }]}>
-		<div class="pic" data-pic style:view-transition-name={picName(PREFIX, p.slug)}>
+		<div class="pic" data-pic style:view-transition-name={picName(prefix, p.slug)}>
 			{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 937px) 150px, (max-width: 1100px) 16vw, (max-width: 1154px) 150px, (max-width: 1692px) 13vw, 220px" alt={p.name} decoding="async" />{/if}
 		</div>
 		<div class="who">
@@ -117,7 +118,7 @@
 									{#each coauthors as q (q.slug)}
 										{@const qph = photoOf(q)}
 										<li>
-											<a href={site.to(`${HERE}${q.slug}/`)}>
+											<a href={site.to(`${here}${q.slug}/`)}>
 												<span class="mini">{#if qph}<img {...qph} sizes="32px" alt="" loading="lazy" decoding="async" />{/if}</span>
 												{q.name}
 											</a>
@@ -189,7 +190,7 @@
 	{/if}
 </article>
 
-<Neighbours person={p} here={HERE} />
+<Neighbours person={p} {here} />
 
 <style>
 	/* a word wider than its column (a very long name, an address) breaks rather than runs out */
