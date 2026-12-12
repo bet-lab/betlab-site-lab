@@ -10,7 +10,7 @@
 // is on that member's link: by a link it is brought in sight under the site's head; by the history the
 // list stands where the browser left it, and the link takes the focus only if it is in sight there.
 // The browser draws the focus ring only if the keyboard was in use.
-import { afterNavigate, beforeNavigate } from '$app/navigation';
+import { afterNavigate, onNavigate } from '$app/navigation';
 
 const kept = new Map<string, { slug: string; y: number }>();
 
@@ -46,12 +46,15 @@ export const listWay = (here: string, prefix: string, list: () => HTMLElement | 
 		}
 		return path.match(profile)?.[1] ?? null;
 	};
-	// Every way to a profile passes the router here, before the page is captured for the transition: a
-	// card, a link in the head line, a step back or forward. A card opened in a new tab does not.
-	beforeNavigate((nav) => {
+	// Every way to a profile that the page really takes passes the router here, just before the page
+	// changes: a card, a link in the head line, a step back or forward — and only the last of several
+	// pressed while the first still loads (the router asks beforeNavigate only for the first). A card
+	// opened in a new tab does not. The site's frame starts the transition in its own onNavigate, called
+	// just before this one in the same task: the old page is taken only at the next frame, with the name.
+	onNavigate((nav) => {
 		const el = list();
 		const slug = memberAt(nav.to?.url);
-		if (!el || !slug || nav.willUnload) return;
+		if (!el || !slug) return;
 		kept.set(here, { slug, y: scrollY });
 		name(el, prefix, slug);
 	});
