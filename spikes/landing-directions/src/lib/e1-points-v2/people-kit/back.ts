@@ -1,15 +1,16 @@
 // The way between the list of members and a profile.
 //
-// Leaving the list for a profile, the list keeps how far it was scrolled and whose card was opened,
-// and that card's picture takes the name of the picture on the profile, so the one frame carries over
-// from the card to the head of the profile (the site's frame runs the transition; with reduced motion
-// or without view transitions the page just changes). Coming back — by a link or the browser's
-// history — the list stands where it was, the
-// picture of the member come back from takes the name again (the profile's picture goes back into the
-// card), and the focus is on that member's link: by a link it is brought in sight under the site's
-// head; by the history the list stands where the browser left it, and the link takes the focus only if
-// it is in sight there. The browser draws the focus ring only if the keyboard was in use.
-import { afterNavigate } from '$app/navigation';
+// Leaving the list for a profile — by a card, a link elsewhere, or a step in the history — the list
+// keeps how far it was scrolled and whose profile it went to, and that member's card picture takes the
+// name of the picture on the profile, so the one frame carries over from the card to the head of the
+// profile (the site's frame runs the transition; with reduced motion or without view transitions the
+// page just changes). A card opened in another tab is no leaving: this list stays as it is. Coming
+// back — by a link or the browser's history — the list stands where it was, the picture of the member
+// come back from takes the name again (the profile's picture goes back into the card), and the focus
+// is on that member's link: by a link it is brought in sight under the site's head; by the history the
+// list stands where the browser left it, and the link takes the focus only if it is in sight there.
+// The browser draws the focus ring only if the keyboard was in use.
+import { afterNavigate, beforeNavigate } from '$app/navigation';
 
 const kept = new Map<string, { slug: string; y: number }>();
 
@@ -27,25 +28,37 @@ const name = (list: HTMLElement, prefix: string, slug: string | null) => {
 };
 
 /**
- * Called from a card's link when it is pressed: the list is left for that member's profile. `here`
- * is the list's address ('people/'), `prefix` its pictures' prefix.
+ * Called once by a list, `here` being its address ('people/') and `prefix` its pictures' prefix. On
+ * leaving it for one of its profiles, keep the place and name that member's picture; on coming back
+ * from one, put things back as they were. Coming back by a link (a new step in the history), the list
+ * goes back to where it was left; going back in the history, the browser puts the scroll back.
  */
-export const leave = (here: string, prefix: string, slug: string, list: HTMLElement | undefined) => {
-	kept.set(here, { slug, y: scrollY });
-	if (list) name(list, prefix, slug);
-};
-
-/**
- * Called once by a list: on coming back from one of its profiles, put things back as they were.
- * Coming back by a link (a new step in the history), the list goes back to where it was left; going
- * back in the history, the browser puts the scroll back.
- */
-export const comeBack = (here: string, prefix: string, list: () => HTMLElement | undefined) => {
+export const listWay = (here: string, prefix: string, list: () => HTMLElement | undefined) => {
 	const profile = new RegExp(`/${here.replace(/[/-]/g, '\\$&')}([a-z0-9-]+)/$`);
+	/** the member whose profile an address is, read as the router reads it (`%68abin-jo` is Habin Jo) */
+	const memberAt = (url: URL | null | undefined) => {
+		if (!url) return null;
+		let path = url.pathname;
+		try {
+			path = decodeURI(path);
+		} catch {
+			// an address the router could not read either
+		}
+		return path.match(profile)?.[1] ?? null;
+	};
+	// Every way to a profile passes the router here, before the page is captured for the transition: a
+	// card, a link in the head line, a step back or forward. A card opened in a new tab does not.
+	beforeNavigate((nav) => {
+		const el = list();
+		const slug = memberAt(nav.to?.url);
+		if (!el || !slug || nav.willUnload) return;
+		kept.set(here, { slug, y: scrollY });
+		name(el, prefix, slug);
+	});
 	afterNavigate((nav) => {
 		const el = list();
 		if (!el) return;
-		const slug = nav.from?.url.pathname.match(profile)?.[1] ?? null;
+		const slug = memberAt(nav.from?.url);
 		const byLink = nav.type !== 'popstate';
 		const k = slug ? kept.get(here) : undefined;
 		// the member's card, if the list shows it

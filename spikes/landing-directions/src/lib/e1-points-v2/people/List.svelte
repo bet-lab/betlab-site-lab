@@ -6,7 +6,7 @@
 	// card is the way to the member's profile; its picture goes on to the head of that page.
 	import { people } from '#lib/site/people.js';
 	import { getSite } from '../context.js';
-	import { comeBack, leave } from '../people-kit/back.js';
+	import { listWay } from '../people-kit/back.js';
 	import { firstOf, photoOf } from '../people-kit/photos.js';
 	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
@@ -19,7 +19,7 @@
 	const early = firstOf(groups.flatMap((g) => g.people), 6);
 
 	let list: HTMLElement | undefined = $state();
-	comeBack(here, prefix, () => list);
+	listWay(here, prefix, () => list);
 </script>
 
 <svelte:head>
@@ -40,7 +40,7 @@
 							{#if ph}<img {...ph} sizes="(max-width: 1026px) 120px, (max-width: 1504px) 11.7vw, 176px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
-							<a href={site.to(`${here}${p.slug}/`)} onclick={() => leave(here, prefix, p.slug, list)}>{p.name}</a>
+							<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
 						</h3>
 						<p class="role" lang="en" data-role>{p.role}</p>
 						{#if p.interest}
