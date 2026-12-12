@@ -11,6 +11,7 @@
 // list stands where the browser left it, and the link takes the focus only if it is in sight there.
 // The browser draws the focus ring only if the keyboard was in use.
 import { afterNavigate, onNavigate } from '$app/navigation';
+import { read } from '../context.js';
 
 /** where each language's list was left, and for whom */
 const kept = new Map<string, { slug: string; y: number }>();
@@ -29,14 +30,12 @@ const name = (list: HTMLElement, prefix: string, slug: string | null) => {
 };
 
 /**
- * Called once by a list, `here` being its address ('people/'), `prefix` its pictures' prefix and `lang`
- * the language it is shown in (each language's list keeps its own place, whatever address it was
- * opened at). On
+ * Called once by a list, `here` being its address ('people/') and `prefix` its pictures' prefix. On
  * leaving it for one of its profiles, keep the place and name that member's picture; on coming back
  * from one, put things back as they were. Coming back by a link (a new step in the history), the list
  * goes back to where it was left; going back in the history, the browser puts the scroll back.
  */
-export const listWay = (here: string, prefix: string, list: () => HTMLElement | undefined, lang: () => string) => {
+export const listWay = (here: string, prefix: string, list: () => HTMLElement | undefined) => {
 	const profile = new RegExp(`/${here.replace(/[/-]/g, '\\$&')}([a-z0-9-]+)/$`);
 	/** an address's path as the router reads it (`%68abin-jo` is habin-jo) */
 	const pathOf = (url: URL) => {
@@ -48,6 +47,9 @@ export const listWay = (here: string, prefix: string, list: () => HTMLElement | 
 	};
 	/** the member whose profile an address is */
 	const memberAt = (url: URL | null | undefined) => (url ? (pathOf(url).match(profile)?.[1] ?? null) : null);
+	/** which list an address is: each language's list keeps its own place, whatever form of its address
+	 *  it was opened at (`people%2F/`, `%6Bo/people/`, `KO/people/` where the server's files ignore case) */
+	const listAt = (url: URL | null | undefined) => (url ? read(pathOf(url).toLowerCase()).lang : '');
 	// Every way to a profile that the page really takes passes the router here, just before the page
 	// changes: a card, a link in the head line, a step back or forward — and only the last of several
 	// pressed while the first still loads (the router asks beforeNavigate only for the first). A card
@@ -57,7 +59,7 @@ export const listWay = (here: string, prefix: string, list: () => HTMLElement | 
 		const el = list();
 		const slug = memberAt(nav.to?.url);
 		if (!el || !slug) return;
-		kept.set(lang(), { slug, y: scrollY }); // the list's language: the page has not changed yet
+		kept.set(listAt(nav.from?.url), { slug, y: scrollY });
 		name(el, prefix, slug);
 	});
 	afterNavigate((nav) => {
@@ -65,7 +67,7 @@ export const listWay = (here: string, prefix: string, list: () => HTMLElement | 
 		if (!el) return;
 		const slug = memberAt(nav.from?.url);
 		const byLink = nav.type !== 'popstate';
-		const k = slug ? kept.get(lang()) : undefined;
+		const k = slug ? kept.get(listAt(nav.to?.url)) : undefined;
 		// the member's card, if the list shows it
 		const found = slug ? el.querySelector<HTMLElement>(`[data-member="${CSS.escape(slug)}"]`) : null;
 		const card = found && found.getClientRects().length ? found : null;

@@ -19,7 +19,7 @@
 	const early = firstOf(groups.flatMap((g) => g.people), 6);
 
 	let list: HTMLElement | undefined = $state();
-	listWay(here, prefix, () => list, () => site.lang);
+	listWay(here, prefix, () => list);
 </script>
 
 <svelte:head>
