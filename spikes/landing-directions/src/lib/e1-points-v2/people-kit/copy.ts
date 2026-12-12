@@ -1,4 +1,4 @@
-// Wording of the People pages written for these candidates, in both languages. Labels the site
+// Wording of the People pages, in both languages. Labels the site
 // already has (Education, Research areas, Research interest, Email, …) come from the shared
 // wording (#lib/site/copy.js).
 import type { Text } from '#lib/site/topics.js';

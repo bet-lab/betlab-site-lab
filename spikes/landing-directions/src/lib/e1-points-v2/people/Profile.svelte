@@ -1,5 +1,5 @@
 <script lang="ts">
-	// G, a profile across the page. At its head a band as wide as the page: the picture; the name, the
+	// A member's profile, across the page. At its head a band as wide as the page: the picture; the name, the
 	// position and a short introduction; and beside them what the record says of the person — for a
 	// student the research interest, the research areas of their papers and the members they have
 	// written with; for the faculty the affiliation, the email and the degrees, and under the band the
@@ -23,10 +23,9 @@
 	import { groupName } from '../people-kit/roster.js';
 	import { authorNames, keepUnits, venueUnits } from '../people-kit/words.js';
 	import Tied from '../people-kit/Tied.svelte';
-	import { HERE, PREFIX } from './here.js';
+	import { HERE as here, PREFIX as prefix } from './here.js';
 
-	// the site's own People pages open this profile under their address (`here`) and pictures' prefix
-	let { person, here = HERE, prefix = PREFIX }: { person: Person; here?: string; prefix?: string } = $props();
+	let { person }: { person: Person } = $props();
 
 	const site = getSite();
 	const lang = $derived(site.lang);

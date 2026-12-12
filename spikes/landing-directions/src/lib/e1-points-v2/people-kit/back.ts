@@ -1,20 +1,19 @@
-// The way between a list of members and a profile, as the candidates share it.
+// The way between the list of members and a profile.
 //
 // Leaving the list for a profile, the list keeps how far it was scrolled and whose card was opened,
 // and that card's picture takes the name of the picture on the profile, so the one frame carries over
 // from the card to the head of the profile (the site's frame runs the transition; with reduced motion
 // or without view transitions the page just changes). Coming back — by a link or the browser's
-// history — the list stands where it was (with the choice it had, for a list that has one), the
+// history — the list stands where it was, the
 // picture of the member come back from takes the name again (the profile's picture goes back into the
 // card), and the focus is on that member's link: by a link it is brought in sight under the site's
 // head; by the history the list stands where the browser left it, and the link takes the focus only if
 // it is in sight there. The browser draws the focus ring only if the keyboard was in use.
 import { afterNavigate } from '$app/navigation';
-import { flushSync } from 'svelte';
 
-const kept = new Map<string, { slug: string; y: number; choice: unknown }>();
+const kept = new Map<string, { slug: string; y: number }>();
 
-/** The view-transition name of a member's picture, under a candidate's prefix ('pd' …). */
+/** The view-transition name of a member's picture, under the list's prefix. */
 export const picName = (prefix: string, slug: string) => `${prefix}-${slug}`;
 
 /** The picture of a member's card in a list (`[data-member]` holds `[data-pic]`). */
@@ -29,26 +28,19 @@ const name = (list: HTMLElement, prefix: string, slug: string | null) => {
 
 /**
  * Called from a card's link when it is pressed: the list is left for that member's profile. `here`
- * is the candidate's address ('people-d/'), `prefix` its pictures' prefix, `choice` what the list was
- * showing (F's group), given back to the list when it is come back to by a link.
+ * is the list's address ('people/'), `prefix` its pictures' prefix.
  */
-export const leave = (here: string, prefix: string, slug: string, list: HTMLElement | undefined, choice?: unknown) => {
-	kept.set(here, { slug, y: scrollY, choice });
+export const leave = (here: string, prefix: string, slug: string, list: HTMLElement | undefined) => {
+	kept.set(here, { slug, y: scrollY });
 	if (list) name(list, prefix, slug);
 };
 
 /**
  * Called once by a list: on coming back from one of its profiles, put things back as they were.
- * Coming back by a link (a new step in the history), `restore` gets the choice the list was last left
- * with and the member come back from, before the list is scrolled. Going back in the history, the list
- * keeps its choice in that step itself (F) and the browser puts the scroll back.
+ * Coming back by a link (a new step in the history), the list goes back to where it was left; going
+ * back in the history, the browser puts the scroll back.
  */
-export const comeBack = (
-	here: string,
-	prefix: string,
-	list: () => HTMLElement | undefined,
-	restore?: (choice: unknown, slug: string) => void
-) => {
+export const comeBack = (here: string, prefix: string, list: () => HTMLElement | undefined) => {
 	const profile = new RegExp(`/${here.replace(/[/-]/g, '\\$&')}([a-z0-9-]+)/$`);
 	afterNavigate((nav) => {
 		const el = list();
@@ -56,12 +48,7 @@ export const comeBack = (
 		const slug = nav.from?.url.pathname.match(profile)?.[1] ?? null;
 		const byLink = nav.type !== 'popstate';
 		const k = slug ? kept.get(here) : undefined;
-		if (slug && k && byLink && restore) {
-			restore(k.choice, slug);
-			flushSync();
-		}
-		// the member's card, if the list shows it (F, going back or forward to a step whose group leaves
-		// that member out, does not: then the list is left as the history has it)
+		// the member's card, if the list shows it
 		const found = slug ? el.querySelector<HTMLElement>(`[data-member="${CSS.escape(slug)}"]`) : null;
 		const card = found && found.getClientRects().length ? found : null;
 		name(el, prefix, card ? slug : null);

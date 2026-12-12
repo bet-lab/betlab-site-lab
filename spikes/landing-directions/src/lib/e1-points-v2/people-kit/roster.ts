@@ -1,4 +1,4 @@
-// What the People candidates share about the list itself: the members in groups (however many groups
+// What the People pages share about the list itself: the members in groups (however many groups
 // and members there are) and the way from one member to the one before and after; the pictures are in
 // photos.ts. Nothing here knows how many people the lab has: a group with one member and a list of
 // forty go through the same code.

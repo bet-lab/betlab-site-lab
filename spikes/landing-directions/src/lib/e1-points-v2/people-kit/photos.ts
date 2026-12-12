@@ -1,4 +1,4 @@
-// The members' pictures, for this site's People pages and their candidates only. The site's own list
+// The members' pictures, for this site's People pages only. The site's own list
 // of members (site/people.ts) does not name them, so the People pages of the other sites are not touched.
 //
 // The files are not in the repository: static/**/media/ is ignored, and media-manifest.json lists them

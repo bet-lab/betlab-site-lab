@@ -1,19 +1,16 @@
 <script lang="ts">
-	// D, cards: the lab's own statement, then everyone as a card of one size — a small picture, the name,
-	// the position, the research interest — in groups (faculty, graduate students, …). The grid takes
-	// as many columns as the window allows and fills them from the left: one member is one card at the
-	// same size as forty, and a group appears or goes with its members. The whole card is the way to
-	// the member's profile; its picture goes on to the head of that page. Other candidates' profiles
-	// open from this same list under their own address (`here`) and pictures' prefix (`prefix`).
+	// The members, as cards: the lab's own statement, then everyone as a card of one size — a small
+	// picture, the name, the position, the research interest — in groups (faculty, graduate students,
+	// …). The grid takes as many columns as the window allows and fills them from the left: one member
+	// is one card at the same size as forty, and a group appears or goes with its members. The whole
+	// card is the way to the member's profile; its picture goes on to the head of that page.
 	import { people } from '#lib/site/people.js';
 	import { getSite } from '../context.js';
 	import { comeBack, leave } from '../people-kit/back.js';
 	import { firstOf, photoOf } from '../people-kit/photos.js';
 	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
-	import { HERE, PREFIX } from './here.js';
-
-	let { here = HERE, prefix = PREFIX }: { here?: string; prefix?: string } = $props();
+	import { HERE as here, PREFIX as prefix } from './here.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -22,8 +19,6 @@
 	const early = firstOf(groups.flatMap((g) => g.people), 6);
 
 	let list: HTMLElement | undefined = $state();
-	// the address does not change while a list stands
-	// svelte-ignore state_referenced_locally
 	comeBack(here, prefix, () => list);
 </script>
 

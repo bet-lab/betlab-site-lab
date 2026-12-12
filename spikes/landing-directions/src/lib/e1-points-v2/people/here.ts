@@ -1,4 +1,4 @@
-// Where the site's People pages are under its root, and the prefix of their pictures' names: the list
-// of cards (D) and the profile with a band across the page and a wide table of papers (G).
+// Where the People pages are under the site's root, and the prefix of their pictures' names (the name
+// a picture carries from the list to the head of the profile).
 export const HERE = 'people/';
 export const PREFIX = 'pp';

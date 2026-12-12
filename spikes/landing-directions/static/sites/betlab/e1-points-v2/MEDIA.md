@@ -43,9 +43,9 @@
 `<주제>` = `probabilistic` · `ai` · `exergy` · `renewable` · `environment`. 다른 판(주소의 `?prob=`로 고르는 것)은 뒤에 이름이 붙는다 —
 `probabilistic-forecast`, `probabilistic-act`, `probabilistic-branch`(4회차에 지음). 2026-12-11에 `ai`·`renewable`·`probabilistic`·`environment`를 다시 찍었다.
 
-## People 후보(D · E · F)의 구성원 사진 (Nano Banana 3 · 4:5)
+## People 쪽의 구성원 사진 (Nano Banana 3 · 4:5)
 
-`media/people/`의 네 사람은 지어낸 인물이다 — 실제 구성원도, 실재하는 사람도 아니다. People 후보의 사진 칸이 사진을 받았을 때의 느낌을 보려고
+`media/people/`의 네 사람은 지어낸 인물이다 — 실제 구성원도, 실재하는 사람도 아니다. People 쪽의 사진 칸이 사진을 받았을 때의 느낌을 보려고
 넣었고, 실제 사이트 전에는 구성원 본인의 사진으로 바꾼다. 어느 사진이 어느 구성원 자리에 가는지는 무작위이고, 구성원의 나이 · 성별을 맞추지 않았다.
 공통 세트: 동아시아 성인의 머리와 어깨, 평범한 옷, 차분한 중간 회색의 단색 배경, 카메라 왼쪽의 큰 소프트박스 빛과 오른쪽의 옅은 보조광,
 85 mm · 눈높이 · 정면, 머리 위에 여백, 얼굴은 화면 높이의 4분의 1 안팎. 글자 · 로고 · 장신구 없음. 첫 장을 두 장 가운데서 골라 기준으로 삼고,
