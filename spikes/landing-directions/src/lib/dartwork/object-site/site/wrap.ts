@@ -86,6 +86,16 @@ const RAW = new Set(['script', 'style']);
  * or `</`, then its attributes, where a quoted value may hold `>`.
  */
 const TAG = /<!--[\s\S]*?(?:-->|$)|<\/?[a-zA-Z][^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/;
+/**
+ * An attribute's value in an opening tag (the first of that name), read attribute by attribute so that
+ * a quoted value is never taken for a name.
+ */
+const attr = (tag: string, want: string) => {
+	const rest = tag.replace(/^<[^\t\n\f\r />]+/, '').replace(/\/?>$/, '');
+	const each = /([^\t\n\f\r />"'=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]*)))?/g;
+	for (const m of rest.matchAll(each)) if (m[1].toLowerCase() === want) return m[2] ?? m[3] ?? m[4] ?? '';
+	return undefined;
+};
 /** The blocks whose last two words are held together, with how many letters they may hold. */
 const ENDS: Record<string, number> = { h2: 24, h3: 24, h4: 24, li: PAIR, figcaption: PAIR, td: 30, th: 30 };
 
@@ -130,9 +140,12 @@ export const tidyHtml = (html: string, { box }: { box?: string } = {}) => {
 		// A tag's name runs to white space, `/` or `>` (so `script-tag` is not `script`).
 		const head = /^<(\/?)([a-zA-Z][^\t\n\f\r />]*)/.exec(piece)!;
 		const name = head[2].toLowerCase();
-		const boxed = !!box && !head[1] && name === 'math' && /\sdisplay\s*=\s*["']?block\b/i.test(piece) && !skipped();
+		const boxed =
+			!!box && !head[1] && name === 'math' && attr(piece, 'display')?.trim().toLowerCase() === 'block' && !skipped();
 		if (boxed) out.push(`<span class="${box}">`);
 		out.push(piece);
+		// A formula written as one self-closing tag has no end tag to close its box after.
+		if (boxed && piece.endsWith('/>')) out.push('</span>');
 		if (head[1]) {
 			const at = open.map((o) => o.name).lastIndexOf(name);
 			if (at < 0) continue;
