@@ -538,7 +538,7 @@
 					<div class="words">
 						{#if p.id === 'hero'}
 							<div class="intro">
-								<h1><Phrase text="From an open|question|to a running system." /></h1>
+								<h1><Phrase text="From an open question|to a running system." /></h1>
 								<p class="lede">
 									Bring the problem as it is, from any field of engineering. We turn it into results
 									that work in the field.
@@ -682,6 +682,12 @@
 		line-height: 1.06;
 		letter-spacing: -0.028em;
 		text-wrap: balance;
+	}
+	/* The title is two phrases on two lines. "From an open question" is 10.13em wide: where the room
+	   (the stage less its two margins) is narrower than that at the title's size, the title is set as
+	   large as fits, so a narrow window that is not tall (360 x 390, say) does not cut it off. */
+	.intro h1 {
+		font-size: min(clamp(36px, min(5.2cqw, 8.4cqh), 64px), calc((100cqw - 2 * var(--gutter)) / 10.35));
 	}
 	.lede {
 		max-width: 31em;
@@ -885,9 +891,11 @@
 	}
 	/* A band of plates shorter than the screen fades into the wall above and the floor below. */
 	@media (max-aspect-ratio: 9077/10000) {
-		/* "to a running system." keeps one line at 360px by reaching half a margin to the right. */
+		/* On a tall screen the title reaches half a margin to the right, so its room is that much wider
+		   (34px at 390, 31px at 360). */
 		.intro h1 {
 			margin-right: calc(-0.5 * var(--gutter));
+			font-size: min(clamp(36px, min(5.2cqw, 8.4cqh), 64px), calc((100cqw - 1.5 * var(--gutter)) / 10.35));
 		}
 		.plate {
 			-webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 80%, transparent);

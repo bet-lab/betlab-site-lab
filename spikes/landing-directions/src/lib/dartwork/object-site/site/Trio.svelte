@@ -15,10 +15,13 @@
 </ol>
 
 <style>
+	/* The first column is as wide as a section's name column and the gap is the section's, so the
+	   second column stands on the line of the sections' words above and below (Section.svelte). */
 	ol {
+		--gap: clamp(32px, 5vw, 80px);
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 28px clamp(24px, 3vw, 48px);
+		grid-template-columns: minmax(0, calc((100% - var(--gap)) / 3)) repeat(2, minmax(0, 1fr));
+		gap: 28px var(--gap);
 		margin: 0;
 		padding: 0;
 		list-style: none;
