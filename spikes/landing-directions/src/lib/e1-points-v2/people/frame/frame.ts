@@ -72,6 +72,15 @@ const settle = (el: HTMLElement) => {
 	const mine = {};
 	ins.set(el, mine);
 	const running = el.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity);
+	// while Contact's panel is open, the frame is looked at again as each part of its way in ends (the picture is taken
+	// larger while it grows: drawnOf)
+	for (const a of running)
+		a.finished.then(
+			() => {
+				if (ins.get(el) === mine && panel) look();
+			},
+			() => {}
+		);
 	void Promise.allSettled(running.map((a) => a.finished)).then(() => {
 		if (ins.get(el) !== mine) return;
 		ins.delete(el);
@@ -86,15 +95,16 @@ const covered = () => document.querySelector(covers) !== null;
 /** Contact's panel, a small one under the head line at the right: it covers only what lies under it */
 const contactIn = () => document.getElementById('e1v2-contact');
 
-// What a frame draws, for the panel's test: the ring's dots and the picture's disc, as they stand on the screen in the box
-// over the ring (the ring's own square). frame.css says where they stand, in shares of the box's half width about its
-// middle: `--pic-drawn-dots` so many dots evenly round from the right, at a distance, of a radius, then after a slash more
-// dots, each an angle (degrees, the way the page turns, from the right), a distance and a radius; `--pic-drawn-disc` the
-// disc's radius. The dots turn as the frame's `::after` (the ring) does; the disc is as large as the frame's `::before`
-// stands against the ring, or as large as it will stand: its own size is taken at the larger of what it stands at and
-// what it eases to, `--pic-drawn-grow` (the picture swells for a member pointed at), and while the frame comes in, times
-// the most its way in (a `transform`, which grows it from 0.6 of its size a little past it) reaches, `--pic-drawn-in`.
-// Nothing else is drawn: what lies in the ring's empty corners or between its dots shows.
+// What a frame draws, for the panel's test: the ring's dots and the picture's disc, as they stand on the screen in the
+// box over the ring (the ring's own square). frame.css says where they stand, in shares of the box's half width about
+// its middle: `--pic-drawn-dots` so many dots evenly round from the right, at a distance, of a radius, then after a
+// slash more dots, each an angle (degrees, the way the page turns, from the right), a distance and a radius;
+// `--pic-drawn-disc` the disc's radius. The dots turn as the frame's `::after` (the ring) does; the disc is as large as
+// the frame's `::before` stands against the ring, or as large as it will stand: its own size is taken at the larger of
+// what it stands at and what it eases to, `--pic-drawn-grow` (the picture swells for a member pointed at), and while
+// its way in still grows it (a `transform`, from 0.6 of its size a little past it, gone when it ends), times the most
+// that reaches, `--pic-drawn-in`. Nothing else is drawn: what lies in the ring's empty corners or between its dots
+// shows.
 type Rect = { l: number; r: number; t: number; b: number };
 type Circle = [x: number, y: number, r: number];
 
@@ -145,8 +155,10 @@ const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): Circle[] =
 	const disc = numberIn(bs.getPropertyValue('--pic-drawn-disc'));
 	if (disc > 0) {
 		const grows = Math.max(numberIn(bs.getPropertyValue('--pic-drawn-grow')), 1);
-		const comes = el.dataset.picIn === undefined ? 1 : Math.max(numberIn(bs.getPropertyValue('--pic-drawn-in')), 1);
-		const grown = Math.max(sizeOf(getComputedStyle(el, '::before')), grows) * comes;
+		const before = getComputedStyle(el, '::before');
+		const growing = el.dataset.picIn !== undefined && before.transform !== 'none';
+		const comes = growing ? Math.max(numberIn(bs.getPropertyValue('--pic-drawn-in')), 1) : 1;
+		const grown = Math.max(sizeOf(before), grows) * comes;
 		all.push([cx, cy, (disc * half * grown) / sizeOf(ring)]);
 	}
 	return all;

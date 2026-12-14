@@ -16,7 +16,7 @@
 	const site = getSite();
 	const lang = $derived(site.lang);
 	const groups = groupsOf(people);
-	/** the first row of cards on a wide window */
+	/** the first six members in the list's order, whatever the window (their pictures load at once) */
 	const early = firstOf(groups.flatMap((g) => g.people), 6);
 
 	let list: HTMLElement | undefined = $state();
