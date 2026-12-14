@@ -683,6 +683,12 @@
 		letter-spacing: -0.028em;
 		text-wrap: balance;
 	}
+	/* The title is two phrases on two lines. "From an open question" is 10.13em wide: where the room
+	   (the stage less its two margins) is narrower than that at the title's size, the title is set as
+	   large as fits, so a narrow window that is not tall (360 x 390, say) does not cut it off. */
+	.intro h1 {
+		font-size: min(clamp(36px, min(5.2cqw, 8.4cqh), 64px), calc((100cqw - 2 * var(--gutter)) / 10.35));
+	}
 	.lede {
 		max-width: 31em;
 		margin-top: clamp(16px, 2.4cqh, 24px);
@@ -885,9 +891,8 @@
 	}
 	/* A band of plates shorter than the screen fades into the wall above and the floor below. */
 	@media (max-aspect-ratio: 9077/10000) {
-		/* The title keeps its two phrases on two lines: it reaches half a margin to the right, and where
-		   "From an open question" (10.13em wide) would not fit there, it is set as large as fits (34px at
-		   390, 31px at 360) and never larger than it is elsewhere. */
+		/* On a tall screen the title reaches half a margin to the right, so its room is that much wider
+		   (34px at 390, 31px at 360). */
 		.intro h1 {
 			margin-right: calc(-0.5 * var(--gutter));
 			font-size: min(clamp(36px, min(5.2cqw, 8.4cqh), 64px), calc((100cqw - 1.5 * var(--gutter)) / 10.35));

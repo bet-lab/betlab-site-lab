@@ -63,9 +63,9 @@ O1 v2의 대본을 따른다. 여는 화면의 유리 막대 → 분야 다섯 �
   데스크톱은 `We welcome people / who want to work with us.` 두 줄, 휴대폰은 줄 길이를 고르게 맞춰
   `We welcome / people who want / to work with us.` 세 줄이다. 셋째 줄은 늘 `to work`로 시작한다(줄 끝에 `to`를
   남기지 않는다).
-- 랜딩 첫 제목은 `From an open question | to a running system.` 두 마디로, 어느 폭에서나 두 줄이다. 좁은 화면에서는
-  제목이 오른쪽 여백의 절반까지 들어가고, 첫 마디(10.13em)가 그 폭에 들지 않으면 드는 만큼만 작아진다(390에서 34px,
-  360에서 31px, 다른 곳의 크기보다 커지지는 않는다).
+- 랜딩 첫 제목은 `From an open question | to a running system.` 두 마디로, 어느 폭에서나 두 줄이다. 첫 마디(10.13em)가
+  제목의 자리(무대 폭에서 양쪽 여백을 뺀 폭)에 들지 않으면 드는 만큼만 작아진다. 세로로 긴 화면에서는 제목이 오른쪽
+  여백의 절반까지 들어가 자리가 그만큼 넓다(390에서 34px, 360에서 31px). 다른 곳의 크기보다 커지지는 않는다.
 
 ## 격자
 
