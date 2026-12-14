@@ -133,6 +133,8 @@
 		line-height: 1.3;
 		font-weight: 480;
 		color: var(--ink-2);
+		/* opened by its address (`#…-g-graduate`), the name stands below the head line and its fade */
+		scroll-margin-top: calc(var(--head) + 40px);
 	}
 	.cards {
 		display: flex;

@@ -124,6 +124,8 @@
 		font-weight: 500;
 		letter-spacing: 0;
 		color: var(--ink-3);
+		/* opened by its address (`#…-g-graduate`), the name stands clear of the head line, where words fade (44px) */
+		scroll-margin-top: calc(var(--head) + 52px);
 	}
 	.cards {
 		display: flex;

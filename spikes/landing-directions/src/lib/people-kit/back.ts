@@ -93,11 +93,19 @@ export const listWay = (
 		const card = found && found.getClientRects().length ? found : null;
 		name(el, prefix, card ? slug : null);
 		if (!card || !slug) return;
+		// the card to the middle of the window. In a frame (the board's previews) only the frame's own page moves:
+		// `scrollIntoView` would also scroll the page around it to show the card. The card keeps no scroll margin, so
+		// the middle is its box's, rounded as `scrollIntoView` rounds it
+		const centre = () => {
+			if (window.parent === window) return card.scrollIntoView({ block: 'center', behavior: 'instant' });
+			const r = card.getBoundingClientRect();
+			scrollTo({ top: Math.round(scrollY + r.top + r.height / 2 - innerHeight / 2), behavior: 'instant' });
+		};
 		// by a link: where the list was left, if it was left from this member; else this member's card in
 		// the middle of the window. By the history: the browser's own place.
 		if (byLink) {
 			if (k?.slug === slug) scrollTo({ top: k.y, behavior: 'instant' });
-			else card.scrollIntoView({ block: 'center', behavior: 'instant' });
+			else centre();
 		}
 		// the member's link, which takes the focus, in sight under the site's head: the card in the
 		// middle of the window, and if the link is still out of sight (a tall card, a short window), as
@@ -134,7 +142,7 @@ export const listWay = (
 			if (!out()) take();
 			return;
 		}
-		if (out()) card.scrollIntoView({ block: 'center', behavior: 'instant' });
+		if (out()) centre();
 		const still = out();
 		if (still) scrollBy({ top: still, behavior: 'instant' });
 		take();
