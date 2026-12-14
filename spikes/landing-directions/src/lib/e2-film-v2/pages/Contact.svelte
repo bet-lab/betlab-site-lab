@@ -87,9 +87,9 @@
 					<li><Held text={line} /></li>
 				{/each}
 			</ul>
-			<p><Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} /></p>
+			<p><Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e2-mail" /></p>
 			<dl>
-				<div>
+				<div id="e2-mail">
 					<dt>{t.email[lang]}</dt>
 					<dd><Mail class="link" /></dd>
 				</div>
@@ -191,6 +191,10 @@
 		margin-top: 14px;
 		font-size: 15.5px;
 		line-height: 1.5;
+	}
+	/* where the button leads before the page runs (Mail's `before`): the row stands below the head line and its fade below */
+	#e2-mail {
+		scroll-margin-top: calc(var(--head) + 40px);
 	}
 	aside dt {
 		font-size: 14px;

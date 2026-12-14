@@ -85,9 +85,9 @@
 				<li>{line}</li>
 			{/each}
 		</ul>
-		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} />
+		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e3-mail" />
 		<dl>
-			<div>
+			<div id="e3-mail">
 				<dt>{t.email[lang]}</dt>
 				<dd><Mail class="hover-u" /></dd>
 			</div>
@@ -191,6 +191,10 @@
 		border-bottom: 1px solid var(--line);
 		font-size: 14.5px;
 		line-height: 1.5;
+	}
+	/* where the button leads before the page runs (Mail's `before`): the row stands below the head line and the 44px its text fades over */
+	#e3-mail {
+		scroll-margin-top: calc(var(--head) + 52px);
 	}
 	aside dt {
 		color: var(--ink-3);
