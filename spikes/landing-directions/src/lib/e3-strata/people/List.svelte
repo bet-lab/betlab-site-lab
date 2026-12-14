@@ -57,6 +57,13 @@
 </div>
 
 <style>
+	/* the words fade as they cross the head line (`exit-crossing`, as on the profile and the opening): in a window lower
+	   than a two-line role the site's `exit` range would begin only when the role's foot came into it */
+	@supports (animation-timeline: view()) {
+		.groups :global(.hg) {
+			animation-range: exit-crossing 0% exit-crossing calc(100% + 44px);
+		}
+	}
 	/* One grid of columns for the whole list; the groups are laid into it one after another, so a
 	   small group shares a row with the next one and a large one takes whole rows of its own. Every
 	   card has the width of a column, whatever the number of members. */

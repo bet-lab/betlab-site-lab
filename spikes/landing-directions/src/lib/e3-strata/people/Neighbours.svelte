@@ -35,6 +35,13 @@
 {/if}
 
 <style>
+	/* the words fade as they cross the head line (`exit-crossing`, as on the rest of the profile): in a very low window
+	   the site's `exit` range would begin only when a block's foot came into it */
+	@supports (animation-timeline: view()) {
+		.others :global(.hg) {
+			animation-range: exit-crossing 0% exit-crossing calc(100% + 44px);
+		}
+	}
 	.others {
 		/* the site's third ink (#6a707a) reads 4.48 : 1 on the paper, under the 4.5 small text needs; on this page it is
 		   taken one step darker, the same grey (4.97 : 1) */
