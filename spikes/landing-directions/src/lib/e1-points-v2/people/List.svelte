@@ -5,10 +5,10 @@
 	// is one card at the same size as forty, and a group appears or goes with its members. The whole
 	// card is the way to the member's profile; its picture goes on to the head of that page.
 	import { people } from '#lib/site/people.js';
-	import { getSite } from '../context.js';
-	import { listWay } from '../people-kit/back.js';
+	import { getSite, read } from '../context.js';
+	import { listWay } from '#lib/people-kit/back.js';
 	import { firstOf, photoOf } from '../people-kit/photos.js';
-	import { groupName, groupsOf } from '../people-kit/roster.js';
+	import { groupName, groupsOf } from '#lib/people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
 	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
@@ -20,7 +20,7 @@
 	const early = firstOf(groups.flatMap((g) => g.people), 6);
 
 	let list: HTMLElement | undefined = $state();
-	listWay(here, prefix, () => list);
+	listWay(here, prefix, () => list, read);
 </script>
 
 <svelte:head>

@@ -2,7 +2,7 @@
 	// The head of a list of members: the title on the left and the lab's own statement beside it, kept
 	// short so the members come into the first screen. The university's name stays on one line.
 	import { lab } from '#lib/site/facts.js';
-	import { statementParts } from './roster.js';
+	import { statementParts } from '#lib/people-kit/roster.js';
 </script>
 
 <section class="wrap opening head">

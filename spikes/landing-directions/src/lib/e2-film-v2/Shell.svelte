@@ -127,12 +127,13 @@
 </script>
 
 <svelte:head>
-	<title>{t.siteTitle[at.lang]}</title>
+	<!-- no <title> here: every page gives its own, and one here, which follows the language, took the tab over from
+	     a page that stays when the head line switches the language -->
 	<meta name="description" content={say.about[at.lang]} />
 	<link rel="icon" href="data:," />
 </svelte:head>
 
-<div class="e2" lang={at.lang}>
+<div class="e2 e2v2" lang={at.lang}>
 	<a class="skip" href="#content">{t.skip[at.lang]}</a>
 	<Header />
 	<main id="content">

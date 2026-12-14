@@ -5,6 +5,7 @@
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { contact } from '#lib/site/facts.js';
+	import Mail from '#lib/site/Mail.svelte';
 	import { topics } from '#lib/site/topics.js';
 	import { addressOf, getSite } from './context.js';
 	import Held from './Held.svelte';
@@ -55,7 +56,7 @@
 				{#each ways as w (w.id)}
 					<li><a href={site.to(w.path)}>{w.name}</a></li>
 				{/each}
-				<li><a href="mailto:{contact.email}">{contact.email}</a></li>
+				<li><Mail /></li>
 				<li><a href="tel:{contact.phone}">{contact.phone}</a></li>
 			</ul>
 		</nav>
@@ -110,7 +111,8 @@
 		grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.5fr) minmax(0, 1.2fr);
 		gap: 40px;
 	}
-	li a {
+	/* the mail link is Mail.svelte's own <a> (no address in the prerendered page), so the list's links are styled as global */
+	li :global(a) {
 		display: inline-block;
 		padding: 3px 0;
 		font-size: 15.5px;
@@ -123,8 +125,8 @@
 			color 0.18s var(--ease),
 			text-decoration-color 0.18s var(--ease);
 	}
-	li a:hover,
-	li a:focus-visible {
+	li :global(a):hover,
+	li :global(a):focus-visible {
 		color: #fff;
 		text-decoration-color: currentColor;
 	}
@@ -197,7 +199,7 @@
 		.reach {
 			margin-top: 6px;
 		}
-		li a {
+		li :global(a) {
 			padding: 1px 0;
 			font-size: 14px;
 		}
@@ -235,7 +237,7 @@
 			flex-wrap: wrap;
 			gap: 0 26px;
 		}
-		li a {
+		li :global(a) {
 			padding: 6px 0;
 			font-size: 15px;
 		}

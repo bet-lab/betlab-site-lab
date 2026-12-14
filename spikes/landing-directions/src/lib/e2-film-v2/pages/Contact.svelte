@@ -3,6 +3,7 @@
 	// the lab would like to know, and one button that opens a message with its subject set; beside
 	// it, the address. What the left column says is the page's own.
 	import Held from '../Held.svelte';
+	import Mail from '#lib/site/Mail.svelte';
 	import { thinned } from '../motion.js';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
@@ -15,7 +16,6 @@
 	const lang = $derived(site.lang);
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
-	const mail = $derived(`mailto:${contact.email}?subject=${encodeURIComponent(`[betlab] ${way.subject}`)}`);
 	const joint = news.filter((n) => /^collaborative research/i.test(n.title));
 </script>
 
@@ -87,11 +87,11 @@
 					<li><Held text={line} /></li>
 				{/each}
 			</ul>
-			<p><a class="btn" href={mail}>{way.cta[lang]}</a></p>
+			<p><Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e2-mail" /></p>
 			<dl>
-				<div>
+				<div id="e2-mail">
 					<dt>{t.email[lang]}</dt>
-					<dd><a class="link" href="mailto:{contact.email}">{contact.email}</a></dd>
+					<dd><Mail class="link" /></dd>
 				</div>
 				<div>
 					<dt>{t.phone[lang]}</dt>
@@ -191,6 +191,15 @@
 		margin-top: 14px;
 		font-size: 15.5px;
 		line-height: 1.5;
+	}
+	/* where the button leads before the page runs (Mail's `before`): the row stands below the head line and its fade below */
+	#e2-mail {
+		scroll-margin-top: calc(var(--head) + 40px);
+	}
+	/* opened at that row, the column moves with the page: held under the head line, a column taller than a low window
+	   leaves the row below the window when the page moves to it (an engine without `:has()` keeps it held) */
+	aside:has(#e2-mail:target) {
+		position: static;
 	}
 	aside dt {
 		font-size: 14px;

@@ -1,6 +1,9 @@
 <script lang="ts">
 	// A strip of one scene: its sky and its buildings as two layers, cropped so the buildings fill
 	// the strip. As the strip scrolls past, the sky drifts a little behind the buildings.
+	// With `whole`, the addresses the server wrote (read from where the page stands) are made whole as the scripts
+	// take the strip, so that a width chosen after the language changes (the same page at another depth) is still found.
+	import { pinned } from '#lib/people-kit/photos.js';
 	import { fill } from './crop.js';
 	import { media, type SceneId } from './scenes.js';
 
@@ -8,8 +11,9 @@
 		id,
 		sizes = '100vw',
 		eager = false,
+		whole = false,
 		class: cls = ''
-	}: { id: SceneId; sizes?: string; eager?: boolean; class?: string } = $props();
+	}: { id: SceneId; sizes?: string; eager?: boolean; whole?: boolean; class?: string } = $props();
 
 	const set = (kind: 'sky' | 'fg') =>
 		`${media(`${id}-${kind}-1200.webp`)} 1200w, ${media(`${id}-${kind}-2336.webp`)} 2336w`;
@@ -24,6 +28,7 @@
 		alt=""
 		loading={eager ? 'eager' : 'lazy'}
 		decoding="async"
+		{@attach whole && pinned}
 	/>
 	<img
 		class="fg"
@@ -33,6 +38,7 @@
 		alt=""
 		loading={eager ? 'eager' : 'lazy'}
 		decoding="async"
+		{@attach whole && pinned}
 	/>
 </div>
 

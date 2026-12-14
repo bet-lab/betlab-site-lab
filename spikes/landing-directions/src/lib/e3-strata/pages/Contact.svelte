@@ -7,6 +7,7 @@
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { contact, news, study } from '#lib/site/facts.js';
+	import Mail from '#lib/site/Mail.svelte';
 
 	let { way }: { way: Way } = $props();
 
@@ -14,7 +15,6 @@
 	const lang = $derived(site.lang);
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
-	const mail = $derived(`mailto:${contact.email}?subject=${encodeURIComponent(`[betlab] ${way.subject}`)}`);
 	const joint = news.filter((n) => /^collaborative research/i.test(n.title));
 </script>
 
@@ -29,7 +29,7 @@
 </section>
 
 <div class="pad">
-	<Band id={way.id === 'students' ? 'env' : 'prob'} eager class="strip" sizes="100vw" />
+	<Band id={way.id === 'students' ? 'env' : 'prob'} eager whole class="strip" sizes="100vw" />
 </div>
 
 <div class="pad cols">
@@ -85,11 +85,11 @@
 				<li>{line}</li>
 			{/each}
 		</ul>
-		<a class="btn" href={mail}>{way.cta[lang]}</a>
+		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e3-mail" />
 		<dl>
-			<div>
+			<div id="e3-mail">
 				<dt>{t.email[lang]}</dt>
-				<dd><a class="hover-u" href="mailto:{contact.email}">{contact.email}</a></dd>
+				<dd><Mail class="hover-u" /></dd>
 			</div>
 			<div>
 				<dt>{t.phone[lang]}</dt>
@@ -116,6 +116,11 @@
 </section>
 
 <style>
+	/* the site's third ink (#6a707a) reads 4.48 : 1 on the paper, under the 4.5 small text needs; on this page it is
+	   taken one step darker, the same grey (4.97 : 1) */
+	.pad {
+		--ink-3: #636973;
+	}
 	.way {
 		margin-bottom: 14px;
 		font-size: 15px;
@@ -186,6 +191,15 @@
 		border-bottom: 1px solid var(--line);
 		font-size: 14.5px;
 		line-height: 1.5;
+	}
+	/* where the button leads before the page runs (Mail's `before`): the row stands below the head line and the 44px its text fades over */
+	#e3-mail {
+		scroll-margin-top: calc(var(--head) + 52px);
+	}
+	/* opened at that row, the column moves with the page: held under the head line, a column taller than a low window
+	   leaves the row below the window when the page moves to it (an engine without `:has()` keeps it held) */
+	aside:has(#e3-mail:target) {
+		position: static;
 	}
 	aside dt {
 		color: var(--ink-3);

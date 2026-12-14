@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Person from '#lib/e3-strata/pages/Person.svelte';
+	import Profile from '#lib/e3-strata/people/Profile.svelte';
 	import { personBySlug } from '#lib/site/people.js';
 	import type { PageProps } from './$types';
 
@@ -7,6 +7,7 @@
 	const person = $derived(personBySlug(data.slug)!);
 </script>
 
+<!-- Another member is another page: it is made anew. -->
 {#key person.slug}
-	<Person {person} />
+	<Profile {person} />
 {/key}
