@@ -5,6 +5,9 @@
 import type { Direction } from '#lib/board/data.js';
 
 export const directions: Direction[] = [
+	// Round 7: one study carried from the landing to the pages under it. O1 v2's beam and glass, with
+	// the five fields as the company names them, a page for each field, About, Works and Contact.
+	{ slug: 'object-site', round: 7, label: 'O1 E2E', name: 'The beam and glass, carried from the landing to every page', nameKo: 'O1 v2로 지은 사이트 한 벌 — 분야마다 유리 장비 하나를 빛이 지나며 바닥에 그 일을 그리고, 분야마다 쪽이 선다' },
 	// Round 6: three directions led by the first screen's impression, from a wider set of references,
 	// each with a revision that gives every field a scene of its own. The letters already taken go on
 	// to the next number (L1 is liquid, S1 is solver).
