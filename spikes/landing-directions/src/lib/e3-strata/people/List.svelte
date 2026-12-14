@@ -155,11 +155,13 @@
 		display: inline-block;
 		text-wrap: balance;
 	}
-	/* the whole card answers to the name's link */
+	/* the whole card answers to the name's link; it lies over the words under the name too, which fade under the
+	   head line by a mask (and so stand in a layer of their own) */
 	.name a::after {
 		content: '';
 		position: absolute;
 		inset: 0;
+		z-index: 1;
 	}
 	/* the keyboard's ring goes round the whole card where the card can tell its link has the focus;
 	   elsewhere the link keeps its own */

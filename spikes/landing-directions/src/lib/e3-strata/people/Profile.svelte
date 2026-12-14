@@ -8,7 +8,7 @@
 	// who wrote it and where it appeared on the right, so the page is used and no line grows long. What the
 	// record does not have is not given a place. The foot leads to the members before and after.
 	// The words fade under the head line as the site's words do (`hg`); the pictures do not (they keep their frame's
-	// own motion), and no block whose focus ring stands outside it is masked.
+	// own motion), and a block that fades and holds a link has room in it for the link's focus ring.
 	import { t } from '#lib/site/copy.js';
 	import Mail from '#lib/site/Mail.svelte';
 	import { areasOf, coauthorsOf, worksBy, type Person } from '#lib/site/people.js';
@@ -89,7 +89,7 @@
 						{#if p.email}
 							<div>
 								<dt class="hg">{t.email[lang]}</dt>
-								<dd class="hg" lang="en"><Mail class="hover-u" /></dd>
+								<dd class="hg ring" lang="en"><Mail class="hover-u" /></dd>
 							</div>
 						{/if}
 					{:else}
@@ -163,16 +163,16 @@
 								<ul>
 									{#each y.items as w (keyOf(w))}
 										{@const ids = topicsOf(w)}
-										<li class="row hg" lang="en">
+										<li class="row" lang="en">
 											<span class="signs" role={ids.length ? 'img' : undefined} aria-label={ids.length ? ids.map(areaName).join(', ') : undefined}>
 												{#each ids as id (id)}<AreaSign area={id} />{/each}
 											</span>
 											{#if w.doi}
-												<a class="title" href="https://doi.org/{w.doi}" rel="external">{keepUnits(w.title)}</a>
+												<a class="title" href="https://doi.org/{w.doi}" rel="external"><span class="hg">{keepUnits(w.title)}</span></a>
 											{:else}
-												<span class="title">{keepUnits(w.title)}</span>
+												<span class="title hg">{keepUnits(w.title)}</span>
 											{/if}
-											<div class="meta">
+											<div class="meta hg">
 												<p class="by">
 													{#each authorNames(w.authors) as a, i (i)}{i ? ' ' : ''}<span class="nw">{a}</span>{/each}
 												</p>
@@ -190,9 +190,14 @@
 			</section>
 		{/if}
 	</article>
-
-	<Neighbours person={p} {here} />
 </div>
+
+<!-- The members before and after stand beside the page's block, not in it. Chromium lists a picture with several sizes
+     under the document it is put in, to choose its size again when the window changes; the foot's pictures are laid
+     out apart and then put into this block while the block still belongs to the templates' own document, and a page
+     of one element goes into the window without leaving that document's list, so every profile once seen stayed in
+     memory. With the foot beside the block, both leave the list on their way into the window. -->
+<Neighbours person={p} {here} />
 
 <style>
 	/* the site's third ink (#6a707a) reads 4.48 : 1 on the paper, under the 4.5 small text needs; on this page it is
@@ -206,8 +211,21 @@
 		overflow-wrap: break-word;
 		padding-bottom: clamp(64px, 8vw, 120px);
 	}
+	/* a block that fades (`hg`, a mask) shows nothing outside itself: one that holds a link has room for the link's
+	   focus ring (2px, 3px out) inside it, taken back from its place so that nothing moves — the back link's line
+	   below it (above, it has the head line's room), the email's all round */
 	.top {
 		padding-top: calc(var(--head) + clamp(18px, 3.2vw, 42px));
+		padding-bottom: 6px;
+		margin-bottom: -6px;
+	}
+	.facts dd.ring {
+		padding: 6px;
+		margin: -6px;
+	}
+	/* a paper's title fades as a whole block, inside its link (the link's ring is not in the mask) */
+	a.title .hg {
+		display: block;
 	}
 
 	/* ---- the band: picture, who, introduction, and what the record says, across the page ---- */
