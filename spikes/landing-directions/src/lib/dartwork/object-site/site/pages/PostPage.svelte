@@ -1,7 +1,6 @@
 <script lang="ts">
 	// One post: who wrote it and when, its topics, and its text with its figures and formulas, under
 	// its glass.
-	import { asset } from '$app/paths';
 	import { POSTS, type Post } from '../../io.js';
 	import { BODIES } from '../../posts/index.js';
 	import Article from '../Article.svelte';
@@ -14,18 +13,20 @@
 	let { item }: { item: Post } = $props();
 
 	const site = getSite();
-	/** `asset` is typed by the files of the checkout; the pictures are not in the repository. */
-	const file = asset as unknown as (path: string) => string;
 	const at = $derived(POSTS.indexOf(item));
 	const step = (p: Post | undefined) => (p ? { title: p.title, href: site.to(`blog/${p.slug}/`) } : undefined);
 	// The body is the company's own text reduced to plain tags (posts/index.ts); only where its lines
-	// may break is set here (wrap.ts).
+	// may break is set here (wrap.ts). Its addresses are written from this page (…/blog/<slug>/, the
+	// trailing slash is always there), so the prerendered page and the browser build the same HTML:
+	// `resolve` and `asset` give relative paths in the one and root paths in the other.
 	const body = $derived(
 		tidyHtml(
 			(BODIES[item.slug] ?? '')
-				.replaceAll('{site}', site.to())
-				.replaceAll('{media}', file(`sites/dartwork/media/object-site-io/blog/${item.slug}`))
+				.replaceAll('{site}', '../../')
+				.replaceAll('{media}', `../../../media/object-site-io/blog/${item.slug}`)
 		)
+			// WebKit does not scroll a formula itself, so each formula on its own line stands in a box that does.
+			.replace(/<math display="block">[\s\S]*?<\/math>/g, (m) => `<div class="formula">${m}</div>`)
 	);
 </script>
 
@@ -116,7 +117,7 @@
 		color: var(--text);
 		font-size: 1.05em;
 	}
-	.post :global(math[display='block']) {
+	.post :global(.formula) {
 		margin: 20px 0;
 		overflow-x: auto;
 	}

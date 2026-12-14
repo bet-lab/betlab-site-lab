@@ -79,6 +79,10 @@ export const short = (s: string) => s.length < 300;
 const SKIP = new Set(['math', 'pre', 'code', 'script', 'style']);
 const VOID = new Set(['br', 'hr', 'img', 'source', 'wbr', 'col', 'input', 'meta', 'link']);
 const HEADING = /^h[1-6]$/;
+/** Elements whose content is text up to their own end tag: a `<` inside them opens nothing. */
+const RAW = new Set(['script', 'style']);
+/** A tag: a name after `<` or `</`, then its attributes, where a quoted value may hold `>`. */
+const TAG = /<\/?[a-zA-Z][^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/;
 /** The blocks whose last two words are held together, with how many letters they may hold. */
 const ENDS: Record<string, number> = { h2: 24, h3: 24, h4: 24, li: PAIR, figcaption: PAIR, td: 30, th: 30 };
 
@@ -89,8 +93,9 @@ const ENDS: Record<string, number> = { h2: 24, h3: 24, h4: 24, li: PAIR, figcapt
  */
 export const tidyHtml = (html: string) => {
 	const out: string[] = [];
-	/** The open elements, each with the places in `out` of the texts inside it. */
-	const open: { name: string; texts: number[] }[] = [];
+	/** The open elements, each with the place in `out` of its own tag and of the texts inside it. */
+	const open: { name: string; at: number; texts: number[] }[] = [];
+	const skipped = () => open.some((o) => SKIP.has(o.name));
 	/** Hold the end of an element's text: of its last text that has a word, signs after it riding along. */
 	const end = (el: { name: string; texts: number[] }) => {
 		const pair = ENDS[el.name];
@@ -98,37 +103,48 @@ export const tidyHtml = (html: string) => {
 		if (pair && at !== undefined) out[at] = cap(lastTwo(out[at], pair), pair);
 		el.texts = [];
 	};
-	for (const piece of html.split(/(<[^>]+>)/)) {
-		if (!piece) continue;
-		const tag = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)/.exec(piece);
-		if (tag) {
-			const name = tag[2].toLowerCase();
-			if (tag[1]) {
-				const at = open.map((o) => o.name).lastIndexOf(name);
-				if (at >= 0) {
-					const el = open[at];
-					open.length = at;
-					end(el);
-				}
-			} else if (name === 'br') {
-				// A line the text breaks by hand ends like a block.
-				const el = open.findLast((o) => ENDS[o.name]);
-				if (el) end(el);
-			} else if (!VOID.has(name) && !piece.endsWith('/>')) open.push({ name, texts: [] });
+	const text = (piece: string) => {
+		if (!piece) return;
+		if (skipped()) {
 			out.push(piece);
-			continue;
-		}
-		if (open.some((o) => SKIP.has(o.name))) {
-			out.push(piece);
-			continue;
+			return;
 		}
 		const heading = open.some((o) => HEADING.test(o.name));
 		out.push(heading ? lean(line(piece)) : line(piece));
 		for (const o of open) o.texts.push(out.length - 1);
+	};
+	const tags = new RegExp(TAG.source, 'g');
+	let from = 0;
+	for (let m = tags.exec(html); m; m = tags.exec(html)) {
+		text(html.slice(from, m.index));
+		from = tags.lastIndex;
+		const piece = m[0];
+		const head = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)/.exec(piece)!;
+		const name = head[2].toLowerCase();
+		out.push(piece);
+		if (head[1]) {
+			const at = open.map((o) => o.name).lastIndexOf(name);
+			if (at < 0) continue;
+			const el = open[at];
+			open.length = at;
+			end(el);
+			// A short paragraph (not one inside a formula or code) evens out its lines.
+			const inner = out.slice(el.at + 1, -1).join('').replace(new RegExp(TAG.source, 'g'), '');
+			if (name === 'p' && out[el.at] === '<p>' && !skipped() && short(inner)) out[el.at] = '<p class="short">';
+		} else if (name === 'br') {
+			// A line the text breaks by hand ends like a block.
+			const el = open.findLast((o) => ENDS[o.name]);
+			if (el) end(el);
+		} else if (!VOID.has(name) && !piece.endsWith('/>')) {
+			open.push({ name, at: out.length - 1, texts: [] });
+			if (RAW.has(name)) {
+				// Up to its own end tag, which the next turn reads as a tag.
+				const stop = html.toLowerCase().indexOf(`</${name}`, from);
+				out.push(html.slice(from, stop < 0 ? html.length : stop));
+				from = tags.lastIndex = stop < 0 ? html.length : stop;
+			}
+		}
 	}
-	return out
-		.join('')
-		.replace(/<p>((?:(?!<\/p>)[\s\S])*)<\/p>/g, (m, inner: string) =>
-			short(inner.replace(/<[^>]+>/g, '')) ? `<p class="short">${inner}</p>` : m
-		);
+	text(html.slice(from));
+	return out.join('');
 };

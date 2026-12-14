@@ -180,8 +180,12 @@
 							<div class="panel-lead">
 								<p>{words.lead}</p>
 								<div class="panel-links">
+									<!-- Leadership and History are places on About: on that page the browser only scrolls, no
+									     navigation ends, so the panel is closed by the click itself. -->
 									{#each words.links as link (link.path)}
-										<a href={site.to(link.path)} aria-current={here === link.path ? 'page' : undefined}>{link.label}</a>
+										<a href={site.to(link.path)} aria-current={here === link.path ? 'page' : undefined} onclick={close}
+											>{link.label}</a
+										>
 									{/each}
 								</div>
 							</div>
