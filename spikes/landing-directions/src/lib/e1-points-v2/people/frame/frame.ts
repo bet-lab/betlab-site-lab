@@ -179,12 +179,22 @@ const circleMeets = ([x, y, r]: Circle, q: Rect) => {
 const crosses = (a: DOMRectReadOnly, b: DOMRectReadOnly) =>
 	Math.min(a.right, b.right) > Math.max(a.left, b.left) && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top);
 
+/** An engine without the single `translate` (Chromium before 104) sets the ring and the disc down by their corner, off
+ * the middle the test takes them at: there a frame is beneath the panel only when the whole of it is (it cuts what it
+ * draws at its edges). */
+let offMiddle: boolean | undefined;
+const drawsOffMiddle = () => (offMiddle ??= typeof CSS !== 'undefined' && !CSS.supports('translate', '0'));
+
 /** A frame's part in the window (`part`, below the head line) lies wholly under Contact's panel: what of it lies outside
  * the panel holds none of what the frame draws. Then it is not seen for the first time, and its keyframes rest (the way
  * in grows the picture no further than the test takes it and lights the ring where it stands, so it lays nothing out
  * from under the panel). */
 const beneath = (el: HTMLElement, box: Element, part: DOMRectReadOnly, bounds: DOMRectReadOnly, at: DOMRectReadOnly) => {
 	if (!crosses(part, at)) return false;
+	if (drawsOffMiddle()) {
+		const whole = partOf(el.getBoundingClientRect());
+		return whole !== null && outside(whole, at).length === 0;
+	}
 	const drawn = drawnOf(el, box, bounds);
 	return !outside(part, at).some((q) => drawn.some((c) => circleMeets(c, q)));
 };
