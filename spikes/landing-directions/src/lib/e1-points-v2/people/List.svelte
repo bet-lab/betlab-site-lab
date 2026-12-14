@@ -129,6 +129,14 @@
 		width: min(100%, var(--pic));
 		aspect-ratio: 4 / 5;
 	}
+	/* an engine without container units (Safari before 16) has no column to size a card by and
+	   sizes it by what it holds: there the frame keeps its own width, so that the card is as wide
+	   whichever file of the picture the browser chose */
+	@supports not (width: 1cqi) {
+		.pic {
+			width: var(--pic);
+		}
+	}
 	.name {
 		margin-top: 14px;
 		font-family: var(--display);
