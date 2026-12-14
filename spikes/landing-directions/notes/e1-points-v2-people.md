@@ -42,8 +42,8 @@
 
 ## 사진
 
-사진은 이 사이트의 People 쪽만 쓰는 표 `people-kit/photos.ts`가 준다(`photoOf`, 공용 `photosIn`으로 만든다). 공용 목록 `people.ts`는 사진을 모르므로 같은 목록을 쓰는
-다른 사이트(E2 v2 · E3)의 People은 바뀌지 않는다. 표에 없는 사람은 사진 원판에 채움(사이트 바탕보다 한 단 밝은 고른 면)만 둔다.
+사진은 이 사이트의 People 쪽만 쓰는 표 `people-kit/photos.ts`가 준다(`photoOf`, 공용 `photosIn`으로 만든다). 공용 목록 `people.ts`는 사진을 모르므로, 같은 목록을 쓰는
+다른 사이트(E2 v2 · E3)의 People은 저마다 제 표와 제 매체 폴더를 둔다. 표에 없는 사람은 사진 원판에 채움(사이트 바탕보다 한 단 밝은 고른 면)만 둔다.
 
 - 파일은 git 밖 매체 폴더 `static/sites/betlab/e1-points-v2/media/people/`에 `<slug>-240.webp` · `<slug>-600.webp` · `<slug>-1200.webp`
   (4:5)로 둔다. 매체 기록은 `static/sites/betlab/e1-points-v2/MEDIA.md`.
