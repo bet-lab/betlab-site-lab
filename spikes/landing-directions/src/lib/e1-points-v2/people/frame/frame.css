@@ -160,6 +160,21 @@ a.after > [data-frame='next'] {
 	rotate: calc(var(--k) * 75deg);
 }
 
+/* An engine without `aspect-ratio` (Safari before 15) gives the frame no height of its own: on a card of the list the
+   picture stays in the flow there, so that the frame is as tall as it and it shows (the disc and the ring, sized the
+   same way, are not drawn); its top stands where it stands otherwise (55% of the frame's height, less half its width,
+   down: 1.25 × 55% − 41% of the width). */
+@supports not (aspect-ratio: 1) {
+	[data-frame='card'] img {
+		position: relative;
+		display: block;
+		left: auto;
+		top: auto;
+		translate: none;
+		margin: calc(var(--cy) * 1.25 - var(--d) / 2) auto 0;
+	}
+}
+
 @media (hover: hover) {
 	[data-member]:hover [data-frame] img,
 	[data-member]:hover [data-frame]::before {
