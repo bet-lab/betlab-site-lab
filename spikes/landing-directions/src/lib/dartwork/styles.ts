@@ -20,8 +20,13 @@ export const styleFamilies: StyleFamily[] = [
 	{ id: 'miniature', title: '불이 켜지는 모형', what: '한 판에 놓인 모형을 따라가며 불이 켜진다.', cover: 'miniature:1' }
 ];
 
+/** Studies built on another study's language without being its revision. */
+const builtOn: Record<string, string> = { 'object-site': 'object' };
+
 /** Each study belongs to the family of its original (a revision "-v2" to the study it revises). */
-export const studyStyle: Record<string, string> = Object.fromEntries(directions.map((d) => [d.slug, d.slug.replace(/-v\d+$/, '')]));
+export const studyStyle: Record<string, string> = Object.fromEntries(
+	directions.map((d) => [d.slug, builtOn[d.slug] ?? d.slug.replace(/-v\d+$/, '')])
+);
 
 /** dartwork's fields, as the pages name them. */
 export const themes: Theme[] = [

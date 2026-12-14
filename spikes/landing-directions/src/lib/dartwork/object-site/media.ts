@@ -1,0 +1,30 @@
+// Where the plates' pictures are. Every page of the site reaches them by an absolute address, so the
+// same plate can stand on the landing and at the head of an inner page.
+import { asset } from '$app/paths';
+import type { PlateId } from './world.js';
+
+/** `asset` is typed by the files of the checkout; the pictures are not in the repository. */
+const file = asset as unknown as (path: string) => string;
+
+/** Which picture stands in each place on the wall: `<folder>/<name>`. */
+const PICTURE: Record<PlateId, string> = {
+	hero: 'object-v2/hero',
+	mol: 'object-v2/mol',
+	heat: 'object-site/heat',
+	forecast: 'object-site/forecast',
+	ml: 'object-v2/ml',
+	mpc: 'object-site/mpc',
+	path: 'object-v2/path',
+	end: 'object-v2/end'
+};
+
+export const pictureOf = (id: PlateId) => PICTURE[id];
+
+export const plateSrc: PlateSource = (id, kind, width) =>
+	file(`sites/dartwork/media/${pictureOf(id)}-${kind}-${width}.webp`);
+
+export type PlateSource = (id: PlateId, kind: 'lit' | 'dark', width: number) => string;
+
+/** Every plate has the same pixel shape. */
+export const PLATE_W = 2864;
+export const PLATE_H = 1618;

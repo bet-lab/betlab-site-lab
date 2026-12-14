@@ -32,6 +32,7 @@ const concepts: Concept[] = studies.map((s) => {
 });
 
 const roundTitle: Record<number, string> = {
+	7: '7차 — 랜딩부터 속 페이지까지 사이트 한 벌',
 	6: '6차 — 첫 화면의 인상에서 출발한 세 방향과 그 수정판',
 	5: '5차 — 실사 영상 위의 다섯 분야',
 	4: '4차 — 3차의 수정판, 분야마다 따로 그린 대상',
