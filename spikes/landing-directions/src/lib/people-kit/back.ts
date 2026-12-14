@@ -43,9 +43,9 @@ export const listWay = (
 	here: string,
 	prefix: string,
 	list: () => HTMLElement | undefined,
-	read: (pathname: string) => { lang: Lang }
+	read: (pathname: string) => { lang: Lang; path: string }
 ) => {
-	const profile = new RegExp(`/${here.replace(/[/-]/g, '\\$&')}([a-z0-9-]+)/$`);
+	const profile = new RegExp(`^${here.replace(/[/-]/g, '\\$&')}([a-z0-9-]+)/$`);
 	/** an address's path as the router reads it (`%68abin-jo` is habin-jo) */
 	const pathOf = (url: URL) => {
 		try {
@@ -54,8 +54,15 @@ export const listWay = (
 			return url.pathname; // an address the router could not read either
 		}
 	};
-	/** the member whose profile an address is */
-	const memberAt = (url: URL | null | undefined) => (url ? (pathOf(url).match(profile)?.[1] ?? null) : null);
+	/** the member whose profile an address is, on this site (its reading of the address), and its language */
+	const memberAt = (url: URL | null | undefined) => {
+		if (!url) return null;
+		const at = read(pathOf(url).toLowerCase());
+		const slug = at.path.match(profile)?.[1];
+		return slug ? { slug, lang: at.lang } : null;
+	};
+	/** the language of the list an address is (or of whatever page it is) */
+	const langAt = (url: URL | null | undefined) => (url ? read(pathOf(url).toLowerCase()).lang : null);
 	/** which list an address is: each language's list keeps its own place, whatever form of its address
 	 *  it was opened at (`people%2F/`, `%6Bo/people/`, `KO/people/` where the server's files ignore case) */
 	const listAt = (url: URL | null | undefined) => `${prefix} ${url ? read(pathOf(url).toLowerCase()).lang : ''}`;
@@ -66,15 +73,19 @@ export const listWay = (
 	// just before this one in the same task: the old page is taken only at the next frame, with the name.
 	onNavigate((nav) => {
 		const el = list();
-		const slug = memberAt(nav.to?.url);
-		if (!el || !slug) return;
+		const to = memberAt(nav.to?.url);
+		// only a profile of this site, in the list's language
+		if (!el || !to || to.lang !== langAt(nav.from?.url)) return;
+		const slug = to.slug;
 		kept.set(listAt(nav.from?.url), { slug, y: scrollY });
 		name(el, prefix, slug);
 	});
 	afterNavigate((nav) => {
 		const el = list();
 		if (!el) return;
-		const slug = memberAt(nav.from?.url);
+		// only back from a profile of this site, in the list's language
+		const from = memberAt(nav.from?.url);
+		const slug = from && from.lang === langAt(nav.to?.url) ? from.slug : null;
 		const byLink = nav.type !== 'popstate';
 		const k = slug ? kept.get(listAt(nav.to?.url)) : undefined;
 		// the member's card, if the list shows it
