@@ -37,8 +37,6 @@ export const e3 = {
 	toAreas: { en: 'Research areas', ko: '연구 분야' },
 	approach: { en: 'How we work on it', ko: '이렇게 연구합니다' },
 	byYear: { en: 'By year', ko: '연도별' },
-	papers: { en: 'Publications', ko: '논문' },
-	writtenWith: { en: 'Written with', ko: '함께 쓴 구성원' },
 	/** the heads of the Publications and Software panels of the head line */
 	pubsPanel: { en: 'Papers and writing from the lab', ko: '연구실의 논문과 글' },
 	newest: { en: 'Latest', ko: '최근' },

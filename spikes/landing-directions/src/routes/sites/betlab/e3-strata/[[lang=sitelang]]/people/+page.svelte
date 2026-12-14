@@ -1,5 +1,6 @@
 <script lang="ts">
-	import People from '#lib/e3-strata/pages/People.svelte';
+	import List from '#lib/e3-strata/people/List.svelte';
 </script>
 
-<People />
+<!-- everyone as a card of one size, each opening the member's profile -->
+<List />

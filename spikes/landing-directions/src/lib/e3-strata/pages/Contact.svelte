@@ -7,6 +7,7 @@
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { contact, news, study } from '#lib/site/facts.js';
+	import Mail from '#lib/site/Mail.svelte';
 
 	let { way }: { way: Way } = $props();
 
@@ -14,7 +15,6 @@
 	const lang = $derived(site.lang);
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
-	const mail = $derived(`mailto:${contact.email}?subject=${encodeURIComponent(`[betlab] ${way.subject}`)}`);
 	const joint = news.filter((n) => /^collaborative research/i.test(n.title));
 </script>
 
@@ -85,11 +85,11 @@
 				<li>{line}</li>
 			{/each}
 		</ul>
-		<a class="btn" href={mail}>{way.cta[lang]}</a>
+		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} />
 		<dl>
 			<div>
 				<dt>{t.email[lang]}</dt>
-				<dd><a class="hover-u" href="mailto:{contact.email}">{contact.email}</a></dd>
+				<dd><Mail class="hover-u" /></dd>
 			</div>
 			<div>
 				<dt>{t.phone[lang]}</dt>
@@ -116,6 +116,11 @@
 </section>
 
 <style>
+	/* the site's third ink (#6a707a) reads 4.48 : 1 on the paper, under the 4.5 small text needs; on this page it is
+	   taken one step darker, the same grey (4.97 : 1) */
+	.pad {
+		--ink-3: #636973;
+	}
 	.way {
 		margin-bottom: 14px;
 		font-size: 15px;
