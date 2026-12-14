@@ -33,7 +33,7 @@
 		here.startsWith(item.path) || (item.panel && here.startsWith('fields/')) ? 'page' : undefined;
 	const solid = $derived(open !== null || (!landing && moved));
 
-	let fieldsButton: HTMLButtonElement | undefined = $state();
+	let fieldsLink: HTMLAnchorElement | undefined = $state();
 	let fieldsPanel: HTMLElement | undefined = $state();
 	let menuButton: HTMLButtonElement | undefined = $state();
 
@@ -48,7 +48,12 @@
 	};
 	afterNavigate(close);
 
-	const toggleFields = () => {
+	// The name over the panel is a link to its page, so the page is reached without JavaScript too;
+	// here a plain click opens the panel instead (the panel links the page), a click meant for a new
+	// tab or window still follows the link.
+	const toggleFields = (e: MouseEvent) => {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
 		clearTimeout(timer);
 		open = open === 'fields' ? null : 'fields';
 	};
@@ -59,7 +64,7 @@
 		open = open === 'menu' ? null : 'menu';
 	};
 
-	// A mouse resting on "Fields" opens the panel; leaving the button and the panel closes it a moment
+	// A mouse resting on "About" opens the panel; leaving the name and the panel closes it a moment
 	// later, unless the keyboard is inside it by then.
 	const enterFields = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && open !== 'menu') wait(90, () => (open = 'fields'));
@@ -75,7 +80,7 @@
 	const stayFields = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && open === 'fields') clearTimeout(timer);
 	};
-	// Keyboard focus on "Fields" opens the panel, so its links come next with Tab.
+	// Keyboard focus on "About" opens the panel, so its links come next with Tab.
 	// Focus handed back on closing does not open it again.
 	let handing = false;
 	const focusFields = (e: FocusEvent) => {
@@ -86,7 +91,7 @@
 	const watch: Attachment<HTMLElement> = (node) => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== 'Escape' || !open) return;
-			const back = open === 'fields' ? fieldsButton : menuButton;
+			const back = open === 'fields' ? fieldsLink : menuButton;
 			close();
 			handing = true;
 			back?.focus();
@@ -99,7 +104,7 @@
 		const onFocusIn = (e: FocusEvent) => {
 			const now = e.target;
 			if (!open || !(now instanceof Node)) return;
-			const inside = open === 'fields' ? now === fieldsButton || fieldsPanel?.contains(now) : node.contains(now);
+			const inside = open === 'fields' ? now === fieldsLink || fieldsPanel?.contains(now) : node.contains(now);
 			if (!inside) close();
 		};
 		let raf = 0;
@@ -151,20 +156,20 @@
 			{#each spec.menu as item (item.path)}
 				{#if item.panel}
 					{@const words = PANEL[item.panel]}
-					<button
+					<a
 						class="menu-name"
 						class:here={current(item)}
-						type="button"
+						href={site.to(item.path)}
 						aria-expanded={open === 'fields'}
 						aria-controls="dw-fields-panel"
-						bind:this={fieldsButton}
+						bind:this={fieldsLink}
 						onclick={toggleFields}
 						onfocus={focusFields}
 						onpointerenter={enterFields}
 						onpointerleave={leaveFields}
 					>
 						{item.label}
-					</button>
+					</a>
 					<div
 						class="panel"
 						id="dw-fields-panel"

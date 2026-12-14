@@ -81,8 +81,11 @@ const VOID = new Set(['br', 'hr', 'img', 'source', 'wbr', 'col', 'input', 'meta'
 const HEADING = /^h[1-6]$/;
 /** Elements whose content is text up to their own end tag: a `<` inside them opens nothing. */
 const RAW = new Set(['script', 'style']);
-/** A tag: a name after `<` or `</`, then its attributes, where a quoted value may hold `>`. */
-const TAG = /<\/?[a-zA-Z][^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/;
+/**
+ * A comment, kept whole (an unclosed one runs to the end, as in a browser), or a tag: a name after `<`
+ * or `</`, then its attributes, where a quoted value may hold `>`.
+ */
+const TAG = /<!--[\s\S]*?(?:-->|$)|<\/?[a-zA-Z][^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/;
 /** The blocks whose last two words are held together, with how many letters they may hold. */
 const ENDS: Record<string, number> = { h2: 24, h3: 24, h4: 24, li: PAIR, figcaption: PAIR, td: 30, th: 30 };
 
@@ -119,6 +122,10 @@ export const tidyHtml = (html: string) => {
 		text(html.slice(from, m.index));
 		from = tags.lastIndex;
 		const piece = m[0];
+		if (piece.startsWith('<!--')) {
+			out.push(piece);
+			continue;
+		}
 		const head = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)/.exec(piece)!;
 		const name = head[2].toLowerCase();
 		out.push(piece);
@@ -138,10 +145,12 @@ export const tidyHtml = (html: string) => {
 		} else if (!VOID.has(name) && !piece.endsWith('/>')) {
 			open.push({ name, at: out.length - 1, texts: [] });
 			if (RAW.has(name)) {
-				// Up to its own end tag, which the next turn reads as a tag.
-				const stop = html.toLowerCase().indexOf(`</${name}`, from);
-				out.push(html.slice(from, stop < 0 ? html.length : stop));
-				from = tags.lastIndex = stop < 0 ? html.length : stop;
+				// Up to its own end tag (the name whole, in any case), which the next turn reads as a tag.
+				const endTag = new RegExp(`</${name}(?=[\\s/>])`, 'gi');
+				endTag.lastIndex = from;
+				const stop = endTag.exec(html)?.index ?? html.length;
+				out.push(html.slice(from, stop));
+				from = tags.lastIndex = stop;
 			}
 		}
 	}

@@ -25,8 +25,9 @@
 				.replaceAll('{site}', '../../')
 				.replaceAll('{media}', `../../../media/object-site-io/blog/${item.slug}`)
 		)
-			// WebKit does not scroll a formula itself, so each formula on its own line stands in a box that does.
-			.replace(/<math display="block">[\s\S]*?<\/math>/g, (m) => `<div class="formula">${m}</div>`)
+			// WebKit does not scroll a formula itself, so each formula on its own line stands in a box that does
+			// (a span made a block: a formula may stand inside a paragraph).
+			.replace(/<math display="block">[\s\S]*?<\/math>/g, (m) => `<span class="formula">${m}</span>`)
 	);
 </script>
 
@@ -118,6 +119,7 @@
 		font-size: 1.05em;
 	}
 	.post :global(.formula) {
+		display: block;
 		margin: 20px 0;
 		overflow-x: auto;
 	}
