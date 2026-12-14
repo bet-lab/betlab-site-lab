@@ -7,6 +7,7 @@
 	import { neighbours } from '#lib/people-kit/roster.js';
 	import { tie } from '#lib/people-kit/words.js';
 	import { getSite } from '../context.js';
+	import { thinned } from '../motion.js';
 	import { frame } from './frame/frame.js';
 	import { photoOf } from './photos.js';
 
@@ -18,7 +19,8 @@
 </script>
 
 {#if ways.length}
-	<nav class="wrap others" aria-label={say.between[lang]}>
+	<!-- it thins under the head line as the profile above it does (it stands beside that block, not in it) -->
+	<nav class="wrap others" aria-label={say.between[lang]} {@attach thinned}>
 		{#each ways as w (w.side)}
 			{@const wph = photoOf(w.who)}
 			{@const [oHead, oEnd] = tie(w.who.role)}

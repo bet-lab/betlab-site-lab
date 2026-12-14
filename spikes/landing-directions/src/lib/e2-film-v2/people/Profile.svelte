@@ -191,9 +191,14 @@
 			</section>
 		{/if}
 	</article>
-
-	<Neighbours person={p} {here} />
 </div>
+
+<!-- The members before and after stand beside the page's block, not in it. Chromium lists a picture with several sizes
+     under the document it is put in, to choose its size again when the window changes; the foot's pictures are laid
+     out apart and then put into this block while the block still belongs to the templates' own document, and a page
+     of one element goes into the window without leaving that document's list, so every profile once seen stayed in
+     memory. With the foot beside the block, both leave the list on their way into the window. -->
+<Neighbours person={p} {here} />
 
 <style>
 	/* a word wider than its column (a very long name, an address) breaks rather than runs out */
