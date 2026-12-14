@@ -2,6 +2,7 @@
 	// How to reach the company: the closing words of a page, the address and when to expect an
 	// answer. With `page`, it is the body of the Contact page itself rather than the close of another.
 	import { EMAIL } from '../content.js';
+	import { COMPANY } from '../io.js';
 	import { CLOSING } from './copy.js';
 	import Phrase from './Phrase.svelte';
 
@@ -16,6 +17,7 @@
 		<p class="mail"><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
 		<p class="note">We typically respond within 2 business days.</p>
 		{#if page}
+			<p class="office"><span>Office</span> {COMPANY.office}</p>
 			<p class="acts"><a class="btn" href={`mailto:${EMAIL}`}>Tell us the problem</a></p>
 		{/if}
 	</div>
@@ -41,6 +43,15 @@
 		line-height: 1.14;
 		letter-spacing: -0.022em;
 		text-wrap: balance;
+	}
+	.office {
+		margin-top: 18px;
+		color: var(--text-2);
+		font-size: 15.5px;
+	}
+	.office span {
+		margin-right: 10px;
+		color: var(--text-3);
 	}
 	.mail {
 		margin-top: clamp(20px, 3vw, 32px);

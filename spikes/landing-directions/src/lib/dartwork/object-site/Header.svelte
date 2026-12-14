@@ -1,15 +1,17 @@
 <script lang="ts">
 	// The head line of every page: the wordmark on the left, the menu and the Contact button on the
-	// right. Where the site gives each field a page, "Fields" opens a panel with the five fields (a
-	// mouse resting on it, a click, or the keyboard; Escape closes it). On a narrow screen the menu
-	// is a sheet over the whole page. Over the landing's stage the line stays clear; on the other
-	// pages it takes the graphite ground once the page has moved under it.
+	// right. The menu name that gathers the five fields (Fields, About or Works, by the arrangement)
+	// opens a panel: what that page holds, and the five fields (a mouse resting on it, a click, or
+	// the keyboard; Escape closes it). On a narrow screen the menu is a sheet over the whole page.
+	// Over the landing's stage the line stays clear; on the other pages it takes the graphite ground
+	// once the page has moved under it.
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import { FIELDS } from './content.js';
-	import { CONTACT, getSite } from './site/nav.js';
+	import { PANEL } from './site/copy.js';
+	import { CONTACT, getSite, type MenuItem } from './site/nav.js';
 	import Crop from './site/Crop.svelte';
 	import Name from './site/Name.svelte';
 
@@ -26,10 +28,12 @@
 		return path.startsWith(spec.root) ? path.slice(spec.root.length) : '';
 	});
 	const landing = $derived(here === '');
-	const current = (path: string) => (here.startsWith(path) ? 'page' : undefined);
+	/** A field's page belongs to the menu name that gathers the five fields. */
+	const current = (item: MenuItem) =>
+		here.startsWith(item.path) || (item.panel && here.startsWith('fields/')) ? 'page' : undefined;
 	const solid = $derived(open !== null || (!landing && moved));
 
-	let fieldsButton: HTMLButtonElement | undefined = $state();
+	let fieldsLink: HTMLAnchorElement | undefined = $state();
 	let fieldsPanel: HTMLElement | undefined = $state();
 	let menuButton: HTMLButtonElement | undefined = $state();
 
@@ -44,7 +48,12 @@
 	};
 	afterNavigate(close);
 
-	const toggleFields = () => {
+	// The name over the panel is a link to its page, so the page is reached without JavaScript too;
+	// here a plain click opens the panel instead (the panel links the page), a click meant for a new
+	// tab or window still follows the link.
+	const toggleFields = (e: MouseEvent) => {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
 		clearTimeout(timer);
 		open = open === 'fields' ? null : 'fields';
 	};
@@ -55,7 +64,7 @@
 		open = open === 'menu' ? null : 'menu';
 	};
 
-	// A mouse resting on "Fields" opens the panel; leaving the button and the panel closes it a moment
+	// A mouse resting on "About" opens the panel; leaving the name and the panel closes it a moment
 	// later, unless the keyboard is inside it by then.
 	const enterFields = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && open !== 'menu') wait(90, () => (open = 'fields'));
@@ -71,7 +80,7 @@
 	const stayFields = (e: PointerEvent) => {
 		if (e.pointerType === 'mouse' && open === 'fields') clearTimeout(timer);
 	};
-	// Keyboard focus on "Fields" opens the panel, so its links come next with Tab.
+	// Keyboard focus on "About" opens the panel, so its links come next with Tab.
 	// Focus handed back on closing does not open it again.
 	let handing = false;
 	const focusFields = (e: FocusEvent) => {
@@ -82,7 +91,7 @@
 	const watch: Attachment<HTMLElement> = (node) => {
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key !== 'Escape' || !open) return;
-			const back = open === 'fields' ? fieldsButton : menuButton;
+			const back = open === 'fields' ? fieldsLink : menuButton;
 			close();
 			handing = true;
 			back?.focus();
@@ -95,7 +104,7 @@
 		const onFocusIn = (e: FocusEvent) => {
 			const now = e.target;
 			if (!open || !(now instanceof Node)) return;
-			const inside = open === 'fields' ? now === fieldsButton || fieldsPanel?.contains(now) : node.contains(now);
+			const inside = open === 'fields' ? now === fieldsLink || fieldsPanel?.contains(now) : node.contains(now);
 			if (!inside) close();
 		};
 		let raf = 0;
@@ -106,7 +115,7 @@
 				moved = window.scrollY > 8;
 			});
 		};
-		const wide = matchMedia('(min-width: 860px)');
+		const wide = matchMedia('(min-width: 1000px)');
 		const onWide = () => close();
 		addEventListener('keydown', onKey);
 		addEventListener('pointerdown', onDown);
@@ -146,20 +155,21 @@
 		<nav class="bar" aria-label="Main">
 			{#each spec.menu as item (item.path)}
 				{#if item.panel}
-					<button
+					{@const words = PANEL[item.panel]}
+					<a
 						class="menu-name"
-						class:here={current(item.path)}
-						type="button"
+						class:here={current(item)}
+						href={site.to(item.path)}
 						aria-expanded={open === 'fields'}
 						aria-controls="dw-fields-panel"
-						bind:this={fieldsButton}
+						bind:this={fieldsLink}
 						onclick={toggleFields}
 						onfocus={focusFields}
 						onpointerenter={enterFields}
 						onpointerleave={leaveFields}
 					>
 						{item.label}
-					</button>
+					</a>
 					<div
 						class="panel"
 						id="dw-fields-panel"
@@ -169,12 +179,20 @@
 						onpointerenter={stayFields}
 						onpointerleave={leaveFields}
 						role="region"
-						aria-label="Fields"
+						aria-label={item.label}
 					>
 						<div class="panel-in">
 							<div class="panel-lead">
-								<p>One method, carried through many fields.</p>
-								<a href={site.to('fields/')} aria-current={here === 'fields/' ? 'page' : undefined}>All fields</a>
+								<p>{words.lead}</p>
+								<div class="panel-links">
+									<!-- Leadership and History are places on About: on that page the browser only scrolls, no
+									     navigation ends, so the panel is closed by the click itself. -->
+									{#each words.links as link (link.path)}
+										<a href={site.to(link.path)} aria-current={here === link.path ? 'page' : undefined} onclick={close}
+											>{link.label}</a
+										>
+									{/each}
+								</div>
 							</div>
 							<ul>
 								{#each FIELDS as f (f.slug)}
@@ -189,11 +207,11 @@
 						</div>
 					</div>
 				{:else}
-					<a class="menu-name" href={site.to(item.path)} aria-current={current(item.path)}>{item.label}</a>
+					<a class="menu-name" href={site.to(item.path)} aria-current={current(item)}>{item.label}</a>
 				{/if}
 			{/each}
 		</nav>
-		<a class="contact" href={site.to(CONTACT.path)} aria-current={current(CONTACT.path)}>Contact</a>
+		<a class="contact" href={site.to(CONTACT.path)} aria-current={current(CONTACT)}>Contact</a>
 
 		<button
 			class="toggle"
@@ -223,7 +241,7 @@
 					</ul>
 				{/if}
 			{/each}
-			<a href={site.to(CONTACT.path)} aria-current={current(CONTACT.path)}>Contact</a>
+			<a href={site.to(CONTACT.path)} aria-current={current(CONTACT)}>Contact</a>
 		</nav>
 	</div>
 </div>
@@ -375,6 +393,12 @@
 		line-height: 1.45;
 		text-wrap: balance;
 	}
+	.panel-links {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 10px;
+	}
 	.panel-lead a {
 		color: var(--text);
 		font-size: 15px;
@@ -445,6 +469,10 @@
 			align-items: baseline;
 			gap: 24px;
 		}
+		.panel-links {
+			flex-direction: row;
+			gap: 20px;
+		}
 		.panel-lead p {
 			max-width: none;
 		}
@@ -504,7 +532,8 @@
 		text-decoration: none;
 	}
 
-	@media (max-width: 859.98px) {
+	/* Seven names and Contact need about 900px; below 1000px the menu folds into the sheet. */
+	@media (max-width: 999.98px) {
 		.bar,
 		.contact,
 		.panel {

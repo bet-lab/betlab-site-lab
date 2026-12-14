@@ -1,8 +1,9 @@
 <script lang="ts">
-	// The foot of every page: the wordmark and the address, a small map of the site's pages, and the
-	// legal line with the city.
+	// The foot of every page: the wordmark and the address, a small map of the site's pages (the five
+	// fields, the company, what it publishes), and the legal line with the city.
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import { EMAIL, FIELDS } from './content.js';
+	import { COMPANY } from './io.js';
 	import { getSite } from './site/nav.js';
 	import Name from './site/Name.svelte';
 
@@ -18,7 +19,7 @@
 		</div>
 		<nav aria-label="Sitemap">
 			<div class="col">
-				<p class="col-name"><a href={site.to('fields/')}>Fields</a></p>
+				<p class="col-name"><a href={site.fieldsHref}>Fields</a></p>
 				<ul>
 					{#each FIELDS as f (f.slug)}
 						<li><a href={site.fieldHref(f)}><Name text={f.name} /></a></li>
@@ -33,11 +34,20 @@
 					{/each}
 				</ul>
 			</div>
+			<div class="col">
+				<p class="col-name">Resources</p>
+				<ul>
+					{#each site.spec.resources as item (item.path)}
+						<li><a href={site.to(item.path)}>{item.label}</a></li>
+					{/each}
+				</ul>
+			</div>
 		</nav>
 	</div>
 	<div class="legal">
-		<p>© {year} Dartwork Co., Ltd. All rights reserved.</p>
-		<p>Seoul, South Korea</p>
+		<p>© {year} {COMPANY.legal} All rights reserved.</p>
+		<p class="reg"><span class="nw">{COMPANY.ceo}</span> · <span class="nw">{COMPANY.registration}</span></p>
+		<p>{COMPANY.office}</p>
 	</div>
 </footer>
 
@@ -121,7 +131,7 @@
 	}
 	.legal {
 		display: flex;
-		justify-content: space-between;
+		justify-content: flex-start;
 		gap: 8px 40px;
 		flex-wrap: wrap;
 		margin-top: 40px;
@@ -129,6 +139,13 @@
 		border-top: 1px solid var(--line);
 		color: var(--text-3);
 		font-size: 13.5px;
+	}
+	.legal p:last-child {
+		margin-left: auto;
+	}
+	/* The name and the registration number each stay on one line. */
+	.nw {
+		white-space: nowrap;
 	}
 	a:focus-visible {
 		outline: 2px solid #fff;
