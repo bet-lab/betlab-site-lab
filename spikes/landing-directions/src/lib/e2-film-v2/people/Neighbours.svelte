@@ -19,21 +19,24 @@
 </script>
 
 {#if ways.length}
-	<!-- it thins under the head line as the profile above it does (it stands beside that block, not in it) -->
-	<nav class="wrap others" aria-label={say.between[lang]} {@attach thinned}>
-		{#each ways as w (w.side)}
-			{@const wph = photoOf(w.who)}
-			{@const [oHead, oEnd] = tie(w.who.role)}
-			<a class="other {w.side}" href={site.to(`${here}${w.who.slug}/`)}>
-				<span class="mini" data-frame="next" {@attach frame}>{#if wph}<img {...wph} sizes="(max-width: 900px) 43px, 55px" alt="" loading="lazy" decoding="async" />{/if}</span>
-				<span class="text">
-					<span class="label">{say[w.side][lang]}</span>
-					<span class="oname" lang="en">{w.who.name}</span>
-					<span class="orole" lang="en">{oHead}<span class="nw">{oEnd}</span></span>
-				</span>
-			</a>
-		{/each}
-	</nav>
+	<!-- it thins under the head line as the profile above it does (it stands beside that block, not in it); the fade is
+	     on a block as wide as the window, so the links' focus rings at the edges of the column keep their room -->
+	<div class="foot" {@attach thinned}>
+		<nav class="wrap others" aria-label={say.between[lang]}>
+			{#each ways as w (w.side)}
+				{@const wph = photoOf(w.who)}
+				{@const [oHead, oEnd] = tie(w.who.role)}
+				<a class="other {w.side}" href={site.to(`${here}${w.who.slug}/`)}>
+					<span class="mini" data-frame="next" {@attach frame}>{#if wph}<img {...wph} sizes="(max-width: 900px) 43px, 55px" alt="" loading="lazy" decoding="async" />{/if}</span>
+					<span class="text">
+						<span class="label">{say[w.side][lang]}</span>
+						<span class="oname" lang="en">{w.who.name}</span>
+						<span class="orole" lang="en">{oHead}<span class="nw">{oEnd}</span></span>
+					</span>
+				</a>
+			{/each}
+		</nav>
+	</div>
 {/if}
 
 <style>

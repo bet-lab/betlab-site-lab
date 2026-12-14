@@ -28,36 +28,53 @@
 	<title>People · betlab</title>
 </svelte:head>
 
-<div class="page" {@attach thinned}>
+<!-- Two blocks, not one: a page of one element keeps every list once seen in memory in Chromium (the profile's
+     page says why). Each thins under the head line on its own, which draws the same as one. -->
+<div class="room" {@attach thinned}>
 	<Opening />
+</div>
 
-	<div class="wrap groups" bind:this={list}>
-		{#each groups as g (g.group)}
-			<section class="group" data-group={g.group} aria-labelledby="{prefix}-g-{g.group}">
-				<h2 class="gname" id="{prefix}-g-{g.group}" data-group-name>{groupName(g.group, lang)}</h2>
-				<ul class="cards">
-					{#each g.people as p (p.slug)}
-						{@const ph = photoOf(p)}
-						<li class="card" data-member={p.slug}>
-							<div class="pic" class:photo={!!ph} data-pic data-frame="card" {@attach frame}>
-								{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
-							</div>
-							<h3 class="name" lang="en" data-name>
-								<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
-							</h3>
-							<p class="role" lang="en" data-role>{p.role}</p>
-							{#if p.interest}
-								<p class="interest" lang="en" data-interest>{p.interest}</p>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/each}
-	</div>
+<div class="wrap groups" bind:this={list} {@attach thinned}>
+	{#each groups as g (g.group)}
+		<section class="group" data-group={g.group} aria-labelledby="{prefix}-g-{g.group}">
+			<h2 class="gname" id="{prefix}-g-{g.group}" data-group-name>{groupName(g.group, lang)}</h2>
+			<ul class="cards">
+				{#each g.people as p (p.slug)}
+					{@const ph = photoOf(p)}
+					<li class="card" data-member={p.slug}>
+						<div class="pic" class:photo={!!ph} data-pic data-frame="card" {@attach frame}>
+							{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
+						</div>
+						<h3 class="name" lang="en" data-name>
+							<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
+						</h3>
+						<p class="role" lang="en" data-role>{p.role}</p>
+						{#if p.interest}
+							<p class="interest" lang="en" data-interest>{p.interest}</p>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/each}
 </div>
 
 <style>
+	/* the room of the site's plain page (`.page` in e2.css): above the opening, and below the cards */
+	.room {
+		padding-top: calc(var(--head) + 72px);
+	}
+	.groups {
+		padding-bottom: 120px;
+	}
+	@media (max-width: 900px) {
+		.room {
+			padding-top: calc(var(--head) + 40px);
+		}
+		.groups {
+			padding-bottom: 80px;
+		}
+	}
 	/* One grid of columns for the whole list; the groups are laid into it one after another, so a
 	   small group shares a row with the next one and a large one takes whole rows of its own. Every
 	   card has the width of a column, whatever the number of members. */
