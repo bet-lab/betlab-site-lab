@@ -92,12 +92,13 @@ const ENDS: Record<string, number> = { h2: 24, h3: 24, h4: 24, li: PAIR, figcapt
 /**
  * The same for a body of plain tags (a post): running text as `line`, headings as `title`, the end of
  * a heading, an item, a caption or a table cell held together, and a short paragraph marked
- * `class="short"`. Formulas and code are left as they are.
+ * `class="short"`. Formulas and code are left as they are; with `box`, each formula on its own line
+ * (`<math display="block">`) stands in a `<span>` of that class, for a box that scrolls it.
  */
-export const tidyHtml = (html: string) => {
+export const tidyHtml = (html: string, { box }: { box?: string } = {}) => {
 	const out: string[] = [];
 	/** The open elements, each with the place in `out` of its own tag and of the texts inside it. */
-	const open: { name: string; at: number; texts: number[] }[] = [];
+	const open: { name: string; at: number; texts: number[]; boxed?: boolean }[] = [];
 	const skipped = () => open.some((o) => SKIP.has(o.name));
 	/** Hold the end of an element's text: of its last text that has a word, signs after it riding along. */
 	const end = (el: { name: string; texts: number[] }) => {
@@ -126,8 +127,11 @@ export const tidyHtml = (html: string) => {
 			out.push(piece);
 			continue;
 		}
-		const head = /^<(\/?)([a-zA-Z][a-zA-Z0-9]*)/.exec(piece)!;
+		// A tag's name runs to white space, `/` or `>` (so `script-tag` is not `script`).
+		const head = /^<(\/?)([a-zA-Z][^\t\n\f\r />]*)/.exec(piece)!;
 		const name = head[2].toLowerCase();
+		const boxed = !!box && !head[1] && name === 'math' && /\sdisplay\s*=\s*["']?block\b/i.test(piece) && !skipped();
+		if (boxed) out.push(`<span class="${box}">`);
 		out.push(piece);
 		if (head[1]) {
 			const at = open.map((o) => o.name).lastIndexOf(name);
@@ -135,6 +139,7 @@ export const tidyHtml = (html: string) => {
 			const el = open[at];
 			open.length = at;
 			end(el);
+			if (el.boxed) out.push('</span>');
 			// A short paragraph (not one inside a formula or code) evens out its lines.
 			const inner = out.slice(el.at + 1, -1).join('').replace(new RegExp(TAG.source, 'g'), '');
 			if (name === 'p' && out[el.at] === '<p>' && !skipped() && short(inner)) out[el.at] = '<p class="short">';
@@ -143,10 +148,11 @@ export const tidyHtml = (html: string) => {
 			const el = open.findLast((o) => ENDS[o.name]);
 			if (el) end(el);
 		} else if (!VOID.has(name) && !piece.endsWith('/>')) {
-			open.push({ name, at: out.length - 1, texts: [] });
+			open.push({ name, at: out.length - 1, texts: [], boxed });
 			if (RAW.has(name)) {
-				// Up to its own end tag (the name whole, in any case), which the next turn reads as a tag.
-				const endTag = new RegExp(`</${name}(?=[\\s/>])`, 'gi');
+				// Up to its own end tag (the name whole, in any case, then ASCII white space, `/` or `>`),
+				// which the next turn reads as a tag.
+				const endTag = new RegExp(`</${name}(?=[\\t\\n\\f\\r />])`, 'gi');
 				endTag.lastIndex = from;
 				const stop = endTag.exec(html)?.index ?? html.length;
 				out.push(html.slice(from, stop));

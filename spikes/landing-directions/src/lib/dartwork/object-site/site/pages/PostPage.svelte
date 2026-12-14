@@ -19,15 +19,15 @@
 	// may break is set here (wrap.ts). Its addresses are written from this page (…/blog/<slug>/, the
 	// trailing slash is always there), so the prerendered page and the browser build the same HTML:
 	// `resolve` and `asset` give relative paths in the one and root paths in the other.
+	// WebKit does not scroll a formula itself, so each formula on its own line stands in a box that does
+	// (a span made a block: a formula may stand inside a paragraph).
 	const body = $derived(
 		tidyHtml(
 			(BODIES[item.slug] ?? '')
 				.replaceAll('{site}', '../../')
-				.replaceAll('{media}', `../../../media/object-site-io/blog/${item.slug}`)
+				.replaceAll('{media}', `../../../media/object-site-io/blog/${item.slug}`),
+			{ box: 'formula' }
 		)
-			// WebKit does not scroll a formula itself, so each formula on its own line stands in a box that does
-			// (a span made a block: a formula may stand inside a paragraph).
-			.replace(/<math display="block">[\s\S]*?<\/math>/g, (m) => `<span class="formula">${m}</span>`)
 	);
 </script>
 
