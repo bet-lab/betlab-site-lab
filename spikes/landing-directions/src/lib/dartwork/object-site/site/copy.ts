@@ -89,7 +89,7 @@ export const PAGE = {
 	blog: { title: 'Notes from the work.', lede: 'Engineering, research, and how we build.' },
 	news: { title: 'News|from Dartwork.', lede: 'Announcements and milestones.' },
 	careers: {
-		title: 'We welcome people|who want|to work with us.',
+		title: 'We welcome|people|who want|to work with us.',
 		lede: 'There are currently no open positions.'
 	},
 	contact: { lede: 'Business inquiries. Projects, partnerships, investment.' }

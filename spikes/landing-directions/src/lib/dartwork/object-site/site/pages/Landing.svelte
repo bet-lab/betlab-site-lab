@@ -19,7 +19,7 @@
 	<title>dartwork — From an open question to a running system</title>
 	<meta
 		name="description"
-		content="Dartwork is a group of engineers and researchers who take on problems across fields of engineering: molecular chemistry, thermodynamics and heat transfer, probabilistic forecasting, machine learning and AI, and model predictive control."
+		content="Your problem, turned into results that work in the field. From research to software, in the form you need."
 	/>
 </svelte:head>
 
