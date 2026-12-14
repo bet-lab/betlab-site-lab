@@ -396,7 +396,9 @@
 
 	/* ---- publications: one list across the page ---- */
 	.pubs {
-		--yr: 4.6em;
+		/* the year's column, in px: an em would be read at the size of each element that uses it — the kind's heading
+		   (14.5px) and the list (16px) — and the heading would not start where the titles do */
+		--yr: 74px;
 		--gap: clamp(20px, 2.4vw, 48px);
 		container: pubs / inline-size;
 		margin-top: clamp(64px, 7vw, 112px);
