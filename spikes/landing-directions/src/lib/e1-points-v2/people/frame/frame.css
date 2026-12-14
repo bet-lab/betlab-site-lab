@@ -24,9 +24,9 @@
 	/* every dot of the ring reaches the same circle, the amber ones too (each laid in from the ring by what it is bigger
 	   than a grey one), so that the ring's outer edge is one circle at any turn: 49.35 hundredths of the frame's width
 	   from the middle, which stands at 55% of a 4:5 frame. The ring stands from 15.52% to 94.48% of the frame's height and
-	   0.65 hundredths of its width in from each side: the frame shows when some of that disc does (frame.ts), not at its
-	   empty top or foot; the box over it is the ring's own square, a disc. As fractions of the frame's height cut from the
-	   top and from the foot, and of its width from each side: */
+	   0.65 hundredths of its width in from each side: the frame shows when the square round that disc does (frame.ts),
+	   not at its empty top or foot; the box over it is the ring's own square (drawn as a disc, watched as the square). As
+	   fractions of the frame's height cut from the top and from the foot, and of its width from each side: */
 	--pic-drawn-top: 0.1552;
 	--pic-drawn-foot: 0.0552;
 	--pic-drawn-side: 0.0065;

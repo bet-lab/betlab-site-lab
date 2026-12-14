@@ -11,9 +11,9 @@ import './frame.css';
 // One watcher for every frame. A frame in the window at its first report has been seen as it is: it does not come in
 // again. A frame first reported out of the window waits out of sight (`data-pic-wait`) and comes in when it reaches the
 // window. Waiting only hides what the frame draws (nothing moves or clips the frame then), so where the frame stands is
-// where it is watched, and it comes in as soon as a pixel of what it draws shows: inside the window and below the head line,
-// which stands over the page on its own ground. The line's height is the page's `--head`; the watcher is made again when
-// a resize changes it.
+// where it is watched, and it comes in as soon as the box over its ring (below) reaches into the window: inside it and
+// below the head line, which stands over the page on its own ground. The line's height is the page's `--head`; the
+// watcher is made again when a resize changes it.
 //
 // A page opened in a frame of another page has no way in: what the page around it shows of the frame, and what it lays
 // over it (its own head line, a panel, a clip from another origin), cannot be known from inside, so no picture there
@@ -22,15 +22,16 @@ import './frame.css';
 //
 // What is watched is an empty box laid in the frame over the ring: the frame less the empty band the ring leaves at the
 // top and at the foot (it stands low in the frame) and the hair at each side, which frame.css gives as fractions of the
-// frame's height and width (`--pic-drawn-top`, `--pic-drawn-foot`, `--pic-drawn-side`). The box is the drawn part itself,
-// so its edges are reported as they cross the window's, also in a window too low to hold the frame.
+// frame's height and width (`--pic-drawn-top`, `--pic-drawn-foot`, `--pic-drawn-side`). The box is the ring's own square,
+// so its edges are reported as they cross the window's, also in a window too low to hold the frame (a corner of the square
+// or a gap between the dots in the window is enough).
 //
-// While the phone menu or a panel of the head line is open, what moves rests (frame.css holds the keyframes; what a
-// pointer had set going, a transition, is held here), and no frame is seen for the first time: one that shows then is
-// kept as it was. Contact's panel is small, so only a frame all of whose drawing in the window lies under it is kept
-// and rests (its keyframes rest; a transition the pointer starts runs on, as it moves what is drawn); one out of it is
-// seen as ever. When what was open closes, the frames are watched again — what was queued while it was open is dropped,
-// what shows at that moment comes in, and what has gone by waits.
+// While the phone menu or a panel of the head line is open, what moves rests (the keyframes by a mark set here,
+// `data-pic-held`, that frame.css reads; what a pointer had set going, a transition, is held here), and no frame is
+// seen for the first time: one that shows then is kept as it was. Contact's panel is small, so only a frame all of
+// whose drawing in the window lies under it is kept and rests (its keyframes rest; a transition the pointer starts runs
+// on, as it moves what is drawn); one out of it is seen as ever. When what was open closes, the frames are watched
+// again — what was queued while it was open is dropped, what shows at that moment comes in, and what has gone by waits.
 let watcher: IntersectionObserver | undefined;
 /** the page is opened in a frame of another page (then nothing waits) */
 let framed = false;
@@ -183,11 +184,10 @@ const holdIn = (el: Element, on: boolean) => {
 		}
 };
 /** a cover of the whole page opens over a frame (or closes): its keyframes rest by the mark (frame.css, a rule an engine
- * without `:has()` reads too) and its transitions are held */
-const hold = (el: HTMLElement, on: boolean) => {
+ * without `:has()` reads too); its transitions are held apart (holdIn) */
+const held = (el: HTMLElement, on: boolean) => {
 	if (on) el.dataset.picHeld = '';
 	else delete el.dataset.picHeld;
-	holdIn(el, on);
 };
 /** a transition that starts in a frame: held while a cover of the whole page is open (the pointer losing a card to the
  * dark ground a panel lays); while Contact's panel is open it may move what the frame draws, so the frames are followed */
@@ -307,7 +307,10 @@ const turnOver = () => {
 			for (const el of watching.keys()) hide(el, false);
 		}
 	}
-	for (const el of watching.keys()) hold(el, over);
+	// every frame is marked first and its transitions held after (a look at a frame's animations works the page's style
+	// out again, which a mark between two looks would make it do once a frame)
+	for (const el of watching.keys()) held(el, over);
+	for (const el of watching.keys()) holdIn(el, over);
 	if (over || panel) document.addEventListener('transitionrun', onRun, true);
 	else document.removeEventListener('transitionrun', onRun, true);
 	if (closed) rewatch();
@@ -403,7 +406,7 @@ const start = () => {
 export const frame = (el: HTMLElement) => {
 	const box = drawnIn(el);
 	watching.set(el, box);
-	if (over) el.dataset.picHeld = '';
+	if (over) held(el, true);
 	if (watcher) watcher.observe(box);
 	else if (!starting) {
 		starting = true;
