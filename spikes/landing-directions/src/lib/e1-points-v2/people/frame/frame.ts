@@ -91,9 +91,10 @@ const contactIn = () => document.getElementById('e1v2-contact');
 // middle: `--pic-drawn-dots` so many dots evenly round from the right, at a distance, of a radius, then after a slash more
 // dots, each an angle (degrees, the way the page turns, from the right), a distance and a radius; `--pic-drawn-disc` the
 // disc's radius. The dots turn as the frame's `::after` (the ring) does; the disc is as large as the frame's `::before`
-// stands against the ring, or as large as it will stand: its way in (a `transform`, growing it) is left out, and its own
-// size is taken at the larger of what it stands at and what it eases to, `--pic-drawn-grow` (the picture swells for a
-// member pointed at). Nothing else is drawn: what lies in the ring's empty corners or between its dots shows.
+// stands against the ring, or as large as it will stand: its own size is taken at the larger of what it stands at and
+// what it eases to, `--pic-drawn-grow` (the picture swells for a member pointed at), and while the frame comes in, times
+// the most its way in (a `transform`, which grows it from 0.6 of its size a little past it) reaches, `--pic-drawn-in`.
+// Nothing else is drawn: what lies in the ring's empty corners or between its dots shows.
 type Rect = { l: number; r: number; t: number; b: number };
 type Circle = [x: number, y: number, r: number];
 
@@ -144,7 +145,8 @@ const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): Circle[] =
 	const disc = numberIn(bs.getPropertyValue('--pic-drawn-disc'));
 	if (disc > 0) {
 		const grows = Math.max(numberIn(bs.getPropertyValue('--pic-drawn-grow')), 1);
-		const grown = Math.max(sizeOf(getComputedStyle(el, '::before')), grows);
+		const comes = el.dataset.picIn === undefined ? 1 : Math.max(numberIn(bs.getPropertyValue('--pic-drawn-in')), 1);
+		const grown = Math.max(sizeOf(getComputedStyle(el, '::before')), grows) * comes;
 		all.push([cx, cy, (disc * half * grown) / sizeOf(ring)]);
 	}
 	return all;
@@ -162,7 +164,8 @@ const crosses = (a: DOMRectReadOnly, b: DOMRectReadOnly) =>
 
 /** A frame's part in the window (`part`, below the head line) lies wholly under Contact's panel: what of it lies outside
  * the panel holds none of what the frame draws. Then it is not seen for the first time, and its keyframes rest (the way
- * in only grows the picture and lights the ring where they stand, so it lays nothing out from under the panel). */
+ * in grows the picture no further than the test takes it and lights the ring where it stands, so it lays nothing out
+ * from under the panel). */
 const beneath = (el: HTMLElement, box: Element, part: DOMRectReadOnly, bounds: DOMRectReadOnly, at: DOMRectReadOnly) => {
 	if (!crosses(part, at)) return false;
 	const drawn = drawnOf(el, box, bounds);
@@ -234,9 +237,10 @@ const changing = () => {
 
 // While Contact's panel is open, the frames in the window are looked at again whenever what they draw may have moved
 // against it (the watcher reports only what crosses the window's edges): as the page scrolls or the window changes, as
-// the pointer comes onto or leaves something (a hover sizes the ring and the picture), and frame by frame while a transition
-// runs (the way in moves nothing the test reads: it grows the picture by a `transform`, which the test leaves out, and
-// lights the ring by its `filter`). One that goes wholly under the panel rests, and one that comes out of it is seen.
+// the pointer comes onto or leaves something (a hover sizes the ring and the picture), and frame by frame while a
+// transition runs (the way in moves nothing that needs a new look: the test takes the picture at the most it grows on
+// its way in, and the ring's light, its `filter`, changes nothing it reads). One that goes wholly under the panel
+// rests, and one that comes out of it is seen.
 let looking = 0;
 const lookNow = () => {
 	looking = 0;

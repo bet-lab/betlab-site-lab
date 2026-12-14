@@ -35,6 +35,8 @@
 	--pic-drawn-dots: 48 0.984802 0.015198 / 270 0.973658 0.026342, 262.5 0.975076 0.024924, 255 0.976292 0.023708,
 		247.5 0.97771 0.02229, 240 0.978926 0.021074, 232.5 0.980142 0.019858, 225 0.98156 0.01844, 217.5 0.982979 0.017021;
 	--pic-drawn-disc: 0.8308;
+	/* coming in, the picture grows a little past its size on the way (the way in's curve below reaches 1.01632 of it) */
+	--pic-drawn-in: 1.0164;
 	position: relative;
 	/* the ring is drawn inside the frame (as wide as it, standing low in it); the corners of its turning square are cut,
 	   so that they never widen the page */
