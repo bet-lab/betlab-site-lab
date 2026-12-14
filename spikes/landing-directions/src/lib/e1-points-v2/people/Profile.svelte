@@ -14,16 +14,16 @@
 	import { topics, topicsOf } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
-	import { picName } from '../people-kit/back.js';
-	import { bioOf, bioPieces } from '../people-kit/bios.js';
-	import { say } from '../people-kit/copy.js';
-	import { isFaculty, standingOf } from '../people-kit/faculty.js';
+	import { picName } from '#lib/people-kit/back.js';
+	import { bioOf, bioPieces } from '#lib/people-kit/bios.js';
+	import { say } from '#lib/people-kit/copy.js';
+	import { isFaculty, standingOf } from '#lib/people-kit/faculty.js';
 	import Neighbours from '../people-kit/Neighbours.svelte';
-	import { byKind, keyOf } from '../people-kit/papers.js';
+	import { byKind, keyOf } from '#lib/people-kit/papers.js';
 	import { photoOf } from '../people-kit/photos.js';
-	import { groupName } from '../people-kit/roster.js';
-	import { authorNames, keepUnits, venueUnits } from '../people-kit/words.js';
-	import Tied from '../people-kit/Tied.svelte';
+	import { groupName } from '#lib/people-kit/roster.js';
+	import { authorNames, keepUnits, venueUnits } from '#lib/people-kit/words.js';
+	import Tied from '#lib/people-kit/Tied.svelte';
 	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
 

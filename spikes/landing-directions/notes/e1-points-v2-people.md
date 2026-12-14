@@ -1,7 +1,9 @@
 # E1 v2 People — 카드 목록과 프로필 (`people/`)
 
 목록 `/sites/betlab/e1-points-v2/people/`, 프로필 `…/people/<slug>/`(한국어 `…/ko/people/…`), 모르는 slug는 404.
-코드 `src/lib/e1-points-v2/people/`(`List.svelte` · `Profile.svelte` · `here.ts`, 사진 칸 `frame/`), 공통 `src/lib/e1-points-v2/people-kit/`.
+코드 `src/lib/e1-points-v2/people/`(`List.svelte` · `Profile.svelte` · `here.ts`, 사진 칸의 이 사이트 색과 덮개 `frame/`), 이 사이트의 부품
+`src/lib/e1-points-v2/people-kit/`(`Opening` · `Neighbours` · 사진 표 `photos.ts`). 사이트와 상관없는 부분(자료 고르기 · 소개 · 논문 묶기 · 줄바꿈 단위 ·
+목록 ↔ 프로필 · 사진 칸의 꼴과 동작)은 세 사이트가 함께 쓰는 `src/lib/people-kit/`에 있다(E2 v2 · E3 People도 같은 것을 쓴다).
 구성원 자료는 사이트 공용 `src/lib/site/people.ts`다. 논문은 기록의 저자 이름(성 + 이니셜)으로 찾는다.
 
 비교 후보였던 목록 셋(카드 격자 · 명부 줄 · 초상 벽)과 프로필 셋(머리 띠 + 넓은 표 · 사람 단 + 기록 단 · 큰 소개 + 여러 단) 가운데
@@ -19,7 +21,7 @@
 
 ## 프로필
 
-- 머리 띠(쪽 폭 전체): 사진 · 이름 · 직위 · 사실만으로 쓴 짧은 소개(`people-kit/bios.ts`), 그 옆에 기록이 말하는 것. 학생은 관심 · 논문의 연구 분야 ·
+- 머리 띠(쪽 폭 전체): 사진 · 이름 · 직위 · 사실만으로 쓴 짧은 소개(공용 `people-kit/bios.ts`), 그 옆에 기록이 말하는 것. 학생은 관심 · 논문의 연구 분야 ·
   함께 쓴 구성원, 지도교수는 소속 · 메일이고 띠 아래에 연구실 분야 다섯이 한 줄 설명과 함께 나란히 선다(`people-kit/faculty.ts`).
 - 지도교수의 학위와 앞선 자리(박사 · 도쿄대 생산기술연구소)는 목록으로 늘어놓지 않고 소개의 둘째 문장으로 말한다. 연구실 사이트들은 책임 교수를 짧게
   두고, 학교 · 기관 쪽만 학력 · 경력을 목록으로 둔다. 문장의 근거는 `facts.ts`의 `education` · `appointments`(CV).
@@ -28,7 +30,7 @@
 - 기록에 없는 칸은 두지 않는다. 강의(Teaching)는 화면에 두지 않는다(`facts.ts`의 자료는 둠).
 - 끝: 이전 · 다음 구성원(`Neighbours`). 목록 끝에서는 하나만.
 
-## 공통 (`people-kit`)
+## 공통 (공용 `src/lib/people-kit/`과 이 사이트의 `people-kit/`)
 
 - `roster.ts` — 구성원을 묶음으로 나눈다(`groupsOf`: 묶음은 그 첫 구성원이 목록에 선 순서, 이름은 `t.groups` + `Faculty`). 이웃(`neighbours`: 앞 · 뒤,
   목록 끝에서 돌지 않음). 인원 · 묶음 수를 아는 코드는 없다: 한 명과 마흔 명이 같은 코드를 지난다.
@@ -40,12 +42,12 @@
 
 ## 사진
 
-사진은 이 사이트의 People 쪽만 쓰는 표 `people-kit/photos.ts`가 준다(`photoOf`). 공용 목록 `people.ts`는 사진을 모르므로 같은 목록을 쓰는
+사진은 이 사이트의 People 쪽만 쓰는 표 `people-kit/photos.ts`가 준다(`photoOf`, 공용 `photosIn`으로 만든다). 공용 목록 `people.ts`는 사진을 모르므로 같은 목록을 쓰는
 다른 사이트(E2 v2 · E3)의 People은 바뀌지 않는다. 표에 없는 사람은 사진 원판에 채움(사이트 바탕보다 한 단 밝은 고른 면)만 둔다.
 
 - 파일은 git 밖 매체 폴더 `static/sites/betlab/e1-points-v2/media/people/`에 `<slug>-240.webp` · `<slug>-600.webp` · `<slug>-1200.webp`
   (4:5)로 둔다. 매체 기록은 `static/sites/betlab/e1-points-v2/MEDIA.md`.
-- 사람을 더하면: 세 폭의 파일을 두고, `photos.ts`의 `HAVE`에 slug를 더하고, `media-manifest.json`에 세 줄을 손으로 더한다(`pnpm media:manifest`는
+- 사람을 더하면: 세 폭의 파일을 두고, 이 사이트 `photos.ts`의 목록에 slug를 더하고, `media-manifest.json`에 세 줄을 손으로 더한다(`pnpm media:manifest`는
   다른 기기의 매체 목록까지 지우므로 쓰지 않는다). 매체가 없는 체크아웃은 `BUILD_WITHOUT_MEDIA=1 pnpm build`로, 시험 서버는 `--media static`으로 띄운다.
 - `<img>`는 `srcset`(세 폭)과 칸마다의 `sizes`로 맞는 파일을 고른다. 사진은 칸 안의 원판을 채우므로 `sizes`는 원판의 폭(칸 폭의 82 %, 작은 칸
   76 %)이다. 목록의 좁은 창 쪽은 근삿값이다 — 카드가 120px보다 좁아지는 창(여백 20px · 두 열이라 295px 아래)에서는 칸이 카드를 따라 줄어드는데,
@@ -63,10 +65,12 @@
 배포되는 쪽에는 실제 넷만 있다. 1 · 4 · 12 · 24 · 40명, 묶음 하나 · 다섯은 캡처 스크립트가 쪽을 연 뒤 브라우저 안에서 목록을 바꿔 찍는다(빌드 · 주소에는
 아무것도 없다). 그래서 카드 · 묶음의 배치는 CSS만으로 서야 한다: 인원을 세어 배치를 바꾸는 코드를 두지 않는다.
 
-## 사진 칸 — 점 궤도 (`people/frame/`)
+## 사진 칸 — 점 궤도 (공용 `src/lib/people-kit/frame/`, 이 사이트의 색과 덮개는 `people/frame/`)
 
 사진은 칸 안의 원판이고, 그 둘레를 연구실의 표지(재생에너지 시스템의 도는 고리)인 점 고리가 두른다. 고리 위에는 호박색 점의 짧은 줄이 있다.
-`frame.css`가 그리고, `frame.ts`가 들어옴과 Contact 판정을 맡는다.
+공용 `frame.css`가 그리고, 공용 `frame.ts`가 들어옴과 Contact 판정을 맡는다. 사이트는 색(`--pic-fill` · `--pic-rim` · `--pic-ring` ·
+`--pic-ring-small`, 이 사이트는 밤 바탕 위 옅은 종이색 점과 호박색 줄)을 제 뿌리에 두고, 덮개(휴대폰 메뉴 · 머리줄 패널 · Contact 패널의 id)를
+`frameWith`에 넘겨 제 attachment를 만든다(`people/frame/frame.ts`).
 
 - 네 자리가 한 벌이다: 목록 카드, 프로필 머리 띠, 함께 쓴 구성원(32×40), 이전 · 다음(72×90, 900 아래 56×70). 칸에 `data-frame`(card · head ·
   with · next)과 `frame.ts`의 attachment를 단다. 칸의 크기 · 자리는 각 쪽의 스타일이 정하고(카드 · 띠 높이 그대로), 그 안의 모양은 `frame.css`가

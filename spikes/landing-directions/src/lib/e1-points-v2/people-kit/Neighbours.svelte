@@ -4,10 +4,10 @@
 	// none, and nothing is drawn.
 	import { people, type Person } from '#lib/site/people.js';
 	import { getSite } from '../context.js';
-	import { say } from './copy.js';
+	import { say } from '#lib/people-kit/copy.js';
 	import { photoOf } from './photos.js';
-	import { neighbours } from './roster.js';
-	import { tie } from './words.js';
+	import { neighbours } from '#lib/people-kit/roster.js';
+	import { tie } from '#lib/people-kit/words.js';
 	import { frame } from '../people/frame/frame.js';
 
 	let { person, here }: { person: Person; here: string } = $props();
