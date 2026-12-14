@@ -77,21 +77,6 @@ a.after > [data-frame='next'] {
 	border-radius: 50%;
 }
 
-/* The phone menu covers the page on its own ground and a panel of the head line (Research, Publications, Software)
-   covers its top and darkens the rest: what comes in rests until they close (the way in is keyframes, the only ones the
-   frame runs). Contact's panel is small: only a frame wholly under it rests (frame.ts says which). Each rule outranks
-   the frame's own (the panel's name in it), as the way in's `animation` sets the play state again. */
-:root:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame],
-:root:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame] img,
-:root:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame]::before,
-:root:has(#e1v2-menu, #e1v2-research, #e1v2-publications, #e1v2-software) [data-frame]::after,
-:root:has(#e1v2-contact) [data-frame][data-pic-hid],
-:root:has(#e1v2-contact) [data-frame][data-pic-hid] img,
-:root:has(#e1v2-contact) [data-frame][data-pic-hid]::before,
-:root:has(#e1v2-contact) [data-frame][data-pic-hid]::after {
-	animation-play-state: paused;
-}
-
 /* A frame still waiting or coming in is not drawn as it will stand: it carries no name across a change of page (the
    list's card into the profile's head, or back), and the page it goes to comes as it does by any other way. The rule
    is read when the browser takes the old page, so the name is the frame's at that moment; a frame drawn by then, or
@@ -211,6 +196,8 @@ a.after > [data-frame='next'] {
 		rotate: calc(var(--k) * 72deg + 108deg);
 	}
 }
+/* the card's link reached with the keyboard moves the card's frame as a point does, where the card can tell (an engine
+   without `:has()` leaves the frame as it stands, and the link keeps its own ring: List.svelte) */
 [data-member]:has(a:focus-visible) [data-frame] img,
 [data-member]:has(a:focus-visible) [data-frame]::before {
 	scale: 1.07;
@@ -297,6 +284,20 @@ a:focus-visible > [data-frame]::after {
 	[data-frame] img {
 		transition: none;
 	}
+}
+
+/* The phone menu covers the page on its own ground and a panel of the head line (Research, Publications, Software)
+   covers its top and darkens the rest: what comes in rests until they close (the way in is keyframes, the only ones the
+   frame runs). Contact's panel is small: only a frame wholly under it rests. frame.ts marks the frames (held under a
+   cover of the whole page, hid wholly under Contact's panel), so an engine without `:has()` rests them too. The rule
+   stands after the way in, at its weight, as the way in's `animation` sets the play state again. */
+[data-frame][data-pic-held] img,
+[data-frame][data-pic-held]::before,
+[data-frame][data-pic-held]::after,
+[data-frame][data-pic-hid] img,
+[data-frame][data-pic-hid]::before,
+[data-frame][data-pic-hid]::after {
+	animation-play-state: paused;
 }
 
 @keyframes pic-b-light {

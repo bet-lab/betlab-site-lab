@@ -182,6 +182,13 @@ const holdIn = (el: Element, on: boolean) => {
 			else if (a.playState === 'paused') a.play();
 		}
 };
+/** a cover of the whole page opens over a frame (or closes): its keyframes rest by the mark (frame.css, a rule an engine
+ * without `:has()` reads too) and its transitions are held */
+const hold = (el: HTMLElement, on: boolean) => {
+	if (on) el.dataset.picHeld = '';
+	else delete el.dataset.picHeld;
+	holdIn(el, on);
+};
 /** a transition that starts in a frame: held while a cover of the whole page is open (the pointer losing a card to the
  * dark ground a panel lays); while Contact's panel is open it may move what the frame draws, so the frames are followed */
 const onRun = (e: Event) => {
@@ -300,7 +307,7 @@ const turnOver = () => {
 			for (const el of watching.keys()) hide(el, false);
 		}
 	}
-	for (const el of watching.keys()) holdIn(el, over);
+	for (const el of watching.keys()) hold(el, over);
 	if (over || panel) document.addEventListener('transitionrun', onRun, true);
 	else document.removeEventListener('transitionrun', onRun, true);
 	if (closed) rewatch();
@@ -396,6 +403,7 @@ const start = () => {
 export const frame = (el: HTMLElement) => {
 	const box = drawnIn(el);
 	watching.set(el, box);
+	if (over) el.dataset.picHeld = '';
 	if (watcher) watcher.observe(box);
 	else if (!starting) {
 		starting = true;
@@ -416,6 +424,7 @@ export const frame = (el: HTMLElement) => {
 			delete el.dataset.picWait;
 			delete el.dataset.picIn;
 			delete el.dataset.picHid;
+			delete el.dataset.picHeld;
 		}
 		if (watching.size === 0) {
 			watcher?.disconnect();
