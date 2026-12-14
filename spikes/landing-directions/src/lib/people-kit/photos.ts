@@ -6,7 +6,6 @@
 // so that a build without them still passes. Each member has one picture, head and shoulders on a
 // plain backdrop, 4:5, in three widths (`<slug>-<width>.webp`); a member without one shows the frame's
 // fill. Each site records its files in its own MEDIA.md.
-import { onNavigate } from '$app/navigation';
 import { asset } from '$app/paths';
 import { createAttachmentKey } from 'svelte/attachments';
 import type { Person } from '#lib/site/people.js';
@@ -48,22 +47,11 @@ const pin = (img: HTMLImageElement, base: string) => {
 export const pinned = (img: HTMLImageElement) => pin(img, document.baseURI);
 const PIN = createAttachmentKey();
 
-/** How many folders deep an address is (`…/people/` and `…/ko/people/` differ by one). */
-const depth = (url: URL) => url.pathname.split('/').length;
-
-/**
- * The same, for a picture with one file (a research area's sign), called as its component is set up. Such a picture is
- * never chosen again, so only one that has not come in yet (waiting to come near) can go wrong, and only when the page
- * stays while its address moves to another depth (the other language). It is made whole just then, read from the
- * address being left (the window's own address may already be the new one): making it whole while it loads would have
- * WebKit ask for the file again. The step runs for the move that takes place, also when it overtook another one.
- */
-export const pinOnMove = (img: () => HTMLImageElement | undefined) =>
-	onNavigate(({ from, to }) => {
-		const el = img();
-		if (!el || el.complete || !from || !to || from.route.id !== to.route.id || depth(from.url) === depth(to.url)) return;
-		pin(el, from.url.href);
-	});
+// A research area's sign (each site's people/AreaSign.svelte) is not taken through this: it loads with the page, not
+// when it comes near. Its file is one of five that many signs share, and the server writes its address read from the
+// page it drew (`../../…`). A sign still waiting to come near when only the language changes would be read from the new
+// place and find nothing; made whole at that move instead, it would have WebKit ask again, as it comes near, for the
+// file the signs above it had already brought in. Loaded with the page, a sign has asked for its file before any move.
 
 /** What an <img> needs of a picture: the file of the middle width, all widths to choose from, and the
  * picture's own size, so the frame keeps its place before the file arrives (and, spread with it, the step above). */

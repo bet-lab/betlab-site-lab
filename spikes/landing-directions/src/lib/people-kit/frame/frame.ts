@@ -304,13 +304,16 @@ const fontsIn = () => {
 };
 /** while Contact's panel is open, what moves frames on the screen without the watcher telling: the page or the window
  *  moving, the pointer coming onto or off something (a hover changes what is drawn), a font arriving late (the lines
- *  above a frame break again and move it) */
+ *  above a frame break again and move it), and an animation ending: the panel's own way in (E3's drops 6px into place
+ *  over 0.18s), which the look as it opens measures on its way, before it has reached where it stays */
 const lookOn = (on: boolean) => {
 	if (on) {
 		addEventListener('scroll', look, { passive: true });
 		addEventListener('resize', look);
 		addEventListener('pointerover', look, { capture: true, passive: true });
 		addEventListener('pointerout', look, { capture: true, passive: true });
+		addEventListener('animationend', look, { capture: true, passive: true });
+		addEventListener('animationcancel', look, { capture: true, passive: true });
 		document.fonts?.addEventListener('loading', fontsIn);
 		document.fonts?.addEventListener('loadingdone', look);
 		fontsIn();
@@ -320,6 +323,8 @@ const lookOn = (on: boolean) => {
 	removeEventListener('resize', look);
 	removeEventListener('pointerover', look, true);
 	removeEventListener('pointerout', look, true);
+	removeEventListener('animationend', look, true);
+	removeEventListener('animationcancel', look, true);
 	document.fonts?.removeEventListener('loading', fontsIn);
 	document.fonts?.removeEventListener('loadingdone', look);
 	if (looking) cancelAnimationFrame(looking);

@@ -178,6 +178,13 @@
 		   line's fade (44px) with room for the ring */
 		--clear: 52px;
 	}
+	/* an engine without container units: the picture is as wide as said above (`.pic.photo`), and the margin
+	   measures it so — with `--card` the declaration above would not hold there, and would leave no margin */
+	@supports not (width: 1cqi) {
+		.name a {
+			scroll-margin-top: calc(var(--head) + 36px + min(var(--pic), 50vw - 27.5px) * 1.25);
+		}
+	}
 	/* the keyboard's ring goes round the whole card where the card can tell its link has the focus;
 	   elsewhere the link keeps its own */
 	@supports selector(:has(a:focus-visible)) {

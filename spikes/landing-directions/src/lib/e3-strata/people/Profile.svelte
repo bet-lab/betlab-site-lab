@@ -529,6 +529,48 @@
 			padding-left: 0;
 		}
 	}
+	/* an engine without container queries (Safari before 16) takes the same two steps by the window's width:
+	   the list is the window less 4.6% of it on each side — the widths where it is 1040 and 620px */
+	@supports not (container-type: inline-size) {
+		@media (max-width: 1145.3px) {
+			.row {
+				grid-template-columns: 33px minmax(0, 1fr);
+			}
+			.meta {
+				grid-column: 2;
+			}
+			h3 {
+				padding-left: calc(var(--yr) + var(--gap) + 33px + var(--gap));
+			}
+		}
+		@media (max-width: 682.8px) {
+			.yeargroup {
+				grid-template-columns: 1fr;
+			}
+			.yr {
+				padding-top: 16px;
+			}
+			.row {
+				grid-template-columns: 1fr;
+				padding-top: 12px;
+			}
+			.signs {
+				grid-auto-flow: column;
+				justify-content: start;
+				gap: 10px;
+				padding-top: 0;
+			}
+			.signs:empty {
+				display: none;
+			}
+			.meta {
+				grid-column: 1;
+			}
+			h3 {
+				padding-left: 0;
+			}
+		}
+	}
 
 	/* as the site's names of a link: a line under the name while it is pointed at or reached */
 	a.title:focus-visible,

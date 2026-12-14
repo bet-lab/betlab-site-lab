@@ -183,6 +183,13 @@
 		   with room for the ring */
 		--clear: 40px;
 	}
+	/* an engine without container units: the picture is as wide as said above (`.pic.photo`), and the margin
+	   measures it so — with `--card` the declaration above would not hold there, and would leave no margin */
+	@supports not (width: 1cqi) {
+		.name a {
+			scroll-margin-top: calc(var(--head) + 60px + min(var(--pic), 50vw - 27.5px) * 1.25);
+		}
+	}
 	/* the whole card answers to the name's link */
 	.name a::after {
 		content: '';
