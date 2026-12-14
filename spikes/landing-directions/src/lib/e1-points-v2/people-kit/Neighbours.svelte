@@ -23,7 +23,7 @@
 			{@const wph = photoOf(w.who)}
 			{@const [oHead, oEnd] = tie(w.who.role)}
 			<a class="other {w.side}" href={site.to(`${here}${w.who.slug}/`)}>
-				<span class="mini" data-frame="next" {@attach frame}>{#if wph}<img {...wph} sizes="(max-width: 900px) 56px, 72px" alt="" loading="lazy" decoding="async" />{/if}</span>
+				<span class="mini" data-frame="next" {@attach frame}>{#if wph}<img {...wph} sizes="(max-width: 900px) 43px, 55px" alt="" loading="lazy" decoding="async" />{/if}</span>
 				<span class="text">
 					<span class="label">{say[w.side][lang]}</span>
 					<span class="oname" lang="en">{w.who.name}</span>

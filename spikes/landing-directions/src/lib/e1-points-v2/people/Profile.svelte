@@ -65,7 +65,7 @@
 			style:view-transition-name={picName(prefix, p.slug)}
 			{@attach frame}
 		>
-			{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 937px) 150px, (max-width: 1100px) 16vw, (max-width: 1154px) 150px, (max-width: 1692px) 13vw, 220px" alt={p.name} decoding="async" />{/if}
+			{#if ph}<img {...ph} sizes="(max-width: 346px) 86px, (max-width: 500px) 24.6vw, (max-width: 937px) 123px, (max-width: 1100px) 13.2vw, (max-width: 1154px) 123px, (max-width: 1692px) 10.7vw, 181px" alt={p.name} decoding="async" />{/if}
 		</div>
 		<div class="who">
 			<p class="label">{groupName(p.group, lang)}</p>
@@ -120,7 +120,7 @@
 										{@const qph = photoOf(q)}
 										<li>
 											<a href={site.to(`${here}${q.slug}/`)}>
-												<span class="mini" data-frame="with" {@attach frame}>{#if qph}<img {...qph} sizes="32px" alt="" loading="lazy" decoding="async" />{/if}</span>
+												<span class="mini" data-frame="with" {@attach frame}>{#if qph}<img {...qph} sizes="25px" alt="" loading="lazy" decoding="async" />{/if}</span>
 												{q.name}
 											</a>
 										</li>

@@ -9,9 +9,11 @@
 
    The four places a picture stands carry `data-frame`: a card of the list, the head of a profile, the members written
    with and the members before and after (card · head · with · next). The look is plain style, so that without scripts,
-   or with reduced motion, the frame stands still as it is drawn here. `--k` (0–4) is where a frame stands in a run of five
-   (a card in its row, a member written with in that list, the member before or after), so that frames side by side do
-   not stand or move together; `--fill` is the face of the disc without a picture, one step lighter than the night. */
+   or with reduced motion, the frame stands still as it is drawn here. The picture fills the disc, so each place's
+   `sizes` asks for the disc's width (82% of the frame's, 76% in the small ones). `--k` (0–4) is where a frame stands in
+   a run of five in its list (a card among its group's cards, a member written with among them, the member before or
+   after), so that frames side by side do not stand or move together; `--fill` is the face of the disc without a
+   picture, one step lighter than the night. */
 [data-frame] {
 	--k: 0;
 	--fill: linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%), #0e1722;

@@ -38,7 +38,7 @@
 					{@const ph = photoOf(p)}
 					<li class="card" data-member={p.slug}>
 						<div class="pic" data-pic data-frame="card" {@attach frame}>
-							{#if ph}<img {...ph} sizes="(max-width: 1026px) 120px, (max-width: 1504px) 11.7vw, 176px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
+							{#if ph}<img {...ph} sizes="(max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
 							<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
@@ -147,12 +147,16 @@
 	.name a {
 		transition: color 0.2s;
 	}
-	.name a:focus-visible {
-		outline: none;
-	}
-	.card:has(a:focus-visible) {
-		outline: 2px solid var(--amber);
-		outline-offset: 8px;
+	/* the keyboard's ring goes round the whole card where the card can tell its link has the focus;
+	   elsewhere the link keeps its own */
+	@supports selector(:has(a:focus-visible)) {
+		.name a:focus-visible {
+			outline: none;
+		}
+		.card:has(a:focus-visible) {
+			outline: 2px solid var(--amber);
+			outline-offset: 8px;
+		}
 	}
 	.role {
 		margin-top: 5px;
