@@ -38,7 +38,7 @@
 					{@const ph = photoOf(p)}
 					<li class="card" data-member={p.slug}>
 						<div class="pic" data-pic data-frame="card" {@attach frame}>
-							{#if ph}<img {...ph} sizes="(max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
+							{#if ph}<img {...ph} sizes="(max-width: 294px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
 							<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
