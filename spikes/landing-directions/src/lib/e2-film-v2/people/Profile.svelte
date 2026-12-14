@@ -210,6 +210,11 @@
 		padding-top: calc(var(--head) + clamp(28px, 4vw, 52px));
 		font-size: 15.5px;
 	}
+	/* a link the keyboard reaches going back up the page stops below the head line and its fade (4 + 28px), with
+	   room for its ring, rather than at the window's top edge where both would hide it */
+	.profile :global(a) {
+		scroll-margin-top: calc(var(--head) + 40px);
+	}
 
 	/* ---- the band: picture, who, introduction, and what the record says, across the page ---- */
 	.band {

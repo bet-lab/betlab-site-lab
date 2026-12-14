@@ -29,49 +29,52 @@
 </svelte:head>
 
 <!-- Two blocks, not one: a page of one element keeps every list once seen in memory in Chromium (the profile's
-     page says why). Each thins under the head line on its own, which draws the same as one. -->
-<div class="room" {@attach thinned}>
+     page says why). Each thins under the head line on its own, which draws the same as one; each is as wide as the
+     window, so a card's focus ring at the edge of the column keeps its room. -->
+<div class="head-room" {@attach thinned}>
 	<Opening />
 </div>
 
-<div class="wrap groups" bind:this={list} {@attach thinned}>
-	{#each groups as g (g.group)}
-		<section class="group" data-group={g.group} aria-labelledby="{prefix}-g-{g.group}">
-			<h2 class="gname" id="{prefix}-g-{g.group}" data-group-name>{groupName(g.group, lang)}</h2>
-			<ul class="cards">
-				{#each g.people as p (p.slug)}
-					{@const ph = photoOf(p)}
-					<li class="card" data-member={p.slug}>
-						<div class="pic" class:photo={!!ph} data-pic data-frame="card" {@attach frame}>
-							{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
-						</div>
-						<h3 class="name" lang="en" data-name>
-							<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
-						</h3>
-						<p class="role" lang="en" data-role>{p.role}</p>
-						{#if p.interest}
-							<p class="interest" lang="en" data-interest>{p.interest}</p>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/each}
+<div class="list-room" {@attach thinned}>
+	<div class="wrap groups" bind:this={list}>
+		{#each groups as g (g.group)}
+			<section class="group" data-group={g.group} aria-labelledby="{prefix}-g-{g.group}">
+				<h2 class="gname" id="{prefix}-g-{g.group}" data-group-name>{groupName(g.group, lang)}</h2>
+				<ul class="cards">
+					{#each g.people as p (p.slug)}
+						{@const ph = photoOf(p)}
+						<li class="card" data-member={p.slug}>
+							<div class="pic" class:photo={!!ph} data-pic data-frame="card" {@attach frame}>
+								{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
+							</div>
+							<h3 class="name" lang="en" data-name>
+								<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
+							</h3>
+							<p class="role" lang="en" data-role>{p.role}</p>
+							{#if p.interest}
+								<p class="interest" lang="en" data-interest>{p.interest}</p>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/each}
+	</div>
 </div>
 
 <style>
 	/* the room of the site's plain page (`.page` in e2.css): above the opening, and below the cards */
-	.room {
+	.head-room {
 		padding-top: calc(var(--head) + 72px);
 	}
-	.groups {
+	.list-room {
 		padding-bottom: 120px;
 	}
 	@media (max-width: 900px) {
-		.room {
+		.head-room {
 			padding-top: calc(var(--head) + 40px);
 		}
-		.groups {
+		.list-room {
 			padding-bottom: 80px;
 		}
 	}
@@ -173,6 +176,9 @@
 		text-underline-offset: 0.2em;
 		text-decoration-color: color-mix(in oklch, currentColor 26%, transparent);
 		transition: text-decoration-color 0.18s var(--ease);
+		/* reached going back up the page, the card stops with its picture and its ring (8 + 2px) below the head
+		   line and its fade (4 + 28px): the link sits the picture (4 : 5) and 14px below the card's top */
+		scroll-margin-top: calc(var(--head) + 60px + min(var(--card), var(--pic)) * 1.25);
 	}
 	/* the whole card answers to the name's link */
 	.name a::after {

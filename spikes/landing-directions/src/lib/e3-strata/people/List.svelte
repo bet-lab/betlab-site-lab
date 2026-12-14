@@ -163,6 +163,11 @@
 		inset: 0;
 		z-index: 1;
 	}
+	/* reached going back up the page, the card stops with its picture and its ring (8 + 2px) clear of the head line,
+	   which the picture passes under: the link sits the picture (4 : 5) and 14px below the card's top */
+	.name a {
+		scroll-margin-top: calc(var(--head) + 36px + min(var(--card), var(--pic)) * 1.25);
+	}
 	/* the keyboard's ring goes round the whole card where the card can tell its link has the focus;
 	   elsewhere the link keeps its own */
 	@supports selector(:has(a:focus-visible)) {

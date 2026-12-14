@@ -219,6 +219,11 @@
 		padding-bottom: 6px;
 		margin-bottom: -6px;
 	}
+	/* a link the keyboard reaches going back up the page stops below the head line and the 44px over which words
+	   fade (.hg), with room for its ring, rather than at the window's top edge where both would hide it */
+	.profile :global(a) {
+		scroll-margin-top: calc(var(--head) + 52px);
+	}
 	.facts dd.ring {
 		padding: 6px;
 		margin: -6px;

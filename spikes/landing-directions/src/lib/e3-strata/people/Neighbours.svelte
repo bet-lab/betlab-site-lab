@@ -52,6 +52,8 @@
 		gap: 20px;
 		padding-top: 24px;
 		border-top: 1px solid var(--line-2);
+		/* reached going back up the page, it stops below the head line and the 44px over which its words fade */
+		scroll-margin-top: calc(var(--head) + 52px);
 	}
 	.other.after {
 		grid-column: 2;

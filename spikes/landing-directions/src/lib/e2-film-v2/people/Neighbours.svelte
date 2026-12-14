@@ -54,6 +54,8 @@
 		gap: 20px;
 		padding-top: 24px;
 		border-top: 1px solid var(--line);
+		/* reached going back up the page, it stops below the head line and its fade, with room for its ring */
+		scroll-margin-top: calc(var(--head) + 40px);
 	}
 	.other.after {
 		grid-column: 2;
