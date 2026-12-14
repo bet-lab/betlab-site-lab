@@ -132,7 +132,7 @@
 	<link rel="icon" href="data:," />
 </svelte:head>
 
-<div class="e2" lang={at.lang}>
+<div class="e2 e2v2" lang={at.lang}>
 	<a class="skip" href="#content">{t.skip[at.lang]}</a>
 	<Header />
 	<main id="content">

@@ -105,10 +105,12 @@ export const listWay = (
 		const link = card.querySelector<HTMLElement>('a[href]');
 		if (!link) return;
 		// in sight: below the site's head, and below what the link keeps clear above itself when the keyboard brings it
-		// in (its scroll margin — a head line under which the page fades, the card's picture and ring over its name)
-		const head = (parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0) + 8;
-		const top = Math.max(head, parseFloat(getComputedStyle(link).scrollMarginTop) || 0);
+		// in (its scroll margin — a head line under which the page fades, the card's picture and ring over its name). In
+		// a window too low for all of that the name itself comes first: the margin goes no lower than leaves it room.
 		const bottom = innerHeight - 8; // a link on the very edge of the window counts as out of sight
+		const head = (parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0) + 8;
+		const room = bottom - link.getBoundingClientRect().height;
+		const top = Math.max(head, Math.min(parseFloat(getComputedStyle(link).scrollMarginTop) || 0, room));
 		const out = () => {
 			const r = link.getBoundingClientRect();
 			return r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
