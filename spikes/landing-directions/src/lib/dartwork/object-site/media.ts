@@ -28,3 +28,11 @@ export type PlateSource = (id: PlateId, kind: 'lit' | 'dark', width: number) => 
 /** Every plate has the same pixel shape. */
 export const PLATE_W = 2864;
 export const PLATE_H = 1618;
+
+/** The glass of each work, product, book and post (and of a page that has one of its own), on a plate of
+ * the same shape and with the beam at the same height. */
+export type GlassSet = 'works' | 'products' | 'books' | 'blog' | 'pages';
+export const glassSrc = (set: GlassSet, slug: string, width: 1280 | 1912 | 2864) =>
+	file(`sites/dartwork/media/object-site-io/${set}/${slug}-${width}.webp`);
+export const glassSrcset = (set: GlassSet, slug: string) =>
+	([1280, 1912, 2864] as const).map((w) => `${glassSrc(set, slug, w)} ${w}w`).join(', ');

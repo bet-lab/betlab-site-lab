@@ -23,7 +23,7 @@
 	title={field.name}
 	field
 	lede={field.line}
-	crumb={{ label: 'Fields', href: site.to('fields/') }}
+	crumb={{ label: site.spec.fieldsHome.label, href: site.fieldsHref }}
 	plate={field.plate}
 />
 

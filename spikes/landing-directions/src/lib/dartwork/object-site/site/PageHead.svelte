@@ -16,6 +16,7 @@
 		focus = BAND,
 		strip = false,
 		field = false,
+		figure,
 		children
 	}: {
 		/** May mark with "|" where the title breaks (Phrase.svelte). */
@@ -29,11 +30,13 @@
 		strip?: boolean;
 		/** The title is a field's name (it breaks only between its parts). */
 		field?: boolean;
+		/** A picture of the page's own to stand under the words in place of a plate. */
+		figure?: Snippet;
 		children?: Snippet;
 	} = $props();
 </script>
 
-<div class="page-head" class:has-plate={plate || strip}>
+<div class="page-head" class:has-plate={plate || strip || figure}>
 	<div class="words">
 		{#if crumb}
 			<p class="crumb"><a href={crumb.href}>{crumb.label}</a></p>
@@ -50,6 +53,8 @@
 		</div>
 	{:else if strip}
 		<div class="strip"><Strip /></div>
+	{:else if figure}
+		{@render figure()}
 	{/if}
 </div>
 
