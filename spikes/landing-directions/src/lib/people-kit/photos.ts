@@ -6,7 +6,7 @@
 // so that a build without them still passes. Each member has one picture, head and shoulders on a
 // plain backdrop, 4:5, in three widths (`<slug>-<width>.webp`); a member without one shows the frame's
 // fill. Each site records its files in its own MEDIA.md.
-import { beforeNavigate } from '$app/navigation';
+import { onNavigate } from '$app/navigation';
 import { asset } from '$app/paths';
 import { createAttachmentKey } from 'svelte/attachments';
 import type { Person } from '#lib/site/people.js';
@@ -28,8 +28,8 @@ const fromHere = (u: string) => !/^([a-z][a-z0-9+.-]*:|\/)/i.test(u);
  * first hold it and the page is still the one they were written for; a picture drawn by the scripts already has whole
  * ones and is left as it is. A member's picture carries this step with it (spread on its <img>).
  */
-export const pinned = (img: HTMLImageElement) => {
-	const whole = (u: string) => new URL(u, document.baseURI).pathname;
+const pin = (img: HTMLImageElement, base: string) => {
+	const whole = (u: string) => new URL(u, base).pathname;
 	const src = img.getAttribute('src');
 	if (src && fromHere(src)) img.setAttribute('src', whole(src));
 	const set = img.getAttribute('srcset');
@@ -45,6 +45,7 @@ export const pinned = (img: HTMLImageElement) => {
 				.join(', ')
 		);
 };
+export const pinned = (img: HTMLImageElement) => pin(img, document.baseURI);
 const PIN = createAttachmentKey();
 
 /** How many folders deep an address is (`…/people/` and `…/ko/people/` differ by one). */
@@ -53,14 +54,15 @@ const depth = (url: URL) => url.pathname.split('/').length;
 /**
  * The same, for a picture with one file (a research area's sign), called as its component is set up. Such a picture is
  * never chosen again, so only one that has not come in yet (waiting to come near) can go wrong, and only when the page
- * stays while its address moves to another depth (the other language). It is made whole just then: making it whole
- * while it loads would have WebKit ask for the file again.
+ * stays while its address moves to another depth (the other language). It is made whole just then, read from the
+ * address being left (the window's own address may already be the new one): making it whole while it loads would have
+ * WebKit ask for the file again. The step runs for the move that takes place, also when it overtook another one.
  */
-export const pinBeforeMoving = (img: () => HTMLImageElement | undefined) =>
-	beforeNavigate(({ from, to }) => {
+export const pinOnMove = (img: () => HTMLImageElement | undefined) =>
+	onNavigate(({ from, to }) => {
 		const el = img();
 		if (!el || el.complete || !from || !to || from.route.id !== to.route.id || depth(from.url) === depth(to.url)) return;
-		pinned(el);
+		pin(el, from.url.href);
 	});
 
 /** What an <img> needs of a picture: the file of the middle width, all widths to choose from, and the
