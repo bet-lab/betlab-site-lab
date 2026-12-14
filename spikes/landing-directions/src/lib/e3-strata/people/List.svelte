@@ -141,7 +141,8 @@
 		width: min(100%, var(--pic));
 		aspect-ratio: 4 / 5;
 	}
-	/* an engine without container units (Safari before 16) has no column to size a card by and
+	/* an engine without container units (older than the build's targets, which all have them; kept as E1 v2
+	   keeps it — see the note's "older engines") has no column to size a card by and
 	   sizes it by what it holds: there a frame with a picture keeps the width it has elsewhere (its
 	   own, or below a 295px window that of a card of two columns: half the window less the side and
 	   the gap), so that the card is as wide whichever file the browser chose and the `sizes` above

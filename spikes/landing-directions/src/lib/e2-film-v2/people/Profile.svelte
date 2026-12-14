@@ -514,7 +514,8 @@
 			padding-left: 0;
 		}
 	}
-	/* an engine without container queries (Safari before 16) takes the same two steps by the window's width:
+	/* an engine without container queries (older than the build's targets, which all have them — see the note's
+	   "older engines") takes the same two steps by the window's width:
 	   the list is the window less 1/24 of it on each side, or 20px each side below 900px — the widths where it is 1040 and 620px */
 	@supports not (container-type: inline-size) {
 		@media (max-width: 1134.5px) {
