@@ -196,6 +196,11 @@
 	#e2-mail {
 		scroll-margin-top: calc(var(--head) + 40px);
 	}
+	/* opened at that row, the column moves with the page: held under the head line, a column taller than a low window
+	   leaves the row below the window when the page moves to it (an engine without `:has()` keeps it held) */
+	aside:has(#e2-mail:target) {
+		position: static;
+	}
 	aside dt {
 		font-size: 14px;
 		color: var(--ink-2);
