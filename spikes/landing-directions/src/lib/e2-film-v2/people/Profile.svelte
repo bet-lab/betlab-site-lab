@@ -211,8 +211,10 @@
 		font-size: 15.5px;
 	}
 	/* a link the keyboard reaches going back up the page stops below the head line and its fade (4 + 28px), with
-	   room for its ring, rather than at the window's top edge where both would hide it */
-	.profile :global(a) {
+	   room for its ring, rather than at the window's top edge where both would hide it; so does a section's heading
+	   opened by its address (`#pg-pubs`) */
+	.profile :global(a),
+	.h-sec[id] {
 		scroll-margin-top: calc(var(--head) + 40px);
 	}
 

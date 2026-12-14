@@ -222,8 +222,10 @@
 		margin-bottom: -6px;
 	}
 	/* a link the keyboard reaches going back up the page stops below the head line and the 44px over which words
-	   fade (.hg), with room for its ring, rather than at the window's top edge where both would hide it */
-	.profile :global(a) {
+	   fade (.hg), with room for its ring, rather than at the window's top edge where both would hide it; so does a
+	   section's heading opened by its address (`#pg-pubs`) */
+	.profile :global(a),
+	.h-sec[id] {
 		scroll-margin-top: calc(var(--head) + 52px);
 	}
 	/* the site fades a block over its `exit` range, which for a block taller than the window begins only when its

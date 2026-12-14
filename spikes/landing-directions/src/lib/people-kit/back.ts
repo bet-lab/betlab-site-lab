@@ -120,17 +120,23 @@ export const listWay = (
 			const r = link.getBoundingClientRect();
 			return r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;
 		};
+		// a page in a frame that does not have the focus (the board's previews) leaves it where it is, as the router
+		// does: the place is still made, the focus is not taken from the page around the frame
+		const take = () => {
+			if (window.parent !== window && !document.hasFocus()) return;
+			link.focus({ preventScroll: true });
+		};
 		// Going back or forward the place is the browser's, as it was left: the link takes the focus only
 		// if it is in sight there. Out of sight the focus stays where the router put it (the page's start),
 		// so a keyboard reader is not left somewhere the window does not show, and the next Tab does not
 		// pull the page away from the place it came back to.
 		if (!byLink) {
-			if (!out()) link.focus({ preventScroll: true });
+			if (!out()) take();
 			return;
 		}
 		if (out()) card.scrollIntoView({ block: 'center', behavior: 'instant' });
 		const still = out();
 		if (still) scrollBy({ top: still, behavior: 'instant' });
-		link.focus({ preventScroll: true });
+		take();
 	});
 };
