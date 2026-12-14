@@ -5,7 +5,6 @@
 	import { EMAIL, PICTURE_ALT, STEPS, TOOLS, fieldOf } from './content.js';
 	import { pictureOf, plateSrc } from './media.js';
 	import { createLight, type Light } from './light.js';
-	import Trace from './Trace.svelte';
 	import { CLOSING } from './site/copy.js';
 	import Phrase from './site/Phrase.svelte';
 	import {
@@ -23,8 +22,6 @@
 	const AT = script(0.45).stops.map((s) => (s.arrive + s.leave) / 2);
 	const ANCHOR: Partial<Record<PlateId, string>> = { mol: 'fields', path: 'path', end: 'contact' };
 	const SIZES = '(max-aspect-ratio: 9077/10000) 195vw, (min-aspect-ratio: 17701/10000) 100vw, 177vh';
-	/** Pieces on which the light also draws the field's work on the floor. */
-	const TRACED: PlateId[] = ['mol', 'heat', 'forecast', 'ml', 'mpc'];
 
 	const field = fieldOf;
 	/** A field's name breaks only at its separator, never inside a part ("Heat transfer"). */
@@ -156,19 +153,6 @@
 			/** Its opacity before it waits for the words, and how far it has run into them (0..1). */
 			raw: 0,
 			near: 0
-		}));
-
-		// The light draws the past and the plan as it crosses the glass (up to 1/tail). Once it has
-		// left the glass, the next reading arrives on its own clock (the rest, up to 1), so it is seen
-		// however fast the page is scrolled; going back before the glass starts it over.
-		const LATE_MS = 1200;
-		const traces = Array.from(box.querySelectorAll<SVGElement>('[data-trace]')).map((el) => ({
-			el,
-			a: Number(el.dataset.a),
-			b: Number(el.dataset.b),
-			late: 1 / Number(el.dataset.tail),
-			left: NaN,
-			shown: -1
 		}));
 
 		const intro = box.querySelector<HTMLElement>('.intro');
@@ -388,18 +372,6 @@
 				}
 			}
 
-			for (const t of traces) {
-				const cross = clamp((head - t.a) / (t.b - t.a), 0, 1);
-				if (cross < 1) t.left = NaN;
-				else if (Number.isNaN(t.left)) t.left = now;
-				const after = Number.isNaN(t.left) ? 0 : ease(0, 1, (now - t.left) / LATE_MS);
-				const v = Math.round((cross < 1 ? cross * t.late : t.late + (1 - t.late) * after) * 1000) / 1000;
-				if (v !== t.shown) {
-					t.shown = v;
-					t.el.style.setProperty('--t', String(v));
-				}
-			}
-
 			const lift = f.h - rect.bottom;
 			cut(box, lift > 0 ? lift + header - 6 : null);
 
@@ -482,7 +454,6 @@
 				c.el.style.top = '';
 				c.el.style.bottom = '';
 			}
-			for (const t of traces) t.el.style.removeProperty('--t');
 			if (intro) {
 				intro.style.opacity = '';
 				intro.style.pointerEvents = '';
@@ -658,9 +629,6 @@
 							decoding="async"
 						/>
 					</div>
-					{#if TRACED.includes(p.id)}
-						<Trace id={p.id} c={p.c} />
-					{/if}
 				</section>
 			{/each}
 		</div>
@@ -928,9 +896,6 @@
 	}
 
 	/* ---- The still page: plates one under another. ---- */
-	.stage:not(.live) .st :global(.trace) {
-		display: none;
-	}
 	.stage:not(.live) .st:not(.first) {
 		padding: clamp(64px, 9vw, 128px) var(--gutter) 0;
 	}
