@@ -74,7 +74,7 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	// dartwork (/sites/dartwork/<slug>/), measured 2026-12-09 on the served build as the furthest scroll
 	// (page height less one window). Keys are slugs of
 	// either project: dartwork's never take the letter-and-number prefix betlab's carry.
-	'object-site': { desk: 4.83, phone: 5.06 }, // measured 2026-12-14
+	'object-site': { desk: 4.83, phone: 5.43 }, // measured 2026-12-15
 	'lens': { desk: 7.2, phone: 7.2 },
 	'lens-v2': { desk: 7.75, phone: 7.75 },
 	'scale': { desk: 7.78, phone: 7.79 },

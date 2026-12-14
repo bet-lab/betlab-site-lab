@@ -1,15 +1,17 @@
 <script lang="ts">
 	// The head line of every page: the wordmark on the left, the menu and the Contact button on the
-	// right. Where the site gives each field a page, "Fields" opens a panel with the five fields (a
-	// mouse resting on it, a click, or the keyboard; Escape closes it). On a narrow screen the menu
-	// is a sheet over the whole page. Over the landing's stage the line stays clear; on the other
-	// pages it takes the graphite ground once the page has moved under it.
+	// right. The menu name that gathers the five fields (Fields, About or Works, by the arrangement)
+	// opens a panel: what that page holds, and the five fields (a mouse resting on it, a click, or
+	// the keyboard; Escape closes it). On a narrow screen the menu is a sheet over the whole page.
+	// Over the landing's stage the line stays clear; on the other pages it takes the graphite ground
+	// once the page has moved under it.
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/dartwork/Wordmark.svelte';
 	import { FIELDS } from './content.js';
-	import { CONTACT, getSite } from './site/nav.js';
+	import { PANEL } from './site/copy.js';
+	import { CONTACT, getSite, type MenuItem } from './site/nav.js';
 	import Crop from './site/Crop.svelte';
 	import Name from './site/Name.svelte';
 
@@ -26,7 +28,9 @@
 		return path.startsWith(spec.root) ? path.slice(spec.root.length) : '';
 	});
 	const landing = $derived(here === '');
-	const current = (path: string) => (here.startsWith(path) ? 'page' : undefined);
+	/** A field's page belongs to the menu name that gathers the five fields. */
+	const current = (item: MenuItem) =>
+		here.startsWith(item.path) || (item.panel && here.startsWith('fields/')) ? 'page' : undefined;
 	const solid = $derived(open !== null || (!landing && moved));
 
 	let fieldsButton: HTMLButtonElement | undefined = $state();
@@ -106,7 +110,7 @@
 				moved = window.scrollY > 8;
 			});
 		};
-		const wide = matchMedia('(min-width: 860px)');
+		const wide = matchMedia('(min-width: 1000px)');
 		const onWide = () => close();
 		addEventListener('keydown', onKey);
 		addEventListener('pointerdown', onDown);
@@ -146,9 +150,10 @@
 		<nav class="bar" aria-label="Main">
 			{#each spec.menu as item (item.path)}
 				{#if item.panel}
+					{@const words = PANEL[item.panel]}
 					<button
 						class="menu-name"
-						class:here={current(item.path)}
+						class:here={current(item)}
 						type="button"
 						aria-expanded={open === 'fields'}
 						aria-controls="dw-fields-panel"
@@ -169,12 +174,16 @@
 						onpointerenter={stayFields}
 						onpointerleave={leaveFields}
 						role="region"
-						aria-label="Fields"
+						aria-label={item.label}
 					>
 						<div class="panel-in">
 							<div class="panel-lead">
-								<p>One method, carried through many fields.</p>
-								<a href={site.to('fields/')} aria-current={here === 'fields/' ? 'page' : undefined}>All fields</a>
+								<p>{words.lead}</p>
+								<div class="panel-links">
+									{#each words.links as link (link.path)}
+										<a href={site.to(link.path)} aria-current={here === link.path ? 'page' : undefined}>{link.label}</a>
+									{/each}
+								</div>
 							</div>
 							<ul>
 								{#each FIELDS as f (f.slug)}
@@ -189,11 +198,11 @@
 						</div>
 					</div>
 				{:else}
-					<a class="menu-name" href={site.to(item.path)} aria-current={current(item.path)}>{item.label}</a>
+					<a class="menu-name" href={site.to(item.path)} aria-current={current(item)}>{item.label}</a>
 				{/if}
 			{/each}
 		</nav>
-		<a class="contact" href={site.to(CONTACT.path)} aria-current={current(CONTACT.path)}>Contact</a>
+		<a class="contact" href={site.to(CONTACT.path)} aria-current={current(CONTACT)}>Contact</a>
 
 		<button
 			class="toggle"
@@ -223,7 +232,7 @@
 					</ul>
 				{/if}
 			{/each}
-			<a href={site.to(CONTACT.path)} aria-current={current(CONTACT.path)}>Contact</a>
+			<a href={site.to(CONTACT.path)} aria-current={current(CONTACT)}>Contact</a>
 		</nav>
 	</div>
 </div>
@@ -375,6 +384,12 @@
 		line-height: 1.45;
 		text-wrap: balance;
 	}
+	.panel-links {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 10px;
+	}
 	.panel-lead a {
 		color: var(--text);
 		font-size: 15px;
@@ -445,6 +460,10 @@
 			align-items: baseline;
 			gap: 24px;
 		}
+		.panel-links {
+			flex-direction: row;
+			gap: 20px;
+		}
 		.panel-lead p {
 			max-width: none;
 		}
@@ -504,7 +523,8 @@
 		text-decoration: none;
 	}
 
-	@media (max-width: 859.98px) {
+	/* Seven names and Contact need about 900px; below 1000px the menu folds into the sheet. */
+	@media (max-width: 999.98px) {
 		.bar,
 		.contact,
 		.panel {
