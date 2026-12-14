@@ -37,7 +37,7 @@
 				{#each g.people as p (p.slug)}
 					{@const ph = photoOf(p)}
 					<li class="card" data-member={p.slug}>
-						<div class="pic" data-pic data-frame="card" {@attach frame}>
+						<div class="pic" class:photo={!!ph} data-pic data-frame="card" {@attach frame}>
 							{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
@@ -130,11 +130,13 @@
 		aspect-ratio: 4 / 5;
 	}
 	/* an engine without container units (Safari before 16) has no column to size a card by and
-	   sizes it by what it holds: there the frame keeps its own width, so that the card is as wide
-	   whichever file of the picture the browser chose */
+	   sizes it by what it holds: there a frame with a picture keeps the width it has elsewhere (its
+	   own, or below a 295px window that of a card of two columns: half the window less the side and
+	   the gap), so that the card is as wide whichever file the browser chose and the `sizes` above
+	   hold; a card without a picture is as wide as its words */
 	@supports not (width: 1cqi) {
-		.pic {
-			width: var(--pic);
+		.pic.photo {
+			width: min(var(--pic), 50vw - 27.5px);
 		}
 	}
 	.name {
