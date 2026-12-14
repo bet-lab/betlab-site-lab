@@ -124,14 +124,19 @@ const numberIn = (v: string) => {
 	const n = parseFloat(v);
 	return Number.isFinite(n) ? n : 0;
 };
-/** an angle as the page works it out, in degrees (none: 0) */
+/** an angle as the page works it out, in degrees (none, or nothing in an engine without the single transform
+ *  properties, which then turns nothing: 0); both read by name, so that such an engine gives an empty string */
 const degreesOf = (v: string) => {
 	const m = /^(-?[\d.]+(?:e[-+]?\d+)?)(deg|rad|grad|turn)$/.exec(v.trim());
 	if (!m) return 0;
 	const n = parseFloat(m[1]);
 	return m[2] === 'deg' ? n : m[2] === 'rad' ? (n * 180) / Math.PI : m[2] === 'grad' ? n * 0.9 : n * 360;
 };
-const sizeOf = (st: CSSStyleDeclaration) => (st.scale === 'none' ? 1 : numberIn(st.scale) || 1);
+/** a scale as the page works it out (none or nothing: 1) */
+const sizeOf = (st: CSSStyleDeclaration) => {
+	const v = st.getPropertyValue('scale');
+	return v === 'none' ? 1 : numberIn(v) || 1;
+};
 
 /** the ring's dots and the picture's disc on the screen, the box over the ring standing at `at` */
 const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): Circle[] => {
@@ -146,7 +151,7 @@ const drawnOf = (el: HTMLElement, box: Element, at: DOMRectReadOnly): Circle[] =
 	if (!(n >= 1 && d >= 0 && r > 0)) return [[cx, cy, half]];
 	const marks = more.split(',').map(nums).filter((m) => m.length === 3 && m.every(Number.isFinite));
 	const ring = getComputedStyle(el, '::after');
-	const turn = degreesOf(ring.rotate);
+	const turn = degreesOf(ring.getPropertyValue('rotate'));
 	const dot = (deg: number, dist: number, rad: number): Circle => {
 		const a = ((deg + turn) * Math.PI) / 180;
 		return [cx + Math.cos(a) * dist * half, cy + Math.sin(a) * dist * half, rad * half];

@@ -160,11 +160,12 @@ a.after > [data-frame='next'] {
 	rotate: calc(var(--k) * 75deg);
 }
 
-/* An engine without `aspect-ratio` (Safari before 15) gives the frame no height of its own: on a card of the list the
-   picture stays in the flow there, so that the frame is as tall as it and it shows (the disc and the ring, sized the
-   same way, are not drawn); its top stands where it stands otherwise (55% of the frame's height, less half its width,
-   down: 1.25 × 55% − 41% of the width). */
-@supports not (aspect-ratio: 1) {
+/* An engine without `aspect-ratio` (Safari before 15) gives the frame no height of its own, and one without the single
+   `translate` (Chromium before 104) would set the picture down by its corner: on a card of the list the picture stays
+   in the flow there, so that the frame is as tall as it and it stands in the middle (the disc and the ring, placed the
+   same way, are not mended: without the one they are not drawn, without the other they stand off); its top stands
+   where it stands otherwise (55% of the frame's height, less half its width, down: 1.25 × 55% − 41% of the width). */
+@supports not ((aspect-ratio: 1) and (translate: 0)) {
 	[data-frame='card'] img {
 		position: relative;
 		display: block;
