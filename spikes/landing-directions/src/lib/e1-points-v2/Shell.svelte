@@ -10,8 +10,6 @@
 	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { addressOf, carry, depart, forget, lastMove, moved, read, setSite } from './context.js';
-	import { asked } from './asked.svelte.js';
-	import { keepPic } from './people/pic/which.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 
@@ -34,7 +32,6 @@
 				return k;
 			}
 		};
-		asked.search = page.url.search;
 		const parts = page.url.search.slice(1).split('&');
 		if (!parts.some((part) => key(part) === 'prob')) search = page.url.search;
 		else {
@@ -61,11 +58,7 @@
 			return search;
 		},
 		to: (path = '', terms = {}) => {
-			// a link to another page of the site keeps the People pages' picture frame (`pic`), and nothing else
-			const query = new URLSearchParams();
-			keepPic(query);
-			for (const [k, v] of Object.entries(terms)) query.set(k, v);
-			const q = query.toString();
+			const q = new URLSearchParams(terms).toString();
 			return addressOf(at.lang, path) + (q ? `?${q}` : '');
 		}
 	});

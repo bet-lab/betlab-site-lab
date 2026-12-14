@@ -10,18 +10,17 @@
 	import { firstOf, photoOf } from '../people-kit/photos.js';
 	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
-	import { frame, usePics } from './pic/pic.svelte.js';
+	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
 	const groups = groupsOf(people);
-	/** the first row of cards on a wide window */
+	/** the first six members in the list's order, whatever the window (their pictures load at once) */
 	const early = firstOf(groups.flatMap((g) => g.people), 6);
 
 	let list: HTMLElement | undefined = $state();
 	listWay(here, prefix, () => list);
-	usePics();
 </script>
 
 <svelte:head>
@@ -38,8 +37,8 @@
 				{#each g.people as p (p.slug)}
 					{@const ph = photoOf(p)}
 					<li class="card" data-member={p.slug}>
-						<div class="pic" data-pic data-frame="card" {@attach frame}>
-							{#if ph}<img {...ph} sizes="(max-width: 1026px) 120px, (max-width: 1504px) 11.7vw, 176px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
+						<div class="pic" class:photo={!!ph} data-pic data-frame="card" {@attach frame}>
+							{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
 							<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
@@ -124,25 +123,21 @@
 		position: relative;
 		width: var(--card);
 	}
-	/* the frame of the picture: one step lighter than the night, lit softly from above; a picture
-	   put in later covers it at the same size */
+	/* the frame of the picture (frame/frame.css draws it): smaller than the card; a picture put in
+	   later fills its disc at the same size */
 	.pic {
-		position: relative;
 		width: min(100%, var(--pic));
 		aspect-ratio: 4 / 5;
-		overflow: hidden;
-		background:
-			linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%),
-			#0e1722;
-		box-shadow: inset 0 0 0 1px rgb(235 230 220 / 0.07);
-		transition: background-color 0.3s var(--ease);
 	}
-	.pic img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: 50% 32%;
-		transition: opacity 0.3s var(--ease);
+	/* an engine without container units (Safari before 16) has no column to size a card by and
+	   sizes it by what it holds: there a frame with a picture keeps the width it has elsewhere (its
+	   own, or below a 295px window that of a card of two columns: half the window less the side and
+	   the gap), so that the card is as wide whichever file the browser chose and the `sizes` above
+	   hold; a card without a picture is as wide as its words */
+	@supports not (width: 1cqi) {
+		.pic.photo {
+			width: min(var(--pic), 50vw - 27.5px);
+		}
 	}
 	.name {
 		margin-top: 14px;
@@ -162,12 +157,16 @@
 	.name a {
 		transition: color 0.2s;
 	}
-	.name a:focus-visible {
-		outline: none;
-	}
-	.card:has(a:focus-visible) {
-		outline: 2px solid var(--amber);
-		outline-offset: 8px;
+	/* the keyboard's ring goes round the whole card where the card can tell its link has the focus;
+	   elsewhere the link keeps its own */
+	@supports selector(:has(a:focus-visible)) {
+		.name a:focus-visible {
+			outline: none;
+		}
+		.card:has(a:focus-visible) {
+			outline: 2px solid var(--amber);
+			outline-offset: 8px;
+		}
 	}
 	.role {
 		margin-top: 5px;
@@ -184,12 +183,6 @@
 		text-wrap: balance;
 	}
 	@media (hover: hover) {
-		.card:hover .pic {
-			background-color: #131e2b;
-		}
-		.card:hover .pic img {
-			opacity: 0.92;
-		}
 		.card:hover .name a {
 			color: var(--amber);
 		}
@@ -211,8 +204,6 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.pic,
-		.pic img,
 		.name a {
 			transition: none;
 		}

@@ -24,7 +24,7 @@
 	import { groupName } from '../people-kit/roster.js';
 	import { authorNames, keepUnits, venueUnits } from '../people-kit/words.js';
 	import Tied from '../people-kit/Tied.svelte';
-	import { frame, usePics } from './pic/pic.svelte.js';
+	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
 
 	let { person }: { person: Person } = $props();
@@ -46,7 +46,6 @@
 		faculty ? Boolean(standing.affiliation || p.email) : Boolean(p.interest || areas.length || coauthors.length)
 	);
 	const areaName = (id: string) => topics.find((x) => x.id === id)?.name ?? '';
-	usePics();
 </script>
 
 <svelte:head>
@@ -66,7 +65,7 @@
 			style:view-transition-name={picName(prefix, p.slug)}
 			{@attach frame}
 		>
-			{#if ph}<img {...ph} sizes="(max-width: 346px) 104px, (max-width: 500px) 30vw, (max-width: 937px) 150px, (max-width: 1100px) 16vw, (max-width: 1154px) 150px, (max-width: 1692px) 13vw, 220px" alt={p.name} decoding="async" />{/if}
+			{#if ph}<img {...ph} sizes="(max-width: 346px) 86px, (max-width: 500px) 24.6vw, (max-width: 937px) 123px, (max-width: 1100px) 13.2vw, (max-width: 1154px) 123px, (max-width: 1692px) 10.7vw, 181px" alt={p.name} decoding="async" />{/if}
 		</div>
 		<div class="who">
 			<p class="label">{groupName(p.group, lang)}</p>
@@ -121,7 +120,7 @@
 										{@const qph = photoOf(q)}
 										<li>
 											<a href={site.to(`${here}${q.slug}/`)}>
-												<span class="mini" data-frame="with" {@attach frame}>{#if qph}<img {...qph} sizes="32px" alt="" loading="lazy" decoding="async" />{/if}</span>
+												<span class="mini" data-frame="with" {@attach frame}>{#if qph}<img {...qph} sizes="25px" alt="" loading="lazy" decoding="async" />{/if}</span>
 												{q.name}
 											</a>
 										</li>
@@ -222,23 +221,12 @@
 			'pic who'
 			'pic bio';
 	}
+	/* the picture's frame (frame/frame.css draws it, as it does the small ones beside the members
+	   written with) */
 	.pic {
 		grid-area: pic;
 		align-self: start;
-		position: relative;
 		aspect-ratio: 4 / 5;
-		overflow: hidden;
-		background:
-			linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%),
-			#0e1722;
-		box-shadow: inset 0 0 0 1px rgb(235 230 220 / 0.07);
-	}
-	.pic img,
-	.mini img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: 50% 32%;
 	}
 	.who {
 		grid-area: who;
@@ -332,11 +320,6 @@
 		display: block;
 		width: 32px;
 		aspect-ratio: 4 / 5;
-		overflow: hidden;
-		background:
-			linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%),
-			#0e1722;
-		box-shadow: inset 0 0 0 1px rgb(235 230 220 / 0.08);
 	}
 
 	/* ---- the faculty: the lab's research areas side by side under the band ---- */
