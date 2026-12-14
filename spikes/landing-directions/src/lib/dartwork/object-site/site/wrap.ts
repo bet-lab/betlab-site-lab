@@ -87,15 +87,28 @@ const RAW = new Set(['script', 'style']);
  */
 const TAG = /<!--[\s\S]*?(?:-->|$)|<\/?[a-zA-Z][^>"']*(?:(?:"[^"]*"|'[^']*')[^>"']*)*>/;
 /**
- * An attribute's value in an opening tag (the first of that name), read attribute by attribute so that
- * a quoted value is never taken for a name.
+ * An opening tag read as a browser reads it: attribute by attribute, a quoted value taken whole (never
+ * read for a name), the first of a name kept, a `/` inside an unquoted value part of it — so the tag
+ * closes itself only with a `/` standing just before `>`.
  */
-const attr = (tag: string, want: string) => {
-	const rest = tag.replace(/^<[^\t\n\f\r />]+/, '').replace(/\/?>$/, '');
-	const each = /([^\t\n\f\r />"'=]+)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]*)))?/g;
-	for (const m of rest.matchAll(each)) if (m[1].toLowerCase() === want) return m[2] ?? m[3] ?? m[4] ?? '';
-	return undefined;
+const readTag = (tag: string) => {
+	const rest = tag.replace(/^<[^\t\n\f\r />]+/, '').slice(0, -1);
+	const attrs = new Map<string, string>();
+	let selfClosing = false;
+	const step = /[\t\n\f\r ]+|\/|([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >]*)))?/y;
+	for (let at = 0; at < rest.length; at = step.lastIndex) {
+		step.lastIndex = at;
+		const m = step.exec(rest)!;
+		if (m[0] === '/') selfClosing = step.lastIndex === rest.length;
+		else if (m[1]) {
+			const name = m[1].toLowerCase();
+			if (!attrs.has(name)) attrs.set(name, m[2] ?? m[3] ?? m[4] ?? '');
+		}
+	}
+	return { attrs, selfClosing };
 };
+/** Elements of other vocabularies, the only ones a browser lets close themselves with `/>`. */
+const FOREIGN = new Set(['math', 'svg']);
 /** The blocks whose last two words are held together, with how many letters they may hold. */
 const ENDS: Record<string, number> = { h2: 24, h3: 24, h4: 24, li: PAIR, figcaption: PAIR, td: 30, th: 30 };
 
@@ -140,12 +153,13 @@ export const tidyHtml = (html: string, { box }: { box?: string } = {}) => {
 		// A tag's name runs to white space, `/` or `>` (so `script-tag` is not `script`).
 		const head = /^<(\/?)([a-zA-Z][^\t\n\f\r />]*)/.exec(piece)!;
 		const name = head[2].toLowerCase();
-		const boxed =
-			!!box && !head[1] && name === 'math' && attr(piece, 'display')?.trim().toLowerCase() === 'block' && !skipped();
+		const tag = head[1] ? undefined : readTag(piece);
+		const closed = !!tag?.selfClosing && (FOREIGN.has(name) || open.some((o) => FOREIGN.has(o.name)));
+		const boxed = !!box && name === 'math' && tag?.attrs.get('display')?.trim().toLowerCase() === 'block' && !skipped();
 		if (boxed) out.push(`<span class="${box}">`);
 		out.push(piece);
 		// A formula written as one self-closing tag has no end tag to close its box after.
-		if (boxed && piece.endsWith('/>')) out.push('</span>');
+		if (boxed && closed) out.push('</span>');
 		if (head[1]) {
 			const at = open.map((o) => o.name).lastIndexOf(name);
 			if (at < 0) continue;
@@ -160,7 +174,7 @@ export const tidyHtml = (html: string, { box }: { box?: string } = {}) => {
 			// A line the text breaks by hand ends like a block.
 			const el = open.findLast((o) => ENDS[o.name]);
 			if (el) end(el);
-		} else if (!VOID.has(name) && !piece.endsWith('/>')) {
+		} else if (!VOID.has(name) && !closed) {
 			open.push({ name, at: out.length - 1, texts: [], boxed });
 			if (RAW.has(name)) {
 				// Up to its own end tag (the name whole, in any case, then ASCII white space, `/` or `>`),
