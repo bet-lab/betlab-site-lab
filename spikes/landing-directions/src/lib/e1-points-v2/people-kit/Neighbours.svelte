@@ -8,7 +8,7 @@
 	import { photoOf } from './photos.js';
 	import { neighbours } from './roster.js';
 	import { tie } from './words.js';
-	import { frame } from '../people/pic/pic.svelte.js';
+	import { frame } from '../people/frame/frame.js';
 
 	let { person, here }: { person: Person; here: string } = $props();
 
@@ -53,22 +53,11 @@
 	.other.after {
 		grid-column: 2;
 	}
+	/* the small picture's frame (people/frame/frame.css draws it) */
 	.mini {
 		display: block;
 		width: 72px;
 		aspect-ratio: 4 / 5;
-		overflow: hidden;
-		background:
-			linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%),
-			#0e1722;
-		box-shadow: inset 0 0 0 1px rgb(235 230 220 / 0.08);
-		transition: background-color 0.3s var(--ease);
-	}
-	.mini img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: 50% 32%;
 	}
 	.text {
 		display: grid;
@@ -93,9 +82,6 @@
 		.other:hover .oname {
 			color: var(--amber);
 		}
-		.other:hover .mini {
-			background-color: #131e2b;
-		}
 	}
 	@media (max-width: 900px) {
 		.others {
@@ -113,7 +99,6 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.mini,
 		.oname {
 			transition: none;
 		}

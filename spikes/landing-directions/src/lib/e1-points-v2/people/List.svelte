@@ -10,7 +10,7 @@
 	import { firstOf, photoOf } from '../people-kit/photos.js';
 	import { groupName, groupsOf } from '../people-kit/roster.js';
 	import Opening from '../people-kit/Opening.svelte';
-	import { frame, usePics } from './pic/pic.svelte.js';
+	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
 
 	const site = getSite();
@@ -21,7 +21,6 @@
 
 	let list: HTMLElement | undefined = $state();
 	listWay(here, prefix, () => list);
-	usePics();
 </script>
 
 <svelte:head>
@@ -124,25 +123,11 @@
 		position: relative;
 		width: var(--card);
 	}
-	/* the frame of the picture: one step lighter than the night, lit softly from above; a picture
-	   put in later covers it at the same size */
+	/* the frame of the picture (frame/frame.css draws it): smaller than the card; a picture put in
+	   later fills its disc at the same size */
 	.pic {
-		position: relative;
 		width: min(100%, var(--pic));
 		aspect-ratio: 4 / 5;
-		overflow: hidden;
-		background:
-			linear-gradient(180deg, rgb(235 230 220 / 0.05), rgb(235 230 220 / 0) 72%),
-			#0e1722;
-		box-shadow: inset 0 0 0 1px rgb(235 230 220 / 0.07);
-		transition: background-color 0.3s var(--ease);
-	}
-	.pic img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: 50% 32%;
-		transition: opacity 0.3s var(--ease);
 	}
 	.name {
 		margin-top: 14px;
@@ -184,12 +169,6 @@
 		text-wrap: balance;
 	}
 	@media (hover: hover) {
-		.card:hover .pic {
-			background-color: #131e2b;
-		}
-		.card:hover .pic img {
-			opacity: 0.92;
-		}
 		.card:hover .name a {
 			color: var(--amber);
 		}
@@ -211,8 +190,6 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.pic,
-		.pic img,
 		.name a {
 			transition: none;
 		}
