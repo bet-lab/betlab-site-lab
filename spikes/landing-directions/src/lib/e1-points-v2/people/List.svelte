@@ -1,9 +1,10 @@
 <script lang="ts">
 	// The members, as cards: the lab's own statement, then everyone as a card of one size — a small
-	// picture, the name, the position, the research interest — in groups (faculty, graduate students,
-	// …). The grid takes as many columns as the window allows and fills them from the left: one member
-	// is one card at the same size as forty, and a group appears or goes with its members. The whole
-	// card is the way to the member's profile; its picture goes on to the head of that page.
+	// picture, the name and the position — in groups (faculty, graduate students, …); the research
+	// interest is left to the profile. The grid takes as many columns as the window allows and fills
+	// them from the left: one member is one card at the same size as forty, and a group appears or goes
+	// with its members. The whole card is the way to the member's profile; its picture goes on to the
+	// head of that page.
 	import { people } from '#lib/site/people.js';
 	import { getSite, read } from '../context.js';
 	import { listWay } from '#lib/people-kit/back.js';
@@ -44,9 +45,6 @@
 							<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
 						</h3>
 						<p class="role" lang="en" data-role>{p.role}</p>
-						{#if p.interest}
-							<p class="interest" lang="en" data-interest>{p.interest}</p>
-						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -175,13 +173,6 @@
 		color: var(--ink-2);
 		text-wrap: balance;
 	}
-	.interest {
-		margin-top: 5px;
-		font-size: 14px;
-		line-height: 1.42;
-		color: var(--ink-3);
-		text-wrap: balance;
-	}
 	@media (hover: hover) {
 		.card:hover .name a {
 			color: var(--amber);
@@ -195,8 +186,7 @@
 		.name {
 			margin-top: 12px;
 		}
-		.role,
-		.interest {
+		.role {
 			font-size: 13.5px;
 		}
 		.card:has(a:focus-visible) {
