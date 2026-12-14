@@ -36,6 +36,13 @@
 	.statement p:first-child {
 		color: var(--ink);
 	}
+	/* a statement taller than a low window fades as it crosses the head line (as on the profile: the site's `exit`
+	   range would begin only when its foot came into the window; for a shorter block the two are the same) */
+	@supports (animation-timeline: view()) {
+		.head :global(.hg) {
+			animation-range: exit-crossing 0% exit-crossing calc(100% + 44px);
+		}
+	}
 	.nw {
 		white-space: nowrap;
 	}

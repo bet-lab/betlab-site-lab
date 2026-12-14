@@ -67,7 +67,7 @@
 				style:view-transition-name={picName(prefix, p.slug)}
 				{@attach frame}
 			>
-				{#if ph}<img {...ph} sizes="(max-width: 346px) 86px, (max-width: 500px) 24.6vw, (max-width: 937px) 123px, (max-width: 1100px) 13.2vw, (max-width: 1154px) 123px, (max-width: 1692px) 10.7vw, 181px" alt={p.name} decoding="async" />{/if}
+				{#if ph}<img {...ph} sizes="(max-width: 346px) 86px, (max-width: 500px) 24.6vw, (max-width: 937px) 123px, (max-width: 1100px) 13.2vw, (max-width: 1154px) 123px, (max-width: 1692px) 10.7vw, 181px" alt="" decoding="async" />{/if}
 			</div>
 			<div class="who">
 				<p class="label hg">{groupName(p.group, lang)}</p>
@@ -225,6 +225,15 @@
 	   fade (.hg), with room for its ring, rather than at the window's top edge where both would hide it */
 	.profile :global(a) {
 		scroll-margin-top: calc(var(--head) + 52px);
+	}
+	/* the site fades a block over its `exit` range, which for a block taller than the window begins only when its
+	   foot comes into the window — words higher up would pass under the head line still shown. Here the range is
+	   the block crossing the line (`exit-crossing`): the same as `exit` for a block shorter than the window, and
+	   right for a long introduction in a low window */
+	@supports (animation-timeline: view()) {
+		.profile :global(.hg) {
+			animation-range: exit-crossing 0% exit-crossing calc(100% + 44px);
+		}
 	}
 	.facts dd.ring {
 		padding: 6px;
@@ -426,7 +435,10 @@
 		gap: 0 var(--gap);
 		border-top: 1px solid var(--line-2);
 	}
+	/* the year stands at the head of its papers, as tall as its own line (not stretched down the group: a block as
+	   tall as the group would fade by the group, not by the year) */
 	.yr {
+		align-self: start;
 		padding-top: 21px;
 		font-family: var(--mono);
 		font-size: 15px;

@@ -66,7 +66,7 @@
 				style:view-transition-name={picName(prefix, p.slug)}
 				{@attach frame}
 			>
-				{#if ph}<img {...ph} sizes="(max-width: 346px) 86px, (max-width: 500px) 24.6vw, (max-width: 937px) 123px, (max-width: 1100px) 13.2vw, (max-width: 1154px) 123px, (max-width: 1692px) 10.7vw, 181px" alt={p.name} decoding="async" />{/if}
+				{#if ph}<img {...ph} sizes="(max-width: 346px) 86px, (max-width: 500px) 24.6vw, (max-width: 937px) 123px, (max-width: 1100px) 13.2vw, (max-width: 1154px) 123px, (max-width: 1692px) 10.7vw, 181px" alt="" decoding="async" />{/if}
 			</div>
 			<div class="who">
 				<p class="label">{groupName(p.group, lang)}</p>
