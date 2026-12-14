@@ -167,6 +167,9 @@
 	   which the picture passes under: the link sits the picture (4 : 5) and 14px below the card's top */
 	.name a {
 		scroll-margin-top: calc(var(--head) + 36px + min(var(--card), var(--pic)) * 1.25);
+		/* the name alone, back on the list in a window too low for the card (people-kit/back.ts): clear of the head
+		   line's fade (44px) with room for the ring */
+		--clear: 52px;
 	}
 	/* the keyboard's ring goes round the whole card where the card can tell its link has the focus;
 	   elsewhere the link keeps its own */

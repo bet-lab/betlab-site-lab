@@ -106,11 +106,16 @@ export const listWay = (
 		if (!link) return;
 		// in sight: below the site's head, and below what the link keeps clear above itself when the keyboard brings it
 		// in (its scroll margin — a head line under which the page fades, the card's picture and ring over its name). In
-		// a window too low for all of that the name itself comes first: the margin goes no lower than leaves it room.
+		// a window too low for all of that the name itself comes first: it is in sight anywhere below the head line and
+		// what the link's own words need under it (`--clear` on the link, in px: the fade and the ring's room; a link
+		// without it, the head line alone).
 		const bottom = innerHeight - 8; // a link on the very edge of the window counts as out of sight
-		const head = (parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0) + 8;
+		const line = parseFloat(getComputedStyle(el).getPropertyValue('--head')) || 0;
+		const head = line + 8;
+		const own = getComputedStyle(link);
+		const margin = parseFloat(own.scrollMarginTop) || 0;
 		const room = bottom - link.getBoundingClientRect().height;
-		const top = Math.max(head, Math.min(parseFloat(getComputedStyle(link).scrollMarginTop) || 0, room));
+		const top = Math.max(head, margin <= room ? margin : Math.min(line + (parseFloat(own.getPropertyValue('--clear')) || 0), room));
 		const out = () => {
 			const r = link.getBoundingClientRect();
 			return r.top < top ? r.top - top : r.bottom > bottom ? r.bottom - bottom : 0;

@@ -179,6 +179,9 @@
 		/* reached going back up the page, the card stops with its picture and its ring (8 + 2px) below the head
 		   line and its fade (4 + 28px): the link sits the picture (4 : 5) and 14px below the card's top */
 		scroll-margin-top: calc(var(--head) + 60px + min(var(--card), var(--pic)) * 1.25);
+		/* the name alone, back on the list in a window too low for the card (people-kit/back.ts): below the fade
+		   with room for the ring */
+		--clear: 40px;
 	}
 	/* the whole card answers to the name's link */
 	.name a::after {

@@ -51,6 +51,8 @@
 
 <svelte:head>
 	<title>{p.name} · People · betlab</title>
+	<!-- the member's own description, as the site's other pages of one subject (Topic, Post) give theirs -->
+	<meta name="description" content="{p.name}, {p.role}{p.interest ? `. ${p.interest}` : ''}" />
 </svelte:head>
 
 <div class="profile">
