@@ -1,5 +1,6 @@
 <script lang="ts">
-	import People from '#lib/e2-film-v2/pages/People.svelte';
+	import List from '#lib/e2-film-v2/people/List.svelte';
 </script>
 
-<People />
+<!-- everyone as a card of one size, each opening the member's profile -->
+<List />

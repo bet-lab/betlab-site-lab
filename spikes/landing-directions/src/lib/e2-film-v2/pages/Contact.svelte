@@ -3,6 +3,7 @@
 	// the lab would like to know, and one button that opens a message with its subject set; beside
 	// it, the address. What the left column says is the page's own.
 	import Held from '../Held.svelte';
+	import Mail from '#lib/site/Mail.svelte';
 	import { thinned } from '../motion.js';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
@@ -15,7 +16,6 @@
 	const lang = $derived(site.lang);
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
-	const mail = $derived(`mailto:${contact.email}?subject=${encodeURIComponent(`[betlab] ${way.subject}`)}`);
 	const joint = news.filter((n) => /^collaborative research/i.test(n.title));
 </script>
 
@@ -87,11 +87,11 @@
 					<li><Held text={line} /></li>
 				{/each}
 			</ul>
-			<p><a class="btn" href={mail}>{way.cta[lang]}</a></p>
+			<p><Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} /></p>
 			<dl>
 				<div>
 					<dt>{t.email[lang]}</dt>
-					<dd><a class="link" href="mailto:{contact.email}">{contact.email}</a></dd>
+					<dd><Mail class="link" /></dd>
 				</div>
 				<div>
 					<dt>{t.phone[lang]}</dt>
