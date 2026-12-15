@@ -277,8 +277,10 @@ export class Points {
 			// the file of the air's ways: called off with the load, and when the rest fails before it has come
 			const ways = new AbortController();
 			const called = new Promise<never>((_, no) => {
-				if (signal?.aborted) no(off());
-				else if (signal)
+				if (signal?.aborted) {
+					ways.abort();
+					no(off());
+				} else if (signal)
 					signal.addEventListener(
 						'abort',
 						(quit = () => {
@@ -455,8 +457,9 @@ export class Points {
 					rim: g.rim,
 					plate: [p.plate.aspect, p.plate.horizon, LENS_K],
 					near: p.def.air,
-					// the door shows a thinner crowd than the view the ways were read for
-					share: v.kind === 'door' ? SHARE.door / SHARE[this.kind] : 1
+					// the door shows a thinner crowd than the view the ways were read for: its share of the file's rows,
+					// never more than were read
+					ways: v.kind === 'door' ? Math.round(p.air.all * SHARE.door) : Infinity
 				});
 		}
 	}

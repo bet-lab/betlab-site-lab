@@ -18,7 +18,10 @@ export const TRAIL = 5;
 const U0 = -0.6, U1 = 1.12, V0 = -0.08, V1 = 0.775;
 
 export type PathData = {
+	/** ways read (the kind's share of the file, never more than a texture holds) */
 	rows: number;
+	/** ways in the file */
+	all: number;
 	steps: number;
 	/** rows × steps × (u, v of the plate, the wind's speed 0…1.3, 0 gone · 1 outdoors · 2 in the room) */
 	tex: Float32Array;
@@ -43,7 +46,8 @@ export function readWays(buf: ArrayBuffer, kind: Kind, most: number, trail = TRA
 	const all = head[0], steps = head[1], period = head[2], gap = head[3];
 	// a file that does not hold what its head says fails the load, as a missing one does
 	const ok = (n: number) => Number.isInteger(n) && n > 0;
-	if (!ok(all) || !ok(steps) || steps < 2 || !(period > 0) || !(gap > 0) || buf.byteLength < 16 + all * 24 + all * steps * 6)
+	const time = (n: number) => Number.isFinite(n) && n > 0;
+	if (!ok(all) || !ok(steps) || steps < 2 || steps > most || !time(period) || !time(gap) || buf.byteLength < 16 + all * 24 + all * steps * 6)
 		throw new Error('ways: not a file of ways');
 	let o = 16;
 	const meta = new Float32Array(buf, o, all * 4);
@@ -77,5 +81,5 @@ export function readWays(buf: ArrayBuffer, kind: Kind, most: number, trail = TRA
 			b[k + 3] = meta[r * 4 + 3];
 		}
 	}
-	return { rows, steps, tex, count: rows * trail, a, b, period, gap };
+	return { rows, all, steps, tex, count: rows * trail, a, b, period, gap };
 }

@@ -54,8 +54,8 @@ export type PathDraw = {
 	plate: [number, number, number];
 	/** distance of the near building and of the far one, and the u between which one gives way to the other */
 	near: [number, number, number, number];
-	/** the share of the ways drawn (the rows are in random order, so fewer of them is a thinner crowd) */
-	share: number;
+	/** the most ways drawn (the rows are in random order, so fewer of them is a thinner crowd) */
+	ways: number;
 };
 
 export type FlowData = {
@@ -72,7 +72,7 @@ export type FlowData = {
 type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };
 export type CloudGPU = GPU & { zRange: [number, number] };
 export type FlowGPU = GPU;
-export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number; period: number; gap: number };
+export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number; period: number; gap: number; all: number };
 
 type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
 
@@ -233,7 +233,7 @@ export class DotsGL {
 			return buf;
 		});
 		gl.bindVertexArray(null);
-		const g: PathGPU = { vao, bufs, count: d.count, tex, steps: d.steps, trail, period: d.period, gap: d.gap };
+		const g: PathGPU = { vao, bufs, count: d.count, tex, steps: d.steps, trail, period: d.period, gap: d.gap, all: d.all };
 		this.owned.add(g);
 		return g;
 	}
@@ -372,7 +372,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
 		gl.bindVertexArray(f.vao);
-		gl.drawArrays(gl.POINTS, 0, Math.round((f.count / f.trail) * Math.min(1, d.share)) * f.trail);
+		gl.drawArrays(gl.POINTS, 0, Math.min(f.count, Math.max(0, Math.round(d.ways)) * f.trail));
 		gl.bindVertexArray(null);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 	}
