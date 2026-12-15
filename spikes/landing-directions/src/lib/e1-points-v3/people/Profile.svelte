@@ -379,8 +379,8 @@
 	.kind + .kind {
 		margin-top: 56px;
 	}
+	/* the kind's name stands at the list's left edge, over the years: a heading for the whole table */
 	h3 {
-		padding-left: calc(var(--yr) + var(--gap) + 33px + var(--gap));
 		margin-bottom: 12px;
 		font-size: 14px;
 		line-height: 1.3;
@@ -462,9 +462,6 @@
 		.meta {
 			grid-column: 2;
 		}
-		h3 {
-			padding-left: calc(var(--yr) + var(--gap) + 33px + var(--gap));
-		}
 	}
 	@container pubs (width < 620px) {
 		.yeargroup {
@@ -488,9 +485,6 @@
 		}
 		.meta {
 			grid-column: 1;
-		}
-		h3 {
-			padding-left: 0;
 		}
 	}
 
