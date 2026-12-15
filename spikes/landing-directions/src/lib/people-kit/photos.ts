@@ -27,7 +27,7 @@ const fromHere = (u: string) => !/^([a-z][a-z0-9+.-]*:|\/)/i.test(u);
  * first hold it and the page is still the one they were written for; a picture drawn by the scripts already has whole
  * ones and is left as it is. A member's picture carries this step with it (spread on its <img>).
  */
-const pin = (img: HTMLImageElement, base: string) => {
+const pin = (img: HTMLImageElement | HTMLSourceElement, base: string) => {
 	const whole = (u: string) => new URL(u, base).pathname;
 	const src = img.getAttribute('src');
 	if (src && fromHere(src)) img.setAttribute('src', whole(src));
@@ -38,13 +38,16 @@ const pin = (img: HTMLImageElement, base: string) => {
 			set
 				.split(',')
 				.map((c) => {
-					const [u, w] = c.trim().split(/\s+/);
-					return fromHere(u) ? `${whole(u)} ${w}` : c.trim();
+					// A candidate may name its width or density, or (a lone file) nothing after the address.
+					const [u, ...rest] = c.trim().split(/\s+/);
+					return fromHere(u) ? [whole(u), ...rest].join(' ') : c.trim();
 				})
 				.join(', ')
 		);
 };
-export const pinned = (img: HTMLImageElement) => pin(img, document.baseURI);
+/** The step above, for an <img> or a <picture>'s <source> (a source has only its srcset). WebKit reads a picture's
+ *  addresses again when the page's address changes, so a picture the router keeps across a language change is pinned too. */
+export const pinned = (img: HTMLImageElement | HTMLSourceElement) => pin(img, document.baseURI);
 const PIN = createAttachmentKey();
 
 // A research area's sign (each site's people/AreaSign.svelte) is not taken through this: it loads with the page, not

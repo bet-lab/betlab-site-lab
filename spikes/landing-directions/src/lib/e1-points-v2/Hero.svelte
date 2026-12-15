@@ -3,6 +3,7 @@
 	// with the area's name and opening paragraph beside them. The still of the place stands until
 	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
 	import type { Attachment } from 'svelte/attachments';
+	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media, spanOf, still, WIDE } from './context.js';
 	import { say } from './copy.js';
@@ -260,8 +261,8 @@
 
 <section class="hero" data-e1v2-under data-e1v2-hero {@attach scene}>
 	<picture class="poster">
-		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} />
-		<img src={still(topic.id, 'wide', true)} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
+		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} {@attach pinned} />
+		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">
