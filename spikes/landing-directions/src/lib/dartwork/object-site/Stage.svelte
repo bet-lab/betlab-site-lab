@@ -328,6 +328,8 @@
 					if (o !== c.shown) {
 						c.shown = o;
 						c.el.style.opacity = String(o);
+						// The fields' headings share one place on a wide screen; the hidden ones let the shown one be read.
+						c.el.style.pointerEvents = o < 0.5 ? 'none' : '';
 					}
 					if (shift !== c.moved) {
 						c.moved = shift;
@@ -424,6 +426,7 @@
 			if (close) delete close.dataset.high;
 			for (const c of caps) {
 				c.el.style.opacity = '';
+				c.el.style.pointerEvents = '';
 				c.el.style.translate = '';
 				c.el.style.top = '';
 			}
@@ -452,8 +455,13 @@
 		// A stage too short to hold the words above the glass is laid out as the still page: one under
 		// 560px, or one so wide for its height that the glass's tops are cropped.
 		const short = window.matchMedia('(max-height: 559px)');
+		// The stage is as tall as the small viewport (100svh), less than the window while a browser's bar is
+		// hidden; the first plate's section is that tall in either layout.
+		const first = root.querySelector<HTMLElement>('.st.first');
 		const still = () =>
-			reduce.matches || short.matches || !holdsWords(document.documentElement.clientWidth, window.innerHeight);
+			reduce.matches ||
+			short.matches ||
+			!holdsWords(document.documentElement.clientWidth, first?.clientHeight || window.innerHeight);
 		let mode: boolean | null = null;
 		let teardown: (final: boolean) => void = () => {};
 		// One window change can be heard twice (a resize, then the height query it crossed); the layout is
