@@ -160,15 +160,16 @@
 	/** the places that have a day plate are seen by day: a value of its own, so that turning the ground in the
 	 *  second way (where every place stays at night) leaves the stage as it is */
 	const sunlit = $derived(theme.day);
-	/** the stage has already run on this page (it is built anew because the ground turned) */
-	let ranBefore = false;
+	/** the track the stage last ran on: run again on the same one, the stage is built anew because the ground
+	 *  turned (a new track — the phone's or the wide one — starts as a first run does) */
+	let lastTrack: HTMLElement | null = null;
 
 	const run: Attachment<HTMLElement> = (track) => {
 		// whether the places that have a day plate are seen by day (read here, so that the stage is built anew
 		// for the other ground when it turns)
 		const day = sunlit;
-		const again = ranBefore;
-		ranBefore = true;
+		const again = lastTrack === track;
+		lastTrack = track;
 		const byDay = (id: string) => day && DAY_PLACES.has(id as never);
 		const pin = track.querySelector<HTMLElement>('.pin')!;
 		// An engine that has gone leaves its canvas with a context that stays lost (the ground turned and the

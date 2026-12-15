@@ -250,6 +250,21 @@
 		return Math.max(0, 1 - (y < r.top ? r.top - y : y - r.bottom) / fade);
 	};
 
+	// The line's own transitions cut for two frames (after the latest cut, however close they came): where its words
+	// or its ground turn faster than a fade, a fade would leave the words unread for a moment.
+	let cuts = 0;
+	const cutNow = (n: HTMLElement) => {
+		const cut = ++cuts;
+		n.setAttribute('data-cut', '');
+		requestAnimationFrame(() =>
+			requestAnimationFrame(() => {
+				if (cut === cuts) n.removeAttribute('data-cut');
+			})
+		);
+	};
+	/** the line stands on the page's ground over a stage where day and night are mixed */
+	let overMixed = false;
+
 	const measure = (node: HTMLElement) => {
 		const h = node.offsetHeight;
 		// over a quarter of the sheet's light: the line stands on the sheet's ground, so the night's light ink is
@@ -267,11 +282,15 @@
 		// while a place by day and one at night are seen about as much as each other (the stage marks it), no
 		// ink reads on the mixed ground: the line then stands on the page's ground until one of them has the
 		// stage (one turn of its ink each way, not a turn at the middle of the crossing as well)
+		// (its ground comes at once, not faded in: the mixed ground under it can darken faster than a fade)
 		if (at?.closest('[data-mixed]')) {
+			if (!overMixed) cutNow(node);
+			overMixed = true;
 			overPicture = false;
 			beneath = undefined;
 			return;
 		}
+		overMixed = false;
 		overPicture = !!at;
 		// an open panel lies over what is under the line: what was read before it opened is kept (read again
 		// once it closes)
@@ -292,6 +311,8 @@
 	});
 	$effect(() => {
 		void theme.mode;
+		const n = headNode;
+		if (n) untrack(() => measure(n));
 		let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => headNode && measure(headNode))));
 		return () => cancelAnimationFrame(raf);
 	});
@@ -305,21 +326,11 @@
 	});
 	// When that turns, the words take the new ink at once, and so does the line's own ground: fading the one
 	// ground while the words are already in the other's ink would leave them unread for a moment.
-	// (two frames after the latest turn, however close the turns came)
 	let inked: 'day' | 'night' | undefined;
-	let cuts = 0;
 	$effect.pre(() => {
 		const now = ink;
 		const n = headNode;
-		if (n && inked && now !== inked) {
-			const cut = ++cuts;
-			n.setAttribute('data-cut', '');
-			requestAnimationFrame(() =>
-				requestAnimationFrame(() => {
-					if (cut === cuts) n.removeAttribute('data-cut');
-				})
-			);
-		}
+		if (n && inked && now !== inked) cutNow(n);
 		inked = now;
 	});
 
@@ -389,6 +400,8 @@
 			await tick();
 			(was.isConnected && shows(was) ? was : answer(was))?.focus();
 		};
+		// the stage names a new ground in its frame: the line reads it in that frame too
+		const onSky = () => measure(node);
 		let raf = 0;
 		const onScroll = () => {
 			if (!raf)
@@ -404,7 +417,7 @@
 		addEventListener('pointerdown', onDown);
 		addEventListener('scroll', onScroll, { passive: true });
 		addEventListener('resize', onScroll);
-		addEventListener(SKY, onScroll);
+		addEventListener(SKY, onSky);
 		// (read once here, not followed: what the line stands on is read again by the listeners and effects above,
 		// and the line's handlers, with the control they remember, stay as they are when a panel opens)
 		untrack(() => measure(node));
@@ -419,7 +432,7 @@
 			removeEventListener('pointerdown', onDown);
 			removeEventListener('scroll', onScroll);
 			removeEventListener('resize', onScroll);
-			removeEventListener(SKY, onScroll);
+			removeEventListener(SKY, onSky);
 			if (raf) cancelAnimationFrame(raf);
 			settle();
 		};

@@ -53,6 +53,20 @@ const chosenMode = (): Mode | null => {
 	}
 };
 
+/** A way the address named that the tab's store refused to keep: it holds while the site's module lives, before
+ *  what the store kept earlier (a store that reads but refuses to write would otherwise bring the older way back). */
+let unsavedWay: Way | null = null;
+
+/** Keeps the way the address named for the tab. */
+const keepWay = (w: Way) => {
+	try {
+		sessionStorage.setItem(WAY_KEY, w);
+		unsavedWay = null;
+	} catch {
+		unsavedWay = w;
+	}
+};
+
 /** What BOOT does, settled again each time the site is entered (a page reached by the router has not run the
  *  head's script, and the address may name another way than when the site was last left). `unsaved`: a choice
  *  of the ground the store refused to keep, which holds while the page lives, before anything the store has;
@@ -63,11 +77,9 @@ const settle = (unsaved: Mode | null, way: Way) => {
 	const q = wayOf(location.search);
 	if (q) {
 		w = q;
-		try {
-			sessionStorage.setItem(WAY_KEY, q);
-		} catch {
-			/* kept for this page only */
-		}
+		keepWay(q);
+	} else if (unsavedWay) {
+		w = unsavedWay;
 	} else {
 		try {
 			const s = sessionStorage.getItem(WAY_KEY);
@@ -114,7 +126,8 @@ class Theme {
 		const w = d.getAttribute('data-e1v3-tm');
 		if (m === 'light' || m === 'dark') this.mode = m;
 		if (w === 'a' || w === 'b') this.way = w;
-		this.chosen ||= this.unsaved !== null || chosenMode() !== null;
+		// read anew each time: a choice the store no longer keeps lets the system lead again
+		this.chosen = this.unsaved !== null || chosenMode() !== null;
 	}
 
 	/** Settles the ground and the way again as the site is entered (the head's script ran only if the page was
@@ -135,11 +148,7 @@ class Theme {
 	follow(search: string) {
 		const q = wayOf(search);
 		if (!q || q === this.way) return;
-		try {
-			sessionStorage.setItem(WAY_KEY, q);
-		} catch {
-			/* kept for this page only */
-		}
+		keepWay(q);
 		this.way = q;
 		document.documentElement.setAttribute('data-e1v3-tm', q);
 		this.paint();
