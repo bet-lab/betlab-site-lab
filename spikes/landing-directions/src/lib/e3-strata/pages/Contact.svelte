@@ -29,7 +29,7 @@
 </section>
 
 <div class="pad">
-	<Band id={way.id === 'students' ? 'env' : 'prob'} eager whole class="strip" sizes="100vw" />
+	<Band id={way.id === 'students' ? 'env' : 'prob'} eager class="strip" sizes="100vw" />
 </div>
 
 <div class="pad cols">
