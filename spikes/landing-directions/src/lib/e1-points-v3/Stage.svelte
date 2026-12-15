@@ -167,7 +167,11 @@
 		const day = sunlit;
 		const byDay = (id: string) => day && DAY_PLACES.has(id as never);
 		const pin = track.querySelector<HTMLElement>('.pin')!;
-		const canvas = pin.querySelector('canvas')!;
+		// An engine that has gone leaves its canvas with a context that stays lost (the ground turned and the
+		// stage is built anew), so each start draws on a new one.
+		const old = pin.querySelector('canvas')!;
+		const canvas = old.cloneNode() as HTMLCanvasElement;
+		old.replaceWith(canvas);
 		// the opening picture by night and by day: style lays out only the one of the ground shown
 		const photos = [...pin.querySelectorAll<HTMLElement>('.photo')];
 		const open = pin.querySelector<HTMLElement>('.open')!;
@@ -196,6 +200,9 @@
 		const ctl = new AbortController();
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
+		// a place by day and one at night are seen about as much as each other (the ground between them reads
+		// with neither ink)
+		let mixed = false;
 		// The four doors that stand up at the end: whether each has been in sight, and when it last went out of
 		// sight — on its own (too faint to draw, under the head line or the sheet), folded away with the others, or
 		// with the whole stage (covered by the sheet, scrolled away), one absence across all of these, timed by the
@@ -489,8 +496,20 @@
 			// the words on the stage (and the head line over it) take the ground of the place the reader is at
 			if (day) {
 				const sky = byDay(ids[Math.max(0, here)]) ? 'day' : 'night';
-				if (track.dataset.sky !== sky) {
+				let seen = 0, lit = 0;
+				for (const v of views) {
+					if (v.kind === 'door' || v.alpha <= DRAWN) continue;
+					const a = Math.min(1, v.alpha);
+					seen += a;
+					if (byDay(v.id)) lit += a;
+				}
+				// (outside 15–85 % the ground is near enough to one of them that the head line's words, the lightest
+				// of them too, read on it at 3.8:1 or more)
+				const mix = seen > 0 && lit / seen > 0.15 && lit / seen < 0.85;
+				if (track.dataset.sky !== sky || mix !== mixed) {
 					track.dataset.sky = sky;
+					mixed = mix;
+					track.toggleAttribute('data-mixed', mix);
 					// the head line, clear over the stage, reads the ground under it again
 					dispatchEvent(new Event(SKY));
 				}
@@ -551,6 +570,7 @@
 			canvas.removeEventListener('webglcontextlost', onLost);
 			eng.dispose();
 			track.dataset.sky = 'scene';
+			track.removeAttribute('data-mixed');
 		};
 	};
 </script>

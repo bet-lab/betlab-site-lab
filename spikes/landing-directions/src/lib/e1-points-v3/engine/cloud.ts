@@ -73,11 +73,30 @@ export function mulberry32(seed: number) {
 	};
 }
 
+/**
+ * The grids' bytes, kept for the page's life (compressed, a few hundred KB each): a place drawn again — the ground
+ * turned, or a page come back to — decodes them again but does not ask for them again. A failed fetch is dropped,
+ * so it can be asked for anew. The fetch is shared, so it is not called off with one load; a load called off
+ * stops at the next step instead.
+ */
+const bytes = new Map<string, Promise<Blob>>();
+function bytesOf(url: string): Promise<Blob> {
+	let got = bytes.get(url);
+	if (!got) {
+		got = fetch(url).then((res) => {
+			if (!res.ok) throw new Error(`${url}: ${res.status}`);
+			return res.blob();
+		});
+		got.catch(() => bytes.delete(url));
+		bytes.set(url, got);
+	}
+	return got;
+}
+
 /** Decode an image at its own size and read its pixels. */
 export async function loadGrid(url: string, signal?: AbortSignal): Promise<Grid> {
-	const res = await fetch(url, { signal });
-	if (!res.ok) throw new Error(`${url}: ${res.status}`);
-	const blob = await res.blob();
+	const blob = await bytesOf(url);
+	if (signal?.aborted) throw new DOMException('the load was called off', 'AbortError');
 	// No colour management or premultiplication: the grid values are data, not a picture.
 	const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 	const c = document.createElement('canvas');

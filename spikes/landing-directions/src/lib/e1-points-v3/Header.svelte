@@ -31,8 +31,21 @@
 	let open: Open = $state(null);
 	/** a picture is still behind the line */
 	let overPicture = $state(true);
+	/**
+	 * The ground of the picture the page opens with, as written out ahead of time: the landing's stage and the
+	 * head of an area that has a day plate take the stage's ground (`scene`), another area's head the night, and a
+	 * page with no picture the page's. Style resolves these from the document's attributes, so the line is
+	 * inked right before the page comes alive; it is measured from then on.
+	 */
+	const firstGround = (): 'scene' | 'night' | 'page' => {
+		const parts = site.path.split('/').filter(Boolean);
+		if (!parts.length) return 'scene';
+		if (parts[0] !== 'research' || parts.length !== 2) return 'page';
+		const topic = topics.find((x) => x.slug === parts[1]);
+		return topic && DAY_PLACES.has(topic.id) ? 'scene' : 'night';
+	};
 	/** the ground of that picture */
-	let under = $state<'day' | 'night'>('night');
+	let under = $state<'day' | 'night' | 'scene' | 'page'>(firstGround());
 	/** the ground of a picture right under the solid line (none over the page) */
 	let beneath = $state<'day' | 'night' | undefined>(undefined);
 	/** the panel took the place of another one (it then comes without its opening movement) */
@@ -45,11 +58,20 @@
 	const section = $derived(site.path.split('/')[0] || 'home');
 	/** A name stands for the page it opens there, and for the part it heads below it (an area's page, a member's). */
 	const current = (id: string) => (section !== id ? undefined : site.path.replace(/\/$/, '') === id ? 'page' : 'true');
-	const clear = $derived(overPicture && !isDrop(open) && open !== 'menu');
+	/** On a light page Contact is a panel like the others: the line takes the page's ground while it is open (at
+	 *  night it stays over the picture, as it always has). */
+	const contactLit = $derived(open === 'contact' && theme.mode === 'light');
+	/** a panel is open that stands on the page's ground */
+	const panelled = $derived(isDrop(open) || open === 'menu' || contactLit);
+	const clear = $derived(overPicture && !panelled);
 	/** the ground the line stands on (none: the page's) */
-	const sky = $derived(clear ? under : isDrop(open) || open === 'menu' ? undefined : beneath);
+	const sky = $derived(clear ? under : panelled ? undefined : beneath);
 	/** day or night, as the line's words are inked */
-	const ink = $derived(sky ?? (theme.mode === 'light' ? 'day' : 'night'));
+	const ink = $derived.by(() => {
+		if (sky === 'day' || sky === 'night') return sky;
+		if (sky === 'scene') return theme.day ? 'day' : 'night';
+		return theme.mode === 'light' ? 'day' : 'night';
+	});
 
 	/**
 	 * A short line of a narrow column, split so that its end is kept in one piece: the last two words,
@@ -241,8 +263,19 @@
 			const r = el.getBoundingClientRect();
 			return r.top <= h && r.bottom > h;
 		});
-		overPicture = !!at;
 		if (at) under = skyOf(at);
+		// while a place by day and one at night are seen about as much as each other (the stage marks it), no
+		// ink reads on the mixed ground: the line then stands on the page's ground until one of them has the
+		// stage (one turn of its ink each way, not a turn at the middle of the crossing as well)
+		if (at?.closest('[data-mixed]')) {
+			overPicture = false;
+			beneath = undefined;
+			return;
+		}
+		overPicture = !!at;
+		// an open panel lies over what is under the line: what was read before it opened is kept (read again
+		// once it closes)
+		if (open) return;
 		const below = document.elementFromPoint(innerWidth / 2, h + 1);
 		const ground = below && !node.contains(below) ? below.closest('[data-sky]') : null;
 		beneath = below && ground && ground.getAttribute('data-sky') !== 'page' ? skyOf(below) : undefined;
@@ -254,6 +287,14 @@
 	$effect(() => {
 		void theme.mode;
 		let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => headNode && measure(headNode))));
+		return () => cancelAnimationFrame(raf);
+	});
+	// a panel that closes uncovers the line's ground: read it again
+	$effect(() => {
+		if (open) return;
+		const n = headNode;
+		if (!n) return;
+		const raf = requestAnimationFrame(() => measure(n));
 		return () => cancelAnimationFrame(raf);
 	});
 	// When that turns, the words take the new ink at once, and so does the line's own ground: fading the one
@@ -408,7 +449,7 @@
 	};
 </script>
 
-<header class="top" class:clear class:panelled={isDrop(open) || open === 'menu'} data-sky={sky} {@attach head}>
+<header class="top" class:clear class:panelled data-sky={sky} {@attach head}>
 	<div class="wrap bar">
 		<!-- under the open sheet the keyboard stays with the sheet and its Close button -->
 		<a class="mark" href={site.to()} aria-label={t.home[lang]} tabindex={open === 'menu' ? -1 : undefined}><Wordmark size="m" /></a>
@@ -717,8 +758,9 @@
 		color: var(--ink-3);
 		transition: color 0.2s;
 	}
+	/* lit on the light ground (read from the document, so it is right before the page comes alive) */
 	.tone:hover,
-	.tone[aria-pressed='true'] {
+	:global(html[data-e1v3-theme='light']) .tone {
 		color: var(--ink);
 	}
 	.cwrap {

@@ -422,8 +422,12 @@ export class Points {
 			if (!p || v.alpha <= DRAWN || v.rect.w < 2 || v.rect.h < 2) continue;
 			const { lens, cell } = frameOf(p.def, p.plate, v.kind, v.rect, v.pose, p.rows);
 			const t = v.text;
-			// a door has the ground of its own place (as far as it has come in)
-			if (v.kind === 'door') this.glx.fill(v.rect, ground(this.sky + ((p.day ? 1 : 0) - this.sky) * Math.min(1, v.alpha)));
+			// a door has the ground of its own place (as far as it has come in); one whose ground is the canvas's
+			// draws straight over what is there, as at night, where nothing is filled
+			if (v.kind === 'door') {
+				const own = this.sky + ((p.day ? 1 : 0) - this.sky) * Math.min(1, v.alpha);
+				if (Math.abs(own - this.sky) > 0.001) this.glx.fill(v.rect, ground(own));
+			}
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, p.day ? 1 : 0);
 			const cyc = p.def.cycle;
 			const env = cyc ? smooth(0, 0.7, p.clock) * (1 - smooth(cyc - 1.7, cyc - 0.3, p.clock)) : 1;

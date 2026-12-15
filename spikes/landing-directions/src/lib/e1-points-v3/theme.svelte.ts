@@ -24,29 +24,58 @@ export const SKY = 'e1v3-sky';
 /** The places that have a day plate (the opening resolves into the first). */
 export const DAY_PLACES: ReadonlySet<TopicId> = new Set<TopicId>(['probabilistic', 'exergy']);
 
+/** the colour the browser gives its own frame, by ground */
+const LIGHT = '#ecf0f5', DARK = '#060d16';
+
 /**
  * Runs in the page's head before the body is read: the ground, the way, and whether the places are seen by day.
- * Kept as plain ES5 in one string, so that nothing has to load before it.
+ * Kept as plain ES5 in one string, so that nothing has to load before it. Each store is asked on its own, so a
+ * browser that keeps nothing (or refuses one store) still takes the address's way and the system's ground.
  */
-export const BOOT = `(function(){var d=document.documentElement,m='dark',w='a';try{var q=new URLSearchParams(location.search).get('tm');if(q==='a'||q==='b')sessionStorage.setItem('${WAY_KEY}',q);var s=sessionStorage.getItem('${WAY_KEY}');if(s==='a'||s==='b')w=s;var k=localStorage.getItem('${MODE_KEY}');m=k==='light'||k==='dark'?k:matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}catch(e){}d.setAttribute('data-e1v3-theme',m);d.setAttribute('data-e1v3-tm',w);d.setAttribute('data-e1v3-scene',m==='light'&&w==='a'?'day':'night')})()`;
+export const BOOT = `(function(){var d=document.documentElement,m,w='a',q=null,s=null,k=null;try{q=new URLSearchParams(location.search).get('tm')}catch(e){}if(q==='a'||q==='b'){w=q;try{sessionStorage.setItem('${WAY_KEY}',q)}catch(e){}}else{try{s=sessionStorage.getItem('${WAY_KEY}')}catch(e){}if(s==='a'||s==='b')w=s}try{k=localStorage.getItem('${MODE_KEY}')}catch(e){}if(k==='light'||k==='dark')m=k;else{try{m=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}catch(e){m='dark'}}d.setAttribute('data-e1v3-theme',m);d.setAttribute('data-e1v3-tm',w);d.setAttribute('data-e1v3-scene',m==='light'&&w==='a'?'day':'night');var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute('content',m==='light'?'${LIGHT}':'${DARK}')})()`;
 
 /** BOOT as the element the page's head carries (its closing tag escaped, so no reader of a component takes it for one). */
 export const BOOT_TAG = `<script>${BOOT}<\/script>`;
 
-/** What BOOT does, for a page whose head has not run it (one reached from a page of another site of the hub). */
-const settle = () => {
-	const d = document.documentElement;
-	let m: Mode = 'dark', w: Way = 'a';
+/** The way the address names, if it names one. */
+const wayOf = (search: string): Way | null => {
+	const q = new URLSearchParams(search).get('tm');
+	return q === 'a' || q === 'b' ? q : null;
+};
+
+/** What the reader chose for the ground, if anything (a store that refuses is as one that keeps nothing). */
+const chosenMode = (): Mode | null => {
 	try {
-		const q = new URLSearchParams(location.search).get('tm');
-		if (q === 'a' || q === 'b') sessionStorage.setItem(WAY_KEY, q);
-		const s = sessionStorage.getItem(WAY_KEY);
-		if (s === 'a' || s === 'b') w = s;
 		const k = localStorage.getItem(MODE_KEY);
-		m = k === 'light' || k === 'dark' ? k : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+		return k === 'light' || k === 'dark' ? k : null;
 	} catch {
-		/* a browser that keeps nothing has the night and the first way */
+		return null;
 	}
+};
+
+/** What BOOT does, settled again each time the site is entered (a page reached by the router has not run the
+ *  head's script, and the address may name another way than when the site was last left). */
+const settle = (kept?: Mode) => {
+	const d = document.documentElement;
+	let w: Way = 'a';
+	const q = wayOf(location.search);
+	if (q) {
+		w = q;
+		try {
+			sessionStorage.setItem(WAY_KEY, q);
+		} catch {
+			/* kept for this page only */
+		}
+	} else {
+		try {
+			const s = sessionStorage.getItem(WAY_KEY);
+			if (s === 'a' || s === 'b') w = s;
+		} catch {
+			/* the first way */
+		}
+	}
+	// a choice the store refused to keep still holds while the page lives (`kept`)
+	const m: Mode = chosenMode() ?? kept ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
 	d.setAttribute('data-e1v3-theme', m);
 	d.setAttribute('data-e1v3-tm', w);
 	d.setAttribute('data-e1v3-scene', m === 'light' && w === 'a' ? 'day' : 'night');
@@ -80,19 +109,13 @@ class Theme {
 		const w = d.getAttribute('data-e1v3-tm');
 		if (m === 'light' || m === 'dark') this.mode = m;
 		if (w === 'a' || w === 'b') this.way = w;
-		try {
-			const k = localStorage.getItem(MODE_KEY);
-			this.chosen = k === 'light' || k === 'dark';
-		} catch {
-			this.chosen = false;
-		}
+		this.chosen ||= chosenMode() !== null;
 	}
 
-	/** Reads what the head's script settled (a page reached from another site's page has had no such script: it is
-	 *  settled here then), and follows the system while the reader has not chosen. */
+	/** Settles the ground and the way again as the site is entered (the head's script ran only if the page was
+	 *  loaded whole), and follows the system while the reader has not chosen. Run once per entering. */
 	start() {
-		const d = document.documentElement;
-		if (!d.hasAttribute('data-e1v3-theme')) settle();
+		settle(this.chosen ? this.mode : undefined);
 		this.read();
 		this.paint();
 		const sys = matchMedia('(prefers-color-scheme: light)');
@@ -101,6 +124,20 @@ class Theme {
 		};
 		sys.addEventListener('change', follow);
 		return () => sys.removeEventListener('change', follow);
+	}
+
+	/** The way an address within the site names, taken as the site's way from then on (none named: kept). */
+	follow(search: string) {
+		const q = wayOf(search);
+		if (!q || q === this.way) return;
+		try {
+			sessionStorage.setItem(WAY_KEY, q);
+		} catch {
+			/* kept for this page only */
+		}
+		this.way = q;
+		document.documentElement.setAttribute('data-e1v3-tm', q);
+		this.paint();
 	}
 
 	/** Sets the ground; `keep`: the reader chose it, and it is kept for the next visit. */
@@ -125,7 +162,7 @@ class Theme {
 		requestAnimationFrame(() => requestAnimationFrame(() => d.removeAttribute('data-e1v3-turning')));
 		d.setAttribute('data-e1v3-theme', this.mode);
 		d.setAttribute('data-e1v3-scene', this.day ? 'day' : 'night');
-		document.querySelector('meta[name="theme-color"]')?.setAttribute('content', this.mode === 'light' ? '#ecf0f5' : '#060d16');
+		document.querySelector('meta[name="theme-color"]')?.setAttribute('content', this.mode === 'light' ? LIGHT : DARK);
 	}
 
 	toggle() {

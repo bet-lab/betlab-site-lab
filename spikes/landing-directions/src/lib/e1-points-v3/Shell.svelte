@@ -5,7 +5,7 @@
 	import '@fontsource-variable/hanken-grotesk/wght.css';
 	import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 	import './style.css';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { goto, onNavigate, preloadData } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
@@ -40,9 +40,15 @@
 			search = kept.length ? `?${kept.join('&')}` : '';
 		}
 	});
-	// The ground the head's script settled (BOOT, before anything was drawn) is read once the page is alive, and
-	// follows the system's from then on while the reader has not chosen one.
-	$effect(() => theme.start());
+	// The ground the head's script settled (BOOT, before anything was drawn) is settled again once the page is
+	// alive (a page reached by the router has not run it), once per entering of the site, and follows the
+	// system's from then on while the reader has not chosen one.
+	$effect(() => untrack(() => theme.start()));
+	// an address within the site that names a way takes it
+	$effect(() => {
+		const s = page.url.search;
+		untrack(() => theme.follow(s));
+	});
 
 	// The document follows the reader from one language to the other, and is handed back as it was
 	// on leaving the site.
