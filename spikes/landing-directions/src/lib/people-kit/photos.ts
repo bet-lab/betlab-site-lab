@@ -25,13 +25,11 @@ const fromHere = (u: string) => !/^([a-z][a-z0-9+.-]*:|\/)/i.test(u);
  * later (a wider window, a sharper screen) or loading a picture that was waiting to come near, would read those
  * addresses from the new place and find nothing. So the picture's addresses are made whole once, when the scripts
  * first hold it and the page is still the one they were written for; a picture drawn by the scripts already has whole
- * ones and is left as it is. A member's picture carries this step with it (spread on its <img>).
+ * ones and is left as it is. The address written back is the whole one, with its host (so a path that would read as
+ * another host cannot). A member's picture carries this step with it (spread on its <img>).
  */
 const pin = (img: HTMLImageElement | HTMLSourceElement, base: string) => {
-	const whole = (u: string) => {
-		const at = new URL(u, base);
-		return at.pathname + at.search + at.hash;
-	};
+	const whole = (u: string) => new URL(u, base).href;
 	const src = img.getAttribute('src');
 	if (src && fromHere(src)) img.setAttribute('src', whole(src));
 	const set = img.getAttribute('srcset');
@@ -41,22 +39,26 @@ const pin = (img: HTMLImageElement | HTMLSourceElement, base: string) => {
 		img.setAttribute('srcset', found.map(([u, d]) => [fromHere(u) ? whole(u) : u, d].filter(Boolean).join(' ')).join(', '));
 };
 
-/** A srcset's candidates as the browser reads them: an address runs to the first space (a comma inside it is part of
- *  it; commas at its end close the candidate), then a width or density, or (a lone file) nothing, up to the next comma. */
+/** HTML's whitespace in a srcset (ASCII only: a no-break space is part of an address). */
+const SPACE = /[\t\n\f\r ]/;
+
+/** A srcset's candidates as the browser reads them (descriptors as this site writes them, without parentheses): an
+ *  address runs to the first space (a comma inside it is part of it; commas at its end close the candidate), then a
+ *  width or density, or (a lone file) nothing, up to the next comma. */
 const candidates = (set: string) => {
 	const found: [string, string][] = [];
 	let i = 0;
 	while (i < set.length) {
-		while (i < set.length && /[\s,]/.test(set[i])) i++;
+		while (i < set.length && /[\t\n\f\r ,]/.test(set[i])) i++;
 		if (i >= set.length) break;
 		let j = i;
-		while (j < set.length && !/\s/.test(set[j])) j++;
+		while (j < set.length && !SPACE.test(set[j])) j++;
 		let u = set.slice(i, j);
 		let d = '';
 		if (/,$/.test(u)) u = u.replace(/,+$/, '');
 		else {
 			const k = set.indexOf(',', j);
-			d = set.slice(j, k < 0 ? set.length : k).trim();
+			d = set.slice(j, k < 0 ? set.length : k).replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
 			j = k < 0 ? set.length : k + 1;
 		}
 		found.push([u, d]);
