@@ -314,7 +314,8 @@ void main() {
 	float grow = mix(0.7, 1.3, k);
 	float size = uDotPx * aB.y * mix(0.5, 1.0, tail) * grow;
 	// the air runs on to the top of the screen, but under the head line it keeps a fifth of its light and under the
-	// words a tenth (the whole mask; the other dots take three quarters of it), so the words stay clear of it
+	// words a tenth (the whole mask, as the brightest dots of a picture take it; the flow takes three quarters), so
+	// the words stay clear of it
 	finish(scr, size, 0.0, col, a * vis * pow(tail, 1.3) * uFlowA, 1.0);
 }
 `;
