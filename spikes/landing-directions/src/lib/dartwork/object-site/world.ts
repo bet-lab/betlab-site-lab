@@ -112,15 +112,24 @@ export function frame(w: number, h: number): Frame {
 
 /** The highest glass on the wall (the turbines' blade tips), from the top of the plate. */
 const HIGHEST = Math.min(...SPECS.flatMap((spec) => (spec.top === undefined ? [] : [spec.top])));
-/** How far below the top of the stage the highest glass must stand for its caption to be read above it,
- *  under the header, in pixels. */
-const HEADROOM = 140;
 
-/** Whether a stage of this size holds its captions above the glass. A stage wide for its height shows
- *  the plates large and crops their tops; past this, the page is laid out still. */
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Where the bottom of a field's heading falls on a stage of this size, in pixels from its top, as the
+ *  stage's styles set it: under the header (72px at most), a name on one line, and two lines under it.
+ *  This is the turbines' heading; the other fields' glass stands lower. */
+function headingBottom(w: number, h: number) {
+	const name = clamp(Math.min(w * 0.03, h * 0.05), 24, 40) * 1.14;
+	const line = clamp(w * 0.012, 15, 17) * 1.5;
+	return 72 + clamp(h * 0.055, 18, 60) + name + clamp(h * 0.016, 10, 14) + 2 * line;
+}
+
+/** Whether a stage of this size holds a field's heading above its glass, with 16px between them. A stage
+ *  wide for its height shows the plates large and crops their tops; past this, the page is laid out
+ *  still. */
 export function holdsWords(w: number, h: number) {
 	const f = frame(w, h);
-	return f.pt + f.hp * HIGHEST >= HEADROOM;
+	return f.pt + f.hp * HIGHEST >= headingBottom(w, h) + 16;
 }
 
 // --- The scroll script -------------------------------------------------------------------------
