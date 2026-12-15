@@ -10,6 +10,7 @@
 	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { addressOf, carry, depart, forget, lastMove, moved, read, setSite } from './context.js';
+	import { asked, keep } from './readings.svelte.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 	import { BOOT_TAG, theme } from './theme.svelte.js';
@@ -33,6 +34,8 @@
 				return k;
 			}
 		};
+		// the ways of the places follow the address (readings.svelte.ts), and the site's links keep them (`to`)
+		asked.search = page.url.search;
 		const parts = page.url.search.slice(1).split('&');
 		if (!parts.some((part) => key(part) === 'prob')) search = page.url.search;
 		else {
@@ -64,7 +67,9 @@
 			return search;
 		},
 		to: (path = '', terms = {}) => {
-			const q = new URLSearchParams(terms).toString();
+			const query = new URLSearchParams(keep());
+			for (const [k, v] of Object.entries(terms)) query.set(k, v);
+			const q = query.toString();
 			return addressOf(at.lang, path) + (q ? `?${q}` : '');
 		}
 	});

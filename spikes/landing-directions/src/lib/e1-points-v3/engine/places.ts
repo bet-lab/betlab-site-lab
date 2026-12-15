@@ -1,6 +1,7 @@
 // The five places of the site, one for each research area: which plate each stands on, how the
 // camera looks at it, and which dots work there.
 import type { TopicId } from '#lib/site/topics.js';
+import { readingOf } from '../readings.svelte.js';
 import type { Chart } from './clear.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
@@ -66,14 +67,43 @@ export type Place = {
 	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
 	/** `head`: the dots are drawn for the head of the area's page (which has its own drawing) */
 	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look, head: boolean) => FlowData;
+	/** the place has air that moves as computed (see air.ts): the distance of its near building and of its
+	 *  far one, and the u between which one gives way to the other */
+	air?: [number, number, number, number];
+	/** the file of the ways its air takes */
+	ways?: string;
+	/** dots drawn for each way, a head and what trails it (air.ts TRAIL when not given): the trail of a
+	 *  fast dot reaches further back, so a longer one shows the speed */
+	trail?: number;
+	/** what the colour of the air's dots tells: 0 the area's one colour (more of the quantity, deeper),
+	 *  1 the wind's speed (still air dim and blue, fast air bright), 2 the air's temperature (cool to warm) */
+	tone?: 0 | 1 | 2;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
+	/** the share of the dark sky's dots kept (a film needs more of them to carry its light) */
+	night?: number;
 	/** where the place has a chart that must keep clear of its words and stay whole in the window (clear.ts): the
 	 *  stage's chart, and the one at the head of the area's page */
 	clear?: { work: Chart; head: Chart };
+	/** a place that can be seen in more than one way: the address names one (`?key=way`), the first is
+	 *  shown without one (readings.svelte.ts names them); what each of the other ways changes */
+	readings?: { each: Record<string, Partial<Place>> };
 };
 
 const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
+
+/** What the ways of the fifth place that show its computed air share: the near building and the far one, and the
+ *  camera where the photograph was taken (the air is computed for this view); the wet ground and the room's own
+ *  light step back. */
+const computed: Partial<Place> = {
+	air: [3.4, 7.6, 0.47, 0.56],
+	dim: [0.55, 0.86, 0],
+	work: {
+		wide: { cam: [0, 0, 0], shift: [0.035, -0.03], focus: 3.5, aperture: 0.003 },
+		phone: { cam: [0, 0, 0], shift: [0.29, -0.04], focus: 3.5, aperture: 0.003 },
+		door: { cam: [0, 0, 0], shift: [0.06, -0.1], focus: 3.5, aperture: 0.003, zoom: 1.4 }
+	}
+};
 
 /** a chart's time from u0 through now (halfway along) to u1, its values from base up to top */
 const span = (u0: number, u1: number, base: number, top: number, tall: boolean): ChartSpec => ({
@@ -228,8 +258,32 @@ export const places: Place[] = [
 		},
 		band: [0.56, 0.36],
 		build: () => none(),
-		video: 's6-wind'
+		video: 's6-wind',
+		readings: {
+			each: {
+				// the wind's speed: dots spread through the air, their colour and the length of their trails
+				// telling how fast the air moves there
+				d: { ...computed, video: undefined, ways: 's6-speed.bin', trail: 10, tone: 1 },
+				// the air's temperature: a film of the computed temperature colours the place's own dots, which
+				// stay where they are while the warmth moves through them, and dots spread through the air move
+				// with it, each telling the temperature of the air it is in
+				e: { ...computed, ways: 's6-warmth.bin', trail: 7, tone: 2, video: 's6-heat', night: 0.95, dim: [0.4, 0, 0] },
+				// warmth carried by the wind: dots let go where the air is warmed, where cold air comes in and in
+				// the warm air the gusts bring, each carrying its warmth and cooling as it mixes
+				f: { ...computed, video: undefined, ways: 's6-heat.bin', trail: 9, tone: 2 }
+			}
+		}
 	}
 ];
 
-export const placeOf = (id: TopicId): Place => places.find((q) => q.id === id)!;
+const read = new Map<string, Place>();
+export const placeOf = (id: TopicId): Place => {
+	const p = places.find((q) => q.id === id)!;
+	// the drawing reads the address itself: it may start before the site has read the query
+	const v = readingOf(id, typeof location === 'undefined' ? '' : location.search);
+	if (!v || !p.readings?.each[v]) return p;
+	const key = `${id}:${v}`;
+	let made = read.get(key);
+	if (!made) read.set(key, (made = { ...p, ...p.readings.each[v] }));
+	return made;
+};

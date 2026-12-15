@@ -6,7 +6,7 @@
 	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media, spanOf, still, WIDE } from './context.js';
-	import { say } from './copy.js';
+	import { sceneOf } from './copy.js';
 	import { clearing, CLEAR, linesOf, REACH } from './engine/clear.js';
 	import { LENS_K } from './engine/cloud.js';
 	import { frameOf, Points, watchRatio } from './engine/engine.js';
@@ -263,7 +263,7 @@
 <section class="hero" data-e1v3-under data-e1v3-hero data-sky="night" {@attach scene}>
 	<picture class="poster">
 		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} {@attach pinned} />
-		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={sceneOf(topic.id, lang)} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">

@@ -3,6 +3,7 @@
 import { getContext, setContext } from 'svelte';
 import { asset, resolve } from '$app/paths';
 import type { Lang, TopicId } from '#lib/site/topics.js';
+import { otherOf } from './readings.svelte.js';
 
 export const ROOT = '/sites/betlab/e1-points-v3/';
 const KEY = Symbol('e1-points-v3');
@@ -12,7 +13,10 @@ const address = resolve as unknown as (path: string) => string;
 
 export type Site = {
 	readonly lang: Lang;
-	/** The address of a page of the site in the current language ('' is the landing), with the given terms as its query. */
+	/**
+	 * The address of a page of the site in the current language ('' is the landing). It keeps the part of the
+	 * query that picks the ways of the places (readings.svelte.ts), and adds the given terms.
+	 */
 	to: (path?: string, terms?: Record<string, string>) => string;
 	/** The page under the site's root that is open, without the language ('research/', ''). */
 	readonly path: string;
@@ -65,9 +69,12 @@ export const stillY = (id: TopicId) => `50% ${(CHARTS[id]?.top ?? 0.5) * 100}%`;
 /**
  * The still picture of an area's place: the small upright one, the wide one, the tall one. `head`: the one for the
  * head of the area's page, which a place with a chart shows from a view of its own (head-wide-probabilistic.webp).
+ * A place shown another way than its first (readings.svelte.ts) has its own (wide-environment-e.webp).
  */
-export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) =>
-	media(`${head && cut !== 'door' && CHARTS[id] ? 'head-' : ''}${cut}-${id}.webp`);
+export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) => {
+	const v = otherOf(id);
+	return media(`${head && cut !== 'door' && CHARTS[id] ? 'head-' : ''}${cut}-${id}${v ? `-${v}` : ''}.webp`);
+};
 
 /** The shape of every wide still (1920 × 1056). */
 export const WIDE = 1920 / 1056;
