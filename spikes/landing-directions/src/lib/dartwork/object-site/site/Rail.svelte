@@ -84,7 +84,10 @@
 		position: relative;
 		margin-inline: calc(-1 * var(--gutter));
 	}
+	/* Room over the items for the ring of a focused one, taken back from the space above the rail. */
 	.scroller {
+		padding-top: 8px;
+		margin-top: -8px;
 		overflow-x: auto;
 		overscroll-behavior-x: contain;
 		scroll-padding-inline: var(--gutter);

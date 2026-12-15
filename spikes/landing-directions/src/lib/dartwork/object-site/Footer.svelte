@@ -143,10 +143,12 @@
 	.legal p:last-child {
 		margin-left: auto;
 	}
-	/* The name and the registration number each stay on one line. Between them on one line, a point;
-	   where the line breaks, none. Every item carries its point before it (as wide as " · " was, 0.5em),
-	   and the row starts that far to the left of the column, behind an edge that hides it: an item that
-	   begins a line has its point beyond the edge. The point is only drawn, not read. */
+	/* The name and the registration number each go to a new line whole rather than break; only one
+	   wider than the whole column breaks inside. Between them on one line, a point; where the line
+	   breaks, none. Every item carries its point in a room before it (as wide as " · " was, 0.5em), and
+	   the row starts that far to the left of the column, behind an edge that hides it: an item that
+	   begins a line has its point beyond the edge, and a line it continues on starts after the room,
+	   inside the edge. The point is only drawn, not read. */
 	.reg {
 		overflow: hidden;
 	}
@@ -156,11 +158,12 @@
 		margin-left: -0.5em;
 	}
 	.items > span {
-		white-space: nowrap;
+		padding-left: 0.5em;
 	}
 	.items > span::before {
 		display: inline-block;
 		width: 0.5em;
+		margin-left: -0.5em;
 		text-align: center;
 		content: '·';
 		content: '·' / '';

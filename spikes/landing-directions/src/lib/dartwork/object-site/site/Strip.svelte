@@ -83,13 +83,14 @@
 	/* On a narrow screen the row scrolls sideways under the finger (and, focused, under the arrow
 	   keys). Each window is wide enough for "Probabilistic forecasting" on one line at 360px. */
 	@media (max-width: 859.98px) {
-		/* Room under the names for the ring of the focus, taken back from the space below the row. */
+		/* Room over the windows and under the names for the rings of the focus (the row's and a
+		   window's), taken back from the space around the row. */
 		.row {
 			overflow-x: auto;
 			scroll-snap-type: x mandatory;
 			scrollbar-width: none;
-			padding-bottom: 8px;
-			margin-bottom: -8px;
+			padding: 4px 0 8px;
+			margin: -4px 0 -8px;
 		}
 		.row::-webkit-scrollbar {
 			display: none;
