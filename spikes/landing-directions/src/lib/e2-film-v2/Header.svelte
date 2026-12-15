@@ -31,9 +31,10 @@
 	/** The panel was opened by a mouse resting on its name, so a press on the name keeps it open. */
 	let byHover = false;
 	/** What is behind the line: a film frame, the film's slate (the doors, the foot), or paper. The line measures it
-	 *  once the page runs; until then (and with scripts off) People and Contact, which open on paper, start on paper so
-	 *  that the line's words are dark on it. Every other page starts on the film, as before. */
-	let ground = $state<'film' | 'slate' | 'paper'>(['people', 'contact'].includes(site.path.split('/')[0]) ? 'paper' : 'film');
+	 *  once the page runs; until then (and with scripts off) it starts on what the page opens on, so that its words
+	 *  are never white on paper: the landing and an area's page open on a film frame, every other page on paper. */
+	const opensOnFilm = (path: string) => path === '' || /^research\/[^/]+\/$/.test(path);
+	let ground = $state<'film' | 'slate' | 'paper'>(opensOnFilm(site.path) ? 'film' : 'paper');
 
 	const section = $derived(site.path.split('/')[0] || 'home');
 	/** A name stands for the page it opens there, and for the part it heads below it (an area's page, a post). */
