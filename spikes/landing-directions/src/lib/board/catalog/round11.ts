@@ -298,10 +298,10 @@ export const elements: BoardElement[] = [
 	{
 		study: 'e1-points-v3',
 		n: 6,
-		title: '폭풍의 영상을 옮기는 점',
-		what: '낮은 파빌리온의 불 켜진 방과 높은 건물 앞으로, 돌풍에 몰리는 비와 날리는 김을 점이 옮긴다. 스크롤.',
+		title: '바람의 빠르기를 그리는 점',
+		what: '낮은 파빌리온과 높은 건물 둘레의 공기 속 점이 기류를 따라 흐른다. 지붕 위와 모서리를 지나는 빠른 바람은 밝고 길게, 고인 공기는 짙은 파랑으로 짧게. 스크롤.',
 		role: 'figure',
-		device: ['photo', 'video', 'dots'],
+		device: ['photo', 'dots'],
 		topic: 'general',
 		at: 6.28,
 		span: [5.78, 6.78],

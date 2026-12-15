@@ -15,8 +15,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
 	import { getSite, media, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
-	import { sceneOf, say } from './copy.js';
-	import { keep as ways } from './readings.svelte.js';
+	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { clearing, CLEAR, linesOf } from './engine/clear.js';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
@@ -569,7 +568,7 @@
 				<img
 					src={still(topic.id, phone ? 'tall' : 'wide')}
 					style:object-position={stillY(topic.id)}
-					alt={sceneOf(topic.id, lang)}
+					alt={say.scenes[topic.id][lang]}
 					width={phone ? 780 : 1920}
 					height={phone ? 1486 : 1056}
 					loading="lazy"
@@ -585,9 +584,8 @@
 	<div data-e1v3-rest>{@render children?.()}</div>
 	{@render list()}
 {:else}
-	<!-- a window that crosses between wide and phone, or a new way of showing a place (the address), builds the stage
-	     anew: its dots, views and stills together -->
-	{#key `${phone} ${ways()}`}
+	<!-- a window that crosses between wide and phone builds the stage anew: its dots, views and stills together -->
+	{#key phone}
 		<!-- the places stay at night on either ground: the stage stands on the night's -->
 		<div class="track" class:e1v3-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} data-sky="night" {@attach run}>
 			<div class="pin">
@@ -617,7 +615,7 @@
 						<li>
 							<a href={site.to(`research/${topic.slug}/`)}>
 								<span class="pic" data-e1v3-pic>
-									<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="600" height="750" loading="lazy" decoding="async" />
+									<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
 								</span>
 								<span class="txt">
 									<strong lang="en">{topic.name}</strong>

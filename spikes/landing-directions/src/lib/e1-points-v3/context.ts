@@ -3,7 +3,6 @@
 import { getContext, setContext } from 'svelte';
 import { asset, resolve } from '$app/paths';
 import type { Lang, TopicId } from '#lib/site/topics.js';
-import { otherOf } from './readings.svelte.js';
 
 export const ROOT = '/sites/betlab/e1-points-v3/';
 const KEY = Symbol('e1-points-v3');
@@ -13,10 +12,7 @@ const address = resolve as unknown as (path: string) => string;
 
 export type Site = {
 	readonly lang: Lang;
-	/**
-	 * The address of a page of the site in the current language ('' is the landing). It keeps the part of the
-	 * query that picks the ways of the places (readings.svelte.ts), and adds the given terms.
-	 */
+	/** The address of a page of the site in the current language ('' is the landing), with the given terms as its query. */
 	to: (path?: string, terms?: Record<string, string>) => string;
 	/** The page under the site's root that is open, without the language ('research/', ''). */
 	readonly path: string;
@@ -66,15 +62,16 @@ export const spanOf = (id: TopicId, head = false): Span | undefined => CHARTS[id
  *  its middle, or near its top where its chart stands there — so that a low frame keeps the chart whole. */
 export const stillY = (id: TopicId) => `50% ${(CHARTS[id]?.top ?? 0.5) * 100}%`;
 
+/** A place drawn here otherwise than on E1 v2, whose stills (in the same folder) carry a name of their own: the
+ *  environment's moving wind (wide-environment-d.webp), where E1 v2 has its storm. */
+const OWN: Partial<Record<TopicId, string>> = { environment: '-d' };
+
 /**
  * The still picture of an area's place: the small upright one, the wide one, the tall one. `head`: the one for the
  * head of the area's page, which a place with a chart shows from a view of its own (head-wide-probabilistic.webp).
- * A place shown another way than its first (readings.svelte.ts) has its own (wide-environment-e.webp).
  */
-export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) => {
-	const v = otherOf(id);
-	return media(`${head && cut !== 'door' && CHARTS[id] ? 'head-' : ''}${cut}-${id}${v ? `-${v}` : ''}.webp`);
-};
+export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) =>
+	media(`${head && cut !== 'door' && CHARTS[id] ? 'head-' : ''}${cut}-${id}${OWN[id] ?? ''}.webp`);
 
 /** The shape of every wide still (1920 × 1056). */
 export const WIDE = 1920 / 1056;
