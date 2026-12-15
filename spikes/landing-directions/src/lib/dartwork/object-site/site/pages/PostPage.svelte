@@ -8,6 +8,7 @@
 	import Meta from '../Meta.svelte';
 	import Pager from '../Pager.svelte';
 	import { getSite } from '../nav.js';
+	import { scrollBoxes } from '../scroll.js';
 	import { tidyHtml } from '../wrap.js';
 
 	let { item }: { item: Post } = $props();
@@ -20,13 +21,14 @@
 	// trailing slash is always there), so the prerendered page and the browser build the same HTML:
 	// `resolve` and `asset` give relative paths in the one and root paths in the other.
 	// WebKit does not scroll a formula itself, so each formula on its own line stands in a box that does
-	// (a span made a block: a formula may stand inside a paragraph).
+	// (a span made a block: a formula may stand inside a paragraph), and so does each table. A box that
+	// runs past the column takes the keyboard's focus (scroll.ts).
 	const body = $derived(
 		tidyHtml(
 			(BODIES[item.slug] ?? '')
 				.replaceAll('{site}', '../../')
 				.replaceAll('{media}', `../../../media/object-site-io/blog/${item.slug}`),
-			{ box: 'formula' }
+			{ box: 'formula', tableBox: 'table-box' }
 		)
 	);
 </script>
@@ -48,7 +50,7 @@
 		<h2>Topics</h2>
 		<p>{item.tags.join(' · ')}</p>
 	{/snippet}
-	<div class="post">
+	<div class="post" {@attach scrollBoxes({ '.formula': 'Formula', '.table-box': 'Table', pre: 'Code' })}>
 		<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 		{@html body}
 	</div>
@@ -88,11 +90,11 @@
 		border: 0;
 		border-top: 1px solid var(--line);
 	}
-	.post :global(table) {
-		display: block;
-		width: 100%;
+	.post :global(.table-box) {
 		margin: 0 0 24px;
 		overflow-x: auto;
+	}
+	.post :global(table) {
 		border-collapse: collapse;
 		font-size: 15px;
 		line-height: 1.45;
@@ -122,6 +124,11 @@
 		display: block;
 		margin: 20px 0;
 		overflow-x: auto;
+	}
+	/* A box that scrolls, reached by the keyboard: the same ring as a link's, around the box. */
+	.post :global(:is(.formula, .table-box, pre):focus-visible) {
+		outline: 2px solid #fff;
+		outline-offset: 4px;
 	}
 	.post :global(strong) {
 		color: var(--text);

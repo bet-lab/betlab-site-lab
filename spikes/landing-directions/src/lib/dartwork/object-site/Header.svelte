@@ -148,7 +148,7 @@
 
 <div class="head" class:solid class:landing {@attach watch}>
 	<header>
-		<a class="home" href={site.to()} aria-label="dartwork, home">
+		<a class="home" href={site.to()} aria-label="Dartwork, home">
 			<Wordmark height={18} />
 		</a>
 

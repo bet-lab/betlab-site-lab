@@ -20,6 +20,9 @@ const PICTURE: Record<PlateId, string> = {
 
 export const pictureOf = (id: PlateId) => PICTURE[id];
 
+/** The card a shared link shows (1200 × 630): the first plate lit, with the wordmark and the first line. */
+export const CARD = file('sites/dartwork/media/object-site/og.png');
+
 export const plateSrc: PlateSource = (id, kind, width) =>
 	file(`sites/dartwork/media/${pictureOf(id)}-${kind}-${width}.webp`);
 

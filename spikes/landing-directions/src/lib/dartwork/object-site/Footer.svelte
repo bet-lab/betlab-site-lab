@@ -14,7 +14,7 @@
 <footer>
 	<div class="top">
 		<div class="lead">
-			<a class="home" href={site.to()} aria-label="dartwork, home"><Wordmark height={20} /></a>
+			<a class="home" href={site.to()} aria-label="Dartwork, home"><Wordmark height={20} /></a>
 			<p class="mail"><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
 		</div>
 		<nav aria-label="Sitemap">
@@ -46,7 +46,7 @@
 	</div>
 	<div class="legal">
 		<p>© {year} {COMPANY.legal} All rights reserved.</p>
-		<p class="reg"><span class="nw">{COMPANY.ceo}</span> · <span class="nw">{COMPANY.registration}</span></p>
+		<p class="reg"><span class="items"><span>{COMPANY.ceo}</span><span>{COMPANY.registration}</span></span></p>
 		<p>{COMPANY.office}</p>
 	</div>
 </footer>
@@ -143,9 +143,30 @@
 	.legal p:last-child {
 		margin-left: auto;
 	}
-	/* The name and the registration number each stay on one line. */
-	.nw {
-		white-space: nowrap;
+	/* The name and the registration number each go to a new line whole rather than break; only one
+	   wider than the whole column breaks inside. Between them on one line, a point; where the line
+	   breaks, none. Every item carries its point in a room before it (as wide as " · " was, 0.5em), and
+	   the row starts that far to the left of the column, behind an edge that hides it: an item that
+	   begins a line has its point beyond the edge, and a line it continues on starts after the room,
+	   inside the edge. The point is only drawn, not read. */
+	.reg {
+		overflow: hidden;
+	}
+	.items {
+		display: flex;
+		flex-wrap: wrap;
+		margin-left: -0.5em;
+	}
+	.items > span {
+		padding-left: 0.5em;
+	}
+	.items > span::before {
+		display: inline-block;
+		width: 0.5em;
+		margin-left: -0.5em;
+		text-align: center;
+		content: '·';
+		content: '·' / '';
 	}
 	a:focus-visible {
 		outline: 2px solid #fff;

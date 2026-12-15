@@ -6,9 +6,11 @@
 <script lang="ts">
 	// Milestones as points along a beam of light that runs across the page and on past its edge: the
 	// newest on the left, lit amber, and the older ones after it. When they do not all fit, the row
-	// scrolls sideways along the beam, with a pair of buttons to step through it. The words of each
-	// point lead to its page.
+	// scrolls sideways along the beam, with a pair of buttons to step through it; the row itself then
+	// takes the keyboard's focus, so the arrow keys move it where Tab passes over links (Safari, see
+	// scroll.ts). The words of each point lead to its page.
 	import type { Attachment } from 'svelte/attachments';
+	import { scrollBox } from './scroll.js';
 
 	let { items, label }: { items: Moment[]; label: string } = $props();
 
@@ -56,7 +58,7 @@
 			</button>
 		</div>
 	{/if}
-	<div class="scroller" {@attach watch} onscroll={measure} role="region" aria-label={label}>
+	<div class="scroller" {@attach watch} {@attach scrollBox(label)} onscroll={measure}>
 		<ol class="track">
 			{#each items as item, i (item.href)}
 				<li class:newest={i === 0}>
@@ -76,13 +78,19 @@
 </div>
 
 <style>
+	/* Its own block, so the scroller's negative margin below does not carry the rail (and the paging
+	   buttons placed from it) up with it. */
 	.rail {
 		--d: clamp(26px, 2.4vw, 36px);
 		--beam-y: calc(var(--d) + 28px + 4.5px);
+		display: flow-root;
 		position: relative;
 		margin-inline: calc(-1 * var(--gutter));
 	}
+	/* Room over the items for the ring of a focused one, taken back from the space above the rail. */
 	.scroller {
+		padding-top: 8px;
+		margin-top: -8px;
 		overflow-x: auto;
 		overscroll-behavior-x: contain;
 		scroll-padding-inline: var(--gutter);
@@ -91,6 +99,10 @@
 	}
 	.scroller::-webkit-scrollbar {
 		display: none;
+	}
+	.scroller:focus-visible {
+		outline: 2px solid #fff;
+		outline-offset: -2px;
 	}
 	.track {
 		position: relative;

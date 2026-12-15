@@ -6,6 +6,8 @@
 	import { onNavigate } from '$app/navigation';
 	import Header from '../Header.svelte';
 	import Footer from '../Footer.svelte';
+	import { asset } from '$app/paths';
+	import { CARD } from '../media.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -29,6 +31,20 @@
 
 <svelte:head>
 	<meta name="theme-color" content="#1e1b1a" />
+	<!-- The icon is dartwork.io's own, as it is there (its d on navy). -->
+	<link rel="icon" type="image/png" sizes="32x32" href={asset('sites/dartwork/object-site/icon-32.png')} />
+	<link rel="icon" type="image/png" sizes="16x16" href={asset('sites/dartwork/object-site/icon-16.png')} />
+	<link rel="apple-touch-icon" href={asset('sites/dartwork/object-site/icon-180.png')} />
+	<!-- The card a shared link shows: the same picture on every page; each page gives its own title and
+	     description (Meta). The address is the site's own path until the site has its domain. -->
+	<meta property="og:site_name" content="Dartwork" />
+	<meta property="og:type" content="website" />
+	<meta property="og:image" content={CARD} />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="A glass rod on a dark floor, a beam of light split into a spectrum inside it, with the Dartwork wordmark and the line From an open question to a running system." />
+	<meta name="twitter:card" content="summary_large_image" />
+	<meta name="twitter:image" content={CARD} />
 </svelte:head>
 
 <div class="dw">
