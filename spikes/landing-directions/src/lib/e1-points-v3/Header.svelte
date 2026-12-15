@@ -556,9 +556,17 @@
 
 		<div class="right">
 			<button type="button" class="tone" aria-pressed={alive ? theme.mode === 'light' : undefined} aria-label={say.light[lang]} title={say.light[lang]} onclick={() => theme.toggle()}>
-				<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-					<circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5" />
-					<path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor" />
+				<svg class="moon" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+					<path d="M16.1 12.4A6.75 6.75 0 0 1 7.6 3.9a6.75 6.75 0 1 0 8.5 8.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+				</svg>
+				<svg class="sun" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+					<circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+					<path
+						d="M10 1.75v2M10 16.25v2M1.75 10h2M16.25 10h2M4.17 4.17l1.41 1.41M14.42 14.42l1.41 1.41M4.17 15.83l1.41-1.41M14.42 5.58l1.41-1.41"
+						stroke="currentColor"
+						stroke-width="1.5"
+						stroke-linecap="round"
+					/>
 				</svg>
 			</button>
 			<span class="lang" role="group" aria-label={t.language[lang]}>
@@ -741,7 +749,7 @@
 	.lang a:hover {
 		color: var(--ink);
 	}
-	/* the ground's button: a disc half of the ink, half of the ground */
+	/* the ground's button: the ground it stands for drawn, the moon or the sun */
 	.tone {
 		display: inline-flex;
 		align-items: center;
@@ -756,6 +764,14 @@
 	.tone:hover,
 	:global(html[data-e1v3-theme='light']) .tone {
 		color: var(--ink);
+	}
+	/* it shows the ground: the moon at night, the sun by day (read from the document too) */
+	.tone .sun,
+	:global(html[data-e1v3-theme='light']) .tone .moon {
+		display: none;
+	}
+	:global(html[data-e1v3-theme='light']) .tone .sun {
+		display: block;
 	}
 	.cwrap {
 		position: relative;
