@@ -160,11 +160,15 @@
 	/** the places that have a day plate are seen by day: a value of its own, so that turning the ground in the
 	 *  second way (where every place stays at night) leaves the stage as it is */
 	const sunlit = $derived(theme.day);
+	/** the stage has already run on this page (it is built anew because the ground turned) */
+	let ranBefore = false;
 
 	const run: Attachment<HTMLElement> = (track) => {
 		// whether the places that have a day plate are seen by day (read here, so that the stage is built anew
 		// for the other ground when it turns)
 		const day = sunlit;
+		const again = ranBefore;
+		ranBefore = true;
 		const byDay = (id: string) => day && DAY_PLACES.has(id as never);
 		const pin = track.querySelector<HTMLElement>('.pin')!;
 		// An engine that has gone leaves its canvas with a context that stays lost (the ground turned and the
@@ -363,8 +367,10 @@
 		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
 		io.observe(track);
 
-		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran)
-		let raf = 0, last = -1, at = -1, qa = 0;
+		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran);
+		// qa: how far the last place has drawn back into the doors — a stage built anew because the ground turned
+		// takes it where the page stands (-1), so doors already out do not fold in and out again
+		let raf = 0, last = -1, at = -1, qa = again ? -1 : 0;
 		const show = (el: HTMLElement, a: number, rise = 0) => {
 			el.style.opacity = a.toFixed(3);
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
@@ -411,7 +417,8 @@
 			const moving = at < 0 || Math.abs(target - at) > 0.0015;
 			at = at < 0 ? target : at + (target - at) * ease;
 			const p = at;
-			qa += (clamp01((back - (1 - EARLY)) / SHRINK) - qa) * ease;
+			const drawn = clamp01((back - (1 - EARLY)) / SHRINK);
+			qa = qa < 0 ? drawn : qa + (drawn - qa) * ease;
 			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
 			const eq = q * q * (3 - 2 * q);
 
@@ -503,9 +510,11 @@
 					seen += a;
 					if (byDay(v.id)) lit += a;
 				}
-				// (outside 15–85 % the ground is near enough to one of them that the head line's words, the lightest
-				// of them too, read on it at 3.8:1 or more)
-				const mix = seen > 0 && lit / seen > 0.15 && lit / seen < 0.85;
+				// It begins between 7 % and 90 % of daylight: short of that the ground is near enough to one of them that
+				// the head line's words, the lightest of them too, read on it at 4.7:1 or more. Once begun it lasts until
+				// 4 % or 94 %, so a reader stopped at the edge does not make the line come and go.
+				const share = seen > 0 ? lit / seen : -1;
+				const mix = mixed ? share > 0.04 && share < 0.94 : share > 0.07 && share < 0.9;
 				if (track.dataset.sky !== sky || mix !== mixed) {
 					track.dataset.sky = sky;
 					mixed = mix;

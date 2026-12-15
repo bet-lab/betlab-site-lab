@@ -54,10 +54,12 @@ const chosenMode = (): Mode | null => {
 };
 
 /** What BOOT does, settled again each time the site is entered (a page reached by the router has not run the
- *  head's script, and the address may name another way than when the site was last left). */
-const settle = (kept?: Mode) => {
+ *  head's script, and the address may name another way than when the site was last left). `unsaved`: a choice
+ *  of the ground the store refused to keep, which holds while the page lives, before anything the store has;
+ *  `way`: the way the page was on, for an address that names none where the tab's store keeps nothing. */
+const settle = (unsaved: Mode | null, way: Way) => {
 	const d = document.documentElement;
-	let w: Way = 'a';
+	let w: Way = way;
 	const q = wayOf(location.search);
 	if (q) {
 		w = q;
@@ -71,11 +73,10 @@ const settle = (kept?: Mode) => {
 			const s = sessionStorage.getItem(WAY_KEY);
 			if (s === 'a' || s === 'b') w = s;
 		} catch {
-			/* the first way */
+			/* the way the page was on */
 		}
 	}
-	// a choice the store refused to keep still holds while the page lives (`kept`)
-	const m: Mode = chosenMode() ?? kept ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+	const m: Mode = unsaved ?? chosenMode() ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
 	d.setAttribute('data-e1v3-theme', m);
 	d.setAttribute('data-e1v3-tm', w);
 	d.setAttribute('data-e1v3-scene', m === 'light' && w === 'a' ? 'day' : 'night');
@@ -88,6 +89,10 @@ class Theme {
 	way = $state<Way>('a');
 	/** the reader chose the ground (else it follows the system) */
 	chosen = $state(false);
+	/** the ground the reader chose that the store refused to keep (it holds while the page lives) */
+	private unsaved: Mode | null = null;
+	/** the latest turn of the ground: only its own frames end it */
+	private turns = 0;
 	constructor() {
 		if (typeof document !== 'undefined') this.read();
 	}
@@ -109,13 +114,13 @@ class Theme {
 		const w = d.getAttribute('data-e1v3-tm');
 		if (m === 'light' || m === 'dark') this.mode = m;
 		if (w === 'a' || w === 'b') this.way = w;
-		this.chosen ||= chosenMode() !== null;
+		this.chosen ||= this.unsaved !== null || chosenMode() !== null;
 	}
 
 	/** Settles the ground and the way again as the site is entered (the head's script ran only if the page was
 	 *  loaded whole), and follows the system while the reader has not chosen. Run once per entering. */
 	start() {
-		settle(this.chosen ? this.mode : undefined);
+		settle(this.unsaved, this.way);
 		this.read();
 		this.paint();
 		const sys = matchMedia('(prefers-color-scheme: light)');
@@ -147,8 +152,10 @@ class Theme {
 			this.chosen = true;
 			try {
 				localStorage.setItem(MODE_KEY, mode);
+				this.unsaved = null;
 			} catch {
-				/* a browser that keeps nothing still turns the page */
+				// a browser that keeps nothing still turns the page, and the choice holds while it lives
+				this.unsaved = mode;
 			}
 		}
 		this.paint();
@@ -158,8 +165,14 @@ class Theme {
 	private paint() {
 		const d = document.documentElement;
 		// the turn is at once: fades of different lengths would let words and their ground pass each other
+		// (two frames after the latest turn, however close the turns came)
+		const turn = ++this.turns;
 		d.setAttribute('data-e1v3-turning', '');
-		requestAnimationFrame(() => requestAnimationFrame(() => d.removeAttribute('data-e1v3-turning')));
+		requestAnimationFrame(() =>
+			requestAnimationFrame(() => {
+				if (turn === this.turns) d.removeAttribute('data-e1v3-turning');
+			})
+		);
 		d.setAttribute('data-e1v3-theme', this.mode);
 		d.setAttribute('data-e1v3-scene', this.day ? 'day' : 'night');
 		document.querySelector('meta[name="theme-color"]')?.setAttribute('content', this.mode === 'light' ? LIGHT : DARK);

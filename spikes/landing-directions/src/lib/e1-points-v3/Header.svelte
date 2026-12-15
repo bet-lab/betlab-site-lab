@@ -11,7 +11,7 @@
 	// the night and the day ground.
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
@@ -284,6 +284,12 @@
 	// a turn of the ground changes the ink of the picture under the line: it is read again once the stage has
 	// drawn a frame in the new ground (it names the ground of the place the reader is at on each frame)
 	let headNode: HTMLElement | undefined;
+	// the ground button tells whether it is pressed once the page has come alive: the page is written out at
+	// night, and before then it could only say so wrongly on a light page
+	let alive = $state(false);
+	$effect(() => {
+		alive = true;
+	});
 	$effect(() => {
 		void theme.mode;
 		let raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => headNode && measure(headNode))));
@@ -299,13 +305,20 @@
 	});
 	// When that turns, the words take the new ink at once, and so does the line's own ground: fading the one
 	// ground while the words are already in the other's ink would leave them unread for a moment.
+	// (two frames after the latest turn, however close the turns came)
 	let inked: 'day' | 'night' | undefined;
+	let cuts = 0;
 	$effect.pre(() => {
 		const now = ink;
 		const n = headNode;
 		if (n && inked && now !== inked) {
+			const cut = ++cuts;
 			n.setAttribute('data-cut', '');
-			requestAnimationFrame(() => requestAnimationFrame(() => n.removeAttribute('data-cut')));
+			requestAnimationFrame(() =>
+				requestAnimationFrame(() => {
+					if (cut === cuts) n.removeAttribute('data-cut');
+				})
+			);
 		}
 		inked = now;
 	});
@@ -392,7 +405,9 @@
 		addEventListener('scroll', onScroll, { passive: true });
 		addEventListener('resize', onScroll);
 		addEventListener(SKY, onScroll);
-		measure(node);
+		// (read once here, not followed: what the line stands on is read again by the listeners and effects above,
+		// and the line's handlers, with the control they remember, stay as they are when a panel opens)
+		untrack(() => measure(node));
 		// A page change moves a picture under the line again (or takes it away).
 		const stop = afterNavigateLater(() => measure(node));
 		return () => {
@@ -561,7 +576,7 @@
 		</nav>
 
 		<div class="right">
-			<button type="button" class="tone" aria-pressed={theme.mode === 'light'} aria-label={say.light[lang]} title={say.light[lang]} onclick={() => theme.toggle()}>
+			<button type="button" class="tone" aria-pressed={alive ? theme.mode === 'light' : undefined} aria-label={say.light[lang]} title={say.light[lang]} onclick={() => theme.toggle()}>
 				<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
 					<circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5" />
 					<path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor" />
