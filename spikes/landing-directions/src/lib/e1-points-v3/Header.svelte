@@ -289,6 +289,9 @@
 	$effect(() => {
 		alive = true;
 	});
+	const otherLang = $derived(lang === 'en' ? 'ko' : 'en');
+	/** the switch's name: what it shows (so it can be called by it), then where it leads */
+	const switchName = $derived(`${lang.toUpperCase()} · ${otherLang === 'ko' ? '한국어' : 'English'}`);
 	$effect(() => {
 		void theme.mode;
 		const n = headNode;
@@ -569,17 +572,10 @@
 					/>
 				</svg>
 			</button>
-			<span class="lang" role="group" aria-label={t.language[lang]}>
-				{#each ['en', 'ko'] as const as l (l)}
-					{#if l === lang}
-						<b aria-current="true">{l.toUpperCase()}</b>
-					{:else}
-						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}
-							>{l.toUpperCase()}</a
-						>
-					{/if}
-				{/each}
-			</span>
+			<!-- the language switch names the page's language, as the ground's button shows its ground; it leads to the other -->
+			<a class="lang" href={addressOf(otherLang, site.path) + site.search} hreflang={otherLang} lang={otherLang} aria-label={switchName}
+				>{lang.toUpperCase()}</a
+			>
 			<div class="cwrap" bind:this={contactWrap}>
 				<button
 					bind:this={contactButton}
@@ -626,16 +622,10 @@
 						<li><a href={site.to(w.path)}>{w.name}</a></li>
 					{/each}
 				</ul>
-				<p class="lang in">
-					{#each ['en', 'ko'] as const as l (l)}
-						{#if l === lang}
-							<b aria-current="true">{l.toUpperCase()}</b>
-						{:else}
-							<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}
-								>{l.toUpperCase()}</a
-							>
-						{/if}
-					{/each}
+				<p class="in">
+					<a class="lang" href={addressOf(otherLang, site.path) + site.search} hreflang={otherLang} lang={otherLang} aria-label={switchName}
+						>{lang.toUpperCase()}</a
+					>
 				</p>
 			</nav>
 		</div>
@@ -723,30 +713,22 @@
 		align-items: center;
 		gap: 18px;
 	}
+	/* the language switch: lit as the ground's button is (read from the document, so it is right before the page
+	   comes alive) */
 	.lang {
-		display: inline-flex;
-		align-items: center;
-		gap: 2px;
-		font-size: 13.5px;
-		letter-spacing: 0.04em;
-	}
-	.lang b,
-	.lang a {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		min-width: 36px;
 		height: 44px;
+		font-size: 13.5px;
+		letter-spacing: 0.04em;
 		font-weight: 520;
-	}
-	.lang b {
-		color: var(--ink);
-	}
-	.lang a {
 		color: var(--ink-3);
 		transition: color 0.2s;
 	}
-	.lang a:hover {
+	.lang:hover,
+	:global(html[data-e1v3-theme='light']) .lang {
 		color: var(--ink);
 	}
 	/* the ground's button: the ground it stands for drawn, the moon or the sun */
@@ -1052,7 +1034,9 @@
 		font-size: 16.5px;
 		color: var(--ink-2);
 	}
-	.lang.in {
+	/* the menu's language row: its rule as wide as the switch */
+	.in {
+		display: inline-flex;
 		margin-top: 20px;
 		padding-top: 12px;
 		border-top: 1px dotted var(--rule);
