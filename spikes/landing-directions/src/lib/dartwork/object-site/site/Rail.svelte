@@ -78,9 +78,12 @@
 </div>
 
 <style>
+	/* Its own block, so the scroller's negative margin below does not carry the rail (and the paging
+	   buttons placed from it) up with it. */
 	.rail {
 		--d: clamp(26px, 2.4vw, 36px);
 		--beam-y: calc(var(--d) + 28px + 4.5px);
+		display: flow-root;
 		position: relative;
 		margin-inline: calc(-1 * var(--gutter));
 	}

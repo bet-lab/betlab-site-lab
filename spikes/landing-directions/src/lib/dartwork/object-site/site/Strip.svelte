@@ -102,7 +102,8 @@
 		.strip {
 			grid-template-columns: repeat(5, 45vw);
 			width: max-content;
-			padding: 0 calc(var(--gutter) - 4vw);
+			/* Never closer to an end than the ring of a focused window. */
+			padding: 0 max(4px, var(--gutter) - 4vw);
 		}
 		li {
 			scroll-snap-align: center;
