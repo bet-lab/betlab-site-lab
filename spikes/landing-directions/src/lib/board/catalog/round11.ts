@@ -233,6 +233,119 @@ export const elements: BoardElement[] = [
 		phoneSpan: [10.4, 10.87]
 	},
 
+	// E1 v3 — E1 v2 with a light ground; the board shows the first way (day places); measured on the served build, 2026-12-15
+	{
+		study: 'e1-points-v3',
+		n: 1,
+		title: '낮과 밤의 같은 입면',
+		what: '물에 비친 건물 사진에 여는 문장이 놓인다. 밝은 화면에서는 흐린 낮, 어두운 화면에서는 밤의 같은 건물이고, 머리줄의 단추 하나가 둘을 바꾼다. 스크롤하면 사진의 칸이 점으로 줄어든다.',
+		role: 'hero',
+		device: ['photo', 'dots'],
+		topic: 'general',
+		at: 0,
+		span: [0, 0.5],
+		phoneAt: 0
+	},
+	{
+		study: 'e1-points-v3',
+		n: 2,
+		title: '낮의 지붕 위로 퍼지는 예측',
+		what: '밝은 화면에서는 흐린 낮의 입면이 짙은 점으로 서고, 창의 따뜻한 빛 위로 올라온 점이 과거의 선을 그리며 지금에 닿아 미래의 갈래로 퍼진다. 스크롤.',
+		role: 'figure',
+		device: ['dots', 'chart'],
+		topic: 'uncertainty',
+		at: 1.2,
+		span: [0.5, 1.5],
+		phoneAt: 1.2
+	},
+	{
+		study: 'e1-points-v3',
+		n: 3,
+		title: '밤으로 남는 입면의 망',
+		what: '입면에 X자 망이 서고 작은 신호 점이 호를 따라 옆 건물로 건너간다. 밝은 화면에서도 이 자리는 밤이다. 스크롤.',
+		role: 'figure',
+		device: ['dots', 'lines'],
+		topic: 'ml',
+		at: 2.6,
+		span: [1.82, 2.82],
+		phoneAt: 2.3
+	},
+	{
+		study: 'e1-points-v3',
+		n: 4,
+		title: '밝은 하늘에 붉게 올라 식는 점',
+		what: '흐린 낮의 옥상 연도와 설비에서 점이 오른다. 밝은 하늘 위로 붉은 한 색이 퍼지며 옅어져 회색이 된다. 스크롤.',
+		role: 'figure',
+		device: ['dots'],
+		topic: 'exergy',
+		at: 3.64,
+		span: [3.14, 4.14],
+		phoneAt: 3.64
+	},
+	{
+		study: 'e1-points-v3',
+		n: 5,
+		title: '밤의 땅속',
+		what: '건물 아래의 단면이 열린다. 따뜻한 관과 찬 관의 고리, 짧은 보어홀 밭 둘, 층진 저장조. 밝은 화면에서도 밤이다. 스크롤.',
+		role: 'figure',
+		device: ['dots', 'lines'],
+		topic: 'network',
+		at: 4.96,
+		span: [4.46, 5.46],
+		phoneAt: 4.96
+	},
+	{
+		study: 'e1-points-v3',
+		n: 6,
+		title: '밤의 폭풍을 옮기는 점',
+		what: '파빌리온의 불 켜진 방과 높은 건물 앞으로 돌풍에 몰리는 비와 날리는 김을 점이 옮긴다. 밝은 화면에서도 밤이다. 스크롤.',
+		role: 'figure',
+		device: ['photo', 'video', 'dots'],
+		topic: 'general',
+		at: 6.28,
+		span: [5.78, 6.78],
+		phoneAt: 6.28
+	},
+	{
+		study: 'e1-points-v3',
+		n: 7,
+		title: '바탕을 따르는 논문과 소식',
+		what: '최근 논문과 소식의 면이 밝은 화면에서는 밝은 바탕, 어두운 화면에서는 밤 바탕이다. 넓은 창에서는 두 단, 휴대폰에서는 한 단. 스크롤.',
+		role: 'list',
+		device: ['type', 'layout'],
+		topic: 'general',
+		at: 7.85,
+		span: [6.9, 8.4],
+		phoneAt: 8.1,
+		phoneSpan: [7.2, 9.7]
+	},
+	{
+		study: 'e1-points-v3',
+		n: 8,
+		title: '낮과 밤이 섞인 다섯 문',
+		what: '마지막 장면이 제 문의 칸으로 줄고 나머지 네 문이 선다. 밝은 화면에서는 확률 · 엑서지의 문이 낮 그림이다. 휴대폰에서는 작은 그림이 붙은 줄 목록이다.',
+		role: 'closing',
+		device: ['dots', 'layout'],
+		topic: 'general',
+		at: 9.3,
+		span: [8.4, 9.8],
+		phoneAt: 9.9,
+		phoneSpan: [9.7, 10.4]
+	},
+	{
+		study: 'e1-points-v3',
+		n: 9,
+		title: '바탕을 따르는 사이트맵 발치',
+		what: '문 아래로 속 페이지와 같은 발치가 전체 폭으로 선다. 주소 · 주제 다섯 · 메뉴 · Contact 두 갈래 · 언어. 끝.',
+		role: 'closing',
+		device: ['type', 'layout'],
+		topic: 'general',
+		at: 10.22,
+		span: [9.8, 10.22],
+		phoneAt: 10.87,
+		phoneSpan: [10.4, 10.87]
+	},
+
 	// E2 — overcast daylight photographs; each topic's quantity is painted onto the things in them
 	{
 		study: 'e2-film',

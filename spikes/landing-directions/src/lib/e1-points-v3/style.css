@@ -1,0 +1,378 @@
+/* The site's two grounds. Night: colours measured from its own plates (the sky above the roofs, a lit
+   window, a street lamp). Day: the sky of the day plates high up, and the night's inks turned dark. The
+   page takes the one the reader's theme names (theme.svelte.ts writes it on the document before anything
+   is drawn); a part that stands over a place takes the ground of that place (data-sky: night, day), and a
+   part that passes over such a place takes the page's again (data-sky="page"). Everything is under .e1v3
+   so nothing leaks into other pages. */
+/* while the ground turns, nothing fades (see theme.svelte.ts) */
+html[data-e1v3-turning] .e1v3 *,
+html[data-e1v3-turning] .e1v3 *::before,
+html[data-e1v3-turning] .e1v3 *::after {
+	transition: none !important;
+}
+.e1v3,
+.e1v3 [data-sky='night'],
+html:not([data-e1v3-theme='light']) .e1v3 [data-sky='page'],
+html:not([data-e1v3-scene='day']) .e1v3 [data-sky='scene'] {
+	--bg: #060d16;
+	--bg-rgb: 6 13 22;
+	--bg-2: #0a121c;
+	--bg-3: #111b27;
+	--ink: #ebe6dc;
+	--ink-2: #aab2bb;
+	--ink-3: #7f8894;
+	--soft: #d2d0ca;
+	--amber: #e0b074;
+	--amber-soft: rgb(224 176 116 / 0.12);
+	--sel: rgb(224 176 116 / 0.3);
+	--cool: #8fb2c9;
+	--rule: rgb(235 230 220 / 0.24);
+	--rule-2: rgb(235 230 220 / 0.11);
+	--shade: rgb(0 0 0 / 0.5);
+	--shade-2: rgb(0 0 0 / 0.45);
+	--scrim: rgb(3 7 12 / 0.6);
+}
+html[data-e1v3-theme='light'] .e1v3,
+.e1v3 [data-sky='day'],
+html[data-e1v3-theme='light'] .e1v3 [data-sky='page'],
+html[data-e1v3-scene='day'] .e1v3 [data-sky='scene'] {
+	--bg: #ecf0f5;
+	--bg-rgb: 236 240 245;
+	--bg-2: #f6f8fa;
+	--bg-3: #dde3ea;
+	--ink: #0d141d;
+	--ink-2: #3b444f;
+	--ink-3: #545d69;
+	--soft: #252d37;
+	--amber: #8a5714;
+	--amber-soft: rgb(138 87 20 / 0.1);
+	--sel: rgb(138 87 20 / 0.2);
+	--cool: #2d5c7c;
+	--rule: rgb(13 20 29 / 0.24);
+	--rule-2: rgb(13 20 29 / 0.11);
+	--shade: rgb(18 28 42 / 0.16);
+	--shade-2: rgb(18 28 42 / 0.14);
+	--scrim: rgb(18 26 36 / 0.22);
+}
+/* a part with a ground of its own writes its words in that ground's ink; data-sky="scene" is the ground of the
+   places as the reader's theme shows them (by day where the places are seen by day, else at night) */
+.e1v3 [data-sky] {
+	color: var(--ink);
+}
+/* a picture of a place by night and the same by day: only the one of the ground shown is laid out, and so
+   loaded (both are loading="lazy": a picture that is not laid out is never fetched) */
+html[data-e1v3-scene='day'] .e1v3 .at-night,
+html:not([data-e1v3-scene='day']) .e1v3 .by-day {
+	display: none !important;
+}
+.e1v3 {
+	--display: 'Onest Variable', 'Pretendard Variable', system-ui, sans-serif;
+	--body: 'Hanken Grotesk Variable', 'Pretendard Variable', system-ui, sans-serif;
+	/* the one outer margin of the site: the head line, every page and the foot start and end on it,
+	   and it grows with the window instead of closing the page into a column */
+	--pad: clamp(20px, 4.4vw, 112px);
+	--head: 64px;
+	--ease: cubic-bezier(0.22, 0.61, 0.21, 1);
+
+	min-height: 100vh;
+	background: var(--bg);
+	color: var(--ink);
+	font-family: var(--body);
+	font-size: 17px;
+	line-height: 1.55;
+	font-optical-sizing: auto;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+	text-rendering: optimizeLegibility;
+}
+.e1v3:lang(ko) {
+	--display: 'Pretendard Variable', 'Onest Variable', system-ui, sans-serif;
+	--body: 'Pretendard Variable', 'Hanken Grotesk Variable', system-ui, sans-serif;
+	word-break: keep-all;
+}
+.e1v3 [lang='en'] {
+	--display: 'Onest Variable', 'Pretendard Variable', system-ui, sans-serif;
+	--body: 'Hanken Grotesk Variable', 'Pretendard Variable', system-ui, sans-serif;
+	word-break: normal;
+}
+.e1v3 *,
+.e1v3 *::before,
+.e1v3 *::after {
+	box-sizing: border-box;
+}
+.e1v3 h1,
+.e1v3 h2,
+.e1v3 h3,
+.e1v3 h4,
+.e1v3 p,
+.e1v3 ul,
+.e1v3 ol,
+.e1v3 dl,
+.e1v3 dd,
+.e1v3 figure {
+	margin: 0;
+	padding: 0;
+}
+.e1v3 ul,
+.e1v3 ol {
+	list-style: none;
+}
+.e1v3 a {
+	color: inherit;
+	text-decoration: none;
+}
+.e1v3 button {
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+}
+.e1v3 img {
+	display: block;
+	max-width: 100%;
+}
+.e1v3 :focus-visible {
+	outline: 2px solid var(--amber);
+	outline-offset: 3px;
+}
+.e1v3 ::selection {
+	background: var(--sel);
+}
+
+.e1v3 .wrap {
+	width: 100%;
+	padding-inline: var(--pad);
+}
+
+/* ---- type ---- */
+.e1v3 .h-page {
+	font-family: var(--display);
+	font-size: clamp(40px, 5.6vw, 80px);
+	line-height: 1.02;
+	font-weight: 340;
+	letter-spacing: -0.028em;
+	text-wrap: balance;
+}
+.e1v3:lang(ko) .h-page:not([lang='en']) {
+	font-weight: 400;
+	letter-spacing: -0.02em;
+	line-height: 1.14;
+}
+.e1v3 .h-sec {
+	font-family: var(--display);
+	font-size: clamp(22px, 2.1vw, 29px);
+	line-height: 1.2;
+	font-weight: 400;
+	letter-spacing: -0.015em;
+	text-wrap: balance;
+}
+.e1v3 .lead {
+	max-width: 46ch;
+	font-size: clamp(18px, 1.5vw, 21px);
+	line-height: 1.5;
+	color: var(--ink-2);
+	text-wrap: pretty;
+}
+.e1v3 .label {
+	font-size: 14px;
+	line-height: 1.3;
+	font-weight: 520;
+	letter-spacing: 0.01em;
+	color: var(--ink-3);
+}
+
+/* ---- links and buttons ---- */
+.e1v3 .link {
+	text-decoration: underline;
+	text-decoration-color: var(--amber);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.24em;
+	transition: color 0.2s;
+}
+.e1v3 .link:hover {
+	color: var(--amber);
+}
+.e1v3 .btn {
+	display: inline-flex;
+	align-items: center;
+	min-height: 46px;
+	padding: 0 20px;
+	border: 1px solid var(--ink);
+	border-radius: 2px;
+	background: var(--ink);
+	color: var(--bg);
+	font-size: 15.5px;
+	font-weight: 560;
+	transition:
+		background 0.2s,
+		color 0.2s,
+		border-color 0.2s;
+}
+.e1v3 .btn:hover {
+	background: var(--amber);
+	border-color: var(--amber);
+}
+.e1v3 .btn.quiet {
+	background: none;
+	color: var(--ink);
+	border-color: var(--rule);
+}
+.e1v3 .btn.quiet:hover {
+	border-color: var(--amber);
+	color: var(--amber);
+}
+
+/* a choice among several (the area of a list) */
+.e1v3 .chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.e1v3 .chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 9px;
+	min-height: 38px;
+	padding: 0 14px;
+	border: 1px solid var(--rule);
+	border-radius: 2px;
+	font-size: 14.5px;
+	color: var(--ink-2);
+	transition:
+		border-color 0.2s,
+		color 0.2s,
+		background 0.2s;
+}
+.e1v3 .chip:hover {
+	border-color: var(--ink-2);
+	color: var(--ink);
+}
+.e1v3 .chip[aria-pressed='true'] {
+	border-color: var(--amber);
+	background: var(--amber-soft);
+	color: var(--ink);
+}
+.e1v3 .chip:hover svg {
+	color: var(--ink);
+}
+/* a choice of one among a few (the kind of a list) */
+.e1v3 .seg {
+	display: inline-flex;
+	border: 1px solid var(--rule);
+	border-radius: 2px;
+}
+.e1v3 .seg button {
+	min-height: 36px;
+	padding: 0 14px;
+	font-size: 14.5px;
+	color: var(--ink-2);
+	transition:
+		color 0.2s,
+		background 0.2s;
+}
+.e1v3 .seg button + button {
+	border-left: 1px solid var(--rule);
+}
+.e1v3 .seg button:hover {
+	color: var(--ink);
+}
+.e1v3 .seg button[aria-pressed='true'] {
+	background: var(--ink);
+	color: var(--bg);
+}
+
+/* ---- the fine dotted rule that divides lists ---- */
+.e1v3 .rows > * {
+	border-top: 1px dotted var(--rule);
+}
+.e1v3 .rows > *:last-child {
+	border-bottom: 1px dotted var(--rule);
+}
+.e1v3 .sec-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px 32px;
+	margin-bottom: 20px;
+}
+.e1v3 .sec-head .link {
+	font-size: 15.5px;
+	color: var(--ink-2);
+}
+
+/* ---- the opening of a list page ---- */
+.e1v3 .opening {
+	padding-top: calc(var(--head) + clamp(56px, 9vw, 128px));
+	padding-bottom: clamp(36px, 5vw, 64px);
+}
+.e1v3 .opening .lead {
+	margin-top: 22px;
+}
+
+/* the year a group of rows belongs to */
+.e1v3 .year {
+	display: grid;
+	grid-template-columns: 132px minmax(0, 1fr);
+	gap: 0 24px;
+	padding-top: 12px;
+}
+.e1v3 .year + .year {
+	margin-top: 44px;
+}
+.e1v3 .year > h2 {
+	position: sticky;
+	top: calc(var(--head) + 16px);
+	align-self: start;
+	padding-top: 18px;
+	font-family: var(--display);
+	font-size: 26px;
+	line-height: 1;
+	font-weight: 360;
+	letter-spacing: -0.01em;
+	color: var(--ink-2);
+	font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+	.e1v3 {
+		--head: 56px;
+		font-size: 16.5px;
+	}
+	.e1v3 .year {
+		grid-template-columns: 1fr;
+	}
+	.e1v3 .year > h2 {
+		position: static;
+		padding: 0 0 14px;
+	}
+}
+
+/* ---- from a door to the head of its page ---- */
+:root:has(.e1v3)::view-transition-old(root),
+:root:has(.e1v3)::view-transition-new(root) {
+	animation-duration: 0.32s;
+}
+:root:has(.e1v3)::view-transition-group(e1v3-scene) {
+	animation-duration: 0.62s;
+	animation-timing-function: cubic-bezier(0.3, 0.6, 0.15, 1);
+}
+:root:has(.e1v3)::view-transition-old(e1v3-scene),
+:root:has(.e1v3)::view-transition-new(e1v3-scene) {
+	height: 100%;
+	object-fit: cover;
+	animation-duration: 0.62s;
+}
+@media (prefers-reduced-motion: reduce) {
+	:root:has(.e1v3)::view-transition-group(*),
+	:root:has(.e1v3)::view-transition-old(*),
+	:root:has(.e1v3)::view-transition-new(*) {
+		animation: none !important;
+	}
+}
+
+/* On a wide window the landing's stage ends as five doors; the foot follows them directly. */
+.e1v3:has(.e1v3-ends) > footer {
+	margin-top: 0;
+}

@@ -1,0 +1,154 @@
+<script lang="ts">
+	// News and blog in one list, newest first, by year. News is what the lab did (conferences,
+	// visits and shared work, awards); a blog post is a piece of writing with a page of its own.
+	// One choice tightens the list: All, News, Blog.
+	import { kindOf, posts, t } from '#lib/site/copy.js';
+	import { day, yearOf } from '#lib/site/dates.js';
+	import { news } from '#lib/site/facts.js';
+	import { getSite } from '../context.js';
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	type Row = { date: string; until?: string; title: string; kind: keyof typeof t.newsKinds; about?: string; slug?: string };
+	const all: Row[] = [
+		...news.map((n) => ({ ...n, kind: kindOf(n.title) })),
+		...posts.map((p) => ({ date: p.date, title: p.title, kind: 'blog' as const, about: p.about, slug: p.slug }))
+	].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
+	const kinds = ['all', 'news', 'blog'] as const;
+	let kind = $state<(typeof kinds)[number]>('all');
+
+	const shown = $derived(all.filter((r) => kind === 'all' || (kind === 'blog') === (r.kind === 'blog')));
+	const years = $derived.by(() => {
+		const by: { year: number; items: Row[] }[] = [];
+		for (const r of shown) {
+			const last = by.at(-1);
+			if (last && last.year === yearOf(r.date)) last.items.push(r);
+			else by.push({ year: yearOf(r.date), items: [r] });
+		}
+		return by;
+	});
+</script>
+
+<svelte:head>
+	<title>News &amp; Blog · betlab</title>
+</svelte:head>
+
+<section class="wrap opening">
+	<h1 class="h-page" lang="en">News &amp; Blog</h1>
+	<p class="lead">{t.newsLead[lang]}</p>
+</section>
+
+<div class="wrap bar">
+	<div class="seg" role="group" aria-label={t.show[lang]}>
+		{#each kinds as k (k)}
+			<button type="button" aria-pressed={kind === k} onclick={() => (kind = k)}>{t.kinds[k][lang]}</button>
+		{/each}
+	</div>
+</div>
+
+<div class="wrap list">
+	{#each years as group (group.year)}
+		<section class="year">
+			<h2>{group.year}</h2>
+			<ul class="rows">
+				{#each group.items as r (r.date + r.title)}
+					<li class:post={!!r.slug}>
+						<p class="when">{day(r.date, lang, r.until)}</p>
+						<div class="what" lang="en">
+							{#if r.slug}
+								<a class="title" href={site.to(`news/${r.slug}/`)}>{r.title}</a>
+								<p class="about">{r.about}</p>
+							{:else}
+								<p class="title">{r.title}</p>
+							{/if}
+						</div>
+						<p class="kind"><i class={r.kind}></i>{t.newsKinds[r.kind][lang]}</p>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/each}
+</div>
+
+<style>
+	.opening {
+		padding-bottom: clamp(24px, 3vw, 40px);
+	}
+	.bar {
+		padding-bottom: 20px;
+	}
+	.list {
+		padding-top: 8px;
+	}
+	li {
+		display: grid;
+		grid-template-columns: 168px minmax(0, 1fr) 124px;
+		gap: 6px 28px;
+		align-items: baseline;
+		padding: 18px 0;
+	}
+	.when {
+		font-size: 14.5px;
+		color: var(--ink-3);
+		font-variant-numeric: tabular-nums;
+	}
+	.title {
+		display: block;
+		max-width: 60ch;
+		font-size: 18px;
+		line-height: 1.38;
+		text-wrap: pretty;
+	}
+	a.title {
+		font-weight: 520;
+		text-decoration: underline;
+		text-decoration-color: var(--amber);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.22em;
+		transition: color 0.2s;
+	}
+	a.title:hover {
+		color: var(--amber);
+	}
+	.about {
+		margin-top: 6px;
+		max-width: 60ch;
+		font-size: 15.5px;
+		color: var(--ink-2);
+	}
+	.kind {
+		display: inline-flex;
+		align-items: center;
+		gap: 9px;
+		font-size: 14px;
+		color: var(--ink-2);
+	}
+	/* the kind of an entry, as a dot: an award in the lamp colour, a post as a ring */
+	.kind i {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--ink-3);
+	}
+	.kind i.award {
+		background: var(--amber);
+	}
+	.kind i.conference {
+		background: var(--cool);
+	}
+	.kind i.blog {
+		background: none;
+		box-shadow: 0 0 0 1.3px var(--ink);
+	}
+	@media (max-width: 900px) {
+		li {
+			grid-template-columns: 1fr;
+			gap: 4px;
+		}
+		.kind {
+			margin-top: 4px;
+		}
+	}
+</style>
