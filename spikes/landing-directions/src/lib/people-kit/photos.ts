@@ -28,22 +28,41 @@ const fromHere = (u: string) => !/^([a-z][a-z0-9+.-]*:|\/)/i.test(u);
  * ones and is left as it is. A member's picture carries this step with it (spread on its <img>).
  */
 const pin = (img: HTMLImageElement | HTMLSourceElement, base: string) => {
-	const whole = (u: string) => new URL(u, base).pathname;
+	const whole = (u: string) => {
+		const at = new URL(u, base);
+		return at.pathname + at.search + at.hash;
+	};
 	const src = img.getAttribute('src');
 	if (src && fromHere(src)) img.setAttribute('src', whole(src));
 	const set = img.getAttribute('srcset');
-	if (set && set.split(',').some((c) => fromHere(c.trim())))
-		img.setAttribute(
-			'srcset',
-			set
-				.split(',')
-				.map((c) => {
-					// A candidate may name its width or density, or (a lone file) nothing after the address.
-					const [u, ...rest] = c.trim().split(/\s+/);
-					return fromHere(u) ? [whole(u), ...rest].join(' ') : c.trim();
-				})
-				.join(', ')
-		);
+	if (!set) return;
+	const found = candidates(set);
+	if (found.some(([u]) => fromHere(u)))
+		img.setAttribute('srcset', found.map(([u, d]) => [fromHere(u) ? whole(u) : u, d].filter(Boolean).join(' ')).join(', '));
+};
+
+/** A srcset's candidates as the browser reads them: an address runs to the first space (a comma inside it is part of
+ *  it; commas at its end close the candidate), then a width or density, or (a lone file) nothing, up to the next comma. */
+const candidates = (set: string) => {
+	const found: [string, string][] = [];
+	let i = 0;
+	while (i < set.length) {
+		while (i < set.length && /[\s,]/.test(set[i])) i++;
+		if (i >= set.length) break;
+		let j = i;
+		while (j < set.length && !/\s/.test(set[j])) j++;
+		let u = set.slice(i, j);
+		let d = '';
+		if (/,$/.test(u)) u = u.replace(/,+$/, '');
+		else {
+			const k = set.indexOf(',', j);
+			d = set.slice(j, k < 0 ? set.length : k).trim();
+			j = k < 0 ? set.length : k + 1;
+		}
+		found.push([u, d]);
+		i = j;
+	}
+	return found;
 };
 /** The step above, for an <img> or a <picture>'s <source> (a source has only its srcset). WebKit reads a picture's
  *  addresses again when the page's address changes, so a picture the router keeps across a language change is pinned too. */
