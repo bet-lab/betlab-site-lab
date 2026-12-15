@@ -1,7 +1,7 @@
 // Draws places on one canvas. The caller owns the loop and says, each frame, which places to draw
 // where and how (a view); this keeps what is loaded, each place's working clock, and the lenses.
 import type { TopicId } from '#lib/site/topics.js';
-import { readWays, TRAIL } from './air.js';
+import { readWays, SHARE, TRAIL } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid } from './cloud.js';
 import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type PathGPU, type Rect } from './gl.js';
 import type { Grain } from './grain.js';
@@ -274,21 +274,31 @@ export class Points {
 			};
 			// (its listener goes when the load ends, so that what was loaded is not held by the signal)
 			let quit: (() => void) | undefined;
+			// the file of the air's ways: called off with the load, and when the rest fails before it has come
+			const ways = new AbortController();
 			const called = new Promise<never>((_, no) => {
 				if (signal?.aborted) no(off());
-				else if (signal) signal.addEventListener('abort', (quit = () => no(off())), { once: true });
+				else if (signal)
+					signal.addEventListener(
+						'abort',
+						(quit = () => {
+							ways.abort();
+							no(off());
+						}),
+						{ once: true }
+					);
 			});
 			try {
 				const got = await Promise.race([
 					Promise.all([
 						loadGrid(this.media(`${plate.file}-c.webp`), signal),
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
-						def.ways ? fetch(this.media(def.ways), { signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
+						def.ways ? fetch(this.media(def.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
 						film
 					]),
 					called
 				]);
-				const [colour, depth, ways] = got;
+				const [colour, depth, paths] = got;
 				video = got[3];
 				if (over()) return;
 				const tall = plate.aspect < 1;
@@ -319,7 +329,7 @@ export class Points {
 					depth
 				);
 				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
-				const air = ways ? readWays(ways, this.kind, this.glx.maxTex, def.trail ?? TRAIL) : undefined;
+				const air = paths ? readWays(paths, this.kind, this.glx.maxTex, def.trail ?? TRAIL) : undefined;
 				if (over()) return;
 				this.loaded.set(id, {
 					def,
@@ -337,6 +347,7 @@ export class Points {
 			} finally {
 				if (quit) signal?.removeEventListener('abort', quit);
 				if (!kept) {
+					ways.abort();
 					if (video) shut(video);
 					// the rest failed while the film was still opening: it is let go once it is open
 					else film.then((v) => v && shut(v)).catch(() => {});
@@ -444,7 +455,8 @@ export class Points {
 					rim: g.rim,
 					plate: [p.plate.aspect, p.plate.horizon, LENS_K],
 					near: p.def.air,
-					tone: p.def.tone ?? 0
+					// the door shows a thinner crowd than the view the ways were read for
+					share: v.kind === 'door' ? SHARE.door / SHARE[this.kind] : 1
 				});
 		}
 	}

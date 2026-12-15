@@ -54,8 +54,8 @@ export type PathDraw = {
 	plate: [number, number, number];
 	/** distance of the near building and of the far one, and the u between which one gives way to the other */
 	near: [number, number, number, number];
-	/** what the colour tells (places.ts Place.tone) */
-	tone: number;
+	/** the share of the ways drawn (the rows are in random order, so fewer of them is a thinner crowd) */
+	share: number;
 };
 
 export type FlowData = {
@@ -244,6 +244,7 @@ export class DotsGL {
 		const gl = this.gl;
 		gl.deleteVertexArray(g.vao);
 		g.bufs.forEach((b) => gl.deleteBuffer(b));
+		if ('tex' in g) gl.deleteTexture((g as PathGPU).tex);
 	}
 
 	begin(time: number) {
@@ -368,11 +369,10 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uDotPx'), d.dot);
 		gl.uniform3fv(this.loc(pr, 'uPlate'), d.plate);
 		gl.uniform4fv(this.loc(pr, 'uNear'), d.near);
-		gl.uniform1i(this.loc(pr, 'uTone'), d.tone);
 		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
 		gl.bindVertexArray(f.vao);
-		gl.drawArrays(gl.POINTS, 0, f.count);
+		gl.drawArrays(gl.POINTS, 0, Math.round((f.count / f.trail) * Math.min(1, d.share)) * f.trail);
 		gl.bindVertexArray(null);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 	}

@@ -496,7 +496,7 @@ export function ground(cloud: Cloud, seed: number, sx: number, look: Look): Flow
 	return fl.data();
 }
 
-// ---- 5 · film -------------------------------------------------------------------------------------
+// ---- 5 · air --------------------------------------------------------------------------------------
 
-/** The fifth place has no working dots: a film of it carries its moving light. */
+/** The fifth place has no working dots of its own: its air moves in dots of their own (air.ts). */
 export const none = (): FlowData => ({ count: 0, f: new Float32Array(0), c: new Uint8Array(0) });

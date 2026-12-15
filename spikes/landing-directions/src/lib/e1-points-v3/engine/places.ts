@@ -66,17 +66,14 @@ export type Place = {
 	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
 	/** `head`: the dots are drawn for the head of the area's page (which has its own drawing) */
 	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look, head: boolean) => FlowData;
-	/** the place has air that moves as computed (see air.ts): the distance of its near building and of its
-	 *  far one, and the u between which one gives way to the other */
+	/** the place has air that moves as computed (see air.ts), its dots coloured by the wind's speed: the distance
+	 *  of its near building and of its far one, and the u between which one gives way to the other */
 	air?: [number, number, number, number];
 	/** the file of the ways its air takes */
 	ways?: string;
 	/** dots drawn for each way, a head and what trails it (air.ts TRAIL when not given): the trail of a
 	 *  fast dot reaches further back, so a longer one shows the speed */
 	trail?: number;
-	/** what the colour of the air's dots tells: 0 the area's one colour (more of the quantity, deeper),
-	 *  1 the wind's speed (still air dim and blue, fast air bright), 2 the air's temperature (cool to warm) */
-	tone?: 0 | 1 | 2;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
 	/** where the place has a chart that must keep clear of its words and stay whole in the window (clear.ts): the
@@ -243,8 +240,7 @@ export const places: Place[] = [
 		// the near building and the far one, the u between which one gives way to the other
 		air: [3.4, 7.6, 0.47, 0.56],
 		ways: 's6-speed.bin',
-		trail: 10,
-		tone: 1
+		trail: 10
 	}
 ];
 

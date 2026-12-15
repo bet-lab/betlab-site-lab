@@ -3,12 +3,11 @@
 // left that swells and drops in gusts, a person and a laptop as sources of heat, a window open low and
 // high) and kept the field as it changed. Dots were then followed through the changing field, and
 // their ways were written into a small file: a row for each dot, a few dozen samples
-// along its way, what it shows there (the speed of the wind outdoors, the temperature in the room).
+// along its way, and the speed of the wind there.
 //
 // The gusts come again every `period` seconds, and each dot is let go at its own moment of that
-// period: the eddies a crowd of dots shows are where the field had them at that moment. Each way of
-// showing the place that has air keeps a crowd of its own (places.ts names its file): dots spread evenly
-// through the air, each followed for a few seconds, or dots let go where the air is warmed.
+// period: the eddies a crowd of dots shows are where the field had them at that moment. The crowd is
+// spread evenly through the air (places.ts names its file), each dot followed for a few seconds.
 import type { Kind } from './places.js';
 
 /** dots drawn for each way: a head and what trails it */
@@ -21,7 +20,7 @@ const U0 = -0.6, U1 = 1.12, V0 = -0.08, V1 = 0.775;
 export type PathData = {
 	rows: number;
 	steps: number;
-	/** rows × steps × (u, v of the plate, quantity 0…1.3, 0 gone · 1 outdoors · 2 in the room) */
+	/** rows × steps × (u, v of the plate, the wind's speed 0…1.3, 0 gone · 1 outdoors · 2 in the room) */
 	tex: Float32Array;
 	count: number;
 	/** row, place in the trail, moment it is let go (s), life (s) */
@@ -35,12 +34,17 @@ export type PathData = {
 };
 
 /** A phone and the small views show fewer dots of the same crowd (the rows are in random order). */
-const SHARE: Record<Kind, number> = { wide: 1, phone: 0.62, door: 0.5 };
+export const SHARE: Record<Kind, number> = { wide: 1, phone: 0.62, door: 0.5 };
 
 /** Reads a file of ways. `most`: the most rows a texture can hold here; `trail`: dots drawn for each way. */
 export function readWays(buf: ArrayBuffer, kind: Kind, most: number, trail = TRAIL): PathData {
+	if (buf.byteLength < 16) throw new Error('ways: too short');
 	const head = new Float32Array(buf, 0, 4);
 	const all = head[0], steps = head[1], period = head[2], gap = head[3];
+	// a file that does not hold what its head says fails the load, as a missing one does
+	const ok = (n: number) => Number.isInteger(n) && n > 0;
+	if (!ok(all) || !ok(steps) || steps < 2 || !(period > 0) || !(gap > 0) || buf.byteLength < 16 + all * 24 + all * steps * 6)
+		throw new Error('ways: not a file of ways');
 	let o = 16;
 	const meta = new Float32Array(buf, o, all * 4);
 	o += all * 16;
