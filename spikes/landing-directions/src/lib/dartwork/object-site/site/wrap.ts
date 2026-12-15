@@ -116,12 +116,14 @@ const ENDS: Record<string, number> = { h2: 24, h3: 24, h4: 24, li: PAIR, figcapt
  * The same for a body of plain tags (a post): running text as `line`, headings as `title`, the end of
  * a heading, an item, a caption or a table cell held together, and a short paragraph marked
  * `class="short"`. Formulas and code are left as they are; with `box`, each formula on its own line
- * (`<math display="block">`) stands in a `<span>` of that class, for a box that scrolls it.
+ * (`<math display="block">`) stands in a `<span>` of that class, for a box that scrolls it, and with
+ * `tableBox` each table in a `<div>` of that class (the table itself stays a table: made a box that
+ * scrolls and takes the focus, it would no longer be read as one).
  */
-export const tidyHtml = (html: string, { box }: { box?: string } = {}) => {
+export const tidyHtml = (html: string, { box, tableBox }: { box?: string; tableBox?: string } = {}) => {
 	const out: string[] = [];
 	/** The open elements, each with the place in `out` of its own tag and of the texts inside it. */
-	const open: { name: string; at: number; texts: number[]; boxed?: boolean }[] = [];
+	const open: { name: string; at: number; texts: number[]; boxed?: 'span' | 'div' }[] = [];
 	const skipped = () => open.some((o) => SKIP.has(o.name));
 	/** Hold the end of an element's text: of its last text that has a word, signs after it riding along. */
 	const end = (el: { name: string; texts: number[] }) => {
@@ -155,18 +157,20 @@ export const tidyHtml = (html: string, { box }: { box?: string } = {}) => {
 		const name = head[2].toLowerCase();
 		const tag = head[1] ? undefined : readTag(piece);
 		const closed = !!tag?.selfClosing && (FOREIGN.has(name) || open.some((o) => FOREIGN.has(o.name)));
-		const boxed = !!box && name === 'math' && tag?.attrs.get('display')?.trim().toLowerCase() === 'block' && !skipped();
-		if (boxed) out.push(`<span class="${box}">`);
+		const formula = !!box && name === 'math' && tag?.attrs.get('display')?.trim().toLowerCase() === 'block' && !skipped();
+		const table = !!tableBox && name === 'table' && !!tag && !skipped();
+		const boxed = formula ? 'span' : table ? 'div' : undefined;
+		if (boxed) out.push(`<${boxed} class="${formula ? box : tableBox}">`);
 		out.push(piece);
 		// A formula written as one self-closing tag has no end tag to close its box after.
-		if (boxed && closed) out.push('</span>');
+		if (boxed && closed) out.push(`</${boxed}>`);
 		if (head[1]) {
 			const at = open.map((o) => o.name).lastIndexOf(name);
 			if (at < 0) continue;
 			const el = open[at];
 			open.length = at;
 			end(el);
-			if (el.boxed) out.push('</span>');
+			if (el.boxed) out.push(`</${el.boxed}>`);
 			// A short paragraph (not one inside a formula or code) evens out its lines.
 			const inner = out.slice(el.at + 1, -1).join('').replace(new RegExp(TAG.source, 'g'), '');
 			if (name === 'p' && out[el.at] === '<p>' && !skipped() && short(inner)) out[el.at] = '<p class="short">';

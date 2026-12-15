@@ -6,6 +6,7 @@
 	import Crop from './Crop.svelte';
 	import Name from './Name.svelte';
 	import { getSite } from './nav.js';
+	import { scrollBox } from './scroll.js';
 
 	const site = getSite();
 
@@ -17,16 +18,19 @@
 	};
 </script>
 
-<ul class="strip">
-	{#each FIELDS as f (f.slug)}
-		<li>
-			<a href={site.fieldHref(f)}>
-				<span class="win"><Crop id={f.plate} focus={around(f.plate)} sizes="(min-width: 860px) 20vw, 34vw" /></span>
-				<span class="name"><Name text={f.name} /></span>
-			</a>
-		</li>
-	{/each}
-</ul>
+<!-- The list scrolls in a box of its own, so it stays a list when the box becomes a region. -->
+<div class="row" {@attach scrollBox('Fields')}>
+	<ul class="strip">
+		{#each FIELDS as f (f.slug)}
+			<li>
+				<a href={site.fieldHref(f)}>
+					<span class="win"><Crop id={f.plate} focus={around(f.plate)} sizes="(min-width: 860px) 20vw, 34vw" /></span>
+					<span class="name"><Name text={f.name} /></span>
+				</a>
+			</li>
+		{/each}
+	</ul>
+</div>
 
 <style>
 	.strip {
@@ -76,18 +80,28 @@
 		outline-offset: 2px;
 		border-radius: 2px;
 	}
-	/* On a narrow screen the row scrolls sideways under the finger. Each window is wide enough for
-	   "Probabilistic forecasting" on one line at 360px. */
+	/* On a narrow screen the row scrolls sideways under the finger (and, focused, under the arrow
+	   keys). Each window is wide enough for "Probabilistic forecasting" on one line at 360px. */
 	@media (max-width: 859.98px) {
-		.strip {
-			grid-template-columns: repeat(5, 45vw);
+		/* Room under the names for the ring of the focus, taken back from the space below the row. */
+		.row {
 			overflow-x: auto;
 			scroll-snap-type: x mandatory;
 			scrollbar-width: none;
-			padding: 0 calc(var(--gutter) - 4vw);
+			padding-bottom: 8px;
+			margin-bottom: -8px;
 		}
-		.strip::-webkit-scrollbar {
+		.row::-webkit-scrollbar {
 			display: none;
+		}
+		.row:focus-visible {
+			outline: 2px solid #fff;
+			outline-offset: -2px;
+		}
+		.strip {
+			grid-template-columns: repeat(5, 45vw);
+			width: max-content;
+			padding: 0 calc(var(--gutter) - 4vw);
 		}
 		li {
 			scroll-snap-align: center;
