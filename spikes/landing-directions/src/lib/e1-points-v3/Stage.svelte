@@ -168,6 +168,8 @@
 		const pics = [...doors.querySelectorAll<HTMLElement>('.pic')];
 		const names = [...doors.querySelectorAll<HTMLElement>('.txt')];
 		const doorsHead = doors.querySelector<HTMLElement>('.sec-head')!;
+		const doorLinks = [...doors.querySelectorAll<HTMLElement>('.row a')];
+		const headLink = doorsHead.querySelector<HTMLElement>('.link')!;
 		const body = track.querySelector<HTMLElement>('.body');
 		const stands = [...pin.querySelectorAll<HTMLImageElement>('.stand')];
 		const small = track.classList.contains('phone');
@@ -257,6 +259,8 @@
 
 		let full: Rect = { x: 0, y: 0, w: 1, h: 1 };
 		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
+		// each door's link (its picture and its name) and the heading's link, for what a reader can reach
+		let linkRects: Rect[] = [], headRect: Rect | null = null;
 		let headH = 64, railY = 0, recede = 1, far = false, nudge = 0, drop = 0, from0 = WORDS[0];
 		const within = (el: HTMLElement, o: DOMRect): Rect => {
 			const r = el.getBoundingClientRect();
@@ -322,6 +326,8 @@
 			openRect = within(open, o);
 			moved.forEach((el, i) => (el.style.transform = rises[i]));
 			doorRects = pics.map((el) => within(el, o));
+			linkRects = doorLinks.map((el) => within(el, o));
+			headRect = within(headLink, o);
 			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
 			({ recede, far, nudge, drop, from: from0 } = clearOf(o));
@@ -385,14 +391,18 @@
 				sheetTop = r.top;
 				sheetEnd = r.bottom;
 				if (r.top <= 0 && r.bottom >= full.h) {
-					// nothing of the stage shows
+					// nothing of the stage shows, and none of the doors' links can be reached behind the sheet
 					at = target;
 					qa = 0;
+					doors.style.visibility = 'hidden';
 					away(now);
 					eng.hold();
 					return;
 				}
 			}
+			// a link at the end cannot be reached while the sheet lies over all of it (the head line is left out: its
+			// ground fades in, and a link that went at once under a ground still coming in would be seen to go)
+			const reach = (r: Rect | null | undefined) => !!r && !(sheetTop <= r.y - gone && sheetEnd >= r.y + r.h - gone);
 			const ease = 1 - Math.exp(-dt * 13);
 			// a page that opens part of the way down has moved there too
 			const moving = at < 0 || Math.abs(target - at) > 0.0015;
@@ -460,6 +470,7 @@
 					const r = doorRects[i];
 					const a = i === N - 2 ? smooth(0.8, 1, eq) : smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge);
 					names[i].style.opacity = a.toFixed(3);
+					doorLinks[i].style.visibility = a > DRAWN && reach(linkRects[i]) ? '' : 'hidden';
 					const def = placeOf(ids[i]);
 					// in sight: drawn, and some of it on the screen below the head line and not under the sheet (at the
 					// end the stage leaves upward while the page still touches it, and the doors with it; the head line
@@ -470,11 +481,14 @@
 					// a place whose dots have only now come in takes the moment too, on the first frame it can
 					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });
 				}
-				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
-				// the heading over the doors comes in with the last of them; until then its link cannot be reached
+				// the last door's name and the heading over the doors come in as the last place settles into its door;
+				// until then neither link can be reached
 				const ha = smooth(0.8, 1, eq);
+				names[N - 1].style.opacity = ha.toFixed(3);
+				doorLinks[N - 1].style.visibility = ha > 0.01 && reach(linkRects[N - 1]) ? '' : 'hidden';
 				doorsHead.style.opacity = ha.toFixed(3);
 				doorsHead.style.visibility = ha > 0.01 ? '' : 'hidden';
+				headLink.style.visibility = reach(headRect) ? '' : 'hidden';
 			}
 			doors.style.visibility = q > 0.02 ? 'visible' : 'hidden';
 
