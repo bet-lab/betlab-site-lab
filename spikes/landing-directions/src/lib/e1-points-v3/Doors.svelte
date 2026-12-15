@@ -3,8 +3,7 @@
 	// carries its picture to the head of that area's page. The row takes as many as it is given.
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, still } from './context.js';
-	import { sceneOf } from './copy.js';
-	import { DAY_PLACES } from './theme.svelte.js';
+	import { say } from './copy.js';
 
 	let { items }: { items: Topic[] } = $props();
 
@@ -17,18 +16,7 @@
 		<li>
 			<a href={site.to(`research/${topic.slug}/`)}>
 				<span class="pic" data-e1v3-pic>
-					<!-- a place with a day plate has its still by night and by day: style lays out the one of the ground shown -->
-					{#each DAY_PLACES.has(topic.id) ? [false, true] : [false] as lit (lit)}
-						<img
-							class={DAY_PLACES.has(topic.id) ? (lit ? 'by-day' : 'at-night') : undefined}
-							src={still(topic.id, 'door', false, lit)}
-							alt={sceneOf(topic.id, lit)[lang]}
-							width="600"
-							height="750"
-							loading="lazy"
-							decoding="async"
-						/>
-					{/each}
+					<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
 				</span>
 				<span class="txt">
 					<strong lang="en">{topic.name}</strong>

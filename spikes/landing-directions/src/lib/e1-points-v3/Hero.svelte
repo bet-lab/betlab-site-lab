@@ -5,14 +5,13 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
-	import { dayMedia, getSite, media, spanOf, still, WIDE } from './context.js';
-	import { sceneOf } from './copy.js';
+	import { getSite, media, spanOf, still, WIDE } from './context.js';
+	import { say } from './copy.js';
 	import { clearing, CLEAR, linesOf, REACH } from './engine/clear.js';
 	import { LENS_K } from './engine/cloud.js';
 	import { frameOf, Points, watchRatio } from './engine/engine.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Pose } from './engine/places.js';
-	import { DAY_PLACES, theme } from './theme.svelte.js';
 
 	let { topic }: { topic: Topic } = $props();
 
@@ -23,18 +22,11 @@
 	/** how far the pointer moves the camera (world units for each unit of its offset from the middle, -0.5…0.5):
 	 *  sideways, and up or down */
 	const MOVE = [0.05, 0.012] as const;
-	/** the place has a day plate: its still is there by night and by day, and style lays out the one of the ground shown */
-	const both = $derived(DAY_PLACES.has(topic.id));
-	/** the place is seen by day now: a value of its own, so that turning the ground of a page whose place stays at
-	 *  night (or the second way, where every place stays at night) leaves its head as it is */
-	const sunlit = $derived(theme.dayOf(topic.id));
 
 	const scene: Attachment<HTMLElement> = (hero) => {
-		// the place seen by day (read here, so that the head is drawn anew in the other ground when it turns)
-		const day = sunlit;
 		const less = matchMedia('(prefers-reduced-motion: reduce)');
 		let stop: (() => void) | undefined;
-		const poster = hero.querySelector<HTMLElement>(day ? '.poster.by-day img' : '.poster:not(.by-day) img')!;
+		const poster = hero.querySelector<HTMLElement>('.poster img')!;
 		/** the still where the dots' view puts the plate (`box`), or cropped by its CSS (none) */
 		const place = (box?: { x: number; y: number; w: number; h: number }) => {
 			poster.style.left = box ? `${box.x.toFixed(1)}px` : '';
@@ -62,7 +54,7 @@
 			const def = placeOf(topic.id);
 			let eng: Points;
 			try {
-				eng = new Points(canvas, media, small, GRAIN, true, day ? { ids: DAY_PLACES, media: dayMedia } : null);
+				eng = new Points(canvas, media, small, GRAIN, true);
 			} catch {
 				return;
 			}
@@ -267,24 +259,12 @@
 	};
 </script>
 
-<section class="hero" data-e1v3-under data-e1v3-hero data-sky={both ? 'scene' : 'night'} {@attach scene}>
-	{#each both ? [false, true] : [false] as lit (lit)}
-		<picture class="poster" class:at-night={both && !lit} class:by-day={lit}>
-			<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true, lit)} {@attach pinned} />
-			<img
-				src={still(topic.id, 'wide', true, lit)}
-				{@attach pinned}
-				alt={sceneOf(topic.id, lit)[lang]}
-				class:span={!!span}
-				style:--from={span?.[0]}
-				style:--to={span?.[1]}
-				style:--wide={WIDE}
-				loading={both ? 'lazy' : undefined}
-				fetchpriority="high"
-				decoding="async"
-			/>
-		</picture>
-	{/each}
+<!-- the place stays at night on either ground: the head stands on the night's -->
+<section class="hero" data-e1v3-under data-e1v3-hero data-sky="night" {@attach scene}>
+	<picture class="poster">
+		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} {@attach pinned} />
+		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
+	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}">
 		<h1 class="h-page" lang="en">{topic.name}</h1>

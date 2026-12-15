@@ -233,12 +233,13 @@ export const elements: BoardElement[] = [
 		phoneSpan: [10.4, 10.87]
 	},
 
-	// E1 v3 — E1 v2 with a light ground; the board shows the first way (day places); measured on the served build, 2026-12-15
+	// E1 v3 — E1 v2 with a light ground: only the ground of the words turns, the places stay at night; the board shows the
+	// light ground; measured on the served build, 2026-12-15
 	{
 		study: 'e1-points-v3',
 		n: 1,
-		title: '낮과 밤의 같은 입면',
-		what: '물에 비친 건물 사진에 여는 문장이 놓인다. 밝은 화면에서는 흐린 낮, 어두운 화면에서는 밤의 같은 건물이고, 머리줄의 단추 하나가 둘을 바꾼다. 스크롤하면 사진의 칸이 점으로 줄어든다.',
+		title: '점으로 줄어드는 밤의 입면',
+		what: '물에 비친 밤 건물 사진에 여는 문장이 놓인다. 밝은 화면에서도 장면은 밤이고, 머리줄의 반쪽 원 단추가 글 면의 바탕을 바꾼다. 스크롤하면 사진의 칸이 굵은 점으로 줄어든다.',
 		role: 'hero',
 		device: ['photo', 'dots'],
 		topic: 'general',
@@ -249,8 +250,8 @@ export const elements: BoardElement[] = [
 	{
 		study: 'e1-points-v3',
 		n: 2,
-		title: '낮의 지붕 위로 퍼지는 예측',
-		what: '밝은 화면에서는 흐린 낮의 입면이 짙은 점으로 서고, 창의 따뜻한 빛 위로 올라온 점이 과거의 선을 그리며 지금에 닿아 미래의 갈래로 퍼진다. 스크롤.',
+		title: '지붕 위로 퍼지는 예측',
+		what: '창에서 올라온 점이 지붕 위에 과거의 선을 그리며 지금에 닿고, 그 끝에서 곧바로 미래의 갈래가 오른쪽으로 퍼진다. 가운데는 밝고 바깥으로 갈수록 옅다. 스크롤.',
 		role: 'figure',
 		device: ['dots', 'chart'],
 		topic: 'uncertainty',
@@ -261,8 +262,8 @@ export const elements: BoardElement[] = [
 	{
 		study: 'e1-points-v3',
 		n: 3,
-		title: '밤으로 남는 입면의 망',
-		what: '입면에 X자 망이 서고 작은 신호 점이 호를 따라 옆 건물로 건너간다. 밝은 화면에서도 이 자리는 밤이다. 스크롤.',
+		title: '입면의 망과 건너는 신호',
+		what: '입면에 X자 망이 서고 작은 신호 점이 그 위를 달리며, 호를 따라 옆 건물로 건너간다. 스크롤.',
 		role: 'figure',
 		device: ['dots', 'lines'],
 		topic: 'ml',
@@ -273,8 +274,8 @@ export const elements: BoardElement[] = [
 	{
 		study: 'e1-points-v3',
 		n: 4,
-		title: '밝은 하늘에 붉게 올라 식는 점',
-		what: '흐린 낮의 옥상 연도와 설비에서 점이 오른다. 밝은 하늘 위로 붉은 한 색이 퍼지며 옅어져 회색이 된다. 스크롤.',
+		title: '붉게 올라 회색으로 식는 점',
+		what: '옥상의 연도와 설비에서 점이 오른다. 붉은 한 색이 퍼지며 옅어져 회색이 된다. 스크롤.',
 		role: 'figure',
 		device: ['dots'],
 		topic: 'exergy',
@@ -285,8 +286,8 @@ export const elements: BoardElement[] = [
 	{
 		study: 'e1-points-v3',
 		n: 5,
-		title: '밤의 땅속',
-		what: '건물 아래의 단면이 열린다. 따뜻한 관과 찬 관의 고리, 짧은 보어홀 밭 둘, 층진 저장조. 밝은 화면에서도 밤이다. 스크롤.',
+		title: '건물 아래 열린 땅속',
+		what: '건물 아래의 단면이 열린다. 따뜻한 관과 찬 관의 고리, 짧은 보어홀 밭 둘, 층진 저장조가 보인다. 스크롤.',
 		role: 'figure',
 		device: ['dots', 'lines'],
 		topic: 'network',
@@ -297,8 +298,8 @@ export const elements: BoardElement[] = [
 	{
 		study: 'e1-points-v3',
 		n: 6,
-		title: '밤의 폭풍을 옮기는 점',
-		what: '파빌리온의 불 켜진 방과 높은 건물 앞으로 돌풍에 몰리는 비와 날리는 김을 점이 옮긴다. 밝은 화면에서도 밤이다. 스크롤.',
+		title: '폭풍의 영상을 옮기는 점',
+		what: '낮은 파빌리온의 불 켜진 방과 높은 건물 앞으로, 돌풍에 몰리는 비와 날리는 김을 점이 옮긴다. 스크롤.',
 		role: 'figure',
 		device: ['photo', 'video', 'dots'],
 		topic: 'general',
@@ -310,7 +311,7 @@ export const elements: BoardElement[] = [
 		study: 'e1-points-v3',
 		n: 7,
 		title: '바탕을 따르는 논문과 소식',
-		what: '최근 논문과 소식의 면이 밝은 화면에서는 밝은 바탕, 어두운 화면에서는 밤 바탕이다. 넓은 창에서는 두 단, 휴대폰에서는 한 단. 스크롤.',
+		what: '최근 논문과 소식의 면이 밤의 무대 위로 올라온다. 밝은 화면에서는 밝은 바탕, 어두운 화면에서는 밤 바탕이다. 넓은 창에서는 두 단, 휴대폰에서는 한 단. 스크롤.',
 		role: 'list',
 		device: ['type', 'layout'],
 		topic: 'general',
@@ -322,8 +323,8 @@ export const elements: BoardElement[] = [
 	{
 		study: 'e1-points-v3',
 		n: 8,
-		title: '낮과 밤이 섞인 다섯 문',
-		what: '마지막 장면이 제 문의 칸으로 줄고 나머지 네 문이 선다. 밝은 화면에서는 확률 · 엑서지의 문이 낮 그림이다. 휴대폰에서는 작은 그림이 붙은 줄 목록이다.',
+		title: '마지막 자리가 줄어든 다섯 문',
+		what: '마지막 장면이 제 문의 칸으로 줄고 나머지 네 문이 선다. 어느 바탕에서도 밤의 그림이다. 휴대폰에서는 작은 그림이 붙은 줄 목록이다.',
 		role: 'closing',
 		device: ['dots', 'layout'],
 		topic: 'general',

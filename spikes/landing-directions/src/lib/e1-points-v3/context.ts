@@ -37,11 +37,8 @@ export const getSite = () => getContext<Site>(KEY);
 /** `asset` is typed by the files of the checkout; the pictures are not in the repository. */
 const file = asset as unknown as (path: string) => string;
 
-/** A file of the site's pictures: the night's are the ones the night version of the site shows. */
+/** A file of the site's pictures: the ones E1 v2 shows (this version adds none of its own). */
 export const media = (name: string) => file(`sites/betlab/e1-points-v2/media/${name}`);
-
-/** A picture of a place photographed by day (the same place from the same point, its night picture's name). */
-export const dayMedia = (name: string) => file(`sites/betlab/e1-points-v3/media/day-${name}`);
 
 /** A share of a wide still's width: where its place's chart starts and where its futures end. */
 export type Span = readonly [number, number];
@@ -68,10 +65,9 @@ export const stillY = (id: TopicId) => `50% ${(CHARTS[id]?.top ?? 0.5) * 100}%`;
 /**
  * The still picture of an area's place: the small upright one, the wide one, the tall one. `head`: the one for the
  * head of the area's page, which a place with a chart shows from a view of its own (head-wide-probabilistic.webp).
- * `day`: the one of the place photographed by day (theme.svelte.ts `DAY_PLACES`).
  */
-export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false, day = false) =>
-	(day ? dayMedia : media)(`${head && cut !== 'door' && CHARTS[id] ? 'head-' : ''}${cut}-${id}.webp`);
+export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) =>
+	media(`${head && cut !== 'door' && CHARTS[id] ? 'head-' : ''}${cut}-${id}.webp`);
 
 /** The shape of every wide still (1920 × 1056). */
 export const WIDE = 1920 / 1056;

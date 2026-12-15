@@ -1,9 +1,9 @@
 /* The site's two grounds. Night: colours measured from its own plates (the sky above the roofs, a lit
-   window, a street lamp). Day: the sky of the day plates high up, and the night's inks turned dark. The
-   page takes the one the reader's theme names (theme.svelte.ts writes it on the document before anything
-   is drawn); a part that stands over a place takes the ground of that place (data-sky: night, day), and a
-   part that passes over such a place takes the page's again (data-sky="page"). Everything is under .e1v3
-   so nothing leaks into other pages. */
+   window, a street lamp). Day: a light overcast sky, and the night's inks turned dark. The page takes the
+   one the reader's theme names (theme.svelte.ts writes it on the document before anything is drawn); the
+   places stay at night on either ground, so a part that stands over a place takes the night's
+   (data-sky="night"), and a part that passes over such a place takes the page's again (data-sky="page").
+   Everything is under .e1v3 so nothing leaks into other pages. */
 /* while the ground turns, nothing fades (see theme.svelte.ts) */
 html[data-e1v3-turning] .e1v3 *,
 html[data-e1v3-turning] .e1v3 *::before,
@@ -12,8 +12,7 @@ html[data-e1v3-turning] .e1v3 *::after {
 }
 .e1v3,
 .e1v3 [data-sky='night'],
-html:not([data-e1v3-theme='light']) .e1v3 [data-sky='page'],
-html:not([data-e1v3-scene='day']) .e1v3 [data-sky='scene'] {
+html:not([data-e1v3-theme='light']) .e1v3 [data-sky='page'] {
 	--bg: #060d16;
 	--bg-rgb: 6 13 22;
 	--bg-2: #0a121c;
@@ -34,8 +33,7 @@ html:not([data-e1v3-scene='day']) .e1v3 [data-sky='scene'] {
 }
 html[data-e1v3-theme='light'] .e1v3,
 .e1v3 [data-sky='day'],
-html[data-e1v3-theme='light'] .e1v3 [data-sky='page'],
-html[data-e1v3-scene='day'] .e1v3 [data-sky='scene'] {
+html[data-e1v3-theme='light'] .e1v3 [data-sky='page'] {
 	--bg: #ecf0f5;
 	--bg-rgb: 236 240 245;
 	--bg-2: #f6f8fa;
@@ -54,16 +52,9 @@ html[data-e1v3-scene='day'] .e1v3 [data-sky='scene'] {
 	--shade-2: rgb(18 28 42 / 0.14);
 	--scrim: rgb(18 26 36 / 0.22);
 }
-/* a part with a ground of its own writes its words in that ground's ink; data-sky="scene" is the ground of the
-   places as the reader's theme shows them (by day where the places are seen by day, else at night) */
+/* a part with a ground of its own writes its words in that ground's ink */
 .e1v3 [data-sky] {
 	color: var(--ink);
-}
-/* a picture of a place by night and the same by day: only the one of the ground shown is laid out, and so
-   loaded (both are loading="lazy": a picture that is not laid out is never fetched) */
-html[data-e1v3-scene='day'] .e1v3 .at-night,
-html:not([data-e1v3-scene='day']) .e1v3 .by-day {
-	display: none !important;
 }
 .e1v3 {
 	--display: 'Onest Variable', 'Pretendard Variable', system-ui, sans-serif;

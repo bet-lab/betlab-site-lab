@@ -2,7 +2,7 @@
 // where and how (a view); this keeps what is loaded, each place's working clock, and the lenses.
 import type { TopicId } from '#lib/site/topics.js';
 import { buildCloud, coarser, LENS_K, loadGrid } from './cloud.js';
-import { DotsGL, ground, type CloudGPU, type FlowGPU, type Lens, type Rect } from './gl.js';
+import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type Rect } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 
@@ -39,11 +39,7 @@ type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; day: boolean; cloud: CloudGPU; flow: FlowGPU; depth?: number; film?: Film; clock: number; idle: number };
-
-/** The places drawn from their photographs by day, and where those photographs' colours are (the depth is the
- *  night's: the day's photographs are taken from the same point). */
-export type Daylight = { ids: ReadonlySet<TopicId>; media: (file: string) => string };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; film?: Film; clock: number; idle: number };
 
 /**
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
@@ -220,8 +216,6 @@ export class Points {
 	private pending = new Map<TopicId, Promise<void>>();
 	private gone = false;
 	private time = 0;
-	/** the ground of the last frame that drew a place over the whole canvas (0 the night's … 1 the day's) */
-	private sky = 0;
 	// a hidden tab draws nothing, so nothing would stop its films: they stop here
 	private onHide = () => {
 		if (document.hidden) this.hold();
@@ -238,8 +232,7 @@ export class Points {
 		readonly phone: boolean,
 		readonly grain: Grain,
 		/** the drawing is the head of an area's page (a place may set its dots otherwise there) */
-		readonly head = false,
-		private daylight: Daylight | null = null
+		readonly head = false
 	) {
 		this.glx = new DotsGL(canvas);
 		this.kind = phone ? 'phone' : 'wide';
@@ -266,8 +259,7 @@ export class Points {
 		const known = this.pending.get(id);
 		if (known) return known;
 		const run = (async () => {
-			const def = placeOf(id), plate = this.plateOf(id), day = !!this.daylight?.ids.has(id);
-			const colours = day && this.daylight ? this.daylight.media(`${plate.file}-c.webp`) : this.media(`${plate.file}-c.webp`);
+			const def = placeOf(id), plate = this.plateOf(id);
 			// the film is opened on its own: whatever happens to the rest, it is either kept with the place or let go
 			const film = def.video ? openFilm((ext) => this.media(`${def.video}.${ext}`), signal) : Promise.resolve(null);
 			let video: HTMLVideoElement | null = null,
@@ -288,7 +280,7 @@ export class Points {
 			try {
 				const got = await Promise.race([
 					Promise.all([
-						loadGrid(colours, signal),
+						loadGrid(this.media(`${plate.file}-c.webp`), signal),
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
 						film
 					]),
@@ -319,8 +311,7 @@ export class Points {
 						zone: zone ? (u, v) => zone(u, v, tall) : undefined,
 						far: def.far,
 						// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
-						night: def.video ? 0.5 : undefined,
-						day
+						night: def.video ? 0.5 : undefined
 					},
 					grid,
 					depth
@@ -331,7 +322,6 @@ export class Points {
 					def,
 					plate,
 					rows,
-					day,
 					cloud: this.glx.uploadCloud(cloud),
 					flow: this.glx.uploadFlow(flow),
 					depth: flow.depth,
@@ -405,30 +395,13 @@ export class Points {
 				}
 			}
 		}
-		// the ground: the day's or the night's, as much of each as the places over the whole canvas are seen (while
-		// one gives way to the next); a frame with none of them keeps the last one's
-		let seen = 0, lit = 0;
-		for (const v of views) {
-			const p = this.loaded.get(v.id);
-			if (!p || v.kind === 'door' || v.alpha <= DRAWN) continue;
-			const a = Math.min(1, v.alpha);
-			seen += a;
-			lit += p.day ? a : 0;
-		}
-		if (seen > 0) this.sky = lit / seen;
-		this.glx.begin(this.time, ground(this.sky));
+		this.glx.begin(this.time);
 		for (const v of views) {
 			const p = this.loaded.get(v.id);
 			if (!p || v.alpha <= DRAWN || v.rect.w < 2 || v.rect.h < 2) continue;
 			const { lens, cell } = frameOf(p.def, p.plate, v.kind, v.rect, v.pose, p.rows);
 			const t = v.text;
-			// a door has the ground of its own place (as far as it has come in); one whose ground is the canvas's
-			// draws straight over what is there, as at night, where nothing is filled
-			if (v.kind === 'door') {
-				const own = this.sky + ((p.day ? 1 : 0) - this.sky) * Math.min(1, v.alpha);
-				if (Math.abs(own - this.sky) > 0.001) this.glx.fill(v.rect, ground(own));
-			}
-			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, p.day ? 1 : 0);
+			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200);
 			const cyc = p.def.cycle;
 			const env = cyc ? smooth(0, 0.7, p.clock) * (1 - smooth(cyc - 1.7, cyc - 0.3, p.clock)) : 1;
 			const workA = v.work * env;
@@ -450,14 +423,14 @@ export class Points {
 				workA,
 				zone: [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				cut: p.def.cut ?? [0, 0.001, 1],
-				add: p.day ? 0 : dots,
+				add: dots,
 				share: share * thin,
 				depth: g.depth,
 				rim: g.rim,
 				film: p.film && p.film.at >= 0 ? p.film.tex : null,
 				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA)
 			});
-			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim, add: p.day ? 0 : 1 });
+			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
 		}
 	}
 

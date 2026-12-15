@@ -4,11 +4,11 @@
 	// Software each open a panel under the line: the research areas, each with the still of its place;
 	// the three kinds of publication, each with its latest paper; the lab's open-source tools. Contact
 	// opens a small panel with the two ways to write to the lab.
-	// The line is clear over a picture (the landing's stage, the head of an area's page), in the ink of that
-	// picture's ground (a place by day or at night). Once it stands solid (the stage leaving at its end), it
-	// takes the ground of what passes right under it: the picture's while the picture is still there, the page's
-	// once the page has moved under it, and the page's whenever a panel is open. One button turns the page between
-	// the night and the day ground.
+	// The line is clear over a picture (the landing's stage, the head of an area's page), in the night's ink: the
+	// places stay at night on either ground. Once it stands solid (the stage leaving at its end, or the landing's
+	// sheet under it), it takes the ground of what passes right under it: the picture's while the picture is still
+	// there, the page's once the page has moved under it, and the page's whenever a panel is open. One button turns
+	// the page between the night and the day ground.
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { tick, untrack } from 'svelte';
@@ -19,7 +19,7 @@
 	import { recent, topics } from '#lib/site/topics.js';
 	import { addressOf, getSite, still, toolId } from './context.js';
 	import { say } from './copy.js';
-	import { DAY_PLACES, SKY, skyOf, theme } from './theme.svelte.js';
+	import { skyOf, theme } from './theme.svelte.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -33,19 +33,16 @@
 	let overPicture = $state(true);
 	/**
 	 * The ground of the picture the page opens with, as written out ahead of time: the landing's stage and the
-	 * head of an area that has a day plate take the stage's ground (`scene`), another area's head the night, and a
-	 * page with no picture the page's. Style resolves these from the document's attributes, so the line is
-	 * inked right before the page comes alive; it is measured from then on.
+	 * head of an area's page are at night, and a page with no picture has the page's. Style resolves the page's
+	 * from the document's attribute, so the line is inked right before the page comes alive; it is measured from
+	 * then on.
 	 */
-	const firstGround = (): 'scene' | 'night' | 'page' => {
+	const firstGround = (): 'night' | 'page' => {
 		const parts = site.path.split('/').filter(Boolean);
-		if (!parts.length) return 'scene';
-		if (parts[0] !== 'research' || parts.length !== 2) return 'page';
-		const topic = topics.find((x) => x.slug === parts[1]);
-		return topic && DAY_PLACES.has(topic.id) ? 'scene' : 'night';
+		return !parts.length || (parts[0] === 'research' && parts.length === 2) ? 'night' : 'page';
 	};
 	/** the ground of that picture */
-	let under = $state<'day' | 'night' | 'scene' | 'page'>(firstGround());
+	let under = $state<'day' | 'night' | 'page'>(firstGround());
 	/** the ground of a picture right under the solid line (none over the page) */
 	let beneath = $state<'day' | 'night' | undefined>(undefined);
 	/** the panel took the place of another one (it then comes without its opening movement) */
@@ -69,7 +66,6 @@
 	/** day or night, as the line's words are inked */
 	const ink = $derived.by(() => {
 		if (sky === 'day' || sky === 'night') return sky;
-		if (sky === 'scene') return theme.day ? 'day' : 'night';
 		return theme.mode === 'light' ? 'day' : 'night';
 	});
 
@@ -262,9 +258,6 @@
 			})
 		);
 	};
-	/** the line stands on the page's ground over a stage where day and night are mixed */
-	let overMixed = false;
-
 	const measure = (node: HTMLElement) => {
 		const h = node.offsetHeight;
 		// over a quarter of the sheet's light: the line stands on the sheet's ground, so the night's light ink is
@@ -279,18 +272,6 @@
 			return r.top <= h && r.bottom > h;
 		});
 		if (at) under = skyOf(at);
-		// while a place by day and one at night are seen about as much as each other (the stage marks it), no
-		// ink reads on the mixed ground: the line then stands on the page's ground until one of them has the
-		// stage (one turn of its ink each way, not a turn at the middle of the crossing as well)
-		// (its ground comes at once, not faded in: the mixed ground under it can darken faster than a fade)
-		if (at?.closest('[data-mixed]')) {
-			if (!overMixed) cutNow(node);
-			overMixed = true;
-			overPicture = false;
-			beneath = undefined;
-			return;
-		}
-		overMixed = false;
 		overPicture = !!at;
 		// an open panel lies over what is under the line: what was read before it opened is kept (read again
 		// once it closes)
@@ -300,8 +281,8 @@
 		beneath = below && ground && ground.getAttribute('data-sky') !== 'page' ? skyOf(below) : undefined;
 	};
 
-	// a turn of the ground changes the ink of the picture under the line: it is read again once the stage has
-	// drawn a frame in the new ground (it names the ground of the place the reader is at on each frame)
+	// a turn of the ground changes the ground under the line (the landing's sheet, a page): it is read again at
+	// once, and once more two frames later, when the page has been laid out in the new ground
 	let headNode: HTMLElement | undefined;
 	// the ground button tells whether it is pressed once the page has come alive: the page is written out at
 	// night, and before then it could only say so wrongly on a light page
@@ -400,8 +381,6 @@
 			await tick();
 			(was.isConnected && shows(was) ? was : answer(was))?.focus();
 		};
-		// the stage names a new ground in its frame: the line reads it in that frame too
-		const onSky = () => measure(node);
 		let raf = 0;
 		const onScroll = () => {
 			if (!raf)
@@ -417,7 +396,6 @@
 		addEventListener('pointerdown', onDown);
 		addEventListener('scroll', onScroll, { passive: true });
 		addEventListener('resize', onScroll);
-		addEventListener(SKY, onSky);
 		// (read once here, not followed: what the line stands on is read again by the listeners and effects above,
 		// and the line's handlers, with the control they remember, stay as they are when a panel opens)
 		untrack(() => measure(node));
@@ -432,7 +410,6 @@
 			removeEventListener('pointerdown', onDown);
 			removeEventListener('scroll', onScroll);
 			removeEventListener('resize', onScroll);
-			removeEventListener(SKY, onSky);
 			if (raf) cancelAnimationFrame(raf);
 			settle();
 		};
@@ -517,17 +494,7 @@
 											<li>
 												<a href={site.to(`research/${topic.slug}/`)}>
 													<span class="tile" data-e1v3-pic>
-														{#each DAY_PLACES.has(topic.id) ? [false, true] : [false] as lit (lit)}
-															<img
-																class={DAY_PLACES.has(topic.id) ? (lit ? 'by-day' : 'at-night') : undefined}
-																src={still(topic.id, 'door', false, lit)}
-																alt=""
-																width="600"
-																height="750"
-																loading="lazy"
-																decoding="async"
-															/>
-														{/each}
+														<img src={still(topic.id, 'door')} alt="" width="600" height="750" loading="lazy" decoding="async" />
 													</span>
 													<strong lang="en">{name.head}<span class="nw">{name.end}</span></strong>
 													<em>{about.head}<span class="nw">{about.end}</span></em>

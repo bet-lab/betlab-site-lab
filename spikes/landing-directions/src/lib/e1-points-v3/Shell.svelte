@@ -44,11 +44,6 @@
 	// alive (a page reached by the router has not run it), once per entering of the site, and follows the
 	// system's from then on while the reader has not chosen one.
 	$effect(() => untrack(() => theme.start()));
-	// an address within the site that names a way takes it
-	$effect(() => {
-		const s = page.url.search;
-		untrack(() => theme.follow(s));
-	});
 
 	// The document follows the reader from one language to the other, and is handed back as it was
 	// on leaving the site.

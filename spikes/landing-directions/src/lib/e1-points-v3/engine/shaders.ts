@@ -9,10 +9,6 @@
 // Blending is premultiplied "over" with the alpha written as a·(1 − add): add = 0 lays dots like
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
 // never reaches the page (Safari drops additive fragments with alpha 0 on transparent canvases).
-//
-// A place photographed by day (uDay) stands on a light ground: its dots are laid like ink, never
-// added, and what they carry is the dark of the photograph. The working dots, made to glow on the
-// night, turn to inks of their own colour there (ink()).
 
 const common = /* glsl */ `
 uniform vec3 uCam;
@@ -27,7 +23,6 @@ uniform float uTime;
 uniform vec4 uText;      // centre xy, half size xy (CSS px) of the text that must stay readable
 uniform float uTextA;
 uniform float uNav;      // height of the head line (CSS px): lit dots dim a little under it
-uniform float uDay;      // 1 for a place photographed by day (a light ground), 0 for one by night
 
 out vec3 vCol;
 out float vAlpha;
@@ -86,16 +81,6 @@ void cull() {
 	vPx = 1.0;
 }
 
-// A colour made to glow on the dark as an ink for a light ground: a bright one darkens (the brighter, the
-// darker), one already as dark as an ink keeps its value, and the hue stays.
-vec3 ink(vec3 c) {
-	float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-	float t = min(y, 0.2 + 0.45 * (1.0 - y));
-	vec3 s = c * (t / max(y, 1e-3));
-	float g = dot(s, vec3(0.2126, 0.7152, 0.0722));
-	return clamp(vec3(g) + (s - vec3(g)) * 2.2, 0.0, 1.0);
-}
-
 float hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -129,8 +114,6 @@ uniform float uFilmA;     // 0 the photograph's colours · 1 the film's
 ${common}
 
 const float WAVE = 2.6;   // a wave of signals starts every WAVE seconds, four waves in a cycle
-const float DEEP = 1.45;  // by day, how much deeper the dots are than the photograph's cells (they leave the ground between them)
-const vec3 LIT = vec3(0.9, 0.66, 0.38); // by day, the colour of a window whose lights are on (warm, behind the glass)
 
 void main() {
 	vec3 q = aPos.xyz - uCam;
@@ -142,8 +125,6 @@ void main() {
 	vec3 tint = aCol.rgb;
 	if (uFilmA > 0.0) tint = mix(tint, texture(uFilm, aUvr.xy).rgb, uFilmA);
 	float lum = dot(tint, vec3(0.2126, 0.7152, 0.0722));
-	// what a dot carries: its light on the night's ground, its dark on the day's
-	float lv = uDay > 0.5 ? 1.0 - lum : lum;
 
 	// photograph -> dots: far cells shrink first, near ones last
 	float dn = clamp((aPos.z - uZ.x) / (uZ.y - uZ.x), 0.0, 1.0);
@@ -159,8 +140,7 @@ void main() {
 
 	// windows: a lit one is drawn as photographed, an unlit one holds the light of a lit neighbour
 	float shine = 1.0;
-	float warm = 0.0;
-	float mask = smoothstep(0.1, 0.32, lv);
+	float mask = smoothstep(0.1, 0.32, lum);
 	if (aAux.x >= 0.0) {
 		float was = aCol.a;
 		float state = was;
@@ -194,29 +174,22 @@ void main() {
 			flash *= role > 2.5 ? 0.4 : role > 1.5 ? 1.5 : 0.7;
 		}
 		state = mix(was, state, uWorkA);
-		if (uDay > 0.5) {
-			// by day a window keeps its glass, and one whose lights are on reads warm
-			warm = clamp(state * 0.62 + flash * uWorkA * 0.35, 0.0, 0.8);
-		} else {
-			shine = mix(0.07, 1.0, state) + flash * uWorkA * 0.9;
-			shine = min(shine, 1.6);
-		}
+		shine = mix(0.07, 1.0, state) + flash * uWorkA * 0.9;
+		shine = min(shine, 1.6);
 		mask = 1.0;
 	} else {
 		// a few lit dots breathe; nothing else moves
 		shine = aCol.a > 0.5 ? 0.88 + 0.12 * sin(uTime * (0.7 + aUvr.z * 1.6) + aUvr.z * 50.0) : 1.0;
 	}
-	if (aAux.x < 0.0) shine *= mix(uCut.z, 1.0, smoothstep(uCut.x, uCut.y, lv));
+	if (aAux.x < 0.0) shine *= mix(uCut.z, 1.0, smoothstep(uCut.x, uCut.y, lum));
 	float zone = aAux.y;
 	float dim = zone > 2.5 ? uZone.z : zone > 1.5 ? uZone.y : zone > 0.5 ? uZone.x : 0.0;
 	float rim = smoothstep(0.0, 0.07, aUvr.y) * smoothstep(0.0, 0.07, 1.0 - aUvr.y) * smoothstep(0.0, 0.05, aUvr.x) * smoothstep(0.0, 0.05, 1.0 - aUvr.x);
 	rim = mix(1.0, rim, uEdge);
 	// the sky's sprinkle stays quiet
-	a *= mix(0.5, 1.0, smoothstep(0.03, 0.12, lv)) * shine * (1.0 - dim) * rim * uAlpha;
-	// as dots the place covers less of the screen than its photograph did: lift the shadows a little (by night),
-	// or deepen the dots a little (by day)
-	vec3 col = uDay > 0.5 ? mix(tint, pow(tint, vec3(DEEP)), m) : mix(tint, pow(tint, vec3(0.8)) * uGain, m);
-	col = mix(col, LIT, warm);
+	a *= mix(0.5, 1.0, smoothstep(0.03, 0.12, lum)) * shine * (1.0 - dim) * rim * uAlpha;
+	// as dots the place covers less of the screen than its photograph did: lift the shadows a little
+	vec3 col = mix(tint, pow(tint, vec3(0.8)) * uGain, m);
 	finish(scr, size, mix(0.0, soft, m), col, a, mask);
 }
 `;
@@ -279,7 +252,7 @@ void main() {
 	if (a <= 0.001) { cull(); return; }
 	float c = pow(s, aK.w);
 	vec4 col = mix(aColA, aColB, c);
-	finish(scr, size, soft, uDay > 0.5 ? ink(col.rgb) : col.rgb, a * col.a * vis * uFlowA, 0.75);
+	finish(scr, size, soft, col.rgb, a * col.a * vis * uFlowA, 0.75);
 }
 `;
 

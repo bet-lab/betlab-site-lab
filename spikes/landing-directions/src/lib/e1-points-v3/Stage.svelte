@@ -14,15 +14,14 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { dayMedia, getSite, media, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
-	import { say, sceneOf } from './copy.js';
+	import { getSite, media, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
+	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { clearing, CLEAR, linesOf } from './engine/clear.js';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
-	import { DAY_PLACES, SKY, theme } from './theme.svelte.js';
 
 	let { children }: { children?: Snippet } = $props();
 
@@ -157,29 +156,10 @@
 		});
 	});
 
-	/** the places that have a day plate are seen by day: a value of its own, so that turning the ground in the
-	 *  second way (where every place stays at night) leaves the stage as it is */
-	const sunlit = $derived(theme.day);
-	/** the tracks the stage has run on: run again on one of them, the stage is built anew because the ground
-	 *  turned (a new track — the phone's or the wide one — starts as a first run does); a track that has gone
-	 *  is not held */
-	const ran = new WeakSet<HTMLElement>();
-
 	const run: Attachment<HTMLElement> = (track) => {
-		// whether the places that have a day plate are seen by day (read here, so that the stage is built anew
-		// for the other ground when it turns)
-		const day = sunlit;
-		const again = ran.has(track);
-		ran.add(track);
-		const byDay = (id: string) => day && DAY_PLACES.has(id as never);
 		const pin = track.querySelector<HTMLElement>('.pin')!;
-		// An engine that has gone leaves its canvas with a context that stays lost (the ground turned and the
-		// stage is built anew), so each start draws on a new one.
-		const old = pin.querySelector('canvas')!;
-		const canvas = old.cloneNode() as HTMLCanvasElement;
-		old.replaceWith(canvas);
-		// the opening picture by night and by day: style lays out only the one of the ground shown
-		const photos = [...pin.querySelectorAll<HTMLElement>('.photo')];
+		const canvas = pin.querySelector('canvas')!;
+		const photo = pin.querySelector<HTMLElement>('.photo')!;
 		const open = pin.querySelector<HTMLElement>('.open')!;
 		const words = [...pin.querySelectorAll<HTMLElement>('.words')];
 		const marks = [...pin.querySelectorAll<HTMLElement>('.rail li')];
@@ -198,7 +178,7 @@
 
 		let eng: Points;
 		try {
-			eng = new Points(canvas, media, small, GRAIN, false, day ? { ids: DAY_PLACES, media: dayMedia } : null);
+			eng = new Points(canvas, media, small, GRAIN);
 		} catch {
 			failed = true;
 			return;
@@ -206,9 +186,6 @@
 		const ctl = new AbortController();
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
-		// a place by day and one at night are seen about as much as each other (the ground between them reads
-		// with neither ink)
-		let mixed = false;
 		// The four doors that stand up at the end: whether each has been in sight, and when it last went out of
 		// sight — on its own (too faint to draw, under the head line or the sheet), folded away with the others, or
 		// with the whole stage (covered by the sheet, scrolled away), one absence across all of these, timed by the
@@ -349,7 +326,10 @@
 			({ recede, far, nudge, drop, from: from0 } = clearOf(o));
 			const def = placeOf(ids[0]);
 			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, def.arrive).photo;
-			for (const photo of photos) Object.assign(photo.style, { left: `${f.x}px`, top: `${f.y}px`, width: `${f.w}px`, height: `${f.h}px` });
+			photo.style.left = `${f.x}px`;
+			photo.style.top = `${f.y}px`;
+			photo.style.width = `${f.w}px`;
+			photo.style.height = `${f.h}px`;
 		};
 		// the words are measured again when their boxes change (a text-only zoom), their text changes (the other
 		// language) or a font comes in later and moves the lines' ends, as well as when the stage does
@@ -369,10 +349,8 @@
 		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
 		io.observe(track);
 
-		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran);
-		// qa: how far the last place has drawn back into the doors — a stage built anew because the ground turned
-		// takes it where the page stands (-1), so doors already out do not fold in and out again
-		let raf = 0, last = -1, at = -1, qa = again ? -1 : 0;
+		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran)
+		let raf = 0, last = -1, at = -1, qa = 0;
 		const show = (el: HTMLElement, a: number, rise = 0) => {
 			el.style.opacity = a.toFixed(3);
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
@@ -419,8 +397,7 @@
 			const moving = at < 0 || Math.abs(target - at) > 0.0015;
 			at = at < 0 ? target : at + (target - at) * ease;
 			const p = at;
-			const drawn = clamp01((back - (1 - EARLY)) / SHRINK);
-			qa = qa < 0 ? drawn : qa + (drawn - qa) * ease;
+			qa += (clamp01((back - (1 - EARLY)) / SHRINK) - qa) * ease;
 			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
 			const eq = q * q * (3 - 2 * q);
 
@@ -428,7 +405,7 @@
 			show(open, openA);
 			open.style.transform = `translate3d(0, ${climb.toFixed(1)}px, 0)`;
 			// the photograph gives way to the first place's dots; while they have not come, to its still
-			for (const photo of photos) show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(OPEN - MOVE, OPEN, p));
+			show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(OPEN - MOVE, OPEN, p));
 
 			const views: View[] = [];
 			for (let i = 0; i < N; i++) {
@@ -502,29 +479,6 @@
 				pump();
 			}
 			marks.forEach((m, i) => m.classList.toggle('on', i === here));
-			// the words on the stage (and the head line over it) take the ground of the place the reader is at
-			if (day) {
-				const sky = byDay(ids[Math.max(0, here)]) ? 'day' : 'night';
-				let seen = 0, lit = 0;
-				for (const v of views) {
-					if (v.kind === 'door' || v.alpha <= DRAWN) continue;
-					const a = Math.min(1, v.alpha);
-					seen += a;
-					if (byDay(v.id)) lit += a;
-				}
-				// It begins between 7 % and 90 % of daylight: short of that the ground is near enough to one of them that
-				// the head line's words, the lightest of them too, read on it at 4.7:1 or more. Once begun it lasts until
-				// 4 % or 94 %, so a reader stopped at the edge does not make the line come and go.
-				const share = seen > 0 ? lit / seen : -1;
-				const mix = mixed ? share > 0.04 && share < 0.94 : share > 0.07 && share < 0.9;
-				if (track.dataset.sky !== sky || mix !== mixed) {
-					track.dataset.sky = sky;
-					mixed = mix;
-					track.toggleAttribute('data-mixed', mix);
-					// the head line, clear over the stage, reads the ground under it again
-					dispatchEvent(new Event(SKY));
-				}
-			}
 			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover)) * clear(railY)).toFixed(3);
 
 			// the still of a place whose dots are not there (yet) goes wherever its view is: on the
@@ -539,7 +493,7 @@
 				if (!v) return;
 				// the last place keeps the larger still until it has drawn most of the way into its door
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
-				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide', false, byDay(id));
+				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
 				// a wide still that holds a chart is cropped to keep it (context.ts `stillCrop`; any other about its
 				// middle), and comes down as its view does;
@@ -580,12 +534,6 @@
 			ctl.abort();
 			canvas.removeEventListener('webglcontextlost', onLost);
 			eng.dispose();
-			// the ground it named goes with it: the head line reads its ground again at once (the stage built
-			// next names none at night; at night none was named, and nothing is sent)
-			const named = track.dataset.sky !== 'scene' || track.hasAttribute('data-mixed');
-			track.dataset.sky = 'scene';
-			track.removeAttribute('data-mixed');
-			if (named) dispatchEvent(new Event(SKY));
 		};
 	};
 </script>
@@ -603,14 +551,10 @@
 <div class="stage" bind:this={root}>
 {#if plain}
 	<div class="plain">
-		<section class="p-open" data-e1v3-under data-sky="scene">
+		<section class="p-open" data-e1v3-under data-sky="night">
 			<picture>
 				<source media="(max-width: 700px)" srcset={media('open-phone.webp')} />
-				<img class="bg at-night" src={media('open-desk.webp')} alt={say.opening[lang]} loading="lazy" />
-			</picture>
-			<picture>
-				<source media="(max-width: 700px)" srcset={dayMedia('open-phone.webp')} />
-				<img class="bg by-day" src={dayMedia('open-desk.webp')} alt={say.openingByDay[lang]} loading="lazy" />
+				<img class="bg" src={media('open-desk.webp')} alt={say.opening[lang]} />
 			</picture>
 			<div class="wrap">
 				<h1>{t.heroTitle[lang]}</h1>
@@ -621,18 +565,15 @@
 			<section class="p-place">
 				<!-- its size is known before it loads, so the page has its final shape from the start -->
 				<!-- cut, where the frame is low, about where the place's subject is (a chart near the still's top) -->
-				{#each DAY_PLACES.has(topic.id) ? [false, true] : [false] as lit (lit)}
-					<img
-						class={DAY_PLACES.has(topic.id) ? (lit ? 'by-day' : 'at-night') : undefined}
-						src={still(topic.id, phone ? 'tall' : 'wide', false, lit)}
-						style:object-position={stillY(topic.id)}
-						alt={sceneOf(topic.id, lit)[lang]}
-						width={phone ? 780 : 1920}
-						height={phone ? 1486 : 1056}
-						loading="lazy"
-						decoding="async"
-					/>
-				{/each}
+				<img
+					src={still(topic.id, phone ? 'tall' : 'wide')}
+					style:object-position={stillY(topic.id)}
+					alt={say.scenes[topic.id][lang]}
+					width={phone ? 780 : 1920}
+					height={phone ? 1486 : 1056}
+					loading="lazy"
+					decoding="async"
+				/>
 				<div class="wrap">
 					<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
 					<p>{topic.about[lang]}</p>
@@ -645,15 +586,12 @@
 {:else}
 	<!-- a window that crosses between wide and phone builds the stage anew: its dots, views and stills together -->
 	{#key phone}
-		<div class="track" class:e1v3-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} data-sky="scene" {@attach run}>
+		<!-- the places stay at night on either ground: the stage stands on the night's -->
+		<div class="track" class:e1v3-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} data-sky="night" {@attach run}>
 			<div class="pin">
 				<picture>
 					<source media="(max-width: 700px)" srcset={media('open-phone.webp')} />
-					<img class="photo at-night" src={media('open-desk.webp')} alt={say.opening[lang]} loading="lazy" fetchpriority="high" decoding="async" />
-				</picture>
-				<picture>
-					<source media="(max-width: 700px)" srcset={dayMedia('open-phone.webp')} />
-					<img class="photo by-day" src={dayMedia('open-desk.webp')} alt={say.openingByDay[lang]} loading="lazy" fetchpriority="high" decoding="async" />
+					<img class="photo" src={media('open-desk.webp')} alt={say.opening[lang]} fetchpriority="high" decoding="async" />
 				</picture>
 				<canvas aria-hidden="true"></canvas>
 				{#each topics as topic (topic.id)}
@@ -677,17 +615,7 @@
 						<li>
 							<a href={site.to(`research/${topic.slug}/`)}>
 								<span class="pic" data-e1v3-pic>
-									{#each DAY_PLACES.has(topic.id) ? [false, true] : [false] as lit (lit)}
-										<img
-											class={DAY_PLACES.has(topic.id) ? (lit ? 'by-day' : 'at-night') : undefined}
-											src={still(topic.id, 'door', false, lit)}
-											alt={sceneOf(topic.id, lit)[lang]}
-											width="600"
-											height="750"
-											loading="lazy"
-											decoding="async"
-										/>
-									{/each}
+									<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
 								</span>
 								<span class="txt">
 									<strong lang="en">{topic.name}</strong>

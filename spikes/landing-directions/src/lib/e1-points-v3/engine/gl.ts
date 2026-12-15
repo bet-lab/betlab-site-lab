@@ -41,8 +41,7 @@ export type CloudDraw = {
 	filmA?: number;
 };
 
-/** add: 1 adds the working dots like light (the night), 0 lays them like ink (the day) */
-export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number; add: number };
+export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number };
 
 export type FlowData = {
 	count: number;
@@ -63,12 +62,6 @@ type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
 
 /** Background of the stage: the darkest sky of the plates (see the notes). */
 export const BG: [number, number, number] = [6 / 255, 13 / 255, 22 / 255];
-/** Background of a place photographed by day: the light of its sky high up (the page's light ground, style.css). */
-export const DAY_BG: [number, number, number] = [236 / 255, 240 / 255, 245 / 255];
-
-export type RGB = [number, number, number];
-/** The ground between the night's and the day's: 0 the night, 1 the day. */
-export const ground = (day: number): RGB => [0, 1, 2].map((i) => BG[i] + (DAY_BG[i] - BG[i]) * day) as RGB;
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Prog {
 	const mk = (type: number, src: string) => {
@@ -204,31 +197,19 @@ export class DotsGL {
 		g.bufs.forEach((b) => gl.deleteBuffer(b));
 	}
 
-	begin(time: number, bg: RGB = BG) {
+	begin(time: number) {
 		const gl = this.gl;
 		this.time = time;
 		gl.disable(gl.SCISSOR_TEST);
 		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-		gl.clearColor(bg[0], bg[1], bg[2], 1);
+		gl.clearColor(BG[0], BG[1], BG[2], 1);
 		gl.clear(gl.COLOR_BUFFER_BIT);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 	}
 
-	/** `r` (CSS px from the canvas's top-left corner) filled with a ground of its own (a door by day in a row by night). */
-	fill(r: Rect, bg: RGB) {
-		const gl = this.gl, d = this.dpr;
-		const x = Math.round(r.x * d), w = Math.round(r.w * d), h = Math.round(r.h * d);
-		const y = this.canvas.height - Math.round(r.y * d) - h;
-		gl.enable(gl.SCISSOR_TEST);
-		gl.scissor(x, y, w, h);
-		gl.clearColor(bg[0], bg[1], bg[2], 1);
-		gl.clear(gl.COLOR_BUFFER_BIT);
-	}
-
-	/** Everything drawn after this lands inside `r` (CSS px from the canvas's top-left corner). `day`: the place
-	 *  was photographed by day (1) or by night (0). */
-	view(r: Rect, lens: Lens, text: [number, number, number, number], textA: number, nav: number, day = 0) {
+	/** Everything drawn after this lands inside `r` (CSS px from the canvas's top-left corner). */
+	view(r: Rect, lens: Lens, text: [number, number, number, number], textA: number, nav: number) {
 		const gl = this.gl, d = this.dpr;
 		const x = Math.round(r.x * d), w = Math.round(r.w * d), h = Math.round(r.h * d);
 		const y = this.canvas.height - Math.round(r.y * d) - h;
@@ -249,7 +230,6 @@ export class DotsGL {
 			gl.uniform4fv(this.loc(pr, 'uText'), text);
 			gl.uniform1f(this.loc(pr, 'uTextA'), textA);
 			gl.uniform1f(this.loc(pr, 'uNav'), nav);
-			gl.uniform1f(this.loc(pr, 'uDay'), day);
 		}
 	}
 
@@ -316,7 +296,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
 		gl.uniform1f(this.loc(pr, 'uFlowA'), d.alpha);
 		gl.uniform1f(this.loc(pr, 'uSizeK'), d.sizeK);
-		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
+		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
 		gl.bindVertexArray(f.vao);
 		gl.drawArrays(gl.POINTS, 0, f.count);
