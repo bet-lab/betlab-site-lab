@@ -465,10 +465,19 @@
 			if (q <= 0 || !doorRects[N - 1]) away(now);
 			else {
 				// the other four stand up where the last place has made room, from the far side on
-				const edge = lerp(0, doorRects[N - 1].x, eq);
+				const last = doorRects[N - 1];
+				const edge = lerp(0, last.x, eq);
+				// doors not in one row (a window as tall as wide or taller stacks them): each stands up once the shrinking place
+				// has left it, by as far on any side, and the last of them with the last of the shrinking
+				const oneRow = doorRects.every((r) => Math.abs(r.y - last.y) < 1);
+				const sx = edge, sy = lerp(0, last.y, eq), sr = lerp(full.w, last.x + last.w, eq), sb = lerp(full.h, last.y + last.h, eq);
 				for (let i = 0; i < N - 1; i++) {
 					const r = doorRects[i];
-					const a = i === N - 2 ? smooth(0.8, 1, eq) : smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge);
+					const a = oneRow
+						? i === N - 2
+							? smooth(0.8, 1, eq)
+							: smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge)
+						: Math.max(smooth(0, full.w * 0.09, Math.max(sx - (r.x + r.w), sy - (r.y + r.h), r.x - sr, r.y - sb)), smooth(0.8, 1, eq));
 					names[i].style.opacity = a.toFixed(3);
 					doorLinks[i].style.visibility = a > DRAWN && reach(linkRects[i]) ? '' : 'hidden';
 					const def = placeOf(ids[i]);
@@ -986,6 +995,35 @@
 		}
 		.txt {
 			padding-top: 10px;
+		}
+	}
+
+	/* a window as tall as wide or taller: five doors in a row would be narrow slits with the window empty above and below
+	   them, so they stand in a column of rows, each picture beside its name and its line */
+	@media (max-aspect-ratio: 1/1) {
+		.row {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: none;
+			row-gap: 14px;
+		}
+		.row a {
+			grid-row: auto;
+			grid-template-rows: none;
+			grid-template-columns: auto minmax(0, 1fr);
+			column-gap: clamp(20px, 3vw, 36px);
+			align-items: center;
+		}
+		/* square: a door's picture is drawn for a frame taller than wide, and a wide strip leaves its sides empty */
+		.pic {
+			--side: min(calc((100svh - var(--head) - 9.5vh - var(--over) - 56px) / 5), 30vw);
+			width: var(--side);
+			height: var(--side);
+		}
+		.txt {
+			padding-top: 0;
+		}
+		.txt em {
+			display: block;
 		}
 	}
 
