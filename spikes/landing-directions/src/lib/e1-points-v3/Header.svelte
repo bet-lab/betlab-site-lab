@@ -235,15 +235,14 @@
 		toggle('menu');
 	};
 
-	/** How much of the landing's light sheet lies under the line's middle: the sheet whole, or its mist (the
-	 *  fades above and below it, 22vh each) a share of it. Nothing on a dark page, whose sheet is of the night. */
+	/** Whether the landing's light sheet reaches into the line (1) or not (0): from the moment its straight edge comes
+	 *  under the line until it has left it at the top, so no part of the words is ever left on the sheet in the night's
+	 *  light ink. Its fades are of the night, so nothing light comes before that edge. Nothing on a dark page, whose
+	 *  sheet is of the night. */
 	const sheetUnder = (h: number) => {
 		const r = theme.mode === 'light' ? document.querySelector('[data-e1v3-rest][data-sky="page"]')?.getBoundingClientRect() : undefined;
 		if (!r) return 0;
-		const y = h / 2;
-		const fade = innerHeight * 0.22;
-		if (y >= r.top && y <= r.bottom) return 1;
-		return Math.max(0, 1 - (y < r.top ? r.top - y : y - r.bottom) / fade);
+		return r.top < h && r.bottom > 0 ? 1 : 0;
 	};
 
 	// The line's own transitions cut for two frames (after the latest cut, however close they came): where its words
@@ -260,9 +259,9 @@
 	};
 	const measure = (node: HTMLElement) => {
 		const h = node.offsetHeight;
-		// over a quarter of the sheet's light: the line stands on the sheet's ground, so the night's light ink is
-		// never left on a ground turning light (going into the sheet or coming out of it)
-		if (sheetUnder(h) >= 0.25) {
+		// over the light sheet: the line stands on the sheet's ground, so the night's light ink is never left on a light
+		// ground (going into the sheet or coming out of it)
+		if (sheetUnder(h)) {
 			overPicture = false;
 			beneath = undefined;
 			return;

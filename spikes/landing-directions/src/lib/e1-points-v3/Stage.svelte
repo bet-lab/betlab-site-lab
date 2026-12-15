@@ -668,6 +668,8 @@
 	/* What the page scrolls through while the stage stays: the length of the sequence, the sheet
 	   with the rest of the page, and the stretch in which the last place draws back into the doors. */
 	.flow {
+		/* the night's ground, taken here under the stage, for the sheet's fades (the sheet itself follows the page) */
+		--night-rgb: var(--bg-rgb);
 		position: relative;
 		margin-top: -100vh;
 		margin-top: -100svh;
@@ -706,13 +708,15 @@
 		height: 22vh;
 		pointer-events: none;
 	}
+	/* the stage sinks into the night above and below the sheet, on either page: a light sheet then starts at a
+	   straight line rather than in a light mist over the night (on a dark page the two are one ground, as in E1 v2) */
 	.body::before {
 		bottom: 100%;
-		background: linear-gradient(to top, var(--bg), rgb(var(--bg-rgb) / 0));
+		background: linear-gradient(to top, rgb(var(--night-rgb)), rgb(var(--night-rgb) / 0));
 	}
 	.body::after {
 		top: 100%;
-		background: linear-gradient(to bottom, var(--bg), rgb(var(--bg-rgb) / 0));
+		background: linear-gradient(to bottom, rgb(var(--night-rgb)), rgb(var(--night-rgb) / 0));
 	}
 	.end {
 		padding-top: clamp(80px, 11vw, 160px);
