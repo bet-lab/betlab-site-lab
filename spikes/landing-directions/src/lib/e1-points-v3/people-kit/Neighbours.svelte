@@ -49,6 +49,8 @@
 		gap: 20px;
 		padding-top: 24px;
 		border-top: 1px dotted var(--rule);
+		/* reached going back up the page, it stops below the head line */
+		scroll-margin-top: calc(var(--head) + 16px);
 	}
 	.other.after {
 		grid-column: 2;

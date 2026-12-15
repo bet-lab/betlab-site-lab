@@ -85,9 +85,9 @@
 				<li>{line}</li>
 			{/each}
 		</ul>
-		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} />
+		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e1v3-mail" />
 		<dl>
-			<div>
+			<div id="e1v3-mail">
 				<dt>{t.email[lang]}</dt>
 				<dd><Mail class="link" /></dd>
 			</div>
@@ -188,6 +188,15 @@
 		padding: 24px 24px 26px;
 		border: 1px solid var(--rule-2);
 		background: var(--bg-2);
+	}
+	/* opened at the email row (where the button leads before the page runs: Mail's `before`), the column moves with
+	   the page: held under the head line, a column taller than a low window would leave the row below the window
+	   (an engine without `:has()` keeps it held) */
+	aside:has(#e1v3-mail:target) {
+		position: static;
+	}
+	#e1v3-mail {
+		scroll-margin-top: calc(var(--head) + 16px);
 	}
 	.ask {
 		margin: 14px 0 22px;

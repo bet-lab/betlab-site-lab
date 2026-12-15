@@ -65,7 +65,7 @@
 			style:view-transition-name={picName(prefix, p.slug)}
 			{@attach frame}
 		>
-			{#if ph}<img {...ph} sizes="(max-width: 346px) 86px, (max-width: 500px) 24.6vw, (max-width: 937px) 123px, (max-width: 1100px) 13.2vw, (max-width: 1154px) 123px, (max-width: 1692px) 10.7vw, 181px" alt={p.name} decoding="async" />{/if}
+			{#if ph}<img {...ph} sizes="(max-width: 346px) 86px, (max-width: 500px) 24.6vw, (max-width: 937px) 123px, (max-width: 1100px) 13.2vw, (max-width: 1154px) 123px, (max-width: 1692px) 10.7vw, 181px" alt="" decoding="async" />{/if}
 		</div>
 		<div class="who">
 			<p class="label">{groupName(p.group, lang)}</p>
@@ -202,6 +202,14 @@
 	.top {
 		padding-top: calc(var(--head) + clamp(28px, 4vw, 52px));
 		font-size: 15.5px;
+	}
+	/* a link the keyboard reaches going back up the page stops below the head line, with room for its ring, rather
+	   than at the window's top edge where the line would hide it; so does a section's heading opened by its address
+	   (`#pg-pubs`) */
+	.top a,
+	.page :global(a),
+	.h-sec[id] {
+		scroll-margin-top: calc(var(--head) + 16px);
 	}
 
 	/* ---- the band: picture, who, introduction, and what the record says, across the page ---- */

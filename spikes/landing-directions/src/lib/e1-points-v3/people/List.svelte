@@ -39,7 +39,7 @@
 					{@const ph = photoOf(p)}
 					<li class="card" data-member={p.slug}>
 						<div class="pic" class:photo={!!ph} data-pic data-frame="card" {@attach frame}>
-							{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt={p.name} loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
+							{#if ph}<img {...ph} sizes="(max-width: 295px) calc(41vw - 22.5px), (max-width: 1026px) 99px, (max-width: 1504px) 9.6vw, 145px" alt="" loading={early.has(p.slug) ? 'eager' : 'lazy'} decoding="async" />{/if}
 						</div>
 						<h3 class="name" lang="en" data-name>
 							<a href={site.to(`${here}${p.slug}/`)}>{p.name}</a>
@@ -110,6 +110,8 @@
 		font-weight: 520;
 		letter-spacing: 0.01em;
 		color: var(--ink-3);
+		/* opened by its address (`#…-g-graduate`), the name stands clear of the head line */
+		scroll-margin-top: calc(var(--head) + 16px);
 	}
 	.cards {
 		display: flex;
@@ -154,6 +156,12 @@
 	}
 	.name a {
 		transition: color 0.2s;
+		/* reached going back up the page, the card stops with its picture and its ring (8 + 2px) clear of the head
+		   line: the link sits the picture (4 : 5) and 14px below the card's top */
+		scroll-margin-top: calc(var(--head) + 36px + min(var(--card), var(--pic)) * 1.25);
+		/* the name alone, back on the list in a window too low for the card (people-kit/back.ts): clear of the head
+		   line with room for the ring */
+		--clear: 12px;
 	}
 	/* the keyboard's ring goes round the whole card where the card can tell its link has the focus;
 	   elsewhere the link keeps its own */
