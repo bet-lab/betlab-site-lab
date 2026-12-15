@@ -167,6 +167,7 @@
 		const doors = pin.querySelector<HTMLElement>('.doors')!;
 		const pics = [...doors.querySelectorAll<HTMLElement>('.pic')];
 		const names = [...doors.querySelectorAll<HTMLElement>('.txt')];
+		const doorsHead = doors.querySelector<HTMLElement>('.sec-head')!;
 		const body = track.querySelector<HTMLElement>('.body');
 		const stands = [...pin.querySelectorAll<HTMLImageElement>('.stand')];
 		const small = track.classList.contains('phone');
@@ -470,6 +471,10 @@
 					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });
 				}
 				names[N - 1].style.opacity = smooth(0.8, 1, eq).toFixed(3);
+				// the heading over the doors comes in with the last of them; until then its link cannot be reached
+				const ha = smooth(0.8, 1, eq);
+				doorsHead.style.opacity = ha.toFixed(3);
+				doorsHead.style.visibility = ha > 0.01 ? '' : 'hidden';
 			}
 			doors.style.visibility = q > 0.02 ? 'visible' : 'hidden';
 
@@ -610,21 +615,27 @@
 				<ol class="rail" aria-hidden="true">
 					{#each topics as topic (topic.id)}<li></li>{/each}
 				</ol>
-				<ul class="doors">
-					{#each topics as topic (topic.id)}
-						<li>
-							<a href={site.to(`research/${topic.slug}/`)}>
-								<span class="pic" data-e1v3-pic>
-									<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
-								</span>
-								<span class="txt">
-									<strong lang="en">{topic.name}</strong>
-									<em>{topic.about[lang]}</em>
-								</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
+				<div class="doors">
+					<div class="sec-head">
+						<h2 class="h-sec">{t.areas[lang]}</h2>
+						<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
+					</div>
+					<ul class="row">
+						{#each topics as topic (topic.id)}
+							<li>
+								<a href={site.to(`research/${topic.slug}/`)}>
+									<span class="pic" data-e1v3-pic>
+										<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
+									</span>
+									<span class="txt">
+										<strong lang="en">{topic.name}</strong>
+										<em>{topic.about[lang]}</em>
+									</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</div>
 			</div>
 			<div class="flow">
 				<!-- the head line stands clear over the stage; once the stage starts to leave at its end, it takes its own ground -->
@@ -878,20 +889,26 @@
 		right: var(--pad);
 		--gap: clamp(12px, 1.6vw, 24px);
 		--names: 112px;
+		/* the heading over the doors, with the space under it */
+		--over: 62px;
 		top: calc(var(--head) + 4.5vh);
 		bottom: 5vh;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		visibility: hidden;
+	}
+	.row {
 		display: grid;
 		grid-template-columns: repeat(5, minmax(0, 1fr));
 		grid-template-rows: auto auto;
-		align-content: center;
 		column-gap: var(--gap);
-		visibility: hidden;
 	}
 	/* every door's picture is the same size: the names share one row, as tall as the longest */
-	.doors li {
+	.row > li {
 		display: contents;
 	}
-	.doors a {
+	.row a {
 		display: grid;
 		grid-row: 1 / span 2;
 		grid-template-rows: subgrid;
@@ -901,11 +918,11 @@
 		position: relative;
 		z-index: 0;
 		height: min(
-			calc(100vh - var(--head) - 9.5vh - var(--names)),
+			calc(100vh - var(--head) - 9.5vh - var(--names) - var(--over)),
 			calc((100vw - 2 * var(--pad) - 4 * var(--gap)) / 5 * 2.4)
 		);
 		height: min(
-			calc(100svh - var(--head) - 9.5vh - var(--names)),
+			calc(100svh - var(--head) - 9.5vh - var(--names) - var(--over)),
 			calc((100vw - 2 * var(--pad) - 4 * var(--gap)) / 5 * 2.4)
 		);
 		min-height: 90px;
@@ -934,7 +951,7 @@
 		text-wrap: balance;
 		transition: color 0.2s;
 	}
-	.doors a:hover strong {
+	.row a:hover strong {
 		color: var(--amber);
 	}
 	.txt em {
@@ -956,6 +973,14 @@
 		.txt {
 			padding-top: 10px;
 		}
+	}
+
+	/* over the canvas, and in only when the doors are */
+	.doors .sec-head {
+		position: relative;
+		z-index: 3;
+		margin-bottom: 22px;
+		opacity: 0;
 	}
 
 	/* ---- the phone window: the picture above, the words below it ---- */

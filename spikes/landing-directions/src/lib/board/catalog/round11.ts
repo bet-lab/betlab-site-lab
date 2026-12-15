@@ -324,7 +324,7 @@ export const elements: BoardElement[] = [
 		study: 'e1-points-v3',
 		n: 8,
 		title: '마지막 자리가 줄어든 다섯 문',
-		what: '마지막 장면이 제 문의 칸으로 줄고 나머지 네 문이 선다. 어느 바탕에서도 밤의 그림이다. 휴대폰에서는 작은 그림이 붙은 줄 목록이다.',
+		what: '마지막 장면이 제 문의 칸으로 줄고 나머지 네 문이 서고, 그 위에 연구 분야의 제목 줄이 함께 들어온다. 어느 바탕에서도 밤의 그림이다. 휴대폰에서는 작은 그림이 붙은 줄 목록이다.',
 		role: 'closing',
 		device: ['dots', 'layout'],
 		topic: 'general',
