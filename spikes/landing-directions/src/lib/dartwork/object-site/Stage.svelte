@@ -26,8 +26,6 @@
 	const field = fieldOf;
 	/** A field's name breaks only at its separator, never inside a part ("Heat transfer"). */
 	const parts = (name: string) => name.split(' · ');
-	/** Pictures that stand taller than the glass push their caption up, clear of the glass. */
-	const TALL = new Set<PlateId>(['forecast']);
 	const alt = (id: PlateId) => PICTURE_ALT[pictureOf(id)] ?? '';
 	const span = (id: PlateId) => PLATES.find((p) => p.id === id)!;
 	/** World position at which a caption lights up: a little way into its piece of glass. */
@@ -104,21 +102,19 @@
 		let header = headerHeight(root);
 
 		// Captions stand on the wall at `data-left` (world).
+		// - On a wide screen a field's caption is its scene's heading. It stands under the header at the
+		//   margin, where the words of the other scenes stand, while the wall moves behind it; it lights
+		//   as the light reaches its glass and is gone as the camera moves on, before the next one lights.
 		// - On a narrow screen the camera can carry a field's caption off the left edge while it rests
 		//   on the piece; the caption then holds at the margin, by no more than the camera moves during
 		//   the rest, and leaves with its glass when the camera moves on.
-		// - On a wide screen a caption that would reach past the right edge holds inside the margin: a
-		//   field's caption, alone in its scene, by up to its own width; a working step, lit while the
-		//   camera crosses the path, by no more than two margins, so it never drifts onto the step
-		//   before it.
-		// - On any screen a caption fades out across the margin as it nears either edge, rather than
-		//   being cut by it.
-		// - On a short wide screen a caption set high on the wall comes down to stand clear of the words
-		//   above it, as far as the room over its glass allows; the working steps come down as one row.
-		//   Where a field's caption still meets them (the turbines reach nearly to the words), the words
-		//   give way while it runs into them and are gone before it shows; they come back once it has
-		//   gone. A working step that still meets them gives way instead, since the words carry the
-		//   links to the open-source tools.
+		// - On a wide screen a working step that would reach past the right edge holds inside the margin,
+		//   by no more than two margins, so it never drifts onto the step before it.
+		// - Captions that move with the wall fade out across the margin as they near either edge, rather
+		//   than being cut by it.
+		// - On a short wide screen the working steps come down as one row to stand clear of the words
+		//   above them, as far as the room over their glass allows. A step that still meets the words
+		//   gives way while it runs into them, since the words carry the links to the open-source tools.
 		type Line = { top: number; bottom: number; right: number };
 		type Say = {
 			el: HTMLElement;
@@ -127,7 +123,7 @@
 			side: number;
 			shown: number;
 			moved: number;
-			/** Its own fading in and out, before any caption runs into it. */
+			/** How far it is shown, before rounding. */
 			natural: number;
 			/** Left edge on the screen, where it holds while the wall moves. */
 			want: number;
@@ -147,19 +143,15 @@
 			width: 0,
 			shown: -1,
 			moved: 0,
-			/** The words above it, and how far right their lines reach where they share its height. */
+			/** The words above a working step, and how far right their lines reach where they share its height. */
 			say: null as Say | null,
-			reach: NaN,
-			/** Its opacity before it waits for the words, and how far it has run into them (0..1). */
-			raw: 0,
-			near: 0
+			reach: NaN
 		}));
 
 		const intro = box.querySelector<HTMLElement>('.intro');
 		const close = box.querySelector<HTMLElement>('.say.close');
-		const fieldSay = box.querySelector<HTMLElement>('.st-mol .say');
 		const pathSay = box.querySelector<HTMLElement>('.st-path .say');
-		for (const c of caps) c.say = sayOf(c.index >= 0 ? fieldSay : pathSay);
+		for (const c of caps) if (c.index < 0) c.say = sayOf(pathSay);
 		let introShown = -1;
 		// The narrow layout is the CSS's (max-aspect-ratio: 9077/10000); the same query decides here,
 		// so the script never places a caption for one layout while the CSS draws the other.
@@ -201,41 +193,29 @@
 			lastCam = NaN;
 			for (const c of caps) c.width = c.el.offsetWidth;
 			// On a narrow screen, captions stand on the floor under the glass only where they fit there. Where
-			// the glass is nearly as tall as the screen, they go up onto the wall instead, under the words
-			// that are showing, which leaves them clear of the glass.
+			// the glass is nearly as tall as the screen, they go up onto the wall instead, clear of the glass:
+			// a field's caption where the words of the other scenes stand, a working step under its words.
 			const floor = f.h - (f.pt + f.hp * 0.985) - 12;
 			const tight = thin && caps.some((c) => c.el.offsetHeight > floor);
 			const boxTop = box.getBoundingClientRect().top;
-			const under = (say: HTMLElement | null) => (say ? say.getBoundingClientRect().bottom - boxTop + 24 : 0);
-			const fieldTop = under(fieldSay);
-			const stepTop = under(pathSay);
+			const fieldTop = header + clamp(f.h * 0.055, 18, 60);
+			const stepTop = pathSay ? pathSay.getBoundingClientRect().bottom - boxTop + 24 : 0;
 			for (const c of caps) {
 				const top = tight ? `${Math.round(c.index >= 0 ? fieldTop : stepTop)}px` : '';
 				if (c.el.style.top !== top) c.el.style.top = top;
-				if (c.el.style.bottom !== '') c.el.style.bottom = '';
 			}
-			if (!thin) {
-				// Down to 24px under the words, as far as the room over its glass allows (16px stays between
-				// it and its glass). Where that room leaves less than 12px under the words, it stays put and
-				// gives way instead.
-				const lower = (group: typeof caps, want: number, glass: number | undefined) => {
-					if (group.length === 0 || glass === undefined) return;
-					const rects = group.map((c) => c.el.getBoundingClientRect());
-					const top = Math.min(...rects.map((r) => r.top)) - boxTop;
-					const bottom = Math.max(...rects.map((r) => r.bottom)) - boxTop;
-					const down = Math.min(want - top, f.pt + f.hp * glass - 16 - bottom);
-					if (down <= 0 || want - top - down > 12) return;
-					group.forEach((c, k) => {
-						c.el.style.top = `${Math.round(rects[k].top - boxTop + down)}px`;
-						c.el.style.bottom = 'auto';
-					});
-				};
-				for (const c of caps) if (c.index >= 0) lower([c], fieldTop, PLATES[c.index].top);
-				lower(
-					caps.filter((c) => c.index < 0),
-					stepTop,
-					plate('path').top
-				);
+			// On a wide screen the working steps come down as one row to 24px under their words, as far as
+			// the room over their glass allows (16px stays between them and it). Where that room leaves
+			// less than 12px under the words, they stay put and give way instead.
+			const steps = caps.filter((c) => c.index < 0);
+			const glass = plate('path').top;
+			if (!thin && steps.length && glass !== undefined) {
+				const rects = steps.map((c) => c.el.getBoundingClientRect());
+				const top = Math.min(...rects.map((r) => r.top)) - boxTop;
+				const bottom = Math.max(...rects.map((r) => r.bottom)) - boxTop;
+				const down = Math.min(stepTop - top, f.pt + f.hp * glass - 16 - bottom);
+				if (down > 0 && stepTop - top - down <= 12)
+					steps.forEach((c, k) => (c.el.style.top = `${Math.round(rects[k].top - boxTop + down)}px`));
 			}
 			for (const s of says) {
 				const left = s.el.getBoundingClientRect().left;
@@ -312,37 +292,44 @@
 						s.moved = shift;
 						s.el.style.transform = `translate3d(${shift}px,0,0)`;
 					}
+					const shown = Math.round(o * 100) / 100;
+					if (shown !== s.shown) {
+						s.shown = shown;
+						s.el.style.opacity = String(shown);
+						s.el.style.pointerEvents = shown < 0.5 ? 'none' : '';
+					}
 				}
 				for (const c of caps) {
 					let o = ease(c.x - 0.02, c.x + 0.06, head);
 					let shift = 0;
 					const home = f.w / 2 + (c.left - cam) * f.wp;
-					if (thin && c.index >= 0) {
-						const s = sc.stops[c.index];
-						shift = Math.round(clamp(gutter - home, 0, (s.to - s.from) * f.wp) * 10) / 10;
-					} else if (!thin) {
-						const most = c.index < 0 ? 2 * gutter : c.width;
-						shift = Math.round(clamp(f.w - gutter - (home + c.width), -most, 0) * 10) / 10;
-					}
-					const l = home + shift;
-					// Gone by the time its box reaches the edge of the screen.
-					const over = Math.max(gutter - l, l + c.width - (f.w - gutter), 0);
-					o *= 1 - ease(0, gutter, over);
-					c.raw = o;
-					c.near = 0;
-					if (c.say && !Number.isNaN(c.reach)) {
-						// How far it has come into the end of the words' lines at its height, across half a margin.
-						const near = ease(0, gutter / 2, c.say.want + c.reach + gutter / 2 - l);
-						const there = near * Math.min(1, c.say.natural * 10);
-						if (c.index >= 0) {
-							c.near = near;
-							o = mix(o, clamp(2 * o - 1, 0, 1), there);
-						} else o *= 1 - there;
+					if (!thin && c.index >= 0) {
+						// A field's heading: held at the margin, gone as the camera moves on to the next field.
+						const end = sc.stops[c.index];
+						const after = sc.stops[c.index + 1];
+						o *= 1 - ease(mix(end.to, after.from, 0.1), mix(end.to, after.from, 0.38), cam);
+						shift = Math.round((gutter - home) * 10) / 10;
+					} else {
+						if (thin && c.index >= 0) {
+							const s = sc.stops[c.index];
+							shift = Math.round(clamp(gutter - home, 0, (s.to - s.from) * f.wp) * 10) / 10;
+						} else if (!thin) shift = Math.round(clamp(f.w - gutter - (home + c.width), -2 * gutter, 0) * 10) / 10;
+						const l = home + shift;
+						// Gone by the time its box reaches the edge of the screen.
+						const over = Math.max(gutter - l, l + c.width - (f.w - gutter), 0);
+						o *= 1 - ease(0, gutter, over);
+						if (c.say && !Number.isNaN(c.reach)) {
+							// How far it has come into the end of the words' lines at its height, across half a margin.
+							const near = ease(0, gutter / 2, c.say.want + c.reach + gutter / 2 - l);
+							o *= 1 - near * Math.min(1, c.say.natural * 10);
+						}
 					}
 					o = Math.round(o * 100) / 100;
 					if (o !== c.shown) {
 						c.shown = o;
 						c.el.style.opacity = String(o);
+						// The fields' headings share one place on a wide screen; the hidden ones let the shown one be read.
+						c.el.style.pointerEvents = o < 0.5 ? 'none' : '';
 					}
 					if (shift !== c.moved) {
 						c.moved = shift;
@@ -357,17 +344,6 @@
 						introShown = o;
 						intro.style.opacity = String(o);
 						intro.style.pointerEvents = o < 0.5 ? 'none' : '';
-					}
-				}
-				for (const s of says) {
-					// The words are gone by the time a field's caption running into them is half shown.
-					let o = s.natural;
-					for (const c of caps) if (c.say === s && c.near) o *= 1 - c.near * clamp(2 * c.raw, 0, 1);
-					o = Math.round(o * 100) / 100;
-					if (o !== s.shown) {
-						s.shown = o;
-						s.el.style.opacity = String(o);
-						s.el.style.pointerEvents = o < 0.5 ? 'none' : '';
 					}
 				}
 			}
@@ -423,7 +399,7 @@
 		resize();
 		sizer.observe(box);
 		// The words and captions are measured in their own type, which can arrive after the first layout.
-		for (const el of [close, fieldSay, pathSay, ...caps.map((c) => c.el)]) if (el) sizer.observe(el);
+		for (const el of [close, pathSay, ...caps.map((c) => c.el)]) if (el) sizer.observe(el);
 		watcher.observe(root);
 		document.addEventListener('visibilitychange', visibility);
 		box.addEventListener('pointermove', move);
@@ -450,9 +426,9 @@
 			if (close) delete close.dataset.high;
 			for (const c of caps) {
 				c.el.style.opacity = '';
+				c.el.style.pointerEvents = '';
 				c.el.style.translate = '';
 				c.el.style.top = '';
-				c.el.style.bottom = '';
 			}
 			if (intro) {
 				intro.style.opacity = '';
@@ -479,8 +455,13 @@
 		// A stage too short to hold the words above the glass is laid out as the still page: one under
 		// 560px, or one so wide for its height that the glass's tops are cropped.
 		const short = window.matchMedia('(max-height: 559px)');
+		// The stage is as tall as the small viewport (100svh), less than the window while a browser's bar is
+		// hidden; the first plate's section is that tall in either layout.
+		const first = root.querySelector<HTMLElement>('.st.first');
 		const still = () =>
-			reduce.matches || short.matches || !holdsWords(document.documentElement.clientWidth, window.innerHeight);
+			reduce.matches ||
+			short.matches ||
+			!holdsWords(document.documentElement.clientWidth, first?.clientHeight || window.innerHeight);
 		let mode: boolean | null = null;
 		let teardown: (final: boolean) => void = () => {};
 		// One window change can be heard twice (a resize, then the height query it crossed); the layout is
@@ -549,22 +530,18 @@
 								</p>
 							</div>
 						{:else if f}
-							{#if p.id === 'mol'}
-								<h2 class="say" data-say="1,5">One method, carried through many fields.</h2>
-							{/if}
 							<div
 								class="cap field"
-								class:tall={TALL.has(p.id)}
 								data-on={lightAt(p.id)}
 								data-plate={p.index}
 								data-left={span(p.id).entry}
 								style:--x="{(span(p.id).entry - p.c + 0.5) * 100}%"
 							>
-								<h3>
+								<h2>
 									{#each parts(f.name) as part, k (part)}{#if k > 0}{' · '}{/if}<span class="part"
 											>{part}</span
 										>{/each}
-								</h3>
+								</h2>
 								<p>{f.line}</p>
 							</div>
 						{:else if p.id === 'path'}
@@ -739,7 +716,6 @@
 		letter-spacing: -0.022em;
 		text-wrap: balance;
 	}
-	h2.say,
 	.say h2 {
 		max-width: 13.5em;
 	}
@@ -774,6 +750,7 @@
 	.say a:hover {
 		text-decoration-color: #fff;
 	}
+	.cap h2,
 	.cap h3 {
 		font-size: clamp(22px, min(2.2cqw, 3.9cqh), 30px);
 		font-weight: 500;
@@ -1085,7 +1062,6 @@
 		width: min(15em, calc(100cqw - 2 * var(--gutter)));
 	}
 	.live .cap {
-		bottom: calc(100% - var(--pt) - var(--hp) * var(--cy, 0.5));
 		left: var(--x);
 		width: min(26em, calc(100cqw - 2 * var(--gutter) - 16px));
 	}
@@ -1094,7 +1070,6 @@
 		.live .cap,
 		.live .say.close {
 			top: calc(var(--pt) + var(--hp) * 0.985);
-			bottom: auto;
 		}
 		/* A field's caption starts up to a fifth of the way in; it keeps the right margin too. */
 		.live .cap.field {
@@ -1106,23 +1081,26 @@
 			top: calc(var(--header) + clamp(18px, 3cqh, 36px));
 		}
 	}
-	.live .st-mol {
-		--cy: 0.47;
-	}
-	.live .cap.tall {
-		--cy: 0.37;
-	}
-	.live .st-path {
-		--cy: 0.55;
-	}
 	.live .steps .cap {
 		width: min(23%, 17.5em);
 	}
-	/* Rows of captions line up along their first lines. */
 	@media (min-aspect-ratio: 9077/10000) {
+		/* A field's name is its scene's heading, set as the words of the other scenes and where they stand.
+		   It is the one heading on the stage while its glass is in view. */
+		.live .cap.field {
+			top: calc(var(--header) + clamp(18px, 5.5cqh, 60px));
+		}
+		.live .cap.field h2 {
+			font-size: clamp(24px, min(3cqw, 5cqh), 40px);
+			line-height: 1.14;
+			letter-spacing: -0.022em;
+		}
+		.live .cap.field p {
+			margin-top: clamp(10px, 1.6cqh, 14px);
+		}
+		/* Rows of captions line up along their first lines. */
 		.live .steps .cap {
 			top: calc(var(--pt) + var(--hp) * 0.455);
-			bottom: auto;
 		}
 	}
 	@media (min-width: 860px) and (min-aspect-ratio: 9077/10000) {
