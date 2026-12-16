@@ -516,7 +516,7 @@
 	 * of it, the tile selected in its place, or nothing); `rest`, what of `to` was selected before. What fails to save is
 	 * put back in the selection if it is still where the move put it.
 	 */
-	type Move = { from: string[]; to: string[]; rest: string[]; press: number };
+	type Move = { from: string[]; to: string[]; rest: string[] };
 	const moves = new Map<string, Move>();
 	const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 	$effect.pre(() => {
@@ -529,18 +529,18 @@
 			const before = lastOrder;
 			lastOrder = o;
 			if (v !== 'library') return;
-			if (!sel.length) {
-				// nothing selected, and the keyboard's tile discarded (in 하나씩 보기, or in another window): the grid's first
-				// tile takes the keyboard, so Tab still reaches the grid
-				if (droppedEl(active)) active = '';
-				if (droppedEl(anchor)) anchor = '';
-				return;
-			}
+			// The keyboard's tile discarded and not handled below (nothing selected, or it had left the selection; in 하나씩
+			// 보기 or in another window): it goes to the selection, else to the grid's first tile, so Tab still reaches the
+			// grid and Enter and the arrows go from the tile it is on.
+			const settle = () => {
+				if (droppedEl(active)) active = sel[0] ?? o[0] ?? '';
+				if (droppedEl(anchor)) anchor = sel[0] ?? o[0] ?? '';
+			};
 			const gone = sel.filter(droppedEl);
-			if (!gone.length) return;
+			if (!gone.length) return settle();
 			const keep = sel.filter((id) => !gone.includes(id));
 			const moved = (to: string[]) => {
-				const m: Move = { from: gone, to, rest: keep, press: discards.pressed };
+				const m: Move = { from: gone, to, rest: keep };
 				for (const id of gone) moves.set(id, m);
 			};
 			if (keep.length) {
@@ -548,7 +548,7 @@
 				sel = keep;
 				if (gone.includes(active)) active = keep[0];
 				if (gone.includes(anchor)) anchor = keep[0];
-				return;
+				return settle();
 			}
 			const here = new Set(o);
 			const at = gone.map((id) => before.indexOf(id)).filter((i) => i >= 0);
@@ -557,9 +557,8 @@
 				: undefined;
 			moved(next ? [next] : []);
 			if (!next) {
-				if (gone.includes(active)) active = '';
-				if (gone.includes(anchor)) anchor = '';
-				return clearSelection();
+				clearSelection();
+				return settle();
 			}
 			sel = [next];
 			active = anchor = next;
@@ -573,8 +572,8 @@
 		const byMove = new Map<Move, string[]>();
 		for (const id of ids) {
 			const m = moves.get(id);
-			// (a later press of it, or another window, has moved the selection since: that move is not this press's)
-			if (!m || m.press !== press || droppedEl(id)) continue;
+			// (a later press of it has moved the selection since: that move is not this press's)
+			if (!m || discards.pressOf(id) !== press || droppedEl(id)) continue;
 			moves.delete(id);
 			byMove.set(m, [...(byMove.get(m) ?? []), id]);
 		}
@@ -589,7 +588,7 @@
 		}
 	};
 	discards.onsettled = (ids, press) => {
-		for (const id of ids) if (moves.get(id)?.press === press) moves.delete(id);
+		for (const id of ids) if (discards.pressOf(id) === press) moves.delete(id);
 	};
 
 	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card), since the line goes with it. */
@@ -1069,7 +1068,17 @@
 				{#if line && (view === 'studies' || view === 'library' || view === 'triage')}
 					<p class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-discard-line>
 						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span> · {line.detail}</span>{/if}
-						{#key line.n}<button type="button" data-undo aria-label="{line.name} 되돌리기" class="ml-1.5 text-foreground underline underline-offset-4" onclick={undoDiscard}>되돌리기</button>{/key}
+						{#key line.n}<button
+								type="button"
+								data-undo
+								aria-label="{line.name} 되돌리기"
+								class="ml-1.5 text-foreground underline underline-offset-4"
+								onclick={undoDiscard}
+								onkeydown={(e) => {
+									// the keyboard lands here once a discard leaves its button: a key still held from that press does not undo it
+									if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+								}}>되돌리기</button
+							>{/key}
 						<span class="ml-1.5 max-md:hidden">「버린 것」 탭에서도 되살릴 수 있습니다.</span>
 					</p>
 				{/if}

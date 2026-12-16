@@ -41,13 +41,14 @@ export class Discards {
 	 * between two readings: not this page's to undo.
 	 */
 	#ours = new Map<string, string | undefined>();
-	/** A discard that failed: the board puts back what that press (`press`, as `pressed` was then) moved (the selection). */
+	/** A discard that failed: the board puts back what that press (`press`, see pressOf) moved (the selection). */
 	onfail: (ids: string[], press: number) => void = () => {};
 	/** Every save of a press of 버림 has answered (after onfail): the board forgets what that press moved. */
 	onsettled: (ids: string[], press: number) => void = () => {};
-	/** The last press of 버림 made here: what the board moves right after it (the selection) belongs to it. */
-	get pressed() {
-		return this.#n;
+	#pressOf = new Map<string, number>();
+	/** The last press of 버림 here that discarded `id`: what its leaving the grid moved (the selection) is that press's. */
+	pressOf(id: string): number | undefined {
+		return this.#pressOf.get(id);
 	}
 
 	constructor(board: BoardStore) {
@@ -101,6 +102,7 @@ export class Discards {
 			return oks.every(Boolean);
 		}
 		const mine = ++this.#n;
+		for (const id of ids) this.#pressOf.set(id, mine);
 		const before = () => {
 			const prev: Record<string, Bucket | undefined> = {};
 			for (const id of ids) {
