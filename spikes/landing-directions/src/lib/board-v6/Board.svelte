@@ -532,11 +532,11 @@
 			// The keyboard's tile discarded and not handled below (nothing selected, or it had left the selection; in 하나씩
 			// 보기 or in another window): it goes to the selection, else to the grid's first tile, so Tab still reaches the
 			// grid and Enter and the arrows go from the tile it is on.
+			// (a selected tile in the grid as it is drawn: one in a folded group has no tile to take the keyboard)
+			const drawnOf = (ids: string[]) => ids.find((id) => o.includes(id)) ?? o[0] ?? '';
 			const settle = () => {
-				// (a selected tile in the grid as it is drawn: one in a folded group has no tile to take the keyboard)
-				const to = sel.find((id) => o.includes(id)) ?? o[0] ?? '';
-				if (droppedEl(active)) active = to;
-				if (droppedEl(anchor)) anchor = to;
+				if (droppedEl(active)) active = drawnOf(sel);
+				if (droppedEl(anchor)) anchor = drawnOf(sel);
 			};
 			const gone = sel.filter(droppedEl);
 			if (!gone.length) return settle();
@@ -548,8 +548,8 @@
 			if (keep.length) {
 				moved(keep);
 				sel = keep;
-				if (gone.includes(active)) active = keep[0];
-				if (gone.includes(anchor)) anchor = keep[0];
+				if (gone.includes(active)) active = drawnOf(keep);
+				if (gone.includes(anchor)) anchor = drawnOf(keep);
 				return settle();
 			}
 			const here = new Set(o);
@@ -570,19 +570,20 @@
 			});
 		});
 	});
-	/** The last press of 버림 here that took `id` out of the grid: its own, or its study's (an element follows its study). */
-	function lastPress(id: string) {
-		const study = elementById.get(id)?.study;
-		return Math.max(discards.pressOf(id) ?? 0, (study && discards.pressOf(study)) || 0);
-	}
 	/** The elements a press of 버림 on `ids` took out of the grid: those named, and for a study the elements in it. */
 	const tookOut = (ids: string[]) => ids.flatMap((id) => (studyBySlug.has(id) ? (elsByStudy[id] ?? []).map((e) => e.id) : [id]));
-	discards.onfail = (ids, press) => {
+	/** A discard of `id`, or of its study, saving still. */
+	function stillSaving(id: string) {
+		const study = elementById.get(id)?.study;
+		return board.pending.some((p) => p.op.op === 'item' && (p.op.id === id || p.op.id === study) && p.op.patch.bucket === 'drop');
+	}
+	discards.onfail = (ids) => {
 		const byMove = new Map<Move, string[]>();
 		for (const id of tookOut(ids)) {
 			const m = moves.get(id);
-			// (a later press of it has moved the selection since: that move is not this press's)
-			if (!m || lastPress(id) !== press || droppedEl(id)) continue;
+			// back in the grid, it is selected again; one another press keeps discarded (its own, its study's, a retry) waits
+			// for that press
+			if (!m || droppedEl(id)) continue;
 			moves.delete(id);
 			byMove.set(m, [...(byMove.get(m) ?? []), id]);
 		}
@@ -592,14 +593,16 @@
 			const at = document.activeElement;
 			const held = !m.rest.length && (m.to.length ? at?.closest?.(`[data-tile="${CSS.escape(m.to[0])}"]`) : !at || at === document.body);
 			sel = [...m.rest, ...back];
-			active = anchor = back[0];
-			// another press's failure of the same move adds to this selection
+			// (the keyboard stays on a tile still selected: the one it was on)
+			if (!sel.includes(active)) active = back[0];
+			if (!sel.includes(anchor)) anchor = back[0];
+			// another failure of the same move adds to this selection
 			m.to = m.rest = [...sel];
 			if (held) void tick().then(() => focusTile(back[0]));
 		}
 	};
-	discards.onsettled = (ids, press) => {
-		for (const id of tookOut(ids)) if (lastPress(id) === press) moves.delete(id);
+	discards.onsettled = (ids) => {
+		for (const id of tookOut(ids)) if (!stillSaving(id)) moves.delete(id);
 	};
 
 	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card), since the line goes with it. */

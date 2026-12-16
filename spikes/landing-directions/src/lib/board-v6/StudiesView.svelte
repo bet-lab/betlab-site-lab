@@ -125,7 +125,8 @@
 				e.preventDefault();
 				return void cardOf(slug)?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
 			case 'open':
-				if (!onCard) return;
+				// (a held Enter: the press that started it was 되돌리기, which handed the keyboard to this card)
+				if (!onCard || e.repeat) return;
 				e.preventDefault();
 				return onflow(slug);
 			case 'esc':

@@ -41,15 +41,10 @@ export class Discards {
 	 * between two readings: not this page's to undo.
 	 */
 	#ours = new Map<string, string | undefined>();
-	/** A discard that failed: the board puts back what that press (`press`, see pressOf) moved (the selection). */
-	onfail: (ids: string[], press: number) => void = () => {};
-	/** Every save of a press of 버림 has answered (after onfail): the board forgets what that press moved. */
-	onsettled: (ids: string[], press: number) => void = () => {};
-	#pressOf = new Map<string, number>();
-	/** The last press of 버림 here that discarded `id`: what its leaving the grid moved (the selection) is that press's. */
-	pressOf(id: string): number | undefined {
-		return this.#pressOf.get(id);
-	}
+	/** A discard that failed: the board puts back what its leaving the grid moved (the selection). */
+	onfail: (ids: string[]) => void = () => {};
+	/** Every save of a press of 버림 has answered (after onfail): the board forgets what it moved. */
+	onsettled: (ids: string[]) => void = () => {};
 
 	constructor(board: BoardStore) {
 		this.#board = board;
@@ -102,7 +97,6 @@ export class Discards {
 			return oks.every(Boolean);
 		}
 		const mine = ++this.#n;
-		for (const id of ids) this.#pressOf.set(id, mine);
 		const before = () => {
 			const prev: Record<string, Bucket | undefined> = {};
 			for (const id of ids) {
@@ -150,8 +144,8 @@ export class Discards {
 			this.saved = [...rest, { n: mine, ids: done, prev, ...name(done), names: name }];
 			toUndo();
 		}
-		if (failed.length) this.onfail(failed, mine);
-		this.onsettled(ids, mine);
+		if (failed.length) this.onfail(failed);
+		this.onsettled(ids);
 		return !failed.length;
 	}
 
