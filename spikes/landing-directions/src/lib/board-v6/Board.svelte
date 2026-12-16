@@ -593,13 +593,14 @@
 			const at = document.activeElement;
 			const held = !m.rest.length && (m.to.length ? at?.closest?.(`[data-tile="${CSS.escape(m.to[0])}"]`) : !at || at === document.body);
 			sel = [...m.rest, ...back];
-			// (the keyboard stays on a tile still selected and drawn: the one it was on)
-			const to = back.find((id) => order.includes(id)) ?? back[0];
+			// (the keyboard stays on a tile still selected and drawn: the one it was on; else a drawn one of these, else the
+			// grid's first tile — one in a folded group has no tile to take it)
+			const to = back.find((id) => order.includes(id)) ?? sel.find((id) => order.includes(id)) ?? order[0] ?? back[0];
 			if (!sel.includes(active) || !order.includes(active)) active = to;
 			if (!sel.includes(anchor) || !order.includes(anchor)) anchor = to;
 			// another failure of the same move adds to this selection
 			m.to = m.rest = [...sel];
-			if (held) void tick().then(() => focusTile(back[0]));
+			if (held) void tick().then(() => focusTile(active));
 		}
 	};
 	discards.onsettled = (ids) => {
@@ -615,8 +616,9 @@
 				const back = r.ids.filter((id) => shown.some((e) => e.id === id));
 				if (back.length) {
 					sel = back;
-					active = anchor = back[0];
-					return focusTile(back[0]);
+					// the keyboard to a drawn one (not one in a folded group)
+					active = anchor = back.find((id) => order.includes(id)) ?? order[0] ?? back[0];
+					return focusTile(active);
 				}
 			}
 			const card = view === 'studies' ? document.querySelector<HTMLElement>(`[data-study-card="${CSS.escape(r.ids[0])}"]`) : null;
