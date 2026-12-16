@@ -572,10 +572,10 @@
 	});
 	/** The elements a press of 버림 on `ids` took out of the grid: those named, and for a study the elements in it. */
 	const tookOut = (ids: string[]) => ids.flatMap((id) => (studyBySlug.has(id) ? (elsByStudy[id] ?? []).map((e) => e.id) : [id]));
-	/** A discard of `id`, or of its study, saving still. */
+	/** A press of 버림 on `id`, or on its study, not settled yet (its failure may still have to put the selection back). */
 	function stillSaving(id: string) {
 		const study = elementById.get(id)?.study;
-		return board.pending.some((p) => p.op.op === 'item' && (p.op.id === id || p.op.id === study) && p.op.patch.bucket === 'drop');
+		return discards.unsettled(id) || (!!study && discards.unsettled(study));
 	}
 	discards.onfail = (ids) => {
 		const byMove = new Map<Move, string[]>();
@@ -593,9 +593,10 @@
 			const at = document.activeElement;
 			const held = !m.rest.length && (m.to.length ? at?.closest?.(`[data-tile="${CSS.escape(m.to[0])}"]`) : !at || at === document.body);
 			sel = [...m.rest, ...back];
-			// (the keyboard stays on a tile still selected: the one it was on)
-			if (!sel.includes(active)) active = back[0];
-			if (!sel.includes(anchor)) anchor = back[0];
+			// (the keyboard stays on a tile still selected and drawn: the one it was on)
+			const to = back.find((id) => order.includes(id)) ?? back[0];
+			if (!sel.includes(active) || !order.includes(active)) active = to;
+			if (!sel.includes(anchor) || !order.includes(anchor)) anchor = to;
 			// another failure of the same move adds to this selection
 			m.to = m.rest = [...sel];
 			if (held) void tick().then(() => focusTile(back[0]));

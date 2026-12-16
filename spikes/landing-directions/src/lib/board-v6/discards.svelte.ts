@@ -45,6 +45,12 @@ export class Discards {
 	onfail: (ids: string[]) => void = () => {};
 	/** Every save of a press of 버림 has answered (after onfail): the board forgets what it moved. */
 	onsettled: (ids: string[]) => void = () => {};
+	/** Presses of 버림 not settled yet (onsettled not called), by what they discard. */
+	#open = new Map<string, number>();
+	/** A press of 버림 on `id` has not settled: what its leaving the grid moved may still have to be put back. */
+	unsettled(id: string) {
+		return (this.#open.get(id) ?? 0) > 0;
+	}
 
 	constructor(board: BoardStore) {
 		this.#board = board;
@@ -97,6 +103,7 @@ export class Discards {
 			return oks.every(Boolean);
 		}
 		const mine = ++this.#n;
+		for (const id of ids) this.#open.set(id, (this.#open.get(id) ?? 0) + 1);
 		const before = () => {
 			const prev: Record<string, Bucket | undefined> = {};
 			for (const id of ids) {
@@ -143,6 +150,11 @@ export class Discards {
 				.filter((d) => d.ids.length);
 			this.saved = [...rest, { n: mine, ids: done, prev, ...name(done), names: name }];
 			toUndo();
+		}
+		for (const id of ids) {
+			const n = (this.#open.get(id) ?? 1) - 1;
+			if (n > 0) this.#open.set(id, n);
+			else this.#open.delete(id);
 		}
 		if (failed.length) this.onfail(failed);
 		this.onsettled(ids);
