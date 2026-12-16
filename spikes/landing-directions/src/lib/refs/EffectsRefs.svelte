@@ -1,21 +1,104 @@
 <script lang="ts">
 	// The 효과 tab of a project's 참고 page: what other sites do while they scroll, recorded, to choose
 	// the kinds of effect from. It shows the effects of the hub's one list (src/lib/library/) that
-	// the page gives it, under their sets; the recordings are kept out of git.
-	import { mediaUrl, type EffectRef, type RefSet } from '#lib/library/index.js';
+	// the page gives it, under their sets; the recordings are kept out of git. An effect the owner
+	// discards (bucket 'drop' under its entry `fx-<slug>` in the project's board state, as the 사이트
+	// tab's sites) leaves the list and waits on the page's 「버린 것」 tab.
+	import { tick } from 'svelte';
+	import type { BoardStore } from '#lib/board/store.svelte.js';
+	import { markKey, mediaUrl, type EffectRef, type RefSet } from '#lib/library/index.js';
 	import { concepts } from '#lib/refs/concepts.js';
 
 	let {
+		store,
 		effects,
 		groups,
 		root
 	}: {
+		/** The project's board state, which keeps the owner's discards (its entries `fx-<slug>`). */
+		store: BoardStore;
 		effects: EffectRef[];
 		/** The sets of the effects, in order. */
 		groups: RefSet[];
 		/** The relative way from the page to the site root (its files are addressed from there). */
 		root: string;
 	} = $props();
+
+	/** Whether the effect of this board entry (`fx-<slug>`, markKey) has been discarded. */
+	const isDropped = (entry: string) => store.item(entry).bucket === 'drop';
+	/**
+	 * The effects discarded here and saved, with the order they were pressed in, said at the top with a way back. The line
+	 * names the last one pressed that is discarded still: a later one that failed, or one brought back, leaves the one
+	 * before it said; a 되돌리기 that fails says it again. One the saved board shows brought back (here, or in another
+	 * window) leaves the list: discarded again elsewhere, it is not this page's to undo.
+	 */
+	let saved = $state<{ n: number; id: string; name: string }[]>([]);
+	let discards = 0;
+	const dropped = $derived(
+		saved.filter((e) => isDropped(e.id)).reduce<(typeof saved)[number] | null>((a, e) => (!a || e.n > a.n ? e : a), null)
+	);
+	$effect(() => {
+		const keep = saved.filter((e) => store.base.items[e.id]?.bucket === 'drop');
+		if (keep.length !== saved.length) saved = keep;
+	});
+	// The line comes to name another discard (a save answering, another window's change read): its 되돌리기 is a new
+	// button. One that held the keyboard hands it on — to the new 되돌리기, else to the button that discards.
+	let undoHeld = false;
+	$effect.pre(() => {
+		void dropped?.n;
+		undoHeld = document.activeElement?.matches('.effects [data-undo]') ?? false;
+	});
+	$effect(() => {
+		void dropped?.n;
+		if (!undoHeld) return;
+		undoHeld = false;
+		void tick().then(() => {
+			if (document.activeElement !== document.body) return;
+			(document.querySelector<HTMLElement>('.effects [data-undo]') ?? document.querySelector<HTMLElement>('.effects [data-drop]'))?.focus();
+		});
+	});
+	const button = (id: string | undefined) =>
+		id === undefined ? null : document.querySelector<HTMLElement>(`.effects [data-drop="${id}"]`);
+
+	/**
+	 * The card goes at once, and its button with it: the keyboard moves to the next card's 버림 (else the one before, else
+	 * the page's tab). A save that fails brings the card back, and the keyboard to it if it has stayed where it was put.
+	 */
+	async function discard(id: string, name: string) {
+		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
+		const i = all.indexOf(id);
+		const near = all[i + 1] ?? all[i - 1];
+		const mine = ++discards;
+		const saving = store.send({ op: 'item', id: id, patch: { bucket: 'drop' } });
+		await tick();
+		const put = button(near) ?? document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]');
+		if (!button(id)) put?.focus({ preventScroll: true });
+		if (await saving) {
+			// said once the saved board has it discarded (not a later press of it still saving)
+			// (it takes the place of an earlier discard of the same effect, and not of a later one whose save answered first)
+			if (store.base.items[id]?.bucket === 'drop' && !saved.some((e) => e.id === id && e.n > mine))
+				saved = [...saved.filter((e) => e.id !== id), { n: mine, id, name }];
+			return;
+		}
+		await tick();
+		const at = document.activeElement;
+		const back = button(id);
+		if (back && (!at || at === put || at === document.body || at.contains(back))) back.focus({ preventScroll: true });
+	}
+	/** The card comes back at once, and the keyboard goes to it; a save that fails leaves 되돌리기 to press again. */
+	async function restore(id: string) {
+		const saving = store.send({ op: 'item', id: id, patch: { bucket: null } });
+		// a change the store could not even start to save leaves the line and the keyboard where they are
+		if (isDropped(id)) return;
+		await tick();
+		button(id)?.focus();
+		// failed, the effect is discarded again and the line says it once more
+		if (await saving) return;
+		await tick();
+		const undo = document.querySelector<HTMLElement>('.effects [data-undo]');
+		const at = document.activeElement;
+		if (undo && (!at || at === document.body || at.contains(undo))) undo.focus();
+	}
 
 	const byNumber = $derived(new Map(effects.map((e) => [e.n, e])));
 
@@ -36,11 +119,18 @@
 </script>
 
 <div class="effects">
+	{#if store.error}<p class="dropped error" role="status">{store.error}</p>{/if}
+	{#if dropped}
+		<p class="dropped" role="status">
+			버렸습니다: {dropped.name}
+			{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} onclick={() => dropped && restore(dropped.id)}>되돌리기</button>{/key}
+		</p>
+	{/if}
 	{#each groups as g (g.id)}
 		<section>
 			<h2>{g.name}</h2>
 			<div class="grid">
-				{#each effects.filter((e) => e.tags.set === g.id) as e (e.slug)}
+				{#each effects.filter((e) => e.tags.set === g.id && !isDropped(markKey(e))) as e (e.slug)}
 					<article id="e{e.n}">
 						<video
 							{@attach playWhenVisible}
@@ -56,7 +146,10 @@
 						<h3><span class="n">{e.n}</span>{e.title}</h3>
 						<p>{e.what}</p>
 						<p class="use"><b>betlab에서라면</b> {e.use}</p>
-						<a href={e.url} target="_blank" rel="noopener noreferrer">{e.name} 열기 ↗</a>
+						<p class="actions">
+							<a href={e.url} target="_blank" rel="noopener noreferrer">{e.name} 열기 ↗</a>
+							<button type="button" data-drop={markKey(e)} disabled={store.mode === 'loading'} onclick={() => discard(markKey(e), `${e.n} ${e.title}`)}>버림</button>
+						</p>
 					</article>
 				{/each}
 			</div>
@@ -75,7 +168,12 @@
 					<p class="use">
 						<b>효과</b>
 						{#each c.uses as n (n)}
-							<a class="chip" href="#e{n}">{n} {byNumber.get(n)?.name}</a>
+							{@const e = byNumber.get(n)}
+							{#if e && isDropped(markKey(e))}
+								<span class="chip">{n} {e.name}</span>
+							{:else}
+								<a class="chip" href="#e{n}">{n} {e?.name}</a>
+							{/if}
 						{/each}
 					</p>
 				</article>
@@ -164,7 +262,43 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
+	.actions {
+		display: flex;
+		gap: 16px;
+		align-items: baseline;
+	}
+	button {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: #6a6a66;
+		font: inherit;
+		font-size: 14px;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	button:hover {
+		color: #141414;
+	}
+	button:disabled {
+		cursor: default;
+		opacity: 0.5;
+	}
+	.dropped {
+		margin: 0 0 12px;
+		color: #3c3c39;
+		font-size: 14px;
+	}
+	.error {
+		color: #b42318;
+	}
+	.dropped button {
+		margin-left: 6px;
+		color: #141414;
+	}
 	a:focus-visible,
+	button:focus-visible,
 	video:focus-visible {
 		outline: 2px solid #a0481c;
 		outline-offset: 2px;
