@@ -3,13 +3,20 @@
 	// recommended, each with its references as pictures that open on the 사이트 tab. A family is a
 	// direction for the whole site, so each says how the four parts of the site would look in it. A
 	// reference the owner has discarded is still named (the family was written with it), marked so, and
-	// opens the 「버린 것」 tab, where it can be brought back.
+	// opens the 「버린 것」 tab, where it can be brought back. A reference pressed before the saved marks
+	// are read opens once they are, where they say.
 	import { onMount } from 'svelte';
 	import type { JudgeSite } from '#lib/refs-audience/judge.js';
 	import { families, mediumKo } from '../families.js';
 
-	let { sites, dropped }: { sites: JudgeSite[]; /** The slugs of the sites the owner has discarded. */ dropped: Set<string> } =
-		$props();
+	let {
+		sites,
+		dropped
+	}: {
+		sites: JudgeSite[];
+		/** The slugs of the sites the owner has discarded; undefined until the saved marks are read. */
+		dropped: Set<string> | undefined;
+	} = $props();
 
 	// The captured pictures are media kept outside git, so a checkout may not hold them: they are drawn
 	// once the page is in a browser (the build never asks for them), and one that does not load leaves
@@ -23,7 +30,18 @@
 	const bySlug = $derived(new Map(sites.map((s) => [s.slug, s])));
 	const known = (slugs: string[]) => slugs.map((s) => bySlug.get(s)).filter((s) => s !== undefined);
 	/** The address of a site on the 사이트 tab of this page, or of the 「버린 것」 tab once it is discarded. */
-	const at = (slug: string) => (dropped.has(slug) ? '?v=dropped' : `?v=sites&ref=${slug}`);
+	const at = (slug: string) => (dropped?.has(slug) ? '?v=dropped' : `?v=sites&ref=${slug}`);
+	const isDropped = (slug: string) => dropped?.has(slug) ?? false;
+	/** The reference pressed before the marks were read: opened as soon as they are (a link here reloads the page). */
+	let waiting = $state('');
+	function follow(e: MouseEvent, slug: string) {
+		if (dropped || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		waiting = slug;
+	}
+	$effect(() => {
+		if (dropped && waiting) location.assign(at(waiting));
+	});
 	/** A site's number and its name apart (`H3 · Zaro`). */
 	const parts = (name: string) => {
 		const i = name.indexOf(' · ');
@@ -48,26 +66,26 @@
 				<div class="refs">
 					{#if lead}
 						{@const [code, name] = parts(lead.name)}
-						<a class="lead" href={at(lead.slug)}>
+						<a class="lead" href={at(lead.slug)} onclick={(e) => follow(e, lead.slug)}>
 							<span class="pic">
 								{#if mounted && !missing[lead.slug]}
 									<img src={lead.poster} alt="" loading="lazy" onerror={() => (missing[lead.slug] = true)} />
 								{/if}
 							</span>
-							<span><b>{code}</b> {name}<i>주 레퍼런스</i>{#if dropped.has(lead.slug)}<i>버림</i>{/if}</span>
+							<span><b>{code}</b> {name}<i>주 레퍼런스</i>{#if isDropped(lead.slug)}<i>버림</i>{/if}</span>
 						</a>
 					{/if}
 					<ul class="support">
 						{#each known(f.support) as s (s.slug)}
 							{@const [code, name] = parts(s.name)}
 							<li>
-								<a href={at(s.slug)}>
+								<a href={at(s.slug)} onclick={(e) => follow(e, s.slug)}>
 									<span class="pic">
 										{#if mounted && !missing[s.slug]}
 											<img src={s.poster} alt="" loading="lazy" onerror={() => (missing[s.slug] = true)} />
 										{/if}
 									</span>
-									<span><b>{code}</b> {name}{#if dropped.has(s.slug)}<i>버림</i>{/if}</span>
+									<span><b>{code}</b> {name}{#if isDropped(s.slug)}<i>버림</i>{/if}</span>
 								</a>
 							</li>
 						{/each}

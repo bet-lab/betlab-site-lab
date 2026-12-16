@@ -6,6 +6,7 @@
 	// tab's sites) leaves the list and waits on the page's 「버린 것」 tab.
 	import { tick } from 'svelte';
 	import { replaceState } from '$app/navigation';
+	import { framePlace } from '#lib/hub/HubFrame.svelte';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import { markKey, mediaUrl, type EffectRef, type RefSet } from '#lib/library/index.js';
 	import { concepts } from '#lib/refs/concepts.js';
@@ -58,6 +59,8 @@
 			(document.querySelector<HTMLElement>('.effects [data-undo]') ?? document.querySelector<HTMLElement>('.effects [data-drop]'))?.focus();
 		});
 	});
+	// Inside the page's frame the address is written through it, so it goes on naming this tab (?v=effects).
+	const writePlace = framePlace();
 	const button = (id: string | undefined) =>
 		id === undefined ? null : document.querySelector<HTMLElement>(`.effects [data-drop="${id}"]`);
 
@@ -67,7 +70,10 @@
 	 * An address that pointed at the card (its anchor, #e13) stops pointing at it.
 	 */
 	async function discard(id: string, name: string, anchor: string) {
-		if (location.hash === `#${anchor}`) void replaceState(location.pathname + location.search, {});
+		if (location.hash === `#${anchor}`) {
+			if (writePlace) writePlace('');
+			else void replaceState(location.pathname + location.search, {});
+		}
 		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
 		const i = all.indexOf(id);
 		const near = all[i + 1] ?? all[i - 1];

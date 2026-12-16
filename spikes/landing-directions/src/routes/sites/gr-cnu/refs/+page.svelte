@@ -34,7 +34,9 @@
 	/** What the 「버린 것」 tab lists, with the picture each row shows. */
 	const droppedRows = $derived(droppedJudged(store, sites, groups, '사이트'));
 	const posters = $derived(new Map(droppedRows.map((r) => [r.id, r.poster])));
-	const droppedSlugs = $derived(new Set(sites.filter((s) => isDropped(store, s.id)).map((s) => s.slug)));
+	const droppedSlugs = $derived(
+		store.mode === 'loading' ? undefined : new Set(sites.filter((s) => isDropped(store, s.id)).map((s) => s.slug))
+	);
 	const tabs: FrameTab[] = $derived([
 		{
 			id: 'families',
