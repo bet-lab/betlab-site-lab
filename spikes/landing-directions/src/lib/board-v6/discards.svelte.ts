@@ -18,6 +18,13 @@ export class Discards {
 	saved = $state<Discard[]>([]);
 	#n = 0;
 	#board: BoardStore;
+	/**
+	 * The bucket each discarded thing had before this page first discarded it. A second press of 버림 on what is already
+	 * discarded (하나씩 보기 without "분류하면 다음으로", the key held, a press while the first still saves) finds
+	 * 'drop' as its bucket: 되돌리기 must still put back the one from before. Forgotten once the saved board shows it
+	 * no longer discarded.
+	 */
+	#before = new Map<string, Bucket | undefined>();
 	/** A discard that failed: the board puts back what the press moved (the selection). */
 	onfail: (ids: string[]) => void = () => {};
 
@@ -25,6 +32,7 @@ export class Discards {
 		this.#board = board;
 		$effect(() => {
 			const base = this.#board.base.items;
+			for (const id of this.#before.keys()) if (base[id]?.bucket !== 'drop' && !this.#board.pending.some((p) => p.op.op === 'item' && p.op.id === id)) this.#before.delete(id);
 			const keep = this.saved
 				.map((d) => ({ ...d, ids: d.ids.filter((id) => base[id]?.bucket === 'drop') }))
 				.filter((d) => d.ids.length);
@@ -58,7 +66,11 @@ export class Discards {
 		}
 		const mine = ++this.#n;
 		const prev: Record<string, Bucket | undefined> = {};
-		for (const id of ids) prev[id] = this.#board.item(id).bucket;
+		for (const id of ids) {
+			const own = this.#board.item(id).bucket;
+			prev[id] = own === 'drop' && this.#before.has(id) ? this.#before.get(id) : own;
+			if (own !== 'drop' || !this.#before.has(id)) this.#before.set(id, prev[id]);
+		}
 		const oks = await Promise.all(ids.map((id) => this.#board.send({ op: 'item', id, patch: { bucket: 'drop' } })));
 		const failed = ids.filter((_, i) => !oks[i]);
 		// said once the saved board has it discarded, and not when a later press of it has already been said
