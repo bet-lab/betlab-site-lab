@@ -438,17 +438,25 @@
 		if (queue.length === 0) return;
 		triIndex = Math.max(0, Math.min(queue.length - 1, i));
 	}
+	/** Discarded: not in the grid (its own bucket or its study's). */
+	function droppedEl(id: string) {
+		const e = elementById.get(id);
+		return !!e && isDropped(board, e);
+	}
 	async function exitTriage() {
 		const id = current?.id;
 		view = 'library';
-		// one discarded while it was open is not in the grid: nothing is selected for it
-		const e = id ? elementById.get(id) : undefined;
-		if (id && !(e && isDropped(board, e))) {
+		if (id && !droppedEl(id)) {
 			sel = [id];
 			active = anchor = id;
 			await tick();
 			focusTile(id);
+			return;
 		}
+		// one discarded while it was open is not in the grid: nothing is selected for it, and the keyboard is not left on it
+		// (the grid's first tile takes it)
+		if (droppedEl(active)) active = '';
+		if (droppedEl(anchor)) anchor = '';
 	}
 
 	// Selection
@@ -506,9 +514,14 @@
 	// on to the next tile in the order the grid had (else the one before), as the reference pages open the next site,
 	// and the keyboard with it; with several selected, the rest stay selected.
 	let lastOrder: string[] = [];
-	/** Such moves, by what was discarded (to: what was selected in its place, or null when nothing was left), put back
-	 * if that discard fails to save and the selection is still where the move put it. */
-	const moves = new Map<string, string | null>();
+	/**
+	 * Such moves, by what was discarded: `from`, all that left the selection together; `to`, the selection after (the rest
+	 * of it, the tile selected in its place, or nothing); `rest`, what of `to` was selected before. What fails to save is
+	 * put back in the selection if it is still where the move put it.
+	 */
+	type Move = { from: string[]; to: string[]; rest: string[] };
+	const moves = new Map<string, Move>();
+	const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 	$effect.pre(() => {
 		const o = order;
 		// also back on the grid (from 하나씩 보기 or another tab), and on a selection made anew: one discarded meanwhile
@@ -519,13 +532,15 @@
 			const before = lastOrder;
 			lastOrder = o;
 			if (v !== 'library' || !sel.length) return;
-			const gone = sel.filter((id) => {
-				const e = elementById.get(id);
-				return !!e && isDropped(board, e);
-			});
+			const gone = sel.filter(droppedEl);
 			if (!gone.length) return;
 			const keep = sel.filter((id) => !gone.includes(id));
+			const moved = (to: string[]) => {
+				const m: Move = { from: gone, to, rest: keep };
+				for (const id of gone) moves.set(id, m);
+			};
 			if (keep.length) {
+				moved(keep);
 				sel = keep;
 				if (gone.includes(active)) active = keep[0];
 				if (gone.includes(anchor)) anchor = keep[0];
@@ -536,8 +551,12 @@
 			const next = at.length
 				? (before.slice(Math.max(...at) + 1).find((id) => here.has(id)) ?? before.slice(0, Math.min(...at)).reverse().find((id) => here.has(id)))
 				: undefined;
-			if (gone.length === 1) moves.set(gone[0], next ?? null);
-			if (!next) return clearSelection();
+			moved(next ? [next] : []);
+			if (!next) {
+				if (gone.includes(active)) active = '';
+				if (gone.includes(anchor)) anchor = '';
+				return clearSelection();
+			}
 			sel = [next];
 			active = anchor = next;
 			const lost = document.activeElement === document.body || !document.activeElement;
@@ -547,15 +566,21 @@
 		});
 	});
 	discards.onfail = (ids) => {
-		for (const from of ids) {
-			const to = moves.get(from);
-			if (to === undefined) continue;
-			moves.delete(from);
-			if (view !== 'library' || (to === null ? sel.length !== 0 : sel.length !== 1 || sel[0] !== to)) continue;
-			const held = to === null ? document.activeElement === document.body : document.activeElement?.closest?.(`[data-tile="${CSS.escape(to)}"]`);
-			sel = [from];
-			active = anchor = from;
-			if (held) void tick().then(() => focusTile(from));
+		const byMove = new Map<Move, string[]>();
+		for (const id of ids) {
+			const m = moves.get(id);
+			if (!m) continue;
+			moves.delete(id);
+			byMove.set(m, [...(byMove.get(m) ?? []), id]);
+		}
+		for (const [m, back] of byMove) {
+			if (view !== 'library' || !sameSet(sel, m.to)) continue;
+			// the keyboard goes back with it from where the move had put it (the tile selected in its place, or nowhere)
+			const at = document.activeElement;
+			const held = !m.rest.length && (m.to.length ? at?.closest?.(`[data-tile="${CSS.escape(m.to[0])}"]`) : !at || at === document.body);
+			sel = [...m.rest, ...back];
+			active = anchor = back[0];
+			if (held) void tick().then(() => focusTile(back[0]));
 		}
 	};
 	discards.onsettled = (ids) => {

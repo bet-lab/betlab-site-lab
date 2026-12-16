@@ -41,8 +41,6 @@ export class Discards {
 	 * between two readings: not this page's to undo.
 	 */
 	#ours = new Map<string, string | undefined>();
-	/** This page's saves of 버림 that have not answered yet, by what they discard: the saved board may move on first. */
-	#inflight = new Map<string, number>();
 	/** A discard that failed: the board puts back what the press moved (the selection). */
 	onfail: (ids: string[]) => void = () => {};
 	/** Every save of a discard has answered (after onfail): the board forgets what the press moved. */
@@ -52,8 +50,7 @@ export class Discards {
 		this.#board = board;
 		$effect(() => {
 			const base = this.#board.base.items;
-			const saving = (id: string) =>
-				!!this.#inflight.get(id) || this.#board.pending.some((p) => p.op.op === 'item' && p.op.id === id);
+			const saving = (id: string) => this.#board.pending.some((p) => p.op.op === 'item' && p.op.id === id);
 			// discarded again elsewhere (brought back and discarded between two readings): its own bucket before is not ours
 			const elsewhere = (id: string) => this.#ours.has(id) && base[id]?.bt !== this.#ours.get(id);
 			const keep = this.saved
@@ -98,39 +95,41 @@ export class Discards {
 			return oks.every(Boolean);
 		}
 		const mine = ++this.#n;
-		// what each had before is read from the saved board: a press before its first reading waits for it
-		if (this.#board.mode === 'loading') await this.#board.start();
-		const prev: Record<string, Bucket | undefined> = {};
-		for (const id of ids) {
-			const own = this.#board.item(id).bucket;
-			prev[id] = own === 'drop' && this.#before.has(id) ? this.#before.get(id) : own;
-			if (own !== 'drop' || !this.#before.has(id)) this.#before.set(id, prev[id]);
-		}
-		const oks = await Promise.all(
-			ids.map((id) => {
-				this.#inflight.set(id, (this.#inflight.get(id) ?? 0) + 1);
-				return this.#board.send({ op: 'item', id, patch: { bucket: 'drop' } }).then(
-					(ok) => {
-						// read as the save answers, before anything else can change the saved board
-						if (ok) this.#ours.set(id, this.#board.base.items[id]?.bt);
-						this.#settle(id);
-						return ok;
-					},
-					(err) => {
-						this.#settle(id);
-						throw err;
-					}
-				);
-			})
+		const before = () => {
+			const prev: Record<string, Bucket | undefined> = {};
+			for (const id of ids) {
+				const own = this.#board.item(id).bucket;
+				prev[id] = own === 'drop' && this.#before.has(id) ? this.#before.get(id) : own;
+				if (own !== 'drop' || !this.#before.has(id)) this.#before.set(id, prev[id]);
+			}
+			return prev;
+		};
+		// What each had before is read from the saved board. A press before its first reading reads it as soon as the
+		// reading answers, ahead of this press's own saves (they wait on the same reading and go on after, putting 'drop'
+		// on screen); the saves start now all the same, so a full-page link waits for them.
+		const reading = this.#board.mode === 'loading' ? this.#board.start().then(before) : undefined;
+		const prevNow = reading ? undefined : before();
+		const saving = Promise.all(
+			ids.map((id) =>
+				this.#board.send(
+					{ op: 'item', id, patch: { bucket: 'drop' } },
+					// when the saved board says this page discarded it: its own save's answer, not a newer reading
+					{ saved: (got) => this.#ours.set(id, got.items[id]?.bt) }
+				)
+			)
 		);
+		const prev = prevNow ?? (await reading)!;
+		const oks = await saving;
 		const failed = ids.filter((_, i) => !oks[i]);
 		// said once the saved board has it discarded, and not when a later press of it has already been said, nor after the
 		// line was cleared (another tab opened since the press)
 		const done =
 			mine > this.#cleared
-				? ids.filter(
-						(id, i) => oks[i] && this.#board.base.items[id]?.bucket === 'drop' && !this.saved.some((d) => d.n > mine && d.ids.includes(id))
-					)
+				? ids.filter((id, i) => {
+						const now = this.#board.base.items[id];
+						// (and not discarded again elsewhere since its save: the saved board's time is still this page's)
+						return oks[i] && now?.bucket === 'drop' && this.#ours.get(id) === now.bt && !this.saved.some((d) => d.n > mine && d.ids.includes(id));
+					})
 				: [];
 		if (done.length) {
 			// it takes the place of an earlier discard of the same thing
@@ -146,12 +145,6 @@ export class Discards {
 		if (failed.length) this.onfail(failed);
 		this.onsettled(ids);
 		return !failed.length;
-	}
-
-	#settle(id: string) {
-		const n = (this.#inflight.get(id) ?? 1) - 1;
-		if (n > 0) this.#inflight.set(id, n);
-		else this.#inflight.delete(id);
 	}
 
 	/**
