@@ -137,7 +137,15 @@ export class Discards {
 				? ids.filter((id, i) => {
 						const now = this.#board.base.items[id];
 						// (and not discarded again elsewhere since its save: the saved board's time is still this page's)
-						return oks[i] && now?.bucket === 'drop' && this.#ours.get(id) === now.bt && !this.saved.some((d) => d.n > mine && d.ids.includes(id));
+						// (nor one the saved board had discarded before this page pressed: pressed on the grid drawn before the
+						// first reading, it is not this press's to undo)
+						return (
+							oks[i] &&
+							prev[id] !== 'drop' &&
+							now?.bucket === 'drop' &&
+							this.#ours.get(id) === now.bt &&
+							!this.saved.some((d) => d.n > mine && d.ids.includes(id))
+						);
 					})
 				: [];
 		if (done.length) {

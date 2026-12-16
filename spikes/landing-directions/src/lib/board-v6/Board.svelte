@@ -705,6 +705,9 @@
 		}
 		return false;
 	}
+	/** The tile the keyboard is on: the active one if it is drawn, else the grid's first (one discarded, brought back
+	 * while its group was folded, or in a folded group, has no tile to hold it). */
+	const keyTile = $derived(active && order.includes(active) ? active : (order[0] ?? ''));
 	function onBoardSurface(e: KeyboardEvent) {
 		const t = e.target as HTMLElement;
 		return t === document.body || !!t.closest?.('[data-tile]');
@@ -715,7 +718,7 @@
 			e.preventDefault();
 			const tiles = gridEl ? [...gridEl.querySelectorAll<HTMLElement>('[data-tile]')] : [];
 			if (!tiles.length) return;
-			const from = tiles.find((t) => t.dataset.tile === active);
+			const from = tiles.find((t) => t.dataset.tile === keyTile);
 			const to = from ? neighbour(tiles, from, c.dir) : tiles[0];
 			const id = to?.dataset.tile;
 			if (!id) return;
@@ -730,9 +733,9 @@
 		}
 		if (c.k === 'open') {
 			// (a held Enter: the press that started it was on something else, 모두 버림 say, that left)
-			if (e.repeat || !onBoardSurface(e) || !active) return;
+			if (e.repeat || !onBoardSurface(e) || !keyTile) return;
 			e.preventDefault();
-			openViewer(active);
+			openViewer(keyTile);
 			return;
 		}
 		if (c.k === 'esc') {
@@ -1178,7 +1181,7 @@
 														bucket={eff.bucket}
 														inherited={eff.inherited}
 														selected={sel.includes(el.id)}
-														active={active ? active === el.id : el.id === order[0]}
+														active={el.id === keyTile}
 														onpick={pick}
 														onopen={openViewer}
 													/>
