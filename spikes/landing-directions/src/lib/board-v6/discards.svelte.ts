@@ -6,8 +6,16 @@ import { tick } from 'svelte';
 import type { BoardStore } from '../board/store.svelte.js';
 import type { Bucket } from '../board/types.js';
 
-/** One press of 버림 that was saved: what it discarded and the bucket each had of its own before (what 되돌리기 puts back). */
-export type Discard = { n: number; ids: string[]; prev: Record<string, Bucket | undefined>; name: string; detail: string };
+type Names = (ids: string[]) => { name: string; detail: string };
+/** One press of 버림 that was saved: what it discarded, and the bucket each had of its own before (what 되돌리기 puts back). */
+export type Discard = {
+	n: number;
+	ids: string[];
+	prev: Record<string, Bucket | undefined>;
+	name: string;
+	detail: string;
+	names: Names;
+};
 
 export class Discards {
 	/**
@@ -17,6 +25,8 @@ export class Discards {
 	 */
 	saved = $state<Discard[]>([]);
 	#n = 0;
+	/** The last press before the line was cleared (another tab): a save that answers after that is not said. */
+	#cleared = 0;
 	#board: BoardStore;
 	/**
 	 * The bucket each discarded thing had before this page first discarded it. A second press of 버림 on what is already
@@ -25,18 +35,40 @@ export class Discards {
 	 * no longer discarded.
 	 */
 	#before = new Map<string, Bucket | undefined>();
+	/**
+	 * When the saved board says this page last discarded each thing (its `bt`, which every bucket save moves, a second
+	 * 버림 on it too). The saved board showing another time means it was brought back and discarded again elsewhere
+	 * between two readings: not this page's to undo.
+	 */
+	#ours = new Map<string, string | undefined>();
+	/** This page's saves of 버림 that have not answered yet, by what they discard: the saved board may move on first. */
+	#inflight = new Map<string, number>();
 	/** A discard that failed: the board puts back what the press moved (the selection). */
 	onfail: (ids: string[]) => void = () => {};
+	/** Every save of a discard has answered (after onfail): the board forgets what the press moved. */
+	onsettled: (ids: string[]) => void = () => {};
 
 	constructor(board: BoardStore) {
 		this.#board = board;
 		$effect(() => {
 			const base = this.#board.base.items;
-			for (const id of this.#before.keys()) if (base[id]?.bucket !== 'drop' && !this.#board.pending.some((p) => p.op.op === 'item' && p.op.id === id)) this.#before.delete(id);
+			const saving = (id: string) =>
+				!!this.#inflight.get(id) || this.#board.pending.some((p) => p.op.op === 'item' && p.op.id === id);
+			// discarded again elsewhere (brought back and discarded between two readings): its own bucket before is not ours
+			const elsewhere = (id: string) => this.#ours.has(id) && base[id]?.bt !== this.#ours.get(id);
 			const keep = this.saved
-				.map((d) => ({ ...d, ids: d.ids.filter((id) => base[id]?.bucket === 'drop') }))
+				.map((d) => {
+					const ids = d.ids.filter((id) => base[id]?.bucket === 'drop' && (saving(id) || !elsewhere(id)));
+					return ids.length === d.ids.length ? d : { ...d, ids, ...d.names(ids) };
+				})
 				.filter((d) => d.ids.length);
-			if (keep.length !== this.saved.length || keep.some((d, i) => d.ids.length !== this.saved[i].ids.length)) this.saved = keep;
+			// (after the line's discards are weighed: forgetting our time first would make one discarded elsewhere ours)
+			for (const id of this.#before.keys())
+				if ((base[id]?.bucket !== 'drop' || elsewhere(id)) && !saving(id)) {
+					this.#before.delete(id);
+					this.#ours.delete(id);
+				}
+			if (keep.length !== this.saved.length || keep.some((d, i) => d !== this.saved[i])) this.saved = keep;
 		});
 	}
 
@@ -53,39 +85,73 @@ export class Discards {
 	/** The line is for this view only: another tab starts without it. */
 	clear() {
 		this.saved = [];
+		this.#cleared = this.#n;
 	}
 
 	/**
 	 * Puts `ids` in bucket `b`. For 버림 the line says it once every save has answered (only what was saved and is
 	 * discarded on the saved board); a save that failed is rolled back by the store and handed to `onfail`.
 	 */
-	async set(ids: string[], b: Bucket, name: (ids: string[]) => { name: string; detail: string }): Promise<boolean> {
+	async set(ids: string[], b: Bucket, name: Names): Promise<boolean> {
 		if (b !== 'drop') {
 			const oks = await Promise.all(ids.map((id) => this.#board.send({ op: 'item', id, patch: { bucket: b } })));
 			return oks.every(Boolean);
 		}
 		const mine = ++this.#n;
+		// what each had before is read from the saved board: a press before its first reading waits for it
+		if (this.#board.mode === 'loading') await this.#board.start();
 		const prev: Record<string, Bucket | undefined> = {};
 		for (const id of ids) {
 			const own = this.#board.item(id).bucket;
 			prev[id] = own === 'drop' && this.#before.has(id) ? this.#before.get(id) : own;
 			if (own !== 'drop' || !this.#before.has(id)) this.#before.set(id, prev[id]);
 		}
-		const oks = await Promise.all(ids.map((id) => this.#board.send({ op: 'item', id, patch: { bucket: 'drop' } })));
-		const failed = ids.filter((_, i) => !oks[i]);
-		// said once the saved board has it discarded, and not when a later press of it has already been said
-		const done = ids.filter(
-			(id, i) => oks[i] && this.#board.base.items[id]?.bucket === 'drop' && !this.saved.some((d) => d.n > mine && d.ids.includes(id))
+		const oks = await Promise.all(
+			ids.map((id) => {
+				this.#inflight.set(id, (this.#inflight.get(id) ?? 0) + 1);
+				return this.#board.send({ op: 'item', id, patch: { bucket: 'drop' } }).then(
+					(ok) => {
+						// read as the save answers, before anything else can change the saved board
+						if (ok) this.#ours.set(id, this.#board.base.items[id]?.bt);
+						this.#settle(id);
+						return ok;
+					},
+					(err) => {
+						this.#settle(id);
+						throw err;
+					}
+				);
+			})
 		);
+		const failed = ids.filter((_, i) => !oks[i]);
+		// said once the saved board has it discarded, and not when a later press of it has already been said, nor after the
+		// line was cleared (another tab opened since the press)
+		const done =
+			mine > this.#cleared
+				? ids.filter(
+						(id, i) => oks[i] && this.#board.base.items[id]?.bucket === 'drop' && !this.saved.some((d) => d.n > mine && d.ids.includes(id))
+					)
+				: [];
 		if (done.length) {
-			const said = name(done);
 			// it takes the place of an earlier discard of the same thing
-			const rest = this.saved.map((d) => ({ ...d, ids: d.ids.filter((id) => !done.includes(id)) })).filter((d) => d.ids.length);
-			this.saved = [...rest, { n: mine, ids: done, prev, name: said.name, detail: said.detail }];
+			const rest = this.saved
+				.map((d) => {
+					const left = d.ids.filter((id) => !done.includes(id));
+					return left.length === d.ids.length ? d : { ...d, ids: left, ...d.names(left) };
+				})
+				.filter((d) => d.ids.length);
+			this.saved = [...rest, { n: mine, ids: done, prev, ...name(done), names: name }];
 			toUndo();
 		}
 		if (failed.length) this.onfail(failed);
+		this.onsettled(ids);
 		return !failed.length;
+	}
+
+	#settle(id: string) {
+		const n = (this.#inflight.get(id) ?? 1) - 1;
+		if (n > 0) this.#inflight.set(id, n);
+		else this.#inflight.delete(id);
 	}
 
 	/**

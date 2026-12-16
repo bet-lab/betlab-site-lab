@@ -100,6 +100,8 @@
 		const onCard = t === document.body || t === cardOf(slug);
 		switch (c.k) {
 			case 'bucket': {
+				// a held key acts once: its repeats would go on to the next card's
+				if (e.repeat) return;
 				// With "안 정한 것만", or discarded, the card leaves the list: carry on to the next one.
 				const i = shownStudies.findIndex((s) => s.slug === slug);
 				const after = shownStudies[i + 1]?.slug ?? shownStudies[i - 1]?.slug;

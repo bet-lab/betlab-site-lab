@@ -441,7 +441,9 @@
 	async function exitTriage() {
 		const id = current?.id;
 		view = 'library';
-		if (id) {
+		// one discarded while it was open is not in the grid: nothing is selected for it
+		const e = id ? elementById.get(id) : undefined;
+		if (id && !(e && isDropped(board, e))) {
 			sel = [id];
 			active = anchor = id;
 			await tick();
@@ -504,14 +506,19 @@
 	// on to the next tile in the order the grid had (else the one before), as the reference pages open the next site,
 	// and the keyboard with it; with several selected, the rest stay selected.
 	let lastOrder: string[] = [];
-	/** The last such move, put back if the discard fails to save. */
-	let moved: { from: string; to: string } | null = null;
+	/** Such moves, by what was discarded (to: what was selected in its place, or null when nothing was left), put back
+	 * if that discard fails to save and the selection is still where the move put it. */
+	const moves = new Map<string, string | null>();
 	$effect.pre(() => {
 		const o = order;
+		// also back on the grid (from 하나씩 보기 or another tab), and on a selection made anew: one discarded meanwhile
+		// (in another window) is not kept selected
+		const v = view;
+		void sel;
 		untrack(() => {
 			const before = lastOrder;
 			lastOrder = o;
-			if (view !== 'library' || !sel.length) return;
+			if (v !== 'library' || !sel.length) return;
 			const gone = sel.filter((id) => {
 				const e = elementById.get(id);
 				return !!e && isDropped(board, e);
@@ -529,8 +536,8 @@
 			const next = at.length
 				? (before.slice(Math.max(...at) + 1).find((id) => here.has(id)) ?? before.slice(0, Math.min(...at)).reverse().find((id) => here.has(id)))
 				: undefined;
+			if (gone.length === 1) moves.set(gone[0], next ?? null);
 			if (!next) return clearSelection();
-			moved = gone.length === 1 ? { from: gone[0], to: next } : null;
 			sel = [next];
 			active = anchor = next;
 			const lost = document.activeElement === document.body || !document.activeElement;
@@ -540,13 +547,19 @@
 		});
 	});
 	discards.onfail = (ids) => {
-		const m = moved;
-		moved = null;
-		if (!m || !ids.includes(m.from) || view !== 'library' || sel.length !== 1 || sel[0] !== m.to) return;
-		const held = document.activeElement?.closest?.(`[data-tile="${CSS.escape(m.to)}"]`);
-		sel = [m.from];
-		active = anchor = m.from;
-		if (held) void tick().then(() => focusTile(m.from));
+		for (const from of ids) {
+			const to = moves.get(from);
+			if (to === undefined) continue;
+			moves.delete(from);
+			if (view !== 'library' || (to === null ? sel.length !== 0 : sel.length !== 1 || sel[0] !== to)) continue;
+			const held = to === null ? document.activeElement === document.body : document.activeElement?.closest?.(`[data-tile="${CSS.escape(to)}"]`);
+			sel = [from];
+			active = anchor = from;
+			if (held) void tick().then(() => focusTile(from));
+		}
+	};
+	discards.onsettled = (ids) => {
+		for (const id of ids) moves.delete(id);
 	};
 
 	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card), since the line goes with it. */
@@ -612,7 +625,8 @@
 		switch (c.k) {
 			case 'bucket':
 				if (!ids.length) return false;
-				setBucket(ids, c.b);
+				// a held key acts once: its repeats would go on to discard what each press selects next
+				if (!e.repeat) setBucket(ids, c.b);
 				return true;
 			case 'like':
 				if (ids.length) rate(ids, 1);
