@@ -5,7 +5,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
-	import { getSite, media, spanOf, still, WIDE } from './context.js';
+	import { getSite, media, PHONE, spanOf, still, WIDE } from './context.js';
 	import { say } from './copy.js';
 	import { clearing, CLEAR, linesOf, REACH } from './engine/clear.js';
 	import { LENS_K } from './engine/cloud.js';
@@ -49,7 +49,7 @@
 			const canvas = old.cloneNode() as HTMLCanvasElement;
 			old.replaceWith(canvas);
 			const words = hero.querySelector<HTMLElement>('.words')!;
-			const small = matchMedia('(max-width: 700px)').matches;
+			const small = matchMedia(PHONE).matches;
 			const kind = small ? 'phone' : 'wide';
 			const def = placeOf(topic.id);
 			let eng: Points;
@@ -249,7 +249,7 @@
 		begin();
 		less.addEventListener('change', begin);
 		// a window that crosses from wide to phone needs the other plate
-		const small = matchMedia('(max-width: 700px)');
+		const small = matchMedia(PHONE);
 		small.addEventListener('change', begin);
 		return () => {
 			less.removeEventListener('change', begin);
@@ -262,7 +262,7 @@
 <!-- the place stays at night on either ground: the head stands on the night's -->
 <section class="hero" data-e1v3-under data-e1v3-hero data-sky="night" {@attach scene}>
 	<picture class="poster">
-		<source media="(max-width: 700px)" srcset={still(topic.id, 'tall', true)} {@attach pinned} />
+		<source media={PHONE} srcset={still(topic.id, 'tall', true)} {@attach pinned} />
 		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
@@ -297,20 +297,23 @@
 		object-fit: cover;
 	}
 	/* a wide still that holds a chart is cropped to keep it (context.ts `spanOf`; any other keeps its middle). The
-	   width test is the exact opposite of the <picture> source's, so only the wide still moves (a phone has its tall
-	   still), and the box's own size decides, as on the landing's stand (context.ts `stillCrop`, the same sums): the
-	   chart is kept whole where the box allows, else its far end, in a box of any shape — the still drawn as cover
-	   draws it (as wide as the box, or as tall, whichever is more), moved from its middle only as far as that needs */
-	@media not all and (max-width: 700px) {
-		/* without container units (Safari before 16) the chart's far end is still kept: at that share the still's
-		   point at the far end of the chart never passes the box's right edge */
-		.poster img.span {
-			object-position: calc(var(--to) * 100%) 50%;
-		}
-		@supports (width: 1cqw) {
+	   test is the exact opposite of the <picture> source's (context.ts `PHONE`), so only the wide still moves (a phone
+	   held upright has its tall still), and the box's own size decides, as on the landing's stand (context.ts
+	   `stillCrop`, the same sums): the chart is kept whole where the box allows, else its far end, in a box of any
+	   shape — the still drawn as cover draws it (as wide as the box, or as tall, whichever is more), moved from its
+	   middle only as far as that needs. (Not either of the query's two parts: one inside the other.) */
+	@media not all and (max-width: 559px) {
+		@media not all and (max-width: 700px) and (orientation: portrait) {
+			/* without container units (Safari before 16) the chart's far end is still kept: at that share the still's
+			   point at the far end of the chart never passes the box's right edge */
 			.poster img.span {
-				--iw: max(100cqw, 100cqh * var(--wide));
-				object-position: calc(-1 * max(var(--to) * var(--iw) - 100cqw, min((var(--iw) - 100cqw) / 2, var(--from) * var(--iw)))) 50%;
+				object-position: calc(var(--to) * 100%) 50%;
+			}
+			@supports (width: 1cqw) {
+				.poster img.span {
+					--iw: max(100cqw, 100cqh * var(--wide));
+					object-position: calc(-1 * max(var(--to) * var(--iw) - 100cqw, min((var(--iw) - 100cqw) / 2, var(--from) * var(--iw)))) 50%;
+				}
 			}
 		}
 	}
@@ -360,7 +363,8 @@
 		max-width: 42ch;
 		color: var(--ink);
 	}
-	@media (max-width: 700px) {
+	/* the phone's head (context.ts `PHONE`) */
+	@media (max-width: 559px), (max-width: 700px) and (orientation: portrait) {
 		.hero {
 			min-height: 620px;
 		}

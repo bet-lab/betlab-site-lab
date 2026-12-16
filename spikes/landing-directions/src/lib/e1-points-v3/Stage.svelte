@@ -14,7 +14,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
+	import { getSite, media, PHONE, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import { clearing, CLEAR, linesOf } from './engine/clear.js';
@@ -30,7 +30,7 @@
 
 	// Read in the browser; the page as it is first built is the wide window in motion.
 	const less = new MediaQuery('(prefers-reduced-motion: reduce)', false);
-	const small = new MediaQuery('(max-width: 700px)', false);
+	const small = new MediaQuery(PHONE, false);
 	const calm = $derived(less.current);
 	const phone = $derived(small.current);
 	let failed = $state(false);
@@ -75,12 +75,20 @@
 
 	// Where the reader stands: the opening, one of the places, so far into the rest of the page, or
 	// at the doors. It is kept for the moment the stage changes its shape under them (the preference
-	// for motion, the width of the window, a stage that falls back to stills) and they are put back
-	// on the same thing in the new shape, not on the same pixel.
+	// for motion, the window's width or the way it is held, a stage that falls back to stills) and they
+	// are put back on the same thing in the new shape, not on the same pixel.
 	type Place = { open: true } | { place: number } | { rest: number } | { end: true };
 	let root = $state<HTMLElement>();
 	let where: Place = { open: true };
 	const top = (el: Element) => el.getBoundingClientRect().top + scrollY;
+	/** the stage's screen, which its places are counted in: the pinned picture (100svh), which a window whose toolbar
+	 *  has folded away is taller than */
+	const screen = () => root?.querySelector<HTMLElement>('.pin')?.clientHeight || innerHeight;
+	/** how far a box lies outside the part of the window below the head line, above or below (0 inside it) */
+	const off = (el: Element) => {
+		const r = el.getBoundingClientRect(), head = (root && parseFloat(getComputedStyle(root).getPropertyValue('--head'))) || 64;
+		return r.bottom < head ? head - r.bottom : r.top > innerHeight ? r.top - innerHeight : 0;
+	};
 	const locate = () => {
 		if (!root) return;
 		const mid = innerHeight / 2;
@@ -88,13 +96,14 @@
 		if (rest) {
 			const r = rest.getBoundingClientRect();
 			if (r.top < mid) {
-				where = r.bottom > mid ? { rest: mid - r.top } : { end: true };
+				// how far into it, as a share of its height: a window of another width lays it out anew, taller or lower
+				where = r.bottom > mid ? { rest: (mid - r.top) / r.height } : { end: true };
 				return;
 			}
 		}
 		const track = root.querySelector('.track');
 		if (track) {
-			const p = -track.getBoundingClientRect().top / innerHeight;
+			const p = -track.getBoundingClientRect().top / screen();
 			where = p < OPEN - MOVE ? { open: true } : { place: Math.min(N - 1, Math.max(0, Math.floor((p - OPEN + MOVE / 2) / (HOLD + MOVE)))) };
 			return;
 		}
@@ -109,15 +118,15 @@
 		else if ('place' in was) {
 			const el = root.querySelectorAll('.p-place')[was.place];
 			// on the stage, where the place's words have come in and stay
-			y = track ? top(track) + (start(was.place) + 0.6 * HOLD) * innerHeight : el ? top(el) : 0;
+			y = track ? top(track) + (start(was.place) + 0.6 * HOLD) * screen() : el ? top(el) : 0;
 		} else if ('rest' in was) {
 			const el = root.querySelector('[data-e1v3-rest]');
-			y = el ? top(el) + was.rest - innerHeight / 2 : 0;
+			y = el ? top(el) + was.rest * el.getBoundingClientRect().height - innerHeight / 2 : 0;
 		} else {
 			// the doors: at the end of the stage they stand whole when it is about to let go
 			const tail = root.querySelector('.tail');
 			const end = root.querySelector('.end');
-			y = tail && track ? top(track) + track.offsetHeight - innerHeight : end ? top(end) : 0;
+			y = tail && track ? top(track) + track.offsetHeight - screen() : end ? top(end) : 0;
 		}
 		scrollTo({ top: Math.max(0, y), behavior: 'instant' });
 	};
@@ -130,28 +139,76 @@
 					locate();
 				});
 		};
+		// A window that changes its size but keeps its shape shows another part of the stage at the same scroll (the
+		// stage is counted in screens): what it shows now is where the reader is — unless it was turned (it was wider
+		// than tall and is now not, or the other way, and both its sides changed by more than a fifth: a phone too narrow
+		// for the wide form, turned), which puts them back where they were, as a new shape does. A window dragged across
+		// square, a side at a time or a few pixels at a time, is not turned. A size that brings another shape is left to
+		// that shape (below). The resize comes before the media queries report their change, so the shape that stands
+		// is still the old one here, and so is where the reader was
+		let lastW = innerWidth, lastH = innerHeight;
+		const onSize = () => {
+			const turned =
+				innerWidth > innerHeight !== lastW > lastH && Math.abs(innerWidth - lastW) > lastW / 5 && Math.abs(innerHeight - lastH) > lastH / 5;
+			lastW = innerWidth;
+			lastH = innerHeight;
+			if (`${matchMedia('(prefers-reduced-motion: reduce)').matches || failed} ${matchMedia(PHONE).matches}` !== shape) return;
+			if (turned) returnTo(where);
+			else locate();
+		};
 		addEventListener('scroll', on, { passive: true });
+		addEventListener('resize', onSize);
+		// a page that opens part way down (a reload, a step back) is read where it stands before any scroll
+		locate();
 		return () => {
 			removeEventListener('scroll', on);
+			removeEventListener('resize', onSize);
 			cancelAnimationFrame(raf);
 		};
 	});
-	// before the new shape is built, keep where the reader was; once it stands, put them back there
-	let shape = '', was: Place | null = null;
+	// The link that had the keyboard's focus goes with the old shape: the same link (its address) in the new one takes
+	// it back — of those that are shown (a place's name or its door, one of the stills' names, the list at the end),
+	// the one in the window, or else the nearest. The window does not move for it: where the reader has been put back
+	// comes first. It waits for the new stage to draw and show what it shows, and only while nothing else has the
+	// focus; a link the new shape does not show (its doors still under the sheet) does not take it.
+	const refocus = (href: string) => {
+		let tries = 0;
+		const go = () => {
+			const a = document.activeElement;
+			if (!root || (a && a !== document.body)) return;
+			const them = [...root.querySelectorAll<HTMLAnchorElement>('a[href]')]
+				.filter((el) => el.getAttribute('href') === href && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+				.sort((x, y) => off(x) - off(y));
+			for (const el of them) {
+				el.focus({ preventScroll: true });
+				if (document.activeElement === el) return;
+			}
+			if (++tries < 30) requestAnimationFrame(go);
+		};
+		requestAnimationFrame(go);
+	};
+	// before the new shape is built, keep where the reader was; once it stands, put them back there. Where they
+	// were is as the last scroll (or size, above) read it, not read again now: a window that changes its height (a
+	// phone turned on its side) has already laid the stage out anew in its screens, with the scroll still at the same
+	// pixel, which would put them on another place than the one they were looking at
+	let shape = '', was: Place | null = null, held: string | null = null;
 	$effect.pre(() => {
 		const now = `${plain} ${phone}`;
 		untrack(() => {
-			if (shape && now !== shape) {
-				locate();
-				was = where;
-			}
+			if (!shape || now === shape) return;
+			was = where;
+			const a = document.activeElement;
+			held = a instanceof HTMLAnchorElement && root?.contains(a) ? a.getAttribute('href') : null;
 		});
 	});
 	$effect(() => {
 		const now = `${plain} ${phone}`;
 		untrack(() => {
-			if (shape && now !== shape && was) returnTo(was);
-			was = null;
+			if (shape && now !== shape) {
+				if (was) returnTo(was);
+				if (held) refocus(held);
+			}
+			was = held = null;
 			shape = now;
 		});
 	});
@@ -175,7 +232,7 @@
 		const small = track.classList.contains('phone');
 		// The page is first built for a wide window in motion; where that is not the case the right
 		// stage is on its way, and this one has nothing to start.
-		if (small !== matchMedia('(max-width: 700px)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		if (small !== matchMedia(PHONE).matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 		const kind: Kind = small ? 'phone' : 'wide';
 		const ids = topics.map((x) => x.id);
 
@@ -220,7 +277,7 @@
 		const waiting = new Set(ids);
 		// a page that opens part of the way down starts with the place it opens on
 		{
-			const p0 = -track.getBoundingClientRect().top / innerHeight;
+			const p0 = -track.getBoundingClientRect().top / (pin.clientHeight || innerHeight);
 			near = p0 < OPEN - MOVE ? 0 : Math.min(N - 1, Math.max(0, Math.floor((p0 - OPEN + MOVE / 2) / (HOLD + MOVE))));
 		}
 		const pump = () => {
@@ -581,7 +638,7 @@
 	<div class="plain">
 		<section class="p-open" data-e1v3-under data-sky="night">
 			<picture>
-				<source media="(max-width: 700px)" srcset={media('open-phone.webp')} />
+				<source media={PHONE} srcset={media('open-phone.webp')} />
 				<img class="bg" src={media('open-desk.webp')} alt={say.opening[lang]} />
 			</picture>
 			<div class="wrap">
@@ -618,7 +675,7 @@
 		<div class="track" class:e1v3-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} data-sky="night" {@attach run}>
 			<div class="pin">
 				<picture>
-					<source media="(max-width: 700px)" srcset={media('open-phone.webp')} />
+					<source media={PHONE} srcset={media('open-phone.webp')} />
 					<img class="photo" src={media('open-desk.webp')} alt={say.opening[lang]} fetchpriority="high" decoding="async" />
 				</picture>
 				<canvas aria-hidden="true"></canvas>

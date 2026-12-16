@@ -40,6 +40,13 @@ const file = asset as unknown as (path: string) => string;
 /** A file of the site's pictures: the ones E1 v2 shows (this version adds none of its own). */
 export const media = (name: string) => file(`sites/betlab/e1-points-v2/media/${name}`);
 
+/** The window that takes the phone's form of the stage and of an area's head (their tall stills, views and words): a
+ *  narrow one held upright, and any narrower than 560px. A small window held on its side (a phone turned, 568 × 320
+ *  and wider) is low and wide, and takes the wide form, as a larger one does — the tall form there would leave the
+ *  pictures' work outside it and cut the words. Below 560px the wide form's five doors at the end are too narrow for
+ *  their names. The CSS that follows the same form writes this query out (Hero.svelte). */
+export const PHONE = '(max-width: 559px), (max-width: 700px) and (orientation: portrait)';
+
 /** A share of a wide still's width: where its place's chart starts and where its futures end. */
 export type Span = readonly [number, number];
 
