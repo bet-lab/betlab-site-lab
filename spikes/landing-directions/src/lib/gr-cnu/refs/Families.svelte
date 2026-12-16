@@ -3,8 +3,8 @@
 	// recommended, each with its references as pictures that open on the 사이트 tab. A family is a
 	// direction for the whole site, so each says how the four parts of the site would look in it. A
 	// reference the owner has discarded is still named (the family was written with it), marked so, and
-	// opens the 「버린 것」 tab, where it can be brought back. A reference pressed before the saved marks
-	// are read opens once they are, where they say.
+	// opens the 「버린 것」 tab, where it can be brought back. Until the saved marks are read (a moment as
+	// the page opens) the pictures link nowhere, so none opens a site that was discarded.
 	import { onMount } from 'svelte';
 	import type { JudgeSite } from '#lib/refs-audience/judge.js';
 	import { families, mediumKo } from '../families.js';
@@ -32,16 +32,8 @@
 	/** The address of a site on the 사이트 tab of this page, or of the 「버린 것」 tab once it is discarded. */
 	const at = (slug: string) => (dropped?.has(slug) ? '?v=dropped' : `?v=sites&ref=${slug}`);
 	const isDropped = (slug: string) => dropped?.has(slug) ?? false;
-	/** The reference pressed before the marks were read: opened as soon as they are (a link here reloads the page). */
-	let waiting = $state('');
-	function follow(e: MouseEvent, slug: string) {
-		if (dropped || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-		e.preventDefault();
-		waiting = slug;
-	}
-	$effect(() => {
-		if (dropped && waiting) location.assign(at(waiting));
-	});
+	/** A reference's link, once the marks are read. */
+	const href = (slug: string) => (dropped ? at(slug) : undefined);
 	/** A site's number and its name apart (`H3 · Zaro`). */
 	const parts = (name: string) => {
 		const i = name.indexOf(' · ');
@@ -66,7 +58,7 @@
 				<div class="refs">
 					{#if lead}
 						{@const [code, name] = parts(lead.name)}
-						<a class="lead" href={at(lead.slug)} onclick={(e) => follow(e, lead.slug)}>
+						<a class="lead" href={href(lead.slug)}>
 							<span class="pic">
 								{#if mounted && !missing[lead.slug]}
 									<img src={lead.poster} alt="" loading="lazy" onerror={() => (missing[lead.slug] = true)} />
@@ -79,7 +71,7 @@
 						{#each known(f.support) as s (s.slug)}
 							{@const [code, name] = parts(s.name)}
 							<li>
-								<a href={at(s.slug)} onclick={(e) => follow(e, s.slug)}>
+								<a href={href(s.slug)}>
 									<span class="pic">
 										{#if mounted && !missing[s.slug]}
 											<img src={s.poster} alt="" loading="lazy" onerror={() => (missing[s.slug] = true)} />
