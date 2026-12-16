@@ -5,6 +5,7 @@
 	// discards (bucket 'drop' under its entry `fx-<slug>` in the project's board state, as the 사이트
 	// tab's sites) leaves the list and waits on the page's 「버린 것」 tab.
 	import { tick } from 'svelte';
+	import { replaceState } from '$app/navigation';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import { markKey, mediaUrl, type EffectRef, type RefSet } from '#lib/library/index.js';
 	import { concepts } from '#lib/refs/concepts.js';
@@ -63,8 +64,10 @@
 	/**
 	 * The card goes at once, and its button with it: the keyboard moves to the next card's 버림 (else the one before, else
 	 * the page's tab). A save that fails brings the card back, and the keyboard to it if it has stayed where it was put.
+	 * An address that pointed at the card (its anchor, #e13) stops pointing at it.
 	 */
-	async function discard(id: string, name: string) {
+	async function discard(id: string, name: string, anchor: string) {
+		if (location.hash === `#${anchor}`) void replaceState(location.pathname + location.search, {});
 		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
 		const i = all.indexOf(id);
 		const near = all[i + 1] ?? all[i - 1];
@@ -148,7 +151,7 @@
 						<p class="use"><b>betlab에서라면</b> {e.use}</p>
 						<p class="actions">
 							<a href={e.url} target="_blank" rel="noopener noreferrer">{e.name} 열기 ↗</a>
-							<button type="button" data-drop={markKey(e)} disabled={store.mode === 'loading'} onclick={() => discard(markKey(e), `${e.n} ${e.title}`)}>버림</button>
+							<button type="button" data-drop={markKey(e)} disabled={store.mode === 'loading'} onclick={() => discard(markKey(e), `${e.n} ${e.title}`, `e${e.n}`)}>버림</button>
 						</p>
 					</article>
 				{/each}

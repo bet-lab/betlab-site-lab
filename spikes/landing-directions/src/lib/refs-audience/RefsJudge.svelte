@@ -98,6 +98,11 @@
 	 */
 	let saved = $state<{ n: number; id: string; slug: string; group: string; name: string }[]>([]);
 	let discards = 0;
+	/** The last discard pressed before another site was opened: one whose save answers after that is not said. */
+	let cleared = 0;
+	/** Counts the owner's moves (a site, a group, a discard, 되돌리기): a failed discard puts the view back only if there
+	 * was none since. */
+	let navs = 0;
 	const dropped = $derived(
 		saved
 			.filter((e) => store.item(e.id).bucket === 'drop')
@@ -246,6 +251,7 @@
 	function pickGroup(next: string) {
 		const g = groups.find((x) => x.id === next);
 		if (!g || g.id === group) return;
+		navs++;
 		group = g.id;
 		if (current) view = firstView(current);
 		place();
@@ -258,11 +264,13 @@
 
 	function select(s: JudgeSite) {
 		saved = saved.filter((e) => undoing.has(e.n));
+		cleared = discards;
 		show(s);
 	}
 
 	/** Opens a site, leaving the line under the button as it is. */
 	function show(s: JudgeSite) {
+		navs++;
 		group = s.group;
 		open[s.group] = s.slug;
 		view = firstView(s);
@@ -314,7 +322,8 @@
 
 	/**
 	 * Discard the site shown: the next of its group (else the one before) opens at once, and the address names it. A save
-	 * that fails puts the site back, if the owner is still where the press left the view.
+	 * that fails puts the site back, if the owner has not moved since, and the keyboard on its button if it was left on
+	 * none.
 	 */
 	async function discard() {
 		if (!ready || !current) return;
@@ -327,19 +336,32 @@
 			view = firstView(next);
 			place();
 		}
+		// a discard is a move too: a later one, made while this one is saving, is not undone by this one failing
+		const was = ++navs;
 		const ok = await store.send({ op: 'item', id: gone.id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
-			// said once the saved board has it discarded (not a later press of it still saving)
+			// said once the saved board has it discarded (not a later press of it still saving), unless another site was
+			// opened since the press
 			// (it takes the place of an earlier discard of the same site, and not of a later one whose save answered first)
-			if (store.base.items[gone.id]?.bucket === 'drop' && !saved.some((e) => e.id === gone.id && e.n > mine))
+			if (
+				mine > cleared &&
+				store.base.items[gone.id]?.bucket === 'drop' &&
+				!saved.some((e) => e.id === gone.id && e.n > mine)
+			)
 				saved = [...saved.filter((e) => e.id !== gone.id), { n: mine, id: gone.id, slug: gone.slug, group: g, name: gone.name }];
 			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
 			if (!next) toUndo();
-		} else if (next && group === g && open[g] === next.slug) {
-			open[g] = gone.slug;
-			view = firstView(gone);
-			place();
+		} else if (navs === was) {
+			if (next) {
+				open[g] = gone.slug;
+				view = firstView(gone);
+				place();
+			}
+			// the button came back with the site: the keyboard, left on none (the button had gone), goes back to it
+			void tick().then(() => {
+				if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-discard]')?.focus();
+			});
 		}
 	}
 

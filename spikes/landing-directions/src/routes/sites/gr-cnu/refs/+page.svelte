@@ -6,7 +6,7 @@
 	// the items of the hub's one reference list (src/lib/library/) tagged for gr-cnu. Marks are saved
 	// on gr-cnu's board state (its API, one route up), as on the other projects' 참고 pages. A site the
 	// owner discards leaves its group and is listed on the 「버린 것」 tab, to be brought back (the
-	// family candidates still name it: they were written with it).
+	// family candidates still name it, marked so: they were written with it).
 	import { onMount } from 'svelte';
 	import AppWindow from '@lucide/svelte/icons/app-window';
 	import Layers from '@lucide/svelte/icons/layers';
@@ -34,6 +34,7 @@
 	/** What the 「버린 것」 tab lists, with the picture each row shows. */
 	const droppedRows = $derived(droppedJudged(store, sites, groups, '사이트'));
 	const posters = $derived(new Map(droppedRows.map((r) => [r.id, r.poster])));
+	const droppedSlugs = $derived(new Set(sites.filter((s) => isDropped(store, s.id)).map((s) => s.slug)));
 	const tabs: FrameTab[] = $derived([
 		{
 			id: 'families',
@@ -66,7 +67,7 @@
 
 <HubFrame base={root} title="GR 인재양성 · 참고" {tabs} bind:tab>
 	{#if tab === 'families'}
-		<Families {sites} />
+		<Families {sites} dropped={droppedSlugs} />
 	{:else if tab === 'sites'}
 		<RefsJudge
 			{store}

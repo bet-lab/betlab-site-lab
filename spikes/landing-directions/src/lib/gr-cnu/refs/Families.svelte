@@ -1,12 +1,15 @@
 <script lang="ts">
 	// The 계열 tab of gr-cnu's 참고 page: the family candidates (../families.ts), in the order they are
 	// recommended, each with its references as pictures that open on the 사이트 tab. A family is a
-	// direction for the whole site, so each says how the four parts of the site would look in it.
+	// direction for the whole site, so each says how the four parts of the site would look in it. A
+	// reference the owner has discarded is still named (the family was written with it), marked so, and
+	// opens the 「버린 것」 tab, where it can be brought back.
 	import { onMount } from 'svelte';
 	import type { JudgeSite } from '#lib/refs-audience/judge.js';
 	import { families, mediumKo } from '../families.js';
 
-	let { sites }: { sites: JudgeSite[] } = $props();
+	let { sites, dropped }: { sites: JudgeSite[]; /** The slugs of the sites the owner has discarded. */ dropped: Set<string> } =
+		$props();
 
 	// The captured pictures are media kept outside git, so a checkout may not hold them: they are drawn
 	// once the page is in a browser (the build never asks for them), and one that does not load leaves
@@ -19,8 +22,8 @@
 
 	const bySlug = $derived(new Map(sites.map((s) => [s.slug, s])));
 	const known = (slugs: string[]) => slugs.map((s) => bySlug.get(s)).filter((s) => s !== undefined);
-	/** The address of a site on the 사이트 tab of this page. */
-	const at = (slug: string) => `?v=sites&ref=${slug}`;
+	/** The address of a site on the 사이트 tab of this page, or of the 「버린 것」 tab once it is discarded. */
+	const at = (slug: string) => (dropped.has(slug) ? '?v=dropped' : `?v=sites&ref=${slug}`);
 	/** A site's number and its name apart (`H3 · Zaro`). */
 	const parts = (name: string) => {
 		const i = name.indexOf(' · ');
@@ -51,7 +54,7 @@
 									<img src={lead.poster} alt="" loading="lazy" onerror={() => (missing[lead.slug] = true)} />
 								{/if}
 							</span>
-							<span><b>{code}</b> {name}<i>주 레퍼런스</i></span>
+							<span><b>{code}</b> {name}<i>주 레퍼런스</i>{#if dropped.has(lead.slug)}<i>버림</i>{/if}</span>
 						</a>
 					{/if}
 					<ul class="support">
@@ -64,7 +67,7 @@
 											<img src={s.poster} alt="" loading="lazy" onerror={() => (missing[s.slug] = true)} />
 										{/if}
 									</span>
-									<span><b>{code}</b> {name}</span>
+									<span><b>{code}</b> {name}{#if dropped.has(s.slug)}<i>버림</i>{/if}</span>
 								</a>
 							</li>
 						{/each}

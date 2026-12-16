@@ -332,7 +332,11 @@
 
 	function pickPiece(id: string) {
 		navs++;
-		pinned = '';
+		const c = current;
+		if (c && tasteTarget({ canvas: c.slug, piece: id || undefined }) !== pinned) {
+			// a canvas shown only because a link named it (it is discarded) stays shown while its pieces are picked
+			pinned = live.some((x) => x.slug === c.slug) ? '' : tasteTarget({ canvas: c.slug });
+		}
 		piece = currentPieces.some((p) => p.id === id) ? id : WHOLE;
 		copied = false;
 		place();
@@ -378,6 +382,10 @@
 			open = was.open;
 			piece = was.piece;
 			place();
+			// the button came back with what it discards: the keyboard, left on none (the button had gone), goes back to it
+			void tick().then(() => {
+				if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-discard]')?.focus();
+			});
 		}
 	}
 
