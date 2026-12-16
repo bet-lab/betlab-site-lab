@@ -41,16 +41,22 @@ export class Discards {
 	 * between two readings: not this page's to undo.
 	 */
 	#ours = new Map<string, string | undefined>();
-	/** A discard that failed: the board puts back what the press moved (the selection). */
-	onfail: (ids: string[]) => void = () => {};
-	/** Every save of a discard has answered (after onfail): the board forgets what the press moved. */
-	onsettled: (ids: string[]) => void = () => {};
+	/** A discard that failed: the board puts back what that press (`press`, as `pressed` was then) moved (the selection). */
+	onfail: (ids: string[], press: number) => void = () => {};
+	/** Every save of a press of 버림 has answered (after onfail): the board forgets what that press moved. */
+	onsettled: (ids: string[], press: number) => void = () => {};
+	/** The last press of 버림 made here: what the board moves right after it (the selection) belongs to it. */
+	get pressed() {
+		return this.#n;
+	}
 
 	constructor(board: BoardStore) {
 		this.#board = board;
 		$effect(() => {
 			const base = this.#board.base.items;
-			const saving = (id: string) => this.#board.pending.some((p) => p.op.op === 'item' && p.op.id === id);
+			// a discard of it this page has not heard back on (another kind of edit of it, a like, says nothing of this)
+			const saving = (id: string) =>
+				this.#board.pending.some((p) => p.op.op === 'item' && p.op.id === id && p.op.patch.bucket === 'drop');
 			// discarded again elsewhere (brought back and discarded between two readings): its own bucket before is not ours
 			const elsewhere = (id: string) => this.#ours.has(id) && base[id]?.bt !== this.#ours.get(id);
 			const keep = this.saved
@@ -142,8 +148,8 @@ export class Discards {
 			this.saved = [...rest, { n: mine, ids: done, prev, ...name(done), names: name }];
 			toUndo();
 		}
-		if (failed.length) this.onfail(failed);
-		this.onsettled(ids);
+		if (failed.length) this.onfail(failed, mine);
+		this.onsettled(ids, mine);
 		return !failed.length;
 	}
 

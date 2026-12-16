@@ -446,17 +446,14 @@
 	async function exitTriage() {
 		const id = current?.id;
 		view = 'library';
+		// one discarded while it was open is not in the grid: nothing is selected for it (nor is the keyboard left on it:
+		// see the selection's effect below)
 		if (id && !droppedEl(id)) {
 			sel = [id];
 			active = anchor = id;
 			await tick();
 			focusTile(id);
-			return;
 		}
-		// one discarded while it was open is not in the grid: nothing is selected for it, and the keyboard is not left on it
-		// (the grid's first tile takes it)
-		if (droppedEl(active)) active = '';
-		if (droppedEl(anchor)) anchor = '';
 	}
 
 	// Selection
@@ -519,7 +516,7 @@
 	 * of it, the tile selected in its place, or nothing); `rest`, what of `to` was selected before. What fails to save is
 	 * put back in the selection if it is still where the move put it.
 	 */
-	type Move = { from: string[]; to: string[]; rest: string[] };
+	type Move = { from: string[]; to: string[]; rest: string[]; press: number };
 	const moves = new Map<string, Move>();
 	const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 	$effect.pre(() => {
@@ -531,12 +528,19 @@
 		untrack(() => {
 			const before = lastOrder;
 			lastOrder = o;
-			if (v !== 'library' || !sel.length) return;
+			if (v !== 'library') return;
+			if (!sel.length) {
+				// nothing selected, and the keyboard's tile discarded (in 하나씩 보기, or in another window): the grid's first
+				// tile takes the keyboard, so Tab still reaches the grid
+				if (droppedEl(active)) active = '';
+				if (droppedEl(anchor)) anchor = '';
+				return;
+			}
 			const gone = sel.filter(droppedEl);
 			if (!gone.length) return;
 			const keep = sel.filter((id) => !gone.includes(id));
 			const moved = (to: string[]) => {
-				const m: Move = { from: gone, to, rest: keep };
+				const m: Move = { from: gone, to, rest: keep, press: discards.pressed };
 				for (const id of gone) moves.set(id, m);
 			};
 			if (keep.length) {
@@ -549,7 +553,7 @@
 			const here = new Set(o);
 			const at = gone.map((id) => before.indexOf(id)).filter((i) => i >= 0);
 			const next = at.length
-				? (before.slice(Math.max(...at) + 1).find((id) => here.has(id)) ?? before.slice(0, Math.min(...at)).reverse().find((id) => here.has(id)))
+				? (before.slice(Math.min(...at) + 1).find((id) => here.has(id)) ?? before.slice(0, Math.min(...at)).reverse().find((id) => here.has(id)))
 				: undefined;
 			moved(next ? [next] : []);
 			if (!next) {
@@ -565,11 +569,12 @@
 			});
 		});
 	});
-	discards.onfail = (ids) => {
+	discards.onfail = (ids, press) => {
 		const byMove = new Map<Move, string[]>();
 		for (const id of ids) {
 			const m = moves.get(id);
-			if (!m) continue;
+			// (a later press of it, or another window, has moved the selection since: that move is not this press's)
+			if (!m || m.press !== press || droppedEl(id)) continue;
 			moves.delete(id);
 			byMove.set(m, [...(byMove.get(m) ?? []), id]);
 		}
@@ -583,8 +588,8 @@
 			if (held) void tick().then(() => focusTile(back[0]));
 		}
 	};
-	discards.onsettled = (ids) => {
-		for (const id of ids) moves.delete(id);
+	discards.onsettled = (ids, press) => {
+		for (const id of ids) if (moves.get(id)?.press === press) moves.delete(id);
 	};
 
 	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card), since the line goes with it. */

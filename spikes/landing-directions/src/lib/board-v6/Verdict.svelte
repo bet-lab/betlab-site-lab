@@ -72,6 +72,14 @@
 		class="w-full"
 		aria-label="{name} 분류"
 		bind:value={() => own ?? '', setBucket}
+		onkeydowncapture={(e: KeyboardEvent) => {
+			// a held Enter acts once: the panel keeps this button while 버림 moves the selection on, so its repeats would
+			// discard one element after another
+			if (e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		}}
 	>
 		{#each bucketOrder as b, i (b)}
 			<Tooltip.Root>
