@@ -204,7 +204,8 @@ function nextScreen(w: Window, most: number): Promise<void> {
 	});
 }
 
-const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
+/** The error a server board shows while it has not given its state: what is on screen is not the board. */
+export const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
 type Pending = { key: number; op: BoardOp };

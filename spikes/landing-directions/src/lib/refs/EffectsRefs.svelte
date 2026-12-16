@@ -6,6 +6,7 @@
 	// tab's sites) leaves the list and waits on the page's 「버린 것」 tab.
 	import { tick } from 'svelte';
 	import { replaceState } from '$app/navigation';
+	import { frameUnanchor } from '#lib/hub/HubFrame.svelte';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import { markKey, mediaUrl, type EffectRef, type RefSet } from '#lib/library/index.js';
 	import { concepts } from '#lib/refs/concepts.js';
@@ -14,8 +15,7 @@
 		store,
 		effects,
 		groups,
-		root,
-		view = 'effects'
+		root
 	}: {
 		/** The project's board state, which keeps the owner's discards (its entries `fx-<slug>`). */
 		store: BoardStore;
@@ -24,8 +24,6 @@
 		groups: RefSet[];
 		/** The relative way from the page to the site root (its files are addressed from there). */
 		root: string;
-		/** This view's tab in the address (?v=), for an address that named it by an anchor alone. */
-		view?: string;
 	} = $props();
 
 	/** Whether the effect of this board entry (`fx-<slug>`, markKey) has been discarded. */
@@ -61,6 +59,8 @@
 			(document.querySelector<HTMLElement>('.effects [data-undo]') ?? document.querySelector<HTMLElement>('.effects [data-drop]'))?.focus();
 		});
 	});
+	// Inside the page's frame the anchor is dropped through it, so the place it keeps for this tab loses it too.
+	const unanchor = frameUnanchor();
 	const button = (id: string | undefined) =>
 		id === undefined ? null : document.querySelector<HTMLElement>(`.effects [data-drop="${id}"]`);
 
@@ -71,10 +71,9 @@
 	 */
 	async function discard(id: string, name: string, anchor: string) {
 		if (location.hash === `#${anchor}`) {
-			// the rest of the address stays, and it goes on naming this tab (an anchor alone may have named it)
-			const q = new URLSearchParams(location.search);
-			if (!q.has('v')) q.set('v', view);
-			void replaceState(`${location.pathname}?${q}`, {});
+			// the rest of the address stays, and in the frame it goes on naming this tab (an anchor alone may have named it)
+			if (unanchor) unanchor();
+			else void replaceState(location.pathname + location.search, {});
 		}
 		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
 		const i = all.indexOf(id);

@@ -18,7 +18,7 @@
 	import Families from '#lib/gr-cnu/refs/Families.svelte';
 	import { families } from '#lib/gr-cnu/families.js';
 	import { judgeGroups, judgeSites } from '#lib/library/judge.js';
-	import { BoardStore } from '#lib/board/store.svelte.js';
+	import { BoardStore, BROKEN } from '#lib/board/store.svelte.js';
 
 	const root = '../../../';
 	// gr-cnu's board keeps its state under these (src/lib/board/projects/gr-cnu.ts): with no preview
@@ -34,9 +34,10 @@
 	/** What the 「버린 것」 tab lists, with the picture each row shows. */
 	const droppedRows = $derived(droppedJudged(store, sites, groups, '사이트'));
 	const posters = $derived(new Map(droppedRows.map((r) => [r.id, r.poster])));
-	const droppedSlugs = $derived(
-		store.mode === 'loading' ? undefined : new Set(sites.filter((s) => isDropped(store, s.id)).map((s) => s.slug))
-	);
+	/** The saved marks have been read: not while the first reading is under way, nor while a server that could not give
+	 * its state says so. */
+	const read = $derived(store.mode !== 'loading' && !(store.mode === 'server' && store.error === BROKEN));
+	const droppedSlugs = $derived(read ? new Set(sites.filter((s) => isDropped(store, s.id)).map((s) => s.slug)) : undefined);
 	const tabs: FrameTab[] = $derived([
 		{
 			id: 'families',

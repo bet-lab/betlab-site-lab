@@ -13,6 +13,13 @@
 		return frame?.write;
 	}
 
+	/** For a view whose items are anchors (an effect on the 효과 tab: #e14): a function that drops the
+	 * anchor from the address and from the place the frame keeps for the view, once its item is gone,
+	 * leaving the rest of the place. Outside a frame it is undefined. */
+	export function frameUnanchor(): (() => void) | undefined {
+		return getContext<{ unanchor: () => void } | undefined>(placeKey)?.unanchor;
+	}
+
 	/** One view of a working page, as a tab in the header bar (the board's tabs, for every page). */
 	export type FrameTab = {
 		/** In the address as ?v=<id>; the first tab has none. */
@@ -141,6 +148,10 @@
 		join: () => writers.add(tab),
 		write: (search: string) => {
 			places[tab] = { search, hash: '' };
+			void replaceState(address(tab, places[tab]), {});
+		},
+		unanchor: () => {
+			places[tab] = { ...here(), hash: '' };
 			void replaceState(address(tab, places[tab]), {});
 		}
 	});
