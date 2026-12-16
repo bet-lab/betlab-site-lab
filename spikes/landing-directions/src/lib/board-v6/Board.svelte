@@ -34,6 +34,7 @@
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import X from '@lucide/svelte/icons/x';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import appCss from '#lib/board-v6/app.css?url';
 	import { hubTitle } from '#lib/hub/registry.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -67,6 +68,8 @@
 	import StudiesView from '#lib/board-v6/StudiesView.svelte';
 	import Tile from '#lib/board-v6/Tile.svelte';
 	import Triage from '#lib/board-v6/Triage.svelte';
+	import DroppedView, { droppedOf } from '#lib/board-v6/DroppedView.svelte';
+	import { Discards, useDiscards } from '#lib/board-v6/discards.svelte.js';
 	import {
 		DEFAULT_GROUP,
 		bucketNames,
@@ -75,7 +78,9 @@
 		filterAll,
 		groupBy,
 		groupings,
+		isDropped,
 		liveCounts,
+		liveElements,
 		readV5,
 		sortElements,
 		sorts,
@@ -102,6 +107,22 @@
 		v === 'library' || v === 'triage' ? has.elements : v === 'compare' ? has.compare : v === 'specs' || v === 'terms' ? has.specs : true;
 	const board = new BoardStore(`${ROOT}api/board`, { seed, localKey: storage.board });
 	useBoard(board);
+	/** 버림 pressed on the board: what the line under the header says, and its 되돌리기. */
+	const discards = new Discards(board);
+	/** How the line names a discard: a study with the elements that left with it, an element, or how many. */
+	function discardName(ids: string[]) {
+		if (ids.length === 1) {
+			const st = studyBySlug.get(ids[0]);
+			if (st) {
+				const n = boardElements.filter((e) => e.study === st.slug && !board.item(e.id).bucket).length;
+				return { name: `${st.label} ${st.nameKo}`, detail: n ? `요소 ${n}개가 함께 빠졌습니다` : '' };
+			}
+			const el = elementById.get(ids[0]);
+			return { name: el ? `${el.handle} ${el.title}` : ids[0], detail: '' };
+		}
+		return { name: ids.every((id) => studyBySlug.has(id)) ? `시안 ${ids.length}편` : `요소 ${ids.length}개`, detail: '' };
+	}
+	useDiscards(discards, discardName);
 	// The stylesheet. On the server (prerender) Vite gives a root-absolute URL: make it relative (three
 	// routes up to the site root) so the page also works under a path prefix. In the browser the URL
 	// is already absolute (resolved against the script) and is used as it is. Decide by `browser`, a
@@ -190,7 +211,7 @@
 		let lastTab: V5View = 'studies';
 		try {
 			const t = localStorage.getItem(TAB_KEY);
-			if (t === 'library' || t === 'triage' || t === 'studies' || t === 'compare' || t === 'specs' || t === 'terms') lastTab = t;
+			if (t === 'library' || t === 'triage' || t === 'studies' || t === 'compare' || t === 'specs' || t === 'terms' || t === 'dropped') lastTab = t;
 		} catch {
 			// No storage: start on 시안.
 		}
@@ -289,10 +310,15 @@
 	const selEls = $derived(sel.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
 	// "안 고름": neither the element nor its study has a bucket.
 	const unsortedAll = $derived(shown.filter((e) => !effective(board, e).bucket).length);
+	// The counts leave out what is discarded: it is on the 「버린 것」 tab, not among the studies or elements to decide.
+	const liveStudies = $derived(studies.filter((s) => board.item(s.slug).bucket !== 'drop'));
+	const liveEls = $derived(liveElements(board));
 	const progress = $derived({
-		studies: studies.filter((s) => board.item(s.slug).bucket).length,
-		library: boardElements.filter((e) => effective(board, e).bucket).length
+		studies: liveStudies.filter((s) => board.item(s.slug).bucket).length,
+		library: liveEls.filter((e) => effective(board, e).bucket).length
 	});
+	const dropped = $derived(droppedOf(board));
+	const droppedCount = $derived(dropped.studies.length + dropped.elements.length);
 	$effect(() => {
 		const v = view;
 		if (!ready) return;
@@ -329,6 +355,9 @@
 		untrack(() => {
 			scrollJob += 1;
 			const from = drawn;
+			// The line under the header is for the tab it was pressed on (요소 and 하나씩 보기 are one tab).
+			const tab = (x: V5View | '') => (x === 'triage' ? 'library' : x);
+			if (from && tab(from) !== tab(v)) discards.clear();
 			if ((from === 'studies' || from === 'library' || from === 'compare') && restoring !== from) scrollAt[from] = window.scrollY;
 			restoring = '';
 			drawn = v;
@@ -468,8 +497,91 @@
 
 	const targets = () => (view === 'triage' ? (current ? [current.id] : []) : sel);
 	function setBucket(ids: string[], b: Bucket) {
-		for (const id of ids) void board.send({ op: 'item', id, patch: { bucket: b } });
+		void discards.set(ids, b, discardName);
 	}
+
+	// A selected element discarded (here, in the inspector, or in another window) leaves the grid. The inspector moves
+	// on to the next tile in the order the grid had (else the one before), as the reference pages open the next site,
+	// and the keyboard with it; with several selected, the rest stay selected.
+	let lastOrder: string[] = [];
+	/** The last such move, put back if the discard fails to save. */
+	let moved: { from: string; to: string } | null = null;
+	$effect.pre(() => {
+		const o = order;
+		untrack(() => {
+			const before = lastOrder;
+			lastOrder = o;
+			if (view !== 'library' || !sel.length) return;
+			const gone = sel.filter((id) => {
+				const e = elementById.get(id);
+				return !!e && isDropped(board, e);
+			});
+			if (!gone.length) return;
+			const keep = sel.filter((id) => !gone.includes(id));
+			if (keep.length) {
+				sel = keep;
+				if (gone.includes(active)) active = keep[0];
+				if (gone.includes(anchor)) anchor = keep[0];
+				return;
+			}
+			const here = new Set(o);
+			const at = gone.map((id) => before.indexOf(id)).filter((i) => i >= 0);
+			const next = at.length
+				? (before.slice(Math.max(...at) + 1).find((id) => here.has(id)) ?? before.slice(0, Math.min(...at)).reverse().find((id) => here.has(id)))
+				: undefined;
+			if (!next) return clearSelection();
+			moved = gone.length === 1 ? { from: gone[0], to: next } : null;
+			sel = [next];
+			active = anchor = next;
+			const lost = document.activeElement === document.body || !document.activeElement;
+			void tick().then(() => {
+				if (lost || document.activeElement === document.body) focusTile(next);
+			});
+		});
+	});
+	discards.onfail = (ids) => {
+		const m = moved;
+		moved = null;
+		if (!m || !ids.includes(m.from) || view !== 'library' || sel.length !== 1 || sel[0] !== m.to) return;
+		const held = document.activeElement?.closest?.(`[data-tile="${CSS.escape(m.to)}"]`);
+		sel = [m.from];
+		active = anchor = m.from;
+		if (held) void tick().then(() => focusTile(m.from));
+	};
+
+	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card), since the line goes with it. */
+	function undoDiscard() {
+		const r = discards.undo();
+		if (!r) return;
+		void tick().then(() => {
+			if (view === 'library') {
+				const back = r.ids.filter((id) => shown.some((e) => e.id === id));
+				if (back.length) {
+					sel = back;
+					active = anchor = back[0];
+					return focusTile(back[0]);
+				}
+			}
+			const card = view === 'studies' ? document.querySelector<HTMLElement>(`[data-study-card="${CSS.escape(r.ids[0])}"]`) : null;
+			(card ?? document.querySelector<HTMLElement>('[data-board-v6] [role="tab"][aria-selected="true"]'))?.focus();
+		});
+	}
+	const line = $derived(discards.line);
+	// The line comes to name another discard (a save answering, another window's change read): its 되돌리기 is a new
+	// button. One that held the keyboard hands it on to the new one.
+	let undoHeld = false;
+	$effect.pre(() => {
+		void line?.n;
+		undoHeld = document.activeElement?.matches('[data-undo]') ?? false;
+	});
+	$effect(() => {
+		void line?.n;
+		if (!undoHeld) return;
+		undoHeld = false;
+		void tick().then(() => {
+			if (document.activeElement === document.body) document.querySelector<HTMLElement>('[data-undo]')?.focus();
+		});
+	});
 	function rate(ids: string[], v: -1 | 0 | 1) {
 		for (const id of ids) {
 			const cur = board.item(id).like ?? 0;
@@ -600,7 +712,9 @@
 
 	// Live view
 	function openViewer(id: string) {
-		const list = view === 'library' && order.includes(id) ? order : boardElements.map((e) => e.id);
+		// ← → in the live view pass over what is discarded (unless it is the one opened).
+		const rest = liveEls.map((e) => e.id);
+		const list = view === 'library' && order.includes(id) ? order : rest.includes(id) ? rest : boardElements.map((e) => e.id);
 		viewer = { list, startId: id };
 	}
 	/** A study's elements in scroll order. */
@@ -637,12 +751,14 @@
 
 	// Tabs in the order of use. 하나씩 보기 is a view of the 요소 tab, not a tab of its own.
 	const allTabs = [
-		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${studies.length}`, countTip: '정한 시안', ref: false },
-		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}/${boardElements.length}`, countTip: '정한 요소', ref: false },
+		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${liveStudies.length}`, countTip: '정한 시안', ref: false },
+		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}/${liveEls.length}`, countTip: '정한 요소', ref: false },
 		// Reference tabs: no step, no count; on a phone they show their icon only.
 		{ id: 'compare', label: '비교', icon: Film, tip: '시안마다 랜딩 전체를 처음부터 끝까지 스크롤한 녹화를 크게 나란히', count: undefined, countTip: '', ref: true },
 		{ id: 'specs', label: '스펙', icon: ScrollText, tip: '시안마다 서체·색·움직임·효과를 정리한 스펙', count: undefined, countTip: '', ref: true },
-		{ id: 'terms', label: '용어 사전', icon: BookA, tip: '전환·움직임·효과의 업계 용어와 공통 예시, 시안에서 쓰인 자리', count: undefined, countTip: '', ref: true }
+		{ id: 'terms', label: '용어 사전', icon: BookA, tip: '전환·움직임·효과의 업계 용어와 공통 예시, 시안에서 쓰인 자리', count: undefined, countTip: '', ref: true },
+		// Last, apart: what was discarded, to bring back. On a phone it shows its icon and count.
+		{ id: 'dropped', label: '버린 것', icon: Trash2, tip: '버린 시안과 요소 — 시안·요소 탭에서 빠진 것을 여기서 되살린다', count: () => String(droppedCount), countTip: '버린 시안과 요소', ref: false }
 	] as const;
 	const tabs = allTabs.filter((t) => hasView(t.id));
 	const firstRef = tabs.find((t) => t.ref)?.id;
@@ -741,6 +857,7 @@
 		style="--top-h: {topH}px; --sheet-h: 8px"
 		data-sveltekit-reload
 		data-board-v6
+		data-hub
 	>
 		<header class="sticky top-0 z-30 border-b bg-background" bind:clientHeight={topH}>
 			<!-- Header: title · tabs · actions -->
@@ -748,8 +865,8 @@
 				<h1 class="sr-only">{project.name} 보드</h1>
 				<Tabs.List class="h-8 min-w-0 max-md:flex-1">
 					{#each tabs as t (t.id)}
-						{@const iconOnly = t.ref}
-						{#if t.id === firstRef}<span class="mx-1 h-4 w-px shrink-0 bg-foreground/15 max-md:mx-0.5" aria-hidden="true"></span>{/if}
+						{@const iconOnly = t.ref || t.id === 'dropped'}
+						{#if t.id === firstRef || t.id === 'dropped'}<span class="mx-1 h-4 w-px shrink-0 bg-foreground/15 max-md:mx-0.5" aria-hidden="true"></span>{/if}
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
@@ -904,6 +1021,15 @@
 					{/if}
 				</div>
 			{/if}
+			<div role="status">
+				{#if line && (view === 'studies' || view === 'library' || view === 'triage')}
+					<p class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-discard-line>
+						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span> · {line.detail}</span>{/if}
+						{#key line.n}<button type="button" data-undo aria-label="{line.name} 되돌리기" class="ml-1.5 text-foreground underline underline-offset-4" onclick={undoDiscard}>되돌리기</button>{/key}
+						<span class="ml-1.5 max-md:hidden">「버린 것」 탭에서도 되살릴 수 있습니다.</span>
+					</p>
+				{/if}
+			</div>
 			{#if board.mode === 'local'}
 				<p class="border-t bg-muted px-4 py-1 text-xs text-muted-foreground">이 기기에만 저장됨 — 미리보기 서버의 저장 API에 닿지 않아 이 브라우저에 저장한다.</p>
 			{/if}
@@ -1045,7 +1171,7 @@
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
 			{#if view === 'compare'}
-				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={openSpec} canSpec={hasSpec} />{/await}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={openSpec} canSpec={hasSpec} hidden={(slug) => board.item(slug).bucket === 'drop'} />{/await}
 			{/if}
 		</Tabs.Content>
 		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->
@@ -1060,6 +1186,9 @@
 					/>
 				{/await}
 			{/if}
+		</Tabs.Content>
+		<Tabs.Content value="dropped" class="m-0">
+			{#if view === 'dropped'}<DroppedView {board} />{/if}
 		</Tabs.Content>
 	</Tabs.Root>
 

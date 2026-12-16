@@ -16,10 +16,13 @@
 		onspec?: (slug: string) => void;
 		/** Whether the study has a spec to open (a study without one gets no button). */
 		canSpec?: (slug: string) => boolean;
+		/** A study the board has discarded (버림): it leaves the comparison, as it leaves the 시안 tab. */
+		hidden?: (slug: string) => boolean;
 	};
-	let { onflow, canFlow, onspec, canSpec = () => true }: Props = $props();
+	let { onflow, canFlow, onspec, canSpec = () => true, hidden = () => false }: Props = $props();
 	// The list of the project on the board (it is set before the board draws).
-	const groups = compareGroups[project.id] ?? [];
+	const all = compareGroups[project.id] ?? [];
+	const groups = $derived(all.map((g) => ({ ...g, items: g.items.filter((c) => !hidden(c.slug)) })).filter((g) => g.items.length));
 
 	// One clip plays at a time: the one started from its own controls while any of it is on screen, else
 	// the one last pointed at while it stays half on screen, else the most visible. A clip paused from its

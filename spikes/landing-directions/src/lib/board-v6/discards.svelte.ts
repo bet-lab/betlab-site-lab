@@ -1,0 +1,118 @@
+// Board v6 「버림」, as on the hub's reference pages (hub/Discarded.svelte, refs-audience/RefsJudge.svelte): a study or
+// an element whose bucket is 'drop' (its own, or for an element its study's) leaves the 시안 and 요소 tabs, their
+// filters and counts, and waits on the 「버린 것」 tab to be brought back. A discard pressed on the board (a bucket
+// button, the key 3, the inspector's 모두 버림) is said in a line under the header once it is saved, with 되돌리기.
+import { tick } from 'svelte';
+import type { BoardStore } from '../board/store.svelte.js';
+import type { Bucket } from '../board/types.js';
+
+/** One press of 버림 that was saved: what it discarded and the bucket each had of its own before (what 되돌리기 puts back). */
+export type Discard = { n: number; ids: string[]; prev: Record<string, Bucket | undefined>; name: string; detail: string };
+
+export class Discards {
+	/**
+	 * The discards pressed here and saved, in the order they were pressed. The line names the last one pressed that is
+	 * discarded still (one that failed, or one brought back, leaves the one before it said). One the saved board shows
+	 * brought back (here, or in another window) leaves the list: discarded again elsewhere, it is not this page's to undo.
+	 */
+	saved = $state<Discard[]>([]);
+	#n = 0;
+	#board: BoardStore;
+	/** A discard that failed: the board puts back what the press moved (the selection). */
+	onfail: (ids: string[]) => void = () => {};
+
+	constructor(board: BoardStore) {
+		this.#board = board;
+		$effect(() => {
+			const base = this.#board.base.items;
+			const keep = this.saved
+				.map((d) => ({ ...d, ids: d.ids.filter((id) => base[id]?.bucket === 'drop') }))
+				.filter((d) => d.ids.length);
+			if (keep.length !== this.saved.length || keep.some((d, i) => d.ids.length !== this.saved[i].ids.length)) this.saved = keep;
+		});
+	}
+
+	/** The discard the line names: the last pressed with something still discarded on screen. */
+	get line(): Discard | null {
+		let best: Discard | null = null;
+		for (const d of this.saved) {
+			if (!d.ids.some((id) => this.#board.item(id).bucket === 'drop')) continue;
+			if (!best || d.n > best.n) best = d;
+		}
+		return best;
+	}
+
+	/** The line is for this view only: another tab starts without it. */
+	clear() {
+		this.saved = [];
+	}
+
+	/**
+	 * Puts `ids` in bucket `b`. For 버림 the line says it once every save has answered (only what was saved and is
+	 * discarded on the saved board); a save that failed is rolled back by the store and handed to `onfail`.
+	 */
+	async set(ids: string[], b: Bucket, name: (ids: string[]) => { name: string; detail: string }): Promise<boolean> {
+		if (b !== 'drop') {
+			const oks = await Promise.all(ids.map((id) => this.#board.send({ op: 'item', id, patch: { bucket: b } })));
+			return oks.every(Boolean);
+		}
+		const mine = ++this.#n;
+		const prev: Record<string, Bucket | undefined> = {};
+		for (const id of ids) prev[id] = this.#board.item(id).bucket;
+		const oks = await Promise.all(ids.map((id) => this.#board.send({ op: 'item', id, patch: { bucket: 'drop' } })));
+		const failed = ids.filter((_, i) => !oks[i]);
+		// said once the saved board has it discarded, and not when a later press of it has already been said
+		const done = ids.filter(
+			(id, i) => oks[i] && this.#board.base.items[id]?.bucket === 'drop' && !this.saved.some((d) => d.n > mine && d.ids.includes(id))
+		);
+		if (done.length) {
+			const said = name(done);
+			// it takes the place of an earlier discard of the same thing
+			const rest = this.saved.map((d) => ({ ...d, ids: d.ids.filter((id) => !done.includes(id)) })).filter((d) => d.ids.length);
+			this.saved = [...rest, { n: mine, ids: done, prev, name: said.name, detail: said.detail }];
+			toUndo();
+		}
+		if (failed.length) this.onfail(failed);
+		return !failed.length;
+	}
+
+	/**
+	 * 되돌리기: what the line names comes back to the bucket it had before (an element without one follows its study
+	 * again). A save that fails discards it again, and the line says it once more.
+	 */
+	undo(): { ids: string[]; saving: Promise<boolean> } | null {
+		const d = this.line;
+		if (!d) return null;
+		const ids = d.ids.filter((id) => this.#board.item(id).bucket === 'drop');
+		const saving = Promise.all(
+			ids.map((id) => this.#board.send({ op: 'item', id, patch: { bucket: d.prev[id] && d.prev[id] !== 'drop' ? d.prev[id]! : null } }))
+		).then((oks) => {
+			if (!oks.every(Boolean)) toUndo();
+			return oks.every(Boolean);
+		});
+		return { ids, saving };
+	}
+}
+
+/** The keyboard was on a control that has just gone (a bucket button on a card that left, a tile): it goes on to
+ * 되돌리기 — unless it has moved to another control meanwhile. */
+function toUndo() {
+	void tick().then(() => {
+		const undo = document.querySelector<HTMLElement>('[data-undo]');
+		const at = document.activeElement;
+		if (undo && (!at || at === document.body)) undo.focus();
+	});
+}
+
+let current: Discards | undefined;
+let nameOf: (ids: string[]) => { name: string; detail: string } = (ids) => ({ name: ids.join(', '), detail: '' });
+/** The board's discards and how it names what was discarded: the verdict panels (Verdict.svelte) press 버림 through them. */
+export function useDiscards(d: Discards, names: typeof nameOf) {
+	current = d;
+	nameOf = names;
+}
+/** Puts `id` in bucket `b` through the board's discards (else straight to the store). */
+export function setBucketOf(board: BoardStore, id: string, b: Bucket | null) {
+	if (b && current) return current.set([id], b, nameOf);
+	return board.send({ op: 'item', id, patch: { bucket: b } });
+}
