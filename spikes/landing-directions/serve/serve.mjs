@@ -10,6 +10,7 @@
 // kept in <dir>/<kind>/<project>/; see board-api.mjs) for every project whose board page is in the
 // build, whose board has saved state, or (betlab) whose move from before projects waits; see the
 // request handler below. /api/board alone is betlab's (the address the board had before projects).
+// /shared/common/api/board is the hub's common store, for the pages every project shares (COMMON).
 // Without it, the board API is 404 and the board page falls back to the browser's storage.
 // With --taste <dir>, also serves the style canvases kept outside the repository (one folder per
 // canvas, <dir>/<slug>/index.html + canvas.js, as the web-design-taste skill writes them) under
@@ -20,7 +21,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { createBoardApi, hasState } from './board-api.mjs';
+import { COMMON, createBoardApi, hasState } from './board-api.mjs';
 
 const args = process.argv.slice(2);
 // Options in pairs (--name value), read left to right so that a value is never read as an option
@@ -452,7 +453,8 @@ const handler = (req, res) => {
 				try {
 					const waits = Boolean(stateDir) && boardApi.waiting(key);
 					if (!knownBoards.has(key) && (fs.existsSync(path.join(root, ...key.split('/'), 'board', 'index.html')) || (!waits && stateDir && hasState(stateDir, key)))) knownBoards.add(key);
-					known = waits || knownBoards.has(key);
+					// The hub's common store (board-api.mjs, COMMON) has no board page: it is known wherever state is kept.
+					known = waits || knownBoards.has(key) || (Boolean(stateDir) && key === COMMON);
 				} catch (e) {
 					console.error(`board state lookup failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
 					res.writeHead(500, { 'content-type': 'text/plain' }).end('server error\n');

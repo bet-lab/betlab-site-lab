@@ -84,6 +84,13 @@ const PIN_ID = /^[a-z0-9][a-z0-9-]{0,63}@m?\d{1,3}(\.\d{1,2})?$/;
 // A style canvas or one piece of it (the hub's common 스타일 참고 page), for request targets only:
 // "taste:<canvas>" or "taste:<canvas>/<piece id>".
 const TASTE_TARGET = /^taste:[a-z0-9][a-z0-9-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9_-]{0,63})?$/;
+/**
+ * The hub's common store: the state of what every project shares (the 「공통」 pages of the sidebar), answered at
+ * /shared/common/api/board (serve.mjs) and kept like a board in <state>/shared/common/. It holds one thing only: the
+ * style canvases and pieces the owner discarded on 스타일 참고, as entries "taste:<canvas>[/<piece>]" whose bucket is
+ * 'drop' (or cleared). Every other change is refused there (validate), and a board keeps its own entries as before.
+ */
+export const COMMON = 'shared/common';
 const REQUEST_ID = /^r\d{1,9}$/;
 const TASTE_ID = /^(t\d{1,3}|own-\d{1,4})$/;
 
@@ -1695,9 +1702,18 @@ function itemFields(p, where) {
 	if ('note' in p) str(p.note, MAX_TEXT, `${where}.note`);
 }
 
-/** Validate a POST body and return the op, or throw BadRequest. */
-export function validate(body) {
+/** Validate a POST body for the store `key` (a project's board, or COMMON) and return the op, or throw BadRequest. */
+export function validate(body, key) {
 	if (!isObj(body)) fail('body must be a JSON object');
+	if (key === COMMON) {
+		// a discarded style canvas or piece, or one brought back: nothing else
+		onlyKeys(body, ['op', 'id', 'patch'], 'body');
+		if (body.op !== 'item') fail('the common store takes only item');
+		id(body.id, TASTE_TARGET, 'id');
+		onlyKeys(body.patch, ['bucket'], 'patch');
+		if (body.patch.bucket !== 'drop' && body.patch.bucket !== null) fail('bad patch.bucket');
+		return body;
+	}
 	switch (body.op) {
 		case 'item': {
 			onlyKeys(body, ['op', 'id', 'patch', 'seed'], 'body');
@@ -2024,7 +2040,7 @@ export function createBoardApi(stateDir) {
 			} catch {
 				throw new BadRequest('body is not JSON');
 			}
-			const op = validate(body);
+			const op = validate(body, key);
 			// A first save waiting for another's revision (see FirstPending) is tried again a moment later, out of the queue,
 			// for FIRST_WAIT_MS from the first time it waits (not from when the request came: the queue may have held it),
 			// in the folders it waited in: each held by its file number from the first wait that found it there (revs/ made

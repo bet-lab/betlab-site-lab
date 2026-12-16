@@ -53,3 +53,10 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 3. 보드 — `src/lib/board/projects/<p>.ts`(`BoardProject`: `boardData(kind, p, directions, elements)`, 주제 · 스타일 거르개 `sorting`, 탭 `tabs`, 다른 프로젝트와 겹치지 않는 브라우저 저장 이름 `storage`).
 4. 목록 — 목록(directions), 요소 폴더와 그것을 모으는 파일(`src/lib/dartwork/catalog.ts`처럼), 스타일 · 주제, 비교 목록(`src/lib/compare/registry.ts`에 한 줄 — 비교 탭을 켜는 프로젝트만. 시안이 아직 없어 `tabs.compare`를 끈 프로젝트는 첫 시안을 올릴 때 더한다). 새 주제는 `src/lib/board/types.ts`의 `Topic`에도 더한다.
 5. 시안을 하나씩 「시안 올리기」대로 올린다. `pnpm board:check`는 registry에 있는 프로젝트를 저절로 본다.
+
+## 버린 것
+
+참고(사이트 · 효과 · 구상)와 스타일 참고에는 「버림」이 있다. 누르면 그 항목의 상태에 `bucket: 'drop'`이 남는다 — 참고는 그 프로젝트 보드의 `ref-<slug>` · `fx-<slug>` · `idea-<slug>`, 스타일 참고는 공통 저장소(`/shared/common/api/board`)의 `taste:<캔버스>[/<조각>]`. 버린 항목은 기본 보기와 셈에서 빠지고, 그 페이지의 「버린 것」 탭에서 되살린다(`bucket: null`).
+
+- 에이전트는 버린 항목을 참고로 쓰지 않는다. 대화에서 참조 이름이나 번호로 가리킬 때도 버림인지 먼저 본다.
+- 파일(녹화 · 캔버스 · 목록 항목)은 소유자가 버린 것을 정리하라고 한 뒤, 지울 목록을 보여 확인받고서만 지운다. 지울 때 그 항목의 표시도 지운다(`bucket: null` — 남겨 두면 같은 이름이 다시 생겼을 때 버린 것으로 보인다).
