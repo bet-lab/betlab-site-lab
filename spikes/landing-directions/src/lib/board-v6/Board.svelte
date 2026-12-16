@@ -533,8 +533,10 @@
 			// 보기 or in another window): it goes to the selection, else to the grid's first tile, so Tab still reaches the
 			// grid and Enter and the arrows go from the tile it is on.
 			const settle = () => {
-				if (droppedEl(active)) active = sel[0] ?? o[0] ?? '';
-				if (droppedEl(anchor)) anchor = sel[0] ?? o[0] ?? '';
+				// (a selected tile in the grid as it is drawn: one in a folded group has no tile to take the keyboard)
+				const to = sel.find((id) => o.includes(id)) ?? o[0] ?? '';
+				if (droppedEl(active)) active = to;
+				if (droppedEl(anchor)) anchor = to;
 			};
 			const gone = sel.filter(droppedEl);
 			if (!gone.length) return settle();
@@ -568,12 +570,19 @@
 			});
 		});
 	});
+	/** The last press of 버림 here that took `id` out of the grid: its own, or its study's (an element follows its study). */
+	function lastPress(id: string) {
+		const study = elementById.get(id)?.study;
+		return Math.max(discards.pressOf(id) ?? 0, (study && discards.pressOf(study)) || 0);
+	}
+	/** The elements a press of 버림 on `ids` took out of the grid: those named, and for a study the elements in it. */
+	const tookOut = (ids: string[]) => ids.flatMap((id) => (studyBySlug.has(id) ? (elsByStudy[id] ?? []).map((e) => e.id) : [id]));
 	discards.onfail = (ids, press) => {
 		const byMove = new Map<Move, string[]>();
-		for (const id of ids) {
+		for (const id of tookOut(ids)) {
 			const m = moves.get(id);
 			// (a later press of it has moved the selection since: that move is not this press's)
-			if (!m || discards.pressOf(id) !== press || droppedEl(id)) continue;
+			if (!m || lastPress(id) !== press || droppedEl(id)) continue;
 			moves.delete(id);
 			byMove.set(m, [...(byMove.get(m) ?? []), id]);
 		}
@@ -584,11 +593,13 @@
 			const held = !m.rest.length && (m.to.length ? at?.closest?.(`[data-tile="${CSS.escape(m.to[0])}"]`) : !at || at === document.body);
 			sel = [...m.rest, ...back];
 			active = anchor = back[0];
+			// another press's failure of the same move adds to this selection
+			m.to = m.rest = [...sel];
 			if (held) void tick().then(() => focusTile(back[0]));
 		}
 	};
 	discards.onsettled = (ids, press) => {
-		for (const id of ids) if (discards.pressOf(id) === press) moves.delete(id);
+		for (const id of tookOut(ids)) if (lastPress(id) === press) moves.delete(id);
 	};
 
 	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card), since the line goes with it. */
@@ -710,7 +721,8 @@
 			return;
 		}
 		if (c.k === 'open') {
-			if (!onBoardSurface(e) || !active) return;
+			// (a held Enter: the press that started it was on something else, 모두 버림 say, that left)
+			if (e.repeat || !onBoardSurface(e) || !active) return;
 			e.preventDefault();
 			openViewer(active);
 			return;
