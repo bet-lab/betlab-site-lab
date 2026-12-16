@@ -565,9 +565,12 @@
 			}
 			sel = [next];
 			active = anchor = next;
-			const lost = document.activeElement === document.body || !document.activeElement;
+			// the keyboard goes with it from the page (the tile it was on gone) or from another tile of the grid (one left
+			// out of the selection with Cmd-click), not from a control elsewhere (the inspector, the search box)
+			const onGrid = () => !document.activeElement || document.activeElement === document.body || !!document.activeElement.closest?.('[data-grid] [data-tile]');
+			const lost = onGrid();
 			void tick().then(() => {
-				if (lost || document.activeElement === document.body) focusTile(next);
+				if (lost || onGrid()) focusTile(next);
 			});
 		});
 	});
@@ -714,9 +717,9 @@
 	 * move from it, and Shift extends from it when the range had no drawn start. */
 	function onGridFocus(e: FocusEvent) {
 		const id = (e.target as HTMLElement).closest?.('[data-tile]')?.getAttribute('data-tile');
-		if (!id || !order.includes(id) || id === active) return;
-		active = id;
+		if (!id || !order.includes(id)) return;
 		if (!anchor || !order.includes(anchor)) anchor = id;
+		active = id;
 	}
 	function onBoardSurface(e: KeyboardEvent) {
 		const t = e.target as HTMLElement;
