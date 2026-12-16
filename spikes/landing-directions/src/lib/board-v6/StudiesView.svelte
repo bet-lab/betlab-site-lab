@@ -20,7 +20,8 @@
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
-	import { effective } from './facets.js';
+	import { setBucketOf } from './discards.svelte.js';
+	import { effective, isDropped } from './facets.js';
 
 	type Props = {
 		board: BoardStore;
@@ -38,7 +39,9 @@
 	};
 	let { board, elsByStudy, onopen, onflow, onspec, canSpec = () => true, onhelp, paused = false }: Props = $props();
 	let undecidedOnly = $state(false);
-	const shownStudies = $derived(undecidedOnly ? studies.filter((s) => !board.item(s.slug).bucket) : studies);
+	// A discarded study (버림) has left the tab for the 「버린 것」 tab.
+	const liveStudies = $derived(studies.filter((s) => board.item(s.slug).bucket !== 'drop'));
+	const shownStudies = $derived(undecidedOnly ? liveStudies.filter((s) => !board.item(s.slug).bucket) : liveStudies);
 
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
@@ -97,11 +100,13 @@
 		const onCard = t === document.body || t === cardOf(slug);
 		switch (c.k) {
 			case 'bucket': {
-				// With "안 정한 것만" the card leaves the list: carry on to the next one.
+				// a held key acts once: its repeats would go on to the next card's
+				if (e.repeat) return;
+				// With "안 정한 것만", or discarded, the card leaves the list: carry on to the next one.
 				const i = shownStudies.findIndex((s) => s.slug === slug);
 				const after = shownStudies[i + 1]?.slug ?? shownStudies[i - 1]?.slug;
-				void board.send({ op: 'item', id: slug, patch: { bucket: c.b } });
-				if (undecidedOnly && after) void moveTo(after);
+				void setBucketOf(board, slug, c.b);
+				if ((undecidedOnly || c.b === 'drop') && after) void moveTo(after);
 				return;
 			}
 			case 'like':
@@ -120,7 +125,8 @@
 				e.preventDefault();
 				return void cardOf(slug)?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
 			case 'open':
-				if (!onCard) return;
+				// (a held Enter: the press that started it was 되돌리기, which handed the keyboard to this card)
+				if (!onCard || e.repeat) return;
 				e.preventDefault();
 				return onflow(slug);
 			case 'esc':
@@ -159,7 +165,7 @@
 		>
 	</div>
 	{#each shownStudies as s (s.slug)}
-		{@const els = [...(elsByStudy[s.slug] ?? [])].sort((a, b) => a.at - b.at)}
+		{@const els = [...(elsByStudy[s.slug] ?? [])].filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at)}
 		{@const inBasket = ui.basket.includes(s.slug)}
 		<Card.Root
 			class="gap-3 py-3 shadow-none outline-none {s.revises ? 'ml-6 bg-muted/30 max-sm:ml-3' : ''} {marked(s.slug) ? 'ring-2 ring-foreground' : ''}"
@@ -234,11 +240,11 @@
 				</div>
 				<div class="grid content-start gap-2">
 					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={marked(s.slug)} />
-					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">{@render actions(s.slug, els.length, inBasket)}</div>
+					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">{@render actions(s.slug, elsByStudy[s.slug]?.length ?? 0, inBasket)}</div>
 				</div>
 			</Card.Content>
 		</Card.Root>
 	{:else}
-		<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{studies.length === 0 ? '아직 시안이 없다. 시안을 지으면 여기에 선다.' : '모든 시안을 정했다.'}</p>
+		<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{studies.length === 0 ? '아직 시안이 없다. 시안을 지으면 여기에 선다.' : liveStudies.length === 0 ? '모든 시안을 버렸다. 「버린 것」 탭에서 되살릴 수 있다.' : '모든 시안을 정했다.'}</p>
 	{/each}
 </div>

@@ -15,6 +15,7 @@
 	import { studyBySlug } from '../board/studies.js';
 	import { dislikeReasons, likeReasons, type Bucket } from '../board/types.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
+	import { setBucketOf } from './discards.svelte.js';
 	import { bucketNames, bucketOrder, bucketTips } from './facets.js';
 
 	type Props = {
@@ -42,7 +43,8 @@
 	function setBucket(v: string) {
 		// Pressing the bucket already chosen keeps it; inherited, it makes it the element's own.
 		if (!v || v === own) return;
-		void board.send({ op: 'item', id, patch: { bucket: v as Bucket } });
+		// 버림 goes through the board's discards: the line under the header says it, with 되돌리기.
+		void setBucketOf(board, id, v as Bucket);
 		onbucket?.(v as Bucket);
 	}
 	function follow() {
@@ -70,6 +72,14 @@
 		class="w-full"
 		aria-label="{name} 분류"
 		bind:value={() => own ?? '', setBucket}
+		onkeydowncapture={(e: KeyboardEvent) => {
+			// a held Enter acts once: the panel keeps this button while 버림 moves the selection on, so its repeats would
+			// discard one element after another
+			if (e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		}}
 	>
 		{#each bucketOrder as b, i (b)}
 			<Tooltip.Root>

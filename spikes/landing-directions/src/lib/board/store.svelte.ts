@@ -208,7 +208,7 @@ function nextScreen(w: Window, most: number): Promise<void> {
 export const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
-type Pending = { key: number; op: BoardOp };
+type Pending = { key: number; op: BoardOp; saved?: (state: BoardState) => void };
 
 export class BoardStore {
 	mode = $state<'loading' | 'server' | 'local'>('loading');
@@ -395,7 +395,11 @@ export class BoardStore {
 	}
 
 	/** Apply a change at once and save it. Resolves to false when the save failed (rolled back). */
-	async send(op: BoardOp): Promise<boolean> {
+	/**
+	 * `saved`, if given, hears the whole state this edit's own save gave back, before the board takes it (the board keeps
+	 * a newer one it already has): what the save itself made, whatever was read since.
+	 */
+	async send(op: BoardOp, { saved }: { saved?: (state: BoardState) => void } = {}): Promise<boolean> {
 		// A press before the first read finished waits for it, so it goes to the right place. A link
 		// waits with it: the edit is sent only after that read.
 		if (this.mode === 'loading') {
@@ -425,6 +429,7 @@ export class BoardStore {
 				this.error = '이 브라우저에 저장하지 못했습니다(저장 공간을 쓸 수 없음). 누른 것은 되돌렸습니다.';
 				return false;
 			}
+			saved?.(next);
 			this.base = next;
 			if (this.error.startsWith('이 브라우저에')) this.error = '';
 			return true;
@@ -438,7 +443,7 @@ export class BoardStore {
 			return false;
 		}
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
-		const p: Pending = { key: this.#nextKey++, op };
+		const p: Pending = { key: this.#nextKey++, op, saved };
 		this.pending = [...this.pending, p];
 		const target = op.op === 'item' ? op.id : null;
 		const previous = target === null && this.#writes.size
@@ -474,6 +479,7 @@ export class BoardStore {
 			const body = await r.json().catch(() => null);
 			const got = r.ok ? wholeState(body) : undefined;
 			if (got) {
+				p.saved?.(got);
 				if (got.rev >= this.base.rev) this.base = got;
 				ok = true;
 				if (this.error) this.error = '';

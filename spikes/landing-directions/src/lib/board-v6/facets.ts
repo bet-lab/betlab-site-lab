@@ -17,7 +17,7 @@ export const bucketNames: Record<'study' | 'element', Record<Bucket, string>> = 
 export const bucketTips: Record<Bucket, string> = {
 	landing: '랜딩 페이지 후보로 둔다',
 	element: '랜딩에는 안 쓰고 다른 페이지(연구 소개·블로그)에 쓸 부품으로 둔다',
-	drop: '쓰지 않는다. 눌러도 지워지지 않는다 — 실제로 지우기 전에 Claude가 목록을 보여 주고 확인받는다',
+	drop: '쓰지 않는다. 시안·요소 탭에서 빠져 「버린 것」 탭으로 간다 — 파일은 Claude가 목록을 보여 주고 확인받은 뒤에만 지운다',
 	undecided: '봤지만 아직 못 정했다'
 };
 export const bucketOrder: Bucket[] = ['landing', 'element', 'drop', 'undecided'];
@@ -41,13 +41,19 @@ export function effective(b: BoardStore, e: Pick<BoardEl, 'id' | 'study'>): Effe
 	return st ? { bucket: st, inherited: true } : { inherited: false };
 }
 
+/** Discarded (버림, its own or its study's): it has left the 시안 and 요소 tabs for the 「버린 것」 tab. */
+export const isDropped = (b: BoardStore, e: Pick<BoardEl, 'id' | 'study'>) => effective(b, e).bucket === 'drop';
+/** The elements still on the 요소 tab: every one not discarded. */
+export const liveElements = (b: BoardStore) => boardElements.filter((e) => !isDropped(b, e));
+
 const bucketFacet: Facet = {
 	id: 'bucket',
 	title: '분류',
 	place: 'more',
 	look: 'text',
 	options: [
-		...bucketOrder.map((id) => ({ id, title: bucketNames.element[id], what: bucketTips[id] })),
+		// 버림 is not a choice here: what is discarded has left the tab for the 「버린 것」 tab.
+		...bucketOrder.filter((id) => id !== 'drop').map((id) => ({ id, title: bucketNames.element[id], what: bucketTips[id] })),
 		{ id: 'none', title: '안 고름', what: '요소도 시안도 아직 분류하지 않았다' }
 	],
 	of: (e) => [(board && effective(board, e).bucket) || 'none'],
@@ -87,15 +93,16 @@ function matches(e: BoardEl, it: ItemState, choice: Choice, q: string, skip?: st
 	return [e.handle, e.title, e.what, e.study, it.note].some((h) => lower(h).includes(q));
 }
 
+/** The elements the 요소 tab shows (never a discarded one). */
 export function filterAll({ board: b, choice, q }: Ctx): BoardEl[] {
 	const ql = q.trim().toLowerCase();
-	return boardElements.filter((e) => matches(e, b.item(e.id), choice, ql));
+	return liveElements(b).filter((e) => matches(e, b.item(e.id), choice, ql));
 }
 
 export function liveCounts({ board: b, choice, q }: Ctx): Map<string, Map<string, number>> {
 	const ql = q.trim().toLowerCase();
 	const out = new Map<string, Map<string, number>>();
-	const items = boardElements.map((e) => ({ e, it: b.item(e.id) }));
+	const items = liveElements(b).map((e) => ({ e, it: b.item(e.id) }));
 	for (const f of facets) {
 		if (f.place === 'group') continue;
 		const m = new Map<string, number>(f.options.map((o) => [o.id, 0]));
@@ -156,7 +163,7 @@ export function studyRuns(items: BoardEl[]): { study: string; items: BoardEl[] }
 }
 
 // --- Address ---
-export type V5View = 'studies' | 'library' | 'triage' | 'compare' | 'specs' | 'terms';
+export type V5View = 'studies' | 'library' | 'triage' | 'compare' | 'specs' | 'terms' | 'dropped';
 export type V5Query = { view: V5View; choice: Choice; q: string; group: string; sort: SortId; sel: string };
 export const DEFAULT_GROUP = 'style';
 
@@ -171,7 +178,7 @@ export function readV5(sp: URLSearchParams, fallback: V5View = 'studies'): V5Que
 	const g = sp.get('g');
 	const s = sp.get('sort');
 	return {
-		view: v === 'library' || v === 'triage' || v === 'studies' || v === 'compare' || v === 'specs' || v === 'terms' ? v : fallback,
+		view: v === 'library' || v === 'triage' || v === 'studies' || v === 'compare' || v === 'specs' || v === 'terms' || v === 'dropped' ? v : fallback,
 		choice,
 		q: sp.get('q') ?? '',
 		group: g && groupings.some(([id]) => id === g) ? g : DEFAULT_GROUP,
