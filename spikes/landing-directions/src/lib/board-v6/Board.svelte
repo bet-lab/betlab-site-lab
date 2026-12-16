@@ -516,7 +516,7 @@
 	 * of it, the tile selected in its place, or nothing); `rest`, what of `to` was selected before. What fails to save is
 	 * put back in the selection if it is still where the move put it.
 	 */
-	type Move = { from: string[]; to: string[]; rest: string[] };
+	type Move = { from: string[]; to: string[]; rest: string[]; active: string; anchor: string };
 	const moves = new Map<string, Move>();
 	const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 	$effect.pre(() => {
@@ -542,7 +542,8 @@
 			if (!gone.length) return settle();
 			const keep = sel.filter((id) => !gone.includes(id));
 			const moved = (to: string[]) => {
-				const m: Move = { from: gone, to, rest: keep };
+				// (and where the keys were: a range put back extends from its own start)
+				const m: Move = { from: gone, to, rest: keep, active, anchor };
 				for (const id of gone) moves.set(id, m);
 			};
 			if (keep.length) {
@@ -597,8 +598,9 @@
 			// (the keyboard stays on a tile still selected and drawn: the one it was on; else a drawn one of these, else the
 			// grid's first tile — one in a folded group has no tile to take it)
 			const to = back.find((id) => order.includes(id)) ?? sel.find((id) => order.includes(id)) ?? order[0] ?? '';
-			if (!sel.includes(active) || !order.includes(active)) active = to;
-			if (!sel.includes(anchor) || !order.includes(anchor)) anchor = to;
+			const ok = (id: string) => sel.includes(id) && order.includes(id);
+			if (!ok(active)) active = ok(m.active) ? m.active : to;
+			if (!ok(anchor)) anchor = ok(m.anchor) ? m.anchor : to;
 			// another failure of the same move adds to this selection
 			m.to = m.rest = [...sel];
 			if (held && active) void tick().then(() => focusTile(active));
@@ -705,9 +707,17 @@
 		}
 		return false;
 	}
-	/** The tile the keyboard is on: the active one if it is drawn, else the grid's first (one discarded, brought back
-	 * while its group was folded, or in a folded group, has no tile to hold it). */
+	/** The grid's tab stop: the active tile if it is drawn, else the first (one discarded, brought back while its group was
+	 * folded, or in a folded group, has no tile to hold it). */
 	const keyTile = $derived(active && order.includes(active) ? active : (order[0] ?? ''));
+	/** A tile that takes the keyboard (Tab, a viewer closing on it) is where the keys go from: Enter opens it, the arrows
+	 * move from it, and Shift extends from it when the range had no drawn start. */
+	function onGridFocus(e: FocusEvent) {
+		const id = (e.target as HTMLElement).closest?.('[data-tile]')?.getAttribute('data-tile');
+		if (!id || !order.includes(id) || id === active) return;
+		active = id;
+		if (!anchor || !order.includes(anchor)) anchor = id;
+	}
 	function onBoardSurface(e: KeyboardEvent) {
 		const t = e.target as HTMLElement;
 		return t === document.body || !!t.closest?.('[data-tile]');
@@ -718,7 +728,7 @@
 			e.preventDefault();
 			const tiles = gridEl ? [...gridEl.querySelectorAll<HTMLElement>('[data-tile]')] : [];
 			if (!tiles.length) return;
-			const from = tiles.find((t) => t.dataset.tile === keyTile);
+			const from = tiles.find((t) => t.dataset.tile === active);
 			const to = from ? neighbour(tiles, from, c.dir) : tiles[0];
 			const id = to?.dataset.tile;
 			if (!id) return;
@@ -733,9 +743,10 @@
 		}
 		if (c.k === 'open') {
 			// (a held Enter: the press that started it was on something else, 모두 버림 say, that left)
-			if (e.repeat || !onBoardSurface(e) || !keyTile) return;
+			// (not one that is not drawn: discarded, or in a folded group)
+			if (e.repeat || !onBoardSurface(e) || !active || !order.includes(active)) return;
 			e.preventDefault();
-			openViewer(keyTile);
+			openViewer(active);
 			return;
 		}
 		if (c.k === 'esc') {
@@ -1122,7 +1133,7 @@
 							<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={clearAll}>조건 지우기</Button>
 						</div>
 					{/if}
-					<div bind:this={gridEl} role="listbox" aria-label="요소" aria-multiselectable="true" data-grid>
+					<div bind:this={gridEl} role="listbox" aria-label="요소" aria-multiselectable="true" data-grid onfocusin={onGridFocus}>
 						{#each groups as g (g.key)}
 							{@const shut = isCollapsed(g.key)}
 							<section role="group" aria-label={g.option?.title ?? '모든 요소'} class="mb-2">
