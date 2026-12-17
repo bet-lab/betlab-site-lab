@@ -396,9 +396,11 @@
 			photo.style.height = `${f.h}px`;
 		};
 		// the words are measured again when their boxes change (a text-only zoom), their text changes (the other
-		// language) or a font comes in later and moves the lines' ends, as well as when the stage does
+		// language) or a font comes in later and moves the lines' ends, as well as when the stage does; the opening's
+		// box too, which can change on its own (a style that sizes only its title)
 		const ro = new ResizeObserver(size);
 		ro.observe(pin);
+		ro.observe(open);
 		for (const w of words) ro.observe(w);
 		const mo = new MutationObserver(size);
 		for (const w of words) mo.observe(w, { subtree: true, childList: true, characterData: true });

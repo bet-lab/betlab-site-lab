@@ -71,8 +71,9 @@
 				},
 				() => {
 					// the place's media could not be had: the still stays, and this run lets go of its
-					// loop and its drawing surface (a run that has been stopped already is left alone)
-					if (!ctl.signal.aborted) stop?.();
+					// loop and its drawing surface (a run that has been stopped already is left alone). A run whose
+					// surface has been taken away keeps waiting for it to come back, and starts over then
+					if (!ctl.signal.aborted && !eng.lost) stop?.();
 				}
 			);
 			const at = def.head?.[kind] ?? def.work[kind];
