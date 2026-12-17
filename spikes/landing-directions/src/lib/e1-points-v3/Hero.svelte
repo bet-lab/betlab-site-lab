@@ -289,16 +289,19 @@
 			if (!raf) raf = requestAnimationFrame(draw);
 		};
 		// the words' place in the head moves when they or the head are laid out anew (another width, a font, the
-		// other language)
+		// other language), and when the window only grows or shrinks in height: they stand a share of its height
+		// down, and neither box need change size for that
 		const ro = new ResizeObserver(ask);
 		ro.observe(hero);
 		ro.observe(words);
 		addEventListener('scroll', ask, { passive: true });
+		addEventListener('resize', ask);
 		draw();
 		return () => {
 			cancelAnimationFrame(raf);
 			ro.disconnect();
 			removeEventListener('scroll', ask);
+			removeEventListener('resize', ask);
 		};
 	};
 </script>
@@ -311,8 +314,10 @@
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}" {@attach thin}>
-		<h1 class="h-page" lang="en">{topic.name}</h1>
-		<p class="lead">{topic.lead[lang]}</p>
+		<div class="ink">
+			<h1 class="h-page" lang="en">{topic.name}</h1>
+			<p class="lead">{topic.lead[lang]}</p>
+		</div>
 	</div>
 </section>
 
@@ -371,6 +376,8 @@
 		opacity: 1;
 	}
 	.words {
+		/* how far the ground reaches above and below the words */
+		--ground: 64px;
 		position: absolute;
 		z-index: 1;
 		left: var(--pad);
@@ -382,16 +389,21 @@
 		content: '';
 		position: absolute;
 		z-index: -1;
-		inset: -64px -96px -64px calc(-1 * var(--pad));
+		inset: calc(-1 * var(--ground)) -96px calc(-1 * var(--ground)) calc(-1 * var(--pad));
 		background: radial-gradient(ellipse closest-side, rgb(var(--bg-rgb) / 0.86) 0%, rgb(var(--bg-rgb) / 0.7) 58%, rgb(var(--bg-rgb) / 0) 100%);
 		pointer-events: none;
 	}
 	/* the words thin out over a band under the clear head line (`thin` above): gone at --thin-y in their own box,
-	   whole BAND px below it; --thin-k brings the band in as the head starts to move up. The mask is drawn --out larger
-	   than the box on every side, so their ground (::before) is not cut at the box's edges */
-	.words:global([data-thin]) {
-		--out: 160px;
-		--y: calc(var(--out) + var(--thin-y));
+	   whole BAND px below it; --thin-k brings the band in as the head starts to move up. A mask cuts what it covers
+	   at its element's box, so the words and their ground are masked each in their own box, the same band in both:
+	   the words' box reaches --ink-out past them (a letter's overhang is not cut), the ground's starts --ground above */
+	.ink {
+		--ink-out: 32px;
+		margin: calc(-1 * var(--ink-out));
+		padding: var(--ink-out);
+	}
+	.words:global([data-thin]) .ink,
+	.words:global([data-thin])::before {
 		-webkit-mask-image: linear-gradient(
 			180deg,
 			rgb(0 0 0 / calc(1 - var(--thin-k))) var(--y),
@@ -404,12 +416,12 @@
 			rgb(0 0 0 / calc(1 - var(--thin-k) * 0.62)) calc(var(--y) + 22px),
 			#000 calc(var(--y) + 44px)
 		);
-		-webkit-mask-repeat: no-repeat;
-		mask-repeat: no-repeat;
-		-webkit-mask-size: calc(100% + 2 * var(--out)) calc(100% + 2 * var(--out));
-		mask-size: calc(100% + 2 * var(--out)) calc(100% + 2 * var(--out));
-		-webkit-mask-position: calc(-1 * var(--out)) calc(-1 * var(--out));
-		mask-position: calc(-1 * var(--out)) calc(-1 * var(--out));
+	}
+	.words:global([data-thin]) .ink {
+		--y: calc(var(--ink-out) + var(--thin-y));
+	}
+	.words:global([data-thin])::before {
+		--y: calc(var(--ground) + var(--thin-y));
 	}
 	/* each place keeps its words clear of where its dots work */
 	.words.probabilistic {
