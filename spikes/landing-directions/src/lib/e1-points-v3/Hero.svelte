@@ -1,7 +1,8 @@
 <script lang="ts">
 	// The head of a research area's page: that area's place, its dots at work on their own clock,
 	// with the area's name and opening paragraph beside them. The still of the place stands until
-	// the dots are ready, and stays where they cannot be drawn or motion is not wanted.
+	// the dots are ready, and stays where they cannot be drawn or motion is not wanted. As the page
+	// moves up, the words thin out before they reach the clear head line (`thin`).
 	import type { Attachment } from 'svelte/attachments';
 	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
@@ -257,6 +258,49 @@
 			stop?.();
 		};
 	};
+
+	/** where the words are gone: this far under the head line's foot (px) */
+	const GAP = 6;
+	/** the band above that over which they thin out, line by line (px) */
+	const BAND = 44;
+	/** how far the head moves up before the band is at full strength (px): the words at rest are drawn as they are,
+	 *  however close under the line they stand */
+	const RAMP = 24;
+	// The line stays clear over the head, so the words would pass right under the wordmark and the menu as the page
+	// moves up: they thin out over a band under the line, and are gone before they reach it. They go up with the
+	// page; a line the band has not reached yet reads as it is.
+	const thin: Attachment<HTMLElement> = (words) => {
+		const hero = words.parentElement!;
+		let raf = 0;
+		const draw = () => {
+			raf = 0;
+			const o = hero.getBoundingClientRect();
+			// where the band starts, in the words' own box
+			const y0 = (parseFloat(getComputedStyle(hero).getPropertyValue('--head')) || 64) + GAP - (o.top + words.offsetTop);
+			if (o.top >= 0 || y0 + BAND <= 0) {
+				words.removeAttribute('data-thin');
+				return;
+			}
+			words.style.setProperty('--thin-y', `${y0.toFixed(1)}px`);
+			words.style.setProperty('--thin-k', Math.min(1, -o.top / RAMP).toFixed(3));
+			words.setAttribute('data-thin', '');
+		};
+		const ask = () => {
+			if (!raf) raf = requestAnimationFrame(draw);
+		};
+		// the words' place in the head moves when they or the head are laid out anew (another width, a font, the
+		// other language)
+		const ro = new ResizeObserver(ask);
+		ro.observe(hero);
+		ro.observe(words);
+		addEventListener('scroll', ask, { passive: true });
+		draw();
+		return () => {
+			cancelAnimationFrame(raf);
+			ro.disconnect();
+			removeEventListener('scroll', ask);
+		};
+	};
 </script>
 
 <!-- the place stays at night on either ground: the head stands on the night's -->
@@ -266,7 +310,7 @@
 		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
-	<div class="words {topic.id}">
+	<div class="words {topic.id}" {@attach thin}>
 		<h1 class="h-page" lang="en">{topic.name}</h1>
 		<p class="lead">{topic.lead[lang]}</p>
 	</div>
@@ -341,6 +385,31 @@
 		inset: -64px -96px -64px calc(-1 * var(--pad));
 		background: radial-gradient(ellipse closest-side, rgb(var(--bg-rgb) / 0.86) 0%, rgb(var(--bg-rgb) / 0.7) 58%, rgb(var(--bg-rgb) / 0) 100%);
 		pointer-events: none;
+	}
+	/* the words thin out over a band under the clear head line (`thin` above): gone at --thin-y in their own box,
+	   whole BAND px below it; --thin-k brings the band in as the head starts to move up. The mask is drawn --out larger
+	   than the box on every side, so their ground (::before) is not cut at the box's edges */
+	.words:global([data-thin]) {
+		--out: 160px;
+		--y: calc(var(--out) + var(--thin-y));
+		-webkit-mask-image: linear-gradient(
+			180deg,
+			rgb(0 0 0 / calc(1 - var(--thin-k))) var(--y),
+			rgb(0 0 0 / calc(1 - var(--thin-k) * 0.62)) calc(var(--y) + 22px),
+			#000 calc(var(--y) + 44px)
+		);
+		mask-image: linear-gradient(
+			180deg,
+			rgb(0 0 0 / calc(1 - var(--thin-k))) var(--y),
+			rgb(0 0 0 / calc(1 - var(--thin-k) * 0.62)) calc(var(--y) + 22px),
+			#000 calc(var(--y) + 44px)
+		);
+		-webkit-mask-repeat: no-repeat;
+		mask-repeat: no-repeat;
+		-webkit-mask-size: calc(100% + 2 * var(--out)) calc(100% + 2 * var(--out));
+		mask-size: calc(100% + 2 * var(--out)) calc(100% + 2 * var(--out));
+		-webkit-mask-position: calc(-1 * var(--out)) calc(-1 * var(--out));
+		mask-position: calc(-1 * var(--out)) calc(-1 * var(--out));
 	}
 	/* each place keeps its words clear of where its dots work */
 	.words.probabilistic {
