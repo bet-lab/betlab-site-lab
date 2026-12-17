@@ -1,7 +1,8 @@
 <script lang="ts" module>
 	// The small sign of a research area: a few dots doing what that area's place does on the landing.
-	// Samples pile into a distribution, buildings join into a net, heat rises and thins, a loop keeps
-	// going round, air bends over a roof. Each dot: x, y, radius, strength (in a 24 × 16 box).
+	// The past runs up to now and the forecast widens and fades from there, buildings join into a net, heat
+	// rises and thins, a loop keeps going round, air bends over a roof. Each dot: x, y, radius, strength (in a
+	// 24 × 16 box).
 	import type { TopicId } from '#lib/site/topics.js';
 
 	type Dot = [number, number, number, number];
@@ -10,18 +11,23 @@
 		return [12 + 5.6 * Math.cos(a), 8 + 5.6 * Math.sin(a), 1.35, i < 5 ? 1 : 0.5];
 	});
 	const signs: Record<TopicId, { dots: Dot[]; lines?: [number, number, number, number][] }> = {
+		// the past as dots up to now, then the forecast as a cloud of dots that widens and fades the further it goes
 		probabilistic: {
 			dots: [
-				[4, 13.6, 1.35, 1],
-				[8, 13.6, 1.35, 1],
-				[8, 10.1, 1.35, 1],
-				[12, 13.6, 1.35, 1],
-				[12, 10.1, 1.35, 1],
-				[12, 6.6, 1.35, 1],
-				[12, 3.1, 1.35, 1],
-				[16, 13.6, 1.35, 1],
-				[16, 10.1, 1.35, 1],
-				[20, 13.6, 1.35, 1]
+				[2, 11.4, 1.2, 1],
+				[4.9, 10.2, 1.2, 1],
+				[7.8, 10.8, 1.2, 1],
+				[10.8, 9.2, 1.25, 1],
+				[13.9, 9, 1.1, 0.92],
+				[16.3, 7.2, 1, 0.7],
+				[17, 10.7, 1, 0.72],
+				[19.1, 4.9, 0.95, 0.5],
+				[19.8, 8.5, 1, 0.82],
+				[19.3, 12.1, 0.95, 0.5],
+				[22.6, 2.5, 0.9, 0.3],
+				[21.9, 6.5, 0.95, 0.55],
+				[22.8, 9.9, 0.95, 0.62],
+				[22.1, 13.7, 0.9, 0.32]
 			]
 		},
 		ai: {
