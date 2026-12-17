@@ -66,7 +66,7 @@
 
 	let bar = $state<HTMLElement>();
 	/** the bar's height, which grows by a line where its chips wrap: what stops under it clears it (before the
-	    script runs, the list's own value for the window's width stands in) */
+	    script runs, the list's styles tell it from the list's width) */
 	let barHeight = $state<number>();
 	let list = $state<HTMLElement>();
 	/**
@@ -199,14 +199,9 @@
 		border: 0;
 	}
 	.list {
-		/* the bar's height until it is measured: its chips take two lines below 1440px */
-		--bar: 166px;
+		/* as wide as the bar above it: the width tells the bar's height before it is measured (below) */
+		container-type: inline-size;
 		padding-top: 28px;
-	}
-	@media (min-width: 1440px) {
-		.list {
-			--bar: 120px;
-		}
 	}
 	/* ---- the parts ---- */
 	.to-kind {
@@ -230,13 +225,21 @@
 		color: var(--ink);
 		text-decoration-color: currentColor;
 	}
-	/* a part reached from the bar comes to rest with its heading 30px below it, the bar of one line or two */
+	/* a part reached from the bar comes to rest with its heading 30px below it, the bar of one line or two;
+	   until the bar is measured (`--bar`, no script yet), its chips take one line only where they fit in the
+	   list's width (1312.8px of chips) — a width that leaves out a scrollbar, which the window's does not */
 	.kind {
-		scroll-margin-top: calc(var(--head) + var(--bar) + 30px);
+		--bar-fit: 166px;
+		scroll-margin-top: calc(var(--head) + var(--bar, var(--bar-fit)) + 30px);
+	}
+	@container (min-width: 1312.85px) {
+		.kind {
+			--bar-fit: 120px;
+		}
 	}
 	/* a paper reached by the keyboard stops below the bar, not under it */
 	.list :global(:where(a[href], button)) {
-		scroll-margin-top: calc(var(--head) + var(--bar) + 12px);
+		scroll-margin-top: calc(var(--head) + var(--bar, var(--bar-fit, 166px)) + 12px);
 	}
 	.kind + .kind {
 		margin-top: clamp(72px, 8vw, 112px);
