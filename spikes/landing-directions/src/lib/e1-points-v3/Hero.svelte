@@ -277,7 +277,9 @@
 			const o = hero.getBoundingClientRect();
 			// where the band starts, in the words' own box
 			const y0 = (parseFloat(getComputedStyle(hero).getPropertyValue('--head')) || 64) + GAP - (o.top + words.offsetTop);
-			if (o.top >= 0 || y0 + BAND <= 0) {
+			// the band is let go only once it is above their ground too, which reaches --ground above them
+			const ground = parseFloat(getComputedStyle(words).getPropertyValue('--ground')) || 0;
+			if (o.top >= 0 || y0 + BAND <= -ground) {
 				words.removeAttribute('data-thin');
 				return;
 			}
