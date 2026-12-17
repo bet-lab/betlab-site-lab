@@ -65,8 +65,9 @@
 	};
 
 	let bar = $state<HTMLElement>();
-	/** the bar's height, which grows by a line where its chips wrap: what stops under it clears it */
-	let barHeight = $state(120);
+	/** the bar's height, which grows by a line where its chips wrap: what stops under it clears it (before the
+	    script runs, the list's own value for the window's width stands in) */
+	let barHeight = $state<number>();
 	let list = $state<HTMLElement>();
 	/**
 	 * A reader who chose an area from deep inside the list (the bar stays on screen there) would be
@@ -144,7 +145,7 @@
 	</div>
 </div>
 
-<div class="wrap list" bind:this={list} style:--bar="{barHeight}px">
+<div class="wrap list" bind:this={list} style:--bar={barHeight ? `${barHeight}px` : undefined}>
 	{#each parts as k (k.id)}
 		<section class="kind" id={k.id}>
 			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
@@ -198,7 +199,14 @@
 		border: 0;
 	}
 	.list {
+		/* the bar's height until it is measured: its chips take two lines below 1440px */
+		--bar: 166px;
 		padding-top: 28px;
+	}
+	@media (min-width: 1440px) {
+		.list {
+			--bar: 120px;
+		}
 	}
 	/* ---- the parts ---- */
 	.to-kind {
