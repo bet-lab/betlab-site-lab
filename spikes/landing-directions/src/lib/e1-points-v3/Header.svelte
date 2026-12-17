@@ -483,7 +483,7 @@
 					>
 					{#if open === id}
 						<div class="panel" class:swap id="e1v3-{id}" {@attach panel}>
-							<div class="wrap cols">
+							<div class="wrap cols" class:research={id === 'research'}>
 								{#if id === 'research'}
 									<div class="intro">
 										<p class="say">{t.panelHead[lang]}</p>
@@ -986,6 +986,28 @@
 	@media (max-width: 1180px) {
 		.tools {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	/* Below 1200px a column of words beside the five areas leaves room for four, and the fifth stood
+	   alone on a second row: the words go above them, across, and the five keep one row */
+	@media (max-width: 1200px) {
+		.cols.research {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 22px;
+		}
+		.research .intro {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 8px 24px;
+		}
+		.research .say {
+			max-width: none;
+			margin-bottom: 0;
+		}
+		.research .areas {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
 		}
 	}
 	/* the five research columns are narrowest here: the kept-together ends still fit */
