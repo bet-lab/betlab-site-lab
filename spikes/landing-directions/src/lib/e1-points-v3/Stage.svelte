@@ -506,7 +506,8 @@
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					// the boxes are measured where the texts rest: the ground under them moves with them
 					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
-					textA: i === 0 && openA > 0.01 ? openA * 0.8 : wa,
+					// the ground under the words goes as they do, also where the stage leaves and they go before the head line
+					textA: i === 0 && openA > 0.01 ? openA * 0.8 : shown,
 					nav: headH + gone
 				};
 				if (i === N - 1 && q > 0 && doorRects[i]) {
