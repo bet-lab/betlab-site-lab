@@ -65,6 +65,8 @@
 	};
 
 	let bar = $state<HTMLElement>();
+	/** the bar's height, which grows by a line where its chips wrap: what stops under it clears it */
+	let barHeight = $state(120);
 	let list = $state<HTMLElement>();
 	/**
 	 * A reader who chose an area from deep inside the list (the bar stays on screen there) would be
@@ -110,7 +112,7 @@
 	<p class="lead">{t.pubsLead[lang]}</p>
 </section>
 
-<div class="wrap bar" bind:this={bar}>
+<div class="wrap bar" bind:this={bar} bind:offsetHeight={barHeight}>
 	<div class="chips" role="group" aria-label={t.filterArea[lang]}>
 		<button class="chip" type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>
 			{t.allTopics[lang]}
@@ -142,7 +144,7 @@
 	</div>
 </div>
 
-<div class="wrap list" bind:this={list}>
+<div class="wrap list" bind:this={list} style:--bar="{barHeight}px">
 	{#each parts as k (k.id)}
 		<section class="kind" id={k.id}>
 			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
@@ -220,8 +222,13 @@
 		color: var(--ink);
 		text-decoration-color: currentColor;
 	}
+	/* a part reached from the bar comes to rest with its heading 30px below it, the bar of one line or two */
 	.kind {
-		scroll-margin-top: calc(var(--head) + 150px);
+		scroll-margin-top: calc(var(--head) + var(--bar) + 30px);
+	}
+	/* a paper reached by the keyboard stops below the bar, not under it */
+	.list :global(:where(a[href], button)) {
+		scroll-margin-top: calc(var(--head) + var(--bar) + 12px);
 	}
 	.kind + .kind {
 		margin-top: clamp(72px, 8vw, 112px);
@@ -252,6 +259,9 @@
 		}
 		.kind {
 			scroll-margin-top: calc(var(--head) + 16px);
+		}
+		.list :global(:where(a[href], button)) {
+			scroll-margin-top: calc(var(--head) + 12px);
 		}
 		.kind .year > h3 {
 			position: static;

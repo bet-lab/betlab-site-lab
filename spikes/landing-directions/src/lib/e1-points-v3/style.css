@@ -128,6 +128,13 @@ html[data-e1v3-theme='light'] .e1v3 [data-sky='page'] {
 	outline: 2px solid var(--amber);
 	outline-offset: 3px;
 }
+/* What the keyboard reaches in the page stops clear of the head line, its ring (3 + 2px) too: the browser
+   takes a link under the line as already in view, and brings one reached going back up the page to the
+   window's top edge, under the line. A part's own stop (a card with its picture, a list under a bar that
+   stays) is its own rule, which wins over this one. */
+:where(.e1v3 main, .e1v3 footer) :where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])) {
+	scroll-margin-top: calc(var(--head) + 12px);
+}
 .e1v3 ::selection {
 	background: var(--sel);
 }
