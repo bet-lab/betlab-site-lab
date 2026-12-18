@@ -106,18 +106,19 @@
 		color: var(--ink-3);
 		font-size: 14.5px;
 	}
-	/* just above 900px the sitemap keeps its names on one line and leaves the lab's column narrower than
-	   the longest part of the address (to 932px): there a part moves to the next line whole, and breaks
-	   inside only where it is still wider than the column. Elsewhere the parts are left as they were */
+	/* just above 900px the sitemap keeps its names on one line and can leave the lab's column narrower
+	   than the longest part of the address (to 905–942px, by language and by whether a scrollbar is
+	   always shown): there a part moves to the next line whole, and breaks inside only where it is still
+	   wider than the column. Elsewhere the parts are left as they were */
 	@media (900px < width <= 960px) {
 		.addr .unit {
 			display: inline-block;
 			white-space: normal;
 		}
-		/* the gap to the sitemap narrows towards 900px (54 → 32px) and meets 6vw at 960px, so that the
+		/* the gap to the sitemap narrows from 6vw at 960px (57.6px) to 32px towards 900px, so that the
 		   school's name keeps its line even beside a scrollbar that is always shown (15px) */
 		.grid {
-			column-gap: calc(6vw - (960px - 100vw) * 0.37);
+			column-gap: max(32px, calc(6vw - (960px - 100vw) * 0.37));
 		}
 	}
 	.cols {
