@@ -39,30 +39,40 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
 };
 
 /**
- * The band of the photograph (top and bottom, 0–1) that a computed layer needs in view: the cut-away
- * ground of the boreholes, the terraces the exergy steps down. A box much wider than the photograph crops it top and bottom, and the
- * focus alone can push the ground out (900 × 900: the ground began at 498px of a 493px box). Only the
- * landing's `?layer=` versions keep it; the first version crops as before.
+ * The part of the photograph (0–1) that a computed layer needs in view: `y` from top to bottom, `x`
+ * from left to right where the box may crop the photograph's sides too. A box much wider than the
+ * photograph crops it top and bottom, and the focus alone can push the ground out (900 × 900: the
+ * ground began at 498px of a 493px box); a box narrower than the photograph crops its sides, and the
+ * terraces' lowest steps and their names went past the right edge (1440 × 900, `a`: the 22 °C step
+ * began 17px before the edge, its name was left out). Only the landing's `?layer=` versions keep it;
+ * the first version crops as before.
  */
-export const keep: Partial<Record<SceneId, Record<FrameId, [number, number]>>> = {
-	// the terraces' band from the top roof to the lowest step with exergy left (the ground's leg may go)
-	exergy: { L: [0.15, 0.76], V: [0.3, 0.75] },
-	renew: { L: [0.6, 0.93], V: [0.6, 0.955] }
+export type Keep = { y: [number, number]; x?: [number, number] };
+export const keep: Partial<Record<SceneId, Record<FrameId, Keep>>> = {
+	// the terraces from the top roof to the lowest step with exergy left (the ground's leg may go), and
+	// across, from past the top roof's start to the end of the lowest step and the name above it
+	exergy: { L: { y: [0.15, 0.76], x: [0.25, 0.965] }, V: { y: [0.3, 0.75], x: [0.1, 0.97] } },
+	renew: { L: { y: [0.6, 0.93] }, V: { y: [0.6, 0.955] } }
+};
+
+/** one axis: the focus (0–1) that keeps [a, b] of a photograph `d` long in a box `size` long, its end `b` first */
+const hold = (size: number, d: number, f: number, [a, b]: [number, number]) => {
+	if (d - size < 1) return f;
+	const pad = Math.min(24, size * 0.04);
+	const lo = (b * d - size + pad) / (d - size);
+	const hi = (a * d - pad) / (d - size);
+	return Math.min(1, Math.max(0, lo, Math.min(f, hi)));
 };
 
 /**
- * The focus moved, if it has to be, so that `band` stays in a W × H box: the band's foot first (the
- * section's bottom), then its top as far as there is room.
+ * The focus moved, if it has to be, so that the kept part stays in a W × H box: the far end first
+ * (the section's bottom, the lowest step), then the near one as far as there is room.
  */
-export const fit = (W: number, H: number, frame: FrameId, f: Pt, band?: [number, number]): Pt => {
-	if (!band || W < 2 || H < 2) return f;
+export const fit = (W: number, H: number, frame: FrameId, f: Pt, part?: Keep): Pt => {
+	if (!part || W < 2 || H < 2) return f;
 	const { w, h } = FRAMES[frame];
-	const dh = h * Math.max(W / w, H / h);
-	if (dh - H < 1) return f;
-	const pad = Math.min(24, H * 0.04);
-	const lo = (band[1] * dh - H + pad) / (dh - H);
-	const hi = (band[0] * dh - pad) / (dh - H);
-	return [f[0], Math.min(1, Math.max(0, lo, Math.min(f[1], hi)))];
+	const s = Math.max(W / w, H / h);
+	return [part.x ? hold(W, w * s, f[0], part.x) : f[0], hold(H, h * s, f[1], part.y)];
 };
 
 /** the highest roof of a scene, for crops in which the subject has to fill the card */
