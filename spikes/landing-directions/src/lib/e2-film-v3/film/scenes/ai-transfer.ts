@@ -34,6 +34,8 @@ const SOURCES_B = [1, 2, 4, 5, 6];
 /** One round of the film: the move, the target filling in, a long hold, then the target is let go. */
 const T0 = 2.2;
 const ROUND = 14;
+/** When in the round the target begins to be let go (it is gone a second later). */
+const LEAVE = 12.6;
 const NS = 8;
 const NL = 12;
 const NP = 64;
@@ -627,13 +629,15 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 					const top = iso(crown(b));
 					const c1: V = [top[0] + (r() - 0.5) * 0.025, top[1] - 0.07 - 0.02 * r()];
 					const c2: V = [hub[0] + (r() - 0.5) * 0.02, hub[1] - 0.015 * r()];
-					flights.push({ s, t: ti, tp: boxP(kt, it, jt), c1, c2, at, dur: 2.2 + 0.8 * r(), size: 1.1 + 0.6 * r(), strength });
+					// every flight lands before the target is let go (LEAVE), never on a fading block or across the turn of the round
+					const dur = Math.min(2.2 + 0.8 * r(), LEAVE - at);
+					flights.push({ s, t: ti, tp: boxP(kt, it, jt), c1, c2, at, dur, size: 1.1 + 0.6 * r(), strength });
 				};
 				SOURCES_B.forEach((b, o) => {
 					for (let i = 0; i < 7; i++) make(b, 0.12 * o + 1.0 * r(), 1);
 				});
 				// While the round holds, what the sources keep learning still comes in, a little at a time.
-				for (let i = 0; i < 14; i++) make(SOURCES_B[Math.floor(r() * SOURCES_B.length)], 5.6 + i * 0.44 + 0.3 * r(), 0.5);
+				for (let i = 0; i < 14; i++) make(SOURCES_B[Math.floor(r() * SOURCES_B.length)], 5.6 + i * 0.3 + 0.3 * r(), 0.5);
 				flights.sort((a, b) => a.at - b.at);
 			}
 			const mainFlights = flights.filter((f) => f.strength === 1).length;
@@ -701,7 +705,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 						past.push(lastV);
 					}
 					// the target is let go at the end of the round, before the next move
-					const leave = still ? 1 : 1 - ease((tau - 12.6) / 1.0);
+					const leave = still ? 1 : 1 - ease((tau - LEAVE) / 1.0);
 					let fill = 0;
 					land.fill(-1);
 					landW.fill(0);
@@ -930,8 +934,8 @@ export const aiTrialAlt: Record<Way, { en: string; ko: string }> = {
 		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 한 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 마디에서 가는 빛의 선이 떠나 윤곽과 표시된 네 점만 있는 타깃 동으로 건너가고, 선이 닿은 자리에서부터 타깃의 망이 작은 점으로 채워진다.'
 	},
 	b: {
-		en: 'Apartment blocks of a city seen from above. Five blocks, each named Source, wear fine blue triangle meshes on their walls and roofs, each cell tinted by its load. Small points of light rise from them, gather above another block, named Target, which has only its outline and four marked points, and settle on it, filling its mesh cell by cell.',
-		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 다섯 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망에서 작은 빛의 점들이 떠올라 윤곽과 표시된 네 점만 있는 타깃 동 위에 모였다가 내려앉으며, 그 동의 망을 한 칸씩 채운다.'
+		en: 'Apartment blocks of a city seen from above. Several blocks, named Source, wear fine blue triangle meshes on their walls and roofs, each cell tinted by its load. Small points of light rise from them, gather above another block, named Target, which has only its outline and four marked points, and settle on it, filling its mesh cell by cell.',
+		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 여러 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망에서 작은 빛의 점들이 떠올라 윤곽과 표시된 네 점만 있는 타깃 동 위에 모였다가 내려앉으며, 그 동의 망을 한 칸씩 채운다.'
 	},
 	c: {
 		en: 'Apartment blocks of a city seen from above. One block, named Source, wears a fine blue triangle mesh on its walls and roof, each cell tinted by its load. A copy of the mesh lifts off, crosses to another block, named Target, which has only its outline and four marked points, and takes its shape; then, spreading out from the four points, its colours turn to the target’s own.',
