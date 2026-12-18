@@ -137,7 +137,7 @@
 	{#if faculty && areas.length}
 		<section class="lab-areas" aria-labelledby="pg-areas">
 			<h2 class="h-sec" id="pg-areas">{t.areas[lang]}</h2>
-			<ul style:--n={areas.length}>
+			<ul class:abreast={areas.length <= 5} style:--n={areas.length}>
 				{#each areas as a (a.id)}
 					<li>
 						<a href={site.to(`research/${a.slug}/`)}>
@@ -334,13 +334,18 @@
 	.lab-areas {
 		margin-top: clamp(56px, 6vw, 96px);
 	}
-	/* all of them in one row: four and one, or three and two, left the last alone on a row of its own */
 	.lab-areas ul {
 		display: grid;
-		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 		gap: 0 clamp(20px, 2.2vw, 40px);
 		margin-top: 22px;
 		border-top: 1px solid var(--rule-2);
+	}
+	/* up to five stand in one row: four and one, or three and two, left the last alone on a row of its own.
+	   More than five would be too narrow for their names at 1101px and keep filling 200px cells.
+	   :where keeps this as specific as the rules for narrower windows below, which come later and win */
+	.lab-areas ul:where(.abreast) {
+		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 	}
 	.lab-areas a {
 		display: grid;
@@ -518,7 +523,7 @@
 	}
 	/* below 1100px a row of five is too narrow for the names (English needs about 1010px, and a scrollbar
 	   takes 15px of that): one area to a line, its mark and name beside what it is about, as a table */
-	@media (min-width: 701px) and (max-width: 1100px) {
+	@media (700px < width <= 1100px) {
 		.lab-areas ul {
 			grid-template-columns: minmax(0, 1fr);
 		}
