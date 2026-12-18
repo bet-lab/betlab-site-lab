@@ -11,7 +11,8 @@
 	import { topics, type Topic } from '#lib/site/topics.js';
 	import { works } from '#lib/site/works.js';
 	import { getSite } from '../context.js';
-	import { pictures, say } from '../copy.js';
+	import { say } from '../copy.js';
+	import { altOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
 	import Readout from '../film/Readout.svelte';
@@ -175,7 +176,7 @@
 						live={a.seen}
 						near={a.near}
 						eager={k === 0}
-						alt={pictures[f.id][lang]}
+						alt={altOf(f.id, site.search)[lang]}
 						bare
 						driven={!calm}
 						bind:reading={readings[k]}

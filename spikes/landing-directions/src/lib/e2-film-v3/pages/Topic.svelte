@@ -7,7 +7,8 @@
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
 	import { getSite } from '../context.js';
-	import { pictures, say } from '../copy.js';
+	import { say } from '../copy.js';
+	import { altOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
 	import Readout from '../film/Readout.svelte';
@@ -38,7 +39,7 @@
 
 <div class="area" style:--tone={inkOf(topic.id)}>
 	<section class="head" data-film>
-		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={pictures[topic.id][lang]} bind:reading /></div>
+		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} bind:reading /></div>
 		<div class="shade"></div>
 		<div class="wrap low">
 			<div class="words">

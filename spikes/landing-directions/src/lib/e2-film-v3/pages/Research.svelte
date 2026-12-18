@@ -4,7 +4,8 @@
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
 	import { getSite } from '../context.js';
-	import { pictures, say } from '../copy.js';
+	import { say } from '../copy.js';
+	import { altOf } from '../film/alts.js';
 	import Frame from '../Frame.svelte';
 	import { inkOf } from '../film/index.js';
 	import Held from '../Held.svelte';
@@ -42,7 +43,7 @@
 					<p class="papers">
 						<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
 					</p>
-					<p class="sees">{pictures[topic.id][lang]}</p>
+					<p class="sees">{altOf(topic.id, site.search)[lang]}</p>
 				</div>
 			</li>
 		{/each}
