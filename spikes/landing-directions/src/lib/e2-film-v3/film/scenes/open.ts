@@ -1,9 +1,16 @@
 // The opening frame: a row of condensing units on a roof, the city behind. The sky is the film's
 // own; the units take colour one after another along the row, each as deep as the heat it is
 // rejecting now, and the air above the row wavers with that heat.
+//
+// `?open=a|b|c` on the page's address draws the frame another way instead (open-thermal.ts,
+// open-plume.ts, open-load.ts); without it the frame is drawn as below. The address is read when the
+// frame is built, so a link that leaves it off shows the frame as below again.
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
-import { U, clamp, rng, type Scene } from '../types.js';
+import { U, clamp, rng, type Run, type Scene } from '../types.js';
+import { load as byLoad } from './open-load.js';
+import { plume } from './open-plume.js';
+import { thermal } from './open-thermal.js';
 
 const N = meta.open.units;
 const B = [...meta.open.unit_runs.map((r) => r[0]), meta.open.unit_runs[N - 1][1]].map((v) => (v / 1920).toFixed(5)).join(', ');
@@ -55,14 +62,10 @@ void main() {
 	o = vec4(finish(under(c, p), p), 1.0);
 }`;
 
-export const open: Scene = {
-	stem: 'open',
-	more: { uMore: 'e.png' },
+const now = {
 	frag,
-	focus: [0.4, 0.74],
-	upright: [0.03, 0, 0.5, 1],
-	ink: { l: 0.62, c: 0.19, h: 30 },
-	create(gl, prog, shown) {
+	more: { uMore: 'e.png' } as Record<string, string>,
+	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean): Run {
 		const u = U(gl, prog);
 		const r = rng(77031);
 		// Each unit follows the building's load in its own time: some run hard while others idle.
@@ -80,5 +83,28 @@ export const open: Scene = {
 			},
 			reading: () => ({ title: '', rows: [], chart: { kind: 'bars', bars: [], mark: 0 } })
 		};
+	}
+};
+
+/** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. */
+const way = () => {
+	if (typeof location === 'undefined') return now;
+	const v = new URLSearchParams(location.search).get('open');
+	return v === 'a' ? thermal : v === 'b' ? plume : v === 'c' ? byLoad : now;
+};
+
+export const open: Scene = {
+	stem: 'open',
+	get more() {
+		return way().more;
+	},
+	get frag() {
+		return way().frag;
+	},
+	focus: [0.4, 0.74],
+	upright: [0.03, 0, 0.5, 1],
+	ink: { l: 0.62, c: 0.19, h: 30 },
+	create(gl, prog, shown) {
+		return way().create(gl, prog, shown);
 	}
 };
