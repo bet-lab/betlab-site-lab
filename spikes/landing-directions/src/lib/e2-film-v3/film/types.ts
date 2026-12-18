@@ -40,6 +40,10 @@ export type Scene = {
 	upright: [number, number, number, number];
 	/** OKLCH of the colour laid on: for the panel and the page around it. */
 	ink: { l: number; c: number; h: number };
+	/** A frame with a photograph of its own: where its loop of film sits in that photograph (x, y,
+	 *  width, height, 0..1) and whether the film carries a matte. Without it, the frame's entry in
+	 *  `meta` says. */
+	film?: { box: readonly number[]; matte: number };
 	/** `shown`: the frame has been seen with its reading already, so nothing need arrive again.
 	 *  `again`: ask for one more frame — for something the model loads after it is made (a mask, a
 	 *  texture of words), which a frame held still (motion reduced) would otherwise never show. */

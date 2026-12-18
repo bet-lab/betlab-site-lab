@@ -37,6 +37,8 @@ export const photo = (id: SceneId, upright = false) => `${stemOf(id, upright)}.w
 
 /** Where the frame's loop of film sits in the wide photograph, and whether it carries a matte. */
 export const filmOf = (id: SceneId) => {
+	const own = scenes[id].film;
+	if (own) return own;
 	const m = (meta as unknown as Record<string, { film: readonly number[]; matte: number }>)[id === 'probabilistic' ? 'prob' : id];
 	return { box: m.film, matte: m.matte };
 };
