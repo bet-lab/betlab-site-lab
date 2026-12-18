@@ -24,17 +24,25 @@ const width = (s: string) => [...s].reduce((n, ch) => n + (/[\u3131-\ud7a3]/.tes
 /** words, counting each word of a ' · ' list and not the dots */
 const words = (s: string) => s.split(/[\s\u00a0]+/).filter((w) => w && w !== '·').length;
 
+/** an institution's word, also inside a word already joined by no-break spaces ('National\u00a0University') */
+const institution = (w: string | undefined) => !!w && w.split('\u00a0').some((p) => INSTITUTION.test(bare(p)));
+
 /** the words, with the ones that must not part joined by no-break spaces */
 function tokens(text: string): string[] {
 	const ws = text
-		.replace(/[ \t\r\n]+/g, ' ')
 		.replace(/ · /g, '\u00a0·\u00a0')
 		.replace(/\b(Prof\.|Dr\.) /g, '$1\u00a0')
 		.split(' ')
 		.filter(Boolean);
+	/** the capitalized words from `k` on, as far as they run */
+	const run = (k: number) => {
+		const r: string[] = [];
+		while (capital(ws[k])) r.push(ws[k++]);
+		return r;
+	};
 	const out: string[] = [];
 	for (let i = 0; i < ws.length; i++) {
-		if (INSTITUTION.test(bare(ws[i]))) {
+		if (institution(ws[i])) {
 			// the name around it: capitalized words before, and after (with 'of', 'for' … between capitals);
 			// a word before is taken back only while it is still a piece of its own (not already joined)
 			let a = i;
@@ -47,7 +55,10 @@ function tokens(text: string): string[] {
 			for (;;) {
 				if (/[,;:.]$/.test(ws[b])) break;
 				if (capital(ws[b + 1])) b++;
-				else if (capital(ws[b]) && IN_NAME.has(bare(ws[b + 1] ?? '')) && capital(ws[b + 2])) b += 2;
+				// a joining word goes on only into words that are not another institution's name
+				// ('… Institute of Science and Technology', but not '… University and Yale University')
+				else if (capital(ws[b]) && IN_NAME.has(bare(ws[b + 1] ?? '')) && capital(ws[b + 2]) && !run(b + 2).some(institution))
+					b += 2;
 				else break;
 			}
 			out.splice(j);
@@ -71,14 +82,16 @@ export type Piece = { text: string; keep: boolean };
  * at least 20 characters (a fair part of its long lines): its lines are long enough to break anywhere.
  */
 export function phrases(text: string, min = 12, max = 28): Piece[] {
-	if (!text.trim()) return [];
+	text = text.replace(/[ \t\r\n]+/g, ' ').trim();
+	if (!text) return [];
 	const long = width(text) > 3 * max;
 	if (long) min = Math.max(min, 20);
 	const ws = tokens(text);
 	const groups: string[][] = [];
 	ws.forEach((w, i) => {
 		const prev = ws[i - 1];
-		const name = IN_NAME.has(bare(w)) && capital(prev) && capital(ws[i + 1]);
+		// a joining word inside a name ('Journal of Building …'), but not one between two institutions' names
+		const name = IN_NAME.has(bare(w)) && capital(prev) && capital(ws[i + 1]) && !institution(prev) && !institution(ws[i + 1]);
 		const opens = i > 0 && (/[,;:.!?]$/.test(prev) || (OPEN.has(bare(w)) && !OPEN.has(bare(prev)) && !name));
 		if (opens || !groups.length) groups.push([w]);
 		else groups[groups.length - 1].push(w);
