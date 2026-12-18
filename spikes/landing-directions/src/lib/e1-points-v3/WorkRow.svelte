@@ -7,6 +7,7 @@
 	import { authorNames, keepUnits, venueName } from '#lib/people-kit/words.js';
 	import AreaMark from './AreaMark.svelte';
 	import Parts from './Parts.svelte';
+	import { getSite } from './context.js';
 	import { titleParts, venueParts } from './paper.js';
 
 	// `dated` is false where the list is already in years
@@ -14,9 +15,11 @@
 
 	const areas = $derived(topicsOf(work));
 	const names = $derived(areas.map((id) => topics.find((x) => x.id === id)?.name).join(', '));
-	// the title and where it appeared break between their phrases, and the year stays with the name's last words
-	const title = $derived(titleParts(keepUnits(work.title)));
-	const venue = $derived(venueParts(venueName(work.venue), dated ? work.year : undefined));
+	// the title and where it appeared break between their phrases, and the year stays with the name's last words;
+	// their widths are those of the page's face (the Korean pages draw them in Pretendard)
+	const site = getSite();
+	const title = $derived(titleParts(keepUnits(work.title), site.lang));
+	const venue = $derived(venueParts(venueName(work.venue), dated ? work.year : undefined, site.lang));
 </script>
 
 <li lang="en" class:stack>

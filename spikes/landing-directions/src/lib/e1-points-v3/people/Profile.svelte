@@ -170,15 +170,15 @@
 											{#each ids as id (id)}<AreaMark area={id} />{/each}
 										</span>
 										{#if w.doi}
-											<a class="title" href="https://doi.org/{w.doi}" rel="external"><Parts parts={titleParts(keepUnits(w.title))} /></a>
+											<a class="title" href="https://doi.org/{w.doi}" rel="external"><Parts parts={titleParts(keepUnits(w.title), lang)} /></a>
 										{:else}
-											<span class="title"><Parts parts={titleParts(keepUnits(w.title))} /></span>
+											<span class="title"><Parts parts={titleParts(keepUnits(w.title), lang)} /></span>
 										{/if}
 										<div class="meta">
 											<p class="by">
 												{#each authorNames(w.authors) as a, i (i)}{i ? ' ' : ''}<span class="nw">{a}</span>{/each}
 											</p>
-											<p class="in"><Parts parts={venueParts(venueName(w.venue))} /></p>
+											<p class="in"><Parts parts={venueParts(venueName(w.venue), undefined, lang)} /></p>
 										</div>
 									</li>
 								{/each}
