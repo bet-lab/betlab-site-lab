@@ -8,7 +8,7 @@
 	import Stage from '../Stage.svelte';
 	import { getSite } from '../context.js';
 	import { e3, fieldLabel, sceneLabel, trialLabel } from '../copy.js';
-	import { sceneOf, type SceneId, type Trial } from '../scenes.js';
+	import { TRIAL_LETTERS, sceneOf, type SceneId, type Trial } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -25,7 +25,7 @@
 		const out: Partial<Record<SceneId, Trial>> = {};
 		for (const [id, key] of Object.entries(ASKS)) {
 			const v = q.get(key ?? '');
-			if (v === 'a' || v === 'b' || v === 'c') out[id as SceneId] = v;
+			if ((TRIAL_LETTERS as readonly string[]).includes(v ?? '')) out[id as SceneId] = v as Trial;
 		}
 		return out;
 	});

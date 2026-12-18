@@ -133,7 +133,9 @@ export type Layer = 'line' | 'field';
  * A trial version of a scene's computed layer on the landing (`?geo=` for renewables, `?ai=` for AI),
  * shown side by side before one is kept. '' is the default.
  */
-export type Trial = '' | 'a' | 'b' | 'c';
+/** the letters a trial version may have in the address (a scene uses the ones it has drawn) */
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
+export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 export type PainterSetup = {
 	layer: Layer;
