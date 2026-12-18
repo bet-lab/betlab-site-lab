@@ -178,6 +178,13 @@ const field = (t: number) => {
 	return c < 0 ? [70, 150, 220, Math.min(0.82, -c * 0.95)] : [240, 120, 50, Math.min(0.82, c * 0.95)];
 };
 
+/**
+ * The first composition's moment. Every house has drawn (or given) the same way for the stretch the
+ * ground settles over (0.3–2.4), so the field shows; at 0.9 the draws had just changed sign and the
+ * settled field all but cancelled (two houses: about a ninth of the colour the motion shows).
+ */
+const STILL = 2.4;
+
 const makeGround: MakePainter = ({ front, frame, layer }) => {
 	const P = PLACES[frame];
 	let view: View | undefined;
@@ -214,7 +221,7 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 				const jy = yy + (Math.random() - 0.5) * 2.4;
 				dots.push({ x: jx, y: jy, gx: (jx / v.W) * (NX - 1), gy: ((jy - y.top) / (y.foot - y.top)) * (NY - 1), j: Math.random() });
 			}
-		settle(0.9);
+		settle(STILL);
 	};
 
 	const demand = (h: number, t: number) => {
@@ -365,7 +372,7 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 		resize(v) {
 			view = v;
 			layout(v);
-			clock = 0.9;
+			clock = STILL;
 		},
 		frame(_t, dt) {
 			if (!view) return;
@@ -385,7 +392,9 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 			draw(clock);
 		},
 		still() {
-			draw(0.9);
+			// the ground and the pipes stand at the same moment: the one the motion had reached, or the
+			// first composition's (STILL, set on every resize)
+			draw(clock);
 		}
 	};
 };
