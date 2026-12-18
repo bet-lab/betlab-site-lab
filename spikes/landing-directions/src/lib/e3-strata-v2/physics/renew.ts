@@ -164,34 +164,64 @@ export const makeRenew: MakePainter = (setup) => {
 };
 
 /**
- * The same loop with the whole cut-away ground as its temperature field (`field`, the landing's): a
- * smooth field like a thermal image of the section. The field follows each house's draw with the
- * ground's slowness: it relaxes towards what the boreholes put in or take out, so a cooled patch
- * stays a while after its house stops. The boreholes are pipes (U-tubes, 3px), the shared pipe 4px,
- * and what they carry moves in them.
+ * The landing's ground (`field`): the cut-away ground as a temperature field and the boreholes as
+ * pipes, over the seasons. In summer the houses' heat pumps put their heat into the ground; in winter
+ * they take heat back out, and the ground round the boreholes warms and cools. Nothing moves inside
+ * the pipes: what they carry shows as a pipe or the ground changing colour as a whole. Three trial
+ * versions (`?geo=`, scenes.ts `Trial`):
+ * - `a` the pipes: thick U-tubes that fill with the season's colour at each turn of the season, from
+ *   the top down one leg and up the other; the ground close round each follows a moment later
+ * - `b` the ground: heat spreads from the boreholes by conduction (the heat equation on the section),
+ *   so each season's warmth or cold moves outwards while the next begins at the pipes, and the ground
+ *   keeps rings of the seasons before; the pipes stay ink
+ * - `c` the season: all the ground under the houses turns warm in summer and cool in winter, slowly,
+ *   with the pipes in the season's colour and the season named above the cut
  */
 const NX = 120;
 const NY = 40;
 /** cool – neutral – warm, as a thermal camera's diverging scale on the soil: the cool and warm ends */
 const FIELD_COOL = [70, 150, 220] as const;
 const FIELD_WARM = [240, 120, 50] as const;
+const INK = [34, 36, 40] as const;
+/** the version shown when the landing names none */
+const GEO_DEFAULT = 'a';
 
+/** a year, s */
+const PERIOD = 10;
+/** the season: +1 summer (heat into the ground), −1 winter; each held a while, then turning */
+const season = (t: number) => Math.tanh(3 * Math.sin((2 * Math.PI * t) / PERIOD)) / Math.tanh(3);
+/** the last turn of the season at or before t, and whether it turned to summer */
+const turnOf = (t: number) => {
+	const n = Math.floor(t / (PERIOD / 2));
+	return { at: n * (PERIOD / 2), summer: n % 2 === 0 };
+};
 /**
- * The first composition's moment. Every house has drawn (or given) the same way for the stretch the
- * ground settles over (0.3–2.4), so the field shows; at 0.9 the draws had just changed sign and the
- * settled field all but cancelled (two houses: about an eighth of the colour the motion shows).
+ * The first composition's moment, per version: `a` and `c` in the middle of summer (the pipes full,
+ * the ground warm); `b` just after summer has begun again, so the warmth at the pipes stands inside the
+ * winter's cold, which has moved out.
  */
-const STILL = 2.4;
+const STILL = { a: PERIOD + 2.6, b: 2 * PERIOD + 2, c: PERIOD + 2.6 } as const;
+/** `a`: how long the season's colour takes to fill the pipes, s */
+const FILL = 2.4;
 
-const makeGround: MakePainter = ({ front, frame }) => {
+const mix = (a: readonly number[], b: readonly number[], k: number) => a.map((x, i) => Math.round(x + (b[i] - x) * k));
+const rgba = (c: readonly number[], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
 	const P = PLACES[frame];
+	const kind = (trial || GEO_DEFAULT) as 'a' | 'b' | 'c';
 	let view: View | undefined;
-	let clock = 0;
+	let clock: number = STILL[kind];
 	let xs: number[][] = [];
 	let y = { top: 0, pipe: 0, bottom: 0, foot: 0 };
 	let ends: [number, number] = [0, 0];
 	let risers: number[] = [];
-	const T = new Float32Array(NX * NY);
+	/** the distance between neighbouring boreholes, px */
+	let gap = 40;
+	let T = new Float32Array(NX * NY);
+	let U = new Float32Array(NX * NY);
+	/** `a` · `c`: how much each cell feels the boreholes; `b`: the cells the boreholes pass through */
+	let w = new Float32Array(NX * NY);
 	const img = typeof document === 'undefined' ? null : document.createElement('canvas');
 	if (img) {
 		img.width = NX;
@@ -199,76 +229,108 @@ const makeGround: MakePainter = ({ front, frame }) => {
 	}
 	const ictx = img?.getContext('2d');
 	const data = ictx?.createImageData(NX, NY);
-	let bits: { s: number; speed: number }[] = [];
-	let tubes: { h: number; i: number; s: number }[] = [];
+	const sans = '600 15px "Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
 
-	/** per house, how much each cell of the field feels its boreholes (fixed for a box) */
-	let reach: Float32Array[] = [];
+	const rowY = (j: number) => y.top + (j / (NY - 1)) * (y.foot - y.top);
+
 	const weigh = (v: View) => {
-		const sx = (xs[0][1] - xs[0][0] || 40) * 0.75;
-		const mid = (y.pipe + y.bottom) / 2;
-		const sy = (y.bottom - y.pipe) * 0.55;
-		const across = new Float32Array(NY);
-		for (let j = 0; j < NY; j++) {
-			const yy = y.top + (j / (NY - 1)) * (y.foot - y.top);
-			across[j] = Math.exp(-((yy - mid) ** 2) / (2 * sy * sy));
-		}
-		reach = xs.map((row) => {
-			const w = new Float32Array(NX * NY);
-			for (const x of row)
-				for (let i = 0; i < NX; i++) {
-					const dx = (i / (NX - 1)) * v.W - x;
-					if (Math.abs(dx) > sx * 3) continue;
-					const fx = Math.exp(-(dx * dx) / (2 * sx * sx)) * 0.62;
-					for (let j = 0; j < NY; j++) if (across[j] >= 0.01) w[j * NX + i] += across[j] * fx;
+		w = new Float32Array(NX * NY);
+		const all = xs.flat();
+		if (kind === 'b') {
+			for (const x of all) {
+				const i = Math.round((x / v.W) * (NX - 1));
+				if (i < 0 || i >= NX) continue;
+				for (let j = 0; j < NY; j++) {
+					const yy = rowY(j);
+					if (yy >= y.pipe && yy <= y.bottom) w[j * NX + i] = 1;
 				}
-			return w;
-		});
+			}
+			return;
+		}
+		// `a`: close round each borehole; `c`: the whole ground under the houses
+		const sx = gap * (kind === 'a' ? 0.32 : 1.1);
+		const mid = (y.pipe + y.bottom) / 2;
+		const sy = (y.bottom - y.pipe) * (kind === 'a' ? 0.5 : 0.85);
+		for (let j = 0; j < NY; j++) {
+			const yy = rowY(j);
+			const fy = Math.exp(-((yy - mid) ** 2) / (2 * sy * sy));
+			if (fy < 0.01) continue;
+			for (let i = 0; i < NX; i++) {
+				const xx = (i / (NX - 1)) * v.W;
+				let f = 0;
+				for (const x of all) {
+					const dx = xx - x;
+					if (Math.abs(dx) < sx * 3) f += Math.exp(-(dx * dx) / (2 * sx * sx));
+				}
+				w[j * NX + i] = fy * Math.min(1, f * (kind === 'a' ? 1 : 0.55));
+			}
+		}
+	};
+
+	/** `b`: one step of the heat equation, the boreholes held at the season's temperature */
+	const conduct = (t: number, dt: number) => {
+		const v = view;
+		if (!v) return;
+		const dx = v.W / (NX - 1);
+		const dy = Math.max(1, (y.foot - y.top) / (NY - 1));
+		// spreads past the next borehole in a season
+		const D = 0.09 * gap * gap;
+		const n = Math.max(1, Math.ceil((D * dt * (2 / (dx * dx) + 2 / (dy * dy))) / 0.8));
+		const h = dt / n;
+		const ax = (D * h) / (dx * dx);
+		const ay = (D * h) / (dy * dy);
+		const s = season(t);
+		const hold = Math.min(1, dt * 6);
+		for (let k = 0; k < w.length; k++) if (w[k]) T[k] += (s - T[k]) * hold;
+		for (let m = 0; m < n; m++) {
+			for (let j = 0; j < NY; j++) {
+				const up = j > 0 ? -NX : 0;
+				const down = j < NY - 1 ? NX : 0;
+				for (let i = 0; i < NX; i++) {
+					const k = j * NX + i;
+					const c = T[k];
+					const l = i > 0 ? T[k - 1] : c;
+					const r = i < NX - 1 ? T[k + 1] : c;
+					U[k] = c + ax * (l + r - 2 * c) + ay * (T[k + up] + T[k + down] - 2 * c) - c * 0.025 * h;
+				}
+			}
+			const swap = T;
+			T = U;
+			U = swap;
+		}
+	};
+
+	/** `a` · `c`: the ground follows the season with its slowness */
+	const follow = (t: number, k: number) => {
+		const s = season(t);
+		for (let i = 0; i < T.length; i++) T[i] += (s * w[i] - T[i]) * k;
+	};
+
+	const advance = (t: number, dt: number) => {
+		if (kind === 'b') conduct(t, dt);
+		else follow(t, Math.min(1, dt * (kind === 'a' ? 0.9 : 0.6)));
+	};
+
+	/** the ground as it stands at t, from a season before (or two, for the rings of `b`) */
+	const settle = (t: number) => {
+		T.fill(0);
+		const from = t - (kind === 'b' ? 2 * PERIOD : PERIOD);
+		const step = 1 / 20;
+		for (let u = from; u < t; u += step) advance(u, step);
 	};
 
 	const layout = (v: View) => {
 		xs = P.houses.map((h) => h.map((u) => px(v, [u, 0])[0]));
 		y = { top: px(v, [0, P.top])[1], pipe: px(v, [0, P.pipe])[1], bottom: px(v, [0, P.bottom])[1], foot: v.H };
-		weigh(v);
+		gap = Math.max(12, xs[0][1] - xs[0][0]);
 		ends = [xs[0][0], xs[xs.length - 1][xs[0].length - 1]];
 		risers = P.risers.map((u) => px(v, [u, 0])[0]);
-		const nb = Math.round((ends[1] - ends[0]) / 16);
-		bits = Array.from({ length: nb }, (_, i) => ({ s: i / nb, speed: 0.06 }));
-		tubes = xs.flatMap((row, h) => row.flatMap((_, i) => [0, 0.5].map((s) => ({ h, i, s }))));
-		settle(STILL);
+		weigh(v);
+		settle(clock);
 	};
 
-	const demand = (h: number, t: number) => {
-		const n = P.houses.length;
-		return Math.sin(t * 0.55 + (h / Math.max(1, n - 1)) * Math.PI);
-	};
-
-	/** where the ground is heading: each borehole draws (heating: cooler) or gives (cooling: warmer) */
-	const target = (t: number, out: Float32Array) => {
-		out.fill(0);
-		reach.forEach((w, h) => {
-			const d = -demand(h, t);
-			for (let k = 0; k < w.length; k++) out[k] += d * w[k];
-		});
-	};
-	const goal = new Float32Array(NX * NY);
-	const relax = (t: number, k: number) => {
-		target(t, goal);
-		for (let i = 0; i < T.length; i++) T[i] += (goal[i] - T[i]) * k;
-	};
-	const settle = (t: number) => {
-		T.fill(0);
-		for (let n = 0; n < 6; n++) relax(t - (6 - n) * 0.35, 0.45);
-	};
-
-	const draw = (t: number) => {
-		const ctx = front;
-		ctx.save();
-		ctx.setTransform(1, 0, 0, 1, 0, 0);
-		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-		ctx.restore();
-		if (!view || !img || !ictx || !data) return;
-		const v = view;
+	const field = (ctx: CanvasRenderingContext2D, v: View, most: number, gain: number) => {
+		if (!img || !ictx || !data) return;
 		const px4 = data.data;
 		for (let i = 0; i < T.length; i++) {
 			const c = Math.max(-1, Math.min(1, T[i]));
@@ -278,7 +340,7 @@ const makeGround: MakePainter = ({ front, frame }) => {
 			px4[i * 4 + 2] = end[2];
 			// the field fades in over the cut's top edge, under the grass line
 			const j = Math.floor(i / NX);
-			px4[i * 4 + 3] = Math.round(Math.min(0.82, Math.abs(c) * 0.95) * 255 * Math.min(1, j / 3));
+			px4[i * 4 + 3] = Math.round(Math.min(most, Math.abs(c) * gain) * 255 * Math.min(1, j / 3));
 		}
 		ictx.putImageData(data, 0, 0);
 		ctx.save();
@@ -286,87 +348,153 @@ const makeGround: MakePainter = ({ front, frame }) => {
 		ctx.imageSmoothingQuality = 'high';
 		ctx.drawImage(img, 0, y.top, v.W, y.foot - y.top);
 		ctx.restore();
-		// the pipes
-		ctx.lineCap = 'round';
-		ctx.strokeStyle = 'rgba(34,36,40,0.72)';
-		ctx.lineWidth = 3;
+	};
+
+	/** the U-tubes (legs `leg` px either side of the borehole's line) and the shared pipe */
+	const tubes = (ctx: CanvasRenderingContext2D, leg: number) => {
 		ctx.beginPath();
 		for (const row of xs)
 			for (const x of row) {
-				ctx.moveTo(x - 2.5, y.pipe);
-				ctx.lineTo(x - 2.5, y.bottom);
-				ctx.lineTo(x + 2.5, y.bottom);
-				ctx.lineTo(x + 2.5, y.pipe);
+				ctx.moveTo(x - leg, y.pipe);
+				ctx.lineTo(x - leg, y.bottom);
+				ctx.lineTo(x + leg, y.bottom);
+				ctx.lineTo(x + leg, y.pipe);
 			}
-		ctx.stroke();
-		ctx.lineWidth = 4.5;
+	};
+	const header = (ctx: CanvasRenderingContext2D) => {
 		ctx.beginPath();
-		ctx.moveTo(ends[0] - 8, y.pipe);
-		ctx.lineTo(ends[1] + 8, y.pipe);
+		ctx.moveTo(ends[0] - 10, y.pipe);
+		ctx.lineTo(ends[1] + 10, y.pipe);
 		for (const x of risers) {
 			ctx.moveTo(x, y.top - 2);
 			ctx.lineTo(x, y.pipe);
 		}
+	};
+
+	const drawA = (ctx: CanvasRenderingContext2D, t: number) => {
+		const { at, summer } = turnOf(t);
+		const now = summer ? FIELD_WARM : FIELD_COOL;
+		const was = summer ? FIELD_COOL : FIELD_WARM;
+		const f = Math.max(0, Math.min(1, (t - at) / FILL));
+		const leg = 5;
+		ctx.lineJoin = 'round';
+		// the casing
+		ctx.lineCap = 'round';
+		ctx.strokeStyle = rgba(INK, 0.82);
+		ctx.lineWidth = 8;
+		tubes(ctx, leg);
 		ctx.stroke();
-		// what the boreholes carry: down one leg, up the other, coloured by what it takes from the ground
-		const len = 2 * (y.bottom - y.pipe);
-		for (const b of tubes) {
-			const d = -demand(b.h, t);
-			const x = xs[b.h][b.i];
-			const at = b.s * len;
-			const [bx, by] = at < len / 2 ? [x - 2.5, y.pipe + at] : [x + 2.5, y.bottom - (at - len / 2)];
-			ctx.fillStyle = d > 0 ? `rgba(244,124,52,${0.5 + 0.5 * Math.abs(d)})` : `rgba(70,152,226,${0.5 + 0.5 * Math.abs(d)})`;
-			ctx.beginPath();
-			ctx.arc(bx, by, 2.6, 0, Math.PI * 2);
-			ctx.fill();
-		}
-		// the shared pipe carries the difference across
-		const net = xs.map((_, h) => demand(h, t));
-		for (const b of bits) {
-			const x = ends[0] + b.s * (ends[1] - ends[0]);
-			let nearest = 0;
-			let best = Infinity;
-			xs.forEach((row, h) => {
-				const c = (row[0] + row[row.length - 1]) / 2;
-				if (Math.abs(c - x) < best) {
-					best = Math.abs(c - x);
-					nearest = h;
+		ctx.lineWidth = 10;
+		header(ctx);
+		ctx.stroke();
+		// the shared pipe turns first, evenly along its length (the first third of the fill)
+		const fh = Math.min(1, f * 3);
+		ctx.strokeStyle = rgba(mix(was, now, fh), 0.95);
+		ctx.lineWidth = 6;
+		header(ctx);
+		ctx.stroke();
+		// the U-tubes: last season's colour, then this season's filling in from the top, down and up
+		ctx.lineCap = 'butt';
+		ctx.lineWidth = 5;
+		ctx.strokeStyle = rgba(was, 0.95);
+		tubes(ctx, leg);
+		ctx.stroke();
+		const fu = Math.max(0, Math.min(1, (f - 0.25) / 0.75));
+		if (fu > 0) {
+			const len = 2 * (y.bottom - y.pipe) + 2 * leg;
+			ctx.strokeStyle = rgba(now, 0.95);
+			ctx.setLineDash([Math.max(0.01, fu * len), len * 2]);
+			for (const row of xs)
+				for (const x of row) {
+					ctx.beginPath();
+					ctx.moveTo(x - leg, y.pipe);
+					ctx.lineTo(x - leg, y.bottom);
+					ctx.lineTo(x + leg, y.bottom);
+					ctx.lineTo(x + leg, y.pipe);
+					ctx.stroke();
 				}
-			});
-			const heat = -net[nearest];
-			ctx.fillStyle = heat > 0 ? 'rgba(244,124,52,0.95)' : 'rgba(70,152,226,0.95)';
-			ctx.beginPath();
-			ctx.arc(x, y.pipe, 3.4, 0, Math.PI * 2);
-			ctx.fill();
+			ctx.setLineDash([]);
+		}
+	};
+
+	const drawB = (ctx: CanvasRenderingContext2D) => {
+		ctx.lineJoin = 'round';
+		ctx.lineCap = 'round';
+		ctx.strokeStyle = rgba(INK, 0.78);
+		ctx.lineWidth = 4;
+		tubes(ctx, 3);
+		ctx.stroke();
+		ctx.lineWidth = 5;
+		header(ctx);
+		ctx.stroke();
+	};
+
+	const SEASON = {
+		summer: { en: 'Summer: heat goes into the ground', ko: '여름 — 열을 땅에 넣어 둡니다' },
+		winter: { en: 'Winter: heat comes back out of the ground', ko: '겨울 — 땅에서 열을 꺼내 씁니다' }
+	};
+	const drawC = (ctx: CanvasRenderingContext2D, v: View, t: number) => {
+		const s = season(t);
+		const tone = mix(INK, s > 0 ? FIELD_WARM : FIELD_COOL, Math.abs(s));
+		ctx.lineJoin = 'round';
+		ctx.lineCap = 'round';
+		ctx.strokeStyle = rgba(tone, 0.9);
+		ctx.lineWidth = 5;
+		tubes(ctx, 3.5);
+		ctx.stroke();
+		ctx.lineWidth = 6;
+		header(ctx);
+		ctx.stroke();
+		// the season, named above the cut (fading out and in as it turns)
+		const a = Math.max(0, (Math.abs(s) - 0.35) / 0.65);
+		if (a <= 0) return;
+		const words = SEASON[s > 0 ? 'summer' : 'winter'][lang];
+		ctx.font = sans;
+		ctx.textBaseline = 'alphabetic';
+		const x = Math.max(14, Math.min(ends[0], v.W - ctx.measureText(words).width - 14));
+		const yy = y.top - 12;
+		ctx.lineWidth = 4;
+		ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`;
+		ctx.strokeText(words, x, yy);
+		ctx.fillStyle = rgba(INK, 0.95 * a);
+		ctx.fillText(words, x, yy);
+	};
+
+	const draw = (t: number) => {
+		const ctx = front;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+		ctx.restore();
+		if (!view) return;
+		const v = view;
+		if (kind === 'a') {
+			field(ctx, v, 0.62, 0.8);
+			drawA(ctx, t);
+		} else if (kind === 'b') {
+			field(ctx, v, 0.72, 1.25);
+			drawB(ctx);
+		} else {
+			field(ctx, v, 0.6, 0.75);
+			drawC(ctx, v, t);
 		}
 	};
 
 	return {
 		resize(v) {
 			view = v;
+			clock = STILL[kind];
 			layout(v);
-			clock = STILL;
 		},
 		frame(_t, dt) {
 			if (!view) return;
 			clock += dt;
-			relax(clock, Math.min(1, dt * 1.1));
-			const n = P.houses.length;
-			const dir = Math.sign(demand(n - 1, clock) - demand(0, clock)) || 1;
-			for (const b of bits) {
-				b.s += dir * b.speed * dt;
-				if (b.s > 1) b.s -= 1;
-				if (b.s < 0) b.s += 1;
-			}
-			for (const b of tubes) {
-				b.s += dt * 0.35;
-				if (b.s > 1) b.s -= 1;
-			}
+			advance(clock, dt);
 			draw(clock);
 		},
 		still() {
 			// the ground and the pipes stand at the same moment: the one the motion had reached, or the
-			// first composition's (STILL, set on every resize)
+			// first composition's (set on every resize)
 			draw(clock);
 		}
 	};

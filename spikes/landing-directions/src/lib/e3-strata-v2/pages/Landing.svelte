@@ -7,8 +7,8 @@
 	import type { Attachment } from 'svelte/attachments';
 	import Stage from '../Stage.svelte';
 	import { getSite } from '../context.js';
-	import { e3, fieldLabel, sceneLabel } from '../copy.js';
-	import { sceneOf, type SceneId } from '../scenes.js';
+	import { e3, fieldLabel, sceneLabel, trialLabel } from '../copy.js';
+	import { sceneOf, type SceneId, type Trial } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -18,8 +18,21 @@
 	const site = getSite();
 	const lang = $derived(site.lang);
 
+	/** the trial versions asked for in the address (`?geo=` renewables, `?ai=` AI; scenes.ts `Trial`) */
+	const ASKS: Partial<Record<SceneId, string>> = { renew: 'geo', ai: 'ai' };
+	const trials = $derived.by(() => {
+		const q = new URLSearchParams(site.search);
+		const out: Partial<Record<SceneId, Trial>> = {};
+		for (const [id, key] of Object.entries(ASKS)) {
+			const v = q.get(key ?? '');
+			if (v === 'a' || v === 'b' || v === 'c') out[id as SceneId] = v;
+		}
+		return out;
+	});
+	const trialOf = (id: SceneId): Trial => trials[id] ?? '';
+
 	/** what an area's scene shows, for readers who cannot see it, as its computed layer is drawn here */
-	const labelOf = (id: SceneId) => fieldLabel[id] ?? sceneLabel[id];
+	const labelOf = (id: SceneId) => trialLabel[id]?.[trialOf(id)] ?? fieldLabel[id] ?? sceneLabel[id];
 
 	const papers = works.filter((w) => w.type === 'journal').slice(0, 4);
 	const latest = news.slice(0, 5);
@@ -224,6 +237,7 @@
 					live={liveArea(k)}
 					sizes="(max-aspect-ratio: 1/1) 100vw, 67vw"
 					layer="field"
+					trial={trialOf(sceneOf[topic.id])}
 					drift={calm ? 0 : (s - (START + k * STEP + WIPE)) * 34 + next * 30}
 					lift={calm ? 0 : -next * 18}
 					class="fill"

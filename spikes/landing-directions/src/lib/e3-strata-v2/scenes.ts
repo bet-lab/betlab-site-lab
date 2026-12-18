@@ -126,8 +126,15 @@ export type Painter = {
  */
 export type Layer = 'line' | 'field';
 
+/**
+ * A trial version of a scene's computed layer on the landing (`?geo=` for renewables, `?ai=` for AI),
+ * shown side by side before one is kept. '' is the default.
+ */
+export type Trial = '' | 'a' | 'b' | 'c';
+
 export type PainterSetup = {
 	layer: Layer;
+	trial: Trial;
 	back: CanvasRenderingContext2D;
 	front: CanvasRenderingContext2D;
 	frame: FrameId;

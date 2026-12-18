@@ -5,7 +5,7 @@
 	// so that they stay on them. The motion runs only while the stage is on screen.
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
-	import { FRAMES, TALL, fit, focus, keep, media, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId } from './scenes.js';
+	import { FRAMES, TALL, fit, focus, keep, media, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -19,6 +19,7 @@
 		vt,
 		at,
 		layer = 'line',
+		trial = '',
 		class: cls = ''
 	}: {
 		id: SceneId;
@@ -39,6 +40,8 @@
 		at?: Pt;
 		/** how the computed layer is drawn (scenes.ts) */
 		layer?: Layer;
+		/** a trial version of the computed layer (scenes.ts `Trial`) */
+		trial?: Trial;
 		class?: string;
 	} = $props();
 
@@ -71,7 +74,7 @@
 		let made: FrameId | undefined;
 		// the language the painter writes its words in (the exergy readout)
 		let madeIn: string | undefined;
-		let madeAs: Layer | undefined;
+		let madeAs: string | undefined;
 		// set when the stage is taken down: an observer's entry queued before that must not start it again
 		let gone = false;
 		let visible = false;
@@ -100,11 +103,11 @@
 		const make = () => {
 			const frame: FrameId = tall.matches ? 'V' : 'L';
 			const dpr = size();
-			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== layer) {
-				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, dpr: { back: dpr.bd, front: dpr.fd } });
+			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== `${layer}${trial}`) {
+				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, trial, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
-				madeAs = layer;
+				madeAs = `${layer}${trial}`;
 			}
 			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : fV));
 			if (calm.matches) painter.still();
@@ -167,7 +170,7 @@
 		// `live` changes come through the effect below
 		poke = () => {
 			// a page in the other language reuses the stage: the painter is made again in it
-			if (painter && (madeIn !== site.lang || madeAs !== layer)) make();
+			if (painter && (madeIn !== site.lang || madeAs !== `${layer}${trial}`)) make();
 			ready();
 			loop();
 		};
@@ -187,6 +190,7 @@
 		void live;
 		void site.lang;
 		void layer;
+		void trial;
 		poke?.();
 	});
 </script>
