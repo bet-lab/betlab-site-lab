@@ -8,6 +8,7 @@
 	import { media } from './context.js';
 	import { inkOf, photo, scenes, still } from './film/index.js';
 	import type { SceneId } from './film/types.js';
+	import { look } from './tone.svelte.js';
 
 	let {
 		id,
@@ -53,6 +54,15 @@
 >
 	<img class="bare" src={media(photo(id))} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
 	<img class="read" src={media(still(id))} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+	{#if look.tone === 'b'}
+		<!-- look b: the coloured thing's light, spilled round it — what the reading adds to the bare
+		     photograph, blurred and laid on as light (e2.css) -->
+		<span class="read glow" aria-hidden="true">
+			<img src={media(photo(id))} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+			<img src={media(still(id))} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+			<img src={media(still(id))} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+		</span>
+	{/if}
 	<span class="sweep" aria-hidden="true"></span>
 </span>
 

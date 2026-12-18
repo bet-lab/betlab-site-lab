@@ -14,6 +14,7 @@
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 	import { depart, forget } from './motion.js';
+	import { look, readTone } from './tone.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -22,6 +23,7 @@
 	let search = $state('');
 	afterNavigate(() => {
 		search = location.search;
+		readTone();
 	});
 	// This follows the reader from one language to the other, and hands the document back as it was
 	// on leaving the site.
@@ -133,7 +135,7 @@
 	<link rel="icon" href="data:," />
 </svelte:head>
 
-<div class="e2 e2v3" lang={at.lang}>
+<div class="e2 e2v3" lang={at.lang} data-tone={look.tone || undefined}>
 	<a class="skip" href="#content">{t.skip[at.lang]}</a>
 	<Header />
 	<main id="content">

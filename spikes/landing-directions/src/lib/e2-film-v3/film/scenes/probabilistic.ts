@@ -21,16 +21,19 @@ void main() {
 		int k = int(texelFetch(uMore, ivec2(p * vec2(textureSize(uMore, 0))), 0).r * 255.0 + 0.5);
 		vec4 s = texelFetch(uState, ivec2(k, 0), 0);
 		// The room's own light: on in the photograph when its chain is on.
-		c = mix(c, texture(uOn, p).rgb, d.r * s.r);
+		c = mix(c, grade(texture(uOn, p).rgb), d.r * s.r);
 		float amt = d.r * come(d.g);
-		vec3 lab = toLab(c);
 		float depth = s.g;
-		float L = lab.x * mix(1.0, 0.86, depth) + 0.2 * depth * (1.0 - lab.x);
-		c = mix(c, lch(L, 0.2 * (0.16 + 0.84 * depth), 298.0), amt * (0.5 + 0.42 * depth));
+		if (uTone > 0.5) c = tint(c, amt * (0.5 + 0.42 * depth), 0.2 * (0.16 + 0.84 * depth), 298.0, depth);
+		else {
+			vec3 lab = toLab(c);
+			float L = lab.x * mix(1.0, 0.86, depth) + 0.2 * depth * (1.0 - lab.x);
+			c = mix(c, lch(L, 0.2 * (0.16 + 0.84 * depth), 298.0), amt * (0.5 + 0.42 * depth));
+		}
 		c += brink(d.g) * d.r * vec3(0.1, 0.07, 0.16);
 		c = grain(c, amt);
 	}
-	o = vec4(under(c, p), 1.0);
+	o = vec4(finish(under(c, p), p), 1.0);
 }`;
 
 export const probabilistic: Scene = {

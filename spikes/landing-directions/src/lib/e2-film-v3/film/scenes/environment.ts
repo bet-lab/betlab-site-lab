@@ -66,7 +66,7 @@ void main() {
 		c = stain(c, amt * (0.42 + 0.5 * cool), cool, 197.0, 0.115, 1.12, 0.3);
 		c += brink(d.g) * d.r * (1.0 - m.b) * vec3(0.03, 0.1, 0.11);
 	}
-	o = vec4(grain(under(c, p), amt), 1.0);
+	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
 export const environment: Scene = {

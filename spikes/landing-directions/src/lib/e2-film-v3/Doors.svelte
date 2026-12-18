@@ -13,6 +13,7 @@
 	import Held from './Held.svelte';
 	import { nameParts } from './lines.js';
 	import { carry, thinned } from './motion.js';
+	import { look } from './tone.svelte.js';
 
 	let { items }: { items: Topic[] } = $props();
 
@@ -64,6 +65,14 @@
 					<span class="pan">
 						<img class="bare" src={media(photo(topic.id, true))} alt="" loading="lazy" decoding="async" />
 						<img class="read" src={media(still(topic.id, 'p'))} alt="" loading="lazy" decoding="async" />
+						{#if look.tone === 'b'}
+							<!-- look b: the coloured thing's light, spilled round it (e2.css) -->
+							<span class="read glow" aria-hidden="true">
+								<img src={media(photo(topic.id, true))} alt="" loading="lazy" decoding="async" />
+								<img src={media(still(topic.id, 'p'))} alt="" loading="lazy" decoding="async" />
+								<img src={media(still(topic.id, 'p'))} alt="" loading="lazy" decoding="async" />
+							</span>
+						{/if}
 					</span>
 					<span class="sweep" aria-hidden="true"></span>
 				</span>

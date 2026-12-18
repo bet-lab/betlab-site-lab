@@ -37,7 +37,7 @@ void main() {
 		c = stain(c, amt * (0.3 + 0.66 * load), load, 30.0, 0.19, 0.76, 0.1);
 		c = grain(c, amt);
 	}
-	o = vec4(under(c, p), 1.0);
+	o = vec4(finish(under(c, p), p), 1.0);
 }`;
 
 export const open: Scene = {

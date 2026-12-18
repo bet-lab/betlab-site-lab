@@ -72,7 +72,7 @@ void main() {
 		glow = max(glow, exp(-r * r / (px * px * 260.0)) * on * 0.6);
 	}
 	c = mix(c, ink, clamp(lines * 0.95 + glow * 0.42, 0.0, 1.0));
-	o = vec4(grain(under(c, p), max(amt, glow)), 1.0);
+	o = vec4(finish(grain(under(c, p), max(amt, glow)), p), 1.0);
 }`;
 
 export const ai: Scene = {

@@ -23,12 +23,15 @@ void main() {
 		float left = mix(uEx[i], uEx[i + 1], x - float(i));
 		// The dense core keeps its exergy longest.
 		float deep = pow(left * (0.3 + 0.7 * smoothstep(0.12, 0.7, dens)), 1.45);
-		vec3 lab = toLab(c);
-		vec3 t = lch(lab.x * mix(1.0, 0.7, deep * smoothstep(0.3, 0.7, lab.x)), 0.25 * deep * smoothstep(0.0, 0.3, lab.x), 28.0);
-		c = mix(c, t, amt);
+		if (uTone > 0.5) c = tint(c, amt, 0.25 * deep, 28.0, deep);
+		else {
+			vec3 lab = toLab(c);
+			vec3 t = lch(lab.x * mix(1.0, 0.7, deep * smoothstep(0.3, 0.7, lab.x)), 0.25 * deep * smoothstep(0.0, 0.3, lab.x), 28.0);
+			c = mix(c, t, amt);
+		}
 		c += brink(d.g) * dens * vec3(0.16, 0.05, 0.03);
 	}
-	o = vec4(grain(under(c, p), amt), 1.0);
+	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
 export const exergy: Scene = {

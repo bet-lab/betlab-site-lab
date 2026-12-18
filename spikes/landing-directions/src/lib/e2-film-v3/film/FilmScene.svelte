@@ -14,6 +14,7 @@
 	import { VS } from './glsl.js';
 	import { UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { noGL, type Reading, type Run, type SceneId } from './types.js';
+	import { look, toneIndex } from '../tone.svelte.js';
 
 	let {
 		scene,
@@ -48,6 +49,13 @@
 
 	const site = getSite();
 	const def = $derived(scenes[scene]);
+	/** How much of a thing's light spills round it in look b (none for the room's air, which fills it). */
+	const HALO: Record<SceneId, number> = { open: 0.6, probabilistic: 0.2, ai: 0.4, exergy: 0.45, renewable: 0.8, environment: 0 };
+	/** How far a frame's coloured thing, as a whole, moves toward the lightness of its colour at full
+	 *  depth in the looks (OKLab L): a dark roof or dark glass is lifted to a light gold or violet, the
+	 *  light units and steam stay where they are. Set by eye against the plates (their coloured parts
+	 *  measure L 0.30–0.68). */
+	const LIFT: Record<SceneId, number> = { open: 0, probabilistic: 0.22, ai: 0.2, exergy: -0.02, renewable: 0.28, environment: 0.15 };
 
 	let host: HTMLElement;
 	let canvas: HTMLCanvasElement | undefined = $state();
@@ -97,6 +105,7 @@
 		let buf: WebGLBuffer | null = null;
 		let vao: WebGLVertexArrayObject | null = null;
 		let textures: WebGLTexture[] = [];
+		let blur: WebGLSampler | null = null;
 		let loc: Record<string, WebGLUniformLocation | null> = {};
 		let raf = 0;
 		let token = 0;
@@ -189,6 +198,10 @@
 			gl.uniform1f(loc.uClip, clip);
 			gl.uniform1f(loc.uRead, shown);
 			gl.uniform1f(loc.uHasVideo, filmed && moving ? 1 : 0);
+			gl.uniform1f(loc.uTone, toneIndex(untrack(() => look.tone)));
+			gl.uniform3f(loc.uInk, d.ink.l, d.ink.c, d.ink.h);
+			gl.uniform1f(loc.uHalo, HALO[untrack(() => scene)]);
+			gl.uniform1f(loc.uLift, LIFT[untrack(() => scene)]);
 			run.frame(moving ? clock : 6, moving ? dt : 0, clip);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 			if (!drawn) drawn = true;
@@ -230,6 +243,7 @@
 			if (gl) {
 				run?.dispose?.();
 				for (const t of textures) gl.deleteTexture(t);
+				if (blur) gl.deleteSampler(blur);
 				if (prog) gl.deleteProgram(prog);
 				if (buf) gl.deleteBuffer(buf);
 				if (vao) gl.deleteVertexArray(vao);
@@ -245,6 +259,7 @@
 			buf = null;
 			vao = null;
 			textures = [];
+			blur = null;
 			filmTex = null;
 			filmed = false;
 			fresh = false;
@@ -334,7 +349,7 @@
 				const at = c.getAttribLocation(prog, 'aXY');
 				c.enableVertexAttribArray(at);
 				c.vertexAttribPointer(at, 2, c.FLOAT, false, 0, 0);
-				for (const n of ['uRes', 'uCrop', 'uMap', 'uFilm', 'uMatte', 'uPar', 'uTime', 'uClip', 'uRead', 'uHasVideo']) loc[n] = c.getUniformLocation(prog, n);
+				for (const n of ['uRes', 'uCrop', 'uMap', 'uFilm', 'uMatte', 'uPar', 'uTime', 'uClip', 'uRead', 'uHasVideo', 'uTone', 'uInk', 'uHalo', 'uLift']) loc[n] = c.getUniformLocation(prog, n);
 
 				const stem = `${d.stem}${untrack(() => upright) ? '-p' : ''}`;
 				const names = ['uBase', 'uFront', 'uData', ...Object.keys(d.more)];
@@ -364,6 +379,20 @@
 				});
 				filmUnit = names.length;
 				filmTex = texture(filmUnit, 'uVideo', null);
+				// The data texture read again through its mipmaps, on a unit of its own with a sampler that
+				// uses them (the unit that reads it as it is keeps its own filter): the light a coloured
+				// thing spills in look b.
+				const dataTex = textures[2];
+				c.activeTexture(c.TEXTURE0 + filmUnit + 1);
+				c.bindTexture(c.TEXTURE_2D, dataTex);
+				c.generateMipmap(c.TEXTURE_2D);
+				blur = c.createSampler();
+				c.samplerParameteri(blur, c.TEXTURE_MIN_FILTER, c.LINEAR_MIPMAP_LINEAR);
+				c.samplerParameteri(blur, c.TEXTURE_MAG_FILTER, c.LINEAR);
+				c.samplerParameteri(blur, c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE);
+				c.samplerParameteri(blur, c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE);
+				c.bindSampler(filmUnit + 1, blur);
+				c.uniform1i(c.getUniformLocation(prog!, 'uDataBlur'), filmUnit + 1);
 				const film = filmOf(untrack(() => scene));
 				c.uniform4f(loc.uFilm, film.box[0], film.box[1], film.box[2], film.box[3]);
 				c.uniform1f(loc.uMatte, film.matte);
@@ -451,7 +480,8 @@
 				void driven;
 				void read;
 				void site.lang;
-				// Only the five above wake this; what settling reads and writes is its own business.
+				void look.tone;
+				// Only the six above wake this; what settling reads and writes is its own business.
 				untrack(() => {
 					if (!run && told !== site.lang) tell();
 					settle();

@@ -30,13 +30,20 @@ void main() {
 		float flow = abs(uGround);
 		// The ground's store: a warmth round each borehole that widens as the store fills.
 		float halo = smoothstep(1.0 - (0.25 + 0.75 * uStore), 1.0, m.g) * on;
-		c = stain(c, halo * 0.42, 0.35 + 0.65 * uStore, 72.0, 0.12, 1.18, 0.12);
+		// (In the looks the ground and the plant room move less toward the colour's lightness than the
+		// roof does: they are not what the light falls on.)
+		if (uTone > 0.5) c = tintAt(c, halo * 0.42, 0.12 * (0.35 + 0.65 * uStore), 72.0, 0.35 + 0.65 * uStore, 0.08);
+		else c = stain(c, halo * 0.42, 0.35 + 0.65 * uStore, 72.0, 0.12, 1.18, 0.12);
 		float net = m.r * on;
-		c = mix(c, lch(0.84, 0.14, 76.0), net * (0.3 + 0.5 * flow));
-		c = stain(c, m.b * on * 0.7, 0.3 + 0.7 * flow, 72.0, 0.15, 1.05, 0.2);
+		// The pipes: a flat line of colour as the film was made; in the looks, the colour in the light on
+		// the ground they run under, so they do not sit on it like a sticker.
+		if (uTone > 0.5) c = tintAt(c, net * (0.45 + 0.5 * flow), 0.15, 76.0, 0.3 + 0.7 * flow, 0.08);
+		else c = mix(c, lch(0.84, 0.14, 76.0), net * (0.3 + 0.5 * flow));
+		if (uTone > 0.5) c = tintAt(c, m.b * on * 0.7, 0.15 * (0.3 + 0.7 * flow), 72.0, 0.3 + 0.7 * flow, 0.08);
+		else c = stain(c, m.b * on * 0.7, 0.3 + 0.7 * flow, 72.0, 0.15, 1.05, 0.2);
 		amt = max(amt, max(halo, net));
 	}
-	o = vec4(grain(under(c, p), amt), 1.0);
+	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
 export const renewable: Scene = {
