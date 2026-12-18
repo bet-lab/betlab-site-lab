@@ -35,21 +35,37 @@ const dash = (w: string) => /^[\u2013\u2014-]$/.test(w);
 /** a part of a text: kept on one line (`keep`), or a longer phrase in its clusters (`inner`), `em` wide */
 export type Part = { text: string; keep: boolean; inner?: Part[]; em?: number };
 
-/** the advance of each letter, in em, in the face the lists are set in (Hanken Grotesk, at the titles' weight) */
-const LOWER = [54, 58, 52, 58, 54, 34, 52, 55, 23, 23, 54, 27, 83, 55, 58, 58, 58, 41, 47, 35, 55, 53, 75, 53, 53, 47];
-const UPPER = [65, 60, 71, 68, 58, 56, 73, 68, 25, 55, 64, 50, 84, 68, 75, 56, 78, 60, 57, 59, 66, 66, 96, 65, 61, 59];
-const advance = (ch: string) => {
+/** the advance of each letter, in em, in the face the lists are set in (Hanken Grotesk, at the titles' and the
+ *  names' weights, in both engines): the wider of the two, rounded up */
+const LOWER = [55, 59, 52, 59, 54, 34, 52, 56, 24, 24, 54, 27, 84, 56, 58, 59, 59, 42, 47, 36, 56, 53, 75, 53, 53, 48];
+const UPPER = [65, 61, 71, 69, 59, 57, 74, 69, 26, 56, 65, 50, 85, 68, 75, 56, 78, 61, 57, 59, 66, 66, 97, 65, 61, 59];
+/** the other signs, measured the same way */
+const SIGNS: [string, number][] = [
+	[' .,:;\'()[]{}!|`\u00a0\u2018\u2019', 0.27],
+	['-\u2013/_*"\u00b0\u00b2\u00b3\u00b7', 0.42],
+	['\\\u201c\u201d', 0.46],
+	['$+<=>~^?\u00d7\u2212\u00b5\u03b1', 0.6],
+	['\u2026', 0.68],
+	['&#', 0.7],
+	['%', 0.75],
+	['@', 0.88],
+	['\u2014', 1.06]
+];
+const SIGN = new Map(SIGNS.flatMap(([cs, w]) => [...cs].map((c) => [c, w] as const)));
+const advance = (ch: string): number => {
 	const c = ch.charCodeAt(0);
 	if (c >= 97 && c <= 122) return LOWER[c - 97] / 100;
 	if (c >= 65 && c <= 90) return UPPER[c - 65] / 100;
 	if (c >= 48 && c <= 57) return 0.56;
-	if (/[\s.,:;'()]/.test(ch)) return 0.26;
-	if (/[-\u2013]/.test(ch)) return 0.42;
-	return 0.6;
+	const w = SIGN.get(ch);
+	if (w !== undefined) return w;
+	// a letter with a mark is as wide as the letter; anything else counts as a full em
+	const base = ch.normalize('NFD')[0];
+	return base !== ch ? advance(base) : 1;
 };
-/** the width of a text in em, a little over what the face draws (1–5% over, measured on every longer phrase
- *  of the lists in both engines), so a phrase is moved whole only to a line that surely holds it */
-const em = (s: string) => 1.02 * [...s].reduce((n, ch) => n + advance(ch), 0);
+/** the width of a text in em, a little (1%) over the sum of its letters, for what joins them, so a phrase is
+ *  moved whole only to a line that surely holds it */
+const em = (s: string) => 1.01 * [...s].reduce((n, ch) => n + advance(ch), 0);
 
 /** the words in clusters a line never breaks inside: a leading word with the word after it ('of a hybrid'),
  *  a word ending in a hyphen with what follows ('inter- and intra-individual'), a dash with the word after
@@ -100,13 +116,17 @@ const text = (g: string[][]) => g.map((c) => c.join(' ')).join(' ');
 const words = (g: string[][]) => g.flat().length;
 
 /** a phrase as a part: kept whole if no wider than `max`, else one that moves to the next line whole,
- *  inside which the clusters are kept, and its last ones, two words or more and about `min` characters,
- *  stay together (so where it runs on, no line of it holds its last word alone: 'Test)') */
+ *  inside which the clusters are kept, and its last ones stay together, so that where it runs on no line of
+ *  it holds its last word alone ('Test)'): the words after its last hyphened word, the noun they lead to
+ *  ('Privacy-preserving | transfer learning framework'), where `max` holds them, else two words or more of
+ *  about `min` characters */
 function part(g: string[][], max: number, min: number): Part {
 	const t = text(g);
 	if (width(t) <= max) return { text: t, keep: true };
 	let k = g.length - 1;
-	while (k > 0 && (words(g.slice(k)) < 2 || width(text(g.slice(k))) < min) && width(text(g.slice(k - 1))) <= max) k--;
+	const h = g.findLastIndex((c, i) => i < g.length - 1 && /\p{L}[-\u2013]\p{L}/u.test(c[c.length - 1]));
+	if (h >= 0 && words(g.slice(h + 1)) >= 2 && width(text(g.slice(h + 1))) <= max) k = h + 1;
+	else while (k > 0 && (words(g.slice(k)) < 2 || width(text(g.slice(k))) < min) && width(text(g.slice(k - 1))) <= max) k--;
 	if (words(g.slice(k)) < 2) k = g.length;
 	const inner: Part[] = g.slice(0, k).map((c) => ({ text: c.join(' '), keep: c.length > 1 || /[-\u2013]/.test(c[0]) }));
 	if (k < g.length) inner.push({ text: text(g.slice(k)), keep: true });
