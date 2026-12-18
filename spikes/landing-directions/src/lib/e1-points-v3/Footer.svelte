@@ -70,9 +70,11 @@
 		color: var(--ink-2);
 		font-size: 15px;
 	}
+	/* the sitemap is never narrower than its names, nor its columns than theirs: between 901 and 1122px
+	   the longest names folded onto two lines. Where they fit, the shares are as they were */
 	.grid {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+		grid-template-columns: minmax(0, 1fr) minmax(max-content, 1.5fr);
 		gap: 40px clamp(32px, 6vw, 96px);
 		padding-block: 56px 48px;
 	}
@@ -94,7 +96,7 @@
 	}
 	.cols {
 		display: grid;
-		grid-template-columns: 1.6fr 1fr 1fr;
+		grid-template-columns: minmax(max-content, 1.6fr) minmax(max-content, 1fr) minmax(max-content, 1fr);
 		gap: 28px 32px;
 	}
 	.name {
