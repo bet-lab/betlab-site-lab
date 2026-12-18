@@ -129,7 +129,7 @@ Software 쪽의 도구 목록은 한 줄에 도구 이름과 설명 · 언어와
 
 ## 논문 줄 — 제목과 학술지 이름도 뜻의 마디에서
 
-논문 목록(Publications, 분야 쪽 다섯, 랜딩의 최근 논문, 구성원 프로필)의 제목과 학술지 · 학회 이름은 브라우저가 칸 폭에 맞춰 앞에서부터 채웠다. 그래서 이름 하나가 마디 가운데서 갈리거나(Journal of the Korean Society for ⏎ Geothermal and Hydrothermal Energy) 줄이 뒤를 이끄는 낱말(of · the · and)로 끝났다. 읽는 글이라 두 줄 균형보다 뜻의 마디를 먼저 둔다.
+논문 목록(Publications, 분야 쪽 다섯, 랜딩의 최근 논문, 구성원 프로필)의 제목과 학술지 · 학회 이름은 마디를 보지 않고 칸 폭으로만 줄을 나눴다(서지 줄과 프로필의 제목은 줄을 고르게 나누고 서지의 끝을 한 덩어리로 묶었지만, 그 사이는 칸이 차는 곳에서 끊겼다). 그래서 이름 하나가 마디 가운데서 갈리거나(Journal of the Korean Society for ⏎ Geothermal and Hydrothermal Energy) 줄이 뒤를 이끄는 낱말(of · the · and)로 끝났다. 읽는 글이라 두 줄 균형보다 뜻의 마디를 먼저 둔다.
 
 - 제목과 이름은 `paper.ts`가 마디로 나누고 `Parts.svelte`가 그린다. 줄은 마디 사이에서만 바뀐다 — 쉼표 · 쌍점 · 쌍반점 뒤, 줄표 앞(with buildings ⏎ – Recent development), 마디를 여는 낱말(of · for · with · during · using 등) 앞, 낱말이 둘 이상인 괄호 앞((Transactions of AIJ)). and · or · vs.는 앞 마디에 이끄는 낱말(of · the 등)을 빼고도 낱말이 둘 이상일 때만 마디를 연다. 그래서 짝은 갈리지 않는다(Heat and Mass Transfer, Operation and control strategies).
 - 가장 좁은 칸에 드는 마디는 한 줄에 둔다(제목 32자 · 17.5em, 이름 34자 · 18.5em까지 — 가장 좁은 칸은 제목 17.78em, 이름 18.9em). 더 긴 마디는 어림한 폭을 em으로 올린 값(24.03em이면 25em) 이상으로 칸이 넓은 폭에서 통째로 다음 줄로 간다(inline-block — 칸 폭을 container query로 재어 견준다). 칸이 그보다 좁거나 마디의 폭이 48em을 넘으면, 마디는 다른 글처럼 이어 흐르되 그 안의 덩어리 사이에서만 줄을 바꾼다. 통째로 옮긴 마디도 링크 밑줄을 그대로 단다.
