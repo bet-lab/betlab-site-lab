@@ -358,7 +358,7 @@
    for them (the language link at 0.78 the dimmest) to hold 4.5:1 over the brightest sky, and fading
    out a little below its foot — so it reads wherever it stands over the film, the frames keep no band
    of their own across their top, and the rest of the photograph keeps its blacks. */
-.e2v3[data-tone] header.top.dark:not(.slate, .solid)::before {
+:root[data-e2-tone] .e2v3 header.top.dark:not(.slate, .solid)::before {
 	opacity: 1;
 	inset: 0 0 -84px 0;
 	background: linear-gradient(
@@ -376,30 +376,30 @@
 /* The looks (?tone=a|b|c, tone.svelte.ts) on the frames that are pictures rather than film: the doors,
    the frames of the inner pages, the small signs. Both pictures are graded as the film's shader grades
    the photograph; the still with its colour is laid over the bare photograph by its colour alone, so
-   the photograph's own light stays under it. Under this version's class only. */
-.e2v3[data-tone] :is(.frame, .pan) {
+   the photograph's own light stays under it. Under this version's class only, and only with a look on the document (tone.svelte.ts). */
+:root[data-e2-tone] .e2v3 :is(.frame, .pan) {
 	isolation: isolate;
 }
-.e2v3[data-tone='a'] :is(.frame, .pan) > img,
-.e2v3[data-tone='a'] :is(header .shot, .sign) > img {
+:root[data-e2-tone='a'] .e2v3 :is(.frame, .pan) > img,
+:root[data-e2-tone='a'] .e2v3 :is(header .shot, .sign) > img {
 	filter: brightness(0.9) contrast(1.14) saturate(1.6);
 }
-.e2v3[data-tone='b'] :is(.frame, .pan) > img,
-.e2v3[data-tone='b'] :is(header .shot, .sign) > img {
+:root[data-e2-tone='b'] .e2v3 :is(.frame, .pan) > img,
+:root[data-e2-tone='b'] .e2v3 :is(header .shot, .sign) > img {
 	filter: brightness(0.76) contrast(1.16) saturate(1.45);
 }
-.e2v3[data-tone='c'] :is(.frame, .pan) > img,
-.e2v3[data-tone='c'] :is(header .shot, .sign) > img {
+:root[data-e2-tone='c'] .e2v3 :is(.frame, .pan) > img,
+:root[data-e2-tone='c'] .e2v3 :is(header .shot, .sign) > img {
 	filter: brightness(0.9) contrast(1.22) saturate(1.3);
 }
-.e2v3[data-tone='a'] :is(.frame, .pan) > img.read,
-.e2v3[data-tone='b'] :is(.frame, .pan) > img.read {
+:root[data-e2-tone='a'] .e2v3 :is(.frame, .pan) > img.read,
+:root[data-e2-tone='b'] .e2v3 :is(.frame, .pan) > img.read {
 	mix-blend-mode: color;
 }
 /* b: the light of the coloured thing. Inside the glow, the reading over the bare photograph by their
    difference leaves how much the reading adds — the coloured thing, nothing of the grey — and the
    reading once more by its colour alone gives that its hue; blurred, it is laid on as light. */
-.e2v3[data-tone='b'] :is(.frame, .pan) > .glow {
+:root[data-e2-tone='b'] .e2v3 :is(.frame, .pan) > .glow {
 	position: absolute;
 	inset: 0;
 	isolation: isolate;
@@ -407,14 +407,14 @@
 	filter: blur(12px) brightness(1.6) saturate(1.3);
 	opacity: 0.8;
 }
-.e2v3[data-tone='b'] :is(.frame, .pan) > .glow > img:nth-child(2) {
+:root[data-e2-tone='b'] .e2v3 :is(.frame, .pan) > .glow > img:nth-child(2) {
 	mix-blend-mode: difference;
 }
-.e2v3[data-tone='b'] :is(.frame, .pan) > .glow > img:nth-child(3) {
+:root[data-e2-tone='b'] .e2v3 :is(.frame, .pan) > .glow > img:nth-child(3) {
 	mix-blend-mode: color;
 }
 /* c: the same colour by its hue alone, over the deeper, harder photograph — less of it than in a. */
-.e2v3[data-tone='c'] :is(.frame, .pan) > img.read {
+:root[data-e2-tone='c'] .e2v3 :is(.frame, .pan) > img.read {
 	mix-blend-mode: color;
 	opacity: 0.82;
 }

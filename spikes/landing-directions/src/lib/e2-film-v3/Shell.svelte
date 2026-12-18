@@ -14,7 +14,7 @@
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 	import { depart, forget } from './motion.js';
-	import { look, readTone } from './tone.svelte.js';
+	import { EARLY_TONE, dropTone, readTone } from './tone.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -33,6 +33,7 @@
 			document.documentElement.lang = 'en';
 		};
 	});
+	$effect(() => dropTone);
 	setSite({
 		get lang() {
 			return at.lang;
@@ -133,9 +134,11 @@
 	     a page that stays when the head line switches the language -->
 	<meta name="description" content={say.about[at.lang]} />
 	<link rel="icon" href="data:," />
+	<!-- the look of ?tone=, on the document before the page is drawn (tone.svelte.ts) -->
+	{@html EARLY_TONE}
 </svelte:head>
 
-<div class="e2 e2v3" lang={at.lang} data-tone={look.tone || undefined}>
+<div class="e2 e2v3" lang={at.lang}>
 	<a class="skip" href="#content">{t.skip[at.lang]}</a>
 	<Header />
 	<main id="content">

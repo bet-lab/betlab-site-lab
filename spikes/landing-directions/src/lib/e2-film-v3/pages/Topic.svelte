@@ -352,12 +352,12 @@
 	}
 	/* The looks (?tone=): as on the landing's film, the shade stands only round the words in their
 	   corner; the head line carries its own band (e2.css). */
-	:global(.e2v3[data-tone]) .head .shade {
+	:global(:root[data-e2-tone] .e2v3) .head .shade {
 		background:
 			radial-gradient(ellipse 60% 64% at 0% 100%, rgb(11 15 19 / 0.82), rgb(11 15 19 / 0.52) 44%, rgb(11 15 19 / 0) 100%);
 	}
 	@media (max-width: 900px) and (orientation: portrait) {
-		:global(.e2v3[data-tone]) .head .shade {
+		:global(:root[data-e2-tone] .e2v3) .head .shade {
 			background: none;
 		}
 	}

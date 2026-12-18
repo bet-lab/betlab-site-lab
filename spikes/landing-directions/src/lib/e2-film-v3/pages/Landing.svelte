@@ -586,17 +586,17 @@
 	/* The looks (?tone=): the shade stands only where words stand on the frame — a pool round the words
 	   in their corner (the head line carries its own band, e2.css) — so the rest of the photograph keeps
 	   its own blacks rather than a grey film over them. */
-	:global(.e2v3[data-tone]) .scene .shade {
+	:global(:root[data-e2-tone] .e2v3) .scene .shade {
 		background:
 			radial-gradient(ellipse 60% 64% at 0% 100%, rgb(11 15 19 / 0.82), rgb(11 15 19 / 0.52) 44%, rgb(11 15 19 / 0) 100%);
 	}
-	:global(.e2v3[data-tone]) .scene.first .shade {
+	:global(:root[data-e2-tone] .e2v3) .scene.first .shade {
 		background:
 			radial-gradient(ellipse 70% 66% at 0% 0%, rgb(11 15 19 / 0.82), rgb(11 15 19 / 0.58) 50%, rgb(11 15 19 / 0) 100%);
 	}
 	@media (max-width: 900px) and (orientation: portrait) {
-		:global(.e2v3[data-tone]) .scene .shade,
-		:global(.e2v3[data-tone]) .scene.first .shade {
+		:global(:root[data-e2-tone] .e2v3) .scene .shade,
+		:global(:root[data-e2-tone] .e2v3) .scene.first .shade {
 			background: none;
 		}
 	}
