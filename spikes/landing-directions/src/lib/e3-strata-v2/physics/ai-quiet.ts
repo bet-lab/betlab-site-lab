@@ -38,6 +38,9 @@ const TAU = Math.PI * 2;
 const INK = (a: number) => `hsla(214, 26%, 27%, ${a})`;
 const MIST = (a: number) => `hsla(212, 30%, 42%, ${a})`;
 const BLUE = (a: number) => `hsla(210, 48%, 47%, ${a})`;
+/** the same two colours whole, for the many dots that set their strength with globalAlpha instead */
+const MIST_1 = MIST(1);
+const BLUE_1 = BLUE(1);
 const GLOW = (a: number) => `hsla(204, 74%, 58%, ${a})`;
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -307,6 +310,12 @@ export const makeQuiet = ({ front }: PainterSetup, kind: Quiet, spots: readonly 
 		ctx.arc(x, y, r, 0, TAU);
 		ctx.fill();
 	};
+	/** a dot in one whole colour at strength `a`, so that hundreds of dots a frame make no new colour strings */
+	const spot = (ctx: Ctx, colour: string, a: number, x: number, y: number, r: number) => {
+		ctx.fillStyle = colour;
+		ctx.globalAlpha = a;
+		dot(ctx, x, y, r);
+	};
 
 	// ── d · stipple ────────────────────────────────────────────────────────────────────────────────
 	/** `d`: readings rise (0–3.2 s) · gather at now · spread into the forecast (2.6–5) · decisions drift down (5–7.4) · hold · fade */
@@ -344,8 +353,7 @@ export const makeQuiet = ({ front }: PainterSetup, kind: Quiet, spots: readonly 
 				// loose in the middle of the way, gathered at both ends
 				const [x, y] = aside(r, ctrl, c.to, e, m.off * Math.sin(Math.PI * e) ** 0.7);
 				const w = calm ? 0 : Math.sin(k * 1.3 + m.ph) * 1.2 * Math.sin(Math.PI * e);
-				ctx.fillStyle = MIST((calm ? 0.3 : 0.44) * clamp(p * 5) * out);
-				dot(ctx, x + w, y, m.size);
+				spot(ctx, MIST_1, (calm ? 0.3 : 0.44) * clamp(p * 5) * out, x + w, y, m.size);
 			} else if (!calm) {
 				arrived++;
 				// gathered: a small knot at now that thins as it becomes the forecast
@@ -353,10 +361,10 @@ export const makeQuiet = ({ front }: PainterSetup, kind: Quiet, spots: readonly 
 				const rad = 3 + 6 * Math.exp(-since * 1.4);
 				const a = 0.16 * (1 - ease((k - 3.0) / 1.4));
 				if (a <= 0) continue;
-				ctx.fillStyle = MIST(a);
-				dot(ctx, c.nowX + m.jx * rad, c.nowY + m.jy * rad * 0.8, m.size * 0.9);
+				spot(ctx, MIST_1, a, c.nowX + m.jx * rad, c.nowY + m.jy * rad * 0.8, m.size * 0.9);
 			}
 		}
+		ctx.globalAlpha = 1;
 		// the forecast: the gathered dots spread out to the right, each to its place in the distribution
 		const right = v.W - 4;
 		for (const s of specks) {
@@ -364,9 +372,9 @@ export const makeQuiet = ({ front }: PainterSetup, kind: Quiet, spots: readonly 
 			if (p <= 0) continue;
 			const x = c.nowX + 2 + s.h * (right - c.nowX - 2);
 			const y = c.ly(x) + s.z * c.sd(x) + (calm ? 0 : Math.sin(k * 0.8 + s.ph) * 0.6 * p);
-			ctx.fillStyle = BLUE((0.56 - 0.16 * Math.abs(s.z)) * (0.35 + 0.65 * p) * out);
-			dot(ctx, c.nowX + (x - c.nowX) * p, c.nowY + (y - c.nowY) * p, s.size);
+			spot(ctx, BLUE_1, (0.56 - 0.16 * Math.abs(s.z)) * (0.35 + 0.65 * p) * out, c.nowX + (x - c.nowX) * p, c.nowY + (y - c.nowY) * p, s.size);
 		}
+		ctx.globalAlpha = 1;
 		model(ctx, c, calm ? 0.3 : Math.min(1, arrived / Math.max(1, up.length)) * (1 - ease((k - 3.2) / 1.2)));
 		// the decisions: a few dots drift back down to each machine, on the loop's inner side
 		for (const m of down) {
@@ -377,9 +385,9 @@ export const makeQuiet = ({ front }: PainterSetup, kind: Quiet, spots: readonly 
 			const e = soft(p);
 			const [x, y] = aside(c.to, bowDown(r, c.to), r, e, m.off * Math.sin(Math.PI * e) ** 0.7);
 			// each grain comes to rest on the machine, smaller as it lands, and is taken in by its light
-			ctx.fillStyle = BLUE(0.7 * clamp((1 - p) * 5) * clamp(p * 6));
-			dot(ctx, x, y, m.size * (0.55 + 0.45 * clamp((1 - p) * 4)));
+			spot(ctx, BLUE_1, 0.7 * clamp((1 - p) * 5) * clamp(p * 6), x, y, m.size * (0.55 + 0.45 * clamp((1 - p) * 4)));
 		}
+		ctx.globalAlpha = 1;
 		roofs.forEach((r, i) => {
 			const sent = calm ? 0 : Math.sin(Math.PI * clamp((k - i * 0.14 + 0.1) / 1.4)) * 0.4;
 			const told = calm ? 1 : ease((k - (6.5 + i * 0.12)) / 0.9) * out;
@@ -518,11 +526,13 @@ export const makeQuiet = ({ front }: PainterSetup, kind: Quiet, spots: readonly 
 		}
 		// the answer, as soft rings round now on the roofs' side: after each reading two open out from
 		// now (blue, faint), and each machine takes the light as they reach it
+		// a frame so short that it keeps no roof has no machine for the rings to reach: none are drawn
+		const rings = roofs.length > 0;
 		const dist = roofs.map((r) => Math.hypot(r[0] - c.nowX, r[1] - c.nowY));
 		const far = Math.max(60, ...dist) + 24;
 		const angles = roofs.map((r) => Math.atan2(r[1] - c.nowY, r[0] - c.nowX));
-		const a0 = Math.max(0.06 * Math.PI, Math.min(...angles) - 0.3);
-		const a1 = Math.min(0.94 * Math.PI, Math.max(...angles) + 0.3);
+		const a0 = rings ? Math.max(0.06 * Math.PI, Math.min(...angles) - 0.3) : 0;
+		const a1 = rings ? Math.min(0.94 * Math.PI, Math.max(...angles) + 0.3) : 0;
 		/** how far a point of the ring's outer edge, at angle `s`, is from the nearest side of the canvas but the top */
 		const room = (radius: number, s: number) => {
 			const x = c.nowX + radius * Math.cos(s);
@@ -531,7 +541,7 @@ export const makeQuiet = ({ front }: PainterSetup, kind: Quiet, spots: readonly 
 		/** a soft ring round now, `w` px wide, on the roofs' side only, fading towards both ends and
 		 *  away before it would meet the canvas's edge, so that no ring is ever seen cut */
 		const ring = (radius: number, colour: (a: number) => string, a: number, w: number) => {
-			if (radius < 4 || a <= 0.003) return;
+			if (!rings || radius < 4 || a <= 0.003) return;
 			const g = ctx.createRadialGradient(c.nowX, c.nowY, Math.max(0, radius - w), c.nowX, c.nowY, radius + w);
 			g.addColorStop(0, colour(0));
 			g.addColorStop(0.5, colour(1));
@@ -687,7 +697,7 @@ export const makeQuiet = ({ front }: PainterSetup, kind: Quiet, spots: readonly 
 				);
 			// exhale: the light falls back down to the machines, on the loop's inner side, as a fine
 			// bright line, not the wide soft light that went up, so that the two ways read apart
-			const fall = calm ? 0.7 : soft((k - 4.5) / 2.0) * 1.1;
+			const fall = calm ? 1.1 : soft((k - 4.5) / 2.0) * 1.1;
 			const on = calm ? 0.8 : clamp((k - 4.5) * 3) * (1 - ease((k - 7.0) / 1.0));
 			if (on > 0) ways(g, bowDown, w0 * 0.16, fall, true, 0.34 * on);
 		});

@@ -6,16 +6,16 @@ import type { SceneId, Trial } from './scenes.js';
 
 export const sceneLabel: Record<SceneId, Text> = {
 	open: {
-		en: 'A row of pale apartment buildings on a paved square under an overcast sky, with wind streaming over the roofs.',
-		ko: '흐린 하늘 아래 포장된 광장에 선 밝은 공동주택들, 그 지붕 위로 바람이 흐릅니다.'
+		en: 'A row of pale mid-rise buildings on a paved square under an overcast sky, with wind streaming over the roofs.',
+		ko: '흐린 하늘 아래 포장된 광장에 선 밝은 중층 건물들, 그 지붕 위로 바람이 흐릅니다.'
 	},
 	prob: {
 		en: 'Two houses in a field. Above each, samples fall and stack into a distribution: narrow over one house, wide over the other.',
 		ko: '들판의 두 집. 집마다 위에서 표본이 떨어져 분포로 쌓입니다. 한 집은 좁고, 다른 집은 넓습니다.'
 	},
 	ai: {
-		en: 'An apartment block seen from above. The machines on its roofs send signals up to a network in the sky, which feeds a forecast and sends decisions back.',
-		ko: '위에서 본 공동주택 단지. 지붕의 기기들이 하늘의 네트워크로 신호를 보내고, 네트워크는 예측을 내어 결정을 다시 기기로 보냅니다.'
+		en: 'An office complex seen from above. The machines on its roofs send signals up to a network in the sky, which feeds a forecast and sends decisions back.',
+		ko: '위에서 본 사무 건물 단지. 지붕의 기기들이 하늘의 네트워크로 신호를 보내고, 네트워크는 예측을 내어 결정을 다시 기기로 보냅니다.'
 	},
 	exergy: {
 		en: 'A terraced building. Energy runs down its terraces; its red fades at every step, from electricity at the top to grey at the ground.',
@@ -26,8 +26,8 @@ export const sceneLabel: Record<SceneId, Text> = {
 		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 짧은 보어홀이 하나의 배관을 나눠 쓰고, 땅은 어떤 집 아래에서 따뜻해지고 어떤 집 아래에서 식습니다.'
 	},
 	env: {
-		en: 'A street between apartment buildings. Wind passes over the roofs and warm air rises out of the street, coloured from cool to warm.',
-		ko: '공동주택 사이의 길. 바람이 지붕 위를 지나고, 길에서 따뜻한 공기가 올라옵니다. 찬 공기에서 따뜻한 공기까지 색으로 보입니다.'
+		en: 'A street between mid-rise buildings. Wind passes over the roofs and warm air rises out of the street, coloured from cool to warm.',
+		ko: '중층 건물 사이의 길. 바람이 지붕 위를 지나고, 길에서 따뜻한 공기가 올라옵니다. 찬 공기에서 따뜻한 공기까지 색으로 보입니다.'
 	}
 };
 
@@ -43,36 +43,36 @@ export const fieldLabel: Partial<Record<SceneId, Text>> = {
 };
 
 const AI_A = {
-	en: 'An apartment block seen from above, with a forecast of its load across the sky. In turn, the rooftop machines send their readings up to the present, the model there takes them in, a band of possible loads unfurls ahead, and its decisions come back down to each machine, which glows as it takes them.',
-	ko: '위에서 본 공동주택 단지와 하늘을 가로지르는 부하 예측. 지붕의 기기들이 잰 값을 지금의 점으로 올려 보내면, 그 점의 모델이 받아들이고, 앞으로의 가능한 부하가 띠로 펼쳐집니다. 이어서 결정이 기기마다 내려가고, 결정을 받은 기기가 빛납니다.'
+	en: 'An office complex seen from above, with a forecast of its load across the sky. In turn, the rooftop machines send their readings up to the present, the model there takes them in, a band of possible loads unfurls ahead, and its decisions come back down to each machine, which glows as it takes them.',
+	ko: '위에서 본 사무 건물 단지와 하늘을 가로지르는 부하 예측. 지붕의 기기들이 잰 값을 지금의 점으로 올려 보내면, 그 점의 모델이 받아들이고, 앞으로의 가능한 부하가 띠로 펼쳐집니다. 이어서 결정이 기기마다 내려가고, 결정을 받은 기기가 빛납니다.'
 };
 
 /** what each version of the AI scene shows; a letter the scene has not drawn is drawn as `a` (physics/ai.ts), and reads so */
 const AI: Record<Exclude<Trial, ''>, Text> = {
 	a: AI_A,
 	b: {
-		en: 'An apartment block seen from above, with a forecast of its load across the sky. Time moves on in steps: at each, the strokes from every rooftop machine brighten together as a new reading comes in, the chart slides on, the band of possible loads is redrawn from the new present, and the machines glow in answer.',
-		ko: '위에서 본 공동주택 단지와 하늘을 가로지르는 부하 예측. 시간이 한 칸씩 나아갑니다. 칸마다 새로 잰 값이 들어오며 지붕 기기들의 줄기가 함께 밝아지고, 그래프가 한 칸 밀리고, 새 지금에서 가능한 부하의 띠가 다시 그려지며, 기기들이 빛으로 답합니다.'
+		en: 'An office complex seen from above, with a forecast of its load across the sky. Time moves on in steps: at each, the strokes from every rooftop machine brighten together as a new reading comes in, the chart slides on, the band of possible loads is redrawn from the new present, and the machines glow in answer.',
+		ko: '위에서 본 사무 건물 단지와 하늘을 가로지르는 부하 예측. 시간이 한 칸씩 나아갑니다. 칸마다 새로 잰 값이 들어오며 지붕 기기들의 줄기가 함께 밝아지고, 그래프가 한 칸 밀리고, 새 지금에서 가능한 부하의 띠가 다시 그려지며, 기기들이 빛으로 답합니다.'
 	},
 	c: {
-		en: "An apartment block seen from above, with its load across the sky as a stack of layers, one for each rooftop machine. The layers arrive from their roofs one by one, a band of possible loads grows from the top of the stack, and decisions go back down to the machines, which glow as they take them.",
-		ko: '위에서 본 공동주택 단지와 하늘의 부하 그래프. 그래프는 지붕 기기마다 한 겹씩 쌓은 층입니다. 층이 제 지붕에서 하나씩 올라와 쌓이고, 쌓인 꼭대기에서 앞으로의 가능한 부하가 띠로 자라며, 결정이 기기들로 내려가 기기가 빛납니다.'
+		en: "An office complex seen from above, with its load across the sky as a stack of layers, one for each rooftop machine. The layers arrive from their roofs one by one, a band of possible loads grows from the top of the stack, and decisions go back down to the machines, which glow as they take them.",
+		ko: '위에서 본 사무 건물 단지와 하늘의 부하 그래프. 그래프는 지붕 기기마다 한 겹씩 쌓은 층입니다. 층이 제 지붕에서 하나씩 올라와 쌓이고, 쌓인 꼭대기에서 앞으로의 가능한 부하가 띠로 자라며, 결정이 기기들로 내려가 기기가 빛납니다.'
 	},
 	d: {
-		en: 'An apartment block seen from above, with its load across the sky, the past a row of dots. From each rooftop machine a loose cloud of fine dots rises and gathers at the present; the gathered dots spread out ahead into the forecast, dense where the load is likely and thinning as it widens, and blue dots come back down and settle on each machine, which takes a soft light.',
-		ko: '위에서 본 공동주택 단지와 하늘을 가로지르는 부하. 지난 부하는 점의 줄입니다. 지붕의 기기마다 고운 점이 구름처럼 피어올라 지금의 점에 모이고, 모인 점들이 앞으로 퍼져 예측이 됩니다. 일어날 법한 부하일수록 점이 빽빽하고, 멀어질수록 넓고 성기게 퍼집니다. 이어서 파란 점들이 기기마다 내려앉고, 기기가 은은하게 빛납니다.'
+		en: 'An office complex seen from above, with its load across the sky, the past a row of dots. From each rooftop machine a loose cloud of fine dots rises and gathers at the present; the gathered dots spread out ahead into the forecast, dense where the load is likely and thinning as it widens, and blue dots come back down and settle on each machine, which takes a soft light.',
+		ko: '위에서 본 사무 건물 단지와 하늘을 가로지르는 부하. 지난 부하는 점의 줄입니다. 지붕의 기기마다 고운 점이 구름처럼 피어올라 지금의 점에 모이고, 모인 점들이 앞으로 퍼져 예측이 됩니다. 일어날 법한 부하일수록 점이 빽빽하고, 멀어질수록 넓고 성기게 퍼집니다. 이어서 파란 점들이 기기마다 내려앉고, 기기가 은은하게 빛납니다.'
 	},
 	e: {
-		en: 'An apartment block seen from above, with its load across the sky. Fine threads grow from each rooftop machine and meet at the present; from there a veil of possible futures grows ahead, and the forecast’s middle line is drawn through it. The threads let go of the roofs, and one fine line grows back down to each machine, which takes a soft light.',
-		ko: '위에서 본 공동주택 단지와 하늘을 가로지르는 부하. 지붕의 기기마다 가는 실이 자라 지금의 점에서 만납니다. 거기서 앞으로 있을 수 있는 부하들이 가는 실의 다발로 펼쳐지고, 그 가운데로 예측선이 그어집니다. 실이 지붕을 놓고 거둬지면 가는 선 하나가 기기마다 내려가고, 기기가 은은하게 빛납니다.'
+		en: 'An office complex seen from above, with its load across the sky. Fine threads grow from each rooftop machine and meet at the present; from there a veil of possible futures grows ahead, and the forecast’s middle line is drawn through it. The threads let go of the roofs, and one fine line grows back down to each machine, which takes a soft light.',
+		ko: '위에서 본 사무 건물 단지와 하늘을 가로지르는 부하. 지붕의 기기마다 가는 실이 자라 지금의 점에서 만납니다. 거기서 앞으로 있을 수 있는 부하들이 가는 실의 다발로 펼쳐지고, 그 가운데로 예측선이 그어집니다. 실이 지붕을 놓고 거둬지면 가는 선 하나가 기기마다 내려가고, 기기가 은은하게 빛납니다.'
 	},
 	f: {
-		en: 'An apartment block seen from above, with its load across the sky moving steadily on: a dot for each past reading, and ahead a soft band of possible loads, deepest near the present and paler as it widens. Before each reading, a few fine dots rise from each rooftop machine to the present; the reading settles as a new dot, and faint blue rings open out from it, lighting each machine as they reach it.',
-		ko: '위에서 본 공동주택 단지와, 하늘을 가로질러 천천히 흘러가는 부하. 지난 값은 잰 때마다 점 하나이고, 앞으로의 가능한 부하는 부드러운 띠입니다. 띠는 지금 가까이에서 짙고 넓어질수록 옅어집니다. 값을 잴 때마다 기기마다 고운 점 몇이 지금의 점으로 올라옵니다. 잰 값이 새 점으로 자리 잡으면 옅은 파란 고리가 퍼져 나가 닿는 기기마다 빛을 켭니다.'
+		en: 'An office complex seen from above, with its load across the sky moving steadily on: a dot for each past reading, and ahead a soft band of possible loads, deepest near the present and paler as it widens. Before each reading, a few fine dots rise from each rooftop machine to the present; the reading settles as a new dot, and faint blue rings open out from it, lighting each machine as they reach it.',
+		ko: '위에서 본 사무 건물 단지와, 하늘을 가로질러 천천히 흘러가는 부하. 지난 값은 잰 때마다 점 하나이고, 앞으로의 가능한 부하는 부드러운 띠입니다. 띠는 지금 가까이에서 짙고 넓어질수록 옅어집니다. 값을 잴 때마다 기기마다 고운 점 몇이 지금의 점으로 올라옵니다. 잰 값이 새 점으로 자리 잡으면 옅은 파란 고리가 퍼져 나가 닿는 기기마다 빛을 켭니다.'
 	},
 	g: {
-		en: 'An apartment block seen from above, with its load across the sky. Soft light rises from the rooftop machines and gathers at the present, flows ahead as a glow that widens with the distance from now, then falls back down to the machines as a fine line, and their roofs take the light: one slow breath.',
-		ko: '위에서 본 공동주택 단지와 하늘을 가로지르는 부하. 지붕의 기기들에서 부드러운 빛이 올라와 지금의 점에 모이고, 앞으로 흘러가며 멀어질수록 넓어지는 빛의 띠가 됩니다. 그 빛이 가는 선으로 다시 기기들에 내려앉아 지붕이 밝아집니다. 느린 숨 한 번처럼.'
+		en: 'An office complex seen from above, with its load across the sky. Soft light rises from the rooftop machines and gathers at the present, flows ahead as a glow that widens with the distance from now, then falls back down to the machines as a fine line, and their roofs take the light: one slow breath.',
+		ko: '위에서 본 사무 건물 단지와 하늘을 가로지르는 부하. 지붕의 기기들에서 부드러운 빛이 올라와 지금의 점에 모이고, 앞으로 흘러가며 멀어질수록 넓어지는 빛의 띠가 됩니다. 그 빛이 가는 선으로 다시 기기들에 내려앉아 지붕이 밝아집니다. 느린 숨 한 번처럼.'
 	},
 	h: AI_A
 };
