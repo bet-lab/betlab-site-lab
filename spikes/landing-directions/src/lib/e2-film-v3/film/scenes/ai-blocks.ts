@@ -79,6 +79,46 @@ export const invert = (m: M3): M3 => {
 	const det = a * A + b * B + c * C;
 	return [A / det, D / det, G / det, B / det, E / det, H / det, C / det, F / det, I / det];
 };
+/** `invert(squareTo(q))` for q given flat (x0, y0, … x3, y3), written into `out` from `at` without
+ *  making arrays: for a map that changes every frame. */
+export const backInto = (out: Float32Array, at: number, q: ArrayLike<number>) => {
+	const x0 = q[0],
+		y0 = q[1],
+		x1 = q[2],
+		y1 = q[3],
+		x2 = q[4],
+		y2 = q[5],
+		x3 = q[6],
+		y3 = q[7];
+	const dx1 = x1 - x2,
+		dx2 = x3 - x2,
+		dx3 = x0 - x1 + x2 - x3;
+	const dy1 = y1 - y2,
+		dy2 = y3 - y2,
+		dy3 = y0 - y1 + y2 - y3;
+	const den = dx1 * dy2 - dx2 * dy1;
+	const g = (dx3 * dy2 - dx2 * dy3) / den;
+	const h = (dx1 * dy3 - dx3 * dy1) / den;
+	const a = x1 - x0 + g * x1,
+		b = x3 - x0 + h * x3,
+		c = x0;
+	const d = y1 - y0 + g * y1,
+		e = y3 - y0 + h * y3,
+		f = y0;
+	const A = e - f * h,
+		B = -(d - f * g),
+		C = d * h - e * g;
+	const det = a * A + b * B + c * C;
+	out[at] = A / det;
+	out[at + 1] = -(b - c * h) / det;
+	out[at + 2] = (b * f - c * e) / det;
+	out[at + 3] = B / det;
+	out[at + 4] = (a - c * g) / det;
+	out[at + 5] = -(a * f - c * d) / det;
+	out[at + 6] = C / det;
+	out[at + 7] = -(a * h - b * g) / det;
+	out[at + 8] = (a * e - b * d) / det;
+};
 export const apply = (m: M3, u: number, v: number): V => {
 	const w = m[6] * u + m[7] * v + m[8];
 	return [(m[0] * u + m[1] * v + m[2]) / w, (m[3] * u + m[4] * v + m[5]) / w];
@@ -122,24 +162,33 @@ const faceOf = (s: Spec, kind: Kind, top: boolean): Face => {
 	return { b: s.b, kind, top, q, n, fwd, inv: invert(fwd) };
 };
 
-/** Every face, grouped by block (a block's stair house first). */
-export const FACES: Face[] = [];
-for (let b = 0; b < 7; b++) {
-	const mine = SPECS.filter((s) => s.b === b);
-	mine.forEach((s, i) => {
-		const top = i < mine.length - 1;
-		for (const kind of [0, 1, 2] as Kind[]) FACES.push(faceOf(s, kind, top));
-	});
-}
+let made: Face[] | null = null;
+/** Every face, grouped by block (a block's stair house first). Worked out the first time it is asked
+ *  for: the page without a trial version never needs them. */
+export const faces = (): Face[] => {
+	if (made) return made;
+	made = [];
+	for (let b = 0; b < 7; b++) {
+		const mine = SPECS.filter((s) => s.b === b);
+		mine.forEach((s, i) => {
+			const top = i < mine.length - 1;
+			for (const kind of [0, 1, 2] as Kind[]) made!.push(faceOf(s, kind, top));
+		});
+	}
+	return made;
+};
 /** The block's main faces (not its stair house), by kind. */
-export const faceIndex = (b: number, kind: Kind) => FACES.findIndex((f) => f.b === b && f.kind === kind && !f.top);
+export const faceIndex = (b: number, kind: Kind) => faces().findIndex((f) => f.b === b && f.kind === kind && !f.top);
 
 /** A node of a face's grid, in the wide photograph. */
-export const node = (k: number, i: number, j: number): V => apply(FACES[k].fwd, i / FACES[k].n[0], j / FACES[k].n[1]);
+export const node = (k: number, i: number, j: number): V => {
+	const f = faces()[k];
+	return apply(f.fwd, i / f.n[0], j / f.n[1]);
+};
 
 /** The highest point of a block's boxes and the middle of its roof: where its name stands. */
 export const crown = (b: number): V => {
-	const mine = FACES.filter((f) => f.b === b);
+	const mine = faces().filter((f) => f.b === b);
 	const roof = mine.find((f) => f.kind === 2 && !f.top)!;
 	const x = roof.q.reduce((s, p) => s + p[0], 0) / 4;
 	const y = Math.min(...mine.flatMap((f) => f.q.map((p) => p[1])));
@@ -153,7 +202,8 @@ const v3 = (a: number, b: number, c: number) => `vec3(${f(a)}, ${f(b)}, ${f(c)})
  * The faces as shader constants, and `faceAt` (the face of block b under a point of the wide
  * photograph, with its (u, v) and how they change per device pixel) and `skin` (the grid on it).
  */
-export const MESH_GLSL = (() => {
+const meshText = () => {
+	const FACES = faces();
 	const first: number[] = [];
 	const count: number[] = [];
 	for (let b = 0; b < 7; b++) {
@@ -223,4 +273,6 @@ float load(float seed, vec3 tri, float t) {
 	return clamp(0.5 + 0.3 * sin(0.45 * t - tri.y * 0.55 + tri.x * 0.21 + seed * 1.9) + 0.34 * (h - 0.5), 0.0, 1.0);
 }
 `;
-})();
+};
+let glsl = '';
+export const meshGlsl = (): string => (glsl ||= meshText());
