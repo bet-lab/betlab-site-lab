@@ -12,11 +12,12 @@
 	const lang = $derived(site.lang);
 
 	// one part of the address, joined so that it may break only after a comma (never between a house
-	// number and its street) when the whole part is wider than its column: the other spaces do not break
+	// number such as 77, 77-1 or 77A and its street) when the whole part is wider than its column: the
+	// other spaces do not break
 	const bits = (part: string) => {
 		const out: string[] = [];
 		for (const b of part.split(/(?<=,) /)) {
-			if (out.length && /^\d+,$/.test(out[out.length - 1])) out[out.length - 1] += ` ${b}`;
+			if (out.length && /^\d[\w-]*,$/.test(out[out.length - 1])) out[out.length - 1] += ` ${b}`;
 			else out.push(b);
 		}
 		return out.map((b) => b.replaceAll(' ', '\u00a0')).join(' ');
@@ -112,6 +113,11 @@
 		.addr .unit {
 			display: inline-block;
 			white-space: normal;
+		}
+		/* the gap to the sitemap narrows towards 900px (54 → 32px) and meets 6vw at 960px, so that the
+		   school's name keeps its line even beside a scrollbar that is always shown (15px) */
+		.grid {
+			column-gap: calc(6vw - (960px - 100vw) * 0.37);
 		}
 	}
 	.cols {
