@@ -24,7 +24,8 @@ const frag = `${HEAD}
 uniform sampler2D uKeep;
 uniform float uEx[9];
 uniform float uComp;
-float haloGate(vec2 q) { return 1.0; }
+// The look's halo follows the scene's still mask, which this film's steam does not keep to: none here.
+float haloGate(vec2 q) { return 0.0; }
 vec3 panel(vec2 q, float k) { return texture(uVideo, vec2((k + q.x) / 3.0, q.y)).rgb; }
 void main() {
 	vec2 p = photo();
