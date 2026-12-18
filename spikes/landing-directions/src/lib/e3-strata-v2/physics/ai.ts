@@ -4,6 +4,7 @@
 // where each machine answers with a ripple.
 import type { MakePainter, Pt, View } from '../scenes.js';
 import { px } from '../scenes.js';
+import { QUIET, makeQuiet, type Quiet } from './ai-quiet.js';
 
 type Layout = { roofs: Pt[]; a: Pt[]; b: Pt[]; out: Pt; line: { y: number; amp: number } };
 
@@ -246,13 +247,14 @@ export const makeAI: MakePainter = (setup) => {
  *   the machines answer
  * - `c` the sum: each machine's load is a layer of the block's load, stacked as it arrives from its
  *   roof; the forecast grows from the top of the stack, and its decisions go back to the machines
+ * Quieter versions, `d` to `g`, are drawn by physics/ai-quiet.ts.
  */
 const FAN: Record<'L' | 'V', { y: number; amp: number; now: number; spread: number }> = {
 	L: { y: 0.15, amp: 0.05, now: 0.5, spread: 0.11 },
 	V: { y: 0.17, amp: 0.04, now: 0.55, spread: 0.08 }
 };
 const Z = [0.674, 1.282, 1.96];
-/** the version shown when the landing names none */
+/** the version shown when the landing names none (or one this scene has not drawn) */
 const AI_DEFAULT = 'a';
 /** one turn of the loop, s, and the moment the still composition shows (everything in place) */
 const CYCLE = { a: 7, b: 1.8, c: 8 } as const;
@@ -278,10 +280,13 @@ const ease = (x: number) => {
 /** 0 → 1 → 0 over [a, b] */
 const bump = (x: number, a: number, b: number) => Math.sin(Math.PI * clamp((x - a) / (b - a)));
 
-const makeForecast: MakePainter = ({ front, frame, trial }) => {
+const makeForecast: MakePainter = (setup) => {
+	const { front, frame, trial } = setup;
 	const L = LAYOUT[frame];
 	const F = FAN[frame];
-	const kind = (trial || AI_DEFAULT) as 'a' | 'b' | 'c';
+	// the quieter versions (physics/ai-quiet.ts); a letter drawn by neither is drawn as the default
+	if (QUIET.includes(trial)) return makeQuiet(setup, trial as Quiet, L.roofs, F);
+	const kind: 'a' | 'b' | 'c' = trial === 'b' || trial === 'c' ? trial : AI_DEFAULT;
 	let view: View | undefined;
 	let roofs: [number, number][] = [];
 	let clock = 0;
