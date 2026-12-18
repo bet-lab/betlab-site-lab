@@ -324,7 +324,8 @@
 		{#if l === lang}
 			<b aria-current="true">{l.toUpperCase()}</b>
 		{:else}
-			<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}>{l.toUpperCase()}</a>
+			<!-- the name starts with what the link shows, so it can be called by it (voice control), then says the language -->
+			<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={`${l.toUpperCase()} · ${l === 'ko' ? '한국어' : 'English'}`}>{l.toUpperCase()}</a>
 		{/if}
 	{/each}
 {/snippet}
