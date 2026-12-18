@@ -12,6 +12,25 @@ uniform sampler2D uMore; // green: the air just above the row
 uniform float uLoad[${N}];
 const float EDGE[${N + 1}] = float[](${B});
 uniform float uBloom;
+// Where along the row a point is (0 … N, by the units' own boundaries, a soft seam between
+// neighbours), and the load of the unit there.
+float rowAt(vec2 p, out float load) {
+	float x = wide(p).x, s = 0.0;
+	for (int i = 0; i < ${N}; i++) if (x >= EDGE[i]) s = float(i) + clamp((x - EDGE[i]) / (EDGE[i + 1] - EDGE[i]), 0.0, 1.0);
+	float t = clamp(s - 0.5, 0.0, ${N - 1}.0 - 0.001);
+	int k = int(floor(t));
+	load = mix(uLoad[k], uLoad[k + 1], smoothstep(0.3, 0.7, t - float(k)));
+	return s;
+}
+// How far a unit has taken its colour as it comes along the row.
+float bloomAt(float s) { return smoothstep(-0.04, 0.05, uBloom * 1.1 - s / ${N}.0); }
+// Look b: the light round the row comes with each unit's colour, as strong as the unit runs — a unit
+// still grey, or idling, gives little.
+float haloGate(vec2 q) {
+	float load;
+	float s = rowAt(q, load);
+	return bloomAt(s) * (0.3 + 0.66 * load) / 0.96;
+}
 void main() {
 	vec2 p = photo();
 	vec3 m = texture(uMore, p).rgb;
@@ -25,13 +44,9 @@ void main() {
 	vec3 d = texture(uData, q).rgb;
 	vec3 c = plate(q, d.b);
 	if (d.r > 0.003) {
-		// Where along the row: the units' own boundaries, with a soft seam between neighbours.
-		float x = wide(p).x, s = 0.0;
-		for (int i = 0; i < ${N}; i++) if (x >= EDGE[i]) s = float(i) + clamp((x - EDGE[i]) / (EDGE[i + 1] - EDGE[i]), 0.0, 1.0);
-		float t = clamp(s - 0.5, 0.0, ${N - 1}.0 - 0.001);
-		int k = int(floor(t));
-		float load = mix(uLoad[k], uLoad[k + 1], smoothstep(0.3, 0.7, t - float(k)));
-		float on = smoothstep(-0.04, 0.05, uBloom * 1.1 - s / ${N}.0);
+		float load;
+		float s = rowAt(p, load);
+		float on = bloomAt(s);
 		float amt = d.r * on * uRead;
 		// A unit that idles keeps nearly its own grey; one that runs hard is deep red.
 		c = stain(c, amt * (0.3 + 0.66 * load), load, 30.0, 0.19, 0.76, 0.1);

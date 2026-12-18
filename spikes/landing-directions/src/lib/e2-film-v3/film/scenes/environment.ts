@@ -37,6 +37,8 @@ float carried(vec2 p, vec2 v) {
 	float n = mix(streak(q, dir, v * 0.2 * (b - 0.5)), streak(q, dir, v * 0.2 * (a - 0.5)), wa);
 	return clamp((n - 0.5) * 3.2 + 0.5, 0.0, 1.0);
 }
+// Its colour comes with the line alone (glsl.ts).
+float haloGate(vec2 q) { return 1.0; }
 void main() {
 	vec2 p = photo();
 	vec3 d = texture(uData, p).rgb;

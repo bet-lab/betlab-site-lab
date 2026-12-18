@@ -202,6 +202,10 @@ vec3 grain(vec3 c, float amt) { return c + (hash(gl_FragCoord.xy + uTime) - 0.5)
 // The last touch of a frame. In look b the coloured thing's light spills onto what is round it: the
 // coloured part of the data texture (red, where the line has passed), blurred through its mipmaps at
 // a near and a wide reach, less where the thing itself is, added as light of the frame's colour.
+// How far the thing's colour has come at a point, beyond the line that brings the reading on (0 … 1):
+// each frame says (a frame whose things take colour one after another holds back the light of those
+// still grey). Defined in each scene.
+float haloGate(vec2 q);
 vec3 finish(vec3 c, vec2 p) {
 	if (uTone < 1.5 || uTone > 2.5 || uHalo <= 0.0) return c;
 	vec3 d0 = texture(uData, p).rgb;
@@ -211,10 +215,11 @@ vec3 finish(vec3 c, vec2 p) {
 	for (int i = 0; i < 8; i++) {
 		float a = float(i) * 0.7853982 + 0.39;
 		vec2 o = vec2(cos(a), sin(a));
-		vec3 d1 = textureLod(uDataBlur, p + o * t * 9.0, 3.2).rgb;
-		vec3 d2 = textureLod(uDataBlur, p + o * t * 22.0, 4.4).rgb;
-		s1 += d1.r * come(d1.g);
-		s2 += d2.r * come(d2.g);
+		vec2 q1 = p + o * t * 9.0, q2 = p + o * t * 22.0;
+		vec3 d1 = textureLod(uDataBlur, q1, 3.2).rgb;
+		vec3 d2 = textureLod(uDataBlur, q2, 4.4).rgb;
+		s1 += d1.r * come(d1.g) * haloGate(q1);
+		s2 += d2.r * come(d2.g) * haloGate(q2);
 	}
 	float s = (0.65 * s1 + 0.35 * s2) / 8.0 * (1.0 - 0.75 * d0.r);
 	s = s * s * (3.0 - 2.0 * s);

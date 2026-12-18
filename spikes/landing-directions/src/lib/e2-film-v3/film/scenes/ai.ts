@@ -32,6 +32,8 @@ float seg(vec2 p, vec2 a, vec2 b, out float h) {
 	h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
 	return length(pa - ba * h);
 }
+// Its colour comes with the line alone (glsl.ts).
+float haloGate(vec2 q) { return 1.0; }
 void main() {
 	vec2 p = photo();
 	vec2 w = wide(p);

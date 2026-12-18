@@ -13,6 +13,8 @@ uniform sampler2D uMore; // red: pipes and borehole heads, green: the ground rou
 uniform float uSun;
 uniform float uGround;
 uniform float uStore;
+// Its colour comes with the line alone (glsl.ts).
+float haloGate(vec2 q) { return 1.0; }
 void main() {
 	vec2 p = photo();
 	vec3 d = texture(uData, p).rgb;

@@ -9,6 +9,8 @@ import { U, type Scene } from '../types.js';
 const M = meta.exergy;
 const frag = `${HEAD}
 uniform float uEx[9];
+// Its colour comes with the line alone (glsl.ts).
+float haloGate(vec2 q) { return 1.0; }
 void main() {
 	vec2 p = photo();
 	vec3 d = texture(uData, p).rgb;

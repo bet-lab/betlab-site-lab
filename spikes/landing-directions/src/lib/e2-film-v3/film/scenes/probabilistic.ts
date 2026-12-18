@@ -13,6 +13,8 @@ const frag = `${HEAD}
 uniform sampler2D uOn;    // the same block with every room lit
 uniform sampler2D uMore;  // red: which window (nearest)
 uniform sampler2D uState; // per window — red: light now, green: probability lit next
+// Its colour comes with the line alone (glsl.ts).
+float haloGate(vec2 q) { return 1.0; }
 void main() {
 	vec2 p = photo();
 	vec3 d = texture(uData, p).rgb;
