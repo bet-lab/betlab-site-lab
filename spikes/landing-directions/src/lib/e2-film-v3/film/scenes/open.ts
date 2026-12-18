@@ -8,7 +8,7 @@
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, rng, type Run, type Scene } from '../types.js';
-import { load as byLoad } from './open-load.js';
+import { LOAD_INK, load as byLoad } from './open-load.js';
 import { plume } from './open-plume.js';
 import { thermal } from './open-thermal.js';
 
@@ -86,11 +86,41 @@ const now = {
 	}
 };
 
-/** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. */
-const way = () => {
+type Way = {
+	readonly frag: string;
+	readonly more: Record<string, string>;
+	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
+};
+const INK = { l: 0.62, c: 0.19, h: 30 };
+let seen: string | null = null;
+let picked: Way = now;
+/** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
+ *  address is read again only when it has changed. */
+const way = (): Way => {
 	if (typeof location === 'undefined') return now;
-	const v = new URLSearchParams(location.search).get('open');
-	return v === 'a' ? thermal : v === 'b' ? plume : v === 'c' ? byLoad : now;
+	const s = location.search;
+	if (s !== seen) {
+		seen = s;
+		const v = new URLSearchParams(s).get('open');
+		picked = v === 'a' ? thermal : v === 'b' ? plume : v === 'c' ? byLoad : now;
+	}
+	return picked;
+};
+
+/** What each other way of drawing the frame shows, for those who cannot see it. */
+export const openTrialAlt: Record<'a' | 'b' | 'c', { en: string; ko: string }> = {
+	a: {
+		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes and railing cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
+		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관과 난간은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
+	},
+	b: {
+		en: 'A row of condensing units on a rooftop above a city under an overcast sky. Thin warm-coloured lines trace the air leaving each fan: it pushes out, rises because it is warmer than the air around it, bends with the breeze and fades as it cools.',
+		ko: '흐린 하늘 아래 도시 위 옥상에 늘어선 실외기들. 팬마다 나온 더운 공기의 길이 가는 선으로 그려진다 — 앞으로 밀려 나오다 주변보다 따뜻해 떠오르고, 바람에 휘며 식어 사라진다.'
+	},
+	c: {
+		en: "A row of condensing units on a rooftop above a city under an overcast sky. All nine take one pale warm tint together, deepening as the building's cooling load rises through a summer day and fading at night, with the hour and the load beside them.",
+		ko: '흐린 하늘 아래 도시 위 옥상에 늘어선 실외기들. 아홉 대가 함께 옅고 따뜻한 한 색으로 물들어, 여름 하루 동안 건물의 냉방 부하가 오르면 짙어지고 밤에는 옅어진다. 옆에 시각과 부하가 나온다.'
+	}
 };
 
 export const open: Scene = {
@@ -103,8 +133,11 @@ export const open: Scene = {
 	},
 	focus: [0.4, 0.74],
 	upright: [0.03, 0, 0.5, 1],
-	ink: { l: 0.62, c: 0.19, h: 30 },
-	create(gl, prog, shown) {
-		return way().create(gl, prog, shown);
+	// way c lays one pale tint on the units, and its reading and light take that colour too
+	get ink() {
+		return way() === byLoad ? LOAD_INK : INK;
+	},
+	create(gl, prog, shown, again) {
+		return way().create(gl, prog, shown, again);
 	}
 };
