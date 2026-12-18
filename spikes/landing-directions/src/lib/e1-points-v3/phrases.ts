@@ -40,8 +40,9 @@ const last = (w: string | undefined) => w?.split('\u00a0').at(-1);
 /** a word with a Korean particle on it ('MIT와', 'University와'): a name ends with it */
 const particle = (w: string | undefined) => /[\u3131-\ud7a3]$/u.test(strip(last(w) ?? ''));
 
-/** a Korean determiner, also after an opening quote or bracket ('\u201c이') */
-const determiner = (w: string | undefined) => !!w && DETERMINER.has(w.replace(/^[("'\u2018\u201c]+/, ''));
+/** a Korean determiner, also after opening quotes or brackets ('\u201c이', '\u300c이') */
+const determiner = (w: string | undefined) =>
+	!!w && DETERMINER.has(w.replace(/^[(\["'\u2018\u201c\u300c\u300e\u3008\u300a\uff08]+/u, ''));
 
 /** the words, with the ones that must not part joined by no-break spaces */
 function tokens(text: string): string[] {
@@ -124,10 +125,11 @@ function tokens(text: string): string[] {
 			out.splice(j);
 			out.push(ws.slice(a, b + 1).join('\u00a0'));
 			i = b;
-		} else if (determiner(ws[i]) && i + 1 < ws.length) {
-			// determiners in a row go with the word after the last of them ('이 모든 건물에서')
+		} else if (determiner(last(ws[i])) && i + 1 < ws.length) {
+			// determiners in a row go with the word after the last of them ('이 모든 건물에서'), also one that
+			// ends a ' · ' list ('옛 건물 · 새 건물에서')
 			let b = i + 1;
-			while (determiner(ws[b]) && b + 1 < ws.length) b++;
+			while (determiner(last(ws[b])) && b + 1 < ws.length) b++;
 			out.push(ws.slice(i, b + 1).join('\u00a0'));
 			i = b;
 		} else out.push(ws[i]);
