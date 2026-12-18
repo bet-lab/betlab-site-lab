@@ -224,6 +224,20 @@ export const makeExergy: MakePainter = (setup) => {
  * the core is red, and turns grey at the fall where the core narrows past it. No readout: the
  * narrowing is the reading.
  */
+/**
+ * Where the bands' steps are named. The tall frame of the first version names them in its readout
+ * panel instead, which these versions leave out, so they name its steps here: above each step's turn.
+ */
+const LABELS: Record<'L' | 'V', Pt[]> = {
+	L: PATHS.L.marks,
+	V: [
+		[0.585, 0.43],
+		[0.7, 0.517],
+		[0.825, 0.582],
+		[0.84, 0.655]
+	]
+};
+
 /** the thinnest core a step with exergy left is drawn with, px */
 const CORE = 1.5;
 const RED = (a: number) => `hsla(8, 84%, 49%, ${a})`;
@@ -310,7 +324,7 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		const ctx = front;
 		ctx.font = mono;
 		ctx.textBaseline = 'alphabetic';
-		P.marks.forEach((m, k) => {
+		LABELS[frame].forEach((m, k) => {
 			const [mx, y] = px(v, m);
 			const label = STEPS[k].c === null ? (STEPS[k].name as Record<Lang, string>)[lang] : `${STEPS[k].c} °C`;
 			const w = ctx.measureText(label).width;

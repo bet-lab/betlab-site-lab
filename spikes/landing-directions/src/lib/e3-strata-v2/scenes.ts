@@ -40,11 +40,13 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
 
 /**
  * The band of the photograph (top and bottom, 0–1) that a computed layer needs in view: the cut-away
- * ground of the boreholes. A box much wider than the photograph crops it top and bottom, and the
+ * ground of the boreholes, the terraces the exergy steps down. A box much wider than the photograph crops it top and bottom, and the
  * focus alone can push the ground out (900 × 900: the ground began at 498px of a 493px box). Only the
  * landing's `?layer=` versions keep it; the first version crops as before.
  */
 export const keep: Partial<Record<SceneId, Record<FrameId, [number, number]>>> = {
+	// the terraces' band from the top roof to the lowest step with exergy left (the ground's leg may go)
+	exergy: { L: [0.15, 0.76], V: [0.3, 0.75] },
 	renew: { L: [0.6, 0.93], V: [0.6, 0.955] }
 };
 
