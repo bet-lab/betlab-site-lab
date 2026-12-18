@@ -10,7 +10,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { addressOf, read, setSite, startFrom } from './context.js';
+	import { addressOf, read, setSite, startFrom, withoutLayer } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -82,6 +82,9 @@
 		},
 		get search() {
 			return search;
+		},
+		get langSearch() {
+			return withoutLayer(search);
 		},
 		to: (path = '') => addressOf(at.lang, path)
 	});

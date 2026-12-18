@@ -16,8 +16,19 @@ export type Site = {
 	to: (path?: string) => string;
 	/** The page under the study's root that is open, without the language ('research/', ''). */
 	readonly path: string;
-	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */
+	/** The query of the open address ('?area=…', '?layer=…', or ''). */
 	readonly search: string;
+	/** The query the other language's link keeps: the open one without the landing's `layer`, which
+	 *  stays on the landing it was given to (an area chosen on Publications goes along). */
+	readonly langSearch: string;
+};
+
+/** a query without the landing's `layer` */
+export const withoutLayer = (search: string) => {
+	const q = new URLSearchParams(search);
+	q.delete('layer');
+	const s = q.toString();
+	return s ? `?${s}` : '';
 };
 
 /** The language and the page of an address inside the study. */
