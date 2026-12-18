@@ -3,12 +3,14 @@
 // rejecting now, and the air above the row wavers with that heat.
 //
 // `?open=a|b|c` on the page's address draws the frame another way instead (open-thermal.ts,
-// open-plume.ts, open-load.ts); without it the frame is drawn as below. The address is read when the
-// frame is built, so a link that leaves it off shows the frame as below again.
+// open-plume.ts, open-load.ts), `?open=f` as a window of its own photograph (open-f.ts); without it
+// the frame is drawn as below. The address is read when the frame is built, so a link that leaves it
+// off shows the frame as below again.
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, rng, type Run, type Scene } from '../types.js';
 import { LOAD_INK, load as byLoad } from './open-load.js';
+import { openF } from './open-f.js';
 import { plume } from './open-plume.js';
 import { thermal } from './open-thermal.js';
 
@@ -89,9 +91,17 @@ const now = {
 type Way = {
 	readonly frag: string;
 	readonly more: Record<string, string>;
+	/** A way with a photograph of its own says its stem, where its film sits, its crops and its colour. */
+	readonly stem?: string;
+	readonly film?: { box: readonly number[]; matte: number };
+	readonly focus?: [number, number];
+	readonly upright?: [number, number, number, number];
+	readonly ink?: { l: number; c: number; h: number };
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
 };
 const INK = { l: 0.62, c: 0.19, h: 30 };
+const FOCUS: [number, number] = [0.4, 0.74];
+const UPRIGHT: [number, number, number, number] = [0.03, 0, 0.5, 1];
 let seen: string | null = null;
 let picked: Way = now;
 /** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
@@ -102,13 +112,13 @@ const way = (): Way => {
 	if (s !== seen) {
 		seen = s;
 		const v = new URLSearchParams(s).get('open');
-		picked = v === 'a' ? thermal : v === 'b' ? plume : v === 'c' ? byLoad : now;
+		picked = v === 'a' ? thermal : v === 'b' ? plume : v === 'c' ? byLoad : v === 'f' ? openF : now;
 	}
 	return picked;
 };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c', { en: string; ko: string }> = {
+export const openTrialAlt: Record<'a' | 'b' | 'c' | 'f', { en: string; ko: string }> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -120,22 +130,35 @@ export const openTrialAlt: Record<'a' | 'b' | 'c', { en: string; ko: string }> =
 	c: {
 		en: "A row of condensing units on a rooftop above a city under an overcast sky. They take one pale warm tint together, deepening as the building's cooling load rises through a summer day and fading at night, with the hour and the load beside them.",
 		ko: '흐린 하늘 아래 도시 위 옥상에 늘어선 실외기들. 모두 함께 옅고 따뜻한 한 색으로 물들어, 여름 하루 동안 건물의 냉방 부하가 오르면 짙어지고 밤에는 옅어진다. 옆에 시각과 부하가 나온다.'
+	},
+	f: {
+		en: 'Apartment towers at dawn under a pale peach sky, seen through a large window. Condensation fogs the bottom of the glass and the edge beside the frame, and drops run slowly down through it. A pale cool blue lies on the condensation only, deepest along the bottom edge and beside the frame where the glass is coldest, and fading out where the glass clears; beside it, the dew point, the glass temperature from its middle down to its bottom edge, and the heat leaving through the window.',
+		ko: '큰 창 너머, 옅은 살구빛 새벽 하늘 아래 아파트들. 유리 아래쪽과 창틀 곁에 결로가 뿌옇게 앉았고, 그 사이로 물방울이 천천히 흘러내린다. 옅고 찬 푸른빛이 결로 위에만 얹혀, 유리가 가장 찬 아래 가장자리와 창틀 곁에서 가장 짙고 유리가 맑아지는 데서 사라진다. 옆에 이슬점, 유리 가운데에서 아래 끝까지의 표면 온도, 창으로 나가는 열이 나온다.'
 	}
 };
 
 export const open: Scene = {
-	stem: 'open',
+	get stem() {
+		return way().stem ?? 'open';
+	},
+	get film() {
+		return way().film;
+	},
 	get more() {
 		return way().more;
 	},
 	get frag() {
 		return way().frag;
 	},
-	focus: [0.4, 0.74],
-	upright: [0.03, 0, 0.5, 1],
+	get focus() {
+		return way().focus ?? FOCUS;
+	},
+	get upright() {
+		return way().upright ?? UPRIGHT;
+	},
 	// way c lays one pale tint on the units, and its reading and light take that colour too
 	get ink() {
-		return way() === byLoad ? LOAD_INK : INK;
+		return way().ink ?? (way() === byLoad ? LOAD_INK : INK);
 	},
 	create(gl, prog, shown, again) {
 		return way().create(gl, prog, shown, again);
