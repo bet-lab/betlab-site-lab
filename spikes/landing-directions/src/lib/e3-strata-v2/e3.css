@@ -13,7 +13,8 @@
 	--sky: #cdd8e3;
 	--ink: #17181b;
 	--ink-2: #454a52;
-	--ink-3: #6a707a;
+	/* 4.97 : 1 on the paper, 4.57 : 1 on the footer's paper — small text needs 4.5 (#6a707a read 4.48 and 4.12) */
+	--ink-3: #636973;
 	--line: rgb(23 24 27 / 0.13);
 	--line-2: rgb(23 24 27 / 0.22);
 	--gut: clamp(20px, 4.6vw, 66px);

@@ -66,9 +66,6 @@
 	   small group shares a row with the next one and a large one takes whole rows of its own. Every
 	   card has the width of a column, whatever the number of members. */
 	.groups {
-		/* the site's third ink (#6a707a) reads 4.48 : 1 on the paper, under the 4.5 small text needs; on this page it is
-		   taken one step darker, the same grey (4.97 : 1) */
-		--ink-3: #636973;
 		--cols: 6;
 		--gap: clamp(16px, 1.7vw, 28px);
 		/* the picture's width: smaller than the card, so the pictures stay a part of the list */

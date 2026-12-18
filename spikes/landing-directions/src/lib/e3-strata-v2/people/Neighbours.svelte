@@ -43,9 +43,6 @@
 		}
 	}
 	.others {
-		/* the site's third ink (#6a707a) reads 4.48 : 1 on the paper, under the 4.5 small text needs; on this page it is
-		   taken one step darker, the same grey (4.97 : 1) */
-		--ink-3: #636973;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 24px clamp(24px, 4vw, 64px);

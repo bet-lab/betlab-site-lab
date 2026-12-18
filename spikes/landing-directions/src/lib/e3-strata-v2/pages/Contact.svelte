@@ -116,11 +116,6 @@
 </section>
 
 <style>
-	/* the site's third ink (#6a707a) reads 4.48 : 1 on the paper, under the 4.5 small text needs; on this page it is
-	   taken one step darker, the same grey (4.97 : 1) */
-	.pad {
-		--ink-3: #636973;
-	}
 	.way {
 		margin-bottom: 14px;
 		font-size: 15px;

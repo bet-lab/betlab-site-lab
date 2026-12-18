@@ -202,12 +202,6 @@
 <Neighbours person={p} {here} />
 
 <style>
-	/* the site's third ink (#6a707a) reads 4.48 : 1 on the paper, under the 4.5 small text needs; on this page it is
-	   taken one step darker, the same grey (4.97 : 1) */
-	.top,
-	.body {
-		--ink-3: #636973;
-	}
 	/* a word wider than its column (a very long name, an address) breaks rather than runs out */
 	.body {
 		overflow-wrap: break-word;
