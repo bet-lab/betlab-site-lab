@@ -8,7 +8,7 @@ import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { pmv } from '../physics.js';
 import { U, clamp, loopAt, ring, warm, type Scene } from '../types.js';
-import { asked, candidate } from './env-candidates.js';
+import { trial, trialAsked } from './env-trial.js';
 
 const M = meta.environment;
 const frag = `${HEAD}
@@ -130,10 +130,12 @@ const now: Scene = {
 	}
 };
 
-// The frame as it is, unless the address asks for one of the candidates (?env=a|b|c, env-candidates.ts).
+// The frame as it is, unless the address asks for one of the trial versions (?env=a|b|c, env-trial.ts).
+// The address is read at every look (env-trial.ts parses it again only when it has changed), so a
+// version asked for on the same page is the one the frame is built again with.
 export const environment: Scene = new Proxy(now, {
 	get(target, key) {
-		const kind = asked();
-		return Reflect.get(kind ? candidate(kind, target) : target, key);
+		const kind = trialAsked();
+		return Reflect.get(kind ? trial(kind, target) : target, key);
 	}
 });
