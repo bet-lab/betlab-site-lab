@@ -840,6 +840,8 @@
 		margin-top: 26px;
 		font-size: 15px;
 		gap: 16px;
+		/* the link's padding (a taller target) must not drop it below the language it stands beside */
+		align-items: baseline;
 	}
 	.lang.in :global(a) {
 		padding: 6px 0;
