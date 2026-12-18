@@ -7,13 +7,14 @@
 //   'vs.' open one only after two words or more of the phrase before them ('Parameter estimation | and
 //   uncertainty assessment'), so a pair stays whole ('Operation and control strategies', 'between
 //   centralized and decentralized pumping systems', 'of Heat and Mass Transfer').
-// - A phrase that fits the narrowest column is kept on one line. A longer one moves to the next line whole
+// - A phrase that fits the narrowest column is kept on one line ('fits' here and below: at most `max` characters
+//   and, by the estimate, `room` em, a little under that column). A longer one moves to the next line whole
 //   where the column can hold it (see Parts: its width in em, against the column's), and where the column
 //   cannot, it runs on like the rest of the text, breaking only between its clusters.
 // - No line ends on a word that leads into what follows ('of', 'a', 'the', 'and', 'inter-'), a word is
 //   never broken at its hyphen or en dash ('air-source', 'thermal\u2013hydraulic'), and a bracket of one word
-//   stays with the word before it ('test (TPT)'): each such cluster where it fits the narrowest column (one
-//   with a character of no known width, as 'of \u03b1', is not held together).
+//   stays with the word before it ('test (TPT)'): each such cluster where it is no wider than `room`, however
+//   many characters it has (one with a character of no known width, as 'of \u03b1', is not held together).
 // - The end is a piece of two words or more and about `min` characters, so that, where such a piece fits
 //   the narrowest column, the last line never holds one word alone.
 
@@ -124,8 +125,8 @@ const measure = (f: Face) => {
 };
 const EM: Record<Lang, (s: string) => number> = { en: measure(FACES.en), ko: measure(FACES.ko) };
 
-/** the words in clusters a line breaks inside only where one is wider than the narrowest column or of no known
- *  width (see `part`): a leading word with the word after it ('of a hybrid'),
+/** the words in clusters a line breaks inside only where one is wider than `room` or of no known width (see
+ *  `part`): a leading word with the word after it ('of a hybrid'),
  *  a word ending in a hyphen with what follows ('inter- and intra-individual'), a dash with the word after
  *  it, and a bracket of one word with the word before it ('test (TPT)'); a word joined by a hyphen or an en
  *  dash ('air-source', 'behavior\u2013driven') is kept whole */
@@ -230,4 +231,4 @@ export const titleParts = (title: string, lang: Lang = 'en') => parts(title, 32,
  *  of up to 34 characters and 18.5em stays on one line (the narrowest venue column is 18.9em, 274px beside
  *  the titles at 1024px) */
 export const venueParts = (name: string, year?: number, lang: Lang = 'en') =>
-	parts(year ? `${name}, ${year}` : name, 34, 12, 18.5, EM[lang]);
+	parts(Number.isFinite(year) ? `${name}, ${year}` : name, 34, 12, 18.5, EM[lang]);
