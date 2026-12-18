@@ -178,10 +178,12 @@
 		margin-top: 32px;
 		border-top: 1px solid var(--line);
 	}
+	/* the name and the value side by side; where the value's widest part (a name or an address part, which never
+	   breaks inside) does not fit beside the name, the value goes under it (901–1136px, the column is narrow there) */
 	aside dl > div {
-		display: grid;
-		grid-template-columns: 6.2em minmax(0, 1fr);
-		gap: 12px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 12px;
 		padding: 12px 0 13px;
 		border-bottom: 1px solid var(--line);
 		font-size: 14.5px;
@@ -197,18 +199,14 @@
 		position: static;
 	}
 	aside dt {
+		flex: 0 0 6.2em;
 		color: var(--ink-3);
 	}
 	aside dd {
+		flex: 1 1 0;
+		min-width: min-content;
 		margin: 0;
 		overflow-wrap: anywhere;
-	}
-	/* too narrow for the address beside its name: the name goes above */
-	@media (max-width: 380px) {
-		aside dl > div {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 2px;
-		}
 	}
 	.else {
 		margin-top: clamp(96px, 10vw, 160px);
