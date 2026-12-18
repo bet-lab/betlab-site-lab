@@ -10,7 +10,7 @@
 	// panel's reading does not wait for the canvas: one moment of it stands from the start. With
 	// motion reduced the frame is drawn but holds still.
 	import { onMount, tick, untrack } from 'svelte';
-	import { media, getSite } from '../context.js';
+	import { media, getSite, trialsOf } from '../context.js';
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { noGL, type Reading, type Run, type SceneId } from './types.js';
@@ -405,7 +405,9 @@
 				}
 				// A frame seen in colour before comes back in colour.
 				shown = resumed ? untrack(() => read) : Math.min(shown, untrack(() => read));
-				run = d.create(c, prog, resumed);
+				run = d.create(c, prog, resumed, () => {
+					if (mine === token) kick();
+				});
 				size();
 				kick();
 			} catch {
@@ -475,6 +477,25 @@
 		phone.addEventListener('change', rebuild);
 		tell();
 
+		// A scene's trial version is chosen by the address (TRIALS): another one asked for on the same
+		// page builds the frame again, with the model behind its reading.
+		// (from the address itself: the shell learns the query only after the first move, and the scenes
+		// read it from the address too)
+		let trial = trialsOf(location.search);
+		const stopTrial = $effect.root(() => {
+			$effect(() => {
+				const now = trialsOf(site.search);
+				if (now === trial) return;
+				trial = now;
+				untrack(() => {
+					paper?.dispose?.();
+					paper = null;
+					tell();
+					rebuild();
+				});
+			});
+		});
+
 		// The parent turning a frame on or off, or laying the reading on by scroll.
 		const stop = $effect.root(() => {
 			$effect(() => {
@@ -496,6 +517,7 @@
 			dead = true;
 			clearTimeout(retry);
 			stop();
+			stopTrial();
 			far.disconnect();
 			seen.disconnect();
 			ro.disconnect();

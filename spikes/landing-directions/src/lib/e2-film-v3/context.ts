@@ -39,6 +39,15 @@ export const OWN_ROOT = '/sites/betlab/e2-film-v3/media/';
  *  it takes its photograph, film, data textures and stills from OWN_ROOT. */
 export const OWN = 'own/';
 
+/** The address's trial versions of the film's scenes (`?open=`, `?ai=`, `?ex=`, `?env=`): the site's
+ *  own links do not carry them on. */
+export const TRIALS = ['open', 'ai', 'ex', 'env'] as const;
+/** The trial versions a query asks for, as one string (equal strings: the same versions). */
+export const trialsOf = (search: string) => {
+	const q = new URLSearchParams(search);
+	return TRIALS.map((k) => `${k}=${q.get(k) ?? ''}`).join('&');
+};
+
 /** A file of the film (photographs, their data textures, stills). */
 export const media = (file: string) =>
 	address(file.startsWith(OWN) ? `${OWN_ROOT}${file.slice(OWN.length)}` : `${MEDIA_ROOT}${file}`);

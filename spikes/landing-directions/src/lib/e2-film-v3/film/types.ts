@@ -40,8 +40,10 @@ export type Scene = {
 	upright: [number, number, number, number];
 	/** OKLCH of the colour laid on: for the panel and the page around it. */
 	ink: { l: number; c: number; h: number };
-	/** `shown`: the frame has been seen with its reading already, so nothing need arrive again. */
-	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean): Run;
+	/** `shown`: the frame has been seen with its reading already, so nothing need arrive again.
+	 *  `again`: ask for one more frame — for something the model loads after it is made (a mask, a
+	 *  texture of words), which a frame held still (motion reduced) would otherwise never show. */
+	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
 };
 
 /** A context that takes every call and draws nothing. A frame's model runs on it, so the panel has a
