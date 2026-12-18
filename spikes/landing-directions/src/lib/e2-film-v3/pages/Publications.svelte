@@ -416,6 +416,10 @@
 	.kind .by-year > h3 {
 		top: calc(var(--head) + var(--bar, 0px) + 22px);
 	}
+	/* a paper reached by the keyboard (backwards too) stops below the bar, not under it */
+	.rows :global(:where(a[href], button)) {
+		scroll-margin-top: calc(var(--head) + var(--bar, 0px) + 12px);
+	}
 	.none {
 		margin-top: 48px;
 		color: var(--ink-2);
@@ -435,6 +439,9 @@
 			margin-top: 64px;
 			padding-top: 18px;
 			scroll-margin-top: calc(var(--head) + 20px);
+		}
+		.rows :global(:where(a[href], button)) {
+			scroll-margin-top: calc(var(--head) + 12px);
 		}
 		.kind:first-child {
 			margin-top: 36px;

@@ -74,6 +74,13 @@
 	outline-offset: 3px;
 	border-radius: 2px;
 }
+/* Whatever the keyboard reaches in the page or its foot stops below the head line that stays on top,
+   also when Tab goes backwards (the browser would otherwise bring it only to the window's top edge,
+   under the line). A part's own stop (a list under a bar that stays) is its own rule, which wins over
+   this one. Under this version's class: `.e2` is shared with the versions before it. */
+:where(.e2v3 main, .e2v3 footer) :where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])) {
+	scroll-margin-top: calc(var(--head) + 12px);
+}
 .e2 img {
 	max-width: 100%;
 }
