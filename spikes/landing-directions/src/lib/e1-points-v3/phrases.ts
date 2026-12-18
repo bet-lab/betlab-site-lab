@@ -34,10 +34,11 @@ function tokens(text: string): string[] {
 		.replace(/\b(Prof\.|Dr\.) /g, '$1\u00a0')
 		.split(' ')
 		.filter(Boolean);
-	/** the capitalized words from `k` on, as far as they run (up to one that ends in a comma or a stop) */
+	/** the words from `k` on up to the next joining or opening word ('and', 'of' …) or a comma or stop,
+	 *  so that a name after a joining word is seen whole ('Tokyo city university') */
 	const run = (k: number) => {
 		const r: string[] = [];
-		while (capital(ws[k])) {
+		while (ws[k] && !OPEN.has(bare(ws[k]))) {
 			r.push(ws[k]);
 			if (/[,;:.]$/.test(ws[k++])) break;
 		}
