@@ -137,7 +137,7 @@
 	{#if faculty && areas.length}
 		<section class="lab-areas" aria-labelledby="pg-areas">
 			<h2 class="h-sec" id="pg-areas">{t.areas[lang]}</h2>
-			<ul>
+			<ul style:--n={areas.length}>
 				{#each areas as a (a.id)}
 					<li>
 						<a href={site.to(`research/${a.slug}/`)}>
@@ -334,9 +334,10 @@
 	.lab-areas {
 		margin-top: clamp(56px, 6vw, 96px);
 	}
+	/* all of them in one row: four and one, or three and two, left the last alone on a row of its own */
 	.lab-areas ul {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		gap: 0 clamp(20px, 2.2vw, 40px);
 		margin-top: 22px;
 		border-top: 1px solid var(--rule-2);
@@ -513,6 +514,34 @@
 		}
 		.facts {
 			margin-top: 32px;
+		}
+	}
+	/* below 1100px a row of five is too narrow for the names (English needs about 1010px, and a scrollbar
+	   takes 15px of that): one area to a line, its mark and name beside what it is about, as a table */
+	@media (min-width: 701px) and (max-width: 1100px) {
+		.lab-areas ul {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.lab-areas li {
+			border-bottom: 1px solid var(--rule-2);
+		}
+		.lab-areas a {
+			grid-template-columns: 36px minmax(11em, 0.42fr) minmax(0, 1fr);
+			align-items: baseline;
+			gap: 0 20px;
+			padding: 16px 0;
+		}
+		.lab-areas :global(.mark) {
+			align-self: center;
+		}
+		.aname {
+			margin-top: 0;
+		}
+	}
+	/* a phone window keeps its cards, as many to a row as are 200px wide */
+	@media (max-width: 700px) {
+		.lab-areas ul {
+			grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 		}
 	}
 	@media (max-width: 900px) {
