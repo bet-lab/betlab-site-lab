@@ -179,7 +179,7 @@ const FIELD_WARM = [240, 120, 50] as const;
 /**
  * The first composition's moment. Every house has drawn (or given) the same way for the stretch the
  * ground settles over (0.3–2.4), so the field shows; at 0.9 the draws had just changed sign and the
- * settled field all but cancelled (two houses: about a ninth of the colour the motion shows).
+ * settled field all but cancelled (two houses: about an eighth of the colour the motion shows).
  */
 const STILL = 2.4;
 

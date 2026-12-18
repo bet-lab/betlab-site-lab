@@ -344,7 +344,7 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 			const b = samples[i];
 			// a step with exergy left keeps a core that can be seen (22 °C: 0.04 of a 14px band is
 			// 0.56px): the width runs from 1.5px at the least to the band at a share of 1, so the steps
-			// keep their order (14px band: 90 °C 4.2, 45 °C 2.8, 22 °C 2.0px); only the surroundings,
+			// keep their order (a 13.8px band: 90 °C 4.2, 45 °C 2.8, 22 °C 2.0px); only the surroundings,
 			// with none, have no core
 			if (b.q <= 0) continue;
 			ctx.lineWidth = CORE + (band - CORE) * b.q;
