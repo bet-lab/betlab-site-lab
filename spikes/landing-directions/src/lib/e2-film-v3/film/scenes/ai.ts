@@ -6,6 +6,7 @@
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, gauss, ring, rng, warm, type Scene } from '../types.js';
+import { transfer, wayOf, type Way } from './ai-transfer.js';
 
 const M = meta.ai;
 const N = M.nodes.length;
@@ -77,7 +78,7 @@ void main() {
 	o = vec4(finish(grain(under(c, p), max(amt, glow)), p), 1.0);
 }`;
 
-export const ai: Scene = {
+const now: Scene = {
 	stem: 'ai',
 	more: { uMore: 'e.png' },
 	frag,
@@ -179,3 +180,22 @@ export const ai: Scene = {
 		});
 	}
 };
+
+// Three other ways of drawing this frame, as transfer learning, for comparison (?ai=a|b|c; the links
+// of the site do not carry it on). Without it the frame is the one above, and none of them is made.
+// The address is read when the frame is built (FilmScene builds it again when the address asks for
+// another way).
+const ways: Partial<Record<Way, Pick<Scene, 'frag' | 'create'>>> = {};
+const wayFor = (w: Way) => (ways[w] ??= transfer(w));
+export const ai: Scene = {
+	...now,
+	get frag() {
+		const w = wayOf();
+		return w ? wayFor(w).frag : now.frag;
+	},
+	create(gl, prog, shown, again) {
+		const w = wayOf();
+		return w ? wayFor(w).create(gl, prog, shown, again) : now.create(gl, prog, shown, again);
+	}
+};
+export { aiTrialAlt } from './ai-transfer.js';
