@@ -471,6 +471,8 @@
 			const was = drawn;
 			clear();
 			resumed = standing = was;
+			// The new model's reading is asked for at its first frame, however soon after the last one.
+			said = 0;
 			settle();
 		};
 		still_.addEventListener('change', rebuild);
