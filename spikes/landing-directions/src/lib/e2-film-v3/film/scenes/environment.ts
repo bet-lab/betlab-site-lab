@@ -8,6 +8,7 @@ import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { pmv } from '../physics.js';
 import { U, clamp, loopAt, ring, warm, type Scene } from '../types.js';
+import { asked, candidate } from './env-candidates.js';
 
 const M = meta.environment;
 const frag = `${HEAD}
@@ -71,7 +72,7 @@ void main() {
 	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
-export const environment: Scene = {
+const now: Scene = {
 	stem: 'env',
 	more: { uMore: 'e.png' },
 	frag,
@@ -128,3 +129,11 @@ export const environment: Scene = {
 		});
 	}
 };
+
+// The frame as it is, unless the address asks for one of the candidates (?env=a|b|c, env-candidates.ts).
+export const environment: Scene = new Proxy(now, {
+	get(target, key) {
+		const kind = asked();
+		return Reflect.get(kind ? candidate(kind, target) : target, key);
+	}
+});
