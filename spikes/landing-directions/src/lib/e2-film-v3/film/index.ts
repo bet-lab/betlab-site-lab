@@ -14,6 +14,11 @@ export const scenes: Record<SceneId, Scene> = { open, probabilistic, ai, exergy,
 
 export const sceneOf = (id: TopicId): SceneId => id;
 
+/** How much light a frame's coloured thing gives off in look b (`?tone=b`), and so how far it spills
+ *  round it — on the film (its shader) and on the stills (the doors, the frames of the inner pages)
+ *  alike. 0: the thing is not a light. The room's air is not: it is coloured, and gives no light. */
+export const GLOW: Record<SceneId, number> = { open: 0.6, probabilistic: 0.2, ai: 0.4, exergy: 0.45, renewable: 0.8, environment: 0 };
+
 /** The colour a frame lays on its things, as CSS. */
 export const inkOf = (id: SceneId, alpha = 1) => {
 	const k = scenes[id].ink;

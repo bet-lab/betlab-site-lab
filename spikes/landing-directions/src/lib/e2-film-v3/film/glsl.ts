@@ -31,7 +31,7 @@ uniform float uRead;
 // three looks of ?tone=a|b|c). The frame's colour, and how much of it spills onto what is round it.
 uniform float uTone;
 uniform vec3 uInk;
-uniform float uHalo;
+uniform float uHalo; // how much light the frame's thing gives off in look b (film/index.ts GLOW; 0: none)
 // How far the thing as a whole moves toward the lightness of its colour at full depth (OKLab L).
 uniform float uLift;
 // The data texture again, read through its mipmaps: a blurred copy for the light a thing spills.
@@ -127,12 +127,12 @@ vec3 tintAt(vec3 c, float amt, float C, float hue, float depth, float lift) {
 		return mix(c, lch(Lt, C * 1.3 * k, hue), amt);
 	}
 	if (uTone < 2.5) {
-		// b: the thing gives off light. Half the move in lightness, and light of its colour added,
-		// strongest where the thing is already bright.
+		// b: the thing gives off light (if it is a light: uHalo). Half the move in lightness, and light
+		// of its colour added, strongest where the thing is already bright.
 		float Lt = clamp(L + shift * 0.5, 0.04, 0.95);
 		float k = smoothstep(0.03, 0.3, Lt) * (1.0 - 0.5 * smoothstep(0.62, 0.94, Lt));
 		vec3 lin = toLin(mix(c, lch(Lt, C * 1.1 * k, hue), amt));
-		lin += toLin(lch(0.7, C, hue)) * amt * smoothstep(0.18, 0.7, Lt) * 0.6;
+		lin += toLin(lch(0.7, C, hue)) * amt * smoothstep(0.18, 0.7, Lt) * 0.6 * step(0.001, uHalo);
 		return toSrgb(lin);
 	}
 	// c: the colour as soft light over the photograph (it deepens the thing's shadows and lights its

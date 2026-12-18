@@ -12,7 +12,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { media, getSite } from '../context.js';
 	import { VS } from './glsl.js';
-	import { UPRIGHT, filmOf, photo, scenes, still } from './index.js';
+	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { noGL, type Reading, type Run, type SceneId } from './types.js';
 	import { look, toneIndex } from '../tone.svelte.js';
 
@@ -49,8 +49,6 @@
 
 	const site = getSite();
 	const def = $derived(scenes[scene]);
-	/** How much of a thing's light spills round it in look b (none for the room's air, which fills it). */
-	const HALO: Record<SceneId, number> = { open: 0.6, probabilistic: 0.2, ai: 0.4, exergy: 0.45, renewable: 0.8, environment: 0 };
 	/** How far a frame's coloured thing, as a whole, moves toward the lightness of its colour at full
 	 *  depth in the looks (OKLab L): a dark roof or dark glass is lifted to a light gold or violet, the
 	 *  light units and steam stay where they are. Set by eye against the plates (their coloured parts
@@ -200,7 +198,7 @@
 			gl.uniform1f(loc.uHasVideo, filmed && moving ? 1 : 0);
 			gl.uniform1f(loc.uTone, toneIndex(untrack(() => look.tone)));
 			gl.uniform3f(loc.uInk, d.ink.l, d.ink.c, d.ink.h);
-			gl.uniform1f(loc.uHalo, HALO[untrack(() => scene)]);
+			gl.uniform1f(loc.uHalo, GLOW[untrack(() => scene)]);
 			gl.uniform1f(loc.uLift, LIFT[untrack(() => scene)]);
 			run.frame(moving ? clock : 6, moving ? dt : 0, clip);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);

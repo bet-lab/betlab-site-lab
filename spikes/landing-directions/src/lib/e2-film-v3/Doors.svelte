@@ -9,7 +9,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, media } from './context.js';
-	import { inkOf, photo, still } from './film/index.js';
+	import { GLOW, inkOf, photo, still } from './film/index.js';
 	import Held from './Held.svelte';
 	import { nameParts } from './lines.js';
 	import { carry, thinned } from './motion.js';
@@ -65,7 +65,7 @@
 					<span class="pan">
 						<img class="bare" src={media(photo(topic.id, true))} alt="" loading="lazy" decoding="async" />
 						<img class="read" src={media(still(topic.id, 'p'))} alt="" loading="lazy" decoding="async" />
-						{#if look.tone === 'b'}
+						{#if look.tone === 'b' && GLOW[topic.id] > 0}
 							<!-- look b: the coloured thing's light, spilled round it (e2.css) -->
 							<span class="read glow" aria-hidden="true">
 								<img src={media(photo(topic.id, true))} alt="" loading="lazy" decoding="async" />
