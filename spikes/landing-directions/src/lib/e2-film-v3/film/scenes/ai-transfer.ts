@@ -39,11 +39,11 @@ const NL = 12;
 const NP = 64;
 const NM = 4;
 
-/** The target's few read nodes: face kind, node i, j. */
+/** The target's few read nodes: face kind, node i, j (all where the photograph shows its walls). */
 const READ: [0 | 1, number, number][] = [
 	[0, 2, 2],
 	[0, 3, 5],
-	[1, 3, 3],
+	[1, 2, 5],
 	[1, 7, 2]
 ];
 
@@ -114,7 +114,7 @@ float dots(Skin s, float v) {
 	vec2 o = g - mix(vec2(1.0 / 3.0), vec2(2.0 / 3.0), s.tri.z);
 	float r = length(inverse(s.Jf) * o);
 	float cell = 1.0 / max(length(vec2(s.Jf[0].x, s.Jf[1].x)), length(vec2(s.Jf[0].y, s.Jf[1].y)));
-	return cover(r, cell * (0.05 + 0.11 * sqrt(v))) * smoothstep(5.0, 9.0, cell);
+	return cover(r, cell * (0.03 + 0.15 * v)) * smoothstep(5.0, 9.0, cell);
 }
 ${
 	way === 'a'
@@ -229,19 +229,24 @@ ${
 				got *= role.z;
 ${
 	way === 'c'
-		? `				// What it was given is the source's own skin, pattern and all; tuning turns it, cell by cell
-				// outward from the target's readings, into a forecast of the target's own.
+		? `				// What it was given is a forecast in the source's own pattern (fainter dots); tuning turns it,
+				// cell by cell outward from the target's readings, into a forecast of the target's own. The
+				// cells at the front of the tuning brighten for a moment.
 				float tuned = smoothstep(0.85, 1.0, uTune);
+				float front = 0.0;
+				float R = 0.5 + uTune * 9.0;
 				for (int i = 0; i < ${NM}; i++) {
-					float R = 0.5 + uTune * 9.0;
-					tuned = max(tuned, 1.0 - smoothstep(R - 1.0, R, length(Pc - uReadP[i])));
+					float D = length(Pc - uReadP[i]);
+					tuned = max(tuned, 1.0 - smoothstep(R - 1.0, R, D));
+					front = max(front, 1.0 - smoothstep(0.0, 1.0, abs(D - R + 0.5)));
 				}
+				front *= step(0.01, uTune) * (1.0 - smoothstep(0.85, 1.0, uTune));
 				if (!main_) tuned = smoothstep(0.5, 0.8, uTune);
 				float v = mix(load(${SOURCE}.0 + FNk.z * 3.0, s.tri, uTime), load(float(id) + FNk.z * 3.0, s.tri, uTime), tuned);
 				amt = on * got;
-				c = stain(c, amt * mix(0.85, 0.32, tuned), 0.2 + 0.65 * v, 252.0, 0.145, 0.82, 0.14);
-				c = mix(c, mix(ink, bright, 0.3), on * got * tuned * dots(s, v) * 0.85);
-				spark = max(spark, on * got * (1.0 - tuned) * s.node * 0.8);`
+				c = stain(c, amt * 0.32, 0.2 + 0.6 * v, 252.0, 0.145, 0.82, 0.14);
+				c = mix(c, ink, on * got * front * 0.3);
+				c = mix(c, mix(ink, bright, 0.3), on * got * dots(s, v) * mix(0.45, 0.85, tuned));`
 		: `				float v = load(float(id) + FNk.z * 3.0, s.tri, uTime);
 				amt = on * got;
 				c = stain(c, amt * 0.32, 0.2 + 0.6 * v, 252.0, 0.145, 0.82, 0.14);
@@ -253,11 +258,13 @@ ${
 				float ev = min(uv.x, 1.0 - uv.x) / max(length(gU), 1e-6);
 				float dash = step(0.42, fract((eu < ev ? s.f.x : s.f.y) + 0.21));
 				lines = max(lines, on * (mix(0.8 * dash, 0.9, got) * s.edge + mix(0.13, 0.42, got) * s.line));
-				// Its read nodes: each brightens for a moment when a reading comes in.
+				// Its read nodes, each in a ring (measured, where the dots are forecast); each brightens for a
+				// moment when a reading comes in.
 				for (int i = 0; i < ${NM}; i++) {
 					vec4 m = uRead4[i];
 					if (int(m.x + 0.5) != k) continue;
 					float r = length(inverse(s.Jf) * (s.f - m.yz * FNk.xy));
+					lines = max(lines, on * cover(abs(r - 6.0 * uDpr), lw * 1.1));
 					float ping = m.w >= 0.0 ? exp(-m.w * 2.5) : 0.0;
 					spark = max(spark, on * cover(r, (2.8 + 1.6 * ping) * uDpr));
 					glow = max(glow, on * exp(-r * r / ((40.0 + 90.0 * ping) * uDpr * uDpr)) * (0.7 + 0.5 * ping));
@@ -339,7 +346,13 @@ ${
 		if (T.w <= 0.0) continue;
 		int row = int(T.z + 0.5);
 		// the target's name stands above it; a source's lies on its own roof
-		vec2 at = toPx(T.xy) + vec2(0.0, row == 1 ? 22.0 * uDpr : 0.0);
+		vec2 base = toPx(T.xy);
+		vec2 at = base + vec2(0.0, row == 1 ? 30.0 * uDpr : 0.0);
+		// the target's name stands on a short stem from its roof
+		if (row == 1) {
+			float stem = cover(abs(fp.x - base.x), 0.5 * uDpr) * step(base.y + 3.0 * uDpr, fp.y) * step(fp.y, base.y + 20.0 * uDpr);
+			c = mix(c, vec3(0.92), stem * 0.75 * T.w * all_);
+		}
 		float wpx = uTagRow[row].x;
 		// kept inside the screen, with a margin
 		float half_ = wpx * 0.5 * k14, edge_ = 16.0 * uDpr;
@@ -509,9 +522,9 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => ({
 				[tl, 4, 5],
 				[tt, 4, 2],
 				[tr, 2, 1],
-				[tr, 4, 4],
+				[tr, 4, 1],
 				[tr, 6, 2],
-				[tr, 8, 5]
+				[tr, 8, 1]
 			] as const
 		)
 			.map(([k, i, j]) => ({ at: node(k, i, j), p: boxP(k, i, j) }))
@@ -539,7 +552,9 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => ({
 				const k = tfaces[Math.floor(r() * 3)];
 				const f = FACES[k];
 				const i = 1 + Math.floor(r() * (f.n[0] - 1));
-				const j = f.kind === 2 ? Math.floor(r() * (f.n[1] + 1)) : Math.floor(r() * 5);
+				// on the right wall, past its third bay, only the top floors are seen (a nearer block stands
+				// in front of the rest)
+				const j = f.kind === 2 ? Math.floor(r() * (f.n[1] + 1)) : Math.floor(r() * (f.kind === 1 && i > 2 ? 2 : 5));
 				return { at: node(k, i, j), p: boxP(k, i, j) };
 			};
 			const pickSource = (b: number): V => {
@@ -554,10 +569,11 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => ({
 				const s = iso(pickSource(b));
 				const t = pickTarget();
 				const ti = iso(t.at);
-				const up = 0.05 + 0.06 * r();
-				const c1: V = [s[0] + (r() - 0.5) * 0.1, s[1] - up - 0.05 * r()];
-				// every path passes close over the target before it settles: they gather there
-				const c2: V = [hub[0] + (r() - 0.5) * 0.05, hub[1] - 0.03 * r()];
+				// each source sends its own stream: up over its roof, across to a point over the target where
+				// the streams gather, and down onto the target
+				const top = iso(crown(b));
+				const c1: V = [top[0] + (r() - 0.5) * 0.025, top[1] - 0.07 - 0.02 * r()];
+				const c2: V = [hub[0] + (r() - 0.5) * 0.02, hub[1] - 0.015 * r()];
 				flights.push({ s, t: ti, tp: t.p, c1, c2, at, dur: 2.0 + 0.8 * r(), size: 1.0 + 0.9 * r(), strength });
 			};
 			SOURCES_B.forEach((b, o) => {
@@ -579,12 +595,22 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => ({
 		const flyN = new Float32Array(6);
 		fromF.forEach((f, j) => flyN.set(f.n, j * 2));
 		if (real && way === 'c') gl.uniform2fv(u('uFlyN[0]'), flyN);
-		/** The copy's faces at e (0 on the source … 1 on the target), lifted by `lift` (photograph heights). */
-		const flyAt = (e: number, lift: number) => {
+		/** The copy's faces: moved `move` of the way (0 on the source … 1 on the target), shaped `shape` of
+		 * the way to the target's size and lean, lifted by `lift` (photograph heights). It moves and
+		 * changes as one piece: every corner keeps to the block's centre. */
+		const centre = (fs: typeof fromF): V => {
+			const all = fs.flatMap((f) => f.q);
+			return [all.reduce((a, p) => a + p[0], 0) / all.length, all.reduce((a, p) => a + p[1], 0) / all.length];
+		};
+		const cs = centre(fromF);
+		const ct = centre(toF);
+		const flyAt = (move: number, shape: number, lift: number) => {
 			fromF.forEach((f, j) => {
 				const q = f.q.map((p, i) => {
 					const t = toF[j].q[i];
-					return [p[0] + (t[0] - p[0]) * e, p[1] + (t[1] - p[1]) * e - lift] as V;
+					const ox = p[0] - cs[0] + (t[0] - ct[0] - (p[0] - cs[0])) * shape;
+					const oy = p[1] - cs[1] + (t[1] - ct[1] - (p[1] - cs[1])) * shape;
+					return [cs[0] + (ct[0] - cs[0]) * move + ox, cs[1] + (ct[1] - cs[1]) * move + oy - lift] as V;
 				});
 				const m: M3 = invert(squareTo(q));
 				fly.set(m, j * 9);
@@ -700,23 +726,27 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => ({
 					// lift (0–0.7 s), cross (0.7–2.5), settle (2.5–2.9); then the tuning
 					let on = 0;
 					let e = 0;
+					let shape = 0;
 					let lift = 0;
 					if (still) {
 						on = 0.5;
 						e = 0.45;
+						shape = 0.8;
 						lift = 0.06;
 					} else if (tau >= 0 && tau < 2.95) {
 						const up = ease(tau / 0.7);
 						const go = ease3((tau - 0.7) / 1.8);
 						const settle = ease((tau - 2.5) / 0.4);
 						e = go;
+						// it takes the target's size in the first half of the crossing
+						shape = ease((tau - 0.6) / 1.1);
 						lift = (0.03 * up + 0.07 * Math.sin(Math.PI * go)) * (1 - settle);
 						on = Math.min(1, tau / 0.25) * (1 - ease((tau - 2.75) / 0.2));
 					}
-					// held still: half tuned, so both the copied skin and the tuned forecast show
+					// held still: half tuned, so both the copied forecast and the tuned one show
 					const tune = still ? 0.42 : clamp((tau - 3.0) / 3.6);
 					if (real) {
-						flyAt(e, lift);
+						flyAt(e, shape, lift);
 						gl.uniform3fv(u('uFly[0]'), fly);
 						gl.uniform1f(u('uFlyOn'), on);
 						gl.uniform1f(u('uTune'), tune);
