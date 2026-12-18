@@ -282,11 +282,20 @@ const makeForecast: MakePainter = ({ front, frame, layer }) => {
 		const x0 = 0;
 		const x1 = v.W;
 		const nowX = v.W * F.now;
-		const base = px(v, [0, F.y])[1];
-		const amp = F.amp * v.dh;
+		// The forecast's size follows the photograph, but no more than the canvas: a box much wider
+		// than the photograph crops its sky away (900 × 900: the tall photograph, 1125px, in a 493px
+		// box), and the forecast would sit above the box.
+		const sc = Math.min(v.dh, v.H);
+		const amp = F.amp * sc;
+		const reach = (1 - F.now) * sc * F.spread;
+		/** how far the forecast reaches above and below its base line: the now mark and the widest band */
+		const above = Math.max(amp * 1.9, amp * 1.15 + reach);
+		const below = Math.max(amp * 1.6, amp * 1.15 + reach);
+		const pad = Math.max(14, v.H * 0.035);
+		const base = Math.min(v.H - pad - below, Math.max(pad + above, px(v, [0, F.y])[1]));
 		const ly = (x: number) => base - load((x - v.ox) / v.dw) * amp;
 		/** half the band's width at x for the quantile z */
-		const half = (x: number, z: number) => Math.max(0, (x - nowX) / v.W) * v.dh * F.spread * (z / 1.96);
+		const half = (x: number, z: number) => Math.max(0, (x - nowX) / v.W) * sc * F.spread * (z / 1.96);
 		const foot = base + amp * 1.6;
 
 		// the machines feed the present: soft, wide strokes from each roof to the forecast's now
