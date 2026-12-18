@@ -31,11 +31,17 @@ export const read = (pathname: string): { lang: Lang; path: string } => {
 export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
 
 /** Where the film's files live. This version borrows them from the one it was copied from
- *  (e2-film-v2) and has none of its own. */
+ *  (e2-film-v2); the few it made itself stand in its own folder. */
 export const MEDIA_ROOT = '/sites/betlab/e2-film-v2/media/';
+/** This version's own files (static/sites/betlab/e2-film-v3/media/, recorded in its MEDIA.md). */
+export const OWN_ROOT = '/sites/betlab/e2-film-v3/media/';
+/** A name that starts with this is one of this version's own files: a scene whose `stem` starts with
+ *  it takes its photograph, film, data textures and stills from OWN_ROOT. */
+export const OWN = 'own/';
 
 /** A file of the film (photographs, their data textures, stills). */
-export const media = (file: string) => address(`${MEDIA_ROOT}${file}`);
+export const media = (file: string) =>
+	address(file.startsWith(OWN) ? `${OWN_ROOT}${file.slice(OWN.length)}` : `${MEDIA_ROOT}${file}`);
 
 export const setSite = (site: Site) => setContext(KEY, site);
 export const getSite = () => getContext<Site>(KEY);
