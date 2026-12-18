@@ -373,12 +373,11 @@
 	);
 }
 /* The band and the paper ground change at once, so the words change with them: no moment of light
-   words on the paper or dark words on the band. The buttons keep their own hover. */
-:root[data-e2-tone] .e2v3 header.top {
-	transition: none;
-}
+   words on the paper or dark words on the band. The buttons change their ground and their words
+   together too, on hover as when the line changes ground. */
+:root[data-e2-tone] .e2v3 header.top,
 :root[data-e2-tone] .e2v3 header.top :is(.contact, .menu) {
-	transition: background 0.18s var(--ease);
+	transition: none;
 }
 
 /* The looks (?tone=a|b|c, tone.svelte.ts) on the frames that are pictures rather than film: the doors,
