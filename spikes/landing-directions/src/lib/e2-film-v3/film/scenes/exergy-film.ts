@@ -3,9 +3,10 @@
 // at each point in that frame, and how far the steam at that point has come along the plume since it
 // left the mouth (carried frame to frame by the steam's own motion). The colour is laid where the steam
 // is, as thick as it is, and its depth is the exergy left after that much of the way — so it moves
-// with the billows and thins at their edges.
+// with the billows, thins at their edges and is spent soon after the mouth.
 //   a: the film is the scene's own loop; the steam was found in each frame by a video segmentation
-//      model and by how much darker it is than the sky behind it.
+//      model, by how much darker it is than the sky round it, and (for its thin wisps) by how far it
+//      differs from that point's own sky in the frames the steam leaves it clear.
 //   c: the film is a new loop of the same stack, made against a clear sky so the steam's coverage and
 //      its own shading could be taken apart exactly; the steam is laid over the photograph without it.
 // `-k.png` is the first frame of the loop (the still is that frame): what stands where the film does
@@ -50,26 +51,29 @@ void main() {
 	if (uComp > 0.5) c = mix(c, steam, dens);
 	else if (uHasVideo > 0.5) c = mix(c, steam, d.b);
 	c = grade(c);
-	float amt = clamp(dens * 1.2, 0.0, 1.0) * come(trav);
+	float amt = smoothstep(0.0, 0.7, dens) * come(trav);
 	if (amt > 0.002) {
 		float x = clamp(trav, 0.0, 1.0) * 8.0;
 		int i = int(min(floor(x), 7.0));
 		float left = mix(uEx[i], uEx[i + 1], x - float(i));
-		// The thin edge of a billow has mixed with more air than its core.
-		float deep = pow(left * (0.35 + 0.65 * smoothstep(0.1, 0.85, dens)), 1.3);
-		if (uTone > 0.5) c = tint(c, amt, 0.25 * deep, 28.0, deep);
+		// The exergy left, drawn with restraint: full only at the mouth, a blush once the steam is a little
+		// way off (left^2.2: 0.41 an eighth of the way, 0.15 three eighths, 0.04 at the end), laid on the
+		// steam's own lightness so its grey shading and billows show through. A thin edge has mixed with
+		// more air than the core.
+		float deep = pow(left, 2.2) * (0.45 + 0.55 * smoothstep(0.1, 0.8, dens));
+		if (uTone > 0.5) c = tint(c, amt, 0.17 * deep, 28.0, deep);
 		else {
 			vec3 lab = toLab(c);
-			vec3 t = lch(lab.x * mix(1.0, 0.7, deep * smoothstep(0.3, 0.7, lab.x)), 0.25 * deep * smoothstep(0.0, 0.3, lab.x), 28.0);
+			vec3 t = lch(lab.x * mix(1.0, 0.86, deep), 0.17 * deep * smoothstep(0.0, 0.3, lab.x), 28.0);
 			c = mix(c, t, amt);
 		}
-		c += brink(trav) * dens * vec3(0.16, 0.05, 0.03);
+		c += brink(trav) * dens * (0.4 + 0.6 * deep) * vec3(0.12, 0.04, 0.02);
 	}
 	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
-/** The exergy panel's reading, the same for every way of drawing the steam. */
-export const reading = () => {
+/** The exergy panel's reading, the same as the scene's own. */
+const reading = () => {
 	const pl = plume();
 	const mouth = pl.at(1).exergy;
 	const top = pl.at(share(1)).exergy;
@@ -110,6 +114,18 @@ const make = (stem: string, comp: boolean): Scene => ({
 		};
 	}
 });
+
+/** What each version's frame shows, for someone who cannot see it. */
+export const exTrialAlt: Record<'a' | 'c', { en: string; ko: string }> = {
+	a: {
+		en: 'Steam rolling out of a rooftop stack under an overcast sky. Only the steam near the mouth is red; each billow loses its red quickly as it drifts off and mixes with the air, and goes on in its own grey.',
+		ko: '흐린 하늘 아래 옥상 굴뚝에서 말려 나오는 김. 입 가까운 김만 붉고, 덩어리마다 떠나 공기와 섞이면서 붉은 기를 빠르게 잃고 제 회색으로 흘러간다.'
+	},
+	c: {
+		en: 'Steam pouring from a rooftop stack and carried up and to the left by the wind under an overcast sky. It is red only just above the mouth and fades within a short way to its own grey.',
+		ko: '흐린 하늘 아래 옥상 굴뚝에서 쏟아져 나와 바람에 왼쪽 위로 실려 가는 김. 입 바로 위에서만 붉고, 얼마 가지 않아 제 회색으로 옅어진다.'
+	}
+};
 
 export const exergyA = make('own/exergy-a', false);
 export const exergyC = make('own/exergy-c', true);

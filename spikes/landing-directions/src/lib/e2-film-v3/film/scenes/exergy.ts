@@ -6,7 +6,7 @@ import { meta } from '../meta.js';
 import { plume, share } from '../physics.js';
 import { U, type Scene } from '../types.js';
 import { exergyA, exergyC } from './exergy-film.js';
-import { exergyB } from './exergy-fluid.js';
+export { exTrialAlt } from './exergy-film.js';
 
 const M = meta.exergy;
 const frag = `${HEAD}
@@ -75,11 +75,21 @@ const now: Scene = {
 	}
 };
 
-/** `?ex=a|b|c` on the page's own address draws the steam another way (exergy-film.ts, exergy-fluid.ts);
- *  without it, the frame above. The site's links do not carry it. */
+/** `?ex=a|c` on the page's own address draws the steam another way (exergy-film.ts); without it, the
+ *  frame above. The site's links do not carry it. The address is read again whenever the frame is
+ *  built (FilmScene builds it again when the address asks for another version), but parsed only when
+ *  it has changed. */
+let seen: string | null = null;
+let chosen: Scene = now;
 const pick = (): Scene => {
-	const v = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('ex');
-	return v === 'a' ? exergyA : v === 'b' ? exergyB : v === 'c' ? exergyC : now;
+	if (typeof location === 'undefined') return now;
+	const search = location.search;
+	if (search !== seen) {
+		seen = search;
+		const v = new URLSearchParams(search).get('ex');
+		chosen = v === 'a' ? exergyA : v === 'c' ? exergyC : now;
+	}
+	return chosen;
 };
 
 export const exergy: Scene = {
@@ -92,14 +102,9 @@ export const exergy: Scene = {
 	get frag() {
 		return pick().frag;
 	},
-	get focus() {
-		return pick().focus;
-	},
-	get upright() {
-		return pick().upright;
-	},
-	get ink() {
-		return pick().ink;
-	},
-	create: (gl, prog, shown) => pick().create(gl, prog, shown)
+	// The same in every version: the steam is the same steam, in the same place.
+	focus: now.focus,
+	upright: now.upright,
+	ink: now.ink,
+	create: (gl, prog, shown, again) => pick().create(gl, prog, shown, again)
 };
