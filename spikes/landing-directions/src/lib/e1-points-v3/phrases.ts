@@ -27,6 +27,7 @@ const words = (s: string) => s.split(/[\s\u00a0]+/).filter((w) => w && w !== '·
 /** the words, with the ones that must not part joined by no-break spaces */
 function tokens(text: string): string[] {
 	const ws = text
+		.replace(/[ \t\r\n]+/g, ' ')
 		.replace(/ · /g, '\u00a0·\u00a0')
 		.replace(/\b(Prof\.|Dr\.) /g, '$1\u00a0')
 		.split(' ')
@@ -34,9 +35,14 @@ function tokens(text: string): string[] {
 	const out: string[] = [];
 	for (let i = 0; i < ws.length; i++) {
 		if (INSTITUTION.test(bare(ws[i]))) {
-			// the name around it: capitalized words before, and after (with 'of', 'for' … between capitals)
+			// the name around it: capitalized words before, and after (with 'of', 'for' … between capitals);
+			// a word before is taken back only while it is still a piece of its own (not already joined)
 			let a = i;
-			while (a > 0 && capital(ws[a - 1]) && !/[,;:.]$/.test(ws[a - 1]) && out.length && out.at(-1) === ws[a - 1]) a--;
+			let j = out.length;
+			while (a > 0 && j > 0 && capital(ws[a - 1]) && !/[,;:.]$/.test(ws[a - 1]) && out[j - 1] === ws[a - 1]) {
+				a--;
+				j--;
+			}
 			let b = i;
 			for (;;) {
 				if (/[,;:.]$/.test(ws[b])) break;
@@ -44,7 +50,7 @@ function tokens(text: string): string[] {
 				else if (capital(ws[b]) && IN_NAME.has(bare(ws[b + 1] ?? '')) && capital(ws[b + 2])) b += 2;
 				else break;
 			}
-			out.splice(out.length - (i - a), i - a);
+			out.splice(j);
 			out.push(ws.slice(a, b + 1).join('\u00a0'));
 			i = b;
 		} else if (DETERMINER.has(ws[i]) && i + 1 < ws.length) {
@@ -65,6 +71,7 @@ export type Piece = { text: string; keep: boolean };
  * at least 20 characters (a fair part of its long lines): its lines are long enough to break anywhere.
  */
 export function phrases(text: string, min = 12, max = 28): Piece[] {
+	if (!text.trim()) return [];
 	const long = width(text) > 3 * max;
 	if (long) min = Math.max(min, 20);
 	const ws = tokens(text);
@@ -93,14 +100,21 @@ export function phrases(text: string, min = 12, max = 28): Piece[] {
 	const end = groups.slice(k).flat();
 	if (width(end.join(' ')) <= max) return [...pieces, { text: end.join(' '), keep: true }];
 	// too wide to keep whole: its last words, two or more and about `min` characters, stay together
+	// (taking in a word before them only while they stay within `max`)
 	let i = end.length - 1;
-	while (i > 0 && (words(end.slice(i).join(' ')) < 2 || width(end.slice(i).join(' ')) < min)) i--;
-	// (if even those are wider than `max`, the column may be too narrow for them: they may break)
-	if (width(end.slice(i).join(' ')) > max) return [...pieces, { text: end.join(' '), keep: false }];
+	while (i > 0) {
+		const tail = end.slice(i).join(' ');
+		if (words(tail) >= 2 && width(tail) >= min) break;
+		if (words(tail) >= 2 && width(end.slice(i - 1).join(' ')) > max) break;
+		i--;
+	}
+	// (if even the last two words are wider than `max`, the column may be too narrow for them: they may break)
+	const tail = end.slice(i).join(' ');
+	if (words(tail) < 2 || width(tail) > max) return [...pieces, { text: end.join(' '), keep: false }];
 	const head = end.slice(0, i).join(' ');
 	const last = pieces.at(-1);
 	// one word left before them ('and') goes with the phrase before it, so it never stands on a line alone
 	if (i === 1 && last?.keep && width(`${last.text} ${head}`) <= max) last.text += ` ${head}`;
 	else if (i > 0) pieces.push({ text: head, keep: false });
-	return [...pieces, { text: end.slice(i).join(' '), keep: true }];
+	return [...pieces, { text: tail, keep: true }];
 }
