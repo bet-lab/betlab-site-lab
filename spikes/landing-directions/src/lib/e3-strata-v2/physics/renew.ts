@@ -172,11 +172,9 @@ export const makeRenew: MakePainter = (setup) => {
  */
 const NX = 120;
 const NY = 40;
-const field = (t: number) => {
-	// cool – neutral – warm, as a thermal camera's diverging scale on the soil
-	const c = Math.max(-1, Math.min(1, t));
-	return c < 0 ? [70, 150, 220, Math.min(0.82, -c * 0.95)] : [240, 120, 50, Math.min(0.82, c * 0.95)];
-};
+/** cool – neutral – warm, as a thermal camera's diverging scale on the soil: the cool and warm ends */
+const FIELD_COOL = [70, 150, 220] as const;
+const FIELD_WARM = [240, 120, 50] as const;
 
 /**
  * The first composition's moment. Every house has drawn (or given) the same way for the stretch the
@@ -205,9 +203,34 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 	let tubes: { h: number; i: number; s: number }[] = [];
 	let dots: { x: number; y: number; gx: number; gy: number; j: number }[] = [];
 
+	/** per house, how much each cell of the field feels its boreholes (fixed for a box) */
+	let reach: Float32Array[] = [];
+	const weigh = (v: View) => {
+		const sx = (xs[0][1] - xs[0][0] || 40) * 0.75;
+		const mid = (y.pipe + y.bottom) / 2;
+		const sy = (y.bottom - y.pipe) * 0.55;
+		const across = new Float32Array(NY);
+		for (let j = 0; j < NY; j++) {
+			const yy = y.top + (j / (NY - 1)) * (y.foot - y.top);
+			across[j] = Math.exp(-((yy - mid) ** 2) / (2 * sy * sy));
+		}
+		reach = xs.map((row) => {
+			const w = new Float32Array(NX * NY);
+			for (const x of row)
+				for (let i = 0; i < NX; i++) {
+					const dx = (i / (NX - 1)) * v.W - x;
+					if (Math.abs(dx) > sx * 3) continue;
+					const fx = Math.exp(-(dx * dx) / (2 * sx * sx)) * 0.62;
+					for (let j = 0; j < NY; j++) if (across[j] >= 0.01) w[j * NX + i] += across[j] * fx;
+				}
+			return w;
+		});
+	};
+
 	const layout = (v: View) => {
 		xs = P.houses.map((h) => h.map((u) => px(v, [u, 0])[0]));
 		y = { top: px(v, [0, P.top])[1], pipe: px(v, [0, P.pipe])[1], bottom: px(v, [0, P.bottom])[1], foot: v.H };
+		weigh(v);
 		ends = [xs[0][0], xs[xs.length - 1][xs[0].length - 1]];
 		risers = P.risers.map((u) => px(v, [u, 0])[0]);
 		const nb = Math.round((ends[1] - ends[0]) / 16);
@@ -231,27 +254,10 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 
 	/** where the ground is heading: each borehole draws (heating: cooler) or gives (cooling: warmer) */
 	const target = (t: number, out: Float32Array) => {
-		if (!view) return;
-		const v = view;
-		const sx = ((xs[0][1] - xs[0][0]) || 40) * 0.75;
-		const mid = (y.pipe + y.bottom) / 2;
-		const sy = (y.bottom - y.pipe) * 0.55;
 		out.fill(0);
-		xs.forEach((row, h) => {
+		reach.forEach((w, h) => {
 			const d = -demand(h, t);
-			row.forEach((x) => {
-				for (let j = 0; j < NY; j++) {
-					const yy = y.top + (j / (NY - 1)) * (y.foot - y.top);
-					const fy = Math.exp(-((yy - mid) ** 2) / (2 * sy * sy));
-					if (fy < 0.01) continue;
-					for (let i = 0; i < NX; i++) {
-						const xx = (i / (NX - 1)) * v.W;
-						const dx = xx - x;
-						if (Math.abs(dx) > sx * 3) continue;
-						out[j * NX + i] += d * fy * Math.exp(-(dx * dx) / (2 * sx * sx)) * 0.62;
-					}
-				}
-			});
+			for (let k = 0; k < w.length; k++) out[k] += d * w[k];
 		});
 	};
 	const goal = new Float32Array(NX * NY);
@@ -283,14 +289,16 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 		if (!view || !img || !ictx || !data) return;
 		const v = view;
 		if (layer === 'field') {
+			const px4 = data.data;
 			for (let i = 0; i < T.length; i++) {
-				const [r, g, b, a] = field(T[i]);
-				data.data[i * 4] = r;
-				data.data[i * 4 + 1] = g;
-				data.data[i * 4 + 2] = b;
+				const c = Math.max(-1, Math.min(1, T[i]));
+				const end = c < 0 ? FIELD_COOL : FIELD_WARM;
+				px4[i * 4] = end[0];
+				px4[i * 4 + 1] = end[1];
+				px4[i * 4 + 2] = end[2];
 				// the field fades in over the cut's top edge, under the grass line
 				const j = Math.floor(i / NX);
-				data.data[i * 4 + 3] = Math.round(a * 255 * Math.min(1, j / 3));
+				px4[i * 4 + 3] = Math.round(Math.min(0.82, Math.abs(c) * 0.95) * 255 * Math.min(1, j / 3));
 			}
 			ictx.putImageData(data, 0, 0);
 			ctx.save();
