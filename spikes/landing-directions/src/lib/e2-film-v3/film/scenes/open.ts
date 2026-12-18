@@ -110,16 +110,16 @@ const way = (): Way => {
 /** What each other way of drawing the frame shows, for those who cannot see it. */
 export const openTrialAlt: Record<'a' | 'b' | 'c', { en: string; ko: string }> = {
 	a: {
-		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes and railing cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
-		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관과 난간은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
+		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
+		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
 	},
 	b: {
 		en: 'A row of condensing units on a rooftop above a city under an overcast sky. Thin warm-coloured lines trace the air leaving each fan: it pushes out, rises because it is warmer than the air around it, bends with the breeze and fades as it cools.',
 		ko: '흐린 하늘 아래 도시 위 옥상에 늘어선 실외기들. 팬마다 나온 더운 공기의 길이 가는 선으로 그려진다 — 앞으로 밀려 나오다 주변보다 따뜻해 떠오르고, 바람에 휘며 식어 사라진다.'
 	},
 	c: {
-		en: "A row of condensing units on a rooftop above a city under an overcast sky. All nine take one pale warm tint together, deepening as the building's cooling load rises through a summer day and fading at night, with the hour and the load beside them.",
-		ko: '흐린 하늘 아래 도시 위 옥상에 늘어선 실외기들. 아홉 대가 함께 옅고 따뜻한 한 색으로 물들어, 여름 하루 동안 건물의 냉방 부하가 오르면 짙어지고 밤에는 옅어진다. 옆에 시각과 부하가 나온다.'
+		en: "A row of condensing units on a rooftop above a city under an overcast sky. They take one pale warm tint together, deepening as the building's cooling load rises through a summer day and fading at night, with the hour and the load beside them.",
+		ko: '흐린 하늘 아래 도시 위 옥상에 늘어선 실외기들. 모두 함께 옅고 따뜻한 한 색으로 물들어, 여름 하루 동안 건물의 냉방 부하가 오르면 짙어지고 밤에는 옅어진다. 옆에 시각과 부하가 나온다.'
 	}
 };
 

@@ -490,6 +490,8 @@
 				if (now === trial) return;
 				trial = now;
 				untrack(() => {
+					// a version whose files would not come leaves the photograph up; another one gets its own try
+					failed = false;
 					paper?.dispose?.();
 					paper = null;
 					tell();
