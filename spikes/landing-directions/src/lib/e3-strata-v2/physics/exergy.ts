@@ -217,13 +217,12 @@ export const makeExergy: MakePainter = (setup) => {
 };
 
 /**
- * The same ladder drawn as a band (`field`) or as grains (`grain`): a Grassmann diagram laid on the
- * terraces. The band keeps one width all the way down — the energy is conserved — while its red
- * core, the exergy, narrows at every fall to the step's Carnot factor (1 → 0.22 → 0.11 → 0.04 → 0);
- * the rest of the band is grey. As grains, each grain carries its place across the band: a grain in
- * the core is red, and turns grey at the fall where the core narrows past it. No readout: the
- * narrowing is the reading.
+ * The same ladder drawn as a band (`field`, the landing's): a Grassmann diagram laid on the terraces.
+ * The band keeps one width all the way down — the energy is conserved — while its red core, the
+ * exergy, narrows at every fall to the step's Carnot factor (1 → 0.22 → 0.11 → 0.04 → 0); the rest
+ * of the band is grey. No readout: the narrowing is the reading.
  */
+
 /**
  * Where the bands' steps are named. The tall frame of the first version names them in its readout
  * panel instead, which these versions leave out, so they name its steps here: above each step's turn.
@@ -243,7 +242,7 @@ const CORE = 1.5;
 const RED = (a: number) => `hsla(8, 84%, 49%, ${a})`;
 const GREY = (a: number) => `hsla(212, 9%, 46%, ${a})`;
 
-const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
+const makeLadder: MakePainter = ({ front, frame, lang }) => {
 	const P = PATHS[frame];
 	let view: View | undefined;
 	let pts: { x: number; y: number; step: number; s: number }[] = [];
@@ -253,11 +252,8 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 	/** samples along the path, every 2px: place, the core's share and the direction */
 	let samples: { x: number; y: number; q: number; tx: number; ty: number; steep: boolean }[] = [];
 	let streaks: { s: number; u: number }[] = [];
-	let grains: { s: number; u: number; r: number }[] = [];
 	/** per sample, the band's middle (x, y) */
 	let mid = new Float32Array(0);
-	/** per grain: x, y and its radius, negative for a red grain */
-	let spot = new Float32Array(0);
 	const mono = '500 12px "JetBrains Mono Variable", ui-monospace, monospace';
 
 	const build = (v: View) => {
@@ -273,7 +269,7 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 			})
 		);
 		length = s;
-		band = Math.max(9, Math.min(22, v.dw * 0.015)) * (layer === 'grain' ? 1.5 : 1);
+		band = Math.max(9, Math.min(22, v.dw * 0.015));
 		samples = [];
 		for (let d = 0; d <= length; d += 2) samples.push(at(d));
 		// the band's middle line is fixed for a box: placed once, read every frame
@@ -283,9 +279,6 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 			mid[i * 2 + 1] = h.y + sink();
 		});
 		streaks = Array.from({ length: Math.round(length / 26) }, (_, i) => ({ s: (i / Math.round(length / 26)) * length, u: Math.random() - 0.5 }));
-		const n = Math.round((length * band) / 6);
-		grains = Array.from({ length: n }, () => ({ s: Math.random() * length, u: Math.random() - 0.5, r: 1.1 + Math.random() * 0.9 }));
-		spot = new Float32Array(n * 3);
 	};
 
 	const at = (s: number) => {
@@ -299,8 +292,8 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, q, tx: (b.x - a.x) / len, ty: (b.y - a.y) / len, steep: Math.abs(b.y - a.y) > Math.abs(b.x - a.x) };
 	};
 	/**
-	 * The path at s, read from the samples (every 2px) into one reused place: the grains and streaks
-	 * read it every frame, and a walk along the corners for each would be thousands of square roots.
+	 * The path at s, read from the samples (every 2px) into one reused place: the streaks read it every
+	 * frame, and a walk along the corners for each would be square roots by the hundred.
 	 */
 	const here = { x: 0, y: 0, q: 0, tx: 1, ty: 0, steep: false };
 	const look = (s: number) => {
@@ -398,37 +391,7 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		labels(view);
 	};
 
-	const drawGrain = () => {
-		clear();
-		if (!view) return;
-		const ctx = front;
-		// each grain's place and colour once, then grey first and red over it
-		const sink0 = sink();
-		for (let i = 0; i < grains.length; i++) {
-			const g = grains[i];
-			const h = look(g.s);
-			spot[i * 3] = h.x - h.ty * g.u * band;
-			spot[i * 3 + 1] = h.y + h.tx * g.u * band + sink0;
-			spot[i * 3 + 2] = Math.abs(g.u) < h.q / 2 ? -g.r * 1.15 : g.r;
-		}
-		for (const red of [false, true]) {
-			ctx.fillStyle = red ? RED(0.95) : GREY(0.8);
-			ctx.beginPath();
-			for (let i = 0; i < grains.length; i++) {
-				const r = spot[i * 3 + 2];
-				if (r < 0 !== red) continue;
-				const x = spot[i * 3];
-				const y = spot[i * 3 + 1];
-				const rr = Math.abs(r);
-				ctx.moveTo(x + rr, y);
-				ctx.arc(x, y, rr, 0, Math.PI * 2);
-			}
-			ctx.fill();
-		}
-		labels(view);
-	};
-
-	const draw = layer === 'grain' ? drawGrain : drawField;
+	const draw = drawField;
 
 	return {
 		resize(v) {
@@ -442,8 +405,7 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 				p.s += dt * v.dw * (look(p.s).steep ? 0.1 : 0.045);
 				if (p.s > length) p.s -= length;
 			};
-			if (layer === 'grain') grains.forEach(move);
-			else streaks.forEach(move);
+			streaks.forEach(move);
 			draw();
 		},
 		still() {

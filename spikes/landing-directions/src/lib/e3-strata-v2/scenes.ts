@@ -44,8 +44,8 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
  * photograph crops it top and bottom, and the focus alone can push the ground out (900 × 900: the
  * ground began at 498px of a 493px box); a box narrower than the photograph crops its sides, and the
  * terraces' lowest steps and their names went past the right edge (1440 × 900, `a`: the 22 °C step
- * began 17px before the edge, its name was left out). Only the landing's `?layer=` versions keep it;
- * the first version crops as before.
+ * began 17px before the edge, its name was left out). Only the `field` layer keeps it; the `line`
+ * pictures crop as before.
  */
 export type Keep = { y: [number, number]; x?: [number, number] };
 export const keep: Partial<Record<SceneId, Record<FrameId, Keep>>> = {
@@ -119,12 +119,12 @@ export type Painter = {
 };
 
 /**
- * How the computed layer is drawn (the landing's `?layer=`; every other page draws `line`):
- * - `line`: thin lines and small marks over the photograph (the first version)
- * - `field`: fields and bands, 3–20px, the quantity filling the area it lives in
- * - `grain`: the same fields made of moving grains (stippled), the quantity in their colour and density
+ * How the computed layer is drawn:
+ * - `line`: thin lines and small marks over the photograph (the areas' pages and cards)
+ * - `field`: fields and bands, 3–20px, the quantity filling the area it lives in (the landing's areas,
+ *   chosen 2026-12-18)
  */
-export type Layer = 'line' | 'field' | 'grain';
+export type Layer = 'line' | 'field';
 
 export type PainterSetup = {
 	layer: Layer;

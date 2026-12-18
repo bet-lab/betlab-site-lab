@@ -164,11 +164,11 @@ export const makeRenew: MakePainter = (setup) => {
 };
 
 /**
- * The same loop with the whole cut-away ground as its temperature field (`field`: a smooth field
- * like a thermal image of the section; `grain`: the field stippled, each grain's size and colour its
- * temperature). The field follows each house's draw with the ground's slowness: it relaxes towards
- * what the boreholes put in or take out, so a cooled patch stays a while after its house stops.
- * The boreholes are pipes (U-tubes, 3px), the shared pipe 4px, and what they carry moves in them.
+ * The same loop with the whole cut-away ground as its temperature field (`field`, the landing's): a
+ * smooth field like a thermal image of the section. The field follows each house's draw with the
+ * ground's slowness: it relaxes towards what the boreholes put in or take out, so a cooled patch
+ * stays a while after its house stops. The boreholes are pipes (U-tubes, 3px), the shared pipe 4px,
+ * and what they carry moves in them.
  */
 const NX = 120;
 const NY = 40;
@@ -183,7 +183,7 @@ const FIELD_WARM = [240, 120, 50] as const;
  */
 const STILL = 2.4;
 
-const makeGround: MakePainter = ({ front, frame, layer }) => {
+const makeGround: MakePainter = ({ front, frame }) => {
 	const P = PLACES[frame];
 	let view: View | undefined;
 	let clock = 0;
@@ -201,7 +201,6 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 	const data = ictx?.createImageData(NX, NY);
 	let bits: { s: number; speed: number }[] = [];
 	let tubes: { h: number; i: number; s: number }[] = [];
-	let dots: { x: number; y: number; gx: number; gy: number; j: number }[] = [];
 
 	/** per house, how much each cell of the field feels its boreholes (fixed for a box) */
 	let reach: Float32Array[] = [];
@@ -236,14 +235,6 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 		const nb = Math.round((ends[1] - ends[0]) / 16);
 		bits = Array.from({ length: nb }, (_, i) => ({ s: i / nb, speed: 0.06 }));
 		tubes = xs.flatMap((row, h) => row.flatMap((_, i) => [0, 0.5].map((s) => ({ h, i, s }))));
-		dots = [];
-		const step = 6;
-		for (let yy = y.top + 4; yy < y.foot; yy += step * 0.87)
-			for (let xx = (Math.round(yy / step) % 2) * step * 0.5; xx < v.W; xx += step) {
-				const jx = xx + (Math.random() - 0.5) * 2.4;
-				const jy = yy + (Math.random() - 0.5) * 2.4;
-				dots.push({ x: jx, y: jy, gx: (jx / v.W) * (NX - 1), gy: ((jy - y.top) / (y.foot - y.top)) * (NY - 1), j: Math.random() });
-			}
 		settle(STILL);
 	};
 
@@ -270,16 +261,6 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 		for (let n = 0; n < 6; n++) relax(t - (6 - n) * 0.35, 0.45);
 	};
 
-	const sample = (gx: number, gy: number) => {
-		const i = Math.max(0, Math.min(NX - 2, Math.floor(gx)));
-		const j = Math.max(0, Math.min(NY - 2, Math.floor(gy)));
-		const fx = gx - i;
-		const fy = gy - j;
-		const a = T[j * NX + i] * (1 - fx) + T[j * NX + i + 1] * fx;
-		const b = T[(j + 1) * NX + i] * (1 - fx) + T[(j + 1) * NX + i + 1] * fx;
-		return a * (1 - fy) + b * fy;
-	};
-
 	const draw = (t: number) => {
 		const ctx = front;
 		ctx.save();
@@ -288,39 +269,23 @@ const makeGround: MakePainter = ({ front, frame, layer }) => {
 		ctx.restore();
 		if (!view || !img || !ictx || !data) return;
 		const v = view;
-		if (layer === 'field') {
-			const px4 = data.data;
-			for (let i = 0; i < T.length; i++) {
-				const c = Math.max(-1, Math.min(1, T[i]));
-				const end = c < 0 ? FIELD_COOL : FIELD_WARM;
-				px4[i * 4] = end[0];
-				px4[i * 4 + 1] = end[1];
-				px4[i * 4 + 2] = end[2];
-				// the field fades in over the cut's top edge, under the grass line
-				const j = Math.floor(i / NX);
-				px4[i * 4 + 3] = Math.round(Math.min(0.82, Math.abs(c) * 0.95) * 255 * Math.min(1, j / 3));
-			}
-			ictx.putImageData(data, 0, 0);
-			ctx.save();
-			ctx.imageSmoothingEnabled = true;
-			ctx.imageSmoothingQuality = 'high';
-			ctx.drawImage(img, 0, y.top, v.W, y.foot - y.top);
-			ctx.restore();
-		} else {
-			for (const warmth of [false, true]) {
-				ctx.fillStyle = warmth ? 'rgb(240,118,46)' : 'rgb(62,146,222)';
-				ctx.beginPath();
-				for (const d of dots) {
-					const c = sample(d.gx, d.gy);
-					if (c > 0 !== warmth) continue;
-					const r = Math.min(2.6, Math.abs(c) * 3.1) * (0.85 + 0.3 * Math.sin(t * 2 + d.j * 6.28));
-					if (r < 0.35) continue;
-					ctx.moveTo(d.x + r, d.y);
-					ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
-				}
-				ctx.fill();
-			}
+		const px4 = data.data;
+		for (let i = 0; i < T.length; i++) {
+			const c = Math.max(-1, Math.min(1, T[i]));
+			const end = c < 0 ? FIELD_COOL : FIELD_WARM;
+			px4[i * 4] = end[0];
+			px4[i * 4 + 1] = end[1];
+			px4[i * 4 + 2] = end[2];
+			// the field fades in over the cut's top edge, under the grass line
+			const j = Math.floor(i / NX);
+			px4[i * 4 + 3] = Math.round(Math.min(0.82, Math.abs(c) * 0.95) * 255 * Math.min(1, j / 3));
 		}
+		ictx.putImageData(data, 0, 0);
+		ctx.save();
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = 'high';
+		ctx.drawImage(img, 0, y.top, v.W, y.foot - y.top);
+		ctx.restore();
 		// the pipes
 		ctx.lineCap = 'round';
 		ctx.strokeStyle = 'rgba(34,36,40,0.72)';

@@ -32,29 +32,17 @@ export const sceneLabel: Record<SceneId, Text> = {
 };
 
 /**
- * What a scene shows when the landing draws its computed layer otherwise (`?layer=`): fields and bands
- * (`field`), or the same as grains (`grain`). A scene not named here reads as in the first version.
+ * What a scene shows where the landing draws its computed layer as fields and bands (the landing's
+ * areas); a scene not named here reads as everywhere else.
  */
-export const layerLabel: Partial<Record<SceneId, Record<'field' | 'grain', Text>>> = {
+export const fieldLabel: Partial<Record<SceneId, Text>> = {
 	ai: {
-		field: {
-			en: 'An apartment block seen from above. Its rooftop machines feed a forecast across the sky: the measured load up to now, then a band of possible loads that widens further ahead. Each machine glows with the load expected for it.',
-			ko: '위에서 본 공동주택 단지. 지붕의 기기들이 하늘을 가로지르는 예측으로 이어집니다. 지금까지 잰 부하가 선으로, 그 뒤로는 앞으로 갈수록 넓어지는 띠로 가능한 부하가 그려집니다. 기기마다 제게 예상된 부하만큼 빛납니다.'
-		},
-		grain: {
-			en: 'An apartment block seen from above. Its rooftop machines feed a forecast across the sky: the measured load up to now as a dense line of grains, then a cloud of possible loads that spreads further ahead. Each machine glows with the load expected for it.',
-			ko: '위에서 본 공동주택 단지. 지붕의 기기들이 하늘을 가로지르는 예측으로 이어집니다. 지금까지 잰 부하는 촘촘한 낟알의 선으로, 그 뒤의 가능한 부하는 앞으로 갈수록 퍼지는 낟알 구름으로 그려집니다. 기기마다 제게 예상된 부하만큼 빛납니다.'
-		}
+		en: 'An apartment block seen from above. Its rooftop machines feed a forecast across the sky: the measured load up to now, then a band of possible loads that widens further ahead. Each machine glows with the load expected for it.',
+		ko: '위에서 본 공동주택 단지. 지붕의 기기들이 하늘을 가로지르는 예측으로 이어집니다. 지금까지 잰 부하가 선으로, 그 뒤로는 앞으로 갈수록 넓어지는 띠로 가능한 부하가 그려집니다. 기기마다 제게 예상된 부하만큼 빛납니다.'
 	},
 	exergy: {
-		field: {
-			en: 'A terraced building. A grey band of one width runs down its terraces, the energy; the red core inside it, the exergy, narrows at every step, from electricity at the top to none at the ground.',
-			ko: '계단처럼 물러나는 건물. 같은 폭의 회색 띠(에너지)가 테라스를 따라 내려오고, 그 안의 붉은 심(엑서지)이 단마다 가늘어져 맨 위의 전기에서 땅에 이르면 사라집니다.'
-		},
-		grain: {
-			en: 'A terraced building. A band of grains runs down its terraces, the energy; the red grains at its middle, the exergy, grow fewer at every step, from electricity at the top to none at the ground.',
-			ko: '계단처럼 물러나는 건물. 낟알의 띠(에너지)가 테라스를 따라 내려오고, 그 가운데의 붉은 낟알(엑서지)이 단마다 줄어 맨 위의 전기에서 땅에 이르면 사라집니다.'
-		}
+		en: 'A terraced building. A grey band of one width runs down its terraces, the energy; the red core inside it, the exergy, narrows at every step, from electricity at the top to none at the ground.',
+		ko: '계단처럼 물러나는 건물. 같은 폭의 회색 띠(에너지)가 테라스를 따라 내려오고, 그 안의 붉은 심(엑서지)이 단마다 가늘어져 맨 위의 전기에서 땅에 이르면 사라집니다.'
 	}
 };
 
