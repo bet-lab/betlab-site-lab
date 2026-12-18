@@ -68,13 +68,19 @@
 		height: clamp(132px, 13vw, 210px);
 		margin-top: clamp(40px, 4.4vw, 64px);
 	}
+	/* the list holds the columns and every row takes them over (subgrid), so the language and the areas start at
+	   one x down the list: a row without documentation does not widen its own middle column */
 	.tools {
+		display: grid;
+		grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr) auto;
+		column-gap: clamp(24px, 3.4vw, 56px);
 		margin-top: clamp(48px, 5vw, 80px);
 		border-top: 1px solid var(--line-2);
 	}
 	.tools li {
+		grid-column: 1 / -1;
 		display: grid;
-		grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr) auto;
+		grid-template-columns: subgrid;
 		gap: 10px clamp(24px, 3.4vw, 56px);
 		align-items: start;
 		padding: 26px 0 28px;
@@ -149,9 +155,9 @@
 		margin-top: 14px;
 	}
 	@media (max-width: 900px) {
-		.tools li,
+		.tools,
 		.data {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 		.meta {
 			flex-direction: row;
