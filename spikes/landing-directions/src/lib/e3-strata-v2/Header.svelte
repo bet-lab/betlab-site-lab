@@ -376,7 +376,7 @@
 					{#if l === lang}
 						<b aria-current="true">{l.toUpperCase()}</b>
 					{:else}
-						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}
+						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
 							>{l.toUpperCase()}</a
 						>
 					{/if}
@@ -434,7 +434,7 @@
 					{#if l === lang}
 						<b aria-current="true">{l.toUpperCase()}</b>
 					{:else}
-						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? '한국어' : 'English'}
+						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
 							>{l.toUpperCase()}</a
 						>
 					{/if}
