@@ -64,9 +64,16 @@
 		width: 100%;
 		padding-inline: var(--pad);
 	}
+	/* the rows share one set of columns, and the middle one is never narrower than the longest area's name */
+	.tools {
+		display: grid;
+		grid-template-columns: minmax(0, 1.5fr) minmax(min-content, 0.8fr) 252px;
+		column-gap: 40px;
+	}
 	.tools li {
 		display: grid;
-		grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) 252px;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
 		gap: 10px 40px;
 		align-items: baseline;
 		padding: 26px 0;
@@ -97,6 +104,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 9px;
+		white-space: nowrap;
 		color: var(--ink-2);
 		transition: color 0.2s;
 	}
@@ -148,7 +156,7 @@
 		margin-top: 32px;
 	}
 	@media (max-width: 900px) {
-		.tools li,
+		.tools,
 		.data {
 			grid-template-columns: 1fr;
 		}
