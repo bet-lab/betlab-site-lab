@@ -372,6 +372,14 @@
 		rgb(11 15 19 / 0) 148px
 	);
 }
+/* The band and the paper ground change at once, so the words change with them: no moment of light
+   words on the paper or dark words on the band. The buttons keep their own hover. */
+:root[data-e2-tone] .e2v3 header.top {
+	transition: none;
+}
+:root[data-e2-tone] .e2v3 header.top :is(.contact, .menu) {
+	transition: background 0.18s var(--ease);
+}
 
 /* The looks (?tone=a|b|c, tone.svelte.ts) on the frames that are pictures rather than film: the doors,
    the frames of the inner pages, the small signs. Both pictures are graded as the film's shader grades
@@ -380,17 +388,20 @@
 :root[data-e2-tone] .e2v3 :is(.frame, .pan) {
 	isolation: isolate;
 }
-:root[data-e2-tone='a'] .e2v3 :is(.frame, .pan) > img,
-:root[data-e2-tone='a'] .e2v3 :is(header .shot, .sign) > img {
-	filter: brightness(0.9) contrast(1.14) saturate(1.6);
+/* Each look's grade is carried as --tone-f and laid on at low weight, so a door's own hover (Doors.svelte)
+   still adds its lift on top of the grade rather than being overruled by it. */
+:root[data-e2-tone='a'] .e2v3 {
+	--tone-f: brightness(0.9) contrast(1.14) saturate(1.6);
 }
-:root[data-e2-tone='b'] .e2v3 :is(.frame, .pan) > img,
-:root[data-e2-tone='b'] .e2v3 :is(header .shot, .sign) > img {
-	filter: brightness(0.76) contrast(1.16) saturate(1.45);
+:root[data-e2-tone='b'] .e2v3 {
+	--tone-f: brightness(0.76) contrast(1.16) saturate(1.45);
 }
-:root[data-e2-tone='c'] .e2v3 :is(.frame, .pan) > img,
-:root[data-e2-tone='c'] .e2v3 :is(header .shot, .sign) > img {
-	filter: brightness(0.9) contrast(1.22) saturate(1.3);
+:root[data-e2-tone='c'] .e2v3 {
+	--tone-f: brightness(0.9) contrast(1.22) saturate(1.3);
+}
+:where(:root[data-e2-tone]) .e2v3 :is(.frame, .pan) > img,
+:where(:root[data-e2-tone]) .e2v3 :is(header .shot, .sign) > img {
+	filter: var(--tone-f);
 }
 :root[data-e2-tone='a'] .e2v3 :is(.frame, .pan) > img.read,
 :root[data-e2-tone='b'] .e2v3 :is(.frame, .pan) > img.read {

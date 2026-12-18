@@ -170,7 +170,7 @@
 	}
 	a:hover .read,
 	a:focus-visible .read {
-		filter: saturate(1.18) brightness(1.04);
+		filter: var(--tone-f,) saturate(1.18) brightness(1.04);
 	}
 	.doors .read {
 		transition:
