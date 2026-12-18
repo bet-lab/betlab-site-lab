@@ -1,35 +1,37 @@
 <script lang="ts" module>
-	// The small sign of a research area: a few dots doing what that area's place does on the landing.
-	// The past runs up to now and the forecast widens and fades from there, buildings join into a net, heat
-	// rises and thins, a loop keeps going round, air bends over a roof. Each dot: x, y, radius, strength (in a
-	// 24 × 16 box).
+	// The small sign of a research area. Every sign is drawn in a 24 × 16 box and fills about the same
+	// part of it (about 14 high, 14–19 wide), with dots of one size set at one pitch, so the five read as one
+	// set: equal dots stacked into a normal distribution, a net of buildings, the same dots losing their
+	// size as they go, a loop that keeps going round, and a house drawn in dots with the air inside. Each
+	// dot: x, y, radius, strength.
 	import type { TopicId } from '#lib/site/topics.js';
 
 	type Dot = [number, number, number, number];
+	// columns of equal dots on a pitch of 3.6, each stacked from the bottom row up
+	const stack = (heights: number[]): Dot[] =>
+		heights.flatMap((h, i) => Array.from({ length: h }, (_, k): Dot => [12 + (i - (heights.length - 1) / 2) * 3.6, 13.4 - k * 3.6, 1.4, 1]));
 	const ring: Dot[] = Array.from({ length: 8 }, (_, i) => {
 		const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
 		return [12 + 5.6 * Math.cos(a), 8 + 5.6 * Math.sin(a), 1.35, i < 5 ? 1 : 0.5];
 	});
+	// a house on a pitch of 3.1: the roof, the walls and the floor, as [column, row] from the top left
+	const house: [number, number][] = [
+		[2, 0],
+		[1, 1],
+		[3, 1],
+		[0, 2],
+		[4, 2],
+		[0, 3],
+		[4, 3],
+		[0, 4],
+		[1, 4],
+		[2, 4],
+		[3, 4],
+		[4, 4]
+	];
 	const signs: Record<TopicId, { dots: Dot[]; lines?: [number, number, number, number][] }> = {
-		// the past as dots up to now, then the forecast as a cloud of dots that widens and fades the further it goes
-		probabilistic: {
-			dots: [
-				[2, 11.4, 1.2, 1],
-				[4.9, 10.2, 1.2, 1],
-				[7.8, 10.8, 1.2, 1],
-				[10.8, 9.2, 1.25, 1],
-				[13.9, 9, 1.1, 0.92],
-				[16.3, 7.2, 1, 0.7],
-				[17, 10.7, 1, 0.72],
-				[19.1, 4.9, 0.95, 0.5],
-				[19.8, 8.5, 1, 0.82],
-				[19.3, 12.1, 0.95, 0.5],
-				[22.6, 2.5, 0.9, 0.3],
-				[21.9, 6.5, 0.95, 0.55],
-				[22.8, 9.9, 0.95, 0.62],
-				[22.1, 13.7, 0.9, 0.32]
-			]
-		},
+		// a histogram of equal dots in the shape of a normal distribution: 1, 3, 4, 3, 1
+		probabilistic: { dots: stack([1, 3, 4, 3, 1]) },
 		ai: {
 			dots: [
 				[4, 4.6, 1.5, 1],
@@ -51,28 +53,14 @@
 				[12, 13.6, 20, 11.4]
 			]
 		},
+		// a grid that keeps its dots but not their size: the energy stays, its worth goes
 		exergy: {
-			dots: [
-				[3.4, 13.6, 1.9, 1],
-				[7.6, 12, 1.7, 0.9],
-				[11.4, 9.8, 1.5, 0.78],
-				[14.8, 7.3, 1.35, 0.64],
-				[17.9, 4.9, 1.2, 0.5],
-				[20.8, 2.6, 1.1, 0.38]
-			]
+			dots: [1.6, 1.25, 0.9, 0.55].flatMap((r, i) => [3.8, 8, 12.2].map((y): Dot => [5.7 + i * 4.2, y, r, 1]))
 		},
 		renewable: { dots: ring },
+		// a house drawn in dots, and the air in the room under its roof
 		environment: {
-			dots: [
-				[1.8, 9.6, 1.2, 1],
-				[5.2, 8.6, 1.2, 1],
-				[8.4, 6.2, 1.2, 1],
-				[12, 4.6, 1.2, 1],
-				[15.6, 6.2, 1.2, 1],
-				[18.8, 8.6, 1.2, 1],
-				[22.2, 9.6, 1.2, 1],
-				[12, 11.6, 2.5, 0.5]
-			]
+			dots: [...house.map(([i, j]): Dot => [12 + (i - 2) * 3.1, 1.8 + j * 3.1, 1.25, 1]), [12, 11.1, 1.25, 0.5]]
 		}
 	};
 </script>
