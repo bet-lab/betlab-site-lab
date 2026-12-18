@@ -42,6 +42,21 @@ export const fieldLabel: Partial<Record<SceneId, Text>> = {
 	}
 };
 
+const AI = {
+	a: {
+		en: 'An apartment block seen from above, with a forecast of its load across the sky. In turn, the rooftop machines send their readings up to the present, the model there takes them in, a band of possible loads unfurls ahead, and its decisions come back down to each machine, which glows as it takes them.',
+		ko: '위에서 본 공동주택 단지와 하늘을 가로지르는 부하 예측. 지붕의 기기들이 잰 값을 지금의 점으로 올려 보내면, 그 점의 모델이 받아들이고, 앞으로의 가능한 부하가 띠로 펼쳐집니다. 이어서 결정이 기기마다 내려가고, 결정을 받은 기기가 빛납니다.'
+	},
+	b: {
+		en: 'An apartment block seen from above, with a forecast of its load across the sky. Time moves on in steps: at each, the strokes from every rooftop machine brighten together as a new reading comes in, the chart slides on, the band of possible loads is redrawn from the new present, and the machines glow in answer.',
+		ko: '위에서 본 공동주택 단지와 하늘을 가로지르는 부하 예측. 시간이 한 칸씩 나아갑니다. 칸마다 새로 잰 값이 들어오며 지붕 기기들의 줄기가 함께 밝아지고, 그래프가 한 칸 밀리고, 새 지금에서 가능한 부하의 띠가 다시 그려지며, 기기들이 빛으로 답합니다.'
+	},
+	c: {
+		en: "An apartment block seen from above, with its load across the sky as a stack of layers, one for each rooftop machine. The layers arrive from their roofs one by one, a band of possible loads grows from the top of the stack, and decisions go back down to the machines, which glow as they take them.",
+		ko: '위에서 본 공동주택 단지와 하늘의 부하 그래프. 그래프는 지붕 기기마다 한 겹씩 쌓은 층입니다. 층이 제 지붕에서 하나씩 올라와 쌓이고, 쌓인 꼭대기에서 앞으로의 가능한 부하가 띠로 자라며, 결정이 기기들로 내려가 기기가 빛납니다.'
+	}
+};
+
 const GEO = {
 	a: {
 		en: 'Three houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. Each season the pipes fill with its colour, orange in summer as the houses put their heat into the ground, blue in winter as they take it back, and the ground round each borehole warms or cools after them.',
@@ -59,6 +74,7 @@ const GEO = {
 
 /** What a trial version of a scene shows on the landing (scenes.ts `Trial`; '' is the default) */
 export const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
+	ai: { '': AI.a, ...AI },
 	renew: { '': GEO.a, ...GEO }
 };
 
