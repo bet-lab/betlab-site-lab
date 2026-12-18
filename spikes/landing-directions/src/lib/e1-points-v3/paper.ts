@@ -1,0 +1,138 @@
+// A paper's title and the name of the journal or conference it appeared in, cut into the pieces a line
+// may break between, so that a line of a list of papers breaks where the sense does: between phrases,
+// not wherever the column happens to fill.
+//
+// - A phrase opens with a word that opens one ('of', 'for', 'with', 'during', 'using' …), after a comma,
+//   a colon or a dash, and at a bracket of more words than one ('(Transactions of AIJ)'). 'and', 'or' and
+//   'vs.' open one only after two words or more of the phrase before them ('Parameter estimation | and
+//   uncertainty assessment'), so a pair stays whole ('Operation and control strategies', 'between
+//   centralized and decentralized pumping systems', 'of Heat and Mass Transfer').
+// - A phrase that fits the narrowest column is kept on one line. A longer one moves to the next line whole
+//   where the column can hold it (see Parts: its width in em, against the column's), and where the column
+//   cannot, it runs on like the rest of the text, breaking only between its clusters.
+// - No line ends on a word that leads into what follows ('of', 'a', 'the', 'and', 'inter-'), a word is
+//   never broken at its hyphen or en dash ('air-source', 'thermal\u2013hydraulic'), and a bracket of one word
+//   stays with the word before it ('test (TPT)').
+// - The end is a piece of two words or more and about `min` characters, so the last line never holds one
+//   word alone.
+
+/** words that open a phrase */
+const OPEN = new Set(
+	'of for in on to by with without within into from at under over between through across during via using considering including enabling depending toward towards among against along around regarding per as than while where when which that whose due'.split(
+		' '
+	)
+);
+/** words that join two things: they open a phrase only after two words or more */
+const JOIN = new Set(['and', 'or', 'nor', 'vs', 'versus', '&']);
+/** words that lead into the word after them, so a line never ends on one */
+const LEAD = new Set([...OPEN, ...JOIN, 'a', 'an', 'the', 'its', 'their', 'part']);
+
+/** a word without the quotes, brackets and stops around it */
+const bare = (w: string) => w.replace(/^[("'\u2018\u201c]+|[)"'\u2019\u201d.,;:!?]+$/g, '').toLowerCase();
+const width = (s: string) => [...s].length;
+const dash = (w: string) => /^[\u2013\u2014-]$/.test(w);
+
+/** a part of a text: kept on one line (`keep`), or a longer phrase in its clusters (`inner`), `em` wide */
+export type Part = { text: string; keep: boolean; inner?: Part[]; em?: number };
+
+/** the advance of each letter, in em, in the face the lists are set in (Hanken Grotesk, at the titles' weight) */
+const LOWER = [54, 58, 52, 58, 54, 34, 52, 55, 23, 23, 54, 27, 83, 55, 58, 58, 58, 41, 47, 35, 55, 53, 75, 53, 53, 47];
+const UPPER = [65, 60, 71, 68, 58, 56, 73, 68, 25, 55, 64, 50, 84, 68, 75, 56, 78, 60, 57, 59, 66, 66, 96, 65, 61, 59];
+const advance = (ch: string) => {
+	const c = ch.charCodeAt(0);
+	if (c >= 97 && c <= 122) return LOWER[c - 97] / 100;
+	if (c >= 65 && c <= 90) return UPPER[c - 65] / 100;
+	if (c >= 48 && c <= 57) return 0.56;
+	if (/[\s.,:;'()]/.test(ch)) return 0.26;
+	if (/[-\u2013]/.test(ch)) return 0.42;
+	return 0.6;
+};
+/** the width of a text in em, a little (3%) over what the face draws, so a phrase is moved whole only to a
+ *  line that surely holds it */
+const em = (s: string) => 1.03 * [...s].reduce((n, ch) => n + advance(ch), 0);
+
+/** the words in clusters a line never breaks inside: a leading word with the word after it ('of a hybrid'),
+ *  a word ending in a hyphen with what follows ('inter- and intra-individual'), a dash with the word after
+ *  it, and a bracket of one word with the word before it ('test (TPT)'); a word joined by a hyphen or an en
+ *  dash ('air-source', 'behavior\u2013driven') is kept whole */
+function clusters(words: string[]): string[][] {
+	const out: string[][] = [];
+	let cur: string[] = [];
+	for (let i = 0; i < words.length; i++) {
+		const w = words[i];
+		const next = words[i + 1];
+		cur.push(w);
+		const one = !!next && /^\(/.test(next) && /\)[.,;:]?$/.test(next);
+		const leads = !!next && (LEAD.has(bare(w)) || /[-\u2013]$/.test(w) || dash(w) || one);
+		if (!leads) {
+			out.push(cur);
+			cur = [];
+		}
+	}
+	if (cur.length) out.push(cur);
+	return out;
+}
+
+/** the clusters in phrases (see above) */
+function group(cs: string[][]): string[][][] {
+	const gs: string[][][] = [];
+	let inBracket = false;
+	for (const c of cs) {
+		const g = gs.at(-1);
+		const prev = g?.at(-1)?.at(-1) ?? '';
+		const first = bare(c[0]);
+		const content = g ? g.flat().filter((w) => !LEAD.has(bare(w))).length : 0;
+		// a bracket of more words than one is a phrase of its own, and nothing inside it opens another
+		const opensBracket = /^\(/.test(c[0]) && !/\)[.,;:]?$/.test(c[0]);
+		const opens =
+			!g ||
+			opensBracket ||
+			(!inBracket && (/[,;:]$/.test(prev) || dash(c[0]) || OPEN.has(first) || (JOIN.has(first) && content >= 2)));
+		if (opens) gs.push([c]);
+		else g.push(c);
+		if (opensBracket) inBracket = true;
+		if (c.some((w) => /\)[.,;:]?$/.test(w))) inBracket = false;
+	}
+	return gs;
+}
+
+const text = (g: string[][]) => g.map((c) => c.join(' ')).join(' ');
+const words = (g: string[][]) => g.flat().length;
+
+/** a phrase as a part: kept whole if no wider than `max`, else one that moves to the next line whole,
+ *  inside which the clusters are kept, and its last ones, two words or more and about `min` characters,
+ *  stay together (so where it runs on, no line of it holds its last word alone: 'Test)') */
+function part(g: string[][], max: number, min: number): Part {
+	const t = text(g);
+	if (width(t) <= max) return { text: t, keep: true };
+	let k = g.length - 1;
+	while (k > 0 && (words(g.slice(k)) < 2 || width(text(g.slice(k))) < min) && width(text(g.slice(k - 1))) <= max) k--;
+	if (words(g.slice(k)) < 2) k = g.length;
+	const inner: Part[] = g.slice(0, k).map((c) => ({ text: c.join(' '), keep: c.length > 1 || /[-\u2013]/.test(c[0]) }));
+	if (k < g.length) inner.push({ text: text(g.slice(k)), keep: true });
+	return { text: t, keep: false, inner, em: em(t) };
+}
+
+/** a text in parts: its phrases, and an end of two words or more and about `min` characters */
+function parts(s: string, max: number, min: number): Part[] {
+	// (a no-break space, as between a number and its unit, stays)
+	const ws = s.replace(/[^\S\u00a0]+/g, ' ').trim().split(' ').filter(Boolean);
+	if (!ws.length) return [];
+	if (width(ws.join(' ')) <= max) return [{ text: ws.join(' '), keep: true }];
+	const gs = group(clusters(ws));
+	// a last phrase of one word or shorter than `min` takes in the phrases before it ('with thermal-hydraulic
+	// characteristics of soil', 'and Hydrothermal Energy, 2026'); where that is wider than `max`, its last
+	// clusters stay together inside it
+	let k = gs.length - 1;
+	while (k > 0 && (words(gs.slice(k).flat()) < 2 || width(text(gs.slice(k).flat())) < min)) k--;
+	const end = gs.slice(k).flat();
+	gs.length = k;
+	return [...gs.map((g) => part(g, max, min)), part(end, max, min)];
+}
+
+/** a paper's title in parts (a phrase of up to 32 characters stays on one line in the narrowest column) */
+export const titleParts = (title: string) => parts(title, 32, 14);
+
+/** the name of the journal or conference, with the year where the list is not in years ('…, 2026') (a phrase
+ *  of up to 34 characters stays on one line in the narrowest column, 274px) */
+export const venueParts = (name: string, year?: number) => parts(year ? `${name}, ${year}` : name, 34, 12);

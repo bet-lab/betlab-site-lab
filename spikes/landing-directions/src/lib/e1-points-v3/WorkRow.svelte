@@ -4,16 +4,19 @@
 	// it. `lit` is the area being looked at: its sign takes the light in every row that has it.
 	import { topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
-	import { authorNames, keepUnits, tieEnd, venueName } from '#lib/people-kit/words.js';
+	import { authorNames, keepUnits, venueName } from '#lib/people-kit/words.js';
 	import AreaMark from './AreaMark.svelte';
+	import Parts from './Parts.svelte';
+	import { titleParts, venueParts } from './paper.js';
 
 	// `dated` is false where the list is already in years
 	let { work, lit = null, stack = false, dated = true }: { work: Work; lit?: TopicId | null; stack?: boolean; dated?: boolean } = $props();
 
 	const areas = $derived(topicsOf(work));
 	const names = $derived(areas.map((id) => topics.find((x) => x.id === id)?.name).join(', '));
-	// where it appeared, its last words kept on one line with the year, so neither is left alone on a line
-	const venue = $derived(tieEnd(venueName(work.venue) + (dated ? `, ${work.year}` : ''), 12));
+	// the title and where it appeared break between their phrases, and the year stays with the name's last words
+	const title = $derived(titleParts(keepUnits(work.title)));
+	const venue = $derived(venueParts(venueName(work.venue), dated ? work.year : undefined));
 </script>
 
 <li lang="en" class:stack>
@@ -26,13 +29,13 @@
 	{/if}
 	<div class="what">
 		{#if work.doi}
-			<a class="title" href="https://doi.org/{work.doi}" rel="external">{keepUnits(work.title)}</a>
+			<a class="title" href="https://doi.org/{work.doi}" rel="external"><Parts parts={title} /></a>
 		{:else}
-			<span class="title">{keepUnits(work.title)}</span>
+			<span class="title"><Parts parts={title} /></span>
 		{/if}
 		<p class="by">{#each authorNames(work.authors) as a, i (i)}{i ? ' ' : ''}<span class="nw">{a}</span>{/each}</p>
 	</div>
-	<p class="in">{venue[0]}<span class="nw">{venue[1]}</span></p>
+	<p class="in"><Parts parts={venue} /></p>
 </li>
 
 <style>
@@ -63,6 +66,11 @@
 		line-height: 1.5;
 		color: var(--ink-2);
 		text-wrap: balance;
+	}
+	/* the column a longer phrase of the title or the name is measured against (see Parts) */
+	.title,
+	.in {
+		container-type: inline-size;
 	}
 	/* where the list is one of two side by side: the place it appeared goes under the title */
 	.stack {

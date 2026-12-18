@@ -24,6 +24,8 @@
 	import { groupName } from '#lib/people-kit/roster.js';
 	import { authorNames, keepUnits, venueName } from '#lib/people-kit/words.js';
 	import Tied from '#lib/people-kit/Tied.svelte';
+	import Parts from '../Parts.svelte';
+	import { titleParts, venueParts } from '../paper.js';
 	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
 
@@ -168,15 +170,15 @@
 											{#each ids as id (id)}<AreaMark area={id} />{/each}
 										</span>
 										{#if w.doi}
-											<a class="title" href="https://doi.org/{w.doi}" rel="external">{keepUnits(w.title)}</a>
+											<a class="title" href="https://doi.org/{w.doi}" rel="external"><Parts parts={titleParts(keepUnits(w.title))} /></a>
 										{:else}
-											<span class="title">{keepUnits(w.title)}</span>
+											<span class="title"><Parts parts={titleParts(keepUnits(w.title))} /></span>
 										{/if}
 										<div class="meta">
 											<p class="by">
 												{#each authorNames(w.authors) as a, i (i)}{i ? ' ' : ''}<span class="nw">{a}</span>{/each}
 											</p>
-											<p class="in"><Tied text={venueName(w.venue)} /></p>
+											<p class="in"><Parts parts={venueParts(venueName(w.venue))} /></p>
 										</div>
 									</li>
 								{/each}
@@ -458,6 +460,11 @@
 		margin-top: 6px;
 		color: var(--ink-2);
 		text-wrap: balance;
+	}
+	/* the column a longer phrase of the title or the name is measured against (see Parts) */
+	.title,
+	.in {
+		container-type: inline-size;
 	}
 	/* where the list is too narrow for two text columns, who and where go under the title */
 	@container pubs (width < 1040px) {
