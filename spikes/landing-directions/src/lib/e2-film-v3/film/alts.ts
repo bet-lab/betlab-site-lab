@@ -3,6 +3,7 @@
 import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
+import { envTrialAlt } from './scenes/env-trial.js';
 import { exTrialAlt } from './scenes/exergy.js';
 import { openTrialAlt } from './scenes/open.js';
 import type { SceneId } from './types.js';
@@ -11,12 +12,13 @@ import type { SceneId } from './types.js';
 const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Text> }>> = {
 	open: { key: 'open', alts: openTrialAlt },
 	ai: { key: 'ai', alts: aiTrialAlt },
-	exergy: { key: 'ex', alts: exTrialAlt }
+	exergy: { key: 'ex', alts: exTrialAlt },
+	environment: { key: 'env', alts: envTrialAlt }
 };
 
 /** The description of the frame `id` under the address's query `search`. */
 export const altOf = (id: SceneId, search: string): Text => {
 	const trial = TRIAL_ALTS[id];
 	const v = trial ? new URLSearchParams(search).get(trial.key) : null;
-	return (v && trial?.alts[v]) || pictures[id];
+	return trial && v && Object.hasOwn(trial.alts, v) ? trial.alts[v] : pictures[id];
 };
