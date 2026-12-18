@@ -13,19 +13,28 @@ const OPEN = new Set(
 /** of these, the ones a name keeps inside it when the words on both sides are capitalized */
 const IN_NAME = new Set(['of', 'for', 'and', 'on', 'in', 'de', 'the']);
 /** a word that makes the capitalized words around it an institution's name */
-const INSTITUTION = /^(university|institute|school|college|laboratory|society|academy|centre|center|agency|ministry|foundation)$/;
+const INSTITUTION =
+	/^(university|institute|school|college|laboratory|society|academy|centre|center|agency|ministry|foundation|department|dept|faculty|hospital)$/;
+/** a word of capitals only (an institution's acronym: 'KAIST', 'MIT') */
+const ACRONYM = /^\p{Lu}{2,}$/u;
 /** Korean determiners, which stay with the word after them */
 const DETERMINER = new Set(['그', '이', '저', '각', '모든', '여러', '새', '옛', '그런', '이런']);
 
-const bare = (w: string) => w.toLowerCase().replace(/^[("'\u2018\u201c]+|[)"'\u2019\u201d.,;:!?]+$/g, '');
+/** a word without the quotes, brackets and stops around it */
+const strip = (w: string) => w.replace(/^[("'\u2018\u201c]+|[)"'\u2019\u201d.,;:!?]+$/g, '');
+const bare = (w: string) => strip(w).toLowerCase();
 const capital = (w: string | undefined) => !!w && /^[("'\u2018\u201c]*\p{Lu}/u.test(w);
 /** width in characters; a Hangul syllable counts double */
 const width = (s: string) => [...s].reduce((n, ch) => n + (/[\u3131-\ud7a3]/.test(ch) ? 2 : 1), 0);
 /** words, counting each word of a ' · ' list and not the dots */
 const words = (s: string) => s.split(/[\s\u00a0]+/).filter((w) => w && w !== '·').length;
 
-/** an institution's word, also inside a word already joined by no-break spaces ('National\u00a0University') */
-const institution = (w: string | undefined) => !!w && w.split('\u00a0').some((p) => INSTITUTION.test(bare(p)));
+/** an institution's word, also with a possessive or a Korean particle on it ('University's', 'University와')
+ *  and inside a word already joined by no-break spaces ('National\u00a0University') */
+const institution = (w: string | undefined) =>
+	!!w && w.split('\u00a0').some((p) => INSTITUTION.test(bare(p).replace(/(?:['\u2019]s|[\u3131-\ud7a3]+)$/u, '')));
+/** the last word of a token ('university' in 'Hosei\u00a0university') */
+const last = (w: string | undefined) => w?.split('\u00a0').at(-1);
 
 /** the words, with the ones that must not part joined by no-break spaces */
 function tokens(text: string): string[] {
@@ -35,7 +44,7 @@ function tokens(text: string): string[] {
 		.split(' ')
 		.filter(Boolean);
 	/** the words from `k` on up to the next joining or opening word ('and', 'of' …) or a comma or stop,
-	 *  so that a name after a joining word is seen whole ('Tokyo city university') */
+	 *  so that a name after 'and' is seen whole ('Tokyo city university') */
 	const run = (k: number) => {
 		const r: string[] = [];
 		while (ws[k] && !OPEN.has(bare(ws[k]))) {
@@ -44,35 +53,36 @@ function tokens(text: string): string[] {
 		}
 		return r;
 	};
-	/** the last word of a token ('university' in 'Hosei\u00a0university') */
-	const last = (w: string) => w.split('\u00a0').at(-1);
 	const out: string[] = [];
 	for (let i = 0; i < ws.length; i++) {
 		if (institution(ws[i])) {
-			// the name around it: capitalized words before, and after (with 'of', 'for' … between capitals);
-			// a word before is taken back only while it is still a piece of its own (not already joined)
+			// the name around it: capitalized words before, and after (with 'of', 'for', 'of the' … before
+			// a capital); a word before is taken back only while it is still a piece of its own (not joined)
 			let a = i;
 			let j = out.length;
-			while (a > 0 && j > 0 && capital(ws[a - 1]) && !/[,;:.]$/.test(ws[a - 1]) && out[j - 1] === ws[a - 1]) {
+			while (a > 0 && j > 0 && capital(last(ws[a - 1])) && !/[,;:.]$/.test(ws[a - 1]) && out[j - 1] === ws[a - 1]) {
 				a--;
 				j--;
 			}
 			let b = i;
 			for (;;) {
 				if (/[,;:.]$/.test(ws[b])) break;
-				if (capital(ws[b + 1])) b++;
-				// a joining word goes on only into words that are not another institution's name, and 'and'
-				// never right after the institution's own word ('… Institute of Science and Technology',
-				// but not '… University and Yale University')
-				else if (
-					capital(last(ws[b])) &&
-					IN_NAME.has(bare(ws[b + 1] ?? '')) &&
-					!(bare(ws[b + 1]) === 'and' && institution(last(ws[b]))) &&
-					capital(ws[b + 2]) &&
-					!run(b + 2).some(institution)
-				)
-					b += 2;
-				else break;
+				const join = bare(ws[b + 1] ?? '');
+				// a capitalized word goes on the name, unless it is a joining or opening word ('AND', 'Of')
+				if (capital(ws[b + 1]) && !IN_NAME.has(join) && !OPEN.has(join)) {
+					b++;
+					continue;
+				}
+				if (!IN_NAME.has(join) || !(capital(last(ws[b])) || institution(last(ws[b])))) break;
+				let c = b + 2;
+				if (join !== 'the' && bare(ws[c] ?? '') === 'the') c++;
+				if (!capital(ws[c])) break;
+				// 'and' goes on only into words that are not another institution's name or an acronym, and never
+				// right after the institution's own word ('… Institute of Science and Technology', but not
+				// '… University and Yale University', 'University of Seoul and KAIST' or '… and Tokyo city university')
+				if (join === 'and' && (institution(last(ws[b])) || run(c).some((w) => institution(w) || ACRONYM.test(strip(w)))))
+					break;
+				b = c;
 			}
 			out.splice(j);
 			out.push(ws.slice(a, b + 1).join('\u00a0'));
