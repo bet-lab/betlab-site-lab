@@ -43,6 +43,21 @@ export function venueUnits(s: string, fits = 38): { text: string; keep: boolean 
 	return units.map((text) => ({ text, keep: text.length <= fits }));
 }
 
+/**
+ * Where a paper appeared, by name only: the journal or the conference, without its place, year,
+ * volume or pages ('Applied Energy', 'Annual SHASE Conference'). A year inside the name stays, and so
+ * does a part after a colon ('Journal of Physics: Energy'): only short parts that follow a comma just
+ * before the year are taken for a place or a date.
+ */
+export function venueName(s: string): string {
+	const pieces = s.split(/(?<=[.,:;]) /);
+	const at = pieces.findIndex((p, i) => i > 0 && year.test(p));
+	if (at < 0) return s.replace(/[.,:;]$/, '');
+	let from = at;
+	while (from > 1 && at - from < 3 && pieces[from - 1].length <= 16 && pieces[from - 2].endsWith(',')) from--;
+	return pieces.slice(0, from).join(' ').replace(/[.,:;]$/, '');
+}
+
 /** an author list as names, each with the comma that follows it ('Choi W,', 'Ooka R') */
 export const authorNames = (s: string) => s.split(/(?<=,) /);
 

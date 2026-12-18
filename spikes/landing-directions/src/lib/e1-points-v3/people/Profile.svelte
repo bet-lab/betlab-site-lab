@@ -22,7 +22,7 @@
 	import { byKind, keyOf } from '#lib/people-kit/papers.js';
 	import { photoOf } from '../people-kit/photos.js';
 	import { groupName } from '#lib/people-kit/roster.js';
-	import { authorNames, keepUnits, venueUnits } from '#lib/people-kit/words.js';
+	import { authorNames, keepUnits, venueName } from '#lib/people-kit/words.js';
 	import Tied from '#lib/people-kit/Tied.svelte';
 	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
@@ -176,9 +176,7 @@
 											<p class="by">
 												{#each authorNames(w.authors) as a, i (i)}{i ? ' ' : ''}<span class="nw">{a}</span>{/each}
 											</p>
-											<p class="in">
-												{#each venueUnits(w.venue) as v, i (i)}{i ? ' ' : ''}<span class={['unit', { nw: v.keep }]}>{v.text}</span>{/each}
-											</p>
+											<p class="in"><Tied text={venueName(w.venue)} /></p>
 										</div>
 									</li>
 								{/each}
@@ -459,6 +457,7 @@
 	.in {
 		margin-top: 6px;
 		color: var(--ink-2);
+		text-wrap: balance;
 	}
 	/* where the list is too narrow for two text columns, who and where go under the title */
 	@container pubs (width < 1040px) {

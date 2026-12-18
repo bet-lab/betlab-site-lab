@@ -154,7 +154,7 @@
 					<h3>{group.year}</h3>
 					<ul class="rows">
 						{#each group.items as w (w.title + w.venue)}
-							<WorkRow work={w} {lit} />
+							<WorkRow work={w} {lit} dated={false} />
 						{/each}
 					</ul>
 				</section>

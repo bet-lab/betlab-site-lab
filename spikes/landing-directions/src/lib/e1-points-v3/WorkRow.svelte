@@ -4,12 +4,16 @@
 	// it. `lit` is the area being looked at: its sign takes the light in every row that has it.
 	import { topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
+	import { authorNames, keepUnits, tieEnd, venueName } from '#lib/people-kit/words.js';
 	import AreaMark from './AreaMark.svelte';
 
-	let { work, lit = null, stack = false }: { work: Work; lit?: TopicId | null; stack?: boolean } = $props();
+	// `dated` is false where the list is already in years
+	let { work, lit = null, stack = false, dated = true }: { work: Work; lit?: TopicId | null; stack?: boolean; dated?: boolean } = $props();
 
 	const areas = $derived(topicsOf(work));
 	const names = $derived(areas.map((id) => topics.find((x) => x.id === id)?.name).join(', '));
+	// where it appeared, its last words kept on one line with the year, so neither is left alone on a line
+	const venue = $derived(tieEnd(venueName(work.venue) + (dated ? `, ${work.year}` : ''), 12));
 </script>
 
 <li lang="en" class:stack>
@@ -22,13 +26,13 @@
 	{/if}
 	<div class="what">
 		{#if work.doi}
-			<a class="title" href="https://doi.org/{work.doi}" rel="external">{work.title}</a>
+			<a class="title" href="https://doi.org/{work.doi}" rel="external">{keepUnits(work.title)}</a>
 		{:else}
-			<span class="title">{work.title}</span>
+			<span class="title">{keepUnits(work.title)}</span>
 		{/if}
-		<p class="by">{work.authors}</p>
+		<p class="by">{#each authorNames(work.authors) as a, i (i)}{i ? ' ' : ''}<span class="nw">{a}</span>{/each}</p>
 	</div>
-	<p class="in">{work.venue}</p>
+	<p class="in">{venue[0]}<span class="nw">{venue[1]}</span></p>
 </li>
 
 <style>
@@ -58,6 +62,7 @@
 		font-size: 14.5px;
 		line-height: 1.5;
 		color: var(--ink-2);
+		text-wrap: balance;
 	}
 	/* where the list is one of two side by side: the place it appeared goes under the title */
 	.stack {
@@ -93,6 +98,12 @@
 		margin-top: 6px;
 		font-size: 14.5px;
 		color: var(--ink-3);
+		/* a line breaks between names, never inside one, and the lines are evened out so the last one is
+		   seldom left with one name */
+		text-wrap: balance;
+	}
+	.nw {
+		white-space: nowrap;
 	}
 	@media (max-width: 900px) {
 		li,
