@@ -35,6 +35,8 @@ const institution = (w: string | undefined) =>
 	!!w && w.split('\u00a0').some((p) => INSTITUTION.test(bare(p).replace(/(?:['\u2019]s|[\u3131-\ud7a3]+)$/u, '')));
 /** the last word of a token ('university' in 'Hosei\u00a0university') */
 const last = (w: string | undefined) => w?.split('\u00a0').at(-1);
+/** a word with a Korean particle on it ('MIT와', 'University와'): a name ends with it */
+const particle = (w: string | undefined) => /[\u3131-\ud7a3]$/u.test(strip(last(w) ?? ''));
 
 /** the words, with the ones that must not part joined by no-break spaces */
 function tokens(text: string): string[] {
@@ -53,13 +55,17 @@ function tokens(text: string): string[] {
 			n++;
 			if (/[,;:.]$/.test(w)) return false;
 		}
-		return n > 0 && (institution(ws[k]) || (!!ws[k] && !OPEN.has(bare(ws[k])) && institution(ws[k + 1])));
+		return (
+			n > 0 &&
+			(institution(ws[k]) || (!!ws[k] && !OPEN.has(bare(ws[k])) && !capital(ws[k + 1]) && institution(ws[k + 1])))
+		);
 	};
 	const out: string[] = [];
 	for (let i = 0; i < ws.length; i++) {
 		if (institution(ws[i])) {
-			// the name around it: capitalized words before (not 'AND', 'Of' …), and after (with 'of', 'for',
-			// 'of the' … before a capital, and 'at' right after the institution's word: 'University at Buffalo');
+			// the name around it: capitalized words before (not 'AND', 'Of' …, nor one with a Korean particle),
+			// and after (with 'of', 'for', 'of the', '&' … before a capital, and 'at' in 'University at Buffalo'
+			// or 'University of Texas at Tyler'), up to a word with a possessive or a Korean particle;
 			// a word before is taken back only while it is still a piece of its own (not joined)
 			let a = i;
 			let j = out.length;
@@ -68,6 +74,7 @@ function tokens(text: string): string[] {
 				j > 0 &&
 				capital(last(ws[a - 1])) &&
 				!OPEN.has(bare(ws[a - 1])) &&
+				!particle(ws[a - 1]) &&
 				!/[,;:.]$/.test(ws[a - 1]) &&
 				out[j - 1] === ws[a - 1]
 			) {
@@ -76,14 +83,14 @@ function tokens(text: string): string[] {
 			}
 			let b = i;
 			for (;;) {
-				if (/[,;:.]$/.test(ws[b])) break;
-				const join = bare(ws[b + 1] ?? '');
+				if (/[,;:.]$/.test(ws[b]) || particle(ws[b]) || /['\u2019]s$/u.test(strip(ws[b]))) break;
+				const join = ws[b + 1] === '&' ? 'and' : bare(ws[b + 1] ?? '');
 				// a capitalized word goes on the name, unless it is a joining or opening word ('AND', 'Of')
 				if (capital(ws[b + 1]) && !IN_NAME.has(join) && !OPEN.has(join)) {
 					b++;
 					continue;
 				}
-				const at = join === 'at' && institution(last(ws[b]));
+				const at = join === 'at' && (institution(last(ws[b])) || ws.slice(i + 1, b).some((w) => bare(w) === 'of'));
 				if (!(IN_NAME.has(join) || at) || !(capital(last(ws[b])) || institution(last(ws[b])))) break;
 				let c = b + 2;
 				if (join !== 'the' && bare(ws[c] ?? '') === 'the') c++;
