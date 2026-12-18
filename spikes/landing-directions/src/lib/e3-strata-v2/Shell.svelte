@@ -18,6 +18,9 @@
 	let { children }: { children: Snippet } = $props();
 
 	const at = $derived(read(page.url.pathname));
+	/** A page of one subject (a research area, a post, a member) gives its own description (Topic, Post,
+	 *  Profile); the site's is left out there, so a page has one. */
+	const ownAbout = $derived(page.status < 400 && /^(research|news|people)\/[^/]+\/$/.test(at.path));
 	// The query is read in the browser: the pages are written out ahead of time, without one.
 	let search = $state('');
 	afterNavigate(() => {
@@ -85,7 +88,9 @@
 </script>
 
 <svelte:head>
-	<meta name="description" content={t.siteAbout[at.lang]} />
+	{#if !ownAbout}
+		<meta name="description" content={t.siteAbout[at.lang]} />
+	{/if}
 	<link rel="icon" href="data:," />
 </svelte:head>
 
