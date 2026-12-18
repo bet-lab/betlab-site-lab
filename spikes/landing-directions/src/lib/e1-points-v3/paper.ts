@@ -13,8 +13,8 @@
 // - No line ends on a word that leads into what follows ('of', 'a', 'the', 'and', 'inter-'), a word is
 //   never broken at its hyphen or en dash ('air-source', 'thermal\u2013hydraulic'), and a bracket of one word
 //   stays with the word before it ('test (TPT)').
-// - The end is a piece of two words or more and about `min` characters, so the last line never holds one
-//   word alone.
+// - The end is a piece of two words or more and about `min` characters, so that, where such a piece fits
+//   the narrowest column, the last line never holds one word alone.
 
 /** words that open a phrase */
 const OPEN = new Set(
@@ -39,31 +39,38 @@ export type Part = { text: string; keep: boolean; inner?: Part[]; em?: number };
  *  names' weights, in both engines): the wider of the two, rounded up */
 const LOWER = [55, 59, 52, 59, 54, 34, 52, 56, 24, 24, 54, 27, 84, 56, 58, 59, 59, 42, 47, 36, 56, 53, 75, 53, 53, 48];
 const UPPER = [65, 61, 71, 69, 59, 57, 74, 69, 26, 56, 65, 50, 85, 68, 75, 56, 78, 61, 57, 59, 66, 66, 97, 65, 61, 59];
-/** the other signs, measured the same way */
+/** the other signs, measured the same way; '<' and '>' carry the width of the arrows the face draws for '->'
+ *  and '<-' (1.11em, wider than the two signs) */
 const SIGNS: [string, number][] = [
 	[' .,:;\'()[]{}!|\u00a0\u2018\u2019', 0.27],
 	['`', 0.3],
 	['-\u2013/*"\u00b0\u00b2\u00b3\u00b7', 0.42],
 	['_\\\u201c\u201d', 0.46],
-	['$+<=>~^?\u00d7\u2212\u00b5\u03b1', 0.6],
+	['$+=~^?\u00d7\u2212\u00b5', 0.6],
 	['\u2026', 0.68],
+	['<>', 0.69],
 	['&#', 0.7],
 	['%', 0.75],
 	['@', 0.88],
 	['\u2014', 1.06]
 ];
 const SIGN = new Map(SIGNS.flatMap(([cs, w]) => [...cs].map((c) => [c, w] as const)));
+/** the characters the face has (its Latin, Latin Extended and Vietnamese sets); any other is drawn in another
+ *  face, of a width not known here */
+const FACE = /^[\u0020-\u007e\u00a0-\u017e\u018f\u0192\u019d\u01a0-\u01a1\u01af-\u01b0\u01cd-\u01d4\u01e6-\u01e7\u01ea-\u01eb\u01fa-\u01ff\u0218-\u021b\u0232-\u0233\u0237\u0259\u0272\u02c6-\u02c7\u02da\u02dc-\u02dd\u02f5-\u02f6\u0300-\u0301\u0303-\u0304\u0308-\u0309\u0323\u1e20-\u1e21\u1e44-\u1e45\u1e80-\u1e85\u1e9e\u1ea0-\u1ef9\u2013-\u2014\u2018-\u201a\u201c-\u201e\u2020\u2022\u2026\u2039-\u203a\u2044\u20ab-\u20ac\u20b1\u20b3-\u20b4\u20b8\u20bd\u2122\u2212\u2215]$/u;
 const advance = (ch: string): number => {
 	const c = ch.charCodeAt(0);
 	if (c >= 97 && c <= 122) return LOWER[c - 97] / 100;
 	if (c >= 65 && c <= 90) return UPPER[c - 65] / 100;
 	if (c >= 48 && c <= 57) return 0.56;
+	// a character the face does not have has no known width: a text with one is never kept on one line
+	if (!FACE.test(ch)) return Infinity;
 	const w = SIGN.get(ch);
 	if (w !== undefined) return w;
 	// a Latin letter with a mark is the letter and a quarter em (a mark beside it, as in ď, is that wide);
-	// anything else counts as a full em
+	// any other character of the face counts as 1.02em, the widest of them (Œ)
 	const base = ch.normalize('NFD')[0];
-	return base !== ch && /[A-Za-z]/.test(base) ? advance(base) + 0.25 : 1;
+	return base !== ch && /[A-Za-z]/.test(base) ? advance(base) + 0.25 : 1.02;
 };
 /** the width of a text in em, a little (1%) over the sum of its letters, for what joins them, so a phrase is
  *  moved whole only to a line that surely holds it */
@@ -119,10 +126,11 @@ const words = (g: string[][]) => g.flat().length;
 
 /** a phrase as a part: kept whole where it fits the narrowest column (`fits`), else one that moves to the
  *  next line whole, inside which the clusters are kept where that column holds them (`holds`: only their
- *  width counts, a cluster is never cut for its letters), and its last ones stay together, so that
- *  where it runs on no line of it holds its last word alone ('Test)'): the words after its last hyphened
- *  word, the noun they lead to ('Privacy-preserving | transfer learning framework'), where they fit, else
- *  two words or more of about `min` characters */
+ *  width counts, a cluster is never cut for its letters), and its last ones stay together where they fit
+ *  that column, so that where it runs on no line of it holds its last word alone ('Test)'): the words after
+ *  its last hyphened word, the noun they lead to ('Privacy-preserving | transfer learning framework'), else
+ *  two words or more of about `min` characters. Where no such end fits ('small' and one long word), the last
+ *  word may stand alone */
 function part(g: string[][], fits: (t: string) => boolean, holds: (t: string) => boolean, min: number): Part {
 	const t = text(g);
 	if (fits(t)) return { text: t, keep: true };
@@ -136,8 +144,9 @@ function part(g: string[][], fits: (t: string) => boolean, holds: (t: string) =>
 	return { text: t, keep: false, inner, em: em(t) };
 }
 
-/** a text in parts: its phrases, and an end of two words or more and about `min` characters. A piece kept
- *  on one line is at most `max` characters and `room` em wide: no wider than the narrowest column */
+/** a text in parts: its phrases, and an end of two words or more and about `min` characters. A phrase, or
+ *  the end of one, kept on one line is at most `max` characters and `room` em wide, and a cluster kept inside
+ *  a longer phrase `room` em: none is wider than the narrowest column */
 function parts(s: string, max: number, min: number, room: number): Part[] {
 	const holds = (t: string) => em(t) <= room;
 	const fits = (t: string) => width(t) <= max && holds(t);
