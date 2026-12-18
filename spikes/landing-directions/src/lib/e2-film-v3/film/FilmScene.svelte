@@ -68,9 +68,19 @@
 	/** A canvas whose context was given up cannot take another: a new canvas takes its place. */
 	let gen = $state(0);
 
-	const focus = $derived<[number, number]>(upright ? [0.5, 0.5] : def.focus);
+	const focus = $derived.by<[number, number]>(() => {
+		// a trial version's own photograph has its own point of interest (the query is read in the browser)
+		void site.search;
+		return upright ? [0.5, 0.5] : def.focus;
+	});
 	/** The bare photograph stands until the canvas has drawn the reading over it. */
 	const shows = $derived(bare && !(failed || (standing && read >= 0.99)));
+	/** The pictures on the page. A trial version (TRIALS) may have a photograph of its own, and the page
+	 *  is written out without the query: the pictures are named again once the browser has read it. */
+	const pics = $derived.by(() => {
+		void site.search;
+		return { wide: media(shows ? photo(scene) : still(scene)), tall: media(shows ? photo(scene, true) : still(scene, 'p')) };
+	});
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -541,13 +551,13 @@
 	     one that does not fit the window is not shown, and (lazy) not fetched. -->
 	<img
 		class="wide"
-		src={media(shows ? photo(scene) : still(scene))}
+		src={pics.wide}
 		{alt}
 		fetchpriority={eager ? 'high' : 'auto'}
 		loading={eager ? 'eager' : 'lazy'}
 		decoding="async"
 	/>
-	<img class="tall" src={media(shows ? photo(scene, true) : still(scene, 'p'))} {alt} loading="lazy" decoding="async" />
+	<img class="tall" src={pics.tall} {alt} loading="lazy" decoding="async" />
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>

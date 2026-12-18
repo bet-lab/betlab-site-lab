@@ -9,6 +9,7 @@ import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, rng, type Run, type Scene } from '../types.js';
 import { LOAD_INK, load as byLoad } from './open-load.js';
+import { sunlit, sunlitAlt } from './open-e.js';
 import { plume } from './open-plume.js';
 import { thermal } from './open-thermal.js';
 
@@ -90,6 +91,12 @@ type Way = {
 	readonly frag: string;
 	readonly more: Record<string, string>;
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
+	// A way with a photograph of its own says its files, its framing, its film and its colour.
+	readonly stem?: string;
+	readonly focus?: [number, number];
+	readonly upright?: [number, number, number, number];
+	readonly film?: { box: readonly number[]; matte: number };
+	readonly ink?: { l: number; c: number; h: number };
 };
 const INK = { l: 0.62, c: 0.19, h: 30 };
 let seen: string | null = null;
@@ -102,13 +109,13 @@ const way = (): Way => {
 	if (s !== seen) {
 		seen = s;
 		const v = new URLSearchParams(s).get('open');
-		picked = v === 'a' ? thermal : v === 'b' ? plume : v === 'c' ? byLoad : now;
+		picked = v === 'a' ? thermal : v === 'b' ? plume : v === 'c' ? byLoad : v === 'e' ? sunlit : now;
 	}
 	return picked;
 };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c', { en: string; ko: string }> = {
+export const openTrialAlt: Record<'a' | 'b' | 'c' | 'e', { en: string; ko: string }> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -120,22 +127,32 @@ export const openTrialAlt: Record<'a' | 'b' | 'c', { en: string; ko: string }> =
 	c: {
 		en: "A row of condensing units on a rooftop above a city under an overcast sky. They take one pale warm tint together, deepening as the building's cooling load rises through a summer day and fading at night, with the hour and the load beside them.",
 		ko: '흐린 하늘 아래 도시 위 옥상에 늘어선 실외기들. 모두 함께 옅고 따뜻한 한 색으로 물들어, 여름 하루 동안 건물의 냉방 부하가 오르면 짙어지고 밤에는 옅어진다. 옆에 시각과 부하가 나온다.'
-	}
+	},
+	e: sunlitAlt
 };
 
 export const open: Scene = {
-	stem: 'open',
+	get stem() {
+		return way().stem ?? 'open';
+	},
 	get more() {
 		return way().more;
 	},
 	get frag() {
 		return way().frag;
 	},
-	focus: [0.4, 0.74],
-	upright: [0.03, 0, 0.5, 1],
+	get focus() {
+		return way().focus ?? [0.4, 0.74];
+	},
+	get upright() {
+		return way().upright ?? [0.03, 0, 0.5, 1];
+	},
+	get film() {
+		return way().film;
+	},
 	// way c lays one pale tint on the units, and its reading and light take that colour too
 	get ink() {
-		return way() === byLoad ? LOAD_INK : INK;
+		return way().ink ?? (way() === byLoad ? LOAD_INK : INK);
 	},
 	create(gl, prog, shown, again) {
 		return way().create(gl, prog, shown, again);
