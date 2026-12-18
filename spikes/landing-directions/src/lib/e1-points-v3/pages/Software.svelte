@@ -5,6 +5,7 @@
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
+	import Short from '../Short.svelte';
 	import { getSite, toolId } from '../context.js';
 
 	const site = getSite();
@@ -19,7 +20,7 @@
 
 <section class="wrap opening">
 	<h1 class="h-page" lang="en">Software</h1>
-	<p class="lead">{t.softwareLead[lang]}</p>
+	<p class="lead"><Short text={t.softwareLead[lang]} /></p>
 </section>
 
 <ul class="wrap-list rows tools">
@@ -27,7 +28,7 @@
 		<li id={toolId(r.name)}>
 			<div class="what" lang="en">
 				<h2>{r.name}</h2>
-				<p>{r.about}</p>
+				<p><Short text={r.about} /></p>
 			</div>
 			<p class="meta" lang="en">
 				<span>{r.language}</span>
@@ -46,7 +47,7 @@
 <section class="wrap data" id="datasets">
 	<h2 class="label">{t.datasets[lang]}</h2>
 	<div>
-		<p class="about">{t.datasetsLead[lang]}</p>
+		<p class="about"><Short text={t.datasetsLead[lang]} /></p>
 		<ul class="rows">
 			{#each datasets as d (d.title)}
 				<li lang="en">

@@ -1,0 +1,106 @@
+// A short text cut into the pieces a line may break between, so that a line breaks where the sense
+// does: after a comma or a sentence, or before a word that opens a phrase ('and', 'of', 'under' …),
+// never inside a list joined by ' · ', a title with its name ('Prof. Shukuya'), an institution's name
+// ('Technical University of Denmark'), or a Korean determiner and its word ('그 예측으로'). The end of
+// the text is one piece of two words or more, so no line holds one word alone.
+
+/** words that open a phrase: a line may break before one (two in a row open one phrase: 'in and around') */
+const OPEN = new Set(
+	'and or but nor with without within in into inside of at for to from by on under over between through across including as that which who whose before after then via than while where when'.split(
+		' '
+	)
+);
+/** of these, the ones a name keeps inside it when the words on both sides are capitalized */
+const IN_NAME = new Set(['of', 'for', 'and', 'on', 'in', 'de', 'the']);
+/** a word that makes the capitalized words around it an institution's name */
+const INSTITUTION = /^(university|institute|school|college|laboratory|society|academy|centre|center|agency|ministry|foundation)$/;
+/** Korean determiners, which stay with the word after them */
+const DETERMINER = new Set(['그', '이', '저', '각', '모든', '여러', '새', '옛', '그런', '이런']);
+
+const bare = (w: string) => w.toLowerCase().replace(/^[("'\u2018\u201c]+|[)"'\u2019\u201d.,;:!?]+$/g, '');
+const capital = (w: string | undefined) => !!w && /^[("'\u2018\u201c]*\p{Lu}/u.test(w);
+/** width in characters; a Hangul syllable counts double */
+const width = (s: string) => [...s].reduce((n, ch) => n + (/[\u3131-\ud7a3]/.test(ch) ? 2 : 1), 0);
+/** words, counting each word of a ' · ' list and not the dots */
+const words = (s: string) => s.split(/[\s\u00a0]+/).filter((w) => w && w !== '·').length;
+
+/** the words, with the ones that must not part joined by no-break spaces */
+function tokens(text: string): string[] {
+	const ws = text
+		.replace(/ · /g, '\u00a0·\u00a0')
+		.replace(/\b(Prof\.|Dr\.) /g, '$1\u00a0')
+		.split(' ')
+		.filter(Boolean);
+	const out: string[] = [];
+	for (let i = 0; i < ws.length; i++) {
+		if (INSTITUTION.test(bare(ws[i]))) {
+			// the name around it: capitalized words before, and after (with 'of', 'for' … between capitals)
+			let a = i;
+			while (a > 0 && capital(ws[a - 1]) && !/[,;:.]$/.test(ws[a - 1]) && out.length && out.at(-1) === ws[a - 1]) a--;
+			let b = i;
+			for (;;) {
+				if (/[,;:.]$/.test(ws[b])) break;
+				if (capital(ws[b + 1])) b++;
+				else if (capital(ws[b]) && IN_NAME.has(bare(ws[b + 1] ?? '')) && capital(ws[b + 2])) b += 2;
+				else break;
+			}
+			out.splice(out.length - (i - a), i - a);
+			out.push(ws.slice(a, b + 1).join('\u00a0'));
+			i = b;
+		} else if (DETERMINER.has(ws[i]) && i + 1 < ws.length) {
+			out.push(`${ws[i]}\u00a0${ws[i + 1]}`);
+			i++;
+		} else out.push(ws[i]);
+	}
+	return out;
+}
+
+export type Piece = { text: string; keep: boolean };
+
+/**
+ * The pieces of `text`: phrases a line may break between, each kept on one line (`keep`) unless wider
+ * than `max` characters. The last piece holds two words or more and is about `min` characters wide,
+ * taking in whole phrases before it while it stays within `max`; a last phrase wider than `max` keeps
+ * only its last words together, if they fit within `max`. A long text (a paragraph, over three times `max`) keeps only its end,
+ * at least 20 characters (a fair part of its long lines): its lines are long enough to break anywhere.
+ */
+export function phrases(text: string, min = 12, max = 28): Piece[] {
+	const long = width(text) > 3 * max;
+	if (long) min = Math.max(min, 20);
+	const ws = tokens(text);
+	const groups: string[][] = [];
+	ws.forEach((w, i) => {
+		const prev = ws[i - 1];
+		const name = IN_NAME.has(bare(w)) && capital(prev) && capital(ws[i + 1]);
+		const opens = i > 0 && (/[,;:.!?]$/.test(prev) || (OPEN.has(bare(w)) && !OPEN.has(bare(prev)) && !name));
+		if (opens || !groups.length) groups.push([w]);
+		else groups[groups.length - 1].push(w);
+	});
+	const join = (gs: string[][]) => gs.flat().join(' ');
+
+	let k = groups.length - 1;
+	while (k > 0) {
+		const end = join(groups.slice(k));
+		if (words(end) >= 2 && width(end) >= min) break;
+		if (words(end) >= 2 && width(join(groups.slice(k - 1))) > max) break;
+		k--;
+	}
+	const pieces: Piece[] = long
+		? k > 0
+			? [{ text: join(groups.slice(0, k)), keep: false }]
+			: []
+		: groups.slice(0, k).map((g) => ({ text: g.join(' '), keep: width(g.join(' ')) <= max }));
+	const end = groups.slice(k).flat();
+	if (width(end.join(' ')) <= max) return [...pieces, { text: end.join(' '), keep: true }];
+	// too wide to keep whole: its last words, two or more and about `min` characters, stay together
+	let i = end.length - 1;
+	while (i > 0 && (words(end.slice(i).join(' ')) < 2 || width(end.slice(i).join(' ')) < min)) i--;
+	// (if even those are wider than `max`, the column may be too narrow for them: they may break)
+	if (width(end.slice(i).join(' ')) > max) return [...pieces, { text: end.join(' '), keep: false }];
+	const head = end.slice(0, i).join(' ');
+	const last = pieces.at(-1);
+	// one word left before them ('and') goes with the phrase before it, so it never stands on a line alone
+	if (i === 1 && last?.keep && width(`${last.text} ${head}`) <= max) last.text += ` ${head}`;
+	else if (i > 0) pieces.push({ text: head, keep: false });
+	return [...pieces, { text: end.slice(i).join(' '), keep: true }];
+}

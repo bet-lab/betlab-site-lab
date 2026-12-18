@@ -17,6 +17,7 @@
 	import { getSite, media, PHONE, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
+	import Short from './Short.svelte';
 	import { clearing, CLEAR, linesOf } from './engine/clear.js';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
@@ -664,7 +665,7 @@
 				/>
 				<div class="wrap">
 					<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
-					<p>{topic.about[lang]}</p>
+					<p><Short text={topic.about[lang]} /></p>
 				</div>
 			</section>
 		{/each}
@@ -692,7 +693,7 @@
 				{#each topics as topic (topic.id)}
 					<div class="words {seat[topic.id] ?? 'low'}" class:above={above.has(topic.id)}>
 						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
-						<p>{topic.about[lang]}</p>
+						<p><Short text={topic.about[lang]} /></p>
 					</div>
 				{/each}
 				<ol class="rail" aria-hidden="true">
@@ -712,7 +713,7 @@
 									</span>
 									<span class="txt">
 										<strong lang="en">{topic.name}</strong>
-										<em>{topic.about[lang]}</em>
+										<em><Short text={topic.about[lang]} max={24} soft /></em>
 									</span>
 								</a>
 							</li>
@@ -1202,6 +1203,7 @@
 		line-height: 1.06;
 		font-weight: 350;
 		letter-spacing: -0.026em;
+		text-wrap: balance;
 	}
 	.p-place a {
 		text-decoration: underline;

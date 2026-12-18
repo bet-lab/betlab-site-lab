@@ -6,6 +6,7 @@
 	import { news } from '#lib/site/facts.js';
 	import { recent } from '#lib/site/topics.js';
 	import { getSite } from '../context.js';
+	import Short from '../Short.svelte';
 	import Stage from '../Stage.svelte';
 	import WorkRow from '../WorkRow.svelte';
 
@@ -39,7 +40,7 @@
 				{#each news.slice(0, 5) as n (n.date + n.title)}
 					<li>
 						<span class="when">{day(n.date, lang, n.until)}</span>
-						<span lang="en">{n.title}</span>
+						<span lang="en"><Short text={n.title} min={16} /></span>
 					</li>
 				{/each}
 			</ul>

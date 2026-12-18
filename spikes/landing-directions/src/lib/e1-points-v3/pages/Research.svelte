@@ -4,6 +4,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { lab } from '#lib/site/facts.js';
 	import { topics } from '#lib/site/topics.js';
+	import Short from '../Short.svelte';
 	import { getSite } from '../context.js';
 	import Doors from '../Doors.svelte';
 
@@ -17,7 +18,7 @@
 
 <section class="wrap opening">
 	<h1 class="h-page" lang="en">Research</h1>
-	<p class="lead">{t.researchLead[lang]}</p>
+	<p class="lead"><Short text={t.researchLead[lang]} /></p>
 </section>
 
 <section class="wrap">

@@ -10,6 +10,7 @@
 	import { getSite } from '../context.js';
 	import Doors from '../Doors.svelte';
 	import Hero from '../Hero.svelte';
+	import Short from '../Short.svelte';
 	import WorkRow from '../WorkRow.svelte';
 
 	let { topic }: { topic: Topic } = $props();
@@ -31,7 +32,7 @@
 <Hero {topic} />
 
 <div class="wrap facts">
-	<p><AreaMark area={topic.id} lit />{topic.about[lang]}</p>
+	<p><AreaMark area={topic.id} lit /><Short text={topic.about[lang]} /></p>
 	<p class="on">
 		{#if papers.length}<a class="link" href="#publications">{t.inThisArea[lang]}</a>{/if}
 		{#if tools.length}<a class="link" href="#software">{t.softwareInArea[lang]}</a>{/if}
@@ -72,7 +73,7 @@
 				<li class="tool">
 					<a href={r.docs ?? repoUrl(r.name)} rel="external">
 						<strong>{r.name}</strong>
-						<span>{r.about}</span>
+						<span><Short text={r.about} /></span>
 					</a>
 				</li>
 			{/each}

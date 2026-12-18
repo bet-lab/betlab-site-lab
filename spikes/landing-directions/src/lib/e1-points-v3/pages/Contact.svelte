@@ -7,6 +7,7 @@
 	import { contact, news, study } from '#lib/site/facts.js';
 	import Mail from '#lib/site/Mail.svelte';
 	import { getSite } from '../context.js';
+	import Short from '../Short.svelte';
 
 	let { way }: { way: Way } = $props();
 
@@ -24,19 +25,19 @@
 <section class="wrap opening">
 	<p class="label" lang="en">{way.name}</p>
 	<h1 class="h-page">{way.title[lang]}</h1>
-	<p class="lead">{way.about[lang]}</p>
+	<p class="lead"><Short text={way.about[lang]} /></p>
 </section>
 
 <div class="wrap cols">
 	<div class="main">
 		{#if way.id === 'students'}
-			<p class="intro" lang="en">{study.intro}</p>
+			<p class="intro" lang="en"><Short text={study.intro} /></p>
 
 			<section>
 				<h2>{t.fitHead[lang]}</h2>
 				<ul class="rows" lang="en">
 					{#each study.fit as line (line)}
-						<li>{line}</li>
+						<li><Short text={line} /></li>
 					{/each}
 				</ul>
 			</section>
@@ -45,7 +46,7 @@
 				<h2>{t.disciplines[lang]}</h2>
 				<ul class="rows" lang="en">
 					{#each study.disciplines as line (line)}
-						<li>{line}</li>
+						<li><Short text={line} /></li>
 					{/each}
 				</ul>
 			</section>
@@ -56,20 +57,20 @@
 					{#each study.tools as [what, which] (what)}
 						<div>
 							<dt>{what}</dt>
-							<dd>{which}</dd>
+							<dd><Short text={which} /></dd>
 						</div>
 					{/each}
 				</dl>
 			</section>
 		{:else}
-			<p class="intro">{t.collabLead[lang]}</p>
+			<p class="intro"><Short text={t.collabLead[lang]} /></p>
 
 			<section>
 				<h2>{t.recentWork[lang]}</h2>
 				<ul class="rows">
 					{#each shared as n (n.date)}
 						<li class="pair">
-							<span lang="en">{n.title}</span>
+							<span lang="en"><Short text={n.title} min={16} /></span>
 							<span class="when">{day(n.date, lang, n.until)}</span>
 						</li>
 					{/each}
@@ -82,7 +83,7 @@
 		<h2 class="label">{t.include[lang]}</h2>
 		<ul class="ask">
 			{#each way.ask[lang] as line (line)}
-				<li>{line}</li>
+				<li><Short text={line} /></li>
 			{/each}
 		</ul>
 		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e1v3-mail" />
@@ -149,6 +150,7 @@
 		font-size: 22px;
 		font-weight: 420;
 		letter-spacing: -0.014em;
+		text-wrap: balance;
 	}
 	.main li {
 		max-width: 76ch;

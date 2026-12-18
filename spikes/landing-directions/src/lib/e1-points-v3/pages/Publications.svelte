@@ -11,6 +11,7 @@
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
 	import AreaMark from '../AreaMark.svelte';
+	import Short from '../Short.svelte';
 	import { getSite, moved } from '../context.js';
 	import WorkRow from '../WorkRow.svelte';
 
@@ -110,7 +111,7 @@
 
 <section class="wrap opening">
 	<h1 class="h-page" lang="en">Publications</h1>
-	<p class="lead">{t.pubsLead[lang]}</p>
+	<p class="lead"><Short text={t.pubsLead[lang]} /></p>
 </section>
 
 <div class="wrap bar" bind:this={bar} bind:offsetHeight={barHeight}>

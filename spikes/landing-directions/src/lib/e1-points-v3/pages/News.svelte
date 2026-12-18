@@ -6,6 +6,7 @@
 	import { day, yearOf } from '#lib/site/dates.js';
 	import { news } from '#lib/site/facts.js';
 	import { getSite } from '../context.js';
+	import Short from '../Short.svelte';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -37,7 +38,7 @@
 
 <section class="wrap opening">
 	<h1 class="h-page" lang="en">News &amp; Blog</h1>
-	<p class="lead">{t.newsLead[lang]}</p>
+	<p class="lead"><Short text={t.newsLead[lang]} /></p>
 </section>
 
 <div class="wrap bar">
@@ -58,10 +59,10 @@
 						<p class="when">{day(r.date, lang, r.until)}</p>
 						<div class="what" lang="en">
 							{#if r.slug}
-								<a class="title" href={site.to(`news/${r.slug}/`)}>{r.title}</a>
-								<p class="about">{r.about}</p>
+								<a class="title" href={site.to(`news/${r.slug}/`)}><Short text={r.title} min={16} /></a>
+								<p class="about"><Short text={r.about ?? ''} /></p>
 							{:else}
-								<p class="title">{r.title}</p>
+								<p class="title"><Short text={r.title} min={16} /></p>
 							{/if}
 						</div>
 						<p class="kind"><i class={r.kind}></i>{t.newsKinds[r.kind][lang]}</p>

@@ -4,6 +4,7 @@
 	import { posts, t, type Post } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { readme, repos, repoUrl } from '#lib/site/facts.js';
+	import Short from '../Short.svelte';
 	import { getSite } from '../context.js';
 
 	let { post }: { post: Post } = $props();
@@ -24,7 +25,7 @@
 	<header>
 		<p class="when"><a class="link" href={site.to('news/')} lang="en">News &amp; Blog</a><span>{day(post.date, lang)}</span></p>
 		<h1 lang="en">{post.title}</h1>
-		<p class="lead" lang="en">{post.about}</p>
+		<p class="lead" lang="en"><Short text={post.about} /></p>
 	</header>
 
 	<div class="cols">
@@ -47,7 +48,7 @@
 			<aside>
 				<h2 class="label">{t.aboutTool[lang]}</h2>
 				<p class="name" lang="en">{tool.name}</p>
-				<p class="about" lang="en">{tool.about}</p>
+				<p class="about" lang="en"><Short text={tool.about} /></p>
 				<p class="go">
 					{#if tool.docs}<a class="link" href={tool.docs} rel="external">{t.docs[lang]}</a>{/if}
 					<a class="link" href={repoUrl(tool.name)} rel="external">{t.code[lang]}</a>
