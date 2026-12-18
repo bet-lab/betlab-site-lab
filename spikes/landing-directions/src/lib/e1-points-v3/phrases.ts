@@ -34,12 +34,17 @@ function tokens(text: string): string[] {
 		.replace(/\b(Prof\.|Dr\.) /g, '$1\u00a0')
 		.split(' ')
 		.filter(Boolean);
-	/** the capitalized words from `k` on, as far as they run */
+	/** the capitalized words from `k` on, as far as they run (up to one that ends in a comma or a stop) */
 	const run = (k: number) => {
 		const r: string[] = [];
-		while (capital(ws[k])) r.push(ws[k++]);
+		while (capital(ws[k])) {
+			r.push(ws[k]);
+			if (/[,;:.]$/.test(ws[k++])) break;
+		}
 		return r;
 	};
+	/** the last word of a token ('university' in 'Hosei\u00a0university') */
+	const last = (w: string) => w.split('\u00a0').at(-1);
 	const out: string[] = [];
 	for (let i = 0; i < ws.length; i++) {
 		if (institution(ws[i])) {
@@ -55,9 +60,16 @@ function tokens(text: string): string[] {
 			for (;;) {
 				if (/[,;:.]$/.test(ws[b])) break;
 				if (capital(ws[b + 1])) b++;
-				// a joining word goes on only into words that are not another institution's name
-				// ('… Institute of Science and Technology', but not '… University and Yale University')
-				else if (capital(ws[b]) && IN_NAME.has(bare(ws[b + 1] ?? '')) && capital(ws[b + 2]) && !run(b + 2).some(institution))
+				// a joining word goes on only into words that are not another institution's name, and 'and'
+				// never right after the institution's own word ('… Institute of Science and Technology',
+				// but not '… University and Yale University')
+				else if (
+					capital(last(ws[b])) &&
+					IN_NAME.has(bare(ws[b + 1] ?? '')) &&
+					!(bare(ws[b + 1]) === 'and' && institution(ws[b])) &&
+					capital(ws[b + 2]) &&
+					!run(b + 2).some(institution)
+				)
 					b += 2;
 				else break;
 			}
