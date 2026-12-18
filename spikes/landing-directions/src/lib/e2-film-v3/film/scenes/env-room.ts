@@ -439,6 +439,33 @@ export class Air {
 				}
 	}
 
+	/** The air at every cell's centre, four numbers each (vx, vy, vz in m/s, T in °C), cell by cell
+	 *  (x fastest, then y, then z) into `out`, adding `k` times it to what is there (k 0: replacing). */
+	centres(out: Float32Array, k = 0) {
+		const { u, v, w, T } = this;
+		for (let kk = 0; kk < NZ; kk++)
+			for (let j = 0; j < NY; j++)
+				for (let i = 0; i < NX; i++) {
+					const c = ic(i, j, kk);
+					const o = c * 4;
+					const vx = 0.5 * (u[iu(i, j, kk)] + u[iu(i + 1, j, kk)]);
+					const vy = 0.5 * (v[iv(i, j, kk)] + v[iv(i, j + 1, kk)]);
+					const vz = 0.5 * (w[iw(i, j, kk)] + w[iw(i, j, kk + 1)]);
+					if (k) {
+						out[o] += k * vx;
+						out[o + 1] += k * vy;
+						out[o + 2] += k * vz;
+						out[o + 3] += k * T[c];
+					} else {
+						out[o] = vx;
+						out[o + 1] = vy;
+						out[o + 2] = vz;
+						out[o + 3] = T[c];
+					}
+				}
+		return out;
+	}
+
 	/** The state, packed small (for a model that starts already running). */
 	pack() {
 		const q = (f: Float32Array, off: number, sc: number) => Array.from(f, (x) => Math.max(-127, Math.min(127, Math.round((x - off) * sc))));

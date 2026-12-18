@@ -1,18 +1,144 @@
 // Drawing the room's air as vector graphics: strokes and arrows built in the room, in metres, put on
 // the photograph through the room's camera, and drawn into a layer of their own that the frame's
-// shader lays over the plate. What stands in front of the air (the person at the desk, the desk,
-// the curtain) hides what passes behind it: each stroke knows how deep it is, and the photograph's
-// own mask says where those things are.
+// shader lays over the plate. Nothing is drawn over the person at the desk, the desk or the lamp,
+// however near the stroke is: the photograph's own mask, widened a little, says where they are. The
+// curtain veils what passes behind it: each stroke knows how deep it is.
 import { media } from '../../context.js';
-import { noGL } from '../types.js';
+import { clamp, noGL } from '../types.js';
 import { project } from './env-cam.js';
-import { UNIT_LAYER, UNIT_MASK } from './env-trial.js';
+import { UNIT_LAYER, UNIT_MASK, UNIT_NEAR } from './env-trial.js';
+
+// ---------------------------------------------------------------- the masks
+
+/** Room depth (Z) beyond which the curtain veils a stroke. */
+export const BEHIND_CURTAIN = 8.85;
+
+/**
+ * The wide photograph's mask (blue: 1 the person, the desk and the lamp, 0.5 the curtain) on its
+ * unit, and the person's, the desk's and the lamp's part of it widened by a few pixels and softened
+ * (`near`, 0 … 1) on another — and in hand, for what is laid out before it is drawn. Until it has come
+ * (`ready`) nothing should be drawn: there is nothing yet to keep off them.
+ */
+export class Masks {
+	ready = false;
+	/** The widened part, at NW × NH over the wide photograph. */
+	near: Float32Array | null = null;
+	static readonly NW = 480;
+	static readonly NH = 270;
+	private gl: WebGL2RenderingContext;
+	private tex: WebGLTexture | null = null;
+	private ntex: WebGLTexture | null = null;
+
+	/** `again`: asks the page for one more frame once the mask is in. */
+	constructor(gl: WebGL2RenderingContext, again?: () => void) {
+		this.gl = gl;
+		if (gl === noGL) return;
+		const keep = gl.getParameter(gl.ACTIVE_TEXTURE);
+		const make = (unit: number, r8: boolean) => {
+			const t = gl.createTexture()!;
+			gl.activeTexture(gl.TEXTURE0 + unit);
+			gl.bindTexture(gl.TEXTURE_2D, t);
+			if (r8) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
+			else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			return t;
+		};
+		this.tex = make(UNIT_MASK, false);
+		this.ntex = make(UNIT_NEAR, true);
+		gl.activeTexture(keep);
+		const img = new Image();
+		img.decoding = 'async';
+		img.onload = () => {
+			if (!this.tex || gl.isContextLost()) return;
+			const near = Masks.widen(img);
+			const a = gl.getParameter(gl.ACTIVE_TEXTURE);
+			gl.activeTexture(gl.TEXTURE0 + UNIT_MASK);
+			gl.bindTexture(gl.TEXTURE_2D, this.tex);
+			gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+			gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+			if (near) {
+				const b = new Uint8Array(near.length);
+				for (let i = 0; i < near.length; i++) b[i] = Math.round(near[i] * 255);
+				gl.activeTexture(gl.TEXTURE0 + UNIT_NEAR);
+				gl.bindTexture(gl.TEXTURE_2D, this.ntex);
+				const al = gl.getParameter(gl.UNPACK_ALIGNMENT);
+				gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+				gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, Masks.NW, Masks.NH, 0, gl.RED, gl.UNSIGNED_BYTE, b);
+				gl.pixelStorei(gl.UNPACK_ALIGNMENT, al);
+				this.near = near;
+			}
+			gl.activeTexture(a);
+			img.src = '';
+			this.ready = true;
+			again?.();
+		};
+		img.src = media('env-e.png');
+	}
+
+	/** The person's, the desk's and the lamp's part of the mask (blue well over the curtain's half),
+	 *  at NW × NH, widened by a cell each way and softened by another. */
+	private static widen(img: HTMLImageElement): Float32Array | null {
+		const W = Masks.NW;
+		const H = Masks.NH;
+		const cv = document.createElement('canvas');
+		cv.width = W;
+		cv.height = H;
+		const ctx = cv.getContext('2d', { willReadFrequently: true });
+		if (!ctx) return null;
+		ctx.drawImage(img, 0, 0, W, H);
+		const px = ctx.getImageData(0, 0, W, H).data;
+		const s = new Float32Array(W * H);
+		for (let i = 0; i < W * H; i++) s[i] = clamp((px[i * 4 + 2] / 255 - 0.6) / 0.25);
+		const pass = (from: Float32Array, wide: boolean) => {
+			const to = new Float32Array(W * H);
+			for (let y = 0; y < H; y++)
+				for (let x = 0; x < W; x++) {
+					let m = 0;
+					let sum = 0;
+					for (let dy = -1; dy <= 1; dy++)
+						for (let dx = -1; dx <= 1; dx++) {
+							const v = from[Math.min(W - 1, Math.max(0, x + dx)) + W * Math.min(H - 1, Math.max(0, y + dy))];
+							if (v > m) m = v;
+							sum += v;
+						}
+					to[x + W * y] = wide ? m : sum / 9;
+				}
+			return to;
+		};
+		return pass(pass(s, true), false);
+	}
+
+	/** How near a point of the wide photograph (x, y in 0..1) is to the person, the desk or the lamp. */
+	nearAt(x: number, y: number) {
+		const n = this.near;
+		if (!n) return 0;
+		const W = Masks.NW;
+		const H = Masks.NH;
+		const fx = Math.min(W - 1.001, Math.max(0, x * W - 0.5));
+		const fy = Math.min(H - 1.001, Math.max(0, y * H - 0.5));
+		const i = fx | 0;
+		const j = fy | 0;
+		const u = fx - i;
+		const v = fy - j;
+		const o = i + W * j;
+		return (n[o] * (1 - u) + n[o + 1] * u) * (1 - v) + (n[o + W] * (1 - u) + n[o + W + 1] * u) * v;
+	}
+
+	dispose() {
+		if (this.gl === noGL) return;
+		this.gl.deleteTexture(this.tex);
+		this.gl.deleteTexture(this.ntex);
+		// a mask that arrives after this has nothing to go into (and no frame to ask for)
+		this.tex = null;
+		this.ntex = null;
+	}
+}
 
 // ---------------------------------------------------------------- the layer
-
-/** Room depth (Z) beyond which the person and the desk hide a stroke, and the curtain veils it. */
-const BEHIND_PERSON = 7.8;
-const BEHIND_CURTAIN = 8.85;
 
 const VS = `#version 300 es
 in vec2 aPx;      // position in the layer, pixels
@@ -40,14 +166,15 @@ in vec4 vCol;
 in float vZ;
 in vec2 vWide;
 uniform sampler2D uMask; // the wide photograph's mask: blue 1 the person and desk, 0.5 the curtain
+uniform sampler2D uNear; // the person's, the desk's and the lamp's part of it, widened (Masks)
 out vec4 o;
 void main() {
 	float edge = clamp((1.0 - abs(vAcross)) / max(fwidth(vAcross), 1e-4) + 0.5, 0.0, 1.0);
 	float a = vCol.a * edge;
 	float m = texture(uMask, vWide).b;
-	float solid = smoothstep(0.7, 0.85, m);
 	float veil = smoothstep(0.3, 0.42, m) * (1.0 - smoothstep(0.58, 0.7, m));
-	a *= 1.0 - solid * step(${BEHIND_PERSON.toFixed(2)}, vZ);
+	// Nothing over the person, the desk or the lamp, at any depth (a stroke there would sit on them).
+	a *= 1.0 - smoothstep(0.3, 0.6, texture(uNear, vWide).r);
 	a *= 1.0 - 0.6 * veil * step(${BEHIND_CURTAIN.toFixed(2)}, vZ);
 	o = vec4(vCol.rgb * a, a);
 }`;
@@ -172,22 +299,24 @@ export class Ink {
 }
 
 /** The layer: a texture the size of the picture on screen, the program that draws strokes into it,
- *  and the mask that hides them behind things. Everything a frame's own draw relies on is put back
- *  as it was after the layer is drawn. */
+ *  and the masks that keep them off things. Everything a frame's own draw relies on is put back as
+ *  it was after the layer is drawn. */
 export class Layer {
 	ink = new Ink();
 	private gl: WebGL2RenderingContext;
 	private prog: WebGLProgram | null = null;
 	private fbo: WebGLFramebuffer | null = null;
 	private tex: WebGLTexture | null = null;
-	private mask: WebGLTexture | null = null;
+	masks: Masks | null = null;
 	private buf: WebGLBuffer | null = null;
 	private vao: WebGLVertexArrayObject | null = null;
 	private loc: Record<string, WebGLUniformLocation | null> = {};
 	private w = 0;
 	private h = 0;
-	/** The mask has arrived (until then nothing is hidden: the strokes wait for it). */
-	ready = false;
+	/** The masks have arrived (until then nothing could be kept off: the strokes wait for them). */
+	get ready() {
+		return this.masks?.ready ?? false;
+	}
 	readonly real: boolean;
 
 	/** `again`: asks the page for one more frame (the mask arrives after the first, and a frame held
@@ -227,7 +356,7 @@ export class Layer {
 			gl.deleteShader(f);
 		}
 		this.prog = prog;
-		for (const n of ['uSize', 'uMapL', 'uMask']) this.loc[n] = gl.getUniformLocation(prog, n);
+		for (const n of ['uSize', 'uMapL', 'uMask', 'uNear']) this.loc[n] = gl.getUniformLocation(prog, n);
 		const keepVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 		const keepBuf = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
 		this.vao = gl.createVertexArray();
@@ -259,31 +388,11 @@ export class Layer {
 		])
 			gl.texParameteri(gl.TEXTURE_2D, k, val);
 		this.fbo = gl.createFramebuffer();
-		this.mask = gl.createTexture();
-		gl.activeTexture(gl.TEXTURE0 + UNIT_MASK);
-		gl.bindTexture(gl.TEXTURE_2D, this.mask);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		gl.activeTexture(keepActive);
 		gl.uniform1i(gl.getUniformLocation(main, 'uLayer'), UNIT_LAYER);
-		const img = new Image();
-		img.decoding = 'async';
-		img.onload = () => {
-			if (!this.mask || gl.isContextLost()) return;
-			const a = gl.getParameter(gl.ACTIVE_TEXTURE);
-			gl.activeTexture(gl.TEXTURE0 + UNIT_MASK);
-			gl.bindTexture(gl.TEXTURE_2D, this.mask);
-			gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-			gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
-			gl.activeTexture(a);
-			img.src = '';
-			this.ready = true;
-			again?.();
-		};
-		img.src = media('env-e.png');
+		// (the frame's own shader may read the widened mask too: c keeps its bands off the person)
+		gl.uniform1i(gl.getUniformLocation(main, 'uNear'), UNIT_NEAR);
+		this.masks = new Masks(gl, again);
 	}
 
 	/** Size the layer to the picture as the canvas shows it (one layer pixel per screen pixel). */
@@ -337,6 +446,7 @@ export class Layer {
 			const m = this.ink.map;
 			gl.uniform4f(this.loc.uMapL, m[0], m[1], m[2], m[3]);
 			gl.uniform1i(this.loc.uMask, UNIT_MASK);
+			gl.uniform1i(this.loc.uNear, UNIT_NEAR);
 			gl.bindVertexArray(this.vao);
 			gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
 			gl.bufferData(gl.ARRAY_BUFFER, this.ink.data.subarray(0, n * STRIDE), gl.STREAM_DRAW);
@@ -358,9 +468,7 @@ export class Layer {
 		gl.deleteProgram(this.prog);
 		gl.deleteFramebuffer(this.fbo);
 		gl.deleteTexture(this.tex);
-		gl.deleteTexture(this.mask);
-		// a mask that arrives after this has nothing to go into (and no frame to ask for)
-		this.mask = null;
+		this.masks?.dispose();
 		gl.deleteBuffer(this.buf);
 		gl.deleteVertexArray(this.vao);
 	}

@@ -1,5 +1,5 @@
-// The drawing of the trial versions of the environment frame (?env=a|b|c, env-trial.ts), fetched
-// only when the address asks for one. One computed room (env-room.ts) under all three: the air that
+// The drawing of the trial versions of the environment frame (?env=a|b|c|d, env-trial.ts), fetched
+// only when the address asks for one. One computed room (env-room.ts) under all four: the air that
 // comes in at the bottom of the open balcony door, falls and runs over the floor, and the warm air
 // that rises over the person and the lamp and leaves under the head of the door.
 //   a: a slice standing in the room, from the middle of the opening obliquely to the front of the
@@ -7,14 +7,16 @@
 //   b: streamlines through the room that grow along the air and fade, coloured along their length,
 //      each one sweep long.
 //   c: a few arrows lying on the floor (the floor's and the back wall's bands are the shader's).
+//   d: fine traces flowing through the room's volume (env-flow.ts).
 import { meta } from '../meta.js';
 import { pmv } from '../physics.js';
 import { clamp, loopAt, rng, type Run } from '../types.js';
 import { AIR0 } from './env-air-state.js';
 import { Layer } from './env-draw.js';
+import { Flow } from './env-flow.js';
 import { heat } from './env-heat.js';
-import { Air, DESK, G, GAP, LAMP, PERSON, ROOM } from './env-room.js';
-import { UNIT_FREE, type Desk, type DeskPanel, type Kind } from './env-trial.js';
+import { Air, DESK, G, GAP, LAMP, PERSON, ROOM, project } from './env-room.js';
+import { C_ZERO, UNIT_FREE, type Desk, type DeskPanel, type Kind } from './env-trial.js';
 
 const M = meta.environment;
 
@@ -23,9 +25,16 @@ const M = meta.environment;
 /** How often the air is advanced (s of film). */
 const STEP = 0.1;
 
+/** How many of the model's steps the worker runs first for the air's mean (d): eight seconds. */
+const WARM = 80;
+
 /** The room's air for a run: a worker computes it when there is one; otherwise this thread does,
- *  less often. `blend` is how far the page is from the last answer toward the next (0..1). */
-function keepAir(live: boolean) {
+ *  less often. `blend` is how far the page is from the last answer toward the next (0..1). With
+ *  `wantMean` the worker first runs on a while and answers with the air's mean over that time too
+ *  (`mean`, at the cells' centres) — even when the air is not kept running (motion reduced), for
+ *  that one answer; `meanLost` if it cannot. `told` hears when the mean has come or will not (a
+ *  frame held still draws only when asked). */
+function keepAir(live: boolean, wantMean = false, told?: () => void) {
 	const air = new Air();
 	air.unpack(AIR0);
 	const prev = new Air();
@@ -36,11 +45,23 @@ function keepAir(live: boolean) {
 	let since = 0;
 	let gust = 0.4;
 	let snaps = 0;
-	if (live && typeof Worker !== 'undefined') {
+	let mean: Float32Array | null = null;
+	let meanLost = wantMean;
+	if ((live || wantMean) && typeof Worker !== 'undefined') {
 		try {
 			worker = new Worker(new URL('./env-air.worker.ts', import.meta.url), { type: 'module' });
-			worker.onmessage = (e: MessageEvent<{ u: Float32Array; v: Float32Array; w: Float32Array; T: Float32Array; inflow: number }>) => {
+			worker.onmessage = (e: MessageEvent<{ u: Float32Array; v: Float32Array; w: Float32Array; T: Float32Array; inflow: number; mean: Float32Array | null }>) => {
 				busy = false;
+				if (e.data.mean) {
+					mean = e.data.mean;
+					told?.();
+				}
+				// Held still, the air stays where it started; the worker had only the mean to give.
+				if (!live) {
+					worker?.terminate();
+					worker = null;
+					return;
+				}
 				prev.u = air.u;
 				prev.v = air.v;
 				prev.w = air.w;
@@ -57,13 +78,17 @@ function keepAir(live: boolean) {
 				worker?.terminate();
 				worker = null;
 				busy = false;
+				meanLost = wantMean && !mean;
+				if (meanLost) told?.();
 			};
 			busy = true;
-			worker.postMessage({ start: AIR0 });
+			meanLost = false;
+			worker.postMessage(wantMean ? { start: AIR0, mean: WARM, dt: STEP, gust: 0.45 } : { start: AIR0 });
 		} catch {
 			worker?.terminate();
 			worker = null;
 			busy = false;
+			meanLost = wantMean;
 		}
 	}
 	return {
@@ -71,6 +96,12 @@ function keepAir(live: boolean) {
 		prev,
 		get snaps() {
 			return snaps;
+		},
+		get mean() {
+			return mean;
+		},
+		get meanLost() {
+			return meanLost;
 		},
 		get blend() {
 			return Math.min(1, since / STEP);
@@ -186,6 +217,19 @@ function sectionArrows(layer: Layer, keep: Kept, calm: boolean): Draw {
 	const pb = [0, 0, 0];
 	const v = [0, 0, 0];
 	const c = [0, 0, 0];
+	const pw = [0, 0, 0];
+	/** How near the arrow through these points comes, on the photograph, to the person, the desk or
+	 *  the lamp (0 … 1): an arrow there would sit on them, however near it stands in the room. */
+	const touches = () => {
+		const m = layer.masks;
+		if (!m) return 0;
+		let most = 0;
+		for (let i = 0; i < NP; i += 2) {
+			project(X(ss[i]), sy[i], Zs_(ss[i]), pw);
+			most = Math.max(most, m.nearAt(pw[0], pw[1]));
+		}
+		return most;
+	};
 	/** Walk along the air from (s, y) a distance `d` (negative: against it), in `HALF` steps. */
 	const walk = (s: number, y: number, d: number, from: number, dir: number) => {
 		const ds = d / HALF;
@@ -245,7 +289,9 @@ function sectionArrows(layer: Layer, keep: Kept, calm: boolean): Draw {
 			// Opacity follows the speed (0.2 m/s and more: full), so a slow drift stays quiet.
 			const strong = clamp(sp / 0.2);
 			if (sp < 0.015) {
-				// Still air leaves a point: a stroke as long as it is wide.
+				// Still air leaves a point: a stroke as long as it is wide (none on the person or the desk).
+				project(x, y, z, pw);
+				if ((layer.masks?.nearAt(pw[0], pw[1]) ?? 0) > 0.05) continue;
 				const r = 1.0 * u * depth;
 				P[0] = pa[0] - r;
 				P[1] = pa[1];
@@ -266,8 +312,12 @@ function sectionArrows(layer: Layer, keep: Kept, calm: boolean): Draw {
 			sy.fill(y);
 			walk(s, y, -len * 0.5, HALF, -1);
 			walk(s, y, len * 0.5, HALF, 1);
+			// Near the person, the desk or the lamp on the photograph it gives way, softly (an arrow
+			// that the air bends toward them fades rather than blinks).
+			const off = 1 - clamp(touches() / 0.25);
+			if (off <= 0) continue;
 			const wpx = (1.9 + 1.4 * strong) * u * depth;
-			const alpha = (0.14 + 0.78 * strong) * far;
+			const alpha = (0.14 + 0.78 * strong) * far * off;
 			for (let i = 0; i < NP; i++) {
 				const xi = X(ss[i]);
 				const zi = Zs_(ss[i]);
@@ -572,14 +622,15 @@ function floorArrows(layer: Layer, keep: Kept, calm: boolean): Draw {
 	};
 }
 
-/** c: the air's temperature against the floor and the back wall, as two small textures (and the
- *  pair before, so the shader can pass from one answer of the model to the next). The shader takes
- *  them (`uOn`) once the first pair is in. */
+/** c: the air's temperature against the floor and the back wall, as two small textures of degrees
+ *  (and the pair before, so the shader can pass from one answer of the model to the next). The
+ *  shader takes them (`uOn`) once the first pair is in. */
 function surfaces(gl: WebGL2RenderingContext, prog: WebGLProgram) {
-	const FW = 56;
-	const FH = 60;
-	const WW = 56;
-	const WH = 28;
+	// About five texels to a model cell each way, so the shader's B-spline has room to run smooth.
+	const FW = 112;
+	const FH = 120;
+	const WW = 112;
+	const WH = 56;
 	const tex: WebGLTexture[] = [];
 	const names = ['uFloor0', 'uFloor1', 'uWall0', 'uWall1'];
 	const keepActive = gl.getParameter(gl.ACTIVE_TEXTURE);
@@ -589,7 +640,9 @@ function surfaces(gl: WebGL2RenderingContext, prog: WebGLProgram) {
 		gl.activeTexture(gl.TEXTURE0 + UNIT_FREE + i);
 		gl.bindTexture(gl.TEXTURE_2D, t);
 		const [w, h] = i < 2 ? [FW, FH] : [WW, WH];
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, w, h, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(w * h));
+		// Half floats, holding the distance from C_ZERO: the bands' edges are found to a few
+		// thousandths of a degree, not to eight bits.
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, w, h, 0, gl.RED, gl.FLOAT, new Float32Array(w * h));
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -597,26 +650,31 @@ function surfaces(gl: WebGL2RenderingContext, prog: WebGLProgram) {
 		gl.uniform1i(gl.getUniformLocation(prog, name), UNIT_FREE + i);
 	});
 	gl.activeTexture(keepActive);
-	const fl = new Uint8Array(FW * FH);
-	const wl = new Uint8Array(WW * WH);
-	const ft = new Float32Array(FW * FH);
-	const wt = new Float32Array(WW * WH);
+	const fl = new Float32Array(FW * FH);
+	const wl = new Float32Array(WW * WH);
 	const tmp = new Float32Array(Math.max(FW * FH, WW * WH));
-	const enc = (T: number) => Math.round(clamp((T - 15) / 12) * 255);
-	/** The model's cells are a hand wide and the textures finer: a 1-2-1 pass each way takes the
-	 *  grid's corners out of the bands' lines without moving them. */
-	const soften = (t: Float32Array, w: number, h: number, out: Uint8Array) => {
+	/** The model's cells are a hand wide and its values run straight between their centres, turning
+	 *  at each: a Gaussian about half a cell wide takes those corners out of the bands' lines. */
+	const R = 8;
+	const SIGMA = 2.8;
+	const kern = new Float32Array(2 * R + 1);
+	{
+		let sum = 0;
+		for (let i = -R; i <= R; i++) sum += kern[i + R] = Math.exp(-(i * i) / (2 * SIGMA * SIGMA));
+		for (let i = 0; i < kern.length; i++) kern[i] /= sum;
+	}
+	const soften = (t: Float32Array, w: number, h: number) => {
 		for (let j = 0; j < h; j++)
 			for (let i = 0; i < w; i++) {
-				const l = t[Math.max(0, i - 1) + w * j];
-				const r = t[Math.min(w - 1, i + 1) + w * j];
-				tmp[i + w * j] = 0.25 * l + 0.5 * t[i + w * j] + 0.25 * r;
+				let v = 0;
+				for (let d = -R; d <= R; d++) v += kern[d + R] * t[Math.min(w - 1, Math.max(0, i + d)) + w * j];
+				tmp[i + w * j] = v;
 			}
 		for (let j = 0; j < h; j++)
 			for (let i = 0; i < w; i++) {
-				const d = tmp[i + w * Math.max(0, j - 1)];
-				const u = tmp[i + w * Math.min(h - 1, j + 1)];
-				out[i + w * j] = enc(0.25 * d + 0.5 * tmp[i + w * j] + 0.25 * u);
+				let v = 0;
+				for (let d = -R; d <= R; d++) v += kern[d + R] * tmp[i + w * Math.min(h - 1, Math.max(0, j + d))];
+				t[i + w * j] = v;
 			}
 	};
 	const bake = (air: Air) => {
@@ -624,27 +682,26 @@ function surfaces(gl: WebGL2RenderingContext, prog: WebGLProgram) {
 			for (let i = 0; i < FW; i++) {
 				const x = G.x0 + ((ROOM.R - G.x0) * (i + 0.5)) / FW;
 				const z = G.z0 + ((ROOM.D - G.z0) * (j + 0.5)) / FH;
-				ft[i + FW * j] = air.temp(x, 0.07, z);
+				fl[i + FW * j] = air.temp(x, 0.07, z) - C_ZERO;
 			}
 		for (let j = 0; j < WH; j++)
 			for (let i = 0; i < WW; i++) {
 				const x = G.x0 + ((ROOM.R - G.x0) * (i + 0.5)) / WW;
 				const y = (ROOM.H * (j + 0.5)) / WH;
-				wt[i + WW * j] = air.temp(x, y, ROOM.D - 0.12);
+				wl[i + WW * j] = air.temp(x, y, ROOM.D - 0.12) - C_ZERO;
 			}
-		soften(ft, FW, FH, fl);
-		soften(wt, WW, WH, wl);
+		soften(fl, FW, FH);
+		soften(wl, WW, WH);
 	};
 	let seen = -1;
 	let flip = 0;
 	const mixAt = gl.getUniformLocation(prog, 'uMix');
 	const onAt = gl.getUniformLocation(prog, 'uOn');
-	const upload = (slot: number, data: Uint8Array, w: number, h: number) => {
+	const upload = (slot: number, data: Float32Array, w: number, h: number) => {
 		const a = gl.getParameter(gl.ACTIVE_TEXTURE);
 		gl.activeTexture(gl.TEXTURE0 + UNIT_FREE + slot);
 		gl.bindTexture(gl.TEXTURE_2D, tex[slot]);
-		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.UNSIGNED_BYTE, data);
+		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RED, gl.FLOAT, data);
 		gl.activeTexture(a);
 	};
 	return {
@@ -686,6 +743,7 @@ export function start(
 	prog: WebGLProgram,
 	o: { calm: boolean; desk: DeskPanel; again: () => void; upright: readonly number[] | null }
 ): Run {
+	if (kind === 'd') return flowRun(gl, prog, o);
 	let layer: Layer | null = null;
 	let field: ReturnType<typeof surfaces> | null = null;
 	let keep: Kept | null = null;
@@ -718,6 +776,33 @@ export function start(
 			air.stop();
 			lay.dispose();
 			field?.dispose();
+		}
+	};
+}
+
+/** d's run: the traces (their shader first, as what can fail), then the air. */
+function flowRun(gl: WebGL2RenderingContext, prog: WebGLProgram, o: { calm: boolean; desk: DeskPanel; again: () => void; upright: readonly number[] | null }): Run {
+	const flow = new Flow(gl, prog, o.upright, o.calm, o.again);
+	let air: Kept;
+	try {
+		air = keepAir(!o.calm, true, o.again);
+	} catch (e) {
+		flow.dispose();
+		throw e;
+	}
+	o.desk.update(comfort(air.air), 0);
+	return {
+		frame(_t, dt, clip) {
+			air.tick(dt, clip);
+			o.desk.update(comfort(air.air), dt);
+			flow.frame(dt, air);
+		},
+		reading(lang) {
+			return o.desk.reading(lang);
+		},
+		dispose() {
+			air.stop();
+			flow.dispose();
 		}
 	};
 }
