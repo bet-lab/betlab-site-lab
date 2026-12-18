@@ -457,7 +457,9 @@ const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
 		if (wide > room) ctx.font = sans.replace('15px', `${Math.max(10, Math.floor((15 * room) / wide))}px`);
 		ctx.textBaseline = 'alphabetic';
 		const x = Math.max(14, Math.min(ends[0], v.W - ctx.measureText(words).width - 14));
-		const yy = y.top - 12;
+		// above the cut, but never above the box's own top (a short box, 441 × 441: the cut is near the top)
+		const size = Number(/(\d+(?:\.\d+)?)px/.exec(ctx.font)?.[1] ?? 15);
+		const yy = Math.max(y.top - 12, size + 6);
 		ctx.lineWidth = 4;
 		ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`;
 		ctx.strokeText(words, x, yy);
