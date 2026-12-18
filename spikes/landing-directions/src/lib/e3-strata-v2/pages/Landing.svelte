@@ -7,8 +7,8 @@
 	import type { Attachment } from 'svelte/attachments';
 	import Stage from '../Stage.svelte';
 	import { getSite } from '../context.js';
-	import { e3, sceneLabel } from '../copy.js';
-	import { sceneOf, type Layer } from '../scenes.js';
+	import { e3, layerLabel, sceneLabel } from '../copy.js';
+	import { sceneOf, type Layer, type SceneId } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -24,6 +24,8 @@
 	const choice = $derived(new URLSearchParams(site.search).get('layer'));
 	const layer = $derived<Layer>(choice === 'a' || choice === 'b' ? 'field' : choice === 'c' ? 'grain' : 'line');
 	const wide = $derived(choice === 'b' || choice === 'c');
+	/** what an area's scene shows, for readers who cannot see it: as the layer is drawn */
+	const labelOf = (id: SceneId) => (layer === 'line' ? undefined : layerLabel[id]?.[layer]) ?? sceneLabel[id];
 
 	const papers = works.filter((w) => w.type === 'journal').slice(0, 4);
 	const latest = news.slice(0, 5);
@@ -224,7 +226,7 @@
 			<div class="frame" style:clip-path={bands(q)} style:z-index={k + 2}>
 				<Stage
 					id={sceneOf[topic.id]}
-					label={shown(k) ? sceneLabel[sceneOf[topic.id]][lang] : undefined}
+					label={shown(k) ? labelOf(sceneOf[topic.id])[lang] : undefined}
 					live={liveArea(k)}
 					sizes="(max-aspect-ratio: 1/1) 100vw, {wide ? 67 : 58}vw"
 					{layer}
