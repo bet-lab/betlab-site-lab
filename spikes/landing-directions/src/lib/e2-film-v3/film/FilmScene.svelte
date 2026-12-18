@@ -13,6 +13,7 @@
 	import { media, getSite, trialsOf } from '../context.js';
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
+	import { openEarly } from './scenes/open.js';
 	import { noGL, type Reading, type Run, type SceneId } from './types.js';
 	import { look, toneIndex } from '../tone.svelte.js';
 
@@ -548,6 +549,7 @@
 		decoding="async"
 	/>
 	<img class="tall" src={media(shows ? photo(scene, true) : still(scene, 'p'))} {alt} loading="lazy" decoding="async" />
+	{#if scene === 'open'}{@html openEarly()}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
