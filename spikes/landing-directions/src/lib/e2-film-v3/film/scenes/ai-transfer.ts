@@ -3,12 +3,12 @@
 // block. Each block the model works on is drawn the way the model holds it: a triangulated skin on
 // its walls and roof, laid on each face in the photograph's own perspective (ai-blocks.ts) and hidden
 // where a nearer block stands in front of it. The source's skin is full: every node read, every cell
-// coloured by its load. The target has its outline and a few read nodes; what it gets from the source
-// fills in the rest, drawn as dots (a forecast, not a reading). Three ways of showing the move, chosen
-// by the address (?ai=a|b|c):
+// coloured by its load, every edge drawn. The target has a dashed outline and a few read nodes; what it
+// gets from the source fills in the rest, drawn as dots (a forecast, not a reading), over a grid kept
+// faint. Three ways of showing the move, chosen by the address (?ai=a|b|c):
 //   a  one source, one target. Strokes grow from nodes of the source over to nodes of the target and
 //      die away; the target's skin spreads over its walls from where each lands.
-//   b  five sources, one target. What the sources know lifts off them as particles that drift up,
+//   b  two sources, one target. What the sources know lifts off them as particles that drift up,
 //      gather over the target and settle on it; the target's skin is assembled cell by cell as they
 //      come in.
 //   c  one source, one target. A copy of the source's skin lifts off, crosses to the target and takes
@@ -16,10 +16,14 @@
 //      from them outward (fine-tuning).
 // The panel draws the target's load and its forecast: its spread is wide while the target has only its
 // own few readings and narrows once the model is moved.
+// Each block in a part is named just over the far skyline, on a thin stem from its top, in dark ink on
+// the pale overcast sky. Nothing of the reading rises that far, and what might is held back under a
+// name, so no line passes under one.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
+import { UPRIGHT } from '../index.js';
 import { U, clamp, gauss, noGL, ring, rng, warm, type Run, type Scene } from '../types.js';
-import { backInto, crown, faceIndex, faces, meshGlsl, node } from './ai-blocks.js';
+import { backInto, crown, faceIndex, faces, meshGlsl, node, type Kind } from './ai-blocks.js';
 
 export type Way = 'a' | 'b' | 'c';
 
@@ -28,9 +32,48 @@ type V = [number, number];
 type V3 = [number, number, number];
 const iso = (p: V): V => [p[0] * ISO, p[1]];
 
-const SOURCE = 5;
 const TARGET = 3;
-const SOURCES_B = [1, 2, 4, 5, 6];
+/**
+ * Which blocks the model learns on. Where the frame stands behind the words (wide), the title stands
+ * at its lower left and the panel at its lower right: the sources are the blocks left and right of the
+ * target that both leave clear (the near block, under the panel there, is not one). On a phone held
+ * upright the words and the panel stand under the frame, whose own cut shows the near blocks rather
+ * than the one on the left.
+ */
+type Cast = { source: number; sources: number[] };
+const CAST_WIDE: Cast = { source: 2, sources: [2, 4] };
+const CAST_UPRIGHT: Cast = { source: 5, sources: [5, 6] };
+const uprightNow = () => typeof matchMedia !== 'undefined' && matchMedia(UPRIGHT).matches;
+/** Where a's strokes leave each source from: face kind, node i, j (faces turned toward the target). */
+const FROM: Record<number, [Kind, number, number][]> = {
+	2: [
+		[2, 1, 1],
+		[2, 3, 1],
+		[2, 4, 3],
+		[2, 2, 3],
+		[2, 3, 4],
+		[1, 1, 1],
+		[1, 2, 2],
+		[1, 4, 1]
+	],
+	5: [
+		[2, 2, 1],
+		[2, 5, 1],
+		[2, 8, 2],
+		[2, 3, 3],
+		[2, 6, 4],
+		[0, 1, 0],
+		[0, 2, 1],
+		[0, 3, 2]
+	]
+};
+/** Where the names stand: just over the far skyline (the wide photograph's height, which the skyline
+ *  stays under from one side of the photograph to the other), where the overcast sky is palest. */
+const SKY = 0.27;
+/** A name's stem leaves the top of its block, over the middle of its roof; block 6's leaves the far end
+ *  of its long roof (face kind, node i, j), since over the middle stands the mast in front of it, which
+ *  would run through the letters. */
+const NAME_FROM: Record<number, [Kind, number, number]> = { 6: [2, 1, 8] };
 /** One round of the film: the move, the target filling in, a long hold, then the target is let go. */
 const T0 = 2.2;
 const ROUND = 14;
@@ -83,13 +126,16 @@ uniform vec4 uRead4[${NM}];
 uniform vec3 uReadP[${NM}];
 // how far the target's skin has come in everywhere (b: the share of its cells)
 uniform float uFill;
-// names: xy where (wide photograph), z the row of the name texture, w how much it shows
+// names: xy the top of the block named (wide photograph), z which name (0 a source with its note, 1 the
+// target with its note, 2 a source alone), w how much it shows
 uniform vec4 uTagAt[6];
-uniform vec4 uTagRow[4]; // x the row's ink width, in texture pixels
+// the rows of the name texture (0 'Source', 1 its note, 2 'Target', 3 its note): x the row's ink width,
+// in texture pixels
+uniform vec4 uTagRow[4];
 uniform vec2 uTagSize;
 ${way === 'a' ? `uniform vec4 uS0[${NS}]; uniform vec4 uS1[${NS}]; uniform float uSA[${NS}];` : ''}
 ${way === 'b' ? `uniform vec4 uP0[${NP}]; uniform vec4 uP1[${NP}]; uniform vec4 uPBox;` : ''}
-${way === 'c' ? 'uniform vec3 uFly[9]; uniform vec2 uFlyN[3]; uniform float uFlyOn; uniform float uTune; uniform float uBend;' : ''}
+${way === 'c' ? 'uniform vec3 uFly[9]; uniform vec2 uFlyN[3]; uniform float uFlyOn; uniform float uTune; uniform float uBend; uniform float uSrc;' : ''}
 ${meshGlsl()}
 const float ISO = ${ISO.toFixed(6)};
 float haloGate(vec2 q) { return 1.0; }
@@ -99,6 +145,43 @@ vec2 toPx(vec2 w) {
 	vec2 pp = (w - uMap.xy) / uMap.zw;
 	vec2 uv = (pp - uCrop.xy) / uCrop.zw;
 	return vec2(uv.x * uRes.x, uRes.y - uv.y * uRes.y);
+}
+// Where name i stands: the middle of its foot (device pixels), the top of the block it names, half its
+// width and its height; false where it is not drawn. A name is its word over a short note, and stands
+// just over the skyline, under the page's head (in a frame cut short at its top, as on a tablet held
+// upright or a phone turned on its side, the head holds it lower) and never lower than a short stem over
+// its block; it is kept inside the screen, with a margin. A block whose top is out of the frame goes
+// unnamed.
+bool tagPlace(int i, out vec2 at, out vec2 base, out float half_, out float h) {
+	vec4 T = uTagAt[i];
+	at = base = vec2(0.0);
+	half_ = h = 0.0;
+	if (T.w <= 0.0) return false;
+	base = toPx(T.xy);
+	if (base.x < 0.0 || base.x > uRes.x || base.y < 0.0 || base.y > uRes.y) return false;
+	int kind = int(T.z + 0.5);
+	int row = kind == 1 ? 2 : 0;
+	bool note = kind != 2;
+	h = (note ? 32.0 : 14.0) * uDpr;
+	half_ = max(uTagRow[row].x, note ? uTagRow[row + 1].x : 0.0) * 0.5 * (14.0 / 28.0 * uDpr);
+	float y = min(toPx(vec2(T.x, ${SKY.toFixed(4)})).y + 4.0 * uDpr, uRes.y - 56.0 * uDpr - h);
+	y = max(y, base.y + 24.0 * uDpr);
+	float edge_ = 16.0 * uDpr;
+	at = vec2(clamp(base.x, edge_ + half_, max(edge_ + half_, uRes.x - edge_ - half_)), y);
+	return true;
+}
+// How much of the reading is held back at a point for a name standing there: all of it inside the
+// name's box and a margin round it, so no line runs under the letters.
+float tagHole(vec2 fp) {
+	float o = 0.0;
+	for (int i = 0; i < 6; i++) {
+		vec2 at, base;
+		float half_, h;
+		if (!tagPlace(i, at, base, half_, h)) continue;
+		vec2 d = abs(fp - vec2(at.x, at.y + 0.5 * h)) - vec2(half_ + 4.0 * uDpr, 0.5 * h + 4.0 * uDpr);
+		o = max(o, (1.0 - smoothstep(0.0, 1.5 * uDpr, max(d.x, d.y))) * uTagAt[i].w);
+	}
+	return o;
 }
 // A point of a block's main face in the block's own box, in cells: x from the near corner toward the
 // left end, y toward the right end, z down from the roof; and its change per cell of the face.
@@ -243,7 +326,7 @@ ${
 				}
 				front *= step(0.01, uTune) * (1.0 - smoothstep(0.85, 1.0, uTune));
 				if (!main_) tuned = smoothstep(0.5, 0.8, uTune);
-				float v = mix(load(${SOURCE}.0 + FNk.z * 3.0, s.tri, uTime), load(float(id) + FNk.z * 3.0, s.tri, uTime), tuned);
+				float v = mix(load(uSrc + FNk.z * 3.0, s.tri, uTime), load(float(id) + FNk.z * 3.0, s.tri, uTime), tuned);
 				amt = on * got;
 				c = stain(c, amt * 0.28, 0.2 + 0.6 * v, 252.0, 0.145, 0.82, 0.14);
 				c = mix(c, ink, on * got * front * 0.22);
@@ -253,12 +336,13 @@ ${
 				c = stain(c, amt * 0.28, 0.2 + 0.6 * v, 252.0, 0.145, 0.82, 0.14);
 				c = mix(c, ink, on * got * dots(s, v) * 0.7);`
 }
-				// the outline is dashed while the target is still unknown
+				// The outline stays dashed and the grid faint: what the target holds is a forecast, not a
+				// reading, unlike the source's full skin.
 				vec2 gU = vec2(J[0].x, J[1].x), gV = vec2(J[0].y, J[1].y);
 				float eu = min(uv.y, 1.0 - uv.y) / max(length(gV), 1e-6);
 				float ev = min(uv.x, 1.0 - uv.x) / max(length(gU), 1e-6);
 				float dash = step(0.42, fract((eu < ev ? s.f.x : s.f.y) + 0.21));
-				lines = max(lines, on * (mix(0.7 * dash, 0.78, got) * s.edge + mix(0.1, 0.3, got) * s.line));
+				lines = max(lines, on * ((0.62 + 0.14 * got) * dash * s.edge + mix(0.08, 0.14, got) * s.line));
 				// Its read nodes, each in a ring (measured, where the dots are forecast); each brightens for a
 				// moment when a reading comes in.
 				for (int i = 0; i < ${NM}; i++) {
@@ -325,7 +409,7 @@ ${
 			mat2 J;
 			if (!onFace(uFly[j * 3], uFly[j * 3 + 1], uFly[j * 3 + 2], w, uv, J)) continue;
 			Skin s = skin(uv, J, uFlyN[j], lw, 1.6 * uDpr);
-			float v = load(${SOURCE}.0 + float(j) * 3.0, s.tri, uTime);
+			float v = load(uSrc + float(j) * 3.0, s.tri, uTime);
 			c = stain(c, uFlyOn * 0.42 * all_, 0.22 + 0.7 * v, 252.0, 0.145, 0.82, 0.14);
 			lines = max(lines, uFlyOn * all_ * (0.45 * s.line + 0.82 * s.edge));
 			spark = max(spark, uFlyOn * all_ * s.node * 0.6);
@@ -335,91 +419,69 @@ ${
 	}`
 		: ''
 }
+	// No line of the reading runs under a name.
+	vec2 fp = gl_FragCoord.xy;
+	float keep = 1.0 - tagHole(fp) * all_;
+	lines *= keep;
+	glow *= keep;
+	spark *= keep;
 	c = mix(c, ink, clamp(lines * 0.92, 0.0, 1.0));
 	c = toSrgb(toLin(c) + toLin(ink) * glow * 0.3);
 	c = mix(c, bright, clamp(spark, 0.0, 1.0));
 	c = under(c, p);
-	// The names: above the block they name, at a steady size on the screen.
-	vec2 fp = gl_FragCoord.xy;
+	// The names, each on a thin stem from the top of its block, at a steady size on the screen: dark,
+	// in the page's own ink, on the pale sky.
+	vec3 tagInk = vec3(0.043, 0.059, 0.075);
 	float k14 = 14.0 / 28.0 * uDpr;
 	for (int i = 0; i < 6; i++) {
+		vec2 foot, base;
+		float half_, h;
+		if (!tagPlace(i, foot, base, half_, h)) continue;
 		vec4 T = uTagAt[i];
-		if (T.w <= 0.0) continue;
-		int row = int(T.z + 0.5);
-		// the target's name stands above it; a source's lies on its own roof, and a source whose roof is
-		// out of the frame goes unnamed (brought in, its name would stand on another block)
-		vec2 base = toPx(T.xy);
-		if (row != 1 && (base.x < 0.0 || base.x > uRes.x || base.y < 0.0 || base.y > uRes.y)) continue;
-		vec2 at = base + vec2(0.0, row == 1 ? 30.0 * uDpr : 0.0);
-		// the target's name stands on a short stem from its roof
-		if (row == 1) {
-			float stem = cover(abs(fp.x - base.x), 0.5 * uDpr) * step(base.y + 3.0 * uDpr, fp.y) * step(fp.y, base.y + 20.0 * uDpr);
-			c = mix(c, vec3(0.92), stem * 0.75 * T.w * all_);
+		int kind = int(T.z + 0.5);
+		float stem = cover(abs(fp.x - base.x), 0.5 * uDpr) * step(base.y + 3.0 * uDpr, fp.y) * step(fp.y, foot.y - 5.0 * uDpr);
+		c = mix(c, tagInk, stem * 0.6 * T.w * all_);
+		// the word, and under it its note
+		for (int j = 0; j < 2; j++) {
+			bool note = j == 1;
+			if (note && kind == 2) break;
+			int row = (kind == 1 ? 2 : 0) + j;
+			vec2 at = vec2(foot.x, foot.y + (note || kind == 2 ? 7.0 : 25.0) * uDpr);
+			float wpx = uTagRow[row].x;
+			vec2 l = (fp - at) / k14;
+			// read only the line's own letters, at the level of detail its size on the screen asks for (not
+			// left to the pixels round it: some of those skip the name, and would pick the blurriest level)
+			if (abs(l.x) > wpx * 0.5 + 6.0 || abs(l.y) > 22.0) continue;
+			vec2 tx = vec2(l.x + wpx * 0.5 + 16.0, float(row) * 64.0 + 32.0 - l.y);
+			float a = textureLod(uTag, tx / uTagSize, max(0.0, log2(1.0 / k14))).a;
+			c = mix(c, tagInk, a * 0.94 * T.w * all_);
 		}
-		float wpx = uTagRow[row].x;
-		// kept inside the screen, with a margin
-		float half_ = wpx * 0.5 * k14, edge_ = 16.0 * uDpr;
-		at.x = clamp(at.x, edge_ + half_, max(edge_ + half_, uRes.x - edge_ - half_));
-		vec2 l = (fp - at) / k14;
-		vec2 tx = vec2(l.x + wpx * 0.5 + 16.0, float(row) * 64.0 + 32.0 - l.y);
-		if (tx.x < 0.0 || tx.x > uTagSize.x || l.y < -32.0 || l.y > 32.0) continue;
-		vec4 g = texture(uTag, tx / uTagSize);
-		c = mix(c, g.rgb, g.a * T.w * all_);
 	}
 	o = vec4(finish(grain(c, max(amt, glow)), p), 1.0);
 }`;
 
-/** The names, one row each. */
-const NAMES: Record<Lang, [string, string][]> = {
-	en: [
-		['Source', 'long record'],
-		['Target', 'few readings'],
-		['Source', ''],
-		['Target', '']
-	],
-	ko: [
-		['소스', '오래 쌓은 기록'],
-		['타깃', '측정값 몇 개'],
-		['소스', ''],
-		['타깃', '']
-	]
+/** The name texture's rows: each name, then its note (in the shader's order). */
+const NAMES: Record<Lang, [string, string, string, string]> = {
+	en: ['Source', 'long record', 'Target', 'few readings'],
+	ko: ['소스', '오래 쌓은 기록', '타깃', '측정값 몇 개']
 };
 
 const TAG_W = 512;
 const TAG_H = 256;
 
-/** The name texture: white on clear, with a soft dark edge so it reads on a pale wall. */
+/** The name texture: the letters' coverage only (the shader gives them their ink), one row each. */
 const drawNames = (lang: Lang) => {
 	const cv = document.createElement('canvas');
 	cv.width = TAG_W;
 	cv.height = TAG_H;
 	const g = cv.getContext('2d')!;
-	const widths: number[] = [];
 	const family = lang === 'ko' ? `'Pretendard Variable', Pretendard, system-ui, sans-serif` : `'Instrument Sans Variable', system-ui, sans-serif`;
-	NAMES[lang].forEach(([name, more], row) => {
-		const y = row * 64 + 32;
-		g.textBaseline = 'middle';
-		g.font = `600 28px ${family}`;
-		const w0 = g.measureText(name).width;
-		const rest = more ? `  ${more}` : '';
-		g.font = `400 28px ${family}`;
-		const w1 = rest ? g.measureText(rest).width : 0;
-		// a soft dark glow first, so the name reads over the grid and a pale wall; then the name
-		const put = (fill: string, alpha: number, blur: number) => {
-			g.shadowColor = `rgba(6, 10, 14, ${alpha})`;
-			g.shadowBlur = blur;
-			g.font = `600 28px ${family}`;
-			g.fillStyle = fill === 'ink' ? 'rgba(255, 255, 255, 1)' : fill;
-			g.fillText(name, 16, y);
-			if (rest) {
-				g.font = `400 28px ${family}`;
-				g.fillStyle = fill === 'ink' ? 'rgba(255, 255, 255, 0.86)' : fill;
-				g.fillText(rest, 16 + w0, y);
-			}
-		};
-		put('rgba(6, 10, 14, 0.55)', 0.9, 14);
-		put('ink', 0.85, 6);
-		widths.push(w0 + w1);
+	g.textBaseline = 'middle';
+	g.fillStyle = '#fff';
+	const widths = NAMES[lang].map((text, row) => {
+		g.font = `${row % 2 ? 400 : 600} 28px ${family}`;
+		g.fillText(text, 16, row * 64 + 32);
+		return g.measureText(text).width;
 	});
 	return { cv, widths };
 };
@@ -433,11 +495,6 @@ type Flight = { s: V; t: V; tp: V3; c1: V; c2: V; at: number; dur: number; size:
  * and lands on the target only where they are seen.
  */
 const SEEN: Record<number, [string, string, string]> = {
-	1: [
-		'ooooooooo/ooooooooo/ooooooooo/ooooooooo/ooooooo.o/........./.........',
-		'oooooo/oooooo/oooooo/oooooo/o.o.oo/.....o/......',
-		'oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo'
-	],
 	2: [
 		'oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oo.ooo/oooooo',
 		'oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo',
@@ -498,7 +555,9 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 			const readP = new Float32Array(NM * 3);
 			const tagAt = new Float32Array(24);
 			const tagRow = new Float32Array(16);
-			const sources = way === 'b' ? SOURCES_B : [SOURCE];
+			// (the frame is built again when the phone turns, and the cast with it)
+			const { source, sources: around } = uprightNow() ? CAST_UPRIGHT : CAST_WIDE;
+			const sources = way === 'b' ? around : [source];
 			let gone = false;
 
 			// The target's read nodes.
@@ -508,12 +567,12 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				readP.set(boxP(k, i, j), n * 3);
 			});
 
-			// Names: the target, and its source (or each of them).
-			const tags: { b: number; row: number }[] = [{ b: TARGET, row: 1 }, ...sources.map((b) => ({ b, row: way === 'b' ? 2 : 0 }))];
+			// Names: the target, and its source (or each of them), each from the top of its block.
+			const tags: { b: number; kind: number }[] = [{ b: TARGET, kind: 1 }, ...sources.map((b) => ({ b, kind: way === 'b' ? 2 : 0 }))];
 			tags.forEach((x, i) => {
-				const roof = FACES[faceIndex(x.b, 2)];
-				const at = x.b === TARGET ? crown(x.b) : node(faceIndex(x.b, 2), roof.n[0] / 2, roof.n[1] / 2);
-				tagAt.set([at[0], at[1], x.row, 0], i * 4);
+				const from = NAME_FROM[x.b];
+				const at = from ? node(faceIndex(x.b, from[0]), from[1], from[2]) : crown(x.b);
+				tagAt.set([at[0], at[1], x.kind, 0], i * 4);
 			});
 			let tex: WebGLTexture | null = null;
 			let lang: Lang | '' = '';
@@ -540,7 +599,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
 				const family = l === 'ko' ? 'Pretendard Variable' : 'Instrument Sans Variable';
 				if (fonts)
-					Promise.all([fonts.load(`600 28px '${family}'`, NAMES[l].flat().join('')), fonts.load(`400 28px '${family}'`, NAMES[l].flat().join(''))])
+					Promise.all([fonts.load(`600 28px '${family}'`, NAMES[l].join('')), fonts.load(`400 28px '${family}'`, NAMES[l].join(''))])
 						.catch(() => {})
 						.then(draw);
 				else draw();
@@ -558,6 +617,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				gl.uniform1i(u('uTag'), 7);
 				gl.uniform2f(u('uTagSize'), TAG_W, TAG_H);
 				gl.uniform3fv(u('uReadP[0]'), readP);
+				if (way === 'c') gl.uniform1f(u('uSrc'), source);
 			}
 
 			const tl = faceIndex(TARGET, 0);
@@ -570,22 +630,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 			const s1 = new Float32Array(NS * 4);
 			const sa = new Float32Array(NS);
 			if (way === 'a') {
-				const roofS = faceIndex(SOURCE, 2);
-				const leftS = faceIndex(SOURCE, 0);
-				const from = (
-					[
-						[roofS, 2, 1],
-						[roofS, 5, 1],
-						[roofS, 8, 2],
-						[roofS, 3, 3],
-						[roofS, 6, 4],
-						[leftS, 1, 0],
-						[leftS, 2, 1],
-						[leftS, 3, 2]
-					] as const
-				)
-					.map(([k, i, j]) => node(k, i, j))
-					.sort((a, b) => a[0] - b[0]);
+				const from = FROM[source].map(([kind, i, j]) => node(faceIndex(source, kind), i, j)).sort((a, b) => a[0] - b[0]);
 				const to = (
 					[
 						[tl, 1, 1],
@@ -617,7 +662,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				const top = iso(crown(TARGET));
 				const hub: V = [top[0], top[1] - 0.05];
 				const onTarget = seenNodes(TARGET);
-				const onSource = new Map(SOURCES_B.map((b) => [b, seenNodes(b)]));
+				const onSource = new Map(sources.map((b) => [b, seenNodes(b)]));
 				const pick = (list: V3[]) => list[Math.floor(r() * list.length)];
 				const make = (b: number, at: number, strength: number) => {
 					const [ks, is, js] = pick(onSource.get(b)!);
@@ -633,11 +678,11 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 					const dur = Math.min(2.2 + 0.8 * r(), LEAVE - at);
 					flights.push({ s, t: ti, tp: boxP(kt, it, jt), c1, c2, at, dur, size: 1.1 + 0.6 * r(), strength });
 				};
-				SOURCES_B.forEach((b, o) => {
-					for (let i = 0; i < 7; i++) make(b, 0.12 * o + 1.0 * r(), 1);
+				sources.forEach((b, o) => {
+					for (let i = 0; i < 14; i++) make(b, 0.12 * o + 1.0 * r(), 1);
 				});
 				// While the round holds, what the sources keep learning still comes in, a little at a time.
-				for (let i = 0; i < 14; i++) make(SOURCES_B[Math.floor(r() * SOURCES_B.length)], 5.6 + i * 0.3 + 0.3 * r(), 0.5);
+				for (let i = 0; i < 14; i++) make(sources[Math.floor(r() * sources.length)], 5.6 + i * 0.3 + 0.3 * r(), 0.5);
 				flights.sort((a, b) => a.at - b.at);
 			}
 			const mainFlights = flights.filter((f) => f.strength === 1).length;
@@ -646,7 +691,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 
 			// c: the faces of the source and the target, corner by corner.
 			const facesOf = (b: number) => ([0, 1, 2] as const).map((kind) => FACES[faceIndex(b, kind)]);
-			const fromF = facesOf(SOURCE);
+			const fromF = facesOf(source);
 			const toF = facesOf(TARGET);
 			const fly = new Float32Array(27);
 			const flyN = new Float32Array(6);
@@ -887,15 +932,14 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 						spread.push(1.64 * sd * Math.sqrt(1 - Math.exp(-2 * THETA * (h + 1.3))));
 					}
 					const pct = Math.round(spread[16] * 100);
-					const n = SOURCES_B.length;
 					return {
 						title:
 							l === 'ko'
 								? way === 'b'
-									? `타깃 동의 부하와 예측 — 주변 ${n}개 동에서 배운 모델로`
+									? '타깃 동의 부하와 예측 — 주변 두 동에서 배운 모델로'
 									: '타깃 동의 부하와 예측 — 소스 동에서 배운 모델로'
 								: way === 'b'
-									? `Load of the target block and its forecast, by a model learned on ${n} blocks around it`
+									? 'Load of the target block and its forecast, by a model learned on two blocks around it'
 									: 'Load of the target block and its forecast, by a model learned on the source block',
 						rows:
 							l === 'ko'
@@ -930,15 +974,15 @@ export const wayOf = (): Way | '' => {
 /** What each way shows, for someone who cannot see it. */
 export const aiTrialAlt: Record<Way, { en: string; ko: string }> = {
 	a: {
-		en: 'Apartment blocks of a city seen from above. One block, named Source, wears a fine blue triangle mesh on its walls and roof, each cell tinted by its load. Thin strokes of light leave its nodes and cross to another block, named Target, which has only its outline and four marked points; from where each stroke lands, its mesh fills in as small dots.',
-		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 한 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 마디에서 가는 빛의 선이 떠나 윤곽과 표시된 네 점만 있는 타깃 동으로 건너가고, 선이 닿은 자리에서부터 타깃의 망이 작은 점으로 채워진다.'
+		en: 'Apartment blocks of a city seen from above. One block, named Source, wears a fine blue triangle mesh on its walls and roof, each cell tinted by its load. Thin strokes of light leave its nodes and cross to another block, named Target, which has only a dashed outline and four marked points; from where each stroke lands, its mesh fills in as small dots.',
+		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 한 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 마디에서 가는 빛의 선이 떠나 점선 윤곽과 표시된 네 점만 있는 타깃 동으로 건너가고, 선이 닿은 자리에서부터 타깃의 망이 작은 점으로 채워진다.'
 	},
 	b: {
-		en: 'Apartment blocks of a city seen from above. Several blocks, named Source, wear fine blue triangle meshes on their walls and roofs, each cell tinted by its load. Small points of light rise from them, gather above another block, named Target, which has only its outline and four marked points, and settle on it, filling its mesh cell by cell.',
-		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 여러 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망에서 작은 빛의 점들이 떠올라 윤곽과 표시된 네 점만 있는 타깃 동 위에 모였다가 내려앉으며, 그 동의 망을 한 칸씩 채운다.'
+		en: 'Apartment blocks of a city seen from above. Two blocks, each named Source, wear fine blue triangle meshes on their walls and roofs, each cell tinted by its load. Small points of light rise from them, gather above another block, named Target, which has only a dashed outline and four marked points, and settle on it, filling its mesh cell by cell.',
+		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 두 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망에서 작은 빛의 점들이 떠올라 점선 윤곽과 표시된 네 점만 있는 타깃 동 위에 모였다가 내려앉으며, 그 동의 망을 한 칸씩 채운다.'
 	},
 	c: {
-		en: 'Apartment blocks of a city seen from above. One block, named Source, wears a fine blue triangle mesh on its walls and roof, each cell tinted by its load. A copy of the mesh lifts off, crosses to another block, named Target, which has only its outline and four marked points, and takes its shape; then, spreading out from the four points, its colours turn to the target’s own.',
-		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 한 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망의 사본이 떠올라 윤곽과 표시된 네 점만 있는 타깃 동으로 건너가 그 모양에 맞춰 앉고, 이어 네 점에서부터 바깥으로 타깃 자신의 빛깔로 바뀐다.'
+		en: 'Apartment blocks of a city seen from above. One block, named Source, wears a fine blue triangle mesh on its walls and roof, each cell tinted by its load. A copy of the mesh lifts off, crosses to another block, named Target, which has only a dashed outline and four marked points, and takes its shape; then, spreading out from the four points, its colours turn to the target’s own.',
+		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 한 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망의 사본이 떠올라 점선 윤곽과 표시된 네 점만 있는 타깃 동으로 건너가 그 모양에 맞춰 앉고, 이어 네 점에서부터 바깥으로 타깃 자신의 빛깔로 바뀐다.'
 	}
 };
