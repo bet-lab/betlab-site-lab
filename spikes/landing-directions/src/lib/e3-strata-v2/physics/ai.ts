@@ -283,7 +283,7 @@ const makeForecast: MakePainter = ({ front, frame, layer }) => {
 		const x1 = v.W;
 		const nowX = v.W * F.now;
 		// The forecast's size follows the photograph, but no more than the canvas: a box much wider
-		// than the photograph crops its sky away (900 × 900: the tall photograph, 1125px, in a 493px
+		// than the photograph crops its sky away (900 × 900: the tall photograph, about 1022px, in a 493px
 		// box), and the forecast would sit above the box.
 		const sc = Math.min(v.dh, v.H);
 		const amp = F.amp * sc;
