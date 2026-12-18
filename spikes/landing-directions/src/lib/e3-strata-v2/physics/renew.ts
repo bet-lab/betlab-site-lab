@@ -433,7 +433,7 @@ const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
 		summer: { en: 'Summer: heat goes into the ground', ko: '여름 — 열을 땅에 넣어 둡니다' },
 		winter: { en: 'Winter: heat comes back out of the ground', ko: '겨울 — 땅에서 열을 꺼내 씁니다' }
 	};
-	const drawC = (ctx: CanvasRenderingContext2D, v: View, t: number) => {
+	const drawC = (ctx: CanvasRenderingContext2D, v: View, t: number, calm: boolean) => {
 		const s = season(t);
 		const tone = mix(INK, s > 0 ? FIELD_WARM : FIELD_COOL, Math.abs(s));
 		ctx.lineJoin = 'round';
@@ -445,11 +445,16 @@ const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
 		ctx.lineWidth = 6;
 		header(ctx);
 		ctx.stroke();
-		// the season, named above the cut (fading out and in as it turns)
-		const a = Math.max(0, (Math.abs(s) - 0.35) / 0.65);
+		// the season, named above the cut (fading out and in as it turns; a still names the season that
+		// has begun, even at the moment it turns, when the moving caption is between the two)
+		const a = calm ? 1 : Math.max(0, (Math.abs(s) - 0.35) / 0.65);
 		if (a <= 0) return;
-		const words = SEASON[s > 0 ? 'summer' : 'winter'][lang];
+		const words = SEASON[(calm ? turnOf(t).summer : s > 0) ? 'summer' : 'winter'][lang];
+		// 15px, smaller where the box is narrower than the words (320 × 568: 280px, the winter's ~308px)
 		ctx.font = sans;
+		const room = v.W - 28;
+		const wide = ctx.measureText(words).width;
+		if (wide > room) ctx.font = sans.replace('15px', `${Math.max(10, Math.floor((15 * room) / wide))}px`);
 		ctx.textBaseline = 'alphabetic';
 		const x = Math.max(14, Math.min(ends[0], v.W - ctx.measureText(words).width - 14));
 		const yy = y.top - 12;
@@ -460,7 +465,7 @@ const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
 		ctx.fillText(words, x, yy);
 	};
 
-	const draw = (t: number) => {
+	const draw = (t: number, calm = false) => {
 		const ctx = front;
 		ctx.save();
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -476,7 +481,7 @@ const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
 			drawB(ctx);
 		} else {
 			field(ctx, v, 0.6, 0.75);
-			drawC(ctx, v, t);
+			drawC(ctx, v, t, calm);
 		}
 	};
 
@@ -495,7 +500,7 @@ const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
 		still() {
 			// the ground and the pipes stand at the same moment: the one the motion had reached, or the
 			// first composition's (set on every resize)
-			draw(clock);
+			draw(clock, true);
 		}
 	};
 };

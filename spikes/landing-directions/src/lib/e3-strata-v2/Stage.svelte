@@ -116,6 +116,14 @@
 		const tick = (t: number) => {
 			raf = 0;
 			if (gone || !painter) return;
+			// reduced motion turned on between frames: the still, here as well as on the media query's change
+			// event (which can come late, or not at all under emulation), so that the motion never stops on
+			// an in-between frame
+			if (calm.matches) {
+				painter.still();
+				loop();
+				return;
+			}
 			const dt = Math.min(0.05, last ? (t - last) / 1000 : 1 / 60);
 			last = t;
 			painter.frame(t / 1000, dt);
