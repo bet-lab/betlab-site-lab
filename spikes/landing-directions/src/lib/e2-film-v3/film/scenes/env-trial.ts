@@ -43,16 +43,16 @@ export const stillNow = () => typeof matchMedia !== 'undefined' && matchMedia('(
 /** What each version shows, in words, for those who do not see the frame. */
 export const envTrialAlt: Record<Kind, { en: string; ko: string }> = {
 	a: {
-		en: 'A room with its balcony door open, the curtain lifting in the wind; a person sits at a desk by a lamp. Fine arrows stand on a slice through the room, from the middle of the door to the front of the desk, and follow the air: cold blue air comes in low and runs along the floor into the room, and warm amber air under the ceiling drifts back to the door and leaves under its head.',
-		ko: '발코니 문이 열린 방, 바람에 커튼이 들린다. 한 사람이 스탠드 옆 책상에 앉아 있다. 문 가운데에서 책상 앞까지 방을 비스듬히 가르는 단면에 가는 화살표들이 서서 공기를 따른다. 푸른 찬 공기는 낮게 들어와 바닥을 타고 방 안으로 퍼지고, 천장 아래 호박빛 더운 공기는 문 쪽으로 흘러 문 윗부분으로 빠져나간다.'
+		en: 'A room with its balcony door open, the curtain lifting in the wind; a person sits at a desk. Fine arrows stand on a slice through the room, from the middle of the door to the front of the desk, and follow the air: cold blue air comes in low and runs along the floor into the room, and warm amber air under the ceiling drifts back to the door and leaves under its head.',
+		ko: '발코니 문이 열린 방, 바람에 커튼이 들린다. 한 사람이 책상에 앉아 있다. 문 가운데에서 책상 앞까지 방을 비스듬히 가르는 단면에 가는 화살표들이 서서 공기를 따른다. 푸른 찬 공기는 낮게 들어와 바닥을 타고 방 안으로 퍼지고, 천장 아래 호박빛 더운 공기는 문 쪽으로 흘러 문 윗부분으로 빠져나간다.'
 	},
 	b: {
-		en: 'A room with its balcony door open, the curtain lifting in the wind; a person sits at a desk by a lamp. Thin lines grow through the room along the air and fade: blue where the cold air from the door sinks and spreads over the floor, amber where warm air rises over the person and the lamp and turns under the ceiling.',
-		ko: '발코니 문이 열린 방, 바람에 커튼이 들린다. 한 사람이 스탠드 옆 책상에 앉아 있다. 가는 선들이 방 안의 공기를 따라 자라났다 사라진다. 문으로 든 찬 공기가 가라앉아 바닥에 퍼지는 곳은 푸르고, 사람과 스탠드 위로 올라 천장 아래에서 도는 더운 공기는 호박빛이다.'
+		en: 'A room with its balcony door open, the curtain lifting in the wind; a person sits at a desk. Thin lines grow through the room along the air and fade: blue where the cold air from the door sinks and spreads over the floor, amber where warm air rises over the person and turns under the ceiling.',
+		ko: '발코니 문이 열린 방, 바람에 커튼이 들린다. 한 사람이 책상에 앉아 있다. 가는 선들이 방 안의 공기를 따라 자라났다 사라진다. 문으로 든 찬 공기가 가라앉아 바닥에 퍼지는 곳은 푸르고, 사람 위로 올라 천장 아래에서 도는 더운 공기는 호박빛이다.'
 	},
 	c: {
-		en: 'A room with its balcony door open, the curtain lifting in the wind; a person sits at a desk by a lamp. Faint lines of equal temperature lie on the floor and the back wall: the cold air from the door pools over the floor and stands deepest on the wall near the door, and a few arrows on the floor show which way it runs.',
-		ko: '발코니 문이 열린 방, 바람에 커튼이 들린다. 한 사람이 스탠드 옆 책상에 앉아 있다. 바닥과 뒷벽에 같은 온도를 잇는 옅은 선들이 놓인다. 문으로 든 찬 공기가 바닥에 고이고 문 가까운 벽에서 가장 높이 차오르며, 바닥의 몇 안 되는 화살표가 그 공기가 흐르는 쪽을 가리킨다.'
+		en: 'A room with its balcony door open, the curtain lifting in the wind; a person sits at a desk. Faint lines of equal temperature lie on the floor and the back wall: the cold air from the door pools over the floor and stands deepest on the wall near the door, and a few arrows on the floor show which way it runs.',
+		ko: '발코니 문이 열린 방, 바람에 커튼이 들린다. 한 사람이 책상에 앉아 있다. 바닥과 뒷벽에 같은 온도를 잇는 옅은 선들이 놓인다. 문으로 든 찬 공기가 바닥에 고이고 문 가까운 벽에서 가장 높이 차오르며, 바닥의 몇 안 되는 화살표가 그 공기가 흐르는 쪽을 가리킨다.'
 	}
 };
 
@@ -184,13 +184,15 @@ void main() {
 		}
 	}
 	float amt = 0.0;
+	// (the bands' rate across the screen, taken where every pixel takes it: outside the branch)
+	float bw = max(fwidth(T / 0.5), 1e-3);
 	if (t > 0.0 && uOn > 0.5) {
 		// Bands half a degree wide, each the colour of its middle; a fine line where two meet. (Where
 		// the air is even, the bands' rate across the screen is nought: the line's width keeps a floor.)
 		float b = T / 0.5;
 		float band = (floor(b) + 0.5) * 0.5;
 		float f = fract(b);
-		float w = max(fwidth(b), 1e-3);
+		float w = bw;
 		float line = 1.0 - smoothstep(0.0, w * 1.3, min(f, 1.0 - f));
 		// How far the air is from the room's own temperature sets how much colour it takes.
 		float dev = clamp(abs(band - 23.4) / 4.0, 0.0, 1.0);

@@ -61,7 +61,9 @@ function keepAir(live: boolean) {
 			busy = true;
 			worker.postMessage({ start: AIR0 });
 		} catch {
+			worker?.terminate();
 			worker = null;
+			busy = false;
 		}
 	}
 	return {

@@ -359,6 +359,8 @@ export class Layer {
 		gl.deleteFramebuffer(this.fbo);
 		gl.deleteTexture(this.tex);
 		gl.deleteTexture(this.mask);
+		// a mask that arrives after this has nothing to go into (and no frame to ask for)
+		this.mask = null;
 		gl.deleteBuffer(this.buf);
 		gl.deleteVertexArray(this.vao);
 	}
