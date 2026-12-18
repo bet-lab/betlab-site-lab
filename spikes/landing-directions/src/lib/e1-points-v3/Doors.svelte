@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A row of doors: one research area each, the still of its place above its name. Pressing one
-	// carries its picture to the head of that area's page. The row takes as many as it is given.
+	// carries its picture to the head of that area's page. The row takes as many as it is given, all in
+	// one row; on a phone window, and for five on a tablet held upright, they stand as a list.
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, still } from './context.js';
 	import { say } from './copy.js';
@@ -11,7 +12,7 @@
 	const lang = $derived(site.lang);
 </script>
 
-<ul class="doors">
+<ul class="doors" class:five={items.length > 4} style:--n={items.length}>
 	{#each items as topic (topic.id)}
 		<li>
 			<a href={site.to(`research/${topic.slug}/`)}>
@@ -30,7 +31,8 @@
 <style>
 	.doors {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+		/* one row whatever the width: wrapping left the last door alone on a row of its own */
+		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		gap: clamp(14px, 1.7vw, 26px);
 	}
 	a {
@@ -109,6 +111,30 @@
 			align-items: center;
 		}
 		.txt {
+			padding-top: 0;
+		}
+	}
+	/* five in a row on a tablet held upright would be narrow (129px at 768): they stand as the list a
+	   phone has, as the doors at the end of the stage do in a window as tall as wide; four still fit a row */
+	@media (max-width: 900px) {
+		.five {
+			grid-template-columns: 1fr;
+			gap: 0;
+		}
+		.five li {
+			border-top: 1px dotted var(--rule);
+		}
+		.five li:last-child {
+			border-bottom: 1px dotted var(--rule);
+		}
+		.five a {
+			display: grid;
+			grid-template-columns: 104px minmax(0, 1fr);
+			gap: 16px;
+			padding-block: 14px;
+			align-items: center;
+		}
+		.five .txt {
 			padding-top: 0;
 		}
 	}
