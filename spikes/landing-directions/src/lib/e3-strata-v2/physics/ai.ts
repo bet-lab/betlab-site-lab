@@ -49,7 +49,9 @@ const lit = (a: number) => `hsla(${HUE}, 78%, 46%, ${a})`;
 type Pulse = { path: [number, number][]; at: number; up: boolean; roof: number };
 type Ripple = { x: number; y: number; t: number };
 
-export const makeAI: MakePainter = ({ front, frame }) => {
+export const makeAI: MakePainter = (setup) => {
+	if (setup.layer !== 'line') return makeForecast(setup);
+	const { front, frame } = setup;
 	const L = LAYOUT[frame];
 	let view: View | undefined;
 	let roofs: [number, number][] = [];
@@ -226,6 +228,183 @@ export const makeAI: MakePainter = ({ front, frame }) => {
 			}
 			send(false);
 			pulses[pulses.length - 1].at = 1.6;
+			draw();
+		}
+	};
+};
+
+/**
+ * The same block drawn around its forecast (`field`: a fan chart; `grain`: the fan as a cloud of
+ * possible futures, grains). The forecast spans the frame's width in the sky: the measured past a
+ * heavy line with its area filled down, the future a band that widens with the distance from now —
+ * 50, 80 and 95 % — and moves on as time passes. The machines on the roofs feed it: soft, wide
+ * strokes gather from them to the present; each machine glows as the forecast's decision reaches it
+ * (the load ahead). The network's grid stays faint behind.
+ */
+const FAN: Record<'L' | 'V', { y: number; amp: number; now: number; spread: number }> = {
+	L: { y: 0.15, amp: 0.05, now: 0.5, spread: 0.11 },
+	V: { y: 0.17, amp: 0.04, now: 0.55, spread: 0.08 }
+};
+const Z = [0.674, 1.282, 1.96];
+
+const makeForecast: MakePainter = ({ front, frame, layer }) => {
+	const L = LAYOUT[frame];
+	const F = FAN[frame];
+	let view: View | undefined;
+	let roofs: [number, number][] = [];
+	let shift = 0;
+	let glow = 0;
+	/** fixed draws from a standard normal, per column, so the grains drift with the curve instead of flickering */
+	let cloud: { x: number; z: number; r: number }[] = [];
+
+	const load = (x: number) => Math.sin(x * 9.5 + shift) * 0.62 + Math.sin(x * 23 + shift * 1.7) * 0.22 + Math.sin(x * 4.1 - shift * 0.6) * 0.3;
+
+	const layout = (v: View) => {
+		roofs = L.roofs.map((p) => px(v, p));
+		cloud = [];
+		const cols = Math.ceil(v.W / 5);
+		const gauss = () => {
+			let u = 0;
+			for (let i = 0; i < 6; i++) u += Math.random();
+			return (u - 3) * 1.41;
+		};
+		for (let c = 0; c < cols; c++) for (let k = 0; k < 11; k++) cloud.push({ x: (c + Math.random()) * 5, z: gauss(), r: 1.1 + Math.random() * 0.9 });
+	};
+
+	const draw = () => {
+		const ctx = front;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+		ctx.restore();
+		if (!view) return;
+		const v = view;
+		const x0 = 0;
+		const x1 = v.W;
+		const nowX = v.W * F.now;
+		const base = px(v, [0, F.y])[1];
+		const amp = F.amp * v.dh;
+		const ly = (x: number) => base - load((x - v.ox) / v.dw) * amp;
+		/** half the band's width at x for the quantile z */
+		const half = (x: number, z: number) => Math.max(0, (x - nowX) / v.W) * v.dh * F.spread * (z / 1.96);
+		const foot = base + amp * 1.6;
+
+		// the machines feed the present: soft, wide strokes from each roof to the forecast's now
+		const nowY = ly(nowX);
+		ctx.lineCap = 'round';
+		for (const [rx, ry] of roofs) {
+			const g = ctx.createLinearGradient(rx, ry, nowX, nowY);
+			g.addColorStop(0, lit(0.05));
+			g.addColorStop(1, lit(0.22));
+			ctx.strokeStyle = g;
+			ctx.lineWidth = 7;
+			ctx.beginPath();
+			ctx.moveTo(rx, ry);
+			ctx.quadraticCurveTo(rx, (ry + nowY) / 2, nowX, nowY);
+			ctx.stroke();
+		}
+
+		if (layer === 'field') {
+			// the past: its area filled down to the forecast's foot, and a heavy line
+			ctx.beginPath();
+			ctx.moveTo(x0, foot);
+			for (let x = x0; x <= nowX; x += 3) ctx.lineTo(x, ly(x));
+			ctx.lineTo(nowX, foot);
+			ctx.closePath();
+			const pg = ctx.createLinearGradient(0, base - amp, 0, foot);
+			pg.addColorStop(0, ink(0.2));
+			pg.addColorStop(1, ink(0));
+			ctx.fillStyle = pg;
+			ctx.fill();
+			// the future: three bands, the widest faintest
+			for (let q = Z.length - 1; q >= 0; q--) {
+				ctx.beginPath();
+				for (let x = nowX; x <= x1; x += 4) ctx.lineTo(x, ly(x) - half(x, Z[q]));
+				for (let x = x1; x >= nowX; x -= 4) ctx.lineTo(x, ly(x) + half(x, Z[q]));
+				ctx.closePath();
+				ctx.fillStyle = lit([0.36, 0.22, 0.13][q]);
+				ctx.fill();
+			}
+			ctx.lineJoin = 'round';
+			ctx.lineWidth = 3.5;
+			ctx.strokeStyle = ink(0.88);
+			ctx.beginPath();
+			for (let x = x0; x <= nowX; x += 3) (x === x0 ? ctx.moveTo : ctx.lineTo).call(ctx, x, ly(x));
+			ctx.stroke();
+			ctx.lineWidth = 3;
+			ctx.strokeStyle = lit(0.95);
+			ctx.beginPath();
+			for (let x = nowX; x <= x1; x += 3) (x === nowX ? ctx.moveTo : ctx.lineTo).call(ctx, x, ly(x));
+			ctx.stroke();
+		} else {
+			// the past as a dense run of grains on the measured line, the future as a cloud of possible loads
+			ctx.fillStyle = ink(0.9);
+			ctx.beginPath();
+			for (const g of cloud) {
+				const x = g.x;
+				if (x > nowX || Math.abs(g.z) > 1.6) continue;
+				const y = ly(x) + g.z * 1.4;
+				ctx.moveTo(x + g.r, y);
+				ctx.arc(x, y, g.r, 0, Math.PI * 2);
+			}
+			ctx.fill();
+			ctx.fillStyle = lit(0.85);
+			ctx.beginPath();
+			for (const g of cloud) {
+				const x = g.x;
+				if (x <= nowX) continue;
+				const y = ly(x) + g.z * (half(x, 1.96) / 1.96) + g.z * 1.2;
+				ctx.moveTo(x + g.r, y);
+				ctx.arc(x, y, g.r, 0, Math.PI * 2);
+			}
+			ctx.fill();
+		}
+		// now: a mark across the forecast
+		ctx.strokeStyle = ink(0.5);
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.moveTo(nowX, base - amp * 1.9);
+		ctx.lineTo(nowX, foot);
+		ctx.stroke();
+		ctx.fillStyle = lit(1);
+		ctx.beginPath();
+		ctx.arc(nowX, nowY, 6, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.lineWidth = 2;
+		ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+		ctx.stroke();
+
+		// each machine glows with the load the forecast sees for it
+		roofs.forEach(([rx, ry], i) => {
+			const ahead = load((nowX + ((i + 1) / roofs.length) * (x1 - nowX) * 0.6 - v.ox) / v.dw);
+			const a = 0.25 + 0.55 * Math.max(0, Math.min(1, (ahead + 1.1) / 2.2)) * (0.75 + 0.25 * Math.sin(glow + i));
+			const r = 18;
+			const g = ctx.createRadialGradient(rx, ry, 0, rx, ry, r);
+			g.addColorStop(0, lit(a));
+			g.addColorStop(1, lit(0));
+			ctx.fillStyle = g;
+			ctx.beginPath();
+			ctx.arc(rx, ry, r, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.fillStyle = lit(0.95);
+			ctx.beginPath();
+			ctx.arc(rx, ry, 3.6, 0, Math.PI * 2);
+			ctx.fill();
+		});
+	};
+
+	return {
+		resize(v) {
+			view = v;
+			layout(v);
+		},
+		frame(_t, dt) {
+			if (!view) return;
+			shift += dt * 0.12;
+			glow += dt * 1.4;
+			draw();
+		},
+		still() {
 			draw();
 		}
 	};

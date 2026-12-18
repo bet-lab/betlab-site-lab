@@ -5,7 +5,7 @@
 	// so that they stay on them. The motion runs only while the stage is on screen.
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
-	import { FRAMES, TALL, focus, media, viewOf, type FrameId, type Painter, type Pt, type SceneId } from './scenes.js';
+	import { FRAMES, TALL, focus, media, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -18,6 +18,7 @@
 		lift = 0,
 		vt,
 		at,
+		layer = 'line',
 		class: cls = ''
 	}: {
 		id: SceneId;
@@ -36,6 +37,8 @@
 		vt?: string;
 		/** where to keep the wide photograph in a frame wider than the scene's own (object-position) */
 		at?: Pt;
+		/** how the computed layer is drawn (scenes.ts) */
+		layer?: Layer;
 		class?: string;
 	} = $props();
 
@@ -65,6 +68,7 @@
 		let made: FrameId | undefined;
 		// the language the painter writes its words in (the exergy readout)
 		let madeIn: string | undefined;
+		let madeAs: Layer | undefined;
 		// set when the stage is taken down: an observer's entry queued before that must not start it again
 		let gone = false;
 		let visible = false;
@@ -92,10 +96,11 @@
 		const make = () => {
 			const frame: FrameId = tall.matches ? 'V' : 'L';
 			const dpr = size();
-			if (!painter || made !== frame || madeIn !== site.lang) {
-				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, dpr: { back: dpr.bd, front: dpr.fd } });
+			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== layer) {
+				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
+				madeAs = layer;
 			}
 			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : focus[id][frame]));
 			if (calm.matches) painter.still();
@@ -154,7 +159,7 @@
 		// `live` changes come through the effect below
 		poke = () => {
 			// a page in the other language reuses the stage: the painter is made again in it
-			if (painter && madeIn !== site.lang) make();
+			if (painter && (madeIn !== site.lang || madeAs !== layer)) make();
 			ready();
 			loop();
 		};
@@ -173,6 +178,7 @@
 	$effect(() => {
 		void live;
 		void site.lang;
+		void layer;
 		poke?.();
 	});
 </script>

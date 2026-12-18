@@ -95,7 +95,9 @@ const tone = (f: number, a = 1) => {
 	return `hsla(${HUE}, ${Math.round(80 * q)}%, ${Math.round(50 - 4 * (1 - q))}%, ${a})`;
 };
 
-export const makeExergy: MakePainter = ({ front, frame, lang }) => {
+export const makeExergy: MakePainter = (setup) => {
+	if (setup.layer !== 'line') return makeLadder(setup);
+	const { front, frame, lang } = setup;
 	const P = PATHS[frame];
 	let view: View | undefined;
 	// the path in screen space, as points with the step each belongs to
@@ -206,6 +208,181 @@ export const makeExergy: MakePainter = ({ front, frame, lang }) => {
 				p.s += dt * view.dw * (h.steep ? 0.11 : 0.05);
 				if (p.s > length) p.s -= length;
 			}
+			draw();
+		},
+		still() {
+			draw();
+		}
+	};
+};
+
+/**
+ * The same ladder drawn as a band (`field`) or as grains (`grain`): a Grassmann diagram laid on the
+ * terraces. The band keeps one width all the way down — the energy is conserved — while its red
+ * core, the exergy, narrows at every fall to the step's Carnot factor (1 → 0.22 → 0.11 → 0.04 → 0);
+ * the rest of the band is grey. As grains, each grain carries its place across the band: a grain in
+ * the core is red, and turns grey at the fall where the core narrows past it. No readout: the
+ * narrowing is the reading.
+ */
+const RED = (a: number) => `hsla(8, 84%, 49%, ${a})`;
+const GREY = (a: number) => `hsla(212, 9%, 46%, ${a})`;
+
+const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
+	const P = PATHS[frame];
+	let view: View | undefined;
+	let pts: { x: number; y: number; step: number; s: number }[] = [];
+	let length = 0;
+	/** the band's width (the energy), px */
+	let band = 12;
+	/** samples along the path, every 2px: place, the core's share and the direction */
+	let samples: { x: number; y: number; q: number; tx: number; ty: number; steep: boolean }[] = [];
+	let streaks: { s: number; u: number }[] = [];
+	let grains: { s: number; u: number; r: number }[] = [];
+	const mono = '500 12px "JetBrains Mono Variable", ui-monospace, monospace';
+
+	const build = (v: View) => {
+		pts = [];
+		let s = 0;
+		let prev: [number, number] | null = null;
+		P.steps.forEach((step, k) =>
+			step.forEach((p) => {
+				const [x, y] = px(v, p);
+				if (prev) s += Math.hypot(x - prev[0], y - prev[1]);
+				pts.push({ x, y, step: k, s });
+				prev = [x, y];
+			})
+		);
+		length = s;
+		band = Math.max(9, Math.min(22, v.dw * 0.015)) * (layer === 'grain' ? 1.5 : 1);
+		samples = [];
+		for (let d = 0; d <= length; d += 2) samples.push(at(d));
+		streaks = Array.from({ length: Math.round(length / 26) }, (_, i) => ({ s: (i / Math.round(length / 26)) * length, u: Math.random() - 0.5 }));
+		const n = Math.round((length * band) / 6);
+		grains = Array.from({ length: n }, () => ({ s: Math.random() * length, u: Math.random() - 0.5, r: 1.1 + Math.random() * 0.9 }));
+	};
+
+	const at = (s: number) => {
+		let i = 1;
+		while (i < pts.length - 1 && pts[i].s < s) i++;
+		const a = pts[i - 1];
+		const b = pts[i];
+		const f = b.s > a.s ? Math.min(1, Math.max(0, (s - a.s) / (b.s - a.s))) : 0;
+		const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+		const q = a.step === b.step ? FACTOR[a.step] : FACTOR[a.step] + (FACTOR[b.step] - FACTOR[a.step]) * f;
+		return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, q, tx: (b.x - a.x) / len, ty: (b.y - a.y) / len, steep: Math.abs(b.y - a.y) > Math.abs(b.x - a.x) };
+	};
+	/** the band lies on the parapet: its middle a little under the edge the path follows */
+	const sink = () => band * 0.5 + 1;
+	const place = (h: { x: number; y: number; tx: number; ty: number }, u: number) => [h.x - h.ty * u * band, h.y + h.tx * u * band + sink()] as const;
+
+	const clear = () => {
+		front.save();
+		front.setTransform(1, 0, 0, 1, 0, 0);
+		front.clearRect(0, 0, front.canvas.width, front.canvas.height);
+		front.restore();
+	};
+
+	const labels = (v: View) => {
+		const ctx = front;
+		ctx.font = mono;
+		ctx.textBaseline = 'alphabetic';
+		P.marks.forEach((m, k) => {
+			const [mx, y] = px(v, m);
+			const label = STEPS[k].c === null ? (STEPS[k].name as Record<Lang, string>)[lang] : `${STEPS[k].c} °C`;
+			const w = ctx.measureText(label).width;
+			if (y < 14 || y > v.H - 6 || mx > v.W - 10) return;
+			ctx.fillStyle = 'rgba(23,24,27,0.78)';
+			ctx.fillText(label, Math.min(mx + 4, v.W - w - 12), y - 6);
+		});
+	};
+
+	const drawField = () => {
+		clear();
+		if (!view) return;
+		const ctx = front;
+		ctx.lineCap = 'butt';
+		ctx.lineJoin = 'round';
+		// the energy: one width all the way down
+		ctx.strokeStyle = GREY(0.62);
+		ctx.lineWidth = band;
+		ctx.beginPath();
+		samples.forEach((h, i) => {
+			const [x, y] = place(h, 0);
+			if (i) ctx.lineTo(x, y);
+			else ctx.moveTo(x, y);
+		});
+		ctx.stroke();
+		// the exergy: the core, as wide as the step's share of the energy
+		ctx.lineCap = 'round';
+		ctx.strokeStyle = RED(0.96);
+		for (let i = 1; i < samples.length; i++) {
+			const a = samples[i - 1];
+			const b = samples[i];
+			const w = band * b.q;
+			if (w < 0.6) continue;
+			ctx.lineWidth = w;
+			const [ax, ay] = place(a, 0);
+			const [bx, by] = place(b, 0);
+			ctx.beginPath();
+			ctx.moveTo(ax, ay);
+			ctx.lineTo(bx, by);
+			ctx.stroke();
+		}
+		// what runs inside the band
+		ctx.lineCap = 'round';
+		ctx.lineWidth = Math.max(1.6, band * 0.16);
+		for (const p of streaks) {
+			const h = at(p.s);
+			const t = at(Math.max(0, p.s - band * 1.4));
+			const [x1, y1] = place(h, p.u * 0.8);
+			const [x0, y0] = place(t, p.u * 0.8);
+			ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+			ctx.beginPath();
+			ctx.moveTo(x0, y0);
+			ctx.lineTo(x1, y1);
+			ctx.stroke();
+		}
+		labels(view);
+	};
+
+	const drawGrain = () => {
+		clear();
+		if (!view) return;
+		const ctx = front;
+		// grey first, red over it
+		for (const red of [false, true]) {
+			ctx.fillStyle = red ? RED(0.95) : GREY(0.8);
+			ctx.beginPath();
+			for (const g of grains) {
+				const h = at(g.s);
+				if (Math.abs(g.u) < h.q / 2 !== red) continue;
+				const [x, y] = place(h, g.u);
+				const r = red ? g.r * 1.15 : g.r;
+				ctx.moveTo(x + r, y);
+				ctx.arc(x, y, r, 0, Math.PI * 2);
+			}
+			ctx.fill();
+		}
+		labels(view);
+	};
+
+	const draw = layer === 'grain' ? drawGrain : drawField;
+
+	return {
+		resize(v) {
+			view = v;
+			build(v);
+		},
+		frame(_t, dt) {
+			if (!view) return;
+			const v = view;
+			const move = (p: { s: number }) => {
+				const h = at(p.s);
+				p.s += dt * v.dw * (h.steep ? 0.1 : 0.045);
+				if (p.s > length) p.s -= length;
+			};
+			if (layer === 'grain') grains.forEach(move);
+			else streaks.forEach(move);
 			draw();
 		},
 		still() {

@@ -8,7 +8,7 @@
 	import Stage from '../Stage.svelte';
 	import { getSite } from '../context.js';
 	import { e3, sceneLabel } from '../copy.js';
-	import { sceneOf } from '../scenes.js';
+	import { sceneOf, type Layer } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -17,6 +17,13 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
+
+	// How the areas' computed layer is drawn, and how wide their frame is: `?layer=a` fields and bands in
+	// the frame as it was, `b` the same in a wider frame that runs to the window's right and bottom
+	// edges, `c` the fields as moving grains in the wider frame. Without it, the first version.
+	const choice = $derived(new URLSearchParams(site.search).get('layer'));
+	const layer = $derived<Layer>(choice === 'a' || choice === 'b' ? 'field' : choice === 'c' ? 'grain' : 'line');
+	const wide = $derived(choice === 'b' || choice === 'c');
 
 	const papers = works.filter((w) => w.type === 'journal').slice(0, 4);
 	const latest = news.slice(0, 5);
@@ -186,7 +193,7 @@
 	<title>{t.siteTitle[lang]}</title>
 </svelte:head>
 
-<section class="scroll" bind:this={section} style:--end={END + 1} {@attach track}>
+<section class="scroll" class:wide bind:this={section} style:--end={END + 1} {@attach track}>
 	<div class="pin" bind:this={pin}>
 		<!-- the opening: the whole window, then a frame on the right -->
 		<div class="open" style:--q={drawn}>
@@ -219,7 +226,8 @@
 					id={sceneOf[topic.id]}
 					label={shown(k) ? sceneLabel[sceneOf[topic.id]][lang] : undefined}
 					live={liveArea(k)}
-					sizes="(max-aspect-ratio: 1/1) 100vw, 58vw"
+					sizes="(max-aspect-ratio: 1/1) 100vw, {wide ? 67 : 58}vw"
+					{layer}
 					drift={calm ? 0 : (s - (START + k * STEP + WIPE)) * 34 + next * 30}
 					lift={calm ? 0 : -next * 18}
 					class="fill"
@@ -323,9 +331,24 @@
 		height: calc(var(--end) * 100svh);
 		/* where the frame sits once the opening has drawn in */
 		--ft: calc(var(--head) + 8px);
-		--fr: var(--gut);
-		--fb: 28px;
-		--fl: 42vw;
+		--fr: var(--wide-r, var(--gut));
+		--fb: var(--wide-b, 28px);
+		--fl: var(--wide-l, 42vw);
+		/* the words' foot, kept off the window's edge when the frame runs to it */
+		--sb: max(var(--fb), 28px);
+	}
+	/* the wider frame: from a third of the window to its right and bottom edges, about 61 % of a 1440 × 900
+	   window (the first frame was 47 %); the narrow and tall windows below set their own frame */
+	.scroll.wide {
+		--wide-l: 33vw;
+		--wide-r: 0px;
+		--wide-b: 0px;
+	}
+	.scroll.wide {
+		--fround: 0px;
+	}
+	.scroll.wide .frame {
+		border-radius: 0;
 	}
 	.pin {
 		position: sticky;
@@ -341,7 +364,7 @@
 		inset: 0;
 		z-index: 1;
 		clip-path: inset(
-			calc(var(--q) * var(--ft)) calc(var(--q) * var(--fr)) calc(var(--q) * var(--fb)) calc(var(--q) * var(--fl)) round calc(var(--q) * 4px)
+			calc(var(--q) * var(--ft)) calc(var(--q) * var(--fr)) calc(var(--q) * var(--fb)) calc(var(--q) * var(--fl)) round calc(var(--q) * var(--fround, 4px))
 		);
 	}
 	.frame {
@@ -389,7 +412,7 @@
 		z-index: 9;
 		left: var(--gut);
 		top: var(--ft);
-		bottom: var(--fb);
+		bottom: var(--sb);
 		width: calc(var(--fl) - var(--gut) - 56px);
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);

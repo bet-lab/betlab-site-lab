@@ -81,7 +81,16 @@ export type Painter = {
 	still(): void;
 };
 
+/**
+ * How the computed layer is drawn (the landing's `?layer=`; every other page draws `line`):
+ * - `line`: thin lines and small marks over the photograph (the first version)
+ * - `field`: fields and bands, 3–20px, the quantity filling the area it lives in
+ * - `grain`: the same fields made of moving grains (stippled), the quantity in their colour and density
+ */
+export type Layer = 'line' | 'field' | 'grain';
+
 export type PainterSetup = {
+	layer: Layer;
 	back: CanvasRenderingContext2D;
 	front: CanvasRenderingContext2D;
 	frame: FrameId;
