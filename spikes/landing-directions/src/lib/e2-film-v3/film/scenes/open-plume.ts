@@ -8,7 +8,7 @@
 import { HEAD } from '../glsl.js';
 import { U, clamp, rng, type Run } from '../types.js';
 import { UPRIGHT } from '../index.js';
-import { canvasSize, real } from './open-own.js';
+import { real } from './open-own.js';
 
 /** The camera the photograph was taken with, fitted to the nine units' faces and fans (2560×1440
  *  pixels; metres: x down the row, y up, z out of the faces toward the camera). */
@@ -36,29 +36,40 @@ const unit = (a: V3): V3 => {
 	const n = Math.hypot(...a);
 	return [a[0] / n, a[1] / n, a[2] / n];
 };
-const FW = unit(sub(CAM.T, CAM.C));
-const [RT, UP] = (() => {
-	const rt0 = unit(cross(FW, [0, 1, 0]));
-	const up0 = cross(rt0, FW);
-	const c = Math.cos(CAM.roll);
-	const s = Math.sin(CAM.roll);
-	return [rt0.map((v, i) => c * v + s * up0[i]) as V3, up0.map((v, i) => -s * rt0[i] + c * v) as V3];
-})();
-/** A point in the world to the photograph, 0..1 across and down. */
-const project = (p: V3): [number, number, number] => {
-	const d = sub(p, CAM.C);
-	const z = dot(d, FW);
-	return [(1280 + (CAM.f * dot(d, RT)) / z) / 2560, (720 - (CAM.f * dot(d, UP)) / z) / 1440, z];
-};
 const fanAt = (k: number): V3 => [k * ROW.pitch + ROW.fu * ROW.w, ROW.fv * ROW.h, 0];
-/** How far the fitted camera misses each fan, taken off the paths that start there. */
-const MISS = FANS.map(([x, y], k) => {
-	const [px, py] = project(fanAt(k));
-	return [x / 2560 - px, y / 1440 - py];
-});
-/** How far the nearest fan is from the camera: a line there is drawn at its full width, a line
- *  twice as far at half of it. */
-const NEAR = project(fanAt(0))[2];
+type Camera = {
+	fw: V3;
+	rt: V3;
+	up: V3;
+	/** How far the fitted camera misses each fan, taken off the paths that start there. */
+	miss: number[][];
+	/** How far the nearest fan is from the camera: a line there is drawn at its full width, a line
+	 *  twice as far at half of it. */
+	near: number;
+};
+let cam: Camera | null = null;
+/** A point in the world to the photograph, 0..1 across and down, and how far it is ahead. */
+const project = (c: Camera, p: V3): [number, number, number] => {
+	const d = sub(p, CAM.C);
+	const z = dot(d, c.fw);
+	return [(1280 + (CAM.f * dot(d, c.rt)) / z) / 2560, (720 - (CAM.f * dot(d, c.up)) / z) / 1440, z];
+};
+/** The camera, set up the first time this way of drawing is asked for. */
+const camera = (): Camera => {
+	if (cam) return cam;
+	const fw = unit(sub(CAM.T, CAM.C));
+	const rt0 = unit(cross(fw, [0, 1, 0]));
+	const up0 = cross(rt0, fw);
+	const co = Math.cos(CAM.roll);
+	const si = Math.sin(CAM.roll);
+	const c: Camera = { fw, rt: rt0.map((v, i) => co * v + si * up0[i]) as V3, up: up0.map((v, i) => -si * rt0[i] + co * v) as V3, miss: [], near: 1 };
+	c.miss = FANS.map(([x, y], k) => {
+		const [px, py] = project(c, fanAt(k));
+		return [x / 2560 - px, y / 1440 - py];
+	});
+	c.near = project(c, fanAt(0))[2];
+	return (cam = c);
+};
 
 /** The air: outdoor at 31 °C; the fans throw it at 2.4 m/s, 9 K warmer. */
 const AIR = { t: 31, u0: 2.4, dT0: 9, g: 9.81 };
@@ -73,6 +84,7 @@ type Stroke = { k: number; born: number; life: number; pts: Float32Array; heat: 
 
 /** The path a parcel of air leaving fan `k` takes, in the photograph, with how much warmer it is. */
 function trace(k: number, born: number, r: () => number, life: number): Stroke {
+	const cm = camera();
 	const a = r() * Math.PI * 2;
 	const rad = ROW.r * (0.35 + 0.6 * Math.sqrt(r()));
 	const c = Math.cos(a);
@@ -90,14 +102,20 @@ function trace(k: number, born: number, r: () => number, life: number): Stroke {
 	const pts = new Float32Array(n * 2);
 	const heat = new Float32Array(n);
 	const size = new Float32Array(n);
-	const [mx, my] = MISS[k];
+	const [mx, my] = cm.miss[k];
+	const { fw, rt, up } = cm;
+	const [cx, cy, cz] = CAM.C;
 	const w = wind(born);
 	for (let i = 0; i < n; i++) {
-		const [x, y, z] = project(p);
-		pts[i * 2] = x + mx;
-		pts[i * 2 + 1] = y + my;
+		// as project(), without making anything for each step
+		const dx = p[0] - cx;
+		const dy = p[1] - cy;
+		const dz = p[2] - cz;
+		const z = dx * fw[0] + dy * fw[1] + dz * fw[2];
+		pts[i * 2] = (1280 + (CAM.f * (dx * rt[0] + dy * rt[1] + dz * rt[2])) / z) / 2560 + mx;
+		pts[i * 2 + 1] = (720 - (CAM.f * (dx * up[0] + dy * up[1] + dz * up[2])) / z) / 1440 + my;
 		heat[i] = dT / AIR.dT0;
-		size[i] = clamp(NEAR / z, 0.3, 1.6);
+		size[i] = clamp(cm.near / z, 0.3, 1.6);
 		// across: the jet's speed goes to the wind; up: its warmth lifts it, the air round holds it back
 		v[0] += ((w - v[0]) / TAU.h) * STEP;
 		v[2] -= (v[2] / TAU.h) * STEP;
@@ -117,7 +135,10 @@ function trace(k: number, born: number, r: () => number, life: number): Stroke {
 	return { k, born, life, pts, heat, size, n };
 }
 
-const frag = `${HEAD}
+let shader = '';
+/** The frame's shader, made the first time this way of drawing is asked for. */
+const frag = () =>
+	(shader ||= `${HEAD}
 uniform sampler2D uStroke; // the lines, drawn on the wide photograph
 float haloGate(vec2 q) { return 0.0; }
 void main() {
@@ -127,7 +148,7 @@ void main() {
 	vec4 s = texture(uStroke, wide(p)) * uRead;
 	c = c * (1.0 - s.a) + s.rgb;
 	o = vec4(finish(under(c, p), p), 1.0);
-}`;
+}`);
 
 const LINE_VS = `#version 300 es
 in vec2 aXY;
@@ -155,7 +176,9 @@ const HOT = [0.93, 0.33, 0.2];
 const MILD = [0.98, 0.78, 0.52];
 
 export const plume = {
-	frag,
+	get frag() {
+		return frag();
+	},
 	more: {} as Record<string, string>,
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean): Run {
 		const empty: Run = { frame() {}, reading: () => ({ title: '', rows: [], chart: { kind: 'bars', bars: [], mark: 0 } }) };
@@ -215,17 +238,21 @@ export const plume = {
 		gl.useProgram(prog);
 
 		// The lines: each fan starts a new one every so often; a line grows as its air travels.
-		let strokes: Stroke[] = [];
+		// (kept fan by fan, so they are drawn far fan first with no sorting, and dropped in place)
+		const lines: Stroke[][] = Array.from({ length: 9 }, () => []);
 		const next = new Array(9).fill(0);
 		const spawn = (now: number) => {
 			for (let k = 0; k < 9; k++) {
+				const list = lines[k];
 				while (next[k] <= now) {
 					const life = 4.5 + 2.5 * r();
-					strokes.push(trace(k, next[k], r, life));
-					next[k] += (life + FADE) / PER * (0.6 + 0.8 * r());
+					list.push(trace(k, next[k], r, life));
+					next[k] += ((life + FADE) / PER) * (0.6 + 0.8 * r());
 				}
+				let j = 0;
+				for (let i = 0; i < list.length; i++) if (now - list[i].born < list[i].life + FADE) list[j++] = list[i];
+				list.length = j;
 			}
-			strokes = strokes.filter((s) => now - s.born < s.life + FADE);
 		};
 		let data = new Float32Array(1 << 16);
 		let t0 = -1;
@@ -235,81 +262,94 @@ export const plume = {
 		/** Start the lines over (the same lines every time), as they stand at `now`. */
 		const from = (now: number) => {
 			r = rng(40417);
-			strokes = [];
+			for (const list of lines) list.length = 0;
 			for (let k = 0; k < 9; k++) next[k] = r() * 0.9;
 			for (let s = 0; s < now; s += 0.5) spawn(s);
 			spawn(now);
 		};
 
-		const build = (now: number, width: number) => {
-			let n = 0;
-			const need = (m: number) => {
-				if (n + m * F > data.length) {
-					const d = new Float32Array(Math.max(data.length * 2, n + m * F));
-					d.set(data.subarray(0, n));
-					data = d;
-				}
-			};
-			const put = (x: number, y: number, c: number[], a: number, side: number) => {
-				data[n++] = x;
-				data[n++] = y;
-				data[n++] = c[0] * a;
-				data[n++] = c[1] * a;
-				data[n++] = c[2] * a;
-				data[n++] = a;
-				data[n++] = side;
-			};
-			// far units first, so a nearer unit's air is laid over a farther one's
-			const order = [...strokes].sort((a, b) => b.k - a.k);
-			
-			for (const s of order) {
-				const age = now - s.born;
-				if (age <= 0) continue;
-				const grown = Math.min(age, s.life);
-				const head = Math.min(s.n - 1, Math.floor(grown / STEP));
-				if (head < 2) continue;
-				const fade = age > s.life ? 1 - (age - s.life) / FADE : 1;
-				const pts = s.pts;
-				// every second step is enough for the curve
-				const idx: number[] = [];
-				for (let i = 0; i < head; i += 2) idx.push(i);
-				idx.push(head);
-				need(idx.length * 2 + 2);
-				let first = true;
-				for (let j = 0; j < idx.length; j++) {
-					const i = idx[j];
-					const i0 = idx[Math.max(0, j - 1)];
-					const i1 = idx[Math.min(idx.length - 1, j + 1)];
-					let dx = (pts[i1 * 2] - pts[i0 * 2]) * TW;
-					let dy = (pts[i1 * 2 + 1] - pts[i0 * 2 + 1]) * TH;
-					const len = Math.hypot(dx, dy) || 1;
-					dx /= len;
-					dy /= len;
-					const k = Math.min(1, s.heat[i]);
-					// wider where it is nearer, and where the air on it is still warm
-					const hw = Math.max(0.6, width * s.size[i] * (0.45 + 0.75 * k)) / 2 + 1;
-					const nx = (-dy * hw) / TW;
-					const ny = (dx * hw) / TH;
-					// the line is faint where it starts (the air is still inside the guard), fades toward
-					// its growing tip, and with the warmth it has left
-					const tip = clamp((head - i) * STEP / 0.45);
-					const root = clamp(i * STEP / 0.12);
-					const a = 0.9 * fade * tip * root * Math.pow(k, 0.6);
-					const c = [MILD[0] + (HOT[0] - MILD[0]) * k, MILD[1] + (HOT[1] - MILD[1]) * k, MILD[2] + (HOT[2] - MILD[2]) * k];
-					const x = pts[i * 2];
-					const y = pts[i * 2 + 1];
-					if (first) {
-						// a degenerate join from the line before
-						if (n) put(x - nx, y - ny, c, 0, -1);
-						first = false;
-					}
-					put(x - nx, y - ny, c, a, -1);
-					put(x + nx, y + ny, c, a, 1);
-				}
-				// end with a degenerate vertex so the next line starts clean
-				const l = n - F;
-				put(data[l], data[l + 1], [0, 0, 0], 0, 1);
+		let n = 0;
+		const need = (m: number) => {
+			if (n + m * F > data.length) {
+				const d = new Float32Array(Math.max(data.length * 2, n + m * F));
+				d.set(data.subarray(0, n));
+				data = d;
 			}
+		};
+		/** One line into the strip, at every second step of its path (enough for the curve). Written
+		 *  straight into the buffer: nothing is made for a frame. */
+		const line = (s: Stroke, now: number, width: number, up: boolean) => {
+			const age = now - s.born;
+			if (age <= 0) return;
+			const head = Math.min(s.n - 1, Math.floor(Math.min(age, s.life) / STEP));
+			if (head < 2) return;
+			const fade = age > s.life ? 1 - (age - s.life) / FADE : 1;
+			const pts = s.pts;
+			const count = (head >> 1) + 1 + (head & 1);
+			need(count * 2 + 2);
+			const d = data;
+			let m = n;
+			for (let j = 0; j < count; j++) {
+				const i = Math.min(head, j * 2);
+				const i0 = Math.min(head, Math.max(0, j - 1) * 2);
+				const i1 = Math.min(head, Math.min(count - 1, j + 1) * 2);
+				let dx = (pts[i1 * 2] - pts[i0 * 2]) * TW;
+				let dy = (pts[i1 * 2 + 1] - pts[i0 * 2 + 1]) * TH;
+				const len = Math.sqrt(dx * dx + dy * dy) || 1;
+				dx /= len;
+				dy /= len;
+				const k = Math.min(1, s.heat[i]);
+				// wider where it is nearer, and where the air on it is still warm
+				const hw = Math.max(0.6, width * s.size[i] * (0.45 + 0.75 * k)) / 2 + 1;
+				const nx = (-dy * hw) / TW;
+				const ny = (dx * hw) / TH;
+				// the line is faint where it starts (the air is still inside the guard), fades toward
+				// its growing tip, and with the warmth it has left — on a phone more steeply, so each
+				// fan's air reads as warm where it leaves and gone once it has cooled, not as the wind
+				const tip = Math.min(1, ((head - i) * STEP) / 0.45);
+				const root = Math.min(1, (i * STEP) / 0.12);
+				const a = up ? Math.min(1, 1.15 * fade * tip * root * k * Math.sqrt(k)) : 0.9 * fade * tip * root * Math.pow(k, 0.6);
+				const x = pts[i * 2];
+				const y = pts[i * 2 + 1];
+				if (j === 0 && m) {
+					// a degenerate join from the line before
+					d[m] = x - nx;
+					d[m + 1] = y - ny;
+					d[m + 2] = d[m + 3] = d[m + 4] = d[m + 5] = 0;
+					d[m + 6] = -1;
+					m += F;
+				}
+				// premultiplied: the colour of the air as warm as it is, by how much of it shows
+				const r = (MILD[0] + (HOT[0] - MILD[0]) * k) * a;
+				const g = (MILD[1] + (HOT[1] - MILD[1]) * k) * a;
+				const b = (MILD[2] + (HOT[2] - MILD[2]) * k) * a;
+				d[m] = x - nx;
+				d[m + 1] = y - ny;
+				d[m + 2] = r;
+				d[m + 3] = g;
+				d[m + 4] = b;
+				d[m + 5] = a;
+				d[m + 6] = -1;
+				d[m + 7] = x + nx;
+				d[m + 8] = y + ny;
+				d[m + 9] = r;
+				d[m + 10] = g;
+				d[m + 11] = b;
+				d[m + 12] = a;
+				d[m + 13] = 1;
+				m += 2 * F;
+			}
+			// end with a degenerate vertex so the next line starts clean
+			d[m] = d[m - F];
+			d[m + 1] = d[m - F + 1];
+			d[m + 2] = d[m + 3] = d[m + 4] = d[m + 5] = 0;
+			d[m + 6] = 1;
+			n = m + F;
+		};
+		const build = (now: number, width: number, up: boolean) => {
+			n = 0;
+			// far fans first, so a nearer fan's air is laid over a farther one's
+			for (let k = 8; k >= 0; k--) for (const s of lines[k]) line(s, now, width, up);
 			return n / F;
 		};
 
@@ -320,19 +360,20 @@ export const plume = {
 				if (clock < last) from(clock);
 				else spawn(clock);
 				last = clock;
-				// Line width: at the nearest fan, about 1.5 CSS pixels at the size the photograph is shown.
-				const { w, h, cssW } = canvasSize(gl);
+				// Line width: at the nearest fan, about 1.5 CSS pixels at the size the photograph is shown
+				// (on a phone held upright, where the frame is small, 2.4).
+				const cv = gl.canvas as HTMLCanvasElement;
+				const cssW = cv.clientWidth || cv.width;
 				const up = phone.matches;
-				const map = up ? [0.03, 0, 0.5, 1] : [0, 0, 1, 1];
-				const ac = w / h;
-				const ai = (16 / 9) * (map[2] / map[3]);
+				const mw = up ? 0.5 : 1;
+				const ac = cv.width / cv.height;
+				const ai = (16 / 9) * mw;
 				const zw = ac > ai ? 1 : ac / ai;
-				const perCss = (TW * zw * map[2]) / cssW;
-				const width = 1.5 * perCss;
-				const count = build(last, width);
+				const perCss = (TW * zw * mw) / cssW;
+				const width = (up ? 2.4 : 1.5) * perCss;
+				const count = build(last, width, up);
 				// draw the lines to their texture, then give the frame back its own state
 				const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-				const vp = gl.getParameter(gl.VIEWPORT) as Int32Array;
 				const ov = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 				const ob = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
 				gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
@@ -343,7 +384,7 @@ export const plume = {
 					gl.useProgram(lp);
 					gl.bindVertexArray(vao);
 					gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-					gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, count * F), gl.STREAM_DRAW);
+					gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW, 0, count * F);
 					gl.enable(gl.BLEND);
 					gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 					gl.drawArrays(gl.TRIANGLE_STRIP, 0, count);
@@ -351,7 +392,7 @@ export const plume = {
 					gl.useProgram(prog);
 				}
 				gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-				gl.viewport(vp[0], vp[1], vp[2], vp[3]);
+				gl.viewport(0, 0, cv.width, cv.height);
 				gl.bindVertexArray(ov);
 				gl.bindBuffer(gl.ARRAY_BUFFER, ob);
 			},
