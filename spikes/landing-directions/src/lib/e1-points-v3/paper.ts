@@ -47,9 +47,9 @@ const advance = (ch: string) => {
 	if (/[-\u2013]/.test(ch)) return 0.42;
 	return 0.6;
 };
-/** the width of a text in em, a little (3%) over what the face draws, so a phrase is moved whole only to a
- *  line that surely holds it */
-const em = (s: string) => 1.03 * [...s].reduce((n, ch) => n + advance(ch), 0);
+/** the width of a text in em, a little over what the face draws (1–5% over, measured on every longer phrase
+ *  of the lists in both engines), so a phrase is moved whole only to a line that surely holds it */
+const em = (s: string) => 1.02 * [...s].reduce((n, ch) => n + advance(ch), 0);
 
 /** the words in clusters a line never breaks inside: a leading word with the word after it ('of a hybrid'),
  *  a word ending in a hyphen with what follows ('inter- and intra-individual'), a dash with the word after
