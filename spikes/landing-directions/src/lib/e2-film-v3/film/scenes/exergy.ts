@@ -5,6 +5,8 @@ import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { plume, share } from '../physics.js';
 import { U, type Scene } from '../types.js';
+import { exergyA, exergyC } from './exergy-film.js';
+import { exergyB } from './exergy-fluid.js';
 
 const M = meta.exergy;
 const frag = `${HEAD}
@@ -36,7 +38,7 @@ void main() {
 	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
-export const exergy: Scene = {
+const now: Scene = {
 	stem: 'exergy',
 	more: {},
 	frag,
@@ -71,4 +73,33 @@ export const exergy: Scene = {
 			}
 		};
 	}
+};
+
+/** `?ex=a|b|c` on the page's own address draws the steam another way (exergy-film.ts, exergy-fluid.ts);
+ *  without it, the frame above. The site's links do not carry it. */
+const pick = (): Scene => {
+	const v = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('ex');
+	return v === 'a' ? exergyA : v === 'b' ? exergyB : v === 'c' ? exergyC : now;
+};
+
+export const exergy: Scene = {
+	get stem() {
+		return pick().stem;
+	},
+	get more() {
+		return pick().more;
+	},
+	get frag() {
+		return pick().frag;
+	},
+	get focus() {
+		return pick().focus;
+	},
+	get upright() {
+		return pick().upright;
+	},
+	get ink() {
+		return pick().ink;
+	},
+	create: (gl, prog, shown) => pick().create(gl, prog, shown)
 };
