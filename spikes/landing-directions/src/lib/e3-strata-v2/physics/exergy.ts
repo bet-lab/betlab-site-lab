@@ -240,6 +240,8 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 	let samples: { x: number; y: number; q: number; tx: number; ty: number; steep: boolean }[] = [];
 	let streaks: { s: number; u: number }[] = [];
 	let grains: { s: number; u: number; r: number }[] = [];
+	/** per grain: x, y and its radius, negative for a red grain */
+	let spot = new Float32Array(0);
 	const mono = '500 12px "JetBrains Mono Variable", ui-monospace, monospace';
 
 	const build = (v: View) => {
@@ -261,6 +263,7 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		streaks = Array.from({ length: Math.round(length / 26) }, (_, i) => ({ s: (i / Math.round(length / 26)) * length, u: Math.random() - 0.5 }));
 		const n = Math.round((length * band) / 6);
 		grains = Array.from({ length: n }, () => ({ s: Math.random() * length, u: Math.random() - 0.5, r: 1.1 + Math.random() * 0.9 }));
+		spot = new Float32Array(n * 3);
 	};
 
 	const at = (s: number) => {
@@ -272,6 +275,25 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
 		const q = a.step === b.step ? FACTOR[a.step] : FACTOR[a.step] + (FACTOR[b.step] - FACTOR[a.step]) * f;
 		return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, q, tx: (b.x - a.x) / len, ty: (b.y - a.y) / len, steep: Math.abs(b.y - a.y) > Math.abs(b.x - a.x) };
+	};
+	/**
+	 * The path at s, read from the samples (every 2px) into one reused place: the grains and streaks
+	 * read it every frame, and a walk along the corners for each would be thousands of square roots.
+	 */
+	const here = { x: 0, y: 0, q: 0, tx: 1, ty: 0, steep: false };
+	const look = (s: number) => {
+		const f = Math.max(0, Math.min(samples.length - 1, s / 2));
+		const i = Math.min(samples.length - 2, Math.floor(f));
+		const a = samples[i];
+		const b = samples[i + 1] ?? a;
+		const k = f - i;
+		here.x = a.x + (b.x - a.x) * k;
+		here.y = a.y + (b.y - a.y) * k;
+		here.q = a.q + (b.q - a.q) * k;
+		here.tx = a.tx;
+		here.ty = a.ty;
+		here.steep = a.steep;
+		return here;
 	};
 	/** the band lies on the parapet: its middle a little under the edge the path follows */
 	const sink = () => band * 0.5 + 1;
@@ -337,10 +359,8 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		ctx.lineCap = 'round';
 		ctx.lineWidth = Math.max(1.6, band * 0.16);
 		for (const p of streaks) {
-			const h = at(p.s);
-			const t = at(Math.max(0, p.s - band * 1.4));
-			const [x1, y1] = place(h, p.u * 0.8);
-			const [x0, y0] = place(t, p.u * 0.8);
+			const [x1, y1] = place(look(p.s), p.u * 0.8);
+			const [x0, y0] = place(look(Math.max(0, p.s - band * 1.4)), p.u * 0.8);
 			ctx.strokeStyle = 'rgba(255,255,255,0.42)';
 			ctx.beginPath();
 			ctx.moveTo(x0, y0);
@@ -354,17 +374,26 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		clear();
 		if (!view) return;
 		const ctx = front;
-		// grey first, red over it
+		// each grain's place and colour once, then grey first and red over it
+		const sink0 = sink();
+		for (let i = 0; i < grains.length; i++) {
+			const g = grains[i];
+			const h = look(g.s);
+			spot[i * 3] = h.x - h.ty * g.u * band;
+			spot[i * 3 + 1] = h.y + h.tx * g.u * band + sink0;
+			spot[i * 3 + 2] = Math.abs(g.u) < h.q / 2 ? -g.r * 1.15 : g.r;
+		}
 		for (const red of [false, true]) {
 			ctx.fillStyle = red ? RED(0.95) : GREY(0.8);
 			ctx.beginPath();
-			for (const g of grains) {
-				const h = at(g.s);
-				if (Math.abs(g.u) < h.q / 2 !== red) continue;
-				const [x, y] = place(h, g.u);
-				const r = red ? g.r * 1.15 : g.r;
-				ctx.moveTo(x + r, y);
-				ctx.arc(x, y, r, 0, Math.PI * 2);
+			for (let i = 0; i < grains.length; i++) {
+				const r = spot[i * 3 + 2];
+				if (r < 0 !== red) continue;
+				const x = spot[i * 3];
+				const y = spot[i * 3 + 1];
+				const rr = Math.abs(r);
+				ctx.moveTo(x + rr, y);
+				ctx.arc(x, y, rr, 0, Math.PI * 2);
 			}
 			ctx.fill();
 		}
@@ -382,8 +411,7 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 			if (!view) return;
 			const v = view;
 			const move = (p: { s: number }) => {
-				const h = at(p.s);
-				p.s += dt * v.dw * (h.steep ? 0.1 : 0.045);
+				p.s += dt * v.dw * (look(p.s).steep ? 0.1 : 0.045);
 				if (p.s > length) p.s -= length;
 			};
 			if (layer === 'grain') grains.forEach(move);
