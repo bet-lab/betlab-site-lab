@@ -38,6 +38,31 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
 	env: { L: [0.5, 0.45], V: [0.5, 0.45] }
 };
 
+/**
+ * The band of the photograph (top and bottom, 0–1) that a computed layer needs in view: the cut-away
+ * ground of the boreholes. A box much wider than the photograph crops it top and bottom, and the
+ * focus alone can push the ground out (900 × 900: the ground began at 498px of a 493px box). Only the
+ * landing's `?layer=` versions keep it; the first version crops as before.
+ */
+export const keep: Partial<Record<SceneId, Record<FrameId, [number, number]>>> = {
+	renew: { L: [0.6, 0.93], V: [0.6, 0.955] }
+};
+
+/**
+ * The focus moved, if it has to be, so that `band` stays in a W × H box: the band's foot first (the
+ * section's bottom), then its top as far as there is room.
+ */
+export const fit = (W: number, H: number, frame: FrameId, f: Pt, band?: [number, number]): Pt => {
+	if (!band || W < 2 || H < 2) return f;
+	const { w, h } = FRAMES[frame];
+	const dh = h * Math.max(W / w, H / h);
+	if (dh - H < 1) return f;
+	const pad = Math.min(24, H * 0.04);
+	const lo = (band[1] * dh - H + pad) / (dh - H);
+	const hi = (band[0] * dh - pad) / (dh - H);
+	return [f[0], Math.min(1, Math.max(0, lo, Math.min(f[1], hi)))];
+};
+
 /** the highest roof of a scene, for crops in which the subject has to fill the card */
 export const topOf = (id: SceneId, frame: FrameId = 'L') => tops[`${id}${frame}`];
 

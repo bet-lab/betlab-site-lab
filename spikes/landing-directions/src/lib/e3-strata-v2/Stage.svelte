@@ -5,7 +5,7 @@
 	// so that they stay on them. The motion runs only while the stage is on screen.
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
-	import { FRAMES, TALL, focus, media, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId } from './scenes.js';
+	import { FRAMES, TALL, fit, focus, keep, media, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -51,8 +51,11 @@
 		sky: `${media(`${id}-sky-1200.webp`)} 1200w, ${media(`${id}-sky-2336.webp`)} 2336w`,
 		fg: `${media(`${id}-fg-1200.webp`)} 1200w, ${media(`${id}-fg-2336.webp`)} 2336w`
 	});
-	const fL = $derived(at ?? focus[id].L);
-	const fV = $derived(focus[id].V);
+	/** the box's size, for the focus that keeps a computed layer's band in view (scenes.ts `keep`) */
+	let box = $state({ w: 0, h: 0 });
+	const band = $derived(layer === 'line' ? undefined : keep[id]);
+	const fL = $derived(fit(box.w, box.h, 'L', at ?? focus[id].L, band?.L));
+	const fV = $derived(fit(box.w, box.h, 'V', focus[id].V, band?.V));
 
 	const run: Attachment<HTMLElement> = (node) => {
 		if (!back || !front) return;
@@ -81,6 +84,7 @@
 			const r = node.getBoundingClientRect();
 			W = Math.max(1, Math.round(r.width));
 			H = Math.max(1, Math.round(r.height));
+			if (box.w !== W || box.h !== H) box = { w: W, h: H };
 			const d = devicePixelRatio || 1;
 			const bd = Math.min(d, air ? 1.25 : 2);
 			const fd = Math.min(d, 2);
@@ -102,7 +106,7 @@
 				madeIn = site.lang;
 				madeAs = layer;
 			}
-			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : focus[id][frame]));
+			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : fV));
 			if (calm.matches) painter.still();
 		};
 
@@ -138,8 +142,12 @@
 		);
 		seen.observe(node);
 		let pending = 0;
-		const resized = new ResizeObserver(() => {
-			if (gone || !painter) return;
+		const resized = new ResizeObserver(([e]) => {
+			if (gone) return;
+			const w = Math.round(e.contentRect.width);
+			const h = Math.round(e.contentRect.height);
+			if (box.w !== w || box.h !== h) box = { w, h };
+			if (!painter) return;
 			cancelAnimationFrame(pending);
 			pending = requestAnimationFrame(() => {
 				if (gone) return;
