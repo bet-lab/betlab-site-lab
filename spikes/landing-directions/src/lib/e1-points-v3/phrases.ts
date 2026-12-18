@@ -45,28 +45,32 @@ function tokens(text: string): string[] {
 		.replace(/\b(Prof\.|Dr\.) /g, '$1\u00a0')
 		.split(' ')
 		.filter(Boolean);
-	/** whether the capitalized words from `k` on are another institution's name: they hold an institution
-	 *  word or an acronym ('Yale University', 'KAIST', 'MIT's'), or end in a lowercase one ('Tokyo city university') */
-	const another = (k: number) => {
-		let n = 0;
+	/** the capitalized words from `k` on, up to a joining or opening word or a lowercase word, or through a comma or stop */
+	const run = (k: number) => {
+		const r: string[] = [];
 		while (capital(ws[k]) && !OPEN.has(bare(ws[k]))) {
-			const w = ws[k++];
-			if (institution(w) || ACRONYM.test(strip(w).replace(/['\u2019]s$/u, ''))) return true;
-			n++;
-			if (/[,;:.]$/.test(w)) return false;
+			r.push(ws[k]);
+			if (/[,;:.]$/.test(ws[k++])) break;
 		}
-		return (
-			n > 0 &&
-			(institution(ws[k]) || (!!ws[k] && !OPEN.has(bare(ws[k])) && !capital(ws[k + 1]) && institution(ws[k + 1])))
-		);
+		return r;
+	};
+	/** an institution's word or an acronym ('Yale University', 'KAIST', 'MIT's') */
+	const names = (w: string) => institution(w) || ACRONYM.test(strip(w).replace(/['\u2019]s$/u, ''));
+	/** whether the capitalized words from `k` on are another institution's name: they hold an institution
+	 *  word or an acronym, or end in a lowercase institution word ('Tokyo city university') */
+	const another = (k: number) => {
+		const r = run(k);
+		if (r.some(names)) return true;
+		if (!r.length || /[,;:.]$/.test(r[r.length - 1])) return false;
+		const e = k + r.length;
+		return institution(ws[e]) || (!!ws[e] && !OPEN.has(bare(ws[e])) && !capital(ws[e + 1]) && institution(ws[e + 1]));
 	};
 	const out: string[] = [];
 	for (let i = 0; i < ws.length; i++) {
 		if (institution(ws[i])) {
 			// the name around it: capitalized words before (not 'AND', 'Of' …, nor one with a Korean particle),
 			// and after (with 'of', 'for', 'of the', '&' … before a capital, and 'at' in 'University at Buffalo'
-			// or 'University of Texas at Tyler'), up to a word with a Korean particle or the institution's word
-			// with a possessive ('Korea University's', but not 'King's' in 'University of King's College');
+			// or 'University of Texas at Tyler'), up to a word with a Korean particle or a possessive;
 			// a word before is taken back only while it is still a piece of its own (not joined)
 			let a = i;
 			let j = out.length;
@@ -84,7 +88,10 @@ function tokens(text: string): string[] {
 			}
 			let b = i;
 			for (;;) {
-				if (/[,;:.]$/.test(ws[b]) || particle(ws[b]) || (institution(ws[b]) && /['\u2019]s$/u.test(strip(ws[b])))) break;
+				if (/[,;:.]$/.test(ws[b]) || particle(ws[b])) break;
+				// a possessive goes on only into an institution's word ('University of King's College', but not
+				// 'Korea University's Hana Square' or 'University of Bath's Open Day')
+				if (/['\u2019]s$/u.test(strip(ws[b])) && (institution(ws[b]) || !run(b + 1).some(institution))) break;
 				const join = ws[b + 1] === '&' ? 'and' : bare(ws[b + 1] ?? '');
 				// a capitalized word goes on the name, unless it is a joining or opening word ('AND', 'Of')
 				if (capital(ws[b + 1]) && !IN_NAME.has(join) && !OPEN.has(join)) {
@@ -99,9 +106,9 @@ function tokens(text: string): string[] {
 				// 'and' goes on only into words that are not another institution's name or an acronym, and never
 				// right after the institution's own word ('… Institute of Science and Technology', but not
 				// '… University and Yale University', 'University of Seoul and KAIST' or '… and Tokyo city university');
-				// 'at' neither goes into another institution ('University of Bath at Yale University')
+				// 'at' neither goes into another institution's name ('University of Bath at Yale University')
 				if (join === 'and' && (institution(last(ws[b])) || another(c))) break;
-				if (at && another(c)) break;
+				if (at && run(c).some(names)) break;
 				b = c;
 			}
 			out.splice(j);
