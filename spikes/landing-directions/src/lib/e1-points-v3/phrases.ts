@@ -66,7 +66,7 @@ function tokens(text: string): string[] {
 				else if (
 					capital(last(ws[b])) &&
 					IN_NAME.has(bare(ws[b + 1] ?? '')) &&
-					!(bare(ws[b + 1]) === 'and' && institution(ws[b])) &&
+					!(bare(ws[b + 1]) === 'and' && institution(last(ws[b]))) &&
 					capital(ws[b + 2]) &&
 					!run(b + 2).some(institution)
 				)
