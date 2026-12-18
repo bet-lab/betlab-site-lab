@@ -10,6 +10,17 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
+
+	// one part of the address, joined so that it may break only after a comma (never between a house
+	// number and its street) when the whole part is wider than its column: the other spaces do not break
+	const bits = (part: string) => {
+		const out: string[] = [];
+		for (const b of part.split(/(?<=,) /)) {
+			if (out.length && /^\d+,$/.test(out[out.length - 1])) out[out.length - 1] += ` ${b}`;
+			else out.push(b);
+		}
+		return out.map((b) => b.replaceAll(' ', '\u00a0')).join(' ');
+	};
 </script>
 
 <footer>
@@ -22,7 +33,7 @@
 			{:else}
 				<p>{t.footLine[lang]}</p>
 			{/if}
-			<p class="addr" lang="en">{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}</p>
+			<p class="addr" lang="en">{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{bits(part)}</span>{/each}</p>
 		</div>
 		<nav class="cols" aria-label="Site" lang="en">
 			<div class="wide">
@@ -93,6 +104,15 @@
 		margin-top: 6px;
 		color: var(--ink-3);
 		font-size: 14.5px;
+	}
+	/* just above 900px the sitemap keeps its names on one line and leaves the lab's column narrower than
+	   the longest part of the address (to 932px): there a part moves to the next line whole, and breaks
+	   inside only where it is still wider than the column. Elsewhere the parts are left as they were */
+	@media (900px < width <= 960px) {
+		.addr .unit {
+			display: inline-block;
+			white-space: normal;
+		}
 	}
 	.cols {
 		display: grid;
