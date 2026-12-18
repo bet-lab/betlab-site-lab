@@ -68,6 +68,13 @@
 	outline-offset: 3px;
 	border-radius: 2px;
 }
+/* What the keyboard reaches in the page stops clear of the head line and of the band under it where words
+   fade (44px, .hg below), its ring (3 + 2px) too: the browser takes a link under the line as already in
+   view, and brings one reached going back up the page to the window's top edge, under the line. A part's
+   own stop is its own rule, which wins over this one (zero weight). */
+:where(.e3 main, .e3 footer) :where(a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])) {
+	scroll-margin-top: calc(var(--head) + 48px);
+}
 /* a place on the page that takes the focus only for a moment, to be where Tab goes on from (context.ts) */
 .e3 [tabindex='-1']:focus {
 	outline: none;

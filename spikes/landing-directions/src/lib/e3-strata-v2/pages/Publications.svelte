@@ -17,6 +17,8 @@
 	const lang = $derived(site.lang);
 
 	let area = $state<TopicId | 'all'>('all');
+	/** the bar's height as drawn (one, two or three lines by the width): a paper reached by the keyboard stops below it */
+	let barHeight = $state(0);
 
 	// The address is read in the browser only: a prerendered page has no query (an effect does not run
 	// while the page is written out). A value the page does not know stands for all areas.
@@ -135,7 +137,7 @@
 	<Band id="exergy" eager class="strip" sizes="100vw" />
 </div>
 
-<div class="pad bar">
+<div class="pad bar" bind:offsetHeight={barHeight}>
 	<div class="pick areas" role="group" aria-label={t.filterArea[lang]}>
 		<button type="button" aria-pressed={area === 'all'} onclick={(e) => choose('all', e)}>{t.allTopics[lang]}</button>
 		{#each topics as topic (topic.id)}
@@ -152,7 +154,7 @@
 	<p class="status" role="status">{status}</p>
 </div>
 
-<div class="pad list">
+<div class="pad list" style:--bar={barHeight ? `${barHeight}px` : undefined}>
 	{#each parts as k (k.id)}
 		<section class="kind" id={k.id}>
 			<h2 class="sec-h hg">{t.pubKinds[k.id][lang]}</h2>
@@ -222,6 +224,11 @@
 		padding-top: clamp(56px, 6vw, 96px);
 		scroll-margin-top: calc(var(--head) + 56px);
 	}
+	/* a paper reached by the keyboard stops below the bar that stays under the head line, not under it; until the
+	   bar is measured (no script yet), the bar of three lines (149px, 901–1160px) */
+	.list :global(:where(a[href], button)) {
+		scroll-margin-top: calc(var(--head) + var(--bar, 149px) + 12px);
+	}
 	.kind > h2 {
 		padding-bottom: 14px;
 		border-bottom: 1px solid var(--line-2);
@@ -259,6 +266,10 @@
 		}
 		.kind {
 			scroll-margin-top: calc(var(--head) + 16px);
+		}
+		/* the bar scrolls away with the page here */
+		.list :global(:where(a[href], button)) {
+			scroll-margin-top: calc(var(--head) + 48px);
 		}
 		.year {
 			grid-template-columns: 1fr;
