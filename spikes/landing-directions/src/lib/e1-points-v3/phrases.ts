@@ -122,8 +122,11 @@ function tokens(text: string): string[] {
 			out.push(ws.slice(a, b + 1).join('\u00a0'));
 			i = b;
 		} else if (DETERMINER.has(ws[i]) && i + 1 < ws.length) {
-			out.push(`${ws[i]}\u00a0${ws[i + 1]}`);
-			i++;
+			// determiners in a row go with the word after the last of them ('이 모든 건물에서')
+			let b = i + 1;
+			while (DETERMINER.has(ws[b]) && b + 1 < ws.length) b++;
+			out.push(ws.slice(i, b + 1).join('\u00a0'));
+			i = b;
 		} else out.push(ws[i]);
 	}
 	return out;
@@ -180,9 +183,11 @@ export function phrases(text: string, min = 12, max = 28): Piece[] {
 		if (words(tail) >= 2 && width(end.slice(i - 1).join(' ')) > max) break;
 		i--;
 	}
-	// (if even the last two words are wider than `max`, the column may be too narrow for them: they may break)
+	// (if even the last two words are wider than `max`, the column may be too narrow for them: the end is not
+	// tied, and its phrases stay as they are)
 	const tail = end.slice(i).join(' ');
-	if (words(tail) < 2 || width(tail) > max) return [...pieces, { text: end.join(' '), keep: false }];
+	if (words(tail) < 2 || width(tail) > max)
+		return [...pieces, ...groups.slice(k).map((g) => ({ text: g.join(' '), keep: width(g.join(' ')) <= max }))];
 	const head = end.slice(0, i).join(' ');
 	const last = pieces.at(-1);
 	// one word left before them ('and') goes with the phrase before it, so it never stands on a line alone
