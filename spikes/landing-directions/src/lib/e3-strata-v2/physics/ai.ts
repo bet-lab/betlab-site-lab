@@ -256,7 +256,17 @@ const Z = [0.674, 1.282, 1.96];
 const AI_DEFAULT = 'a';
 /** one turn of the loop, s, and the moment the still composition shows (everything in place) */
 const CYCLE = { a: 7, b: 1.8, c: 8 } as const;
-const STILL_AT = { a: 5, b: 0.55, c: 6.3 } as const;
+/**
+ * The still's moment, once every decision has reached its machine (`a`: the last at 5.38 s, its glow
+ * full at 5.58 s; `c`: 6.38 and 6.58 s; `b`: the machines' answer at its height). The still also keeps
+ * the readings faintly drawn, so that it shows the whole loop at once: gathered, the model, the
+ * forecast and the decisions.
+ */
+const STILL_AT = { a: 5.65, b: 1.1, c: 6.65 } as const;
+/** how strongly the still keeps the readings and the machines' answer */
+const STILL_READ = 0.32;
+/** a machine is drawn only inside the box, and no closer to the chart's foot than this, px */
+const CLEAR = 28;
 /** how far the chart moves at each step, in widths of the photograph */
 const STEP = 0.022;
 
@@ -281,8 +291,16 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 	/** `c`: machine i's share of the load at u, 0.2–0.8 */
 	const share = (i: number, u: number) => 0.5 + 0.3 * Math.sin(u * (6 + i * 1.7) + i * 1.9);
 
+	/**
+	 * The machines in view: a box that crops the photograph (a landscape tablet, 1024 × 768: 686px of a
+	 * 1,032px wide photograph) leaves some roofs outside, and a low box (820 × 600) can bring the highest
+	 * roof up to the chart; those are not drawn, nor their strokes.
+	 */
 	const layout = (v: View) => {
 		roofs = L.roofs.map((p) => px(v, p));
+		const c = chart(v, 0);
+		const pad = 10;
+		roofs = roofs.filter(([x, y]) => x >= pad && x <= v.W - pad && y >= c.foot + CLEAR && y <= v.H - pad);
 	};
 
 	/** the chart's frame at a moment: where now is, its base line and size (no taller than the canvas) */
@@ -303,7 +321,7 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 		const u = (x: number) => (x - v.ox) / v.dw + drift;
 		const foot = base + amp * (kind === 'c' ? 3 : 1.6);
 		/** `c`: the height of one unit of share in the stack */
-		const unit = (amp * 3) / (roofs.length * 0.5);
+		const unit = (amp * 3) / (Math.max(1, roofs.length) * 0.5);
 		const stack = (x: number, n: number) => {
 			let h = 0;
 			for (let i = 0; i < n; i++) h += share(i, u(x));
@@ -430,7 +448,7 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 	};
 
 	/** `a`: gather (0–1.6 s) · the model (1.3–2.4) · the forecast (2.2–3.8) · decisions (3.8–5.2) · hold */
-	const drawA = (ctx: CanvasRenderingContext2D, v: View, t: number) => {
+	const drawA = (ctx: CanvasRenderingContext2D, v: View, t: number, calm: boolean) => {
 		const n = Math.floor(t / CYCLE.a);
 		const k = t - n * CYCLE.a;
 		// each turn reads the next step: the chart moves on while the model works
@@ -442,7 +460,7 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 		future(ctx, v, c, ease((k - 2.2) / 1.6));
 		const fade = 1 - ease((k - 5.8) / 1.0);
 		// the readings fade once the model has taken them, so the decisions read as their own stroke
-		const taken = 1 - ease((k - 2.6) / 1.0);
+		const taken = calm ? STILL_READ : 1 - ease((k - 2.6) / 1.0);
 		ctx.lineCap = 'round';
 		roofs.forEach((r, i) => {
 			const ctrl = ctrlOf(r, to);
@@ -457,7 +475,7 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 			ctx.strokeStyle = ink(0.8 * fade);
 			strand(ctx, to, r, ctrl, ease((k - 3.8 - i * 0.08) / 1.1));
 		});
-		present(ctx, c, bump(k, 1.3, 2.6));
+		present(ctx, c, calm ? STILL_READ : bump(k, 1.3, 2.6));
 		roofs.forEach((r, i) => {
 			const sent = 1 - ease((k - i * 0.1) / 0.8);
 			const told = ease((k - 4.7 - i * 0.08) / 0.4) * fade;
@@ -466,7 +484,7 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 	};
 
 	/** `b`: a step every CYCLE.b s — readings brighten together, the chart slides, the forecast is redrawn */
-	const drawB = (ctx: CanvasRenderingContext2D, v: View, t: number) => {
+	const drawB = (ctx: CanvasRenderingContext2D, v: View, t: number, calm: boolean) => {
 		const n = Math.floor(t / CYCLE.b);
 		const k = t - n * CYCLE.b;
 		const slide = ease(k / 0.7);
@@ -477,20 +495,20 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 		const bend = (x: number) => ((x - c.nowX) / (v.W - c.nowX)) * c.amp * 0.9 * (tilt(n) + (tilt(n + 1) - tilt(n)) * slide);
 		past(ctx, c, true);
 		future(ctx, v, c, 1, 1, bend);
-		const read = Math.exp(-k * 2.6);
+		const read = calm ? STILL_READ * 1.4 : Math.exp(-k * 2.6);
 		ctx.lineCap = 'round';
 		roofs.forEach((r) => {
 			ctx.lineWidth = 6;
 			ctx.strokeStyle = lit(0.12 + 0.6 * read);
 			strand(ctx, r, to, ctrlOf(r, to), 1);
 		});
-		present(ctx, c, bump(k, 0.15, 0.9));
+		present(ctx, c, calm ? STILL_READ : bump(k, 0.15, 0.9));
 		const told = bump(k, 0.6, 1.6);
 		roofs.forEach((r) => machine(ctx, r, 0.25 + 0.7 * told));
 	};
 
 	/** `c`: each machine's layer arrives from its roof (0–3.4 s) · the forecast (3.2–4.8) · decisions (4.8–6.2) · hold */
-	const drawC = (ctx: CanvasRenderingContext2D, v: View, t: number) => {
+	const drawC = (ctx: CanvasRenderingContext2D, v: View, t: number, calm: boolean) => {
 		const n = Math.floor(t / CYCLE.c);
 		const k = t - n * CYCLE.c;
 		const c = chart(v, n * STEP * 2);
@@ -519,13 +537,13 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 			ctx.lineWidth = 6;
 			ctx.strokeStyle = lit(0.07);
 			strand(ctx, r, at, ctrl, 1);
-			ctx.strokeStyle = lit(0.55 * (1 - ease((k - 3.4) / 1.0)));
+			ctx.strokeStyle = lit(0.55 * (calm ? STILL_READ : 1 - ease((k - 3.4) / 1.0)));
 			strand(ctx, r, at, ctrl, ease((k - i * 0.4) / 0.6));
 			ctx.lineWidth = 5;
 			ctx.strokeStyle = ink(0.8 * fade);
 			strand(ctx, [c.nowX, c.nowY], r, ctrlOf(r, [c.nowX, c.nowY]), ease((k - 4.8 - i * 0.08) / 1.1));
 		});
-		present(ctx, c, bump(k, 3, 4));
+		present(ctx, c, calm ? STILL_READ : bump(k, 3, 4));
 		roofs.forEach((r, i) => {
 			const sent = bump(k, i * 0.4 - 0.1, i * 0.4 + 0.7);
 			const told = ease((k - 5.7 - i * 0.08) / 0.4) * fade;
@@ -533,16 +551,16 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 		});
 	};
 
-	const draw = (t: number) => {
+	const draw = (t: number, calm = false) => {
 		const ctx = front;
 		ctx.save();
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 		ctx.restore();
 		if (!view) return;
-		if (kind === 'a') drawA(ctx, view, t);
-		else if (kind === 'b') drawB(ctx, view, t);
-		else drawC(ctx, view, t);
+		if (kind === 'a') drawA(ctx, view, t, calm);
+		else if (kind === 'b') drawB(ctx, view, t, calm);
+		else drawC(ctx, view, t, calm);
 	};
 
 	return {
@@ -556,7 +574,7 @@ const makeForecast: MakePainter = ({ front, frame, trial }) => {
 			draw(clock);
 		},
 		still() {
-			draw(STILL_AT[kind]);
+			draw(STILL_AT[kind], true);
 		}
 	};
 };

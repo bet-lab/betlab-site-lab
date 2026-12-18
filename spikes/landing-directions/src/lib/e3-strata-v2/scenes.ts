@@ -51,6 +51,9 @@ export type Keep = { y: [number, number]; x?: [number, number] };
 export const keep: Partial<Record<SceneId, Record<FrameId, Keep>>> = {
 	// the terraces from the top roof to the lowest step with exergy left (the ground's leg may go), and
 	// across, from past the top roof's start to the end of the lowest step and the name above it
+	// the roofs with their machines (the lowest first) and some sky above the highest, room for the
+	// forecast: a low box (820 × 600) had cropped that sky and brought the highest roof up into the chart
+	ai: { L: { y: [0.2, 0.7] }, V: { y: [0.2, 0.7] } },
 	exergy: { L: { y: [0.15, 0.76], x: [0.25, 0.965] }, V: { y: [0.3, 0.75], x: [0.1, 0.97] } },
 	renew: { L: { y: [0.6, 0.93] }, V: { y: [0.6, 0.955] } }
 };
