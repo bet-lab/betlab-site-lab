@@ -1,27 +1,40 @@
 // The opening frame as one building's load (`?open=c`): the units on the roof are one plant serving
 // the building below, so they all take one colour, as deep as the building's cooling load at that
-// hour. A summer day passes in a few seconds; the panel says the hour and the load, and its bars are
-// the day's hours with a mark at the one shown. Nothing differs from unit to unit, and the air over
-// the row is left as it is.
+// hour. The colour is a warm cast over the units' own grey metal — their light and shade, grilles,
+// seams and weathering stay — not a paint over them; the pipes and the roof are left as they are.
+// A summer day passes in a few seconds; the panel says the hour and the load, and its bars are the
+// day's hours with a mark at the one shown. Nothing differs from unit to unit, and the air over the
+// row is left as it is.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
 import { U, clamp, type Reading, type Run } from '../types.js';
+import { own } from './open-own.js';
 
-const frag = `${HEAD}
+/** The tint's hue (OKLCH), the same in the panel; the panel's colour is a little stronger, to read on dark. */
+export const LOAD_INK = { l: 0.76, c: 0.07, h: 52 };
+/** The cast's chroma on the units at the day's peak: pale, so they stay grey metal with warmth in it. */
+const TINT = 0.035;
+let shader = '';
+/** The frame's shader, made the first time this way of drawing is asked for. */
+const frag = () =>
+	(shader ||= `${HEAD}
 uniform float uLoad;
-float haloGate(vec2 q) { return (0.3 + 0.62 * uLoad) / 0.92; }
+uniform sampler2D uIR; // blue: 1 on the units themselves (the thermal frame's texture), less elsewhere
+float haloGate(vec2 q) { return 0.35 + 0.55 * uLoad; }
 void main() {
 	vec2 p = photo();
 	vec3 d = texture(uData, p).rgb;
 	vec3 c = plate(p, d.b);
-	if (d.r > 0.003) {
-		float amt = d.r * uRead;
-		// The plant idling keeps nearly its own grey; running at the day's peak it is deep red.
-		c = stain(c, amt * (0.3 + 0.62 * uLoad), uLoad, 30.0, 0.17, 0.78, 0.1);
+	float unit = d.r * smoothstep(0.8, 0.95, texture(uIR, wide(p)).b);
+	if (unit > 0.003) {
+		float amt = unit * uRead;
+		// The plant idling keeps its own grey; at the day's peak it takes a pale warm cast. Each pixel
+		// keeps its own lightness and some of its own colour, so the grilles and weathering stay.
+		c = stain(c, amt * (0.12 + 0.38 * uLoad), uLoad, ${LOAD_INK.h.toFixed(1)}, ${TINT.toFixed(3)}, 1.0, 0.0);
 		c = grain(c, amt);
 	}
 	o = vec4(finish(under(c, p), p), 1.0);
-}`;
+}`);
 
 /**
  * The cooling load of an office building through a summer day, as a share of its peak: people,
@@ -41,9 +54,16 @@ const raw = (h: number) => {
 	const on = 0.45 * occupied + 0.27 * sun * occupied + 0.28 * through * occupied;
 	return Math.max(0.08, on);
 };
-const PEAK = Math.max(...Array.from({ length: 2400 }, (_, i) => raw(i / 100)));
+let PEAK = 0;
+let HOURS: number[] = [];
+/** The day's peak and its hours, worked out the first time this way of drawing is asked for. */
+const day = () => {
+	if (!PEAK) {
+		for (let i = 0; i < 2400; i++) PEAK = Math.max(PEAK, raw(i / 100));
+		HOURS = Array.from({ length: 24 }, (_, i) => loadAt(i + 0.5));
+	}
+};
 const loadAt = (h: number) => raw(((h % 24) + 24) % 24) / PEAK;
-const HOURS = Array.from({ length: 24 }, (_, i) => loadAt(i + 0.5));
 
 /** Seconds the frame takes for a day, and the hour it opens on. */
 const DAY = 20;
@@ -58,9 +78,14 @@ const say = {
 };
 
 export const load = {
-	frag,
-	more: {} as Record<string, string>,
+	get frag() {
+		return frag();
+	},
+	get more(): Record<string, string> {
+		return { uIR: own('open-ir-v2.png') };
+	},
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean): Run {
+		day();
 		const u = U(gl, prog);
 		let t0 = -1;
 		let hour = HELD;
