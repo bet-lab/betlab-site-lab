@@ -224,6 +224,8 @@ export const makeExergy: MakePainter = (setup) => {
  * the core is red, and turns grey at the fall where the core narrows past it. No readout: the
  * narrowing is the reading.
  */
+/** the thinnest core a step with exergy left is drawn with, px */
+const CORE = 1.5;
 const RED = (a: number) => `hsla(8, 84%, 49%, ${a})`;
 const GREY = (a: number) => `hsla(212, 9%, 46%, ${a})`;
 
@@ -318,9 +320,12 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		for (let i = 1; i < samples.length; i++) {
 			const a = samples[i - 1];
 			const b = samples[i];
-			const w = band * b.q;
-			if (w < 0.6) continue;
-			ctx.lineWidth = w;
+			// a step with exergy left keeps a core that can be seen (22 °C: 0.04 of a 14px band is
+			// 0.56px): the width runs from 1.5px at the least to the band at a share of 1, so the steps
+			// keep their order (14px band: 90 °C 4.2, 45 °C 2.8, 22 °C 2.0px); only the surroundings,
+			// with none, have no core
+			if (b.q <= 0) continue;
+			ctx.lineWidth = CORE + (band - CORE) * b.q;
 			const [ax, ay] = place(a, 0);
 			const [bx, by] = place(b, 0);
 			ctx.beginPath();
