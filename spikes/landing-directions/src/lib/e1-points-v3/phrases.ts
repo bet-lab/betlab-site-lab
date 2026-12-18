@@ -15,6 +15,8 @@ const IN_NAME = new Set(['of', 'for', 'and', 'on', 'in', 'de', 'the']);
 /** a word that makes the capitalized words around it an institution's name */
 const INSTITUTION =
 	/^(university|institute|school|college|laboratory|society|academy|centre|center|agency|ministry|foundation|department|dept|faculty|hospital)$/;
+/** possessives common inside names ('Women's University', 'Center for Women's Health', 'King's College') */
+const IN_NAME_POSSESSIVE = /^(women|men|children|king|queen|people)['\u2019]s$/;
 /** a word of capitals only (an institution's acronym: 'KAIST', 'MIT') */
 const ACRONYM = /^\p{Lu}{2,}$/u;
 /** Korean determiners, which stay with the word after them */
@@ -89,9 +91,14 @@ function tokens(text: string): string[] {
 			let b = i;
 			for (;;) {
 				if (/[,;:.]$/.test(ws[b]) || particle(ws[b])) break;
-				// a possessive goes on only into an institution's word ('University of King's College', but not
-				// 'Korea University's Hana Square' or 'University of Bath's Open Day')
-				if (/['\u2019]s$/u.test(strip(ws[b])) && (institution(ws[b]) || !run(b + 1).some(institution))) break;
+				// a possessive goes on only if it is common inside names or the capitalized words after it reach an
+				// institution's word ('Center for Women's Health', 'University of King's College'), and never after
+				// the institution's own word ('Korea University's | Hana Square', 'University of Bath's | Open Day')
+				if (
+					/['\u2019]s$/u.test(strip(ws[b])) &&
+					(institution(ws[b]) || !(IN_NAME_POSSESSIVE.test(bare(ws[b])) || run(b + 1).some(institution)))
+				)
+					break;
 				const join = ws[b + 1] === '&' ? 'and' : bare(ws[b + 1] ?? '');
 				// a capitalized word goes on the name, unless it is a joining or opening word ('AND', 'Of')
 				if (capital(ws[b + 1]) && !IN_NAME.has(join) && !OPEN.has(join)) {
