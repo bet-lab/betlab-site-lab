@@ -152,6 +152,23 @@
 			}
 		};
 
+		/** Look b, a frame whose thing gives light: the data texture read again through its mipmaps,
+		 *  on a unit of its own with a sampler that uses them (the unit that reads it as it is keeps its
+		 *  own filter) — the light the thing spills. Made the first time it is wanted, kept while the
+		 *  run lasts (the look can change and come back); no other look and no other frame pays for it. */
+		const spill = (c: WebGL2RenderingContext) => {
+			c.activeTexture(c.TEXTURE0 + filmUnit + 1);
+			c.bindTexture(c.TEXTURE_2D, textures[2]);
+			c.generateMipmap(c.TEXTURE_2D);
+			blur = c.createSampler();
+			c.samplerParameteri(blur, c.TEXTURE_MIN_FILTER, c.LINEAR_MIPMAP_LINEAR);
+			c.samplerParameteri(blur, c.TEXTURE_MAG_FILTER, c.LINEAR);
+			c.samplerParameteri(blur, c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE);
+			c.samplerParameteri(blur, c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE);
+			c.bindSampler(filmUnit + 1, blur);
+			c.uniform1i(c.getUniformLocation(prog!, 'uDataBlur'), filmUnit + 1);
+		};
+
 		const draw = (now: number) => {
 			raf = 0;
 			if (!gl || !run || !canvas) return;
@@ -196,7 +213,9 @@
 			gl.uniform1f(loc.uClip, clip);
 			gl.uniform1f(loc.uRead, shown);
 			gl.uniform1f(loc.uHasVideo, filmed && moving ? 1 : 0);
-			gl.uniform1f(loc.uTone, toneIndex(untrack(() => look.tone)));
+			const tone = untrack(() => look.tone);
+			if (tone === 'b' && GLOW[untrack(() => scene)] > 0 && !blur) spill(gl);
+			gl.uniform1f(loc.uTone, toneIndex(tone));
 			gl.uniform3f(loc.uInk, d.ink.l, d.ink.c, d.ink.h);
 			gl.uniform1f(loc.uHalo, GLOW[untrack(() => scene)]);
 			gl.uniform1f(loc.uLift, LIFT[untrack(() => scene)]);
@@ -377,20 +396,6 @@
 				});
 				filmUnit = names.length;
 				filmTex = texture(filmUnit, 'uVideo', null);
-				// The data texture read again through its mipmaps, on a unit of its own with a sampler that
-				// uses them (the unit that reads it as it is keeps its own filter): the light a coloured
-				// thing spills in look b.
-				const dataTex = textures[2];
-				c.activeTexture(c.TEXTURE0 + filmUnit + 1);
-				c.bindTexture(c.TEXTURE_2D, dataTex);
-				c.generateMipmap(c.TEXTURE_2D);
-				blur = c.createSampler();
-				c.samplerParameteri(blur, c.TEXTURE_MIN_FILTER, c.LINEAR_MIPMAP_LINEAR);
-				c.samplerParameteri(blur, c.TEXTURE_MAG_FILTER, c.LINEAR);
-				c.samplerParameteri(blur, c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE);
-				c.samplerParameteri(blur, c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE);
-				c.bindSampler(filmUnit + 1, blur);
-				c.uniform1i(c.getUniformLocation(prog!, 'uDataBlur'), filmUnit + 1);
 				const film = filmOf(untrack(() => scene));
 				c.uniform4f(loc.uFilm, film.box[0], film.box[1], film.box[2], film.box[3]);
 				c.uniform1f(loc.uMatte, film.matte);
