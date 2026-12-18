@@ -24,6 +24,15 @@
 	const choice = $derived(new URLSearchParams(site.search).get('layer'));
 	const layer = $derived<Layer>(choice === 'a' || choice === 'b' ? 'field' : choice === 'c' ? 'grain' : 'line');
 	const wide = $derived(choice === 'b' || choice === 'c');
+	// The written-out page has no query; this marks the root before the first paint when the address
+	// asks for the wider frame, and the mark is taken off once the page runs (the class takes over, and
+	// a later visit without the query must not keep it).
+	const WIDE_EARLY =
+		"<script>(function(){var l=new URLSearchParams(location.search).get('layer');if(l==='b'||l==='c')document.documentElement.setAttribute('data-e3-wide','')})()</" +
+		'script>';
+	$effect(() => {
+		document.documentElement.removeAttribute('data-e3-wide');
+	});
 	/** what an area's scene shows, for readers who cannot see it: as the layer is drawn */
 	const labelOf = (id: SceneId) => (layer === 'line' ? undefined : layerLabel[id]?.[layer]) ?? sceneLabel[id];
 
@@ -193,6 +202,8 @@
 
 <svelte:head>
 	<title>{t.siteTitle[lang]}</title>
+	<!-- the wider frame before the page's script has run, so the first paint is already the version asked for -->
+	{@html WIDE_EARLY}
 </svelte:head>
 
 <section class="scroll" class:wide bind:this={section} style:--end={END + 1} {@attach track}>
@@ -341,15 +352,15 @@
 	}
 	/* the wider frame: from a third of the window to its right and bottom edges, about 61 % of a 1440 × 900
 	   window (the first frame was 47 %); the narrow and tall windows below set their own frame */
-	.scroll.wide {
+	.scroll.wide,
+	:global(html[data-e3-wide]) .scroll {
 		--wide-l: 33vw;
 		--wide-r: 0px;
 		--wide-b: 0px;
-	}
-	.scroll.wide {
 		--fround: 0px;
 	}
-	.scroll.wide .frame {
+	.scroll.wide .frame,
+	:global(html[data-e3-wide]) .frame {
 		border-radius: 0;
 	}
 	.pin {
