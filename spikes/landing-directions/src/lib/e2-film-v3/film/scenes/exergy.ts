@@ -5,6 +5,8 @@ import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { plume, share } from '../physics.js';
 import { U, type Scene } from '../types.js';
+import { exergyA, exergyC } from './exergy-film.js';
+export { exTrialAlt } from './exergy-film.js';
 
 const M = meta.exergy;
 const frag = `${HEAD}
@@ -36,7 +38,7 @@ void main() {
 	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
-export const exergy: Scene = {
+const now: Scene = {
 	stem: 'exergy',
 	more: {},
 	frag,
@@ -71,4 +73,38 @@ export const exergy: Scene = {
 			}
 		};
 	}
+};
+
+/** `?ex=a|c` on the page's own address draws the steam another way (exergy-film.ts); without it, the
+ *  frame above. The site's links do not carry it. The address is read again whenever the frame is
+ *  built (FilmScene builds it again when the address asks for another version), but parsed only when
+ *  it has changed. */
+let seen: string | null = null;
+let chosen: Scene = now;
+const pick = (): Scene => {
+	if (typeof location === 'undefined') return now;
+	const search = location.search;
+	if (search !== seen) {
+		seen = search;
+		const v = new URLSearchParams(search).get('ex');
+		chosen = v === 'a' ? exergyA : v === 'c' ? exergyC : now;
+	}
+	return chosen;
+};
+
+export const exergy: Scene = {
+	get stem() {
+		return pick().stem;
+	},
+	get more() {
+		return pick().more;
+	},
+	get frag() {
+		return pick().frag;
+	},
+	// The same in every version: the steam is the same steam, in the same place.
+	focus: now.focus,
+	upright: now.upright,
+	ink: now.ink,
+	create: (gl, prog, shown, again) => pick().create(gl, prog, shown, again)
 };
