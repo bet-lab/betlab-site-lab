@@ -254,6 +254,8 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 	let samples: { x: number; y: number; q: number; tx: number; ty: number; steep: boolean }[] = [];
 	let streaks: { s: number; u: number }[] = [];
 	let grains: { s: number; u: number; r: number }[] = [];
+	/** per sample, the band's middle (x, y) */
+	let mid = new Float32Array(0);
 	/** per grain: x, y and its radius, negative for a red grain */
 	let spot = new Float32Array(0);
 	const mono = '500 12px "JetBrains Mono Variable", ui-monospace, monospace';
@@ -274,6 +276,12 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		band = Math.max(9, Math.min(22, v.dw * 0.015)) * (layer === 'grain' ? 1.5 : 1);
 		samples = [];
 		for (let d = 0; d <= length; d += 2) samples.push(at(d));
+		// the band's middle line is fixed for a box: placed once, read every frame
+		mid = new Float32Array(samples.length * 2);
+		samples.forEach((h, i) => {
+			mid[i * 2] = h.x;
+			mid[i * 2 + 1] = h.y + sink();
+		});
 		streaks = Array.from({ length: Math.round(length / 26) }, (_, i) => ({ s: (i / Math.round(length / 26)) * length, u: Math.random() - 0.5 }));
 		const n = Math.round((length * band) / 6);
 		grains = Array.from({ length: n }, () => ({ s: Math.random() * length, u: Math.random() - 0.5, r: 1.1 + Math.random() * 0.9 }));
@@ -311,7 +319,13 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 	};
 	/** the band lies on the parapet: its middle a little under the edge the path follows */
 	const sink = () => band * 0.5 + 1;
-	const place = (h: { x: number; y: number; tx: number; ty: number }, u: number) => [h.x - h.ty * u * band, h.y + h.tx * u * band + sink()] as const;
+	/** a place across the band (u from −½ to ½), written into one reused point */
+	const spotAt = { x: 0, y: 0 };
+	const place = (h: { x: number; y: number; tx: number; ty: number }, u: number) => {
+		spotAt.x = h.x - h.ty * u * band;
+		spotAt.y = h.y + h.tx * u * band + sink();
+		return spotAt;
+	};
 
 	const clear = () => {
 		front.save();
@@ -344,17 +358,15 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 		ctx.strokeStyle = GREY(0.62);
 		ctx.lineWidth = band;
 		ctx.beginPath();
-		samples.forEach((h, i) => {
-			const [x, y] = place(h, 0);
-			if (i) ctx.lineTo(x, y);
-			else ctx.moveTo(x, y);
-		});
+		for (let i = 0; i < samples.length; i++) {
+			if (i) ctx.lineTo(mid[i * 2], mid[i * 2 + 1]);
+			else ctx.moveTo(mid[0], mid[1]);
+		}
 		ctx.stroke();
 		// the exergy: the core, as wide as the step's share of the energy
 		ctx.lineCap = 'round';
 		ctx.strokeStyle = RED(0.96);
 		for (let i = 1; i < samples.length; i++) {
-			const a = samples[i - 1];
 			const b = samples[i];
 			// a step with exergy left keeps a core that can be seen (22 °C: 0.04 of a 14px band is
 			// 0.56px): the width runs from 1.5px at the least to the band at a share of 1, so the steps
@@ -362,19 +374,21 @@ const makeLadder: MakePainter = ({ front, frame, lang, layer }) => {
 			// with none, have no core
 			if (b.q <= 0) continue;
 			ctx.lineWidth = CORE + (band - CORE) * b.q;
-			const [ax, ay] = place(a, 0);
-			const [bx, by] = place(b, 0);
 			ctx.beginPath();
-			ctx.moveTo(ax, ay);
-			ctx.lineTo(bx, by);
+			ctx.moveTo(mid[i * 2 - 2], mid[i * 2 - 1]);
+			ctx.lineTo(mid[i * 2], mid[i * 2 + 1]);
 			ctx.stroke();
 		}
 		// what runs inside the band
 		ctx.lineCap = 'round';
 		ctx.lineWidth = Math.max(1.6, band * 0.16);
 		for (const p of streaks) {
-			const [x1, y1] = place(look(p.s), p.u * 0.8);
-			const [x0, y0] = place(look(Math.max(0, p.s - band * 1.4)), p.u * 0.8);
+			const head = place(look(p.s), p.u * 0.8);
+			const x1 = head.x;
+			const y1 = head.y;
+			const tail = place(look(Math.max(0, p.s - band * 1.4)), p.u * 0.8);
+			const x0 = tail.x;
+			const y0 = tail.y;
 			ctx.strokeStyle = 'rgba(255,255,255,0.42)';
 			ctx.beginPath();
 			ctx.moveTo(x0, y0);
