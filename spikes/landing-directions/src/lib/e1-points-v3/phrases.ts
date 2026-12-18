@@ -40,6 +40,9 @@ const last = (w: string | undefined) => w?.split('\u00a0').at(-1);
 /** a word with a Korean particle on it ('MIT와', 'University와'): a name ends with it */
 const particle = (w: string | undefined) => /[\u3131-\ud7a3]$/u.test(strip(last(w) ?? ''));
 
+/** a Korean determiner, also after an opening quote or bracket ('\u201c이') */
+const determiner = (w: string | undefined) => !!w && DETERMINER.has(w.replace(/^[("'\u2018\u201c]+/, ''));
+
 /** the words, with the ones that must not part joined by no-break spaces */
 function tokens(text: string): string[] {
 	const ws = text
@@ -121,10 +124,10 @@ function tokens(text: string): string[] {
 			out.splice(j);
 			out.push(ws.slice(a, b + 1).join('\u00a0'));
 			i = b;
-		} else if (DETERMINER.has(ws[i]) && i + 1 < ws.length) {
+		} else if (determiner(ws[i]) && i + 1 < ws.length) {
 			// determiners in a row go with the word after the last of them ('이 모든 건물에서')
 			let b = i + 1;
-			while (DETERMINER.has(ws[b]) && b + 1 < ws.length) b++;
+			while (determiner(ws[b]) && b + 1 < ws.length) b++;
 			out.push(ws.slice(i, b + 1).join('\u00a0'));
 			i = b;
 		} else out.push(ws[i]);
@@ -144,7 +147,7 @@ export type Piece = { text: string; keep: boolean };
 export function phrases(text: string, min = 12, max = 28): Piece[] {
 	// a run of white space that a line may break at becomes one space, also when a no-break space stands
 	// among it ('Heat, \u00a0 and'); a run of no-break spaces alone stays
-	text = text.replace(/\s*[^\S\u00a0\u2007\u202f]\s*/g, ' ').trim();
+	text = text.replace(/[\s\u0085]*(?:[^\S\u00a0\u2007\u202f]|\u0085)[\s\u0085]*/g, ' ').trim();
 	if (!text) return [];
 	const long = width(text) > 3 * max;
 	if (long) min = Math.max(min, 20);
@@ -184,10 +187,12 @@ export function phrases(text: string, min = 12, max = 28): Piece[] {
 		i--;
 	}
 	// (if even the last two words are wider than `max`, the column may be too narrow for them: the end is not
-	// tied, and its phrases stay as they are)
+	// tied, and its phrases stay as they are, or in a long text it is filled like the rest)
 	const tail = end.slice(i).join(' ');
 	if (words(tail) < 2 || width(tail) > max)
-		return [...pieces, ...groups.slice(k).map((g) => ({ text: g.join(' '), keep: width(g.join(' ')) <= max }))];
+		return long
+			? [...pieces, { text: end.join(' '), keep: false }]
+			: [...pieces, ...groups.slice(k).map((g) => ({ text: g.join(' '), keep: width(g.join(' ')) <= max }))];
 	const head = end.slice(0, i).join(' ');
 	const last = pieces.at(-1);
 	// one word left before them ('and') goes with the phrase before it, so it never stands on a line alone
