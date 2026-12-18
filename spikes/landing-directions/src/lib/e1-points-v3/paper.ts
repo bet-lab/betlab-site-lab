@@ -115,8 +115,16 @@ function part(g: string[][], max: number, min: number): Part {
 
 /** a text in parts: its phrases, and an end of two words or more and about `min` characters */
 function parts(s: string, max: number, min: number): Part[] {
-	// (a no-break space, as between a number and its unit, stays)
-	const ws = s.replace(/[^\S\u00a0]+/g, ' ').trim().split(' ').filter(Boolean);
+	// white space a line may break at (U+0085 too) is one space; a no-break space, as between a number and its
+	// unit, stays, even at either end; one standing alone between spaces goes with the word before it (or, at
+	// the start, the word after it), never on its own
+	const ws: string[] = [];
+	for (const w of s.replace(/(?:[^\S\u00a0]|\u0085)+/g, ' ').split(' ')) {
+		if (!w) continue;
+		const lone = (x: string) => /^[\u00a0 ]+$/.test(x);
+		if (ws.length && (lone(w) || lone(ws[ws.length - 1]))) ws[ws.length - 1] += ' ' + w;
+		else ws.push(w);
+	}
 	if (!ws.length) return [];
 	if (width(ws.join(' ')) <= max) return [{ text: ws.join(' '), keep: true }];
 	const gs = group(clusters(ws));

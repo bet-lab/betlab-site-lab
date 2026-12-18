@@ -10,10 +10,11 @@
 
 	let { parts }: { parts: Part[] } = $props();
 
-	const wide = (p: Part) => `w${Math.max(10, Math.ceil(p.em ?? 0))}`;
+	// (no class past 48em: such a phrase always runs on)
+	const wide = (p: Part) => (Math.ceil(p.em ?? 0) > 48 ? '' : ` w${Math.max(10, Math.ceil(p.em ?? 0))}`);
 </script>
 
-{#each parts as p, i (i)}{i ? ' ' : ''}{#if p.inner}<span class="soft {wide(p)}">{#each p.inner as q, j (j)}{j ? ' ' : ''}{#if q.keep}<span class="nw">{q.text}</span>{:else}{q.text}{/if}{/each}</span>{:else if p.keep}<span class="nw">{p.text}</span>{:else}{p.text}{/if}{/each}
+{#each parts as p, i (i)}{i ? ' ' : ''}{#if p.inner}<span class="soft{wide(p)}">{#each p.inner as q, j (j)}{j ? ' ' : ''}{#if q.keep}<span class="nw">{q.text}</span>{:else}{q.text}{/if}{/each}</span>{:else if p.keep}<span class="nw">{p.text}</span>{:else}{p.text}{/if}{/each}
 
 <style>
 	.nw {
