@@ -354,6 +354,25 @@
 	}
 }
 
+/* The looks (?tone=a|b|c): the head line carries its own band over a frame — dark enough at its words
+   for them (the language link at 0.78 the dimmest) to hold 4.5:1 over the brightest sky, and fading
+   out a little below its foot — so it reads wherever it stands over the film, the frames keep no band
+   of their own across their top, and the rest of the photograph keeps its blacks. */
+.e2v3[data-tone] header.top.dark:not(.slate, .solid)::before {
+	opacity: 1;
+	inset: 0 0 -84px 0;
+	background: linear-gradient(
+		to bottom,
+		rgb(11 15 19 / 0.68),
+		rgb(11 15 19 / 0.62) 40px,
+		rgb(11 15 19 / 0.45) 62px,
+		rgb(11 15 19 / 0.27) 84px,
+		rgb(11 15 19 / 0.13) 106px,
+		rgb(11 15 19 / 0.04) 128px,
+		rgb(11 15 19 / 0) 148px
+	);
+}
+
 /* The looks (?tone=a|b|c, tone.svelte.ts) on the frames that are pictures rather than film: the doors,
    the frames of the inner pages, the small signs. Both pictures are graded as the film's shader grades
    the photograph; the still with its colour is laid over the bare photograph by its colour alone, so

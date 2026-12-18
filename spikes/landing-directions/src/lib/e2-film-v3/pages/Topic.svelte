@@ -350,16 +350,15 @@
 			margin-top: 0;
 		}
 	}
-	/* The looks (?tone=): as on the landing's film, the shade stands only under the head line and round
-	   the words in their corner. */
+	/* The looks (?tone=): as on the landing's film, the shade stands only round the words in their
+	   corner; the head line carries its own band (e2.css). */
 	:global(.e2v3[data-tone]) .head .shade {
 		background:
-			radial-gradient(ellipse 60% 64% at 0% 100%, rgb(11 15 19 / 0.82), rgb(11 15 19 / 0.52) 44%, rgb(11 15 19 / 0) 100%),
-			linear-gradient(to bottom, rgb(11 15 19 / 0.5), rgb(11 15 19 / 0) 128px);
+			radial-gradient(ellipse 60% 64% at 0% 100%, rgb(11 15 19 / 0.82), rgb(11 15 19 / 0.52) 44%, rgb(11 15 19 / 0) 100%);
 	}
 	@media (max-width: 900px) and (orientation: portrait) {
 		:global(.e2v3[data-tone]) .head .shade {
-			background: linear-gradient(to bottom, rgb(11 15 19 / 0.55), rgb(11 15 19 / 0) 112px);
+			background: none;
 		}
 	}
 </style>
