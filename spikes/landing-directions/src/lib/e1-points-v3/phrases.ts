@@ -139,8 +139,9 @@ export type Piece = { text: string; keep: boolean };
  * at least 20 characters (a fair part of its long lines): its lines are long enough to break anywhere.
  */
 export function phrases(text: string, min = 12, max = 28): Piece[] {
-	// a run of spaces becomes one space, also when a no-break space stands among them ('Heat, \u00a0 and')
-	text = text.replace(/[ \t\r\n\u00a0]*[ \t\r\n][ \t\r\n\u00a0]*/g, ' ').trim();
+	// a run of white space that a line may break at becomes one space, also when a no-break space stands
+	// among it ('Heat, \u00a0 and'); a run of no-break spaces alone stays
+	text = text.replace(/\s*[^\S\u00a0\u2007\u202f]\s*/g, ' ').trim();
 	if (!text) return [];
 	const long = width(text) > 3 * max;
 	if (long) min = Math.max(min, 20);
