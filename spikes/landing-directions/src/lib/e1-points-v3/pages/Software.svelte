@@ -160,5 +160,9 @@
 		.data {
 			grid-template-columns: 1fr;
 		}
+		/* one column: a name may wrap rather than run past a narrow phone */
+		.area {
+			white-space: normal;
+		}
 	}
 </style>
