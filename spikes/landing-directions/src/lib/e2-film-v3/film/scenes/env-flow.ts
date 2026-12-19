@@ -404,8 +404,9 @@ export class Flow {
 		gl.bindBuffer(gl.ARRAY_BUFFER, keepBuf);
 		const keepActive = gl.getParameter(gl.ACTIVE_TEXTURE);
 		const keepFb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-		// Two empty pixels' worth until the canvas's size is known (fit).
-		[this.tex, this.fbo] = this.alloc(2, 2);
+		// Two empty pixels' worth until the canvas's size is known (fit): eight bits, which every context
+		// samples (as nothing, until a layer is drawn) whether or not it would draw into them.
+		[this.tex, this.fbo] = this.alloc(2, 2, false);
 		gl.bindFramebuffer(gl.FRAMEBUFFER, keepFb);
 		gl.activeTexture(keepActive);
 		gl.uniform1i(gl.getUniformLocation(main, 'uLayer'), UNIT_LAYER);
@@ -581,14 +582,6 @@ export class Flow {
 		let whole = true;
 		for (let i = 0; i < 2; i++) {
 			const t = gl.createTexture();
-			gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
-			gl.bindTexture(gl.TEXTURE_2D, t);
-			if (half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
-			else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 			const f = gl.createFramebuffer();
 			tex.push(t);
 			fbo.push(f);
@@ -599,6 +592,14 @@ export class Flow {
 				whole = false;
 				continue;
 			}
+			gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
+			gl.bindTexture(gl.TEXTURE_2D, t);
+			if (half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+			else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, f);
 			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
 			if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
