@@ -564,9 +564,9 @@
 		}
 	}
 	/* A standing section is some 55-70 px taller than the other charts (it grows with the width), and the frame
-	   gives that height up: in a window under 830 px, or one wide for its height (the frame is then cropped at the
+	   gives that height up: in a window under 840 px, or one wide for its height (the frame is then cropped at the
 	   top as well), it would push the tower's top in under the header, so there it gives way sooner. */
-	@media (max-width: 900px) and (orientation: portrait) and (max-height: 829px),
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 839px),
 		(max-width: 900px) and (orientation: portrait) and (min-aspect-ratio: 47/100) {
 		.stand .panel :global(svg) {
 			display: none;
