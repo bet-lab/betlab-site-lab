@@ -24,8 +24,8 @@
 // turned as these are, in hours.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
-import { U, loopAt, type Reading, type Run } from '../types.js';
-import { canvasSize, real } from './open-own.js';
+import { loopAt, type Reading, type Run } from '../types.js';
+import { real } from './open-own.js';
 
 /** The dots' colour (OKLCH), the same in the panel. */
 export const SUN_INK = { l: 0.85, c: 0.16, h: 80 };
@@ -89,6 +89,11 @@ void main() {
 	float r0 = max(0.7 * uDpr, 0.8), r1 = max(uDpr, 1.1);
 	vec2 f = gl_FragCoord.xy;
 	float ink = max(lattice(f, r0 * SPACE, r0, 0.0, 3.1), lattice(f, r1 * SPACE, r1, 1.0, 11.3));
+	// A dot stands by the surface under its centre; its edge pixels keep to that surface too, so none
+	// falls on the sky, a tree or a face the sun does not reach beside it: the pixel's own point of the
+	// data, and the one texel it lies in, must both reach the same threshold.
+	ivec2 ts = textureSize(uData, 0);
+	ink *= step(0.004, min(d.r, texelFetch(uData, min(ivec2(p * vec2(ts)), ts - 1), 0).r));
 	if (ink > 0.0) {
 		// Each dot stands out from its surface by the same amount (its difference in OKLab times its
 		// opacity), so dark glass does not look thicker with dots than sunlit brick: what differs from one
@@ -122,41 +127,67 @@ const say = {
 	day: { en: 'All day', ko: '하루 동안' }
 };
 
+/** The panel for each number now (whole W/m²) in each language: made the first time, then the same. */
+const readings: Record<Lang, Reading[]> = { en: [], ko: [] };
+const readingAt = (now: number, lang: Lang): Reading => {
+	let r = readings[lang][now];
+	if (!r) {
+		// The hour the photograph stands in is drawn as it is now, so the bar under the mark falls and
+		// rises with the number as the cloud's shadow passes.
+		const bars = HOURS.slice();
+		bars[Math.floor(HOUR)] = Math.min(now / PEAK, 1);
+		r = {
+			title: say.title[lang],
+			rows: [
+				[say.now[lang], `${now} W/m²`],
+				[say.day[lang], `${DAY.toFixed(2)} kWh/m²`]
+			],
+			chart: { kind: 'bars', bars, mark: HOUR / 24 }
+		};
+		readings[lang][now] = r;
+	}
+	return r;
+};
+
 export const sunlit = {
-	stem: 'own/open-e',
 	frag,
 	more: { uMore: 'm.png' } as Record<string, string>,
-	focus: [0.44, 0.62] as [number, number],
-	upright: [0.15, 0, 0.5, 1] as [number, number, number, number],
-	film: { box: [0, 0, 1, 1], matte: 0 },
-	ink: SUN_INK,
+	/** its own photograph (open.ts `Way.own`): files, framing, film and colour */
+	own: {
+		stem: 'own/open-e',
+		focus: [0.44, 0.62] as [number, number],
+		upright: [0.15, 0, 0.5, 1] as [number, number, number, number],
+		film: { box: [0, 0, 1, 1], matte: 0 },
+		ink: SUN_INK
+	},
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram): Run {
-		const u = U(gl, prog);
 		const drawn = real(gl);
-		let shade = 0;
+		const uDpr = drawn ? gl.getUniformLocation(prog, 'uDpr') : null;
+		// The canvas's pixel ratio, taken again only when its drawing buffer changes size.
+		let bw = 0;
+		let bh = 0;
+		// The cloud's shade now, kept in a typed array so a frame writes it without making a new number.
+		const shade = new Float64Array(1);
 		return {
-			frame(_t, _dt, clip) {
+			frame(t, dt, clip) {
 				if (!drawn) return;
-				gl.uniform1f(u('uDpr'), canvasSize(gl).ratio);
-				shade = loopAt(SHADE, clip);
+				if (gl.drawingBufferWidth !== bw || gl.drawingBufferHeight !== bh) {
+					const css = (gl.canvas as HTMLCanvasElement).clientWidth;
+					// A canvas not laid out yet has no CSS size to measure against: it counts as one device
+					// pixel to a CSS pixel and is measured again next frame.
+					gl.uniform1f(uDpr, css > 0 ? gl.drawingBufferWidth / css : 1);
+					if (css > 0) {
+						bw = gl.drawingBufferWidth;
+						bh = gl.drawingBufferHeight;
+					}
+				}
+				// The film's shade counts only while the film is on the frame: the frame then keeps time
+				// with the film's own place in its loop, where without it (before its first frame) the
+				// loop runs on the clock, t/5 seconds; with motion reduced nothing moves (dt is 0).
+				shade[0] = dt > 0 && clip !== (t / 5) % 1 ? loopAt(SHADE, clip) : 0;
 			},
 			reading(lang: Lang): Reading {
-				// The film's shade counts only while the film is on the frame (not before its first
-				// frame, nor with motion reduced).
-				const filmed = drawn && gl.getUniform(prog, u('uHasVideo')) > 0.5;
-				const now = BEAM * (1 - (filmed ? shade : 0)) + SKY;
-				// The hour the photograph stands in is drawn as it is now, so the bar under the mark falls and
-				// rises with the number as the cloud's shadow passes.
-				const bars = HOURS.slice();
-				bars[Math.floor(HOUR)] = Math.min(now / PEAK, 1);
-				return {
-					title: say.title[lang],
-					rows: [
-						[say.now[lang], `${Math.round(now)} W/m²`],
-						[say.day[lang], `${DAY.toFixed(2)} kWh/m²`]
-					],
-					chart: { kind: 'bars', bars, mark: HOUR / 24 }
-				};
+				return readingAt(Math.round(BEAM * (1 - shade[0]) + SKY), lang);
 			}
 		};
 	}

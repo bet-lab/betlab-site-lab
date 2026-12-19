@@ -97,6 +97,13 @@ type Way = {
 	readonly upright?: [number, number, number, number];
 	readonly film?: { box: readonly number[]; matte: number };
 	readonly ink?: { l: number; c: number; h: number };
+	readonly own?: {
+		readonly stem?: string;
+		readonly focus?: [number, number];
+		readonly upright?: [number, number, number, number];
+		readonly film?: { box: readonly number[]; matte: number };
+		readonly ink?: { l: number; c: number; h: number };
+	};
 };
 const INK = { l: 0.62, c: 0.19, h: 30 };
 let seen: string | null = null;
@@ -133,7 +140,7 @@ export const openTrialAlt: Record<'a' | 'b' | 'c' | 'e', { en: string; ko: strin
 
 export const open: Scene = {
 	get stem() {
-		return way().stem ?? 'open';
+		return way().own?.stem ?? way().stem ?? 'open';
 	},
 	get more() {
 		return way().more;
@@ -142,17 +149,17 @@ export const open: Scene = {
 		return way().frag;
 	},
 	get focus() {
-		return way().focus ?? [0.4, 0.74];
+		return way().own?.focus ?? way().focus ?? [0.4, 0.74];
 	},
 	get upright() {
-		return way().upright ?? [0.03, 0, 0.5, 1];
+		return way().own?.upright ?? way().upright ?? [0.03, 0, 0.5, 1];
 	},
 	get film() {
-		return way().film;
+		return way().own?.film ?? way().film;
 	},
 	// way c lays one pale tint on the units, and its reading and light take that colour too
 	get ink() {
-		return way().ink ?? (way() === byLoad ? LOAD_INK : INK);
+		return way().own?.ink ?? way().ink ?? (way() === byLoad ? LOAD_INK : INK);
 	},
 	create(gl, prog, shown, again) {
 		return way().create(gl, prog, shown, again);
