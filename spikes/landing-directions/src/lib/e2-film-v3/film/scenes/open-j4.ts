@@ -276,8 +276,9 @@ type Ring = { ax: number; ay: number; rx: number; ry: number };
 const hits = (b: number[] | null, x0: number, y0: number, sw: number, sh: number) => !!b && x0 + sw > b[0] && x0 < b[2] && y0 + sh > b[1] && y0 < b[3];
 const within_ = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 /** Where the note stands beside a ring, and the hairline to it: the first of these that is clear — beside
- *  it on the wider side, beside it on the other, below it, above it — where clear is on the frame and below
- *  the page's head, covering neither the ring nor the page's words; or, if none is, the first. The shader
+ *  it on the wider side, beside it on the other, below it, above it — where clear is inside the frame by its
+ *  margin (which the picture's slight zoom as the page scrolls does not eat) and below the page's head,
+ *  covering neither the ring nor the page's words; or, if none is, the first. The shader
  *  draws it where this says (uNote, uLead). */
 function place(o: Room, r: Ring) {
 	const { w, h, ratio, nw, nh, m, top } = o;
@@ -298,10 +299,10 @@ function place(o: Room, r: Ring) {
 	const wide = r.ax < 0.5 * w;
 	const ways = [beside(wide), beside(!wide), across(true), across(false)];
 	const ok = (c: { x0: number; y0: number }) =>
-		c.x0 >= 0 &&
-		c.x0 + nw <= w &&
+		c.x0 >= m - 0.5 &&
+		c.x0 + nw <= w - m + 0.5 &&
 		c.y0 >= top - 0.5 &&
-		c.y0 + nh <= h &&
+		c.y0 + nh <= h - m + 0.5 &&
 		!hits(own, c.x0, c.y0, nw, nh) &&
 		!hits(o.copy, c.x0, c.y0, nw, nh) &&
 		!hits(o.avoid, c.x0, c.y0, nw, nh);
@@ -469,8 +470,12 @@ export const openJ4 = {
 					const { w, h, ratio, cssW, cssH } = canvasSize(gl);
 					const upright = !!held?.matches;
 					const panel = upright ? undefined : document.querySelector('.readout')?.getBoundingClientRect();
-					const head = upright ? undefined : document.querySelector('h1.t-page')?.getBoundingClientRect();
-					const k = `${w}x${h}@${ratio}:${cssW}x${cssH}:${upright}:${panel ? Math.round(panel.bottom) : '-'}:${head ? Math.round(head.bottom) : '-'}`;
+					const head = upright ? null : document.querySelector('h1.t-page');
+					// where the panel and the headline with its line beneath stand on the canvas: the note keeps off them
+					const box = (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
+					const rel = (b?: DOMRect) => (b ? [b.left - box.left, b.top - box.top, b.right - box.left, b.bottom - box.top].map(Math.round).join(',') : '-');
+					const words = [head, head?.nextElementSibling].map((el) => rel(el?.getBoundingClientRect())).join(';');
+					const k = `${w}x${h}@${ratio}:${cssW}x${cssH}:${upright}:${rel(panel)}:${words}`;
 					if (k !== sized) {
 						sized = k;
 						space = roomOf(w, h, ratio, cssW, cssH, cssW <= 900, upright, panel);
