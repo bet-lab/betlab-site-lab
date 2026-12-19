@@ -43,5 +43,4 @@ export const filmOf = (id: SceneId) => {
 	return { box: m.film, matte: m.matte };
 };
 
-/** The window a phone held upright is: the frame stands over the words rather than behind them. */
-export const UPRIGHT = '(max-width: 900px) and (orientation: portrait)';
+export { UPRIGHT } from './upright.js';
