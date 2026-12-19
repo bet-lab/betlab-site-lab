@@ -5,6 +5,7 @@
 import type { MakePainter, Pt, View } from '../scenes.js';
 import { px } from '../scenes.js';
 import { QUIET, makeQuiet, type Quiet } from './ai-quiet.js';
+import { makeAIIso } from './ai-iso.js';
 
 type Layout = { roofs: Pt[]; a: Pt[]; b: Pt[]; out: Pt; line: { y: number; amp: number } };
 
@@ -286,6 +287,7 @@ const makeForecast: MakePainter = (setup) => {
 	const F = FAN[frame];
 	// the quieter versions (physics/ai-quiet.ts); a letter drawn by neither is drawn as the default
 	if (QUIET.includes(trial)) return makeQuiet(setup, trial as Quiet, L.roofs, F);
+	if (trial === 'i' || trial === 'j') return makeAIIso(setup);
 	const kind: 'a' | 'b' | 'c' = trial === 'b' || trial === 'c' ? trial : AI_DEFAULT;
 	let view: View | undefined;
 	let roofs: [number, number][] = [];

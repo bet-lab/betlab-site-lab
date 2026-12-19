@@ -148,7 +148,19 @@ export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${
  * the areas' pages and cards keep the scene's photograph.
  */
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
-export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {};
+export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
+	// the axonometric versions (physics/iso.ts): a render each, the tall frame cut from the wide one;
+	// kept: the house and the ground down to its fade (renewables); the drawing above the campus and the roofs
+	// under it, the drawing first where the box is too low for both (AI)
+	renew: {
+		i: { stem: 'renew-iso-i', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.2, 0.72], x: [0.16, 0.82] }, V: { y: [0.24, 0.85] } } },
+		j: { stem: 'renew-iso-j', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.12, 0.76], x: [0.14, 0.855] }, V: { y: [0.3, 0.85] } } }
+	},
+	ai: {
+		i: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.05, 0.6], x: [0.11, 0.89] }, V: { y: [0.16, 0.5] } } },
+		j: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.09, 0.62], x: [0.17, 0.84] }, V: { y: [0.19, 0.45] } } }
+	}
+};
 
 export type PainterSetup = {
 	layer: Layer;
