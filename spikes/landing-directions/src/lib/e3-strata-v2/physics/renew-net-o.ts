@@ -63,7 +63,7 @@ const FLOORS: readonly (readonly [number, number])[] = [
 const ROOFS: readonly (readonly [number, number, number, number, number, boolean])[] = [
 	[-38, -26, -22, -11, 7.4, true],
 	[-54, -42, -23, -11, 6.8, true],
-	[-72, -59, -22, -11, 9.6, false],
+	[-72, -59, -22, -11, 9.6, true],
 	[-72, -50, -60, -32, 15.5, false],
 	[-48, -32, -60, -32, 15.5, true],
 	[-22, 0, -56, -28, 15.5, false]
@@ -106,7 +106,7 @@ type Node = { x: number; take: number; sun: number; house: number };
 const NODES: readonly Node[] = [
 	{ x: -112, take: 0.8, sun: 0.5, house: -1 },
 	{ x: -92, take: 0.8, sun: 0.5, house: -1 },
-	{ x: -65.5, take: 1, sun: 0, house: 2 },
+	{ x: -65.5, take: 1, sun: 1, house: 2 },
 	{ x: -48, take: 1, sun: 1, house: 1 },
 	{ x: -40, take: 2.2, sun: 1, house: -1 },
 	{ x: -32, take: 1, sun: 1, house: 0 }
@@ -649,7 +649,8 @@ export const makeRenewNetO: MakePainter = ({ back, front }) => {
 					mid[2] = A0[2];
 					ln.at(mid, r);
 					const y = TOP + (-70 - TOP) * ((i - 0.5) / n);
-					const a = deep(y, 12, 62) * (grout ? 0.34 : (pass === 2 ? 0.55 : 0.95) * (0.18 + 0.82 * fa));
+					// the legs' colour turns where the field's heat turns: they fade out through it rather than flip
+					const a = deep(y, 12, 62) * (grout ? 0.34 : (pass === 2 ? 0.55 : 0.95) * (0.18 + 0.82 * fa) * clamp(fa / 0.12));
 					if (a > 0.01) {
 						ctx.globalAlpha = a;
 						ctx.beginPath();
@@ -667,7 +668,7 @@ export const makeRenewNetO: MakePainter = ({ back, front }) => {
 		for (let k = 0; k < NODES.length; k++) {
 			const x = NODES[k].x;
 			const a = clamp(Math.abs(give[k]) / 1.6) * farFade(x - FAR);
-			if (a < 0.02) continue;
+			if (a < 0.005) continue;
 			for (let u = 0; u < 2; u++) {
 				ctx.strokeStyle = u ? COOL_S : WARM_S;
 				const y = u ? YC : YW;
@@ -680,7 +681,7 @@ export const makeRenewNetO: MakePainter = ({ back, front }) => {
 					B0[2] = -(i + 1) * 0.8;
 					ln.at(A0, q);
 					ln.at(B0, r);
-					ctx.globalAlpha = (0.2 + 0.6 * a) * (1 - i / 4);
+					ctx.globalAlpha = (0.2 + 0.6 * a) * clamp(a / 0.1) * (1 - i / 4);
 					ctx.beginPath();
 					ctx.moveTo(q[0], q[1]);
 					ctx.lineTo(r[0], r[1]);
