@@ -2,16 +2,16 @@
 // hour, apartment slabs and three office towers, seen from a drone a little above them. The wind is
 // drawn as thousands of fine trails of air: it runs along the streets, speeds round the towers'
 // corners and turns in eddies behind them. The trails follow a flow computed over the buildings that
-// stand in the photograph (their footprints and heights read off it), at several heights from the
-// pavement to above the towers, and are laid back into the photograph's own perspective. Only the low
-// air is drawn (the streets and squares, up to the lower roofs): air that passes behind a building is
+// stand in the photograph (their footprints and heights read off it), at 4 and 30 m above the
+// pavement, and are laid back into the photograph's own perspective. Only the low air is drawn (the
+// streets and squares, up to the lower roofs): air that passes behind a building is
 // hidden by it, and air seen against a wall taller than it fades, so no trail crosses a tower's face.
 // One cool pale colour, brighter where the air is faster.
 //
 // Files (own/open-h…, MEDIA.md): the photograph and its plate; `-d.png` empty (the frame draws its
 // own); `-z.png` how far from the camera the photograph's surface is at each pixel (metres × 10, red
-// the high byte, green the low), for hiding the trails behind buildings; `-wind-ped|mid|high.png` the
-// flow at 4, 30 and 80 m above the ground, frames of one loop side by side (red and green the two
+// the high byte, green the low), for hiding the trails behind buildings; `-wind-ped|mid.png` the
+// flow at 4 and 30 m above the ground, frames of one loop side by side (red and green the two
 // components of the velocity, 128 + 40 × it over the wind upstream; blue in `-wind-ped` the height of
 // the buildings, m / 2); `.mp4` two panels, the change the cars and trees make to the picture (left,
 // 0.5 + half of it) and a matte of where they are (right).
@@ -40,11 +40,10 @@ const CAM = {
 /** The flow's grid: its first axis along the wind, cells of 4 m (the wind comes from the left of the
  *  frame and leaves to its right, a little toward the camera). */
 const GRID = { w: [0.6222441255753677, -0.7828232547561077], b: [0.7828232547561077, 0.6222441255753677], A0: -782.4649218779912, B0: 190.14213848129782, NA: 322, NB: 222, cell: 4 } as const;
-/** The flow's three heights (m) and its frames in one loop (the two lower ones every second frame). */
+/** The flow's heights the trails are drawn at (m), and its frames in one loop. */
 const LAYERS = [
 	{ end: 'wind-ped.png', z: 4, frames: 32 },
-	{ end: 'wind-mid.png', z: 30, frames: 32 },
-	{ end: 'wind-high.png', z: 80, frames: 64 }
+	{ end: 'wind-mid.png', z: 30, frames: 32 }
 ] as const;
 const COLS = 8;
 /** Grid cells a trail moves in a second at the speed of the wind upstream, and the loop's frames in a
@@ -382,12 +381,11 @@ export const openH = {
 			const ft = t * FPS;
 			// between the two heights it lies between
 			const L = LAYERS;
-			let a = 2;
-			let b = 2;
+			let a = 1;
+			let b = 1;
 			let w = 0;
 			if (z <= L[0].z) a = b = 0;
 			else if (z <= L[1].z) (a = 0), (b = 1), (w = (z - L[0].z) / (L[1].z - L[0].z));
-			else if (z <= L[2].z) (a = 1), (b = 2), (w = (z - L[1].z) / (L[2].z - L[1].z));
 			const fa = fields[a];
 			const fb = fields[b];
 			sample(fa, (ft * fa.frames) / 64, x, y, vel, 1 - w);
