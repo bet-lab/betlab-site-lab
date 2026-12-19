@@ -3,13 +3,16 @@
 // rejecting now, and the air above the row wavers with that heat.
 //
 // `?open=a|b|c` on the page's address draws the frame another way instead (open-thermal.ts,
-// open-plume.ts, open-load.ts); without it the frame is drawn as below. The address is read when the
+// open-plume.ts, open-load.ts), and `?open=d|e` as a scene of its own photograph (open-d.ts snow
+// melted off roofs, open-e.ts sunlight on walls); without it the
+// frame is drawn as below. The address is read when the
 // frame is built, so a link that leaves it off shows the frame as below again.
 import { media } from '../../context.js';
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, rng, type Run, type Scene } from '../types.js';
 import { LOAD_INK, load as byLoad } from './open-load.js';
+import { sunlit, sunlitAlt } from './open-e.js';
 import { plume } from './open-plume.js';
 import { thermal } from './open-thermal.js';
 import { openD, openDAlt } from './open-d.js';
@@ -98,6 +101,8 @@ type Way = {
 const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
 const UPRIGHT: [number, number, number, number] = [0.03, 0, 0.5, 1];
+/** The other ways of drawing the frame, by the address's letter. */
+const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit };
 let seen: string | null = null;
 let picked: Way = now;
 /** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
@@ -108,14 +113,13 @@ const way = (): Way => {
 	if (s !== seen) {
 		seen = s;
 		const v = new URLSearchParams(s).get('open');
-		picked = v === 'a' ? thermal : v === 'b' ? plume : v === 'c' ? byLoad : now;
-		if (v === 'd') picked = openD;
+		picked = v !== null && Object.hasOwn(WAYS, v) ? WAYS[v] : now;
 	}
 	return picked;
 };
 
 /** The ways with a photograph of their own, by the address's letter. */
-const OWN_WAYS: Record<string, Way> = { d: openD };
+const OWN_WAYS: Record<string, Way> = Object.fromEntries(Object.entries(WAYS).filter(([, w]) => w.own));
 /** Lines the page runs as it is read, right after the frame's two pictures. The page is written out
  *  ahead of time, without the address, and keeps the pictures it finds when it starts to run: a way
  *  with a photograph of its own (`own`) puts its stem in their place there, before the frame is drawn,
@@ -126,7 +130,7 @@ export const openEarly = () => {
 };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd', { en: string; ko: string }> = {
+export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e', { en: string; ko: string }> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -139,7 +143,8 @@ export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd', { en: string; ko: strin
 		en: "A row of condensing units on a rooftop above a city under an overcast sky. They take one pale warm tint together, deepening as the building's cooling load rises through a summer day and fading at night, with the hour and the load beside them.",
 		ko: '흐린 하늘 아래 도시 위 옥상에 늘어선 실외기들. 모두 함께 옅고 따뜻한 한 색으로 물들어, 여름 하루 동안 건물의 냉방 부하가 오르면 짙어지고 밤에는 옅어진다. 옆에 시각과 부하가 나온다.'
 	},
-	d: openDAlt
+	d: openDAlt,
+	e: sunlitAlt
 };
 
 export const open: Scene = {
