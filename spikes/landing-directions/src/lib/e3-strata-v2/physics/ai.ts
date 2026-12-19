@@ -5,6 +5,7 @@
 import type { MakePainter, Pt, View } from '../scenes.js';
 import { px } from '../scenes.js';
 import { QUIET, makeQuiet, type Quiet } from './ai-quiet.js';
+import { makeAIDepth } from './ai-depth.js';
 
 type Layout = { roofs: Pt[]; a: Pt[]; b: Pt[]; out: Pt; line: { y: number; amp: number } };
 
@@ -51,6 +52,8 @@ type Pulse = { path: [number, number][]; at: number; up: boolean; roof: number }
 type Ripple = { x: number; y: number; t: number };
 
 export const makeAI: MakePainter = (setup) => {
+	// the forecast in the photograph's own perspective (physics/ai-depth.ts)
+	if (setup.layer !== 'line' && (setup.trial === 'k' || setup.trial === 'l')) return makeAIDepth(setup);
 	if (setup.layer !== 'line') return makeForecast(setup);
 	const { front, frame } = setup;
 	const L = LAYOUT[frame];

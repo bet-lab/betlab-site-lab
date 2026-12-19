@@ -73,6 +73,14 @@ const AI: Partial<Record<Exclude<Trial, ''>, Text>> = {
 	g: {
 		en: 'An office complex seen from above, with its load across the sky. Soft light rises from the rooftop machines and gathers at the present, flows ahead as a glow that widens with the distance from now, then falls back down to the machines as a fine line, and their roofs take the light: one slow breath.',
 		ko: '위에서 본 사무 건물 단지와 하늘을 가로지르는 부하. 지붕의 기기들에서 부드러운 빛이 올라와 지금의 점에 모이고, 앞으로 흘러가며 멀어질수록 넓어지는 빛의 띠가 됩니다. 그 빛이 가는 선으로 다시 기기들에 내려앉아 지붕이 밝아집니다. 느린 숨 한 번처럼.'
+	},
+	k: {
+		en: 'An avenue of office blocks seen from high above, with machines on their roofs. Over the middle of the avenue stands the block’s load: near at hand, the hours measured, a pale veil standing in the avenue like glass, its top line marked at each hour; ahead, down the avenue into the haze, a soft band of the loads that may come, wider with the hours. Faint lines join the present to each machine. Fine grains rise from the machines and gather at the present, which brightens; the forecast’s middle line is drawn on down the avenue, the lines down to the machines grow bright, and each roof takes a ring of light. Then an hour passes, and it all moves one hour nearer.',
+		ko: '높은 곳에서 내려다본 사무 건물의 거리와 지붕 위 기기들. 거리 한가운데에 단지의 부하가 서 있습니다. 가까이에는 잰 시간들이 거리에 선 유리 같은 옅은 막으로 서 있고, 그 윗선에는 시간마다 점이 찍혀 있습니다. 그 앞으로는 거리를 따라 안개 속까지 앞으로 올 수 있는 부하가 부드러운 띠로 이어집니다. 띠는 먼 시간일수록 넓어집니다. 지금의 점과 기기들은 옅은 선으로 이어져 있습니다. 기기들에서 고운 알갱이가 올라와 지금의 점에 모이면 그 점이 밝아지고, 예측의 가운뎃선이 거리를 따라 그어집니다. 이어서 기기로 내려가는 선이 밝아지고, 지붕마다 빛의 고리가 번집니다. 그러고 나면 한 시간이 지나 모두가 한 칸 다가옵니다.'
+	},
+	l: {
+		en: 'An avenue of office blocks seen from high above, with machines on their roofs. Over each roof with machines, their readings rise as fine grains and gather at a point on a fine axis of the hours: behind it a fine line of ink, the hours measured; ahead of it, the next hours spread out as a pale cloud of fine blue grains, narrow at the present and wider ahead, with its middle and its edges drawn through. Then blue grains fall back onto the machines, and their roof takes a ring of light. The buildings take their turns, near and far.',
+		ko: '높은 곳에서 내려다본 사무 건물의 거리와 지붕 위 기기들. 기기가 있는 지붕마다 잰 값이 고운 알갱이로 올라와 한 점에 모입니다. 그 점은 시간의 가는 축 위에 있습니다. 점 뒤로는 잰 시간들이 가는 먹선으로 이어지고, 앞으로는 다음 시간들이 고운 파란 알갱이의 옅은 구름으로 퍼집니다. 구름은 지금 가까이에서 좁고 먼 시간일수록 넓으며, 그 가운데와 가장자리에 선이 지나갑니다. 이어서 파란 알갱이가 기기들에 내려앉고, 그 지붕에 빛의 고리가 번집니다. 가까운 건물과 먼 건물이 차례로 이어 갑니다.'
 	}
 };
 
@@ -88,6 +96,14 @@ const GEO = {
 	c: {
 		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. The ground under the houses turns warm in summer, when they put their heat into it, and cool in winter, when they take it back; the season is named above the cut.',
 		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 여름에는 집의 열을 땅에 넣어 땅이 따뜻해지고, 겨울에는 그 열을 꺼내 써 땅이 식습니다. 지금의 계절이 땅 위에 적혀 있습니다.'
+	},
+	k: {
+		en: 'A house on a lawn, seen from above at the corner of a block of ground cut away beneath it. Boreholes go down through the ground, two in the front cut and one in the side, each with its pipe loop, and pipes under the lawn join them to the house. In summer the pipes run orange as the house puts its heat into the ground, and the cut faces warm round each borehole; in winter they run blue as it takes the heat back, the ground cools round them, and frost settles on the lawn. Each season’s warmth or cold spreads out slowly from the boreholes, later than the season.',
+		ko: '잔디밭 위의 집과, 그 아래 모서리를 잘라 보인 땅 덩어리를 위에서 비스듬히 본 모습. 보어홀이 땅속으로 내려가는데, 둘은 앞 단면에, 하나는 옆 단면에 있고, 저마다 U자 관이 들어 있습니다. 잔디 아래의 관이 이들을 집과 잇습니다. 여름에는 집의 열을 땅에 넣어 관이 주황으로 흐르고, 단면의 땅이 보어홀 둘레부터 데워집니다. 겨울에는 그 열을 꺼내 써 관이 파랗게 흐르고, 둘레의 땅이 식으며 잔디에 서리가 내립니다. 계절의 온기와 냉기는 계절보다 늦게, 보어홀에서 천천히 번져 나갑니다.'
+	},
+	l: {
+		en: 'A house on a lawn, seen from above at the corner of a block of ground cut away beneath it. Below the topsoil the cut gives way to a drawing of the same ground: its strata as fine lines along the two faces, four boreholes with their pipe loops going down, one of them inside the block, and round each, on the faces, lines of equal temperature. In summer the pipes run orange and warm lines gather round them; in winter they run blue, cold lines gather instead, frost settles on the lawn, and the last season’s lines move slowly outwards.',
+		ko: '잔디밭 위의 집과, 그 아래 모서리를 잘라 보인 땅 덩어리를 위에서 비스듬히 본 모습. 겉흙 아래에서 단면은 같은 땅을 그린 선화로 바뀝니다. 두 단면을 따라 지층이 가는 선으로 이어지고, U자 관이 든 보어홀 넷이 내려가며, 그 가운데 하나는 덩어리 안쪽에 있습니다. 단면 위 보어홀마다 둘레에는 온도가 같은 곳을 잇는 선들이 있습니다. 여름에는 관이 주황으로 흐르고 따뜻한 선들이 관 둘레에 모입니다. 겨울에는 관이 파랗게 흐르고 차가운 선들이 대신 모이며 잔디에 서리가 내립니다. 지난 계절의 선들은 천천히 바깥으로 물러납니다.'
 	}
 };
 

@@ -148,7 +148,22 @@ export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${
  * the areas' pages and cards keep the scene's photograph.
  */
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
-export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {};
+export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
+	// the house on its cut-away block, seen from above at three quarters (physics/renew-depth.ts): the
+	// house, its pipes and the top of the cut faces kept in view, the corner first (a low box keeps the
+	// house and the corner; the tall photograph in a box lower still, 441 × 441, the house's lower floor)
+	renew: {
+		k: { stem: 'renew-depth-k', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } },
+		l: { stem: 'renew-depth-l', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } }
+	},
+	// the avenue of office blocks from high above (physics/ai-depth.ts): the present over the avenue and
+	// the roofs with their machines kept in view (a low box keeps the upper roofs, over the nearest one;
+	// the tall photograph in a low box, 441 × 441 or 900 × 900, keeps the present and the middle roofs)
+	ai: {
+		k: { stem: 'ai-depth', focus: { L: [0.4, 0.55], V: [0.45, 0.6] }, keep: { L: { y: [0.14, 0.64], x: [0.1, 0.85] }, V: { y: [0.4, 0.66], x: [0.05, 0.9] } } },
+		l: { stem: 'ai-depth', focus: { L: [0.4, 0.55], V: [0.45, 0.6] }, keep: { L: { y: [0.14, 0.64], x: [0.1, 0.85] }, V: { y: [0.4, 0.66], x: [0.05, 0.9] } } }
+	}
+};
 
 export type PainterSetup = {
 	layer: Layer;

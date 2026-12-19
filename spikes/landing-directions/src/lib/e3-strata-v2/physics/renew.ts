@@ -5,6 +5,7 @@
 // the warm and the cool ground balance over the cycle.
 import type { MakePainter, View } from '../scenes.js';
 import { px } from '../scenes.js';
+import { makeRenewDepth } from './renew-depth.js';
 
 type Place = { houses: number[][]; top: number; pipe: number; bottom: number; risers: number[] };
 
@@ -38,6 +39,8 @@ const warm = (a: number) => `hsla(${WARM}, 88%, 56%, ${a})`;
 const cool = (a: number) => `hsla(${COOL}, 70%, 62%, ${a})`;
 
 export const makeRenew: MakePainter = (setup) => {
+	// the ground in the photograph's own perspective (physics/renew-depth.ts)
+	if (setup.layer !== 'line' && (setup.trial === 'k' || setup.trial === 'l')) return makeRenewDepth(setup);
 	if (setup.layer !== 'line') return makeGround(setup);
 	const { front, frame } = setup;
 	const P = PLACES[frame];
