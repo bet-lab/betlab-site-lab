@@ -69,8 +69,8 @@ const ROOFS: readonly (readonly [number, number, number, number, number, boolean
 	[-22, 0, -56, -28, 15.5, false]
 ];
 /** the park's lawn (frost in winter), less the playground */
-const LAWN = { x0: -19.5, x1: -0.4, z0: -22, z1: -0.4 };
-const PLAY = { x0: -14.5, x1: -4.5, z0: -16.5, z1: -5.5 };
+const LAWN = { x0: -20, x1: -0.2, z0: -23, z1: -0.2 };
+const PLAY = { x0: -13.9, x1: -5.1, z0: -15.9, z1: -6.1 };
 
 /** the main's path from the street's far end to the office's heat pump, as pieces with their distance (m) */
 type Piece = { a: V3; b: V3; d0: number; d1: number };
@@ -397,7 +397,7 @@ export const makeRenewNetO: MakePainter = ({ back, front }) => {
 				if (h.kind < 2) continue;
 				const [x, y, z] = h.p;
 				if (h.kind === 3 && y > BASE.y - 0.4 && z > BASE.z0 && z < BASE.z1) continue;
-				const a = taper(y) * deep(y, 8, 24);
+				const a = taper(y) * deep(y, 12, 60);
 				if (a <= 0.002) continue;
 				let n = 0;
 				for (const [bx, bz] of HOLES) {
@@ -512,17 +512,21 @@ export const makeRenewNetO: MakePainter = ({ back, front }) => {
 			const roof = ROOFS[n.house];
 			ln.at([n.x, 1.4, roof[3] + 0.2], q);
 			const s = ln.scale(q[2]);
-			return glowOf(ctx, q[0], q[1], 3.6 * s, 2.6 * s, 0.75);
+			return glowOf(ctx, q[0], q[1], 4.2 * s, 3.0 * s, 0.85);
 		});
 		roofs = ROOFS.map(([x0, x1, z0, z1, h]) => {
 			ln.at([(x0 + x1) / 2, h + 0.9, (z0 + z1) / 2], q);
 			const cx = q[0];
 			const cy = q[1];
-			ln.at([x0, h + 0.9, z1], r);
-			ln.at([x1, h + 0.9, z0], mid);
-			const rx = Math.max(Math.abs(r[0] - cx), Math.abs(mid[0] - cx));
-			const ry = Math.max(Math.abs(r[1] - cy), Math.abs(mid[1] - cy));
-			return glowOf(ctx, cx, cy, 0.9 * rx, 0.9 * ry, 0.62);
+			// the roof's reach on screen, from all four corners (two of them alone can sit level with the middle)
+			let rx = 1;
+			let ry = 1;
+			for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z1]]) {
+				ln.at([x, h + 0.9, z], r);
+				rx = Math.max(rx, Math.abs(r[0] - cx));
+				ry = Math.max(ry, Math.abs(r[1] - cy));
+			}
+			return glowOf(ctx, cx, cy, 0.8 * rx, 0.8 * ry, 0.62);
 		});
 		ln.at(PUMP, q);
 		const s = ln.scale(q[2]);
@@ -567,11 +571,11 @@ export const makeRenewNetO: MakePainter = ({ back, front }) => {
 		for (let i = 0, k = 0; i < NODES.length; i++) {
 			if (NODES[i].house < 0) continue;
 			const took = Math.max(0, -give[i]) / 1.15;
-			glow(ctx, entries[k++], 'warm', 0.9 * took);
+			glow(ctx, entries[k++], 'warm', clamp(1.2 * took));
 		}
 		for (let i = 0; i < ROOFS.length; i++) {
-			if (ROOFS[i][5]) glow(ctx, roofs[i], 'warm', 0.85 * clamp(sun * 1.1));
-			else glow(ctx, roofs[i], 'white', (0.3 + 0.55 * beat) * pv);
+			if (ROOFS[i][5]) glow(ctx, roofs[i], 'warm', clamp(sun * 1.3));
+			else glow(ctx, roofs[i], 'white', (0.45 + 0.55 * beat) * pv);
 		}
 		// the office's floors, cooled
 		const cool = 0.12 + 0.12 * summerOf(t - 0.8);
@@ -638,14 +642,14 @@ export const makeRenewNetO: MakePainter = ({ back, front }) => {
 				ln.at(A0, q);
 				let px = q[0];
 				let py = q[1];
-				const n = 14;
+				const n = 28;
 				for (let i = 1; i <= n; i++) {
 					mid[0] = A0[0];
-					mid[1] = TOP + (-26 - TOP) * (i / n);
+					mid[1] = TOP + (-70 - TOP) * (i / n);
 					mid[2] = A0[2];
 					ln.at(mid, r);
-					const y = TOP + (-26 - TOP) * ((i - 0.5) / n);
-					const a = deep(y, 7, 24) * (grout ? 0.34 : (pass === 2 ? 0.55 : 0.95) * (0.18 + 0.82 * fa));
+					const y = TOP + (-70 - TOP) * ((i - 0.5) / n);
+					const a = deep(y, 12, 62) * (grout ? 0.34 : (pass === 2 ? 0.55 : 0.95) * (0.18 + 0.82 * fa));
 					if (a > 0.01) {
 						ctx.globalAlpha = a;
 						ctx.beginPath();
