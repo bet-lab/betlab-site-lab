@@ -136,7 +136,7 @@ void main() {
 			float over = h - soc;
 			float band = smoothstep(-0.01, 0.02, over) * (1.0 - smoothstep(0.05, 0.22, over));
 			float v = (rate < 0.0 ? 26.0 : -18.0) * uDpr;
-			float fade = rate < 0.0 ? 1.0 - smoothstep(0.0, 0.2, over) : smoothstep(0.22, 0.0, over);
+			float fade = rate < 0.0 ? 1.0 - smoothstep(0.0, 0.2, over) : 1.0 - smoothstep(0.0, 0.22, over);
 			ink = max(ink, grains(fc, C * 1.15, r * 0.9, v, band * fade * abs(rate) * 0.5, 5.3));
 			if (ink > 0.0) {
 				vec3 dot = lch(0.93, 0.045, ${DAY_INK.h.toFixed(1)});
