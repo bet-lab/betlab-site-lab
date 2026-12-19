@@ -90,11 +90,15 @@ const SHOWN = 24;
  *  as cold as the street, a soft amber where it is warmest (at the top), and between them in proportion to
  *  how far it has warmed — one scale for the frame and the panel's profile. Low in chroma and laid on
  *  thinly, so it reads as air and not as flame. */
-export const OPEN_G4_COLD = { l: 0.68, c: 0.05, h: 240 };
-export const OPEN_G4_WARM = { l: 0.8, c: 0.13, h: 58 };
+export const OPEN_G4_COLD = { l: 0.8, c: 0.05, h: 240 };
+export const OPEN_G4_WARM = { l: 0.83, c: 0.11, h: 62 };
 export const OPEN_G4_INK = OPEN_G4_WARM;
 const lab = (k: { l: number; c: number; h: number }) => [k.l, k.c * Math.cos((k.h * Math.PI) / 180), k.c * Math.sin((k.h * Math.PI) / 180)];
-const css = (k: { l: number; c: number; h: number }) => `oklch(${k.l} ${k.c} ${k.h})`;
+/** The scale at `f` (0 cold, 1 warm), mixed in OKLab as the frame mixes it, written for CSS. */
+const tone = (f: number) => {
+	const [c, w] = [lab(OPEN_G4_COLD), lab(OPEN_G4_WARM)];
+	return `oklab(${c.map((x, i) => (x + (w[i] - x) * f).toFixed(4)).join(' ')})`;
+};
 
 // The faces in the wide photograph: from a point of it (0..1, origin top left) to a face's own
 // coordinates (u 0 at its left edge … 1 at its right, v 0 at the top of the intake louvres … 1 at
@@ -161,7 +165,8 @@ vec3 warm(float k) { return labToLin(mix(COLD, WARM, clamp(k, 0.0, 1.0))); }
 // nothing above it, a little brighter just behind it while it rises
 float arrive(float z) {
 	float P = uOn * (FH + 14.0);
-	return smoothstep(P + 0.5, P - 2.5, z) * (1.0 + 0.7 * (1.0 - step(1.0, uOn)) * exp(-pow((P - z) / 3.0, 2.0)));
+	float d = (P - z) / 3.0;
+	return (1.0 - smoothstep(P - 2.5, P + 0.5, z)) * (1.0 + 0.7 * (1.0 - step(1.0, uOn)) * exp(-d * d));
 }
 void main() {
 	vec2 p = photo();
@@ -192,7 +197,7 @@ void main() {
 		float lum = dot(lin, vec3(0.2126, 0.7152, 0.0722));
 		// laid over the photograph as a tint of the scale's colour (not added light), so the colour still reads
 		// over the lit panes
-		lin = mix(lin, warm(k) * 1.6, clamp(a * 2.6 * mix(0.75, 1.3, smoothstep(0.03, 0.35, lum)) * d.r * front * on, 0.0, 0.9));
+		lin = mix(lin, warm(k), clamp(a * 3.4 * mix(0.75, 1.3, smoothstep(0.03, 0.35, lum)) * d.r * front * on, 0.0, 0.9));
 	} else if (d.g > 0.003) {
 		// the air leaving the top louvres: the same tracers carried on up off the roof into the sky, spreading a
 		// little and thinning away over some ten metres, so that even a still frame says the air goes up and out
@@ -206,7 +211,7 @@ void main() {
 			float x = i == 0 ? FW + f.x * FW : f.x * FW;
 			s = max(s, field(x + 0.35 * (z - FH) * (f.x - 0.5), z, t, 0.12 + 0.02 * (z - FH)) * arrive(z) * exp(-(z - FH) / 4.0) * smoothstep(0.0, 0.6, z - FH) * smoothstep(0.0, 1.5, min(f.x, 1.0 - f.x) * FW) * (i == 1 ? smoothstep(0.35, 0.7, f.x) : 1.0));
 		}
-		lin = mix(lin, warm(1.0) * 1.6, clamp(s * 0.35 * d.g * on, 0.0, 0.8));
+		lin = mix(lin, warm(1.0), clamp(s * 0.45 * d.g * on, 0.0, 0.8));
 	} else if (d.b < 0.01) {
 		// the street's air drawn in at the intake: over the band of louvres above the lobby, the bottom of the
 		// same tracers, at the street's colour, coming up out of the louvres into the gap (the first thing drawn
@@ -220,7 +225,7 @@ void main() {
 			float x = i == 0 ? FW + f.x * FW : f.x * FW;
 			s = max(s, field(x, z, t, mpp) * arrive(z) * smoothstep(-3.2, -1.2, z) * smoothstep(0.0, 0.6, min(x, 2.0 * FW - x)) * smoothstep(0.0, 0.5, abs(x - FW)));
 		}
-		lin = mix(lin, warm(0.0) * 1.6, clamp(s * 1.4 * on, 0.0, 0.8));
+		lin = mix(lin, warm(0.0), clamp(s * 1.8 * on, 0.0, 0.8));
 	}
 	o = vec4(finish(grain(under(toSrgb(lin), p), d.r), p), 1.0);
 }`);
@@ -248,8 +253,7 @@ const chart = (lang: Lang) => {
 		base: s(STREET),
 		from: s(STREET),
 		to: s(GAP.top),
-		cold: css(OPEN_G4_COLD),
-		warm: css(OPEN_G4_WARM),
+		scale: Array.from({ length: 6 }, (_, i) => tone(i / 5)),
 		ends: say.ends[lang] as [string, string],
 		marks: [STREET.toFixed(1), `${GAP.top.toFixed(1)} °C`] as [string, string]
 	};

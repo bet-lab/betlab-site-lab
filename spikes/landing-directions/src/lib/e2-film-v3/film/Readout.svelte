@@ -29,7 +29,7 @@
 	);
 </script>
 
-<aside class="readout" style:--tone={ink} style:--cold={chart.kind === 'profile' ? chart.cold : null} style:--warm={chart.kind === 'profile' ? chart.warm : null} aria-label={reading.title}>
+<aside class="readout" style:--tone={ink} style:--cold={chart.kind === 'profile' ? chart.scale[0] : null} style:--warm={chart.kind === 'profile' ? chart.scale[chart.scale.length - 1] : null} aria-label={reading.title}>
 	<p class="what">{reading.title}</p>
 	<svg viewBox="0 0 {W} {chart.kind === 'profile' ? HP + 13 : H}" aria-hidden="true">
 		{#if chart.kind === 'profile'}
@@ -38,8 +38,7 @@
 			{@const b = px(chart.base)}
 			<defs>
 				<linearGradient id="{uid}-t" gradientUnits="userSpaceOnUse" x1={px(chart.from)} x2={px(chart.to)} y1="0" y2="0">
-					<stop offset="0" stop-color={chart.cold} />
-					<stop offset="1" stop-color={chart.warm} />
+					{#each chart.scale as c, i (i)}<stop offset={i / Math.max(chart.scale.length - 1, 1)} stop-color={c} />{/each}
 				</linearGradient>
 			</defs>
 			<path class="span" d="{line}L{b} {py(n - 1, n)}L{b} {py(0, n)}Z" fill="url(#{uid}-t)" />
@@ -210,7 +209,7 @@
 		margin: 0 4.5px;
 	}
 	i.grad {
-		background: linear-gradient(90deg, var(--cold), var(--warm));
+		background: linear-gradient(90deg in oklab, var(--cold), var(--warm));
 	}
 	i.dash {
 		background: repeating-linear-gradient(90deg, #fff 0 4px, transparent 4px 6px);
