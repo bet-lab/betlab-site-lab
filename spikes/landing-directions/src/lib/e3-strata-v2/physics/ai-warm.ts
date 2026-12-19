@@ -17,6 +17,7 @@
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { ownMedia } from '../scenes.js';
 import { bump, clamp, ease, lensOf, type Cam3, type Crop, type Lens, type V3 } from './depth-cam.js';
+import { claimAI, ownsAI } from './ai-owner.js';
 
 const CAM: Cam3 = { pos: [78, 70, 84], target: [-6, 6, -46], fov: 34 };
 const CROP: Record<FrameId, Crop> = { L: [0, 0.14, 1, 0.89], V: [0.06, 0, 0.86, 1] };
@@ -106,13 +107,6 @@ const seeded = (seed: number) => () => {
 	return seed / 4294967296;
 };
 
-/** the painter that a canvas's late depth picture may still draw for: the last made for it (any of the AI's) */
-const OWNER = new WeakMap<HTMLCanvasElement, object>();
-export const claimAI = (c: HTMLCanvasElement) => {
-	const me = {};
-	OWNER.set(c, me);
-	return me;
-};
 /** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
 const CLOCKS = new WeakMap<HTMLCanvasElement, { clock: number; hour: number }>();
 
@@ -171,7 +165,7 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 				return m;
 			});
 			// a late picture draws again only into a stage that is still there, and still this painter's
-			if (view && front.canvas.isConnected && OWNER.get(front.canvas) === me) draw(clock, stillShown);
+			if (view && front.canvas.isConnected && ownsAI(front.canvas, me)) draw(clock, stillShown);
 		};
 		img.src = ownMedia(`ai-warm-${frame === 'L' ? 'l' : 'v'}-depth.png`);
 	}

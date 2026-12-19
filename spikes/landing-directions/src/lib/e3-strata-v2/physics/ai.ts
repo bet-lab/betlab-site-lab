@@ -7,7 +7,8 @@ import { px } from '../scenes.js';
 import { QUIET, makeQuiet, type Quiet } from './ai-quiet.js';
 import { makeAIIso } from './ai-iso.js';
 import { makeAIDepth } from './ai-depth.js';
-import { claimAI, makeAIWarm } from './ai-warm.js';
+import { makeAIWarm } from './ai-warm.js';
+import { claimAI } from './ai-owner.js';
 
 type Layout = { roofs: Pt[]; a: Pt[]; b: Pt[]; out: Pt; line: { y: number; amp: number } };
 
