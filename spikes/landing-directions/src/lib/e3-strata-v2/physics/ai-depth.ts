@@ -22,6 +22,7 @@
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { ownMedia } from '../scenes.js';
 import { bump, clamp, ease, lensOf, type Cam3, type Crop, type Lens, type V3 } from './depth-cam.js';
+import { claimAI, ownsAI } from './ai-owner.js';
 
 const CAM: Cam3 = { pos: [55, 80, 110], target: [-6, 8, -150], fov: 34 };
 const CROP: Record<FrameId, Crop> = { L: [0, 0.25, 1, 1], V: [0.15, 0, 0.95, 1] };
@@ -174,6 +175,7 @@ const CYCLE = 9.6;
 export const makeAIDepth: MakePainter = ({ front, frame, trial, dpr }) => {
 	const kind: 'k' | 'l' = trial === 'l' ? 'l' : 'k';
 	const occ = makeOcclusion(frame);
+	const me = claimAI(front.canvas);
 	let view: View | undefined;
 	let lens: Lens | undefined;
 	let clock = 0;
@@ -971,7 +973,7 @@ export const makeAIDepth: MakePainter = ({ front, frame, trial, dpr }) => {
 	};
 	// a still drawn before the depths had loaded is drawn again when they have
 	occ.onReady = () => {
-		if (calm) draw(clock, true);
+		if (calm && ownsAI(front.canvas, me)) draw(clock, true);
 	};
 
 	return {

@@ -9,7 +9,28 @@ export type Chart =
 	| { kind: 'fall'; flat: number[]; fall: number[] }
 	| { kind: 'pair'; a: number[]; b: number[] }
 	| { kind: 'band'; lo: number; hi: number; trail: number[] }
-	| { kind: 'odds'; cells: number[]; cols: number; cut: number };
+	| { kind: 'odds'; cells: number[]; cols: number; cut: number }
+	/** A scale end to end (thermal sensation: ?open=j3, j4): its tick labels, the words under its ends and
+	 *  middle, a range on it (lo..hi, named `band`), its colours along it (`ramp`, evenly spaced, '' for
+	 *  none), and a dot for each of many (`dots`) and one mark (`mark`), at x 0..1 in its colour; `quiet`
+	 *  dots are small and faint, beneath the mark. */
+	| {
+			kind: 'scale';
+			ticks: string[];
+			words: string[];
+			lo: number;
+			hi: number;
+			band: string;
+			ramp: string[];
+			dots?: { x: number; c: string }[];
+			mark?: { x: number; c: string };
+			quiet?: boolean;
+	  }
+	/** A section up a height: `air` the quantity at each height, bottom to top, against `base` (one value
+	 *  for every height, drawn dashed); `scale` colours the line, its stops spread evenly from where it is
+	 *  `from` to where it is `to` (the scale the frame paints with); `ends` name the bottom and the top of
+	 *  the height, `marks` the values at `from` and `to`, written under the axis. */
+	| { kind: 'profile'; air: number[]; base: number; from: number; to: number; scale: string[]; ends: [string, string]; marks: [string, string] };
 
 export type Reading = { title: string; rows: [string, string][]; chart: Chart };
 

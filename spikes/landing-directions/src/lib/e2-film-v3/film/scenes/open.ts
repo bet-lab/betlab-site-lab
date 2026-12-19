@@ -17,6 +17,18 @@ import { plume } from './open-plume.js';
 import { thermal } from './open-thermal.js';
 import { openD, openDAlt } from './open-d.js';
 import { openF } from './open-f.js';
+import { openG, openGAlt } from './open-g.js';
+import { openG2, openG2Alt } from './open-g2.js';
+import { openG3, openG3Alt } from './open-g3.js';
+import { openG4, openG4Alt } from './open-g4.js';
+import { openH, openHAlt } from './open-h.js';
+import { openI, openIAlt } from './open-i.js';
+import { openJ, openJAlt } from './open-j.js';
+import { openJ2, openJ2Alt } from './open-j2.js';
+import { openJ3, openJ3Alt } from './open-j3.js';
+import { openJ4, openJ4Alt, openJ4StillAlt } from './open-j4.js';
+import { openK, openKAlt } from './open-k.js';
+import { openL, openLAlt } from './open-l.js';
 
 const N = meta.open.units;
 const B = [...meta.open.unit_runs.map((r) => r[0]), meta.open.unit_runs[N - 1][1]].map((v) => (v / 1920).toFixed(5)).join(', ');
@@ -109,7 +121,7 @@ const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
 const UPRIGHT: [number, number, number, number] = [0.03, 0, 0.5, 1];
 /** The other ways of drawing the frame, by the address's letter. */
-const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF };
+const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, g: openG, g2: openG2, g3: openG3, g4: openG4, h: openH, i: openI, j: openJ, j2: openJ2, j3: openJ3, j4: openJ4, k: openK, l: openL };
 let seen: string | null = null;
 let picked: Way = now;
 /** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
@@ -139,8 +151,11 @@ export const openEarly = () => {
 	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},s=t&&document.currentScript.parentNode.querySelectorAll('img');for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
 };
 
+/** A version whose still shows less than its canvas draws is described, for the still, as it shows. */
+export const openTrialStillAlt: Record<string, { en: string; ko: string }> = { j4: openJ4StillAlt };
+
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f', { en: string; ko: string }> = {
+export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2' | 'g3' | 'g4' | 'h' | 'i' | 'j' | 'j2' | 'j3' | 'j4' | 'k' | 'l', { en: string; ko: string }> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -158,7 +173,19 @@ export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f', { en: strin
 	f: {
 		en: 'Apartment towers at dawn under a pale peach sky, seen through a large window. Condensation fogs the bottom of the glass and the edge beside the frame, and drops run slowly down through it. A pale cool blue lies on the condensation only, deepest along the bottom edge and beside the frame where the glass is coldest, and fading out where the glass clears; beside it, the dew point, the glass temperature from its middle down to its bottom edge, and the heat leaving through the window.',
 		ko: '큰 창 너머, 옅은 살구빛 새벽 하늘 아래 아파트들. 유리 아래쪽과 창틀 곁에 결로가 뿌옇게 앉았고, 그 사이로 물방울이 천천히 흘러내린다. 옅고 찬 푸른빛이 결로 위에만 얹혀, 유리가 가장 찬 아래 가장자리와 창틀 곁에서 가장 짙고 유리가 맑아지는 데서 사라진다. 옆에 이슬점, 유리 가운데에서 아래 끝까지의 표면 온도, 창으로 나가는 열이 나온다.'
-	}
+	},
+	g: openGAlt,
+	g2: openG2Alt,
+	g3: openG3Alt,
+	g4: openG4Alt,
+	h: openHAlt,
+	i: openIAlt,
+	j: openJAlt,
+	j2: openJ2Alt,
+	j3: openJ3Alt,
+	j4: openJ4Alt,
+	k: openKAlt,
+	l: openLAlt
 };
 
 export const open: Scene = {
