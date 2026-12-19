@@ -106,8 +106,9 @@ vec2 glowAt(vec2 q) {
 // …here: its light, and its PMV read as the mean of the points close round it, each by how much light it
 // has. The film lays a person's light only on the piece of the people's mask their body stands on, and
 // where two lights still overlap it carries their values weighted by each light to the eighth power, so a
-// body mostly carries its own (at the loop's crossfade, that of the later moment's people, whom the page
-// follows); between the range's people (±0.4) and the rest (±0.6) it leaves room for its compression. Where
+// body mostly carries its own (at the loop's crossfade, that of the people of the moment more present, whom
+// the page follows: frameAt in open-j3.ts); between the range's people (±0.4) and the rest (±0.6) it leaves
+// room for its compression. Where
 // two lights are about as strong the value still passes from one to the other; the mean smooths that seam.
 vec2 glow(vec2 p) {
 	vec2 q = filmAt(p);
