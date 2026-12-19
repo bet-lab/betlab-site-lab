@@ -108,7 +108,8 @@ const float FW = ${FACE_W.toFixed(1)}, FH = ${FACE_H.toFixed(1)}, GAP = ${GAP_H.
 // the air's rise as shown (m/s)
 const float RISE = ${(GAP.v * SHOWN).toFixed(3)};
 float haloGate(vec2 q) { return 0.0; }
-vec2 onFace(mat3 m, vec2 w) { vec3 f = m * vec3(w, 1.0); return f.xy / f.z; }
+// (off the face where the plane's horizon would put it at infinity: the sky branch tries both faces)
+vec2 onFace(mat3 m, vec2 w) { vec3 f = m * vec3(w, 1.0); return abs(f.z) < 1e-5 ? vec2(-1.0) : f.xy / f.z; }
 // A point's place on the facade in metres (across the face, up from the intake), by the face it is on.
 vec2 facade(vec2 w) {
 	vec2 r = onFace(RIGHT, w);
@@ -120,8 +121,7 @@ vec2 facade(vec2 w) {
 float warmed(float z) { return z >= GAP ? 1.0 : (1.0 - exp(-max(z, 0.0) / GAP * uLam)) / (1.0 - exp(-uLam)); }
 // Rising air drawn as a smoke test shows it: plumes rising through the gap side by side, about a metre
 // and a half apart, each a thin stem over the intake that widens as it climbs and sways a little; along each, long puffs
-// of smoke carried up at the air's speed, each brightest at its rising head and trailing away below it,
-// drawn through with fine streaks. The glass between the plumes is left as it is. \`f\` widens the
+// of smoke carried up at the air's speed, drawn through with fine streaks. The glass between the plumes is left as it is. \`f\` widens the
 // streaks where a pixel covers more of the facade, so they never shrink to a fuzz; \`mpp\` (metres a
 // pixel spans) keeps every plume at least about a pixel wide, so a small tower (a phone) shows them
 // all the way down and not only where they are widest. Each puff is drawn as a tongue of rising warm
@@ -159,16 +159,19 @@ void main() {
 	vec2 w = wide(p);
 	float t = uTime;
 	float on = min(uRead, 1.0);
+	// the facade's metres and how many of them a pixel spans, taken before any branch (derivatives need
+	// every pixel of a quad to run the same code)
+	vec2 m = facade(w);
+	float mpp = min(fwidth(m.x), 1.0);
 	if (d.r > 0.003) {
-		vec2 m = facade(w);
 		float k = warmed(m.y);
 		// the air comes up the gap from the intake as the frame starts
 		float front = smoothstep(m.y / FH - 0.08, m.y / FH, uOn * 1.12);
 		// each floor's walkway grating hides a little of the air behind it
 		float g = abs(fract(m.y / STOREY + 0.5) - 0.5) * STOREY;
 		// streaks at least six pixels apart
-		float f = min(1.0, 0.38 / max(6.0 * min(fwidth(m.x), 1.0), 0.38));
-		float a = wisps(m.x, m.y, t, f, min(fwidth(m.x), 1.0)) * (0.85 + 0.15 * k) * (0.8 + 0.2 * smoothstep(0.05, 0.45, g));
+		float f = min(1.0, 0.38 / max(6.0 * mpp, 0.38));
+		float a = wisps(m.x, m.y, t, f, mpp) * (0.85 + 0.15 * k) * (0.8 + 0.2 * smoothstep(0.05, 0.45, g));
 		// in the exhaust band above the gap the air is leaving through the louvres
 		a *= 1.0 - 0.75 * smoothstep(GAP, GAP + 1.5, m.y);
 		// the face's corners: the air is in each face's own gap, not round the corner
