@@ -25,20 +25,12 @@
 // sensation there (right, 0.5 + half of it, full at |TSV| = FULL), both baked from the tracking of every
 // person in the film (SAM 3 masks) and this model. `-k.png` holds those two at the loop's first frame
 // (red, green), for the frame held still.
-import type { Lang } from "#lib/site/topics.js";
-import { HEAD } from "../glsl.js";
-import { pmv } from "../physics.js";
-import {
-  U,
-  clamp,
-  gauss,
-  ring,
-  rng,
-  type Reading,
-  type Run,
-} from "../types.js";
-import { real } from "./open-own.js";
-import { PEOPLE } from "./open-j-people.js";
+import type { Lang } from '#lib/site/topics.js';
+import { HEAD } from '../glsl.js';
+import { pmv } from '../physics.js';
+import { U, clamp, gauss, ring, rng, type Reading, type Run } from '../types.js';
+import { real } from './open-own.js';
+import { PEOPLE } from './open-j-people.js';
 
 /** The room. */
 const ROOM = { ta: 24, tr: 25, rh: 45, v: 0.1 };
@@ -58,72 +50,52 @@ const K = 12;
 const L = N - K;
 
 /** Each person's PMV, from what they are doing. */
-const VOTE = PEOPLE.map(([, , met, seated]) =>
-  pmv(
-    ROOM.ta,
-    ROOM.tr,
-    ROOM.v + 0.3 * Math.max(met - 1, 0),
-    ROOM.rh,
-    met,
-    CLO + (seated ? CHAIR : 0),
-  ),
-);
+const VOTE = PEOPLE.map(([, , met, seated]) => pmv(ROOM.ta, ROOM.tr, ROOM.v + 0.3 * Math.max(met - 1, 0), ROOM.rh, met, CLO + (seated ? CHAIR : 0)));
 /** The film frame shown at a step of the loop (0..L−1): through the overlap, the one more present. */
 const frameAt = (s: number) => {
-  const o = (s + K) % L;
-  if (o >= K) return o;
-  const w = (o + 0.5) / K;
-  return w * w * (3 - 2 * w) < 0.5 ? L + o : o;
+	const o = (s + K) % L;
+	if (o >= K) return o;
+	const w = (o + 0.5) / K;
+	return w * w * (3 - 2 * w) < 0.5 ? L + o : o;
 };
 /** Who is in the room at a step of the loop, and what each feels then. */
 const felt = (s: number) => {
-  const f = frameAt(s);
-  const out: number[] = [];
-  PEOPLE.forEach(([f0, f1, , , own, n, phi], i) => {
-    if (f >= f0 && f <= f1)
-      out.push(
-        VOTE[i] + own + SWING * Math.sin((2 * Math.PI * n * s) / L + phi),
-      );
-  });
-  return out;
+	const f = frameAt(s);
+	const out: number[] = [];
+	PEOPLE.forEach(([f0, f1, , , own, n, phi], i) => {
+		if (f >= f0 && f <= f1) out.push(VOTE[i] + own + SWING * Math.sin((2 * Math.PI * n * s) / L + phi));
+	});
+	return out;
 };
 /** The share of them within one step of neutral, at every step of the loop. */
 const SHARE = Array.from({ length: L }, (_, s) => {
-  const v = felt(s);
-  return v.filter((x) => Math.abs(x) <= 1).length / Math.max(v.length, 1);
+	const v = felt(s);
+	return v.filter((x) => Math.abs(x) <= 1).length / Math.max(v.length, 1);
 });
-/** The model's 90 % interval for the share satisfied among as many people as the room holds, its
- *  activity mix as filmed: the bias and both spreads drawn from their priors, then each person's offset
- *  and swing, and the share counted, many times over. */
+/** Who is in the room at each step of the loop (indices into PEOPLE). */
+const PRESENT = Array.from({ length: L }, (_, s) => {
+	const f = frameAt(s);
+	return PEOPLE.flatMap(([f0, f1], i) => (f >= f0 && f <= f1 ? [i] : []));
+});
+/** The model's 90 % interval for the share satisfied in the room as filmed: a moment of the loop drawn
+ *  at random gives the people in the room then (so their number and their mix of walking, standing and
+ *  sitting are the film's, each person counting for as long as they are in it); the bias and both
+ *  spreads are drawn from their priors, then each person's offset and swing, and the share counted,
+ *  many times over. */
 const INTERVAL = (() => {
-  const r = rng(20261219);
-  const crowd = Math.round(
-    Array.from({ length: L }, (_, s) => felt(s).length).reduce(
-      (a, b) => a + b,
-      0,
-    ) / L,
-  );
-  const shares: number[] = [];
-  for (let k = 0; k < 4000; k++) {
-    const bias = BIAS_SD * gauss(r);
-    const sb = Math.abs(SIGMA_B.mean + SIGMA_B.sd * gauss(r));
-    const sw = Math.abs(SIGMA_W.mean + SIGMA_W.sd * gauss(r));
-    let ok = 0;
-    for (let j = 0; j < crowd; j++) {
-      const tsv =
-        VOTE[Math.floor(r() * VOTE.length)] +
-        bias +
-        sb * gauss(r) +
-        sw * gauss(r);
-      if (Math.abs(tsv) <= 1) ok++;
-    }
-    shares.push(ok / crowd);
-  }
-  shares.sort((a, b) => a - b);
-  return [
-    shares[Math.floor(0.05 * shares.length)],
-    shares[Math.floor(0.95 * shares.length)],
-  ] as const;
+	const r = rng(20261219);
+	const shares: number[] = [];
+	for (let k = 0; k < 4000; k++) {
+		const room = PRESENT[Math.floor(r() * L)];
+		const bias = BIAS_SD * gauss(r);
+		const sb = Math.abs(SIGMA_B.mean + SIGMA_B.sd * gauss(r));
+		const sw = Math.abs(SIGMA_W.mean + SIGMA_W.sd * gauss(r));
+		let ok = 0;
+		for (const i of room) if (Math.abs(VOTE[i] + bias + sb * gauss(r) + sw * gauss(r)) <= 1) ok++;
+		shares.push(ok / Math.max(room.length, 1));
+	}
+	shares.sort((a, b) => a - b);
+	return [shares[Math.floor(0.05 * shares.length)], shares[Math.floor(0.95 * shares.length)]] as const;
 })();
 
 /** The colours of the light: warm amber for warmer than neutral, a cool blue for cooler (OKLCH hue). */
@@ -133,9 +105,9 @@ export const OPEN_J_INK = { l: 0.78, c: 0.11, h: WARM };
 /** The picture's share of the film's height; the panels below take the rest. */
 const PIC = 840 / 1260;
 
-let shader = "";
+let shader = '';
 const frag = () =>
-  (shader ||= `${HEAD}
+	(shader ||= `${HEAD}
 uniform sampler2D uKeep; // red: how much of anyone's light, green: their sensation (0.5 + half), at the loop's first frame
 uniform float uOn;       // how far the colour has come in (0 the bare film … 1), after a beat
 uniform float uDpr;      // device pixels to a CSS pixel
@@ -211,12 +183,12 @@ void main() {
 }`);
 
 const say = {
-  title: {
-    en: "People in this atrium who feel thermally comfortable",
-    ko: "이 아트리움에서 온열 쾌적을 느끼는 사람",
-  },
-  now: { en: "Now", ko: "지금" },
-  range: { en: "Model, 90% interval", ko: "모델의 90% 구간" },
+	title: {
+		en: 'People in this atrium who feel thermally comfortable',
+		ko: '이 아트리움에서 온열 쾌적을 느끼는 사람'
+	},
+	now: { en: 'Now', ko: '지금' },
+	range: { en: 'Model, 90% interval', ko: '모델의 90% 구간' }
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** The chart's box spans shares of 40 % to 90 %. */
@@ -227,73 +199,67 @@ const BEAT = 0.4;
 const COME = 1.8;
 
 export const openJ = {
-  get frag() {
-    return frag();
-  },
-  more: { uKeep: "k.png" } as Record<string, string>,
-  own: {
-    stem: "own/open-j",
-    focus: [0.5, 0.6] as [number, number],
-    upright: [0.25, 0, 0.5, 1] as [number, number, number, number],
-    ink: OPEN_J_INK,
-    film: { box: [0, 240 / 1080, 1, 840 / 1080], matte: 0 },
-  },
-  create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean): Run {
-    const u = U(gl, prog);
-    const drawn = real(gl);
-    let bw = 0;
-    let bh = 0;
-    let t0 = -1;
-    let step = 0;
-    const trail = ring(48, SHARE[0]);
-    let acc = 0;
-    return {
-      frame(t, dt, clip, filmed) {
-        if (t0 < 0) t0 = t;
-        step = filmed ? Math.floor(clamp(clip, 0, 0.99999) * L) : 0;
-        acc += dt;
-        if (acc >= 0.15 || dt === 0) {
-          acc = 0;
-          trail.push(SHARE[step]);
-        }
-        if (!drawn) return;
-        if (gl.drawingBufferWidth !== bw || gl.drawingBufferHeight !== bh) {
-          const css = (gl.canvas as HTMLCanvasElement).clientWidth;
-          gl.uniform1f(u("uDpr"), css > 0 ? gl.drawingBufferWidth / css : 1);
-          if (css > 0) {
-            bw = gl.drawingBufferWidth;
-            bh = gl.drawingBufferHeight;
-          }
-        }
-        gl.uniform1f(
-          u("uOn"),
-          dt === 0 || shown ? 1 : clamp((t - t0 - BEAT) / COME),
-        );
-      },
-      reading(lang: Lang): Reading {
-        return {
-          title: say.title[lang],
-          rows: [
-            [say.now[lang], pct(SHARE[step])],
-            [
-              say.range[lang],
-              `${Math.round(INTERVAL[0] * 100)}–${pct(INTERVAL[1])}`,
-            ],
-          ],
-          chart: {
-            kind: "band",
-            lo: toChart(INTERVAL[0]),
-            hi: toChart(INTERVAL[1]),
-            trail: trail.values.map(toChart),
-          },
-        };
-      },
-    };
-  },
+	get frag() {
+		return frag();
+	},
+	more: { uKeep: 'k.png' } as Record<string, string>,
+	own: {
+		stem: 'own/open-j',
+		focus: [0.5, 0.6] as [number, number],
+		upright: [0.25, 0, 0.5, 1] as [number, number, number, number],
+		ink: OPEN_J_INK,
+		film: { box: [0, 240 / 1080, 1, 840 / 1080], matte: 0 }
+	},
+	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean): Run {
+		const u = U(gl, prog);
+		const drawn = real(gl);
+		let bw = 0;
+		let bh = 0;
+		let t0 = -1;
+		let step = 0;
+		const trail = ring(48, SHARE[0]);
+		let acc = 0;
+		return {
+			frame(t, dt, clip, filmed) {
+				if (t0 < 0) t0 = t;
+				step = filmed ? Math.floor(clamp(clip, 0, 0.99999) * L) : 0;
+				acc += dt;
+				if (acc >= 0.15 || dt === 0) {
+					acc = 0;
+					trail.push(SHARE[step]);
+				}
+				if (!drawn) return;
+				if (gl.drawingBufferWidth !== bw || gl.drawingBufferHeight !== bh) {
+					const css = (gl.canvas as HTMLCanvasElement).clientWidth;
+					gl.uniform1f(u('uDpr'), css > 0 ? gl.drawingBufferWidth / css : 1);
+					if (css > 0) {
+						bw = gl.drawingBufferWidth;
+						bh = gl.drawingBufferHeight;
+					}
+				}
+				gl.uniform1f(u('uOn'), dt === 0 || shown ? 1 : clamp((t - t0 - BEAT) / COME));
+			},
+			reading(lang: Lang): Reading {
+				return {
+					title: say.title[lang],
+					rows: [
+						[say.now[lang], pct(SHARE[step])],
+						[say.range[lang], `${Math.round(INTERVAL[0] * 100)}–${pct(INTERVAL[1])}`]
+					],
+					chart: {
+						kind: 'band',
+						lo: toChart(INTERVAL[0]),
+						hi: toChart(INTERVAL[1]),
+						trail: trail.values.map(toChart)
+					}
+				};
+			}
+		};
+	}
 };
 
 /** What the frame shows, for those who cannot see it. */
 export const openJAlt = {
-  en: "A bright public atrium seen from a high balcony: people walk across its stone floor and sit on wooden benches among planters, under the glass and the galleries. Round each person’s feet the floor takes a pale light of its own, warm amber or cool blue, that follows them as they walk: those walking lean warm and those sitting cool, and near neutral the floor keeps its own colour. Beside it, the share of people who feel thermally comfortable now and the model’s 90% interval for it.",
-  ko: "높은 발코니에서 내려다본 밝은 공공건물의 아트리움. 사람들이 돌바닥을 가로질러 걷고, 화분 사이 나무 벤치에 앉아 있다. 사람마다 발치의 바닥에 저마다의 옅은 빛이 따뜻한 호박색이나 찬 푸른색으로 깔려 걸음을 따라간다. 걷는 사람은 따뜻한 쪽으로, 앉은 사람은 찬 쪽으로 기울고, 중립에 가까우면 바닥은 제 색 그대로다. 옆에 지금 온열 쾌적을 느끼는 사람의 비율과 그 모델의 90% 구간이 나온다.",
+	en: 'A bright public atrium seen from a high balcony: people walk across its stone floor and sit on wooden benches among planters, under the glass and the galleries. Round each person’s feet the floor takes a pale light of its own, warm amber or cool blue, that follows them as they walk: those walking lean warm and those sitting cool, and near neutral the floor keeps its own colour. Beside it, the share of people who feel thermally comfortable now and the model’s 90% interval for it.',
+	ko: '높은 발코니에서 내려다본 밝은 공공건물의 아트리움. 사람들이 돌바닥을 가로질러 걷고, 화분 사이 나무 벤치에 앉아 있다. 사람마다 발치의 바닥에 저마다의 옅은 빛이 따뜻한 호박색이나 찬 푸른색으로 깔려 걸음을 따라간다. 걷는 사람은 따뜻한 쪽으로, 앉은 사람은 찬 쪽으로 기울고, 중립에 가까우면 바닥은 제 색 그대로다. 옆에 지금 온열 쾌적을 느끼는 사람의 비율과 그 모델의 90% 구간이 나온다.'
 };
