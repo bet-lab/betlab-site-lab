@@ -153,6 +153,8 @@ const atS = (v: readonly number[], q: number) => {
 	return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
 };
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
 /** A series with its hour-to-hour noise taken off (a five-point kernel): its daily shape stays. */
 const soft = (v: readonly number[]) =>
 	v.map((_, i) => {
@@ -271,8 +273,12 @@ const layout = (W: number, H: number, ratio: number, crop: number[], map: readon
 		const br = sample(braidAt, step, join, 1);
 		// the building it comes down to: the fibres are dealt out across the buildings that take
 		// every other fibre comes down to a building; the rest run on to the forecast's far end
+		// dealt by a stride with no common factor with their number, so the order is a shuffle of them all and every building
+		// that takes gets its even share
 		const nD = Math.ceil(feeders.length / 2);
-		const to = k % 2 === 0 && takers.length ? takers[Math.floor((((k >> 1) * 7) % nD) * takers.length / nD)] : null;
+		let stride = 7;
+		while (gcd(stride, nD) !== 1) stride++;
+		const to = k % 2 === 0 && takers.length ? takers[Math.floor((((k >> 1) * stride) % nD) * takers.length / nD)] : null;
 		const peel = to ? clamp(findX(fore, to.p.x - 0.03 * W) + (((k * 13) % 7) - 3) * 0.006, 0.03, 0.97) : 1;
 		const fo = sample(foreAt, step, 0, peel);
 		let down: Line | null = null;
