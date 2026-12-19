@@ -405,7 +405,10 @@ export const makeRenewDust: MakePainter = ({ front }) => {
 	const coly = new Float32Array(SEEN * NCOL);
 	const colr = new Float32Array(SEEN * NCOL);
 	let rim: CanvasGradient | undefined;
+	let rimL: CanvasGradient | undefined;
+	let rimR: CanvasGradient | undefined;
 	const RIM = 0.06;
+	const SIDE = 0.04;
 	const htx = new Float32Array(NH);
 	const hty = new Float32Array(NH);
 	const htr = new Float32Array(NH);
@@ -447,6 +450,14 @@ export const makeRenewDust: MakePainter = ({ front }) => {
 		rim = front.createLinearGradient(0, v.H - RIM * v.H, 0, v.H);
 		rim.addColorStop(0, 'rgba(0,0,0,0)');
 		rim.addColorStop(0.85, 'rgba(0,0,0,1)');
+		// and at the sides, where a narrow box cuts the loose grains off
+		const sw = Math.max(8, SIDE * v.W);
+		rimL = front.createLinearGradient(0, 0, sw, 0);
+		rimL.addColorStop(0, 'rgba(0,0,0,1)');
+		rimL.addColorStop(1, 'rgba(0,0,0,0)');
+		rimR = front.createLinearGradient(v.W - sw, 0, v.W, 0);
+		rimR.addColorStop(0, 'rgba(0,0,0,0)');
+		rimR.addColorStop(1, 'rgba(0,0,0,1)');
 	};
 
 	/** the faces' grains: where each is at t, how strongly it shows, in what colour */
@@ -478,7 +489,9 @@ export const makeRenewDust: MakePainter = ({ front }) => {
 				sr[i] = hr[i];
 			}
 			// where the face has come apart every grain shows; on the solid face, only the warmed or cooled
-			const a = Math.max(w > 0.18 ? (0.3 + 0.7 * w) * fade : 0, clamp(Math.abs(m) * 1.5 - 0.12) * (1 - 0.45 * w));
+			// a moving grain fades in and out of its life whatever it shows, so none jumps back to its start in view
+			const heatA = clamp(Math.abs(m) * 1.5 - 0.12) * (1 - 0.45 * w);
+			const a = w > 0.18 ? Math.max(0.3 + 0.7 * w, heatA) * fade : heatA;
 			const s = Math.round(a * STRENGTHS);
 			if (s < 1) {
 				key[i] = none;
@@ -673,12 +686,19 @@ export const makeRenewDust: MakePainter = ({ front }) => {
 		heat(front);
 		tubes(front, lens, s);
 		headers(front, lens, s);
-		// where the box cuts the ground off below, what is drawn fades out before its edge
+		// where the box cuts the ground off below or at the sides, what is drawn fades out before its edge
 		if (rim) {
 			front.save();
 			front.globalCompositeOperation = 'destination-out';
 			front.fillStyle = rim;
 			front.fillRect(0, view.H - RIM * view.H, view.W, RIM * view.H + 1);
+			const sw = Math.max(8, SIDE * view.W);
+			if (rimL && rimR) {
+				front.fillStyle = rimL;
+				front.fillRect(0, 0, sw, view.H);
+				front.fillStyle = rimR;
+				front.fillRect(view.W - sw, 0, sw, view.H);
+			}
 			front.restore();
 		}
 	};
@@ -699,8 +719,7 @@ export const makeRenewDust: MakePainter = ({ front }) => {
 			// the season held at its height (summer or winter, whichever it is now), the year going on where it was:
 			// a still never stops on the turn between them, and the pipes' colour has reached the ground
 			const k = Math.floor(clock / PERIOD);
-			clock = k * PERIOD + (season(clock) >= 0 ? STILL - 2 * PERIOD : STILL - 2 * PERIOD + PERIOD / 2);
-			draw(clock);
+			draw(k * PERIOD + (season(clock) >= 0 ? STILL - 2 * PERIOD : STILL - 2 * PERIOD + PERIOD / 2));
 		}
 	};
 };

@@ -255,7 +255,8 @@ export const makeAIDust: MakePainter = ({ front }) => {
 		const shift = still ? 0 : ease((tau - T_SHIFT[0]) / (T_SHIFT[1] - T_SHIFT[0]));
 		/** the hour the street stands at: k, moving on to k + 1 */
 		const at = k + shift;
-		const ny = nowY(k);
+		// the present's height moves on with the hour, from this hour's load to the next's
+		const ny = nowY(k) + (nowY(k + 1) - nowY(k)) * shift;
 
 		// the hours' ticks along the curtain's floor, and the present's column
 		for (let h = Math.ceil(at - PAST); h <= Math.floor(at + AHEAD); h++) {
@@ -276,19 +277,20 @@ export const makeAIDust: MakePainter = ({ front }) => {
 			put(ln, NOW, 2 + (ny - 2) * k, 0, 0.26, TICK, 0.2 + 0.4 * k * k);
 		}
 
-		// the measured curtain: slots of past hours, the newest coming in as the hour turns, the oldest coming apart off the end
+		// the measured curtain: slots of past hours up to the hour coming (k + 1); a grain shows once the present has
+		// passed it, so the measured line grows as the forecast's grains cross the present, and the oldest hour comes
+		// apart off the far end while the hour turns
 		for (let i = 0; i < Math.round(NP * share); i++) {
-			const age = (((k - pslot[i]) % PAST) + PAST) % PAST;
-			const A = k - age - pfrac[i];
+			const age = (((k + 1 - pslot[i]) % PAST) + PAST) % PAST;
+			const A = k + 1 - age - pfrac[i];
 			const o = A - at;
 			const top = BASE + AMP * load(A);
 			let x = NOW + o * HOUR;
 			let y = top - pdown[i] * (top - FLOOR);
 			let a = pdown[i] === 0 ? 0.72 : 0.62 * (1 - pdown[i]) ** 1.4 + 0.08;
-			// the newest hour: it was the forecast's until the hour turned; it settles in at the start
-			if (age === 0 && !still) a *= ease(tau / 1.1);
-			// past the far end the grains come loose and scatter down and out
-			const off = clamp((-o - (PAST - 0.7)) / 0.9);
+			a *= clamp(-o / 0.12);
+			// the oldest hour: its grains come loose and scatter down and out as the hour turns
+			const off = age === PAST - 1 ? shift : 0;
 			if (off > 0) {
 				x += psx[i] * 3 * off;
 				y += psy[i] * 6 * off;
@@ -314,14 +316,15 @@ export const makeAIDust: MakePainter = ({ front }) => {
 			const yNew = BASE + AMP * (mNew + fg[i] * sd);
 			let x = NOW + l * HOUR;
 			let y = yOld + (yNew - yOld) * f;
-			let z = fz[i] * (0.5 + lead / AHEAD);
+			const lc = Math.max(0, l);
+			let z = fz[i] * (0.5 + lc / AHEAD);
 			// the cloud draws in toward the present while the model takes the readings in, and spreads out again
 			if (drawIn > 0) {
 				x += (NOW - x) * drawIn * (1 - 0.5 * (lead / AHEAD));
 				y += (ny - y) * drawIn * (1 - 0.5 * (lead / AHEAD));
 				z *= 1 - drawIn;
 			}
-			let a = 0.78 * Math.exp(-0.5 * fg[i] * fg[i]) * (1 - 0.4 * (lead / AHEAD)) + 0.06;
+			let a = 0.78 * Math.exp(-0.5 * fg[i] * fg[i]) * (1 - 0.4 * (lc / AHEAD)) + 0.06;
 			// crossing the present as the hour turns, a grain joins the measured line and goes
 			a *= clamp(l / 0.25);
 			// the hour that has just come in at the far end
@@ -332,8 +335,11 @@ export const makeAIDust: MakePainter = ({ front }) => {
 
 		// the readings: from each machine, loose grains rise and gather at the present
 		if (still || (tau > T_RISE[0] && tau < T_RISE[1] + 0.6)) {
-			for (let i = 0; i < Math.round(NRD * share); i++) {
-				const m = (i / PER) | 0;
+			// every machine sends its readings: in a small box, fewer grains from each, not fewer machines
+			const per = Math.max(4, Math.round(PER * share));
+			for (let c = 0; c < NM * per; c++) {
+				const m = (c / per) | 0;
+				const i = m * PER + (c % per);
 				const [sx, sy, sz] = MACHINES[m];
 				// the still keeps the readings' last stretch, faintly, by the present
 				const u = still ? 0.55 + 0.45 * ((i % PER) / PER) : (tau - rt0[i]) / rdur[i];
@@ -361,8 +367,10 @@ export const makeAIDust: MakePainter = ({ front }) => {
 
 		// the decisions: grains fall from the next hours down to the machines
 		if (still || (tau > T_DOWN[0] && tau < T_DOWN[1] + 0.3)) {
-			for (let i = 0; i < Math.round(ND * share); i++) {
-				const m = (i / DPER) | 0;
+			const per = Math.max(4, Math.round(DPER * share));
+			for (let c = 0; c < NM * per; c++) {
+				const m = (c / per) | 0;
+				const i = m * DPER + (c % per);
 				const [ex, ey, ez] = MACHINES[m];
 				const u = still ? 0.82 + 0.18 * ((i % DPER) / DPER) : (tau - dt0[i]) / ddur[i];
 				if (u <= 0 || u >= 1) continue;
