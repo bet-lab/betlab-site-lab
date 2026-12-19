@@ -23,6 +23,7 @@
 		near = true,
 		eager = false,
 		alt = '',
+		stillAlt,
 		bare = false,
 		driven = false,
 		drift = 0,
@@ -38,6 +39,8 @@
 		eager?: boolean;
 		/** What the frame shows, for someone who cannot see it. */
 		alt?: string;
+		/** What its still shows, where that is not `alt` (in its place where the canvas cannot draw). */
+		stillAlt?: string;
 		/** Show the photograph before its reading until the canvas draws (a frame whose reading arrives on screen). */
 		bare?: boolean;
 		/** `near` and `live` alone decide (frames stacked in one pinned stage). */
@@ -71,6 +74,7 @@
 	const focus = $derived<[number, number]>(upright ? [0.5, 0.5] : def.focus);
 	/** The bare photograph stands until the canvas has drawn the reading over it. */
 	const shows = $derived(bare && !(failed || (standing && read >= 0.99)));
+	const altNow = $derived(failed && stillAlt !== undefined ? stillAlt : alt);
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -542,12 +546,12 @@
 	<img
 		class="wide"
 		src={media(shows ? photo(scene) : still(scene))}
-		{alt}
+		alt={altNow}
 		fetchpriority={eager ? 'high' : 'auto'}
 		loading={eager ? 'eager' : 'lazy'}
 		decoding="async"
 	/>
-	<img class="tall" src={media(shows ? photo(scene, true) : still(scene, 'p'))} {alt} loading="lazy" decoding="async" />
+	<img class="tall" src={media(shows ? photo(scene, true) : still(scene, 'p'))} alt={altNow} loading="lazy" decoding="async" />
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>

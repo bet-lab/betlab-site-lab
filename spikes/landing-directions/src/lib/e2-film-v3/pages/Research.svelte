@@ -43,7 +43,7 @@
 					<p class="papers">
 						<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
 					</p>
-					<p class="sees">{altOf(topic.id, site.search)[lang]}</p>
+					<p class="sees">{altOf(topic.id, site.search, true)[lang]}</p>
 				</div>
 			</li>
 		{/each}

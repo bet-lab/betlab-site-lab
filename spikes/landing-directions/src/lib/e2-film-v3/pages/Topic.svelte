@@ -39,7 +39,7 @@
 
 <div class="area" style:--tone={inkOf(topic.id)}>
 	<section class="head" data-film>
-		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} bind:reading /></div>
+		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} bind:reading /></div>
 		<div class="shade"></div>
 		<div class="wrap low">
 			<div class="words">
