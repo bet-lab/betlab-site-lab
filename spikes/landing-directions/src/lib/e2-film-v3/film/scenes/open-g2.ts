@@ -9,9 +9,9 @@
 // and the warm air, lighter than the air outside, rises through all sixteen storeys and leaves through
 // the top louvres: the stack effect. It is drawn as a smoke test shows it: plumes side by side through
 // the gap on both faces, in the gap's own perspective (each face's plane, its storeys and its corners),
-// a great many fine puffs carried up them, each brightest at its rising head; one warm colour that is
-// grey where the air comes in and deepens floor by floor as it warms; at the top the air leaves through
-// the louvres and thins away just above the roof. Nothing is drawn outside the gap but that.
+// a great many fine puffs carried up them, each broad where it starts and narrowing upward as a flame does;
+// one warm colour that is pale where the air comes in and deepens floor by floor as it warms; at the top
+// the air leaves through the louvres and rises on into the sky, thinning away. Nothing is drawn outside the gap but that.
 //
 // Files (own/open-g2…, MEDIA.md): the photograph and its plate; `-d.png` red the glass of the two faces
 // between the intake and the roof (soft at its edges, the trees and lamp posts in front of it taken
@@ -124,8 +124,9 @@ float warmed(float z) { return z >= GAP ? 1.0 : (1.0 - exp(-max(z, 0.0) / GAP * 
 // drawn through with fine streaks. The glass between the plumes is left as it is. \`f\` widens the
 // streaks where a pixel covers more of the facade, so they never shrink to a fuzz; \`mpp\` (metres a
 // pixel spans) keeps every plume at least about a pixel wide, so a small tower (a phone) shows them
-// all the way down and not only where they are widest. Each puff is drawn as a comet: narrow and faint
-// at its tail, widest and brightest at its head, so even a still frame shows the air going up.
+// all the way down and not only where they are widest. Each puff is drawn as a tongue of rising warm
+// air: broad and dense at its foot, narrowing to a point above, so even a still frame shows the air
+// going up (a bright head trailing a tail below it reads as something running down).
 float wisps(float x, float z, float t, float f, float mpp) {
 	float y = z - t * RISE;
 	float S = 1.4, L = 8.0;
@@ -138,23 +139,18 @@ float wisps(float x, float z, float t, float f, float mpp) {
 		float q = y / L + h * 3.7;
 		float ph = fract(q);
 		float sh = hash(vec2(c, floor(q)));
-		float w0 = max(0.09 + 0.006 * z, 0.9 * mpp);
-		// the tail: thin, and fading away below the head it follows
-		float ut = (x - cx) / max(w0 * (0.3 + 0.7 * ph), 0.9 * mpp);
-		float tail = 0.8 * pow(ph, 0.9) * step(0.22, sh) * (0.55 + 0.45 * sh);
-		// the head: a little wider and brightest, sharp on its leading (upper) side, running into the tail behind
-		float hm = floor(q + 0.5);
-		float dh = (q - hm) * L;
-		float shh = hash(vec2(c, hm - 1.0));
-		float uh = (x - cx) / (w0 * 1.15);
-		float head = exp(-dh * dh / (dh > 0.0 ? 0.06 : 0.8)) * step(0.22, shh) * (0.55 + 0.45 * shh);
-		s = max(s, max(exp(-ut * ut) * (0.05 + 0.95 * tail), exp(-uh * uh) * head) * (0.6 + 0.4 * h));
+		float w0 = max(0.05 + 0.009 * z, 0.9 * mpp);
+		// a tongue of warm air, as a flame or a wisp of smoke from a stick of incense is: broad and dense
+		// where it starts, narrowing upward to a point and thinning out as it goes
+		float u = (x - cx) / max(w0 * (1.35 - 1.05 * ph), 0.9 * mpp);
+		float puff = smoothstep(0.0, 0.12, ph) * pow(1.0 - ph, 0.7) * step(0.22, sh) * (0.55 + 0.45 * sh);
+		s = max(s, exp(-u * u) * (0.05 + 0.95 * puff) * (0.6 + 0.4 * h));
 	}
 	float lat = x + 0.2 * sin(y * 0.5 + x * 0.9);
 	float a = 1.0 - abs(2.0 * vnoise(vec2(lat * 2.6 * f, y * 0.08)) - 1.0);
 	return s * (0.6 + 0.6 * pow(a, 3.0));
 }
-vec3 warm(float k) { return lch(${OPEN_G2_INK.l.toFixed(3)} - 0.05 * (1.0 - k), 0.018 + ${(OPEN_G2_INK.c - 0.018).toFixed(3)} * pow(k, 0.75), ${OPEN_G2_INK.h.toFixed(1)}); }
+vec3 warm(float k) { return lch(${OPEN_G2_INK.l.toFixed(3)}, 0.06 + ${(OPEN_G2_INK.c - 0.06).toFixed(3)} * pow(k, 0.75), ${OPEN_G2_INK.h.toFixed(1)}); }
 void main() {
 	vec2 p = photo();
 	vec3 d = texture(uData, p).rgb;
@@ -172,7 +168,7 @@ void main() {
 		float g = abs(fract(m.y / STOREY + 0.5) - 0.5) * STOREY;
 		// streaks at least six pixels apart
 		float f = min(1.0, 0.38 / max(6.0 * min(fwidth(m.x), 1.0), 0.38));
-		float a = wisps(m.x, m.y, t, f, min(fwidth(m.x), 1.0)) * (0.55 + 0.45 * k) * (0.8 + 0.2 * smoothstep(0.05, 0.45, g));
+		float a = wisps(m.x, m.y, t, f, min(fwidth(m.x), 1.0)) * (0.85 + 0.15 * k) * (0.8 + 0.2 * smoothstep(0.05, 0.45, g));
 		// in the exhaust band above the gap the air is leaving through the louvres
 		a *= 1.0 - 0.75 * smoothstep(GAP, GAP + 1.5, m.y);
 		// the face's corners: the air is in each face's own gap, not round the corner
@@ -182,19 +178,20 @@ void main() {
 		float lum = dot(lin, vec3(0.2126, 0.7152, 0.0722));
 		lin += toLin(warm(k)) * a * 1.5 * mix(0.75, 1.3, smoothstep(0.03, 0.35, lum)) * d.r * front * on;
 	} else if (d.g > 0.003) {
-		// the air leaving the top louvres: the same wisps carried on up off the roof's edge, thinning away
-		// within a couple of metres
+		// the air leaving the top louvres: the same wisps carried on up off the roof into the sky, spreading a
+		// little and thinning away over some ten metres, so that even a still frame says the air goes up and out
+		// (kept off the left face's far corner, where the subtitle ends)
 		vec2 r = onFace(RIGHT, w), l = onFace(LEFT, w);
 		float s = 0.0;
 		for (int i = 0; i < 2; i++) {
 			vec2 f = i == 0 ? r : l;
 			float z = f.y * FH;
-			if (f.x < 0.0 || f.x > 1.0 || z < FH || z > FH + 4.0) continue;
+			if (f.x < 0.0 || f.x > 1.0 || z < FH || z > FH + 14.0) continue;
 			float x = i == 0 ? FW + f.x * FW : f.x * FW;
-			s = max(s, wisps(x, z, t, 1.0, 0.0) * exp(-(z - FH) / 0.9) * smoothstep(0.0, 1.5, min(f.x, 1.0 - f.x) * FW));
+			s = max(s, wisps(x + 0.35 * (z - FH) * (f.x - 0.5), z, t, 1.0, 0.0) * exp(-(z - FH) / 4.0) * smoothstep(0.0, 0.6, z - FH) * smoothstep(0.0, 1.5, min(f.x, 1.0 - f.x) * FW) * (i == 1 ? smoothstep(0.35, 0.7, f.x) : 1.0));
 		}
 		float front = smoothstep(1.0, 1.08, uOn * 1.12);
-		lin += toLin(warm(1.0)) * s * 0.22 * d.g * front * on;
+		lin += toLin(warm(1.0)) * s * 0.45 * d.g * front * on;
 	}
 	o = vec4(finish(grain(under(toSrgb(lin), p), d.r), p), 1.0);
 }`);
@@ -259,6 +256,6 @@ export const openG2 = {
 
 /** What the frame shows, for those who cannot see it. */
 export const openG2Alt = {
-	en: 'A glass office tower at dusk, seen from the street corner looking up, its floors lit, standing among lower office buildings under a wide deep blue sky with thin clouds drifting. Its facade has two layers of glass with a gap between them. Many fine streaks like smoke rise through that gap side by side on both faces, each one narrow and faint below and widest and brightest at its rising tip; faint grey near the bottom, deepening to a warm red toward the top and thinning away at the roof. Beside it, the air’s temperature from the bottom of the gap to the top and the heat it carries out.',
-	ko: '해 진 뒤 옅은 구름이 흐르는 넓은 푸른 하늘 아래, 길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들 사이에 서 있다. 층마다 불이 켜져 있다. 외벽은 유리 두 겹 사이에 틈이 있는 이중외피다. 그 틈을 따라 두 면 모두에서 연기 같은 가는 줄기 여럿이 나란히 오른다. 줄기마다 아래는 가늘고 옅으며, 오르는 끝이 가장 넓고 밝다. 아래에서는 옅은 회색이고 위로 갈수록 따뜻한 붉은빛으로 짙어지다가 지붕에서 옅어진다. 옆에 공기층 아래에서 위까지의 공기 온도와 실어 내는 열이 나온다.'
+	en: 'A glass office tower at dusk, seen from the street corner looking up, its floors lit, standing among lower office buildings under a wide deep blue sky with thin clouds drifting. Its facade has two layers of glass with a gap between them. Many fine streaks like smoke rise through that gap side by side on both faces, each made of puffs that are broad and dense where they start and narrow upward to a point; a pale greyish red near the bottom, deepening to a warm red toward the top. Above the roof, faint wisps of the warm air rise on into the sky and thin away. Beside it, the air’s temperature from the bottom of the gap to the top and the heat it carries out.',
+	ko: '해 진 뒤 옅은 구름이 흐르는 넓은 푸른 하늘 아래, 길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들 사이에 서 있다. 층마다 불이 켜져 있다. 외벽은 유리 두 겹 사이에 틈이 있는 이중외피다. 그 틈을 따라 두 면 모두에서 연기 같은 가는 줄기 여럿이 나란히 오른다. 줄기는 시작이 넓고 짙으며 위로 갈수록 가늘어지는 덩어리들로 이어진다. 아래에서는 옅은 붉은 회색이고 위로 갈수록 따뜻한 붉은빛으로 짙어진다. 지붕 위로는 데워진 공기의 옅은 가닥이 하늘로 올라가며 흩어진다. 옆에 공기층 아래에서 위까지의 공기 온도와 실어 내는 열이 나온다.'
 };
