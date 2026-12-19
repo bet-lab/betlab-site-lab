@@ -11,6 +11,10 @@
 //      its own shading could be taken apart exactly; the steam is laid over the photograph without it.
 // `-k.png` is the first frame of the loop (the still is that frame): what stands where the film does
 // not run (motion reduced, or before the film has come).
+// The steam leaves the stack from behind its rim. The rim seen from below is an arc, higher in the middle;
+// it is measured column by column in each version's own picture and drawn here as a curve, so the steam
+// and its colour stop at the rim at the screen's own resolution and none lands on the metal. The film's
+// panels carry the steam a few rows down past the rim for this cut to meet.
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { plume, share } from '../physics.js';
@@ -24,9 +28,26 @@ const frag = `${HEAD}
 uniform sampler2D uKeep;
 uniform float uEx[9];
 uniform float uComp;
+// The rim: its height at t = (x - centre) / half-width as a polynomial (t^0..t^6), how soft its edge is
+// (half its width), and the centre, half-width and two sides of the stack, in pixels of the photograph
+// 1920 across counted from pixel centres.
+uniform vec4 uRimA;
+uniform vec4 uRimB;
+uniform vec4 uRimX;
 // The look's halo follows the scene's still mask, which this film's steam does not keep to: none here.
 float haloGate(vec2 q) { return 0.0; }
 vec3 panel(vec2 q, float k) { return texture(uVideo, vec2((k + q.x) / 3.0, q.y)).rgb; }
+// How much of this point the stack's metal covers: below the arc of the rim, between the sides. The edge
+// is as soft as the picture's own edge there, so steam half over the metal takes half the colour.
+float metal(vec2 p) {
+	vec2 x = wide(p) * vec2(1920.0, 1080.0) - 0.5;
+	float t = clamp((x.x - uRimX.x) / uRimX.y, -1.0, 1.0);
+	float r = uRimA.x + t * (uRimA.y + t * (uRimA.z + t * (uRimA.w + t * (uRimB.x + t * (uRimB.y + t * uRimB.z)))));
+	vec2 f = max(max(fwidth(x), vec2(1e-4)), vec2(2.0 * uRimB.w));
+	float below = clamp((x.y - r) / f.y + 0.5, 0.0, 1.0);
+	float sides = clamp((x.x - uRimX.z) / f.x + 0.5, 0.0, 1.0) * clamp((uRimX.w - x.x) / f.x + 0.5, 0.0, 1.0);
+	return below * sides;
+}
 void main() {
 	vec2 p = photo();
 	vec3 d = texture(uData, p).rgb;
@@ -35,7 +56,7 @@ void main() {
 	// sides let go softly (its top is the top of the picture)
 	vec2 w = (wide(p) - uFilm.xy) / uFilm.zw;
 	float box = smoothstep(0.0, 0.02, w.x) * smoothstep(0.0, 0.02, 1.0 - w.x) * smoothstep(0.0, 0.02, 1.0 - w.y) * step(0.0, w.y);
-	float gate = uComp > 0.5 ? box : smoothstep(0.0, 0.2, d.b);
+	float gate = (uComp > 0.5 ? box : smoothstep(0.0, 0.2, d.b)) * (1.0 - metal(p));
 	vec3 c = texture(uBase, p).rgb;
 	float dens, trav;
 	vec3 steam;
@@ -94,6 +115,17 @@ const reading = () => {
 	});
 };
 
+/** The rim of the stack as each version's picture has it: the polynomial of its height (t^0..t^6), half
+ * the width of its edge, then the stack's centre, half-width and two sides, all in pixels of the
+ * photograph 1920 across from pixel centres. a is the scene's own film (its edge one pixel of that size
+ * wide), c the photograph's plate (one pixel of the 2560 plate). */
+type Rim = { y: number[]; soft: number; x: [number, number, number, number] };
+const SIDES: Rim['x'] = [1140.7, 40.3, 1100.4, 1181.0];
+const RIM: Record<'a' | 'c', Rim> = {
+	a: { y: [586.921, -0.7638, 4.5375, -0.4326, -3.2523, 0.4786, 5.6057], soft: 0.5, x: SIDES },
+	c: { y: [587.3437, -1.0422, 4.9281, 0.4842, -2.7756, -0.09, 4.4577], soft: 0.375, x: SIDES }
+};
+
 const make = (stem: string, comp: boolean): Scene => ({
 	stem,
 	more: { uKeep: 'k.png' },
@@ -108,6 +140,10 @@ const make = (stem: string, comp: boolean): Scene => ({
 		// The exergy left after a path of k/8 of the panel's full length (TRAVEL reaches).
 		gl.uniform1fv(u('uEx[0]'), new Float32Array(Array.from({ length: 9 }, (_, k) => pl.at(share((k / 8) * TRAVEL * M.reach)).exergy / mouth)));
 		gl.uniform1f(u('uComp'), comp ? 1 : 0);
+		const rim = RIM[comp ? 'c' : 'a'];
+		gl.uniform4f(u('uRimA'), rim.y[0], rim.y[1], rim.y[2], rim.y[3]);
+		gl.uniform4f(u('uRimB'), rim.y[4], rim.y[5], rim.y[6], rim.soft);
+		gl.uniform4f(u('uRimX'), ...rim.x);
 		const read = reading();
 		return {
 			frame() {},
