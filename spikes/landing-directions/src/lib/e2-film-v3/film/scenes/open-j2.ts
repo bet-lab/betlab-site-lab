@@ -21,7 +21,8 @@
 // hierarchical Bayesian model of thermal sensation votes in the form of the studies it follows (J.
 // Building Eng. 2022; Building and Environment 2025). A person is satisfied when |TSV| ≤ 1. On screen
 // each person's offset (PEOPLE) is drawn once from both spreads, less the part the slow swing (SWING)
-// shows, so the people in the film spread as the model's do and the share now sits in its interval.
+// shows, so the people in the film spread as the model's do; as drawn, the share over the loop
+// (56–76 %) lies within the model's 90 % interval (48–77 %).
 //
 // Files (own/open-j2…, MEDIA.md): as for ?open=j (open-j.ts): the photograph (its floor the loop's first
 // frame), `-d.png` (red where the light may lie, green when the colour reaches it, blue where the film
@@ -82,8 +83,11 @@ const SHARE = PRESENT.map((room, s) => room.filter((i) => Math.abs(feel(i, s)) <
 /** The model's 90 % interval for the share satisfied in the room as filmed: a moment of the loop drawn
  *  at random gives the people in the room then (their number, clothing, places and activity as filmed);
  *  the bias and both spreads are drawn from their priors, then each person's offset and swing, and the
- *  share counted, many times over. */
-const INTERVAL = (() => {
+ *  share counted, many times over. Worked out the first time the panel asks, not when the module loads,
+ *  so the other opening frames do not pay for it. */
+let intervalMemo: readonly [number, number] | undefined;
+const interval = () => (intervalMemo ??= intervalOf());
+const intervalOf = () => {
 	const r = rng(20261219);
 	const shares: number[] = [];
 	for (let k = 0; k < 4000; k++) {
@@ -97,7 +101,7 @@ const INTERVAL = (() => {
 	}
 	shares.sort((a, b) => a - b);
 	return [shares[Math.floor(0.05 * shares.length)], shares[Math.floor(0.95 * shares.length)]] as const;
-})();
+};
 
 /** The colours of the light: warm amber for warmer than neutral, a cool blue for cooler (OKLCH hue). */
 const WARM = 62;
@@ -246,12 +250,12 @@ export const openJ2 = {
 					title: say.title[lang],
 					rows: [
 						[say.now[lang], pct(SHARE[step])],
-						[say.range[lang], `${Math.round(INTERVAL[0] * 100)}–${pct(INTERVAL[1])}`]
+						[say.range[lang], `${Math.round(interval()[0] * 100)}–${pct(interval()[1])}`]
 					],
 					chart: {
 						kind: 'band',
-						lo: toChart(INTERVAL[0]),
-						hi: toChart(INTERVAL[1]),
+						lo: toChart(interval()[0]),
+						hi: toChart(interval()[1]),
 						trail: trail.values.map(toChart)
 					}
 				};
@@ -262,6 +266,6 @@ export const openJ2 = {
 
 /** What the frame shows, for those who cannot see it. */
 export const openJ2Alt = {
-	en: 'An open-plan office on a winter morning, seen from high in one corner: rows of white desks with monitors, people at work in shirts, knitwear and padded vests, a few walking the aisle. Low sun lies in long patches across the floor and the desks by the windows on the left; a long slot in the ceiling runs above the desks on the right. Round each person the floor and desk take a pale light of their own, warm amber or cool blue, that follows them as they move: in the sun by the windows it leans warm, under the ceiling slot cool, and side by side one feels warm and the next cool. Near neutral the floor keeps its own colour. Beside it, the share of people who feel thermally comfortable now and the model’s 90% interval for it.',
-	ko: '겨울 아침의 개방형 사무실을 한쪽 구석 높은 곳에서 내려다본다. 흰 책상이 모니터와 함께 줄지어 있고, 셔츠나 니트, 패딩 조끼 차림의 사람들이 일하며, 몇 사람은 통로를 걷는다. 왼쪽 창가에는 낮은 햇빛이 바닥과 책상 위에 길게 들고, 오른쪽 책상들 위 천장에는 긴 취출구가 지난다. 사람마다 둘레의 바닥과 책상에 저마다의 옅은 빛이 따뜻한 호박색이나 찬 푸른색으로 깔려 움직임을 따라간다. 창가 햇빛 속에서는 따뜻한 쪽으로, 천장 취출구 아래에서는 찬 쪽으로 기울고, 나란히 앉은 두 사람도 하나는 따뜻하고 하나는 차다. 중립에 가까우면 바닥은 제 색 그대로다. 옆에 지금 온열 쾌적을 느끼는 사람의 비율과 그 모델의 90% 구간이 나온다.'
+	en: 'An open-plan office on a winter morning, seen from high in one corner: rows of white desks with monitors, people at work in shirts, knitwear and padded vests, a few walking the aisle. Low sun lies in long patches across the floor and the desks by the windows on the left; a long slot in the ceiling runs above the desks on the right. Round each person the floor and desk take a pale light of their own, warm amber or cool blue, that follows them as they move: in the sun by the windows it leans warm, under the ceiling slot cool, and side by side one feels warm and the next cool. Near neutral the floor keeps its own colour. A panel gives the share of people who feel thermally comfortable now and the model’s 90% interval for it.',
+	ko: '겨울 아침의 개방형 사무실을 한쪽 구석 높은 곳에서 내려다본다. 흰 책상이 모니터와 함께 줄지어 있고, 셔츠나 니트, 패딩 조끼 차림의 사람들이 일하며, 몇 사람은 통로를 걷는다. 왼쪽 창가에는 낮은 햇빛이 바닥과 책상 위에 길게 들고, 오른쪽 책상들 위 천장에는 긴 취출구가 지난다. 사람마다 둘레의 바닥과 책상에 저마다의 옅은 빛이 따뜻한 호박색이나 찬 푸른색으로 깔려 움직임을 따라간다. 창가 햇빛 속에서는 따뜻한 쪽으로, 천장 취출구 아래에서는 찬 쪽으로 기울고, 나란히 앉은 두 사람도 하나는 따뜻하고 하나는 차다. 중립에 가까우면 바닥은 제 색 그대로다. 패널에는 지금 온열 쾌적을 느끼는 사람의 비율과 그 모델의 90% 구간이 나온다.'
 };
