@@ -141,7 +141,7 @@
 		const tell = () => {
 			if (!paper) {
 				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true);
-				paper.frame(6, 0, 0);
+				paper.frame(6, 0, 0, false);
 			}
 			told = untrack(() => site.lang);
 			reading = paper.reading(untrack(() => site.lang));
@@ -230,7 +230,7 @@
 			gl.uniform3f(loc.uInk, d.ink.l, d.ink.c, d.ink.h);
 			gl.uniform1f(loc.uHalo, GLOW[untrack(() => scene)]);
 			gl.uniform1f(loc.uLift, LIFT[untrack(() => scene)]);
-			run.frame(moving ? clock : 6, moving ? dt : 0, clip);
+			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 			if (!drawn) drawn = true;
 			if (now - said > 140) {

@@ -388,8 +388,8 @@ function trialScene(kind: Kind, base: Scene): Scene {
 				})
 				.catch(() => {});
 			return {
-				frame(t, dt, clip) {
-					drawn?.frame(t, dt, clip);
+				frame(t, dt, clip, filmed) {
+					drawn?.frame(t, dt, clip, filmed);
 				},
 				reading: (lang) => (drawn ? drawn.reading(lang) : desk.reading(lang)),
 				dispose() {

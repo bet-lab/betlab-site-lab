@@ -16,9 +16,10 @@ export type Reading = { title: string; rows: [string, string][]; chart: Chart };
 export type Run = {
 	/**
 	 * Advance the model and write this frame's uniforms. The program is in use. `clip` is where the
-	 * frame's loop of film is (0..1), so what the model draws keeps time with the film.
+	 * frame's loop of film is (0..1), so what the model draws keeps time with the film; `filmed`, whether
+	 * that film is on the frame now (its uHasVideo).
 	 */
-	frame(t: number, dt: number, clip: number): void;
+	frame(t: number, dt: number, clip: number, filmed: boolean): void;
 	reading(lang: Lang): Reading;
 	dispose?(): void;
 };
@@ -88,7 +89,7 @@ export const rng = (seed: number) => {
 };
 /** Run a frame's model for a while before it is first seen, so its panel opens with a history. */
 export const warm = (run: Run, seconds = 24, dt = 0.05): Run => {
-	for (let t = -seconds; t < 0; t += dt) run.frame(t, dt, (((t / 5) % 1) + 1) % 1);
+	for (let t = -seconds; t < 0; t += dt) run.frame(t, dt, (((t / 5) % 1) + 1) % 1, false);
 	return run;
 };
 export const gauss = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
