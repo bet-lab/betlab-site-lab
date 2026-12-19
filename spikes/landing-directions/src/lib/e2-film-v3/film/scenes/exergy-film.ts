@@ -1,18 +1,15 @@
-// Exergy analysis, the steam tracked in every frame of its film (?ex=a and ?ex=c).
+// Exergy analysis, the steam tracked in every frame of its film.
 // The loop of film is three panels of the same box of the photograph: the picture, how much steam is
 // at each point in that frame, and how far the steam at that point has come along the plume since it
 // left the mouth (carried frame to frame by the steam's own motion). The colour is laid where the steam
 // is, as thick as it is, and its depth is the exergy left after that much of the way — so it moves
-// with the billows, thins at their edges and is spent soon after the mouth.
-//   a: the film is the scene's own loop; the steam was found in each frame by a video segmentation
-//      model, by how much darker it is than the sky round it, and (for its thin wisps) by how far it
-//      differs from that point's own sky in the frames the steam leaves it clear.
-//   c: the film is a new loop of the same stack, made against a clear sky so the steam's coverage and
-//      its own shading could be taken apart exactly; the steam is laid over the photograph without it.
+// with the billows, thins at their edges and is spent soon after the mouth. The steam was found in each
+// frame by a video segmentation model, by how much darker it is than the sky round it, and (for its thin
+// wisps) by how far it differs from that point's own sky in the frames the steam leaves it clear.
 // `-k.png` is the first frame of the loop (the still is that frame): what stands where the film does
 // not run (motion reduced, or before the film has come).
 // The steam leaves the stack from behind its rim. The rim seen from below is an arc, higher in the middle;
-// it is measured column by column in each version's own picture and drawn here as a curve, so the steam
+// it is measured column by column in the film's own picture and drawn here as a curve, so the steam
 // and its colour stop at the rim at the screen's own resolution and none lands on the metal. The film's
 // panels carry the steam a few rows down past the rim for this cut to meet.
 import { HEAD } from '../glsl.js';
@@ -27,7 +24,6 @@ export const TRAVEL = 1.25;
 const frag = `${HEAD}
 uniform sampler2D uKeep;
 uniform float uEx[9];
-uniform float uComp;
 // The rim: its height at t = (x - centre) / half-width as a polynomial (t^0..t^6), how soft its edge is
 // (half its width), and the centre, half-width and two sides of the stack, in pixels of the photograph
 // 1920 across counted from pixel centres.
@@ -52,11 +48,8 @@ void main() {
 	vec2 p = photo();
 	vec3 d = texture(uData, p).rgb;
 	vec2 q = filmAt(p);
-	// a: the steam of the scene's own film, where that film runs; c: all of the new film's box, its
-	// sides let go softly (its top is the top of the picture)
-	vec2 w = (wide(p) - uFilm.xy) / uFilm.zw;
-	float box = smoothstep(0.0, 0.02, w.x) * smoothstep(0.0, 0.02, 1.0 - w.x) * smoothstep(0.0, 0.02, 1.0 - w.y) * step(0.0, w.y);
-	float gate = (uComp > 0.5 ? box : smoothstep(0.0, 0.2, d.b)) * (1.0 - metal(p));
+	// The steam of the film, where the film runs, and none on the stack's metal.
+	float gate = smoothstep(0.0, 0.2, d.b) * (1.0 - metal(p));
 	vec3 c = texture(uBase, p).rgb;
 	float dens, trav;
 	vec3 steam;
@@ -67,11 +60,10 @@ void main() {
 	} else {
 		vec3 k = texture(uKeep, q).rgb;
 		steam = vec3(k.r);
-		dens = (uComp > 0.5 ? k.g : k.r) * gate;
-		trav = uComp > 0.5 ? k.b : k.g;
+		dens = k.r * gate;
+		trav = k.g;
 	}
-	if (uComp > 0.5) c = mix(c, steam, dens);
-	else if (uHasVideo > 0.5) c = mix(c, steam, d.b);
+	if (uHasVideo > 0.5) c = mix(c, steam, d.b);
 	c = grade(c);
 	float amt = smoothstep(0.0, 0.7, dens) * come(trav);
 	if (amt > 0.002) {
@@ -115,19 +107,17 @@ const reading = () => {
 	});
 };
 
-/** The rim of the stack as each version's picture has it: the polynomial of its height (t^0..t^6), half
- * the width of its edge, then the stack's centre, half-width and two sides, all in pixels of the
- * photograph 1920 across from pixel centres. a is the scene's own film (its edge one pixel of that size
- * wide), c the photograph's plate (one pixel of the 2560 plate). */
-type Rim = { y: number[]; soft: number; x: [number, number, number, number] };
-const SIDES: Rim['x'] = [1140.7, 40.3, 1100.4, 1181.0];
-const RIM: Record<'a' | 'c', Rim> = {
-	a: { y: [586.921, -0.7638, 4.5375, -0.4326, -3.2523, 0.4786, 5.6057], soft: 0.5, x: SIDES },
-	c: { y: [587.3437, -1.0422, 4.9281, 0.4842, -2.7756, -0.09, 4.4577], soft: 0.375, x: SIDES }
+/** The rim of the stack as the film's picture has it: the polynomial of its height (t^0..t^6), half the
+ * width of its edge (one pixel of the film), then the stack's centre, half-width and two sides, all in
+ * pixels of the photograph 1920 across from pixel centres. */
+const RIM = {
+	y: [586.921, -0.7638, 4.5375, -0.4326, -3.2523, 0.4786, 5.6057],
+	soft: 0.5,
+	x: [1140.7, 40.3, 1100.4, 1181.0] as [number, number, number, number]
 };
 
-const make = (stem: string, comp: boolean): Scene => ({
-	stem,
+export const exergy: Scene = {
+	stem: 'own/exergy-a',
 	more: { uKeep: 'k.png' },
 	frag,
 	focus: [0.56, 0.3],
@@ -139,30 +129,13 @@ const make = (stem: string, comp: boolean): Scene => ({
 		const mouth = pl.at(1).exergy;
 		// The exergy left after a path of k/8 of the panel's full length (TRAVEL reaches).
 		gl.uniform1fv(u('uEx[0]'), new Float32Array(Array.from({ length: 9 }, (_, k) => pl.at(share((k / 8) * TRAVEL * M.reach)).exergy / mouth)));
-		gl.uniform1f(u('uComp'), comp ? 1 : 0);
-		const rim = RIM[comp ? 'c' : 'a'];
-		gl.uniform4f(u('uRimA'), rim.y[0], rim.y[1], rim.y[2], rim.y[3]);
-		gl.uniform4f(u('uRimB'), rim.y[4], rim.y[5], rim.y[6], rim.soft);
-		gl.uniform4f(u('uRimX'), ...rim.x);
+		gl.uniform4f(u('uRimA'), RIM.y[0], RIM.y[1], RIM.y[2], RIM.y[3]);
+		gl.uniform4f(u('uRimB'), RIM.y[4], RIM.y[5], RIM.y[6], RIM.soft);
+		gl.uniform4f(u('uRimX'), ...RIM.x);
 		const read = reading();
 		return {
 			frame() {},
 			reading: (lang) => read(lang)
 		};
 	}
-});
-
-/** What each version's frame shows, for someone who cannot see it. */
-export const exTrialAlt: Record<'a' | 'c', { en: string; ko: string }> = {
-	a: {
-		en: 'Steam rolling out of a rooftop stack under an overcast sky. Only the steam near the mouth is red; each billow loses its red quickly as it drifts off and mixes with the air, and goes on in its own grey.',
-		ko: '흐린 하늘 아래 옥상 굴뚝에서 말려 나오는 김. 입 가까운 김만 붉고, 덩어리마다 떠나 공기와 섞이면서 붉은 기를 빠르게 잃고 제 회색으로 흘러간다.'
-	},
-	c: {
-		en: 'Steam pouring from a rooftop stack and carried up and to the left by the wind under an overcast sky. It is red only just above the mouth and fades within a short way to its own grey.',
-		ko: '흐린 하늘 아래 옥상 굴뚝에서 쏟아져 나와 바람에 왼쪽 위로 실려 가는 김. 입 바로 위에서만 붉고, 얼마 가지 않아 제 회색으로 옅어진다.'
-	}
 };
-
-export const exergyA = make('own/exergy-a', false);
-export const exergyC = make('own/exergy-c', true);

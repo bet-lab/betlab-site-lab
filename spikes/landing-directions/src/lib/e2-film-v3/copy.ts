@@ -40,8 +40,8 @@ export const pictures: Record<string, Text> = {
 		ko: '위에서 본 도시의 아파트 일곱 동이 가는 빛의 선으로 이어져 하나의 망을 이룬다. 입면은 동마다 예측 부하만큼 푸르게 물든다.'
 	},
 	exergy: {
-		en: 'Steam leaving a rooftop stack. It is deep red at the mouth and fades to its own grey as it mixes with the air.',
-		ko: '옥상 굴뚝에서 나오는 김. 입에서는 짙은 붉은색이고 공기와 섞이며 제 회색으로 옅어진다.'
+		en: 'Steam rolling out of a rooftop stack under an overcast sky. Only the steam near the mouth is red; each billow loses its red quickly as it drifts off and mixes with the air, and goes on in its own grey.',
+		ko: '흐린 하늘 아래 옥상 굴뚝에서 말려 나오는 김. 입 가까운 김만 붉고, 덩어리마다 떠나 공기와 섞이면서 붉은 기를 빠르게 잃고 제 회색으로 흘러간다.'
 	},
 	renewable: {
 		en: 'A campus building with a solar roof under an overcast sky. The roof is tinted amber by the sun it takes, and under the lawn short boreholes joined into one network glow with the heat the ground keeps.',

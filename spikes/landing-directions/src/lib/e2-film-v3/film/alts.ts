@@ -4,7 +4,6 @@ import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { envTrialAlt } from './scenes/env-trial.js';
-import { exTrialAlt } from './scenes/exergy.js';
 import { openTrialAlt } from './scenes/open.js';
 import type { SceneId } from './types.js';
 
@@ -12,7 +11,6 @@ import type { SceneId } from './types.js';
 const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Text> }>> = {
 	open: { key: 'open', alts: openTrialAlt },
 	ai: { key: 'ai', alts: aiTrialAlt },
-	exergy: { key: 'ex', alts: exTrialAlt },
 	environment: { key: 'env', alts: envTrialAlt }
 };
 
