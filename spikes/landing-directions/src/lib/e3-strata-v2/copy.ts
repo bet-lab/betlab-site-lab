@@ -2,7 +2,7 @@
 // readers who cannot see it, and the few lines of the landing. Written for this site; the notes
 // (notes/e3-strata-v2.md) list them.
 import type { Lang, Text } from '#lib/site/topics.js';
-import type { SceneId, Trial } from './scenes.js';
+import { TRIAL_LETTERS, type SceneId, type Trial } from './scenes.js';
 
 export const sceneLabel: Record<SceneId, Text> = {
 	open: {
@@ -48,7 +48,7 @@ const AI_A = {
 };
 
 /** what each version of the AI scene shows; a letter the scene has not drawn is drawn as `a` (physics/ai.ts), and reads so */
-const AI: Record<Exclude<Trial, ''>, Text> = {
+const AI: Partial<Record<Exclude<Trial, ''>, Text>> = {
 	a: AI_A,
 	b: {
 		en: 'An office complex seen from above, with a forecast of its load across the sky. Time moves on in steps: at each, the strokes from every rooftop machine brighten together as a new reading comes in, the chart slides on, the band of possible loads is redrawn from the new present, and the machines glow in answer.',
@@ -73,8 +73,7 @@ const AI: Record<Exclude<Trial, ''>, Text> = {
 	g: {
 		en: 'An office complex seen from above, with its load across the sky. Soft light rises from the rooftop machines and gathers at the present, flows ahead as a glow that widens with the distance from now, then falls back down to the machines as a fine line, and their roofs take the light: one slow breath.',
 		ko: '위에서 본 사무 건물 단지와 하늘을 가로지르는 부하. 지붕의 기기들에서 부드러운 빛이 올라와 지금의 점에 모이고, 앞으로 흘러가며 멀어질수록 넓어지는 빛의 띠가 됩니다. 그 빛이 가는 선으로 다시 기기들에 내려앉아 지붕이 밝아집니다. 느린 숨 한 번처럼.'
-	},
-	h: AI_A
+	}
 };
 
 const GEO = {
@@ -93,9 +92,12 @@ const GEO = {
 };
 
 /** What a trial version of a scene shows on the landing (scenes.ts `Trial`; '' is the default) */
+/** every letter of the address, each the label of the version it draws: a letter the scene has not drawn is drawn as `a` */
+const every = (drawn: Partial<Record<Exclude<Trial, ''>, Text>>, a: Text): Record<Trial, Text> =>
+	Object.fromEntries([['', a], ...TRIAL_LETTERS.map((l) => [l, drawn[l] ?? a])]) as Record<Trial, Text>;
 export const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
-	ai: { '': AI.a, ...AI },
-	renew: { '': GEO.a, ...GEO }
+	ai: every(AI, AI_A),
+	renew: every(GEO, GEO.a)
 };
 
 export const e3 = {

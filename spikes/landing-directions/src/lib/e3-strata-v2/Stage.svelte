@@ -5,7 +5,7 @@
 	// so that they stay on them. The motion runs only while the stage is on screen.
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
-	import { FRAMES, TALL, fit, focus, keep, media, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
+	import { FRAMES, TALL, fit, focus, keep, media, ownMedia, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -50,15 +50,18 @@
 	let back: HTMLCanvasElement | undefined = $state();
 	let front: HTMLCanvasElement | undefined = $state();
 
+	/** a trial version that brings its own photograph (scenes.ts `trialPhoto`), with its focus and band */
+	const own = $derived(trial ? trialPhoto[id]?.[trial] : undefined);
+	const pic = (rest: string) => (own ? ownMedia(`${own.stem}-${rest}`) : media(`${id}-${rest}`));
 	const L = $derived({
-		sky: `${media(`${id}-sky-1200.webp`)} 1200w, ${media(`${id}-sky-2336.webp`)} 2336w`,
-		fg: `${media(`${id}-fg-1200.webp`)} 1200w, ${media(`${id}-fg-2336.webp`)} 2336w`
+		sky: `${pic('sky-1200.webp')} 1200w, ${pic('sky-2336.webp')} 2336w`,
+		fg: `${pic('fg-1200.webp')} 1200w, ${pic('fg-2336.webp')} 2336w`
 	});
 	/** the box's size, for the focus that keeps a computed layer's band in view (scenes.ts `keep`) */
 	let box = $state({ w: 0, h: 0 });
-	const band = $derived(layer === 'line' ? undefined : keep[id]);
-	const fL = $derived(fit(box.w, box.h, 'L', at ?? focus[id].L, band?.L));
-	const fV = $derived(fit(box.w, box.h, 'V', focus[id].V, band?.V));
+	const band = $derived(layer === 'line' ? undefined : (own?.keep ?? keep[id]));
+	const fL = $derived(fit(box.w, box.h, 'L', own?.focus?.L ?? at ?? focus[id].L, band?.L));
+	const fV = $derived(fit(box.w, box.h, 'V', (own?.focus ?? focus[id]).V, band?.V));
 
 	const run: Attachment<HTMLElement> = (node) => {
 		if (!back || !front) return;
@@ -214,8 +217,8 @@
 	{@attach run}
 >
 	<div class="sky" style:transform="translate3d(0, {drift}px, 0)">
-		<img class="L" srcset={L.sky} {sizes} src={media(`${id}-sky-1200.webp`)} alt="" width={FRAMES.L.w} height={FRAMES.L.h} loading={eager ? 'eager' : 'lazy'} decoding="async" />
-		<img class="V" src={media(`${id}-v-sky-1080.webp`)} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
+		<img class="L" srcset={L.sky} {sizes} src={pic('sky-1200.webp')} alt="" width={FRAMES.L.w} height={FRAMES.L.h} loading={eager ? 'eager' : 'lazy'} decoding="async" />
+		<img class="V" src={pic('v-sky-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
 	</div>
 	<div class="ground" style:transform={lift ? `translate3d(0, ${lift}px, 0)` : undefined}>
 		<canvas bind:this={back} class="back"></canvas>
@@ -223,7 +226,7 @@
 			class="L"
 			srcset={L.fg}
 			{sizes}
-			src={media(`${id}-fg-1200.webp`)}
+			src={pic('fg-1200.webp')}
 			alt=""
 			width={FRAMES.L.w}
 			height={FRAMES.L.h}
@@ -231,7 +234,7 @@
 			fetchpriority={eager ? 'high' : undefined}
 			decoding="async"
 		/>
-		<img class="V" src={media(`${id}-v-fg-1080.webp`)} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
+		<img class="V" src={pic('v-fg-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
 		<canvas bind:this={front} class="front"></canvas>
 	</div>
 </div>

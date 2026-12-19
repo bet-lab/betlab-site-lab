@@ -209,7 +209,8 @@ const rgba = (c: readonly number[], a: number) => `rgba(${c[0]},${c[1]},${c[2]},
 
 const makeGround: MakePainter = ({ front, frame, lang, trial }) => {
 	const P = PLACES[frame];
-	const kind = (trial || GEO_DEFAULT) as 'a' | 'b' | 'c';
+	// a letter this scene has not drawn is drawn as the default, as its label reads (copy.ts `trialLabel`)
+	const kind: 'a' | 'b' | 'c' = trial === 'b' || trial === 'c' ? trial : GEO_DEFAULT;
 	let view: View | undefined;
 	let clock: number = STILL[kind];
 	let xs: number[][] = [];

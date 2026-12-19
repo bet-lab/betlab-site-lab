@@ -134,8 +134,21 @@ export type Layer = 'line' | 'field';
  * shown side by side before one is kept. '' is the default.
  */
 /** the letters a trial version may have in the address (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
+
+/** This version's own media (static/sites/betlab/e3-strata-v2/media/, not in git): the photographs a trial brings. */
+export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${file}`);
+
+/**
+ * A trial version that stands on its own photograph instead of the scene's. `stem` names its files as a
+ * scene's id names its own (`<stem>-sky-1200.webp`, `-sky-2336`, `-fg-1200`, `-fg-2336`, `-v-sky-1080`,
+ * `-v-fg-1080`), in this version's own media; they are the same sizes as every scene's (`FRAMES`). Its
+ * own `focus` and `keep` take the place of the scene's when given. Only the landing's stage uses it:
+ * the areas' pages and cards keep the scene's photograph.
+ */
+export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
+export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {};
 
 export type PainterSetup = {
 	layer: Layer;
