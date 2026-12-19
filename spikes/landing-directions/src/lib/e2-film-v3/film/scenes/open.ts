@@ -20,6 +20,7 @@ import { openF } from './open-f.js';
 import { openG, openGAlt } from './open-g.js';
 import { openH, openHAlt } from './open-h.js';
 import { openI, openIAlt } from './open-i.js';
+import { openJ, openJAlt } from './open-j.js';
 
 const N = meta.open.units;
 const B = [...meta.open.unit_runs.map((r) => r[0]), meta.open.unit_runs[N - 1][1]].map((v) => (v / 1920).toFixed(5)).join(', ');
@@ -112,7 +113,7 @@ const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
 const UPRIGHT: [number, number, number, number] = [0.03, 0, 0.5, 1];
 /** The other ways of drawing the frame, by the address's letter. */
-const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, g: openG, h: openH, i: openI };
+const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, g: openG, h: openH, i: openI, j: openJ };
 let seen: string | null = null;
 let picked: Way = now;
 /** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
@@ -143,7 +144,7 @@ export const openEarly = () => {
 };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i', { en: string; ko: string }> = {
+export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j', { en: string; ko: string }> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -164,7 +165,8 @@ export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' 
 	},
 	g: openGAlt,
 	h: openHAlt,
-	i: openIAlt
+	i: openIAlt,
+	j: openJAlt
 };
 
 export const open: Scene = {
