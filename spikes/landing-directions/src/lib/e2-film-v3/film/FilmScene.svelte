@@ -317,7 +317,8 @@
 			e.preventDefault();
 			lost = true;
 			resumed = standing = resumed || drawn;
-			const blank = !!run?.blankWhenLost;
+			// (asked of the scene's model run without a canvas too: between two runs, while one is built again, there is none)
+			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
 			// a run that asks it: the panel reads as before a canvas drew, until the context is back
 			if (blank) tell();

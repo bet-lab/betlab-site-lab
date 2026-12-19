@@ -321,7 +321,8 @@ function noteB(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w:
 		c.fillText(q.frac, dotX, y);
 		c.fillText(q.unit, unitX, y);
 		c.textAlign = 'right';
-		if (apart) c.fillStyle = cssB(push[k] > 0 ? COMFORT + 1 : -COMFORT - 1);
+		// the share in the scale's colour, by how far it pushes: from the colour just past the range's edge, warmer or cooler as it grows
+		if (apart) c.fillStyle = cssB(Math.sign(push[k]) * (COMFORT + Math.abs(push[k])));
 		c.fillText(signed(push[k]), right, y);
 		y += 16 * r;
 	});
@@ -615,15 +616,20 @@ export const makeJ4 = (b: boolean, stem: string) => ({
 							)
 			};
 		};
-		/** How much of a ring lies under the page's panel and headline: the share of points round it (0 … 1). */
+		/** How much of a ring lies under the page's panel and headline: the share of its length (0 … 1). */
 		const covered = (o: Room, r: Ring) => {
-			let n = 0;
-			for (let k = 0; k < 48; k++) {
-				const x = r.ax + r.rx * Math.cos((k / 48) * 2 * Math.PI);
-				const y = r.ay + r.ry * Math.sin((k / 48) * 2 * Math.PI);
-				if ((o.hide ?? []).some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3])) n++;
+			let under = 0;
+			let all = 0;
+			for (let k = 0; k < 96; k++) {
+				const a = ((k + 0.5) / 96) * 2 * Math.PI;
+				const x = r.ax + r.rx * Math.cos(a);
+				const y = r.ay + r.ry * Math.sin(a);
+				// each step of angle by the length of the ellipse it spans
+				const ds = Math.hypot(r.rx * Math.sin(a), r.ry * Math.cos(a));
+				all += ds;
+				if ((o.hide ?? []).some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3])) under += ds;
 			}
-			return n / 48;
+			return under / all;
 		};
 		const where = new Map<string, WebGLUniformLocation | null>();
 		const get = (n: string) => {

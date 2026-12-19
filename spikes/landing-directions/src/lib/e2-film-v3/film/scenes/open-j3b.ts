@@ -6,12 +6,12 @@
 // stops met in OKLab and opened up near the middle so that the room's own spread (to about ±1.4)
 // shows in it. The light on a person outside the comfort range, the panel's axis and its dots all take
 // this one colour. A person within the range (−0.5 … +0.5) carries white: the light lifted towards
-// white, most on them and little round them, and a faint shade just outside it, so that it reads
-// on the bright room. On the panel's axis the range is marked by its two edges, not
+// white, most on them and less in the light round them, laid evenly with no edge drawn round it. On the panel's axis the range is marked by its two edges, not
 // by a fill. The panel's numbers stand in columns: the counts and means right-aligned, their
 // decimal points and the dots between two values one under another, the units after them.
 //
-// Files (own/open-j3b…, MEDIA.md): j3's film and textures; its stills are this light's.
+// Files (own/open-j3b…, MEDIA.md): j3's photograph and plates; the film and its first frame baked again
+// so that each point carries one person's PMV; its stills are this light's.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
 import { U, clamp, type Chart, type Reading, type Run } from '../types.js';
@@ -74,13 +74,13 @@ export const scaleChartB = (lang: Lang, extra: Partial<Extract<Chart, { kind: 's
 
 /** The picture's share of the film's height; the panels below take the rest (open-j3.ts). */
 const PIC = 680 / 1020;
-/** The white light on those within the range: how far their lightness is drawn towards white, how much of
- *  that is laid on (as the square of how much of their light lies there: most on them, little in the light
- *  round them, which on a small far figure is two or three times its size), and the shade just outside the light's edge. */
-const WHITE = { toward: 0.8, lift: 0.85, shade: 0.14 };
+/** The white light on those within the range: how far their lightness is drawn towards white, and how much
+ *  of that is laid on (by how much of their light lies there, to this power: most on them, less in the light
+ *  round them, which on a small far figure is two or three times its size). */
+const WHITE = { toward: 0.8, lift: 0.85, curve: 1.2 };
 /** How the PMV is read from the film (glow): points on TAPS directions at one and two times REACH (texels of the film's panels, 960 × 340). */
 const TAPS = 8;
-const REACH = 5;
+const REACH = 2;
 const v3 = (c: number[]) => `vec3(${c.map((v) => v.toFixed(5)).join(', ')})`;
 
 /** The frame's shader: as open-j3.ts's pmvFrag, the light now this scale's colour, and white on those within
@@ -100,11 +100,10 @@ vec2 glowAt(vec2 q) {
 	vec2 k = texture(uKeep, q).rg;
 	return vec2(k.r, (k.g * 2.0 - 1.0) * ${SCALE.toFixed(1)});
 }
-// …here: its light, and its PMV read as the mean of the points round it, each by how much light it has. The
-// film's compression moves a value by up to about 0.1, unevenly from one block of it to the next, which
-// is the whole of the space the film leaves between the range's people (±0.4) and the rest (±0.6); the
-// mean over points a few blocks apart takes most of that back, and one in another person's light counts for
-// little where theirs ends.
+// …here: its light, and its PMV read as the mean of the points close round it, each by how much light it
+// has. The film carries at each point the PMV of the one whose light is strongest there (none is a mean of
+// two neighbours), and the film's compression moves it by less than the space the film leaves between the
+// range's people (±0.4) and the rest (±0.6); the mean smooths what is left at the seam between two people.
 vec2 glow(vec2 p) {
 	vec2 q = filmAt(p);
 	vec2 c = glowAt(q);
@@ -167,12 +166,9 @@ void main() {
 	}
 	if (white > 0.002) {
 		// as the colour is laid on those outside the range, white on those within: the person keeps their light
-		// and shade under it, lifted towards white and their own colour drawn out; and a faint shade just
-		// outside the light's edge, so that it stands out from the bright room
-		float rim = smoothstep(0.02, 0.12, white) * (1.0 - smoothstep(0.12, 0.4, white));
-		c *= 1.0 - ${WHITE.shade.toFixed(2)} * rim * wgt;
+		// and shade under it, lifted towards white and their own colour drawn out
 		vec3 lab = toLab(c);
-		c = mix(c, toSrgb(labToLin(vec3(mix(lab.x, 1.0, ${WHITE.toward.toFixed(2)}), lab.yz * 0.2))), ${WHITE.lift.toFixed(2)} * white * white * wgt);
+		c = mix(c, toSrgb(labToLin(vec3(mix(lab.x, 1.0, ${WHITE.toward.toFixed(2)}), lab.yz * 0.2))), ${WHITE.lift.toFixed(2)} * pow(white, ${WHITE.curve.toFixed(2)}) * wgt);
 	}
 	c = finish(grain(under(c, p), max(amt, 0.5 * white * wgt)), p);
 	${extra}
