@@ -21,7 +21,7 @@
 // name, so no line passes under one.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
-import { UPRIGHT } from '../index.js';
+import { UPRIGHT } from '../upright.js';
 import { U, clamp, gauss, noGL, ring, rng, warm, type Run, type Scene } from '../types.js';
 import { backInto, crown, faceIndex, faces, meshGlsl, node, type Kind } from './ai-blocks.js';
 
@@ -34,16 +34,20 @@ const iso = (p: V): V => [p[0] * ISO, p[1]];
 
 const TARGET = 3;
 /**
- * Which blocks the model learns on. Where the frame stands behind the words (wide), the title stands
- * at its lower left and the panel at its lower right: the sources are the blocks left and right of the
- * target that both leave clear (the near block, under the panel there, is not one). On a phone held
- * upright the words and the panel stand under the frame, whose own cut shows the near blocks rather
- * than the one on the left.
+ * Which blocks the model may learn on: every block but the target (their seen faces read off the mask,
+ * SEEN below). Which of them it does is decided on the page, by where the frame's words and panel
+ * stand over it (`castOn`): a source must be clear of both, and its name must stand inside the frame.
+ * The usual choice, kept wherever the page leaves it clear: where the frame stands behind the words
+ * (wide) the blocks left and right of the target, on a phone held upright the near blocks the upright
+ * cut shows.
  */
-type Cast = { source: number; sources: number[] };
-const CAST_WIDE: Cast = { source: 2, sources: [2, 4] };
-const CAST_UPRIGHT: Cast = { source: 5, sources: [5, 6] };
+const CANDIDATES = [0, 1, 2, 4, 5, 6];
+const CAST_WIDE = [2, 4];
+const CAST_UPRIGHT = [5, 6];
 const uprightNow = () => typeof matchMedia !== 'undefined' && matchMedia(UPRIGHT).matches;
+/** Clear of the words and the panel by this much (CSS px), and seen at least this much (CSS px²). */
+const CLEAR = 8;
+const SEEN_MIN = 1500;
 /** Where a's strokes leave each source from: face kind, node i, j (faces turned toward the target). */
 const FROM: Record<number, [Kind, number, number][]> = {
 	2: [
@@ -129,6 +133,8 @@ uniform float uFill;
 // names: xy the top of the block named (wide photograph), z which name (0 a source with its note, 1 the
 // target with its note, 2 a source alone), w how much it shows
 uniform vec4 uTagAt[6];
+// how far each name is set aside from over its stem, so that names do not run into each other (frame widths)
+uniform float uTagDx[6];
 // the rows of the name texture (0 'Source', 1 its note, 2 'Target', 3 its note): x the row's ink width,
 // in texture pixels
 uniform vec4 uTagRow[4];
@@ -150,8 +156,9 @@ vec2 toPx(vec2 w) {
 // width and its height; false where it is not drawn. A name is its word over a short note, and stands
 // just over the skyline, under the page's head (in a frame cut short at its top, as on a tablet held
 // upright or a phone turned on its side, the head holds it lower) and never lower than a short stem over
-// its block; it is kept inside the screen, with a margin. A block whose top is out of the frame goes
-// unnamed.
+// its block; it is kept inside the screen, with a margin, and set aside from a name it would run into
+// (uTagDx). A block whose stem would stand out of the frame goes unnamed (the page moves the stem in
+// over its roof where it can: castOn).
 bool tagPlace(int i, out vec2 at, out vec2 base, out float half_, out float h) {
 	vec4 T = uTagAt[i];
 	at = base = vec2(0.0);
@@ -167,7 +174,7 @@ bool tagPlace(int i, out vec2 at, out vec2 base, out float half_, out float h) {
 	float y = min(toPx(vec2(T.x, ${SKY.toFixed(4)})).y + 4.0 * uDpr, uRes.y - 56.0 * uDpr - h);
 	y = max(y, base.y + 24.0 * uDpr);
 	float edge_ = 16.0 * uDpr;
-	at = vec2(clamp(base.x, edge_ + half_, max(edge_ + half_, uRes.x - edge_ - half_)), y);
+	at = vec2(clamp(base.x + uTagDx[i] * uRes.x, edge_ + half_, max(edge_ + half_, uRes.x - edge_ - half_)), y);
 	return true;
 }
 // How much of the reading is held back at a point for a name standing there: all of it inside the
@@ -495,6 +502,16 @@ type Flight = { s: V; t: V; tp: V3; c1: V; c2: V; at: number; dur: number; size:
  * and lands on the target only where they are seen.
  */
 const SEEN: Record<number, [string, string, string]> = {
+	0: [
+		'ooooooooooo/ooooooooooo/ooooooooooo/ooooooooooo/ooooooooooo/.oooo...ooo/.........../...........',
+		'oooooo/oooooo/o...../o...../o...../o...../....../......',
+		'oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo'
+	],
+	1: [
+		'ooooooooo/ooooooooo/ooooooooo/ooooooooo/ooooooo.o/........./.........',
+		'oooooo/oooooo/oooooo/oooooo/o.o.oo/.....o/......',
+		'oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo'
+	],
 	2: [
 		'oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oo.ooo/oooooo',
 		'oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo/oooooo',
@@ -537,6 +554,129 @@ const seenNodes = (b: number): V3[] => {
 	return out;
 };
 
+type Box = [number, number, number, number];
+
+/** A name's stem stands at least this far in from the frame's sides, and names in a row at least this
+ *  far from each other (CSS px). */
+const NAME_EDGE = 24;
+const TAG_GAP = 24;
+
+/**
+ * The blocks that can be sources in this frame as its page now stands, best first. A block is ruled out
+ * where any of its seen faces comes within CLEAR of the frame's words or its panel (the faces as their
+ * seen nodes, each with half a cell round it), where no stem for its name can stand inside the
+ * frame, or where too little of it is in the frame (SEEN_MIN); of the rest the most seen comes first,
+ * and the blocks ruled out follow, named ones first, then the least in the way (for a frame that leaves too few: a low wide window, where the words
+ * and the panel take up most of the frame's height). `ok`: the blocks not ruled out. `at`: where each
+ * block's name stands (wide photograph): over the top of the block, or, where that is outside the frame,
+ * over the seen node of its roof nearest to it inside the frame. `measured`: the panel was there to
+ * measure (it comes once the frame has a reading). `still`: the boxes all this rests on, rounded, to
+ * tell when the page has stopped moving. Null where the frame is not on a page that can be measured.
+ */
+const castOn = (canvas: HTMLCanvasElement, crop: ArrayLike<number>, map: ArrayLike<number>) => {
+	const host = canvas.closest('.scene, [data-film]');
+	const W = canvas.clientWidth;
+	const H = canvas.clientHeight;
+	if (!host || W < 2 || H < 2) return null;
+	// the page's boxes in the canvas's own CSS pixels (the frame may be scaled a little as it comes in)
+	const cb = canvas.getBoundingClientRect();
+	const sx = cb.width / W;
+	const sy = cb.height / H;
+	const local = (x0: number, y0: number, x1: number, y1: number): Box => [
+		(x0 - cb.left) / sx - CLEAR,
+		(y0 - cb.top) / sy - CLEAR,
+		(x1 - cb.left) / sx + CLEAR,
+		(y1 - cb.top) / sy + CLEAR
+	];
+	const boxes: Box[] = [];
+	// the words: the lines they are set in, together
+	let wx0 = Infinity;
+	let wy0 = Infinity;
+	let wx1 = -Infinity;
+	let wy1 = -Infinity;
+	for (const el of host.querySelectorAll('.words > *')) {
+		const rg = document.createRange();
+		rg.selectNodeContents(el);
+		for (const r of rg.getClientRects()) {
+			if (r.width < 1 || r.height < 1) continue;
+			wx0 = Math.min(wx0, r.left);
+			wy0 = Math.min(wy0, r.top);
+			wx1 = Math.max(wx1, r.right);
+			wy1 = Math.max(wy1, r.bottom);
+		}
+	}
+	if (wx1 > wx0) boxes.push(local(wx0, wy0, wx1, wy1));
+	const panel = host.querySelector('.panel .readout') ?? host.querySelector('.panel');
+	if (panel) {
+		const r = panel.getBoundingClientRect();
+		boxes.push(local(r.left, r.top, r.right, r.bottom));
+	}
+	const toCss = (w: V): V => [(((w[0] - map[0]) / map[2] - crop[0]) / crop[2]) * W, (((w[1] - map[1]) / map[3] - crop[1]) / crop[3]) * H];
+	const inside = (c: V) => c[0] >= NAME_EDGE && c[0] <= W - NAME_EDGE && c[1] >= 0 && c[1] <= H;
+	const at = new Map<number, V>();
+	for (const b of [TARGET, ...CANDIDATES]) {
+		const from = NAME_FROM[b];
+		const top = from ? node(faceIndex(b, from[0]), from[1], from[2]) : crown(b);
+		const c = toCss(top);
+		if (inside(c)) {
+			at.set(b, top);
+			continue;
+		}
+		const roof = faceIndex(b, 2);
+		let best: V | null = null;
+		let far = Infinity;
+		for (const [k, i, j] of seenNodes(b)) {
+			if (k !== roof) continue;
+			const p = node(k, i, j);
+			const q = toCss(p);
+			const d = Math.abs(q[0] - c[0]);
+			if (inside(q) && d < far) {
+				far = d;
+				best = p;
+			}
+		}
+		if (best) at.set(b, best);
+	}
+	const FACES = faces();
+	const rows = CANDIDATES.map((b) => {
+		let seen = 0;
+		let hit = 0;
+		for (const [k, i, j] of seenNodes(b)) {
+			// the part of the face the node stands for: half a cell round it, up to the face's edges
+			const n = FACES[k].n;
+			const [ci, cj] = [Math.round(i), Math.round(j)];
+			const [u0, u1, v0, v1] = [Math.max(0, ci - 0.5), Math.min(n[0], ci + 0.5), Math.max(0, cj - 0.5), Math.min(n[1], cj + 0.5)];
+			const q = [toCss(node(k, u0, v0)), toCss(node(k, u1, v0)), toCss(node(k, u1, v1)), toCss(node(k, u0, v1))];
+			const area = 0.5 * Math.abs(q.reduce((s, p, m) => s + p[0] * q[(m + 1) % 4][1] - q[(m + 1) % 4][0] * p[1], 0));
+			const xs = q.map((p) => p[0]);
+			const ys = q.map((p) => p[1]);
+			// only what is inside the frame can be covered (a near block's base runs below the photograph)
+			const [x0, x1, y0, y1] = [Math.max(0, Math.min(...xs)), Math.min(W, Math.max(...xs)), Math.max(0, Math.min(...ys)), Math.min(H, Math.max(...ys))];
+			const p = toCss(node(k, i, j));
+			if (p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H) seen += area;
+			if (x1 > x0 && y1 > y0 && boxes.some((r) => x1 > r[0] && x0 < r[2] && y1 > r[1] && y0 < r[3])) hit += area;
+		}
+		return { b, seen, hit, named: at.has(b) };
+	});
+	const good = rows.filter((x) => x.named && x.hit === 0 && x.seen >= SEEN_MIN).sort((x, y) => y.seen - x.seen);
+	const rest = rows.filter((x) => !good.includes(x)).sort((x, y) => Number(y.named) - Number(x.named) || x.hit - y.hit || y.seen - x.seen);
+	const still = [W, H, ...boxes.flat(), ...Array.from(crop, (v) => v * 1000), ...Array.from(map, (v) => v * 1000)].map((v) => Math.round(v / 4)).join(' ');
+	return { list: [...good, ...rest].map((x) => x.b), ok: new Set(good.map((x) => x.b)), at, measured: !!panel, still, px: toCss, W };
+};
+
+/** Where a's strokes leave a source from: its own list, or else eight of its seen nodes spread over the
+ *  faces turned toward the target (the wall on the target's side and the roof). */
+const fromOf = (b: number): V[] => {
+	if (FROM[b]) return FROM[b].map(([kind, i, j]) => node(faceIndex(b, kind), i, j));
+	const FACES = faces();
+	const side = crown(b)[0] < crown(TARGET)[0] ? 1 : 0;
+	const all = seenNodes(b).filter(([k]) => FACES[k].kind === side || FACES[k].kind === 2);
+	return Array.from({ length: NS }, (_, q) => {
+		const [k, i, j] = all[Math.min(all.length - 1, Math.floor(((q + 0.5) * all.length) / NS))];
+		return node(k, i, j);
+	});
+};
+
 export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 	let text = '';
 	return {
@@ -555,9 +695,10 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 			const readP = new Float32Array(NM * 3);
 			const tagAt = new Float32Array(24);
 			const tagRow = new Float32Array(16);
-			// (the frame is built again when the phone turns, and the cast with it)
-			const { source, sources: around } = uprightNow() ? CAST_UPRIGHT : CAST_WIDE;
-			const sources = way === 'b' ? around : [source];
+			// The cast (setCast, below): the usual one until the page can be measured, then what the page
+			// leaves (castOn); the frame is built again when the phone turns, and the cast with it.
+			let sources: number[] = [];
+			let source = 0;
 			let gone = false;
 
 			// The target's read nodes.
@@ -567,13 +708,58 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				readP.set(boxP(k, i, j), n * 3);
 			});
 
-			// Names: the target, and its source (or each of them), each from the top of its block.
-			const tags: { b: number; kind: number }[] = [{ b: TARGET, kind: 1 }, ...sources.map((b) => ({ b, kind: way === 'b' ? 2 : 0 }))];
-			tags.forEach((x, i) => {
-				const from = NAME_FROM[x.b];
-				const at = from ? node(faceIndex(x.b, from[0]), from[1], from[2]) : crown(x.b);
-				tagAt.set([at[0], at[1], x.kind, 0], i * 4);
-			});
+			// Names: the target, and its source (or each of them), each from the top of its block (or where
+			// the page, once measured, says it stands: `castOn`).
+			const tags: { b: number; kind: number }[] = [];
+			let nameAt = new Map<number, V>();
+			// Names that would run into each other are set apart along their row, each kept inside the frame
+			// (once the page is measured: `place`, the frame's width and the photograph-to-frame map, in CSS
+			// pixels). True where that moved any of them.
+			const tagDx = new Float32Array(6);
+			let place: { px: (w: V) => V; W: number } | null = null;
+			const spread = () => {
+				const was = tagDx.join(' ');
+				tagDx.fill(0);
+				if (place && named) {
+					const { px, W } = place;
+					// each name's box as tagPlace sets it
+					const row = tags
+						.map((x, i) => {
+							const note = x.kind !== 2;
+							const r = x.kind === 1 ? 2 : 0;
+							const half = Math.max(tagRow[r * 4], note ? tagRow[(r + 1) * 4] : 0) * 0.25;
+							const h = note ? 32 : 14;
+							const base = px([tagAt[i * 4], tagAt[i * 4 + 1]]);
+							const foot = Math.min(Math.max(px([tagAt[i * 4], SKY])[1] - 4, 56 + h), base[1] - 24);
+							const lo = 16 + half;
+							const hi = Math.max(lo, W - 16 - half);
+							return { i, x: base[0], at: clamp(base[0], lo, hi), half, top: foot - h, foot, lo, hi };
+						})
+						.sort((a, b) => a.at - b.at);
+					const meet = (k: number) => row[k - 1].top < row[k].foot && row[k].top < row[k - 1].foot;
+					const apart = (k: number) => row[k - 1].half + TAG_GAP + row[k].half;
+					// left to right, each clear of the one before it in the same row; then back from the right
+					// edge, each clear of the one after it; then the left edge
+					for (let k = 1; k < row.length; k++) if (meet(k)) row[k].at = Math.max(row[k].at, row[k - 1].at + apart(k));
+					for (let k = row.length - 1; k >= 0; k--) {
+						row[k].at = Math.min(row[k].at, row[k].hi);
+						if (k < row.length - 1 && meet(k + 1)) row[k].at = Math.min(row[k].at, row[k + 1].at - apart(k + 1));
+					}
+					for (const t of row) tagDx[t.i] = (Math.max(t.at, t.lo) - t.x) / W;
+				}
+				return tagDx.join(' ') !== was;
+			};
+			const nameAll = () => {
+				tags.length = 0;
+				tags.push({ b: TARGET, kind: 1 }, ...sources.map((b) => ({ b, kind: way === 'b' ? 2 : 0 })));
+				tagAt.fill(0);
+				tags.forEach((x, i) => {
+					const from = NAME_FROM[x.b];
+					const at = nameAt.get(x.b) ?? (from ? node(faceIndex(x.b, from[0]), from[1], from[2]) : crown(x.b));
+					tagAt.set([at[0], at[1], x.kind, 0], i * 4);
+				});
+				spread();
+			};
 			let tex: WebGLTexture | null = null;
 			let lang: Lang | '' = '';
 			let named = false;
@@ -593,6 +779,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 					gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
 					gl.activeTexture(was);
 					named = true;
+					spread();
 					// a frame held still draws again only when asked: the names come after its first frame
 					again?.();
 				};
@@ -617,7 +804,6 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				gl.uniform1i(u('uTag'), 7);
 				gl.uniform2f(u('uTagSize'), TAG_W, TAG_H);
 				gl.uniform3fv(u('uReadP[0]'), readP);
-				if (way === 'c') gl.uniform1f(u('uSrc'), source);
 			}
 
 			const tl = faceIndex(TARGET, 0);
@@ -629,8 +815,9 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 			const s0 = new Float32Array(NS * 4);
 			const s1 = new Float32Array(NS * 4);
 			const sa = new Float32Array(NS);
-			if (way === 'a') {
-				const from = FROM[source].map(([kind, i, j]) => node(faceIndex(source, kind), i, j)).sort((a, b) => a[0] - b[0]);
+			const stroke = () => {
+				strokes.length = 0;
+				const from = fromOf(source).sort((a, b) => a[0] - b[0]);
 				const to = (
 					[
 						[tl, 1, 1],
@@ -654,11 +841,13 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				});
 				strokes.forEach((s, i) => s0.set([s.A[0], s.A[1], s.C[0], s.C[1]], i * 4));
 				if (real) gl.uniform4fv(u('uS0[0]'), s0);
-			}
+			};
 
 			// b: one round's flights, source nodes to target nodes, each from and to where it is seen.
 			const flights: Flight[] = [];
-			if (way === 'b') {
+			let mainFlights = 0;
+			const launch = () => {
+				flights.length = 0;
 				const top = iso(crown(TARGET));
 				const hub: V = [top[0], top[1] - 0.05];
 				const onTarget = seenNodes(TARGET);
@@ -684,26 +873,33 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				// While the round holds, what the sources keep learning still comes in, a little at a time.
 				for (let i = 0; i < 14; i++) make(sources[Math.floor(r() * sources.length)], 5.6 + i * 0.3 + 0.3 * r(), 0.5);
 				flights.sort((a, b) => a.at - b.at);
-			}
-			const mainFlights = flights.filter((f) => f.strength === 1).length;
+				mainFlights = flights.filter((f) => f.strength === 1).length;
+			};
 			const p0 = new Float32Array(NP * 4);
 			const p1 = new Float32Array(NP * 4);
 
 			// c: the faces of the source and the target, corner by corner.
 			const facesOf = (b: number) => ([0, 1, 2] as const).map((kind) => FACES[faceIndex(b, kind)]);
-			const fromF = facesOf(source);
 			const toF = facesOf(TARGET);
+			let fromF = toF;
 			const fly = new Float32Array(27);
 			const flyN = new Float32Array(6);
 			const quad = new Float64Array(8);
-			fromF.forEach((f, j) => flyN.set(f.n, j * 2));
-			if (real && way === 'c') gl.uniform2fv(u('uFlyN[0]'), flyN);
 			const centre = (fs: typeof fromF): V => {
 				const all = fs.flatMap((f) => f.q);
 				return [all.reduce((a, p) => a + p[0], 0) / all.length, all.reduce((a, p) => a + p[1], 0) / all.length];
 			};
-			const cs = centre(fromF);
 			const ct = centre(toF);
+			let cs = ct;
+			const copy = () => {
+				fromF = facesOf(source);
+				fromF.forEach((f, j) => flyN.set(f.n, j * 2));
+				cs = centre(fromF);
+				if (real) {
+					gl.uniform2fv(u('uFlyN[0]'), flyN);
+					gl.uniform1f(u('uSrc'), source);
+				}
+			};
 			/** The copy's faces: moved `move` of the way (0 on the source … 1 on the target), shaped `shape` of
 			 * the way to the target's size and lean, lifted by `lift` (photograph heights). It moves and
 			 * changes as one piece: every corner keeps to the block's centre. */
@@ -723,6 +919,64 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				}
 			};
 
+			/** Learn on these blocks (best first; b takes two, a and c one): what each way draws from them. A
+			 *  cast that comes in place of another comes on over a moment (`castT`, the film's time then). */
+			let nowT = 0;
+			let castT = -Infinity;
+			const setCast = (list: number[], fade = true) => {
+				sources = list.slice(0, way === 'b' ? 2 : 1);
+				source = sources[0];
+				castT = fade ? nowT : -Infinity;
+				nameAll();
+				if (way === 'a') stroke();
+				else if (way === 'b') launch();
+				else copy();
+			};
+			const usual = uprightNow() ? CAST_UPRIGHT : CAST_WIDE;
+			setCast(usual, false);
+			// The page is looked at now and then (twice a second at most) and the cast chosen from what it
+			// leaves: the usual blocks where they are clear, the best of the rest for any that are not, and
+			// each name where it can stand. Only a page that has held still since it was last looked at is
+			// read (the frame and its words come in moving, and a window may be in the middle of changing),
+			// so the cast is the same however the page came to stand as it does. A frame held still draws
+			// only when asked, so it asks again until the page has stood still once.
+			const canvas = real && typeof HTMLCanvasElement !== 'undefined' && gl.canvas instanceof HTMLCanvasElement ? gl.canvas : null;
+			const cropAt = canvas && gl.getUniformLocation(prog, 'uCrop');
+			const mapAt = canvas && gl.getUniformLocation(prog, 'uMap');
+			let looked = -Infinity;
+			let stood = '';
+			let tries = 0;
+			let retry: ReturnType<typeof setTimeout> | undefined;
+			const later = () => {
+				if (tries++ >= 40) return;
+				clearTimeout(retry);
+				retry = setTimeout(() => {
+					looked = -Infinity;
+					if (!gone) again?.();
+				}, 300);
+			};
+			const look = () => {
+				const now = performance.now();
+				if (!canvas || !cropAt || !mapAt || now - looked < 500) return;
+				looked = now;
+				const got = castOn(canvas, gl.getUniform(prog, cropAt), gl.getUniform(prog, mapAt));
+				if (!got) return;
+				const was = stood;
+				stood = got.still;
+				if (!got.measured || got.still !== was) return later();
+				tries = 0;
+				const keep = usual.filter((b) => got.ok.has(b));
+				const next = [...keep, ...got.list.filter((b) => !keep.includes(b))].slice(0, sources.length);
+				const key = (m: Map<number, V>) => [TARGET, ...next].map((b) => m.get(b)?.join(' ') ?? '').join(',');
+				const sameNames = key(got.at) === key(nameAt);
+				nameAt = got.at;
+				place = { px: got.px, W: got.W };
+				if (!next.every((b) => sources.includes(b))) setCast(next);
+				else if (!sameNames) nameAll();
+				else if (!spread()) return;
+				again?.();
+			};
+
 			// The panel: the target's load, read where it is read, and the forecast for it.
 			const SIGMA = 0.07;
 			const THETA = 0.5;
@@ -739,6 +993,8 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 
 			return warm({
 				frame(t, dt) {
+					nowT = t;
+					if (real) look();
 					const still = dt === 0;
 					const tau = still ? 9 : roundAt(t);
 					noise += -THETA * noise * dt + SIGMA * Math.sqrt(2 * THETA * Math.max(dt, 0)) * gauss(r);
@@ -894,16 +1150,18 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 						}
 						reads[i * 4 + 3] = since;
 					}
+					// a cast that came in place of another comes on, its skin and its names, over 0.6 s
+					const show = still ? 1 : clamp((t - castT) / 0.6);
 					roles.fill(0);
 					for (const b of sources) {
 						roles[b * 4] = 1;
-						roles[b * 4 + 1] = 1;
+						roles[b * 4 + 1] = show;
 						roles[b * 4 + 2] = way === 'b' ? 0.7 : 1;
 					}
 					roles[TARGET * 4] = 2;
 					roles[TARGET * 4 + 1] = 1;
 					roles[TARGET * 4 + 2] = leave;
-					for (let i = 0; i < tags.length; i++) tagAt[i * 4 + 3] = named ? 1 : 0;
+					for (let i = 0; i < tags.length; i++) tagAt[i * 4 + 3] = named ? (tags[i].b === TARGET ? 1 : show) : 0;
 					if (real) {
 						gl.uniform1f(u('uDpr'), Math.min(devicePixelRatio || 1, 2));
 						gl.uniform4fv(u('uRole[0]'), roles);
@@ -912,6 +1170,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 						gl.uniform4fv(u('uRead4[0]'), reads);
 						gl.uniform1f(u('uFill'), fill);
 						gl.uniform4fv(u('uTagAt[0]'), tagAt);
+						gl.uniform1fv(u('uTagDx[0]'), tagDx);
 						gl.uniform4fv(u('uTagRow[0]'), tagRow);
 					}
 				},
@@ -956,6 +1215,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 				},
 				dispose() {
 					gone = true;
+					clearTimeout(retry);
 					if (tex && real) gl.deleteTexture(tex);
 					tex = null;
 				}
