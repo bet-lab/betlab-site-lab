@@ -1,0 +1,446 @@
+// The opening frame as the office of ?open=j2 read through PMV, one person at a time (`?open=j4`). The
+// light is ?open=j3's: each person outside the comfort range takes the colour of their predicted mean
+// vote on the seven-point scale (open-j3.ts). Here the picture explains it. In turn, a person is
+// circled, everyone else's light dims, and a note stands beside them: their PMV, where it falls on the
+// scale, and what it is made of — the PMV of a usual seat in this room, then the six inputs with each
+// one's share, those that set the person apart written brighter. One in the sun by the windows (their
+// mean radiant temperature, and they stand), one under the ceiling slot (the air there cooler and
+// faster), one walking the aisle (their activity), one in a padded vest (their clothing), and one within
+// the range. The panel is the scale, the person circled marked on it, and the share of the room within
+// the range.
+//
+// The usual seat: every input the room's own (air and surfaces 23 °C, still air, 30 %, seated office
+// work, the clothing of those seated, the median). A share: the input's Shapley value, what setting that
+// one input from the usual seat's to the person's adds to the PMV, averaged over every order of setting
+// the six; the usual seat's PMV and the six shares add up to the person's.
+//
+// Files (own/open-j4…, MEDIA.md): as for ?open=j3. Where the people pointed at are: open-j4-marks.ts.
+import type { Lang } from '#lib/site/topics.js';
+import { pmv } from '../physics.js';
+import { U, clamp, type Reading, type Run } from '../types.js';
+import { canvasSize, canvasTexture, real } from './open-own.js';
+import { PEOPLE } from './open-j2-people.js';
+import {
+	COMFORT,
+	L,
+	OPEN_J3_INK,
+	PMV,
+	PRESENT,
+	RAMP,
+	ROOM,
+	frameAt,
+	inputsOf,
+	pmvFrag,
+	scaleChart,
+	signed,
+	toAxis,
+	within,
+	css,
+	type Inputs
+} from './open-j3.js';
+import { MARKS, STRIDE } from './open-j4-marks.js';
+import { UPRIGHT } from '../upright.js';
+
+/** The ring's radii, of the person's height. */
+const RING = [0.24, 0.42] as const;
+/** Seconds each person is pointed at, and the fade at either end. */
+const SLOT = 3.2;
+const FADE = 0.3;
+
+/** The room's own inputs, against which a person's are set: its air, surfaces and humidity, seated
+ *  office work, and the clothing of those seated (the median, the chair's 0.1 clo with it). */
+const seatedClo = PEOPLE.filter((r) => r[4])
+	.map((r) => r[3] + 0.1)
+	.sort((a, b) => a - b);
+const REF: Inputs = { ta: ROOM.ta, tr: ROOM.tr, v: ROOM.v, rh: ROOM.rh, met: 1.1, clo: seatedClo[seatedClo.length >> 1] };
+const KEYS = ['ta', 'tr', 'v', 'rh', 'met', 'clo'] as const;
+const pmvOf = (x: Inputs) => pmv(x.ta, x.tr, x.v, x.rh, x.met, x.clo);
+type Key = (typeof KEYS)[number];
+/** The PMV of a usual seat in this room: every input the room's own. */
+const USUAL = pmvOf(REF);
+const FACT = [1, 1, 2, 6, 24, 120, 720];
+/** Each input's share of how far a person's PMV lies from the usual seat's (its Shapley value: what
+ *  setting that input to theirs adds, averaged over every order of setting the six). The shares add up:
+ *  USUAL plus the six is their PMV. */
+const shares = new Map<number, Record<Key, number>>();
+const shareOf = (i: number) => {
+	const had = shares.get(i);
+	if (had) return had;
+	const x = inputsOf(i);
+	const out = {} as Record<Key, number>;
+	for (const k of KEYS) {
+		const others = KEYS.filter((j) => j !== k);
+		let sum = 0;
+		for (let m = 0; m < 1 << others.length; m++) {
+			const mix: Inputs = { ...REF };
+			let n = 0;
+			others.forEach((j, b) => {
+				if ((m >> b) & 1) {
+					mix[j] = x[j];
+					n++;
+				}
+			});
+			sum += ((FACT[n] * FACT[others.length - n]) / FACT[KEYS.length]) * (pmvOf({ ...mix, [k]: x[k] }) - pmvOf(mix));
+		}
+		out[k] = sum;
+	}
+	shares.set(i, out);
+	return out;
+};
+/** The shares as the note writes them (two decimals), the rounding's remainder given to the largest, so
+ *  that the written numbers add up to the written PMV. */
+const written = (i: number) => {
+	const sh = shareOf(i);
+	const r2 = (v: number) => Math.round(v * 100) / 100;
+	const out = Object.fromEntries(KEYS.map((k) => [k, r2(sh[k])])) as Record<Key, number>;
+	const left = r2(r2(PMV[i]) - r2(USUAL) - KEYS.reduce((a, k) => a + out[k], 0));
+	const big = KEYS.reduce((a, k) => (Math.abs(sh[k]) > Math.abs(sh[a]) ? k : a), KEYS[0]);
+	out[big] = r2(out[big] + left);
+	return out;
+};
+/** An input counts as setting a person apart when its share is this large. */
+const APART = 0.1;
+
+const name = {
+	en: { ta: 'Air temperature', tr: 'Mean radiant temp.', v: 'Air speed', rh: 'Humidity', met: 'Activity', clo: 'Clothing' },
+	ko: { ta: '기온', tr: '평균 복사 온도', v: '풍속', rh: '습도', met: '대사량', clo: '착의량' }
+} as const;
+const usualWord = { en: 'A usual seat in this room', ko: '이 방의 보통 자리' } as const;
+const value = (k: (typeof KEYS)[number], x: Inputs) =>
+	k === 'ta' || k === 'tr'
+		? `${x[k].toFixed(1)} °C`
+		: k === 'v'
+			? `${x.v.toFixed(2)} m/s`
+			: k === 'rh'
+				? `${Math.round(x.rh)} %`
+				: k === 'met'
+					? `${x.met.toFixed(1)} met`
+					: `${x.clo.toFixed(2)} clo`;
+/** The scale's words, −3 … +3 (ASHRAE 55). */
+const SEVEN = {
+	en: ['Cold', 'Cool', 'Slightly cool', 'Neutral', 'Slightly warm', 'Warm', 'Hot'],
+	ko: ['춥다', '서늘하다', '약간 서늘하다', '중립', '약간 따뜻하다', '따뜻하다', '덥다']
+} as const;
+const inRange = { en: 'In the comfort range', ko: '쾌적 범위 안' } as const;
+const wordOf = (p: number, lang: Lang) => (within(p) ? inRange[lang] : SEVEN[lang][Math.round(clamp(p, -3, 3)) + 3]);
+
+/** The note beside the person pointed at, painted at the canvas's pixel ratio. */
+function note(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w: number, sans: string, mono: string) {
+	const x = inputsOf(i);
+	const p = PMV[i];
+	const push = written(i);
+	const pad = 12 * r;
+	const H = c.canvas.height;
+	c.fillStyle = 'rgb(13 18 22 / 0.84)';
+	c.fillRect(0, 0, w, H);
+	c.strokeStyle = 'rgb(255 255 255 / 0.18)';
+	c.lineWidth = r;
+	c.strokeRect(r / 2, r / 2, w - r, H - r);
+	// its PMV and the scale's word for it
+	c.textBaseline = 'alphabetic';
+	c.textAlign = 'left';
+	c.fillStyle = 'rgb(255 255 255 / 0.72)';
+	c.font = `400 ${11 * r}px ${sans}`;
+	c.fillText('PMV', pad, pad + 16 * r);
+	c.fillStyle = within(p) ? '#fff' : css(p);
+	c.font = `500 ${19 * r}px ${mono}`;
+	c.fillText(signed(p), pad + 32 * r, pad + 17 * r);
+	c.textAlign = 'right';
+	c.fillStyle = 'rgb(255 255 255 / 0.86)';
+	c.font = `400 ${12 * r}px ${sans}`;
+	c.fillText(wordOf(p, lang), w - pad, pad + 16 * r);
+	// where it falls on the scale
+	const y0 = pad + 28 * r;
+	const sw = w - 2 * pad;
+	const seg = sw / (RAMP.length - 1);
+	// the range in grey, each colour centred on its own value and cut at the range's edges
+	const lo = pad + toAxis(-COMFORT) * sw;
+	const hi = pad + toAxis(COMFORT) * sw;
+	c.fillStyle = 'rgb(255 255 255 / 0.2)';
+	c.fillRect(lo, y0, hi - lo, 5 * r);
+	RAMP.forEach((ink, k) => {
+		if (!ink) return;
+		const right = k / (RAMP.length - 1) > 0.5;
+		const x0 = Math.max(right ? hi : pad, pad + (k - 0.5) * seg - 0.4);
+		const x1 = Math.min(right ? pad + sw : lo, pad + (k + 0.5) * seg + 0.4);
+		if (x1 <= x0) return;
+		c.fillStyle = ink;
+		c.fillRect(x0, y0, x1 - x0, 5 * r);
+	});
+	const mx = pad + toAxis(p) * sw;
+	c.fillStyle = '#fff';
+	c.beginPath();
+	c.moveTo(mx - 4 * r, y0 - 6 * r);
+	c.lineTo(mx + 4 * r, y0 - 6 * r);
+	c.lineTo(mx, y0 - 1 * r);
+	c.closePath();
+	c.fill();
+	c.fillStyle = 'rgb(255 255 255 / 0.6)';
+	c.font = `400 ${9.5 * r}px ${mono}`;
+	c.textAlign = 'left';
+	c.fillText('−3', pad, y0 + 16 * r);
+	c.textAlign = 'center';
+	c.fillText('0', pad + sw / 2, y0 + 16 * r);
+	c.textAlign = 'right';
+	c.fillText('+3', pad + sw, y0 + 16 * r);
+	// the usual seat's PMV, then the six inputs with each one's share: together they make the PMV above;
+	// those that set the person apart are brighter
+	let y = y0 + 36 * r;
+	c.textAlign = 'left';
+	c.fillStyle = 'rgb(255 255 255 / 0.72)';
+	c.font = `400 ${11.5 * r}px ${sans}`;
+	c.fillText(usualWord[lang], pad, y);
+	c.textAlign = 'right';
+	c.font = `400 ${11.5 * r}px ${mono}`;
+	c.fillText(signed(Math.round(USUAL * 100) / 100), w - pad, y);
+	c.fillStyle = 'rgb(255 255 255 / 0.16)';
+	c.fillRect(pad, y + 5 * r, w - 2 * pad, Math.max(1, 0.75 * r));
+	y += 18 * r;
+	for (const k of KEYS) {
+		const apart = Math.abs(push[k]) >= APART;
+		c.textAlign = 'left';
+		c.fillStyle = apart ? '#fff' : 'rgb(255 255 255 / 0.5)';
+		c.font = `${apart ? 500 : 400} ${11.5 * r}px ${sans}`;
+		c.fillText(name[lang][k], pad, y);
+		c.textAlign = 'right';
+		c.font = `${apart ? 500 : 400} ${11.5 * r}px ${mono}`;
+		c.fillText(value(k, x), w - pad - 46 * r, y);
+		if (apart) c.fillStyle = css(push[k] > 0 ? COMFORT + 1 : -COMFORT - 1);
+		c.fillText(signed(push[k]), w - pad, y);
+		y += 16 * r;
+	}
+}
+const NOTE_H = (r: number) => (12 + 28 + 36 + 18 + 16 * 5 + 10) * r;
+
+const frag = pmvFrag(
+	`uniform sampler2D uHud;
+uniform vec4 uAt;    // the person pointed at: middle of their body (wide x, y), their height (of the wide photograph's)
+uniform vec2 uHudPx; // the note's size, device pixels
+uniform float uMark; // how much of the ring and note shows
+uniform float uDpr;
+uniform float uTop;  // the note keeps below this (device pixels from the top): the page's head
+uniform vec4 uAvoid; // and out of this box (device pixels, x0 y0 x1 y1): on a wide screen, the page's panel
+uniform vec4 uCopy;  // and off the page's headline and its line beneath (device pixels, x0 y0 x1 y1)
+bool hits(vec4 b, float x0, float y0, vec2 s) { return x0 + s.x > b.x && x0 < b.z && y0 + s.y > b.y && y0 < b.w; }
+float seg(vec2 f, vec2 a, vec2 b) { vec2 ab = b - a; return length(f - a - ab * clamp(dot(f - a, ab) / dot(ab, ab), 0.0, 1.0)); }
+// The ring round the person pointed at: its middle and radii (device pixels, y down).
+void ring(out vec2 a, out vec2 rr) {
+	vec2 pp = (uAt.xy - uMap.xy) / uMap.zw;
+	a = (pp - uCrop.xy) / uCrop.zw * uRes;
+	float hp = uAt.z / uMap.w / uCrop.w * uRes.y;
+	rr = max(vec2(${RING[0].toFixed(2)}, ${RING[1].toFixed(2)}) * hp, vec2(12.0 * uDpr));
+}
+// While someone is pointed at, everyone else's light is dimmed.
+float focusW() {
+	if (uMark < 0.001) return 1.0;
+	vec2 a, rr;
+	ring(a, rr);
+	vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+	return mix(1.0, mix(0.45, 1.0, 1.0 - smoothstep(0.95, 1.1, length((f - a) / rr))), uMark);
+}`,
+	`if (uMark > 0.001) {
+		vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+		vec2 a, rr;
+		ring(a, rr);
+		// the ring round the person
+		float e = abs(length((f - a) / rr) - 1.0) * min(rr.x, rr.y);
+		c = mix(c, vec3(1.0), 0.9 * uMark * (1.0 - smoothstep(0.55 * uDpr, 1.35 * uDpr, e)));
+		// the note to one side of them, on the canvas, below the page's head
+		float m = 16.0 * uDpr;
+		bool right = a.x < 0.5 * uRes.x;
+		float y0 = clamp(a.y - 0.45 * uHudPx.y, uTop, uRes.y - uHudPx.y - m);
+		float x0 = clamp(right ? a.x + rr.x + 22.0 * uDpr : a.x - rr.x - 22.0 * uDpr - uHudPx.x, m, uRes.x - uHudPx.x - m);
+		if (hits(uCopy, x0, y0, uHudPx)) {
+			right = !right;
+			x0 = clamp(right ? a.x + rr.x + 22.0 * uDpr : a.x - rr.x - 22.0 * uDpr - uHudPx.x, m, uRes.x - uHudPx.x - m);
+		}
+		if (x0 + uHudPx.x > uAvoid.x && x0 < uAvoid.z && y0 < uAvoid.w) y0 = min(uAvoid.w + m, uRes.y - uHudPx.y - m);
+		// a hairline from the ring to the note
+		vec2 from = a + vec2(right ? rr.x : -rr.x, 0.0);
+		vec2 to = vec2(right ? x0 : x0 + uHudPx.x, clamp(a.y, y0 + 8.0 * uDpr, y0 + uHudPx.y - 8.0 * uDpr));
+		float l = seg(f, from, to);
+		c = mix(c, vec3(1.0), 0.7 * uMark * (1.0 - smoothstep(0.4 * uDpr, 1.1 * uDpr, l)));
+		vec2 q = (f - vec2(x0, y0)) / uHudPx;
+		if (all(greaterThanEqual(q, vec2(0.0))) && all(lessThanEqual(q, vec2(1.0)))) {
+			vec4 h = texture(uHud, q) * uMark;
+			c = c * (1.0 - h.a) + h.rgb;
+		}
+	}`,
+	'focusW()'
+);
+
+const say = {
+	title: { en: 'Predicted mean vote (PMV), the seven-point scale of thermal sensation', ko: '예측 온열감(PMV), 7점 온열감 척도' },
+	marked: { en: 'The person circled', ko: '동그라미 친 사람' },
+	room: { en: 'The office, in the range', ko: '사무실 전체, 쾌적 범위 안' },
+	people: { en: '', ko: '명' }
+};
+
+const BEAT = 0.4;
+const COME = 1.8;
+
+/** Who is pointed at, in turn (rows of PEOPLE). The one under the ceiling slot differs: on a wide
+ *  screen the page's panel stands over the slot's nearer desks, so it is whichever of those sitting
+ *  under it the panel and the frame's edge cut least at this size (SLOTTED, -1 in the list); the upright
+ *  cut does not reach so far right, and there the panel is below the picture. */
+const at = (who: number) => MARKS.findIndex((m) => m.who === who);
+const SLOTTED = [20, 22, 18];
+const TURNS = { wide: [5, -1, 14, 10, 12].map((w) => (w < 0 ? -1 : at(w))), upright: [5, 18, 14, 10, 12].map(at) };
+
+/** Where the person pointed at is at a step of the loop: their body's middle and height (wide). */
+const markAt = (m: (typeof MARKS)[number], s: number) => {
+	const x = frameAt(s) / STRIDE;
+	const k = Math.min(Math.floor(x), m.at.length / 3 - 1);
+	const k1 = Math.min(k + 1, m.at.length / 3 - 1);
+	const w = clamp(x - k);
+	return [0, 1, 2].map((j) => m.at[3 * k + j] + (m.at[3 * k1 + j] - m.at[3 * k + j]) * w);
+};
+
+export const openJ4 = {
+	frag,
+	more: { uKeep: 'k.png' } as Record<string, string>,
+	own: {
+		stem: 'own/open-j4',
+		focus: [0.5, 0.6] as [number, number],
+		upright: [0.38, 0, 0.5, 1] as [number, number, number, number],
+		ink: OPEN_J3_INK,
+		film: { box: [0, 400 / 1080, 1, 680 / 1080], matte: 0 }
+	},
+	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run {
+		const u = U(gl, prog);
+		const drawn = real(gl);
+		const hud = drawn ? canvasTexture(gl, prog, 9, 'uHud') : null;
+		let lang: Lang = typeof document !== 'undefined' && document.documentElement.lang.startsWith('ko') ? 'ko' : 'en';
+		let fontsIn = false;
+		if (drawn)
+			void document.fonts?.ready.then(() => {
+				fontsIn = true;
+				again?.();
+			});
+		let painted = '';
+		let t0 = -1;
+		let step = 0;
+		let turn = 0;
+		const held = typeof matchMedia === 'undefined' ? null : matchMedia(UPRIGHT);
+		let slot = at(SLOTTED[0]);
+		let sized = '';
+		/** Of those under the slot, the one whose ring the panel and the frame's edge cut least (device pixels). */
+		const pickSlot = (w: number, h: number, ratio: number, panel: DOMRect | undefined) => {
+			const get = (n: string) => gl.getUniform(prog, gl.getUniformLocation(prog, n)!) as Float32Array;
+			const map = get('uMap');
+			const crop = get('uCrop');
+			const box = (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
+			const px0 = panel ? (panel.left - box.left) * ratio : w - 460 * ratio;
+			const py1 = panel ? (panel.bottom - box.top) * ratio : Math.max(420 * ratio, 0.48 * h);
+			let best = slot;
+			let least = Infinity;
+			for (const who of SLOTTED) {
+				const [x, y, hh] = markAt(MARKS[at(who)], 0);
+				const ax = (((x - map[0]) / map[2] - crop[0]) / crop[2]) * w;
+				const ay = (((y - map[1]) / map[3] - crop[1]) / crop[3]) * h;
+				const hp = (hh / map[3] / crop[3]) * h;
+				const rx = Math.max(RING[0] * hp, 12 * ratio);
+				const ry = Math.max(RING[1] * hp, 12 * ratio);
+				const cut = Math.max(0, ax + rx - w) + Math.max(0, rx - ax) + (ax + rx > px0 ? Math.max(0, py1 - (ay - ry)) : 0);
+				if (cut < least) {
+					least = cut;
+					best = at(who);
+				}
+			}
+			return best;
+		};
+		return {
+			frame(t, dt, clip, filmed) {
+				if (t0 < 0) t0 = t;
+				step = filmed ? Math.floor(clamp(clip, 0, 0.99999) * L) : 0;
+				const still = dt === 0;
+				const since = t - t0 - BEAT - COME;
+				if (drawn && !held?.matches) {
+					const { w, h, ratio } = canvasSize(gl);
+					const panel = document.querySelector('.readout')?.getBoundingClientRect();
+					const k = `${w}x${h}:${panel ? Math.round(panel.bottom) : '-'}`;
+					if (k !== sized) {
+						sized = k;
+						slot = pickSlot(w, h, ratio, panel);
+					}
+				}
+				const order = held?.matches ? TURNS.upright : TURNS.wide.map((k) => (k < 0 ? slot : k));
+				turn = order[still || since < 0 ? 0 : Math.floor(since / SLOT) % order.length];
+				// the people pointed at are in the room throughout the film; one who was not would not be circled
+				const m = MARKS[turn];
+				const here = PRESENT[step].includes(m.who);
+				if (!drawn || !hud) return;
+				const on = still || shown ? 1 : clamp((t - t0 - BEAT) / COME);
+				gl.uniform1f(u('uOn'), on);
+				const inSlot = since < 0 ? 0 : since - Math.floor(since / SLOT) * SLOT;
+				const fade = still ? 1 : since < 0 ? 0 : Math.min(clamp(inSlot / FADE), clamp((SLOT - inSlot) / FADE));
+				gl.uniform1f(u('uMark'), here ? fade * on : 0);
+				const [x, y, h] = markAt(m, step);
+				gl.uniform4f(u('uAt'), x, y, h, 0);
+				const { w, h: ch, ratio, cssW } = canvasSize(gl);
+				const phone = cssW <= 900;
+				const nw = (phone ? 206 : 244) * ratio;
+				const key = `${m.who}:${lang}:${w}x${ch}:${fontsIn}`;
+				if (key !== painted) {
+					painted = key;
+					const cv = gl.canvas as HTMLCanvasElement;
+					const cs = getComputedStyle(cv);
+					const mono = cs.getPropertyValue('--mono').trim() || 'ui-monospace, monospace';
+					const sans = cs.fontFamily || 'system-ui, sans-serif';
+					const r = ratio * (phone ? 0.84 : 1);
+					hud.paint(nw, NOTE_H(r), (c) => note(c, m.who, lang, r, nw, sans, mono));
+					gl.uniform2f(u('uHudPx'), nw, NOTE_H(r));
+					gl.uniform1f(u('uDpr'), ratio);
+					gl.uniform1f(u('uTop'), (phone ? 70 : 100) * ratio);
+					// the page's panel stands at the top right of a wide frame, under its head (pages/Landing.svelte)
+					const { cssH } = canvasSize(gl);
+					if (phone) gl.uniform4f(u('uAvoid'), -1, -1, -1, -1);
+					else gl.uniform4f(u('uAvoid'), (cssW - 460) * ratio, 0, cssW * ratio, Math.max(420, 0.48 * cssH) * ratio);
+					// the headline and its line beneath, where they lie over the canvas (on a phone they sit below the picture)
+					const head = document.querySelector('h1.t-page');
+					const box = cv.getBoundingClientRect();
+					const rs = [head, head?.nextElementSibling].flatMap((el) => (el ? [el.getBoundingClientRect()] : []));
+					if (phone || !rs.length) gl.uniform4f(u('uCopy'), -1, -1, -1, -1);
+					else {
+						const pad = 12;
+						const x0 = Math.min(...rs.map((b) => b.left)) - box.left - pad;
+						const y0 = Math.min(...rs.map((b) => b.top)) - box.top - pad;
+						const x1 = Math.max(...rs.map((b) => b.right)) - box.left + pad;
+						const y1 = Math.max(...rs.map((b) => b.bottom)) - box.top + pad;
+						gl.uniform4f(u('uCopy'), x0 * ratio, y0 * ratio, x1 * ratio, y1 * ratio);
+					}
+				}
+			},
+			reading(l: Lang): Reading {
+				if (l !== lang) {
+					lang = l;
+					again?.();
+				}
+				const room = PRESENT[step];
+				const ok = room.filter((i) => within(PMV[i])).length;
+				const p = PMV[MARKS[turn].who];
+				const n = say.people[l];
+				return {
+					title: say.title[l],
+					rows: [
+						[say.marked[l], signed(p)],
+						[say.room[l], `${ok}/${room.length}${n} · ${Math.round((ok / Math.max(room.length, 1)) * 100)}%`]
+					],
+					chart: scaleChart(l, {
+						mark: { x: toAxis(p), c: within(p) ? '' : css(p) },
+						dots: room.map((i) => ({ x: toAxis(PMV[i]), c: within(PMV[i]) ? '' : css(PMV[i]) }))
+					})
+				};
+			},
+			dispose() {
+				hud?.dispose();
+			}
+		};
+	}
+};
+
+/** What the frame shows, for those who cannot see it. */
+export const openJ4Alt = {
+	en: 'An open-plan office on a winter morning, seen from high in one corner: rows of white desks with monitors, people at work in shirts, knitwear and padded vests, a few walking the aisle. Low sun lies across the desks by the windows on the left; a long slot in the ceiling runs above the desks on the right. Each person outside the comfort range carries a light on and round them in the colour of their predicted mean vote, amber on the warm side and blue on the cool. In turn one person is circled and everyone else’s light dims, with a note beside them: their PMV and where it falls on the seven-point scale from −3 cold to +3 hot, the PMV of a usual seat in this room, and their six inputs (air temperature, mean radiant temperature, air speed, humidity, activity and clothing) each with its share, so that the usual seat and the six shares add up to their PMV, those that set them apart brighter: the sun by the window raises one person’s radiant temperature, the slot’s air cools another, walking raises a third one’s activity, a padded vest a fourth one’s clothing, and a fifth sits within the range. A panel shows the scale with the comfort range from −0.5 to +0.5, everyone in the office as faint dots on it with the person circled marked above them, and the share of the office within the range.',
+	ko: '겨울 아침의 개방형 사무실을 한쪽 구석 높은 곳에서 내려다본다. 흰 책상이 모니터와 함께 줄지어 있고, 셔츠나 니트, 패딩 조끼 차림의 사람들이 일하며, 몇 사람은 통로를 걷는다. 왼쪽 창가 책상에는 낮은 햇빛이 들고, 오른쪽 책상들 위 천장에는 긴 취출구가 지난다. 쾌적 범위를 벗어난 사람은 예측 온열감(PMV)의 색으로 몸과 둘레에 빛을 띠는데, 따뜻한 쪽은 호박색, 서늘한 쪽은 푸른색이다. 한 사람씩 차례로 동그라미가 둘러지고 다른 사람들의 빛은 옅어지며, 곁에 주석이 선다. 주석에는 그 사람의 PMV와 −3 춥다에서 +3 덥다까지의 7점 척도 위 자리, 이 방의 보통 자리의 PMV, 그리고 여섯 입력(기온, 평균 복사 온도, 풍속, 습도, 대사량, 착의량)이 저마다의 몫과 함께 나온다. 보통 자리의 PMV와 여섯 몫을 더하면 그 사람의 PMV가 되고, 그 사람을 남과 다르게 만드는 입력은 밝게 쓰인다. 창가 햇빛은 한 사람의 복사 온도를 올리고, 취출구 바람은 다른 사람을 식히며, 걷는 사람은 대사량이, 패딩 조끼를 입은 사람은 착의량이 높다. 다섯째 사람은 쾌적 범위 안에 있다. 패널에는 −0.5에서 +0.5까지의 쾌적 범위가 표시된 척도 위에 사무실 사람 모두가 옅은 점으로 놓이고, 그 위로 동그라미 친 사람의 자리와 사무실 전체에서 범위 안에 있는 사람의 비율이 나온다.'
+};

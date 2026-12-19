@@ -19,12 +19,91 @@
 	const chart = $derived(reading.chart);
 	/** Which mark each of the two lines answers to in the chart. */
 	const keys = $derived(
-		({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'] } as const)[chart.kind]
+		({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''] } as const)[chart.kind]
 	);
+
+	/** The scale's own box: a row of dots (or a mark) over the axis in its colours, its ticks and words under it. */
+	const SH = 96;
+	const BASE = 56;
+	const D = 7;
+	/** Each dot's place: those that would overlap stand one above the other, up to TALL high and then on
+	 *  the nearest place free, and a dot keeps to its own side of the range's edges (one with a colour is
+	 *  outside the range, one without is within it). */
+	const TALL = 6;
+	const stack = (dots: { x: number; c: string }[], lo: number, hi: number, d = D, tall = TALL) => {
+		const tops = new Map<number, number>();
+		const e = d / 2;
+		const inLo = Math.ceil((lo * W + e) / d);
+		const inHi = Math.floor((hi * W - e) / d);
+		const coolHi = Math.floor((lo * W - e) / d);
+		const warmLo = Math.ceil((hi * W + e) / d);
+		const last = Math.floor(W / d);
+		return [...dots]
+			.sort((a, b) => Math.abs(a.x - 0.5) - Math.abs(b.x - 0.5))
+			.map((p) => {
+				const [a, b] = !p.c ? [inLo, inHi] : p.x < 0.5 ? [0, coolHi] : [warmLo, last];
+				const want = Math.min(Math.max(Math.round((p.x * W) / d), a), b);
+				let bin = want;
+				for (let r = 0; r <= b - a; r++) {
+					const near = [want - r, want + r].filter((v) => v >= a && v <= b && (tops.get(v) ?? 0) < tall);
+					if (near.length) {
+						bin = near[0];
+						break;
+					}
+				}
+				const k = tops.get(bin) ?? 0;
+				tops.set(bin, k + 1);
+				return { cx: bin * d, cy: BASE - e - 0.7 - k * d, c: p.c };
+			});
+	};
+	/** The axis in its colours: each stop centred on its own value, none within the range, cut at its edges. */
+	const ramp = (stops: string[], lo: number, hi: number) => {
+		const seg = W / (stops.length - 1);
+		return stops.flatMap((c, k) => {
+			if (!c) return [];
+			const v = k / (stops.length - 1);
+			// neighbours overlap a little so no seam shows between them; the range's edges and the ends stay exact
+			const x0 = Math.max(v > 0.5 ? hi * W : 0, (k - 0.5) * seg - 0.4);
+			const x1 = Math.min(v < 0.5 ? lo * W : W, (k + 0.5) * seg + 0.4);
+			return x1 > x0 ? [{ x: x0, w: x1 - x0, c }] : [];
+		});
+	};
 </script>
 
 <aside class="readout" style:--tone={ink} aria-label={reading.title}>
 	<p class="what">{reading.title}</p>
+	{#if chart.kind === 'scale'}
+		<svg viewBox="0 0 {W} {SH}" aria-hidden="true" class="scale">
+			<rect class="zone" x={chart.lo * W} width={(chart.hi - chart.lo) * W} y="0" height={BASE + 10} />
+			<text class="band" x={((chart.lo + chart.hi) / 2) * W} y="9">{chart.band}</text>
+			<rect x={chart.lo * W} width={(chart.hi - chart.lo) * W} y={BASE + 4} height="6" style:fill="rgb(255 255 255 / 0.2)" />
+			{#each ramp(chart.ramp, chart.lo, chart.hi) as r, k (k)}
+				<rect x={r.x} width={r.w} y={BASE + 4} height="6" style:fill={r.c} />
+			{/each}
+			{#each chart.ticks as label, k (k)}
+				{@const x = (k / (chart.ticks.length - 1)) * W}
+				<line class="tick" x1={x} x2={x} y1={BASE + 10} y2={BASE + 13} />
+				<text class="num" x={x} y={BASE + 23} text-anchor={k === 0 ? 'start' : k === chart.ticks.length - 1 ? 'end' : 'middle'}>{label}</text>
+			{/each}
+			{#each chart.words as word, k (k)}
+				<text class="word" x={(k / (chart.words.length - 1)) * W} y={BASE + 37} text-anchor={k === 0 ? 'start' : k === chart.words.length - 1 ? 'end' : 'middle'}>{word}</text>
+			{/each}
+			{#if chart.dots && chart.mark}
+				{#each stack(chart.dots, chart.lo, chart.hi, 5, 5) as d, k (k)}
+					<circle class="quiet" cx={d.cx} cy={d.cy} r="1.9" style:fill={d.c || 'rgb(255 255 255 / 0.9)'} />
+				{/each}
+			{:else if chart.dots}
+				{#each stack(chart.dots, chart.lo, chart.hi) as d, k (k)}
+					<circle class="dot" cx={d.cx} cy={d.cy} r="3.1" style:fill={d.c || 'rgb(255 255 255 / 0.9)'} />
+				{/each}
+			{/if}
+			{#if chart.mark}
+				{@const x = chart.mark.x * W}
+				<line class="mark" x1={x} x2={x} y1="22" y2={BASE + 10} />
+				<circle class="dot" cx={x} cy="22" r="4.6" style:fill={chart.mark.c || 'rgb(255 255 255 / 0.9)'} />
+			{/if}
+		</svg>
+	{:else}
 	<svg viewBox="0 0 {W} {H}" aria-hidden="true">
 		{#if chart.kind === 'bars'}
 			{@const n = chart.bars.length}
@@ -60,6 +139,7 @@
 			<circle class="ink" cx={W - 5} cy={y(last)} r="3.2" />
 		{/if}
 	</svg>
+	{/if}
 	<dl>
 		{#each reading.rows as [name, value], i (name)}
 			<div>
@@ -178,6 +258,39 @@
 		width: 2px;
 		height: 10px;
 		margin: 0 4.5px;
+	}
+	.scale text {
+		fill: rgb(255 255 255 / 0.72);
+		font-size: 9.5px;
+	}
+	.scale .band {
+		text-anchor: middle;
+	}
+	.scale .num {
+		font-family: var(--mono);
+		font-variant-numeric: tabular-nums;
+		fill: rgb(255 255 255 / 0.86);
+	}
+	.scale .tick {
+		stroke: rgb(255 255 255 / 0.5);
+		stroke-width: 1;
+		vector-effect: non-scaling-stroke;
+	}
+	.scale .quiet {
+		opacity: 0.5;
+	}
+	.scale .dot {
+		stroke: #0d1216;
+		stroke-width: 0.8;
+	}
+	.scale .mark {
+		stroke: rgb(255 255 255 / 0.85);
+		stroke-width: 1.4;
+		vector-effect: non-scaling-stroke;
+	}
+	i.zone {
+		height: 8px;
+		background: rgb(255 255 255 / 0.22);
 	}
 	i.fill {
 		height: 8px;

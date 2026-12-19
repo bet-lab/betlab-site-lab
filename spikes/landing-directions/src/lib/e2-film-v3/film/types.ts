@@ -9,7 +9,22 @@ export type Chart =
 	| { kind: 'fall'; flat: number[]; fall: number[] }
 	| { kind: 'pair'; a: number[]; b: number[] }
 	| { kind: 'band'; lo: number; hi: number; trail: number[] }
-	| { kind: 'odds'; cells: number[]; cols: number; cut: number };
+	| { kind: 'odds'; cells: number[]; cols: number; cut: number }
+	/** A scale end to end (thermal sensation: ?open=j3, j4): its tick labels, the words under its ends and
+	 *  middle, a range on it (lo..hi, named `band`), its colours along it (`ramp`, evenly spaced, '' for
+	 *  none), and a dot for each of many (`dots`) or one mark (`mark`), at x 0..1 in its colour; with a
+	 *  mark, the dots stand quietly beneath it. */
+	| {
+			kind: 'scale';
+			ticks: string[];
+			words: string[];
+			lo: number;
+			hi: number;
+			band: string;
+			ramp: string[];
+			dots?: { x: number; c: string }[];
+			mark?: { x: number; c: string };
+	  };
 
 export type Reading = { title: string; rows: [string, string][]; chart: Chart };
 

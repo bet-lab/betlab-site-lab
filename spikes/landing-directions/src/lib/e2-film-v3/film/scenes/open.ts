@@ -23,6 +23,8 @@ import { openH, openHAlt } from './open-h.js';
 import { openI, openIAlt } from './open-i.js';
 import { openJ, openJAlt } from './open-j.js';
 import { openJ2, openJ2Alt } from './open-j2.js';
+import { openJ3, openJ3Alt } from './open-j3.js';
+import { openJ4, openJ4Alt } from './open-j4.js';
 import { openK, openKAlt } from './open-k.js';
 import { openL, openLAlt } from './open-l.js';
 
@@ -117,7 +119,7 @@ const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
 const UPRIGHT: [number, number, number, number] = [0.03, 0, 0.5, 1];
 /** The other ways of drawing the frame, by the address's letter. */
-const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, g: openG, g2: openG2, h: openH, i: openI, j: openJ, j2: openJ2, k: openK, l: openL };
+const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, g: openG, g2: openG2, h: openH, i: openI, j: openJ, j2: openJ2, j3: openJ3, j4: openJ4, k: openK, l: openL };
 let seen: string | null = null;
 let picked: Way = now;
 /** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
@@ -148,7 +150,7 @@ export const openEarly = () => {
 };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2' | 'h' | 'i' | 'j' | 'j2' | 'k' | 'l', { en: string; ko: string }> = {
+export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2' | 'h' | 'i' | 'j' | 'j2' | 'j3' | 'j4' | 'k' | 'l', { en: string; ko: string }> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -173,6 +175,8 @@ export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2'
 	i: openIAlt,
 	j: openJAlt,
 	j2: openJ2Alt,
+	j3: openJ3Alt,
+	j4: openJ4Alt,
 	k: openKAlt,
 	l: openLAlt
 };
