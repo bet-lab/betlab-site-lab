@@ -4,6 +4,7 @@
 	import type { Reading } from './types.js';
 
 	let { reading, ink }: { reading: Reading; ink: string } = $props();
+	const uid = $props.id();
 
 	const W = 256;
 	const H = 60;
@@ -17,16 +18,38 @@
 			.join('')}Z`;
 
 	const chart = $derived(reading.chart);
+
+	// A profile stands up the height: taller than the other charts, the height upward, the value across.
+	const HP = 96;
+	const px = (v: number) => Math.min(Math.max(v, 0), 1) * W;
+	const py = (i: number, n: number) => HP - 7 - ((HP - 14) * i) / Math.max(n - 1, 1);
 	/** Which mark each of the two lines answers to in the chart. */
 	const keys = $derived(
-		({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'] } as const)[chart.kind]
+		({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], profile: ['grad', 'dash', 'fill'] } as const)[chart.kind] as readonly string[]
 	);
 </script>
 
-<aside class="readout" style:--tone={ink} aria-label={reading.title}>
+<aside class="readout" style:--tone={ink} style:--cold={chart.kind === 'profile' ? chart.cold : null} style:--warm={chart.kind === 'profile' ? chart.warm : null} aria-label={reading.title}>
 	<p class="what">{reading.title}</p>
-	<svg viewBox="0 0 {W} {H}" aria-hidden="true">
-		{#if chart.kind === 'bars'}
+	<svg viewBox="0 0 {W} {chart.kind === 'profile' ? HP + 13 : H}" aria-hidden="true">
+		{#if chart.kind === 'profile'}
+			{@const n = chart.air.length}
+			{@const line = chart.air.map((v, i) => `${i ? 'L' : 'M'}${px(v).toFixed(1)} ${py(i, n).toFixed(1)}`).join('')}
+			{@const b = px(chart.base)}
+			<defs>
+				<linearGradient id="{uid}-t" gradientUnits="userSpaceOnUse" x1={px(chart.from)} x2={px(chart.to)} y1="0" y2="0">
+					<stop offset="0" stop-color={chart.cold} />
+					<stop offset="1" stop-color={chart.warm} />
+				</linearGradient>
+			</defs>
+			<path class="span" d="{line}L{b} {py(n - 1, n)}L{b} {py(0, n)}Z" fill="url(#{uid}-t)" />
+			<line class="plain dashed" x1={b} x2={b} y1={py(n - 1, n) - 4} y2={py(0, n) + 4} />
+			<path class="inkline" d={line} style:stroke="url(#{uid}-t)" />
+			<text class="end" x="0" y={py(n - 1, n) + 4}>{chart.ends[1]}</text>
+			<text class="end" x="0" y={py(0, n) + 4}>{chart.ends[0]}</text>
+			<text class="end" x={b} y={HP + 11} text-anchor="middle">{chart.marks[0]}</text>
+			<text class="end" x={px(chart.to)} y={HP + 11} text-anchor="middle">{chart.marks[1]}</text>
+		{:else if chart.kind === 'bars'}
 			{@const n = chart.bars.length}
 			{#each chart.bars as b, i (i)}
 				{#if b > 0.004}<rect class="ink" x={(i * W) / n + 0.4} y={y(b * 0.94)} width={W / n - 0.8} height={H - 3 - y(b * 0.94)} />{/if}
@@ -119,6 +142,13 @@
 	.fill {
 		fill: color-mix(in oklch, var(--tone) 34%, transparent);
 	}
+	.span {
+		fill-opacity: 0.3;
+	}
+	.end {
+		fill: rgb(255 255 255 / 0.62);
+		font-size: 10.5px;
+	}
 	.zone {
 		fill: rgb(255 255 255 / 0.13);
 	}
@@ -178,6 +208,12 @@
 		width: 2px;
 		height: 10px;
 		margin: 0 4.5px;
+	}
+	i.grad {
+		background: linear-gradient(90deg, var(--cold), var(--warm));
+	}
+	i.dash {
+		background: repeating-linear-gradient(90deg, #fff 0 4px, transparent 4px 6px);
 	}
 	i.fill {
 		height: 8px;

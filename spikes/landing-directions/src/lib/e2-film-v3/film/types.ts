@@ -9,7 +9,12 @@ export type Chart =
 	| { kind: 'fall'; flat: number[]; fall: number[] }
 	| { kind: 'pair'; a: number[]; b: number[] }
 	| { kind: 'band'; lo: number; hi: number; trail: number[] }
-	| { kind: 'odds'; cells: number[]; cols: number; cut: number };
+	| { kind: 'odds'; cells: number[]; cols: number; cut: number }
+	/** A section up a height: `air` the quantity at each height, bottom to top, against `base` (one value
+	 *  for every height, drawn dashed); `cold` and `warm` colour the line from where it is `from` to where
+	 *  it is `to`, the scale the frame paints with; `ends` name the bottom and the top of the height, `marks`
+	 *  the values at `from` and `to`, written under the axis. */
+	| { kind: 'profile'; air: number[]; base: number; from: number; to: number; cold: string; warm: string; ends: [string, string]; marks: [string, string] };
 
 export type Reading = { title: string; rows: [string, string][]; chart: Chart };
 
