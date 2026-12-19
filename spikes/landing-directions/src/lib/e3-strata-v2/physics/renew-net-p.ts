@@ -102,9 +102,14 @@ const W_DRAW = new Float32Array(NT); // field → homes and school
 const CHARGE = new Float32Array(NT); // how full the store is, 0–1
 /** the network's temperature along the two streets (above or below the ground's), per moment */
 const NX = 67;
-const NET = new Float32Array(NT * 2 * NX);
+let NET = new Float32Array(0);
 const cellOf = (s: number) => clamp((s - ROAD.from) / (ROAD.to - ROAD.from)) * (NX - 1);
-{
+/** the year is worked out the first time this version is drawn, not when the landing loads */
+let worked = false;
+const workOut = () => {
+	if (worked) return;
+	worked = true;
+	NET = new Float32Array(NT * 2 * NX);
 	const coolLoad = (t: number) => 0.3 + 0.7 * Math.max(0, season(t));
 	const heatLoad = (t: number) => 0.12 + 0.88 * Math.max(0, -season(t));
 	const fill = (q: number) => q / (q + 0.12);
@@ -157,10 +162,14 @@ const cellOf = (s: number) => clamp((s - ROAD.from) / (ROAD.to - ROAD.from)) * (
 			const solar = sunOf(t) * Math.max(0, s) ** 0.7 * 0.9;
 			const left = heat - reuse;
 			const draw = left * fill(q);
+			// a full store takes no more: the surplus and the collectors' heat go to the field only while there is room
+			const room = clamp((1 - q) / 0.12);
+			const toStore = surplus * room;
+			const toSolar = solar * room;
 			if (pass === 4) {
 				W_REUSE[n] = reuse;
-				W_STORE[n] = surplus;
-				W_SOLAR[n] = solar;
+				W_STORE[n] = toStore;
+				W_SOLAR[n] = toSolar;
 				W_DRAW[n] = clamp(draw);
 				CHARGE[n] = q;
 			}
@@ -172,9 +181,9 @@ const cellOf = (s: number) => clamp((s - ROAD.from) / (ROAD.to - ROAD.from)) * (
 			put(JOIN[3][0], JOIN[3][1], -0.4 * Math.max(0, -s));
 			put(JOIN[4][0], JOIN[4][1], -0.3 * Math.max(0, -s));
 			for (const b of VILLAS) put(JOIN[b][0], JOIN[b][1], (solar / VILLAS.length) * 1.4);
-			for (const [r, a] of FIELD_JOIN) put(r, a, 0.5 * (draw - surplus - solar));
+			for (const [r, a] of FIELD_JOIN) put(r, a, 0.5 * (draw - toStore - toSolar));
 			for (let k = 0; k < SUB; k++) {
-				q = clamp(q + h * (0.11 * (surplus + solar) - 0.13 * draw - 0.004 * q));
+				q = clamp(q + h * (0.055 * (toStore + toSolar) - 0.12 * draw - 0.004 * q));
 				// diffusion and mixing along each street, the two joined where they cross; the ground holds
 				// the water near its own temperature, which follows the season late
 				const base = 0.35 * Math.sin((2 * Math.PI * (t + k * h)) / CYCLE - 0.9);
@@ -191,13 +200,13 @@ const cellOf = (s: number) => clamp((s - ROAD.from) / (ROAD.to - ROAD.from)) * (
 			}
 			if (pass === 4) NET.set(T, n * 2 * NX);
 		}
-}
-// each flow's share at its height is all of its grains
-for (const F of [W_REUSE, W_STORE, W_SOLAR, W_DRAW]) {
-	let most = 0;
-	for (let i = 0; i < NT; i++) most = Math.max(most, F[i]);
-	if (most > 0) for (let i = 0; i < NT; i++) F[i] /= most;
-}
+	// each flow's share at its height is all of its grains
+	for (const F of [W_REUSE, W_STORE, W_SOLAR, W_DRAW]) {
+		let most = 0;
+		for (let i = 0; i < NT; i++) most = Math.max(most, F[i]);
+		if (most > 0) for (let i = 0; i < NT; i++) F[i] /= most;
+	}
+};
 /** a table's value at a moment of the year, between its samples */
 const at = (F: Float32Array, t: number) => {
 	const x = (((t / DT) % NT) + NT) % NT;
@@ -243,7 +252,11 @@ const SPARK = 'rgb(255,255,252)';
 /** the soft layer's scale: it is drawn at a quarter of the box and laid over it smoothed, so its grains become a broad, soft warmth */
 const SOFT = 4;
 
+/** the year's clock, kept when the stage makes this version anew (the phone turned, the language changed) */
+let kept = STILL_T;
+
 export const makeRenewNetP: MakePainter = ({ front }) => {
+	workOut();
 	let view: View | undefined;
 	let soft: CanvasRenderingContext2D | null = null;
 	/** the soft grains' half size (soft px) and strength, from the photograph's scale in this box */
@@ -252,7 +265,7 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 	/** the glints' size and number: smaller and fewer where the town is small, so they stay glints, not marks */
 	let gs = 1;
 	let lens: Lens | undefined;
-	let clock = STILL_T;
+	let clock = kept;
 	const q = [0, 0, 0];
 	/** each block's box on the screen, for the cheap first test of what may hide a point */
 	const bx0 = new Float32Array(BLOCKS.length);
@@ -458,7 +471,7 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 		const o1 = n1 * 2 * NX;
 		for (let pass = 0; pass < 2; pass++) {
 			ctx.fillStyle = pass === 0 ? WARM : COOL;
-			if (g) g.fillStyle = ctx.fillStyle;
+			if (g) g.fillStyle = pass === 0 ? WARM : COOL;
 			for (let i = 0; i < NROAD; i++) {
 				if (!roadSeen[i]) continue;
 				const c = roadCell[i];
@@ -617,7 +630,7 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 			const u = (t - born) / life;
 			// the wave's own draw (which buildings), and the grain's (where on them)
 			const wave = flyWave[i] + 9000;
-			const wc = Math.floor((t - (flyWave[i] % WAVES) * (life / WAVES) - flyFlow[i] * 0.37) / life);
+			const wc = Math.floor((born - (flyWave[i] % WAVES) * (life / WAVES) - flyFlow[i] * 0.37) / life);
 			const g1 = hash(wave, wc + 11);
 			const g6 = hash(wave, wc + 66);
 			const h1 = hash(i, c + 101);
@@ -716,11 +729,17 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 		frame(_t, dt) {
 			if (!view) return;
 			clock += dt;
+			kept = clock;
 			draw(clock);
 		},
 		still() {
-			// autumn turning to winter, in this year: the store still full and giving, the office's heat reused
-			draw(Math.floor(clock / CYCLE) * CYCLE + STILL_T);
+			// autumn turning to winter: the store still full and giving, the office's heat reused. The next such
+			// moment, never an earlier one, and the year goes on from it when the motion comes back
+			const k = Math.floor(clock / CYCLE);
+			const mark = k * CYCLE + STILL_T;
+			clock = clock <= mark ? mark : mark + CYCLE;
+			kept = clock;
+			draw(clock);
 		}
 	};
 };
