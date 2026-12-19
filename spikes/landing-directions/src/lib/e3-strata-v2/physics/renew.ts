@@ -9,6 +9,7 @@ import { makeRenewIso } from './renew-iso.js';
 import { makeRenewDepth } from './renew-depth.js';
 import { makeRenewWarm } from './renew-warm.js';
 import { makeRenewDust } from './renew-dust.js';
+import { makeRenewNetP } from './renew-net-p.js';
 
 type Place = { houses: number[][]; top: number; pipe: number; bottom: number; risers: number[] };
 
@@ -47,6 +48,7 @@ export const makeRenew: MakePainter = (setup) => {
 	if (setup.layer !== 'line' && (setup.trial === 'k' || setup.trial === 'l')) return makeRenewDepth(setup);
 	if (setup.layer !== 'line' && setup.trial === 'm') return makeRenewWarm(setup);
 	if (setup.layer !== 'line' && setup.trial === 'n') return makeRenewDust(setup);
+	if (setup.layer !== 'line' && setup.trial === 'p') return makeRenewNetP(setup);
 	if (setup.layer !== 'line') return makeGround(setup);
 	const { front, frame } = setup;
 	const P = PLACES[frame];
