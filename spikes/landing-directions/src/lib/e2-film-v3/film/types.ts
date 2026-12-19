@@ -25,7 +25,12 @@ export type Chart =
 			dots?: { x: number; c: string }[];
 			mark?: { x: number; c: string };
 			quiet?: boolean;
-	  };
+	  }
+	/** A section up a height: `air` the quantity at each height, bottom to top, against `base` (one value
+	 *  for every height, drawn dashed); `scale` colours the line, its stops spread evenly from where it is
+	 *  `from` to where it is `to` (the scale the frame paints with); `ends` name the bottom and the top of
+	 *  the height, `marks` the values at `from` and `to`, written under the axis. */
+	| { kind: 'profile'; air: number[]; base: number; from: number; to: number; scale: string[]; ends: [string, string]; marks: [string, string] };
 
 export type Reading = { title: string; rows: [string, string][]; chart: Chart };
 
