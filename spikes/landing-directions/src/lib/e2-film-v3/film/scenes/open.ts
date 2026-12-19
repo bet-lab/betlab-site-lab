@@ -17,6 +17,7 @@ import { plume } from './open-plume.js';
 import { thermal } from './open-thermal.js';
 import { openD, openDAlt } from './open-d.js';
 import { openF } from './open-f.js';
+import { openK, openKAlt } from './open-k.js';
 
 const N = meta.open.units;
 const B = [...meta.open.unit_runs.map((r) => r[0]), meta.open.unit_runs[N - 1][1]].map((v) => (v / 1920).toFixed(5)).join(', ');
@@ -109,7 +110,7 @@ const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
 const UPRIGHT: [number, number, number, number] = [0.03, 0, 0.5, 1];
 /** The other ways of drawing the frame, by the address's letter. */
-const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF };
+const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, k: openK };
 let seen: string | null = null;
 let picked: Way = now;
 /** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
@@ -137,7 +138,7 @@ export const openEarly = () => {
 };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f', { en: string; ko: string }> = {
+export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'k', { en: string; ko: string }> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -152,6 +153,7 @@ export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f', { en: strin
 	},
 	d: openDAlt,
 	e: sunlitAlt,
+	k: openKAlt,
 	f: {
 		en: 'Apartment towers at dawn under a pale peach sky, seen through a large window. Condensation fogs the bottom of the glass and the edge beside the frame, and drops run slowly down through it. A pale cool blue lies on the condensation only, deepest along the bottom edge and beside the frame where the glass is coldest, and fading out where the glass clears; beside it, the dew point, the glass temperature from its middle down to its bottom edge, and the heat leaving through the window.',
 		ko: '큰 창 너머, 옅은 살구빛 새벽 하늘 아래 아파트들. 유리 아래쪽과 창틀 곁에 결로가 뿌옇게 앉았고, 그 사이로 물방울이 천천히 흘러내린다. 옅고 찬 푸른빛이 결로 위에만 얹혀, 유리가 가장 찬 아래 가장자리와 창틀 곁에서 가장 짙고 유리가 맑아지는 데서 사라진다. 옆에 이슬점, 유리 가운데에서 아래 끝까지의 표면 온도, 창으로 나가는 열이 나온다.'
