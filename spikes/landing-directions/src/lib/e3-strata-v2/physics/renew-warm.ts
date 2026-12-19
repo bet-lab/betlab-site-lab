@@ -253,7 +253,8 @@ const PIPES: Piece[] = (() => {
 	add([PUMP[0], PUMP[1], 0], RISER);
 	// along the section to the corner, round it, along the corner's cut
 	add(RISER, [0, TOP, 0]);
-	add([0, TOP, 0], [0, TOP, HOLES[2][1]]);
+	// to the last borehole's far leg
+	add([0, TOP, 0], [0, TOP, HOLES[2][1] - LEG]);
 	return out;
 })();
 /** the distance along the header of each borehole's top */
