@@ -334,7 +334,10 @@
 			if (!ctx) return;
 			const cv = ctx.canvas as HTMLCanvasElement;
 			resumed = standing = inView && (resumed || drawn);
+			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
+			// a run that asks it: the panel reads as before a canvas drew, until one draws again
+			if (blank && !leaving) tell();
 			cv.removeEventListener('webglcontextlost', onLost);
 			cv.removeEventListener('webglcontextrestored', onRestored);
 			ctx.getExtension('WEBGL_lose_context')?.loseContext();

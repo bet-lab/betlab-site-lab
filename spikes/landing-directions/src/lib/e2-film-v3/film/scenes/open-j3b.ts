@@ -11,7 +11,7 @@
 // decimal points and the dots between two values one under another, the units after them.
 //
 // Files (own/open-j3b…, MEDIA.md): j3's photograph and plates; the film and its first frame baked again
-// so that each point carries one person's PMV; its stills are this light's.
+// so that a person's light lies on their own body and carries their own PMV there; its stills are this light's.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
 import { U, clamp, type Chart, type Reading, type Run } from '../types.js';
@@ -77,10 +77,12 @@ const PIC = 680 / 1020;
 /** The white light on those within the range: how far their lightness is drawn towards white, and how much
  *  of that is laid on (by how much of their light lies there, to this power: most on them, less in the light
  *  round them, which on a small far figure is two or three times its size). */
-const WHITE = { toward: 0.8, lift: 0.85, curve: 1.2 };
+const WHITE = { toward: 0.85, lift: 0.9, curve: 2.0 };
 /** How the PMV is read from the film (glow): points on TAPS directions at one and two times REACH (texels of the film's panels, 960 × 340). */
 const TAPS = 8;
 const REACH = 2;
+/** …and how strong a person's light must be (from … to) for the point's own value to stand instead of the mean. */
+const OWN = [0.4, 0.8];
 const v3 = (c: number[]) => `vec3(${c.map((v) => v.toFixed(5)).join(', ')})`;
 
 /** The frame's shader: as open-j3.ts's pmvFrag, the light now this scale's colour, and white on those within
@@ -117,7 +119,8 @@ vec2 glow(vec2 p) {
 			sv += k.x * k.y;
 		}
 	}
-	return vec2(c.x, sv / sw);
+	// on a person's body, where their light is strong, their own value; the mean only where it thins out
+	return vec2(c.x, mix(sv / sw, c.y, smoothstep(${OWN[0].toFixed(2)}, ${OWN[1].toFixed(2)}, c.x)));
 }
 // The scale's colour at a PMV (labAt in open-j3b.ts), in OKLab.
 const vec3 STOP[${STOPS.length}] = vec3[${STOPS.length}](${LAB.map(v3).join(', ')});
