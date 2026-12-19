@@ -24,6 +24,11 @@
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
+	/** a scene's colour, which a candidate of the address (`?open=` …) may change: read again when the address does */
+	const inkFor = (id: Parameters<typeof inkOf>[0]) => {
+		void site.search;
+		return inkOf(id);
+	};
 	const lang = $derived(site.lang);
 
 	// The film's timing, in screens scrolled.
@@ -203,7 +208,7 @@
 					</div>
 					{#if r && r.rows.length}
 						<div class="panel" style:opacity={a.words.toFixed(3)}>
-							<div {@attach underHead}><Readout reading={r} ink={inkOf(f.id)} /></div>
+							<div {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} /></div>
 						</div>
 					{/if}
 				</div>

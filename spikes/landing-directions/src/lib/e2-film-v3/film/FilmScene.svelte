@@ -249,9 +249,16 @@
 				if (video && video.src && !still_.matches && isSeen() && untrack(() => live) && document.visibilityState === 'visible') video.play().catch(() => {});
 			}
 		};
-		const onFilm = () => {
-			fresh = true;
-			video?.requestVideoFrameCallback?.(onFilm);
+		/** The pending film-frame callback of the run (one chain at a time), and the run it belongs to. */
+		let filmCall = 0;
+		const watchFilm = (mine: number) => {
+			if (!video?.requestVideoFrameCallback) return;
+			const onFilm = () => {
+				if (mine !== token) return;
+				fresh = true;
+				filmCall = video?.requestVideoFrameCallback(onFilm) ?? 0;
+			};
+			filmCall = video.requestVideoFrameCallback(onFilm);
 		};
 
 		const load = (file: string, mine: number) =>
@@ -268,6 +275,9 @@
 			token++;
 			cancelAnimationFrame(raf);
 			raf = 0;
+			// the film's frame callbacks are kept on the element, which the next run reuses: end this run's chain
+			if (filmCall) video?.cancelVideoFrameCallback?.(filmCall);
+			filmCall = 0;
 			if (gl) {
 				run?.dispose?.();
 				for (const t of textures) gl.deleteTexture(t);
@@ -412,7 +422,7 @@
 				c.uniform1f(loc.uMatte, film.matte);
 				if (video && !still_.matches) {
 					video.src = media(`${d.stem}.mp4`);
-					video.requestVideoFrameCallback?.(onFilm);
+					watchFilm(mine);
 				}
 				// A frame seen in colour before comes back in colour.
 				shown = resumed ? untrack(() => read) : Math.min(shown, untrack(() => read));
