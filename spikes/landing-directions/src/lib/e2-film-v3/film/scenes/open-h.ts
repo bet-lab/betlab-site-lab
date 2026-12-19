@@ -18,7 +18,7 @@
 import type { Lang } from '#lib/site/topics.js';
 import { media } from '../../context.js';
 import { HEAD } from '../glsl.js';
-import { UPRIGHT } from '../index.js';
+import { UPRIGHT } from '../upright.js';
 import { U, clamp, gauss, rng, type Reading, type Run } from '../types.js';
 import { real } from './open-own.js';
 
