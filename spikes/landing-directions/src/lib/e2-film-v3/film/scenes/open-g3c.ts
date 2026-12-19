@@ -1,8 +1,8 @@
-// The opening frame drawn as g3b (`?open=g3c`; open-g3b.ts), on its photograph retouched so that the two bands
-// of louvres read as openings: over the lobby, where the street's air goes in, and under the roof, where it
-// leaves. Only the two bands are changed; the tower, the sky, the film and the data are g3's.
+// The opening frame drawn as g3b (`?open=g3c`; open-g3b.ts), on its photograph retouched so that the band of
+// exhaust louvres under the roof, where the air leaves, reads as an opening like the intake louvres over the
+// lobby already do. Only that band is changed; the tower, the sky, the film and the data are g3's.
 //
-// Files (own/open-g3c…, MEDIA.md): the photograph and its plate, wide and upright, with the two bands
+// Files (own/open-g3c…, MEDIA.md): the photograph and its plate, wide and upright, with the exhaust band
 // retouched; the film, the data and the thing in front as g3's.
 import { openG3b } from './open-g3b.js';
 
