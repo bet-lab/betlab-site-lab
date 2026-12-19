@@ -19,7 +19,7 @@
 	const chart = $derived(reading.chart);
 	/** Which mark each of the two lines answers to in the chart. */
 	const keys = $derived(
-		({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''] } as const)[chart.kind]
+		chart.kind === 'scale' && chart.diverging ? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : '')) : ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''] } as const)[chart.kind]
 	);
 
 	/** The scale's own box: a row of dots (or a mark) over the axis in its colours, its ticks and words under it. */
@@ -69,18 +69,40 @@
 			return x1 > x0 ? [{ x: x0, w: x1 - x0, c }] : [];
 		});
 	};
+	/** The axis in its colours through the range as well (a diverging scale): each stop centred on its own value. */
+	const whole = (stops: string[]) => {
+		const seg = W / (stops.length - 1);
+		return stops.map((c, k) => {
+			const x0 = Math.max(0, (k - 0.5) * seg - 0.4);
+			return { x: x0, w: Math.min(W, (k + 0.5) * seg + 0.4) - x0, c };
+		});
+	};
+	/** Rows whose values stand in columns (see Reading). */
+	const cols = $derived(reading.rows.some(([, v]) => Array.isArray(v)));
+	const CELL = ['n', 'u', 's', 'n', 'u'];
 </script>
 
 <aside class="readout" style:--tone={ink} aria-label={reading.title}>
 	<p class="what">{reading.title}</p>
 	{#if chart.kind === 'scale'}
-		<svg viewBox="0 0 {W} {SH}" aria-hidden="true" class="scale">
-			<rect class="zone" x={chart.lo * W} width={(chart.hi - chart.lo) * W} y="0" height={BASE + 10} />
-			<text class="band" x={((chart.lo + chart.hi) / 2) * W} y="9">{chart.band}</text>
-			<rect x={chart.lo * W} width={(chart.hi - chart.lo) * W} y={BASE + 4} height="6" style:fill="rgb(255 255 255 / 0.2)" />
-			{#each ramp(chart.ramp, chart.lo, chart.hi) as r, k (k)}
-				<rect x={r.x} width={r.w} y={BASE + 4} height="6" style:fill={r.c} />
-			{/each}
+		<svg viewBox="0 0 {W} {SH}" aria-hidden="true" class="scale" class:div={chart.diverging}>
+			{#if chart.diverging}
+				<text class="band" x={((chart.lo + chart.hi) / 2) * W} y="9">{chart.band}</text>
+				{#each whole(chart.ramp) as r, k (k)}
+					<rect x={r.x} width={r.w} y={BASE + 4} height="6" style:fill={r.c} />
+				{/each}
+				<!-- the range's two edges, each a line from under its name down through the axis -->
+				{#each [chart.lo, chart.hi] as e, k (k)}
+					<path class="edge" d="M{(e * W + (k ? -3 : 3)).toFixed(1)} 13.5H{(e * W).toFixed(1)}V{BASE + 10}" />
+				{/each}
+			{:else}
+				<rect class="zone" x={chart.lo * W} width={(chart.hi - chart.lo) * W} y="0" height={BASE + 10} />
+				<text class="band" x={((chart.lo + chart.hi) / 2) * W} y="9">{chart.band}</text>
+				<rect x={chart.lo * W} width={(chart.hi - chart.lo) * W} y={BASE + 4} height="6" style:fill="rgb(255 255 255 / 0.2)" />
+				{#each ramp(chart.ramp, chart.lo, chart.hi) as r, k (k)}
+					<rect x={r.x} width={r.w} y={BASE + 4} height="6" style:fill={r.c} />
+				{/each}
+			{/if}
 			{#each chart.ticks as label, k (k)}
 				{@const x = (k / (chart.ticks.length - 1)) * W}
 				<line class="tick" x1={x} x2={x} y1={BASE + 10} y2={BASE + 13} />
@@ -91,17 +113,17 @@
 			{/each}
 			{#if chart.dots && chart.quiet}
 				{#each stack(chart.dots, chart.lo, chart.hi, 5, 5) as d, k (k)}
-					<circle class="quiet" cx={d.cx} cy={d.cy} r="1.9" style:fill={d.c || 'rgb(255 255 255 / 0.9)'} />
+					<circle class="quiet" cx={d.cx} cy={d.cy} r="1.9" style:fill={d.c || (chart.diverging ? '#fff' : 'rgb(255 255 255 / 0.9)')} />
 				{/each}
 			{:else if chart.dots}
 				{#each stack(chart.dots, chart.lo, chart.hi) as d, k (k)}
-					<circle class="dot" cx={d.cx} cy={d.cy} r="3.1" style:fill={d.c || 'rgb(255 255 255 / 0.9)'} />
+					<circle class="dot" cx={d.cx} cy={d.cy} r="3.1" style:fill={d.c || (chart.diverging ? '#fff' : 'rgb(255 255 255 / 0.9)')} />
 				{/each}
 			{/if}
 			{#if chart.mark}
 				{@const x = chart.mark.x * W}
 				<line class="mark" x1={x} x2={x} y1="22" y2={BASE + 10} />
-				<circle class="dot" cx={x} cy="22" r="4.6" style:fill={chart.mark.c || 'rgb(255 255 255 / 0.9)'} />
+				<circle class="dot" cx={x} cy="22" r="4.6" style:fill={chart.mark.c || (chart.diverging ? '#fff' : 'rgb(255 255 255 / 0.9)')} />
 			{/if}
 		</svg>
 	{:else}
@@ -141,11 +163,15 @@
 		{/if}
 	</svg>
 	{/if}
-	<dl>
+	<dl class:cols>
 		{#each reading.rows as [name, value], i (name)}
 			<div>
 				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>
-				<dd>{value}</dd>
+				{#if Array.isArray(value)}
+					<dd>{#each value as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}</dd>
+				{:else}
+					<dd class:one={cols}>{value}</dd>
+				{/if}
 			</div>
 		{/each}
 	</dl>
@@ -280,6 +306,10 @@
 	.scale .quiet {
 		opacity: 0.5;
 	}
+	/* on a diverging scale white is a colour of its own (those within the range), so it is not dimmed to grey */
+	.scale.div .quiet {
+		opacity: 0.9;
+	}
 	.scale .dot {
 		stroke: #0d1216;
 		stroke-width: 0.8;
@@ -288,6 +318,55 @@
 		stroke: rgb(255 255 255 / 0.85);
 		stroke-width: 1.4;
 		vector-effect: non-scaling-stroke;
+	}
+	.scale .edge {
+		fill: none;
+		stroke: rgb(255 255 255 / 0.62);
+		stroke-width: 1;
+		vector-effect: non-scaling-stroke;
+	}
+	/* Values in columns: a row's name, then a number and its unit, the dot, a number and its unit — each cell
+	   lined up with the same cell of the rows above and below. */
+	dl.cols {
+		grid-template-columns: minmax(0, 1fr) repeat(5, auto);
+		column-gap: 0;
+		align-items: baseline;
+	}
+	dl.cols div,
+	dl.cols dd {
+		display: contents;
+	}
+	dl.cols dt {
+		grid-column: 1;
+		padding-right: 12px;
+		white-space: normal;
+	}
+	dl.cols span {
+		font-family: var(--mono);
+		font-size: 14px;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	dl.cols .n {
+		justify-self: end;
+	}
+	dl.cols .s {
+		justify-self: center;
+		padding: 0 0.45em;
+	}
+	dl.cols dd.one {
+		display: block;
+		grid-column: 2 / -1;
+		justify-self: end;
+		margin: 0;
+	}
+	i.white {
+		width: 7px;
+		height: 7px;
+		margin: 0 2px;
+		border-radius: 50%;
+		background: #fff;
 	}
 	i.zone {
 		height: 8px;

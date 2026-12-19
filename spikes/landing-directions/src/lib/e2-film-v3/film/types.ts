@@ -13,7 +13,8 @@ export type Chart =
 	/** A scale end to end (thermal sensation: ?open=j3, j4): its tick labels, the words under its ends and
 	 *  middle, a range on it (lo..hi, named `band`), its colours along it (`ramp`, evenly spaced, '' for
 	 *  none), and a dot for each of many (`dots`) and one mark (`mark`), at x 0..1 in its colour; `quiet`
-	 *  dots are small and faint, beneath the mark. */
+	 *  dots are small and faint, beneath the mark. `diverging` (?open=j3b, j4b): the colours run through the
+	 *  range too, white at its middle, and the range is marked by its two edges instead of a shade. */
 	| {
 			kind: 'scale';
 			ticks: string[];
@@ -25,9 +26,14 @@ export type Chart =
 			dots?: { x: number; c: string }[];
 			mark?: { x: number; c: string };
 			quiet?: boolean;
+			diverging?: boolean;
+			/** The row the range's key (a white dot, for those within it) stands by, on a diverging scale (default 0). */
+			keyRow?: number;
 	  };
 
-export type Reading = { title: string; rows: [string, string][]; chart: Chart };
+/** A row's value is one string, or cells that stand in columns with the same cells of the other rows
+ *  (numbers right-aligned, units after them, the dot between two values one under another). */
+export type Reading = { title: string; rows: [string, string | string[]][]; chart: Chart };
 
 export type Run = {
 	/**
@@ -38,6 +44,9 @@ export type Run = {
 	frame(t: number, dt: number, clip: number, filmed: boolean): void;
 	reading(lang: Lang): Reading;
 	dispose?(): void;
+	/** While the canvas's context is lost the panel reads as before a canvas drew (?open=j4b: it names no one
+	 *  the still does not circle). */
+	blankWhenLost?: boolean;
 };
 
 export type Scene = {

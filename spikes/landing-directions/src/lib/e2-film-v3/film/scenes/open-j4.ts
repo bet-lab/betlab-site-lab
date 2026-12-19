@@ -39,6 +39,7 @@ import {
 	type Inputs
 } from './open-j3.js';
 import { MARKS, STRIDE } from './open-j4-marks.js';
+import { RAMP_B, cssB, dotB, pair, pmvFragB, scaleChartB } from './open-j3b.js';
 import { UPRIGHT } from '../upright.js';
 
 /** The ring's radii, of the person's height. */
@@ -220,13 +221,124 @@ function note(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w: 
 		y += 16 * r;
 	}
 }
+/** Shorter words for ?open=j4b's narrow note, where its columns leave the names less room. */
+const SHORT_B: Record<string, string> = { ...short, 'Air temperature': 'Air temp.' };
+const fitB = (c: CanvasRenderingContext2D, t: string, room: number) => (c.measureText(t).width <= room || !SHORT_B[t] ? t : SHORT_B[t]);
+/** An input's value as ?open=j4b's note sets it: the number, cut at its decimal point, and its unit. */
+const cut = (k: (typeof KEYS)[number], x: Inputs) => {
+	const [num, unit] = value(k, x).split(' ');
+	const dot = num.indexOf('.');
+	return { whole: dot < 0 ? num : num.slice(0, dot), frac: dot < 0 ? '' : num.slice(dot), unit };
+};
+/** ?open=j4b's note: as note(), the scale now the diverging one with the range marked by its two edges, and
+ *  the numbers in columns — each input's value with its decimal point under the others' and its unit after
+ *  it, then its share; the shares and the usual seat's PMV right-aligned, their points one under another. */
+function noteB(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w: number, sans: string, mono: string) {
+	const x = inputsOf(i);
+	const p = PMV[i];
+	const push = written(i);
+	const pad = 12 * r;
+	const H = c.canvas.height;
+	c.fillStyle = 'rgb(13 18 22 / 0.84)';
+	c.fillRect(0, 0, w, H);
+	c.strokeStyle = 'rgb(255 255 255 / 0.18)';
+	c.lineWidth = r;
+	c.strokeRect(r / 2, r / 2, w - r, H - r);
+	// its PMV and the scale's word for it
+	c.textBaseline = 'alphabetic';
+	c.textAlign = 'left';
+	c.fillStyle = 'rgb(255 255 255 / 0.72)';
+	c.font = `400 ${11 * r}px ${sans}`;
+	c.fillText('PMV', pad, pad + 16 * r);
+	c.fillStyle = dotB(p);
+	c.font = `500 ${19 * r}px ${mono}`;
+	c.fillText(signed(p), pad + 32 * r, pad + 17 * r);
+	const end = pad + 32 * r + c.measureText(signed(p)).width;
+	c.textAlign = 'right';
+	c.fillStyle = 'rgb(255 255 255 / 0.86)';
+	c.font = `400 ${12 * r}px ${sans}`;
+	c.fillText(fitB(c, wordOf(p, lang), w - pad - end - 8 * r), w - pad, pad + 16 * r);
+	// where it falls on the scale: the colours end to end, white at the middle, and the range's two edges
+	const y0 = pad + 28 * r;
+	const sw = w - 2 * pad;
+	const ramp = c.createLinearGradient(pad, 0, pad + sw, 0);
+	RAMP_B.forEach((ink, k) => ramp.addColorStop(k / (RAMP_B.length - 1), ink));
+	c.fillStyle = ramp;
+	c.fillRect(pad, y0, sw, 5 * r);
+	c.fillStyle = 'rgb(255 255 255 / 0.7)';
+	for (const e of [-COMFORT, COMFORT]) c.fillRect(Math.round(pad + toAxis(e) * sw - r / 2), y0 - 3 * r, Math.max(1, r), 11 * r);
+	const mx = pad + toAxis(p) * sw;
+	c.fillStyle = '#fff';
+	c.beginPath();
+	c.moveTo(mx - 4 * r, y0 - 6 * r);
+	c.lineTo(mx + 4 * r, y0 - 6 * r);
+	c.lineTo(mx, y0 - 1 * r);
+	c.closePath();
+	c.fill();
+	c.fillStyle = 'rgb(255 255 255 / 0.6)';
+	c.font = `400 ${9.5 * r}px ${mono}`;
+	c.textAlign = 'left';
+	c.fillText('−3', pad, y0 + 16 * r);
+	c.textAlign = 'center';
+	c.fillText('0', pad + sw / 2, y0 + 16 * r);
+	c.textAlign = 'right';
+	c.fillText('+3', pad + sw, y0 + 16 * r);
+	// the columns, from the right: the shares, then each value's unit, its decimal point, its whole part
+	c.font = `500 ${11.5 * r}px ${mono}`;
+	const parts = KEYS.map((k) => cut(k, x));
+	const shareW = Math.max(...KEYS.map((k) => c.measureText(signed(push[k])).width), c.measureText(signed(USUAL)).width);
+	const unitW = Math.max(...parts.map((q) => c.measureText(q.unit).width));
+	const fracW = Math.max(...parts.map((q) => c.measureText(q.frac).width));
+	const wholeW = Math.max(...parts.map((q) => c.measureText(q.whole).width));
+	const right = w - pad;
+	const unitX = right - shareW - 10 * r - unitW;
+	const dotX = unitX - 4 * r - fracW;
+	// the usual seat's PMV, then the six inputs with each one's share: together they make the PMV above;
+	// those that set the person apart are brighter
+	let y = y0 + 36 * r;
+	c.textAlign = 'left';
+	c.fillStyle = 'rgb(255 255 255 / 0.72)';
+	c.font = `400 ${11.5 * r}px ${sans}`;
+	c.fillText(usualWord[lang], pad, y);
+	c.textAlign = 'right';
+	c.font = `400 ${11.5 * r}px ${mono}`;
+	c.fillText(signed(Math.round(USUAL * 100) / 100), right, y);
+	c.fillStyle = 'rgb(255 255 255 / 0.16)';
+	c.fillRect(pad, y + 5 * r, w - 2 * pad, Math.max(1, 0.75 * r));
+	y += 18 * r;
+	KEYS.forEach((k, j) => {
+		const apart = Math.abs(push[k]) >= APART;
+		const q = parts[j];
+		const weight = apart ? 500 : 400;
+		c.fillStyle = apart ? '#fff' : 'rgb(255 255 255 / 0.5)';
+		c.textAlign = 'left';
+		c.font = `${weight} ${11.5 * r}px ${sans}`;
+		c.fillText(fitB(c, name[lang][k], dotX - wholeW - 8 * r - pad), pad, y);
+		c.font = `${weight} ${11.5 * r}px ${mono}`;
+		c.textAlign = 'right';
+		c.fillText(q.whole, dotX, y);
+		c.textAlign = 'left';
+		c.fillText(q.frac, dotX, y);
+		c.fillText(q.unit, unitX, y);
+		c.textAlign = 'right';
+		if (apart) c.fillStyle = cssB(push[k] > 0 ? COMFORT + 1 : -COMFORT - 1);
+		c.fillText(signed(push[k]), right, y);
+		y += 16 * r;
+	});
+}
 const NOTE_H = (r: number) => (12 + 28 + 36 + 18 + 16 * 5 + 10) * r;
 /** The note's width and the margin it keeps from the frame's edge (CSS px): a phone's frame is small. */
 const NOTE_W = { wide: 244, phone: 186 };
 const EDGE = { wide: 16, phone: 8 };
+/** The picture's zoom as the page scrolls past its first frame, at most, and the point it grows from
+ *  (pages/Landing.svelte: .pic, its scale and transform-origin). ?open=j4b keeps the ring and the note
+ *  inside what is seen at every zoom. */
+const ZOOM = 1.035;
+const ORIGIN = [0.5, 0.62] as const;
+/** ?open=j4b leaves out a person while more than this share of their ring lies under the page's panel or headline. */
+const COVER = 0.25;
 
-const frag = pmvFrag(
-	`uniform sampler2D uHud;
+const DECL = `uniform sampler2D uHud;
 uniform vec4 uAt;    // the person pointed at: middle of their body (wide x, y), their height (of the wide photograph's)
 uniform vec2 uHudPx; // the note's size, device pixels
 uniform float uMark; // how much of the ring and note shows
@@ -248,8 +360,8 @@ float focusW() {
 	ring(a, rr);
 	vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
 	return mix(1.0, mix(0.45, 1.0, 1.0 - smoothstep(0.95, 1.1, length((f - a) / rr))), uMark);
-}`,
-	`if (uMark > 0.001) {
+}`;
+const EXTRA = `if (uMark > 0.001) {
 		vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
 		vec2 a, rr;
 		ring(a, rr);
@@ -264,14 +376,29 @@ float focusW() {
 			vec4 h = texture(uHud, q) * uMark;
 			c = c * (1.0 - h.a) + h.rgb;
 		}
-	}`,
-	'focusW()'
-);
+	}`;
+const frag = pmvFrag(DECL, EXTRA, 'focusW()');
+let fragB = '';
 
 /** The frame as the note is placed in it (device pixels): its size and pixel ratio, the note's size,
  *  the margin it keeps from the edges and the line it keeps below (the page's head), and the boxes it keeps
  *  out of (x0 y0 x1 y1, or null): on a wide screen the page's panel and the headline with its line beneath. */
-type Room = { w: number; h: number; ratio: number; nw: number; nh: number; m: number; top: number; avoid: number[] | null; copy: number[] | null };
+type Room = {
+	w: number;
+	h: number;
+	ratio: number;
+	nw: number;
+	nh: number;
+	m: number;
+	top: number;
+	avoid: number[] | null;
+	copy: number[] | null;
+	/** ?open=j4b: the margin it keeps from the bottom edge, the part of the frame seen at every zoom (x0 y0 x1 y1),
+	 *  and the page's panel and headline as they stand over the canvas, without the note's margin round them. */
+	mb?: number;
+	vis?: number[];
+	hide?: number[][];
+};
 type Ring = { ax: number; ay: number; rx: number; ry: number };
 const hits = (b: number[] | null, x0: number, y0: number, sw: number, sh: number) => !!b && x0 + sw > b[0] && x0 < b[2] && y0 + sh > b[1] && y0 < b[3];
 const within_ = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
@@ -285,8 +412,8 @@ function place(o: Room, r: Ring) {
 	const own = [r.ax - r.rx - 6 * ratio, r.ay - r.ry - 6 * ratio, r.ax + r.rx + 6 * ratio, r.ay + r.ry + 6 * ratio];
 	const beside = (right: boolean) => {
 		const x0 = within_(right ? r.ax + r.rx + 22 * ratio : r.ax - r.rx - 22 * ratio - nw, m, w - nw - m);
-		let y0 = within_(r.ay - 0.45 * nh, top, h - nh - m);
-		if (hits(o.avoid, x0, y0, nw, nh) && o.avoid) y0 = within_(o.avoid[3] + m, top, h - nh - m);
+		let y0 = within_(r.ay - 0.45 * nh, top, h - nh - (o.mb ?? m));
+		if (hits(o.avoid, x0, y0, nw, nh) && o.avoid) y0 = within_(o.avoid[3] + m, top, h - nh - (o.mb ?? m));
 		const lead = [r.ax + (right ? r.rx : -r.rx), r.ay, right ? x0 : x0 + nw, within_(r.ay, y0 + 8 * ratio, y0 + nh - 8 * ratio)];
 		return { x0, y0, lead };
 	};
@@ -302,7 +429,7 @@ function place(o: Room, r: Ring) {
 		c.x0 >= m - 0.5 &&
 		c.x0 + nw <= w - m + 0.5 &&
 		c.y0 >= top - 0.5 &&
-		c.y0 + nh <= h - m + 0.5 &&
+		c.y0 + nh <= h - (o.mb ?? m) + 0.5 &&
 		!hits(own, c.x0, c.y0, nw, nh) &&
 		!hits(o.copy, c.x0, c.y0, nw, nh) &&
 		!hits(o.avoid, c.x0, c.y0, nw, nh);
@@ -337,11 +464,16 @@ const markAt = (m: (typeof MARKS)[number], s: number) => {
 	return [0, 1, 2].map((j) => m.at[3 * k + j] + (m.at[3 * k1 + j] - m.at[3 * k + j]) * w);
 };
 
-export const openJ4 = {
-	frag,
+/** ?open=j4, and with `b` ?open=j4b: the diverging scale and white light (open-j3b.ts), the note's numbers in
+ *  columns, a ring the page's panel or headline would cover left out, the ring and note kept inside what the
+ *  picture's zoom leaves seen, and a panel that names no one while the canvas's context is lost. */
+export const makeJ4 = (b: boolean, stem: string) => ({
+	get frag() {
+		return b ? (fragB ||= pmvFragB(DECL, EXTRA, 'focusW()')) : frag;
+	},
 	more: { uKeep: 'k.png' } as Record<string, string>,
 	own: {
-		stem: 'own/open-j4',
+		stem,
 		focus: [0.5, 0.6] as [number, number],
 		upright: [0.38, 0, 0.5, 1] as [number, number, number, number],
 		ink: OPEN_J3_INK,
@@ -394,6 +526,7 @@ export const openJ4 = {
 			const head = document.querySelector('h1.t-page');
 			const rs = [head, head?.nextElementSibling].flatMap((el) => (el ? [el.getBoundingClientRect()] : []));
 			const pad = 12;
+			if (b) return roomB(w, h, ratio, cssW, cssH, phone, upright, panel, rs);
 			return {
 				w,
 				h,
@@ -420,6 +553,78 @@ export const openJ4 = {
 							]
 			};
 		};
+		/** The canvas's box as laid out, before the picture's zoom (CSS px, page coordinates). */
+		const laid = (cssW: number, cssH: number) => {
+			const box = (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
+			return { left: box.left + (box.width - cssW) * ORIGIN[0], top: box.top + (box.height - cssH) * ORIGIN[1] };
+		};
+		/** ?open=j4b's room: as roomOf's, but in the canvas's own pixels whatever the picture's zoom now, and
+		 *  kept inside what is seen at every zoom — its margins, and the page's boxes as they stand over the
+		 *  canvas at any zoom. */
+		const roomB = (
+			w: number,
+			h: number,
+			ratio: number,
+			cssW: number,
+			cssH: number,
+			phone: boolean,
+			upright: boolean,
+			panel: DOMRect | undefined,
+			rs: DOMRect[]
+		): Room => {
+			const at = laid(cssW, cssH);
+			const ox = ORIGIN[0] * w;
+			const oy = ORIGIN[1] * h;
+			// where a point of the page lies on the canvas at the most zoom
+			const inX = (x: number) => ox + (x - ox) / ZOOM;
+			const inY = (y: number) => oy + (y - oy) / ZOOM;
+			// a box of the page (CSS px) on the canvas at any zoom: the box it covers at none and at the most, together
+			const over = (x0: number, y0: number, x1: number, y1: number) => {
+				const q = [(x0 - at.left) * ratio, (y0 - at.top) * ratio, (x1 - at.left) * ratio, (y1 - at.top) * ratio];
+				return [Math.min(q[0], inX(q[0])), Math.min(q[1], inY(q[1])), Math.max(q[2], inX(q[2])), Math.max(q[3], inY(q[3]))];
+			};
+			const pad = 12;
+			const m = (phone ? EDGE.phone : EDGE.wide) * ratio;
+			const words = rs.length
+				? over(Math.min(...rs.map((r) => r.left)), Math.min(...rs.map((r) => r.top)), Math.max(...rs.map((r) => r.right)), Math.max(...rs.map((r) => r.bottom)))
+				: null;
+			return {
+				w,
+				h,
+				ratio,
+				nw: (phone ? NOTE_W.phone : NOTE_W.wide) * ratio,
+				nh: NOTE_H(ratio * (phone ? 0.84 : 1)),
+				m: inX(m),
+				mb: h - inY(h - m),
+				top: inY((phone ? 70 : 100) * ratio),
+				vis: [inX(0), inY(0), inX(w), inY(h)],
+				hide: upright ? [] : [...(panel ? [over(panel.left, panel.top, panel.right, panel.bottom)] : []), ...(words ? [words] : [])],
+				avoid: upright
+					? null
+					: panel
+						? over(panel.left - pad, at.top - 1, at.left + cssW + 1, panel.bottom + pad)
+						: over(at.left + cssW - 460, at.top - 1, at.left + cssW + 1, at.top + Math.max(420, 0.48 * cssH)),
+				copy:
+					upright || !rs.length
+						? null
+						: over(
+								Math.min(...rs.map((r) => r.left)) - pad,
+								Math.min(...rs.map((r) => r.top)) - pad,
+								Math.max(...rs.map((r) => r.right)) + pad,
+								Math.max(...rs.map((r) => r.bottom)) + pad
+							)
+			};
+		};
+		/** How much of a ring lies under the page's panel and headline: the share of points round it (0 … 1). */
+		const covered = (o: Room, r: Ring) => {
+			let n = 0;
+			for (let k = 0; k < 48; k++) {
+				const x = r.ax + r.rx * Math.cos((k / 48) * 2 * Math.PI);
+				const y = r.ay + r.ry * Math.sin((k / 48) * 2 * Math.PI);
+				if ((o.hide ?? []).some((q) => x > q[0] && x < q[2] && y > q[1] && y < q[3])) n++;
+			}
+			return n / 48;
+		};
 		const where = new Map<string, WebGLUniformLocation | null>();
 		const get = (n: string) => {
 			if (!where.has(n)) where.set(n, gl.getUniformLocation(prog, n));
@@ -436,13 +641,16 @@ export const openJ4 = {
 				PRESENT.every((room, s) => {
 					if (!room.includes(MARKS[k].who)) return true;
 					const r = ringOf(k, w, h, ratio, map, crop, s);
-					if (r.ax - r.rx - line < 0 || r.ax + r.rx + line > w || r.ay - r.ry - line < 0 || r.ay + r.ry + line > h) return false;
+					const v = o.vis ?? [0, 0, w, h];
+					if (r.ax - r.rx - line < v[0] || r.ax + r.rx + line > v[2] || r.ay - r.ry - line < v[1] || r.ay + r.ry + line > v[3]) return false;
+					// (?open=j4b) nor one the page's panel or headline would hide
+					if (b && covered(o, r) > COVER) return false;
 					return place(o, r).clear;
 				});
 			let order = upright ? TURNS.upright : TURNS.wide;
 			if (!upright) {
 				// of those under the slot the frame shows, the one whose ring the panel and the frame's edge cut least
-				const box = (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
+				const box = b ? laid(w / ratio, h / ratio) : (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
 				const px0 = panel ? (panel.left - box.left) * ratio : w - 460 * ratio;
 				const py1 = panel ? (panel.bottom - box.top) * ratio : Math.max(420 * ratio, 0.48 * h);
 				let best = -1;
@@ -462,6 +670,11 @@ export const openJ4 = {
 		};
 		return {
 			frame(t, dt, clip, filmed) {
+				// (?open=j4b) a frame drawn after the context went and before the page hears of it reads nothing back
+				if (b && gl.isContextLost()) {
+					circled = false;
+					return;
+				}
 				if (t0 < 0) t0 = t;
 				step = filmed ? Math.floor(clamp(clip, 0, 0.99999) * L) : 0;
 				still = dt === 0;
@@ -472,8 +685,8 @@ export const openJ4 = {
 					const panel = upright ? undefined : document.querySelector('.readout')?.getBoundingClientRect();
 					const head = upright ? null : document.querySelector('h1.t-page');
 					// where the panel and the headline with its line beneath stand on the canvas: the note keeps off them
-					const box = (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
-					const rel = (b?: DOMRect) => (b ? [b.left - box.left, b.top - box.top, b.right - box.left, b.bottom - box.top].map(Math.round).join(',') : '-');
+					const box = b ? laid(cssW, cssH) : (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
+					const rel = (q?: DOMRect) => (q ? [q.left - box.left, q.top - box.top, q.right - box.left, q.bottom - box.top].map(Math.round).join(',') : '-');
 					const words = [head, head?.nextElementSibling].map((el) => rel(el?.getBoundingClientRect())).join(';');
 					const k = `${w}x${h}@${ratio}:${cssW}x${cssH}:${upright}:${rel(panel)}:${words}`;
 					if (k !== sized) {
@@ -522,7 +735,7 @@ export const openJ4 = {
 					const mono = cs.getPropertyValue('--mono').trim() || 'ui-monospace, monospace';
 					const sans = cs.fontFamily || 'system-ui, sans-serif';
 					const r = ratio * (phone ? 0.84 : 1);
-					hud.paint(nw, NOTE_H(r), (c) => note(c, m.who, lang, r, nw, sans, mono));
+					hud.paint(nw, NOTE_H(r), (c) => (b ? noteB : note)(c, m.who, lang, r, nw, sans, mono));
 					gl.uniform2f(u('uHudPx'), nw, NOTE_H(r));
 					gl.uniform1f(u('uDpr'), ratio);
 				}
@@ -550,21 +763,29 @@ export const openJ4 = {
 					title: say.title[l],
 					rows: [
 						[say.marked[l], circled ? signed(p) : '—'],
-						[say.room[l], `${ok}/${room.length}${n} · ${Math.round((ok / Math.max(room.length, 1)) * 100)}%`]
+						[
+							say.room[l],
+							b
+								? pair(`${ok}/${room.length}`, n, `${Math.round((ok / Math.max(room.length, 1)) * 100)}`, '%')
+								: `${ok}/${room.length}${n} · ${Math.round((ok / Math.max(room.length, 1)) * 100)}%`
+						]
 					],
-					chart: scaleChart(l, {
-						...(circled ? { mark: { x: toAxis(p), c: within(p) ? '' : css(p) } } : {}),
+					chart: (b ? scaleChartB : scaleChart)(l, {
+						...(circled ? { mark: { x: toAxis(p), c: within(p) ? '' : (b ? cssB : css)(p) } } : {}),
 						quiet: true,
-						dots: room.map((i) => ({ x: toAxis(PMV[i]), c: within(PMV[i]) ? '' : css(PMV[i]) }))
+						...(b ? { keyRow: 1 } : {}),
+						dots: room.map((i) => ({ x: toAxis(PMV[i]), c: within(PMV[i]) ? '' : (b ? cssB : css)(PMV[i]) }))
 					})
 				};
 			},
 			dispose() {
 				hud?.dispose();
-			}
+			},
+			...(b ? { blankWhenLost: true } : {})
 		};
 	}
-};
+});
+export const openJ4 = makeJ4(false, 'own/open-j4');
 
 /** What the frame shows, for those who cannot see it. */
 export const openJ4Alt = {

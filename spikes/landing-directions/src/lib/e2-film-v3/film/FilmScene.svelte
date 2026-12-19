@@ -317,7 +317,10 @@
 			e.preventDefault();
 			lost = true;
 			resumed = standing = resumed || drawn;
+			const blank = !!run?.blankWhenLost;
 			clear();
+			// a run that asks it: the panel reads as before a canvas drew, until the context is back
+			if (blank) tell();
 		};
 		const onRestored = () => {
 			lost = false;
