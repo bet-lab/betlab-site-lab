@@ -142,9 +142,10 @@ void main() {
 	float amt = 0.0;
 	if (here > 0.003) {
 		vec2 g = glow(p);
-		// none within the comfort range; outside it, all of it (the film carries those within at most ±0.4
-		// and those outside at least ±0.6, clear of this edge whatever its compression does)
-		float out_ = smoothstep(${(COMFORT - 0.03).toFixed(2)}, ${(COMFORT + 0.03).toFixed(2)}, abs(g.y));
+		// none within the comfort range, not even where the film's compression and the texture's filtering
+		// blend a value up toward its edge; outside it, all of it (the film carries those within at most
+		// ±0.4 and those outside at least ±0.6, so that a value read here is never mistaken across the edge)
+		float out_ = smoothstep(${COMFORT.toFixed(2)}, ${(COMFORT + 0.08).toFixed(2)}, abs(g.y));
 		amt = here * g.x * out_ * (${weight});
 		if (amt > 0.002) {
 			vec3 k = inkAt(g.y);
@@ -247,6 +248,6 @@ export const openJ3 = {
 
 /** What the frame shows, for those who cannot see it. */
 export const openJ3Alt = {
-	en: 'An open-plan office on a winter morning, seen from high in one corner: rows of white desks with monitors, people at work in shirts, knitwear and padded vests, a few walking the aisle. Low sun lies across the desks by the windows on the left; a long slot in the ceiling runs above the desks on the right. Each person who is not within the comfort range carries a light on and round them in the colour of their predicted mean vote: amber on the warm side, worn by several of those in the sun by the windows and by those walking the aisle, and blue on the cool side, worn by those under the ceiling slot; everyone within the range keeps their own colour. A panel lays every person on the seven-point scale of thermal sensation, from −3 cold through 0 neutral to +3 hot, in the same colours, with the comfort range from −0.5 to +0.5 shaded and the number of people within it, and gives the mean PMV of those in the sun by the windows and of those under the ceiling slot.',
-	ko: '겨울 아침의 개방형 사무실을 한쪽 구석 높은 곳에서 내려다본다. 흰 책상이 모니터와 함께 줄지어 있고, 셔츠나 니트, 패딩 조끼 차림의 사람들이 일하며, 몇 사람은 통로를 걷는다. 왼쪽 창가 책상에는 낮은 햇빛이 들고, 오른쪽 책상들 위 천장에는 긴 취출구가 지난다. 쾌적 범위를 벗어난 사람은 예측 온열감(PMV)의 색으로 몸과 둘레에 빛을 띤다. 따뜻한 쪽의 호박색은 창가 햇빛 속 사람 몇과 통로를 걷는 사람들이, 서늘한 쪽의 푸른색은 천장 취출구 아래 사람들이 띠고, 범위 안의 사람은 제 색 그대로다. 패널은 사람마다 −3 춥다, 0 중립, +3 덥다의 7점 온열감 척도 위에 같은 색으로 놓고, −0.5에서 +0.5까지의 쾌적 범위에 음영을 두어 그 안의 사람 수를 세고, 창가 햇빛 속 사람들과 천장 취출구 아래 사람들의 평균 PMV를 싣는다.'
+	en: 'An open-plan office on a winter morning, seen from high in one corner: rows of white desks with monitors, people at work in shirts, knitwear and padded vests, a few walking the aisle. Low sun lies across the desks by the windows on the left; a long slot in the ceiling runs above the desks on the right. Each person who is not within the comfort range carries a light on and round them in the colour of their predicted mean vote: amber on the warm side, worn by several of those in the sun by the windows and by most of those walking the aisle, and blue on the cool side, worn by those under the ceiling slot; everyone within the range keeps their own colour. A panel gives the number of people within the comfort range, from −0.5 to +0.5, and the mean PMV of those in the sun by the windows and of those under the ceiling slot; where the screen has room it also lays every person on the seven-point scale of thermal sensation, from −3 cold through 0 neutral to +3 hot, in the same colours, with the range shaded.',
+	ko: '겨울 아침의 개방형 사무실을 한쪽 구석 높은 곳에서 내려다본다. 흰 책상이 모니터와 함께 줄지어 있고, 셔츠나 니트, 패딩 조끼 차림의 사람들이 일하며, 몇 사람은 통로를 걷는다. 왼쪽 창가 책상에는 낮은 햇빛이 들고, 오른쪽 책상들 위 천장에는 긴 취출구가 지난다. 쾌적 범위를 벗어난 사람은 예측 온열감(PMV)의 색으로 몸과 둘레에 빛을 띤다. 따뜻한 쪽의 호박색은 창가 햇빛 속 사람 몇과 통로를 걷는 사람 대부분이, 서늘한 쪽의 푸른색은 천장 취출구 아래 사람들이 띠고, 범위 안의 사람은 제 색 그대로다. 패널은 −0.5에서 +0.5까지의 쾌적 범위 안에 있는 사람 수와, 창가 햇빛 속 사람들과 천장 취출구 아래 사람들의 평균 PMV를 싣는다. 화면에 자리가 있으면 사람마다 −3 춥다, 0 중립, +3 덥다의 7점 온열감 척도 위에 같은 색으로 놓고 쾌적 범위에 음영을 둔다.'
 };
