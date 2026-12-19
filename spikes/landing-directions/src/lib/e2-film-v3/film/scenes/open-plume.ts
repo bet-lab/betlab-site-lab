@@ -7,7 +7,7 @@
 // perspective (a camera fitted to the row) and go behind the rail in front.
 import { HEAD } from '../glsl.js';
 import { U, clamp, rng, type Run } from '../types.js';
-import { UPRIGHT } from '../index.js';
+import { UPRIGHT } from '../upright.js';
 import { real } from './open-own.js';
 
 /** The camera the photograph was taken with, fitted to the nine units' faces and fans (2560×1440
