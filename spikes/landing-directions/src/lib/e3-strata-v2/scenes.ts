@@ -160,12 +160,14 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 	// low box keeps the upper roofs, over the nearest one; the tall photograph in a low box, 441 × 441 or
 	// 900 × 900, keeps the present and the middle roofs).
 	renew: {
+		n: { stem: 'renew-dust', focus: { L: [0.5, 0.4], V: [0.5, 0.4] }, keep: { L: { y: [0.12, 0.54], x: [0.2, 0.8] }, V: { y: [0.22, 0.56], x: [0.15, 0.85] } } },
 		i: { stem: 'renew-iso-i', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.2, 0.72], x: [0.16, 0.82] }, V: { y: [0.24, 0.85] } } },
 		j: { stem: 'renew-iso-j', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.12, 0.76], x: [0.14, 0.855] }, V: { y: [0.3, 0.85] } } },
 		k: { stem: 'renew-depth-k', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } },
 		l: { stem: 'renew-depth-l', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } }
 	},
 	ai: {
+		n: { stem: 'ai-dust', focus: { L: [0.5, 0.4], V: [0.5, 0.4] }, keep: { L: { y: [0.1, 0.42], x: [0.24, 0.8] }, V: { y: [0.24, 0.5], x: [0.18, 0.86] } } },
 		i: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.05, 0.6], x: [0.11, 0.89] }, V: { y: [0.16, 0.5] } } },
 		j: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.09, 0.62], x: [0.17, 0.84] }, V: { y: [0.19, 0.45] } } },
 		k: { stem: 'ai-depth', focus: { L: [0.4, 0.55], V: [0.45, 0.6] }, keep: { L: { y: [0.14, 0.64], x: [0.1, 0.85] }, V: { y: [0.4, 0.66], x: [0.05, 0.9] } } },
