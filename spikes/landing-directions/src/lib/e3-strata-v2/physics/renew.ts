@@ -6,6 +6,7 @@
 import type { MakePainter, View } from '../scenes.js';
 import { px } from '../scenes.js';
 import { makeRenewIso } from './renew-iso.js';
+import { makeRenewDepth } from './renew-depth.js';
 
 type Place = { houses: number[][]; top: number; pipe: number; bottom: number; risers: number[] };
 
@@ -40,6 +41,8 @@ const cool = (a: number) => `hsla(${COOL}, 70%, 62%, ${a})`;
 
 export const makeRenew: MakePainter = (setup) => {
 	if (setup.layer !== 'line' && (setup.trial === 'i' || setup.trial === 'j')) return makeRenewIso(setup);
+	// the ground in the photograph's own perspective (physics/renew-depth.ts)
+	if (setup.layer !== 'line' && (setup.trial === 'k' || setup.trial === 'l')) return makeRenewDepth(setup);
 	if (setup.layer !== 'line') return makeGround(setup);
 	const { front, frame } = setup;
 	const P = PLACES[frame];

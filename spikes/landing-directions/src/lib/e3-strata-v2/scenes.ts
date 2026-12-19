@@ -149,16 +149,27 @@ export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${
  */
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
 export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
-	// the axonometric versions (physics/iso.ts): a render each, the tall frame cut from the wide one;
-	// kept: the house and the ground down to its fade (renewables); the drawing above the campus and the roofs
-	// under it, the drawing first where the box is too low for both (AI)
+	// i, j — the axonometric versions (physics/iso.ts): a render each, the tall frame cut from the wide
+	// one; kept: the house and the ground down to its fade (renewables); the drawing above the campus and
+	// the roofs under it, the drawing first where the box is too low for both (AI).
+	// k, l — in the photograph's own perspective. Renewables: the house on its cut-away block, seen from
+	// above at three quarters (physics/renew-depth.ts): the house, its pipes and the top of the cut faces
+	// kept in view, the corner first (a low box keeps the house and the corner; the tall photograph in a
+	// box lower still, 441 × 441, the house's lower floor). AI: the avenue of office blocks from high above
+	// (physics/ai-depth.ts): the present over the avenue and the roofs with their machines kept in view (a
+	// low box keeps the upper roofs, over the nearest one; the tall photograph in a low box, 441 × 441 or
+	// 900 × 900, keeps the present and the middle roofs).
 	renew: {
 		i: { stem: 'renew-iso-i', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.2, 0.72], x: [0.16, 0.82] }, V: { y: [0.24, 0.85] } } },
-		j: { stem: 'renew-iso-j', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.12, 0.76], x: [0.14, 0.855] }, V: { y: [0.3, 0.85] } } }
+		j: { stem: 'renew-iso-j', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.12, 0.76], x: [0.14, 0.855] }, V: { y: [0.3, 0.85] } } },
+		k: { stem: 'renew-depth-k', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } },
+		l: { stem: 'renew-depth-l', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } }
 	},
 	ai: {
 		i: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.05, 0.6], x: [0.11, 0.89] }, V: { y: [0.16, 0.5] } } },
-		j: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.09, 0.62], x: [0.17, 0.84] }, V: { y: [0.19, 0.45] } } }
+		j: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.09, 0.62], x: [0.17, 0.84] }, V: { y: [0.19, 0.45] } } },
+		k: { stem: 'ai-depth', focus: { L: [0.4, 0.55], V: [0.45, 0.6] }, keep: { L: { y: [0.14, 0.64], x: [0.1, 0.85] }, V: { y: [0.4, 0.66], x: [0.05, 0.9] } } },
+		l: { stem: 'ai-depth', focus: { L: [0.4, 0.55], V: [0.45, 0.6] }, keep: { L: { y: [0.14, 0.64], x: [0.1, 0.85] }, V: { y: [0.4, 0.66], x: [0.05, 0.9] } } }
 	}
 };
 
