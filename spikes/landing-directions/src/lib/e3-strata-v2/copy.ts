@@ -49,6 +49,10 @@ const AI_A = {
 
 /** what each version of the AI scene shows; a letter the scene has not drawn is drawn as `a` (physics/ai.ts), and reads so */
 const AI: Partial<Record<Exclude<Trial, ''>, Text>> = {
+	n: {
+		en: 'An office campus on a square of ground seen from high above, its edges coming apart into fine grains. Over the street through the campus stands its load against the hours: far down the street, the hours measured, a fine curtain of dark grains under the line of the load; toward the viewer, the hours ahead, a cloud of blue grains, dense where the load is likely and wider the farther ahead. Each hour, grains rise from the rooftop machines and gather at the present, which brightens; the cloud draws in and spreads out again to the new forecast; blue grains fall back to the machines, and each roof takes a soft ring of light. Then the hour passes, everything moves one hour nearer, and the oldest hour comes apart off the far end.',
+		ko: '높은 곳에서 내려다본 네모난 땅 위의 사무 건물 단지. 땅의 가장자리는 고운 알갱이로 흩어집니다. 단지를 가로지르는 거리 위에 시간에 따른 단지의 부하가 서 있습니다. 거리 먼 쪽에는 잰 시간들이 부하의 선 아래 짙은 알갱이의 고운 막으로 서 있고, 보는 쪽으로는 앞으로의 시간들이 파란 알갱이의 구름으로 퍼집니다. 구름은 일어날 법한 부하일수록 빽빽하고, 먼 시간일수록 넓습니다. 한 시간마다 지붕의 기기들에서 알갱이가 올라와 지금의 점에 모이고, 그 점이 밝아집니다. 구름은 지금 쪽으로 모였다가 새 예측으로 다시 퍼집니다. 이어서 파란 알갱이가 기기들로 내려가고, 지붕마다 은은한 빛의 고리가 번집니다. 그러고 나면 한 시간이 지나 모두가 한 칸 다가오고, 가장 오래된 시간은 먼 끝에서 흩어집니다.'
+	},
 	a: AI_A,
 	b: {
 		en: 'An office complex seen from above, with a forecast of its load across the sky. Time moves on in steps: at each, the strokes from every rooftop machine brighten together as a new reading comes in, the chart slides on, the band of possible loads is redrawn from the new present, and the machines glow in answer.',
@@ -97,6 +101,10 @@ const AI: Partial<Record<Exclude<Trial, ''>, Text>> = {
 };
 
 const GEO = {
+	n: {
+		en: 'A house on its lawn, on a block of ground seen from above at three quarters; toward their foot and their edges the cut faces come apart into fine grains. Boreholes go down through the ground, two in the front cut and one in the side, each with its pipe loop, and pipes under the lawn join them to the heat pump in the house. In summer the house puts its heat into the ground: the pipes run warm and warm grains gather round each borehole. In winter it takes the heat back: the pipes run cool, cool grains gather, and frost settles on the lawn. The ground answers later than the season, the change spreading outwards from each borehole, and loose grains drift slowly off the faces and fade.',
+		ko: '잔디밭 위의 집과 그 아래 땅 덩어리를 위에서 비스듬히 본 모습. 땅의 잘린 면은 아래와 가장자리로 갈수록 고운 알갱이로 흩어집니다. 보어홀이 땅속으로 내려가는데, 둘은 앞 단면에, 하나는 옆 단면에 있고, 저마다 U자 관이 들어 있습니다. 잔디 아래의 관이 이들을 집 안의 히트펌프와 잇습니다. 여름에는 집의 열을 땅에 넣어 관이 따뜻한 색으로 흐르고, 보어홀 둘레에 따뜻한 알갱이가 모입니다. 겨울에는 그 열을 꺼내 써 관이 찬 색으로 흐르고, 찬 알갱이가 모이며 잔디에 서리가 내립니다. 땅은 계절보다 늦게 답하고, 그 변화는 보어홀에서 바깥으로 번져 나갑니다. 흩어진 알갱이는 잘린 면에서 천천히 떨어져 나와 옅어집니다.'
+	},
 	a: {
 		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. Each season the pipes fill with its colour, orange in summer as the houses put their heat into the ground, blue in winter as they take it back, and the ground round each borehole warms or cools after them.',
 		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 계절이 바뀔 때마다 관이 그 계절의 색으로 차오릅니다. 여름에는 집의 열을 땅에 넣어 주황, 겨울에는 그 열을 꺼내 써 파랑입니다. 보어홀 둘레의 땅이 뒤따라 데워지고 식습니다.'

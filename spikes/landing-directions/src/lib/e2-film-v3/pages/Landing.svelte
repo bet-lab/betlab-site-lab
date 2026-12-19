@@ -189,7 +189,7 @@
 					/>
 				</div>
 				<div class="shade"></div>
-				<div class="wrap low">
+				<div class="wrap low" class:stand={r?.chart.kind === 'profile'}>
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
 							<h2 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(f.topic)} /></h2>
@@ -337,6 +337,13 @@
 	.first .low {
 		bottom: auto;
 		top: clamp(100px, 15.5vh, 176px);
+	}
+	/* A standing section makes the panel taller than the words: both hang from the top, so the words keep
+	   to the sky and do not slide down onto the roof. */
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		.first .low.stand {
+			align-items: flex-start;
+		}
 	}
 	.first .words {
 		gap: 16px;
@@ -553,6 +560,18 @@
 			display: none;
 		}
 		.panel :global(dl) {
+			margin-top: 0;
+		}
+	}
+	/* A standing section is some 55-70 px taller than the other charts (it grows with the width), and the frame
+	   gives that height up: in a window under 840 px, or one wide for its height (the frame is then cropped at the
+	   top as well), it would push the tower's top in under the header, so there it gives way sooner. */
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 839px),
+		(max-width: 900px) and (orientation: portrait) and (min-aspect-ratio: 47/100) {
+		.stand .panel :global(svg) {
+			display: none;
+		}
+		.stand .panel :global(dl) {
 			margin-top: 0;
 		}
 	}
