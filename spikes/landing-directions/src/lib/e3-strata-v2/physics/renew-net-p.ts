@@ -249,6 +249,8 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 	/** the soft grains' half size (soft px) and strength, from the photograph's scale in this box */
 	let sr = 0.9;
 	let sa = 1;
+	/** the glints' size and number: smaller and fewer where the town is small, so they stay glints, not marks */
+	let gs = 1;
 	let lens: Lens | undefined;
 	let clock = STILL_T;
 	const q = [0, 0, 0];
@@ -468,7 +470,7 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 				const v = v0 + (v1 - v0) * k;
 				if (pass === 0 ? v <= 0.02 : v >= -0.02) continue;
 				// the surface breathes: each grain's own slow swell over the value under it
-				const a = clamp(Math.abs(v) * 1.15 - 0.03) * (0.72 + 0.28 * Math.sin(roadPh[i] + t * 0.9)) * 0.62;
+				const a = clamp(Math.abs(v) * 1.15 - 0.03) * (0.72 + 0.28 * Math.sin(roadPh[i] + t * 0.9)) * (pass === 0 ? 0.62 : 0.85);
 				if (a < 0.02) continue;
 				if (g) {
 					g.globalAlpha = Math.min(1, a * 0.75 * sa);
@@ -547,7 +549,7 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 			ctx.fillRect(collX[i] - z / 2, collY[i] - z / 2, z, z);
 		}
 		// each glint lives a fraction of a second; how many there are follows the light
-		const rate = light * light * 0.45;
+		const rate = light * light * 0.45 * gs;
 		ctx.fillStyle = SPARK;
 		const LIFE = 0.7;
 		for (let i = 0; i < NSUN; i++) {
@@ -558,12 +560,12 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 			const u = (t - off - c * LIFE * 3) / LIFE;
 			if (u >= 1) continue;
 			const a = Math.sin(Math.PI * u);
-			const arm = 1.2 + 1.6 * a;
+			const arm = (1.2 + 1.6 * a) * gs;
 			ctx.globalAlpha = a;
 			ctx.fillRect(sunX[i] - arm, sunY[i] - 0.6, arm * 2, 1.2);
 			ctx.fillRect(sunX[i] - 0.6, sunY[i] - arm, 1.2, arm * 2);
 			ctx.globalAlpha = 0.35 * a;
-			ctx.fillRect(sunX[i] - 1.6, sunY[i] - 1.6, 3.2, 3.2);
+			ctx.fillRect(sunX[i] - 1.6 * gs, sunY[i] - 1.6 * gs, 3.2 * gs, 3.2 * gs);
 		}
 	};
 
@@ -582,6 +584,24 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 	const A = [0, 0, 0];
 	const B = [0, 0, 0];
 	const P = [0, 0, 0];
+
+	/** where a grain is at u of its flight from A to B (set beforehand): out into P; false for a flight with no length */
+	const along = (u: number, side: number, h2: number, out: number[]) => {
+		const dx = B[0] - A[0];
+		const dz = B[2] - A[2];
+		const dist = Math.hypot(dx, dz);
+		if (!(dist > 0)) return false;
+		const e = u * u * (3 - 2 * u);
+		const lift = Math.sin(Math.PI * u);
+		// spread across the way, widest in the middle of the flight: it leaves scattered and gathers again
+		const spread = lift ** 1.3 * (2.5 + dist * 0.06);
+		const nx = -dz / dist;
+		const nz = dx / dist;
+		out[0] = A[0] + dx * e + nx * side * spread;
+		out[1] = A[1] + (B[1] - A[1]) * e + lift * (12 + dist * 0.24) + (h2 - 0.5) * spread;
+		out[2] = A[2] + dz * e + nz * side * spread;
+		return true;
+	};
 
 	/** heat moving: grains leaving one place, spreading out over the street, gathering on another */
 	const fly = (ctx: CanvasRenderingContext2D, g: CanvasRenderingContext2D | null, ln: Lens, t: number, v: View) => {
@@ -615,19 +635,8 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 				const k = (g6 * (HOMES.length + 2)) | 0;
 				onRoof(k < HOMES.length ? HOMES[k] : k === HOMES.length ? 3 : 4, h4, h5, B);
 			}
-			const dx = B[0] - A[0];
-			const dz = B[2] - A[2];
-			const dist = Math.hypot(dx, dz);
-			const e = u * u * (3 - 2 * u);
-			const lift = Math.sin(Math.PI * u);
-			// spread across the way, widest in the middle of the flight: it leaves scattered and gathers again
-			const spread = lift ** 1.3 * (2.5 + dist * 0.06);
 			const side = (h1 + h4 - 1) * 2;
-			const nx = dist > 0 ? -dz / dist : 0;
-			const nz = dist > 0 ? dx / dist : 0;
-			P[0] = A[0] + dx * e + nx * side * spread;
-			P[1] = A[1] + (B[1] - A[1]) * e + lift * (12 + dist * 0.24) + (h2 - 0.5) * spread;
-			P[2] = A[2] + dz * e + nz * side * spread;
+			if (!along(u, side, h2, P)) continue;
 			ln.at(P, q);
 			const sx = q[0];
 			const sy = q[1];
@@ -640,8 +649,19 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 				g.fillRect(sx / SOFT - sr, sy / SOFT - sr, sr * 2, sr * 2);
 			}
 			ctx.globalAlpha = a * 0.92 * (0.6 + 0.4 * sa);
-			const s = sizeAt(ln, q[2], 0.75, 1.8, 3.6);
+			// nearer grains are bigger: the size follows the photo's own depth
+			const s = sizeAt(ln, q[2], 0.6, 1.2, 3.2);
 			ctx.fillRect(sx - s / 2, sy - s / 2, s, s);
+			// a short fading wake behind each grain, so the way it goes can be read; hidden where a wall is in front
+			for (let k = 1; k <= 2; k++) {
+				const uk = u - k * 0.035;
+				if (uk <= 0 || !along(uk, side, h2, P)) break;
+				ln.at(P, q);
+				if (hidden(P[0], P[1], P[2], q[0], q[1])) break;
+				const sk = s * (1 - k * 0.22);
+				ctx.globalAlpha = a * (k === 1 ? 0.5 : 0.22) * (0.6 + 0.4 * sa);
+				ctx.fillRect(q[0] - sk / 2, q[1] - sk / 2, sk, sk);
+			}
 		}
 	};
 
@@ -689,6 +709,7 @@ export const makeRenewNetP: MakePainter = ({ front }) => {
 			const k = lens.scale(400);
 			sr = clamp(1.25 * k, 3.2, 7.2) / SOFT / 2;
 			sa = clamp(k / 4.5, 0.65, 1);
+			gs = clamp(k / 4.5, 0.55, 1);
 			// the year goes on where it was: a new box does not start it again
 			layout(v, lens);
 		},
