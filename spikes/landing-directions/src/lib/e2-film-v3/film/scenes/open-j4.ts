@@ -275,36 +275,38 @@ type Room = { w: number; h: number; ratio: number; nw: number; nh: number; m: nu
 type Ring = { ax: number; ay: number; rx: number; ry: number };
 const hits = (b: number[] | null, x0: number, y0: number, sw: number, sh: number) => !!b && x0 + sw > b[0] && x0 < b[2] && y0 + sh > b[1] && y0 < b[3];
 const within_ = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
-/** Where the note stands beside a ring, and the hairline to it: to the wider side, off the headline and the
- *  panel; if that would cover the ring, below it, or above. `clear`: it covers neither the ring nor the page's
- *  words. The shader draws it where this says (uNote, uLead). */
+/** Where the note stands beside a ring, and the hairline to it: the first of these that is clear — beside
+ *  it on the wider side, beside it on the other, below it, above it — where clear is on the frame and below
+ *  the page's head, covering neither the ring nor the page's words; or, if none is, the first. The shader
+ *  draws it where this says (uNote, uLead). */
 function place(o: Room, r: Ring) {
 	const { w, h, ratio, nw, nh, m, top } = o;
-	const beside = (right: boolean) => within_(right ? r.ax + r.rx + 22 * ratio : r.ax - r.rx - 22 * ratio - nw, m, w - nw - m);
-	let right = r.ax < 0.5 * w;
-	let y0 = within_(r.ay - 0.45 * nh, top, h - nh - m);
-	let x0 = beside(right);
-	if (hits(o.copy, x0, y0, nw, nh)) {
-		right = !right;
-		x0 = beside(right);
-	}
-	if (o.avoid && x0 + nw > o.avoid[0] && x0 < o.avoid[2] && y0 < o.avoid[3]) y0 = Math.min(o.avoid[3] + m, h - nh - m);
 	const own = [r.ax - r.rx - 6 * ratio, r.ay - r.ry - 6 * ratio, r.ax + r.rx + 6 * ratio, r.ay + r.ry + 6 * ratio];
-	let way: 'side' | 'under' | 'over' = 'side';
-	if (hits(own, x0, y0, nw, nh)) {
-		x0 = within_(r.ax - 0.5 * nw, m, w - nw - m);
-		const under = r.ay + r.ry + 14 * ratio;
-		const over = r.ay - r.ry - 14 * ratio - nh;
-		if (under + nh <= h - m && !hits(o.copy, x0, under, nw, nh) && !hits(o.avoid, x0, under, nw, nh)) [y0, way] = [under, 'under'];
-		else [y0, way] = [Math.max(over, top), 'over'];
-	}
-	const from = way === 'under' ? [r.ax, r.ay + r.ry] : way === 'over' ? [r.ax, r.ay - r.ry] : [r.ax + (right ? r.rx : -r.rx), r.ay];
-	const to =
-		way === 'side'
-			? [right ? x0 : x0 + nw, within_(r.ay, y0 + 8 * ratio, y0 + nh - 8 * ratio)]
-			: [within_(r.ax, x0 + 8 * ratio, x0 + nw - 8 * ratio), way === 'under' ? y0 : y0 + nh];
-	const clear = !hits(own, x0, y0, nw, nh) && !hits(o.copy, x0, y0, nw, nh) && !hits(o.avoid, x0, y0, nw, nh);
-	return { x0, y0, lead: [...from, ...to], clear };
+	const beside = (right: boolean) => {
+		const x0 = within_(right ? r.ax + r.rx + 22 * ratio : r.ax - r.rx - 22 * ratio - nw, m, w - nw - m);
+		let y0 = within_(r.ay - 0.45 * nh, top, h - nh - m);
+		if (hits(o.avoid, x0, y0, nw, nh) && o.avoid) y0 = within_(o.avoid[3] + m, top, h - nh - m);
+		const lead = [r.ax + (right ? r.rx : -r.rx), r.ay, right ? x0 : x0 + nw, within_(r.ay, y0 + 8 * ratio, y0 + nh - 8 * ratio)];
+		return { x0, y0, lead };
+	};
+	const across = (under: boolean) => {
+		const x0 = within_(r.ax - 0.5 * nw, m, w - nw - m);
+		const y0 = under ? r.ay + r.ry + 14 * ratio : r.ay - r.ry - 14 * ratio - nh;
+		const lead = [r.ax, under ? r.ay + r.ry : r.ay - r.ry, within_(r.ax, x0 + 8 * ratio, x0 + nw - 8 * ratio), under ? y0 : y0 + nh];
+		return { x0, y0, lead };
+	};
+	const wide = r.ax < 0.5 * w;
+	const ways = [beside(wide), beside(!wide), across(true), across(false)];
+	const ok = (c: { x0: number; y0: number }) =>
+		c.x0 >= 0 &&
+		c.x0 + nw <= w &&
+		c.y0 >= top - 0.5 &&
+		c.y0 + nh <= h &&
+		!hits(own, c.x0, c.y0, nw, nh) &&
+		!hits(o.copy, c.x0, c.y0, nw, nh) &&
+		!hits(o.avoid, c.x0, c.y0, nw, nh);
+	const at = ways.find(ok);
+	return { ...(at ?? ways[0]), clear: !!at };
 }
 
 const say = {
@@ -384,7 +386,7 @@ export const openJ4 = {
 			};
 		};
 		/** The frame as the note is placed in it, at this size (see Room). */
-		const roomOf = (w: number, h: number, ratio: number, cssW: number, cssH: number, phone: boolean): Room => {
+		const roomOf = (w: number, h: number, ratio: number, cssW: number, cssH: number, phone: boolean, upright: boolean, panel?: DOMRect): Room => {
 			const cv = gl.canvas as HTMLCanvasElement;
 			const box = cv.getBoundingClientRect();
 			// the headline and its line beneath, where they lie over the canvas (on a phone they sit below the picture)
@@ -400,9 +402,14 @@ export const openJ4 = {
 				m: (phone ? EDGE.phone : EDGE.wide) * ratio,
 				top: (phone ? 70 : 100) * ratio,
 				// the page's panel stands at the top right of a wide frame, under its head (pages/Landing.svelte)
-				avoid: phone ? null : [(cssW - 460) * ratio, 0, cssW * ratio, Math.max(420, 0.48 * cssH) * ratio],
+				// the page's panel and its words stand over the frame unless it stands upright (pages/Landing.svelte)
+				avoid: upright
+					? null
+					: panel
+						? [(panel.left - box.left - pad) * ratio, 0, w, (panel.bottom - box.top + pad) * ratio]
+						: [(cssW - 460) * ratio, 0, cssW * ratio, Math.max(420, 0.48 * cssH) * ratio],
 				copy:
-					phone || !rs.length
+					upright || !rs.length
 						? null
 						: [
 								(Math.min(...rs.map((b) => b.left)) - box.left - pad) * ratio,
@@ -412,7 +419,11 @@ export const openJ4 = {
 							]
 			};
 		};
-		const get = (n: string) => gl.getUniform(prog, gl.getUniformLocation(prog, n)!) as Float32Array;
+		const where = new Map<string, WebGLUniformLocation | null>();
+		const get = (n: string) => {
+			if (!where.has(n)) where.set(n, gl.getUniformLocation(prog, n));
+			return gl.getUniform(prog, where.get(n)!) as Float32Array;
+		};
 		const turnsAt = (o: Room, upright: boolean, panel: DOMRect | undefined) => {
 			const { w, h, ratio } = o;
 			const map = get('uMap');
@@ -462,7 +473,7 @@ export const openJ4 = {
 					const k = `${w}x${h}@${ratio}:${cssW}x${cssH}:${upright}:${panel ? Math.round(panel.bottom) : '-'}:${head ? Math.round(head.bottom) : '-'}`;
 					if (k !== sized) {
 						sized = k;
-						space = roomOf(w, h, ratio, cssW, cssH, cssW <= 900);
+						space = roomOf(w, h, ratio, cssW, cssH, cssW <= 900, upright, panel);
 						turns = turnsAt(space, upright, panel);
 					}
 				}
@@ -478,14 +489,14 @@ export const openJ4 = {
 				if (!drawn || !hud) return;
 				const on = still || shown ? 1 : clamp((t - t0 - BEAT) / COME);
 				gl.uniform1f(u('uOn'), on);
+				// a still frame is drawn again until the panel names whom the frame does (or no one)
+				if (still && told !== (circled ? turn : -1)) again?.();
 				if (!m) {
 					gl.uniform1f(u('uMark'), 0);
 					return;
 				}
 				// named now, or named until a moment ago and fading out at the end of their slot
 				const named = told === turn || (last === turn && inSlot >= SLOT - LAG);
-				// a still frame draws the ring once the panel names them, and asks to be drawn again until it has
-				if (still && circled && told !== turn) again?.();
 				const fade = still ? (circled && told === turn ? 1 : 0) : since < 0 || !named ? 0 : Math.min(clamp((t - toldAt) / FADE), clamp((SLOT - inSlot) / FADE));
 				gl.uniform1f(u('uMark'), here ? fade * on : 0);
 				const [x, y, h] = markAt(m, step);
