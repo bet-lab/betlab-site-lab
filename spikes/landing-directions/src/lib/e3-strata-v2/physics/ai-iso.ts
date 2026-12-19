@@ -575,8 +575,9 @@ const makeVolumes: MakePainter = ({ front, frame, dpr }) => {
 			const { v, s } = forecast(i, loop);
 			const g = soft((grow * 1.5 - i * 0.08) / 1);
 			if (loop === 0 && g <= 0) return;
-			// the decision reaches this building, and the peak it was heading for is trimmed
-			const got = calm ? 1 : clamp((decide * 1.3 - 0.95 - i * 0.03) / 0.32);
+			// the decision reaches this building, and the peak it was heading for is trimmed (the last
+			// building done as the phase ends, so the next hour starts where this one settled)
+			const got = calm ? 1 : clamp((decide * (1.27 + 0.03 * (B.length - 1)) - 0.95 - i * 0.03) / 0.32);
 			const hm = TALL_V * lerp(was.v * (1 - TRIM), v, g) * (1 - TRIM * ease(got));
 			const spread = TALL_V * lerp(was.s * 0.5, s, g) * (1 - 0.5 * ease(got));
 			const lo = Math.max(0, hm - spread);

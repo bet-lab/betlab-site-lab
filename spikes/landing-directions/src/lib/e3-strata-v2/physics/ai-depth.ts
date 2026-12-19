@@ -540,7 +540,8 @@ export const makeAIDepth: MakePainter = ({ front, frame, trial, dpr }) => {
 			for (let i = s0 + 1; i <= b; i++) c.lineTo(sx[i], sHi[i]);
 			c.stroke();
 			// its middle line, drawn on from the present each turn, and let go as the hour passes
-			const grow = still ? 1 : n === 0 && p < 3 ? 0 : p < 3 ? 1 : clamp((p - 3) / 2);
+			// (hidden until it is drawn on, every turn: the last turn's line has gone with its hour)
+			const grow = still ? 1 : p < 3 ? 0 : clamp((p - 3) / 2);
 			const gone = still ? 0 : clamp((p - 7.8) / 0.8);
 			const until = nowIx + Math.round(ease(grow) * (ns - 1 - nowIx));
 			if (until > s0 && gone < 1) {
