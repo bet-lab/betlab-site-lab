@@ -5,13 +5,13 @@ import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { envTrialAlt } from './scenes/env-trial.js';
-import { openOwnStill, openTrialAlt } from './scenes/open.js';
+import { openOwnStill, openTrialAlt, openTrialStillAlt } from './scenes/open.js';
 import type { SceneId } from './types.js';
 
 /** Each scene's versions by the letter its parameter takes, and which of them have a still of their
  *  own (the rest show the scene's). */
-const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Text>; ownStill: (v: string) => boolean }>> = {
-	open: { key: 'open', alts: openTrialAlt, ownStill: openOwnStill },
+const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Text>; ownStill: (v: string) => boolean; stills?: Record<string, Text> }>> = {
+	open: { key: 'open', alts: openTrialAlt, ownStill: openOwnStill, stills: openTrialStillAlt },
 	ai: { key: 'ai', alts: aiTrialAlt, ownStill: () => false },
 	environment: { key: 'env', alts: envTrialAlt, ownStill: () => false }
 };
@@ -22,5 +22,5 @@ export const altOf = (id: SceneId, search: string, still = false): Text => {
 	const trial = TRIAL_ALTS[id];
 	const v = trial ? new URLSearchParams(search).get(trial.key) : null;
 	if (!trial || !v || !Object.hasOwn(trial.alts, v) || (still && !trial.ownStill(v))) return pictures[id];
-	return trial.alts[v];
+	return (still && trial.stills && Object.hasOwn(trial.stills, v) ? trial.stills[v] : undefined) ?? trial.alts[v];
 };

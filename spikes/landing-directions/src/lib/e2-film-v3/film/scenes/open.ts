@@ -24,7 +24,7 @@ import { openI, openIAlt } from './open-i.js';
 import { openJ, openJAlt } from './open-j.js';
 import { openJ2, openJ2Alt } from './open-j2.js';
 import { openJ3, openJ3Alt } from './open-j3.js';
-import { openJ4, openJ4Alt } from './open-j4.js';
+import { openJ4, openJ4Alt, openJ4StillAlt } from './open-j4.js';
 import { openK, openKAlt } from './open-k.js';
 import { openL, openLAlt } from './open-l.js';
 
@@ -148,6 +148,9 @@ export const openEarly = () => {
 	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, media(w.own?.stem ?? 'open')]));
 	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},s=t&&document.currentScript.parentNode.querySelectorAll('img');for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
 };
+
+/** A version whose still shows less than its canvas draws is described, for the still, as it shows. */
+export const openTrialStillAlt: Record<string, { en: string; ko: string }> = { j4: openJ4StillAlt };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
 export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2' | 'h' | 'i' | 'j' | 'j2' | 'j3' | 'j4' | 'k' | 'l', { en: string; ko: string }> = {

@@ -63,8 +63,9 @@
 			if (!c) return [];
 			const v = k / (stops.length - 1);
 			// neighbours overlap a little so no seam shows between them; the range's edges and the ends stay exact
-			const x0 = Math.max(v > 0.5 ? hi * W : 0, (k - 0.5) * seg - 0.4);
-			const x1 = Math.min(v < 0.5 ? lo * W : W, (k + 0.5) * seg + 0.4);
+			// the stop beside the range reaches its edge
+			const x0 = v > 0.5 && !stops[k - 1] ? hi * W : Math.max(v > 0.5 ? hi * W : 0, (k - 0.5) * seg - 0.4);
+			const x1 = v < 0.5 && !stops[k + 1] ? lo * W : Math.min(v < 0.5 ? lo * W : W, (k + 0.5) * seg + 0.4);
 			return x1 > x0 ? [{ x: x0, w: x1 - x0, c }] : [];
 		});
 	};
@@ -88,7 +89,7 @@
 			{#each chart.words as word, k (k)}
 				<text class="word" x={(k / (chart.words.length - 1)) * W} y={BASE + 37} text-anchor={k === 0 ? 'start' : k === chart.words.length - 1 ? 'end' : 'middle'}>{word}</text>
 			{/each}
-			{#if chart.dots && chart.mark}
+			{#if chart.dots && chart.quiet}
 				{#each stack(chart.dots, chart.lo, chart.hi, 5, 5) as d, k (k)}
 					<circle class="quiet" cx={d.cx} cy={d.cy} r="1.9" style:fill={d.c || 'rgb(255 255 255 / 0.9)'} />
 				{/each}

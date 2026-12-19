@@ -12,8 +12,8 @@ export type Chart =
 	| { kind: 'odds'; cells: number[]; cols: number; cut: number }
 	/** A scale end to end (thermal sensation: ?open=j3, j4): its tick labels, the words under its ends and
 	 *  middle, a range on it (lo..hi, named `band`), its colours along it (`ramp`, evenly spaced, '' for
-	 *  none), and a dot for each of many (`dots`) or one mark (`mark`), at x 0..1 in its colour; with a
-	 *  mark, the dots stand quietly beneath it. */
+	 *  none), and a dot for each of many (`dots`) and one mark (`mark`), at x 0..1 in its colour; `quiet`
+	 *  dots are small and faint, beneath the mark. */
 	| {
 			kind: 'scale';
 			ticks: string[];
@@ -24,6 +24,7 @@ export type Chart =
 			ramp: string[];
 			dots?: { x: number; c: string }[];
 			mark?: { x: number; c: string };
+			quiet?: boolean;
 	  };
 
 export type Reading = { title: string; rows: [string, string][]; chart: Chart };
