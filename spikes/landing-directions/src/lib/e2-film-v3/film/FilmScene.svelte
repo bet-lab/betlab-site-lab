@@ -505,8 +505,11 @@
 		const rebuild = () => {
 			upright = phone.matches;
 			const was = drawn;
+			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
 			resumed = standing = was;
+			// a run that asks it: the panel reads as before a canvas drew, until the new one draws
+			if (blank) tell();
 			// The new model's reading is asked for at its first frame, however soon after the last one.
 			said = 0;
 			settle();

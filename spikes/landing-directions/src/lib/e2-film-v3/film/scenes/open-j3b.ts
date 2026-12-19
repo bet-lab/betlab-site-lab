@@ -1,5 +1,6 @@
 // ?open=j3 with a diverging scale (`?open=j3b`). The office, the people and their PMV are j3's
-// (open-j3.ts); what changes is how the scale is coloured and how the panel writes its numbers.
+// (open-j3.ts); what changes is how the scale is coloured, where a person's light lies and the PMV it
+// carries on their body, and how the panel writes its numbers.
 //
 // The scale's colour runs from white at 0 (neutral) through red towards +3 (hot) and through blue
 // towards −3 (cold): the red–blue diverging scheme (ColorBrewer RdBu, its middle made white), its
@@ -103,9 +104,11 @@ vec2 glowAt(vec2 q) {
 	return vec2(k.r, (k.g * 2.0 - 1.0) * ${SCALE.toFixed(1)});
 }
 // …here: its light, and its PMV read as the mean of the points close round it, each by how much light it
-// has. The film carries at each point the PMV of the one whose light is strongest there (none is a mean of
-// two neighbours), and the film's compression moves it by less than the space the film leaves between the
-// range's people (±0.4) and the rest (±0.6); the mean smooths what is left at the seam between two people.
+// has. The film lays a person's light only on the piece of the people's mask their body stands on, and
+// where two lights still overlap it carries their values weighted by each light to the eighth power, so a
+// body mostly carries its own (at the loop's crossfade, that of the later moment's people, whom the page
+// follows); between the range's people (±0.4) and the rest (±0.6) it leaves room for its compression. Where
+// two lights are about as strong the value still passes from one to the other; the mean smooths that seam.
 vec2 glow(vec2 p) {
 	vec2 q = filmAt(p);
 	vec2 c = glowAt(q);
@@ -149,9 +152,9 @@ void main() {
 	float line = min(uRead, uOn) * 1.22 - 0.11;
 	float here = d.r * smoothstep(-0.03, 0.03, line - d.g);
 	vec2 g = glow(p);
-	// outside the comfort range the scale's colour, none within it, not even where the film's compression and
-	// the texture's filtering blend a value up toward its edge (the film carries those within at most ±0.4 and
-	// those outside at least ±0.6, so that a value read here is never mistaken across the edge)
+	// outside the comfort range the scale's colour, none within it, and a little room for the film's
+	// compression and the texture's filtering (the film carries those within at most ±0.4 and those outside at
+	// least ±0.6, so a value read on one body is seldom carried across the edge)
 	float out_ = smoothstep(${COMFORT.toFixed(2)}, ${(COMFORT + 0.08).toFixed(2)}, abs(g.y));
 	// white wherever the colour is not: the two together are all of a person's light
 	float in_ = 1.0 - out_;

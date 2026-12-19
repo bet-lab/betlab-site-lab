@@ -5,7 +5,9 @@
 // the note are kept inside what the picture's slight zoom as the page scrolls leaves seen, and while the
 // canvas's context is lost the panel names no one.
 //
-// Files (own/open-j4b…, MEDIA.md): j3's film and textures; its stills are this light's.
+// Files (own/open-j4b…, MEDIA.md): j3's photograph and plates; the film and its textures are j3b's (baked
+// again so that a person's light lies on their own body and carries their own PMV there); its stills are
+// this light's.
 import { makeJ4 } from './open-j4.js';
 
 export const openJ4B = makeJ4(true, 'own/open-j4b');
