@@ -231,11 +231,8 @@ uniform vec4 uAt;    // the person pointed at: middle of their body (wide x, y),
 uniform vec2 uHudPx; // the note's size, device pixels
 uniform float uMark; // how much of the ring and note shows
 uniform float uDpr;
-uniform float uEdge; // and this far from the frame's edges (device pixels)
-uniform float uTop;  // the note keeps below this (device pixels from the top): the page's head
-uniform vec4 uAvoid; // and out of this box (device pixels, x0 y0 x1 y1): on a wide screen, the page's panel
-uniform vec4 uCopy;  // and off the page's headline and its line beneath (device pixels, x0 y0 x1 y1)
-bool hits(vec4 b, float x0, float y0, vec2 s) { return x0 + s.x > b.x && x0 < b.z && y0 + s.y > b.y && y0 < b.w; }
+uniform vec2 uNote;  // where the note stands (device pixels, its top left; placed by the page, place())
+uniform vec4 uLead;  // the hairline from the ring to the note (device pixels, from xy to zw)
 float seg(vec2 f, vec2 a, vec2 b) { vec2 ab = b - a; float d = dot(ab, ab); return d < 1e-6 ? length(f - a) : length(f - a - ab * clamp(dot(f - a, ab) / d, 0.0, 1.0)); }
 // The ring round the person pointed at: its middle and radii (device pixels, y down).
 void ring(out vec2 a, out vec2 rr) {
@@ -259,33 +256,10 @@ float focusW() {
 		// the ring round the person
 		float e = abs(length((f - a) / rr) - 1.0) * min(rr.x, rr.y);
 		c = mix(c, vec3(1.0), 0.9 * uMark * (1.0 - smoothstep(0.55 * uDpr, 1.35 * uDpr, e)));
-		// the note to one side of them, on the canvas, below the page's head
-		float m = uEdge;
-		bool right = a.x < 0.5 * uRes.x;
-		float y0 = clamp(a.y - 0.45 * uHudPx.y, uTop, uRes.y - uHudPx.y - m);
-		float x0 = clamp(right ? a.x + rr.x + 22.0 * uDpr : a.x - rr.x - 22.0 * uDpr - uHudPx.x, m, uRes.x - uHudPx.x - m);
-		if (hits(uCopy, x0, y0, uHudPx)) {
-			right = !right;
-			x0 = clamp(right ? a.x + rr.x + 22.0 * uDpr : a.x - rr.x - 22.0 * uDpr - uHudPx.x, m, uRes.x - uHudPx.x - m);
-		}
-		if (x0 + uHudPx.x > uAvoid.x && x0 < uAvoid.z && y0 < uAvoid.w) y0 = min(uAvoid.w + m, uRes.y - uHudPx.y - m);
-		// on a narrow frame there may be no room beside them: then the note goes below them, or above
-		vec4 own = vec4(a - rr - 6.0 * uDpr, a + rr + 6.0 * uDpr);
-		bool under = false;
-		bool over = false;
-		if (hits(own, x0, y0, uHudPx)) {
-			x0 = clamp(a.x - 0.5 * uHudPx.x, m, uRes.x - uHudPx.x - m);
-			if (a.y + rr.y + 14.0 * uDpr + uHudPx.y <= uRes.y - m) { y0 = a.y + rr.y + 14.0 * uDpr; under = true; }
-			else { y0 = max(a.y - rr.y - 14.0 * uDpr - uHudPx.y, uTop); over = true; }
-		}
-		// a hairline from the ring to the note
-		vec2 from = under ? a + vec2(0.0, rr.y) : over ? a - vec2(0.0, rr.y) : a + vec2(right ? rr.x : -rr.x, 0.0);
-		vec2 to = under || over
-			? vec2(clamp(a.x, x0 + 8.0 * uDpr, x0 + uHudPx.x - 8.0 * uDpr), under ? y0 : y0 + uHudPx.y)
-			: vec2(right ? x0 : x0 + uHudPx.x, clamp(a.y, y0 + 8.0 * uDpr, y0 + uHudPx.y - 8.0 * uDpr));
-		float l = seg(f, from, to);
+		// the hairline to the note, and the note
+		float l = seg(f, uLead.xy, uLead.zw);
 		c = mix(c, vec3(1.0), 0.7 * uMark * (1.0 - smoothstep(0.4 * uDpr, 1.1 * uDpr, l)));
-		vec2 q = (f - vec2(x0, y0)) / uHudPx;
+		vec2 q = (f - uNote) / uHudPx;
 		if (all(greaterThanEqual(q, vec2(0.0))) && all(lessThanEqual(q, vec2(1.0)))) {
 			vec4 h = texture(uHud, q) * uMark;
 			c = c * (1.0 - h.a) + h.rgb;
@@ -293,6 +267,45 @@ float focusW() {
 	}`,
 	'focusW()'
 );
+
+/** The frame as the note is placed in it (device pixels): its size and pixel ratio, the note's size,
+ *  the margin it keeps from the edges and the line it keeps below (the page's head), and the boxes it keeps
+ *  out of (x0 y0 x1 y1, or null): on a wide screen the page's panel and the headline with its line beneath. */
+type Room = { w: number; h: number; ratio: number; nw: number; nh: number; m: number; top: number; avoid: number[] | null; copy: number[] | null };
+type Ring = { ax: number; ay: number; rx: number; ry: number };
+const hits = (b: number[] | null, x0: number, y0: number, sw: number, sh: number) => !!b && x0 + sw > b[0] && x0 < b[2] && y0 + sh > b[1] && y0 < b[3];
+const within_ = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+/** Where the note stands beside a ring, and the hairline to it: to the wider side, off the headline and the
+ *  panel; if that would cover the ring, below it, or above. `clear`: it covers neither the ring nor the page's
+ *  words. The shader draws it where this says (uNote, uLead). */
+function place(o: Room, r: Ring) {
+	const { w, h, ratio, nw, nh, m, top } = o;
+	const beside = (right: boolean) => within_(right ? r.ax + r.rx + 22 * ratio : r.ax - r.rx - 22 * ratio - nw, m, w - nw - m);
+	let right = r.ax < 0.5 * w;
+	let y0 = within_(r.ay - 0.45 * nh, top, h - nh - m);
+	let x0 = beside(right);
+	if (hits(o.copy, x0, y0, nw, nh)) {
+		right = !right;
+		x0 = beside(right);
+	}
+	if (o.avoid && x0 + nw > o.avoid[0] && x0 < o.avoid[2] && y0 < o.avoid[3]) y0 = Math.min(o.avoid[3] + m, h - nh - m);
+	const own = [r.ax - r.rx - 6 * ratio, r.ay - r.ry - 6 * ratio, r.ax + r.rx + 6 * ratio, r.ay + r.ry + 6 * ratio];
+	let way: 'side' | 'under' | 'over' = 'side';
+	if (hits(own, x0, y0, nw, nh)) {
+		x0 = within_(r.ax - 0.5 * nw, m, w - nw - m);
+		const under = r.ay + r.ry + 14 * ratio;
+		const over = r.ay - r.ry - 14 * ratio - nh;
+		if (under + nh <= h - m && !hits(o.copy, x0, under, nw, nh) && !hits(o.avoid, x0, under, nw, nh)) [y0, way] = [under, 'under'];
+		else [y0, way] = [Math.max(over, top), 'over'];
+	}
+	const from = way === 'under' ? [r.ax, r.ay + r.ry] : way === 'over' ? [r.ax, r.ay - r.ry] : [r.ax + (right ? r.rx : -r.rx), r.ay];
+	const to =
+		way === 'side'
+			? [right ? x0 : x0 + nw, within_(r.ay, y0 + 8 * ratio, y0 + nh - 8 * ratio)]
+			: [within_(r.ax, x0 + 8 * ratio, x0 + nw - 8 * ratio), way === 'under' ? y0 : y0 + nh];
+	const clear = !hits(own, x0, y0, nw, nh) && !hits(o.copy, x0, y0, nw, nh) && !hits(o.avoid, x0, y0, nw, nh);
+	return { x0, y0, lead: [...from, ...to], clear };
+}
 
 const say = {
 	title: { en: 'Predicted mean vote (PMV), the seven-point scale of thermal sensation', ko: '예측 온열감(PMV), 7점 온열감 척도' },
@@ -351,6 +364,8 @@ export const openJ4 = {
 		// the turns at this size: the person under the slot chosen, and anyone the frame does not show left out
 		let turns: number[] = TURNS.wide.filter((k) => k >= 0);
 		let circled = false;
+		let space: Room | null = null;
+		let still = false;
 		// The ring is drawn only round the one the panel names, once it has named them: the panel is asked
 		// for its reading less often than the frame is drawn (FilmScene), and the two should not disagree.
 		let told = -1;
@@ -368,27 +383,49 @@ export const openJ4 = {
 				ry: Math.max(RING[1] * hp, 12 * ratio)
 			};
 		};
-		const turnsAt = (w: number, h: number, ratio: number, upright: boolean, panel: DOMRect | undefined, phone: boolean) => {
-			const get = (n: string) => gl.getUniform(prog, gl.getUniformLocation(prog, n)!) as Float32Array;
+		/** The frame as the note is placed in it, at this size (see Room). */
+		const roomOf = (w: number, h: number, ratio: number, cssW: number, cssH: number, phone: boolean): Room => {
+			const cv = gl.canvas as HTMLCanvasElement;
+			const box = cv.getBoundingClientRect();
+			// the headline and its line beneath, where they lie over the canvas (on a phone they sit below the picture)
+			const head = document.querySelector('h1.t-page');
+			const rs = [head, head?.nextElementSibling].flatMap((el) => (el ? [el.getBoundingClientRect()] : []));
+			const pad = 12;
+			return {
+				w,
+				h,
+				ratio,
+				nw: (phone ? NOTE_W.phone : NOTE_W.wide) * ratio,
+				nh: NOTE_H(ratio * (phone ? 0.84 : 1)),
+				m: (phone ? EDGE.phone : EDGE.wide) * ratio,
+				top: (phone ? 70 : 100) * ratio,
+				// the page's panel stands at the top right of a wide frame, under its head (pages/Landing.svelte)
+				avoid: phone ? null : [(cssW - 460) * ratio, 0, cssW * ratio, Math.max(420, 0.48 * cssH) * ratio],
+				copy:
+					phone || !rs.length
+						? null
+						: [
+								(Math.min(...rs.map((b) => b.left)) - box.left - pad) * ratio,
+								(Math.min(...rs.map((b) => b.top)) - box.top - pad) * ratio,
+								(Math.max(...rs.map((b) => b.right)) - box.left + pad) * ratio,
+								(Math.max(...rs.map((b) => b.bottom)) - box.top + pad) * ratio
+							]
+			};
+		};
+		const get = (n: string) => gl.getUniform(prog, gl.getUniformLocation(prog, n)!) as Float32Array;
+		const turnsAt = (o: Room, upright: boolean, panel: DOMRect | undefined) => {
+			const { w, h, ratio } = o;
 			const map = get('uMap');
 			const crop = get('uCrop');
-			// the note's size and the frame's margins, as the shader places it (frag)
-			const nw = (phone ? NOTE_W.phone : NOTE_W.wide) * ratio;
-			const nh = NOTE_H(ratio * (phone ? 0.84 : 1));
-			const m = (phone ? EDGE.phone : EDGE.wide) * ratio;
-			const top = (phone ? 70 : 100) * ratio;
-			// one whose ring the frame shows at least to its middle at every step they are in the room (the
-			// frame may cut its outer edge), with room for the note beside, below or above it, clear of the ring
+			// one whose ring the frame shows whole (its line too) at every step they are in the room, with the
+			// note placed clear of the ring and of the page's words
+			const line = 2 * ratio;
 			const seen = (k: number) =>
 				PRESENT.every((room, s) => {
 					if (!room.includes(MARKS[k].who)) return true;
 					const r = ringOf(k, w, h, ratio, map, crop, s);
-					if (r.ax - 0.5 * r.rx < 0 || r.ax + 0.5 * r.rx > w || r.ay - 0.5 * r.ry < 0 || r.ay + 0.5 * r.ry > h) return false;
-					// (as frag tries them: to the wider side, kept on the frame; then below; then above)
-					const beside = r.ax < 0.5 * w ? r.ax + r.rx + 6 * ratio + nw <= w - m : r.ax - r.rx - 6 * ratio - nw >= m;
-					const below = r.ay + r.ry + 14 * ratio + nh <= h - m;
-					const above = r.ay - r.ry - 14 * ratio - nh >= top;
-					return beside || below || above;
+					if (r.ax - r.rx - line < 0 || r.ax + r.rx + line > w || r.ay - r.ry - line < 0 || r.ay + r.ry + line > h) return false;
+					return place(o, r).clear;
 				});
 			let order = upright ? TURNS.upright : TURNS.wide;
 			if (!upright) {
@@ -415,16 +452,18 @@ export const openJ4 = {
 			frame(t, dt, clip, filmed) {
 				if (t0 < 0) t0 = t;
 				step = filmed ? Math.floor(clamp(clip, 0, 0.99999) * L) : 0;
-				const still = dt === 0;
+				still = dt === 0;
 				const since = t - t0 - BEAT - COME;
 				if (drawn) {
-					const { w, h, ratio } = canvasSize(gl);
+					const { w, h, ratio, cssW, cssH } = canvasSize(gl);
 					const upright = !!held?.matches;
 					const panel = upright ? undefined : document.querySelector('.readout')?.getBoundingClientRect();
-					const k = `${w}x${h}:${upright}:${panel ? Math.round(panel.bottom) : '-'}`;
+					const head = upright ? undefined : document.querySelector('h1.t-page')?.getBoundingClientRect();
+					const k = `${w}x${h}@${ratio}:${cssW}x${cssH}:${upright}:${panel ? Math.round(panel.bottom) : '-'}:${head ? Math.round(head.bottom) : '-'}`;
 					if (k !== sized) {
 						sized = k;
-						turns = turnsAt(w, h, ratio, upright, panel, canvasSize(gl).cssW <= 900);
+						space = roomOf(w, h, ratio, cssW, cssH, cssW <= 900);
+						turns = turnsAt(space, upright, panel);
 					}
 				}
 				now = t;
@@ -445,14 +484,21 @@ export const openJ4 = {
 				}
 				// named now, or named until a moment ago and fading out at the end of their slot
 				const named = told === turn || (last === turn && inSlot >= SLOT - LAG);
-				const fade = still ? (circled ? 1 : 0) : since < 0 || !named ? 0 : Math.min(clamp((t - toldAt) / FADE), clamp((SLOT - inSlot) / FADE));
+				// a still frame draws the ring once the panel names them, and asks to be drawn again until it has
+				if (still && circled && told !== turn) again?.();
+				const fade = still ? (circled && told === turn ? 1 : 0) : since < 0 || !named ? 0 : Math.min(clamp((t - toldAt) / FADE), clamp((SLOT - inSlot) / FADE));
 				gl.uniform1f(u('uMark'), here ? fade * on : 0);
 				const [x, y, h] = markAt(m, step);
 				gl.uniform4f(u('uAt'), x, y, h, 0);
 				const { w, h: ch, ratio, cssW } = canvasSize(gl);
 				const phone = cssW <= 900;
 				const nw = (phone ? NOTE_W.phone : NOTE_W.wide) * ratio;
-				const key = `${m.who}:${lang}:${w}x${ch}:${fontsIn}`;
+				if (space) {
+					const at = place(space, ringOf(turn, w, ch, ratio, get('uMap'), get('uCrop'), step));
+					gl.uniform2f(u('uNote'), at.x0, at.y0);
+					gl.uniform4f(u('uLead'), at.lead[0], at.lead[1], at.lead[2], at.lead[3]);
+				}
+				const key = `${m.who}:${lang}:${w}x${ch}@${ratio}:${cssW}:${fontsIn}`;
 				if (key !== painted) {
 					painted = key;
 					const cv = gl.canvas as HTMLCanvasElement;
@@ -463,25 +509,6 @@ export const openJ4 = {
 					hud.paint(nw, NOTE_H(r), (c) => note(c, m.who, lang, r, nw, sans, mono));
 					gl.uniform2f(u('uHudPx'), nw, NOTE_H(r));
 					gl.uniform1f(u('uDpr'), ratio);
-					gl.uniform1f(u('uEdge'), (phone ? EDGE.phone : EDGE.wide) * ratio);
-					gl.uniform1f(u('uTop'), (phone ? 70 : 100) * ratio);
-					// the page's panel stands at the top right of a wide frame, under its head (pages/Landing.svelte)
-					const { cssH } = canvasSize(gl);
-					if (phone) gl.uniform4f(u('uAvoid'), -1, -1, -1, -1);
-					else gl.uniform4f(u('uAvoid'), (cssW - 460) * ratio, 0, cssW * ratio, Math.max(420, 0.48 * cssH) * ratio);
-					// the headline and its line beneath, where they lie over the canvas (on a phone they sit below the picture)
-					const head = document.querySelector('h1.t-page');
-					const box = cv.getBoundingClientRect();
-					const rs = [head, head?.nextElementSibling].flatMap((el) => (el ? [el.getBoundingClientRect()] : []));
-					if (phone || !rs.length) gl.uniform4f(u('uCopy'), -1, -1, -1, -1);
-					else {
-						const pad = 12;
-						const x0 = Math.min(...rs.map((b) => b.left)) - box.left - pad;
-						const y0 = Math.min(...rs.map((b) => b.top)) - box.top - pad;
-						const x1 = Math.max(...rs.map((b) => b.right)) - box.left + pad;
-						const y1 = Math.max(...rs.map((b) => b.bottom)) - box.top + pad;
-						gl.uniform4f(u('uCopy'), x0 * ratio, y0 * ratio, x1 * ratio, y1 * ratio);
-					}
 				}
 			},
 			reading(l: Lang): Reading {
@@ -498,6 +525,7 @@ export const openJ4 = {
 						last = named;
 						toldAt = now;
 					}
+					if (still) again?.();
 				}
 				const p = turn >= 0 ? PMV[MARKS[turn].who] : 0;
 				const n = say.people[l];
@@ -524,8 +552,8 @@ export const openJ4 = {
 
 /** What the frame shows, for those who cannot see it. */
 export const openJ4Alt = {
-	en: 'An open-plan office on a winter morning, seen from high in one corner: rows of white desks with monitors, people at work in shirts, knitwear and padded vests, a few walking the aisle. Low sun lies across the desks by the windows on the left; a long slot in the ceiling runs above the desks on the right. Each person outside the comfort range carries a light on and round them in the colour of their predicted mean vote, amber on the warm side and blue on the cool. In turn one person is circled and everyone else’s light dims, with a note beside them: their PMV and where it falls on the seven-point scale from −3 cold to +3 hot, the PMV of a usual seat in this room, and their six inputs (air temperature, mean radiant temperature, air speed, humidity, activity and clothing) each with its share, so that the usual seat and the six shares add up to their PMV, those that set them apart brighter. Up to five are circled, as many as the frame shows whole: one whose radiant temperature the sun by the window raises, one the slot’s air cools, one whose activity walking raises, one whose clothing a padded vest raises, and one within the range. A panel gives the PMV of the person circled and the share of the office within the comfort range, from −0.5 to +0.5; where the screen has room it also shows the scale with the range, everyone in the office as faint dots on it and the person circled marked above them.',
-	ko: '겨울 아침의 개방형 사무실을 한쪽 구석 높은 곳에서 내려다본다. 흰 책상이 모니터와 함께 줄지어 있고, 셔츠나 니트, 패딩 조끼 차림의 사람들이 일하며, 몇 사람은 통로를 걷는다. 왼쪽 창가 책상에는 낮은 햇빛이 들고, 오른쪽 책상들 위 천장에는 긴 취출구가 지난다. 쾌적 범위를 벗어난 사람은 예측 온열감(PMV)의 색으로 몸과 둘레에 빛을 띠는데, 따뜻한 쪽은 호박색, 서늘한 쪽은 푸른색이다. 한 사람씩 차례로 동그라미가 둘러지고 다른 사람들의 빛은 옅어지며, 곁에 주석이 선다. 주석에는 그 사람의 PMV와 −3 춥다에서 +3 덥다까지의 7점 척도 위 자리, 이 방의 보통 자리의 PMV, 그리고 여섯 입력(기온, 평균 복사 온도, 풍속, 습도, 대사량, 착의량)이 저마다의 몫과 함께 나온다. 보통 자리의 PMV와 여섯 몫을 더하면 그 사람의 PMV가 되고, 그 사람을 남과 다르게 만드는 입력은 밝게 쓰인다. 동그라미는 화면에 온전히 보이는 사람에게만, 많게는 다섯 사람에게 차례로 둘러진다. 창가 햇빛으로 복사 온도가 오른 사람, 취출구 바람에 식는 사람, 걸어서 대사량이 높은 사람, 패딩 조끼로 착의량이 높은 사람, 그리고 쾌적 범위 안의 사람이다. 패널에는 동그라미 친 사람의 PMV와, 사무실 전체에서 −0.5에서 +0.5까지의 쾌적 범위 안에 있는 사람의 비율이 나온다. 화면에 자리가 있으면 쾌적 범위가 표시된 척도 위에 사무실 사람 모두가 옅은 점으로 놓이고, 그 위에 동그라미 친 사람의 자리가 표시된다.'
+	en: 'An open-plan office on a winter morning, seen from high in one corner: rows of white desks with monitors, people at work in shirts, knitwear and padded vests, a few walking the aisle. Low sun lies across the desks by the windows on the left; a long slot in the ceiling runs above the desks on the right. Each person outside the comfort range carries a light on and round them in the colour of their predicted mean vote, amber on the warm side and blue on the cool. Where the frame has room, people are circled one at a time and everyone else’s light dims, with a note beside the one circled: their PMV and where it falls on the seven-point scale from −3 cold to +3 hot, the PMV of a usual seat in this room, and their six inputs (air temperature, mean radiant temperature, air speed, humidity, activity and clothing) each with its share, so that the usual seat and the six shares add up to their PMV, those that set them apart brighter. Up to five are circled, as many as the frame shows whole: one whose radiant temperature the sun by the window raises, one the slot’s air cools, one whose activity walking raises, one whose clothing a padded vest raises, and one within the range. A panel gives the PMV of the person circled, while someone is, and the share of the office within the comfort range, from −0.5 to +0.5; where the screen has room it also shows the scale with the range, everyone in the office as faint dots on it and the person circled marked above them.',
+	ko: '겨울 아침의 개방형 사무실을 한쪽 구석 높은 곳에서 내려다본다. 흰 책상이 모니터와 함께 줄지어 있고, 셔츠나 니트, 패딩 조끼 차림의 사람들이 일하며, 몇 사람은 통로를 걷는다. 왼쪽 창가 책상에는 낮은 햇빛이 들고, 오른쪽 책상들 위 천장에는 긴 취출구가 지난다. 쾌적 범위를 벗어난 사람은 예측 온열감(PMV)의 색으로 몸과 둘레에 빛을 띠는데, 따뜻한 쪽은 호박색, 서늘한 쪽은 푸른색이다. 화면에 자리가 있으면 한 사람씩 차례로 동그라미가 둘러지고 다른 사람들의 빛은 옅어지며, 곁에 주석이 선다. 주석에는 그 사람의 PMV와 −3 춥다에서 +3 덥다까지의 7점 척도 위 자리, 이 방의 보통 자리의 PMV, 그리고 여섯 입력(기온, 평균 복사 온도, 풍속, 습도, 대사량, 착의량)이 저마다의 몫과 함께 나온다. 보통 자리의 PMV와 여섯 몫을 더하면 그 사람의 PMV가 되고, 그 사람을 남과 다르게 만드는 입력은 밝게 쓰인다. 동그라미는 화면에 온전히 보이는 사람에게만, 많게는 다섯 사람에게 차례로 둘러진다. 창가 햇빛으로 복사 온도가 오른 사람, 취출구 바람에 식는 사람, 걸어서 대사량이 높은 사람, 패딩 조끼로 착의량이 높은 사람, 그리고 쾌적 범위 안의 사람이다. 패널에는 동그라미 친 사람이 있는 동안 그 사람의 PMV와, 사무실 전체에서 −0.5에서 +0.5까지의 쾌적 범위 안에 있는 사람의 비율이 나온다. 화면에 자리가 있으면 쾌적 범위가 표시된 척도 위에 사무실 사람 모두가 옅은 점으로 놓이고, 그 위에 동그라미 친 사람의 자리가 표시된다.'
 };
 
 /** What the frame's still shows (the light, without the ring and note the canvas draws), for those who cannot see it. */
