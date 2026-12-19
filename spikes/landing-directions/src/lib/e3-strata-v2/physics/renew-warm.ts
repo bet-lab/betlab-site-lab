@@ -264,14 +264,34 @@ const HOLE_AT = HOLES.map(([x, z]) => {
 });
 /** a borehole's legs are drawn to this depth (past the plot's floor, faded) */
 const BOTTOM = -30;
-const LEG_LEN = 2 * (TOP - BOTTOM);
-/** the farthest the fluid goes: the last borehole's U-tube, down and up */
-const REACH = Math.max(...HOLE_AT) + LEG_LEN;
+/** but the boreholes go on down to 150 m: the U-tube's whole length, down and up, m */
+const DEPTH = 150;
+const LEG_LEN = 2 * (DEPTH + TOP);
+/** the return header at distance `d` from the heat pump carries the fluid of the boreholes beyond it, mixed:
+ *  each came out along the header, down and up its U-tube, and back along the header to `d` */
+const BACK = HOLE_AT.map((_, h) => {
+	let s = 0;
+	let n = 0;
+	for (let k = h; k < HOLE_AT.length; k++) {
+		s += 2 * HOLE_AT[k] + LEG_LEN;
+		n++;
+	}
+	return s / n;
+});
+const backAt = (d: number) => {
+	for (let h = 0; h < HOLE_AT.length; h++) if (d <= HOLE_AT[h] + 1e-6) return BACK[h] - d;
+	return BACK[HOLE_AT.length - 1] - d;
+};
+/** the farthest the fluid goes: out, down and up, and back to the heat pump */
+const REACH = backAt(0);
+
+/** the season goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
+const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
 
 export const makeRenewWarm: MakePainter = ({ back, front }) => {
 	let view: View | undefined;
 	let lens: Lens | undefined;
-	let clock = STILL;
+	let clock = CLOCKS.get(front.canvas) ?? STILL;
 	/** the canvases' device pixels per CSS pixel, read from the canvases at each resize */
 	let dpr = 1;
 	const F = new Float32Array(NR);
@@ -483,8 +503,9 @@ export const makeRenewWarm: MakePainter = ({ back, front }) => {
 	/** the fluid's season at distance `d` along its path from the heat pump (settled: no travel) */
 	const fluidAt = (t: number, d: number, settled: boolean) => season(settled ? t : t - (d / REACH) * TRAVEL);
 
-	/** a straight piece of pipe in the scene, in `n` parts, each with its own fluid colour and strength */
-	const piece = (ctx: CanvasRenderingContext2D, ln: Lens, a: readonly number[], b: readonly number[], d0: number, d1: number, n: number, t: number, settled: boolean, alpha: (k: number) => number, ret: number) => {
+	/** a straight piece of pipe in the scene, in `n` parts, each with its own fluid colour and strength
+	 *  (`back`: the return header, whose fluid has come back from the boreholes beyond each point) */
+	const piece = (ctx: CanvasRenderingContext2D, ln: Lens, a: readonly number[], b: readonly number[], d0: number, d1: number, n: number, t: number, settled: boolean, alpha: (k: number) => number, ret: number, back = false) => {
 		ln.at(a, q);
 		let px = q[0];
 		let py = q[1];
@@ -497,7 +518,8 @@ export const makeRenewWarm: MakePainter = ({ back, front }) => {
 			const km = k - 0.5 / n;
 			const al = alpha(km);
 			if (al > 0.01) {
-				ctx.strokeStyle = fluidOf(ret * fluidAt(t, d0 + (d1 - d0) * km, settled));
+				const dk = d0 + (d1 - d0) * km;
+				ctx.strokeStyle = fluidOf(ret * fluidAt(t, back ? backAt(dk) : dk, settled));
 				ctx.globalAlpha = al;
 				ctx.beginPath();
 				ctx.moveTo(px, py);
@@ -511,15 +533,34 @@ export const makeRenewWarm: MakePainter = ({ back, front }) => {
 	const ONE = () => 1;
 	const A0: number[] = [0, 0, 0];
 	const B0: number[] = [0, 0, 0];
+	const C0: number[] = [0, 0, 0];
+	const SIDES = [-1, 1] as const;
+	/** the drawn leg's fade with depth, for k from the top (0) to the drawn bottom (1) */
+	const fade = (k: number) => deep(TOP + (BOTTOM - TOP) * k, 8, -BOTTOM);
+	const groutA = (k: number) => 0.42 * fade(k);
+	const legA = (k: number) => 0.95 * fade(k);
+	/** the pair's offset at a piece's end: one above the other along a run, side by side down the riser */
+	const offAt = (p: number, side: number, out: number[], end: 0 | 1) => {
+		const { a, b } = PIPES[p];
+		const o = side * PAIR;
+		const v = end ? b : a;
+		const vertical = a[1] !== b[1];
+		out[0] = v[0] + (vertical ? o : 0);
+		out[1] = v[1] + (vertical ? 0 : o);
+		out[2] = v[2];
+	};
 
 	/** the boreholes (grout), their U-tubes (down with the fluid, up a little nearer the ground's own), the header pipes */
 	const pipes = (ctx: CanvasRenderingContext2D, ln: Lens, t: number, settled: boolean) => {
-		const sc = ln.scale(ln.at([-4, -6, 0], q)[2]);
-		const fade = (k: number) => deep(TOP + (BOTTOM - TOP) * k, 8, -BOTTOM);
+		A0[0] = -4;
+		A0[1] = -6;
+		A0[2] = 0;
+		const sc = ln.scale(ln.at(A0, q)[2]);
 		ctx.save();
 		ctx.lineCap = 'butt';
 		for (let h = 0; h < HOLES.length; h++) {
-			const [bx, bz] = HOLES[h];
+			const bx = HOLES[h][0];
+			const bz = HOLES[h][1];
 			// the borehole: grout, pale, 15 cm, a little light on its sunny side
 			ctx.strokeStyle = 'rgb(236,228,214)';
 			ctx.lineWidth = Math.max(1.2, 2 * BORE * sc);
@@ -529,48 +570,45 @@ export const makeRenewWarm: MakePainter = ({ back, front }) => {
 			B0[0] = bx;
 			B0[1] = BOTTOM;
 			B0[2] = bz;
-			piece(ctx, ln, A0, B0, 0, 0, 12, t, true, (k) => 0.42 * fade(k), 0);
-			// the U-tube: the leg going down carries the house's fluid; the leg coming up has given it to the ground
+			piece(ctx, ln, A0, B0, 0, 0, 12, t, true, groutA, 0);
+			// the U-tube: the leg going down carries the house's fluid from the flow pipe; the leg coming up
+			// has given it to the ground and joins the return pipe (the pair lies one above the other)
 			const along = bz === 0;
 			ctx.lineWidth = Math.max(0.8, 0.034 * sc);
 			const d0 = HOLE_AT[h];
-			for (const [sgn, ret, off] of [
-				[-1, 1, 0],
-				[1, 0.6, 1]
-			] as const) {
+			const drawn = TOP - BOTTOM;
+			for (let u = 0; u < 2; u++) {
+				const sgn = SIDES[u];
 				A0[0] = bx + (along ? sgn * LEG : 0);
 				A0[2] = bz + (along ? 0 : sgn * LEG);
 				B0[0] = A0[0];
 				B0[2] = A0[2];
-				A0[1] = TOP;
+				A0[1] = TOP + SIDES[u] * PAIR;
 				B0[1] = BOTTOM;
-				// the up leg's fluid has come the whole way down and back
-				const s0 = off ? d0 + LEG_LEN : d0;
-				const s1 = off ? d0 + LEG_LEN / 2 : d0 + LEG_LEN / 2;
-				piece(ctx, ln, A0, B0, s0, s1, 12, t, settled, (k) => 0.95 * fade(k), ret);
+				// down: from the top; up: the fluid has been down to the U-tube's foot and is coming back
+				const s0 = u ? d0 + LEG_LEN : d0;
+				const s1 = u ? d0 + LEG_LEN - drawn : d0 + drawn;
+				piece(ctx, ln, A0, B0, s0, s1, 12, t, settled, legA, u ? 0.6 : 1);
 			}
 		}
-		// the header: a flow and a return pipe side by side, from the heat pump to the last borehole
+		// the header: a flow and a return pipe side by side, from the heat pump to the last borehole,
+		// the return's fluid coming back toward the heat pump
 		ctx.lineCap = 'round';
 		ctx.lineWidth = Math.max(0.9, 0.05 * sc);
-		for (let p = 0; p < PIPES.length; p++) {
-			const { a, b, d0, d1 } = PIPES[p];
-			const n = Math.max(2, Math.round((d1 - d0) / 0.8));
-			for (const [off, ret] of [
-				[-PAIR, 1],
-				[PAIR, 0.6]
-			] as const) {
-				// the pair lies side by side across the cut, one above the other where it runs along it
-				const vertical = a[1] !== b[1];
-				const dx = vertical ? off : 0;
-				const dy = vertical ? 0 : off;
-				A0[0] = a[0] + dx;
-				A0[1] = a[1] + dy;
-				A0[2] = a[2];
-				B0[0] = b[0] + dx;
-				B0[1] = b[1] + dy;
-				B0[2] = b[2];
-				piece(ctx, ln, A0, B0, d0, d1, n, t, settled, ONE, ret);
+		for (let u = 0; u < 2; u++) {
+			const side = SIDES[u];
+			const back = u === 1;
+			for (let p = 0; p < PIPES.length; p++) {
+				const { d0, d1 } = PIPES[p];
+				const n = Math.max(2, Math.round((d1 - d0) / 0.8));
+				offAt(p, side, A0, 0);
+				offAt(p, side, B0, 1);
+				piece(ctx, ln, A0, B0, d0, d1, n, t, settled, ONE, back ? 0.6 : 1, back);
+				// the elbow into the next run, where the pair turns from one above the other to side by side
+				if (p + 1 < PIPES.length) {
+					offAt(p + 1, side, C0, 0);
+					if (C0[0] !== B0[0] || C0[1] !== B0[1] || C0[2] !== B0[2]) piece(ctx, ln, B0, C0, d1, d1, 1, t, settled, ONE, back ? 0.6 : 1, back);
+				}
 			}
 		}
 		ctx.restore();
@@ -585,13 +623,15 @@ export const makeRenewWarm: MakePainter = ({ back, front }) => {
 	let rimR: CanvasGradient | undefined;
 	let rimT: CanvasGradient | undefined;
 
+	const clear = (ctx: CanvasRenderingContext2D) => {
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+		ctx.restore();
+	};
 	const draw = (t: number, settled: boolean) => {
-		for (const ctx of [back, front]) {
-			ctx.save();
-			ctx.setTransform(1, 0, 0, 1, 0, 0);
-			ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-			ctx.restore();
-		}
+		clear(back);
+		clear(front);
 		if (!view || !lens || view.W < 2 || view.H < 2) return;
 		groundAt(t, F);
 		frost(front, t);
@@ -644,6 +684,7 @@ export const makeRenewWarm: MakePainter = ({ back, front }) => {
 		frame(_t, dt) {
 			if (!view) return;
 			clock += dt;
+			CLOCKS.set(front.canvas, clock);
 			draw(clock, false);
 		},
 		still() {

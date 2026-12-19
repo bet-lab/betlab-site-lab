@@ -45,17 +45,17 @@ const MACHINES: readonly Machine[] = [
 const CUT = { x0: 2.6, x1: 29.4, floors: [0, 4, 8, 12, 16, 20] };
 
 /** the hours' axis across the plaza beside the cut block, square to the view: where the oldest hour shown stands
- * (x, z, m), its direction on the paving, and an hour's length along it (m) */
-const AXIS = { x: 36.6, z: -11.8, dx: 0.8398, dz: -0.5428 };
+ * (x, z, m; the tall photograph, narrower, has it in front of the block's corner), its direction on the
+ * paving, and an hour's length along it at most (m) */
+const AXIS: Record<FrameId, { x: number; z: number }> = { L: { x: 36.6, z: -11.8 }, V: { x: 32.5, z: 4 } };
+const DIR = { dx: 0.8398, dz: -0.5428 };
 const DS = 1.25;
 /** the hours shown: measured (behind the present) and ahead */
 const PAST = 3;
 const AHEAD = 10;
-/** the load (0–1) as a height over the paving, m */
-const yOf = (load: number) => 3 + 19 * load;
-/** the place on the paving `u` hours from the present (past behind, forecast ahead) */
-const alongX = (u: number) => AXIS.x + AXIS.dx * (u + PAST) * DS;
-const alongZ = (u: number) => AXIS.z + AXIS.dz * (u + PAST) * DS;
+/** an hour's length and the heights, as fractions of the most, tried in turn until the chart stands whole in the box */
+const LENGTHS = [1, 0.85, 0.7, 0.58, 0.48] as const;
+const HEIGHTS = [1, 0.85, 0.72, 0.6, 0.5, 0.42, 0.35] as const;
 
 /** the campus's load at an hour of the day (a working day's shape), and what was measured (a little off it) */
 const shape = (h: number) => {
@@ -80,6 +80,11 @@ const COOLED = 'hsl(204, 56%, 76%)';
 const CYCLE = 8;
 /** the phases of a turn, s */
 const T = { rise: [0, 2.2], swell: [1.7, 2.7], unroll: [2.3, 4.3], down: [4.1, 5.5], cool: [4.6, 7.6], step: [6.6, 8] } as const;
+const GROW = [1.5, 2.4] as const;
+const BAND_OUT = [T.step[0], T.step[0] + 0.8] as const;
+const DOWN_OUT = [6.4, 7.6] as const;
+/** how long a roof's ring takes to open once its decision has reached it, s */
+const RING = 0.8;
 
 /** depth edges along the view, m: a thing between EDGES[k] and EDGES[k + 1] passes behind what stands nearer than EDGES[k] */
 const EDGES = [0, 118, 130, 142, 156, 170, 186, 204, 1e9];
@@ -94,15 +99,38 @@ const seeded = (seed: number) => () => {
 	return seed / 4294967296;
 };
 
+/** the painter that a canvas's late depth picture may still draw for: the last made for it (any of the AI's) */
+const OWNER = new WeakMap<HTMLCanvasElement, object>();
+export const claimAI = (c: HTMLCanvasElement) => {
+	const me = {};
+	OWNER.set(c, me);
+	return me;
+};
+/** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
+const CLOCKS = new WeakMap<HTMLCanvasElement, { clock: number; hour: number }>();
+
 export const makeAIWarm: MakePainter = ({ front, frame }) => {
+	const me = claimAI(front.canvas);
 	let view: View | undefined;
 	let lens: Lens | undefined;
-	let clock = 0;
+	const kept = CLOCKS.get(front.canvas);
+	const st = { clock: kept?.clock ?? 0, hour: kept?.hour ?? 11 };
+	CLOCKS.set(front.canvas, st);
+	let clock = st.clock;
 	/** the hour of the day at the present (steps by one each turn) */
-	let hour = 11;
+	let hour = st.hour;
 	let stillShown = false;
 	const q = [0, 0, 0];
 	const r = [0, 0, 0];
+	// the axis, an hour's length along it and the heights, as fitted to the box
+	const ax = AXIS[frame];
+	let ds = DS;
+	let hk = 1;
+	/** the load (0–1) as a height over the paving, m */
+	const yOf = (load: number) => (3 + 19 * load) * hk;
+	/** the place on the paving `u` hours from the present (past behind, forecast ahead) */
+	const alongX = (u: number) => ax.x + DIR.dx * (u + PAST) * ds;
+	const alongZ = (u: number) => ax.z + DIR.dz * (u + PAST) * ds;
 
 	// ---------------------------------------------------------------- what stands nearer: masks from the depth
 	let masks: (HTMLCanvasElement | null)[] = [];
@@ -135,8 +163,8 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 				mx.putImageData(d, 0, 0);
 				return m;
 			});
-			// a late picture draws again only into a stage that is still there
-			if (view && front.canvas.isConnected) draw(clock, stillShown);
+			// a late picture draws again only into a stage that is still there, and still this painter's
+			if (view && front.canvas.isConnected && OWNER.get(front.canvas) === me) draw(clock, stillShown);
 		};
 		img.src = ownMedia(`ai-warm-${frame === 'L' ? 'l' : 'v'}-depth.png`);
 	}
@@ -160,36 +188,75 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 	let arcs: Float32Array[] = [];
 	/** whether a box point stands inside the frame, `m` px in from its edges */
 	const inb = (x: number, y: number, m: number) => !!view && x >= m && y >= m && x <= view.W - m && y <= view.H - m;
+	/** whether the point (x, y, z) of the scene stands in the box, `m` px in */
+	const sees = (ln: Lens, x: number, y: number, z: number, m: number) => {
+		P3[0] = x;
+		P3[1] = y;
+		P3[2] = z;
+		ln.at(P3, r);
+		return inb(r[0], r[1], m);
+	};
+	/** the hour's length and the heights: the most that keeps the chart whole in the box, its feet first */
+	const fitChart = (ln: Lens) => {
+		const feet = () => {
+			for (let u = -PAST - 1; u <= AHEAD; u++) if (!sees(ln, alongX(u), 0, alongZ(u), 4)) return false;
+			return true;
+		};
+		const tops = () => {
+			// the present with its light; the measured stalks; the band's top at its widest
+			P3[0] = alongX(0);
+			P3[1] = yOf(1);
+			P3[2] = alongZ(0);
+			ln.at(P3, r);
+			const lwAt = clamp(0.16 * ln.scale(r[2]), 1.3, 3);
+			if (!inb(r[0], r[1], 16 * lwAt * 1.2 + 2)) return false;
+			for (let u = -PAST - 1; u < 0; u++) if (!sees(ln, alongX(u), yOf(1), alongZ(u), 6)) return false;
+			for (let u = 1; u <= AHEAD; u++) if (!sees(ln, alongX(u), yOf(1.2), alongZ(u), 4)) return false;
+			return true;
+		};
+		for (let a = 0; a < LENGTHS.length; a++) {
+			ds = DS * LENGTHS[a];
+			if (!feet() && a < LENGTHS.length - 1) continue;
+			for (let b = 0; b < HEIGHTS.length; b++) {
+				hk = HEIGHTS[b];
+				if (tops()) return;
+			}
+			if (a === LENGTHS.length - 1) return;
+		}
+	};
 	const layout = (v: View, ln: Lens) => {
+		fitChart(ln);
 		shown = [];
 		mAt = [];
 		mScale = [];
-		MACHINES.forEach((m, i) => {
+		for (let i = 0; i < MACHINES.length; i++) {
+			const m = MACHINES[i];
 			ln.at(m.p, q);
 			mAt[i] = [q[0], q[1]];
 			mScale[i] = ln.scale(q[2]);
-			// shown only if its light and the widest ring round it stay inside the frame
+			// shown only if its light and the widest ring round it (as drawn, with its stroke) stay inside the frame
 			const sc = mScale[i];
 			let ok = inb(q[0], q[1], Math.max(10, clamp(0.9 * sc, 5, 22) + 2));
-			for (let s = 0; ok && s < 8; s++) {
-				const th = (s / 8) * Math.PI * 2;
-				ln.at([m.p[0] + 6 * Math.cos(th), m.roof + 0.2, m.p[2] + 6 * Math.sin(th)], r);
-				ok = inb(r[0], r[1], 3);
+			const pad = 2 + clamp(0.12 * sc, 0.8, 2.2);
+			for (let s = 0; ok && s < 24; s++) {
+				const th = (s / 24) * Math.PI * 2;
+				ok = sees(ln, m.p[0] + 6 * Math.cos(th), m.roof + 0.2, m.p[2] + 6 * Math.sin(th), pad);
 			}
 			if (ok) shown.push(i);
-		});
+		}
 		const rand = seeded(42);
 		grains = [];
 		for (const m of shown)
 			for (let k = 0; k < 9; k++)
 				grains.push({ m, at: 0.05 + 0.5 * rand(), dx: (rand() - 0.5) * 7, dz: (rand() - 0.5) * 7, lift: 8 + 10 * rand(), r: 0.6 + 0.6 * rand() });
-		ln.at([alongX(0), yOf(shape(hour)), alongZ(0)], q);
+		// the present: the reading measured at this hour, as its stalk shows it
+		const p0 = [alongX(0), yOf(measured(hour)), alongZ(0)];
+		ln.at(p0, q);
 		now = [q[0], q[1]];
 		lw = clamp(0.16 * ln.scale(q[2]), 1.3, 3);
 		nowIn = inb(now[0], now[1], 16 * lw * 1.2 + 2);
 		// the decisions' paths: a curve through the air from the present over the roofs to each machine,
 		// as high as the box allows (straight if no curve fits)
-		const p0 = [alongX(0), yOf(shape(hour)), alongZ(0)];
 		const P = [0, 0, 0];
 		arcs = MACHINES.map((m) => {
 			const out = new Float32Array(ARC * 2);
@@ -244,7 +311,6 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 	/** the stalks, the measured line, the present and the band, drawn into one depth's range */
 	const curtain = (c: CanvasRenderingContext2D, ln: Lens, bin: number, slide: number, unroll: number, swell: number, grow: number, bandA: number) => {
 		let any = false;
-		const zAt = (i: number) => i - slide;
 		// the stalks of the hours measured, and the present's (brighter), which grows as its reading comes in;
 		// the oldest goes out at the near end as the hours step
 		c.lineCap = 'round';
@@ -253,7 +319,7 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 			const g = i === 0 ? grow : 1;
 			if (a < 0.02 || g < 0.02) continue;
 			P3[1] = 0;
-			along(zAt(i));
+			along((i - slide));
 			ln.at(P3, q);
 			if (binOf(q[2]) !== bin) continue;
 			any = true;
@@ -282,8 +348,8 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 		for (let i = -PAST; i < 0; i++) {
 			const a = (i === -PAST ? 1 - ease(slide) : 1) * (i === -1 ? grow : 1);
 			if (a < 0.02) continue;
-			const za = zAt(i);
-			const zb = zAt(i + 1);
+			const za = (i - slide);
+			const zb = (i + 1 - slide);
 			along((za + zb) / 2);
 			P3[1] = 0;
 			ln.at(P3, q);
@@ -293,7 +359,8 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 			P3[1] = yOf(measured(hour + i));
 			along(za);
 			ln.at(P3, q);
-			P3[1] = yOf(measured(hour + i + 1));
+			// the piece into the present reaches its stalk's top as it grows
+			P3[1] = yOf(measured(hour + i + 1)) * (i === -1 ? grow : 1);
 			along(zb);
 			ln.at(P3, r);
 			if (!inb(q[0], q[1], 3) || !inb(r[0], r[1], 3)) continue;
@@ -305,8 +372,8 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 		// the hours' line on the paving under them, the stalks' feet on it, out under the band into the haze
 		c.lineWidth = lw * 0.7;
 		for (let i = -PAST; i < AHEAD; i++) {
-			const za = zAt(i);
-			const zb = zAt(i + 1);
+			const za = (i - slide);
+			const zb = (i + 1 - slide);
 			P3[1] = 0;
 			along((za + zb) / 2);
 			ln.at(P3, q);
@@ -329,8 +396,8 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 		for (let i = 0; i < AHEAD; i++) {
 			if (i >= reach) break;
 			const k1 = Math.min(i + 1, reach);
-			const za = zAt(i);
-			const zb = zAt(k1);
+			const za = (i - slide);
+			const zb = (k1 - slide);
 			P3[1] = 0;
 			along((za + zb) / 2);
 			ln.at(P3, q);
@@ -383,20 +450,18 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 	};
 	const QP = [0, 0, 0, 0, 0, 0, 0, 0];
 	/** four corners in the axis' plane: (za, upper a), (zb, upper b), (zb, lower b), (za, lower a), as box points */
+	const corner = (ln: Lens, k: number, z: number, load: number) => {
+		P3[1] = yOf(clamp(load, 0, 1.2));
+		along(z);
+		ln.at(P3, q);
+		QP[2 * k] = q[0];
+		QP[2 * k + 1] = q[1];
+	};
 	const quad = (ln: Lens, za: number, zb: number, ua: number, ub: number, lb: number, la: number) => {
-		const c = [
-			[za, ua],
-			[zb, ub],
-			[zb, lb],
-			[za, la]
-		] as const;
-		for (let k = 0; k < 4; k++) {
-			P3[1] = yOf(clamp(c[k][1], 0, 1.2));
-			along(c[k][0]);
-			ln.at(P3, q);
-			QP[2 * k] = q[0];
-			QP[2 * k + 1] = q[1];
-		}
+		corner(ln, 0, za, ua);
+		corner(ln, 1, zb, ub);
+		corner(ln, 2, zb, lb);
+		corner(ln, 3, za, la);
 		return QP;
 	};
 
@@ -450,7 +515,8 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 		if (!nowIn) return;
 		front.save();
 		front.fillStyle = INK;
-		for (const g of grains) {
+		for (let gi = 0; gi < grains.length; gi++) {
+			const g = grains[gi];
 			const k = dim ? g.at + 0.35 : clamp((p - g.at * (T.rise[1] - T.rise[0]) * 0.6) / ((T.rise[1] - T.rise[0]) * 0.55));
 			if (!dim && (k <= 0 || k >= 1)) continue;
 			const a = mAt[g.m];
@@ -481,11 +547,12 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 		front.lineCap = 'round';
 		front.lineWidth = lw;
 		const n = shown.length;
-		shown.forEach((m, j) => {
+		for (let j = 0; j < n; j++) {
+			const m = shown[j];
 			const kk = clamp((k - (j / n) * 0.4) / 0.6);
-			if (kk <= 0) return;
+			if (kk <= 0) continue;
 			const path = arcs[m];
-			if (!path) return;
+			if (!path) continue;
 			const e = ease(kk) * (ARC - 1);
 			const last = Math.floor(e);
 			front.globalAlpha = 0.75 * fade;
@@ -497,17 +564,20 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 				front.lineTo(path[2 * last] + (path[2 * last + 2] - path[2 * last]) * f, path[2 * last + 1] + (path[2 * last + 3] - path[2 * last + 1]) * f);
 			}
 			front.stroke();
-		});
+		}
 		front.restore();
 	};
-	/** a ring of light on each roof the decision has reached (k: 0–1 of the decisions' growth, then holding) */
-	const rings = (k: number, fade: number) => {
+	/** a ring of light on each roof the decision has reached, opening from the moment its line arrives
+	 *  (p: the time in the turn, s; or all open, for the still) */
+	const rings = (p: number, fade: number, all: boolean) => {
 		if (!lens || fade < 0.02) return;
 		front.save();
 		const n = shown.length;
-		shown.forEach((m, j) => {
-			const reached = clamp((k - (j / n) * 0.4 - 0.6) / 0.25);
-			if (reached <= 0) return;
+		for (let j = 0; j < n; j++) {
+			const m = shown[j];
+			const arrive = T.down[0] + ((j / n) * 0.4 + 0.6) * (T.down[1] - T.down[0]);
+			const reached = all ? 1 : clamp((p - arrive) / RING);
+			if (reached <= 0) continue;
 			const M = MACHINES[m];
 			// a ring on the roof round the machine, in perspective (a circle of 3–6 m), its light warm
 			const rad = 3 + 3 * reached;
@@ -528,7 +598,7 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 			// and the machine's own light
 			const a = mAt[m];
 			light(a[0], a[1], clamp(0.9 * mScale[m], 5, 22), fade * reached);
-		});
+		}
 		front.restore();
 	};
 	/** the cut block's floors taking the decision's cool, floor by floor from the top */
@@ -565,7 +635,7 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 			layered(lens, view, 0, 1, 0.5, 1, 1);
 			rise(0, 1);
 			down(1, 0.55);
-			rings(1, 1);
+			rings(0, 1, true);
 			cool(0.7);
 			return;
 		}
@@ -573,17 +643,17 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 		const slide = ease(span(p, T.step));
 		const unroll = ease(span(p, T.unroll));
 		// the band is there from its unrolling until the hour steps on (it goes out as the hours slide)
-		const bandA = p < T.unroll[0] ? 0 : 1 - ease(span(p, [T.step[0], T.step[0] + 0.8]));
+		const bandA = p < T.unroll[0] ? 0 : 1 - ease(span(p, BAND_OUT));
 		const swell = bump(p, T.swell[0], T.swell[1]);
-		const grow = ease(span(p, [1.5, 2.4]));
+		const grow = ease(span(p, GROW));
 		layered(lens, view, slide, unroll, swell, grow, bandA);
 		rise(p, 0);
 		swellAt(swell);
 		const d = span(p, T.down);
-		const dFade = 1 - ease(span(p, [6.4, 7.6]));
+		const dFade = 1 - ease(span(p, DOWN_OUT));
 		if (d > 0) {
 			down(d, dFade);
-			rings(clamp(d * 1.25), dFade);
+			rings(p, dFade, false);
 		}
 		cool(bump(p, T.cool[0], T.cool[1]));
 	};
@@ -610,6 +680,8 @@ export const makeAIWarm: MakePainter = ({ front, frame }) => {
 				hour += 1;
 				layout(view, lens);
 			}
+			st.clock = clock;
+			st.hour = hour;
 			draw(clock, false);
 		},
 		still() {
