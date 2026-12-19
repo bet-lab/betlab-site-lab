@@ -31,8 +31,10 @@ const DT = ROOM - AIR;
 // surface, is no more than (ROOM − 0) / (that heat): its U is then at least U_MELT.
 const SNOW = { depth: 0.05, density: 100, latent: 334e3, hours: 12, k: 0.08 };
 const R_SE = 0.04;
+/** The snow's own resistance (m²K/W). */
+const R_SNOW = SNOW.depth / SNOW.k;
 const MELT = (SNOW.density * SNOW.depth * SNOW.latent) / (SNOW.hours * 3600);
-const UP = (0 - AIR) / (SNOW.depth / SNOW.k + R_SE);
+const UP = (0 - AIR) / (R_SNOW + R_SE);
 const U_MELT = 1 / (ROOM / (MELT + UP) + R_SE);
 /** The heat a roof loses now with its surface open to the air (W/m²), at or above which its snow has
  *  gone by morning. */
@@ -55,9 +57,20 @@ const ROOFS = [
  *  (10 cm of timber more), the shop's roof of 50 mm insulated panels (round its flue apart), the newer
  *  roofs (180 mm). */
 const COVERED = [0.9, 0.55, 0.18];
-/** Heat lost now through each roof whose snow has gone, and through those still under it (W/m²). */
+/** Heat lost now through a roof still under its snow (W/m²), by the same balance as the threshold:
+ *  the snow adds its resistance between the roof and the air, but the roof's face under it cannot be
+ *  warmer than 0 °C. Where the snow alone would hold it warmer, the face sits at 0 °C, melting the
+ *  snow from below without taking it all by morning, and the roof loses what the rooms send through
+ *  it to that face. */
+const underSnow = (u: number) => {
+	const q = DT / (1 / u + R_SNOW);
+	const face = AIR + q * (R_SNOW + R_SE);
+	return face <= 0 ? q : ROOM / (1 / u - R_SE);
+};
+/** Heat lost now through each roof whose snow has gone (its face open to the air), and through those
+ *  still under it (W/m²). */
 const BARE_Q = ROOFS.map((r) => r.U * DT);
-const COVERED_Q = COVERED.map((u) => u * DT);
+const COVERED_Q = COVERED.map(underSnow);
 /** The colour's depth: already plain to see at the melt threshold, full at TOP. */
 const TOP = 80;
 const depthOf = (q: number) => 0.2 + 0.8 * clamp((q - Q_MELT) / (TOP - Q_MELT));
@@ -86,8 +99,14 @@ const frag = () =>
 uniform float uDepth[5]; // the colour's depth on each roof (index: the data texture's blue × 5)
 uniform float uMean[5];  // each roof's mean lightness in the photograph
 uniform float uOn;       // how far the colour has come in (0 the bare film … 1), after a beat
-// Its colour comes with the line alone (glsl.ts).
-float haloGate(vec2 q) { return 1.0; }
+// In look b the colour's light spills round it (glsl.ts): only from the roofs that take the colour,
+// not from the ring the flue melted, and only where and when the colour itself has come (uOn).
+float haloGate(vec2 q) {
+	ivec2 n = textureSize(uData, 0);
+	int id = int(texelFetch(uData, clamp(ivec2(q * vec2(n)), ivec2(0), n - 1), 0).b * 5.0 + 0.5);
+	if (id <= ${FLUE}) return 0.0;
+	return smoothstep(-0.03, 0.03, min(uRead, uOn) * 1.22 - 0.11 - textureLod(uDataBlur, q, 3.2).g);
+}
 // The colour on a melted roof: its lightness set by the depth, with the roofing's own shading kept
 // on it; its chroma, the depth. (In another look, that look's way of laying a colour on.)
 vec3 heat(vec3 c, float amt, int id) {
