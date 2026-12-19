@@ -127,6 +127,9 @@ const way = (): Way => {
 
 /** The ways with a photograph of their own, by the address's letter. */
 const OWN_WAYS: Record<string, Way> = Object.fromEntries(Object.entries(WAYS).filter(([, w]) => w.own));
+
+/** Whether the way `v` stands on a photograph (and so a still) of its own. */
+export const openOwnStill = (v: string) => Object.hasOwn(OWN_WAYS, v);
 /** Lines the page runs as it is read, right after the frame's two pictures. The page is written out
  *  ahead of time, without the address, and keeps the pictures it finds when it starts to run: a way
  *  with a photograph of its own (`own`) puts its stem in their place there, before the frame is drawn,

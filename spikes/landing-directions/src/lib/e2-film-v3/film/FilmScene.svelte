@@ -244,8 +244,10 @@
 				told = untrack(() => site.lang);
 				reading = run.reading(untrack(() => site.lang));
 			}
-			if (moving && isSeen() && untrack(() => live) && document.visibilityState === 'visible') raf = requestAnimationFrame(draw);
-			else video?.pause();
+			// (A run may have asked for a frame while this one was drawn: one chain of frames, not two.)
+			if (moving && isSeen() && untrack(() => live) && document.visibilityState === 'visible') {
+				if (!raf) raf = requestAnimationFrame(draw);
+			} else video?.pause();
 		};
 		const kick = () => {
 			if (gl && run && !raf) {

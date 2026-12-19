@@ -1,24 +1,26 @@
 // What a frame shows, for someone who cannot see it: the scene's own description, or, when the
 // address asks for another version of the scene (TRIALS), that version's — but for the frame's still
-// picture, a version without stills of its own is described as the scene's still it shows.
+// picture, a version without a still of its own is described as the scene's still it shows.
 import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { envTrialAlt } from './scenes/env-trial.js';
-import { openTrialAlt } from './scenes/open.js';
+import { openOwnStill, openTrialAlt } from './scenes/open.js';
 import type { SceneId } from './types.js';
 
-/** Each scene's versions by the letter its parameter takes. */
-const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Text>; stills?: 'scene' }>> = {
-	open: { key: 'open', alts: openTrialAlt },
-	ai: { key: 'ai', alts: aiTrialAlt, stills: 'scene' },
-	environment: { key: 'env', alts: envTrialAlt, stills: 'scene' }
+/** Each scene's versions by the letter its parameter takes, and which of them have a still of their
+ *  own (the rest show the scene's). */
+const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Text>; ownStill: (v: string) => boolean }>> = {
+	open: { key: 'open', alts: openTrialAlt, ownStill: openOwnStill },
+	ai: { key: 'ai', alts: aiTrialAlt, ownStill: () => false },
+	environment: { key: 'env', alts: envTrialAlt, ownStill: () => false }
 };
 
 /** The description of the frame `id` under the address's query `search`; `still`: of its still
  *  picture (a page's tile, or where the canvas cannot draw). */
 export const altOf = (id: SceneId, search: string, still = false): Text => {
 	const trial = TRIAL_ALTS[id];
-	const v = trial && !(still && trial.stills === 'scene') ? new URLSearchParams(search).get(trial.key) : null;
-	return trial && v && Object.hasOwn(trial.alts, v) ? trial.alts[v] : pictures[id];
+	const v = trial ? new URLSearchParams(search).get(trial.key) : null;
+	if (!trial || !v || !Object.hasOwn(trial.alts, v) || (still && !trial.ownStill(v))) return pictures[id];
+	return trial.alts[v];
 };

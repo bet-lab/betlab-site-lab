@@ -332,6 +332,9 @@ export class Flow {
 	/** A size the layers could not be made at, and when to try it again. */
 	private failed = '';
 	private retry = 0;
+	private retryTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Ask for one more frame (a frame held still draws only when asked). */
+	private again: () => void;
 
 	private n: number;
 	private pos: Float32Array;
@@ -349,6 +352,7 @@ export class Flow {
 		this.map = upright ?? [0, 0, 1, 1];
 		this.upright = !!upright;
 		this.calm = calm;
+		this.again = again;
 		// A phone held upright sees half the photograph's width: half the specks.
 		this.n = upright ? 1700 : 3200;
 		this.pos = new Float32Array(this.n * 3);
@@ -568,9 +572,9 @@ export class Flow {
 	// -------------------------------------------------------------- the layers
 
 	/** The two layers at w × h, empty, in the format the context draws into (half floats; eight bits
-	 *  if it will not after all), on the layer's unit and their framebuffers bound in turn; and whether
-	 *  the context could draw into them at all. */
-	private alloc(w: number, h: number): [(WebGLTexture | null)[], (WebGLFramebuffer | null)[], boolean] {
+	 *  if it will not after all), on the layer's unit and their framebuffers bound in turn; whether the
+	 *  context could draw into them at all; and whether they are half floats. */
+	private alloc(w: number, h: number, half = this.half): [(WebGLTexture | null)[], (WebGLFramebuffer | null)[], boolean, boolean] {
 		const gl = this.gl;
 		const tex: (WebGLTexture | null)[] = [];
 		const fbo: (WebGLFramebuffer | null)[] = [];
@@ -579,30 +583,39 @@ export class Flow {
 			const t = gl.createTexture();
 			gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
 			gl.bindTexture(gl.TEXTURE_2D, t);
-			if (this.half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+			if (half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
 			else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 			const f = gl.createFramebuffer();
-			gl.bindFramebuffer(gl.FRAMEBUFFER, f);
-			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
-			if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) whole = false;
-			gl.clearColor(0, 0, 0, 0);
-			gl.clear(gl.COLOR_BUFFER_BIT);
 			tex.push(t);
 			fbo.push(f);
+			// (A lost context makes nothing; what it gives back is built again when it is restored.)
+			if (gl.isContextLost()) continue;
+			// No handle, no layer: a null framebuffer would bind the canvas's own, which may pass.
+			if (!t || !f) {
+				whole = false;
+				continue;
+			}
+			gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+			if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+				whole = false;
+				continue;
+			}
+			gl.clearColor(0, 0, 0, 0);
+			gl.clear(gl.COLOR_BUFFER_BIT);
 		}
-		if (!whole && this.half) {
+		if (!whole && half) {
 			for (let i = 0; i < 2; i++) {
 				gl.deleteTexture(tex[i]);
 				gl.deleteFramebuffer(fbo[i]);
 			}
-			this.half = false;
-			return this.alloc(w, h);
+			return this.alloc(w, h, false);
 		}
-		return [tex, fbo, whole];
+		return [tex, fbo, whole, half];
 	}
 
 	/** The layer pair's own textures and framebuffers let go (the kept still, if one of them, kept). */
@@ -631,21 +644,27 @@ export class Flow {
 		const k = Math.min(1, lim / Math.max(w, h), Math.sqrt(7e6 / (w * h)));
 		w = Math.max(2, Math.round(w * k));
 		h = Math.max(2, Math.round(h * k));
-		if (w === this.w && h === this.h) return;
+		if (w === this.w && h === this.h) {
+			this.k = k;
+			return;
+		}
 		// A size the context would not draw into is tried again now and then, not every frame.
 		const size = `${w}x${h}`;
 		if (size === this.failed && performance.now() < this.retry) return;
 		const a = gl.getParameter(gl.ACTIVE_TEXTURE);
 		const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-		const [tex, fbo, whole] = this.alloc(w, h);
+		const [tex, fbo, whole, half] = this.alloc(w, h);
 		if (!whole) {
-			// Keep the layers there are (and the size they are), and try again later.
+			// Keep the layers there are (and the size they are), and try again in a second — asking for
+			// the frame then, as a frame held still is not drawn again by itself.
 			for (let i = 0; i < 2; i++) {
 				gl.deleteTexture(tex[i]);
 				gl.deleteFramebuffer(fbo[i]);
 			}
 			this.failed = size;
 			this.retry = performance.now() + 1000;
+			clearTimeout(this.retryTimer);
+			this.retryTimer = setTimeout(() => this.again(), 1000);
 			gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
 			gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
 			gl.bindTexture(gl.TEXTURE_2D, this.tex[this.cur]);
@@ -653,6 +672,8 @@ export class Flow {
 			return;
 		}
 		this.failed = '';
+		clearTimeout(this.retryTimer);
+		this.half = half;
 		this.k = k;
 		if (this.w > 0) {
 			gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[this.cur]);
@@ -734,7 +755,8 @@ export class Flow {
 		const act = gl.getParameter(gl.ACTIVE_TEXTURE);
 		this.fit();
 		const flowing = this.field.update(now, dt, this.calm);
-		if (this.masks.ready && flowing) {
+		// Nothing is drawn before the layers have a size of their own (a still run into none would be held).
+		if (this.masks.ready && flowing && this.w > 0) {
 			if (!this.run) {
 				// Run ahead: with motion reduced, long enough for the traces to stand whole; moving, a
 				// little, so the room is already flowing when it is first seen.
@@ -767,6 +789,7 @@ export class Flow {
 
 	dispose() {
 		const gl = this.gl;
+		clearTimeout(this.retryTimer);
 		this.masks.dispose();
 		if (gl === noGL) return;
 		gl.deleteProgram(this.seg);
