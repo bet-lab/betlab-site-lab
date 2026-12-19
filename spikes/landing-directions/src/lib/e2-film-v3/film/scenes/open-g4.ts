@@ -146,12 +146,15 @@ float field(float x, float z, float t, float mpp) {
 		float h = hash(vec2(c, 7.0));
 		float cx = (c + 0.5) * S + (h - 0.5) * 0.5 + 0.15 * sin(z * 0.13 + h * 6.28 + t * 0.2);
 		float q = y / L + h * 5.1;
-		for (int k = 0; k < 2; k++) {
-			float cell = floor(q) + float(k) - (fract(q) < 0.5 ? 1.0 : 0.0);
+		// the cell the point is in and those above and below it: a dash in a cell not looked at is at least 3.9 m
+		// away, where even the longest tail (capped at 1.6 m, which only coarse screens reach) has faded to
+		// under 0.3 %, so no dash is cut off as the cells change
+		for (int k = -1; k <= 1; k++) {
+			float cell = floor(q) + float(k);
 			float r = hash(vec2(c, cell));
 			float dy = (q - cell - 0.5 - (r - 0.5) * 0.4) * L;
 			float dx = x - cx - (hash(vec2(cell, c)) - 0.5) * 0.3;
-			float wx = max(0.13, 0.9 * mpp), wy = max(0.45, 2.5 * mpp) * (dy > 0.0 ? 1.0 : 2.6);
+			float wx = min(max(0.13, 0.9 * mpp), 0.5), w0 = min(max(0.45, 2.5 * mpp), 1.25), wy = dy > 0.0 ? w0 : min(2.6 * w0, 1.6);
 			s = max(s, exp(-dx * dx / (wx * wx) - dy * dy / (wy * wy)) * step(0.4, r) * (0.65 + 0.35 * r));
 		}
 	}

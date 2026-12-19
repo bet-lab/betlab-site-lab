@@ -563,6 +563,16 @@
 			margin-top: 0;
 		}
 	}
+	/* A standing section is some 60 px taller than the other charts, and the frame gives that height up: below
+	   812 px it would push the tower's top in under the header, so there it gives way sooner. */
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 811px) {
+		.stand .panel :global(svg) {
+			display: none;
+		}
+		.stand .panel :global(dl) {
+			margin-top: 0;
+		}
+	}
 	@media (max-width: 900px) {
 		.papers,
 		.two {
