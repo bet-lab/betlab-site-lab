@@ -24,6 +24,7 @@
 		near = true,
 		eager = false,
 		alt = '',
+		stillAlt,
 		bare = false,
 		driven = false,
 		drift = 0,
@@ -39,6 +40,8 @@
 		eager?: boolean;
 		/** What the frame shows, for someone who cannot see it. */
 		alt?: string;
+		/** What its still shows, where that is not `alt` (in its place where the canvas cannot draw). */
+		stillAlt?: string;
 		/** Show the photograph before its reading until the canvas draws (a frame whose reading arrives on screen). */
 		bare?: boolean;
 		/** `near` and `live` alone decide (frames stacked in one pinned stage). */
@@ -82,6 +85,9 @@
 		void site.search;
 		return { wide: media(shows ? photo(scene) : still(scene)), tall: media(shows ? photo(scene, true) : still(scene, 'p')) };
 	});
+	/** What the picture on the page shows until the canvas draws over it (or where it cannot): the still,
+	 *  which may not be the trial version's own (stillAlt), so it is described as it is. */
+	const altNow = $derived(stillAlt !== undefined && (failed || !drawn) ? stillAlt : alt);
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -563,12 +569,12 @@
 	<img
 		class="wide"
 		src={pics.wide}
-		{alt}
+		alt={altNow}
 		fetchpriority={eager ? 'high' : 'auto'}
 		loading={eager ? 'eager' : 'lazy'}
 		decoding="async"
 	/>
-	<img class="tall" src={pics.tall} {alt} loading="lazy" decoding="async" />
+	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{#if scene === 'open'}{@html openEarly()}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}

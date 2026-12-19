@@ -130,7 +130,7 @@ const SEG_VS = `#version 300 es
 in vec2 aCorner;  // along the step (0 … 1), across it (-1 … 1)
 in vec3 aFrom;    // the speck a frame ago, room metres
 in vec3 aTo;      // the speck now
-in vec2 aSA;      // its air on the temperature scale (0 … 1), its opacity
+in vec3 aSA;      // its air on the temperature scale (0 … 1), its opacity, how long its trace lasts (0 … 1)
 uniform vec4 uMapL; // the part of the wide photograph the layer covers
 uniform vec2 uSize; // the layer, pixels
 uniform float uPx;  // a trace's width at the reference depth, layer pixels
@@ -143,6 +143,7 @@ flat out float vAl;
 flat out float vS;
 flat out float vFog;
 flat out float vZ;
+flat out float vLong;
 // The photograph's camera (env-cam.ts): a room point to the wide photograph, and its depth.
 vec3 proj(vec3 q) {
 	float dy = q.y - ${CAM.h.toFixed(5)};
@@ -179,6 +180,7 @@ void main() {
 	vS = aSA.x;
 	vFog = fog;
 	vZ = aTo.z;
+	vLong = aSA.z;
 	gl_Position = vec4(P.x / uSize.x * 2.0 - 1.0, 1.0 - P.y / uSize.y * 2.0, 0.0, 1.0);
 }`;
 
@@ -193,6 +195,7 @@ flat in float vAl;
 flat in float vS;
 flat in float vFog;
 flat in float vZ;
+flat in float vLong;
 uniform sampler2D uMask; // the wide photograph's mask: blue 1 the person and desk, 0.5 the curtain
 uniform sampler2D uNear; // the person's, the desk's and the lamp's part of it, widened
 out vec4 o;
@@ -202,13 +205,14 @@ void main() {
 	float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
 	float d = length(pa - ba * h);
 	float a = vAl * clamp(vW * 0.5 + 0.5 - d, 0.0, 1.0);
-	// Nothing over the person, the desk or the lamp, at any depth; behind the curtain, veiled.
-	a *= 1.0 - smoothstep(0.3, 0.6, texture(uNear, vWide).r);
+	// Nothing over the person, the desk or the lamp, at any depth (the widened mask, and the mask's
+	// own part for them should the widened one be missing); behind the curtain, veiled.
 	float m = texture(uMask, vWide).b;
+	a *= 1.0 - max(smoothstep(0.3, 0.6, texture(uNear, vWide).r), smoothstep(0.6, 0.85, m));
 	float veil = smoothstep(0.3, 0.42, m) * (1.0 - smoothstep(0.58, 0.7, m));
 	a *= 1.0 - 0.65 * veil * step(${BEHIND_CURTAIN.toFixed(2)}, vZ);
 	if (a < 0.002) discard;
-	o = vec4(vS * a, vFog * a, 0.0, a);
+	o = vec4(vS * a, vFog * a, vLong * a, a);
 }`;
 
 /** A whole-layer pass (three corners made from their index, no buffer). */
@@ -217,19 +221,39 @@ void main() {
 	vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
 	gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
-/** The layer of a frame ago, faded: by `uKeep`, and by `uLess` more, so the faintest goes to nought
- *  instead of lingering (eight bits would hold it). What a trace holds besides its opacity is
- *  scaled with it, so its colour does not drift as it fades. */
+/** The layer of a frame ago, faded: by `uKeep` (a trace of slow warm air by `uKeepLong`, its share
+ *  of each kept in blue), and by `uLess` more, so the faintest goes to nought instead of lingering.
+ *  What a trace holds besides its opacity is scaled with it, so its colour does not drift as it fades.
+ *  An eight-bit layer (`uSteps` 255) is faded a whole step at the least each frame, so it goes to
+ *  nought at any frame rate (at 120 Hz the fall in a frame is less than half a step, and rounding
+ *  would hold it). `uCopy`: carry the layer over to one of another size, unfaded. */
 const FADE_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uPrev;
 uniform float uKeep;
+uniform float uKeepLong;
 uniform float uLess;
+uniform float uSteps;
+uniform float uCopy;
+uniform vec2 uOut;
 out vec4 o;
 void main() {
+	if (uCopy > 0.5) {
+		o = texture(uPrev, gl_FragCoord.xy / uOut);
+		return;
+	}
 	vec4 c = texelFetch(uPrev, ivec2(gl_FragCoord.xy), 0);
-	float a = max(c.a * uKeep - uLess, 0.0);
-	o = c.a > 0.0 ? vec4(c.rgb * (a / c.a), a) : vec4(0.0);
+	if (c.a <= 0.0) {
+		o = vec4(0.0);
+		return;
+	}
+	float lasting = clamp(c.b / c.a, 0.0, 1.0);
+	float a = max(c.a * mix(uKeep, uKeepLong, lasting) - uLess * mix(1.0, 0.3, lasting), 0.0);
+	if (uSteps > 0.0) {
+		float n = floor(c.a * uSteps + 0.5);
+		a = max(min(floor(a * uSteps + 0.5), n - 1.0), 0.0) / uSteps;
+	}
+	o = vec4(c.rgb * (a / c.a), a);
 }`;
 
 function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
@@ -266,10 +290,12 @@ function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
 
 // ---------------------------------------------------------------- the traces
 
-/** How long a trace lasts behind its speck (s): its opacity falls by e in this time. */
+/** How long a trace lasts behind its speck (s): its opacity falls by e in this time. The slow warm
+ *  air over the person keeps its trace longer, so its rise reads as a strand rather than a dot. */
 const TAU = 1.6;
-/** Per speck: where it was, where it is (m), its air on the scale, its opacity. */
-const STRIDE = 8;
+const TAU_LONG = 4.2;
+/** Per speck: where it was, where it is (m), its air on the scale, its opacity, how long it lasts. */
+const STRIDE = 9;
 
 /** The specks, the field they read, and the two layers the traces pass between. */
 export class Flow {
@@ -292,10 +318,20 @@ export class Flow {
 	private masks: Masks;
 	private field = new Field();
 	private map: readonly number[];
+	private upright: boolean;
 	private calm: boolean;
+	/** The layers' format: half floats where the context can draw into them, else eight bits (faded
+	 *  knowing their steps: FADE_FS). */
+	private half = false;
 	/** The traces stand already run (motion reduced: once, then held; moving: the first frames are
 	 *  run ahead, so the room is seen already flowing). */
 	private run = false;
+	/** With motion reduced, the traces as they stood when first run: a new size is resampled from
+	 *  this, not from the last resample, so the still does not soften as the window is resized. */
+	private still: WebGLTexture | null = null;
+	/** A size the layers could not be made at, and when to try it again. */
+	private failed = '';
+	private retry = 0;
 
 	private n: number;
 	private pos: Float32Array;
@@ -311,6 +347,7 @@ export class Flow {
 		this.gl = gl;
 		this.main = main;
 		this.map = upright ?? [0, 0, 1, 1];
+		this.upright = !!upright;
 		this.calm = calm;
 		// A phone held upright sees half the photograph's width: half the specks.
 		this.n = upright ? 1700 : 3200;
@@ -330,7 +367,9 @@ export class Flow {
 			throw e;
 		}
 		for (const n of ['uMapL', 'uSize', 'uPx', 'uMask', 'uNear']) this.loc[n] = gl.getUniformLocation(this.seg, n);
-		for (const n of ['uPrev', 'uKeep', 'uLess']) this.loc['f' + n] = gl.getUniformLocation(this.fade, n);
+		for (const n of ['uPrev', 'uKeep', 'uKeepLong', 'uLess', 'uSteps', 'uCopy', 'uOut']) this.loc['f' + n] = gl.getUniformLocation(this.fade, n);
+		// Drawing into half floats (and blending there) comes with either extension.
+		this.half = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
 		const keepVao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 		const keepBuf = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
 		this.empty = gl.createVertexArray();
@@ -349,7 +388,7 @@ export class Flow {
 		for (const [name, size, off] of [
 			['aFrom', 3, 0],
 			['aTo', 3, 3],
-			['aSA', 2, 6]
+			['aSA', 3, 6]
 		] as const) {
 			const l = at(name);
 			if (l < 0) continue;
@@ -360,28 +399,22 @@ export class Flow {
 		gl.bindVertexArray(keepVao);
 		gl.bindBuffer(gl.ARRAY_BUFFER, keepBuf);
 		const keepActive = gl.getParameter(gl.ACTIVE_TEXTURE);
-		for (let i = 0; i < 2; i++) {
-			const t = gl.createTexture();
-			this.tex[i] = t;
-			gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
-			gl.bindTexture(gl.TEXTURE_2D, t);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 2, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-			this.fbo[i] = gl.createFramebuffer();
-		}
+		const keepFb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+		// Two empty pixels' worth until the canvas's size is known (fit).
+		[this.tex, this.fbo] = this.alloc(2, 2);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, keepFb);
 		gl.activeTexture(keepActive);
 		gl.uniform1i(gl.getUniformLocation(main, 'uLayer'), UNIT_LAYER);
 	}
 
 	// -------------------------------------------------------------- the specks
 
-	/** Whether a room point is seen in the frame (and not too near the camera). */
+	/** Whether a room point is seen in the frame (and not too near the camera, nor under the page's
+	 *  words at the frame's lower left, where a trace gives way: a speck is set where it will show). */
 	private seen(x: number, y: number, z: number) {
 		const p = project(x, y, z, this.p3);
 		const m = this.map;
+		if (!this.upright && p[1] > 0.79 && p[0] < 0.5) return false;
 		return p[2] > 5.9 && p[0] > m[0] + 0.004 && p[0] < m[0] + m[2] - 0.004 && p[1] > 0.06 && p[1] < 0.97;
 	}
 
@@ -435,11 +468,12 @@ export class Flow {
 				x = ROOM.R - 0.05 - 0.55 * r();
 				y = 0.03 + 1.22 * r();
 				z = GAP.z0 + (GAP.z1 - GAP.z0) * r();
-			} else if (k < 0.82) {
+			} else if (k < 0.86) {
+				// most from just over the head, so the rise is seen to start at the person
 				x = PERSON[0] - 0.08 + (PERSON[1] - PERSON[0] + 0.16) * r();
-				y = PERSON[3] + 0.02 + 1.25 * r();
+				y = PERSON[3] + 0.02 + 1.25 * r() ** 1.6;
 				z = PERSON[4] - 0.08 + (PERSON[5] - PERSON[4] + 0.16) * r();
-			} else if (k < 0.87) {
+			} else if (k < 0.91) {
 				x = LAMP[0] - 0.1 + 0.2 * r();
 				y = LAMP[1] + 0.1 + 1.35 * r();
 				z = LAMP[2] - 0.1 + 0.2 * r();
@@ -464,6 +498,7 @@ export class Flow {
 		this.data[d + 1] = this.data[d + 4] = y;
 		this.data[d + 2] = this.data[d + 5] = z;
 		this.data[d + 7] = 0;
+		this.data[d + 8] = 0;
 	}
 
 	/** Inside the room's air (not in a wall, the person or the desk). */
@@ -515,6 +550,8 @@ export class Flow {
 			const a = this.age[i];
 			const env = clamp(a / 0.5) * clamp((this.life[i] - a) / 0.8);
 			const quick = Math.max(clamp((sp - 0.05) / 0.25), 0.8 * clamp((Math.abs(s2[3] - 23.8) - 0.2) / 1.0));
+			// Slow warm air (the rise over the person and the lamp) keeps its trace longer.
+			const lasting = clamp((s2[3] - 24.0) / 0.6) * (1 - clamp((sp - 0.12) / 0.15));
 			const d = i * STRIDE;
 			data[d] = x;
 			data[d + 1] = y;
@@ -524,13 +561,62 @@ export class Flow {
 			data[d + 5] = nz;
 			data[d + 6] = onScale(s2[3]);
 			data[d + 7] = env * (0.03 + 0.62 * quick);
+			data[d + 8] = lasting;
 		}
 	}
 
 	// -------------------------------------------------------------- the layers
 
+	/** The two layers at w × h, empty, in the format the context draws into (half floats; eight bits
+	 *  if it will not after all), on the layer's unit and their framebuffers bound in turn; and whether
+	 *  the context could draw into them at all. */
+	private alloc(w: number, h: number): [(WebGLTexture | null)[], (WebGLFramebuffer | null)[], boolean] {
+		const gl = this.gl;
+		const tex: (WebGLTexture | null)[] = [];
+		const fbo: (WebGLFramebuffer | null)[] = [];
+		let whole = true;
+		for (let i = 0; i < 2; i++) {
+			const t = gl.createTexture();
+			gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
+			gl.bindTexture(gl.TEXTURE_2D, t);
+			if (this.half) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+			else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			const f = gl.createFramebuffer();
+			gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+			if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) whole = false;
+			gl.clearColor(0, 0, 0, 0);
+			gl.clear(gl.COLOR_BUFFER_BIT);
+			tex.push(t);
+			fbo.push(f);
+		}
+		if (!whole && this.half) {
+			for (let i = 0; i < 2; i++) {
+				gl.deleteTexture(tex[i]);
+				gl.deleteFramebuffer(fbo[i]);
+			}
+			this.half = false;
+			return this.alloc(w, h);
+		}
+		return [tex, fbo, whole];
+	}
+
+	/** The layer pair's own textures and framebuffers let go (the kept still, if one of them, kept). */
+	private drop(tex: (WebGLTexture | null)[], fbo: (WebGLFramebuffer | null)[]) {
+		const gl = this.gl;
+		for (let i = 0; i < 2; i++) {
+			if (tex[i] !== this.still) gl.deleteTexture(tex[i]);
+			gl.deleteFramebuffer(fbo[i]);
+		}
+	}
+
 	/** Size the layers to the picture as the canvas shows it (a layer pixel per canvas pixel, within
-	 *  a budget); a new size starts them empty. */
+	 *  a budget). What they hold is carried over to the new size: a new size neither runs the specks
+	 *  on nor starts the traces again (a still stays the still it was). */
 	private fit() {
 		const gl = this.gl;
 		const W = gl.drawingBufferWidth;
@@ -545,25 +631,52 @@ export class Flow {
 		const k = Math.min(1, lim / Math.max(w, h), Math.sqrt(7e6 / (w * h)));
 		w = Math.max(2, Math.round(w * k));
 		h = Math.max(2, Math.round(h * k));
-		this.k = k;
-		if (w === this.w && h === this.h) return false;
-		this.w = w;
-		this.h = h;
+		if (w === this.w && h === this.h) return;
+		// A size the context would not draw into is tried again now and then, not every frame.
+		const size = `${w}x${h}`;
+		if (size === this.failed && performance.now() < this.retry) return;
 		const a = gl.getParameter(gl.ACTIVE_TEXTURE);
 		const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING);
-		for (let i = 0; i < 2; i++) {
+		const [tex, fbo, whole] = this.alloc(w, h);
+		if (!whole) {
+			// Keep the layers there are (and the size they are), and try again later.
+			for (let i = 0; i < 2; i++) {
+				gl.deleteTexture(tex[i]);
+				gl.deleteFramebuffer(fbo[i]);
+			}
+			this.failed = size;
+			this.retry = performance.now() + 1000;
+			gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
 			gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
-			gl.bindTexture(gl.TEXTURE_2D, this.tex[i]);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-			gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo[i]);
-			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.tex[i], 0);
-			gl.clearColor(0, 0, 0, 0);
-			gl.clear(gl.COLOR_BUFFER_BIT);
+			gl.bindTexture(gl.TEXTURE_2D, this.tex[this.cur]);
+			gl.activeTexture(a);
+			return;
 		}
+		this.failed = '';
+		this.k = k;
+		if (this.w > 0) {
+			gl.bindFramebuffer(gl.FRAMEBUFFER, fbo[this.cur]);
+			gl.viewport(0, 0, w, h);
+			gl.disable(gl.BLEND);
+			gl.useProgram(this.fade);
+			gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
+			gl.bindTexture(gl.TEXTURE_2D, this.still ?? this.tex[this.cur]);
+			gl.uniform1i(this.loc.fuPrev, UNIT_LAYER);
+			gl.uniform1f(this.loc.fuCopy, 1);
+			gl.uniform2f(this.loc.fuOut, w, h);
+			gl.bindVertexArray(this.empty);
+			gl.drawArrays(gl.TRIANGLES, 0, 3);
+			gl.uniform1f(this.loc.fuCopy, 0);
+		}
+		this.drop(this.tex, this.fbo);
+		this.tex = tex;
+		this.fbo = fbo;
+		this.w = w;
+		this.h = h;
 		gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+		gl.activeTexture(gl.TEXTURE0 + UNIT_LAYER);
 		gl.bindTexture(gl.TEXTURE_2D, this.tex[this.cur]);
 		gl.activeTexture(a);
-		return true;
 	}
 
 	/** One frame of the traces: the last layer faded into the other, this frame's steps drawn on it. */
@@ -578,7 +691,10 @@ export class Flow {
 		gl.bindTexture(gl.TEXTURE_2D, this.tex[this.cur]);
 		gl.uniform1i(this.loc.fuPrev, UNIT_LAYER);
 		gl.uniform1f(this.loc.fuKeep, Math.exp(-dt / TAU));
+		gl.uniform1f(this.loc.fuKeepLong, Math.exp(-dt / TAU_LONG));
 		gl.uniform1f(this.loc.fuLess, (0.7 / 255) * (dt * 60));
+		gl.uniform1f(this.loc.fuSteps, this.half ? 0 : 255);
+		gl.uniform1f(this.loc.fuCopy, 0);
 		gl.bindVertexArray(this.empty);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 		gl.useProgram(this.seg);
@@ -616,7 +732,7 @@ export class Flow {
 		const vao = gl.getParameter(gl.VERTEX_ARRAY_BINDING);
 		const buf = gl.getParameter(gl.ARRAY_BUFFER_BINDING);
 		const act = gl.getParameter(gl.ACTIVE_TEXTURE);
-		if (this.fit()) this.run = false;
+		this.fit();
 		const flowing = this.field.update(now, dt, this.calm);
 		if (this.masks.ready && flowing) {
 			if (!this.run) {
@@ -628,6 +744,8 @@ export class Flow {
 					this.paint(1 / 30);
 				}
 				this.run = true;
+				// Held from here on: kept as it stands, the source of any new size.
+				if (this.calm) this.still = this.tex[this.cur];
 			} else if (!this.calm && dt > 0) {
 				this.advance(dt);
 				this.paint(dt);
@@ -657,9 +775,8 @@ export class Flow {
 		gl.deleteVertexArray(this.empty);
 		gl.deleteBuffer(this.corner);
 		gl.deleteBuffer(this.inst);
-		for (let i = 0; i < 2; i++) {
-			gl.deleteTexture(this.tex[i]);
-			gl.deleteFramebuffer(this.fbo[i]);
-		}
+		this.drop(this.tex, this.fbo);
+		gl.deleteTexture(this.still);
+		this.still = null;
 	}
 }

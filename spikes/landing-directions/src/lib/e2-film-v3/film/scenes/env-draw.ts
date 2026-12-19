@@ -17,7 +17,9 @@ export const BEHIND_CURTAIN = 8.85;
  * The wide photograph's mask (blue: 1 the person, the desk and the lamp, 0.5 the curtain) on its
  * unit, and the person's, the desk's and the lamp's part of it widened by a few pixels and softened
  * (`near`, 0 … 1) on another — and in hand, for what is laid out before it is drawn. Until it has come
- * (`ready`) nothing should be drawn: there is nothing yet to keep off them.
+ * (`ready`) nothing should be drawn: there is nothing yet to keep off them. (Should the widening find
+ * no canvas to read the picture with, `near` stays empty and the shaders keep strokes off the mask's
+ * own part for them, unwidened.)
  */
 export class Masks {
 	ready = false;
@@ -173,8 +175,9 @@ void main() {
 	float a = vCol.a * edge;
 	float m = texture(uMask, vWide).b;
 	float veil = smoothstep(0.3, 0.42, m) * (1.0 - smoothstep(0.58, 0.7, m));
-	// Nothing over the person, the desk or the lamp, at any depth (a stroke there would sit on them).
-	a *= 1.0 - smoothstep(0.3, 0.6, texture(uNear, vWide).r);
+	// Nothing over the person, the desk or the lamp, at any depth (a stroke there would sit on them):
+	// the widened mask, and the mask's own part for them should the widened one be missing.
+	a *= 1.0 - max(smoothstep(0.3, 0.6, texture(uNear, vWide).r), smoothstep(0.6, 0.85, m));
 	a *= 1.0 - 0.6 * veil * step(${BEHIND_CURTAIN.toFixed(2)}, vZ);
 	o = vec4(vCol.rgb * a, a);
 }`;

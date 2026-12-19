@@ -182,6 +182,7 @@
 						near={a.near}
 						eager={k === 0}
 						alt={altOf(f.id, site.search)[lang]}
+						stillAlt={altOf(f.id, site.search, true)[lang]}
 						bare
 						driven={!calm}
 						bind:reading={readings[k]}
