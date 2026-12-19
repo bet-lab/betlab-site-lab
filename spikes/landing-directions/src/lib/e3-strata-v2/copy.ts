@@ -73,6 +73,14 @@ const AI: Partial<Record<Exclude<Trial, ''>, Text>> = {
 	g: {
 		en: 'An office complex seen from above, with its load across the sky. Soft light rises from the rooftop machines and gathers at the present, flows ahead as a glow that widens with the distance from now, then falls back down to the machines as a fine line, and their roofs take the light: one slow breath.',
 		ko: '위에서 본 사무 건물 단지와 하늘을 가로지르는 부하. 지붕의 기기들에서 부드러운 빛이 올라와 지금의 점에 모이고, 앞으로 흘러가며 멀어질수록 넓어지는 빛의 띠가 됩니다. 그 빛이 가는 선으로 다시 기기들에 내려앉아 지붕이 밝아집니다. 느린 숨 한 번처럼.'
+	},
+	i: {
+		en: "An office campus seen from above at an angle, with a glass wall standing behind it along its far edge and the campus's load drawn on the wall: the measured past, and ahead a forecast band that widens with time. Fine strokes rise from each rooftop machine and meet at the present on the wall; the band unrolls ahead; strokes come back down to the machines, which take a soft light, and the wall moves on by an hour.",
+		ko: '비스듬히 위에서 본 사무 건물 단지와, 단지 뒤쪽 가장자리를 따라 선 유리벽. 벽에는 단지의 부하가 그려집니다. 지난 부하는 잰 값의 선이고, 앞으로의 부하는 멀어질수록 넓어지는 예측의 띠입니다. 지붕의 기기마다 가는 선이 올라와 벽 위의 지금 점에서 만나고, 띠가 앞으로 펼쳐집니다. 이어서 선이 기기들로 다시 내려가 기기가 은은하게 빛나고, 벽이 한 시간만큼 나아갑니다.'
+	},
+	j: {
+		en: "An office campus seen from above at an angle, with a glass column standing on each roof for that building's forecast load and fine rims at its top for the range the load may take. Fine grain rises from the rooftop machines and gathers at one point above the campus; the columns rise or fall to the new forecast; blue grain falls back to the machines, which take a soft light, and the columns settle lower as their peaks are trimmed.",
+		ko: '비스듬히 위에서 본 사무 건물 단지. 지붕마다 그 건물의 예측 부하를 뜻하는 유리 기둥이 서 있고, 꼭대기의 가는 테 두 줄은 부하가 오갈 수 있는 범위입니다. 지붕의 기기들에서 고운 알갱이가 올라와 단지 위의 한 점에 모이면 기둥들이 새 예측만큼 오르거나 내려갑니다. 이어서 파란 알갱이가 기기들로 내려가 기기가 은은하게 빛나고, 기둥은 꼭대기를 덜어 내 조금 낮게 자리 잡습니다.'
 	}
 };
 
@@ -88,6 +96,14 @@ const GEO = {
 	c: {
 		en: 'Houses with solar roofs above a cut-away ground, with boreholes under each joined by one pipe. The ground under the houses turns warm in summer, when they put their heat into it, and cool in winter, when they take it back; the season is named above the cut.',
 		ko: '태양광 지붕을 얹은 집들과 그 아래 잘라 보인 땅. 집마다 보어홀이 있고 하나의 배관으로 이어집니다. 여름에는 집의 열을 땅에 넣어 땅이 따뜻해지고, 겨울에는 그 열을 꺼내 써 땅이 식습니다. 지금의 계절이 땅 위에 적혀 있습니다.'
+	},
+	i: {
+		en: 'A house cut open beside its lawn, standing on a block of ground drawn in the same view. A pipe runs from the heat pump in the house under the lawn to two deep boreholes. In summer the rooms cool and the ground round each borehole warms; in winter the rooms warm and the ground cools. The ground answers late and spreads the change outwards, and the boreholes go on down out of sight.',
+		ko: '잔디밭 옆에 잘라 연 집과, 같은 시점으로 그린 땅 덩어리. 집 안의 히트펌프에서 나온 관이 잔디밭 아래로 이어져 깊은 보어홀 둘로 내려갑니다. 여름에는 방이 시원해지고 보어홀 둘레의 땅이 데워지며, 겨울에는 방이 따뜻해지고 땅이 식습니다. 땅은 늦게 답하며 그 변화를 바깥으로 넓게 퍼뜨리고, 보어홀은 보이지 않는 깊이까지 이어집니다.'
+	},
+	j: {
+		en: 'A house and its lawn on a block of ground drawn in the same view, the lawn opened over a shallow trench with two coiled pipes along its floor. Fine lines of equal temperature ring the coils and run through the cut faces of the ground: warm in summer, when the house puts its heat into the ground, cool in winter, when it takes it back, the outer lines turning later than the inner ones.',
+		ko: '같은 시점으로 그린 땅 덩어리 위의 집과 잔디밭. 잔디밭을 얕은 도랑으로 열어, 그 바닥에 둥글게 감은 관 두 줄을 놓았습니다. 같은 온도를 잇는 가는 선들이 관을 둘러싸고 땅의 잘린 면을 지납니다. 집의 열을 땅에 넣는 여름에는 따뜻한 색, 그 열을 꺼내 쓰는 겨울에는 찬 색이고, 바깥 선은 안쪽 선보다 늦게 바뀝니다.'
 	}
 };
 
