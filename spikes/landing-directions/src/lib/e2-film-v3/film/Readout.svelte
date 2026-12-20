@@ -528,7 +528,8 @@
 		color: rgb(255 255 255 / 0.9);
 	}
 	@media (max-width: 900px) and (orientation: portrait) {
-		:global(:root[data-e2-panel='a']) .readout {
+		:global(:root[data-e2-panel='a']) .readout,
+		:global(:root[data-e2-panel='a']) .readout:not(.strip) {
 			width: 100%;
 			text-shadow: none;
 		}
@@ -554,6 +555,7 @@
 	}
 	@media (max-width: 900px) and (orientation: portrait) {
 		:global(:root[data-e2-panel='d']) .readout:not(.strip) {
+			border-color: rgb(255 255 255 / 0.16);
 			background: #0d1216;
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;

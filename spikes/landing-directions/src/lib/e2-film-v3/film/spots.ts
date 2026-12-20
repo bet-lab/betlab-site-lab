@@ -101,7 +101,9 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 	const [sx0, sy0] = map(spot.subject[0], spot.subject[1]);
 	const [sx1, sy1] = map(spot.subject[2], spot.subject[3]);
 	const subject: Rect = { x0: sx0, y0: sy0, x1: sx1, y1: sy1 };
-	const at = spot.at ? map(spot.at[0], spot.at[1]) : null;
+	// the place read, where it is in the frame (a frame far wider than the picture's own shape can crop it away)
+	const seen = spot.at ? map(spot.at[0], spot.at[1]) : null;
+	const at = seen && seen[0] >= 0 && seen[0] <= f.w && seen[1] >= 0 && seen[1] <= f.h ? seen : null;
 	// Not higher than the band under the head line where what passes is thinned out (motion.ts: it is
 	// whole from 44 px below the line), so that a panel set high still stands whole.
 	const lo = { x: f.gut, y: f.head + 48 };
@@ -127,7 +129,7 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 	}
 
 	const diag = Math.hypot(f.w, f.h);
-	let best = home;
+	let best: { x: number; y: number } | null = null;
 	let score = Infinity;
 	const step = 8;
 	for (let y = lo.y; y <= Math.max(lo.y, hi.y); y += step) {
@@ -148,7 +150,9 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 			}
 		}
 	}
-	return done(best.x, best.y);
+	// No place clear of the words and of the place read (a short window): where it covers least, as f does;
+	// the hairline is drawn only if it then has a way to go (Placed).
+	return best ? done(best.x, best.y) : place(spot, f, 'corner');
 };
 
 /** Where the hairline leaves the panel (its own coordinates): the point of its edge nearest to `at`,

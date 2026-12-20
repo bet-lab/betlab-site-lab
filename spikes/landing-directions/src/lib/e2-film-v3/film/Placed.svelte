@@ -78,11 +78,13 @@
 		};
 		/** The hairline's far end, where the place it reads is under the picture's zoom now. */
 		const follow = () => {
-			if (!at || how !== 'pointer') return void (lead = null);
+			if (!at || !at.at || how !== 'pointer') return void (lead = null);
 			const spot = spotOf(scene);
 			if (!spot.at) return void (lead = null);
 			const a = onFrame(scenes[scene].focus, host.clientWidth, host.clientHeight, zoomOf())(spot.at[0], spot.at[1]);
 			const rel: [number, number] = [a[0] - at.x, a[1] - at.y];
+			// none where the panel has had to stand over the place it reads
+			if (rel[0] > -12 && rel[0] < box.offsetWidth + 12 && rel[1] > -12 && rel[1] < box.offsetHeight + 12) return void (lead = null);
 			const from = leaveAt(box.offsetWidth, box.offsetHeight, rel);
 			lead = [from[0], from[1], rel[0], rel[1]];
 		};
@@ -94,13 +96,24 @@
 		ro.observe(box);
 		const words = host.querySelector('.words');
 		if (words) ro.observe(words);
-		const onScroll = () => follow();
+		// The page sets the picture's zoom for a scroll in its next frame: the end follows the frame after.
+		let later = 0;
+		const onScroll = () => {
+			if (!later)
+				later = requestAnimationFrame(() => {
+					later = requestAnimationFrame(() => {
+						later = 0;
+						follow();
+					});
+				});
+		};
 		addEventListener('scroll', onScroll, { passive: true });
 		measure();
 		return () => {
 			ro.disconnect();
 			removeEventListener('scroll', onScroll);
 			if (raf) cancelAnimationFrame(raf);
+			if (later) cancelAnimationFrame(later);
 		};
 	});
 
@@ -128,9 +141,9 @@
 </div>
 
 <style>
+	/* (no z-index: it stands over its own frame by coming after it, and under the frames that come after) */
 	.placed {
 		position: absolute;
-		z-index: 1;
 	}
 	/* The hairline: straight, thin, white over a faint dark edge so it reads on a pale sky as on a dark wall.
 	   It is drawn out from the panel as the panel comes in, and its end comes last. */

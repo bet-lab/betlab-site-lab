@@ -53,7 +53,7 @@
 </svelte:head>
 
 <div class="area" style:--tone={inkOf(topic.id)}>
-	<section class="head" data-film>
+	<section class="head" class:banded={off && way === 'c' && !!reading?.rows.length} data-film>
 		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} bind:reading /></div>
 		<div class="shade"></div>
 		<div class="wrap low">
@@ -73,7 +73,9 @@
 			{#if way === 'c'}
 				<div class="panel band"><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip /></div></div>
 			{:else}
-				<Placed scene={topic.id} {reading} ink={inkOf(topic.id)} how={way === 'f' ? 'corner' : 'pointer'} timed />
+				{#key way}
+					<Placed scene={topic.id} {reading} ink={inkOf(topic.id)} how={way === 'f' ? 'corner' : 'pointer'} timed />
+				{/key}
 			{/if}
 		{/if}
 	</section>
@@ -373,10 +375,12 @@
 		.head {
 			height: 100svh;
 		}
-		.panel :global(svg) {
+		.panel :global(svg),
+		.head :global(.placed .readout svg) {
 			display: none;
 		}
-		.panel :global(dl) {
+		.panel :global(dl),
+		.head :global(.placed .readout dl) {
 			margin-top: 0;
 		}
 	}
@@ -393,18 +397,18 @@
 		height: 100%;
 	}
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-panel='c']) .head {
+		.head.banded {
 			--strip: clamp(104px, 13.5vh, 124px);
 		}
-		:global(:root[data-e2-panel='c']) .head :is(.pic, .shade) {
+		.head.banded :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
-		:global(:root[data-e2-panel='c']) .head .low {
+		.head.banded .low {
 			bottom: calc(var(--strip) + clamp(28px, 6vh, 52px));
 		}
 	}
 	@media (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='c']) .head {
+		.head.banded {
 			--strip: 72px;
 		}
 	}

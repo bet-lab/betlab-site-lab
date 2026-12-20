@@ -176,6 +176,7 @@
 			<article
 				class="scene"
 				class:first={k === 0}
+				class:banded={way === 'c' && !!r?.rows.length}
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
 			>
@@ -213,7 +214,8 @@
 						{/if}
 					</div>
 					{#if r && r.rows.length && !(off && !upright)}
-						<div class="panel" style:opacity={a.words.toFixed(3)}>
+						<!-- (a folded panel's button, reached by the keyboard, brings its frame on as the link does) -->
+						<div class="panel" style:opacity={a.words.toFixed(3)} onfocusin={() => bring(k)}>
 							<div {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
 						</div>
 					{:else if r && r.rows.length}
@@ -224,11 +226,13 @@
 				<!-- ?panel=c: the panel on a band under the frame; b, f: on the frame, where it covers least -->
 				{#if r && r.rows.length && off && !upright}
 					{#if way === 'c'}
-						<div class="panel band">
-							<div class="wrap" style:opacity={a.words.toFixed(3)} {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
+						<div class="panel band" style:opacity={a.words.toFixed(3)}>
+							<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
 						</div>
 					{:else}
-						<Placed scene={f.id} reading={r} ink={inkFor(f.id)} how={way === 'f' ? 'corner' : 'pointer'} high={k === 0} fade={a.words} />
+						{#key way}
+							<Placed scene={f.id} reading={r} ink={inkFor(f.id)} how={way === 'f' ? 'corner' : 'pointer'} high={k === 0} fade={a.words} />
+						{/key}
 					{/if}
 				{/if}
 			</article>
@@ -622,10 +626,12 @@
 		.about {
 			font-size: 15.5px;
 		}
-		.panel :global(svg) {
+		.panel :global(svg),
+		.scene :global(.placed .readout svg) {
 			display: none;
 		}
-		.panel :global(dl) {
+		.panel :global(dl),
+		.scene :global(.placed .readout dl) {
 			margin-top: 0;
 		}
 	}
@@ -660,22 +666,23 @@
 	.band > .wrap {
 		height: 100%;
 	}
+	/* (only a frame with a reading gives up the band: the opening as made has none) */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-panel='c']) .scene {
+		.scene.banded {
 			--strip: clamp(104px, 13.5vh, 124px);
 		}
-		:global(:root[data-e2-panel='c']) .scene :is(.pic, .shade) {
+		.scene.banded :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
-		:global(:root[data-e2-panel='c']) .scene .low {
+		.scene.banded .low {
 			bottom: calc(var(--strip) + clamp(28px, 6.2vh, 60px));
 		}
-		:global(:root[data-e2-panel='c']) .scene.first .low {
+		.scene.banded.first .low {
 			bottom: auto;
 		}
 	}
 	@media (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='c']) .scene {
+		.scene.banded {
 			--strip: 72px;
 		}
 	}
