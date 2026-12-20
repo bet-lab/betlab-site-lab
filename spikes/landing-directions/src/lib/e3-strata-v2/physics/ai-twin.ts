@@ -232,7 +232,9 @@ const STILL_TAU = 9.5;
 const ACC = (a: number) => `hsla(24, 74%, 55%, ${a})`;
 const PALE = (a: number) => `hsla(208, 40%, 97%, ${a})`;
 
-type Room = { x0: number; x1: number; y0: number; y1: number };
+/** a room's window on the facade (photograph px), and the gaps to the next bays left and right */
+type Room = { x0: number; x1: number; y0: number; y1: number; gl: number; gr: number };
+type Placed = { r: Room; d: number };
 
 export const makeAITwin: MakePainter = (setup) => {
 	const { front, back, frame } = setup;
@@ -256,8 +258,16 @@ export const makeAITwin: MakePainter = (setup) => {
 		if (G.skip.includes(key)) return undefined;
 		const [x0, x1] = G.bays[bay];
 		const [y0, y1] = G.short[key] ?? G.rows[floor];
-		return { x0, x1, y0, y1 };
+		let gl = Infinity;
+		let gr = Infinity;
+		for (const [a, b] of Object.values(G.bays)) {
+			if (b <= x0) gl = Math.min(gl, x0 - b);
+			if (a >= x1) gr = Math.min(gr, a - x1);
+		}
+		return { x0, x1, y0, y1, gl, gr };
 	};
+	/** the rounds as this box can show them (`place`) */
+	let placed: Placed[][][] = [];
 	const ROOMS: Room[] = [];
 	for (const bay of Object.keys(G.bays) as BayId[])
 		for (let f = 0; f < G.rows.length; f++) {
@@ -279,7 +289,7 @@ export const makeAITwin: MakePainter = (setup) => {
 		return out;
 	};
 
-	/** the twin, traced: dotted window edges, floor lines and the roofline, all in the water */
+	/** the twin, traced: dotted window edges and the roofline, all in the water */
 	const trace = () => {
 		const pts: number[] = [];
 		const depth = (G.A - Math.min(...G.roof.map((r) => r[1]))) * G.k;
@@ -344,9 +354,9 @@ export const makeAITwin: MakePainter = (setup) => {
 		ctx.stroke();
 		if (edge > 0.003) {
 			ctx.fillStyle = col(edge);
-			// just outside the window's frame (3 CSS px), where the stone or the water shows it
-			const o = 3 / s;
-			const [x0, y0, w, eh] = [r.x0 - o, r.y0 - o, r.x1 - r.x0 + 2 * o, hgt + 2 * o];
+			// just outside the window's frame, where the stone or the water shows it
+			const [oL, oR, o] = pads(r);
+			const [x0, y0, w, eh] = [r.x0 - oL, r.y0 - o, r.x1 - r.x0 + oL + oR, hgt + 2 * o];
 			const m = Math.max(8, Math.round(((w + eh) * 2 * s) / step));
 			for (let i = 0; i < m; i++) {
 				const u = (i / m) * 2 * (w + eh);
@@ -357,6 +367,56 @@ export const makeAITwin: MakePainter = (setup) => {
 				ctx.fillRect(P[0] - dot / 2, P[1] - dot / 2, dot, dot);
 			}
 		}
+	};
+
+	/** a room's dotted edge, how far outside its frame (left, right, above and below): 3 CSS px, less where the next bay is close */
+	const pads = (r: Room): [number, number, number] => {
+		const o = 3 / s;
+		return [Math.min(o, r.gl * 0.4), Math.min(o, r.gr * 0.4), o];
+	};
+	/** whether a room, its edge and its fold (reflection, on the way, on the building) stay inside the box */
+	const fits = (r: Room) => {
+		const [oL, oR, o] = pads(r);
+		const P = [0, 0];
+		const m = 2;
+		for (let i = 0; i <= 4; i++)
+			for (const [x, y] of [[r.x0 - oL, r.y0 - o], [r.x1 + oR, r.y0 - o], [r.x0 - oL, r.y1 + o], [r.x1 + oR, r.y1 + o]]) {
+				fold(x, y, (i / 4) * Math.PI, P);
+				if (P[0] < m || P[0] > view!.W - m || P[1] < m || P[1] > view!.H - m) return false;
+			}
+		return true;
+	};
+	/**
+	 * The rounds for this box: each room of a setting on its own floor if it, its reflection and its fold fit the
+	 * box, else on the nearest floor below that does; left out where none does (a low box shows the lower floors).
+	 */
+	const place = () => {
+		const ok = new Map<string, Room | undefined>();
+		const at = (bay: BayId, f: number) => {
+			const key = `${bay}${f}`;
+			if (!ok.has(key)) {
+				const r = roomOf(bay, f);
+				ok.set(key, r && fits(r) ? r : undefined);
+			}
+			return ok.get(key);
+		};
+		placed = ROUNDS.map((round) =>
+			round.map((setting) => {
+				const out: Placed[] = [];
+				const used = new Set<Room>();
+				for (const [bay, f, d] of setting)
+					for (let g = f; g >= 0; g--) {
+						const r = at(bay, g);
+						if (!r) continue;
+						if (!used.has(r)) {
+							used.add(r);
+							out.push({ r, d });
+						}
+						break;
+					}
+				return out;
+			})
+		);
 	};
 
 	/** the twin's points, `first` (0–1) of the way through the trace */
@@ -379,7 +439,7 @@ export const makeAITwin: MakePainter = (setup) => {
 		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 		ctx.restore();
 		if (!view) return;
-		const round = ROUNDS[k % ROUNDS.length];
+		const round = placed[k % placed.length];
 		const first = still ? 1 : clamp(clock / T_TRACE);
 
 		// the twin: traced in from the water line down, then kept as a picture
@@ -395,10 +455,12 @@ export const makeAITwin: MakePainter = (setup) => {
 					cached = true;
 				}
 			}
-			ctx.save();
-			ctx.setTransform(1, 0, 0, 1, 0, 0);
-			ctx.drawImage(cache, 0, 0);
-			ctx.restore();
+			if (cached) {
+				ctx.save();
+				ctx.setTransform(1, 0, 0, 1, 0, 0);
+				ctx.drawImage(cache, 0, 0);
+				ctx.restore();
+			} else twin(ctx, 1);
 		} else twin(ctx, first);
 
 		// the settings it lets go (the still shows only the one kept)
@@ -407,10 +469,7 @@ export const makeAITwin: MakePainter = (setup) => {
 			const down = ease((tau - t0) / 0.55) * (1 - ease((tau - (t1 - 0.45)) / 0.45));
 			const a = 0.78 * clamp((tau - t0) / 0.2) * (1 - ease((tau - (t1 - 0.2)) / 0.2));
 			if (a <= 0) continue;
-			for (const [bay, f, d] of round[j]) {
-				const r = roomOf(bay, f);
-				if (r) blinds(ctx, r, d * down, 0, a, PALE, 0);
-			}
+			for (const { r, d } of round[j]) blinds(ctx, r, d * down, 0, a, PALE, 0);
 		}
 
 		// the setting kept: in the twin, then folded up onto the building
@@ -419,9 +478,7 @@ export const makeAITwin: MakePainter = (setup) => {
 		const turn = still ? 1 : ease((tau - T_TURN[0]) / (T_TURN[1] - T_TURN[0]));
 		const lift = still ? 0 : ease((tau - T_LIFT[0]) / (T_LIFT[1] - T_LIFT[0]));
 		if (down > 0) {
-			kept.forEach(([bay, f, d], i) => {
-				const r = roomOf(bay, f);
-				if (!r) return;
+			kept.forEach(({ r, d }, i) => {
 				// the twin keeps the setting until the building lets it go
 				const twinA = (1 - lift) * 0.9;
 				if (turn < 1) blinds(ctx, r, d * down, 0, twinA * (1 - turn), PALE, 0);
@@ -458,6 +515,7 @@ export const makeAITwin: MakePainter = (setup) => {
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
 			back.restore();
 			trace();
+			place();
 			cached = false;
 		},
 		frame(_t, dt) {
