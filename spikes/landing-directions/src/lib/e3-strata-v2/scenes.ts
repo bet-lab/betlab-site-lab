@@ -134,7 +134,7 @@ export type Layer = 'line' | 'field';
  * shown side by side before one is kept. '' is the default.
  */
 /** the letters a trial version may have in the address (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'] as const;
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /** This version's own media (static/sites/betlab/e3-strata-v2/media/, not in git): the photographs a trial brings. */
@@ -161,6 +161,8 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 	// 900 × 900, keeps the present and the middle roofs).
 	renew: {
 		r: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
+		x: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
+		y: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		p: { stem: 'renew-net-p', focus: { L: [0.5, 0.42], V: [0.5, 0.36] }, keep: { L: { y: [0.06, 0.62], x: [0.1, 0.92] }, V: { y: [0.15, 0.52], x: [0.12, 0.9] } } },
 		n: { stem: 'renew-dust', focus: { L: [0.5, 0.4], V: [0.5, 0.4] }, keep: { L: { y: [0.12, 0.54], x: [0.2, 0.8] }, V: { y: [0.22, 0.56], x: [0.15, 0.85] } } },
 		i: { stem: 'renew-iso-i', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.2, 0.72], x: [0.16, 0.82] }, V: { y: [0.24, 0.85] } } },
@@ -168,10 +170,21 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		k: { stem: 'renew-depth-k', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } },
 		m: { stem: 'renew-warm', focus: { L: [0.5, 0.35], V: [0.5, 0.35] }, keep: { L: { y: [0.08, 0.68], x: [0.2, 0.75] }, V: { y: [0.1, 0.6], x: [0.14, 0.82] } } },
 		q: { stem: 'renew-net-q', focus: { L: [0.5, 0.45], V: [0.55, 0.45] }, keep: { L: { y: [0.22, 0.7], x: [0.13, 0.8] }, V: { y: [0.3, 0.65], x: [0.03, 0.9] } } },
+		// q's photograph, the network brought forward: the soil darker and the pipes as light (v), drawn in on entry (w)
+		v: { stem: 'renew-net-q', focus: { L: [0.5, 0.45], V: [0.55, 0.45] }, keep: { L: { y: [0.22, 0.7], x: [0.13, 0.8] }, V: { y: [0.3, 0.65], x: [0.03, 0.9] } } },
+		w: { stem: 'renew-net-q', focus: { L: [0.5, 0.45], V: [0.55, 0.45] }, keep: { L: { y: [0.22, 0.7], x: [0.13, 0.8] }, V: { y: [0.3, 0.65], x: [0.03, 0.9] } } },
 		o: { stem: 'renew-net-o', focus: { L: [0.5, 0.45], V: [0.6, 0.45] }, keep: { L: { y: [0.2, 0.75], x: [0.19, 0.74] }, V: { y: [0.28, 0.72], x: [0.2, 0.94] } } },
 		l: { stem: 'renew-depth-l', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } }
 	},
 	ai: {
+		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
+		// t — a building and its twin in the water (physics/ai-twin.ts): the rooms it sets, on the building and in the
+		// water, kept in view (a low box crops the roof and the reflection's far end), the middle bays first.
+		t: { stem: 'ai-twin', focus: { L: [0.5, 0.59], V: [0.5, 0.59] }, keep: { L: { y: [0.34, 0.76], x: [0.14, 0.86] }, V: { y: [0.34, 0.76], x: [0.06, 0.94] } } },
+		// u — occupancy-predictive control (physics/ai-occupancy.ts): kept, the inner bays from the top floor's
+		// glass to the paving well out in front of the door, where the walkers come in (a box too low for that
+		// drops the top floors, not the door; the tall photograph, centred, cuts both sides alike)
+		u: { stem: 'ai-occupancy', focus: { L: [0.5, 0.6], V: [0.5, 0.7] }, keep: { L: { y: [0.29, 0.93], x: [0.27, 0.74] }, V: { y: [0.34, 0.8] } } },
 		n: { stem: 'ai-dust', focus: { L: [0.5, 0.4], V: [0.5, 0.4] }, keep: { L: { y: [0.1, 0.42], x: [0.24, 0.8] }, V: { y: [0.24, 0.5], x: [0.18, 0.86] } } },
 		i: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.05, 0.6], x: [0.11, 0.89] }, V: { y: [0.16, 0.5] } } },
 		j: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.09, 0.62], x: [0.17, 0.84] }, V: { y: [0.19, 0.45] } } },

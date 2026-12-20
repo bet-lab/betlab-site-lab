@@ -58,8 +58,15 @@
 			? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : ''))
 			: chart.kind === 'profile' && chart.keys
 				? chart.keys
-				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'] } as const)[chart.kind] as readonly string[]
+				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'] } as const)[chart.kind] as readonly string[]
 	);
+	/** A cut through a double skin (`wall`): the temperature upward, as tall as a profile; the outer skin, and
+	 *  the inner skin's two panes, across it. */
+	const ty = (v: number) => HP - 7 - Math.min(Math.max(v, 0), 1) * (HP - 21);
+	const OUTER = 96;
+	const INNER = [152, 157];
+	/** The charts that colour their marks with the frame's own scale of temperature. */
+	const scaled = $derived(chart.kind === 'profile' || chart.kind === 'wall' ? chart.scale : null);
 
 	/** The scale's own box: a row of dots (or a mark) over the axis in its colours, its ticks and words under it. */
 	const SH = 96;
@@ -165,8 +172,30 @@
 			{/if}
 		</svg>
 	{:else}
-	<svg viewBox="0 0 {W} {chart.kind === 'profile' ? HP + 13 : H}" aria-hidden="true">
-		{#if chart.kind === 'profile'}
+	<svg viewBox="0 0 {W} {chart.kind === 'profile' || chart.kind === 'wall' ? HP + 13 : H}" aria-hidden="true">
+		{#if chart.kind === 'wall'}
+			{@const s = ty(chart.street)}
+			{@const lo = ty(Math.min(...chart.gaps))}
+			{@const hi = ty(Math.max(...chart.gaps))}
+			<defs>
+				<linearGradient id="{uid}-w" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={s} y2={hi}>
+					{#each chart.scale as c, i (i)}<stop offset={i / Math.max(chart.scale.length - 1, 1)} stop-color={c} />{/each}
+				</linearGradient>
+			</defs>
+			<!-- the warmth the gap holds above the street -->
+			<rect class="span" x={OUTER} width={INNER[0] - OUTER} y={hi} height={Math.max(s - hi, 0)} fill="url(#{uid}-w)" />
+			<!-- the skins: the outer single pane, the inner double glazing -->
+			{#each [OUTER, ...INNER] as x (x)}<line class="skin" x1={x} x2={x} y1="6" y2={HP - 2} />{/each}
+			<!-- the street, carried on across the gap as it would stand behind a single skin -->
+			<line class="plain" x1="0" x2={OUTER} y1={s} y2={s} />
+			<line class="plain dashed" x1={OUTER} x2={INNER[0]} y1={s} y2={s} />
+			<line class="inkline" x1={OUTER} x2={INNER[0]} y1={lo} y2={lo} style:stroke={chart.tones[0]} />
+			<line class="inkline" x1={OUTER} x2={INNER[0]} y1={hi} y2={hi} style:stroke={chart.tones[1]} />
+			<line class="plain" x1={INNER[1]} x2={W} y1={ty(chart.room)} y2={ty(chart.room)} />
+			<text class="end" x={OUTER / 2} y={HP + 11} text-anchor="middle">{chart.words[0]}</text>
+			<text class="end" x={(OUTER + INNER[0]) / 2} y={HP + 11} text-anchor="middle">{chart.words[1]}</text>
+			<text class="end" x={(INNER[1] + W) / 2} y={HP + 11} text-anchor="middle">{chart.words[2]}</text>
+		{:else if chart.kind === 'profile'}
 			{@const n = chart.air.length}
 			{@const line = chart.air.map((v, i) => `${i ? 'L' : 'M'}${px(v).toFixed(1)} ${py(i, n).toFixed(1)}`).join('')}
 			{@const b = px(chart.base)}
@@ -238,7 +267,7 @@
 	class:fold
 	class:strip
 	class:shown={fold && shown}
-	style:--tone={ink} style:--cold={chart.kind === 'profile' ? chart.scale[0] : null} style:--warm={chart.kind === 'profile' ? chart.scale[chart.scale.length - 1] : null} aria-label={reading.title}>
+	style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>
 	{#if fold}
 		<button
 			class="bar"
@@ -337,6 +366,11 @@
 	}
 	.rule {
 		stroke: rgb(255 255 255 / 0.32);
+		stroke-width: 1;
+		vector-effect: non-scaling-stroke;
+	}
+	.skin {
+		stroke: rgb(255 255 255 / 0.4);
 		stroke-width: 1;
 		vector-effect: non-scaling-stroke;
 	}

@@ -38,8 +38,8 @@ import {
 	css,
 	type Inputs
 } from './open-j3.js';
-import { MARKS, STRIDE } from './open-j4-marks.js';
-import { RAMP_B, cssB, dotB, pair, pmvFragB, scaleChartB } from './open-j3b.js';
+import { BOXES, LIT, MARKS, STRIDE } from './open-j4-marks.js';
+import { RAMP_B, cssB, dotB, labAt, pair, pmvFragB, scaleChartB } from './open-j3b.js';
 import { UPRIGHT } from '../upright.js';
 
 /** The ring's radii, of the person's height. */
@@ -328,6 +328,244 @@ function noteB(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w:
 	});
 }
 const NOTE_H = (r: number) => (12 + 28 + 36 + 18 + 16 * 5 + 10) * r;
+
+/** ?open=j4c–f: four ways of marking the person and standing the note beside them, each one grammar for
+ *  both. c: a dark panel, its corners and the body's marked by the same brackets. d: frosted light glass
+ *  with dark type, a line round the body. e: no panel, the type on the picture with a soft shadow, a ring
+ *  on the floor under the body. f: clear frosted glass in a hairline frame, the body's own light and a
+ *  small mark above it — the scale's own marker. */
+export type Look = 'c' | 'd' | 'e' | 'f';
+type LookOf = {
+	/** The glass behind the note: its colour (sRGB 0 … 1) and how much of it lies over the picture, how
+	 *  far the picture behind is blurred (CSS px, 0 none) and its corners' radius (CSS px); null, none. */
+	glass: { tint: [number, number, number]; alpha: number; blur: number; radius: number } | null;
+	/** (no glass) A shade behind the type that fades out over this many CSS px, with no edge to it, and how dark at most. */
+	shade?: { reach: number; alpha: number };
+	/** Dark type (on light glass) or light. */
+	dark: boolean;
+	/** The note's own frame: none, a hairline all round, or brackets at its corners. */
+	frame: 'none' | 'line' | 'ticks';
+	/** The type's shadow over the picture (its alpha; 0 none). */
+	shadow: number;
+	/** How far everyone else's light is dimmed while someone is pointed at. */
+	dim: number;
+};
+const LOOKS: Record<Look, LookOf> = {
+	c: { glass: { tint: [0.05, 0.07, 0.086], alpha: 0.74, blur: 0, radius: 0 }, dark: false, frame: 'ticks', shadow: 0, dim: 0.45 },
+	d: { glass: { tint: [0.957, 0.961, 0.965], alpha: 0.76, blur: 14, radius: 12 }, dark: true, frame: 'none', shadow: 0, dim: 0.4 },
+	e: { glass: null, shade: { reach: 30, alpha: 0.6 }, dark: false, frame: 'none', shadow: 0.8, dim: 0.45 },
+	f: { glass: { tint: [0.04, 0.055, 0.07], alpha: 0.3, blur: 18, radius: 0 }, dark: false, frame: 'line', shadow: 0.35, dim: 0.3 }
+};
+/** The length of a bracket's arm (CSS px). */
+const ARM = 9;
+/** The scale's colour made dark enough to read on light glass: its lightness held below a half, its hue
+ *  kept and given at least a little colour (so that none of it reads grey). */
+const deepB = (p: number) => {
+	const [l0, a0, b0] = labAt(p);
+	const ch = Math.max(Math.hypot(a0, b0), 0.1);
+	const hu = Math.atan2(b0, a0);
+	const L_ = Math.min(l0, 0.5);
+	const [a, b] = [ch * Math.cos(hu), ch * Math.sin(hu)];
+	const l = (L_ + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+	const m = (L_ - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+	const s = (L_ - 0.0894841775 * a - 1.291485548 * b) ** 3;
+	const lin = [
+		4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+		-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+		-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+	];
+	const gam = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+	return `rgb(${lin.map((c) => Math.round(clamp(gam(clamp(c))) * 255)).join(' ')})`;
+};
+/** How far in from where a line of type is set its ink begins (device px), found by drawing it: not every
+ *  engine's text metrics give it (WebKit's leave it at 0). Kept for each line of type, font and whether the font is in. */
+const inks = new Map<string, number>();
+const inkLeft = (t: string, font: string) => {
+	// (until the font has come in, the line is drawn in another; what is found for it is not kept)
+	const key = `${font}|${t}|${document.fonts?.check(font, t) ?? true}`;
+	const had = inks.get(key);
+	if (had !== undefined) return had;
+	const cv = document.createElement('canvas');
+	const c = cv.getContext('2d', { willReadFrequently: true });
+	let at = 0;
+	if (c) {
+		c.font = font;
+		const m = c.measureText(t);
+		const h = Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 4;
+		const pad = 8;
+		cv.width = Math.ceil(m.width) + 2 * pad;
+		cv.height = Math.max(h, 4);
+		c.font = font;
+		c.textBaseline = 'alphabetic';
+		c.fillStyle = '#fff';
+		c.fillText(t, pad, Math.ceil(m.actualBoundingBoxAscent) + 2);
+		const px = c.getImageData(0, 0, cv.width, cv.height).data;
+		let first = -1;
+		for (let x = 0; x < cv.width && first < 0; x++)
+			for (let y = 0; y < cv.height; y++)
+				if (px[4 * (y * cv.width + x) + 3] > 40) {
+					first = x;
+					break;
+				}
+		at = first < 0 ? 0 : first - pad;
+		cv.width = cv.height = 0;
+	}
+	inks.set(key, at);
+	return at;
+};
+/** ?open=j4c–f's note. The numbers stand in columns the eye reads as straight: the inputs are of different
+ *  quantities, so each value is set flush right on one edge and its unit, smaller and fainter, flush left on
+ *  the next (a decimal point under another of a different unit lines up nothing worth comparing, and left
+ *  the numbers' ends and the gap to their units ragged); the shares, all of one quantity to two places,
+ *  flush right, their points one under another. */
+function noteL(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w: number, sans: string, mono: string, look: Look) {
+	const L_ = LOOKS[look];
+	const x = inputsOf(i);
+	const p = PMV[i];
+	const push = written(i);
+	const pad = 12 * r;
+	const H = c.canvas.height;
+	const ink = L_.dark ? '17 22 27' : '255 255 255';
+	const a = (al: number) => `rgb(${ink} / ${al})`;
+	const warmth = (v: number) => (L_.dark ? deepB(v) : cssB(v));
+	c.lineCap = 'butt';
+	if (L_.frame === 'line') {
+		c.strokeStyle = a(0.5);
+		c.lineWidth = r;
+		c.strokeRect(r / 2, r / 2, w - r, H - r);
+	} else if (L_.frame === 'ticks') {
+		// the same brackets as round the person
+		c.strokeStyle = a(0.95);
+		c.lineWidth = 1.5 * r;
+		const e = 0.75 * r;
+		const arm = ARM * r;
+		c.beginPath();
+		for (const [x0, y0, sx, sy] of [
+			[e, e, 1, 1],
+			[w - e, e, -1, 1],
+			[e, H - e, 1, -1],
+			[w - e, H - e, -1, -1]
+		]) {
+			c.moveTo(x0 + sx * arm, y0);
+			c.lineTo(x0, y0);
+			c.lineTo(x0, y0 + sy * arm);
+		}
+		c.stroke();
+	}
+	// over the picture with no panel, each line of type carries a soft shadow
+	const shade = (on: boolean) => {
+		if (!L_.shadow) return;
+		c.shadowColor = on ? `rgb(0 0 0 / ${L_.shadow})` : 'transparent';
+		c.shadowBlur = on ? 6 * r : 0;
+		c.shadowOffsetX = 0;
+		c.shadowOffsetY = on ? 0.5 * r : 0;
+	};
+	shade(true);
+	// its PMV and the scale's word for it
+	c.textBaseline = 'alphabetic';
+	c.textAlign = 'left';
+	c.fillStyle = a(0.72);
+	c.font = `400 ${11 * r}px ${sans}`;
+	c.fillText('PMV', pad, pad + 16 * r);
+	c.fillStyle = L_.dark ? (within(p) ? a(1) : deepB(p)) : dotB(p);
+	c.font = `500 ${19 * r}px ${mono}`;
+	c.fillText(signed(p), pad + 32 * r, pad + 17 * r);
+	const end = pad + 32 * r + c.measureText(signed(p)).width;
+	c.textAlign = 'right';
+	c.fillStyle = a(0.86);
+	c.font = `400 ${12 * r}px ${sans}`;
+	c.fillText(fitB(c, wordOf(p, lang), w - pad - end - 8 * r), w - pad, pad + 16 * r);
+	// where it falls on the scale: the colours end to end, white at the middle, and the range's two edges
+	const y0 = pad + 28 * r;
+	const sw = w - 2 * pad;
+	const ramp = c.createLinearGradient(pad, 0, pad + sw, 0);
+	RAMP_B.forEach((k, j) => ramp.addColorStop(j / (RAMP_B.length - 1), k));
+	c.fillStyle = ramp;
+	c.fillRect(pad, y0, sw, 5 * r);
+	shade(false);
+	// on light glass the white middle needs an edge to be seen against
+	if (L_.dark) {
+		c.strokeStyle = a(0.28);
+		c.lineWidth = Math.max(1, 0.75 * r);
+		c.strokeRect(pad, y0, sw, 5 * r);
+	}
+	c.fillStyle = a(0.7);
+	for (const e of [-COMFORT, COMFORT]) c.fillRect(Math.round(pad + toAxis(e) * sw - r / 2), y0 - 3 * r, Math.max(1, r), 11 * r);
+	shade(true);
+	const mx = pad + toAxis(p) * sw;
+	c.fillStyle = a(1);
+	c.beginPath();
+	c.moveTo(mx - 4 * r, y0 - 6 * r);
+	c.lineTo(mx + 4 * r, y0 - 6 * r);
+	c.lineTo(mx, y0 - 1 * r);
+	c.closePath();
+	c.fill();
+	c.fillStyle = a(0.6);
+	c.font = `400 ${9.5 * r}px ${mono}`;
+	c.textAlign = 'left';
+	c.fillText('−3', pad, y0 + 16 * r);
+	c.textAlign = 'center';
+	c.fillText('0', pad + sw / 2, y0 + 16 * r);
+	c.textAlign = 'right';
+	c.fillText('+3', pad + sw, y0 + 16 * r);
+	// the columns, from the right: the shares; each unit, flush left; each value, flush right
+	const big = `500 ${11.5 * r}px ${mono}`;
+	const small = `400 ${10.5 * r}px ${mono}`;
+	const vals = KEYS.map((k) => value(k, x).split(' '));
+	c.font = big;
+	const shareW = Math.max(...KEYS.map((k) => c.measureText(signed(push[k])).width), c.measureText(signed(Math.round(USUAL * 100) / 100)).width);
+	const numW = Math.max(...vals.map((v) => c.measureText(v[0]).width));
+	c.font = small;
+	const unitW = Math.max(...vals.map((v) => c.measureText(v[1]).width));
+	const right = w - pad;
+	const unitX = right - shareW - 12 * r - unitW;
+	const numR = unitX - 4.5 * r;
+	// the usual seat's PMV, then the six inputs with each one's share: together they make the PMV above;
+	// those that set the person apart are brighter
+	let y = y0 + 36 * r;
+	// the numbers flush right by their cells (one width each, so that the shares' points and digits stand one
+	// under another); the units flush left by their ink, not their advance, for their first glyphs differ ('°'
+	// starts further in than 'm' or '%') and would leave the column's edge a pixel or two astray
+	const flushR = (t: string, at: number) => {
+		c.textAlign = 'right';
+		c.fillText(t, at, y);
+	};
+	const flushL = (t: string, at: number) => {
+		c.textAlign = 'left';
+		c.fillText(t, at - inkLeft(t, c.font), y);
+	};
+	c.textAlign = 'left';
+	c.fillStyle = a(0.72);
+	c.font = `400 ${11.5 * r}px ${sans}`;
+	c.fillText(usualWord[lang], pad, y);
+	c.font = `400 ${11.5 * r}px ${mono}`;
+	flushR(signed(Math.round(USUAL * 100) / 100), right);
+	shade(false);
+	c.fillStyle = a(0.16);
+	c.fillRect(pad, y + 5 * r, w - 2 * pad, Math.max(1, 0.75 * r));
+	shade(true);
+	y += 18 * r;
+	KEYS.forEach((k, j) => {
+		const apart = Math.abs(push[k]) >= APART;
+		const [num, unit] = vals[j];
+		const weight = apart ? 500 : 400;
+		const strong = a(apart ? (L_.dark ? 0.94 : 1) : L_.dark ? 0.56 : 0.5);
+		c.fillStyle = strong;
+		c.textAlign = 'left';
+		c.font = `${weight} ${11.5 * r}px ${sans}`;
+		c.fillText(fitB(c, name[lang][k], numR - numW - 8 * r - pad), pad, y);
+		c.font = `${weight} ${11.5 * r}px ${mono}`;
+		flushR(num, numR);
+		c.fillStyle = a(apart ? 0.62 : 0.4);
+		c.font = small;
+		flushL(unit, unitX);
+		c.fillStyle = apart ? warmth(Math.sign(push[k]) * (COMFORT + Math.abs(push[k]))) : strong;
+		c.font = `${weight} ${11.5 * r}px ${mono}`;
+		flushR(signed(push[k]), right);
+		y += 16 * r;
+	});
+	shade(false);
+}
 /** The note's width and the margin it keeps from the frame's edge (CSS px): a phone's frame is small. */
 const NOTE_W = { wide: 244, phone: 186 };
 const EDGE = { wide: 16, phone: 8 };
@@ -380,6 +618,121 @@ const EXTRA = `if (uMark > 0.001) {
 	}`;
 const frag = pmvFrag(DECL, EXTRA, 'focusW()');
 let fragB = '';
+
+/** ?open=j4c–f's own uniforms and the picture as seen behind frosted glass. */
+const declL = (look: Look) => `${DECL.replace('mix(0.45, 1.0', `mix(${LOOKS[look].dim.toFixed(2)}, 1.0`)}
+uniform vec4 uBox;    // the body's box (device pixels, x0 y0 x1 y1)
+uniform vec4 uGround; // the ring on the floor under it (device pixels: middle, radii)
+uniform float uLit;   // how brightly the film lights them in their own value inside the box (0 to 1)
+// The picture at a point of the canvas (device pixels, y down): the plate, the film where it moves.
+vec3 seen(vec2 fp) {
+	vec2 p = uCrop.xy + fp / uRes * uCrop.zw;
+	vec3 k = texture(uBase, p).rgb;
+	float b = texture(uData, p).b;
+	if (uHasVideo > 0.5 && b > 0.003) {
+		vec2 q = filmAt(p);
+		k = mix(k, texture(uVideo, vec2(q.x, q.y * ${(680 / 1020).toFixed(5)})).rgb, b);
+	}
+	return grade(k);
+}
+// How far a point lies outside a box with rounded corners (its middle, half size, radius).
+float boxD(vec2 f, vec2 m, vec2 h, float rad) {
+	vec2 d = abs(f - m) - h + rad;
+	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rad;
+}`;
+/** …and what is laid over the finished colour: the mark round the person, the hairline to the note, the
+ *  note's glass and the note. */
+const extraL = (look: Look) => {
+	const L_ = LOOKS[look];
+	const gl_ = L_.glass;
+	const mark = {
+		// brackets at the corners of the body's box, a little outside it
+		c: `vec2 b0 = uBox.xy - 5.0 * uDpr;
+		vec2 b1 = uBox.zw + 5.0 * uDpr;
+		float arm = clamp(0.3 * min(b1.x - b0.x, b1.y - b0.y), 5.0 * uDpr, ${ARM.toFixed(1)} * 1.6 * uDpr);
+		float e = 1e9;
+		for (int k = 0; k < 4; k++) {
+			vec2 o = vec2(k == 1 || k == 3 ? b1.x : b0.x, k >= 2 ? b1.y : b0.y);
+			vec2 sg = vec2(k == 1 || k == 3 ? -1.0 : 1.0, k >= 2 ? -1.0 : 1.0);
+			e = min(e, min(seg(f, o, o + vec2(sg.x * arm, 0.0)), seg(f, o, o + vec2(0.0, sg.y * arm))));
+		}
+		c = mix(c, vec3(1.0), 0.95 * uMark * (1.0 - smoothstep(0.6 * uDpr, 1.4 * uDpr, e)));`,
+		// a line where the light falls to half round the body: the shape of it, a little outside, inside an
+		// ellipse about its box (so that a neighbour's edge does not count)
+		d: `vec2 bm = 0.5 * (uBox.xy + uBox.zw);
+		vec2 br = 0.5 * (uBox.zw - uBox.xy) + 12.0 * uDpr;
+		float inb = 1.0 - smoothstep(0.85, 1.0, length((f - bm) / br));
+		float off = abs(g.x - 0.5) / max(fw, 1e-4);
+		// where the film does not light them (their mask lost for a moment), the box's own outline instead: the
+		// two strokes drawn each whole and crossfaded, so that neither thins out halfway
+		float lit = smoothstep(0.3, 0.6, uLit);
+		vec2 bh = 0.5 * (uBox.zw - uBox.xy) + 4.0 * uDpr;
+		float bo = abs(boxD(f, bm, bh, 0.35 * min(bh.x, bh.y)));
+		float ln = mix(1.0 - smoothstep(0.7 * uDpr, 1.5 * uDpr, bo), (1.0 - smoothstep(0.7 * uDpr, 1.5 * uDpr, off)) * inb, lit);
+		float halo = mix(1.0 - smoothstep(1.2 * uDpr, 3.2 * uDpr, bo), (1.0 - smoothstep(1.2 * uDpr, 3.2 * uDpr, off)) * inb, lit);
+		c = mix(c, vec3(0.0), 0.22 * uMark * halo);
+		c = mix(c, vec3(1.0), 0.95 * uMark * ln);`,
+		// a ring lying on the floor under the body, its far side behind them
+		e: `vec2 rr = uGround.zw;
+		vec2 dq = f - uGround.xy;
+		float kk = length(dq / rr);
+		float gr = length(dq / (rr * rr));
+		float e = abs(kk * (kk - 1.0) / max(gr, 1e-4));
+		vec2 bm = 0.5 * (uBox.xy + uBox.zw);
+		vec2 br = 0.5 * (uBox.zw - uBox.xy) + 12.0 * uDpr;
+		float behind = dq.y < 0.0 ? smoothstep(0.35, 0.6, g.x) * (1.0 - smoothstep(0.85, 1.0, length((f - bm) / br))) : 0.0;
+		float disc = (1.0 - smoothstep(0.92, 1.0, kk)) * 0.14 * (0.4 + 0.6 * kk);
+		c = mix(c, vec3(1.0), uMark * (1.0 - behind) * max(0.95 * (1.0 - smoothstep(0.6 * uDpr, 1.4 * uDpr, e)), disc));`,
+		// the scale's marker, small, above the body
+		f: `vec2 tip = vec2(0.5 * (uBox.x + uBox.z), uBox.y - 6.0 * uDpr);
+		float hw = 4.0 * uDpr;
+		float th = 5.5 * uDpr;
+		float ty = (tip.y - f.y) / th;
+		float tx = abs(f.x - tip.x) - hw * ty;
+		float tri = (1.0 - smoothstep(-0.5 * uDpr, 0.5 * uDpr, tx)) * smoothstep(-0.5 * uDpr, 0.5 * uDpr, f.y - (tip.y - th)) * (1.0 - smoothstep(-0.5 * uDpr, 0.5 * uDpr, f.y - tip.y));
+		c = mix(c, vec3(1.0), uMark * tri);`
+	}[look];
+	const glass = gl_
+		? `vec2 hn = 0.5 * uHudPx;
+			float nd = boxD(f, uNote + hn, hn, ${gl_.radius.toFixed(1)} * uDpr);
+			float inside = 1.0 - smoothstep(-0.5, 0.5, nd);
+			if (inside > 0.0) {
+				vec3 back = c;${
+					gl_.blur
+						? `
+				// the picture behind, blurred: a spiral of taps turned a little at each pixel
+				vec3 s = vec3(0.0);
+				float rot = 6.2831853 * hash(floor(f));
+				for (int k = 0; k < 32; k++) {
+					float t = float(k) + 0.5;
+					float an = t * 2.39996 + rot;
+					s += seen(f + sqrt(t / 32.0) * ${gl_.blur.toFixed(1)} * uDpr * vec2(cos(an), sin(an)));
+				}
+				back = s / 32.0;`
+						: ''
+				}
+				c = mix(c, mix(back, vec3(${gl_.tint.map((v) => v.toFixed(3)).join(', ')}), ${gl_.alpha.toFixed(2)}), inside * uMark);
+			}`
+		: L_.shade
+			? `vec2 hn = 0.5 * uHudPx;
+			float nd = boxD(f, uNote + hn, hn - ${(L_.shade.reach * 0.35).toFixed(1)} * uDpr, ${(L_.shade.reach * 0.6).toFixed(1)} * uDpr);
+			c *= 1.0 - ${L_.shade.alpha.toFixed(2)} * uMark * (1.0 - smoothstep(-${(L_.shade.reach * 0.3).toFixed(1)} * uDpr, ${L_.shade.reach.toFixed(1)} * uDpr, nd));`
+			: '';
+	return `${look === 'd' ? 'float fw = fwidth(g.x);\n\t' : ''}if (uMark > 0.001) {
+		vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+		${mark}
+		// the hairline to the note
+		float l = seg(f, uLead.xy, uLead.zw);
+		c = mix(c, vec3(1.0), 0.75 * uMark * (1.0 - smoothstep(0.4 * uDpr, 1.1 * uDpr, l)));
+		${glass}
+		vec2 q = (f - uNote) / uHudPx;
+		if (all(greaterThanEqual(q, vec2(0.0))) && all(lessThanEqual(q, vec2(1.0)))) {
+			vec4 h = texture(uHud, q) * uMark;
+			c = c * (1.0 - h.a) + h.rgb;
+		}
+	}`;
+};
+const fragL: Partial<Record<Look, string>> = {};
 
 /** The frame as the note is placed in it (device pixels): its size and pixel ratio, the note's size,
  *  the margin it keeps from the edges and the line it keeps below (the page's head), and the boxes it keeps
@@ -441,6 +794,7 @@ function place(o: Room, r: Ring) {
 const say = {
 	title: { en: 'Predicted mean vote (PMV), the seven-point scale of thermal sensation', ko: '예측 온열감(PMV), 7점 온열감 척도' },
 	marked: { en: 'The person circled', ko: '동그라미 친 사람' },
+	pointed: { en: 'The person marked', ko: '짚은 사람' },
 	room: { en: 'The office, in the range', ko: '사무실 전체, 쾌적 범위 안' },
 	people: { en: '', ko: '명' }
 };
@@ -465,11 +819,158 @@ const markAt = (m: (typeof MARKS)[number], s: number) => {
 	return [0, 1, 2].map((j) => m.at[3 * k + j] + (m.at[3 * k1 + j] - m.at[3 * k + j]) * w);
 };
 
+/** The box the person pointed at fills at a step of the loop (wide: x0, y0, x1, y1). */
+/** …and how brightly the film lights them there (LIT), at a step of the loop. */
+const litAt = (who: number, s: number) => {
+	const l = LIT[who];
+	const x = frameAt(s) / STRIDE;
+	const k = Math.min(Math.floor(x), l.length - 1);
+	return l[k] + (l[Math.min(k + 1, l.length - 1)] - l[k]) * clamp(x - k);
+};
+const boxAt = (who: number, s: number) => {
+	const b = BOXES[who];
+	const x = frameAt(s) / STRIDE;
+	const k = Math.min(Math.floor(x), b.length / 4 - 1);
+	const k1 = Math.min(k + 1, b.length / 4 - 1);
+	const w = clamp(x - k);
+	return [0, 1, 2, 3].map((j) => b[4 * k + j] + (b[4 * k1 + j] - b[4 * k + j]) * w);
+};
+/** (?open=j4c–f) The hairline from the mark to the note (device pixels, from xy to zw): from the side of the
+ *  mark that faces the note — a bracket's corner (c), the body's box (d), the ring on the floor (e), the
+ *  marker above the body (f) — to the nearest point of the note, or (c) to the nearest of its corners. */
+const leadOf = (
+	look: Look,
+	at: { x0: number; y0: number },
+	r: Ring,
+	bx: number[],
+	gd: number[],
+	nw: number,
+	nh: number,
+	ratio: number,
+	others: number[][] = [],
+	held: { si: number; ti: number; side?: string } = { si: -1, ti: -1 }
+) => {
+	const [n0, m0, n1, m1] = [at.x0, at.y0, at.x0 + nw, at.y0 + nh];
+	const side = n0 >= r.ax + r.rx - 1 ? 'right' : n1 <= r.ax - r.rx + 1 ? 'left' : m0 > r.ay ? 'under' : 'above';
+	// what was kept from the step before holds only while the note stays on the same side
+	if (held.side !== side) [held.si, held.ti, held.side] = [-1, -1, side];
+	const cx = 0.5 * (bx[0] + bx[2]);
+	const cy = 0.5 * (bx[1] + bx[3]);
+	const e = 4 * ratio;
+	// where the hairline may leave the mark: (d) the middle of each side of the body's box; (e) the ring's ends
+	// and its near side, or over the head; (f) the marker's base, or under the body
+	const starts =
+		look === 'e'
+			? [
+					[gd[0] + gd[2], gd[1]],
+					[gd[0] - gd[2], gd[1]],
+					[gd[0], gd[1] + gd[3]],
+					[cx, bx[1] - e]
+				]
+			: look === 'f'
+				? [
+						[cx, bx[1] - 11.5 * ratio],
+						[cx + 4 * ratio, bx[1] - 11.5 * ratio],
+						[cx - 4 * ratio, bx[1] - 11.5 * ratio],
+						[bx[2] + e, bx[1] - e],
+						[bx[0] - e, bx[1] - e],
+						[bx[2] + e, cy],
+						[bx[0] - e, cy],
+						[cx, bx[3] + e]
+					]
+				: [
+						[bx[2] + e, cy],
+						[bx[0] - e, cy],
+						[cx, bx[3] + e],
+						[cx, bx[1] - e]
+					];
+	const k = 8 * ratio;
+	// to the nearest point of the note's facing edge
+	const to = (s: number[]) =>
+		side === 'right' || side === 'left'
+			? [side === 'right' ? n0 : n1, within_(s[1], m0 + k, m1 - k)]
+			: [within_(s[0], n0 + k, n1 - k), side === 'under' ? m0 : m1];
+	// whether a line crosses a body (its box, a little in from the edge): the person's own, or another of those
+	// pointed at in turn who is in the room
+	const p = 2 * ratio;
+	const crosses = (a: number[], t: number[], bx: number[]) => {
+		let lo = 0;
+		let hi = 1;
+		for (const [d, s0, b0, b1] of [
+			[t[0] - a[0], a[0], bx[0] + p, bx[2] - p],
+			[t[1] - a[1], a[1], bx[1] + p, bx[3] - p]
+		]) {
+			if (Math.abs(d) < 1e-6) {
+				if (s0 < b0 || s0 > b1) return false;
+				continue;
+			}
+			const u0 = (b0 - s0) / d;
+			const u1 = (b1 - s0) / d;
+			lo = Math.max(lo, Math.min(u0, u1));
+			hi = Math.min(hi, Math.max(u0, u1));
+		}
+		return lo < hi;
+	};
+	const clear = (s: number[], t: number[]) => !crosses(s, t, bx) && others.every((o) => !crosses(s, t, o));
+	const long = (w: number[][]) => Math.hypot(w[1][0] - w[0][0], w[1][1] - w[0][1]);
+	if (look === 'c') {
+		// a corner of the brackets to a corner of the note: the bracket corner nearest the note's middle and the
+		// note corner nearest that, each kept from the step before while it is near as close (so that two corners
+		// about as near do not trade places from step to step) — while that line is clear of the bodies
+		const o = 5 * ratio;
+		const S = [
+			[bx[0] - o, bx[1] - o],
+			[bx[2] + o, bx[1] - o],
+			[bx[0] - o, bx[3] + o],
+			[bx[2] + o, bx[3] + o]
+		];
+		const T = [
+			[n0, m0],
+			[n1, m0],
+			[n0, m1],
+			[n1, m1]
+		];
+		const near = (pts: number[][], to: number[], was: number) => {
+			const d = pts.map((q) => Math.hypot(q[0] - to[0], q[1] - to[1]));
+			const i = d.indexOf(Math.min(...d));
+			return was >= 0 && d[was] <= d[i] + 6 * ratio ? was : i;
+		};
+		let si = near(S, [0.5 * (n0 + n1), 0.5 * (m0 + m1)], held.si);
+		let ti = near(T, S[si], held.ti);
+		if (!clear(S[si], T[ti])) {
+			// the pairing, of those that do not run under the note, that crosses the fewest bodies, and the shortest
+			// of those — but where every one crosses some body, the one kept from the step before if it is among them
+			const hit = (i: number, j: number) => (crosses(S[i], T[j], bx) ? 1 : 0) + others.filter((o) => crosses(S[i], T[j], o)).length;
+			const pairs = S.flatMap((_, i) => T.map((_, j) => [i, j])).filter(([i, j]) => !crosses(S[i], T[j], [n0, m0, n1, m1]));
+			const least = Math.min(...pairs.map(([i, j]) => hit(i, j)));
+			const cost = ([i, j]: number[]) => 1e6 * hit(i, j) + (least > 0 && i === held.si && j === held.ti ? 0 : 1e5) + long([S[i], T[j]]);
+			if (pairs.length) [si, ti] = pairs.reduce((x, y) => (cost(y) < cost(x) ? y : x));
+		}
+		[held.si, held.ti] = [si, ti];
+		return [S[si][0], S[si][1], T[ti][0], T[ti][1]];
+	}
+	// the start taken the step before while its line stays clear of the bodies, so that it holds still as the note
+	// and the bodies drift; else the one on the side facing the note while clear; else the shortest that is clear
+	// of them, else of the person's own, else the shortest
+	const face = (look === 'f' ? { right: 3, left: 4, under: 7, above: 0 } : { right: 0, left: 1, under: 2, above: 3 })[side];
+	const ways = starts.map((s, i) => [s, to(s), [i]]).sort((a, b) => long(a) - long(b));
+	const by = (i: number) => [starts[i], to(starts[i]), [i]];
+	const pick =
+		[held.si, face].map((i) => (i >= 0 && i < starts.length ? by(i) : null)).find((w) => w && clear(w[0], w[1])) ??
+		ways.find(([s, t]) => clear(s, t)) ??
+		ways.find(([s, t]) => !crosses(s, t, bx)) ??
+		ways[0];
+	held.si = pick[2][0];
+	const [s, t] = pick;
+	return [s[0], s[1], t[0], t[1]];
+};
+
 /** ?open=j4, and with `b` ?open=j4b: the diverging scale and white light (open-j3b.ts), the note's numbers in
  *  columns, a ring the page's panel or headline would cover left out, the ring and note kept inside what the
  *  picture's zoom leaves seen, and a panel that names no one while the canvas's context is lost. */
-export const makeJ4 = (b: boolean, stem: string) => ({
+export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 	get frag() {
+		if (look) return (fragL[look] ||= pmvFragB(declL(look), extraL(look), 'focusW()'));
 		return b ? (fragB ||= pmvFragB(DECL, EXTRA, 'focusW()')) : frag;
 	},
 	more: { uKeep: 'k.png' } as Record<string, string>,
@@ -495,6 +996,8 @@ export const makeJ4 = (b: boolean, stem: string) => ({
 		let t0 = -1;
 		let step = 0;
 		let turn = 0;
+		// (?open=j4c–f) where the hairline last left the mark (and for c, met the note), for the turn it was taken in
+		const kept: { turn: number; si: number; ti: number; side?: string } = { turn: -1, si: -1, ti: -1 };
 		const held = typeof matchMedia === 'undefined' ? null : matchMedia(UPRIGHT);
 		let sized = '';
 		// the turns at this size: the person under the slot chosen, and anyone the frame does not show left out
@@ -518,6 +1021,35 @@ export const makeJ4 = (b: boolean, stem: string) => ({
 				rx: Math.max(RING[0] * hp, 12 * ratio),
 				ry: Math.max(RING[1] * hp, 12 * ratio)
 			};
+		};
+		/** (?open=j4c–f) The body's box on the canvas (device pixels), at a step of the loop. */
+		const bodyOf = (k: number, w: number, h: number, map: Float32Array, crop: Float32Array, s = 0) => {
+			const [x0, y0, x1, y1] = boxAt(MARKS[k].who, s);
+			const X = (x: number) => (((x - map[0]) / map[2] - crop[0]) / crop[2]) * w;
+			const Y = (y: number) => (((y - map[1]) / map[3] - crop[1]) / crop[3]) * h;
+			return [X(x0), Y(y0), X(x1), Y(y1)];
+		};
+		/** …the ring on the floor under it: its middle at the box's foot, as wide as the body and a little
+		 *  more, flattened as the camera looks down on the floor. */
+		const groundOf = (bx: number[], ratio: number) => {
+			const rx = 0.5 * (bx[2] - bx[0]) + 10 * ratio;
+			return [0.5 * (bx[0] + bx[2]), bx[3], rx, 0.3 * rx];
+		};
+		/** The ring a note keeps clear of: the person's, grown (?open=j4c–f) to hold what is drawn round them. */
+		const markOf = (k: number, w: number, h: number, ratio: number, map: Float32Array, crop: Float32Array, s = 0): Ring => {
+			const r = ringOf(k, w, h, ratio, map, crop, s);
+			if (!look) return r;
+			const bx = bodyOf(k, w, h, map, crop, s);
+			const m = 8 * ratio;
+			let [x0, y0, x1, y1] = [bx[0] - m, bx[1] - m, bx[2] + m, bx[3] + m];
+			if (look === 'e') {
+				const g = groundOf(bx, ratio);
+				[x0, x1, y1] = [Math.min(x0, g[0] - g[2] - 2 * ratio), Math.max(x1, g[0] + g[2] + 2 * ratio), Math.max(y1, g[1] + g[3] + 2 * ratio)];
+			}
+			if (look === 'f') y0 -= 12 * ratio;
+			// about the middle of what is drawn, not the ring's (a seated person's ring stands above their box):
+			// a box grown round the ring's middle would stick out of the frame where the mark itself does not
+			return { ax: 0.5 * (x0 + x1), ay: 0.5 * (y0 + y1), rx: 0.5 * (x1 - x0), ry: 0.5 * (y1 - y0) };
 		};
 		/** The frame as the note is placed in it, at this size (see Room). */
 		const roomOf = (w: number, h: number, ratio: number, cssW: number, cssH: number, phone: boolean, upright: boolean, panel?: DOMRect): Room => {
@@ -646,7 +1178,8 @@ export const makeJ4 = (b: boolean, stem: string) => ({
 			const seen = (k: number) =>
 				PRESENT.every((room, s) => {
 					if (!room.includes(MARKS[k].who)) return true;
-					const r = ringOf(k, w, h, ratio, map, crop, s);
+					// (?open=j4c–f) what is drawn round them, which the frame must hold and the note keep clear of
+					const r = markOf(k, w, h, ratio, map, crop, s);
 					const v = o.vis ?? [0, 0, w, h];
 					if (r.ax - r.rx - line < v[0] || r.ax + r.rx + line > v[2] || r.ay - r.ry - line < v[1] || r.ay + r.ry + line > v[3]) return false;
 					// (?open=j4b) nor one the page's panel or headline would hide
@@ -662,7 +1195,7 @@ export const makeJ4 = (b: boolean, stem: string) => ({
 				let best = -1;
 				let least = Infinity;
 				for (const k of SLOTTED.map(at).filter(seen)) {
-					const r = ringOf(k, w, h, ratio, map, crop);
+					const r = markOf(k, w, h, ratio, map, crop);
 					const cut = Math.max(0, r.ax + r.rx - w) + Math.max(0, r.rx - r.ax) + (r.ax + r.rx > px0 ? Math.max(0, py1 - (r.ay - r.ry)) : 0);
 					if (cut < least) {
 						least = cut;
@@ -729,9 +1262,23 @@ export const makeJ4 = (b: boolean, stem: string) => ({
 				const phone = cssW <= 900;
 				const nw = (phone ? NOTE_W.phone : NOTE_W.wide) * ratio;
 				if (space) {
-					const at = place(space, ringOf(turn, w, ch, ratio, get('uMap'), get('uCrop'), step));
+					const map = get('uMap');
+					const crop = get('uCrop');
+					const rg = markOf(turn, w, ch, ratio, map, crop, step);
+					const at = place(space, rg);
 					gl.uniform2f(u('uNote'), at.x0, at.y0);
-					gl.uniform4f(u('uLead'), at.lead[0], at.lead[1], at.lead[2], at.lead[3]);
+					let lead = at.lead;
+					if (look) {
+						const bx = bodyOf(turn, w, ch, map, crop, step);
+						const gd = groundOf(bx, ratio);
+						gl.uniform4f(u('uBox'), bx[0], bx[1], bx[2], bx[3]);
+						gl.uniform4f(u('uGround'), gd[0], gd[1], gd[2], gd[3]);
+						gl.uniform1f(u('uLit'), litAt(MARKS[turn].who, step));
+						if (kept.turn !== turn) [kept.turn, kept.si, kept.ti, kept.side] = [turn, -1, -1, undefined];
+						const others = MARKS.flatMap((o, k) => (k !== turn && PRESENT[step].includes(o.who) ? [bodyOf(k, w, ch, map, crop, step)] : []));
+						lead = leadOf(look, at, rg, bx, gd, nw, space.nh, ratio, others, kept);
+					}
+					gl.uniform4f(u('uLead'), lead[0], lead[1], lead[2], lead[3]);
 				}
 				const key = `${m.who}:${lang}:${w}x${ch}@${ratio}:${cssW}:${fontsIn}`;
 				if (key !== painted) {
@@ -741,7 +1288,7 @@ export const makeJ4 = (b: boolean, stem: string) => ({
 					const mono = cs.getPropertyValue('--mono').trim() || 'ui-monospace, monospace';
 					const sans = cs.fontFamily || 'system-ui, sans-serif';
 					const r = ratio * (phone ? 0.84 : 1);
-					hud.paint(nw, NOTE_H(r), (c) => (b ? noteB : note)(c, m.who, lang, r, nw, sans, mono));
+					hud.paint(nw, NOTE_H(r), (c) => (look ? noteL(c, m.who, lang, r, nw, sans, mono, look) : (b ? noteB : note)(c, m.who, lang, r, nw, sans, mono)));
 					gl.uniform2f(u('uHudPx'), nw, NOTE_H(r));
 					gl.uniform1f(u('uDpr'), ratio);
 				}
@@ -768,7 +1315,7 @@ export const makeJ4 = (b: boolean, stem: string) => ({
 				return {
 					title: say.title[l],
 					rows: [
-						[say.marked[l], circled ? signed(p) : '—'],
+						[(look ? say.pointed : say.marked)[l], circled ? signed(p) : '—'],
 						[
 							say.room[l],
 							b

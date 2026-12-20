@@ -202,7 +202,7 @@
 					     by it), so a slate that does not fade with the panel lies over the picture's foot -->
 					<div class="slate"></div>
 				{/if}
-				<div class="wrap low" class:stand={r?.chart.kind === 'profile'}>
+				<div class="wrap low" class:stand={r?.chart.kind === 'profile' || r?.chart.kind === 'wall'}>
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
 							<h2 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(f.topic)} /></h2>
@@ -384,8 +384,8 @@
 		bottom: auto;
 		top: clamp(100px, 15.5vh, 176px);
 	}
-	/* A standing section makes the panel taller than the words: both hang from the top, so the words keep
-	   to the sky and do not slide down onto the roof. */
+	/* A standing section (and the section through the wall, drawn as tall) makes the panel taller than the
+	   words: both hang from the top, so the words keep to the sky and do not slide down onto the roof. */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
 		.first .low.stand {
 			align-items: flex-start;
