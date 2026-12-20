@@ -4,7 +4,7 @@
 const SHORT: Record<string, string> = {
 	// titles
 	'Each window, the odds that it is lit one interval from now': 'Odds each window is lit next',
-	'창마다, 다음 구간에 불이 켜져 있을 확률': '다음 구간, 창마다 켜질 확률',
+	'창마다, 다음 구간에 불이 켜져 있을 확률': '다음 구간에 켜져 있을 확률',
 	'Load of the seven blocks, up to now and forecast': 'Load and forecast, seven blocks',
 	'일곱 동의 부하: 지금까지와 예측': '일곱 동의 부하와 예측',
 	'From the mouth of the stack to the air, per kg of dry air in the exhaust': 'Stack to air, per kg dry air',
@@ -36,6 +36,10 @@ const SHORT: Record<string, string> = {
 	'This building’s cooling load through a day': 'Cooling load, one day',
 	'이 건물의 하루 냉방 부하': '하루 냉방 부하',
 	'Wind on the walk between the towers': 'Wind between the towers',
+	'Load of the target block and its forecast, by a model learned on two blocks around it': 'Target block, learned from two nearby',
+	'Load of the target block and its forecast, by a model learned on the source block': 'Target block, learned from the source',
+	'타깃 동의 부하와 예측 — 주변 두 동에서 배운 모델로': '타깃 동, 주변 두 동에서 배워 예측',
+	'타깃 동의 부하와 예측 — 소스 동에서 배운 모델로': '타깃 동, 소스 동에서 배워 예측',
 	// row names
 	'Air in the sunlit gap': 'Sunlit gap air',
 	'볕 받는 면의 공기층': '볕 받는 공기층',
@@ -54,9 +58,7 @@ const SHORT: Record<string, string> = {
 	'사무실 전체, 쾌적 범위 안': '사무실, 범위 안',
 	'Shared between buildings': 'Shared nearby',
 	'이웃 건물끼리 나눔': '이웃과 나눔',
-	'Buildings learned together': 'Learned together',
-	'Forecast error, district total': 'Error, district',
-	'예측 오차(구역 합계)': '예측 오차(구역)',
+	'Forecast error, district total': 'Error, district total',
 	'With the ice stores': 'With ice stores'
 };
 

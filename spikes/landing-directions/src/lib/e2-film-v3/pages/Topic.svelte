@@ -418,7 +418,7 @@
 	}
 	@media not ((max-width: 900px) and (orientation: portrait)) {
 		:global(:root[data-e2-panel='i']) .head .low {
-			bottom: calc(var(--line, 96px) - 8px);
+			bottom: calc(var(--lying, 96px) - 8px);
 		}
 	}
 	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */
@@ -449,7 +449,7 @@
 	/* Where the window is narrow or short, the band can grow tall, so the words take the width the panel
 	   left rather than run long down a narrow column into it. */
 	@media (max-width: 900px), (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='c']) .room {
+		:global(:root:is([data-e2-panel='c'], [data-e2-panel='i'])) .room {
 			display: none;
 		}
 	}

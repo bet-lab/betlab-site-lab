@@ -753,6 +753,8 @@
 	   a row of their own, left to right, a shadow under each letter. */
 	.strip.short {
 		height: auto;
+		font-size: 13px;
+		line-height: 1.32;
 		grid-template-columns: auto auto minmax(0, auto);
 		justify-content: start;
 		column-gap: clamp(20px, 2.6vw, 40px);
@@ -762,8 +764,8 @@
 			0 0 18px rgb(8 11 14 / 0.45);
 	}
 	.strip.short .what {
+		max-width: 17em;
 		color: rgb(255 255 255 / 0.9);
-		white-space: nowrap;
 	}
 	/* the chart, as low as a line of words, is a sign of the reading's shape: its own words would be too small
 	   to read there, and the rows carry the values */

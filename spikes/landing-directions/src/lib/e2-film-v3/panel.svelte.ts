@@ -41,23 +41,24 @@ export const EARLY_PANEL = `<script>(function(){var t=new URLSearchParams(locati
 export const isShort = (way: PanelWay) => way === 'g' || way === 'h' || way === 'i';
 
 /** i: the line lies on the picture, so what stands at the frame's foot (a research area's name) rises
- *  above it; the frame reads `--line` off it. */
+ *  above it; the frame reads `--lying` (its height) off it. */
 export const lies = (line: HTMLElement) => {
 	const host = line.closest<HTMLElement>('.scene, .head');
 	if (!host) return;
 	let raf = 0;
 	const set = () => {
 		raf = 0;
-		host.style.setProperty('--line', `${Math.ceil(line.getBoundingClientRect().height)}px`);
+		host.style.setProperty('--lying', `${Math.ceil(line.getBoundingClientRect().height)}px`);
 	};
 	const ro = new ResizeObserver(() => {
 		if (!raf) raf = requestAnimationFrame(set);
 	});
-	ro.observe(line);
+	// (its padding grows with the window's height: the box with it is the one watched)
+	ro.observe(line, { box: 'border-box' });
 	return () => {
 		ro.disconnect();
 		if (raf) cancelAnimationFrame(raf);
-		host.style.removeProperty('--line');
+		host.style.removeProperty('--lying');
 	};
 };
 
