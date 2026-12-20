@@ -247,15 +247,18 @@ vec2 loops(float x, float z, float t, float w) {
 		// the way this cell turns: up its left side, or (every other cell, across and up) its right
 		float turn = mod(c + row, 2.0) < 0.5 ? 1.0 : -1.0;
 		float dx = (x - xm) * turn;
-		float d, a, down;
+		// (the half circles fainter than the runs up and down: the air turns over, it is not drawn as an arch)
+		float d, a, down, arc = 1.0;
 		if (zl > Z1) {
 			vec2 v = vec2(dx, zl - Z1);
 			d = abs(length(v) - R);
+			arc = 0.5;
 			a = L + R * (PI - atan(v.y, v.x));
 			down = step(0.0, dx);
 		} else if (zl < Z0) {
 			vec2 v = vec2(dx, zl - Z0);
 			d = abs(length(v) - R);
+			arc = 0.5;
 			a = 2.0 * L + PI * R - R * atan(v.y, v.x);
 			down = step(0.0, dx);
 		} else {
@@ -267,7 +270,7 @@ vec2 loops(float x, float z, float t, float w) {
 		float u = d / w;
 		float q = fract((a - t * LOOP) / (T / n) + h * 3.7);
 		float pulse = 0.3 + 0.7 * smoothstep(0.4, 0.86, q) * (1.0 - smoothstep(0.86, 0.97, q));
-		float s = exp(-u * u) * pulse * (0.75 + 0.25 * h);
+		float s = exp(-u * u) * pulse * (0.75 + 0.25 * h) * arc;
 		if (s > best.x) best = vec2(s, down);
 	}
 	return best;
@@ -349,8 +352,8 @@ void main() {
 		}
 		if (sh > 0.001 && m.y < GAP) {
 			vec2 lp = loops(m.x, m.y, t, wl);
-			// the line going down a little cooler than the one going up
-			float k = pick(HELD, m.x) * (1.0 - 0.18 * lp.y);
+			// the line going down (along the cold outer skin) cooler than the one going up
+			float k = pick(HELD, m.x) * (1.0 - 0.6 * lp.y);
 			lin = mix(lin, against(k, bgL), clamp(lp.x * corners(m.x) * 1.5 * pick(HAMP, m.x) * lay * sh, 0.0, 0.9));
 		}
 	} else if (d.g > 0.003) {
@@ -391,14 +394,14 @@ void main() {
 const say = {
 	summer: { en: 'Summer: vents open, heat carried out', ko: '여름, 벤트를 열어 햇볕의 열을 실어 낸다' },
 	winter: { en: 'Winter: vents shut, the gap kept warm', ko: '겨울, 벤트를 닫아 공기층을 데워 둔다' },
-	sunlit: { en: 'Air in the sunlit gap', ko: '볕 받는 면의 공기층' },
+	sunlit: { en: 'Air in the gap, south face', ko: '남쪽 면의 공기층' },
 	sun: { en: 'Sun on the glass', ko: '유리에 닿는 햇볕' },
 	vented: { en: 'Heat carried out at the top', ko: '꼭대기로 실어 낸 열' },
 	street: { en: 'Street', ko: '길거리' },
 	ends: { en: ['Intake', 'Outlet'], ko: ['흡기구', '배기구'] },
-	gap: { en: 'Gap, left · right face', ko: '공기층, 왼쪽 · 오른쪽 면' },
+	gap: { en: 'Gap, west · south', ko: '공기층, 서쪽 · 남쪽 면' },
 	outIn: { en: 'Street · rooms', ko: '바깥 · 실내' },
-	held: { en: 'Heat loss held back', ko: '막은 열손실' },
+	held: { en: 'Loss cut vs one skin', ko: '한 겹보다 막은 열손실' },
 	words: { en: ['Street', 'Gap', 'Rooms'], ko: ['바깥', '공기층', '실내'] }
 };
 
@@ -491,10 +494,11 @@ const winterOf = (day: Day) => {
 	const reading = (lang: Lang): Reading => ({
 		title: say.winter[lang],
 		rows: [
-			// whole degrees: the three rows' numbers and units then share the panel's width with their names; the gap
-			// left face first, as its name says (the chart draws the two by warmth)
-			[say.gap[lang], [n0(tL), '', '·', n0(tR), UNIT.c]],
-			[say.outIn[lang], [n0(day.street), '', '·', n0(day.room), UNIT.c]],
+			// whole degrees, each with its unit (the column the third row's kW keeps): the three rows' numbers then
+			// share the panel's width with their names; the gap's west (left) face first, as its name says (the chart
+			// draws the two by warmth)
+			[say.gap[lang], [n0(tL), UNIT.c, '·', n0(tR), UNIT.c]],
+			[say.outIn[lang], [n0(day.street), UNIT.c, '·', n0(day.room), UNIT.c]],
 			[say.held[lang], [`${Math.round(held)}`, UNIT.kw, '·', `${Math.round((100 * held) / single)}`, '%']]
 		],
 		chart: CHART[lang]
