@@ -858,7 +858,9 @@ const leadOf = (look: Look, at: { x0: number; y0: number }, r: Ring, bx: number[
 		look === 'e'
 			? { right: [gd[0] + gd[2], gd[1]], left: [gd[0] - gd[2], gd[1]], under: [gd[0], gd[1] + gd[3]], above: [gd[0], gd[1] - gd[3]] }[side]
 			: look === 'f'
-				? [cx, bx[1] - 18 * ratio]
+				? side === 'under'
+					? [cx, bx[3] + e]
+					: [cx, bx[1] - 11.5 * ratio]
 				: { right: [bx[2] + e, cy], left: [bx[0] - e, cy], under: [cx, bx[3] + e], above: [cx, bx[1] - e] }[side];
 	const k = 8 * ratio;
 	const beside = side === 'right' || side === 'left';
@@ -1079,8 +1081,8 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 			const seen = (k: number) =>
 				PRESENT.every((room, s) => {
 					if (!room.includes(MARKS[k].who)) return true;
-					// (?open=j4c–f point at the same people in the same turns as ?open=j4b)
-					const r = ringOf(k, w, h, ratio, map, crop, s);
+					// (?open=j4c–f) what is drawn round them, which the frame must hold and the note keep clear of
+					const r = markOf(k, w, h, ratio, map, crop, s);
 					const v = o.vis ?? [0, 0, w, h];
 					if (r.ax - r.rx - line < v[0] || r.ax + r.rx + line > v[2] || r.ay - r.ry - line < v[1] || r.ay + r.ry + line > v[3]) return false;
 					// (?open=j4b) nor one the page's panel or headline would hide
@@ -1096,7 +1098,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 				let best = -1;
 				let least = Infinity;
 				for (const k of SLOTTED.map(at).filter(seen)) {
-					const r = ringOf(k, w, h, ratio, map, crop);
+					const r = markOf(k, w, h, ratio, map, crop);
 					const cut = Math.max(0, r.ax + r.rx - w) + Math.max(0, r.rx - r.ax) + (r.ax + r.rx > px0 ? Math.max(0, py1 - (r.ay - r.ry)) : 0);
 					if (cut < least) {
 						least = cut;
