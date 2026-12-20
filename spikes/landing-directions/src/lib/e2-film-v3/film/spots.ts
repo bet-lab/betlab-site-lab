@@ -54,14 +54,14 @@ export const onFrame = (focus: readonly [number, number], w: number, h: number, 
 	};
 };
 
-type Rect = { x0: number; y0: number; x1: number; y1: number };
+export type Rect = { x0: number; y0: number; x1: number; y1: number };
 const area = (r: Rect) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
 const meet = (a: Rect, b: Rect): Rect => ({ x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) });
-const grow = (r: Rect, d: number): Rect => ({ x0: r.x0 - d, y0: r.y0 - d, x1: r.x1 + d, y1: r.y1 + d });
+export const grow = (r: Rect, d: number): Rect => ({ x0: r.x0 - d, y0: r.y0 - d, x1: r.x1 + d, y1: r.y1 + d });
 /** The point of a rectangle nearest to p. */
 const nearest = (r: Rect, p: readonly [number, number]): [number, number] => [Math.min(Math.max(p[0], r.x0), r.x1), Math.min(Math.max(p[1], r.y0), r.y1)];
 /** Whether the segment a–b passes through r (sampled: the segments here are short). */
-const crosses = (r: Rect, a: readonly [number, number], b: readonly [number, number]) => {
+export const crosses = (r: Rect, a: readonly [number, number], b: readonly [number, number]) => {
 	for (let k = 1; k < 24; k++) {
 		const t = k / 24;
 		const x = a[0] + (b[0] - a[0]) * t;

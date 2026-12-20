@@ -215,7 +215,7 @@
 					</div>
 					{#if r && r.rows.length && !(off && !upright)}
 						<!-- (a folded panel's button, reached by the keyboard, brings its frame on as the link does) -->
-						<div class="panel" style:opacity={a.words.toFixed(3)} onfocusin={() => bring(k)}>
+						<div class="panel" style:opacity={a.words.toFixed(3)} onfocusin={(e) => (e.target as HTMLElement).matches(':focus-visible') && bring(k)}>
 							<div {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
 						</div>
 					{:else if r && r.rows.length}
@@ -230,7 +230,7 @@
 							<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
 						</div>
 					{:else}
-						{#key way}
+						{#key `${way} ${f.id}`}
 							<Placed scene={f.id} reading={r} ink={inkFor(f.id)} how={way === 'f' ? 'corner' : 'pointer'} high={k === 0} fade={a.words} />
 						{/key}
 					{/if}
@@ -666,23 +666,24 @@
 	.band > .wrap {
 		height: 100%;
 	}
-	/* (only a frame with a reading gives up the band: the opening as made has none) */
+	/* Only a frame with a reading gives up the band. The research frames always have one, and give it up
+	   from the first paint; the opening has one in some of its versions only, known once the page runs. */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		.scene.banded {
+		:global(:root[data-e2-panel='c']) .scene:not(.first),
+		.scene.first.banded {
 			--strip: clamp(104px, 13.5vh, 124px);
 		}
-		.scene.banded :is(.pic, .shade) {
+		:global(:root[data-e2-panel='c']) .scene:not(.first) :is(.pic, .shade),
+		.scene.first.banded :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
-		.scene.banded .low {
+		:global(:root[data-e2-panel='c']) .scene:not(.first) .low {
 			bottom: calc(var(--strip) + clamp(28px, 6.2vh, 60px));
-		}
-		.scene.banded.first .low {
-			bottom: auto;
 		}
 	}
 	@media (max-height: 520px) and (orientation: landscape) {
-		.scene.banded {
+		:global(:root[data-e2-panel='c']) .scene:not(.first),
+		.scene.first.banded {
 			--strip: 72px;
 		}
 	}

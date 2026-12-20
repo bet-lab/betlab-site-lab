@@ -7,7 +7,7 @@
 	import { underHead } from '../motion.js';
 	import Readout from './Readout.svelte';
 	import { scenes } from './index.js';
-	import { leaveAt, onFrame, place, spotOf, type Placed } from './spots.js';
+	import { crosses, grow, leaveAt, onFrame, place, spotOf, type Placed, type Rect } from './spots.js';
 	import type { Reading, SceneId } from './types.js';
 
 	let {
@@ -42,6 +42,8 @@
 		if (!host) return;
 		const pic = host.querySelector<HTMLElement>('.pic');
 		let raf = 0;
+		/** The words' box (the frame's own coordinates), which the hairline does not cross. */
+		let words: Rect | null = null;
 		const zoomOf = () => (pic ? parseFloat(getComputedStyle(pic).scale) || 1 : 1);
 		const measure = () => {
 			raf = 0;
@@ -55,6 +57,7 @@
 			const head = parseFloat(getComputedStyle(host).getPropertyValue('--head')) || 64;
 			const gut = lb ? lb.left - hb.left : 40;
 			const foot = Math.min(60, Math.max(28, 0.062 * h));
+			words = wb && wb.width > 0 ? { x0: wb.left - hb.left, y0: wb.top - hb.top, x1: wb.right - hb.left, y1: wb.bottom - hb.top } : null;
 			const placed = place(
 				spotOf(scene),
 				{
@@ -66,7 +69,7 @@
 					head,
 					gut,
 					foot,
-					words: wb && wb.width > 0 ? { x0: wb.left - hb.left, y0: wb.top - hb.top, x1: wb.right - hb.left, y1: wb.bottom - hb.top } : null,
+					words,
 					high,
 					pw: box.offsetWidth,
 					ph: box.offsetHeight
@@ -81,11 +84,16 @@
 			if (!at || !at.at || how !== 'pointer') return void (lead = null);
 			const spot = spotOf(scene);
 			if (!spot.at) return void (lead = null);
-			const a = onFrame(scenes[scene].focus, host.clientWidth, host.clientHeight, zoomOf())(spot.at[0], spot.at[1]);
+			const w = host.clientWidth;
+			const h = host.clientHeight;
+			const a = onFrame(scenes[scene].focus, w, h, zoomOf())(spot.at[0], spot.at[1]);
 			const rel: [number, number] = [a[0] - at.x, a[1] - at.y];
-			// none where the panel has had to stand over the place it reads
+			// none where the place read is out of the frame now, or the panel has had to stand over it
+			if (a[0] < 0 || a[0] > w || a[1] < 0 || a[1] > h) return void (lead = null);
 			if (rel[0] > -12 && rel[0] < box.offsetWidth + 12 && rel[1] > -12 && rel[1] < box.offsetHeight + 12) return void (lead = null);
 			const from = leaveAt(box.offsetWidth, box.offsetHeight, rel);
+			// nor through the words
+			if (words && crosses(grow(words, 12), [at.x + from[0], at.y + from[1]], a)) return void (lead = null);
 			lead = [from[0], from[1], rel[0], rel[1]];
 		};
 		const soon = () => {
@@ -94,18 +102,22 @@
 		const ro = new ResizeObserver(soon);
 		ro.observe(host);
 		ro.observe(box);
-		const words = host.querySelector('.words');
-		if (words) ro.observe(words);
-		// The page sets the picture's zoom for a scroll in its next frame: the end follows the frame after.
+		const wordsEl = host.querySelector('.words');
+		if (wordsEl) ro.observe(wordsEl);
+		// The page sets the picture's zoom for a scroll in its next frame: the end follows it a frame after,
+		// every frame while the page moves.
+		let soonFrame = 0;
 		let later = 0;
 		const onScroll = () => {
-			if (!later)
-				later = requestAnimationFrame(() => {
+			if (soonFrame) return;
+			soonFrame = requestAnimationFrame(() => {
+				soonFrame = 0;
+				if (!later)
 					later = requestAnimationFrame(() => {
 						later = 0;
 						follow();
 					});
-				});
+			});
 		};
 		addEventListener('scroll', onScroll, { passive: true });
 		measure();
@@ -113,6 +125,7 @@
 			ro.disconnect();
 			removeEventListener('scroll', onScroll);
 			if (raf) cancelAnimationFrame(raf);
+			if (soonFrame) cancelAnimationFrame(soonFrame);
 			if (later) cancelAnimationFrame(later);
 		};
 	});
