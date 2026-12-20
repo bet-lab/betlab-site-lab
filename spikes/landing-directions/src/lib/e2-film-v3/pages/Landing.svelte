@@ -390,6 +390,21 @@
 		.first .low.stand {
 			align-items: flex-start;
 		}
+		/* ?panel= (panel.svelte.ts): the seven-point scale (the office, ?open=j…) is also taller than the words.
+		   Where it stays open on their line, both hang from the top as well, so the words keep to the sky and
+		   do not sink with it onto the bright windows. */
+		:global(:root[data-e2-panel]) .first .low:has(> .panel :global(.readout:not(.fold) .scale)) {
+			align-items: flex-start;
+		}
+		/* The opening's words stand on the picture wherever its brightest part lies: the office's windows
+		   (?open=j…), the low sky of a phone on its side. A shadow under each letter and line, as a's panel
+		   has, keeps them read there. */
+		:global(:root[data-e2-panel]) .first .words :is(.t-page, .about) {
+			text-shadow:
+				0 1px 2px rgb(0 0 0 / 0.45),
+				0 0 16px rgb(8 11 14 / 0.6),
+				0 0 40px rgb(8 11 14 / 0.4);
+		}
 	}
 	.first .words {
 		gap: 16px;
