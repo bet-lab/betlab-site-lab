@@ -1,46 +1,74 @@
 <script lang="ts">
-	/** A preparation sheet for the round in the notices. No eligibility decisions or submissions. */
-	import { tick } from 'svelte';
+	/** A private study plan for this round. No eligibility decisions or submissions. */
+	import { onMount, tick } from 'svelte';
+	import { download, round, tasks } from '#lib/gr-cnu/e1-drawn-v2/guide/admissions.js';
+	import { restoreConfirmation, saveConfirmation, undoConfirmation } from '#lib/gr-cnu/e1-drawn-v2/guide/confirmation.js';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import { APPLY_PAGE } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { MONTHS, PROJECTS, TERM } from '#lib/gr-cnu/e1-drawn-v2/guide/term.js';
 	import { SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import '#lib/gr-cnu/e1-drawn-v2/guide/guide.css';
 
-	const lead = `${TERM} 과정생 모집을 준비하고 있습니다. 지원에 필요한 내용을 살펴보고 나만의 준비표를 만드세요.`;
-	const tasks = [
-		'내 전공과 학적이 지원 자격에 맞는지 확인하기',
-		'지원서에 적을 관심 분야와 학습 목표 정리하기',
-		'지원서 양식과 추가 증빙 서류가 필요한지 확인하기',
-		'접수 마감 시각과 제출 방법 확인하기'
-	];
+	const lead = `${TERM} 과정생 모집 대상은 ${round.audience}입니다. 마감은 ${round.closes}입니다.`;
 
 	let checked = $state<string[]>([]);
 	let field = $state('');
+	let subject = $state('');
 	let activity = $state('');
 	let attempted = $state(false);
-	let reviewing = $state(false);
+	let step = $state<'edit' | 'review' | 'saved' | 'temporary'>('edit');
+	let undoFailed = $state(false);
 	let fieldInput = $state<HTMLSelectElement>();
+	let subjectInput = $state<HTMLSelectElement>();
 	let activityInput = $state<HTMLSelectElement>();
 	let stepTitle: HTMLHeadingElement;
 	const project = $derived(PROJECTS.find((entry) => entry.field === field));
+	const course = $derived(MONTHS.find((entry) => entry.subject === subject));
 	const plan = $derived(MONTHS.find((entry) => entry.activity === activity));
 	const remaining = $derived(tasks.length - checked.length);
 
-	/** Leave the checklist optional. Focus the first missing choice or the newly visible step. */
-	async function changeStep() {
-		if (!reviewing) {
-			attempted = true;
-			if (!project || !plan) {
-				await tick();
-				(!project ? fieldInput : activityInput)?.focus();
-				return;
-			}
+	onMount(() => {
+		const saved = restoreConfirmation();
+		if (saved) {
+			({ field, subject, activity, checked } = saved);
+			step = 'saved';
 		}
-		reviewing = !reviewing;
+	});
+
+	/** Announce each new view and keep its heading below the fixed navigation. */
+	async function focusStep() {
 		await tick();
 		stepTitle.focus({ preventScroll: true });
 		stepTitle.scrollIntoView({ block: 'start' });
+	}
+
+	/** The self-checks are optional. Focus the first missing study choice. */
+	async function review() {
+		attempted = true;
+		if (!project || !course || !plan) {
+			await tick();
+			const missing = !project ? fieldInput : !course ? subjectInput : activityInput;
+			missing?.focus({ preventScroll: true });
+			missing?.scrollIntoView({ block: 'center' });
+			return;
+		}
+		step = 'review';
+		await focusStep();
+	}
+
+	/** Only an explicit confirmation of the displayed plan can save it. */
+	async function confirmPlan() {
+		if (step !== 'review' || !project || !course || !plan) return;
+		step = saveConfirmation(field, subject, activity, checked) ? 'saved' : 'temporary';
+		await focusStep();
+	}
+
+	/** Withdraw the saved copy first, keeping every choice editable in the current view. */
+	async function edit() {
+		undoFailed = step === 'saved' && !undoConfirmation();
+		if (undoFailed) return;
+		step = 'edit';
+		await focusStep();
 	}
 </script>
 
@@ -52,64 +80,52 @@
 <PageHead title={APPLY_PAGE.title} {lead}>
 	<div class="guide-links">
 		<a class="under" href="#guide">모집 요강</a>
-		<a class="under" href="#start">지원 준비 시작</a>
+		<a class="under" href="#start">지원서 작성</a>
 	</div>
 </PageHead>
 
 <div class="body admission">
 	<section class="guide-anchor guide-split" id="guide" aria-labelledby="guide-head">
 		<div>
-			<p class="guide-tag">{TERM} · 접수 예정</p>
+			<p class="guide-tag">{TERM} · {round.status}</p>
 			<h2 class="sec-title" id="guide-head">과정생 모집 요강</h2>
-			<a href={to('news/notices/2026-12-08-apply/')} class="more under">모집 공지 원문</a>
+			<div class="guide-links screen">
+				<a class="under" href={download.href} download={download.name}>모집 요강 다운로드 (TXT)</a>
+				<a class="under" href={to('news/notices/2026-12-08-apply/')}>모집 공지 원문</a>
+			</div>
 		</div>
 		<dl>
-			<div>
-				<dt>접수 기간</dt>
-				<dd><strong>2027년 1월 초 시작 · 1월 말 마감 예정</strong>
-					<span>정확한 마감일과 시각은 접수 전 모집 공지에서 확인하세요.</span>
-				</dd>
-			</div>
-			<div>
-				<dt>지원 자격</dt>
-				<dd>전공 제한이 있는지, 지원 시점에 어떤 학적이어야 하는지 확인하세요.
-					<span>복수전공이나 휴학 중 지원이 가능한지는 사업단에 문의하세요.</span>
-				</dd>
-			</div>
-			<div>
-				<dt>제출 서류</dt>
-				<dd>지원서에 담을 관심 분야와 학습 목표를 먼저 정리하세요.
-					<span>지정 양식과 추가 증빙 서류는 모집 공지에서 확인하세요.</span>
-				</dd>
-			</div>
-			<div>
-				<dt>접수 방법</dt>
-				<dd>접수 기간에 모집 공지에서 안내하는 제출처로 서류를 보내세요.
-					<span>아래에서 준비표를 작성해도 지원서가 접수되지는 않습니다.</span>
-				</dd>
-			</div>
+			<div><dt>접수 시작</dt><dd>{round.opens}</dd></div>
+			<div><dt>접수 마감</dt><dd><strong>{round.closes}</strong></dd></div>
+			<div><dt>모집 대상</dt><dd>{round.audience}<span>{round.eligibility}</span></dd></div>
+			<div><dt>제출 방법</dt><dd>{round.filing}</dd></div>
 		</dl>
 	</section>
 
 	<section class="guide-anchor guide-split" id="start" aria-labelledby="start-head">
 		<div>
-			<p class="guide-tag">{TERM}</p>
-			<h2 class="sec-title" id="start-head">지원 준비표</h2>
-			<p class="guide-note screen">이 화면에서만 작성하며, 사업단에 전송되지 않습니다. 페이지를 떠나기 전에 인쇄하거나 PDF로 저장하세요.</p>
-			<div class="guide-links">
-				<a class="under" href={to('curriculum/') + '#semester'}>과목과 일정</a>
-				<a class="under" href={to('about/') + '#contact'}>사업단 문의</a>
-			</div>
+			<p class="guide-tag">{TERM} · {round.status}</p>
+			<h2 class="sec-title" id="start-head">과정생 지원서</h2>
+			<p class="guide-note">마감은 {round.closes}입니다. 지원서를 이 탭에 저장해도 사업단에는 별도로 제출해야 합니다.</p>
 		</div>
 		<div class="guide-sheet">
 			<h3 class="guide-anchor" tabindex="-1" bind:this={stepTitle}>
-				{reviewing ? '2단계 · 지원 내용 검토' : '1단계 · 학습 계획 작성'}
+				{#if step === 'edit'}학습 계획 작성
+				{:else if step === 'review'}지원 내용 검토
+				{:else if step === 'saved'}지원서 저장 확인
+				{:else}지원 내용 확인{/if}
 			</h3>
-			{#if reviewing && project && plan}
+			{#if step === 'saved' || step === 'temporary'}
+				<p class="confirmation" role="status">
+					{step === 'saved' ? '지원서는 이 탭에만 저장되었으며 사업단에 제출되지 않았습니다.' : '이 탭에서 저장이 차단되어 화면을 떠나거나 새로고침하면 내용이 사라집니다. 사업단에 제출되지 않았습니다.'}
+				</p>
+			{/if}
+			{#if step !== 'edit' && project && course && plan}
 				<dl>
 					<div><dt>관심 분야</dt><dd>{field}<span>{project.question}</span></dd></div>
 					<div><dt>학습 목표</dt><dd>{project.work}</dd></div>
-					<div><dt>희망 활동</dt><dd>{plan.month} · {activity}</dd></div>
+					<div><dt>희망 교과</dt><dd>{course.month} · {subject}</dd></div>
+					<div><dt>비교과 활동</dt><dd>{plan.month} · {activity}</dd></div>
 				</dl>
 			{:else}
 				<div class="choice">
@@ -123,47 +139,70 @@
 					{#if project}<p class="guide-note">학습 목표 · {project.work}</p>{/if}
 				</div>
 				<div class="choice">
-					<label for="activity">참여하고 싶은 비교과 활동 (필수)</label>
+					<label for="subject">희망 교과 주제 (필수)</label>
+					<select id="subject" required bind:this={subjectInput} bind:value={subject}
+						aria-invalid={attempted && !course} aria-describedby={attempted && !course ? 'subject-error' : undefined}>
+						<option value="">교과 주제 선택</option>
+						{#each MONTHS as item (item.month)}
+							<option value={item.subject}>{item.subject}</option>
+						{/each}
+					</select>
+					{#if attempted && !course}<p id="subject-error" class="error">교과 주제를 선택하세요.</p>{/if}
+					{#if course}<p class="guide-note">{course.month} · {course.format}</p>{/if}
+				</div>
+				<div class="choice">
+					<label for="activity">희망 비교과 활동 (필수)</label>
 					<select id="activity" required bind:this={activityInput} bind:value={activity}
 						aria-invalid={attempted && !plan} aria-describedby={attempted && !plan ? 'activity-error' : undefined}>
 						<option value="">활동 선택</option>
 						{#each MONTHS as item (item.month)}
-							<option value={item.activity}>{item.month} · {item.activity}</option>
+							<option value={item.activity}>{item.activity}</option>
 						{/each}
 					</select>
 					{#if attempted && !plan}<p id="activity-error" class="error">참여할 활동을 선택하세요.</p>{/if}
+					{#if plan}<p class="guide-note">{plan.month} 활동</p>{/if}
 				</div>
 			{/if}
 
-			<h3 class="check-title">제출 전 확인 목록
+			{#if step === 'review'}
+				<p class="guide-note" role="status">
+					{remaining ? `제출 전에 확인할 항목이 ${remaining}개 남았습니다.` : '준비표의 모든 항목을 확인했습니다.'}
+					이 탭에 저장해도 사업단에 제출되지 않습니다.
+				</p>
+			{:else if step !== 'edit'}
+				<p class="guide-note screen">{round.filing}</p>
+			{/if}
+			{#if undoFailed}<p class="error" role="alert">저장을 취소하지 못했습니다. 이 탭의 저장 권한을 확인하고 다시 시도하세요.</p>{/if}
+			<div class="guide-actions">
+				{#if step === 'edit'}
+					<button type="button" class="primary" onclick={review}>지원 내용 검토</button>
+				{:else if step === 'review'}
+					<button type="button" class="primary" onclick={confirmPlan}>이 탭에 저장</button>
+					<button type="button" onclick={edit}>수정하기</button>
+				{:else}
+					<button type="button" onclick={edit}>{step === 'saved' ? '저장 취소 후 수정' : '수정하기'}</button>
+				{/if}
+				<button type="button" class:primary={step === 'saved' || step === 'temporary'} onclick={() => window.print()}>준비표 인쇄</button>
+			</div>
+			<h3 class="check-title">제출 전 확인 목록 (선택)
 				<span aria-live="polite">{checked.length} / {tasks.length} 확인</span>
 			</h3>
 			<ul>
 				{#each tasks as task (task)}
 					<li>
 						<label>
-							<input type="checkbox" value={task} bind:group={checked} disabled={reviewing} />
+							<input type="checkbox" value={task} bind:group={checked} disabled={step !== 'edit'} />
 							<span class="print-mark" aria-hidden="true">{checked.includes(task) ? '☑' : '☐'}</span>
 							{task}
 						</label>
 					</li>
 				{/each}
 			</ul>
-			{#if reviewing}
-				<p class="guide-note" role="status">
-					{remaining ? `아직 확인할 항목이 ${remaining}개 남았습니다.` : '준비표의 모든 항목을 확인했습니다.'}
-					실제 지원은 접수 기간에 별도로 진행하세요.
-				</p>
-			{/if}
-			<div class="guide-actions">
-				<button type="button" class:primary={!reviewing} onclick={changeStep}>
-					{reviewing ? '수정하기' : '지원 내용 검토'}
-				</button>
-				<button type="button" class:primary={reviewing} onclick={() => window.print()}>준비표 인쇄</button>
-			</div>
 		</div>
 	</section>
 	<div class="guide-links">
+		<a class="under" href={to('curriculum/') + '#semester'}>과목과 일정</a>
+		<a class="under" href={to('about/') + '#contact'}>사업단 문의</a>
 		<a class="under" href={to('news/notices/') + '?kind=모집'}>모집 공지 전체 보기</a>
 		<a class="under" href={to('faq/')}>자주 묻는 질문</a>
 	</div>
@@ -196,6 +235,11 @@
 		font-size: clamp(18px, 2vw, 22px);
 		font-weight: var(--fw-ui);
 		margin-bottom: 24px;
+	}
+	.confirmation {
+		margin-bottom: 20px;
+		color: var(--lamp-deep);
+		font-weight: var(--fw-item);
 	}
 	.choice + .choice {
 		margin-top: 20px;
@@ -254,6 +298,14 @@
 		dl div {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 4px;
+		}
+	}
+	@media screen and (max-width: 480px) {
+		.guide-actions button {
+			width: 100%;
+		}
+		.guide-sheet select {
+			padding-inline: 6px;
 		}
 	}
 	@media print {

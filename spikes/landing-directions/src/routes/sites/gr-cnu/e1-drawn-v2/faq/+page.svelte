@@ -1,11 +1,14 @@
 <script lang="ts">
 	// 자주 묻는 질문: the questions in their groups, each opening on its answer. They open without
 	// script; a group's name above narrows the list.
+	import { round } from '#lib/gr-cnu/e1-drawn-v2/guide/admissions.js';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import { FAQ } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, to, type Link } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 
 	const contact = { label: '사업단에 문의할 글 작성', path: 'about/#contact' };
+	const start = { label: '지원서 작성', path: 'apply/#start' };
+	const schedule = '모집 일정은 어디에서 확인하나요?';
 	const guide = { label: '지원 자격과 제출 서류 확인', path: 'apply/#guide' };
 	const semester = { label: '1학기 과목과 일정 보기', path: 'curriculum/#semester' };
 
@@ -15,22 +18,30 @@
 		['새로 짓는 것과 무엇이 다른가요?', [{ label: '고치기 전후 비교하기', path: 'gr/' }]],
 		['무엇을 배우는 과정인가요?', [{ label: '전공별 탐구 주제 보기', path: 'curriculum/#fields' }]],
 		['과목과 일정은 어디에서 보나요?', [semester, { label: '학사 공지 보기', path: 'news/notices/?kind=학사' }]],
-		['모집 일정은 어디에서 확인하나요?', [guide, { label: '모집 공지 보기', path: 'news/notices/2026-12-08-apply/' }]],
+		[schedule, [guide, start, { label: '모집 공지 보기', path: 'news/notices/2026-12-08-apply/' }]],
 		['로그인은 누가 하나요?', [{ label: '로그인', path: 'login/' }, contact]],
 		['활동 사진은 누가 올리나요?', [{ label: '활동 사진 보기', path: 'activity/' }]]
 	]);
 	const questions = [
-		...FAQ.map((item) => ({ ...item, actions: links.get(item.q) ?? [contact] })),
+		...FAQ.map((item) => ({
+			...item,
+			a: item.q === schedule ? [
+				`${round.term} 과정생 모집 · ${round.status}`,
+				`접수 시작은 ${round.opens}이며 마감은 ${round.closes}입니다.`,
+				`모집 대상은 ${round.audience}입니다. 모집 공지와 지원 안내에서 요강을 내려받을 수 있습니다.`
+			] : item.a,
+			actions: links.get(item.q) ?? [contact]
+		})),
 		{
 			group: '지원',
-			q: '지원 준비표를 작성하면 접수가 끝나나요?',
-			a: ['준비표는 학습 계획과 서류를 스스로 점검하는 용도입니다. 작성한 내용을 인쇄해 두고, 접수 기간에 모집 공지에서 안내하는 방법으로 별도 제출하세요.'],
-			actions: [{ label: '지원 준비표 작성', path: 'apply/#start' }, guide]
+			q: '지원서를 저장하면 접수가 끝나나요?',
+			a: ['아니요. 작성한 지원서는 이 탭에만 저장되며 사업단에 제출되지 않습니다. 저장을 취소하면 선택한 내용을 수정할 수 있습니다.', round.filing],
+			actions: [start, guide]
 		},
 		{
 			group: '지원',
 			q: '제 전공으로 지원할 수 있나요?',
-			a: ['교육과정의 전공별 탐구 주제는 학습을 위한 안내입니다. 지원 가능한 전공과 학적은 해당 학기 모집 요강을 확인하거나 사업단에 문의하세요.'],
+			a: [`${round.term} 모집 대상은 ${round.audience}입니다. ${round.eligibility}`],
 			actions: [guide, contact]
 		}
 	];

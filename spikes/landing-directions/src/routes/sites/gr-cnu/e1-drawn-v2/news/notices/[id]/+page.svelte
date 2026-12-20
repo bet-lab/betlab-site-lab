@@ -1,5 +1,6 @@
 <script lang="ts">
 	// One notice: its kind and date, the words, then the notices on either side of it.
+	import { download, round } from '#lib/gr-cnu/e1-drawn-v2/guide/admissions.js';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import { page } from '$app/state';
 	import { admissions, noticeKind, noticePath } from '#lib/gr-cnu/e1-drawn-v2/press/notices.js';
@@ -10,6 +11,7 @@
 	let { data }: PageProps = $props();
 
 	const n = $derived(NOTICES[data.at]);
+	const overview = `${round.term} 과정생 모집 · ${round.status}. 모집 대상은 ${round.audience}입니다. 마감은 ${round.closes}입니다.`;
 	let kind = $state<Kind | null>(null);
 	$effect(() => {
 		kind = noticeKind(page.url.search, n);
@@ -22,7 +24,7 @@
 
 <svelte:head>
 	<title>{n.title} — {SITE.name}</title>
-	<meta name="description" content={n.body[0]} />
+	<meta name="description" content={n === admissions ? overview : n.body[0]} />
 </svelte:head>
 
 <PageHead title={{ d: [n.title], p: n.title.split(/(?<= —) /) }} crumb={{ label: '공지', path: noticePath(kind) }}>
@@ -32,12 +34,19 @@
 <article class="body">
 	<div class="text">
 		{#if n === admissions}
-			<p>{n.body[0]}</p>
-			<p>지원 전 모집 요강을 읽고 지원 자격과 제출 서류를 확인해 주세요.</p>
-			<p>접수 마감일과 시간은 <a class="under" href={to('about/') + '#contact'}>사업단에 문의해 주세요</a>.</p>
+			<p>{round.term} 과정생 모집 대상은 {round.audience}입니다.</p>
+			<dl>
+				<div><dt>접수 상태</dt><dd>{round.status}</dd></div>
+				<div><dt>시작</dt><dd>{round.opens}</dd></div>
+				<div><dt>마감</dt><dd><strong>{round.closes}</strong></dd></div>
+			</dl>
+			<p>{round.eligibility} <a class="under" href={to('about/') + '#contact'}>사업단 문의</a></p>
+			<p>{round.filing}</p>
+			<p>여기서 작성한 지원서는 이 탭에만 저장되며 사업단에 제출되지 않습니다.</p>
 			<div class="actions">
+				<a class="start" href={to('apply/') + '#start'}>지원서 작성</a>
 				<a href={to('apply/') + '#guide'}>모집 요강 보기</a>
-				<a class="start" href={to('apply/') + '#start'}>지원 시작하기</a>
+				<a href={download.href} download={download.name}>모집 요강 다운로드 (TXT)</a>
 			</div>
 		{:else}
 			{#each n.body as p (p)}<p>{p}</p>{/each}
@@ -62,6 +71,25 @@
 <style>
 	article.body {
 		padding-top: var(--gap-intro);
+	}
+	dl {
+		width: 100%;
+		padding-block: 12px;
+		border-block: 1px solid var(--paper-rule);
+	}
+	dl div {
+		display: grid;
+		grid-template-columns: 5em minmax(0, 1fr);
+		gap: 12px;
+		align-items: baseline;
+		padding-block: 4px;
+	}
+	dt {
+		font-size: var(--fs-menu);
+		color: var(--paper-ink-2);
+	}
+	strong {
+		font-weight: var(--fw-item);
 	}
 	.actions {
 		display: flex;
@@ -128,6 +156,17 @@
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.3em;
 		text-decoration-color: var(--lamp-deep);
+	}
+	@media (max-width: 480px) {
+		.actions {
+			width: 100%;
+			flex-direction: column;
+			text-align: center;
+		}
+		dl div {
+			grid-template-columns: 1fr;
+			gap: 0;
+		}
 	}
 	@media (max-width: 720px) {
 		.near a {
