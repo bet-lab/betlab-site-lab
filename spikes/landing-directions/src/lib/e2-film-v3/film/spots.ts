@@ -135,18 +135,30 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 		const top = f.high && f.words ? Math.max(lo.y, f.words.y0) : lo.y;
 		const mid = Math.max(lo.y, (f.h - f.ph) / 2);
 		const spots = [home, { x: hi.x, y: f.high ? hi.y : top }, { x: hi.x, y: mid }, { x: lo.x, y: top }, { x: lo.x, y: hi.y }, { x: lo.x, y: mid }].filter(
-			(p) => p.y >= lo.y - 0.5 && p.y <= hi.y + 0.5 && clear(rect(p.x, p.y))
+			(p) => p.y >= lo.y - 0.5 && p.y <= hi.y + 0.5 && p.x >= -0.5 && p.x + f.pw <= f.w + 0.5 && clear(rect(p.x, p.y))
 		);
 		if (!spots.length) {
-			// no corner clear of the words (a very short window): the panel's own place on their line, if it
-			// is whole on the frame and clear of them; else wherever on the frame it covers least of their lines
-			const whole = (p: { x: number; y: number }) => p.x >= 0 && p.x + f.pw <= f.w + 0.5 && p.y >= f.head && p.y + f.ph <= f.h + 0.5;
-			const over = (r: Rect) => (f.lines ? f.lines.reduce((s, l) => s + area(meet(r, l)), 0) : words ? area(meet(r, words)) : 0);
+			// No corner clear of the words (a very short window). The panel's own place on their line, if it is
+			// whole on the frame, whole to see (below the band under the head line) and clear of their lines;
+			// else, of the places where it is so, the one over least of their lines and then of the subject.
+			const over = (r: Rect) => (f.lines?.length ? f.lines.reduce((s, l) => s + area(meet(r, l)), 0) : words ? area(meet(r, words)) : 0);
+			const under = f.head + 44;
+			const whole = (p: { x: number; y: number }) => p.x >= -0.5 && p.x + f.pw <= f.w + 0.5 && p.y >= under - 0.5 && p.y + f.ph <= f.h + 0.5;
 			if (f.nest && whole(f.nest) && over(rect(f.nest.x, f.nest.y)) === 0) return done(f.nest.x, f.nest.y);
-			let pick = { x: Math.max(0, hi.x), y: Math.max(f.head, Math.min(hi.y, home.y)) };
-			let least = [over(rect(pick.x, pick.y)), hidden(rect(pick.x, pick.y))];
-			for (let y = lo.y; y <= Math.max(lo.y, hi.y); y += 8)
-				for (let x = Math.max(0, lo.x); x <= Math.max(lo.x, hi.x); x += 8) {
+			const x0 = Math.max(0, Math.min(lo.x, f.w - f.pw));
+			const x1 = Math.max(x0, Math.min(hi.x, f.w - f.pw));
+			// a frame too short for the panel whole and whole to see: where most of it is seen
+			const seen = (y: number) => Math.min(1, Math.max(0, (y - f.head - 4) / 40)) * Math.min(1, Math.max(0, (f.h - y) / f.ph));
+			let y0 = Math.max(lo.y, under);
+			let y1 = f.h - f.ph;
+			if (y1 < y0) {
+				for (let y = f.head + 4; y <= y0; y++) if (seen(y) > seen(y1) + 1e-9) y1 = y;
+				y0 = y1;
+			}
+			let pick = { x: x1, y: y0 };
+			let least = [Infinity, Infinity];
+			for (let y = y0; y <= y1 + 0.5; y += 8)
+				for (let x = x0; x <= x1 + 0.5; x += 8) {
 					const r = rect(x, y);
 					const s = [over(r), hidden(r)];
 					if (s[0] < least[0] - 1 || (s[0] <= least[0] + 1 && s[1] < least[1])) {
@@ -168,7 +180,8 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 	for (let y = lo.y; y <= Math.max(lo.y, hi.y); y += step) {
 		for (let x = lo.x; x <= Math.max(lo.x, hi.x); x += step) {
 			const r = rect(x, y);
-			if (!clear(r)) continue;
+			// (a window too short or narrow for the panel by its margins offers no place: see 'corner')
+			if (r.x1 > f.w || r.y1 > f.h || !clear(r)) continue;
 			let s = (3 * hidden(r)) / pa;
 			if (at) {
 				if (at[0] > r.x0 - 12 && at[0] < r.x1 + 12 && at[1] > r.y0 - 12 && at[1] < r.y1 + 12) continue;

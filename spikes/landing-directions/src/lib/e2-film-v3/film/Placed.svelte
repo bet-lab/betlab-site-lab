@@ -60,7 +60,8 @@
 			}
 			return out;
 		};
-		const across = (a: readonly [number, number], b: readonly [number, number]) => lines.some((r) => crosses(grow(r, 10), a, b));
+		const across = (a: readonly [number, number], b: readonly [number, number]) =>
+			lines.length ? lines.some((r) => crosses(grow(r, 10), a, b)) : !!words && crosses(grow(words, 10), a, b);
 		const measure = () => {
 			raf = 0;
 			const hb = host.getBoundingClientRect();
