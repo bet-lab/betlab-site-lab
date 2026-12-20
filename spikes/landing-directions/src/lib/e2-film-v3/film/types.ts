@@ -43,7 +43,20 @@ export type Chart =
 
 /** A row's value is one string, or cells that stand in columns with the same cells of the other rows
  *  (numbers right-aligned, units after them, the dot between two values one under another). */
-export type Reading = { title: string; rows: [string, string | string[]][]; chart: Chart };
+export type Reading = { title: string; rows: [string, string | string[]][]; chart: Chart; compact?: Compact };
+
+/** (?open=j5a–d) The panel drawn small and see-through, each its own way (film/ReadoutJ5.svelte), from the
+ *  reading's scale (`chart`) and these: the person marked, while someone is — their PMV as written, where it
+ *  falls (0..1) and its colour, the scale's word for it — those within the range of the room and the room,
+ *  the words it is written in, and (j5a) the inputs' short names with what each stands for. */
+export type Compact = {
+	look: 'j5a' | 'j5b' | 'j5c' | 'j5d';
+	marked: { pmv: string; x: number; c: string; word: string } | null;
+	ok: number;
+	of: number;
+	say: { name: string; short: string; pointed: string; room: string; people: string; cold: string; hot: string };
+	key?: [string, string][];
+};
 
 export type Run = {
 	/**

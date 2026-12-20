@@ -39,6 +39,10 @@ import { openJ4B, openJ4BAlt, openJ4BStillAlt } from './open-j4b.js';
 import { openJ4C, openJ4CAlt, openJ4CStillAlt } from './open-j4c.js';
 import { openJ4D, openJ4DAlt, openJ4DStillAlt } from './open-j4d.js';
 import { openJ4E, openJ4EAlt, openJ4EStillAlt } from './open-j4e.js';
+import { openJ5A, openJ5AAlt, openJ5AStillAlt } from './open-j5a.js';
+import { openJ5B, openJ5BAlt, openJ5BStillAlt } from './open-j5b.js';
+import { openJ5C, openJ5CAlt, openJ5CStillAlt } from './open-j5c.js';
+import { openJ5D, openJ5DAlt, openJ5DStillAlt } from './open-j5d.js';
 import { openJ4F, openJ4FAlt, openJ4FStillAlt } from './open-j4f.js';
 import { openK, openKAlt } from './open-k.js';
 import { openL, openLAlt } from './open-l.js';
@@ -164,6 +168,10 @@ const WAYS: Record<string, Way> = {
 	j4d: openJ4D,
 	j4e: openJ4E,
 	j4f: openJ4F,
+	j5a: openJ5A,
+	j5b: openJ5B,
+	j5c: openJ5C,
+	j5d: openJ5D,
 	k: openK,
 	l: openL
 };
@@ -204,7 +212,11 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 	j4d: openJ4DStillAlt,
 	j4e: openJ4EStillAlt,
 	j4f: openJ4FStillAlt,
-	g9: openG7Alt
+	g9: openG7Alt,
+	j5a: openJ5AStillAlt,
+	j5b: openJ5BStillAlt,
+	j5c: openJ5CStillAlt,
+	j5d: openJ5DStillAlt
 };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
@@ -238,6 +250,10 @@ export const openTrialAlt: Record<
 	| 'j4d'
 	| 'j4e'
 	| 'j4f'
+	| 'j5a'
+	| 'j5b'
+	| 'j5c'
+	| 'j5d'
 	| 'k'
 	| 'l',
 	{ en: string; ko: string }
@@ -283,6 +299,10 @@ export const openTrialAlt: Record<
 	j4d: openJ4DAlt,
 	j4e: openJ4EAlt,
 	j4f: openJ4FAlt,
+	j5a: openJ5AAlt,
+	j5b: openJ5BAlt,
+	j5c: openJ5CAlt,
+	j5d: openJ5DAlt,
 	k: openKAlt,
 	l: openLAlt
 };

@@ -17,7 +17,7 @@
 // Files (own/open-j4…, MEDIA.md): as for ?open=j3. Where the people pointed at are: open-j4-marks.ts.
 import type { Lang } from '#lib/site/topics.js';
 import { pmv } from '../physics.js';
-import { U, clamp, type Reading, type Run } from '../types.js';
+import { U, clamp, type Compact, type Reading, type Run } from '../types.js';
 import { canvasSize, canvasTexture, real } from './open-own.js';
 import { PEOPLE } from './open-j2-people.js';
 import {
@@ -334,7 +334,15 @@ const NOTE_H = (r: number) => (12 + 28 + 36 + 18 + 16 * 5 + 10) * r;
  *  with dark type, a line round the body. e: no panel, the type on the picture with a soft shadow, a ring
  *  on the floor under the body. f: clear frosted glass in a hairline frame, the body's own light and a
  *  small mark above it — the scale's own marker. */
-export type Look = 'c' | 'd' | 'e' | 'f';
+export type Look = 'c' | 'd' | 'e' | 'f' | J5;
+/** ?open=j5a–d: j4d's line round the body, with the note made small and see-through, each its own way, and
+ *  the page's panel with it (film/ReadoutJ5.svelte). a: the inputs by their symbols, each one's share a bar
+ *  from the middle, the symbols named once on the panel, a strip; b: only the inputs that set the person
+ *  apart from a usual seat, by name; c: no note, one line beside the person — their PMV and, in words, what
+ *  sets them apart — and their place named on the panel's scale; d: everything in a dense grid of small type
+ *  on faint glass, each share in the scale's colour (white when small). */
+export type J5 = 'j5a' | 'j5b' | 'j5c' | 'j5d';
+const isJ5 = (l?: Look): l is J5 => !!l && l.startsWith('j5');
 type LookOf = {
 	/** The glass behind the note: its colour (sRGB 0 … 1) and how much of it lies over the picture, how
 	 *  far the picture behind is blurred (CSS px, 0 none) and its corners' radius (CSS px); null, none. */
@@ -349,12 +357,18 @@ type LookOf = {
 	shadow: number;
 	/** How far everyone else's light is dimmed while someone is pointed at. */
 	dim: number;
+	/** (?open=j5d) the hairline's alpha (0.5 else). */
+	frameA?: number;
 };
 const LOOKS: Record<Look, LookOf> = {
 	c: { glass: { tint: [0.05, 0.07, 0.086], alpha: 0.74, blur: 0, radius: 0 }, dark: false, frame: 'ticks', shadow: 0, dim: 0.45 },
 	d: { glass: { tint: [0.957, 0.961, 0.965], alpha: 0.76, blur: 14, radius: 12 }, dark: true, frame: 'none', shadow: 0, dim: 0.4 },
 	e: { glass: null, shade: { reach: 30, alpha: 0.6 }, dark: false, frame: 'none', shadow: 0.8, dim: 0.45 },
-	f: { glass: { tint: [0.04, 0.055, 0.07], alpha: 0.3, blur: 18, radius: 0 }, dark: false, frame: 'line', shadow: 0.35, dim: 0.3 }
+	f: { glass: { tint: [0.04, 0.055, 0.07], alpha: 0.3, blur: 18, radius: 0 }, dark: false, frame: 'line', shadow: 0.35, dim: 0.3 },
+	j5a: { glass: null, shade: { reach: 24, alpha: 0.5 }, dark: false, frame: 'none', shadow: 0.85, dim: 0.4 },
+	j5b: { glass: { tint: [0.05, 0.07, 0.086], alpha: 0.2, blur: 8, radius: 0 }, dark: false, frame: 'none', shadow: 0.7, dim: 0.4 },
+	j5c: { glass: null, shade: { reach: 18, alpha: 0.5 }, dark: false, frame: 'none', shadow: 0.9, dim: 0.4 },
+	j5d: { glass: { tint: [0.04, 0.055, 0.07], alpha: 0.18, blur: 16, radius: 0 }, dark: false, frame: 'line', frameA: 0.28, shadow: 0.6, dim: 0.4 }
 };
 /** The length of a bracket's arm (CSS px). */
 const ARM = 9;
@@ -566,6 +580,260 @@ function noteL(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w:
 	});
 	shade(false);
 }
+/** ?open=j5a's symbols for the inputs (the panel names each once), and their units where the symbol is not one. */
+const SYM = { ta: 'Ta', tr: 'Tr', v: 'v', rh: 'RH', met: 'met', clo: 'clo' } as const;
+/** ?open=j5d's short names for the inputs. */
+const SHORT5 = {
+	en: { ta: 'Air', tr: 'Radiant', v: 'Air speed', rh: 'Humidity', met: 'Activity', clo: 'Clothing' },
+	ko: { ta: '기온', tr: '복사 온도', v: '풍속', rh: '습도', met: '대사량', clo: '착의량' }
+} as const;
+/** ?open=j5c's words for an input set higher or lower than a usual seat's. */
+const WAY5 = {
+	en: {
+		ta: ['Air warmer', 'Air cooler'],
+		tr: ['Radiant temp. higher', 'Radiant temp. lower'],
+		v: ['Air moving faster', 'Air stiller'],
+		rh: ['Air more humid', 'Air drier'],
+		met: ['More active', 'Less active'],
+		clo: ['Dressed warmer', 'Dressed lighter']
+	},
+	ko: {
+		ta: ['기온이 높다', '기온이 낮다'],
+		tr: ['복사 온도가 높다', '복사 온도가 낮다'],
+		v: ['바람이 세다', '바람이 약하다'],
+		rh: ['습도가 높다', '습도가 낮다'],
+		met: ['활동량이 많다', '활동량이 적다'],
+		clo: ['옷이 두껍다', '옷이 얇다']
+	}
+} as const;
+const say5 = {
+	panel: {
+		en: { name: 'Predicted mean vote (PMV)', short: 'PMV', room: 'In the comfort range ±0.5', cold: 'Cold', hot: 'Hot' },
+		ko: { name: '예측 온열감(PMV)', short: 'PMV', room: '쾌적 범위 ±0.5 안', cold: '춥다', hot: '덥다' }
+	},
+	usual: { en: 'Usual seat', ko: '보통 자리' },
+	unlike: { en: 'Unlike a usual seat', ko: '보통 자리와 다른 점' },
+	like: { en: 'Much like a usual seat', ko: '보통 자리에 가깝다' }
+} as const;
+/** The inputs that set a person apart from a usual seat (their share APART or more), the largest first, at most three. */
+const apartOf = (i: number) => {
+	const push = written(i);
+	return KEYS.filter((k) => Math.abs(push[k]) >= APART)
+		.sort((a, b) => Math.abs(push[b]) - Math.abs(push[a]))
+		.slice(0, 3);
+};
+/** ?open=j5c's line: what sets the person apart, in words. */
+const reasonOf = (i: number, lang: Lang) => {
+	const x = inputsOf(i);
+	const ks = apartOf(i).slice(0, 2);
+	return ks.length ? ks.map((k) => WAY5[lang][k][x[k] >= REF[k] ? 0 : 1]).join(' · ') : say5.like[lang];
+};
+/** A share's colour (?open=j5d): the scale's at twice the share, so that a small one is all but white. */
+const shareInk = (s: number) => cssB(clamp(2 * s, -3, 3));
+let gauge: CanvasRenderingContext2D | null = null;
+/** ?open=j5a–d's note, its size at a pixel ratio of 1 (CSS px): c's as wide as its line. */
+const sizeJ5 = (look: J5, i: number, lang: Lang, sans: string, mono: string): [number, number] => {
+	if (look === 'j5a') return [204, 134];
+	if (look === 'j5b') return [204, 69 + 16 * (Math.max(apartOf(i).length, 1) - 1)];
+	if (look === 'j5d') return [176, 120];
+	gauge ||= typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d');
+	if (!gauge) return [220, 24];
+	gauge.font = `500 12.5px ${mono}`;
+	const v = gauge.measureText(signed(PMV[i])).width;
+	gauge.font = `400 12px ${sans}`;
+	return [Math.ceil(8 + 11 + v + 8 + gauge.measureText(reasonOf(i, lang)).width + 9), 24];
+};
+/** ?open=j5a–d's note, painted at the canvas's pixel ratio (r; w its width, device px). */
+function noteJ5(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w: number, sans: string, mono: string, look: J5) {
+	const L_ = LOOKS[look];
+	const x = inputsOf(i);
+	const p = PMV[i];
+	const push = written(i);
+	const H = c.canvas.height;
+	const a = (al: number) => `rgb(255 255 255 / ${al})`;
+	const usual = signed(Math.round(USUAL * 100) / 100);
+	c.lineCap = 'butt';
+	if (L_.frame === 'line') {
+		c.strokeStyle = a(L_.frameA ?? 0.5);
+		c.lineWidth = r;
+		c.strokeRect(r / 2, r / 2, w - r, H - r);
+	}
+	const shade = (on: boolean) => {
+		c.shadowColor = on ? `rgb(0 0 0 / ${L_.shadow})` : 'transparent';
+		c.shadowBlur = on ? 6 * r : 0;
+		c.shadowOffsetX = 0;
+		c.shadowOffsetY = on ? 0.5 * r : 0;
+	};
+	shade(true);
+	c.textBaseline = 'alphabetic';
+	const text = (t: string, at: number, y: number, align: CanvasTextAlign = 'left') => {
+		c.textAlign = align;
+		c.fillText(t, at, y);
+	};
+	if (look === 'j5c') {
+		// one line: a dot in the person's colour, their PMV, and what sets them apart
+		const pad = 8 * r;
+		const y = 16.5 * r;
+		c.fillStyle = dotB(p);
+		c.beginPath();
+		c.arc(pad + 3 * r, y - 4 * r, 3 * r, 0, 2 * Math.PI);
+		c.fill();
+		c.font = `500 ${12.5 * r}px ${mono}`;
+		text(signed(p), pad + 11 * r, y);
+		const v = c.measureText(signed(p)).width;
+		c.fillStyle = a(0.95);
+		c.font = `400 ${12 * r}px ${sans}`;
+		text(reasonOf(i, lang), pad + 11 * r + v + 8 * r, y);
+		shade(false);
+		return;
+	}
+	if (look === 'j5b') {
+		// the PMV and its word, then only the inputs that set the person apart, by name
+		const pad = 10 * r;
+		c.fillStyle = a(0.72);
+		c.font = `400 ${11 * r}px ${sans}`;
+		text('PMV', pad, pad + 14 * r);
+		const vx = pad + c.measureText('PMV').width + 6 * r;
+		c.fillStyle = dotB(p);
+		c.font = `500 ${17 * r}px ${mono}`;
+		text(signed(p), vx, pad + 15 * r);
+		const end = vx + c.measureText(signed(p)).width;
+		c.fillStyle = a(0.86);
+		c.font = `400 ${11 * r}px ${sans}`;
+		text(fitB(c, wordOf(p, lang), w - pad - end - 8 * r), w - pad, pad + 14 * r, 'right');
+		const ks = apartOf(i);
+		let y = pad + 33 * r;
+		if (!ks.length) {
+			c.fillStyle = a(0.86);
+			text(say5.like[lang], pad, y + 2 * r);
+			shade(false);
+			return;
+		}
+		c.fillStyle = a(0.74);
+		c.font = `400 ${10 * r}px ${sans}`;
+		text(say5.unlike[lang], pad, y);
+		y += 17 * r;
+		c.font = `500 ${11.5 * r}px ${mono}`;
+		const shareW = Math.max(...ks.map((k) => c.measureText(signed(push[k])).width));
+		c.font = `400 ${11 * r}px ${mono}`;
+		const valW = Math.max(...ks.map((k) => c.measureText(value(k, x)).width));
+		const valR = w - pad - shareW - 10 * r;
+		for (const k of ks) {
+			c.fillStyle = a(0.95);
+			c.font = `400 ${11.5 * r}px ${sans}`;
+			text(fitB(c, name[lang][k], valR - valW - 8 * r - pad), pad, y);
+			c.fillStyle = a(0.72);
+			c.font = `400 ${11 * r}px ${mono}`;
+			text(value(k, x), valR, y, 'right');
+			c.fillStyle = cssB(Math.sign(push[k]) * (COMFORT + Math.abs(push[k])));
+			c.font = `500 ${11.5 * r}px ${mono}`;
+			text(signed(push[k]), w - pad, y, 'right');
+			y += 16 * r;
+		}
+		shade(false);
+		return;
+	}
+	const d = look === 'j5d';
+	const pad = (d ? 8 : 9) * r;
+	// the PMV, its value and the scale's word
+	c.fillStyle = a(d ? 0.65 : 0.72);
+	c.font = `400 ${(d ? 9.5 : 10.5) * r}px ${sans}`;
+	text('PMV', pad, pad + (d ? 10 : 13) * r);
+	c.fillStyle = dotB(p);
+	c.font = `500 ${(d ? 12.5 : 16) * r}px ${mono}`;
+	const vx = pad + (d ? 24 : 30) * r;
+	text(signed(p), vx, pad + (d ? 11 : 14) * r);
+	const end = vx + c.measureText(signed(p)).width;
+	c.fillStyle = a(d ? 0.8 : 0.86);
+	c.font = `400 ${(d ? 9.5 : 10.5) * r}px ${sans}`;
+	text(fitB(c, wordOf(p, lang), w - pad - end - 6 * r), w - pad, pad + (d ? 10 : 13) * r, 'right');
+	let y = pad + 34 * r;
+	if (d) {
+		// where it falls on the scale, thin
+		const y0 = pad + 17 * r;
+		const sw = w - 2 * pad;
+		const ramp = c.createLinearGradient(pad, 0, pad + sw, 0);
+		RAMP_B.forEach((k, j) => ramp.addColorStop(j / (RAMP_B.length - 1), k));
+		shade(false);
+		c.fillStyle = ramp;
+		c.fillRect(pad, y0, sw, 3 * r);
+		c.fillStyle = a(0.6);
+		for (const e of [-COMFORT, COMFORT]) c.fillRect(Math.round(pad + toAxis(e) * sw - r / 2), y0 - 2 * r, Math.max(1, r), 7 * r);
+		shade(true);
+		const mx = pad + toAxis(p) * sw;
+		c.fillStyle = a(1);
+		c.beginPath();
+		c.moveTo(mx - 3 * r, y0 - 4.5 * r);
+		c.lineTo(mx + 3 * r, y0 - 4.5 * r);
+		c.lineTo(mx, y0 - 0.5 * r);
+		c.closePath();
+		c.fill();
+		y = y0 + 16 * r;
+	}
+	// the usual seat's PMV, then each input: its symbol (a) or short name (d), value and unit, and share
+	const size = (d ? 9.5 : 10.5) * r;
+	const step = (d ? 11.5 : 13.5) * r;
+	const nameOf = (k: (typeof KEYS)[number]) => (d ? SHORT5[lang][k] : SYM[k]);
+	const vals = KEYS.map((k) => {
+		const [num, unit] = value(k, x).split(' ');
+		return [num, !d && (k === 'met' || k === 'clo') ? '' : unit];
+	});
+	c.font = `400 ${size}px ${sans}`;
+	const nameW = Math.max(...KEYS.map((k) => c.measureText(nameOf(k)).width));
+	c.font = `400 ${size}px ${mono}`;
+	const numW = Math.max(...vals.map((v) => c.measureText(v[0]).width));
+	const numR = pad + nameW + 6 * r + numW;
+	const unitX = numR + 3 * r;
+	c.font = `400 ${size - r}px ${mono}`;
+	const unitW = Math.max(...vals.map((v) => c.measureText(v[1]).width));
+	const right = w - pad;
+	c.font = `400 ${size}px ${mono}`;
+	const shareW = Math.max(...KEYS.map((k) => c.measureText(signed(push[k])).width), c.measureText(usual).width);
+	// (a) the bars between the units and the shares, from a middle line
+	const b0 = unitX + unitW + 7 * r;
+	const b1 = right - shareW - 7 * r;
+	const bm = 0.5 * (b0 + b1);
+	c.fillStyle = a(0.62);
+	c.font = `400 ${size}px ${sans}`;
+	text(say5.usual[lang], pad, y);
+	c.font = `400 ${size}px ${mono}`;
+	text(usual, right, y, 'right');
+	y += step;
+	if (!d) {
+		shade(false);
+		c.fillStyle = a(0.3);
+		c.fillRect(Math.round(bm - r / 2), y - step + 4 * r, Math.max(1, r), 6 * step - 1 * r);
+		shade(true);
+	}
+	KEYS.forEach((k, j) => {
+		const s = push[k];
+		c.fillStyle = a(d ? 0.72 : 0.8);
+		c.font = `400 ${size}px ${sans}`;
+		text(nameOf(k), pad, y);
+		c.fillStyle = a(0.92);
+		c.font = `400 ${size}px ${mono}`;
+		text(vals[j][0], numR, y, 'right');
+		c.fillStyle = a(0.5);
+		c.font = `400 ${size - r}px ${mono}`;
+		text(vals[j][1], unitX, y);
+		if (!d) {
+			// the share, a bar from the middle line: its length the share's (±0.8 the half), its colour the scale's
+			const half = 0.5 * (b1 - b0);
+			const len = Math.min(Math.abs(s) / 0.8, 1) * half;
+			if (len > 0.5 * r) {
+				shade(false);
+				c.fillStyle = cssB(clamp(2 * s, -3, 3));
+				c.fillRect(s > 0 ? bm : bm - len, y - 7 * r, len, 5 * r);
+				shade(true);
+			}
+		}
+		c.fillStyle = d ? shareInk(s) : a(0.92);
+		c.font = `400 ${size}px ${mono}`;
+		text(signed(s), right, y, 'right');
+		y += step;
+	});
+	shade(false);
+}
 /** The note's width and the margin it keeps from the frame's edge (CSS px): a phone's frame is small. */
 const NOTE_W = { wide: 244, phone: 186 };
 const EDGE = { wide: 16, phone: 8 };
@@ -691,7 +959,7 @@ const extraL = (look: Look) => {
 		float tx = abs(f.x - tip.x) - hw * ty;
 		float tri = (1.0 - smoothstep(-0.5 * uDpr, 0.5 * uDpr, tx)) * smoothstep(-0.5 * uDpr, 0.5 * uDpr, f.y - (tip.y - th)) * (1.0 - smoothstep(-0.5 * uDpr, 0.5 * uDpr, f.y - tip.y));
 		c = mix(c, vec3(1.0), uMark * tri);`
-	}[look];
+	}[isJ5(look) ? 'd' : look];
 	const glass = gl_
 		? `vec2 hn = 0.5 * uHudPx;
 			float nd = boxD(f, uNote + hn, hn, ${gl_.radius.toFixed(1)} * uDpr);
@@ -718,7 +986,7 @@ const extraL = (look: Look) => {
 			float nd = boxD(f, uNote + hn, hn - ${(L_.shade.reach * 0.35).toFixed(1)} * uDpr, ${(L_.shade.reach * 0.6).toFixed(1)} * uDpr);
 			c *= 1.0 - ${L_.shade.alpha.toFixed(2)} * uMark * (1.0 - smoothstep(-${(L_.shade.reach * 0.3).toFixed(1)} * uDpr, ${L_.shade.reach.toFixed(1)} * uDpr, nd));`
 			: '';
-	return `${look === 'd' ? 'float fw = fwidth(g.x);\n\t' : ''}if (uMark > 0.001) {
+	return `${look === 'd' || isJ5(look) ? 'float fw = fwidth(g.x);\n\t' : ''}if (uMark > 0.001) {
 		vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
 		${mark}
 		// the hairline to the note
@@ -752,6 +1020,8 @@ type Room = {
 	mb?: number;
 	vis?: number[];
 	hide?: number[][];
+	/** (?open=j5a–d) whether it is a phone's: the note's size there. */
+	phone?: boolean;
 };
 type Ring = { ax: number; ay: number; rx: number; ry: number };
 const hits = (b: number[] | null, x0: number, y0: number, sw: number, sh: number) => !!b && x0 + sw > b[0] && x0 < b[2] && y0 + sh > b[1] && y0 < b[3];
@@ -1061,6 +1331,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 			const pad = 12;
 			if (b) return roomB(w, h, ratio, cssW, cssH, phone, upright, panel, rs);
 			return {
+				...(isJ5(look) ? { phone } : {}),
 				w,
 				h,
 				ratio,
@@ -1122,6 +1393,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 				? over(Math.min(...rs.map((r) => r.left)), Math.min(...rs.map((r) => r.top)), Math.max(...rs.map((r) => r.right)), Math.max(...rs.map((r) => r.bottom)))
 				: null;
 			return {
+				...(isJ5(look) ? { phone } : {}),
 				w,
 				h,
 				ratio,
@@ -1163,6 +1435,26 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 			}
 			return under / all;
 		};
+		/** (?open=j5a–d) The note's size for a person (device px): as their note is written, at this size. */
+		const dims = new Map<string, [number, number]>();
+		const dimsOf = (i: number, ratio: number, phone: boolean): [number, number] => {
+			const r = ratio * (phone ? 0.84 : 1);
+			if (!isJ5(look)) return [(phone ? NOTE_W.phone : NOTE_W.wide) * ratio, NOTE_H(r)];
+			const key = `${i}:${lang}:${r}:${fontsIn}`;
+			const had = dims.get(key);
+			if (had) return had;
+			const cs = getComputedStyle(gl.canvas as HTMLCanvasElement);
+			const [w, h] = sizeJ5(look, i, lang, cs.fontFamily || 'system-ui, sans-serif', cs.getPropertyValue('--mono').trim() || 'ui-monospace, monospace');
+			const out: [number, number] = [Math.round(w * r), Math.round(h * r)];
+			dims.set(key, out);
+			return out;
+		};
+		/** The room with the note's size the person's (?open=j5a–d), whose notes differ in size. */
+		const fitTo = (o: Room, i: number): Room => {
+			if (!isJ5(look)) return o;
+			const [nw, nh] = dimsOf(i, o.ratio, !!o.phone);
+			return { ...o, nw, nh };
+		};
 		const where = new Map<string, WebGLUniformLocation | null>();
 		const get = (n: string) => {
 			if (!where.has(n)) where.set(n, gl.getUniformLocation(prog, n));
@@ -1184,7 +1476,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 					if (r.ax - r.rx - line < v[0] || r.ax + r.rx + line > v[2] || r.ay - r.ry - line < v[1] || r.ay + r.ry + line > v[3]) return false;
 					// (?open=j4b) nor one the page's panel or headline would hide
 					if (b && covered(o, r) > COVER) return false;
-					return place(o, r).clear;
+					return place(fitTo(o, MARKS[k].who), r).clear;
 				});
 			let order = upright ? TURNS.upright : TURNS.wide;
 			if (!upright) {
@@ -1221,13 +1513,13 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 				if (drawn) {
 					const { w, h, ratio, cssW, cssH } = canvasSize(gl);
 					const upright = !!held?.matches;
-					const panel = upright ? undefined : document.querySelector('.readout')?.getBoundingClientRect();
+					const panel = upright ? undefined : document.querySelector(isJ5(look) ? '.j5' : '.readout')?.getBoundingClientRect();
 					const head = upright ? null : document.querySelector('h1.t-page');
 					// where the panel and the headline with its line beneath stand on the canvas: the note keeps off them
 					const box = b ? laid(cssW, cssH) : (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
 					const rel = (q?: DOMRect) => (q ? [q.left - box.left, q.top - box.top, q.right - box.left, q.bottom - box.top].map(Math.round).join(',') : '-');
 					const words = [head, head?.nextElementSibling].map((el) => rel(el?.getBoundingClientRect())).join(';');
-					const k = `${w}x${h}@${ratio}:${cssW}x${cssH}:${upright}:${rel(panel)}:${words}`;
+					const k = `${w}x${h}@${ratio}:${cssW}x${cssH}:${upright}:${rel(panel)}:${words}${isJ5(look) ? `:${lang}:${fontsIn}` : ''}`;
 					if (k !== sized) {
 						sized = k;
 						space = roomOf(w, h, ratio, cssW, cssH, cssW <= 900, upright, panel);
@@ -1260,12 +1552,12 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 				gl.uniform4f(u('uAt'), x, y, h, 0);
 				const { w, h: ch, ratio, cssW } = canvasSize(gl);
 				const phone = cssW <= 900;
-				const nw = (phone ? NOTE_W.phone : NOTE_W.wide) * ratio;
+				const [nw, nh] = dimsOf(m.who, ratio, phone);
 				if (space) {
 					const map = get('uMap');
 					const crop = get('uCrop');
 					const rg = markOf(turn, w, ch, ratio, map, crop, step);
-					const at = place(space, rg);
+					const at = place(fitTo(space, m.who), rg);
 					gl.uniform2f(u('uNote'), at.x0, at.y0);
 					let lead = at.lead;
 					if (look) {
@@ -1276,7 +1568,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 						gl.uniform1f(u('uLit'), litAt(MARKS[turn].who, step));
 						if (kept.turn !== turn) [kept.turn, kept.si, kept.ti, kept.side] = [turn, -1, -1, undefined];
 						const others = MARKS.flatMap((o, k) => (k !== turn && PRESENT[step].includes(o.who) ? [bodyOf(k, w, ch, map, crop, step)] : []));
-						lead = leadOf(look, at, rg, bx, gd, nw, space.nh, ratio, others, kept);
+						lead = leadOf(look, at, rg, bx, gd, nw, isJ5(look) ? nh : space.nh, ratio, others, kept);
 					}
 					gl.uniform4f(u('uLead'), lead[0], lead[1], lead[2], lead[3]);
 				}
@@ -1288,8 +1580,14 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 					const mono = cs.getPropertyValue('--mono').trim() || 'ui-monospace, monospace';
 					const sans = cs.fontFamily || 'system-ui, sans-serif';
 					const r = ratio * (phone ? 0.84 : 1);
-					hud.paint(nw, NOTE_H(r), (c) => (look ? noteL(c, m.who, lang, r, nw, sans, mono, look) : (b ? noteB : note)(c, m.who, lang, r, nw, sans, mono)));
-					gl.uniform2f(u('uHudPx'), nw, NOTE_H(r));
+					hud.paint(nw, nh, (c) =>
+						isJ5(look)
+							? noteJ5(c, m.who, lang, r, nw, sans, mono, look)
+							: look
+								? noteL(c, m.who, lang, r, nw, sans, mono, look)
+								: (b ? noteB : note)(c, m.who, lang, r, nw, sans, mono)
+					);
+					gl.uniform2f(u('uHudPx'), nw, nh);
 					gl.uniform1f(u('uDpr'), ratio);
 				}
 			},
@@ -1311,6 +1609,17 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 				}
 				const p = turn >= 0 ? PMV[MARKS[turn].who] : 0;
 				const n = say.people[l];
+				// (?open=j5a–d) the panel drawn small, its own way
+				const compact: Compact | undefined = isJ5(look)
+					? {
+							look,
+							marked: circled ? { pmv: signed(p), x: toAxis(p), c: dotB(p), word: wordOf(p, l) } : null,
+							ok,
+							of: room.length,
+							say: { ...say5.panel[l], pointed: say.pointed[l], people: n },
+							...(look === 'j5a' ? { key: KEYS.map((k) => [SYM[k], name[l][k]] as [string, string]) } : {})
+						}
+					: undefined;
 				// until the ring is drawn round them, the panel names no one
 				return {
 					title: say.title[l],
@@ -1328,7 +1637,8 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 						quiet: true,
 						...(b ? { keyRow: 1 } : {}),
 						dots: room.map((i) => ({ x: toAxis(PMV[i]), c: within(PMV[i]) ? '' : (b ? cssB : css)(PMV[i]) }))
-					})
+					}),
+					...(compact ? { compact } : {})
 				};
 			},
 			dispose() {
