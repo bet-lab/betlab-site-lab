@@ -689,6 +689,10 @@
 		.scene.first.banded {
 			--strip: max(72px, var(--need, 0px));
 		}
+		/* the band can grow tall here, so the opening's words take the width the panel left */
+		:global(:root[data-e2-panel='c']) .room {
+			display: none;
+		}
 	}
 
 	/* With motion reduced the film is not pinned: its frames follow one another down the page, each

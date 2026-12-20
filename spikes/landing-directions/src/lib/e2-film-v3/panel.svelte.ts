@@ -39,14 +39,20 @@ export const holds = (band: HTMLElement) => {
 	const host = band.closest<HTMLElement>('.scene, .head');
 	if (!host) return;
 	const parts = [...band.querySelectorAll<Element>('.readout > *')];
+	let raf = 0;
 	const set = () => {
+		raf = 0;
 		const need = Math.max(0, ...parts.map((p) => p.getBoundingClientRect().height));
 		host.style.setProperty('--need', `${Math.ceil(need + 16)}px`);
 	};
-	const ro = new ResizeObserver(set);
+	// (set in the next frame, not inside the observer's own turn: the picture it shrinks is observed too)
+	const ro = new ResizeObserver(() => {
+		if (!raf) raf = requestAnimationFrame(set);
+	});
 	for (const p of parts) ro.observe(p);
 	return () => {
 		ro.disconnect();
+		if (raf) cancelAnimationFrame(raf);
 		host.style.removeProperty('--need');
 	};
 };
