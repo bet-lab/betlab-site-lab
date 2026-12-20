@@ -901,7 +901,7 @@ const leadOf = (look: Look, at: { x0: number; y0: number }, r: Ring, bx: number[
 		side === 'right' || side === 'left'
 			? [side === 'right' ? n0 : n1, within_(s[1], m0 + k, m1 - k)]
 			: [within_(s[0], n0 + k, n1 - k), side === 'under' ? m0 : m1];
-	// the shortest that does not cross the body (its box, a little in from the edge), else the shortest
+	// whether a line crosses the body (its box, a little in from the edge)
 	const p = 2 * ratio;
 	const crosses = (a: number[], t: number[]) => {
 		let lo = 0;
@@ -921,10 +921,14 @@ const leadOf = (look: Look, at: { x0: number; y0: number }, r: Ring, bx: number[
 		}
 		return lo < hi;
 	};
+	// the start on the side facing the note while its line is clear of the body — so that it holds still as the
+	// note and body drift — else the shortest that is clear, else the shortest
+	const face = (look === 'f' ? { right: 3, left: 4, under: 7, above: 0 } : { right: 0, left: 1, under: 2, above: 3 })[side];
 	const ways = starts
 		.map((s) => [s, to(s)])
 		.sort((a, b) => Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1]) - Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1]));
-	const [s, t] = ways.find(([s, t]) => !crosses(s, t)) ?? ways[0];
+	const fs = [starts[face], to(starts[face])];
+	const [s, t] = !crosses(fs[0], fs[1]) ? fs : (ways.find(([s, t]) => !crosses(s, t)) ?? ways[0]);
 	return [s[0], s[1], t[0], t[1]];
 };
 
