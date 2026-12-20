@@ -13,24 +13,31 @@
 	const scale = $derived(chart.kind === 'scale' ? chart : null);
 	/** The scale's box for each look (its width, the axis's top and thickness, a dot's radius, how high they stack). */
 	const BOX = {
-		j5a: { w: 308, ramp: 19, thick: 4, r: 1.6, tall: 4, h: 25 },
-		j5b: { w: 208, ramp: 23, thick: 5, r: 1.8, tall: 5, h: 41 },
-		j5c: { w: 268, ramp: 44, thick: 6, r: 2, tall: 5, h: 74 },
-		j5d: { w: 192, ramp: 15, thick: 3, r: 1.3, tall: 4, h: 25 }
+		j5a: { w: 328, ramp: 24, thick: 4, r: 1.6, tall: 4, h: 30 },
+		j5b: { w: 228, ramp: 28, thick: 5, r: 1.8, tall: 4, h: 46 },
+		j5c: { w: 268, ramp: 46, thick: 6, r: 2, tall: 4, h: 76 },
+		j5d: { w: 192, ramp: 17, thick: 3, r: 1.3, tall: 3, h: 27 }
 	} as const;
 	const b = $derived(BOX[c.look]);
-	/** Each dot's place: those that would overlap stand one above another, up to `tall` high, then on the nearest place free. */
-	const stack = (dots: { x: number; c: string }[], w: number, r: number, tall: number, base: number) => {
+	/** Each dot's place: those that would overlap stand one above another, up to `tall` high (below the mark of
+	 *  the person pointed at), then on the nearest place free — on its own side of the range's edges (one with a
+	 *  colour is outside the range, one without within it). */
+	const stack = (dots: { x: number; c: string }[], w: number, r: number, tall: number, base: number, lo: number, hi: number) => {
 		const d = 2 * r + 0.6;
 		const tops = new Map<number, number>();
 		const last = Math.floor(w / d);
+		const inLo = Math.ceil((lo * w + r) / d);
+		const inHi = Math.floor((hi * w - r) / d);
+		const coolHi = Math.floor((lo * w - r) / d);
+		const warmLo = Math.ceil((hi * w + r) / d);
 		return [...dots]
 			.sort((p, q) => Math.abs(p.x - 0.5) - Math.abs(q.x - 0.5))
 			.map((p) => {
-				const want = Math.min(Math.max(Math.round((p.x * w) / d), 0), last);
+				const [a, b] = !p.c ? [inLo, inHi] : p.x < 0.5 ? [0, coolHi] : [warmLo, last];
+				const want = Math.min(Math.max(Math.round((p.x * w) / d), a), b);
 				let bin = want;
-				for (let k = 0; k <= last; k++) {
-					const near = [want - k, want + k].filter((v) => v >= 0 && v <= last && (tops.get(v) ?? 0) < tall);
+				for (let k = 0; k <= b - a; k++) {
+					const near = [want - k, want + k].filter((v) => v >= a && v <= b && (tops.get(v) ?? 0) < tall);
 					if (near.length) {
 						bin = near[0];
 						break;
@@ -38,7 +45,7 @@
 				}
 				const n = tops.get(bin) ?? 0;
 				tops.set(bin, n + 1);
-				return { cx: Math.min(Math.max(bin * d, r), w - r), cy: base - r - 0.8 - n * d, c: p.c || '#fff' };
+				return { cx: Math.min(Math.max(bin * d, r), w - r), cy: base - r - 0.8 - n * d, c: p.c };
 			});
 	};
 	const pct = $derived(Math.round((c.ok / Math.max(c.of, 1)) * 100));
@@ -58,8 +65,8 @@
 			{#each [scale.lo, scale.hi] as e, k (k)}
 				<line class="edge" x1={e * b.w} x2={e * b.w} y1={b.ramp - 3} y2={b.ramp + b.thick + 2} />
 			{/each}
-			{#each stack(scale.dots ?? [], b.w, b.r, b.tall, b.ramp - 1) as d, k (k)}
-				<circle cx={d.cx} cy={d.cy} r={b.r} style:fill={d.c} class="dot" />
+			{#each stack(scale.dots ?? [], b.w, b.r, b.tall, b.ramp - 1, scale.lo, scale.hi) as d, k (k)}
+				<circle cx={d.cx} cy={d.cy} r={b.r} style:fill={d.c || '#fff'} class="dot" />
 			{/each}
 			{#if c.marked}
 				{@const x = c.marked.x * b.w}
@@ -88,9 +95,9 @@
 	{/if}
 {/snippet}
 
-<aside class="j5 {c.look}" aria-label={reading.title} data-marked={c.marked?.pmv}>
+<aside class="j5 {c.look}" aria-label={c.marked ? `${reading.title}. ${c.say.pointed} ${c.marked.pmv}` : reading.title} data-marked={c.marked?.pmv}>
 	{#if c.look === 'j5a'}
-		<p class="top"><span class="name">{c.say.name}</span><span class="room">{c.say.room} <b>{c.ok}/{c.of}</b>{c.say.people}</span></p>
+		<p class="top"><span class="name">{c.say.name}</span><span class="room">{c.say.room} <b>{c.ok}/{c.of}</b>{c.say.people} · <b>{pct}%</b></span></p>
 		<div class="row">
 			<span class="end">−3</span>
 			{@render axis()}
@@ -113,6 +120,10 @@
 		<p class="top"><span class="name">{c.say.name}</span></p>
 		{@render axis()}
 		<p class="foot"><span>{c.say.room}</span><b>{c.ok}/{c.of}{c.say.people} · {pct}%</b></p>
+	{/if}
+	<!-- where the window is too short for the scale (the page hides it), the person pointed at in words instead -->
+	{#if c.marked}
+		<p class="short"><span>{c.say.pointed}</span><b style:color={c.marked.c}>{c.marked.pmv}</b></p>
 	{/if}
 </aside>
 
@@ -200,12 +211,22 @@
 		line-height: 1;
 	}
 	.foot,
-	.grid {
+	.grid,
+	.short {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: 10px;
+		gap: 0 10px;
+	}
+	.foot b,
+	.grid b,
+	.short b {
+		margin-left: auto;
 		white-space: nowrap;
+	}
+	.short {
+		display: none;
 	}
 	.foot span,
 	.grid span {
@@ -214,12 +235,13 @@
 
 	/* a: a strip of type on a soft shade with no edge, the symbols of the note named under the scale */
 	.j5a {
-		width: 340px;
+		width: 360px;
 		padding: 12px 16px 12px;
 		background: radial-gradient(farthest-side, rgb(11 15 19 / 0.5), rgb(11 15 19 / 0.3) 60%, rgb(11 15 19 / 0));
 		text-shadow: 0 0.5px 6px rgb(0 0 0 / 0.8);
 	}
 	.j5a .top {
+		flex-wrap: wrap;
 		font-size: 11.5px;
 	}
 	.j5a .room {
@@ -234,11 +256,13 @@
 	.j5a .end {
 		padding-bottom: 0;
 	}
+	/* three to a line, so the six fall in two even lines rather than one left alone on the last */
 	.key {
 		margin-top: 7px;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 1px 10px;
+		display: grid;
+		grid-template-columns: repeat(3, auto);
+		justify-content: start;
+		gap: 1px 12px;
 		font-size: 10.5px;
 		color: rgb(255 255 255 / 0.7);
 	}
@@ -251,7 +275,7 @@
 
 	/* b: a small card of faint dark glass */
 	.j5b {
-		width: 232px;
+		width: 252px;
 		padding: 10px 12px 9px;
 		background: rgb(13 18 22 / 0.26);
 		-webkit-backdrop-filter: blur(10px);
@@ -306,6 +330,21 @@
 		display: grid;
 		grid-template-columns: 1fr auto auto;
 		column-gap: 10px;
+	}
+	.j5d .grid b {
+		margin-left: 0;
+	}
+
+	/* a window too short for the scale (pages/Landing.svelte hides it there): its row and ends go with it, and
+	   the person pointed at is named in a line of their own */
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 720px), (max-height: 520px) and (orientation: landscape) {
+		.row {
+			display: none;
+		}
+		.short {
+			display: flex;
+			margin-top: 4px;
+		}
 	}
 
 	/* on an upright phone the panel stands on the slate under the picture: its own width (its scale and type

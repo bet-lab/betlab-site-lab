@@ -367,7 +367,7 @@ const LOOKS: Record<Look, LookOf> = {
 	f: { glass: { tint: [0.04, 0.055, 0.07], alpha: 0.3, blur: 18, radius: 0 }, dark: false, frame: 'line', shadow: 0.35, dim: 0.3 },
 	j5a: { glass: null, shade: { reach: 24, alpha: 0.5 }, dark: false, frame: 'none', shadow: 0.85, dim: 0.4 },
 	j5b: { glass: { tint: [0.05, 0.07, 0.086], alpha: 0.2, blur: 8, radius: 0 }, dark: false, frame: 'none', shadow: 0.7, dim: 0.4 },
-	j5c: { glass: null, shade: { reach: 16, alpha: 0.4 }, dark: false, frame: 'none', shadow: 0.9, dim: 0.4 },
+	j5c: { glass: null, shade: { reach: 18, alpha: 0.5 }, dark: false, frame: 'none', shadow: 0.9, dim: 0.4 },
 	j5d: { glass: { tint: [0.04, 0.055, 0.07], alpha: 0.18, blur: 16, radius: 0 }, dark: false, frame: 'line', frameA: 0.28, shadow: 0.6, dim: 0.4 }
 };
 /** The length of a bracket's arm (CSS px). */
@@ -690,10 +690,14 @@ function noteJ5(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w
 	if (look === 'j5b') {
 		// the PMV and its word, then only the inputs that set the person apart, by name
 		const pad = 10 * r;
+		c.fillStyle = a(0.72);
+		c.font = `400 ${11 * r}px ${sans}`;
+		text('PMV', pad, pad + 14 * r);
+		const vx = pad + c.measureText('PMV').width + 6 * r;
 		c.fillStyle = dotB(p);
 		c.font = `500 ${17 * r}px ${mono}`;
-		text(signed(p), pad, pad + 15 * r);
-		const end = pad + c.measureText(signed(p)).width;
+		text(signed(p), vx, pad + 15 * r);
+		const end = vx + c.measureText(signed(p)).width;
 		c.fillStyle = a(0.86);
 		c.font = `400 ${11 * r}px ${sans}`;
 		text(fitB(c, wordOf(p, lang), w - pad - end - 8 * r), w - pad, pad + 14 * r, 'right');
@@ -705,7 +709,7 @@ function noteJ5(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w
 			shade(false);
 			return;
 		}
-		c.fillStyle = a(0.6);
+		c.fillStyle = a(0.74);
 		c.font = `400 ${10 * r}px ${sans}`;
 		text(say5.unlike[lang], pad, y);
 		y += 17 * r;
@@ -813,9 +817,9 @@ function noteJ5(c: CanvasRenderingContext2D, i: number, lang: Lang, r: number, w
 		c.font = `400 ${size - r}px ${mono}`;
 		text(vals[j][1], unitX, y);
 		if (!d) {
-			// the share, a bar from the middle line: its length the share's (±1 the half), its colour the scale's
+			// the share, a bar from the middle line: its length the share's (±0.8 the half), its colour the scale's
 			const half = 0.5 * (b1 - b0);
-			const len = Math.min(Math.abs(s), 1) * half;
+			const len = Math.min(Math.abs(s) / 0.8, 1) * half;
 			if (len > 0.5 * r) {
 				shade(false);
 				c.fillStyle = cssB(clamp(2 * s, -3, 3));

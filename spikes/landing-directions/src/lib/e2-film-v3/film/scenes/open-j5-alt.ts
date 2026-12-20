@@ -24,7 +24,7 @@ const OWN: Record<J5, { note: { en: string; ko: string }; panel: { en: string; k
 	j5b: {
 		note: {
 			en: 'with a small note beside them on faint dark glass: their PMV and the scale’s word for it, and under “Unlike a usual seat” only the one to three inputs that set them apart from a usual seat in this room, each by its name with its value and its share of their PMV; for the one within the range, that they are much like a usual seat. ',
-			ko: '곁에 옅고 어두운 유리 위에 작은 주석이 선다. 주석에는 그 사람의 PMV와 척도의 낱말, 그리고 「보통 자리와 다른 점」 아래에 이 방의 보통 자리와 그 사람을 다르게 만드는 입력 한두 개만 이름과 값, PMV에서의 몫과 함께 나온다. 쾌적 범위 안의 사람에게는 보통 자리에 가깝다고 쓰인다. '
+			ko: '곁에 옅고 어두운 유리 위에 작은 주석이 선다. 주석에는 그 사람의 PMV와 척도의 낱말, 그리고 「보통 자리와 다른 점」 아래에 이 방의 보통 자리와 그 사람을 다르게 만드는 입력만, 많게는 세 개까지 이름과 값, PMV에서의 몫과 함께 나온다. 쾌적 범위 안의 사람에게는 보통 자리에 가깝다고 쓰인다. '
 		},
 		panel: {
 			en: 'A small panel of faint dark glass gives the seven-point scale of thermal sensation from −3 cold to +3 hot in the same colours with the edges of the comfort range, from −0.5 to +0.5, everyone in the office as faint dots on it and the person marked above them, and how many of the office are within the range.',
