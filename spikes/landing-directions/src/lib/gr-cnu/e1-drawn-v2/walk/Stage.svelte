@@ -463,9 +463,10 @@
 	}
 	/* the end: on the tracing paper in the window */
 	.say.paper {
-		left: calc(var(--px) + var(--pw) * 0.1);
+		--sheet-left: min(calc(var(--px) + var(--pw) * 0.1), 100% - 300px - var(--pad));
+		left: var(--sheet-left);
 		top: calc(var(--py) + var(--ph) * 0.5);
-		width: calc(var(--pw) * 0.8);
+		width: min(calc(var(--pw) * 0.8), 100% - var(--sheet-left) - var(--pad));
 		transform: translateY(calc(-50% + (1 - var(--o)) * 14px));
 	}
 	.title {

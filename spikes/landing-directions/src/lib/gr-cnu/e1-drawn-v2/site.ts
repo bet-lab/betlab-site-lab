@@ -82,3 +82,12 @@ export const iso = (date: string) => date.replaceAll('.', '-');
 
 /** The one flag the sign-in sets, for this tab only: the header then shows the portal instead. */
 export const SIGNED = 'gr-cnu-e1-v2-signed';
+
+/** Storage can be disabled. Public pages should still open, including the account help link. */
+export function visitingPortal() {
+	try {
+		return sessionStorage.getItem(SIGNED) === '1';
+	} catch {
+		return false;
+	}
+}

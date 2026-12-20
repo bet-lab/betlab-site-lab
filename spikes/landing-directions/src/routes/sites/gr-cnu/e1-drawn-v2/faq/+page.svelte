@@ -14,12 +14,12 @@
 
 	/** Use the question, never its position in a filtered list, to choose the next action. */
 	const links = new Map<string, Link[]>([
-		['그린리모델링은 집을 고치는 일인가요?', [{ label: '그린리모델링 대상 알아보기', path: 'gr/' }]],
-		['새로 짓는 것과 무엇이 다른가요?', [{ label: '고치기 전후 비교하기', path: 'gr/' }]],
+		['그린리모델링은 집을 고치는 일인가요?', [{ label: '그린리모델링 대상 알아보기', path: 'gr/#who-head' }]],
+		['새로 짓는 것과 무엇이 다른가요?', [{ label: '고치기 전후 비교하기', path: 'gr/#compare' }]],
 		['무엇을 배우는 과정인가요?', [{ label: '전공별 탐구 주제 보기', path: 'curriculum/#fields' }]],
 		['과목과 일정은 어디에서 보나요?', [semester, { label: '학사 공지 보기', path: 'news/notices/?kind=학사' }]],
 		[schedule, [guide, start, { label: '모집 공지 보기', path: 'news/notices/2026-12-08-apply/' }]],
-		['로그인은 누가 하나요?', [{ label: '로그인', path: 'login/' }, contact]],
+		['로그인은 누가 하나요?', [{ label: '로그인', path: 'login/' }, { label: '계정 문의하기', path: 'about/?topic=account#contact' }]],
 		['활동 사진은 누가 올리나요?', [{ label: '활동 사진 보기', path: 'activity/' }]]
 	]);
 	const questions = [

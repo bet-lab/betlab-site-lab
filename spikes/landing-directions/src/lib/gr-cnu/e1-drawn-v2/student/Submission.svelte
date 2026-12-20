@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { iso } from '../site.js';
-	import { review, todayInKorea } from './course.js';
+	import { courseDate, review } from './course.js';
 	import { getStudent } from './session.js';
 
 	const student = getStudent();
-	const closed = todayInKorea() > review.due;
+	const closed = courseDate > review.due;
 	let selected = $state<{ name: string; size: number } | null>(null);
 	let message = $state('');
 	let control = $state<HTMLInputElement>();

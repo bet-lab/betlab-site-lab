@@ -183,9 +183,10 @@
 		width: min(440px, calc(max(30.1vw, 53.6svh) - var(--pad) - 32px));
 	}
 	.words.paper {
-		left: calc(var(--px) + var(--pw) * 0.1);
+		--sheet-left: min(calc(var(--px) + var(--pw) * 0.1), 100% - 300px - var(--pad));
+		left: var(--sheet-left);
 		top: calc(var(--py) + var(--ph) * 0.5);
-		width: calc(var(--pw) * 0.8);
+		width: min(calc(var(--pw) * 0.8), 100% - var(--sheet-left) - var(--pad));
 		transform: translateY(-50%);
 		text-shadow: 0 1px 2px rgb(5 9 14 / 0.35), 0 1px 18px rgb(5 9 14 / 0.5);
 	}

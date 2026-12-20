@@ -155,7 +155,9 @@
 		const box = wrap.getBoundingClientRect();
 		const span = box.height - canvas.clientHeight;
 		const at = i === 0 ? 0 : (RUNS[i - 1][1] + (RUNS[i]?.[0] ?? 1)) / 2;
-		scrollTo({ top: box.top + scrollY + span * at, behavior: 'smooth' });
+		// A direct choice should not play each of the intervening construction steps.
+		const top = box.top + scrollY + span * at;
+		scrollTo({ top, behavior: Math.abs(top - scrollY) > innerHeight ? 'instant' : 'smooth' });
 	}
 </script>
 

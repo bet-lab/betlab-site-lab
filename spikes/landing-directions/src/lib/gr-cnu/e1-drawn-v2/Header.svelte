@@ -7,7 +7,8 @@
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
-	import { APPLY, LOGIN, NAV, PORTAL, SIGNED, SITE, pathOf, to, within } from './site.js';
+	import { APPLY, LOGIN, NAV, PORTAL, SIGNED, SITE, pathOf, to, visitingPortal, within } from './site.js';
+	import { studentKey } from './student/session.js';
 
 	let { landing = false }: { landing?: boolean } = $props();
 
@@ -25,7 +26,7 @@
 	// the sign-in lives for this tab only; read it again on every page
 	$effect(() => {
 		void page.url.pathname;
-		signed = sessionStorage.getItem(SIGNED) === '1';
+		signed = visitingPortal();
 	});
 
 	$effect(() => {
@@ -88,7 +89,10 @@
 	}
 
 	function out() {
-		sessionStorage.removeItem(SIGNED);
+		if (visitingPortal()) {
+			sessionStorage.removeItem(SIGNED);
+			sessionStorage.removeItem(studentKey);
+		}
 		signed = false;
 		open = false;
 		void goto(to());

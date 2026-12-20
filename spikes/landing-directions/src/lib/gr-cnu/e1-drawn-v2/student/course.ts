@@ -26,9 +26,8 @@ export const activities = [
 	{ id: 'walk', title: '겨울 골목 답사', date: '2027.01.09' }
 ];
 
-export function todayInKorea() {
-	return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format().replaceAll('-', '.');
-}
+/** Date of this semester snapshot. Keep the same activities open when the study is revisited. */
+export const courseDate = '2026.12.20';
 
 const comments: Record<string, string[]> = {
 	[midterm.id]: ['도면을 붙일 때 쓸 집게는 저희 조가 가져갈게요.'],

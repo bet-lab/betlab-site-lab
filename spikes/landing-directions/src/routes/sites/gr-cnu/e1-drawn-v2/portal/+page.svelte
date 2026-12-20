@@ -2,11 +2,10 @@
 	import { CURRICULUM, PORTAL } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, iso, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import BoardList from '#lib/gr-cnu/e1-drawn-v2/student/BoardList.svelte';
-	import { activities, midterm, review, todayInKorea } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
+	import { activities, courseDate as today, midterm, review } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
 	import { getStudent } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
 
 	const student = getStudent();
-	const today = todayInKorea();
 	const reviewPage = to(`portal/board/${review.id}/`);
 	const open = activities.filter(a => a.date >= today);
 	let notice = $state('');
@@ -45,7 +44,7 @@
 
 <div class="body dashboard">
 	<section aria-labelledby="review-head">
-		<h2 class="rule-head" id="review-head">나의 수업</h2>
+		<h2 class="rule-head" id="review-head">나의 수업 <time class="num" datetime={iso(today)}>{today} 기준</time></h2>
 		<h3>기말 리뷰</h3>
 		<p class="intro">한 건물의 진단과 개선안을 정리해 발표합니다. 단면도와 입면도는 같은 축척으로 준비하세요.</p>
 		<ul>
@@ -110,6 +109,7 @@
 	}
 	.overview { align-items: end; grid-template-columns: 4fr 7fr; }
 	.kicker, .overview h2 { font-size: var(--fs-small); color: var(--ink-2); }
+	#review-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 	ol, ul { padding: 0; list-style: none; }
 	ol {
 		display: grid;

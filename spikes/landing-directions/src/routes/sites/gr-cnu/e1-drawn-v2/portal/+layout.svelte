@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { pathOf, SIGNED, SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { pathOf, SITE, to, visitingPortal } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import { restore, setStudent, studentKey, type Student } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
 	import '#lib/gr-cnu/e1-drawn-v2/student/student.css';
 
@@ -12,7 +12,7 @@
 	let saved = $state(true);
 	$effect(() => {
 		void page.url.pathname;
-		const active = sessionStorage.getItem(SIGNED) === '1';
+		const active = visitingPortal();
 		if (active && !signed) Object.assign(student, restore());
 		signed = active;
 	});

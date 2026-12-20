@@ -42,7 +42,7 @@
 	}
 </script>
 
-<div class="cmp">
+<div class="cmp" id="compare">
 	<div class="names" role="tablist" aria-label="건물">
 		{#each SCENES as b, i (b.building)}
 			<button
@@ -231,6 +231,19 @@
 		.said {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 6px;
+		}
+	}
+	@media (max-width: 500px) {
+		.names {
+			display: grid;
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+		}
+		.names button {
+			grid-column: span 2;
+			padding-inline: 3px;
+		}
+		.names button:nth-last-child(-n+2) {
+			grid-column: span 3;
 		}
 	}
 </style>

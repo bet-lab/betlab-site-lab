@@ -3,13 +3,13 @@
 	// with the address, then the site map — every part of the site, linked.
 	import { page } from '$app/state';
 	import { ABOUT_PAGE } from './content.js';
-	import { LOGIN, MAP, PORTAL, SIGNED, SITE, pathOf, to } from './site.js';
+	import { LOGIN, MAP, PORTAL, SITE, pathOf, to, visitingPortal } from './site.js';
 
 	const path = $derived(pathOf(page.url.pathname));
 	let signed = $state(false);
 	$effect(() => {
 		void page.url.pathname;
-		signed = sessionStorage.getItem(SIGNED) === '1';
+		signed = visitingPortal();
 	});
 </script>
 
