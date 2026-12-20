@@ -31,6 +31,10 @@ import { openJ3, openJ3Alt } from './open-j3.js';
 import { openJ4, openJ4Alt, openJ4StillAlt } from './open-j4.js';
 import { openJ3B, openJ3BAlt } from './open-j3b.js';
 import { openJ4B, openJ4BAlt, openJ4BStillAlt } from './open-j4b.js';
+import { openJ4C, openJ4CAlt, openJ4CStillAlt } from './open-j4c.js';
+import { openJ4D, openJ4DAlt, openJ4DStillAlt } from './open-j4d.js';
+import { openJ4E, openJ4EAlt, openJ4EStillAlt } from './open-j4e.js';
+import { openJ4F, openJ4FAlt, openJ4FStillAlt } from './open-j4f.js';
 import { openK, openKAlt } from './open-k.js';
 import { openL, openLAlt } from './open-l.js';
 
@@ -125,7 +129,34 @@ const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
 const UPRIGHT: [number, number, number, number] = [0.03, 0, 0.5, 1];
 /** The other ways of drawing the frame, by the address's letter. */
-const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, g: openG, g2: openG2, g3: openG3, g3b: openG3b, g3c: openG3c, g4: openG4, h: openH, i: openI, j: openJ, j2: openJ2, j3: openJ3, j4: openJ4, j3b: openJ3B, j4b: openJ4B, k: openK, l: openL };
+const WAYS: Record<string, Way> = {
+	a: thermal,
+	b: plume,
+	c: byLoad,
+	d: openD,
+	e: sunlit,
+	f: openF,
+	g: openG,
+	g2: openG2,
+	g3: openG3,
+	g3b: openG3b,
+	g3c: openG3c,
+	g4: openG4,
+	h: openH,
+	i: openI,
+	j: openJ,
+	j2: openJ2,
+	j3: openJ3,
+	j4: openJ4,
+	j3b: openJ3B,
+	j4b: openJ4B,
+	j4c: openJ4C,
+	j4d: openJ4D,
+	j4e: openJ4E,
+	j4f: openJ4F,
+	k: openK,
+	l: openL
+};
 let seen: string | null = null;
 let picked: Way = now;
 /** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
@@ -156,10 +187,45 @@ export const openEarly = () => {
 };
 
 /** A version whose still shows less than its canvas draws is described, for the still, as it shows. */
-export const openTrialStillAlt: Record<string, { en: string; ko: string }> = { j4: openJ4StillAlt, j4b: openJ4BStillAlt };
+export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
+	j4: openJ4StillAlt,
+	j4b: openJ4BStillAlt,
+	j4c: openJ4CStillAlt,
+	j4d: openJ4DStillAlt,
+	j4e: openJ4EStillAlt,
+	j4f: openJ4FStillAlt
+};
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2' | 'g3' | 'g3b' | 'g3c' | 'g4' | 'h' | 'i' | 'j' | 'j2' | 'j3' | 'j4' | 'j3b' | 'j4b' | 'k' | 'l', { en: string; ko: string }> = {
+export const openTrialAlt: Record<
+	| 'a'
+	| 'b'
+	| 'c'
+	| 'd'
+	| 'e'
+	| 'f'
+	| 'g'
+	| 'g2'
+	| 'g3'
+	| 'g3b'
+	| 'g3c'
+	| 'g4'
+	| 'h'
+	| 'i'
+	| 'j'
+	| 'j2'
+	| 'j3'
+	| 'j4'
+	| 'j3b'
+	| 'j4b'
+	| 'j4c'
+	| 'j4d'
+	| 'j4e'
+	| 'j4f'
+	| 'k'
+	| 'l',
+	{ en: string; ko: string }
+> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -192,6 +258,10 @@ export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2'
 	j4: openJ4Alt,
 	j3b: openJ3BAlt,
 	j4b: openJ4BAlt,
+	j4c: openJ4CAlt,
+	j4d: openJ4DAlt,
+	j4e: openJ4EAlt,
+	j4f: openJ4FAlt,
 	k: openKAlt,
 	l: openLAlt
 };
