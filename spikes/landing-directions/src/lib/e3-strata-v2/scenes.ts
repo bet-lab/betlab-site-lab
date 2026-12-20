@@ -160,6 +160,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 	// low box keeps the upper roofs, over the nearest one; the tall photograph in a low box, 441 × 441 or
 	// 900 × 900, keeps the present and the middle roofs).
 	renew: {
+		p: { stem: 'renew-net-p', focus: { L: [0.5, 0.42], V: [0.5, 0.36] }, keep: { L: { y: [0.06, 0.62], x: [0.1, 0.92] }, V: { y: [0.15, 0.52], x: [0.12, 0.9] } } },
 		n: { stem: 'renew-dust', focus: { L: [0.5, 0.4], V: [0.5, 0.4] }, keep: { L: { y: [0.12, 0.54], x: [0.2, 0.8] }, V: { y: [0.22, 0.56], x: [0.15, 0.85] } } },
 		i: { stem: 'renew-iso-i', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.2, 0.72], x: [0.16, 0.82] }, V: { y: [0.24, 0.85] } } },
 		j: { stem: 'renew-iso-j', focus: { L: [0.5, 0.3], V: [0.5, 0.3] }, keep: { L: { y: [0.12, 0.76], x: [0.14, 0.855] }, V: { y: [0.3, 0.85] } } },
