@@ -75,6 +75,14 @@
 			const foot = Math.min(60, Math.max(28, 0.062 * h));
 			words = wb && wb.width > 0 ? { x0: wb.left - hb.left, y0: wb.top - hb.top, x1: wb.right - hb.left, y1: wb.bottom - hb.top } : null;
 			lines = words ? linesOf(wordsEl ?? null, hb) : [];
+			// the panel's own place on the words' line, kept empty for it (.room): where it goes back to when
+			// the frame has no place clear of the words (a very short window)
+			const room = host.querySelector<HTMLElement>('.low .room')?.getBoundingClientRect();
+			const ph = box.offsetHeight;
+			const nest =
+				room && low
+					? { x: room.left - hb.left, y: getComputedStyle(low).alignItems === 'flex-start' ? room.top - hb.top : room.bottom - hb.top - ph }
+					: null;
 			const placed = place(
 				spotOf(scene),
 				{
@@ -88,9 +96,10 @@
 					foot,
 					words,
 					across,
+					nest,
 					high,
 					pw: box.offsetWidth,
-					ph: box.offsetHeight
+					ph
 				},
 				how
 			);
@@ -139,10 +148,14 @@
 			});
 		};
 		addEventListener('scroll', onScroll, { passive: true });
+		// a web font coming in moves the ends of the lines without changing any box's size
+		document.fonts?.addEventListener('loadingdone', soon);
+		document.fonts?.ready.then(soon);
 		measure();
 		return () => {
 			ro.disconnect();
 			removeEventListener('scroll', onScroll);
+			document.fonts?.removeEventListener('loadingdone', soon);
 			if (raf) cancelAnimationFrame(raf);
 			if (soonFrame) cancelAnimationFrame(soonFrame);
 			if (later) cancelAnimationFrame(later);

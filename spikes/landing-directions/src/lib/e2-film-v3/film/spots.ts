@@ -60,10 +60,11 @@ const meet = (a: Rect, b: Rect): Rect => ({ x0: Math.max(a.x0, b.x0), y0: Math.m
 export const grow = (r: Rect, d: number): Rect => ({ x0: r.x0 - d, y0: r.y0 - d, x1: r.x1 + d, y1: r.y1 + d });
 /** The point of a rectangle nearest to p. */
 const nearest = (r: Rect, p: readonly [number, number]): [number, number] => [Math.min(Math.max(p[0], r.x0), r.x1), Math.min(Math.max(p[1], r.y0), r.y1)];
-/** Whether the segment a–b passes through r (sampled: the segments here are short). */
+/** Whether the segment a–b passes through r or ends in it (sampled every 4 px or so, its far end too). */
 export const crosses = (r: Rect, a: readonly [number, number], b: readonly [number, number]) => {
-	for (let k = 1; k < 24; k++) {
-		const t = k / 24;
+	const n = Math.max(24, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4));
+	for (let k = 1; k <= n; k++) {
+		const t = k / n;
 		const x = a[0] + (b[0] - a[0]) * t;
 		const y = a[1] + (b[1] - a[1]) * t;
 		if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true;
@@ -85,6 +86,8 @@ export type Frame = {
 	words: Rect | null;
 	/** Whether a hairline from a to b would cross a line of the words (their box, if not given). */
 	across?: (a: readonly [number, number], b: readonly [number, number]) => boolean;
+	/** The panel's own place on the words' line, where it goes when no place on the frame is clear of them. */
+	nest?: { x: number; y: number } | null;
 	/** Whether the words stand at the top (the opening) or at the foot. */
 	high: boolean;
 	/** The panel's size. */
@@ -124,7 +127,7 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 		const spots = [home, { x: hi.x, y: f.high ? hi.y : top }, { x: hi.x, y: mid }, { x: lo.x, y: top }, { x: lo.x, y: hi.y }, { x: lo.x, y: mid }].filter(
 			(p) => p.y >= lo.y - 0.5 && p.y <= hi.y + 0.5 && clear(rect(p.x, p.y))
 		);
-		if (!spots.length) return done(home.x, home.y);
+		if (!spots.length) return f.nest ? done(f.nest.x, f.nest.y) : done(home.x, home.y);
 		const least = Math.min(...spots.map((p) => hidden(rect(p.x, p.y))));
 		const pick = spots.find((p) => hidden(rect(p.x, p.y)) <= least + 0.03 * pa) ?? spots[0];
 		return done(pick.x, pick.y);
