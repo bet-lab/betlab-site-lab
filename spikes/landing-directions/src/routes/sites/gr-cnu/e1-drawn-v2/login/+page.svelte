@@ -1,50 +1,46 @@
 <script lang="ts">
-	// 로그인: half the screen is the studio window at dusk, the other half the form. The form sends
-	// nothing anywhere: it opens the portal for this tab and forgets what was typed.
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { REVEAL } from '#lib/gr-cnu/e1-drawn-v2/walk/copy.js';
-	import { LOGIN_PAGE } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SIGNED, SITE, to, walk } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { posts } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
+	import { studentKey } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
 
-	let id = $state('');
-	let pw = $state('');
-	let tried = $state(false);
-	const ready = $derived(id.trim() !== '' && pw !== '');
+	const next = $derived(page.url.searchParams.get('next'));
+	const destination = $derived(next && ['portal/board/', ...posts.map(p => `portal/board/${p.id}/`)].includes(next) ? next : 'portal/');
+	let failed = $state(false);
 
-	function enter(e: SubmitEvent) {
-		e.preventDefault();
-		tried = true;
-		if (!ready) return;
-		id = '';
-		pw = '';
-		sessionStorage.setItem(SIGNED, '1');
-		void goto(to('portal/'));
+	function enter() {
+		try {
+			if (sessionStorage.getItem(SIGNED) !== '1') sessionStorage.removeItem(studentKey);
+			sessionStorage.setItem(SIGNED, '1');
+		} catch {
+			failed = true;
+			return;
+		}
+		void goto(to(destination));
 	}
 </script>
 
 <svelte:head>
-	<title>로그인 — {SITE.name}</title>
-	<meta name="description" content={LOGIN_PAGE.lead} />
+	<title>로그인 · 과정생 포털 — {SITE.name}</title>
+	<meta name="description" content="과정생 포털에서 수업 일정과 발표 자료를 확인하고 비교과 활동과 게시판을 둘러보세요." />
 </svelte:head>
 
 <div class="split">
-	<figure class="pic"><img src={walk('d/k0d.webp')} alt={REVEAL.alt} decoding="async" /></figure>
+	<figure><img src={walk('d/k0d.webp')} alt={REVEAL.alt} decoding="async" /></figure>
 	<div class="side">
-		<h1>{LOGIN_PAGE.title}</h1>
-		<p class="lead">{LOGIN_PAGE.lead}</p>
-		<form onsubmit={enter} novalidate>
-			<label>
-				<span>{LOGIN_PAGE.id}</span>
-				<input autocomplete="username" bind:value={id} aria-invalid={tried && !id.trim()} required />
-			</label>
-			<label>
-				<span>{LOGIN_PAGE.password}</span>
-				<input type="password" autocomplete="current-password" bind:value={pw} aria-invalid={tried && !pw} required />
-			</label>
-			{#if tried && !ready}<p class="err" role="alert">아이디와 비밀번호를 모두 넣어 주세요.</p>{/if}
-			<button type="submit">{LOGIN_PAGE.submit}</button>
-		</form>
-		<p class="help">{LOGIN_PAGE.help}</p>
+		<p class="kicker">{SITE.house}</p>
+		<h1>과정생 포털</h1>
+		<p class="lead">수업 일정을 살피고, 발표 자료를 준비하고, 동료들과 작업 이야기를 나누는 곳입니다.</p>
+		<button type="button" onclick={enter}>로그인 없이 둘러보기</button>
+		<p class="note">신청과 제출, 댓글은 이 탭에서만 보입니다. 사업단이나 다른 과정생에게 전달되지 않습니다.</p>
+		{#if failed}<p role="alert">브라우저에서 사이트 데이터 저장을 허용한 뒤 다시 시도해 주세요.</p>{/if}
+		<div class="help">
+			<h2>계정을 찾고 계신가요?</h2>
+			<p>계정을 받지 못했거나 비밀번호를 잊으셨다면 사업단에 계정 확인을 요청하세요. 문의 내용에 비밀번호를 적지 마세요.</p>
+			<a class="under" href={to('about/') + '#contact'}>사업단에 문의하기</a>
+		</div>
 	</div>
 </div>
 
@@ -52,113 +48,43 @@
 	.split {
 		display: grid;
 		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-		min-height: 100svh;
+		max-width: var(--max);
+		margin: auto;
+		min-height: min(100svh, 960px);
 		background: var(--ground);
 		color: var(--ink);
 	}
-	.pic {
-		margin: 0;
-		position: relative;
-		overflow: hidden;
-	}
-	.pic img {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: 64% 50%;
-	}
+	:global(.dr.sub main):has(.split) { background: var(--ground); }
+	figure { position: relative; margin: 0; overflow: hidden; }
+	img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 64% 50%; }
 	.side {
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
+		align-self: center;
 		padding: calc(var(--head-h) + 48px) var(--pad) 64px;
-		max-width: 460px;
-		box-sizing: border-box;
-		width: 100%;
+		max-width: 25em;
 	}
-	h1 {
-		font-size: var(--fs-hero);
-	}
-	.lead {
-		margin-top: 14px;
-		color: var(--ink-2);
-	}
-	form {
-		margin-top: 40px;
-		display: flex;
-		flex-direction: column;
-		gap: 20px;
-	}
-	label {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		font-size: var(--fs-small);
-		font-weight: var(--fw-ui);
-		color: var(--ink-2);
-	}
-	input {
-		font: inherit;
-		font-size: var(--fs-body);
-		color: var(--ink);
-		background: transparent;
-		border: 0;
-		border-bottom: 1px solid var(--ink-3);
-		border-radius: 0;
-		padding: 10px 0;
-		min-height: 44px;
-		box-sizing: border-box;
-	}
-	input:focus {
-		outline: none;
-		border-bottom-color: var(--glow);
-	}
-	input:focus-visible {
-		outline: none;
-		box-shadow: 0 1px 0 0 var(--glow);
-	}
-	input[aria-invalid='true'] {
-		border-bottom-color: #e28b6e;
-	}
-	.err {
-		font-size: var(--fs-small);
-		color: #f0a88f;
-	}
+	.kicker, .note, .help, [role='alert'] { font-size: var(--fs-small); }
+	.kicker, [role='alert'] { color: var(--glow); }
+	h1 { margin-top: 8px; font-size: var(--fs-hero); }
+	.lead, .note, .help p { color: var(--ink-2); margin-top: 12px; }
 	button {
-		margin-top: 12px;
-		align-self: flex-start;
+		margin-top: 36px;
 		font: inherit;
 		font-weight: var(--fw-item);
 		color: var(--ground);
 		background: var(--paper);
 		border: 0;
-		min-height: 48px;
-		padding: 0 32px;
+		min-height: 50px;
+		width: 100%;
 		cursor: pointer;
-		transition: background-color 160ms ease;
 	}
-	button:hover {
-		background: var(--glow);
-	}
-	.help {
-		margin-top: 32px;
-		font-size: var(--fs-small);
-		color: var(--ink-3);
-	}
+	button:hover { background: var(--glow); }
+	.help { border-top: 1px solid var(--rule); margin-top: 36px; padding-top: 24px; }
+	h2 { font-size: var(--fs-body); font-weight: var(--fw-item); }
+	a { display: inline-block; padding-block: 12px; }
 	@media (max-width: 860px) {
-		.split {
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: auto 1fr;
-		}
-		.pic {
-			aspect-ratio: 16 / 9;
-			margin-top: var(--head-h);
-		}
-		.side {
-			padding-top: 40px;
-			max-width: none;
-		}
+		.split { display: block; padding-top: var(--head-h); min-height: auto; }
+		figure { height: clamp(130px, 48vw, 300px); }
+		.side { margin-inline: auto; padding-block: 32px 48px; }
+		button { margin-top: 24px; }
 	}
 </style>

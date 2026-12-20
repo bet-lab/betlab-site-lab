@@ -1,12 +1,21 @@
 <script lang="ts">
-	// 과정생 포털: where the course is for this one student (the four steps, the one they are in), what
-	// is due, the activities they can still join or have, their next meeting, and the latest posts of
-	// the students' board. The sign-in is checked by the portal's layout, for every page under it.
-	import { CURRICULUM, PORTAL, BOARD } from '#lib/gr-cnu/e1-drawn-v2/content.js';
+	import { CURRICULUM, PORTAL } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, iso, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import BoardList from '#lib/gr-cnu/e1-drawn-v2/student/BoardList.svelte';
+	import { activities, midterm, review, todayInKorea } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
+	import { getStudent } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
 
-	/** the board's latest posts, newest first */
-	const latest = [...BOARD].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4);
+	const student = getStudent();
+	const today = todayInKorea();
+	const reviewPage = to(`portal/board/${review.id}/`);
+	const open = activities.filter(a => a.date >= today);
+	let notice = $state('');
+
+	function toggle(id: string, title: string) {
+		const applied = student.activities.includes(id);
+		student.activities = applied ? student.activities.filter(key => key !== id) : [...student.activities, id];
+		notice = title + (applied ? ' 신청을 취소했습니다.' : ' 신청을 이 탭에 기록했습니다.');
+	}
 </script>
 
 <svelte:head>
@@ -14,260 +23,138 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="top">
-	<div class="in">
-		<p class="kicker">{SITE.name}</p>
-		<h1>{PORTAL.title}</h1>
-	</div>
-</div>
-
-	<div class="body board">
-		<section class="where" aria-labelledby="where-head">
-			<h2 class="rule-head" id="where-head">이수 흐름</h2>
+<div class="mast">
+	<div class="frame overview">
+		<div>
+			<p class="kicker">{SITE.house}</p>
+			<h1>{PORTAL.title}</h1>
+		</div>
+		<section aria-labelledby="progress-head">
+			<h2 id="progress-head">이수 흐름</h2>
 			<ol>
-				{#each CURRICULUM.flow as f, i (f.name)}
-					<li class:past={i < PORTAL.stage} class:now={i === PORTAL.stage}>
-						<span class="n num">{i + 1}</span>
-						<span class="name">{f.name}</span>
-						{#if i === PORTAL.stage}<span class="here">지금</span>{/if}
+				{#each CURRICULUM.flow as step, index (step.name)}
+					<li class:done={index < PORTAL.stage} aria-current={index === PORTAL.stage ? 'step' : undefined}>
+						<span class="num">0{index + 1}</span>{step.name}
+						{#if index === PORTAL.stage}<span class="here">현재</span>{/if}
 					</li>
 				{/each}
 			</ol>
-			<p class="note">{PORTAL.stageNote}</p>
-		</section>
-
-		<section class="due" aria-labelledby="due-head">
-			<h2 class="rule-head" id="due-head">다가오는 일</h2>
-			<ul>
-				{#each PORTAL.todo as t (t.what)}
-					<li><time class="num" datetime={iso(t.when)}>{t.when}</time><span class="what">{t.what}</span><span class="at">{t.where}</span></li>
-				{/each}
-			</ul>
-		</section>
-
-		<section class="meet" aria-labelledby="meet-head">
-			<h2 class="rule-head" id="meet-head">면담</h2>
-			<p class="what">{PORTAL.meeting.what}</p>
-			<p class="when">{PORTAL.meeting.when} · <span class="ok">{PORTAL.meeting.state}</span></p>
-		</section>
-
-		<section class="open" aria-labelledby="open-head">
-			<h2 class="rule-head" id="open-head">비교과 활동</h2>
-			<ul>
-				{#each PORTAL.open as o (o.title)}
-					<li>
-						<span class="what">{o.title}</span>
-						<span class="state" class:can={o.state === '신청 가능'}>{o.state}</span>
-					</li>
-				{/each}
-			</ul>
-		</section>
-
-		<section class="posts" aria-labelledby="posts-head">
-			<h2 class="rule-head" id="posts-head">과정생 게시판</h2>
-			<ul>
-				{#each latest as p (p.id)}
-					<li>
-						<a href={to(`portal/board/${p.id}/`)}>
-							<span class="k">{p.kind}</span>
-							<span class="t">{p.title}</span>
-							<time class="num" datetime={iso(p.date)}>{p.date}</time>
-						</a>
-					</li>
-				{/each}
-			</ul>
-			<a class="more under" href={to('portal/board/')}>게시판 전체 보기</a>
 		</section>
 	</div>
+</div>
+
+<div class="body dashboard">
+	<section aria-labelledby="review-head">
+		<h2 class="rule-head" id="review-head">나의 수업</h2>
+		<h3>기말 리뷰</h3>
+		<p class="intro">한 건물의 진단과 개선안을 정리해 발표합니다. 단면도와 입면도는 같은 축척으로 준비하세요.</p>
+		<ul>
+			<li>
+				<div>
+					<time class="muted num" datetime={iso(review.due)}>{review.due}</time>
+					<p>발표 자료 제출<span class="state accent">{student.submission ? '제출함' : today > review.due ? '마감' : '미제출'}</span></p>
+				</div>
+				<a class="action" href={reviewPage + '#submission'}>{student.submission || today > review.due ? '제출 내역' : '자료 제출'}</a>
+			</li>
+			<li>
+				<div>
+					<time class="muted num" datetime={iso(review.presentation)}>{review.presentation}</time>
+					<p>조별 발표{today > review.presentation ? ' 종료' : ''}</p>
+				</div>
+				<a class="action quiet" href={reviewPage}>발표 순서</a>
+			</li>
+		</ul>
+		<details>
+			<summary>지난 일정</summary>
+			<p class="muted"><time class="num" datetime={iso(PORTAL.todo[2].when)}>{PORTAL.todo[2].when}</time>　{PORTAL.todo[2].what}</p>
+			<p class="muted"><span class="num">{PORTAL.meeting.when}</span>　{PORTAL.meeting.what}</p>
+			<a class="more under" href={to(`portal/board/${midterm.id}/`)}>중간 리뷰 발표 순서</a>
+		</details>
+	</section>
+
+	<section aria-labelledby="activity-head">
+		<h2 class="rule-head" id="activity-head">비교과 활동</h2>
+		<h3>활동 신청 <span class="count num">신청함 {open.filter(a => student.activities.includes(a.id)).length}</span></h3>
+		<p class="intro">신청과 제출 내역은 이 탭에만 남습니다. 사업단에 전송되지 않습니다.</p>
+		<ul>
+			{#each open as activity (activity.id)}
+				{@const applied = student.activities.includes(activity.id)}
+				<li>
+					<div>
+						<time class="muted num" datetime={iso(activity.date)}>{activity.date}</time>
+						<p>{activity.title}{#if applied}<span class="state accent">신청함</span>{/if}</p>
+					</div>
+					<button type="button" class="action" class:quiet={applied}
+						aria-label={activity.title + (applied ? ' 신청 취소' : ' 신청')}
+						onclick={() => toggle(activity.id, activity.title)}>{applied ? '신청 취소' : '신청'}</button>
+				</li>
+			{:else}
+				<li>현재 신청할 수 있는 활동이 없습니다.</li>
+			{/each}
+		</ul>
+		<p class="sr" role="status">{notice}</p>
+	</section>
+
+	<section class="posts" aria-labelledby="posts-head">
+		<h2 class="rule-head" id="posts-head">과정생 게시판</h2>
+		<BoardList limit={4} />
+		<a class="more under" href={to('portal/board/')}>게시판 전체 보기</a>
+	</section>
+</div>
 
 <style>
-	.top {
-		background: var(--ground);
-		color: var(--ink);
-		padding: calc(var(--head-h) + 48px) var(--pad) 40px;
-	}
-	.in {
-		max-width: var(--max);
-		margin: 0 auto;
-	}
-	.kicker {
-		font-size: var(--fs-small);
-		color: var(--ink-3);
-	}
-	h1 {
-		margin-top: 8px;
-		font-size: var(--fs-head);
-	}
-	.board {
+	.overview, .dashboard {
 		display: grid;
-		grid-template-columns: repeat(12, minmax(0, 1fr));
-		gap: clamp(40px, 4vw, 56px) clamp(24px, 3vw, 48px);
-		padding-top: clamp(48px, 5vw, 72px);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: clamp(36px, 5vw, 80px);
 	}
-	.where {
-		grid-column: 1 / -1;
-	}
-	.due {
-		grid-column: span 7;
-	}
-	.meet {
-		grid-column: span 5;
-	}
-	.open {
-		grid-column: span 5;
-	}
-	.posts {
-		grid-column: span 7;
-	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.where ol {
-		list-style: none;
-		margin: 24px 0 0;
-		padding: 0;
+	.overview { align-items: end; grid-template-columns: 4fr 7fr; }
+	.kicker, .overview h2 { font-size: var(--fs-small); color: var(--ink-2); }
+	ol, ul { padding: 0; list-style: none; }
+	ol {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		border-top: 2px solid var(--paper-rule);
+		grid-template-columns: 1fr 1fr 1.6fr 1fr;
+		margin-top: 16px;
 	}
-	.where li {
-		position: relative;
+	ol li {
 		display: flex;
 		align-items: baseline;
-		gap: 10px;
-		padding-top: 14px;
-		color: var(--paper-ink-3);
+		gap: 8px;
+		padding-top: 12px;
+		border-top: 1px solid var(--ink-3);
+		color: var(--ink-2);
 	}
-	.where li.past,
-	.where li.now {
-		color: var(--paper-ink);
-	}
-	.where li.past::before,
-	.where li.now::before {
-		content: '';
-		position: absolute;
-		top: -2px;
-		left: 0;
-		right: 0;
-		height: 2px;
-		background: var(--paper-ink);
-	}
-	.where li.now::before {
-		background: var(--lamp-deep);
-		right: 50%;
-	}
-	.where .n {
-		font-size: var(--fs-small);
-	}
-	.where .name {
-		font-size: 20px;
-		font-weight: var(--fw-head);
-	}
-	.here {
-		font-size: var(--fs-tiny);
-		font-weight: var(--fw-ui);
-		color: var(--lamp-deep);
-	}
-	.note {
-		margin-top: 16px;
-		color: var(--paper-ink-2);
-	}
-	.due li {
-		display: grid;
-		grid-template-columns: 110px minmax(0, 1fr) auto;
-		gap: 20px;
-		align-items: baseline;
-		padding: 14px 0;
-		border-bottom: 1px solid var(--paper-rule);
-	}
-	.due time,
-	.posts time {
-		font-size: var(--fs-small);
-		color: var(--paper-ink-3);
-	}
-	.what {
-		font-weight: var(--fw-item);
-	}
-	.at {
-		font-size: var(--fs-small);
-		color: var(--paper-ink-3);
-	}
-	.meet .what {
-		margin-top: 16px;
-		font-size: 20px;
-	}
-	.meet .when {
-		margin-top: 6px;
-		color: var(--paper-ink-2);
-	}
-	.ok {
-		color: var(--lamp-deep);
-		font-weight: var(--fw-ui);
-	}
-	.open li {
+	ol li.done { border-color: var(--paper); color: var(--ink); }
+	ol li[aria-current] { border-color: var(--glow); color: var(--glow); font-weight: var(--fw-item); }
+	ol span { font-size: var(--fs-tiny); }
+	h3 { margin-top: 20px; font-size: var(--fs-head); }
+	.count { font-size: var(--fs-small); color: var(--lamp-deep); margin-left: 8px; font-weight: var(--fw-item); }
+	.intro { margin: 10px 0 12px; color: var(--paper-ink-2); max-width: 30em; min-height: 3.4em; }
+	ul li {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
-		gap: 16px;
-		padding: 14px 0;
+		padding: 16px 0;
+		gap: 12px;
 		border-bottom: 1px solid var(--paper-rule);
 	}
-	.state {
-		font-size: var(--fs-small);
-		color: var(--paper-ink-3);
-		white-space: nowrap;
-	}
-	.state.can {
-		color: var(--lamp-deep);
-		font-weight: var(--fw-ui);
-	}
-	.posts li a {
-		display: grid;
-		grid-template-columns: 56px minmax(0, 1fr) auto;
-		gap: 16px;
-		align-items: baseline;
-		padding: 14px 0;
-		border-bottom: 1px solid var(--paper-rule);
-		text-decoration: none;
-	}
-	.posts .k {
-		font-size: var(--fs-small);
-		color: var(--lamp-deep);
-		font-weight: var(--fw-ui);
-	}
-	.posts .t {
-		font-weight: var(--fw-item);
-	}
-	.posts li a:hover .t {
-		text-decoration: underline;
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.3em;
-		text-decoration-color: var(--lamp-deep);
-	}
+	li p { font-weight: var(--fw-item); }
+	.state { display: inline-block; font-size: var(--fs-small); margin-inline-start: 8px; }
+	.action { min-width: 100px; }
+	details { margin-top: 8px; font-size: var(--fs-small); }
+	summary { cursor: pointer; width: fit-content; padding: 12px 0; }
+	summary:hover { color: var(--lamp-deep); }
+	.posts { grid-column: 1 / -1; }
 	@media (max-width: 960px) {
-		.due,
-		.meet,
-		.open,
-		.posts {
-			grid-column: 1 / -1;
-		}
+		.overview { grid-template-columns: 1fr; gap: 28px; }
 	}
-	@media (max-width: 720px) {
-		.where ol {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			row-gap: 20px;
-		}
-		.due li {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 2px;
-		}
-		.posts li a {
-			grid-template-columns: minmax(0, 1fr) auto;
-			gap: 2px 16px;
-		}
-		.posts .k {
-			grid-column: 1 / -1;
-		}
+	@media (max-width: 760px) {
+		.dashboard { grid-template-columns: minmax(0, 1fr); }
+		.intro { min-height: auto; }
+	}
+	@media (max-width: 520px) {
+		ol { grid-template-columns: 1fr 1fr; row-gap: 16px; }
+		ol li { gap: 6px; padding-top: 6px; font-size: var(--fs-small); }
+		.action { min-width: 88px; padding-inline: 12px; }
 	}
 </style>

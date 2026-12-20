@@ -1,11 +1,17 @@
 <script lang="ts">
-	// One post of the students' board.
-	import { BOARD } from '#lib/gr-cnu/e1-drawn-v2/content.js';
-	import { SITE, iso, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { POSTS, STORIES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
+	import { SITE, iso, own, to, walk } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { midterm, posts, review } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
+	import { getStudent } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
+	import Comments from '#lib/gr-cnu/e1-drawn-v2/student/Comments.svelte';
+	import Submission from '#lib/gr-cnu/e1-drawn-v2/student/Submission.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const p = $derived(BOARD[data.at]);
+	const student = getStudent();
+	const p = $derived(posts[data.at]);
+	const windowPhoto = STORIES.find(story => story.id === 'window-in-insulation')!;
+	const wallPhoto = POSTS.find(post => post.id === 'a10')!;
 </script>
 
 <svelte:head>
@@ -13,61 +19,80 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="top">
-	<div class="in">
-		<a class="kicker" href={to('portal/board/')}>과정생 게시판</a>
+<div class="mast">
+	<div class="frame">
+		<a class="crumb" href={to('portal/board/')}>과정생 게시판</a>
 		<h1>{p.title}</h1>
-		<p class="meta"><span class="k">{p.kind}</span><time class="num" datetime={iso(p.date)}>{p.date}</time><span class="num">댓글 {p.replies}</span></p>
+		<p class="meta">
+			<span>{p.kind}</span>
+			<time class="num" datetime={iso(p.date)}>{p.date}</time>
+			<span class="num">댓글 {p.comments.length + (student.comments[p.id]?.length ?? 0)}</span>
+		</p>
 	</div>
 </div>
 
 <article class="body">
-	<div class="text">
-		{#each p.body as para (para)}<p>{para}</p>{/each}
+	<div class="content">
+		<div class="text">
+			{#each p.body as para (para)}<p>{para}</p>{/each}
+		</div>
+		{#if p.id === review.id || p.id === midterm.id}
+			<table>
+				<caption>
+					조별 발표 순서
+					{#if p.id === review.id}
+						<time class="num" datetime={iso(review.presentation)}>{review.presentation}</time>
+					{/if}
+				</caption>
+				<thead><tr><th scope="col">순서</th><th scope="col">대상 건물</th><th scope="col">발표 자리</th></tr></thead>
+				<tbody>
+					{#each review.order as [group, subject, place] (group)}
+						<tr><th scope="row">{group}</th><td>{subject}</td><td>{place}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+			{#if p.id === review.id}<Submission />{/if}
+		{:else if p.id === 'site-visit-photos'}
+			<div class="photos">
+				<figure>
+					<img src={walk(windowPhoto.photo.name)} alt={windowPhoto.alt} />
+					<figcaption class="muted">창틀과 단열층이 만나는 자리</figcaption>
+				</figure>
+				<figure>
+					<img src={own(wallPhoto.photo)} alt={wallPhoto.alt} />
+					<figcaption class="muted">외벽에 단열판을 고정하는 과정</figcaption>
+				</figure>
+			</div>
+		{/if}
+		<div class="discussion">
+			{#key p.id}<Comments id={p.id} comments={p.comments} />{/key}
+		</div>
+		<nav aria-label="과정생 메뉴">
+			<a class="more under" href={to('portal/board/')}>게시판 목록</a>
+			<a class="more under" href={to('portal/')}>과정생 포털</a>
+		</nav>
 	</div>
-	<a class="more under" href={to('portal/board/')}>게시판 목록</a>
 </article>
 
 <style>
-	.top {
-		background: var(--ground);
-		color: var(--ink);
-		padding: calc(var(--head-h) + 48px) var(--pad) 40px;
-	}
-	.in {
-		max-width: var(--max);
-		margin: 0 auto;
-	}
-	.kicker {
-		font-size: var(--fs-small);
-		color: var(--ink-2);
-		text-decoration: none;
-		padding: 6px 0;
-	}
-	.kicker:hover {
-		color: var(--glow);
-	}
-	h1 {
-		margin-top: 8px;
-		font-size: var(--fs-head);
-	}
-	.meta {
-		margin-top: 12px;
-		display: flex;
-		gap: 16px;
-		font-size: var(--fs-small);
-		color: var(--ink-3);
-	}
-	.k {
-		color: var(--glow);
-		font-weight: var(--fw-ui);
-	}
-	.text {
-		max-width: var(--measure);
-		display: flex;
-		flex-direction: column;
-		gap: 18px;
-		font-size: 17px;
-		line-height: 1.8;
+	.meta { margin-top: 16px; display: flex; gap: 16px; font-size: var(--fs-small); color: var(--ink-2); }
+	.meta span:first-child { color: var(--glow); }
+	.content { max-width: 46em; }
+	.text { display: grid; gap: 12px; font-size: 17px; line-height: 1.8; }
+	table { border-collapse: collapse; margin-top: 32px; text-align: left; width: 100%; }
+	caption { text-align: left; padding-bottom: 12px; font-weight: var(--fw-item); }
+	time { white-space: nowrap; }
+	caption time { color: var(--lamp-deep); margin-left: 10px; }
+	th, td { padding: 10px 6px 10px 0; border-bottom: 1px solid var(--paper-rule); }
+	th { font-weight: var(--fw-ui); }
+	thead th { border-top: 1px solid var(--paper-ink-3); font-size: var(--fs-small); color: var(--paper-ink-3); }
+	.photos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; }
+	figure { margin: 0; }
+	img { width: 100%; display: block; }
+	figcaption { margin-top: 8px; }
+	.discussion { margin-top: clamp(40px, 5vw, 64px); }
+	nav { display: flex; gap: 24px; }
+	@media (max-width: 560px) {
+		.photos { grid-template-columns: 1fr; }
 	}
 </style>

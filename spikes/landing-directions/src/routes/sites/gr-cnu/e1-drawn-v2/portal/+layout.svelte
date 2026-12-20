@@ -1,16 +1,30 @@
 <script lang="ts">
-	// Every page of the students' portal — the portal and its board — opens only with this tab's
-	// sign-in mark. Without it, the page shows its name and the way to the sign-in, and nothing else;
-	// that is also what the page is before the script has read the mark (and without a script).
 	import { page } from '$app/state';
-	import { SIGNED, SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { pathOf, SIGNED, SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { restore, setStudent, studentKey, type Student } from '#lib/gr-cnu/e1-drawn-v2/student/session.js';
+	import '#lib/gr-cnu/e1-drawn-v2/student/student.css';
 
 	let { children } = $props();
 
+	const student = $state<Student>({ activities: [], submission: null, comments: {} });
+	setStudent(student);
 	let signed = $state<boolean | null>(null);
+	let saved = $state(true);
 	$effect(() => {
 		void page.url.pathname;
-		signed = sessionStorage.getItem(SIGNED) === '1';
+		const active = sessionStorage.getItem(SIGNED) === '1';
+		if (active && !signed) Object.assign(student, restore());
+		signed = active;
+	});
+
+	$effect(() => {
+		if (!signed) return;
+		try {
+			sessionStorage.setItem(studentKey, JSON.stringify(student));
+			saved = true;
+		} catch {
+			saved = false;
+		}
 	});
 </script>
 
@@ -21,35 +35,19 @@
 	{/if}
 </svelte:head>
 
-{#if signed}
-	{@render children()}
-{:else}
-	<div class="top">
-		<div class="in">
-			<h1>과정생 포털</h1>
+<div class="student">
+	{#if signed}
+		{#if !saved}<p class="warning" role="alert">저장 공간이 부족합니다. 새로고침하면 최근 변경 사항이 사라집니다.</p>{/if}
+		{@render children()}
+	{:else}
+		<div class="mast"><div class="frame"><h1>과정생 포털</h1></div></div>
+		<div class="body">
+			<p>계정 없이 과정생의 수업 일정과 게시판을 둘러볼 수 있습니다.</p>
+			<a class="more under" href={to('login/') + '?next=' + encodeURIComponent(pathOf(page.url.pathname))}>포털 입장 안내</a>
 		</div>
-	</div>
-	<div class="body gate">
-		<p>과정생 포털은 로그인한 뒤에 볼 수 있습니다.</p>
-		<a class="more under" href={to('login/')}>로그인</a>
-	</div>
-{/if}
+	{/if}
+</div>
 
 <style>
-	.top {
-		background: var(--ground);
-		color: var(--ink);
-		padding: calc(var(--head-h) + 48px) var(--pad) 40px;
-	}
-	.in {
-		max-width: var(--max);
-		margin: 0 auto;
-	}
-	h1 {
-		margin-top: 8px;
-		font-size: var(--fs-head);
-	}
-	.gate p {
-		margin-bottom: 8px;
-	}
+	.warning { padding: calc(var(--head-h) + 12px) var(--pad) 12px; }
 </style>

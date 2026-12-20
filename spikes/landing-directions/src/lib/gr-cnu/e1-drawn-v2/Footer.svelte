@@ -3,9 +3,14 @@
 	// with the address, then the site map — every part of the site, linked.
 	import { page } from '$app/state';
 	import { ABOUT_PAGE } from './content.js';
-	import { MAP, SITE, pathOf, to } from './site.js';
+	import { LOGIN, MAP, PORTAL, SIGNED, SITE, pathOf, to } from './site.js';
 
 	const path = $derived(pathOf(page.url.pathname));
+	let signed = $state(false);
+	$effect(() => {
+		void page.url.pathname;
+		signed = sessionStorage.getItem(SIGNED) === '1';
+	});
 </script>
 
 <footer>
@@ -22,7 +27,8 @@
 				<div class="col">
 					<h2>{c.head}</h2>
 					<ul>
-						{#each c.links as l (l.path)}
+						{#each c.links as link (link.path)}
+							{@const l = signed && link.path === LOGIN.path ? PORTAL : link}
 							<li><a class="under" href={to(l.path)} aria-current={path === l.path ? 'page' : undefined}>{l.label}</a></li>
 						{/each}
 					</ul>
@@ -39,6 +45,9 @@
 		border-top: 1px solid var(--paper-rule);
 	}
 	.in {
+		max-width: var(--max);
+		box-sizing: border-box;
+		margin-inline: auto;
 		display: grid;
 		grid-template-columns: 1fr 2fr;
 		gap: 48px;
@@ -69,7 +78,7 @@
 	nav {
 		display: grid;
 		grid-template-columns: repeat(4, 1fr);
-		gap: 32px;
+		gap: clamp(16px, 2.2vw, 32px);
 	}
 	h2 {
 		font-size: var(--fs-small);
