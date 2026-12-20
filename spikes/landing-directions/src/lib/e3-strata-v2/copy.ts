@@ -49,6 +49,10 @@ const AI_A = {
 
 /** what each version of the AI scene shows; a letter the scene has not drawn is drawn as `a` (physics/ai.ts), and reads so */
 const AI: Partial<Record<Exclude<Trial, ''>, Text>> = {
+	u: {
+		en: 'An office building seen straight on across an empty paved square. No one is shown, only people’s steps on the paving, fading behind them. A moment after new steps appear, a line of fine dots runs ahead of them to the door, then up the pier beside the entrance and along a floor to one room, and before the steps reach the door, that room’s window takes on a soft warm light. When steps lead out of the door, the window of the room they came from goes back to clear glass.',
+		ko: '빈 포장 광장 너머로 정면에서 본 사무 건물. 사람은 보이지 않고, 바닥에 남았다가 뒤로 옅어지는 걸음만 보입니다. 새 걸음이 나타나면 곧 고운 점의 줄이 그 앞으로 문까지 이어지고, 다시 입구 옆 기둥을 따라 올라가 한 층을 지나 방 하나에 닿습니다. 걸음이 문에 닿기 전에 그 방의 창이 옅고 따뜻한 빛을 띱니다. 걸음이 문을 나서면 그 걸음이 나온 방의 창이 다시 맑은 유리로 돌아갑니다.'
+	},
 	n: {
 		en: 'An office campus on a square of ground seen from high above, its edges coming apart into fine grains. Over the street through the campus stands its load against the hours: far down the street, the hours measured, a fine curtain of dark grains under the line of the load; toward the viewer, the hours ahead, a cloud of blue grains, dense where the load is likely and wider the farther ahead. Each hour, grains rise from the rooftop machines and gather at the present, which brightens; the cloud draws in and spreads out again to the new forecast; blue grains fall back to the machines, and each roof takes a soft ring of light. Then the hour passes, everything moves one hour nearer, and the oldest hour comes apart off the far end.',
 		ko: '높은 곳에서 내려다본 네모난 땅 위의 사무 건물 단지. 땅의 가장자리는 고운 알갱이로 흩어집니다. 단지를 가로지르는 거리 위에 시간에 따른 단지의 부하가 서 있습니다. 거리 먼 쪽에는 잰 시간들이 부하의 선 아래 짙은 알갱이의 고운 막으로 서 있고, 보는 쪽으로는 앞으로의 시간들이 파란 알갱이의 구름으로 퍼집니다. 구름은 일어날 법한 부하일수록 빽빽하고, 먼 시간일수록 넓습니다. 한 시간마다 지붕의 기기들에서 알갱이가 올라와 지금의 점에 모이고, 그 점이 밝아집니다. 구름은 지금 쪽으로 모였다가 새 예측으로 다시 퍼집니다. 이어서 파란 알갱이가 기기들로 내려가고, 지붕마다 은은한 빛의 고리가 번집니다. 그러고 나면 한 시간이 지나 모두가 한 칸 다가오고, 가장 오래된 시간은 먼 끝에서 흩어집니다.'

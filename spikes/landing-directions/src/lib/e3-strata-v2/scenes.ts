@@ -134,7 +134,7 @@ export type Layer = 'line' | 'field';
  * shown side by side before one is kept. '' is the default.
  */
 /** the letters a trial version may have in the address (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p'] as const;
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'u'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /** This version's own media (static/sites/betlab/e3-strata-v2/media/, not in git): the photographs a trial brings. */
@@ -170,6 +170,10 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		l: { stem: 'renew-depth-l', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } }
 	},
 	ai: {
+		// u — occupancy-predictive control (physics/ai-occupancy.ts): kept, the inner bays from the top floor's
+		// glass to the paving in front of the door (a box too low for that drops the top floors, not the door;
+		// the tall photograph, centred, cuts both sides alike)
+		u: { stem: 'ai-occupancy', focus: { L: [0.5, 0.6], V: [0.5, 0.7] }, keep: { L: { y: [0.29, 0.88], x: [0.27, 0.74] }, V: { y: [0.34, 0.8] } } },
 		n: { stem: 'ai-dust', focus: { L: [0.5, 0.4], V: [0.5, 0.4] }, keep: { L: { y: [0.1, 0.42], x: [0.24, 0.8] }, V: { y: [0.24, 0.5], x: [0.18, 0.86] } } },
 		i: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.05, 0.6], x: [0.11, 0.89] }, V: { y: [0.16, 0.5] } } },
 		j: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.09, 0.62], x: [0.17, 0.84] }, V: { y: [0.19, 0.45] } } },
