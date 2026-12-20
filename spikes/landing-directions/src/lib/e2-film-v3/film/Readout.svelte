@@ -1,13 +1,15 @@
 <script lang="ts">
 	// The small panel beside a frame: one chart and two lines, moving with the picture because both
 	// are read from the same model.
+	import { brief } from './brief.js';
 	import type { Reading } from './types.js';
 
 	let {
 		reading,
 		ink,
 		fold = false,
-		strip = false
+		strip = false,
+		short = false
 	}: {
 		reading: Reading;
 		ink: string;
@@ -15,7 +17,10 @@
 		fold?: boolean;
 		/** `?panel=c`: the panel lies along a band under the frame, its title, chart and rows side by side. */
 		strip?: boolean;
+		/** `?panel=g, h, i`: the title and the rows' names in their short form (brief.ts), the scale without its words. */
+		short?: boolean;
 	} = $props();
+	const say = (line: string) => (short ? brief(line) : line);
 	const uid = $props.id();
 
 	/** Folded: opened by a press, closed by another (not by pointing: the title it opens from would move
@@ -130,7 +135,7 @@
 
 {#snippet content()}
 	{#if chart.kind === 'scale'}
-		<svg viewBox="0 0 {W} {SH}" aria-hidden="true" class="scale" class:div={chart.diverging}>
+		<svg viewBox="0 0 {W} {short ? BASE + 26 : SH}" aria-hidden="true" class="scale" class:div={chart.diverging}>
 			{#if chart.diverging}
 				<text class="band" x={((chart.lo + chart.hi) / 2) * W} y="9">{chart.band}</text>
 				{#each whole(chart.ramp) as r, k (k)}
@@ -153,7 +158,7 @@
 				<line class="tick" x1={x} x2={x} y1={BASE + 10} y2={BASE + 13} />
 				<text class="num" x={x} y={BASE + 23} text-anchor={k === 0 ? 'start' : k === chart.ticks.length - 1 ? 'end' : 'middle'}>{label}</text>
 			{/each}
-			{#each chart.words as word, k (k)}
+			{#each short ? [] : chart.words as word, k (k)}
 				<text class="word" x={(k / (chart.words.length - 1)) * W} y={BASE + 37} text-anchor={k === 0 ? 'start' : k === chart.words.length - 1 ? 'end' : 'middle'}>{word}</text>
 			{/each}
 			{#if chart.dots && chart.quiet}
@@ -249,7 +254,7 @@
 	<dl class:cols>
 		{#each reading.rows as [name, value], i (name)}
 			<div>
-				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>
+				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{say(name)}</dt>
 				{#if Array.isArray(value)}
 					<dd>{#each value as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}</dd>
 				{:else}
@@ -266,6 +271,7 @@
 	class:readout={!strip}
 	class:fold
 	class:strip
+	class:short
 	class:shown={fold && shown}
 	style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>
 	{#if fold}
@@ -295,7 +301,7 @@
 			<div class="in"><div class="pad">{@render content()}</div></div>
 		</div>
 	{:else}
-		<p class="what">{reading.title}</p>
+		<p class="what">{say(reading.title)}</p>
 		{@render content()}
 	{/if}
 </aside>
@@ -616,6 +622,107 @@
 		}
 	}
 
+	/* The short form (g, h, i): one size smaller, closer lines, the title on one line where it fits. */
+	.short {
+		font-size: 13px;
+		line-height: 1.32;
+	}
+	.short .what {
+		margin-bottom: 8px;
+	}
+	.short dl {
+		margin-top: 8px;
+		gap: 2px;
+	}
+	.short dd,
+	.short dl.cols span {
+		font-size: 13px;
+	}
+	/* the chart is narrower, so its own words are drawn a size up, to stand as large as they did */
+	.short .scale text {
+		font-size: 10.5px;
+	}
+	.short .end {
+		font-size: 11.5px;
+	}
+
+	/* g — faint and short: no slate and no edge but a hairline over the title, the faintest shade pooled
+	   behind (so the picture reads through it), a shadow under each letter and line. */
+	:global(:root[data-e2-panel='g']) .readout,
+	:global(:root[data-e2-panel='g']) .readout:not(.strip) {
+		position: relative;
+		isolation: isolate;
+		width: 240px;
+		padding: 10px 0 0;
+		border: 0;
+		border-top: 1px solid rgb(255 255 255 / 0.42);
+		background: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.6),
+			0 0 6px rgb(8 11 14 / 0.6),
+			0 0 18px rgb(8 11 14 / 0.45);
+	}
+	:global(:root[data-e2-panel='g']) .readout::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: -44px -52px -40px;
+		pointer-events: none;
+		background: radial-gradient(closest-side, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0.24) 58%, rgb(11 15 19 / 0));
+	}
+	:global(:root[data-e2-panel='g']) .readout svg {
+		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.6));
+	}
+	:global(:root[data-e2-panel='g']) .readout .what,
+	:global(:root[data-e2-panel='g']) .readout dt {
+		color: rgb(255 255 255 / 0.9);
+	}
+
+	/* h — veil and short: a slate so thin (a fifth) and so lightly blurred that the picture reads through
+	   it whole; one hairline round it, a shadow under the letters. */
+	:global(:root[data-e2-panel='h']) .readout,
+	:global(:root[data-e2-panel='h']) .readout:not(.strip) {
+		width: 240px;
+		padding: 11px 13px 10px;
+		border: 1px solid rgb(255 255 255 / 0.2);
+		background: rgb(13 18 22 / 0.2);
+		-webkit-backdrop-filter: blur(3px) saturate(1.05);
+		backdrop-filter: blur(3px) saturate(1.05);
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.6),
+			0 0 6px rgb(8 11 14 / 0.6),
+			0 0 18px rgb(8 11 14 / 0.45);
+	}
+	:global(:root[data-e2-panel='h']) .readout svg {
+		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55));
+	}
+	:global(:root[data-e2-panel='h']) .readout .what,
+	:global(:root[data-e2-panel='h']) .readout dt {
+		color: rgb(255 255 255 / 0.9);
+	}
+
+	/* g, h on a phone held upright: the panel stands under the picture, on the film's slate, as made. */
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout,
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout:not(.strip) {
+			width: 100%;
+			padding: 12px 14px 11px;
+			border: 1px solid rgb(255 255 255 / 0.16);
+			background: #0d1216;
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+			text-shadow: none;
+		}
+		:global(:root[data-e2-panel='g']) .readout::before {
+			display: none;
+		}
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout svg {
+			filter: none;
+		}
+	}
+
 	/* c — the strip: under the frame, on the film's own slate, the title, the chart and the rows side by side,
 	   the chart at one height whatever its kind. */
 	.strip {
@@ -641,6 +748,57 @@
 	}
 	.strip dl {
 		margin: 0;
+	}
+	/* i — one line on the picture's foot: the short title, a low chart, and each row's name and value in
+	   a row of their own, left to right, a shadow under each letter. */
+	.strip.short {
+		height: auto;
+		grid-template-columns: auto auto minmax(0, auto);
+		justify-content: start;
+		column-gap: clamp(20px, 2.6vw, 40px);
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.6),
+			0 0 6px rgb(8 11 14 / 0.6),
+			0 0 18px rgb(8 11 14 / 0.45);
+	}
+	.strip.short .what {
+		color: rgb(255 255 255 / 0.9);
+		white-space: nowrap;
+	}
+	/* the chart, as low as a line of words, is a sign of the reading's shape: its own words would be too small
+	   to read there, and the rows carry the values */
+	.strip.short svg {
+		height: 32px;
+		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55));
+	}
+	.strip.short .scale {
+		height: 38px;
+	}
+	.strip.short svg text {
+		display: none;
+	}
+	.strip.short dl,
+	.strip.short dl.cols {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 22px;
+	}
+	.strip.short dl div,
+	.strip.short dl.cols div {
+		display: flex;
+		flex-wrap: nowrap;
+		gap: 0 9px;
+	}
+	.strip.short dl.cols dd {
+		display: flex;
+		margin: 0;
+	}
+	.strip.short dl.cols dt {
+		padding: 0;
+		white-space: nowrap;
+	}
+	.strip.short dt {
+		color: rgb(255 255 255 / 0.86);
 	}
 
 	/* e — folded: the title, its first value under it, and a plus that turns to a minus; pressed, the value

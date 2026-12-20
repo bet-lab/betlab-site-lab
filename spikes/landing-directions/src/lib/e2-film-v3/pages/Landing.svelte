@@ -22,7 +22,7 @@
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
 	import { carry, thinned, underHead } from '../motion.js';
-	import { holds, panelOf } from '../panel.svelte.js';
+	import { holds, isShort, lies, panelOf } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -34,7 +34,7 @@
 	const lang = $derived(site.lang);
 	/** How the panel stands (?panel=, panel.svelte.ts): on the words' line as made, or off it. */
 	const way = $derived(panelOf(site.search));
-	const off = $derived(way === 'b' || way === 'c' || way === 'f');
+	const off = $derived(way === 'b' || way === 'c' || way === 'f' || way === 'i');
 	/** The opening's version (?open=): a new one is a new picture, so b and f place its panel afresh. */
 	const version = $derived(new URLSearchParams(site.search).get('open') ?? '');
 
@@ -205,7 +205,7 @@
 				<div
 					class="wrap low"
 					class:stand={r?.chart.kind === 'profile' || r?.chart.kind === 'wall'}
-					class:hang={(way === 'a' || way === 'd') && r?.chart.kind === 'scale'}
+					class:hang={(way === 'a' || way === 'd' || way === 'g' || way === 'h') && r?.chart.kind === 'scale'}
 				>
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
@@ -243,7 +243,7 @@
 									}
 								: undefined}
 						>
-							<div {@attach way === 'e' ? thinned : underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
+							<div {@attach way === 'e' ? thinned : underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} short={isShort(way)} /></div>
 						</div>
 					{:else if r && r.rows.length}
 						<!-- the panel's room on the words' line is kept, so the words break as they did (a room, not a
@@ -251,11 +251,16 @@
 						<div class="room" aria-hidden="true"></div>
 					{/if}
 				</div>
-				<!-- ?panel=c: the panel on a band under the frame; b, f: on the frame, where it covers least -->
+				<!-- ?panel=c: the panel on a band under the frame; i: in one line on the picture's foot; b, f: on the
+				     frame, where it covers least -->
 				{#if r && r.rows.length && off && !upright}
 					{#if way === 'c'}
 						<div class="panel band" style:opacity={a.words.toFixed(3)} {@attach holds}>
 							<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
+						</div>
+					{:else if way === 'i'}
+						<div class="panel line" style:opacity={a.words.toFixed(3)} {@attach lies}>
+							<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip short /></div>
 						</div>
 					{:else}
 						{#key `${way} ${f.id} ${k === 0 ? version : ''}`}
@@ -730,6 +735,33 @@
 	.band > .wrap {
 		height: 100%;
 	}
+	/* ?panel=i: the panel lies in one line on the picture's foot, on a shade that fades up into it; a research
+	   area's name, which stands at the foot as well, rises above it. */
+	.line {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		padding: 40px 0 clamp(14px, 2.4vh, 24px);
+		pointer-events: none;
+		background: linear-gradient(to top, rgb(11 15 19 / 0.5), rgb(11 15 19 / 0.3) 55%, rgb(11 15 19 / 0));
+	}
+	.line > .wrap {
+		pointer-events: auto;
+	}
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-panel='i']) .scene:not(.first) .low {
+			bottom: calc(var(--line, 96px) - 8px);
+		}
+	}
+	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.line {
+			padding: 28px 0 10px;
+			background: linear-gradient(to top, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 55%, rgb(11 15 19 / 0));
+		}
+	}
+
 	/* Only a frame with a reading gives up the band. The research frames always have one, and give it up
 	   from the first paint; the opening has one in some of its versions only, known once the page runs. */
 	@media not ((max-width: 900px) and (orientation: portrait)) {

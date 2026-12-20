@@ -1,5 +1,5 @@
-// How the small panel beside a frame stands: as the film was made, or one of six ways chosen by the
-// address (?panel=a…f). As with the looks (tone.svelte.ts), the way stands on the document as an
+// How the small panel beside a frame stands: as the film was made, or one of nine ways chosen by the
+// address (?panel=a…i). As with the looks (tone.svelte.ts), the way stands on the document as an
 // attribute, so the page's CSS draws it from the first paint, and the pages read it as state for what
 // the CSS cannot do alone (where the panel goes, whether it folds).
 //   a  bare: no slate; the words and the chart stand on the picture, a soft shade behind them only
@@ -8,7 +8,11 @@
 //   d  clear glass: the slate is thinner and barely blurred, so the picture shows through
 //   e  folded: one line (the title and its first value) that opens when pressed or pointed at
 //   f  placed: the panel takes whichever corner of the picture covers least of what the frame shows
-export const PANELS = ['a', 'b', 'c', 'd', 'e', 'f'] as const;
+//   g  faint and short: no slate, the faintest shade, and the panel's words cut to their short form
+//   h  veil and short: a slate so thin the picture reads through it whole, the words in their short form
+//   i  one line: the panel laid along the picture's foot in one line, its words short, on a shade that
+//      fades up into the picture
+export const PANELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
 export type PanelWay = '' | (typeof PANELS)[number];
 
 /** The attribute on <html> that carries the way for the CSS. */
@@ -32,6 +36,30 @@ export const dropPanel = () => document.documentElement.removeAttribute(PANEL_AT
 
 /** The head's own lines: the way on the document before anything is drawn. */
 export const EARLY_PANEL = `<script>(function(){var t=new URLSearchParams(location.search).get('panel');if(${JSON.stringify(PANELS)}.indexOf(t)>=0)document.documentElement.setAttribute('${PANEL_ATTR}',t)})()</script>`;
+
+/** The ways whose panel speaks in its short form (film/brief.ts). */
+export const isShort = (way: PanelWay) => way === 'g' || way === 'h' || way === 'i';
+
+/** i: the line lies on the picture, so what stands at the frame's foot (a research area's name) rises
+ *  above it; the frame reads `--line` off it. */
+export const lies = (line: HTMLElement) => {
+	const host = line.closest<HTMLElement>('.scene, .head');
+	if (!host) return;
+	let raf = 0;
+	const set = () => {
+		raf = 0;
+		host.style.setProperty('--line', `${Math.ceil(line.getBoundingClientRect().height)}px`);
+	};
+	const ro = new ResizeObserver(() => {
+		if (!raf) raf = requestAnimationFrame(set);
+	});
+	ro.observe(line);
+	return () => {
+		ro.disconnect();
+		if (raf) cancelAnimationFrame(raf);
+		host.style.removeProperty('--line');
+	};
+};
 
 /** c: the band is no lower than what it holds (a title that runs to several lines, or many rows, on a
  *  short window); the frame reads `--need` off its band and gives up that much at least. */
