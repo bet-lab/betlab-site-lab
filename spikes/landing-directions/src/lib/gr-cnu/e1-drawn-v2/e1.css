@@ -1,0 +1,81 @@
+/* The pages under the landing. The tokens are the landing's (walk/drawn.css): the dusk ground
+   for the header and the head of every page, the tracing paper and its pencil for the body below it,
+   the desk lamp's orange for the one line that says "here". What is added here is the paper body's
+   own measure and the few shapes every page shares. */
+/* the small grey words on the paper (dates, section names, the foot) a step darker than the landing's
+   own pencil grey, so they read at their size: 4.8 to 1 on the paper */
+.dr.e1 {
+	--paper-ink-3: #5f6772;
+}
+.dr.sub {
+	background: var(--paper);
+	color: var(--paper-ink);
+	--measure: 40em;
+	--gap-sec: clamp(72px, 8vw, 120px);
+}
+html:has(.dr.sub) {
+	background: var(--paper, #efece5);
+}
+.dr.sub main {
+	min-height: 60vh;
+}
+/* the pages' paragraphs are short, two or three lines: even them out, so none ends on a word or two */
+.dr.sub main :is(p, dd) {
+	text-wrap: balance;
+}
+/* a page's body on the paper: the same width as the header's */
+.dr .body {
+	max-width: var(--max);
+	margin: 0 auto;
+	padding: var(--gap-sec) var(--pad);
+	box-sizing: border-box;
+}
+.dr .body + .body {
+	padding-top: 0;
+}
+/* a section's head on the paper: the name, small and quiet, over a pencil rule */
+.dr .rule-head {
+	font-size: var(--fs-small);
+	font-weight: var(--fw-ui);
+	color: var(--paper-ink-3);
+	letter-spacing: 0;
+	line-height: 1.5;
+	padding-bottom: 12px;
+	border-bottom: 1px solid var(--paper-ink-3);
+}
+.dr .sec-title {
+	font-size: var(--fs-head);
+	color: var(--paper-ink);
+}
+/* a link on the paper: the same hairline, warmed by the lamp on hover */
+.dr.sub .under:hover {
+	text-decoration-color: var(--lamp-deep);
+}
+.dr .more {
+	display: inline-block;
+	margin-top: 16px;
+	padding: 8px 0;
+	font-size: var(--fs-small);
+	font-weight: var(--fw-ui);
+}
+.dr .unit {
+	white-space: nowrap;
+}
+.dr .num {
+	font-variant-numeric: tabular-nums;
+	letter-spacing: 0;
+}
+.dr .sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+@media (pointer: coarse) {
+	.dr .more {
+		padding: 12px 0;
+		margin-top: 8px;
+	}
+}
