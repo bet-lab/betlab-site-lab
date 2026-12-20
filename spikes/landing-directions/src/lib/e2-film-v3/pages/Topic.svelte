@@ -3,6 +3,7 @@
 	// and its reading: the same frame its door showed. What follows is paper and free in form: an
 	// area with a longer piece shows the piece, an area without one shows how the work goes in three
 	// rows; then the software and the publications that belong to it, and the other areas.
+	import { onMount } from 'svelte';
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
@@ -11,12 +12,14 @@
 	import { altOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
+	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
 	import { inkOf } from '../film/index.js';
 	import type { Reading } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
 	import { thinned, underHead } from '../motion.js';
+	import { panelOf } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	let { topic }: { topic: Topic } = $props();
@@ -31,6 +34,18 @@
 	const others = $derived(topics.filter((x) => x.id !== topic.id));
 
 	let reading: Reading | null = $state(null);
+
+	/** How the panel stands (?panel=, panel.svelte.ts); a phone held upright keeps it under the frame. */
+	const way = $derived(panelOf(site.search));
+	let upright = $state(false);
+	const off = $derived((way === 'b' || way === 'c' || way === 'f') && !upright);
+	onMount(() => {
+		const phone = matchMedia('(max-width: 900px) and (orientation: portrait)');
+		upright = phone.matches;
+		const on = () => (upright = phone.matches);
+		phone.addEventListener('change', on);
+		return () => phone.removeEventListener('change', on);
+	});
 </script>
 
 <svelte:head>
@@ -46,10 +61,21 @@
 				<h1 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(topic)} /></h1>
 				<p class="about" {@attach underHead}><Held text={topic.about[lang]} /></p>
 			</div>
-			{#if reading && reading.rows.length}
-				<div class="panel" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} /></div>
+			{#if reading && reading.rows.length && !off}
+				<div class="panel" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} fold={way === 'e'} /></div>
+			{:else if reading && reading.rows.length}
+				<!-- the panel's room on the words' line is kept, so the words break as they did -->
+				<div class="panel room" aria-hidden="true"></div>
 			{/if}
 		</div>
+		<!-- ?panel=c: the panel on a band under the frame; b, f: on the frame, where it covers least -->
+		{#if reading && reading.rows.length && off}
+			{#if way === 'c'}
+				<div class="panel band"><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip /></div></div>
+			{:else}
+				<Placed scene={topic.id} {reading} ink={inkOf(topic.id)} how={way === 'f' ? 'corner' : 'pointer'} timed />
+			{/if}
+		{/if}
 	</section>
 
 	<div class="wrap opening" {@attach thinned}>
@@ -201,6 +227,9 @@
 	.panel {
 		flex: none;
 	}
+	.room {
+		width: 320px;
+	}
 
 	.opening {
 		padding-top: clamp(64px, 7.5vw, 108px);
@@ -351,6 +380,35 @@
 			margin-top: 0;
 		}
 	}
+	/* ?panel=c: the frame gives up a band at its foot to the panel, which lies along it on the film's slate. */
+	.band {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: var(--strip);
+		border-top: 1px solid rgb(255 255 255 / 0.1);
+	}
+	.band > .wrap {
+		height: 100%;
+	}
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-panel='c']) .head {
+			--strip: clamp(104px, 13.5vh, 124px);
+		}
+		:global(:root[data-e2-panel='c']) .head :is(.pic, .shade) {
+			bottom: var(--strip);
+		}
+		:global(:root[data-e2-panel='c']) .head .low {
+			bottom: calc(var(--strip) + clamp(28px, 6vh, 52px));
+		}
+	}
+	@media (max-height: 520px) and (orientation: landscape) {
+		:global(:root[data-e2-panel='c']) .head {
+			--strip: 72px;
+		}
+	}
+
 	/* The looks (?tone=): as on the landing's film, the shade stands only round the words in their
 	   corner; the head line carries its own band (e2.css). */
 	:global(:root[data-e2-tone] .e2v3) .head .shade {

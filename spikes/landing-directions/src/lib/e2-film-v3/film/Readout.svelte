@@ -3,8 +3,26 @@
 	// are read from the same model.
 	import type { Reading } from './types.js';
 
-	let { reading, ink }: { reading: Reading; ink: string } = $props();
+	let {
+		reading,
+		ink,
+		fold = false,
+		strip = false
+	}: {
+		reading: Reading;
+		ink: string;
+		/** `?panel=e`: the panel stands as one line, its title and first value, and opens when pressed or pointed at. */
+		fold?: boolean;
+		/** `?panel=c`: the panel lies along a band under the frame, its title, chart and rows side by side. */
+		strip?: boolean;
+	} = $props();
 	const uid = $props.id();
+
+	/** Folded: opened by a press (it stays open) or, with a mouse, while the pointer is over it. */
+	let pinned = $state(false);
+	let peek = $state(false);
+	const shown = $derived(!fold || pinned || peek);
+	const first = $derived(reading.rows[0]);
 
 	const W = 256;
 	const H = 60;
@@ -92,8 +110,7 @@
 	const CELL = ['n', 'u', 's', 'n', 'u'];
 </script>
 
-<aside class="readout" style:--tone={ink} style:--cold={chart.kind === 'profile' ? chart.scale[0] : null} style:--warm={chart.kind === 'profile' ? chart.scale[chart.scale.length - 1] : null} aria-label={reading.title}>
-	<p class="what">{reading.title}</p>
+{#snippet content()}
 	{#if chart.kind === 'scale'}
 		<svg viewBox="0 0 {W} {SH}" aria-hidden="true" class="scale" class:div={chart.diverging}>
 			{#if chart.diverging}
@@ -201,6 +218,41 @@
 			</div>
 		{/each}
 	</dl>
+{/snippet}
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<aside
+	class="readout"
+	class:fold
+	class:strip
+	class:shown={fold && shown}
+	onpointerenter={fold ? (e) => e.pointerType === 'mouse' && (peek = true) : undefined}
+	onpointerleave={fold ? () => (peek = false) : undefined}
+	style:--tone={ink} style:--cold={chart.kind === 'profile' ? chart.scale[0] : null} style:--warm={chart.kind === 'profile' ? chart.scale[chart.scale.length - 1] : null} aria-label={reading.title}>
+	{#if fold}
+		<button
+			class="bar"
+			type="button"
+			aria-expanded={shown}
+			aria-controls="{uid}-b"
+			onclick={() => {
+				if (pinned) pinned = peek = false;
+				else pinned = true;
+			}}
+		>
+			<span class="what">{reading.title}</span>
+			{#if first}
+				<span class="kw" aria-hidden={shown}><span class="key">{#if Array.isArray(first[1])}{#each first[1] as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}{:else}{first[1]}{/if}</span></span>
+			{/if}
+			<span class="pm" aria-hidden="true"></span>
+		</button>
+		<div class="body" id="{uid}-b" inert={!shown}>
+			<div class="in"><div class="pad">{@render content()}</div></div>
+		</div>
+	{:else}
+		<p class="what">{reading.title}</p>
+		{@render content()}
+	{/if}
 </aside>
 
 <style>
@@ -426,6 +478,232 @@
 			background: #0d1216;
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;
+		}
+	}
+
+	/* ?panel= (panel.svelte.ts). A window under 900 px wide that lies on its side (an unfolded phone) has the
+	   frame of a wide one, and so the panel of a wide one: not a slate as wide as its words let it be. */
+	@media (max-width: 900px) and (orientation: landscape) {
+		:global(:root[data-e2-panel]) .readout:not(.strip) {
+			width: 320px;
+			background: rgb(13 18 22 / 0.78);
+			-webkit-backdrop-filter: blur(14px) saturate(1.1);
+			backdrop-filter: blur(14px) saturate(1.1);
+		}
+		:global(:root[data-e2-panel]) .readout:not(.strip, .fold) {
+			padding: 16px 18px 15px;
+		}
+	}
+
+	/* a — bare: no slate and no edge. The words and the chart stand on the picture, a soft shade pooled
+	   behind them only (no edge to it), a shadow under each letter and line, and one hairline over the title. */
+	:global(:root[data-e2-panel='a']) .readout,
+	:global(:root[data-e2-panel='a']) .readout:not(.strip) {
+		position: relative;
+		isolation: isolate;
+		width: 300px;
+		padding: 12px 0 0;
+		border: 0;
+		border-top: 1px solid rgb(255 255 255 / 0.5);
+		background: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.5),
+			0 0 14px rgb(8 11 14 / 0.55);
+	}
+	:global(:root[data-e2-panel='a']) .readout::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: -64px -72px -56px;
+		pointer-events: none;
+		background: radial-gradient(closest-side, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 58%, rgb(11 15 19 / 0));
+	}
+	:global(:root[data-e2-panel='a']) .readout svg {
+		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55));
+	}
+	:global(:root[data-e2-panel='a']) .readout .what,
+	:global(:root[data-e2-panel='a']) .readout dt {
+		color: rgb(255 255 255 / 0.9);
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(:root[data-e2-panel='a']) .readout {
+			width: 100%;
+			text-shadow: none;
+		}
+		:global(:root[data-e2-panel='a']) .readout::before {
+			display: none;
+		}
+		:global(:root[data-e2-panel='a']) .readout svg {
+			filter: none;
+		}
+	}
+
+	/* d — clear glass: the slate thinned to half and lightly blurred, so the picture shows through it;
+	   a shadow under the letters keeps them read where it is light behind. */
+	:global(:root[data-e2-panel='d']) .readout:not(.strip) {
+		border-color: rgb(255 255 255 / 0.22);
+		background: rgb(13 18 22 / 0.5);
+		-webkit-backdrop-filter: blur(6px) saturate(1.05);
+		backdrop-filter: blur(6px) saturate(1.05);
+		text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+	}
+	:global(:root[data-e2-panel='d']) .readout svg {
+		filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(:root[data-e2-panel='d']) .readout:not(.strip) {
+			background: #0d1216;
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+			text-shadow: none;
+		}
+		:global(:root[data-e2-panel='d']) .readout svg {
+			filter: none;
+		}
+	}
+
+	/* c — the strip: under the frame, on the film's own slate, the title, the chart and the rows side by side,
+	   the chart at one height whatever its kind. */
+	.strip {
+		width: 100%;
+		height: 100%;
+		display: grid;
+		grid-template-columns: minmax(0, 16em) auto minmax(0, 21em);
+		column-gap: clamp(20px, 3.2vw, 56px);
+		justify-content: space-between;
+		align-items: center;
+		padding: 0;
+		border: 0;
+		background: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+	}
+	.strip .what {
+		margin: 0;
+	}
+	.strip svg {
+		width: auto;
+		height: var(--chart-h, 70px);
+		max-width: 100%;
+	}
+	.strip dl {
+		margin: 0;
+	}
+
+	/* e — folded: the title, its first value under it, and a plus that turns to a minus; pressed (or, with a
+	   mouse, pointed at) the value folds away and the chart and the rows open under the title. */
+	.fold,
+	:global(:root[data-e2-panel]) .fold {
+		width: 320px;
+		padding: 0;
+	}
+	.bar {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 10px;
+		grid-template-areas: 'what pm' 'kw .';
+		column-gap: 14px;
+		width: 100%;
+		margin: 0;
+		padding: 12px 16px 12px 18px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.bar:focus-visible {
+		outline: 1.5px solid #fff;
+		outline-offset: -4px;
+	}
+	.bar .what {
+		grid-area: what;
+		margin: 0;
+	}
+	.kw {
+		grid-area: kw;
+		display: grid;
+		grid-template-rows: 1fr;
+		transition: grid-template-rows 0.34s var(--ease);
+	}
+	.shown .kw {
+		grid-template-rows: 0fr;
+	}
+	.key {
+		min-height: 0;
+		overflow: hidden;
+		padding-top: 5px;
+		font-family: var(--mono);
+		font-size: 14px;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		transition: opacity 0.2s var(--ease);
+	}
+	.shown .key {
+		opacity: 0;
+	}
+	.pm {
+		grid-area: pm;
+		position: relative;
+		align-self: start;
+		width: 10px;
+		height: 10px;
+		margin-top: calc((1lh - 10px) / 2);
+	}
+	.pm::before,
+	.pm::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 4.5px;
+		width: 10px;
+		height: 1px;
+		background: rgb(255 255 255 / 0.8);
+		transition: transform 0.28s var(--ease);
+	}
+	.pm::after {
+		transform: rotate(90deg);
+	}
+	.shown .pm::after {
+		transform: rotate(0deg);
+	}
+	.body {
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows 0.34s var(--ease);
+	}
+	.shown .body {
+		grid-template-rows: 1fr;
+	}
+	.in {
+		min-height: 0;
+		overflow: hidden;
+	}
+	.pad {
+		padding: 2px 18px 15px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.body,
+		.kw,
+		.key,
+		.pm::before,
+		.pm::after {
+			transition: none;
+		}
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		.fold,
+		:global(:root[data-e2-panel]) .fold {
+			width: 100%;
+		}
+		.bar {
+			padding: 11px 14px;
+		}
+		.pad {
+			padding: 2px 14px 11px;
 		}
 	}
 </style>

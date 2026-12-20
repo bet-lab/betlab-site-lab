@@ -1,0 +1,163 @@
+// What each frame shows and where its panel's reading is about, in the wide photograph (0..1), and where
+// the panel stands so that it covers least of it (`?panel=b|f`, panel.svelte.ts). The frame covers its
+// window with the photograph around the scene's point of interest (FilmScene), so the same box lands
+// elsewhere at every size: it is placed again whenever the frame's size changes.
+import { scenes } from './index.js';
+import type { SceneId } from './types.js';
+
+/** x0, y0, x1, y1 of the wide photograph. */
+type Box = readonly [number, number, number, number];
+/** `subject`: what the frame shows (the building, the people, the stack and its plume); `at`: the place
+ *  the panel's reading is about, which a pointer goes to — none where the frame points at its own. */
+export type Spot = { subject: Box; at: readonly [number, number] | null };
+
+/** The tower of the opening's ways g…: the tower, and the top of its sunlit face, where the air leaves. */
+const TOWER: Spot = { subject: [0.5, 0.22, 0.74, 0.96], at: [0.565, 0.375] };
+/** The office of the opening's ways j…: the people at their desks. The frame rings one of them itself. */
+const OFFICE: Spot = { subject: [0.1, 0.36, 1, 0.98], at: null };
+
+const SPOTS: Record<Exclude<SceneId, 'open'>, Spot> = {
+	// the building's face, its windows lit or not; a window in the middle of it
+	probabilistic: { subject: [0.42, 0.04, 1, 1], at: [0.7, 0.45] },
+	// the seven blocks and the lines between their roofs; a block the lines meet at
+	ai: { subject: [0.05, 0.38, 0.95, 0.93], at: [0.56, 0.44] },
+	// the stack and its plume; the stack's mouth
+	exergy: { subject: [0.2, 0.02, 0.64, 1], at: [0.597, 0.545] },
+	// the school and the panels on its roof; the roof
+	renewable: { subject: [0.27, 0.4, 0.97, 0.86], at: [0.62, 0.47] },
+	// the one at the desk, and the air from the window to them; the one at the desk
+	environment: { subject: [0.22, 0.32, 0.92, 0.88], at: [0.35, 0.52] }
+};
+
+/** The frame's spot. The opening's ways bring their own photographs: the tower's and the office's are
+ *  known; another is taken to be about its point of interest. */
+export const spotOf = (id: SceneId): Spot => {
+	if (id !== 'open') return SPOTS[id];
+	const stem = scenes.open.stem;
+	if (/\/open-g/.test(stem)) return TOWER;
+	if (/\/open-j/.test(stem)) return OFFICE;
+	const [fx, fy] = scenes.open.focus;
+	return { subject: [Math.max(0, fx - 0.22), Math.max(0, fy - 0.3), Math.min(1, fx + 0.22), Math.min(1, fy + 0.3)], at: [fx, fy] };
+};
+
+/** Where a point of the wide photograph (16:9) lands on a frame w × h (CSS px) that it covers around
+ *  `focus`, the picture zoomed by `zoom` about (50 %, 62 %) as the landing's film does (FilmScene, Landing). */
+export const onFrame = (focus: readonly [number, number], w: number, h: number, zoom = 1) => {
+	const ac = w / h;
+	const ai = 16 / 9;
+	const zw = ac > ai ? [1, ai / ac] : [ac / ai, 1];
+	const c = [(1 - zw[0]) * focus[0], (1 - zw[1]) * focus[1]];
+	return (u: number, v: number): [number, number] => {
+		const x = ((u - c[0]) / zw[0]) * w;
+		const y = ((v - c[1]) / zw[1]) * h;
+		return [0.5 * w + (x - 0.5 * w) * zoom, 0.62 * h + (y - 0.62 * h) * zoom];
+	};
+};
+
+type Rect = { x0: number; y0: number; x1: number; y1: number };
+const area = (r: Rect) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
+const meet = (a: Rect, b: Rect): Rect => ({ x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) });
+const grow = (r: Rect, d: number): Rect => ({ x0: r.x0 - d, y0: r.y0 - d, x1: r.x1 + d, y1: r.y1 + d });
+/** The point of a rectangle nearest to p. */
+const nearest = (r: Rect, p: readonly [number, number]): [number, number] => [Math.min(Math.max(p[0], r.x0), r.x1), Math.min(Math.max(p[1], r.y0), r.y1)];
+/** Whether the segment a–b passes through r (sampled: the segments here are short). */
+const crosses = (r: Rect, a: readonly [number, number], b: readonly [number, number]) => {
+	for (let k = 1; k < 24; k++) {
+		const t = k / 24;
+		const x = a[0] + (b[0] - a[0]) * t;
+		const y = a[1] + (b[1] - a[1]) * t;
+		if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true;
+	}
+	return false;
+};
+
+export type Frame = {
+	/** The frame's size (CSS px) and its picture's point of interest. */
+	w: number;
+	h: number;
+	focus: readonly [number, number];
+	zoom: number;
+	/** The head line's height, the page's side margin and the margin kept at the foot. */
+	head: number;
+	gut: number;
+	foot: number;
+	/** The words on the frame (its own coordinates), kept clear. */
+	words: Rect | null;
+	/** Whether the words stand at the top (the opening) or at the foot. */
+	high: boolean;
+	/** The panel's size. */
+	pw: number;
+	ph: number;
+};
+
+export type Placed = { x: number; y: number; at: [number, number] | null; covered: number };
+
+/** Where the panel goes. `corner` (?panel=f): whichever of the frame's corners and sides covers least of
+ *  what it shows, the place it stands now kept when it covers no more than a little more. `pointer`
+ *  (?panel=b): anywhere clear of the words, as little over the subject as can be and near what it reads,
+ *  so that a short hairline can go there. */
+export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed => {
+	const map = onFrame(f.focus, f.w, f.h, f.zoom);
+	const [sx0, sy0] = map(spot.subject[0], spot.subject[1]);
+	const [sx1, sy1] = map(spot.subject[2], spot.subject[3]);
+	const subject: Rect = { x0: sx0, y0: sy0, x1: sx1, y1: sy1 };
+	const at = spot.at ? map(spot.at[0], spot.at[1]) : null;
+	// Not higher than the band under the head line where what passes is thinned out (motion.ts: it is
+	// whole from 44 px below the line), so that a panel set high still stands whole.
+	const lo = { x: f.gut, y: f.head + 48 };
+	const hi = { x: f.w - f.gut - f.pw, y: f.h - f.foot - f.ph };
+	const words = f.words ? grow(f.words, 20) : null;
+	const pa = f.pw * f.ph;
+	const rect = (x: number, y: number): Rect => ({ x0: x, y0: y, x1: x + f.pw, y1: y + f.ph });
+	const hidden = (r: Rect) => area(meet(r, subject));
+	const clear = (r: Rect) => !words || area(meet(r, words)) === 0;
+	const home = { x: hi.x, y: f.high && f.words ? Math.max(lo.y, f.words.y0) : hi.y };
+	const done = (x: number, y: number): Placed => ({ x, y, at, covered: hidden(rect(x, y)) });
+
+	if (how === 'corner') {
+		const top = f.high && f.words ? Math.max(lo.y, f.words.y0) : lo.y;
+		const mid = Math.max(lo.y, (f.h - f.ph) / 2);
+		const spots = [home, { x: hi.x, y: f.high ? hi.y : top }, { x: hi.x, y: mid }, { x: lo.x, y: top }, { x: lo.x, y: hi.y }, { x: lo.x, y: mid }].filter(
+			(p) => p.y >= lo.y - 0.5 && p.y <= hi.y + 0.5 && clear(rect(p.x, p.y))
+		);
+		if (!spots.length) return done(home.x, home.y);
+		const least = Math.min(...spots.map((p) => hidden(rect(p.x, p.y))));
+		const pick = spots.find((p) => hidden(rect(p.x, p.y)) <= least + 0.03 * pa) ?? spots[0];
+		return done(pick.x, pick.y);
+	}
+
+	const diag = Math.hypot(f.w, f.h);
+	let best = home;
+	let score = Infinity;
+	const step = 8;
+	for (let y = lo.y; y <= Math.max(lo.y, hi.y); y += step) {
+		for (let x = lo.x; x <= Math.max(lo.x, hi.x); x += step) {
+			const r = rect(x, y);
+			if (!clear(r)) continue;
+			let s = (3 * hidden(r)) / pa;
+			if (at) {
+				if (at[0] > r.x0 - 12 && at[0] < r.x1 + 12 && at[1] > r.y0 - 12 && at[1] < r.y1 + 12) continue;
+				const from = nearest(r, at);
+				const d = Math.hypot(at[0] - from[0], at[1] - from[1]);
+				if (words && crosses(words, from, at)) continue;
+				s += d / diag + (d < 40 ? 0.3 : 0);
+			} else s += (0.5 * Math.hypot(x - home.x, y - home.y)) / diag;
+			if (s < score) {
+				score = s;
+				best = { x, y };
+			}
+		}
+	}
+	return done(best.x, best.y);
+};
+
+/** Where the hairline leaves the panel (its own coordinates): the point of its edge nearest to `at`,
+ *  kept off the corners. */
+export const leaveAt = (pw: number, ph: number, at: readonly [number, number]): [number, number] => {
+	const m = 10;
+	return [Math.min(Math.max(at[0], m), pw - m), Math.min(Math.max(at[1], m), ph - m)].map((v, i) => {
+		const lim = i ? ph : pw;
+		const p = i ? at[1] : at[0];
+		return p <= 0 ? 0 : p >= lim ? lim : v;
+	}) as [number, number];
+};

@@ -15,6 +15,7 @@
 	import Footer from './Footer.svelte';
 	import { depart, forget } from './motion.js';
 	import { EARLY_TONE, dropTone, readTone } from './tone.svelte.js';
+	import { EARLY_PANEL, dropPanel, readPanel } from './panel.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -24,6 +25,7 @@
 	afterNavigate(() => {
 		search = location.search;
 		readTone();
+		readPanel();
 	});
 	// This follows the reader from one language to the other, and hands the document back as it was
 	// on leaving the site.
@@ -34,6 +36,7 @@
 		};
 	});
 	$effect(() => dropTone);
+	$effect(() => dropPanel);
 	setSite({
 		get lang() {
 			return at.lang;
@@ -136,6 +139,8 @@
 	<link rel="icon" href="data:," />
 	<!-- the look of ?tone=, on the document before the page is drawn (tone.svelte.ts) -->
 	{@html EARLY_TONE}
+	<!-- the panel's way of ?panel=, on the document likewise (panel.svelte.ts) -->
+	{@html EARLY_PANEL}
 </svelte:head>
 
 <div class="e2 e2v3" lang={at.lang}>

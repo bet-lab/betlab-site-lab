@@ -15,12 +15,14 @@
 	import { altOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
+	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
 	import { inkOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
 	import { carry, thinned, underHead } from '../motion.js';
+	import { panelOf } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -30,6 +32,9 @@
 		return inkOf(id);
 	};
 	const lang = $derived(site.lang);
+	/** How the panel stands (?panel=, panel.svelte.ts): on the words' line as made, or off it. */
+	const way = $derived(panelOf(site.search));
+	const off = $derived(way === 'b' || way === 'c' || way === 'f');
 
 	// The film's timing, in screens scrolled.
 	const OPEN = 0.55;
@@ -207,12 +212,25 @@
 							<p class="about" {@attach underHead}>{say.about[lang]}</p>
 						{/if}
 					</div>
-					{#if r && r.rows.length}
+					{#if r && r.rows.length && !(off && !upright)}
 						<div class="panel" style:opacity={a.words.toFixed(3)}>
-							<div {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} /></div>
+							<div {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
 						</div>
+					{:else if r && r.rows.length}
+						<!-- the panel's room on the words' line is kept, so the words break as they did -->
+						<div class="panel room" aria-hidden="true"></div>
 					{/if}
 				</div>
+				<!-- ?panel=c: the panel on a band under the frame; b, f: on the frame, where it covers least -->
+				{#if r && r.rows.length && off && !upright}
+					{#if way === 'c'}
+						<div class="panel band">
+							<div class="wrap" style:opacity={a.words.toFixed(3)} {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
+						</div>
+					{:else}
+						<Placed scene={f.id} reading={r} ink={inkFor(f.id)} how={way === 'f' ? 'corner' : 'pointer'} high={k === 0} fade={a.words} />
+					{/if}
+				{/if}
 			</article>
 		{/each}
 	</div>
@@ -386,6 +404,9 @@
 	}
 	.panel {
 		flex: none;
+	}
+	.room {
+		width: 320px;
 	}
 
 	.paper {
@@ -624,6 +645,38 @@
 		:global(:root[data-e2-tone] .e2v3) .scene .shade,
 		:global(:root[data-e2-tone] .e2v3) .scene.first .shade {
 			background: none;
+		}
+	}
+
+	/* ?panel=c: the frame gives up a band at its foot to the panel, which lies along it on the film's slate. */
+	.band {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: var(--strip);
+		border-top: 1px solid rgb(255 255 255 / 0.1);
+	}
+	.band > .wrap {
+		height: 100%;
+	}
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-panel='c']) .scene {
+			--strip: clamp(104px, 13.5vh, 124px);
+		}
+		:global(:root[data-e2-panel='c']) .scene :is(.pic, .shade) {
+			bottom: var(--strip);
+		}
+		:global(:root[data-e2-panel='c']) .scene .low {
+			bottom: calc(var(--strip) + clamp(28px, 6.2vh, 60px));
+		}
+		:global(:root[data-e2-panel='c']) .scene.first .low {
+			bottom: auto;
+		}
+	}
+	@media (max-height: 520px) and (orientation: landscape) {
+		:global(:root[data-e2-panel='c']) .scene {
+			--strip: 72px;
 		}
 	}
 
