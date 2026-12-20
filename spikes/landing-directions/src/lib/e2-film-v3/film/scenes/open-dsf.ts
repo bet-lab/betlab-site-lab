@@ -394,7 +394,7 @@ void main() {
 const say = {
 	summer: { en: 'Summer: vents open, heat carried out', ko: '여름, 벤트를 열어 햇볕의 열을 실어 낸다' },
 	winter: { en: 'Winter: vents shut, the gap kept warm', ko: '겨울, 벤트를 닫아 공기층을 데워 둔다' },
-	sunlit: { en: 'Air in the gap, south face', ko: '남쪽 면의 공기층' },
+	sunlit: { en: 'Gap air, south face', ko: '남쪽 면의 공기층' },
 	sun: { en: 'Sun on the glass', ko: '유리에 닿는 햇볕' },
 	vented: { en: 'Heat carried out at the top', ko: '꼭대기로 실어 낸 열' },
 	street: { en: 'Street', ko: '길거리' },
