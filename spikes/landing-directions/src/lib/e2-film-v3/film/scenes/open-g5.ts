@@ -219,7 +219,8 @@ vec3 against(float k, float bgL) {
 	float d = smoothstep(0.42, 0.66, bgL);
 	c.x = mix(c.x, bgL - 0.3, d);
 	c.yz *= 1.0 + 0.3 * d;
-	return clamp(labToLin(c), 0.0, 1.0);
+	// (chroma that does not fit is brought down, the hue held)
+	return toLin(lch(c.x, length(c.yz), degrees(atan(c.z, c.y))));
 }
 float arrive(float z) {
 	float P = IN0 + uOn * (FH + 14.0 - IN0);

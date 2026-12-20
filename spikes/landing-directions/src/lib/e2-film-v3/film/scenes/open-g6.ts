@@ -1,6 +1,6 @@
 // The opening frame as an office tower that breathes in the sun, on a clear late afternoon (`?open=g6`): g5's
-// frame and model (open-g5.ts) on another day. The low sun stands in the west-south-west, square to the left
-// face and at a slant to the right, so the left face's air warms most and rises fastest.
+// frame and model (open-g5.ts) on another day. The low sun stands in the south-west, nearly square to the left
+// face (26° off it) and at a slant to the right, so the left face's air warms most and rises fastest.
 import { dayFrame, type Day } from './open-g5.js';
 
 // 25 November at 15:45, an hour and a half before sunset, the sun 14° up in the south-west (Seoul); the street at
