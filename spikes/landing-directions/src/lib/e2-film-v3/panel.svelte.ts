@@ -32,3 +32,21 @@ export const dropPanel = () => document.documentElement.removeAttribute(PANEL_AT
 
 /** The head's own lines: the way on the document before anything is drawn. */
 export const EARLY_PANEL = `<script>(function(){var t=new URLSearchParams(location.search).get('panel');if(${JSON.stringify(PANELS)}.indexOf(t)>=0)document.documentElement.setAttribute('${PANEL_ATTR}',t)})()</script>`;
+
+/** c: the band is no lower than what it holds (a title that runs to several lines, or many rows, on a
+ *  short window); the frame reads `--need` off its band and gives up that much at least. */
+export const holds = (band: HTMLElement) => {
+	const host = band.closest<HTMLElement>('.scene, .head');
+	if (!host) return;
+	const parts = [...band.querySelectorAll<Element>('.readout > *')];
+	const set = () => {
+		const need = Math.max(0, ...parts.map((p) => p.getBoundingClientRect().height));
+		host.style.setProperty('--need', `${Math.ceil(need + 16)}px`);
+	};
+	const ro = new ResizeObserver(set);
+	for (const p of parts) ro.observe(p);
+	return () => {
+		ro.disconnect();
+		host.style.removeProperty('--need');
+	};
+};

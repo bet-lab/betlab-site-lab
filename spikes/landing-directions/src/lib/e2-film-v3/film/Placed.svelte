@@ -81,7 +81,8 @@
 		};
 		/** The hairline's far end, where the place it reads is under the picture's zoom now. */
 		const follow = () => {
-			if (!at || !at.at || how !== 'pointer') return void (lead = null);
+			// (whether the place read is in the frame is asked of the zoom now, not of the one it was placed by)
+			if (!at || how !== 'pointer') return void (lead = null);
 			const spot = spotOf(scene);
 			if (!spot.at) return void (lead = null);
 			const w = host.clientWidth;
@@ -143,14 +144,17 @@
 	style:opacity={fade.toFixed(3)}
 	style:--w={timed ? null : fade.toFixed(3)}
 >
-	<div bind:this={box} {@attach underHead}><Readout {reading} {ink} /></div>
-	{#if lead && len > 6}
-		<svg class="lead" aria-hidden="true" width="1" height="1">
-			<path class="halo" d="M{lead[0].toFixed(1)} {lead[1].toFixed(1)}L{lead[2].toFixed(1)} {lead[3].toFixed(1)}" pathLength="1" />
-			<path class="line" d="M{lead[0].toFixed(1)} {lead[1].toFixed(1)}L{lead[2].toFixed(1)} {lead[3].toFixed(1)}" pathLength="1" />
-			<circle class="end" cx={lead[2].toFixed(1)} cy={lead[3].toFixed(1)} r="3.2" />
-		</svg>
-	{/if}
+	<!-- (the hairline thins with the panel as they near the head line) -->
+	<div {@attach underHead}>
+		<div bind:this={box}><Readout {reading} {ink} /></div>
+		{#if lead && len > 6}
+			<svg class="lead" aria-hidden="true" width="1" height="1">
+				<path class="halo" d="M{lead[0].toFixed(1)} {lead[1].toFixed(1)}L{lead[2].toFixed(1)} {lead[3].toFixed(1)}" pathLength="1" />
+				<path class="line" d="M{lead[0].toFixed(1)} {lead[1].toFixed(1)}L{lead[2].toFixed(1)} {lead[3].toFixed(1)}" pathLength="1" />
+				<circle class="end" cx={lead[2].toFixed(1)} cy={lead[3].toFixed(1)} r="3.2" />
+			</svg>
+		{/if}
+	</div>
 </div>
 
 <style>

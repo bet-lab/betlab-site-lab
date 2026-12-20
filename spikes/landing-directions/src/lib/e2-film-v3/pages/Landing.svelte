@@ -22,7 +22,7 @@
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
 	import { carry, thinned, underHead } from '../motion.js';
-	import { panelOf } from '../panel.svelte.js';
+	import { holds, panelOf } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -35,6 +35,8 @@
 	/** How the panel stands (?panel=, panel.svelte.ts): on the words' line as made, or off it. */
 	const way = $derived(panelOf(site.search));
 	const off = $derived(way === 'b' || way === 'c' || way === 'f');
+	/** The opening's version (?open=): a new one is a new picture, so b and f place its panel afresh. */
+	const version = $derived(new URLSearchParams(site.search).get('open') ?? '');
 
 	// The film's timing, in screens scrolled.
 	const OPEN = 0.55;
@@ -226,11 +228,11 @@
 				<!-- ?panel=c: the panel on a band under the frame; b, f: on the frame, where it covers least -->
 				{#if r && r.rows.length && off && !upright}
 					{#if way === 'c'}
-						<div class="panel band" style:opacity={a.words.toFixed(3)}>
+						<div class="panel band" style:opacity={a.words.toFixed(3)} {@attach holds}>
 							<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
 						</div>
 					{:else}
-						{#key `${way} ${f.id}`}
+						{#key `${way} ${f.id} ${k === 0 ? version : ''}`}
 							<Placed scene={f.id} reading={r} ink={inkFor(f.id)} how={way === 'f' ? 'corner' : 'pointer'} high={k === 0} fade={a.words} />
 						{/key}
 					{/if}
@@ -671,7 +673,7 @@
 	@media not ((max-width: 900px) and (orientation: portrait)) {
 		:global(:root[data-e2-panel='c']) .scene:not(.first),
 		.scene.first.banded {
-			--strip: clamp(104px, 13.5vh, 124px);
+			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
 		}
 		:global(:root[data-e2-panel='c']) .scene:not(.first) :is(.pic, .shade),
 		.scene.first.banded :is(.pic, .shade) {
@@ -681,10 +683,11 @@
 			bottom: calc(var(--strip) + clamp(28px, 6.2vh, 60px));
 		}
 	}
+	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
 	@media (max-height: 520px) and (orientation: landscape) {
 		:global(:root[data-e2-panel='c']) .scene:not(.first),
 		.scene.first.banded {
-			--strip: 72px;
+			--strip: max(72px, var(--need, 0px));
 		}
 	}
 

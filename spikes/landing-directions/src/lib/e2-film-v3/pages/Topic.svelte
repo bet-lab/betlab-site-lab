@@ -19,7 +19,7 @@
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
 	import { thinned, underHead } from '../motion.js';
-	import { panelOf } from '../panel.svelte.js';
+	import { holds, panelOf } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	let { topic }: { topic: Topic } = $props();
@@ -71,7 +71,7 @@
 		<!-- ?panel=c: the panel on a band under the frame; b, f: on the frame, where it covers least -->
 		{#if reading && reading.rows.length && off}
 			{#if way === 'c'}
-				<div class="panel band"><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip /></div></div>
+				<div class="panel band" {@attach holds}><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip /></div></div>
 			{:else}
 				{#key `${way} ${topic.id}`}
 					<Placed scene={topic.id} {reading} ink={inkOf(topic.id)} how={way === 'f' ? 'corner' : 'pointer'} timed />
@@ -399,7 +399,7 @@
 	/* (every research area has a reading: the band is given up from the first paint) */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
 		:global(:root[data-e2-panel='c']) .head {
-			--strip: clamp(104px, 13.5vh, 124px);
+			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
 		}
 		:global(:root[data-e2-panel='c']) .head :is(.pic, .shade) {
 			bottom: var(--strip);
@@ -408,9 +408,10 @@
 			bottom: calc(var(--strip) + clamp(28px, 6vh, 52px));
 		}
 	}
+	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
 	@media (max-height: 520px) and (orientation: landscape) {
 		:global(:root[data-e2-panel='c']) .head {
-			--strip: 72px;
+			--strip: max(72px, var(--need, 0px));
 		}
 	}
 
