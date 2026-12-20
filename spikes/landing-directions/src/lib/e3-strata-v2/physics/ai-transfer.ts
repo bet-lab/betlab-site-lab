@@ -553,9 +553,10 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 				const run = levelN * (0.35 + 0.65 * Math.exp(-(((w.k - hourN) / 1.1) ** 2)));
 				const room = 0.85 + 0.3 * draw01(100 + i, 3);
 				if (g.metered.includes(i)) {
-					// lit as the old building's windows are, and brighter while the model is fitted to them
+					// lit as the old building's windows are, and brighter while the model is fitted to them; dimmer at the
+					// cycle's end, and back as the next begins
 					const pulse = bump(t, FIT[0] - 0.3, FIT[1] + 0.2);
-					light(w, GLOW, (0.18 + 0.22 * truth + 0.3 * pulse + 0.14 * run) * (0.4 + 0.6 * keep));
+					light(w, GLOW, (0.18 + 0.22 * truth + 0.3 * pulse + 0.14 * run) * (0.4 + 0.6 * keep * ease(t / 0.8)));
 					return;
 				}
 				const apart = APART * draw01(100 + i, 7);
@@ -575,13 +576,18 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 		const fresh = lit > -9 ? ease((t - LEARN[0]) / 0.6) * ease((LEARN[1] - t) / 0.6) * dusk(t) : 0;
 		for (let j = lo; j < hi; j++) {
 			const x = j - p;
-			const v = show > 0.005 && x > -1 && x < SLABS ? bandShape(t, x) : 0;
+			const v = x > -1 && x < SLABS ? bandShape(t, x) : 0;
 			const own = v > 0 ? reach(v) : 0;
-			// what the band left here as it passed, beyond its own points
+			// what the band left here as it passed: beyond its own points, and under them as the band fades
 			const tv = t > CARRY[0] && trail > 0.005 ? trailAt(j, t) * trail : 0;
 			const behind = tv > 0 ? reach(tv) : 0;
-			if (behind > own + 0.05) groups.push([j, own, behind, POINT, 0.36 + 0.55 * clamp(tv), 0.9]);
-			if (own > 0.05) {
+			if (tv > 0) {
+				const a = 0.36 + 0.55 * clamp(tv);
+				if (behind > own + 0.05) groups.push([j, own, behind, POINT, a, 0.9]);
+				const under = Math.min(own, behind);
+				if (under > 0.05 && show < 0.995) groups.push([j, 0, under, POINT, a * (1 - show), 0.9]);
+			}
+			if (own > 0.05 && show > 0.005) {
 				const now = lit > -9 ? Math.exp(-(((x - lit) / 0.55) ** 2)) * fresh : 0;
 				groups.push([j, 0, own, tone, (0.85 + 0.15 * now) * show, 1 + 0.2 * now]);
 			}
