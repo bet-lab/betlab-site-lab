@@ -196,8 +196,8 @@ const GLOW = [255, 176, 112] as const;
 const mix3 = (a: readonly number[], b: readonly number[], k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const rgba = (c: readonly number[], a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a).toFixed(3)})`;
 
-/** where the band is at a moment (its first slab) */
-const placeAt = (g: Geo, t: number) => g.from + (g.to - g.from) * ease((t - CARRY[0]) / (CARRY[1] - CARRY[0]));
+/** where the band is at a moment (its first slab), carried from slab `a` to slab `b` */
+const placeAt = (a: number, b: number, t: number) => a + (b - a) * ease((t - CARRY[0]) / (CARRY[1] - CARRY[0]));
 /** how far the band has been fitted to the new building */
 const fitted = (t: number) => ease((t - FIT[0]) / (FIT[1] - FIT[0]));
 /** the hour on a learning day, as a place along the band (−0.5 … 6.5), and the day */
@@ -243,6 +243,11 @@ const bandShape = (t: number, x: number) => {
 /** the old building's level at a moment while it learns: the hour's metered value, fading in and out at the ends
  *  of learning and, briefly, between one day and the next (a day's last hour does not jump to the next one's first) */
 const DUSK = 0.22;
+/** 0 at the turn from one learning day to the next, 1 a little either side of it */
+const dusk = (t: number) => {
+	const into = t - (LEARN[0] + hourAt(t).d * DAY);
+	return ease(into / DUSK) * ease((DAY - into) / DUSK);
+};
 const oldLevel = (t: number) => {
 	if (t <= LEARN[0] || t >= LEARN[1]) return 0;
 	const { d, h } = hourAt(t);
@@ -250,13 +255,20 @@ const oldLevel = (t: number) => {
 	const f = clamp(h - i, 0, 1);
 	const a = metered(i, d);
 	const b = i + 1 < SLABS ? metered(i + 1, d) : a;
-	const into = t - (LEARN[0] + d * DAY);
-	return (a + (b - a) * f) * ease((t - LEARN[0]) / 0.6) * ease((LEARN[1] - t) / 0.6) * ease(into / DUSK) * ease((DAY - into) / DUSK);
+	return (a + (b - a) * f) * ease((t - LEARN[0]) / 0.6) * ease((LEARN[1] - t) / 0.6) * dusk(t);
 };
 
 /** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen);
  *  a scene first seen in motion begins with the old building learning, so the hand-over reads in its order */
 const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
+
+/** how a painter lets go of the stage's image when the stage makes the next one on the same canvas */
+const RELEASE = new WeakMap<HTMLCanvasElement, () => void>();
+
+/** the band's three brightest slabs, counted from its first, on the old building's day and on the new one's: they stay in
+ *  the box, the band moved along the paving as far as it has to (a box narrower than the photograph crops its sides) */
+const PEAK_OLD = [2, 4] as const;
+const PEAK_NEW = [3, 5] as const;
 
 /** the trail's samples along the carry, fixed, so a slab the band has passed only fades */
 const TRAIL_N = 96;
@@ -302,11 +314,14 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 	const shown = ctx.canvas.parentElement?.querySelector<HTMLImageElement>(frame === 'L' ? 'img.L' : 'img.V') ?? null;
 	let photo: HTMLImageElement | null = null;
 	let asked = '';
-	const take = () => {
-		if (!active()) return;
-		const src = shown?.complete ? shown.currentSrc || shown.src : '';
-		if (!src || src === asked) return;
+	/** a file that did not load: asked again only when the stage's image loads or the box changes, not every frame */
+	let failed = '';
+	const take = (again = false) => {
+		if (!active() || !shown?.complete || shown.naturalWidth < 1) return;
+		const src = shown.currentSrc || shown.src;
+		if (!src || (src === asked && !(again && failed === src))) return;
 		asked = src;
+		failed = '';
 		const im = new Image();
 		im.decoding = 'async';
 		im.onload = () => {
@@ -315,44 +330,70 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 			draw(clock % CYCLE);
 		};
 		im.onerror = () => {
-			if (asked === src) asked = '';
+			if (asked === src) failed = src;
 		};
 		im.src = src;
 	};
 	const ready = () => !!photo && photo.complete && photo.naturalWidth > 0;
 	// every file the stage's image loads (its srcset may choose a larger one after a resize, when no frame comes
-	// to ask, as with less motion); a replaced painter lets go of it
+	// to ask, as with less motion); the painter before this one on the canvas lets go of its own
 	const loaded = () => {
-		if (!active()) {
-			shown?.removeEventListener('load', loaded);
-			return;
-		}
-		take();
+		if (active()) take(true);
+		else shown?.removeEventListener('load', loaded);
 	};
+	RELEASE.get(ctx.canvas)?.();
 	shown?.addEventListener('load', loaded);
+	RELEASE.set(ctx.canvas, () => shown?.removeEventListener('load', loaded));
 	take();
 	/** the band is drawn here first, to soften its edges across the rows */
 	const soft = typeof document === 'undefined' ? null : document.createElement('canvas');
 
-	// the trail: what the band leaves on slab j at sample i of the carry, as value × e^(sample time / TRAIL), and the
-	// strongest of it up to each sample; at a moment t, × e^(−t / TRAIL) is the strongest left, faded since
+	// the band's first slab at either building, as the box shows the paving
+	let from = g.from;
+	let to = g.to;
 	const lo = Math.floor(Math.min(g.from, g.to)) - 2;
 	const hi = Math.ceil(Math.max(g.from, g.to)) + SLABS + 2;
+	// the trail: what the band leaves on slab j at sample i of the carry, as value × e^(sample time / TRAIL), and the
+	// strongest of it up to each sample; at a moment t, × e^(−t / TRAIL) is the strongest left, faded since
 	const left: Float64Array[] = [];
-	for (let j = lo; j < hi; j++) {
-		const row = new Float64Array(TRAIL_N);
-		let m = 0;
-		for (let i = 0; i < TRAIL_N; i++) {
-			const tt = CARRY[0] + ((CARRY[1] - CARRY[0]) * i) / (TRAIL_N - 1);
-			m = Math.max(m, bandShape(CARRY[0], j - placeAt(g, tt)) * Math.exp((tt - CARRY[0]) / TRAIL));
-			row[i] = m;
+	for (let j = lo; j < hi; j++) left.push(new Float64Array(TRAIL_N));
+	const sample = () => {
+		for (let j = lo; j < hi; j++) {
+			const row = left[j - lo];
+			let m = 0;
+			for (let i = 0; i < TRAIL_N; i++) {
+				const tt = CARRY[0] + ((CARRY[1] - CARRY[0]) * i) / (TRAIL_N - 1);
+				m = Math.max(m, bandShape(CARRY[0], j - placeAt(from, to, tt)) * Math.exp((tt - CARRY[0]) / TRAIL));
+				row[i] = m;
+			}
 		}
-		left.push(row);
-	}
+	};
+	sample();
 	const trailAt = (j: number, t: number) => {
-		if (t <= CARRY[0]) return 0;
+		if (t <= CARRY[0] || j < lo || j >= hi) return 0;
 		const i = Math.min(TRAIL_N - 1, Math.floor(((t - CARRY[0]) / (CARRY[1] - CARRY[0])) * (TRAIL_N - 1)));
 		return left[j - lo][i] * Math.exp(-(t - CARRY[0]) / TRAIL);
+	};
+	/** the band's ends for the box: its brightest slabs inside it, each end moved toward the middle only as far as it has to */
+	const ends = () => {
+		if (!view || view.dw < 1) return;
+		const ym = (g.band[0] + g.band[1]) / 2;
+		// the box's edges as photograph x, and the first and the last joint inside them
+		const x0 = (-view.ox / view.dw) * g.w;
+		const x1 = ((view.W - view.ox) / view.dw) * g.w;
+		const at = (k: number) => g.vx + joint(k) * (ym - g.hy);
+		let first = g.from + PEAK_OLD[0];
+		while (first > lo && at(first - 1) >= x0) first--;
+		while (first < hi && at(first) < x0) first++;
+		let last = g.to + PEAK_NEW[1] + 1;
+		while (last < hi && at(last + 1) <= x1) last++;
+		while (last > lo && at(last) > x1) last--;
+		const a = Math.max(g.from, first - PEAK_OLD[0]);
+		const b = Math.max(a, Math.min(g.to, last - PEAK_NEW[1] - 1));
+		if (a === from && b === to) return;
+		from = a;
+		to = b;
+		sample();
 	};
 
 	/** a window's light, screened onto the photograph's glass inside the window's frame */
@@ -425,7 +466,7 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 
 		// ---- the band and its trail on the paving, drawn on their own and softened across the rows
 		const [ya, yb] = g.band;
-		const p = placeAt(g, t);
+		const p = placeAt(from, to, t);
 		const show = ease((t - LEARN[0]) / 1.0) * (1 - ease((t - BAND_OUT[0]) / (BAND_OUT[1] - BAND_OUT[0])));
 		const warm = fitted(t);
 		const tone = mix3(INK, WARM, warm);
@@ -459,7 +500,7 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 					// a slab past either end holds a little, so the band does not stop short
 					const tail = x < 0 ? 1 + x / 2 : x > SLABS - 1 ? 1 - (x - SLABS + 1) / 2 : 1;
 					const v = bandShape(t, x);
-					const now = lit > -9 ? Math.exp(-(((x - lit) / 0.55) ** 2)) * ease((t - LEARN[0]) / 0.6) * ease((LEARN[1] - t) / 0.6) : 0;
+					const now = lit > -9 ? Math.exp(-(((x - lit) / 0.55) ** 2)) * ease((t - LEARN[0]) / 0.6) * ease((LEARN[1] - t) / 0.6) * dusk(t) : 0;
 					const a = (0.08 * tail + 0.4 * v + 0.22 * now) * show;
 					if (a < 0.01) continue;
 					poly(sc, slab(j, ya, yb));
@@ -490,8 +531,9 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 	return {
 		resize(v) {
 			view = v;
+			ends();
 			// the stage's image may choose another file at another size
-			take();
+			take(true);
 			draw(clock % CYCLE);
 		},
 		frame(_t, dt) {
