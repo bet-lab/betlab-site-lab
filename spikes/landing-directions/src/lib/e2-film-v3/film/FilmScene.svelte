@@ -317,7 +317,11 @@
 			e.preventDefault();
 			lost = true;
 			resumed = standing = resumed || drawn;
+			// (asked of the scene's model run without a canvas too: between two runs, while one is built again, there is none)
+			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
+			// a run that asks it: the panel reads as before a canvas drew, until the context is back
+			if (blank) tell();
 		};
 		const onRestored = () => {
 			lost = false;
@@ -330,7 +334,10 @@
 			if (!ctx) return;
 			const cv = ctx.canvas as HTMLCanvasElement;
 			resumed = standing = inView && (resumed || drawn);
+			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
+			// a run that asks it: the panel reads as before a canvas drew, until one draws again
+			if (blank && !leaving) tell();
 			cv.removeEventListener('webglcontextlost', onLost);
 			cv.removeEventListener('webglcontextrestored', onRestored);
 			ctx.getExtension('WEBGL_lose_context')?.loseContext();
@@ -498,8 +505,11 @@
 		const rebuild = () => {
 			upright = phone.matches;
 			const was = drawn;
+			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
 			resumed = standing = was;
+			// a run that asks it: the panel reads as before a canvas drew, until the new one draws
+			if (blank) tell();
 			// The new model's reading is asked for at its first frame, however soon after the last one.
 			said = 0;
 			settle();
