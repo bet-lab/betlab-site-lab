@@ -170,9 +170,9 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		l: { stem: 'renew-depth-l', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } }
 	},
 	ai: {
-		// t — a building and its twin in the water (physics/ai-twin.ts): the facade and its whole reflection kept in
-		// view, the middle bays first (a tablet's box crops the photograph's sides).
-		t: { stem: 'ai-twin', focus: { L: [0.5, 0.66], V: [0.5, 0.66] }, keep: { L: { y: [0.39, 0.92], x: [0.2, 0.8] }, V: { y: [0.38, 0.91], x: [0.05, 0.95] } } },
+		// t — a building and its twin in the water (physics/ai-twin.ts): the rooms it sets, on the building and in the
+		// water, kept in view (a low box crops the roof and the reflection's far end), the middle bays first.
+		t: { stem: 'ai-twin', focus: { L: [0.5, 0.66], V: [0.5, 0.66] }, keep: { L: { y: [0.45, 0.86], x: [0.2, 0.8] }, V: { y: [0.45, 0.86], x: [0.05, 0.95] } } },
 		n: { stem: 'ai-dust', focus: { L: [0.5, 0.4], V: [0.5, 0.4] }, keep: { L: { y: [0.1, 0.42], x: [0.24, 0.8] }, V: { y: [0.24, 0.5], x: [0.18, 0.86] } } },
 		i: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.05, 0.6], x: [0.11, 0.89] }, V: { y: [0.16, 0.5] } } },
 		j: { stem: 'ai-iso', focus: { L: [0.5, 0.45], V: [0.5, 0.45] }, keep: { L: { y: [0.09, 0.62], x: [0.17, 0.84] }, V: { y: [0.19, 0.45] } } },
