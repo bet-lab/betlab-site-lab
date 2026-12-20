@@ -386,21 +386,24 @@ export const makeAITwin: MakePainter = (setup) => {
 	 * Whether a room with its edge fits the box: in the water and on the building 2 CSS px inside; on its way between
 	 * (θ π/8 … 7π/8, the fold's perspective widens it) no more than 4 px past the box's edge, a moment's sliver.
 	 * Looser, for a box too low for that (`loose` 1): the window alone, without its edge, in the box at rest and no
-	 * more than 6 px past it on the way; (2) its middle in the box, in the water and on the building; (3) some of the
-	 * window in the box, in the water or on the building; (4) any room.
+	 * more than 6 px past it on the way; (2) its middle in the box, in the water and on the building; (3) its middle
+	 * in the water in the box, the building above the box; (4) 3 px or more of the window's upper half, where the
+	 * blinds come down, in the box, in the water or on the building; (5) any room.
 	 */
 	const fits = (r: Room, loose = 0) => {
 		const P = [0, 0];
-		if (loose >= 4) return true;
-		if (loose === 3) {
+		if (loose >= 5) return true;
+		if (loose === 4) {
 			for (const th of [0, Math.PI]) {
-				const [a, b] = [fold(r.x0, r.y0, th, [0, 0]), fold(r.x1, r.y1, th, [0, 0])];
-				if (Math.max(a[0], b[0]) > 0 && Math.min(a[0], b[0]) < view!.W && Math.max(a[1], b[1]) > 0 && Math.min(a[1], b[1]) < view!.H) return true;
+				const [a, b] = [fold(r.x0, r.y0, th, [0, 0]), fold(r.x1, (r.y0 + r.y1) / 2, th, [0, 0])];
+				const w = Math.min(Math.max(a[0], b[0]), view!.W) - Math.max(Math.min(a[0], b[0]), 0);
+				const h = Math.min(Math.max(a[1], b[1]), view!.H) - Math.max(Math.min(a[1], b[1]), 0);
+				if (w >= 3 && h >= 3) return true;
 			}
 			return false;
 		}
-		if (loose === 2) {
-			for (const th of [0, Math.PI]) {
+		if (loose >= 2) {
+			for (const th of loose === 2 ? [0, Math.PI] : [0]) {
 				fold((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, th, P);
 				if (P[0] < 0 || P[0] > view!.W || P[1] < 0 || P[1] > view!.H) return false;
 			}
@@ -452,7 +455,7 @@ export const makeAITwin: MakePainter = (setup) => {
 		);
 		placed = placed.filter((round) => round[2].length > 0);
 		const near: Room[] = [];
-		for (const loose of [0, 1, 2, 3, 4]) {
+		for (const loose of [0, 1, 2, 3, 4, 5]) {
 			if (placed.length || near.length) break;
 			for (const bay of Object.keys(G.bays) as BayId[])
 				for (let f = 0; f < G.rows.length; f++) {
