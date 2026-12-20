@@ -1,7 +1,9 @@
 <script lang="ts">
 	// The header across the whole width, the landing's own: the name in letters on the left, the four
-	// parts of the site in the middle, the sign-in on the right. Pointing at, focusing or pressing a part
-	// opens one panel under the header with every part's pages, the part pointed at lit. Over the walk
+	// parts of the site in the middle, the sign-in on the right. Pointing at a part or pressing it opens
+	// one panel under the header with every part's pages, the part pointed at lit. A panel a pointer
+	// opened folds away when the pointer leaves; one a press opened stays until a press on its part,
+	// Escape, a press outside or a move to another page. Over the walk
 	// the header is clear and takes the dusk ground once the walk has gone by or the panel opens; on
 	// every other page it is the dusk ground from the start. Signed in, the sign-in becomes the portal
 	// and a way out. On a narrow screen the parts and their pages fold into a sheet behind a button.
@@ -21,6 +23,8 @@
 	let signed = $state(false);
 	let lit = $state(-1);
 	let shown = $state(false);
+	// how the panel was opened: by a pointer passing over a part, or by a press (a click, a tap, Enter)
+	let held = $state(false);
 	let sheet = $state<HTMLDialogElement>();
 	let opener = $state<HTMLButtonElement>();
 	let brand = $state<HTMLAnchorElement>();
@@ -56,14 +60,24 @@
 		};
 	});
 
-	// a press anywhere outside the header folds the panel away, for screens without a pointer to move off it
+	// a press anywhere outside the header folds the panel away, for screens without a pointer to move
+	// off it; a screen grown narrow, where the panel gives way to the sheet, folds it away too
 	$effect(() => {
 		if (!shown) return;
 		const away = (e: PointerEvent) => {
 			if (!bar?.contains(e.target as Node)) hide();
 		};
+		const narrow = matchMedia('(max-width: 960px)');
+		const shrunk = () => {
+			if (narrow.matches) hide();
+		};
+		shrunk();
 		document.addEventListener('pointerdown', away);
-		return () => document.removeEventListener('pointerdown', away);
+		narrow.addEventListener('change', shrunk);
+		return () => {
+			document.removeEventListener('pointerdown', away);
+			narrow.removeEventListener('change', shrunk);
+		};
 	});
 
 	// the sheet is a modal dialog: the browser holds focus in it and closes it on Escape; the page
@@ -107,6 +121,23 @@
 	function hide() {
 		lit = -1;
 		shown = false;
+		held = false;
+	}
+	// a press on the part already lit in a panel it opened folds the panel; any other press opens it on that part
+	function press(i: number) {
+		if (shown && held && lit === i) return hide();
+		show(i);
+		held = true;
+	}
+	// a pointer passing over a part opens the panel, or moves the light within an open one
+	function point(i: number) {
+		if (shown) lit = i;
+		else show(i);
+	}
+	// a pointer leaving folds away only a panel it opened, and not while the keyboard is inside it
+	function leave() {
+		if (held || bar?.contains(document.activeElement)) return;
+		hide();
 	}
 
 	function shut() {
@@ -125,6 +156,7 @@
 	}
 
 	const current = (p: string) => (path === p ? 'page' : undefined);
+	const atPortal = $derived(within(path, PORTAL.path));
 </script>
 
 <svelte:window
@@ -140,7 +172,7 @@
 	class="bar"
 	role="presentation"
 	bind:this={bar}
-	onmouseleave={hide}
+	onmouseleave={leave}
 	onfocusout={(e) => {
 		if (!bar?.contains(e.relatedTarget as Node | null)) hide();
 	}}
@@ -150,6 +182,8 @@
 			<span class="name">{SITE.name}</span>
 			<span class="house">{SITE.house}</span>
 		</a>
+		<!-- the panel lies inside the navigation, right after the parts, so the keyboard reaches its links
+		     next and they stay within the landmark -->
 		<nav aria-label="주 메뉴">
 			{#each MENU as m, i (m.label)}
 				<button
@@ -158,17 +192,35 @@
 					class:lit={lit === i}
 					class:here={here === i}
 					bind:this={parts[i]}
-					aria-expanded={shown && lit === i}
+					aria-expanded={shown}
 					aria-controls="menu-panel"
-					onmouseenter={() => show(i)}
-					onfocus={() => show(i)}
-					onclick={() => (shown && lit === i ? hide() : show(i))}>{m.label}</button
+					onmouseenter={() => point(i)}
+					onclick={() => press(i)}>{m.label}</button
 				>
 			{/each}
+			<div class="panel" id="menu-panel" hidden={!shown}>
+				<div class="cols" style:--n={MENU.length}>
+					{#each MENU as m, i (m.label)}
+						<div class="col" class:lit={lit === i} role="presentation" onmouseenter={() => (lit = i)}>
+							<h2>{m.label}</h2>
+							<ul>
+								{#each m.pages as p (p.path)}
+									<li>
+										<a href={to(p.path)} aria-current={current(p.path)} onfocus={() => (lit = i)}>
+											<span class="t">{p.label}</span>
+											<span class="l">{p.line}</span>
+										</a>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/each}
+				</div>
+			</div>
 		</nav>
 		<div class="ways">
 			{#if signed}
-				<a class="login" href={to(PORTAL.path)} aria-current={within(path, PORTAL.path) ? 'page' : undefined}>{PORTAL.label}</a>
+				<a class="login" class:at={atPortal} href={to(PORTAL.path)} aria-current={current(PORTAL.path)}>{PORTAL.label}</a>
 				<button class="out" type="button" onclick={out}>로그아웃</button>
 			{:else}
 				<a class="login" href={to(LOGIN.path)} aria-current={current(LOGIN.path)}>{LOGIN.label}</a>
@@ -178,26 +230,6 @@
 			>
 		</div>
 	</header>
-
-	<div class="panel" id="menu-panel" hidden={!shown}>
-		<div class="cols" style:--n={MENU.length}>
-			{#each MENU as m, i (m.label)}
-				<div class="col" class:lit={lit === i} role="presentation" onmouseenter={() => (lit = i)}>
-					<h2>{m.label}</h2>
-					<ul>
-						{#each m.pages as p (p.path)}
-							<li>
-								<a href={to(p.path)} aria-current={current(p.path)} onfocus={() => (lit = i)}>
-									<span class="t">{p.label}</span>
-									<span class="l">{p.line}</span>
-								</a>
-							</li>
-						{/each}
-					</ul>
-				</div>
-			{/each}
-		</div>
-	</div>
 </div>
 
 <dialog
@@ -348,6 +380,7 @@
 		transition: color 160ms ease;
 	}
 	.login:hover,
+	.login.at,
 	.login[aria-current] {
 		color: var(--ink);
 	}
@@ -376,6 +409,17 @@
 
 	/* the panel under the header: every part's pages, in the order of the parts */
 	.panel {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		right: 0;
+		/* on a short screen the panel scrolls within itself, since the page under it cannot bring it up */
+		max-height: calc(100dvh - var(--head-h));
+		box-sizing: border-box;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		text-shadow: none;
+		font-size: var(--fs-body, 16px);
 		background: var(--ground);
 		border-top: 1px solid var(--rule);
 		border-bottom: 1px solid var(--rule);

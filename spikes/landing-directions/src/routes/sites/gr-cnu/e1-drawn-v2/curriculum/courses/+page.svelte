@@ -20,6 +20,8 @@
 
 <section class="body" aria-labelledby="table-head">
 	<h2 class="rule-head" id="table-head">{COURSES.tableHead}</h2>
+	<!-- a table on a wide screen; on a narrow one the same rows as one list per stage, each naming its
+	     majors. Only one of the two is ever shown, so a screen reader meets the rows once. -->
 	<table>
 		<thead>
 			<tr>
@@ -32,12 +34,25 @@
 			{#each COURSES.rows as r (r.stage)}
 				<tr>
 					<th scope="row">{r.stage}</th>
-					<td data-who={eng.name}>{r.eng}</td>
-					<td data-who={des.name}>{r.des}</td>
+					<td>{r.eng}</td>
+					<td>{r.des}</td>
 				</tr>
 			{/each}
 		</tbody>
 	</table>
+	<div class="stages">
+		{#each COURSES.rows as r (r.stage)}
+			<section>
+				<h3>{r.stage}</h3>
+				<dl>
+					<dt>{eng.name}</dt>
+					<dd>{r.eng}</dd>
+					<dt>{des.name}</dt>
+					<dd>{r.des}</dd>
+				</dl>
+			</section>
+		{/each}
+	</div>
 </section>
 
 <section class="body sheets" aria-label="과목 안내">
@@ -90,11 +105,39 @@
 		letter-spacing: var(--ls-head);
 		line-height: var(--lh-head);
 	}
-	td {
+	td,
+	.stages dd {
 		font-size: 17px;
 		font-weight: var(--fw-ui);
 		line-height: 1.55;
 		word-break: keep-all;
+	}
+	.stages {
+		display: none;
+	}
+	.stages section {
+		padding: 20px 0 8px;
+		border-bottom: 1px solid var(--paper-rule);
+	}
+	.stages h3 {
+		padding-bottom: 12px;
+		font-size: var(--fs-head);
+		font-weight: var(--fw-head);
+		letter-spacing: var(--ls-head);
+		line-height: var(--lh-head);
+	}
+	.stages dl {
+		margin: 0;
+	}
+	.stages dt {
+		margin-bottom: 2px;
+		font-size: 13px;
+		font-weight: var(--fw-body);
+		color: var(--paper-ink-3);
+	}
+	.stages dd {
+		margin: 0;
+		padding-bottom: 12px;
 	}
 	.sheets {
 		display: grid;
@@ -116,32 +159,11 @@
 	}
 	/* on a narrow screen each stage is a block: its name, then what each major takes in it */
 	@media (max-width: 760px) {
-		thead {
+		table {
 			display: none;
 		}
-		table,
-		tbody,
-		tr,
-		tbody th,
-		td {
+		.stages {
 			display: block;
-			width: auto;
-		}
-		tr {
-			padding: 20px 0 8px;
-			border-bottom: 1px solid var(--paper-rule);
-		}
-		tbody th,
-		td {
-			border: 0;
-			padding: 0 0 12px;
-		}
-		td::before {
-			content: attr(data-who);
-			display: block;
-			margin-bottom: 2px;
-			font-size: 13px;
-			color: var(--paper-ink-3);
 		}
 		.sheets {
 			grid-template-columns: minmax(0, 1fr);

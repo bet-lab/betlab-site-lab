@@ -45,8 +45,9 @@
 				<div class="cap"><p>{SYSTEM.capstone}</p></div>
 			{/if}
 		{/each}
-		<div class="lane l1"><span class="side">{eng.side}</span><span class="name">{eng.name}</span></div>
-		<div class="lane l2"><span class="side">{des.side}</span><span class="name">{des.name}</span></div>
+		<!-- the lanes' names on a wide screen; each cell names its major itself for a screen reader -->
+		<div class="lane l1" aria-hidden="true"><span class="side">{eng.side}</span><span class="name">{eng.name}</span></div>
+		<div class="lane l2" aria-hidden="true"><span class="side">{des.side}</span><span class="name">{des.name}</span></div>
 	</div>
 </section>
 
@@ -138,8 +139,14 @@
 		font-size: 18px;
 		font-weight: var(--fw-item);
 	}
+	/* the major's name in each cell: read out on a wide screen, where the lane shows it, and shown on a narrow one */
 	.cell .who {
-		display: none;
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 		font-size: 13px;
 		color: var(--paper-ink-3);
 		font-weight: var(--fw-ui);
@@ -226,6 +233,12 @@
 			padding: 14px 0 16px;
 		}
 		.cell .who {
+			position: static;
+			width: auto;
+			height: auto;
+			overflow: visible;
+			clip-path: none;
+			white-space: normal;
 			display: block;
 			margin-bottom: 4px;
 		}

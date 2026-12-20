@@ -2,7 +2,7 @@
 	// One notice: its kind and date, the words, then the notices on either side of it.
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import { page } from '$app/state';
-	import { admissions, noticeKind, noticePath } from '#lib/gr-cnu/e1-drawn-v2/press/notices.js';
+	import { admissions, bodyOf, noticeKind, noticePath } from '#lib/gr-cnu/e1-drawn-v2/press/notices.js';
 	import { NOTICES, type Kind } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, iso, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import type { PageProps } from './$types';
@@ -22,7 +22,7 @@
 
 <svelte:head>
 	<title>{n.title} — {SITE.name}</title>
-	<meta name="description" content={n.body[0]} />
+	<meta name="description" content={bodyOf(n)[0]} />
 </svelte:head>
 
 <PageHead title={{ d: [n.title], p: n.title.split(/(?<= —) /) }} crumb={{ label: '공지', path: noticePath(kind) }}>
@@ -31,7 +31,7 @@
 
 <article class="body">
 	<div class="text">
-		{#each n.body as p (p)}<p>{p}</p>{/each}
+		{#each bodyOf(n) as p (p)}<p>{p}</p>{/each}
 		{#if n === admissions}
 			<div class="links">
 				<a class="under" href={to('apply/')}>모집 안내</a>
