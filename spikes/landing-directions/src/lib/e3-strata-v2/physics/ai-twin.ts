@@ -144,6 +144,32 @@ const GEO: Record<FrameId, Geo> = {
 	}
 };
 
+/**
+ * The photographs as drawn: the lower part of each, 1/Z of it centred across, enlarged back to the frame's size
+ * (less sky; the building and the pool fill more of the box). The measurements above are of the whole
+ * photographs, so they go through the same crop here.
+ */
+const Z = 1.2;
+const cropped = (g: Geo): Geo => {
+	const x0 = (g.w - g.w / Z) / 2;
+	const y0 = g.h - g.h / Z;
+	const X = (x: number) => (x - x0) * Z;
+	const Y = (y: number) => (y - y0) * Z;
+	const pair = (f: (v: number) => number) => ([a, b]: Bay): Bay => [f(a), f(b)];
+	return {
+		...g,
+		A: Y(g.A),
+		yh: Y(g.yh),
+		vx: X(g.vx),
+		D: g.D * Z,
+		rows: g.rows.map(pair(Y)),
+		span: pair(X)(g.span),
+		roof: g.roof.map(([x, y]) => [X(x), Y(y)] as const),
+		bays: Object.fromEntries(Object.entries(g.bays).map(([id, b]) => [id, pair(X)(b)])) as Record<BayId, Bay>,
+		short: Object.fromEntries(Object.entries(g.short).map(([id, b]) => [id, pair(Y)(b)]))
+	};
+};
+
 /** a setting: rooms ([bay, floor]) and how far down each one's blinds come (a share of the glazing) */
 type Setting = readonly (readonly [BayId, number, number])[];
 /** what the twin tries for one part of the building: two settings let go, then the one kept */
@@ -229,8 +255,9 @@ const T_LIFT = [11.0, 12.2] as const;
 /** the still (reduced motion): the first round, the setting kept in the twin and held by the building */
 const STILL_TAU = 9.5;
 
-const ACC = (a: number) => `hsla(24, 74%, 55%, ${a})`;
+const ACC = (a: number) => `hsla(26, 76%, 54%, ${a})`;
 const PALE = (a: number) => `hsla(208, 40%, 97%, ${a})`;
+const VEIL = (a: number) => `hsla(212, 30%, 18%, ${a})`;
 
 /** a room's window on the facade (photograph px), and the gaps to the next windows left, right, above and below */
 type Room = { x0: number; x1: number; y0: number; y1: number; gl: number; gr: number; gu: number; gd: number };
@@ -238,7 +265,7 @@ type Placed = { r: Room; d: number };
 
 export const makeAITwin: MakePainter = (setup) => {
 	const { front, back, frame } = setup;
-	const G = GEO[frame];
+	const G = cropped(GEO[frame]);
 	let view: View | undefined;
 	let clock = 0;
 	/** box px per photograph px */
@@ -309,12 +336,12 @@ export const makeAITwin: MakePainter = (setup) => {
 			for (let i = 0; i <= n; i++) put(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, a);
 		};
 		for (const r of ROOMS) {
-			run(r.x0, r.y0, r.x1, r.y0, 0.5);
-			run(r.x0, r.y1, r.x1, r.y1, 0.5);
-			run(r.x0, r.y0, r.x0, r.y1, 0.5);
-			run(r.x1, r.y0, r.x1, r.y1, 0.5);
+			run(r.x0, r.y0, r.x1, r.y0, 0.82);
+			run(r.x0, r.y1, r.x1, r.y1, 0.82);
+			run(r.x0, r.y0, r.x0, r.y1, 0.82);
+			run(r.x1, r.y0, r.x1, r.y1, 0.82);
 		}
-		for (let i = 0; i < G.roof.length - 1; i++) run(G.roof[i][0], G.roof[i][1], G.roof[i + 1][0], G.roof[i + 1][1], 0.48);
+		for (let i = 0; i < G.roof.length - 1; i++) run(G.roof[i][0], G.roof[i][1], G.roof[i + 1][0], G.roof[i + 1][1], 0.78);
 		lattice = new Float32Array(pts);
 		nLattice = pts.length / 4;
 	};
@@ -477,8 +504,37 @@ export const makeAITwin: MakePainter = (setup) => {
 			for (let j = 0; j < 2; j++) if (!round[j].length) round[j] = round[2].map(({ r, d }) => ({ r, d: d * (j ? 0.75 : 0.45) }));
 	};
 
+	/**
+	 * The water the twin lies on, pressed a tone darker so that its points stand out: down from the water line over
+	 * the reflection, fading out below it and at both ends of the traced span.
+	 */
+	const veil = (ctx: CanvasRenderingContext2D, a: number) => {
+		if (a <= 0.003) return;
+		const top = fold(G.span[0], G.A, 0)[1];
+		const depth = (G.A - Math.min(...G.roof.map((r) => r[1]))) * G.k * s;
+		const bottom = top + depth * 1.18;
+		const [x0] = fold(G.span[0], G.A, 0);
+		const [x1] = fold(G.span[1], G.A, 0);
+		const g = ctx.createLinearGradient(0, top, 0, bottom);
+		g.addColorStop(0, VEIL(0.2));
+		g.addColorStop(0.8, VEIL(0.16));
+		g.addColorStop(1, VEIL(0));
+		ctx.fillStyle = g;
+		const n = 48;
+		const fade = (x1 - x0) * 0.06;
+		for (let i = 0; i < n; i++) {
+			const xa = x0 - fade + ((x1 - x0 + 2 * fade) * i) / n;
+			const xb = x0 - fade + ((x1 - x0 + 2 * fade) * (i + 1)) / n;
+			const m = (xa + xb) / 2;
+			ctx.globalAlpha = a * clamp((m - (x0 - fade)) / (2 * fade)) * clamp((x1 + fade - m) / (2 * fade));
+			ctx.fillRect(xa, top, xb - xa + 0.5, bottom - top);
+		}
+		ctx.globalAlpha = 1;
+	};
+
 	/** the twin's points, `first` (0–1) of the way through the trace */
 	const twin = (ctx: CanvasRenderingContext2D, first: number) => {
+		veil(ctx, ease(first));
 		ctx.fillStyle = PALE(1);
 		for (let i = 0; i < nLattice; i++) {
 			const o = i * 4;
@@ -542,21 +598,22 @@ export const makeAITwin: MakePainter = (setup) => {
 				// the twin keeps the setting until the building lets it go
 				const twinA = (1 - lift) * 0.9;
 				if (turn < 1) blinds(ctx, r, d * down, 0, twinA * (1 - turn), PALE, 0);
-				blinds(ctx, r, d * down, 0, twinA * turn * 0.55, ACC, 0, 0, 0.9);
+				// once kept, its dotted edge too: the same room as the one on the building
+				blinds(ctx, r, d * down, 0, twinA * turn, ACC, twinA * turn * 0.85, 0.12, 1);
 				// the fold: from the reflection (0) to the building (π)
 				const f0 = T_FOLD + i * STAGGER;
 				const u = still ? 1 : clamp((tau - f0) / FOLD);
 				if (u <= 0) return;
 				const th = Math.PI * ease(u);
 				const landed = clamp((tau - f0 - FOLD) / T_SETTLE);
-				// its dotted edge goes with it and stays, fainter, while the building holds the setting: these rooms
-				// were set by the twin (the photograph's own timber is the same warm colour)
-				// and dims as it crosses the water's surface, where it is seen edge on
+				// its dotted edge goes with it and stays while the building holds the setting, as the twin's room keeps
+				// its own: these rooms were set by the twin (the photograph's own timber louvres are of the same warm
+				// colour, but have no dotted edge); it dims as it crosses the water's surface, where it is seen edge on
 				const cross = 1 - 0.7 * Math.sin(th) ** 4;
-				const edge = (still ? 0.5 : 0.8 - 0.3 * landed) * (1 - lift) * cross;
-				// the building's blinds: as fine as the twin's once landed; up again when it lets the setting go
-				const a = (still ? 0.6 : 0.5 + 0.1 * landed) * (1 - lift) * cross;
-				blinds(ctx, r, d * (1 - lift), th, a, ACC, edge, u >= 1 ? 0.1 : 0, 0.85);
+				const edge = (still ? 0.85 : 0.9 - 0.1 * landed) * (1 - lift) * cross;
+				// the building's blinds, as the twin's; up again when it lets the setting go
+				const a = (still ? 0.95 : 0.85 + 0.1 * landed) * (1 - lift) * cross;
+				blinds(ctx, r, d * (1 - lift), th, a, ACC, edge, u >= 1 ? 0.12 : 0, 1);
 			});
 		}
 	};
@@ -570,8 +627,8 @@ export const makeAITwin: MakePainter = (setup) => {
 		resize(v) {
 			view = v;
 			s = v.dw / G.w;
-			step = Math.max(2.4, Math.min(3.4, 3 * Math.sqrt(s / 0.47)));
-			dot = Math.max(0.9, Math.min(1.3, 1.1 * Math.sqrt(s / 0.47)));
+			step = Math.max(3, Math.min(4.6, 4 * Math.sqrt(s / 0.47)));
+			dot = Math.max(1.25, Math.min(2.1, 1.75 * Math.sqrt(s / 0.47)));
 			back.save();
 			back.setTransform(1, 0, 0, 1, 0, 0);
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
