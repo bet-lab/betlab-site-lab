@@ -218,8 +218,8 @@ vec3 against(float k, float bgL) {
 	vec3 c = mix(COLD, WARM, clamp(k, 0.0, 1.0));
 	float d = smoothstep(0.42, 0.66, bgL);
 	c.x = mix(c.x, bgL - 0.3, d);
-	c.yz *= 1.0 + 0.6 * d;
-	return labToLin(c);
+	c.yz *= 1.0 + 0.3 * d;
+	return clamp(labToLin(c), 0.0, 1.0);
 }
 float arrive(float z) {
 	float P = IN0 + uOn * (FH + 14.0 - IN0);
@@ -282,7 +282,7 @@ const say = {
 	title: { en: 'Sun-warmed air rising between the glass skins', ko: '햇볕에 데워져 두 겹 유리 사이로 오르는 공기' },
 	temp: { en: 'Air in the sunlit gap', ko: '볕 받는 면의 공기층' },
 	street: { en: 'Street', ko: '길거리' },
-	heat: { en: 'Heat it carries out', ko: '실어 내는 열' },
+	heat: { en: 'Heat both faces carry out', ko: '두 면이 실어 내는 열' },
 	sun: { en: 'Sun on the glass', ko: '유리에 닿는 햇볕' },
 	ends: { en: ['Intake', 'Outlet'], ko: ['흡기구', '배기구'] }
 };
@@ -376,6 +376,6 @@ export const openG5Model = g5.model;
 
 /** What the frame shows, for those who cannot see it. */
 export const openG5Alt = {
-	en: 'A glass office tower on a clear winter midday, seen from the street corner looking up, standing among lower office buildings under a deep blue cloudless sky. The low sun falls straight on its wider right-hand face, where pale blinds lowered between its two layers of glass catch the light; the narrower left-hand face is in soft shade. Fine blue-grey lines come together out of the street in front of the lobby into the band of louvres above it, then rise side by side up the gap on both faces, brighter stretches moving up along them, faster and warmer on the sunlit face, turning a soft amber toward the top. At the roof they turn out through the top band of louvres, away from the facade, and rise on into the sky as faint amber wisps that thin away. The panel shows how much the air warms on the sunlit face between the intake and the outlet, the street’s temperature, the heat the air carries away and the sun on the glass.',
-	ko: '구름 없는 짙푸른 겨울 한낮, 길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들 사이에 서 있다. 낮게 뜬 해가 넓은 오른쪽 면에 정면으로 들고, 두 겹 유리 사이에 내린 밝은 블라인드가 햇빛을 받는다. 좁은 왼쪽 면은 옅은 그늘에 있다. 로비 앞 길거리에서 청회색 가는 선들이 모여들어 로비 위 루버 띠로 들어가고, 두 면 모두에서 그 틈을 따라 나란히 오른다. 선을 따라 밝은 마디가 위로 흘러가는데, 볕 받는 면에서 더 빠르고 더 따뜻하며, 위로 갈수록 부드러운 호박색으로 바뀐다. 지붕에 이르면 선들은 맨 위 루버 띠를 지나 외벽 바깥으로 꺾이고, 옅은 호박색 가닥이 되어 하늘로 오르며 흩어진다. 패널에는 볕 받는 면의 공기가 흡기구에서 배기구까지 얼마나 데워지는지, 길거리 기온, 공기가 실어 내는 열, 유리에 닿는 햇볕이 표시된다.'
+	en: 'A glass office tower on a clear winter midday, seen from the street corner looking up, standing among lower office buildings under a deep blue cloudless sky. The low sun falls straight on its wider right-hand face, where pale blinds lowered between its two layers of glass catch the light; the narrower left-hand face is in soft shade. Fine blue-grey lines come together out of the street in front of the lobby into the band of louvres above it, then rise side by side up the gap on both faces, brighter stretches moving up along them, faster and warmer on the sunlit face, turning a soft amber toward the top. At the roof they turn out through the top band of louvres, away from the facade, and rise on into the sky as faint amber wisps that thin away. The panel shows how much the air warms on the sunlit face between the intake and the outlet, the street’s temperature, the heat both faces carry away and the sun on the glass.',
+	ko: '구름 없는 짙푸른 겨울 한낮, 길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들 사이에 서 있다. 낮게 뜬 해가 넓은 오른쪽 면에 정면으로 들고, 두 겹 유리 사이에 내린 밝은 블라인드가 햇빛을 받는다. 좁은 왼쪽 면은 옅은 그늘에 있다. 로비 앞 길거리에서 청회색 가는 선들이 모여들어 로비 위 루버 띠로 들어가고, 두 면 모두에서 그 틈을 따라 나란히 오른다. 선을 따라 밝은 마디가 위로 흘러가는데, 볕 받는 면에서 더 빠르고 더 따뜻하며, 위로 갈수록 부드러운 호박색으로 바뀐다. 지붕에 이르면 선들은 맨 위 루버 띠를 지나 외벽 바깥으로 꺾이고, 옅은 호박색 가닥이 되어 하늘로 오르며 흩어진다. 패널에는 볕 받는 면의 공기가 흡기구에서 배기구까지 얼마나 데워지는지, 길거리 기온, 두 면이 실어 내는 열, 유리에 닿는 햇볕이 표시된다.'
 };
