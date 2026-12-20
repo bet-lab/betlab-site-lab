@@ -81,9 +81,13 @@ const ALSO: Record<string, string[]> = { 소식: ['news/'] };
 /** The part of the menu the page at `path` is under, or -1 (the landing, the sign-in, the portal). */
 export function partOf(path: string) {
 	return MENU.findIndex(
-		(part) => part.pages.some((p) => within(path, p.path)) || (ALSO[part.label] ?? []).some((p) => path === p)
+		(part) =>
+			part.pages.some((p) => within(path, p.path)) || (ALSO[part.label] ?? []).some((p) => trial(path) === p)
 	);
 }
+
+/** A page with the trial layouts of a page set beside it (news/poc-a/, news/poc-a/<post>/) read as that page. */
+const trial = (path: string) => path.replace(/poc-[a-z]\/.*$/, '');
 
 /** The page of the menu the page at `path` is, or is under (a notice under the notices). */
 export function leafOf(path: string) {
