@@ -386,12 +386,14 @@ export const makeAITwin: MakePainter = (setup) => {
 	 * Whether a room with its edge fits the box: in the water and on the building 2 CSS px inside; on its way between
 	 * (θ π/8 … 7π/8, the fold's perspective widens it) no more than 4 px past the box's edge, a moment's sliver.
 	 * Looser, for a box too low for that (`loose` 1): the window alone, without its edge, in the box at rest and no
-	 * more than 6 px past it on the way; (2) its middle in the box, in the water and on the building.
+	 * more than 6 px past it on the way; (2) its middle in the box, in the water and on the building; (3) its middle
+	 * in the water in the box, the building above the box; (4) any room.
 	 */
 	const fits = (r: Room, loose = 0) => {
 		const P = [0, 0];
-		if (loose === 2) {
-			for (const th of [0, Math.PI]) {
+		if (loose >= 4) return true;
+		if (loose >= 2) {
+			for (const th of loose === 2 ? [0, Math.PI] : [0]) {
 				fold((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, th, P);
 				if (P[0] < 0 || P[0] > view!.W || P[1] < 0 || P[1] > view!.H) return false;
 			}
@@ -443,7 +445,7 @@ export const makeAITwin: MakePainter = (setup) => {
 		);
 		placed = placed.filter((round) => round[2].length > 0);
 		const near: Room[] = [];
-		for (const loose of [0, 1, 2]) {
+		for (const loose of [0, 1, 2, 3, 4]) {
 			if (placed.length || near.length) break;
 			for (const bay of Object.keys(G.bays) as BayId[])
 				for (let f = 0; f < G.rows.length; f++) {
