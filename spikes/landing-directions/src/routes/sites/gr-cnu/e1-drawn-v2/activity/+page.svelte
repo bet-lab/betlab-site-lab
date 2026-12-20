@@ -1,108 +1,154 @@
 <script lang="ts">
-	// 활동: the photographs the programme's staff post, newest first, each at its own shape in columns
-	// like a wall of prints. A press opens the print large with its few words; the keys and the two
-	// buttons step through the wall.
+	/** The sheet, keyboard and swipe gestures all follow the same newest-first sequence. */
 	import { tick } from 'svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import { POSTS } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, iso, own } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 
+	const photos = [...POSTS].sort((a, b) => b.date.localeCompare(a.date));
 	let at = $state(-1);
-	let box = $state<HTMLDialogElement>();
+	let box: HTMLDialogElement;
+	let opener: HTMLButtonElement;
+	let touch: Touch | undefined;
 	let lost = $state<Record<string, boolean>>({});
-	const openers: HTMLButtonElement[] = [];
+	const post = $derived(photos[at]);
 
-	const post = $derived(at >= 0 ? POSTS[at] : null);
-
-	/** the picture the dialog was opened from: focus goes back to it, wherever the visitor went inside */
-	let from = -1;
-
-	function show(i: number) {
+	/** Render the selected photo before the native dialog places focus on the close button. */
+	async function show(i: number, trigger: HTMLButtonElement) {
+		opener = trigger;
 		at = i;
-		from = i;
-		void tick().then(() => {
-			if (box && !box.open) box.showModal();
-		});
+		await tick();
+		box?.showModal();
 	}
-	function step(d: number) {
-		at = (at + d + POSTS.length) % POSTS.length;
+
+	/** Move one photo in either direction, wrapping at the ends. */
+	function step(delta: 1 | -1) {
+		at = (at + delta + photos.length) % photos.length;
 	}
+
+	/** Return to the original thumbnail, including after Escape and touch navigation. */
 	function closed() {
+		touch = undefined;
 		at = -1;
-		openers[from]?.focus();
+		opener?.focus({ preventScroll: true });
 	}
-	function key(e: KeyboardEvent) {
-		if (e.key === 'ArrowRight') step(1);
-		if (e.key === 'ArrowLeft') step(-1);
+
+	/** Leave browser shortcuts and native Escape handling intact. */
+	function key(event: KeyboardEvent) {
+		if (event.altKey || event.metaKey || event.ctrlKey) return;
+		if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+		event.preventDefault();
+		step(event.key === 'ArrowRight' ? 1 : -1);
+	}
+
+	/** Ignore small drags, vertical scrolls and multi-touch gestures. */
+	function swipe(event: TouchEvent) {
+		const start = touch;
+		touch = undefined;
+		const end = event.changedTouches[0];
+		if (!start || !end || end.identifier !== start.identifier || event.touches.length) return;
+		const dx = end.clientX - start.clientX;
+		const dy = end.clientY - start.clientY;
+		if (Math.abs(dx) > Math.max(48, Math.abs(dy) * 1.5)) step(dx < 0 ? 1 : -1);
 	}
 </script>
 
 <svelte:head>
 	<title>활동 — {SITE.name}</title>
-	<meta name="description" content="그린리모델링 인재양성 사업단의 답사 · 측정 · 리뷰 기록 사진." />
+	<meta name="description" content="그린리모델링 인재양성 사업단의 답사와 측정, 모형 제작과 리뷰 사진." />
 </svelte:head>
 
-<PageHead title={{ d: ['활동'], p: ['활동'] }} lead="답사와 측정, 모형과 리뷰. 한 학기 동안 건물을 들여다본 날들을 사진으로 남깁니다." />
+<PageHead title={{ d: ['활동'], p: ['활동'] }} lead="첫 답사부터 기말 리뷰까지, 한 학기의 사진 기록입니다." />
 
-<div class="body">
-	<ul class="wall">
-		{#each POSTS as p, i (p.id)}
+<div class="body gallery">
+	<ol class="wall" aria-label="활동 사진, 최신순">
+		{#each photos as p, i (p.id)}
 			<li>
-				<button type="button" bind:this={openers[i]} onclick={() => show(i)} aria-haspopup="dialog">
-					{#if !lost[p.id]}
-						<span class="pic" style:aspect-ratio={p.ratio}
-							><img src={own(p.photo)} alt={p.alt} loading={i < 4 ? 'eager' : 'lazy'} decoding="async" onerror={() => (lost[p.id] = true)} /></span
-						>
-					{/if}
+				<button type="button" onclick={(e) => show(i, e.currentTarget)} aria-haspopup="dialog">
+					<span class="pic" style:--ratio={p.ratio}>
+						{#if !lost[p.id]}
+							<img src={own(p.photo)} alt={p.alt} loading={i < 3 ? 'eager' : 'lazy'} decoding="async" onerror={() => (lost[p.id] = true)} />
+						{:else}
+							<span>{p.alt}</span>
+						{/if}
+					</span>
 					<span class="cap">
-						<span class="t">{p.title}</span>
 						<time class="num" datetime={iso(p.date)}>{p.date}</time>
+						<span class="t">{p.title}</span>
 					</span>
 				</button>
 			</li>
 		{/each}
-	</ul>
+	</ol>
 </div>
 
 <dialog
 	bind:this={box}
-	aria-label={post?.title ?? '활동 사진'}
+	aria-label="활동 사진 크게 보기"
 	onclose={closed}
 	onkeydown={key}
 	onclick={(e) => {
-		if (e.target === box) box?.close();
+		if (e.target === box) box.close();
 	}}
 >
 	{#if post}
-		<div class="lb">
-			<figure>
-				{#if !lost[post.id]}<img src={own(post.photo)} alt={post.alt} decoding="async" />{/if}
+		<div class="viewer">
+			<div class="controls">
+				<button type="button" class="close" onclick={() => box.close()}>닫기</button>
+				<button type="button" onclick={() => step(-1)}>이전 사진</button>
+				<span class="num">{at + 1} / {photos.length}</span>
+				<button type="button" onclick={() => step(1)}>다음 사진</button>
+			</div>
+			<figure
+				ontouchstart={(e) => (touch = e.touches.length === 1 ? e.touches[0] : undefined)}
+				ontouchcancel={() => (touch = undefined)}
+				ontouchend={swipe}
+			>
+				{#if !lost[post.id]}
+					{#key post.id}
+						<img src={own(post.photo)} alt={post.alt} decoding="async" onerror={() => (lost[post.id] = true)} />
+					{/key}
+				{:else}
+					<p>{post.alt}</p>
+				{/if}
 			</figure>
-			<div class="side">
+			<div class="caption" aria-live="polite" aria-atomic="true">
 				<time class="num" datetime={iso(post.date)}>{post.date}</time>
 				<h2>{post.title}</h2>
 				<p>{post.text}</p>
-				<div class="ctl">
-					<button type="button" onclick={() => step(-1)}>이전 사진</button>
-					<button type="button" onclick={() => step(1)}>다음 사진</button>
-					<button type="button" class="x" onclick={() => box?.close()}>닫기</button>
-				</div>
 			</div>
 		</div>
 	{/if}
 </dialog>
 
 <style>
+	.gallery.body {
+		padding-top: var(--gap-intro);
+		container-type: inline-size;
+	}
 	.wall {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		columns: 3 300px;
-		column-gap: clamp(20px, 2.4vw, 32px);
+		display: grid;
+		grid-template-columns: repeat(12, minmax(0, 1fr));
+		gap: clamp(36px, 4vw, 64px) clamp(16px, 1.65vw, 26px);
 	}
+	/* Keep a common print height in each row. Only the widths change with the original crops. */
 	.wall li {
-		break-inside: avoid;
-		margin-bottom: clamp(32px, 3.4vw, 48px);
+		grid-column: span 3;
+	}
+	.wall li:nth-child(12n + 3),
+	.wall li:nth-child(12n + 11) {
+		grid-column: span 6;
+	}
+	.wall li:nth-child(12n + 4),
+	.wall li:nth-child(12n + 9) {
+		grid-column: span 4;
+	}
+	.wall li:nth-child(12n + 5),
+	.wall li:nth-child(12n + 7) {
+		grid-column: span 5;
 	}
 	.wall button {
 		display: block;
@@ -116,49 +162,85 @@
 		cursor: zoom-in;
 	}
 	.pic {
-		display: block;
+		display: grid;
+		place-items: center;
+		grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+		width: 100%;
+		height: 30cqi;
 		overflow: hidden;
 		background: var(--paper-rule);
 	}
+	.pic span {
+		padding: 16px;
+	}
 	.pic img {
-		display: block;
 		width: 100%;
 		height: 100%;
+		min-height: 0;
 		object-fit: cover;
-		transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
 	}
-	.wall button:hover img {
-		transform: scale(1.03);
-	}
-	@media (prefers-reduced-motion: reduce) {
+	@media (prefers-reduced-motion: no-preference) {
+		.pic img {
+			transition: transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+		}
 		.wall button:hover img {
-			transform: none;
+			transform: scale(1.03);
 		}
 	}
 	.cap {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		gap: 16px;
-		margin-top: 12px;
-		font-size: var(--fs-small);
+		display: grid;
+		gap: 3px;
+		margin-top: 14px;
 	}
 	.cap .t {
+		font-size: clamp(17px, 1.4vw, 21px);
+		line-height: 1.42;
+		letter-spacing: -0.018em;
 		font-weight: var(--fw-item);
 		text-wrap: balance;
 	}
-	.wall button:hover .t {
-		text-decoration: underline;
-		text-decoration-thickness: 1px;
+	.wall button:is(:hover, :focus-visible) .t {
+		text-decoration: underline 1px var(--lamp-deep);
 		text-underline-offset: 0.3em;
-		text-decoration-color: var(--lamp-deep);
 	}
 	.cap time {
-		color: var(--paper-ink-3);
-		white-space: nowrap;
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		font-size: var(--fs-small);
+		color: var(--lamp-deep);
+	}
+	.cap time::after {
+		content: '';
+		flex: 1;
+		border-top: 1px solid var(--paper-rule);
+	}
+	@media (max-width: 1000px) {
+		.wall {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.wall li:nth-child(n) {
+			grid-column: auto;
+		}
+		.pic {
+			height: 46cqi;
+		}
+	}
+	@media (max-width: 600px) {
+		.wall {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.pic {
+			height: auto;
+			aspect-ratio: var(--ratio);
+		}
+	}
+	:global(html):has(dialog[open]),
+	:global(body):has(dialog[open]) {
+		overflow: hidden;
 	}
 	dialog {
-		width: min(100vw, 1280px);
+		width: min(94vw, 1320px);
 		max-width: 100vw;
 		max-height: 100dvh;
 		padding: 0;
@@ -166,86 +248,96 @@
 		background: var(--ground);
 		color: var(--ink);
 		font-family: var(--font);
+		overscroll-behavior: contain;
 	}
 	dialog::backdrop {
-		background: rgb(6 10 16 / 0.82);
+		background: rgb(6 10 16 / 0.88);
 	}
-	.lb {
+	.viewer {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) 300px;
-		max-height: 92dvh;
+		grid-template-rows: auto minmax(160px, 1fr) auto;
+		height: 94dvh;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	figure {
+		display: grid;
+		place-items: center;
+		grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 		margin: 0;
 		background: #070c13;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 0;
+		touch-action: pan-y pinch-zoom;
 	}
 	figure img {
-		display: block;
-		max-width: 100%;
-		max-height: 92dvh;
+		width: 100%;
+		height: 100%;
 		object-fit: contain;
 	}
-	.side {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		padding: 32px 28px;
+	.caption {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 4px 24px;
+		align-items: baseline;
+		padding: 20px var(--pad) 24px;
 	}
-	.side time {
+	.caption time {
+		grid-row: span 2;
+		color: var(--glow);
 		font-size: var(--fs-small);
-		color: var(--ink-3);
 	}
-	.side h2 {
-		font-size: 22px;
-	}
-	.side p {
-		color: var(--ink-2);
-		font-size: var(--fs-small);
-		line-height: 1.75;
-	}
-	.ctl {
-		margin-top: auto;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-	}
-	.ctl button {
-		font: inherit;
-		font-size: var(--fs-small);
+	.caption h2 {
+		font-size: clamp(18px, 1.65vw, 24px);
 		font-weight: var(--fw-ui);
-		color: var(--ink);
+	}
+	.caption p {
+		color: var(--ink-2);
+		font-size: var(--fs-menu);
+	}
+	.controls {
+		position: sticky;
+		top: 0;
+		display: flex;
+		align-items: center;
+		gap: clamp(6px, 2vw, 24px);
+		padding: 8px var(--pad);
+		background: var(--ground);
+		font-size: var(--fs-small);
+	}
+	.controls .num {
+		color: var(--glow);
+	}
+	.controls button {
 		background: none;
-		border: 1px solid var(--rule);
-		min-height: 40px;
-		padding: 0 14px;
+		border: 0;
+		padding: 0 5px;
+		min-height: 44px;
+		min-width: 44px;
+		font: inherit;
+		color: inherit;
 		cursor: pointer;
 	}
-	.ctl button:hover {
-		border-color: var(--ink-3);
+	.controls button:hover {
+		color: var(--glow);
 	}
-	.ctl .x {
+	.controls .close {
 		margin-left: auto;
+		order: 1;
 	}
-	@media (pointer: coarse) {
-		.ctl button {
-			min-height: 44px;
+	@media (max-width: 760px) {
+		dialog {
+			width: 100vw;
 		}
-	}
-	@media (max-width: 860px) {
-		.lb {
+		.viewer {
+			height: 100dvh;
+		}
+		.caption {
 			grid-template-columns: minmax(0, 1fr);
-			max-height: 100dvh;
-			overflow-y: auto;
+			padding: 16px var(--pad) max(24px, env(safe-area-inset-bottom));
 		}
-		figure img {
-			max-height: 62dvh;
+		.caption time {
+			grid-row: auto;
 		}
-		.side {
-			padding: 20px var(--pad) 28px;
+		.controls {
+			padding-top: max(8px, env(safe-area-inset-top));
 		}
 	}
 </style>

@@ -11,7 +11,9 @@
 	background: var(--paper);
 	color: var(--paper-ink);
 	--measure: 40em;
-	--gap-sec: clamp(72px, 8vw, 120px);
+	--gap-sec: clamp(56px, 6.5vw, 96px);
+	--gap-intro: clamp(24px, 3.2vw, 48px);
+	--anchor-offset: calc(var(--head-h) + 20px);
 }
 html:has(.dr.sub) {
 	background: var(--paper, #efece5);
@@ -19,17 +21,25 @@ html:has(.dr.sub) {
 .dr.sub main {
 	min-height: 60vh;
 }
+.dr.sub :where(main [id]) {
+	scroll-margin-top: var(--anchor-offset);
+}
+.dr.e1.sub .body :focus-visible {
+	outline-color: var(--lamp-deep);
+}
 /* the pages' paragraphs are short, two or three lines: even them out, so none ends on a word or two */
 .dr.sub main :is(p, dd) {
 	text-wrap: balance;
 }
 /* a page's body on the paper: the same width as the header's */
 .dr .body {
+	width: 100%;
 	max-width: var(--max);
 	margin: 0 auto;
 	padding: var(--gap-sec) var(--pad);
 	box-sizing: border-box;
 }
+.dr .body.index,
 .dr .body + .body {
 	padding-top: 0;
 }

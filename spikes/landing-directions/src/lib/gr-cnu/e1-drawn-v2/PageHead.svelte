@@ -1,8 +1,5 @@
 <script lang="ts">
-	// The head of every page under the landing, on the walk's dusk ground: the part it belongs to,
-	// small, then the title broken by hand and one paragraph. A pencil line is drawn under the title
-	// as the page opens — the same hand that drew over the neighbourhood on the landing. A page may lay
-	// one picture of the walk beside it, under a sheet of tracing paper.
+	/** A full-width masthead sharing the content measure, with an optional image and metadata. */
 	import type { Snippet } from 'svelte';
 	import Lines from './walk/Lines.svelte';
 	import type { Lines as LineSet } from './content.js';
@@ -26,35 +23,41 @@
 	let lost = $state(false);
 </script>
 
-<div class="head" class:pictured={picture && !lost}>
-	<div class="words">
-		{#if crumb}<a class="crumb" href={to(crumb.path)}>{crumb.label}</a>{/if}
-		<h1><Lines lines={title} /></h1>
-		<svg class="pencil" viewBox="0 0 320 10" preserveAspectRatio="none" aria-hidden="true">
-			<path d="M1 6.2 C 60 4.6, 120 5.8, 180 4.9 S 280 5.6, 319 4.4" pathLength="1" />
-		</svg>
-		{#if lead}<p class="lead">{lead}</p>{/if}
-		{@render children?.()}
+<div class="head">
+	<div class="frame" class:pictured={picture && !lost}>
+		<div class="words">
+			{#if crumb}<a class="crumb" href={to(crumb.path)}>{crumb.label}</a>{/if}
+			<h1><Lines lines={title} /></h1>
+			<svg class="pencil" viewBox="0 0 240 10" preserveAspectRatio="none" aria-hidden="true">
+				<path d="M1 6 Q44 4.7 96 5.3 T190 4.8 L239 4 M5 8 L8 1 M210 8 L213 1" pathLength="1" />
+			</svg>
+			{#if lead}<p class="lead summary">{lead}</p>{/if}
+			{@render children?.()}
+		</div>
+		{#if picture && !lost}
+			<figure class="pic">
+				<img src={picture.src} alt={picture.alt} style:object-position={picture.pos ?? '50% 50%'} decoding="async" onerror={() => (lost = true)} />
+			</figure>
+		{/if}
 	</div>
-	{#if picture && !lost}
-		<figure class="pic">
-			<img src={picture.src} alt={picture.alt} style:object-position={picture.pos ?? '50% 50%'} decoding="async" onerror={() => (lost = true)} />
-		</figure>
-	{/if}
 </div>
 
 <style>
 	.head {
 		background: var(--ground);
 		color: var(--ink);
+	}
+	.frame {
+		box-sizing: border-box;
+		max-width: var(--max);
+		margin-inline: auto;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: clamp(32px, 5vw, 80px);
+		gap: clamp(24px, 4vw, 56px);
 		align-items: end;
-		padding: calc(var(--head-h) + clamp(56px, 7vw, 104px)) var(--pad) clamp(56px, 6vw, 88px);
-		max-width: none;
+		padding: calc(var(--head-h) + clamp(26px, 3.8vw, 56px)) var(--pad) clamp(28px, 3.5vw, 50px);
 	}
-	.head.pictured {
+	.frame.pictured {
 		grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
 		padding-bottom: 0;
 		align-items: stretch;
@@ -63,10 +66,10 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		max-width: 44em;
+		max-width: 60em;
 	}
 	.pictured .words {
-		padding-bottom: clamp(56px, 6vw, 88px);
+		padding-bottom: clamp(36px, 4vw, 64px);
 		justify-content: flex-end;
 	}
 	.crumb {
@@ -75,25 +78,28 @@
 		color: var(--ink-2);
 		text-decoration: none;
 		padding: 6px 0;
-		margin-bottom: 14px;
+		margin-bottom: 8px;
 	}
 	.crumb:hover {
 		color: var(--glow);
 	}
 	h1 {
-		font-size: var(--fs-hero);
+		font-size: clamp(28px, 4.3vw, 54px);
+		font-weight: 510;
+		letter-spacing: -0.037em;
+		line-height: 1.25;
 	}
 	.pencil {
 		display: block;
-		width: min(320px, 70%);
+		width: clamp(108px, 17vw, 240px);
 		height: 10px;
-		margin: 22px 0 26px;
+		margin: clamp(10px, 1.2vw, 18px) 0;
 		overflow: visible;
 	}
 	.pencil path {
 		fill: none;
 		stroke: var(--glow);
-		stroke-width: 1.3;
+		stroke-width: 1;
 		stroke-linecap: round;
 		vector-effect: non-scaling-stroke;
 		stroke-dasharray: 1;
@@ -113,7 +119,9 @@
 	}
 	.lead {
 		color: var(--ink-2);
-		max-width: 36em;
+		max-width: 39em;
+		font-size: clamp(15px, 1.28vw, 18px);
+		line-height: 1.65;
 	}
 	.pic {
 		margin: 0;
@@ -139,7 +147,7 @@
 		pointer-events: none;
 	}
 	@media (max-width: 860px) {
-		.head.pictured {
+		.frame.pictured {
 			grid-template-columns: minmax(0, 1fr);
 		}
 		.pictured .words {

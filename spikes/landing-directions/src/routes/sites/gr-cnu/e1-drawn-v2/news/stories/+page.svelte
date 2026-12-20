@@ -1,5 +1,5 @@
 <script lang="ts">
-	// 뉴스: the newest story large, the rest two to a row.
+	/** The newest story leads, followed by a pair of features and shorter reads. */
 	import NewsTabs from '#lib/gr-cnu/e1-drawn-v2/NewsTabs.svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import StoryCard from '#lib/gr-cnu/e1-drawn-v2/StoryCard.svelte';
@@ -16,11 +16,10 @@
 
 <PageHead
 	title={{ d: ['뉴스'], p: ['뉴스'] }}
-	crumb={{ label: '소식', path: 'news/' }}
-	lead="한 건물을 두고 공간과 에너지를 함께 들여다본 날들의 기록입니다."
+	lead="답사에서 설계까지, 과정생들이 건물을 읽고 고친 이야기입니다."
 />
 
-<div class="body">
+<div class="body index">
 	<NewsTabs here="stories" />
 	<StoryCard story={first} big lazy={false} />
 	<ul class="grid">
@@ -39,7 +38,13 @@
 	}
 	@media (min-width: 1200px) {
 		.grid {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+		}
+		.grid li {
+			grid-column: span 2;
+		}
+		.grid li:nth-child(-n + 2) {
+			grid-column: span 3;
 		}
 	}
 	@media (max-width: 640px) {

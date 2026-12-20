@@ -29,7 +29,7 @@
 	<meta name="description" content={s.excerpt} />
 </svelte:head>
 
-<PageHead title={{ d: head, p: head }} crumb={{ label: '뉴스', path: 'news/stories/' }}>
+<PageHead title={{ d: head, p: [s.title] }} lead={s.excerpt} crumb={{ label: '뉴스', path: 'news/stories/' }}>
 	<time class="date num" datetime={iso(s.date)}>{s.date}</time>
 </PageHead>
 
@@ -41,7 +41,6 @@
 		</figure>
 	{/if}
 	<div class="text">
-		<p class="ex">{s.excerpt}</p>
 		{#each s.body as p (p)}<p>{p}</p>{/each}
 	</div>
 </article>
@@ -55,7 +54,11 @@
 </section>
 
 <style>
+	article.body {
+		padding-top: var(--gap-intro);
+	}
 	.date {
+		margin-top: 18px;
 		font-size: var(--fs-small);
 		color: var(--ink-2);
 	}
@@ -79,18 +82,12 @@
 	}
 	.text {
 		max-width: var(--measure);
-		margin-left: clamp(0px, 16vw, 240px);
+		margin-inline: auto;
 		display: flex;
 		flex-direction: column;
 		gap: 20px;
-		font-size: 17px;
+		font-size: clamp(17px, 1.4vw, 20px);
 		line-height: 1.85;
-	}
-	.ex {
-		font-size: 19px;
-		font-weight: var(--fw-ui);
-		line-height: 1.7;
-		color: var(--paper-ink);
 	}
 	.others ul {
 		list-style: none;
@@ -99,11 +96,6 @@
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: clamp(24px, 3vw, 48px);
-	}
-	@media (max-width: 860px) {
-		.text {
-			margin-left: 0;
-		}
 	}
 	@media (max-width: 640px) {
 		.others ul {
