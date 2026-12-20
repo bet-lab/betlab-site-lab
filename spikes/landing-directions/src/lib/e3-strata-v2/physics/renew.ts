@@ -10,6 +10,7 @@ import { makeRenewDepth } from './renew-depth.js';
 import { makeRenewWarm } from './renew-warm.js';
 import { makeRenewDust } from './renew-dust.js';
 import { makeRenewNetO } from './renew-net-o.js';
+import { makeRenewNetQ } from './renew-net-q.js';
 import { makeRenewNetP } from './renew-net-p.js';
 
 type Place = { houses: number[][]; top: number; pipe: number; bottom: number; risers: number[] };
@@ -50,6 +51,7 @@ export const makeRenew: MakePainter = (setup) => {
 	if (setup.layer !== 'line' && setup.trial === 'm') return makeRenewWarm(setup);
 	if (setup.layer !== 'line' && setup.trial === 'n') return makeRenewDust(setup);
 	if (setup.layer !== 'line' && setup.trial === 'o') return makeRenewNetO(setup);
+	if (setup.layer !== 'line' && setup.trial === 'q') return makeRenewNetQ(setup);
 	if (setup.layer !== 'line' && setup.trial === 'p') return makeRenewNetP(setup);
 	if (setup.layer !== 'line') return makeGround(setup);
 	const { front, frame } = setup;
