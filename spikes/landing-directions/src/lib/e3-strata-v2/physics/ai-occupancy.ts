@@ -3,21 +3,23 @@
 // The photograph has no one in it; the people are drawn only by what they leave on the ground.
 //
 // People cross the square to the entrance and later come out again. What the building's sensors see is
-// drawn in ink: each walker's steps, laid on the paving in its perspective and fading behind them (the
-// newest, darkest, is where the walker is). What the model makes of it is drawn in the one accent:
+// drawn in ink: each walker's steps, laid on the paving in its perspective (a sole a quarter larger than a
+// foot's, so that it is seen from across the square) and fading behind them, the newest darkest. What the
+// model makes of it is drawn in the one accent, the room's own warm light:
 // - a moment after a walker's steps come into the box (timed from where the box's crop lets them in), the
-//   model guesses where they are going: a line of fine dots on the ground from the walker to the door, then
-//   on from the door up the pier beside the entrance and along a floor to under one room (the route behind
-//   the facade, at the floors' own levels), held a moment and let go;
-// - that room is made ready before the walker reaches the door: its glass takes a soft warm light,
-//   brightest under the ceiling, screened over the photograph's own glass (the photograph is drawn under it
-//   here, as the canvas cannot blend with the picture beneath it);
-// - the guess on the ground is used up as the walker walks it (the dots behind them go);
-// - when someone comes out of the door, the room they were in cools back to clear glass.
+//   model guesses where they are going: a line of fine dots on the ground from just ahead of the walker to
+//   the door, used up as the walker walks it;
+// - as the dots reach the door, the room the walker is going to is made ready, well before they reach the
+//   door: light comes on under its ceiling and spreads down into the room (screened over the photograph's own
+//   glass; the photograph is drawn under it here, as the canvas cannot blend with the picture beneath it);
+// - once its walker is in, the room keeps a lower light, so that the room being made ready is the brightest;
+// - when someone comes out of the door, the room they were in goes back to clear glass.
+// The other windows sit a tone darker than the photograph, so that a room's light is seen from across the
+// screen without being made brighter or more coloured.
 // Everything is laid in the photograph's own space: the ground through the camera the photograph was
 // measured for (its horizon, the vanishing point of the paving's joints, the tree pits' squares), the
-// building on its facade plane (its window grid and floor heights); the trees' trunks stand in front of
-// the ground's marks. The day runs as a loop of PERIOD seconds: four people come in and four go out.
+// building on its facade plane (its window grid); the trees' trunks stand in front of the ground's marks.
+// The day runs as a loop of PERIOD seconds: four people come in and four go out.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { ownMedia } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
@@ -40,6 +42,7 @@ const CAMS: Record<FrameId, Cam> = {
  * upright members across the glass of the rooms' bays, alike on every floor: never warmed.
  */
 type Floor = 2 | 3 | 4 | 5;
+const FLOORS: readonly Floor[] = [2, 3, 4, 5];
 type Face = {
 	bays: readonly (readonly [number, number])[];
 	glass: Record<Floor, readonly [number, number]>;
@@ -115,22 +118,24 @@ const FACES: Record<FrameId, Face> = {
 };
 
 /** the rooms made ready: floor and bay (counted from the left), in the inner bays (a near-square box cuts the
- * outer ones). A box too low for a room's floor brings the room down its bay to the highest floor in view. */
+ * outer ones), each on the side its walker comes from; the one the still shows is on the first floor up, beside
+ * the entrance, so that the eye goes from the steps through the door to it. A box too low for a room's floor
+ * brings the room down its bay to the highest floor in view. */
 const ROOMS: readonly (readonly [Floor, number])[] = [
-	[5, 1],
-	[4, 3],
-	[3, 1],
-	[5, 3]
+	[4, 1],
+	[5, 3],
+	[2, 3],
+	[3, 1]
 ];
 
 type W2 = readonly [number, number];
 /** the ways across the square, m: across (right +) and out from the facade, through the door at (0, 0.3) */
 const DOOR: W2 = [0, 0.3];
 const WAYS: readonly (readonly W2[])[] = [
-	// in: from the near left, the far right, the near right, the far left
+	// in: from the near left, the far right, from the viewer's side straight to the door, the far left
 	[[-10, 25], [-6.5, 18], [-3, 10], [-0.8, 4], DOOR],
 	[[24, 12], [15, 9], [7, 5.5], [2, 2.5], DOOR],
-	[[8, 27], [5.5, 19], [2.6, 11], [0.6, 4], DOOR],
+	[[4.5, 31], [3.2, 22], [1.7, 13], [0.5, 5], DOOR],
 	[[-24, 14], [-15, 10.5], [-7, 6], [-2, 2.6], DOOR],
 	// out: to the near right, the far left, the near left, the far right
 	[DOOR, [0.8, 4], [3.5, 11], [7, 19], [10.5, 27]],
@@ -160,43 +165,61 @@ const ROOM_OUT = ROOMS.map((_, r) => MOVES.find((m) => m.out && m.room === r)!.a
 /** walking pace, m/s (the day runs faster than the clock) */
 const PACE = 2.6;
 /** the model's guess comes LEAD s after a walker's first step in the box (not before GUESS s into the walk,
- * and at least AHEAD s before they reach the door): the ground's dots, then the route, then the room */
+ * and at least AHEAD s before they reach the door), and its dots run out to the door over SWEEP s */
 const GUESS = 1.6;
-const LEAD = 1.2;
+const LEAD = 0.6;
 const AHEAD = 3.2;
-const SWEEP_GROUND = 0.8;
-const SWEEP_ROUTE = 1.2;
+const SWEEP = 0.7;
 /** the least time (s) by which the room starts to warm before its walker reaches the door */
-const BEFORE = 0.5;
-/** the route up the building stays HOLD s once drawn, then fades over FADE s */
-const HOLD = 3;
-const FADE = 1.6;
-/** a room warms over RISE s once its route is drawn, and cools over FALL s once its walker comes out */
-const RISE = 4.2;
+const BEFORE = 1;
+/** a room warms over RISE s once the guess reaches the door; SETTLE_AFTER s after its walker is in, it settles
+ * over SETTLE s to KEPT of its light; it goes back to clear glass over FALL s once its walker comes out */
+const RISE = 2.4;
+const SETTLE_AFTER = 0.8;
+const SETTLE = 1.6;
+const KEPT = 0.28;
 const FALL = 3.2;
-/** a step on the ground fades over TRAIL s */
-const TRAIL = 5;
-/** the still (reduced motion): this walker on their way, its route drawn and its room warming; the room the
- * one before has just reached; and someone going out, whose room has cooled */
+/** a step on the ground fades over TRAIL s, from STEP_A */
+const TRAIL = 8;
+const STEP_A = 0.8;
+/** the still (reduced motion): this walker on their way, half across the square, the guess's dots ahead of
+ * them and their room lit STILL_WARM s after the guess reached the door; the room the one before has
+ * reached, at its kept light; and someone going out, whose room has gone back to clear glass */
 const STILL_MOVE = 4;
+const STILL_WARM = 1.9;
 
-/** steps, m: their spacing, length, width, offset to either side; the guess's dot spacing and radius */
+/** steps, m: their spacing, the offset of each foot to its side, a sole's length and width (a quarter larger
+ * than a foot's), and the least half-size a sole is drawn at (box px: the ground is seen almost edge on); a
+ * sole drawn at least SHAPE px across (half) has its shape, the ball and the heel (each its centre along the
+ * foot and half its length, as shares of the sole's length, and half its width, of the sole's width), its toes
+ * turned out by TOE_OUT (rad) */
 const STEP = 0.72;
-const STEP_LEN = 0.22;
-const STEP_W = 0.06;
-const STEP_SIDE = 0.12;
+const STEP_SIDE = 0.17;
+const SOLE_LEN = 0.34;
+const SOLE_W = 0.125;
+const SOLE_MIN: W2 = [2.1, 1.05];
+const SHAPE = 2.2;
+const LOBES: readonly (readonly [number, number, number])[] = [
+	[0.155, 0.345, 0.5],
+	[-0.293, 0.207, 0.377]
+];
+const TOE_OUT = 0.1;
 const DOT = 0.9;
-const DOT_R = 0.075;
-/** the route's dots on the facade, m: spacing and radius */
-const ROUTE_DOT = 0.75;
-const ROUTE_R = 0.07;
+const DOT_R = 0.09;
+/** the other windows: a tone darker (the share of a cool dark laid over their glass) */
+const DIM = 0.16;
 
-const INK = (a: number) => `rgba(58,72,86,${a.toFixed(3)})`;
+const INK = (a: number) => `rgba(40,50,62,${a.toFixed(3)})`;
 const ACC = (a: number) => `rgba(206,118,62,${a.toFixed(3)})`;
-/** a room's warmth (0–1 a channel), screened over its glass: its strength under the ceiling and at the sill */
-const WARM = [250 / 255, 182 / 255, 72 / 255] as const;
+/** a room's light (0–1 a channel, a warm white), screened over its glass: how much it lifts the panes (as a
+ * share of what is left above their middle brightness), its strength under the ceiling and at the sill, how
+ * fast it falls from the one to the other, and how much less it is at the glass's sides */
+const WARM = [255 / 255, 196 / 255, 120 / 255] as const;
+const WARM_LIFT = 0.55;
 const WARM_TOP = 1;
-const WARM_FOOT = 0.5;
+const WARM_FOOT = 0.45;
+const WARM_FALL = 1.4;
+const WARM_SIDE = 0.2;
 
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const ease = (x: number) => {
@@ -281,56 +304,60 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 		const Z = Math.max(0.6, cam.D - d);
 		return [bx(cam.cx + (cam.f * u) / Z), by(cam.hy + (cam.f * cam.H) / Z), (cam.f / Z) * k];
 	};
-	/** px per metre on the facade (photograph px) */
-	const pxm = cam.f / cam.D;
-
-	/** a room's route from the door, up the pier beside the entrance on its side, and along its floor to
-	 * under its window (photograph px) */
-	const piers = [(face.bays[1][1] + face.bays[2][0]) / 2, (face.bays[2][1] + face.bays[3][0]) / 2];
-	const routeOf = (floor: Floor, bay: number) => {
-		const [x0, x1] = face.bays[bay];
-		const mid = (x0 + x1) / 2;
-		const pier = piers[bay < 2 ? 0 : 1];
-		const foot = cam.hy + (cam.f * cam.H) / cam.D - 0.25 * pxm;
-		const lv = face.level[floor];
-		const pts: W2[] = [
-			[cam.cx, foot],
-			[pier, foot],
-			[pier, lv],
-			[mid, lv]
-		];
-		// dots every ROUTE_DOT m along it
-		const dots: W2[] = [];
-		for (let i = 0; i < pts.length - 1; i++) {
-			const [ax, ay] = pts[i];
-			const [cx, cy] = pts[i + 1];
-			const n = Math.max(1, Math.round(Math.hypot(cx - ax, cy - ay) / (ROUTE_DOT * pxm)));
-			for (let j = i === 0 ? 1 : 0; j < n; j++) dots.push([ax + ((cx - ax) * j) / n, ay + ((cy - ay) * j) / n]);
-		}
-		dots.push(pts[pts.length - 1]);
-		return dots;
-	};
-	/** the floor each room is on in this box, and its route (none when no floor of its bay is in the box) */
+	/** the floor each room is on in this box (none when no floor of its bay is in the box) */
 	let floors: (Floor | null)[] = ROOMS.map(([f]) => f);
-	let routes: (W2[] | null)[] = ROOMS.map(([f, bay]) => routeOf(f, bay));
 	/** when, into each walk coming in, the model guesses (s): set for the box, from where the walker comes in
 	 * (never, for one whose steps never come into the box) */
 	let go = MOVES.map(() => GUESS);
-	/** how long each guess takes to draw out, as a share of SWEEP_GROUND and SWEEP_ROUTE: less for a walk that
-	 * is short in the box, so its room still starts to warm before its walker is at the door */
+	/** how long each guess takes to draw out, as a share of SWEEP: less for a walk that is short in the box, so
+	 * its room still starts to warm well before its walker is at the door */
 	let span = MOVES.map(() => 1);
 	let stillT = 22;
 
-	/** the two ends, in the box, of the i-th step of a walk, made s m along it (left and right feet in turn) */
-	const footprint = (L: (typeof lines)[number], i: number, s: number) => {
+	/** the i-th step of a walk, made s m along it (left and right feet in turn): its sole's centre in the box and
+	 * its half-sizes there (across and up the screen), the ground's depth taken as seen from the camera */
+	const sole = (L: (typeof lines)[number], i: number, s: number): [number, number, number, number] => {
 		const [u, d, du, dd] = along(L, s);
 		const side = (i % 2 ? 1 : -1) * STEP_SIDE;
 		const pu = u - dd * side;
 		const pd = d + du * side;
-		return [
-			g(pu - (du * STEP_LEN) / 2, pd - (dd * STEP_LEN) / 2),
-			g(pu + (du * STEP_LEN) / 2, pd + (dd * STEP_LEN) / 2)
-		];
+		const [x, y, sc] = g(pu, pd);
+		// a metre on the ground in depth is H/Z of a metre across, on the screen
+		const fy = cam.H / Math.max(0.6, cam.D - pd);
+		const rx = (sc / 2) * Math.hypot(du * SOLE_LEN, dd * SOLE_W);
+		const ry = ((sc * fy) / 2) * Math.hypot(dd * SOLE_LEN, du * SOLE_W);
+		return [x, y, Math.max(SOLE_MIN[0], rx), Math.max(SOLE_MIN[1], ry)];
+	};
+	/** lays the i-th step's sole on the path: its shape in the ground's perspective when it is large enough to be
+	 * seen, else an ellipse of the least size */
+	const printSole = (ctx: CanvasRenderingContext2D, L: (typeof lines)[number], i: number, s: number) => {
+		const [x, y, rx, ry] = sole(L, i, s);
+		if (rx < SHAPE) {
+			ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+			return;
+		}
+		const [u, d, du, dd] = along(L, s);
+		const left = i % 2 ? 1 : -1;
+		const pu = u - dd * left * STEP_SIDE;
+		const pd = d + du * left * STEP_SIDE;
+		// the foot's own forward and sideways, its toes turned out (toward its own side of the way)
+		const c = Math.cos(TOE_OUT * left);
+		const sn = Math.sin(TOE_OUT * left);
+		const fu = du * c - dd * sn;
+		const fd = dd * c + du * sn;
+		const su = -fd;
+		const sd = fu;
+		for (const [o, a, b] of LOBES) {
+			for (let j = 0; j <= 16; j++) {
+				const th = (j / 16) * Math.PI * 2;
+				const ca = (o + Math.cos(th) * a) * SOLE_LEN;
+				const cb = Math.sin(th) * b * SOLE_W;
+				const [px, py] = g(pu + fu * ca + su * cb, pd + fd * ca + sd * cb);
+				if (j) ctx.lineTo(px, py);
+				else ctx.moveTo(px, py);
+			}
+			ctx.closePath();
+		}
 	};
 	/** whether a room's glass and the floor under it are in the box: whole, or (for a box too small for any whole
 	 * floor of that bay) with the glass cut at the box's edge but most of its width and height in */
@@ -349,23 +376,27 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 		const inBox = ([x, y]: number[]) => x >= 2 && x <= v.W - 2 && y >= 2 && y <= v.H - 2;
 		let s = STEP * 0.5;
 		for (let i = 0; s < L.len; i++, s += STEP) {
-			const [p, q] = footprint(L, i, s);
-			if (inBox(p) && inBox(q)) break;
+			const [x, y, rx, ry] = sole(L, i, s);
+			if (inBox([x - rx, y - ry]) && inBox([x + rx, y + ry])) break;
 		}
 		if (s >= L.len) return Infinity;
 		const enter = s / paces[way];
 		return Math.max(GUESS, Math.min(enter + LEAD, Math.max(enter + 0.3, WALK[way] - AHEAD)));
 	};
 
-	/** how warm each room is (0–1) at a time of the loop: from its walker's guess until its walker comes out */
+	/** how warm each room is (0–1) at a time of the loop: from when its walker's guess reaches the door, full
+	 * until a moment after its walker is in, then kept lower, until its walker comes out */
 	const warm = (room: number, t: number) => {
 		const i = ROOM_IN[room];
 		if (!Number.isFinite(go[i])) return 0;
-		const start = MOVES[i].at + go[i] + (SWEEP_GROUND + SWEEP_ROUTE * 0.6) * span[i];
+		const m = MOVES[i];
+		const start = m.at + go[i] + SWEEP * span[i];
 		const hold = mod(ROOM_OUT[room] - start, PERIOD);
+		const kept = m.at + WALK[m.way] + SETTLE_AFTER - start;
+		const level = (x: number) => ease(x / RISE) * (1 - (1 - KEPT) * ease((x - kept) / SETTLE));
 		const tau = mod(t - start, PERIOD);
-		if (tau < hold) return ease(tau / RISE);
-		return 1 - ease((tau - hold) / FALL);
+		if (tau < hold) return level(tau);
+		return level(hold) * (1 - ease((tau - hold) / FALL));
 	};
 
 	const clipGround = (ctx: CanvasRenderingContext2D) => {
@@ -376,10 +407,10 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 		ctx.clip('evenodd');
 	};
 
-	// the warmed glass. The canvas lies over the picture and cannot blend with it, so each room's glass is drawn
-	// here from the same photograph, with the warmth screened over its panes only (not their dark frames, the
-	// shaded head of the opening or the stone), brightest under the ceiling; that is laid over the picture at
-	// the warmth's strength w, which gives the picture screened with w of the warmth. Made once for the box.
+	// the lit glass. The canvas lies over the picture and cannot blend with it, so each room's glass is drawn
+	// here from the same photograph, with the room's light screened over its panes (not the window's frames),
+	// brightest under the ceiling; that is laid over the picture at the light's strength w, which gives the
+	// picture screened with w of the light. Made once for the box.
 	const doc = typeof document !== 'undefined';
 	let photo: HTMLImageElement | null = null;
 	/** the moment last drawn, drawn again when the photograph comes (the still is drawn only once) */
@@ -420,46 +451,45 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 		cx.drawImage(photo, ((X0 - view.ox) / view.dw) * nw, ((Y0 - view.oy) / view.dh) * nh, ((X1 - X0) / view.dw) * nw, ((Y1 - Y0) / view.dh) * nh, 0, 0, pw, ph);
 		const px = cx.getImageData(0, 0, pw, ph);
 		const q = px.data;
-		const lum = new Float32Array(pw * ph);
+		// a light inside the room adds to what the glass reflects, over the whole pane: the screen lifts a dark
+		// pane further than a light one, so it is laid by as much as the panes' middle brightness asks (each
+		// floor's glass reflects differently, the lowest darkest)
 		const hist = new Uint32Array(64);
-		for (let o = 0, n = 0; n < lum.length; n++, o += 4) {
-			lum[n] = (0.2126 * q[o] + 0.7152 * q[o + 1] + 0.0722 * q[o + 2]) / 255;
-			hist[Math.min(63, Math.floor(lum[n] * 64))]++;
-		}
-		// the panes are most of the opening: its middle brightness is theirs (each floor's glass reflects
-		// differently, the lowest darkest). Warmed: about that brightness, not the darker frames or the lighter
-		// stone; and by as much on a dark pane as on a light one (a screen lifts a dark one further)
+		for (let o = 0; o < q.length; o += 4) hist[Math.min(63, Math.floor(((0.2126 * q[o] + 0.7152 * q[o + 1] + 0.0722 * q[o + 2]) / 255) * 64))]++;
 		let m = 0;
 		for (let b = 0, n = 0; b < 64; b++) {
 			n += hist[b];
-			if (n >= lum.length / 2) {
+			if (n >= (pw * ph) / 2) {
 				m = (b + 0.5) / 64;
 				break;
 			}
 		}
-		const lift = Math.min(1, 0.4 / Math.max(0.05, 1 - m));
+		const lift = Math.min(1, WARM_LIFT / Math.max(0.05, 1 - m));
 		const band = (e0: number, e1: number, x: number) => ease((x - e0) / (e1 - e0));
-		// not the window's upright frames (a dark pane's frames are as light as it, and the mask lets them in)
+		// not the window's frames: its upright members, and its head and sill (soft, at the photograph's own
+		// px); a little less toward the glass's sides, as a light within the room falls off toward its walls
 		const open = new Float32Array(pw);
 		for (let xx = 0; xx < pw; xx++) {
 			const fx = (X0 + (xx + 0.5) / d - view.ox) / k;
 			let o = 1;
 			for (const [a0, a1] of face.frames[bay] ?? []) o *= 1 - band(a0 - 2, a0 + 1, fx) * (1 - band(a1 - 1, a1 + 2, fx));
-			open[xx] = o;
+			const h = clamp((X0 + (xx + 0.5) / d - x0) / (x1 - x0)) * 2 - 1;
+			open[xx] = o * (1 - WARM_SIDE * h * h);
 		}
+		const ty0 = (y0 - view.oy) / k;
+		const ty1 = (y1 - view.oy) / k;
+		// under the ceiling (all a pane shows of the room from below is its ceiling and the top of its back
+		// wall), falling off down into the room
 		for (let yy = 0; yy < ph; yy++) {
-			const v = clamp((Y0 + (yy + 0.5) / d - y0) / (y1 - y0));
-			const top = lift * (WARM_TOP + (WARM_FOOT - WARM_TOP) * v);
+			const fy = (Y0 + (yy + 0.5) / d - view.oy) / k;
+			const v = clamp((fy - ty0) / (ty1 - ty0));
+			const top = lift * (WARM_FOOT + (WARM_TOP - WARM_FOOT) * (1 - v) ** WARM_FALL) * band(ty0 + 1, ty0 + 4, fy) * (1 - band(ty1 - 4, ty1 - 1, fy));
 			for (let xx = 0; xx < pw; xx++) {
 				const o = (yy * pw + xx) * 4;
-				const r = q[o] / 255;
-				const gg = q[o + 1] / 255;
-				const b = q[o + 2] / 255;
-				const l = lum[yy * pw + xx];
-				const a = top * open[xx] * band(m - 0.17, m - 0.08, l) * (1 - band(m + 0.08, m + 0.16, l));
-				q[o] = 255 * (r + a * WARM[0] * (1 - r));
-				q[o + 1] = 255 * (gg + a * WARM[1] * (1 - gg));
-				q[o + 2] = 255 * (b + a * WARM[2] * (1 - b));
+				const a = top * open[xx];
+				q[o] += a * WARM[0] * (255 - q[o]);
+				q[o + 1] += a * WARM[1] * (255 - q[o + 1]);
+				q[o + 2] += a * WARM[2] * (255 - q[o + 2]);
 			}
 		}
 		cx.putImageData(px, 0, 0);
@@ -485,9 +515,18 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 		ctx.restore();
 		if (!view || view.W < 2 || view.H < 2) return;
 		ctx.save();
-		ctx.lineCap = 'round';
 
-		// the rooms: warmth over the glass as a soft light, brightest under the ceiling, no edge of its own
+		// the other windows a tone darker; each room's light is laid over its own
+		ctx.fillStyle = `rgba(22,30,40,${DIM})`;
+		ctx.beginPath();
+		for (const [x0, x1] of face.bays)
+			for (const f of FLOORS) {
+				const [y0, y1] = face.glass[f];
+				ctx.rect(bx(x0), by(y0), bx(x1) - bx(x0), by(y1) - by(y0));
+			}
+		ctx.fill();
+
+		// the rooms: light over the glass, brightest under the ceiling, no edge of its own
 		if (!glowsMade && photo) makeGlows();
 		glows.forEach((gl, r) => {
 			const w = warm(r, t);
@@ -496,33 +535,6 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 			ctx.drawImage(gl.c, gl.X0, gl.Y0, gl.X1 - gl.X0, gl.Y1 - gl.Y0);
 		});
 		ctx.globalAlpha = 1;
-
-		// the guess's route up the building, for those coming in: drawn from the door to the room, held, gone
-		MOVES.forEach((m, mi) => {
-			if (m.out) return;
-			const tau = mod(t - m.at, PERIOD);
-			const sweep = SWEEP_ROUTE * span[mi];
-			const t0 = go[mi] + SWEEP_GROUND * span[mi];
-			if (tau < t0 || tau > t0 + sweep + HOLD + FADE) return;
-			const dots = routes[m.room];
-			if (!dots) return;
-			const n = dots.length;
-			const shown = clamp((tau - t0) / sweep) * n;
-			const a = 0.8 * (1 - ease((tau - t0 - sweep - HOLD) / FADE));
-			if (a <= 0.01) return;
-			const r = Math.max(1, ROUTE_R * pxm * k);
-			ctx.fillStyle = ACC(a);
-			ctx.beginPath();
-			for (let i = 0; i < n; i++) {
-				const f = clamp(shown - i);
-				if (f <= 0) break;
-				const x = bx(dots[i][0]);
-				const y = by(dots[i][1]);
-				ctx.moveTo(x + r * f, y);
-				ctx.arc(x, y, r * f, 0, Math.PI * 2);
-			}
-			ctx.fill();
-		});
 
 		// the ground: steps and the guess, behind the trunks
 		ctx.save();
@@ -535,39 +547,36 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 			if (tau > walk + TRAIL) return;
 			const now = Math.min(tau, walk) * pace;
 			// the steps, each fading from when it was made
-			ctx.strokeStyle = INK(1);
+			ctx.fillStyle = INK(1);
 			for (let i = 0, s = STEP * 0.5; s < now; i++, s += STEP) {
 				const age = tau - s / pace;
-				const a = 0.36 * (1 - clamp(age / TRAIL)) ** 1.6;
+				const a = STEP_A * (1 - clamp(age / TRAIL)) ** 1.1;
 				if (a < 0.02) continue;
-				const [p, q] = footprint(L, i, s);
 				ctx.globalAlpha = a;
-				ctx.lineWidth = Math.max(0.6, STEP_W * p[2]);
 				ctx.beginPath();
-				ctx.moveTo(p[0], p[1]);
-				ctx.lineTo(q[0], q[1]);
-				ctx.stroke();
+				printSole(ctx, L, i, s);
+				ctx.fill();
 			}
 			ctx.globalAlpha = 1;
 			// the guess: dots from just ahead of the walker to the door, drawn out once, used up as they walk
 			const at = go[mi];
 			if (!m.out && tau > at && tau < walk) {
-				const reach = clamp((tau - at) / (SWEEP_GROUND * span[mi]));
+				const reach = clamp((tau - at) / (SWEEP * span[mi]));
 				const from = now + DOT;
 				const to = from + (L.len - 0.2 - from) * reach;
-				ctx.fillStyle = ACC(0.75 * ease((tau - at) / 0.5));
+				ctx.fillStyle = ACC(0.85 * ease((tau - at) / 0.5));
 				ctx.beginPath();
 				for (let s = Math.ceil(from / DOT) * DOT; s <= to; s += DOT) {
 					const [u, d] = along(L, s);
 					const [x, y, sc] = g(u, d);
-					const rx = Math.max(0.9, DOT_R * sc);
+					const rx = Math.max(1.1, DOT_R * sc);
 					// toward the door the dots close up in depth until they run into a line: there keep every 2nd, 4th…
 					// dot, counted along the way (not from the walker), so the dots kept stay put as the walker uses them
 					const [nu, nd] = along(L, Math.min(L.len, s + DOT));
 					const [nx, ny] = g(nu, nd);
 					const gap = Math.hypot(nx - x, ny - y);
 					let stride = 1;
-					while (stride < 16 && gap * stride < Math.max(3.5, 3.2 * rx)) stride *= 2;
+					while (stride < 16 && gap * stride < Math.max(3.2, 2.8 * rx)) stride *= 2;
 					if (Math.round(s / DOT) % stride) continue;
 					const ry = Math.max(0.55, rx * Math.min(1, (cam.H / Math.max(0.6, cam.D - d)) * 2.2));
 					ctx.moveTo(x + rx, y);
@@ -589,32 +598,26 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 					for (let f = floor; f >= 2; f--) if (seen(v, f as Floor, bay, whole)) return f as Floor;
 				return null;
 			});
-			routes = ROOMS.map(([, bay], r) => {
-				const f = floors[r];
-				return f === null ? null : routeOf(f, bay);
-			});
 			glowsMade = false;
 			if (photo) makeGlows();
 			go = MOVES.map((m) => (m.out ? GUESS : guessAt(v, m.way)));
-			// a guess left too little of its walk to warm the room before the door is drawn out quicker, down to a
-			// third of its time; one that cannot be even so is not made
-			const need = SWEEP_GROUND + SWEEP_ROUTE * 0.6;
+			// a guess left too little of its walk to warm the room well before the door is drawn out quicker, down to
+			// a third of its time; one that cannot be even so is not made
 			span = MOVES.map((m, i) => {
 				if (m.out || !Number.isFinite(go[i])) return 1;
 				const left = WALK[m.way] - go[i] - BEFORE;
-				return left >= need ? 1 : left >= need / 3 ? left / need : 0;
+				return left >= SWEEP ? 1 : left >= SWEEP / 3 ? left / SWEEP : 0;
 			});
 			go = go.map((x, i) => (span[i] ? x : Infinity));
 			span = span.map((p) => p || 1);
-			// the still: its walker's route drawn and held, its room warming, the walker not yet at the door (another
-			// walker's, when this box does not show that one's guess or room)
-			const shows = (i: number) => !MOVES[i].out && Number.isFinite(go[i]) && routes[MOVES[i].room] !== null;
+			// the still: its walker on their way with the guess's dots ahead, its room lit (another walker's, when
+			// this box does not show that one's guess or room)
+			const shows = (i: number) => !MOVES[i].out && Number.isFinite(go[i]) && floors[MOVES[i].room] !== null;
 			const si = [STILL_MOVE, ...MOVES.keys()].find(shows);
 			if (si === undefined) stillT = 22;
 			else {
 				const m = MOVES[si];
-				const done = go[si] + (SWEEP_GROUND + SWEEP_ROUTE) * span[si];
-				stillT = m.at + done + clamp(WALK[m.way] - done - 0.6, 0.4, 2.4);
+				stillT = m.at + Math.min(go[si] + SWEEP * span[si] + STILL_WARM, WALK[m.way] - 0.8);
 			}
 		},
 		frame(_t, dt) {
