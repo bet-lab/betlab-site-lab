@@ -242,8 +242,9 @@
 							<div {@attach way === 'e' ? thinned : underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
 						</div>
 					{:else if r && r.rows.length}
-						<!-- the panel's room on the words' line is kept, so the words break as they did -->
-						<div class="panel room" aria-hidden="true"></div>
+						<!-- the panel's room on the words' line is kept, so the words break as they did (a room, not a
+						     panel: what looks the panel up by that name finds the one that stands) -->
+						<div class="room" aria-hidden="true"></div>
 					{/if}
 				</div>
 				<!-- ?panel=c: the panel on a band under the frame; b, f: on the frame, where it covers least -->
@@ -429,7 +430,8 @@
 	.go:focus-visible {
 		text-decoration-color: #fff;
 	}
-	.panel {
+	.panel,
+	.room {
 		flex: none;
 	}
 	.room {

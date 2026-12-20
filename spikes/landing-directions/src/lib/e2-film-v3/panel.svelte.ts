@@ -38,7 +38,7 @@ export const EARLY_PANEL = `<script>(function(){var t=new URLSearchParams(locati
 export const holds = (band: HTMLElement) => {
 	const host = band.closest<HTMLElement>('.scene, .head');
 	if (!host) return;
-	const parts = [...band.querySelectorAll<Element>('.readout > *')];
+	const parts = [...band.querySelectorAll<Element>('.strip > *')];
 	let raf = 0;
 	const set = () => {
 		raf = 0;

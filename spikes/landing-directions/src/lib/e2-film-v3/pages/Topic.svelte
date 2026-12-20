@@ -65,8 +65,9 @@
 				<!-- (folded, the panel opens upward: opened near the head line it thins line by line, as a slate does) -->
 				<div class="panel" {@attach way === 'e' ? thinned : underHead}><Readout {reading} ink={inkOf(topic.id)} fold={way === 'e'} /></div>
 			{:else if reading && reading.rows.length}
-				<!-- the panel's room on the words' line is kept, so the words break as they did -->
-				<div class="panel room" aria-hidden="true"></div>
+				<!-- the panel's room on the words' line is kept, so the words break as they did (a room, not a
+				     panel: what looks the panel up by that name finds the one that stands) -->
+				<div class="room" aria-hidden="true"></div>
 			{/if}
 		</div>
 		<!-- ?panel=c: the panel on a band under the frame; b, f: on the frame, where it covers least -->
@@ -227,7 +228,8 @@
 		color: rgb(255 255 255 / 0.86);
 		max-width: 31em;
 	}
-	.panel {
+	.panel,
+	.room {
 		flex: none;
 	}
 	.room {

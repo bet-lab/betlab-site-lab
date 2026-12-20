@@ -231,8 +231,10 @@
 	</dl>
 {/snippet}
 
+<!-- The strip lies under the frame, not on it, so it is not named a readout: the scenes look up the
+     panel that stands on the picture by that name, and keep their own marks clear of it. -->
 <aside
-	class="readout"
+	class:readout={!strip}
 	class:fold
 	class:strip
 	class:shown={fold && shown}
@@ -583,6 +585,7 @@
 	/* c — the strip: under the frame, on the film's own slate, the title, the chart and the rows side by side,
 	   the chart at one height whatever its kind. */
 	.strip {
+		box-sizing: border-box;
 		width: 100%;
 		height: 100%;
 		display: grid;
@@ -590,11 +593,9 @@
 		column-gap: clamp(20px, 3.2vw, 56px);
 		justify-content: space-between;
 		align-items: center;
-		padding: 0;
-		border: 0;
-		background: none;
-		-webkit-backdrop-filter: none;
-		backdrop-filter: none;
+		color: #fff;
+		font-size: 14px;
+		line-height: 1.36;
 	}
 	.strip .what {
 		margin: 0;
