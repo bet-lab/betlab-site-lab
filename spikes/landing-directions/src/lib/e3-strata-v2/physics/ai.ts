@@ -10,6 +10,7 @@ import { makeAIDepth } from './ai-depth.js';
 import { makeAIWarm } from './ai-warm.js';
 import { claimAI } from './ai-owner.js';
 import { makeAIDust } from './ai-dust.js';
+import { makeAITransfer } from './ai-transfer.js';
 
 type Layout = { roofs: Pt[]; a: Pt[]; b: Pt[]; out: Pt; line: { y: number; amp: number } };
 
@@ -61,6 +62,7 @@ export const makeAI: MakePainter = (setup) => {
 	if (setup.layer !== 'line' && (setup.trial === 'k' || setup.trial === 'l')) return makeAIDepth(setup);
 	if (setup.layer !== 'line' && setup.trial === 'm') return makeAIWarm(setup);
 	if (setup.layer !== 'line' && setup.trial === 'n') return makeAIDust(setup);
+	if (setup.layer !== 'line' && setup.trial === 's') return makeAITransfer(setup);
 	if (setup.layer !== 'line') return makeForecast(setup);
 	const { front, frame } = setup;
 	const L = LAYOUT[frame];
