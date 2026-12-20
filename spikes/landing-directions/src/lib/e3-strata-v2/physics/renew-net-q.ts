@@ -22,6 +22,16 @@
 //   than the season and the later the farther.
 // The drawing is restrained, to sit in the photograph: hairlines with no glow and no body, pale washes,
 // fine grain; the photograph's own cool blue-grey for cold and structure and one muted clay accent for heat.
+//
+// Two ways of bringing the network forward in the same photograph, with no thicker lines and no stronger colour:
+// - `?geo=v`: the photograph steps back where the network is. The soil of the two cuts is laid one tone darker
+//   (depth, and less of its grain), and the pipes and the boreholes' legs are drawn as light: a fine pale core
+//   with a very faint, wide bloom of its own tint, as if light came through the ground along them.
+// - `?geo=w`: the network draws itself as the scene comes in: the boreholes down from their tops, then the main
+//   out from the field both ways, then each branch as the main reaches it and the buildings as their branch
+//   does. Settled, each pipe has a pale casing under a darker core (as a map's line holds on a photograph), the
+//   boreholes' two legs are a pair, the one going down and the one coming back, warm and cool, and long, slow
+//   pulses run along the main in the way the heat goes.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { clamp, lensOf, type Cam3, type Crop, type Lens, type V3 } from './depth-cam.js';
 
@@ -294,6 +304,30 @@ const AIR_COOL = 'rgb(176,198,216)';
 const WIRE_S = 'rgb(58,68,80)';
 const CASE_S = 'rgb(240,243,246)';
 const GROUT_S = 'rgb(222,222,218)';
+/** v: the soil's darker tone, and the network's light (pale, nearly white, a little warm or cool) with its bloom */
+const SOIL_V = [34, 40, 48] as const;
+const SOIL_A = 0.34;
+const WARM_L = [255, 230, 204] as const;
+const COOL_L = [214, 230, 246] as const;
+const WARM_B = [255, 196, 150] as const;
+const COOL_B = [168, 204, 236] as const;
+/** w: darker cores of the same two hues, over a pale casing */
+const WARM_D = [158, 100, 66] as const;
+const COOL_D = [56, 84, 112] as const;
+const CASING = 'rgb(246,243,238)';
+/** w: the drawing in (s): the boreholes, then the main from the field at REACH m/s, each branch over BRANCH_S,
+ *  each building over GLOW_S after its branch */
+const BORE_S = 1.6;
+const MAIN_AT = 1.2;
+const REACH = 55;
+const BRANCH_S = 0.8;
+const GLOW_S = 0.9;
+/** the field's middle along the main (the corner) */
+const D0 = -FAR;
+/** w: the pulses along the main: m apart, m long, m/s */
+const PULSE_GAP = 36;
+const PULSE_LEN = 9;
+const PULSE_V = 4.5;
 
 /** the still: early winter, the summer's heat still round the boreholes as the winter begins to take it back */
 const STILL = 2 * PERIOD + 0.7 * PERIOD;
@@ -358,13 +392,30 @@ const seeded = (seed: number) => () => {
 	return seed / 4294967296;
 };
 
-/** the year goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
-const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
+/** the year goes on where it was when the stage makes a new painter of the same look on the same canvas (a turn
+ *  of the screen); each look keeps its own year, so changing looks starts it where it starts */
+const CLOCKS = { q: new WeakMap<HTMLCanvasElement, number>(), v: new WeakMap<HTMLCanvasElement, number>(), w: new WeakMap<HTMLCanvasElement, number>() };
+/** w: how long the scene has been in (s), when it last moved (the frame's time, s) and how long it has been out
+ *  of sight (s), kept across painters on the same canvas */
+type Entry = { since: number; last: number; away: number };
+const ENTRIES = new WeakMap<HTMLCanvasElement, Entry>();
+/** w: out of sight this long (covered, scrolled away or the frames stopped), the next sight draws the network again */
+const GAP = 1;
+/** w: where over the stage (fractions of its width and height) the network is looked for */
+const SIGHT = [[0.5, 0.68], [0.25, 0.5], [0.75, 0.5], [0.25, 0.88], [0.75, 0.88]] as const;
 
-export const makeRenewNetQ: MakePainter = ({ back, front }) => {
+const mix = (a: readonly number[], b: readonly number[], k: number) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * k));
+const bump = (x: number) => (x > 0 && x < 1 ? Math.sin(Math.PI * x) ** 2 : 0);
+
+export const makeRenewNetQ: MakePainter = ({ back, front, trial }) => {
+	/** which way the network is brought forward: q as it was, v (the photograph steps back), w (it draws itself) */
+	const look: 'q' | 'v' | 'w' = trial === 'v' || trial === 'w' ? trial : 'q';
+	/** w: the time since the scene came in, s (the still and the other looks: all of it) */
+	const ent: Entry = ENTRIES.get(front.canvas) ?? { since: 0, last: -1, away: Infinity };
+	if (look === 'w') ENTRIES.set(front.canvas, ent);
 	let view: View | undefined;
 	let lens: Lens | undefined;
-	let clock = CLOCKS.get(front.canvas) ?? STILL;
+	let clock = CLOCKS[look].get(front.canvas) ?? STILL;
 	let dpr = 1;
 	const F = new Float32Array(NR);
 	const give = new Float64Array(NN);
@@ -388,6 +439,9 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 	let cellA = new Float32Array(0);
 	/** each cell's grain: the field is laid on the cut as a fine, uneven texture rather than a smooth glow */
 	let cellG = new Float32Array(0);
+	/** v: the cuts' soil, each cell's share of the darker tone (less at the top edge, under the grass) */
+	let soil = new Int32Array(0);
+	let soilA = new Float32Array(0);
 	const doc = typeof document !== 'undefined';
 	const buf = doc ? document.createElement('canvas') : null;
 	const bctx = buf?.getContext('2d');
@@ -408,6 +462,8 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 		const at: number[] = [0];
 		const ks: number[] = [];
 		const as: number[] = [];
+		const si: number[] = [];
+		const sa: number[] = [];
 		for (let j = 0; j < ch; j++)
 			for (let i = 0; i < cw; i++) {
 				const d = ln.ray((i + 0.5) * cell, (j + 0.5) * cell);
@@ -423,6 +479,11 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 				if (h.kind < 2) continue;
 				const [x, y, z] = h.p;
 				if (h.kind === 3 && y > BASE.y - 0.4 && z > BASE.z0 && z < BASE.z1) continue;
+				if (look === 'v') {
+					const k = clamp((-y - 0.25) / 0.7);
+					si.push(j * cw + i);
+					sa.push(k * k * (3 - 2 * k));
+				}
 				const a = taper(y) * deep(y, 12, 60);
 				if (a <= 0.002) continue;
 				let n = 0;
@@ -445,13 +506,52 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 		cellA = Float32Array.from(as);
 		const grain = seeded(31);
 		cellG = Float32Array.from(as, () => 0.55 + 0.45 * grain());
+		soil = Int32Array.from(si);
+		soilA = Float32Array.from(sa);
+	};
+
+	/** v: the cuts' soil one tone darker, made once for the box. Its cells go through a buffer of their own: WebKit
+	 *  can read a canvas drawn from another one only when it is next used, by when the shared buffer holds the
+	 *  field */
+	const soilCv = doc && look === 'v' ? document.createElement('canvas') : null;
+	const soilBuf = soilCv ? document.createElement('canvas') : null;
+	const soilLayout = (v: View) => {
+		const sx = soilCv?.getContext('2d');
+		const tx = soilBuf?.getContext('2d');
+		if (!soilCv || !soilBuf || !sx || !tx) return;
+		soilCv.width = Math.max(1, Math.round(v.W * dpr));
+		soilCv.height = Math.max(1, Math.round(v.H * dpr));
+		sx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		soilBuf.width = cw;
+		soilBuf.height = ch;
+		const img = tx.createImageData(cw, ch);
+		const px4 = img.data;
+		for (let c = 0; c < soil.length; c++) {
+			const o = soil[c] * 4;
+			px4[o] = SOIL_V[0];
+			px4[o + 1] = SOIL_V[1];
+			px4[o + 2] = SOIL_V[2];
+			px4[o + 3] = Math.round(SOIL_A * soilA[c] * 255);
+		}
+		tx.putImageData(img, 0, 0);
+		sx.imageSmoothingEnabled = true;
+		sx.imageSmoothingQuality = 'high';
+		sx.drawImage(soilBuf, 0, 0, cw * cell, ch * cell);
 	};
 
 	/** the winter's frost on the park's lawn, made once for the box: a pale veil and fine crystals in perspective */
 	const frostCv = doc ? document.createElement('canvas') : null;
+	/** v and w: the frost's cells go through a buffer of their own (see `soilLayout`; in q the shared buffer can be
+	 *  read late in WebKit, after the field has been put in it) */
+	const frostBuf = doc && look !== 'q' ? document.createElement('canvas') : null;
 	const frostLayout = (v: View, ln: Lens) => {
 		const fx = frostCv?.getContext('2d');
 		if (!frostCv || !fx || !buf || !bctx || !data) return;
+		const own = frostBuf?.getContext('2d');
+		if (frostBuf) {
+			frostBuf.width = cw;
+			frostBuf.height = ch;
+		}
 		frostCv.width = Math.max(1, Math.round(v.W * dpr));
 		frostCv.height = Math.max(1, Math.round(v.H * dpr));
 		fx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -464,10 +564,10 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 			px4[o + 2] = 242;
 			px4[o + 3] = Math.round(0.6 * lawnA[c] * 255);
 		}
-		bctx.putImageData(data, 0, 0);
+		(own ?? bctx).putImageData(data, 0, 0);
 		fx.imageSmoothingEnabled = true;
 		fx.imageSmoothingQuality = 'high';
-		fx.drawImage(buf, 0, 0, cw * cell, ch * cell);
+		fx.drawImage(frostBuf ?? buf, 0, 0, cw * cell, ch * cell);
 		const rand = seeded(1219);
 		const n = Math.round(clamp((v.W * v.H) / 60, 1500, 16000));
 		fx.fillStyle = 'rgb(248,249,249)';
@@ -515,6 +615,21 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 		ctx.imageSmoothingQuality = 'high';
 		ctx.drawImage(buf, 0, 0, cw * cell, ch * cell);
 		ctx.restore();
+	};
+
+	// ---------------------------------------------------------------- w: the drawing in
+	/** when the main reaches distance d (s after the scene came in) */
+	const reachedAt = (d: number) => MAIN_AT + Math.abs(d - D0) / REACH;
+	/** a building's share of its drawing, once its branch is drawn (1 in the other looks) */
+	const nodeOn = (k: number, P: number) => (look === 'w' ? clamp((P - reachedAt(NODE_AT[k]) - BRANCH_S) / GLOW_S) : 1);
+	/** the office's: once the main reaches its heat pump */
+	const officeOn = (P: number) => (look === 'w' ? clamp((P - reachedAt(NODE_AT[NN - 1])) / GLOW_S) : 1);
+	/** a roof's: the houses' with their branch, the flats' with theirs, the office's with it */
+	const roofOn = (i: number, P: number) => {
+		if (look !== 'w') return 1;
+		if (i === ROOFS.length - 1) return officeOn(P);
+		const k = NODES.findIndex((n) => n.house === i);
+		return nodeOn(k >= 0 ? k : 3, P);
 	};
 
 	// ---------------------------------------------------------------- the buildings
@@ -636,25 +751,27 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 	};
 	/** the buildings at work: the houses' entries warm as they take heat, the solar thermal roofs warm in the sun,
 	 *  the photovoltaic roofs pale, the office's floors cool and its heat pump warm as it gives their heat away */
-	const buildings = (ctx: CanvasRenderingContext2D, t: number, settled: boolean) => {
+	const buildings = (ctx: CanvasRenderingContext2D, t: number, settled: boolean, P: number) => {
 		const sun = sunOf(t);
+		const office = officeOn(P);
 		const pv = pvOf(t);
 		// the electricity's beat: a short brightening every 1.6 s, the same on the panels and down the line
 		const beat = settled ? 0.6 : Math.max(0, 1 - Math.abs((((t * 0.62) % 1) + 1) % 1 - 0.15) / 0.12);
 		for (let i = 0, k = 0; i < NODES.length; i++) {
 			if (NODES[i].house < 0) continue;
 			const took = Math.max(0, -give[i]) / 1.15;
-			glow(ctx, entries[k++], 'warm', clamp(1.2 * took));
+			glow(ctx, entries[k++], 'warm', clamp(1.2 * took) * nodeOn(i, P));
 		}
 		for (let i = 0; i < ROOFS.length; i++) {
-			if (ROOFS[i][5]) glow(ctx, roofs[i], 'warm', clamp(sun * 1.3));
-			else glow(ctx, roofs[i], 'white', (0.5 + 0.25 * beat) * pv);
+			const on = roofOn(i, P);
+			if (ROOFS[i][5]) glow(ctx, roofs[i], 'warm', clamp(sun * 1.3) * on);
+			else glow(ctx, roofs[i], 'white', (0.5 + 0.25 * beat) * pv * on);
 		}
 		// the office's floors, cooled
 		const cool = 0.2 + 0.16 * summerOf(t - 0.8);
 		ctx.save();
 		ctx.fillStyle = AIR_COOL;
-		ctx.globalAlpha = cool;
+		ctx.globalAlpha = cool * office;
 		ctx.beginPath();
 		for (const pts of floors) {
 			ctx.moveTo(pts[0], pts[1]);
@@ -663,7 +780,7 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 		}
 		ctx.fill();
 		ctx.restore();
-		if (pumpG) glow(ctx, pumpG, 'warm', 0.75 * clamp(give[NN - 1] / 1.2));
+		if (pumpG) glow(ctx, pumpG, 'warm', 0.75 * clamp(give[NN - 1] / 1.2) * office);
 		// the electricity from the roof to the heat pump: a graphite hairline, strengthening briefly now and then
 		ctx.save();
 		ctx.lineJoin = 'round';
@@ -672,7 +789,7 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 		ctx.beginPath();
 		ctx.moveTo(wire[0], wire[1]);
 		for (let i = 2; i < wire.length; i += 2) ctx.lineTo(wire[i], wire[i + 1]);
-		const a = (0.62 + 0.33 * beat) * (0.65 + 0.35 * pv);
+		const a = (0.62 + 0.33 * beat) * (0.65 + 0.35 * pv) * office;
 		ctx.strokeStyle = CASE_S;
 		ctx.lineWidth = 3;
 		ctx.globalAlpha = 0.7 * a;
@@ -811,6 +928,195 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 		ctx.restore();
 	};
 
+	/**
+	 * v and w: one piece of line (screen points), drawn as the look draws it, at strength `a`.
+	 * v: a very faint wide bloom of `tint` (two passes, flat ends so the pieces do not bead), a faint dark edge,
+	 * then a fine pale core. w: a pale casing, then the darker core; `pulse` (0–1) lightens and widens the core a little.
+	 */
+	const piece = (ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, a: number, core: readonly number[], tint: readonly number[], lw: number, pulse = 0, casing = 1) => {
+		if (a < 0.01) return;
+		ctx.beginPath();
+		ctx.moveTo(x0, y0);
+		ctx.lineTo(x1, y1);
+		if (look === 'v') {
+			ctx.lineCap = 'butt';
+			ctx.strokeStyle = rgb(tint);
+			ctx.lineWidth = lw * 9;
+			ctx.globalAlpha = 0.035 * a;
+			ctx.stroke();
+			ctx.lineWidth = lw * 4.5;
+			ctx.globalAlpha = 0.06 * a;
+			ctx.stroke();
+			// a faint dark edge under the core: lost in the darker soil, it keeps the light on pale concrete
+			ctx.strokeStyle = rgb(SOIL_V);
+			ctx.lineWidth = lw + 1.4;
+			ctx.globalAlpha = 0.28 * Math.min(1, a);
+			ctx.stroke();
+			ctx.lineCap = 'round';
+			ctx.strokeStyle = rgb(core);
+			ctx.lineWidth = lw;
+			ctx.globalAlpha = Math.min(1, a);
+			ctx.stroke();
+			return;
+		}
+		if (casing > 0) {
+			ctx.lineCap = 'butt';
+			ctx.strokeStyle = CASING;
+			ctx.lineWidth = lw + 1.8 * casing;
+			ctx.globalAlpha = Math.min(1, 0.62 * a);
+			ctx.stroke();
+		}
+		ctx.lineCap = 'round';
+		ctx.strokeStyle = rgb(pulse > 0 ? mix(core, tint, 0.55 * pulse) : core);
+		ctx.lineWidth = lw * (1 + 0.45 * pulse);
+		ctx.globalAlpha = Math.min(1, a * (1 + 0.4 * pulse));
+		ctx.stroke();
+	};
+
+	/** v and w: the boreholes, the branches and the main (as `pipes`, drawn as the look draws them); `P` the time
+	 *  since the scene came in (w), `moving` whether the pulses run */
+	const pipesLit = (ctx: CanvasRenderingContext2D, ln: Lens, P: number, moving: boolean) => {
+		ctx.save();
+		A0[0] = -10;
+		A0[1] = -6;
+		A0[2] = 0;
+		const sc = ln.scale(ln.at(A0, q)[2]);
+		const w = look === 'w';
+		const fa = Math.abs(field) / FIELD_MOST;
+		// the boreholes: v, the two legs in one light, its tint the field's (none as it turns); w, the pair
+		const shown = w ? clamp(P / BORE_S) : 1;
+		const down = shown * shown * (3 - 2 * shown);
+		const turn = clamp(fa / 0.2);
+		const legLw = Math.min(1, Math.max(0.7, 0.036 * sc));
+		const sep = w ? 0.1 : LEG;
+		for (let h = 0; h < SHOWN; h++) {
+			const [bx, bz] = HOLES[h];
+			const on = bz === 0;
+			for (let pass = 0; pass < 3; pass++) {
+				const grout = pass === 0;
+				// pass 1 goes down, pass 2 comes back up
+				const sgn = pass === 1 ? -1 : 1;
+				A0[0] = bx + (grout ? 0 : on ? sgn * sep : 0);
+				A0[1] = TOP;
+				A0[2] = bz + (grout ? 0 : on ? 0 : sgn * sep);
+				let core: readonly number[];
+				let tint: readonly number[];
+				if (w) {
+					// the field giving heat back (field > 0): the fluid goes down cool and comes up warmed; taking: the other way
+					const upWarm = field > 0;
+					const warm = pass === 2 ? upWarm : !upWarm;
+					core = mix([128, 128, 126], warm ? WARM_D : COOL_D, turn);
+					tint = warm ? WARM : COOL;
+				} else {
+					const warm = field <= 0;
+					core = mix([238, 238, 236], warm ? WARM_L : COOL_L, turn);
+					tint = warm ? WARM_B : COOL_B;
+				}
+				ln.at(A0, q);
+				let px = q[0];
+				let py = q[1];
+				const n = 28;
+				for (let i = 1; i <= n; i++) {
+					mid[0] = A0[0];
+					mid[1] = TOP + (-70 - TOP) * (i / n);
+					mid[2] = A0[2];
+					ln.at(mid, r);
+					const y = TOP + (-70 - TOP) * ((i - 0.5) / n);
+					// w: drawn down from the top, a share `down` of the hole's drawn length
+					const grow = clamp(down * n - (i - 1));
+					const dp = deep(y, 12, 62) * grow;
+					if (grout) {
+						// w: the casing the pair shares (the grout, pale, as wide as the two legs and a little more)
+						if (w && dp > 0.01) {
+							ctx.lineCap = 'butt';
+							ctx.strokeStyle = CASING;
+							ctx.lineWidth = 2 * sep * sc + legLw * 2 + 1.4;
+							ctx.globalAlpha = 0.55 * dp;
+							ctx.beginPath();
+							ctx.moveTo(px, py);
+							ctx.lineTo(r[0], r[1]);
+							ctx.stroke();
+						}
+					} else {
+						const a = dp * (w ? 0.62 + 0.3 * fa : 0.55 + 0.4 * fa);
+						piece(ctx, px, py, r[0], r[1], a, core, tint, legLw, 0, 0);
+					}
+					px = r[0];
+					py = r[1];
+				}
+			}
+		}
+		// the branches, as in `pipes`, each drawn out from the main once the main reaches it (w)
+		const brLw = Math.min(1, Math.max(0.75, 0.046 * sc));
+		for (let k = 0; k < NODES.length; k++) {
+			const x = NODES[k].x;
+			const a = clamp(Math.abs(give[k]) / 1.6) * farFade(x - FAR);
+			if (a < 0.005) continue;
+			const zEnd = NODES[k].reach;
+			const fed = zEnd < -4;
+			const n = Math.max(4, Math.round(-zEnd / 0.8));
+			const out = w ? clamp((P - reachedAt(NODE_AT[k])) / BRANCH_S) : 1;
+			for (let u = 0; u < 2; u++) {
+				const y = u ? YC : YW;
+				for (let i = 0; i < n; i++) {
+					const grow = clamp(out * n - i);
+					if (grow <= 0) break;
+					A0[0] = x;
+					A0[1] = y;
+					A0[2] = (zEnd * i) / n;
+					B0[0] = x;
+					B0[1] = y;
+					B0[2] = (zEnd * (i + grow)) / n;
+					ln.at(A0, q);
+					ln.at(B0, r);
+					const al = (0.35 + 0.55 * a) * clamp(a / 0.1) * (fed ? 1 - (0.4 * i) / n : 1 - i / n);
+					if (w) piece(ctx, q[0], q[1], r[0], r[1], al, u ? COOL_D : WARM_D, u ? COOL : WARM, brLw);
+					else piece(ctx, q[0], q[1], r[0], r[1], al, u ? COOL_L : WARM_L, u ? COOL_B : WARM_B, brLw);
+				}
+			}
+		}
+		// the main: as strong as the heat carried, never gone; w, drawn out from the field both ways, and long slow
+		// pulses on the warm pipe in the way its heat goes (the cool pipe returns the other way, unmarked)
+		const lw = Math.min(1.5, Math.max(1, 0.066 * sc));
+		const S = REACH * (P - MAIN_AT);
+		for (let u = 0; u < 2; u++) {
+			const y = u ? YC : YW;
+			for (let p = 0; p < PIPES.length; p++) {
+				const { a, b, d0, d1 } = PIPES[p];
+				const n = Math.max(2, Math.round((d1 - d0) / 1.2));
+				mid[0] = a[0];
+				mid[1] = y;
+				mid[2] = a[2];
+				ln.at(mid, q);
+				let px = q[0];
+				let py = q[1];
+				for (let i = 1; i <= n; i++) {
+					const k = i / n;
+					mid[0] = a[0] + (b[0] - a[0]) * k;
+					mid[1] = y;
+					mid[2] = a[2] + (b[2] - a[2]) * k;
+					if (p === 2) mid[1] = y + (PUMP[1] - (u ? 0.7 : 0.3) - y) * clamp((k - 0.55) / 0.45);
+					ln.at(mid, r);
+					const d = d0 + (d1 - d0) * (k - 0.5 / n);
+					const fl = flowAt(d);
+					const f = Math.min(1, Math.abs(fl));
+					const grow = w ? clamp((S - Math.abs(d - D0)) / 6) : 1;
+					const al = farFade(d) * grow * (u ? 0.5 + 0.45 * f ** 0.7 : 0.6 + 0.45 * f ** 0.7);
+					let pulse = 0;
+					if (w && moving && !u && f > 0.05) {
+						const ph = (((d - Math.sign(fl) * PULSE_V * clock) % PULSE_GAP) + PULSE_GAP) % PULSE_GAP;
+						pulse = bump(ph / PULSE_LEN) * clamp((f - 0.05) / 0.3) * clamp((P - reachedAt(d)) / 1.5);
+					}
+					if (w) piece(ctx, px, py, r[0], r[1], al, u ? COOL_D : WARM_D, u ? COOL : WARM, lw, pulse);
+					else piece(ctx, px, py, r[0], r[1], al, u ? COOL_L : WARM_L, u ? COOL_B : WARM_B, lw);
+					px = r[0];
+					py = r[1];
+				}
+			}
+		}
+		ctx.restore();
+	};
+
 	/** the bands at the box's edges where the drawing fades out (made at each resize) */
 	const RIM = 0.07;
 	let rim: CanvasGradient | undefined;
@@ -832,9 +1138,12 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 		field = giveAt(t, give);
 		groundAt(t, F);
 		frost(front, t);
-		faceField(front, 0.4, 0.9);
-		buildings(front, t, settled);
-		pipes(front, lens);
+		// w: the time since the scene came in (the still: all of it)
+		const P = look === 'w' && !settled ? ent.since : Infinity;
+		faceField(front, look === 'w' ? 0.4 * clamp((P - 0.3) / BORE_S) : 0.4, 0.9);
+		buildings(front, t, settled, P);
+		if (look === 'q') pipes(front, lens);
+		else pipesLit(front, lens, P, !settled);
 		if (rim) {
 			front.save();
 			front.globalCompositeOperation = 'destination-out';
@@ -850,6 +1159,36 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 			}
 			front.restore();
 		}
+		// v: the soil one tone darker, laid under all that is drawn (and not faded at the box's edges, where the
+		// photograph goes on)
+		if (soilCv) {
+			front.save();
+			front.globalCompositeOperation = 'destination-over';
+			front.setTransform(1, 0, 0, 1, 0, 0);
+			front.drawImage(soilCv, 0, 0, front.canvas.width, front.canvas.height);
+			front.restore();
+		}
+	};
+
+	/** w: whether this scene's picture is what shows at the network's place on the screen (its frame on the
+	 *  landing, clipped as it comes in; the stage elsewhere) */
+	const inView = () => {
+		const c = front.canvas;
+		if (typeof document === 'undefined') return true;
+		if (!c.isConnected) return false;
+		const holder = c.closest('.frame') ?? c.closest('.stage');
+		if (!holder) return false;
+		const r = c.getBoundingClientRect();
+		// five places over the network (its middle and four round it): in sight while any of them shows this picture,
+		// so a wipe coming in starts it and one going out takes it only when it is gone
+		for (const [u, w] of SIGHT) {
+			const x = r.left + u * r.width;
+			const y = r.top + w * r.height;
+			if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+			const at = document.elementFromPoint(x, y);
+			if (at && holder.contains(at)) return true;
+		}
+		return false;
 	};
 
 	return {
@@ -859,6 +1198,7 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 			dpr = v.W > 0 ? front.canvas.width / v.W : 1;
 			cellsLayout(v, lens);
 			frostLayout(v, lens);
+			soilLayout(v);
 			layoutBuildings(front, lens);
 			rim = front.createLinearGradient(0, v.H - RIM * v.H, 0, v.H);
 			rim.addColorStop(0, 'rgba(0,0,0,0)');
@@ -876,10 +1216,24 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 			rimT = edge(0, 0, 0, side);
 			draw(clock, false);
 		},
-		frame(_t, dt) {
+		frame(now, dt) {
 			if (!view) return;
 			clock += dt;
-			CLOCKS.set(front.canvas, clock);
+			CLOCKS[look].set(front.canvas, clock);
+			if (look === 'w') {
+				// the scene runs a little before it shows (Landing.svelte `liveArea`), and another scene can lie over it,
+				// so the drawing waits until the picture is what is seen over the network (`inView`). Out of sight it stays as it is for a moment (the next scene wiping over it takes it whole);
+				// out of sight longer, or the frames stopped, it is cleared and draws itself again when next seen
+				if (ent.last < 0 || now - ent.last > GAP) {
+					ent.since = 0;
+					ent.away = Infinity;
+				}
+				ent.last = now;
+				if (inView()) {
+					ent.since += dt;
+					ent.away = 0;
+				} else if ((ent.away += dt) > GAP) ent.since = 0;
+			}
 			draw(clock, false);
 		},
 		still() {

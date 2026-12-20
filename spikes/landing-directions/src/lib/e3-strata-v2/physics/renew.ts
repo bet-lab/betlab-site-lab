@@ -52,7 +52,7 @@ export const makeRenew: MakePainter = (setup) => {
 	if (setup.layer !== 'line' && setup.trial === 'm') return makeRenewWarm(setup);
 	if (setup.layer !== 'line' && setup.trial === 'n') return makeRenewDust(setup);
 	if (setup.layer !== 'line' && setup.trial === 'o') return makeRenewNetO(setup);
-	if (setup.layer !== 'line' && setup.trial === 'q') return makeRenewNetQ(setup);
+	if (setup.layer !== 'line' && (setup.trial === 'q' || setup.trial === 'v' || setup.trial === 'w')) return makeRenewNetQ(setup);
 	if (setup.layer !== 'line' && setup.trial === 'p') return makeRenewNetP(setup);
 	if (setup.layer !== 'line' && setup.trial === 'r') return makeRenewNetR(setup);
 	if (setup.layer !== 'line') return makeGround(setup);

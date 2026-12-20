@@ -134,7 +134,7 @@ export type Layer = 'line' | 'field';
  * shown side by side before one is kept. '' is the default.
  */
 /** the letters a trial version may have in the address (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r'] as const;
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 'v', 'w'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /** This version's own media (static/sites/betlab/e3-strata-v2/media/, not in git): the photographs a trial brings. */
@@ -168,6 +168,9 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		k: { stem: 'renew-depth-k', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } },
 		m: { stem: 'renew-warm', focus: { L: [0.5, 0.35], V: [0.5, 0.35] }, keep: { L: { y: [0.08, 0.68], x: [0.2, 0.75] }, V: { y: [0.1, 0.6], x: [0.14, 0.82] } } },
 		q: { stem: 'renew-net-q', focus: { L: [0.5, 0.45], V: [0.55, 0.45] }, keep: { L: { y: [0.22, 0.7], x: [0.13, 0.8] }, V: { y: [0.3, 0.65], x: [0.03, 0.9] } } },
+		// q's photograph, the network brought forward: the soil darker and the pipes as light (v), drawn in on entry (w)
+		v: { stem: 'renew-net-q', focus: { L: [0.5, 0.45], V: [0.55, 0.45] }, keep: { L: { y: [0.22, 0.7], x: [0.13, 0.8] }, V: { y: [0.3, 0.65], x: [0.03, 0.9] } } },
+		w: { stem: 'renew-net-q', focus: { L: [0.5, 0.45], V: [0.55, 0.45] }, keep: { L: { y: [0.22, 0.7], x: [0.13, 0.8] }, V: { y: [0.3, 0.65], x: [0.03, 0.9] } } },
 		o: { stem: 'renew-net-o', focus: { L: [0.5, 0.45], V: [0.6, 0.45] }, keep: { L: { y: [0.2, 0.75], x: [0.19, 0.74] }, V: { y: [0.28, 0.72], x: [0.2, 0.94] } } },
 		l: { stem: 'renew-depth-l', focus: { L: [0.5, 0.6], V: [0.5, 0.5] }, keep: { L: { y: [0.1, 0.62], x: [0.24, 0.8] }, V: { y: [0.06, 0.56], x: [0.2, 0.82] } } }
 	},
