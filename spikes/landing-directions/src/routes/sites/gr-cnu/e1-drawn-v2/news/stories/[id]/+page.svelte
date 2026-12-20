@@ -76,6 +76,7 @@
 	}
 	figcaption {
 		margin-top: 12px;
+		text-wrap: balance;
 		font-size: var(--fs-small);
 		color: var(--paper-ink-3);
 		max-width: var(--measure);

@@ -25,16 +25,18 @@
 	const questions = [
 		...FAQ.map((item) => ({
 			...item,
+			q: item.q === '그린리모델링은 집을 고치는 일인가요?' ? '주택만 고칠 수 있나요?' : item.q,
 			a: item.q === schedule ? [
 				`${round.term} 과정생 모집 · ${round.status}`,
 				`접수 시작은 ${round.opens}이며 마감은 ${round.closes}입니다.`,
 				`모집 대상은 ${round.audience}입니다. 모집 공지와 지원 안내에서 요강을 내려받을 수 있습니다.`
-			] : item.a,
+			] : item.q === '과목과 일정은 어디에서 보나요?'
+				? ['교육과정에서 월별 교과 주제와 비교과 활동을 함께 확인할 수 있습니다.'] : item.a,
 			actions: links.get(item.q) ?? [contact]
 		})),
 		{
 			group: '지원',
-			q: '지원서를 저장하면 접수가 끝나나요?',
+			q: '저장하면 접수가 끝나나요?',
 			a: ['아니요. 작성한 지원서는 이 탭에만 저장되며 사업단에 제출되지 않습니다. 저장을 취소하면 선택한 내용을 수정할 수 있습니다.', round.filing],
 			actions: [start, guide]
 		},

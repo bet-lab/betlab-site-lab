@@ -82,7 +82,7 @@
 				<tr>
 					<th scope="row" class="num guide-anchor" id={'semester-' + row.month}>{row.month}</th>
 					<td>{row.subject}<span>{row.format}</span></td>
-					<td>{row.activity}</td>
+					<td><span class="activity-key" aria-hidden="true">비교과</span>{row.activity}</td>
 				</tr>
 			{/each}
 		</tbody>
@@ -170,6 +170,9 @@
 		display: block;
 		margin-top: 4px;
 	}
+	.activity-key {
+		display: none;
+	}
 	fieldset, figure {
 		min-width: 0;
 		margin: 0;
@@ -230,6 +233,7 @@
 	.study-path span {
 		display: block;
 		line-height: 1.5;
+		text-wrap: balance;
 	}
 	img {
 		display: block;
@@ -270,5 +274,46 @@
 		td:last-child {
 			padding-right: 0;
 		}
+	}
+	@media (max-width: 440px) {
+		/* Keep the month in the first column and read each pair of classes together. */
+		thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+		}
+		tbody {
+			display: block;
+		}
+		tbody tr {
+			display: grid;
+			grid-template-columns: 3em minmax(0, 1fr);
+			row-gap: 6px;
+			border-bottom: 1px solid var(--paper-rule);
+			padding-block: 16px;
+		}
+		tbody th, tbody td {
+			padding: 0;
+			border: 0;
+		}
+		tbody th:first-child {
+			width: auto;
+			grid-row: span 2;
+		}
+		tbody td:last-child {
+			font-size: var(--fs-small);
+			color: var(--paper-ink-2);
+		}
+		.activity-key {
+			display: inline;
+			margin-right: 8px;
+			color: var(--lamp-deep);
+		}
+	}
+	@media (max-width: 360px) {
+		.study-path ol { grid-template-columns: minmax(0, 1fr); gap: 0; }
+		.study-path li { display: grid; grid-template-columns: 3em 1fr; align-items: center; }
 	}
 </style>
