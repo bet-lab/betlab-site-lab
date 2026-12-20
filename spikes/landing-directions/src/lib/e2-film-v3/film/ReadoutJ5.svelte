@@ -16,7 +16,7 @@
 		j5a: { w: 328, ramp: 24, thick: 4, r: 1.6, tall: 4, h: 30 },
 		j5b: { w: 228, ramp: 28, thick: 5, r: 1.8, tall: 4, h: 46 },
 		j5c: { w: 268, ramp: 46, thick: 6, r: 2, tall: 4, h: 76 },
-		j5d: { w: 192, ramp: 17, thick: 3, r: 1.3, tall: 3, h: 27 }
+		j5d: { w: 192, ramp: 18, thick: 3, r: 1.3, tall: 3, h: 28 }
 	} as const;
 	const b = $derived(BOX[c.look]);
 	/** Each dot's place: those that would overlap stand one above another, up to `tall` high (below the mark of
