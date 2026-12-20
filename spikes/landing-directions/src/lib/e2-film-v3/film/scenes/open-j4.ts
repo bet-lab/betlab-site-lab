@@ -916,8 +916,7 @@ const leadOf = (
 	if (look === 'c') {
 		// a corner of the brackets to a corner of the note: the bracket corner nearest the note's middle and the
 		// note corner nearest that, each kept from the step before while it is near as close (so that two corners
-		// about as near do not trade places from step to step) — while that line is clear of the bodies, else the
-		// shortest pairing that is and does not run under the note on its way
+		// about as near do not trade places from step to step) — while that line is clear of the bodies
 		const o = 5 * ratio;
 		const S = [
 			[bx[0] - o, bx[1] - o],
@@ -939,9 +938,12 @@ const leadOf = (
 		let si = near(S, [0.5 * (n0 + n1), 0.5 * (m0 + m1)], held.si);
 		let ti = near(T, S[si], held.ti);
 		if (!clear(S[si], T[ti])) {
-			const pairs = S.flatMap((_, i) => T.map((_, j) => [i, j])).sort((x, y) => long([S[x[0]], T[x[1]]]) - long([S[y[0]], T[y[1]]]));
-			const ok = pairs.find(([i, j]) => clear(S[i], T[j]) && !crosses(S[i], T[j], [n0, m0, n1, m1]));
-			if (ok) [si, ti] = ok;
+			// the pairing, of those that do not run under the note, that crosses the fewest bodies; among those the
+			// one kept from the step before, else the shortest
+			const hit = (i: number, j: number) => (crosses(S[i], T[j], bx) ? 1 : 0) + others.filter((o) => crosses(S[i], T[j], o)).length;
+			const cost = ([i, j]: number[]) => 1e6 * hit(i, j) + (i === held.si && j === held.ti ? 0 : 1e5) + long([S[i], T[j]]);
+			const pairs = S.flatMap((_, i) => T.map((_, j) => [i, j])).filter(([i, j]) => !crosses(S[i], T[j], [n0, m0, n1, m1]));
+			if (pairs.length) [si, ti] = pairs.reduce((x, y) => (cost(y) < cost(x) ? y : x));
 		}
 		[held.si, held.ti] = [si, ti];
 		return [S[si][0], S[si][1], T[ti][0], T[ti][1]];
