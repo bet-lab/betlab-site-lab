@@ -254,6 +254,13 @@
 				<!-- ?panel=c: the panel on a band under the frame; i: in one line on the picture's foot; b, f: on the
 				     frame, where it covers least -->
 				{#if r && r.rows.length && off && !upright}
+					{#if way === 'c' || way === 'i'}
+						<!-- c, i: no panel stands at the frame's top right. What looks the page's panel up there by its
+						     name (the opening's rings and notes, open-j4) finds this, an empty box past the frame's right
+						     edge, and keeps clear of nothing on the frame, rather than of the panel a wide frame is
+						     otherwise taken to have. Outside .panel, so what keeps clear of the strip finds the strip. -->
+						<div class="readout nowhere" aria-hidden="true"></div>
+					{/if}
 					{#if way === 'c'}
 						<div class="panel band" style:opacity={a.words.toFixed(3)} {@attach holds}>
 							<div class="wrap" {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} strip /></div>
@@ -734,6 +741,16 @@
 	}
 	.band > .wrap {
 		height: 100%;
+	}
+	/* c, i: the empty box a lookup of the panel by name finds, well past the frame's right edge (by more than the
+	   picture's zoom carries an edge in) */
+	.nowhere {
+		position: absolute;
+		top: 0;
+		left: calc(100% + 48px);
+		width: 0;
+		height: 0;
+		pointer-events: none;
 	}
 	/* ?panel=i: the panel lies in one line on the picture's foot, on a shade that fades up into it; a research
 	   area's name, which stands at the foot as well, rises above it. */
