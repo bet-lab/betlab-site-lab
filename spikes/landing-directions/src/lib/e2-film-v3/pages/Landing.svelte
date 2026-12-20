@@ -197,6 +197,11 @@
 					/>
 				</div>
 				<div class="shade"></div>
+				{#if k === 0 && way === 'c' && r && r.rows.length && !upright}
+					<!-- ?panel=c: the opening keeps the point its zoom grows from (its scenes place their marks
+					     by it), so a slate that does not fade with the panel lies over the picture's foot -->
+					<div class="slate"></div>
+				{/if}
 				<div class="wrap low" class:stand={r?.chart.kind === 'profile'}>
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
@@ -673,6 +678,14 @@
 	}
 
 	/* ?panel=c: the frame gives up a band at its foot to the panel, which lies along it on the film's slate. */
+	.slate {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: var(--strip, 0px);
+		background: var(--film);
+	}
 	.band {
 		position: absolute;
 		left: 0;
@@ -696,8 +709,7 @@
 			bottom: var(--strip);
 		}
 		/* the slow zoom grows from the picture's foot, so it never reaches down into the band */
-		:global(:root[data-e2-panel='c']) .scene:not(.first) .pic,
-		.scene.first.banded .pic {
+		:global(:root[data-e2-panel='c']) .scene:not(.first) .pic {
 			transform-origin: 50% 100%;
 		}
 		:global(:root[data-e2-panel='c']) .scene:not(.first) .low {
