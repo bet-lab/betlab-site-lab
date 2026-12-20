@@ -689,7 +689,10 @@
 		.scene.first.banded {
 			--strip: max(72px, var(--need, 0px));
 		}
-		/* the band can grow tall here, so the opening's words take the width the panel left */
+	}
+	/* Where the window is narrow or short, the band can grow tall, so the words take the width the panel
+	   left rather than run long down a narrow column into it. */
+	@media (max-width: 900px), (max-height: 520px) and (orientation: landscape) {
 		:global(:root[data-e2-panel='c']) .room {
 			display: none;
 		}

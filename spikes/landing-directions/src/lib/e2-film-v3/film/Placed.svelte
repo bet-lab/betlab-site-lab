@@ -42,9 +42,25 @@
 		if (!host) return;
 		const pic = host.querySelector<HTMLElement>('.pic');
 		let raf = 0;
-		/** The words' box (the frame's own coordinates), which the hairline does not cross. */
+		/** The words' box (the frame's own coordinates), which the panel keeps clear of, and their lines,
+		 *  which the hairline does not cross (it may pass under a short last line). */
 		let words: Rect | null = null;
+		let lines: Rect[] = [];
 		const zoomOf = () => (pic ? parseFloat(getComputedStyle(pic).scale) || 1 : 1);
+		const linesOf = (root: Element | null, hb: DOMRect): Rect[] => {
+			if (!root) return [];
+			const out: Rect[] = [];
+			const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+			const range = document.createRange();
+			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+				if (!n.textContent?.trim()) continue;
+				range.selectNodeContents(n);
+				for (const r of range.getClientRects())
+					if (r.width > 0 && r.height > 0) out.push({ x0: r.left - hb.left, y0: r.top - hb.top, x1: r.right - hb.left, y1: r.bottom - hb.top });
+			}
+			return out;
+		};
+		const across = (a: readonly [number, number], b: readonly [number, number]) => lines.some((r) => crosses(grow(r, 10), a, b));
 		const measure = () => {
 			raf = 0;
 			const hb = host.getBoundingClientRect();
@@ -58,6 +74,7 @@
 			const gut = lb ? lb.left - hb.left : 40;
 			const foot = Math.min(60, Math.max(28, 0.062 * h));
 			words = wb && wb.width > 0 ? { x0: wb.left - hb.left, y0: wb.top - hb.top, x1: wb.right - hb.left, y1: wb.bottom - hb.top } : null;
+			lines = words ? linesOf(wordsEl ?? null, hb) : [];
 			const placed = place(
 				spotOf(scene),
 				{
@@ -70,6 +87,7 @@
 					gut,
 					foot,
 					words,
+					across,
 					high,
 					pw: box.offsetWidth,
 					ph: box.offsetHeight
@@ -93,8 +111,8 @@
 			if (a[0] < 0 || a[0] > w || a[1] < 0 || a[1] > h) return void (lead = null);
 			if (rel[0] > -12 && rel[0] < box.offsetWidth + 12 && rel[1] > -12 && rel[1] < box.offsetHeight + 12) return void (lead = null);
 			const from = leaveAt(box.offsetWidth, box.offsetHeight, rel);
-			// nor through the words
-			if (words && crosses(grow(words, 12), [at.x + from[0], at.y + from[1]], a)) return void (lead = null);
+			// nor through a line of the words
+			if (across([at.x + from[0], at.y + from[1]], a)) return void (lead = null);
 			lead = [from[0], from[1], rel[0], rel[1]];
 		};
 		const soon = () => {

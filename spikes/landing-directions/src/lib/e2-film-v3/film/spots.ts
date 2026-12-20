@@ -83,6 +83,8 @@ export type Frame = {
 	foot: number;
 	/** The words on the frame (its own coordinates), kept clear. */
 	words: Rect | null;
+	/** Whether a hairline from a to b would cross a line of the words (their box, if not given). */
+	across?: (a: readonly [number, number], b: readonly [number, number]) => boolean;
 	/** Whether the words stand at the top (the opening) or at the foot. */
 	high: boolean;
 	/** The panel's size. */
@@ -141,7 +143,7 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 				if (at[0] > r.x0 - 12 && at[0] < r.x1 + 12 && at[1] > r.y0 - 12 && at[1] < r.y1 + 12) continue;
 				const from = nearest(r, at);
 				const d = Math.hypot(at[0] - from[0], at[1] - from[1]);
-				if (words && crosses(words, from, at)) continue;
+				if (f.across ? f.across(from, at) : words && crosses(words, from, at)) continue;
 				s += d / diag + (d < 40 ? 0.3 : 0);
 			} else s += (0.5 * Math.hypot(x - home.x, y - home.y)) / diag;
 			if (s < score) {
