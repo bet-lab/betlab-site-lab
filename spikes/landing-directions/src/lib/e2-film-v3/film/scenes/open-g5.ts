@@ -302,9 +302,10 @@ export const dayFrame = (day: Day, stem: string) => {
 	const sun = R.top >= L.top ? qR : qL;
 	const span = sunny.top - day.street;
 	const reach: [number, number] = [(L.top - day.street) / span, (R.top - day.street) / span];
-	// the cooler face's lines laid on a little less strongly, as much less as it carries less
+	// the shaded face's lines laid on more faintly, by the square of how much less it carries: its pale lines on the
+	// darker glass would otherwise stand out more than the warm ones on the sunlit face
 	const most = Math.max(L.carried, R.carried);
-	const amp: [number, number] = [0.7 + 0.3 * (L.carried / most), 0.7 + 0.3 * (R.carried / most)];
+	const amp: [number, number] = [0.4 + 0.6 * (L.carried / most) ** 2, 0.4 + 0.6 * (R.carried / most) ** 2];
 	const carried = ((L.carried + R.carried) * FACE_W) / 1000;
 	let shader = '';
 	const chart = (lang: Lang) => {
