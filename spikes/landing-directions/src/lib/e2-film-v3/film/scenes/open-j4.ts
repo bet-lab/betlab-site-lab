@@ -855,33 +855,6 @@ const leadOf = (
 	const cx = 0.5 * (bx[0] + bx[2]);
 	const cy = 0.5 * (bx[1] + bx[3]);
 	const e = 4 * ratio;
-	// the nearest of some points to another — or the one taken the step before while it is near as close, so that
-	// two corners about as near do not trade places from step to step
-	const near = (pts: number[][], to: number[], was: number) => {
-		const d = pts.map((q) => Math.hypot(q[0] - to[0], q[1] - to[1]));
-		const i = d.indexOf(Math.min(...d));
-		return was >= 0 && d[was] <= d[i] + 6 * ratio ? was : i;
-	};
-	if (look === 'c') {
-		const o = 5 * ratio;
-		const S = [
-			[bx[0] - o, bx[1] - o],
-			[bx[2] + o, bx[1] - o],
-			[bx[0] - o, bx[3] + o],
-			[bx[2] + o, bx[3] + o]
-		];
-		held.si = near(S, [0.5 * (n0 + n1), 0.5 * (m0 + m1)], held.si);
-		const s = S[held.si];
-		const T = [
-			[n0, m0],
-			[n1, m0],
-			[n0, m1],
-			[n1, m1]
-		];
-		held.ti = near(T, s, held.ti);
-		const t = T[held.ti];
-		return [s[0], s[1], t[0], t[1]];
-	}
 	// where the hairline may leave the mark: (d) the middle of each side of the body's box; (e) the ring's ends
 	// and its near side, or over the head; (f) the marker's base, or under the body
 	const starts =
@@ -936,15 +909,54 @@ const leadOf = (
 		}
 		return lo < hi;
 	};
-	// the start on the side facing the note while its line is clear of the bodies — so that it holds still as the
-	// note and body drift — else the shortest that is clear of them, else of the person's own, else the shortest
-	const face = (look === 'f' ? { right: 3, left: 4, under: 7, above: 0 } : { right: 0, left: 1, under: 2, above: 3 })[side];
-	const ways = starts
-		.map((s) => [s, to(s)])
-		.sort((a, b) => Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1]) - Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1]));
 	const clear = (s: number[], t: number[]) => !crosses(s, t, bx) && others.every((o) => !crosses(s, t, o));
-	const fs = [starts[face], to(starts[face])];
-	const [s, t] = clear(fs[0], fs[1]) ? fs : (ways.find(([s, t]) => clear(s, t)) ?? ways.find(([s, t]) => !crosses(s, t, bx)) ?? ways[0]);
+	const long = (w: number[][]) => Math.hypot(w[1][0] - w[0][0], w[1][1] - w[0][1]);
+	if (look === 'c') {
+		// a corner of the brackets to a corner of the note: the bracket corner nearest the note's middle and the
+		// note corner nearest that, each kept from the step before while it is near as close (so that two corners
+		// about as near do not trade places from step to step) — while that line is clear of the bodies, else the
+		// shortest pairing that is
+		const o = 5 * ratio;
+		const S = [
+			[bx[0] - o, bx[1] - o],
+			[bx[2] + o, bx[1] - o],
+			[bx[0] - o, bx[3] + o],
+			[bx[2] + o, bx[3] + o]
+		];
+		const T = [
+			[n0, m0],
+			[n1, m0],
+			[n0, m1],
+			[n1, m1]
+		];
+		const near = (pts: number[][], to: number[], was: number) => {
+			const d = pts.map((q) => Math.hypot(q[0] - to[0], q[1] - to[1]));
+			const i = d.indexOf(Math.min(...d));
+			return was >= 0 && d[was] <= d[i] + 6 * ratio ? was : i;
+		};
+		let si = near(S, [0.5 * (n0 + n1), 0.5 * (m0 + m1)], held.si);
+		let ti = near(T, S[si], held.ti);
+		if (!clear(S[si], T[ti])) {
+			const pairs = S.flatMap((_, i) => T.map((_, j) => [i, j])).sort((x, y) => long([S[x[0]], T[x[1]]]) - long([S[y[0]], T[y[1]]]));
+			const ok = pairs.find(([i, j]) => clear(S[i], T[j]));
+			if (ok) [si, ti] = ok;
+		}
+		[held.si, held.ti] = [si, ti];
+		return [S[si][0], S[si][1], T[ti][0], T[ti][1]];
+	}
+	// the start taken the step before while its line stays clear of the bodies, so that it holds still as the note
+	// and the bodies drift; else the one on the side facing the note while clear; else the shortest that is clear
+	// of them, else of the person's own, else the shortest
+	const face = (look === 'f' ? { right: 3, left: 4, under: 7, above: 0 } : { right: 0, left: 1, under: 2, above: 3 })[side];
+	const ways = starts.map((s, i) => [s, to(s), [i]]).sort((a, b) => long(a) - long(b));
+	const by = (i: number) => [starts[i], to(starts[i]), [i]];
+	const pick =
+		[held.si, face].map((i) => (i >= 0 && i < starts.length ? by(i) : null)).find((w) => w && clear(w[0], w[1])) ??
+		ways.find(([s, t]) => clear(s, t)) ??
+		ways.find(([s, t]) => !crosses(s, t, bx)) ??
+		ways[0];
+	held.si = pick[2][0];
+	const [s, t] = pick;
 	return [s[0], s[1], t[0], t[1]];
 };
 
@@ -979,7 +991,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 		let t0 = -1;
 		let step = 0;
 		let turn = 0;
-		// (?open=j4c) the corners its hairline last joined, for the turn they were taken in
+		// (?open=j4c–f) where the hairline last left the mark (and for c, met the note), for the turn it was taken in
 		const kept = { turn: -1, si: -1, ti: -1 };
 		const held = typeof matchMedia === 'undefined' ? null : matchMedia(UPRIGHT);
 		let sized = '';
