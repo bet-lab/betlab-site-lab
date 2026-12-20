@@ -34,7 +34,7 @@ export type Chart =
 	 *  for every height, drawn dashed); `scale` colours the line, its stops spread evenly from where it is
 	 *  `from` to where it is `to` (the scale the frame paints with); `ends` name the bottom and the top of
 	 *  the height, `marks` the values at `from` and `to`, written under the axis. */
-	| { kind: 'profile'; air: number[]; base: number; from: number; to: number; scale: string[]; ends: [string, string]; marks: [string, string] };
+	| { kind: 'profile'; air: number[]; base: number; from: number; to: number; scale: string[]; ends: [string, string]; marks: [string, string]; keys?: readonly string[] };
 
 /** A row's value is one string, or cells that stand in columns with the same cells of the other rows
  *  (numbers right-aligned, units after them, the dot between two values one under another). */

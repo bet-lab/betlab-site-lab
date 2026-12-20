@@ -27,7 +27,9 @@
 	const keys = $derived(
 		chart.kind === 'scale' && chart.diverging
 			? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : ''))
-			: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'] } as const)[chart.kind] as readonly string[]
+			: chart.kind === 'profile' && chart.keys
+				? chart.keys
+				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'] } as const)[chart.kind] as readonly string[]
 	);
 
 	/** The scale's own box: a row of dots (or a mark) over the axis in its colours, its ticks and words under it. */
