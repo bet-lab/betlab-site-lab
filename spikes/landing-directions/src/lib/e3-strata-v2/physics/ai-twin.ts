@@ -232,8 +232,8 @@ const STILL_TAU = 9.5;
 const ACC = (a: number) => `hsla(24, 74%, 55%, ${a})`;
 const PALE = (a: number) => `hsla(208, 40%, 97%, ${a})`;
 
-/** a room's window on the facade (photograph px), and the gaps to the next bays left and right */
-type Room = { x0: number; x1: number; y0: number; y1: number; gl: number; gr: number };
+/** a room's window on the facade (photograph px), and the gaps to the next windows left, right, above and below */
+type Room = { x0: number; x1: number; y0: number; y1: number; gl: number; gr: number; gu: number; gd: number };
 type Placed = { r: Room; d: number };
 
 export const makeAITwin: MakePainter = (setup) => {
@@ -264,7 +264,11 @@ export const makeAITwin: MakePainter = (setup) => {
 			if (b <= x0) gl = Math.min(gl, x0 - b);
 			if (a >= x1) gr = Math.min(gr, a - x1);
 		}
-		return { x0, x1, y0, y1, gl, gr };
+		const up = G.rows[floor + 1] && (G.short[`${bay}${floor + 1}`] ?? G.rows[floor + 1]);
+		const down = G.rows[floor - 1] && (G.short[`${bay}${floor - 1}`] ?? G.rows[floor - 1]);
+		const gu = up ? y0 - up[1] : Infinity;
+		const gd = down ? down[0] - y1 : Infinity;
+		return { x0, x1, y0, y1, gl, gr, gu, gd };
 	};
 	/** the rounds as this box can show them (`place`) */
 	let placed: Placed[][][] = [];
@@ -355,8 +359,8 @@ export const makeAITwin: MakePainter = (setup) => {
 		if (edge > 0.003) {
 			ctx.fillStyle = col(edge);
 			// just outside the window's frame, where the stone or the water shows it
-			const [oL, oR, o] = pads(r);
-			const [x0, y0, w, eh] = [r.x0 - oL, r.y0 - o, r.x1 - r.x0 + oL + oR, hgt + 2 * o];
+			const [oL, oR, oU, oD] = pads(r);
+			const [x0, y0, w, eh] = [r.x0 - oL, r.y0 - oU, r.x1 - r.x0 + oL + oR, hgt + oU + oD];
 			const m = Math.max(8, Math.round(((w + eh) * 2 * s) / step));
 			for (let i = 0; i < m; i++) {
 				const u = (i / m) * 2 * (w + eh);
@@ -371,23 +375,32 @@ export const makeAITwin: MakePainter = (setup) => {
 
 	/**
 	 * A room's dotted edge, how far outside its frame (left, right, above and below): 3 CSS px, less where the next
-	 * bay is close, so that two neighbours' dots stay a dot apart.
+	 * window is close, so that two neighbours' dots stay a dot apart.
 	 */
-	const pads = (r: Room): [number, number, number] => {
+	const pads = (r: Room): [number, number, number, number] => {
 		const o = 3 / s;
 		const side = (g: number) => Math.min(o, Math.max(0, (g - (1.5 * dot) / s) / 2));
-		return [side(r.gl), side(r.gr), o];
+		return [side(r.gl), side(r.gr), side(r.gu), side(r.gd)];
 	};
 	/**
 	 * Whether a room with its edge fits the box: in the water and on the building 2 CSS px inside; on its way between
 	 * (θ π/8 … 7π/8, the fold's perspective widens it) no more than 4 px past the box's edge, a moment's sliver.
+	 * Looser, for a box too low for that (`loose` 1): the window alone, without its edge, in the box at rest and no
+	 * more than 6 px past it on the way; (2) its middle in the box, in the water and on the building.
 	 */
-	const fits = (r: Room) => {
-		const [oL, oR, o] = pads(r);
+	const fits = (r: Room, loose = 0) => {
 		const P = [0, 0];
+		if (loose === 2) {
+			for (const th of [0, Math.PI]) {
+				fold((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, th, P);
+				if (P[0] < 0 || P[0] > view!.W || P[1] < 0 || P[1] > view!.H) return false;
+			}
+			return true;
+		}
+		const [oL, oR, oU, oD] = loose ? [0, 0, 0, 0] : pads(r);
 		for (let i = 0; i <= 8; i++) {
-			const m = i === 0 || i === 8 ? 2 : -4;
-			for (const [x, y] of [[r.x0 - oL, r.y0 - o], [r.x1 + oR, r.y0 - o], [r.x0 - oL, r.y1 + o], [r.x1 + oR, r.y1 + o]]) {
+			const m = (i === 0 || i === 8 ? (loose ? 0 : 2) : loose ? -6 : -4) + (loose ? 0 : dot / 2);
+			for (const [x, y] of [[r.x0 - oL, r.y0 - oU], [r.x1 + oR, r.y0 - oU], [r.x0 - oL, r.y1 + oD], [r.x1 + oR, r.y1 + oD]]) {
 				fold(x, y, (i / 8) * Math.PI, P);
 				if (P[0] < m || P[0] > view!.W - m || P[1] < m || P[1] > view!.H - m) return false;
 			}
@@ -398,15 +411,16 @@ export const makeAITwin: MakePainter = (setup) => {
 	 * The rounds for this box: each room of a setting on its own floor if it, its reflection and its fold fit the
 	 * box, else on the nearest floor below that does; left out where none does (a low box shows the lower floors).
 	 * A round with nothing to keep is skipped; a try with nothing left tries the kept rooms more lightly; and a box
-	 * in which no round's rooms fit plays one round over the rooms that do, those nearest its middle.
+	 * in which no round's rooms fit plays one round over the rooms that do, those nearest its middle (in a very low
+	 * box, those that fit more loosely, cut by the box).
 	 */
 	const place = () => {
 		const ok = new Map<string, Room | undefined>();
-		const at = (bay: BayId, f: number) => {
-			const key = `${bay}${f}`;
+		const at = (bay: BayId, f: number, loose = 0) => {
+			const key = `${bay}${f}~${loose}`;
 			if (!ok.has(key)) {
 				const r = roomOf(bay, f);
-				ok.set(key, r && fits(r) ? r : undefined);
+				ok.set(key, r && r.x0 >= G.span[0] && r.x1 <= G.span[1] && fits(r, loose) ? r : undefined);
 			}
 			return ok.get(key);
 		};
@@ -428,16 +442,19 @@ export const makeAITwin: MakePainter = (setup) => {
 			})
 		);
 		placed = placed.filter((round) => round[2].length > 0);
-		if (!placed.length) {
-			const near: Room[] = [];
+		const near: Room[] = [];
+		for (const loose of [0, 1, 2]) {
+			if (placed.length || near.length) break;
 			for (const bay of Object.keys(G.bays) as BayId[])
 				for (let f = 0; f < G.rows.length; f++) {
-					const r = at(bay, f);
+					const r = at(bay, f, loose);
 					if (r) {
 						near.push(r);
 						break;
 					}
 				}
+		}
+		if (!placed.length) {
 			const mid = (r: Room) => Math.abs(fold((r.x0 + r.x1) / 2, r.y0, 0)[0] - view!.W / 2);
 			near.sort((a, b) => mid(a) - mid(b));
 			const few = near.slice(0, 3);
