@@ -25,8 +25,9 @@
 	/** It opens upward: opened near the head line, the page comes down once it has opened so that its
 	 *  title, which folds it again, stands in view below the line. */
 	let bar = $state<HTMLButtonElement>();
+	let later = 0;
 	const keep = () => {
-		if (!pinned || !bar) return;
+		if (!pinned || !bar?.isConnected) return;
 		const want = (parseFloat(getComputedStyle(bar).getPropertyValue('--head')) || 64) + 48;
 		const top = bar.getBoundingClientRect().top;
 		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -245,8 +246,12 @@
 			bind:this={bar}
 			onclick={() => {
 				pinned = !pinned;
-				// (after the body has opened: 0.34 s, none with motion reduced)
-				if (pinned) setTimeout(keep, matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 380);
+				clearTimeout(later);
+				if (!pinned) return;
+				// after the body has opened (0.34 s; none with motion reduced), and not if the reader has
+				// moved the page meanwhile
+				const y = scrollY;
+				later = window.setTimeout(() => Math.abs(scrollY - y) < 2 && keep(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 380);
 			}}
 		>
 			<span class="what">{reading.title}</span>

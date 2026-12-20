@@ -217,11 +217,22 @@
 					</div>
 					{#if r && r.rows.length && !(off && !upright)}
 						<!-- (a folded panel's button, reached by the keyboard, brings its frame on as the link does) -->
+						<!-- (a press on a folded panel not yet in sight, from a key with the focus left on it, brings its
+						     frame on rather than opening it unseen) -->
+						<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 						<div
 							class="panel"
 							style:opacity={a.words.toFixed(3)}
 							style:pointer-events={way === 'e' && (a.words < 0.5 || !a.seen) ? 'none' : undefined}
 							onfocusin={(e) => (e.target as HTMLElement).matches(':focus-visible') && bring(k)}
+							onclickcapture={way === 'e'
+								? (e) => {
+										if (a.words < 0.5 || !a.seen) {
+											e.stopPropagation();
+											bring(k);
+										}
+									}
+								: undefined}
 						>
 							<div {@attach way === 'e' ? thinned : underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
 						</div>
