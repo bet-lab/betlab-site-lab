@@ -118,8 +118,9 @@ const FACES: Record<FrameId, Face> = {
 };
 
 /** the rooms made ready: floor and bay (counted from the left), in the inner bays (a near-square box cuts the
- * outer ones), each on the side its walker comes from; the one the still shows is on the first floor up, beside
- * the entrance, so that the eye goes from the steps through the door to it. A box too low for a room's floor
+ * outer ones), each on the side its walker comes from; the one the still prefers is on the first floor up, beside
+ * the entrance, so that the eye goes from the steps through the door to it (a box that cuts that room shows
+ * another walker's, whole). A box too low for a room's floor
  * brings the room down its bay to the highest floor in view that the bay's other room has not taken (the two
  * rooms of a bay are warm at once for a while, so they never share a window); a bay with no such floor in view
  * leaves its room unlit. */
