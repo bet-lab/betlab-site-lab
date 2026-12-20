@@ -271,7 +271,7 @@ const lookup = (F: Float32Array, k: number) => {
 	const i = k | 0;
 	return i >= NR - 1 ? F[NR - 1] : F[i] + (F[i + 1] - F[i]) * (k - i);
 };
-/** the ground near the top holds the holes' warmth back; full from about 6.6 m down (3.5 m below the holes' tops) */
+/** the ground near the top holds the holes' warmth back; full from about 6.6 m down (3.7 m below the holes' tops) */
 const taper = (y: number) => {
 	const k = clamp((-y + TOP - 0.2) / 3.5);
 	return k * k * (3 - 2 * k);
