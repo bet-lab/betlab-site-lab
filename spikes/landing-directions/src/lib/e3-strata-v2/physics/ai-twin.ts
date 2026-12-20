@@ -1,0 +1,449 @@
+// The landing's AI scene as a building and its digital twin (`?ai=t`, scenes.ts `trialPhoto`): a long, low
+// limestone building at the far edge of a still reflecting pool, seen square on from just above the water. Its
+// reflection is the twin. Over the reflection, the building's model is traced in fine points (its windows, its
+// floors and its roofline, each where the water shows it), so the picture in the water reads as a model of the
+// building above it. What is computed happens in the twin first:
+//
+// 1. the twin tries settings for the building, one after another: blinds come down over a few of its rooms to
+//    various depths, hold, and go up again;
+// 2. the third arrangement is kept: its blinds turn the one accent colour;
+// 3. the kept rooms fold up out of the water about the water line, the way a reflection turns into what it
+//    reflects, and land on the same rooms of the real building, whose blinds then stay down;
+// 4. the building holds the setting a while; then its blinds go up, the twin lets the setting go, and the twin
+//    tries again for another part of the building.
+//
+// Everything is drawn in the photograph's own space. The facade is square to the camera, so the windows are
+// rectangles; the reflection is the facade mirrored about the water line at its foot (`A`), a little shortened
+// (`k`, as measured); the fold is drawn with the photograph's camera: its horizon (`yh`, where
+// the pool's two side edges meet), its centre of view (`vx`) and its distance (`D`, px). The measurements are
+// of the two photographs (static/…/e3-strata-v2/MEDIA.md), in their own pixels.
+import type { FrameId, MakePainter, View } from '../scenes.js';
+import { clamp, ease } from './depth-cam.js';
+
+type Bay = readonly [number, number];
+type Geo = {
+	/** the photograph's size, px */
+	w: number;
+	h: number;
+	/** the water line at the facade's foot (the mirror's axis), the reflection's shortening */
+	A: number;
+	k: number;
+	/** the horizon, the centre of view, and the camera's distance, px (for the fold and the rings) */
+	yh: number;
+	vx: number;
+	D: number;
+	/** the windows' head and sill on each floor, from the ground floor up */
+	rows: readonly Bay[];
+	/** the edges of the floors and the parapet, for the twin's floor lines, and how far across they run */
+	slabs: readonly number[];
+	span: Bay;
+	/** the roofline, as steps [x, y] */
+	roof: readonly (readonly [number, number])[];
+	/** each bay's glazing across */
+	bays: Readonly<Record<BayId, Bay>>;
+	/** glazing lower than the floor's on some bays (the loggias' balustrades), by `${bay}${floor}` */
+	short: Readonly<Record<string, Bay>>;
+	/** rooms that are not windows (the entrances), by `${bay}${floor}` */
+	skip: readonly string[];
+};
+type BayId = 'w1' | 'w2' | 'w3' | 't1' | 't2' | 'l1' | 'l2' | 'e1' | 'e2' | 'eL' | 'e3' | 'e4' | 'e5';
+
+const GEO: Record<FrameId, Geo> = {
+	L: {
+		w: 2336,
+		h: 1752,
+		A: 1153,
+		k: 0.985,
+		yh: 1102,
+		vx: 1186,
+		D: 2920,
+		rows: [
+			[1047, 1114],
+			[944, 1021],
+			[841, 918]
+		],
+		slabs: [789, 931, 1034, 1121],
+		// the young trees at both ends stand before the end bays: the twin stops short of them
+		span: [345, 1990],
+		roof: [
+			[345, 722],
+			[698, 722],
+			[698, 702],
+			[805, 702],
+			[805, 692],
+			[1180, 692],
+			[1180, 722],
+			[1642, 722],
+			[1642, 737],
+			[1803, 737],
+			[1803, 722],
+			[1990, 722]
+		],
+		bays: {
+			w1: [391, 434],
+			w2: [490, 533],
+			w3: [588, 631],
+			t1: [857, 899],
+			t2: [955, 997],
+			l1: [1050, 1160],
+			l2: [1172, 1282],
+			e1: [1336, 1376],
+			e2: [1434, 1474],
+			eL: [1530, 1645],
+			e3: [1703, 1743],
+			e4: [1803, 1842],
+			e5: [1901, 1940]
+		},
+		short: { l12: [841, 896], l22: [841, 896], l11: [944, 1000], l21: [944, 1000] },
+		skip: ['w30', 'e30']
+	},
+	V: {
+		w: 1817,
+		h: 2272,
+		A: 1486,
+		k: 0.985,
+		// the portrait shows no edge of the pool: its horizon is the landscape's, as far below the floors
+		yh: 1419,
+		vx: 908,
+		D: 3700,
+		rows: [
+			[1345, 1430],
+			[1210, 1311],
+			[1075, 1177]
+		],
+		slabs: [1035, 1193, 1328, 1440],
+		span: [0, 1817],
+		roof: [
+			[0, 924],
+			[309, 924],
+			[309, 894],
+			[445, 894],
+			[445, 882],
+			[926, 882],
+			[926, 920],
+			[1524, 920],
+			[1524, 943],
+			[1702, 943],
+			[1702, 920],
+			[1817, 920]
+		],
+		bays: {
+			w1: [-200, -150],
+			w2: [40, 94],
+			w3: [166, 221],
+			t1: [513, 566],
+			t2: [638, 691],
+			l1: [767, 902],
+			l2: [917, 1052],
+			e1: [1128, 1178],
+			e2: [1253, 1306],
+			eL: [1377, 1521],
+			e3: [1601, 1648],
+			e4: [1728, 1777],
+			e5: [2000, 2050]
+		},
+		short: { l12: [1075, 1147], l22: [1075, 1147], l11: [1210, 1283], l21: [1210, 1283] },
+		skip: ['w30', 'e30']
+	}
+};
+
+/** a setting: rooms ([bay, floor]) and how far down each one's blinds come (a share of the glazing) */
+type Setting = readonly (readonly [BayId, number, number])[];
+/** what the twin tries for one part of the building: two settings let go, then the one kept */
+type Round = readonly [Setting, Setting, Setting];
+// (all in the middle of the building: the rooms stay in view in a tablet's box and on a phone)
+const ROUNDS: readonly Round[] = [
+	[
+		[
+			['e1', 1, 0.55],
+			['e2', 1, 0.55],
+			['eL', 1, 0.55],
+			['e3', 1, 0.55]
+		],
+		[
+			['e2', 2, 0.85],
+			['eL', 2, 0.85],
+			['e2', 1, 0.35],
+			['eL', 1, 0.35]
+		],
+		[
+			['e1', 2, 0.7],
+			['e2', 2, 0.7],
+			['eL', 2, 0.6],
+			['e3', 2, 0.7]
+		]
+	],
+	[
+		[
+			['l1', 2, 0.85],
+			['l2', 2, 0.85]
+		],
+		[
+			['t1', 1, 0.5],
+			['t2', 1, 0.5],
+			['l1', 1, 0.5],
+			['l2', 1, 0.5]
+		],
+		[
+			['l1', 1, 0.6],
+			['l2', 1, 0.6],
+			['l1', 2, 0.6],
+			['l2', 2, 0.6]
+		]
+	],
+	[
+		[
+			['w3', 1, 0.5],
+			['t1', 1, 0.5],
+			['t2', 1, 0.5]
+		],
+		[
+			['w3', 2, 0.85],
+			['t1', 2, 0.85]
+		],
+		[
+			['w3', 2, 0.65],
+			['t1', 2, 0.65],
+			['t2', 2, 0.65],
+			['t2', 1, 0.4]
+		]
+	]
+];
+
+/** one round, s, and its steps */
+const CYCLE = 13;
+/** the twin is traced in, from the water line down, the first time the scene is drawn */
+const T_TRACE = 1.4;
+/** the two settings let go: their blinds come down, hold and go up */
+const T_TRY = [
+	[1.0, 2.7],
+	[2.9, 4.6]
+] as const;
+/** the kept setting: its blinds come down, then turn the accent */
+const T_KEEP = [4.8, 5.4] as const;
+const T_TURN = [5.5, 6.1] as const;
+/** the fold: each kept room in turn, FOLD s each, the next STAGGER s later */
+const T_FOLD = 6.4;
+const FOLD = 2.0;
+const STAGGER = 0.18;
+/** the room's dotted edges fade once it has landed; the building holds the setting; then lets it go */
+const T_SETTLE = 0.6;
+const T_LIFT = [11.0, 12.2] as const;
+/** the still (reduced motion): the first round, the setting kept in the twin and held by the building */
+const STILL_TAU = 9.5;
+
+const ACC = (a: number) => `hsla(24, 74%, 55%, ${a})`;
+const PALE = (a: number) => `hsla(208, 40%, 97%, ${a})`;
+
+type Room = { x0: number; x1: number; y0: number; y1: number };
+
+export const makeAITwin: MakePainter = (setup) => {
+	const { front, back, frame } = setup;
+	const G = GEO[frame];
+	let view: View | undefined;
+	let clock = 0;
+	/** box px per photograph px */
+	let s = 1;
+	/** the twin's points, in the box: [x, y, how far below the water line (0–1, for the trace), alpha] */
+	let lattice = new Float32Array(0);
+	let nLattice = 0;
+	/** the dots' spacing and size, CSS px */
+	let step = 3;
+	let dot = 1.1;
+
+	const roomOf = (bay: BayId, floor: number): Room | undefined => {
+		const key = `${bay}${floor}`;
+		if (G.skip.includes(key)) return undefined;
+		const [x0, x1] = G.bays[bay];
+		const [y0, y1] = G.short[key] ?? G.rows[floor];
+		return { x0, x1, y0, y1 };
+	};
+	const ROOMS: Room[] = [];
+	for (const bay of Object.keys(G.bays) as BayId[])
+		for (let f = 0; f < G.rows.length; f++) {
+			const r = roomOf(bay, f);
+			if (r && r.x0 >= G.span[0] && r.x1 <= G.span[1]) ROOMS.push(r);
+		}
+
+	/** a place on the facade (photograph px), folded by `th` about the water line (0: its reflection, π: itself) → the box */
+	const fold = (x: number, y: number, th: number, out: number[] = [0, 0]) => {
+		const Y = G.A - y;
+		const Yr = Y * (G.k + ((1 - G.k) * (1 - Math.cos(th))) / 2);
+		const Y3 = -Yr * Math.cos(th);
+		const Z3 = Yr * Math.sin(th);
+		const p = G.D / (G.D - Z3);
+		const px = G.vx + (x - G.vx) * p;
+		const py = G.yh + (G.A - G.yh - Y3) * p;
+		out[0] = view!.ox + px * s;
+		out[1] = view!.oy + py * s;
+		return out;
+	};
+
+	/** the twin, traced: dotted window edges, floor lines and the roofline, all in the water */
+	const trace = () => {
+		const pts: number[] = [];
+		const depth = (G.A - Math.min(...G.roof.map((r) => r[1]))) * G.k;
+		const put = (x: number, y: number, a: number) => {
+			const [bx, by] = fold(x, y, 0);
+			if (bx < -4 || bx > view!.W + 4 || by < -4 || by > view!.H + 4) return;
+			pts.push(bx, by, clamp((G.A + (G.A - y) * G.k - G.A) / depth), a);
+		};
+		/** dots along a straight run on the facade, `step` CSS px apart in the box */
+		const run = (x0: number, y0: number, x1: number, y1: number, a: number) => {
+			const len = Math.hypot(x1 - x0, y1 - y0) * s;
+			const n = Math.max(1, Math.round(len / step));
+			for (let i = 0; i <= n; i++) put(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, a);
+		};
+		for (const r of ROOMS) {
+			run(r.x0, r.y0, r.x1, r.y0, 0.62);
+			run(r.x0, r.y1, r.x1, r.y1, 0.62);
+			run(r.x0, r.y0, r.x0, r.y1, 0.62);
+			run(r.x1, r.y0, r.x1, r.y1, 0.62);
+		}
+		for (const y of G.slabs) run(G.span[0], y, G.span[1], y, 0.4);
+		for (let i = 0; i < G.roof.length - 1; i++) run(G.roof[i][0], G.roof[i][1], G.roof[i + 1][0], G.roof[i + 1][1], 0.48);
+		lattice = new Float32Array(pts);
+		nLattice = pts.length / 4;
+	};
+
+	/**
+	 * Blinds over a room, as fine slats from the head down to `depth` of the glazing (0–1), the whole room
+	 * folded by `th`; `a` the slats' strength, `edge` the room's own dotted edges (0 for none), in `col`.
+	 */
+	const blinds = (ctx: CanvasRenderingContext2D, r: Room, depth: number, th: number, a: number, col: (a: number) => string, edge = 0, wash = 0, lw = 1) => {
+		if (a <= 0.003) return;
+		const P = [0, 0];
+		const Q = [0, 0];
+		const hgt = r.y1 - r.y0;
+		const slat = Math.max(2.3, Math.min(4, (hgt * s) / 10));
+		const n = Math.max(1, Math.floor((hgt * depth * s) / slat));
+		const inset = (r.x1 - r.x0) * 0.04;
+		if (wash > 0 && depth > 0.02) {
+			ctx.fillStyle = col(wash * a);
+			ctx.beginPath();
+			fold(r.x0, r.y0, th, P);
+			ctx.moveTo(P[0], P[1]);
+			fold(r.x1, r.y0, th, P);
+			ctx.lineTo(P[0], P[1]);
+			fold(r.x1, r.y0 + hgt * depth, th, P);
+			ctx.lineTo(P[0], P[1]);
+			fold(r.x0, r.y0 + hgt * depth, th, P);
+			ctx.lineTo(P[0], P[1]);
+			ctx.closePath();
+			ctx.fill();
+		}
+		ctx.strokeStyle = col(a);
+		ctx.lineWidth = lw;
+		ctx.beginPath();
+		for (let i = 0; i <= n; i++) {
+			const y = r.y0 + Math.min(hgt * depth, (i * slat) / s);
+			fold(r.x0 + inset, y, th, P);
+			fold(r.x1 - inset, y, th, Q);
+			ctx.moveTo(P[0], P[1]);
+			ctx.lineTo(Q[0], Q[1]);
+		}
+		ctx.stroke();
+		if (edge > 0.003) {
+			ctx.fillStyle = col(edge);
+			const len = ((r.x1 - r.x0) + hgt) * 2 * s;
+			const m = Math.max(8, Math.round(len / step));
+			for (let i = 0; i < m; i++) {
+				const u = (i / m) * 2 * ((r.x1 - r.x0) + hgt);
+				const w = r.x1 - r.x0;
+				const [x, y] =
+					u < w ? [r.x0 + u, r.y0] : u < w + hgt ? [r.x1, r.y0 + u - w] : u < 2 * w + hgt ? [r.x1 - (u - w - hgt), r.y1] : [r.x0, r.y1 - (u - 2 * w - hgt)];
+				fold(x, y, th, P);
+				ctx.fillRect(P[0] - dot / 2, P[1] - dot / 2, dot, dot);
+			}
+		}
+	};
+
+	const draw = (k: number, tau: number, still: boolean) => {
+		const ctx = front;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+		ctx.restore();
+		if (!view) return;
+		const round = ROUNDS[k % ROUNDS.length];
+		const first = still ? 1 : clamp(clock / T_TRACE);
+
+		// the twin
+		ctx.fillStyle = PALE(1);
+		for (let i = 0; i < nLattice; i++) {
+			const o = i * 4;
+			const a = lattice[o + 3] * clamp((first * 1.25 - lattice[o + 2]) / 0.25);
+			if (a <= 0.01) continue;
+			ctx.globalAlpha = a;
+			ctx.fillRect(lattice[o] - dot / 2, lattice[o + 1] - dot / 2, dot, dot);
+		}
+		ctx.globalAlpha = 1;
+
+		// the settings it lets go
+		for (let j = 0; j < 2; j++) {
+			const [t0, t1] = T_TRY[j];
+			const down = still ? 1 : ease((tau - t0) / 0.55) * (1 - ease((tau - (t1 - 0.45)) / 0.45));
+			const a = still ? 0.2 : 0.78 * clamp((tau - t0) / 0.2) * (1 - ease((tau - (t1 - 0.2)) / 0.2));
+			if (a <= 0) continue;
+			for (const [bay, f, d] of round[j]) {
+				const r = roomOf(bay, f);
+				if (r) blinds(ctx, r, d * down, 0, a, PALE, 0);
+			}
+		}
+
+		// the setting kept: in the twin, then folded up onto the building
+		const kept = round[2];
+		const down = still ? 1 : ease((tau - T_KEEP[0]) / (T_KEEP[1] - T_KEEP[0]));
+		const turn = still ? 1 : ease((tau - T_TURN[0]) / (T_TURN[1] - T_TURN[0]));
+		const lift = still ? 0 : ease((tau - T_LIFT[0]) / (T_LIFT[1] - T_LIFT[0]));
+		if (down > 0) {
+			kept.forEach(([bay, f, d], i) => {
+				const r = roomOf(bay, f);
+				if (!r) return;
+				// the twin keeps the setting until the building lets it go
+				const twinA = (1 - lift) * 0.9;
+				if (turn < 1) blinds(ctx, r, d * down, 0, twinA * (1 - turn), PALE, 0);
+				blinds(ctx, r, d * down, 0, twinA * turn * 0.72, ACC, 0, 0, 0.9);
+				// the fold: from the reflection (0) to the building (π)
+				const f0 = T_FOLD + i * STAGGER;
+				const u = still ? 1 : clamp((tau - f0) / FOLD);
+				if (u <= 0) return;
+				const th = Math.PI * ease(u);
+				const landed = clamp((tau - f0 - FOLD) / T_SETTLE);
+				const edge = still ? 0 : 0.8 * (1 - landed);
+				// the building's blinds: as fine as the twin's once landed; up again when it lets the setting go
+				const a = 0.78 - 0.2 * (still ? 1 : landed);
+				blinds(ctx, r, d * (1 - lift), th, a, ACC, edge, u >= 1 ? 0.1 : 0, 0.85);
+			});
+		}
+	};
+
+	const at = (t: number): [number, number] => {
+		const k = Math.floor(t / CYCLE);
+		return [k, t - k * CYCLE];
+	};
+
+	return {
+		resize(v) {
+			view = v;
+			s = v.dw / G.w;
+			step = Math.max(2.4, Math.min(3.4, 3 * Math.sqrt(s / 0.47)));
+			dot = Math.max(0.9, Math.min(1.3, 1.1 * Math.sqrt(s / 0.47)));
+			back.save();
+			back.setTransform(1, 0, 0, 1, 0, 0);
+			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
+			back.restore();
+			trace();
+		},
+		frame(_t, dt) {
+			if (!view) return;
+			clock += dt;
+			const [k, tau] = at(clock);
+			draw(k, tau, false);
+		},
+		still() {
+			draw(0, STILL_TAU, true);
+		}
+	};
+};
+
