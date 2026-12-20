@@ -411,6 +411,10 @@
 	i.dash {
 		background: repeating-linear-gradient(90deg, #fff 0 4px, transparent 4px 6px);
 	}
+	/* a row with no mark in the chart, among rows that have one: the mark's room, empty */
+	i.blank {
+		visibility: hidden;
+	}
 	i.fill {
 		height: 8px;
 		background: color-mix(in oklch, var(--tone) 40%, transparent);

@@ -322,9 +322,10 @@ export const dayFrame = (day: Day, stem: string) => {
 			to: s(sunny.top),
 			scale: Array.from({ length: 6 }, (_, i) => tone(i / 5)),
 			ends: say.ends[lang] as [string, string],
-			// the dashed line is named under it (its row gives way to the sun's, so that the panel keeps three rows)
+			// the dashed line is named under it (its row gives way to the sun's, so that the panel keeps three rows);
+			// the sun's row has no mark in the chart, so it keeps an empty one that its name starts with the others'
 			marks: [`${say.street[lang]} ${day.street.toFixed(1)}`, `${sunny.top.toFixed(1)} °C`] as [string, string],
-			keys: ['grad', '', 'fill'] as const
+			keys: ['grad', 'blank', 'fill'] as const
 		};
 	};
 	const CHART = { en: chart('en'), ko: chart('ko') };
