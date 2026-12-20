@@ -38,7 +38,7 @@ import {
 	css,
 	type Inputs
 } from './open-j3.js';
-import { BOXES, MARKS, STRIDE } from './open-j4-marks.js';
+import { BOXES, LIT, MARKS, STRIDE } from './open-j4-marks.js';
 import { RAMP_B, cssB, dotB, labAt, pair, pmvFragB, scaleChartB } from './open-j3b.js';
 import { UPRIGHT } from '../upright.js';
 
@@ -623,6 +623,7 @@ let fragB = '';
 const declL = (look: Look) => `${DECL.replace('mix(0.45, 1.0', `mix(${LOOKS[look].dim.toFixed(2)}, 1.0`)}
 uniform vec4 uBox;    // the body's box (device pixels, x0 y0 x1 y1)
 uniform vec4 uGround; // the ring on the floor under it (device pixels: middle, radii)
+uniform float uLit;   // how brightly the film lights them in their own value inside the box (0 to 1)
 // The picture at a point of the canvas (device pixels, y down): the plate, the film where it moves.
 vec3 seen(vec2 fp) {
 	vec2 p = uCrop.xy + fp / uRes * uCrop.zw;
@@ -662,6 +663,12 @@ const extraL = (look: Look) => {
 		vec2 br = 0.5 * (uBox.zw - uBox.xy) + 12.0 * uDpr;
 		float inb = 1.0 - smoothstep(0.85, 1.0, length((f - bm) / br));
 		float off = abs(g.x - 0.5) / max(fw, 1e-4);
+		// where the film does not light them (their mask lost for a moment), the box's own outline instead
+		float lit = smoothstep(0.3, 0.6, uLit);
+		vec2 bh = 0.5 * (uBox.zw - uBox.xy) + 4.0 * uDpr;
+		float bo = abs(boxD(f, bm, bh, 0.35 * min(bh.x, bh.y)));
+		off = mix(bo, off, lit);
+		inb = mix(1.0, inb, lit);
 		float ln = (1.0 - smoothstep(0.7 * uDpr, 1.5 * uDpr, off)) * inb;
 		c = mix(c, vec3(0.0), 0.22 * uMark * (1.0 - smoothstep(1.2 * uDpr, 3.2 * uDpr, off)) * inb);
 		c = mix(c, vec3(1.0), 0.95 * uMark * ln);`,
@@ -813,6 +820,13 @@ const markAt = (m: (typeof MARKS)[number], s: number) => {
 };
 
 /** The box the person pointed at fills at a step of the loop (wide: x0, y0, x1, y1). */
+/** …and how brightly the film lights them there (LIT), at a step of the loop. */
+const litAt = (who: number, s: number) => {
+	const l = LIT[who];
+	const x = frameAt(s) / STRIDE;
+	const k = Math.min(Math.floor(x), l.length - 1);
+	return l[k] + (l[Math.min(k + 1, l.length - 1)] - l[k]) * clamp(x - k);
+};
 const boxAt = (who: number, s: number) => {
 	const b = BOXES[who];
 	const x = frameAt(s) / STRIDE;
@@ -854,22 +868,60 @@ const leadOf = (look: Look, at: { x0: number; y0: number }, r: Ring, bx: number[
 		);
 		return [s[0], s[1], t[0], t[1]];
 	}
-	const s =
+	// where the hairline may leave the mark: (d) the middle of each side of the body's box; (e) the ring's ends
+	// and its near side, or over the head; (f) the marker's base, or under the body
+	const starts =
 		look === 'e'
-			? { right: [gd[0] + gd[2], gd[1]], left: [gd[0] - gd[2], gd[1]], under: [gd[0], gd[1] + gd[3]], above: [gd[0], gd[1] - gd[3]] }[side]
+			? [
+					[gd[0] + gd[2], gd[1]],
+					[gd[0] - gd[2], gd[1]],
+					[gd[0], gd[1] + gd[3]],
+					[cx, bx[1] - e]
+				]
 			: look === 'f'
-				? side === 'under'
-					? [cx, bx[3] + e]
-					: [cx, bx[1] - 11.5 * ratio]
-				: { right: [bx[2] + e, cy], left: [bx[0] - e, cy], under: [cx, bx[3] + e], above: [cx, bx[1] - e] }[side];
+				? [
+						[cx, bx[1] - 11.5 * ratio],
+						[cx + 4 * ratio, bx[1] - 11.5 * ratio],
+						[cx - 4 * ratio, bx[1] - 11.5 * ratio],
+						[cx, bx[3] + e]
+					]
+				: [
+						[bx[2] + e, cy],
+						[bx[0] - e, cy],
+						[cx, bx[3] + e],
+						[cx, bx[1] - e]
+					];
 	const k = 8 * ratio;
-	const beside = side === 'right' || side === 'left';
-	return [
-		s[0],
-		s[1],
-		beside ? (side === 'right' ? n0 : n1) : within_(s[0], n0 + k, n1 - k),
-		beside ? within_(s[1], m0 + k, m1 - k) : side === 'under' ? m0 : m1
-	];
+	// to the nearest point of the note's facing edge
+	const to = (s: number[]) =>
+		side === 'right' || side === 'left'
+			? [side === 'right' ? n0 : n1, within_(s[1], m0 + k, m1 - k)]
+			: [within_(s[0], n0 + k, n1 - k), side === 'under' ? m0 : m1];
+	// the shortest that does not cross the body (its box, a little in from the edge), else the shortest
+	const p = 2 * ratio;
+	const crosses = (a: number[], t: number[]) => {
+		let lo = 0;
+		let hi = 1;
+		for (const [d, s0, b0, b1] of [
+			[t[0] - a[0], a[0], bx[0] + p, bx[2] - p],
+			[t[1] - a[1], a[1], bx[1] + p, bx[3] - p]
+		]) {
+			if (Math.abs(d) < 1e-6) {
+				if (s0 < b0 || s0 > b1) return false;
+				continue;
+			}
+			const u0 = (b0 - s0) / d;
+			const u1 = (b1 - s0) / d;
+			lo = Math.max(lo, Math.min(u0, u1));
+			hi = Math.min(hi, Math.max(u0, u1));
+		}
+		return lo < hi;
+	};
+	const ways = starts
+		.map((s) => [s, to(s)])
+		.sort((a, b) => Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1]) - Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1]));
+	const [s, t] = ways.find(([s, t]) => !crosses(s, t)) ?? ways[0];
+	return [s[0], s[1], t[0], t[1]];
 };
 
 /** ?open=j4, and with `b` ?open=j4b: the diverging scale and white light (open-j3b.ts), the note's numbers in
@@ -952,7 +1004,9 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 				[x0, x1, y1] = [Math.min(x0, g[0] - g[2] - 2 * ratio), Math.max(x1, g[0] + g[2] + 2 * ratio), Math.max(y1, g[1] + g[3] + 2 * ratio)];
 			}
 			if (look === 'f') y0 -= 18 * ratio;
-			return { ax: r.ax, ay: r.ay, rx: Math.max(r.rx, r.ax - x0, x1 - r.ax), ry: Math.max(r.ry, r.ay - y0, y1 - r.ay) };
+			// about the middle of what is drawn, not the ring's (a seated person's ring stands above their box):
+			// a box grown round the ring's middle would stick out of the frame where the mark itself does not
+			return { ax: 0.5 * (x0 + x1), ay: 0.5 * (y0 + y1), rx: 0.5 * (x1 - x0), ry: 0.5 * (y1 - y0) };
 		};
 		/** The frame as the note is placed in it, at this size (see Room). */
 		const roomOf = (w: number, h: number, ratio: number, cssW: number, cssH: number, phone: boolean, upright: boolean, panel?: DOMRect): Room => {
@@ -1176,6 +1230,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 						const gd = groundOf(bx, ratio);
 						gl.uniform4f(u('uBox'), bx[0], bx[1], bx[2], bx[3]);
 						gl.uniform4f(u('uGround'), gd[0], gd[1], gd[2], gd[3]);
+						gl.uniform1f(u('uLit'), litAt(MARKS[turn].who, step));
 						lead = leadOf(look, at, rg, bx, gd, nw, space.nh, ratio);
 					}
 					gl.uniform4f(u('uLead'), lead[0], lead[1], lead[2], lead[3]);
