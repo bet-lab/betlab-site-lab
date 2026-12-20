@@ -7,24 +7,23 @@
 // (both face the camera square on, so a window is a rectangle of the photograph), and the paving, whose
 // receding joints meet at the photograph's vanishing point (a point of the ground at a joint X', in camera
 // heights, and a row y lies at x = vx + X' (y − hy)). Light in a window is screened onto the photograph's
-// own glass, as a room's light shows through it, so its reflections stay. Three tones only:
-// - white light in a window: what has been metered there; every window of the old building, only two or
-//   three of the new one's;
-// - pale blue-grey on the paving: the model, a band of seven slabs, one for each part of a day;
-// - one muted warm: the model once it is fitted to the new building, and what it predicts there.
+// own glass, as a room's light shows through it, so its reflections stay. One muted warm light, for what has
+// been metered and learned: in the windows of both buildings, and in the fine points of light on the paving that
+// are the model, seven strips of slabs, one for each part of a day, the points reaching toward the viewer as far
+// as that part of the day is full (paler while they learn, warmer once fitted to the new building). The photograph
+// is cut to give the fronts more of the frame, and its paving is pressed a little darker, so the light reads.
 //
 // One cycle of CYCLE seconds:
-// 1. learn: days pass in the old building, its windows brightening and dimming with each hour, most of all
-//    the columns over the slab being recorded; at its foot the band records each hour on its slab as it
-//    passes, left to right, so the light moves across the front and along the band together; the band
-//    begins uneven and evens out as the days add up;
-// 2. carry: the band moves slab by slab along the paving to the new building's foot, leaving a fading
-//    trail on the slabs behind it, so the way it went reads even in a still;
-// 3. fit: the new building's few metered windows brighten, and the band's shape eases toward what they say
-//    (its peak later, its morning lower) as it turns warm;
-// 4. apply: the warm comes on in the new building's windows one by one, the ground floor first, the band
-//    fading as it goes in; a day then passes in the new building as it did in the old; then the windows go
-//    out one by one, the top floor first, and the cycle begins again.
+// 1. learn: days pass in the old building, an hour's brightening crossing its front; each column of windows
+//    keeps what its part of the day has been, and so does its strip of points at the building's foot, so the
+//    front and the points take the same shape together, uneven at first and steadier day by day;
+// 2. carry: the points move slab by slab across the square to the new building's foot, leaving points behind
+//    that thin and fade, the most near the old building, so the way the model went reads even in a still;
+// 3. fit: the new building's few metered windows brighten, and the points ease to what they say (the day's
+//    peak later, its morning lower) as they turn warmer;
+// 4. apply: the light comes on in the new building's windows, the ground floor first, in the shape the points
+//    brought; a day then passes in the new building as it did in the old; then both fronts go out, the new
+//    one's top floor first, and the cycle begins again.
 // Nothing floats in the air and nothing runs along a line: the light stays in the windows and on the slabs.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
@@ -44,7 +43,7 @@ type Geo = {
 	/** the receding joints met in the photograph, X' (camera heights), and their step past either end */
 	joints: readonly number[];
 	step: number;
-	/** the band's rows on the paving (photograph y) */
+	/** the band's rows on the paving (photograph y): its far edge, and how near it reaches where a part of the day is full */
 	band: readonly [number, number];
 	/** the first slab of the band at the old building's foot and at the new building's */
 	from: number;
@@ -68,6 +67,26 @@ const front = (cols: readonly (readonly [number, number])[], floors: readonly (r
 /** a ground floor whose windows do not stand under the floors' columns */
 const ground = (wins: readonly (readonly [number, number, number])[], y0: number, y1: number): Win[] => wins.map(([x0, x1, k]) => ({ r: [x0, y0, x1, y1], k, floor: 0 }));
 
+/** the stage shows a part of the photograph, x0, y0, w × h of it, at the frame's size: what was measured on the
+ *  whole photograph, moved there (a joint's X' changes only if the part is cut out of square) */
+const cut = (o: Geo, x0: number, y0: number, w: number, h: number): Geo => {
+	const sx = w / o.w;
+	const sy = h / o.h;
+	const px = (x: number) => (x - x0) / sx;
+	const py = (y: number) => (y - y0) / sy;
+	const win = (v: Win): Win => ({ ...v, r: [px(v.r[0]), py(v.r[1]), px(v.r[2]), py(v.r[3])] });
+	return {
+		...o,
+		vx: px(o.vx),
+		hy: py(o.hy),
+		joints: o.joints.map((j) => (j * sy) / sx),
+		step: (o.step * sy) / sx,
+		band: [py(o.band[0]), py(o.band[1])],
+		old: o.old.map(win),
+		neu: o.neu.map(win)
+	};
+};
+
 const GEO: Record<FrameId, Geo> = {
 	L: (() => {
 		// the old front: seven columns (the first cut by the frame), three floors over a ground floor with a door
@@ -85,7 +104,7 @@ const GEO: Record<FrameId, Geo> = {
 			...front(newCols, [[668, 778], [822, 935], [975, 1088], [1130, 1243]], newK, (c, f) => c === 3 && f === 0),
 			...ground([[1533, 1652, 0.6], [1737, 1857, 2.4], [1938, 2060, 4.2], [2132, 2232, 6]], 1293, 1433)
 		];
-		return {
+		const whole: Geo = {
 			w: 2336,
 			h: 1752,
 			vx: 1164,
@@ -95,7 +114,8 @@ const GEO: Record<FrameId, Geo> = {
 				0.974, 1.294, 1.612, 1.932, 2.26, 2.576, 2.892, 3.212, 3.522, 3.854, 4.166, 4.478, 4.788, 5.12
 			],
 			step: 0.3148,
-			band: [1598, 1646],
+			// just in front of the joint along the buildings' feet
+			band: [1500, 1640],
 			// under the old building's middle, and under the new building's
 			from: 5,
 			to: 24,
@@ -105,6 +125,8 @@ const GEO: Record<FrameId, Geo> = {
 			// floor's third window
 			metered: [12, 6, 17]
 		};
+		// the sky cut down to a quarter of the frame, the fronts the larger for it
+		return cut(whole, 118, 176, 2100, 1575);
 	})(),
 	V: (() => {
 		const oldCols = [[0, 48], [140, 219], [309, 388], [486, 550]] as const;
@@ -113,7 +135,7 @@ const GEO: Record<FrameId, Geo> = {
 		const newCols = [[1352, 1497], [1600, 1745]] as const;
 		const newK = [1.4, 4.6];
 		const neu = [...front(newCols, [[855, 1005], [1057, 1207], [1257, 1405], [1457, 1607]], newK), ...ground([[1352, 1497, 1.4], [1600, 1745, 4.6]], 1666, 1851)];
-		return {
+		const whole: Geo = {
 			w: 1817,
 			h: 2272,
 			vx: 902,
@@ -123,7 +145,7 @@ const GEO: Record<FrameId, Geo> = {
 				2.958, 3.254, 3.55
 			],
 			step: 0.2883,
-			band: [1975, 2035],
+			band: [1940, 2100],
 			from: 1,
 			to: 19,
 			old,
@@ -131,6 +153,7 @@ const GEO: Record<FrameId, Geo> = {
 			// the lowest upper floor's first column, and the second column one floor below the top
 			metered: [6, 3]
 		};
+		return cut(whole, 91, 227, 1635, 2044);
 	})()
 };
 
@@ -151,31 +174,33 @@ const shape = (d: readonly number[], x: number) => {
 /** one cycle, s, and its steps */
 const CYCLE = 20;
 /** learn: DAYS days pass in the old building, and the band records them */
-const LEARN = [0.4, 7.6] as const;
+const LEARN = [0.4, 7.2] as const;
 const DAYS = 3;
 const DAY = (LEARN[1] - LEARN[0]) / DAYS;
 /** a day's unevenness: how far a metered hour strays from the building's usual day */
 const STRAY = 0.28;
 /** carry: the band moves to the new building's foot */
-const CARRY = [7.8, 11.4] as const;
+const CARRY = [7.4, 10.8] as const;
 /** fit: the metered windows brighten, the band's shape eases to them and turns warm */
-const FIT = [11.4, 13.2] as const;
+const FIT = [10.8, 12.4] as const;
 /** apply: the warm comes on in the new front's windows, a floor every RISE seconds from the ground, each
  *  window a little apart from its neighbours */
-const APPLY = 13.2;
+const APPLY = 12.4;
 const RISE = 0.32;
 const APART = 0.3;
-/** the band fades as its light goes in */
-const BAND_OUT = [13.8, 15.6] as const;
+/** the band fades as its light goes in, and its trail after it */
+const BAND_OUT = [14.4, 16.0] as const;
+const TRAIL_OUT = [15.0, 16.8] as const;
 /** a day passes in the new building */
 const RUN = [15.6, 18.0] as const;
-/** the new front's warm fades, for the next cycle */
-const OUT = [17.9, 19.7] as const;
+/** both fronts go out, for the next cycle */
+const OUT = [18.0, 19.7] as const;
 /** the trail the band leaves on the slabs: how fast it fades, s (slow enough to join the two buildings in the still) */
 const TRAIL = 6;
-/** the still (reduced motion): the band fitted and warm at the new building's foot, its trail back to the old
- *  building still on the paving, the ground floor coming on */
-const STILL_T = 13.7;
+/** the still (reduced motion): the old front holding what it taught, the band fitted and warm at the new
+ *  building's foot with its trail back across the square, the new front's lower floors lit and its upper ones
+ *  coming on */
+const STILL_T = 14.0;
 
 /** seeded noise per slab and day, −1…1 */
 const noise = (i: number, d: number) => {
@@ -188,13 +213,20 @@ const draw01 = (a: number, b: number) => {
 	return s - Math.floor(s);
 };
 
-/** the tones: a room's white light, the pale blue-grey of the model, the muted warm of the fitted model and of a room lit by it */
-const LIGHT = [255, 251, 244] as const;
-const INK = [92, 120, 152] as const;
-const WARM = [196, 132, 88] as const;
+/** the one light: a room's, screened onto its glass, and the model's points on the paving, paler while they learn and
+ *  warmer once fitted to the new building */
 const GLOW = [255, 176, 112] as const;
+const POINT = [255, 236, 214] as const;
+const POINT_WARM = [255, 210, 162] as const;
 const mix3 = (a: readonly number[], b: readonly number[], k: number) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const rgba = (c: readonly number[], a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a).toFixed(3)})`;
+
+/** the band's points: COLS across a slab, ROWS from its far edge to its nearest, a fixed ratio apart toward the
+ *  viewer so they keep the paving's perspective */
+const COLS = 9;
+const ROWS = 30;
+/** a full part of the day reaches the band's nearest row */
+const FULL = 1.04;
 
 /** where the band is at a moment (its first slab), carried from slab `a` to slab `b` */
 const placeAt = (a: number, b: number, t: number) => a + (b - a) * ease((t - CARRY[0]) / (CARRY[1] - CARRY[0]));
@@ -230,15 +262,18 @@ const learned = (t: number, k: number) => {
 	const span = Math.max(0.05, Math.min(0.45, LEARN[1] - tp));
 	return recorded(k, n - 1) + (recorded(k, n) - recorded(k, n - 1)) * ease((t - tp) / span);
 };
-/** the band's shape at a moment, at a place along it (slab units, 0–6 on the band) */
-const bandShape = (t: number, x: number) => {
+/** what has been learned at a place along the band (slab units, 0–6), nothing a slab beyond either end */
+const learnedAt = (t: number, x: number) => {
 	if (x <= -1 || x >= SLABS) return 0;
 	const i = Math.floor(x);
 	const f = x - i;
 	const at = (k: number) => (k < 0 || k >= SLABS ? 0 : learned(t, k));
-	const v = at(i) + (at(i + 1) - at(i)) * f;
+	return at(i) + (at(i + 1) - at(i)) * f;
+};
+/** the band's shape at a moment, at a place along it: what was learned, eased to the new building's day as it is fitted */
+const bandShape = (t: number, x: number) => {
 	const k = fitted(t);
-	return v * (1 - k) + shape(DAY_NEW, x) * k;
+	return learnedAt(t, x) * (1 - k) + shape(DAY_NEW, x) * k;
 };
 /** the old building's level at a moment while it learns: the hour's metered value, fading in and out at the ends
  *  of learning and, briefly, between one day and the next (a day's last hour does not jump to the next one's first) */
@@ -257,6 +292,8 @@ const oldLevel = (t: number) => {
 	const b = i + 1 < SLABS ? metered(i + 1, d) : a;
 	return (a + (b - a) * f) * ease((t - LEARN[0]) / 0.6) * ease((LEARN[1] - t) / 0.6) * dusk(t);
 };
+/** what the fronts hold of the day, out at the cycle's end */
+const held = (t: number) => 1 - ease((t - OUT[0]) / (OUT[1] - OUT[0]));
 
 /** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen);
  *  a scene first seen in motion begins with the old building learning, so the hand-over reads in its order */
@@ -290,23 +327,11 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 		if (k > n - 1) return g.joints[n - 1] + (k - n + 1) * g.step;
 		return g.joints[k];
 	};
-	/** the four corners of slab j in the band's rows [ya, yb], in the box */
-	const slab = (j: number, ya: number, yb: number) => {
-		const a = joint(j);
-		const b = joint(j + 1);
-		return [
-			[X(g.vx + a * (ya - g.hy)), Y(ya)],
-			[X(g.vx + b * (ya - g.hy)), Y(ya)],
-			[X(g.vx + b * (yb - g.hy)), Y(yb)],
-			[X(g.vx + a * (yb - g.hy)), Y(yb)]
-		] as const;
-	};
-	const poly = (c: CanvasRenderingContext2D, q: readonly (readonly [number, number])[]) => {
-		c.beginPath();
-		c.moveTo(q[0][0], q[0][1]);
-		for (let i = 1; i < q.length; i++) c.lineTo(q[i][0], q[i][1]);
-		c.closePath();
-	};
+	// the band's rows: from its far edge toward the viewer, each a fixed ratio farther below the horizon
+	const [ya, yb] = g.band;
+	const rowY = (m: number) => g.hy + (ya - g.hy) * ((yb - g.hy) / (ya - g.hy)) ** (m / ROWS);
+	/** each point's own size, fixed: the band is fine grain, not a grid */
+	const grain = (j: number, i: number, m: number) => 0.7 + 0.6 * draw01(j * 31 + i, m + 11);
 
 	// the photograph as the stage shows it, so a window's light can be screened onto its own glass: the file the
 	// stage's image chose, read again as a plain image (the stage's own reports a size corrected for its srcset's
@@ -338,12 +363,13 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 		im.src = src;
 	};
 	const ready = () => !!photo && photo.complete && photo.naturalWidth > 0;
-	// every file the stage's image loads (its srcset may choose a larger one after a resize, when no frame comes
-	// to ask, as with less motion). The painter before this one on the canvas lets go of its own here; one the
-	// stage replaced with another version's lets go at the image's next load, which that version's own photograph
-	// brings at once (no other version shows this one's)
+	// every file the stage's image loads, or fails to (its srcset may choose a larger one after a resize, when no
+	// frame comes to ask, as with less motion). The painter before this one on the canvas lets go of its own here;
+	// one the stage replaced with another version's lets go at the image's next load or failure, which that
+	// version's own photograph brings at once (no other version shows this one's)
 	const release = () => {
 		shown?.removeEventListener('load', loaded);
+		shown?.removeEventListener('error', loaded);
 		if (RELEASE.get(ctx.canvas) === release) RELEASE.delete(ctx.canvas);
 	};
 	const loaded = () => {
@@ -352,10 +378,9 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 	};
 	RELEASE.get(ctx.canvas)?.();
 	shown?.addEventListener('load', loaded);
+	shown?.addEventListener('error', loaded);
 	RELEASE.set(ctx.canvas, release);
 	take();
-	/** the band is drawn here first, to soften its edges across the rows */
-	const soft = typeof document === 'undefined' ? null : document.createElement('canvas');
 
 	// the band's first slab at either building, as the box shows the paving
 	let from = g.from;
@@ -391,7 +416,6 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 		// leans outward toward the viewer, so its far end is in the lower row)
 		const x0 = (-view.ox / view.dw) * g.w;
 		const x1 = ((view.W - view.ox) / view.dw) * g.w;
-		const [ya, yb] = g.band;
 		const across = (k: number) => [g.vx + joint(k) * (ya - g.hy), g.vx + joint(k) * (yb - g.hy)];
 		const outL = (k: number) => Math.min(...across(k));
 		const outR = (k: number) => Math.max(...across(k));
@@ -431,6 +455,68 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 		ctx.globalCompositeOperation = 'source-over';
 	};
 
+	/** the points of slab j from row m0 up to (not reaching) row m1, fractional at its near end, on `c`: one path, one
+	 *  fill. Each point sits a little off its place in the grid, so the band reads as grain and not as a pattern of the
+	 *  paving; `glow` draws them larger, for the halo */
+	const points = (c: CanvasRenderingContext2D, j: number, m0: number, m1: number, tone: readonly number[], a: number, big: number, glow = 1) => {
+		if (!view || a < 0.01 || m1 <= m0) return;
+		const s = view.dh / g.h;
+		const ja = joint(j);
+		const jb = joint(j + 1);
+		const end = Math.min(ROWS, m1);
+		c.beginPath();
+		for (let m = Math.ceil(m0); m < end; m++) {
+			// the nearest row grows in as the value reaches it, and the farthest rows are finer, so the band has no hard edge
+			const part = clamp(end - m) * Math.min(1, (m + 1) / 3);
+			if (part < 0.05) break;
+			for (let i = 0; i < COLS; i++) {
+				const y = rowY(m + 0.5 + 0.7 * (draw01(j * 17 + i, m + 5) - 0.5));
+				const depth = y - g.hy;
+				// a point a fifth of the gap between points, never finer than a hair
+				const gap = Math.abs(((jb - ja) * depth * s) / COLS);
+				const r = Math.max(0.45, 0.17 * gap) * big * part * grain(j, i, m) * glow;
+				const xx = X(g.vx + (ja + ((i + 0.5 + 0.7 * (draw01(j * 13 + i, m + 9) - 0.5)) / COLS) * (jb - ja)) * depth);
+				const yy = Y(y);
+				c.moveTo(xx + r, yy);
+				c.arc(xx, yy, r, 0, Math.PI * 2);
+			}
+		}
+		c.fillStyle = rgba(tone, a);
+		c.fill();
+	};
+	/** the band's points this frame: slab, rows from and to, tone, strength, size */
+	type Group = [number, number, number, readonly number[], number, number];
+	const groups: Group[] = [];
+	/** the halo: the points drawn again, larger, on a canvas a quarter the size, and laid over them smoothed up, so each
+	 *  point reads as a little light on the paving and the band as a soft sheet of it */
+	const halo = typeof document === 'undefined' ? null : document.createElement('canvas');
+	const HALO = 4;
+	const lay = (list: Group[]) => {
+		const hc = halo?.getContext('2d');
+		if (halo && hc && list.length) {
+			const w = Math.max(1, Math.ceil(ctx.canvas.width / HALO));
+			const h = Math.max(1, Math.ceil(ctx.canvas.height / HALO));
+			if (halo.width !== w || halo.height !== h) {
+				halo.width = w;
+				halo.height = h;
+			}
+			hc.setTransform(1, 0, 0, 1, 0, 0);
+			hc.clearRect(0, 0, w, h);
+			const m = ctx.getTransform();
+			hc.setTransform(m.a / HALO, m.b / HALO, m.c / HALO, m.d / HALO, m.e / HALO, m.f / HALO);
+			for (const [j, m0, m1, tone, a, big] of list) points(hc, j, m0, m1, tone, a * 0.7, big, 3.6);
+			ctx.save();
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.imageSmoothingEnabled = true;
+			ctx.imageSmoothingQuality = 'high';
+			ctx.drawImage(halo, 0, 0, w * HALO, h * HALO);
+			ctx.restore();
+		}
+		for (const [j, m0, m1, tone, a, big] of list) points(ctx, j, m0, m1, tone, a, big);
+	};
+	/** how many rows a value reaches */
+	const reach = (v: number) => clamp(v / FULL) * ROWS;
+
 	const draw = (t: number) => {
 		if (!active()) return;
 		ctx.save();
@@ -443,17 +529,18 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 		ctx.rect(0, 0, view.W, view.H);
 		ctx.clip();
 
+		const keep = held(t);
 		if (ready()) {
-			// ---- the old front: every room metered, and the hours of each learning day in all its windows, most
-			// in the columns over the slab being recorded
+			// ---- the old front: every room metered; each column keeps what its part of the day has been, and the
+			// hours of each learning day cross it
 			const lv = oldLevel(t);
 			const learning = t > LEARN[0] && t < LEARN[1];
-			const { d: day, h: hour } = learning ? hourAt(t) : { d: -1, h: -9 };
+			const { h: hour } = learning ? hourAt(t) : { h: -9 };
 			g.old.forEach((w, i) => {
-				// rooms differ, and differently each day
-				const room = 0.45 + 0.8 * draw01(i, day + 3);
+				// rooms differ
+				const room = 0.78 + 0.4 * draw01(i, 3);
 				const over = Math.exp(-(((w.k - hour) / 1.1) ** 2));
-				light(w, LIGHT, 0.12 + 0.36 * lv * room * (0.45 + 0.75 * over));
+				light(w, GLOW, 0.1 + (0.55 * learnedAt(t, w.k) * keep + 0.3 * lv * (0.35 + 0.65 * over)) * room);
 			});
 
 			// ---- the new front: its few metered windows, and the warm the fitted model brings into the rest
@@ -463,81 +550,44 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 			const levelN = going ? shape(DAY_NEW, clamp(hourN, 0, SLABS - 1)) * bump(t, RUN[0], RUN[1]) ** 0.3 : 0;
 			g.neu.forEach((w, i) => {
 				const truth = shape(DAY_NEW, w.k);
-				const run = levelN * (0.45 + 0.75 * Math.exp(-(((w.k - hourN) / 1.1) ** 2)));
+				const run = levelN * (0.35 + 0.65 * Math.exp(-(((w.k - hourN) / 1.1) ** 2)));
+				const room = 0.85 + 0.3 * draw01(100 + i, 3);
 				if (g.metered.includes(i)) {
 					// lit as the old building's windows are, and brighter while the model is fitted to them
 					const pulse = bump(t, FIT[0] - 0.3, FIT[1] + 0.2);
-					light(w, LIGHT, 0.1 + 0.06 * truth + 0.24 * pulse + 0.12 * run);
+					light(w, GLOW, (0.18 + 0.22 * truth + 0.3 * pulse + 0.14 * run) * (0.4 + 0.6 * keep));
 					return;
 				}
 				const apart = APART * draw01(100 + i, 7);
 				// on from the ground floor up, out from the top floor down
 				const on = ease((t - (APPLY + w.floor * RISE + apart)) / 0.7) * (1 - ease((t - (OUT[0] + (4 - w.floor) * 0.22 + apart)) / 0.6));
-				light(w, GLOW, (0.16 + 0.22 * truth + 0.14 * run) * on);
+				light(w, GLOW, (0.16 + 0.48 * truth + 0.16 * run) * room * on);
 			});
 		}
 
-		// ---- the band and its trail on the paving, drawn on their own and softened across the rows
-		const [ya, yb] = g.band;
+		// ---- the band and its trail: points on the paving, reaching toward the viewer as far as each part of the day is full
 		const p = placeAt(from, to, t);
 		const show = ease((t - LEARN[0]) / 1.0) * (1 - ease((t - BAND_OUT[0]) / (BAND_OUT[1] - BAND_OUT[0])));
-		const warm = fitted(t);
-		const tone = mix3(INK, WARM, warm);
-		const fade = 1 - ease((t - OUT[0]) / (OUT[1] - OUT[0]));
-		const sc = soft?.getContext('2d');
-		if (soft && sc && (t > CARRY[0] || show > 0.005)) {
-			if (soft.width !== ctx.canvas.width || soft.height !== ctx.canvas.height) {
-				soft.width = ctx.canvas.width;
-				soft.height = ctx.canvas.height;
+		const tone = mix3(POINT, POINT_WARM, fitted(t));
+		const trail = 1 - ease((t - TRAIL_OUT[0]) / (TRAIL_OUT[1] - TRAIL_OUT[0]));
+		// the hour being recorded, while the band learns
+		const lit = t > LEARN[0] && t < LEARN[1] ? hourAt(t).h : -9;
+		const fresh = lit > -9 ? ease((t - LEARN[0]) / 0.6) * ease((LEARN[1] - t) / 0.6) * dusk(t) : 0;
+		for (let j = lo; j < hi; j++) {
+			const x = j - p;
+			const v = show > 0.005 && x > -1 && x < SLABS ? bandShape(t, x) : 0;
+			const own = v > 0 ? reach(v) : 0;
+			// what the band left here as it passed, beyond its own points
+			const tv = t > CARRY[0] && trail > 0.005 ? trailAt(j, t) * trail : 0;
+			const behind = tv > 0 ? reach(tv) : 0;
+			if (behind > own + 0.05) groups.push([j, own, behind, POINT, 0.36 + 0.55 * clamp(tv), 0.9]);
+			if (own > 0.05) {
+				const now = lit > -9 ? Math.exp(-(((x - lit) / 0.55) ** 2)) * fresh : 0;
+				groups.push([j, 0, own, tone, (0.85 + 0.15 * now) * show, 1 + 0.2 * now]);
 			}
-			sc.setTransform(1, 0, 0, 1, 0, 0);
-			sc.clearRect(0, 0, soft.width, soft.height);
-			sc.setTransform(ctx.getTransform());
-			// the trail: each slab keeps the strongest the band left on it, fading since
-			if (t > CARRY[0]) {
-				for (let j = lo; j < hi; j++) {
-					// the band itself is drawn over it: the trail only where the band has gone
-					const a = (trailAt(j, t) - bandShape(t, j - p) * 0.9) * 0.75 * fade;
-					if (a < 0.01) continue;
-					poly(sc, slab(j, ya, yb));
-					sc.fillStyle = rgba(INK, a);
-					sc.fill();
-				}
-			}
-			if (show > 0.005) {
-				// the hour being recorded, while the band learns
-				const lit = t > LEARN[0] && t < LEARN[1] ? hourAt(t).h : -9;
-				for (let j = lo; j < hi; j++) {
-					const x = j - p;
-					if (x <= -2 || x >= SLABS + 1) continue;
-					// a slab past either end holds a little, so the band does not stop short
-					const tail = x < 0 ? 1 + x / 2 : x > SLABS - 1 ? 1 - (x - SLABS + 1) / 2 : 1;
-					const v = bandShape(t, x);
-					const now = lit > -9 ? Math.exp(-(((x - lit) / 0.55) ** 2)) * ease((t - LEARN[0]) / 0.6) * ease((LEARN[1] - t) / 0.6) * dusk(t) : 0;
-					const a = (0.08 * tail + 0.4 * v + 0.22 * now) * show;
-					if (a < 0.01) continue;
-					poly(sc, slab(j, ya, yb));
-					sc.fillStyle = rgba(tone, a);
-					sc.fill();
-				}
-			}
-			// a little softer at the band's two edges, so it reads as a tint of the slabs and not a cut-out
-			const top = Y(ya);
-			const bot = Y(yb);
-			const across = sc.createLinearGradient(0, top, 0, bot);
-			across.addColorStop(0, 'rgba(0,0,0,0.4)');
-			across.addColorStop(0.16, 'rgba(0,0,0,1)');
-			across.addColorStop(0.84, 'rgba(0,0,0,1)');
-			across.addColorStop(1, 'rgba(0,0,0,0.4)');
-			sc.globalCompositeOperation = 'destination-in';
-			sc.fillStyle = across;
-			sc.fillRect(0, top - 1, view.W, bot - top + 2);
-			sc.globalCompositeOperation = 'source-over';
-			ctx.save();
-			ctx.setTransform(1, 0, 0, 1, 0, 0);
-			ctx.drawImage(soft, 0, 0);
-			ctx.restore();
 		}
+		lay(groups);
+		groups.length = 0;
 		ctx.restore();
 	};
 
