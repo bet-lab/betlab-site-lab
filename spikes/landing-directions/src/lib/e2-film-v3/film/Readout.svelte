@@ -11,17 +11,17 @@
 	}: {
 		reading: Reading;
 		ink: string;
-		/** `?panel=e`: the panel stands as one line, its title and first value, and opens when pressed or pointed at. */
+		/** `?panel=e`: the panel stands as one line, its title and first value, and opens when pressed. */
 		fold?: boolean;
 		/** `?panel=c`: the panel lies along a band under the frame, its title, chart and rows side by side. */
 		strip?: boolean;
 	} = $props();
 	const uid = $props.id();
 
-	/** Folded: opened by a press (it stays open) or, with a mouse, while the pointer is over it. */
+	/** Folded: opened by a press, closed by another (not by pointing: the title it opens from would move
+	 *  away from under the pointer as the panel grows). */
 	let pinned = $state(false);
-	let peek = $state(false);
-	const shown = $derived(!fold || pinned || peek);
+	const shown = $derived(!fold || pinned);
 	const first = $derived(reading.rows[0]);
 
 	const W = 256;
@@ -220,14 +220,11 @@
 	</dl>
 {/snippet}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
 <aside
 	class="readout"
 	class:fold
 	class:strip
 	class:shown={fold && shown}
-	onpointerenter={fold ? (e) => e.pointerType === 'mouse' && (peek = true) : undefined}
-	onpointerleave={fold ? () => (peek = false) : undefined}
 	style:--tone={ink} style:--cold={chart.kind === 'profile' ? chart.scale[0] : null} style:--warm={chart.kind === 'profile' ? chart.scale[chart.scale.length - 1] : null} aria-label={reading.title}>
 	{#if fold}
 		<button
@@ -235,10 +232,7 @@
 			type="button"
 			aria-expanded={shown}
 			aria-controls="{uid}-b"
-			onclick={() => {
-				if (pinned) pinned = peek = false;
-				else pinned = true;
-			}}
+			onclick={() => (pinned = !pinned)}
 		>
 			<span class="what">{reading.title}</span>
 			{#if first}
@@ -594,8 +588,8 @@
 		margin: 0;
 	}
 
-	/* e — folded: the title, its first value under it, and a plus that turns to a minus; pressed (or, with a
-	   mouse, pointed at) the value folds away and the chart and the rows open under the title. */
+	/* e — folded: the title, its first value under it, and a plus that turns to a minus; pressed, the value
+	   folds away and the chart and the rows open under the title. */
 	.fold,
 	:global(:root[data-e2-panel]) .fold {
 		width: 320px;

@@ -47,9 +47,12 @@ const watch = (el: HTMLElement, how: 'word' | 'sheet') => {
 		sizes.observe(document.body);
 	}
 	watched.set(el, how);
+	// …or when it changes height itself (a panel that opens upward)
+	sizes?.observe(el);
 	measure();
 	return () => {
 		watched.delete(el);
+		sizes?.unobserve(el);
 		if (!watched.size) {
 			removeEventListener('scroll', on);
 			removeEventListener('resize', measure);

@@ -218,7 +218,7 @@
 					{#if r && r.rows.length && !(off && !upright)}
 						<!-- (a folded panel's button, reached by the keyboard, brings its frame on as the link does) -->
 						<div class="panel" style:opacity={a.words.toFixed(3)} onfocusin={(e) => (e.target as HTMLElement).matches(':focus-visible') && bring(k)}>
-							<div {@attach underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
+							<div {@attach way === 'e' ? thinned : underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
 						</div>
 					{:else if r && r.rows.length}
 						<!-- the panel's room on the words' line is kept, so the words break as they did -->

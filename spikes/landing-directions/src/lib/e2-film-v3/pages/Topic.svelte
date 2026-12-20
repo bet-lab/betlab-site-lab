@@ -62,7 +62,8 @@
 				<p class="about" {@attach underHead}><Held text={topic.about[lang]} /></p>
 			</div>
 			{#if reading && reading.rows.length && !off}
-				<div class="panel" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} fold={way === 'e'} /></div>
+				<!-- (folded, the panel opens upward: opened near the head line it thins line by line, as a slate does) -->
+				<div class="panel" {@attach way === 'e' ? thinned : underHead}><Readout {reading} ink={inkOf(topic.id)} fold={way === 'e'} /></div>
 			{:else if reading && reading.rows.length}
 				<!-- the panel's room on the words' line is kept, so the words break as they did -->
 				<div class="panel room" aria-hidden="true"></div>
