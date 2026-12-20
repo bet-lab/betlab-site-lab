@@ -258,6 +258,8 @@ const STILL_TAU = 9.5;
 const ACC = (a: number) => `hsla(26, 76%, 54%, ${a})`;
 const PALE = (a: number) => `hsla(208, 40%, 97%, ${a})`;
 const VEIL = (a: number) => `hsla(212, 30%, 18%, ${a})`;
+/** a chosen room's dotted edge: its points this much larger than the twin's, to hold on the light stone */
+const EDGE_DOT = 1.35;
 
 /** a room's window on the facade (photograph px), and the gaps to the next windows left, right, above and below */
 type Room = { x0: number; x1: number; y0: number; y1: number; gl: number; gr: number; gu: number; gd: number };
@@ -336,12 +338,12 @@ export const makeAITwin: MakePainter = (setup) => {
 			for (let i = 0; i <= n; i++) put(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, a);
 		};
 		for (const r of ROOMS) {
-			run(r.x0, r.y0, r.x1, r.y0, 0.82);
-			run(r.x0, r.y1, r.x1, r.y1, 0.82);
-			run(r.x0, r.y0, r.x0, r.y1, 0.82);
-			run(r.x1, r.y0, r.x1, r.y1, 0.82);
+			run(r.x0, r.y0, r.x1, r.y0, 0.64);
+			run(r.x0, r.y1, r.x1, r.y1, 0.64);
+			run(r.x0, r.y0, r.x0, r.y1, 0.64);
+			run(r.x1, r.y0, r.x1, r.y1, 0.64);
 		}
-		for (let i = 0; i < G.roof.length - 1; i++) run(G.roof[i][0], G.roof[i][1], G.roof[i + 1][0], G.roof[i + 1][1], 0.78);
+		for (let i = 0; i < G.roof.length - 1; i++) run(G.roof[i][0], G.roof[i][1], G.roof[i + 1][0], G.roof[i + 1][1], 0.6);
 		lattice = new Float32Array(pts);
 		nLattice = pts.length / 4;
 	};
@@ -395,7 +397,8 @@ export const makeAITwin: MakePainter = (setup) => {
 				const x = u < w ? x0 + u : u < w + eh ? x0 + w : u < 2 * w + eh ? x0 + w - (u - w - eh) : x0;
 				const y = u < w ? y0 : u < w + eh ? y0 + u - w : u < 2 * w + eh ? y0 + eh : y0 + eh - (u - 2 * w - eh);
 				fold(x, y, th, P);
-				ctx.fillRect(P[0] - dot / 2, P[1] - dot / 2, dot, dot);
+				const ed = dot * EDGE_DOT;
+				ctx.fillRect(P[0] - ed / 2, P[1] - ed / 2, ed, ed);
 			}
 		}
 	};
@@ -439,7 +442,7 @@ export const makeAITwin: MakePainter = (setup) => {
 		}
 		const [oL, oR, oU, oD] = loose ? [0, 0, 0, 0] : pads(r);
 		for (let i = 0; i <= 8; i++) {
-			const m = (i === 0 || i === 8 ? (loose ? 0 : 2) : loose ? -6 : -4) + (loose ? 0 : dot / 2);
+			const m = (i === 0 || i === 8 ? (loose ? 0 : 2) : loose ? -6 : -4) + (loose ? 0 : (dot * EDGE_DOT) / 2);
 			for (const [x, y] of [[r.x0 - oL, r.y0 - oU], [r.x1 + oR, r.y0 - oU], [r.x0 - oL, r.y1 + oD], [r.x1 + oR, r.y1 + oD]]) {
 				fold(x, y, (i / 8) * Math.PI, P);
 				if (P[0] < m || P[0] > view!.W - m || P[1] < m || P[1] > view!.H - m) return false;
@@ -595,17 +598,18 @@ export const makeAITwin: MakePainter = (setup) => {
 		const lift = still ? 0 : ease((tau - T_LIFT[0]) / (T_LIFT[1] - T_LIFT[0]));
 		if (down > 0) {
 			kept.forEach(({ r, d }, i) => {
-				// the twin keeps the setting until the building lets it go
-				const twinA = (1 - lift) * 0.9;
-				if (turn < 1) blinds(ctx, r, d * down, 0, twinA * (1 - turn), PALE, 0);
-				// once kept, its dotted edge too: the same room as the one on the building
-				blinds(ctx, r, d * down, 0, twinA * turn, ACC, twinA * turn * 0.85, 0.12, 1);
 				// the fold: from the reflection (0) to the building (π)
 				const f0 = T_FOLD + i * STAGGER;
 				const u = still ? 1 : clamp((tau - f0) / FOLD);
+				const landed = still ? 1 : clamp((tau - f0 - FOLD) / T_SETTLE);
+				// the twin keeps the setting until the building lets it go, quieter once the building has it (the
+				// building is the one that acts)
+				const twinA = (1 - lift) * 0.9 * (1 - 0.4 * landed);
+				if (turn < 1) blinds(ctx, r, d * down, 0, twinA * (1 - turn), PALE, 0);
+				// once kept, its dotted edge too: the same room as the one on the building
+				blinds(ctx, r, d * down, 0, twinA * turn, ACC, twinA * turn * 0.85, 0.12, 1);
 				if (u <= 0) return;
 				const th = Math.PI * ease(u);
-				const landed = clamp((tau - f0 - FOLD) / T_SETTLE);
 				// its dotted edge goes with it and stays while the building holds the setting, as the twin's room keeps
 				// its own: these rooms were set by the twin (the photograph's own timber louvres are of the same warm
 				// colour, but have no dotted edge); it dims as it crosses the water's surface, where it is seen edge on
