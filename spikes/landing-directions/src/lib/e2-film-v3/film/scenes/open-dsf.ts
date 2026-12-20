@@ -491,8 +491,9 @@ const winterOf = (day: Day) => {
 	const reading = (lang: Lang): Reading => ({
 		title: say.winter[lang],
 		rows: [
-			// whole degrees: the three rows' numbers and units then share the panel's width with their names
-			[say.gap[lang], [n0(Math.min(tL, tR)), '', '·', n0(top), UNIT.c]],
+			// whole degrees: the three rows' numbers and units then share the panel's width with their names; the gap
+			// left face first, as its name says (the chart draws the two by warmth)
+			[say.gap[lang], [n0(tL), '', '·', n0(tR), UNIT.c]],
 			[say.outIn[lang], [n0(day.street), '', '·', n0(day.room), UNIT.c]],
 			[say.held[lang], [`${Math.round(held)}`, UNIT.kw, '·', `${Math.round((100 * held) / single)}`, '%']]
 		],
