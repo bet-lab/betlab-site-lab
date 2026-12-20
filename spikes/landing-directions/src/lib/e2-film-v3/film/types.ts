@@ -34,7 +34,12 @@ export type Chart =
 	 *  for every height, drawn dashed); `scale` colours the line, its stops spread evenly from where it is
 	 *  `from` to where it is `to` (the scale the frame paints with); `ends` name the bottom and the top of
 	 *  the height, `marks` the values at `from` and `to`, written under the axis. */
-	| { kind: 'profile'; air: number[]; base: number; from: number; to: number; scale: string[]; ends: [string, string]; marks: [string, string]; keys?: readonly string[] };
+	| { kind: 'profile'; air: number[]; base: number; from: number; to: number; scale: string[]; ends: [string, string]; marks: [string, string]; keys?: readonly string[] }
+	/** A cut through a double skin, the street on the left, the rooms on the right: the temperature (0..1, upward)
+	 *  of the street, of the air between the skins (`gaps`, the cooler and the warmer face's, in their colours
+	 *  `tones`) and of the rooms; the warmth the gap holds above the street filled in the `scale`'s colours;
+	 *  `words` name the street, the gap and the rooms under the cut. */
+	| { kind: 'wall'; street: number; room: number; gaps: [number, number]; tones: [string, string]; scale: string[]; words: [string, string, string] };
 
 /** A row's value is one string, or cells that stand in columns with the same cells of the other rows
  *  (numbers right-aligned, units after them, the dot between two values one under another). */

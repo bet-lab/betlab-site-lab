@@ -24,6 +24,9 @@ import { openG3b, openG3bAlt } from './open-g3b.js';
 import { openG3c, openG3cAlt } from './open-g3c.js';
 import { openG5, openG5Alt } from './open-g5.js';
 import { openG6, openG6Alt } from './open-g6.js';
+import { openG7, openG7Alt } from './open-g7.js';
+import { openG8, openG8Alt } from './open-g8.js';
+import { openG9, openG9Alt } from './open-g9.js';
 import { openG4, openG4Alt } from './open-g4.js';
 import { openH, openHAlt } from './open-h.js';
 import { openI, openIAlt } from './open-i.js';
@@ -127,7 +130,7 @@ const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
 const UPRIGHT: [number, number, number, number] = [0.03, 0, 0.5, 1];
 /** The other ways of drawing the frame, by the address's letter. */
-const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, g: openG, g2: openG2, g3: openG3, g3b: openG3b, g3c: openG3c, g5: openG5, g6: openG6, g4: openG4, h: openH, i: openI, j: openJ, j2: openJ2, j3: openJ3, j4: openJ4, j3b: openJ3B, j4b: openJ4B, k: openK, l: openL };
+const WAYS: Record<string, Way> = { a: thermal, b: plume, c: byLoad, d: openD, e: sunlit, f: openF, g: openG, g2: openG2, g3: openG3, g3b: openG3b, g3c: openG3c, g5: openG5, g6: openG6, g7: openG7, g8: openG8, g9: openG9, g4: openG4, h: openH, i: openI, j: openJ, j2: openJ2, j3: openJ3, j4: openJ4, j3b: openJ3B, j4b: openJ4B, k: openK, l: openL };
 let seen: string | null = null;
 let picked: Way = now;
 /** The way of drawing the frame the address asks for (`?open=a|b|c`), or the frame as above. The
@@ -158,10 +161,10 @@ export const openEarly = () => {
 };
 
 /** A version whose still shows less than its canvas draws is described, for the still, as it shows. */
-export const openTrialStillAlt: Record<string, { en: string; ko: string }> = { j4: openJ4StillAlt, j4b: openJ4BStillAlt };
+export const openTrialStillAlt: Record<string, { en: string; ko: string }> = { j4: openJ4StillAlt, j4b: openJ4BStillAlt, g9: openG7Alt };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
-export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2' | 'g3' | 'g3b' | 'g3c' | 'g5' | 'g6' | 'g4' | 'h' | 'i' | 'j' | 'j2' | 'j3' | 'j4' | 'j3b' | 'j4b' | 'k' | 'l', { en: string; ko: string }> = {
+export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2' | 'g3' | 'g3b' | 'g3c' | 'g5' | 'g6' | 'g7' | 'g8' | 'g9' | 'g4' | 'h' | 'i' | 'j' | 'j2' | 'j3' | 'j4' | 'j3b' | 'j4b' | 'k' | 'l', { en: string; ko: string }> = {
 	a: {
 		en: 'A row of condensing units on a rooftop above a city, seen as a thermal camera sees it: the coils and fans read warmest, the metal pipes cool, the overcast sky coldest, with a temperature scale in degrees Celsius.',
 		ko: '도시 위 옥상에 늘어선 실외기들을 열화상 카메라로 본 모습. 코일과 팬이 가장 따뜻하고, 금속 배관은 차게, 흐린 하늘은 가장 차게 보인다. 옆에 섭씨 온도 눈금이 있다.'
@@ -187,6 +190,9 @@ export const openTrialAlt: Record<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'g2'
 	g3c: openG3cAlt,
 	g5: openG5Alt,
 	g6: openG6Alt,
+	g7: openG7Alt,
+	g8: openG8Alt,
+	g9: openG9Alt,
 	g4: openG4Alt,
 	h: openHAlt,
 	i: openIAlt,
