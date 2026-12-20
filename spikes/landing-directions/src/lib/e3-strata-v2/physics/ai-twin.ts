@@ -259,7 +259,7 @@ const ACC = (a: number) => `hsla(26, 76%, 54%, ${a})`;
 const PALE = (a: number) => `hsla(208, 40%, 97%, ${a})`;
 const VEIL = (a: number) => `hsla(212, 30%, 18%, ${a})`;
 /** a chosen room's dotted edge: its points this much larger than the twin's, to hold on the light stone */
-const EDGE_DOT = 1.35;
+const EDGE_DOT = 1.2;
 
 /** a room's window on the facade (photograph px), and the gaps to the next windows left, right, above and below */
 type Room = { x0: number; x1: number; y0: number; y1: number; gl: number; gr: number; gu: number; gd: number };
@@ -511,28 +511,66 @@ export const makeAITwin: MakePainter = (setup) => {
 	 * The water the twin lies on, pressed a tone darker so that its points stand out: down from the water line over
 	 * the reflection, fading out below it and at both ends of the traced span.
 	 */
-	const veil = (ctx: CanvasRenderingContext2D, a: number) => {
-		if (a <= 0.003) return;
+	/** the veil's span in the box: from the water line down past the twin, faded at both sides */
+	const veilBox = () => {
 		const top = fold(G.span[0], G.A, 0)[1];
 		const depth = (G.A - Math.min(...G.roof.map((r) => r[1]))) * G.k * s;
-		const bottom = top + depth * 1.18;
 		const [x0] = fold(G.span[0], G.A, 0);
 		const [x1] = fold(G.span[1], G.A, 0);
-		const g = ctx.createLinearGradient(0, top, 0, bottom);
+		const fade = (x1 - x0) * 0.06;
+		return { top, bottom: top + depth * 1.18, left: x0 - fade, right: x1 + fade, fade };
+	};
+	/** paint the veil once at full strength: one fill, then (on its own canvas) the side fade cut into it */
+	const paintVeil = (c: CanvasRenderingContext2D, cut: boolean) => {
+		const { top, bottom, left, right, fade } = veilBox();
+		const g = c.createLinearGradient(0, top, 0, bottom);
 		g.addColorStop(0, VEIL(0.2));
 		g.addColorStop(0.8, VEIL(0.16));
 		g.addColorStop(1, VEIL(0));
-		ctx.fillStyle = g;
-		const n = 48;
-		const fade = (x1 - x0) * 0.06;
-		for (let i = 0; i < n; i++) {
-			const xa = x0 - fade + ((x1 - x0 + 2 * fade) * i) / n;
-			const xb = x0 - fade + ((x1 - x0 + 2 * fade) * (i + 1)) / n;
-			const m = (xa + xb) / 2;
-			ctx.globalAlpha = a * clamp((m - (x0 - fade)) / (2 * fade)) * clamp((x1 + fade - m) / (2 * fade));
-			ctx.fillRect(xa, top, xb - xa + 0.5, bottom - top);
+		c.fillStyle = g;
+		c.fillRect(left, top, right - left, bottom - top);
+		const w = right - left;
+		if (!cut || w <= 0) return;
+		const h = c.createLinearGradient(left, 0, right, 0);
+		const f = clamp((2 * fade) / w, 0, 0.5);
+		h.addColorStop(0, 'rgba(0,0,0,0)');
+		h.addColorStop(f, 'rgba(0,0,0,1)');
+		h.addColorStop(1 - f, 'rgba(0,0,0,1)');
+		h.addColorStop(1, 'rgba(0,0,0,0)');
+		c.globalCompositeOperation = 'destination-in';
+		c.fillStyle = h;
+		c.fillRect(left, top, w, bottom - top);
+		c.globalCompositeOperation = 'source-over';
+	};
+	/** the veil as a picture, made once per box; during the trace only its strength changes */
+	const veilCache = typeof document === 'undefined' ? null : document.createElement('canvas');
+	let veiled = false;
+	const veil = (ctx: CanvasRenderingContext2D, a: number) => {
+		if (a <= 0.003) return;
+		const cv = ctx.canvas;
+		if (veilCache && (!veiled || veilCache.width !== cv.width || veilCache.height !== cv.height)) {
+			veilCache.width = cv.width;
+			veilCache.height = cv.height;
+			const c = veilCache.getContext('2d');
+			if (c) {
+				c.setTransform(ctx.getTransform());
+				paintVeil(c, true);
+				veiled = true;
+			}
 		}
-		ctx.globalAlpha = 1;
+		if (veilCache && veiled) {
+			ctx.save();
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.globalAlpha = a;
+			ctx.drawImage(veilCache, 0, 0);
+			ctx.restore();
+			return;
+		}
+		// no offscreen canvas (server): one plain fill in place; the cut would clear the rest of the canvas
+		ctx.save();
+		ctx.globalAlpha = a;
+		paintVeil(ctx, false);
+		ctx.restore();
 	};
 
 	/** the twin's points, `first` (0–1) of the way through the trace */
@@ -614,7 +652,7 @@ export const makeAITwin: MakePainter = (setup) => {
 				// its own: these rooms were set by the twin (the photograph's own timber louvres are of the same warm
 				// colour, but have no dotted edge); it dims as it crosses the water's surface, where it is seen edge on
 				const cross = 1 - 0.7 * Math.sin(th) ** 4;
-				const edge = (still ? 0.85 : 0.9 - 0.1 * landed) * (1 - lift) * cross;
+				const edge = (still ? 0.75 : 0.85 - 0.1 * landed) * (1 - lift) * cross;
 				// the building's blinds, as the twin's; up again when it lets the setting go
 				const a = (still ? 0.95 : 0.85 + 0.1 * landed) * (1 - lift) * cross;
 				blinds(ctx, r, d * (1 - lift), th, a, ACC, edge, u >= 1 ? 0.12 : 0, 1);
@@ -640,6 +678,7 @@ export const makeAITwin: MakePainter = (setup) => {
 			trace();
 			place();
 			cached = false;
+			veiled = false;
 		},
 		frame(_t, dt) {
 			if (!view) return;
