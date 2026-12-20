@@ -848,10 +848,12 @@ const leadOf = (
 	nh: number,
 	ratio: number,
 	others: number[][] = [],
-	held: { si: number; ti: number } = { si: -1, ti: -1 }
+	held: { si: number; ti: number; side?: string } = { si: -1, ti: -1 }
 ) => {
 	const [n0, m0, n1, m1] = [at.x0, at.y0, at.x0 + nw, at.y0 + nh];
 	const side = n0 >= r.ax + r.rx - 1 ? 'right' : n1 <= r.ax - r.rx + 1 ? 'left' : m0 > r.ay ? 'under' : 'above';
+	// what was kept from the step before holds only while the note stays on the same side
+	if (held.side !== side) [held.si, held.ti, held.side] = [-1, -1, side];
 	const cx = 0.5 * (bx[0] + bx[2]);
 	const cy = 0.5 * (bx[1] + bx[3]);
 	const e = 4 * ratio;
@@ -915,7 +917,7 @@ const leadOf = (
 		// a corner of the brackets to a corner of the note: the bracket corner nearest the note's middle and the
 		// note corner nearest that, each kept from the step before while it is near as close (so that two corners
 		// about as near do not trade places from step to step) — while that line is clear of the bodies, else the
-		// shortest pairing that is
+		// shortest pairing that is and does not run under the note on its way
 		const o = 5 * ratio;
 		const S = [
 			[bx[0] - o, bx[1] - o],
@@ -938,7 +940,7 @@ const leadOf = (
 		let ti = near(T, S[si], held.ti);
 		if (!clear(S[si], T[ti])) {
 			const pairs = S.flatMap((_, i) => T.map((_, j) => [i, j])).sort((x, y) => long([S[x[0]], T[x[1]]]) - long([S[y[0]], T[y[1]]]));
-			const ok = pairs.find(([i, j]) => clear(S[i], T[j]));
+			const ok = pairs.find(([i, j]) => clear(S[i], T[j]) && !crosses(S[i], T[j], [n0, m0, n1, m1]));
 			if (ok) [si, ti] = ok;
 		}
 		[held.si, held.ti] = [si, ti];
@@ -992,7 +994,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 		let step = 0;
 		let turn = 0;
 		// (?open=j4c–f) where the hairline last left the mark (and for c, met the note), for the turn it was taken in
-		const kept = { turn: -1, si: -1, ti: -1 };
+		const kept: { turn: number; si: number; ti: number; side?: string } = { turn: -1, si: -1, ti: -1 };
 		const held = typeof matchMedia === 'undefined' ? null : matchMedia(UPRIGHT);
 		let sized = '';
 		// the turns at this size: the person under the slot chosen, and anyone the frame does not show left out
@@ -1269,7 +1271,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 						gl.uniform4f(u('uBox'), bx[0], bx[1], bx[2], bx[3]);
 						gl.uniform4f(u('uGround'), gd[0], gd[1], gd[2], gd[3]);
 						gl.uniform1f(u('uLit'), litAt(MARKS[turn].who, step));
-						if (kept.turn !== turn) [kept.turn, kept.si, kept.ti] = [turn, -1, -1];
+						if (kept.turn !== turn) [kept.turn, kept.si, kept.ti, kept.side] = [turn, -1, -1, undefined];
 						const others = MARKS.flatMap((o, k) => (k !== turn && PRESENT[step].includes(o.who) ? [bodyOf(k, w, ch, map, crop, step)] : []));
 						lead = leadOf(look, at, rg, bx, gd, nw, space.nh, ratio, others, kept);
 					}
