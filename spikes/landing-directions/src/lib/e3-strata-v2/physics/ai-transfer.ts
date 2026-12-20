@@ -316,34 +316,43 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 	let asked = '';
 	/** a file that did not load: asked again only when the stage's image loads or the box changes, not every frame */
 	let failed = '';
+	/** the latest request: an answer to an earlier one (the same file asked again meanwhile) is let go */
+	let request = 0;
 	const take = (again = false) => {
 		if (!active() || !shown?.complete || shown.naturalWidth < 1) return;
 		const src = shown.currentSrc || shown.src;
 		if (!src || (src === asked && !(again && failed === src))) return;
 		asked = src;
 		failed = '';
+		const mine = ++request;
 		const im = new Image();
 		im.decoding = 'async';
 		im.onload = () => {
-			if (!active() || asked !== src) return;
+			if (!active() || mine !== request) return;
 			photo = im;
 			draw(clock % CYCLE);
 		};
 		im.onerror = () => {
-			if (asked === src) failed = src;
+			if (mine === request) failed = src;
 		};
 		im.src = src;
 	};
 	const ready = () => !!photo && photo.complete && photo.naturalWidth > 0;
 	// every file the stage's image loads (its srcset may choose a larger one after a resize, when no frame comes
-	// to ask, as with less motion); the painter before this one on the canvas lets go of its own
+	// to ask, as with less motion). The painter before this one on the canvas lets go of its own here; one the
+	// stage replaced with another version's lets go at the image's next load, which that version's own photograph
+	// brings at once (no other version shows this one's)
+	const release = () => {
+		shown?.removeEventListener('load', loaded);
+		if (RELEASE.get(ctx.canvas) === release) RELEASE.delete(ctx.canvas);
+	};
 	const loaded = () => {
 		if (active()) take(true);
-		else shown?.removeEventListener('load', loaded);
+		else release();
 	};
 	RELEASE.get(ctx.canvas)?.();
 	shown?.addEventListener('load', loaded);
-	RELEASE.set(ctx.canvas, () => shown?.removeEventListener('load', loaded));
+	RELEASE.set(ctx.canvas, release);
 	take();
 	/** the band is drawn here first, to soften its edges across the rows */
 	const soft = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -374,20 +383,24 @@ export const makeAITransfer: MakePainter = ({ front: ctx, frame }) => {
 		const i = Math.min(TRAIL_N - 1, Math.floor(((t - CARRY[0]) / (CARRY[1] - CARRY[0])) * (TRAIL_N - 1)));
 		return left[j - lo][i] * Math.exp(-(t - CARRY[0]) / TRAIL);
 	};
-	/** the band's ends for the box: its brightest slabs inside it, each end moved toward the middle only as far as it has to */
+	/** the band's ends for the box: its brightest slabs wholly inside it, each end moved toward the middle only as far as it
+	 *  has to */
 	const ends = () => {
 		if (!view || view.dw < 1) return;
-		const ym = (g.band[0] + g.band[1]) / 2;
-		// the box's edges as photograph x, and the first and the last joint inside them
+		// the box's edges as photograph x, and the first and the last joint inside them in both of the band's rows (a joint
+		// leans outward toward the viewer, so its far end is in the lower row)
 		const x0 = (-view.ox / view.dw) * g.w;
 		const x1 = ((view.W - view.ox) / view.dw) * g.w;
-		const at = (k: number) => g.vx + joint(k) * (ym - g.hy);
+		const [ya, yb] = g.band;
+		const across = (k: number) => [g.vx + joint(k) * (ya - g.hy), g.vx + joint(k) * (yb - g.hy)];
+		const outL = (k: number) => Math.min(...across(k));
+		const outR = (k: number) => Math.max(...across(k));
 		let first = g.from + PEAK_OLD[0];
-		while (first > lo && at(first - 1) >= x0) first--;
-		while (first < hi && at(first) < x0) first++;
+		while (first > lo && outL(first - 1) >= x0) first--;
+		while (first < hi && outL(first) < x0) first++;
 		let last = g.to + PEAK_NEW[1] + 1;
-		while (last < hi && at(last + 1) <= x1) last++;
-		while (last > lo && at(last) > x1) last--;
+		while (last < hi && outR(last + 1) <= x1) last++;
+		while (last > lo && outR(last) > x1) last--;
 		const a = Math.max(g.from, first - PEAK_OLD[0]);
 		const b = Math.max(a, Math.min(g.to, last - PEAK_NEW[1] - 1));
 		if (a === from && b === to) return;
