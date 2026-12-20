@@ -22,19 +22,22 @@
 //   it, while it fills over the summer,
 //   and back out of it as the winter draws it down, later than the season. The grass itself is left as it is.
 //
+// The scene's blocks, the network's ways and the year's tables are shared with the versions that draw the same
+// network more strongly (renew-net-glow.ts, `?geo=x` and `?geo=y`).
+//
 // All of it follows one year of CYCLE seconds; the store and the grains' drift are integrated over the year
 // once, so a moment of the year is the same whenever it is drawn, and a grain never jumps when its flow turns.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { clamp, lensOf, type Cam3, type Crop, type Lens } from './depth-cam.js';
 
-const CAM: Cam3 = { pos: [82, 54, 100], target: [-8, 17, -16], fov: 43.6 };
-const CROP: Record<FrameId, Crop> = { L: [0, 0.125, 1, 0.875], V: [0.1, 0, 0.9, 1] };
+export const CAM: Cam3 = { pos: [82, 54, 100], target: [-8, 17, -16], fov: 43.6 };
+export const CROP: Record<FrameId, Crop> = { L: [0, 0.125, 1, 0.875], V: [0.1, 0, 0.9, 1] };
 
 /** a block of the scene, m: its footprint and height (y up, x east, z south) */
-type Block = { x0: number; x1: number; z0: number; z1: number; h: number };
+export type Block = { x0: number; x1: number; z0: number; z1: number; h: number };
 const blk = (x0: number, x1: number, z0: number, z1: number, h: number): Block => ({ x0, x1, z0, z1, h });
 /** the scene's buildings, as the render had them (the photograph's buildings stand on these footprints) */
-const BUILDINGS: readonly Block[] = [
+export const BUILDINGS: readonly Block[] = [
 	// 0 the office (solar panels), 1 the studio block (a plant room on its roof)
 	blk(-40, -12, -46, -24, 22),
 	blk(-4, 24, -48, -26, 14),
@@ -43,13 +46,13 @@ const BUILDINGS: readonly Block[] = [
 	blk(27, 44, -22, 10, 17.5),
 	blk(-42, -18, 30, 46, 11)
 ];
-const N = BUILDINGS.length;
+export const N = BUILDINGS.length;
 const OFFICE = 0;
 const STUDIO = 1;
 /** the lawn over the store */
 const LAWN = { x0: -20, x1: 18, z0: -17, z1: 15 };
 /** the paving ring round the lawn, where the network runs: its middle line, 2 m out from the lawn */
-const RING = { x0: LAWN.x0 - 2, x1: LAWN.x1 + 2, z0: LAWN.z0 - 2, z1: LAWN.z1 + 2 };
+export const RING = { x0: LAWN.x0 - 2, x1: LAWN.x1 + 2, z0: LAWN.z0 - 2, z1: LAWN.z1 + 2 };
 /**
  * each building's branch of the network, from the foot of a face the camera sees to the ring: [x, z] at the
  * face, then at the ring (the right block's and the low block's from the sides turned to the camera, since the
@@ -72,10 +75,10 @@ const FACE: readonly (readonly [number, number])[] = [
 	[1, 0]
 ];
 /** the riser up each building's face, m, and how far out from the face it stands */
-const RISE = 3.2;
+export const RISE = 3.2;
 const OUT = 0.4;
 /** each branch's way along the ground, from the riser's foot to the ring: its start, way, and length */
-const GROUND = BRANCH.map(([ax, az, bx, bz], b) => {
+export const GROUND = BRANCH.map(([ax, az, bx, bz], b) => {
 	const x0 = ax + FACE[b][0] * OUT;
 	const z0 = az + FACE[b][1] * OUT;
 	const len = Math.hypot(bx - x0, bz - z0);
@@ -91,10 +94,10 @@ const GROUND = BRANCH.map(([ax, az, bx, bz], b) => {
 	return { x0, z0, ex, ez, len, tx, tz };
 });
 /** a branch's whole length, riser and ground */
-const PATH_LEN = GROUND.map((g) => RISE + g.len);
+export const PATH_LEN = GROUND.map((g) => RISE + g.len);
 /** over how much of the ground way the lanes turn from across the riser to across the way, m */
-const TURN = 1.5;
-const RING_LEN = 2 * (RING.x1 - RING.x0 + RING.z1 - RING.z0);
+export const TURN = 1.5;
+export const RING_LEN = 2 * (RING.x1 - RING.x0 + RING.z1 - RING.z0);
 /** where a point of the ring lies along it, m from its back left corner, going east along the back first */
 const ringAt = (x: number, z: number) => {
 	const wx = RING.x1 - RING.x0;
@@ -106,16 +109,16 @@ const ringAt = (x: number, z: number) => {
 };
 /** the buildings in the order their branches join the ring, and the ring's sections between those joins */
 const JOIN_ORDER = BRANCH.map(([, , bx, bz], b) => [ringAt(bx, bz), b] as const).sort((a, c) => a[0] - c[0]);
-const SECTIONS = JOIN_ORDER.map(([from], k) => {
+export const SECTIONS = JOIN_ORDER.map(([from], k) => {
 	const to = k + 1 < JOIN_ORDER.length ? JOIN_ORDER[k + 1][0] : JOIN_ORDER[0][0] + RING_LEN;
 	return { from, len: to - from };
 });
-const NSEC = SECTIONS.length;
+export const NSEC = SECTIONS.length;
 /** how far into the lawn the store's grains go from its edge, m */
-const REACH = 5;
+export const REACH = 5;
 
 /** a year, s, and its season: +1 summer, −1 winter, each held a while */
-const CYCLE = 24;
+export const CYCLE = 24;
 const season = (t: number) => Math.tanh(2.2 * Math.sin((2 * Math.PI * t) / CYCLE)) / Math.tanh(2.2);
 const sunOf = (t: number) => 0.55 + 0.45 * Math.sin((2 * Math.PI * t) / CYCLE);
 /** the drift's pace, m/s, at a flow's height */
@@ -125,18 +128,18 @@ const PACE = 2.6;
 const NT = 480;
 const DT = CYCLE / NT;
 /** each building's flow through its branch at each moment of the year: + out to the network, − in; and the lawn's (+ in) */
-const FLOW: Float32Array[] = Array.from({ length: N + 1 }, () => new Float32Array(NT));
+export const FLOW: Float32Array[] = Array.from({ length: N + 1 }, () => new Float32Array(NT));
 /** how far the grains of each branch (and of the lawn's edge) have drifted since the year began, m; and in a whole year */
 const DRIFT: Float32Array[] = Array.from({ length: N + 1 }, () => new Float32Array(NT));
 const YEAR = new Float32Array(N + 1);
 /** the heat carried along each section of the ring (+ the way the ring is measured), its drift, and a whole year's drift */
-const SEC_FLOW: Float32Array[] = Array.from({ length: NSEC }, () => new Float32Array(NT));
-const SEC_DRIFT: Float32Array[] = Array.from({ length: NSEC }, () => new Float32Array(NT));
-const SEC_YEAR = new Float32Array(NSEC);
-const LAWN_I = N;
+export const SEC_FLOW: Float32Array[] = Array.from({ length: NSEC }, () => new Float32Array(NT));
+export const SEC_DRIFT: Float32Array[] = Array.from({ length: NSEC }, () => new Float32Array(NT));
+export const SEC_YEAR = new Float32Array(NSEC);
+export const LAWN_I = N;
 /** the year is worked out the first time this version is drawn, not when the landing loads */
 let worked = false;
-const workOut = () => {
+export const workOut = () => {
 	if (worked) return;
 	worked = true;
 	const fill = (q: number) => q / (q + 0.12);
@@ -200,14 +203,14 @@ const workOut = () => {
 	for (let k = 0; k < NSEC; k++) SEC_YEAR[k] = integrate(SEC_FLOW[k], SEC_DRIFT[k]);
 };
 /** a table's value at a moment of the year, between its samples */
-const at = (F: Float32Array, t: number) => {
+export const at = (F: Float32Array, t: number) => {
 	const x = (((t / DT) % NT) + NT) % NT;
 	const i = x | 0;
 	const k = x - i;
 	return F[i] + (F[(i + 1) % NT] - F[i]) * k;
 };
 /** how far a branch's grains have drifted by a moment, m: whole years and the part of this one */
-const driftOf = (F: Float32Array, year: number, t: number) => {
+export const driftOf = (F: Float32Array, year: number, t: number) => {
 	const y = Math.floor(t / CYCLE);
 	const x = (t - y * CYCLE) / DT;
 	const i = x | 0;
@@ -215,10 +218,10 @@ const driftOf = (F: Float32Array, year: number, t: number) => {
 	const next = i + 1 < NT ? F[i + 1] : year;
 	return y * year + F[i] + (next - F[i]) * k;
 };
-const driftAt = (b: number, t: number) => driftOf(DRIFT[b], YEAR[b], t);
+export const driftAt = (b: number, t: number) => driftOf(DRIFT[b], YEAR[b], t);
 
 /** the moment the still shows: autumn turning to winter, the store still full and giving, the office's heat going to the homes */
-const STILL_T = 13.2;
+export const STILL_T = 13.2;
 
 
 /** the lanes' grains on each metre: the warm lane's, the cool lane's (ring and branches alike) */
