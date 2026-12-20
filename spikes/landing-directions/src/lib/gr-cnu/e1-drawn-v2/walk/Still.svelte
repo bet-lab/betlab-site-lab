@@ -8,6 +8,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import Lines from './Lines.svelte';
 	import Sheet from './Sheet.svelte';
+	import Shortcuts from './Shortcuts.svelte';
 	import { AFTER, DUSK_ALT, OPENING, REVEAL, SCENES, SITE } from './copy.js';
 	import { TALL, WIDE, cover, region, still, toSpace, type Rect } from './media.js';
 	import { FIELDS, PLAN } from './sketch.js';
@@ -78,11 +79,12 @@
 		<div class="words wall">
 			<h1 class="hero"><Lines lines={OPENING.title} /></h1>
 			<p class="lead"><Lines lines={OPENING.lead} /></p>
+			<Shortcuts />
 		</div>
 	</div>
 	<ol class="list">
 		{#each SCENES as s, k (s.field)}
-			<li class="row" class:bare={lost[BEFORE[k]] && lost[DONE[k]]} id="walk-{k + 1}">
+			<li class="row" class:bare={lost[BEFORE[k]] && lost[DONE[k]]} id="walk-{k + 1}" tabindex="-1">
 				{#if !(lost[BEFORE[k]] && lost[DONE[k]])}
 					<div class="pair">
 						<div class="frame" bind:clientWidth={frameW}>
@@ -210,7 +212,7 @@
 	.hero :global(.ln),
 	.big :global(.ln),
 	h2 :global(.ln) {
-		white-space: nowrap;
+		text-wrap: balance;
 	}
 	.lead {
 		margin-top: 20px;
@@ -237,6 +239,7 @@
 		color: var(--ink-2);
 	}
 	.list {
+		box-sizing: border-box;
 		list-style: none;
 		margin: 0 auto;
 		padding: clamp(64px, 8vw, 120px) var(--pad);
@@ -245,6 +248,7 @@
 		max-width: var(--max);
 	}
 	.row {
+		scroll-margin-top: calc(var(--head-h) + 20px);
 		display: grid;
 		grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
 		gap: clamp(24px, 3.4vw, 56px);
@@ -353,6 +357,9 @@
 		}
 		.frame {
 			aspect-ratio: 4 / 5;
+		}
+		.row h2 {
+			font-size: clamp(20px, 6.2vw, var(--fs-scene));
 		}
 	}
 </style>

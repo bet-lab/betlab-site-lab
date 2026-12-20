@@ -4,40 +4,36 @@
 	// (kind, title, date).
 	// The walk's news, each row now opening its own page.
 	import { NEWS } from './walk/copy.js';
-	import { photo } from './walk/media.js';
 	import { NOTICES, STORIES } from './content.js';
-	import { iso, to } from './site.js';
-
-	const storyAt = (title: string) => to(`news/stories/${STORIES.find((s) => s.title === title)?.id ?? ''}/`);
-	const noticeAt = (title: string) => to(`news/notices/${NOTICES.find((n) => n.title === title)?.id ?? ''}/`);
+	import { iso, own, to, walk } from './site.js';
 
 	/** A photo that did not come: its story stands as words. */
 	let lost = $state<Record<string, boolean>>({});
 </script>
 
-<section class="news" id="news" aria-labelledby="news-title">
+<section class="news" id="news" aria-labelledby="news-title" tabindex="-1">
 	<div class="in">
 		<h2 id="news-title">{NEWS.title}</h2>
 		<div class="part">
 			<h3>뉴스</h3>
 			<ul class="stories">
-				{#each NEWS.stories as s (s.title)}
+				{#each STORIES.slice(0, 2) as s (s.id)}
 					<li>
-						<a href={storyAt(s.title)} class:bare={lost[s.photo]}>
-							{#if !lost[s.photo]}
+						<a href={to(`news/stories/${s.id}/`)} class:bare={lost[s.id]}>
+							{#if !lost[s.id]}
 								<span class="pic"
 									><img
-										src={photo(s.photo)}
+										src={s.photo.from === 'walk' ? walk(s.photo.name) : own(s.photo.name)}
 										alt={s.alt}
 										loading="lazy"
 										decoding="async"
 										width="1200"
 										height="800"
-										onerror={() => (lost[s.photo] = true)}
+										onerror={() => (lost[s.id] = true)}
 									/></span
 								>
 							{/if}
-							<span class="body">
+							<span class="summary">
 								<span class="title">{s.title}</span>
 								<span class="ex">{s.excerpt}</span>
 							</span>
@@ -51,9 +47,9 @@
 		<div class="part">
 			<h3>공지</h3>
 			<ul class="notices">
-				{#each NEWS.notices as n (n.title)}
+				{#each NOTICES.slice(0, 3) as n (n.id)}
 					<li>
-						<a href={noticeAt(n.title)}>
+						<a href={to(`news/notices/${n.id}/`)}>
 							<span class="kind">{n.kind}</span>
 							<span class="t">{n.title}</span>
 							<time datetime={iso(n.date)}>{n.date}</time>
@@ -68,16 +64,19 @@
 
 <style>
 	.news {
+		scroll-margin-top: var(--head-h);
 		background: var(--paper);
 		color: var(--paper-ink);
 	}
 	.in {
+		box-sizing: border-box;
 		max-width: var(--max);
 		margin: 0 auto;
 		padding: clamp(72px, 8vw, 112px) var(--pad) clamp(72px, 8vw, 112px);
 	}
 	h2 {
 		font-size: var(--fs-head);
+		font-weight: var(--fw-scene);
 	}
 	.part {
 		margin-top: 40px;
@@ -125,7 +124,7 @@
 		height: 100%;
 		object-fit: cover;
 	}
-	.body {
+	.summary {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
@@ -197,8 +196,11 @@
 	}
 	@media (max-width: 720px) {
 		.stories li a {
-			grid-template-columns: 112px minmax(0, 1fr);
-			gap: 16px;
+			grid-template-columns: clamp(84px, 27vw, 112px) minmax(0, 1fr);
+			gap: 6px 16px;
+		}
+		.stories .pic {
+			grid-row: span 2;
 		}
 		.stories time {
 			grid-column: 2;
@@ -218,6 +220,21 @@
 			gap: 4px 16px;
 		}
 		.kind {
+			grid-column: 1 / -1;
+		}
+	}
+	@media (max-width: 420px) {
+		.notices li a {
+			grid-template-columns: 1fr auto;
+		}
+		.kind {
+			grid-column: 1;
+		}
+		.notices time {
+			grid-column: 2;
+			grid-row: 1;
+		}
+		.t {
 			grid-column: 1 / -1;
 		}
 	}

@@ -16,12 +16,13 @@
 	// ground beneath it, so the two never cover each other.
 	import Lines from './Lines.svelte';
 	import Sheet from './Sheet.svelte';
+	import Shortcuts from './Shortcuts.svelte';
 	import { AFTER, OPENING, REVEAL, SCENES, SITE, type Ink, type Lines as LineSet, type Spot } from './copy.js';
 	import { TALL, WIDE, media, type Rect } from './media.js';
 	import { reel } from './reel.js';
 	import { FIELDS, PLAN } from './sketch.js';
 	import { FIX_AT, REEL, SEGS, clamp, fixed, holdTime, moment, said, smooth } from './timeline.js';
-	import { back, calm, onframe, view } from './view.svelte.js';
+	import { calm, onframe, view } from './view.svelte.js';
 
 	let { onfail }: { onfail: () => void } = $props();
 
@@ -35,6 +36,7 @@
 	let upright = $state(false);
 	/** Which of the things said is on the screen most: the picture's description follows it. */
 	let here = $state(0);
+	let shortcuts = $state(true);
 	/** At a building, the work is done: the picture is the building after it. */
 	let done = $state(false);
 
@@ -86,6 +88,8 @@
 		const scroller = track;
 		const shown = cut;
 		const tall = upright;
+		// The panel layout depends on the screen, while the media cut depends on the picture box.
+		const panel = matchMedia('(max-aspect-ratio: 1/1)');
 		drawn = false;
 		// the hand starts drawing once there is a picture to draw over: the window on the canvas or its
 		// poster, or after a moment without either
@@ -160,12 +164,14 @@
 			}
 		};
 
+		/** Keep the caption, its image description and the opening links in step with the picture. */
 		const show = (p: number) => {
 			walk.draw(p);
 			let most = 0;
 			let at = here;
 			for (let k = 0; k < SAYS.length; k++) {
-				const o = said(k, p);
+				const o = said(k, p, panel.matches);
+				if (k === 0) shortcuts = o > 0.8;
 				el.style.setProperty(`--s${k}`, o.toFixed(3));
 				if (o > most) {
 					most = o;
@@ -192,6 +198,9 @@
 			const r = scroller.getBoundingClientRect();
 			const length = r.height - el.offsetHeight;
 			target = length > 0 ? clamp(-r.top / length) : 0;
+			// A link or a history jump can cross the entire walk in one frame.
+			// Skip the intermediate shots instead of playing them backwards at high speed.
+			if (Math.abs(target - now) * REEL > 1) now = target;
 			if (!raf) raf = requestAnimationFrame(step);
 		});
 		// the hand draws the opening sheet once, by the clock, not by the scroll
@@ -229,15 +238,7 @@
 		if (document.readyState === 'complete') later();
 		else addEventListener('load', later);
 
-		back.to = (building: number) => {
-			const top = scroller.getBoundingClientRect().top + scrollY;
-			scrollTo({ top: top + holdTime(building) * (scroller.offsetHeight - el.offsetHeight) });
-			// the reader goes on from the building's words, not from the strip they pressed
-			document.getElementById(`walk-${building}`)?.focus({ preventScroll: true });
-		};
-
 		return () => {
-			back.to = null;
 			off();
 			sized.disconnect();
 			cancelAnimationFrame(raf);
@@ -255,6 +256,11 @@
 </script>
 
 <section class="walk" bind:this={track} style:--reel={REEL} aria-label="설계실 창에서 동네까지">
+	<!-- Each anchor occupies the actual scroll position of a finished building. -->
+	{#each SCENES as scene, i (scene.field)}
+		<div class="marker" id="walk-{i + 1}" style:--at={holdTime(i + 1)}
+			role="group" tabindex="-1" aria-label={scene.building} aria-describedby="scene-{i + 1}"></div>
+	{/each}
 	<div class="stage" bind:this={stage}>
 		<div class="box" bind:this={box}>
 			<!-- one poster for each shape of screen; the one the screen does not show is never fetched -->
@@ -279,13 +285,14 @@
 			{#each SAYS as s, k (k)}
 				<div
 					class="say {s.spot} {s.ink}"
-					id={atBuilding(k) ? `walk-${k}` : undefined}
-					tabindex="-1"
+					id={atBuilding(k) ? `scene-${k}` : undefined}
+					class:alley={k === SCENES.length}
 					style:--o="var(--s{k}, {k === 0 ? 1 : 0})"
 				>
 					{#if k === 0}
 						<h1 class="title hero"><Lines lines={s.title} /></h1>
 						<p class="lead"><Lines lines={OPENING.lead} /></p>
+						<div inert={!shortcuts}><Shortcuts /></div>
 					{:else if k === NOW}
 						<h2 class="title"><Lines lines={s.title} /></h2>
 						<p class="lead"><Lines lines={AFTER.lead} /></p>
@@ -309,8 +316,17 @@
 
 <style>
 	.walk {
+		position: relative;
 		height: calc((1 + var(--reel)) * 100svh);
 		background: var(--ground);
+	}
+	.marker {
+		position: absolute;
+		top: calc((100% - 100svh) * var(--at));
+		width: 1px;
+		height: 1px;
+		scroll-margin: 0;
+		outline: none;
 	}
 	.stage {
 		position: sticky;
@@ -399,12 +415,9 @@
 		inset: 0;
 		pointer-events: none;
 	}
-	.say:focus {
-		outline: none;
-	}
 	.say {
 		position: absolute;
-		width: clamp(340px, 30vw, 450px);
+		width: clamp(340px, 38vw, 548px);
 		opacity: var(--o);
 		transform: translateY(calc((1 - var(--o)) * 14px));
 		color: var(--ink);
@@ -432,7 +445,21 @@
 	.say.right {
 		right: var(--pad);
 		top: 26svh;
-		width: clamp(320px, 27vw, 400px);
+		width: clamp(324px, 27.5vw, 410px);
+	}
+	/* These two frames switch from very dark to bright façades. Keep the veil local to
+	   the type, including the full last line when the copy wraps on smaller laptops. */
+	.say.right::before,
+	.say.alley::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: -36px -44px;
+		background: rgb(246 243 236 / 0.77);
+		filter: blur(26px);
+	}
+	.say.alley::before {
+		background: rgb(7 12 19 / 0.73);
 	}
 	/* the end: on the tracing paper in the window */
 	.say.paper {
@@ -446,7 +473,17 @@
 		font-weight: var(--fw-scene);
 	}
 	.title :global(.ln) {
-		white-space: nowrap;
+		text-wrap: balance;
+	}
+	@media (max-width: 1299px) {
+		.alley :global(.for-d),
+		.right :global(.for-d) {
+			display: none;
+		}
+		.alley :global(.for-p),
+		.right :global(.for-p) {
+			display: inline;
+		}
 	}
 	.title.hero {
 		font-size: var(--fs-hero);
@@ -519,6 +556,10 @@
 			bottom: auto;
 			width: min(48vw, 420px);
 		}
+		.say.right::before,
+		.say.alley::before {
+			display: none;
+		}
 		.say.dark,
 		.say.dark .change {
 			color: var(--ink);
@@ -576,7 +617,9 @@
 			background: linear-gradient(to bottom, rgb(11 20 32 / 0), var(--ground));
 			pointer-events: none;
 		}
-		.scrim {
+		.scrim,
+		.say.right::before,
+		.say.alley::before {
 			display: none;
 		}
 		.says {
@@ -595,7 +638,10 @@
 			width: auto;
 			color: var(--ink);
 			text-shadow: none;
-			transform: translateY(calc((1 - var(--o)) * 14px));
+			transform: none;
+		}
+		.title:not(.hero, .big) {
+			font-size: clamp(20px, 6.2vw, var(--fs-scene));
 		}
 		.say.dark .change {
 			color: rgb(238 240 242 / 0.9);
@@ -609,7 +655,10 @@
 			line-height: 1.58;
 		}
 		.mark {
-			margin-top: 18px;
+			margin-top: 14px;
+		}
+		.kicker {
+			margin-bottom: 10px;
 		}
 	}
 	/* a short upright phone: the shorter lines first */

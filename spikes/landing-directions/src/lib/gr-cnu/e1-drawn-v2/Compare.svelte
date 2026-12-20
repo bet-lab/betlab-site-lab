@@ -8,6 +8,9 @@
 	let at = $state(0);
 	let cut = $state(50);
 	let frame = $state<HTMLDivElement>();
+	let width = $state(280);
+	// Reserve the label, its inner padding and the inset from the edge of the photograph.
+	const tagSpace = 96;
 	/** the one pointer that holds the divider; a second finger does not take it */
 	let holder: number | null = null;
 	let tabs: HTMLButtonElement[] = $state([]);
@@ -62,6 +65,7 @@
 		aria-labelledby="cmp-tab-{at}"
 		tabindex="-1"
 		bind:this={frame}
+		bind:clientWidth={width}
 		onpointerdown={(e) => {
 			if (holder !== null) return;
 			holder = e.pointerId;
@@ -77,17 +81,23 @@
 		}}
 	>
 		<!-- two pictures per moment, one for each screen: a <picture> holds on to a page left behind -->
-		<img class="before wide" src={pic(at, 'b', 'd')} alt={s.alt} draggable="false" decoding="async" loading="lazy" />
-		<img class="before tall" src={pic(at, 'b', 'p')} alt={s.alt} draggable="false" decoding="async" loading="lazy" />
-		<img class="after wide" src={pic(at, 'a', 'd')} alt={s.altAfter} draggable="false" decoding="async" loading="lazy" style:clip-path="inset(0 0 0 {cut}%)" />
-		<img class="after tall" src={pic(at, 'a', 'p')} alt={s.altAfter} draggable="false" decoding="async" loading="lazy" style:clip-path="inset(0 0 0 {cut}%)" />
-		<span class="line" style:left="{cut}%" aria-hidden="true"></span>
-		<span class="tag b" aria-hidden="true">고치기 전</span>
-		<span class="tag a" aria-hidden="true">고친 뒤</span>
+		<img class="before wide" src={pic(at, 'b', 'd')} alt={s.alt} aria-hidden={cut === 100} draggable="false" decoding="async" loading="lazy" />
+		<img class="before tall" src={pic(at, 'b', 'p')} alt={s.alt} aria-hidden={cut === 100} draggable="false" decoding="async" loading="lazy" />
+		<img class="after wide" src={pic(at, 'a', 'd')} alt={s.altAfter} aria-hidden={cut === 0} draggable="false" decoding="async" loading="lazy" style:clip-path="inset(0 {100 - cut}% 0 0)" />
+		<img class="after tall" src={pic(at, 'a', 'p')} alt={s.altAfter} aria-hidden={cut === 0} draggable="false" decoding="async" loading="lazy" style:clip-path="inset(0 {100 - cut}% 0 0)" />
+		{#if cut > 0 && cut < 100}
+			<span class="line" style:left="{cut}%" aria-hidden="true"></span>
+		{/if}
+		{#if (width * cut) / 100 >= tagSpace}
+			<span class="tag a" aria-hidden="true">고친 뒤</span>
+		{/if}
+		{#if (width * (100 - cut)) / 100 >= tagSpace}
+			<span class="tag b" aria-hidden="true">고치기 전</span>
+		{/if}
 	</div>
 	<label class="slide">
 		<span class="sr">고친 뒤의 모습이 보이는 만큼</span>
-		<input type="range" min="0" max="100" step="1" bind:value={cut} aria-valuetext="고친 뒤 {100 - cut}%" />
+		<input type="range" min="0" max="100" step="1" bind:value={cut} aria-valuetext="고친 뒤 {cut}%" />
 	</label>
 	<div class="said">
 		<h3>{s.building}</h3>
@@ -166,13 +176,13 @@
 		font-size: var(--fs-tiny);
 		font-weight: var(--fw-ui);
 		color: var(--ink);
-		background: rgb(11 20 32 / 0.62);
+		background: rgb(11 20 32 / 0.82);
 		pointer-events: none;
 	}
-	.tag.b {
+	.tag.a {
 		left: 16px;
 	}
-	.tag.a {
+	.tag.b {
 		right: 16px;
 	}
 	.slide {
@@ -182,7 +192,10 @@
 	input[type='range'] {
 		width: 100%;
 		accent-color: var(--lamp-deep);
-		min-height: 32px;
+		margin: 0;
+		display: block;
+		cursor: ew-resize;
+		min-height: 44px;
 	}
 	.said {
 		display: grid;
@@ -204,6 +217,14 @@
 		}
 	}
 	@media (max-width: 720px) {
+		.names {
+			gap: 6px;
+			margin-bottom: 14px;
+		}
+		.names button {
+			min-height: 44px;
+			padding-inline: 12px;
+		}
 		.frame {
 			aspect-ratio: 4 / 5;
 		}

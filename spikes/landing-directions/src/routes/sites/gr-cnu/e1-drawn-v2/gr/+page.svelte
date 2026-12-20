@@ -54,7 +54,7 @@
 <section class="body pairs" aria-labelledby="pairs-head">
 	<div class="lede">
 		<h2 class="sec-title" id="pairs-head"><Lines lines={GR.pairsTitle} /></h2>
-		<p>{GR.pairsLead}</p>
+		<p>다섯 곳 중 한 곳을 골라 보세요. 사진이나 손잡이를 오른쪽으로 밀수록 고친 뒤의 모습이 넓어집니다.</p>
 	</div>
 	<Compare />
 </section>

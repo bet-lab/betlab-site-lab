@@ -50,8 +50,12 @@ export function onframe(f: () => void) {
 	};
 }
 
-/**
- * Take the page back to where the camera stands before one of the five buildings (1 – 5). The walk
- * sets this while it runs; without it (less motion) the link's own anchor does the work.
- */
-export const back: { to: ((building: number) => void) | null } = { to: null };
+declare global {
+	namespace App {
+		interface PageState {
+			/** Only entries opened from a thumbnail own a return trip. Measure relative to the
+			 * thumbnail so changes to the height of the walk above it do not shift the reader. */
+			grWalk?: { building: number; top: number; left: number };
+		}
+	}
+}

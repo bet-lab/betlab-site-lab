@@ -1,44 +1,90 @@
 <script lang="ts">
-	// Under the walk, still on the dusk ground: the walk's words for what the programme is, its door to
-	// the course (now the course's own page), and the five buildings the camera stood before, small, in
-	// a row — as they stand after the work. A press on one goes back up to it.
-	import Lines from './walk/Lines.svelte';
-	import { ABOUT, SCENES } from './walk/copy.js';
-	import { TALL, still } from './walk/media.js';
-	import { STILLS } from './walk/timeline.js';
-	import { back } from './walk/view.svelte.js';
-	import { to } from './site.js';
+	// The learning behind the five pictures and the strip that lets a reader visit any one again.
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { POSTS } from './content.js';
+	import { own, to, walk } from './site.js';
+	import { SCENES } from './walk/copy.js';
 
-	/** The still each building shows: the building after the work. */
-	const AT = ['h1a', 'h2a', 'h3a', 'h4a', 'h5a'].map((n) => STILLS.indexOf(n as (typeof STILLS)[number]));
+	const lessons = [
+		{
+			post: POSTS.find((p) => p.id === 'a03'),
+			title: '창틀의 온도를 읽습니다',
+			text: '열화상 사진에서 온도 차가 큰 곳을 찾습니다. 그 자리를 단면도에 표시하고 단열재를 어디까지 이어야 할지 그려 봅니다.',
+			path: 'curriculum/',
+			label: '교육과정 살펴보기'
+		},
+		{
+			post: POSTS.find((p) => p.id === 'a05'),
+			title: '모형으로 볕의 길을 봅니다',
+			text: '열람실 모형에 겨울 볕처럼 낮게 빛을 비춥니다. 루버의 간격을 바꿔 가며 책상 위에 드리우는 그림자를 비교합니다.',
+			path: 'activity/',
+			label: '활동 사진 보기'
+		}
+	];
 
-	/** A picture that did not come: its building stays as a name. */
-	let lost = $state<Record<number, boolean>>({});
+	let lost = $state<Record<string, boolean>>({});
+	let list = $state<HTMLOListElement>();
+	let origin: App.PageState['grWalk'];
 
-	function revisit(event: MouseEvent, building: number) {
-		if (!back.to) return;
+	/** Open an ordinary, reversible history entry without resetting the document or its strip.
+	 * Modified clicks keep the native deep link. Revisiting again replaces the pending trip. */
+	async function revisit(event: MouseEvent, building: number) {
+		if (!list || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+		const link = event.currentTarget;
+		if (!(link instanceof HTMLAnchorElement)) return;
 		event.preventDefault();
-		back.to(building);
+		const grWalk = { building, top: link.getBoundingClientRect().top, left: list.scrollLeft };
+		await goto(link.href, { shallow: true, replace: !!page.state.grWalk, state: { grWalk } });
 	}
+
+	// Browser Back and the visible return button traverse the very same entry. Restore the
+	// horizontal strip first and focus without a second scroll. Forward replays the visit.
+	$effect(() => {
+		if (!list) return;
+		const visit = page.state.grWalk;
+		if (visit) {
+			const target = document.getElementById(`walk-${visit.building}`);
+			target?.scrollIntoView({ behavior: 'instant' });
+			target?.focus({ preventScroll: true });
+		} else if (origin) {
+			const thumb = list.children[origin.building - 1]?.querySelector('a');
+			if (thumb) {
+				list.scrollLeft = origin.left;
+				scrollBy({ top: thumb.getBoundingClientRect().top - origin.top, behavior: 'instant' });
+				thumb.focus({ preventScroll: true });
+			}
+		}
+		origin = visit;
+	});
 </script>
 
-<section class="about" id="about" aria-labelledby="about-title">
-	<div class="head">
-		<h2 id="about-title"><Lines lines={ABOUT.title} /></h2>
-		<div class="body">
-			{#each ABOUT.body as p (p)}<p>{p}</p>{/each}
-			<a class="door under" href={to('curriculum/')}>{ABOUT.door.label}</a>
-		</div>
+<section class="about" id="about" aria-labelledby="about-title" tabindex="-1">
+	<h2 id="about-title">교육과 활동</h2>
+	<div class="lessons">
+		{#each lessons as lesson (lesson.path)}
+			<a class="lesson" href={to(lesson.path)}>
+				{#if lesson.post && !lost[lesson.path]}
+					<span class="pic"><img src={own(lesson.post.photo)} alt={lesson.post.alt} loading="lazy"
+						decoding="async" onerror={() => (lost[lesson.path] = true)} /></span>
+				{/if}
+				<h3>{lesson.title}</h3>
+				<p>{lesson.text}</p>
+				<span class="under">{lesson.label}</span>
+			</a>
+		{/each}
 	</div>
-	<nav class="strip" aria-label={ABOUT.stripLabel}>
-		<ol>
+	<nav class="strip" aria-labelledby="strip-title">
+		<h2 id="strip-title">다섯 장면 다시 보기</h2>
+		<ol bind:this={list}>
 			{#each SCENES as s, i (s.field)}
 				<li>
 					<a href="#walk-{i + 1}" onclick={(e) => revisit(e, i + 1)}>
-						{#if !lost[i]}
-							<span class="pic"
-								><img src={still(TALL, AT[i])} alt="" loading="lazy" decoding="async" width="1080" height="1350" onerror={() => (lost[i] = true)} /></span
-							>
+						{#if !lost[s.field]}
+							<span class="pic">
+								<img src={walk(`p/h${i + 1}a.webp`)} alt="" loading="lazy" decoding="async"
+									width="1080" height="1350" onerror={() => (lost[s.field] = true)} />
+							</span>
 						{/if}
 						<span class="field">{s.field}</span>
 						<span class="building">{s.building}</span>
@@ -51,39 +97,59 @@
 
 <style>
 	.about {
+		box-sizing: border-box;
 		max-width: var(--max);
 		margin: 0 auto;
-		padding: clamp(88px, 10vw, 144px) var(--pad) clamp(72px, 9vw, 120px);
-	}
-	.head {
-		display: grid;
-		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-		gap: clamp(32px, 5vw, 96px);
-		align-items: start;
+		scroll-margin-top: var(--head-h);
+		padding: clamp(52px, 7vw, 104px) var(--pad) clamp(64px, 8vw, 112px);
 	}
 	h2 {
 		font-size: var(--fs-head);
+		font-weight: var(--fw-scene);
+		margin-bottom: clamp(24px, 3vw, 40px);
 	}
-	h2 :global(.ln) {
-		white-space: nowrap;
+	.lessons {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: clamp(24px, 3vw, 44px);
 	}
-	.body {
+	.lessons .lesson {
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		max-width: 36em;
+		align-items: start;
+	}
+	.lesson .pic {
+		width: 100%;
+		aspect-ratio: 3 / 2;
+	}
+	.lesson h3 {
+		margin: 24px 0 10px;
+		font-size: clamp(20px, 1.65vw, 24px);
+		font-weight: var(--fw-item);
+	}
+	.lesson p {
+		max-width: 32em;
+		padding-bottom: 16px;
 		color: var(--ink-2);
 	}
-	.door {
-		align-self: flex-start;
-		margin-top: 10px;
-		padding: 8px 0;
-		color: var(--ink);
+	.lesson .under {
+		margin-top: auto;
+		font-size: var(--fs-small);
 		font-weight: var(--fw-item);
-		text-decoration-color: rgb(226 164 110 / 0.7);
+		text-decoration-color: var(--glow);
+	}
+	.lesson:is(:hover, :focus-visible) .under {
+		color: var(--glow);
 	}
 	.strip {
-		margin-top: clamp(56px, 7vw, 96px);
+		margin-top: clamp(64px, 8vw, 112px);
+	}
+	.strip h2 {
+		font-size: var(--fs-body);
+		font-weight: var(--fw-ui);
+		padding-bottom: 14px;
+		border-bottom: 1px solid var(--rule);
+		margin-bottom: 22px;
 	}
 	ol {
 		list-style: none;
@@ -140,16 +206,22 @@
 	a:hover .field {
 		color: var(--glow);
 	}
-	@media (max-width: 860px) {
-		.head {
+	@media (max-width: 680px) {
+		.lessons {
 			grid-template-columns: minmax(0, 1fr);
+			gap: 44px;
 		}
+		.lesson h3 {
+			margin-top: 18px;
+		}
+	}
+	@media (max-width: 860px) {
 		ol {
-			grid-template-columns: repeat(5, minmax(42vw, 1fr));
+			grid-template-columns: repeat(5, minmax(min(42vw, 216px), 1fr));
 			overflow-x: auto;
 			scroll-snap-type: x mandatory;
 			margin: 0 calc(-1 * var(--pad));
-			padding: 0 var(--pad) 8px;
+			padding: 6px var(--pad) 8px;
 			scroll-padding: 0 var(--pad);
 		}
 		li {

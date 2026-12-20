@@ -4,7 +4,7 @@
 	// stage is pinned while the page scrolls REEL screens; on the sky's third the five steps stand,
 	// the one the film is in lit, with its line. With less motion, or if the frames do not come, the
 	// five stills stand one under another with their words.
-	import { REEL, moment } from '../film/timeline.js';
+	import { REEL, RUNS, moment } from '../film/timeline.js';
 	import { calm, onframe } from './walk/view.svelte.js';
 	import { GR } from './content.js';
 	import { film } from './site.js';
@@ -13,6 +13,7 @@
 	const WIDE: Cut = { dir: 'd', frames: 62, ratio: 16 / 9, focus: [0.42, 0.5] };
 	const TALL: Cut = { dir: 'p', frames: 42, ratio: 9 / 16, focus: [0.5, 0.66] };
 
+	const labels = ['진단', '창호', '단열', '설비·지붕', '재측정'];
 	const ALTS = [
 		'해 질 녘 하늘 아래 선 낡은 4층 건물. 갈색 타일 외벽에 알루미늄 창이 줄지어 있고, 벽마다 실외기가 매달렸으며 옥상에 노란 물탱크가 서 있다.',
 		'같은 건물의 창이 모두 짙은 색 틀의 새 창으로 바뀌었다.',
@@ -26,6 +27,7 @@
 	let step = $state(0);
 	let fill = $state(0);
 	let wrap = $state<HTMLElement>();
+	let stills = $state<HTMLOListElement>();
 	let canvas = $state<HTMLCanvasElement>();
 
 	// follow the setting while the page is open, not only when it opens
@@ -35,6 +37,21 @@
 		set();
 		q.addEventListener('change', set);
 		return () => q.removeEventListener('change', set);
+	});
+
+	// The unpinned list has the same navigation. Its current step is the last still
+	// to reach the reading edge just below the two sticky rows.
+	$effect(() => {
+		if (!stills) return;
+		const rows = stills;
+		return onframe(() => {
+			let current = 0;
+			for (const [i, row] of [...rows.children].entries()) {
+				const edge = parseFloat(getComputedStyle(row).scrollMarginTop);
+				if (row.getBoundingClientRect().top <= edge + 1) current = i;
+			}
+			step = current;
+		});
 	});
 
 	$effect(() => {
@@ -50,11 +67,15 @@
 		let cut = tall.matches ? TALL : WIDE;
 		const cache = new Map<string, HTMLImageElement>();
 		let misses = 0;
+		let waitingFor = '';
 		const get = (src: string) => {
 			let img = cache.get(src);
 			if (!img) {
 				img = new Image();
 				img.decoding = 'async';
+				img.onload = () => {
+					if (waitingFor === src) draw();
+				};
 				img.src = src;
 				// a still missing leaves nothing to draw at that step: show the list; a few missing
 				// frames of a run only skip, too many mean the film is not there
@@ -75,9 +96,10 @@
 		};
 		let warmed = false;
 		let last = '';
+		/** Drive both the image and the active step from the pin's actual CSS height. */
 		const draw = () => {
 			const box = el.getBoundingClientRect();
-			const vh = innerHeight;
+			const vh = cv.clientHeight;
 			if (!warmed && box.top < vh * 2) {
 				warmed = true;
 				warm();
@@ -96,10 +118,8 @@
 				cv.height = h;
 				last = '';
 			}
-			if (!img.complete || !img.naturalWidth) {
-				img.addEventListener('load', () => ((last = ''), draw()), { once: true });
-				return;
-			}
+			waitingFor = src;
+			if (!img.complete || !img.naturalWidth) return;
 			const key = `${src}@${w}x${h}`;
 			if (key === last) return;
 			last = key;
@@ -119,58 +139,80 @@
 		return () => {
 			off();
 			tall.removeEventListener('change', turn);
+			for (const image of cache.values()) image.onload = image.onerror = null;
+			cache.clear();
 		};
 	});
 
-	/** Take the film to the start of a step. */
+	/** Land on the completed work, midway through the hold between two runs.
+	 * A still list jumps directly, leaving keyboard focus on the step control. */
 	function go(i: number) {
-		if (!wrap) return;
-		const top = wrap.getBoundingClientRect().top + scrollY;
-		const span = wrap.offsetHeight - innerHeight;
-		// where the building stands still after the step's work
-		const at = [0, 0.26, 0.5, 0.74, 0.97][i];
-		scrollTo({ top: top + span * at, behavior: calm() ? 'auto' : 'smooth' });
+		if (stills) {
+			stills.children[i]?.scrollIntoView({ behavior: 'instant' });
+			return;
+		}
+		if (!wrap || !canvas) return;
+		const box = wrap.getBoundingClientRect();
+		const span = box.height - canvas.clientHeight;
+		const at = i === 0 ? 0 : (RUNS[i - 1][1] + (RUNS[i]?.[0] ?? 1)) / 2;
+		scrollTo({ top: box.top + scrollY + span * at, behavior: 'smooth' });
 	}
 </script>
 
-{#if reduced || failed}
-	<ol class="stills">
+{#snippet steps()}
+	<ol class="steps" aria-label="건물을 고치는 다섯 단계">
 		{#each GR.steps as s, i (s.name)}
 			<li>
-				<img src={film(`d/s${i}.webp`)} alt={ALTS[i]} loading="lazy" decoding="async" width="1600" height="900" />
-				<div class="w">
+				<button type="button" onclick={() => go(i)} aria-current={i === step ? 'step' : undefined}
+					aria-label="{i + 1}단계 {labels[i]}, {s.name}">
 					<span class="n num">{i + 1}</span>
-					<h2>{s.name}</h2>
-					<p>{s.text}</p>
-				</div>
+					<span class="short">{labels[i]}</span>
+					<span class="name">{s.name}</span>
+				</button>
 			</li>
 		{/each}
 	</ol>
+{/snippet}
+
+{#if reduced || failed}
+	<section class="gallery" aria-label="한 건물이 고쳐지는 차례">
+		<div class="jump">{@render steps()}</div>
+		<ol class="stills" bind:this={stills}>
+			{#each GR.steps as s, i (s.name)}
+				<li>
+					<img src={film(`d/s${i}.webp`)} alt={ALTS[i]} loading="lazy" decoding="async" width="1600" height="900" />
+					<div class="w">
+						<span class="n num">{i + 1}</span>
+						<h2>{s.name}</h2>
+						<p>{s.text}</p>
+					</div>
+				</li>
+			{/each}
+		</ol>
+	</section>
 {:else}
 	<section class="reel" bind:this={wrap} style:height="{(REEL + 1) * 100}svh" aria-label="한 건물이 고쳐지는 차례">
 		<div class="pin">
 			<div class="seen" role="img" aria-label={ALTS[step]}><canvas bind:this={canvas}></canvas></div>
 			<div class="shade" aria-hidden="true"></div>
-			<ol class="steps">
-				{#each GR.steps as s, i (s.name)}
-					<li class:on={i === step} class:past={i < step}>
-						<button type="button" onclick={() => go(i)} aria-current={i === step ? 'step' : undefined}>
-							<span class="n num">{i + 1}</span>
-							<span class="name">{s.name}</span>
-						</button>
-						<p aria-hidden={i !== step}>{s.text}</p>
-					</li>
-				{/each}
-			</ol>
-			<div class="track" aria-hidden="true"><i style:--f={fill}></i></div>
+			<div class="guide">
+				{@render steps()}
+				<div class="track" aria-hidden="true"><i style:--f={fill}></i></div>
+				<div class="caption" aria-live="polite" aria-atomic="true">
+					<h2>{GR.steps[step].name}</h2>
+					<p>{GR.steps[step].text}</p>
+				</div>
+			</div>
 		</div>
 	</section>
 {/if}
 
 <style>
-	.reel {
+	.reel,
+	.gallery {
 		position: relative;
 		background: var(--ground);
+		color: var(--ink);
 	}
 	.pin {
 		position: sticky;
@@ -178,145 +220,164 @@
 		height: 100svh;
 		overflow: hidden;
 	}
-	.seen {
+	.seen, canvas, .shade {
 		position: absolute;
 		inset: 0;
 	}
 	canvas {
-		position: absolute;
-		inset: 0;
 		width: 100%;
 		height: 100%;
 		display: block;
 	}
-	/* the sky's third, darkened toward the left edge so the words read over it */
 	.shade {
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(90deg, rgb(11 20 32 / 0.72), rgb(11 20 32 / 0.36) 30%, rgb(11 20 32 / 0) 46%);
+		background: linear-gradient(180deg, var(--ground), rgb(11 20 32 / 0.82) calc(var(--head-h) + 190px), transparent calc(var(--head-h) + 330px));
 		pointer-events: none;
 	}
-	.steps {
+	.guide {
 		position: absolute;
-		left: calc(var(--pad) + 28px);
-		top: 50%;
-		transform: translateY(-50%);
-		width: min(26vw, 360px);
+		left: var(--pad);
+		right: var(--pad);
+		top: calc(var(--head-h) + 12px);
+		max-width: 580px;
+		margin-inline: auto;
+	}
+	.steps {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
 	}
 	.steps button {
 		display: flex;
-		align-items: baseline;
-		gap: 14px;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 3px;
 		width: 100%;
-		padding: 8px 0;
+		min-height: 56px;
+		padding: 0;
 		border: 0;
 		background: none;
 		font: inherit;
-		color: var(--ink-3);
-		text-align: left;
+		font-size: clamp(12px, 3.5vw, 14px);
+		line-height: 1.5;
+		color: #d0d6df;
 		cursor: pointer;
-		transition: color 300ms ease;
-	}
-	.steps button:hover {
-		color: var(--ink-2);
 	}
 	.n {
 		font-size: var(--fs-small);
-		width: 1.2em;
+		font-weight: var(--fw-item);
 	}
 	.name {
-		font-size: 20px;
-		font-weight: var(--fw-head);
-		letter-spacing: -0.015em;
+		display: none;
 	}
-	.past button {
-		color: var(--ink-2);
-	}
-	.on button {
-		color: var(--ink);
-	}
-	.on .name {
-		font-size: 26px;
-	}
-	.on .n {
+	.steps button:is(:hover, :focus-visible, [aria-current]),
+	.stills .n {
 		color: var(--glow);
 	}
-	.steps p {
-		overflow: hidden;
-		margin-left: calc(1.2em * 0.875 + 14px);
-		color: var(--ink-2);
-		font-size: var(--fs-body);
-		line-height: 1.7;
-		opacity: 0;
-		max-height: 0;
-		transition: max-height 420ms ease, opacity 300ms ease, margin 300ms ease;
+	.steps button[aria-current] {
+		font-weight: var(--fw-item);
 	}
-	.on p {
-		opacity: 1;
-		max-height: 8em;
-		margin-bottom: 12px;
+	.caption {
+		margin-top: clamp(16px, 2.5svh, 28px);
+		max-width: 32em;
 	}
-	/* how far the film has come: a lamp-orange line beside the steps */
+	.caption h2,
+	.stills h2 {
+		font-size: clamp(20px, 4.5vw, 24px);
+		font-weight: var(--fw-scene);
+	}
+	.caption p {
+		margin-top: 8px;
+		color: var(--ink);
+		line-height: 1.6;
+	}
 	.track {
-		position: absolute;
-		left: var(--pad);
-		top: 50%;
-		height: min(52vh, 420px);
-		transform: translateY(-50%);
-		width: 1px;
-		background: rgb(238 240 242 / 0.18);
+		height: 1px;
+		background: rgb(238 240 242 / 0.3);
 	}
 	.track i {
-		position: absolute;
-		inset: 0;
+		display: block;
+		height: 100%;
 		background: var(--glow);
-		transform-origin: top;
-		transform: scaleY(var(--f, 0));
+		transform-origin: left;
+		transform: scaleX(var(--f, 0));
 	}
-	@media (max-aspect-ratio: 4/5) {
+	@media (min-aspect-ratio: 1/1) and (min-width: 861px) and (min-height: 560px) {
 		.shade {
-			background: linear-gradient(180deg, rgb(11 20 32 / 0.78), rgb(11 20 32 / 0.4) 34%, rgb(11 20 32 / 0) 52%);
+			background: linear-gradient(90deg, rgb(11 20 32 / 0.94), rgb(11 20 32 / 0.78) 34%, transparent 58%);
 		}
-		.steps {
-			top: calc(var(--head-h) + 20px);
-			transform: none;
-			width: auto;
-			right: var(--pad);
-			left: var(--pad);
-			gap: 0;
+		.guide {
+			left: max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad)));
+			top: calc(50% + var(--head-h) / 2);
+			transform: translateY(-50%);
+			width: clamp(284px, 30vw, 376px);
+			margin: 0;
 		}
-		.steps li:not(.on) {
+		.guide .steps {
+			grid-template-columns: 1fr;
+			gap: 4px;
+			padding-bottom: 18px;
+		}
+		.guide button {
+			flex-direction: row;
+			justify-content: start;
+			gap: 16px;
+			font-size: clamp(19px, 1.6vw, 23px);
+			letter-spacing: -0.015em;
+			min-height: clamp(44px, 6svh, 60px);
+		}
+		.guide .name {
+			display: inline;
+		}
+		.guide .short,
+		.caption h2 {
 			display: none;
 		}
-		.name,
-		.on .name {
-			font-size: 22px;
+		.caption {
+			min-height: 6.4em;
 		}
-		.track {
-			top: auto;
-			bottom: 28px;
-			left: var(--pad);
-			right: var(--pad);
-			width: auto;
-			height: 1px;
-			transform: none;
+		.caption p {
+			margin-top: 0;
 		}
-		.track i {
-			transform-origin: left;
-			transform: scaleX(var(--f, 0));
+	}
+	@media (max-height: 559px) and (min-aspect-ratio: 1/1) {
+		.guide {
+			margin: 0;
+			top: calc(var(--head-h) + 4px);
+			width: max(280px, 50%);
 		}
+		.guide button {
+			min-height: 44px;
+			font-size: 12px;
+			gap: 0;
+		}
+		.shade {
+			background: linear-gradient(90deg, rgb(11 20 32 / 0.94), rgb(11 20 32 / 0.78) 54%, transparent 84%);
+		}
+		.caption {
+			margin-top: 12px;
+			font-size: 14px;
+		}
+	}
+	.jump {
+		position: sticky;
+		top: var(--head-h);
+		background: var(--ground);
+		padding: 0 var(--pad) 16px;
+	}
+	.jump .steps {
+		max-width: 580px;
+		margin: auto;
+		border-bottom: 1px solid var(--rule);
 	}
 	.stills {
 		list-style: none;
-		margin: 0;
+		margin: 0 auto;
+		max-width: var(--max);
+		box-sizing: border-box;
 		padding: 0 var(--pad) var(--gap-sec);
-		background: var(--ground);
 		display: flex;
 		flex-direction: column;
 		gap: 56px;
@@ -326,6 +387,7 @@
 		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 		gap: clamp(20px, 3vw, 48px);
 		align-items: end;
+		scroll-margin-top: calc(var(--head-h) + 80px);
 	}
 	.stills img {
 		width: 100%;
@@ -333,13 +395,9 @@
 		display: block;
 	}
 	.stills .w {
-		color: var(--ink);
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-	}
-	.stills h2 {
-		font-size: 22px;
 	}
 	.stills p {
 		color: var(--ink-2);

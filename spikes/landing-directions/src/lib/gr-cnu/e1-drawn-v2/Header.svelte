@@ -30,14 +30,20 @@
 
 	$effect(() => {
 		if (!landing) return;
+		const stage = document.querySelector<HTMLElement>('[data-stage-end]');
 		const check = () => {
-			const stage = document.querySelector<HTMLElement>('[data-stage-end]');
-			over = (stage ? stage.getBoundingClientRect().bottom : 0) >= 64;
+			// Start covering the words as soon as the pin releases. The still version
+			// has flowing text from the first scene, so only its opening is transparent.
+			over = !!stage && stage.getBoundingClientRect().bottom > innerHeight + 1 &&
+				(!stage.hasAttribute('data-still') || scrollY < 12);
 		};
 		check();
+		const size = new ResizeObserver(check);
+		if (stage) size.observe(stage);
 		addEventListener('scroll', check, { passive: true });
 		addEventListener('resize', check);
 		return () => {
+			size.disconnect();
 			removeEventListener('scroll', check);
 			removeEventListener('resize', check);
 		};
@@ -153,12 +159,12 @@
 		inset: 0 0 auto 0;
 		z-index: 40;
 		display: grid;
-		grid-template-columns: 1fr auto 1fr;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		align-items: center;
-		gap: 24px;
+		gap: clamp(14px, 1.6vw, 24px);
 		height: var(--head-h);
 		box-sizing: border-box;
-		padding: 0 var(--pad);
+		padding-inline: max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad)));
 		font-size: var(--fs-menu);
 		color: var(--ink);
 		text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
@@ -170,16 +176,20 @@
 		position: absolute;
 		inset: 0 0 -56px 0;
 		z-index: -1;
-		background: linear-gradient(180deg, rgb(7 12 19 / 0.6), rgb(7 12 19 / 0.28) 50%, rgb(7 12 19 / 0));
+		background: linear-gradient(180deg, rgb(7 12 19 / 0.86), rgb(7 12 19 / 0.72) calc(var(--head-h) - 8px), transparent);
 		pointer-events: none;
 		transition: opacity 240ms ease;
 	}
 	header.solid {
-		background: rgb(11 20 32 / 0.97);
+		background: var(--ground);
+		transition: none;
 		text-shadow: none;
 	}
 	header.solid::before {
 		opacity: 0;
+	}
+	header:not(.solid) :is(.house, .login, .out) {
+		color: var(--ink);
 	}
 	.brand {
 		display: flex;
@@ -204,7 +214,7 @@
 	}
 	nav {
 		display: flex;
-		gap: 32px;
+		gap: clamp(20px, 2.25vw, 32px);
 	}
 	nav a {
 		position: relative;
@@ -230,7 +240,7 @@
 		justify-self: end;
 		display: flex;
 		align-items: center;
-		gap: 26px;
+		gap: clamp(16px, 1.8vw, 26px);
 	}
 	.login {
 		color: var(--ink-2);
@@ -301,6 +311,7 @@
 		padding: 0 var(--pad) 32px;
 	}
 	.sheet .top {
+		flex-shrink: 0;
 		height: var(--head-h);
 		display: flex;
 		justify-content: space-between;
@@ -312,7 +323,7 @@
 	.sheet nav {
 		flex-direction: column;
 		gap: 0;
-		margin-top: 40px;
+		margin-top: clamp(12px, 5svh, 40px);
 	}
 	.sheet nav a {
 		font-size: 22px;
@@ -334,7 +345,8 @@
 	}
 	@media (max-width: 960px) {
 		header {
-			grid-template-columns: 1fr auto;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 12px;
 		}
 		header > nav,
 		header .login,
@@ -344,6 +356,19 @@
 		}
 		header .fold {
 			display: block;
+		}
+	}
+	@media (max-width: 360px) {
+		.name {
+			font-size: 14px;
+		}
+		.fold {
+			padding-inline: 12px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		header, header::before {
+			transition: none;
 		}
 	}
 </style>

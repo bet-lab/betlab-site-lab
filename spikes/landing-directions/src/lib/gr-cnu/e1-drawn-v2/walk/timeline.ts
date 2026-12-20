@@ -40,30 +40,31 @@ export type Seg =
 	| { kind: 'run'; run: number; len: number }
 	| { kind: Join; from: number; to: number; len: number };
 
+/** Keep the drawing legible. Spend less distance on the approach and the two stationary views. */
 const field = (b: number, run: number): Seg[] => [
-	{ kind: 'hold', still: b, len: 0.6 },
-	{ kind: 'fix', from: b, to: b + 1, len: 0.9 },
-	{ kind: 'hold', still: b + 1, len: 0.5 },
-	...(run < RUNS.length ? [{ kind: 'run', run, len: run === 3 ? 1.1 : 1.3 } as Seg] : [])
+	{ kind: 'hold', still: b, len: 0.35 },
+	{ kind: 'fix', from: b, to: b + 1, len: 0.76 },
+	{ kind: 'hold', still: b + 1, len: 0.36 },
+	{ kind: 'run', run, len: run === 3 ? 0.66 : 0.76 }
 ];
 
 /** The walk, piece by piece; `len` is in screens of scrolling. */
 export const SEGS: Seg[] = [
-	{ kind: 'hold', still: 0, len: 0.7 },
-	{ kind: 'push', from: 0, to: 1, len: 0.8 },
-	{ kind: 'veil', from: 1, to: 2, len: 0.6 },
-	{ kind: 'run', run: 0, len: 1.2 },
+	{ kind: 'hold', still: 0, len: 0.36 },
+	{ kind: 'push', from: 0, to: 1, len: 0.5 },
+	{ kind: 'veil', from: 1, to: 2, len: 0.34 },
+	{ kind: 'run', run: 0, len: 0.76 },
 	...field(3, 1),
 	...field(5, 2),
 	...field(7, 3),
 	...field(9, 4),
 	...field(11, 5),
-	{ kind: 'hold', still: 13, len: 0.35 },
-	{ kind: 'turn', from: 13, to: 14, len: 1.1 },
-	{ kind: 'hold', still: 14, len: 1.0 },
-	{ kind: 'veil', from: 14, to: 15, len: 0.7 },
-	{ kind: 'pull', from: 15, to: 16, len: 0.8 },
-	{ kind: 'hold', still: 16, len: 1.0 }
+	{ kind: 'hold', still: 13, len: 0.2 },
+	{ kind: 'turn', from: 13, to: 14, len: 0.86 },
+	{ kind: 'hold', still: 14, len: 0.63 },
+	{ kind: 'veil', from: 14, to: 15, len: 0.4 },
+	{ kind: 'pull', from: 15, to: 16, len: 0.5 },
+	{ kind: 'hold', still: 16, len: 0.7 }
 ];
 
 /** The piece where the camera stands before the neighbourhood after the work. */
@@ -115,7 +116,13 @@ export const SAY_SPANS: [number, number][] = [
 	[SEGS.length - 1, SEGS.length - 1]
 ];
 
-export function said(k: number, p: number) {
+// Below an upright picture, hand the panel directly to the next caption halfway through
+// its approach. A reader who stops on any frame always has one complete title.
+const PANEL_START = SAY_SPANS.map(([a]) => (a ? (START[a - 1] + START[a]) / 2 : 0));
+
+/** Opacity at normalized scroll time. Only captions over the image fade with the scenery. */
+export function said(k: number, p: number, panel = false) {
+	if (panel) return p >= PANEL_START[k] && (k === PANEL_START.length - 1 || p < PANEL_START[k + 1]) ? 1 : 0;
 	const [a, b] = SAY_SPANS[k];
 	const m = moment(p);
 	if (m.seg >= a && m.seg <= b) return 1;
