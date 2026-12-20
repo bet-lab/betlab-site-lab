@@ -24,6 +24,9 @@ import { openG3b, openG3bAlt } from './open-g3b.js';
 import { openG3c, openG3cAlt } from './open-g3c.js';
 import { openG5, openG5Alt } from './open-g5.js';
 import { openG6, openG6Alt } from './open-g6.js';
+import { openG7, openG7Alt } from './open-g7.js';
+import { openG8, openG8Alt } from './open-g8.js';
+import { openG9, openG9Alt } from './open-g9.js';
 import { openG4, openG4Alt } from './open-g4.js';
 import { openH, openHAlt } from './open-h.js';
 import { openI, openIAlt } from './open-i.js';
@@ -145,6 +148,9 @@ const WAYS: Record<string, Way> = {
 	g3c: openG3c,
 	g5: openG5,
 	g6: openG6,
+	g7: openG7,
+	g8: openG8,
+	g9: openG9,
 	g4: openG4,
 	h: openH,
 	i: openI,
@@ -197,7 +203,8 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 	j4c: openJ4CStillAlt,
 	j4d: openJ4DStillAlt,
 	j4e: openJ4EStillAlt,
-	j4f: openJ4FStillAlt
+	j4f: openJ4FStillAlt,
+	g9: openG7Alt
 };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
@@ -215,6 +222,9 @@ export const openTrialAlt: Record<
 	| 'g3c'
 	| 'g5'
 	| 'g6'
+	| 'g7'
+	| 'g8'
+	| 'g9'
 	| 'g4'
 	| 'h'
 	| 'i'
@@ -257,6 +267,9 @@ export const openTrialAlt: Record<
 	g3c: openG3cAlt,
 	g5: openG5Alt,
 	g6: openG6Alt,
+	g7: openG7Alt,
+	g8: openG8Alt,
+	g9: openG9Alt,
 	g4: openG4Alt,
 	h: openHAlt,
 	i: openIAlt,
