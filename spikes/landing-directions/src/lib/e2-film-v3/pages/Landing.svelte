@@ -742,8 +742,8 @@
 	.band > .wrap {
 		height: 100%;
 	}
-	/* c, i: the empty box a lookup of the panel by name finds, well past the frame's right edge (by more than the
-	   picture's zoom carries an edge in) */
+	/* c, i: the empty box a lookup of the panel by name finds, past the frame's right edge by more than the 12px
+	   the opening keeps round a panel, so what it keeps clear of starts off the frame */
 	.nowhere {
 		position: absolute;
 		top: 0;
