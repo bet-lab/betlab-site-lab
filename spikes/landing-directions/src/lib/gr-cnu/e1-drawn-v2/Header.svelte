@@ -23,8 +23,11 @@
 	let signed = $state(false);
 	let lit = $state(-1);
 	let shown = $state(false);
-	// how the panel was opened: by a pointer passing over a part, or by a press (a click, a tap, Enter)
+	// how the panel was opened: by a pointer passing over a part, or by a press (a click, a tap, Enter);
+	// pressed is the part last pressed, the one a second press folds the panel on
 	let held = $state(false);
+	let pressed = $state(-1);
+	let panel = $state<HTMLElement>();
 	let sheet = $state<HTMLDialogElement>();
 	let opener = $state<HTMLButtonElement>();
 	let brand = $state<HTMLAnchorElement>();
@@ -122,21 +125,24 @@
 		lit = -1;
 		shown = false;
 		held = false;
+		pressed = -1;
 	}
-	// a press on the part already lit in a panel it opened folds the panel; any other press opens it on that part
+	// a second press on the part that opened the panel folds it; a press on any other part opens it, or
+	// keeps it open, lit on that part
 	function press(i: number) {
-		if (shown && held && lit === i) return hide();
+		if (shown && held && pressed === i) return hide();
 		show(i);
 		held = true;
+		pressed = i;
 	}
 	// a pointer passing over a part opens the panel, or moves the light within an open one
 	function point(i: number) {
 		if (shown) lit = i;
 		else show(i);
 	}
-	// a pointer leaving folds away only a panel it opened, and not while the keyboard is inside it
+	// a pointer leaving folds away only a panel it opened, and not while the keyboard is on one of its links
 	function leave() {
-		if (held || bar?.contains(document.activeElement)) return;
+		if (held || panel?.contains(document.activeElement)) return;
 		hide();
 	}
 
@@ -198,7 +204,7 @@
 					onclick={() => press(i)}>{m.label}</button
 				>
 			{/each}
-			<div class="panel" id="menu-panel" hidden={!shown}>
+			<div class="panel" id="menu-panel" hidden={!shown} bind:this={panel}>
 				<div class="cols" style:--n={MENU.length}>
 					{#each MENU as m, i (m.label)}
 						<div class="col" class:lit={lit === i} role="presentation" onmouseenter={() => (lit = i)}>

@@ -31,14 +31,14 @@
 			</div>
 			{#if i < 2}
 				<div class="cell a{i + 1}">
-					<span class="who">{eng.name}</span>
+					<span class="who"><span class="sr">{eng.side},</span> {eng.name}</span>
 					<p>{eng.cells[i]}</p>
 				</div>
 				{#if i === 1}
 					<div class="core"><p>{SYSTEM.core}</p></div>
 				{/if}
 				<div class="cell b{i + 1}">
-					<span class="who">{des.name}</span>
+					<span class="who"><span class="sr">{des.side},</span> {des.name}</span>
 					<p>{des.cells[i]}</p>
 				</div>
 			{:else}
