@@ -209,7 +209,9 @@ const LOBES: readonly (readonly [number, number, number])[] = [
 ];
 const TOE_OUT = 0.1;
 /** the guess's dots, m: their spacing along the way, their radius (at least DOT_MIN box px), and how far ahead
- * of the walker's last step they start (close, so that they read as the steps' own way on) */
+ * of the walker they may start at the least (close, so that they read as the steps' own way on; the first dot
+ * drawn is the next on the way's fixed spacing beyond that, or farther where the dots are thinned in depth, so
+ * that the dots stay put as the walker uses them) */
 const DOT = 0.7;
 const DOT_R = 0.075;
 const DOT_MIN = 1;
@@ -657,8 +659,15 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 			span = span.map((p) => p || 1);
 			// the still: its walker on their way with the guess's dots ahead, its room lit (another walker's, when
 			// this box does not show that one's guess or room)
-			const shows = (i: number) => !MOVES[i].out && Number.isFinite(go[i]) && floors[MOVES[i].room] !== null;
-			const si = [STILL_MOVE, ...MOVES.keys()].find(shows);
+			// (one whose room is whole in the box first)
+			const shows = (i: number, whole: boolean) => {
+				const m = MOVES[i];
+				const f = floors[m.room];
+				if (m.out || !Number.isFinite(go[i]) || f === null) return false;
+				return !whole || seen(v, f, ROOMS[m.room][1], true);
+			};
+			const order = [STILL_MOVE, ...MOVES.keys()];
+			const si = order.find((i) => shows(i, true)) ?? order.find((i) => shows(i, false));
 			if (si === undefined) stillT = 22;
 			else {
 				const m = MOVES[si];
