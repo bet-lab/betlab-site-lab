@@ -3,11 +3,40 @@
 	// script; a group's name above narrows the list.
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import { FAQ } from '#lib/gr-cnu/e1-drawn-v2/content.js';
-	import { SITE } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { SITE, to, type Link } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 
-	const GROUPS = [...new Set(FAQ.map((q) => q.group))];
+	const contact = { label: '사업단에 문의할 글 작성', path: 'about/#contact' };
+	const guide = { label: '지원 자격과 제출 서류 확인', path: 'apply/#guide' };
+	const semester = { label: '1학기 과목과 일정 보기', path: 'curriculum/#semester' };
+
+	/** Use the question, never its position in a filtered list, to choose the next action. */
+	const links = new Map<string, Link[]>([
+		['그린리모델링은 집을 고치는 일인가요?', [{ label: '그린리모델링 대상 알아보기', path: 'gr/' }]],
+		['새로 짓는 것과 무엇이 다른가요?', [{ label: '고치기 전후 비교하기', path: 'gr/' }]],
+		['무엇을 배우는 과정인가요?', [{ label: '전공별 탐구 주제 보기', path: 'curriculum/#fields' }]],
+		['과목과 일정은 어디에서 보나요?', [semester, { label: '학사 공지 보기', path: 'news/notices/?kind=학사' }]],
+		['모집 일정은 어디에서 확인하나요?', [guide, { label: '모집 공지 보기', path: 'news/notices/2026-12-08-apply/' }]],
+		['로그인은 누가 하나요?', [{ label: '로그인', path: 'login/' }, contact]],
+		['활동 사진은 누가 올리나요?', [{ label: '활동 사진 보기', path: 'activity/' }]]
+	]);
+	const questions = [
+		...FAQ.map((item) => ({ ...item, actions: links.get(item.q) ?? [contact] })),
+		{
+			group: '지원',
+			q: '지원 준비표를 작성하면 접수가 끝나나요?',
+			a: ['준비표는 학습 계획과 서류를 스스로 점검하는 용도입니다. 작성한 내용을 인쇄해 두고, 접수 기간에 모집 공지에서 안내하는 방법으로 별도 제출하세요.'],
+			actions: [{ label: '지원 준비표 작성', path: 'apply/#start' }, guide]
+		},
+		{
+			group: '지원',
+			q: '제 전공으로 지원할 수 있나요?',
+			a: ['교육과정의 전공별 탐구 주제는 학습을 위한 안내입니다. 지원 가능한 전공과 학적은 해당 학기 모집 요강을 확인하거나 사업단에 문의하세요.'],
+			actions: [guide, contact]
+		}
+	];
+	const GROUPS = [...new Set(questions.map((q) => q.group))];
 	let group = $state<string | null>(null);
-	const shown = $derived(group ? FAQ.filter((q) => q.group === group) : FAQ);
+	const shown = $derived(group ? questions.filter((q) => q.group === group) : questions);
 </script>
 
 <svelte:head>
@@ -15,7 +44,7 @@
 	<meta name="description" content="그린리모델링과 과정, 지원, 사이트 이용에 관해 자주 묻는 질문." />
 </svelte:head>
 
-<PageHead title={{ d: ['자주 묻는 질문'], p: ['자주 묻는 질문'] }} lead="그린리모델링과 과정, 지원과 사이트 이용에 관해 자주 묻는 것들입니다." />
+<PageHead title={{ d: ['자주 묻는 질문'], p: ['자주 묻는 질문'] }} lead="교육과정과 지원 준비, 사이트 이용에 관한 답을 찾고 필요한 페이지로 바로 이동하세요." />
 
 <div class="body">
 	<div class="groups" role="group" aria-label="질문 분류">
@@ -24,6 +53,7 @@
 			<button type="button" aria-pressed={group === g} onclick={() => (group = g)}>{g}</button>
 		{/each}
 	</div>
+	<p class="sr" role="status">{group ?? '전체'} 질문 {shown.length}개</p>
 	<ul class="qs">
 		{#each shown as q (q.q)}
 			<li>
@@ -31,11 +61,17 @@
 					<summary><span class="g">{q.group}</span><span class="q">{q.q}</span><span class="mark" aria-hidden="true"></span></summary>
 					<div class="a">
 						{#each q.a as a (a)}<p>{a}</p>{/each}
+						<div class="actions">
+							{#each q.actions as action (action.path)}
+								<a class="under" href={to(action.path)}>{action.label}</a>
+							{/each}
+						</div>
 					</div>
 				</details>
 			</li>
 		{/each}
 	</ul>
+	<a class="more under" href={to('about/') + '#contact'}>다른 질문은 사업단에 문의하기</a>
 </div>
 
 <style>
@@ -133,6 +169,27 @@
 		gap: 12px;
 		color: var(--paper-ink-2);
 		max-width: calc(var(--measure) + 160px);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 24px;
+	}
+	.actions a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: var(--lamp-deep);
+		font-weight: var(--fw-item);
+		font-size: var(--fs-menu);
+	}
+	.actions a:hover {
+		text-decoration-thickness: 2px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.mark::after {
+			transition: none;
+		}
 	}
 	@media (pointer: coarse) {
 		.groups button {

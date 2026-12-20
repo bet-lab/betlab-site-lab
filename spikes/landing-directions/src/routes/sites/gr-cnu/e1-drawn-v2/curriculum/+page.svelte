@@ -1,10 +1,15 @@
 <script lang="ts">
-	// 교육과정: how the course goes (four steps on one pencil line), what it is made of (the classes
-	// and what happens outside them), and where each term's subjects are announced.
+	/** The same project links the discipline picker, its study image and the studio report. */
 	import Flow from '#lib/gr-cnu/e1-drawn-v2/Flow.svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
-	import { CURRICULUM } from '#lib/gr-cnu/e1-drawn-v2/content.js';
-	import { SITE, to, walk } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import { CURRICULUM, STORIES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
+	import { MONTHS, PROJECTS, TERM } from '#lib/gr-cnu/e1-drawn-v2/guide/term.js';
+	import { SITE, own, to, walk } from '#lib/gr-cnu/e1-drawn-v2/site.js';
+	import '#lib/gr-cnu/e1-drawn-v2/guide/guide.css';
+
+	let field = $state(0);
+	const project = $derived(PROJECTS[field]);
+	const report = $derived(STORIES.find((story) => story.id === project.story));
 </script>
 
 <svelte:head>
@@ -17,86 +22,182 @@
 	lead={CURRICULUM.lead}
 	picture={{
 		src: walk('d/k0.webp'),
-		alt: '새벽 남색 하늘의 설계실 창. 창에 테이프로 붙인 트레이싱지 너머로 언덕 동네가 비치고, 책상 위 주황 스탠드 하나가 켜져 있다.',
+		alt: '새벽 설계실 창에 붙인 트레이싱지 너머로 언덕 동네가 비치고, 책상 위 주황 스탠드 하나가 켜져 있다.',
 		pos: '72% 50%'
 	}}
-/>
+>
+	<div class="guide-links">
+		<a class="under" href="#semester">1학기 과목과 일정</a>
+		<a class="under" href="#fields">전공별 탐구 주제</a>
+	</div>
+</PageHead>
 
 <section class="body" aria-labelledby="flow-head">
 	<h2 class="sec-title" id="flow-head">{CURRICULUM.flowTitle}</h2>
 	<div class="flow"><Flow /></div>
 </section>
 
-<section class="body parts" aria-labelledby="parts-head">
-	<h2 class="sec-title" id="parts-head">{CURRICULUM.partsTitle}</h2>
-	<div class="cols">
-		{#each CURRICULUM.parts as part (part.head)}
-			<div>
-				<h3 class="rule-head">{part.head}</h3>
-				<p class="line">{part.line}</p>
-				<ul>
-					{#each part.items as it (it)}<li>{it}</li>{/each}
-				</ul>
-			</div>
-		{/each}
+<section class="body guide-anchor" id="semester" aria-labelledby="semester-head">
+	<p class="guide-tag">{TERM} 계획</p>
+	<h2 class="sec-title" id="semester-head">과목과 비교과 일정</h2>
+	<table>
+		<thead>
+			<tr><th scope="col">시기</th><th scope="col">교과 주제</th><th scope="col">비교과 활동</th></tr>
+		</thead>
+		<tbody>
+			{#each MONTHS as row (row.month)}
+				<tr>
+					<th scope="row" class="num">{row.month}</th>
+					<td>{row.subject}<span>{row.format}</span></td>
+					<td>{row.activity}</td>
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+	<p class="guide-note">개설 과목과 활동별 날짜는 학사 공지에서 확인하세요.</p>
+	<div class="guide-links">
+		<a class="under" href={to('news/notices/') + '?kind=학사'}>학사 공지 보기</a>
+		<a class="under" href={to('apply/') + '#guide'}>1학기 모집 요강</a>
 	</div>
 </section>
 
-<section class="body courses" aria-labelledby="courses-head">
-	<div class="sheet">
-		<h2 class="sec-title" id="courses-head">{CURRICULUM.courses.head}</h2>
-		<p>{CURRICULUM.courses.line}</p>
-		<a class="more under" href={to(CURRICULUM.courses.link.path)}>{CURRICULUM.courses.link.label}</a>
+<section class="body guide-anchor" id="fields" aria-labelledby="fields-head">
+	<h2 class="sec-title" id="fields-head">전공별 탐구 주제</h2>
+	<p class="guide-note">관심 분야를 고르면 현장에서 찾은 질문과 작업 과정을 볼 수 있습니다.</p>
+	<div class="guide-split">
+		<fieldset>
+			<legend class="sr">관심 분야</legend>
+			{#each PROJECTS as item, i (item.field)}
+				<label>
+					<input class="sr" type="radio" name="field" value={i} bind:group={field} />
+					<span class="num" aria-hidden="true">0{i + 1}</span>{item.field}
+				</label>
+			{/each}
+		</fieldset>
+		<figure aria-live="polite" aria-atomic="true">
+			{#if report}
+				<img src={report.photo.from === 'walk' ? walk(report.photo.name) : own(report.photo.name)}
+					alt={report.alt} loading="lazy" decoding="async" />
+			{/if}
+			<figcaption>
+				<h3>{project.question}</h3>
+				<p>{project.work}</p>
+				{#if report}
+					<a class="more under" href={to(`news/stories/${report.id}/`)}>{project.field} 작업 기록 읽기</a>
+				{/if}
+			</figcaption>
+		</figure>
 	</div>
 </section>
 
 <style>
-	.flow {
-		margin-top: clamp(40px, 5vw, 64px);
+	.flow, table, .guide-split {
+		margin-top: clamp(28px, 4vw, 52px);
 	}
-	.parts {
-		padding-top: 0;
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		text-align: left;
+		table-layout: fixed;
+		border-top: 1px solid var(--paper-ink);
 	}
-	.cols {
-		margin-top: clamp(32px, 4vw, 48px);
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: clamp(24px, 4vw, 64px);
-	}
-	.line {
-		margin-top: 16px;
-		color: var(--paper-ink-2);
-	}
-	ul {
-		list-style: none;
-		margin: 16px 0 0;
-		padding: 0;
-	}
-	li {
-		padding: 12px 0;
+	th, td {
 		border-bottom: 1px solid var(--paper-rule);
-		font-size: 17px;
+		padding: 20px 12px 20px 0;
+		vertical-align: top;
 		font-weight: var(--fw-ui);
 	}
-	.courses {
-		padding-top: 0;
+	thead th, td span {
+		color: var(--paper-ink-2);
+		font-size: var(--fs-small);
 	}
-	/* a sheet of tracing paper laid on the page: a lighter sheet, an even pencil edge */
-	.sheet {
-		background: rgb(255 255 255 / 0.42);
-		border: 1px solid var(--paper-rule);
-		padding: clamp(28px, 4vw, 48px);
+	thead th {
+		padding-block: 12px;
+		border-color: var(--paper-ink-3);
+	}
+	th:first-child {
+		width: 15%;
+	}
+	tbody th {
+		color: var(--lamp-deep);
+		font-weight: var(--fw-item);
+	}
+	td span {
+		display: block;
+		margin-top: 4px;
+	}
+	fieldset, figure {
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	fieldset {
+		border-top: 1px solid var(--paper-ink);
+	}
+	label {
 		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 12px;
+		align-items: baseline;
+		gap: 20px;
+		font-size: clamp(17px, 1.45vw, 21px);
+		padding: 18px 12px;
+		cursor: pointer;
+		border-bottom: 1px solid var(--paper-rule);
 	}
-	.sheet p {
+	label .num {
+		font-size: var(--fs-small);
+		color: var(--lamp-deep);
+	}
+	label:hover {
+		background: rgb(255 255 255 / 50%);
+	}
+	label:has(:checked) {
+		background: var(--ground-2);
+		color: var(--ink);
+	}
+	label:has(:checked) .num {
+		color: var(--glow);
+	}
+	label:has(:focus-visible) {
+		outline: 2px solid var(--lamp-deep);
+		outline-offset: 3px;
+	}
+	img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		object-fit: cover;
+	}
+	h3 {
+		font-size: clamp(20px, 2vw, 26px);
+		margin: 24px 0 10px;
+	}
+	figcaption p {
 		color: var(--paper-ink-2);
 	}
-	@media (max-width: 860px) {
-		.cols {
-			grid-template-columns: minmax(0, 1fr);
+	@media (max-width: 820px) {
+		fieldset {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 6px;
+			border: 0;
+		}
+		label {
+			font-size: var(--fs-small);
+			padding: 10px 12px;
+			border: 1px solid var(--paper-rule);
+		}
+		label .num {
+			display: none;
+		}
+	}
+	@media (max-width: 520px) {
+		th, td {
+			padding: 14px 8px 14px 0;
+			line-height: 1.5;
+		}
+		td:last-child {
+			padding-right: 0;
 		}
 	}
 </style>
