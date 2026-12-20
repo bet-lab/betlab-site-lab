@@ -695,6 +695,11 @@
 		.scene.first.banded :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
+		/* the slow zoom grows from the picture's foot, so it never reaches down into the band */
+		:global(:root[data-e2-panel='c']) .scene:not(.first) .pic,
+		.scene.first.banded .pic {
+			transform-origin: 50% 100%;
+		}
 		:global(:root[data-e2-panel='c']) .scene:not(.first) .low {
 			bottom: calc(var(--strip) + clamp(28px, 6.2vh, 60px));
 		}
