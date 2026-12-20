@@ -2,6 +2,7 @@
 	// The small panel beside a frame: one chart and two lines, moving with the picture because both
 	// are read from the same model.
 	import type { Reading } from './types.js';
+	import ReadoutJ5 from './ReadoutJ5.svelte';
 
 	let { reading, ink }: { reading: Reading; ink: string } = $props();
 	const uid = $props.id();
@@ -92,6 +93,9 @@
 	const CELL = ['n', 'u', 's', 'n', 'u'];
 </script>
 
+{#if reading.compact}
+	<ReadoutJ5 {reading} />
+{:else}
 <aside class="readout" style:--tone={ink} style:--cold={chart.kind === 'profile' ? chart.scale[0] : null} style:--warm={chart.kind === 'profile' ? chart.scale[chart.scale.length - 1] : null} aria-label={reading.title}>
 	<p class="what">{reading.title}</p>
 	{#if chart.kind === 'scale'}
@@ -202,6 +206,7 @@
 		{/each}
 	</dl>
 </aside>
+{/if}
 
 <style>
 	/* A slate laid on the film: square, the film showing dimly through it, one hairline all round. */
