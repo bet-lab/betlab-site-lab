@@ -1,5 +1,6 @@
 <script lang="ts">
 	/** Build a message from public topics only. Nothing is stored or sent to the department. */
+	import { page } from '$app/state';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import { ABOUT_PAGE, POSTS } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { TERM } from '#lib/gr-cnu/e1-drawn-v2/guide/term.js';
@@ -20,9 +21,14 @@
 		{ label: '로그인', line: '과정생 포털 계정 발급과 비밀번호 재설정 절차를 알고 싶습니다.' }
 	];
 
-	let selected = $state([topics[0].line]);
+	let selected = $state<string[]>([]);
 	let preview = $state<HTMLTextAreaElement>();
 	let status = $state('');
+	$effect(() => {
+		const topic = page.url.searchParams.get('topic') === 'account' ? '로그인' : '지원 자격';
+		selected = [topics.find((item) => item.label === topic)!.line];
+		status = '';
+	});
 	const message = $derived(selected.length
 		? `안녕하세요. ${TERM} 그린리모델링 과정에 관해 문의드립니다.\n\n${selected.join('\n')}\n\n감사합니다.`
 		: '');
@@ -80,11 +86,16 @@
 	<div>
 		<h2 class="sec-title" id="contact-head">위치와 문의</h2>
 		<address>
-			<strong>{SITE.house}</strong>
-			{ABOUT_PAGE.where.address.join(' ')}
+			<strong>{SITE.house} 사무실</strong>
+			{ABOUT_PAGE.where.address.at(-1)} · 공과대학 2호관 310호
+			<div class="phones">
+				<a href="tel:0625301630">062-530-1630</a>
+				<a href="tel:0625301957">062-530-1957</a>
+			</div>
 		</address>
-		<p class="guide-note">방문 전에는 건물과 호실을 확인하세요. 문의할 내용을 골라 글을 복사한 뒤 학부에 전달하실 수 있습니다.</p>
+		<p class="guide-note">학부 사무실에 그린리모델링 과정 담당자 연결을 요청하세요. 궁금한 내용을 고르면 문의 글을 미리 정리할 수 있습니다.</p>
 		<div class="guide-links">
+			<a class="under" href="https://archi.jnu.ac.kr/archi/index.do">건축학부 홈페이지</a>
 			<a class="under" href={to('faq/')}>자주 묻는 질문</a>
 			<a class="under" href={to('apply/') + '#guide'}>모집 요강</a>
 		</div>
@@ -145,6 +156,17 @@
 	strong {
 		display: block;
 		font-weight: var(--fw-item);
+	}
+	.phones {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 20px;
+		margin-top: 8px;
+		font-variant-numeric: tabular-nums;
+	}
+	.phones a {
+		line-height: 44px;
+		text-underline-offset: 5px;
 	}
 	fieldset, legend {
 		margin: 0;
