@@ -60,16 +60,23 @@ const meet = (a: Rect, b: Rect): Rect => ({ x0: Math.max(a.x0, b.x0), y0: Math.m
 export const grow = (r: Rect, d: number): Rect => ({ x0: r.x0 - d, y0: r.y0 - d, x1: r.x1 + d, y1: r.y1 + d });
 /** The point of a rectangle nearest to p. */
 const nearest = (r: Rect, p: readonly [number, number]): [number, number] => [Math.min(Math.max(p[0], r.x0), r.x1), Math.min(Math.max(p[1], r.y0), r.y1)];
-/** Whether the segment a–b passes through r or ends in it (sampled every 4 px or so, its far end too). */
+/** Whether the segment a–b passes through r's inside or ends in it (the part of it inside r, clipped). */
 export const crosses = (r: Rect, a: readonly [number, number], b: readonly [number, number]) => {
-	const n = Math.max(24, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4));
-	for (let k = 1; k <= n; k++) {
-		const t = k / n;
-		const x = a[0] + (b[0] - a[0]) * t;
-		const y = a[1] + (b[1] - a[1]) * t;
-		if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return true;
+	const d = [b[0] - a[0], b[1] - a[1]];
+	const p = [-d[0], d[0], -d[1], d[1]];
+	const q = [a[0] - r.x0, r.x1 - a[0], a[1] - r.y0, r.y1 - a[1]];
+	let t0 = 0;
+	let t1 = 1;
+	for (let i = 0; i < 4; i++) {
+		if (p[i] === 0) {
+			if (q[i] <= 0) return false;
+			continue;
+		}
+		const t = q[i] / p[i];
+		if (p[i] < 0) t0 = Math.max(t0, t);
+		else t1 = Math.min(t1, t);
 	}
-	return false;
+	return t0 < t1;
 };
 
 export type Frame = {
@@ -86,7 +93,10 @@ export type Frame = {
 	words: Rect | null;
 	/** Whether a hairline from a to b would cross a line of the words (their box, if not given). */
 	across?: (a: readonly [number, number], b: readonly [number, number]) => boolean;
-	/** The panel's own place on the words' line, where it goes when no place on the frame is clear of them. */
+	/** The lines of the words, which a panel that cannot keep clear of the words covers as little of as it can. */
+	lines?: readonly Rect[];
+	/** The panel's own place on the words' line, where it goes when no place on the frame is clear of them
+	 *  and that place is whole on the frame. */
 	nest?: { x: number; y: number } | null;
 	/** Whether the words stand at the top (the opening) or at the foot. */
 	high: boolean;
@@ -127,7 +137,25 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 		const spots = [home, { x: hi.x, y: f.high ? hi.y : top }, { x: hi.x, y: mid }, { x: lo.x, y: top }, { x: lo.x, y: hi.y }, { x: lo.x, y: mid }].filter(
 			(p) => p.y >= lo.y - 0.5 && p.y <= hi.y + 0.5 && clear(rect(p.x, p.y))
 		);
-		if (!spots.length) return f.nest ? done(f.nest.x, f.nest.y) : done(home.x, home.y);
+		if (!spots.length) {
+			// no corner clear of the words (a very short window): the panel's own place on their line, if it
+			// is whole on the frame and clear of them; else wherever on the frame it covers least of their lines
+			const whole = (p: { x: number; y: number }) => p.x >= 0 && p.x + f.pw <= f.w + 0.5 && p.y >= f.head && p.y + f.ph <= f.h + 0.5;
+			const over = (r: Rect) => (f.lines ? f.lines.reduce((s, l) => s + area(meet(r, l)), 0) : words ? area(meet(r, words)) : 0);
+			if (f.nest && whole(f.nest) && over(rect(f.nest.x, f.nest.y)) === 0) return done(f.nest.x, f.nest.y);
+			let pick = { x: Math.max(0, hi.x), y: Math.max(f.head, Math.min(hi.y, home.y)) };
+			let least = [over(rect(pick.x, pick.y)), hidden(rect(pick.x, pick.y))];
+			for (let y = lo.y; y <= Math.max(lo.y, hi.y); y += 8)
+				for (let x = Math.max(0, lo.x); x <= Math.max(lo.x, hi.x); x += 8) {
+					const r = rect(x, y);
+					const s = [over(r), hidden(r)];
+					if (s[0] < least[0] - 1 || (s[0] <= least[0] + 1 && s[1] < least[1])) {
+						least = s;
+						pick = { x, y };
+					}
+				}
+			return done(pick.x, pick.y);
+		}
 		const least = Math.min(...spots.map((p) => hidden(rect(p.x, p.y))));
 		const pick = spots.find((p) => hidden(rect(p.x, p.y)) <= least + 0.03 * pa) ?? spots[0];
 		return done(pick.x, pick.y);

@@ -73,8 +73,17 @@
 			const head = parseFloat(getComputedStyle(host).getPropertyValue('--head')) || 64;
 			const gut = lb ? lb.left - hb.left : 40;
 			const foot = Math.min(60, Math.max(28, 0.062 * h));
-			words = wb && wb.width > 0 ? { x0: wb.left - hb.left, y0: wb.top - hb.top, x1: wb.right - hb.left, y1: wb.bottom - hb.top } : null;
-			lines = words ? linesOf(wordsEl ?? null, hb) : [];
+			lines = wb && wb.width > 0 ? linesOf(wordsEl ?? null, hb) : [];
+			// their box, widened to a line that runs out of its side (a phrase kept whole on a narrow window)
+			words =
+				wb && wb.width > 0
+					? {
+							x0: Math.min(wb.left - hb.left, ...lines.map((r) => r.x0)),
+							y0: wb.top - hb.top,
+							x1: Math.max(wb.right - hb.left, ...lines.map((r) => r.x1)),
+							y1: wb.bottom - hb.top
+						}
+					: null;
 			// the panel's own place on the words' line, kept empty for it (.room): where it goes back to when
 			// the frame has no place clear of the words (a very short window)
 			const room = host.querySelector<HTMLElement>('.low .room')?.getBoundingClientRect();
@@ -96,6 +105,7 @@
 					foot,
 					words,
 					across,
+					lines,
 					nest,
 					high,
 					pw: box.offsetWidth,
@@ -124,8 +134,9 @@
 			if (across([at.x + from[0], at.y + from[1]], a)) return void (lead = null);
 			lead = [from[0], from[1], rel[0], rel[1]];
 		};
+		let gone = false;
 		const soon = () => {
-			if (!raf) raf = requestAnimationFrame(measure);
+			if (!gone && !raf) raf = requestAnimationFrame(measure);
 		};
 		const ro = new ResizeObserver(soon);
 		ro.observe(host);
@@ -153,6 +164,7 @@
 		document.fonts?.ready.then(soon);
 		measure();
 		return () => {
+			gone = true;
 			ro.disconnect();
 			removeEventListener('scroll', onScroll);
 			document.fonts?.removeEventListener('loadingdone', soon);
