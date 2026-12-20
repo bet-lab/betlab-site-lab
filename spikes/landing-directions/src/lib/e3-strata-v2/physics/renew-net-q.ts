@@ -7,7 +7,7 @@
 // opened like a section, its basement plant room in view. Everything is drawn with the photograph's own
 // camera (depth-cam.ts); the photograph was made from a clay render of the same camera at 4:3 and 4:5.
 //
-// The network, as in o: one pair of pipes, a warm one over a cool one, runs 1.6 m under the street along
+// The network, as in o: one pair of pipes, a warm one over a cool one, runs 2.3–2.9 m under the street along
 // the cut and round the corner into the office's plant room (a low-temperature network: every building has
 // its own heat pump and takes heat from it or gives heat to it). Under the park a field of boreholes (15 cm,
 // 5.5 m apart, 100–200 m deep, each with its U-tube) holds the network's balance.
@@ -51,8 +51,8 @@ const BASE = { y: -4.6, z0: -56, z1: -28 };
  *  middle bay, clear of the columns, and inside the narrowest frames) */
 const PUMP: V3 = [-1.0, -2.7, -34.5];
 const WIRE: readonly V3[] = [
-	[-0.25, 15.3, -42],
-	[-0.25, -4.1, -42],
+	[-0.25, 15.3, -40.5],
+	[-0.25, -4.1, -40.5],
 	[-0.25, -4.1, -36.4],
 	[-1.0, -3.4, -36.2]
 ];
@@ -271,7 +271,7 @@ const lookup = (F: Float32Array, k: number) => {
 	const i = k | 0;
 	return i >= NR - 1 ? F[NR - 1] : F[i] + (F[i + 1] - F[i]) * (k - i);
 };
-/** the ground near the top holds the holes' warmth back; full from 5 m down */
+/** the ground near the top holds the holes' warmth back; full from about 6.6 m down (3.5 m below the holes' tops) */
 const taper = (y: number) => {
 	const k = clamp((-y + TOP - 0.2) / 3.5);
 	return k * k * (3 - 2 * k);
@@ -789,8 +789,8 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 					mid[0] = a[0] + (b[0] - a[0]) * k;
 					mid[1] = y;
 					mid[2] = a[2] + (b[2] - a[2]) * k;
-					// into the plant room, the pair drops to the heat pump's top
-					if (p === 2) mid[1] = y + (PUMP[1] + (u ? 0.15 : 0.55) - y) * clamp((k - 0.55) / 0.45);
+					// into the plant room, the pair drops to the heat pump's side
+					if (p === 2) mid[1] = y + (PUMP[1] - (u ? 0.7 : 0.3) - y) * clamp((k - 0.55) / 0.45);
 					ln.at(mid, r);
 					const d = d0 + (d1 - d0) * (k - 0.5 / n);
 					const f = Math.min(1, Math.abs(flowAt(d)));
