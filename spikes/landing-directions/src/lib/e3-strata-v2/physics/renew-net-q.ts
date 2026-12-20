@@ -28,9 +28,10 @@ import { clamp, lensOf, type Cam3, type Crop, type Lens, type V3 } from './depth
 const CAM: Cam3 = { pos: [74, 36, 66], target: [-24, 1, -28], fov: 36 };
 /** the clay render was square; the photographs are its 4:3 and 4:5 frames */
 const CROP: Record<FrameId, Crop> = { L: [0, 0.125, 1, 0.875], V: [0.1, 0, 0.9, 1] };
-/** the network's pair under the street: the warm pipe over the cool one, m */
-const YW = -1.32;
-const YC = -1.86;
+/** the network's pair under the street: the warm pipe over the cool one, m — deep enough to read in the cut's
+ *  soil rather than along its grass edge */
+const YW = -2.3;
+const YC = -2.9;
 /** the borehole field under the park (x, z), m: a row in each cut and a grid between them */
 const ROW = [-6, -11.5, -17] as const;
 const HOLES: readonly (readonly [number, number])[] = [
@@ -40,17 +41,18 @@ const HOLES: readonly (readonly [number, number])[] = [
 ];
 /** the holes in the cuts, drawn (the first six) */
 const SHOWN = 6;
-const TOP = -1.6;
+/** the holes' tops, at the cool pipe they hang from */
+const TOP = YC;
 const BORE = 0.075;
 const LEG = 0.05;
 /** the office's basement, which the corner's cut opens (no ground there) */
 const BASE = { y: -4.6, z0: -56, z1: -28 };
 /** the office's heat pump (its top, at the cut) and the electricity's way down from the roof to it (down the
- *  middle of the last bay, where it reads against the bay's back wall rather than along a column) */
+ *  middle bay, clear of the columns, and inside the narrowest frames) */
 const PUMP: V3 = [-1.0, -2.7, -34.5];
 const WIRE: readonly V3[] = [
-	[-0.25, 15.3, -50.5],
-	[-0.25, -4.1, -50.5],
+	[-0.25, 15.3, -42],
+	[-0.25, -4.1, -42],
 	[-0.25, -4.1, -36.4],
 	[-1.0, -3.4, -36.2]
 ];
@@ -103,13 +105,14 @@ const winterOf = (t: number) => Math.max(0, -Math.sin(OMEGA * t));
  * take (in winter and the rest of the year) and how much their solar thermal roof gives. The two beyond
  * the picture's houses stand for the street going on.
  */
-type Node = { x: number; take: number; sun: number; house: number };
+type Node = { x: number; take: number; sun: number; house: number; reach: number };
+/** reach: where the drawn branch ends (z, m) — at the building's front, or short for the two beyond */
 const NODES: readonly Node[] = [
-	{ x: -112, take: 0.8, sun: 0.5, house: -1 },
-	{ x: -92, take: 0.8, sun: 0.5, house: -1 },
-	{ x: -48, take: 1, sun: 1, house: 1 },
-	{ x: -40, take: 2.2, sun: 1, house: -1 },
-	{ x: -32, take: 1, sun: 1, house: 0 }
+	{ x: -112, take: 0.8, sun: 0.5, house: -1, reach: -3.2 },
+	{ x: -92, take: 0.8, sun: 0.5, house: -1, reach: -3.2 },
+	{ x: -48, take: 1, sun: 1, house: 1, reach: -10.8 },
+	{ x: -40, take: 2.2, sun: 1, house: -1, reach: -31.8 },
+	{ x: -32, take: 1, sun: 1, house: 0, reach: -10.8 }
 ];
 const takeOf = (t: number) => 0.15 + winterOf(t);
 const sunOf = (t: number) => 0.05 + 0.75 * summerOf(t) ** 0.8;
@@ -737,25 +740,29 @@ export const makeRenewNetQ: MakePainter = ({ back, front }) => {
 				}
 			}
 		}
-		// the branches into the houses and the flats: short, into the ground toward each, fading
+		// the branches: under the street from the main to each building's front, fading a little toward it, so
+		// the house whose foot warms reads as fed by the main (the two beyond the picture stay short)
 		ctx.lineWidth = Math.min(1, Math.max(0.7, 0.045 * sc));
 		for (let k = 0; k < NODES.length; k++) {
 			const x = NODES[k].x;
 			const a = clamp(Math.abs(give[k]) / 1.6) * farFade(x - FAR);
 			if (a < 0.005) continue;
+			const zEnd = NODES[k].reach;
+			const fed = zEnd < -4;
+			const n = Math.max(4, Math.round(-zEnd / 0.8));
 			for (let u = 0; u < 2; u++) {
 				ctx.strokeStyle = u ? COOL_S : WARM_S;
 				const y = u ? YC : YW;
-				for (let i = 0; i < 4; i++) {
+				for (let i = 0; i < n; i++) {
 					A0[0] = x;
 					A0[1] = y;
-					A0[2] = -i * 0.8;
+					A0[2] = (zEnd * i) / n;
 					B0[0] = x;
 					B0[1] = y;
-					B0[2] = -(i + 1) * 0.8;
+					B0[2] = (zEnd * (i + 1)) / n;
 					ln.at(A0, q);
 					ln.at(B0, r);
-					ctx.globalAlpha = (0.2 + 0.6 * a) * clamp(a / 0.1) * (1 - i / 4);
+					ctx.globalAlpha = (0.2 + 0.6 * a) * clamp(a / 0.1) * (fed ? 1 - (0.45 * i) / n : 1 - i / n);
 					ctx.beginPath();
 					ctx.moveTo(q[0], q[1]);
 					ctx.lineTo(r[0], r[1]);
