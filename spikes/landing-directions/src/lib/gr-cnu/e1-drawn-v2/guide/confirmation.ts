@@ -10,24 +10,25 @@ export function restoreConfirmation() {
 		const raw = sessionStorage.getItem(key);
 		if (!raw || raw.length > 1024) return;
 		const saved: unknown = JSON.parse(raw);
-		if (!Array.isArray(saved) || saved.length !== 4) return;
-		const [field, subject, activity, checks] = saved;
+		if (!Array.isArray(saved) || (saved.length !== 4 && saved.length !== 5)) return;
+		const [field, subject, activity, checks, filedAt] = saved;
 		const project = PROJECTS.find((item) => item.field === field);
 		const course = MONTHS.find((item) => item.subject === subject);
 		const plan = MONTHS.find((item) => item.activity === activity);
 		if (!project || !course || !plan || !Array.isArray(checks)) return;
 		const checked = tasks.filter((task) => checks.includes(task));
 		if (checked.length !== checks.length) return;
-		return { field: project.field, subject: course.subject, activity: plan.activity, checked };
+		const receipt = typeof filedAt === 'number' && filedAt > 0 && filedAt <= Date.now() ? filedAt : 0;
+		return { field: project.field, subject: course.subject, activity: plan.activity, checked, receipt };
 	} catch {
 		return;
 	}
 }
 
 /** A blocked write leaves the confirmation visible until navigation or refresh. */
-export function saveConfirmation(field: string, subject: string, activity: string, checked: string[]) {
+export function saveConfirmation(field: string, subject: string, activity: string, checked: string[], receipt = 0) {
 	try {
-		sessionStorage.setItem(key, JSON.stringify([field, subject, activity, checked]));
+		sessionStorage.setItem(key, JSON.stringify([field, subject, activity, checked, receipt]));
 		return true;
 	} catch {
 		return false;

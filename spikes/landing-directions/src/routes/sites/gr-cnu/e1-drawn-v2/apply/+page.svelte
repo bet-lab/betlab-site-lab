@@ -18,6 +18,8 @@
 	let attempted = $state(false);
 	let step = $state<'edit' | 'review' | 'saved' | 'temporary'>('edit');
 	let undoFailed = $state(false);
+	let receipt = $state(0);
+	let filingFailed = $state(false);
 	let fieldInput = $state<HTMLSelectElement>();
 	let subjectInput = $state<HTMLSelectElement>();
 	let activityInput = $state<HTMLSelectElement>();
@@ -30,7 +32,7 @@
 	onMount(() => {
 		const saved = restoreConfirmation();
 		if (saved) {
-			({ field, subject, activity, checked } = saved);
+			({ field, subject, activity, checked, receipt } = saved);
 			step = 'saved';
 		}
 	});
@@ -63,10 +65,22 @@
 		await focusStep();
 	}
 
+	/** An entry in the visitor's own tab, never a receipt from the university. */
+	async function record() {
+		if (step !== 'saved' || receipt) return;
+		const now = Date.now();
+		filingFailed = !saveConfirmation(field, subject, activity, checked, now);
+		if (filingFailed) return;
+		receipt = now;
+		await focusStep();
+	}
+
 	/** Withdraw the saved copy first, keeping every choice editable in the current view. */
 	async function edit() {
 		undoFailed = step === 'saved' && !undoConfirmation();
 		if (undoFailed) return;
+		receipt = 0;
+		filingFailed = false;
 		step = 'edit';
 		await focusStep();
 	}
@@ -80,7 +94,7 @@
 <PageHead title={APPLY_PAGE.title} {lead}>
 	<div class="guide-links">
 		<a class="under" href="#guide">모집 요강</a>
-		<a class="under" href="#start">지원서 작성</a>
+		<a class="under" href="#start">{receipt ? '내 접수 내역' : step === 'saved' ? '저장한 지원서' : '지원서 작성'}</a>
 	</div>
 </PageHead>
 
@@ -112,16 +126,22 @@
 			<h3 class="guide-anchor" tabindex="-1" bind:this={stepTitle}>
 				{#if step === 'edit'}학습 계획 작성
 				{:else if step === 'review'}지원 내용 검토
+				{:else if receipt}내 접수 내역
 				{:else if step === 'saved'}지원서 저장 확인
 				{:else}지원 내용 확인{/if}
 			</h3>
-			{#if step === 'saved' || step === 'temporary'}
+			{#if receipt}
+				<p class="confirmation" role="status">이 탭의 접수 내역에 추가했습니다. 사업단에 제출되지 않았습니다.</p>
+			{:else if step === 'saved' || step === 'temporary'}
 				<p class="confirmation" role="status">
 					{step === 'saved' ? '지원서는 이 탭에만 저장되었으며 사업단에 제출되지 않았습니다.' : '이 탭에서 저장이 차단되어 화면을 떠나거나 새로고침하면 내용이 사라집니다. 사업단에 제출되지 않았습니다.'}
 				</p>
 			{/if}
 			{#if step !== 'edit' && project && course && plan}
 				<dl>
+					{#if receipt}
+						<div><dt>기록 시각</dt><dd><time datetime={new Date(receipt).toISOString()}>{new Date(receipt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'long', timeStyle: 'short' })}</time></dd></div>
+					{/if}
 					<div><dt>관심 분야</dt><dd>{field}<span>{project.question}</span></dd></div>
 					<div><dt>학습 목표</dt><dd>{project.work}</dd></div>
 					<div><dt>희망 교과</dt><dd>{course.month} · {subject}</dd></div>
@@ -173,6 +193,7 @@
 				<p class="guide-note screen">{round.filing}</p>
 			{/if}
 			{#if undoFailed}<p class="error" role="alert">저장을 취소하지 못했습니다. 이 탭의 저장 권한을 확인하고 다시 시도하세요.</p>{/if}
+			{#if filingFailed}<p class="error" role="alert">접수 내역을 기록하지 못했습니다. 저장한 지원서는 그대로 남아 있습니다.</p>{/if}
 			<div class="guide-actions">
 				{#if step === 'edit'}
 					<button type="button" class="primary" onclick={review}>지원 내용 검토</button>
@@ -180,9 +201,12 @@
 					<button type="button" class="primary" onclick={confirmPlan}>이 탭에 저장</button>
 					<button type="button" onclick={edit}>수정하기</button>
 				{:else}
-					<button type="button" onclick={edit}>{step === 'saved' ? '저장 취소 후 수정' : '수정하기'}</button>
+					{#if step === 'saved' && !receipt}
+						<button type="button" class="primary" onclick={record}>이 탭의 접수 내역에 추가</button>
+					{/if}
+					<button type="button" onclick={edit}>{receipt ? '내역 삭제 후 수정' : step === 'saved' ? '저장 취소 후 수정' : '수정하기'}</button>
 				{/if}
-				<button type="button" class:primary={step === 'saved' || step === 'temporary'} onclick={() => window.print()}>준비표 인쇄</button>
+				<button type="button" class:primary={!!receipt || step === 'temporary'} onclick={() => window.print()}>{receipt ? '접수 내역 인쇄' : '준비표 인쇄'}</button>
 			</div>
 			<h3 class="check-title">제출 전 확인 목록 (선택)
 				<span aria-live="polite">{checked.length} / {tasks.length} 확인</span>
