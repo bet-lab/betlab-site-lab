@@ -217,7 +217,12 @@
 					</div>
 					{#if r && r.rows.length && !(off && !upright)}
 						<!-- (a folded panel's button, reached by the keyboard, brings its frame on as the link does) -->
-						<div class="panel" style:opacity={a.words.toFixed(3)} onfocusin={(e) => (e.target as HTMLElement).matches(':focus-visible') && bring(k)}>
+						<div
+							class="panel"
+							style:opacity={a.words.toFixed(3)}
+							style:pointer-events={way === 'e' && (a.words < 0.5 || !a.seen) ? 'none' : undefined}
+							onfocusin={(e) => (e.target as HTMLElement).matches(':focus-visible') && bring(k)}
+						>
 							<div {@attach way === 'e' ? thinned : underHead}><Readout reading={r} ink={inkFor(f.id)} fold={way === 'e'} /></div>
 						</div>
 					{:else if r && r.rows.length}

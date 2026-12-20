@@ -22,6 +22,16 @@
 	 *  away from under the pointer as the panel grows). */
 	let pinned = $state(false);
 	const shown = $derived(!fold || pinned);
+	/** It opens upward: opened near the head line, the page comes down once it has opened so that its
+	 *  title, which folds it again, stands in view below the line. */
+	let bar = $state<HTMLButtonElement>();
+	const keep = () => {
+		if (!pinned || !bar) return;
+		const want = (parseFloat(getComputedStyle(bar).getPropertyValue('--head')) || 64) + 48;
+		const top = bar.getBoundingClientRect().top;
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (top < want) scrollBy({ top: top - want, behavior: still ? 'auto' : 'smooth' });
+	};
 	const first = $derived(reading.rows[0]);
 
 	const W = 256;
@@ -232,7 +242,12 @@
 			type="button"
 			aria-expanded={shown}
 			aria-controls="{uid}-b"
-			onclick={() => (pinned = !pinned)}
+			bind:this={bar}
+			onclick={() => {
+				pinned = !pinned;
+				// (after the body has opened: 0.34 s, none with motion reduced)
+				if (pinned) setTimeout(keep, matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 380);
+			}}
 		>
 			<span class="what">{reading.title}</span>
 			{#if first}

@@ -53,6 +53,8 @@ const watch = (el: HTMLElement, how: 'word' | 'sheet') => {
 	return () => {
 		watched.delete(el);
 		sizes?.unobserve(el);
+		// what it set goes with it (the same element may be watched again the other way)
+		for (const p of ['opacity', 'visibility', '-webkit-mask-image', 'mask-image']) el.style.removeProperty(p);
 		if (!watched.size) {
 			removeEventListener('scroll', on);
 			removeEventListener('resize', measure);
