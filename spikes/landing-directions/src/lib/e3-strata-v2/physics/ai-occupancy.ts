@@ -120,7 +120,9 @@ const FACES: Record<FrameId, Face> = {
 /** the rooms made ready: floor and bay (counted from the left), in the inner bays (a near-square box cuts the
  * outer ones), each on the side its walker comes from; the one the still shows is on the first floor up, beside
  * the entrance, so that the eye goes from the steps through the door to it. A box too low for a room's floor
- * brings the room down its bay to the highest floor in view. */
+ * brings the room down its bay to the highest floor in view that the bay's other room has not taken (the two
+ * rooms of a bay are warm at once for a while, so they never share a window); a bay with no such floor in view
+ * leaves its room unlit. */
 const ROOMS: readonly (readonly [Floor, number])[] = [
 	[4, 1],
 	[5, 3],
@@ -179,20 +181,22 @@ const SETTLE_AFTER = 0.8;
 const SETTLE = 1.6;
 const KEPT = 0.28;
 const FALL = 3.2;
-/** a step on the ground fades over TRAIL s, from STEP_A */
+/** a step on the ground fades over TRAIL s, from STEP_A; the steps of someone going out are STEP_OUT of that, so
+ * that the eye stays with whoever is coming in, the one the model guesses for */
 const TRAIL = 8;
 const STEP_A = 0.8;
+const STEP_OUT = 0.5;
 /** the still (reduced motion): this walker on their way, half across the square, the guess's dots ahead of
  * them and their room lit STILL_WARM s after the guess reached the door; the room the one before has
- * reached, at its kept light; and someone going out, whose room has gone back to clear glass */
+ * reached, settling toward its kept light; and someone going out, whose room has gone back to clear glass */
 const STILL_MOVE = 4;
 const STILL_WARM = 1.9;
 
 /** steps, m: their spacing, the offset of each foot to its side, a sole's length and width (a quarter larger
  * than a foot's), and the least half-size a sole is drawn at (box px: the ground is seen almost edge on); a
- * sole drawn at least SHAPE px across (half) has its shape, the ball and the heel (each its centre along the
- * foot and half its length, as shares of the sole's length, and half its width, of the sole's width), its toes
- * turned out by TOE_OUT (rad) */
+ * sole at least SHAPE px across (half), and not under the least half-size up the screen, has its shape, the
+ * ball and the heel (each its centre along the foot and half its length, as shares of the sole's length, and
+ * half its width, of the sole's width), its toes turned out by TOE_OUT (rad) */
 const STEP = 0.72;
 const STEP_SIDE = 0.17;
 const SOLE_LEN = 0.34;
@@ -204,13 +208,18 @@ const LOBES: readonly (readonly [number, number, number])[] = [
 	[-0.293, 0.207, 0.377]
 ];
 const TOE_OUT = 0.1;
-const DOT = 0.9;
-const DOT_R = 0.09;
+/** the guess's dots, m: their spacing along the way, their radius (at least DOT_MIN box px), and how far ahead
+ * of the walker's last step they start (close, so that they read as the steps' own way on) */
+const DOT = 0.7;
+const DOT_R = 0.075;
+const DOT_MIN = 1;
+const DOT_AHEAD = 0.5;
 /** the other windows: a tone darker (the share of a cool dark laid over their glass) */
 const DIM = 0.16;
 
 const INK = (a: number) => `rgba(40,50,62,${a.toFixed(3)})`;
-const ACC = (a: number) => `rgba(206,118,62,${a.toFixed(3)})`;
+/** the guess's dots: the room's warm light made deeper, so that it is seen on the light paving */
+const ACC = (a: number) => `rgba(212,142,58,${a.toFixed(3)})`;
 /** a room's light (0–1 a channel, a warm white), screened over its glass: how much it lifts the panes (as a
  * share of what is left above their middle brightness), its strength under the ceiling and at the sill, how
  * fast it falls from the one to the other, and how much less it is at the glass's sides */
@@ -314,9 +323,11 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 	let span = MOVES.map(() => 1);
 	let stillT = 22;
 
-	/** the i-th step of a walk, made s m along it (left and right feet in turn): its sole's centre in the box and
-	 * its half-sizes there (across and up the screen), the ground's depth taken as seen from the camera */
-	const sole = (L: (typeof lines)[number], i: number, s: number): [number, number, number, number] => {
+	/** the i-th step of a walk, made s m along it (left and right feet in turn): its sole's centre in the box,
+	 * its half-sizes there (across and up the screen; the ground's depth taken as seen from the camera), and
+	 * whether it is large enough both ways to be laid in its shape (else it is an ellipse of at least the least
+	 * size) */
+	const sole = (L: (typeof lines)[number], i: number, s: number): [number, number, number, number, boolean] => {
 		const [u, d, du, dd] = along(L, s);
 		const side = (i % 2 ? 1 : -1) * STEP_SIDE;
 		const pu = u - dd * side;
@@ -326,16 +337,43 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 		const fy = cam.H / Math.max(0.6, cam.D - pd);
 		const rx = (sc / 2) * Math.hypot(du * SOLE_LEN, dd * SOLE_W);
 		const ry = ((sc * fy) / 2) * Math.hypot(dd * SOLE_LEN, du * SOLE_W);
-		return [x, y, Math.max(SOLE_MIN[0], rx), Math.max(SOLE_MIN[1], ry)];
+		return [x, y, Math.max(SOLE_MIN[0], rx), Math.max(SOLE_MIN[1], ry), rx >= SHAPE && ry >= SOLE_MIN[1]];
 	};
 	/** lays the i-th step's sole on the path: its shape in the ground's perspective when it is large enough to be
 	 * seen, else an ellipse of the least size */
 	const printSole = (ctx: CanvasRenderingContext2D, L: (typeof lines)[number], i: number, s: number) => {
-		const [x, y, rx, ry] = sole(L, i, s);
-		if (rx < SHAPE) {
+		const [x, y, rx, ry, shaped] = sole(L, i, s);
+		if (!shaped) {
 			ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
 			return;
 		}
+		outline(L, i, s, (px, py, j) => {
+			if (j) ctx.lineTo(px, py);
+			else ctx.moveTo(px, py);
+			if (j === 16) ctx.closePath();
+		});
+	};
+	/** the extent of the i-th step's sole in the box as it is drawn: x0, y0, x1, y1 */
+	const extent = (L: (typeof lines)[number], i: number, s: number) => {
+		const [x, y, rx, ry, shaped] = sole(L, i, s);
+		if (!shaped) return [x - rx, y - ry, x + rx, y + ry];
+		const e = [Infinity, Infinity, -Infinity, -Infinity];
+		outline(L, i, s, (px, py) => {
+			e[0] = Math.min(e[0], px);
+			e[1] = Math.min(e[1], py);
+			e[2] = Math.max(e[2], px);
+			e[3] = Math.max(e[3], py);
+		});
+		return e;
+	};
+	/** the points of a shaped sole's outline in the box, the ball's and then the heel's, each from j = 0 round to
+	 * j = 16 (back at the first) */
+	const outline = (
+		L: (typeof lines)[number],
+		i: number,
+		s: number,
+		put: (x: number, y: number, j: number) => void
+	) => {
 		const [u, d, du, dd] = along(L, s);
 		const left = i % 2 ? 1 : -1;
 		const pu = u - dd * left * STEP_SIDE;
@@ -353,10 +391,8 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 				const ca = (o + Math.cos(th) * a) * SOLE_LEN;
 				const cb = Math.sin(th) * b * SOLE_W;
 				const [px, py] = g(pu + fu * ca + su * cb, pd + fd * ca + sd * cb);
-				if (j) ctx.lineTo(px, py);
-				else ctx.moveTo(px, py);
+				put(px, py, j);
 			}
-			ctx.closePath();
 		}
 	};
 	/** whether a room's glass and the floor under it are in the box: whole, or (for a box too small for any whole
@@ -376,8 +412,8 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 		const inBox = ([x, y]: number[]) => x >= 2 && x <= v.W - 2 && y >= 2 && y <= v.H - 2;
 		let s = STEP * 0.5;
 		for (let i = 0; s < L.len; i++, s += STEP) {
-			const [x, y, rx, ry] = sole(L, i, s);
-			if (inBox([x - rx, y - ry]) && inBox([x + rx, y + ry])) break;
+			const [x0, y0, x1, y1] = extent(L, i, s);
+			if (inBox([x0, y0]) && inBox([x1, y1])) break;
 		}
 		if (s >= L.len) return Infinity;
 		const enter = s / paces[way];
@@ -550,7 +586,7 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 			ctx.fillStyle = INK(1);
 			for (let i = 0, s = STEP * 0.5; s < now; i++, s += STEP) {
 				const age = tau - s / pace;
-				const a = STEP_A * (1 - clamp(age / TRAIL)) ** 1.1;
+				const a = STEP_A * (m.out ? STEP_OUT : 1) * (1 - clamp(age / TRAIL)) ** 1.1;
 				if (a < 0.02) continue;
 				ctx.globalAlpha = a;
 				ctx.beginPath();
@@ -562,14 +598,14 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 			const at = go[mi];
 			if (!m.out && tau > at && tau < walk) {
 				const reach = clamp((tau - at) / (SWEEP * span[mi]));
-				const from = now + DOT;
+				const from = now + DOT_AHEAD;
 				const to = from + (L.len - 0.2 - from) * reach;
 				ctx.fillStyle = ACC(0.85 * ease((tau - at) / 0.5));
 				ctx.beginPath();
 				for (let s = Math.ceil(from / DOT) * DOT; s <= to; s += DOT) {
 					const [u, d] = along(L, s);
 					const [x, y, sc] = g(u, d);
-					const rx = Math.max(1.1, DOT_R * sc);
+					const rx = Math.max(DOT_MIN, DOT_R * sc);
 					// toward the door the dots close up in depth until they run into a line: there keep every 2nd, 4th…
 					// dot, counted along the way (not from the walker), so the dots kept stay put as the walker uses them
 					const [nu, nd] = along(L, Math.min(L.len, s + DOT));
@@ -593,11 +629,20 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 		resize(v) {
 			view = v;
 			k = v.dw / cam.w;
-			floors = ROOMS.map(([floor, bay]) => {
-				for (const whole of [true, false])
-					for (let f = floor; f >= 2; f--) if (seen(v, f as Floor, bay, whole)) return f as Floor;
-				return null;
-			});
+			// the rooms of a bay take their floors lowest first, so a room brought down its bay stops short of the
+			// floor the other has
+			floors = ROOMS.map(() => null);
+			const lowFirst = [...ROOMS.keys()].sort((a, b) => ROOMS[a][0] - ROOMS[b][0]);
+			for (const r of lowFirst) {
+				const [floor, bay] = ROOMS[r];
+				const taken = (f: Floor) => ROOMS.some(([, b], o) => o !== r && b === bay && floors[o] === f);
+				find: for (const whole of [true, false])
+					for (let f = floor; f >= 2; f--)
+						if (!taken(f as Floor) && seen(v, f as Floor, bay, whole)) {
+							floors[r] = f as Floor;
+							break find;
+						}
+			}
 			glowsMade = false;
 			if (photo) makeGlows();
 			go = MOVES.map((m) => (m.out ? GUESS : guessAt(v, m.way)));
