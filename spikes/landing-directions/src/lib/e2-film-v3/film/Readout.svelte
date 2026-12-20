@@ -494,16 +494,6 @@
 			padding: 16px 18px 15px;
 		}
 	}
-	/* …and where such a window is narrower still, the panel on the words' line is as wide as the room
-	   beside them (Landing, Topic). */
-	@media (max-width: 700px) and (orientation: landscape) {
-		:global(:root[data-e2-panel] .low) .readout:not(.strip) {
-			width: min(320px, 100%);
-		}
-		:global(:root[data-e2-panel='a'] .low) .readout:not(.strip) {
-			width: min(300px, 100%);
-		}
-	}
 
 	/* a — bare: no slate and no edge. The words and the chart stand on the picture, a soft shade pooled
 	   behind them only (no edge to it), a shadow under each letter and line, and one hairline over the title. */

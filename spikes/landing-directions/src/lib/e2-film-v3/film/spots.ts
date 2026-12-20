@@ -155,10 +155,12 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 				for (let y = f.head + 4; y <= y0; y++) if (seen(y) > seen(y1) + 1e-9) y1 = y;
 				y0 = y1;
 			}
+			// every 8 px, and the far ends themselves
+			const steps = (a: number, b: number) => [...Array.from({ length: Math.floor((b - a) / 8) + 1 }, (_, k) => a + 8 * k), b];
 			let pick = { x: x1, y: y0 };
 			let least = [Infinity, Infinity];
-			for (let y = y0; y <= y1 + 0.5; y += 8)
-				for (let x = x0; x <= x1 + 0.5; x += 8) {
+			for (const y of steps(y0, y1))
+				for (const x of steps(x0, x1)) {
 					const r = rect(x, y);
 					const s = [over(r), hidden(r)];
 					if (s[0] < least[0] - 1 || (s[0] <= least[0] + 1 && s[1] < least[1])) {

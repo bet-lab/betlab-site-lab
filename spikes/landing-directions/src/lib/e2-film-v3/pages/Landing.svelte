@@ -697,18 +697,6 @@
 			display: none;
 		}
 	}
-	/* A window lying on its side and narrower than the words and a whole panel: the words narrow first, down
-	   to their longest phrase, and the panel then takes what is left beside them (not less than 200 px),
-	   so that it does not run off the frame's side. */
-	@media (max-width: 700px) and (orientation: landscape) {
-		:global(:root[data-e2-panel]) .low .words {
-			flex-shrink: 1000;
-		}
-		:global(:root[data-e2-panel]) .low .panel:not(.room) {
-			flex: 0 1 320px;
-			min-width: 200px;
-		}
-	}
 
 	/* With motion reduced the film is not pinned: its frames follow one another down the page, each
 	   with its reading already laid on. */
