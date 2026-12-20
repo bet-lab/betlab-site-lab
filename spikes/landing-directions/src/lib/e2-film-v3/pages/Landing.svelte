@@ -202,7 +202,11 @@
 					     by it), so a slate that does not fade with the panel lies over the picture's foot -->
 					<div class="slate"></div>
 				{/if}
-				<div class="wrap low" class:stand={r?.chart.kind === 'profile' || r?.chart.kind === 'wall'}>
+				<div
+					class="wrap low"
+					class:stand={r?.chart.kind === 'profile' || r?.chart.kind === 'wall'}
+					class:hang={(way === 'a' || way === 'd') && r?.chart.kind === 'scale'}
+				>
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
 							<h2 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(f.topic)} /></h2>
@@ -391,14 +395,26 @@
 			align-items: flex-start;
 		}
 		/* ?panel= (panel.svelte.ts): the seven-point scale (the office, ?open=j…) is also taller than the words.
-		   Where it stays open on their line, both hang from the top as well, so the words keep to the sky and
-		   do not sink with it onto the bright windows. */
-		:global(:root[data-e2-panel]) .first .low:has(> .panel :global(.readout:not(.fold) .scale)) {
+		   Where it stays open on their line (a, d), both hang from the top as well, so the words keep to the
+		   sky and do not sink with it onto the bright windows. */
+		.first .low.hang {
 			align-items: flex-start;
 		}
 		/* The opening's words stand on the picture wherever its brightest part lies: the office's windows
-		   (?open=j…), the low sky of a phone on its side. A shadow under each letter and line, as a's panel
-		   has, keeps them read there. */
+		   (?open=j…), the low sky of a phone on its side. A soft shade pooled behind them (no edge to it) and
+		   a shadow under each letter and line, as a's panel has, keep them read there. */
+		:global(:root[data-e2-panel]) .first .words {
+			position: relative;
+			isolation: isolate;
+		}
+		:global(:root[data-e2-panel]) .first .words::before {
+			content: '';
+			position: absolute;
+			z-index: -1;
+			inset: -56px -88px -52px -64px;
+			pointer-events: none;
+			background: radial-gradient(closest-side, rgb(11 15 19 / 0.45), rgb(11 15 19 / 0.3) 60%, rgb(11 15 19 / 0));
+		}
 		:global(:root[data-e2-panel]) .first .words :is(.t-page, .about) {
 			text-shadow:
 				0 1px 2px rgb(0 0 0 / 0.45),
