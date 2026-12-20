@@ -69,6 +69,8 @@
 	let failed = $state(false);
 	/** The canvas was taken from a frame that was in view; its still stands in meanwhile. */
 	let standing = $state(false);
+	/** Motion is reduced and the run holds the still's moment (Run.heldAsStill). */
+	let heldAsStill = $state(false);
 	/** A canvas whose context was given up cannot take another: a new canvas takes its place. */
 	let gen = $state(0);
 
@@ -86,8 +88,9 @@
 		return { wide: media(shows ? photo(scene) : still(scene)), tall: media(shows ? photo(scene, true) : still(scene, 'p')) };
 	});
 	/** What the picture on the page shows until the canvas draws over it (or where it cannot): the still,
-	 *  which may not be the trial version's own (stillAlt), so it is described as it is. */
-	const altNow = $derived(stillAlt !== undefined && (failed || !drawn) ? stillAlt : alt);
+	 *  which may not be the trial version's own (stillAlt), so it is described as it is; and a frame held at
+	 *  that same moment. */
+	const altNow = $derived(stillAlt !== undefined && (failed || !drawn || heldAsStill) ? stillAlt : alt);
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -301,6 +304,7 @@
 			}
 			gl = null;
 			run = null;
+			heldAsStill = false;
 			prog = null;
 			buf = null;
 			vao = null;
@@ -444,6 +448,7 @@
 				run = d.create(c, prog, resumed, () => {
 					if (mine === token) kick();
 				});
+				heldAsStill = still_.matches && !!run.heldAsStill;
 				size();
 				kick();
 			} catch {

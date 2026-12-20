@@ -57,6 +57,9 @@ export type Run = {
 	/** While the canvas's context is lost the panel reads as before a canvas drew (?open=j4b: it names no one
 	 *  the still does not circle). */
 	blankWhenLost?: boolean;
+	/** With motion reduced the frame holds the moment its still shows (?open=g9 stays in summer), so the
+	 *  still's description stands for it. */
+	heldAsStill?: boolean;
 };
 
 export type Scene = {

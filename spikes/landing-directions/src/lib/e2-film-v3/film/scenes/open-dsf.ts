@@ -304,7 +304,7 @@ vec3 louvres(vec2 p, vec2 w, vec3 c, float s, float dz) {
 	float seam = 1.0 - 0.32 * (1.0 - smoothstep(0.0, line / pitch, min(y, 1.0 - y)));
 	vec3 shut = best * mix(1.04, 0.9, y) * seam;
 	// soft at the band's ends, so it does not cut a hard edge into the photograph
-	float edge = smoothstep(0.0, 0.08, f.x) * smoothstep(1.0, 0.92, f.x) * smoothstep(lo, lo + 0.15, z) * smoothstep(hi, hi - 0.15, z);
+	float edge = smoothstep(0.0, 0.08, f.x) * (1.0 - smoothstep(0.92, 1.0, f.x)) * smoothstep(lo, lo + 0.15, z) * (1.0 - smoothstep(hi - 0.15, hi, z));
 	return mix(c, shut, s * edge);
 }
 const vec3 COLD = vec3(${glsl(OPEN_DSF_COLD)});
@@ -393,10 +393,10 @@ const say = {
 	winter: { en: 'Winter: vents shut, the gap kept warm', ko: '겨울, 벤트를 닫아 공기층을 데워 둔다' },
 	sunlit: { en: 'Air in the sunlit gap', ko: '볕 받는 면의 공기층' },
 	sun: { en: 'Sun on the glass', ko: '유리에 닿는 햇볕' },
-	vented: { en: 'Heat vented before the rooms', ko: '방에 닿기 전 실어 낸 열' },
+	vented: { en: 'Heat carried out at the top', ko: '꼭대기로 실어 낸 열' },
 	street: { en: 'Street', ko: '길거리' },
 	ends: { en: ['Intake', 'Outlet'], ko: ['흡기구', '배기구'] },
-	gap: { en: 'Gap, shaded · sunlit', ko: '공기층, 그늘 · 볕' },
+	gap: { en: 'Gap, left · right face', ko: '공기층, 왼쪽 · 오른쪽 면' },
 	outIn: { en: 'Street · rooms', ko: '바깥 · 실내' },
 	held: { en: 'Heat loss held back', ko: '막은 열손실' },
 	words: { en: ['Street', 'Gap', 'Rooms'], ko: ['바깥', '공기층', '실내'] }
@@ -550,7 +550,10 @@ export const dsfFrame = (summer: Day, winter: Day, run: 'open' | 'shut' | 'year'
 					},
 					reading(lang: Lang): Reading {
 						return shut >= 0.5 ? W.reading(lang) : S.reading(lang);
-					}
+					},
+					// g9's still is its summer: while the context is lost the panel goes back to summer with the
+					// still, and a frame held still (motion reduced, in summer) is described as the still is
+					...(two ? { blankWhenLost: true, heldAsStill: true } : {})
 				};
 			}
 		}
