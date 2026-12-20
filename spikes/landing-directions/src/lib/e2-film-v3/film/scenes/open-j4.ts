@@ -663,14 +663,14 @@ const extraL = (look: Look) => {
 		vec2 br = 0.5 * (uBox.zw - uBox.xy) + 12.0 * uDpr;
 		float inb = 1.0 - smoothstep(0.85, 1.0, length((f - bm) / br));
 		float off = abs(g.x - 0.5) / max(fw, 1e-4);
-		// where the film does not light them (their mask lost for a moment), the box's own outline instead
+		// where the film does not light them (their mask lost for a moment), the box's own outline instead: the
+		// two strokes drawn each whole and crossfaded, so that neither thins out halfway
 		float lit = smoothstep(0.3, 0.6, uLit);
 		vec2 bh = 0.5 * (uBox.zw - uBox.xy) + 4.0 * uDpr;
 		float bo = abs(boxD(f, bm, bh, 0.35 * min(bh.x, bh.y)));
-		off = mix(bo, off, lit);
-		inb = mix(1.0, inb, lit);
-		float ln = (1.0 - smoothstep(0.7 * uDpr, 1.5 * uDpr, off)) * inb;
-		c = mix(c, vec3(0.0), 0.22 * uMark * (1.0 - smoothstep(1.2 * uDpr, 3.2 * uDpr, off)) * inb);
+		float ln = mix(1.0 - smoothstep(0.7 * uDpr, 1.5 * uDpr, bo), (1.0 - smoothstep(0.7 * uDpr, 1.5 * uDpr, off)) * inb, lit);
+		float halo = mix(1.0 - smoothstep(1.2 * uDpr, 3.2 * uDpr, bo), (1.0 - smoothstep(1.2 * uDpr, 3.2 * uDpr, off)) * inb, lit);
+		c = mix(c, vec3(0.0), 0.22 * uMark * halo);
 		c = mix(c, vec3(1.0), 0.95 * uMark * ln);`,
 		// a ring lying on the floor under the body, its far side behind them
 		e: `vec2 rr = uGround.zw;
@@ -883,6 +883,10 @@ const leadOf = (look: Look, at: { x0: number; y0: number }, r: Ring, bx: number[
 						[cx, bx[1] - 11.5 * ratio],
 						[cx + 4 * ratio, bx[1] - 11.5 * ratio],
 						[cx - 4 * ratio, bx[1] - 11.5 * ratio],
+						[bx[2] + e, bx[1] - e],
+						[bx[0] - e, bx[1] - e],
+						[bx[2] + e, cy],
+						[bx[0] - e, cy],
 						[cx, bx[3] + e]
 					]
 				: [
@@ -1003,7 +1007,7 @@ export const makeJ4 = (b: boolean, stem: string, look?: Look) => ({
 				const g = groundOf(bx, ratio);
 				[x0, x1, y1] = [Math.min(x0, g[0] - g[2] - 2 * ratio), Math.max(x1, g[0] + g[2] + 2 * ratio), Math.max(y1, g[1] + g[3] + 2 * ratio)];
 			}
-			if (look === 'f') y0 -= 18 * ratio;
+			if (look === 'f') y0 -= 12 * ratio;
 			// about the middle of what is drawn, not the ring's (a seated person's ring stands above their box):
 			// a box grown round the ring's middle would stick out of the frame where the mark itself does not
 			return { ax: 0.5 * (x0 + x1), ay: 0.5 * (y0 + y1), rx: 0.5 * (x1 - x0), ry: 0.5 * (y1 - y0) };
