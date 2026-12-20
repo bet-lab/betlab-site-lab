@@ -31,48 +31,66 @@ export const film = (name: string) => file(`/sites/gr-cnu/film/media/${name}`);
 export const own = (name: string) => file(`/sites/gr-cnu/e1-drawn/media/${name}`);
 
 export type Link = { label: string; path: string };
+/** A page under a part of the menu, with the one line the open menu shows beneath its name. */
+export type Leaf = Link & { line: string };
+export type Part = { label: string; pages: Leaf[] };
 
-/** The four parts of the site in the header, then the two ways in on its right. */
-export const NAV: Link[] = [
-	{ label: '그린리모델링이란?', path: 'gr/' },
-	{ label: '교육과정', path: 'curriculum/' },
-	{ label: '소식', path: 'news/' },
-	{ label: '활동', path: 'activity/' }
+/** The four parts of the site in the header, each with the pages under it. The order of the parts and
+ * of their pages is the order of the menu panel, the phone sheet and the site map at the foot. */
+export const MENU: Part[] = [
+	{
+		label: '소개',
+		pages: [
+			{ label: '사업단 소개', line: '모토와 하는 일, 운영 체계', path: 'about/' },
+			{ label: '그린리모델링이란?', line: '낡은 건물 한 채가 고쳐지는 차례와, 고치는 일들', path: 'gr/' },
+			{ label: '함께하는 기관', line: '답사 · 실습 · 멘토링을 함께하는 지역 기관', path: 'about/partners/' },
+			{ label: '찾아오는 길', line: '사업단이 있는 곳', path: 'about/location/' }
+		]
+	},
+	{
+		label: '교육과정',
+		pages: [
+			{ label: '이수 체계', line: '두 전공이 함께 밟는 기초 · 심화 · 종합설계', path: 'curriculum/' },
+			{ label: '교과목', line: '단계마다 듣는 과목', path: 'curriculum/courses/' },
+			{ label: '비교과 프로그램', line: '특강 · 현장 답사 · 인턴십 · 학회 발표', path: 'curriculum/programs/' }
+		]
+	},
+	{
+		label: '모집',
+		pages: [
+			{ label: '모집 안내', line: '지원 자격과 선발 절차', path: 'apply/' },
+			{ label: '장학 제도', line: '이수 단계마다 받는 장학과 성과 장려', path: 'apply/scholarship/' },
+			{ label: '자주 묻는 질문', line: '지원 전에 많이 묻는 것들', path: 'faq/' }
+		]
+	},
+	{
+		label: '소식',
+		pages: [
+			{ label: '공지', line: '모집 · 행사 · 학사 일정', path: 'news/notices/' },
+			{ label: '뉴스', line: '한 건물을 두고 함께 일한 기록', path: 'news/stories/' },
+			{ label: '활동 사진', line: '답사 · 측정 · 모형 · 리뷰', path: 'activity/' }
+		]
+	}
 ];
-export const APPLY: Link = { label: '지원 안내', path: 'apply/' };
 export const LOGIN: Link = { label: '로그인', path: 'login/' };
 export const PORTAL: Link = { label: '과정생 포털', path: 'portal/' };
 
-/** The site map at the foot of every page. */
-export const MAP: { head: string; links: Link[] }[] = [
-	{
-		head: '알아보기',
-		links: [
-			{ label: '그린리모델링이란?', path: 'gr/' },
-			{ label: '교육과정', path: 'curriculum/' }
-		]
-	},
-	{
-		head: '소식',
-		links: [
-			{ label: '공지', path: 'news/notices/' },
-			{ label: '뉴스', path: 'news/stories/' },
-			{ label: '활동', path: 'activity/' }
-		]
-	},
-	{
-		head: '지원',
-		links: [
-			{ label: '지원 안내', path: 'apply/' },
-			{ label: '자주 묻는 질문', path: 'faq/' },
-			{ label: '로그인', path: 'login/' }
-		]
-	},
-	{
-		head: '사업단',
-		links: [{ label: '사업단 소개', path: 'about/' }]
-	}
-];
+/** The other ways a part is reached: the news page that shows its notices and stories together. */
+const ALSO: Record<string, string[]> = { 소식: ['news/'] };
+
+/** The part of the menu the page at `path` is under, or -1 (the landing, the sign-in, the portal). */
+export function partOf(path: string) {
+	return MENU.findIndex(
+		(part) => part.pages.some((p) => within(path, p.path)) || (ALSO[part.label] ?? []).some((p) => path === p)
+	);
+}
+
+/** The page of the menu the page at `path` is, or is under (a notice under the notices). */
+export function leafOf(path: string) {
+	return MENU.flatMap((part) => part.pages)
+		.filter((p) => within(path, p.path))
+		.sort((a, b) => b.path.length - a.path.length)[0];
+}
 
 /** Is the page at `path` the part `link` names, or under it? */
 export const within = (path: string, link: string) => link !== '' && (path === link || path.startsWith(link));

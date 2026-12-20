@@ -5,6 +5,7 @@
 	import Lines from '#lib/gr-cnu/e1-drawn-v2/walk/Lines.svelte';
 	import Compare from '#lib/gr-cnu/e1-drawn-v2/Compare.svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
+	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import Reel from '#lib/gr-cnu/e1-drawn-v2/Reel.svelte';
 	import { GR } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, to } from '#lib/gr-cnu/e1-drawn-v2/site.js';
@@ -16,6 +17,7 @@
 </svelte:head>
 
 <PageHead title={GR.title} lead={GR.lead} />
+<div class="body tabs"><PartTabs /></div>
 <Reel />
 
 <section class="body who" aria-labelledby="who-head">
@@ -61,7 +63,7 @@
 
 <nav class="body ways" aria-label="이어서 보기">
 	<a class="way" href={to('curriculum/')}><span class="k">교육과정</span><span class="l">이 일을 어떻게 배우는지</span></a>
-	<a class="way" href={to('activity/')}><span class="k">활동</span><span class="l">한 학기 동안 건물을 들여다본 날들</span></a>
+	<a class="way" href={to('activity/')}><span class="k">활동 사진</span><span class="l">한 학기 동안 건물을 들여다본 날들</span></a>
 </nav>
 
 <style>

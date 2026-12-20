@@ -1,9 +1,9 @@
 <script lang="ts">
 	// The foot of every page, the landing's included, as wide as the header: the name and its house
-	// with the address, then the site map — every part of the site, linked.
+	// with the address and the sign-in, then the site map — the four parts of the menu with their pages.
 	import { page } from '$app/state';
 	import { ABOUT_PAGE } from './content.js';
-	import { LOGIN, MAP, PORTAL, SITE, pathOf, to, visitingPortal } from './site.js';
+	import { LOGIN, MENU, PORTAL, SITE, pathOf, to, visitingPortal } from './site.js';
 
 	const path = $derived(pathOf(page.url.pathname));
 	let signed = $state(false);
@@ -11,6 +11,7 @@
 		void page.url.pathname;
 		signed = visitingPortal();
 	});
+	const way = $derived(signed ? PORTAL : LOGIN);
 </script>
 
 <footer>
@@ -21,15 +22,15 @@
 			<address>
 				{#each ABOUT_PAGE.where.address as part (part)}<span class="unit">{part}</span>{' '}{/each}
 			</address>
+			<a class="under sign" href={to(way.path)} aria-current={path === way.path ? 'page' : undefined}>{way.label}</a>
 		</div>
 		<nav aria-label="사이트 지도">
-			{#each MAP as c (c.head)}
+			{#each MENU as part (part.label)}
 				<div class="col">
-					<h2>{c.head}</h2>
+					<h2>{part.label}</h2>
 					<ul>
-						{#each c.links as link (link.path)}
-							{@const l = signed && link.path === LOGIN.path ? PORTAL : link}
-							<li><a class="under" href={to(l.path)} aria-current={path === l.path ? 'page' : undefined}>{l.label}</a></li>
+						{#each part.pages as link (link.path)}
+							<li><a class="under" href={to(link.path)} aria-current={path === link.path ? 'page' : undefined}>{link.label}</a></li>
 						{/each}
 					</ul>
 				</div>
@@ -49,7 +50,7 @@
 		box-sizing: border-box;
 		margin-inline: auto;
 		display: grid;
-		grid-template-columns: 1fr 2fr;
+		grid-template-columns: 1fr 2.4fr;
 		gap: 48px;
 		padding: 56px var(--pad) 72px;
 		font-size: var(--fs-small);
@@ -94,6 +95,16 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+	.sign {
+		align-self: flex-start;
+		margin-top: 18px;
+		padding: 4px 0;
+		text-decoration-color: var(--paper-rule);
+	}
+	.sign:hover,
+	.sign[aria-current] {
+		text-decoration-color: var(--lamp-deep);
 	}
 	li a.under {
 		display: inline-block;

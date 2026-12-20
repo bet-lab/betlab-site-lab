@@ -1,50 +1,89 @@
 <script lang="ts">
-	// 자주 묻는 질문: the questions in their groups, each opening on its answer. They open without
-	// script; a group's name above narrows the list.
-	import { round } from '#lib/gr-cnu/e1-drawn-v2/guide/admissions.js';
+	// 자주 묻는 질문: the questions in their groups, each opening on its answer and the pages that answer
+	// it further. They open without script; a group's name above narrows the list.
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
+	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import { FAQ } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, to, type Link } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 
-	const contact = { label: '사업단에 문의할 글 작성', path: 'about/#contact' };
-	const start = { label: '지원서 작성', path: 'apply/#start' };
-	const schedule = '모집 일정은 어디에서 확인하나요?';
-	const guide = { label: '지원 자격과 제출 서류 확인', path: 'apply/#guide' };
-	const semester = { label: '1학기 과목과 일정 보기', path: 'curriculum/#semester' };
+	type Asked = { group: string; q: string; a: string[]; actions: Link[] };
+	/** E1's answer to a question, by the question */
+	const e1 = (q: string) => FAQ.find((item) => item.q === q)!.a;
 
-	/** Use the question, never its position in a filtered list, to choose the next action. */
-	const links = new Map<string, Link[]>([
-		['그린리모델링은 집을 고치는 일인가요?', [{ label: '그린리모델링 대상 알아보기', path: 'gr/#who-head' }]],
-		['새로 짓는 것과 무엇이 다른가요?', [{ label: '고치기 전후 비교하기', path: 'gr/#compare' }]],
-		['무엇을 배우는 과정인가요?', [{ label: '전공별 탐구 주제 보기', path: 'curriculum/#fields' }]],
-		['과목과 일정은 어디에서 보나요?', [semester, { label: '학사 공지 보기', path: 'news/notices/?kind=학사' }]],
-		[schedule, [guide, start, { label: '모집 공지 보기', path: 'news/notices/2026-12-08-apply/' }]],
-		['로그인은 누가 하나요?', [{ label: '로그인', path: 'login/' }, { label: '계정 문의하기', path: 'about/?topic=account#contact' }]],
-		['활동 사진은 누가 올리나요?', [{ label: '활동 사진 보기', path: 'activity/' }]]
-	]);
-	const questions = [
-		...FAQ.map((item) => ({
-			...item,
-			q: item.q === '그린리모델링은 집을 고치는 일인가요?' ? '주택만 고칠 수 있나요?' : item.q,
-			a: item.q === schedule ? [
-				`${round.term} 과정생 모집 · ${round.status}`,
-				`접수 시작은 ${round.opens}이며 마감은 ${round.closes}입니다.`,
-				`모집 대상은 ${round.audience}입니다. 모집 공지와 지원 안내에서 요강을 내려받을 수 있습니다.`
-			] : item.q === '과목과 일정은 어디에서 보나요?'
-				? ['교육과정에서 월별 교과 주제와 비교과 활동을 함께 확인할 수 있습니다.'] : item.a,
-			actions: links.get(item.q) ?? [contact]
-		})),
+	const questions: Asked[] = [
 		{
-			group: '지원',
-			q: '저장하면 접수가 끝나나요?',
-			a: ['아니요. 작성한 지원서는 이 탭에만 저장되며 사업단에 제출되지 않습니다. 저장을 취소하면 선택한 내용을 수정할 수 있습니다.', round.filing],
-			actions: [start, guide]
+			group: '그린리모델링',
+			q: '주택만 고칠 수 있나요?',
+			a: e1('그린리모델링은 집을 고치는 일인가요?'),
+			actions: [{ label: '그린리모델링이란?', path: 'gr/' }]
+		},
+		{
+			group: '그린리모델링',
+			q: '새로 짓는 것과 무엇이 다른가요?',
+			a: e1('새로 짓는 것과 무엇이 다른가요?'),
+			actions: [{ label: '고치기 전후 견주기', path: 'gr/#compare' }]
+		},
+		{
+			group: '과정',
+			q: '무엇을 배우는 과정인가요?',
+			a: [
+				'오래된 건물 한 채를 읽고, 탄소를 덜 쓰는 건물로 다시 그리고, 고친 만큼 확인하는 일을 배웁니다. 두 전공이 기초와 심화를 거쳐 종합설계에서 만납니다.'
+			],
+			actions: [{ label: '이수 체계', path: 'curriculum/' }]
+		},
+		{
+			group: '과정',
+			q: '다른 전공의 과목도 듣나요?',
+			a: ['네. 한 학부 안의 두 전공이라 서로의 과목을 듣습니다. 심화의 코어와 종합설계는 두 전공이 함께 합니다.'],
+			actions: [{ label: '이수 체계', path: 'curriculum/' }]
+		},
+		{
+			group: '과정',
+			q: '과목과 일정은 어디에서 보나요?',
+			a: ['단계마다 듣는 과목은 교과목 쪽에 있습니다. 이번 학기에 여는 과목과 시간표는 공지의 학사 분류로 알립니다.'],
+			actions: [
+				{ label: '교과목', path: 'curriculum/courses/' },
+				{ label: '학사 공지', path: 'news/notices/?kind=학사' }
+			]
 		},
 		{
 			group: '지원',
-			q: '제 전공으로 지원할 수 있나요?',
-			a: [`${round.term} 모집 대상은 ${round.audience}입니다. ${round.eligibility}`],
-			actions: [guide, contact]
+			q: '누가 지원할 수 있나요?',
+			a: ['건축학부의 두 전공, 건축공학전공과 건축 · 도시설계전공의 재학생이 지원할 수 있습니다. 학년과 이수 학점, 평점 기준은 회차마다 모집 요강에 적습니다.'],
+			actions: [{ label: '모집 안내', path: 'apply/' }]
+		},
+		{
+			group: '지원',
+			q: '어떻게 뽑나요?',
+			a: ['학업계획서와 지원동기서로 서류를 보고, 면접에서 진로 계획과 참여 의지를 듣습니다. 둘을 함께 보고 뽑습니다.'],
+			actions: [{ label: '선발 절차', path: 'apply/' }]
+		},
+		{
+			group: '지원',
+			q: '모집 일정은 어디에서 확인하나요?',
+			a: e1('모집 일정은 어디에서 확인하나요?'),
+			actions: [{ label: '모집 공지', path: 'news/notices/?kind=모집' }]
+		},
+		{
+			group: '지원',
+			q: '장학은 어떻게 받나요?',
+			a: ['이수한 학점이 단계에 이를 때마다 받습니다. 공모전이나 학회 발표처럼 교과 밖에서 거둔 성과에는 장려금이 따로 있습니다.'],
+			actions: [{ label: '장학 제도', path: 'apply/scholarship/' }]
+		},
+		{
+			group: '사이트',
+			q: '로그인은 누가 하나요?',
+			a: e1('로그인은 누가 하나요?'),
+			actions: [
+				{ label: '로그인', path: 'login/' },
+				{ label: '계정 문의', path: 'about/location/' }
+			]
+		},
+		{
+			group: '사이트',
+			q: '활동 사진은 누가 올리나요?',
+			a: e1('활동 사진은 누가 올리나요?'),
+			actions: [{ label: '활동 사진', path: 'activity/' }]
 		}
 	];
 	const GROUPS = [...new Set(questions.map((q) => q.group))];
@@ -57,7 +96,9 @@
 	<meta name="description" content="그린리모델링과 과정, 지원, 사이트 이용에 관해 자주 묻는 질문." />
 </svelte:head>
 
-<PageHead title={{ d: ['자주 묻는 질문'], p: ['자주 묻는 질문'] }} lead="교육과정과 지원 준비, 사이트 이용에 관한 답을 찾고 필요한 페이지로 바로 이동하세요." />
+<PageHead title={{ d: ['자주 묻는 질문'], p: ['자주 묻는 질문'] }} lead="그린리모델링과 과정, 지원, 사이트 이용에 관해 자주 묻는 것들입니다." />
+
+<div class="body tabs"><PartTabs /></div>
 
 <div class="body">
 	<div class="groups" role="group" aria-label="질문 분류">
@@ -84,7 +125,7 @@
 			</li>
 		{/each}
 	</ul>
-	<a class="more under" href={to('about/') + '#contact'}>다른 질문은 사업단에 문의하기</a>
+	<a class="more under" href={to('about/location/')}>다른 질문은 학부 사무실로</a>
 </div>
 
 <style>
@@ -154,8 +195,8 @@
 	/* open and shut: a pencil cross that loses its upright */
 	.mark {
 		position: relative;
-		width: 14px;
-		height: 14px;
+		width: 13px;
+		height: 13px;
 		align-self: center;
 	}
 	.mark::before,
@@ -163,8 +204,8 @@
 		content: '';
 		position: absolute;
 		left: 0;
-		top: 6.5px;
-		width: 14px;
+		top: 6px;
+		width: 13px;
 		height: 1px;
 		background: var(--paper-ink);
 		transition: transform 200ms ease;

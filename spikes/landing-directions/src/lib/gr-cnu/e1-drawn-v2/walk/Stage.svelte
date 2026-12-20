@@ -16,7 +16,6 @@
 	// ground beneath it, so the two never cover each other.
 	import Lines from './Lines.svelte';
 	import Sheet from './Sheet.svelte';
-	import Shortcuts from './Shortcuts.svelte';
 	import { AFTER, OPENING, REVEAL, SCENES, SITE, type Ink, type Lines as LineSet, type Spot } from './copy.js';
 	import { TALL, WIDE, media, type Rect } from './media.js';
 	import { reel } from './reel.js';
@@ -36,7 +35,6 @@
 	let upright = $state(false);
 	/** Which of the things said is on the screen most: the picture's description follows it. */
 	let here = $state(0);
-	let shortcuts = $state(true);
 	/** At a building, the work is done: the picture is the building after it. */
 	let done = $state(false);
 
@@ -171,7 +169,6 @@
 			let at = here;
 			for (let k = 0; k < SAYS.length; k++) {
 				const o = said(k, p, panel.matches);
-				if (k === 0) shortcuts = o > 0.8;
 				el.style.setProperty(`--s${k}`, o.toFixed(3));
 				if (o > most) {
 					most = o;
@@ -292,7 +289,6 @@
 					{#if k === 0}
 						<h1 class="title hero"><Lines lines={s.title} /></h1>
 						<p class="lead"><Lines lines={OPENING.lead} /></p>
-						<div inert={!shortcuts}><Shortcuts /></div>
 					{:else if k === NOW}
 						<h2 class="title"><Lines lines={s.title} /></h2>
 						<p class="lead"><Lines lines={AFTER.lead} /></p>

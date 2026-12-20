@@ -3,7 +3,7 @@
 	// narrowed list can be linked to and the back button undoes it.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import NewsTabs from '#lib/gr-cnu/e1-drawn-v2/NewsTabs.svelte';
+	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import NoticeList from '#lib/gr-cnu/e1-drawn-v2/NoticeList.svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import { noticeKind, noticePath } from '#lib/gr-cnu/e1-drawn-v2/press/notices.js';
@@ -36,7 +36,7 @@
 <PageHead title={{ d: ['공지'], p: ['공지'] }} lead="모집과 행사, 학사 일정을 알립니다." />
 
 <div class="body index">
-	<NewsTabs here="notices" />
+	<PartTabs />
 	<nav class="kinds" aria-label="공지 분류">
 		<a href={to('news/notices/')} aria-current={kind === null ? 'true' : undefined} onclick={(e) => pick(e, null)}>전체</a>
 		{#each KINDS as k (k)}

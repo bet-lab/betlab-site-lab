@@ -1,9 +1,13 @@
 <script lang="ts">
-	/** A full-width masthead sharing the content measure, with an optional image and metadata. */
+	// The head of every page under the landing, on the walk's dusk ground: the part of the menu it
+	// belongs to, small, then the title broken by hand and one paragraph. A pencil line is drawn under the title
+	// as the page opens — the same hand that drew over the neighbourhood on the landing. A page may lay
+	// one picture of the walk beside it, under a sheet of tracing paper.
 	import type { Snippet } from 'svelte';
 	import Lines from './walk/Lines.svelte';
 	import type { Lines as LineSet } from './content.js';
-	import { to } from './site.js';
+	import { page } from '$app/state';
+	import { MENU, partOf, pathOf, to } from './site.js';
 
 	let {
 		title,
@@ -14,24 +18,27 @@
 	}: {
 		title: LineSet;
 		lead?: string;
-		/** the part of the site this page is under, linked */
+		/** the page this one is under, linked (a notice under the notices); else the part of the menu */
 		crumb?: { label: string; path: string };
 		picture?: { src: string; alt: string; pos?: string };
 		children?: Snippet;
 	} = $props();
 
 	let lost = $state(false);
+	const of = $derived(MENU[partOf(pathOf(page.url.pathname))]);
+	/** the part's name over the title, unless the title is that name */
+	const part = $derived(of && title.d.join(' ') !== of.label ? of : undefined);
 </script>
 
 <div class="head">
 	<div class="frame" class:pictured={picture && !lost}>
 		<div class="words">
-			{#if crumb}<a class="crumb" href={to(crumb.path)}>{crumb.label}</a>{/if}
+			{#if crumb}<a class="crumb" href={to(crumb.path)}>{crumb.label}</a>{:else if part}<p class="crumb">{part.label}</p>{/if}
 			<h1><Lines lines={title} /></h1>
-			<svg class="pencil" viewBox="0 0 240 10" preserveAspectRatio="none" aria-hidden="true">
-				<path d="M1 6 Q44 4.7 96 5.3 T190 4.8 L239 4 M5 8 L8 1 M210 8 L213 1" pathLength="1" />
+			<svg class="pencil" viewBox="0 0 320 10" preserveAspectRatio="none" aria-hidden="true">
+				<path d="M1 6.2 C 60 4.6, 120 5.8, 180 4.9 S 280 5.6, 319 4.4" pathLength="1" />
 			</svg>
-			{#if lead}<p class="lead summary">{lead}</p>{/if}
+			{#if lead}<p class="lead">{lead}</p>{/if}
 			{@render children?.()}
 		</div>
 		{#if picture && !lost}
@@ -47,15 +54,16 @@
 		background: var(--ground);
 		color: var(--ink);
 	}
+	/* as wide as the header's measure on a very wide screen */
 	.frame {
 		box-sizing: border-box;
 		max-width: var(--max);
 		margin-inline: auto;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: clamp(24px, 4vw, 56px);
+		gap: clamp(32px, 5vw, 80px);
 		align-items: end;
-		padding: calc(var(--head-h) + clamp(26px, 3.8vw, 56px)) var(--pad) clamp(28px, 3.5vw, 50px);
+		padding: calc(var(--head-h) + clamp(56px, 7vw, 104px)) var(--pad) clamp(56px, 6vw, 88px);
 	}
 	.frame.pictured {
 		grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
@@ -66,10 +74,10 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		max-width: 60em;
+		max-width: 44em;
 	}
 	.pictured .words {
-		padding-bottom: clamp(36px, 4vw, 64px);
+		padding-bottom: clamp(56px, 6vw, 88px);
 		justify-content: flex-end;
 	}
 	.crumb {
@@ -78,28 +86,28 @@
 		color: var(--ink-2);
 		text-decoration: none;
 		padding: 6px 0;
-		margin-bottom: 8px;
+		margin-bottom: 14px;
 	}
-	.crumb:hover {
+	p.crumb {
+		color: var(--ink-3);
+	}
+	a.crumb:hover {
 		color: var(--glow);
 	}
 	h1 {
-		font-size: clamp(28px, 4.3vw, 54px);
-		font-weight: 510;
-		letter-spacing: -0.037em;
-		line-height: 1.25;
+		font-size: var(--fs-hero);
 	}
 	.pencil {
 		display: block;
-		width: clamp(108px, 17vw, 240px);
+		width: min(320px, 70%);
 		height: 10px;
-		margin: clamp(10px, 1.2vw, 18px) 0;
+		margin: 22px 0 26px;
 		overflow: visible;
 	}
 	.pencil path {
 		fill: none;
 		stroke: var(--glow);
-		stroke-width: 1;
+		stroke-width: 1.3;
 		stroke-linecap: round;
 		vector-effect: non-scaling-stroke;
 		stroke-dasharray: 1;
@@ -119,9 +127,7 @@
 	}
 	.lead {
 		color: var(--ink-2);
-		max-width: 39em;
-		font-size: clamp(15px, 1.28vw, 18px);
-		line-height: 1.65;
+		max-width: 36em;
 	}
 	.pic {
 		margin: 0;

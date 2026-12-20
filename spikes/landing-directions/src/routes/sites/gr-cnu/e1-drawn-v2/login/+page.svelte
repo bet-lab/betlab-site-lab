@@ -39,7 +39,7 @@
 		<div class="help">
 			<h2>계정을 찾고 계신가요?</h2>
 			<p>계정을 받지 못했거나 비밀번호를 잊으셨다면 사업단에 계정 확인을 요청하세요. 문의 내용에 비밀번호를 적지 마세요.</p>
-			<a class="under" href={to('about/') + '?topic=account#contact'}>계정 문의하기</a>
+			<a class="under" href={to('about/location/')}>계정 문의하기</a>
 		</div>
 	</div>
 </div>

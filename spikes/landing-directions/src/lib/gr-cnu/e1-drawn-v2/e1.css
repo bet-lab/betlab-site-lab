@@ -43,6 +43,10 @@ html:has(.dr.sub) {
 .dr .body + .body {
 	padding-top: 0;
 }
+/* the row of the part's pages at the top of the paper, on its own above the page's sections */
+.dr .body.tabs {
+	padding-block: 0;
+}
 /* a section's head on the paper: the name, small and quiet, over a pencil rule */
 .dr .rule-head {
 	font-size: var(--fs-small);

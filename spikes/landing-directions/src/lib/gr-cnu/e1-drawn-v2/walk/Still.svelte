@@ -8,7 +8,6 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import Lines from './Lines.svelte';
 	import Sheet from './Sheet.svelte';
-	import Shortcuts from './Shortcuts.svelte';
 	import { AFTER, DUSK_ALT, OPENING, REVEAL, SCENES, SITE } from './copy.js';
 	import { TALL, WIDE, cover, region, still, toSpace, type Rect } from './media.js';
 	import { FIELDS, PLAN } from './sketch.js';
@@ -79,7 +78,6 @@
 		<div class="words wall">
 			<h1 class="hero"><Lines lines={OPENING.title} /></h1>
 			<p class="lead"><Lines lines={OPENING.lead} /></p>
-			<Shortcuts />
 		</div>
 	</div>
 	<ol class="list">

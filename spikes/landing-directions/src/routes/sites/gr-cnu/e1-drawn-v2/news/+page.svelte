@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** A lead story, the notice desk and two further reads. The tab strip already lists admissions. */
-	import NewsTabs from '#lib/gr-cnu/e1-drawn-v2/NewsTabs.svelte';
+	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import NoticeList from '#lib/gr-cnu/e1-drawn-v2/NoticeList.svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import StoryCard from '#lib/gr-cnu/e1-drawn-v2/StoryCard.svelte';
@@ -20,7 +20,7 @@
 <PageHead title={{ d: ['소식'], p: ['소식'] }} lead="사업단 공지와 현장에서 쓴 기사를 모았습니다." />
 
 <div class="body index">
-	<NewsTabs here="all" />
+	<PartTabs />
 	<StoryCard story={first} big lazy={false} />
 	<section aria-labelledby="notices-head">
 		<div class="section-line">

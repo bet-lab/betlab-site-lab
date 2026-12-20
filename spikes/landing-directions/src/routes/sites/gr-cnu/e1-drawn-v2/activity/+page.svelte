@@ -2,6 +2,7 @@
 	/** The sheet, keyboard and swipe gestures all follow the same newest-first sequence. */
 	import { tick } from 'svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
+	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import { POSTS } from '#lib/gr-cnu/e1-drawn-v2/content.js';
 	import { SITE, iso, own } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 
@@ -54,11 +55,13 @@
 </script>
 
 <svelte:head>
-	<title>활동 — {SITE.name}</title>
+	<title>활동 사진 — {SITE.name}</title>
 	<meta name="description" content="그린리모델링 인재양성 사업단의 답사와 측정, 모형 제작과 리뷰 사진." />
 </svelte:head>
 
-<PageHead title={{ d: ['활동'], p: ['활동'] }} lead="첫 답사부터 기말 리뷰까지, 한 학기의 사진 기록입니다." />
+<PageHead title={{ d: ['활동 사진'], p: ['활동 사진'] }} lead="첫 답사부터 기말 리뷰까지, 한 학기의 사진 기록입니다." />
+
+<div class="body tabs"><PartTabs /></div>
 
 <div class="body gallery">
 	<ol class="wall" aria-label="활동 사진, 최신순">

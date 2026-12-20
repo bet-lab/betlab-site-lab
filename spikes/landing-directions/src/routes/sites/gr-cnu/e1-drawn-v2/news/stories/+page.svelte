@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** The newest story leads, followed by a pair of features and shorter reads. */
-	import NewsTabs from '#lib/gr-cnu/e1-drawn-v2/NewsTabs.svelte';
+	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import StoryCard from '#lib/gr-cnu/e1-drawn-v2/StoryCard.svelte';
 	import { STORIES } from '#lib/gr-cnu/e1-drawn-v2/content.js';
@@ -20,7 +20,7 @@
 />
 
 <div class="body index">
-	<NewsTabs here="stories" />
+	<PartTabs />
 	<StoryCard story={first} big lazy={false} />
 	<ul class="grid">
 		{#each rest as s (s.id)}<li><StoryCard story={s} /></li>{/each}

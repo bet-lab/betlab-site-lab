@@ -1,27 +1,33 @@
 <script lang="ts">
 	// The header across the whole width, the landing's own: the name in letters on the left, the four
-	// parts of the site in the middle, the sign-in and the application notice on the right. Over the
-	// walk it is clear and takes the dusk ground once the walk has gone by; on every other page it is
-	// the dusk ground from the start. Signed in, the sign-in becomes the portal and a way out. On a
-	// narrow screen the parts fold into a sheet behind a button.
+	// parts of the site in the middle, the sign-in on the right. Pointing at, focusing or pressing a part
+	// opens one panel under the header with every part's pages, the part pointed at lit. Over the walk
+	// the header is clear and takes the dusk ground once the walk has gone by or the panel opens; on
+	// every other page it is the dusk ground from the start. Signed in, the sign-in becomes the portal
+	// and a way out. On a narrow screen the parts and their pages fold into a sheet behind a button.
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
-	import { APPLY, LOGIN, NAV, PORTAL, SIGNED, SITE, pathOf, to, visitingPortal, within } from './site.js';
+	import { LOGIN, MENU, PORTAL, SIGNED, SITE, partOf, pathOf, to, visitingPortal, within } from './site.js';
 	import { studentKey } from './student/session.js';
 
 	let { landing = false }: { landing?: boolean } = $props();
 
 	const path = $derived(pathOf(page.url.pathname));
+	const here = $derived(partOf(path));
 
 	let over = $state(true);
 	let open = $state(false);
 	let signed = $state(false);
+	let lit = $state(-1);
+	let shown = $state(false);
 	let sheet = $state<HTMLDialogElement>();
 	let opener = $state<HTMLButtonElement>();
 	let brand = $state<HTMLAnchorElement>();
+	let bar = $state<HTMLElement>();
+	const parts: HTMLButtonElement[] = $state([]);
 
-	const solid = $derived(!landing || !over);
+	const solid = $derived(!landing || !over || shown);
 
 	// the sign-in lives for this tab only; read it again on every page
 	$effect(() => {
@@ -48,6 +54,16 @@
 			removeEventListener('scroll', check);
 			removeEventListener('resize', check);
 		};
+	});
+
+	// a press anywhere outside the header folds the panel away, for screens without a pointer to move off it
+	$effect(() => {
+		if (!shown) return;
+		const away = (e: PointerEvent) => {
+			if (!bar?.contains(e.target as Node)) hide();
+		};
+		document.addEventListener('pointerdown', away);
+		return () => document.removeEventListener('pointerdown', away);
 	});
 
 	// the sheet is a modal dialog: the browser holds focus in it and closes it on Escape; the page
@@ -78,10 +94,20 @@
 		};
 	});
 
-	// any move to another page — a link in the sheet, or Back and Forward — folds the sheet away
+	// any move to another page — a link in the panel or the sheet, or Back and Forward — folds both away
 	afterNavigate(() => {
 		open = false;
+		hide();
 	});
+
+	function show(i: number) {
+		lit = i;
+		shown = true;
+	}
+	function hide() {
+		lit = -1;
+		shown = false;
+	}
 
 	function shut() {
 		open = false;
@@ -98,32 +124,81 @@
 		void goto(to());
 	}
 
-	const current = (p: string) => (path === p ? 'page' : within(path, p) ? 'true' : undefined);
+	const current = (p: string) => (path === p ? 'page' : undefined);
 </script>
 
-<header class:solid>
-	<a class="brand" href={to()} bind:this={brand} aria-current={path === '' ? 'page' : undefined}>
-		<span class="name">{SITE.name}</span>
-		<span class="house">{SITE.house}</span>
-	</a>
-	<nav aria-label="주 메뉴">
-		{#each NAV as n (n.path)}
-			<a href={to(n.path)} aria-current={current(n.path)}>{n.label}</a>
-		{/each}
-	</nav>
-	<div class="ways">
-		{#if signed}
-			<a class="login" href={to(PORTAL.path)} aria-current={current(PORTAL.path)}>{PORTAL.label}</a>
-			<button class="out" type="button" onclick={out}>로그아웃</button>
-		{:else}
-			<a class="login" href={to(LOGIN.path)} aria-current={current(LOGIN.path)}>{LOGIN.label}</a>
-		{/if}
-		<a class="apply" href={to(APPLY.path)} aria-current={current(APPLY.path)}>{APPLY.label}</a>
-		<button class="fold" type="button" bind:this={opener} aria-haspopup="dialog" aria-expanded={open} onclick={() => (open = true)}
-			>메뉴</button
-		>
+<svelte:window
+	onkeydown={(e) => {
+		if (e.key !== 'Escape' || !shown) return;
+		const back = parts[lit];
+		hide();
+		back?.focus();
+	}}
+/>
+
+<div
+	class="bar"
+	role="presentation"
+	bind:this={bar}
+	onmouseleave={hide}
+	onfocusout={(e) => {
+		if (!bar?.contains(e.relatedTarget as Node | null)) hide();
+	}}
+>
+	<header class:solid class:panel-open={shown}>
+		<a class="brand" href={to()} bind:this={brand} aria-current={path === '' ? 'page' : undefined}>
+			<span class="name">{SITE.name}</span>
+			<span class="house">{SITE.house}</span>
+		</a>
+		<nav aria-label="주 메뉴">
+			{#each MENU as m, i (m.label)}
+				<button
+					type="button"
+					class="part"
+					class:lit={lit === i}
+					class:here={here === i}
+					bind:this={parts[i]}
+					aria-expanded={shown && lit === i}
+					aria-controls="menu-panel"
+					onmouseenter={() => show(i)}
+					onfocus={() => show(i)}
+					onclick={() => (shown && lit === i ? hide() : show(i))}>{m.label}</button
+				>
+			{/each}
+		</nav>
+		<div class="ways">
+			{#if signed}
+				<a class="login" href={to(PORTAL.path)} aria-current={within(path, PORTAL.path) ? 'page' : undefined}>{PORTAL.label}</a>
+				<button class="out" type="button" onclick={out}>로그아웃</button>
+			{:else}
+				<a class="login" href={to(LOGIN.path)} aria-current={current(LOGIN.path)}>{LOGIN.label}</a>
+			{/if}
+			<button class="fold" type="button" bind:this={opener} aria-haspopup="dialog" aria-expanded={open} onclick={() => (open = true)}
+				>메뉴</button
+			>
+		</div>
+	</header>
+
+	<div class="panel" id="menu-panel" hidden={!shown}>
+		<div class="cols" style:--n={MENU.length}>
+			{#each MENU as m, i (m.label)}
+				<div class="col" class:lit={lit === i} role="presentation" onmouseenter={() => (lit = i)}>
+					<h2>{m.label}</h2>
+					<ul>
+						{#each m.pages as p (p.path)}
+							<li>
+								<a href={to(p.path)} aria-current={current(p.path)} onfocus={() => (lit = i)}>
+									<span class="t">{p.label}</span>
+									<span class="l">{p.line}</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/each}
+		</div>
 	</div>
-</header>
+</div>
 
 <dialog
 	bind:this={sheet}
@@ -137,16 +212,22 @@
 >
 	<div class="sheet">
 		<div class="top">
-			<span class="name">{SITE.name}</span>
+			<a class="name" href={to()} onclick={() => (open = false)}>{SITE.name}</a>
 			<button type="button" class="fold" onclick={shut}>닫기</button>
 		</div>
 		<nav aria-label="주 메뉴">
-			{#each NAV as n (n.path)}
-				<a href={to(n.path)} aria-current={current(n.path)} onclick={() => (open = false)}>{n.label}</a>
+			{#each MENU as m, i (m.label)}
+				<section class:here={here === i}>
+					<h2>{m.label}</h2>
+					<ul>
+						{#each m.pages as p (p.path)}
+							<li><a href={to(p.path)} aria-current={current(p.path)} onclick={() => (open = false)}>{p.label}</a></li>
+						{/each}
+					</ul>
+				</section>
 			{/each}
 		</nav>
 		<div class="bottom">
-			<a class="apply" href={to(APPLY.path)} onclick={() => (open = false)}>{APPLY.label}</a>
 			{#if signed}
 				<a class="login" href={to(PORTAL.path)} onclick={() => (open = false)}>{PORTAL.label}</a>
 				<button class="out" type="button" onclick={out}>로그아웃</button>
@@ -158,10 +239,13 @@
 </dialog>
 
 <style>
-	header {
+	.bar {
 		position: fixed;
 		inset: 0 0 auto 0;
 		z-index: 40;
+	}
+	header {
+		position: relative;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		align-items: center;
@@ -209,6 +293,7 @@
 		font-size: 15px;
 		font-weight: var(--fw-mark);
 		letter-spacing: -0.01em;
+		text-decoration: none;
 	}
 	.brand .house {
 		font-size: var(--fs-tiny);
@@ -216,22 +301,29 @@
 		color: var(--ink-2);
 		letter-spacing: 0;
 	}
-	nav {
+	header nav {
 		display: flex;
-		gap: clamp(20px, 2.25vw, 32px);
+		gap: clamp(28px, 3vw, 44px);
 	}
-	nav a {
+	.part {
 		position: relative;
-		text-decoration: none;
+		font: inherit;
 		font-weight: var(--fw-ui);
+		color: inherit;
+		background: none;
+		border: 0;
 		padding: 12px 0;
+		cursor: pointer;
+		white-space: nowrap;
 		transition: color 160ms ease;
 	}
-	nav a:hover {
+	.part:hover,
+	.part.lit {
 		color: var(--glow);
 	}
-	/* the part the page is in: a pencil line under its name */
-	header nav a[aria-current]::after {
+	/* the part the page is in, and the part the open panel lights: a pencil line under its name */
+	.part.here::after,
+	.part.lit::after {
 		content: '';
 		position: absolute;
 		left: 0;
@@ -239,6 +331,9 @@
 		bottom: 4px;
 		height: 1px;
 		background: var(--glow);
+	}
+	.panel-open .part.here:not(.lit)::after {
+		background: var(--ink-3);
 	}
 	.ways {
 		justify-self: end;
@@ -267,20 +362,6 @@
 	.out:hover {
 		color: var(--ink);
 	}
-	.apply {
-		font-weight: var(--fw-item);
-		padding: 12px 0;
-		text-decoration: underline;
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.36em;
-		text-decoration-color: rgb(226 164 110 / 0.75);
-		transition: text-decoration-color 160ms ease, color 160ms ease;
-	}
-	.apply:hover,
-	.apply[aria-current] {
-		color: var(--glow);
-		text-decoration-color: var(--glow);
-	}
 	.fold {
 		display: none;
 		font: inherit;
@@ -292,6 +373,74 @@
 		padding: 0 16px;
 		cursor: pointer;
 	}
+
+	/* the panel under the header: every part's pages, in the order of the parts */
+	.panel {
+		background: var(--ground);
+		border-top: 1px solid var(--rule);
+		border-bottom: 1px solid var(--rule);
+		color: var(--ink);
+	}
+	.panel[hidden] {
+		display: none;
+	}
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+		gap: 32px;
+		max-width: var(--max);
+		margin: 0 auto;
+		box-sizing: border-box;
+		padding: 32px var(--pad) 44px;
+	}
+	.col h2 {
+		font-size: var(--fs-small);
+		font-weight: var(--fw-ui);
+		color: var(--ink-3);
+		letter-spacing: 0;
+		line-height: 1.5;
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--rule);
+		transition: color 160ms ease, border-color 160ms ease;
+	}
+	.col.lit h2 {
+		color: var(--glow);
+		border-bottom-color: rgb(226 164 110 / 0.5);
+	}
+	.col ul {
+		list-style: none;
+		margin: 18px 0 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.col a {
+		display: block;
+		text-decoration: none;
+		padding: 4px 0;
+	}
+	.col .t {
+		display: block;
+		font-size: var(--fs-menu);
+		font-weight: var(--fw-ui);
+		transition: color 160ms ease;
+	}
+	.col .l {
+		display: block;
+		margin-top: 2px;
+		font-size: 13px;
+		line-height: 1.5;
+		color: var(--ink-3);
+		text-wrap: balance;
+		word-break: keep-all;
+	}
+	.col a:hover .t,
+	.col a:focus-visible .t,
+	.col a[aria-current] .t {
+		color: var(--glow);
+	}
+
 	dialog {
 		margin: 0 0 0 auto;
 		width: min(100%, 420px);
@@ -310,12 +459,12 @@
 	.sheet {
 		display: flex;
 		flex-direction: column;
-		height: 100%;
+		min-height: 100%;
 		box-sizing: border-box;
 		padding: 0 var(--pad) 32px;
 	}
 	.sheet .top {
-		flex-shrink: 0;
+		flex: none;
 		height: var(--head-h);
 		display: flex;
 		justify-content: space-between;
@@ -325,22 +474,48 @@
 		display: block;
 	}
 	.sheet nav {
+		display: flex;
 		flex-direction: column;
-		gap: 0;
-		margin-top: clamp(12px, 5svh, 40px);
+		margin-top: 8px;
 	}
-	.sheet nav a {
-		font-size: 22px;
-		font-weight: var(--fw-head);
-		letter-spacing: -0.02em;
-		padding: 14px 0;
+	.sheet section {
+		padding: 16px 0 14px;
 		border-bottom: 1px solid var(--rule);
 	}
-	.sheet nav a[aria-current] {
+	.sheet h2 {
+		font-size: 20px;
+		font-weight: var(--fw-head);
+		letter-spacing: -0.02em;
+		line-height: 1.4;
+	}
+	.sheet section.here h2 {
 		color: var(--glow);
+	}
+	.sheet ul {
+		list-style: none;
+		margin: 6px 0 0;
+		padding: 0;
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 20px;
+	}
+	.sheet li a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 40px;
+		font-size: var(--fs-small);
+		color: var(--ink-2);
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	.sheet li a[aria-current] {
+		color: var(--ink);
+		text-decoration: underline 1px var(--glow);
+		text-underline-offset: 0.36em;
 	}
 	.sheet .bottom {
 		margin-top: auto;
+		padding-top: 28px;
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
@@ -355,7 +530,7 @@
 		header > nav,
 		header .login,
 		header .out,
-		header .apply {
+		.panel {
 			display: none;
 		}
 		header .fold {
@@ -371,7 +546,8 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		header, header::before {
+		header,
+		header::before {
 			transition: none;
 		}
 	}

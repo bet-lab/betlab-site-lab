@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Notices as a list to scan: the kind, the title, the date — one row each, across the page.
-	import { admissions, noticePath } from './press/notices.js';
+	import { noticePath } from './press/notices.js';
 	import type { Kind, Notice } from './content.js';
 	import { iso, to } from './site.js';
 
@@ -10,7 +10,7 @@
 <ul class="notices">
 	{#each items as n (n.id)}
 		<li>
-			<a class:featured={n === admissions} href={to(noticePath(kind, n))}>
+			<a href={to(noticePath(kind, n))}>
 				<span class="kind">{n.kind}</span>
 				<span class="t">{n.title}</span>
 				<time class="num" datetime={iso(n.date)}>{n.date}</time>
@@ -45,11 +45,6 @@
 		font-weight: var(--fw-item);
 		line-height: 1.5;
 		text-wrap: balance;
-	}
-	.featured .t {
-		color: var(--lamp-deep);
-		font-size: clamp(20px, 1.85vw, 27px);
-		letter-spacing: -0.02em;
 	}
 	a:is(:hover, :focus-visible) .t {
 		text-decoration: underline;
