@@ -75,19 +75,16 @@ export const MENU: Part[] = [
 export const LOGIN: Link = { label: '로그인', path: 'login/' };
 export const PORTAL: Link = { label: '과정생 포털', path: 'portal/' };
 
-/** The other ways a part is reached: the news page that shows its notices and stories together. */
-const ALSO: Record<string, string[]> = { 소식: ['news/'] };
+/** The other ways a part is reached: the news page that shows all its posts together, as a list or an album. */
+const ALSO: Record<string, string[]> = { 소식: ['news/', 'news/album/'] };
 
 /** The part of the menu the page at `path` is under, or -1 (the landing, the sign-in, the portal). */
 export function partOf(path: string) {
 	return MENU.findIndex(
 		(part) =>
-			part.pages.some((p) => within(path, p.path)) || (ALSO[part.label] ?? []).some((p) => trial(path) === p)
+			part.pages.some((p) => within(path, p.path)) || (ALSO[part.label] ?? []).some((p) => path === p)
 	);
 }
-
-/** A page with the trial layouts of a page set beside it (news/poc-a/, news/poc-a/<post>/) read as that page. */
-const trial = (path: string) => path.replace(/poc-[a-z]\/.*$/, '');
 
 /** The page of the menu the page at `path` is, or is under (a notice under the notices). */
 export function leafOf(path: string) {
