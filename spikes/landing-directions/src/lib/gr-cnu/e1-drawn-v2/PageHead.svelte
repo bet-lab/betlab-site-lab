@@ -159,7 +159,10 @@
 		.pictured .words {
 			padding-bottom: 0;
 		}
+		/* start, not stretch: a stretched grid item drops its aspect ratio in WebKit, and with only an
+		   absolutely placed picture inside, the cell would close to nothing */
 		.pic {
+			align-self: start;
 			min-height: 0;
 			aspect-ratio: 4 / 3;
 			margin: 0 calc(-1 * var(--pad));
