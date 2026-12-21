@@ -9,7 +9,10 @@ import { own, walk } from '../../site.js';
 
 export type Branch = 'notices' | 'stories' | 'activity';
 export type On = 'all' | Branch;
-export type Way = 'a' | 'b' | 'c';
+export type Way = 'a' | 'b' | 'c' | 'd';
+/** How a list of the part is laid out: as a blog's list, or as an album of squares. */
+export type View = 'list' | 'album';
+export const VIEW_LABEL: Record<View, string> = { list: '목록형', album: '앨범형' };
 
 export const TABS: On[] = ['all', 'notices', 'stories', 'activity'];
 export const LABEL: Record<On, string> = { all: '전체', notices: '공지', stories: '뉴스', activity: '활동 사진' };
@@ -135,17 +138,35 @@ export function months(items: Item[]) {
 	});
 }
 
-/** The addresses of one way of showing the part, under the study's root. */
-export function routes(way: Way) {
+/** The addresses of one way of showing the part, under the study's root; an album's lists sit under album/. */
+export function routes(way: Way, view: View = 'list') {
+	const tail = view === 'album' ? 'album/' : '';
 	const at: Record<On, string> = {
-		all: `news/poc-${way}/`,
-		notices: `news/notices/poc-${way}/`,
-		stories: `news/stories/poc-${way}/`,
-		activity: `activity/poc-${way}/`
+		all: `news/poc-${way}/${tail}`,
+		notices: `news/notices/poc-${way}/${tail}`,
+		stories: `news/stories/poc-${way}/${tail}`,
+		activity: `activity/poc-${way}/${tail}`
 	};
 	return {
 		...at,
 		item: (id: string) => `news/poc-${way}/${id}/`,
 		kind: (k: Kind | null) => (k ? `${at.notices}?kind=${encodeURIComponent(k)}` : at.notices)
 	};
+}
+
+/** The layout the reader last chose for the lists, kept on this browser; the list when none was chosen. */
+const VIEW_KEY = 'gr-cnu-e1-v2-news-view';
+export function keptView(): View {
+	try {
+		return localStorage.getItem(VIEW_KEY) === 'album' ? 'album' : 'list';
+	} catch {
+		return 'list';
+	}
+}
+export function keepView(view: View) {
+	try {
+		localStorage.setItem(VIEW_KEY, view);
+	} catch {
+		/* a browser that keeps nothing shows the list */
+	}
 }

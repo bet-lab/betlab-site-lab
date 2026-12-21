@@ -1,16 +1,22 @@
 <script lang="ts">
 	// One post of the blog, to be read: its title on the dusk ground, then on the paper the picture and
 	// what it shows, the words in one reading column, and the posts before and after it in its branch.
-	// The side column stays, with the months of the post's branch.
+	// The side column stays, with the months of the post's branch; where the part can be seen two ways, its
+	// lists are the layout the reader last chose.
+	import { onMount } from 'svelte';
 	import PageHead from '../../../PageHead.svelte';
 	import { SITE, iso, to } from '../../../site.js';
 	import Pic from '../Pic.svelte';
-	import { LABEL, itemsOf, months, near, routes, type Item } from '../feed.js';
+	import { LABEL, itemsOf, keptView, months, near, routes, type Item, type View, type Way } from '../feed.js';
 	import Side from './Side.svelte';
 
-	let { item }: { item: Item } = $props();
+	let { item, way = 'b' }: { item: Item; way?: Way } = $props();
 
-	const at = routes('b');
+	let view = $state<View>('list');
+	onMount(() => {
+		if (way === 'd') view = keptView();
+	});
+	const at = $derived(routes(way, view));
 	const side = $derived(near(item));
 	const label = $derived(LABEL[item.branch]);
 	/** the title in its own lines: by hand where given, else after its comma or its dash */
@@ -34,7 +40,15 @@
 </PageHead>
 
 <div class="body blog">
-	<Side on={item.branch} months={months(itemsOf(item.branch))} page={at[item.branch]} listing={false} />
+	<Side
+		on={item.branch}
+		months={view === 'album' ? [] : months(itemsOf(item.branch))}
+		page={at[item.branch]}
+		listing={false}
+		{way}
+		{view}
+		views={way === 'd'}
+	/>
 
 	<div class="main">
 		<article>

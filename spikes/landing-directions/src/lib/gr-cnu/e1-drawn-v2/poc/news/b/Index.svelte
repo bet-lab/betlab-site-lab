@@ -1,6 +1,8 @@
 <script lang="ts">
 	// The blog: the newest post with a picture leads, large, over the rest; the rest follow by month, each
 	// month under its own name, the newest first. A side column holds the branches and the months.
+	// Seen as an album (the switch in the side column), the same posts are squares, three to a row, newest first.
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { type Kind } from '../../../content.js';
 	import PageHead from '../../../PageHead.svelte';
@@ -8,13 +10,19 @@
 	import { noticeKind } from '../../../press/notices.js';
 	import { SITE, iso, to } from '../../../site.js';
 	import Pic from '../Pic.svelte';
-	import { HEAD, LABEL, itemsOf, months, routes, type On } from '../feed.js';
+	import { HEAD, LABEL, itemsOf, keepView, months, routes, type On, type View, type Way } from '../feed.js';
+	import Tile from '../a/Tile.svelte';
 	import Row from './Row.svelte';
 	import Side from './Side.svelte';
 
-	let { on }: { on: On } = $props();
+	let { on, way = 'b', view = 'list' }: { on: On; way?: Way; view?: View } = $props();
 
-	const at = routes('b');
+	const at = $derived(routes(way, view));
+	/** the switch is there when the part can be seen both ways; the layout last seen is the one kept */
+	const views = $derived(way === 'd');
+	onMount(() => {
+		if (views) keepView(view);
+	});
 	const head = $derived(HEAD[on]);
 	let kind = $state<Kind | null>(null);
 	$effect(() => {
@@ -39,10 +47,17 @@
 <PageHead title={{ d: [head.title], p: [head.title] }} lead={head.lead} />
 
 <div class="body blog">
-	<Side {on} {kind} kinds={on === 'notices'} months={months(items)} page={at[on]} />
+	<Side {on} {kind} kinds={on === 'notices'} months={view === 'album' ? [] : months(items)} page={at[on]} {way} {view} {views} />
 
 	<div class="main">
-		{#if lead}
+		{#if view === 'album'}
+			<h2 class="sr">{kind ?? LABEL[on]} 게시물, 최신순</h2>
+			<ul class="album">
+				{#each items as item, i (item.id)}
+					<li><Tile {item} href={at.item(item.id)} eager={i < 6} /></li>
+				{/each}
+			</ul>
+		{:else if lead}
 			<a class="lead-post" class:bare={!lead.photo} href={to(at.item(lead.id))} id={alone ? leadMonth : undefined}>
 				<span class="when">
 					<span class="branch">{lead.kind ? `${lead.kind} 공지` : LABEL[lead.branch]}</span>
@@ -56,14 +71,16 @@
 			</a>
 		{/if}
 
-		{#each groups as g (g.id)}
+		{#if view === 'list'}
+			{#each groups as g (g.id)}
 			<section id={g.id} aria-labelledby="{g.id}-head">
 				<h2 class="rule-head" id="{g.id}-head">{g.label}</h2>
 				<ol class="rows">
 					{#each g.items as item (item.id)}<li><Row {item} href={at.item(item.id)} /></li>{/each}
 				</ol>
 			</section>
-		{/each}
+			{/each}
+		{/if}
 	</div>
 </div>
 
@@ -136,6 +153,15 @@
 	section + section {
 		margin-top: clamp(40px, 4.4vw, 64px);
 	}
+	/* the album: the posts as squares, close together, the way a feed of pictures is read */
+	.album {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+	}
 	.rows {
 		list-style: none;
 		margin: 0;
@@ -145,6 +171,13 @@
 		.blog {
 			grid-template-columns: minmax(0, 1fr);
 			gap: clamp(24px, 4vw, 40px);
+		}
+	}
+	/* on a phone the album runs to the screen's edges, three to a row as ever */
+	@media (max-width: 600px) {
+		.album {
+			gap: 2px;
+			margin-inline: calc(-1 * var(--pad));
 		}
 	}
 </style>

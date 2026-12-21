@@ -1,9 +1,10 @@
 <script lang="ts">
 	// The blog's side column: its branches, and the months it has written in. It stays in view while the
 	// posts go by. On a narrow screen the branches become one row over the posts and the months step aside.
+	// Where the part can be seen two ways, the side also holds the switch between the list and the album.
 	import { KINDS, type Kind } from '../../../content.js';
 	import { to } from '../../../site.js';
-	import { LABEL, TABS, routes, type On } from '../feed.js';
+	import { LABEL, TABS, VIEW_LABEL, keepView, routes, type On, type View, type Way } from '../feed.js';
 
 	let {
 		on,
@@ -11,7 +12,10 @@
 		kinds = false,
 		months = [],
 		page,
-		listing = true
+		listing = true,
+		way = 'b',
+		view = 'list',
+		views = false
 	}: {
 		/** the branch open, or the branch of the post open */
 		on: On;
@@ -23,9 +27,20 @@
 		page: string;
 		/** a list of the branch is open, not one post of it */
 		listing?: boolean;
+		way?: Way;
+		/** the layout of the lists the branches lead to */
+		view?: View;
+		/** show the switch between the list and the album */
+		views?: boolean;
 	} = $props();
 
-	const at = routes('b');
+	const at = $derived(routes(way, view));
+	const VIEWS: View[] = ['list', 'album'];
+	/** the same branch (and kind) in the other layout */
+	const other = (v: View) => {
+		const r = routes(way, v);
+		return on === 'notices' ? r.kind(kind) : r[on];
+	};
 </script>
 
 <aside class="side">
@@ -48,6 +63,23 @@
 			{/each}
 		</ul>
 	</nav>
+	{#if views}
+		<nav class="views" aria-labelledby="side-views">
+			<h2 class="rule-head" id="side-views">보기</h2>
+			<ul>
+				{#each VIEWS as v (v)}
+					<li>
+						<a
+							data-sveltekit-noscroll
+							href={to(other(v))}
+							aria-current={listing && v === view ? 'true' : undefined}
+							onclick={() => keepView(v)}>{VIEW_LABEL[v]}</a
+						>
+					</li>
+				{/each}
+			</ul>
+		</nav>
+	{/if}
 	{#if months.length}
 		<nav class="months" aria-labelledby="side-months">
 			<h2 class="rule-head" id="side-months">보관함</h2>
@@ -74,6 +106,7 @@
 		padding: 0;
 	}
 	.parts,
+	.views ul,
 	.months ul {
 		margin-top: 8px;
 	}
@@ -112,8 +145,27 @@
 		font-variant-numeric: tabular-nums;
 	}
 	@media (max-width: 860px) {
+		/* the branches on one row, the switch at the end of it; the notices' kinds on a row of their own below */
 		.side {
 			position: static;
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: start;
+			gap: 0 clamp(16px, 4vw, 32px);
+			border-bottom: 1px solid var(--paper-rule);
+		}
+		.views {
+			grid-column: 2;
+			grid-row: 1;
+		}
+		.views ul {
+			display: flex;
+			gap: 16px;
+			margin: 0;
+		}
+		.views a {
+			min-height: 48px;
+			font-size: var(--fs-small);
+			white-space: nowrap;
 		}
 		.side .rule-head,
 		.months {
@@ -124,7 +176,6 @@
 			flex-wrap: wrap;
 			gap: 0 clamp(20px, 5vw, 32px);
 			margin: 0;
-			border-bottom: 1px solid var(--paper-rule);
 		}
 		.parts > li {
 			display: contents;
@@ -134,6 +185,7 @@
 			white-space: nowrap;
 		}
 		.sub {
+			order: 1;
 			display: flex;
 			flex-wrap: wrap;
 			gap: 0 18px;
