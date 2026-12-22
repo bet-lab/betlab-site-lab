@@ -87,11 +87,13 @@ const FONT = '500 15px "JetBrains Mono Variable", "Pretendard Variable", ui-mono
 /** px between a step's name and what it stands clear of: the coping over the edge, the fall before it */
 const CLEAR = 6;
 /** the same where the frame's top leaves a name little room */
-const TIGHT = 3;
+const TIGHT = 2;
 /** the highest a name's baseline may lie in the frame */
 const HIGHEST = 14;
 /** the height of its capitals and figures */
 const CAP = 11;
+/** and how far below the baseline it may reach */
+const TAIL = 3;
 /** the pale coping that lies over the edge (the top one is under the band), as a share of the photograph's height */
 const COPING = 0.009;
 
@@ -159,12 +161,14 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 				y = Math.min(HIGHEST, over(x) - TIGHT);
 			}
 			x = Math.min(x, v.W - w - 2);
-			if (y < HIGHEST - 0.5) {
+			if (y < CAP + 0.5) {
 				// no room over the corner: beside the fall, clear of the tread below and of the name on it
 				x = corner[0] + band / 2 + CLEAR;
 				y = Math.max(HIGHEST, corner[1] + CAP);
 				if (y > foot[1] - COPING * v.dh - TIGHT || (x + w + CLEAR > below[0] && y + 2 * CLEAR > below[1] - CAP)) continue;
 			}
+			// in a very low frame, a name that would lie on the one below is left out too
+			if (x + w > below[0] && y + TAIL > below[1] - CAP) continue;
 			// a name the frame would still cut is left out rather than cut
 			if (y > v.H - 6 || x < 0 || x + w > v.W) continue;
 			ctx.fillText(label, x, y);
