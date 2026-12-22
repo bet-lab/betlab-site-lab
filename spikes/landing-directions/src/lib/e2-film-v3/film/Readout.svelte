@@ -1,11 +1,45 @@
 <script lang="ts">
 	// The small panel beside a frame: one chart and two lines, moving with the picture because both
 	// are read from the same model.
+	import { brief } from './brief.js';
 	import type { Reading } from './types.js';
 	import ReadoutJ5 from './ReadoutJ5.svelte';
 
-	let { reading, ink }: { reading: Reading; ink: string } = $props();
+	let {
+		reading,
+		ink,
+		fold = false,
+		strip = false,
+		short = false
+	}: {
+		reading: Reading;
+		ink: string;
+		/** `?panel=e`: the panel stands as one line, its title and first value, and opens when pressed. */
+		fold?: boolean;
+		/** `?panel=c`: the panel lies along a band under the frame, its title, chart and rows side by side. */
+		strip?: boolean;
+		/** `?panel=g, h, i`: the title and the rows' names in their short form (brief.ts), the scale without its words. */
+		short?: boolean;
+	} = $props();
+	const say = (line: string) => (short ? brief(line) : line);
 	const uid = $props.id();
+
+	/** Folded: opened by a press, closed by another (not by pointing: the title it opens from would move
+	 *  away from under the pointer as the panel grows). */
+	let pinned = $state(false);
+	const shown = $derived(!fold || pinned);
+	/** It opens upward: opened near the head line, the page comes down once it has opened so that its
+	 *  title, which folds it again, stands in view below the line. */
+	let bar = $state<HTMLButtonElement>();
+	let later = 0;
+	const keep = () => {
+		if (!pinned || !bar?.isConnected) return;
+		const want = (parseFloat(getComputedStyle(bar).getPropertyValue('--head')) || 64) + 48;
+		const top = bar.getBoundingClientRect().top;
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (top < want) scrollBy({ top: top - want, behavior: still ? 'auto' : 'smooth' });
+	};
+	const first = $derived(reading.rows[0]);
 
 	const W = 256;
 	const H = 60;
@@ -100,13 +134,9 @@
 	const CELL = ['n', 'u', 's', 'n', 'u'];
 </script>
 
-{#if reading.compact}
-	<ReadoutJ5 {reading} />
-{:else}
-<aside class="readout" style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>
-	<p class="what">{reading.title}</p>
+{#snippet content()}
 	{#if chart.kind === 'scale'}
-		<svg viewBox="0 0 {W} {SH}" aria-hidden="true" class="scale" class:div={chart.diverging}>
+		<svg viewBox="0 0 {W} {short ? BASE + 26 : SH}" aria-hidden="true" class="scale" class:div={chart.diverging}>
 			{#if chart.diverging}
 				<text class="band" x={((chart.lo + chart.hi) / 2) * W} y="9">{chart.band}</text>
 				{#each whole(chart.ramp) as r, k (k)}
@@ -129,7 +159,7 @@
 				<line class="tick" x1={x} x2={x} y1={BASE + 10} y2={BASE + 13} />
 				<text class="num" x={x} y={BASE + 23} text-anchor={k === 0 ? 'start' : k === chart.ticks.length - 1 ? 'end' : 'middle'}>{label}</text>
 			{/each}
-			{#each chart.words as word, k (k)}
+			{#each short ? [] : chart.words as word, k (k)}
 				<text class="word" x={(k / (chart.words.length - 1)) * W} y={BASE + 37} text-anchor={k === 0 ? 'start' : k === chart.words.length - 1 ? 'end' : 'middle'}>{word}</text>
 			{/each}
 			{#if chart.dots && chart.quiet}
@@ -225,7 +255,7 @@
 	<dl class:cols>
 		{#each reading.rows as [name, value], i (name)}
 			<div>
-				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{name}</dt>
+				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{say(name)}</dt>
 				{#if Array.isArray(value)}
 					<dd>{#each value as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}</dd>
 				{:else}
@@ -234,6 +264,50 @@
 			</div>
 		{/each}
 	</dl>
+{/snippet}
+
+{#if reading.compact}
+	<ReadoutJ5 {reading} />
+{:else}
+<!-- The strip lies under the frame, not on it, so it is not named a readout: the scenes look up the
+     panel that stands on the picture by that name, and keep their own marks clear of it. -->
+<aside
+	class:readout={!strip}
+	class:fold
+	class:strip
+	class:short
+	class:shown={fold && shown}
+	style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>
+	{#if fold}
+		<button
+			class="bar"
+			type="button"
+			aria-expanded={shown}
+			aria-controls="{uid}-b"
+			bind:this={bar}
+			onclick={() => {
+				pinned = !pinned;
+				clearTimeout(later);
+				if (!pinned) return;
+				// after the body has opened (0.34 s; none with motion reduced), and not if the reader has
+				// moved the page meanwhile
+				const y = scrollY;
+				later = window.setTimeout(() => Math.abs(scrollY - y) < 2 && keep(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 380);
+			}}
+		>
+			<span class="what">{reading.title}</span>
+			{#if first}
+				<span class="kw" aria-hidden={shown}><span class="key">{#if Array.isArray(first[1])}{#each first[1] as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}{:else}{first[1]}{/if}</span></span>
+			{/if}
+			<span class="pm" aria-hidden="true"></span>
+		</button>
+		<div class="body" id="{uid}-b" inert={!shown}>
+			<div class="in"><div class="pad">{@render content()}</div></div>
+		</div>
+	{:else}
+		<p class="what">{say(reading.title)}</p>
+		{@render content()}
+	{/if}
 </aside>
 {/if}
 
@@ -465,6 +539,387 @@
 			background: #0d1216;
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;
+		}
+	}
+
+	/* ?panel= (panel.svelte.ts). A window under 900 px wide that lies on its side (an unfolded phone) has the
+	   frame of a wide one, and so the panel of a wide one: not a slate as wide as its words let it be. */
+	@media (max-width: 900px) and (orientation: landscape) {
+		:global(:root[data-e2-panel]) .readout:not(.strip) {
+			width: 320px;
+			background: rgb(13 18 22 / 0.78);
+			-webkit-backdrop-filter: blur(14px) saturate(1.1);
+			backdrop-filter: blur(14px) saturate(1.1);
+		}
+		:global(:root[data-e2-panel]) .readout:not(.strip, .fold) {
+			padding: 16px 18px 15px;
+		}
+	}
+
+	/* a — bare: no slate and no edge. The words and the chart stand on the picture, a soft shade pooled
+	   behind them only (no edge to it), a shadow under each letter and line, and one hairline over the title. */
+	:global(:root[data-e2-panel='a']) .readout,
+	:global(:root[data-e2-panel='a']) .readout:not(.strip) {
+		position: relative;
+		isolation: isolate;
+		width: 300px;
+		padding: 12px 0 0;
+		border: 0;
+		border-top: 1px solid rgb(255 255 255 / 0.5);
+		background: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.5),
+			0 0 14px rgb(8 11 14 / 0.55);
+	}
+	:global(:root[data-e2-panel='a']) .readout::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: -64px -72px -56px;
+		pointer-events: none;
+		background: radial-gradient(closest-side, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 58%, rgb(11 15 19 / 0));
+	}
+	:global(:root[data-e2-panel='a']) .readout svg {
+		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55));
+	}
+	:global(:root[data-e2-panel='a']) .readout .what,
+	:global(:root[data-e2-panel='a']) .readout dt {
+		color: rgb(255 255 255 / 0.9);
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(:root[data-e2-panel='a']) .readout,
+		:global(:root[data-e2-panel='a']) .readout:not(.strip) {
+			width: 100%;
+			text-shadow: none;
+		}
+		:global(:root[data-e2-panel='a']) .readout::before {
+			display: none;
+		}
+		:global(:root[data-e2-panel='a']) .readout svg {
+			filter: none;
+		}
+	}
+
+	/* d — clear glass: the slate thinned to half and lightly blurred, so the picture shows through it;
+	   a shadow under the letters keeps them read where it is light behind. */
+	:global(:root[data-e2-panel='d']) .readout:not(.strip) {
+		border-color: rgb(255 255 255 / 0.22);
+		background: rgb(13 18 22 / 0.5);
+		-webkit-backdrop-filter: blur(6px) saturate(1.05);
+		backdrop-filter: blur(6px) saturate(1.05);
+		text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+	}
+	:global(:root[data-e2-panel='d']) .readout svg {
+		filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.45));
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(:root[data-e2-panel='d']) .readout:not(.strip) {
+			border-color: rgb(255 255 255 / 0.16);
+			background: #0d1216;
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+			text-shadow: none;
+		}
+		:global(:root[data-e2-panel='d']) .readout svg {
+			filter: none;
+		}
+	}
+
+	/* The short form (g, h, i): one size smaller, closer lines, the title on one line where it fits. */
+	.short {
+		font-size: 13px;
+		line-height: 1.32;
+	}
+	.short .what {
+		margin-bottom: 8px;
+	}
+	.short dl {
+		margin-top: 8px;
+		gap: 2px;
+	}
+	.short dd,
+	.short dl.cols span {
+		font-size: 13px;
+	}
+	/* the chart is narrower, so its own words are drawn a size up, to stand as large as they did */
+	.short .scale text {
+		font-size: 10.5px;
+	}
+	.short .end {
+		font-size: 11.5px;
+	}
+
+	/* g — faint and short: no slate and no edge but a hairline over the title, the faintest shade pooled
+	   behind (so the picture reads through it), a shadow under each letter and line. */
+	:global(:root[data-e2-panel='g']) .readout,
+	:global(:root[data-e2-panel='g']) .readout:not(.strip) {
+		position: relative;
+		isolation: isolate;
+		width: 240px;
+		padding: 10px 0 0;
+		border: 0;
+		border-top: 1px solid rgb(255 255 255 / 0.42);
+		background: none;
+		-webkit-backdrop-filter: none;
+		backdrop-filter: none;
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.6),
+			0 0 6px rgb(8 11 14 / 0.6),
+			0 0 18px rgb(8 11 14 / 0.45);
+	}
+	:global(:root[data-e2-panel='g']) .readout::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: -44px -52px -40px;
+		pointer-events: none;
+		background: radial-gradient(closest-side, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0.24) 58%, rgb(11 15 19 / 0));
+	}
+	:global(:root[data-e2-panel='g']) .readout svg {
+		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.6));
+	}
+	:global(:root[data-e2-panel='g']) .readout .what,
+	:global(:root[data-e2-panel='g']) .readout dt {
+		color: rgb(255 255 255 / 0.9);
+	}
+
+	/* h — veil and short: a slate so thin (a fifth) and so lightly blurred that the picture reads through
+	   it whole; one hairline round it, a shadow under the letters. */
+	:global(:root[data-e2-panel='h']) .readout,
+	:global(:root[data-e2-panel='h']) .readout:not(.strip) {
+		width: 240px;
+		padding: 11px 13px 10px;
+		border: 1px solid rgb(255 255 255 / 0.2);
+		background: rgb(13 18 22 / 0.2);
+		-webkit-backdrop-filter: blur(3px) saturate(1.05);
+		backdrop-filter: blur(3px) saturate(1.05);
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.6),
+			0 0 6px rgb(8 11 14 / 0.6),
+			0 0 18px rgb(8 11 14 / 0.45);
+	}
+	:global(:root[data-e2-panel='h']) .readout svg {
+		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55));
+	}
+	:global(:root[data-e2-panel='h']) .readout .what,
+	:global(:root[data-e2-panel='h']) .readout dt {
+		color: rgb(255 255 255 / 0.9);
+	}
+
+	/* g, h on a phone held upright: the panel stands under the picture, on the film's slate, as made. */
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout,
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout:not(.strip) {
+			width: 100%;
+			padding: 12px 14px 11px;
+			border: 1px solid rgb(255 255 255 / 0.16);
+			background: #0d1216;
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+			text-shadow: none;
+		}
+		:global(:root[data-e2-panel='g']) .readout::before {
+			display: none;
+		}
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout svg {
+			filter: none;
+		}
+	}
+
+	/* c — the strip: under the frame, on the film's own slate, the title, the chart and the rows side by side,
+	   the chart at one height whatever its kind. */
+	.strip {
+		box-sizing: border-box;
+		width: 100%;
+		height: 100%;
+		display: grid;
+		grid-template-columns: minmax(0, 16em) auto minmax(0, 21em);
+		column-gap: clamp(20px, 3.2vw, 56px);
+		justify-content: space-between;
+		align-items: center;
+		color: #fff;
+		font-size: 14px;
+		line-height: 1.36;
+	}
+	.strip .what {
+		margin: 0;
+	}
+	.strip svg {
+		width: auto;
+		height: var(--chart-h, 70px);
+		max-width: 100%;
+	}
+	.strip dl {
+		margin: 0;
+	}
+	/* i — one line on the picture's foot: the short title, a low chart, and each row's name and value in
+	   a row of their own, left to right, a shadow under each letter. */
+	.strip.short {
+		height: auto;
+		font-size: 13px;
+		line-height: 1.32;
+		grid-template-columns: auto auto minmax(0, auto);
+		justify-content: start;
+		column-gap: clamp(20px, 2.6vw, 40px);
+		text-shadow:
+			0 1px 2px rgb(0 0 0 / 0.6),
+			0 0 6px rgb(8 11 14 / 0.6),
+			0 0 18px rgb(8 11 14 / 0.45);
+	}
+	.strip.short .what {
+		max-width: 17em;
+		color: rgb(255 255 255 / 0.9);
+	}
+	/* the chart, as low as a line of words, is a sign of the reading's shape: its own words would be too small
+	   to read there, and the rows carry the values */
+	.strip.short svg {
+		height: 32px;
+		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.55));
+	}
+	.strip.short .scale {
+		height: 38px;
+	}
+	.strip.short svg text {
+		display: none;
+	}
+	.strip.short dl,
+	.strip.short dl.cols {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 22px;
+	}
+	.strip.short dl div,
+	.strip.short dl.cols div {
+		display: flex;
+		flex-wrap: nowrap;
+		gap: 0 9px;
+	}
+	.strip.short dl.cols dd {
+		display: flex;
+		margin: 0;
+	}
+	.strip.short dl.cols dt {
+		padding: 0;
+		white-space: nowrap;
+	}
+	.strip.short dt {
+		color: rgb(255 255 255 / 0.86);
+	}
+
+	/* e — folded: the title, its first value under it, and a plus that turns to a minus; pressed, the value
+	   folds away and the chart and the rows open under the title. */
+	.fold,
+	:global(:root[data-e2-panel]) .fold {
+		width: 320px;
+		padding: 0;
+	}
+	.bar {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 10px;
+		grid-template-areas: 'what pm' 'kw .';
+		column-gap: 14px;
+		width: 100%;
+		margin: 0;
+		padding: 12px 16px 12px 18px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.bar:focus-visible {
+		outline: 1.5px solid #fff;
+		outline-offset: -4px;
+	}
+	.bar .what {
+		grid-area: what;
+		margin: 0;
+	}
+	.kw {
+		grid-area: kw;
+		display: grid;
+		grid-template-rows: 1fr;
+		transition: grid-template-rows 0.34s var(--ease);
+	}
+	.shown .kw {
+		grid-template-rows: 0fr;
+	}
+	.key {
+		min-height: 0;
+		overflow: hidden;
+		padding-top: 5px;
+		font-family: var(--mono);
+		font-size: 14px;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+		transition: opacity 0.2s var(--ease);
+	}
+	.shown .key {
+		opacity: 0;
+	}
+	.pm {
+		grid-area: pm;
+		position: relative;
+		align-self: start;
+		width: 10px;
+		height: 10px;
+		margin-top: calc((1lh - 10px) / 2);
+	}
+	.pm::before,
+	.pm::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 4.5px;
+		width: 10px;
+		height: 1px;
+		background: rgb(255 255 255 / 0.8);
+		transition: transform 0.28s var(--ease);
+	}
+	.pm::after {
+		transform: rotate(90deg);
+	}
+	.shown .pm::after {
+		transform: rotate(0deg);
+	}
+	.body {
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows 0.34s var(--ease);
+	}
+	.shown .body {
+		grid-template-rows: 1fr;
+	}
+	.in {
+		min-height: 0;
+		overflow: hidden;
+	}
+	.pad {
+		padding: 2px 18px 15px;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.body,
+		.kw,
+		.key,
+		.pm::before,
+		.pm::after {
+			transition: none;
+		}
+	}
+	@media (max-width: 900px) and (orientation: portrait) {
+		.fold,
+		:global(:root[data-e2-panel]) .fold {
+			width: 100%;
+		}
+		.bar {
+			padding: 11px 14px;
+		}
+		.pad {
+			padding: 2px 14px 11px;
 		}
 	}
 </style>

@@ -3,6 +3,7 @@
 	// and its reading: the same frame its door showed. What follows is paper and free in form: an
 	// area with a longer piece shows the piece, an area without one shows how the work goes in three
 	// rows; then the software and the publications that belong to it, and the other areas.
+	import { onMount } from 'svelte';
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
@@ -11,12 +12,14 @@
 	import { altOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
+	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
 	import { inkOf } from '../film/index.js';
 	import type { Reading } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
 	import { thinned, underHead } from '../motion.js';
+	import { holds, isShort, lies, panelOf } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	let { topic }: { topic: Topic } = $props();
@@ -31,6 +34,18 @@
 	const others = $derived(topics.filter((x) => x.id !== topic.id));
 
 	let reading: Reading | null = $state(null);
+
+	/** How the panel stands (?panel=, panel.svelte.ts); a phone held upright keeps it under the frame. */
+	const way = $derived(panelOf(site.search));
+	let upright = $state(false);
+	const off = $derived((way === 'b' || way === 'c' || way === 'f' || way === 'i') && !upright);
+	onMount(() => {
+		const phone = matchMedia('(max-width: 900px) and (orientation: portrait)');
+		upright = phone.matches;
+		const on = () => (upright = phone.matches);
+		phone.addEventListener('change', on);
+		return () => phone.removeEventListener('change', on);
+	});
 </script>
 
 <svelte:head>
@@ -46,10 +61,28 @@
 				<h1 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(topic)} /></h1>
 				<p class="about" {@attach underHead}><Held text={topic.about[lang]} /></p>
 			</div>
-			{#if reading && reading.rows.length}
-				<div class="panel" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} /></div>
+			{#if reading && reading.rows.length && !off}
+				<!-- (folded, the panel opens upward: opened near the head line it thins line by line, as a slate does) -->
+				<div class="panel" {@attach way === 'e' ? thinned : underHead}><Readout {reading} ink={inkOf(topic.id)} fold={way === 'e'} short={isShort(way)} /></div>
+			{:else if reading && reading.rows.length}
+				<!-- the panel's room on the words' line is kept, so the words break as they did (a room, not a
+				     panel: what looks the panel up by that name finds the one that stands) -->
+				<div class="room" aria-hidden="true"></div>
 			{/if}
 		</div>
+		<!-- ?panel=c: the panel on a band under the frame; i: in one line on the picture's foot; b, f: on the
+		     frame, where it covers least -->
+		{#if reading && reading.rows.length && off}
+			{#if way === 'c'}
+				<div class="panel band" {@attach holds}><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip /></div></div>
+			{:else if way === 'i'}
+				<div class="panel line" {@attach lies}><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip short /></div></div>
+			{:else}
+				{#key `${way} ${topic.id}`}
+					<Placed scene={topic.id} {reading} ink={inkOf(topic.id)} how={way === 'f' ? 'corner' : 'pointer'} timed />
+				{/key}
+			{/if}
+		{/if}
 	</section>
 
 	<div class="wrap opening" {@attach thinned}>
@@ -198,8 +231,12 @@
 		color: rgb(255 255 255 / 0.86);
 		max-width: 31em;
 	}
-	.panel {
+	.panel,
+	.room {
 		flex: none;
+	}
+	.room {
+		width: 320px;
 	}
 
 	.opening {
@@ -344,13 +381,79 @@
 		.head {
 			height: 100svh;
 		}
-		.panel :global(svg) {
+		.panel :global(svg),
+		.head :global(.placed .readout svg) {
 			display: none;
 		}
-		.panel :global(dl) {
+		.panel :global(dl),
+		.head :global(.placed .readout dl) {
 			margin-top: 0;
 		}
 	}
+	/* ?panel=c: the frame gives up a band at its foot to the panel, which lies along it on the film's slate. */
+	.band {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: var(--strip);
+		border-top: 1px solid rgb(255 255 255 / 0.1);
+	}
+	.band > .wrap {
+		height: 100%;
+	}
+	/* ?panel=i: the panel lies in one line on the picture's foot, on a shade that fades up into it; the area's
+	   name rises above it. */
+	.line {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		padding: 40px 0 clamp(14px, 2.4vh, 24px);
+		pointer-events: none;
+		background: linear-gradient(to top, rgb(11 15 19 / 0.5), rgb(11 15 19 / 0.3) 55%, rgb(11 15 19 / 0));
+	}
+	.line > .wrap {
+		pointer-events: auto;
+	}
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-panel='i']) .head .low {
+			bottom: calc(var(--lying, 96px) - 8px);
+		}
+	}
+	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.line {
+			padding: 28px 0 10px;
+			background: linear-gradient(to top, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 55%, rgb(11 15 19 / 0));
+		}
+	}
+	/* (every research area has a reading: the band is given up from the first paint) */
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-panel='c']) .head {
+			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
+		}
+		:global(:root[data-e2-panel='c']) .head :is(.pic, .shade) {
+			bottom: var(--strip);
+		}
+		:global(:root[data-e2-panel='c']) .head .low {
+			bottom: calc(var(--strip) + clamp(28px, 6vh, 52px));
+		}
+	}
+	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
+	@media (max-height: 520px) and (orientation: landscape) {
+		:global(:root[data-e2-panel='c']) .head {
+			--strip: max(72px, var(--need, 0px));
+		}
+	}
+	/* Where the window is narrow or short, the band can grow tall, so the words take the width the panel
+	   left rather than run long down a narrow column into it. */
+	@media (max-width: 900px), (max-height: 520px) and (orientation: landscape) {
+		:global(:root:is([data-e2-panel='c'], [data-e2-panel='i'])) .room {
+			display: none;
+		}
+	}
+
 	/* The looks (?tone=): as on the landing's film, the shade stands only round the words in their
 	   corner; the head line carries its own band (e2.css). */
 	:global(:root[data-e2-tone] .e2v3) .head .shade {
