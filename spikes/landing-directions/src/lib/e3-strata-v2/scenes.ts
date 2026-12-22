@@ -44,8 +44,7 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
  * photograph crops it top and bottom, and the focus alone can push the ground out (900 × 900: the
  * ground began at 498px of a 493px box); a box narrower than the photograph crops its sides, and the
  * terraces' lowest steps and their names went past the right edge (1440 × 900, `a`: the 22 °C step
- * began 17px before the edge, its name was left out). Only the `field` layer keeps it; the `line`
- * pictures crop as before.
+ * began 17px before the edge, its name was left out). Only the `field` layer keeps it.
  */
 export type Keep = { y: [number, number]; x?: [number, number] };
 export const keep: Partial<Record<SceneId, Record<FrameId, Keep>>> = {
@@ -119,19 +118,23 @@ export type Painter = {
 	frame(t: number, dt: number): void;
 	/** a still composition, for readers who ask for less motion */
 	still(): void;
+	/** px the buildings can go up (and grow, Stage) before words drawn on them meet the frame's edge */
+	readonly room?: number;
+	/** another painter has the canvases now, or none: nothing is drawn on them any more */
+	dispose?(): void;
 };
 
 /**
  * How the computed layer is drawn:
- * - `line`: thin lines and small marks over the photograph (the areas' pages and cards)
- * - `field`: fields and bands, 3–20px, the quantity filling the area it lives in (the landing's areas,
- *   chosen 2026-12-18)
+ * - `field`: fields and bands, 3–20px, the quantity filling the area it lives in: every stage of the
+ *   site, so an area's own page opens on the picture its landing scene left
+ * - `line`: thin lines and small marks over the photograph, the first version's; no page draws it
  */
 export type Layer = 'line' | 'field';
 
 /**
- * A trial version of a scene's computed layer on the landing (`?geo=` for renewables, `?ai=` for AI),
- * shown side by side before one is kept. '' is the default.
+ * A trial version of a scene's computed layer (`?geo=` for renewables, `?ai=` for AI, on the landing and
+ * on the areas' pages), shown side by side before one is kept. '' is the default.
  */
 /** the letters a trial version may have in the address (a scene uses the ones it has drawn) */
 export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y'] as const;
@@ -144,8 +147,8 @@ export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${
  * A trial version that stands on its own photograph instead of the scene's. `stem` names its files as a
  * scene's id names its own (`<stem>-sky-1200.webp`, `-sky-2336`, `-fg-1200`, `-fg-2336`, `-v-sky-1080`,
  * `-v-fg-1080`), in this version's own media; they are the same sizes as every scene's (`FRAMES`). Its
- * own `focus` and `keep` take the place of the scene's when given. Only the landing's stage uses it:
- * the areas' pages and cards keep the scene's photograph.
+ * own `focus` and `keep` take the place of the scene's when given. The stages use it; the cards and the
+ * strips keep the scene's photograph.
  */
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
 export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {

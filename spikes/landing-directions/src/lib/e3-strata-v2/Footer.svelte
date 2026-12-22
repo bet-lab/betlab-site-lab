@@ -28,7 +28,7 @@
 				<a class="name" href={site.to('research/')}>Research</a>
 				<ul>
 					{#each topics as topic (topic.id)}
-						<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
+						<li><a href={site.toArea(topic.slug)}>{topic.name}</a></li>
 					{/each}
 				</ul>
 			</div>

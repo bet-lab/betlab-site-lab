@@ -4,8 +4,8 @@
 	// Software each open a panel under the line: the research areas, each with a still of its scene;
 	// the three kinds of publication, each with its latest paper; the lab's open-source tools and its
 	// datasets. Contact opens a small panel with the two ways to write to the lab, each leading to its
-	// own page. The line has no band of its own: the words of the page fade before they reach it
-	// (e3.css).
+	// own page. The line stands on the page's own paper, and the words of the page fade before they
+	// reach it (e3.css); only over the landing's opening picture has it no ground, and lies on the sky.
 	import { afterNavigate, goto } from '$app/navigation';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
@@ -13,6 +13,7 @@
 	import { photo, sceneOf } from './scenes.js';
 	import { addressOf, getSite, startFrom, toolId } from './context.js';
 	import { e3 } from './copy.js';
+	import { tie } from './lines.js';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { repos } from '#lib/site/facts.js';
 	import { recent, topics } from '#lib/site/topics.js';
@@ -49,9 +50,10 @@
 		const head = words.slice(0, -n).join(' ');
 		return { head: head ? `${head} ` : '', end: words.slice(-n).join(' ') };
 	};
-	/** An English head of a panel keeps each small joining word with the word after it, so no line ends on one. */
+	/** The head of a panel: a Korean one with its phrases joined; an English one keeps each small joining word
+	 *  with the word after it, so no line ends on one. */
 	const joined = (text: string) =>
-		lang === 'en' ? text.replace(/(?<=^|[ \u00a0])(a|an|and|as|by|for|from|in|of|on|or|the|to|with) /gi, '$1\u00a0') : text;
+		lang === 'ko' ? tie(text) : text.replace(/(?<=^|[ \u00a0])(a|an|and|as|by|for|from|in|of|on|or|the|to|with) /gi, '$1\u00a0');
 
 	// the latest paper of each kind, in the order of the Publications page
 	const kinds = (['journal', 'conference', 'other'] as const).map((id) => {
@@ -307,9 +309,9 @@
 									<ul class="areas">
 										{#each topics as topic (topic.id)}
 											{@const scene = sceneOf[topic.id]}
-											{@const about = ending(topic.about[lang])}
+											{@const about = lang === 'ko' ? { head: tie(topic.about.ko), end: '' } : ending(topic.about.en)}
 											<li>
-												<a href={site.to(`research/${topic.slug}/`)}>
+												<a href={site.toArea(topic.slug)}>
 													<span class="tile" {@attach fill(scene)}><img src={photo(scene).src} alt="" loading="lazy" decoding="async" /></span>
 													<span class="txt"><strong lang="en">{topic.name}</strong><em>{about.head}<span class="nw">{about.end}</span></em></span>
 												</a>
@@ -421,7 +423,7 @@
 			</ul>
 			<ul class="small" lang="en">
 				{#each topics as topic (topic.id)}
-					<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
+					<li><a href={site.toArea(topic.slug)}>{topic.name}</a></li>
 				{/each}
 			</ul>
 			<ul class="small" lang="en">
@@ -453,15 +455,16 @@
 		inset: 0 0 auto 0;
 		z-index: 30;
 		color: var(--ink);
-	}
-	/* where the words cannot fade on their own, the line keeps a band */
-	@supports not (animation-timeline: view()) {
-		.top {
-			background: var(--paper);
-		}
-	}
-	.top.open {
 		background: var(--paper);
+	}
+	/* the opening picture reaches the window's top until it has drawn in to its frame, 8px under the line:
+	   the paper comes back when nothing but paper is left there, so its coming is never seen */
+	:global(.e3:has(.bare)) .top:not(.open) {
+		background: none;
+	}
+	/* the sky is darker than the paper: the quiet ink of the other language would read 3.6 : 1 on it */
+	:global(.e3:has(.bare)) .top:not(.open) .lang a:not(:hover) {
+		color: var(--ink-2);
 	}
 	.bar {
 		display: flex;

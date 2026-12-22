@@ -22,6 +22,7 @@
 	import Tied from '#lib/people-kit/Tied.svelte';
 	import { authorNames, keepUnits, venueUnits } from '#lib/people-kit/words.js';
 	import { getSite } from '../context.js';
+	import { tie } from '../lines.js';
 	import AreaSign from './AreaSign.svelte';
 	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
@@ -75,7 +76,7 @@
 				<p class="role hg" lang="en">{p.role}</p>
 			</div>
 			{#if bio}
-				<p class="bio hg" lang={lang}>{#each bioPieces(bio[lang]) as b, i (i)}{#if b.keep}<span class="nw">{b.text}</span>{:else}{b.text}{/if}{/each}</p>
+				<p class="bio hg" lang={lang}>{#if lang === 'ko'}{tie(bio.ko)}{:else}{#each bioPieces(bio.en) as b, i (i)}{#if b.keep}<span class="nw">{b.text}</span>{:else}{b.text}{/if}{/each}{/if}</p>
 			{/if}
 			{#if aside}
 				<dl class="facts">
@@ -107,7 +108,7 @@
 								<dd>
 									<ul class="marks" lang="en">
 										{#each areas as a (a.id)}
-											<li><a href={site.to(`research/${a.slug}/`)}><AreaSign area={a.id} /><span class="lname hg">{a.name}</span></a></li>
+											<li><a href={site.toArea(a.slug)}><AreaSign area={a.id} /><span class="lname hg">{a.name}</span></a></li>
 										{/each}
 									</ul>
 								</dd>
@@ -142,10 +143,10 @@
 				<ul>
 					{#each areas as a (a.id)}
 						<li>
-							<a href={site.to(`research/${a.slug}/`)}>
+							<a href={site.toArea(a.slug)}>
 								<AreaSign area={a.id} />
 								<span class="aname hg" lang="en"><Tied text={a.name} min={10} /></span>
-								<span class="about hg"><Tied text={a.about[lang]} /></span>
+								<span class="about hg">{#if lang === 'ko'}{tie(a.about.ko)}{:else}<Tied text={a.about.en} />{/if}</span>
 							</a>
 						</li>
 					{/each}

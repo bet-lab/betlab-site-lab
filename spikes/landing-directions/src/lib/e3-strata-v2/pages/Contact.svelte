@@ -4,6 +4,7 @@
 	// beside it, the address. What the left column says is the page's own.
 	import Band from '../Band.svelte';
 	import { getSite } from '../context.js';
+	import { say } from '../lines.js';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { contact, news, study } from '#lib/site/facts.js';
@@ -24,8 +25,8 @@
 
 <section class="pad pg-top">
 	<p class="way hg" lang="en">{way.name}</p>
-	<h1 class="page-h hg">{way.title[lang]}</h1>
-	<p class="lead hg">{way.about[lang]}</p>
+	<h1 class="page-h hg">{say(way.title, lang, 14)}</h1>
+	<p class="lead hg">{say(way.about, lang)}</p>
 </section>
 
 <div class="pad">
@@ -64,7 +65,7 @@
 				</dl>
 			</section>
 		{:else}
-			<p class="intro hg">{t.collabLead[lang]}</p>
+			<p class="intro hg">{say(t.collabLead, lang)}</p>
 			<section>
 				<h2 class="cap hg">{t.recentWork[lang]}</h2>
 				<ul class="ln">
@@ -109,9 +110,9 @@
 
 <section class="pad else">
 	<a class="hg" href={site.to(other.path)}>
-		<span class="q">{t.otherWay[lang]}</span>
+		<span class="q">{say(t.otherWay, lang)}</span>
 		<strong lang="en">{other.name}</strong>
-		<span class="t">{other.title[lang]}</span>
+		<span class="t">{say(other.title, lang)}</span>
 	</a>
 </section>
 

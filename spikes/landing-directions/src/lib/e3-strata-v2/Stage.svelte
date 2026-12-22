@@ -18,7 +18,7 @@
 		lift = 0,
 		vt,
 		at,
-		layer = 'line',
+		layer = 'field',
 		trial = '',
 		class: cls = ''
 	}: {
@@ -60,6 +60,13 @@
 	/** the box's size, for the focus that keeps a computed layer's band in view (scenes.ts `keep`) */
 	let box = $state({ w: 0, h: 0 });
 	const band = $derived(layer === 'line' ? undefined : (own?.keep ?? keep[id]));
+	/** the sky moves no further than it reaches past the stage (.sky below) */
+	const slide = $derived(box.h ? Math.min(drift, box.h * 0.09) : drift);
+	/** the buildings going up carry their drawing's words along, but never past the frame's edge */
+	let room = $state(Infinity);
+	const up = $derived(Math.max(lift, -room));
+	/** and they are drawn that much larger from their top, so their foot stays at the stage's */
+	const rise = $derived(up ? `translate3d(0, ${up}px, 0) scale(${1 + (box.h ? Math.abs(up) / box.h : 0)})` : undefined);
 	const fL = $derived(fit(box.w, box.h, 'L', own?.focus?.L ?? at ?? focus[id].L, band?.L));
 	const fV = $derived(fit(box.w, box.h, 'V', (own?.focus ?? focus[id]).V, band?.V));
 
@@ -107,6 +114,7 @@
 			const frame: FrameId = tall.matches ? 'V' : 'L';
 			const dpr = size();
 			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== `${layer}${trial}`) {
+				painter?.dispose?.();
 				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, trial, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
@@ -130,6 +138,7 @@
 			const dt = Math.min(0.05, last ? (t - last) / 1000 : 1 / 60);
 			last = t;
 			painter.frame(t / 1000, dt);
+			room = painter.room ?? Infinity;
 			loop();
 		};
 		const loop = () => {
@@ -187,6 +196,7 @@
 		};
 		return () => {
 			gone = true;
+			painter?.dispose?.();
 			seen.disconnect();
 			resized.disconnect();
 			cancelAnimationFrame(pending);
@@ -216,11 +226,11 @@
 	style:--fv="{fV[0] * 100}% {fV[1] * 100}%"
 	{@attach run}
 >
-	<div class="sky" style:transform="translate3d(0, {drift}px, 0)">
+	<div class="sky" style:transform="translate3d(0, {slide}px, 0)">
 		<img class="L" srcset={L.sky} {sizes} src={pic('sky-1200.webp')} alt="" width={FRAMES.L.w} height={FRAMES.L.h} loading={eager ? 'eager' : 'lazy'} decoding="async" />
 		<img class="V" src={pic('v-sky-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
 	</div>
-	<div class="ground" style:transform={lift ? `translate3d(0, ${lift}px, 0)` : undefined}>
+	<div class="ground" style:transform={rise}>
 		<canvas bind:this={back} class="back"></canvas>
 		<img
 			class="L"
@@ -251,6 +261,9 @@
 		position: absolute;
 		inset: 0;
 		will-change: transform;
+	}
+	.ground {
+		transform-origin: 50% 0;
 	}
 	/* the sky reaches past the stage so that moving it never shows an edge */
 	.sky {

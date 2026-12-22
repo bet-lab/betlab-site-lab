@@ -4,7 +4,7 @@
 import type { Lang, Text } from '#lib/site/topics.js';
 import { TRIAL_LETTERS, type SceneId, type Trial } from './scenes.js';
 
-export const sceneLabel: Record<SceneId, Text> = {
+const sceneLabel: Record<SceneId, Text> = {
 	open: {
 		en: 'A row of pale mid-rise buildings on a paved square under an overcast sky, with wind streaming over the roofs.',
 		ko: '흐린 하늘 아래 포장된 광장에 선 밝은 중층 건물들, 그 지붕 위로 바람이 흐릅니다.'
@@ -18,8 +18,8 @@ export const sceneLabel: Record<SceneId, Text> = {
 		ko: '위에서 본 사무 건물 단지. 지붕의 기기들이 하늘의 네트워크로 신호를 보내고, 네트워크는 예측을 내어 결정을 다시 기기로 보냅니다.'
 	},
 	exergy: {
-		en: 'A terraced building. Energy runs down its terraces; its red fades at every step, from electricity at the top to grey at the ground.',
-		ko: '계단처럼 물러나는 건물. 에너지가 테라스를 따라 내려오며, 단마다 붉은색이 옅어져 맨 위의 전기에서 땅의 회색이 됩니다.'
+		en: 'A terraced building. A grey band of one width runs down its terraces, the energy; the red core inside it, the exergy, narrows at every step, from electricity at the top to none at the ground.',
+		ko: '계단처럼 물러나는 건물. 같은 폭의 회색 띠(에너지)가 테라스를 따라 내려오고, 그 안의 붉은 심(엑서지)이 단마다 가늘어져 맨 위의 전기에서 땅에 이르면 사라집니다.'
 	},
 	renew: {
 		en: 'Houses with solar roofs above a cut-away ground. Short boreholes under each share one pipe; the ground warms under some and cools under others.',
@@ -28,17 +28,6 @@ export const sceneLabel: Record<SceneId, Text> = {
 	env: {
 		en: 'A street between mid-rise buildings. Wind passes over the roofs and warm air rises out of the street, coloured from cool to warm.',
 		ko: '중층 건물 사이의 길. 바람이 지붕 위를 지나고, 길에서 따뜻한 공기가 올라옵니다. 찬 공기에서 따뜻한 공기까지 색으로 보입니다.'
-	}
-};
-
-/**
- * What a scene shows where the landing draws its computed layer as fields and bands (the landing's
- * areas); a scene not named here reads as everywhere else.
- */
-export const fieldLabel: Partial<Record<SceneId, Text>> = {
-	exergy: {
-		en: 'A terraced building. A grey band of one width runs down its terraces, the energy; the red core inside it, the exergy, narrows at every step, from electricity at the top to none at the ground.',
-		ko: '계단처럼 물러나는 건물. 같은 폭의 회색 띠(에너지)가 테라스를 따라 내려오고, 그 안의 붉은 심(엑서지)이 단마다 가늘어져 맨 위의 전기에서 땅에 이르면 사라집니다.'
 	}
 };
 
@@ -183,18 +172,20 @@ const GEO = {
 	}
 };
 
-/** What a trial version of a scene shows on the landing (scenes.ts `Trial`; '' is the default) */
 /** every letter of the address, each the label of the version it draws: a letter the scene has not drawn is drawn as `a` */
 const every = (drawn: Partial<Record<Exclude<Trial, ''>, Text>>, a: Text): Record<Trial, Text> =>
 	Object.fromEntries([['', a], ...TRIAL_LETTERS.map((l) => [l, drawn[l] ?? a])]) as Record<Trial, Text>;
-export const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
+/** what a trial version of a scene shows (scenes.ts `Trial`; '' is the default) */
+const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
 	ai: every(AI, AI_A),
 	renew: every(GEO, GEO.a)
 };
+/** what a scene shows as it is drawn, wherever it stands: a trial version its own way */
+export const labelOf = (id: SceneId, trial: Trial = ''): Text => trialLabel[id]?.[trial] ?? sceneLabel[id];
 
 export const e3 = {
 	moreOn: { en: 'More on this area', ko: '이 분야 더 보기' },
-	latest: { en: 'Latest from the lab', ko: '연구실의 최근' },
+	latest: { en: 'Latest from the lab', ko: '연구실 소식' },
 	toAreas: { en: 'Research areas', ko: '연구 분야' },
 	approach: { en: 'How we work on it', ko: '이렇게 연구합니다' },
 	byYear: { en: 'By year', ko: '연도별' },
