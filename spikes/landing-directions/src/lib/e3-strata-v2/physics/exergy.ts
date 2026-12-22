@@ -82,8 +82,8 @@ const CORE = 1.5;
 const RED = 'hsla(8, 84%, 49%, 0.96)';
 const GREY = 'hsla(212, 9%, 46%, 0.62)';
 const INK = 'rgba(23,24,27,0.78)';
-/** the names of the steps, in the size of the page's small words */
-const FONT = '600 15px "Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
+/** the names of the steps, in the size of the page's small words and the face of its figures */
+const FONT = '500 15px "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, monospace';
 /** px between a step's name and what it stands clear of: the coping over the edge, the fall before it */
 const CLEAR = 6;
 /** the pale coping that lies over the edge (the top one is under the band), as a share of the photograph's height */
@@ -102,6 +102,8 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 	let band = 12;
 	/** samples along the band's middle, every 2px: place, and the core's share there */
 	let samples: { x: number; y: number; q: number }[] = [];
+	/** the picture stands still: nothing draws it again by itself */
+	let resting = false;
 
 	const build = (v: View) => {
 		band = Math.max(9, Math.min(22, v.dw * 0.015));
@@ -194,16 +196,21 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 		names(view);
 	};
 
+	// a still drawn before its face has come in is drawn again in it
+	void document.fonts?.load(FONT, '90 °C').then(() => resting && draw());
+
 	return {
 		resize(v) {
 			view = v;
 			build(v);
 		},
 		frame(t) {
+			resting = false;
 			const f = (t % SWELL) / SWELL;
 			draw(-REACH + f * (1 + 2 * REACH));
 		},
 		still() {
+			resting = true;
 			draw();
 		}
 	};

@@ -25,7 +25,7 @@
 <ul class="pad list">
 	{#each topics as topic (topic.id)}
 		<li class="hg">
-			<a href={site.to(`research/${topic.slug}/`)}>
+			<a href={site.toArea(topic.slug)}>
 				<span class="words">
 					<span class="name" lang="en">{topic.name}</span>
 					<span class="about">{say(topic.about, lang)}</span>

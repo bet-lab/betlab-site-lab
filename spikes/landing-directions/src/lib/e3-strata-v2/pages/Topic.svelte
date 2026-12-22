@@ -9,7 +9,7 @@
 	import WorkRow from '../WorkRow.svelte';
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
-	import { say } from '../lines.js';
+	import { NARROW, say } from '../lines.js';
 	import { sceneOf } from '../scenes.js';
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
@@ -43,7 +43,7 @@
 	<div class="side">
 		<div class="words">
 			<h1 class="hg" lang="en">{topic.name}</h1>
-			<p class="about hg">{say(topic.about, lang)}</p>
+			<p class="about hg">{say(topic.about, lang, NARROW)}</p>
 			<p class="text hg">{say(topic.lead, lang)}</p>
 		</div>
 		<ol class="index" lang="en" aria-label={t.areas[lang]}>
@@ -122,7 +122,7 @@
 			<li class="hg">
 				<a href={site.toArea(x.slug)}>
 					<span class="name" lang="en">{x.name}</span>
-					<span class="about">{say(x.about, lang, 22)}</span>
+					<span class="about">{say(x.about, lang, NARROW)}</span>
 					<Band id={sceneOf[x.id]} sizes="(max-width: 900px) 100vw, 50vw" class="strip" />
 				</a>
 			</li>
@@ -131,22 +131,25 @@
 </section>
 
 <style>
-	/* ---------- the opening: the landing's frame and column of words, held (Landing.svelte) ---------- */
+	/* ---------- the opening: the landing's frame and column of words, held (Landing.svelte) ----------
+	   The frame's place and size, and the windows they change at, are the landing's: the scene stays
+	   where it was when a reader comes from there. */
 	.opening {
 		--ft: calc(var(--head) + 8px);
+		--fb: 0px;
 		--fl: 33vw;
 		position: relative;
 		display: grid;
-		/* as tall as the window, or taller where the words need it: the picture then goes on beside them */
-		min-height: max(100svh, 600px);
+		/* as tall as the window, or taller where the words need it: they then go on past the picture */
+		min-height: 100svh;
 		padding: var(--ft) 0 28px var(--gut);
 	}
 	.frame {
 		position: absolute;
 		top: var(--ft);
 		right: 0;
-		bottom: 0;
 		left: var(--fl);
+		height: calc(100svh - var(--ft) - var(--fb));
 		overflow: hidden;
 	}
 	.frame :global(.fill) {
@@ -161,7 +164,8 @@
 		width: calc(var(--fl) - var(--gut) - 56px);
 	}
 	.words {
-		padding-top: clamp(12px, 6svh, 64px);
+		/* clear of the fade under the head line (44px, .hg in e3.css) while the page is at its top */
+		padding-top: clamp(36px, 6svh, 64px);
 		animation: rise 0.7s var(--ease) both;
 	}
 	@keyframes rise {
@@ -340,17 +344,30 @@
 		transform: translateY(-4%);
 	}
 
-	@media (max-aspect-ratio: 1/1), (max-width: 900px) {
+	/* a narrow window held on its side (a phone turned): the words keep a wider column */
+	@media (max-width: 900px) and (min-aspect-ratio: 7/5) {
 		.opening {
+			--fl: 47vw;
+		}
+	}
+	@media (max-height: 340px) {
+		.opening {
+			--fb: 16px;
+		}
+	}
+	/* the frame on top, the words under it */
+	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5), (max-width: 559px) {
+		.opening {
+			--ft: calc(var(--head) + 2px);
+			--fb: max(37svh, 240px);
 			display: block;
 			min-height: 0;
-			padding: calc(var(--head) + 2px) 0 0;
+			padding: var(--ft) 0 0;
 		}
 		.frame {
 			position: relative;
 			inset: auto;
 			margin: 0 var(--gut);
-			height: 63svh;
 		}
 		.side {
 			display: block;
@@ -360,6 +377,19 @@
 		.words {
 			padding-top: 0;
 		}
+	}
+	@media (max-aspect-ratio: 1/1) and (max-height: 440px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 440px), (max-width: 559px) and (max-height: 440px) {
+		.opening {
+			--fb: max(37svh, 176px);
+		}
+	}
+	@media (max-aspect-ratio: 1/1) and (max-height: 360px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 360px), (max-width: 559px) and (max-height: 360px) {
+		.opening {
+			--fb: min(max(108px, min(176px, calc((100svh - var(--ft)) * 0.55))), calc((100svh - var(--ft)) * 0.65));
+		}
+	}
+	/* the shorter words, and one column for what follows */
+	@media (max-aspect-ratio: 1/1), (max-width: 900px) {
 		h1 {
 			font-size: 30px;
 		}
@@ -386,10 +416,18 @@
 			grid-template-columns: 1fr;
 		}
 	}
-	/* where the landing's frame stands on top of its words, the same height as there */
-	@media (max-aspect-ratio: 1/1) and (min-height: 441px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (min-height: 441px), (max-width: 559px) and (min-height: 441px) {
-		.frame {
-			height: calc(100svh - var(--head) - 2px - max(37svh, 240px));
+	@media (max-width: 900px) and (min-aspect-ratio: 7/5) {
+		h1 {
+			font-size: 28px;
+		}
+		.words .about {
+			font-size: 16px;
+		}
+	}
+	/* the narrowest phones: the widest Korean phrase still fits beside the strip */
+	@media (max-width: 340px) {
+		.more a {
+			column-gap: 12px;
 		}
 	}
 </style>

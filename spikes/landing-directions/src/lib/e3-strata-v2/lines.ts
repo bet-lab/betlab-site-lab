@@ -11,6 +11,8 @@ const width = (s: string) => [...s].reduce((n, c) => n + (/[ᄀ-ᇿ㄰-㆏가-�
 
 /** how wide a phrase may grow, in half-width characters: 30 of them are 255px at 17px */
 const MOST = 30;
+/** the same for the sentence under an area's name, which is larger in a narrow column (200px at 18px) */
+export const NARROW = 22;
 /** a description longer than this may part from its noun, so that the line before it is not left short */
 const DESCRIBES = 12;
 

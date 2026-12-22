@@ -311,7 +311,7 @@
 											{@const scene = sceneOf[topic.id]}
 											{@const about = lang === 'ko' ? { head: tie(topic.about.ko), end: '' } : ending(topic.about.en)}
 											<li>
-												<a href={site.to(`research/${topic.slug}/`)}>
+												<a href={site.toArea(topic.slug)}>
 													<span class="tile" {@attach fill(scene)}><img src={photo(scene).src} alt="" loading="lazy" decoding="async" /></span>
 													<span class="txt"><strong lang="en">{topic.name}</strong><em>{about.head}<span class="nw">{about.end}</span></em></span>
 												</a>
@@ -423,7 +423,7 @@
 			</ul>
 			<ul class="small" lang="en">
 				{#each topics as topic (topic.id)}
-					<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
+					<li><a href={site.toArea(topic.slug)}>{topic.name}</a></li>
 				{/each}
 			</ul>
 			<ul class="small" lang="en">

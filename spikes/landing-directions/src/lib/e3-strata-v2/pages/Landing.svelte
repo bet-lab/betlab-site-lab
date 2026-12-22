@@ -9,7 +9,7 @@
 	import Stage from '../Stage.svelte';
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
-	import { say } from '../lines.js';
+	import { NARROW, say } from '../lines.js';
 	import { sceneOf } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
@@ -272,7 +272,7 @@
 			{#each topics as topic, k (topic.id)}
 				<div class="area" class:on={said === k} class:gone={current > k} inert={said !== k}>
 					<h2 lang="en">{topic.name}</h2>
-					<p class="about">{say(topic.about, lang)}</p>
+					<p class="about">{say(topic.about, lang, NARROW)}</p>
 					<p class="lead">{say(topic.lead, lang)}</p>
 					<a class="act" class:spill={spill.act[k]} inert={spill.act[k]} href={site.toArea(topic.slug)}>{e3.moreOn[lang]}</a>
 				</div>
@@ -420,7 +420,9 @@
 		z-index: 9;
 		left: var(--gut);
 		top: var(--wt);
-		bottom: var(--sb);
+		/* to the window's edge, so that what stands below the words' foot in a low window is still under the mask below */
+		bottom: 0;
+		padding-bottom: var(--sb);
 		width: calc(var(--fl) - var(--gut) - 56px);
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
@@ -765,7 +767,7 @@
 			font-size: 15.5px;
 		}
 		.side {
-			bottom: 20px;
+			padding-bottom: 20px;
 			width: auto;
 			right: var(--gut);
 			/* while the opening draws in to the frame the words ride just under its bottom edge, so
@@ -849,7 +851,7 @@
 			--wt: calc(100svh - var(--fb) + 8px);
 		}
 		.side {
-			bottom: 8px;
+			padding-bottom: 8px;
 		}
 		.say h2,
 		.area h2 {
