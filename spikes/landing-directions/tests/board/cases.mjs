@@ -62,6 +62,24 @@ const turn = (page, to) =>
 		document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 	}, to);
 const hide = (page) => turn(page, 'hidden');
+/**
+ * A tab the browser can keep when it is left, and bring back (Back). The engines here do not do that themselves: the
+ * page gets the events of it, and does not hear in between what other pages keep.
+ */
+async function keptTab(context) {
+	const page = await context.newPage();
+	await page.addInitScript(() => addEventListener('storage', (e) => window.left && e.stopImmediatePropagation(), true));
+	const goes = (left) =>
+		page.evaluate((left) => {
+			window.left = left;
+			dispatchEvent(new PageTransitionEvent(left ? 'pagehide' : 'pageshow', { persisted: true }));
+		}, left);
+	return {
+		page,
+		leave: () => goes(true).then(() => hide(page)),
+		comeBack: () => turn(page, 'visible').then(() => goes(false))
+	};
+}
 const noteOf = async (server, id) => (await server.read()).items[id]?.note;
 
 export function boardTests(engine) {
@@ -475,7 +493,7 @@ export function boardTests(engine) {
 			await note(other).fill('from the other');
 			await answered;
 			await sleep(200);
-			await readAgain(page);
+			await hide(page);
 			await page.close({ runBeforeUnload: true });
 			await sleep(200);
 			const again = await go('?v=library&sel=e1-points:1');
@@ -503,6 +521,81 @@ export function boardTests(engine) {
 				await readAgain(there);
 				await until('the tab beside it shows it finished', async () => (await note(there).inputValue()) === 'mine and theirs');
 			});
+
+		it('note: one gone on with in another tab does not come back from the first', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			await failSaves(page);
+			await note(page).fill('one');
+			await failed(page);
+			await hide(page);
+			const other = await go('?v=library&sel=e1-points:1');
+			await until('the other tab saves it', async () => (await noteOf(server, 'e1-points:1')) === 'one');
+			await note(other).press('End');
+			await other.keyboard.type(' two');
+			await until('the server has it whole', async () => (await noteOf(server, 'e1-points:1')) === 'one two');
+			await page.unroute(API);
+			await turn(page, 'visible');
+			await until('the first tab shows it whole', async () => (await note(page).inputValue()) === 'one two');
+			await sleep(700);
+			assert.equal(await note(other).inputValue(), 'one two');
+			assert.equal(await noteOf(server, 'e1-points:1'), 'one two');
+		});
+
+		it('note: one finished in another tab while its save waits for an answer does not come back', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			const answer = await holdFirstSave(page, { reaches: true });
+			await note(page).fill('one');
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'one');
+			const other = await go('?v=library&sel=e1-points:1');
+			await note(other).press('End');
+			await other.keyboard.type(' two');
+			await until('the server has it whole', async () => (await noteOf(server, 'e1-points:1')) === 'one two');
+			await sleep(200);
+			answer('lost');
+			await until('the first tab shows it whole', async () => (await note(page).inputValue()) === 'one two');
+			await sleep(700);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'one two');
+		});
+
+		it('note: a page brought back by Back goes on with what was typed on a page opened since', async ({ context, go, server }) => {
+			const { page, leave, comeBack } = await keptTab(context);
+			await go('?v=library&sel=e1-points:1', page);
+			await failSaves(page);
+			await note(page).fill('one');
+			await failed(page);
+			await leave();
+			const other = await context.newPage();
+			await failSaves(other);
+			await go('?v=library&sel=e1-points:1', other);
+			await until('the other page shows it', async () => (await note(other).inputValue()) === 'one');
+			await note(other).press('End');
+			await other.keyboard.type(' two');
+			await other.close({ runBeforeUnload: true });
+			await page.unroute(API);
+			await comeBack();
+			await until('it shows', async () => (await note(page).inputValue()) === 'one two');
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'one two');
+		});
+
+		it('note: without a server, a page brought back shows what was saved since and goes on saving', async ({ context, go }) => {
+			await context.route(API, (r) => r.fulfill({ status: 404 }));
+			const { page, leave, comeBack } = await keptTab(context);
+			const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('betlab-board-v1'))?.items['e1-points:1']?.note);
+			await go('?v=library&sel=e1-points:1', page);
+			await note(page).fill('one');
+			await until('it is saved', async () => (await saved()) === 'one');
+			await leave();
+			const other = await go('?v=library&sel=e1-points:1');
+			await note(other).press('End');
+			await other.keyboard.type(' two');
+			await until('it is saved whole', async () => (await saved()) === 'one two');
+			await other.close({ runBeforeUnload: true });
+			await comeBack();
+			await until('it shows', async () => (await note(page).inputValue()) === 'one two');
+			await note(page).press('End');
+			await page.keyboard.type(' three');
+			await until('what is typed on is saved', async () => (await saved()) === 'one two three');
+		});
 
 		it('note: typed before the server could be read, it is kept, and saved where nobody wrote', async ({ context, go, server }) => {
 			const page = await context.newPage();

@@ -21,6 +21,8 @@ type Options = {
 	drafts?: boolean;
 };
 const POLL_MS = 8000;
+/** How long a link that waited for edits waits for the last answers. */
+const ANSWER_MS = 1000;
 
 const INPUT = ['pointerdown', 'keydown', 'click'];
 const HISTORY = ['popstate', 'hashchange'];
@@ -267,6 +269,8 @@ export class BoardStore {
 					while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
 					await new Promise<void>((done) => setTimeout(done));
 				} while (this.#waiting.size && turn === this.#navigation);
+				// Their answers too, if they come soon: Safari's engine can lose a request its page leaves behind.
+				await Promise.race([Promise.all(this.#writes.values()), new Promise((done) => setTimeout(done, ANSWER_MS))]);
 				if (turn === this.#navigation) await this.#deferral.last();
 				if (turn !== this.#navigation) return;
 				this.#deferral.end();
@@ -318,13 +322,12 @@ export class BoardStore {
 			window.addEventListener('focus', this.#onFocus);
 		} else {
 			this.mode = 'local';
-			const stored = this.#stored();
-			this.base = stored ?? emptyState();
-			if (stored === undefined) this.error = UNREADABLE;
-			else this.#afterRead(true);
+			if (this.#reread()) this.#afterRead(true);
+			else this.error = UNREADABLE;
 			if (this.#stopped) return;
 			window.addEventListener('storage', this.#onStorage);
 		}
+		window.addEventListener('pageshow', this.#onReturn);
 	}
 
 	stop() {
@@ -334,18 +337,29 @@ export class BoardStore {
 		document.removeEventListener('visibilitychange', this.#onVisible);
 		window.removeEventListener('focus', this.#onFocus);
 		window.removeEventListener('storage', this.#onStorage);
+		window.removeEventListener('pageshow', this.#onReturn);
 	}
 
 	#onFocus = () => void this.refresh();
 	#onVisible = () => {
 		if (document.visibilityState === 'visible') void this.refresh();
 	};
-	#onStorage = (e: StorageEvent) => {
-		if (e.key !== this.#localKey) return;
-		// what cannot be read does not blank the board: the last state read stays up
-		const stored = this.#stored();
-		if (stored !== undefined) this.base = stored ?? emptyState();
+	/** Brought back by the browser (Back): it heard of nothing meanwhile, and its unsaved text waits for the board to be read. */
+	#onReturn = (e: PageTransitionEvent) => {
+		if (!e.persisted) return;
+		if (this.mode === 'server') void this.refresh();
+		else if (this.#reread()) this.#afterRead(false);
 	};
+	#onStorage = (e: StorageEvent) => {
+		if (e.key === this.#localKey) this.#reread();
+	};
+	/** Take the state in browser storage. What cannot be read does not blank the board: the last state read stays up. */
+	#reread(): boolean {
+		const stored = this.#stored();
+		if (stored === undefined) return false;
+		this.base = stored ?? emptyState();
+		return true;
+	}
 
 	/**
 	 * What the board API answered: the state; 'none' when it is certain there is no board API here
