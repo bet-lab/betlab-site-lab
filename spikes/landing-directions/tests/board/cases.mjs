@@ -94,6 +94,105 @@ export function boardTests(engine) {
 			assert.equal(await tab(page), 'studies');
 		});
 
+		// --- The live view and Back ---
+		it('live view: Back closes it, and moving inside it adds no step', async ({ go }) => {
+			const page = await go('?v=studies');
+			await page.getByRole('tab', { name: /^요소/ }).click();
+			await tile(page, 'e1-points:2').click();
+			await until('the selection is in the address', async () => (await query(page)).includes('sel=e1-points:2'));
+			await page.keyboard.press('Enter');
+			await viewerShown(page);
+			// On through the study into the next one: another page in the frame.
+			await until('the next study', async () => {
+				await page.keyboard.press('ArrowRight');
+				return (await handle(page)).startsWith('E1v2-');
+			});
+			await page.locator('[data-stage][data-live]').waitFor();
+			const last = await handle(page);
+			await page.goBack();
+			await viewerGone(page);
+			assert.ok(await onTab(page, /^요소/));
+			await until('the keyboard is on the tile last shown', async () => (await focused(page)) === last.replace('E1v2-', 'e1-points-v2:'));
+			await page.goBack();
+			await until('Back goes on to the 시안 tab', () => onTab(page, /^시안/));
+			await page.locator('[data-study-card]').first().waitFor();
+		});
+
+		for (const [how, close] of [
+			['Esc', (page) => page.keyboard.press('Escape')],
+			['닫기', (page) => page.getByRole('button', { name: '닫기' }).click()]
+		])
+			it(`live view: closed with ${how}, the next Back goes where it went before`, async ({ go }) => {
+				const page = await go('?v=library');
+				await page.getByRole('tab', { name: /^시안/ }).click();
+				const opener = page.locator('[data-study-card="e1-points"] [data-tile]').nth(1);
+				const id = await opener.getAttribute('data-tile');
+				await opener.focus();
+				await page.keyboard.press('Enter');
+				await viewerShown(page);
+				await close(page);
+				await viewerGone(page);
+				await until('the keyboard is on the tile that opened it', async () => (await focused(page)) === id);
+				assert.ok(await onTab(page, /^시안/));
+				await page.goBack();
+				await until('Back goes to the 요소 tab', () => onTab(page, /^요소/));
+				assert.equal(await viewer(page).count(), 0);
+			});
+
+		it('live view: a place followed inside the study does not hold the step', async ({ go }) => {
+			const page = await go('?v=library');
+			await page.getByRole('tab', { name: /^시안/ }).click();
+			await page.locator('[data-study-card="e1-points"] [data-tile]').first().click();
+			await viewerShown(page);
+			await page.locator('[data-stage][data-live]').waitFor();
+			await page.frameLocator('[data-viewer] iframe').getByRole('link').evaluate((a) => a.click());
+			await sleep(200);
+			await page.getByRole('button', { name: '닫기' }).click();
+			await viewerGone(page);
+			await sleep(300);
+			assert.ok(await onTab(page, /^시안/));
+			await page.goBack();
+			await until('Back goes to the 요소 tab', () => onTab(page, /^요소/));
+		});
+
+		it('live view: a pinned moment and 흐름 보기 close with Back, and Forward opens them again', async ({ go, server }) => {
+			await server.post({ op: 'request.add', targets: ['e1-points@1.50'], text: '이 지점' });
+			const page = await go('?v=library');
+			await page.getByRole('tab', { name: /^시안/ }).click();
+			await page.locator('[data-flow-study="e1-points"]').click();
+			await viewerShown(page);
+			await page.goBack();
+			await viewerGone(page);
+			assert.ok(await onTab(page, /^시안/));
+			await page.goForward();
+			await viewerShown(page);
+			await page.goBack();
+			await viewerGone(page);
+			await requests(page).click();
+			await page.locator('[data-target-chip="e1-points@1.50"]').click();
+			await viewerShown(page);
+			await page.goBack();
+			await viewerGone(page);
+			assert.ok(await onTab(page, /^시안/));
+			await page.goBack();
+			await until('Back goes to the 요소 tab', () => onTab(page, /^요소/));
+		});
+
+		it('live view: what was discarded in it stays decided after Back', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:2');
+			await tile(page, 'e1-points:2').click();
+			await page.keyboard.press('Enter');
+			await viewerShown(page);
+			await page.locator('[data-viewer] [data-bucket-choice="drop"]').click();
+			await until('it is saved', async () => (await server.read()).items['e1-points:2']?.bucket === 'drop');
+			await page.goBack();
+			await viewerGone(page);
+			await sleep(300);
+			assert.equal(await tile(page, 'e1-points:2').count(), 0);
+			const sel = await page.locator('[data-grid] [aria-selected="true"]').getAttribute('data-tile');
+			await until('the address names the selection', async () => (await query(page)).includes(`sel=${sel}`));
+		});
+
 		// --- Dates ---
 		it('dates: a request’s time and the copied board’s date are this browser’s', async ({ go, server }) => {
 			await server.post({ op: 'request.add', targets: [], text: '언제' });
