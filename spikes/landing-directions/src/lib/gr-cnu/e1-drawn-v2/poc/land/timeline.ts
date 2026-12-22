@@ -113,10 +113,10 @@ export function fixed(k: number, p: number) {
 export function sheetAt(t: number) {
 	const inside = smooth(0.5, 0.67, t);
 	return {
-		on: smooth(0, 0.07, t) * (1 - smooth(0.85, 0.97, t)),
+		on: smooth(0, 0.13, t) * (1 - smooth(0.85, 0.97, t)),
 		veil: 0.64 - 0.42 * inside,
-		gone: clamp((t - 0.05) / 0.17),
-		new: clamp((t - 0.15) / 0.39),
+		gone: clamp((t - 0.08) / 0.16),
+		new: clamp((t - 0.17) / 0.37),
 		inside,
 		outside: smooth(0.77, 0.94, t)
 	};
