@@ -88,7 +88,7 @@ const FONT = '500 15px "JetBrains Mono Variable", "Pretendard Variable", ui-mono
 const CLEAR = 6;
 /** the same where the frame's top leaves a name little room */
 const TIGHT = 2;
-/** the highest a name's baseline may lie in the frame */
+/** the baseline of a name that has the frame's top close over it */
 const HIGHEST = 14;
 /** the pale coping that lies over the edge (the top one is under the band), as a share of the photograph's height */
 const COPING = 0.009;
