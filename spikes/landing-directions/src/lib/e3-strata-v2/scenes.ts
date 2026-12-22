@@ -169,7 +169,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 	renew: {
 		// z2 — a building and the ground under it cut straight through, through a year (physics/renew-year.ts): kept, from
 		// the panels on the roof to the plant room's floor, and the building with the nearest trees and boreholes
-		z2: { stem: 'renew-year', focus: { L: [0.5, 0.45], V: [0.5, 0.5] }, keep: { L: { y: [0.17, 0.79], x: [0.08, 0.92] }, V: { y: [0.28, 0.74], x: [0.04, 0.96] } } },
+		z2: { stem: 'renew-year', focus: { L: [0.5, 0.55], V: [0.5, 0.56] }, keep: { L: { y: [0.2, 0.79], x: [0.08, 0.92] }, V: { y: [0.3, 0.74], x: [0.04, 0.96] } } },
 		r: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		x: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		y: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },

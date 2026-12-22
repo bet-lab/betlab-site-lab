@@ -1,19 +1,20 @@
 // The renewables scene as a year over one building (`?geo=z2`, scenes.ts `trialPhoto`): a small office building and the
-// ground under it, both cut by one plane and seen straight on. Winter comes in from one side like weather, stands half
-// across the picture for a while, summer on the other side, and goes on; then summer comes back the same way. The rooms
-// and the ground keep their shape; what changes below is only how warm the ground round the boreholes is, and it is late.
+// ground under it, both cut by one plane and seen straight on. Winter crosses the picture from the left like weather, in
+// about four seconds, and later summer comes back the same way. The ground never changes. What changes with the season is
+// the water in the building's own pipes: in winter it comes up out of the boreholes warm for the building, in summer cool,
+// and it goes on through the heat pumps, the tanks and the pipes under the ceilings into the rooms.
 //
 // Nothing is drawn but the photograph's own states (`renew-year-*`, MEDIA.md):
 // - outdoors, the same picture in winter, let in where the season has come. When it comes to a place is read from a map
-//   made from the two pictures (`-when-`): the sky first and softly, each tree at once and twig by twig, the lawn from
-//   the tips of its grass, the panels one by one, and back in another order (the lawn's snow the last to go);
-// - the rooms on the winter side with their lamps on;
-// - the ground, the same soil a little bluer or a little warmer, as much as its temperature says.
+//   (`-when-`): the sky first and softly, each tree at once with the lawn under it, the panels one by one;
+// - the pipes and the rooms, the same picture with warm water in the pipes (`-warm-`) and with cool (`-cool-`), let in
+//   where the water has come. Where and when that is comes from a second map (`-flow-`): for each place on a pipe, how
+//   long the water takes to it from the foot of the boreholes, where it lies in the slow swell that runs along with the
+//   water, and which way round the building it is going; for a room, when its ceiling pipes have warmed it down to there.
 //
-// The ground's temperature is the heat equation round each borehole (`makeGround`), added up on the cut plane: the year
-// takes CYCLE seconds, so the soil's real diffusivity, 0.45–0.7 × 10⁻⁶ m²/s, is 0.5–0.8 m² per second here. The fluid in a
-// borehole is colder than the ground while its side is in winter (the heat pumps take heat out) and warmer in summer (they
-// put it back).
+// The water that comes up is the season's (amber in winter, a clear pale blue in summer); what goes back down to the ground
+// is the other way about and fainter, for it leaves its warmth in the building in winter and takes the building's in summer.
+// Three readings stand beside the picture: outdoors, which moves, and the rooms and the ground, which do not.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
@@ -21,212 +22,101 @@ import { clamp, ease } from './depth-cam.js';
 
 const STEM = 'renew-year';
 
+/** a reading's place in the photograph, its px: the baseline, between which two places it may stand and against which it does */
+type Place = { y: number; from: number; to: number; at: 'from' | 'to' | 'middle' };
 /** the places in the two photographs, their px */
 type Geo = {
 	w: number;
 	h: number;
-	/** px to a metre on the cut plane */
-	m: number;
 	/** the outdoors ends here (the `when` map's height, and past the winter picture's last row) */
 	low: number;
-	/** the rooms, left to right and top to bottom, between the cut faces */
-	cols: readonly (readonly [number, number])[];
-	rows: readonly (readonly [number, number])[];
-	/** the ground's top (the lawn's cut edge), the building's lowest slab and the plant room set into it */
-	soil: number;
-	slab: readonly [number, number, number];
-	cellar: readonly [number, number, number];
-	/** the boreholes' middles, the top of their fill, and the two pipes that join them (x from the outer one to the wall) */
-	holes: readonly number[];
-	top: number;
-	head: readonly [number, number];
-	runs: readonly (readonly [number, number])[];
-	/** the pipes themselves, which keep their own colour: a borehole's two legs, from its middle, and the joining pipes' rows */
-	legs: readonly (readonly [number, number])[];
-	pipes: readonly (readonly [number, number])[];
+	/** the top of the highest rooms: no pipe and no room lies above it */
+	high: number;
+	/** the readings: the sky on either side of the top floor, and the soil between the boreholes and the plant room */
+	outside: Place;
+	rooms: Place;
+	ground: Place;
 };
 const GEO: Record<FrameId, Geo> = {
 	L: {
 		w: 2336,
 		h: 1752,
-		m: 61.5,
 		low: 1079,
-		cols: [[553, 828], [839, 1104], [1232, 1497], [1508, 1784]],
-		rows: [[391, 597], [619, 823], [846, 1052]],
-		soil: 1058,
-		slab: [553, 1783, 1073],
-		cellar: [762, 1573, 1362],
-		holes: [202, 313, 424, 1912, 2023, 2133],
-		top: 1200,
-		head: [1134, 1155],
-		runs: [[193, 780], [1556, 2143]],
-		legs: [[-13, -5], [5.5, 13.5]],
-		pipes: [[1131, 1139.5], [1151, 1159.5]]
+		high: 391,
+		outside: { y: 432, from: 0, to: 524, at: 'to' },
+		rooms: { y: 432, from: 1813, to: 2336, at: 'from' },
+		ground: { y: 1268, from: 456, to: 746, at: 'middle' }
 	},
 	V: {
 		w: 1817,
 		h: 2272,
-		m: 58.6,
 		low: 1390,
-		cols: [[324, 585], [595, 847], [969, 1221], [1232, 1494]],
-		rows: [[735, 930], [951, 1147], [1168, 1364]],
-		soil: 1371,
-		slab: [323, 1494, 1385],
-		cellar: [522, 1295, 1661],
-		holes: [104, 210, 1607, 1713],
-		top: 1505,
-		head: [1444, 1463],
-		runs: [[94, 540], [1277, 1723]],
-		legs: [[-13, -4], [5, 13]],
-		pipes: [[1440, 1448.5], [1459, 1467.5]]
+		high: 735,
+		outside: { y: 768, from: 0, to: 302, at: 'to' },
+		rooms: { y: 768, from: 1515, to: 1817, at: 'from' },
+		ground: { y: 1640, from: 244, to: 510, at: 'middle' }
 	}
 };
 
-/** a year, s */
-const CYCLE = 28;
-/** where the season's front stands (0–1 across the picture) at what second: in to the middle, a while there, and on */
-const RUN = [
-	[0, -0.46, 0.3],
-	[3.4, 0.462, 0.018],
-	[7.4, 0.511, 0.018],
-	[11.1, 1.46, 0.3]
-] as const;
-/** winter sets out, and summer after it */
-const WINTER = 0.8;
-const SUMMER = 14.9;
-/** the still (reduced motion): the two seasons side by side, the winter side's ground gone cold */
-const STILL_T = WINTER + 6.8;
+/** a year, s: winter sets out at once and summer half-way through */
+const CYCLE = 22;
+const SUMMER = 11;
+/** the season's front: how much of the picture it crosses in a second, how far before the picture's edge it sets out, and where it is through */
+const PACE = 0.33;
+const BEFORE = 0.16;
+const PAST = 1.4;
+/** the season's water sets out from the foot of the boreholes so long after the weather, s */
+const LATE = 0.6;
+/** the still (reduced motion): whole winter, the warmth come to every room */
+const STILL_T = 8;
 /** out of sight for so long, the year begins again when the picture is next seen */
 const GAP = 1;
+/** the year waits so long for the pictures of the pipes, s, and goes on without them */
+const PATIENCE = 2.5;
 /** where the picture is looked for (is it this scene that is seen, or another over it?) */
 const SIGHT = [[0.5, 0.6], [0.2, 0.4], [0.8, 0.4], [0.2, 0.85], [0.8, 0.85], [0.5, 0.1], [0.5, 0.97]] as const;
 
-/** the front s seconds after it set out (a cubic through RUN, each point with its own speed) */
-const front = (s: number) => {
-	if (s <= 0) return RUN[0][1];
-	for (let i = 1; i < RUN.length; i++) {
-		const [t1, f1, v1] = RUN[i];
-		if (s > t1) continue;
-		const [t0, f0, v0] = RUN[i - 1];
-		const d = t1 - t0;
-		const k = (s - t0) / d;
-		const k2 = k * k;
-		const k3 = k2 * k;
-		return (2 * k3 - 3 * k2 + 1) * f0 + (k3 - 2 * k2 + k) * d * v0 + (3 * k2 - 2 * k3) * f1 + (k3 - k2) * d * v1;
-	}
-	return RUN[RUN.length - 1][1];
-};
-/** how long after setting out the front is at x */
-const arrival = (x: number) => {
-	let a = 0;
-	let b: number = RUN[RUN.length - 1][0];
-	for (let i = 0; i < 24; i++) {
-		const c = (a + b) / 2;
-		if (front(c) < x) a = c;
-		else b = c;
-	}
-	return b;
-};
-/** how much winter it is at x (0–1), `late` seconds after the front, over `take` seconds */
-const winterAt = (at: number, t: number, late: number, take: number) => ease((t - WINTER - at - late) / take) * (1 - ease((t - SUMMER - at - late) / take));
+// ── the water
 
-// ── the ground
+/** the seconds the `flow` map's 256 steps span */
+const SPAN = 6;
+/** the roles in the `flow` map (blue, in fifties): 1 up from the ground, 2 down to it, 3 out to the rooms, 4 back from them, 5 a room */
+const DOWN = 2;
+const ROOM = 5;
+/** how much of its colour each of them has, by role: the water coming up and going out leads, the rest is quiet */
+const SHARE = [0, 1, 0.42, 1, 0.42, 1];
+/** the new water comes up over so long in a pipe, s; what was there begins to go so long before it, and is gone in so long */
+const COME = 0.45;
+const AHEAD = 0.55;
+const GO = 0.4;
+/** a room turns over so long, s */
+const COME_ROOM = 1.3;
+/** the swell along the water: s for one to pass, how much of the colour stays between two, and how much of its length is the rise */
+const SWELL = 2.6;
+const REST = 0.58;
+const HEAD = 0.2;
 
-/** a cell of the picture of it, m */
-const CELL = 0.125;
-const STEP = 1 / 60;
-/** the rings round a borehole: how wide, m, and how many */
-const RING = 0.2;
-const RINGS = 50;
-/** m²/s of the picture's own time, by depth under the lawn (m): topsoil, the stony earth, the sand and gravel, the dense ground */
-const SOIL = [[1.2, 0.5], [3.1, 0.62], [5.4, 0.52], [99, 0.78]] as const;
-/** two soils meet, and the boreholes' warmth ends above their fill, over so much, m */
-const MEET = 0.35;
-const TOP = 0.42;
-/** how fast the innermost ring takes the fluid's temperature, 1/s */
-const BORE = 60;
-/** the soil's colour turns as far as its temperature goes, times this */
-const GAIN = 1.25;
-/** the boreholes' fill, pale and smooth, turns less than the soil: half its width, px of the photograph, and how much of its own colour it keeps */
-const FILL = 21;
-const PALE = 0.66;
+// ── the readings
 
-/** the ground's temperature on the cut plane, 1 the fluid's in summer, −1 in winter, 0 the undisturbed ground */
-const makeGround = (g: Geo) => {
-	const c = CELL * g.m;
-	const nx = Math.ceil(g.w / c);
-	const ny = Math.ceil((g.h - g.soil) / c) + 1;
-	const apart = (a: number, b: number) => Math.abs(a - b) / g.m / RING - 0.5;
-	/** at so many rings from the borehole */
-	const read = (T: Float32Array, u: number) => {
-		if (u <= 0) return T[0];
-		if (u >= RINGS - 1) return 0;
-		const i = Math.floor(u);
-		return T[i] + (T[i + 1] - T[i]) * (u - i);
-	};
-	/** a borehole in each soil, ring by ring, and when the season comes to it */
-	const holes = g.holes.map((x) => ({ x, at: arrival(x / g.w), T: SOIL.map(() => new Float32Array(RINGS)) }));
-	const step = (t: number) => {
-		SOIL.forEach(([, a], l) => {
-			// what the others have done to the ground here
-			const rest = holes.map((h) => holes.reduce((s, o) => (o === h ? s : s + read(o.T[l], apart(o.x, h.x))), 0));
-			const k = (a * STEP) / (RING * RING);
-			holes.forEach((h, n) => {
-				const T = h.T[l];
-				// the heat through each ring's outer face, from the borehole outward; the ground far off stays as it is
-				let q = 0;
-				for (let i = 0; i < RINGS; i++) {
-					const go = (i + 1) * (T[i] - (i < RINGS - 1 ? T[i + 1] : 0));
-					T[i] += (k * (q - go)) / (i + 0.5);
-					q = go;
-				}
-				T[0] = (T[0] + BORE * STEP * (1 - 2 * winterAt(h.at, t, 0, 1.1) - rest[n])) / (1 + BORE * STEP);
-			});
-		});
-	};
-	// two years run through beforehand: the ground remembers the last ones
-	for (let s = -2 * CYCLE * 60; s < 0; s++) step((s + 2 * CYCLE * 60) % (CYCLE * 60) * STEP);
-	const first = holes.map((h) => h.T.map((T) => T.slice()));
-	let steps = 0;
-
-	/** each row's two soils and how much of the second, and how much of the boreholes' warmth there is */
-	const rows = Array.from({ length: ny }, (_, j) => {
-		const y = (j + 0.5) * CELL;
-		const l = SOIL.findIndex(([d]) => y < d + MEET);
-		return { l, w: l < SOIL.length - 1 ? clamp((y - SOIL[l][0] + MEET) / (2 * MEET)) : 0, deep: 1 / (1 + Math.exp(-(y - (g.top - g.soil) / g.m) / TOP)) };
-	});
-	const across = SOIL.map(() => new Float32Array(nx));
-	const all = new Float32Array(nx * ny);
-	return {
-		nx,
-		ny,
-		c,
-		T() {
-			across.forEach((A, l) => {
-				for (let i = 0; i < nx; i++) A[i] = holes.reduce((s, h) => s + read(h.T[l], apart(h.x, (i + 0.5) * c)), 0);
-			});
-			rows.forEach(({ l, w, deep }, j) => {
-				const [A, B] = [across[l], across[Math.min(l + 1, SOIL.length - 1)]];
-				for (let i = 0; i < nx; i++) all[j * nx + i] = (A[i] + (B[i] - A[i]) * w) * deep;
-			});
-			return all;
-		},
-		/** to a second of the year (from its beginning if that is behind) */
-		to(t: number) {
-			const want = Math.round(t / STEP);
-			if (want < steps) {
-				holes.forEach((h, n) => h.T.forEach((T, l) => T.set(first[n][l])));
-				steps = 0;
-			}
-			for (; steps < want; steps++) step(steps * STEP);
-		},
-		/** the year is over: the next goes on from the ground it left */
-		wrap() {
-			steps -= CYCLE * 60;
-		}
-	};
-};
-type Ground = ReturnType<typeof makeGround>;
+/** as the exergy scene writes its own (exergy.ts), and the same in pale over the dark soil */
+const face = (size: number) => `500 ${size}px "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, monospace`;
+const INK = 'rgba(23,24,27,0.78)';
+const PALE = 'rgba(250,247,241,0.92)';
+const LARGE = 15;
+const SMALL = 11;
+/** px a reading keeps from the frame's edge */
+const EDGE = 8;
+/** °C: a hot summer day and a cold winter one of a temperate climate; a room; the ground below the seasons' reach, about the year's mean air */
+const HOT = 31;
+const COLD = -8;
+const WITHIN = 22;
+const UNDER = 15;
+/** the outdoor one goes with the season where it stands, on the left: it sets out so long after the weather, and is there in so long, s */
+const FEEL = 0.1;
+const FALL = 2.1;
+const NAMES = { en: ['Outside', 'Rooms', 'Ground'], ko: ['바깥', '방', '땅'] } as const;
+/** a figure in three places, so that nothing beside it moves as it changes */
+const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}°`.padStart(3, ' ');
 
 const canvasOf = (w: number, h: number, read = false) => {
 	const c = document.createElement('canvas');
@@ -237,32 +127,38 @@ const canvasOf = (w: number, h: number, read = false) => {
 	return { c, x };
 };
 type Sheet = ReturnType<typeof canvasOf>;
+/** a canvas gives its memory back at once when it has no size to speak of */
+const drop = (...all: (Sheet | undefined)[]) => {
+	for (const s of all) if (s) s.c.width = s.c.height = 1;
+};
+
+/** the masks' px on the pipes, or in the rooms: which, how late the water comes, where in the swell, and its role */
+type Cells = { at: Uint32Array; late: Uint8Array; swell: Uint8Array; role: Uint8Array };
 
 /** the year goes on where it was when the stage makes a new painter on the same canvas (another language, a turn of the screen) */
-const YEARS = new WeakMap<HTMLCanvasElement, { t: number; last: number; away: number }>();
+const YEARS = new WeakMap<HTMLCanvasElement, { t: number; run: number; last: number; away: number }>();
 
 /** a step from 0 to 1 in 256 parts, the ease of a place turning */
 const TURN = new Uint8ClampedArray(256).map((_, i) => Math.round(255 * ease(i / 255)));
 
-export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
+export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) => {
 	const g = GEO[frame];
 	const canvas = ctx.canvas;
 	const me = claimAI(canvas);
 	const active = () => ownsAI(canvas, me);
-	const year = YEARS.get(canvas) ?? { t: 0, last: -1, away: Infinity };
+	const year = YEARS.get(canvas) ?? { t: 0, run: 0, last: -1, away: Infinity };
 	YEARS.set(canvas, year);
 	let view: View | undefined;
 	let dpr = 1;
+	/** the picture stands still: nothing draws it again by itself */
+	let resting = false;
 
 	const winter = makePlate(frame, STEM, 'winter', active, () => again());
-	const warm = makePlate(frame, STEM, 'warm', active, () => again());
 	const when = makePlate(frame, STEM, 'when', active, () => again());
+	const warm = makePlate(frame, STEM, 'warm', active, () => again());
+	const cool = makePlate(frame, STEM, 'cool', active, () => again());
+	const flow = makePlate(frame, STEM, 'flow', active, () => again());
 	const shown = stagePhoto(canvas, frame, STEM, active, () => again());
-	const photo = () => canvas.parentElement?.querySelector<HTMLImageElement>(`img.${frame}`) ?? null;
-
-	let ground: Ground | undefined;
-
-	const rooms = g.cols.flatMap(([x0, x1]) => g.rows.map(([y0, y1], r) => ({ x0, x1, y0, y1, at: arrival((x0 + x1) / 2 / g.w), late: 0.1 + 0.16 * r })));
 
 	// what is laid over the photograph, each kept as it is until it changes
 	/** outdoors: the winter picture at the box's size, the season's map at one part to a CSS px, and the two together */
@@ -270,55 +166,55 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 	let mask: Sheet | undefined;
 	let out: Sheet | undefined;
 	let map: { w: number; h: number; from: Float32Array[]; per: Float32Array; lo: Float32Array[]; hi: Float32Array[]; px: ImageData } | undefined;
-	/** the ground: its picture gone cool and gone warm, the field, and the two as the field says */
-	let cold: Sheet | undefined;
-	let mild: Sheet | undefined;
-	let field: Sheet[] | undefined;
-	let half: Sheet | undefined;
-	let earth: Sheet | undefined;
 	let had = '';
 	/** the front the outdoors was last drawn for */
 	let drawn: { back: boolean; f: number } | undefined;
-	let lamps = '';
-	let count = 0;
-	/** the lit rooms come up once their picture is in, however late */
+	/** the pipes and the rooms, warm and cool: a mask for each (WebKit loses the first of two pictures put on one small
+	 *  canvas and drawn from it in one frame), and its picture let in through it */
+	let lit: { mask: Sheet; px: ImageData; sheet: Sheet }[] | undefined;
+	/** where in the box they begin, CSS px from its top */
+	let top = 0;
+	let pipes: Cells | undefined;
+	let rooms: Cells | undefined;
+	let laid = '';
+	/** how the rooms were last drawn: they change only while the season's water comes to them */
+	let settled = '';
+	/** the pipes and the rooms come up softly once their pictures are in, however late */
 	let glow = 0;
-	/** the moment the ground was last drawn for */
-	let soiled = -1;
-	/** a canvas gives its memory back at once when it has no size to speak of */
-	const clear = () => {
-		for (const s of [snow, mask, out, cold, mild, half, earth, ...(field ?? [])]) if (s) s.c.width = s.c.height = 1;
+	let waited = 0;
+	const dropOutdoors = () => {
+		drop(snow, mask, out);
 		had = '';
 	};
+	const dropPipes = () => {
+		drop(...(lit ?? []).flatMap((s) => [s.mask, s.sheet]));
+		lit = undefined;
+		laid = '';
+	};
 
-	/** the box's px (device) of a place in the photograph */
-	const X = (x: number) => (view!.ox + (x / g.w) * view!.dw) * dpr;
-	const Y = (y: number) => (view!.oy + (y / g.h) * view!.dh) * dpr;
+	/** what a layer was made for: the box, and the pictures as large as they have come in */
+	const made = (v: View, ...ims: HTMLImageElement[]) => [canvas.width, canvas.height, v.ox, v.oy, v.dw, ...ims.map((im) => im.src)].join();
 
-	/** everything that depends on the box or on a picture that has come in */
-	const lay = () => {
-		const [wi, wh, im] = [winter.img(), when.img(), photo()];
-		if (!view || !wi || !wh || !im || !shown()) return false;
-		const key = [canvas.width, canvas.height, view.ox, view.oy, view.dw, wi.src, wh.src, im.currentSrc].join();
+	/** the outdoors, as the box and the pictures now are */
+	const layOutdoors = (v: View) => {
+		const [wi, wh] = [winter.img(), when.img()];
+		if (!wi || !wh) return false;
+		const key = made(v, wi, wh);
 		if (key === had) return true;
-		clear();
+		dropOutdoors();
 		const [W, H] = [canvas.width, canvas.height];
-		const [dw, dh] = [view.dw * dpr, view.dh * dpr];
-
-		// outdoors
-		const low = clamp(Math.ceil(Y(g.low)), 1, H);
+		const low = clamp(Math.ceil((v.oy + (g.low / g.h) * v.dh) * dpr), 1, H);
 		snow = canvasOf(W, low);
-		snow.x.drawImage(wi, view.ox * dpr, view.oy * dpr, dw, dh);
+		snow.x.drawImage(wi, v.ox * dpr, v.oy * dpr, v.dw * dpr, v.dh * dpr);
 		out = canvasOf(W, low);
-		const [mw, mh] = [Math.ceil(view.W), Math.ceil(low / dpr)];
+		const [mw, mh] = [Math.ceil(v.W), Math.ceil(low / dpr)];
 		mask = canvasOf(mw, mh, true);
 		const read = canvasOf(mw, mh, true);
 		const th = wh.naturalHeight / 3;
 		const tall = ((th / wh.naturalWidth) * g.w) / g.h;
 		const layer = (j: number) => {
-			// the map ends with the lawn: under it, its last row
 			read.x.clearRect(0, 0, mw, mh);
-			read.x.drawImage(wh, 0, j * th, wh.naturalWidth, th, view!.ox, view!.oy, view!.dw, view!.dh * tall);
+			read.x.drawImage(wh, 0, j * th, wh.naturalWidth, th, v.ox, v.oy, v.dw, v.dh * tall);
 			return read.x.getImageData(0, 0, mw, mh).data;
 		};
 		const from = [new Float32Array(mw * mh), new Float32Array(mw * mh)];
@@ -328,56 +224,63 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 		const wide = layer(2);
 		for (let p = 0; p < mw * mh; p++) per[p] = 1 / Math.max(0.01, (wide[4 * p] / 255) * 0.4);
 		for (const d of [0, 1]) {
-			const v = layer(d);
+			const k = layer(d);
 			for (let j = 0, p = 0; j < mh; j++)
 				for (let i = 0; i < mw; i++, p++) {
 					const w = 1 / per[p];
-					const a = (i + 0.5 - view.ox) / view.dw + (v[4 * p] / 255) * 0.6 - 0.3 - w / 2;
+					const a = (i + 0.5 - v.ox) / v.dw + (k[4 * p] / 255) * 0.6 - 0.3 - w / 2;
 					from[d][p] = a;
 					if (a < lo[d][i]) lo[d][i] = a;
 					if (a + w > hi[d][i]) hi[d][i] = a + w;
 				}
 		}
-		read.c.width = read.c.height = 1;
+		drop(read);
 		map = { w: mw, h: mh, from, per, lo, hi, px: mask.x.createImageData(mw, mh) };
 		drawn = undefined;
-
-		// the ground: the photograph's own soil, its colour turned a little and its grain kept
-		const y0 = Math.floor(Y(g.soil));
-		const eh = Math.max(1, H - y0);
-		const tone = (hue: string, much: number, light: string, lit: number) => {
-			const s = canvasOf(W, eh);
-			s.x.drawImage(im, view!.ox * dpr, view!.oy * dpr - y0, dw, dh);
-			for (const [c, a, op] of [[hue, much, 'color'], [light, lit, 'soft-light']] as const) {
-				s.x.globalCompositeOperation = op;
-				s.x.globalAlpha = a;
-				s.x.fillStyle = c;
-				s.x.fillRect(0, 0, W, eh);
-			}
-			s.x.globalAlpha = 1;
-			s.x.globalCompositeOperation = 'source-over';
-			return s;
-		};
-		cold = tone('#5f8098', 0.64, '#e0ecf5', 0.32);
-		mild = tone('#a26f49', 0.5, '#ffe2c8', 0.24);
-		half = canvasOf(W, eh);
-		earth = canvasOf(W, eh);
-		// what is drawn larger on them is the soft field alone
-		half.x.imageSmoothingQuality = earth.x.imageSmoothingQuality = 'low';
-		ground ??= makeGround(g);
-		// one for each: WebKit loses the first of two pictures put on one small canvas and drawn from it in one frame
-		field = [canvasOf(ground.nx, ground.ny, true), canvasOf(ground.nx, ground.ny, true)];
 		had = key;
-		lamps = '';
-		count = 0;
 		return true;
 	};
 
-	/** the outdoors with the season's front at f, only where it has moved since it was last drawn */
-	const weather = (t: number) => {
+	/** the pipes and the rooms, as the box and the pictures now are */
+	const layPipes = (v: View) => {
+		const [wa, co, fl] = [warm.img(), cool.img(), flow.img()];
+		if (!wa || !co || !fl) return false;
+		const key = made(v, wa, co, fl);
+		if (key === laid) return true;
+		dropPipes();
+		top = Math.max(0, Math.floor(v.oy + (g.high / g.h) * v.dh) - 1);
+		const [w, h] = [Math.ceil(v.W), Math.max(1, Math.ceil(v.H) - top)];
+		const read = canvasOf(w, h, true);
+		// a place's own numbers, never a mixture of two places'
+		read.x.imageSmoothingEnabled = false;
+		read.x.drawImage(fl, v.ox, v.oy - top, v.dw, v.dh);
+		const data = read.x.getImageData(0, 0, w, h).data;
+		drop(read);
+		const cells = (room: boolean): Cells => {
+			const at: number[] = [];
+			for (let p = 0; p < 4 * w * h; p += 4) {
+				const role = Math.round(data[p + 2] / 50);
+				if (role && (role === ROOM) === room) at.push(p);
+			}
+			const all = (c: number) => Uint8Array.from(at, (p) => data[p + c]);
+			return { at: Uint32Array.from(at, (p) => p + 3), late: all(0), swell: all(1), role: all(2).map((b) => Math.round(b / 50)) };
+		};
+		pipes = cells(false);
+		rooms = cells(true);
+		lit = [0, 1].map(() => {
+			const m = canvasOf(w, h, true);
+			return { mask: m, px: m.x.createImageData(w, h), sheet: canvasOf(canvas.width, canvas.height - Math.round(top * dpr)) };
+		});
+		settled = '';
+		laid = key;
+		return true;
+	};
+
+	/** the outdoors with the season's front where it is now, only where it has moved since it was last drawn */
+	const weather = (v: View, t: number) => {
 		const summer = t >= SUMMER;
-		const f = front(t - (summer ? SUMMER : WINTER));
-		if (!map || !mask || !out || !snow || (drawn && drawn.back === summer && drawn.f === f)) return false;
+		const f = Math.min(PAST, clamp(-v.ox / v.dw) - BEFORE + PACE * (t - (summer ? SUMMER : 0)));
+		if (!map || !mask || !out || !snow || (drawn && drawn.back === summer && drawn.f === f)) return;
 		const d = summer ? 1 : 0;
 		// the columns still turning, or done turning since
 		let [a, b] = [0, map.w];
@@ -387,15 +290,15 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 			while (b > a && (map.hi[d][b - 1] < f0 || map.lo[d][b - 1] > f1)) b--;
 		}
 		drawn = { back: summer, f };
-		if (b <= a) return false;
+		if (b <= a) return;
 		const { from, per, px, w, h } = map;
 		const start = from[d];
 		const data = px.data;
 		for (let j = 0; j < h; j++)
 			for (let i = a, p = j * w + a; i < b; i++, p++) {
 				const k = (f - start[p]) * per[p];
-				const v = k <= 0 ? 0 : k >= 1 ? 255 : TURN[(k * 255) | 0];
-				data[4 * p + 3] = summer ? 255 - v : v;
+				const on = k <= 0 ? 0 : k >= 1 ? 255 : TURN[(k * 255) | 0];
+				data[4 * p + 3] = summer ? 255 - on : on;
 			}
 		mask.x.putImageData(px, 0, 0, a, 0, b - a, h);
 		// whole device px, so the edge of what is drawn again leaves no line
@@ -410,91 +313,109 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 		o.globalCompositeOperation = 'source-in';
 		o.drawImage(snow.c, 0, 0);
 		o.restore();
-		return true;
 	};
 
-	/** the ground as warm as it is now */
-	const soil = () => {
-		if (!ground || !field || !half || !earth || !cold || !mild) return;
-		const T = ground.T();
-		const [fw, fh] = [ground.nx, ground.ny];
-		const px = field[0].x.createImageData(fw, fh);
-		const y0 = Math.floor(Y(g.soil));
-		const cell = (ground.c / g.w) * view!.dw * dpr;
-		const e = earth.x;
-		// the one is made in place, the other beside it and laid over
-		for (const [sign, tone, f, { x: s, c }] of [[-1, cold, field[0], earth], [1, mild, field[1], half]] as const) {
-			let some = 0;
-			for (let p = 0; p < fw * fh; p++) some |= px.data[4 * p + 3] = Math.round(255 * clamp(T[p] * sign * GAIN));
-			if (!some && s !== e) continue;
-			f.x.putImageData(px, 0, 0);
+	// this frame's tables, by the `flow` map's steps: how much warm water there is, and how much cool, in a pipe and in a
+	// room so late, and how strong the swell is so far along
+	const pipeAt = [new Float32Array(256), new Float32Array(256)];
+	const roomAt = [new Float32Array(256), new Float32Array(256)];
+	const swellAt = new Float32Array(256);
+
+	/** the pipes and the rooms with the water where it is now */
+	const water = (v: View, t: number) => {
+		const plates = [warm.img(), cool.img()];
+		if (!lit || !pipes || !rooms) return;
+		const gone = (u: number) => ease((u + AHEAD) / GO);
+		for (let i = 0; i < 256; i++) {
+			const s = LATE + (i / 255) * SPAN;
+			const [winterFor, summerFor] = [t - s, t - SUMMER - s];
+			pipeAt[0][i] = glow * (ease(winterFor / COME) - gone(summerFor));
+			pipeAt[1][i] = glow * (1 - gone(winterFor) + ease(summerFor / COME));
+			roomAt[0][i] = glow * (ease(winterFor / COME_ROOM) - ease(summerFor / COME_ROOM));
+			roomAt[1][i] = glow - roomAt[0][i];
+			const x = (((year.run / SWELL - i / 256) % 1) + 1) % 1;
+			swellAt[i] = REST + (1 - REST) * (x < HEAD ? ease(x / HEAD) : 1 - ease((x - HEAD) / (1 - HEAD)));
+		}
+		// all rooms as they were last drawn: the first to turn and the last stand alike, and as they did
+		const state = `${roomAt[0][0]} ${glow}`;
+		const still = state === settled;
+		settled = roomAt[0][0] === roomAt[0][255] ? state : '';
+		lit.forEach(({ mask: m, px, sheet: { x: s } }, k) => {
+			const { at, late, swell, role } = pipes!;
+			// a pipe has the season's water, or on the way down to the ground the other season's
+			const [own, other] = [pipeAt[k], pipeAt[1 - k]];
+			for (let i = 0; i < at.length; i++) px.data[at[i]] = 255 * SHARE[role[i]] * (role[i] === DOWN ? other : own)[late[i]] * swellAt[swell[i]];
+			if (!still) for (let i = 0; i < rooms!.at.length; i++) px.data[rooms!.at[i]] = 255 * roomAt[k][rooms!.late[i]];
+			m.x.putImageData(px, 0, 0);
 			s.globalCompositeOperation = 'copy';
-			s.drawImage(f.c, X(0), Y(g.soil) - y0, fw * cell, fh * cell);
+			s.drawImage(m.c, 0, 0, m.c.width * dpr, m.c.height * dpr);
 			s.globalCompositeOperation = 'source-in';
-			s.drawImage(tone.c, 0, 0);
-			s.globalCompositeOperation = 'source-over';
-			if (s !== e) e.drawImage(c, 0, 0);
-		}
-		// not over the pipes: their colour is their own, as the concrete's is
-		const off = (x0: number, x1: number, a: number, b: number) => e.clearRect(X(x0), a - y0, X(x1) - X(x0), b - a);
-		for (const x of g.holes) for (const [a, b] of g.legs) off(x + a, x + b, Y(g.head[0]), y0 + earth.c.height);
-		for (const [x0, x1] of g.runs) for (const [a, b] of g.pipes) off(x0, x1, Y(a), Y(b));
-		e.globalCompositeOperation = 'destination-out';
-		for (const x of g.holes) {
-			const [x0, x1] = [X(x - FILL - 2), X(x + FILL + 2)];
-			const soft = e.createLinearGradient(x0, 0, x1, 0);
-			for (const [at, a] of [[0, 0], [0.1, PALE], [0.9, PALE], [1, 0]]) soft.addColorStop(at, `rgba(0,0,0,${a})`);
-			e.fillStyle = soft;
-			e.fillRect(x0, Y(g.top) - y0, x1 - x0, earth.c.height);
-		}
-		e.globalCompositeOperation = 'source-over';
-		const [a, b, y] = g.cellar;
-		e.clearRect(Math.round(X(a)), 0, Math.round(X(b)) - Math.round(X(a)), Math.round(Y(y)) - y0);
-		e.clearRect(Math.round(X(g.slab[0])), 0, Math.round(X(g.slab[1])) - Math.round(X(g.slab[0])), Math.round(Y(g.slab[2])) - y0);
+			s.drawImage(plates[k]!, v.ox * dpr, v.oy * dpr - Math.round(top * dpr), v.dw * dpr, v.dh * dpr);
+		});
 	};
 
-	const draw = (force = false) => {
+	/** The readings in their places, all three alike: a name and its figure in a line, as large as the narrowest place
+	 *  lets it be; the name over the figure where even the smallest has no room for that; or the figures alone. */
+	const readings = (v: View, t: number) => {
+		const cold = ease((t - FEEL) / FALL) - ease((t - SUMMER - FEEL) / FALL);
+		const names = NAMES[lang];
+		const all = [
+			{ ...g.outside, name: names[0], figure: degrees(Math.round(HOT + (COLD - HOT) * cold)), ink: INK },
+			{ ...g.rooms, name: names[1], figure: degrees(WITHIN), ink: INK },
+			{ ...g.ground, name: names[2], figure: degrees(UNDER), ink: PALE }
+		].map((r) => ({ ...r, x0: Math.max(EDGE, v.ox + (r.from / g.w) * v.dw), x1: Math.min(v.W - EDGE, v.ox + (r.to / g.w) * v.dw), base: v.oy + (r.y / g.h) * v.dh }));
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.textBaseline = 'alphabetic';
+		type Reading = (typeof all)[number];
+		const wide = (s: string) => ctx.measureText(s).width;
+		const fits = (of: (r: Reading) => string) => all.every((r) => wide(of(r)) <= r.x1 - r.x0);
+		const whole = (r: Reading) => `${r.name} ${r.figure}`;
+		let size = LARGE;
+		ctx.font = face(size);
+		while (size > SMALL && !fits(whole)) ctx.font = face(--size);
+		const line = fits(whole);
+		const named = line || fits((r) => r.name);
+		const pitch = Math.round(size * 1.35);
+		for (const r of all) {
+			const lines = line ? [whole(r)] : named ? [r.name, r.figure] : [r.figure];
+			const over = (lines.length - 1) * pitch;
+			// one the frame would cut is left out rather than cut
+			if (r.base - over < size || r.base > v.H - EDGE || wide(r.figure) > r.x1 - r.x0) continue;
+			ctx.fillStyle = r.ink;
+			lines.forEach((l, n) => {
+				const w = wide(l);
+				// a figure of one digit leaves its spare place at the end, not between the name and itself
+				ctx.fillText(l.replace('  ', ' '), r.at === 'to' ? r.x1 - w : r.at === 'from' ? r.x0 : (r.x0 + r.x1 - w) / 2, r.base - over + n * pitch);
+			});
+		}
+	};
+
+	const draw = () => {
 		if (!active()) return;
-		if (!view || view.W < 2 || view.H < 2 || !lay()) {
-			ctx.save();
-			ctx.setTransform(1, 0, 0, 1, 0, 0);
-			ctx.clearRect(0, 0, canvas.width, canvas.height);
-			ctx.restore();
-			return;
-		}
-		const t = year.t;
-		let changed = weather(t) || force;
-		const on = rooms.map((r) => glow * winterAt(r.at, t, r.late, 0.85));
-		const now = on.map((a) => a.toFixed(3)).join();
-		if (now !== lamps) {
-			lamps = now;
-			changed = true;
-		}
-		// the ground is slow: a few times a second
-		if (force || (count++ % 4 === 0 && t !== soiled)) {
-			ground!.to(t);
-			soil();
-			soiled = t;
-			changed = true;
-		}
-		if (!changed) return;
 		ctx.save();
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
-		ctx.drawImage(earth!.c, 0, Math.floor(Y(g.soil)));
-		ctx.drawImage(out!.c, 0, 0);
-		const im = warm.img();
-		if (im) {
-			const [kx, ky] = [im.naturalWidth / g.w, im.naturalHeight / g.h];
-			rooms.forEach((r, i) => {
-				if (on[i] < 0.004) return;
-				ctx.globalAlpha = on[i];
-				ctx.drawImage(im, r.x0 * kx, r.y0 * ky, (r.x1 - r.x0) * kx, (r.y1 - r.y0) * ky, X(r.x0), Y(r.y0), X(r.x1) - X(r.x0), Y(r.y1) - Y(r.y0));
-			});
+		if (view && view.W >= 2 && view.H >= 2 && shown()) {
+			if (layOutdoors(view)) {
+				weather(view, year.t);
+				ctx.drawImage(out!.c, 0, 0);
+			}
+			if (layPipes(view)) {
+				water(view, year.t);
+				// the two are two parts of one light: where one gives way to the other they add up to the whole
+				const [{ sheet: a }, { sheet: b }] = lit!;
+				a.x.globalCompositeOperation = 'lighter';
+				a.x.drawImage(b.c, 0, 0);
+				ctx.drawImage(a.c, 0, Math.round(top * dpr));
+			}
+			readings(view, year.t);
 		}
 		ctx.restore();
 	};
-	const again = () => draw(true);
+	const again = () => {
+		if (resting) glow = 1;
+		draw();
+	};
 
 	/** whether this picture is what is seen, or another scene lies over it */
 	const inView = () => {
@@ -511,6 +432,12 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 		});
 	};
 
+	// a still drawn before the readings' face has come in is drawn again in it
+	document.fonts?.load(face(LARGE), `−0123456789° ${NAMES[lang].join('')}`).then(
+		() => resting && again(),
+		() => {}
+	);
+
 	return {
 		resize(v) {
 			view = v;
@@ -520,13 +447,13 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 			back.setTransform(1, 0, 0, 1, 0, 0);
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
 			back.restore();
-			winter.want(v, dpr);
-			warm.want(v, dpr);
-			when.want(v, 0);
-			draw(true);
+			for (const p of [winter, warm, cool]) p.want(v, dpr);
+			for (const p of [when, flow]) p.want(v, 0);
+			draw();
 		},
 		frame(now, dt) {
 			if (!view) return;
+			resting = false;
 			// the scene runs a little before it shows, and another can lie over it: the year begins when the picture is
 			// seen, and begins again when it has been out of sight for a while
 			if (year.last >= 0 && now - year.last > GAP) year.away = Infinity;
@@ -535,25 +462,23 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 				if (year.away > GAP) year.t = 0;
 				year.away = 0;
 			} else year.away += dt;
+			if (laid) glow = Math.min(1, glow + dt / 0.6);
+			else if (had) waited += dt;
+			if (year.away > GAP) year.t = 0;
 			// and it waits for its pictures
-			if (warm.img()) glow = Math.min(1, glow + dt / 0.8);
-			if (year.away <= GAP && had) {
-				year.t += dt;
-				if (year.t >= CYCLE) {
-					year.t -= CYCLE;
-					ground?.wrap();
-				}
-			} else if (year.away > GAP) year.t = 0;
+			else if (had && (laid || waited > PATIENCE)) year.t = (year.t + dt) % CYCLE;
+			year.run += dt;
 			draw();
 		},
 		still() {
-			year.t = STILL_T;
-			glow = 1;
-			draw(true);
+			year.t = year.run = STILL_T;
+			resting = true;
+			again();
 		},
 		dispose() {
 			leaveAI(canvas, me);
-			clear();
+			dropOutdoors();
+			dropPipes();
 		}
 	};
 };
