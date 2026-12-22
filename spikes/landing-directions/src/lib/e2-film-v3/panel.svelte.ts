@@ -1,5 +1,5 @@
-// How the small panel beside a frame stands: as the film was made, or one of nine ways chosen by the
-// address (?panel=a…i). As with the looks (tone.svelte.ts), the way stands on the document as an
+// How the small panel beside a frame stands: as the film was made, or one of ten ways chosen by the
+// address (?panel=a…i, r). As with the looks (tone.svelte.ts), the way stands on the document as an
 // attribute, so the page's CSS draws it from the first paint, and the pages read it as state for what
 // the CSS cannot do alone (where the panel goes, whether it folds).
 //   a  bare: no slate; the words and the chart stand on the picture, a soft shade behind them only
@@ -12,7 +12,12 @@
 //   h  veil and short: a slate so thin the picture reads through it whole, the words in their short form
 //   i  one line: the panel laid along the picture's foot in one line, its words short, on a shade that
 //      fades up into the picture
-export const PANELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] as const;
+//   r  by the window: g where it is wide (1200 px up), i where it is not (an unfolded phone, a small tablet,
+//      a phone on its side), and under the picture on a window held upright, its words short throughout
+import { MediaQuery } from 'svelte/reactivity';
+import type { Reading } from './film/types.js';
+
+export const PANELS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'r'] as const;
 export type PanelWay = '' | (typeof PANELS)[number];
 
 /** The attribute on <html> that carries the way for the CSS. */
@@ -37,8 +42,21 @@ export const dropPanel = () => document.documentElement.removeAttribute(PANEL_AT
 /** The head's own lines: the way on the document before anything is drawn. */
 export const EARLY_PANEL = `<script>(function(){var t=new URLSearchParams(location.search).get('panel');if(${JSON.stringify(PANELS)}.indexOf(t)>=0)document.documentElement.setAttribute('${PANEL_ATTR}',t)})()</script>`;
 
+/** r: from this width up the panel has a corner of the picture to itself. */
+const wide = new MediaQuery('(min-width: 1200px)', false);
+
+/** An opening whose panel is drawn small in its own way (?open=j5…, j6…: ReadoutJ5 and those after it) and
+ *  finds the people it marks by where that panel stands: no way moves it or changes it. */
+export const keepsOwn = (open: string, reading: Reading | null) => !!reading?.compact || /^j[5-9]/.test(open);
+
+/** The way one frame's panel stands now: r as the window has it, and as made (`''`) where it keeps its own. */
+export const standOf = (way: PanelWay, own = false): Exclude<PanelWay, 'r'> => (own ? '' : way === 'r' ? (wide.current ? 'g' : 'i') : way);
+
+/** Off the words' line: moved over the picture (b, f), onto a band under it (c) or along its foot (i). */
+export const isOff = (stand: PanelWay) => stand === 'b' || stand === 'c' || stand === 'f' || stand === 'i';
+
 /** The ways whose panel speaks in its short form (film/brief.ts). */
-export const isShort = (way: PanelWay) => way === 'g' || way === 'h' || way === 'i';
+export const isShort = (stand: PanelWay) => stand === 'g' || stand === 'h' || stand === 'i';
 
 /** i: the line lies on the picture, so what stands at the frame's foot (a research area's name) rises
  *  above it; the frame reads `--lying` (its height) off it. */
