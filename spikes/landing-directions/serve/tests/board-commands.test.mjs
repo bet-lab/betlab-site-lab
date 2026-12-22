@@ -89,8 +89,8 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	const deploys = [
 		{ time: '2020-01-01T00:00:00.000Z', finished: '2020-01-01T00:01:00.000Z', by: by('t3/early'), only: [`${at}/zz-new`] },
 		{ time: began, scanned: began, finished: new Date(Date.now() + 1000).toISOString(), by: by('t3/this-one'), only: [] },
-		// at the same time, but another page
-		{ time: began, scanned: began, finished: new Date(Date.now() + 1000).toISOString(), by: by('t3/other'), only: [`${at}/zz-media`] }
+		// at the same time, but another page and a picture of this one
+		{ time: began, scanned: began, finished: new Date(Date.now() + 1000).toISOString(), by: by('t3/other'), only: [`${at}/zz-media`, `${at}/zz-new/poster.jpg`] }
 	];
 	put(home, 'deploys.jsonl', `${deploys.map((d) => JSON.stringify(d)).join('\n')}\nnot json\n`);
 

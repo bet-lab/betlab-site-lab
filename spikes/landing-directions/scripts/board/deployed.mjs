@@ -8,7 +8,7 @@
 //     renamed or removed). A discarded one would hide a new one of the same name, see HUB.md, 「버린 것」.
 // Both are compared with this checkout's lists. It only reads, a board as its page does (GET).
 import { readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { boardProject, existsSync, filesIn, isDir, load, previewDir, savedBoard } from './lib.mjs';
 
 /** The deploys on record, oldest first; a line that cannot be read is passed over. */
@@ -29,35 +29,27 @@ function deploys(home) {
 	});
 }
 
-/** Pages in a folder of the build: how many stand below its own, and when the newest of all was put there. */
-function pagesIn(dir, top = true) {
-	let below = 0;
-	let newest = 0;
-	for (const name of filesIn(dir)) {
-		const at = join(dir, name);
-		if (name === 'index.html') {
-			if (!top) below++;
-			newest = Math.max(newest, statSync(at).ctimeMs);
-		} else if (isDir(at)) {
-			const inner = pagesIn(at, false);
-			below += inner.below;
-			newest = Math.max(newest, inner.newest);
-		}
-	}
-	return { below, newest };
+/** The page at a path of the build and those below it: each one's file (a path in the build) and when it came there. */
+function pagesIn(build, page) {
+	return filesIn(join(build, page)).flatMap((name) => {
+		const at = `${page}/${name}`;
+		if (name === 'index.html') return [{ file: at, put: statSync(join(build, at)).ctimeMs }];
+		return isDir(join(build, at)) ? pagesIn(build, at) : [];
+	});
 }
 
 /**
- * The deploy that last put a page up: the one that was copying it (all pages, or --only this one or a
- * folder above it) when its newest file came there. A file touched some other way since matches none;
- * then the last deploy that names the page. One that names a folder above it says nothing of the page
- * by itself: that checkout may not have had it.
+ * The deploy that last put a page up: the one that was copying its newest file (all pages, or --only
+ * that file or a folder it is in) when that came there. A file touched some other way since matches
+ * none; then the last deploy that names the page or one below it. One that names a folder above it
+ * says nothing of the page by itself: that checkout may not have had it.
  */
 function lastDeploy(records, page, newest) {
 	const at = (t) => new Date(t).getTime();
-	const names = (r) => r.only?.some((o) => o === page || o.startsWith(`${page}/`));
-	const covers = (r) => !r.only?.length || names(r) || r.only.some((o) => page.startsWith(`${o}/`));
-	return records.findLast((r) => at(r.scanned ?? r.time) <= newest && newest <= at(r.finished) && covers(r)) ?? records.findLast(names);
+	const within = (what, folder) => what === folder || what.startsWith(`${folder}/`);
+	const copied = (r) => !r.only?.length || r.only.some((o) => within(newest.file, o));
+	const names = (r) => r.only?.some((o) => within(o, page) && ['', '.html'].includes(extname(o)));
+	return records.findLast((r) => at(r.scanned ?? r.time) <= newest.put && newest.put <= at(r.finished) && copied(r)) ?? records.findLast(names);
 }
 
 const minute = (t) => new Date(t).toLocaleString('sv-SE').slice(0, 16);
@@ -92,10 +84,12 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 
 		lines.push('', `${id} (${kind}) — 보드에 없는 쪽 ${missing.length}개`);
 		for (const slug of missing.sort()) {
-			const { below, newest } = pagesIn(join(build, kind, id, slug));
-			const last = lastDeploy(records, `${kind}/${id}/${slug}`, newest);
-			const when = last ? `${minute(last.finished)} ${last.by?.branch || '(가지 기록 없음)'}` : `${minute(newest)} (배포 기록 없음)`;
-			lines.push(`  ${slug} — ${when}${below ? ` · 속 쪽 ${below}개` : ''}`);
+			const page = `${kind}/${id}/${slug}`;
+			const all = pagesIn(build, page);
+			const newest = all.reduce((a, b) => (b.put > a.put ? b : a));
+			const last = lastDeploy(records, page, newest);
+			const when = last ? `${minute(last.finished)} ${last.by?.branch || '(가지 기록 없음)'}` : `${minute(newest.put)} (배포 기록 없음)`;
+			lines.push(`  ${slug} — ${when}${all.length > 1 ? ` · 속 쪽 ${all.length - 1}개` : ''}`);
 		}
 
 		let items;

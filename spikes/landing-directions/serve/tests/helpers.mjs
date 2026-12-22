@@ -25,15 +25,31 @@ export function put(dir, rel, content) {
 }
 
 /** serve.mjs on a port the system picks, stopped when the test ends. Resolves to its address. */
-export function serve(t, ...args) {
-	const child = spawn(process.execPath, [path.join(app, 'serve/serve.mjs'), '--port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+export const serve = async (t, ...args) => (await start(t, [], args)).base;
+
+/** The same with hold.mjs loaded before it. `so` tells what has happened, `until` waits for some of it. */
+export async function serveHeld(t, ...args) {
+	const { child, base } = await start(t, ['--import', new URL('hold.mjs', import.meta.url).href], args);
+	const so = (say = 'so') =>
+		new Promise((done) => {
+			child.once('message', done);
+			child.send(say);
+		});
+	const until = async (enough) => {
+		while (!enough(await so())) await new Promise((r) => setTimeout(r, 5));
+	};
+	return { base, so, until };
+}
+
+function start(t, node, args) {
+	const child = spawn(process.execPath, [...node, path.join(app, 'serve/serve.mjs'), '--port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
 	t.after(() => child.kill());
 	return new Promise((resolve, reject) => {
 		let out = '';
 		const hear = (d) => {
 			out += d;
 			const m = /^serving .* on (http:\/\/127\.0\.0\.1:\d+)$/m.exec(out);
-			if (m) resolve(m[1]);
+			if (m) resolve({ child, base: m[1] });
 		};
 		child.stdout.on('data', hear);
 		child.stderr.on('data', hear);
