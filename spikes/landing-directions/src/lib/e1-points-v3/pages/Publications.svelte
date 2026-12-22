@@ -11,8 +11,10 @@
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
 	import Choices from '../Choices.svelte';
+	import Kinds from '../Kinds.svelte';
 	import Short from '../Short.svelte';
 	import { getSite, moved } from '../context.js';
+	import { say } from '../copy.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -131,12 +133,16 @@
 </div>
 
 <div class="wrap list" bind:this={list} style:--bar={barHeight ? `${barHeight}px` : undefined}>
+	<!-- in a narrow window, in place of the bar's links: a row that stays over the list -->
+	{#if parts.length}
+		<Kinds label={t.pubKindsNav[lang]} items={parts.map((k) => ({ id: k.id, name: say.kinds[k.id][lang], full: t.pubKinds[k.id][lang] }))} />
+	{/if}
 	{#each parts as k (k.id)}
 		<section class="kind" id={k.id}>
 			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
 			{#each k.years as group (group.year)}
 				<section class="year">
-					<h3>{group.year}</h3>
+					<h3 data-year={group.year}>{group.year}</h3>
 					<ul class="rows">
 						{#each group.items as w (w.title + w.venue)}
 							<WorkRow work={w} {lit} dated={false} />
@@ -259,13 +265,50 @@
 			top: calc(var(--head) + 16px);
 		}
 	}
+	/* The row of kinds (Kinds) heads the list and stays over it, with the year being read: what a link or the
+	   keyboard reaches stops under it (`--line`, the row's height) */
 	@media (max-width: 900px) {
+		.to-kind {
+			display: none;
+		}
+		.bar {
+			padding-bottom: 8px;
+			border-bottom: 0;
+		}
+		.list {
+			--line: 44px;
+			container: pubs / inline-size;
+			padding-top: 0;
+		}
+		.list :global(:where(a[href], button)) {
+			scroll-margin-top: calc(var(--head) + var(--line) + 12px);
+		}
 		.kind {
-			scroll-margin-top: calc(var(--head) + 16px);
+			scroll-margin-top: calc(var(--head) + var(--line) + 20px);
+		}
+		.kind:first-of-type {
+			margin-top: 28px;
 		}
 		.kind .year > h3 {
 			position: static;
 			padding: 0 0 14px;
+		}
+		/* an unfolded phone, a small tablet: the years in a column that stays, as in a wide window */
+		@container pubs (width >= 620px) {
+			.kind .year {
+				grid-template-columns: 96px minmax(0, 1fr);
+			}
+			.kind .year > h3 {
+				position: sticky;
+				top: calc(var(--head) + var(--line) + 4px);
+				padding: 18px 0 14px;
+			}
+		}
+	}
+	/* a phone held sideways: the row does not stay (Kinds) */
+	@media (max-width: 900px) and (max-height: 480px) {
+		.list {
+			--line: 0px;
 		}
 	}
 </style>
