@@ -13,6 +13,7 @@
 	import type { Work } from '#lib/site/works.js';
 	import { getSite } from '../context.js';
 	import Frame from '../Frame.svelte';
+	import Held from '../Held.svelte';
 	import { inkOf } from '../film/index.js';
 	import { thinned } from '../motion.js';
 	import WorkRow from '../WorkRow.svelte';
@@ -275,7 +276,7 @@
 <div class="page" style:--accent={area === 'all' ? undefined : inkOf(area)} {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">Publications</h1>
-		<p class="lead">{t.pubsLead[lang]}</p>
+		<p class="lead"><Held text={t.pubsLead[lang]} loose /></p>
 	</header>
 
 	<!-- The film above the list: the chosen area's frame, its colour coming in as it is chosen; with

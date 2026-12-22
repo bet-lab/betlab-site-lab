@@ -40,7 +40,7 @@
 <div class="page" {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">News &amp; Blog</h1>
-		<p class="lead">{t.newsLead[lang]}</p>
+		<p class="lead"><Held text={t.newsLead[lang]} loose /></p>
 	</header>
 
 	<div class="wrap tools-bar">
