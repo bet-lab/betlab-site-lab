@@ -94,6 +94,28 @@ export function boardTests(engine) {
 			assert.equal(await tab(page), 'studies');
 		});
 
+		it('address: a selected element is brought into view once, without the keyboard', async ({ go }) => {
+			const page = await go('?v=library&sel=k7-miniature:6');
+			await until('the tile is on screen', () =>
+				tile(page, 'k7-miniature:6').evaluate((t) => {
+					const r = t.getBoundingClientRect();
+					const top = document.querySelector('[data-board-v6] header').getBoundingClientRect().bottom;
+					return r.top >= top && r.bottom <= innerHeight;
+				})
+			);
+			assert.equal(await focused(page), 'body');
+			await page.evaluate(() => scrollTo(0, 0));
+			await sleep(700);
+			assert.equal(await page.evaluate(() => scrollY), 0);
+		});
+
+		it('address: a selected element the filters hide does not move the page', async ({ go }) => {
+			const page = await go('?v=library&sel=k7-miniature:6&q=E1');
+			await page.locator('[data-tile]').first().waitFor();
+			await sleep(700);
+			assert.equal(await page.evaluate(() => scrollY), 0);
+		});
+
 		// --- The live view and Back ---
 		it('live view: Back closes it, and moving inside it adds no step', async ({ go }) => {
 			const page = await go('?v=studies');

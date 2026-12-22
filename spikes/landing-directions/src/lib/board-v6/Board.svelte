@@ -285,7 +285,7 @@
 		loadBasket();
 		loadRequestText();
 		ready = true;
-		void board.start();
+		void board.start().then(() => showNamed(fromUrl.sel));
 		return () => {
 			phoneMedia.removeEventListener('change', layout);
 			removeEventListener('popstate', onpop);
@@ -496,6 +496,16 @@
 		if (!t) return;
 		t.focus({ preventScroll: true });
 		t.scrollIntoView({ block: 'nearest' });
+	}
+	/** An address that names an element: its tile is brought into view once, when the board has first been read (not one a
+	 * filter or a folded group hides, nor when the page has been scrolled meanwhile). The keyboard stays where it is. */
+	async function showNamed(id: string) {
+		await tick();
+		if (view !== 'library' || !order.includes(id) || sel[0] !== id || window.scrollY > 0) return;
+		// (instead of the tab's own way back to its top)
+		scrollJob += 1;
+		restoring = '';
+		gridEl?.querySelector(`[data-tile="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' });
 	}
 	function range(a: string, b: string) {
 		const i = order.indexOf(a);
