@@ -19,6 +19,10 @@ export const FRAMES = { L: { w: 2336, h: 1752 }, V: { w: 1817, h: 2272 } } as co
 
 /** the window is taller than wide: the tall frame */
 export const TALL = '(max-aspect-ratio: 1/1)';
+/** how wide the pinned frame is (the landing's areas, an area page's opening): the whole window where it
+ *  stands above the words, two thirds of it beside them, a little over half in a narrow window on its side —
+ *  the same windows as the blocks of Landing.svelte and Topic.svelte */
+export const FRAME_SIZES = `${TALL} 100vw, (max-width: 900px) and (max-aspect-ratio: 7/5) 100vw, (max-width: 559px) 100vw, (max-width: 900px) 53vw, 67vw`;
 
 export const sceneOf: Record<TopicId, SceneId> = {
 	probabilistic: 'prob',

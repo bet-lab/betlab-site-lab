@@ -10,7 +10,7 @@
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
 	import { NARROW, say } from '../lines.js';
-	import { sceneOf } from '../scenes.js';
+	import { FRAME_SIZES, sceneOf } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -241,7 +241,7 @@
 					id={sceneOf[topic.id]}
 					label={shown(k) ? labelOf(sceneOf[topic.id], site.trials[sceneOf[topic.id]])[lang] : undefined}
 					live={liveArea(k)}
-					sizes="(max-aspect-ratio: 1/1) 100vw, 67vw"
+					sizes={FRAME_SIZES}
 					trial={site.trials[sceneOf[topic.id]]}
 					drift={calm ? 0 : (s - (START + k * STEP + WIPE)) * 34 + next * 30}
 					lift={calm ? 0 : -next * 18}
@@ -876,6 +876,8 @@
 			grid-row: 1 / span 3;
 			font-size: clamp(30px, 3.9vw, 46px);
 			line-height: 1.08;
+			/* with the text alone made larger a long word breaks rather than reach the column beside it */
+			overflow-wrap: break-word;
 		}
 		.say p,
 		.area .about {
@@ -912,6 +914,7 @@
 			clip-path: none;
 			white-space: normal;
 			text-wrap: balance;
+			overflow-wrap: break-word;
 		}
 		.index i {
 			top: -2px;

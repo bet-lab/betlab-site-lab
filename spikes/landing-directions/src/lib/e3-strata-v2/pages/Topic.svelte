@@ -10,7 +10,7 @@
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
 	import { NARROW, say } from '../lines.js';
-	import { sceneOf } from '../scenes.js';
+	import { FRAME_SIZES, sceneOf } from '../scenes.js';
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
@@ -37,7 +37,7 @@
 <section class="opening">
 	<div class="frame">
 		{#key scene}
-			<Stage id={scene} label={labelOf(scene, trial)[lang]} eager sizes="(max-aspect-ratio: 1/1) 100vw, 67vw" {trial} vt="e3-scene" class="fill" />
+			<Stage id={scene} label={labelOf(scene, trial)[lang]} eager sizes={FRAME_SIZES} {trial} vt="e3-scene" class="fill" />
 		{/key}
 	</div>
 	<div class="side">
@@ -433,6 +433,7 @@
 			grid-row: 1 / span 2;
 			font-size: clamp(30px, 3.9vw, 46px);
 			line-height: 1.08;
+			overflow-wrap: break-word;
 		}
 		.words .about {
 			margin-top: 4px;
@@ -463,7 +464,8 @@
 			--fb: 292px;
 		}
 	}
-	@media (max-width: 900px) and (min-aspect-ratio: 7/5) {
+	/* (at exactly 7 : 5 the frame is on top, and its sizes above stay) */
+	@media (max-width: 900px) and (min-aspect-ratio: 1401/1000) {
 		h1 {
 			font-size: 28px;
 		}
