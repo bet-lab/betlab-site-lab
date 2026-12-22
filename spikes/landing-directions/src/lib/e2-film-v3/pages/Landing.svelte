@@ -811,13 +811,23 @@
 		:global(:root[data-e2-panel='r']) .scene:not(.first) .low {
 			bottom: calc(var(--lying, 96px) + 10px);
 		}
+		/* (a line with no chart in it is as high as one with a chart, so the areas' names stand at one height) */
+		:global(:root[data-e2-panel='r'] .scene:not(.first) .line .strip.short) {
+			min-height: 33px;
+		}
 		/* the opening's words, on the frame's whole width, stand a little higher, clear of what rises into its sky */
 		:global(:root[data-e2-panel='r']:not([data-e2-open='own'])) .first .low {
 			top: clamp(100px, 11.6vh, 140px);
 		}
+		/* (and run wider, so their last line ends short of the roof's corner under it) */
+		:global(:root[data-e2-panel='r']:not([data-e2-open='own'])) .first .about {
+			max-width: 43em;
+		}
 	}
-	/* r on a phone held upright: its panel says less, so the frame takes what that leaves */
-	@media (max-width: 900px) and (orientation: portrait) {
+	/* r on a tablet or an unfolded phone held upright: its panel says less, so the frame takes what that leaves.
+	   (On a narrow phone it does not: a taller frame there shows less of the photograph's width, and cuts the
+	   person at the desk.) */
+	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
 		:global(:root[data-e2-panel='r']) .pic {
 			flex-grow: 1;
 		}

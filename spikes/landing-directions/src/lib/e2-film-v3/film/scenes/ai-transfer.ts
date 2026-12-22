@@ -16,8 +16,8 @@
 //      from them outward (fine-tuning).
 // The panel draws the target's load and its forecast: its spread is wide while the target has only its
 // own few readings and narrows once the model is moved.
-// Each block in a part is named just over the far skyline, on a thin stem from its top, in white on a soft
-// dark pooled in the sky behind it: that sky is pale in one frame and dark under the page's head in another.
+// Each block in a part is named just over the far skyline, on a thin stem from its top, in white, the
+// sky they stand in darkened as one: that sky is pale in one frame and dark under the page's head in another.
 // Nothing of the reading rises that far, and what might is held back under a name, so no line passes under one.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
@@ -440,10 +440,21 @@ ${
 	c = toSrgb(toLin(c) + toLin(ink) * glow * 0.3);
 	c = mix(c, bright, clamp(spark, 0.0, 1.0));
 	c = under(c, p);
-	// The names, each on a thin stem from the top of its block, at a steady size on the screen: white, the
-	// sky behind each darkened a little, with no edge to it, so they read on a pale sky as on a dark one.
+	// The names, each on a thin stem from the top of its block, at a steady size on the screen: white, and the
+	// sky they stand in darkened as one, from the top of the frame down past the lowest of them (a dark pooled
+	// behind each name would hang there as smoke), so they read on a pale sky as on a dark one.
 	vec3 tagInk = vec3(1.0);
-	vec3 tagBed = vec3(0.043, 0.059, 0.075);
+	vec3 tagSky = vec3(0.043, 0.059, 0.075);
+	float skyFoot = 1e9;
+	float skyOn = 0.0;
+	for (int i = 0; i < 6; i++) {
+		vec2 foot, base;
+		float half_, h;
+		if (!tagPlace(i, foot, base, half_, h)) continue;
+		skyFoot = min(skyFoot, foot.y);
+		skyOn = max(skyOn, uTagAt[i].w);
+	}
+	c = mix(c, tagSky, smoothstep(skyFoot - 110.0 * uDpr, skyFoot + 6.0 * uDpr, fp.y) * 0.5 * skyOn * all_);
 	float k14 = 14.0 / 28.0 * uDpr;
 	for (int i = 0; i < 6; i++) {
 		vec2 foot, base;
@@ -451,9 +462,6 @@ ${
 		if (!tagPlace(i, foot, base, half_, h)) continue;
 		vec4 T = uTagAt[i];
 		int kind = int(T.z + 0.5);
-		vec2 off = (fp - vec2(foot.x, foot.y + h * 0.5)) / (vec2(half_, h * 0.5) + vec2(84.0, 50.0) * uDpr);
-		float bed = exp(-3.2 * dot(off, off)) * (1.0 - smoothstep(0.75, 1.3, length(off)));
-		c = mix(c, tagBed, bed * 0.52 * T.w * all_);
 		float stem = cover(abs(fp.x - base.x), 0.5 * uDpr) * step(base.y + 3.0 * uDpr, fp.y) * step(fp.y, foot.y - 5.0 * uDpr);
 		c = mix(c, tagInk, stem * 0.72 * T.w * all_);
 		// the word, and under it its note

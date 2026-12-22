@@ -276,7 +276,7 @@
 	class:fold
 	class:strip
 	class:short
-	class:tall={strip && (chart.kind === 'profile' || chart.kind === 'wall')}
+	class:unlined={strip && ['profile', 'wall', 'odds', 'band'].includes(chart.kind)}
 	class:shown={fold && shown}
 	style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>
 	{#if fold}
@@ -809,8 +809,9 @@
 		color: rgb(255 255 255 / 0.86);
 	}
 	/* r on a window that is not wide — i's line, put in the order of g's panel: the hairline over it all, the
-	   title and its chart at the left, the values at the right edge. A section through the skins needs its
-	   own words to be read, and is as tall as a line cannot be, so there the values stand alone. */
+	   title and its chart at the left, the values at the right edge. A line still shows how a curve runs. It
+	   does not show a section through the skins, a table of windows or a range of comfort, which are read by
+	   their own words or by their cells, so there the values stand alone. */
 	:global(:root[data-e2-panel='r']) .strip.short {
 		/* (the title's column is one width on every frame, so the charts stand in one place) */
 		grid-template-columns: 16em auto minmax(0, 1fr);
@@ -833,10 +834,10 @@
 	:global(:root[data-e2-panel='r']) .strip.short dl {
 		justify-self: end;
 	}
-	:global(:root[data-e2-panel='r']) .strip.short.tall svg {
+	:global(:root[data-e2-panel='r']) .strip.short.unlined svg {
 		display: none;
 	}
-	:global(:root[data-e2-panel='r']) .strip.short.tall {
+	:global(:root[data-e2-panel='r']) .strip.short.unlined {
 		grid-template-columns: auto minmax(0, 1fr);
 	}
 
