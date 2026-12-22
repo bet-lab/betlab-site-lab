@@ -77,12 +77,13 @@ const GEO: Record<FrameId, Geo> = {
 /** a plan: which rooms it lights, by floor and by how far across the front (0–1) */
 type Plan = (floor: number, x: number) => boolean;
 type Round = { tries: readonly Plan[]; kept: Plan };
-/** what the twin goes through: the plans let go (a wing up to the loggias in the middle, a floor), then the one kept */
+/** what the twin goes through: the plans let go (a wing up to the loggias in the middle, a floor), then the one kept, always
+ *  with the ground floor, the last to leave a low box */
 const west: Plan = (f, x) => f < 3 && x < 0.56;
 const east: Plan = (f, x) => f < 3 && x > 0.44;
 const ROUNDS: readonly Round[] = [
 	{ tries: [west, (f) => f === 2, east], kept: (f) => f <= 1 },
-	{ tries: [(f) => f === 0, east, west], kept: (f) => f === 1 || f === 2 }
+	{ tries: [(f) => f === 2, west, (f) => f === 0], kept: (f, x) => f === 0 || east(f, x) }
 ];
 
 /** one round, s, and its steps */

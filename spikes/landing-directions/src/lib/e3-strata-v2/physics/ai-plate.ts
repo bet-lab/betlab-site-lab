@@ -63,7 +63,7 @@ export const stagePhoto = (canvas: HTMLCanvasElement, frame: FrameId, stem: stri
 			if (active()) ready();
 			if (!active() || shown()) stop.abort();
 		};
-		im.addEventListener('load', loaded, { signal: stop.signal });
+		for (const e of ['load', 'error']) im.addEventListener(e, loaded, { signal: stop.signal });
 	}
 	return shown;
 };

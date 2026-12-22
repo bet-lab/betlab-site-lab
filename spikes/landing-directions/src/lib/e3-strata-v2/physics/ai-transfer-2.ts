@@ -198,7 +198,9 @@ const latesIn = (g: Geo, x0: number, y0: number, x1: number) => {
 	const place = (rooms: readonly Room[], home: number) => {
 		const seen = floor(rooms, up).flatMap((q, c) => (q.r[0] >= x0 && q.r[2] <= x1 ? [c] : []));
 		const wide = seen.filter((c) => seen.includes(c + 1));
-		const from = wide.length ? wide : seen.length ? seen : [home];
+		// none whole in a very narrow box: the one that shows the most
+		const part = floor(rooms, up).map((q) => Math.min(q.r[2], x1) - Math.max(q.r[0], x0));
+		const from = wide.length ? wide : seen.length ? seen : [part.indexOf(Math.max(...part))];
 		return { col: from.reduce((a, c) => (Math.abs(c - home) < Math.abs(a - home) ? c : a)), wide: wide.length > 0 };
 	};
 	const [a, b] = [place(g.old, g.late[0]), place(g.neu, g.late[1])];
