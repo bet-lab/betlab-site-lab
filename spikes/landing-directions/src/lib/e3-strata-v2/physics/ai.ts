@@ -11,7 +11,9 @@ import { makeAIWarm } from './ai-warm.js';
 import { claimAI } from './ai-owner.js';
 import { makeAIDust } from './ai-dust.js';
 import { makeAITransfer } from './ai-transfer.js';
+import { makeAITransfer2 } from './ai-transfer-2.js';
 import { makeAITwin } from './ai-twin.js';
+import { makeAITwin2 } from './ai-twin-2.js';
 import { makeAIOccupancy } from './ai-occupancy.js';
 
 type Layout = { roofs: Pt[]; a: Pt[]; b: Pt[]; out: Pt; line: { y: number; amp: number } };
@@ -65,7 +67,9 @@ export const makeAI: MakePainter = (setup) => {
 	if (setup.layer !== 'line' && setup.trial === 'm') return makeAIWarm(setup);
 	if (setup.layer !== 'line' && setup.trial === 'n') return makeAIDust(setup);
 	if (setup.layer !== 'line' && setup.trial === 's') return makeAITransfer(setup);
+	if (setup.layer !== 'line' && setup.trial === 's2') return makeAITransfer2(setup);
 	if (setup.layer !== 'line' && setup.trial === 't') return makeAITwin(setup);
+	if (setup.layer !== 'line' && setup.trial === 't2') return makeAITwin2(setup);
 	if (setup.layer !== 'line' && setup.trial === 'u') return makeAIOccupancy(setup);
 	if (setup.layer !== 'line') return makeForecast(setup);
 	const { front, frame } = setup;
