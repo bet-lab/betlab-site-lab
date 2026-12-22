@@ -425,9 +425,10 @@
 		}
 	}
 	/* the narrowest phones: the widest Korean phrase still fits beside the strip */
-	@media (max-width: 340px) {
+	@media (max-width: 343px) {
 		.more a {
-			column-gap: 12px;
+			grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+			column-gap: 16px;
 		}
 	}
 </style>

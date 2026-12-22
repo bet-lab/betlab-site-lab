@@ -37,7 +37,7 @@
 			<div class="meta">
 				<p class="lang" lang="en">{r.language}</p>
 				{#each areasOfTool(r.name) as id (id)}
-					<a class="area hover-u" lang="en" href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
+					<a class="area hover-u" lang="en" href={site.toArea(areaOf(id).slug)}>{areaOf(id).name}</a>
 				{/each}
 			</div>
 			<p class="go">

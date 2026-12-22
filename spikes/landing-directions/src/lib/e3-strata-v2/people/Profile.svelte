@@ -108,7 +108,7 @@
 								<dd>
 									<ul class="marks" lang="en">
 										{#each areas as a (a.id)}
-											<li><a href={site.to(`research/${a.slug}/`)}><AreaSign area={a.id} /><span class="lname hg">{a.name}</span></a></li>
+											<li><a href={site.toArea(a.slug)}><AreaSign area={a.id} /><span class="lname hg">{a.name}</span></a></li>
 										{/each}
 									</ul>
 								</dd>
@@ -143,7 +143,7 @@
 				<ul>
 					{#each areas as a (a.id)}
 						<li>
-							<a href={site.to(`research/${a.slug}/`)}>
+							<a href={site.toArea(a.slug)}>
 								<AreaSign area={a.id} />
 								<span class="aname hg" lang="en"><Tied text={a.name} min={10} /></span>
 								<span class="about hg">{#if lang === 'ko'}{tie(a.about.ko)}{:else}<Tied text={a.about.en} />{/if}</span>

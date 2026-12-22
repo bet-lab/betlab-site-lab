@@ -86,6 +86,8 @@ const INK = 'rgba(23,24,27,0.78)';
 const FONT = '500 15px "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, monospace';
 /** px between a step's name and what it stands clear of: the coping over the edge, the fall before it */
 const CLEAR = 6;
+/** the highest a name's baseline may lie in the frame */
+const HIGHEST = 14;
 /** the pale coping that lies over the edge (the top one is under the band), as a share of the photograph's height */
 const COPING = 0.009;
 
@@ -138,11 +140,16 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 			const corner = px(v, steps[k][1]);
 			// over the corner; on a tread shorter than the name, clear of the fall that ends on it
 			const clear = k ? px(v, steps[k - 1][2])[0] + band / 2 + CLEAR : 0;
-			const x = Math.min(Math.max(corner[0] - w, clear), v.W - w - 12);
 			// the tread falls to the right: the name clears the coping at its left end
-			const y = from[1] + ((corner[1] - from[1]) * (Math.max(x, from[0]) - from[0])) / (corner[0] - from[0]) - (k ? COPING * v.dh : 0) - CLEAR;
-			// a name the frame would cut is left out rather than cut
-			if (y < 14 || y > v.H - 6 || x < 0 || corner[0] > v.W) continue;
+			const fall = (corner[1] - from[1]) / (corner[0] - from[0]);
+			const top = from[1] - (k ? COPING * v.dh : 0) - CLEAR;
+			let x = Math.max(corner[0] - w, clear);
+			// where the frame's top would cut the name it goes down the tread, as far as its corner
+			if (top + fall * (Math.max(x, from[0]) - from[0]) < HIGHEST) x = Math.min(from[0] + (HIGHEST - top) / fall, corner[0]);
+			x = Math.min(x, v.W - w - 12);
+			const y = top + fall * (Math.max(x, from[0]) - from[0]);
+			// a name the frame would still cut is left out rather than cut
+			if (y < HIGHEST - 0.5 || y > v.H - 6 || x < 0 || corner[0] > v.W) continue;
 			ctx.fillText(label, x, y);
 		}
 	};
@@ -196,8 +203,11 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 		names(view);
 	};
 
-	// a still drawn before its face has come in is drawn again in it
-	void document.fonts?.load(FONT, '90 °C').then(() => resting && draw());
+	// a still drawn before its faces have come in is drawn again in them (where they do not come, it stands as it is)
+	document.fonts?.load(FONT, `90 °C ${STEPS[0].name?.[lang] ?? ''}`).then(
+		() => resting && draw(),
+		() => {}
+	);
 
 	return {
 		resize(v) {

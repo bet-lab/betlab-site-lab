@@ -20,6 +20,8 @@ const smooth = (a: number, b: number, v: number) => {
 
 /** the flow and the lines advance in steps of this many seconds, whatever the display's rate */
 const STEP = 1 / 60;
+/** a still is drawn after this many of them */
+const SETTLED = 60;
 /** how far a line travels in one step, against the flow's own */
 const PACE = 0.62;
 /** a line lives this many steps, the first and last RAMP of them coming and going */
@@ -256,6 +258,8 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 
 	// time not yet stepped through
 	let owed = 0;
+	/** steps run so far: a still lets the flow settle once, and is only drawn again in a window of another size */
+	let run = 0;
 	const painter: Painter = {
 		resize(v) {
 			view = v;
@@ -279,11 +283,12 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 				flow.step(1, heat);
 				move();
 			}
+			run += steps;
 			draw();
 		},
 		still() {
 			if (!view) return;
-			for (let s = 0; s < 60; s++) flow.step(1, heat);
+			for (; run < SETTLED; run++) flow.step(1, heat);
 			draw();
 		}
 	};
