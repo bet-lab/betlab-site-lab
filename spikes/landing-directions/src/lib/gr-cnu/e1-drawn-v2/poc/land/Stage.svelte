@@ -111,11 +111,13 @@
 				if (on) begin();
 			},
 			// a sheet is laid only on its own picture: once that has come, though the page stands still
-			came: () => lay(Math.max(0, now)),
+			came: () => lay(drawnAt),
 			fail: onfail
 		});
 		let target = 0;
 		let now = -1;
+		/** The time the canvas shows: a jump sets `now` a frame before it is drawn, and a sheet lies only on what is there. */
+		let drawnAt = 0;
 		let raf = 0;
 		/** How far the hand has drawn the opening sheet, 0 – 1. */
 		let opening = 0;
@@ -173,6 +175,7 @@
 		/** Keep the caption, its image description and the opening links in step with the picture. */
 		const show = (p: number) => {
 			walk.draw(p);
+			drawnAt = p;
 			let most = 0;
 			let at = here;
 			for (let k = 0; k < SAYS.length; k++) {
@@ -212,7 +215,7 @@
 		function drawing(t: number) {
 			if (!began) began = t;
 			opening = clamp((t - began) / DRAWING);
-			lay(Math.max(0, now));
+			lay(drawnAt);
 			hand = opening < 1 ? requestAnimationFrame(drawing) : 0;
 		}
 		const posters = [...pane.querySelectorAll<HTMLImageElement>('img.poster')];
@@ -225,7 +228,7 @@
 
 		const sized = new ResizeObserver(() => {
 			walk.fit();
-			lay(Math.max(0, now));
+			lay(drawnAt);
 		});
 		sized.observe(canvas);
 		walk.fit();
