@@ -1,13 +1,13 @@
-// What the page says. The words are the page's own (../../about/facts.ts), broken into lines by hand or put
+// What the page says. The words are the page's own (facts.ts), broken into lines by hand or put
 // together shorter here; the names and figures — the statistics, the courses, the partners, the universities,
 // the teachers — are read from PRIVATE at build time and stand nowhere in this file.
-import { ABOUT, PRIVATE } from '../../about/facts.js';
-import type { Lines } from '../../walk/copy.js';
+import { ABOUT, PRIVATE } from './facts.js';
+import type { Lines } from '../walk/copy.js';
 import { asset } from '$app/paths';
 
 const file = asset as unknown as (path: string) => string;
-/** This candidate's own pictures (kept out of the repository). */
-export const mine = (name: string) => file(`sites/gr-cnu/e1-drawn-v2/media/about/j/${name}.webp`);
+/** The page's own pictures (kept out of the repository; see static/sites/gr-cnu/e1-drawn-v2/MEDIA.md). */
+export const mine = (name: string) => file(`sites/gr-cnu/e1-drawn-v2/media/about/${name}.webp`);
 
 const NB = '\u00a0';
 /** Words read in one breath. */
@@ -61,9 +61,9 @@ export const OPEN = {
 
 export const WHY = {
 	head: ABOUT.why.head,
-	title: byWords(ABOUT.why.lines[1].line, [2, 5, 2], [2, 5, 2]),
+	title: byWords(ABOUT.why.lines[1], [2, 5, 2], [2, 5, 2]),
 	/** three sentences, each begun on a line of its own */
-	body: [ABOUT.why.lines[0].line, ABOUT.why.lines[2].line, ABOUT.why.then.d.join(' ')].map(keep),
+	body: [ABOUT.why.lines[0], ABOUT.why.lines[2], ABOUT.why.then].map(keep),
 	alt: '해 질 녘의 언덕 동네. 낡은 시멘트 건물과 타일 벽의 다세대주택, 기와집이 비탈을 가득 메웠고, 가운데 은행나무 옆에 첫 장면의 3층 건물이 보인다.',
 	half: '절반',
 	all: '전체'

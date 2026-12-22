@@ -4,8 +4,8 @@
 	// under the lines, and stays. The words stand from the start. With less motion asked for the sheet is there,
 	// drawn. All of it is CSS, so it plays without the page's script; the script only holds the pencil until the
 	// pictures have come.
-	import PartTabs from '../../PartTabs.svelte';
-	import Lines from '../../walk/Lines.svelte';
+	import PartTabs from '../PartTabs.svelte';
+	import Lines from '../walk/Lines.svelte';
 	import Plate from './Plate.svelte';
 	import { OPEN, mine } from './copy.js';
 	import { arrived } from './drawn.js';
@@ -35,7 +35,7 @@
 	const points = (q: Quad) => q.map((p) => p.join(',')).join(' ');
 </script>
 
-<section class="open" aria-labelledby="aj-title">
+<section class="open" aria-labelledby="about-title">
 	<div class="tabs"><PartTabs /></div>
 	<div class="stage">
 		<Plate fx={0.8} fy={0.42} cut={330} top={46}>
@@ -70,7 +70,7 @@
 		<div class="shade"></div>
 	</div>
 	<div class="say">
-		<h1 id="aj-title"><Lines lines={OPEN.title} /></h1>
+		<h1 id="about-title"><Lines lines={OPEN.title} /></h1>
 		<p>{OPEN.lead}</p>
 	</div>
 </section>

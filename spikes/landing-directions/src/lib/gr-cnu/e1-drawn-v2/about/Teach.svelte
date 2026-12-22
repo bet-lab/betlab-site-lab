@@ -1,15 +1,15 @@
 <script lang="ts">
 	// The three kinds of education, each a picture of the same building being learned from: over it on the
 	// studio desk, beside it on the scaffold, and before it on a board in a hall full of other schools.
-	import Lines from '../../walk/Lines.svelte';
-	import { to } from '../../site.js';
+	import Lines from '../walk/Lines.svelte';
+	import { to } from '../site.js';
 	import { LESSONS, TEACH, mine } from './copy.js';
 
 	const SIZE = { desk: [1920, 1454], site: [1680, 1120], world: [1680, 1120] } as const;
 </script>
 
-<section class="teach" aria-labelledby="aj-teach">
-	<h2 id="aj-teach">{TEACH.head}</h2>
+<section class="teach" aria-labelledby="about-teach">
+	<h2 id="about-teach">{TEACH.head}</h2>
 	{#each LESSONS as l, i (l.pic)}
 		<article class={l.pic}>
 			<div class="pic">

@@ -6,7 +6,7 @@
 //
 // Nobody is named here. A part takes its teachers by their place in the programme's list (PRIVATE.faculty),
 // matched by the fields they work in; the names are read at build time from a file kept out of git.
-import { PRIVATE, type Member } from '../../about/facts.js';
+import { PRIVATE, type Member } from './facts.js';
 import { atX, line, run, sides, zig, type Pt, type Quad, type Stroke } from './pencil.js';
 
 export type Layer = {
@@ -165,5 +165,5 @@ export const LAYERS: Layer[] = PARTS.map(({ who, ...part }) => {
 // A teacher added to the list stands in no part until PARTS says which, and would be missing from the page.
 if (import.meta.env.SSR && PRIVATE) {
 	const left = PRIVATE.faculty.length - LAYERS.reduce((n, l) => n + l.people.length, 0);
-	if (left) console.warn(`about-j/layers.ts: ${left} on the programme's list stand in no part (see PARTS)`);
+	if (left) console.warn(`about/layers.ts: ${left} on the programme's list stand in no part (see PARTS)`);
 }

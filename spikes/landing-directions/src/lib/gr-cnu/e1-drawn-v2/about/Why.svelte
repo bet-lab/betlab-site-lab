@@ -2,8 +2,8 @@
 	// Why the programme was set up, over the hill the old building stands on. How many of the region's homes are
 	// that old is laid on the hill itself: the whole width of the picture is every home there is, and a strip of
 	// tracing paper with the figure on it runs over as much of the picture as the share, to where the pencil stops.
-	import { PRIVATE } from '../../about/facts.js';
-	import Lines from '../../walk/Lines.svelte';
+	import { PRIVATE } from './facts.js';
+	import Lines from '../walk/Lines.svelte';
 	import Plate from './Plate.svelte';
 	import { WHY, mine } from './copy.js';
 	import { drawn } from './drawn.js';
@@ -11,9 +11,9 @@
 	const stats = PRIVATE?.stats;
 </script>
 
-<section class="why" aria-labelledby="aj-why">
+<section class="why" aria-labelledby="about-why">
 	<div class="say">
-		<h2 id="aj-why"><span class="key">{WHY.head}</span><Lines lines={WHY.title} /></h2>
+		<h2 id="about-why"><span class="key">{WHY.head}</span><Lines lines={WHY.title} /></h2>
 		<p>{#each WHY.body as s (s)}<span>{s} </span>{/each}</p>
 	</div>
 	<div class="stage">
@@ -224,17 +224,17 @@
 	}
 
 	/* the first time it is seen, each strip is laid from the left to where its pencil stops */
-	:global(.aj-wait) .bar {
+	:global(.about-wait) .bar {
 		clip-path: inset(-8px 100% -8px 0);
 	}
-	:global(.aj-wait) .half {
+	:global(.about-wait) .half {
 		opacity: 0;
 	}
-	:global(.aj-in) .bar {
+	:global(.about-in) .bar {
 		clip-path: inset(-8px -30px -8px 0);
 		transition: clip-path 1700ms cubic-bezier(0.3, 0.1, 0.2, 1) calc(var(--i) * 220ms);
 	}
-	:global(.aj-in) .half {
+	:global(.about-in) .half {
 		opacity: 1;
 		transition: opacity 600ms ease 1900ms;
 	}

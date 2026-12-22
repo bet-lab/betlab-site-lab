@@ -2,14 +2,14 @@
 	// The person the programme means to raise, before the building once it is done: the same place as the print
 	// above, the scaffold gone and the lamps on, and one who drew it standing there with the roll of tracing
 	// paper. The picture turns from the one to the other once, slowly.
-	import Lines from '../../walk/Lines.svelte';
-	import { to } from '../../site.js';
+	import Lines from '../walk/Lines.svelte';
+	import { to } from '../site.js';
 	import Plate from './Plate.svelte';
 	import { PERSON, mine } from './copy.js';
 	import { drawn } from './drawn.js';
 </script>
 
-<section class="person" aria-labelledby="aj-person">
+<section class="person" aria-labelledby="about-person">
 	<div class="stage" use:drawn={0.5}>
 		<Plate fx={0.8} fy={0.42} cut={330} top={46}>
 			<img class="whole" src={mine('work-d')} alt="" width="2560" height="1440" loading="lazy" decoding="async" />
@@ -20,7 +20,7 @@
 		<div class="shade"></div>
 	</div>
 	<div class="say">
-		<h2 id="aj-person"><span class="key">{PERSON.head}</span><Lines lines={PERSON.line} /></h2>
+		<h2 id="about-person"><span class="key">{PERSON.head}</span><Lines lines={PERSON.line} /></h2>
 		<p>
 			{#each PERSON.next as n (n.path)}<a class="under" href={to(n.path)}>{n.label}</a>{/each}
 		</p>
@@ -84,10 +84,10 @@
 		color: var(--glow);
 		text-decoration-color: var(--glow);
 	}
-	:global(.aj-wait) :global(.done) {
+	:global(.about-wait) :global(.done) {
 		opacity: 0;
 	}
-	:global(.aj-in) :global(.done) {
+	:global(.about-in) :global(.done) {
 		opacity: 1;
 		transition: opacity 3600ms ease-in-out 500ms;
 	}

@@ -41,7 +41,7 @@ export const MENU: Part[] = [
 	{
 		label: '소개',
 		pages: [
-			{ label: '사업단 소개', line: '모토와 하는 일, 운영 체계', path: 'about/' },
+			{ label: '사업단 소개', line: '사업단의 비전과 교육, 교수진', path: 'about/' },
 			{ label: '그린리모델링이란?', line: '낡은 건물 한 채가 고쳐지는 차례와, 고치는 일들', path: 'gr/' },
 			{ label: '함께하는 기관', line: '답사 · 실습 · 멘토링을 함께하는 지역 기관', path: 'about/partners/' },
 			{ label: '찾아오는 길', line: '사업단이 있는 곳', path: 'about/location/' }

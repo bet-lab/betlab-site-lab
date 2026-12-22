@@ -3,8 +3,8 @@
 	// taped to the paper; the pencil goes over the five parts of it, and a line from each runs off the print to
 	// the people who teach that part — their names, fields and courses all there to read. On a narrower screen
 	// the print stays beside the names (or above them) and closes in on the part being read.
-	import { onframe } from '../../walk/view.svelte.js';
-	import { PRIVATE } from '../../about/facts.js';
+	import { onframe } from '../walk/view.svelte.js';
+	import { PRIVATE } from './facts.js';
 	import { FACULTY, mine } from './copy.js';
 	import { drawn } from './drawn.js';
 	import { LAYERS } from './layers.js';
@@ -58,9 +58,9 @@
 {/snippet}
 
 {#if PRIVATE && LAYERS.length}
-	<section class="faculty" aria-labelledby="aj-faculty">
+	<section class="faculty" aria-labelledby="about-faculty">
 		<div class="head">
-			<h2 id="aj-faculty">{FACULTY.head}</h2>
+			<h2 id="about-faculty">{FACULTY.head}</h2>
 			<p>{FACULTY.lead}</p>
 		</div>
 		<div class="board" use:drawn={0.2}>
@@ -348,52 +348,52 @@
 	}
 
 	/* the first time it is seen: part by part, the pencil goes over it and runs down to its names */
-	:global(.aj-wait) .layer {
+	:global(.about-wait) .layer {
 		--from: calc(var(--i) * 420ms + 250ms);
 	}
-	:global(.aj-wait) .part {
+	:global(.about-wait) .part {
 		--from: calc(var(--i) * 420ms + 250ms);
 	}
-	:global(.aj-wait) path:not(.dash) {
+	:global(.about-wait) path:not(.dash) {
 		stroke-dashoffset: calc(var(--l) + 2px);
 	}
-	:global(.aj-wait) :is(.dash, .dot, .case) {
+	:global(.about-wait) :is(.dash, .dot, .case) {
 		opacity: 0;
 	}
-	:global(.aj-wait) .part::before {
+	:global(.about-wait) .part::before {
 		transform: scaleY(0);
 	}
-	:global(.aj-wait) .part::after {
+	:global(.about-wait) .part::after {
 		clip-path: inset(0 50%);
 	}
-	:global(.aj-in) path:not(.dash) {
+	:global(.about-in) path:not(.dash) {
 		stroke-dashoffset: 0;
 		transition: stroke-dashoffset 1000ms cubic-bezier(0.4, 0.1, 0.3, 1) calc(var(--from) + var(--n, 0) * 70ms);
 	}
-	:global(.aj-in) .case:not(.dash) {
+	:global(.about-in) .case:not(.dash) {
 		opacity: 1;
 		transition:
 			opacity 200ms ease calc(var(--from) + var(--n, 0) * 70ms),
 			stroke-dashoffset 1000ms cubic-bezier(0.4, 0.1, 0.3, 1) calc(var(--from) + var(--n, 0) * 70ms);
 	}
-	:global(.aj-in) .dash {
+	:global(.about-in) .dash {
 		opacity: 1;
 		transition: opacity 500ms ease calc(var(--from) + 600ms);
 	}
-	:global(.aj-in) .dot {
+	:global(.about-in) .dot {
 		opacity: 1;
 		transition: opacity 200ms ease calc(var(--from) + 560ms);
 	}
-	:global(.aj-in) .down:not(.dash) {
+	:global(.about-in) .down:not(.dash) {
 		transition:
 			opacity 100ms ease calc(var(--from) + 640ms),
 			stroke-dashoffset 620ms cubic-bezier(0.4, 0.1, 0.4, 1) calc(var(--from) + 640ms);
 	}
-	:global(.aj-in) .part::before {
+	:global(.about-in) .part::before {
 		transform: none;
 		transition: transform 160ms linear calc(var(--from) + 1200ms);
 	}
-	:global(.aj-in) .part::after {
+	:global(.about-in) .part::after {
 		clip-path: inset(0);
 		transition: clip-path 420ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--from) + 1340ms);
 	}
