@@ -1,0 +1,422 @@
+// The landing's AI scene as transfer learning (`?ai=s2`, scenes.ts `trialPhoto`): the two buildings of `?ai=s` across
+// their paved square, an old one with years of metered days on the left, a new one with none on the right.
+//
+// Nothing is drawn over the photograph but the photograph itself in another light: a second plate of it, every room
+// lit behind its glass and the paving in sun (`ai-transfer-2-lit-*`, MEDIA.md), shows through the windows and the
+// slabs, one window or one slab at a time. The windows are rectangles of the picture (both fronts face the camera
+// square on); a slab is a piece of a strip between two receding joints, from one cross joint to the next, all met in
+// the photograph (a point of the ground at a joint X', in camera heights, and a row y lies at x = vx + X' (y − hy)).
+//
+// One cycle of CYCLE seconds:
+// 1. learn: a day passes in the old building and another begins. Its rooms come on from the left, the lower floors
+//    first, go out from the top right, and a few stay on late (`latesIn`): the building's habit. With the second morning
+//    slab after slab at its foot takes the sun;
+// 2. carry: the sun goes from slab to slab across the square, in front of the gap, to the new building's foot; a slab
+//    comes up, holds and goes down again, the way it went staying faintly on the stone;
+// 3. use: as the sun comes in under them, the new building's rooms come on as brightly as the old one's and in the same
+//    habit, from the left, the lower floors first; then evening and morning pass in both at once, the same few rooms
+//    late in each.
+import type { FrameId, MakePainter, View } from '../scenes.js';
+import { claimAI, ownsAI } from './ai-owner.js';
+import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
+import { clamp, ease } from './depth-cam.js';
+
+/** a room's window, photograph px (x0, y0, x1, y1), its place along the front (0 left … 1 right) and its floor (0 the ground) */
+type Room = { r: readonly [number, number, number, number]; x: number; f: number };
+type Pair = readonly [number, number];
+type Geo = {
+	/** the photograph's size, and the part of it the stage shows (x0, y0, w, h) */
+	w: number;
+	h: number;
+	cut: readonly [number, number, number, number];
+	/** the paving's vanishing point */
+	vx: number;
+	hy: number;
+	/** the receding joints met in the photograph, X' (camera heights), and their step past either end */
+	joints: readonly number[];
+	step: number;
+	/** each strip's cross joints, photograph y, from the buildings' foot toward the viewer; past either end, `plain` */
+	rows: readonly (readonly number[])[];
+	plain: readonly number[];
+	/** the way across: from under the old front to under the new one (photograph x), and its nearest row half way (y) */
+	way: Pair;
+	near: number;
+	old: Room[];
+	neu: Room[];
+	/** the rooms that stay on late (`latesIn`): their column in the old front and in the new one, where the box shows it */
+	late: Pair;
+};
+
+/** a front's rooms: columns (x0, x1) × floors (y0, y1, from the top down), gaps left out */
+const front = (cols: readonly Pair[], floors: readonly Pair[], base: number, skip: (c: number, f: number) => boolean = () => false): Room[] =>
+	floors.flatMap(([y0, y1], i) => cols.flatMap(([x0, x1], c) => (skip(c, i) ? [] : [{ r: [x0, y0, x1, y1] as const, x: c / (cols.length - 1), f: base + floors.length - 1 - i }])));
+/** a ground floor whose windows do not stand under the floors' columns */
+const ground = (wins: readonly (readonly [number, number, number])[], y0: number, y1: number): Room[] => wins.map(([x0, x1, x]) => ({ r: [x0, y0, x1, y1] as const, x, f: 0 }));
+
+const GEO: Record<FrameId, Geo> = {
+	L: {
+		w: 2336,
+		h: 1752,
+		cut: [118, 176, 2100, 1575],
+		vx: 1164,
+		hy: 1364.6,
+		joints: [
+			-5.566, -5.256, -4.944, -4.644, -4.332, -4.038, -3.728, -3.424, -3.112, -2.802, -2.49, -2.178, -1.864, -1.55, -1.234, -0.92, -0.608, -0.292, 0.026, 0.34, 0.656, 0.974,
+			1.294, 1.612, 1.932, 2.26, 2.576, 2.892, 3.212, 3.522, 3.854, 4.166, 4.478, 4.788, 5.12
+		],
+		step: 0.3148,
+		rows: [
+			[1455, 1468, 1481, 1497, 1512, 1533, 1566],
+			[1455, 1481, 1497, 1513, 1566],
+			[1455, 1481, 1506, 1527, 1566, 1598],
+			[1455, 1466, 1481, 1510, 1538, 1566, 1592, 1620],
+			[1455, 1469, 1481, 1508, 1529, 1566, 1600, 1643],
+			[1455, 1481, 1508, 1534, 1566, 1616, 1662],
+			[1455, 1481, 1510, 1566, 1626, 1665, 1694],
+			[1455, 1481, 1510, 1544, 1566, 1613, 1654, 1707],
+			[1455, 1481, 1511, 1539, 1566, 1626, 1666, 1693, 1726],
+			[1455, 1481, 1512, 1538, 1566, 1597, 1708, 1743],
+			[1455, 1481, 1499, 1526, 1566, 1606, 1644, 1692, 1726],
+			[1455, 1481, 1510, 1566, 1616, 1680, 1708],
+			[1455, 1465, 1481, 1511, 1532, 1566, 1607, 1644, 1726],
+			[1455, 1465, 1481, 1511, 1526, 1566, 1599, 1631, 1676, 1738],
+			[1455, 1481, 1510, 1530, 1566, 1607, 1641, 1719],
+			[1455, 1481, 1500, 1517, 1543, 1566, 1598, 1631, 1702, 1737],
+			[1455, 1481, 1504, 1530, 1566, 1605, 1661, 1718],
+			[1455, 1481, 1505, 1538, 1566, 1627, 1672, 1701, 1736],
+			[1455, 1481, 1511, 1532, 1566, 1603, 1638, 1686, 1716],
+			[1455, 1468, 1481, 1532, 1566, 1610, 1648, 1734],
+			[1455, 1466, 1481, 1538, 1566, 1586, 1637, 1684, 1714],
+			[1455, 1481, 1510, 1529, 1566, 1592, 1626, 1670, 1734],
+			[1455, 1481, 1510, 1548, 1566, 1586, 1635, 1659, 1714],
+			[1455, 1481, 1504, 1518, 1566, 1592, 1646, 1733],
+			[1455, 1481, 1510, 1537, 1566, 1612, 1680],
+			[1455, 1481, 1510, 1538, 1566, 1625, 1696, 1730],
+			[1455, 1481, 1507, 1544, 1566, 1586, 1642, 1683, 1712],
+			[1455, 1481, 1508, 1522, 1544, 1566, 1615, 1652, 1696, 1730],
+			[1455, 1481, 1492, 1509, 1528, 1550, 1566, 1587, 1620, 1662, 1710],
+			[1455, 1481, 1492, 1508, 1535, 1566, 1611, 1671],
+			[1455, 1481, 1513, 1536, 1566, 1592, 1638],
+			[1455, 1481, 1515, 1533, 1566, 1610],
+			[1455, 1481, 1510, 1566, 1603],
+			[1455, 1481, 1510, 1566, 1597]
+		],
+		plain: [1455, 1481, 1510, 1538, 1566, 1600],
+		way: [430, 2060],
+		near: 1622,
+		// seven columns (the first cut by the frame), three floors over a ground floor with a door
+		old: [
+			...front([[0, 40], [115, 180], [255, 320], [395, 460], [535, 600], [675, 740], [820, 872]], [[783, 880], [938, 1040], [1100, 1205]], 1),
+			...ground([[0, 22, 0], [108, 165, 0.17], [388, 448, 0.5], [530, 592, 0.67], [673, 735, 0.83], [820, 872, 1]], 1278, 1393)
+		],
+		// three columns of the main block (its loggias left out) and one of the lower block, which has no top floor
+		neu: [
+			...front([[1533, 1652], [1737, 1857], [1938, 2060], [2132, 2232]], [[668, 778], [822, 935], [975, 1088], [1130, 1243], [1293, 1433]], 0, (c, i) => c === 3 && i === 0)
+		],
+		late: [4, 1]
+	},
+	V: {
+		w: 1817,
+		h: 2272,
+		cut: [91, 227, 1635, 2044],
+		vx: 902,
+		hy: 1761.7,
+		joints: [
+			-3.674, -3.418, -3.126, -2.842, -2.564, -2.278, -1.994, -1.708, -1.42, -1.132, -0.844, -0.556, -0.266, 0.026, 0.316, 0.606, 0.898, 1.194, 1.484, 1.782, 2.08, 2.37, 2.66, 2.958,
+			3.254, 3.55
+		],
+		step: 0.2883,
+		rows: [
+			[1873, 1894, 1912, 1952, 1985, 2030],
+			[1873, 1912, 1931, 1954, 2030],
+			[1873, 1890, 1912, 1931, 1954, 1978, 1998, 2030, 2070],
+			[1873, 1893, 1912, 1956, 1992, 2030, 2082],
+			[1873, 1883, 1912, 1931, 1956, 1976, 2030, 2106, 2146],
+			[1873, 1884, 1912, 1939, 1954, 1976, 2004, 2030, 2082, 2130, 2194],
+			[1873, 1894, 1912, 1932, 1955, 1984, 2030, 2094, 2178, 2215],
+			[1873, 1895, 1912, 1932, 1956, 1982, 2030, 2082, 2130, 2178, 2238],
+			[1873, 1894, 1912, 1926, 1946, 1974, 2030, 2054, 2080, 2114, 2172, 2210, 2254],
+			[1873, 1887, 1912, 1954, 1981, 2030, 2082, 2126, 2229],
+			[1873, 1912, 1940, 1963, 2007, 2030, 2071, 2114, 2207, 2253],
+			[1873, 1895, 1912, 1932, 1953, 1980, 2030, 2080, 2154, 2228],
+			[1873, 1912, 1947, 1992, 2030, 2070, 2109, 2168, 2206, 2252],
+			[1873, 1912, 1933, 1955, 1982, 2030, 2077, 2124, 2185, 2226],
+			[1873, 1912, 1953, 1983, 2030, 2086, 2136, 2191, 2249],
+			[1873, 1894, 1912, 1992, 2030, 2056, 2122, 2183, 2223],
+			[1873, 1912, 1926, 1953, 1978, 2030, 2063, 2108, 2165, 2248],
+			[1873, 1912, 1954, 2004, 2030, 2055, 2119, 2181, 2223],
+			[1873, 1912, 1946, 1964, 2001, 2030, 2063, 2102, 2134, 2247],
+			[1873, 1884, 1912, 1954, 2006, 2030, 2088, 2138, 2178, 2219],
+			[1873, 1894, 1912, 1954, 1991, 2030, 2106, 2173],
+			[1873, 1889, 1912, 1950, 1970, 2000, 2030, 2075, 2130],
+			[1873, 1912, 1952, 1970, 1999, 2030, 2098],
+			[1873, 1912, 1929, 1952, 1978, 2006, 2030, 2056],
+			[1873, 1912, 1929, 1951, 1986, 2008, 2030]
+		],
+		plain: [1873, 1912, 1933, 1956, 1982, 2030, 2080],
+		way: [250, 1600],
+		near: 2092,
+		old: [
+			...front([[0, 48], [140, 219], [309, 388], [486, 550]], [[1006, 1135], [1209, 1341], [1416, 1556]], 1),
+			...ground([[0, 35, 0], [134, 210, 0.33], [309, 384, 0.67], [486, 548, 1]], 1650, 1797)
+		],
+		neu: front([[1352, 1497], [1600, 1745]], [[855, 1005], [1057, 1207], [1257, 1405], [1457, 1607], [1666, 1851]], 0),
+		late: [2, 0]
+	}
+};
+
+/** one cycle, s, and its steps */
+const CYCLE = 17.8;
+/** learn: the old building's days, DAY s each, the second one lasting through the way across */
+const LEARN = 0.2;
+const DAY = 2.9;
+/** the slabs at its foot come up one after another from here on, and the way across begins */
+const GATHER = 3.7;
+const CARRY = [5.2, 8.9] as const;
+/** use: the new building's day begins as the sun reaches its foot, then an evening and a morning in both */
+const USE = 7.4;
+const USE_DAY = 4.6;
+/** the way's last light goes with that evening; then both fronts, the top right first */
+const FADE = [10.8, 12.6] as const;
+const OUT = [16.4, 17.4] as const;
+/** the still (reduced motion): the new building lit as the old one is, the way across still on the stone */
+const STILL_T = 10.1;
+
+/** a small fixed draw, 0–1 */
+const draw01 = (a: number, b: number) => {
+	const s = Math.sin(a * 91.17 + b * 47.31 + 3.7) * 24634.6345;
+	return s - Math.floor(s);
+};
+
+/** the rooms that stay on late in either building, the same few: two above each other in a column, one and two floors up,
+ *  and the lower one's neighbour. Their columns stand whole in the box (`x0` … `x1`, from `y0` down, photograph px), the
+ *  nearest to their own (`Geo.late`); a box that shows only one column of a front has no neighbour in either, and one too
+ *  low for the first floor has them on the ground floor */
+const latesIn = (g: Geo, x0: number, y0: number, x1: number) => {
+	const floor = (rooms: readonly Room[], f: number) => rooms.filter((q) => q.f === f);
+	const up = [g.old, g.neu].every((rooms) => floor(rooms, 1)[0].r[1] >= y0) ? 1 : 0;
+	const place = (rooms: readonly Room[], home: number) => {
+		const seen = floor(rooms, up).flatMap((q, c) => (q.r[0] >= x0 && q.r[2] <= x1 ? [c] : []));
+		const wide = seen.filter((c) => seen.includes(c + 1));
+		// none whole in a very narrow box: the one that shows the most
+		const part = floor(rooms, up).map((q) => Math.min(q.r[2], x1) - Math.max(q.r[0], x0));
+		const from = wide.length ? wide : seen.length ? seen : [part.indexOf(Math.max(...part))];
+		return { col: from.reduce((a, c) => (Math.abs(c - home) < Math.abs(a - home) ? c : a)), wide: wide.length > 0 };
+	};
+	const [a, b] = [place(g.old, g.late[0]), place(g.neu, g.late[1])];
+	const set = (rooms: readonly Room[], col: number) => new Set([floor(rooms, up)[col], ...(up ? [floor(rooms, 2)[col]] : []), ...(a.wide && b.wide ? [floor(rooms, up)[col + 1]] : [])]);
+	return { old: set(g.old, a.col), neu: set(g.neu, b.col) };
+};
+/** the habit: how brightly a room is lit at an hour of the day (0–1), the same in both buildings */
+const habit = (q: Room, isLate: boolean, hour: number) => {
+	const on = 0.03 + 0.24 * q.x + 0.05 * q.f;
+	const off = isLate ? 2 : 0.8 + 0.12 * (1 - q.x) - 0.022 * q.f;
+	return ease((hour - on) / 0.09) * (1 - ease((hour - off) / 0.07));
+};
+
+type Slab = {
+	/** its four corners, the photograph's shown part (fractions) */
+	p: readonly number[];
+	/** along the way (0 the old foot … 1 the new one) */
+	u: number;
+	/** how strongly it takes the sun: less toward the way's edges and far to the side, where a slab is seen as a sliver */
+	k: number;
+	/** when it is up, s, and whether it holds a trace afterwards */
+	on: number;
+	keeps: boolean;
+	gathers: boolean;
+};
+
+const slabsOf = (g: Geo): Slab[] => {
+	const [cx, cy, cw, ch] = g.cut;
+	const n = g.joints.length;
+	const joint = (k: number) => (k < 0 ? g.joints[0] + k * g.step : k > n - 1 ? g.joints[n - 1] + (k - n + 1) * g.step : g.joints[k]);
+	const foot = g.plain[0] - g.hy;
+	const out: (Slab & { col: number; y: Pair })[] = [];
+	const span = CARRY[1] - CARRY[0];
+	for (let k = -16; k < n + 14; k++) {
+		const rows = g.rows[k] ?? g.plain;
+		for (let i = 0; i + 1 < rows.length; i++) {
+			// a px inside its joints, which stay as the photograph has them
+			const y0 = rows[i] + 0.9;
+			const y1 = rows[i + 1] - 0.9;
+			const a = joint(k);
+			const b = joint(k + 1);
+			const mid = (y0 + y1) / 2 - g.hy;
+			const x = g.vx + ((a + b) / 2) * mid;
+			if (x < cx - 60 || x > cx + cw + 60) continue;
+			const u = (x - g.way[0]) / (g.way[1] - g.way[0]);
+			// the way's middle: along the old foot, out toward the viewer across the gap, and in to the new foot
+			const bow = Math.sin(Math.PI * clamp((u - 0.12) / 0.76)) ** 1.2;
+			const from = Math.log(foot * 1.32);
+			const c = from + (Math.log(g.near - g.hy) - from) * bow;
+			const off = Math.abs(Math.log(mid) - c) / (0.3 + 0.1 * bow);
+			const r = draw01(k * 7.3, i + 2.1);
+			// ragged at its edges: whole in the middle, a slab here and there farther out
+			const ends = ease((u + 0.16) / 0.16) * ease((1.14 - u) / 0.14);
+			if (off > 0.55 + 0.75 * r || r > 0.25 + ends) continue;
+			const gathers = u < 0.27;
+			const v = draw01(k * 3.7 + 9, i * 5.3);
+			out.push({
+				p: [[a, y0, 1], [b, y0, -1], [b, y1, -1], [a, y1, 1]].flatMap(([q, y, side]) => [(g.vx + q * (y - g.hy) + side - cx) / cw, (y - cy) / ch]),
+				u,
+				k: (0.62 + 0.38 * draw01(k, i * 3.1)) * (1 - 0.6 * ease((off - 0.2) / 0.85)) * (1 - 0.7 * ease((Math.abs((a + b) / 2) - 2.7) / 2)),
+				on: gathers ? GATHER + (CARRY[0] - GATHER) * clamp(0.75 * clamp(u / 0.27) + 0.25 * v) : CARRY[0] + span * ((u - 0.27) / 0.78) + 0.34 * (v - 0.5),
+				keeps: draw01(k * 1.9, i + 0.7) < 0.62,
+				gathers,
+				col: k,
+				y: [y0, y1]
+			});
+		}
+	}
+	// none on its own: a slab in light has another beside it or next to it in its strip
+	return out.filter((s) => out.some((o) => o !== s && Math.abs(o.col - s.col) < 2 && o.y[0] < s.y[1] + 4 && o.y[1] > s.y[0] - 4));
+};
+
+/** a slab's light at a moment: up in half a second, held, down to a trace (or to nothing), and out with the way */
+const UP = 0.5;
+const HOLD = 1.6;
+const DOWN = 1.6;
+const TRACE = 0.55;
+/** the light around the slabs: its strength, and the scale it is blurred at */
+const SPILL = 0.5;
+const SOFT = 0.09;
+const slabAt = (s: Slab, t: number) => {
+	if (t <= s.on) return 0;
+	const go = s.gathers ? CARRY[0] + 0.9 + 1.2 * clamp(s.u / 0.27) : s.on + HOLD;
+	const left = s.keeps ? TRACE : 0;
+	return s.k * ease((t - s.on) / UP) * (1 - (1 - left) * ease((t - go) / DOWN)) * (1 - ease((t - (FADE[0] + 0.7 * s.u)) / (FADE[1] - FADE[0] - 0.7)));
+};
+
+/** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
+const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
+
+export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
+	const g = GEO[frame];
+	const me = claimAI(ctx.canvas);
+	const active = () => ownsAI(ctx.canvas, me);
+	const slabs = slabsOf(g);
+	let late = latesIn(g, 0, 0, g.w);
+	let view: View | undefined;
+	let clock = CLOCKS.get(ctx.canvas) ?? 0;
+	const again = () => draw(clock % CYCLE);
+	const plate = makePlate(frame, 'ai-transfer-2', 'lit', active, again);
+	const photo = stagePhoto(ctx.canvas, frame, 'ai-transfer-2', active, again);
+
+	/** the slabs in light, cut out of the plate on a canvas of the paving's size */
+	const sheet = typeof document === 'undefined' ? null : document.createElement('canvas');
+	/** the same slabs, very small: drawn large again, the light a slab gives the stone around it */
+	const soft = typeof document === 'undefined' ? null : document.createElement('canvas');
+	const [cx, cy, cw, ch] = g.cut;
+	const top = (g.plain[0] - cy) / ch;
+
+	const windows = (im: HTMLImageElement, rooms: readonly Room[], level: (q: Room) => number) => {
+		const v = view!;
+		for (const q of rooms) {
+			const a = level(q);
+			if (a < 0.004) continue;
+			const [x0, y0, x1, y1] = [(q.r[0] - cx) / cw, (q.r[1] - cy) / ch, (q.r[2] - cx) / cw, (q.r[3] - cy) / ch];
+			const [l, r] = [Math.max(0, x0), Math.min(1, x1)];
+			if (r <= l) continue;
+			ctx.globalAlpha = clamp(a);
+			ctx.drawImage(im, l * im.naturalWidth, y0 * im.naturalHeight, (r - l) * im.naturalWidth, (y1 - y0) * im.naturalHeight, v.ox + l * v.dw, v.oy + y0 * v.dh, (r - l) * v.dw, (y1 - y0) * v.dh);
+		}
+		ctx.globalAlpha = 1;
+	};
+
+	const paving = (im: HTMLImageElement, t: number) => {
+		const v = view!;
+		const c = sheet?.getContext('2d');
+		const b = soft?.getContext('2d');
+		if (!sheet || !soft || !c || !b) return;
+		const y0 = Math.max(0, Math.floor(v.oy + top * v.dh));
+		const h = v.H - y0;
+		if (h < 2) return;
+		const lights = slabs.map((s) => ({ p: s.p, a: slabAt(s, t) })).filter((s) => s.a > 0.004);
+		if (!lights.length) return;
+		const fill = (to: CanvasRenderingContext2D, scale: number) => {
+			const [W, H] = [Math.max(1, Math.round(v.W * scale)), Math.ceil(h * scale)];
+			if (to.canvas.width !== W || to.canvas.height !== H) {
+				to.canvas.width = W;
+				to.canvas.height = H;
+			}
+			to.setTransform(1, 0, 0, 1, 0, 0);
+			to.globalCompositeOperation = 'source-over';
+			to.clearRect(0, 0, W, H);
+			to.setTransform(scale, 0, 0, scale, 0, -y0 * scale);
+			to.fillStyle = '#000';
+			for (const { p, a } of lights) {
+				to.globalAlpha = clamp(a);
+				to.beginPath();
+				for (let i = 0; i < 8; i += 2) to[i ? 'lineTo' : 'moveTo'](v.ox + p[i] * v.dw, v.oy + p[i + 1] * v.dh);
+				to.closePath();
+				to.fill();
+			}
+			to.globalAlpha = 1;
+			return [W / scale, H / scale] as const;
+		};
+		const [sw, sh] = fill(c, scaleOf(ctx.canvas, v));
+		const [bw, bh] = fill(b, SOFT);
+		c.globalCompositeOperation = 'destination-over';
+		c.globalAlpha = SPILL;
+		c.imageSmoothingQuality = 'high';
+		c.drawImage(soft, 0, y0, bw, bh);
+		c.globalAlpha = 1;
+		c.globalCompositeOperation = 'source-in';
+		c.drawImage(im, 0, top * im.naturalHeight, im.naturalWidth, (1 - top) * im.naturalHeight, v.ox, v.oy + top * v.dh, v.dw, (1 - top) * v.dh);
+		ctx.drawImage(sheet, 0, y0, sw, sh);
+	};
+
+	const draw = (t: number) => {
+		if (!active()) return;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+		ctx.restore();
+		const im = plate.img();
+		if (!view || view.W < 2 || view.H < 2 || !im || !photo()) return;
+		ctx.save();
+		ctx.beginPath();
+		ctx.rect(0, 0, view.W, view.H);
+		ctx.clip();
+		/** a day of `len` s, its night, and a second morning, whose light stays: `at` s into them */
+		const days = (q: Room, isLate: boolean, at: number, len: number) => {
+			if (at <= 0) return 0;
+			if (at < len) return habit(q, isLate, at / len);
+			return isLate ? 1 : habit(q, false, Math.min(at / len - 1, 0.7));
+		};
+		const out = (q: Room) => 1 - ease((t - (OUT[0] + 0.4 * (1 - q.x) + 0.08 * (4 - q.f))) / 0.5);
+		windows(im, g.old, (q) => {
+			const l = late.old.has(q);
+			// lit since its second morning, until the new building's first evening
+			const since = t - USE;
+			return (since > 0.7 * USE_DAY ? days(q, l, since, USE_DAY) : days(q, l, t - LEARN, DAY)) * out(q);
+		});
+		windows(im, g.neu, (q) => days(q, late.neu.has(q), t - USE, USE_DAY) * out(q));
+		paving(im, t);
+		ctx.restore();
+	};
+
+	return {
+		resize(v) {
+			view = v;
+			const x = (at: number) => cx + ((at - v.ox) / v.dw) * cw;
+			late = latesIn(g, x(0), cy - (v.oy / v.dh) * ch, x(v.W));
+			plate.want(v, scaleOf(ctx.canvas, v));
+			draw(clock % CYCLE);
+		},
+		frame(_t, dt) {
+			if (!view) return;
+			clock += dt;
+			CLOCKS.set(ctx.canvas, clock);
+			draw(clock % CYCLE);
+		},
+		still() {
+			// the next such moment, never an earlier one, and the cycle goes on from it when the motion comes back
+			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
+			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
+			CLOCKS.set(ctx.canvas, clock);
+			draw(clock % CYCLE);
+		}
+	};
+};
