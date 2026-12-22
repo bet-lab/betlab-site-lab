@@ -162,25 +162,19 @@ export const holdTime = (k: number) => {
  * the words keep the empty part.
  */
 export const FX = [0, 0.5, 0.5, 0.7, 0.7, 0.6, 0.6, 1, 1, 0.5, 0.5, 0.3, 0.3, 0.5, 0.5, 0.5, 0.3];
-/** The same on a screen near a square, which shows a narrower part: at the lane, the house with the flue. */
-const FX_NEAR = FX.map((v, i) => (i === 7 || i === 8 ? 0.95 : i === 11 || i === 12 ? 0.68 : v));
-/** How near a square a box is that shows `w` units of the picture across: 0 from 1000 up, 1 at 820. */
-export const squarish = (w: number) => clamp((1000 - w) / 180);
 
 /** Where the upright cut is cut out of each still, across (its centre, 0 – 1). */
 export const FOCUS = [0.53, 0.55, 0.55, 0.66, 0.66, 0.66, 0.66, 0.47, 0.47, 0.56, 0.56, 0.69, 0.69, 0.55, 0.55, 0.55, 0.53];
 
-/** Where the crop holds at still i on a box this near a square. */
-export const fxOf = (i: number, near: number) => FX[i] + (FX_NEAR[i] - FX[i]) * near;
-
-export function fxAt(m: Moment, near = 0) {
+/** Where the crop holds at this moment, `at` saying where it holds at each still. */
+export function fxAt(m: Moment, at: (still: number) => number) {
 	const s = SEGS[m.seg];
-	if (s.kind === 'hold') return fxOf(s.still, near);
+	if (s.kind === 'hold') return at(s.still);
 	if (s.kind === 'run') {
 		const r = RUNS[s.run];
-		return fxOf(r.from, near) + (fxOf(r.to, near) - fxOf(r.from, near)) * m.t;
+		return at(r.from) + (at(r.to) - at(r.from)) * m.t;
 	}
-	return fxOf(s.from, near) + (fxOf(s.to, near) - fxOf(s.from, near)) * smooth(0, 1, m.t);
+	return at(s.from) + (at(s.to) - at(s.from)) * smooth(0, 1, m.t);
 }
 
 /** Where along the stills the walk is: 0 at the first, 16 at the last. */

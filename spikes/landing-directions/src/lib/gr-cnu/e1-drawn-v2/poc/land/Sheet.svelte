@@ -16,7 +16,7 @@
 	import { longest, type Quad } from '../../about/pencil.js';
 	import type { Plan } from './hand.js';
 	import { H, W, type Rect } from './media.js';
-	import { paperOf } from './sheets.js';
+	import { paperOf, type Words } from './sheets.js';
 
 	let {
 		plan,
@@ -72,7 +72,9 @@
 	let hand = $state<SVGGElement>();
 	let film = $state<SVGPolygonElement>();
 	let live = $state<Quad>();
-	const paper = $derived(live ?? paperOf(plan, part));
+	/** The paper in the photograph keeps its place, whatever the screen shows of it. */
+	const paperFor = (rect: Rect, words?: Words) => (bare ? plan.paper.d : paperOf(plan, rect, words));
+	const paper = $derived(live ?? paperFor(part));
 	const points = $derived(paper.map((p) => p.join(',')).join(' '));
 
 	/** A tape across each corner of the sheet. */
@@ -89,8 +91,8 @@
 
 	const last = { box: '', on: -1, veil: -1, pen: -1, gone: -1, new: -1 };
 
-	/** Lay the sheet over the part `rect` of the picture, on a box `width` px wide. */
-	export function set(rect: Rect, width: number, s: Sketch) {
+	/** Lay the sheet over the part `rect` of the picture, on a box `width` px wide, clear of the words where they stand. */
+	export function set(rect: Rect, width: number, s: Sketch, words?: Words) {
 		if (!svg || !gone || !fresh || !hand) return;
 		if (s.on !== last.on) {
 			svg.style.opacity = s.on.toFixed(3);
@@ -102,8 +104,7 @@
 		if (box !== last.box) {
 			svg.setAttribute('viewBox', box);
 			last.box = box;
-			const q = paperOf(plan, rect);
-			if (q !== live) live = q;
+			live = paperFor(rect, words);
 		}
 		const perPx = rect.w / Math.max(1, width);
 		const p = (penFor(perPx, width) * perPx) / k;

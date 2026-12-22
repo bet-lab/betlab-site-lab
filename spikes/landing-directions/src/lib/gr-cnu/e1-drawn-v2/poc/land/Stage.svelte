@@ -21,7 +21,7 @@
 	import { AFTER, OPENING, REVEAL, SCENES, SITE, type Ink, type Lines as LineSet, type Spot } from './copy.js';
 	import { CROP, TALL, W, WIDE, media, type Rect } from './media.js';
 	import { reel } from './reel.js';
-	import { SHEETS } from './sheets.js';
+	import { SHEETS, type Words } from './sheets.js';
 	import { FIX_AT, REEL, SEGS, clamp, fixed, holdTime, moment, said, sheetAt, smooth } from './timeline.js';
 
 	let { onfail }: { onfail: () => void } = $props();
@@ -92,6 +92,8 @@
 		const tall = upright;
 		// The panel layout depends on the screen, while the media cut depends on the picture box.
 		const panel = matchMedia('(max-aspect-ratio: 1/1)');
+		const low = matchMedia('(max-height: 520px)');
+		const words = (): Words => (panel.matches ? 'under' : low.matches ? 'low' : 'beside');
 		drawn = false;
 		// the hand starts drawing once there is a picture to draw over: the window on the canvas or its
 		// poster, or after a moment without either
@@ -103,15 +105,15 @@
 			started = true;
 			hand = requestAnimationFrame(drawing);
 		};
-		const walk = reel(
-			canvas,
-			shown,
-			(on) => {
+		const walk = reel(canvas, shown, words, {
+			ready: (on) => {
 				drawn = on;
 				if (on) begin();
 			},
-			onfail
-		);
+			// a sheet is laid only on its own picture: once that has come, though the page stands still
+			came: () => lay(Math.max(0, now)),
+			fail: onfail
+		});
 		let target = 0;
 		let now = -1;
 		let raf = 0;
@@ -164,7 +166,7 @@
 			// the five sheets: each only while its fix runs
 			for (let k = 0; k < FIX_AT.length; k++) {
 				const here = v && m.seg === FIX_AT[k];
-				sheets[k]?.set(here ? v.rect : NOWHERE, width, here ? sheetAt(m.t) : AWAY);
+				sheets[k]?.set(here ? v.rect : NOWHERE, width, here ? sheetAt(m.t) : AWAY, words());
 			}
 		};
 

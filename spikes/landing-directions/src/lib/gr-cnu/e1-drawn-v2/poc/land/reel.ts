@@ -13,8 +13,8 @@
 // while the walk's time is near it and let go once the walk has moved away.
 import type { Quad } from '../../about/pencil.js';
 import { between, cover, frame, fromSpace, region, spaceOf, still, toSpace, type Cut, type Rect } from './media.js';
-import { SHEETS, paperOf } from './sheets.js';
-import { FIX_AT, RUNS, SEGS, STILLS, fxAt, moment, sheetAt, smooth, squarish, stillPlace, type Moment } from './timeline.js';
+import { SHEETS, fxOf, paperOf, type Words } from './sheets.js';
+import { FIX_AT, RUNS, SEGS, STILLS, fxAt, moment, sheetAt, smooth, stillPlace, type Moment } from './timeline.js';
 
 /** Frames near the walk's time on their way at once… */
 const AT_ONCE = 6;
@@ -38,7 +38,7 @@ const OFFSET = RUNS.map((_, r) => RUNS.slice(0, r).reduce((a, run) => a + run.fr
 type Slot = { img: HTMLImageElement | null; state: 0 | 1 | 2 | 3 };
 type Place = { run: number; n: number };
 
-/** What the canvas shows now: a part of a picture's space (null while a clip plays). */
+/** What the canvas shows now: a part of a picture's space (null while a clip plays, or before that picture has come). */
 export type View = { space: string; rect: Rect } | null;
 
 export type Reel = {
@@ -55,11 +55,18 @@ export type Reel = {
 	stop(): void;
 };
 
-/**
- * `onready` is told when the canvas gets its first picture, and again if a new size leaves it
- * empty; `onfail` once, when the pictures are not coming (a still failed, or no canvas to draw on).
- */
-export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boolean) => void, onfail: () => void): Reel {
+/** What the reel tells of itself. */
+export type Told = {
+	/** The canvas has its first picture, or a new size has left it empty again. */
+	ready(on: boolean): void;
+	/** A still has come, and is on the canvas if this moment of the walk shows it. */
+	came(): void;
+	/** Once: the pictures are not coming (a still failed, or no canvas to draw on). */
+	fail(): void;
+};
+
+/** `words` says where the words stand on this screen, which the papers keep clear of. */
+export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, told: Told): Reel {
 	const ctx = canvas.getContext('2d', { alpha: false });
 	const stills: Slot[] = STILLS.map(() => ({ img: null, state: 0 }));
 	const runs: Slot[][] = RUNS.map((run) => Array.from({ length: run.frames }, () => ({ img: null, state: 0 })));
@@ -83,7 +90,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 	const fail = () => {
 		if (failed || stopped) return;
 		failed = true;
-		onfail();
+		told.fail();
 	};
 	// No 2D context (the browser could not allocate one): nothing will ever be drawn, so the still
 	// layout at once — told after this call returns, so the caller has its handle first.
@@ -108,6 +115,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 				if (ok) {
 					slot.img = img;
 					draw(now);
+					if (!at) told.came();
 				} else if (!at) fail();
 			}
 			pump();
@@ -309,7 +317,10 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 	const coverOf = (i: number, fx: number) => cover(cut, i, canvas.width, canvas.height, fx);
 
 	/** Where the crop holds now, for the shape the canvas has. */
-	const holdAt = (m: Moment) => fxAt(m, cut.cropped ? 0 : squarish(coverOf(0, 0).w));
+	const holdAt = (m: Moment) => {
+		const { w } = coverOf(0, 0);
+		return fxAt(m, (i) => fxOf(i, w, words()));
+	};
 
 	/**
 	 * More light on what is already drawn, whites kept: `by` 0 – 1 of the way to half as bright again. (A filter
@@ -355,7 +366,8 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 				}
 			}
 			if (img) show(s.still, img, part, 1);
-			shown = { space: spaceOf(s.still), rect: toSpace(s.still, part) };
+			// the opening's window has its poster there before the canvas has a picture
+			if (img || s.still === 0) shown = { space: spaceOf(s.still), rect: toSpace(s.still, part) };
 			return;
 		}
 		if (s.kind === 'push' || s.kind === 'pull') {
@@ -373,7 +385,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 			const closeAlpha = out ? 1 - smooth(0.02, 0.3, m.t) : smooth(0.7, 0.98, m.t);
 			if (wideImg) show(wide, wideImg, fromSpace(wide, space), 1);
 			if (closeImg) show(close, closeImg, fromSpace(close, space), wideImg ? closeAlpha : 1);
-			shown = { space: 'window', rect: space };
+			if (wideImg || closeImg) shown = { space: 'window', rect: space };
 			return;
 		}
 		if (s.kind === 'veil' || s.kind === 'fix') {
@@ -387,14 +399,14 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 				show(s.to, b, there, a ? (sheet ? sheet.outside : smooth(0.15, 0.85, m.t)) : 1);
 				if (a && sheet && sheet.inside > 0 && sheet.outside < 1) {
 					const plan = SHEETS[FIX_AT.indexOf(m.seg) + 1];
-					inside(paperOf(plan, part), part, () => {
+					inside(paperOf(plan, part, words()), part, () => {
 						show(s.to, b, there, sheet.inside);
 						// the light goes as the change spreads past the paper, so the sheet comes off a picture that is one
 						lift((plan.lift ?? 0) * sheet.inside * (1 - sheet.outside));
 					});
 				}
 			}
-			shown = { space: spaceOf(s.from), rect: toSpace(s.from, part) };
+			if (a || b) shown = { space: spaceOf(s.from), rect: toSpace(s.from, part) };
 			return;
 		}
 		if (s.kind === 'turn') {
@@ -407,7 +419,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 				if (a) sweep(s.to, b, coverOf(s.to, fx), smooth(0.4, 0.88, m.t));
 				else show(s.to, b, coverOf(s.to, fx), 1);
 			}
-			shown = { space: spaceOf(s.from), rect: toSpace(s.from, part) };
+			if (a || b) shown = { space: spaceOf(s.from), rect: toSpace(s.from, part) };
 			return;
 		}
 		if (s.kind !== 'run') return;
@@ -451,7 +463,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, onready: (ready: boole
 		const has = wet || (ready && !cleared);
 		if (has !== ready) {
 			ready = has;
-			onready(has);
+			told.ready(has);
 		}
 	}
 
