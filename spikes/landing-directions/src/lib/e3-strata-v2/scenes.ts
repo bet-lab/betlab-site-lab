@@ -118,7 +118,7 @@ export type Painter = {
 	frame(t: number, dt: number): void;
 	/** a still composition, for readers who ask for less motion */
 	still(): void;
-	/** px between the frame's top and the highest words drawn last: the buildings go up no further than this */
+	/** px the buildings can go up (and grow, Stage) before words drawn on them meet the frame's edge */
 	readonly room?: number;
 	/** another painter has the canvases now, or none: nothing is drawn on them any more */
 	dispose?(): void;

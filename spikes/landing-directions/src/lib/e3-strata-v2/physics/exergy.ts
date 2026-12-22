@@ -108,7 +108,7 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 	let samples: { x: number; y: number; q: number }[] = [];
 	/** the picture stands still: nothing draws it again by itself */
 	let resting = false;
-	/** the top of the highest name (names) */
+	/** how far the buildings can go up before a name meets the frame's edge (names) */
 	let room = Infinity;
 
 	const build = (v: View) => {
@@ -138,6 +138,8 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 		ctx.fillStyle = INK;
 		/** the name of the step below: where it starts, and the top of its letters */
 		let below = [Infinity, Infinity];
+		/** the least that lies between a name and a side of the frame */
+		let side = v.W / 2;
 		for (let k = steps.length - 2; k >= 0; k--) {
 			const { name, c } = STEPS[k];
 			const label = name ? name[lang] : `${c} °C`;
@@ -147,7 +149,7 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 			// a step whose corner is out of the frame has no name in it
 			if (corner[1] < 0 || corner[0] > v.W) continue;
 			// over the corner; on a tread shorter than the name, clear of the fall that ends on it
-			const clear = k ? px(v, steps[k - 1][2])[0] + band / 2 + CLEAR : 0;
+			const clear = k ? px(v, steps[k - 1][2])[0] + band / 2 + CLEAR : 2;
 			let x = Math.max(corner[0] - w, clear);
 			// the tread falls to the right: the name clears the coping at its left end
 			const fall = (corner[1] - from[1]) / (corner[0] - from[0]);
@@ -172,8 +174,11 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 			if (y > v.H - 6 || x < 0 || x + w > v.W) continue;
 			ctx.fillText(label, x, y);
 			below = [x, y - up];
+			side = Math.min(side, x, v.W - x - w);
 		}
-		room = Math.max(0, below[1]);
+		// going up by n the picture grows by n / H from the middle of its top (Stage), so a name nears the
+		// frame's top by n at the most, and a side of it by its distance from the middle times n / H
+		room = Math.max(0, Math.min(below[1], (side * v.H) / (v.W / 2 - side)));
 	};
 
 	const trace = () => {

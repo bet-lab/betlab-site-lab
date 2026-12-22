@@ -62,7 +62,7 @@
 	const band = $derived(layer === 'line' ? undefined : (own?.keep ?? keep[id]));
 	/** the sky moves no further than it reaches past the stage (.sky below) */
 	const slide = $derived(box.h ? Math.min(drift, box.h * 0.09) : drift);
-	/** the buildings going up carry their drawing's words along, but never past the frame's top */
+	/** the buildings going up carry their drawing's words along, but never past the frame's edge */
 	let room = $state(Infinity);
 	const up = $derived(Math.max(lift, -room));
 	/** and they are drawn that much larger from their top, so their foot stays at the stage's */
