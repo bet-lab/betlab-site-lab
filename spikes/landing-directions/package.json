@@ -16,6 +16,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"board:check": "node scripts/board-check.mjs",
 		"board:read": "node scripts/board/read.mjs",
+		"test:serve": "node --test \"serve/tests/*.test.mjs\"",
 		"media:manifest": "node scripts/media-manifest.mjs",
 		"media:check": "node scripts/media-manifest.mjs --check",
 		"library:check": "node scripts/library-check.mjs"

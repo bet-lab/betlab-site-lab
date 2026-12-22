@@ -1,0 +1,116 @@
+// The commands that read a board: board:read (the board as its page shows it) and
+// board:check --deployed (what the preview holds and no board leads to). They run on this checkout's
+// own lists; the studies used are picked from those, so a new study does not break them.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { before, test } from 'node:test';
+import { boardProject } from '../../scripts/board/lib.mjs';
+import { ask, folder, put, script, serve } from './helpers.mjs';
+
+const API = '/sites/betlab/api/board';
+const board = { 'index.html': 'home', 'sites/betlab/board/index.html': 'board' };
+const post = async (base, op) => {
+	const r = await ask(base, API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
+	assert.equal(r.status, 200, r.body.toString());
+};
+
+let betlab;
+before(async () => {
+	betlab = await boardProject('betlab');
+});
+
+test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽는다', async (t) => {
+	const { seed, data } = betlab;
+	const chosen = data.studies.filter((s) => seed[s.slug]?.bucket === 'landing').map((s) => s.slug);
+	const [kept, moved] = chosen;
+	const plain = data.studies.find((s) => !seed[s.slug]);
+	assert.ok(kept && moved && plain);
+
+	const base = await serve(t, '--root', folder(t, board), '--state', folder(t));
+	await post(base, { op: 'item', id: kept, patch: { like: 1 } });
+	await post(base, { op: 'item', id: moved, patch: { bucket: 'drop', note: '시험 메모' } });
+	await post(base, { op: 'item', id: plain.slug, patch: { bucket: 'element' } });
+	await post(base, { op: 'item', id: 'ref-somewhere', patch: { bucket: 'drop' } });
+	await post(base, { op: 'request.add', targets: [plain.slug], text: '시험 요청' });
+
+	const [json, text] = await Promise.all([
+		script('scripts/board/read.mjs', ['betlab', '--json', '--server', `${base}/`]),
+		script('scripts/board/read.mjs', ['betlab'], { SPIKE_SERVER: base })
+	]);
+	assert.equal(json.code, 0, json.stderr);
+	const state = JSON.parse(json.stdout);
+	assert.equal(state.rev, 5);
+	assert.equal(state.items[kept].bucket, 'landing', 'the verdict shows though only a like was saved');
+	assert.equal(state.items[kept].like, 1);
+	assert.equal(state.items[moved].bucket, 'drop', 'what was pressed on the board later stands');
+	assert.equal(state.items[plain.slug].bucket, 'element');
+	assert.equal(state.items['ref-somewhere'].bucket, 'drop');
+	const saved = JSON.parse((await ask(base, API)).body);
+	assert.equal(saved.items[kept].bucket, undefined, 'the API alone does not have it');
+
+	assert.equal(text.code, 0, text.stderr);
+	const label = (slug) => data.studyBySlug.get(slug).label.replace(/\s+/g, '');
+	const landing = data.studies.filter((s) => seed[s.slug]?.bucket === 'landing' && s.slug !== moved).length;
+	assert.match(text.stdout, /^# betlab 보드 \(.*rev 5\)$/m);
+	assert.ok(text.stdout.includes(`### 랜딩 (${landing})\n`));
+	assert.ok(text.stdout.includes(`- **${label(moved)}** ${data.studyBySlug.get(moved).nameKo} — 메모: 시험 메모`));
+	assert.ok(text.stdout.includes(`- [대기] r5 (${label(plain.slug)}): 시험 요청`));
+});
+
+test('board:read는 읽지 못하면 까닭을 말하고 실패로 끝난다', async (t) => {
+	const base = await serve(t, '--root', folder(t, board));
+	const [none, away, unknown] = await Promise.all([
+		script('scripts/board/read.mjs', ['betlab', '--server', base]),
+		script('scripts/board/read.mjs', ['betlab', '--server', 'http://127.0.0.1:1']),
+		script('scripts/board/read.mjs', ['nowhere', '--server', base])
+	]);
+	for (const [r, why] of [
+		[none, /404/],
+		[away, /서버에 닿지 않는다/],
+		[unknown, /nowhere/]
+	]) {
+		assert.equal(r.code, 1);
+		assert.equal(r.stdout, '');
+		assert.match(r.stderr, why);
+	}
+});
+
+test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린다', async (t) => {
+	const study = betlab.data.studies[0].slug;
+	const at = 'sites/betlab';
+	const home = folder(t);
+	// a second early: a file's time can be a few milliseconds behind the clock
+	const began = new Date(Date.now() - 1000).toISOString();
+	for (const page of [study, 'board', 'refs', 'taste', 'refs-audience', 'site', 'zz-new', 'zz-new/poc-a', 'zz-new/poc-b/more', 'zz-old'])
+		put(home, `build/${at}/${page}/index.html`, page);
+	put(home, `build/${at}/zz-media/media/a.jpg`, 'not a page');
+	const by = (branch) => ({ checkout: 'x', branch });
+	const deploys = [
+		{ time: '2020-01-01T00:00:00.000Z', finished: '2020-01-01T00:01:00.000Z', by: by('t3/early'), only: [`${at}/zz-new`] },
+		{ time: began, scanned: began, finished: new Date(Date.now() + 1000).toISOString(), by: by('t3/this-one'), only: [] }
+	];
+	put(home, 'deploys.jsonl', `${deploys.map((d) => JSON.stringify(d)).join('\n')}\nnot json\n`);
+
+	const base = await serve(t, '--root', path.join(home, 'build'), '--state', folder(t));
+	await post(base, { op: 'item', id: study, patch: { bucket: 'landing' } });
+	await post(base, { op: 'item', id: 'zz-gone:3', patch: { bucket: 'drop' } });
+	await post(base, { op: 'item', id: 'zz-cleared', patch: { bucket: null } });
+	await post(base, { op: 'item', id: 'ref-somewhere', patch: { bucket: 'drop' } });
+
+	const env = { SPIKE_PREVIEW: home, SPIKE_SERVER: base };
+	const [all, line, off, empty] = await Promise.all([
+		script('scripts/board-check.mjs', ['--deployed', '--project', 'betlab'], env),
+		script('scripts/board-check.mjs', ['--deployed', '--one-line'], env),
+		script('scripts/board-check.mjs', ['--deployed', '--project', 'betlab', '--server', 'http://127.0.0.1:1'], env),
+		script('scripts/board-check.mjs', ['--deployed'], { ...env, SPIKE_PREVIEW: folder(t) })
+	]);
+	for (const r of [all, line, off, empty]) assert.equal(r.code, 0, r.stderr);
+	const listed = all.stdout.split('\n').filter((l) => /^ {2}\S+ — /.test(l));
+	assert.equal(listed.length, 2, all.stdout);
+	assert.match(listed[0], /^ {2}zz-new — .* t3\/this-one · 속 쪽 2개$/);
+	assert.match(listed[1], /^ {2}zz-old — .* t3\/this-one$/);
+	assert.match(all.stdout, /저장된 상태에만 남은 이름 1개\n {4}버림: zz-gone:3\n/);
+	assert.equal(line.stdout, '보드에 없는 쪽 2개 — `pnpm board:check --deployed`\n');
+	assert.match(off.stdout, /남은 이름은 확인 못 함 — 서버에 닿지 않는다/);
+	assert.match(empty.stdout, /미리보기 빌드가 없어/);
+});

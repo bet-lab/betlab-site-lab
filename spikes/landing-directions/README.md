@@ -58,6 +58,7 @@ betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려�
 pnpm install
 pnpm dev                 # 개발 서버
 pnpm build               # 정적 출력(build/)
+pnpm test:serve          # 미리보기 서버 · 저장 API · 보드 읽기 명령의 시험(serve/tests/)
 node scripts/capture.mjs http://127.0.0.1:4173 a-instrument out/   # 1440×900·390×844 캡처(이름만 주면 betlab의 시안, 경로를 주면 그 경로)
 ```
 

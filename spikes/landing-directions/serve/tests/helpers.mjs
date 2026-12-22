@@ -1,0 +1,70 @@
+// What the tests share: throwaway folders, the real server on a free port, and plain requests (fetch
+// would undo the compression and hide the headers the tests are about).
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const app = fileURLToPath(new URL('../..', import.meta.url));
+
+/** A folder with these files ({ 'a/b.html': content }), removed when the test ends. */
+export function folder(t, files = {}) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-test-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	for (const [rel, content] of Object.entries(files)) put(dir, rel, content);
+	return dir;
+}
+
+export function put(dir, rel, content) {
+	const file = path.join(dir, rel);
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	fs.writeFileSync(file, content);
+	return file;
+}
+
+/** serve.mjs on a port the system picks, stopped when the test ends. Resolves to its address. */
+export function serve(t, ...args) {
+	const child = spawn(process.execPath, [path.join(app, 'serve/serve.mjs'), '--port', '0', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+	t.after(() => child.kill());
+	return new Promise((resolve, reject) => {
+		let out = '';
+		const hear = (d) => {
+			out += d;
+			const m = /^serving .* on (http:\/\/127\.0\.0\.1:\d+)$/m.exec(out);
+			if (m) resolve(m[1]);
+		};
+		child.stdout.on('data', hear);
+		child.stderr.on('data', hear);
+		child.on('exit', (code) => reject(new Error(`the server ended (${code}):\n${out}`)));
+	});
+}
+
+/** One request as it is on the wire: { status, headers, body }. */
+export function ask(base, target, { method = 'GET', headers = {}, body } = {}) {
+	return new Promise((resolve, reject) => {
+		// the path as given: a URL object would fold "..", which the server must refuse itself
+		const { hostname, port } = new URL(base);
+		const req = http.request({ hostname, port, path: target, method, headers }, (res) => {
+			const chunks = [];
+			res.on('data', (c) => chunks.push(c));
+			res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+			res.on('error', reject);
+		});
+		req.on('error', reject);
+		req.end(body);
+	});
+}
+
+/** A node script of the app, run to its end: { code, stdout, stderr }. */
+export function script(rel, args = [], env = {}) {
+	return new Promise((resolve) => {
+		const child = spawn(process.execPath, [path.join(app, rel), ...args], { cwd: app, env: { ...process.env, ...env } });
+		let stdout = '';
+		let stderr = '';
+		child.stdout.on('data', (d) => (stdout += d));
+		child.stderr.on('data', (d) => (stderr += d));
+		child.on('close', (code) => resolve({ code, stdout, stderr }));
+	});
+}
