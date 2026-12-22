@@ -5,12 +5,13 @@ import { makeAI } from './ai.js';
 import { makeExergy } from './exergy.js';
 import { makeProb } from './prob.js';
 import { makeRenew } from './renew.js';
+import { makeStreet } from './street.js';
 
 export const painters: Record<SceneId, MakePainter> = {
-	open: makeAir('open'),
+	open: makeAir,
 	prob: makeProb,
 	ai: makeAI,
 	exergy: makeExergy,
 	renew: makeRenew,
-	env: makeAir('env')
+	env: makeStreet
 };
