@@ -637,7 +637,7 @@
 		font-size: 13px;
 	}
 	/* the chart is narrower, so its own words are drawn a size up, to stand as large as they did (11 px and
-	   more on the page: g's chart is 240 px wide, h's 212, r's 272, of the 256 it is drawn on) */
+	   more on the page: g's chart is 240 px wide, h's 212, r's 268, of the 256 it is drawn on) */
 	.short :is(.scale text, .end) {
 		font-size: 12px;
 	}
@@ -668,7 +668,7 @@
 	}
 	:global(:root[data-e2-panel='r']) .readout,
 	:global(:root[data-e2-panel='r']) .readout:not(.strip) {
-		width: 272px;
+		width: 268px;
 	}
 	:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout::before {
 		content: '';
@@ -813,9 +813,16 @@
 	   own words to be read, and is as tall as a line cannot be, so there the values stand alone. */
 	:global(:root[data-e2-panel='r']) .strip.short {
 		/* (the title's column is one width on every frame, so the charts stand in one place) */
-		grid-template-columns: 12.5em auto minmax(0, 1fr);
-		padding-top: 10px;
+		grid-template-columns: 16em auto minmax(0, 1fr);
+		padding-top: 8px;
 		border-top: 1px solid rgb(255 255 255 / 0.42);
+	}
+	/* (a line of words high, so that all of it covers less than a twentieth of what the frame shows) */
+	:global(:root[data-e2-panel='r']) .strip.short svg {
+		height: 24px;
+	}
+	:global(:root[data-e2-panel='r']) .strip.short .scale {
+		height: 30px;
 	}
 	/* the words in and under the chart stand on the picture, with no slate behind them */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
