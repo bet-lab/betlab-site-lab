@@ -187,8 +187,16 @@ const GEO = {
 /** every letter of the address, each the label of the version it draws: a letter the scene has not drawn is drawn as `a` */
 const every = (drawn: Partial<Record<Exclude<Trial, ''>, Text>>, a: Text): Record<Trial, Text> =>
 	Object.fromEntries([['', a], ...TRIAL_LETTERS.map((l) => [l, drawn[l] ?? a])]) as Record<Trial, Text>;
+const PROB = {
+	a: {
+		en: 'Two white houses in a field on an overcast day, seen from one fixed point. The picture divides into upright strips, one for each run of a weather forecast, and strip by strip it turns to the weather that run brings: clear sky, cloud, rain or snow over the same houses. The strips then slide together by weather, so that each weather takes up as much of the picture as it is likely, with its chance written in its sky. As the day comes nearer the chances shift, one weather takes the whole picture, and from that day the next forecast sets out.',
+		ko: '흐린 날, 한자리에서 본 들판의 흰 집 두 채. 화면이 세로 조각으로 나뉩니다. 조각 하나가 날씨 예보의 계산 한 번이고, 조각마다 그 계산이 내놓은 날씨로 바뀝니다. 같은 집 위로 맑은 하늘, 구름, 비, 눈이 나란히 섭니다. 이어서 조각들이 같은 날씨끼리 모입니다. 그러면 날씨마다 일어날 확률만큼 화면을 차지하고, 그 하늘에 확률이 적힙니다. 그날이 가까워질수록 확률이 바뀌다가 한 날씨가 화면을 다 채웁니다. 그날에서 다음 예보가 다시 시작됩니다.'
+	}
+} satisfies Partial<Record<Trial, Text>>;
+
 /** what a trial version of a scene shows (scenes.ts `Trial`; '' is the default) */
 const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
+	prob: PROB,
 	ai: every(AI, AI_A),
 	renew: every(GEO, GEO.a)
 };

@@ -137,8 +137,8 @@ export type Painter = {
 export type Layer = 'line' | 'field';
 
 /**
- * A trial version of a scene's computed layer (`?geo=` for renewables, `?ai=` for AI, on the landing and
- * on the areas' pages), shown side by side before one is kept. '' is the default.
+ * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, `?geo=` for renewables,
+ * on the landing and on the areas' pages), shown side by side before one is kept. '' is the default.
  */
 /** the names a trial version may have in the address, a letter, or a letter and its second version (a scene uses the ones it has drawn) */
 export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 's2', 't2', 'z2'] as const;

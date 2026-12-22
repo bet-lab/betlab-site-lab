@@ -15,7 +15,7 @@
 // borehole is colder than the ground while its side is in winter (the heat pumps take heat out) and warmer in summer (they
 // put it back).
 import type { FrameId, MakePainter, View } from '../scenes.js';
-import { claimAI, ownsAI } from './ai-owner.js';
+import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 
@@ -99,7 +99,7 @@ const STILL_T = WINTER + 6.8;
 /** out of sight for so long, the year begins again when the picture is next seen */
 const GAP = 1;
 /** where the picture is looked for (is it this scene that is seen, or another over it?) */
-const SIGHT = [[0.5, 0.6], [0.2, 0.4], [0.8, 0.4], [0.2, 0.85], [0.8, 0.85]] as const;
+const SIGHT = [[0.5, 0.6], [0.2, 0.4], [0.8, 0.4], [0.2, 0.85], [0.8, 0.85], [0.5, 0.1], [0.5, 0.97]] as const;
 
 /** the front s seconds after it set out (a cubic through RUN, each point with its own speed) */
 const front = (s: number) => {
@@ -281,6 +281,15 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 	let drawn: { back: boolean; f: number } | undefined;
 	let lamps = '';
 	let count = 0;
+	/** the lit rooms come up once their picture is in, however late */
+	let glow = 0;
+	/** the moment the ground was last drawn for */
+	let soiled = -1;
+	/** a canvas gives its memory back at once when it has no size to speak of */
+	const clear = () => {
+		for (const s of [snow, mask, out, cold, mild, half, earth, ...(field ?? [])]) if (s) s.c.width = s.c.height = 1;
+		had = '';
+	};
 
 	/** the box's px (device) of a place in the photograph */
 	const X = (x: number) => (view!.ox + (x / g.w) * view!.dw) * dpr;
@@ -292,6 +301,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 		if (!view || !wi || !wh || !im || !shown()) return false;
 		const key = [canvas.width, canvas.height, view.ox, view.oy, view.dw, wi.src, wh.src, im.currentSrc].join();
 		if (key === had) return true;
+		clear();
 		const [W, H] = [canvas.width, canvas.height];
 		const [dw, dh] = [view.dw * dpr, view.dh * dpr];
 
@@ -328,6 +338,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 					if (a + w > hi[d][i]) hi[d][i] = a + w;
 				}
 		}
+		read.c.width = read.c.height = 1;
 		map = { w: mw, h: mh, from, per, lo, hi, px: mask.x.createImageData(mw, mh) };
 		drawn = undefined;
 
@@ -351,6 +362,8 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 		mild = tone('#a26f49', 0.5, '#ffe2c8', 0.24);
 		half = canvasOf(W, eh);
 		earth = canvasOf(W, eh);
+		// what is drawn larger on them is the soft field alone
+		half.x.imageSmoothingQuality = earth.x.imageSmoothingQuality = 'low';
 		ground ??= makeGround(g);
 		// one for each: WebKit loses the first of two pictures put on one small canvas and drawn from it in one frame
 		field = [canvasOf(ground.nx, ground.ny, true), canvasOf(ground.nx, ground.ny, true)];
@@ -409,17 +422,18 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 		const y0 = Math.floor(Y(g.soil));
 		const cell = (ground.c / g.w) * view!.dw * dpr;
 		const e = earth.x;
-		e.clearRect(0, 0, earth.c.width, earth.c.height);
-		for (const [sign, tone, f] of [[-1, cold, field[0]], [1, mild, field[1]]] as const) {
-			for (let p = 0; p < fw * fh; p++) px.data[4 * p + 3] = 255 * clamp(T[p] * sign * GAIN);
+		// the one is made in place, the other beside it and laid over
+		for (const [sign, tone, f, { x: s, c }] of [[-1, cold, field[0], earth], [1, mild, field[1], half]] as const) {
+			let some = 0;
+			for (let p = 0; p < fw * fh; p++) some |= px.data[4 * p + 3] = Math.round(255 * clamp(T[p] * sign * GAIN));
+			if (!some && s !== e) continue;
 			f.x.putImageData(px, 0, 0);
-			const s = half.x;
-			s.globalCompositeOperation = 'source-over';
-			s.clearRect(0, 0, half.c.width, half.c.height);
+			s.globalCompositeOperation = 'copy';
 			s.drawImage(f.c, X(0), Y(g.soil) - y0, fw * cell, fh * cell);
 			s.globalCompositeOperation = 'source-in';
 			s.drawImage(tone.c, 0, 0);
-			e.drawImage(half.c, 0, 0);
+			s.globalCompositeOperation = 'source-over';
+			if (s !== e) e.drawImage(c, 0, 0);
 		}
 		// not over the pipes: their colour is their own, as the concrete's is
 		const off = (x0: number, x1: number, a: number, b: number) => e.clearRect(X(x0), a - y0, X(x1) - X(x0), b - a);
@@ -450,16 +464,17 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 		}
 		const t = year.t;
 		let changed = weather(t) || force;
-		const on = rooms.map((r) => winterAt(r.at, t, r.late, 0.85));
+		const on = rooms.map((r) => glow * winterAt(r.at, t, r.late, 0.85));
 		const now = on.map((a) => a.toFixed(3)).join();
 		if (now !== lamps) {
 			lamps = now;
 			changed = true;
 		}
 		// the ground is slow: a few times a second
-		if (force || count++ % 4 === 0) {
+		if (force || (count++ % 4 === 0 && t !== soiled)) {
 			ground!.to(t);
 			soil();
+			soiled = t;
 			changed = true;
 		}
 		if (!changed) return;
@@ -520,7 +535,9 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 				if (year.away > GAP) year.t = 0;
 				year.away = 0;
 			} else year.away += dt;
-			if (year.away <= GAP && winter.img() && when.img()) {
+			// and it waits for its pictures
+			if (warm.img()) glow = Math.min(1, glow + dt / 0.8);
+			if (year.away <= GAP && had) {
 				year.t += dt;
 				if (year.t >= CYCLE) {
 					year.t -= CYCLE;
@@ -531,11 +548,12 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame }) => {
 		},
 		still() {
 			year.t = STILL_T;
+			glow = 1;
 			draw(true);
 		},
 		dispose() {
-			for (const s of [snow, mask, out, cold, mild, half, earth, ...(field ?? [])]) if (s) s.c.width = s.c.height = 1;
-			had = '';
+			leaveAI(canvas, me);
+			clear();
 		}
 	};
 };
