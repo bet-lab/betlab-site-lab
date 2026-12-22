@@ -403,12 +403,6 @@
 		void store.send({ op: 'item', id: current.id, patch: { reasons } });
 	}
 
-	// The note goes to the site it was typed for, also when another site has been opened since.
-	const saveNote = $derived.by(() => {
-		const target = current?.id ?? '';
-		return (note: string) => store.send({ op: 'item', id: target, patch: { note } });
-	});
-
 	// A recording starts when it is shown, muted; with reduced motion it waits on its poster.
 	function start(video: HTMLVideoElement) {
 		playing = video;
@@ -682,7 +676,6 @@
 							draftKey="item:{current.id}"
 							label="{current.name} 메모"
 							placeholder="메모 (선택) — 무엇이 좋았는지, 어디가 걸리는지"
-							onsave={saveNote}
 							class="min-h-16"
 						/>
 

@@ -59,10 +59,6 @@
 		const next = on ? [...reasons.filter((x) => x !== r), r] : reasons.filter((x) => x !== r);
 		void board.send({ op: 'item', id, patch: { reasons: next } });
 	}
-	const saveNote = $derived.by(() => {
-		const target = id;
-		return (note: string) => board.send({ op: 'item', id: target, patch: { note } });
-	});
 </script>
 
 <div class="grid gap-2">
@@ -149,5 +145,5 @@
 			{/each}
 		</div>
 	{/if}
-	<NoteArea value={item.note ?? ''} draftKey="item:{id}" label="{name} 메모" onsave={saveNote} {onleave} />
+	<NoteArea value={item.note ?? ''} draftKey="item:{id}" label="{name} 메모" {onleave} />
 </div>

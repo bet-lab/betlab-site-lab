@@ -5,10 +5,11 @@
 // the state lives in this browser's storage only.
 import { beforeNavigate } from '$app/navigation';
 import { seed as betlabSeed } from './seed.js';
-import { keepDrafts } from './drafts.svelte.js';
+import { keepDrafts, takeUpDrafts, type Target } from './drafts.svelte.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
+import { request, requestSent } from './ui.svelte.js';
 
 const API = './api/board';
 const LOCAL_KEY = 'betlab-board-v1';
@@ -297,6 +298,7 @@ export class BoardStore {
 		return this.#started;
 	}
 	async #start() {
+		if (this.#drafts) keepDrafts(`${this.#localKey}-drafts`, this.#target);
 		const got = await this.#fetch();
 		if (got !== 'none') {
 			// A server that cannot give its state is still the place the board is kept: the page
@@ -308,7 +310,7 @@ export class BoardStore {
 				this.#unread = true;
 			} else {
 				this.base = got;
-				this.#takeUpDrafts();
+				this.#firstRead();
 			}
 			if (this.#stopped) return;
 			this.#timer = setInterval(this.#onFocus, POLL_MS);
@@ -319,7 +321,7 @@ export class BoardStore {
 			const stored = this.#stored();
 			this.base = stored ?? emptyState();
 			if (stored === undefined) this.error = UNREADABLE;
-			else this.#takeUpDrafts();
+			else this.#firstRead();
 			if (this.#stopped) return;
 			window.addEventListener('storage', this.#onStorage);
 		}
@@ -384,18 +386,26 @@ export class BoardStore {
 		if (got.rev >= this.base.rev) this.base = got;
 		if (!this.#unread) return;
 		this.#unread = false;
-		this.#takeUpDrafts();
+		this.#firstRead();
 	}
 
-	/** Text the last visit could not save goes back to its fields, once there is a state to hold it against. */
-	#takeUpDrafts() {
+	/** What a draft's key ("item:<id>", "request:<id>") names, as the server has it: without the edits under way. */
+	#target = (key: string): Target | undefined => {
+		const id = key.slice(key.indexOf(':') + 1);
+		if (key.startsWith('item:')) {
+			const { note } = withSeed(this.#seed[id], this.base.items[id]);
+			return { value: note ?? '', save: (note) => this.send({ op: 'item', id, patch: { note } }) };
+		}
+		const r = key.startsWith('request:') ? this.base.requests.find((r) => r.id === id) : undefined;
+		return r && { value: r.text, save: (text) => this.send({ op: 'request.set', id, patch: { text } }) };
+	};
+	/** There is a state to hold unsaved text against. */
+	#firstRead() {
 		if (this.#stopped || !this.#drafts) return;
-		keepDrafts(`${this.#localKey}-drafts`, (key) => {
-			const id = key.slice(key.indexOf(':') + 1);
-			if (key.startsWith('item:')) return { value: this.item(id).note ?? '', save: (note) => this.send({ op: 'item', id, patch: { note } }) };
-			const request = key.startsWith('request:') ? this.base.requests.find((r) => r.id === id) : undefined;
-			return request && { value: request.text, save: (text) => this.send({ op: 'request.set', id, patch: { text } }) };
-		});
+		takeUpDrafts();
+		// A request already on the board: its send had arrived, and only the answer was lost.
+		const text = request.text.trim();
+		if (text && this.base.requests.some((r) => r.text === text)) requestSent(request.text);
 	}
 
 	/**

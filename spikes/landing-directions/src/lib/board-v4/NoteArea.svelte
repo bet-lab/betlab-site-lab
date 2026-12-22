@@ -5,7 +5,7 @@
 	// for what the note is about, never the panel it is in.
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { cn } from '#lib/utils.js';
-	import { draftText, flushDraft, typeDraft, type Saver } from '../board/drafts.svelte.js';
+	import { draftText, flushDraft, typeDraft } from '../board/drafts.svelte.js';
 
 	type Props = {
 		value: string;
@@ -13,7 +13,6 @@
 		label: string;
 		placeholder?: string;
 		maxlength?: number;
-		onsave: Saver;
 		/** Esc: put the keyboard back on what the note is about. Without it, on the dialog the field is in. */
 		onleave?: () => void;
 		class?: string;
@@ -24,7 +23,6 @@
 		label,
 		placeholder = '메모',
 		maxlength = 4000,
-		onsave,
 		onleave,
 		class: className
 	}: Props = $props();
@@ -62,7 +60,7 @@
 	onkeydowncapture={onEscape}
 	oninput={(e) => {
 		editingKey = draftKey;
-		typeDraft(draftKey, e.currentTarget.value, value, onsave);
+		typeDraft(draftKey, e.currentTarget.value);
 	}}
 	onblur={() => {
 		if (editingKey) void flushDraft(editingKey);

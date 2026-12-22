@@ -36,6 +36,19 @@ export function setRequestText(text: string) {
 	}
 }
 
+/**
+ * The server has the request `text`: empty the field and what is kept of it, each only if it still
+ * holds that text (this tab or another may have gone on writing).
+ */
+export function requestSent(text: string) {
+	if (request.text === text) request.text = '';
+	try {
+		if (localStorage.getItem(requestKey) === text) localStorage.removeItem(requestKey);
+	} catch {
+		// Nothing was kept.
+	}
+}
+
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 export function notify(text: string) {
 	ui.notice = text;

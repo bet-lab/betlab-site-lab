@@ -19,7 +19,7 @@
 	import type { BoardStore } from '../board/store.svelte.js';
 	import type { BoardRequest } from '../board/types.js';
 	import { localStamp } from '../board/when.js';
-	import { basketSnapshot, clearBasket, request, setRequestText, toggleBasket, ui } from '../board/ui.svelte.js';
+	import { basketSnapshot, clearBasket, request, requestSent, setRequestText, toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
 
@@ -47,15 +47,11 @@
 		const ok = await board.send({ op: 'request.add', targets, text: submitted.trim() });
 		request.sending = false;
 		if (ok) {
-			if (request.text === submitted) setRequestText('');
+			requestSent(submitted);
 			clearBasket(basket);
 			toast.success('보냈다', { description: '대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 단다.' });
 		}
 	}
-	const saveText = (rid: string) => (t: string) =>
-		board.base.requests.some((r) => r.id === rid)
-			? board.send({ op: 'request.set', id: rid, patch: { text: t } })
-			: ('gone' as const);
 	async function remove(rid: string) {
 		if (!confirm('이 요청을 지울까요?')) return;
 		if (await board.send({ op: 'request.remove', id: rid })) dropDraft(`request:${rid}`);
@@ -138,7 +134,7 @@
 						<time class="ml-auto text-xs text-muted-foreground tabular-nums" datetime={r.t}>{localStamp(r.t).slice(5)}</time>
 					</div>
 					{#if confirmed.has(r.id)}
-						<NoteArea value={r.text} draftKey="request:{r.id}" label="요청 {r.id} 내용" placeholder="요청 내용" onsave={saveText(r.id)} />
+						<NoteArea value={r.text} draftKey="request:{r.id}" label="요청 {r.id} 내용" placeholder="요청 내용" />
 						{#if r.reply}
 							<div class="rounded-md bg-muted px-2.5 py-2">
 								<p class="text-xs font-medium text-muted-foreground">Claude의 답</p>

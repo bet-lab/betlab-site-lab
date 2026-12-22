@@ -27,6 +27,34 @@ const tile = (page, id) => page.locator(`[data-grid] [data-tile="${id}"]`);
 const card = (page, slug) => page.locator(`[data-study-card="${slug}"]`);
 /** Saves fail, reads go on. */
 const failSaves = (page) => page.route(API, (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
+const isSave = (r) => r.method() === 'POST';
+/** Holds the page's first save on its way until the answer is called; the saves after it go to `then` with their number. */
+async function holdFirstSave(page, then = (r) => r.continue()) {
+	let go;
+	const held = new Promise((done) => (go = done));
+	let n = 0;
+	await page.route(API, async (r) => {
+		if (!isSave(r.request())) return r.continue();
+		n += 1;
+		if (n > 1) return then(r, n);
+		await held;
+		await r.continue();
+	});
+	return go;
+}
+const failed = (page) => page.getByText('서버에 닿지 않아').waitFor();
+/** The page reads the board again now, not at its next turn. */
+const readAgain = (page) =>
+	Promise.all([
+		page.waitForResponse((r) => r.url().endsWith('/api/board') && r.request().method() === 'GET'),
+		page.evaluate(() => void dispatchEvent(new Event('focus')))
+	]);
+/** Another tab or app in front of the page. */
+const hide = (page) =>
+	page.evaluate(() => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+		document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+	});
 const noteOf = async (server, id) => (await server.read()).items[id]?.note;
 
 export function boardTests(engine) {
@@ -79,6 +107,43 @@ export function boardTests(engine) {
 			assert.equal(await requestText(page).inputValue(), '막힌 저장소');
 		});
 
+		it('request text: what another tab goes on writing is kept when this one’s is sent', async ({ go, server }) => {
+			const page = await go('?v=studies');
+			const other = await go('?v=studies');
+			const release = await holdFirstSave(page);
+			await requests(page).click();
+			await requestText(page).fill('첫 요청');
+			await page.getByRole('button', { name: '보내기' }).click();
+			await requests(other).click();
+			await requestText(other).fill('쓰는 중');
+			release();
+			await until('the sent text is emptied', async () => (await requestText(page).inputValue()) === '');
+			assert.deepEqual((await server.read()).requests.map((r) => r.text), ['첫 요청']);
+			const again = await go('?v=studies');
+			await requests(again).click();
+			assert.equal(await requestText(again).inputValue(), '쓰는 중');
+		});
+
+		it('request text: one that arrived without its answer is emptied when the page opens', async ({ go, server }) => {
+			const page = await go('?v=studies');
+			await page.route(API, async (r) => {
+				if (!isSave(r.request())) return r.continue();
+				await r.fetch();
+				await r.abort();
+			});
+			await requests(page).click();
+			await requestText(page).fill('닿은 요청\n');
+			await page.getByRole('button', { name: '보내기' }).click();
+			await failed(page);
+			assert.equal(await requestText(page).inputValue(), '닿은 요청\n');
+			for (let i = 0; i < 2; i++) {
+				await go('?v=studies', page);
+				await requests(page).click();
+				await until('the text is emptied', async () => (await requestText(page).inputValue()) === '');
+			}
+			assert.deepEqual((await server.read()).requests.map((r) => r.text), ['닿은 요청']);
+		});
+
 		// --- The address ---
 		it('address: the 시안 tab names itself, and an address without a tab opens the last one', async ({ go }) => {
 			const page = await go('?v=library');
@@ -114,6 +179,8 @@ export function boardTests(engine) {
 			await page.locator('[data-tile]').first().waitFor();
 			await sleep(700);
 			assert.equal(await page.evaluate(() => scrollY), 0);
+			await go('?v=library&sel=k7-miniature:6', page);
+			await until('without the filter it moves', () => page.evaluate(() => scrollY > 0));
 		});
 
 		// --- The live view and Back ---
@@ -193,6 +260,12 @@ export function boardTests(engine) {
 			await requests(page).click();
 			await page.locator('[data-target-chip="e1-points@1.50"]').click();
 			await viewerShown(page);
+			const pinned = await handle(page);
+			await page.goBack();
+			await viewerGone(page);
+			await page.goForward();
+			await viewerShown(page);
+			assert.equal(await handle(page), pinned);
 			await page.goBack();
 			await viewerGone(page);
 			assert.ok(await onTab(page, /^시안/));
@@ -228,7 +301,7 @@ export function boardTests(engine) {
 			const page = await go('?v=library&sel=e1-points:1');
 			await note(page).click();
 			// Typed and hidden in one turn, so only the hiding can have sent it.
-			const sent = page.waitForRequest((r) => r.method() === 'POST', { timeout: 400 });
+			const sent = page.waitForRequest(isSave, { timeout: 400 });
 			await note(page).evaluate((t) => {
 				t.value = 'hidden note';
 				t.dispatchEvent(new InputEvent('input', { bubbles: true }));
@@ -276,6 +349,96 @@ export function boardTests(engine) {
 			await note(again).press('End');
 			await again.keyboard.type('!');
 			await until('the edit is saved', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
+		});
+
+		it('note: another tab’s newer text outlives this one’s save', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			const other = await go('?v=library&sel=e1-points:1');
+			const release = await holdFirstSave(page);
+			await failSaves(other);
+			const sent = page.waitForRequest(isSave);
+			await note(page).fill('first');
+			await sent;
+			await hide(page);
+			await note(other).fill('second');
+			await failed(other);
+			const answered = page.waitForResponse((r) => isSave(r.request()));
+			release();
+			await answered;
+			await sleep(200);
+			// The other tab is still open: what a third shows is what was kept, had the other just died.
+			const again = await go('?v=library&sel=e1-points:1');
+			await until('the newer text shows', async () => (await note(again).inputValue()) === 'second');
+			// It was typed without seeing the first.
+			await sleep(700);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'first');
+			await note(again).press('End');
+			await again.keyboard.type('!');
+			await until('the edit is saved', async () => (await noteOf(server, 'e1-points:1')) === 'second!');
+		});
+
+		it('note: one that failed is not sent again over what someone else wrote since', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			await failSaves(page);
+			await note(page).fill('mine');
+			await failed(page);
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs' } });
+			await readAgain(page);
+			await page.unroute(API);
+			await hide(page);
+			await sleep(1000);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
+			assert.equal(await note(page).inputValue(), 'mine');
+			await go('?v=library&sel=e1-points:1', page);
+			assert.equal(await note(page).inputValue(), 'mine');
+			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
+		});
+
+		it('note: typed before the server could be read, it is kept, and saved where nobody wrote', async ({ context, go, server }) => {
+			const page = await context.newPage();
+			await page.route(API, (r) => r.fulfill({ status: 503 }));
+			await go('?v=library&sel=e1-points:1', page);
+			await note(page).fill('early');
+			await page.close({ runBeforeUnload: true });
+			const again = await go('?v=library&sel=e1-points:1');
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'early');
+			// Typed over a field that was only empty because nothing had been read.
+			await server.post({ op: 'item', id: 'e1-points:2', patch: { note: 'theirs' } });
+			await again.route(API, (r) => r.fulfill({ status: 503 }));
+			await go('?v=library&sel=e1-points:2', again);
+			await note(again).fill('blind');
+			await again.unroute(API);
+			await readAgain(again);
+			await sleep(1000);
+			assert.equal(await note(again).inputValue(), 'blind');
+			assert.equal(await noteOf(server, 'e1-points:2'), 'theirs');
+		});
+
+		it('note: typed back to an earlier text, the last save failing, it is still saved', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			const release = await holdFirstSave(page, (r, n) => (n > 2 ? r.abort() : r.continue()));
+			for (const text of ['A', 'B', 'A']) {
+				await note(page).fill(text);
+				await note(page).blur();
+			}
+			release();
+			await failed(page);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'B');
+			await page.unroute(API);
+			await go('?v=library&sel=e1-points:1', page);
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'A');
+		});
+
+		it('note: emptied while its save is on the way, it ends up empty', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			const release = await holdFirstSave(page);
+			for (const text of ['abc', '']) {
+				await note(page).fill(text);
+				await note(page).blur();
+			}
+			release();
+			await until('the server has it empty', async () => (await noteOf(server, 'e1-points:1')) === '');
+			assert.equal(await note(page).inputValue(), '');
 		});
 
 		// --- Esc in a note ---
@@ -338,13 +501,18 @@ export function boardTests(engine) {
 			await viewerShown(page);
 			const field = note(page.locator('[data-viewer]'));
 			await field.click();
-			const taken = await field.evaluate(
-				(t) => !t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', isComposing: true, bubbles: true, cancelable: true }))
-			);
-			await sleep(400);
-			assert.equal(taken, false);
-			assert.equal(await focused(page), 'textarea');
-			assert.equal(await viewer(page).count(), 1);
+			// (Safari has ended the syllable by then, and says so by the code)
+			for (const said of [{ isComposing: true }, { keyCode: 229 }]) {
+				const taken = await field.evaluate((t, said) => {
+					const e = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
+					for (const [k, value] of Object.entries(said)) Object.defineProperty(e, k, { value });
+					return !t.dispatchEvent(e);
+				}, said);
+				await sleep(400);
+				assert.equal(taken, false);
+				assert.equal(await focused(page), 'textarea');
+				assert.equal(await viewer(page).count(), 1);
+			}
 		});
 
 		it('shortcuts: the list names the way out of a note', async ({ go }) => {
@@ -407,12 +575,18 @@ export function boardTests(engine) {
 		it('landmarks: one main on every tab, and the thumbnail size has a name', async ({ go }) => {
 			const page = await go('?v=library');
 			assert.equal(await page.getByRole('slider', { name: '썸네일 크기' }).count(), 1);
-			assert.equal(await page.locator('main').count(), 1);
+			assert.equal(await page.getByRole('main').count(), 1);
 			for (const v of ['studies', 'triage', 'compare', 'specs', 'terms', 'dropped']) {
 				await go(`?v=${v}`, page);
-				await until(`one main on ${v}, the tab inside it`, () =>
-					page.evaluate(() => document.querySelectorAll('main').length === 1 && !!document.querySelector('main [role=tabpanel] *'))
+				await until(`${v} is drawn inside main`, () =>
+					page.evaluate(() => {
+						const tab = document.querySelector('[role=tab][aria-selected=true]');
+						const panel = tab && document.getElementById(tab.getAttribute('aria-controls'));
+						return !!panel?.closest('main') && panel.checkVisibility() && panel.childElementCount > 0;
+					})
 				);
+				assert.equal(await page.getByRole('main').count(), 1);
+				assert.equal(await tab(page), v);
 			}
 		});
 	});

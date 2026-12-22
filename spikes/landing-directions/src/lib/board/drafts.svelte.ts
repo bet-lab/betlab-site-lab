@@ -1,38 +1,35 @@
 // Unsaved text of the board's text fields, kept outside the components and keyed by what the
-// text belongs to ("item:<id>", "request:<id>", "taste:<id>").
+// text belongs to ("item:<id>", "request:<id>").
 //
-// A text field is only a view of its key's draft. That is what keeps three things true:
+// A text field is only a view of its key's draft, and a draft is also a record in this browser's
+// storage from its first keystroke until the server has confirmed it. That keeps these true:
 //   - a field that leaves the screen (a filter change, the viewer moving to the next element)
 //     cannot write over a field that shows the same thing later: there is one draft per key,
 //     and its save is bound to the key it was typed for, not to whatever the field shows now;
-//   - a save that fails keeps the text and is tried again, with or without a field on screen;
+//   - a save that fails, or a page that closes, keeps the text: it is tried again with or without a
+//     field on screen, and taken up when the page next opens;
+//   - a text is sent only over the server text it was typed over, or over the draft's own last text.
+//     Where somebody else changed it, the draft stays in its field until a person types in it;
 //   - a field that was only focused writes nothing.
-//
-// Leaving the page (or hiding it: another tab or app) sends what is unsent at once. What the server
-// has not confirmed by then, or refused, is kept in this browser until it does, and taken up again
-// when the page next opens (`keepDrafts`).
 import { SvelteMap } from 'svelte/reactivity';
 
-/**
- * Resolves to false when the save failed (the draft is kept and tried again) and to 'gone' when
- * the target no longer exists (the draft is dropped); anything else counts as saved.
- */
-export type Saver = (text: string) => Promise<boolean | 'gone'> | boolean | 'gone' | void;
-
-type Draft = {
-	typed: string;
-	/** Saved text as the field knew it at the last keystroke. */
-	saved: string;
-	/** Typed since the last save was sent, or the last save failed. */
-	dirty: boolean;
-	/** A save of this text is in flight or has failed. */
-	unconfirmed: boolean;
-	failures: number;
-	/** The texts sent and not confirmed yet: the server may hold any of them. */
-	sent: string[];
-};
 /** What the browser keeps of a draft, by its key. */
-type Kept = Pick<Draft, 'typed' | 'saved' | 'sent'>;
+type Kept = {
+	/** Names the edit: new with each keystroke, and unlike any other page's. */
+	id: string;
+	typed: string;
+	/** The server's text it was typed over. */
+	saved: string;
+	/** The last text sent and not confirmed: the server may hold it. */
+	sent?: string;
+};
+type Draft = Kept & {
+	/** A save of this very edit is under way. */
+	sending: boolean;
+	failures: number;
+};
+/** The text a key has on the server, as last read, and how to save another (false: it failed). */
+export type Target = { value: string; save: (text: string) => Promise<boolean> };
 
 const SAVE_MS = 600;
 const RETRY_MS = 5000;
@@ -41,43 +38,43 @@ const MAX_RETRIES = 24;
 
 const drafts = new SvelteMap<string, Draft>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-const savers = new Map<string, Saver>();
-/** Browser-storage name this page's unconfirmed drafts are kept under; none before `keepDrafts`. */
+const page = Math.random().toString(36).slice(2);
+let edits = 0;
+/** Browser-storage name of the records. */
 let keptAs = '';
-/** The keys kept there from this page. */
-const kept = new Set<string>();
+/** Undefined when what the key names is gone. */
+let target: (key: string) => Target | undefined = () => undefined;
+/** The server's texts have been read: before that nothing is sent. */
+let read = false;
 
 function readKept(): Record<string, Kept> {
 	try {
 		const v: unknown = JSON.parse(localStorage.getItem(keptAs) ?? '{}');
 		if (typeof v !== 'object' || v === null) return {};
 		return Object.fromEntries(
-			Object.entries(v).filter(([, k]) => typeof k?.typed === 'string' && typeof k?.saved === 'string' && Array.isArray(k?.sent))
+			Object.entries(v).filter(([, k]) => [k?.id, k?.typed, k?.saved, k?.sent ?? ''].every((x) => typeof x === 'string'))
 		);
 	} catch {
 		// Storage unavailable, or not ours to read: nothing was kept.
 		return {};
 	}
 }
-/** Keeps drafts, or lets go of one (undefined). Another window's stay: each change starts from what is stored. */
-function writeKept(changes: Record<string, Kept | undefined>) {
-	if (!keptAs || !Object.keys(changes).length) return;
+/** Writes an edit's record or removes it. Only a keystroke replaces another edit's: that may be another tab's. */
+function writeKept(key: string, { id, typed, saved, sent }: Kept, how: 'type' | 'update' | 'remove') {
 	const all = readKept();
-	for (const [key, k] of Object.entries(changes)) {
-		if (k) {
-			kept.add(key);
-			all[key] = { typed: k.typed, saved: k.saved, sent: k.sent };
-		} else {
-			kept.delete(key);
-			delete all[key];
-		}
-	}
+	if (how !== 'type' && all[key]?.id !== id) return;
+	if (how === 'remove') delete all[key];
+	else all[key] = { id, typed, saved, sent };
 	try {
 		if (Object.keys(all).length) localStorage.setItem(keptAs, JSON.stringify(all));
 		else localStorage.removeItem(keptAs);
 	} catch {
 		// Not fatal: the draft lives for this visit only.
 	}
+}
+function update(key: string, d: Draft) {
+	drafts.set(key, d);
+	writeKept(key, d, 'update');
 }
 
 /** Text to show for a key while it has unsaved typing; undefined when the saved value should show. */
@@ -91,103 +88,69 @@ function schedule(key: string, ms: number) {
 	);
 }
 
-/** Forget a key's draft (its target is gone, e.g. a removed request). */
+/** Forget a key's draft (saved, or its target is gone, e.g. a removed request). */
 export function dropDraft(key: string) {
 	clearTimeout(timers.get(key));
 	timers.delete(key);
-	drafts.delete(key);
-	savers.delete(key);
-	if (kept.has(key)) writeKept({ [key]: undefined });
-}
-
-/**
- * Take up the drafts kept under `name`, now that the saved state has been read, and keep this page's
- * there. `target` gives what a key's text is in that state and how to save it, or nothing when it is
- * gone. A draft whose saved text is still the one it was typed over (or one it had sent) is saved now;
- * where that changed meanwhile it only shows in its field, and is saved once a person edits it.
- */
-export function keepDrafts(name: string, target: (key: string) => { value: string; save: Saver } | undefined) {
-	keptAs = name;
-	for (const [key, k] of Object.entries(readKept())) {
-		kept.add(key);
-		// Typed again before the state was read: that text is the newer one.
-		if (drafts.has(key)) continue;
-		const t = target(key);
-		if (!t || t.value === k.typed) {
-			dropDraft(key);
-			continue;
-		}
-		const ours = t.value === k.saved || k.sent.includes(t.value);
-		savers.set(key, t.save);
-		drafts.set(key, { ...k, dirty: ours, unconfirmed: ours, failures: 0 });
-		if (ours) void flushDraft(key);
-	}
-}
-
-/** The page is going or hidden: send what is unsent, and keep what is not confirmed. */
-function leave() {
-	for (const key of [...drafts.keys()]) void flushDraft(key);
-	writeKept(Object.fromEntries([...drafts].filter(([, d]) => d.unconfirmed)));
-}
-if (typeof window !== 'undefined') {
-	addEventListener('pagehide', leave);
-	document.addEventListener('visibilitychange', () => {
-		if (document.visibilityState === 'hidden') leave();
-	});
-}
-
-/**
- * Record a keystroke. `save` must be bound to the target of `key` (not read from component props
- * when it runs), because it may run after the field that produced it shows something else.
- */
-export function typeDraft(key: string, text: string, saved: string, save: Saver) {
 	const d = drafts.get(key);
-	savers.set(key, save);
-	drafts.set(key, {
-		typed: text,
-		saved,
-		dirty: true,
-		unconfirmed: d?.unconfirmed ?? false,
-		failures: 0,
-		sent: d?.sent ?? []
+	drafts.delete(key);
+	if (d) writeKept(key, d, 'remove');
+}
+
+/** Keep this page's drafts under `name`, and show the ones kept there. Before the server is read. */
+export function keepDrafts(name: string, find: typeof target) {
+	keptAs = name;
+	target = find;
+	for (const [key, k] of Object.entries(readKept())) drafts.set(key, { ...k, sending: false, failures: 0 });
+}
+
+/** The server's texts have been read for the first time: send what may be sent. */
+export function takeUpDrafts() {
+	read = true;
+	flushAll();
+}
+
+function flushAll() {
+	for (const key of [...drafts.keys()]) void flushDraft(key);
+}
+// The page is going, or hidden (another tab or app).
+if (typeof window !== 'undefined') {
+	addEventListener('pagehide', flushAll);
+	document.addEventListener('visibilitychange', () => {
+		if (document.visibilityState === 'hidden') flushAll();
 	});
+}
+
+/** Record a keystroke. */
+export function typeDraft(key: string, text: string) {
+	const d = drafts.get(key);
+	// (before the first read the page knows no server text: a kept draft's own stands)
+	const saved = (read ? undefined : d?.saved) ?? target(key)?.value ?? '';
+	const next = { id: `${page}-${++edits}`, typed: text, saved, sent: d?.sent, sending: false, failures: 0 };
+	drafts.set(key, next);
+	writeKept(key, next, 'type');
 	schedule(key, SAVE_MS);
 }
 
-/** Save a key's draft now if it has unsent typing. */
+/** Save a key's draft now, if it is not on its way and the server's text is one it may replace. */
 export async function flushDraft(key: string) {
 	clearTimeout(timers.get(key));
 	timers.delete(key);
 	const d = drafts.get(key);
-	if (!d || !d.dirty) return;
-	const text = d.typed;
-	if (text === d.saved && !d.unconfirmed) {
-		// Typed back to what is already saved.
-		dropDraft(key);
-		return;
-	}
-	drafts.set(key, { ...d, dirty: false, unconfirmed: true, sent: [...d.sent.filter((t) => t !== text), text] });
-	let ok = false;
-	try {
-		const result = await savers.get(key)?.(text);
-		if (result === 'gone') {
-			dropDraft(key);
-			return;
-		}
-		ok = result !== false;
-	} catch {
-		ok = false;
-	}
+	if (!d || d.sending || !read) return;
+	const t = target(key);
+	// Gone, or already there (unless another text was sent since: that one may still arrive).
+	if (!t || (t.value === d.typed && (d.sent ?? d.typed) === d.typed)) return dropDraft(key);
+	if (t.value !== d.saved && t.value !== d.sent) return;
+	update(key, { ...d, sent: d.typed, sending: true });
+	const ok = await t.save(d.typed).catch(() => false);
 	const now = drafts.get(key);
-	// Typed again (or dropped) while this save was in flight: the newer text has its own save.
-	if (!now || now.typed !== text || now.dirty) return;
-	if (ok) {
-		dropDraft(key);
+	if (now?.id !== d.id) {
+		// Typed again meanwhile: the newer text has its own save, now over this one.
+		if (now && ok) update(key, { ...now, saved: d.typed, sent: now.sent === d.typed ? undefined : now.sent });
 		return;
 	}
-	const failures = now.failures + 1;
-	const failed = { ...now, dirty: true, failures };
-	drafts.set(key, failed);
-	writeKept({ [key]: failed });
-	if (failures < MAX_RETRIES) schedule(key, RETRY_MS);
+	if (ok) return dropDraft(key);
+	update(key, { ...now, sending: false, failures: now.failures + 1 });
+	if (now.failures + 1 < MAX_RETRIES) schedule(key, RETRY_MS);
 }
