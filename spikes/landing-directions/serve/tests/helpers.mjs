@@ -57,10 +57,12 @@ export function ask(base, target, { method = 'GET', headers = {}, body } = {}) {
 	});
 }
 
-/** A node script of the app, run to its end: { code, stdout, stderr }. */
-export function script(rel, args = [], env = {}) {
+/** A node script of the app, run to its end: { code, stdout, stderr }. With `deaf`, whoever reads what
+ * it prints is gone before it prints, as `| head` is once it has its lines. */
+export function script(rel, args = [], env = {}, { deaf = false } = {}) {
 	return new Promise((resolve) => {
 		const child = spawn(process.execPath, [path.join(app, rel), ...args], { cwd: app, env: { ...process.env, ...env } });
+		if (deaf) child.stdout.destroy();
 		let stdout = '';
 		let stderr = '';
 		// as text: a letter can lie across two pieces of what comes

@@ -1,7 +1,9 @@
 // The files the preview server sends: compression, validators and lasting names, and that ranges,
 // borrowed media and the checks on links hold beside them.
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
@@ -91,6 +93,9 @@ test('이미 받은 것이면 304, 바뀌었으면 새 것', async (t) => {
 		const headers = { 'accept-encoding': 'br' };
 		const { etag } = (await ask(base, '/', { headers })).headers;
 		const next = page.replace('page', title);
+		// past the tick of the file system's clock that the last change fell in: the change to a file
+		// written over is told by that clock alone
+		await new Promise((r) => setTimeout(r, 20));
 		write(next);
 		for (const has of [{}, { 'if-none-match': etag }]) {
 			const r = await ask(base, '/', { headers: { ...headers, ...has } });
@@ -110,6 +115,39 @@ test('한꺼번에 물은 여러 파일을 모두 압축해 보낸다', async (t
 		assert.equal(r.headers['content-encoding'], 'br');
 		assert.equal(undo.br(r.body).toString(), text(n));
 	}
+});
+
+test('기다리다 떠난 이의 파일은 읽지 않고, 함께 물은 이가 남았으면 보낸다', async (t) => {
+	// enough of them, each taking tens of milliseconds, to keep the ones behind waiting
+	const heavy = randomBytes(1_500_000).toString('hex');
+	const ahead = Array.from({ length: 12 }, (_, n) => `ahead-${n}.html`);
+	const left = Array.from({ length: 5 }, (_, n) => `left-${n}.html`);
+	const root = folder(t, {
+		'small.css': 'a{}',
+		'shared.html': page,
+		'after.html': page,
+		...Object.fromEntries(ahead.map((name) => [name, heavy])),
+		...Object.fromEntries(left.map((name) => [name, page]))
+	});
+	// the file system notes when a file is read, if that note is older than the file's last change
+	const long = new Date('2020-01-01T00:00:00Z');
+	for (const name of fs.readdirSync(root)) fs.utimesSync(path.join(root, name), long, new Date());
+	const wasRead = (name) => fs.statSync(path.join(root, name)).atimeMs > long.getTime();
+
+	const base = await serve(t, '--root', root);
+	const headers = { 'accept-encoding': 'br' };
+	const served = ahead.map((name) => ask(base, `/${name}`, { headers }));
+	const leaving = [...left, 'shared.html'].map((name) => http.get(`${base}/${name}`, { headers }).on('error', () => {}));
+	const stays = ask(base, '/shared.html', { headers });
+	// sent as it is, so it does not wait: by its answer, those asked for before it have come as far
+	await ask(base, '/small.css');
+	for (const req of leaving) req.destroy();
+	const after = ask(base, '/after.html', { headers });
+
+	for (const r of [await stays, await after]) assert.equal(undo.br(r.body).toString(), page);
+	for (const r of await Promise.all(served)) assert.equal(r.status, 200);
+	assert.ok(wasRead('shared.html') && wasRead('after.html'), 'this file system tells when a file is read');
+	assert.deepEqual(left.filter(wasRead), []);
 });
 
 test('이름에 해시가 든 파일만 오래 두게 한다', async (t) => {

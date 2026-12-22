@@ -88,7 +88,9 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	const by = (branch) => ({ checkout: 'x', branch });
 	const deploys = [
 		{ time: '2020-01-01T00:00:00.000Z', finished: '2020-01-01T00:01:00.000Z', by: by('t3/early'), only: [`${at}/zz-new`] },
-		{ time: began, scanned: began, finished: new Date(Date.now() + 1000).toISOString(), by: by('t3/this-one'), only: [] }
+		{ time: began, scanned: began, finished: new Date(Date.now() + 1000).toISOString(), by: by('t3/this-one'), only: [] },
+		// at the same time, but another page
+		{ time: began, scanned: began, finished: new Date(Date.now() + 1000).toISOString(), by: by('t3/other'), only: [`${at}/zz-media`] }
 	];
 	put(home, 'deploys.jsonl', `${deploys.map((d) => JSON.stringify(d)).join('\n')}\nnot json\n`);
 
@@ -123,10 +125,22 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	assert.match(all.stdout, /저장된 상태에만 남은 이름 2개\n {4}버림: ref-zz-gone zz-gone:3\n/);
 	assert.equal(line.stdout, '보드에 없는 쪽 2개 — `pnpm board:check --deployed`\n');
 	assert.match(off.stdout, /남은 이름은 확인 못 함 — 서버에 닿지 않는다/);
+	assert.match(off.stdout, /결과: 보드에 없는 쪽 2개 · 남은 이름 0개\(읽지 못한 보드 1곳은 빼고\)/);
 	assert.match(odd.stdout, /남은 이름은 확인 못 함 — .*보드의 상태가 아니다/);
 	assert.match(empty.stdout, /미리보기 빌드가 없어/);
 	assert.equal(typo.code, 2);
 	assert.match(typo.stderr, /registry\.ts에 없는 프로젝트: betlba/);
+});
+
+test('받는 쪽이 먼저 닫아도 조용히 끝난다', async (t) => {
+	const base = await serve(t, '--root', folder(t, board), '--state', folder(t));
+	const env = { SPIKE_SERVER: base, SPIKE_PREVIEW: folder(t, { 'build/index.html': 'home' }) };
+	const ended = await Promise.all([
+		script('scripts/board/read.mjs', ['betlab'], env, { deaf: true }),
+		script('scripts/board/read.mjs', ['betlab', '--json'], env, { deaf: true }),
+		script('scripts/board-check.mjs', ['--deployed', '--project', 'betlab'], env, { deaf: true })
+	]);
+	for (const r of ended) assert.deepEqual([r.code, r.stderr], [0, '']);
 });
 
 test('긴 보고도 끝까지 낸다', async (t) => {

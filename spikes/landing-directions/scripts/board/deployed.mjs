@@ -48,16 +48,16 @@ function pagesIn(dir, top = true) {
 }
 
 /**
- * The deploy that last put a page up: the one that was copying when its newest file came there. A file
- * touched some other way since matches none; then the last deploy that names the page (--only). A
- * deploy that names a folder above it says nothing of the page: that checkout may not have had it.
+ * The deploy that last put a page up: the one that was copying it (all pages, or --only this one or a
+ * folder above it) when its newest file came there. A file touched some other way since matches none;
+ * then the last deploy that names the page. One that names a folder above it says nothing of the page
+ * by itself: that checkout may not have had it.
  */
 function lastDeploy(records, page, newest) {
 	const at = (t) => new Date(t).getTime();
-	return (
-		records.findLast((r) => at(r.scanned ?? r.time) <= newest && newest <= at(r.finished)) ??
-		records.findLast((r) => r.only?.some((o) => o === page || o.startsWith(`${page}/`)))
-	);
+	const names = (r) => r.only?.some((o) => o === page || o.startsWith(`${page}/`));
+	const covers = (r) => !r.only?.length || names(r) || r.only.some((o) => page.startsWith(`${o}/`));
+	return records.findLast((r) => at(r.scanned ?? r.time) <= newest && newest <= at(r.finished) && covers(r)) ?? records.findLast(names);
 }
 
 const minute = (t) => new Date(t).toLocaleString('sv-SE').slice(0, 16);
@@ -77,6 +77,7 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 	const lines = [];
 	let pages = 0;
 	let names = 0;
+	let unread = 0;
 	for (const { kind, entry } of projects) {
 		const id = entry.id;
 		const data = (await boardProject(id))?.data;
@@ -101,6 +102,7 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 		try {
 			items = (await savedBoard(server, kind, id)).items;
 		} catch (e) {
+			unread++;
 			lines.push(`  남은 이름은 확인 못 함 — ${e.message}`);
 			continue;
 		}
@@ -125,6 +127,6 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 	console.log(`board-check --deployed — 미리보기에는 있는데 보드에 없는 것\n\n미리보기 빌드: ${build}\n목록: 이 체크아웃 · 저장된 상태: ${server}`);
 	console.log(lines.join('\n'));
 	console.log(
-		`\n결과: 보드에 없는 쪽 ${pages}개 · 남은 이름 ${names}개 — 시안이면 HUB.md 「시안 올리기」대로 올리고, 아니면 까닭과 함께 scripts/board/check-exceptions.json에 적는다. 남은 이름은 HUB.md 「버린 것」`
+		`\n결과: 보드에 없는 쪽 ${pages}개 · 남은 이름 ${names}개${unread ? `(읽지 못한 보드 ${unread}곳은 빼고)` : ''} — 시안이면 HUB.md 「시안 올리기」대로 올리고, 아니면 까닭과 함께 scripts/board/check-exceptions.json에 적는다. 남은 이름은 HUB.md 「버린 것」`
 	);
 }

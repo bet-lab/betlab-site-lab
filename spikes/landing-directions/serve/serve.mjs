@@ -163,35 +163,42 @@ const inTurn = async (work) => {
 /** Compressed files by key (their ETag, which names the bytes and the coding), the least recently sent first. */
 const packed = new Map();
 let packedBytes = 0;
-/** Those being made: requests that come meanwhile wait for the same one. */
+/** Those being made, with who asked for each: requests that come meanwhile wait for the same one. */
 const packing = new Map();
-/** What `key` names, compressed: kept from before, or made from what `read` gives. */
-const pack = (key, coding, read) => {
+/** Everyone who asked for it had left before its turn came. */
+class Left extends Error {}
+/** What `key` names, compressed: kept from before, or made from what `read` gives. `there` says
+ * whether the one who asks still waits for it. */
+const pack = (key, coding, read, there) => {
 	const kept = packed.get(key);
 	if (kept) {
 		packed.delete(key);
 		packed.set(key, kept);
 		return Promise.resolve(kept);
 	}
-	let work = packing.get(key);
-	if (!work) {
-		work = inTurn(async () => {
-			const made = await packers[coding](await read());
-			// zlib can leave its result in a buffer many times as large: kept as a copy of its own size,
-			// so that what is counted is what is held
-			const body = Buffer.allocUnsafeSlow(made.length);
-			made.copy(body);
-			packed.set(key, body);
-			packedBytes += body.length;
-			for (const [oldest, old] of packed) {
-				if (packedBytes <= PACKED_MAX) break;
-				packed.delete(oldest);
-				packedBytes -= old.length;
-			}
-			return body;
-		}).finally(() => packing.delete(key));
-		packing.set(key, work);
+	const underWay = packing.get(key);
+	if (underWay) {
+		underWay.asked.push(there);
+		return underWay.work;
 	}
+	const asked = [there];
+	const work = inTurn(async () => {
+		if (!asked.some((still) => still())) throw new Left();
+		const made = await packers[coding](await read());
+		// zlib can leave its result in a buffer many times as large: kept as a copy of its own size,
+		// so that what is counted is what is held
+		const body = Buffer.allocUnsafeSlow(made.length);
+		made.copy(body);
+		packed.set(key, body);
+		packedBytes += body.length;
+		for (const [oldest, old] of packed) {
+			if (packedBytes <= PACKED_MAX) break;
+			packed.delete(oldest);
+			packedBytes -= old.length;
+		}
+		return body;
+	}).finally(() => packing.delete(key));
+	packing.set(key, { work, asked });
 	return work;
 };
 /** The file was written to while it was being read. */
@@ -211,7 +218,8 @@ const readWhole = async (fd, st) => {
 	return body;
 };
 /** What a file is, by its fstat. Written over in place it can keep its size and its time, but not the
- * time of that change (ctime). */
+ * time of that change (ctime), as finely as the file system tells it: twice within one tick of its
+ * clock looks like once. A deploy puts a new file in the old one's place, which is another inode. */
 const sumOf = (st) => [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].map((n) => n.toString(36)).join('-');
 /** An ETag. Each coding of a file has its own, as each is other bytes. */
 const tagOf = (sum, coding) => `W/"${sum}${coding && `-${coding}`}"`;
@@ -463,7 +471,7 @@ const describeTaste = async (slug) => {
 };
 
 /** GET /refs/taste/index.json and /refs/taste/<slug>/<file>; false for any other address. */
-const tasteRoute = (req, res, url, done) => {
+const tasteRoute = (req, res, url, done, there) => {
 	const m = /^\/refs\/taste\/(?:(index\.json)|([a-z0-9][a-z0-9-]{0,63})(\/(.*))?)$/.exec(url.pathname);
 	if (!tasteRoot || !/^\/refs\/taste(\/|$)/.test(url.pathname)) return false;
 	// A canvas is a page copied from another site's styles: opened anywhere, also directly in a tab, it
@@ -482,7 +490,7 @@ const tasteRoute = (req, res, url, done) => {
 			if (TEXT.has(ext)) head.vary = 'Accept-Encoding';
 			if (unchanged(req, head.etag)) status = 304;
 			else if (coding) {
-				body = await pack(head.etag, coding, async () => body);
+				body = await pack(head.etag, coding, async () => body, there);
 				head['content-encoding'] = coding;
 			}
 		}
@@ -520,6 +528,7 @@ const tasteRoute = (req, res, url, done) => {
 		const ext = path.extname(name).toLowerCase();
 		return send(200, types[ext] ?? 'application/octet-stream', got.body, ext);
 	})().catch((e) => {
+		if (e instanceof Left) return done(499);
 		console.error(`taste route failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
 		if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' });
 		res.end('server error\n');
@@ -557,7 +566,7 @@ const handler = (req, res) => {
 			res.writeHead(200, { 'content-type': 'text/plain' }).end(instanceId ? `ok ${instanceId}\n` : 'ok\n');
 			return done(200);
 		}
-		if (tasteRoute(req, res, url, done)) return;
+		if (tasteRoute(req, res, url, done, () => !gone)) return;
 		const api =/^(?:\/([a-z0-9][a-z0-9-]{0,63})\/([a-z0-9][a-z0-9-]{0,63}))?\/api\/(.*)$/.exec(url.pathname);
 		if (api) {
 			// The project whose board this is: from the address, betlab's for the bare /api/board.
@@ -872,7 +881,7 @@ const handler = (req, res) => {
 						}
 						if (coding) {
 							// No accept-ranges: a part of these bytes is not a part of the file.
-							pack(tag, coding, () => readWhole(fd, st))
+							pack(tag, coding, () => readWhole(fd, st), () => !gone)
 								.then((body) => {
 									close();
 									if (gone) return done(499);
@@ -881,13 +890,13 @@ const handler = (req, res) => {
 									done(200);
 								})
 								.catch((e) => {
+									close();
+									const changed = e instanceof Changed;
+									if (!changed && !(e instanceof Left)) console.error(`compressing failed: ${req.url}: ${e?.stack ?? e}`);
+									if (gone) return done(499);
 									// written to under the read: looked for again, as a file replaced under the open is
-									if (e instanceof Changed && !gone && attempt < last) {
-										close();
-										return send(attempt + 1);
-									}
-									if (e instanceof Changed) return fail(404, 'not found\n');
-									console.error(`compressing failed: ${req.url}: ${e?.stack ?? e}`);
+									if (changed && attempt < last) return send(attempt + 1);
+									if (changed) return fail(404, 'not found\n');
 									if (!res.headersSent) return fail(500, 'server error\n');
 									res.destroy();
 								});

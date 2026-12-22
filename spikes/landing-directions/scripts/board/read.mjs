@@ -44,6 +44,7 @@ run(async () => {
 		console.log(JSON.stringify({ ...state, items: Object.fromEntries([...names].map((n) => [n, item(n)])) }, null, '\t'));
 	} else {
 		shown.useProject(project);
-		process.stdout.write(boardMarkdown(state, item));
+		// (console.log, unlike a write of our own, takes it calmly when the reader stops early: `| head`)
+		console.log(boardMarkdown(state, item).replace(/\n$/, ''));
 	}
 });
