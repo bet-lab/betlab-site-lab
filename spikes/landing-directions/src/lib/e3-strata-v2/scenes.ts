@@ -137,7 +137,7 @@ export type Layer = 'line' | 'field';
  * on the areas' pages), shown side by side before one is kept. '' is the default.
  */
 /** the names a trial version may have in the address, a letter, or a letter and its second version (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 's2', 't2'] as const;
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 's2', 't2', 'z1'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /** This version's own media (static/sites/betlab/e3-strata-v2/media/, not in git): the photographs a trial brings. */
@@ -163,6 +163,9 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 	// low box keeps the upper roofs, over the nearest one; the tall photograph in a low box, 441 × 441 or
 	// 900 × 900, keeps the present and the middle roofs).
 	renew: {
+		// z1 — one building cut open (physics/renew-one.ts): kept, from the roof's panels to the basement's floor, and
+		// from the boreholes nearest the house to its right wall (a narrow box gives up the farther boreholes)
+		z1: { stem: 'renew-one', focus: { L: [0.42, 0.62], V: [0.4, 0.6] }, keep: { L: { y: [0.165, 0.86], x: [0.1, 0.835] }, V: { y: [0.235, 0.79], x: [0.09, 0.9] } } },
 		r: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		x: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		y: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
