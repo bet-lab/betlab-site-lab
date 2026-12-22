@@ -489,6 +489,13 @@
 			opacity 0.5s var(--ease),
 			transform 0.6s var(--ease);
 	}
+	/* nor do they fade: this also ends a fade that is running when the setting changes */
+	@media (prefers-reduced-motion: reduce) {
+		.side .say,
+		.side .area {
+			transition: none;
+		}
+	}
 	.say h2,
 	.area h2 {
 		font-size: var(--t-1);

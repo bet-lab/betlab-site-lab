@@ -86,6 +86,8 @@ const INK = 'rgba(23,24,27,0.78)';
 const FONT = '500 15px "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, monospace';
 /** px between a step's name and what it stands clear of: the coping over the edge, the fall before it */
 const CLEAR = 6;
+/** the same where the frame's top leaves a name little room */
+const TIGHT = 3;
 /** the highest a name's baseline may lie in the frame */
 const HIGHEST = 14;
 /** the height of its capitals and figures */
@@ -145,20 +147,23 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 			if (corner[1] < 0 || corner[0] > v.W) continue;
 			// over the corner; on a tread shorter than the name, clear of the fall that ends on it
 			const clear = k ? px(v, steps[k - 1][2])[0] + band / 2 + CLEAR : 0;
+			let x = Math.max(corner[0] - w, clear);
 			// the tread falls to the right: the name clears the coping at its left end
 			const fall = (corner[1] - from[1]) / (corner[0] - from[0]);
-			const top = from[1] - (k ? COPING * v.dh : 0) - CLEAR;
-			let x = Math.max(corner[0] - w, clear);
-			// where the frame's top would cut the name it goes down the tread, as far as its corner
-			if (top + fall * (Math.max(x, from[0]) - from[0]) < HIGHEST) x = Math.min(from[0] + (HIGHEST - top) / fall, corner[0]);
-			x = Math.min(x, v.W - w - 4);
-			let y = top + fall * (Math.max(x, from[0]) - from[0]);
+			const edge = from[1] - (k ? COPING * v.dh : 0);
+			const over = (at: number) => edge + fall * (Math.max(at, from[0]) - from[0]);
+			let y = over(x) - CLEAR;
+			if (y < HIGHEST) {
+				// where the frame's top would cut it, it goes nearer and down the tread, as far as its corner
+				x = Math.max(x, Math.min(from[0] + (HIGHEST + TIGHT - edge) / fall, corner[0]));
+				y = Math.min(HIGHEST, over(x) - TIGHT);
+			}
+			x = Math.min(x, v.W - w - 2);
 			if (y < HIGHEST - 0.5) {
-				// no room over the corner: beside the fall, between the frame's top and the tread below
+				// no room over the corner: beside the fall, clear of the tread below and of the name on it
 				x = corner[0] + band / 2 + CLEAR;
 				y = Math.max(HIGHEST, corner[1] + CAP);
-				const free = foot[1] - COPING * v.dh - CLEAR;
-				if (y > free || (x + w + CLEAR > below[0] && y + CLEAR > below[1] - CAP)) continue;
+				if (y > foot[1] - COPING * v.dh - TIGHT || (x + w + CLEAR > below[0] && y + 2 * CLEAR > below[1] - CAP)) continue;
 			}
 			// a name the frame would still cut is left out rather than cut
 			if (y > v.H - 6 || x < 0 || x + w > v.W) continue;
