@@ -55,7 +55,7 @@
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
 	import type { Bucket } from '#lib/board/types.js';
-	import { copy, loadBasket, toggleBasket, ui, useBasketKey } from '#lib/board/ui.svelte.js';
+	import { copy, loadBasket, loadRequestText, toggleBasket, ui, useBasketKey, useRequestKey } from '#lib/board/ui.svelte.js';
 	import { hasSpec } from '#lib/specs-draft/has.js';
 	import { ROOT, commandOf, neighbour, type Cmd } from '#lib/board-v2/model.js';
 	import FacetList from '#lib/board-v4/FacetList.svelte';
@@ -102,6 +102,7 @@
 	// svelte-ignore state_referenced_locally
 	const { storage, tabs: has, seed } = project;
 	useBasketKey(storage.basket);
+	useRequestKey(`${storage.prefix}-request`);
 	/** A tab this project has the material for (요소 needs elements; 비교 and 스펙 their own). */
 	const hasView = (v: V5View) =>
 		v === 'library' || v === 'triage' ? has.elements : v === 'compare' ? has.compare : v === 'specs' || v === 'terms' ? has.specs : true;
@@ -255,6 +256,7 @@
 			if (view === 'library') sel = [fromUrl.sel];
 		}
 		loadBasket();
+		loadRequestText();
 		ready = true;
 		void board.start();
 		return () => {

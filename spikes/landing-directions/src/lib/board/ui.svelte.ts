@@ -12,6 +12,30 @@ let entries = $state.raw<BasketEntry[]>([]);
 const ids = $derived(entries.map((entry) => entry.id));
 export const ui = $state({ get basket() { return ids; }, notice: '' });
 
+// The request being written: kept for the project as the basket is, so closing the panel, a reload or
+// a save that failed never loses it. `sending` stands here too: the panel can close and open meanwhile.
+let requestKey = 'betlab-board-request';
+export function useRequestKey(key: string) {
+	requestKey = key;
+}
+export const request = $state({ text: '', sending: false });
+export function loadRequestText() {
+	try {
+		request.text = localStorage.getItem(requestKey) ?? '';
+	} catch {
+		// Storage unavailable: it lives for this visit only.
+	}
+}
+export function setRequestText(text: string) {
+	request.text = text;
+	try {
+		if (text) localStorage.setItem(requestKey, text);
+		else localStorage.removeItem(requestKey);
+	} catch {
+		// Not fatal: it lives for this visit only.
+	}
+}
+
 let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 export function notify(text: string) {
 	ui.notice = text;
