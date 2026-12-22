@@ -88,6 +88,8 @@ const FONT = '500 15px "JetBrains Mono Variable", "Pretendard Variable", ui-mono
 const CLEAR = 6;
 /** the highest a name's baseline may lie in the frame */
 const HIGHEST = 14;
+/** the height of its capitals and figures */
+const CAP = 11;
 /** the pale coping that lies over the edge (the top one is under the band), as a share of the photograph's height */
 const COPING = 0.009;
 
@@ -132,12 +134,15 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 		ctx.font = FONT;
 		ctx.textBaseline = 'alphabetic';
 		ctx.fillStyle = INK;
-		for (let k = 0; k < steps.length - 1; k++) {
+		/** the name of the step below: where it starts, and its baseline */
+		let below = [Infinity, Infinity];
+		for (let k = steps.length - 2; k >= 0; k--) {
 			const { name, c } = STEPS[k];
 			const label = name ? name[lang] : `${c} °C`;
 			const w = ctx.measureText(label).width;
-			const from = px(v, steps[k][0]);
-			const corner = px(v, steps[k][1]);
+			const [from, corner, foot] = steps[k].map((p) => px(v, p));
+			// a step whose corner is out of the frame has no name in it
+			if (corner[1] < 0 || corner[0] > v.W) continue;
 			// over the corner; on a tread shorter than the name, clear of the fall that ends on it
 			const clear = k ? px(v, steps[k - 1][2])[0] + band / 2 + CLEAR : 0;
 			// the tread falls to the right: the name clears the coping at its left end
@@ -146,11 +151,19 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 			let x = Math.max(corner[0] - w, clear);
 			// where the frame's top would cut the name it goes down the tread, as far as its corner
 			if (top + fall * (Math.max(x, from[0]) - from[0]) < HIGHEST) x = Math.min(from[0] + (HIGHEST - top) / fall, corner[0]);
-			x = Math.min(x, v.W - w - 12);
-			const y = top + fall * (Math.max(x, from[0]) - from[0]);
+			x = Math.min(x, v.W - w - 4);
+			let y = top + fall * (Math.max(x, from[0]) - from[0]);
+			if (y < HIGHEST - 0.5) {
+				// no room over the corner: beside the fall, between the frame's top and the tread below
+				x = corner[0] + band / 2 + CLEAR;
+				y = Math.max(HIGHEST, corner[1] + CAP);
+				const free = foot[1] - COPING * v.dh - CLEAR;
+				if (y > free || (x + w + CLEAR > below[0] && y + CLEAR > below[1] - CAP)) continue;
+			}
 			// a name the frame would still cut is left out rather than cut
-			if (y < HIGHEST - 0.5 || y > v.H - 6 || x < 0 || corner[0] > v.W) continue;
+			if (y > v.H - 6 || x < 0 || x + w > v.W) continue;
 			ctx.fillText(label, x, y);
+			below = [x, y];
 		}
 	};
 
@@ -222,6 +235,9 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 		still() {
 			resting = true;
 			draw();
+		},
+		dispose() {
+			resting = false;
 		}
 	};
 };

@@ -111,6 +111,7 @@
 			const frame: FrameId = tall.matches ? 'V' : 'L';
 			const dpr = size();
 			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== `${layer}${trial}`) {
+				painter?.dispose?.();
 				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, trial, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
@@ -191,6 +192,7 @@
 		};
 		return () => {
 			gone = true;
+			painter?.dispose?.();
 			seen.disconnect();
 			resized.disconnect();
 			cancelAnimationFrame(pending);

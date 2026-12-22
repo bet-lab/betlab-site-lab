@@ -118,6 +118,8 @@ export type Painter = {
 	frame(t: number, dt: number): void;
 	/** a still composition, for readers who ask for less motion */
 	still(): void;
+	/** another painter has the canvases now, or none: nothing is drawn on them any more */
+	dispose?(): void;
 };
 
 /**
