@@ -1352,7 +1352,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">

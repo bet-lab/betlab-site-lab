@@ -297,5 +297,35 @@ export function boardTests(engine) {
 			await page.getByRole('menuitem', { name: /글로 복사/ }).click();
 			assert.match(await until('the text is copied', () => page.evaluate(() => window.copied)), /\(2026-12-22, rev /);
 		});
+
+		// --- Recordings ---
+		it('recordings: one at a time, stopped off screen and under the live view, and on from there', async ({ go }) => {
+			const page = await go('?v=studies');
+			const video = (slug) => card(page, slug).locator('video');
+			const paused = (slug) => video(slug).evaluate((v) => v.paused);
+			const runs = (slug) => until(`${slug} plays`, () => video(slug).evaluate((v) => !v.paused && v.currentTime > 0.2));
+			const start = async (slug) => {
+				await card(page, slug).getByRole('button', { name: /녹화 재생/ }).click();
+				await runs(slug);
+			};
+			const [a, b] = RECORDED;
+			await start(a);
+			await start(b);
+			assert.equal(await paused(a), true);
+			const at = await video(a).evaluate((v) => v.currentTime);
+			assert.ok(at > 0.2);
+			// Again from where it stopped; the other stops.
+			await video(a).evaluate((v) => v.play());
+			await until('it goes on', () => video(a).evaluate((v, from) => !v.paused && v.currentTime >= from, at));
+			await until('the other stops', () => paused(b));
+			await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+			await until('it stops off screen', () => paused(a));
+			await page.evaluate(() => scrollTo(0, 0));
+			await video(a).evaluate((v) => v.play());
+			await runs(a);
+			await page.locator('[data-study-card="e1-points"] [data-tile]').first().click();
+			await viewerShown(page);
+			await until('it stops under the live view', () => paused(a));
+		});
 	});
 }
