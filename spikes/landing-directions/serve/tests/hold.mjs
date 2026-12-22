@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import zlib from 'node:zlib';
 
-/** Files looked at (fstat, all of its callback done), read, handed to brotli, and visitors gone. */
-const so = { looked: 0, read: 0, packing: 0, gone: 0 };
+/** Files open now, looked at (fstat, all of its callback done), read, handed to brotli, and visitors gone. */
+const so = { open: 0, looked: 0, read: 0, packing: 0, gone: 0 };
 let go;
 const going = new Promise((done) => (go = done));
 // (a Proxy: promisify reads properties of the function itself)
@@ -13,6 +13,14 @@ const around = (of, name, apply) => {
 	of[name] = new Proxy(of[name], { apply: (f, self, args) => apply((...given) => Reflect.apply(f, self, given), args) });
 };
 
+around(fs, 'open', (open, args) => {
+	so.open++;
+	open(...args);
+});
+around(fs, 'close', (close, args) => {
+	so.open--;
+	close(...args);
+});
 around(fs, 'fstat', (fstat, args) => {
 	const done = args.pop();
 	fstat(...args, (...found) => {

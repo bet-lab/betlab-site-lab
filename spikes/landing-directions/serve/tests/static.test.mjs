@@ -116,7 +116,7 @@ test('한꺼번에 물은 여러 파일을 모두 압축해 보낸다', async (t
 	}
 });
 
-test('차례를 기다리다 떠난 이의 파일은 읽지 않고, 함께 물은 이가 남았으면 보낸다', async (t) => {
+test('차례를 기다리다 떠난 이의 파일은 읽지 않고, 함께 물은 이가 남았으면 보낸다', { timeout: 60_000 }, async (t) => {
 	const text = (name) => `${page}<!-- ${name} -->`;
 	const four = ['one', 'two', 'three', 'four'];
 	const root = folder(t, Object.fromEntries([...four, 'left', 'shared'].map((name) => [`${name}.html`, text(name)])));
@@ -129,14 +129,17 @@ test('차례를 기다리다 떠난 이의 파일은 읽지 않고, 함께 물�
 	await until((now) => now.packing === 4);
 	const { looked } = await so();
 	const leaving = ['left', 'shared'].map((name) => http.get(`${base}/${name}.html`, { headers }).on('error', () => {}));
-	const stays = get('shared');
-	await until((now) => now.looked === looked + 3);
+	await until((now) => now.looked === looked + 2);
+	// they ask after the one who leaves: what they wait for would be read from that one's open file
+	const stay = [get('shared'), get('shared')];
+	await until((now) => now.looked === looked + 4);
 	for (const req of leaving) req.destroy();
 	await until((now) => now.gone === 2);
 
 	await so('go');
-	await Promise.all([...first, stays]);
-	assert.equal((await so()).read, 5, 'the four and the shared one');
+	await Promise.all([...first, ...stay]);
+	assert.equal((await so()).read, 5, 'the four, and the shared one once');
+	await until((now) => now.open === 0);
 });
 
 test('이름에 해시가 든 파일만 오래 두게 한다', async (t) => {
@@ -275,8 +278,10 @@ test('다시 짓는 동안에도 온전한 판 하나를 보낸다', async (t) =
 	await Promise.all(readers).finally(() => (writing = false));
 	await writer;
 	assert.ok(whole > 0);
-	const settled = await ask(base, '/live.html');
-	assert.equal(settled.body.toString(), fs.readFileSync(file, 'utf8'));
+	for (const coding of ['br', 'gzip']) {
+		const settled = await ask(base, '/live.html', { headers: { 'accept-encoding': coding } });
+		assert.equal(undo[coding](settled.body).toString(), fs.readFileSync(file, 'utf8'));
+	}
 });
 
 test('스타일 캔버스도 압축하고 304로 답하되 격리를 지킨다', async (t) => {

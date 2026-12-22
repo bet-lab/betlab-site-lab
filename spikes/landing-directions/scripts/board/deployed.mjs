@@ -8,7 +8,7 @@
 //     renamed or removed). A discarded one would hide a new one of the same name, see HUB.md, 「버린 것」.
 // Both are compared with this checkout's lists. It only reads, a board as its page does (GET).
 import { readFileSync, statSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
 import { boardProject, existsSync, filesIn, isDir, load, previewDir, savedBoard } from './lib.mjs';
 
 /** The deploys on record, oldest first; a line that cannot be read is passed over. */
@@ -41,15 +41,16 @@ function pagesIn(build, page) {
 /**
  * The deploy that last put a page up: the one that was copying its newest file (all pages, or --only
  * that file or a folder it is in) when that came there. A file touched some other way since matches
- * none; then the last deploy that names the page or one below it. One that names a folder above it
- * says nothing of the page by itself: that checkout may not have had it.
+ * none; then the last deploy that names the page, one below it or a folder of one. One that names a
+ * folder above it says nothing of the page by itself: that checkout may not have had it.
  */
-function lastDeploy(records, page, newest) {
+function lastDeploy(records, page, files, newest) {
 	const at = (t) => new Date(t).getTime();
 	const within = (what, folder) => what === folder || what.startsWith(`${folder}/`);
 	const copied = (r) => !r.only?.length || r.only.some((o) => within(newest.file, o));
-	const names = (r) => r.only?.some((o) => within(o, page) && ['', '.html'].includes(extname(o)));
-	return records.findLast((r) => at(r.scanned ?? r.time) <= newest.put && newest.put <= at(r.finished) && copied(r)) ?? records.findLast(names);
+	const names = (r) => r.only?.some((o) => within(o, page) && files.some(({ file }) => within(file, o)));
+	// (a file's time is finer than the milliseconds on record)
+	return records.findLast((r) => at(r.scanned ?? r.time) <= newest.put && newest.put < at(r.finished) + 1 && copied(r)) ?? records.findLast(names);
 }
 
 const minute = (t) => new Date(t).toLocaleString('sv-SE').slice(0, 16);
@@ -87,7 +88,7 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 			const page = `${kind}/${id}/${slug}`;
 			const all = pagesIn(build, page);
 			const newest = all.reduce((a, b) => (b.put > a.put ? b : a));
-			const last = lastDeploy(records, page, newest);
+			const last = lastDeploy(records, page, all, newest);
 			const when = last ? `${minute(last.finished)} ${last.by?.branch || '(가지 기록 없음)'}` : `${minute(newest.put)} (배포 기록 없음)`;
 			lines.push(`  ${slug} — ${when}${all.length > 1 ? ` · 속 쪽 ${all.length - 1}개` : ''}`);
 		}

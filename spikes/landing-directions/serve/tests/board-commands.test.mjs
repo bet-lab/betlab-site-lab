@@ -132,6 +132,27 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	assert.match(typo.stderr, /registry\.ts에 없는 프로젝트: betlba/);
 });
 
+test('board:check --deployed는 때가 맞는 배포가 없으면 그 쪽을 이름으로 올린 마지막 배포를 댄다', async (t) => {
+	const page = 'sites/betlab/zz-old';
+	const deploy = (day, branch, ...only) =>
+		JSON.stringify({ time: `${day}T12:00:00.000Z`, finished: `${day}T12:01:00.000Z`, by: { checkout: 'x', branch }, only });
+	const home = folder(t, {
+		[`build/${page}/index.html`]: 'page',
+		[`build/${page}/poc-a/index.html`]: 'page',
+		[`build/${page}/media/a.jpg`]: 'picture',
+		'deploys.jsonl': [
+			deploy('2020-01-01', 't3/page', page),
+			deploy('2020-02-01', 't3/below', `${page}/poc-a`),
+			// only pictures of it, and a folder above it, whose checkout may not have had it
+			deploy('2020-03-01', 't3/pictures', `${page}/media`, `${page}/poster.jpg`),
+			deploy('2020-04-01', 't3/above', 'sites/betlab')
+		].join('\n')
+	});
+	const r = await script('scripts/board-check.mjs', ['--deployed', '--project', 'betlab'], { SPIKE_PREVIEW: home, SPIKE_SERVER: 'http://127.0.0.1:1' });
+	assert.equal(r.code, 0, r.stderr);
+	assert.match(r.stdout, /^ {2}zz-old — 2020-02-01 .* t3\/below · 속 쪽 1개$/m);
+});
+
 test('받는 쪽이 먼저 닫아도 조용히 끝난다', async (t) => {
 	const base = await serve(t, '--root', folder(t, board), '--state', folder(t));
 	const env = { SPIKE_SERVER: base, SPIKE_PREVIEW: folder(t, { 'build/index.html': 'home' }) };
