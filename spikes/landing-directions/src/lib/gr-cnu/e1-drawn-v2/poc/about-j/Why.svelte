@@ -277,9 +277,11 @@
 		}
 	}
 	@media (max-width: 720px) and (orientation: portrait) {
-		/* the smallest strip is half the screen wide, and its figure stands whole inside it */
+		/* the smallest strip is half the screen wide, and its figure stands whole inside it and clear of the half
+		   line: on the narrowest screens the names' column gives way first, then the figure (2.63em wide) */
 		.why {
-			--figure: clamp(28px, 8.3vw, 42px);
+			--name: clamp(63px, 18.7vw, 72.8px);
+			--figure: clamp(22px, min(8.3vw, (50vw - var(--pad) - var(--name) - 15px) / 2.63), 42px);
 		}
 		.stage {
 			aspect-ratio: 4 / 5;
@@ -289,7 +291,7 @@
 			font-size: var(--fs-small);
 		}
 		.bar {
-			grid-template-columns: 5.2em auto;
+			grid-template-columns: var(--name) auto;
 			column-gap: 8px;
 			font-size: 14px;
 		}

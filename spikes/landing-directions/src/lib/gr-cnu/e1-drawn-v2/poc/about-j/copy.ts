@@ -9,13 +9,28 @@ const file = asset as unknown as (path: string) => string;
 /** This candidate's own pictures (kept out of the repository). */
 export const mine = (name: string) => file(`sites/gr-cnu/e1-drawn-v2/media/about/j/${name}.webp`);
 
-const NB = ' ';
+const NB = '\u00a0';
 /** Words read in one breath. */
-const TIED = ['오래된 건물을 고쳐', '바로 일할 수 있는', '같은 건물을', '교육에 함께합니다', '세미나를 열고', '함께 가르칩니다', '건축 계획과 설계'];
+const TIED = [
+	'오래된 건물을 고쳐',
+	'바로 일할 수 있는',
+	'두 전공의 학생이',
+	'한 팀이 되어',
+	'같은 건물을',
+	'융합 교과는',
+	'교육에 함께합니다',
+	'산업체 전문가가',
+	'수업에 들어오고',
+	'해외 대학의',
+	'세미나를 열고',
+	'국제 학술대회에서',
+	'함께 가르칩니다',
+	'건축 계획과 설계'
+];
 /** A pair joined by a dot (건축 · 도시설계), the words above and a closing verb with the word before it stay on one line. */
 export const keep = (s: string) =>
 	TIED.reduce((t, w) => t.replaceAll(w, w.replaceAll(' ', NB)), s.replaceAll(' · ', `${NB}·${NB}`)).replace(
-		/ (합니다|있습니다|기릅니다|다룹니다|지원합니다|쌓습니다)([.,])/g,
+		/ (합니다|있습니다|기릅니다|다룹니다|지원합니다|설계합니다|쌓습니다)([.,])/g,
 		`${NB}$1$2`
 	);
 /** Names in a row: each on one line, the dot after a name staying with it. */
