@@ -5,6 +5,7 @@
 // need it left out.
 import type { Lines } from '../walk/copy.js';
 
+/** `teaches`: what they have taught of late, by the university's public timetable. */
 export type Member = { major: string; name: string; title: string; fields: string[]; teaches?: string[]; director?: boolean };
 export type Private = {
 	stats: { label: string; note: string; source: string; items: { region: string; value: number }[] };

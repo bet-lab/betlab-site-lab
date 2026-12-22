@@ -112,7 +112,7 @@ export const FACULTY = {
 	head: ABOUT.facultyHead,
 	lead: keep(ABOUT.facultyLead),
 	fields: '연구분야',
-	teaches: '교과',
+	teaches: '과목',
 	director: PRIVATE?.director.role ?? '',
 	alt: '늦가을 오후, 고치는 중인 같은 건물. 왼쪽 옆면은 콘크리트 골조가 드러났고, 앞면은 단열재를 붙여 가는 벽과 테이프를 두른 새 창, 나무 틀을 짜 넣은 1층, 태양광 패널을 얹은 지붕이 차례로 보인다. 왼쪽에는 은행나무와 기와지붕의 옛 골목이 이어진다.'
 };
