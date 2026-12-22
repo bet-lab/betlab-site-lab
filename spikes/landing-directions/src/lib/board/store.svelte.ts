@@ -5,7 +5,7 @@
 // the state lives in this browser's storage only.
 import { beforeNavigate } from '$app/navigation';
 import { seed as betlabSeed } from './seed.js';
-import { keepDrafts, takeUpDrafts, type Target } from './drafts.svelte.js';
+import { draftsRead, keepDrafts, type Target } from './drafts.svelte.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
@@ -310,7 +310,7 @@ export class BoardStore {
 				this.#unread = true;
 			} else {
 				this.base = got;
-				this.#firstRead();
+				this.#afterRead(true);
 			}
 			if (this.#stopped) return;
 			this.#timer = setInterval(this.#onFocus, POLL_MS);
@@ -321,7 +321,7 @@ export class BoardStore {
 			const stored = this.#stored();
 			this.base = stored ?? emptyState();
 			if (stored === undefined) this.error = UNREADABLE;
-			else this.#firstRead();
+			else this.#afterRead(true);
 			if (this.#stopped) return;
 			window.addEventListener('storage', this.#onStorage);
 		}
@@ -384,25 +384,37 @@ export class BoardStore {
 		}
 		if (this.error.startsWith('서버의 보드를 새로 읽지') || this.error === BROKEN) this.error = '';
 		if (got.rev >= this.base.rev) this.base = got;
-		if (!this.#unread) return;
+		const first = this.#unread;
 		this.#unread = false;
-		this.#firstRead();
+		this.#afterRead(first);
 	}
 
 	/** What a draft's key ("item:<id>", "request:<id>") names, as the server has it: without the edits under way. */
 	#target = (key: string): Target | undefined => {
 		const id = key.slice(key.indexOf(':') + 1);
+		const as = (value: string, op: (text: string) => BoardOp): Target => ({
+			value,
+			save: async (text) => (await this.send(op(text))) || (this.mode === 'local' ? false : undefined),
+			look: () => void this.refresh(),
+			hold: this.#hold
+		});
 		if (key.startsWith('item:')) {
 			const { note } = withSeed(this.#seed[id], this.base.items[id]);
-			return { value: note ?? '', save: (note) => this.send({ op: 'item', id, patch: { note } }) };
+			return as(note ?? '', (note) => ({ op: 'item', id, patch: { note } }));
 		}
 		const r = key.startsWith('request:') ? this.base.requests.find((r) => r.id === id) : undefined;
-		return r && { value: r.text, save: (text) => this.send({ op: 'request.set', id, patch: { text } }) };
+		return r && as(r.text, (text) => ({ op: 'request.set', id, patch: { text } }));
 	};
-	/** There is a state to hold unsaved text against. */
-	#firstRead() {
+	/** A link that leaves the page waits until `done`, as it does for the edits in line. */
+	#hold = (done: Promise<void>) => {
+		this.#waiting.add(done);
+		void done.then(() => this.#waiting.delete(done));
+	};
+	/** The board has been read: there is a state to hold unsaved text against. */
+	#afterRead(first: boolean) {
 		if (this.#stopped || !this.#drafts) return;
-		takeUpDrafts();
+		draftsRead();
+		if (!first) return;
 		// A request already on the board: its send had arrived, and only the answer was lost.
 		const text = request.text.trim();
 		if (text && this.base.requests.some((r) => r.text === text)) requestSent(request.text);

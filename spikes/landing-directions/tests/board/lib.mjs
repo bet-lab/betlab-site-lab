@@ -81,7 +81,10 @@ async function startServer(media) {
 			if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
 			return r.json();
 		},
-		stop: () => child.kill()
+		/** Takes what is sent to it, and answers only when it goes on. */
+		pause: () => child.kill('SIGSTOP'),
+		resume: () => child.kill('SIGCONT'),
+		stop: () => child.kill('SIGKILL')
 	};
 }
 

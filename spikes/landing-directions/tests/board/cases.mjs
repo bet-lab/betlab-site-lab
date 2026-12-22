@@ -28,33 +28,40 @@ const card = (page, slug) => page.locator(`[data-study-card="${slug}"]`);
 /** Saves fail, reads go on. */
 const failSaves = (page) => page.route(API, (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
 const isSave = (r) => r.method() === 'POST';
-/** Holds the page's first save on its way until the answer is called; the saves after it go to `then` with their number. */
-async function holdFirstSave(page, then = (r) => r.continue()) {
+/**
+ * Holds the page's first save until the function it gives is called; the saves after it go to `then`.
+ * `reaches`: that save gets to the server, and only its answer is held (called with 'lost', there is none).
+ */
+async function holdFirstSave(page, { reaches = false, then = (r) => r.continue() } = {}) {
 	let go;
-	const held = new Promise((done) => (go = done));
-	let n = 0;
+	const told = new Promise((done) => (go = done));
+	let first = true;
 	await page.route(API, async (r) => {
 		if (!isSave(r.request())) return r.continue();
-		n += 1;
-		if (n > 1) return then(r, n);
-		await held;
-		await r.continue();
+		if (!first) return then(r);
+		first = false;
+		const response = reaches && (await r.fetch());
+		if ((await told) === 'lost') await r.abort();
+		else if (response) await r.fulfill({ response });
+		else await r.continue();
 	});
 	return go;
 }
 const failed = (page) => page.getByText('서버에 닿지 않아').waitFor();
-/** The page reads the board again now, not at its next turn. */
+/** The page reads the board again now, not at its next turn. The page has taken it once something of it shows. */
 const readAgain = (page) =>
 	Promise.all([
 		page.waitForResponse((r) => r.url().endsWith('/api/board') && r.request().method() === 'GET'),
 		page.evaluate(() => void dispatchEvent(new Event('focus')))
 	]);
-/** Another tab or app in front of the page. */
-const hide = (page) =>
-	page.evaluate(() => {
-		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+const liked = (page) => page.getByRole('button', { name: /^좋아요/, pressed: true }).first();
+/** Another tab or app in front of the page, or the page back in front. */
+const turn = (page, to) =>
+	page.evaluate((to) => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => to });
 		document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-	});
+	}, to);
+const hide = (page) => turn(page, 'hidden');
 const noteOf = async (server, id) => (await server.read()).items[id]?.note;
 
 export function boardTests(engine) {
@@ -382,8 +389,9 @@ export function boardTests(engine) {
 			await failSaves(page);
 			await note(page).fill('mine');
 			await failed(page);
-			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs' } });
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs', like: 1 } });
 			await readAgain(page);
+			await liked(page).waitFor();
 			await page.unroute(API);
 			await hide(page);
 			await sleep(1000);
@@ -393,6 +401,108 @@ export function boardTests(engine) {
 			assert.equal(await note(page).inputValue(), 'mine');
 			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
 		});
+
+		it('note: one that failed waits for the board to be read, also when the page is hidden first', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			await failSaves(page);
+			await note(page).fill('mine');
+			await failed(page);
+			// The page has not read this.
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs', like: 1 } });
+			await page.unroute(API);
+			await hide(page);
+			await sleep(700);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
+			await turn(page, 'visible');
+			await liked(page).waitFor();
+			await sleep(700);
+			assert.equal(await note(page).inputValue(), 'mine');
+			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
+		});
+
+		it('note: finished while its first part is being saved, and closed, it is saved when the board next opens', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			await holdFirstSave(page, { reaches: true });
+			await note(page).fill('first half');
+			await until('the server has the first half', async () => (await noteOf(server, 'e1-points:1')) === 'first half');
+			await note(page).press('End');
+			await page.keyboard.type(' and second');
+			await page.close({ runBeforeUnload: true });
+			await go('?v=library&sel=e1-points:1');
+			await until('the server has it whole', async () => (await noteOf(server, 'e1-points:1')) === 'first half and second');
+		});
+
+		it('note: a save whose answer was lost does not stop what was typed after it', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			const answer = await holdFirstSave(page, { reaches: true, then: (r) => r.abort() });
+			await note(page).fill('one');
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'one');
+			await note(page).press('End');
+			await page.keyboard.type(' two');
+			await note(page).blur();
+			answer('lost');
+			await failed(page);
+			await sleep(200);
+			await page.unroute(API);
+			await readAgain(page);
+			await until('the server has it whole', async () => (await noteOf(server, 'e1-points:1')) === 'one two');
+		});
+
+		it('note: a link waits for what was typed while a save was on its way', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			// (the server, not a route: Safari's engine loses a save that is being routed when its page leaves)
+			server.pause();
+			const sent = page.waitForRequest(isSave);
+			await note(page).fill('first half');
+			await sent;
+			await note(page).press('End');
+			await page.keyboard.type(' and second');
+			await page.locator('[data-hub-page="brand"]').click();
+			await sleep(300);
+			assert.match(page.url(), /\/betlab\/board\//);
+			server.resume();
+			await page.waitForURL(/\/betlab\/brand\//);
+			await until('the server has it whole', async () => (await noteOf(server, 'e1-points:1')) === 'first half and second');
+		});
+
+		it('note: one whose record another tab’s took the place of is kept again', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			const other = await go('?v=library&sel=e1-points:1');
+			await failSaves(page);
+			await note(page).fill('from one tab');
+			await failed(page);
+			const answered = other.waitForResponse((r) => isSave(r.request()));
+			await note(other).fill('from the other');
+			await answered;
+			await sleep(200);
+			await readAgain(page);
+			await page.close({ runBeforeUnload: true });
+			await sleep(200);
+			const again = await go('?v=library&sel=e1-points:1');
+			await until('the field shows it', async () => (await note(again).inputValue()) === 'from one tab');
+			await sleep(700);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'from the other');
+		});
+
+		for (const where of ['the one it was typed in', 'the other'])
+			it(`note: one shown in two tabs and finished in ${where} is finished in both`, async ({ go, server }) => {
+				const page = await go('?v=library&sel=e1-points:1');
+				await failSaves(page);
+				await note(page).fill('mine');
+				await failed(page);
+				await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs', like: 1 } });
+				await readAgain(page);
+				await liked(page).waitFor();
+				await page.unroute(API);
+				const other = await go('?v=library&sel=e1-points:1');
+				await until('the other tab shows it', async () => (await note(other).inputValue()) === 'mine');
+				const [here, there] = where === 'the other' ? [other, page] : [page, other];
+				await note(here).press('End');
+				await here.keyboard.type(' and theirs');
+				await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'mine and theirs');
+				await readAgain(there);
+				await until('the tab beside it shows it finished', async () => (await note(there).inputValue()) === 'mine and theirs');
+			});
 
 		it('note: typed before the server could be read, it is kept, and saved where nobody wrote', async ({ context, go, server }) => {
 			const page = await context.newPage();
@@ -415,9 +525,10 @@ export function boardTests(engine) {
 		});
 
 		it('note: typed back to an earlier text, the last save failing, it is still saved', async ({ go, server }) => {
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'A' } });
 			const page = await go('?v=library&sel=e1-points:1');
-			const release = await holdFirstSave(page, (r, n) => (n > 2 ? r.abort() : r.continue()));
-			for (const text of ['A', 'B', 'A']) {
+			const release = await holdFirstSave(page, { then: (r) => r.abort() });
+			for (const text of ['B', 'A']) {
 				await note(page).fill(text);
 				await note(page).blur();
 			}
