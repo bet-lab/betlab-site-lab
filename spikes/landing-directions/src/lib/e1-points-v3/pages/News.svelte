@@ -6,6 +6,7 @@
 	import { day, yearOf } from '#lib/site/dates.js';
 	import { news } from '#lib/site/facts.js';
 	import { getSite } from '../context.js';
+	import Choices from '../Choices.svelte';
 	import Short from '../Short.svelte';
 
 	const site = getSite();
@@ -41,12 +42,14 @@
 	<p class="lead"><Short text={t.newsLead[lang]} /></p>
 </section>
 
-<div class="wrap bar">
-	<div class="seg" role="group" aria-label={t.show[lang]}>
-		{#each kinds as k (k)}
-			<button type="button" aria-pressed={kind === k} onclick={() => (kind = k)}>{t.kinds[k][lang]}</button>
-		{/each}
-	</div>
+<div class="wrap pick">
+	<Choices
+		plain
+		label={t.show[lang]}
+		items={kinds.map((id) => ({ id, name: t.kinds[id][lang] }))}
+		value={kind}
+		choose={(k) => (kind = k)}
+	/>
 </div>
 
 <div class="wrap list">
@@ -77,8 +80,9 @@
 	.opening {
 		padding-bottom: clamp(24px, 3vw, 40px);
 	}
-	.bar {
-		padding-bottom: 20px;
+	.pick {
+		margin-top: -8px;
+		padding-bottom: 14px;
 	}
 	.list {
 		padding-top: 8px;

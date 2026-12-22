@@ -10,7 +10,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
-	import AreaMark from '../AreaMark.svelte';
+	import Choices from '../Choices.svelte';
 	import Short from '../Short.svelte';
 	import { getSite, moved } from '../context.js';
 	import WorkRow from '../WorkRow.svelte';
@@ -66,8 +66,8 @@
 	};
 
 	let bar = $state<HTMLElement>();
-	/** the bar's height, which grows by a line where its chips wrap: what stops under it clears it (before the
-	    script runs, the list's styles tell it from the list's width) */
+	/** the bar's height, which grows by a line where the areas take two: what stops under it clears it (before
+	    the script runs, the list's styles tell it from the window's width) */
 	let barHeight = $state<number>();
 	let list = $state<HTMLElement>();
 	/**
@@ -94,6 +94,10 @@
 		return by;
 	};
 	const kinds = ['journal', 'conference', 'other'] as const;
+	const choices = $derived([
+		{ id: 'all' as const, name: t.allTopics[lang] },
+		...topics.map((x) => ({ id: x.id, name: x.name, area: x.id, en: true }))
+	]);
 	const inArea = $derived(recent.filter((w) => area === 'all' || topicsOf(w).includes(area)));
 	/** the parts that have something in the chosen area, in their order */
 	const parts = $derived(
@@ -115,35 +119,13 @@
 </section>
 
 <div class="wrap bar" bind:this={bar} bind:offsetHeight={barHeight}>
-	<div class="chips" role="group" aria-label={t.filterArea[lang]}>
-		<button class="chip" type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>
-			{t.allTopics[lang]}
-		</button>
-		{#each topics as topic (topic.id)}
-			<button
-				class="chip"
-				type="button"
-				lang="en"
-				aria-pressed={area === topic.id}
-				onclick={() => choose(topic.id)}
-				onpointerenter={() => (near = topic.id)}
-				onpointerleave={() => (near = null)}
-				onfocus={() => (near = topic.id)}
-				onblur={() => (near = null)}
-			>
-				<AreaMark area={topic.id} live={area === topic.id} lit={near === topic.id} />
-				{topic.name}
-			</button>
+	<Choices label={t.filterArea[lang]} items={choices} value={area} {choose} near={{ area: near, set: (id) => (near = id) }} />
+	<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
+		{#each parts as k (k.id)}
+			<a href="#{k.id}">{t.pubKinds[k.id][lang]}</a>
 		{/each}
-	</div>
-	<div class="line">
-		<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
-			{#each parts as k (k.id)}
-				<a href="#{k.id}">{t.pubKinds[k.id][lang]}</a>
-			{/each}
-		</nav>
-		<p class="status" role="status">{status}</p>
-	</div>
+	</nav>
+	<p class="status" role="status">{status}</p>
 </div>
 
 <div class="wrap list" bind:this={list} style:--bar={barHeight ? `${barHeight}px` : undefined}>
@@ -170,22 +152,16 @@
 	.opening {
 		padding-bottom: clamp(36px, 5vw, 64px);
 	}
+	/* the page's own ground, whole: nothing of the list shows through the bar */
 	.bar {
 		position: sticky;
 		top: var(--head);
 		z-index: 20;
 		display: grid;
-		gap: 14px;
-		padding-block: 16px;
-		background: rgb(var(--bg-rgb) / 0.94);
+		gap: 4px;
+		padding-block: 8px 12px;
+		background: var(--bg);
 		border-bottom: 1px dotted var(--rule);
-	}
-	.line {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px 24px;
 	}
 	/* read out, not shown: the visible state of the choices is their pressed look */
 	.status {
@@ -199,23 +175,31 @@
 		white-space: nowrap;
 		border: 0;
 	}
+	/* the bar's height until it is measured (`--bar`, no script yet): the areas take one line from 1420px and
+	   two below it (Choices) */
 	.list {
-		/* as wide as the bar above it: the width tells the bar's height before it is measured (below) */
-		container-type: inline-size;
+		--bar-fit: 103px;
 		padding-top: 28px;
 	}
+	@media (max-width: 1419.98px) {
+		.list {
+			--bar-fit: 147px;
+		}
+	}
 	/* ---- the parts ---- */
+	/* a choice narrows the list where it stands; a link to a part goes there, and has a link's line */
 	.to-kind {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px 28px;
-		font-size: 15px;
+		font-size: 14.5px;
 	}
 	.to-kind a {
 		padding-block: 6px;
 		color: var(--ink-2);
 		text-decoration: underline;
-		text-decoration-color: transparent;
+		text-decoration-color: var(--rule);
+		text-decoration-thickness: 1px;
 		text-underline-offset: 0.25em;
 		transition:
 			color 0.2s,
@@ -224,23 +208,15 @@
 	.to-kind a:hover,
 	.to-kind a:focus-visible {
 		color: var(--ink);
-		text-decoration-color: currentColor;
+		text-decoration-color: var(--amber);
 	}
-	/* a part reached from the bar comes to rest with its heading 30px below it, the bar of one line or two;
-	   until the bar is measured (`--bar`, no script yet), its chips take one line only where they fit in the
-	   list's width (1312.8px of chips) — a width that leaves out a scrollbar, which the window's does not */
+	/* a part reached from the bar comes to rest with its heading 30px below it */
 	.kind {
-		--bar-fit: 166px;
 		scroll-margin-top: calc(var(--head) + var(--bar, var(--bar-fit)) + 30px);
-	}
-	@container (min-width: 1312.85px) {
-		.kind {
-			--bar-fit: 120px;
-		}
 	}
 	/* a paper reached by the keyboard stops below the bar, not under it */
 	.list :global(:where(a[href], button)) {
-		scroll-margin-top: calc(var(--head) + var(--bar, var(--bar-fit, 166px)) + 12px);
+		scroll-margin-top: calc(var(--head) + var(--bar, var(--bar-fit)) + 12px);
 	}
 	.kind + .kind {
 		margin-top: clamp(72px, 8vw, 112px);
@@ -248,9 +224,10 @@
 	.kind > .h-sec {
 		padding-bottom: 6px;
 	}
+	/* the year stays in sight under the bar */
 	.kind .year > h3 {
 		position: sticky;
-		top: calc(var(--head) + 16px);
+		top: calc(var(--head) + var(--bar, var(--bar-fit)) + 16px);
 		align-self: start;
 		padding-top: 18px;
 		font-family: var(--display);
@@ -265,15 +242,24 @@
 		padding-block: 56px;
 		color: var(--ink-2);
 	}
-	@media (max-width: 900px) {
+	@media (max-width: 1100px) {
+		/* the bar stays over the list, not over what is read */
 		.bar {
 			position: static;
 		}
 		.kind {
-			scroll-margin-top: calc(var(--head) + 16px);
+			scroll-margin-top: calc(var(--head) + 30px);
 		}
 		.list :global(:where(a[href], button)) {
 			scroll-margin-top: calc(var(--head) + 12px);
+		}
+		.kind .year > h3 {
+			top: calc(var(--head) + 16px);
+		}
+	}
+	@media (max-width: 900px) {
+		.kind {
+			scroll-margin-top: calc(var(--head) + 16px);
 		}
 		.kind .year > h3 {
 			position: static;
