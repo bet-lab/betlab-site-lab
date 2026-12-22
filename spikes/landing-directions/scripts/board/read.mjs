@@ -29,18 +29,15 @@ run(async () => {
 	}
 	const [id] = positionals;
 	const kind = await kindOf(id);
-	const saved = await savedBoard(serverOf(values.server), kind, id);
+	const state = await savedBoard(serverOf(values.server), kind, id);
 
-	const [projects, shown, { withSeed }, { boardMarkdown }, { wholeState }] = await loadTogether(
+	const [projects, shown, { withSeed }, { boardMarkdown }] = await loadTogether(
 		`src/lib/board/projects/${id}.ts`,
 		'src/lib/board/studies.ts',
 		'src/lib/board/merge.ts',
-		'src/lib/board/exportMd.ts',
-		'src/lib/board/ops.ts'
+		'src/lib/board/exportMd.ts'
 	);
 	const project = Object.values(projects).find((p) => p?.id === id && p.data);
-	const state = wholeState(saved);
-	if (!state) throw new Error('서버가 준 것이 이 보드가 읽는 상태가 아니다');
 	const item = (name) => withSeed(project.seed[name], state.items[name]);
 	if (values.json) {
 		const names = new Set([...Object.keys(project.seed), ...Object.keys(state.items)]);

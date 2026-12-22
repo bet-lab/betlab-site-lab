@@ -4,9 +4,9 @@
 //     a card on the project's board nor an exception (check-exceptions.json), with when and from which
 //     branch each was last put up (deploys.jsonl) and how many pages stand under it. The hub's own
 //     pages and addresses that moved are not studies and are left out.
-//   - names in the project's saved board that its lists no longer have (a study or element renamed or
-//     removed). A discarded one would hide a new study of the same name, see HUB.md, 「버린 것」.
-// Both are compared with this checkout's lists. Nothing is changed.
+//   - names in the project's saved board that its lists no longer have (a study, element or reference
+//     renamed or removed). A discarded one would hide a new one of the same name, see HUB.md, 「버린 것」.
+// Both are compared with this checkout's lists. It only reads, a board as its page does (GET).
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { boardProject, existsSync, filesIn, isDir, load, previewDir, savedBoard } from './lib.mjs';
@@ -72,7 +72,8 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 	}
 	const { moveOf } = await load('src/lib/hub/moved.ts');
 	const { bucketKo } = await load('src/lib/board/types.ts');
-	const records = deploys(home);
+	const { itemsOf, markKey } = await load('src/lib/library/index.ts');
+	const records = oneLine ? [] : deploys(home);
 	const lines = [];
 	let pages = 0;
 	let names = 0;
@@ -98,15 +99,17 @@ export async function reportDeployed({ projects, shared, exceptions, server, one
 
 		let items;
 		try {
-			items = (await savedBoard(server, kind, id)).items ?? {};
+			items = (await savedBoard(server, kind, id)).items;
 		} catch (e) {
 			lines.push(`  남은 이름은 확인 못 함 — ${e.message}`);
 			continue;
 		}
-		const known = new Set([...cards, ...(data?.elementById.keys() ?? [])]);
-		// An entry whose mark was cleared holds only times. The references page keeps its own names here.
+		// The references page keeps its marks here too, under names of its own.
+		const refs = ['site', 'effect', 'idea'].flatMap((what) => itemsOf(id, what).map(markKey));
+		const known = new Set([...cards, ...(data?.elementById.keys() ?? []), ...refs]);
+		// An entry whose mark was cleared holds only times.
 		const marked = (it) => it.bucket || it.like || it.note?.trim() || it.reasons?.length;
-		const left = Object.entries(items).filter(([name, it]) => !known.has(name) && !/^(ref|fx|idea)-/.test(name) && marked(it));
+		const left = Object.entries(items).filter(([name, it]) => !known.has(name) && marked(it));
 		names += left.length;
 		if (left.length) {
 			lines.push(`  저장된 상태에만 남은 이름 ${left.length}개`);

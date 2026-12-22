@@ -63,8 +63,9 @@ export function script(rel, args = [], env = {}) {
 		const child = spawn(process.execPath, [path.join(app, rel), ...args], { cwd: app, env: { ...process.env, ...env } });
 		let stdout = '';
 		let stderr = '';
-		child.stdout.on('data', (d) => (stdout += d));
-		child.stderr.on('data', (d) => (stderr += d));
+		// as text: a letter can lie across two pieces of what comes
+		child.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
+		child.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
 		child.on('close', (code) => resolve({ code, stdout, stderr }));
 	});
 }

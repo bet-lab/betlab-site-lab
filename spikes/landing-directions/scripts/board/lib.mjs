@@ -110,12 +110,14 @@ export async function savedBoard(server, kind, projectId) {
 		throw new Error(`서버에 닿지 않는다: ${url} (${e?.cause?.code ?? e.message})`);
 	}
 	if (!res.ok) throw new Error(`저장된 보드를 읽지 못했다: ${url} → ${res.status}`);
-	try {
-		return await res.json();
-	} catch {
-		throw new Error(`저장된 보드를 읽지 못했다: ${url}의 답이 JSON이 아니다`);
-	}
+	const { wholeState } = await load('src/lib/board/ops.ts');
+	const state = wholeState(await res.json().catch(() => undefined));
+	if (!state) throw new Error(`저장된 보드를 읽지 못했다: ${url}의 답이 보드의 상태가 아니다`);
+	return state;
 }
+
+/** Resolves once what was printed has gone out: a pipe takes a long report in parts, and ending the process cuts the rest. */
+export const printed = () => new Promise((done) => process.stdout.write('', () => done()));
 
 /** The preview's folder: SPIKE_PREVIEW, or its usual place under the home folder. */
 export const previewDir = () => process.env.SPIKE_PREVIEW || join(homedir(), 'Library', 'Application Support', 'betlab-site-preview');

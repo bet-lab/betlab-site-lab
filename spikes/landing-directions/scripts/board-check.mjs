@@ -27,11 +27,12 @@
 // altogether (the media-manifest.json rows still run), so the result is the same on every machine.
 //
 // Intended exceptions (a route that is not a study, …) are listed with their reason in
-// scripts/board/check-exceptions.json. Exit 1 when anything else is missing.
+// scripts/board/check-exceptions.json. Exit 1 when anything else is missing, 2 when the command or the
+// list of exceptions is wrong.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, mediaRoots, refLengths, root, serverOf } from './board/lib.mjs';
+import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, mediaRoots, printed, refLengths, root, serverOf } from './board/lib.mjs';
 import { reportDeployed } from './board/deployed.mjs';
 
 let opts;
@@ -78,9 +79,16 @@ for (const x of exceptions)
 
 const { registry, shared } = await hubRegistry();
 const projects = registry.flatMap((k) => k.projects.map((p) => ({ kind: k.id, entry: p })));
+const ids = projects.map((p) => p.entry.id);
+const strangers = (opts.project ?? []).filter((id) => !ids.includes(id));
+if (strangers.length) {
+	console.error(`registry.ts에 없는 프로젝트: ${strangers.join(', ')} (있는 것: ${ids.join(', ')})`);
+	process.exit(2);
+}
 const wanted = opts.project?.length ? projects.filter((p) => opts.project.includes(p.entry.id)) : projects;
 if (opts.deployed) {
 	await reportDeployed({ projects: wanted, shared, exceptions, server: serverOf(opts.server), oneLine: opts['one-line'] });
+	await printed();
 	process.exit(0);
 }
 const refLength = await refLengths();
@@ -110,7 +118,6 @@ function miss(project, slug, check, what) {
 
 const lines = [];
 const out = (s = '') => lines.push(s);
-for (const id of opts.project ?? []) if (!projects.some((p) => p.entry.id === id)) out(`registry.ts에 없는 프로젝트: ${id}`);
 const onAnyBoard = new Set();
 
 for (const { kind, entry } of projects) {
@@ -255,4 +262,5 @@ if (notes.length) {
 console.log(
 	`\n결과: 빠진 것 ${missing.length}건 · 예외 ${excused.length}건${opts['no-media'] ? '' : ` · 확인 못 한 매체 칸 ${unchecked}`}${missing.length ? ' — 등록 절차는 HUB.md 「시안 올리기」' : ''}`
 );
+await printed();
 process.exit(missing.length ? 1 : 0);

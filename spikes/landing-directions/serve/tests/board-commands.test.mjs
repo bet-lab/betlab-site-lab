@@ -2,9 +2,10 @@
 // board:check --deployed (what the preview holds and no board leads to). They run on this checkout's
 // own lists; the studies used are picked from those, so a new study does not break them.
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import path from 'node:path';
 import { before, test } from 'node:test';
-import { boardProject } from '../../scripts/board/lib.mjs';
+import { boardProject, load } from '../../scripts/board/lib.mjs';
 import { ask, folder, put, script, serve } from './helpers.mjs';
 
 const API = '/sites/betlab/api/board';
@@ -91,26 +92,55 @@ test('board:check --deployed는 보드에 없는 쪽과 남은 이름만 알린�
 	];
 	put(home, 'deploys.jsonl', `${deploys.map((d) => JSON.stringify(d)).join('\n')}\nnot json\n`);
 
+	const { itemsOf, markKey } = await load('src/lib/library/index.ts');
 	const base = await serve(t, '--root', path.join(home, 'build'), '--state', folder(t));
 	await post(base, { op: 'item', id: study, patch: { bucket: 'landing' } });
+	await post(base, { op: 'item', id: markKey(itemsOf('betlab', 'site')[0]), patch: { bucket: 'drop' } });
 	await post(base, { op: 'item', id: 'zz-gone:3', patch: { bucket: 'drop' } });
+	await post(base, { op: 'item', id: 'ref-zz-gone', patch: { bucket: 'drop' } });
 	await post(base, { op: 'item', id: 'zz-cleared', patch: { bucket: null } });
-	await post(base, { op: 'item', id: 'ref-somewhere', patch: { bucket: 'drop' } });
+
+	// a server whose answer is no board
+	const other = http.createServer((_, res) => res.setHeader('content-type', 'application/json').end('{"error":"unknown board"}'));
+	await new Promise((up) => other.listen(0, '127.0.0.1', up));
+	t.after(() => other.close());
 
 	const env = { SPIKE_PREVIEW: home, SPIKE_SERVER: base };
-	const [all, line, off, empty] = await Promise.all([
-		script('scripts/board-check.mjs', ['--deployed', '--project', 'betlab'], env),
-		script('scripts/board-check.mjs', ['--deployed', '--one-line'], env),
-		script('scripts/board-check.mjs', ['--deployed', '--project', 'betlab', '--server', 'http://127.0.0.1:1'], env),
-		script('scripts/board-check.mjs', ['--deployed'], { ...env, SPIKE_PREVIEW: folder(t) })
+	const deployed = (...args) => script('scripts/board-check.mjs', ['--deployed', ...args], env);
+	const [all, line, off, odd, empty, typo] = await Promise.all([
+		deployed('--project', 'betlab'),
+		deployed('--one-line'),
+		deployed('--project', 'betlab', '--server', 'http://127.0.0.1:1'),
+		deployed('--project', 'betlab', '--server', `http://127.0.0.1:${other.address().port}`),
+		script('scripts/board-check.mjs', ['--deployed'], { ...env, SPIKE_PREVIEW: folder(t) }),
+		deployed('--project', 'betlba')
 	]);
-	for (const r of [all, line, off, empty]) assert.equal(r.code, 0, r.stderr);
+	for (const r of [all, line, off, odd, empty]) assert.equal(r.code, 0, r.stderr);
 	const listed = all.stdout.split('\n').filter((l) => /^ {2}\S+ — /.test(l));
 	assert.equal(listed.length, 2, all.stdout);
 	assert.match(listed[0], /^ {2}zz-new — .* t3\/this-one · 속 쪽 2개$/);
 	assert.match(listed[1], /^ {2}zz-old — .* t3\/this-one$/);
-	assert.match(all.stdout, /저장된 상태에만 남은 이름 1개\n {4}버림: zz-gone:3\n/);
+	assert.match(all.stdout, /저장된 상태에만 남은 이름 2개\n {4}버림: ref-zz-gone zz-gone:3\n/);
 	assert.equal(line.stdout, '보드에 없는 쪽 2개 — `pnpm board:check --deployed`\n');
 	assert.match(off.stdout, /남은 이름은 확인 못 함 — 서버에 닿지 않는다/);
+	assert.match(odd.stdout, /남은 이름은 확인 못 함 — .*보드의 상태가 아니다/);
 	assert.match(empty.stdout, /미리보기 빌드가 없어/);
+	assert.equal(typo.code, 2);
+	assert.match(typo.stderr, /registry\.ts에 없는 프로젝트: betlba/);
+});
+
+test('긴 보고도 끝까지 낸다', async (t) => {
+	// more than a pipe takes at once
+	const names = Array.from({ length: 4000 }, (_, n) => `zz-${'x'.repeat(40)}-${n}`);
+	const items = Object.fromEntries(names.map((name) => [name, { bucket: 'drop', t: '2026-01-01T00:00:00.000Z', bt: '2026-01-01T00:00:00.000Z' }]));
+	const state = folder(t, {
+		'sites/betlab/board.json': JSON.stringify({ moved: 'revs/', board: 'the highest revs/<n>.json' }),
+		'sites/betlab/revs/1.json': JSON.stringify({ v: 1, rev: 1, items, requests: [], taste: {} })
+	});
+	const home = folder(t, { 'build/index.html': 'home', 'build/sites/betlab/board/index.html': 'board' });
+	const base = await serve(t, '--root', path.join(home, 'build'), '--state', state);
+	const r = await script('scripts/board-check.mjs', ['--deployed', '--project', 'betlab'], { SPIKE_PREVIEW: home, SPIKE_SERVER: base });
+	assert.equal(r.code, 0, r.stderr);
+	for (const name of names) assert.ok(r.stdout.includes(name), name);
+	assert.match(r.stdout, /결과: 보드에 없는 쪽 0개 · 남은 이름 4000개/);
 });
