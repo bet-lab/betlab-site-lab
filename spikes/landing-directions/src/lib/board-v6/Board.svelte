@@ -1222,10 +1222,12 @@
 			{#if board.error}<p class="border-t bg-destructive/10 px-4 py-1 text-xs text-destructive" role="alert">{board.error}</p>{/if}
 		</header>
 
+		<!-- Every tab's content, once for the board (a box of its own would change how the tabs fill the window). -->
+		<main class="contents">
 		<Tabs.Content value="library" class="m-0 min-h-0">
 			{#if view === 'library'}
 			<div class={cn('grid items-start', inspecting && !phone ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1')}>
-				<main class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
+				<div class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
 					{#if shown.length === 0}
 						<div class="mt-6 grid justify-items-center gap-2 rounded-lg border border-dashed py-12 text-center">
 							<p class="text-sm font-medium">조건에 맞는 요소가 없다</p>
@@ -1314,7 +1316,7 @@
 							{/if}
 						</div>
 					{/if}
-				</main>
+				</div>
 				{#if inspecting && !phone}
 					<aside class="sticky overflow-y-auto overscroll-contain border-l bg-card" style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 요소">
 						<Inspector
@@ -1377,6 +1379,7 @@
 		<Tabs.Content value="dropped" class="m-0">
 			{#if view === 'dropped'}<DroppedView {board} />{/if}
 		</Tabs.Content>
+		</main>
 	</Tabs.Root>
 
 	<!-- Phone: the inspector as a bottom sheet -->

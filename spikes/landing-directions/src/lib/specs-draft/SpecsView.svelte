@@ -415,7 +415,7 @@
 				</ul>
 			</nav>
 
-			<main bind:this={mainEl} class="min-h-0 flex-1 overflow-y-auto">
+			<div bind:this={mainEl} class="min-h-0 flex-1 overflow-y-auto">
 				<!-- section bar -->
 				<div class="sticky top-0 z-10 border-b bg-background">
 					<div class="mx-auto flex max-w-[1180px] items-center gap-1 overflow-x-auto px-6 py-1.5 max-[600px]:px-4">
@@ -602,7 +602,7 @@
 						</section>
 					{/if}
 				</article>
-			</main>
+			</div>
 		</Tabs.Content>
 
 		<!-- ── 용어 사전 ── -->
@@ -636,7 +636,7 @@
 				</ul>
 			</nav>
 
-			<main class="min-h-0 flex-1 overflow-y-auto">
+			<div class="min-h-0 flex-1 overflow-y-auto">
 				<!-- Built only while open: its demos and clips stay out of the page on the other tab. -->
 				{#if tab === 'terms'}
 				<div class="mx-auto grid max-w-[1400px] gap-14 px-6 pt-7 pb-24 max-[600px]:px-4">
@@ -717,7 +717,7 @@
 					{/each}
 				</div>
 				{/if}
-			</main>
+			</div>
 		</Tabs.Content>
 	</Tabs.Root>
 </div>

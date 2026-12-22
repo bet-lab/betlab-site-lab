@@ -402,5 +402,18 @@ export function boardTests(engine) {
 			await viewerShown(page);
 			await until('it stops under the live view', () => paused(a));
 		});
+
+		// --- What a screen reader is told ---
+		it('landmarks: one main on every tab, and the thumbnail size has a name', async ({ go }) => {
+			const page = await go('?v=library');
+			assert.equal(await page.getByRole('slider', { name: '썸네일 크기' }).count(), 1);
+			assert.equal(await page.locator('main').count(), 1);
+			for (const v of ['studies', 'triage', 'compare', 'specs', 'terms', 'dropped']) {
+				await go(`?v=${v}`, page);
+				await until(`one main on ${v}, the tab inside it`, () =>
+					page.evaluate(() => document.querySelectorAll('main').length === 1 && !!document.querySelector('main [role=tabpanel] *'))
+				);
+			}
+		});
 	});
 }
