@@ -359,7 +359,7 @@
 	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5), (max-width: 559px) {
 		.opening {
 			--ft: calc(var(--head) + 2px);
-			--fb: max(37svh, 240px);
+			--fb: max(33svh, 240px);
 			display: block;
 			min-height: 0;
 			padding: var(--ft) 0 0;
@@ -367,7 +367,6 @@
 		.frame {
 			position: relative;
 			inset: auto;
-			margin: 0 var(--gut);
 		}
 		.side {
 			display: block;
@@ -414,6 +413,54 @@
 		}
 		.more ul {
 			grid-template-columns: 1fr;
+		}
+	}
+	/* the frame on top with room beside a name: the name on the left, its words on the right, the frame's
+	   height the landing's (Landing.svelte) */
+	@media (min-width: 680px) and (min-height: 441px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 441px) and (max-aspect-ratio: 7/5) {
+		.opening {
+			--fb: 230px;
+		}
+		.side {
+			padding-top: 26px;
+		}
+		.words {
+			display: grid;
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			column-gap: clamp(24px, 4.2vw, 52px);
+		}
+		h1 {
+			grid-row: 1 / span 2;
+			font-size: clamp(30px, 3.9vw, 46px);
+			line-height: 1.08;
+		}
+		.words .about {
+			margin-top: 4px;
+			font-size: 17px;
+		}
+		.words .text {
+			grid-column: 2;
+			margin-top: 8px;
+			font-size: 15.5px;
+			line-height: 1.55;
+		}
+	}
+	@media (min-width: 860px) and (min-height: 441px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 441px) and (max-aspect-ratio: 7/5) {
+		.opening {
+			--fb: 206px;
+		}
+		.words {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+		}
+	}
+	@media (min-width: 680px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+		.opening {
+			--fb: 324px;
+		}
+	}
+	@media (min-width: 860px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+		.opening {
+			--fb: 292px;
 		}
 	}
 	@media (max-width: 900px) and (min-aspect-ratio: 7/5) {
