@@ -90,10 +90,6 @@ const CLEAR = 6;
 const TIGHT = 2;
 /** the highest a name's baseline may lie in the frame */
 const HIGHEST = 14;
-/** the height of its capitals and figures */
-const CAP = 11;
-/** and how far below the baseline it may reach */
-const TAIL = 3;
 /** the pale coping that lies over the edge (the top one is under the band), as a share of the photograph's height */
 const COPING = 0.009;
 
@@ -138,12 +134,13 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 		ctx.font = FONT;
 		ctx.textBaseline = 'alphabetic';
 		ctx.fillStyle = INK;
-		/** the name of the step below: where it starts, and its baseline */
+		/** the name of the step below: where it starts, and the top of its letters */
 		let below = [Infinity, Infinity];
 		for (let k = steps.length - 2; k >= 0; k--) {
 			const { name, c } = STEPS[k];
 			const label = name ? name[lang] : `${c} °C`;
-			const w = ctx.measureText(label).width;
+			// its width, and how far its letters reach over and under the baseline
+			const { width: w, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText(label);
 			const [from, corner, foot] = steps[k].map((p) => px(v, p));
 			// a step whose corner is out of the frame has no name in it
 			if (corner[1] < 0 || corner[0] > v.W) continue;
@@ -161,18 +158,18 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 				y = Math.min(HIGHEST, over(x) - TIGHT);
 			}
 			x = Math.min(x, v.W - w - 2);
-			if (y < CAP + 0.5) {
+			// and where it would lie on the name below, it stands over that one instead
+			if (x + w > below[0]) y = Math.min(y, below[1] - 0.5 - down);
+			if (y < up) {
 				// no room over the corner: beside the fall, clear of the tread below and of the name on it
 				x = corner[0] + band / 2 + CLEAR;
-				y = Math.max(HIGHEST, corner[1] + CAP);
-				if (y > foot[1] - COPING * v.dh - TIGHT || (x + w + CLEAR > below[0] && y + 2 * CLEAR > below[1] - CAP)) continue;
+				y = Math.max(HIGHEST, corner[1] + up);
+				if (y > foot[1] - COPING * v.dh - TIGHT || (x + w + CLEAR > below[0] && y + 2 * CLEAR > below[1])) continue;
 			}
-			// in a very low frame, a name that would lie on the one below is left out too
-			if (x + w > below[0] && y + TAIL > below[1] - CAP) continue;
 			// a name the frame would still cut is left out rather than cut
 			if (y > v.H - 6 || x < 0 || x + w > v.W) continue;
 			ctx.fillText(label, x, y);
-			below = [x, y];
+			below = [x, y - up];
 		}
 	};
 
