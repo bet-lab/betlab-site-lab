@@ -9,6 +9,7 @@
 	import Band from '../Band.svelte';
 	import WorkRow from '../WorkRow.svelte';
 	import { getSite } from '../context.js';
+	import { say } from '../lines.js';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
@@ -130,7 +131,7 @@
 
 <section class="pad pg-top">
 	<h1 class="page-h hg" lang="en">Publications</h1>
-	<p class="lead hg">{t.pubsLead[lang]}</p>
+	<p class="lead hg">{say(t.pubsLead, lang)}</p>
 </section>
 
 <div class="pad">

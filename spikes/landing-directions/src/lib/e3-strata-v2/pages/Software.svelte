@@ -3,6 +3,7 @@
 	// datasets it has published.
 	import Band from '../Band.svelte';
 	import { getSite, toolId } from '../context.js';
+	import { say } from '../lines.js';
 	import { t } from '#lib/site/copy.js';
 	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
@@ -19,7 +20,7 @@
 
 <section class="pad pg-top">
 	<h1 class="page-h hg" lang="en">Software</h1>
-	<p class="lead hg">{t.softwareLead[lang]}</p>
+	<p class="lead hg">{say(t.softwareLead, lang)}</p>
 </section>
 
 <div class="pad">
@@ -50,7 +51,7 @@
 <section class="pad data" id="datasets">
 	<div class="data-head hg">
 		<h2 class="sec-h">{t.datasets[lang]}</h2>
-		<p>{t.datasetsLead[lang]}</p>
+		<p>{say(t.datasetsLead, lang)}</p>
 	</div>
 	<ul class="ln">
 		{#each datasets as d (d.title)}

@@ -13,6 +13,7 @@
 	import { photo, sceneOf } from './scenes.js';
 	import { addressOf, getSite, startFrom, toolId } from './context.js';
 	import { e3 } from './copy.js';
+	import { tie } from './lines.js';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { repos } from '#lib/site/facts.js';
 	import { recent, topics } from '#lib/site/topics.js';
@@ -49,9 +50,10 @@
 		const head = words.slice(0, -n).join(' ');
 		return { head: head ? `${head} ` : '', end: words.slice(-n).join(' ') };
 	};
-	/** An English head of a panel keeps each small joining word with the word after it, so no line ends on one. */
+	/** The head of a panel: a Korean one with its phrases joined; an English one keeps each small joining word
+	 *  with the word after it, so no line ends on one. */
 	const joined = (text: string) =>
-		lang === 'en' ? text.replace(/(?<=^|[ \u00a0])(a|an|and|as|by|for|from|in|of|on|or|the|to|with) /gi, '$1\u00a0') : text;
+		lang === 'ko' ? tie(text) : text.replace(/(?<=^|[ \u00a0])(a|an|and|as|by|for|from|in|of|on|or|the|to|with) /gi, '$1\u00a0');
 
 	// the latest paper of each kind, in the order of the Publications page
 	const kinds = (['journal', 'conference', 'other'] as const).map((id) => {
@@ -307,7 +309,7 @@
 									<ul class="areas">
 										{#each topics as topic (topic.id)}
 											{@const scene = sceneOf[topic.id]}
-											{@const about = ending(topic.about[lang])}
+											{@const about = lang === 'ko' ? { head: tie(topic.about.ko), end: '' } : ending(topic.about.en)}
 											<li>
 												<a href={site.to(`research/${topic.slug}/`)}>
 													<span class="tile" {@attach fill(scene)}><img src={photo(scene).src} alt="" loading="lazy" decoding="async" /></span>

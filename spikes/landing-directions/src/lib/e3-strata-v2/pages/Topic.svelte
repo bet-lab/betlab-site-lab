@@ -9,6 +9,7 @@
 	import WorkRow from '../WorkRow.svelte';
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
+	import { say } from '../lines.js';
 	import { sceneOf } from '../scenes.js';
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
@@ -42,8 +43,8 @@
 	<div class="side">
 		<div class="words">
 			<h1 class="hg" lang="en">{topic.name}</h1>
-			<p class="about hg">{topic.about[lang]}</p>
-			<p class="text hg">{topic.lead[lang]}</p>
+			<p class="about hg">{say(topic.about, lang)}</p>
+			<p class="text hg">{say(topic.lead, lang)}</p>
 		</div>
 		<ol class="index" lang="en" aria-label={t.areas[lang]}>
 			{#each topics as x (x.id)}
@@ -76,7 +77,7 @@
 			{#each statements as s (s.head.en)}
 				<div class="hg">
 					<dt>{s.head[lang]}</dt>
-					<dd>{s.body[lang]}</dd>
+					<dd>{say(s.body, lang)}</dd>
 				</div>
 			{/each}
 		</dl>
@@ -121,7 +122,7 @@
 			<li class="hg">
 				<a href={site.toArea(x.slug)}>
 					<span class="name" lang="en">{x.name}</span>
-					<span class="about">{x.about[lang]}</span>
+					<span class="about">{say(x.about, lang, 22)}</span>
 					<Band id={sceneOf[x.id]} sizes="(max-width: 900px) 100vw, 50vw" class="strip" />
 				</a>
 			</li>

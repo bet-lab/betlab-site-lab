@@ -9,6 +9,7 @@
 	import Stage from '../Stage.svelte';
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
+	import { say } from '../lines.js';
 	import { sceneOf } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
@@ -227,8 +228,8 @@
 			style:--o={1 - (calm ? cut(HOLD * 0.6, HOLD + 0.42) : smooth(HOLD * 0.6, HOLD + 0.42, s))}
 			inert={calm ? cut(HOLD * 0.6, HOLD + 0.42) === 1 : s > HOLD + 0.3}
 		>
-			<h1>{t.heroTitle[lang]}</h1>
-			<p>{t.heroLead[lang]}</p>
+			<h1>{say(t.heroTitle, lang, 14)}</h1>
+			<p>{say(t.heroLead, lang)}</p>
 		</div>
 
 		<!-- the five areas, each over the last -->
@@ -266,13 +267,13 @@
 		>
 			<div class="say" class:on={said === -1 && drawn >= 1} inert={!(said === -1 && drawn >= 1)}>
 				<h2>{t.areas[lang]}</h2>
-				<p>{t.panelHead[lang]}</p>
+				<p>{say(t.panelHead, lang)}</p>
 			</div>
 			{#each topics as topic, k (topic.id)}
 				<div class="area" class:on={said === k} class:gone={current > k} inert={said !== k}>
 					<h2 lang="en">{topic.name}</h2>
-					<p class="about">{topic.about[lang]}</p>
-					<p class="lead">{topic.lead[lang]}</p>
+					<p class="about">{say(topic.about, lang)}</p>
+					<p class="lead">{say(topic.lead, lang)}</p>
 					<a class="act" class:spill={spill.act[k]} inert={spill.act[k]} href={site.toArea(topic.slug)}>{e3.moreOn[lang]}</a>
 				</div>
 			{/each}
@@ -629,6 +630,10 @@
 		grid-template-columns: 7.6em minmax(0, 1fr);
 		gap: 18px;
 	}
+	/* a Korean date is longer ('2026. 10. 29.–30.') */
+	:global(.e3[lang='ko']) .news {
+		grid-template-columns: 8.2em minmax(0, 1fr);
+	}
 	.when {
 		font-family: var(--mono);
 		font-size: 12.5px;
@@ -876,7 +881,8 @@
 		}
 	}
 	@media (max-width: 640px) {
-		.news {
+		.news,
+		:global(.e3[lang='ko']) .news {
 			grid-template-columns: 1fr;
 			gap: 2px;
 		}
