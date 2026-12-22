@@ -55,11 +55,13 @@
 			padding-top: 0;
 			border-top: 0;
 		}
-		/* high enough for a finger, the row as it was */
+		/* high enough for a finger, the row as it was; the keyboard's ring goes round the words, clear of the name
+		   over them */
 		.reach :global(.link) {
 			display: inline-block;
-			padding-block: 11px;
-			margin-block: -11px;
+			margin: -11px;
+			padding: 11px;
+			outline-offset: -8px;
 		}
 	}
 </style>

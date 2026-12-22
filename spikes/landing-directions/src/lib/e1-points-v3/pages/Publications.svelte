@@ -37,12 +37,22 @@
 		area = areaOf(page.url.searchParams.get('area'));
 	});
 	// On arrival the list changes only once the page is live, after the browser has already tried to
-	// reach a part: the part is reached again then.
+	// reach a part: the part is reached again then — and once more when the web fonts are in, which may
+	// come later and wrap the rows above it anew, unless the reader has gone on meanwhile.
 	afterNavigate(async ({ to, type }) => {
 		const id = to?.url.hash.slice(1);
 		if (type !== 'enter' || !id || area === 'all') return;
 		await tick();
-		document.getElementById(decodeURIComponent(id))?.scrollIntoView({ block: 'start', behavior: 'instant' });
+		const reach = () =>
+			document.getElementById(decodeURIComponent(id))?.scrollIntoView({ block: 'start', behavior: 'instant' });
+		reach();
+		const waiting = new AbortController();
+		for (const sign of ['pointerdown', 'wheel', 'keydown', 'popstate'])
+			addEventListener(sign, () => waiting.abort(), { signal: waiting.signal, passive: true });
+		await document.fonts.ready;
+		if (waiting.signal.aborted) return;
+		waiting.abort();
+		reach();
 	});
 
 	/**

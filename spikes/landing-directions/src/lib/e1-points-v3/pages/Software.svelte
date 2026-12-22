@@ -126,20 +126,23 @@
 		.areas {
 			row-gap: 0;
 		}
-		/* a name may wrap rather than run past a narrow phone */
-		.area {
-			padding-block: 10px 11px;
-			white-space: normal;
-		}
 		.go {
 			grid-column: auto;
 			justify-content: flex-start;
 			row-gap: 0;
 		}
-		/* the words stand on the edge; the room of a finger reaches past them */
+		/* the words stand on the edge; the room of a finger reaches past them, and the keyboard's ring goes round the
+		   words, clear of the lines over them */
+		.areas .area,
 		.go .link {
 			margin-inline: -8px;
 			padding: 10px 8px;
+			outline-offset: -6px;
+		}
+		/* a name may wrap rather than run past a narrow phone */
+		.areas .area {
+			padding-bottom: 11px;
+			white-space: normal;
 		}
 	}
 	/* an unfolded phone, a small tablet: the links end the line the area stands on */

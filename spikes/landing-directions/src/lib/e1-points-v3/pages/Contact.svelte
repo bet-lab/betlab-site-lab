@@ -3,6 +3,7 @@
 	// what the lab would like to know, and one button that opens a message with its subject set;
 	// beside it, the address. What the left column says is the page's own. In a narrow window what to
 	// send and the button come right after the introduction, and the address at the end.
+	import { MediaQuery } from 'svelte/reactivity';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, study } from '#lib/site/facts.js';
@@ -21,6 +22,10 @@
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
 	const shared = news.filter((n) => /^collaborative research/i.test(n.title));
+
+	// In one column the address ends the page. The style sheet sends it there at once; when the page runs it moves
+	// there in the document too, so it is read where it is seen.
+	const oneColumn = new MediaQuery('(max-width: 900px)', false);
 </script>
 
 <svelte:head>
@@ -32,6 +37,10 @@
 	<h1 class="h-page">{way.title[lang]}</h1>
 	<p class="lead"><Short text={way.about[lang]} /></p>
 </section>
+
+{#snippet address()}
+	<div class="address"><Address /></div>
+{/snippet}
 
 <div class="wrap cols">
 	<p class="intro"><Short text={way.id === 'students' ? s.intro : t.collabLead[lang]} /></p>
@@ -46,7 +55,7 @@
 			</ul>
 			<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e1v3-mail" />
 		</div>
-		<div class="address"><Address /></div>
+		{#if !oneColumn.current}{@render address()}{/if}
 	</aside>
 
 	<div class="main">
@@ -94,6 +103,7 @@
 			</section>
 		{/if}
 	</div>
+	{#if oneColumn.current}{@render address()}{/if}
 </div>
 
 <section class="wrap else">
@@ -237,8 +247,7 @@
 	.else span {
 		color: var(--ink-2);
 	}
-	/* one column: the introduction, what to send and the button between two rules, the rest, the address (the rest
-	   has nothing the keyboard stops at, so its order stays the page's) */
+	/* one column: the introduction, what to send and the button between two rules, the rest, the address */
 	@media (max-width: 900px) {
 		.cols,
 		.main dl div {

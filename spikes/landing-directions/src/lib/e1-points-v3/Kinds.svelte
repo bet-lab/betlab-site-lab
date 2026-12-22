@@ -56,15 +56,16 @@
 	@media (max-width: 900px) {
 		/* the page's own ground, whole and as wide as the window: nothing of the list shows through or beside it */
 		.kinds {
+			/* half the room between two words: it is theirs to be pressed, the shortest being 26px wide */
+			--half: clamp(7px, 2.5vw, 14px);
 			position: sticky;
 			top: calc(var(--head) - 1px);
 			z-index: 10;
 			display: flex;
 			align-items: center;
-			gap: clamp(14px, 5vw, 28px);
 			height: 44px;
 			margin-inline: calc(-1 * var(--pad));
-			padding-inline: var(--pad);
+			padding-inline: calc(var(--pad) - var(--half)) var(--pad);
 			background: var(--bg);
 			border-bottom: 1px dotted var(--rule);
 		}
@@ -73,6 +74,7 @@
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
+		padding-inline: var(--half);
 		font-size: 15px;
 		font-weight: 480;
 		white-space: nowrap;
@@ -87,6 +89,15 @@
 	   has a stop of its own, which is not for the row) */
 	.kinds a[href] {
 		scroll-margin-top: calc(var(--head) - 2px);
+	}
+	/* the keyboard's ring goes round the word (round the link, as high as the row, the head line would cut it);
+	   its foot runs where the dots are */
+	.kinds a:focus-visible {
+		outline: 0;
+	}
+	.kinds a:focus-visible span {
+		outline: 2px solid var(--amber);
+		outline-offset: 4px;
 	}
 	/* a link has a link's line; the place being read, the line of dots in its stead */
 	a span {
