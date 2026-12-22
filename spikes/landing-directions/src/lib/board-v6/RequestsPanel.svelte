@@ -18,6 +18,7 @@
 	import { parseTasteTarget, tasteHref } from '../taste-refs/target.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import type { BoardRequest } from '../board/types.js';
+	import { localStamp } from '../board/when.js';
 	import { basketSnapshot, clearBasket, request, setRequestText, toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
@@ -134,7 +135,7 @@
 								>
 							{/if}
 						{/each}
-						<time class="ml-auto text-xs text-muted-foreground tabular-nums" datetime={r.t}>{r.t.slice(5, 16).replace('T', ' ')}</time>
+						<time class="ml-auto text-xs text-muted-foreground tabular-nums" datetime={r.t}>{localStamp(r.t).slice(5)}</time>
 					</div>
 					{#if confirmed.has(r.id)}
 						<NoteArea value={r.text} draftKey="request:{r.id}" label="요청 {r.id} 내용" placeholder="요청 내용" onsave={saveText(r.id)} />

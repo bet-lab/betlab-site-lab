@@ -93,5 +93,25 @@ export function boardTests(engine) {
 			await page.locator('[data-study-card]').first().waitFor();
 			assert.equal(await tab(page), 'studies');
 		});
+
+		// --- Dates ---
+		it('dates: a request’s time and the copied board’s date are this browser’s', async ({ go, server }) => {
+			await server.post({ op: 'request.add', targets: [], text: '언제' });
+			const page = await go('?v=studies');
+			const t = (await server.read()).requests[0].t;
+			await requests(page).click();
+			const seoul = new Date(Date.parse(t) + 9 * 3600_000).toISOString().slice(5, 16).replace('T', ' ');
+			assert.equal(await page.locator('[data-request] time').innerText(), seoul);
+			await page.keyboard.press('Escape');
+			await requestText(page).waitFor({ state: 'detached' });
+			await page.evaluate(() => {
+				Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s) => void (window.copied = s) } });
+			});
+			// 8 in the morning in Seoul: still the day before in UTC.
+			await page.clock.setFixedTime('2026-12-21T23:00:00Z');
+			await page.getByRole('button', { name: '더 보기' }).click();
+			await page.getByRole('menuitem', { name: /글로 복사/ }).click();
+			assert.match(await until('the text is copied', () => page.evaluate(() => window.copied)), /\(2026-12-22, rev /);
+		});
 	});
 }
