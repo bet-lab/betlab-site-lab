@@ -78,5 +78,20 @@ export function boardTests(engine) {
 			await requests(page).click();
 			assert.equal(await requestText(page).inputValue(), '막힌 저장소');
 		});
+
+		// --- The address ---
+		it('address: the 시안 tab names itself, and an address without a tab opens the last one', async ({ go }) => {
+			const page = await go('?v=library');
+			await page.getByRole('tab', { name: /^시안/ }).click();
+			await until('the address names the tab', async () => (await tab(page)) === 'studies');
+			const shared = await query(page);
+			await page.getByRole('tab', { name: /^요소/ }).click();
+			await until('the 요소 tab', async () => (await tab(page)) === 'library');
+			await go('', page);
+			await until('the last tab opens', async () => (await tab(page)) === 'library');
+			await go(shared, page);
+			await page.locator('[data-study-card]').first().waitFor();
+			assert.equal(await tab(page), 'studies');
+		});
 	});
 }

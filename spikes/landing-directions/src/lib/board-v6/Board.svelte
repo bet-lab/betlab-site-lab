@@ -230,7 +230,7 @@
 			const at = new URLSearchParams(location.search);
 			written = location.search;
 			specPlace = { s: at.get('s') ?? '', term: at.get('term') ?? '' };
-			// No ?v= is the 시안 tab: the board leaves it out when writing.
+			// (an address the board wrote before it named the 시안 tab has no ?v=)
 			const back = readV5(at, 'studies');
 			writtenView = hasView(back.view) ? back.view : 'studies';
 			choice = back.choice;
@@ -385,7 +385,7 @@
 		const sp = new URLSearchParams(qs.slice(1));
 		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', specPlace.s);
 		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
-		const next = sp.size ? `?${sp.toString().replace(/%2C/g, ',')}` : '';
+		const next = `?${sp.toString().replace(/%2C/g, ',')}`;
 		const push = pushFrom;
 		pushFrom = '';
 		const tabStep = writtenView !== '' && view !== writtenView;
@@ -407,9 +407,9 @@
 					} else {
 						entryFrom = '';
 						entryDepth = 0;
-						pushState(next || location.pathname, {});
+						pushState(next, {});
 					}
-				} else replaceState(next || location.pathname, entryFrom ? { specFrom: entryFrom, specDepth: entryDepth } : {});
+				} else replaceState(next, entryFrom ? { specFrom: entryFrom, specDepth: entryDepth } : {});
 			});
 		writtenView = view;
 		written = next;

@@ -189,12 +189,12 @@ export function readV5(sp: URLSearchParams, fallback: V5View = 'studies'): V5Que
 
 export function writeV5(q: V5Query): string {
 	const sp = new URLSearchParams();
-	if (q.view !== 'studies') sp.set('v', q.view);
+	// 시안 too: an address without a tab opens the one last used, so it could not name 시안 to anyone else.
+	sp.set('v', q.view);
 	for (const f of facets) if (q.choice[f.id]?.length) sp.set(f.id, q.choice[f.id].join(','));
 	if (q.q.trim()) sp.set('q', q.q.trim());
 	if (q.group !== DEFAULT_GROUP) sp.set('g', q.group);
 	if (q.sort !== 'board') sp.set('sort', q.sort);
 	if (q.sel) sp.set('sel', q.sel);
-	const s = sp.toString().replace(/%2C/g, ',');
-	return s ? `?${s}` : '';
+	return `?${sp.toString().replace(/%2C/g, ',')}`;
 }
