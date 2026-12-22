@@ -16,7 +16,7 @@
 // little shortened (`K`), as measured (px of the photographs as the stage shows them).
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
-import { makePlate } from './ai-plate.js';
+import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 
 /** a room: its floor (0 the ground … 3 the roof's) and its window, photograph px (x0, y0, x1, y1) */
@@ -111,7 +111,7 @@ const STILL_T = 9.4;
 /** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
 const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
 
-export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, dpr }) => {
+export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 	const g = GEO[frame];
 	const me = claimAI(ctx.canvas);
 	const active = () => ownsAI(ctx.canvas, me);
@@ -123,6 +123,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, dpr }) => {
 	const lit = makePlate(frame, 'ai-twin-2', 'lit', active, again);
 	const pale = makePlate(frame, 'ai-twin-2', 'try', active, again);
 	const photo = makePlate(frame, 'ai-twin', 'fg', active, again);
+	const shown = stagePhoto(ctx.canvas, frame, 'ai-twin', active, again);
 	/** the pool with its light, before the ripples move it */
 	const pond = typeof document === 'undefined' ? null : document.createElement('canvas');
 
@@ -166,7 +167,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, dpr }) => {
 	/** the pool's rows as the ripples carry them */
 	const water = (still: HTMLCanvasElement, y0: number, amp: number) => {
 		const v = view!;
-		const d = dpr.front;
+		const d = scaleOf(ctx.canvas, v);
 		const step = 2;
 		const deep = Math.max(1, v.oy + v.dh - y0);
 		const k = v.dw / 1100;
@@ -191,7 +192,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, dpr }) => {
 		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 		ctx.restore();
 		const [warm, cool, own] = [lit.img(), pale.img(), photo.img()];
-		if (!view || view.W < 2 || view.H < 2 || !warm || !cool) return;
+		if (!view || view.W < 2 || view.H < 2 || !warm || !cool || !shown()) return;
 		const n = Math.floor(clock / CYCLE);
 		const t = clock - n * CYCLE;
 		const plans = ROUNDS[n % ROUNDS.length];
@@ -208,7 +209,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, dpr }) => {
 		const y0 = Math.max(0, Math.round(view.oy + ((g.A + 2) / g.h) * view.dh));
 		const c = pond?.getContext('2d');
 		if (amp > 0 && pond && c && own && view.H - y0 > 4) {
-			const d = dpr.front;
+			const d = scaleOf(ctx.canvas, view);
 			const [W, H] = [Math.round(view.W * d), Math.round((view.H - y0) * d)];
 			if (pond.width !== W || pond.height !== H) {
 				pond.width = W;
@@ -230,7 +231,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, dpr }) => {
 			back.setTransform(1, 0, 0, 1, 0, 0);
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
 			back.restore();
-			for (const p of [lit, pale, photo]) p.want(v, dpr.front);
+			for (const p of [lit, pale, photo]) p.want(v, scaleOf(ctx.canvas, v));
 			draw(stir);
 		},
 		frame(_t, dt) {

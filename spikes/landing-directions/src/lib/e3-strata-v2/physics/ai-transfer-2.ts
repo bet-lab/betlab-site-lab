@@ -9,16 +9,16 @@
 //
 // One cycle of CYCLE seconds:
 // 1. learn: a day passes in the old building and another begins. Its rooms come on from the left, the lower floors
-//    first, go out from the top right, and three rooms stay on late: the building's habit. With the second morning
-//    slab after slab at its foot takes the sun and keeps it;
+//    first, go out from the top right, and a few stay on late (`latesIn`): the building's habit. With the second morning
+//    slab after slab at its foot takes the sun;
 // 2. carry: the sun goes from slab to slab across the square, in front of the gap, to the new building's foot; a slab
 //    comes up, holds and goes down again, the way it went staying faintly on the stone;
 // 3. use: as the sun comes in under them, the new building's rooms come on as brightly as the old one's and in the same
-//    habit, from the left, the lower floors first; then evening and morning pass in both at once, the same three rooms
+//    habit, from the left, the lower floors first; then evening and morning pass in both at once, the same few rooms
 //    late in each.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
-import { makePlate } from './ai-plate.js';
+import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 
 /** a room's window, photograph px (x0, y0, x1, y1), its place along the front (0 left … 1 right) and its floor (0 the ground) */
@@ -43,7 +43,7 @@ type Geo = {
 	near: number;
 	old: Room[];
 	neu: Room[];
-	/** the rooms that stay on late (`lates`): their column in the old front and in the new one, in view in every box */
+	/** the rooms that stay on late (`latesIn`): their column in the old front and in the new one, where the box shows it */
 	late: Pair;
 };
 
@@ -188,10 +188,20 @@ const draw01 = (a: number, b: number) => {
 	return s - Math.floor(s);
 };
 
-/** the late rooms of a front: two above each other in a column, one and two floors up, and the lower one's neighbour */
-const lates = (rooms: readonly Room[], col: number) => {
-	const at = (f: number, c: number) => rooms.filter((q) => q.f === f)[c];
-	return new Set([at(1, col), at(2, col), at(1, col + 1)]);
+/** the rooms that stay on late in either building, the same three: two above each other in a column, one and two floors up,
+ *  and the lower one's neighbour. Their columns stand whole in the box (`left` … `right`, photograph x), the nearest to
+ *  their own (`Geo.late`); a box that shows only one column of a front has the pair in both */
+const latesIn = (g: Geo, left: number, right: number) => {
+	const floor = (rooms: readonly Room[], f: number) => rooms.filter((q) => q.f === f);
+	const place = (rooms: readonly Room[], home: number) => {
+		const seen = floor(rooms, 1).flatMap((q, c) => (q.r[0] >= left && q.r[2] <= right ? [c] : []));
+		const wide = seen.filter((c) => seen.includes(c + 1));
+		const from = wide.length ? wide : seen.length ? seen : [home];
+		return { col: from.reduce((a, c) => (Math.abs(c - home) < Math.abs(a - home) ? c : a)), three: wide.length > 0 };
+	};
+	const [a, b] = [place(g.old, g.late[0]), place(g.neu, g.late[1])];
+	const set = (rooms: readonly Room[], col: number) => new Set([floor(rooms, 1)[col], floor(rooms, 2)[col], ...(a.three && b.three ? [floor(rooms, 1)[col + 1]] : [])]);
+	return { old: set(g.old, a.col), neu: set(g.neu, b.col) };
 };
 /** the habit: how brightly a room is lit at an hour of the day (0–1), the same in both buildings */
 const habit = (q: Room, isLate: boolean, hour: number) => {
@@ -277,16 +287,17 @@ const slabAt = (s: Slab, t: number) => {
 /** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
 const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
 
-export const makeAITransfer2: MakePainter = ({ front: ctx, frame, dpr }) => {
+export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 	const g = GEO[frame];
 	const me = claimAI(ctx.canvas);
 	const active = () => ownsAI(ctx.canvas, me);
 	const slabs = slabsOf(g);
-	const lateOld = lates(g.old, g.late[0]);
-	const lateNew = lates(g.neu, g.late[1]);
+	let late = latesIn(g, 0, g.w);
 	let view: View | undefined;
 	let clock = CLOCKS.get(ctx.canvas) ?? 0;
-	const plate = makePlate(frame, 'ai-transfer-2', 'lit', active, () => draw(clock % CYCLE));
+	const again = () => draw(clock % CYCLE);
+	const plate = makePlate(frame, 'ai-transfer-2', 'lit', active, again);
+	const photo = stagePhoto(ctx.canvas, frame, 'ai-transfer-2', active, again);
 
 	/** the slabs in light, cut out of the plate on a canvas of the paving's size */
 	const sheet = typeof document === 'undefined' ? null : document.createElement('canvas');
@@ -320,7 +331,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, dpr }) => {
 		const lights = slabs.map((s) => ({ p: s.p, a: slabAt(s, t) })).filter((s) => s.a > 0.004);
 		if (!lights.length) return;
 		const fill = (to: CanvasRenderingContext2D, scale: number) => {
-			const [W, H] = [Math.ceil(v.W * scale), Math.ceil(h * scale)];
+			const [W, H] = [Math.max(1, Math.round(v.W * scale)), Math.ceil(h * scale)];
 			if (to.canvas.width !== W || to.canvas.height !== H) {
 				to.canvas.width = W;
 				to.canvas.height = H;
@@ -340,7 +351,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, dpr }) => {
 			to.globalAlpha = 1;
 			return [W / scale, H / scale] as const;
 		};
-		fill(c, dpr.front);
+		const [sw, sh] = fill(c, scaleOf(ctx.canvas, v));
 		const [bw, bh] = fill(b, SOFT);
 		c.globalCompositeOperation = 'destination-over';
 		c.globalAlpha = SPILL;
@@ -349,7 +360,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, dpr }) => {
 		c.globalAlpha = 1;
 		c.globalCompositeOperation = 'source-in';
 		c.drawImage(im, 0, top * im.naturalHeight, im.naturalWidth, (1 - top) * im.naturalHeight, v.ox, v.oy + top * v.dh, v.dw, (1 - top) * v.dh);
-		ctx.drawImage(sheet, 0, y0, v.W, h);
+		ctx.drawImage(sheet, 0, y0, sw, sh);
 	};
 
 	const draw = (t: number) => {
@@ -359,7 +370,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, dpr }) => {
 		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
 		ctx.restore();
 		const im = plate.img();
-		if (!view || view.W < 2 || view.H < 2 || !im) return;
+		if (!view || view.W < 2 || view.H < 2 || !im || !photo()) return;
 		ctx.save();
 		ctx.beginPath();
 		ctx.rect(0, 0, view.W, view.H);
@@ -372,12 +383,12 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, dpr }) => {
 		};
 		const out = (q: Room) => 1 - ease((t - (OUT[0] + 0.4 * (1 - q.x) + 0.08 * (4 - q.f))) / 0.5);
 		windows(im, g.old, (q) => {
-			const l = lateOld.has(q);
+			const l = late.old.has(q);
 			// lit since its second morning, until the new building's first evening
 			const since = t - USE;
 			return (since > 0.7 * USE_DAY ? days(q, l, since, USE_DAY) : days(q, l, t - LEARN, DAY)) * out(q);
 		});
-		windows(im, g.neu, (q) => days(q, lateNew.has(q), t - USE, USE_DAY) * out(q));
+		windows(im, g.neu, (q) => days(q, late.neu.has(q), t - USE, USE_DAY) * out(q));
 		paving(im, t);
 		ctx.restore();
 	};
@@ -385,7 +396,9 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame, dpr }) => {
 	return {
 		resize(v) {
 			view = v;
-			plate.want(v, dpr.front);
+			const x = (at: number) => cx + ((at - v.ox) / v.dw) * cw;
+			late = latesIn(g, x(0), x(v.W));
+			plate.want(v, scaleOf(ctx.canvas, v));
 			draw(clock % CYCLE);
 		},
 		frame(_t, dt) {

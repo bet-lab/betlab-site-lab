@@ -38,3 +38,26 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 		}
 	};
 };
+
+/** the painter listening to a canvas's photograph: the one before it on the same canvas is let go */
+const LISTENING = new WeakMap<HTMLCanvasElement, AbortController>();
+
+/** whether the stage shows its own photograph (`stem`) yet, without which a lit window would hang in the air; `ready` is told when it comes in */
+export const stagePhoto = (canvas: HTMLCanvasElement, frame: FrameId, stem: string, active: () => boolean, ready: () => void) => {
+	const im = canvas.parentElement?.querySelector<HTMLImageElement>(`img.${frame}`) ?? null;
+	LISTENING.get(canvas)?.abort();
+	const stop = new AbortController();
+	LISTENING.set(canvas, stop);
+	im?.addEventListener('load', () => (active() ? ready() : stop.abort()), { signal: stop.signal });
+	// once in, it stays in view while a larger file for the same picture is on its way
+	let seen = false;
+	return () => {
+		if (!im) return true;
+		if (!im.currentSrc.includes(`/${stem}-`)) seen = false;
+		else if (im.complete) seen = im.naturalWidth > 0;
+		return seen && im.naturalWidth > 0;
+	};
+};
+
+/** the canvas's px to a CSS px, as the stage has it now (it may change without a new painter) */
+export const scaleOf = (canvas: HTMLCanvasElement, view: View) => canvas.width / view.W;
