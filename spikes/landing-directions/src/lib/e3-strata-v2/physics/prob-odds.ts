@@ -65,12 +65,11 @@ const HERE = 18.5;
 const CYCLE = 20.8;
 /** a strip turns to a new weather in this long */
 const TURN = 0.62;
-/** a strip's width of one weather goes over to the next one in this long, and all that do have begun in this long */
-const PASS = 0.7;
-const SPREAD = 0.8;
+/** the weathers' shares go from one forecast to the next in this long */
+const PASS = 1.5;
 /** the shutters move in this long, and when: once a forecast has settled */
 const SHUT = 1.3;
-const SETTLED = [NAMED + 0.5, ...NEW.map((t) => t + SPREAD + PASS + 0.05)];
+const SETTLED = [NAMED + 0.5, ...NEW.map((t) => t + PASS + 0.05)];
 /** the loop begins with the four weathers standing; the still (reduced motion) shows them too */
 const FIRST = NAMED + 0.4;
 const STILL_T = 9.8;
@@ -79,8 +78,6 @@ type Run = {
 	/** its place while the runs drift apart, and its place among its like, in strips */
 	seat: number;
 	rank: number;
-	/** how late in a new forecast it changes (0–1) */
-	late: number;
 	/** the weathers it goes through as the runs drift apart, and from when */
 	path: readonly { at: number; sky: number }[];
 	/** its weather at each forecast */
@@ -91,8 +88,9 @@ type Plan = {
 	runs: readonly Run[];
 	/** the runs in the order they are drawn while they slide, the farthest going on top */
 	over: readonly Run[];
-	/** at each forecast: how many runs each weather has, and whether the shutters are to be closed */
-	counts: readonly (readonly number[])[];
+	/** of each forecast: each weather's chance in twos of a hundred (a run of fifty is one), all the ways to it from the one
+	 *  before and last itself, and whether the shutters are to be closed */
+	told: readonly (readonly (readonly number[])[])[];
 	shut: readonly boolean[];
 };
 
@@ -107,6 +105,22 @@ const normals = (r: () => number): Air => {
 	const u = Math.sqrt(-2 * Math.log(1 - r()));
 	const v = 2 * Math.PI * r();
 	return [u * Math.cos(v), u * Math.sin(v)];
+};
+
+/** the chances told on the way from one forecast to the next: two in a hundred at a time go from a weather that loses to one
+ *  that gains, each at an even pace, so that none is told up and down again and the four always make a hundred */
+const waysTo = (was: readonly number[], now: readonly number[]) => {
+	const moves = (sign: number) =>
+		SKIES.flatMap((_, k) => {
+			const many = Math.max(0, sign * (now[k] - was[k]));
+			return Array.from({ length: many }, (_, i) => [(i + 0.5) / many, k]);
+		})
+			.sort((a, b) => a[0] - b[0])
+			.map(([, k]) => k);
+	const gains = moves(1);
+	const told = [was];
+	moves(-1).forEach((from, i) => told.push(told[i].map((x, k) => x - Number(k === from) + Number(k === gains[i]))));
+	return told;
 };
 
 /** a day's forecast in `n` runs */
@@ -133,38 +147,41 @@ const planOf = (d: number, n: number): Plan => {
 		const far = [mean[0] + wide[0] * z[0], mean[1] + wide[1] * z[1]];
 		// and together again on the day that comes
 		const seen = APART.map((g) => skyOf(comes[0] + (far[0] - comes[0]) * g, comes[1] + (far[1] - comes[1]) * g));
-		return { seat, rank: 0, late: (seat * 0.618034) % 1, path, seen };
+		return { seat, rank: 0, path, seen };
 	});
 	[...runs].sort((a, b) => a.seen[0] - b.seen[0] || a.seat - b.seat).forEach((r, i) => (r.rank = i));
-	const counts = APART.map((_, i) => SKIES.map((_, k) => runs.filter((r) => r.seen[i] === k).length));
+	const twos = APART.map((_, i) => SKIES.map((_, k) => (runs.filter((r) => r.seen[i] === k).length * 50) / n));
 	return {
 		today,
 		runs,
 		over: [...runs].sort((a, b) => Math.abs(a.rank - a.seat) - Math.abs(b.rank - b.seat)),
-		counts,
-		shut: counts.map((c) => c[RAIN] + c[SNOW] >= n / 2)
+		told: twos.map((c, i) => (i ? waysTo(twos[i - 1], c) : [c])),
+		shut: twos.map((c) => c[RAIN] + c[SNOW] >= 25)
 	};
 };
 
-/** where the weathers part at a moment of the forecasts (strips from the left): a run between two weathers counts to both */
-const bordersOf = (runs: readonly Run[], t: number) => {
-	const share = [0, 0, 0, 0];
-	for (const r of runs) {
-		let i = 0;
-		while (i < NEW.length && t >= NEW[i] + SPREAD * r.late) i++;
-		const p = i ? ease((t - NEW[i - 1] - SPREAD * r.late) / PASS) : 1;
-		share[r.seen[i]] += p;
-		if (i) share[r.seen[i - 1]] += 1 - p;
-	}
+/** the forecast of a moment, how long it has been the newest, and how much of the way to it from the one before is done */
+const newest = (t: number) => {
+	const i = NEW.filter((at) => t >= at).length;
+	const since = i ? t - NEW[i - 1] : Infinity;
+	return { i, since, done: ease(since / PASS) };
+};
+/** each weather's chance in a forecast, in twos of a hundred */
+const chancesIn = ({ told }: Plan, i: number) => told[i][told[i].length - 1];
+/** where the weathers part at a moment of the forecasts (shares of the frame, from the left) */
+const bordersOf = (plan: Plan, t: number) => {
+	const { i, done } = newest(t);
+	const [was, now] = [chancesIn(plan, Math.max(0, i - 1)), chancesIn(plan, i)];
 	const xs = [0];
-	for (const s of share) xs.push(xs[xs.length - 1] + s);
-	return { share, xs };
+	SKIES.forEach((_, k) => xs.push(xs[k] + (was[k] + (now[k] - was[k]) * done) / 50));
+	return xs;
 };
 
-/** how many days ahead the picture is, moment by moment: up as the runs drift apart, down as the day nears */
+/** how many days ahead the picture is, moment by moment: up a day at a stroke as the runs drift apart, and down as the day
+ *  nears, where one word goes before the next comes */
 const CALLS: readonly { at: number; days: number; fade: number }[] = [
-	...[1, 2, 3, 4, 5].map((days) => ({ at: PART[0] + ((PART[1] - PART[0]) * (days - 0.5)) / 5, days, fade: 0.16 })),
-	...NEW.map((t, i) => ({ at: t - 0.3, days: DUE[i + 1], fade: 0.35 }))
+	...[1, 2, 3, 4, 5].map((days) => ({ at: PART[0] + ((PART[1] - PART[0]) * (days - 0.5)) / 5, days, fade: 0 })),
+	...NEW.map((t, i) => ({ at: t - 0.3, days: DUE[i + 1], fade: 0.5 }))
 ];
 
 const frac = (x: number) => x - Math.floor(x);
@@ -203,6 +220,9 @@ const SHARE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
 const INK = '23, 24, 27';
 const PAPER = '255, 255, 255';
 const SHADE = '18, 24, 32';
+
+/** a frame narrower than this (CSS px) has half the runs */
+const NARROW = 520;
 
 /** what stands where, from left to right (canvas px) */
 type Part = { sky: number; x0: number; x1: number };
@@ -273,6 +293,8 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 					im = it;
 					ready();
 				};
+				// as the land is: asked for again at the box's next change
+				it.onerror = () => (asked = false);
 				it.src = ownMedia(`prob-odds${frame === 'V' ? '-v' : ''}-${name}.webp`);
 			}
 		};
@@ -290,11 +312,30 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	/** the canvas's row the land begins at, and the px of the canvas to a px of the photograph */
 	let top = 0;
 	let scale: readonly [number, number] = [1, 1];
+	/** no room for a canvas: the stage's own photograph stands alone until the box changes */
+	let short = false;
 
 	const lift = (i: number) => {
 		drop(field[i]?.c);
 		drop(field[i]?.bare);
 		field[i] = undefined;
+	};
+	const empty = () => {
+		SKIES.forEach((_, i) => {
+			lift(i);
+			drop(air[i]);
+			air[i] = undefined;
+		});
+		drop(pond);
+		pond = undefined;
+	};
+	const leaf = (w: number, h: number) => {
+		const c = sheet(w, h);
+		const x = c.getContext('2d');
+		if (x) return { c, x };
+		drop(c);
+		empty();
+		short = true;
 	};
 	/** the rows of the canvas (from the land's first) the windows are in */
 	const band = () => {
@@ -304,7 +345,7 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	};
 	/** the photographs as this box shows them, so that a strip is a plain cut of one; whether all are there */
 	const lay = () => {
-		if (!view || typeof document === 'undefined') return false;
+		if (!view || short || typeof document === 'undefined') return false;
 		if (field.every(Boolean) && air.every(Boolean)) return true;
 		if (lands.some((p) => !p.img()) || skies.some((p) => !p.img())) return false;
 		const { width, height } = ctx.canvas;
@@ -314,25 +355,23 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		for (let i = 0; i < SKIES.length; i++) {
 			if (!air[i]) {
 				const im = skies[i].img()!;
-				const c = sheet(im.naturalWidth, im.naturalHeight);
-				const cc = c.getContext('2d');
-				// no room for one: the stage's own photograph stands alone
-				if (!cc) return false;
-				cc.drawImage(im, 0, 0);
-				air[i] = c;
+				const s = leaf(im.naturalWidth, im.naturalHeight);
+				if (!s) return false;
+				s.x.drawImage(im, 0, 0);
+				air[i] = s.c;
 			}
 			if (field[i]) continue;
-			const c = sheet(width, height - top);
-			const cc = c.getContext('2d');
-			if (!cc) return false;
-			cc.imageSmoothingQuality = 'high';
-			cc.drawImage(lands[i].img()!, view.ox * kx, (view.oy + house.land * view.dh) * ky - top, view.dw * kx, (1 - house.land) * view.dh * ky);
 			const [y0, y1] = band();
-			const bare = sheet(width, y1 - y0);
-			const bc = bare.getContext('2d');
-			if (!bc) return false;
-			bc.drawImage(c, 0, -y0);
-			field[i] = { c, ctx: cc, bare, shut: 0 };
+			const bare = leaf(width, y1 - y0);
+			const l = bare && leaf(width, height - top);
+			if (!l) {
+				drop(bare?.c);
+				return false;
+			}
+			l.x.imageSmoothingQuality = 'high';
+			l.x.drawImage(lands[i].img()!, view.ox * kx, (view.oy + house.land * view.dh) * ky - top, view.dw * kx, (1 - house.land) * view.dh * ky);
+			bare.x.drawImage(l.c, 0, -y0);
+			field[i] = { c: l.c, ctx: l.x, bare: bare.c, shut: 0 };
 		}
 		read();
 		return true;
@@ -570,15 +609,20 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	/** the words' sizes, their distance from the frame's side, and their lines (baselines), CSS px */
 	const type = () => {
 		const { W, H } = view!;
+		const narrow = W < NARROW;
 		const day = Math.round(clamp(W * 0.021, 16, 21));
-		const small = W < 520 ? 13 : 15;
-		const big = Math.round(clamp(W * 0.031, 22, 34));
+		const small = W < 370 ? 12 : narrow ? 13 : 15;
+		const side = Math.round(narrow ? clamp(W * 0.023, 8, 10) : clamp(W * 0.017, 10, 20));
+		// the least likely weather a forecast comes to rest with (three runs of twenty-five, five of fifty) still carries its
+		// chance: two figures and the sign are 1.88 of their size long
+		const big = Math.max(9, Math.floor(Math.min(clamp(W * 0.031, 22, 34), (W * (narrow ? 0.12 : 0.1) - side - 2) / 1.88)));
 		const first = Math.round(clamp(H * 0.045, 13, 38) + day * 0.76);
 		const name = first + Math.round(day * 1.2 + small * 1.05);
-		return { day, small, big, side: Math.round(clamp(W * 0.017, 10, 20)), first, name, share: name + Math.round(big * 0.98 + 2) };
+		return { day, small, big, side, first, name, share: name + Math.round(big * 0.98 + 2) };
 	};
 
-	/** which weathers' skies are dark enough behind the words for white ones: read off the skies, once for a box */
+	/** ink or white on each sky, read off it once for a box: ink where even its darkest place behind the words carries it, or
+	 *  else white, and then the top of that sky is made as dark as its lightest place there asks for (4.5 : 1) */
 	const read = () => {
 		if (!view || !air.every(Boolean)) return;
 		const { first, day, share } = type();
@@ -589,15 +633,21 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		const up = view.oy + house.sky * view.dh - high;
 		SKIES.forEach((_, i) => {
 			const s = air[i]!;
-			const y0 = clamp((first - day - up) / high);
-			const y1 = clamp((share - up) / high);
+			const [y0, y1] = [first - day, share].map((y) => clamp((y - up) / high) * s.height);
 			try {
-				cc.drawImage(s, s.width * 0.08, y0 * s.height, s.width * 0.84, Math.max(1, (y1 - y0) * s.height), 0, 0, 24, 2);
+				cc.drawImage(s, s.width * 0.08, y0, s.width * 0.84, Math.max(1, y1 - y0), 0, 0, 24, 2);
 				const px = cc.getImageData(0, 0, 24, 2).data;
-				let sum = 0;
-				for (let k = 0; k < px.length; k += 4) sum += [0.2126, 0.7152, 0.0722].reduce((l, w, j) => l + w * (px[k + j] / 255) ** 2.2, 0);
-				// where ink and white stand out alike
-				dark[i] = sum / (px.length / 4) < 0.185;
+				const light = Array.from({ length: 48 }, (_, k) => [0.2126, 0.7152, 0.0722].reduce((l, w, j) => l + w * (px[4 * k + j] / 255) ** 2.2, 0));
+				dark[i] = (Math.min(...light) + 0.05) / 0.059 < 4.5;
+				const v = Math.max(...light) ** (1 / 2.2);
+				const k = dark[i] ? clamp((v - 0.46) / (v - 0.09), 0, 0.5) : 0;
+				const x = k && s.getContext('2d');
+				if (!x) return;
+				const foot = y1 + 1.6 * (y1 - y0);
+				const g = x.createLinearGradient(0, 0, 0, foot);
+				for (let q = 0; q <= 1; q += 0.125) g.addColorStop(q, `rgba(${SHADE}, ${k * (1 - ease((q * foot - y1) / (foot - y1)))})`);
+				x.fillStyle = g;
+				x.fillRect(0, 0, s.width, foot);
 			} catch {
 				// the picture may not be read: the rain's words stay white
 			}
@@ -605,33 +655,44 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		drop(c);
 	};
 
-	/** each weather's name and chance, in its own sky; `sides` its sides (canvas px) and `xs` the same in runs: the words go
-	 *  with the side as it moves, and are there for the forecasts in which the weather comes to rest wide enough to carry them */
-	const chances = (sides: readonly number[], { share, xs }: ReturnType<typeof bordersOf>, { counts }: Plan, n: number, t: number, a: number) => {
-		const { W } = view!;
+	/** each weather's name and chance, in its own sky and never outside it; `sides` are its sides (canvas px). The words go with
+	 *  the side as it moves. They are there for the forecasts in which the weather comes to rest wide enough to carry them,
+	 *  and on the way to and from these as far as it has the room */
+	const chances = (sides: readonly number[], plan: Plan, t: number, a: number) => {
+		const { W, H } = view!;
 		const d = ctx.canvas.width / W;
 		const { big, small, side, name, share: line } = type();
-		const i = NEW.filter((at) => t >= at).length;
+		const { i, since, done } = newest(t);
+		const ways = plan.told[i];
+		const last = ways.length - 1;
+		// a hundred only once the others are gone
+		const chance = ways[done < 1 ? Math.max(0, Math.min(last - 1, Math.round(done * last))) : last];
 		ctx.save();
 		ctx.setTransform(d, 0, 0, d, 0, 0);
 		for (let k = 0; k < SKIES.length; k++) {
 			ctx.font = NAME(small);
 			const long = ctx.measureText(NAMES[k][lang]).width;
 			ctx.font = SHARE(big);
-			const fits = (f: number) => (counts[f][k] * W) / n >= side * 1.45 + Math.max(long, ctx.measureText(counts[f][k] === n ? '100%' : '48%').width);
-			const now = fits(i);
-			const was = i ? fits(i - 1) : now;
-			const since = i ? t - NEW[i - 1] : Infinity;
-			const on = a * (now && was ? 1 : now ? ease((since - SPREAD) / 0.6) : was ? 1 - ease(since / 0.35) : 0);
-			if (on < 0.01) continue;
-			// by twos (a run of fifty is two in a hundred), counted between its sides, so that the four always make a hundred
-			const [from, to] = [xs[k], xs[k + 1]].map((v) => Math.round((v * 50) / n));
-			const chance = `${share[k] > n - 1e-6 ? 100 : clamp(2 * (to - from), 2, 98)}%`;
-			const x = sides[k] / d + side;
+			/** its chance at rest in a forecast, the room its words ask for there, and whether it has that much */
+			const rest = (f: number) => chancesIn(plan, f)[k];
+			const asks = (f: number) => side + 1 + Math.max(long, ctx.measureText(`${2 * rest(f)}%`).width);
+			const carries = (f: number) => (rest(f) * W) / 50 >= asks(f);
+			const x0 = sides[k] / d;
+			const wide = sides[k + 1] / d - x0;
+			const room = (f: number) => ease((wide / asks(f) - 0.7) / 0.3);
+			const now = carries(i);
+			const was = i ? carries(i - 1) : now;
+			const on = a * (now ? (was ? 1 : room(i)) : was ? room(i - 1) * (1 - ease((since - 0.5 * PASS) / (0.5 * PASS))) : 0);
+			if (on < 0.01 || !chance[k]) continue;
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect(x0, 0, wide, H);
+			ctx.clip();
 			ctx.fillStyle = `rgba(${dark[k] ? PAPER : INK}, ${0.98 * on})`;
-			ctx.fillText(chance, x - big * 0.045, line);
+			ctx.fillText(`${2 * chance[k]}%`, x0 + side - big * 0.045, line);
 			ctx.font = NAME(small);
-			ctx.fillText(NAMES[k][lang], x, name);
+			ctx.fillText(NAMES[k][lang], x0 + side, name);
+			ctx.restore();
 		}
 		ctx.restore();
 	};
@@ -643,11 +704,12 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		const { day, side, first } = type();
 		const i = CALLS.filter((c) => t >= c.at).length;
 		const now = i ? CALLS[i - 1] : undefined;
-		const p = now ? ease((t - now.at) / now.fade) : 1;
-		const words: [string, number][] = [[AHEAD[now?.days ?? 0][lang], p]];
-		if (p < 1) words.push([AHEAD[i > 1 ? CALLS[i - 2].days : 0][lang], 1 - p]);
+		const p = now?.fade ? clamp((t - now.at) / now.fade) : 1;
+		const gone = p < 0.4;
+		const word = AHEAD[(gone ? CALLS[i - 2]?.days : now?.days) ?? 0][lang];
+		const k = gone ? 1 - ease(p / 0.4) : ease((p - 0.4) / 0.6);
 		ctx.font = NAME(day);
-		const end = (side + Math.max(...words.map(([w]) => ctx.measureText(w).width)) + 2) * d;
+		const end = (side + ctx.measureText(word).width + 2) * d;
 		const over = parts.filter((q) => q.x0 < end && dark[q.sky]);
 		for (const white of [false, true]) {
 			if (white && !over.length) continue;
@@ -657,10 +719,8 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			for (const { x0, x1 } of over) ctx.rect(x0, 0, x1 - x0, ctx.canvas.height);
 			ctx.clip('evenodd');
 			ctx.setTransform(d, 0, 0, d, 0, 0);
-			for (const [w, k] of words) {
-				ctx.fillStyle = `rgba(${white ? PAPER : INK}, ${0.98 * k * a})`;
-				ctx.fillText(w, side, first);
-			}
+			ctx.fillStyle = `rgba(${white ? PAPER : INK}, ${0.98 * k * a})`;
+			ctx.fillText(word, side, first);
 			ctx.restore();
 		}
 	};
@@ -699,13 +759,12 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		room = Math.max(0, Math.min(first - day - 4, view.H * ((half - side * 0.5) / Math.max(1, half - side) - 1)));
 		const days = Math.floor(clock / CYCLE);
 		const t = clock - days * CYCLE;
-		const n = view.W < 520 ? 25 : 50;
+		const n = view.W < NARROW ? 25 : 50;
 		const now = plan(days % DAYS.length, n);
 		const before = plan((days + DAYS.length - 1) % DAYS.length, n);
 		const { today, runs, over } = now;
 		const at = (x: number) => Math.round((x * W) / n);
-		const borders = bordersOf(runs, t);
-		const sides = borders.xs.map(at);
+		const sides = bordersOf(now, t).map((x) => Math.round(x * W));
 		const shut = shutters(t, before, now);
 
 		/** what stands where, and the shades on it: [from, how far, how dark] */
@@ -765,9 +824,9 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		} else {
 			for (let k = 0; k < SKIES.length; k++) put(k, sides[k], sides[k + 1]);
 			// a weather that grows goes over the one that gives way
-			const [soon, late] = [0.05, -0.05].map((e) => bordersOf(runs, t + e).xs);
+			const [soon, late] = [0.05, -0.05].map((e) => bordersOf(now, t + e));
 			for (let k = 1; k < SKIES.length; k++) {
-				const pace = (soon[k] - late[k]) / n;
+				const pace = soon[k] - late[k];
 				if (sides[k] > 0 && sides[k] < W) shades.push([sides[k], Math.sign(pace) * 8 * (W / view.W), 0.34 * clamp(Math.abs(pace) * 22)]);
 			}
 		}
@@ -786,7 +845,7 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		const wet = Math.max(today === RAIN ? 1 - ease((t - PART[0] - 0.4) / 2) : 0, runs[0].seen[3] === RAIN ? ease((t - NEW[2] - 0.8) / 2.4) : 0);
 		fall(RAIN, parts, wet, alpha);
 		fall(SNOW, parts, 0, alpha);
-		if (t >= NAMED) chances(sides, borders, now, n, t, ease((t - NAMED) / 0.5) * (1 - ease((t - HERE) / 0.6)));
+		if (t >= NAMED) chances(sides, now, t, ease((t - NAMED) / 0.5) * (1 - ease((t - HERE) / 0.6)));
 		ahead(t, parts, 1);
 		ctx.restore();
 	};
@@ -804,9 +863,8 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		},
 		resize(v) {
 			view = v;
-			SKIES.forEach((_, i) => lift(i));
-			drop(pond);
-			pond = undefined;
+			short = false;
+			empty();
 			whose = new Uint8Array(ctx.canvas.width);
 			shown = new Uint8Array(ctx.canvas.width);
 			[1900, 5600, 24000].forEach((area, g) => {
@@ -842,10 +900,8 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		},
 		dispose() {
 			leaveAI(ctx.canvas, me);
-			SKIES.forEach((_, i) => lift(i));
-			for (const c of [...air, pond, ...(blots ?? [])]) drop(c);
-			air.fill(undefined);
-			pond = undefined;
+			empty();
+			blots?.forEach(drop);
 		}
 	};
 };
