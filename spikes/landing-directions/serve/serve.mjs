@@ -131,9 +131,11 @@ const packers = {
 		}),
 	gzip: (body) => promisify(zlib.gzip)(body)
 };
+/** The part of a file that is asked for (Range). Only a GET can ask for one. */
+const rangeOf = (req) => (req.method === 'GET' ? req.headers.range : undefined);
 /** The coding to send a file in: 'br', 'gzip', or '' for the file as it is. A range is a part of the file itself. */
 const codingFor = (req, ext, size) => {
-	if (!TEXT.has(ext) || size < PACK_MIN || size > PACK_MAX || req.headers.range !== undefined) return '';
+	if (!TEXT.has(ext) || size < PACK_MIN || size > PACK_MAX || rangeOf(req) !== undefined) return '';
 	const weights = new Map();
 	for (const part of (req.headers['accept-encoding'] ?? '').toLowerCase().split(',')) {
 		const [name, ...params] = part.split(';').map((x) => x.trim());
@@ -144,7 +146,21 @@ const codingFor = (req, ext, size) => {
 	if (of('br') > 0 && of('br') >= of('gzip')) return 'br';
 	return of('gzip') > 0 ? 'gzip' : '';
 };
-/** Compressed files by key (what the file is, and the coding), the least recently sent first. */
+/** Files compressed at once: as many as zlib has threads for. The rest wait unread, so that a page
+ * asking for many does not bring them all into memory. */
+let turns = 4;
+const waiting = [];
+const inTurn = async (work) => {
+	if (turns > 0) turns--;
+	else await new Promise((go) => waiting.push(go));
+	try {
+		return await work();
+	} finally {
+		if (waiting.length > 0) waiting.shift()();
+		else turns++;
+	}
+};
+/** Compressed files by key (their ETag, which names the bytes and the coding), the least recently sent first. */
 const packed = new Map();
 let packedBytes = 0;
 /** Those being made: requests that come meanwhile wait for the same one. */
@@ -159,8 +175,12 @@ const pack = (key, coding, read) => {
 	}
 	let work = packing.get(key);
 	if (!work) {
-		work = (async () => {
-			const body = await packers[coding](await read());
+		work = inTurn(async () => {
+			const made = await packers[coding](await read());
+			// zlib can leave its result in a buffer many times as large: kept as a copy of its own size,
+			// so that what is counted is what is held
+			const body = Buffer.allocUnsafeSlow(made.length);
+			made.copy(body);
 			packed.set(key, body);
 			packedBytes += body.length;
 			for (const [oldest, old] of packed) {
@@ -169,7 +189,7 @@ const pack = (key, coding, read) => {
 				packedBytes -= old.length;
 			}
 			return body;
-		})().finally(() => packing.delete(key));
+		}).finally(() => packing.delete(key));
 		packing.set(key, work);
 	}
 	return work;
@@ -187,11 +207,14 @@ const readWhole = async (fd, st) => {
 		at += bytesRead;
 	}
 	const now = await promisify(fs.fstat)(fd, { bigint: true });
-	if (now.size !== st.size || now.mtimeNs !== st.mtimeNs) throw new Changed();
+	if (sumOf(now) !== sumOf(st)) throw new Changed();
 	return body;
 };
+/** What a file is, by its fstat. Written over in place it can keep its size and its time, but not the
+ * time of that change (ctime). */
+const sumOf = (st) => [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].map((n) => n.toString(36)).join('-');
 /** An ETag. Each coding of a file has its own, as each is other bytes. */
-const tagOf = (parts, coding) => `W/"${parts.join('-')}${coding && `-${coding}`}"`;
+const tagOf = (sum, coding) => `W/"${sum}${coding && `-${coding}`}"`;
 const bare = (tag) => tag.trim().replace(/^W\//, '');
 /** Whether the copy the visitor already has (If-None-Match) is the one that would be sent. */
 const unchanged = (req, tag) => {
@@ -455,11 +478,11 @@ const tasteRoute = (req, res, url, done) => {
 			// told apart by its bytes: the list is made on each request, with no file of its own
 			const hash = createHash('sha1').update(body).digest('hex');
 			const coding = codingFor(req, ext, body.length);
-			head.etag = tagOf([hash], coding);
+			head.etag = tagOf(hash, coding);
 			if (TEXT.has(ext)) head.vary = 'Accept-Encoding';
 			if (unchanged(req, head.etag)) status = 304;
 			else if (coding) {
-				body = await pack(`${hash}|${coding}`, coding, async () => body);
+				body = await pack(head.etag, coding, async () => body);
 				head['content-encoding'] = coding;
 			}
 		}
@@ -834,7 +857,7 @@ const handler = (req, res) => {
 						const ext = path.extname(borrowed ? real : file).toLowerCase();
 						const type = types[ext] ?? 'application/octet-stream';
 						const coding = codingFor(req, ext, size);
-						const tag = tagOf([st.size, st.mtimeNs, st.ino].map((n) => n.toString(36)), coding);
+						const tag = tagOf(sumOf(st), coding);
 						const lasting = path.relative(base, file).startsWith(IMMUTABLE);
 						// What a 200 and a 304 both say.
 						const about = {
@@ -849,7 +872,7 @@ const handler = (req, res) => {
 						}
 						if (coding) {
 							// No accept-ranges: a part of these bytes is not a part of the file.
-							pack([real, st.size, st.mtimeNs, st.ino, coding].join('|'), coding, () => readWhole(fd, st))
+							pack(tag, coding, () => readWhole(fd, st))
 								.then((body) => {
 									close();
 									if (gone) return done(499);
@@ -871,11 +894,10 @@ const handler = (req, res) => {
 							return;
 						}
 						const head = { 'content-type': type, 'accept-ranges': 'bytes', ...about };
-						const range = req.headers.range;
-						// A part is asked for on the condition that the file is still the one it was a part of; a
-						// date there (no file is sent with one) is no such file, and gets the whole.
-						const ifRange = req.headers['if-range'];
-						const part = range && /^bytes=/.test(range) && (ifRange === undefined || bare(ifRange) === bare(tag));
+						const range = rangeOf(req);
+						// If-Range asks for a part only while the file is the very same, byte for byte. The tags
+						// here are weak and do not promise that, so such a request gets the whole.
+						const part = range && /^bytes=/.test(range) && req.headers['if-range'] === undefined;
 						let status = 200;
 						let span = {};
 						if (part) {

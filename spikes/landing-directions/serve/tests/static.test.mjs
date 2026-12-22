@@ -78,18 +78,38 @@ test('이미 받은 것이면 304, 바뀌었으면 새 것', async (t) => {
 			assert.equal((await ask(base, target, { headers: { ...headers, 'if-none-match': '"other"' } })).status, 200);
 		}
 
-	// Another file of the same size and time put in its place, as a deploy puts one.
+	// Another content of the same size and time: a file put in the old one's place, as a deploy puts
+	// one, and the file itself written over.
 	const file = path.join(root, 'index.html');
 	const when = new Date('2026-01-01T00:00:00Z');
-	fs.utimesSync(file, when, when);
-	const { etag } = (await ask(base, '/', { headers: { 'accept-encoding': 'br' } })).headers;
-	const next = page.replace('page', 'PAGE');
-	const beside = put(root, 'next.tmp', next);
-	fs.utimesSync(beside, when, when);
-	fs.renameSync(beside, file);
-	const r = await ask(base, '/', { headers: { 'accept-encoding': 'br', 'if-none-match': etag } });
-	assert.equal(r.status, 200);
-	assert.equal(undo.br(r.body).toString(), next);
+	const dated = (f) => (fs.utimesSync(f, when, when), f);
+	dated(file);
+	for (const [title, write] of [
+		['PAGE', (next) => fs.renameSync(dated(put(root, 'next.tmp', next)), file)],
+		['Page', (next) => (fs.writeFileSync(file, next), dated(file))]
+	]) {
+		const headers = { 'accept-encoding': 'br' };
+		const { etag } = (await ask(base, '/', { headers })).headers;
+		const next = page.replace('page', title);
+		write(next);
+		for (const has of [{}, { 'if-none-match': etag }]) {
+			const r = await ask(base, '/', { headers: { ...headers, ...has } });
+			assert.equal(r.status, 200, title);
+			assert.equal(undo.br(r.body).toString(), next);
+		}
+	}
+});
+
+test('한꺼번에 물은 여러 파일을 모두 압축해 보낸다', async (t) => {
+	const text = (n) => `<p>${n}</p>`.repeat(2000 + n);
+	const many = Array.from({ length: 40 }, (_, n) => n);
+	const base = await serve(t, '--root', folder(t, { 'index.html': page, ...Object.fromEntries(many.map((n) => [`${n}.html`, text(n)])) }));
+	// each asked for twice at once: the second waits for the first one's
+	const got = await Promise.all([...many, ...many].map(async (n) => [n, await ask(base, `/${n}.html`, { headers: { 'accept-encoding': 'br' } })]));
+	for (const [n, r] of got) {
+		assert.equal(r.headers['content-encoding'], 'br');
+		assert.equal(undo.br(r.body).toString(), text(n));
+	}
 });
 
 test('이름에 해시가 든 파일만 오래 두게 한다', async (t) => {
@@ -122,6 +142,12 @@ test('HEAD는 GET과 같은 머리말을 본문 없이 준다', async (t) => {
 		assert.deepEqual(same(head.headers), same(get.headers));
 		const known = await ask(base, target, { method: 'HEAD', headers: { ...headers, 'if-none-match': get.headers.etag } });
 		assert.equal(known.status, 304);
+		// only a GET asks for a part
+		for (const range of ['bytes=0-1', 'bytes=999999-']) {
+			const part = await ask(base, target, { method: 'HEAD', headers: { ...headers, range } });
+			assert.equal(part.status, 200, range);
+			assert.deepEqual(same(part.headers), same(get.headers));
+		}
 	}
 });
 
@@ -151,12 +177,11 @@ test('Range는 파일 그대로의 조각이고, 어긋나면 416', async (t) =>
 			assert.equal(r.headers['content-range'], `bytes */${n}`);
 		}
 	}
+	// "only if it is the very same file": a weak ETag does not say that, so the whole is sent
 	const { etag } = (await ask(base, '/film.mp4')).headers;
-	const when = (ifRange) => ask(base, '/film.mp4', { headers: { range: 'bytes=0-9', 'if-range': ifRange } });
-	assert.equal((await when(etag)).status, 206);
-	for (const other of ['W/"other"', new Date().toUTCString()]) {
-		const r = await when(other);
-		assert.equal(r.status, 200, other);
+	for (const has of [etag, etag.replace('W/', ''), new Date().toUTCString()]) {
+		const r = await ask(base, '/film.mp4', { headers: { range: 'bytes=0-9', 'if-range': has } });
+		assert.equal(r.status, 200, has);
 		assert.deepEqual(r.body, film);
 	}
 });
