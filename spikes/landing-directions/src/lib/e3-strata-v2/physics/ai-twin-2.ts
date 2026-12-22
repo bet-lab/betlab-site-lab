@@ -244,7 +244,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 		still() {
 			// the next such moment, never an earlier one, and the cycle goes on from it when the motion comes back
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
-			clock = clock <= mark ? mark : mark + CYCLE;
+			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
 			CLOCKS.set(ctx.canvas, clock);
 			stir = 0;
 			draw(0);

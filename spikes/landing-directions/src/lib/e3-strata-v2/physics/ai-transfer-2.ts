@@ -188,19 +188,21 @@ const draw01 = (a: number, b: number) => {
 	return s - Math.floor(s);
 };
 
-/** the rooms that stay on late in either building, the same three: two above each other in a column, one and two floors up,
- *  and the lower one's neighbour. Their columns stand whole in the box (`left` … `right`, photograph x), the nearest to
- *  their own (`Geo.late`); a box that shows only one column of a front has the pair in both */
-const latesIn = (g: Geo, left: number, right: number) => {
+/** the rooms that stay on late in either building, the same few: two above each other in a column, one and two floors up,
+ *  and the lower one's neighbour. Their columns stand whole in the box (`x0` … `x1`, from `y0` down, photograph px), the
+ *  nearest to their own (`Geo.late`); a box that shows only one column of a front has no neighbour in either, and one too
+ *  low for the first floor has them on the ground floor */
+const latesIn = (g: Geo, x0: number, y0: number, x1: number) => {
 	const floor = (rooms: readonly Room[], f: number) => rooms.filter((q) => q.f === f);
+	const up = [g.old, g.neu].every((rooms) => floor(rooms, 1)[0].r[1] >= y0) ? 1 : 0;
 	const place = (rooms: readonly Room[], home: number) => {
-		const seen = floor(rooms, 1).flatMap((q, c) => (q.r[0] >= left && q.r[2] <= right ? [c] : []));
+		const seen = floor(rooms, up).flatMap((q, c) => (q.r[0] >= x0 && q.r[2] <= x1 ? [c] : []));
 		const wide = seen.filter((c) => seen.includes(c + 1));
 		const from = wide.length ? wide : seen.length ? seen : [home];
-		return { col: from.reduce((a, c) => (Math.abs(c - home) < Math.abs(a - home) ? c : a)), three: wide.length > 0 };
+		return { col: from.reduce((a, c) => (Math.abs(c - home) < Math.abs(a - home) ? c : a)), wide: wide.length > 0 };
 	};
 	const [a, b] = [place(g.old, g.late[0]), place(g.neu, g.late[1])];
-	const set = (rooms: readonly Room[], col: number) => new Set([floor(rooms, 1)[col], floor(rooms, 2)[col], ...(a.three && b.three ? [floor(rooms, 1)[col + 1]] : [])]);
+	const set = (rooms: readonly Room[], col: number) => new Set([floor(rooms, up)[col], ...(up ? [floor(rooms, 2)[col]] : []), ...(a.wide && b.wide ? [floor(rooms, up)[col + 1]] : [])]);
 	return { old: set(g.old, a.col), neu: set(g.neu, b.col) };
 };
 /** the habit: how brightly a room is lit at an hour of the day (0–1), the same in both buildings */
@@ -292,7 +294,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 	const me = claimAI(ctx.canvas);
 	const active = () => ownsAI(ctx.canvas, me);
 	const slabs = slabsOf(g);
-	let late = latesIn(g, 0, g.w);
+	let late = latesIn(g, 0, 0, g.w);
 	let view: View | undefined;
 	let clock = CLOCKS.get(ctx.canvas) ?? 0;
 	const again = () => draw(clock % CYCLE);
@@ -397,7 +399,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		resize(v) {
 			view = v;
 			const x = (at: number) => cx + ((at - v.ox) / v.dw) * cw;
-			late = latesIn(g, x(0), x(v.W));
+			late = latesIn(g, x(0), cy - (v.oy / v.dh) * ch, x(v.W));
 			plate.want(v, scaleOf(ctx.canvas, v));
 			draw(clock % CYCLE);
 		},
@@ -410,7 +412,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 		still() {
 			// the next such moment, never an earlier one, and the cycle goes on from it when the motion comes back
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
-			clock = clock <= mark ? mark : mark + CYCLE;
+			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
 			CLOCKS.set(ctx.canvas, clock);
 			draw(clock % CYCLE);
 		}
