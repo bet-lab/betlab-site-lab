@@ -4,6 +4,7 @@
 	import { brief } from './brief.js';
 	import type { Reading } from './types.js';
 	import ReadoutJ5 from './ReadoutJ5.svelte';
+	import ReadoutJ6 from './ReadoutJ6.svelte';
 
 	let {
 		reading,
@@ -268,6 +269,8 @@
 
 {#if reading.compact}
 	<ReadoutJ5 {reading} />
+{:else if reading.office}
+	<ReadoutJ6 {reading} />
 {:else}
 <!-- The strip lies under the frame, not on it, so it is not named a readout: the scenes look up the
      panel that stands on the picture by that name, and keep their own marks clear of it. -->

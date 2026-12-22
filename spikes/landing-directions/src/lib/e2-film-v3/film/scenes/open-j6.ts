@@ -1,0 +1,881 @@
+// The opening frame as the office of ?open=j3b, its light now on people's bodies and nowhere else
+// (`?open=j6b`, `?open=j6c`). Everyone in the room is cut out of the film along their own edge, frame by
+// frame: hair, the gap between two legs, the arm of a chair in front of a hip. Inside that edge a person takes
+// the colour of their predicted mean vote (open-j3b.ts: blue through white to red); nothing is drawn round it.
+// Someone who walks in front of another covers them, colour and all.
+//
+// First the colour comes over the whole room, so that one room is seen to be warm for some and cool for
+// others. Then the room goes dark but for one person, who keeps the light the room had, and a few words say
+// why they feel as they do; the light passes from one to the next, and comes back over the room at the end.
+// j6b says it on a small card of faint glass with the scale under it, j6c in one line. The words stand on the
+// ceiling or on bare floor, never on another person, and one fine line joins them to the person.
+//
+// The model is ?open=j3's (its room, the sun, the ceiling slot's fall of air, Fanger's PMV), run for each of
+// the people cut out here (open-j6-people.ts): their clothing, the sun on them and the slot's air as read off
+// the film the same way, and their activity as they move, so that one who rises from her desk and walks off
+// warms as she goes.
+//
+// The tour keeps the film's time: TOUR loops of it, each person's turn at the same place in the film every
+// time. So it is known beforehand who stands where while someone is shown (BUSY, open-j6-people.ts), and the
+// film's own seam, where its walkers step out and in again, falls while the room is dark round one who sits.
+// A turn no one can take at some size (the frame leaves them out) is given to the whole room in its colour.
+//
+// Files (own/open-j6…, MEDIA.md): the photograph and plates as ?open=j3b's; the film holds, one under
+// another, the picture (1920 × 680), the people's matte at the same size, and two panels at half of it: each
+// one's PMV (0.5 + PMV / 6) and who they are (the people of the tour, by level), both carried past the body's
+// edge so that only the matte draws that edge. `-k.png` the last three at the loop's first frame.
+import type { Lang } from '#lib/site/topics.js';
+import { HEAD } from '../glsl.js';
+import { pmv } from '../physics.js';
+import { U, clamp, type Office, type Reading, type Run } from '../types.js';
+import { UPRIGHT } from '../upright.js';
+import { canvasSize, canvasTexture, real } from './open-own.js';
+import { JET, SUN_DTR } from './open-j2.js';
+import { COMFORT, OPEN_J3_INK, ROOM, SCALE, signed, toAxis, within, type Inputs } from './open-j3.js';
+import { LAB, OPEN, RAMP_B, cssB, dotB } from './open-j3b.js';
+import { BUSY, IDS, LOOP, MARKS, PEOPLE, STRIDE } from './open-j6-people.js';
+
+export type J6 = 'j6b' | 'j6c';
+
+// ---------------------------------------------------------------------------------------------------- the people
+
+const CHAIR = 0.1;
+/** A value of a person's at a step of the loop, between the entries it was read at. */
+const at = (v: number | readonly number[], s: number) => {
+	if (typeof v === 'number') return v;
+	const x = s / STRIDE;
+	const k = Math.min(Math.floor(x), v.length - 1);
+	return v[k] + (v[Math.min(k + 1, v.length - 1)] - v[k]) * clamp(x - k);
+};
+const inputsAt = (i: number, s: number): Inputs => {
+	const p = PEOPLE[i];
+	const met = at(p.met, s);
+	return {
+		ta: ROOM.ta - JET.dt * p.jet,
+		tr: ROOM.tr + SUN_DTR * p.sun,
+		v: ROOM.v + JET.dv * p.jet + 0.3 * Math.max(met - 1, 0),
+		rh: ROOM.rh,
+		met,
+		clo: p.clo + (p.seat && met < 1.3 ? CHAIR : 0)
+	};
+};
+const voteOf = (x: Inputs) => pmv(x.ta, x.tr, x.v, x.rh, x.met, x.clo);
+/** Each person's PMV through the loop: one value, or for those who move one at each entry of their activity. */
+const VOTE: (number | readonly number[])[] = PEOPLE.map((p, i) =>
+	typeof p.met === 'number' ? voteOf(inputsAt(i, 0)) : p.met.map((_, k) => voteOf(inputsAt(i, k * STRIDE)))
+);
+const voteAt = (i: number, s: number) => at(VOTE[i], s);
+
+// ------------------------------------------------------------------------------------------------------ the tour
+
+/** Seconds of one loop of the film, and how many loops the tour takes. */
+const LOOP_S = LOOP.steps / 24;
+const TOUR = 4;
+/** The turns: when each starts and ends (seconds into the tour), and who may take it: the first of them the
+ *  frame shows, with room for their words (indices into MARKS). Before the first and after the last the whole
+ *  room is lit. */
+const TURNS = BUSY.turns;
+/** With motion reduced the frame holds one turn: that of the one who sits in the sun. */
+const HELD = 0;
+
+/** How much of the room's light is left round the one shown, and how much of their colour the others keep. */
+const DIM = 0.6;
+const FAINT = 0.3;
+/** Seconds: the light passing from one person to the next, the colour coming over the room, and leaving it. */
+const PASS = 0.5;
+const COME = 1.7;
+const LEAVE = 0.55;
+/** Seconds the bare film runs before the colour first comes. */
+const BEAT = 0.4;
+/** Without a film to keep time with, the tour goes by the clock after this long. */
+const ALONE = 7;
+
+// ----------------------------------------------------------------------------------------------------- the words
+
+type Say = { ask: string; why: readonly string[]; line: string };
+const deg = (v: number) => `${Math.round(v)} °C`;
+/** What is asked and answered of each: `sun`, by the windows; `walk`, one walking; `slot`, under the ceiling's
+ *  air; `rise`, she who gets up and walks; `most`, the warmest in the room; `calm`, one within the comfort
+ *  range. The figures are the model's. */
+const SAY: Record<string, (x: Inputs) => { en: Say; ko: Say }> = {
+	sun: (x) => ({
+		en: {
+			ask: 'Why so warm?',
+			why: [`Low sun falls straight on this desk: it is`, `like sitting among walls at ${deg(x.tr)}.`],
+			line: 'Warm in the low sun'
+		},
+		ko: {
+			ask: '왜 따뜻할까?',
+			why: [`창으로 든 햇볕을 바로 받아,`, `${deg(x.tr)}의 벽에 둘러싸인 듯 따뜻하다.`],
+			line: '창가 햇볕을 받아 따뜻하다'
+		}
+	}),
+	slot: (x) => ({
+		en: {
+			ask: 'Why so cool?',
+			why: [`Air from the ceiling vent falls right here,`, `${(ROOM.ta - x.ta).toFixed(0)} °C cooler and ${(x.v / (ROOM.v + 0.03)).toFixed(0)} times as fast.`],
+			line: 'Cool under the ceiling vent'
+		},
+		ko: {
+			ask: '왜 서늘할까?',
+			why: [`천장 취출구의 바람이 바로 내려온다.`, `공기가 ${(ROOM.ta - x.ta).toFixed(0)} °C 낮고 ${(x.v / (ROOM.v + 0.03)).toFixed(0)}배 빠르다.`],
+			line: '천장 바람을 맞아 서늘하다'
+		}
+	}),
+	rise: (x) => ({
+		en: {
+			ask: 'What changes when she gets up?',
+			why: [`Walking, the body makes ${(x.met / 1.1).toFixed(1)} times`, `the heat it made at the desk.`],
+			line: 'Warming as she gets up and walks'
+		},
+		ko: {
+			ask: '일어나면 무엇이 달라질까?',
+			why: [`걷는 몸은 앉아 있을 때의`, `${(x.met / 1.1).toFixed(1)}배로 열을 낸다.`],
+			line: '일어나 걷자 몸이 따뜻해진다'
+		}
+	}),
+	walk: (x) => ({
+		en: {
+			ask: 'And someone on the move?',
+			why: [`Walking, the body makes ${(x.met / 1.1).toFixed(1)} times the heat`, `of someone at a desk, so the same air is warmer.`],
+			line: 'Warmer while walking'
+		},
+		ko: {
+			ask: '걷는 사람은 어떨까?',
+			why: [`걷는 몸은 앉은 사람의 ${(x.met / 1.1).toFixed(1)}배로 열을 내,`, `같은 공기도 더 따뜻하게 느낀다.`],
+			line: '걷는 동안은 더 따뜻하게 느낀다'
+		}
+	}),
+	most: () => ({
+		en: {
+			ask: 'Who is the warmest in the room?',
+			why: [`The same sun, and a thick sweater`, `that keeps the body’s heat in.`],
+			line: 'The warmest here: a thick sweater, in the sun'
+		},
+		ko: {
+			ask: '이 방에서 가장 더운 사람은?',
+			why: [`같은 햇볕을 받으면서`, `두꺼운 스웨터까지 입어 열이 빠지지 않는다.`],
+			line: '햇볕에 두꺼운 스웨터까지, 이 방에서 가장 덥다'
+		}
+	}),
+	calm: () => ({
+		en: {
+			ask: 'Why just right?',
+			why: [`No sun, no draught, and a padded vest`, `keeps in the heat of sitting still.`],
+			line: 'Just right in a padded vest'
+		},
+		ko: {
+			ask: '왜 딱 좋을까?',
+			why: [`햇볕도 바람도 닿지 않고, 패딩 조끼가`, `가만히 앉은 몸의 열을 지켜 준다.`],
+			line: '패딩 조끼 덕에 딱 좋다'
+		}
+	})
+};
+/** What a turn says of a person: by what sets them apart, at the height of their turn. */
+const sayOf = (m: number, turn: number): { en: Say; ko: Say } => {
+	const { who, how } = MARKS[m];
+	const t = TURNS[turn];
+	// the figures of one who moves: their most active within the turn
+	let best = 0;
+	let most = -1;
+	for (let s = 0; s < 24; s++) {
+		const q = stepAt(t.from + ((t.to - t.from) * (s + 0.5)) / 24);
+		const met = at(PEOPLE[who].met, q);
+		if (met > most) [most, best] = [met, q];
+	}
+	return SAY[how](inputsAt(who, best));
+};
+const ENDS = { en: ['Cold', 'Hot'], ko: ['춥다', '덥다'] } as const;
+const SCALE_SAY = { en: 'Predicted mean vote', ko: '예측 온열감 PMV' } as const;
+const PANEL = {
+	en: { title: 'Thermal sensation of everyone in this office, as predicted mean vote (PMV)', ask: 'Comfortable right now?', of: (a: number, b: number) => [`${a}`, ` of ${b}`], cold: 'Cold', ok: 'Comfortable', hot: 'Hot' },
+	ko: { title: '이 사무실 사람마다의 예측 온열감(PMV)', ask: '지금 몇 명이 쾌적할까?', of: (a: number, b: number) => [`${a}명`, ` / ${b}명`], cold: '춥다', ok: '쾌적', hot: '덥다' }
+} as const;
+
+/** The loop's step at a time of the tour. */
+function stepAt(t: number) {
+	return Math.min(Math.floor((((t % LOOP_S) + LOOP_S) % LOOP_S) * 24), LOOP.steps - 1);
+}
+
+/** The card's measures (CSS px): padding, type, the scale. */
+const B = { pad: 12, ask: 14.5, why: 12.5, note: 11, lead: 17, bar: 4 } as const;
+const fontOf = (px: number, weight: number, family: string) => `${weight} ${px}px ${family}`;
+type Fonts = { sans: string; mono: string };
+let gauge: CanvasRenderingContext2D | null = null;
+const wide = (t: string, font: string) => {
+	gauge ??= document.createElement('canvas').getContext('2d')!;
+	gauge.font = font;
+	return gauge.measureText(t).width;
+};
+/** The words' size for a person (CSS px). */
+const sizeOf = (look: J6, say: Say, f: Fonts): [number, number] => {
+	if (look === 'j6c') return [Math.ceil(16 + wide(say.line, fontOf(14, 520, f.sans))) + 20, 26];
+	const w = Math.max(wide(say.ask, fontOf(B.ask, 580, f.sans)), ...say.why.map((l) => wide(l, fontOf(B.why, 420, f.sans))), 206);
+	return [Math.ceil(w) + 2 * B.pad, 13 + 15 + 6 + B.lead * say.why.length + 10 + 11 + 9 + 11 + 11];
+};
+/** The words, drawn for the frame to lay over itself: `v` the PMV now. */
+const drawWords = (c: CanvasRenderingContext2D, look: J6, say: Say, v: number, lang: Lang, r: number, w: number, h: number, f: Fonts) => {
+	c.setTransform(r, 0, 0, r, 0, 0);
+	c.textBaseline = 'alphabetic';
+	c.fillStyle = '#fff';
+	const ink = dotB(v);
+	if (look === 'j6c') {
+		c.beginPath();
+		c.arc(13, h / 2, 4, 0, 2 * Math.PI);
+		c.fillStyle = ink;
+		c.fill();
+		c.fillStyle = '#fff';
+		c.font = fontOf(14, 520, f.sans);
+		c.fillText(say.line, 24, h / 2 + 5);
+		return;
+	}
+	const x0 = B.pad;
+	const x1 = w - B.pad;
+	let y = 13 + 12;
+	c.font = fontOf(B.ask, 580, f.sans);
+	c.fillText(say.ask, x0, y);
+	y += 9;
+	c.font = fontOf(B.why, 420, f.sans);
+	c.fillStyle = 'rgb(255 255 255 / 0.94)';
+	for (const l of say.why) c.fillText(l, x0, (y += B.lead) - 3);
+	// what the scale measures, and where this person is on it
+	y += 10 + 8;
+	c.font = fontOf(B.note, 420, f.sans);
+	c.fillStyle = 'rgb(255 255 255 / 0.86)';
+	c.fillText(SCALE_SAY[lang], x0, y);
+	c.font = fontOf(12.5, 560, f.mono);
+	c.textAlign = 'right';
+	c.fillStyle = ink === '#fff' ? '#fff' : inkOn(v);
+	c.fillText(signed(v), x1, y);
+	y += 13;
+	const [cold, hot] = ENDS[lang];
+	c.font = fontOf(B.note, 420, f.sans);
+	c.fillStyle = 'rgb(255 255 255 / 0.86)';
+	c.fillText(hot, x1, y + 5);
+	c.textAlign = 'left';
+	c.fillText(cold, x0, y + 5);
+	const a = x0 + c.measureText(cold).width + 8;
+	const b = x1 - c.measureText(hot).width - 8;
+	const g = c.createLinearGradient(a, 0, b, 0);
+	RAMP_B.forEach((k, i) => g.addColorStop(i / (RAMP_B.length - 1), k));
+	c.fillStyle = g;
+	c.fillRect(a, y - B.bar / 2 + 1, b - a, B.bar);
+	// the comfort range's two edges
+	c.fillStyle = 'rgb(255 255 255 / 0.8)';
+	for (const e of [-COMFORT, COMFORT]) c.fillRect(a + toAxis(e) * (b - a) - 0.5, y - 3.5, 1, 9);
+	const mx = a + toAxis(v) * (b - a);
+	c.beginPath();
+	c.arc(mx, y + 1, 5, 0, 2 * Math.PI);
+	c.fillStyle = ink;
+	c.fill();
+	c.lineWidth = 1.5;
+	c.strokeStyle = '#0d1216';
+	c.stroke();
+};
+/** A PMV's colour as type on dark glass: the scale's hue, light enough to be read. */
+const inkOn = (v: number) => (v > 0 ? '#ffb59a' : '#a8d3f2');
+
+// ------------------------------------------------------------------------------------------------------- the frame
+
+const N_ID = IDS + 1;
+/** The film's parts, of its height: the picture, the matte, the two half panels. */
+const PART = [680 / 1700, 680 / 1700, 340 / 1700] as const;
+const v3 = (c: number[]) => `vec3(${c.map((v) => v.toFixed(5)).join(', ')})`;
+const STOPS_N = LAB.length;
+
+const shaderOf = (look: J6) => `${HEAD}
+uniform sampler2D uKeep; // red: the people's matte, green: their PMV, blue: who they are, at the loop's first frame
+uniform sampler2D uWords; // the words (premultiplied)
+uniform float uOn;    // how far the colour has first come over the room (0 the bare film … 1)
+uniform float uRoom;  // how far the room has its light and colour back (0 dark round one person … 1)
+uniform float uDark;
+uniform vec4 uPick;   // the one shown and the one before: who, and how much of the light is on them
+uniform vec4 uAt;     // the words' box on the canvas: left, top, width, height (device px)
+uniform float uSay;   // how far they are in
+uniform vec4 uLead;   // the line from the words to the person (device px)
+uniform vec4 uCopy;   // the page's headline and its line (device px; no width: none over the frame)
+uniform float uShade; // how far those are there
+uniform float uDpr;
+uniform vec3 uVeil;   // the page's own shade (its height on the frame: start and scale; 1 on an upright phone, 0 over the wide frame)
+float haloGate(vec2 q) { return 0.0; }
+const float P0 = ${PART[0].toFixed(5)};
+const float P1 = ${PART[1].toFixed(5)};
+const float P2 = ${PART[2].toFixed(5)};
+// (each part read half a texel inside its edges, so that none takes in the part beside it)
+float matteAt(vec2 q) { return uHasVideo < 0.5 ? texture(uKeep, q).r : texture(uVideo, vec2(q.x, P0 + clamp(q.y * P1, 0.0006, P1 - 0.0006))).r; }
+// Who is at a point of the film: how much of a body (their edge), its PMV, and which of the tour's people.
+vec3 body(vec2 q) {
+	if (uHasVideo < 0.5) {
+		vec3 k = texture(uKeep, q).rgb;
+		return vec3(k.r, (k.g * 2.0 - 1.0) * ${SCALE.toFixed(1)}, k.b * ${N_ID.toFixed(1)});
+	}
+	float m = matteAt(q);
+	float y = P0 + P1 + clamp(q.y * P2, 0.0006, P2 - 0.0006);
+	float hx = clamp(0.5 * q.x, 0.0006, 0.4994);
+	return vec3(m, (texture(uVideo, vec2(hx, y)).r * 2.0 - 1.0) * ${SCALE.toFixed(1)}, texture(uVideo, vec2(0.5 + hx, y)).r * ${N_ID.toFixed(1)});
+}
+float isOne(float id, float who) { return 1.0 - smoothstep(0.3, 0.5, abs(id - who)); }
+// How far a point is the one shown (x) and the one before (y). The numbers are laid down at half the film's size,
+// so where one body stands against another the sixteen round the point are asked and their answers weighed (a cubic
+// B-spline's weights), not their numbers: the line between the two runs smooth, and a stray one is outvoted.
+vec2 ones(vec2 q) {
+	vec2 g = q * vec2(960.0, 340.0) - 0.5;
+	vec2 at = floor(g);
+	vec2 k = g - at;
+	vec2 k2 = k * k, k3 = k2 * k, i1 = 1.0 - k;
+	vec2 ws[4] = vec2[4](i1 * i1 * i1 / 6.0, (4.0 - 6.0 * k2 + 3.0 * k3) / 6.0, (1.0 + 3.0 * (k + k2 - k3)) / 6.0, k3 / 6.0);
+	vec2 sum = vec2(0.0);
+	for (int i = 0; i < 16; i++) {
+		int x = i & 3, y = i >> 2;
+		vec2 t = clamp(at + vec2(float(x), float(y)) - 0.5, vec2(0.5), vec2(959.5, 339.5)) / vec2(960.0, 340.0);
+		float id = (uHasVideo < 0.5 ? texture(uKeep, t).b : texture(uVideo, vec2(0.5 + 0.5 * t.x, P0 + P1 + t.y * P2)).r) * ${N_ID.toFixed(1)};
+		sum += ws[x].x * ws[y].y * vec2(isOne(id, uPick.x), isOne(id, uPick.z));
+	}
+	return smoothstep(0.3, 0.7, sum);
+}
+// The scale's colour at a PMV (labAt in open-j3b.ts), in OKLab.
+const vec3 STOP[${STOPS_N}] = vec3[${STOPS_N}](${LAB.map(v3).join(', ')});
+vec3 labAt(float v) {
+	float x = clamp(v / ${SCALE.toFixed(1)}, -1.0, 1.0);
+	x = (sign(x) * pow(abs(x), ${OPEN.toFixed(2)}) + 1.0) * ${(0.5 * (STOPS_N - 1)).toFixed(1)};
+	int k = min(int(floor(x)), ${STOPS_N - 2});
+	return mix(STOP[k], STOP[k + 1], x - float(k));
+}
+float deep(float v) { return pow(clamp((abs(v) - ${COMFORT.toFixed(2)}) / ${(SCALE - COMFORT).toFixed(2)}, 0.0, 1.0), 0.6); }
+vec3 picture(vec2 p, float moves) {
+	vec3 c = texture(uBase, p).rgb;
+	if (uHasVideo > 0.5 && moves > 0.003) {
+		vec2 q = filmAt(p);
+		c = mix(c, texture(uVideo, vec2(q.x, min(q.y * P0, P0 - 0.0006))).rgb, moves);
+	}
+	return grade(c);
+}
+// How dark the page's words want the frame behind them: a soft pool round their box.
+float pool(vec2 f) {
+	if (uCopy.z <= uCopy.x) return 0.0;
+	vec2 d = max(max(uCopy.xy - f, f - uCopy.zw), 0.0) / uDpr;
+	return 1.0 - smoothstep(0.0, 1.0, length(d / vec2(120.0, 70.0)));
+}
+// The shade the page lays over the frame for its head line and headline (.shade, pages/Landing.svelte), laid here
+// instead, under the words this frame writes rather than over them.
+float ramp(float y, vec3 a, vec2 stop) { return y < stop.x ? mix(a.x, a.y, clamp(y / stop.x, 0.0, 1.0)) : mix(a.y, a.z, clamp((y - stop.x) / (stop.y - stop.x), 0.0, 1.0)); }
+vec3 veil(vec3 c, float fy) {
+	if (uVeil.y <= 0.0) return c;
+	float y = uVeil.x + fy * uVeil.y;
+	const vec3 slate = vec3(11.0, 15.0, 19.0) / 255.0;
+	if (uVeil.z > 0.5) return mix(c, slate, ramp(y, vec3(0.68, 0.5, 0.0), vec2(0.12, 0.32)));
+	c = mix(c, slate, 0.4 * clamp((y - 0.78) / 0.22, 0.0, 1.0));
+	return mix(c, slate, ramp(y, vec3(0.68, 0.5, 0.0), vec2(0.28, 0.6)));
+}
+float boxAt(vec2 f, vec4 b, float r) {
+	vec2 h = 0.5 * b.zw;
+	vec2 d = abs(f - b.xy - h) - h + r;
+	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+}
+void main() {
+	vec2 p = photo();
+	vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+	vec3 d = texture(uData, p).rgb;
+	vec3 c = picture(p, d.b);
+	vec2 q = filmAt(p);
+	vec3 b = d.r > 0.003 ? body(q) : vec3(0.0);
+	float m = b.x;
+	// Along their edge a pixel of the film is part them and part the room behind. The two are told apart: what is
+	// theirs is taken from just inside the edge, what is the room's from just outside it, and they are laid
+	// together again by the matte once each has its own light. So nothing of a bright desk stands round a head.
+	vec3 them = c;
+	vec3 room = c;
+	if (m > 0.004 && m < 0.996) {
+		const vec2 h = vec2(0.6 / 1920.0, 0.6 / 680.0);
+		float a0 = matteAt(q - h), a1 = matteAt(q + vec2(h.x, -h.y)), a2 = matteAt(q + vec2(-h.x, h.y)), a3 = matteAt(q + h);
+		m = 0.25 * (a0 + a1 + a2 + a3);
+		vec2 n = vec2(a1 + a3 - a0 - a2, a2 + a3 - a0 - a1);
+		float nl = length(n);
+		if (nl > 0.04) {
+			n *= vec2(2.4 / 1920.0, 2.4 / 1080.0) / uMap.zw / nl;
+			them = picture(p + n * (1.0 - m), d.b);
+			room = picture(p - n * m, d.b);
+		}
+	}
+	m = smoothstep(0.1, 0.9, m) * d.r;
+	float one = m > 0.002 ? clamp(dot(ones(q), uPick.yw), 0.0, 1.0) : 0.0;
+	float dim = mix(1.0, ${DIM.toFixed(2)}, uDark);
+	c *= dim;
+	float amt = 0.0;
+	if (m > 0.002) {
+		// the colour comes over the room along a line, and goes back along it as the room darkens
+		float first = smoothstep(-0.05, 0.05, min(uRead, uOn) * 1.1 - 0.05 - d.g);
+		float back = smoothstep(-0.05, 0.05, uRoom * 1.1 - 0.05 - d.g);
+		amt = first * mix(mix(${FAINT.toFixed(2)}, 1.0, back), 1.0, one);
+		float out_ = smoothstep(${COMFORT.toFixed(2)}, ${(COMFORT + 0.08).toFixed(2)}, abs(b.y));
+		vec3 lab = toLab(them);
+		// outside the comfort range the scale's colour, as if they stood in a light of it: folds and shadows stay
+		vec3 k = labAt(b.y);
+		float l = 0.8 * pow(lab.x, 0.7) + 0.22 * k.x;
+		// (what little there is of folds in dark cloth, drawn out: against what is round it on the same body)
+		if (out_ > 0.0 && amt > 0.0) {
+			vec2 h = vec2(5.0 / 1920.0, 5.0 / 1080.0) / uMap.zw;
+			float fold = 0.0;
+			for (int i = 0; i < 4; i++) {
+				vec2 e = p + h * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0);
+				fold += 0.25 * smoothstep(0.7, 1.0, matteAt(filmAt(e))) * dot(them - picture(e, d.b), vec3(0.3, 0.6, 0.1));
+			}
+			l += clamp(1.3 * fold, -0.07, 0.07) * smoothstep(0.6, 1.0, m);
+		}
+		vec3 tint = lch(clamp(l, 0.0, 1.0), length(k.yz) * mix(0.62, 1.0, smoothstep(0.1, 0.5, l)), degrees(atan(k.z, k.y)));
+		vec3 t = mix(them, tint, mix(0.78, 0.94, deep(b.y)));
+		// within it, white light: their own colour mostly drawn out, what is bright on them brighter, the dark still dark
+		float up = mix(1.12, mix(1.3, 1.5, one), smoothstep(0.12, 0.5, lab.x));
+		vec3 w = toSrgb(labToLin(vec3(min(lab.x * up, 0.46 + 0.52 * lab.x), lab.yz * 0.4)));
+		them = mix(them, mix(w, t, out_), amt);
+		// the room round the one shown is dark; they keep its light
+		c = mix(c, mix(room * dim, them * mix(dim, 1.0, one), m), clamp(1.6 * max(amt, one), 0.0, 1.0));
+		amt *= m;
+	}
+	c *= 1.0 - 0.34 * uShade * pool(f);
+	c = veil(c, f.y);
+	c = finish(grain(under(c, p), amt), p);
+	if (uSay > 0.001) {
+		// the line
+		vec2 ab = uLead.zw - uLead.xy;
+		float len = length(ab);
+		if (len > 1.0) {
+			float s = clamp(dot(f - uLead.xy, ab) / (len * len), 0.0, 1.0);
+			float e = length(f - uLead.xy - ab * s);
+			float wd = 0.55 * uDpr;
+			// (it ends where it first comes to the one it points at, and goes behind anyone who passes)
+			float open_ = 0.0;
+			if (e < wd + 2.0 * uDpr) {
+				open_ = uSay * (1.0 - m);
+				for (int i = 1; i < 44; i++) {
+					vec2 g = uLead.xy + ab * s * float(i) / 44.0;
+					vec3 k = body(filmAt(uCrop.xy + g / uRes * uCrop.zw));
+					if (k.x > 0.5 && isOne(k.z, uPick.x) > 0.5) { open_ = 0.0; break; }
+				}
+			}
+			c = mix(c, c * 0.55, 0.5 * (1.0 - smoothstep(wd, wd + 2.0 * uDpr, e)) * open_);
+			c = mix(c, vec3(1.0), 0.9 * (1.0 - smoothstep(wd - 0.5, wd + 0.5, e)) * open_);
+		}
+		${look === 'j6b' ? GLASS : SHADE}
+		vec2 t = (f - uAt.xy) / uAt.zw;
+		if (all(greaterThan(t, vec2(0.0))) && all(lessThan(t, vec2(1.0)))) {
+			vec4 w = texture(uWords, t) * uSay;
+			c = c * (1.0 - w.a) + w.rgb;
+		}
+	}
+	o = vec4(c, 1.0);
+}`;
+
+/** j6b: behind the words the frame as through faint glass, blurred and a little darker. */
+const GLASS = `float e = boxAt(f, uAt, 5.0 * uDpr);
+		if (e < 1.0) {
+			vec3 g = vec3(0.0);
+			float turn = hash(gl_FragCoord.xy) * 6.2831853;
+			for (int i = 0; i < 20; i++) {
+				float a = 2.3999632 * float(i) + turn;
+				vec2 q = p + vec2(cos(a), sin(a)) * sqrt((float(i) + 0.5) / 20.0) * 20.0 * uDpr / uRes * uCrop.zw;
+				g += picture(q, texture(uData, q).b);
+			}
+			g = veil(g / 20.0 * dim, f.y);
+			g = mix(g, vec3(0.05, 0.068, 0.085), 0.46);
+			c = mix(c, g, (1.0 - smoothstep(-0.5, 0.5, e)) * uSay);
+		}`;
+/** j6c: no plate, a soft shade the words are read on. */
+const SHADE = `float e = boxAt(f, uAt, 0.5 * uAt.w) / uDpr;
+		c *= 1.0 - 0.5 * (1.0 - smoothstep(-9.0, 16.0, e)) * uSay;`;
+const shaders: Partial<Record<J6, string>> = {};
+
+// ------------------------------------------------------------------------------------------------- where words stand
+
+/** The picture's zoom as the page scrolls (pages/Landing.svelte), and the point it grows from. */
+const ZOOM = 1.035;
+const ORIGIN = [0.5, 0.62] as const;
+
+const FOCUS: [number, number] = [0.77, 0.6];
+const MAP: [number, number, number, number] = [0.38, 0, 0.5, 1];
+
+type Box = [number, number, number, number];
+type Spot = { x: number; y: number; w: number; h: number };
+type Cast = { m: number; spot: Spot };
+
+/** A turn's people but the one shown, all the places they pass through while it lasts, as cells of the film. */
+const decoded = new Map<string, Uint32Array>();
+const busyOf = (turn: number, m: number) => {
+	const key = `${turn}:${m}`;
+	const had = decoded.get(key);
+	if (had) return had;
+	const t = BUSY.turns[turn];
+	const s = atob(t.others[t.who.indexOf(m)]);
+	const { cols, rows } = BUSY;
+	// counted from the top left, so that any box of cells is one sum
+	const sum = new Uint32Array((cols + 1) * (rows + 1));
+	for (let y = 0; y < rows; y++)
+		for (let x = 0; x < cols; x++) {
+			const n = y * cols + x;
+			const on = (s.charCodeAt(n >> 3) >> (n & 7)) & 1;
+			sum[(y + 1) * (cols + 1) + x + 1] = on + sum[y * (cols + 1) + x + 1] + sum[(y + 1) * (cols + 1) + x] - sum[y * (cols + 1) + x];
+		}
+	decoded.set(key, sum);
+	return sum;
+};
+/** How many of those cells a box of the wide photograph (0..1) touches. */
+const busyIn = (sum: Uint32Array, x0: number, y0: number, x1: number, y1: number) => {
+	const { cols, rows, top, bottom } = BUSY;
+	const cx = (x: number) => clamp(x) * cols;
+	const cy = (y: number) => clamp((y - top) / (bottom - top)) * rows;
+	const [a, b, c, d] = [Math.floor(cx(x0)), Math.floor(cy(y0)), Math.ceil(cx(x1)), Math.ceil(cy(y1))];
+	if (c <= a || d <= b) return 0;
+	const k = cols + 1;
+	return sum[d * k + c] - sum[b * k + c] - sum[d * k + a] + sum[b * k + a];
+};
+/** Where the picture is bare, for words to stand on (of the wide photograph): the ceiling and the far wall, the
+ *  aisle's floor, the floor by the windows. */
+const BARE: readonly (readonly [number, number])[][] = [
+	[[0, 0], [1, 0], [1, 0.33], [0.92, 0.36], [0.92, 0.44], [0.8, 0.43], [0.7, 0.42], [0.6, 0.4], [0.58, 0.345], [0.3, 0.31], [0, 0.29]],
+	[[0.62, 0.7], [0.65, 0.62], [0.77, 0.62], [0.76, 0.76], [0.75, 1], [0.39, 1], [0.43, 0.95], [0.5, 0.86], [0.505, 0.74], [0.55, 0.76], [0.6, 0.75]],
+	[[0, 0.76], [0.05, 0.8], [0.11, 0.87], [0.2, 0.9], [0.29, 0.93], [0.31, 1], [0, 1]]
+];
+const inside = (g: readonly (readonly [number, number])[], x: number, y: number) => {
+	let on = false;
+	for (let i = 0, j = g.length - 1; i < g.length; j = i++)
+		if (g[i][1] > y !== g[j][1] > y && x < ((g[j][0] - g[i][0]) * (y - g[i][1])) / (g[j][1] - g[i][1]) + g[i][0]) on = !on;
+	return on;
+};
+/** How much of a box stands off the bare parts (0 … 1). */
+const offBare = (x0: number, y0: number, x1: number, y1: number) => {
+	let off = 0;
+	for (let i = 0; i < 5; i++)
+		for (let j = 0; j < 4; j++) {
+			const [x, y] = [x0 + ((x1 - x0) * (i + 0.5)) / 5, y0 + ((y1 - y0) * (j + 0.5)) / 4];
+			if (!BARE.some((g) => inside(g, x, y))) off++;
+		}
+	return off / 20;
+};
+/** A person of the tour at a step of the loop (0..1, wide): their box, the crown of their head, and their
+ *  outline's two sides at the shoulders, with the height of those. */
+const WIDTH = 8;
+const markAt = (m: number, s: number) => {
+	const b = MARKS[m].box;
+	const x = s / STRIDE;
+	const k = Math.min(Math.floor(x), b.length / WIDTH - 1);
+	const n = Math.min(k + 1, b.length / WIDTH - 1);
+	return Array.from({ length: WIDTH }, (_, j) => b[k * WIDTH + j] + (b[n * WIDTH + j] - b[k * WIDTH + j]) * clamp(x - k));
+};
+
+const make = (look: J6) => ({
+	get frag() {
+		return (shaders[look] ||= shaderOf(look));
+	},
+	more: { uKeep: 'k.png' } as Record<string, string>,
+	own: {
+		stem: 'own/open-j6',
+		// (set to the right of the middle, so that a frame narrower than the photograph keeps both the desks in
+		// the sun and those under the ceiling's slot)
+		focus: FOCUS,
+		upright: MAP,
+		ink: OPEN_J3_INK,
+		film: { box: [0, 400 / 1080, 1, 680 / 1080], matte: 0 }
+	},
+	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run {
+		const u = U(gl, prog);
+		const drawn = real(gl);
+		const words = drawn ? canvasTexture(gl, prog, 9, 'uWords') : null;
+		let lang: Lang = typeof document !== 'undefined' && document.documentElement.lang.startsWith('ko') ? 'ko' : 'en';
+		let fontsIn = false;
+		if (drawn)
+			void document.fonts?.ready.then(() => {
+				fontsIn = true;
+				again?.();
+			});
+		const held = typeof matchMedia === 'undefined' ? null : matchMedia(UPRIGHT);
+		// the page's shade over this frame, stood down while the frame lays it itself (not where ?tone= gives it another)
+		const shadeOf = drawn && document.documentElement.dataset.e2Tone === undefined ? (gl.canvas as HTMLCanvasElement).closest('.scene')?.querySelector<HTMLElement>(':scope > .shade') : null;
+		let t0 = -1;
+		let still = false;
+		let step = 0;
+		// the tour's clock: the loops of film gone by, and where the film last was
+		let loops = 0;
+		let was = 0;
+		let began = false;
+		/** The turn now (−1: the whole room); who takes each at this size (null: no one), and where their words
+		 *  stand, found as it comes (undefined: not yet). */
+		let turn = -1;
+		let sized = '';
+		let cast: (Cast | null | undefined)[] = [];
+		const castOf = (k: number) => (k >= 0 ? (cast[k] ?? null) : null);
+		// the light on the one shown and on the one before; the room's; the words' own coming and going
+		const pick = { id: 0, w: 0, id0: 0, w0: 0, turn: -1 };
+		let dark = 0;
+		let lift = 1;
+		let said = { turn: -1, a: 0 };
+		let painted = '';
+
+		/** The canvas's box as laid out, before the picture's zoom (CSS px, page coordinates). */
+		const laid = (cssW: number, cssH: number) => {
+			const box = (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
+			return { left: box.left + (box.width - cssW) * ORIGIN[0], top: box.top + (box.height - cssH) * ORIGIN[1] };
+		};
+		const fonts = (): Fonts => {
+			const cs = getComputedStyle(gl.canvas as HTMLCanvasElement);
+			return { sans: cs.fontFamily || 'system-ui, sans-serif', mono: cs.getPropertyValue('--mono').trim() || 'ui-monospace, monospace' };
+		};
+		/** From the wide photograph (0..1) to the canvas (CSS px), as FilmScene crops it. */
+		const lens = (cssW: number, cssH: number, up: boolean) => {
+			const map = up ? MAP : [0, 0, 1, 1];
+			const [fx, fy] = up ? [0.5, 0.5] : FOCUS;
+			const ac = cssW / cssH;
+			const ai = (16 / 9) * (map[2] / map[3]);
+			const [zw, zh] = ac > ai ? [1, ai / ac] : [ac / ai, 1];
+			return {
+				X: (x: number) => (((x - map[0]) / map[2] - (1 - zw) * fx) / zw) * cssW,
+				Y: (y: number) => (((y - map[1]) / map[3] - (1 - zh) * fy) / zh) * cssH,
+				x: (X: number) => ((X / cssW) * zw + (1 - zw) * fx) * map[2] + map[0],
+				y: (Y: number) => ((Y / cssH) * zh + (1 - zh) * fy) * map[3] + map[1]
+			};
+		};
+		/** Where the line goes: to the chest, a little under the shoulders (their own edge ends it before that). */
+		const heart = (b: number[], l: ReturnType<typeof lens>): [number, number] => [0.5 * (l.X(b[5]) + l.X(b[6])), l.Y(b[7] + 0.08 * (b[3] - b[1]))];
+		/** The point of the words' box the line leaves from: the nearest, kept off its corners. */
+		const leaves = (s: { x: number; y: number; w: number; h: number }, q: [number, number]): [number, number] => {
+			const inX = Math.min(14, 0.3 * s.w);
+			const x = clamp(q[0], s.x + inX, s.x + s.w - inX);
+			if (q[1] > s.y + s.h) return [x, s.y + s.h];
+			if (q[1] < s.y) return [x, s.y];
+			return [q[0] < s.x ? s.x : s.x + s.w, clamp(q[1], s.y + 8, s.y + s.h - 8)];
+		};
+		/** Where a person's words stand for the whole of a turn, or null: the frame does not show the person whole, or
+		 *  has nowhere for the words that is off everyone else, the person, the page's words and its panel. */
+		const spotOf = (k: number, m: number, cssW: number, cssH: number, up: boolean, off: Box[], f: Fonts): Spot | null => {
+			const l = lens(cssW, cssH, up);
+			const t = TURNS[k];
+			const n = 9;
+			const path = Array.from({ length: n }, (_, j) => markAt(m, stepAt(t.from + ((t.to - t.from) * j) / (n - 1))));
+			// (whole, but for an elbow at the frame's edge)
+			for (const b of path) {
+				const by = 0.12 * (l.X(b[2]) - l.X(b[0]));
+				if (l.X(b[0]) < -by || l.X(b[2]) > cssW + by || l.Y(b[1]) < 70 || l.Y(b[7]) > cssH - 20) return null;
+			}
+			const hearts = path.map((b) => heart(b, l));
+			const say = sayOf(m, k)[lang];
+			const [w, h] = sizeOf(look, say, f);
+			const sum = busyOf(k, m);
+			const m0 = up ? 14 : 22;
+			const top = up ? 66 : 84;
+			let best: Spot | null = null;
+			let least = Infinity;
+			const gap = 9;
+			for (let y = top; y <= cssH - h - m0; y += 10)
+				for (let x = m0; x <= cssW - w - m0; x += 12) {
+					if (off.some((q) => x < q[2] && x + w > q[0] && y < q[3] && y + h > q[1])) continue;
+					if (busyIn(sum, l.x(x - gap), l.y(y - gap), l.x(x + w + gap), l.y(y + h + gap))) continue;
+					const own = path.some((b) => x - gap < l.X(b[2]) && x + w + gap > l.X(b[0]) && y - gap < l.Y(b[3]) && y + h + gap > l.Y(b[1]));
+					if (own) continue;
+					const box = { x, y, w, h };
+					// the line's length, and up from the words or down to them rather than flat: what no place can do
+					// without, so that one already worse than the best is left at that
+					const lines = hearts.map((q) => {
+						const a = leaves(box, q);
+						const [dx, dy] = [q[0] - a[0], q[1] - a[1]];
+						return { a, dx, dy, len: Math.hypot(dx, dy) };
+					});
+					let cost = 0;
+					for (const { dx, dy, len } of lines) cost += len + 0.35 * Math.max(Math.abs(dx) - Math.abs(dy), 0);
+					cost /= n;
+					if (cost >= least) continue;
+					cost += 120 * offBare(l.x(x), l.y(y), l.x(x + w), l.y(y + h));
+					if (cost >= least) continue;
+					lines.forEach(({ a, dx, dy, len }, j) => {
+						// the stretch of it that is seen, up to the person's own box: long enough to be read as a line; and
+						// off the others' bodies as far as it can be
+						const b = path[j];
+						const steps = Math.max(Math.ceil(len / 8), 2);
+						let seen = 0;
+						let over = 0;
+						for (let i = 0; i < steps; i++) {
+							const px = a[0] + (dx * (i + 0.5)) / steps;
+							const py = a[1] + (dy * (i + 0.5)) / steps;
+							if (px > l.X(b[0]) && px < l.X(b[2]) && py > l.Y(b[1]) && py < l.Y(b[3])) break;
+							seen += len / steps;
+							if (busyIn(sum, l.x(px), l.y(py), l.x(px) + 1e-6, l.y(py) + 1e-6)) over++;
+						}
+						cost += (26 * over + 5 * Math.max(26 - seen, 0)) / n;
+					});
+					if (cost < least) {
+						least = cost;
+						best = box;
+					}
+				}
+			return best;
+		};
+		/** Who takes a turn at this size. */
+		const settle = (k: number, cssW: number, cssH: number, up: boolean, off: Box[]): Cast | null => {
+			const f = fonts();
+			for (const m of TURNS[k].who) {
+				const spot = spotOf(k, m, cssW, cssH, up, off, f);
+				if (spot) return { m, spot };
+			}
+			return null;
+		};
+		const toward = (v: number, to: number, by: number) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), by);
+
+		return {
+			frame(t, dt, clip, filmed) {
+				if (drawn && gl.isContextLost()) {
+					turn = -1;
+					return;
+				}
+				if (t0 < 0) t0 = t;
+				still = dt === 0;
+				if (filmed) {
+					if (began && was - clip > 0.5) loops = (loops + 1) % TOUR;
+					began = true;
+					was = clip;
+				}
+				step = filmed ? Math.min(Math.floor(clamp(clip) * LOOP.steps), LOOP.steps - 1) : 0;
+				if (!drawn || !words) return;
+				const { w, h, ratio, cssW, cssH } = canvasSize(gl);
+				const up = !!held?.matches;
+				// where the page's own words and panel stand over the frame, as it is laid out
+				const org = laid(cssW, cssH);
+				if (shadeOf) {
+					const box = (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
+					const r = shadeOf.getBoundingClientRect();
+					gl.uniform3f(u('uVeil'), (box.top - r.top) / (r.height || 1), box.height / cssH / ratio / (r.height || 1), up ? 1 : 0);
+					if (shadeOf.style.opacity !== '0') shadeOf.style.opacity = '0';
+				}
+				const rel = (el: Element | null | undefined): Box | null => {
+					const r = el?.getBoundingClientRect();
+					return r && r.width && r.height ? [r.left - org.left, r.top - org.top, r.right - org.left, r.bottom - org.top] : null;
+				};
+				const head = up ? null : document.querySelector('h1.t-page');
+				const copy = up ? [] : [rel(head), rel(head?.nextElementSibling)].filter((b) => b !== null);
+				const around: Box | null = copy.length ? [Math.min(...copy.map((b) => b[0])), Math.min(...copy.map((b) => b[1])), Math.max(...copy.map((b) => b[2])), Math.max(...copy.map((b) => b[3]))] : null;
+				const key = `${cssW}x${cssH}@${ratio}:${up}:${lang}:${fontsIn}`;
+				if (key !== sized) {
+					sized = key;
+					cast = [];
+					painted = '';
+				}
+				/** What the words of a turn keep off: the page's, and its panel wherever it stands. */
+				const taken = () => {
+					const grow = (b: Box, by: number): Box => [b[0] - by, b[1] - by, b[2] + by, b[3] + by];
+					const panels = up ? [] : [...((gl.canvas as HTMLCanvasElement).closest('.scene')?.querySelectorAll('.j6, .readout, .panel') ?? [])].map(rel).filter((b) => b !== null);
+					return [...(around ? [grow(around, 18)] : []), ...panels.map((b) => grow(b, 14))];
+				};
+				/** The turn a time falls in, if someone can take it: their place found the first time it comes. */
+				const turnAt = (time: number) => {
+					const k = TURNS.findIndex((t) => time >= t.from && time < t.to);
+					if (k < 0) return -1;
+					if (cast[k] === undefined) cast[k] = settle(k, cssW, cssH, up, taken());
+					return cast[k] ? k : -1;
+				};
+				// (the page's words fade as it scrolls, their shade with them; with the panel moved by the address
+				// (?panel=) the page lays a shade of its own behind them)
+				const shade = head && document.documentElement.dataset.e2Panel === undefined ? Number((head.closest('.words') as HTMLElement | null)?.style.opacity || 1) : 0;
+				gl.uniform4fv(u('uCopy'), around ? around.map((v) => v * ratio) : [0, 0, 0, 0]);
+				gl.uniform1f(u('uShade'), shade);
+				gl.uniform1f(u('uDpr'), ratio);
+				// the tour's time: the film's, or by the clock where no film comes
+				const time = filmed ? (loops + clamp(clip)) * LOOP_S : still ? 0.5 * (TURNS[HELD].from + TURNS[HELD].to) : t - t0 < ALONE ? 0 : (t - t0 - ALONE) % (TOUR * LOOP_S);
+				const on = still || shown ? 1 : clamp((t - t0 - BEAT) / COME);
+				turn = still ? turnAt(time) : on < 1 ? -1 : turnAt(time);
+				if (still && turn < 0) turn = turnAt(TURNS.at(-1)!.from);
+				const shownNow = castOf(turn);
+				const id = shownNow ? MARKS[shownNow.m].id : 0;
+				if (still) {
+					pick.id = id;
+					pick.w = id ? 1 : 0;
+					pick.w0 = 0;
+					dark = id ? 1 : 0;
+					lift = id ? 0 : 1;
+					said = { turn, a: turn >= 0 ? 1 : 0 };
+				} else {
+					if (turn !== pick.turn) {
+						if (pick.w > 0.01) [pick.id0, pick.w0] = [pick.id, pick.w];
+						[pick.id, pick.w, pick.turn] = [id, 0, turn];
+					}
+					pick.w = toward(pick.w, id ? 1 : 0, dt / PASS);
+					pick.w0 = toward(pick.w0, 0, dt / PASS);
+					dark = toward(dark, id ? 1 : 0, dt / (id ? LEAVE : 0.8));
+					lift = toward(lift, id ? 0 : 1, dt / (id ? LEAVE : COME));
+					// the words go before the next ones come, and are gone as their turn ends
+					const ends = turn >= 0 && TURNS[turn].to - time < 0.28;
+					if (said.turn !== turn || ends) {
+						said.a = toward(said.a, 0, dt / 0.22);
+						if (said.a === 0 && !ends) said = { turn, a: 0 };
+					} else if (turn >= 0 && pick.w > 0.6) said.a = toward(said.a, 1, dt / 0.35);
+				}
+				const ease = (v: number) => v * v * (3 - 2 * v);
+				gl.uniform1f(u('uOn'), on);
+				gl.uniform1f(u('uRoom'), lift);
+				gl.uniform1f(u('uDark'), ease(dark));
+				gl.uniform4f(u('uPick'), pick.id || -9, ease(pick.w), pick.id0 || -9, ease(pick.w0));
+				const now = castOf(said.turn);
+				gl.uniform1f(u('uSay'), now ? ease(said.a) : 0);
+				if (!now) return;
+				const s = now.spot;
+				gl.uniform4f(u('uAt'), Math.round(s.x * ratio), Math.round(s.y * ratio), Math.round(s.w * ratio), Math.round(s.h * ratio));
+				const l = lens(cssW, cssH, up);
+				const q = heart(markAt(now.m, step), l);
+				const a = leaves(s, q);
+				gl.uniform4f(u('uLead'), a[0] * ratio, a[1] * ratio, q[0] * ratio, q[1] * ratio);
+				const v = Math.round(voteAt(MARKS[now.m].who, step) * 50) / 50;
+				const mark = `${now.m}:${said.turn}:${v}:${lang}:${sized}`;
+				if (mark !== painted) {
+					painted = mark;
+					const [cw, ch] = [Math.round(s.w * ratio), Math.round(s.h * ratio)];
+					const exact = typeof PEOPLE[MARKS[now.m].who].met === 'number' ? voteAt(MARKS[now.m].who, step) : v;
+					words.paint(cw, ch, (c) => drawWords(c, look, sayOf(now.m, said.turn)[lang], exact, lang, ratio, s.w, s.h, fonts()));
+				}
+			},
+			reading(l: Lang): Reading {
+				if (l !== lang) {
+					lang = l;
+					again?.();
+				}
+				const say = PANEL[l];
+				const votes = PEOPLE.map((p, i) => (p.gone && step >= p.gone[0] && step < p.gone[1] ? null : voteAt(i, step))).filter((v) => v !== null);
+				const ok = votes.filter(within).length;
+				const one = castOf(turn);
+				const who = one ? MARKS[one.m].who : -1;
+				const v = who >= 0 ? voteAt(who, step) : 0;
+				const office: Office = {
+					look,
+					ask: say.ask,
+					count: [...say.of(ok, votes.length)] as [string, string],
+					words: [say.cold, say.ok, say.hot],
+					range: [toAxis(-COMFORT), toAxis(COMFORT)],
+					ramp: RAMP_B,
+					dots: votes.map((p) => ({ x: toAxis(p), c: dotB(p) })),
+					marked: who >= 0 ? { x: toAxis(v), c: dotB(v), pmv: signed(v) } : null
+				};
+				return {
+					title: say.title,
+					rows: [[say.ask, `${ok}/${votes.length}`]],
+					chart: {
+						kind: 'scale',
+						ticks: ['−3', '−2', '−1', '0', '+1', '+2', '+3'],
+						words: [...office.words],
+						lo: office.range[0],
+						hi: office.range[1],
+						band: say.ok,
+						ramp: RAMP_B,
+						diverging: true,
+						quiet: true,
+						dots: votes.map((p) => ({ x: toAxis(p), c: within(p) ? '' : cssB(p) })),
+						...(office.marked ? { mark: { x: office.marked.x, c: within(v) ? '' : cssB(v) } } : {})
+					},
+					office
+				};
+			},
+			dispose() {
+				words?.dispose();
+				if (shadeOf) shadeOf.style.opacity = '';
+			},
+			blankWhenLost: true
+		};
+	}
+});
+
+export const openJ6B = make('j6b');
+export const openJ6C = make('j6c');

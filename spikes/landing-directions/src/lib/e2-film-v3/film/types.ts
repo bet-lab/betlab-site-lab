@@ -43,7 +43,7 @@ export type Chart =
 
 /** A row's value is one string, or cells that stand in columns with the same cells of the other rows
  *  (numbers right-aligned, units after them, the dot between two values one under another). */
-export type Reading = { title: string; rows: [string, string | string[]][]; chart: Chart; compact?: Compact };
+export type Reading = { title: string; rows: [string, string | string[]][]; chart: Chart; compact?: Compact; office?: Office };
 
 /** (?open=j5a–d) The panel drawn small and see-through, each its own way (film/ReadoutJ5.svelte), from the
  *  reading's scale (`chart`) and these: the person marked, while someone is — their PMV as written, where it
@@ -150,4 +150,18 @@ export const loopAt = (v: readonly number[], phase: number) => {
 	const x = (((phase % 1) + 1) % 1) * v.length;
 	const i = Math.floor(x) % v.length;
 	return v[i] + (v[(i + 1) % v.length] - v[i]) * (x - Math.floor(x));
+};
+
+/** (?open=j6b, j6c) The panel of the office (film/ReadoutJ6.svelte): a question and its count (how many are
+ *  comfortable, of how many), the scale's colours, the words under its ends and middle, the comfort range's two
+ *  edges on it, everyone's place and colour, and the one shown now, if someone is. All places 0..1. */
+export type Office = {
+	look: 'j6b' | 'j6c';
+	ask: string;
+	count: [string, string];
+	words: readonly [string, string, string];
+	range: [number, number];
+	ramp: string[];
+	dots: { x: number; c: string }[];
+	marked: { x: number; c: string; pmv: string } | null;
 };
