@@ -12,7 +12,7 @@
 
 	let { children }: { children: Snippet } = $props();
 
-	const landing = $derived(pathOf(page.url.pathname) === '');
+	const landing = $derived(['', 'poc-a/'].includes(pathOf(page.url.pathname)));
 
 	// a Korean site: the server marks only the studies it lists as Korean, so the page says so itself
 	$effect(() => {
