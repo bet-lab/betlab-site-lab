@@ -4,11 +4,12 @@
 	// area's scene comes into the frame in bands, from the ground up, like strata laid one on
 	// another, while its name and lines take the left. Below: the newest publications, news and
 	// software, then the site map.
+	import { untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import Stage from '../Stage.svelte';
 	import { getSite } from '../context.js';
-	import { e3, fieldLabel, sceneLabel, trialLabel } from '../copy.js';
-	import { TRIAL_LETTERS, sceneOf, type SceneId, type Trial } from '../scenes.js';
+	import { e3, labelOf } from '../copy.js';
+	import { sceneOf } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -17,22 +18,6 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
-
-	/** the trial versions asked for in the address (`?geo=` renewables, `?ai=` AI; scenes.ts `Trial`) */
-	const ASKS: Partial<Record<SceneId, string>> = { renew: 'geo', ai: 'ai' };
-	const trials = $derived.by(() => {
-		const q = new URLSearchParams(site.search);
-		const out: Partial<Record<SceneId, Trial>> = {};
-		for (const [id, key] of Object.entries(ASKS)) {
-			const v = q.get(key ?? '');
-			if ((TRIAL_LETTERS as readonly string[]).includes(v ?? '')) out[id as SceneId] = v as Trial;
-		}
-		return out;
-	});
-	const trialOf = (id: SceneId): Trial => trials[id] ?? '';
-
-	/** what an area's scene shows, for readers who cannot see it, as its computed layer is drawn here */
-	const labelOf = (id: SceneId) => trialLabel[id]?.[trialOf(id)] ?? fieldLabel[id] ?? sceneLabel[id];
 
 	const papers = works.filter((w) => w.type === 'journal').slice(0, 4);
 	const latest = news.slice(0, 5);
@@ -64,13 +49,29 @@
 	const into = $derived(
 		topics.map((_, k) => (calm ? cut(START + k * STEP, START + k * STEP + WIPE) : clamp((s - (START + k * STEP)) / WIPE)))
 	);
-	/** the area whose words are showing (-1: the opening's) */
+	/** the area whose picture has the frame (-1: the opening's) */
 	const current = $derived.by(() => {
 		let c = -1;
 		into.forEach((q, k) => {
 			if (q > 0.45) c = k;
 		});
 		return c;
+	});
+	/** The area whose words are on (-1: the opening's; undefined: none). The words that leave are gone
+	 *  before the next ones come, so the two are never read over each other: `GONE` is the time they
+	 *  take to go (.say, .area below) and a frame. */
+	const GONE = 200;
+	let said = $state<number | undefined>(-1);
+	$effect(() => {
+		const next = current;
+		if (untrack(() => said) === next) return;
+		if (calm) {
+			said = next;
+			return;
+		}
+		said = undefined;
+		const timer = setTimeout(() => (said = next), GONE);
+		return () => clearTimeout(timer);
 	});
 	/** how far into its hold the current area is (for the line under its name) */
 	const held = $derived(current < 0 ? 0 : clamp((s - (START + current * STEP + WIPE)) / (STEP - WIPE)));
@@ -103,6 +104,8 @@
 	/** a scene is drawn while it can be seen (and a moment before, so it is ready) */
 	const liveArea = (k: number) => s > START + k * STEP - 0.4 && (k === topics.length - 1 || into[k + 1] < 1);
 
+	/** px the pinned stage has gone up past the window's top, once its scroll has run out */
+	let up = $state(0);
 	let section: HTMLElement | undefined = $state();
 	let pin: HTMLElement | undefined = $state();
 	const track: Attachment<HTMLElement> = (node) => {
@@ -114,6 +117,7 @@
 			const r = node.getBoundingClientRect();
 			const room = r.height - (pin?.clientHeight ?? innerHeight);
 			s = room > 0 ? clamp(-r.top / room) * END : 0;
+			up = Math.max(0, -r.top - Math.max(0, room));
 		};
 		const onScroll = () => {
 			if (!raf) raf = requestAnimationFrame(measure);
@@ -159,11 +163,11 @@
 			if (now < last) {
 				held = Math.max(held, last);
 				clearTimeout(timer);
-				// a rise takes 0.6 s after a 0.12 s wait
+				// a rise takes 0.6 s
 				timer = window.setTimeout(() => {
 					held = 0;
 					check();
-				}, 800);
+				}, 700);
 			}
 			last = now;
 			const rise = Math.max(now, held);
@@ -202,13 +206,14 @@
 	<title>{t.siteTitle[lang]}</title>
 </svelte:head>
 
-<section class="scroll" bind:this={section} style:--end={END + 1} {@attach track}>
+<!-- `bare`: the opening's picture still stands under the head line, which then has no ground of its own -->
+<section class="scroll" class:bare={drawn < 1} bind:this={section} style:--end={END + 1} {@attach track}>
 	<div class="pin" bind:this={pin}>
 		<!-- the opening: the whole window, then a frame on the right -->
 		<div class="open" style:--q={drawn}>
 			<Stage
 				id="open"
-				label={shown(-1) ? sceneLabel.open[lang] : undefined}
+				label={shown(-1) ? labelOf('open')[lang] : undefined}
 				eager
 				live={into[0] < 1}
 				sizes="100vw"
@@ -233,11 +238,10 @@
 			<div class="frame" style:clip-path={bands(q)} style:z-index={k + 2}>
 				<Stage
 					id={sceneOf[topic.id]}
-					label={shown(k) ? labelOf(sceneOf[topic.id])[lang] : undefined}
+					label={shown(k) ? labelOf(sceneOf[topic.id], site.trials[sceneOf[topic.id]])[lang] : undefined}
 					live={liveArea(k)}
 					sizes="(max-aspect-ratio: 1/1) 100vw, 67vw"
-					layer="field"
-					trial={trialOf(sceneOf[topic.id])}
+					trial={site.trials[sceneOf[topic.id]]}
 					drift={calm ? 0 : (s - (START + k * STEP + WIPE)) * 34 + next * 30}
 					lift={calm ? 0 : -next * 18}
 					class="fill"
@@ -253,21 +257,23 @@
 		     selection or the focus, so what is seen and what can be reached stay the same -->
 		<div
 			class="side"
+			class:up={up > 0}
 			{@attach fit}
 			inert={drawn < 1}
 			style:--in={drawn}
+			style:--up="{up}px"
 			style:clip-path={drawn < 1 ? 'inset(0 max(0px, calc((1 - var(--in)) * var(--fl) - 56px)) 0 0)' : undefined}
 		>
-			<div class="say" class:on={current < 0 && drawn >= 1} inert={!(current < 0 && drawn >= 1)}>
+			<div class="say" class:on={said === -1 && drawn >= 1} inert={!(said === -1 && drawn >= 1)}>
 				<h2>{t.areas[lang]}</h2>
 				<p>{t.panelHead[lang]}</p>
 			</div>
 			{#each topics as topic, k (topic.id)}
-				<div class="area" class:on={current === k} class:gone={current > k} inert={current !== k}>
+				<div class="area" class:on={said === k} class:gone={current > k} inert={said !== k}>
 					<h2 lang="en">{topic.name}</h2>
 					<p class="about">{topic.about[lang]}</p>
 					<p class="lead">{topic.lead[lang]}</p>
-					<a class="act" class:spill={spill.act[k]} inert={spill.act[k]} href={site.to(`research/${topic.slug}/`)}>{e3.moreOn[lang]}</a>
+					<a class="act" class:spill={spill.act[k]} inert={spill.act[k]} href={site.toArea(topic.slug)}>{e3.moreOn[lang]}</a>
 				</div>
 			{/each}
 			<!-- the index takes the focus (and shows) only once the opening has drawn in: before that the
@@ -347,6 +353,8 @@
 		--fr: 0px;
 		--fb: 0px;
 		--fl: 33vw;
+		/* where the words begin */
+		--wt: var(--ft);
 		/* the words' foot, kept off the window's edge when the frame runs to it */
 		--sb: max(var(--fb), 28px);
 	}
@@ -410,7 +418,7 @@
 		position: absolute;
 		z-index: 9;
 		left: var(--gut);
-		top: var(--ft);
+		top: var(--wt);
 		bottom: var(--sb);
 		width: calc(var(--fl) - var(--gut) - 56px);
 		display: grid;
@@ -419,6 +427,25 @@
 		opacity: clamp(0, calc((var(--in) - 0.7) * 4), 1);
 		/* how far below its place an incoming area's words start their rise (read by the fit check) */
 		--rise: 22px;
+	}
+	/* when the stage goes up with the page the words fade before they reach the head line, over the 44px
+	   under it, as the page's other words do (e3.css .hg); the fade opens with the first 44px of the way,
+	   so nothing changes at the moment the stage lets go */
+	.side.up {
+		--hl: calc(var(--head) + var(--up) - var(--wt));
+		--fade: linear-gradient(
+			to bottom,
+			transparent var(--hl),
+			rgb(0 0 0 / 0.38) calc(var(--hl) + min(var(--up), 44px) * 0.364),
+			#000 calc(var(--hl) + min(var(--up), 44px))
+		);
+		mask-image: var(--fade);
+	}
+	@supports (mask-border-source: none) {
+		.side.up {
+			mask-image: none;
+			mask-border: var(--fade) 0 fill;
+		}
 	}
 	/* in a very low window the words rise a shorter way, so a link that fits still fits on its way in */
 	@media (max-height: 360px) {
@@ -440,22 +467,24 @@
 		padding-top: clamp(12px, 6svh, 64px);
 		opacity: 0;
 		transform: translateY(var(--rise));
+		/* the words that leave are gone in 0.18 s (`GONE` in the script waits for them) */
 		transition:
-			opacity 0.5s var(--ease),
+			opacity 0.18s linear,
 			transform 0.6s var(--ease);
 		pointer-events: none;
 	}
 	.area.gone {
 		transform: translateY(-22px);
 	}
-	/* the incoming words start to show the moment they can be reached (no wait on the opacity);
-	   only their rise waits a beat behind the outgoing words */
+	/* the incoming words start to show the moment they can be reached */
 	.say.on,
 	.area.on {
 		opacity: 1;
 		transform: none;
 		pointer-events: auto;
-		transition-delay: 0s, 0.12s;
+		transition:
+			opacity 0.5s var(--ease),
+			transform 0.6s var(--ease);
 	}
 	.say h2,
 	.area h2 {
@@ -720,6 +749,7 @@
 			/* the words under the frame keep at least room for a name, its sentence, a link and the index */
 			--fb: max(37svh, 240px);
 			--fl: var(--gut);
+			--wt: calc(100svh - var(--fb) + 20px);
 		}
 		.hero {
 			top: calc(var(--head) + 12px);
@@ -730,7 +760,6 @@
 			font-size: 15.5px;
 		}
 		.side {
-			top: calc(100svh - var(--fb) + 20px);
 			bottom: 20px;
 			width: auto;
 			right: var(--gut);
@@ -812,9 +841,9 @@
 	@media (max-aspect-ratio: 1/1) and (max-height: 360px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (max-height: 360px), (max-width: 559px) and (max-height: 360px) {
 		.scroll {
 			--fb: min(max(108px, min(176px, calc((100svh - var(--ft)) * 0.55))), calc((100svh - var(--ft)) * 0.65));
+			--wt: calc(100svh - var(--fb) + 8px);
 		}
 		.side {
-			top: calc(100svh - var(--fb) + 8px);
 			bottom: 8px;
 		}
 		.say h2,

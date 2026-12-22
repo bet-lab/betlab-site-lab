@@ -8,7 +8,7 @@
 	import Stage from '../Stage.svelte';
 	import WorkRow from '../WorkRow.svelte';
 	import { getSite } from '../context.js';
-	import { e3, sceneLabel } from '../copy.js';
+	import { e3, labelOf } from '../copy.js';
 	import { sceneOf } from '../scenes.js';
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
@@ -20,6 +20,7 @@
 	const lang = $derived(site.lang);
 
 	const scene = $derived(sceneOf[topic.id]);
+	const trial = $derived(site.trials[scene]);
 	const feature = $derived(topic.id === 'ai' || topic.id === 'exergy' ? features[topic.id] : undefined);
 	const statements = $derived(approach[topic.id]);
 	const tools = $derived(repos.filter((r) => areasOfTool(r.name).includes(topic.id)));
@@ -35,7 +36,7 @@
 <section class="opening">
 	<div class="frame">
 		{#key scene}
-			<Stage id={scene} label={sceneLabel[scene][lang]} eager sizes="(max-aspect-ratio: 1/1) 100vw, 58vw" vt="e3-scene" class="fill" />
+			<Stage id={scene} label={labelOf(scene, trial)[lang]} eager sizes="(max-aspect-ratio: 1/1) 100vw, 67vw" {trial} vt="e3-scene" class="fill" />
 		{/key}
 	</div>
 	<div class="side">
@@ -47,7 +48,7 @@
 		<ol class="index" lang="en" aria-label={t.areas[lang]}>
 			{#each topics as x (x.id)}
 				<li class="hg" class:on={x.id === topic.id}>
-					<a href={site.to(`research/${x.slug}/`)} aria-current={x.id === topic.id ? 'page' : undefined}>
+					<a href={site.toArea(x.slug)} aria-current={x.id === topic.id ? 'page' : undefined}>
 						<span>{x.name}</span>
 					</a>
 				</li>
@@ -118,7 +119,7 @@
 	<ul>
 		{#each others as x (x.id)}
 			<li class="hg">
-				<a href={site.to(`research/${x.slug}/`)}>
+				<a href={site.toArea(x.slug)}>
 					<span class="name" lang="en">{x.name}</span>
 					<span class="about">{x.about[lang]}</span>
 					<Band id={sceneOf[x.id]} sizes="(max-width: 900px) 100vw, 50vw" class="strip" />
@@ -129,23 +130,22 @@
 </section>
 
 <style>
-	/* ---------- the opening: the landing's frame, held ---------- */
+	/* ---------- the opening: the landing's frame and column of words, held (Landing.svelte) ---------- */
 	.opening {
-		position: relative;
-		height: 100svh;
-		min-height: 600px;
 		--ft: calc(var(--head) + 8px);
-		--fr: var(--gut);
-		--fb: 28px;
-		--fl: 42vw;
+		--fl: 33vw;
+		position: relative;
+		display: grid;
+		/* as tall as the window, or taller where the words need it: the picture then goes on beside them */
+		min-height: max(100svh, 600px);
+		padding: var(--ft) 0 28px var(--gut);
 	}
 	.frame {
 		position: absolute;
 		top: var(--ft);
-		right: var(--fr);
-		bottom: var(--fb);
+		right: 0;
+		bottom: 0;
 		left: var(--fl);
-		border-radius: 4px;
 		overflow: hidden;
 	}
 	.frame :global(.fill) {
@@ -153,10 +153,10 @@
 		inset: 0;
 	}
 	.side {
-		position: absolute;
-		left: var(--gut);
-		top: var(--ft);
-		bottom: var(--fb);
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: 1fr auto;
+		gap: 32px;
 		width: calc(var(--fl) - var(--gut) - 56px);
 	}
 	.words {
@@ -192,12 +192,6 @@
 		font-size: 16px;
 		line-height: 1.6;
 		color: var(--ink-3);
-	}
-	.index {
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
 	}
 	/* the lines go with the names, so they fade with them under the head line */
 	.index li:first-child a {
@@ -347,17 +341,18 @@
 
 	@media (max-aspect-ratio: 1/1), (max-width: 900px) {
 		.opening {
-			height: auto;
+			display: block;
 			min-height: 0;
+			padding: calc(var(--head) + 2px) 0 0;
 		}
 		.frame {
 			position: relative;
 			inset: auto;
-			margin: calc(var(--head) + 2px) var(--gut) 0;
+			margin: 0 var(--gut);
 			height: 63svh;
 		}
 		.side {
-			position: static;
+			display: block;
 			width: auto;
 			padding: 22px var(--gut) 0;
 		}
@@ -388,6 +383,12 @@
 		}
 		.more ul {
 			grid-template-columns: 1fr;
+		}
+	}
+	/* where the landing's frame stands on top of its words, the same height as there */
+	@media (max-aspect-ratio: 1/1) and (min-height: 441px), (max-width: 900px) and (max-aspect-ratio: 7/5) and (min-height: 441px), (max-width: 559px) and (min-height: 441px) {
+		.frame {
+			height: calc(100svh - var(--head) - 2px - max(37svh, 240px));
 		}
 	}
 </style>

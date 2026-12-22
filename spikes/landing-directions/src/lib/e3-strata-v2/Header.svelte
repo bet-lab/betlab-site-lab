@@ -4,8 +4,8 @@
 	// Software each open a panel under the line: the research areas, each with a still of its scene;
 	// the three kinds of publication, each with its latest paper; the lab's open-source tools and its
 	// datasets. Contact opens a small panel with the two ways to write to the lab, each leading to its
-	// own page. The line has no band of its own: the words of the page fade before they reach it
-	// (e3.css).
+	// own page. The line stands on the page's own paper, and the words of the page fade before they
+	// reach it (e3.css); only over the landing's opening picture has it no ground, and lies on the sky.
 	import { afterNavigate, goto } from '$app/navigation';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
@@ -453,15 +453,12 @@
 		inset: 0 0 auto 0;
 		z-index: 30;
 		color: var(--ink);
-	}
-	/* where the words cannot fade on their own, the line keeps a band */
-	@supports not (animation-timeline: view()) {
-		.top {
-			background: var(--paper);
-		}
-	}
-	.top.open {
 		background: var(--paper);
+	}
+	/* the opening picture reaches the window's top until it has drawn in to its frame, 8px under the line:
+	   the paper comes back when nothing but paper is left there, so its coming is never seen */
+	:global(.e3:has(.bare)) .top:not(.open) {
+		background: none;
 	}
 	.bar {
 		display: flex;

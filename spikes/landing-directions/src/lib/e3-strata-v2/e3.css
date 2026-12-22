@@ -214,12 +214,21 @@
 		animation: e3-hg linear both;
 		animation-timeline: view(block calc(var(--head) + 44px) 0px);
 		animation-range: exit 0% exit calc(100% + 44px);
-		mask-image: linear-gradient(
+		--fade: linear-gradient(
 			to bottom,
 			transparent var(--hg),
 			rgb(0 0 0 / 0.38) calc(var(--hg) + 16px),
 			#000 calc(var(--hg) + 44px)
 		);
+		mask-image: var(--fade);
+	}
+	/* WebKit cuts a box under mask-image a device pixel short where its foot falls between two pixels, and
+	   the line at the foot of a row goes with it (at 1× and 1.5×); its border mask keeps the whole box */
+	@supports (mask-border-source: none) {
+		.e3 .hg {
+			mask-image: none;
+			mask-border: var(--fade) 0 fill;
+		}
 	}
 }
 @keyframes e3-hg {

@@ -10,7 +10,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { addressOf, read, setSite, startFrom, withoutTrials } from './context.js';
+	import { addressOf, onlyTrials, read, setSite, startFrom, trialsOf, withoutTrials } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -22,12 +22,13 @@
 	 *  Profile); the site's is left out there, so a page has one. */
 	const ownAbout = $derived(page.status < 400 && /^(research|news|people)\/[^/]+\/$/.test(at.path));
 	// The query is read in the browser: the pages are written out ahead of time, without one. It is
-	// there from the first render in the browser, so a landing given a trial (`?geo=`, `?ai=`) draws
+	// there from the first render in the browser, so a page given a trial (`?geo=`, `?ai=`) draws
 	// that version from its first frame.
 	let search = $state(typeof location === 'undefined' ? '' : location.search);
 	afterNavigate(() => {
 		search = location.search;
 	});
+	const trials = $derived(trialsOf(search));
 	$effect(() => {
 		document.documentElement.lang = at.lang;
 		return () => {
@@ -88,7 +89,11 @@
 		get langSearch() {
 			return withoutTrials(search);
 		},
-		to: (path = '') => addressOf(at.lang, path)
+		get trials() {
+			return trials;
+		},
+		to: (path = '') => addressOf(at.lang, path),
+		toArea: (slug) => addressOf(at.lang, `research/${slug}/`) + onlyTrials(search)
 	});
 </script>
 

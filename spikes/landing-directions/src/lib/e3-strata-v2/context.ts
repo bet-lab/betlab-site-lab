@@ -2,6 +2,7 @@
 // The English version is at /sites/betlab/e3-strata-v2/, the Korean one under /sites/betlab/e3-strata-v2/ko/.
 import { getContext, setContext } from 'svelte';
 import { resolve } from '$app/paths';
+import { TRIAL_LETTERS, type SceneId, type Trial } from './scenes.js';
 import type { Lang } from '#lib/site/topics.js';
 
 export const ROOT = '/sites/betlab/e3-strata-v2/';
@@ -14,25 +15,42 @@ export type Site = {
 	readonly lang: Lang;
 	/** The address of a page of the study in the current language ('' is the landing). */
 	to: (path?: string) => string;
+	/** The address of a research area's own page, with the trial versions its scenes are being looked at in. */
+	toArea: (slug: string) => string;
 	/** The page under the study's root that is open, without the language ('research/', ''). */
 	readonly path: string;
 	/** The query of the open address ('?area=…', or ''). */
 	readonly search: string;
-	/** The query the other language's link keeps: the open one without the landing's trials, which
-	 *  stay on the landing they were given to (an area chosen on Publications goes along). */
+	/** The query the other language's link keeps: the open one without the trials (an area chosen on
+	 *  Publications goes along). */
 	readonly langSearch: string;
+	/** The trial version of each scene the open address asks for. */
+	readonly trials: Partial<Record<SceneId, Trial>>;
 };
 
-/** the landing's trial versions of a scene (`?geo=`, `?ai=`), read on the landing only */
-export const TRIALS = ['geo', 'ai'] as const;
+/** the names a scene's trial version goes by in the address (`?geo=` renewables, `?ai=` AI; scenes.ts
+ *  `Trial`), read on the landing and on the areas' pages */
+const TRIALS: Partial<Record<SceneId, string>> = { renew: 'geo', ai: 'ai' };
+const KEYS = Object.values(TRIALS);
 
-/** a query without the landing's trials */
-export const withoutTrials = (search: string) => {
-	const q = new URLSearchParams(search);
-	for (const k of TRIALS) q.delete(k);
+const query = (q: URLSearchParams) => {
 	const s = q.toString();
 	return s ? `?${s}` : '';
 };
+/** the trials a query asks for, scene by scene */
+export const trialsOf = (search: string) => {
+	const q = new URLSearchParams(search);
+	const out: Partial<Record<SceneId, Trial>> = {};
+	for (const [id, key] of Object.entries(TRIALS)) {
+		const v = q.get(key);
+		if ((TRIAL_LETTERS as readonly string[]).includes(v ?? '')) out[id as SceneId] = v as Trial;
+	}
+	return out;
+};
+/** a query without its trials */
+export const withoutTrials = (search: string) => query(new URLSearchParams([...new URLSearchParams(search)].filter(([k]) => !KEYS.includes(k))));
+/** a query's trials alone */
+export const onlyTrials = (search: string) => query(new URLSearchParams([...new URLSearchParams(search)].filter(([k]) => KEYS.includes(k))));
 
 /** The language and the page of an address inside the study. */
 export const read = (pathname: string): { lang: Lang; path: string } => {
