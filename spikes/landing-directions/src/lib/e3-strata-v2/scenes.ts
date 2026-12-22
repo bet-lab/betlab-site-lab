@@ -137,7 +137,7 @@ export type Layer = 'line' | 'field';
  * on the areas' pages), shown side by side before one is kept. '' is the default.
  */
 /** the names a trial version may have in the address, a letter, or a letter and its second version (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 's2', 't2'] as const;
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 's2', 't2', 'z2'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /** This version's own media (static/sites/betlab/e3-strata-v2/media/, not in git): the photographs a trial brings. */
@@ -163,6 +163,9 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 	// low box keeps the upper roofs, over the nearest one; the tall photograph in a low box, 441 × 441 or
 	// 900 × 900, keeps the present and the middle roofs).
 	renew: {
+		// z2 — a building and the ground under it cut straight through, through a year (physics/renew-year.ts): kept, from
+		// the panels on the roof to the plant room's floor, and the building with the nearest trees and boreholes
+		z2: { stem: 'renew-year', focus: { L: [0.5, 0.45], V: [0.5, 0.5] }, keep: { L: { y: [0.17, 0.79], x: [0.08, 0.92] }, V: { y: [0.28, 0.74], x: [0.04, 0.96] } } },
 		r: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		x: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		y: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
