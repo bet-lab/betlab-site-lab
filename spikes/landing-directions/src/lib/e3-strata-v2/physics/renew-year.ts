@@ -1,10 +1,10 @@
 // The renewables scene as a year over one building (`?geo=z2`, scenes.ts `trialPhoto`): a small office building and the
-// ground under it, both cut by one plane and seen straight on. Winter crosses the picture from the left like weather, in
-// about four seconds, and later summer comes back the same way. The ground never changes. What changes with the season is
+// ground under it, both cut by one plane and seen straight on. Winter crosses the picture from the left with its snow, in
+// some three seconds, and later summer comes back the same way. The ground never changes. What changes with the season is
 // the water in the building's own pipes: in winter it comes up out of the boreholes warm for the building, in summer cool,
 // and it goes on through the heat pumps, the tanks and the pipes under the ceilings into the rooms.
 //
-// Nothing is drawn but the photograph's own states (`renew-year-*`, MEDIA.md):
+// But for the snow in the air, nothing is drawn but the photograph's own states (`renew-year-*`, MEDIA.md):
 // - outdoors, the same picture in winter, let in where the season has come. When it comes to a place is read from a map
 //   (`-when-`): the sky first and softly, each tree at once with the lawn under it, the panels one by one;
 // - the pipes and the rooms, the same picture with warm water in the pipes (`-warm-`) and with cool (`-cool-`), let in
@@ -12,18 +12,21 @@
 //   long the water takes to it from the foot of the boreholes, where it lies in the slow swell that runs along with the
 //   water, and which way round the building it is going; for a room, when its ceiling pipes have warmed it down to there.
 //
-// The water that comes up is the season's (amber in winter, a clear pale blue in summer); what goes back down to the ground
-// is the other way about and fainter, for it leaves its warmth in the building in winter and takes the building's in summer.
-// Three readings stand beside the picture: outdoors, which moves, and the rooms and the ground, which do not.
+// The water that comes up is the season's (amber in winter, a clear pale blue in summer), and the heat pumps make more of
+// it for the building. What goes back down to the ground is the other way about: it leaves its warmth in the building in
+// winter and takes the building's down with it in summer. Three readings stand against the walls: outside, which moves with
+// the season, and inside and in the ground, which do not.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
+import { lay, layLit, light, type Lit, type Sheet } from './lit-cells.js';
 
 const STEM = 'renew-year';
 
-/** a reading's place in the photograph, its px: the baseline, between which two places it may stand and against which it does */
-type Place = { y: number; from: number; to: number; at: 'from' | 'to' | 'middle' };
+/** a reading's place in the photograph, its px: the wall it stands against, on which side of it and how far out it may
+ *  reach, the baseline of its figure, and what its name has to keep under */
+type Place = { wall: number; side: -1 | 1; out: number; y: number; under?: number };
 /** the places in the two photographs, their px */
 type Geo = {
 	w: number;
@@ -32,9 +35,13 @@ type Geo = {
 	low: number;
 	/** the top of the highest rooms: no pipe and no room lies above it */
 	high: number;
+	/** the top of the panels on the roof: over it there is only sky */
+	roof: number;
+	/** the lawn, from the hedge's foot to its near edge */
+	lawn: readonly [number, number];
 	/** the readings: the sky on either side of the top floor, and the soil between the boreholes and the plant room */
 	outside: Place;
-	rooms: Place;
+	inside: Place;
 	ground: Place;
 };
 const GEO: Record<FrameId, Geo> = {
@@ -43,32 +50,35 @@ const GEO: Record<FrameId, Geo> = {
 		h: 1752,
 		low: 1079,
 		high: 391,
-		outside: { y: 432, from: 0, to: 524, at: 'to' },
-		rooms: { y: 432, from: 1813, to: 2336, at: 'from' },
-		ground: { y: 1268, from: 456, to: 746, at: 'middle' }
+		roof: 322,
+		lawn: [978, 1060],
+		outside: { wall: 552, side: -1, out: 0, y: 432 },
+		inside: { wall: 1784, side: 1, out: 2336, y: 432 },
+		ground: { wall: 762, side: -1, out: 456, y: 1268, under: 1166 }
 	},
 	V: {
 		w: 1817,
 		h: 2272,
 		low: 1390,
 		high: 735,
-		outside: { y: 768, from: 0, to: 302, at: 'to' },
-		rooms: { y: 768, from: 1515, to: 1817, at: 'from' },
-		ground: { y: 1640, from: 244, to: 510, at: 'middle' }
+		roof: 670,
+		lawn: [1290, 1372],
+		outside: { wall: 322, side: -1, out: 0, y: 768 },
+		inside: { wall: 1495, side: 1, out: 1817, y: 768 },
+		ground: { wall: 522, side: -1, out: 244, y: 1640, under: 1474 }
 	}
 };
 
-/** a year, s: winter sets out at once and summer half-way through */
-const CYCLE = 22;
-const SUMMER = 11;
-/** the season's front: how much of the picture it crosses in a second, how far before the picture's edge it sets out, and where it is through */
-const PACE = 0.33;
-const BEFORE = 0.16;
-const PAST = 1.4;
-/** the season's water sets out from the foot of the boreholes so long after the weather, s */
-const LATE = 0.6;
+/** half a year, s: winter's first, then summer's */
+const HALF = 9.2;
+const CYCLE = 2 * HALF;
+/** in each half what was there stands for so long, and then the new season crosses the picture in so long, s */
+const WAIT = 0.8;
+const CROSS = 3.4;
+/** the season's water sets out from the foot of the boreholes so long after the season, s */
+const LATE = 0.5;
 /** the still (reduced motion): whole winter, the warmth come to every room */
-const STILL_T = 8;
+const STILL_T = 8.6;
 /** out of sight for so long, the year begins again when the picture is next seen */
 const GAP = 1;
 /** the year waits so long for the pictures of the pipes, s, and goes on without them */
@@ -79,61 +89,96 @@ const SIGHT = [[0.5, 0.6], [0.2, 0.4], [0.8, 0.4], [0.2, 0.85], [0.8, 0.85], [0.
 // ── the water
 
 /** the seconds the `flow` map's 256 steps span */
-const SPAN = 6;
-/** the roles in the `flow` map (blue, in fifties): 1 up from the ground, 2 down to it, 3 out to the rooms, 4 back from them, 5 a room */
+const SPAN = 5.4;
+/** the roles in the `flow` map: 1 up from the ground, 2 down to it, 3 out to the rooms, 4 back from them, 5 a room */
 const DOWN = 2;
 const ROOM = 5;
-/** how much of its colour each of them has, by role: the water coming up and going out leads, the rest is quiet */
-const SHARE = [0, 1, 0.42, 1, 0.42, 1];
-/** the new water comes up over so long in a pipe, s; what was there begins to go so long before it, and is gone in so long */
-const COME = 0.45;
-const AHEAD = 0.55;
-const GO = 0.4;
+/** how much of its colour each of them has, by role, warm and cool: what goes out to the rooms leads, for the heat pumps
+ *  have made more of what came up; what comes back is quiet, but for the building's warmth going down in summer */
+const SHARE = [
+	[0, 0.84, 0.72, 1, 0.42, 1],
+	[0, 1, 0.42, 1, 0.42, 1]
+];
+/** new water comes up over so long in a pipe, s, and what was there goes with it, beginning so long before */
+const COME = 0.5;
+const AHEAD = 0.05;
+/** its front is so much brighter, and settles in so long, s */
+const LEAD = 0.4;
+const SETTLE = 1.5;
 /** a room turns over so long, s */
 const COME_ROOM = 1.3;
 /** the swell along the water: s for one to pass, how much of the colour stays between two, and how much of its length is the rise */
-const SWELL = 2.6;
-const REST = 0.58;
-const HEAD = 0.2;
+const SWELL = 2;
+const REST = 0.5;
+const HEAD = 0.14;
+
+// ── the snow in the air
+
+/** the flakes, far, nearer and near: the outdoors' CSS px² to one, the fewest and the most of them, their radius and how
+ *  much more some have, px, how fast they fall and how much faster some do, px/s, how far they sway, px, and how white they are */
+const FLAKES = [
+	{ per: 620, few: 210, many: 900, r: [0.55, 0.5], fall: [17, 9], sway: 3, white: 0.7 },
+	{ per: 3000, few: 50, many: 240, r: [1.1, 0.8], fall: [30, 13], sway: 6, white: 0.85 },
+	{ per: 20000, few: 7, many: 34, r: [2.3, 1.9], fall: [54, 22], sway: 10, white: 0.6 }
+] as const;
+/** the squall the season's front drives before it */
+const SQUALL = { per: 260, few: 420, many: 1900, r: [0.6, 1.1], along: [130, 120], fall: [40, 60], white: 0.95 } as const;
 
 // ── the readings
 
-/** as the exergy scene writes its own (exergy.ts), and the same in pale over the dark soil */
-const face = (size: number) => `500 ${size}px "JetBrains Mono Variable", "Pretendard Variable", ui-monospace, monospace`;
-const INK = 'rgba(23,24,27,0.78)';
-const PALE = 'rgba(250,247,241,0.92)';
-const LARGE = 15;
-const SMALL = 11;
+/** a name and under it its figure, in the type of the weather to come (prob-odds.ts) */
+const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
+const NAME = (px: number) => `500 ${px}px ${FACE}`;
+const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
+const INK = 'rgba(23, 24, 27, 0.98)';
+const PAPER = 'rgba(255, 255, 255, 0.98)';
+/** the smallest a name and a figure go, px, and the smallest they still stand at beside the building */
+const LEAST = [10, 15] as const;
+const BESIDE = [12, 20] as const;
 /** px a reading keeps from the frame's edge */
 const EDGE = 8;
-/** °C: a hot summer day and a cold winter one of a temperate climate; a room; the ground below the seasons' reach, about the year's mean air */
+/** °C: a hot summer day and a cold winter one of a temperate climate; a room; the ground as deep as the boreholes go,
+ *  below the seasons' reach, about the year's mean air */
 const HOT = 31;
 const COLD = -8;
 const WITHIN = 22;
 const UNDER = 15;
-/** the outdoor one goes with the season where it stands, on the left: it sets out so long after the weather, and is there in so long, s */
-const FEEL = 0.1;
-const FALL = 2.1;
-const NAMES = { en: ['Outside', 'Rooms', 'Ground'], ko: ['바깥', '방', '땅'] } as const;
-/** a figure in three places, so that nothing beside it moves as it changes */
-const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}°`.padStart(3, ' ');
+const NAMES = { en: ['Outside', 'Inside', 'Ground'], ko: ['바깥', '실내', '땅속'] } as const;
+const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}°`;
 
-const canvasOf = (w: number, h: number, read = false) => {
+const frac = (x: number) => x - Math.floor(x);
+
+const canvasOf = (w: number, h: number) => {
 	const c = document.createElement('canvas');
 	c.width = Math.max(1, Math.round(w));
 	c.height = Math.max(1, Math.round(h));
-	const x = c.getContext('2d', { willReadFrequently: read })!;
-	x.imageSmoothingQuality = 'high';
-	return { c, x };
+	return c;
 };
-type Sheet = ReturnType<typeof canvasOf>;
 /** a canvas gives its memory back at once when it has no size to speak of */
 const drop = (...all: (Sheet | undefined)[]) => {
 	for (const s of all) if (s) s.c.width = s.c.height = 1;
 };
 
-/** the masks' px on the pipes, or in the rooms: which, how late the water comes, where in the swell, and its role */
-type Cells = { at: Uint32Array; late: Uint8Array; swell: Uint8Array; role: Uint8Array };
+/** the season's map in this box, at one part to a CSS px, for winter's coming [0] and for summer's [1] */
+type Season = {
+	w: number;
+	h: number;
+	/** how much of the outdoors a place is, 0–255: none of it over the building */
+	land: Uint8Array;
+	/** where the front is when a place begins to turn, and how fast the place turns with it */
+	from: Float32Array[];
+	per: Float32Array;
+	/** of each column, where the front is when its first place begins and when its last is done; and of all of them */
+	lo: Float32Array[];
+	hi: Float32Array[];
+	start: number[];
+	end: number[];
+	/** how much of the outdoors has turned, in 64 steps of the front's way */
+	share: Float32Array[];
+	/** how much of winter each place has now (alpha) */
+	px: ImageData;
+};
+const STEPS = 64;
 
 /** the year goes on where it was when the stage makes a new painter on the same canvas (another language, a turn of the screen) */
 const YEARS = new WeakMap<HTMLCanvasElement, { t: number; run: number; last: number; away: number }>();
@@ -152,6 +197,10 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	let dpr = 1;
 	/** the picture stands still: nothing draws it again by itself */
 	let resting = false;
+	/** no room for a canvas: the stage's own photograph and the readings stand alone until the box changes */
+	let short = false;
+	/** how far the buildings may go up before a reading meets the frame's edge */
+	let room = Infinity;
 
 	const winter = makePlate(frame, STEM, 'winter', active, () => again());
 	const when = makePlate(frame, STEM, 'when', active, () => again());
@@ -161,22 +210,25 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	const shown = stagePhoto(canvas, frame, STEM, active, () => again());
 
 	// what is laid over the photograph, each kept as it is until it changes
-	/** outdoors: the winter picture at the box's size, the season's map at one part to a CSS px, and the two together */
+	/** outdoors: the winter picture at the box's size, the season's mask, and the two together */
 	let snow: Sheet | undefined;
 	let mask: Sheet | undefined;
 	let out: Sheet | undefined;
-	let map: { w: number; h: number; from: Float32Array[]; per: Float32Array; lo: Float32Array[]; hi: Float32Array[]; px: ImageData } | undefined;
+	let map: Season | undefined;
 	let had = '';
 	/** the front the outdoors was last drawn for */
-	let drawn: { back: boolean; f: number } | undefined;
-	/** the pipes and the rooms, warm and cool: a mask for each (WebKit loses the first of two pictures put on one small
-	 *  canvas and drawn from it in one frame), and its picture let in through it */
-	let lit: { mask: Sheet; px: ImageData; sheet: Sheet }[] | undefined;
-	/** where in the box they begin, CSS px from its top */
+	let drawn: { d: 0 | 1; f: number } | undefined;
+	/** winter is on its way over the picture */
+	let coming = false;
+	/** the air outside, °C */
+	let air = HOT;
+	/** the pipes and the rooms, their px warm and cool, and where they begin, px from the canvas's top */
+	let pipes: Lit | undefined;
+	let rooms: Lit | undefined;
 	let top = 0;
-	let pipes: Cells | undefined;
-	let rooms: Cells | undefined;
 	let laid = '';
+	/** when the first of the rooms' px begins to turn, and the last, in the `flow` map's steps */
+	let spell = [0, 255];
 	/** how the rooms were last drawn: they change only while the season's water comes to them */
 	let settled = '';
 	/** the pipes and the rooms come up softly once their pictures are in, however late */
@@ -184,12 +236,25 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	let waited = 0;
 	const dropOutdoors = () => {
 		drop(snow, mask, out);
+		snow = mask = out = map = undefined;
 		had = '';
 	};
 	const dropPipes = () => {
-		drop(...(lit ?? []).flatMap((s) => [s.mask, s.sheet]));
-		lit = undefined;
+		drop(pipes?.sheet, rooms?.sheet);
+		pipes = rooms = undefined;
 		laid = '';
+	};
+	/** a canvas to draw on; where the browser has none to give, all are given up */
+	const sheetOf = (w: number, h: number, read = false): Sheet | undefined => {
+		if (short) return;
+		const c = canvasOf(w, h);
+		const x = c.getContext('2d', { willReadFrequently: read });
+		if (x) {
+			x.imageSmoothingQuality = 'high';
+			return { c, x };
+		}
+		c.width = c.height = 1;
+		short = true;
 	};
 
 	/** what a layer was made for: the box, and the pictures as large as they have come in */
@@ -198,44 +263,69 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	/** the outdoors, as the box and the pictures now are */
 	const layOutdoors = (v: View) => {
 		const [wi, wh] = [winter.img(), when.img()];
-		if (!wi || !wh) return false;
+		if (short || !wi || !wh) return false;
 		const key = made(v, wi, wh);
 		if (key === had) return true;
 		dropOutdoors();
 		const [W, H] = [canvas.width, canvas.height];
 		const low = clamp(Math.ceil((v.oy + (g.low / g.h) * v.dh) * dpr), 1, H);
-		snow = canvasOf(W, low);
+		const [w, h] = [Math.ceil(v.W), Math.ceil(low / dpr)];
+		snow = sheetOf(W, low);
+		out = sheetOf(W, low);
+		mask = sheetOf(w, h, true);
+		const read = sheetOf(w, h, true);
+		if (!snow || !out || !mask || !read) {
+			drop(read);
+			dropOutdoors();
+			return false;
+		}
 		snow.x.drawImage(wi, v.ox * dpr, v.oy * dpr, v.dw * dpr, v.dh * dpr);
-		out = canvasOf(W, low);
-		const [mw, mh] = [Math.ceil(v.W), Math.ceil(low / dpr)];
-		mask = canvasOf(mw, mh, true);
-		const read = canvasOf(mw, mh, true);
+		const n = w * h;
+		const look = (paint: (x: CanvasRenderingContext2D) => void) => {
+			read.x.clearRect(0, 0, w, h);
+			paint(read.x);
+			return read.x.getImageData(0, 0, w, h).data;
+		};
 		const th = wh.naturalHeight / 3;
 		const tall = ((th / wh.naturalWidth) * g.w) / g.h;
-		const layer = (j: number) => {
-			read.x.clearRect(0, 0, mw, mh);
-			read.x.drawImage(wh, 0, j * th, wh.naturalWidth, th, v.ox, v.oy, v.dw, v.dh * tall);
-			return read.x.getImageData(0, 0, mw, mh).data;
-		};
-		const from = [new Float32Array(mw * mh), new Float32Array(mw * mh)];
-		const per = new Float32Array(mw * mh);
-		const lo = [new Float32Array(mw).fill(9), new Float32Array(mw).fill(9)];
-		const hi = [new Float32Array(mw).fill(-9), new Float32Array(mw).fill(-9)];
+		const layer = (j: number) => look((x) => x.drawImage(wh, 0, j * th, wh.naturalWidth, th, v.ox, v.oy, v.dw, v.dh * tall));
+		const land = new Uint8Array(n);
+		const seen = look((x) => x.drawImage(snow!.c, 0, 0, W / dpr, low / dpr));
+		for (let p = 0; p < n; p++) land[p] = seen[4 * p + 3];
 		const wide = layer(2);
-		for (let p = 0; p < mw * mh; p++) per[p] = 1 / Math.max(0.01, (wide[4 * p] / 255) * 0.4);
+		const per = new Float32Array(n);
+		for (let p = 0; p < n; p++) per[p] = 1 / Math.max(0.01, (wide[4 * p] / 255) * 0.4);
+		const s: Season = { w, h, land, per, from: [], lo: [], hi: [], start: [], end: [], share: [], px: mask.x.createImageData(w, h) };
 		for (const d of [0, 1]) {
 			const k = layer(d);
-			for (let j = 0, p = 0; j < mh; j++)
-				for (let i = 0; i < mw; i++, p++) {
-					const w = 1 / per[p];
-					const a = (i + 0.5 - v.ox) / v.dw + (k[4 * p] / 255) * 0.6 - 0.3 - w / 2;
-					from[d][p] = a;
-					if (a < lo[d][i]) lo[d][i] = a;
-					if (a + w > hi[d][i]) hi[d][i] = a + w;
+			const from = new Float32Array(n);
+			const lo = new Float32Array(w).fill(9);
+			const hi = new Float32Array(w).fill(-9);
+			for (let j = 0, p = 0; j < h; j++)
+				for (let i = 0; i < w; i++, p++) {
+					const turns = 1 / per[p];
+					const a = (i + 0.5 - v.ox) / v.dw + (k[4 * p] / 255) * 0.6 - 0.3 - turns / 2;
+					from[p] = a;
+					if (!land[p]) continue;
+					if (a < lo[i]) lo[i] = a;
+					if (a + turns > hi[i]) hi[i] = a + turns;
 				}
+			const start = lo.reduce((a, b) => Math.min(a, b));
+			const end = Math.max(start + 0.01, hi.reduce((a, b) => Math.max(a, b)));
+			// each place counts as turned when it is half-way
+			const share = new Float32Array(STEPS + 1);
+			for (let p = 0; p < n; p++) if (land[p] > 127) share[Math.ceil(clamp((from[p] + 0.5 / per[p] - start) / (end - start)) * STEPS)]++;
+			for (let i = 1; i <= STEPS; i++) share[i] += share[i - 1];
+			for (let i = 0; i <= STEPS; i++) share[i] /= share[STEPS] || 1;
+			s.from.push(from);
+			s.lo.push(lo);
+			s.hi.push(hi);
+			s.start.push(start);
+			s.end.push(end);
+			s.share.push(share);
 		}
 		drop(read);
-		map = { w: mw, h: mh, from, per, lo, hi, px: mask.x.createImageData(mw, mh) };
+		map = s;
 		drawn = undefined;
 		had = key;
 		return true;
@@ -244,61 +334,64 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	/** the pipes and the rooms, as the box and the pictures now are */
 	const layPipes = (v: View) => {
 		const [wa, co, fl] = [warm.img(), cool.img(), flow.img()];
-		if (!wa || !co || !fl) return false;
+		if (short || !wa || !co || !fl) return false;
 		const key = made(v, wa, co, fl);
 		if (key === laid) return true;
 		dropPipes();
-		top = Math.max(0, Math.floor(v.oy + (g.high / g.h) * v.dh) - 1);
-		const [w, h] = [Math.ceil(v.W), Math.max(1, Math.ceil(v.H) - top)];
-		const read = canvasOf(w, h, true);
-		// a place's own numbers, never a mixture of two places'
-		read.x.imageSmoothingEnabled = false;
-		read.x.drawImage(fl, v.ox, v.oy - top, v.dw, v.dh);
-		const data = read.x.getImageData(0, 0, w, h).data;
-		drop(read);
-		const cells = (room: boolean): Cells => {
-			const at: number[] = [];
-			for (let p = 0; p < 4 * w * h; p += 4) {
-				const role = Math.round(data[p + 2] / 50);
-				if (role && (role === ROOM) === room) at.push(p);
-			}
-			const all = (c: number) => Uint8Array.from(at, (p) => data[p + c]);
-			return { at: Uint32Array.from(at, (p) => p + 3), late: all(0), swell: all(1), role: all(2).map((b) => Math.round(b / 50)) };
+		top = clamp(Math.floor((v.oy + (g.high / g.h) * v.dh) * dpr) - 1, 0, canvas.height - 1);
+		const [w, h] = [canvas.width, canvas.height - top];
+		const read = sheetOf(w, h, true);
+		if (!read) return false;
+		/** a picture's px as they lie on the canvas; of the map, a place's own numbers, never a mixture of two places' */
+		const look = (im: HTMLImageElement, own = false) => {
+			read.x.imageSmoothingEnabled = !own;
+			read.x.clearRect(0, 0, w, h);
+			read.x.drawImage(im, v.ox * dpr, v.oy * dpr - top, v.dw * dpr, v.dh * dpr);
+			return read.x.getImageData(0, 0, w, h).data;
 		};
-		pipes = cells(false);
-		rooms = cells(true);
-		lit = [0, 1].map(() => {
-			const m = canvasOf(w, h, true);
-			return { mask: m, px: m.x.createImageData(w, h), sheet: canvasOf(canvas.width, canvas.height - Math.round(top * dpr)) };
-		});
+		const px = [look(fl, true), look(wa), look(co)] as const;
+		drop(read);
+		pipes = layLit(w, h, ...px, (role) => role < ROOM, (a, b) => sheetOf(a, b, true));
+		rooms = layLit(w, h, ...px, (role) => role === ROOM, (a, b) => sheetOf(a, b, true));
+		if (!pipes || !rooms) {
+			dropPipes();
+			return false;
+		}
+		spell = rooms.way.reduce(([a, b], n) => [Math.min(a, n % 256), Math.max(b, n % 256)], [255, 0]);
 		settled = '';
 		laid = key;
 		return true;
 	};
 
 	/** the outdoors with the season's front where it is now, only where it has moved since it was last drawn */
-	const weather = (v: View, t: number) => {
-		const summer = t >= SUMMER;
-		const f = Math.min(PAST, clamp(-v.ox / v.dw) - BEFORE + PACE * (t - (summer ? SUMMER : 0)));
-		if (!map || !mask || !out || !snow || (drawn && drawn.back === summer && drawn.f === f)) return;
-		const d = summer ? 1 : 0;
+	const weather = (t: number) => {
+		if (!map || !mask || !out || !snow) return;
+		const d = t >= HALF ? 1 : 0;
+		const go = clamp((t - d * HALF - WAIT) / CROSS);
+		const { from, per, px, w, h, lo, hi } = map;
+		const f = map.start[d] + (map.end[d] - map.start[d]) * go;
+		coming = !d && go > 0 && go < 1;
+		// the air turns a little ahead of what is seen of it, and is there when the last of it is
+		const i = Math.min(STEPS - 1, Math.floor(go * STEPS));
+		const turned = map.share[d][i] + (map.share[d][i + 1] - map.share[d][i]) * (go * STEPS - i);
+		air = (d ? COLD : HOT) + (d ? HOT - COLD : COLD - HOT) * (1 - (1 - turned) ** 1.6);
+		if (drawn && drawn.d === d && drawn.f === f) return;
 		// the columns still turning, or done turning since
-		let [a, b] = [0, map.w];
-		if (drawn && drawn.back === summer) {
+		let [a, b] = [0, w];
+		if (drawn && drawn.d === d) {
 			const [f0, f1] = [Math.min(f, drawn.f), Math.max(f, drawn.f)];
-			while (a < b && (map.hi[d][a] < f0 || map.lo[d][a] > f1)) a++;
-			while (b > a && (map.hi[d][b - 1] < f0 || map.lo[d][b - 1] > f1)) b--;
+			while (a < b && (hi[d][a] < f0 || lo[d][a] > f1)) a++;
+			while (b > a && (hi[d][b - 1] < f0 || lo[d][b - 1] > f1)) b--;
 		}
-		drawn = { back: summer, f };
+		drawn = { d, f };
 		if (b <= a) return;
-		const { from, per, px, w, h } = map;
-		const start = from[d];
+		const begins = from[d];
 		const data = px.data;
 		for (let j = 0; j < h; j++)
 			for (let i = a, p = j * w + a; i < b; i++, p++) {
-				const k = (f - start[p]) * per[p];
+				const k = (f - begins[p]) * per[p];
 				const on = k <= 0 ? 0 : k >= 1 ? 255 : TURN[(k * 255) | 0];
-				data[4 * p + 3] = summer ? 255 - on : on;
+				data[4 * p + 3] = d ? 255 - on : on;
 			}
 		mask.x.putImageData(px, 0, 0, a, 0, b - a, h);
 		// whole device px, so the edge of what is drawn again leaves no line
@@ -309,85 +402,167 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 		o.rect(x0, 0, x1 - x0, out.c.height);
 		o.clip();
 		o.clearRect(x0, 0, x1 - x0, out.c.height);
+		// the mask is soft: made larger it needs no better than the plainest smoothing, and the best costs many times as much
+		o.imageSmoothingQuality = 'low';
 		o.drawImage(mask.c, 0, 0, w * dpr, h * dpr);
 		o.globalCompositeOperation = 'source-in';
 		o.drawImage(snow.c, 0, 0);
 		o.restore();
 	};
 
-	// this frame's tables, by the `flow` map's steps: how much warm water there is, and how much cool, in a pipe and in a
-	// room so late, and how strong the swell is so far along
-	const pipeAt = [new Float32Array(256), new Float32Array(256)];
-	const roomAt = [new Float32Array(256), new Float32Array(256)];
-	const swellAt = new Float32Array(256);
-
-	/** the pipes and the rooms with the water where it is now */
-	const water = (v: View, t: number) => {
-		const plates = [warm.img(), cool.img()];
-		if (!lit || !pipes || !rooms) return;
-		const gone = (u: number) => ease((u + AHEAD) / GO);
-		for (let i = 0; i < 256; i++) {
-			const s = LATE + (i / 255) * SPAN;
-			const [winterFor, summerFor] = [t - s, t - SUMMER - s];
-			pipeAt[0][i] = glow * (ease(winterFor / COME) - gone(summerFor));
-			pipeAt[1][i] = glow * (1 - gone(winterFor) + ease(summerFor / COME));
-			roomAt[0][i] = glow * (ease(winterFor / COME_ROOM) - ease(summerFor / COME_ROOM));
-			roomAt[1][i] = glow - roomAt[0][i];
-			const x = (((year.run / SWELL - i / 256) % 1) + 1) % 1;
-			swellAt[i] = REST + (1 - REST) * (x < HEAD ? ease(x / HEAD) : 1 - ease((x - HEAD) / (1 - HEAD)));
-		}
-		// all rooms as they were last drawn: the first to turn and the last stand alike, and as they did
-		const state = `${roomAt[0][0]} ${glow}`;
-		const still = state === settled;
-		settled = roomAt[0][0] === roomAt[0][255] ? state : '';
-		lit.forEach(({ mask: m, px, sheet: { x: s } }, k) => {
-			const { at, late, swell, role } = pipes!;
-			// a pipe has the season's water, or on the way down to the ground the other season's
-			const [own, other] = [pipeAt[k], pipeAt[1 - k]];
-			for (let i = 0; i < at.length; i++) px.data[at[i]] = 255 * SHARE[role[i]] * (role[i] === DOWN ? other : own)[late[i]] * swellAt[swell[i]];
-			if (!still) for (let i = 0; i < rooms!.at.length; i++) px.data[rooms!.at[i]] = 255 * roomAt[k][rooms!.late[i]];
-			m.x.putImageData(px, 0, 0);
-			s.globalCompositeOperation = 'copy';
-			s.drawImage(m.c, 0, 0, m.c.width * dpr, m.c.height * dpr);
-			s.globalCompositeOperation = 'source-in';
-			s.drawImage(plates[k]!, v.ox * dpr, v.oy * dpr - Math.round(top * dpr), v.dw * dpr, v.dh * dpr);
+	/** where along the top each flake sets out, where in its way it is, and how near it is among its own; the squall's last */
+	const flakes: { x: number; y: number; z: number }[][] = [[], [], [], []];
+	const scatter = (v: View) => {
+		const area = v.W * clamp(v.oy + (g.low / g.h) * v.dh, 0, v.H);
+		[...FLAKES, SQUALL].forEach(({ per, few, many }, k) => {
+			const n = Math.round(clamp(area / per, few, many));
+			while (flakes[k].length < n) flakes[k].push({ x: Math.random(), y: Math.random(), z: Math.random() });
+			flakes[k].length = n;
 		});
 	};
+	let flake: HTMLCanvasElement | undefined;
+	const stamp = () => {
+		if (flake) return flake;
+		const c = canvasOf(48, 48);
+		const x = c.getContext('2d');
+		if (!x) return;
+		const r = x.createRadialGradient(24, 24, 0, 24, 24, 24);
+		for (const [at, a] of [[0, 1], [0.35, 0.92], [0.65, 0.42], [0.85, 0.1], [1, 0]]) r.addColorStop(at, `rgba(255, 255, 255, ${a})`);
+		x.fillStyle = r;
+		x.fillRect(0, 0, 48, 48);
+		return (flake = c);
+	};
 
-	/** The readings in their places, all three alike: a name and its figure in a line, as large as the narrowest place
-	 *  lets it be; the name over the figure where even the smallest has no room for that; or the figures alone. */
-	const readings = (v: View, t: number) => {
-		const cold = ease((t - FEEL) / FALL) - ease((t - SUMMER - FEEL) / FALL);
+	/** the snow in the air, where winter is: it falls outdoors only, and each flake as far as the lawn at its distance */
+	const snowfall = (v: View) => {
+		const dot = map && stamp();
+		if (!map || !dot) return;
+		const { w, h, land, px } = map;
+		const cold = px.data;
+		const inside = (x: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(x)));
+		/** how much of winter there is at a place, 0–1; none where the flake would lie over the building */
+		const winterAt = (x: number, y: number, r: number) => {
+			const row = inside(y, h) * w;
+			return land[row + inside(x - r, w)] < 240 || land[row + inside(x + r, w)] < 240 ? 0 : cold[4 * (row + inside(x, w)) + 3] / 255;
+		};
+		const put = (x: number, y: number, r: number, a: number) => {
+			if (a < 0.01) return;
+			ctx.globalAlpha = a;
+			ctx.drawImage(dot, x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2);
+		};
+		const y = (row: number) => v.oy + (row / g.h) * v.dh;
+		const run = year.run;
+		ctx.save();
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		FLAKES.forEach((k, i) => {
+			for (const p of flakes[i]) {
+				const r = k.r[0] + k.r[1] * p.z;
+				const end = y(g.lawn[0] + ((g.lawn[1] - g.lawn[0]) * (i + p.z)) / 3);
+				const way = end + 12;
+				const turns = p.y + (run * (k.fall[0] + k.fall[1] * p.z)) / way;
+				const down = frac(turns) * way;
+				const x = frac(p.x + Math.floor(turns) * 0.618034) * (v.W + 90) - 75 + down * 0.12 + Math.sin(run * (0.45 + 0.8 * p.x) + p.y * 40) * k.sway;
+				put(x, down - 12, r, k.white * winterAt(x, down - 12, r) * clamp((way - down) / 5));
+			}
+		});
+		if (coming) {
+			const [wide, tall] = [v.W + 40, y(g.lawn[1]) + 12];
+			for (const p of flakes[3]) {
+				const r = SQUALL.r[0] + SQUALL.r[1] * p.z;
+				const x = frac(p.x + (run * (SQUALL.along[0] + SQUALL.along[1] * p.z)) / wide) * wide - 20;
+				const down = frac(p.y + (run * (SQUALL.fall[0] + SQUALL.fall[1] * p.z)) / tall) * tall - 12 + Math.sin(run * 3 + p.x * 40) * 4;
+				const m = winterAt(x, down, r);
+				put(x, down, r, SQUALL.white * 4 * m * (1 - m));
+			}
+		}
+		ctx.restore();
+	};
+
+	// this frame's tables: how much of the warm picture a px has, and how much of the cool one, by its role and how late the
+	// water comes (256 × the role + the `flow` map's steps); and how strong the swell is so far along. A room has no swell
+	const strong = [new Float32Array(256 * (ROOM + 1)), new Float32Array(256 * (ROOM + 1))];
+	const swellAt = new Float32Array(256);
+	const LEVEL = new Float32Array(256).fill(1);
+
+	/** the pipes and the rooms with the water where it is now */
+	const water = (t: number) => {
+		if (!pipes || !rooms) return;
+		const come = (u: number) => ease(u / COME) * (1 + LEAD * (1 - ease((u - COME) / SETTLE)));
+		const stay = (u: number) => 1 - ease((u + AHEAD) / COME);
+		for (let i = 0; i < 256; i++) {
+			const inWinter = t - WAIT - LATE - (i / 255) * SPAN;
+			const inSummer = inWinter - HALF;
+			// a pipe has the season's water, or on the way down to the ground the other season's
+			const season = [glow * come(inWinter) * stay(inSummer), glow * (stay(inWinter) + come(inSummer))];
+			for (let role = 1; role < ROOM; role++)
+				for (const k of [0, 1]) strong[k][256 * role + i] = SHARE[k][role] * season[role === DOWN ? 1 - k : k];
+			const warmed = glow * (ease(inWinter / COME_ROOM) - ease(inSummer / COME_ROOM));
+			strong[0][256 * ROOM + i] = warmed;
+			strong[1][256 * ROOM + i] = glow - warmed;
+			const x = frac(year.run / SWELL - i / 256);
+			swellAt[i] = REST + (1 - REST) * (x < HEAD ? ease(x / HEAD) : 1 - ease((x - HEAD) / (1 - HEAD)));
+		}
+		light(pipes, strong[0], strong[1], swellAt);
+		// all rooms as they were last lit: the first to turn and the last are alike, and as they were
+		const [a, b] = spell.map((i) => strong[0][256 * ROOM + i]);
+		const state = `${a} ${glow}`;
+		if (state !== settled) light(rooms, strong[0], strong[1], LEVEL);
+		settled = a === b ? state : '';
+	};
+
+	/** The readings against their walls, all three alike: a name, and under it its figure, each as large as the narrowest
+	 *  place lets it be. One that finds too little sky beside the building stands over the end of its roof (a folded phone),
+	 *  and one the frame would cut is left out rather than cut. */
+	const readings = (v: View) => {
+		const gap = clamp(v.W * 0.014, 8, 14);
 		const names = NAMES[lang];
-		const all = [
-			{ ...g.outside, name: names[0], figure: degrees(Math.round(HOT + (COLD - HOT) * cold)), ink: INK },
-			{ ...g.rooms, name: names[1], figure: degrees(WITHIN), ink: INK },
-			{ ...g.ground, name: names[2], figure: degrees(UNDER), ink: PALE }
-		].map((r) => ({ ...r, x0: Math.max(EDGE, v.ox + (r.from / g.w) * v.dw), x1: Math.min(v.W - EDGE, v.ox + (r.to / g.w) * v.dw), base: v.oy + (r.y / g.h) * v.dh }));
+		const [X, Y] = [(px: number) => v.ox + (px / g.w) * v.dw, (px: number) => v.oy + (px / g.h) * v.dh];
+		ctx.save();
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.textBaseline = 'alphabetic';
-		type Reading = (typeof all)[number];
-		const wide = (s: string) => ctx.measureText(s).width;
-		const fits = (of: (r: Reading) => string) => all.every((r) => wide(of(r)) <= r.x1 - r.x0);
-		const whole = (r: Reading) => `${r.name} ${r.figure}`;
-		let size = LARGE;
-		ctx.font = face(size);
-		while (size > SMALL && !fits(whole)) ctx.font = face(--size);
-		const line = fits(whole);
-		const named = line || fits((r) => r.name);
-		const pitch = Math.round(size * 1.35);
+		const longest = (font: string, words: readonly string[]) => {
+			ctx.font = font;
+			return Math.max(...words.map((s) => ctx.measureText(s).width));
+		};
+		const stand = (x: number, side: -1 | 1, base: number, out: number) => ({ x, side, base, wide: side * (clamp(X(out), EDGE, v.W - EDGE) - x) });
+		const all = [
+			{ at: g.outside, figure: degrees(Math.round(air)), widest: [COLD, HOT, 28].map(degrees), ink: INK },
+			{ at: g.inside, figure: degrees(WITHIN), widest: [degrees(WITHIN)], ink: INK },
+			{ at: g.ground, figure: degrees(UNDER), widest: [degrees(UNDER)], ink: PAPER }
+		].map(({ at, ...r }, i) => {
+			const beside = stand(X(at.wall) + at.side * gap, at.side, Y(at.y), at.out);
+			const need = Math.max(longest(NAME(BESIDE[0]), [names[i]]), longest(FIGURE(BESIDE[1]), r.widest));
+			const over = !at.under && need > beside.wide;
+			return { ...r, name: names[i], under: at.under, ...(over ? stand(X(at.wall), at.side < 0 ? 1 : -1, Y(g.roof) - gap, (g.outside.wall + g.inside.wall) / 2) : beside) };
+		});
+		/** the largest size at which the words fit where they stand */
+		const fit = (font: (px: number) => string, from: number, least: number, words: (r: (typeof all)[number]) => readonly string[]) => {
+			let px = from;
+			while (px > least && all.some((r) => longest(font(px), words(r)) > r.wide)) px--;
+			return px;
+		};
+		const small = fit(NAME, v.W < 370 ? 12 : v.W < 520 ? 13 : 15, LEAST[0], (r) => [r.name]);
+		const large = fit(FIGURE, Math.round(clamp(v.W * 0.031, 22, 34)), LEAST[1], (r) => r.widest);
+		const pitch = Math.round(large * 0.98 + 2);
+		const tall = pitch + small * 0.76;
+		let high = Infinity;
+		let side = Infinity;
 		for (const r of all) {
-			const lines = line ? [whole(r)] : named ? [r.name, r.figure] : [r.figure];
-			const over = (lines.length - 1) * pitch;
-			// one the frame would cut is left out rather than cut
-			if (r.base - over < size || r.base > v.H - EDGE || wide(r.figure) > r.x1 - r.x0) continue;
+			const base = r.under ? Math.max(r.base, Y(r.under) + 3 + tall) : r.base;
+			const long = longest(NAME(small), [r.name]);
+			if (base - tall < 2 || base > v.H - 4 || long > r.wide) continue;
 			ctx.fillStyle = r.ink;
-			lines.forEach((l, n) => {
-				const w = wide(l);
-				// a figure of one digit leaves its spare place at the end, not between the name and itself
-				ctx.fillText(l.replace('  ', ' '), r.at === 'to' ? r.x1 - w : r.at === 'from' ? r.x0 : (r.x0 + r.x1 - w) / 2, r.base - over + n * pitch);
-			});
+			ctx.textAlign = r.side < 0 ? 'right' : 'left';
+			ctx.fillText(r.name, r.x, base - pitch);
+			ctx.font = FIGURE(large);
+			ctx.fillText(r.figure, r.x, base);
+			high = Math.min(high, base - tall);
+			side = Math.min(side, r.side < 0 ? r.x - long : v.W - r.x - long);
 		}
+		ctx.restore();
+		// going up, the stage grows from the middle of its top: the words stay under its edge, and off its sides
+		const half = v.W / 2;
+		room = Math.max(0, Math.min(high - 4, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
 	};
 
 	const draw = () => {
@@ -397,18 +572,15 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		if (view && view.W >= 2 && view.H >= 2 && shown()) {
 			if (layOutdoors(view)) {
-				weather(view, year.t);
+				weather(year.t);
 				ctx.drawImage(out!.c, 0, 0);
+				snowfall(view);
 			}
 			if (layPipes(view)) {
-				water(view, year.t);
-				// the two are two parts of one light: where one gives way to the other they add up to the whole
-				const [{ sheet: a }, { sheet: b }] = lit!;
-				a.x.globalCompositeOperation = 'lighter';
-				a.x.drawImage(b.c, 0, 0);
-				ctx.drawImage(a.c, 0, Math.round(top * dpr));
+				water(year.t);
+				for (const part of [rooms!, pipes!]) lay(ctx, part, top);
 			}
-			readings(view, year.t);
+			readings(view);
 		}
 		ctx.restore();
 	};
@@ -433,15 +605,22 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	};
 
 	// a still drawn before the readings' face has come in is drawn again in it
-	document.fonts?.load(face(LARGE), `−0123456789° ${NAMES[lang].join('')}`).then(
-		() => resting && again(),
-		() => {}
-	);
+	if (typeof document !== 'undefined')
+		for (const f of [NAME(15), FIGURE(22), FIGURE(30)])
+			document.fonts?.load(f, `−0123456789° ${NAMES[lang].join('')}`).then(
+				() => resting && again(),
+				() => {}
+			);
 
 	return {
+		get room() {
+			return room;
+		},
 		resize(v) {
 			view = v;
 			dpr = scaleOf(canvas, v);
+			short = false;
+			scatter(v);
 			// the photograph in front is whole: nothing is seen of what lies behind it
 			back.save();
 			back.setTransform(1, 0, 0, 1, 0, 0);
@@ -479,6 +658,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 			leaveAI(canvas, me);
 			dropOutdoors();
 			dropPipes();
+			if (flake) flake.width = flake.height = 1;
 		}
 	};
 };
