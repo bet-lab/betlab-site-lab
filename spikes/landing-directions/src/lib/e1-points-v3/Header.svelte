@@ -582,6 +582,7 @@
 					class:on={section === 'contact' || open === 'contact'}
 					aria-expanded={open === 'contact'}
 					aria-controls={open === 'contact' ? 'e1v3-contact' : undefined}
+					aria-current={current('contact')}
 					onclick={pressContact}>Contact</button
 				>
 				{#if open === 'contact'}

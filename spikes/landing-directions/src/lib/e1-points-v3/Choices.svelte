@@ -24,10 +24,20 @@
 		plain?: boolean;
 	} = $props();
 
+	/** the area whose choice has the focus: a pointer that leaves the row gives the light back to it */
+	let held: TopicId | null = null;
+	const hold = (id: TopicId | null) => {
+		held = id;
+		near?.set(id);
+	};
+
 	let row = $state<HTMLElement>();
-	// where the words run past the window (a phone), the chosen one is brought into it
+	let width = $state(0);
+	// where the words run past the window (a phone), the chosen one is brought into it, also once the window
+	// has become that narrow
 	$effect(() => {
 		void value;
+		void width;
 		const on = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
 		if (!row || !on || row.scrollWidth <= row.clientWidth) return;
 		const at = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
@@ -35,7 +45,7 @@
 	});
 </script>
 
-<div class="row" class:plain role="group" aria-label={label} bind:this={row}>
+<div class="row" class:plain role="group" aria-label={label} bind:this={row} bind:clientWidth={width}>
 	{#each items as x (x.id)}
 		<button
 			type="button"
@@ -43,9 +53,9 @@
 			aria-pressed={value === x.id}
 			onclick={() => choose(x.id)}
 			onpointerenter={() => near?.set(x.area ?? null)}
-			onpointerleave={() => near?.set(null)}
-			onfocus={() => near?.set(x.area ?? null)}
-			onblur={() => near?.set(null)}
+			onpointerleave={() => near?.set(held)}
+			onfocus={() => hold(x.area ?? null)}
+			onblur={() => hold(null)}
 		>
 			{#if x.area}
 				<AreaMark area={x.area} live={value === x.id} lit={near?.area === x.area} />
@@ -102,23 +112,24 @@
 	button[aria-pressed='true'] .name::after {
 		clip-path: inset(0);
 	}
-	/* the areas in one line where they fit (from 1420px, a scrollbar in the window counted), in two lines of
-	   three below it, so that no area is left alone on the second */
-	@media (min-width: 701px) and (max-width: 1419.98px) {
+	/* the areas in one line where they fit (from 1430px, a wide scrollbar in the window counted), in two lines
+	   of three below it, so that no area is left alone on the second */
+	@media (min-width: 781px) and (max-width: 1429.98px) {
 		.row:not(.plain) {
 			display: grid;
 			grid-template-columns: repeat(3, max-content);
 			column-gap: clamp(20px, 3.4vw, 48px);
 		}
 	}
-	@media (max-width: 700px) {
-		/* one line that runs past the window's edge and is moved by hand; its far end fades */
+	@media (max-width: 780px) {
+		/* one line that runs past the window's edge and is moved by hand; its far end fades, and the last word
+		   comes to rest before the fade. What scrolls also clips: the focus ring has its room above and below */
 		.row {
 			position: relative;
 			flex-wrap: nowrap;
 			gap: 24px;
-			margin-inline: calc(-1 * var(--pad));
-			padding-inline: var(--pad);
+			margin: -6px calc(-1 * var(--pad));
+			padding: 6px 60px 6px var(--pad);
 			overflow-x: auto;
 			overscroll-behavior-x: contain;
 			scrollbar-width: none;
@@ -132,6 +143,11 @@
 		}
 		.row:not(.plain) button {
 			font-size: 16px;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.name::after {
+			transition: none;
 		}
 	}
 </style>

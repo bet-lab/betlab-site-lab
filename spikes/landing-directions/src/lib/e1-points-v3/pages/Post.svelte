@@ -106,7 +106,9 @@
 	.body {
 		margin-top: clamp(36px, 4.6vw, 68px);
 	}
+	/* beside the text and the points: it stays while both go by */
 	.tool {
+		grid-row: 2 / span 2;
 		position: sticky;
 		top: calc(var(--head) + 28px);
 		align-self: start;
@@ -136,6 +138,7 @@
 		font-size: 15.5px;
 	}
 	.body {
+		grid-column: 2;
 		display: grid;
 		gap: 1.25em;
 		max-width: 700px;
@@ -235,6 +238,7 @@
 			margin-top: 18px;
 		}
 		.tool {
+			grid-row: auto;
 			position: static;
 			padding-top: 18px;
 			border-top: 1px dotted var(--rule);
@@ -242,6 +246,7 @@
 		.go {
 			flex-direction: row;
 		}
+		.body,
 		dl {
 			grid-column: 1;
 		}

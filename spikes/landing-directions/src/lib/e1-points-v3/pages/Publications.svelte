@@ -58,6 +58,8 @@
 		const slug = topics.find((x) => x.id === area)?.slug;
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
+		// a part the narrower list does not have is no place to come back to
+		if (url.hash && !parts.some((k) => `#${k.id}` === url.hash)) url.hash = '';
 		// a whole navigation in place of this entry (not a shallow one), so that the router keeps the
 		// address it shows; the place and the focus stay
 		void goto(url, { replace: true, reset: false });
@@ -175,13 +177,13 @@
 		white-space: nowrap;
 		border: 0;
 	}
-	/* the bar's height until it is measured (`--bar`, no script yet): the areas take one line from 1420px and
+	/* the bar's height until it is measured (`--bar`, no script yet): the areas take one line from 1430px and
 	   two below it (Choices) */
 	.list {
 		--bar-fit: 103px;
 		padding-top: 28px;
 	}
-	@media (max-width: 1419.98px) {
+	@media (max-width: 1429.98px) {
 		.list {
 			--bar-fit: 147px;
 		}

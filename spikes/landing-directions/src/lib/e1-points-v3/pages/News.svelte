@@ -58,7 +58,7 @@
 			<h2>{group.year}</h2>
 			<ul class="rows">
 				{#each group.items as r (r.date + r.title)}
-					<li class:post={!!r.slug}>
+					<li>
 						<p class="when">{day(r.date, lang, r.until)}</p>
 						<div class="what" lang="en">
 							{#if r.slug}
@@ -81,6 +81,7 @@
 		padding-bottom: clamp(24px, 3vw, 40px);
 	}
 	.pick {
+		display: flow-root;
 		margin-top: -8px;
 		padding-bottom: 14px;
 	}
