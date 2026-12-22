@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { runnerImport } from 'vite';
+import { createServer, runnerImport } from 'vite';
 
 /** The app's folder (spikes/landing-directions). */
 export const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -22,6 +22,28 @@ export const root = fileURLToPath(new URL('../..', import.meta.url));
 export async function load(rel) {
 	const { module } = await runnerImport(join(root, rel), { root, configFile: false, logLevel: 'error' });
 	return module;
+}
+
+/**
+ * Several of the app's modules read together, so that they share what they import (a project put in
+ * studies.ts by one is the project another reads there, as on the page). In the order given.
+ */
+export async function loadTogether(...rels) {
+	const vite = await createServer({
+		root,
+		configFile: false,
+		logLevel: 'error',
+		appType: 'custom',
+		optimizeDeps: { noDiscovery: true },
+		server: { middlewareMode: true, watch: null, ws: false }
+	});
+	try {
+		const out = [];
+		for (const rel of rels) out.push(await vite.ssrLoadModule(`/${rel}`));
+		return out;
+	} finally {
+		await vite.close();
+	}
 }
 
 /** The hub's list: kinds, their projects and each project's pages (src/lib/hub/registry.ts). */
@@ -74,6 +96,28 @@ export async function studyOf(projectId, slug) {
 
 /** The address of a study page under a served build. */
 export const studyUrl = (base, kind, projectId, slug) => `${base.replace(/\/+$/, '')}/${kind}/${projectId}/${slug}/`;
+
+/** The preview server the tools read saved boards from: --server, SPIKE_SERVER, or this machine's. */
+export const serverOf = (given) => (given || process.env.SPIKE_SERVER || 'http://127.0.0.1:18380').replace(/\/+$/, '');
+
+/** A project's board as the server saved it (nothing laid over it), or an error that says what happened. */
+export async function savedBoard(server, kind, projectId) {
+	const url = `${server}/${kind}/${projectId}/api/board`;
+	let res;
+	try {
+		res = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+	} catch (e) {
+		throw new Error(`서버에 닿지 않는다: ${url} (${e?.cause?.code ?? e.message})`);
+	}
+	if (!res.ok) throw new Error(`저장된 보드를 읽지 못했다: ${url} → ${res.status}`);
+	const { wholeState } = await load('src/lib/board/ops.ts');
+	const state = wholeState(await res.json().catch(() => undefined));
+	if (!state) throw new Error(`저장된 보드를 읽지 못했다: ${url}의 답이 보드의 상태가 아니다`);
+	return state;
+}
+
+/** Resolves once what was printed has gone out: a pipe takes a long report in parts, and ending the process cuts the rest. */
+export const printed = () => new Promise((done) => process.stdout.write('', () => done()));
 
 /** The preview's folder: SPIKE_PREVIEW, or its usual place under the home folder. */
 export const previewDir = () => process.env.SPIKE_PREVIEW || join(homedir(), 'Library', 'Application Support', 'betlab-site-preview');

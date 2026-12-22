@@ -1,4 +1,5 @@
-# Checks the design studies on every change: types and Svelte diagnostics, then a full static build.
+# Checks the design studies on every change: types and Svelte diagnostics, the preview
+# server's tests, then a full static build.
 # Media files (photos, videos, recordings) are not in the repository, so the build runs without them
 # (BUILD_WITHOUT_MEDIA, see spikes/landing-directions/vite.config.ts).
 name: CI
@@ -36,6 +37,8 @@ jobs:
           cache-dependency-path: spikes/landing-directions/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      # The preview server, its saving API and the commands that read a board (serve/tests/).
+      - run: pnpm test:serve
       # Media files are not in the repository. Only a missing file that media-manifest.json lists is
       # skipped; a media path not on the list and every other broken link fail the build.
       - run: pnpm build
