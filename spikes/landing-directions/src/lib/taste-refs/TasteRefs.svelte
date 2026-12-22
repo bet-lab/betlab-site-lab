@@ -79,7 +79,7 @@
 	let alive = true;
 
 	/** The hub's common store (the same under every project): here, what the owner discarded. */
-	const common = new BoardStore(`${SITE}shared/common/api/board`, { seed: {}, localKey: 'hub-common-v1' });
+	const common = new BoardStore(`${SITE}shared/common/api/board`, { seed: {}, localKey: 'hub-common-v1', drafts: false });
 	const isDropped = (id: string) => common.item(id).bucket === 'drop';
 	/** The canvases and pieces not discarded. */
 	const live = $derived(canvases.filter((c) => !isDropped(tasteTarget({ canvas: c.slug }))));

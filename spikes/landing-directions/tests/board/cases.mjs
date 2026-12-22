@@ -193,6 +193,69 @@ export function boardTests(engine) {
 			await until('the address names the selection', async () => (await query(page)).includes(`sel=${sel}`));
 		});
 
+		// --- Notes ---
+		it('note: typed and closed at once, it is saved', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			await note(page).click();
+			await page.keyboard.type('quick note');
+			await page.close({ runBeforeUnload: true });
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'quick note');
+		});
+
+		it('note: hidden (another tab or app), it is saved without waiting', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			await note(page).click();
+			// Typed and hidden in one turn, so only the hiding can have sent it.
+			const sent = page.waitForRequest((r) => r.method() === 'POST', { timeout: 400 });
+			await note(page).evaluate((t) => {
+				t.value = 'hidden note';
+				t.dispatchEvent(new InputEvent('input', { bubbles: true }));
+				Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+				document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+			});
+			await sent;
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'hidden note');
+		});
+
+		it('note: one that could not be saved comes back in its field, and is saved', async ({ go, server }) => {
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'before' } });
+			const page = await go('?v=library&sel=e1-points:1');
+			await server.down();
+			await note(page).fill('unsaved');
+			await page.getByText('서버에 닿지 않아').waitFor();
+			await page.close({ runBeforeUnload: true });
+			await sleep(200);
+			await server.up();
+			assert.equal(await noteOf(server, 'e1-points:1'), 'before');
+			const again = await go('?v=library&sel=e1-points:1');
+			await until('the field shows it', async () => (await note(again).inputValue()) === 'unsaved');
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'unsaved');
+			// Saved, it is not kept: a later change by someone else shows.
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'later' } });
+			await go('?v=library&sel=e1-points:1', again);
+			await until('the later note shows', async () => (await note(again).inputValue()) === 'later');
+		});
+
+		it('note: one kept while the server changed is shown, and saved only when edited', async ({ go, server }) => {
+			const page = await go('?v=library&sel=e1-points:1');
+			await server.down();
+			await note(page).fill('mine');
+			await page.getByText('서버에 닿지 않아').waitFor();
+			await page.close({ runBeforeUnload: true });
+			await sleep(200);
+			await server.up();
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs' } });
+			const again = await go('?v=library&sel=e1-points:1');
+			await until('the field shows it', async () => (await note(again).inputValue()) === 'mine');
+			await note(again).focus();
+			await note(again).blur();
+			await sleep(1000);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
+			await note(again).press('End');
+			await again.keyboard.type('!');
+			await until('the edit is saved', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
+		});
+
 		// --- Dates ---
 		it('dates: a request’s time and the copied board’s date are this browser’s', async ({ go, server }) => {
 			await server.post({ op: 'request.add', targets: [], text: '언제' });

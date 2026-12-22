@@ -5,6 +5,7 @@
 // the state lives in this browser's storage only.
 import { beforeNavigate } from '$app/navigation';
 import { seed as betlabSeed } from './seed.js';
+import { keepDrafts } from './drafts.svelte.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
@@ -12,7 +13,12 @@ import type { BoardState, ItemState } from './types.js';
 const API = './api/board';
 const LOCAL_KEY = 'betlab-board-v1';
 /** A board of another project passes its own seed and storage name (betlab's are the defaults). */
-type Options = { seed?: Record<string, ItemState>; localKey?: string };
+type Options = {
+	seed?: Record<string, ItemState>;
+	localKey?: string;
+	/** False for a second store on a page: the page's text fields are the first one's, and so are the drafts kept for them. */
+	drafts?: boolean;
+};
 const POLL_MS = 8000;
 
 const INPUT = ['pointerdown', 'keydown', 'click'];
@@ -232,14 +238,16 @@ export class BoardStore {
 	#api: string;
 	#seed: Record<string, ItemState>;
 	#localKey: string;
+	#drafts: boolean;
 	/**
 	 * `api` is the API path relative to the page; a board one route below its project passes
 	 * '../api/board' (the server reads the project from the path: /<kind>/<project>/api/board).
 	 */
-	constructor(api = API, { seed = betlabSeed, localKey = LOCAL_KEY }: Options = {}) {
+	constructor(api = API, { seed = betlabSeed, localKey = LOCAL_KEY, drafts = true }: Options = {}) {
 		this.#api = api;
 		this.#seed = seed;
 		this.#localKey = localKey;
+		this.#drafts = drafts;
 		beforeNavigate((event) => {
 			const turn = ++this.#navigation;
 			this.#deferral.end();
@@ -298,7 +306,10 @@ export class BoardStore {
 			if (got === 'broken') {
 				this.error = BROKEN;
 				this.#unread = true;
-			} else this.base = got;
+			} else {
+				this.base = got;
+				this.#takeUpDrafts();
+			}
 			if (this.#stopped) return;
 			this.#timer = setInterval(this.#onFocus, POLL_MS);
 			document.addEventListener('visibilitychange', this.#onVisible);
@@ -308,6 +319,7 @@ export class BoardStore {
 			const stored = this.#stored();
 			this.base = stored ?? emptyState();
 			if (stored === undefined) this.error = UNREADABLE;
+			else this.#takeUpDrafts();
 			if (this.#stopped) return;
 			window.addEventListener('storage', this.#onStorage);
 		}
@@ -370,7 +382,20 @@ export class BoardStore {
 		}
 		if (this.error.startsWith('서버의 보드를 새로 읽지') || this.error === BROKEN) this.error = '';
 		if (got.rev >= this.base.rev) this.base = got;
+		if (!this.#unread) return;
 		this.#unread = false;
+		this.#takeUpDrafts();
+	}
+
+	/** Text the last visit could not save goes back to its fields, once there is a state to hold it against. */
+	#takeUpDrafts() {
+		if (this.#stopped || !this.#drafts) return;
+		keepDrafts(`${this.#localKey}-drafts`, (key) => {
+			const id = key.slice(key.indexOf(':') + 1);
+			if (key.startsWith('item:')) return { value: this.item(id).note ?? '', save: (note) => this.send({ op: 'item', id, patch: { note } }) };
+			const request = key.startsWith('request:') ? this.base.requests.find((r) => r.id === id) : undefined;
+			return request && { value: request.text, save: (text) => this.send({ op: 'request.set', id, patch: { text } }) };
+		});
 	}
 
 	/**
