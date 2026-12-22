@@ -135,6 +135,8 @@
 			// the dusk sheet: laid over the whole neighbourhood and lifted once the change has swept in; drawn once
 			// more as the paper comes back — by then nothing is left to take away — and quieter under the name
 			let b = AWAY;
+			// how far the lines step back before the name comes: on an upright screen it stands clear of them
+			const quiet = tall ? 0 : 0.76;
 			if (s.kind === 'turn') {
 				b = {
 					on: smooth(0, 0.1, m.t) * (1 - smooth(0.84, 0.98, m.t)),
@@ -143,8 +145,8 @@
 					new: clamp((m.t - 0.08) / 0.4)
 				};
 			} else if (m.seg === last - 2) b = { on: smooth(0.3, 0.9, m.t), veil: 0, gone: 0, new: smooth(0.25, 0.95, m.t) };
-			else if (m.seg === last - 1) b = { on: 1, veil: 0, gone: 0, new: 1 };
-			else if (m.seg === last) b = { on: 1 - (tall ? 0 : 0.76 * said(LAST, p)), veil: 0, gone: 0, new: 1 };
+			else if (m.seg === last - 1) b = { on: 1 - quiet * smooth(0.36, 0.68, m.t), veil: 0, gone: 0, new: 1 };
+			else if (m.seg === last) b = { on: 1 - quiet, veil: 0, gone: 0, new: 1 };
 			if (v && v.space === 'window') {
 				dawn?.set(v.rect, width, a);
 				dusk?.set(v.rect, width, b);
