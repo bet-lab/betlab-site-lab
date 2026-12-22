@@ -462,6 +462,10 @@
 	:global(.e3:has(.bare)) .top:not(.open) {
 		background: none;
 	}
+	/* the sky is darker than the paper: the quiet ink of the other language would read 3.6 : 1 on it */
+	:global(.e3:has(.bare)) .top:not(.open) .lang a:not(:hover) {
+		color: var(--ink-2);
+	}
 	.bar {
 		display: flex;
 		align-items: center;
