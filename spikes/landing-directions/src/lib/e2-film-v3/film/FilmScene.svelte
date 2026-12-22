@@ -152,8 +152,10 @@
 				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true);
 				paper.frame(6, 0, 0, false);
 			}
-			told = untrack(() => site.lang);
-			reading = paper.reading(untrack(() => site.lang));
+			const lang = untrack(() => site.lang);
+			told = lang;
+			// where the still stands in the canvas's place, a run may have words of its own for it
+			reading = ((failed || standing) && paper.stillReading?.(lang)) || paper.reading(lang);
 		};
 
 		const size = () => {
@@ -362,8 +364,10 @@
 			if (!c) {
 				// The first refusal is for good. After a context has been had, it may be short of
 				// memory for a moment: try again a few times, then keep the still.
-				if (!ever || ++refused > 3) failed = true;
-				else {
+				if (!ever || ++refused > 3) {
+					failed = true;
+					if (paper?.stillReading) tell();
+				} else {
 					clearTimeout(retry);
 					holdUntil = performance.now() + 300 * refused;
 					retry = window.setTimeout(settle, 300 * refused + 20);

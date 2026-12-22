@@ -27,6 +27,7 @@ import { openG6, openG6Alt } from './open-g6.js';
 import { openG7, openG7Alt } from './open-g7.js';
 import { openG8, openG8Alt } from './open-g8.js';
 import { openG9, openG9Alt } from './open-g9.js';
+import { openG10, openG10Alt, openG10StillAlt } from './open-g10.js';
 import { openG4, openG4Alt } from './open-g4.js';
 import { openH, openHAlt } from './open-h.js';
 import { openI, openIAlt } from './open-i.js';
@@ -155,6 +156,7 @@ const WAYS: Record<string, Way> = {
 	g7: openG7,
 	g8: openG8,
 	g9: openG9,
+	g10: openG10,
 	g4: openG4,
 	h: openH,
 	i: openI,
@@ -213,6 +215,7 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 	j4e: openJ4EStillAlt,
 	j4f: openJ4FStillAlt,
 	g9: openG7Alt,
+	g10: openG10StillAlt,
 	j5a: openJ5AStillAlt,
 	j5b: openJ5BStillAlt,
 	j5c: openJ5CStillAlt,
@@ -237,6 +240,7 @@ export const openTrialAlt: Record<
 	| 'g7'
 	| 'g8'
 	| 'g9'
+	| 'g10'
 	| 'g4'
 	| 'h'
 	| 'i'
@@ -286,6 +290,7 @@ export const openTrialAlt: Record<
 	g7: openG7Alt,
 	g8: openG8Alt,
 	g9: openG9Alt,
+	g10: openG10Alt,
 	g4: openG4Alt,
 	h: openHAlt,
 	i: openIAlt,

@@ -66,6 +66,8 @@ export type Run = {
 	 */
 	frame(t: number, dt: number, clip: number, filmed: boolean): void;
 	reading(lang: Lang): Reading;
+	/** What the panel says while the still stands in the canvas's place, where that is not `reading` (?open=g10). */
+	stillReading?(lang: Lang): Reading;
 	dispose?(): void;
 	/** While the canvas's context is lost the panel reads as before a canvas drew (?open=j4b: it names no one
 	 *  the still does not circle). */
