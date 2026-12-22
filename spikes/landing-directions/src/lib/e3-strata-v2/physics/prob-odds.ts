@@ -2,17 +2,22 @@
 // photographed in four weathers from the same tripod (`prob-odds-*`, MEDIA.md), and a forecast made of fifty runs.
 // Nothing is drawn over the photographs but the weather itself, how likely it is and how many days ahead:
 //
-// 1. part: the picture is today's. The runs set out from it and drift apart, day by day: the frame is fifty upright
-//    strips, one a run, and each strip turns on its axis, the top first, to the weather its run has come to;
-// 2. sort: the strips slide beside their like. A strip is a window on its weather wherever it stands, so the houses hold
-//    still while the strips pass over them. Side by side, a weather is as wide as it is likely;
-// 3. near: the day comes closer and the runs draw together, forecast after forecast, until one weather has the whole
-//    frame: the day is here, and it is the next forecast's today.
+// 1. near: the four weathers stand side by side, each as wide as it is likely. The day comes closer and the runs draw
+//    together, forecast after forecast, until one weather has the whole frame: the day is here, and it is the next
+//    forecast's today;
+// 2. part: the runs set out from it and drift apart, day by day: the frame is fifty upright strips, one a run, and each
+//    strip turns, as a board on its axis, to the weather its run has come to;
+// 3. sort: the strips slide beside their like. A strip is a window on its weather wherever it stands, so the houses hold
+//    still while the strips pass over them.
+//
+// And what the chances are for: once rain or snow is as likely as not, the houses close their shutters for that day; when
+// it is not, they stand open.
 import type { Text } from '#lib/site/topics.js';
-import type { FrameId, MakePainter, View } from '../scenes.js';
+import { ownMedia, type FrameId, type MakePainter, type View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
+import { HOUSES } from './prob-odds-house.js';
 
 /** the weathers from left to right as they stand sorted: each is what its neighbours may still turn into */
 const SKIES = ['clear', 'cloud', 'rain', 'snow'] as const;
@@ -30,39 +35,45 @@ const skyOf = (wet: number, warm: number) => (wet < 0 ? CLEAR : wet < 1 ? CLOUD 
 
 /** the days, each the next one's today: where its forecast leans far off and how wide it is there, and the air it comes with */
 const DAYS: readonly { mean: Air; wide: Air; comes: Air; seed: number }[] = [
-	{ mean: [0.95, 2.6], wide: [1, 2.6], comes: [1.9, 6], seed: 18 },
-	{ mean: [0.3, 2.2], wide: [1, 2.6], comes: [-1.2, 8], seed: 370 },
-	{ mean: [1.05, 1], wide: [0.95, 2.4], comes: [1.9, -4], seed: 70 },
-	{ mean: [0.55, 2.2], wide: [1.05, 2.6], comes: [0.5, 5], seed: 142 }
+	{ mean: [0.95, 2.6], wide: [1, 2.6], comes: [1.9, 6], seed: 270711 },
+	{ mean: [0.3, 2.2], wide: [1, 2.6], comes: [-1.2, 8], seed: 370180 },
+	{ mean: [1, 1.2], wide: [0.95, 2.4], comes: [1.9, -4], seed: 64177 },
+	{ mean: [0.55, 2.2], wide: [1.05, 2.6], comes: [0.5, 5], seed: 21588 }
 ];
-/** the forecasts: how far the runs still are from the day (as the root of the days to go), and what those are called */
+/** the forecasts: how far the runs still are from the day (as the root of the days to go), and how many days those are */
 const APART = [1, 0.72, 0.45, 0];
+const DUE = [5, 3, 1, 0];
+/** what the days ahead are called */
 const AHEAD: readonly Text[] = [
-	{ en: 'In 5 days', ko: '닷새 뒤' },
-	{ en: 'In 3 days', ko: '사흘 뒤' },
+	{ en: 'Today', ko: '오늘' },
 	{ en: 'Tomorrow', ko: '내일' },
-	{ en: 'Today', ko: '오늘' }
+	{ en: 'In 2 days', ko: '모레' },
+	{ en: 'In 3 days', ko: '사흘 뒤' },
+	{ en: 'In 4 days', ko: '나흘 뒤' },
+	{ en: 'In 5 days', ko: '닷새 뒤' }
 ];
 
 /** one day, s: the runs drift apart; the strips slide; each new forecast; the shares fade; the day stays */
-const PART = [0.7, 3.9] as const;
-const SORT = 5;
-const SLIDE = 1.5;
-const LAG = 0.45;
+const PART = [0.7, 3.1] as const;
+const SORT = 4.1;
+const SLIDE = 2.4;
+const LAG = 0.8;
 const SORTED = SORT + SLIDE + LAG;
 const NAMED = SORTED - 0.15;
-const NEW = [9.7, 11.4, 13.1] as const;
-const HERE = 14.6;
-const CYCLE = 17.4;
-/** a strip turns to a new weather in this long, its foot this much after its top */
+const NEW = [10.7, 14.1, 16.8] as const;
+const HERE = 18.5;
+const CYCLE = 20.8;
+/** a strip turns to a new weather in this long */
 const TURN = 0.62;
-const FOOT = 0.46;
-/** a strip's width of one weather goes over to the next one in this long */
-const PASS = 0.5;
-/** how long all the runs that change take to begin, at a new forecast */
-const SPREAD = 0.65;
-/** the still (reduced motion): the shares of the far forecast */
-const STILL_T = 8.5;
+/** a strip's width of one weather goes over to the next one in this long, and all that do have begun in this long */
+const PASS = 0.7;
+const SPREAD = 0.8;
+/** the shutters move in this long, and when: once a forecast has settled */
+const SHUT = 1.3;
+const SETTLED = [NAMED + 0.5, ...NEW.map((t) => t + SPREAD + PASS + 0.05)];
+/** the loop begins with the four weathers standing; the still (reduced motion) shows them too */
+const FIRST = NAMED + 0.4;
+const STILL_T = 9.8;
 
 type Run = {
 	/** its place while the runs drift apart, and its place among its like, in strips */
@@ -75,8 +86,15 @@ type Run = {
 	/** its weather at each forecast */
 	seen: readonly number[];
 };
-/** `over`: the runs in the order they are drawn while they slide, the farthest going on top */
-type Plan = { today: number; runs: readonly Run[]; over: readonly Run[] };
+type Plan = {
+	today: number;
+	runs: readonly Run[];
+	/** the runs in the order they are drawn while they slide, the farthest going on top */
+	over: readonly Run[];
+	/** at each forecast: how many runs each weather has, and whether the shutters are to be closed */
+	counts: readonly (readonly number[])[];
+	shut: readonly boolean[];
+};
 
 const random = (seed: number) => () => {
 	seed = (seed + 0x6d2b79f5) | 0;
@@ -108,7 +126,7 @@ const planOf = (d: number, n: number): Plan => {
 			if (sky === last.sky) continue;
 			const at = PART[0] + ((PART[1] - PART[0]) * i) / 240;
 			// a change before the strip has turned all the way takes the last one's place
-			if (at - last.at < TURN + FOOT) last.sky = sky;
+			if (at - last.at < TURN) last.sky = sky;
 			else path.push({ at, sky });
 		}
 		path = path.filter((p, i) => !i || p.sky !== path[i - 1].sky);
@@ -118,7 +136,14 @@ const planOf = (d: number, n: number): Plan => {
 		return { seat, rank: 0, late: (seat * 0.618034) % 1, path, seen };
 	});
 	[...runs].sort((a, b) => a.seen[0] - b.seen[0] || a.seat - b.seat).forEach((r, i) => (r.rank = i));
-	return { today, runs, over: [...runs].sort((a, b) => Math.abs(a.rank - a.seat) - Math.abs(b.rank - b.seat)) };
+	const counts = APART.map((_, i) => SKIES.map((_, k) => runs.filter((r) => r.seen[i] === k).length));
+	return {
+		today,
+		runs,
+		over: [...runs].sort((a, b) => Math.abs(a.rank - a.seat) - Math.abs(b.rank - b.seat)),
+		counts,
+		shut: counts.map((c) => c[RAIN] + c[SNOW] >= n / 2)
+	};
 };
 
 /** where the weathers part at a moment of the forecasts (strips from the left): a run between two weathers counts to both */
@@ -136,15 +161,14 @@ const bordersOf = (runs: readonly Run[], t: number) => {
 	return { share, xs };
 };
 
-/** slow at both ends, quick in the middle */
-const glide = (x: number) => {
-	const k = clamp(x);
-	return k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
-};
+/** how many days ahead the picture is, moment by moment: up as the runs drift apart, down as the day nears */
+const CALLS: readonly { at: number; days: number; fade: number }[] = [
+	...[1, 2, 3, 4, 5].map((days) => ({ at: PART[0] + ((PART[1] - PART[0]) * (days - 0.5)) / 5, days, fade: 0.16 })),
+	...NEW.map((t, i) => ({ at: t - 0.3, days: DUE[i + 1], fade: 0.35 }))
+];
+
 const frac = (x: number) => x - Math.floor(x);
 
-/** the roofs' top and the walls' foot (share of the photograph): snowflakes are pale before the walls, grey before the sky */
-const HOUSES: Record<FrameId, readonly [number, number]> = { L: [0.565, 0.86], V: [0.7, 0.875] };
 /** the water the rain leaves on the lawn, across: its far and its near edge (shares of the photograph) */
 const WATER: Record<FrameId, readonly (readonly [x: number, far: number, near: number])[]> = {
 	L: [
@@ -167,32 +191,54 @@ const WATER: Record<FrameId, readonly (readonly [x: number, far: number, near: n
 	]
 };
 
+/** the clouds go from right to left, as the rain does: how long one passage takes (s), and how far it is (share of the photograph) */
+const WIND = [36, 32, 20, 44];
+const REACH = 0.13;
+/** the sky is drawn this much larger, about its foot, so that its sides stay out of the frame on the way */
+const LARGER = 1.16;
+
 const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
 const NAME = (px: number) => `500 ${px}px ${FACE}`;
-const SHARE = (px: number) => `300 ${px}px ${FACE}`;
+const SHARE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
 const INK = '23, 24, 27';
 const PAPER = '255, 255, 255';
 const SHADE = '18, 24, 32';
 
-type Rect = readonly [x0: number, x1: number, y0: number, y1: number];
+/** what stands where, from left to right (canvas px) */
+type Part = { sky: number; x0: number; x1: number };
+/** a weather's land as this box shows it, its shutters as they last were, and the rows of the windows without them */
+type Land = { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D; bare: HTMLCanvasElement; shut: number };
 
 /** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
 const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
 
+const sheet = (w: number, h: number) => {
+	const c = document.createElement('canvas');
+	c.width = Math.max(1, w);
+	c.height = Math.max(1, h);
+	return c;
+};
+/** a canvas gives its memory back at once when it has no size */
+const drop = (c?: HTMLCanvasElement) => {
+	if (c) c.width = c.height = 0;
+};
+
 export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => {
 	const me = claimAI(ctx.canvas);
 	const active = () => ownsAI(ctx.canvas, me);
+	const house = HOUSES[frame];
 	let view: View | undefined;
-	let clock = CLOCKS.get(ctx.canvas) ?? 0;
+	let clock = CLOCKS.get(ctx.canvas) ?? FIRST;
 	/** the photographs of the four weathers come up together over the stage's own; at once, if the forecast was under way
 	 *  on this canvas and they are at hand (the page in the other language) */
 	let veil = 0;
 	let seen = false;
-	const again = clock > 0 && typeof performance !== 'undefined' ? performance.now() + 250 : 0;
+	const again = CLOCKS.has(ctx.canvas) && typeof performance !== 'undefined' ? performance.now() + 250 : 0;
 	let calm = false;
 	let room = Infinity;
-	/** drops and flakes: where along the top each sets out, where in its way it is, how near it falls */
-	const drops: { x: number; y: number; z: number }[] = [];
+	/** whose strip a column of the canvas shows while they slide, and the weather in it */
+	let whose = new Uint8Array(0);
+	let shown = new Uint8Array(0);
 	const plans = new Map<string, Plan>();
 	const plan = (d: number, n: number) => {
 		const key = `${d}/${n}`;
@@ -201,117 +247,228 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		return p;
 	};
 
-	const plates = SKIES.map((s, i) =>
-		makePlate(
-			frame,
-			'prob-odds',
-			s,
-			active,
-			() => {
-				lift(i);
-				if (!seen && plates.every((p) => p.img())) {
-					seen = true;
-					if (performance.now() < again) veil = 1;
-				}
-				draw();
-			},
-			1817
-		)
-	);
-	/** the photographs as this box shows them, so that a strip is a plain cut of one */
-	const sheets: (HTMLCanvasElement | undefined)[] = SKIES.map(() => undefined);
-	/** one is laid anew, or none is kept (a canvas gives its memory back at once when it has no size) */
-	const lift = (i: number) => {
-		const c = sheets[i];
-		if (c) c.width = c.height = 0;
-		sheets[i] = undefined;
+	// --- the photographs: of each weather its land, with the skyline cut out of it, and the sky that moves behind it -------
+
+	const arrived = () => {
+		if (!seen && lands.every((p) => p.img()) && skies.every((p) => p.img())) {
+			seen = true;
+			if (performance.now() < again) veil = 1;
+		}
+		draw();
 	};
-	/** whether all four are there */
+	const lands = SKIES.map((s, i) => makePlate(frame, 'prob-odds', `${s}-land`, active, () => (lift(i), arrived()), 1817));
+	/** a file that comes in one size */
+	const only = (name: string, ready: () => void) => {
+		let im: HTMLImageElement | undefined;
+		let asked = false;
+		return {
+			img: () => im,
+			want() {
+				if (asked || typeof Image === 'undefined') return;
+				asked = true;
+				const it = new Image();
+				it.decoding = 'async';
+				it.onload = () => {
+					if (!active() || it.naturalWidth < 1) return;
+					im = it;
+					ready();
+				};
+				it.src = ownMedia(`prob-odds${frame === 'V' ? '-v' : ''}-${name}.webp`);
+			}
+		};
+	};
+	const skies = SKIES.map((s) => only(`${s}-sky-${frame === 'V' ? 1000 : 1400}`, arrived));
+	/** neither is waited for: without them the lawn stays dry and the shutters open */
+	const water = only('water', () => calm && draw());
+	const panels = only('shutters', () => calm && draw());
+
+	const field: (Land | undefined)[] = SKIES.map(() => undefined);
+	const air: (HTMLCanvasElement | undefined)[] = SKIES.map(() => undefined);
+	let pond: HTMLCanvasElement | undefined;
+	/** whether a weather's sky asks for white words */
+	const dark = SKIES.map((_, i) => i === RAIN);
+	/** the canvas's row the land begins at, and the px of the canvas to a px of the photograph */
+	let top = 0;
+	let scale: readonly [number, number] = [1, 1];
+
+	const lift = (i: number) => {
+		drop(field[i]?.c);
+		drop(field[i]?.bare);
+		field[i] = undefined;
+	};
+	/** the rows of the canvas (from the land's first) the windows are in */
+	const band = () => {
+		const ys = house.shutters.flatMap((s) => s.q.map((p) => p[1]));
+		const y = (v: number) => (view!.oy + (v / house.photo[1]) * view!.dh) * (ctx.canvas.height / view!.H) - top;
+		return [Math.max(0, Math.floor(y(Math.min(...ys))) - 2), Math.ceil(y(Math.max(...ys))) + 3];
+	};
+	/** the photographs as this box shows them, so that a strip is a plain cut of one; whether all are there */
 	const lay = () => {
 		if (!view || typeof document === 'undefined') return false;
-		if (sheets.every(Boolean)) return true;
-		const ims = plates.map((p) => p.img());
-		if (ims.some((im) => !im)) return false;
+		if (field.every(Boolean) && air.every(Boolean)) return true;
+		if (lands.some((p) => !p.img()) || skies.some((p) => !p.img())) return false;
 		const { width, height } = ctx.canvas;
-		// a very large box keeps them a little smaller than its canvas
-		const q = Math.min(1, Math.sqrt(5.4e6 / Math.max(1, width * height)));
-		for (let i = 0; i < ims.length; i++) {
-			if (sheets[i]) continue;
-			const c = document.createElement('canvas');
-			c.width = Math.max(1, Math.round(width * q));
-			c.height = Math.max(1, Math.round(height * q));
+		const [kx, ky] = [width / view.W, height / view.H];
+		top = Math.max(0, Math.floor((view.oy + house.land * view.dh) * ky));
+		scale = [(view.dw / house.photo[0]) * kx, (view.dh / house.photo[1]) * ky];
+		for (let i = 0; i < SKIES.length; i++) {
+			if (!air[i]) {
+				const im = skies[i].img()!;
+				const c = sheet(im.naturalWidth, im.naturalHeight);
+				const cc = c.getContext('2d');
+				// no room for one: the stage's own photograph stands alone
+				if (!cc) return false;
+				cc.drawImage(im, 0, 0);
+				air[i] = c;
+			}
+			if (field[i]) continue;
+			const c = sheet(width, height - top);
 			const cc = c.getContext('2d');
-			// no room for one: the stage's own photograph stands alone
 			if (!cc) return false;
-			const [kx, ky] = [c.width / view.W, c.height / view.H];
 			cc.imageSmoothingQuality = 'high';
-			cc.drawImage(ims[i]!, view.ox * kx, view.oy * ky, view.dw * kx, view.dh * ky);
-			sheets[i] = c;
+			cc.drawImage(lands[i].img()!, view.ox * kx, (view.oy + house.land * view.dh) * ky - top, view.dw * kx, (1 - house.land) * view.dh * ky);
+			const [y0, y1] = band();
+			const bare = sheet(width, y1 - y0);
+			const bc = bare.getContext('2d');
+			if (!bc) return false;
+			bc.drawImage(c, 0, -y0);
+			field[i] = { c, ctx: cc, bare, shut: 0 };
 		}
+		read();
 		return true;
 	};
 
-	/** a weather's part of the frame (canvas px) */
-	const pane = (sky: number, [x0, x1, y0, y1]: Rect) => {
-		const s = sheets[sky];
-		if (!s || x1 <= x0 || y1 <= y0) return;
-		const kx = s.width / ctx.canvas.width;
-		const ky = s.height / ctx.canvas.height;
-		ctx.drawImage(s, x0 * kx, y0 * ky, (x1 - x0) * kx, (y1 - y0) * ky, x0, y0, x1 - x0, y1 - y0);
-	};
-
-	/**
-	 * A strip on its way from one weather to the next: a square post that turns a quarter, its top ahead of its foot. Both
-	 * its sides are seen, each the narrower and the darker the more it is turned away. Gives how far down it has turned all
-	 * the way, and how far down it has begun to.
-	 */
-	const twist = (was: number, now: number, x0: number, x1: number, since: number): [number, number] => {
-		const H = ctx.canvas.height;
-		const done = Math.round(clamp((since - TURN) / FOOT) * H);
-		const begun = Math.round(clamp(since / FOOT) * H);
-		pane(now, [x0, x1, 0, begun]);
-		pane(was, [x0, x1, begun, H]);
-		if (begun - done < 2) return [done, begun];
-		const dark = [ctx.createLinearGradient(0, done, 0, begun), ctx.createLinearGradient(0, done, 0, begun)];
-		// the corner between the two sides, from where the strip has turned down to where it has not
-		const corner: [number, number][] = [];
-		for (let i = 0; i <= 14; i++) {
-			const y = done + ((begun - done) * i) / 14;
-			const q = (Math.PI / 2) * glide((since - (FOOT * y) / H) / TURN);
-			const [c, s] = [Math.cos(q), Math.sin(q)];
-			corner.push([x0 + ((x1 - x0) * c) / (c + s), y]);
-			dark[0].addColorStop(i / 14, `rgba(${SHADE}, ${0.4 * (1 - c)})`);
-			dark[1].addColorStop(i / 14, `rgba(${SHADE}, ${0.42 * (1 - s)})`);
+	/** the shutters of a weather's houses at `shut`: 0 open, 1 closed, between them how far they are on the way to it, below 0 on the way back */
+	const dress = (sky: number, shut: number) => {
+		const l = field[sky];
+		const im = panels.img();
+		if (!l || !im || l.shut === shut) return;
+		l.shut = shut;
+		const c = l.ctx;
+		const [y0] = band();
+		const [sx, sy] = scale;
+		const ox = view!.ox * (ctx.canvas.width / view!.W);
+		const oy = view!.oy * (ctx.canvas.height / view!.H) - top;
+		c.setTransform(1, 0, 0, 1, 0, 0);
+		// the skyline beside the houses is half clear: it is put back, not laid over itself
+		c.clearRect(0, y0, l.bare.width, l.bare.height);
+		c.drawImage(l.bare, 0, y0);
+		if (!shut) return;
+		c.save();
+		c.setTransform(sx, 0, 0, sy, ox, oy);
+		c.beginPath();
+		for (const { q, snow } of house.shutters) {
+			c.moveTo(...q[0]);
+			c.lineTo(...q[1]);
+			for (const p of sky === SNOW && snow ? snow : [q[2], q[3]]) c.lineTo(...p);
+			c.closePath();
 		}
-		[x0, x1].forEach((x, side) => {
-			ctx.save();
-			ctx.beginPath();
-			ctx.moveTo(x, done);
-			for (const p of corner) ctx.lineTo(...p);
-			ctx.lineTo(x, begun);
-			ctx.clip();
-			if (!side) pane(was, [x0, x1, done, begun]);
-			ctx.fillStyle = dark[side];
-			ctx.fillRect(x0, done, x1 - x0, begun - done);
-			ctx.restore();
+		c.clip();
+		c.imageSmoothingQuality = 'high';
+		house.shutters.forEach(({ q, at, size, way }, i) => {
+			// one after the other, from the left
+			const go = ease(Math.abs(shut) * 1.5 - (0.5 * i) / (house.shutters.length - 1));
+			const p = shut > 0 ? go : 1 - go;
+			if (p < 0.002) return;
+			const w = q[1][0] - q[0][0];
+			const lean = (q[1][1] - q[0][1]) / w;
+			for (const side of way ? [way] : [-1, 1]) {
+				const wide = way ? w : w / 2;
+				const from = way ? 0 : side < 0 ? 0 : wide;
+				const x = from + side * (1 - p) * wide;
+				c.save();
+				c.transform(1, lean, 0, 1, q[0][0], q[0][1] - house.pad);
+				// the two leaves come from their own sides, neither over the other's half
+				c.beginPath();
+				c.rect(from - 1, -8, wide + (way || side > 0 ? 2 : 1), size[1] + 16);
+				c.clip();
+				const cut = way ? size[0] : wide;
+				c.drawImage(im, at[0] + from, at[1] + sky * house.row, cut, size[1], x, 0, cut, size[1]);
+				if (p < 0.998) {
+					// what its edge throws on the glass
+					const e = side < 0 ? x + wide : x;
+					const g = c.createLinearGradient(e, 0, e - side * 5, 0);
+					g.addColorStop(0, `rgba(${SHADE}, 0.6)`);
+					g.addColorStop(1, `rgba(${SHADE}, 0)`);
+					c.fillStyle = g;
+					c.fillRect(Math.min(e, e - side * 5), 0, 5, size[1]);
+				}
+				c.restore();
+			}
 		});
-		return [done, begun];
+		c.restore();
 	};
 
-	/** the shadow a pane on its way throws on what it passes over, out from its side `x` to the right (1) or to the left (−1) */
-	const shadow = (x: number, way: number, a: number) => {
-		if (a < 0.02) return;
-		const r = (ctx.canvas.width / view!.W) * 11 * way;
+	/** a weather's sky over a part of the frame: two passages of the same clouds, the one coming in as the other goes out */
+	const heaven = (sky: number, x0: number, x1: number, a: number) => {
+		const s = air[sky]!;
+		const v = view!;
+		const [kx, ky] = [ctx.canvas.width / v.W, ctx.canvas.height / v.H];
+		const foot = Math.min(ctx.canvas.height, Math.ceil((v.oy + house.sky * v.dh) * ky));
+		if (foot < 1) return;
+		const p = frac(clock / WIND[sky] + sky * 0.29);
+		const second = ease(Math.abs(2 * p - 1));
+		const wide = LARGER * v.dw * kx;
+		const high = LARGER * house.sky * v.dh * ky;
+		// while the pictures come up (a < 1) the two together cover no more than the land does
+		const under = (a * (1 - second)) / Math.max(1e-6, 1 - a * second);
+		for (const [q, w] of second > 0.996 ? [[frac(p + 0.5), a]] : [[p, under], [frac(p + 0.5), a * second]]) {
+			if (w < 0.004) continue;
+			const left = (v.ox + (0.5 - LARGER / 2 + (0.5 - q) * REACH) * v.dw) * kx;
+			const up = (v.oy + house.sky * v.dh) * ky - high;
+			ctx.globalAlpha = w;
+			ctx.drawImage(s, ((x0 - left) / wide) * s.width, (-up / high) * s.height, ((x1 - x0) / wide) * s.width, (foot / high) * s.height, x0, 0, x1 - x0, foot);
+		}
+		ctx.globalAlpha = a;
+	};
+
+	/** a weather's part of the frame, from one column to another */
+	const pane = ({ sky, x0, x1 }: Part, a: number) => {
+		const l = field[sky];
+		if (!l || x1 <= x0) return;
+		heaven(sky, x0, x1, a);
+		ctx.drawImage(l.c, x0, 0, x1 - x0, l.c.height, x0, top, x1 - x0, l.c.height);
+	};
+
+	/** a soft edge of shade, from `x` out to `x + r` */
+	const shade = (x: number, r: number, a: number) => {
+		if (a < 0.01) return;
 		const g = ctx.createLinearGradient(x, 0, x + r, 0);
-		g.addColorStop(0, `rgba(${SHADE}, ${0.42 * a})`);
-		g.addColorStop(0.4, `rgba(${SHADE}, ${0.14 * a})`);
+		g.addColorStop(0, `rgba(${SHADE}, ${a})`);
+		g.addColorStop(0.4, `rgba(${SHADE}, ${a * 0.33})`);
 		g.addColorStop(1, `rgba(${SHADE}, 0)`);
 		ctx.fillStyle = g;
 		ctx.fillRect(Math.min(x, x + r), 0, Math.abs(r), ctx.canvas.height);
 	};
 
+	// --- what comes down ----------------------------------------------------------------------------------------------------
+
+	/** drops and flakes, the far ones many and fine, the near ones few and soft: where along the top each sets out, where in
+	 *  its way it is, and how near it is among its own */
+	const drops: { x: number; y: number; z: number }[][] = [[], [], []];
+	/** what is near is out of focus: a drop and a flake to stamp */
+	let blots: readonly [HTMLCanvasElement, HTMLCanvasElement] | undefined;
+	const soft = () => {
+		if (blots || typeof document === 'undefined') return blots;
+		const [a, b] = [sheet(8, 96), sheet(48, 48)];
+		const [ca, cb] = [a.getContext('2d'), b.getContext('2d')];
+		if (!ca || !cb) return;
+		for (let x = 0; x < 8; x++) {
+			const g = ca.createLinearGradient(0, 0, 0, 96);
+			const k = Math.sin((Math.PI * (x + 0.5)) / 8) ** 2;
+			for (const [at, w] of [[0, 0], [0.5, 0.5], [0.88, 1], [1, 0]]) g.addColorStop(at, `rgba(236, 241, 245, ${k * w})`);
+			ca.fillStyle = g;
+			ca.fillRect(x, 0, 1, 96);
+		}
+		const g = cb.createRadialGradient(24, 24, 0, 24, 24, 24);
+		for (const [at, w] of [[0, 1], [0.35, 0.92], [0.65, 0.42], [0.85, 0.1], [1, 0]]) g.addColorStop(at, `rgba(255, 255, 255, ${w})`);
+		cb.fillStyle = g;
+		cb.fillRect(0, 0, 48, 48);
+		return (blots = [a, b]);
+	};
+
 	/** where the drops meet the water: rings that open and are gone, flat as the lawn is seen */
-	const rings = () => {
+	const rings = (much: number) => {
 		const v = view!;
 		const line = WATER[frame];
 		ctx.lineWidth = 0.9;
@@ -328,132 +485,198 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			const deep = 0.2 + 0.6 * frac(i * 0.31 + Math.floor(turns) * 0.43);
 			// no wider than the water is there
 			const r = Math.min(v.dw * 0.0125, (near - far) * v.dh * 2.4) * (0.6 + 0.4 * deep) * (1 - (1 - p) ** 2);
-			ctx.strokeStyle = `rgba(226, 235, 241, ${0.55 * (1 - p) ** 1.4})`;
+			ctx.strokeStyle = `rgba(226, 235, 241, ${0.55 * much * (1 - p) ** 1.4})`;
 			ctx.beginPath();
 			ctx.ellipse(v.ox + x * v.dw, v.oy + (far + (near - far) * deep) * v.dh, r, r * 0.21, 0, 0, Math.PI * 2);
 			ctx.stroke();
 		}
 	};
 
+	/** the water on the lawn, once a day's rain has come (`much`, 0–1) */
+	const puddle = (much: number, a: number) => {
+		const im = water.img();
+		if (!im || much < 0.01) return;
+		const v = view!;
+		const [kx, ky] = [ctx.canvas.width / v.W, ctx.canvas.height / v.H];
+		const [l, t, r, b] = house.water;
+		const box = [(v.ox + l * v.dw) * kx, (v.oy + t * v.dh) * ky, (r - l) * v.dw * kx, (b - t) * v.dh * ky] as const;
+		if (!pond) {
+			pond = sheet(Math.ceil(box[2]), Math.ceil(box[3]));
+			const c = pond.getContext('2d');
+			if (c) c.imageSmoothingQuality = 'high';
+			c?.drawImage(im, 0, 0, pond.width, pond.height);
+		}
+		ctx.globalAlpha = a * much;
+		ctx.drawImage(pond, ...box);
+		ctx.globalAlpha = a;
+	};
+
 	/** rain and snow come down only where it is raining and snowing */
-	const fall = (sky: number, where: readonly Rect[]) => {
+	const fall = (sky: number, parts: readonly Part[], wet: number, a: number) => {
+		const where = parts.filter((p) => p.sky === sky);
 		if (!where.length || !view) return;
 		const { W, H } = view;
 		const d = ctx.canvas.width / W;
+		const [streak, flake] = soft() ?? [];
 		ctx.save();
 		ctx.beginPath();
-		for (const [x0, x1, y0, y1] of where) ctx.rect(x0, y0, x1 - x0, y1 - y0);
+		for (const { x0, x1 } of where) ctx.rect(x0, 0, x1 - x0, ctx.canvas.height);
 		ctx.clip();
+		if (sky === RAIN) puddle(wet, a);
 		ctx.setTransform(d, 0, 0, d, 0, 0);
 		if (sky === RAIN) {
-			rings();
-			// three depths: far drops short, fine and dense, near ones long, fast and faint
+			if (wet > 0.3 && water.img()) rings((wet - 0.3) / 0.7);
 			for (let g = 0; g < 3; g++) {
-				ctx.beginPath();
-				for (let i = g; i < drops.length; i += 3) {
-					const p = drops[i];
-					const z = (g + p.z) / 3;
-					const len = 9 + 40 * z * z;
+				if (g < 2) ctx.beginPath();
+				for (const p of drops[g]) {
+					const len = [8 + 5 * p.z, 20 + 12 * p.z, 60 + 46 * p.z][g];
 					const way = H + len;
-					const turns = p.y + (clock * (620 + 900 * z)) / way;
-					const x = frac(p.x + Math.floor(turns) * 0.618034) * (W + 20) - 4;
+					const turns = p.y + (clock * [520 + 160 * p.z, 860 + 260 * p.z, 1500 + 420 * p.z][g]) / way;
+					const x = frac(p.x + Math.floor(turns) * 0.618034) * (W + 30) - 8;
 					const y = frac(turns) * way - len;
-					ctx.moveTo(x + len * 0.11, y);
-					ctx.lineTo(x, y + len);
+					if (g < 2) {
+						ctx.moveTo(x + len * 0.11, y);
+						ctx.lineTo(x, y + len);
+					} else if (streak) {
+						ctx.save();
+						ctx.transform(1, 0, -0.11, 1, x, y);
+						ctx.globalAlpha = a * (0.15 + 0.1 * p.z);
+						ctx.drawImage(streak, 0, 0, 2.4 + 1.8 * p.z, len);
+						ctx.restore();
+					}
 				}
-				ctx.lineWidth = [0.7, 0.95, 1.3][g];
-				ctx.strokeStyle = `rgba(232, 238, 243, ${[0.3, 0.24, 0.17][g]})`;
+				if (g > 1) continue;
+				ctx.lineWidth = [0.55, 0.9][g];
+				ctx.strokeStyle = `rgba(232, 238, 243, ${[0.3, 0.26][g]})`;
 				ctx.stroke();
 			}
-		} else {
-			const [top, foot] = HOUSES[frame].map((y) => view!.oy + y * view!.dh);
-			for (const p of drops) {
-				const r = 0.55 + 1.75 * p.z * p.z;
-				const way = H + 12;
-				const turns = p.y + (clock * (20 + 52 * p.z)) / way;
-				const y = frac(turns) * way - 6;
-				const x = frac(p.x + Math.floor(turns) * 0.618034) * (W + 20) - 10 + Math.sin(clock * (0.5 + p.x) + p.y * 40) * (3 + 9 * p.z);
-				// pale before the walls and the windows, a soft grey before the bright sky and the snow
-				const w = ease((y - top) / 40) * (1 - ease((y - foot + 20) / 40));
-				ctx.fillStyle = `rgba(${Math.round(138 + 117 * w)}, ${Math.round(149 + 106 * w)}, ${Math.round(163 + 92 * w)}, ${0.34 + 0.5 * w})`;
-				ctx.beginPath();
-				ctx.arc(x, y, r, 0, Math.PI * 2);
-				ctx.fill();
-			}
+		} else if (flake) {
+			for (let g = 0; g < 3; g++)
+				for (const p of drops[g]) {
+					const r = [0.9 + 0.5 * p.z, 1.6 + 0.9 * p.z, 3.4 + 2.6 * p.z][g];
+					const way = H + 24;
+					const turns = p.y + (clock * [19 + 9 * p.z, 34 + 14 * p.z, 66 + 26 * p.z][g]) / way;
+					const y = frac(turns) * way - 12;
+					const x = frac(p.x + Math.floor(turns) * 0.618034) * (W + 30) - 15 + Math.sin(clock * (0.45 + 0.8 * p.x) + p.y * 40) * [3, 6, 11][g];
+					ctx.globalAlpha = a * [0.62, 0.8, 0.5][g];
+					ctx.drawImage(flake, x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2);
+				}
 		}
 		ctx.restore();
 	};
 
-	/** the words' sizes and their distance from the frame's sides and top, CSS px */
+	// --- the words ------------------------------------------------------------------------------------------------------------
+
+	/** the words' sizes, their distance from the frame's side, and their lines (baselines), CSS px */
 	const type = () => {
 		const { W, H } = view!;
-		return { big: Math.round(clamp(W * 0.043, 23, 48)), small: W < 520 ? 13 : 15, day: Math.round(clamp(W * 0.021, 15, 22)), side: clamp(W * 0.017, 8, 20), top: clamp(H * 0.055, 14, 52) };
+		const day = Math.round(clamp(W * 0.021, 16, 21));
+		const small = W < 520 ? 13 : 15;
+		const big = Math.round(clamp(W * 0.031, 22, 34));
+		const first = Math.round(clamp(H * 0.045, 13, 38) + day * 0.76);
+		const name = first + Math.round(day * 1.2 + small * 1.05);
+		return { day, small, big, side: Math.round(clamp(W * 0.017, 10, 20)), first, name, share: name + Math.round(big * 0.98 + 2) };
 	};
 
-	/** each weather's name and chance, in its own sky; `xs` its sides (canvas px), `share` its runs of `n`: the number goes
-	 *  with the side as it moves, and says all or none only when it is */
-	const chances = (xs: readonly number[], share: readonly number[], n: number, a: number) => {
-		const d = ctx.canvas.width / view!.W;
-		const { big, small, side, top } = type();
+	/** which weathers' skies are dark enough behind the words for white ones: read off the skies, once for a box */
+	const read = () => {
+		if (!view || !air.every(Boolean)) return;
+		const { first, day, share } = type();
+		const c = sheet(24, 2);
+		const cc = c.getContext('2d', { willReadFrequently: true });
+		if (!cc) return;
+		const high = LARGER * house.sky * view.dh;
+		const up = view.oy + house.sky * view.dh - high;
+		SKIES.forEach((_, i) => {
+			const s = air[i]!;
+			const y0 = clamp((first - day - up) / high);
+			const y1 = clamp((share - up) / high);
+			try {
+				cc.drawImage(s, s.width * 0.08, y0 * s.height, s.width * 0.84, Math.max(1, (y1 - y0) * s.height), 0, 0, 24, 2);
+				const px = cc.getImageData(0, 0, 24, 2).data;
+				let sum = 0;
+				for (let k = 0; k < px.length; k += 4) sum += [0.2126, 0.7152, 0.0722].reduce((l, w, j) => l + w * (px[k + j] / 255) ** 2.2, 0);
+				// where ink and white stand out alike
+				dark[i] = sum / (px.length / 4) < 0.185;
+			} catch {
+				// the picture may not be read: the rain's words stay white
+			}
+		});
+		drop(c);
+	};
+
+	/** each weather's name and chance, in its own sky; `sides` its sides (canvas px) and `xs` the same in runs: the words go
+	 *  with the side as it moves, and are there for the forecasts in which the weather comes to rest wide enough to carry them */
+	const chances = (sides: readonly number[], { share, xs }: ReturnType<typeof bordersOf>, { counts }: Plan, n: number, t: number, a: number) => {
+		const { W } = view!;
+		const d = ctx.canvas.width / W;
+		const { big, small, side, name, share: line } = type();
+		const i = NEW.filter((at) => t >= at).length;
 		ctx.save();
 		ctx.setTransform(d, 0, 0, d, 0, 0);
 		for (let k = 0; k < SKIES.length; k++) {
-			const part = (100 * share[k]) / n;
-			const chance = `${part > 100 - 1e-6 ? 100 : clamp(Math.round(part), part > 1e-6 ? 1 : 0, 99)}%`;
 			ctx.font = NAME(small);
-			const w1 = ctx.measureText(NAMES[k][lang]).width;
+			const long = ctx.measureText(NAMES[k][lang]).width;
 			ctx.font = SHARE(big);
-			const w2 = ctx.measureText(chance).width;
-			// only while its weather is wide enough to carry it
-			const free = (xs[k + 1] - xs[k]) / d - side * 1.5 - Math.max(w1, w2);
-			const on = a * clamp(1 + free / 14);
+			const fits = (f: number) => (counts[f][k] * W) / n >= side * 1.45 + Math.max(long, ctx.measureText(counts[f][k] === n ? '100%' : '48%').width);
+			const now = fits(i);
+			const was = i ? fits(i - 1) : now;
+			const since = i ? t - NEW[i - 1] : Infinity;
+			const on = a * (now && was ? 1 : now ? ease((since - SPREAD) / 0.6) : was ? 1 - ease(since / 0.35) : 0);
 			if (on < 0.01) continue;
-			const x = xs[k] / d + side;
-			ctx.fillStyle = `rgba(${k === RAIN ? PAPER : INK}, ${(k === RAIN ? 0.96 : 0.9) * on})`;
-			ctx.fillText(chance, x - big * 0.04, top + small + big * 0.98);
+			// by twos (a run of fifty is two in a hundred), counted between its sides, so that the four always make a hundred
+			const [from, to] = [xs[k], xs[k + 1]].map((v) => Math.round((v * 50) / n));
+			const chance = `${share[k] > n - 1e-6 ? 100 : clamp(2 * (to - from), 2, 98)}%`;
+			const x = sides[k] / d + side;
+			ctx.fillStyle = `rgba(${dark[k] ? PAPER : INK}, ${0.98 * on})`;
+			ctx.fillText(chance, x - big * 0.045, line);
 			ctx.font = NAME(small);
-			ctx.fillText(NAMES[k][lang], x, top + small * 0.86);
+			ctx.fillText(NAMES[k][lang], x, name);
 		}
 		ctx.restore();
 	};
 
-	/**
-	 * How far ahead the day in the picture is, on the lawn at the left: in white, the corner a little darker under it, and in
-	 * ink where snow lies (`snow`). It is there while the picture rests and while the chances stand, and gone while the
-	 * strips are on their way.
-	 */
-	const ahead = (t: number, snow: readonly Rect[], a: number) => {
-		const on = t < NAMED ? 1 - ease((t - PART[0]) / 0.4) : ease((t - NAMED) / 0.5) * NEW.reduce((k, at) => k * clamp(Math.abs(t - at) / 0.16), 1);
-		if (on * a < 0.01) return;
-		const { W, H } = view!;
-		const d = ctx.canvas.width / W;
-		const { day, side } = type();
-		const words = AHEAD[t < NAMED ? 3 : NEW.filter((at) => t >= at).length][lang];
+	/** how far ahead the day in the picture is, at the top left: ink or white, as each sky behind it asks for */
+	const ahead = (t: number, parts: readonly Part[], a: number) => {
+		if (a < 0.01) return;
+		const d = ctx.canvas.width / view!.W;
+		const { day, side, first } = type();
+		const i = CALLS.filter((c) => t >= c.at).length;
+		const now = i ? CALLS[i - 1] : undefined;
+		const p = now ? ease((t - now.at) / now.fade) : 1;
+		const words: [string, number][] = [[AHEAD[now?.days ?? 0][lang], p]];
+		if (p < 1) words.push([AHEAD[i > 1 ? CALLS[i - 2].days : 0][lang], 1 - p]);
 		ctx.font = NAME(day);
-		const long = ctx.measureText(words).width;
-		for (const white of [true, false]) {
+		const end = (side + Math.max(...words.map(([w]) => ctx.measureText(w).width)) + 2) * d;
+		const over = parts.filter((q) => q.x0 < end && dark[q.sky]);
+		for (const white of [false, true]) {
+			if (white && !over.length) continue;
 			ctx.save();
 			ctx.beginPath();
-			if (white) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
-			for (const [x0, x1, y0, y1] of snow) ctx.rect(x0, y0, x1 - x0, y1 - y0);
+			if (!white) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+			for (const { x0, x1 } of over) ctx.rect(x0, 0, x1 - x0, ctx.canvas.height);
 			ctx.clip('evenodd');
 			ctx.setTransform(d, 0, 0, d, 0, 0);
-			if (white) {
-				// the corner a little darker, as a lens leaves it
-				const r = long + day * 8;
-				const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-				for (const [at, k] of [[0, 1], [0.25, 0.9], [0.5, 0.6], [0.75, 0.2], [0.9, 0.04], [1, 0]]) g.addColorStop(at, `rgba(${SHADE}, ${0.4 * k * on * a})`);
-				ctx.save();
-				ctx.translate(0, H);
-				ctx.scale(1, (day * 7.5) / r);
-				ctx.fillStyle = g;
-				ctx.fillRect(0, -r, r, r);
-				ctx.restore();
+			for (const [w, k] of words) {
+				ctx.fillStyle = `rgba(${white ? PAPER : INK}, ${0.98 * k * a})`;
+				ctx.fillText(w, side, first);
 			}
-			ctx.fillStyle = `rgba(${white ? PAPER : INK}, ${(white ? 0.98 : 0.9) * on * a})`;
-			ctx.fillText(words, side, H - side - day * 0.2);
 			ctx.restore();
 		}
+	};
+
+	// --- one moment -----------------------------------------------------------------------------------------------------------
+
+	/** how the shutters stand (`dress`): they change once a forecast has settled, if it asks for it */
+	const shutters = (t: number, before: Plan, now: Plan) => {
+		let shut = before.shut[before.shut.length - 1];
+		for (let i = 0; i < SETTLED.length && t >= SETTLED[i]; i++) {
+			if (now.shut[i] === shut) continue;
+			const g = Math.round(((t - SETTLED[i]) / SHUT) * 1000) / 1000;
+			if (g < 1) return now.shut[i] ? g : -Math.max(g, 0.001);
+			shut = now.shut[i];
+		}
+		return shut ? 1 : 0;
 	};
 
 	const draw = () => {
@@ -466,83 +689,110 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			ctx.restore();
 			return;
 		}
-		ctx.globalAlpha = ease(veil);
+		const alpha = ease(veil);
+		ctx.globalAlpha = alpha;
 		ctx.textBaseline = 'alphabetic';
 		ctx.textAlign = 'left';
-		room = type().top - 4;
+		// going up, the stage grows from the middle of its top: the words stay under its edge, and off its left side
+		const { first, day, side } = type();
+		const half = view.W / 2;
+		room = Math.max(0, Math.min(first - day - 4, view.H * ((half - side * 0.5) / Math.max(1, half - side) - 1)));
 		const days = Math.floor(clock / CYCLE);
 		const t = clock - days * CYCLE;
 		const n = view.W < 520 ? 25 : 50;
-		const { today, runs, over } = plan(days % DAYS.length, n);
+		const now = plan(days % DAYS.length, n);
+		const before = plan((days + DAYS.length - 1) % DAYS.length, n);
+		const { today, runs, over } = now;
 		const at = (x: number) => Math.round((x * W) / n);
-		/** where it rains and snows now */
-		const wet: Record<number, Rect[]> = { [RAIN]: [], [SNOW]: [] };
-		const lie = (sky: number, r: Rect) => {
-			if (r[1] > r[0] && r[3] > r[2]) wet[sky]?.push(r);
-		};
-		const { share, xs } = bordersOf(runs, t);
-		const sides = xs.map(at);
+		const borders = bordersOf(runs, t);
+		const sides = borders.xs.map(at);
+		const shut = shutters(t, before, now);
 
-		if (t < PART[0]) {
-			pane(today, [0, W, 0, H]);
-			lie(today, [0, W, 0, H]);
-		} else if (t < SORT) {
+		/** what stands where, and the shades on it: [from, how far, how dark] */
+		const parts: Part[] = [];
+		const put = (sky: number, x0: number, x1: number) => {
+			if (x1 <= x0) return;
+			const last = parts[parts.length - 1];
+			if (last && last.sky === sky && last.x1 === x0) last.x1 = x1;
+			else parts.push({ sky, x0, x1 });
+		};
+		const shades: [number, number, number][] = [];
+		const turned: [number, number, number][] = [];
+		if (t < PART[0]) put(today, 0, W);
+		else if (t < SORT) {
 			for (const r of runs) {
 				const [x0, x1] = [at(r.seat), at(r.seat + 1)];
 				let i = r.path.length - 1;
 				while (i > 0 && r.path[i].at > t) i--;
-				const now = r.path[i].sky;
-				const since = i ? t - r.path[i].at : Infinity;
-				if (since >= TURN + FOOT) {
-					pane(now, [x0, x1, 0, H]);
-					lie(now, [x0, x1, 0, H]);
+				const q = i ? (Math.PI / 2) * ease((t - r.path[i].at) / TURN) : Math.PI / 2;
+				if (q > Math.PI / 2 - 1e-3) {
+					put(r.path[i].sky, x0, x1);
 					continue;
 				}
-				const was = r.path[i - 1].sky;
-				const [done, begun] = twist(was, now, x0, x1, since);
-				lie(now, [x0, x1, 0, done]);
-				lie(was, [x0, x1, begun, H]);
+				// a square post that turns a quarter: both its sides are seen, each the narrower and the darker the more it is turned away
+				const [c, s] = [Math.cos(q), Math.sin(q)];
+				const x = Math.round(x0 + ((x1 - x0) * c) / (c + s));
+				put(r.path[i - 1].sky, x0, x);
+				put(r.path[i].sky, x, x1);
+				const k = W / view.W;
+				turned.push([x0, x, 0.34 * (1 - c) * clamp((x - x0) / k / 6)], [x, x1, 0.36 * (1 - s) * clamp((x1 - x) / k / 6)]);
 			}
 		} else if (t < SORTED) {
-			// today shows between the strips while they are on their way
-			pane(today, [0, W, 0, H]);
-			const own = new Uint8Array(W).fill(today);
-			for (const r of over) {
+			// under the strips on their way the weathers already stand side by side
+			for (let k = 0; k < SKIES.length; k++) shown.fill(k, sides[k], sides[k + 1]);
+			whose.fill(255);
+			const up = new Float32Array(n);
+			const order = new Uint8Array(256);
+			over.forEach((r, i) => {
 				const k = clamp((t - SORT - (LAG * r.seat) / n) / SLIDE);
-				const [x0, x1] = [0, 1].map((e) => Math.round(at(r.seat + e) + (at(r.rank + e) - at(r.seat + e)) * glide(k)));
-				const up = Math.sin(Math.PI * k) * clamp(Math.abs(r.rank - r.seat) / 4);
-				shadow(x0, -1, up);
-				shadow(x1, 1, up);
-				pane(r.seen[0], [x0, x1, 0, H]);
-				own.fill(r.seen[0], Math.max(0, x0), Math.max(0, x1));
-			}
-			for (let x = 0, from = 0; x <= W; x++) {
-				if (x < W && own[x] === own[from]) continue;
-				lie(own[from], [from, x, 0, H]);
-				from = x;
+				const [x0, x1] = [0, 1].map((e) => clamp(Math.round(at(r.seat + e) + (at(r.rank + e) - at(r.seat + e)) * ease(k)), 0, W));
+				up[r.seat] = Math.sin(Math.PI * k) * clamp(Math.abs(r.rank - r.seat) / 4);
+				order[r.seat] = i + 1;
+				shown.fill(r.seen[0], x0, x1);
+				whose.fill(r.seat, x0, x1);
+			});
+			for (let x = 1, from = 0; x <= W; x++) {
+				if (x < W && whose[x] === whose[x - 1] && shown[x] === shown[x - 1]) continue;
+				if (x === W || shown[x] !== shown[x - 1]) {
+					put(shown[from], from, x);
+					from = x;
+					if (x === W) continue;
+					// the one above throws a shade on the other
+					const left = order[whose[x - 1]] > order[whose[x]];
+					shades.push([x, (left ? 3 : -3) * (W / view.W), 0.22 * (up[left ? whose[x - 1] : whose[x]] ?? 0)]);
+				}
 			}
 		} else {
-			for (let k = 0; k < SKIES.length; k++) {
-				const r: Rect = [sides[k], sides[k + 1], 0, H];
-				pane(k, r);
-				lie(k, r);
-			}
+			for (let k = 0; k < SKIES.length; k++) put(k, sides[k], sides[k + 1]);
 			// a weather that grows goes over the one that gives way
 			const [soon, late] = [0.05, -0.05].map((e) => bordersOf(runs, t + e).xs);
 			for (let k = 1; k < SKIES.length; k++) {
 				const pace = (soon[k] - late[k]) / n;
-				if (sides[k] > 0 && sides[k] < W) shadow(sides[k], Math.sign(pace), clamp(Math.abs(pace) * 22));
+				if (sides[k] > 0 && sides[k] < W) shades.push([sides[k], Math.sign(pace) * 8 * (W / view.W), 0.34 * clamp(Math.abs(pace) * 22)]);
 			}
 		}
-		fall(RAIN, wet[RAIN]);
-		fall(SNOW, wet[SNOW]);
-		if (t >= NAMED) chances(sides, share, n, ease((t - NAMED) / 0.5) * (1 - ease((t - HERE) / 0.6)) * ease(veil));
-		ahead(t, wet[SNOW], ease(veil));
+
+		for (const p of parts) {
+			dress(p.sky, shut);
+			pane(p, alpha);
+		}
+		for (const [x0, x1, a] of turned) {
+			if (a < 0.01 || x1 <= x0) continue;
+			ctx.fillStyle = `rgba(${SHADE}, ${a})`;
+			ctx.fillRect(x0, 0, x1 - x0, H);
+		}
+		for (const [x, r, a] of shades) shade(x, r, a);
+		// the day's rain leaves water on the lawn; it has run off by the time the runs have parted
+		const wet = Math.max(today === RAIN ? 1 - ease((t - PART[0] - 0.4) / 2) : 0, runs[0].seen[3] === RAIN ? ease((t - NEW[2] - 0.8) / 2.4) : 0);
+		fall(RAIN, parts, wet, alpha);
+		fall(SNOW, parts, 0, alpha);
+		if (t >= NAMED) chances(sides, borders, now, n, t, ease((t - NAMED) / 0.5) * (1 - ease((t - HERE) / 0.6)));
+		ahead(t, parts, 1);
 		ctx.restore();
 	};
 
 	if (typeof document !== 'undefined')
-		for (const f of [NAME(15), SHARE(40)])
+		for (const f of [NAME(15), SHARE(22), SHARE(30)])
 			document.fonts?.load(f, `0123456789% ${[...NAMES, ...AHEAD].map((x) => x[lang]).join('')}`).then(
 				() => calm && draw(),
 				() => {}
@@ -555,20 +805,27 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		resize(v) {
 			view = v;
 			SKIES.forEach((_, i) => lift(i));
-			const many = Math.round(clamp((v.W * v.H) / 1900, 130, 620));
-			while (drops.length < many) drops.push({ x: Math.random(), y: Math.random(), z: Math.random() });
-			drops.length = many;
+			drop(pond);
+			pond = undefined;
+			whose = new Uint8Array(ctx.canvas.width);
+			shown = new Uint8Array(ctx.canvas.width);
+			[1900, 5600, 24000].forEach((area, g) => {
+				const many = Math.round(clamp((v.W * v.H) / area, [90, 34, 9][g], [640, 220, 52][g]));
+				while (drops[g].length < many) drops[g].push({ x: Math.random(), y: Math.random(), z: Math.random() });
+				drops[g].length = many;
+			});
 			back.save();
 			back.setTransform(1, 0, 0, 1, 0, 0);
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
 			back.restore();
-			for (const p of plates) p.want(v, scaleOf(ctx.canvas, v));
+			for (const p of lands) p.want(v, scaleOf(ctx.canvas, v));
+			for (const p of [...skies, water, panels]) p.want();
 			draw();
 		},
 		frame(_t, dt) {
 			calm = false;
 			// the forecast waits for its photographs
-			if (!view || !sheets.every(Boolean)) return;
+			if (!view || !lay()) return;
 			clock += dt;
 			veil = Math.min(1, veil + dt / 0.5);
 			CLOCKS.set(ctx.canvas, clock);
@@ -586,6 +843,9 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		dispose() {
 			leaveAI(ctx.canvas, me);
 			SKIES.forEach((_, i) => lift(i));
+			for (const c of [...air, pond, ...(blots ?? [])]) drop(c);
+			air.fill(undefined);
+			pond = undefined;
 		}
 	};
 };

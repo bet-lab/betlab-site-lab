@@ -189,8 +189,8 @@ const every = (drawn: Partial<Record<Exclude<Trial, ''>, Text>>, a: Text): Recor
 	Object.fromEntries([['', a], ...TRIAL_LETTERS.map((l) => [l, drawn[l] ?? a])]) as Record<Trial, Text>;
 const PROB = {
 	a: {
-		en: 'Two white houses in a field on an overcast day, seen from one fixed point. The picture divides into upright strips, one for each run of a weather forecast, and strip by strip it turns to the weather that run brings: clear sky, cloud, rain or snow over the same houses. The strips then slide together by weather, so that each weather takes up as much of the picture as it is likely, with its chance written in its sky. As the day comes nearer the chances shift, one weather takes the whole picture, and from that day the next forecast sets out.',
-		ko: '흐린 날, 한자리에서 본 들판의 흰 집 두 채. 화면이 세로 조각으로 나뉩니다. 조각 하나가 날씨 예보의 계산 한 번이고, 조각마다 그 계산이 내놓은 날씨로 바뀝니다. 같은 집 위로 맑은 하늘, 구름, 비, 눈이 나란히 섭니다. 이어서 조각들이 같은 날씨끼리 모입니다. 그러면 날씨마다 일어날 확률만큼 화면을 차지하고, 그 하늘에 확률이 적힙니다. 그날이 가까워질수록 확률이 바뀌다가 한 날씨가 화면을 다 채웁니다. 그날에서 다음 예보가 다시 시작됩니다.'
+		en: 'Two white houses in a field, one view in four weathers at once. Clear sky, cloud, rain and snow stand side by side, each as wide as it is likely, with its name and chance written in its sky; above them stands how many days ahead the forecast looks. As the day comes nearer the widths shift, until one weather has the whole picture. When rain or snow is as likely as not, wooden shutters close over the windows of the houses. From that day the next forecast sets out: the picture divides into upright strips, one for each run of the forecast, every strip turns to the weather its run brings, and the strips slide together by weather.',
+		ko: '들판에 선 흰 집 두 채. 한자리에서 본 풍경 하나에 네 날씨가 함께 있습니다. 맑은 하늘, 구름, 비, 눈이 저마다 일어날 확률만큼 폭을 차지하고, 그 하늘에 이름과 확률이 적힙니다. 왼쪽 위에는 며칠 뒤의 예보인지 적힙니다. 그날이 가까워질수록 폭이 바뀌다가 한 날씨가 화면을 다 채웁니다. 비나 눈이 올 확률이 절반에 이르면 두 집의 창에 나무 덧문이 닫힙니다. 그날에서 다음 예보가 시작됩니다. 화면이 예보의 계산 수만큼 세로 조각으로 나뉘고, 조각마다 제 계산이 내놓은 날씨로 바뀐 뒤, 같은 날씨끼리 모입니다.'
 	}
 } satisfies Partial<Record<Trial, Text>>;
 

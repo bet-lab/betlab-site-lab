@@ -93,10 +93,15 @@
 		let W = 0;
 		let H = 0;
 
+		// whole px, never less than the stage: on a box of 390 × 491.48 the canvases would end a row of the screen's
+		// px above the photograph's foot
+		const whole = (x: number) => Math.max(1, Math.ceil(x - 0.01));
+
 		const size = () => {
-			const r = node.getBoundingClientRect();
-			W = Math.max(1, Math.round(r.width));
-			H = Math.max(1, Math.round(r.height));
+			// as it is laid out, whatever a transform further up makes of it on the screen
+			const s = getComputedStyle(node);
+			W = whole(parseFloat(s.width) || 0);
+			H = whole(parseFloat(s.height) || 0);
 			if (box.w !== W || box.h !== H) box = { w: W, h: H };
 			const d = devicePixelRatio || 1;
 			const bd = Math.min(d, air ? 1.25 : 2);
@@ -121,7 +126,10 @@
 				madeAs = `${layer}${trial}`;
 			}
 			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : fV));
-			if (calm.matches) painter.still();
+			if (calm.matches) {
+				painter.still();
+				room = painter.room ?? Infinity;
+			}
 		};
 
 		const tick = (t: number) => {
@@ -166,9 +174,10 @@
 		seen.observe(node);
 		let pending = 0;
 		const resized = new ResizeObserver(([e]) => {
-			if (gone) return;
-			const w = Math.round(e.contentRect.width);
-			const h = Math.round(e.contentRect.height);
+			// taken out of the page for a while (display: none): the canvases keep what they show
+			if (gone || !e.contentRect.width || !e.contentRect.height) return;
+			const w = whole(e.contentRect.width);
+			const h = whole(e.contentRect.height);
 			if (box.w !== w || box.h !== h) box = { w, h };
 			if (!painter) return;
 			cancelAnimationFrame(pending);
@@ -230,7 +239,8 @@
 		<img class="L" srcset={L.sky} {sizes} src={pic('sky-1200.webp')} alt="" width={FRAMES.L.w} height={FRAMES.L.h} loading={eager ? 'eager' : 'lazy'} decoding="async" />
 		<img class="V" src={pic('v-sky-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
 	</div>
-	<div class="ground" style:transform={rise}>
+	<!-- the photograph and the canvases share the painter's box (whole px), so that a drawing stays on what it is drawn on -->
+	<div class="ground" style:width={box.w ? `${box.w}px` : undefined} style:height={box.h ? `${box.h}px` : undefined} style:transform={rise}>
 		<canvas bind:this={back} class="back"></canvas>
 		<img
 			class="L"
