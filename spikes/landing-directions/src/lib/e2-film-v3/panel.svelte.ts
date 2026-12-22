@@ -23,6 +23,12 @@ export type PanelWay = '' | (typeof PANELS)[number];
 /** The attribute on <html> that carries the way for the CSS. */
 export const PANEL_ATTR = 'data-e2-panel';
 
+/** The attribute that says the opening was asked for by name (?open=…), and whether it keeps its own small panel
+ *  (`own`, keepsOwn below) or not (`named`). What stands beside such an opening is known once its scene runs; the
+ *  CSS leaves its picture and its words where they will be until then. */
+export const OPEN_ATTR = 'data-e2-open';
+const OWN_OPEN = /^j[5-9]/;
+
 export const panelLook = $state<{ way: PanelWay }>({ way: '' });
 
 export const panelOf = (search: string): PanelWay => {
@@ -34,20 +40,26 @@ export const readPanel = () => {
 	panelLook.way = panelOf(location.search);
 	if (panelLook.way) document.documentElement.setAttribute(PANEL_ATTR, panelLook.way);
 	else document.documentElement.removeAttribute(PANEL_ATTR);
+	const open = new URLSearchParams(location.search).get('open');
+	if (open) document.documentElement.setAttribute(OPEN_ATTR, OWN_OPEN.test(open) ? 'own' : 'named');
+	else document.documentElement.removeAttribute(OPEN_ATTR);
 };
 
 /** Leaving the site: the document is handed back without the way. */
-export const dropPanel = () => document.documentElement.removeAttribute(PANEL_ATTR);
+export const dropPanel = () => {
+	document.documentElement.removeAttribute(PANEL_ATTR);
+	document.documentElement.removeAttribute(OPEN_ATTR);
+};
 
 /** The head's own lines: the way on the document before anything is drawn. */
-export const EARLY_PANEL = `<script>(function(){var t=new URLSearchParams(location.search).get('panel');if(${JSON.stringify(PANELS)}.indexOf(t)>=0)document.documentElement.setAttribute('${PANEL_ATTR}',t)})()</script>`;
+export const EARLY_PANEL = `<script>(function(){var q=new URLSearchParams(location.search),d=document.documentElement,t=q.get('panel'),o=q.get('open');if(${JSON.stringify(PANELS)}.indexOf(t)>=0)d.setAttribute('${PANEL_ATTR}',t);if(o)d.setAttribute('${OPEN_ATTR}',${OWN_OPEN}.test(o)?'own':'named')})()</script>`;
 
 /** r: from this width up the panel has a corner of the picture to itself. */
 const wide = new MediaQuery('(min-width: 1200px)', false);
 
 /** An opening whose panel is drawn small in its own way (?open=j5…, j6…: ReadoutJ5 and those after it) and
  *  finds the people it marks by where that panel stands: no way moves it or changes it. */
-export const keepsOwn = (open: string, reading: Reading | null) => !!reading?.compact || /^j[5-9]/.test(open);
+export const keepsOwn = (open: string, reading: Reading | null) => !!reading?.compact || OWN_OPEN.test(open);
 
 /** The way one frame's panel stands now: r as the window has it, and as made (`''`) where it keeps its own. */
 export const standOf = (way: PanelWay, own = false): Exclude<PanelWay, 'r'> => (own ? '' : way === 'r' ? (wide.current ? 'g' : 'i') : way);

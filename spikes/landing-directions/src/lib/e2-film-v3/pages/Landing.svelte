@@ -180,6 +180,7 @@
 			<article
 				class="scene"
 				class:first={k === 0}
+				class:told={!!r}
 				class:banded={stand === 'c' && !!r?.rows.length}
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
@@ -443,6 +444,13 @@
 		:global(:root[data-e2-panel='r']) .first .words::before {
 			inset: -96px -150px -92px -120px;
 			background: radial-gradient(closest-side, rgb(11 15 19 / 0.28), rgb(11 15 19 / 0.2) 45%, rgb(11 15 19 / 0.07) 76%, rgb(11 15 19 / 0));
+		}
+		/* (an opening that keeps its own small panel stands under r as it was made, its words too) */
+		:global(:root[data-e2-panel='r'][data-e2-open='own']) .first .words::before {
+			content: none;
+		}
+		:global(:root[data-e2-panel='r'][data-e2-open='own']) .first .words :is(.t-page, .about) {
+			text-shadow: none;
 		}
 	}
 	.first .words {
@@ -804,7 +812,7 @@
 			bottom: calc(var(--lying, 96px) + 10px);
 		}
 		/* the opening's words, on the frame's whole width, stand a little higher, clear of what rises into its sky */
-		:global(:root[data-e2-panel='r']) .first .low {
+		:global(:root[data-e2-panel='r']:not([data-e2-open='own'])) .first .low {
 			top: clamp(100px, 11.6vh, 140px);
 		}
 	}
@@ -812,6 +820,13 @@
 	@media (max-width: 900px) and (orientation: portrait) {
 		:global(:root[data-e2-panel='r']) .pic {
 			flex-grow: 1;
+		}
+	}
+	/* An opening asked for by name may have a panel, known once it runs. On a phone, where the panel takes a third
+	   of the height, its frame keeps the height it starts from until then, rather than grow and give most of it back. */
+	@media (max-width: 599px) and (orientation: portrait) {
+		:global(:root[data-e2-open]) .scene.first:not(.told) .pic {
+			flex-grow: 0;
 		}
 	}
 	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */
