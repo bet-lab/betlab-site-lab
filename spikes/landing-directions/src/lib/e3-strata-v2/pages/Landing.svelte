@@ -443,11 +443,13 @@
 			#000 calc(var(--hl) + min(var(--up), 44px))
 		);
 		mask-image: var(--fade);
+		/* the ring of a focused item stands 5px out at the sides of the column: the mask leaves it whole */
+		mask-clip: no-clip;
 	}
 	@supports (mask-border-source: none) {
 		.side.up {
 			mask-image: none;
-			mask-border: var(--fade) 0 fill;
+			mask-border: var(--fade) 0 fill / 0 / 0 8px;
 		}
 	}
 	/* in a very low window the words rise a shorter way, so a link that fits still fits on its way in */
