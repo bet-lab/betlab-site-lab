@@ -118,6 +118,8 @@ export type Painter = {
 	frame(t: number, dt: number): void;
 	/** a still composition, for readers who ask for less motion */
 	still(): void;
+	/** px between the frame's top and the highest words drawn last: the buildings go up no further than this */
+	readonly room?: number;
 	/** another painter has the canvases now, or none: nothing is drawn on them any more */
 	dispose?(): void;
 };

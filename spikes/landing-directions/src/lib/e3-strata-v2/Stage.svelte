@@ -62,8 +62,11 @@
 	const band = $derived(layer === 'line' ? undefined : (own?.keep ?? keep[id]));
 	/** the sky moves no further than it reaches past the stage (.sky below) */
 	const slide = $derived(box.h ? Math.min(drift, box.h * 0.09) : drift);
-	/** the buildings going up are drawn that much larger from their top, so their foot stays at the stage's */
-	const rise = $derived(lift ? `translate3d(0, ${lift}px, 0) scale(${1 + (box.h ? Math.abs(lift) / box.h : 0)})` : undefined);
+	/** the buildings going up carry their drawing's words along, but never past the frame's top */
+	let room = $state(Infinity);
+	const up = $derived(Math.max(lift, -room));
+	/** and they are drawn that much larger from their top, so their foot stays at the stage's */
+	const rise = $derived(up ? `translate3d(0, ${up}px, 0) scale(${1 + (box.h ? Math.abs(up) / box.h : 0)})` : undefined);
 	const fL = $derived(fit(box.w, box.h, 'L', own?.focus?.L ?? at ?? focus[id].L, band?.L));
 	const fV = $derived(fit(box.w, box.h, 'V', (own?.focus ?? focus[id]).V, band?.V));
 
@@ -135,6 +138,7 @@
 			const dt = Math.min(0.05, last ? (t - last) / 1000 : 1 / 60);
 			last = t;
 			painter.frame(t / 1000, dt);
+			room = painter.room ?? Infinity;
 			loop();
 		};
 		const loop = () => {

@@ -108,6 +108,8 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 	let samples: { x: number; y: number; q: number }[] = [];
 	/** the picture stands still: nothing draws it again by itself */
 	let resting = false;
+	/** the top of the highest name (names) */
+	let room = Infinity;
 
 	const build = (v: View) => {
 		band = Math.max(9, Math.min(22, v.dw * 0.015));
@@ -171,6 +173,7 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 			ctx.fillText(label, x, y);
 			below = [x, y - up];
 		}
+		room = Math.max(0, below[1]);
 	};
 
 	const trace = () => {
@@ -229,6 +232,9 @@ export const makeExergy: MakePainter = ({ front: ctx, frame, lang }) => {
 	);
 
 	return {
+		get room() {
+			return room;
+		},
 		resize(v) {
 			view = v;
 			build(v);

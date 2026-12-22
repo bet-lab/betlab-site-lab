@@ -431,4 +431,9 @@
 			column-gap: 16px;
 		}
 	}
+	@media (max-width: 300px) {
+		.more a {
+			grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+		}
+	}
 </style>
