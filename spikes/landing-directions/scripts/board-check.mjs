@@ -14,6 +14,12 @@
 //
 //   node scripts/board-check.mjs [--media <dir>]… [--no-media] [--project <id>]…
 //
+//   node scripts/board-check.mjs --deployed [--server <address>] [--project <id>]… [--one-line]
+//
+// looks at the preview instead: the pages deployed there that no board leads to, and the names left in
+// the saved boards (scripts/board/deployed.mjs). It only tells, and exits 0. --one-line gives just the
+// number of pages, for the deploy (serve/deploy.mjs).
+//
 // Media files are not in git. They are looked for, at the paths they have under static/, in each
 // --media folder, in this checkout's static/, and in the preview's media/ and build/ folders
 // (SPIKE_PREVIEW, or its usual place under the home folder). A media folder that none of these has
@@ -25,7 +31,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, mediaRoots, refLengths, root } from './board/lib.mjs';
+import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, mediaRoots, refLengths, root, serverOf } from './board/lib.mjs';
+import { reportDeployed } from './board/deployed.mjs';
 
 let opts;
 try {
@@ -34,6 +41,9 @@ try {
 			media: { type: 'string', multiple: true },
 			'no-media': { type: 'boolean' },
 			project: { type: 'string', multiple: true },
+			deployed: { type: 'boolean' },
+			server: { type: 'string' },
+			'one-line': { type: 'boolean' },
 			help: { type: 'boolean', short: 'h' }
 		}
 	}).values;
@@ -42,7 +52,7 @@ try {
 	opts = { help: true, failed: true };
 }
 if (opts.help) {
-	console.log('usage: node scripts/board-check.mjs [--media <dir>]… [--no-media] [--project <id>]…');
+	console.log('usage: node scripts/board-check.mjs [--media <dir>]… [--no-media] [--project <id>]…\n       node scripts/board-check.mjs --deployed [--server <address>] [--project <id>]… [--one-line]');
 	process.exit(opts.failed ? 2 : 0);
 }
 
@@ -67,6 +77,12 @@ for (const x of exceptions)
 	}
 
 const { registry, shared } = await hubRegistry();
+const projects = registry.flatMap((k) => k.projects.map((p) => ({ kind: k.id, entry: p })));
+const wanted = opts.project?.length ? projects.filter((p) => opts.project.includes(p.entry.id)) : projects;
+if (opts.deployed) {
+	await reportDeployed({ projects: wanted, shared, exceptions, server: serverOf(opts.server), oneLine: opts['one-line'] });
+	process.exit(0);
+}
 const refLength = await refLengths();
 const { compareGroups } = await load('src/lib/compare/registry.ts');
 const manifest = new Set(JSON.parse(readFileSync(join(root, 'media-manifest.json'), 'utf8')));
@@ -94,8 +110,6 @@ function miss(project, slug, check, what) {
 
 const lines = [];
 const out = (s = '') => lines.push(s);
-const projects = registry.flatMap((k) => k.projects.map((p) => ({ kind: k.id, entry: p })));
-const wanted = opts.project?.length ? projects.filter((p) => opts.project.includes(p.entry.id)) : projects;
 for (const id of opts.project ?? []) if (!projects.some((p) => p.entry.id === id)) out(`registry.ts에 없는 프로젝트: ${id}`);
 const onAnyBoard = new Set();
 

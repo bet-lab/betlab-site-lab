@@ -525,6 +525,9 @@ if (opts.build) {
 	if (opts.check && fs.existsSync(path.join(app, 'scripts', 'board-check.mjs'))) {
 		const r = spawnSync('node', ['scripts/board-check.mjs', '--media', path.join(home, 'media')], { cwd: app, encoding: 'utf8' });
 		if (r.status !== 0) console.log(`\nnote: board-check finds registration gaps (not a stop):\n${(r.stdout + r.stderr).trim().split('\n').slice(-30).join('\n')}\n`);
+		// Pages already in the preview that no board leads to, from whichever checkout: how many, on one line.
+		const d = spawnSync('node', ['scripts/board-check.mjs', '--deployed', '--one-line'], { cwd: app, encoding: 'utf8', env: { ...process.env, SPIKE_PREVIEW: home } });
+		if (d.stdout?.trim()) console.log(`note: ${d.stdout.trim()}`);
 	}
 } else {
 	let stamp = null;
