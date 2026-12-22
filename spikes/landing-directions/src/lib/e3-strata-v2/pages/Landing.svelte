@@ -10,7 +10,7 @@
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
 	import { NARROW, say } from '../lines.js';
-	import { sceneOf } from '../scenes.js';
+	import { FRAME_SIZES, sceneOf } from '../scenes.js';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -241,7 +241,7 @@
 					id={sceneOf[topic.id]}
 					label={shown(k) ? labelOf(sceneOf[topic.id], site.trials[sceneOf[topic.id]])[lang] : undefined}
 					live={liveArea(k)}
-					sizes="(max-aspect-ratio: 1/1) 100vw, 67vw"
+					sizes={FRAME_SIZES}
 					trial={site.trials[sceneOf[topic.id]]}
 					drift={calm ? 0 : (s - (START + k * STEP + WIPE)) * 34 + next * 30}
 					lift={calm ? 0 : -next * 18}
@@ -505,6 +505,7 @@
 		max-width: 11em;
 	}
 	.say p {
+		text-wrap: balance;
 		margin-top: 18px;
 		max-width: 22em;
 		font-size: 18px;
@@ -761,10 +762,11 @@
 	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5), (max-width: 559px) {
 		.scroll {
 			--ft: calc(var(--head) + 2px);
-			--fr: var(--gut);
+			/* from edge to edge, as it runs to the window's edges beside the words */
+			--fr: 0px;
 			/* the words under the frame keep at least room for a name, its sentence, a link and the index */
-			--fb: max(37svh, 240px);
-			--fl: var(--gut);
+			--fb: max(33svh, 240px);
+			--fl: 0px;
 			--wt: calc(100svh - var(--fb) + 20px);
 		}
 		.hero {
@@ -849,6 +851,102 @@
 		}
 		.area .act {
 			margin-top: 6px;
+		}
+	}
+	/* the frame on top in a window with room beside a name (a foldable opened, a tablet upright): the name
+	   on the left, its sentence and the link on the right, the areas' names under the index's lines. The
+	   words' box is as tall as they are and no taller, so the picture has the rest of the window */
+	@media (min-width: 680px) and (min-height: 441px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 441px) and (max-aspect-ratio: 7/5) {
+		.scroll {
+			--fb: 230px;
+			--wt: calc(100svh - var(--fb) + 26px);
+		}
+		.side {
+			padding-bottom: 22px;
+		}
+		.say,
+		.area {
+			display: grid;
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			column-gap: clamp(24px, 4.2vw, 52px);
+			align-content: start;
+		}
+		.say h2,
+		.area h2 {
+			grid-row: 1 / span 3;
+			font-size: clamp(30px, 3.9vw, 46px);
+			line-height: 1.08;
+			/* with the text alone made larger a long word breaks rather than reach the column beside it */
+			overflow-wrap: break-word;
+		}
+		.say p,
+		.area .about {
+			grid-column: 2;
+			margin-top: 4px;
+			font-size: 17px;
+		}
+		.area .act {
+			grid-column: 2;
+			justify-self: start;
+			margin-top: 2px;
+		}
+		.index {
+			gap: clamp(10px, 1.6vw, 18px);
+		}
+		.index button {
+			/* a name of one line stands with the first line of the others */
+			display: grid;
+			align-content: start;
+			height: auto;
+			min-height: 44px;
+			padding: 9px 0 0;
+			border-top: 2px solid var(--line);
+			border-bottom: 0;
+			font-size: 13px;
+			line-height: 1.3;
+		}
+		.index span {
+			position: static;
+			display: block;
+			width: auto;
+			height: auto;
+			overflow: visible;
+			clip-path: none;
+			white-space: normal;
+			text-wrap: balance;
+			overflow-wrap: break-word;
+		}
+		.index i {
+			top: -2px;
+			bottom: auto;
+		}
+	}
+	/* wider still: two lines for a name here and in the index */
+	@media (min-width: 860px) and (min-height: 441px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 441px) and (max-aspect-ratio: 7/5) {
+		.scroll {
+			--fb: 206px;
+		}
+		.say,
+		.area {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+		}
+	}
+	/* and tall enough for the paragraph too */
+	@media (min-width: 680px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+		.scroll {
+			--fb: 324px;
+		}
+		.area .lead {
+			display: block;
+			grid-column: 2;
+			margin-top: 8px;
+			font-size: 15.5px;
+			line-height: 1.55;
+		}
+	}
+	@media (min-width: 860px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+		.scroll {
+			--fb: 292px;
 		}
 	}
 	/* the frame on top in the lowest windows: the frame keeps close to half the room under the header,

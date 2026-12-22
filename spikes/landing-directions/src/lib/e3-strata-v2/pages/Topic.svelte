@@ -10,7 +10,7 @@
 	import { getSite } from '../context.js';
 	import { e3, labelOf } from '../copy.js';
 	import { NARROW, say } from '../lines.js';
-	import { sceneOf } from '../scenes.js';
+	import { FRAME_SIZES, sceneOf } from '../scenes.js';
 	import { approach, t } from '#lib/site/copy.js';
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
@@ -37,7 +37,7 @@
 <section class="opening">
 	<div class="frame">
 		{#key scene}
-			<Stage id={scene} label={labelOf(scene, trial)[lang]} eager sizes="(max-aspect-ratio: 1/1) 100vw, 67vw" {trial} vt="e3-scene" class="fill" />
+			<Stage id={scene} label={labelOf(scene, trial)[lang]} eager sizes={FRAME_SIZES} {trial} vt="e3-scene" class="fill" />
 		{/key}
 	</div>
 	<div class="side">
@@ -359,7 +359,7 @@
 	@media (max-aspect-ratio: 1/1), (max-width: 900px) and (max-aspect-ratio: 7/5), (max-width: 559px) {
 		.opening {
 			--ft: calc(var(--head) + 2px);
-			--fb: max(37svh, 240px);
+			--fb: max(33svh, 240px);
 			display: block;
 			min-height: 0;
 			padding: var(--ft) 0 0;
@@ -367,7 +367,6 @@
 		.frame {
 			position: relative;
 			inset: auto;
-			margin: 0 var(--gut);
 		}
 		.side {
 			display: block;
@@ -416,7 +415,57 @@
 			grid-template-columns: 1fr;
 		}
 	}
-	@media (max-width: 900px) and (min-aspect-ratio: 7/5) {
+	/* the frame on top with room beside a name: the name on the left, its words on the right, the frame's
+	   height the landing's (Landing.svelte) */
+	@media (min-width: 680px) and (min-height: 441px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 441px) and (max-aspect-ratio: 7/5) {
+		.opening {
+			--fb: 230px;
+		}
+		.side {
+			padding-top: 26px;
+		}
+		.words {
+			display: grid;
+			grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+			column-gap: clamp(24px, 4.2vw, 52px);
+		}
+		h1 {
+			grid-row: 1 / span 2;
+			font-size: clamp(30px, 3.9vw, 46px);
+			line-height: 1.08;
+			overflow-wrap: break-word;
+		}
+		.words .about {
+			margin-top: 4px;
+			font-size: 17px;
+		}
+		.words .text {
+			grid-column: 2;
+			margin-top: 8px;
+			font-size: 15.5px;
+			line-height: 1.55;
+		}
+	}
+	@media (min-width: 860px) and (min-height: 441px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 441px) and (max-aspect-ratio: 7/5) {
+		.opening {
+			--fb: 206px;
+		}
+		.words {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+		}
+	}
+	@media (min-width: 680px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+		.opening {
+			--fb: 324px;
+		}
+	}
+	@media (min-width: 860px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+		.opening {
+			--fb: 292px;
+		}
+	}
+	/* (at exactly 7 : 5 the frame is on top, and its sizes above stay) */
+	@media (max-width: 900px) and (min-aspect-ratio: 1401/1000) {
 		h1 {
 			font-size: 28px;
 		}

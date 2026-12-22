@@ -1,6 +1,6 @@
 <script lang="ts">
-	// One blog post: its date, title and summary, the text in a reading column, and where the tool
-	// it writes about lives. The other posts follow at the end.
+	// One blog post: beside a narrow column with its date and the tool it writes about, the title, the
+	// summary and the text; its points stand across the text's side. The other posts follow at the end.
 	import { posts, t, type Post } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { readme, repos, repoUrl } from '#lib/site/facts.js';
@@ -22,40 +22,37 @@
 </svelte:head>
 
 <article class="wrap post">
+	<p class="when"><a class="link" href={site.to('news/')} lang="en">News &amp; Blog</a><span>{day(post.date, lang)}</span></p>
 	<header>
-		<p class="when"><a class="link" href={site.to('news/')} lang="en">News &amp; Blog</a><span>{day(post.date, lang)}</span></p>
 		<h1 lang="en">{post.title}</h1>
 		<p class="lead" lang="en"><Short text={post.about} /></p>
 	</header>
-
-	<div class="cols">
-		<div class="body" lang="en">
-			{#each text?.body ?? [] as p (p)}
-				<p>{p}</p>
-			{/each}
-			{#if text?.points}
-				<dl class="rows">
-					{#each text.points as [head, what] (head)}
-						<div>
-							<dt>{head}</dt>
-							<dd>{what}</dd>
-						</div>
-					{/each}
-				</dl>
-			{/if}
+	{#if tool}
+		<div class="tool">
+			<h2 class="label">{t.aboutTool[lang]}</h2>
+			<p class="name" lang="en">{tool.name}</p>
+			<p class="what" lang="en"><Short text={tool.about} /></p>
+			<p class="go">
+				{#if tool.docs}<a class="link" href={tool.docs} rel="external">{t.docs[lang]}</a>{/if}
+				<a class="link" href={repoUrl(tool.name)} rel="external">{t.code[lang]}</a>
+			</p>
 		</div>
-		{#if tool}
-			<aside>
-				<h2 class="label">{t.aboutTool[lang]}</h2>
-				<p class="name" lang="en">{tool.name}</p>
-				<p class="about" lang="en"><Short text={tool.about} /></p>
-				<p class="go">
-					{#if tool.docs}<a class="link" href={tool.docs} rel="external">{t.docs[lang]}</a>{/if}
-					<a class="link" href={repoUrl(tool.name)} rel="external">{t.code[lang]}</a>
-				</p>
-			</aside>
-		{/if}
+	{/if}
+	<div class="body" lang="en">
+		{#each text?.body ?? [] as p (p)}
+			<p>{p}</p>
+		{/each}
 	</div>
+	{#if text?.points}
+		<dl lang="en" class:four={text.points.length === 4}>
+			{#each text.points as [head, what] (head)}
+				<div>
+					<dt>{head}</dt>
+					<dd>{what}</dd>
+				</div>
+			{/each}
+		</dl>
+	{/if}
 </article>
 
 <section class="wrap more">
@@ -75,12 +72,17 @@
 
 <style>
 	.post {
-		padding-top: calc(var(--head) + clamp(48px, 8vw, 112px));
+		display: grid;
+		grid-template-columns: minmax(180px, 216px) minmax(0, 1fr);
+		column-gap: clamp(40px, 5.8vw, 112px);
+		padding-top: calc(var(--head) + clamp(44px, 6vw, 88px));
 	}
 	.when {
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
+		align-items: flex-start;
 		gap: 6px 20px;
+		padding-top: 0.7em;
 		font-size: 15px;
 		color: var(--ink-3);
 		font-variant-numeric: tabular-nums;
@@ -89,80 +91,91 @@
 		color: var(--ink-2);
 	}
 	h1 {
-		max-width: 20ch;
-		margin-top: 20px;
+		max-width: 21ch;
 		font-family: var(--display);
-		font-size: clamp(36px, 4.6vw, 66px);
+		font-size: clamp(34px, 4.6vw, 66px);
 		line-height: 1.04;
 		font-weight: 340;
 		letter-spacing: -0.028em;
 		text-wrap: balance;
 	}
-	header .lead {
+	.lead {
 		margin-top: 22px;
 	}
-	.cols {
-		display: grid;
-		grid-template-columns: minmax(0, 66ch) minmax(240px, 320px);
-		justify-content: space-between;
-		gap: 48px clamp(40px, 7vw, 120px);
-		margin-top: clamp(40px, 6vw, 80px);
-		padding-top: 32px;
-		border-top: 1px dotted var(--rule);
-	}
+	.tool,
 	.body {
-		display: grid;
-		gap: 1.25em;
-		font-size: 18.5px;
-		line-height: 1.72;
-		color: var(--soft);
-		text-wrap: pretty;
+		margin-top: clamp(36px, 4.6vw, 68px);
 	}
-	dl {
-		margin-top: 12px;
-	}
-	dl div {
-		padding: 16px 0;
-	}
-	dt {
-		font-family: var(--display);
-		font-size: 19px;
-		font-weight: 440;
-		letter-spacing: -0.01em;
-		color: var(--ink);
-	}
-	dd {
-		margin-top: 4px;
-		font-size: 17px;
-		line-height: 1.6;
-		color: var(--ink-2);
-	}
-	aside {
+	/* beside the text and the points: it stays while both go by */
+	.tool {
+		grid-row: 2 / span 2;
 		position: sticky;
-		top: calc(var(--head) + 24px);
+		top: calc(var(--head) + 28px);
 		align-self: start;
-		padding: 22px 22px 24px;
-		border: 1px solid var(--rule-2);
-		background: var(--bg-2);
+		padding-top: 6px;
 	}
 	.name {
-		margin-top: 12px;
+		margin-top: 10px;
 		font-family: var(--display);
-		font-size: 26px;
+		font-size: 24px;
+		line-height: 1.2;
 		font-weight: 380;
 		letter-spacing: -0.018em;
+		overflow-wrap: anywhere;
 	}
-	aside .about {
+	.what {
 		margin-top: 8px;
 		font-size: 15.5px;
+		line-height: 1.5;
 		color: var(--ink-2);
 	}
 	.go {
 		display: flex;
+		flex-direction: column;
 		flex-wrap: wrap;
 		gap: 6px 22px;
-		margin-top: 18px;
+		margin-top: 16px;
 		font-size: 15.5px;
+	}
+	.body {
+		grid-column: 2;
+		display: grid;
+		gap: 1.25em;
+		max-width: 700px;
+		font-size: 20px;
+		line-height: 1.7;
+		color: var(--soft);
+		text-wrap: pretty;
+	}
+	dl {
+		grid-column: 2;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0 clamp(24px, 2.6vw, 44px);
+		margin-top: clamp(40px, 5vw, 72px);
+	}
+	dl.four {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	dl > div {
+		padding: 16px 0 18px;
+		border-top: 1px dotted var(--rule);
+	}
+	dt {
+		font-family: var(--display);
+		font-size: 19px;
+		line-height: 1.3;
+		font-weight: 440;
+		letter-spacing: -0.01em;
+		color: var(--ink);
+		text-wrap: balance;
+	}
+	dd {
+		margin-top: 6px;
+		font-size: 16.5px;
+		line-height: 1.58;
+		color: var(--ink-2);
+		text-wrap: pretty;
 	}
 	.more {
 		padding-top: clamp(72px, 9vw, 136px);
@@ -194,16 +207,54 @@
 		color: var(--amber);
 		text-decoration-color: var(--amber);
 	}
+	@media (max-width: 1240px) {
+		dl.four {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 1000px) {
+		dl,
+		dl.four {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
 	@media (max-width: 900px) {
-		.cols,
+		.body {
+			font-size: 17.5px;
+		}
 		.more li {
 			grid-template-columns: 1fr;
 		}
-		aside {
-			position: static;
+	}
+	@media (max-width: 760px) {
+		.post {
+			grid-template-columns: minmax(0, 1fr);
 		}
-		.body {
-			font-size: 17.5px;
+		.when {
+			flex-flow: row wrap;
+			padding: 0;
+		}
+		header {
+			margin-top: 18px;
+		}
+		.tool {
+			grid-row: auto;
+			position: static;
+			padding-top: 18px;
+			border-top: 1px dotted var(--rule);
+		}
+		.go {
+			flex-direction: row;
+		}
+		.body,
+		dl {
+			grid-column: 1;
+		}
+	}
+	/* a low window holds no part in place: what would not fit in it could not be reached */
+	@media (max-height: 640px) {
+		.tool {
+			position: static;
 		}
 	}
 </style>
