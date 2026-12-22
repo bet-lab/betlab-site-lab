@@ -1329,6 +1329,7 @@
 							bulkLike={(v) => rate(sel, v)}
 							bulkBasket={() => basket(sel)}
 							onplaystudy={playStudy}
+							onleave={focusTile}
 						/>
 					</aside>
 				{/if}

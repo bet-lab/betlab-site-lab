@@ -278,6 +278,81 @@ export function boardTests(engine) {
 			await until('the edit is saved', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
 		});
 
+		// --- Esc in a note ---
+		it('note: Esc saves and gives the keyboard back to its card', async ({ go, server }) => {
+			const page = await go('?v=studies');
+			await card(page, 'e1-points').locator('textarea').click();
+			await page.keyboard.type('card note');
+			await page.keyboard.press('Escape');
+			assert.equal(await focused(page), 'e1-points');
+			await until('it is saved', async () => (await noteOf(server, 'e1-points')) === 'card note', 400);
+			await page.keyboard.press('ArrowDown');
+			await until('the arrows go on from that card', async () => (await focused(page)) === 'e1-points-v2');
+		});
+
+		it('note: Esc gives the keyboard back to the tile, and to the element in 하나씩', async ({ go }) => {
+			const page = await go('?v=library&sel=e1-points:2');
+			await note(page).click();
+			await page.keyboard.press('Escape');
+			assert.equal(await focused(page), 'e1-points:2');
+			assert.match(await query(page), /sel=e1-points:2/);
+			await page.keyboard.press('ArrowRight');
+			assert.equal(await focused(page), 'e1-points:3');
+			await go('?v=triage&sel=e1-points:2', page);
+			const shown = page.locator('[data-note-host] [data-handle]');
+			const first = await shown.innerText();
+			await note(page).click();
+			await page.keyboard.press('Escape');
+			assert.equal(await tab(page), 'triage');
+			assert.ok(await page.evaluate(() => document.activeElement.matches('[data-note-host]')));
+			await page.keyboard.press('ArrowRight');
+			await until('the arrows go on', async () => (await shown.innerText()) !== first);
+		});
+
+		it('note: Esc leaves only the note in the live view and the request panel', async ({ go, server }) => {
+			await server.post({ op: 'request.add', targets: [], text: '보낸 글' });
+			const page = await go('?v=studies');
+			await requests(page).click();
+			await page.getByRole('textbox', { name: /^요청 r\d+ 내용$/ }).click();
+			await page.keyboard.press('Escape');
+			await sleep(400);
+			assert.equal(await focused(page), 'dialog');
+			await page.keyboard.press('Escape');
+			await requestText(page).waitFor({ state: 'detached' });
+			await page.locator('[data-study-card="e1-points"] [data-tile]').first().click();
+			await viewerShown(page);
+			await note(page.locator('[data-viewer]')).click();
+			await page.keyboard.press('Escape');
+			await sleep(400);
+			assert.equal(await focused(page), 'dialog');
+			const first = await handle(page);
+			await page.keyboard.press('ArrowRight');
+			await until('← → move again', async () => (await handle(page)) !== first);
+			await page.keyboard.press('Escape');
+			await viewerGone(page);
+		});
+
+		it('note: Esc while a syllable is being composed is the input method’s', async ({ go }) => {
+			const page = await go('?v=studies');
+			await page.locator('[data-study-card="e1-points"] [data-tile]').first().click();
+			await viewerShown(page);
+			const field = note(page.locator('[data-viewer]'));
+			await field.click();
+			const taken = await field.evaluate(
+				(t) => !t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', isComposing: true, bubbles: true, cancelable: true }))
+			);
+			await sleep(400);
+			assert.equal(taken, false);
+			assert.equal(await focused(page), 'textarea');
+			assert.equal(await viewer(page).count(), 1);
+		});
+
+		it('shortcuts: the list names the way out of a note', async ({ go }) => {
+			const page = await go('?v=studies');
+			await page.keyboard.press('Shift+Slash');
+			await page.getByRole('dialog').getByText(/^메모 칸에서/).waitFor();
+		});
+
 		// --- Dates ---
 		it('dates: a request’s time and the copied board’s date are this browser’s', async ({ go, server }) => {
 			await server.post({ op: 'request.add', targets: [], text: '언제' });

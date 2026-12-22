@@ -99,6 +99,12 @@
 		window.scrollBy({ top: el.getBoundingClientRect().top - headerBottom() - 12 });
 		el.focus({ preventScroll: true });
 	}
+	/** Out of the card's note (Esc): the keyboard is on the card, and the keys go on from it. */
+	function backTo(slug: string) {
+		active = slug;
+		byKey = true;
+		cardOf(slug)?.focus({ preventScroll: true });
+	}
 	function step(dir: 1 | -1) {
 		const i = shownStudies.findIndex((s) => s.slug === active);
 		if (i < 0 || !byKey) return void moveTo(cardInView());
@@ -264,7 +270,7 @@
 					{/each}
 				</div>
 				<div class="grid content-start gap-2">
-					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={marked(s.slug)} />
+					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={marked(s.slug)} onleave={() => backTo(s.slug)} />
 					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">{@render actions(s.slug, elsByStudy[s.slug]?.length ?? 0, inBasket)}</div>
 				</div>
 			</Card.Content>
