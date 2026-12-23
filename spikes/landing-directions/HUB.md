@@ -13,15 +13,17 @@
 
 1. **목록** — betlab `src/lib/directions.ts`, dartwork `src/lib/dartwork/directions.ts`, gr-cnu `src/lib/gr-cnu/directions.ts`에 한 줄(`slug` · `round` · `label` · `name` · `nameKo` · `made`). 이 줄이 없으면 라우트가 있어도 보드에 서지 않는다. 수정판은 `<slug>-v2`처럼 따로 두고, 보드는 원본과 한 칸에 놓는다.
    `nameKo`는 「이름 — 한 줄」이다. 원본의 한 줄은 무엇인지, 수정판의 한 줄은 앞 판에서 무엇이 바뀌었는지 적는다. `made`는 처음 지은 날(`YYYY-MM-DD`)이다.
-   이름이 다른 시안을 바탕으로 지었으면 `basis`에 그 시안의 `slug`를 적는다. 「나란히」가 그 시안을 옆에 놓고, dartwork와 gr-cnu에서는 스타일 계열도 그 시안을 따른다.
+   바로 앞 판이 아닌 시안을 바탕으로 지었으면 `basis`에 그 시안의 `slug`를 적는다. 「나란히」가 그 시안을 옆에 놓고, dartwork와 gr-cnu에서는 스타일 계열도 그 시안을 따른다.
+   속 페이지가 있는 시안은 그 이름이 `src/lib/board/pages.ts`에 있는지 본다. 이름이 없는 쪽은 시안 탭의 패널에 나오지 않는다.
 2. **요소** — betlab `src/lib/board/catalog/`, dartwork `src/lib/dartwork/catalog/`, gr-cnu `src/lib/gr-cnu/catalog/`의 파일에 장면마다 하나(형식은 `src/lib/board/types.ts`). 새 회차는 새 파일로 두면 저절로 읽힌다. `n`은 1부터, 한 번 매긴 번호는 바꾸지 않는다. `topic`은 그 프로젝트의 주제 거르개에 있는 것으로.
    위치(`at` · `span` · `phoneAt` · `phoneSpan`)는 1440×900 창과 390×844 창의 화면 높이 단위다. `lengths.mjs --outline`이 페이지의 구역을 화면 단위로 보여 준다.
-   새로 고를 부품이 없는 수정판은 요소 · 길이 · 스타일(2–4)을 적지 않아도 된다. 대신 `src/lib/compare/scenes.ts`에 장면의 자리를 적는다: 앞 판과 장면이 같으면 `scenesOfAnother`에 그 판의 이름, 다르면 `ownScenes`에 길이와 장면마다의 자리.
+   `span`이 있는 요소가 비교 탭의 장면이 된다. 늘 화면에 있는 것(머리줄 · 계기)과 다른 장면 안의 부품에만 `span`을 비운다.
+   수정판은 바뀐 것만 요소로 적고, 나머지 장면은 `src/lib/compare/scenes.ts`의 `scenesOfAnother`에 앞 판의 이름을 적어 이어받는다(앞에 새 장면이 들어가 뒤로 밀렸으면 `later`에 밀린 화면 수). 새로 고를 부품이 없으면 요소 · 길이 · 스타일(2–4)은 비운다. 장면이 앞 판과 다르면 `ownScenes`에 길이와 장면마다의 자리를 적는다.
 3. **길이** — `src/lib/board-v6/lengths.ts`에 한 줄. `node scripts/board/lengths.mjs <p> <slug> <주소>`가 그 줄을 낸다. 길이는 끝까지 스크롤한 거리(문서 높이 − 한 화면)이고, 문서 높이가 아니다.
    두 프로젝트의 시안 이름이 한 목록에 있으니 이름이 겹치지 않게 한다. 데스크톱 구성이 시안 자신의 미디어 쿼리에 달린 시안은 `desktopWhen`을 둔다.
 4. **스타일** — betlab `src/lib/board/styles.ts`의 `studyStyle`에 한 줄. 새 디자인 언어면 `styleFamilies`에 계열을 더한다(`StyleId`, 표지 요소 `cover`).
    dartwork와 gr-cnu는 `styles.ts`가 맨 처음 시안의 이름으로 계열을 잇는다(수정판은 원본, `basis`가 있으면 그 시안) — 새 원본 시안은 `styleFamilies`에 계열을 더한다.
-5. **이야기** — 시안 탭의 이름과 설명, 비교 탭의 장면 목록이 읽는다. betlab은 `src/lib/compare/concepts.ts`에 한 항목(손으로 쓴다). 흐름(`flow`) 문장은 화면이 실제로 하는 일과 맞춘다. 1의 `nameKo`에 바뀐 점을 적은 수정판은 항목이 없어도 된다.
+5. **이야기** — 시안 탭과 비교 탭의 이름과 설명이 읽는다. betlab은 `src/lib/compare/concepts.ts`에 한 항목(손으로 쓴다). 흐름(`flow`) 문장은 화면이 실제로 하는 일과 맞춘다. 2의 자리가 없는 시안은 비교 탭이 이 문장을 장면 목록으로 보인다. 1의 `nameKo`에 바뀐 점을 적은 수정판은 항목이 없어도 된다.
    새 회차면 `round` 타입과 아래 `groups`에 그 회차를 더한다. 묶음 제목에서 「 — 」 뒤가 그 회차의 설명이 된다.
    dartwork와 gr-cnu는 `src/lib/<p>/concepts.ts`가 목록과 요소에서 만든다(새 회차의 제목만 `roundTitle`에).
 6. **회차 기록** — `DIRECTIONS.md`의 그 회차 절: 무엇을 왜 지었고 판정이 어땠는지 요지로. 공개 리포라 사람의 말 원문, 리포 밖 경로, 생성 비용·크레딧, 생성 계정의 기록 주소는 적지 않는다(`notes/`, `MEDIA.md`도 같다).
@@ -31,14 +33,14 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 
 8. **썸네일** — `node scripts/board/thumbs.mjs <p> <slug> <주소>` → `static/<kind>/<p>/board/media/<slug>-<n>.webp`(720×450)과 `-phone.webp`(260×563). 요소의 위치에서 찍는다. 위치를 고친 뒤 다시 찍을 때도 같은 명령이고, `--n 2,5`는 그 요소만.
 9. **녹화** — `node scripts/board/kclip.mjs <p> <slug> <주소>` → `static/<kind>/<p>/k/media/<slug>.mp4`(960 폭, 34초)와 첫 장면 `.jpg`, 녹화에서 만든 그림 셋(`.thumb.jpg` · `.strip.jpg` · `.strip-wide.jpg`). 시안 탭과 비교 탭은 이 그림으로 훑어보고, 누르면 녹화를 튼다.
-   모든 녹화가 같은 때에 스크롤을 시작하고 끝내서 비교 탭이 여러 편을 같은 자리에 세운다. 그러니 녹화는 이 도구로만 찍는다. 한 편에 1분쯤 걸리고, 기기가 바쁘면 움직임이 끊기니 한가할 때 찍는다(끊겼으면 도구가 알려 준다). 랜딩이 눈에 띄게 바뀌면 다시 찍는다.
-   녹화만 있고 그림이 없거나 오래됐으면 `node scripts/board/stills.mjs <p>`가 그 그림만 만든다. 그림 셋은 매체 목록(7)에 올리지 않는다.
+   모든 녹화가 같은 때에 스크롤을 시작하고 끝내며, 2의 위치를 읽은 1440×900 창의 자리대로 나아간다. 그래서 비교 탭이 여러 편을 같은 자리에 세우고, 장면을 누르면 그 장면으로 간다. 그러니 녹화는 이 도구로만 찍는다. 한 편에 1분쯤 걸리고, 기기가 바쁘면 움직임이 끊기니 한가할 때 찍는다(다시 찍어야 할 것은 도구가 알려 준다). 랜딩이 눈에 띄게 바뀌면 다시 찍는다.
+   그림 셋은 한 칸의 작은 그림과, 녹화를 열둘로 나눈 구간마다 가운데 장면을 한 줄로 놓은 띠 둘이다. 녹화만 있고 그림이 없거나 오래됐으면 `node scripts/board/stills.mjs <p>`가 그 그림만 만든다. 매체 목록(7)에는 올리지 않는다.
 
 `thumbs.mjs`와 `kclip.mjs`는 `--out <폴더>`를 주면 `static/` 대신 그 폴더 아래 같은 경로로 쓴다. 쉼표로 여러 시안을 줄 수 있다(`a,b`). 썸네일에는 `cwebp`, 녹화에는 `ffmpeg` · `ffprobe`가 있어야 한다.
 
 10. **검사** — `pnpm board:check`. 빌드되는 시안 라우트마다 1–5 · 7 · 8 · 9가 있는지 대조한다. 매체 파일은 `static/`, 미리보기 폴더(`SPIKE_PREVIEW`)의 `media/` · `build/`, `--media <폴더>`에서 찾고, 이 기기에 그 프로젝트의 매체 폴더가 없으면 "확인 못 함"으로 둔다.
     `pnpm check`에는 들어 있지 않다. 등록 전의 시안도 짓고 얹을 수 있어야 하기 때문이다. 대신 배포가 빌드 뒤에 이 검사를 돌려 빠진 칸을 보인다(멈추지는 않는다). 빠진 칸의 목록이 곧 남은 등록 일이고, 시안을 다 올렸다고 하기 전에 그 시안의 줄이 비어 있는지 본다.
-    보드에 올리지 않는 라우트(사이트 뼈대 같은 시안 아닌 페이지)는 `scripts/board/check-exceptions.json`에 까닭과 함께 적는다.
+    보드에 올리지 않는 라우트(사이트 뼈대 같은 시안 아닌 페이지)는 `scripts/board/check-exceptions.json`에 까닭과 함께 적는다. 보드에 이름이 없는 속 페이지(1)는 빠진 칸으로 세지 않고 참고로 알린다.
     쪽이 다른 가지에서 미리보기에만 올라갔고 이 리포에는 아직 없는 시안도 보드에 세울 수 있다. `src/lib/board/elsewhere.json`에 주소와 그 아래 쪽을 적고 1 · 5 · 7 · 9를 한다. 라우트가 들어오면 검사가 그 줄을 지우라고 알린다.
     이 검사는 지금 체크아웃의 라우트만 본다. 다른 가지에서 얹은 쪽까지 보려면 `pnpm board:check --deployed` — 미리보기에 있는데 보드 카드도 예외도 없는 쪽을 마지막으로 올린 때 · 가지와 함께, 저장된 상태에만 남은 시안 · 요소 이름을 함께 알린다(알리기만 한다).
 11. **미리보기에 올리기** — [serve/README.md](serve/README.md)의 「배포」.

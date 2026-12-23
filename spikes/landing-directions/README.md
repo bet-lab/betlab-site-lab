@@ -59,6 +59,7 @@ pnpm install
 pnpm dev                 # 개발 서버
 pnpm build               # 정적 출력(build/)
 pnpm test:serve          # 미리보기 서버 · 저장 API · 보드 읽기 명령의 시험(serve/tests/)
+pnpm test:board          # 보드를 두 엔진(Chromium · WebKit)에서 눌러 보는 시험과 등록 도구의 시험(tests/board/)
 node scripts/capture.mjs http://127.0.0.1:4173 a-instrument out/   # 1440×900·390×844 캡처(이름만 주면 betlab의 시안, 경로를 주면 그 경로)
 ```
 
