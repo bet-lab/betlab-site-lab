@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import { before, test } from 'node:test';
-import { boardProject, load } from '../../scripts/board/lib.mjs';
+import { boardProject, load, loadTogether } from '../../scripts/board/lib.mjs';
 import { ask, folder, put, script, serve } from './helpers.mjs';
 
 const API = '/sites/betlab/api/board';
@@ -22,8 +22,17 @@ before(async () => {
 
 test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽는다', async (t) => {
 	const { seed, data } = betlab;
+	// The names of the 시안 tab, and among them one that the project's list does not have.
+	const [shown, { saidOf }, { compareGroups }, { betlab: project }] = await loadTogether(
+		'src/lib/board/studies.ts',
+		'src/lib/board/families.ts',
+		'src/lib/compare/registry.ts',
+		'src/lib/board/projects/betlab.ts'
+	);
+	shown.useProject(project, compareGroups.betlab);
 	const chosen = data.studies.filter((s) => seed[s.slug]?.bucket === 'landing').map((s) => s.slug);
-	const [kept, moved] = chosen;
+	const moved = chosen.find((slug) => saidOf(project, slug) !== data.studyBySlug.get(slug).nameKo);
+	const kept = chosen.find((slug) => slug !== moved);
 	const plain = data.studies.find((s) => !seed[s.slug]);
 	assert.ok(kept && moved && plain);
 
@@ -54,7 +63,7 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽는다', a
 	const landing = data.studies.filter((s) => seed[s.slug]?.bucket === 'landing' && s.slug !== moved).length;
 	assert.match(text.stdout, /^# betlab 보드 \(.*rev 5\)$/m);
 	assert.ok(text.stdout.includes(`### 랜딩 (${landing})\n`));
-	assert.ok(text.stdout.includes(`- **${label(moved)}** ${data.studyBySlug.get(moved).nameKo} — 메모: 시험 메모`));
+	assert.ok(text.stdout.includes(`- **${label(moved)}** ${saidOf(project, moved)} — 메모: 시험 메모`));
 	assert.ok(text.stdout.includes(`- [대기] r5 (${label(plain.slug)}): 시험 요청`));
 });
 
