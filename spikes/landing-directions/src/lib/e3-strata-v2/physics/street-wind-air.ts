@@ -1,154 +1,118 @@
-// The air of the street (`?env=a`): the wind round its two blocks, worked out beforehand for two directions, and the
-// smoke let go in it. Metres: x to the right, y up from the ground, z into the picture along the street; the camera
-// stands at z = 0, the two fronts at z = 18. Speeds are shares of the wind's own at 25 m.
+// The wind over the street (`?env=a`), and the smoke in it. Metres: x to the right, y up from the ground, z into the picture
+// along the street; the camera stands at z = 0, the fronts of the two blocks at z = 18.
 //
-// The two flows are time means of a lattice Boltzmann calculation of the same blocks (notes/e3-strata-v2.md): one with
-// the wind square across the street, which skims over it, and one with the wind turned toward it, which goes in and runs
-// down it in a long helix (the way in, from before the blocks to the mouth and on, is drawn: it is what is to be seen).
-// Between the two the air here goes from the one to the other, as the turn reaches each place.
+// Smoke is only carried. The wind over the roofs is one wind, the same everywhere, and it is its direction that turns: across
+// the street, then along it and into the picture, and back. So where a bit of smoke is, t - s after a nozzle let it go at s,
+// is the nozzle's place and the way the wind has gone between the two: D(t) - D(s). A thread is what one nozzle has let go,
+// and a moment of the round is worked out from its time alone. The photograph's perspective does the rest.
 import { clamp, ease } from './depth-cam.js';
 
-// ---- the blocks ----------------------------------------------------------------------------------------------------------
 export const FRONT = 18;
-/** half the street's width */
-export const HALF = 3.5;
-/** the roofs, and how far in the taller part of each goes */
-export const ROOF = { left: 21, right: 16 } as const;
-const BACK = { left: [41, 15], right: [50, 15.5] } as const;
-export const roofAt = (x: number, z: number) => (x < 0 ? (z < BACK.left[0] ? ROOF.left : BACK.left[1]) : z < BACK.right[0] ? ROOF.right : BACK.right[1]);
-export const within = (x: number, y: number, z: number) => y < 0 || (z > FRONT && Math.abs(x) > HALF && y < roofAt(x, z));
-
-/** the four casements of the top floor on the right that stand open: from x to x, sill to head */
-export const OPEN = [
-	[6.38, 6.6],
-	[8.41, 9.05],
-	[10.33, 10.88],
-	[12.12, 12.77]
-] as const;
-export const SILL = 13.04;
-export const HEAD = 14.79;
-
-// ---- the table -----------------------------------------------------------------------------------------------------------
-/** cells of half a metre across the street, of one or two elsewhere */
-const [NX, NY, NZ] = [46, 36, 47];
-const CELLS = NX * NY * NZ;
-export const BYTES = CELLS * 6;
-const TOP = 1.6;
-const ix = (x: number) => (x < -5 ? x + 16.5 : x < 5 ? 11.5 + (x + 5) * 2 : 31.5 + (x - 5));
-const iz = (z: number) => (z < 30 ? z - 0.5 : 29.5 + (z - 30) / 2);
-
-export type Wind = Float32Array;
-/** the file's numbers (each flow's three components one after another, on a square-root scale) as speeds, cell by cell */
-export const windOf = (file: Int8Array): Wind => {
-	const out = new Float32Array(BYTES);
-	for (let c = 0; c < 6; c++)
-		for (let k = 0; k < CELLS; k++) {
-			const q = file[c * CELLS + k] / 127;
-			out[k * 6 + c] = q * Math.abs(q) * TOP;
-		}
-	return out;
-};
-
-/** the wind at a place, `s` of the way from the one flow to the other: into V */
-export const V = new Float64Array(3);
-export const windAt = (w: Wind, x: number, y: number, z: number, s: number) => {
-	const fx = clamp(ix(x), 0, NX - 1.001);
-	const fy = clamp(y - 0.5, 0, NY - 1.001);
-	const fz = clamp(iz(z), 0, NZ - 1.001);
-	const [i, j, k] = [fx | 0, fy | 0, fz | 0];
-	const [a, b, c] = [fx - i, fy - j, fz - k];
-	const o = ((i * NY + j) * NZ + k) * 6;
-	const [dx, dy] = [NY * NZ * 6, NZ * 6];
-	const [a0, b0, c0] = [1 - a, 1 - b, 1 - c];
-	const [p000, p001, p010, p011] = [a0 * b0 * c0, a0 * b0 * c, a0 * b * c0, a0 * b * c];
-	const [p100, p101, p110, p111] = [a * b0 * c0, a * b0 * c, a * b * c0, a * b * c];
-	const at = (q: number) =>
-		w[q] * p000 + w[q + 6] * p001 + w[q + dy] * p010 + w[q + dy + 6] * p011 + w[q + dx] * p100 + w[q + dx + 6] * p101 + w[q + dx + dy] * p110 + w[q + dx + dy + 6] * p111;
-	if (s <= 0) {
-		V[0] = at(o);
-		V[1] = at(o + 1);
-		V[2] = at(o + 2);
-	} else if (s >= 1) {
-		V[0] = at(o + 3);
-		V[1] = at(o + 4);
-		V[2] = at(o + 5);
-	} else {
-		V[0] = at(o) * (1 - s) + at(o + 3) * s;
-		V[1] = at(o + 1) * (1 - s) + at(o + 4) * s;
-		V[2] = at(o + 2) * (1 - s) + at(o + 5) * s;
-	}
-};
+/** half the street's width, and the height of the eye */
+const HALF = 3.5;
+export const EYE = 11.3;
 
 // ---- the story: the wind turns, and turns back ------------------------------------------------------------------------------
 export const ROUND = 26;
-const TURNS = 6.6;
-const TURNS_BACK = 19;
-/** the wind it is, m/s at 25 m, across the street and into it: the smoke goes as fast as it would */
-export const PACE = [2, 7.4] as const;
-/** the turn goes over the place this fast, m/s, from where the new wind comes from, and takes so long at each, s */
-const SPREADS = 15;
-const TAKES = 1.9;
-const [CX, CZ] = [0.64, 0.77];
-/** 0, square across the street; 1, into it */
-export const turned = (t: number, x: number, z: number) => {
-	const u = t % ROUND;
-	if (u < TURNS) return 0;
-	if (u < TURNS_BACK) return ease((u - TURNS - Math.max(0, (x + 8) * CX + (z - 5) * CZ) / SPREADS) / TAKES);
-	return 1 - ease((u - TURNS_BACK - Math.max(0, x + 8) / SPREADS) / TAKES);
+const [TURNS, TURNS_BACK] = [6.2, 17.8];
+const [TAKES, TAKES_BACK] = [2.6, 2.4];
+/** 0, square across the street; 1, along it */
+const turned = (u: number) => ease((u - TURNS) / TAKES) - ease((u - TURNS_BACK) / TAKES_BACK);
+/** how fast the smoke goes, m/s, at times of the round: briskly while the wind turns, so that the sky is soon its own again */
+const PACE = [
+	[0, 3.4],
+	[TURNS, 3.4],
+	[8.4, 15],
+	[11.5, 14],
+	[14.5, 9.5],
+	[TURNS_BACK, 9.5],
+	[20, 9],
+	[24, 3.6],
+	[ROUND, 3.4]
+] as const;
+const paceAt = (u: number) => {
+	let i = 1;
+	while (i < PACE.length - 1 && u > PACE[i][0]) i++;
+	const [[a, from], [b, to]] = [PACE[i - 1], PACE[i]];
+	return from + (to - from) * ease((u - a) / (b - a));
 };
-const steady = (t: number) => t % ROUND < TURNS;
-const paceAt = (t: number) => PACE[0] + (PACE[1] - PACE[0]) * turned(t, 0, 10);
-/** how much of the air that stays is to be seen: it is carried off as the wind goes in, and gathers again once it is shut */
-const keeps = (t: number) => {
-	const u = t % ROUND;
-	return u < TURNS_BACK ? 1 : ease((u - TURNS_BACK - 2.4) / 3);
-};
+/** in the street the wind that goes along it is this much of the one over the roofs */
+const DOWN = 0.5;
 
-// ---- the smoke --------------------------------------------------------------------------------------------------------------
-/** where a nozzle's smoke goes: over the street or into it from before the blocks, over their roofs, round in the street,
- *  or in at a window */
-export type Kind = 'near' | 'far' | 'kept' | 'room';
-export type Nozzle = { x: number; y: number; z: number; kind: Kind; /** 0–1, its own small differences */ own: number; /** the window it goes to */ to?: number };
-/** Threads that are let go alike: `n` of them, `k` places along each, one more every `every` s. */
-export type Rake = {
-	kind: Kind;
-	n: number;
-	k: number;
-	every: number;
-	/** the place let go last, and s since */
-	head: number;
-	since: number;
-	nozzles: Nozzle[];
-	x: Float32Array;
-	y: Float32Array;
-	z: Float32Array;
-	/** how warm it is (0, as over the roofs; 1, as in the shut street), and how much smoke there is (0, none) */
-	warm: Float32Array;
-	thick: Float32Array;
-	/** (a window's) how far along its way it is, m of wind; and the ways, `STEP` m between their places */
-	run?: Float32Array;
-	ways?: Float32Array[];
-	/** each thread's rank, 0–1 */
-	rank: Float32Array;
+/** the wind at so many ticks a second: the way it has gone since the round began, m, across the street and along it; which way
+ *  it is; how fast it goes, m/s, across and along; and the way it has swung, m, to the side and up and down, as it never blows
+ *  quite straight (whole swings to a round) */
+const TICKS = 50;
+const N = ROUND * TICKS;
+const [ACROSS, ALONG, TURN, GOES_ACROSS, GOES_ALONG, SWUNG, HEAVED, OF] = [0, 1, 2, 3, 4, 5, 6, 7];
+const TAU = (2 * Math.PI) / ROUND;
+const TABLE = new Float32Array((N + 2) * OF);
+let [WHOLE_ACROSS, WHOLE_ALONG] = [0, 0];
+for (let i = 0; i <= N + 1; i++) {
+	const u = Math.min(i, N) / TICKS;
+	if (i > 0 && i <= N) {
+		const a = (turned(u - 0.5 / TICKS) * Math.PI) / 2;
+		const go = paceAt(u - 0.5 / TICKS) / TICKS;
+		WHOLE_ACROSS += Math.cos(a) * go;
+		WHOLE_ALONG += Math.sin(a) * go;
+	}
+	const [s, fast] = [turned(u), paceAt(u)];
+	const a = (s * Math.PI) / 2;
+	const swung = 0.24 * Math.sin(8 * TAU * u) + 0.08 * Math.sin(14 * TAU * u + 1.2);
+	const heaved = 0.13 * Math.sin(7 * TAU * u + 0.6) + 0.05 * Math.sin(13 * TAU * u);
+	TABLE.set([WHOLE_ACROSS, WHOLE_ALONG, s, Math.cos(a) * fast, Math.sin(a) * fast, swung, heaved], i * OF);
+}
+/** the wind at any time, before this round and after it too */
+const look = (t: number, to: Float64Array) => {
+	const r = Math.floor(t / ROUND);
+	const q = (t - r * ROUND) * TICKS;
+	const o = (q | 0) * OF;
+	const f = q - (q | 0);
+	for (let k = 0; k < OF; k++) to[k] = TABLE[o + k] + (TABLE[o + OF + k] - TABLE[o + k]) * f;
+	to[ACROSS] += r * WHOLE_ACROSS;
+	to[ALONG] += r * WHOLE_ALONG;
 };
-type Calm = Pick<Rake, 'head' | 'since' | 'x' | 'y' | 'z' | 'warm' | 'thick'>;
-export type Smoke = {
-	/** the story's time, s, and the smoke's own, which goes on while the story waits to be seen */
-	clock: number;
-	time: number;
-	rakes: Rake[];
-	/** how far the street and the rooms have been aired, 0–1 */
-	street: number;
-	rooms: number;
-	/** how much of the air that stays is seen, 0–1 */
-	shut: number;
-	/** the threads whose rank is under this are blown, the others wait */
-	share: number;
-	/** each rake as it stood before the wind turned */
-	calm: Calm[];
+/** as a bit of smoke was let go; and now, looked up once for a thread */
+const [THEN, NOW] = [new Float64Array(OF), new Float64Array(OF)];
+let whose: object | undefined;
+let when = NaN;
+const nowFor = (thread: object, t: number) => {
+	if (thread === whose && t === when) return;
+	[whose, when] = [thread, t];
+	look(t, NOW);
 };
+/** how far it has gone along when it blows along, as good as */
+look(TURNS + 0.75 * TAKES, THEN);
+const FIRST = THEN[ALONG];
 
-/** 0–1: which threads go on being shown when fewer are, so that those left are still evenly spread */
+// ---- the nozzles ------------------------------------------------------------------------------------------------------------
+export type Nozzle = {
+	x: number;
+	y: number;
+	z: number;
+	/** past the picture's left edge, for the wind across; or else past its upper and its right edge, for the wind along */
+	over: boolean;
+	/** 0–1, its own small differences */
+	own: number;
+	/** 0–1: the lower, the longer it is shown when fewer are */
+	rank: number;
+	/** the wind along carries it on so many times its distance; then it is too thin to be seen */
+	far: number;
+	/** its smoke comes out whichever way the wind blows */
+	stays: boolean;
+	/** how far the wind is to have turned before any comes out, 0–1 */
+	from: number;
+	/** how dense it is, and how late the wind's turn comes to it, s */
+	dense: number;
+	late: number;
+	/** its knots: how many to a round, and where they begin */
+	knots: Knots;
+};
+type Knots = readonly [few: number, many: number, from: number];
+
+/** 0–1, evenly scattered */
+const golden = (i: number) => (i * 0.61803398875 + 0.37) % 1;
+/** 0–1: an order in which any first few are evenly spread */
 const rankOf = (i: number) => {
 	let [v, f, n] = [0, 0.5, i + 1];
 	while (n) {
@@ -159,328 +123,160 @@ const rankOf = (i: number) => {
 	return v;
 };
 
-const rakeOf = (kind: Kind, nozzles: Nozzle[], k: number, every: number): Rake => {
-	const n = nozzles.length;
-	const of = () => new Float32Array(n * k);
-	return { kind, n, k, every, head: 0, since: 0, nozzles, x: of(), y: of(), z: of(), warm: of(), thick: of(), rank: Float32Array.from(nozzles, (_, i) => rankOf(i)) };
+/** Where a nozzle stands is chosen on the picture: `right` and `up` are how far from the vanishing point it is seen there, in
+ *  shares of its distance. The photographs' own edges are at 0.92 to the sides and at 1.01 above, at the most. */
+const nozzle = (over: boolean, right: number, up: number, z: number, i: number, rank: number, far: number, stays: boolean): Nozzle => {
+	const own = golden(i * 7 + 1);
+	const p = own * 40;
+	return {
+		over,
+		x: right * z,
+		y: EYE + up * z,
+		z,
+		own,
+		rank,
+		far,
+		stays,
+		from: right > 0.95 ? 0.5 : 0.12,
+		dense: 0.3 + 0.7 * golden(i * 11 + 5) ** 1.6,
+		late: 0.35 * golden(i * 5 + 2),
+		knots: [29 + Math.round(9 * own), 67 + Math.round(17 * golden(p)), p]
+	};
 };
-const PLACES = ['x', 'y', 'z', 'warm', 'thick'] as const;
-const calmOf = ({ head, since, x, y, z, warm, thick }: Rake): Calm => ({ head, since, x: x.slice(), y: y.slice(), z: z.slice(), warm: warm.slice(), thick: thick.slice() });
-const restore = (r: Rake, c: Calm) => {
-	[r.head, r.since] = [c.head, c.since];
-	for (const q of PLACES) r[q].set(c[q]);
-};
+/** as many threads as there is room for between them: they end one after another on their way to the vanishing point */
+const farOf = (rank: number) => 1.5 / (rank + 0.06);
+const [ROOFS, LEE, TOP, SIDE] = [54, 17, 54, 26];
 
-/** the air that stays is as warm as this */
-const KEPT = 0.95;
-/** how fast air grows warm in the shut street and cool in the one the wind goes through, and over the roofs, 1/s */
-const [WARMS, AIRS, COOLS] = [0.09, 0.5, 0.14];
-
-/** a place moved on by dt, s: its wind taken halfway */
-const P = new Float64Array(3);
-const move = (w: Wind, n: Nozzle, x: number, y: number, z: number, t: number, time: number, dt: number) => {
-	const s = steady(t) ? 0 : turned(t, x, z);
-	const go = dt * paceAt(t);
-	// small eddies, more of them behind the edge of a roof, and few in the wind that runs down the street
-	const wave = n.kind === 'kept' ? 0.02 : 0.011 * (1 - 0.8 * s) + (z > FRONT ? 0.03 * clamp((x + HALF) / 9) * (1 - s) : 0);
-	const u = time * 1.1 + n.own * (n.kind === 'near' ? 0.4 : 1.7);
-	windAt(w, x, y, z, s);
-	V[0] += wave * Math.sin(0.7 * y + 0.31 * z - u);
-	V[1] += wave * Math.sin(0.55 * x + 0.23 * z - 1.3 * u + 1.9);
-	const [hx, hy, hz] = [x + V[0] * go * 0.5, y + V[1] * go * 0.5, z + V[2] * go * 0.5];
-	windAt(w, hx, hy, hz, s);
-	V[0] += wave * Math.sin(0.7 * hy + 0.31 * hz - u);
-	V[1] += wave * Math.sin(0.55 * hx + 0.23 * hz - 1.3 * u + 1.9);
-	let [nx, ny, nz] = [x + V[0] * go, y + V[1] * go, z + V[2] * go];
-	if (within(nx, ny, nz)) {
-		if (ny < 0) ny = 0.03;
-		if (z <= FRONT) nz = FRONT - 0.04;
-		else if (Math.abs(x) <= HALF) nx = Math.sign(nx) * (HALF - 0.04);
-		else ny = roofAt(nx, nz) + 0.04;
+export const nozzlesOf = (): Nozzle[] => {
+	const out: Nozzle[] = [];
+	const even = (i: number, n: number, loose: number, seed: number) => (i + 0.5 + loose * (golden(i * 3 + seed) - 0.5)) / n;
+	// over the left roof, and lower down behind it, over the street and the right roof
+	for (let i = 0; i < ROOFS; i++) {
+		const stays = i % 3 === 1;
+		out.push(nozzle(true, -0.96, 0.56 + 0.4 * even(i, ROOFS, 0.5, 0), 14 + 3 * golden(i * 4), i, rankOf(i), farOf(stays ? rankOf((i / 3) | 0) : 0.4 + 0.6 * golden(i)), stays));
 	}
-	P[0] = nx;
-	P[1] = ny;
-	P[2] = nz;
-};
-
-/** how much smoke a nozzle gives at t: never quite the same, so that it is seen to go */
-const given = (n: Nozzle, t: number, time: number) => {
-	const own = n.own * 40;
-	return gives(n, t) * (0.74 + 0.16 * Math.sin(2.1 * time + own) + 0.1 * Math.sin(4.7 * time + 2.3 * own));
-};
-const gives = (n: Nozzle, t: number) => {
-	if (n.kind === 'near') return 1;
-	const s = steady(t) ? 0 : turned(t, n.x, n.z);
-	return n.kind === 'far' ? 1 - 0.85 * s : n.kind === 'kept' ? (s < 0.03 ? 1 : 0) : s;
-};
-const inStreet = (x: number, y: number, z: number) => z > FRONT && Math.abs(x) < HALF && y < 17;
-
-const LEFT = -24;
-const RIGHT = 26;
-const gone = (x: number, y: number, z: number) => x > RIGHT || x < LEFT || y > 44 || z > 84;
-
-const warmed = (n: Nozzle, x: number, y: number, z: number, warm: number, s: number, dt: number) => {
-	if (n.kind === 'kept' && s < 0.02) return warm;
-	if (inStreet(x, y, z)) return warm + dt * (s * AIRS * (0.12 - warm) + (1 - s) * WARMS * (KEPT - warm));
-	return warm - dt * COOLS * warm;
-};
-
-/** the smoke as it stands in a wind that has long been the same: along each thread, what has been let go one after another */
-const settle = (w: Wind, r: Rake) => {
-	const sub = Math.max(1, Math.round(r.every / 0.1));
-	const dt = r.every / sub;
-	for (let i = 0; i < r.n; i++) {
-		const n = r.nozzles[i];
-		let [x, y, z] = [n.x, n.y, n.z];
-		let warm = n.kind === 'kept' ? KEPT : 0;
-		let on = true;
-		for (let j = 0; j < r.k; j++) {
-			for (let q = 0; q < sub && j && on; q++) {
-				move(w, n, x, y, z, 0, 0, dt);
-				[x, y, z] = P;
-				warm = warmed(n, x, y, z, warm, 0, dt);
-				if (gone(x, y, z)) on = false;
-			}
-			const at = i * r.k + ((r.head - j + r.k) % r.k);
-			r.x[at] = x;
-			r.y[at] = y;
-			r.z[at] = z;
-			r.warm[at] = warm;
-			r.thick[at] = on ? given(n, 0, -j * r.every) : 0;
-		}
+	for (let i = 0; i < LEE; i++) out.push(nozzle(true, -0.96, 0.29 + 0.25 * even(i, LEE, 0.6, 1), 15 + 3 * golden(i * 4 + 1), i + 50, rankOf(i), farOf(0.5 + 0.5 * golden(i)), false));
+	// along the upper edge and down the right one, in one row
+	for (let i = 0; i < TOP + SIDE; i++) {
+		const [right, up] = i < TOP ? [-0.93 + 1.86 * even(i, TOP, 0.5, 2), 1.05] : [0.97, 1 - 0.8 * even(i - TOP, SIDE, 0.5, 3)];
+		out.push(nozzle(false, right, up, 12.5 + 5 * golden(i * 4 + 3), i + 80, rankOf(i), farOf(rankOf(i)), false));
 	}
-	r.since = 0;
+	return out;
 };
 
-/** the story from its beginning */
-export const rewind = (s: Smoke) => {
-	s.clock = s.street = s.rooms = 0;
-	s.shut = 1;
-	for (const [c, r] of s.rakes.entries()) restore(r, s.calm[c]);
+// ---- the smoke --------------------------------------------------------------------------------------------------------------
+/** a bit of smoke: where it is; how much of it there is; how cool it is, 0–1; and how fast it went as it was let go, across and
+ *  along, m/s */
+export const P = { x: 0, y: 0, z: 0, much: 0, cool: 1, across: 0, along: 0 };
+
+/** knots, denser and thinner, go along with the smoke: they show that it goes */
+const knot = ([few, many, from]: Knots, then: number) => clamp(0.5 + 0.31 * (Math.sin(few * TAU * then + from) + 0.6 * Math.sin(many * TAU * then + 2.3 * from)));
+
+/** what a nozzle has let go `age` s before t: into P. Where there is nothing of it, P has no place; `false` once none is left of
+ *  any older smoke either. */
+export const smokeAt = (n: Nozzle, t: number, age: number) => {
+	nowFor(n, t - n.late);
+	const then = t - n.late - age;
+	look(then, THEN);
+	const [s, s0] = [NOW[TURN], THEN[TURN]];
+	P.much = n.over ? (n.stays ? 1 : 1 - ease((s0 - 0.1) / 0.6)) : ease((s0 - n.from) / 0.5);
+	if (P.much <= 0) return true;
+	const [x, z] = [NOW[ACROSS] - THEN[ACROSS], NOW[ALONG] - THEN[ALONG]];
+	P.z = n.z + z;
+	const gone = P.z / n.z / n.far;
+	if (gone > 1.35) return false;
+	// (far off its bends are less, or they would crowd at the vanishing point)
+	const calm = 1 / (1 + (z / 22) ** 2);
+	// ripples of its own; and behind the edge of the left roof the air that comes over it goes in waves
+	const wave = 0.05 * calm * (1 - Math.exp(-age / 0.8)) * Math.sin(0.42 * (x + z) + n.knots[2] - 13 * TAU * t);
+	const lee = (1 - s) * clamp((n.x + x + 3) / 9) * clamp((0.62 - (n.y - EYE) / n.z) / 0.2);
+	P.x = n.x + x + (NOW[SWUNG] - THEN[SWUNG]) * s * calm + wave * s;
+	P.y = n.y + (NOW[HEAVED] - THEN[HEAVED]) * calm + wave * 0.8;
+	if (lee > 0) P.y += lee * (0.3 * Math.sin(0.5 * (n.x + x) - 8 * TAU * t + n.own * 1.6) - 0.25);
+	P.across = THEN[GOES_ACROSS];
+	P.along = THEN[GOES_ALONG];
+	P.much *= n.dense * (1 - (0.45 + 0.45 * s0) * (1 - knot(n.knots, then))) * (1 - ease((gone - 0.65) / 0.7));
+	// the smoke of the wind across thins out once it is carried off, and that of the wind along once it is swept aside
+	if (s0 < 0.999) P.much *= 1 - ease((z - 8) / 32) * (1 - ease((s0 - 0.93) / 0.07));
+	if (s0 > 0.001) P.much *= 1 - ease((x - 2) / 12) * s0 * (1 - s);
+	// the first of the wind along to have come is seen last: it thins out toward its end, far off
+	const first = s0 > 0.5 && (t - n.late) % ROUND > TURNS ? n.z + NOW[ALONG] - FIRST : 0;
+	if (first > 20) P.much *= 1 - ease((first - 25) / 30) * (1 - ease((first - P.z) / (0.45 * first)));
+	return true;
 };
 
-/** So many of the threads from now on. One that was not blown until now stands as it did before the wind turned, if the wind
- *  is as it was then; if not, it is let go anew. */
-export const showing = (s: Smoke, share: number) => {
-	if (share > s.share)
-		for (const [c, r] of s.rakes.entries()) {
-			const calm = s.calm[c];
-			for (let i = 0; i < r.n; i++) {
-				if (r.rank[i] < s.share || r.rank[i] >= share) continue;
-				for (let j = 0; j < r.k; j++) {
-					const [to, from] = [i * r.k + ((r.head - j + r.k) % r.k), i * r.k + ((calm.head - j + r.k) % r.k)];
-					for (const q of PLACES) r[q][to] = calm[q][from];
-					if (!steady(s.clock)) r.thick[to] = 0;
-				}
-			}
-		}
-	s.share = share;
-};
-
-const airing = (s: Smoke, dt: number) => {
-	// the street's air is changed as the turned wind's smoke comes to its mouth, the rooms' as it comes to their windows
-	const [a, b] = [turned(Math.max(0, s.clock - 1.6), 0, 26), turned(Math.max(0, s.clock - 2.2), 9, 17)];
-	s.street += (a - s.street) * (1 - Math.exp(-dt / 1.5));
-	s.rooms += (b - s.rooms) * (1 - Math.exp(-dt / 1.7));
-};
-
-/** one step on; the story too, unless it waits */
-export const blow = (w: Wind, s: Smoke, dt: number, waits = false) => {
-	const { clock: t, time } = s;
-	const still = steady(t);
-	const pace = paceAt(t);
-	const before = s.shut;
-	s.shut = keeps(t);
-	for (const [c, r] of s.rakes.entries()) {
-		const { x, y, z, warm, thick, n, k, run } = r;
-		if (r.kind === 'kept' && !before && s.shut) {
-			// the street is shut again: the air in it as it was
-			restore(r, s.calm[c]);
-		}
-		for (let i = 0; i < n; i++) {
-			if (r.rank[i] >= s.share) continue;
-			const nozzle = r.nozzles[i];
-			for (let at = i * k, end = at + k; at < end; at++) {
-				if (thick[at] <= 0) continue;
-				if (run) {
-					run[at] += dt * pace;
-					along(r, i, at);
-					continue;
-				}
-				move(w, nozzle, x[at], y[at], z[at], t, time, dt);
-				x[at] = P[0];
-				y[at] = P[1];
-				z[at] = P[2];
-				warm[at] = warmed(nozzle, P[0], P[1], P[2], warm[at], still ? 0 : turned(t, P[0], P[2]), dt);
-				if (gone(P[0], P[1], P[2])) thick[at] = 0;
-				else if (!still) {
-					// what is carried off grows thin; so does what is left in the street once it is shut again
-					const s = turned(t, P[0], P[2]);
-					const goes = r.kind === 'kept' ? (0.7 + 3 * clamp(P[1] - 15.6)) * s : r.kind === 'far' ? 0 : P[2] > FRONT && Math.abs(P[0]) < HALF ? 0.9 * (1 - s) : t > TURNS_BACK ? 1.3 * clamp((P[2] - 7) / 4) : 2.2 * s * clamp((P[0] - 3) / 3);
-					// (so does what was let go while the wind was still square: the new stream comes after it)
-					const old = r.kind === 'near' && t < TURNS_BACK && ((r.head - at + i * k + k) % k) * r.every > t - TURNS - 2 ? s * (0.4 + 2.6 * clamp((P[2] - 15) / 4)) : 0;
-					thick[at] *= Math.max(0, 1 - dt * (goes + old));
-					if (thick[at] < 0.003) thick[at] = 0;
-				}
-			}
-		}
-		r.since += dt;
-		while (r.since >= r.every) {
-			r.since -= r.every;
-			r.head = (r.head + 1) % k;
-			for (let i = 0; i < n; i++) {
-				if (r.rank[i] >= s.share) continue;
-				const nozzle = r.nozzles[i];
-				const at = i * k + r.head;
-				thick[at] = given(nozzle, t, time);
-				x[at] = nozzle.x;
-				y[at] = nozzle.y;
-				z[at] = nozzle.z;
-				warm[at] = nozzle.kind === 'kept' ? KEPT : 0;
-				// let go a little before now, it has gone on since
-				if (run) {
-					run[at] = r.since * pace;
-					along(r, i, at);
-				} else if (r.since > 0 && thick[at] > 0) {
-					move(w, nozzle, nozzle.x, nozzle.y, nozzle.z, t, time, r.since);
-					x[at] = P[0];
-					y[at] = P[1];
-					z[at] = P[2];
-				}
-			}
-		}
-	}
-	s.time += dt;
-	if (!waits) s.clock = (t + dt) % ROUND;
-	airing(s, dt);
-};
-
-// ---- where it is let go -------------------------------------------------------------------------------------------------------
-/** the photograph's own numbers: the eye's height, m; at z = 1 m, so much of the wide picture's width to a metre; and where
- *  it looks, in shares of it. The nozzles stand outside its left edge. */
-export const EYE = 11.3;
-export const WIDE = { k: (70.8 * FRONT) / 2336, x: 1165.17 / 2336, y: 1222.1 / 1752, tall: 1752 / 2336 } as const;
-const EDGE = 0.53;
-const leftOf = (z: number) => (-EDGE * z) / WIDE.k;
-const heightAt = (v: number, z: number) => EYE + ((WIDE.y - v) * WIDE.tall * z) / WIDE.k;
-
-/** 0–1, evenly scattered */
-const golden = (i: number) => (i * 0.61803398875 + 0.37) % 1;
-
-/** how many threads of each, and how high up the picture they begin */
-export type Setting = { near: number; far: number; kept: number; room: number; top: number };
-export const SETTING: Setting = { near: 56, far: 20, kept: 34, room: 9, top: 0.06 };
-
-export const makeSmoke = (w: Wind, set: Setting = SETTING): Smoke => {
-	const near: Nozzle[] = [];
-	// A comb before the blocks, evenly one over another at the picture's edge. Each thread has its own place in the mouth of the
-	// street: the highest is to go in along the right wall, the next lower down there, and the lowest over the ground. So they
-	// go in as one sheet, none across another, and the street winds it up toward the vanishing point. The turned wind (the
-	// table) brings what is let go at a height to a height in the mouth, and slantwise from the left; the nozzles stand where
-	// that begins.
-	for (let i = 0; i < set.near; i++) {
-		const u = (i + 0.5) / set.near;
-		const v = set.top + (0.296 - set.top) * (u + (0.6 * (golden(i * 3) - 0.5)) / set.near);
-		const turn = 1.84 * u;
-		const wide = 1 - 0.14 * golden(i * 5 + 1);
-		const [mx, my] = [2.9 * wide * Math.sign(Math.cos(turn)) * Math.abs(Math.cos(turn)) ** 0.75, 8.2 - 3.9 * wide * Math.sin(turn)];
-		const y = 13.2 + (my - 3.8) / 5.667;
-		const z = ((y - EYE) * WIDE.k) / ((WIDE.y - v) * WIDE.tall);
-		near.push({ kind: 'near', own: golden(i * 7), x: Math.min(leftOf(z) - 0.3, mx - 0.839 * 3.2 * Math.log1p(Math.exp((FRONT - 6 - z) / 3.2))), y, z });
-	}
-	// and one over the roofs, which comes from behind the left block
-	const far: Nozzle[] = [];
-	for (let i = 0; i < set.far; i++) {
-		const z = 20.5 + 18 * golden(i * 3 + 2);
-		const u = (i + 0.5) / set.far;
-		far.push({ kind: 'far', own: golden(i * 5), x: -11, y: ROOF.left + 0.5 + (Math.min(heightAt(0.3, z), 29) - ROOF.left - 0.8) * u, z });
-	}
-	// the air that stays in the street
-	const kept: Nozzle[] = [];
-	for (let i = 0; i < set.kept; i++) {
-		const u = (i + 0.5) / set.kept;
-		const low = i % 4 === 3;
-		const [mid, tall] = low ? [3.3, 3.3] : [11.6, 5];
-		const [out, turn] = [0.3 + 0.44 * golden(i * 2 + 1), i * 2.4];
-		kept.push({ kind: 'kept', own: golden(i * 11 + 3), x: HALF * out * Math.cos(turn), y: mid + tall * out * Math.sin(turn), z: FRONT + 3.4 + 24 * u ** 1.7 });
-	}
-	const rakes = [rakeOf('near', near, 160, 0.11), rakeOf('far', far, 84, 0.16), rakeOf('kept', kept, 84, 0.4), rooms(set.room)];
-	for (const r of rakes) if (r.kind !== 'room') settle(w, r);
-	return { clock: 0, time: 0, rakes, street: 0, rooms: 0, shut: 1, share: 2, calm: rakes.map(calmOf) };
-};
-
-/** m of wind between the places of a way */
-const STEP = 0.3;
-/** the smoke that goes in at the windows: out of the comb before the blocks, with the turned wind to the front of the right
- *  one, and there an open window takes it in. Its ways are drawn once. */
-const rooms = (many: number): Rake => {
-	const nozzles: Nozzle[] = [];
-	const ways: Float32Array[] = [];
-	const shares = [0, 3, 3, 3];
-	const all = shares.reduce((a, b) => a + b);
-	OPEN.forEach(([a, b], to) => {
-		const n = Math.round((many * shares[to]) / all);
-		for (let i = 0; i < n; i++) {
-			const [x, y] = [a + (b - a) * (0.2 + (0.6 * (i + 0.5)) / n), SILL + (HEAD - SILL) * (0.25 + (0.55 * (((i * 2 + to) % n) + 0.5)) / n)];
-			const from = { z: 3.4 + 0.9 * golden(to * 3 + i), v: 0.43 + 0.1 * golden(to * 7 + i * 4) };
-			const nozzle: Nozzle = { kind: 'room', own: golden(to * 5 + i), to, x: 0, y: heightAt(from.v, from.z), z: from.z };
-			// one long bend: off as the turned wind goes, and square in at the window
-			nozzle.x = leftOf(from.z) - 0.4 - 1.2 * golden(to * 2 + i);
-			const [dx, dy, dz] = [x - nozzle.x, y - nozzle.y, FRONT - 0.05 - from.z];
-			const d = Math.hypot(dx, dy, dz);
-			const [ox, oy, oz] = [d * 1.05, 0, d * 0.35];
-			const [ix, iy, iz] = [d * 0.55, -d * 0.02, d * 1];
-			const way = [nozzle.x, nozzle.y, nozzle.z];
-			let [px, py, pz] = way;
-			for (let q = 1; q <= 400; q++) {
-				const u = q / 400;
-				const [h1, h2, h3] = [u * (1 - u) * (1 - u), u * u * (3 - 2 * u), -u * u * (1 - u)];
-				const [nx, ny, nz] = [nozzle.x + ox * h1 + dx * h2 + ix * h3, nozzle.y + oy * h1 + dy * h2 + iy * h3, nozzle.z + oz * h1 + dz * h2 + iz * h3];
-				if (q < 400 && Math.hypot(nx - px, ny - py, nz - pz) < STEP * (1 - 0.45 * ease((u - 0.6) / 0.4))) continue;
-				way.push(nx, ny, nz);
-				[px, py, pz] = [nx, ny, nz];
-			}
-			// and on into the room, slower
-			for (let q = 1; q < 15; q++) way.push(px + 0.05 * q, py - 0.012 * q, pz + 0.13 * q);
-			ways.push(Float32Array.from(way));
-			nozzles.push(nozzle);
-		}
+// ---- down in the street -----------------------------------------------------------------------------------------------------
+/** a thread's place round the street's middle, as the wind along comes to its mouth: which way from it, and how far off */
+export type Low = { turn: number; out: number; rank: number; knots: Knots };
+const LOWS = 5;
+export const lowsOf = (): Low[] =>
+	Array.from({ length: LOWS }, (_, i) => {
+		const own = golden(i * 7 + 3);
+		const p = own * 40;
+		return { turn: ((i + 0.16 * (golden(i * 3) - 0.5)) / LOWS) * 2 * Math.PI, out: 0.76 + 0.2 * golden(i * 4 + 1), rank: 0.4 * rankOf(i), knots: [23 + Math.round(6 * own), 49 + Math.round(9 * golden(p)), p] };
 	});
-	const r = rakeOf('room', nozzles, 84, 0.11);
-	r.run = new Float32Array(r.n * r.k);
-	r.ways = ways;
-	return r;
-};
-/** where along its way it is */
-const along = (r: Rake, i: number, at: number) => {
-	const way = r.ways![i];
-	const q = r.run![at] / STEP;
-	const a = Math.floor(q) * 3;
-	if (a + 5 >= way.length) {
-		r.thick[at] = 0;
-		return;
-	}
-	const u = q % 1;
-	r.x[at] = way[a] + (way[a + 3] - way[a]) * u;
-	r.y[at] = way[a + 1] + (way[a + 4] - way[a + 1]) * u;
-	r.z[at] = way[a + 2] + (way[a + 5] - way[a + 2]) * u;
+/** the middle of the street's air, and how far it goes to the walls and to the ground and the roofs, m */
+const [MID, AWAY, HIGH] = [7.9, 2.9, 5.9];
+/** the wind along runs down the street too, slower than over the roofs, and still winds a little, as the air there did, rad/m */
+const WINDS = -0.1;
+/** what came in at the street's mouth `age` s before t: into P, as smokeAt */
+export const lowAt = (n: Low, t: number, age: number) => {
+	const u = t % ROUND;
+	if (age > u) return false;
+	nowFor(n, t);
+	const then = t - age;
+	look(then, THEN);
+	// (what ran down the street is gone soon after the wind has turned back)
+	P.much = ease((THEN[TURN] - 0.5) / 0.5) * (1 - ease((u - TURNS_BACK - 0.6) / 2.2));
+	if (P.much <= 0) return true;
+	const z = DOWN * (NOW[ALONG] - THEN[ALONG]);
+	P.z = FRONT + z;
+	if (P.z > 64) return false;
+	const p = n.knots[2];
+	const a = n.turn + WINDS * z + 0.14 * Math.sin(2 * TAU * then + p) + (0.05 * Math.sin(0.22 * z + p - 9 * TAU * t)) / (1 + (z / 20) ** 2);
+	P.x = AWAY * n.out * Math.cos(a);
+	P.y = MID + HIGH * n.out * Math.sin(a);
+	P.across = 0;
+	P.along = DOWN * THEN[GOES_ALONG];
+	P.much *= (1 - 0.7 * (1 - knot(n.knots, then))) * ease((z - 0.3) / 6) * (1 - ease((P.z - 24) / 40));
+	return true;
 };
 
-/** the smoke at a moment of the round, from the wind before it turned on: a step at a time, for whoever would rather not wait */
-export function* smokeTo(w: Wind, t: number): Generator<void, Smoke> {
-	const s = makeSmoke(w);
+/** the air that stays in the street while the wind goes over it: rings, wound from the wind's side, those near the ground the
+ *  other way */
+export type Ring = { z: number; mid: number; tall: number; out: number; spin: number; from: number; own: number; rank: number };
+const RINGS = 28;
+export const ringsOf = (): Ring[] =>
+	Array.from({ length: RINGS }, (_, i) => {
+		const low = i % 4 === 3;
+		const out = 0.3 + 0.46 * golden(i * 2 + 1);
+		return { z: FRONT + 3.4 + 24 * ((i + 0.5) / RINGS) ** 1.7, mid: low ? 3.3 : 11.6, tall: low ? 3.1 : 5, out, spin: (low ? 0.16 : -0.3) * (1.25 - 0.5 * out), from: i * 2.4, own: golden(i * 11 + 3), rank: rankOf(i) };
+	});
+/** once shut again, the street has its rings back from here on */
+const SHUT = 21.2;
+/** the wind along undoes them: how far it has pushed them down the street, m, and how much is left of them, 0–1 */
+export const pushedAt = (t: number) => {
 	const u = t % ROUND;
-	s.clock = s.time = Math.min(u, TURNS);
-	for (let left = u - s.clock; left > 1e-6; left -= 0.11) {
-		yield;
-		blow(w, s, Math.min(0.11, left));
-	}
-	return s;
-}
-export const smokeAt = (w: Wind, t: number): Smoke => {
-	const steps = smokeTo(w, t);
-	for (;;) {
-		const { done, value } = steps.next();
-		if (done) return value;
-	}
+	look(u, THEN);
+	const way = u < SHUT ? DOWN * THEN[ALONG] : 0;
+	return { way, left: u < SHUT ? 1 - ease((way - 6) / 26) : ease((u - SHUT) / 3.2) };
+};
+const TURNS_OF = 1.55;
+/** a ring at a share `u` of its length, `way` m down the street: into P. It is drawn out into a spiral, and the cool air comes
+ *  after it. */
+export const ringAt = (r: Ring, t: number, u: number, way: number) => {
+	const a = r.from + r.spin * ((((t - SHUT) % ROUND) + ROUND) % ROUND) + u * TURNS_OF * 2 * Math.PI;
+	const wide = r.out * (1 + 0.07 * Math.sin(2.3 * a + r.own * 9) - 0.1 * u);
+	const c = Math.cos(a);
+	const drawn = way * (0.72 + 0.4 * r.own);
+	P.x = HALF * wide * Math.sign(c) * Math.abs(c) ** 0.85;
+	P.y = r.mid + r.tall * wide * Math.sin(a);
+	P.z = r.z + drawn + Math.min(drawn, 16) * (u - 0.5) * 0.9 + 0.25 * Math.sin(a * 0.7 + r.own * 20);
+	P.cool = way > 0.05 ? ease((FRONT + 1.15 * way - P.z + 3) / 9) : 0;
+	P.much = 0.8 * ease(u / 0.12) * (1 - ease((u - 0.55) / 0.45)) * (0.78 + 0.22 * Math.sin(3 * a + r.own * 30)) * (1 - ease((P.z - 16) / 60));
+};
+/** how far the street has been aired, 0–1: it is cool soon after the wind has come into it, and warms up slowly */
+export const airedAt = (t: number) => {
+	const u = t % ROUND;
+	return ease((u - 7.4) / 4.4) - ease((u - 18.8) / 6.2);
 };

@@ -1,220 +1,130 @@
-// The indoor and urban environment as the wind in a street (`?env=a`, scenes.ts `Trial`). Smoke is let go in the photograph's
+// The indoor and urban environment as the wind over a street (`?env=a`, scenes.ts `Trial`). Smoke is let go in the photograph's
 // own street, in fine threads, as in a wind tunnel, and nothing else is drawn on it. The wind blows across: the threads pass
-// over the roofs in good order, and the air down in the street stays there, warm, and turns slowly on itself. Then the wind
-// turns: the same threads bend, those before the street's mouth first, and run into it and down it toward its far end, and
-// at the block on the right a few of them go in at the windows that stand open. The street and the rooms grow cooler, by the
-// two figures; and the wind turns back.
+// over the roofs side by side, and the air down in the street stays there, warm, and turns slowly on itself. Then the wind
+// turns to blow along the street. The threads that lie over the roofs are carried off into the distance, new ones come in
+// over the viewer's head in long bends, and soon the whole sky runs to the street's vanishing point, and the warm air is
+// pushed out of the street by the same wind. How it feels to be in the street is the one figure; and the wind turns back.
 //
 // The threads live in the street, in metres (street-wind-air.ts), and are seen through the photograph's camera: a box of
-// another size or shape shows the same smoke. A thread's colour is the warmth of its air.
+// another size or shape shows the same smoke. Those of the sky are drawn between it and the blocks, which cover them. A
+// thread's colour is the warmth of its air.
 import type { Text } from '#lib/site/topics.js';
-import { ownMedia, type FrameId, type MakePainter, type View } from '../scenes.js';
+import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { storyOf, watch } from './sight.js';
-import { BYTES, EYE, FRONT, HALF, HEAD, OPEN, PACE, ROOF, SILL, WIDE, blow, makeSmoke, rewind, roofAt, showing, smokeTo, windOf, within, type Kind, type Rake, type Smoke, type Wind } from './street-wind-air.js';
+import { EYE, FRONT, P, ROUND, airedAt, lowAt, lowsOf, nozzlesOf, pushedAt, ringAt, ringsOf, smokeAt } from './street-wind-air.js';
 import { HALF_WIDTH, Strip, makePen, stroke, wipe, type Pen } from './street-wind-ink.js';
 
 // ---- the camera: level, one vanishing point. Its place in each photograph, and the wide of it that 1 m takes 1 m away. The
 // tall photograph is the same street seen from the same window, through another lens.
 type Eye = { x: number; y: number; k: number };
-const EYES: Record<FrameId, Eye> = { L: { x: WIDE.x, y: WIDE.y, k: WIDE.k }, V: { x: 539.2 / 1080, y: 959.03 / 1351, k: (52.82 * FRONT) / 1080 } };
+const EYES: Record<FrameId, Eye> = { L: { x: 1165.17 / 2336, y: 1222.1 / 1752, k: (70.8 * FRONT) / 2336 }, V: { x: 539.2 / 1080, y: 959.03 / 1351, k: (52.82 * FRONT) / 1080 } };
 
-// ---- the table of the two winds, fetched once -------------------------------------------------------------------------------
-let table: Wind | undefined;
-let asked: Promise<Wind | undefined> | undefined;
-const fetchWind = () =>
-	(asked ??= fetch(ownMedia('env-wind.bin'))
-		.then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-		.then((b) => (b.byteLength === BYTES ? (table = windOf(new Int8Array(b))) : undefined))
-		.catch(() => {
-			asked = undefined;
-			return undefined;
-		}));
-
-/** what a thread is like, by where it was let go: how dense and how wide, and over which part of its life it comes and goes */
-const KIND: Record<Kind, { dense: number; wide: number; comes: number; goes: number }> = {
-	near: { dense: 1, wide: 1, comes: 0.02, goes: 0.72 },
-	far: { dense: 0.7, wide: 1, comes: 0.03, goes: 0.7 },
-	kept: { dense: 1, wide: 1, comes: 0.12, goes: 0.55 },
-	room: { dense: 1, wide: 0.9, comes: 0.03, goes: 1 }
-};
-
-const MOST = 1200;
+// ---- the threads -------------------------------------------------------------------------------------------------------------
+const MOST = 1600;
 const [X, Y, A, T, S] = Array.from({ length: 5 }, () => new Float32Array(MOST));
-const L = new Uint8Array(MOST);
-/** a thread's own places, before the curve through them */
-const [QX, QY, QA, QT, QS] = Array.from({ length: 5 }, () => new Float32Array(200));
-const QL = new Uint8Array(200);
-const CUT = new Uint8Array(200);
 
 /** the last of those shown are paler, over so much of the ranks, so that none goes at once */
 const FADES = 0.05;
+/** px between the places a thread is drawn through; and the longest step, s of its age */
+const [GAP, LONGEST] = [11, 0.08];
+/** px outside the box where a thread may begin and end */
+const EDGE_OUT = 32;
+/** the parts of a ring */
+const PARTS = 64;
+/** no smoke is older than this, s */
+const OLDEST = 15;
+
+const OVER = nozzlesOf();
+const LOW = lowsOf();
+const SHUT_IN = ringsOf();
 
 export type Strands = { back: Strip; front: Strip };
-/** the threads as ribbons in a box: `share` of them, as far along as they have grown (s) */
-export const strands = (out: Strands, smoke: Smoke, v: View, share: number, grown: number) => {
+/** the smoke at a moment of the round, as ribbons in a box, `share` of its threads: over the roofs, on the canvas between the
+ *  sky and the blocks, which cover it; and in the street, between its two walls */
+export const strands = (out: Strands, t: number, v: View, share: number) => {
 	const eye = EYES[v.frame];
 	const [cx, cy, k] = [v.ox + eye.x * v.dw, v.oy + eye.y * v.dh, eye.k * v.dw];
 	const size = clamp(v.dw / 1150, 0.72, 1.2);
 	out.back.clear();
 	out.front.clear();
-	for (const r of smoke.rakes) thread(out, smoke, r, cx, cy, k, size, v, share, grown);
-};
-
-const thread = (out: Strands, smoke: Smoke, r: Rake, cx: number, cy: number, k: number, size: number, v: View, share: number, grown: number) => {
-	const life = r.every * r.k;
-	const far = r.every * PACE[1];
-	const kind = KIND[r.kind];
-	const room = r.kind === 'room';
-	const seen = r.kind === 'kept' ? smoke.shut : 1;
-	for (let i = 0; i < r.n; i++) {
-		const last = clamp((share - r.rank[i]) / FADES);
-		if (last <= 0) continue;
-		const n = r.nozzles[i];
-		let m = 0;
-		let [px, py, pz] = [0, 0, 0];
-		for (let j = 0; j < r.k; j++) {
-			const at = i * r.k + ((r.head - j + r.k) % r.k);
-			const thick = r.thick[at];
-			const [x, y, z] = [r.x[at], r.y[at], r.z[at]];
-			const age = j * r.every + r.since;
-			if (z < 2.5) break;
-			const u = age / life;
-			let a = last * thick * seen * kind.dense * ease(u / kind.comes) * (kind.goes < 1 ? 1 - ease((u - kind.goes) / (1 - kind.goes)) : 1);
-			// paler with distance: soon over the roofs, late in the street
-			const over = clamp(Math.max((Math.abs(x) - HALF) / 2, (y - 17) / 3));
-			a *= 1 - ease((z - 18) / (r.kind === 'far' ? 40 : 58 - 40 * over));
-			// and a little fuller in the street, where the ground behind it is grey
-			const deep = r.kind === 'near' ? ease((z - 15) / 6) * (1 - over) : 0;
-			a *= 1 + 0.12 * deep;
-			if (age > grown) a *= 1 - ease((age - grown) / 0.8);
-			let cut = 0;
-			if (m) {
-				// drawn out thin where the air parts, and not through a wall
-				const d = Math.hypot(x - px, y - py, z - pz);
-				a *= clamp((3.2 * Math.max(far, 0.2) - d) / (2 * far));
-				if (d > 3 * Math.max(far, 0.2) || within((x + px) / 2, (y + py) / 2, (z + pz) / 2)) cut = room ? 0 : 1;
-			}
-			if (room && z > FRONT - 0.09) {
-				// in the room it is seen through the window only
-				const [a0, b0] = OPEN[n.to ?? 0];
-				const [wx, wy] = [(x * FRONT) / z, EYE + ((y - EYE) * FRONT) / z];
-				a *= 1 - ease((z - FRONT) / 1.9);
-				a *= ease((wx - a0) / 0.06 + 0.5) * ease((b0 - wx) / 0.06 + 0.5) * ease((wy - SILL) / 0.05) * ease((HEAD - wy) / 0.05);
-			}
-			const [sx, sy] = [cx + (x * k) / z, cy - ((y - EYE) * k) / z];
-			if (m && !cut) {
-				// (seen end on, its places fall on one another)
-				const d = Math.hypot(sx - QX[m - 1], sy - QY[m - 1]);
-				if (d < 1.6) {
-					[px, py, pz] = [x, y, z];
-					continue;
-				}
-			}
-			QX[m] = sx;
-			QY[m] = sy;
-			QA[m] = Math.min(1, a);
-			QT[m] = r.warm[at];
-			QS[m] = size * kind.wide * clamp(12 / z, 0.18, 2) ** (0.32 - 0.14 * deep) * (1 + 1.1 * u);
-			QL[m] = z > FRONT && Math.abs(x) > HALF && !room && y > roofAt(x, z) - 1 ? 1 : 0;
-			CUT[m] = cut;
-			m++;
-			[px, py, pz] = [x, y, z];
-		}
-		if (m < 3) continue;
-		// a curve through them
-		let c = 0;
-		const flush = () => {
-			if (c > 1) ribbon(out, c, v);
-			c = 0;
-		};
-		for (let q = 0; q < m - 1; q++) {
-			if (CUT[q + 1]) {
-				put(c++, QX[q], QY[q], 0, QT[q], QS[q], QL[q]);
-				flush();
-				continue;
-			}
-			if (QA[q] < 0.004 && QA[q + 1] < 0.004) {
-				if (c) put(c++, QX[q], QY[q], 0, QT[q], QS[q], QL[q]);
-				flush();
-				continue;
-			}
-			const p0 = q && !CUT[q] ? q - 1 : q;
-			const p3 = q + 2 < m && !CUT[q + 2] ? q + 2 : q + 1;
-			const len = Math.hypot(QX[q + 1] - QX[q], QY[q + 1] - QY[q]);
-			const parts = Math.min(8, Math.max(1, Math.ceil(len / 8)));
-			for (let e = 0; e < parts; e++) {
-				const t = e / parts;
-				const [t2, t3] = [t * t, t * t * t];
-				const [h0, h1, h2, h3] = [-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1, -1.5 * t3 + 2 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2];
-				put(
-					c++,
-					QX[p0] * h0 + QX[q] * h1 + QX[q + 1] * h2 + QX[p3] * h3,
-					QY[p0] * h0 + QY[q] * h1 + QY[q + 1] * h2 + QY[p3] * h3,
-					QA[q] + (QA[q + 1] - QA[q]) * t,
-					QT[q] + (QT[q + 1] - QT[q]) * t,
-					QS[q] + (QS[q + 1] - QS[q]) * t,
-					t < 0.5 ? QL[q] : QL[q + 1]
-				);
-				if (c > MOST - 12) flush();
-			}
-		}
-		put(c++, QX[m - 1], QY[m - 1], QA[m - 1], QT[m - 1], QS[m - 1], QL[m - 1]);
-		flush();
-	}
-};
-const put = (c: number, x: number, y: number, a: number, t: number, s: number, l: number) => {
-	X[c] = x;
-	Y[c] = y;
-	A[c] = a;
-	T[c] = t;
-	S[c] = s;
-	L[c] = l;
-};
-
-/** the curve's places as a strip, each stretch of it in the half it belongs to */
-const ribbon = (out: Strands, c: number, v: View) => {
-	let strip: Strip | undefined;
-	let layer = -1;
-	const end = (i: number) => {
-		if (strip) corner(strip, i, c, -1, true);
+	const shown = (rank: number) => clamp((share - rank) / FADES);
+	const put = (c: number, a: number, warm: number, wide: number) => {
+		X[c] = cx + (P.x * k) / P.z;
+		Y[c] = cy - ((P.y - EYE) * k) / P.z;
+		A[c] = Math.min(1, a);
+		T[c] = warm;
+		S[c] = size * wide;
 	};
-	for (let i = 0; i < c; i++) {
-		const off = X[i] < -40 || X[i] > v.W + 40 || Y[i] < -40 || Y[i] > v.H + 40;
-		const next = i + 1 < c && !(X[i + 1] < -40 || X[i + 1] > v.W + 40 || Y[i + 1] < -40 || Y[i + 1] > v.H + 40);
-		if (off && !next && (!i || X[i - 1] < -40 || X[i - 1] > v.W + 40 || Y[i - 1] < -40 || Y[i - 1] > v.H + 40)) {
-			if (strip) end(i - 1);
-			strip = undefined;
-			layer = -1;
-			continue;
+	const wind = (to: Strip, at: (age: number) => boolean, last: number, wide: number) => {
+		let c = 0;
+		for (let age = 0; age < OLDEST && at(age); ) {
+			const a = P.much * last;
+			if (a <= 0) {
+				ribbon(to, c, v);
+				c = 0;
+				age += LONGEST;
+				continue;
+			}
+			put(c, a, 0, wide * clamp(15 / P.z, 0.12, 1.6) ** 0.36);
+			/** how far it is outside the box, px; and px it goes in a second, on the picture */
+			const off = Math.max(-X[c], X[c] - v.W, -Y[c], Y[c] - v.H);
+			const speed = (Math.hypot(P.across * k - (X[c] - cx) * P.along, (cy - Y[c]) * P.along) || 1) / P.z;
+			// (a thread begins and ends where there is none of it, or outside the box, where its steps are long)
+			if (a > 0.004 && !(off > EDGE_OUT && c < 2)) {
+				if (++c === MOST) break;
+			} else if (c) {
+				ribbon(to, c + 1, v);
+				c = 0;
+			}
+			age += off > EDGE_OUT ? clamp((0.7 * off) / speed, 0.008, 5 * LONGEST) : clamp(GAP / speed, 0.008, LONGEST);
 		}
-		if (strip) {
-			corner(strip, i, c, 1);
-			corner(strip, i, c, -1);
-		}
-		if (L[i] !== layer) {
-			if (strip) end(i);
-			layer = L[i];
-			strip = layer ? out.back : out.front;
-			if (strip.count) corner(strip, i, c, 1, true);
-			corner(strip, i, c, 1);
-			corner(strip, i, c, -1);
-		}
+		ribbon(to, c, v);
+	};
+	for (const n of OVER) {
+		const last = shown(n.rank);
+		if (last > 0) wind(out.back, (age) => smokeAt(n, t, age), last, 0.85 + 0.35 * n.dense);
 	}
-	if (strip) end(c - 1);
+	for (const n of LOW) {
+		const last = shown(n.rank);
+		if (last > 0) wind(out.front, (age) => lowAt(n, t, age), 1.8 * last, 1.55);
+	}
+	const { way, left } = pushedAt(t);
+	for (const r of SHUT_IN) {
+		const last = shown(r.rank) * left;
+		if (last <= 0) continue;
+		for (let i = 0; i <= PARTS; i++) {
+			ringAt(r, t, i / PARTS, way);
+			put(i, P.much * last, 0.95 * (1 - P.cool), clamp(15 / P.z, 0.12, 1.6) ** 0.32 * (1 + 0.9 * (i / PARTS)));
+		}
+		ribbon(out.front, PARTS + 1, v);
+	}
 };
-/** (`twice`: a corner of no width, which joins one thread's strip to the next one's) */
-const corner = (strip: Strip, i: number, c: number, side: 1 | -1, twice = false) => {
-	const [a, b] = [Math.max(0, i - 1), Math.min(c - 1, i + 1)];
-	let [dx, dy] = [X[b] - X[a], Y[b] - Y[a]];
-	const n = Math.hypot(dx, dy) || 1;
-	const w = HALF_WIDTH * S[i];
-	dx = (dx / n) * w;
-	dy = (dy / n) * w;
-	strip.corner(X[i] - dy * side, Y[i] + dx * side, w * side, S[i], twice ? 0 : A[i], T[i]);
-	if (twice) strip.corner(X[i] - dy * side, Y[i] + dx * side, w * side, S[i], 0, T[i]);
+
+/** the places as a strip, but for what lies outside the box. Between two threads the strip has no width. */
+const ribbon = (strip: Strip, c: number, v: View) => {
+	if (c < 2) return;
+	const outside = (i: number) => X[i] < -EDGE_OUT || X[i] > v.W + EDGE_OUT || Y[i] < -EDGE_OUT || Y[i] > v.H + EDGE_OUT;
+	let on = false;
+	for (let i = 0; i < c; i++) {
+		const keep = !outside(i) || (i > 0 && !outside(i - 1)) || (i + 1 < c && !outside(i + 1));
+		if (!keep && !on) continue;
+		const [a, b] = [Math.max(0, i - 1), Math.min(c - 1, i + 1)];
+		const [dx, dy] = [X[b] - X[a], Y[b] - Y[a]];
+		const w = HALF_WIDTH * S[i];
+		const by = w / (Math.hypot(dx, dy) || 1);
+		const [x, y] = [dy * by, dx * by];
+		const starts = keep && !on;
+		if (starts && strip.count) for (let q = 0; q < 2; q++) strip.corner(X[i] - x, Y[i] + y, w, S[i], 0, T[i]);
+		if (keep) {
+			strip.corner(X[i] - x, Y[i] + y, w, S[i], A[i], T[i]);
+			strip.corner(X[i] + x, Y[i] - y, -w, S[i], A[i], T[i]);
+		}
+		if (!keep || i === c - 1) for (let q = 0; q < 2; q++) strip.again();
+		on = keep;
+	}
 };
 
 /** the photograph in small, for the ink: how bright it is, and the sky as bright as day */
@@ -241,19 +151,13 @@ const sharesOf = (W: number) => FEWEST + (ALL - FEWEST) * clamp((W - NARROW[0]) 
 const [HEAVY, FEWER, LEAST] = [9, 0.72, 0.36];
 /** and they go, or come, at this rate, 1/s */
 const CHANGES = 0.35;
-/** the smoke is moved, and drawn, no more often than this, s: a faster screen shows a picture twice */
+/** the smoke is drawn no more often than this, s: a faster screen shows a picture twice */
 const OFTEN = 1 / 75;
 
 // ---- words -------------------------------------------------------------------------------------------------------------------
-const NAMES: readonly Text[] = [
-	{ en: 'Street feels', ko: '길 체감' },
-	{ en: 'Room feels', ko: '방 체감' }
-];
-/** how warm it feels, °C, in the shut street and in the aired one (UTCI), and in the room (SET): notes/e3-strata-v2.md */
-const FEELS = [
-	[29.9, 25.4],
-	[29.1, 24.9]
-] as const;
+const NAME_OF: Text = { en: 'Street feels', ko: '길 체감' };
+/** how warm it feels in the shut street and in the aired one, °C (UTCI: notes/e3-strata-v2.md) */
+const FEELS = [29.9, 26.9] as const;
 const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
 const NAME = (px: number) => `500 ${px}px ${FACE}`;
 const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
@@ -284,54 +188,37 @@ const patchOf = () => {
 	return (patch = c);
 };
 
-/** the round at 17 s, which stands where less motion is asked for: the wind in the street, both figures come to rest */
+/** the moment that stands where less motion is asked for: the whole sky runs to the vanishing point */
 const STILL = 17;
-let posed: Smoke | undefined;
-let posing: Promise<void> | undefined;
-/** worked out once, some steps at a time, so that the page is not held up by it */
-const pose = (w: Wind) =>
-	(posing ??= (async () => {
-		const steps = smokeTo(w, STILL);
-		for (let i = 1; ; i++) {
-			const { done, value } = steps.next();
-			if (done) {
-				posed = value;
-				return;
-			}
-			if (i % 6 === 0) await new Promise((r) => setTimeout(r));
-		}
-	})());
 
 export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: first }) => {
 	let lang = first;
 	const canvas = ctx.canvas;
 	const me = claimAI(canvas);
 	const active = () => ownsAI(canvas, me);
-	const story = storyOf<Smoke>(canvas, 'the wind in the street');
+	const story = storyOf<number>(canvas, 'the wind in the street');
 	const eye = watch(canvas);
 	const out: Strands = { back: new Strip(), front: new Strip() };
 	let pen: Pen | undefined = makePen();
 	let view: View | undefined;
-	let smoke = story.from;
-	/** s for which the picture has been seen without its smoke */
-	let bare = 0;
+	/** the time of the round, s */
+	let clock = story.from ?? 0;
 	let calm = false;
-	/** how much of its age, s, the smoke shows: that which comes late is let come from its nozzles, twice as fast as it goes */
-	let grown = smoke ? 99 : 0;
-	/** how many are shown, and how many the device is good for */
+	/** how many threads are shown, and how many the device is good for */
 	let share = 0;
 	let good = 1;
 	let cost = 0;
 	let frames = 0;
 	let owed = 0;
-	let words: (Word | undefined)[] | undefined;
+	let word: Word | undefined;
+	let placed = false;
 	let room = Infinity;
 	/** the photograph's brightness, small */
 	let light: { data: Uint8ClampedArray; w: number; h: number } | undefined;
 
 	const wants = () => sharesOf(view?.W ?? 0) * good;
 
-	// ---- words --------------------------------------------------------------------------------------------------------------
+	// ---- the word -----------------------------------------------------------------------------------------------------------
 	/** how bright the photograph is about a place of the box, 0–1 (linear) */
 	const brightAt = (v: View, x: number, y: number, w: number, h: number) => {
 		if (!light) return 1;
@@ -347,9 +234,8 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			}
 		return n ? sum / n : 1;
 	};
-	/** The street's words stand on the street itself, at the foot of the picture; the room's over the roof, above the windows that
-	 *  stand open. One that finds no room is left out. */
-	const place = (v: View): (Word | undefined)[] => {
+	/** It stands on the street itself, at the foot of the picture; where there is no room for it, it is left out. */
+	const place = (v: View): Word | undefined => {
 		const { x: ex, y: ey, k } = EYES[v.frame];
 		const [cx, cy, m] = [v.ox + ex * v.dw, v.oy + ey * v.dh, k * v.dw];
 		const px = Math.round(clamp(v.W * 0.031, 22, 34));
@@ -358,76 +244,62 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			ctx.font = font;
 			return ctx.measureText(s).width;
 		};
-		const wide = NAMES.map((n) => Math.max(long(NAME(small), n[lang]), long(FIGURE(px), '30°')));
+		const wide = Math.max(long(NAME(small), NAME_OF[lang]), long(FIGURE(px), '30°'));
 		const over = Math.round(px * 0.98 + 2);
-		const word = (i: number, x: number, base: number): Word | undefined => {
-			const top = base - over - small * CAP;
-			if (top < 4 || base > v.H - 4 || wide[i] > v.W - 2 * EDGE) return;
-			const at = clamp(x, EDGE + wide[i] / 2, v.W - EDGE - wide[i] / 2);
-			const dark = brightAt(v, at - wide[i] / 2, top, wide[i], base - top) < 0.2;
-			return { x: at, name: base - over, base, px, small, wide: wide[i], ink: dark ? PAPER : INK };
-		};
-		const open = OPEN.filter(([a, b]) => cx + (((a + b) / 2) * m) / FRONT < v.W - 4).slice(1);
-		const mid = open.length ? (open[0][0] + open[open.length - 1][1]) / 2 : 9;
-		const list = [
-			word(0, cx, Math.min(v.H - Math.round(px * 0.55), cy + (EYE * m) / 26)),
-			word(1, cx + (mid * m) / FRONT, cy - ((ROOF.right - EYE) * m) / FRONT - Math.round(px * 0.62))
-		];
-		const lines = list.filter((w) => w !== undefined);
-		const [high, side, half] = [Math.min(...lines.map((w) => w.name - w.small * CAP)), Math.min(...lines.map((w) => Math.min(w.x, v.W - w.x) - w.wide / 2)), v.W / 2];
-		// going up, the stage grows from the middle of its top: the words stay under its edge and off its sides
-		room = lines.length ? Math.max(0, Math.min(high - 3, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity)) : Infinity;
-		return list;
+		const base = Math.min(v.H - Math.round(px * 0.55), cy + (EYE * m) / 26);
+		const top = base - over - small * CAP;
+		room = Infinity;
+		if (top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
+		const x = clamp(cx, EDGE + wide / 2, v.W - EDGE - wide / 2);
+		const dark = brightAt(v, x - wide / 2, top, wide, base - top) < 0.2;
+		// going up, the stage grows from the middle of its top: the word stays under its edge and off its sides
+		const [side, half] = [Math.min(x, v.W - x) - wide / 2, v.W / 2];
+		room = Math.max(0, Math.min(top - 3, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
+		return { x, name: base - over, base, px, small, wide, ink: dark ? PAPER : INK };
 	};
-	const speak = (v: View, s: Smoke) => {
-		words ??= place(v);
+	const speak = (v: View, t: number) => {
+		if (!placed) [word, placed] = [place(v), true];
+		if (!word) return;
+		const w = word;
+		const k = canvas.width / v.W;
+		ctx.setTransform(k, 0, 0, k, 0, 0);
 		const soft = patchOf();
-		for (const to of [back, ctx]) {
-			const k = to.canvas.width / v.W;
-			to.setTransform(k, 0, 0, k, 0, 0);
-			to.globalCompositeOperation = 'destination-out';
-			to.globalAlpha = 0.92;
-			for (const w of words) {
-				if (!w || !soft) continue;
-				const [top, foot] = [w.name - w.small * CAP, w.base];
-				const [ww, hh] = [w.wide * 1.24 + 18, (foot - top) * 1.28 + 14];
-				to.drawImage(soft, w.x - ww / 2, (top + foot - hh) / 2, ww, hh);
-			}
-			to.globalCompositeOperation = 'source-over';
-			to.globalAlpha = 1;
+		if (soft) {
+			const [top, foot] = [w.name - w.small * CAP, w.base];
+			const [ww, hh] = [w.wide * 1.24 + 18, (foot - top) * 1.28 + 14];
+			ctx.globalCompositeOperation = 'destination-out';
+			ctx.globalAlpha = 0.92;
+			ctx.drawImage(soft, w.x - ww / 2, (top + foot - hh) / 2, ww, hh);
+			ctx.globalCompositeOperation = 'source-over';
+			ctx.globalAlpha = 1;
 		}
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'alphabetic';
-		for (const [i, w] of words.entries()) {
-			if (!w) continue;
-			const [from, to] = FEELS[i];
-			const figure = `${Math.round(from + (to - from) * (i ? s.rooms : s.street))}`;
-			ctx.fillStyle = w.ink;
-			ctx.font = NAME(w.small);
-			ctx.fillText(NAMES[i][lang], w.x, w.name);
-			ctx.font = FIGURE(w.px);
-			// (the sign of the degrees half hangs: the figures' own middle is a little to the left of the name's)
-			ctx.fillText(`${figure}°`, w.x + w.px * 0.09, w.base);
-		}
+		ctx.fillStyle = w.ink;
+		ctx.font = NAME(w.small);
+		ctx.fillText(NAME_OF[lang], w.x, w.name);
+		ctx.font = FIGURE(w.px);
+		// (the sign of the degrees half hangs: the figures' own middle is a little to the left of the name's)
+		ctx.fillText(`${Math.round(FEELS[0] + (FEELS[1] - FEELS[0]) * airedAt(t))}°`, w.x + w.px * 0.09, w.base);
 	};
 
 	// ---- a frame --------------------------------------------------------------------------------------------------------------
 	const draw = () => {
 		const v = view;
 		if (!v || !active()) return;
-		const s = calm ? posed : smoke;
-		if (!s || !photo()) {
+		if (!photo()) {
 			wipe(back);
 			wipe(ctx);
 			return;
 		}
-		strands(out, s, v, calm ? sharesOf(v.W) : share, calm ? 99 : grown);
+		const t = calm ? STILL : clock;
+		strands(out, t, v, calm ? sharesOf(v.W) : share);
 		if (!pen?.draw(back, ctx, out.back, out.front, v.W, v.H, [v.ox, v.oy, v.dw, v.dh])) {
 			pen = undefined;
 			stroke(back, out.back, v.W);
 			stroke(ctx, out.front, v.W);
 		}
-		speak(v, s);
+		speak(v, t);
 	};
 	const tell = () => {
 		const im = canvas.parentElement?.querySelector<HTMLImageElement>(`img.${frame}`);
@@ -437,31 +309,22 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		if (!small || !read) return;
 		pen?.photo(small);
 		light = { data: read.getImageData(0, 0, small.width, small.height).data, w: small.width, h: small.height };
-		words = undefined;
+		placed = false;
 		if (calm) draw();
 	};
 	const photo = stagePhoto(canvas, frame, 'env', active, () => tell());
 	tell();
-	void fetchWind().then(() => {
-		if (active() && calm) still();
-	});
-	// words set before their faces have come in are set again in them (where they do not come, they stand as they are)
+	// a word set before its faces have come in is set again in them (where they do not come, it stands as it is)
 	if (typeof document !== 'undefined')
 		for (const f of [NAME(15), FIGURE(24), FIGURE(30)])
-			document.fonts?.load(f, `0123456789°${NAMES.map((n) => n.en + n.ko).join('')}`).then(
+			document.fonts?.load(f, `0123456789°${NAME_OF.en}${NAME_OF.ko}`).then(
 				() => {
 					if (!active()) return;
-					words = undefined;
+					placed = false;
 					if (calm) draw();
 				},
 				() => {}
 			);
-
-	const still = () => {
-		calm = true;
-		draw();
-		if (table && !posed) void pose(table).then(() => active() && calm && draw());
-	};
 
 	return {
 		get room() {
@@ -469,42 +332,26 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		},
 		speak(l) {
 			lang = l;
-			words = undefined;
+			placed = false;
 		},
 		resize(v) {
 			view = v;
-			words = undefined;
+			placed = false;
 			share = wants();
-			if (smoke) showing(smoke, share);
 			draw();
 		},
 		frame(_, dt) {
 			calm = false;
 			if (!view) return;
-			const where = eye.step(dt);
-			if (!table) {
-				bare = where === 'away' ? 0 : bare + dt;
-				return;
-			}
-			if (!smoke) {
-				smoke = makeSmoke(table);
-				showing(smoke, share);
-				if (bare < 0.05) grown = 99;
-			}
+			if (eye.step(dt) === 'away') clock = 0;
+			else clock = (clock + dt) % ROUND;
 			owed += dt;
 			if (owed < OFTEN) return;
 			const from = performance.now();
-			if (where === 'away' && smoke.clock > 0) rewind(smoke);
 			const to = wants();
-			if (share !== to) {
-				share = share < to ? Math.min(to, share + CHANGES * owed) : Math.max(to, share - CHANGES * owed);
-				showing(smoke, share);
-			}
-			// smoke that has only begun to come in is let come over the street before anything turns
-			blow(table, smoke, owed, where === 'away' || grown < 4);
-			grown += 2 * owed;
+			share = share < to ? Math.min(to, share + CHANGES * owed) : Math.max(to, share - CHANGES * owed);
 			owed = 0;
-			story.keep(smoke);
+			story.keep(clock);
 			draw();
 			cost += (performance.now() - from - cost) / 20;
 			if (++frames > 40 && cost > HEAVY && good > LEAST) {
@@ -512,7 +359,10 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 				frames = 0;
 			}
 		},
-		still,
+		still() {
+			calm = true;
+			draw();
+		},
 		dispose() {
 			leaveAI(canvas, me);
 			pen?.drop();

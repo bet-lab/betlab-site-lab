@@ -55,6 +55,14 @@ export class Strip {
 		this.b[o + 2] = Math.min(255, dense * 255 + 0.5);
 		this.b[o + 3] = Math.min(255, warm * 255 + 0.5);
 	}
+	/** the last corner once more, with nothing there: a strip ends in two of them, and the next one begins in two */
+	again() {
+		if (!this.count) return;
+		if ((this.count + 1) * BYTES > this.bytes.byteLength) this.grow();
+		const at = this.count++;
+		this.b.copyWithin(at * BYTES, (at - 1) * BYTES, at * BYTES);
+		this.b[at * BYTES + 10] = 0;
+	}
 }
 
 /** What the smoke looks like: colours 0–255, before something bright and before something dark, from cool to warm by way of grey. */
