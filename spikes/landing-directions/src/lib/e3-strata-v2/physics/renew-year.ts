@@ -20,7 +20,7 @@ import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
-import { lay, layLit, light, type Lit, type Sheet } from './lit-cells.js';
+import { lay, layLit, light, rolesOf, type Lit, type Sheet } from './lit-cells.js';
 
 const STEM = 'renew-year';
 
@@ -94,7 +94,8 @@ const SPAN = 5.4;
 const DOWN = 2;
 const ROOM = 5;
 /** how much of its colour each of them has, by role, warm and cool: what goes out to the rooms leads, for the heat pumps
- *  have made more of what came up; what comes back is quiet, but for the building's warmth going down in summer */
+ *  have made more of what came up (the pale cool is as strong on its way up, not to be lost on the soil); what comes back is
+ *  quiet, but for the building's warmth going down in summer */
 const SHARE = [
 	[0, 0.84, 0.72, 1, 0.42, 1],
 	[0, 1, 0.42, 1, 0.42, 1]
@@ -180,6 +181,43 @@ type Season = {
 };
 const STEPS = 64;
 
+/** A layer made out of the pictures, kept until the box or a picture changes (`key`). It is laid in steps, for each is a
+ *  while's work: all at once (`whole`), or no more than `may` lets it, so that a page being scrolled just then keeps moving. */
+const makeLayer = (steps: (v: View) => Generator<void, boolean>, clear: () => void, may: () => boolean) => {
+	let key = '';
+	let under: Generator<void, boolean> | undefined;
+	let there = false;
+	const drop = () => {
+		under?.return(false);
+		under = undefined;
+		there = false;
+		key = '';
+		clear();
+	};
+	return {
+		drop,
+		get there() {
+			return there;
+		},
+		/** goes on with it; whether it is there now */
+		lay(v: View, now: string, whole: boolean) {
+			if (now !== key) {
+				drop();
+				key = now;
+				under = steps(v);
+			}
+			while (under && (whole || may())) {
+				const r = under.next();
+				if (!r.done) continue;
+				under = undefined;
+				there = r.value;
+				if (!there) clear();
+			}
+			return there;
+		}
+	};
+};
+
 /** the year goes on where it was when the stage makes a new painter on the same canvas (another language, a turn of the screen) */
 const YEARS = new WeakMap<HTMLCanvasElement, { t: number; run: number; last: number; away: number }>();
 
@@ -215,7 +253,6 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	let mask: Sheet | undefined;
 	let out: Sheet | undefined;
 	let map: Season | undefined;
-	let had = '';
 	/** the front the outdoors was last drawn for */
 	let drawn: { d: 0 | 1; f: number } | undefined;
 	/** winter is on its way over the picture */
@@ -226,7 +263,6 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	let pipes: Lit | undefined;
 	let rooms: Lit | undefined;
 	let top = 0;
-	let laid = '';
 	/** when the first of the rooms' px begins to turn, and the last, in the `flow` map's steps */
 	let spell = [0, 255];
 	/** how the rooms were last drawn: they change only while the season's water comes to them */
@@ -234,16 +270,11 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	/** the pipes and the rooms come up softly once their pictures are in, however late */
 	let glow = 0;
 	let waited = 0;
-	const dropOutdoors = () => {
-		drop(snow, mask, out);
-		snow = mask = out = map = undefined;
-		had = '';
-	};
-	const dropPipes = () => {
-		drop(pipes?.sheet, rooms?.sheet);
-		pipes = rooms = undefined;
-		laid = '';
-	};
+	/** the outdoors has been laid in some box before this one */
+	let known = false;
+	/** a step has been taken in this frame, towards a layer that has yet to be seen */
+	let stepped = false;
+	const mayStep = () => !stepped && (stepped = true);
 	/** a canvas to draw on; where the browser has none to give, all are given up */
 	const sheetOf = (w: number, h: number, read = false): Sheet | undefined => {
 		if (short) return;
@@ -261,12 +292,8 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 	const made = (v: View, ...ims: HTMLImageElement[]) => [canvas.width, canvas.height, v.ox, v.oy, v.dw, ...ims.map((im) => im.src)].join();
 
 	/** the outdoors, as the box and the pictures now are */
-	const layOutdoors = (v: View) => {
-		const [wi, wh] = [winter.img(), when.img()];
-		if (short || !wi || !wh) return false;
-		const key = made(v, wi, wh);
-		if (key === had) return true;
-		dropOutdoors();
+	function* outdoorSteps(v: View): Generator<void, boolean> {
+		const [wi, wh] = [winter.img()!, when.img()!];
 		const [W, H] = [canvas.width, canvas.height];
 		const low = clamp(Math.ceil((v.oy + (g.low / g.h) * v.dh) * dpr), 1, H);
 		const [w, h] = [Math.ceil(v.W), Math.ceil(low / dpr)];
@@ -274,70 +301,78 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 		out = sheetOf(W, low);
 		mask = sheetOf(w, h, true);
 		const read = sheetOf(w, h, true);
-		if (!snow || !out || !mask || !read) {
+		try {
+			if (!snow || !out || !mask || !read) return false;
+			const n = w * h;
+			const look = (paint: (x: CanvasRenderingContext2D) => void) => {
+				read.x.clearRect(0, 0, w, h);
+				paint(read.x);
+				return read.x.getImageData(0, 0, w, h).data;
+			};
+			snow.x.drawImage(wi, v.ox * dpr, v.oy * dpr, v.dw * dpr, v.dh * dpr);
+			const { c } = snow;
+			const seen = look((x) => x.drawImage(c, 0, 0, W / dpr, low / dpr));
+			const land = new Uint8Array(n);
+			for (let p = 0; p < n; p++) land[p] = seen[4 * p + 3];
+			yield;
+			const th = wh.naturalHeight / 3;
+			const tall = ((th / wh.naturalWidth) * g.w) / g.h;
+			const layer = (j: number) => look((x) => x.drawImage(wh, 0, j * th, wh.naturalWidth, th, v.ox, v.oy, v.dw, v.dh * tall));
+			const wide = layer(2);
+			const per = new Float32Array(n);
+			for (let p = 0; p < n; p++) per[p] = 1 / Math.max(0.01, (wide[4 * p] / 255) * 0.4);
+			const s: Season = { w, h, land, per, from: [], lo: [], hi: [], start: [], end: [], share: [], px: mask.x.createImageData(w, h) };
+			for (const d of [0, 1]) {
+				yield;
+				const k = layer(d);
+				const from = new Float32Array(n);
+				const lo = new Float32Array(w).fill(9);
+				const hi = new Float32Array(w).fill(-9);
+				for (let j = 0, p = 0; j < h; j++)
+					for (let i = 0; i < w; i++, p++) {
+						const turns = 1 / per[p];
+						const a = (i + 0.5 - v.ox) / v.dw + (k[4 * p] / 255) * 0.6 - 0.3 - turns / 2;
+						from[p] = a;
+						if (!land[p]) continue;
+						if (a < lo[i]) lo[i] = a;
+						if (a + turns > hi[i]) hi[i] = a + turns;
+					}
+				const start = lo.reduce((a, b) => Math.min(a, b));
+				const end = Math.max(start + 0.01, hi.reduce((a, b) => Math.max(a, b)));
+				// each place counts as turned when it is half-way
+				const share = new Float32Array(STEPS + 1);
+				for (let p = 0; p < n; p++) if (land[p] > 127) share[Math.ceil(clamp((from[p] + 0.5 / per[p] - start) / (end - start)) * STEPS)]++;
+				for (let i = 1; i <= STEPS; i++) share[i] += share[i - 1];
+				for (let i = 0; i <= STEPS; i++) share[i] /= share[STEPS] || 1;
+				s.from.push(from);
+				s.lo.push(lo);
+				s.hi.push(hi);
+				s.start.push(start);
+				s.end.push(end);
+				s.share.push(share);
+			}
+			map = s;
+			drawn = undefined;
+			return (known = true);
+		} finally {
 			drop(read);
-			dropOutdoors();
-			return false;
 		}
-		snow.x.drawImage(wi, v.ox * dpr, v.oy * dpr, v.dw * dpr, v.dh * dpr);
-		const n = w * h;
-		const look = (paint: (x: CanvasRenderingContext2D) => void) => {
-			read.x.clearRect(0, 0, w, h);
-			paint(read.x);
-			return read.x.getImageData(0, 0, w, h).data;
-		};
-		const th = wh.naturalHeight / 3;
-		const tall = ((th / wh.naturalWidth) * g.w) / g.h;
-		const layer = (j: number) => look((x) => x.drawImage(wh, 0, j * th, wh.naturalWidth, th, v.ox, v.oy, v.dw, v.dh * tall));
-		const land = new Uint8Array(n);
-		const seen = look((x) => x.drawImage(snow!.c, 0, 0, W / dpr, low / dpr));
-		for (let p = 0; p < n; p++) land[p] = seen[4 * p + 3];
-		const wide = layer(2);
-		const per = new Float32Array(n);
-		for (let p = 0; p < n; p++) per[p] = 1 / Math.max(0.01, (wide[4 * p] / 255) * 0.4);
-		const s: Season = { w, h, land, per, from: [], lo: [], hi: [], start: [], end: [], share: [], px: mask.x.createImageData(w, h) };
-		for (const d of [0, 1]) {
-			const k = layer(d);
-			const from = new Float32Array(n);
-			const lo = new Float32Array(w).fill(9);
-			const hi = new Float32Array(w).fill(-9);
-			for (let j = 0, p = 0; j < h; j++)
-				for (let i = 0; i < w; i++, p++) {
-					const turns = 1 / per[p];
-					const a = (i + 0.5 - v.ox) / v.dw + (k[4 * p] / 255) * 0.6 - 0.3 - turns / 2;
-					from[p] = a;
-					if (!land[p]) continue;
-					if (a < lo[i]) lo[i] = a;
-					if (a + turns > hi[i]) hi[i] = a + turns;
-				}
-			const start = lo.reduce((a, b) => Math.min(a, b));
-			const end = Math.max(start + 0.01, hi.reduce((a, b) => Math.max(a, b)));
-			// each place counts as turned when it is half-way
-			const share = new Float32Array(STEPS + 1);
-			for (let p = 0; p < n; p++) if (land[p] > 127) share[Math.ceil(clamp((from[p] + 0.5 / per[p] - start) / (end - start)) * STEPS)]++;
-			for (let i = 1; i <= STEPS; i++) share[i] += share[i - 1];
-			for (let i = 0; i <= STEPS; i++) share[i] /= share[STEPS] || 1;
-			s.from.push(from);
-			s.lo.push(lo);
-			s.hi.push(hi);
-			s.start.push(start);
-			s.end.push(end);
-			s.share.push(share);
-		}
-		drop(read);
-		map = s;
-		drawn = undefined;
-		had = key;
-		return true;
+	}
+	const outdoors = makeLayer(
+		outdoorSteps,
+		() => {
+			drop(snow, mask, out);
+			snow = mask = out = map = undefined;
+		},
+		mayStep
+	);
+	const layOutdoors = (v: View) => {
+		const [wi, wh] = [winter.img(), when.img()];
+		return !short && !!wi && !!wh && outdoors.lay(v, made(v, wi, wh), resting || known);
 	};
 
 	/** the pipes and the rooms, as the box and the pictures now are */
-	const layPipes = (v: View) => {
-		const [wa, co, fl] = [warm.img(), cool.img(), flow.img()];
-		if (short || !wa || !co || !fl) return false;
-		const key = made(v, wa, co, fl);
-		if (key === laid) return true;
-		dropPipes();
+	function* pipeSteps(v: View): Generator<void, boolean> {
 		top = clamp(Math.floor((v.oy + (g.high / g.h) * v.dh) * dpr) - 1, 0, canvas.height - 1);
 		const [w, h] = [canvas.width, canvas.height - top];
 		const read = sheetOf(w, h, true);
@@ -349,18 +384,42 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 			read.x.drawImage(im, v.ox * dpr, v.oy * dpr - top, v.dw * dpr, v.dh * dpr);
 			return read.x.getImageData(0, 0, w, h).data;
 		};
-		const px = [look(fl, true), look(wa), look(co)] as const;
-		drop(read);
-		pipes = layLit(w, h, ...px, (role) => role < ROOM, (a, b) => sheetOf(a, b, true));
-		rooms = layLit(w, h, ...px, (role) => role === ROOM, (a, b) => sheetOf(a, b, true));
-		if (!pipes || !rooms) {
-			dropPipes();
-			return false;
+		try {
+			const fl = look(flow.img()!, true);
+			yield;
+			const wa = look(warm.img()!);
+			yield;
+			const co = look(cool.img()!);
+			yield;
+			const role = rolesOf(fl, wa, co);
+			const part = (least: number, most: number) => layLit(w, h, role, least, most, fl, wa, co, (a, b) => sheetOf(a, b, true));
+			pipes = part(1, ROOM - 1);
+			yield;
+			rooms = part(ROOM, ROOM);
+			if (!pipes || !rooms) return false;
+			spell = [255, 0];
+			for (const n of rooms.way) {
+				const late = n % 256;
+				if (late < spell[0]) spell[0] = late;
+				if (late > spell[1]) spell[1] = late;
+			}
+			settled = '';
+			return true;
+		} finally {
+			drop(read);
 		}
-		spell = rooms.way.reduce(([a, b], n) => [Math.min(a, n % 256), Math.max(b, n % 256)], [255, 0]);
-		settled = '';
-		laid = key;
-		return true;
+	}
+	const plumbing = makeLayer(
+		pipeSteps,
+		() => {
+			drop(pipes?.sheet, rooms?.sheet);
+			pipes = rooms = undefined;
+		},
+		mayStep
+	);
+	const layPipes = (v: View) => {
+		const [wa, co, fl] = [warm.img(), cool.img(), flow.img()];
+		return !short && !!wa && !!co && !!fl && plumbing.lay(v, made(v, wa, co, fl), resting || glow > 0);
 	};
 
 	/** the outdoors with the season's front where it is now, only where it has moved since it was last drawn */
@@ -549,10 +608,11 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 		let side = Infinity;
 		for (const r of all) {
 			const base = r.under ? Math.max(r.base, Y(r.under) + 3 + tall) : r.base;
-			const long = longest(NAME(small), [r.name]);
+			const long = Math.max(longest(NAME(small), [r.name]), longest(FIGURE(large), r.widest));
 			if (base - tall < 2 || base > v.H - 4 || long > r.wide) continue;
 			ctx.fillStyle = r.ink;
 			ctx.textAlign = r.side < 0 ? 'right' : 'left';
+			ctx.font = NAME(small);
 			ctx.fillText(r.name, r.x, base - pitch);
 			ctx.font = FIGURE(large);
 			ctx.fillText(r.figure, r.x, base);
@@ -567,17 +627,20 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 
 	const draw = () => {
 		if (!active()) return;
+		stepped = false;
 		ctx.save();
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.clearRect(0, 0, canvas.width, canvas.height);
 		if (view && view.W >= 2 && view.H >= 2 && shown()) {
-			if (layOutdoors(view)) {
+			// without its winter the photograph stays in summer, and the air and the water with it
+			const turns = layOutdoors(view);
+			if (turns) {
 				weather(year.t);
 				ctx.drawImage(out!.c, 0, 0);
 				snowfall(view);
-			}
+			} else air = HOT;
 			if (layPipes(view)) {
-				water(year.t);
+				water(turns ? year.t : 0);
 				for (const part of [rooms!, pipes!]) lay(ctx, part, top);
 			}
 			readings(view);
@@ -641,11 +704,11 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 				if (year.away > GAP) year.t = 0;
 				year.away = 0;
 			} else year.away += dt;
-			if (laid) glow = Math.min(1, glow + dt / 0.6);
-			else if (had) waited += dt;
+			if (plumbing.there) glow = Math.min(1, glow + dt / 0.6);
+			else if (outdoors.there) waited += dt;
 			if (year.away > GAP) year.t = 0;
 			// and it waits for its pictures
-			else if (had && (laid || waited > PATIENCE)) year.t = (year.t + dt) % CYCLE;
+			else if (outdoors.there && (plumbing.there || waited > PATIENCE)) year.t = (year.t + dt) % CYCLE;
 			year.run += dt;
 			draw();
 		},
@@ -656,8 +719,8 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang }) =>
 		},
 		dispose() {
 			leaveAI(canvas, me);
-			dropOutdoors();
-			dropPipes();
+			outdoors.drop();
+			plumbing.drop();
 			if (flake) flake.width = flake.height = 1;
 		}
 	};

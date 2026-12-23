@@ -164,8 +164,9 @@
 			if (!gone && !painter && visible && (live || calm.matches)) make();
 		};
 		const seen = new IntersectionObserver(
-			([e]) => {
-				visible = e.isIntersecting;
+			(all) => {
+				// the last is how it is now (a busy page is told of several at once)
+				visible = all[all.length - 1].isIntersecting;
 				ready();
 				loop();
 			},

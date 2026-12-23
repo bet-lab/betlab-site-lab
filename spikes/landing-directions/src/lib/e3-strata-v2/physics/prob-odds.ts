@@ -314,11 +314,14 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	let scale: readonly [number, number] = [1, 1];
 	/** no room for a canvas: the stage's own photograph stands alone until the box changes */
 	let short = false;
+	/** all of them are laid for this box, and the words' colours read off them */
+	let laid = false;
 
 	const lift = (i: number) => {
 		drop(field[i]?.c);
 		drop(field[i]?.bare);
 		field[i] = undefined;
+		laid = false;
 	};
 	const empty = () => {
 		SKIES.forEach((_, i) => {
@@ -343,11 +346,13 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		const y = (v: number) => (view!.oy + (v / house.photo[1]) * view!.dh) * (ctx.canvas.height / view!.H) - top;
 		return [Math.max(0, Math.floor(y(Math.min(...ys))) - 2), Math.ceil(y(Math.max(...ys))) + 3];
 	};
-	/** the photographs as this box shows them, so that a strip is a plain cut of one; whether all are there */
+	/** the photographs as this box shows them, so that a strip is a plain cut of one; whether all are there. As long as none
+	 *  of them has been seen, one more is laid a call (a frame): all at once they would hold the page up */
 	const lay = () => {
 		if (!view || short || typeof document === 'undefined') return false;
-		if (field.every(Boolean) && air.every(Boolean)) return true;
+		if (laid) return true;
 		if (lands.some((p) => !p.img()) || skies.some((p) => !p.img())) return false;
+		const whole = calm || veil > 0;
 		const { width, height } = ctx.canvas;
 		const [kx, ky] = [width / view.W, height / view.H];
 		top = Math.max(0, Math.floor((view.oy + house.land * view.dh) * ky));
@@ -359,6 +364,7 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 				if (!s) return false;
 				s.x.drawImage(im, 0, 0);
 				air[i] = s.c;
+				if (!whole) return false;
 			}
 			if (field[i]) continue;
 			const [y0, y1] = band();
@@ -372,9 +378,10 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			l.x.drawImage(lands[i].img()!, view.ox * kx, (view.oy + house.land * view.dh) * ky - top, view.dw * kx, (1 - house.land) * view.dh * ky);
 			bare.x.drawImage(l.c, 0, -y0);
 			field[i] = { c: l.c, ctx: l.x, bare: bare.c, shut: 0 };
+			if (!whole) return false;
 		}
 		read();
-		return true;
+		return (laid = true);
 	};
 
 	/** the shutters of a weather's houses at `shut`: 0 open, 1 closed, between them how far they are on the way to it, below 0 on the way back */

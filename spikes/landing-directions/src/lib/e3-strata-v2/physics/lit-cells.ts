@@ -23,31 +23,37 @@ export type Lit = {
 const TALL = 96;
 const APART = 24;
 
-/** The px of a view `w` wide that are `mine`, by the map's blue in fifties; red is how late each is, green where in the swell.
- *  The map and both pictures come as px of that view. */
+/** What each px of a view is, by the map's blue in fifties: 0 where neither picture has anything. The map and the two
+ *  pictures come as px of that view. */
+export const rolesOf = (map: Uint8ClampedArray, first: Uint8ClampedArray, second: Uint8ClampedArray) => {
+	const role = new Uint8Array(map.length / 4);
+	for (let i = 0, p = 3; i < role.length; i++, p += 4) if (first[p] > 3 || second[p] > 3) role[i] = (map[p - 1] + 25) / 50;
+	return role;
+};
+
+/** The px of a view `w` wide whose role is one from `least` to `most`. The map's red is how late each is, its green where in
+ *  the swell. */
 export const layLit = (
 	w: number,
 	h: number,
+	role: Uint8Array,
+	least: number,
+	most: number,
 	map: Uint8ClampedArray,
 	first: Uint8ClampedArray,
 	second: Uint8ClampedArray,
-	mine: (what: number) => boolean,
 	sheetOf: (w: number, h: number) => Sheet | undefined
 ): Lit | undefined => {
-	/** what a px is, or 0: not one of these, or one that neither picture has anything of */
-	const what = (p: number) => {
-		const is = Math.round(map[p + 2] / 50);
-		return is && mine(is) && (first[p + 3] > 3 || second[p + 3] > 3) ? is : 0;
-	};
 	const runs: [number, number, number, number, number, number][] = [];
 	let n = 0;
 	let [x, y] = [0, 0];
+	const full = new Uint8Array(w);
 	for (let top = 0; top < h; top += TALL) {
 		const low = Math.min(h, top + TALL);
-		const full = new Uint8Array(w);
+		full.fill(0);
 		for (let j = top; j < low; j++)
-			for (let i = 0, p = 4 * j * w; i < w; i++, p += 4)
-				if (what(p)) {
+			for (let i = 0, p = j * w; i < w; i++, p++)
+				if (role[p] >= least && role[p] <= most) {
 					full[i] = 1;
 					n++;
 				}
@@ -68,9 +74,10 @@ export const layLit = (
 	let k = 0;
 	for (const [sx, sy, wide, tall, vx, vy] of runs)
 		for (let j = 0; j < tall; j++)
-			for (let i = 0, p = 4 * ((vy + j) * w + vx); i < wide; i++, p += 4) {
-				const is = what(p);
-				if (!is) continue;
+			for (let i = 0, at = (vy + j) * w + vx; i < wide; i++, at++) {
+				const is = role[at];
+				if (is < least || is > most) continue;
+				const p = 4 * at;
 				lit.at[k] = 4 * ((sy + j) * w + sx + i) + 3;
 				lit.way[k] = 256 * is + map[p];
 				lit.swell[k] = map[p + 1];

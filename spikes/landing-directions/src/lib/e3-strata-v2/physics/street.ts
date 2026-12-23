@@ -20,7 +20,10 @@ const smooth = (a: number, b: number, v: number) => {
 
 /** the flow and the lines advance in steps of this many seconds, whatever the display's rate */
 const STEP = 1 / 60;
-/** a still is drawn after this many of them */
+/** the flow develops for this many of them before anyone sees it, a few a frame: all at once they would hold the page up */
+const GROWN = 90;
+const GROW = 5;
+/** a still is drawn after this many more */
 const SETTLED = 60;
 /** how far a line travels in one step, against the flow's own */
 const PACE = 0.62;
@@ -47,8 +50,12 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 	const heat = (T: Float32Array) => {
 		for (const [k, q] of sources) T[k] = Math.min(1, T[k] + q);
 	};
-	// let the flow develop before anyone sees it
-	for (let s = 0; s < 90; s++) flow.step(1, heat);
+	let grown = 0;
+	/** at most so many steps of its growing up; whether it has */
+	const grow = (most: number) => {
+		for (let k = 0; k < most && grown < GROWN; k++, grown++) flow.step(1, heat);
+		return grown >= GROWN;
+	};
 
 	let view: View | undefined;
 
@@ -267,7 +274,7 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 			drawStreet();
 		},
 		frame(_t, dt) {
-			if (!view) return;
+			if (!view || !grow(GROW)) return;
 			// as many steps as the time owes, rounded so that a 60 Hz display steps once a frame
 			// through its jitter; at most three a frame, so a slow frame does not pile up work
 			// (only time beyond those three is let go)
@@ -288,6 +295,7 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 		},
 		still() {
 			if (!view) return;
+			grow(GROWN);
 			for (; run < SETTLED; run++) flow.step(1, heat);
 			draw();
 		}
