@@ -41,7 +41,7 @@ export const LOCATION = {
 	title: same('찾아오는 길'),
 	lead: '사업단은 전남대학교 광주캠퍼스의 건축학부에 있습니다.',
 	place: ['전남대학교', '건축학부'],
-	address: ['광주광역시 북구', '용봉로 77'],
+	address: ['전남광주통합특별시 북구', '용봉로 77'],
 	phone: { label: '학부 사무실', number: '062-530-1630', tel: '0625301630' },
 	home: { label: '건축학부 홈페이지', href: 'https://archi.jnu.ac.kr/archi/index.do' },
 	map: { label: '지도에서 보기', href: 'https://map.kakao.com/link/search/전남대학교 광주캠퍼스' },

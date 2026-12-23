@@ -24,14 +24,15 @@ export type Box = readonly [number, number, number, number];
  * Only the part that is seen is taken out of it: some browsers draw nothing for a source reaching outside the picture,
  * and all of them are slower for more.
  */
-export function place(ctx: CanvasRenderingContext2D, ratio: number, img: HTMLImageElement, r: Rect, cam: Cam, b: Box, alpha = 1) {
+export function place(ctx: CanvasRenderingContext2D, ratio: number, img: HTMLImageElement | HTMLCanvasElement, r: Rect, cam: Cam, b: Box, alpha = 1) {
 	const x0 = Math.max(r.x, cam.x + (b[0] - 1) / cam.k);
 	const y0 = Math.max(r.y, cam.y + (b[1] - 1) / cam.k);
 	const x1 = Math.min(r.x + r.w, cam.x + (b[2] + 1) / cam.k);
 	const y1 = Math.min(r.y + r.h, cam.y + (b[3] + 1) / cam.k);
 	if (x1 <= x0 || y1 <= y0) return;
-	const kx = img.naturalWidth / r.w;
-	const ky = img.naturalHeight / r.h;
+	const [w, h] = 'naturalWidth' in img ? [img.naturalWidth, img.naturalHeight] : [img.width, img.height];
+	const kx = w / r.w;
+	const ky = h / r.h;
 	const s = cam.k * ratio;
 	ctx.globalAlpha = Math.min(1, alpha);
 	ctx.drawImage(img, (x0 - r.x) * kx, (y0 - r.y) * ky, (x1 - x0) * kx, (y1 - y0) * ky, (x0 - cam.x) * s, (y0 - cam.y) * s, (x1 - x0) * s, (y1 - y0) * s);
