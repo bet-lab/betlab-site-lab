@@ -2,7 +2,7 @@
 // camera looks at it, and what happens there.
 import type { TopicId } from '#lib/site/topics.js';
 import type { Win } from './cloud.js';
-import { facade, facadeTall, hall, type Lattice } from './windows.js';
+import { facade, facadeTall, type Lattice } from './windows.js';
 import type { Air } from './air.js';
 import { avenue, avenueTall, type Avenue } from './avenue.js';
 import type { Earth } from './earth.js';
@@ -65,6 +65,8 @@ export type Place = {
 	mornings?: (tall: boolean) => { lattice: Lattice; z: number };
 	/** the place comes apart into slats, each under another sky (skies.ts) */
 	skies?: (tall: boolean) => Skies;
+	/** the windows of the place give their light to a network, and what comes out of it is a day to come (skyline.ts) */
+	skyline?: true;
 	/** a building of the place comes loose and opens into a network of layers (mind.ts) */
 	mind?: Mind;
 	/** the ground under the place opens, with the pipes that keep its buildings warm (earth.ts) */
@@ -149,18 +151,19 @@ export const places: Place[] = [
 	{
 		id: 'ai',
 		plate: { file: 's2', aspect: 16 / 9, horizon: 0.685, rows: 540 },
-		fill: 9.5,
-		mind: { wall: [0.3333, 0.667, 0.252, 0.7236], z: 6.95, deep: 1.15, lattice: hall, low: [0.6655, 0.719], lowLit: '01101111', pent: [0.4155, 0.585, 0.2275] },
-		moment: 3.2,
-		dim: [0, 0.45, 0],
+		fill: 12.4,
+		moment: 12,
+		dim: [0, 0, 0],
+		skyline: true,
+		face: 'v4/s1-face',
 		arrive: { ...still, focus: 6.6 },
+		// (the camera stays where the photograph was taken; the foot of its building stands on the water's edge of the skyline)
 		work: {
-			wide: { cam: [0.06, 0, 1.5], shift: [0.03, 0.035], focus: 5.5, aperture: 0.006 },
-			phone: { cam: [0, 0, 0.3], shift: [0, 0], focus: 6.4, aperture: 0.018 },
-			door: { cam: [0, 0, 0.1], shift: [0.03, -0.05], focus: 6.4, aperture: 0.012, zoom: 1.3 }
+			wide: { cam: [0, 0, 0], shift: [0, -0.039], focus: 6.6, aperture: 0.006, zoom: 1.02 },
+			phone: { cam: [0, 0, 0], shift: [0, 0.203], focus: 6.4, aperture: 0.008 },
+			door: { cam: [0, 0, 0], shift: [0, 0], focus: 6.4, aperture: 0.006 }
 		},
-		band: [0.44, 0.33],
-		zone: (u) => (u < 0.335 ? 1 : u < 0.665 ? 2 : 3)
+		band: [0.56, 0.36]
 	},
 	{
 		id: 'exergy',

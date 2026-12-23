@@ -1,19 +1,30 @@
 // The still water before a place that is laid out in px of its view (mornings.ts, skyline.ts): what stands over its far
 // edge comes back in it, broken into ripples.
 
-/** For whatever has `common` (shaders.ts). `uTell`: the box of the number that stands on the water, if there is one. */
+/** What is written into a picture, which goes quiet behind it: centre and half size of its box (px of the view), how much, and
+ *  over how many px that fades out round it. */
+export type Hush = { at: [number, number, number, number]; a: number; soft: number };
+/** so many of them at most */
+export const HUSH = 8;
+
+/** For whatever has `common` (shaders.ts). */
 export const water = /* glsl */ `
 uniform float uWater;      // y of the water's far edge (px of the view)
 uniform float uK;          // the view's size against the one the numbers were set for
 uniform float uMirror;     // 1: upside down, in the water
 uniform float uAlpha;
-uniform vec4 uTell;        // centre and half size of the number under the building …
-uniform float uTellA;      // … and how far it is there
+uniform vec4 uTell[${HUSH}];      // centre and half size of what is written into the picture …
+uniform vec2 uTellA[${HUSH}];     // … how quiet it goes behind it, and over how many px round it
 
-// the picture goes quiet under the number
+// the picture goes quiet behind what is written into it
 float quiet(vec2 scr) {
-	vec2 d = abs(scr - uTell.xy) - uTell.zw;
-	return 1.0 - 0.88 * uTellA * (1.0 - smoothstep(-10.0, 58.0, max(d.x, d.y)));
+	float q = 1.0;
+	for (int i = 0; i < ${HUSH}; i++) {
+		if (uTellA[i].x <= 0.0) continue;
+		float d = length(max(abs(scr - uTell[i].xy) - uTell[i].zw, 0.0));
+		q *= 1.0 - uTellA[i].x * (1.0 - smoothstep(0.0, uTellA[i].y, d));
+	}
+	return q;
 }
 // The water breaks what it mirrors into the crests of its ripples, which lie closer together far off: the dots gather on
 // the crests, and each crest carries its piece a little to one side.

@@ -79,8 +79,7 @@ float seen(vec3 p, vec4 by) {
 
 float textMask(vec2 scr) {
 	if (uTextA <= 0.0) return 0.0;
-	vec2 d = abs(scr - uText.xy) - uText.zw;
-	return (1.0 - smoothstep(0.0, 72.0, max(d.x, d.y))) * uTextA;
+	return (1.0 - smoothstep(0.0, 76.0, length(max(abs(scr - uText.xy) - uText.zw, 0.0)))) * uTextA;
 }
 
 float hash(vec2 p) {
@@ -166,6 +165,7 @@ uniform float uEdge;      // fade toward the rim of the plate (the photograph ha
 uniform float uFoot;      // v of its lower rim (more than 1 where its ground goes on below it)
 uniform vec3 uZone;       // dimming of zones 1, 2, 3
 uniform vec4 uFade;       // zone 2 goes dark from u = x to u = y of the plate, and toward its upper rim at v = z, by w
+uniform vec2 uLeave;      // the place goes dot by dot, from the left: u of the front, and how wide that is (0: it stays)
 uniform vec4 uSpin;       // a turn about an upright axis: cos, sin, z of the axis · 1 where there is one
 uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sinks
 uniform vec4 uHearth;     // the amber lights: how bright over the front of the warmth, and under it · y of that front · how far zone 1 has sunk away
@@ -246,6 +246,7 @@ void main() {
 	shine *= mix(1.0, glow * mix(uHearth.y, uHearth.x, smoothstep(-0.16, 0.16, aPos.y - uHearth.z)), smoothstep(0.12, 0.34, lum) * smoothstep(-0.02, 0.08, tint.r - tint.b));
 	float zone = aAux.y;
 	float dim = zone > 2.5 ? uZone.z : zone > 1.5 ? 1.0 - (1.0 - uZone.y) * (1.0 - uFade.w * max(smoothstep(uFade.x, uFade.y, aUvr.x), 1.0 - smoothstep(uFade.z, uFade.z + 0.13, aUvr.y))) : zone > 0.5 ? uZone.x : 0.0;
+	if (uLeave.y > 0.0) dim = max(dim, 1.0 - smoothstep(0.0, 0.4, (aUvr.x - uLeave.x) / uLeave.y + 0.5 - 0.6 * fract(aUvr.z * 5.3 + 0.11)));
 	float rim = smoothstep(0.0, 0.07, aUvr.y) * smoothstep(0.0, 0.07, uFoot - aUvr.y) * smoothstep(0.0, 0.05, aUvr.x) * smoothstep(0.0, 0.05, 1.0 - aUvr.x);
 	rim = mix(1.0, rim, uEdge);
 	// (the ground below the plate goes quiet toward the foot of the view)

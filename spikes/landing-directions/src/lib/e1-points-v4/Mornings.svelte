@@ -34,14 +34,15 @@
 	const fade = (el: HTMLElement | undefined, a: number) => {
 		if (!el) return;
 		el.style.opacity = a.toFixed(3);
-		el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
+		// (what is in a hidden layer stays hidden with it: a handle nobody sees must not catch the pointer of the next place)
+		el.style.visibility = a > 0.02 ? 'inherit' : 'hidden';
 	};
 	const put = (el: HTMLElement | undefined, x: number, y: number) => {
 		if (el) el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
 	};
 
 	/** Puts everything where the nights are on a view of this size; `a`: how far the place is there at all. Returns the box of
-	 *  the number under the building, for the picture to go quiet there. */
+	 *  the number under the building, for the picture to go quiet behind it. */
 	export function show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind) {
 		const s = (told = eng?.told.nights);
 		if (!box) return;
@@ -90,7 +91,7 @@
 		const counted = smooth(BEAT.eight + SPREAD - 0.05, BEAT.eight + SPREAD + 0.4, t);
 		fade(tell, counted);
 		// (on a phone it stands beside the building, over an all but empty sky)
-		return { at: seat, a: kind === 'phone' ? 0 : counted * a };
+		return [{ at: seat, a: kind === 'phone' ? 0 : 0.88 * counted * a, soft: 72 }];
 	}
 
 	const ask = (hour: number) => {

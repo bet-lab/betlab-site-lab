@@ -19,6 +19,7 @@
 	import Doors from './Doors.svelte';
 	import Mornings from './Mornings.svelte';
 	import Short from './Short.svelte';
+	import Skyline from './Skyline.svelte';
 	import { DRAWN, frameOf, IDLE, Points, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
@@ -39,7 +40,7 @@
 	let failed = $state(false);
 	/** what is written into the pictures of the places, and shown with them */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 

@@ -10,8 +10,8 @@ export const say = {
 			ko: '물 건너 밤의 건물이 창 백 개를 가질 때까지 자랍니다. 밤 10시에서 빛의 가닥 백 개가 건물 쪽으로 뻗습니다. 가닥 하나가 오늘 밤이 흘러갈 수 있는 한 가지 길입니다. 방은 식다가, 몹시 추운 밤이면 더 빨리 식고, 난방이 켜지면 다시 따뜻해집니다. 아침 8시에 가닥마다 창 하나를 켭니다. 20 °C에 닿은 방은 호박색, 닿지 못한 방은 푸른색입니다. 난방을 6시 30분에 켜면 백 개 가운데 25개만 호박색이고, 5시에 켜면 95개가 호박색입니다.'
 		},
 		ai: {
-			en: 'A building at night on a wet plaza. Light leaves its lit windows and runs through a network of smaller panes, layer after layer, to the same building once more, drawn in a cold blue light: there the windows of the coming hours come on. Then the building itself follows, floor by floor.',
-			ko: '비에 젖은 광장에 선 밤의 건물. 불 켜진 창에서 나온 빛이 작은 창들로 된 망을 층층이 지나, 차가운 푸른빛으로 그려진 같은 건물에 닿습니다. 그곳에 몇 시간 뒤의 창이 먼저 켜지고, 이어 건물이 한 층씩 그대로 따라 켜집니다.'
+			en: 'Buildings on a wet plaza at night. The light of their windows rises into a neural network overhead, and below it tomorrow stands up as a skyline of blue light: a tower for every hour, as tall as the power the buildings will need. The evening towers over the rest, until its top storeys fly off to the night, when cars can charge, and to noon, when hot water is made. Then the sun crosses the city, and behind it the blue towers turn into real buildings with amber windows. The evening peak is 38% lower than it would have been.',
+			ko: '비에 젖은 광장에 선 밤의 건물들. 창의 빛이 머리 위 신경망으로 올라가고, 그 아래로 내일이 푸른빛의 스카이라인으로 섭니다. 탑 하나가 한 시간이고, 높이는 그 시간에 건물들이 쓸 전력입니다. 저녁이 유난히 높지만, 맨 위 층들은 전기차를 충전할 수 있는 밤과 온수를 데우는 한낮으로 날아갑니다. 이어 해가 도시를 건너가면 푸른 탑이 호박색 창이 켜진 실제 건물로 바뀝니다. 저녁 피크는 그대로 두었을 때보다 38% 낮습니다.'
 		},
 		exergy: {
 			en: 'A roof at night. Heat leaves its flue as a column of glowing red dots, which the wind bends and the night air thins until the glow has gone and only ash drifts on. As the view draws back, the machines beside it, and then the other roofs of the city, turn out to give off the same glow.',
@@ -61,6 +61,31 @@ export const say = {
 			and: '',
 			spared: (share: number) => `밤새 난방할 때보다 열을 ${share}% 덜 씁니다`,
 			eight: '8:00'
+		}
+	},
+	/** what is written into the second place: tomorrow as it is forecast, where the evening's storeys go, and the hour it is */
+	skyline: {
+		en: {
+			fore: ['Tomorrow, hour by hour,', 'as a neural network forecasts it'],
+			night: 'Cars charge at night',
+			noon: 'Hot water is made at noon',
+			peak: ['The evening peak', 'it would have been'],
+			slider: 'Hour of the day',
+			power: (kw: number) => `${kw} kW`,
+			share: (n: number) => `${n}%`,
+			mean: 'lower evening peak',
+			how: 'planned the day before'
+		},
+		ko: {
+			fore: ['내일의 전력을 한 시간씩,', '신경망이 예측한 모습'],
+			night: '전기차는 밤에 충전',
+			noon: '온수는 한낮에 데움',
+			peak: ['그대로 두었을 때의', '저녁 피크'],
+			slider: '하루의 시각',
+			power: (kw: number) => `${kw} kW`,
+			share: (n: number) => `${n}%`,
+			mean: '낮아진 저녁 피크',
+			how: '하루 전에 세운 계획으로'
 		}
 	},
 	opening: {

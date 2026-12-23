@@ -10,9 +10,11 @@ import type { Copies } from './avenue.js';
 import { fallFrag, fallVert, skiesVert, SLATS, type Skies, type SkiesData, type SkiesState } from './skies.js';
 import { BEAT as NIGHT, EDGE, grainVert, hourAt, HOURS, MANY, newMornings, PIECE, PIECES, pieceVert, SAID, slabFrag, slabVert, STEPS, threadFrag, threadVert, type Lay, type MorningsState } from './mornings.js';
 import { linkFrag, linkVert, mindVert, NODES, SEGS, type MindData, type MindState } from './mind.js';
+import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { FLAKES, PIPE, pipeFrag, pipeVert, snowVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { plumeFrag, plumeVert, type FireData } from './plume.js';
 import { Post } from './post.js';
+import { HUSH, type Hush } from './water.js';
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -39,6 +41,8 @@ export type CloudDraw = {
 	zone: [number, number, number];
 	/** what stands around (region 2) goes dark from one u of the plate to another and up to one v, by how much */
 	fade?: [number, number, number, number];
+	/** it goes dot by dot, from the left: u of the front, and how wide that is */
+	leave?: [number, number];
 	add: number;
 	/** share of the dots drawn (the buffer is shuffled) */
 	share: number;
@@ -131,8 +135,13 @@ export type MorningsDraw = {
 	thread: number;
 	/** share of the dots a dark part of a wall keeps */
 	dark: number;
-	/** the box of the number under the building, and how far it is there */
-	tell?: { at: [number, number, number, number]; a: number };
+	/** what is written into the picture */
+	tell?: Hush[];
+};
+export type SkylineGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; none: WebGLVertexArrayObject; inst: WebGLBuffer; state: SkylineState };
+export type SkylineDraw = Pick<MorningsDraw, 'dot' | 'cell' | 'gain' | 'alpha' | 'rim' | 'work' | 'dark' | 'tell'> & {
+	/** the grain of the houses against that of the rest */
+	fine: number;
 };
 export type SkiesDraw = {
 	dot: number;
@@ -234,6 +243,9 @@ export class DotsGL {
 	private slabP: Prog | null = null;
 	private threadP: Prog | null = null;
 	private grainP: Prog | null = null;
+	private towerP: Prog | null = null;
+	private wallP: Prog | null = null;
+	private lineP: Prog | null = null;
 	private skyP: Prog | null = null;
 	private fallP: Prog | null = null;
 	private mindP: Prog | null = null;
@@ -281,6 +293,19 @@ export class DotsGL {
 	private loc(pr: Prog, name: string) {
 		if (!pr.u.has(name)) pr.u.set(name, this.gl.getUniformLocation(pr.p, name));
 		return pr.u.get(name) ?? null;
+	}
+
+	private hushAt = new Float32Array(HUSH * 4);
+	private hushA = new Float32Array(HUSH * 2);
+	/** the picture goes quiet behind what is written into it */
+	private hush(pr: Prog, tell: Hush[] = []) {
+		this.hushA.fill(0);
+		tell.slice(0, HUSH).forEach(({ at, a, soft }, i) => {
+			this.hushAt.set(at, i * 4);
+			this.hushA.set([a, soft], i * 2);
+		});
+		this.gl.uniform4fv(this.loc(pr, 'uTell'), this.hushAt);
+		this.gl.uniform2fv(this.loc(pr, 'uTellA'), this.hushA);
 	}
 
 	setSize(w: number, h: number, dpr: number) {
@@ -549,8 +574,7 @@ export class DotsGL {
 			gl.uniform1f(this.loc(pr, 'uWater'), l.water);
 			gl.uniform1f(this.loc(pr, 'uK'), l.k);
 			gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
-			gl.uniform4fv(this.loc(pr, 'uTell'), d.tell?.at ?? [0, 0, 0, 0]);
-			gl.uniform1f(this.loc(pr, 'uTellA'), d.tell?.a ?? 0);
+			this.hush(pr, d.tell);
 		}
 		for (const pr of [tp, np]) {
 			gl.useProgram(pr.p);
@@ -903,6 +927,136 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 	}
 
+	/** The skyline of a day: the picture its walls and windows are read from, a table for the lines of the network, and a buffer
+	 *  the windows are written to for each frame. */
+	uploadSkyline(picture: ImageBitmap): SkylineGPU {
+		const gl = this.gl;
+		this.towerP ??= compile(gl, towerVert, dotFrag);
+		this.wallP ??= compile(gl, wallVert, wallFrag);
+		this.lineP ??= compile(gl, lineVert, dotFrag);
+		const vao = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture(), pane = gl.createTexture();
+		if (!vao || !none || !tex || !pane) throw new Error('vao');
+		const set = (min: number, mag: number) => {
+			for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+		};
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+		gl.generateMipmap(gl.TEXTURE_2D);
+		set(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
+		gl.bindTexture(gl.TEXTURE_2D, pane);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, LINES, ROWS, 0, gl.RGBA, gl.FLOAT, null);
+		set(gl.NEAREST, gl.NEAREST);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		gl.bindVertexArray(vao);
+		const inst = this.attr(new Float32Array(STOREYS * STOREY), gl.DYNAMIC_DRAW);
+		for (let i = 0; i < STOREY / 4; i++) {
+			gl.enableVertexAttribArray(i);
+			gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STOREY * 4, i * 16);
+			gl.vertexAttribDivisor(i, 1);
+		}
+		gl.bindVertexArray(null);
+		const g: SkylineGPU = { vao, none, bufs: [inst], count: 0, tex, pane, inst, state: newSkyline() };
+		this.owned.add(g);
+		return g;
+	}
+
+	drawSkyline(g: SkylineGPU, c: City, net: Net, pieces: number, d: SkylineDraw) {
+		const tp = this.towerP, wp = this.wallP, lp = this.lineP;
+		if (!tp || !wp || !lp || d.alpha <= 0.002) return;
+		const gl = this.gl, s = g.state, t = d.work, over = (a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, g.pane);
+		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, LINES, ROWS, gl.RGBA, gl.FLOAT, net.table);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, g.tex);
+		gl.bindBuffer(gl.ARRAY_BUFFER, g.inst);
+		gl.bufferSubData(gl.ARRAY_BUFFER, 0, s.pieces, 0, pieces * STOREY);
+		for (const pr of [tp, wp, lp]) {
+			gl.useProgram(pr.p);
+			gl.uniform1f(this.loc(pr, 'uWater'), c.water);
+			gl.uniform1f(this.loc(pr, 'uK'), c.k);
+			gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
+			this.hush(pr, d.tell);
+			gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
+			gl.uniform1f(this.loc(pr, 'uAdd'), 1);
+			gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+		}
+		const mirror = (pr: Prog, m: number) => gl.uniform1f(this.loc(pr, 'uMirror'), m);
+		/** dots found from their number alone: so many things of so many dots, in the water (1) and over it (0) */
+		const lines = (kind: number, many: number, dots: number, more = 0, sides = [1, 0]) => {
+			gl.uniform1f(this.loc(lp, 'uKind'), kind);
+			gl.uniform2f(this.loc(lp, 'uGrid'), dots, more);
+			for (const m of sides) {
+				mirror(lp, m);
+				gl.drawArrays(gl.POINTS, 0, many * dots);
+			}
+		};
+		const x0 = xAt(c, 0), hour = xAt(c, 1) - x0;
+		gl.useProgram(lp.p);
+		gl.uniform1i(this.loc(lp, 'uLines'), 1);
+		gl.uniform1f(this.loc(lp, 'uCell'), d.cell);
+		gl.uniform1f(this.loc(lp, 'uWork'), t);
+		gl.uniform1f(this.loc(lp, 'uNow'), s.now);
+		gl.uniform2f(this.loc(lp, 'uUp'), sunUp[0], sunUp[1]);
+		const light = lightAt(s.now);
+		gl.uniform2f(this.loc(lp, 'uLight'), ...light);
+		gl.uniform3fv(this.loc(lp, 'uSky'), skyAt(s.now));
+		gl.uniform4f(this.loc(lp, 'uDays'), x0, hour, 0.58 * c.water * 0.9, c.day.hours);
+		gl.uniform1f(this.loc(lp, 'uGo'), over(DAY.fade, DAY.fade + 1));
+		// the sky of the day with its sun, and what the houses hide of it: first in the water, then over it
+		const across = Math.ceil(c.w / d.cell) + 2, down = Math.ceil(c.water / d.cell);
+		const sky = (m: number) => {
+			gl.useProgram(lp.p);
+			gl.bindVertexArray(g.none);
+			lines(0, down, across, down, [m]);
+			if (!m) lines(2, 73, DOTS.sun, 0, [m]);
+			lines(3, 1, DOTS.now, 0, [m]);
+		};
+		const houses = (m: number) => {
+			gl.useProgram(wp.p);
+			gl.uniform4f(this.loc(wp, 'uInk'), BG[0], BG[1], BG[2], 1);
+			gl.bindVertexArray(g.vao);
+			mirror(wp, m);
+			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, pieces);
+		};
+		sky(1);
+		houses(1);
+		gl.enable(gl.DEPTH_TEST);
+		gl.depthFunc(gl.LEQUAL);
+		houses(0);
+		gl.depthMask(false);
+		sky(0);
+		// the towers
+		gl.useProgram(tp.p);
+		gl.uniform1i(this.loc(tp, 'uFace'), 0);
+		gl.uniform2f(this.loc(tp, 'uGlass'), face.ww, face.wh);
+		gl.uniform1f(this.loc(tp, 'uDot'), d.dot * d.fine);
+		gl.uniform1f(this.loc(tp, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(tp, 'uDark'), d.dark);
+		gl.uniform2f(this.loc(tp, 'uLight'), ...light);
+		gl.bindVertexArray(g.vao);
+		let most = 0;
+		for (let i = 0; i < pieces; i++) most = Math.max(most, s.pieces[i * STOREY + 24] * s.pieces[i * STOREY + 25]);
+		for (const m of [1, 0]) {
+			mirror(tp, m);
+			gl.drawArraysInstanced(gl.POINTS, 0, most, pieces);
+		}
+		gl.disable(gl.DEPTH_TEST);
+		gl.depthMask(true);
+		// the network, and what runs through it
+		gl.useProgram(lp.p);
+		gl.bindVertexArray(g.none);
+		const stones = Math.round(c.w / (d.cell * 0.62));
+		lines(1, 1, stones, 0, [0]);
+		lines(4, net.edges, DOTS.edge);
+		lines(5, net.nodes, 26);
+		if (t < DAY.first + 1.4) lines(6, net.lights, DOTS.light);
+		if (t > DAY.first - 0.2 && t < DAY.last + 0.6) lines(8, c.day.n, DOTS.fall, net.nodes - c.day.n);
+		if (t > DAY.shift) lines(7, net.flights, DOTS.flight);
+		gl.bindVertexArray(null);
+	}
+
 	release(g: GPU) {
 		if (!this.owned.has(g)) return;
 		this.owned.delete(g);
@@ -945,7 +1099,7 @@ export class DotsGL {
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) {
+		for (const pr of [this.cloudP, this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) {
 			if (!pr) continue;
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
@@ -978,6 +1132,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uFoot'), d.foot ?? 1);
 		gl.uniform3fv(this.loc(pr, 'uZone'), d.zone);
 		gl.uniform4fv(this.loc(pr, 'uFade'), d.fade ?? [0, 1, 0, 0]);
+		gl.uniform2fv(this.loc(pr, 'uLeave'), d.leave ?? [0, 0]);
 		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
 		gl.uniform1f(this.loc(pr, 'uDepth'), d.depth);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
@@ -1040,7 +1195,7 @@ export class DotsGL {
 		if (gl.isContextLost()) return;
 		if (!this.taken) {
 			gl.deleteProgram(this.cloudP.p);
-			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) if (pr) gl.deleteProgram(pr.p);
+			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) if (pr) gl.deleteProgram(pr.p);
 			this.post?.dispose();
 		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();
