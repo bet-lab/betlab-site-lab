@@ -21,7 +21,7 @@
 	import SwatchBook from '@lucide/svelte/icons/swatch-book';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
-	import { BoardStore, LIMIT_MS } from '#lib/board/store.svelte.js';
+	import { BoardStore, LIMIT_MS, SLOW_MS } from '#lib/board/store.svelte.js';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
@@ -33,7 +33,7 @@
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { cn } from '#lib/utils.js';
-	import { askOf, asksLeft, askStored, keepAsk, readAsks, type Ask } from './asks.svelte.js';
+	import { askArrived, askOf, asksLeft, askStored, keepAsk, readAsks, type Ask, type Left } from './asks.svelte.js';
 	import { parseTasteTarget, tasteHandle, tasteTarget, type TasteRef } from './target.js';
 
 	let { kind, project }: { kind: string; project: string } = $props();
@@ -58,6 +58,8 @@
 	const ROOT = `${SITE}refs/taste/`;
 	/** A list longer than this gets a search field. */
 	const SEARCH_FROM = 8;
+	/** How long until a board that does not answer is asked again. */
+	const AGAIN_MS = 5000;
 	const WHOLE = '';
 	const statusKo: Record<Request['status'], string> = { open: '대기', doing: '진행 중', done: '완료' };
 
@@ -77,8 +79,19 @@
 	/** The project whose board was picked last. */
 	// svelte-ignore state_referenced_locally
 	let picked = $state(`${kind}/${project}`);
-	let sending = $state(false);
+	/** The project whose board a request is on its way to. */
+	let sending = $state('');
 	let sendNote = $state('');
+	/** It takes long, which is said. */
+	let sendingSlow = $state(false);
+	$effect(() => {
+		if (!sending) return;
+		const t = setTimeout(() => (sendingSlow = true), SLOW_MS);
+		return () => {
+			clearTimeout(t);
+			sendingSlow = false;
+		};
+	});
 	/** The requests naming a canvas, by the project whose board they are on, as last read (a board not read yet is not here). */
 	let boards = $state.raw<Record<string, Sent[]>>({});
 	const sent = $derived(
@@ -86,7 +99,8 @@
 			.flat()
 			.sort((a, b) => b.t.localeCompare(a.t))
 	);
-	let boardsReachable = $state(true);
+	/** The boards that do not answer, with how many times in a row. */
+	let silent = $state.raw<Record<string, number>>({});
 	/** False once the page is left: a list that arrives later changes nothing, least of all the address. */
 	let alive = true;
 
@@ -202,6 +216,15 @@
 	const ask = $derived(ref && askOf(ref.canvas));
 	const text = $derived(ask?.text ?? '');
 	const sendTo = $derived(ask && projects.some((p) => keyOf(p) === ask.to) ? ask.to : picked);
+	const reachable = $derived(!silent[sendTo]);
+	/** What it is about: the piece it was begun for, which another piece (or the whole) opened by an address, or in another
+	 * window, leaves as it is; a new one is about what is open. */
+	const about = $derived<TasteRef | undefined>(ref && (ask ? { canvas: ref.canvas, piece: ask.piece || undefined } : ref));
+	const aboutHandle = $derived(about ? tasteHandle(about) : '');
+	const elsewhere = $derived(aboutHandle !== handle);
+	let field = $state<HTMLTextAreaElement | null>(null);
+	let elsewhereLine = $state<HTMLElement>();
+	passOn(() => elsewhere, () => elsewhereLine, () => field?.focus());
 	const pieceLabel = $derived(currentPiece?.name ?? '캔버스 전체');
 	/**
 	 * A piece alone is drawn at 1:1 (the canvas's ?solo, its width plus the page's 8px margins): where
@@ -264,42 +287,48 @@
 	}
 
 	let reads = 0;
-	let taken = 0;
-	/** The requests naming a canvas, read from every project's board on the server. */
-	async function loadSent() {
+	/** The reading of each board that told last: one begun before it that answers after it tells nothing more. */
+	const told: Record<string, number> = {};
+	/** The requests naming a canvas on a project's board, read from the server: whether that answered. */
+	async function readBoard(key: string): Promise<boolean> {
 		const nth = ++reads;
-		const got = await Promise.all(
-			projects.map(async (p): Promise<[string, Sent[]][]> => {
-				const key = keyOf(p);
-				try {
-					const res = await fetch(boardApi(key), { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS) });
-					if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return [];
-					const s = (await res.json()) as { requests?: Request[] };
-					const list = Array.isArray(s.requests) ? s.requests : [];
-					const naming = list.filter((r) => Array.isArray(r.targets) && r.targets.some((t) => parseTasteTarget(t)));
-					return [[key, naming.map((r) => ({ ...r, key, projectName: p.name }))]];
-				} catch {
-					return [];
-				}
-			})
-		);
-		// (one that began later has told more)
-		if (nth < taken) return;
-		taken = nth;
-		boardsReachable = got.some((g) => g.length);
-		boards = { ...boards, ...Object.fromEntries(got.flat()) };
-		// What had left with no word since is on its board after all: it is not being written any more.
-		for (const [canvas, left] of asksLeft()) {
-			if (!arrived(canvas, left)) continue;
-			keepAsk(canvas);
+		let naming: Sent[] | undefined;
+		try {
+			const res = await fetch(boardApi(key), { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS) });
+			if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) {
+				const s = (await res.json()) as { requests?: Request[] };
+				naming = (Array.isArray(s.requests) ? s.requests : [])
+					.filter((r) => Array.isArray(r.targets) && r.targets.some((t) => parseTasteTarget(t)))
+					.map((r) => ({ ...r, key, projectName: nameOfProject(key) }));
+			}
+		} catch {
+			// It does not answer.
+		}
+		if (!alive || nth < (told[key] ?? 0)) return !!naming;
+		told[key] = nth;
+		if (naming) boards = { ...boards, [key]: naming };
+		if (!naming || silent[key]) silent = { ...silent, [key]: naming ? 0 : (silent[key] ?? 0) + 1 };
+		// What had left for it with no word since is there after all.
+		for (const { canvas, left } of asksLeft()) {
+			if (left.to !== key || !arrived(canvas, left)) continue;
+			askArrived(canvas, left);
 			if (ref?.canvas === canvas) sendNote = saidOf(left);
 		}
+		return !!naming;
 	}
+	const readBoards = () => projects.forEach((p) => void readBoard(keyOf(p)));
+	// The board a request is for does not answer: it is asked again, each time it does not.
+	$effect(() => {
+		void silent;
+		if (status !== 'ready' || reachable) return;
+		const t = setTimeout(readBoard, AGAIN_MS, sendTo);
+		return () => clearTimeout(t);
+	});
 	/** The requests on its board that say the very same. */
-	const saying = (canvas: string, { text, piece, to }: Ask) =>
-		boards[to]?.filter((r) => r.text === text.trim() && r.targets.includes(tasteTarget({ canvas, piece })));
-	const arrived = (canvas: string, left: Ask) => !!left.known && !!saying(canvas, left)?.some((r) => !left.known!.includes(r.id));
-	const saidOf = ({ to }: Ask) => `${nameOfProject(to)} 보드의 요청함에 남겼습니다.`;
+	const saying = (canvas: string, { text, piece, to }: Omit<Left, 'known'>) =>
+		(boards[to] ?? []).filter((r) => r.text === text.trim() && r.targets.includes(tasteTarget({ canvas, piece })));
+	const arrived = (canvas: string, left: Left) => saying(canvas, left).some((r) => !left.known.includes(r.id));
+	const saidOf = ({ to }: Left) => `${nameOfProject(to)} 보드의 요청함에 남겼습니다.`;
 
 	/** After each reading of the list: where nothing is asked for, the first canvas is open, and the address says so. */
 	function reconcile() {
@@ -338,9 +367,11 @@
 	function pickPiece(id: string) {
 		if (!current) return;
 		navs++;
+		const along = !elsewhere;
 		open = current.slug;
 		piece = currentPieces.some((p) => p.id === id) ? id : WHOLE;
-		write({});
+		// (what is being written about what was open goes along)
+		if (along) write({ piece });
 		place();
 	}
 	// What was said of copying or sending was about what was shown then.
@@ -451,44 +482,52 @@
 		if (tab === 'canvases' && status === 'ready') untrack(place);
 	});
 
-	/** What is being written, with what was changed of it now: so it has not left yet. */
+	/** What is being written, with what was changed of it now. */
 	function write(now: Partial<Ask>) {
-		if (!ref) return;
+		if (!about) return;
 		picked = now.to ?? sendTo;
-		keepAsk(ref.canvas, { text, piece: ref.piece ?? WHOLE, to: picked, ...now });
+		keepAsk(about.canvas, { text, piece: about.piece ?? WHOLE, to: picked, left: ask?.left, ...now });
 	}
 
 	/** Leave it on its board. What is typed while it goes stays; where no answer comes, the board tells whether it is there. */
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
-		if (!ref || sending || text.trim() === '') return;
-		sending = true;
+		if (!about || sending || !reachable || text.trim() === '') return;
+		const { canvas, piece = WHOLE } = about;
+		const now = { text, piece, to: sendTo };
+		const name = aboutHandle;
+		sending = nameOfProject(now.to);
 		sendNote = '';
-		const { canvas } = ref;
-		const target = tasteTarget(ref);
-		const left: Ask = { text, piece: ref.piece ?? WHOLE, to: sendTo };
-		left.known = saying(canvas, left)?.map((r) => r.id);
-		picked = left.to;
-		keepAsk(canvas, left);
-		let there = await fetch(boardApi(left.to), {
-			method: 'POST',
-			headers: { 'content-type': 'application/json', accept: 'application/json' },
-			body: JSON.stringify({ op: 'request.add', targets: [target], text: text.trim() }),
-			signal: AbortSignal.timeout(LIMIT_MS)
-		}).then(
-			(res) => res.ok,
-			() => false
-		);
-		const now = askOf(canvas);
-		if (there && now?.text === left.text && now.piece === left.piece && now.to === left.to) keepAsk(canvas);
-		const read = loadSent();
-		if (!there) {
-			await read;
-			there = arrived(canvas, left);
+		write(now);
+		let there = false;
+		// (what its board has of the very same is known before it goes: one more there is this one)
+		if (boards[now.to] || (await readBoard(now.to))) {
+			const left: Left = { ...now, known: saying(canvas, now).map((r) => r.id) };
+			const writing = askOf(canvas);
+			if (writing) keepAsk(canvas, { ...writing, left });
+			there = await fetch(boardApi(left.to), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json', accept: 'application/json' },
+				body: JSON.stringify({ op: 'request.add', targets: [tasteTarget({ canvas, piece })], text: left.text.trim() }),
+				signal: AbortSignal.timeout(LIMIT_MS)
+			}).then(
+				(res) => res.ok,
+				() => false
+			);
+			if (there) askArrived(canvas, left);
+			const read = readBoard(left.to);
+			if (!there) {
+				await read;
+				there = arrived(canvas, left);
+			}
+			if (there && ref?.canvas === canvas) sendNote = saidOf(left);
 		}
-		sending = false;
-		if (ref && tasteTarget(ref) === target)
-			sendNote = there ? saidOf(left) : `${nameOfProject(left.to)} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`;
+		if (!there)
+			sendNote =
+				ref?.canvas === canvas
+					? `${sending} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`
+					: `${name}에 대한 요청을 ${sending} 보드에 남기지 못했습니다. 쓰던 글은 그 캔버스에 남아 있습니다.`;
+		sending = '';
 	}
 
 	onMount(() => {
@@ -497,12 +536,12 @@
 		piece = q.get('piece') ?? WHOLE;
 		readAsks();
 		void load();
-		void loadSent();
+		readBoards();
 		void common.start();
 		// A canvas made, or a request answered, while the page was open shows when the window comes back.
 		const onFocus = () => {
 			void load();
-			void loadSent();
+			readBoards();
 		};
 		// Brought back (Back), it has heard nothing meanwhile: what was written or sent in another window is taken up first.
 		const onReturn = (e: PageTransitionEvent) => {
@@ -727,16 +766,33 @@
 							</Select.Content>
 						</Select.Root>
 						<Textarea
+							bind:ref={field}
 							bind:value={() => text, (text) => write({ text })}
-							aria-label="{handle}에 대한 요청"
+							aria-label="{aboutHandle}에 대한 요청"
 							placeholder="{currentPiece ? '이 조각을' : '이 캔버스를'} 어디에 어떻게 쓸지"
 							class="min-h-24 text-[13px]"
 						/>
-						<Button type="submit" size="sm" class="justify-self-start" disabled={sending || text.trim() === '' || !boardsReachable}>
+						{#if elsewhere}
+							<p bind:this={elsewhereLine} class="text-xs leading-relaxed text-muted-foreground" data-ask-elsewhere>
+								<span class="font-mono">{aboutHandle}</span>에 대해 쓰던 글입니다.
+								<button type="button" class="text-foreground underline underline-offset-4" onclick={() => write({ piece: currentPiece?.id ?? WHOLE })}>
+									<span class="font-mono">{handle}</span>에 대한 글로 바꾸기
+								</button>
+							</p>
+						{/if}
+						<Button type="submit" size="sm" class="justify-self-start" disabled={!!sending || text.trim() === '' || !reachable}>
 							요청 남기기
 						</Button>
 						<p class="min-h-4 text-xs text-muted-foreground" role="status">
-							{sendNote || (boardsReachable ? `${handle}에 대한 요청으로 ${projectLabel} 보드에 남습니다.` : '보드 서버에 닿지 않아 지금은 남길 수 없습니다.')}
+							{#if sendingSlow}
+								{sending} 보드에 남기는 중입니다.
+							{:else if sendNote}
+								{sendNote}
+							{:else if reachable}
+								{aboutHandle}에 대한 요청으로 {projectLabel} 보드에 남습니다.
+							{:else}
+								보드 서버에 닿지 않아 지금은 남길 수 없습니다. 다시 닿으면 남길 수 있습니다.
+							{/if}
 						</p>
 					</form>
 				</section>

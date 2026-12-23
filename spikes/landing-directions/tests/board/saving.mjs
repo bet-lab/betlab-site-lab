@@ -57,10 +57,10 @@ const isOpen = async (page, slug) => (await ref(page, slug).getAttribute('aria-c
 const onRow = (page, slug) => page.evaluate((s) => document.activeElement.getAttribute('data-ref') === s, slug);
 const gone = (page) => page.locator('[data-gone]');
 
-// 스타일 참고: its folder has these canvases, with one piece each.
+// 스타일 참고: its folder has these canvases, with two pieces each.
 const canvases = (list) => (r) =>
 	r.request().url().endsWith('index.json')
-		? r.fulfill({ json: { canvases: list.map((slug) => ({ slug, title: slug, source: '', feels: '', dir: slug, values: [], pieces: [{ id: 'hero', name: 'Hero' }], updated: '' })) } })
+		? r.fulfill({ json: { canvases: list.map((slug) => ({ slug, title: slug, source: '', feels: '', dir: slug, values: [], pieces: [{ id: 'hero', name: 'Hero' }, { id: 'foot', name: 'Foot' }], updated: '' })) } })
 		: r.fulfill({ contentType: 'text/html', body: '' });
 const TASTE = '/sites/betlab/taste/';
 const goTaste = async ({ context, go }, at = '', list = ['one', 'two', 'three'], page) => {
@@ -74,6 +74,8 @@ const asking = (page, what) => page.getByRole('textbox', { name: `${what}에 대
 const has = (page, what, text) =>
 	until(`the field of ${what} has "${text}"`, async () => (await asking(page, what).inputValue({ timeout: 500 }).catch(() => undefined)) === text);
 const leaveIt = (page) => page.getByRole('button', { name: '요청 남기기' }).click();
+const pickPiece = async (page, name) => (await page.getByLabel('볼 조각').click(), await page.getByRole('option', { name }).click());
+const leftThere = async (server) => (await server.read()).requests.map((r) => [r.text, ...r.targets]);
 const drop = (server, id) => server.post({ op: 'item', id, patch: { bucket: 'drop' } }, COMMON);
 const refuseCommon = (page) => page.route(`**${COMMON}`, (r) => (isSave(r.request()) ? r.fulfill(NO) : r.continue()));
 
@@ -919,8 +921,7 @@ export function savingTests(engine) {
 			await has(page, 'two', '이렇게');
 			await leaveIt(page);
 			await has(page, 'two', '');
-			const { requests } = await server.read();
-			assert.deepEqual(requests.map((r) => [r.text, ...r.targets]), [['이렇게', 'taste:two']]);
+			assert.deepEqual(await leftThere(server), [['이렇게', 'taste:two']]);
 			await page.reload();
 			await has(page, 'two', '');
 		});
@@ -929,8 +930,7 @@ export function savingTests(engine) {
 			const page = await goTaste(at, '?ref=two');
 			const board = page.getByLabel('요청을 남길 프로젝트');
 			await asking(page, 'two').fill('이 조각을');
-			await page.getByLabel('볼 조각').click();
-			await page.getByRole('option', { name: 'Hero' }).click();
+			await pickPiece(page, 'Hero');
 			await board.click();
 			await page.getByRole('option', { name: 'dartwork' }).click();
 			await ref(page, 'one').click();
@@ -1001,11 +1001,160 @@ export function savingTests(engine) {
 			await has(page, 'two', '');
 		});
 
+		for (const [how, end] of [
+			['late', (r, answer) => r.fulfill({ response: answer })],
+			['lost', (r) => r.abort()]
+		])
+			it(`스타일 참고: a request that has left is not being written any more, whatever piece is opened meanwhile (its answer is ${how})`, async ({ server, ...at }) => {
+				const page = await goTaste(at, '?ref=two');
+				let go;
+				const picked = new Promise((done) => (go = done));
+				await saves(page, async (r) => {
+					const answer = await r.fetch();
+					await picked;
+					await end(r, answer);
+				});
+				await asking(page, 'two').fill('이렇게');
+				await leaveIt(page);
+				await until('the board has it', async () => (await leftThere(server)).length === 1);
+				await pickPiece(page, 'Hero');
+				await has(page, 'two/hero', '이렇게');
+				go();
+				await has(page, 'two/hero', '');
+				await page.getByText('보드의 요청함에 남겼습니다').waitFor();
+				await page.reload();
+				await has(page, 'two/hero', '');
+				assert.deepEqual(await leftThere(server), [['이렇게', 'taste:two']]);
+			});
+
+		it('스타일 참고: what is typed while a request goes stays, and so does what is for another board', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two');
+			const gates = [];
+			await saves(page, async (r) => {
+				const answer = await r.fetch();
+				await new Promise((go) => gates.push(go));
+				await r.fulfill({ response: answer });
+			});
+			await asking(page, 'two').fill('하나');
+			await leaveIt(page);
+			await until('it is on its way', () => gates.length === 1);
+			await asking(page, 'two').press('End');
+			await page.keyboard.type(' 더');
+			gates[0]();
+			await page.getByText('보드의 요청함에 남겼습니다').waitFor();
+			await has(page, 'two', '하나 더');
+			await leaveIt(page);
+			await until('so is the next', () => gates.length === 2);
+			await page.getByLabel('요청을 남길 프로젝트').click();
+			await page.getByRole('option', { name: 'dartwork' }).click();
+			gates[1]();
+			await page.getByText('betlab 보드의 요청함에 남겼습니다').waitFor();
+			await has(page, 'two', '하나 더');
+			assert.deepEqual(await leftThere(server), [['하나', 'taste:two'], ['하나 더', 'taste:two']]);
+		});
+
+		it('스타일 참고: a request is about the piece it was begun for, wherever its canvas is open besides', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two&piece=hero');
+			await asking(page, 'two/hero').fill('이 조각을');
+			const other = await goTaste(at, '?ref=two');
+			await has(other, 'two/hero', '이 조각을');
+			const line = other.locator('[data-ask-elsewhere]');
+			assert.match(await line.innerText(), /^two\/hero에 대해 쓰던 글입니다/);
+			await asking(other, 'two/hero').press('End');
+			await other.keyboard.type('!');
+			await has(page, 'two/hero', '이 조각을!');
+			assert.equal(await page.locator('[data-ask-elsewhere]').count(), 0, 'nothing is said of it where that piece is open');
+			await pickPiece(other, 'Foot');
+			await has(other, 'two/hero', '이 조각을!');
+			await leaveIt(other);
+			await has(page, 'two/hero', '');
+			await goes(line);
+			assert.deepEqual(await leftThere(server), [['이 조각을!', 'taste:two/hero']]);
+			// Said to be about what is open instead, it is so in both windows.
+			await asking(page, 'two/hero').fill('다시');
+			await press(other, line.getByRole('button', { name: 'two/foot에 대한 글로 바꾸기' }));
+			await goes(line);
+			await until('the keyboard is on the field', () => other.evaluate(() => document.activeElement.matches('textarea')));
+			await has(page, 'two/foot', '다시');
+			await leaveIt(page);
+			await has(other, 'two/foot', '');
+			assert.deepEqual((await leftThere(server)).at(-1), ['다시', 'taste:two/foot']);
+		});
+
+		it('스타일 참고: a request about a piece that is discarded stays about it', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two&piece=hero');
+			await asking(page, 'two/hero').fill('이 조각을');
+			await page.locator('[data-discard]').click();
+			await until('its canvas is open whole', async () => (await query(page)) === '?ref=two');
+			await has(page, 'two/hero', '이 조각을');
+			await page.locator('[data-ask-elsewhere]').waitFor();
+			await page.locator('[data-undo]').click();
+			await goes(page.locator('[data-ask-elsewhere]'));
+			await has(page, 'two/hero', '이 조각을');
+			assert.deepEqual(await leftThere(server), []);
+		});
+
+		it('스타일 참고: a request can be left again once its board answers, with nothing done meanwhile', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two');
+			await page.route('**/api/board', (r) => r.abort());
+			await asking(page, 'two').fill('이렇게');
+			await leaveIt(page);
+			await page.getByText('betlab 보드에 남기지 못했습니다').waitFor();
+			const button = page.getByRole('button', { name: '요청 남기기' });
+			await until('it cannot be left now', () => button.isDisabled());
+			await page.unroute('**/api/board');
+			await until('it can', () => button.isEnabled(), 12_000);
+			await has(page, 'two', '이렇게');
+			await leaveIt(page);
+			await has(page, 'two', '');
+			assert.deepEqual(await leftThere(server), [['이렇게', 'taste:two']]);
+		});
+
+		it('스타일 참고: a lost answer is found out before every board has been read, and before its own has', async ({ server, ...at }) => {
+			const page = await at.context.newPage();
+			await page.route('**/sites/dartwork/api/board', () => {});
+			await goTaste(at, '?ref=two', undefined, page);
+			await loseAnswers(page);
+			await asking(page, 'two').fill('하나');
+			await leaveIt(page);
+			await has(page, 'two', '');
+			await page.getByText('보드의 요청함에 남겼습니다').waitFor();
+			// (its own board: the first reading of it does not end)
+			await page.unroute(API);
+			let first = true;
+			await page.route(API, async (r) => {
+				if (isSave(r.request())) return void (await r.fetch(), await r.abort());
+				if (!first) return r.continue();
+				first = false;
+			});
+			await page.reload();
+			await asking(page, 'two').fill('둘');
+			await leaveIt(page);
+			await has(page, 'two', '');
+			await page.getByText('보드의 요청함에 남겼습니다').waitFor();
+			assert.deepEqual(await leftThere(server), [['하나', 'taste:two'], ['둘', 'taste:two']]);
+		});
+
+		it('스타일 참고: a request that could not be left says so also where another canvas is open by then, and one taking long that it is going', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two&piece=hero');
+			let refuse;
+			await saves(page, (r) => void (refuse = () => r.fulfill(NO)));
+			await asking(page, 'two/hero').fill('이렇게');
+			await leaveIt(page);
+			await page.getByText('betlab 보드에 남기는 중입니다').waitFor();
+			await ref(page, 'one').click();
+			await has(page, 'one', '');
+			refuse();
+			await page.getByText('two/hero에 대한 요청을 betlab 보드에 남기지 못했습니다. 쓰던 글은 그 캔버스에 남아 있습니다.').waitFor();
+			await ref(page, 'two').click();
+			await has(page, 'two/hero', '이렇게');
+			assert.deepEqual(await leftThere(server), []);
+		});
+
 		it('스타일 참고: a request being written goes along to the piece picked of its canvas', async ({ server, ...at }) => {
 			const page = await goTaste(at, '?ref=two');
 			await asking(page, 'two').fill('이 조각을');
-			await page.getByLabel('볼 조각').click();
-			await page.getByRole('option', { name: 'Hero' }).click();
+			await pickPiece(page, 'Hero');
 			assert.equal(await asking(page, 'two/hero').inputValue(), '이 조각을');
 			await leaveIt(page);
 			await until('it is about that piece', async () => (await server.read()).requests[0]?.targets[0] === 'taste:two/hero');
