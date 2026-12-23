@@ -20,6 +20,9 @@
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { rowOn } from '#lib/hub/row.js';
 	import { cn } from '#lib/utils.js';
+	import { commandOf } from '#lib/board-v2/model.js';
+	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
+	import { ask, entryOf, finds } from '#lib/board-v6/find.js';
 	import { elementById, studies, studyBySlug } from '#lib/board/studies.js';
 	import { handleOf } from '#lib/board/types.js';
 	import Clip from '#lib/specs-draft/Clip.svelte';
@@ -29,6 +32,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { clipOf, clipSrc, studyBuilt, type ClipRec } from '#lib/specs-draft/clips.js';
 	import { isOnBoard, specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
+	import { termEntry } from '#lib/specs-draft/glossary.js';
 	import { terms } from '#lib/specs-draft/terms.js';
 	import { proposedTerms } from '#lib/specs-draft/terms-proposed.js';
 	import { groupKo, type StudySpec, type Term, type TermGroup } from '#lib/specs-draft/types.js';
@@ -56,6 +60,7 @@
 	const allTerms: Term[] = [...terms, ...proposedTerms];
 	for (const t of studyProposedTerms) if (!allTerms.some((x) => x.id === t.id)) allTerms.push(t);
 	const termById = new Map(allTerms.map((t) => [t.id, t]));
+	const termFound = new Map(allTerms.map((t) => [t.id, termEntry(t)]));
 	const groups = Object.keys(groupKo) as TermGroup[];
 	const short = (t: Term) => t.en.replace(/\s*\(.*\)\s*$/, '');
 
@@ -124,6 +129,8 @@
 	let q = $state('');
 	let live = $state<{ study: string; title: string; from: number; to?: number } | null>(null);
 	let mainEl: HTMLElement | undefined = $state();
+	let findEl = $state<HTMLInputElement | null>(null);
+	let termEl = $state<HTMLInputElement | null>(null);
 	/** Recordings are linked only in the browser (see Clip.svelte); covers that fail fall back. */
 	let mounted = $state(false);
 	let coverFailed = $state<string[]>([]);
@@ -137,26 +144,25 @@
 	const railItems = [...specs].sort((a, b) => rank(a.study) - rank(b.study));
 	let find = $state('');
 	/** What a study answers to in the list's search: its label, both names, its round, its fonts. */
-	const railText = new Map(
+	const railFound = new Map(
 		railItems.map((s) => {
 			const b = studyBySlug.get(s.study);
-			const words = [labelOf(s.study), compact(labelOf(s.study)), titleOf(s.study), b?.nameKo ?? '', b?.name ?? ''];
-			if (b) words.push(`${b.round}차`);
-			return [s.study, [...words, ...s.fonts.map((f) => f.family)].join(' ').toLowerCase()];
+			const names = [labelOf(s.study), compact(labelOf(s.study)), ...(b ? [`${b.round}차`] : []), ...s.fonts.map((f) => f.family)];
+			return [s.study, entryOf({ names, text: [titleOf(s.study), b?.nameKo ?? '', b?.name ?? ''].join('\n') })];
 		})
 	);
 	const shownRail = $derived.by(() => {
-		const k = find.trim().toLowerCase();
-		return k ? railItems.filter((s) => railText.get(s.study)!.includes(k)) : railItems;
+		const asked = ask(find);
+		return railItems.filter((s) => finds(asked, railFound.get(s.study)!));
 	});
 
 	const shownTerms = $derived.by(() => {
-		const k = q.trim().toLowerCase();
+		const asked = ask(q);
 		return allTerms.filter(
 			(t) =>
 				(group === 'all' || t.group === group) &&
 				(!usedOnly || uses.has(t.id)) &&
-				(!k || [t.en, t.ko, t.def, ...(t.aka ?? [])].some((x) => x.toLowerCase().includes(k)))
+				finds(asked, termFound.get(t.id)!)
 		);
 	});
 	const groupCount = (g: 'all' | TermGroup) =>
@@ -360,6 +366,14 @@
 	</ul>
 {/snippet}
 
+<svelte:window
+	onkeydown={(e) => {
+		if (e.defaultPrevented || keyBelongsElsewhere(e) || commandOf(e)?.k !== 'search') return;
+		e.preventDefault();
+		(tab === 'terms' ? termEl : findEl)?.focus();
+	}}
+/>
+
 <LiveDialog bind:target={live} />
 
 <div class="flex min-h-0 flex-1 flex-col" data-specs-view>
@@ -370,7 +384,7 @@
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<div class="relative mb-2">
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input bind:value={find} placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
+					<Input bind:ref={findEl} bind:value={find} aria-label="시안 찾기" aria-keyshortcuts="/" placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				{#if !shownRail.length}
 					<p class="px-1.5 py-2 text-[13px] text-muted-foreground">맞는 시안이 없습니다.</p>
@@ -605,7 +619,7 @@
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<div class="relative mb-2">
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input bind:value={q} placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
+					<Input bind:ref={termEl} bind:value={q} aria-label="용어 찾기" aria-keyshortcuts="/" placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				<div class="mb-2 flex items-center gap-2 px-1.5">
 					<Checkbox id="terms-used-only" bind:checked={usedOnly} />

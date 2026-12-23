@@ -68,6 +68,7 @@
 	import ShortcutsDialog from '#lib/board-v6/ShortcutsDialog.svelte';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import FacetButton from '#lib/board-v6/FacetButton.svelte';
+	import FindField from '#lib/board-v6/FindField.svelte';
 	import Inspector from '#lib/board-v6/Inspector.svelte';
 	import LiveViewer from '#lib/board-v6/LiveViewer.svelte';
 	import RequestsPanel from '#lib/board-v6/RequestsPanel.svelte';
@@ -468,6 +469,26 @@
 	function clearAll() {
 		choice = {};
 		q = '';
+	}
+
+	/** The terms of the glossary that go by what is being looked for: loaded once something is. */
+	let glossary = $state.raw<typeof import('#lib/specs-draft/glossary.js')>();
+	$effect(() => {
+		if (!has.specs || glossary || view !== 'library' || !q.trim()) return;
+		// (not loaded: the next letter asks again)
+		import('#lib/specs-draft/glossary.js').then(
+			(m) => (glossary = m),
+			() => {}
+		);
+	});
+	/** With no element found, also the terms only spoken of so. */
+	const termsFound = $derived(view === 'library' && glossary ? glossary.termsFor(q, !shown.length).slice(0, 4) : []);
+	function openTerm(e: MouseEvent, id: string) {
+		// (into another tab or window: the browser's own)
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		specPlace = { s: specPlace.s, term: id };
+		view = 'terms';
 	}
 
 	const selEls = $derived(sel.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
@@ -1317,18 +1338,7 @@
 							{/if}
 						{/if}
 					{:else}
-						<div class="relative">
-							<Search class="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-							<Input
-								bind:ref={searchEl}
-								bind:value={q}
-								type="search"
-								placeholder="요소 찾기"
-								aria-label="요소 찾기"
-								aria-keyshortcuts="/"
-								class="h-8 w-40 pl-7 text-[13px] transition-[width] focus:w-64 md:text-[13px]"
-							/>
-						</div>
+						<FindField bind:q bind:el={searchEl} label="요소 찾기" />
 						{#each primary as f (f.id)}
 							<FacetButton label={f.title} facets={[f]} {choice} {counts} ontoggle={toggle} width={f.look === 'cover' ? 'w-72' : 'w-60'} />
 						{/each}
@@ -1419,6 +1429,12 @@
 			{#if view === 'library'}
 			<div class={cn('grid items-start', inspecting && !phone ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1')}>
 				<div class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
+					{#if termsFound.length}
+						<p class="flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-6 text-muted-foreground" data-terms-found>
+							용어 사전:
+							{#each termsFound as t, i (t.id)}{#if i}<span aria-hidden="true">·</span>{/if}<a href="?v=terms&term={encodeURIComponent(t.id)}" class="rounded-sm text-foreground underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground" onclick={(e) => openTerm(e, t.id)}>{t.ko}</a>{/each}
+						</p>
+					{/if}
 					{#if shown.length === 0}
 						<div class="mt-6 grid justify-items-center gap-2 rounded-lg border border-dashed py-12 text-center">
 							<p class="text-sm font-medium">조건에 맞는 요소가 없습니다</p>
@@ -1545,7 +1561,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">

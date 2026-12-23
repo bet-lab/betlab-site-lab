@@ -3,9 +3,10 @@
 // address are generated from `facets` here, as in v3. The facets are the project's (its style families,
 // themes and studies): they are made again when a board of another project starts (useBoard).
 import type { BoardStore } from '../board/store.svelte.js';
-import { boardElements, project, type BoardEl, type BoardProject } from '../board/studies.js';
+import { boardElements, project, studyBySlug, type BoardEl, type BoardProject } from '../board/studies.js';
 import { bucketKo, buckets, unsortedKo, type Bucket, type ItemState } from '../board/types.js';
 import { facetsFor, type Choice, type Facet, type FacetOption } from '../board-v3/facets.js';
+import { ask, entryOf, finds, type Asked, type Entry } from './find.js';
 
 export type { Choice, Facet, FacetOption };
 
@@ -73,35 +74,59 @@ function makeFacets(p: BoardProject) {
 makeFacets(project);
 export const optionOf = (facet: string, id: string) => optionMaps.get(facet)?.get(id);
 
-const lower = (s: string | undefined) => (s ?? '').toLowerCase();
+/** What an element is found by, made once: its number, title and words, its study's; and the names on it. (Another
+ * project's elements are other objects.) */
+const entries = new WeakMap<BoardEl, Entry>();
+function entryFor(e: BoardEl): Entry {
+	let entry = entries.get(e);
+	if (!entry) {
+		const st = studyBySlug.get(e.study);
+		const named = ['style', 'theme', 'use', 'device'].flatMap((id) => facetById.get(id)?.of(e, {}).map((o) => optionOf(id, o)?.title ?? '') ?? []);
+		entry = entryOf({
+			text: [e.handle, e.title, e.what, e.study, st?.nameKo ?? ''].join('\n'),
+			names: [st?.label ?? '', ...named].filter(Boolean)
+		});
+		entries.set(e, entry);
+	}
+	return entry;
+}
+function found(asked: Asked, e: BoardEl, note?: string) {
+	const entry = entryFor(e);
+	if (!asked.length || finds(asked, entry)) return true;
+	if (!note) return false;
+	// (what is written on it changes as it is written; a word may stand there and another in its title)
+	const own = entryOf({ text: note, names: [] });
+	return finds(asked, { text: `${entry.text}\n${own.text}`, names: entry.names, letters: new Set([...entry.letters, ...own.letters]) });
+}
 export type Ctx = { board: BoardStore; choice: Choice; q: string };
 
-function matches(e: BoardEl, it: ItemState, choice: Choice, q: string, skip?: string) {
+function matches(e: BoardEl, it: ItemState, choice: Choice, skip?: string) {
 	for (const f of facets) {
 		if (f.id === skip) continue;
 		const chosen = choice[f.id];
 		if (!chosen?.length) continue;
 		if (!f.of(e, it).some((x) => chosen.includes(x))) return false;
 	}
-	if (!q) return true;
-	return [e.handle, e.title, e.what, e.study, it.note].some((h) => lower(h).includes(q));
+	return true;
 }
 
 /** The elements the 요소 tab shows (never a discarded one). */
 export function filterAll({ board: b, choice, q }: Ctx): BoardEl[] {
-	const ql = q.trim().toLowerCase();
-	return liveElements(b).filter((e) => matches(e, b.item(e.id), choice, ql));
+	const asked = ask(q);
+	return liveElements(b).filter((e) => matches(e, b.item(e.id), choice) && found(asked, e, b.item(e.id).note));
 }
 
 export function liveCounts({ board: b, choice, q }: Ctx): Map<string, Map<string, number>> {
-	const ql = q.trim().toLowerCase();
+	const asked = ask(q);
 	const out = new Map<string, Map<string, number>>();
-	const items = liveElements(b).map((e) => ({ e, it: b.item(e.id) }));
+	const items = liveElements(b)
+		.map((e) => ({ e, it: b.item(e.id) }))
+		.filter(({ e, it }) => found(asked, e, it.note));
 	for (const f of facets) {
 		if (f.place === 'group') continue;
 		const m = new Map<string, number>(f.options.map((o) => [o.id, 0]));
 		for (const { e, it } of items) {
-			if (!matches(e, it, choice, ql, f.id)) continue;
+			if (!matches(e, it, choice, f.id)) continue;
 			for (const o of new Set(f.of(e, it))) m.set(o, (m.get(o) ?? 0) + 1);
 		}
 		out.set(f.id, m);
