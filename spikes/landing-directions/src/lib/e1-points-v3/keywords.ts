@@ -84,7 +84,8 @@ export const keywords: Keyword[] = [
 	},
 	{
 		name: 'Building envelope',
-		match: /building envelope/i,
+		// (the insulation of a tank, a pipe, a duct or a cable is not a wall's)
+		match: /building envelope|glazing|^(?!.*\b(?:tank|pip(?:e|ing)|duct|cable)).*insulation/i,
 		// a wall and the insulation in it
 		dots: [...column(5), ...column(19)],
 		lines: 'M8.8 1L15.2 4.5L8.8 8L15.2 11.5L8.8 15'
