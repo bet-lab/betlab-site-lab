@@ -112,12 +112,13 @@ const ALL = 1 + FADES;
 const NARROW = [390, 1000] as const;
 const FEWEST = 0.5;
 const sharesOf = (W: number) => FEWEST + (ALL - FEWEST) * clamp((W - NARROW[0]) / (NARROW[1] - NARROW[0]));
-/** a frame that takes the painter longer than this, ms, on the average of some, is too much for the device: fewer then, by steps */
-const [HEAVY, FEWER, LEAST] = [9, 0.72, 0.36];
+/** a frame that takes the painter longer than this, ms, is too much for the device; so many more of those than of lighter ones,
+ *  and there are fewer threads, by steps (one long wait of the page is one such frame) */
+const [HEAVY, TIMES, FEWER, LEAST] = [9, 40, 0.72, 0.36];
 /** and they go, or come, at this rate, 1/s */
 const CHANGES = 0.35;
-/** the smoke is drawn no more often than this, s: a faster screen shows a picture twice */
-const OFTEN = 1 / 75;
+/** the smoke is drawn no more often than this, s: a screen of 120 pictures a second shows each twice, one of 90 or 100 does not */
+const OFTEN = 1 / 110;
 
 // ---- words -------------------------------------------------------------------------------------------------------------------
 /** the name, and what it is where the street is too narrow for it */
@@ -140,6 +141,10 @@ type Word = { x: number; says: string; name: number; base: number; px: number; s
 /** the name goes no smaller than this, px */
 const FINEST = 12;
 
+/** the cover of a drain in the upright photograph's road: on a phone it lies against the end of the name like a mark of it, so
+ *  the road is painted over it, in its own colour (shares of the photograph) */
+const DRAIN = { x: 0.5333, y: 0.909, w: 0.0102, h: 0.0059, road: 'rgb(141, 140, 138)' };
+
 /** the moment that stands where less motion is asked for: the whole sky runs to the vanishing point, and the last of the warm
  *  air lies at the street's far end */
 const STILL = 10.3;
@@ -153,6 +158,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	const eye = watch(canvas);
 	const out = new Strip();
 	let pen: Pen | undefined = makePen();
+	let again = !!pen;
 	const heat = makeHeat();
 	let view: View | undefined;
 	/** the time of the round, s */
@@ -161,8 +167,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	/** how many threads are shown, and how many the device is good for */
 	let share = 0;
 	let good = 1;
-	let cost = 0;
-	let frames = 0;
+	let heavy = 0;
 	let owed = 0;
 	let word: Word | undefined;
 	let placed = false;
@@ -171,8 +176,8 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	const wants = () => sharesOf(view?.W ?? 0) * good;
 
 	// ---- the word -----------------------------------------------------------------------------------------------------------
-	/** It stands on the street itself, at the foot of the picture, its name no wider than the street is there. Where a low
-	 *  picture ends above the street, or in its narrow far end, there is no word. */
+	/** It stands on the street itself, at the foot of the picture, its name no wider than the street is there. Where the street
+	 *  is too narrow for the shorter name too (a low picture ends in its far end, or above it), there is no word. */
 	const place = (v: View): Word | undefined => {
 		const { x: ex, y: ey, k } = EYES[v.frame];
 		const [cx, cy, m] = [v.ox + ex * v.dw, v.oy + ey * v.dh, k * v.dw];
@@ -187,16 +192,13 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		/** the street's width at a height of the picture, px */
 		const street = (y: number) => (2 * HALF * (y - cy)) / EYE;
 		const figure = long(FIGURE(px), '30°');
-		let [says, small] = [NAMES[1][lang], most];
-		for (let q = most; q >= FINEST; q--)
-			if (long(NAME(q), NAMES[0][lang]) + 4 <= street(base - over - 5)) {
-				[says, small] = [NAMES[0][lang], q];
-				break;
-			}
+		let [says, small] = ['', most];
+		for (const name of NAMES)
+			for (let q = most; !says && q >= FINEST; q--) if (long(NAME(q), name[lang]) + 4 <= street(base - over - 5)) [says, small] = [name[lang], q];
 		const wide = Math.max(long(NAME(small), says), figure);
 		const top = base - over - small * CAP;
 		room = Infinity;
-		if (street(base) < figure * 0.9 || top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
+		if (!says || street(base) < figure * 0.9 || top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
 		const x = clamp(cx, EDGE + wide / 2, v.W - EDGE - wide / 2);
 		// going up, the stage grows from the middle of its top: the word stays under its edge and off its sides
 		const [side, half] = [Math.min(x, v.W - x) - wide / 2, v.W / 2];
@@ -231,10 +233,18 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		const t = calm ? STILL : clock;
 		strands(out, t, v, calm ? sharesOf(v.W) : share);
 		if (!pen?.draw(back, out, v.W, v.H)) {
-			pen = undefined;
-			stroke(back, out, v.W);
+			// (a phone may take the pen's context away while the page is out of sight: it gets another, once)
+			pen = again ? makePen() : undefined;
+			again = false;
+			if (!pen?.draw(back, out, v.W, v.H)) stroke(back, out, v.W);
 		}
 		wipe(ctx);
+		if (v.frame === 'V') {
+			const k = canvas.width / v.W;
+			ctx.setTransform(k, 0, 0, k, 0, 0);
+			ctx.fillStyle = DRAIN.road;
+			ctx.fillRect(v.ox + DRAIN.x * v.dw, v.oy + DRAIN.y * v.dh, DRAIN.w * v.dw, DRAIN.h * v.dh);
+		}
 		const at = EYES[v.frame];
 		const { way, much } = warmthAt(t);
 		heat.draw(ctx, v.W, v.ox + at.x * v.dw, v.oy + at.y * v.dh, at.k * v.dw, t, way, much);
@@ -270,8 +280,9 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		frame(_, dt) {
 			calm = false;
 			if (!view) return;
-			if (eye.step(dt) === 'away') clock = BEGINS;
-			else clock = (clock + dt) % ROUND;
+			if (eye.step(dt) !== 'on') clock = BEGINS;
+			// (and it waits for the photograph)
+			else if (photo()) clock = (clock + dt) % ROUND;
 			owed += dt;
 			if (owed < OFTEN) return;
 			const from = performance.now();
@@ -280,10 +291,10 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			owed = 0;
 			story.keep(clock);
 			draw();
-			cost += (performance.now() - from - cost) / 20;
-			if (++frames > 40 && cost > HEAVY && good > LEAST) {
+			heavy = Math.max(0, heavy + (performance.now() - from > HEAVY ? 1 : -1));
+			if (heavy > TIMES && good > LEAST) {
 				good = Math.max(LEAST, good * FEWER);
-				frames = 0;
+				heavy = 0;
 			}
 		},
 		still() {

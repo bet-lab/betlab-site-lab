@@ -148,6 +148,8 @@ const nozzle = (over: boolean, right: number, up: number, z: number, i: number, 
 /** as many threads as there is room for between them: they end one after another on their way to the vanishing point */
 const farOf = (rank: number) => 1.5 / (rank + 0.06);
 const [ROOFS, LEE, TOP, SIDE, INTO] = [54, 17, 54, 26, 15];
+/** how high the left block's roof is, m */
+const ROOF = 20.9;
 /** those that run into the street itself: seen from the vanishing point they lie between the two rows' eaves, and are gone so
  *  far off, m */
 const [LEFT_EAVE, RIGHT_EAVE, INTO_FAR] = [-0.29, 0.58, 95];
@@ -155,12 +157,15 @@ const [LEFT_EAVE, RIGHT_EAVE, INTO_FAR] = [-0.29, 0.58, 95];
 export const nozzlesOf = (): Nozzle[] => {
 	const out: Nozzle[] = [];
 	const even = (i: number, n: number, loose: number, seed: number) => (i + 0.5 + loose * (golden(i * 3 + seed) - 0.5)) / n;
-	// over the left roof, and lower down behind it, over the street and the right roof
+	// over the left roof, and over it again further down the street, where it is seen lower: over the street and the right roof
 	for (let i = 0; i < ROOFS; i++) {
 		const stays = i % 3 === 1;
 		out.push(nozzle(true, -0.96, 0.56 + 0.4 * even(i, ROOFS, 0.5, 0), 14 + 3 * golden(i * 4), i, rankOf(i), farOf(stays ? rankOf((i / 3) | 0) : 0.4 + 0.6 * golden(i)), stays));
 	}
-	for (let i = 0; i < LEE; i++) out.push(nozzle(true, -0.96, 0.29 + 0.25 * even(i, LEE, 0.6, 1), 15 + 3 * golden(i * 4 + 1), i + 50, rankOf(i), farOf(0.5 + 0.5 * golden(i)), false));
+	for (let i = 0; i < LEE; i++) {
+		const up = 0.29 + 0.25 * even(i, LEE, 0.6, 1);
+		out.push(nozzle(true, -0.3, up, (ROOF + 0.4 + 1.2 * golden(i * 4 + 1) - EYE) / up, i + 50, rankOf(i), farOf(0.5 + 0.5 * golden(i)), false));
+	}
 	// along the upper edge and down the right one, in one row
 	for (let i = 0; i < TOP + SIDE; i++) {
 		const [right, up] = i < TOP ? [-0.93 + 1.86 * even(i, TOP, 0.5, 2), 1.05] : [0.97, 1 - 0.8 * even(i - TOP, SIDE, 0.5, 3)];
@@ -209,8 +214,8 @@ export const smokeAt = (n: Nozzle, t: number, age: number) => {
 	if (s0 < 0.999) P.much *= 1 - ease((z - 8) / 32) * (1 - ease((s0 - 0.93) / 0.07));
 	if (s0 > 0.001) P.much *= 1 - ease((x - 2) / 12) * s0 * (1 - s);
 	// the first of the wind along to have come is seen last: it thins out toward its end, far off
-	const first = s0 > 0.5 && (t - n.late) % ROUND > TURNS ? n.z + NOW[ALONG] - FIRST : 0;
-	if (first > 20) P.much *= 1 - ease((first - 25) / 30) * (1 - ease((first - P.z) / (0.45 * first)));
+	const first = (t - n.late) % ROUND > TURNS ? n.z + NOW[ALONG] - FIRST : 0;
+	if (first > 20) P.much *= 1 - ease((s0 - 0.25) / 0.5) * ease((first - 25) / 30) * (1 - ease((first - P.z) / (0.45 * first)));
 	return true;
 };
 
