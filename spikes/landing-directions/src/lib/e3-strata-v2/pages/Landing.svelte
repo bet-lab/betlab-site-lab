@@ -113,12 +113,22 @@
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 		calm = reduce.matches;
 		let raf = 0;
+		/** px of scrolling the stage takes, when last measured */
+		let room = 0;
 		const measure = () => {
 			raf = 0;
 			const r = node.getBoundingClientRect();
-			const room = r.height - (pin?.clientHeight ?? innerHeight);
-			s = room > 0 ? clamp(-r.top / room) * END : 0;
-			up = Math.max(0, -r.top - Math.max(0, room));
+			let top = r.top;
+			const now = Math.max(0, r.height - (pin?.clientHeight ?? innerHeight));
+			// in a window of another height (a phone folded, opened or turned) the stage takes more scrolling or less:
+			// the reader stays where they were in it, or as far below it, and not half-way into another scene
+			if (room && now && Math.abs(now - room) > 0.5 && top < 0) {
+				scrollBy({ top: top + (up > 0 ? now + up : (s / END) * now), behavior: 'instant' });
+				top = node.getBoundingClientRect().top;
+			}
+			room = now;
+			s = room > 0 ? clamp(-top / room) * END : 0;
+			up = Math.max(0, -top - room);
 		};
 		const onScroll = () => {
 			if (!raf) raf = requestAnimationFrame(measure);
