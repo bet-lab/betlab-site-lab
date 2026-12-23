@@ -26,6 +26,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { Toggle } from '#lib/components/ui/toggle/index.js';
+	import { discardsAgain } from '#lib/hub/discard.js';
 	import { framePlace } from '#lib/hub/HubFrame.svelte';
 	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import { cn } from '#lib/utils.js';
@@ -72,6 +73,8 @@
 	let group = $state(groups[0].id);
 	/** The site open in each group (its slug); none until one is: the first of the list is shown. */
 	let open = $state<Record<string, string>>({});
+	/** What the address asks for and the list has not: said until something is picked, and asked for as long. */
+	let named = $state('');
 	/** What the stage shows: the recording, or one of the stills. */
 	let view = $state<'clip' | number>('clip');
 	/** Media that would not load here (not on this machine): `<slug>` a recording, `<slug>:<i>` a
@@ -157,7 +160,7 @@
 		return out;
 	});
 	/** The saved marks have been read: a press before that would be made on an empty screen. */
-	const ready = $derived(store.mode !== 'loading');
+	const ready = $derived(store.known);
 	/** The recording's button and the stills, under the stage: one row of up to seven, else rows of six. */
 	const cells = $derived(current ? (current.clip ? 1 : 0) + current.stills.length : 0);
 	const captioned = $derived(current?.stills.some((s) => s.caption) ?? false);
@@ -177,12 +180,16 @@
 	onMount(() => {
 		// The address names the group and the site, so a link can point at one.
 		const q = new URLSearchParams(location.search);
-		const named = sites.find((s) => s.slug === q.get('ref'));
+		const asked = q.get('ref') ?? '';
+		const there = sites.find((s) => s.slug === asked);
 		const g = groups.find((x) => x.id === q.get('lens'));
-		if (named) {
-			group = named.group;
-			open[named.group] = named.slug;
-		} else if (g) group = g.id;
+		if (there) {
+			group = there.group;
+			open[there.group] = there.slug;
+		} else {
+			named = asked;
+			if (g) group = g.id;
+		}
 		if (current) view = firstView(current);
 		reveal();
 
@@ -202,7 +209,8 @@
 
 	// The shown site changes, also under the view (the first of the list was not the first once the marks were read; the
 	// last site of a group discarded, or one brought back into an empty group): the stage starts over on the new one, and
-	// the address names it, or only the group when none is left. What is shown once the marks have been read is open.
+	// the address names it, or only the group when none is left. (Not in the place of one it asks for and that is not
+	// there.) What is shown once the marks have been read is open.
 	let shownSlug: string | undefined;
 	$effect(() => {
 		const s = current;
@@ -214,7 +222,7 @@
 		if (first) return;
 		untrack(() => {
 			if (s) view = firstView(s);
-			place();
+			if (!named) place();
 		});
 	});
 
@@ -244,6 +252,7 @@
 	const writePlace = framePlace();
 
 	function place() {
+		named = '';
 		const search = current ? `lens=${info.id}&ref=${current.slug}` : `lens=${info.id}`;
 		if (writePlace) writePlace(search);
 		else void replaceState(`?${search}`, {});
@@ -327,21 +336,24 @@
 	/**
 	 * Discard the site shown: the next of its group (else the one before) opens at once, and the address names it. A save
 	 * that fails puts the site back, if the owner has not moved since, and the keyboard on its button if it was left on
-	 * none.
+	 * none. (`left`: one that was not saved before, and goes again; what is shown stays, if that is another by now.)
 	 */
-	async function discard() {
-		if (!ready || !current) return;
+	async function discard(left = current) {
+		if (!ready || !left) return;
 		const mine = ++discards;
-		const left = current;
-		const g = info.id;
-		const next = list[at + 1] ?? list[at - 1];
-		open[g] = next?.slug ?? '';
+		const g = left.group;
+		const shown = left.id === current?.id;
+		const next = shown ? (list[at + 1] ?? list[at - 1]) : undefined;
+		if (shown) {
+			named = '';
+			open[g] = next?.slug ?? '';
+		}
 		if (next) {
 			view = firstView(next);
 			place();
 		}
 		// a discard is a move too: a later one, made while this one is saving, is not undone by this one failing
-		const was = ++navs;
+		const was = shown ? ++navs : -1;
 		const ok = await store.send({ op: 'item', id: left.id, patch: { bucket: 'drop' } });
 		if (!alive) return;
 		if (ok) {
@@ -355,7 +367,7 @@
 			)
 				saved = [...saved.filter((e) => e.id !== left.id), { n: mine, id: left.id, slug: left.slug, group: g, name: left.name }];
 			// The group is empty now: the keyboard goes to the 되돌리기 that takes the button's place.
-			if (!next) toUndo();
+			if (shown && !next) toUndo();
 		} else if (navs === was) {
 			open[g] = left.slug;
 			if (next) {
@@ -368,6 +380,13 @@
 			});
 		}
 	}
+
+	// svelte-ignore state_referenced_locally
+	discardsAgain(store, (id) => {
+		const s = sites.find((x) => x.id === id);
+		if (s) void discard(s);
+		return !!s;
+	});
 
 	/**
 	 * 되돌리기: the site comes back and is opened again at once, and the keyboard goes to its row. A save that fails takes
@@ -447,6 +466,9 @@
 </script>
 
 <Tabs.Root value={info.id} onValueChange={pickGroup} class="grid gap-3">
+	<div class="contents" role="status">
+		{#if named}<p class="text-xs text-muted-foreground" data-named-line>이 목록에 없는 {noun}입니다: <span class="text-foreground [overflow-wrap:anywhere]">{named}</span></p>{/if}
+	</div>
 	<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
 		<Tabs.List aria-label="참고 묶음" class="max-w-full max-sm:flex-wrap max-sm:group-data-horizontal/tabs:h-auto">
 			{#each groups as g (g.id)}
@@ -713,7 +735,7 @@
 						/>
 
 						<div class="grid gap-1.5 pt-1">
-							{#if !gone}<Button variant="outline" size="sm" class="justify-self-start" disabled={!ready} data-discard onclick={discard}><Trash2 />이 {noun} 버림</Button>{/if}
+							{#if !gone}<Button variant="outline" size="sm" class="justify-self-start" disabled={!ready} data-discard onclick={() => discard()}><Trash2 />이 {noun} 버림</Button>{/if}
 							<p class="text-xs leading-relaxed text-muted-foreground" role="status">
 								{#if dropped}
 									버렸습니다: {dropped.name}

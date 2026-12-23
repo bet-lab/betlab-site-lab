@@ -65,7 +65,7 @@
 	);
 	// The last one that matched has gone to another: nothing to go through under this filter.
 	$effect(() => {
-		if (board.mode !== 'loading' && !kinds.some((k) => k.id === kind)) kind = '';
+		if (!board.awaited && !kinds.some((k) => k.id === kind)) kind = '';
 	});
 	const corner: Record<string, string> = { landing: 'bg-bucket-landing', element: 'bg-bucket-element', undecided: 'bg-bucket-undecided' };
 

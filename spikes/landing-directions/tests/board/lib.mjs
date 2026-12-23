@@ -112,7 +112,14 @@ export function harness(engine) {
 				const read = page.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'GET');
 				await page.goto(server.base + (query.startsWith('/') ? query : BOARD + query));
 				await read;
-				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *, [data-hub] [role=tabpanel] *').first().waitFor();
+				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *, [data-hub] [role=tabpanel] *').filter({ visible: true }).first().waitFor();
+				// (its buttons are there a frame later: they ease whatever changes of them, being hidden too)
+				await until('its buttons are there', () =>
+					page.evaluate(() => {
+						const buttons = [...document.querySelectorAll('main [data-slot="button"]')].filter((b) => b.offsetParent);
+						return !buttons.length || buttons.some((b) => getComputedStyle(b).visibility === 'visible');
+					})
+				);
 				return page;
 			};
 			try {

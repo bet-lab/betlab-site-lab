@@ -919,23 +919,29 @@ export function boardTests(engine) {
 			await until('what is typed on is saved', async () => (await saved()) === 'one two three');
 		});
 
-		it('note: typed before the server could be read, it is kept, and saved where nobody wrote', async ({ context, go, server }) => {
-			const page = await context.newPage();
-			await page.route(API, (r) => r.fulfill({ status: 503 }));
+		it('note: typed on a page brought back, before the server could be read, it is kept, and saved where nobody wrote', async ({ context, go, server }) => {
+			const { page, leave, comeBack } = await keptTab(context);
 			await go('?v=library&sel=e1-points:1', page);
-			await note(page).fill('early');
-			await page.close({ runBeforeUnload: true });
-			const again = await go('?v=library&sel=e1-points:1');
+			const typed = async (id, text) => {
+				await page.locator(`[data-tile="${id}"]`).click();
+				await leave();
+				await page.route(API, (r) => r.fulfill({ status: 503 }));
+				await comeBack();
+				await note(page).fill(text);
+				await note(page).blur();
+				await sleep(300);
+				await page.unroute(API);
+			};
+			await typed('e1-points:1', 'early');
+			assert.equal(await noteOf(server, 'e1-points:1'), undefined);
+			await readAgain(page);
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'early');
-			// Typed over a field that was only empty because nothing had been read.
+			// Typed over a field that was only empty because nothing had been read since.
 			await server.post({ op: 'item', id: 'e1-points:2', patch: { note: 'theirs' } });
-			await again.route(API, (r) => r.fulfill({ status: 503 }));
-			await go('?v=library&sel=e1-points:2', again);
-			await note(again).fill('blind');
-			await again.unroute(API);
-			await readAgain(again);
+			await typed('e1-points:2', 'blind');
+			await readAgain(page);
 			await sleep(1000);
-			assert.equal(await note(again).inputValue(), 'blind');
+			assert.equal(await note(page).inputValue(), 'blind');
 			assert.equal(await noteOf(server, 'e1-points:2'), 'theirs');
 		});
 

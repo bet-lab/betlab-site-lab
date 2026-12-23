@@ -6,6 +6,7 @@
 	// tab's sites) leaves the list and waits on the page's 「버린 것」 tab.
 	import { tick } from 'svelte';
 	import { replaceState } from '$app/navigation';
+	import { discardsAgain } from '#lib/hub/discard.js';
 	import { frameUnanchor } from '#lib/hub/HubFrame.svelte';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import { markKey, mediaUrl, type EffectRef, type RefSet } from '#lib/library/index.js';
@@ -69,8 +70,9 @@
 	 * the page's tab). A save that fails brings the card back, and the keyboard to it if it has stayed where it was put.
 	 * An address that pointed at the card (its anchor, #e13) stops pointing at it.
 	 */
-	async function discard(id: string, name: string, anchor: string) {
-		if (location.hash === `#${anchor}`) {
+	async function discard(e: EffectRef) {
+		const [id, name] = [markKey(e), `${e.n} ${e.title}`];
+		if (location.hash === `#e${e.n}`) {
 			// the rest of the address stays, and in the frame it goes on naming this tab (an anchor alone may have named it)
 			if (unanchor) unanchor();
 			else void replaceState(location.pathname + location.search, {});
@@ -95,6 +97,12 @@
 		const back = button(id);
 		if (back && (!at || at === put || at === document.body || at.contains(back))) back.focus({ preventScroll: true });
 	}
+	// svelte-ignore state_referenced_locally
+	discardsAgain(store, (id) => {
+		const e = effects.find((x) => markKey(x) === id);
+		if (e) void discard(e);
+		return !!e;
+	});
 	/** The card comes back at once, and the keyboard goes to it; a save that fails leaves 되돌리기 to press again. */
 	async function restore(id: string) {
 		const saving = store.send({ op: 'item', id: id, patch: { bucket: null } });
@@ -157,7 +165,7 @@
 						<p class="use"><b>betlab에서라면</b> {e.use}</p>
 						<p class="actions">
 							<a href={e.url} target="_blank" rel="noopener noreferrer">{e.name} 열기 ↗</a>
-							<button type="button" data-drop={markKey(e)} disabled={store.mode === 'loading'} onclick={() => discard(markKey(e), `${e.n} ${e.title}`, `e${e.n}`)}>버림</button>
+							<button type="button" data-drop={markKey(e)} disabled={!store.known} onclick={() => discard(e)}>버림</button>
 						</p>
 					</article>
 				{/each}

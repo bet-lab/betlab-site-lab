@@ -14,7 +14,8 @@
 //     server may hold, and nothing goes out blind after a save that failed;
 //   - a text is sent only over the server text it was typed over, or over one of the draft's own (the
 //     server holds it to that: `was`). Where somebody else changed it, the draft stays in its field,
-//     beside the other text, until a person says which of the two it is to be, or both;
+//     beside the other text, until a person says which of the two it is to be, or both; or until the
+//     other text is taken back;
 //   - the pages of a browser share the records, those open in tabs and those Back can bring back. A draft
 //     finished on one page, or gone on with there, does not come back from another; one whose record a
 //     page only took the place of is kept by its own;
@@ -202,7 +203,8 @@ export function keepDrafts(name: string, find: typeof target) {
 export function draftsRead() {
 	const first = !read;
 	read = true;
-	for (const [key, d] of [...drafts]) if (first || (d.sent.length && d.failures < MAX_FAILURES)) flushDraft(key, true);
+	// (one being typed now goes by its own timer)
+	for (const [key, d] of [...drafts]) if (first || (d.failures < MAX_FAILURES && (d.sent.length || !timers.has(key)))) flushDraft(key, true);
 }
 
 if (typeof window !== 'undefined') {

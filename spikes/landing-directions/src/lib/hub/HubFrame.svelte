@@ -33,6 +33,8 @@
 		/** One line under the header bar, as the board's 시안 tab has. A view with a toolbar of its own
 		 * says it there instead. */
 		lead?: string;
+		/** It shows nothing of the owner's marks, and need not wait for them. */
+		unmarked?: boolean;
 	};
 </script>
 
@@ -51,6 +53,7 @@
 	import { cn } from '#lib/utils.js';
 	import appCss from '#lib/board-v6/app.css?url';
 	import { hubTitle } from './registry.js';
+	import Reading from './Reading.svelte';
 	import SaveLine from './SaveLine.svelte';
 	import Saving from './Saving.svelte';
 
@@ -73,8 +76,8 @@
 		tab?: string;
 		/** The view an address with no ?v= but this anchor opens (an anchor from before the tabs). */
 		fromHash?: (hash: string) => string | undefined;
-		/** The store of the owner's marks, for a page that has them: the tabs' counts wait until it has been read, and what
-		 * could not be saved is said under the bar. */
+		/** The store of the owner's marks, for a page that has them: the views and the tabs' counts wait until it has been
+		 * read, and what could not be saved is said under the bar. */
 		store?: BoardStore;
 		/** What the page calls an entry of that store (nothing for one that is not the page's). */
 		nameOf?: (id: string) => string | undefined;
@@ -90,6 +93,7 @@
 	const cssHref = browser ? appCss : appCss.startsWith('/') ? `${base}${appCss.slice(1)}` : appCss;
 
 	const current = $derived(tabs.find((t) => t.id === tab) ?? tabs[0]);
+	const reading = $derived(!!store?.awaited && !current.unmarked);
 	/** The header's height: what stays in view under it stands below it (--top-h). */
 	let topH = $state(53);
 	/** (a text kept from the board, which this browser sends from any page of the project, is none of this page's) */
@@ -231,7 +235,8 @@
 		</div>
 		{#if store}<SaveLine {store} nameOf={names} />{/if}
 	</header>
-	<main class="flex flex-1 flex-col">
+	{#if store && reading}<Reading {store} />{/if}
+	<main class={cn('flex flex-1 flex-col', reading && 'invisible')}>
 		{#each tabs as t (t.id)}
 			<Tabs.Content value={t.id} class="mt-0 grid content-start gap-3 px-4 py-3 max-md:px-2">
 				{#if t.id === current.id}

@@ -56,7 +56,7 @@
 	const shown = $derived(of.flatMap((slug) => known.get(slug) ?? []));
 	// (once the board has been read: what is discarded is not offered)
 	$effect(() => {
-		if (shown.length || board.mode === 'loading') return;
+		if (shown.length || board.awaited) return;
 		const pair = untrack(() => pairFor(project, kept(from) ? from : undefined, kept));
 		if (pair.length) of = pair;
 	});

@@ -38,6 +38,7 @@
 	import appCss from '#lib/board-v6/app.css?url';
 	import { hubTitle } from '#lib/hub/registry.js';
 	import { passOn } from '#lib/hub/passOn.svelte.js';
+	import Reading from '#lib/hub/Reading.svelte';
 	import SaveLine from '#lib/hub/SaveLine.svelte';
 	import Saving from '#lib/hub/Saving.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -124,7 +125,8 @@
 				return { name: studyName(project, st.slug), detail: n ? `요소 ${n}개가 함께 빠졌습니다` : '' };
 			}
 			const el = elementById.get(ids[0]);
-			return { name: el ? `${el.handle} ${el.title}` : ids[0], detail: '' };
+			// (a note kept from 참고, which this browser sends from any page of the project)
+			return { name: el ? `${el.handle} ${el.title}` : /^(ref|fx|idea)-/.test(ids[0]) ? '참고에서 쓰던 것' : ids[0], detail: '' };
 		}
 		return { name: ids.every((id) => studyBySlug.has(id)) ? `시안 ${ids.length}편` : `요소 ${ids.length}개`, detail: '' };
 	}
@@ -178,10 +180,10 @@
 	/** The tabs whose address asks for an element (?sel=); on the others it is where the grid was left. */
 	const asksElement = () => view === 'library' || view === 'triage';
 	/** Selects the element the address asks for; one that is not in the grid is only named, and so is any while the board is
-	 * first being read (whether it is there is not known yet). */
+	 * still being read (whether it is there is not known yet). */
 	function openNamed(id: string) {
 		const there = elementById.has(id) && !droppedEl(id);
-		const open = there && board.mode !== 'loading';
+		const open = there && !board.awaited;
 		if (asksElement()) named = id && !open ? [id] : [];
 		active = anchor = there ? id : '';
 		sel = open && view === 'library' ? [id] : [];
@@ -189,14 +191,15 @@
 	// It is opened once it is there: the board read, or the element brought back (elsewhere).
 	$effect(() => {
 		const id = named[0];
-		if (!id || !ready || !asksElement() || board.mode === 'loading' || !elementById.has(id) || droppedEl(id)) return;
+		if (!id || !ready || !asksElement() || board.awaited || !elementById.has(id) || droppedEl(id)) return;
 		untrack(() => {
 			openNamed(id);
 			void showNamed(id);
 		});
 	});
-	/** What the address asked for and is not there; or else what is open, once it has been discarded in another window. */
-	const absent = $derived.by(() => (named.length ? named : view === 'library' && sel.length && sel.every((id) => droppedEl(id)) ? sel : []));
+	/** What the address asked for and is not there; or else the several selected, once they have been discarded in another
+	 * window (of one, its panel says so). */
+	const absent = $derived.by(() => (named.length ? named : view === 'library' && sel.length > 1 && sel.every((id) => droppedEl(id)) ? sel : []));
 	/** What the line says of those: the studies and elements by name, and whether they may be brought back from here (an
 	 * element discarded with its study comes back with that one). */
 	const missing = $derived.by(() => {
@@ -606,7 +609,7 @@
 		void unsortedOnly;
 		// The queue filters on choices, so wait for the saved board (before it arrives the store holds
 		// only its starting values and the queue would list elements already sorted).
-		const loading = board.mode === 'loading';
+		const loading = board.awaited;
 		const entering = lastView !== 'triage';
 		lastView = view;
 		if (view !== 'triage' || !ready || loading) return;
@@ -835,13 +838,12 @@
 	const nameOf = (ids: string[]) => discardName(ids).name;
 	let namedLine = $state<HTMLElement>();
 	passOn(() => missing, () => namedLine, toSelected);
-	/** 다시 저장: what was discarded in one press goes again in one, through the discards (their line says it). */
-	function resend() {
-		const lost = board.failed;
+	// What was discarded in one press goes again in one, through the discards (their line says it).
+	board.again = (lost) => {
 		const gone = lost.filter((f) => f.op.patch.bucket === 'drop').map((f) => f.id);
-		for (const { op } of lost) if (op.patch.bucket !== 'drop') void board.send(op);
 		if (gone.length) setBucket(gone, 'drop');
-	}
+		return lost.filter((f) => f.op.patch.bucket !== 'drop');
+	};
 	// The line comes to name another discard (a save answering, another window's change read): its 되돌리기 is a new
 	// button. One that held the keyboard hands it on to the new one.
 	let undoHeld = false;
@@ -1126,7 +1128,8 @@
 	const groupLabel = $derived(groupings.find(([id]) => id === group)?.[1] ?? '');
 	const sortLabel = $derived(sorts.find(([id]) => id === sort)?.[1] ?? '');
 	const searching = $derived(searchOpen || q !== '');
-	const reading = $derived(board.mode === 'loading' && view !== 'specs' && view !== 'terms');
+	/** What the tab shows is still to be read (스펙 and 용어 사전 show nothing of the board's). */
+	const reading = $derived(board.awaited && view !== 'specs' && view !== 'terms');
 </script>
 
 <svelte:head>
@@ -1137,7 +1140,7 @@
 <svelte:window {onkeydown} />
 
 <!-- For a layer that covers the line under the header. -->
-{#snippet notice()}<SaveLine store={board} {nameOf} onretry={resend} layer />{/snippet}
+{#snippet notice()}<SaveLine store={board} {nameOf} layer />{/snippet}
 {#snippet viewToggle()}
 	<ToggleGroup.Root
 		type="single"
@@ -1161,15 +1164,18 @@
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
 					<ToggleGroup.Item {...props} value="triage" class="h-8 gap-1 px-2 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background max-md:h-9" data-view-toggle="triage"
-						><Eye class="size-3.5" /><span class="max-md:sr-only">하나씩</span><span class="text-[11px] opacity-70 tabular-nums max-md:hidden">{unsortedAll}</span></ToggleGroup.Item
+						><Eye class="size-3.5" /><span class="max-md:sr-only">하나씩</span>{#if board.known}<span class="text-[11px] opacity-70 tabular-nums max-md:hidden">{unsortedAll}</span>{/if}</ToggleGroup.Item
 					>
 				{/snippet}
 			</Tooltip.Trigger>
-			<Tooltip.Content>하나씩 — 안 고른 요소를 하나씩 크게 보며 고른다 ({unsortedAll}개)</Tooltip.Content>
+			<Tooltip.Content>하나씩 — 안 고른 요소를 하나씩 크게 보며 고른다{#if board.known} ({unsortedAll}개){/if}</Tooltip.Content>
 		</Tooltip.Root>
 	</ToggleGroup.Root>
 {/snippet}
 
+{#snippet result()}
+	{#if board.known}<span class="text-[13px] whitespace-nowrap text-muted-foreground tabular-nums" data-result><b class="font-semibold text-foreground">{shown.length}</b>개</span>{/if}
+{/snippet}
 {#snippet viewControls()}
 	<label class="grid gap-1 text-xs text-muted-foreground"
 		>묶기
@@ -1269,7 +1275,7 @@
 
 			<!-- Toolbar: search · facet filters · result · grouping, sort, size -->
 			{#if view === 'library' || view === 'triage'}
-				<div class="flex h-11 min-w-0 items-center gap-1.5 overflow-x-auto border-t px-4 [scrollbar-width:none] max-md:px-2">
+				<div class={cn('flex h-11 min-w-0 items-center gap-1.5 overflow-x-auto border-t px-4 [scrollbar-width:none] max-md:px-2', reading && 'invisible')}>
 					{@render viewToggle()}
 					{#if phone}
 						{#if searching}
@@ -1290,7 +1296,7 @@
 								<Button variant="ghost" size="sm" class="h-9 px-2 text-[13px] text-muted-foreground" onclick={clearAll}><X />지우기</Button>
 							{/if}
 							<span class="flex-1"></span>
-							<span class="text-[13px] text-muted-foreground tabular-nums" data-result><b class="font-semibold text-foreground">{shown.length}</b>개</span>
+							{@render result()}
 							{#if view === 'library'}
 								<Popover.Root>
 									<Tooltip.Root>
@@ -1330,7 +1336,7 @@
 							<Button variant="ghost" size="sm" class="h-8 px-2 text-[13px] text-muted-foreground" onclick={clearAll}><X />지우기</Button>
 						{/if}
 						<span class="flex-1"></span>
-						<span class="text-[13px] whitespace-nowrap text-muted-foreground tabular-nums" data-result><b class="font-semibold text-foreground">{shown.length}</b>개</span>
+						{@render result()}
 						{#if view === 'library'}
 							<Popover.Root>
 								<Tooltip.Root>
@@ -1402,12 +1408,10 @@
 			{#if board.mode === 'local'}
 				<p class="border-t bg-muted px-4 py-1 text-xs text-muted-foreground">이 기기에만 저장됨 — 미리보기 서버의 저장 API에 닿지 않아 이 브라우저에 저장한다.</p>
 			{/if}
-			<SaveLine store={board} {nameOf} onretry={resend} />
+			<SaveLine store={board} {nameOf} />
 		</header>
 
-		<!-- Until the board has been read, what the tabs would show is not it (what was discarded stands among the rest, and
-		     nothing has a bucket): only their room is kept. 스펙 and 용어 사전 show nothing of the board's. -->
-		{#if reading}<p class="reading sticky top-[calc(var(--top-h)+72px)] -mb-5 text-center text-[13px] leading-5 text-muted-foreground" role="status" data-reading>보드를 읽는 중</p>{/if}
+		{#if reading}<Reading store={board} what="보드를" />{/if}
 		<!-- Every tab's content, once for the board (a box of its own would change how the tabs fill the window). -->
 		<main class={cn('contents', reading && 'invisible')}>
 		<Tabs.Content value="library" class="m-0 min-h-0">
@@ -1628,6 +1632,7 @@
 			<div class="px-4 pb-6">
 				<RequestsPanel {board} onopen={(id) => { showRequests = false; openViewer(id); }} onopenpin={openPin} />
 			</div>
+			{@render notice()}
 		</Sheet.Content>
 	</Sheet.Root>
 	{/if}
@@ -1664,15 +1669,3 @@
 	</Dialog.Root>
 	<Toaster position="bottom-right" richColors={false} />
 </Tooltip.Provider>
-
-<style>
-	/* Most readings are over before this says anything. */
-	.reading {
-		animation: reading 0s 0.6s backwards;
-	}
-	@keyframes reading {
-		from {
-			opacity: 0;
-		}
-	}
-</style>

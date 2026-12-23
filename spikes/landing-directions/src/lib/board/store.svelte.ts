@@ -340,6 +340,8 @@ export class BoardStore {
 	unread = $state(false);
 	/** The board has been read: what is on screen is what it holds. */
 	known = $derived(this.mode !== 'loading' && !this.unread);
+	/** It has not, and is asked for until it has (what a browser keeps is read once: unread, it stays so). */
+	awaited = $derived(this.mode === 'loading' || (this.mode === 'server' && this.unread));
 	/** stop() was called: a first read still under way must not start the polling after it. */
 	#stopped = false;
 	#started: Promise<void> | undefined;
@@ -406,7 +408,8 @@ export class BoardStore {
 		else if (this.mode === 'local' && this.#reread()) this.#afterRead(false);
 	};
 	#onStorage = (e: StorageEvent) => {
-		if (e.key === this.#localKey) this.#reread();
+		const first = this.unread;
+		if (e.key === this.#localKey && this.#reread()) this.#afterRead(first);
 	};
 	/** Take the state in browser storage. What cannot be read does not blank the board: the last state read stays up. */
 	#reread(): boolean {
@@ -414,6 +417,7 @@ export class BoardStore {
 		if (stored === undefined) return false;
 		this.base = stored ?? emptyState();
 		this.unread = false;
+		if (this.error.startsWith(UNREADABLE)) this.error = '';
 		return true;
 	}
 
@@ -509,9 +513,12 @@ export class BoardStore {
 		const patch: ItemOp['patch'] = Object.assign({}, before?.op.patch, op.patch, ...since);
 		this.#lost([...this.#failed.filter((f) => f !== before), { id: op.id, about, op: { op: 'item', id: op.id, patch }, why }]);
 	}
+	/** The page's own way of doing some of it anew, as when it was pressed: takes those, and gives the rest. */
+	again: ((lost: Failed[]) => Failed[]) | undefined;
 	/** Send what was not saved again, in the order it was pressed. */
 	retry() {
-		for (const { op } of this.failed) void this.send(op);
+		const lost = this.failed;
+		for (const { op } of this.again?.(lost) ?? lost) void this.send(op);
 	}
 	/** Let go of what was not saved: the board stays as it is. */
 	letGo() {
