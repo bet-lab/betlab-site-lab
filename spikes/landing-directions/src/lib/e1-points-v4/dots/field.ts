@@ -30,8 +30,8 @@ export type FieldSpec = {
 	values?: () => Record<string, Value>;
 	/** what it reads as `uniform sampler2D <name>;` */
 	pictures?: Record<string, Picture | Numbers>;
-	/** this many dots without a grid, in place of one a cell */
-	count?: number;
+	/** this many dots without a grid, in place of one a cell; a function is asked for before every drawing */
+	count?: number | (() => number);
 	/** side of a cell on a wide and on a phone window (CSS px) */
 	cell?: [number, number];
 	/** how far a dot may stand from the middle of its cell (share of the cell); asked for before every drawing */
@@ -275,7 +275,7 @@ export class Field {
 		gl.uniform1f(at('uAdd'), spec.add ?? 0);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-		gl.drawArrays(gl.POINTS, 0, spec.count ?? cols * rows);
+		gl.drawArrays(gl.POINTS, 0, (typeof spec.count === 'function' ? spec.count() : spec.count) ?? cols * rows);
 		gl.bindVertexArray(null);
 		this.post?.end(spec.glow ?? 0.3, spec.knee ?? 0.75);
 	}

@@ -18,8 +18,9 @@
 		still?: number;
 		/** false: drawn only when asked (`wake`), for a picture that rests between changes */
 		live?: boolean;
-		/** called before every drawing with the clock and the time since the last one (s); true asks for another drawing */
-		step?: (time: number, dt: number, calm: boolean) => boolean | void;
+		/** called before every drawing with the clock and the time since the last one (s); true asks for another drawing,
+		 *  'same' says nothing has changed: the picture is left as it was drawn, and asked about again a frame later */
+		step?: (time: number, dt: number, calm: boolean) => boolean | 'same' | void;
 		/** called once the picture can be drawn, with what the page may do with it; also with null when it cannot be */
 		ready?: (field: Field | null, wake: () => void) => void;
 		class?: string;
@@ -42,8 +43,8 @@
 			last = now;
 			if (!calm.matches) clock += dt;
 			const time = calm.matches ? still : clock;
-			const more = step?.(time, dt, calm.matches) === true;
-			field?.draw(time);
+			const said = step?.(time, dt, calm.matches), more = said === true;
+			if (said !== 'same') field?.draw(time);
 			asked = more;
 			if (more || (live && !calm.matches)) next();
 			else last = 0;
