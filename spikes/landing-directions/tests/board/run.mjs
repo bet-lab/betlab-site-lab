@@ -1,5 +1,5 @@
-// The board's browser tests (pnpm test:board): builds the site without its media, serves a copy of
-// it, and runs each engine's file at the same time. BOARD_BUILD=<folder> tests a build already made.
+// The board's tests (pnpm test:board): builds the site without its media, serves a copy of it, and runs each
+// engine's file and that of the registration tools at the same time. BOARD_BUILD=<folder> tests a build already made.
 // Further arguments go to node --test (--test-name-pattern=…, --test-only).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,7 +27,7 @@ try {
 		fs.cpSync(build, copy, { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
 		// The recordings come from the fixtures, also where this machine has the real ones.
 		fs.rmSync(path.join(copy, 'sites/betlab/k/media'), { recursive: true, force: true });
-		const files = ['chromium', 'webkit'].map((e) => path.join(here, `${e}.test.mjs`));
+		const files = ['chromium', 'webkit', 'tools'].map((e) => path.join(here, `${e}.test.mjs`));
 		code = run(process.execPath, ['--test', ...process.argv.slice(2), ...files], { BOARD_TEST_WORK: work, BOARD_TEST_BUILD: copy });
 	}
 } finally {

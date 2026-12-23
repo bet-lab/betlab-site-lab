@@ -74,6 +74,9 @@ export async function boardProject(projectId) {
 	return Object.values(mod).find((v) => v && typeof v === 'object' && v.id === projectId && v.data);
 }
 
+/** The window the lists' places and lengths are read in, in screens of it (`desk`). */
+export const DESK = { width: 1440, height: 900 };
+
 /** Each study's scroll length in screens (src/lib/board-v6/lengths.ts). */
 export async function refLengths() {
 	return (await load('src/lib/board-v6/lengths.ts')).refLength;

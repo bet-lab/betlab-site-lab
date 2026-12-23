@@ -20,7 +20,7 @@ import { boardProject, existsSync, kindOf, load, mediaRoots, newestIn, root, run
 
 const call = promisify(execFile);
 
-/** Makes the pictures of one recording (its poster, <slug>.jpg, beside it) in the folder `to`. */
+/** Makes the pictures of one recording (its poster, <slug>.jpg, beside it) in the folder `to`. Gives its length in seconds. */
 export async function makeStills(clip, to) {
 	const { FRAMES } = await load('src/lib/board-v6/strip.ts');
 	const slug = basename(clip, '.mp4');
@@ -38,13 +38,14 @@ export async function makeStills(clip, to) {
 			rmSync(tmp, { force: true });
 		}
 	};
-	// The middle of each twelfth of the recording; its last picture held, should it end a little early.
-	const twelve = (w, h) => `tpad=stop_mode=clone:stop_duration=4,fps=${FRAMES / seconds},scale=${w}:${h},tile=${FRAMES}x1`;
-	const from = ['-ss', String(seconds / (2 * FRAMES)), '-i', clip];
+	// The middle of each twelfth of the recording (middleOf in strip.ts): rounding to the nearest, `fps` gives each of its
+	// pictures the last frame before the middle of its span. The last picture is held, should the recording end a little early.
+	const twelve = (w, h) => `tpad=stop_mode=clone:stop_duration=4,fps=fps=${FRAMES / seconds}:round=near,scale=${w}:${h},tile=${FRAMES}x1`;
 	const poster = clip.replace(/\.mp4$/, '.jpg');
 	await make('.thumb.jpg', 5, existsSync(poster) ? ['-i', poster] : ['-ss', '1', '-i', clip], 'scale=480:-2');
-	await make('.strip.jpg', 5, from, twelve(240, 135));
-	await make('.strip-wide.jpg', 6, from, twelve(480, 270));
+	await make('.strip.jpg', 5, ['-i', clip], twelve(240, 135));
+	await make('.strip-wide.jpg', 6, ['-i', clip], twelve(480, 270));
+	return seconds;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

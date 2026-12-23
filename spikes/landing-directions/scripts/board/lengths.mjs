@@ -9,13 +9,13 @@
 // top and height in screens, to read the elements' positions from.
 //
 // The study must be on the project's board in this checkout (route + directions entry).
-import { launch, open, refLengths, run, sleep, studyOf, studyUrl, toolArgs } from './lib.mjs';
+import { DESK, launch, open, refLengths, run, sleep, studyOf, studyUrl, toolArgs } from './lib.mjs';
 
 const usage = 'node scripts/board/lengths.mjs <project> <slug>[,<slug>…] <preview address> [--outline]';
 const { project: projectId, slugs, base, values } = toolArgs(usage, { outline: { type: 'boolean' } });
 
 const SIZES = [
-	{ name: 'desk', w: 1440, h: 900 },
+	{ name: 'desk', w: DESK.width, h: DESK.height },
 	{ name: 'phone', w: 390, h: 844 }
 ];
 
