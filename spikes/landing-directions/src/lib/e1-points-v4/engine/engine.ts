@@ -3,13 +3,13 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { airAt, closer, readWays, SHARE } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type MorningsGPU, type SkiesGPU, type SkylineGPU, type EarthGPU, type FireGPU } from './gl.js';
+import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type MorningsGPU, type SkiesGPU, type SkylineGPU, type EarthGPU, type FallsGPU } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 import { buildBuilding } from './building.js';
 import { copiesAt, endAt, photoAt, streetOf, walk, type Copies } from './avenue.js';
 import { buildEarth, earthAt } from './earth.js';
-import { buildPlume, fireAt } from './plume.js';
+import { fallsAt, layOf as fallsLayOf, plateAt as roofAt } from './falls.js';
 import { buildMind, leftOf, mindAt } from './mind.js';
 import { buildSkies, nearer, shotAt, slatsAt, TURNS } from './skies.js';
 import { layOf, morningsAt, piecesAt, plateAt } from './mornings.js';
@@ -53,7 +53,7 @@ export type View = {
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; fire?: FireGPU; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; clock: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -148,7 +148,7 @@ export class Points {
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
 						def.face && def.avenue ? loadGrid(this.media(`${def.face}.webp`), signal) : undefined,
 						def.air ? fetch(this.media(def.air.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
-						def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : (def.mornings || def.skyline) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
+						def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : (def.mornings || def.skyline || def.falls) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
 						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined
 					]),
 					called
@@ -183,13 +183,13 @@ export class Points {
 					depth
 				);
 				const under = def.earth;
-				const fire = def.fire;
 				const street = def.avenue?.(tall);
 				const house = street && face ? this.glx.uploadBuilding(buildBuilding(face, street.size, this.phone ? 220 : 280, 29), street.many * 2 + 2) : undefined;
 				const sky = picture && def.skies?.(tall);
 				const skies = sky ? this.glx.uploadSkies(sky, buildSkies(sky, plate, grid, depth, 61), picture, plate.horizon) : undefined;
 				const mornings = picture && def.mornings ? this.glx.uploadMornings(picture) : undefined;
 				const skyline = picture && def.skyline ? this.glx.uploadSkyline(picture) : undefined;
+				const falls = picture && def.falls ? this.glx.uploadFalls(picture) : undefined;
 				picture?.close();
 				const air = paths && def.air ? readWays(paths, this.kind, this.glx.maxTex, def.air, colour) : undefined;
 				// where a place opens close to a part of its picture, that part is cut finer: the same grain, seen from there
@@ -213,7 +213,7 @@ export class Points {
 					skyline,
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
 					earth: under && this.glx.uploadEarth(buildEarth(under, plate, depth, this.phone ? 26000 : 52000, 97)),
-					fire: fire && this.glx.uploadFire(buildPlume(fire, plate, this.phone ? 46000 : 132000, 41)),
+					falls,
 					air: air && this.glx.uploadAir(air),
 					fine,
 					clock: 0,
@@ -240,9 +240,9 @@ export class Points {
 	}
 
 	/** what the places have come to whose pictures are written into (once they are in): the nights of the first, the day of
-	 *  the second */
+	 *  the second, the falls of the third */
 	get told() {
-		return { nights: this.loaded.get('probabilistic')?.mornings?.state, day: this.loaded.get('ai')?.skyline?.state };
+		return { nights: this.loaded.get('probabilistic')?.mornings?.state, day: this.loaded.get('ai')?.skyline?.state, falls: this.loaded.get('exergy')?.falls?.state };
 	}
 
 	get lost() {
@@ -292,11 +292,7 @@ export class Points {
 				lens.f = go(lens.f, earth.f);
 				lens.shift = [go(lens.shift[0], earth.shift[0]), go(lens.shift[1], earth.shift[1])];
 			}
-			const fire = p.fire && fireAt(p.clock, v.kind);
-			if (fire) {
-				lens.cam = [lens.cam[0] + fire.cam[0], lens.cam[1] + fire.cam[1], lens.cam[2] + fire.cam[2]];
-				lens.focus -= fire.cam[2];
-			}
+			const falls = p.falls && (p.falls.state = fallsAt(p.clock, this.head || v.kind === 'door')), roof = falls && roofAt(p.clock);
 			const air = p.air && p.def.air && airAt(p.clock, v.kind, !!p.fine && v.kind !== 'door', p.def.air, p.plate, lens, v.rect.w, v.rect.h);
 			if (air) {
 				lens.cam = [lens.cam[0] + air.cam[0], lens.cam[1] + air.cam[1], lens.cam[2] + air.cam[2]];
@@ -326,10 +322,9 @@ export class Points {
 				edge: dots,
 				foot: p.def.foot?.[this.kind],
 				spin: mind,
-				hearth: earth && [...earth.hearth, earth.down * 0.9],
+				hearth: roof ? [roof.lamps, roof.lamps, 0, 0] : earth && [...earth.hearth, earth.down * 0.9],
 				glow: earth?.glow,
-				lamp: p.fire && fire ? [...p.fire.data.lamp, 1.5 * fire.light * workA] : undefined,
-				zone: left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
+				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				fade: stands && 'left' in stands ? [...(p.plate.aspect < 1 ? [0, 0.06, 0.24] : [0.17, 0.283, 0.385]), stands.left] as [number, number, number, number] : undefined,
 				leave: gone && [(gone[0] * v.rect.w - photo.x) / photo.w, (gone[1] * v.rect.w) / photo.w],
 				add: dots,
@@ -395,9 +390,9 @@ export class Points {
 				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
 				this.glx.drawEarth(p.earth, earth, { dot: grain * g.fill, k: Math.min(1.2, Math.max(0.6, lens.f / 1590)), gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.8 : 1.15, share: v.kind === 'door' ? 0.4 : 1 });
 			}
-			if (p.fire && p.def.fire) {
-				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
-				this.glx.drawFire(p.fire, { work: p.clock, dot: grain * g.fill, gain: 1.1, alpha: workA * v.alpha, rim: g.rim, share: v.kind === 'door' ? 0.35 : 1, wind: p.def.fire.wind[v.kind] });
+			if (p.falls && falls) {
+				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]);
+				this.glx.drawFalls(p.falls, fallsLayOf(v.rect.w, v.rect.h, v.kind, this.head), falls, { dot: grain * g.fill, cell: grain, alpha: v.alpha, rim: g.rim, share: door ? 0.5 : 1, dark: g.dark, tell: v.tell });
 			}
 			if (p.air && p.def.air && air)
 				this.glx.drawAir(p.air, {

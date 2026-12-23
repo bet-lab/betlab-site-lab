@@ -4,9 +4,12 @@
 	// be moved, by hand or with the keyboard: the nights and their windows answer at once.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
+	import { smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
 	import { BEAT, CHOSEN, endOf, ENOUGH, hourFrom, layOf, MANY, REACH, SPREAD, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
 	import type { Kind } from './engine/places.js';
+	import type { Hush } from './engine/water.js';
+	import { boxOf, fade, onFaces, put } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.mornings[site.lang]);
@@ -26,20 +29,8 @@
 		return stage === 'usual' ? words.usual : stage === 'made' ? words.chosen(ENOUGH) : '';
 	});
 
-	let told: MorningsState | undefined, lay: Lay | undefined, key = '', seat: [number, number, number, number] = [0, 0, 0, 0], held = false;
-	const smooth = (a: number, b: number, x: number) => {
-		const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-		return t * t * (3 - 2 * t);
-	};
-	const fade = (el: HTMLElement | undefined, a: number) => {
-		if (!el) return;
-		el.style.opacity = a.toFixed(3);
-		// (what is in a hidden layer stays hidden with it: a handle nobody sees must not catch the pointer of the next place)
-		el.style.visibility = a > 0.02 ? 'inherit' : 'hidden';
-	};
-	const put = (el: HTMLElement | undefined, x: number, y: number) => {
-		if (el) el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-	};
+	let told: MorningsState | undefined, lay: Lay | undefined, key = '', seat: Hush['at'] = [0, 0, 0, 0], held = false;
+	onFaces(() => (key = ''));
 
 	/** Puts everything where the nights are on a view of this size; `a`: how far the place is there at all. Returns the box of
 	 *  the number under the building, for the picture to go quiet behind it. */
@@ -54,8 +45,6 @@
 		const now = `${w} ${h} ${kind} ${site.lang}`;
 		if (!lay || now !== key) {
 			lay = layOf(w, h, kind);
-			const o = box.getBoundingClientRect(), r = tell?.getBoundingClientRect();
-			if (r) seat = [r.left - o.left + r.width / 2, r.top - o.top + r.height / 2, r.width / 2, r.height / 2];
 			put(at.now, lay.x0, lay.y0);
 			put(at.mild, xOf(lay, MILD), yOf(lay, mild));
 			put(at.bitter, xOf(lay, BITTER), yOf(lay, bitter));
@@ -69,6 +58,7 @@
 				track.style.width = `${(to - from).toFixed(1)}px`;
 				track.style.top = `${lay.water}px`;
 			}
+			if (tell) seat = boxOf(tell, box);
 			key = now;
 		}
 		const t = s.clock, x = xOf(lay, s.start);

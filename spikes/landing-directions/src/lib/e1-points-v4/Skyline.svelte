@@ -9,6 +9,7 @@
 	import type { Kind } from './engine/places.js';
 	import { BEAT, cityOf, dayOf, hourFrom, lightAt, STOREY, xAt, type City, type SkylineState } from './engine/skyline.js';
 	import type { Hush } from './engine/water.js';
+	import { boxOf, fade, onFaces, put } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.skyline[site.lang]);
@@ -29,18 +30,9 @@
 	const power = $derived(seen.real[Math.min(seen.n, Math.max(1, Math.ceil(hour / seen.hours - 0.01))) - 1] * STOREY);
 
 	let told: SkylineState | undefined, city: City | undefined, key = '', held = false;
-	/** where each piece of writing stands: centre and half size of its box, about the point it is put at */
-	const boxes: Record<string, [number, number, number, number]> = {};
-	const fade = (el: HTMLElement | undefined, a: number) => {
-		if (!el) return a;
-		el.style.opacity = a.toFixed(3);
-		// (what is in a hidden layer stays hidden with it: a handle nobody sees must not catch the pointer of the next place)
-		el.style.visibility = a > 0.02 ? 'inherit' : 'hidden';
-		return a;
-	};
-	const put = (el: HTMLElement | undefined, x: number, y: number) => {
-		if (el) el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-	};
+	/** where each piece of writing stands */
+	const boxes: Record<string, Hush['at']> = {};
+	onFaces(() => (key = ''));
 
 	/** Puts everything where the city is on a view of this size; `a`: how far the place is there at all. Returns the boxes
 	 *  of what is written, for the picture to go quiet behind it. */
@@ -72,12 +64,7 @@
 				const from = xAt(city, 0), high = water - over(20.2);
 				Object.assign(track.style, { left: `${from.toFixed(1)}px`, width: `${(xAt(city, 24) - from).toFixed(1)}px`, top: `${(water - high).toFixed(1)}px`, height: `${(high + 24).toFixed(1)}px` });
 			}
-			const o = box.getBoundingClientRect();
-			for (const [id, el] of Object.entries({ ...at, tell })) {
-				if (!el) continue;
-				const all = [...el.children].map((x) => x.getBoundingClientRect()), l = Math.min(...all.map((r) => r.left)), r = Math.max(...all.map((r) => r.right)), t = Math.min(...all.map((r) => r.top)), b = Math.max(...all.map((r) => r.bottom));
-				boxes[id] = [(l + r) / 2 - o.left, (t + b) / 2 - o.top, (r - l) / 2, (b - t) / 2];
-			}
+			for (const [id, el] of Object.entries({ ...at, tell })) if (el) boxes[id] = boxOf(el, box);
 			key = now;
 		}
 		// (the hour stands under the sun's place on the water's edge, and stays on the view at either end of the day)

@@ -3,7 +3,7 @@
 //
 // Every kind of dot shares one camera and one lens (`common`). The dots of a place (a photograph and its depth: the
 // program below) never move by themselves: only the camera does. What happens in the places has programs of its own:
-// skies.ts, building.ts, mind.ts, plume.ts, earth.ts, air.ts.
+// skies.ts, building.ts, mind.ts, falls.ts, earth.ts, air.ts.
 //
 // Blending is premultiplied "over" with the alpha written as a·(1 − add): add = 0 lays dots like
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
@@ -170,7 +170,7 @@ uniform vec4 uSpin;       // a turn about an upright axis: cos, sin, z of the ax
 uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sinks
 uniform vec4 uHearth;     // the amber lights: how bright over the front of the warmth, and under it · y of that front · how far zone 1 has sunk away
 uniform vec4 uGlow;       // and how much brighter in each of the four buildings, from left to right
-uniform vec4 uLamp;       // a red light that stands in the place: x, y, z · how strong (plume.ts)
+uniform vec4 uLamp;       // a red light that stands in the place: x, y, z · how strong
 uniform vec4 uPart;       // the part of the plate that has a finer grain too: u from, to, v from, to
 uniform vec3 uPartK;      // 1 these are the plain dots, -1 the finer ones, 0 there is only one grain · how far the finer ones have it · for what stands nearer than this
 uniform vec4 uSeat;       // a round part of it keeps the finer grain whatever the rest does: its middle u, v, how far it reaches (0: none)

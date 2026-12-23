@@ -7,7 +7,6 @@ import type { Air } from './air.js';
 import { avenue, avenueTall, type Avenue } from './avenue.js';
 import type { Earth } from './earth.js';
 import type { Mind } from './mind.js';
-import { roofs, type Fire } from './plume.js';
 import type { Skies } from './skies.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
@@ -71,8 +70,8 @@ export type Place = {
 	mind?: Mind;
 	/** the ground under the place opens, with the pipes that keep its buildings warm (earth.ts) */
 	earth?: Earth;
-	/** what the roofs of the place let go (plume.ts) */
-	fire?: Fire;
+	/** fire falls as water where its roof was, down to a pool at the foot of a building (falls.ts) */
+	falls?: boolean;
 };
 
 const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
@@ -168,16 +167,19 @@ export const places: Place[] = [
 	{
 		id: 'exergy',
 		plate: { file: 's3', aspect: 16 / 9, horizon: 0.585, rows: 540 },
-		fill: 5,
-		moment: 9,
+		fill: 10,
+		moment: 4.6,
 		dim: [0, 0, 0],
 		far: [5.5, 0.34, 0.13],
-		fire: roofs,
+		// 1 the roof and all that stands on it, 2 the city beyond, 3 what the building of the falls stands before
+		zone: (u, v) => (v > 0.612 || (u > 0.465 && u < 0.535) || (u > 0.12 && u < 0.352 && v > 0.48) ? 1 : u > 0.6 ? 3 : 2),
+		falls: true,
+		face: 'v4/s1-face',
 		arrive: { ...still, focus: 1.9, aperture: 0.007 },
 		work: {
-			wide: { cam: [0.04, 0.01, 0.1], shift: [0.08, 0.17], focus: 1.8, aperture: 0.007 },
-			phone: { cam: [0, 0, 0.05], shift: [0.16, 0.06], focus: 1.85, aperture: 0.007 },
-			door: { cam: [0, 0, 0.05], shift: [0.11, 0.05], focus: 1.85, aperture: 0.007, zoom: 0.9 }
+			wide: { cam: [0, 0, 0], shift: [0.02, 0.06], focus: 5, aperture: 0.004 },
+			phone: { cam: [0, 0, 0], shift: [0.1, 0.06], focus: 5, aperture: 0.004 },
+			door: { cam: [0, 0, 0], shift: [0.02, 0.1], focus: 5, aperture: 0.004 }
 		},
 		band: [0.5, 0.35],
 		foot: { phone: 1.86 }

@@ -17,6 +17,7 @@
 	import { getSite, media, onCarry, PHONE, still } from './context.js';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
+	import Falls from './Falls.svelte';
 	import Mornings from './Mornings.svelte';
 	import Short from './Short.svelte';
 	import Skyline from './Skyline.svelte';
@@ -40,7 +41,7 @@
 	let failed = $state(false);
 	/** what is written into the pictures of the places, and shown with them */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').falls ? Falls : undefined };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 
@@ -69,7 +70,7 @@
 	const LEN = END + 0.12;
 	const TAIL = 1 - EARLY + SHRINK + REST;
 	/** where each place's words sit on a wide window: clear of where its dots work */
-	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'low', ai: 'low', exergy: 'high', renewable: 'low', environment: 'low' };
+	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'low', ai: 'low', exergy: 'low', renewable: 'low', environment: 'low' };
 	/** on a phone the words stand below the picture, except where the picture's work is in its lower half */
 	const above = new Set<string>();
 

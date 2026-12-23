@@ -14,8 +14,8 @@ export const say = {
 			ko: '비에 젖은 광장에 선 밤의 건물들. 창의 빛이 머리 위 신경망으로 올라가고, 그 아래로 내일이 푸른빛의 스카이라인으로 섭니다. 탑 하나가 한 시간이고, 높이는 그 시간에 건물들이 쓸 전력입니다. 저녁이 유난히 높지만, 맨 위 층들은 전기차를 충전할 수 있는 밤과 온수를 데우는 한낮으로 날아갑니다. 이어 해가 도시를 건너가면 푸른 탑이 호박색 창이 켜진 실제 건물로 바뀝니다. 저녁 피크는 그대로 두었을 때보다 38% 낮습니다.'
 		},
 		exergy: {
-			en: 'A roof at night. Heat leaves its flue as a column of glowing red dots, which the wind bends and the night air thins until the glow has gone and only ash drifts on. As the view draws back, the machines beside it, and then the other roofs of the city, turn out to give off the same glow.',
-			ko: '밤의 옥상. 굴뚝에서 나온 열이 붉게 빛나는 점의 기둥으로 솟습니다. 바람에 휘고 밤공기와 섞이면서 빛을 잃고, 끝내 재처럼 바래 흩어집니다. 시야가 물러나면 옆의 설비들과 도시의 다른 지붕들도 같은 빛을 내놓고 있습니다.'
+			en: 'Fire pours out of the night sky as a waterfall. From 1,900 °C it drops in one great fall to water at 70 °C, then over two low steps to a radiator at 45 °C and a room at 21 °C, and its red fades to ash on the way. At the foot of the buildings it lies as a wide, lukewarm pool, and their windows warm up. Nine tenths of the heat have arrived, but of what the gas could do only 6 parts in 100 are left. Then the fire runs dry. One thin thread of electricity falls from the same height, three threads of cold water from outside fall upward into the pool, and it stays as full as before, with 29 parts in 100 left.',
+			ko: '밤하늘에서 불이 폭포로 쏟아집니다. 1,900 °C의 불꽃이 70 °C의 물까지 한 번에 크게 떨어지고, 낮은 단 둘을 더 넘어 45 °C의 방열기와 21 °C의 방에 이르는 동안 붉은빛이 잿빛으로 바랩니다. 물은 건물들 발치에 넓고 미지근한 못으로 고이고, 창이 따뜻해집니다. 열은 열에 아홉이 도착했지만, 가스가 할 수 있던 일은 100 가운데 6만 남았습니다. 이어 불이 마르고, 같은 높이에서 전기 한 가닥이 가늘게 떨어집니다. 바깥의 찬 물 세 가닥이 거꾸로 떨어져 못으로 오르고, 못은 그대로 가득합니다. 이번에는 100 가운데 29가 남습니다.'
 		},
 		renewable: {
 			en: 'A neighbourhood at night, and the ground under it cut open. From the foot of every house fine pipes run deep into the ground like roots. Cold water goes down them blue and comes back up the colour of embers, and the windows above grow warmer; the houses also pass their heat on to one another just under the ground. Autumn turns to winter, snow settles on the roofs, and the roots still glow.',
@@ -26,6 +26,38 @@ export const say = {
 			ko: '밤에 불 켜진 방, 유리 너머에 앉은 사람. 벽에 비친 빛이 풀려나 방 안의 공기가 됩니다. 천장 밑의 따뜻한 공기는 호박색, 창 아래로 들어오는 밤공기는 푸른색입니다. 시야가 물러나면 그 방이 있는 낮은 건물과 옆의 높은 건물이 보이고, 움직이는 점이 바람을 그립니다. 지붕 위를 빠르게 지나는 곳은 밝고 길게, 공기가 고인 곳은 어둡고 짧습니다.'
 		}
 	} satisfies Record<TopicId, Text>,
+	/** what is written into the third place: what stands at each height of the water, and how much of what the fuel could
+	 *  do is left in the room (two lines, and one more on a wide window) */
+	falls: {
+		en: {
+			gas: 'natural gas',
+			flame: 'flame, 1,900 °C',
+			water: 'hot water, 70 °C',
+			radiator: 'radiator, 45 °C',
+			room: 'the room, 21 °C',
+			outside: 'outside, 0 °C',
+			power: 'electricity',
+			lift: 'heat from outside',
+			count: ['', ' of 100'],
+			and: ',',
+			boiler: ['of what the gas could do', 'is left in the warm room', 'though 90 of 100 parts of its heat arrive'],
+			pump: ['of what electricity could do', 'is left with a heat pump', 'which takes three quarters of its heat from outside']
+		},
+		ko: {
+			gas: '도시가스',
+			flame: '불꽃 1,900 °C',
+			water: '온수 70 °C',
+			radiator: '방열기 45 °C',
+			room: '방 21 °C',
+			outside: '바깥 0 °C',
+			power: '전기',
+			lift: '바깥에서 온 열',
+			count: ['100 중 ', ''],
+			and: '',
+			boiler: ['가스가 할 수 있던 일 가운데', '따뜻한 방에 남은 몫입니다', '열은 100 중 90이 도착했습니다'],
+			pump: ['전기가 할 수 있던 일 가운데', '히트펌프로 덥히면 남는 몫입니다', '열의 4분의 3은 바깥에서 왔습니다']
+		}
+	},
 	/** what is written into the first place: tonight, the nights that may come, and the hour the heating comes on */
 	mornings: {
 		en: {
