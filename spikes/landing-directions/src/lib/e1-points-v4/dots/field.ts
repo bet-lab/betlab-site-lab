@@ -8,7 +8,11 @@
 // cell: the dot's column and row (with `count`: its number, as remainder and quotient of 256)
 // r: three numbers of the dot's own, 0…1, the same in every frame
 // It answers the dot's light (sRGB; brighter than 1 glows) and its size (1 the usual dot, 0 none).
-// At hand in it: uRes (the picture's size, CSS px), uTime (s), uCell (a cell's side, CSS px), hash(vec2), noise(vec2).
+//
+// Under the dots a page may draw the same picture whole (`back`), a photograph that comes apart into dots:
+//     vec3 back(vec2 p)
+//
+// At hand in both: uRes (the picture's size, CSS px), uTime (s), uCell (a cell's side, CSS px), hash(vec2), noise(vec2).
 import { GRAIN } from '../engine/grain.js';
 import { Post } from '../engine/post.js';
 
@@ -20,7 +24,9 @@ export type Picture = ImageBitmap | HTMLImageElement | HTMLCanvasElement | HTMLV
 
 export type FieldSpec = {
 	ink: string;
-	/** what `ink` reads by name (it declares them itself: `uniform float uLit;`), asked for before every drawing */
+	/** the smooth picture under the dots; without it, the ground alone */
+	back?: string;
+	/** what the GLSL reads by name (it declares them itself: `uniform float uLit;`), asked for before every drawing */
 	values?: () => Record<string, Value>;
 	/** what it reads as `uniform sampler2D <name>;` */
 	pictures?: Record<string, Picture | Numbers>;
@@ -42,20 +48,14 @@ export type FieldSpec = {
 /** the night the places stand in */
 export const NIGHT: [number, number, number] = [6 / 255, 13 / 255, 22 / 255];
 
-const vert = (ink: string) => /* glsl */ `#version 300 es
+const head = /* glsl */ `#version 300 es
 precision highp float;
 precision highp int;
 precision highp sampler2D;
 uniform vec2 uRes;
 uniform float uTime;
 uniform float uCell;
-uniform float uLoose;
 uniform float uDpr;
-uniform float uMaxPt;
-uniform int uCols;
-uniform bool uGrid;
-out vec3 vCol;
-out float vPx;
 float hash(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
@@ -66,6 +66,15 @@ float noise(vec2 p) {
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
+`;
+
+const dotVert = (ink: string) => /* glsl */ `${head}
+uniform float uLoose;
+uniform float uMaxPt;
+uniform int uCols;
+uniform bool uGrid;
+out vec3 vCol;
+out float vPx;
 ${ink}
 void main() {
 	int n = gl_VertexID, wide = uGrid ? uCols : 256;
@@ -82,7 +91,7 @@ void main() {
 }
 `;
 
-const frag = /* glsl */ `#version 300 es
+const dotFrag = /* glsl */ `#version 300 es
 precision highp float;
 in vec3 vCol;
 in float vPx;
@@ -93,6 +102,20 @@ void main() {
 	float a = 1.0 - smoothstep(1.0 - ${GRAIN.rim.toFixed(1)} / vPx, 1.0, r);
 	if (a <= 0.002) discard;
 	o = vec4(vCol * a, a * (1.0 - uAdd));
+}
+`;
+
+const backVert = /* glsl */ `#version 300 es
+void main() {
+	gl_Position = vec4(vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+const backFrag = (back: string) => /* glsl */ `${head}
+out vec4 o;
+${back}
+void main() {
+	o = vec4(max(back(vec2(gl_FragCoord.x / uDpr, uRes.y - gl_FragCoord.y / uDpr)), 0.0), 1.0);
 }
 `;
 
@@ -115,13 +138,16 @@ const program = (gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgr
 
 const isNumbers = (x: Picture | Numbers): x is Numbers => 'data' in x && 'per' in x;
 
+/** a program, with where its numbers go */
+type Drawn = { p: WebGLProgram; at: Map<string, WebGLUniformLocation | null> };
+
 /** Throws where there is no WebGL2: the page then shows what it has without the picture. */
 export class Field {
 	private gl: WebGL2RenderingContext;
-	private p: WebGLProgram;
+	private dots: Drawn;
+	private back: Drawn | null;
 	private vao: WebGLVertexArrayObject;
 	private post: Post | null;
-	private at = new Map<string, WebGLUniformLocation | null>();
 	private tex = new Map<string, WebGLTexture>();
 	private w = 0;
 	private h = 0;
@@ -137,7 +163,8 @@ export class Field {
 		if (!gl) throw new Error('webgl2');
 		this.gl = gl;
 		this.maxPt = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
-		this.p = program(gl, vert(spec.ink), frag);
+		this.dots = { p: program(gl, dotVert(spec.ink), dotFrag), at: new Map() };
+		this.back = spec.back ? { p: program(gl, backVert, backFrag(spec.back)), at: new Map() } : null;
 		const vao = gl.createVertexArray();
 		if (!vao) throw new Error('vao');
 		this.vao = vao;
@@ -145,12 +172,12 @@ export class Field {
 		for (const [name, x] of Object.entries(spec.pictures ?? {})) this.picture(name, x);
 	}
 
-	private loc(name: string) {
-		if (!this.at.has(name)) this.at.set(name, this.gl.getUniformLocation(this.p, name));
-		return this.at.get(name) ?? null;
+	private loc(d: Drawn, name: string) {
+		if (!d.at.has(name)) d.at.set(name, this.gl.getUniformLocation(d.p, name));
+		return d.at.get(name) ?? null;
 	}
 
-	/** Gives `ink` a picture or a sheet of numbers, or a new one in its place. */
+	/** Gives the GLSL a picture or a sheet of numbers, or a new one in its place. */
 	picture(name: string, x: Picture | Numbers) {
 		const gl = this.gl;
 		const tex = this.tex.get(name) ?? gl.createTexture();
@@ -198,29 +225,16 @@ export class Field {
 		}
 	}
 
-	draw(time: number) {
-		const { gl, spec, w, h, side, dpr } = this;
-		if (!w || gl.isContextLost()) return;
-		const [r, g, b] = spec.ground ?? NIGHT;
-		this.post?.begin();
-		if (!this.post) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-		gl.clearColor(r, g, b, 1);
-		gl.clear(gl.COLOR_BUFFER_BIT);
-		gl.useProgram(this.p);
-		gl.bindVertexArray(this.vao);
-		const cols = Math.ceil(w / side), rows = Math.ceil(h / side);
-		gl.uniform2f(this.loc('uRes'), w, h);
-		gl.uniform1f(this.loc('uTime'), time);
-		gl.uniform1f(this.loc('uCell'), side);
-		gl.uniform1f(this.loc('uLoose'), typeof spec.loose === 'function' ? spec.loose() : (spec.loose ?? 0.72));
-		gl.uniform1f(this.loc('uDpr'), dpr);
-		gl.uniform1f(this.loc('uMaxPt'), this.maxPt);
-		gl.uniform1i(this.loc('uCols'), cols);
-		gl.uniform1i(this.loc('uGrid'), spec.count ? 0 : 1);
-		gl.uniform1f(this.loc('uAdd'), spec.add ?? 0);
-		for (const [name, x] of Object.entries(spec.values?.() ?? {})) {
-			const at = this.loc(name);
+	/** Hands a program the picture's size, the clock, and what the page gives. */
+	private use(d: Drawn, time: number, given: [string, Value][]) {
+		const gl = this.gl;
+		gl.useProgram(d.p);
+		gl.uniform2f(this.loc(d, 'uRes'), this.w, this.h);
+		gl.uniform1f(this.loc(d, 'uTime'), time);
+		gl.uniform1f(this.loc(d, 'uCell'), this.side);
+		gl.uniform1f(this.loc(d, 'uDpr'), this.dpr);
+		for (const [name, x] of given) {
+			const at = this.loc(d, name);
 			if (!at) continue;
 			if (typeof x === 'number') gl.uniform1f(at, x);
 			else if (x.length === 2) gl.uniform2f(at, x[0], x[1]);
@@ -232,8 +246,33 @@ export class Field {
 		for (const [name, tex] of this.tex) {
 			gl.activeTexture(gl.TEXTURE0 + unit);
 			gl.bindTexture(gl.TEXTURE_2D, tex);
-			gl.uniform1i(this.loc(name), unit++);
+			gl.uniform1i(this.loc(d, name), unit++);
 		}
+	}
+
+	draw(time: number) {
+		const { gl, spec, w, h, side } = this;
+		if (!w || gl.isContextLost()) return;
+		const given = Object.entries(spec.values?.() ?? {});
+		const [r, g, b] = spec.ground ?? NIGHT;
+		this.post?.begin();
+		if (!this.post) gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+		gl.clearColor(r, g, b, 1);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		gl.bindVertexArray(this.vao);
+		if (this.back) {
+			gl.disable(gl.BLEND);
+			this.use(this.back, time, given);
+			gl.drawArrays(gl.TRIANGLES, 0, 3);
+		}
+		this.use(this.dots, time, given);
+		const cols = Math.ceil(w / side), rows = Math.ceil(h / side), at = (name: string) => this.loc(this.dots, name);
+		gl.uniform1f(at('uLoose'), typeof spec.loose === 'function' ? spec.loose() : (spec.loose ?? 0.72));
+		gl.uniform1f(at('uMaxPt'), this.maxPt);
+		gl.uniform1i(at('uCols'), cols);
+		gl.uniform1i(at('uGrid'), spec.count ? 0 : 1);
+		gl.uniform1f(at('uAdd'), spec.add ?? 0);
 		gl.enable(gl.BLEND);
 		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 		gl.drawArrays(gl.POINTS, 0, spec.count ?? cols * rows);
@@ -246,6 +285,7 @@ export class Field {
 		this.post?.dispose();
 		for (const t of this.tex.values()) gl.deleteTexture(t);
 		gl.deleteVertexArray(this.vao);
-		gl.deleteProgram(this.p);
+		gl.deleteProgram(this.dots.p);
+		if (this.back) gl.deleteProgram(this.back.p);
 	}
 }
