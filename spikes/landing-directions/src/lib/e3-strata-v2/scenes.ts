@@ -180,7 +180,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		// from the boreholes to the building's right wall; what a low box has over goes to the ground and not to the sky.
 		// The tall photograph keeps the plain building whole, to its front's right corner, before the cut has passed; it has
 		// the nearer of the two boreholes only
-		z1: { stem: 'renew-one', focus: { L: [0.42, 0.85], V: [0.4, 0.6] }, keep: { L: { y: [0.185, 0.81], x: [0.1, 0.835] }, V: { y: [0.235, 0.79], x: [0.09, 0.97] } } },
+		z1: { stem: 'renew-one', focus: { L: [0.42, 0.85], V: [0.4, 0.6] }, keep: { L: { y: [0.185, 0.81], x: [0.1, 0.835] }, V: { y: [0.235, 0.79], x: [0.09, 0.941] } } },
 		// z2 — a building and the ground under it cut straight through, through a year (physics/renew-year.ts): kept, from
 		// the panels on the roof to the plant room's floor, and the building from wall to wall (a box too narrow for the
 		// photograph keeps it in its middle, with as much of the trees and the boreholes on either side as it has room for)
