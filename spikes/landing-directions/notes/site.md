@@ -13,7 +13,7 @@
 | `` | 랜딩: 소개 한 줄, 주제 카드 줄(가로 스크롤 스냅), 최근 논문 · 소식, 오픈소스 | `Landing.svelte` |
 | `research/` | 주제마다 한 줄: 그림 · 이름 · 문장 | `Research.svelte` |
 | `research/<주제>/` | 주제 페이지: 주제 색의 어두운 도입부 → 자유 영역 → 소프트웨어 · 논문 → 다른 주제 카드 줄 | `Topic.svelte` |
-| `publications/` | 연도별 논문 64편, 주제 칩과 종류(학술지 · 학술대회 · 기타)로 좁힌다. `?area=<주제>`로 열면 그 주제가 골라져 있다 | `Publications.svelte` |
+| `publications/` | 연도별 논문, 주제 칩과 종류(학술지 · 학술대회 · 기타)로 좁힌다. `?area=<주제>`로 열면 그 주제가 골라져 있다 | `Publications.svelte` |
 | `software/` | 오픈소스 도구 여섯, 데이터셋 | `Software.svelte` |
 | `people/` | 연구실 소개 문단(About을 겸한다), 지도교수(학력 · 강의), 구성원 | `People.svelte` |
 | `news/` | 소식과 글을 한 목록에, `All · News · Blog`로 좁힌다 | `News.svelte` |
@@ -56,7 +56,7 @@
 
 | 무엇 | 출처 |
 |---|---|
-| 논문 64편(제목 · 저자 · 게재지 · 연도 · DOI) | 지도교수의 이력(CV)의 논문 목록. `node scripts/site-works.mjs <works.toml>`이 `src/lib/site/works.ts`를 다시 만든다 |
+| 논문(제목 · 저자 · 게재지 · 연도 · 열 곳) | 지도교수의 이력(CV)의 논문 목록. `node scripts/site-works.mjs <works.toml> <publications.bib>`이 `src/lib/site/works.ts`를 다시 만든다. DOI는 두 파일에서 읽고, 둘에 없는 논문은 `scripts/site-works-links.json`에 적어 둔 DOI나 논문을 내놓은 곳의 주소를 쓴다. doi.org에 등록되지 않은 DOI는 싣지 않는다 |
 | 주소 · 메일 · 전화, 학력, 강의 과목 | 같은 이력의 머리말과 본문 |
 | 연구실 소개 두 문단, 구성원(이름 · 과정 · 관심 연구), 2025–2026년 소식 23건 | 연구실의 지금 공개 사이트 |
 | Prospective students 페이지의 안내 문단, 맞는 학생 다섯 줄, 쓰는 지식 · 도구 | 같은 사이트의 예비 구성원 안내 |
