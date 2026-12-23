@@ -156,19 +156,22 @@ export const wholeYear = () => eveningAt(WHOLE);
 // ---------------------------------------------------------------- the words
 
 export const yearSays = {
-	/** (the line's words read on as one sentence) */
-	lead: { en: 'A system sized for', ko: '설비를 이만큼에 맞추면' },
+	/** (the line's words read on as one sentence: this, the number, what follows it on its own line, and `enough`) */
+	lead: { en: 'A system sized for', ko: '설비 용량을' },
 	rooms: (n: number): Text => ({ en: `${n} rooms`, ko: `${n}실` }),
+	goes: { en: '', ko: '에 맞추면' },
 	/** In two lines, and so broken that they fit beside the line where there is little room (`tight`). */
 	enough: (tight: boolean) => ({
 		en: tight ? [`is enough on ${SURE}`, 'evenings out of 100'] : [`is enough on ${SURE} evenings`, 'out of 100'],
-		ko: ['100번의 저녁 가운데', `${SURE}번은 충분`]
+		ko: ['저녁 100번 가운데', `${SURE}번은 충분하다`]
 	}),
+	/** Under the number alone, on a frame too low for the sentence. */
+	brief: { en: `enough on ${SURE} of 100`, ko: `100번에 ${SURE}번은 충분` },
 	all: { en: `All ${ROOMS} rooms`, ko: `${ROOMS}실 모두` },
 	count: (n: number): Text => ({ en: `${n} ${n === 1 ? 'evening' : 'evenings'}`, ko: `저녁 ${n}번` }),
 	heard: (n: number): Text => ({
 		en: `Over ${EVENINGS} evenings, a system sized for ${n} of the ${ROOMS} rooms is enough on ${SURE} evenings out of 100.`,
-		ko: `저녁 ${EVENINGS}번을 겹쳐 보면, 설비를 ${ROOMS}실 가운데 ${n}실에 맞추어도 100번의 저녁 가운데 ${SURE}번은 충분하다.`
+		ko: `저녁 ${EVENINGS}번을 겹쳐 보면, 설비 용량을 ${ROOMS}실 가운데 ${n}실에 맞추어도 저녁 100번 가운데 ${SURE}번은 충분하다.`
 	})
 };
 
@@ -249,7 +252,7 @@ const VEIL = {
  *  yet (`wait`), then what the frame shows (`live`), and by the still the whole year (`still`). */
 const reading = (lang: 'en' | 'ko', stage: 'wait' | 'live' | 'still'): Reading => ({ title: yearSays.heard(theYear().enough)[lang], rows: [], chart: { kind: 'year', stage } });
 
-const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false): Run => {
+const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _again?: () => void, told = false): Run => {
 	const words = { stillReading: (lang: 'en' | 'ko') => reading(lang, 'still'), blankWhenLost: true, heldAsStill: true };
 	if (gl === noGL) return { ...words, frame() {}, reading: (lang) => reading(lang, stillNow() ? 'still' : 'wait') };
 
@@ -269,13 +272,15 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false): 
 
 	const me = ++mover;
 	let first = true;
-	const state = eveningAt(0);
+	/** Where the story starts: at the first evening, or, where the scene's still stood until now, at the year it shows. */
+	const start = told ? WHOLE : 0;
+	const state = eveningAt(start);
 	return {
 		...words,
 		frame(_t, dt, _clip, _filmed, read = 1) {
 			const now = performance.now();
 			// A frame taken over where it was in view goes on; one that comes back after a while starts again.
-			if (now - seen > FORGET && !(first && shown)) at = 0;
+			if (now - seen > FORGET && !(first && shown)) at = start;
 			first = false;
 			if (me === mover) {
 				seen = now;

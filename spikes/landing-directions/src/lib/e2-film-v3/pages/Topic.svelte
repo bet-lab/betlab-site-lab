@@ -59,7 +59,7 @@
 </svelte:head>
 
 <div class="area" style:--tone={inkOf(topic.id)}>
-	<section class="head" class:high data-film>
+	<section class="head" class:high class:quiet={!!reading && !reading.rows.length} data-film>
 		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} bind:reading /></div>
 		<div class="shade" style:opacity={shade}></div>
 		{#if reading?.chart.kind === 'year'}<Year stage={reading.chart.stage} moves {upright} />{/if}
@@ -425,15 +425,21 @@
 				linear-gradient(to bottom, rgb(11 15 19 / 0.52), rgb(11 15 19 / 0.355) 12%, rgb(11 15 19 / 0) 44%);
 		}
 	}
-	/* (a phone on its side has little sky: the words are set as small as on the film, and stay clear of the roof) */
+	/* (how much of the shade it keeps, the scene's own number, film/scenes/renew-dusk.ts, from the first paint) */
+	.head.high .shade {
+		opacity: 0.62 !important;
+	}
+	/* (a phone on its side has little sky: the words are set as small as on the film, and stay clear of the roof and of
+	   what is written over it, which begins at six tenths of the photograph) */
 	@media (max-height: 520px) and (orientation: landscape) {
 		.high .words {
 			gap: 6px;
 		}
 		.high .words .t-page {
-			font-size: 30px;
+			font-size: min(30px, 4.4vw);
 		}
 		.high .about {
+			max-width: calc(60vw - var(--gut) - 16px);
 			font-size: 15.5px;
 		}
 	}
@@ -507,21 +513,22 @@
 			bottom: calc(var(--lying, 61px) + 10px);
 		}
 	}
-	/* (every research area has a reading: the band is given up from the first paint) */
+	/* (every research area has a reading: the band is given up from the first paint; `quiet`: one that is told on the
+	   picture alone, ?prob=a, takes it back) */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-panel='c']) .head {
+		:global(:root[data-e2-panel='c']) .head:not(.quiet) {
 			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
 		}
-		:global(:root[data-e2-panel='c']) .head :is(.pic, .shade) {
+		:global(:root[data-e2-panel='c']) .head:not(.quiet) :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
-		:global(:root[data-e2-panel='c']) .head .low {
+		:global(:root[data-e2-panel='c']) .head:not(.quiet) .low {
 			bottom: calc(var(--strip) + clamp(28px, 6vh, 52px));
 		}
 	}
 	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
 	@media (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='c']) .head {
+		:global(:root[data-e2-panel='c']) .head:not(.quiet) {
 			--strip: max(72px, var(--need, 0px));
 		}
 	}

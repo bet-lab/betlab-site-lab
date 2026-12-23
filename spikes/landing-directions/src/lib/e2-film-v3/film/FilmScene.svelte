@@ -15,6 +15,7 @@
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { openEarly } from './scenes/open.js';
 	import { yearEarly } from './scenes/prob-year.js';
+	import { renewEarly } from './scenes/renew-dusk.js';
 	import { noGL, type Mark, type Reading, type Run, type SceneId } from './types.js';
 	import { look, toneIndex } from '../tone.svelte.js';
 
@@ -646,6 +647,7 @@
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{#if scene === 'open'}{@html openEarly()}{/if}
 	{#if scene === 'probabilistic'}{@html yearEarly()}{/if}
+	{#if scene === 'renewable'}{@html renewEarly()}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
@@ -656,7 +658,7 @@
 		<div class="marks" style:opacity={marked} aria-hidden="true">
 			{#each marks as m (m.id)}
 				{@const [x, y] = upright ? m.tall : m.at}
-				<p style:left="{((x - part[0]) / part[2]) * 100}%" style:top="{((y - part[1]) / part[3]) * 100}%"><span>{m.name}</span> <b>{m.value}</b></p>
+				<p style:--x={((x - part[0]) / part[2]) * 100} style:top="{((y - part[1]) / part[3]) * 100}%"><span>{m.name}</span> <b>{m.value}</b></p>
 			{/each}
 		</div>
 	{/if}
@@ -710,13 +712,17 @@
 	.marks {
 		position: absolute;
 		inset: 0;
+		container-type: inline-size;
 		pointer-events: none;
 		transition: opacity 0.3s ease;
 	}
+	/* (what stands past the window's right edge, where it shows less of the photograph, is drawn back into it: as far as
+	   the page's slow zoom leaves it there) */
 	.marks p {
 		position: absolute;
+		left: calc(var(--x) * 1%);
 		margin: 0;
-		translate: 0 -50%;
+		translate: min(0px, calc((98.2 - var(--x)) * 1cqi - 100% - 14px)) -50%;
 		color: #fff;
 		font-size: clamp(13px, 1.12vw, 17px);
 		line-height: 1.2;

@@ -13,8 +13,10 @@
 // iron lids stay dark. Where that light falls, how far along the pipes each point is from the plant room, the classrooms'
 // panes and the order the sun comes in are measured on the photograph and baked into textures (notes/e2-film-v3.md).
 import type { Lang } from '#lib/site/topics.js';
+import { media } from '../../context.js';
 import { HEAD } from '../glsl.js';
 import { U, clamp, noGL, type Mark, type Reading, type Run, type Scene } from '../types.js';
+import { UPRIGHT } from '../upright.js';
 
 // ---------------------------------------------------------------- which version the address asks for
 
@@ -265,17 +267,20 @@ const says = (lang: Lang, at: number, shown: boolean): Reading => {
 	};
 };
 
+/** (a window held upright that is wide for its height sees the lawn whole, and less sky) */
+const TALL: [number, number] = [0.5, 0.8];
+
 export const renewDusk: Scene = {
 	stem: 'own/renew-a',
 	more: { uSky: 's.webp', uGround: 'g.webp', uLamp: 'l.webp' },
+	silent: true,
 	frag,
 	focus: [0.5, 0.62],
 	// The boreholes stand from an eighth of the photograph's width, the lit classrooms to seven tenths: a window that
 	// shows less than all of it keeps those.
 	focusIn: (share) => [share > 0.985 ? 0.5 : Math.min(0.118, (1 - share) * 0.5) / (1 - share), 0.62],
 	upright: [0.24, 0, 0.5, 1],
-	// (a window held upright that is wide for its height sees the lawn whole, and less sky)
-	uprightFocus: [0.5, 0.8],
+	uprightFocus: TALL,
 	ink: { l: 0.78, c: 0.13, h: 72 },
 	film: { box: [0, 0, 1, 1], matte: 0 },
 	shade: 0.62,
@@ -347,10 +352,18 @@ export const renewDusk: Scene = {
 			},
 			reading: (lang: Lang) => says(lang, at, false),
 			stillReading: (lang: Lang) => says(lang, STILL, true),
+			// (the still that stands in the canvas's place is the night: so are the panel's values, and they stand in it)
+			blankWhenLost: true,
 			heldAsStill: true
 		} satisfies Run;
 	}
 };
+/** The frame's pictures, what of them the window shows and where the area's words stand, named before the first paint
+ *  where the address asks for this version (the page is written out without the query, so it names the frame's own).
+ *  How much of the shade it keeps, its page's style says (`.high .shade`, pages/Landing.svelte, pages/Topic.svelte). */
+export const renewEarly = () =>
+	`<script>(function(){if(new URLSearchParams(location.search).get('renew')!=='a')return;var f=${JSON.stringify(media('renewable'))},t=${JSON.stringify(media('own/renew-a'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),p=n.closest('.head,.scene'),e=Math.min(1,n.clientWidth/n.clientHeight/(16/9))||1,u=matchMedia('${UPRIGHT}').matches;if(p)p.classList.add('high');n.style.setProperty('--fx',(u?${TALL[0]}:e>0.985?0.5:Math.min(0.118,(1-e)*0.5)/(1-e))*100+'%');n.style.setProperty('--fy',(u?${TALL[1]}:0.62)*100+'%');for(var i=0;i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
+
 /** What the scene shows, in words, for those who do not see the frame. */
 export const renewDuskAlt = {
 	en: 'A three-storey school with a long roof of solar panels, seen from the roof across the yard, through one October day. On the lawn before it lie the round lids of twenty-eight boreholes, piped to a small plant room with a steel tank. By day the sky is overcast; a patch of sun crosses the town, the lawn and the school, and the roof’s output rises to about 61 kW and falls again. The sun goes down, the roof gives nothing, and lamps come on in six classrooms, one after another. The air cools from 19 to 6 degrees while the ground stays at 15. Once the air is colder than the ground, the grass round the lids begins to glow a soft amber, those nearest the plant room first, and the warmth runs under the lawn along the pipes to the plant room, where the tank warms from its top down. The colder the night, the clearer the glow. Then morning comes, and the glow goes out.',

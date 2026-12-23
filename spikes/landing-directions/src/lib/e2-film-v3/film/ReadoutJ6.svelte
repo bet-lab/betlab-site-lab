@@ -63,7 +63,7 @@
 		<text x={W} y={AXIS + BAR + 14} text-anchor="end">{o.words[2]}</text>
 	</svg>
 	<p class="key" aria-hidden="true">{#each o.key as k (k.say)}<span><i style:background={k.c}></i>{k.say}</span>{/each}</p>
-	<p class="line" aria-hidden="true">{#if line}<span style:opacity={now.a}><i style:background={line.c}></i>{line.say}</span>{/if}</p>
+	<p class="line" aria-hidden="true">{#if line}<span style:--a={now.a}><i style:background={line.c}></i>{line.say}</span>{/if}</p>
 	{#if o.said}<p class="heard">{o.said}</p>{/if}
 </aside>
 
@@ -74,15 +74,19 @@
 		width: 236px;
 		padding: 10px 12px 9px;
 		color: #fff;
+		isolation: isolate;
 	}
-	.j6b {
+	/* (the glass is a layer of its own: a glass within a glass would have only that one behind it to blur) */
+	.j6b::before,
+	.j6b .line span::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0;
 		border-radius: 5px;
 		background: rgb(13 18 22 / 0.42);
 		-webkit-backdrop-filter: blur(14px);
 		backdrop-filter: blur(14px);
-	}
-	.j6c {
-		isolation: isolate;
 	}
 	/* (soft at its edges, even under the words, those in its corners too) */
 	.j6c::before {
@@ -155,27 +159,50 @@
 			display: flex;
 		}
 	}
-	/* why the one shown feels as they do, where a frame may have no room to say it beside them: at the sizes where that
-	   happens the row is kept whether or not there is something to say, so that nothing moves as the turns come and go */
+	/* why the one shown feels as they do, where the frame has no room to say it beside them: under the panel, on a piece of
+	   its glass (of its shade). Small windows, where that is so in most turns, keep a row of the panel for it whether or not
+	   there is something to say. Either way nothing moves as the turns come and go */
 	.line {
-		display: none;
-		height: 16px;
-		margin: 6px 0 0;
+		position: absolute;
+		top: calc(100% + 4px);
+		left: 0;
+		margin: 0;
 		font-size: 12.5px;
 		line-height: 16px;
 		white-space: nowrap;
 	}
+	/* (its words, its dot and its glass come and go each by itself: the glass of a thing half there has nothing behind it) */
 	.line span {
+		position: relative;
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
+		padding: 5px 12px 6px;
+		color: rgb(255 255 255 / var(--a));
 	}
-	.line:has(span) {
-		display: block;
+	.line i,
+	.line span::before {
+		opacity: var(--a);
+	}
+	.j6c .line span::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: 0 -2px -2px;
+		background: rgb(11 15 19 / 0.52);
+		filter: blur(9px);
 	}
 	@media (orientation: portrait), (max-height: 660px), (max-width: 1000px) and (max-height: 760px) {
 		.line {
-			display: block;
+			position: static;
+			height: 16px;
+			margin: 6px 0 0;
+		}
+		.line span {
+			padding: 0;
+		}
+		.j6 .line span::before {
+			display: none;
 		}
 	}
 	/* what the frame says beside the one shown is drawn: here it is to be read out */
@@ -206,12 +233,8 @@
 		.j6 {
 			max-width: 100%;
 			padding: 0;
-			border-radius: 0;
-			background: none;
-			-webkit-backdrop-filter: none;
-			backdrop-filter: none;
 		}
-		.j6c::before {
+		.j6::before {
 			display: none;
 		}
 	}

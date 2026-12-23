@@ -45,29 +45,73 @@
 	let said: HTMLElement | undefined = $state();
 	let shares: HTMLElement | undefined = $state();
 
+	/** What stands beside the line: the sentence, broken where it reads best or so that its lines are shorter; the number with a
+	 *  line under it; the number; or nothing. */
+	type Says = 'whole' | 'tight' | 'brief' | 'number' | 'none';
 	/** Where things stand, in px of the box this fills. `k`: the size of the type, 1 on a wide window. */
-	type Place = { x0: number; x1: number; foot: number; high: number; top: number; k: number; from: [number, number]; sills: { x: number; y: number; w: number; turn: number }[] };
+	type Place = {
+		x0: number;
+		x1: number;
+		foot: number;
+		high: number;
+		top: number;
+		k: number;
+		says: Says;
+		from: [number, number];
+		sills: { x: number; y: number; w: number; turn: number }[];
+	};
 	let place = $state.raw<Place | null>(null);
 	/** By a still: its picture has come (a picture that has not leaves nothing to write on). */
 	let stands = $state(false);
 	const there = $derived(!!place && (stage === 'live' || (stage === 'still' && stands)));
+
+	/** The type goes no smaller than this over the frame, and lower only (to the second) where words would be left out. */
+	const LEAST = [0.62, 0.54];
+	/** px of what is written beside the line: its words, its number, and how far from the line they stand */
+	const small = (k: number) => Math.min(19, Math.max(Math.min(13, 12 + (k - LEAST[1]) / 0.08), 17 * k));
+	const big = (k: number) => Math.min(54, Math.max(24, 45 * k));
+	const off = (k: number) => Math.min(16, Math.max(9, 14 * k));
+	let rule: CanvasRenderingContext2D | null = null;
+	/** px so many letters take (the number's are cut narrower and set closer than the canvas has them) */
+	const wide = (text: string, px: number, number = false) => {
+		rule ??= document.createElement('canvas').getContext('2d')!;
+		rule.font = `${number ? 470 : 400} ${px}px ${getComputedStyle(root).fontFamily}`;
+		return rule.measureText(text).width * (number ? { en: 0.86, ko: 0.98 }[lang] : 1);
+	};
+	const fits = (says: Says, k: number, height: number, width: number) => {
+		const [s, b] = [small(k), big(k)];
+		const whole = says === 'whole' || says === 'tight';
+		const under = whole ? [yearSays.lead[lang], ...yearSays.enough(says === 'tight')[lang]] : says === 'brief' ? [yearSays.brief[lang]] : [];
+		const sum = wide(yearSays.rooms(enough)[lang], b, true) + (whole ? 0.08 * s + wide(yearSays.goes[lang], s) : 0);
+		return height >= 1.32 * under.length * s + 1.2 * b + 2 && width >= Math.max(sum, ...under.map((line) => wide(line, s)));
+	};
+	/** As much of it as there is room for, and the type as large as that allows, from `k` down to `least`. */
+	const settle = (k: number, least: number, height: number, width: (k: number) => number): Pick<Place, 'k' | 'says'> => {
+		for (const some of [['whole', 'tight'], ['brief'], ['number']] as Says[][])
+			for (let at = k; at > least - 0.001; at -= 0.02) {
+				const says = some.find((one) => fits(one, at, height, width(at)));
+				if (says) return { k: at, says };
+			}
+		return { k, says: 'none' };
+	};
 
 	/** The size of the canvas's margin round the hill, for its glow. */
 	const PAD = 44;
 	/** (under the words it keeps within the column's own margin) */
 	const side = $derived(ground ? 16 : PAD);
 	const over = $derived(place ? { x: Math.floor(place.x0 - side), y: Math.floor(place.top - PAD), w: Math.ceil(place.x1 - place.x0 + 2 * side), h: Math.ceil(place.foot - place.top + PAD + 24) } : null);
-	const at = $derived(place ? place.x0 + ((enough + 0.5) / ROOMS) * (place.x1 - place.x0) : 0);
-	/** The sentence's longer line would pass the end of the foot. */
-	const tight = $derived(!!place && place.x1 - at < 14 * place.k + 12 * Math.min(19, Math.max(13, 17 * place.k)));
+	/** how far along the foot the line comes down */
+	const LINE = (enough + 0.5) / ROOMS;
+	const at = $derived(place ? place.x0 + LINE * (place.x1 - place.x0) : 0);
 
 	const measure = () => {
 		const w = root.clientWidth;
 		const h = root.clientHeight;
 		if (!w || !h) return;
 		if (ground) {
-			const k = Math.min(1, Math.max(0.7, w / 460));
-			place = { x0: 0, x1: w, foot: h - 24, high: (h - 24) / 1.12, top: 0, k, from: [0, 0], sills: [] };
+			const foot = h - 24;
+			const words = settle(Math.min(1, Math.max(0.7, w / 460)), 0.7, foot, (k) => (1 - LINE) * w - off(k));
+			place = { x0: 0, x1: w, foot, high: foot / 1.12, top: 0, ...words, from: [0, 0], sills: [] };
 			return;
 		}
 		const host = root.parentElement!;
@@ -83,8 +127,11 @@
 		const Y = (v: number) => py + (((v - map[1]) / map[3] - (1 - zy) * fy) / zy) * ph;
 		const sills = keys.map(({ sill: [a, b, c, d] }) => ({ x: X(a), y: Y(b), w: Math.hypot(X(c) - X(a), Y(d) - Y(b)), turn: Math.atan2(Y(d) - Y(b), X(c) - X(a)) }));
 		const from: [number, number] = [px + pw * 0.5, py + ph * 0.62];
+		// The three shares are read against one another: a window that shows less of the building, and so not all three
+		// of them (with the page's slow zoom, and the width of what is written), has none.
+		const inside = sills.every((s) => s.x > px + 6 && s.x + 34 < px + pw * 0.98 - 6);
 		if (upright) {
-			place = { x0: 0, x1: 0, foot: 0, high: 0, top: 0, k: 0.8, from, sills };
+			place = { x0: 0, x1: 0, foot: 0, high: 0, top: 0, k: 0.8, says: 'none', from, sills: inside ? sills : [] };
 			return;
 		}
 		const words = host.querySelector<HTMLElement>('.words')!;
@@ -96,9 +143,11 @@
 		const x1 = X(0.4235) - 14;
 		// its foot is where the photograph has the low roofs' line, unless the words need the room
 		const foot = Math.round(Math.min(Y(0.655), box.top - all.top - (h < 520 ? 32 : 46)));
-		const room = foot - head - (moves ? 48 : h < 520 ? 14 : 26);
+		const room = foot - head - (moves ? 38 : h < 520 ? 14 : 26);
 		const high = Math.min(((Y(1) - Y(0)) * 0.34), room / 1.14);
-		const k = Math.max(0.62, Math.min(1.2, (x1 - x0) / 560, high / 215));
+		// (its words may go on to the building's corner)
+		const k0 = Math.max(LEAST[0], Math.min(1.2, (x1 - x0) / 560, high / 215));
+		const { k, says } = settle(k0, Math.min(k0, LEAST[1]), high * 1.14, (k) => (1 - LINE) * (x1 - x0) + 12 - off(k));
 		// a title long enough to reach the windows has them: then their shares are not written
 		const line = document.createRange();
 		const met = [...words.children].some((el) => {
@@ -107,7 +156,7 @@
 				sills.some((s) => r.right - all.left > s.x - 8 && r.left - all.left < s.x + 40 && r.bottom - all.top > s.y - 6 && r.top - all.top < s.y + 24)
 			);
 		});
-		place = { x0, x1, foot, high, top: foot - high * 1.14, k, from, sills: met ? [] : sills };
+		place = { x0, x1, foot, high, top: foot - high * 1.14, k, says, from, sills: met || !inside ? [] : sills };
 	};
 
 	// ---------------------------------------------------------------- the light
@@ -263,6 +312,9 @@
 	class:ko={lang === 'ko'}
 	style:opacity={fade < 1 ? fade.toFixed(3) : undefined}
 	style:--k={place?.k.toFixed(3)}
+	style:--small={place ? `${small(place.k).toFixed(2)}px` : undefined}
+	style:--big={place ? `${big(place.k).toFixed(2)}px` : undefined}
+	style:--off={place ? `${off(place.k).toFixed(1)}px` : undefined}
 >
 	{#if ground || !upright}<p class="heard">{yearSays.heard(enough)[lang]}</p>{/if}
 	{#if there && place && over}
@@ -273,13 +325,17 @@
 				<i class="bar" bind:this={bar} style:left="{at}px" style:top="{place.top}px" style:height="{place.foot - place.top}px"></i>
 				<div class="count" {@attach moves && underHead} style:left="{place.x0}px" style:top="{place.top}px"><span bind:this={counted}></span></div>
 				<div class="ends" {@attach moves && underHead} style:left="{place.x0}px" style:top="{place.foot}px" style:width="{place.x1 - place.x0}px"><span>0</span><span>{yearSays.all[lang]}</span></div>
-				<div class="says" {@attach moves && underHead} style:left="{at}px" style:top="{place.top}px">
-					<div bind:this={said}>
-						<span class="bit">{yearSays.lead[lang]}</span>
-						<strong>{yearSays.rooms(enough)[lang]}</strong>
-						<span class="bit">{#each yearSays.enough(tight)[lang] as part, i (i)}{i ? ' ' : ''}<span>{part}</span>{/each}</span>
+				{#if place.says !== 'none'}
+					{@const whole = place.says === 'whole' || place.says === 'tight'}
+					{@const lines = whole ? yearSays.enough(place.says === 'tight')[lang] : place.says === 'brief' ? [yearSays.brief[lang]] : []}
+					<div class="says" {@attach moves && underHead} style:left="{at}px" style:top="{place.top}px">
+						<div bind:this={said}>
+							{#if whole}<span class="bit">{yearSays.lead[lang]}</span>{/if}
+							<span class="sum"><strong>{yearSays.rooms(enough)[lang]}</strong>{#if whole && yearSays.goes[lang]}<span class="bit">{yearSays.goes[lang]}</span>{/if}</span>
+							<span class="bit">{#each lines as part, i (i)}{i ? ' ' : ''}<span>{part}</span>{/each}</span>
+						</div>
 					</div>
-				</div>
+				{/if}
 			{/if}
 			{#if !ground && place.sills[0]?.w > 33}
 				<div
@@ -312,9 +368,21 @@
 		inset: auto;
 		height: clamp(134px, 24svh, 250px);
 	}
+	/* (where the scene's still stood until now, the canvas begins with the year already there, film/scenes/prob-year.ts) */
 	.seen {
 		position: absolute;
 		inset: 0;
+		animation: comes 0.6s ease-out;
+	}
+	@keyframes comes {
+		from {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.seen {
+			animation: none;
+		}
 	}
 	.seen > * {
 		position: absolute;
@@ -354,7 +422,7 @@
 		color: rgb(255 255 255 / 0.82);
 	}
 	.says {
-		padding-left: clamp(9px, calc(14px * var(--k)), 16px);
+		padding-left: var(--off);
 		white-space: nowrap;
 		font-variant-numeric: proportional-nums;
 	}
@@ -363,17 +431,27 @@
 		justify-items: start;
 	}
 	.bit {
-		font-size: clamp(13px, calc(17px * var(--k)), 19px);
+		font-size: var(--small);
 		line-height: 1.32;
 		color: rgb(255 255 255 / 0.9);
 	}
 	.bit > span {
 		display: block;
 	}
-	strong {
-		margin: 0.02em 0 0.1em -0.03em;
-		font-size: clamp(27px, calc(45px * var(--k)), 54px);
+	/* the number, and what follows it on its line */
+	.sum {
+		display: flex;
+		align-items: baseline;
+		font-size: var(--big);
 		line-height: 1.08;
+		margin: 0.02em 0 0.1em -0.03em;
+	}
+	.sum .bit {
+		margin-left: 0.08em;
+		line-height: 1;
+	}
+	strong {
+		font: inherit;
 		font-weight: 470;
 		font-stretch: 90%;
 		letter-spacing: -0.018em;

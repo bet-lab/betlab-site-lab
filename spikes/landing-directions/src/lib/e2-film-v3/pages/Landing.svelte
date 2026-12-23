@@ -223,6 +223,7 @@
 				class:first={k === 0}
 				class:told={!!r}
 				class:high={k > 0 && highFor(f.id)}
+				class:quiet={k > 0 && !!r && !r.rows.length}
 				class:banded={stand === 'c' && !!r?.rows.length}
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
@@ -820,6 +821,21 @@
 		}
 	}
 
+	/* (how much of the shade it keeps, the scene's own number, film/scenes/renew-dusk.ts, from the first paint) */
+	.scene.high .shade {
+		opacity: 0.62 !important;
+	}
+	/* (a phone on its side: the words stay clear of what is written over the roof, which begins at six tenths of the
+	   photograph; on the smallest the area's name is set smaller for it) */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.high .words .t-page {
+			font-size: min(30px, 4.4vw);
+		}
+		.high .about {
+			max-width: calc(60vw - var(--gut) - 16px);
+		}
+	}
+
 	/* (held upright and wide, it takes the height its words and its low panel leave) */
 	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
 		.high .pic {
@@ -1069,29 +1085,30 @@
 
 	/* Only a frame with a reading gives up the band. The research frames always have one, and give it up
 	   from the first paint, as the tower's opening does (?open=g10); the opening has one in some of its other
-	   versions only, known once the page runs. */
+	   versions only, known once the page runs. (`quiet`: a research frame told on the picture alone, ?prob=a, takes
+	   the band back.) */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-panel='c']) .scene:not(.first),
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet),
 		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first,
 		.scene.first.banded {
 			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
 		}
-		:global(:root[data-e2-panel='c']) .scene:not(.first) :is(.pic, .shade),
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet) :is(.pic, .shade),
 		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first :is(.pic, .shade),
 		.scene.first.banded :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
 		/* the slow zoom grows from the picture's foot, so it never reaches down into the band */
-		:global(:root[data-e2-panel='c']) .scene:not(.first) .pic {
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet) .pic {
 			transform-origin: 50% 100%;
 		}
-		:global(:root[data-e2-panel='c']) .scene:not(.first) .low {
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet) .low {
 			bottom: calc(var(--strip) + clamp(28px, 6.2vh, 60px));
 		}
 	}
 	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
 	@media (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='c']) .scene:not(.first),
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet),
 		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first,
 		.scene.first.banded {
 			--strip: max(72px, var(--need, 0px));

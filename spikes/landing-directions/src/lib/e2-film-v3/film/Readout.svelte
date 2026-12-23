@@ -236,7 +236,7 @@
 			<line class="inkline" x1="0" x2={W} y1={g} y2={g} />
 			<path class="plain" d={path(chart.air)} />
 			<!-- now: how far the air stands from the ground -->
-			<line class="now" x1={chart.now * W} x2={chart.now * W} y1={g} y2={y(v)} />
+			<line class="now gap" x1={chart.now * W} x2={chart.now * W} y1={g} y2={y(v)} />
 			<circle class="at" cx={chart.now * W} cy={y(v)} r={strip && short ? 6.5 : 3.4} />
 			<text class="end" x={W * 0.72} y={g - 6} text-anchor="middle">{chart.names[1]}</text>
 			<text class="end" x={W * 0.5} y={y(chart.air[Math.round(n * 0.5)]) + 13} text-anchor="end">{chart.names[0]}</text>
@@ -409,8 +409,7 @@
 		stroke-width: 1.6;
 		vector-effect: non-scaling-stroke;
 	}
-	.now {
-		stroke: #fff;
+	.now.gap {
 		stroke-width: 1.2;
 	}
 	.at {
