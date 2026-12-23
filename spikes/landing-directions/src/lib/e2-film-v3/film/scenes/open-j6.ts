@@ -37,7 +37,7 @@ import { canvasSize, canvasTexture, real } from './open-own.js';
 import { JET, SUN_DTR } from './open-j2.js';
 import { COMFORT, OPEN_J3_INK, ROOM, SCALE, signed, toAxis, within, type Inputs } from './open-j3.js';
 import { LAB, OPEN, RAMP_B, cssB, dotB } from './open-j3b.js';
-import { BUSY, IDS, LOOP, MARKS, NUM, PEOPLE, STRIDE } from './open-j6-people.js';
+import { BUSY, IDS, LOOP, MARKS, NUM, PEOPLE, SPAN, STRIDE, WALK } from './open-j6-people.js';
 
 export type J6 = 'j6b' | 'j6c';
 
@@ -95,8 +95,10 @@ const FROZEN_TOUR = FROZEN_FROM + SEATED.length * FROZEN_S + 1.6;
 const HELD = [SEATED[0], SEATED[3], SEATED[1], SEATED[2]];
 
 /** How much of the room's light is left round the one shown, and how much of their colour the others keep. */
-const DIM = 0.6;
-const FAINT = 0.3;
+const DIM = 0.76;
+const FAINT = 0.55;
+/** How much of someone's width the frame is to show for them to take their colour (from none of it to all). */
+const SHOWN = [0.5, 0.62] as const;
 /** Seconds: the light passing from one person to the next, and going from the last before a seam; the colour coming
  *  over the room, and leaving it. */
 const PASS = 0.5;
@@ -333,6 +335,7 @@ uniform float uSay;   // how far they are in
 uniform vec4 uLead;   // the line from the words to the person (device px)
 uniform vec4 uCopy;   // the page's headline and its line (device px; no width: none over the frame)
 uniform float uShade; // how far those are there
+uniform float uSeen[${PEOPLE.length + 1}]; // by row (from 1): how far the frame shows enough of someone for their colour to be read
 uniform float uBreath; // how much of its light the whole frame has (less where the film is joined to its beginning)
 uniform float uDpr;
 uniform vec3 uVeil;   // the page's own shade (its height on the frame: start and scale; 1 on an upright phone, 0 over the wide frame)
@@ -346,6 +349,21 @@ float matteAt(vec2 q) { return uHasVideo < 0.5 ? keepAt(q, 0.0).r : texture(uVid
 // The number a person (their row, from 1) has in the film's panel (0: none), and their row back from it.
 const int IDOF[${PEOPLE.length + 1}] = int[${PEOPLE.length + 1}](${[0, ...PEOPLE.map((_, i) => MARKS.find((m) => m.who === i)?.id ?? 0)].join(', ')});
 int stillAt(vec2 q) { return int(texelFetch(uKeep, ivec2(clamp(q, 0.0, 0.9999) * vec2(1920.0, 680.0)), 0).b * ${(255 / NUM).toFixed(1)} + 0.5); }
+// Whose row a point is: those who walk by the film's panel, the rest by where they sit.
+const int ROWOF[${N_ID}] = int[${N_ID}](${Array.from({ length: N_ID }, (_, i) => (WALK.find((w) => w[0] === i)?.[1] ?? -1) + 1).join(', ')});
+int rowAt(vec2 q) {
+	if (uHasVideo < 0.5) return stillAt(q);
+	vec2 g = (floor(clamp(q, 0.0, 0.9999) * vec2(960.0, 340.0)) + 0.5) / vec2(960.0, 340.0);
+	int row = ROWOF[clamp(int(texture(uVideo, vec2(0.5 + 0.5 * g.x, P0 + P1 + g.y * P2)).r * ${N_ID.toFixed(1)} + 0.5), 0, ${N_ID - 1})];
+	return row > 0 ? row : int(texelFetch(uKeep, ivec2(clamp(q, 0.0, 0.9999) * vec2(1920.0, 680.0)), 0).g * ${(255 / NUM).toFixed(1)} + 0.5);
+}
+// How far a point of them is hair, and how far skin; the rest is what they wear.
+vec2 partsAt(vec2 q) {
+	if (uHasVideo < 0.5) return keepAt(q, 1.0).rg;
+	float y = P0 + P1 + P2 + clamp(q.y * P2, 0.0006, P2 - 0.0006);
+	float hx = clamp(0.5 * q.x, 0.0006, 0.4994);
+	return vec2(texture(uVideo, vec2(hx, y)).r, texture(uVideo, vec2(0.5 + hx, y)).r);
+}
 // Who is at a point of the film: how much of a body (their edge), its PMV, and which of the tour's people.
 vec3 body(vec2 q) {
 	float m = matteAt(q);
@@ -381,7 +399,11 @@ vec3 labAt(float v) {
 	int k = min(int(floor(x)), ${STOPS_N - 2});
 	return mix(STOP[k], STOP[k + 1], x - float(k));
 }
-float deep(float v) { return pow(clamp((abs(v) - ${COMFORT.toFixed(2)}) / ${(SCALE - COMFORT).toFixed(2)}, 0.0, 1.0), 0.6); }
+// How the colour is laid on them: how far cloth goes from its own light or dark to the middle, how much of its own
+// colour it keeps, and how far skin and hair turn.
+const vec4 COAT = vec4(0.42, 0.10, 0.32, 0.50);
+const float DIM = ${DIM.toFixed(2)};
+const float FAINT = ${FAINT.toFixed(2)};
 vec3 picture(vec2 p, float moves) {
 	vec3 c = texture(uBase, p).rgb;
 	if (uHasVideo > 0.5 && moves > 0.003) {
@@ -439,14 +461,14 @@ void main() {
 	}
 	m = smoothstep(0.1, 0.9, m) * d.r;
 	float one = m > 0.002 ? clamp(dot(ones(q), uPick.yw), 0.0, 1.0) : 0.0;
-	float dim = mix(1.0, ${DIM.toFixed(2)}, uDark);
+	float dim = mix(1.0, DIM, uDark);
 	c *= dim;
 	float amt = 0.0;
 	if (m > 0.002) {
 		// the colour comes over the room along a line, and goes back along it as the room darkens
 		float first = smoothstep(-0.05, 0.05, min(uRead, uOn) * 1.1 - 0.05 - d.g);
 		float back = smoothstep(-0.05, 0.05, uRoom * 1.1 - 0.05 - d.g);
-		amt = first * mix(mix(${FAINT.toFixed(2)}, 1.0, back), 1.0, one);
+		amt = first * mix(mix(FAINT, 1.0, back), 1.0, one) * uSeen[rowAt(q)];
 		float out_ = smoothstep(${COMFORT.toFixed(2)}, ${(COMFORT + 0.08).toFixed(2)}, abs(b.y));
 		// (what is lit is theirs alone: a bright speck of the room caught along their edge would be lit with them, so
 		// nothing there is let be brighter than what is just inside it on the same body)
@@ -468,26 +490,34 @@ void main() {
 			them *= mix(1.0, min(1.0, top / max(dot(them, Y), 0.001)), smoothstep(0.1, 0.25, in_) * (1.0 - smoothstep(0.8, 1.0, in_)));
 		}
 		vec3 lab = toLab(them);
-		// outside the comfort range the scale's colour, as if they stood in a light of it: folds and shadows stay
+		// outside the comfort range the scale's colour, as a light of it on them: hair stays dark but for its sheen, skin
+		// stays skin, and what they wear, its own colour nearly drawn out first (blue jeans in a red light would be
+		// neither), takes it by how bright each fold is
 		vec3 k = labAt(b.y);
-		float l = 0.8 * pow(lab.x, 0.7) + 0.22 * k.x;
-		// (what little there is of folds in dark cloth, drawn out: against what is round it on the same body)
+		vec3 t = them;
 		if (out_ > 0.0 && amt > 0.0) {
-			vec2 h = vec2(5.0 / 1920.0, 5.0 / 1080.0) / uMap.zw;
+			vec2 hs = clamp(partsAt(q), 0.0, 1.0);
+			hs.x *= 1.0 - hs.y;
+			// (what little there is of folds in dark cloth, drawn out: against what is round it on the same body, a little
+			// at most, so that the edge of a collar or a shoe is not drawn as one)
+			vec2 h = vec2(3.0 / 1920.0, 3.0 / 1080.0) / uMap.zw;
 			float fold = 0.0;
 			for (int i = 0; i < 4; i++) {
 				vec2 e = h * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0);
-				// (asked only where the body goes on beyond it: what is at the edge has some of the room in it)
-				fold += 0.25 * smoothstep(0.7, 1.0, matteAt(filmAt(p + 1.7 * e))) * dot(them - picture(p + e, d.b), vec3(0.3, 0.6, 0.1));
+				float by = dot(them - picture(p + e, d.b), vec3(0.3, 0.6, 0.1));
+				fold += 0.25 * smoothstep(0.8, 1.0, matteAt(filmAt(p + 1.9 * e))) * by / (1.0 + abs(by) / 0.05);
 			}
-			l += clamp(1.3 * fold, -0.07, 0.07) * smoothstep(0.6, 1.0, m);
+			fold *= 1.3 * smoothstep(0.6, 1.0, m);
+			float l = max(mix(lab.x, 0.5 * (0.58 + k.x), COAT.x) + fold, 0.02);
+			vec3 wear = vec3(l, lab.yz * COAT.y + k.yz * pow(l / k.x, 0.6));
+			vec3 skin = vec3(lab.x, mix(lab.yz, k.yz * lab.x / k.x, COAT.z));
+			vec3 hair = vec3(lab.x, mix(lab.yz, k.yz * lab.x / k.x, COAT.w));
+			vec3 all_ = mix(mix(wear, hair, hs.x), skin, hs.y);
+			t = lch(clamp(all_.x, 0.0, 1.0), length(all_.yz), degrees(atan(all_.z, all_.y)));
 		}
-		vec3 tint = lch(clamp(l, 0.0, 1.0), length(k.yz) * mix(0.62, 1.0, smoothstep(0.1, 0.5, l)), degrees(atan(k.z, k.y)));
-		vec3 t = mix(them, tint, mix(0.78, 0.94, deep(b.y)));
-		// within it, white light: their own colour partly drawn out, what is bright on them brighter
-		// (by less the brighter it is: a face keeps its features), the dark still dark
-		float up = mix(1.12, mix(1.3, 1.5, one), smoothstep(0.12, 0.5, lab.x));
-		vec3 w = toSrgb(labToLin(vec3(min(lab.x * up, 0.2 + 0.8 * lab.x), lab.yz * 0.6)));
+		// within it their own colours, a little brighter (by less the brighter they are: a face keeps its features)
+		float up = min(mix(1.1, 1.2, one), 0.8 + 0.2 / max(lab.x, 0.2));
+		vec3 w = toSrgb(labToLin(lab * up));
 		them = mix(them, mix(w, t, out_), amt);
 		// the room round the one shown is dark; they keep its light
 		c = mix(c, mix(room * dim, them * mix(dim, 1.0, one), m), clamp(1.6 * max(amt, one), 0.0, 1.0));
@@ -673,6 +703,7 @@ const make = (look: J6) => ({
 		let dark = 0;
 		let lift = 1;
 		let said = { turn: -1, a: 0 };
+		const seen = new Float32Array(PEOPLE.length + 1).fill(1);
 		let painted = '';
 
 		/** The canvas's box as laid out, before the picture's zoom (CSS px, page coordinates). */
@@ -931,6 +962,22 @@ const make = (look: J6) => ({
 				const past = c < 1 ? c + LOOP_S : c;
 				const breath = playing ? ease(clamp((past - SEAM.from + SEAM.fall) / SEAM.fall)) * (1 - ease(clamp((past - SEAM.to) / SEAM.rise))) : 0;
 				gl.uniform1f(u('uBreath'), 1 - breath * (1 - BREATH / (1 - (1 - DIM) * ease(dark))));
+				// who the frame shows enough of: their head and most of their width inside it (someone who walks in or out of it
+				// takes their colour as they come)
+				const l = lens(cssW, cssH, up);
+				PEOPLE.forEach((p, i) => {
+					const j = (step / SPAN) * 3;
+					const n = p.span.length;
+					const span = (e: number) => {
+						const from = Math.min(Math.floor(j / 3) * 3, n - 3);
+						return p.span[from + e] + (p.span[Math.min(from + 3, n - 3) + e] - p.span[from + e]) * clamp((j - from) / 3);
+					};
+					const [x0, x1, hx] = [l.X(span(0)), l.X(span(1)), l.X(span(2))];
+					const part = (Math.min(x1, cssW) - Math.max(x0, 0)) / Math.max(x1 - x0, 1);
+					const crown = Math.min(hx, cssW - hx) / Math.max(x1 - x0, 1);
+					seen[i + 1] = clamp((part - SHOWN[0]) / (SHOWN[1] - SHOWN[0])) * clamp(crown / 0.12);
+				});
+				gl.uniform1fv(u('uSeen'), seen);
 				gl.uniform1f(u('uOn'), on);
 				gl.uniform1f(u('uRoom'), lift);
 				gl.uniform1f(u('uDark'), ease(dark));
@@ -940,7 +987,6 @@ const make = (look: J6) => ({
 				if (!now) return;
 				const s = now.spot;
 				gl.uniform4f(u('uAt'), Math.round(s.x * ratio), Math.round(s.y * ratio), Math.round(s.w * ratio), Math.round(s.h * ratio));
-				const l = lens(cssW, cssH, up);
 				const q = heart(markAt(now.m, step), l, s);
 				const a = leaves(s, q);
 				gl.uniform4f(u('uLead'), a[0] * ratio, a[1] * ratio, q[0] * ratio, q[1] * ratio);
