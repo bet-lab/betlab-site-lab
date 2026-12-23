@@ -18,8 +18,8 @@ export const say = {
 			ko: '밤의 옥상 설비. 굴뚝과 히트펌프, 공조기에서 붉은 점으로 나온 열이 오르며 회색으로 빠집니다.'
 		},
 		renewable: {
-			en: 'Buildings and sky above the line of the ground; below it, in section, a warm main and a cold main link the buildings, with many short boreholes and a layered storage tank.',
-			ko: '땅의 선 위로는 건물과 하늘, 아래로는 땅의 단면. 따뜻한 관과 찬 관이 건물을 잇고, 짧은 보어홀 여럿과 층을 이룬 저장조가 있습니다.'
+			en: 'A neighbourhood at night, and the ground under it cut open. From the foot of every house fine pipes run deep into the ground like roots. Cold water goes down them blue and comes back up the colour of embers, and the windows above grow warmer; the houses also pass their heat on to one another just under the ground. Autumn turns to winter, snow settles on the roofs, and the roots still glow.',
+			ko: '밤의 동네와, 그 아래로 잘라 보인 땅속. 집마다 발치에서 가는 관이 뿌리처럼 땅속 깊이 뻗습니다. 푸른 찬물이 내려갔다가 잉걸불 빛으로 데워져 올라오면 위의 창이 따뜻해지고, 집들은 땅 바로 밑으로 서로 열을 나눕니다. 가을이 겨울로 바뀌어 지붕에 눈이 쌓여도 뿌리는 계속 빛납니다.'
 		},
 		environment: {
 			en: 'A low pavilion and a taller building at night. Moving dots draw the wind, their colour and the length of their trails showing its speed: bright and long where it races over the roofs and peels off their edges, dim and short where the air stands still between and behind the buildings and in the lit room. Each gust changes the pattern as it passes.',

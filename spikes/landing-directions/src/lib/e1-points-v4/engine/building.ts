@@ -7,7 +7,7 @@
 // boxes go into the depth buffer first, so that a building hides what stands behind it; a second pass draws all of it
 // again upside down, as the wet ground and the pond mirror it.
 import { coarser, mulberry32, type Grid } from './cloud.js';
-import { common } from './shaders.js';
+import { common, wind } from './shaders.js';
 
 /** The picture of the facade, cut from the photograph: its windows, in shares of the picture. The ground floor has
  *  taller ones. `top`: the upper edge of the wall (the plant room stands above it, from `pent` to `pent`). */
@@ -318,6 +318,15 @@ out vec4 outColor;
 void main() { outColor = uInk * vA; }
 `;
 
+// (a sheet of light is no dot: it goes out where the wind between two places has come, and comes in behind it)
+const still = /* glsl */ `
+uniform vec2 uRes;
+uniform vec3 uGust;
+in vec4 vClip;
+${wind}
+float still() { return calm(vec2(0.5 + 0.5 * vClip.x / vClip.w, 0.5 - 0.5 * vClip.y / vClip.w) * uRes); }
+`;
+
 // The air in front of a lit facade, and the wet ground below it, take on its light: two soft sheets for each copy, one
 // standing before the facade and one lying on the ground.
 export const airVert = /* glsl */ `#version 300 es
@@ -331,6 +340,7 @@ uniform float uGround;     // 1: the sheet on the ground
 ${stand}
 out vec2 vAt;
 out vec3 vCol;
+out vec4 vClip;
 void main() {
 	vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
 	vAt = c;
@@ -346,7 +356,7 @@ void main() {
 	vCol = (mix(night * 0.28, lamp * 0.85, w)) * iHow.z * (1.0 - iHow.w * (1.0 - climb)) * (abs(iHow.y) > 0.5 ? 0.6 : 1.0);
 	float dist = length(placed(vec3(0.0, 0.5, 0.0)) - uCam);
 	vCol *= exp(-max(0.0, dist - uFog.x) * uFog.y);
-	gl_Position = vec4(2.0 * (uShift.x * q.z + uF * q.x) / uRes.x, -2.0 * (uShift.y * q.z - uF * q.y) / uRes.y, 1.0006252 * q.z - 0.10003126, q.z);
+	gl_Position = vClip = vec4(2.0 * (uShift.x * q.z + uF * q.x) / uRes.x, -2.0 * (uShift.y * q.z - uF * q.y) / uRes.y, 1.0006252 * q.z - 0.10003126, q.z);
 }
 `;
 export const airFrag = /* glsl */ `#version 300 es
@@ -355,12 +365,13 @@ in vec2 vAt;
 in vec3 vCol;
 uniform float uGround;
 uniform float uAir;
+${still}
 out vec4 o;
 void main() {
 	float x = vAt.x * 2.0 - 1.0;
 	float across = exp(-x * x * 2.6) - 0.074;
 	float along = uGround > 0.5 ? 0.62 * smoothstep(0.0, 0.3, vAt.y) * pow(1.0 - vAt.y, 1.6) : pow(sin(3.1416 * vAt.y), 1.6);
-	float a = max(0.0, across) * max(0.0, along) * uAir;
+	float a = max(0.0, across) * max(0.0, along) * uAir * still();
 	o = vec4(vCol * a, 0.0);
 }
 `;
@@ -375,11 +386,12 @@ uniform vec2 uShift;
 uniform vec4 uAt;          // x, y, z of its middle, and its reach
 uniform float uWet;        // 1: what the wet street carries of it toward the eye
 out vec2 vAt;
+out vec4 vClip;
 void main() {
 	vec2 c = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
 	vAt = c;
 	vec3 q = uAt.xyz + vec3(c * uAt.w * vec2(1.0, mix(1.0, 2.6, uWet)), 0.0) - uCam;
-	gl_Position = vec4(2.0 * (uShift.x * q.z + uF * q.x) / uRes.x, -2.0 * (uShift.y * q.z - uF * q.y) / uRes.y, 1.0006252 * q.z - 0.10003126, q.z);
+	gl_Position = vClip = vec4(2.0 * (uShift.x * q.z + uF * q.x) / uRes.x, -2.0 * (uShift.y * q.z - uF * q.y) / uRes.y, 1.0006252 * q.z - 0.10003126, q.z);
 }
 `;
 export const endFrag = /* glsl */ `#version 300 es
@@ -387,6 +399,7 @@ precision highp float;
 in vec2 vAt;
 uniform vec4 uGlow;        // how warm it is on the left and on the right (0…1), how strong, 0
 uniform float uWet;
+${still}
 out vec4 o;
 void main() {
 	if (uWet > 0.5) {
@@ -396,7 +409,7 @@ void main() {
 		float wide = 0.12 + 0.6 * d;
 		float a = exp(-pow(vAt.x / wide, 2.0)) * exp(-d * 2.4) * (1.0 - smoothstep(0.7, 1.0, d)) * smoothstep(0.0, 0.06, d);
 		vec3 c = mix(vec3(0.10, 0.17, 0.30), vec3(1.0, 0.62, 0.30), mix(uGlow.x, uGlow.y, smoothstep(-1.6 * wide, 1.6 * wide, vAt.x)));
-		o = vec4(c * a * uGlow.z * 0.3, 0.0);
+		o = vec4(c * a * uGlow.z * 0.3 * still(), 0.0);
 		return;
 	}
 	float r = length(vAt * vec2(1.0, 1.25));
@@ -404,6 +417,6 @@ void main() {
 	a *= 1.0 - smoothstep(0.75, 1.0, r);
 	float w = mix(uGlow.x, uGlow.y, smoothstep(-0.6, 0.6, vAt.x));
 	vec3 c = mix(vec3(0.10, 0.17, 0.30), vec3(1.0, 0.62, 0.30), w);
-	o = vec4(c * a * uGlow.z, 0.0);
+	o = vec4(c * a * uGlow.z * still(), 0.0);
 }
 `;

@@ -6,6 +6,7 @@ import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
 import { avenue, avenueTall, type Avenue } from './avenue.js';
+import type { Earth } from './earth.js';
 import type { Mind } from './mind.js';
 import { TURNS, type Skies } from './skies.js';
 import { chartLeft, ground, heat, none, outlook, signals, SPREAD_CYCLE, SPREAD_STILL, wire, type ChartSpec, type Look, type Net } from './work.js';
@@ -86,6 +87,8 @@ export type Place = {
 	skies?: (tall: boolean) => Skies;
 	/** a building of the place comes loose and opens into a network of layers (mind.ts) */
 	mind?: Mind;
+	/** the ground under the place opens, with the pipes that keep its buildings warm (earth.ts) */
+	earth?: Earth;
 	/** where the place has a chart that must keep clear of its words and stay whole in the window (clear.ts): the
 	 *  stage's chart, and the one at the head of the area's page */
 	clear?: { work?: Chart; head: Chart };
@@ -246,17 +249,36 @@ export const places: Place[] = [
 		plate: { file: 's4', aspect: 16 / 9, horizon: 0.64, rows: 540 },
 		mode: 0,
 		cycle: 0,
-		fill: 0,
+		fill: 8,
+		earth: {
+			feet: [
+				[-1.97, 3.7, -1.76, 5.1],
+				[-1.24, 5.42, -0.22, 5.42],
+				[0.24, 5.42, 1.26, 5.42],
+				[2.05, 3.85, 1.88, 5.3]
+			],
+			field: [-1.85, 1.85, 2.5, 5.6],
+			roofs: [
+				[[0.322, 0.402], [0.464, 0.402], [0.466, 0.458], [0.298, 0.458]],
+				[[0.536, 0.402], [0.678, 0.402], [0.702, 0.458], [0.534, 0.458]],
+				[[0, 0.268], [0.108, 0.338], [0.17, 0.432], [0, 0.335]],
+				[[1, 0.262], [0.892, 0.338], [0.83, 0.434], [1, 0.33]]
+			]
+		},
 		moment: 6,
 		dim: [0.8, 0, 0],
 		zone: (_u, v) => (v > 0.69 ? 1 : 0),
 		arrive: { ...still, focus: 6 },
+		// (the view goes down to the ground by the place's own clock: earth.ts)
 		work: {
-			// the line of the ground lies at about five eighths of the view: buildings and sky above it,
-			// the ground in section below
+			wide: { cam: [0, 0, 0.25], shift: [0, 0], focus: 4.8, aperture: 0.005 },
+			phone: { cam: [0, 0, 0.25], shift: [0, 0], focus: 4.8, aperture: 0.005 },
+			door: { cam: [0, 0, 0.25], shift: [0, 0], focus: 4.8, aperture: 0.004 }
+		},
+		// the head of the area's page: the line of the ground lies at about five eighths of the view
+		head: {
 			wide: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.02], focus: 3.4, aperture: 0.006 },
-			phone: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, 0.02], focus: 3.4, aperture: 0.006 },
-			door: { cam: [0, -(EYE - 0.024), 0.25], shift: [0.13, -0.065], focus: 3.4, aperture: 0.006, zoom: 1.45 }
+			phone: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, 0.02], focus: 3.4, aperture: 0.006 }
 		},
 		band: [0.56, 0.53],
 		build: (cloud, kind, _w, look) => ground(cloud, 51, kind === 'phone' ? 0.54 : 1, look)

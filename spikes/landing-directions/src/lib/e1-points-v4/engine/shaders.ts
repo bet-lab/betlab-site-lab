@@ -11,6 +11,23 @@
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
 // never reaches the page (Safari drops additive fragments with alpha 0 on transparent canvases).
 
+/** The wind between two places, for whatever has uRes and uGust. */
+export const wind = /* glsl */ `
+// Between two places a wind goes over the view, from its right side to its left. It takes the dots of the one along and
+// brings those of the other. All of them fly in one stream, each along the line of it that leads through its own place:
+// so a lit window is drawn out into a ribbon of light, and a ribbon draws together into a window.
+// (0 a dot is at rest … 1 it is gone)
+float flown(vec2 scr, float r) {
+	if (uGust.y == 0.0) return 0.0;
+	vec2 p = scr / uRes.y;
+	float front = 1.0 - scr.x / uRes.x + 0.11 * sin(p.y * 4.3 + uGust.z * 2.1) + 0.06 * sin(p.y * 10.7 + p.x * 5.0 + uGust.z);
+	float t = clamp((uGust.x - 0.38 * clamp(front, 0.0, 1.0) - 0.08 * r) / 0.4, 0.0, 1.0);
+	return uGust.y > 0.0 ? t : 1.0 - t;
+}
+// what is no dot (a pipe, a thread, the glow in the air) goes out as the wind comes
+float calm(vec2 scr) { return 1.0 - smoothstep(0.0, 0.25, flown(scr, 0.0)); }
+`;
+
 export const common = /* glsl */ `
 uniform vec3 uCam;
 uniform float uF;
@@ -24,6 +41,7 @@ uniform float uTime;
 uniform vec4 uText;      // centre xy, half size xy (CSS px) of the text that must stay readable
 uniform float uTextA;
 uniform float uNav;      // height of the head line (CSS px): lit dots dim a little under it
+uniform vec3 uGust;      // the wind between two places: how far it has come (0…1) · 1 it takes these dots off, -1 it brings them, 0 there is none · which one it is
 
 out vec3 vCol;
 out float vAlpha;
@@ -59,7 +77,44 @@ float textMask(vec2 scr) {
 	return (1.0 - smoothstep(0.0, 72.0, max(d.x, d.y))) * uTextA;
 }
 
+float hash(vec2 p) {
+	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
+}
+
+${wind}
+// the stream: a drift, and a swirl that has no springs and no drains (it draws the dots into threads and leaves no holes)
+vec2 stream(vec2 p) {
+	p.x += uGust.z * 3.7 + uTime * 0.05;
+	vec2 v = vec2(-1.0, -0.16);
+	v += cos(dot(p, vec2(1.3, 2.9)) + 0.4) * vec2(2.9, -1.3) * 0.24;
+	v += cos(dot(p, vec2(-3.1, 4.7)) + 2.1) * vec2(4.7, 3.1) * 0.10;
+	v += cos(dot(p, vec2(5.9, 8.3)) + 4.0) * vec2(8.3, -5.9) * 0.045;
+	return v;
+}
+vec2 carried(vec2 scr, float t, float r) {
+	float unit = min(uRes.y, uRes.x * 1.1), l = uGust.y * t * t * (0.25 + 1.5 * r) * 0.22;
+	vec2 p = scr / unit;
+	for (int i = 0; i < 5; i++) p += stream(p) * l;
+	return p * unit;
+}
+
 void finish(vec2 scr, float size, float soft, vec3 col, float alpha, float maskW) {
+	if (uGust.y != 0.0) {
+		float r = hash(vec2(float(gl_VertexID % 4096) * 0.37, float(gl_VertexID / 4096) * 0.73 + 1.7)), t = flown(scr, r);
+		if (t > 0.0) {
+			float r2 = fract(r * 57.31), up = smoothstep(0.0, 0.3, t);
+			scr = carried(scr, t, r2);
+			// (drawn out, they would pale; and a few come close by the eye)
+			alpha *= (1.0 + max(0.0, uGust.y) * 0.9 * smoothstep(0.1, 0.5, t)) * (1.0 - smoothstep(0.55, 1.0, t));
+			if (r < 0.035) {
+				size *= 1.0 + 5.0 * up * r2;
+				soft = max(soft, 0.8 * up * r2);
+				alpha *= 1.0 - 0.8 * up * r2;
+			}
+		}
+	}
 	// Engines cap gl_PointSize differently. A capped disc keeps the alpha of the larger one it
 	// stands for: it reads a little dimmer, never as a hot spot.
 	float px = min(size * uDpr + 1.0, uMaxPt);
@@ -80,12 +135,6 @@ void cull() {
 	vCol = vec3(0.0);
 	vSoft = 0.0;
 	vPx = 1.0;
-}
-
-float hash(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
 }
 `;
 
@@ -114,6 +163,8 @@ uniform sampler2D uFilm;  // a film of the place: its frame at the plate's u, v 
 uniform float uFilmA;     // 0 the photograph's colours · 1 the film's
 uniform vec4 uSpin;       // a turn about an upright axis: cos, sin, z of the axis · 1 where there is one
 uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sinks
+uniform vec4 uHearth;     // the amber lights: how bright over the front of the warmth, and under it · y of that front · how far zone 1 has sunk away
+uniform vec4 uGlow;       // and how much brighter in each of the four buildings, from left to right
 ${common}
 
 const float WAVE = 2.6;   // a wave of signals starts every WAVE seconds, four waves in a cycle
@@ -124,6 +175,7 @@ void main() {
 		float d = q.z - uSpin.z;
 		q = vec3(uSpinTo.x + uSpin.x * q.x - uSpin.y * d, q.y + uSpinTo.z, uSpinTo.y + uSpin.y * q.x + uSpin.x * d);
 	}
+	if (uHearth.w > 0.0 && aAux.y > 0.5 && aAux.y < 1.5) q.y -= uHearth.w * (0.04 + 1.3 * aUvr.z * aUvr.z);
 	q -= uCam;
 	if (q.z < 0.06) { cull(); return; }
 	vec2 scr = toScreen(q);
@@ -190,6 +242,8 @@ void main() {
 		shine = aCol.a > 0.5 ? 0.88 + 0.12 * sin(uTime * (0.7 + aUvr.z * 1.6) + aUvr.z * 50.0) : 1.0;
 	}
 	if (aAux.x < 0.0) shine *= mix(uCut.z, 1.0, smoothstep(uCut.x, uCut.y, lum));
+	float glow = aPos.x < -1.5 ? uGlow.x : aPos.x < 0.0 ? uGlow.y : aPos.x < 1.5 ? uGlow.z : uGlow.w;
+	shine *= mix(1.0, glow * mix(uHearth.y, uHearth.x, smoothstep(-0.16, 0.16, aPos.y - uHearth.z)), smoothstep(0.12, 0.34, lum) * smoothstep(-0.02, 0.08, tint.r - tint.b));
 	float zone = aAux.y;
 	float dim = zone > 2.5 ? uZone.z : zone > 1.5 ? uZone.y : zone > 0.5 ? uZone.x : 0.0;
 	float rim = smoothstep(0.0, 0.07, aUvr.y) * smoothstep(0.0, 0.07, 1.0 - aUvr.y) * smoothstep(0.0, 0.05, aUvr.x) * smoothstep(0.0, 0.05, 1.0 - aUvr.x);

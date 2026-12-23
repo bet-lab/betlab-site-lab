@@ -3,12 +3,13 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { readWays, SHARE, TRAIL } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type MindGPU, type PathGPU, type Rect, type BuildingGPU, type SkiesGPU } from './gl.js';
+import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type MindGPU, type PathGPU, type Rect, type BuildingGPU, type SkiesGPU, type EarthGPU } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 import { none } from './work.js';
 import { buildBuilding } from './building.js';
 import { copiesAt, endAt, photoAt, streetOf, walk, type Copies } from './avenue.js';
+import { buildEarth, earthAt } from './earth.js';
 import { buildMind, leftOf, mindAt } from './mind.js';
 import { buildSkies, nearer, shotAt, slatsAt, TURNS } from './skies.js';
 
@@ -32,6 +33,9 @@ export type View = {
 	/** the words that must stay readable, in the view's own px */
 	text?: Rect | null;
 	textA?: number;
+	/** the wind between this place and the next: how far it has come (0…1), whether it takes the dots off (1) or brings
+	 *  them (-1), and which one it is */
+	gust?: [number, number, number];
 	/** height of the head line over the view */
 	nav?: number;
 	/** the least the place's clock may read, and the most (the landing ties it to the scroll; it runs back to the most) */
@@ -46,7 +50,7 @@ type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: PathGPU; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; film?: Film; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: PathGPU; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; film?: Film; clock: number; idle: number };
 
 /**
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
@@ -345,7 +349,8 @@ export class Points {
 					grid,
 					depth
 				);
-				const flow = mind ? none() : def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
+				const under = this.head ? undefined : def.earth;
+				const flow = mind || under ? none() : def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
 				// (the head of the area's page has a drawing of its own)
 				const street = this.head ? undefined : def.avenue?.(tall);
 				const house = street && face ? this.glx.uploadBuilding(buildBuilding(face, street.size, this.phone ? 220 : 280, 29), street.many * 2 + 2) : undefined;
@@ -364,6 +369,7 @@ export class Points {
 					house,
 					skies,
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
+					earth: under && this.glx.uploadEarth(buildEarth(under, plate, depth, this.phone ? 26000 : 52000, 97)),
 					air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
 					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
@@ -452,8 +458,15 @@ export class Points {
 				lens.f = go(lens.f, mind.f);
 				lens.shift = [go(lens.shift[0], mind.shift[0]), go(lens.shift[1], mind.shift[1])];
 			}
+			const earth = p.earth && earthAt(p.clock, v.kind, v.rect.w, v.rect.h, lens.cam);
+			if (earth) {
+				const go = (a: number, b: number) => a + (b - a) * earth.down;
+				lens.cam = earth.cam;
+				lens.f = go(lens.f, earth.f);
+				lens.shift = [go(lens.shift[0], earth.shift[0]), go(lens.shift[1], earth.shift[1])];
+			}
 			const t = v.text;
-			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200);
+			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, v.gust);
 			const cyc = p.def.cycle;
 			const env = cyc ? smooth(0, 0.7, p.clock) * (1 - smooth(cyc - 1.7, cyc - 0.3, p.clock)) : 1;
 			const workA = v.work * env;
@@ -473,9 +486,11 @@ export class Points {
 				edge: dots,
 				mode: mind ? 0 : p.def.mode,
 				spin: mind,
+				hearth: earth && [...earth.hearth, earth.down * 0.9],
+				glow: earth?.glow,
 				work: p.clock,
 				workA,
-				zone: left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
+				zone: left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				cut: p.def.cut ?? [0, 0.001, 1],
 				add: dots,
 				share: share * thin,
@@ -513,6 +528,10 @@ export class Points {
 			if (p.mind && mind && left) {
 				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
 				this.glx.drawMind(p.mind, mind, { dot: grain * g.fill, cell: grain, f: lens.f, gain: v.gain ?? g.gain, alpha: v.alpha * (1 - left.building), rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.75 : 1 });
+			}
+			if (p.earth && earth) {
+				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
+				this.glx.drawEarth(p.earth, earth, { dot: grain * g.fill, k: Math.min(1.2, Math.max(0.6, lens.f / 1590)), gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.8 : 1.15, share: v.kind === 'door' ? 0.4 : 1 });
 			}
 			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
 			if (p.air && p.def.air)

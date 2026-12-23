@@ -583,7 +583,7 @@ void main() {
 	c += n * edge * (0.5 * wide + 1.0 / uDpr);
 	float nav = (1.0 - smoothstep(uNav, uNav + 48.0, c.y)) * 0.8;
 	vCol = toneOf(s / ${LAST}.0);
-	vAlpha = a * uAlpha * (1.0 - max(0.9 * textMask(c), nav));
+	vAlpha = a * uAlpha * (1.0 - max(0.9 * textMask(c), nav)) * calm(c);
 	gl_Position = vec4(c.x / uRes.x * 2.0 - 1.0, 1.0 - c.y / uRes.y * 2.0, 0.0, 1.0);
 }
 `;

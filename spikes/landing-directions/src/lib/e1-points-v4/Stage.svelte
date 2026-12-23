@@ -39,13 +39,16 @@
 
 	// The sequence, in screens of scroll.
 	const N = topics.length;
-	const OPEN = 0.5, MOVE = 0.32, SHRINK = 0.62, REST = 0.42;
+	const OPEN = 0.5, MOVE = 0.56, SHRINK = 0.62, REST = 0.42;
+	/** the reader has left the opening */
+	const GONE = 0.18;
 	/** how long each place stays; the first opens into a street, which takes longer */
 	const HOLD = topics.map((_, i) => (i === 0 ? 1.7 : 1));
 	/** the sheet has this much of the stage still to clear when the last place starts to draw back */
 	const EARLY = 0.2;
-	/** how far the camera travels sideways between two places */
-	const PAN = 2.6;
+	/** the next place's dots come on the wind this much later in the move than the last one's go with it (on a phone
+	 *  the wind is soon over the view, and the next ones follow at once) */
+	const AFTER = { wide: 0.14, phone: 0.02 };
 	/** where in a place's stretch its words come in (from, full), and by when its view has come from the
 	 *  photograph's into its own */
 	const WORDS: [number, number] = [0.24, 0.38], ARRIVE = 0.42;
@@ -59,9 +62,9 @@
 	const LEN = END + 0.12;
 	const TAIL = 1 - EARLY + SHRINK + REST;
 	/** where each place's words sit on a wide window: clear of where its dots work */
-	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'low', ai: 'low', exergy: 'high', renewable: 'high', environment: 'high' };
+	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'low', ai: 'low', exergy: 'high', renewable: 'low', environment: 'high' };
 	/** on a phone the words stand below the picture, except where the picture's work is in its lower half */
-	const above = new Set(['renewable']);
+	const above = new Set<string>();
 
 	const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 	const smooth = (a: number, b: number, x: number) => {
@@ -110,7 +113,7 @@
 		const track = root.querySelector('.track');
 		if (track) {
 			const p = -track.getBoundingClientRect().top / screen();
-			where = p < OPEN - MOVE ? { open: true } : { place: placeAt(p) };
+			where = p < GONE ? { open: true } : { place: placeAt(p) };
 			return;
 		}
 		const passed = [...root.querySelectorAll('.p-place')].filter((el) => el.getBoundingClientRect().top < mid).length;
@@ -284,7 +287,7 @@
 		// a page that opens part of the way down starts with the place it opens on
 		{
 			const p0 = -track.getBoundingClientRect().top / (pin.clientHeight || innerHeight);
-			near = p0 < OPEN - MOVE ? 0 : placeAt(p0);
+			near = p0 < GONE ? 0 : placeAt(p0);
 		}
 		const pump = () => {
 			while (busy < 2 && waiting.size && !ctl.signal.aborted) {
@@ -481,7 +484,7 @@
 			show(open, openA);
 			open.style.transform = `translate3d(0, ${climb.toFixed(1)}px, 0)`;
 			// the photograph gives way to the first place's dots; while they have not come, to its still
-			show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(OPEN - MOVE, OPEN, p));
+			show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(GONE, OPEN, p));
 
 			const views: View[] = [];
 			for (let i = 0; i < N; i++) {
@@ -496,7 +499,6 @@
 				show(words[i], shown, RISE);
 				if (into <= 0 || out >= 1) continue;
 				const pose = viewOf(def, u);
-				pose.cam[0] += PAN * (smooth(0, 1, out) - (1 - smooth(0, 1, into)));
 				if (i === 0) {
 					const k = pose.hold ?? 0;
 					Object.assign(pose, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
@@ -507,11 +509,12 @@
 					kind,
 					pose,
 					morph: i === 0 ? smooth(0.05, 0.42, p) : 1,
-					alpha: (i === 0 ? 1 : smooth(0.22, 0.8, into)) * (1 - smooth(0.2, 0.78, out)),
+					alpha: 1,
+					gust: out > 0 ? [out, 1, i] : into < 1 ? [into - AFTER[kind], -1, i - 1] : undefined,
 					work: smooth(0.08, 0.3, u),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					// the street closes again as the reader goes back up
-					ceil: up && (def.avenue || def.skies || def.mind) ? clamp01(u) * def.fill : undefined,
+					ceil: up && (def.avenue || def.skies || def.mind || def.earth) ? clamp01(u) * def.fill : undefined,
 					// the boxes are measured where the texts rest: the ground under them moves with them
 					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					// the ground under the words goes as they do, also where the stage leaves and they go before the head line
@@ -569,7 +572,7 @@
 			}
 			doors.style.visibility = q > 0.02 ? 'visible' : 'hidden';
 
-			const here = p < OPEN - MOVE ? -1 : placeAt(p);
+			const here = p < GONE ? -1 : placeAt(p);
 			if (Math.max(0, here) !== near) {
 				near = Math.max(0, here);
 				pump();
@@ -585,7 +588,9 @@
 				const v = k > 0 ? views.find((x) => x.id === id) : undefined;
 				// a still is not dimmed under the words, as the dots are: they get their own ground
 				words[i].classList.toggle('stood', k > 0.5);
-				show(el, (v?.alpha ?? 0) * k);
+				// (its dots go with the wind, and it has none: it fades)
+				const [g, way] = v?.gust ?? [0, 0];
+				show(el, (v?.alpha ?? 0) * k * (way > 0 ? 1 - smooth(0.15, 0.7, g) : way < 0 ? smooth(0.3, 0.85, g) : 1));
 				if (!v) return;
 				// the last place keeps the larger still until it has drawn most of the way into its door
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
