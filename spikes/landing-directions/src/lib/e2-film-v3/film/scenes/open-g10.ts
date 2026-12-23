@@ -484,9 +484,9 @@ void main() {
 
 const say = {
 	summer: { en: 'Summer: vents open, the heat rises out', ko: '여름: 바람길을 열어 열을 위로 내보냄' },
-	autumn: { en: 'Autumn: cool enough to shut the vents', ko: '가을: 서늘해지면 바람길을 닫음' },
+	autumn: { en: 'Autumn: the vents shut as it cools', ko: '가을: 서늘해지면 바람길을 닫음' },
 	winter: { en: 'Winter: vents shut, sun-warmed air held', ko: '겨울: 바람길을 닫아 볕에 데운 공기를 가둠' },
-	spring: { en: 'Spring: warm enough to open the vents', ko: '봄: 따뜻해지면 바람길을 엶' },
+	spring: { en: 'Spring: the vents open as it warms', ko: '봄: 따뜻해지면 바람길을 엶' },
 	both: { en: 'Vents open in summer, shut in winter', ko: '바람길을 여름엔 열고 겨울엔 닫음' },
 	words: { en: ['Outside', 'Between the glass', 'Rooms'], ko: ['바깥', '두 유리 사이', '실내'] },
 	each: { en: ['Summer', 'Winter'], ko: ['여름', '겨울'] }

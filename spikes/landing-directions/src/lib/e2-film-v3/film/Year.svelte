@@ -106,6 +106,8 @@
 	const LINE = (enough + 0.5) / ROOMS;
 	const at = $derived(place ? place.x0 + LINE * (place.x1 - place.x0) : 0);
 
+	/** px of its height below which a hill is no hill: then there is none, nor what is written by it */
+	const LOWEST = 20;
 	/** the evenings' number, px; what it takes above the hill; and how much of the hill's height stands under it (on a narrow
 	 *  hill it reaches the tallest steps) */
 	const counts = (k: number) => Math.min(20, Math.max(12.5, 18 * k));
@@ -175,7 +177,7 @@
 		});
 		const top = foot - high * 1.14;
 		const up = Math.min(top, foot - under(counts(k), x1 - x0) * high - above(counts(k)));
-		place = { x0, x1, foot, high, top, up, k, says, from, sills: met || !inside ? [] : sills };
+		place = { x0, x1: high < LOWEST ? x0 : x1, foot, high, top, up, k, says, from, sills: met || !inside ? [] : sills };
 	};
 
 	// ---------------------------------------------------------------- the light

@@ -907,6 +907,11 @@
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;
 		}
+		/* (under r every scene's title has its hairline) */
+		:global(:root[data-e2-panel='r']) .readout.day:not(.fold, .strip) {
+			padding-top: 10px;
+			border-top: 1px solid rgb(255 255 255 / 0.42);
+		}
 	}
 	/* (a day's line: what the frame shows lies along its foot at the left, so the line is as short as its words and its
 	   chart, and stands at the right) */
