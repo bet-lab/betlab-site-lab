@@ -493,9 +493,19 @@
 	}
 </script>
 
-<HubFrame base={SITE} title="스타일 참고" {tabs} bind:tab>
+<HubFrame
+	base={SITE}
+	title="스타일 참고"
+	{tabs}
+	store={common}
+	nameOf={(id) => {
+		const t = parseTasteTarget(id);
+		return t && tasteHandle(t);
+	}}
+	bind:tab
+>
 	{#if tab === 'dropped'}
-		<Discarded rows={droppedRows} ready={common.mode !== 'loading'} onrestore={(id) => restore(id)}>
+		<Discarded rows={droppedRows} ready={common.known} onrestore={(id) => restore(id)}>
 			{#snippet thumb(r)}
 				{@const c = canvases.find((x) => x.slug === parseTasteTarget(r.id)?.canvas)}
 				<span class="flex size-full" aria-hidden="true">
@@ -503,7 +513,6 @@
 				</span>
 			{/snippet}
 		</Discarded>
-		{#if common.error}<p role="status" class="text-xs text-destructive">{common.error}</p>{/if}
 	{:else if status === 'loading'}
 		<div class="h-[calc(100dvh-5rem)]"></div>
 	{:else if !current}
@@ -523,7 +532,6 @@
 							? '버린 캔버스는 「버린 것」 탭에서 되살릴 수 있습니다.'
 							: '참고 사이트의 스타일을 캔버스로 뽑으면 여기에 쌓입니다.'}
 				</p>
-				{#if common.error}<p class="text-xs text-destructive" role="status">{common.error}</p>{/if}
 				{#if dropped}
 					<p class="text-xs text-muted-foreground" role="status">
 						버렸습니다: <span class="font-mono">{dropped.name}</span>
@@ -537,7 +545,7 @@
 			class="grid grid-cols-[15rem_minmax(0,1fr)_18rem] items-start gap-4 max-xl:grid-cols-[13rem_minmax(0,1fr)] max-lg:grid-cols-1"
 		>
 			<!-- The canvases -->
-			<div class="grid content-start gap-2 lg:sticky lg:top-16">
+			<div class="grid content-start gap-2 lg:sticky lg:top-[calc(var(--top-h)+11px)]">
 				{#if canvases.length > SEARCH_FROM}
 					<div class="relative">
 						<Search class="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -547,7 +555,7 @@
 				<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 				<nav
 					aria-label="스타일 캔버스"
-					class="grid content-start gap-1 overflow-y-auto lg:max-h-[calc(100dvh-8rem)] max-lg:grid-flow-col max-lg:auto-cols-[15rem] max-lg:overflow-x-auto max-lg:pb-1"
+					class="grid content-start gap-1 overflow-y-auto lg:max-h-[calc(100dvh-var(--top-h)-75px)] max-lg:grid-flow-col max-lg:auto-cols-[15rem] max-lg:overflow-x-auto max-lg:pb-1"
 					onkeydown={onListKey}
 				>
 					{#each shown as c (c.slug)}
@@ -699,13 +707,12 @@
 						</Button>
 					{/if}
 					<p class="text-xs leading-relaxed text-muted-foreground" role="status">
-						{#if common.error}<span class="text-destructive">{common.error}</span>{/if}
 						{#if shownDropped}
 							{shownDropped === tasteTarget({ canvas: current.slug }) ? '버린 캔버스입니다.' : '버린 조각입니다.'} 목록과 참고에서 빠져 있습니다.
 						{:else if dropped}
 							버렸습니다: <span class="font-mono">{dropped.name}</span>
 							{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
-						{:else if !common.error}
+						{:else}
 							낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 							{#if droppedHere && !currentPiece}버린 조각 {droppedHere}개는 정리할 때까지 전체 보기에 남습니다.{/if}
 						{/if}

@@ -37,6 +37,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import appCss from '#lib/board-v6/app.css?url';
 	import { hubTitle } from '#lib/hub/registry.js';
+	import SaveLine from '#lib/hub/SaveLine.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -52,6 +53,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { cn } from '#lib/utils.js';
 	import { boardMarkdown } from '#lib/board/exportMd.js';
+	import { studyName } from '#lib/board/families.js';
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
 	import type { Bucket } from '#lib/board/types.js';
@@ -117,7 +119,7 @@
 			const st = studyBySlug.get(ids[0]);
 			if (st) {
 				const n = boardElements.filter((e) => e.study === st.slug && !board.item(e.id).bucket).length;
-				return { name: `${st.label} ${st.nameKo}`, detail: n ? `요소 ${n}개가 함께 빠졌습니다` : '' };
+				return { name: studyName(project, st.slug), detail: n ? `요소 ${n}개가 함께 빠졌습니다` : '' };
 			}
 			const el = elementById.get(ids[0]);
 			return { name: el ? `${el.handle} ${el.title}` : ids[0], detail: '' };
@@ -142,23 +144,101 @@
 	let pairOf = $state<string[]>([]);
 	/** How far those that were moved stand in their recordings: kept while another tab is open. */
 	let pairAt = $state<Record<string, number>>({});
+	/** What the address asks for that the tab cannot show: discarded, or none of this board's (or without a spec, on the 스펙
+	 * tab). The line under the header says so until something else is picked. The address meanwhile names what the tab opened
+	 * instead, and goes on asking where it opened nothing (시안, 요소). */
+	let named = $state<string[]>([]);
 	/** From the address of the tab they belong to: another tab's says nothing of them, and they stay as they were left
 	 * (?s= is the study picked on the 시안 tab, and the one whose spec is open on the 스펙 tab). */
 	function readPlaces(sp: URLSearchParams) {
 		const on = (slug: string) => studyBySlug.has(slug);
 		const v = sp.get('v') ?? 'studies';
+		const s = sp.get('s') ?? '';
+		named = [];
 		if (v === 'studies') {
-			const s = sp.get('s') ?? '';
 			pickedStudy = on(s) ? s : '';
 			studyKind = sp.get('only') ?? '';
+			if (s && !on(s)) named = [s];
 		}
 		if (v === 'compare') {
-			const of = [...new Set((sp.get('of') ?? '').split(',').filter(on))].slice(0, 4);
+			const asked = [...new Set((sp.get('of') ?? '').split(',').filter(Boolean))];
+			const of = asked.filter(on).slice(0, 4);
 			// (the same ones again: as they were left)
 			if (of.join() !== pairOf.join()) pairAt = {};
 			pairOf = of;
+			named = asked.filter((slug) => !on(slug));
 		}
-		if (v === 'specs' || v === 'terms') specPlace = { s: sp.get('s') ?? '', term: sp.get('term') ?? '' };
+		if (v === 'specs' || v === 'terms') {
+			specPlace = { s, term: sp.get('term') ?? '' };
+			if (v === 'specs' && s && !hasSpec(s)) named = [s];
+		}
+	}
+	/** The tabs whose address asks for an element (?sel=); on the others it is where the grid was left. */
+	const asksElement = () => view === 'library' || view === 'triage';
+	/** Selects the element the address asks for; one that is not in the grid is only named, and so is any while the board is
+	 * first being read (whether it is there is not known yet). */
+	function openNamed(id: string) {
+		const there = elementById.has(id) && !droppedEl(id);
+		const open = there && board.mode !== 'loading';
+		if (asksElement()) named = id && !open ? [id] : [];
+		active = anchor = there ? id : '';
+		sel = open && view === 'library' ? [id] : [];
+	}
+	// It is opened once it is there: the board read, or the element brought back (elsewhere).
+	$effect(() => {
+		const id = named[0];
+		if (!id || !ready || !asksElement() || board.mode === 'loading' || !elementById.has(id) || droppedEl(id)) return;
+		untrack(() => {
+			openNamed(id);
+			void showNamed(id);
+		});
+	});
+	/** What the line says of `named`: the studies and elements by name, and whether one may be brought back from here (an
+	 * element discarded with its study comes back with that one). */
+	const missing = $derived.by(() => {
+		if (!named.length || !board.known) return null;
+		const id = named[0];
+		const el = elementById.get(id);
+		if (el && asksElement()) {
+			if (!droppedEl(id)) return null;
+			const own = board.item(id).bucket === 'drop' && board.item(el.study).bucket !== 'drop';
+			return { said: own ? '버린 요소입니다' : '버린 시안의 요소입니다', names: `${el.handle} ${el.title}`, own, dropped: true };
+		}
+		const st = studyBySlug.get(id);
+		if (st) return { said: '스펙이 없는 시안입니다', names: studyName(project, st.slug), own: false, dropped: false };
+		return { said: asksElement() ? '이 보드에 없는 요소입니다' : '이 보드에 없는 시안입니다', names: named.join(', '), own: false, dropped: false };
+	});
+	function bringBack() {
+		const id = named[0];
+		void board.send({ op: 'item', id, patch: { bucket: null } });
+		named = [];
+		view = 'library';
+		void tick().then(async () => {
+			// (hidden by a filter or in a folded group: the tab takes the keyboard)
+			if (!order.includes(id)) return document.querySelector<HTMLElement>('[data-board-v6] [role="tab"][aria-selected="true"]')?.focus();
+			sel = [id];
+			active = anchor = id;
+			await tick();
+			focusTile(id);
+		});
+	}
+	/** Its row on the 「버린 것」 tab (its study's, where it left with that one). */
+	async function showDropped() {
+		const id = board.item(named[0]).bucket === 'drop' && missing?.own ? named[0] : (elementById.get(named[0])?.study ?? named[0]);
+		view = 'dropped';
+		await tick();
+		const row = document.querySelector<HTMLElement>(`[data-restore="${CSS.escape(id)}"]`);
+		row?.focus({ preventScroll: true });
+		row?.scrollIntoView({ block: 'center' });
+	}
+	// Something picked: what the address asked for before is no longer.
+	$effect(() => {
+		if (view === 'studies' ? pickedStudy : sel.length) named = [];
+	});
+	/** From the 비교 tab. (Into an empty one, it is what the tab opened instead of what the address asked for.) */
+	function takePair(slugs: string[]) {
+		if (pairOf.length) named = [];
+		pairOf = slugs;
 	}
 	function openPair(slugs: string[]) {
 		pairOf = slugs;
@@ -319,24 +399,20 @@
 			if (view === 'triage' && back.view === 'library' && current && shown.some((e) => e.id === current.id)) {
 				return void exitTriage();
 			}
-			active = anchor = elementById.has(back.sel) ? back.sel : '';
-			sel = active && back.view !== 'triage' ? [active] : [];
-			multi = multiSheet = false;
 			view = writtenView;
+			openNamed(back.sel);
+			multi = multiSheet = false;
 		};
 		addEventListener('popstate', onpop);
 		choice = fromUrl.choice;
 		q = fromUrl.q;
 		group = fromUrl.group;
 		sort = fromUrl.sort;
-		if (elementById.has(fromUrl.sel)) {
-			active = anchor = fromUrl.sel;
-			if (view === 'library') sel = [fromUrl.sel];
-		}
+		openNamed(fromUrl.sel);
 		loadBasket();
 		loadRequestText();
 		ready = true;
-		void board.start().then(() => showNamed(fromUrl.sel));
+		void board.start();
 		return () => {
 			phoneMedia.removeEventListener('change', layout);
 			removeEventListener('popstate', onpop);
@@ -438,7 +514,11 @@
 			const from = drawn;
 			// The line under the header is for the tab it was pressed on (요소 and 하나씩 보기 are one tab).
 			const tab = (x: V5View | '') => (x === 'triage' ? 'library' : x);
-			if (from && tab(from) !== tab(v)) discards.clear();
+			if (from && tab(from) !== tab(v)) {
+				discards.clear();
+				// (a tab opened by its address, Back say, comes with what that asks for)
+				if (writtenView !== v) named = [];
+			}
 			if ((from === 'studies' || from === 'library' || from === 'compare') && restoring !== from) scrollAt[from] = window.scrollY;
 			restoring = '';
 			drawn = v;
@@ -458,7 +538,7 @@
 			q,
 			group,
 			sort,
-			sel: view === 'triage' ? (current?.id ?? '') : sel.length === 1 ? sel[0] : ''
+			sel: view === 'triage' ? (current?.id ?? named[0] ?? '') : sel.length ? (sel.length === 1 ? sel[0] : '') : view === 'library' ? (named[0] ?? '') : ''
 		});
 		if (!ready) return;
 		// The 스펙·용어 사전 view's place goes next to the board's parameters.
@@ -466,7 +546,7 @@
 		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', specPlace.s);
 		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
 		if (view === 'studies' && studyKind) sp.set('only', studyKind);
-		if (view === 'studies' && pickedStudy) sp.set('s', pickedStudy);
+		if (view === 'studies' && (pickedStudy || named[0])) sp.set('s', pickedStudy || named[0]);
 		if (view === 'compare' && pairOf.length) sp.set('of', pairOf.join(','));
 		const next = `?${sp.toString().replace(/%2C/g, ',')}`;
 		const push = pushFrom;
@@ -528,6 +608,7 @@
 		untrack(() => buildQueue(entering ? active : (current?.id ?? active)));
 	});
 	function jump(i: number) {
+		named = [];
 		if (queue.length === 0) return;
 		triIndex = Math.max(0, Math.min(queue.length - 1, i));
 	}
@@ -556,8 +637,8 @@
 		t.focus({ preventScroll: true });
 		t.scrollIntoView({ block: 'nearest' });
 	}
-	/** An address that names an element: its tile is brought into view once, when the board has first been read (not one a
-	 * filter or a folded group hides, nor when the page has been scrolled meanwhile). The keyboard stays where it is. */
+	/** An address that asks for an element: its tile is brought into view once, as it is opened (not one a filter or a
+	 * folded group hides, nor when the page has been scrolled meanwhile). The keyboard stays where it is. */
 	async function showNamed(id: string) {
 		await tick();
 		if (view !== 'library' || !order.includes(id) || sel[0] !== id || window.scrollY > 0) return;
@@ -621,16 +702,21 @@
 	 */
 	type Move = { from: string[]; to: string[]; rest: string[]; active: string; anchor: string };
 	const moves = new Map<string, Move>();
+	/** The board had been read (not reactive). */
+	let knew = false;
 	const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 	$effect.pre(() => {
 		const o = order;
 		// also back on the grid (from 하나씩 보기 or another tab), and on a selection made anew: one discarded meanwhile
 		// (in another window) is not kept selected
 		const v = view;
+		const known = board.known;
 		void sel;
 		untrack(() => {
 			const before = lastOrder;
 			lastOrder = o;
+			const first = known && !knew;
+			knew = known;
 			if (v !== 'library') return;
 			// The keyboard's tile discarded and not handled below (nothing selected, or it had left the selection; in 하나씩
 			// 보기 or in another window): it goes to the selection, else to the grid's first tile, so Tab still reaches the
@@ -644,6 +730,12 @@
 			const gone = sel.filter(droppedEl);
 			if (!gone.length) return settle();
 			const keep = sel.filter((id) => !gone.includes(id));
+			// (opened while the board could not be read, and discarded before: it is said to be, nothing opens in its place)
+			if (first && !keep.length) {
+				clearSelection();
+				named = gone.slice(0, 1);
+				return settle();
+			}
 			const moved = (to: string[]) => {
 				// (and where the keys were: a range put back extends from its own start)
 				const m: Move = { from: gone, to, rest: keep, active, anchor };
@@ -741,6 +833,14 @@
 		});
 	}
 	const line = $derived(discards.line);
+	const nameOf = (ids: string[]) => discardName(ids).name;
+	/** 다시 저장: what was discarded in one press goes again in one, through the discards (their line says it). */
+	function resend() {
+		const lost = board.failed;
+		const gone = lost.filter((f) => f.op.patch.bucket === 'drop').map((f) => f.id);
+		for (const { op } of lost) if (op.patch.bucket !== 'drop') void board.send(op);
+		if (gone.length) setBucket(gone, 'drop');
+	}
 	// The line comes to name another discard (a save answering, another window's change read): its 되돌리기 is a new
 	// button. One that held the keyboard hands it on to the new one.
 	let undoHeld = false;
@@ -1025,6 +1125,7 @@
 	const groupLabel = $derived(groupings.find(([id]) => id === group)?.[1] ?? '');
 	const sortLabel = $derived(sorts.find(([id]) => id === sort)?.[1] ?? '');
 	const searching = $derived(searchOpen || q !== '');
+	const reading = $derived(board.mode === 'loading' && view !== 'specs' && view !== 'terms');
 </script>
 
 <svelte:head>
@@ -1034,6 +1135,8 @@
 
 <svelte:window {onkeydown} />
 
+<!-- For a layer that covers the line under the header. -->
+{#snippet notice()}<SaveLine store={board} {nameOf} onretry={resend} layer />{/snippet}
 {#snippet viewToggle()}
 	<ToggleGroup.Root
 		type="single"
@@ -1108,6 +1211,7 @@
 					{#each tabs as t (t.id)}
 						{@const iconOnly = t.ref || t.id === 'dropped'}
 						{#if t.id === firstRef || t.id === 'dropped'}<span class="mx-1 h-4 w-px shrink-0 bg-foreground/15 max-md:mx-0.5" aria-hidden="true"></span>{/if}
+						{@const count = board.known ? t.count?.() : ''}
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
@@ -1117,16 +1221,21 @@
 										{#if t.count}
 											{@const [n, of] = t.count().split('/')}
 											<!-- (a phone has room for one number: how many there are) -->
-											<span class="text-[11px] text-muted-foreground tabular-nums" data-progress={t.id} aria-label="{t.countTip} {t.count()}">{#if of}<span class="max-md:hidden">{n}/</span>{of}{:else}{n}{/if}</span>
+											<!-- (until the board has been read there is nothing to count: only the room for it) -->
+											<span class={cn('text-[11px] text-muted-foreground tabular-nums', !count && 'invisible')} data-progress={t.id} aria-label={count ? `${t.countTip} ${count}` : undefined}>{#if of}<span class="max-md:hidden">{n}/</span>{of}{:else}{n}{/if}</span>
 										{/if}
 									</Tabs.Trigger>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content class="max-w-64">{t.tip}{#if t.count} ({t.countTip} {t.count()}){/if}</Tooltip.Content>
+							<Tooltip.Content class="max-w-64">{t.tip}{#if count} ({t.countTip} {count}){/if}</Tooltip.Content>
 						</Tooltip.Root>
 					{/each}
 				</Tabs.List>
 				<span class="flex-1 max-md:hidden"></span>
+				<!-- (beside the tabs where there is room; else over the page, so nothing moves) -->
+				<span class="shrink-0 text-xs text-muted-foreground max-[960px]:absolute max-[960px]:top-full max-[960px]:right-2 max-[960px]:mt-1.5" role="status">
+					{#if board.slow}<span class="max-[960px]:rounded-md max-[960px]:border max-[960px]:bg-background max-[960px]:px-2 max-[960px]:py-1 max-[960px]:shadow-sm" data-saving>저장 중</span>{/if}
+				</span>
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
@@ -1267,6 +1376,13 @@
 				</div>
 			{/if}
 			<div role="status">
+				{#if missing}
+					<p class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-named-line>
+						{missing.said}: <span class="mr-1.5 text-foreground [overflow-wrap:anywhere]">{missing.names}</span>
+						{#if missing.own}<button type="button" class="mr-1.5 text-foreground underline underline-offset-4" onclick={bringBack} data-named-restore>되살리기</button>{/if}
+						{#if missing.dropped}<button type="button" class="text-foreground underline underline-offset-4" onclick={showDropped} data-named-dropped>「버린 것」에서 보기</button>{/if}
+					</p>
+				{/if}
 				{#if line && (view === 'studies' || view === 'library' || view === 'triage')}
 					<p class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-discard-line>
 						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span> · {line.detail}</span>{/if}
@@ -1288,11 +1404,14 @@
 			{#if board.mode === 'local'}
 				<p class="border-t bg-muted px-4 py-1 text-xs text-muted-foreground">이 기기에만 저장됨 — 미리보기 서버의 저장 API에 닿지 않아 이 브라우저에 저장한다.</p>
 			{/if}
-			{#if board.error}<p class="border-t bg-destructive/10 px-4 py-1 text-xs text-destructive" role="alert">{board.error}</p>{/if}
+			<SaveLine store={board} {nameOf} onretry={resend} />
 		</header>
 
+		<!-- Until the board has been read, what the tabs would show is not it (what was discarded stands among the rest, and
+		     nothing has a bucket): only their room is kept. 스펙 and 용어 사전 show nothing of the board's. -->
+		{#if reading}<p class="reading sticky top-[calc(var(--top-h)+72px)] -mb-5 text-center text-[13px] leading-5 text-muted-foreground" role="status" data-reading>보드를 읽는 중</p>{/if}
 		<!-- Every tab's content, once for the board (a box of its own would change how the tabs fill the window). -->
-		<main class="contents">
+		<main class={cn('contents', reading && 'invisible')}>
 		<Tabs.Content value="library" class="m-0 min-h-0">
 			{#if view === 'library'}
 			<div class={cn('grid items-start', inspecting && !phone ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1')}>
@@ -1424,12 +1543,12 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} {notice} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
 			{#if view === 'compare'}
-				{#await import('#lib/compare/CompareView.svelte') then m}<m.default {board} bind:of={pairOf} bind:ats={pairAt} from={pickedStudy} onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/await}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default {board} bind:of={() => pairOf, takePair} bind:ats={pairAt} from={pickedStudy} onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/await}
 			{/if}
 		</Tabs.Content>
 		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->
@@ -1439,7 +1558,11 @@
 					<m.default
 						bind:tab={() => (view === 'terms' ? 'terms' : 'studies'), (t) => (view = t === 'terms' ? 'terms' : 'specs')}
 						place={specPlace}
-						onplace={(p) => (specPlace = p)}
+						onplace={(p) => {
+							// (the first it tells of is what it opened instead of what the address named)
+							if (named.length && specPlace.s !== named[0] && p.s !== specPlace.s) named = [];
+							specPlace = p;
+						}}
 						back={entryFrom ? { label: entryFrom === 'compare' ? '비교로 돌아가기' : '시안으로 돌아가기', go: () => history.go(-entryDepth) } : undefined}
 					/>
 				{/await}
@@ -1477,6 +1600,7 @@
 				bulkBasket={() => basket(sel)}
 				onplaystudy={playStudy}
 			/>
+			{@render notice()}
 		</Sheet.Content>
 	</Sheet.Root>
 
@@ -1522,6 +1646,7 @@
 				onclose={closeViewer}
 				onrequest={() => (showRequests = true)}
 				requestCount={requestBadge}
+				{notice}
 			/>
 		{/key}
 	{/if}
@@ -1541,3 +1666,15 @@
 	</Dialog.Root>
 	<Toaster position="bottom-right" richColors={false} />
 </Tooltip.Provider>
+
+<style>
+	/* Most readings are over before this says anything. */
+	.reading {
+		animation: reading 0s 0.6s backwards;
+	}
+	@keyframes reading {
+		from {
+			opacity: 0;
+		}
+	}
+</style>

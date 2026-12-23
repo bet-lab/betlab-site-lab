@@ -427,7 +427,10 @@
 			{#each groups as g (g.id)}
 				<Tabs.Trigger value={g.id} class="gap-1.5 px-2.5" data-group-tab={g.id}>
 					{g.name}
-					<span class="text-xs text-muted-foreground tabular-nums" aria-label="좋아요 {likes(g.id, 1)}, 싫어요 {likes(g.id, -1)}">
+					<span
+						class={cn('text-xs text-muted-foreground tabular-nums', !store.known && 'invisible')}
+						aria-label={store.known ? `좋아요 ${likes(g.id, 1)}, 싫어요 ${likes(g.id, -1)}` : undefined}
+					>
 						{likes(g.id, 1) + likes(g.id, -1)}/{sitesOf(g.id).length}
 					</span>
 				</Tabs.Trigger>
@@ -436,7 +439,6 @@
 		<p class="min-w-0 flex-1 text-xs text-muted-foreground">{hint}</p>
 		{#if store.mode === 'local'}<Badge variant="outline">이 브라우저에만 저장</Badge>{/if}
 	</div>
-	{#if store.error}<p role="status" class="text-xs text-destructive">{store.error}</p>{/if}
 
 	{#each groups as g (g.id)}
 		<Tabs.Content value={g.id} class="mt-0">

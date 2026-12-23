@@ -21,6 +21,10 @@ type Options = {
 	drafts?: boolean;
 };
 const POLL_MS = 8000;
+/** A read or a save without an answer for this long has failed: the server is held up, or the way to it is. */
+const LIMIT_MS = 10_000;
+/** A save not answered by now is said to be under way (most answer within a few tens of milliseconds). */
+const SLOW_MS = 1500;
 /** How long a link waits for the answers of the last edits. */
 const ANSWER_MS = 1000;
 
@@ -214,27 +218,74 @@ function nextScreen(w: Window, most: number): Promise<void> {
 }
 
 /** The error a server board shows while it has not given its state: what is on screen is not the board. */
-export const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
+const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
+/** The error while the server does not answer, or not with the board, that it gave before. Both go once it is read again. */
+const AWAY = '서버에 닿지 않습니다. 다시 닿으면 보드를 새로 읽습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
 type Sending = {
 	/**
 	 * Hears the whole state this edit's own save gave back, before the board takes it (the board keeps a newer one it
-	 * already has): what the save itself made, whatever was read since.
+	 * already has): what the save itself made, whatever was read since. Where its answer was lost, the first read that
+	 * has it.
 	 */
 	saved?: (state: BoardState) => void;
 	/** Asked as the edit leaves, which may be after others in line: false, and it is dropped. */
 	fits?: () => boolean;
+	/** A text's: what the server has in its place as it leaves (null: nothing). It is saved over that and nothing else. */
+	over?: () => string | null;
+	/** The server has another there by now, and has not saved this one (the board holds that one from here on). */
+	refused?: () => void;
 };
 type Pending = Sending & { key: number; op: BoardOp };
+
+type ItemOp = Extract<BoardOp, { op: 'item' }>;
+/** What a press on a study or an element was about: where it goes, or how it is rated (with the reasons). */
+type About = 'bucket' | 'like';
+/** A press that was not saved, kept to be sent again. `why`: what the server said against it, if it answered. */
+export type Failed = { id: string; about: About; op: ItemOp; why: string };
+const aboutOf = ({ patch }: ItemOp): About | undefined =>
+	'bucket' in patch ? 'bucket' : 'like' in patch || 'reasons' in patch ? 'like' : undefined;
+
+/** The board holds what `op` asked for; a request, one that it did not have `before`. */
+function holds(now: BoardState, op: BoardOp, before = now): boolean {
+	switch (op.op) {
+		case 'item': {
+			const there = now.items[op.id];
+			const { bucket, like, reasons, note } = op.patch;
+			return (
+				(bucket === undefined || (there?.bucket ?? null) === bucket) &&
+				(like === undefined || (there?.like ?? 0) === like) &&
+				(reasons === undefined || (there?.reasons ?? []).join('\n') === reasons.join('\n')) &&
+				(note === undefined || there?.note === note)
+			);
+		}
+		case 'request.add':
+			return now.requests.some((r) => r.text === op.text && !before.requests.some((b) => b.id === r.id));
+		case 'request.set': {
+			const { status, text } = op.patch;
+			const there = now.requests.find((r) => r.id === op.id);
+			return !!there && (status ?? there.status) === there.status && (text ?? there.text) === there.text;
+		}
+		case 'request.remove':
+			return !now.requests.some((r) => r.id === op.id);
+		default:
+			return false;
+	}
+}
 
 export class BoardStore {
 	mode = $state<'loading' | 'server' | 'local'>('loading');
 	/** Last state confirmed by the server (or read from browser storage). */
 	base = $state.raw<BoardState>(emptyState());
 	pending = $state.raw<Pending[]>([]);
-	/** One line shown to the owner after a failed save or a lost connection. */
+	/** What is wrong with reading or keeping the board, in one line, for as long as it is. */
 	error = $state('');
+	/** The presses not saved, one of each kind for a thing: the later one says what was wanted. Each goes once it is pressed or
+	 * sent anew, or the board is read and has it after all. (A note is not among them: its text stays in its field, and goes out again.) */
+	failed = $state.raw<Failed[]>([]);
+	/** A save has been under way for longer than one takes. */
+	slow = $state(false);
 	/** Confirmed state with changes still in flight applied on top. */
 	state = $derived(
 		this.pending.reduce((s, p) => applyOp(s, p.op, new Date().toISOString()), this.base)
@@ -302,7 +353,9 @@ export class BoardStore {
 	}
 
 	/** Server mode, and the server has not yet given a state: what is on screen is not the board. */
-	#unread = false;
+	unread = $state(false);
+	/** The board has been read: what is on screen is what it holds. */
+	known = $derived(this.mode !== 'loading' && !this.unread);
 	/** stop() was called: a first read still under way must not start the polling after it. */
 	#stopped = false;
 	#started: Promise<void> | undefined;
@@ -325,9 +378,9 @@ export class BoardStore {
 			this.mode = 'server';
 			if (got === 'broken') {
 				this.error = BROKEN;
-				this.#unread = true;
+				this.unread = true;
 			} else {
-				this.base = got;
+				this.#take(got);
 				this.#afterRead(true);
 			}
 			if (this.#stopped) return;
@@ -386,7 +439,7 @@ export class BoardStore {
 	async #fetch(): Promise<BoardState | 'none' | 'broken'> {
 		let r: Response;
 		try {
-			r = await fetch(this.#api, { cache: 'no-store', headers: { accept: 'application/json' } });
+			r = await fetch(this.#api, { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS) });
 		} catch {
 			return 'broken';
 		}
@@ -408,25 +461,54 @@ export class BoardStore {
 		if (nextKey !== this.#nextKey) return;
 		if (got === 'none' || got === 'broken') {
 			// (in server mode an answer that is not the API's is the server being away, too)
-			this.error = this.#unread ? BROKEN : '서버의 보드를 새로 읽지 못했습니다. 다시 닿으면 새로 읽습니다.';
+			this.error = this.unread ? BROKEN : AWAY;
 			return;
 		}
-		if (this.error.startsWith('서버의 보드를 새로 읽지') || this.error === BROKEN) this.error = '';
-		if (got.rev >= this.base.rev) this.base = got;
-		const first = this.#unread;
-		this.#unread = false;
+		if (this.error === AWAY || this.error === BROKEN) this.error = '';
+		this.#take(got);
+		const first = this.unread;
+		this.unread = false;
 		this.#afterRead(first);
+	}
+
+	/** The board as the server has just given it, unless a newer one came before it. A press it holds after all (its answer
+	 * was lost, or it was made elsewhere too) is not one to send again. */
+	#take(got: BoardState) {
+		if (got.rev >= this.base.rev) this.base = got;
+		const left = this.failed.filter((f) => !holds(this.base, f.op));
+		if (left.length < this.failed.length) this.failed = left;
+	}
+	/** What became of a press. One that was not saved is kept; what was pressed of the same since is laid over it (a rating
+	 * and its reasons, pressed one after the other, are one). */
+	#answered({ key, op }: Pending, ok: boolean, why = '') {
+		const about = op.op === 'item' ? aboutOf(op) : undefined;
+		if (op.op !== 'item' || !about) return;
+		const same = (x: ItemOp) => x.id === op.id && aboutOf(x) === about;
+		const before = this.failed.find((f) => same(f.op));
+		if (ok && !before) return;
+		const since = this.pending.flatMap((x) => (x.key > key && x.op.op === 'item' && same(x.op) ? [x.op.patch] : []));
+		const patch: ItemOp['patch'] = Object.assign({}, before?.op.patch, op.patch, ...since);
+		this.failed = [...this.failed.filter((f) => f !== before), { id: op.id, about, op: { op: 'item', id: op.id, patch }, why }];
+	}
+	/** Send what was not saved again, in the order it was pressed. */
+	retry() {
+		for (const { op } of this.failed) void this.send(op);
+	}
+	/** Let go of what was not saved: the board stays as it is. */
+	letGo() {
+		this.failed = [];
 	}
 
 	/** What a draft's key ("item:<id>", "request:<id>") names, as the server has it: without the edits under way. */
 	#target = (key: string): Target | undefined => {
 		const id = key.slice(key.indexOf(':') + 1);
+		const raw = () => (key.startsWith('item:') ? this.base.items[id]?.note : this.base.requests.find((r) => r.id === id)?.text) ?? null;
 		const as = (value: string, op: (text: string) => BoardOp): Target => ({
 			value,
 			save: async (text, fits) => {
-				let left = false;
-				const ok = await this.send(op(text), { fits: () => (left = fits()) });
-				return ok || (left && this.mode === 'server' ? undefined : false);
+				let [left, refused] = [false, false];
+				const ok = await this.send(op(text), { fits: () => (left = fits()), over: raw, refused: () => (refused = true) });
+				return ok || (left && !refused && this.mode === 'server' ? undefined : false);
 			},
 			look: () => void this.refresh(),
 			hold: this.#hold
@@ -512,17 +594,23 @@ export class BoardStore {
 			if (this.error.startsWith('이 브라우저에')) this.error = '';
 			return true;
 		}
-		if (this.#unread) {
+		if (this.unread) {
 			// The server has never given this page its state, so the press was made on an empty screen.
 			// It is not sent. The board is read once more instead; if that works the owner presses
 			// again, on the board as it is.
 			await this.refresh();
-			if (!this.#unread) this.error = '서버의 보드를 방금 읽었습니다. 누른 것은 보내지 않았으니 화면을 보고 다시 눌러 주세요.';
+			if (!this.unread) this.error = '서버의 보드를 방금 읽었습니다. 누른 것은 보내지 않았으니 화면을 보고 다시 눌러 주세요.';
 			return false;
 		}
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
+		const about = op.op === 'item' ? aboutOf(op) : undefined;
+		// Pressed anew (or sent again): what was not saved of it before no longer counts.
+		if (op.op === 'item' && about) this.failed = this.failed.filter((f) => f.id !== op.id || f.about !== about);
 		const p: Pending = { ...how, key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
+		setTimeout(() => {
+			if (this.pending.includes(p)) this.slow = true;
+		}, SLOW_MS);
 		const target = op.op === 'item' ? op.id : null;
 		const previous = target === null && this.#writes.size
 			? Promise.all(this.#writes.values())
@@ -546,35 +634,47 @@ export class BoardStore {
 
 	/** Confirm this pending edit against the server or remove its optimistic effect on failure. */
 	async #save(p: Pending): Promise<boolean> {
-		const over = () => (this.pending = this.pending.filter((x) => x.key !== p.key));
+		const over = () => {
+			this.pending = this.pending.filter((x) => x.key !== p.key);
+			if (!this.pending.length) this.slow = false;
+		};
 		if (p.fits?.() === false) {
 			over();
 			return false;
 		}
-		let ok = false;
+		const before = this.base;
+		let [ok, answered] = [false, true];
 		try {
 			const r = await fetch(this.#api, {
 				method: 'POST',
 				keepalive: true,
 				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify(p.op)
+				body: JSON.stringify(p.over ? { ...p.op, was: p.over() } : p.op),
+				signal: AbortSignal.timeout(LIMIT_MS)
 			});
 			const body = await r.json().catch(() => null);
-			const got = r.ok ? wholeState(body) : undefined;
+			// (a text refused because another came in meanwhile: the answer brings that one)
+			const got = wholeState(r.ok ? body : r.status === 409 ? body?.state : undefined);
 			if (got) {
-				p.saved?.(got);
-				if (got.rev >= this.base.rev) this.base = got;
-				ok = true;
+				ok = r.ok;
+				if (ok) p.saved?.(got);
+				else p.refused?.();
+				this.#answered(p, ok);
+				this.#take(got);
 				if (this.error) this.error = '';
-			} else {
-				const why = body && typeof body.error === 'string' ? ` (${body.error})` : '';
-				this.error = `저장하지 못했습니다${why}. 누른 것은 되돌렸고, 쓰던 글은 칸에 남아 있습니다.`;
-			}
+			} else if (r.ok) throw new Error('no board in the answer');
+			else this.#answered(p, false, typeof body?.error === 'string' ? body.error : `HTTP ${r.status}`);
 		} catch {
-			this.error =
-				'서버에 닿지 않아 저장하지 못했습니다. 누른 것은 되돌렸고, 쓰던 글은 칸에 남아 다시 보냅니다.';
+			answered = false;
+			this.#answered(p, false);
+			this.error = AWAY;
 		}
 		over();
-		return ok;
+		if (answered) return ok;
+		// It may have been saved all the same: the board says.
+		await this.refresh();
+		if (!holds(this.base, p.op, before)) return false;
+		p.saved?.(this.base);
+		return true;
 	}
 }

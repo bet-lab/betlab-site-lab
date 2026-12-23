@@ -129,7 +129,6 @@
 </script>
 
 <div class="effects">
-	{#if store.error}<p class="dropped error" role="status">{store.error}</p>{/if}
 	{#if dropped}
 		<p class="dropped" role="status">
 			버렸습니다: {dropped.name}
@@ -227,7 +226,7 @@
 	}
 	article {
 		min-width: 0;
-		scroll-margin-top: 64px;
+		scroll-margin-top: calc(var(--top-h) + 11px);
 	}
 	video {
 		display: block;
@@ -299,9 +298,6 @@
 		margin: 0 0 12px;
 		color: #3c3c39;
 		font-size: 14px;
-	}
-	.error {
-		color: #b42318;
 	}
 	.dropped button {
 		margin-left: 6px;
