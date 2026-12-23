@@ -21,6 +21,7 @@
 	// ground beneath it, so the two never cover each other.
 	import { MediaQuery } from 'svelte/reactivity';
 	import Lines from '../../walk/Lines.svelte';
+	import { keep } from '../../walk/keep.js';
 	import { paper } from '../../walk/paper.js';
 	import { calm, onframe, view } from '../../walk/view.svelte.js';
 	import Sheet, { AWAY } from './Sheet.svelte';
@@ -97,6 +98,11 @@
 		const sized = new ResizeObserver(() => (upright = measure(el)));
 		sized.observe(el);
 		return () => sized.disconnect();
+	});
+
+	$effect(() => {
+		if (view.reduced || !track || !stage) return;
+		return keep(track, stage);
 	});
 
 	$effect(() => {
