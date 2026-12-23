@@ -44,7 +44,8 @@
 		display: block;
 		aspect-ratio: 4 / 5;
 		overflow: hidden;
-		background: var(--bg-2);
+		/* a place is at night on either ground of the page, and so is what its picture lets through */
+		background: var(--under-pic);
 	}
 	img {
 		width: 100%;
