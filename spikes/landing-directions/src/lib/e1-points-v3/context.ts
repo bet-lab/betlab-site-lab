@@ -123,12 +123,45 @@ export const stillSlack = (id: TopicId, box: { w: number; h: number }) => {
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
 
+// A place the page was taken to can slip while the web fonts are on their way: once they are in, the rows above it wrap
+// anew. The engine makes up for such rows by itself, but WebKit goes too far. So the page is held at the place without
+// that, and taken there once more when the fonts are in — unless the reader has gone on meanwhile: the page has
+// scrolled, by whatever means, or a move is counted (below).
+let held: AbortController | undefined;
+/** Takes the page to a place (`seek`) and holds it there while the web fonts are on their way. */
+export const hold = (seek: () => void) => {
+	held?.abort();
+	const mine = (held = new AbortController());
+	const { style } = document.documentElement;
+	style.overflowAnchor = 'none';
+	mine.signal.addEventListener('abort', () => (style.overflowAnchor = ''));
+	seek();
+	const y = scrollY;
+	const look = () => {
+		// a page the fonts have made shorter may have been brought up to its end, which is no reader's scroll
+		const end = document.documentElement.scrollHeight - innerHeight;
+		if (Math.abs(scrollY - Math.min(y, end)) >= 1) mine.abort();
+	};
+	addEventListener('scroll', look, { passive: true, signal: mine.signal });
+	void document.fonts.ready.then(() => {
+		if (mine.signal.aborted) return;
+		mine.abort();
+		seek();
+	});
+};
+
 // Every move the reader makes counts here: a press of a link (Shell), a step back or forward, a choice
 // that changes the page (an area of the publications, a group of the people). A press that waits for its
 // page acts only if no move came after it.
 let moves = 0;
-/** Counts a move and returns its number. */
-export const moved = () => ++moves;
+/** Counts a move and returns its number. A place that is held (above) is let go. */
+export const moved = () => {
+	held?.abort();
+	// While a page opened at a part of it still loads, WebKit goes back to that part whenever the page is laid out anew,
+	// over the place the move leads to. Any scroll that is asked for ends that: here, to where the page stands.
+	scrollTo(scrollX, scrollY);
+	return ++moves;
+};
 /** Whether the move numbered `n` is still the last one. */
 export const lastMove = (n: number) => n === moves;
 

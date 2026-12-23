@@ -23,6 +23,7 @@
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { ownMedia } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
+import { watch } from './sight.js';
 
 /**
  * Each frame's photograph and its camera, measured on it (px of the frame's photograph): the vanishing
@@ -306,6 +307,7 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 	let view: View | undefined;
 	const st = CLOCKS.get(front.canvas) ?? { clock: 0 };
 	CLOCKS.set(front.canvas, st);
+	const eye = watch(front.canvas);
 	/** box px per photograph px */
 	let k = 1;
 	/** the photograph's px → the box */
@@ -675,9 +677,12 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 				stillT = m.at + Math.min(go[si] + SWEEP * span[si] + STILL_WARM, WALK[m.way] - 0.8);
 			}
 		},
-		frame(_t, dt) {
+		frame(now, dt) {
 			if (!view) return;
-			st.clock = mod(st.clock + dt, PERIOD);
+			// the day begins when the picture is seen, not behind another scene
+			const at = eye.step(dt);
+			if (at !== 'on') st.clock = 0;
+			if (at !== 'away') st.clock = mod(st.clock + dt, PERIOD);
 			draw(st.clock);
 		},
 		still() {

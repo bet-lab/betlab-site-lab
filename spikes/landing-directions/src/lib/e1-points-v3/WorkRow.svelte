@@ -134,5 +134,27 @@
 			grid-column: 1;
 			padding-left: 0;
 		}
+		/* a list with the room for it (Publications on an unfolded phone): the signs beside the title, as in a wide
+		   window, and the place it appeared under it */
+		@container pubs (width >= 620px) {
+			li {
+				grid-template-columns: 33px minmax(0, 1fr);
+				row-gap: 0;
+			}
+			.areas {
+				grid-area: 1 / 1 / span 2;
+				grid-auto-flow: row;
+				justify-content: stretch;
+				gap: 8px;
+				padding-top: 3px;
+			}
+			.what,
+			.in {
+				grid-column: 2;
+			}
+			.in {
+				margin-top: 6px;
+			}
+		}
 	}
 </style>

@@ -14,6 +14,8 @@
 	import { topics, topicsOf } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
+	import { say as words } from '../copy.js';
+	import Kinds from '../Kinds.svelte';
 	import { picName } from '#lib/people-kit/back.js';
 	import { bioOf, bioPieces } from '#lib/people-kit/bios.js';
 	import { say } from '#lib/people-kit/copy.js';
@@ -154,14 +156,18 @@
 	{/if}
 
 	{#if parts.length}
-		<section class="pubs" data-pubs aria-labelledby="pg-pubs">
+		<section class={['pubs', { long: parts.length > 1 }]} data-pubs aria-labelledby="pg-pubs">
 			<h2 class="h-sec" id="pg-pubs">{say.publications[lang]}</h2>
+			<!-- in a narrow window: a row that stays over a list of more than one kind -->
+			{#if parts.length > 1}
+				<Kinds label={t.pubKindsNav[lang]} items={parts.map((k) => ({ id: k.id, name: words.kinds[k.id][lang], full: t.pubKinds[k.id][lang] }))} />
+			{/if}
 			{#each parts as k (k.id)}
-				<section class="kind">
+				<section class="kind" id={k.id}>
 					<h3>{t.pubKinds[k.id][lang]}</h3>
 					{#each k.years as y (y.year)}
 						<div class="yeargroup">
-							<p class="yr">{y.year}</p>
+							<p class="yr" data-year={y.year}>{y.year}</p>
 							<ul>
 								{#each y.items as w (keyOf(w))}
 									{@const ids = topicsOf(w)}
@@ -381,6 +387,7 @@
 	}
 	.kind {
 		margin-top: 34px;
+		scroll-margin-top: calc(var(--head) + 16px);
 	}
 	.kind + .kind {
 		margin-top: 56px;
@@ -585,6 +592,40 @@
 		}
 		.facts > div {
 			grid-template-columns: 1fr;
+		}
+		/* The row of kinds (Kinds) heads a list of more than one and stays over it, with the year being read: what
+		   a link or the keyboard reaches stops under it (`--line`, the row's height) */
+		.pubs {
+			--line: 0px;
+		}
+		.pubs.long {
+			--line: 44px;
+		}
+		.pubs :global(a) {
+			scroll-margin-top: calc(var(--head) + var(--line) + 16px);
+		}
+		.kind {
+			scroll-margin-top: calc(var(--head) + var(--line) + 20px);
+		}
+		.pubs > :global(.kinds) {
+			margin-top: 18px;
+		}
+		.long > .kind:first-of-type {
+			margin-top: 28px;
+		}
+		/* where the years have a column of their own, it stays */
+		@container pubs (width >= 620px) {
+			.yr {
+				position: sticky;
+				top: calc(var(--head) + var(--line) + 1px);
+				align-self: start;
+			}
+		}
+	}
+	/* a phone held sideways: the row does not stay (Kinds) */
+	@media (max-width: 900px) and (max-height: 480px) {
+		.pubs.long {
+			--line: 0px;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

@@ -8,6 +8,13 @@ import { meta } from '../meta.js';
 import { U, clamp, gauss, loopAt, ring, rng, warm, type Scene } from '../types.js';
 
 const M = meta.renewable;
+/** The light on the roof with the film's brightness in it, 0 to 1: what drives the picture and the chart. */
+const lit = (light: number) => 0.3 + 0.5 * light;
+/** The film's sky is overcast from edge to edge. Under a full cover the ground takes a quarter of a clear
+ *  sky's sun (Kasten and Czeplak 1980: G / G_clear = 1 - 0.75 (N / 8)^3.4, N the oktas of cloud), so the
+ *  loop's mean light stands for that quarter, and the brighter and the darker moments for as much more or less. */
+const OVERCAST = 1 - 0.75 * (8 / 8) ** 3.4;
+const OF_CLEAR = OVERCAST / lit(M.light.reduce<number>((a, b) => a + b, 0) / M.light.length);
 const frag = `${HEAD}
 uniform sampler2D uMore; // red: pipes and borehole heads, green: the ground round each head, blue: the plant room
 uniform float uSun;
@@ -71,7 +78,7 @@ export const renewable: Scene = {
 				// The light on the roof is the film's: how bright its panels are in this frame of the loop,
 				// with the slower weather over it.
 				wander += -0.35 * wander * dt + 0.22 * Math.sqrt(0.7 * dt) * gauss(r);
-				sun = clamp(0.3 + 0.5 * loopAt(M.light, clip) + 0.16 * Math.sin(t * 0.23) + wander, 0.06, 1);
+				sun = clamp(lit(loopAt(M.light, clip)) + 0.16 * Math.sin(t * 0.23) + wander, 0.06, 1);
 				load = 0.5 + 0.17 * Math.sin(t * 0.47 + 1.1);
 				const surplus = sun - load;
 				ground += (clamp(surplus * 2.6, -1, 1) - ground) * (1 - Math.exp(-dt / 0.8));
@@ -87,18 +94,20 @@ export const renewable: Scene = {
 				}
 			},
 			reading(lang) {
-				const d = Math.round(Math.abs(sun - load) * 100);
+				// both in hundredths of a clear sky's sun
+				const got = Math.round(sun * OF_CLEAR * 100);
+				const d = Math.round(Math.abs(sun - load) * OF_CLEAR * 100);
 				const into = sun >= load;
 				return {
 					title: lang === 'ko' ? '지붕의 태양과 건물의 수요, 그 차이를 메우는 땅' : 'Sun on the roof, demand below, and the ground between them',
 					rows:
 						lang === 'ko'
 							? [
-									['지붕의 태양', `맑은 날의 ${Math.round(sun * 100)} %`],
+									['지붕의 태양', `맑은 날의 ${got} %`],
 									[into ? '땅으로 저장' : '땅에서 회수', `${d} %`]
 								]
 							: [
-									['Sun on the roof', `${Math.round(sun * 100)} % of clear sky`],
+									['Sun on the roof', `${got} % of clear sky`],
 									[into ? 'Into the ground' : 'Back from the ground', `${d} %`]
 								],
 					chart: { kind: 'pair', a: suns.values.slice(), b: loads.values.slice() }

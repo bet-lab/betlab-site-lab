@@ -51,7 +51,7 @@
 				{/each}
 			</div>
 			<div>
-				<span class="name">Contact</span>
+				<a class="name" href={site.to('contact/')}>Contact</a>
 				<ul>
 					{#each ways as w (w.id)}
 						<li><a href={site.to(w.path)}>{w.name}</a></li>

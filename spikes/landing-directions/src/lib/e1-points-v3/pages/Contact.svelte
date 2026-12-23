@@ -1,11 +1,14 @@
 <script lang="ts">
 	// One of the two ways to reach the lab. Both pages have the same frame: who the page is for,
 	// what the lab would like to know, and one button that opens a message with its subject set;
-	// beside it, the address. What the left column says is the page's own.
+	// beside it, the address. What the left column says is the page's own. In a narrow window what to
+	// send and the button come right after the introduction, and the address at the end.
+	import { MediaQuery } from 'svelte/reactivity';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
-	import { contact, news, study } from '#lib/site/facts.js';
+	import { news, study } from '#lib/site/facts.js';
 	import Mail from '#lib/site/Mail.svelte';
+	import Address from '../Address.svelte';
 	import { getSite } from '../context.js';
 	import Short from '../Short.svelte';
 	import { studyKo } from '../study.js';
@@ -19,6 +22,25 @@
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
 	const shared = news.filter((n) => /^collaborative research/i.test(n.title));
+
+	// In one column the address ends the page. The style sheet sends it there at once; when the page runs it moves
+	// there in the document too, so it is read where it is seen. It is moved, not drawn again: what has the focus or
+	// is selected in it stays so.
+	const oneColumn = new MediaQuery('(max-width: 900px)', false);
+	const whereSeen = (address: HTMLElement) => {
+		const beside = address.parentElement!;
+		const cols = beside.parentElement!;
+		$effect(() => {
+			const place = oneColumn.current ? cols : beside;
+			if (address.parentElement === place) return;
+			const focused = document.activeElement;
+			const chosen = getSelection();
+			const [from, fromAt, to, toAt] = [chosen?.anchorNode, chosen?.anchorOffset, chosen?.focusNode, chosen?.focusOffset];
+			place.append(address);
+			if (focused instanceof HTMLElement && address.contains(focused)) focused.focus({ preventScroll: true });
+			if (from && to && (address.contains(from) || address.contains(to))) chosen?.setBaseAndExtent(from, fromAt!, to, toAt!);
+		});
+	};
 </script>
 
 <svelte:head>
@@ -32,10 +54,23 @@
 </section>
 
 <div class="wrap cols">
+	<p class="intro"><Short text={way.id === 'students' ? s.intro : t.collabLead[lang]} /></p>
+
+	<aside>
+		<div class="write">
+			<h2 class="label">{t.include[lang]}</h2>
+			<ul class="ask">
+				{#each way.ask[lang] as line (line)}
+					<li><Short text={line} /></li>
+				{/each}
+			</ul>
+			<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e1v3-mail" />
+		</div>
+		<div class="address" {@attach whereSeen}><Address /></div>
+	</aside>
+
 	<div class="main">
 		{#if way.id === 'students'}
-			<p class="intro"><Short text={s.intro} /></p>
-
 			<section>
 				<h2>{t.fitHead[lang]}</h2>
 				<ul class="rows">
@@ -66,8 +101,6 @@
 				</dl>
 			</section>
 		{:else}
-			<p class="intro"><Short text={t.collabLead[lang]} /></p>
-
 			<section>
 				<h2>{t.recentWork[lang]}</h2>
 				<ul class="rows">
@@ -81,34 +114,6 @@
 			</section>
 		{/if}
 	</div>
-
-	<aside>
-		<h2 class="label">{t.include[lang]}</h2>
-		<ul class="ask">
-			{#each way.ask[lang] as line (line)}
-				<li><Short text={line} /></li>
-			{/each}
-		</ul>
-		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e1v3-mail" />
-		<dl>
-			<div id="e1v3-mail">
-				<dt>{t.email[lang]}</dt>
-				<dd><Mail class="link" /></dd>
-			</div>
-			<div>
-				<dt>{t.phone[lang]}</dt>
-				<dd><a class="link" href="tel:{contact.phone}">{contact.phone}</a></dd>
-			</div>
-			<div>
-				<dt>{t.visit[lang]}</dt>
-				<!-- lines break only between the parts of a name or an address, never inside one -->
-				<dd lang="en">
-					{#each contact.placeParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}<br />
-					{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}
-				</dd>
-			</div>
-		</dl>
-	</aside>
 </div>
 
 <section class="wrap else">
@@ -120,9 +125,6 @@
 </section>
 
 <style>
-	.unit {
-		white-space: nowrap;
-	}
 	.opening .label {
 		margin-bottom: 18px;
 		color: var(--amber);
@@ -133,16 +135,22 @@
 	.cols {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
-		gap: 48px clamp(40px, 7vw, 120px);
+		grid-template-rows: auto 1fr;
+		column-gap: clamp(40px, 7vw, 120px);
 		padding-top: 32px;
 		border-top: 1px dotted var(--rule);
 	}
 	.intro {
+		grid-area: 1 / 1;
 		max-width: 62ch;
 		font-size: 19px;
 		line-height: 1.62;
 		color: var(--soft);
 		text-wrap: pretty;
+	}
+	.main {
+		grid-area: 2 / 1;
+		min-width: 0;
 	}
 	.main section {
 		margin-top: clamp(40px, 5vw, 64px);
@@ -187,21 +195,16 @@
 		font-variant-numeric: tabular-nums;
 	}
 	aside {
+		grid-area: 1 / 2 / span 2;
 		position: sticky;
 		top: calc(var(--head) + 24px);
 		align-self: start;
-		padding: 24px 24px 26px;
-		border: 1px solid var(--rule-2);
-		background: var(--bg-2);
 	}
 	/* opened at the email row (where the button leads before the page runs: Mail's `before`), the column moves with
 	   the page: held under the head line, a column taller than a low window would leave the row below the window
 	   (an engine without `:has()` keeps it held) */
-	aside:has(#e1v3-mail:target) {
+	aside:has(:global(#e1v3-mail:target)) {
 		position: static;
-	}
-	#e1v3-mail {
-		scroll-margin-top: calc(var(--head) + 16px);
 	}
 	.ask {
 		margin: 14px 0 22px;
@@ -224,21 +227,8 @@
 		width: 100%;
 		justify-content: center;
 	}
-	aside dl {
+	.address {
 		margin-top: 26px;
-	}
-	aside dl div {
-		padding: 13px 0;
-		border-top: 1px dotted var(--rule);
-	}
-	aside dt {
-		font-size: 13.5px;
-		color: var(--ink-3);
-	}
-	aside dd {
-		margin-top: 3px;
-		font-size: 15.5px;
-		line-height: 1.5;
 	}
 	.else {
 		margin-top: clamp(72px, 9vw, 128px);
@@ -267,13 +257,49 @@
 	.else span {
 		color: var(--ink-2);
 	}
+	/* one column: the introduction, what to send and the button between two rules, the rest, the address */
 	@media (max-width: 900px) {
 		.cols,
 		.main dl div {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.cols {
+			grid-template-rows: none;
+		}
+		.intro,
+		.main {
+			grid-area: auto;
 		}
 		aside {
-			position: static;
+			display: contents;
+		}
+		.write {
+			margin-top: 36px;
+			padding-block: 22px 28px;
+			border-block: 1px dotted var(--rule);
+		}
+		.address {
+			order: 1;
+			margin-top: 48px;
+		}
+	}
+	/* an unfolded phone, a small tablet: the button beside the list, not a bar as wide as the page */
+	@media (min-width: 620.02px) and (max-width: 900px) {
+		.write {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			column-gap: 40px;
+			align-items: end;
+		}
+		.write h2 {
+			grid-column: 1 / -1;
+		}
+		.ask {
+			margin-bottom: 0;
+		}
+		aside :global(.btn) {
+			width: auto;
+			min-width: 272px;
 		}
 	}
 </style>

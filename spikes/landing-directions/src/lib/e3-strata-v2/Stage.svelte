@@ -5,7 +5,8 @@
 	// so that they stay on them. The motion runs only while the stage is on screen.
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
-	import { FRAMES, TALL, fit, focus, keep, media, ownMedia, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
+	import { rest } from './physics/sight.js';
+	import { FRAMES, fit, focus, keep, media, ownMedia, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -49,6 +50,8 @@
 
 	let back: HTMLCanvasElement | undefined = $state();
 	let front: HTMLCanvasElement | undefined = $state();
+	/** the photograph in its tall frame, shown where the box wants it (the style below decides) */
+	let upright: HTMLImageElement | undefined = $state();
 
 	/** a trial version that brings its own photograph (scenes.ts `trialPhoto`), with its focus and band */
 	const own = $derived(trial ? trialPhoto[id]?.[trial] : undefined);
@@ -71,13 +74,13 @@
 	const fV = $derived(fit(box.w, box.h, 'V', (own?.focus ?? focus[id]).V, band?.V));
 
 	const run: Attachment<HTMLElement> = (node) => {
-		if (!back || !front) return;
+		if (!back || !front || !upright) return;
 		const bc = back;
 		const fc = front;
+		const v = upright;
 		const bctx = bc.getContext('2d');
 		const fctx = fc.getContext('2d');
 		if (!bctx || !fctx) return;
-		const tall = matchMedia(TALL);
 		const calm = matchMedia('(prefers-reduced-motion: reduce)');
 		const air = id === 'open' || id === 'env';
 		let painter: Painter | undefined;
@@ -93,10 +96,15 @@
 		let W = 0;
 		let H = 0;
 
+		// whole px, never less than the stage: on a box of 390 × 491.48 the canvases would end a row of the screen's
+		// px above the photograph's foot
+		const whole = (x: number) => Math.max(1, Math.ceil(x - 0.01));
+
 		const size = () => {
-			const r = node.getBoundingClientRect();
-			W = Math.max(1, Math.round(r.width));
-			H = Math.max(1, Math.round(r.height));
+			// as it is laid out, whatever a transform further up makes of it on the screen
+			const s = getComputedStyle(node);
+			W = whole(parseFloat(s.width) || 0);
+			H = whole(parseFloat(s.height) || 0);
 			if (box.w !== W || box.h !== H) box = { w: W, h: H };
 			const d = devicePixelRatio || 1;
 			const bd = Math.min(d, air ? 1.25 : 2);
@@ -111,17 +119,26 @@
 		};
 
 		const make = () => {
-			const frame: FrameId = tall.matches ? 'V' : 'L';
 			const dpr = size();
-			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== `${layer}${trial}`) {
+			const frame: FrameId = getComputedStyle(v).display === 'none' ? 'L' : 'V';
+			const as = `${layer}${trial}`;
+			// in the other language a painter that can say its words in it goes on as it is
+			if (painter?.speak && made === frame && madeAs === as && madeIn !== site.lang) {
+				painter.speak(site.lang);
+				madeIn = site.lang;
+			}
+			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== as) {
 				painter?.dispose?.();
 				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, trial, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
-				madeAs = `${layer}${trial}`;
+				madeAs = as;
 			}
 			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : fV));
-			if (calm.matches) painter.still();
+			if (calm.matches) {
+				painter.still();
+				room = painter.room ?? Infinity;
+			}
 		};
 
 		const tick = (t: number) => {
@@ -148,6 +165,7 @@
 				cancelAnimationFrame(raf);
 				raf = 0;
 				last = 0;
+				rest(fc);
 			}
 		};
 
@@ -156,8 +174,9 @@
 			if (!gone && !painter && visible && (live || calm.matches)) make();
 		};
 		const seen = new IntersectionObserver(
-			([e]) => {
-				visible = e.isIntersecting;
+			(all) => {
+				// the last is how it is now (a busy page is told of several at once)
+				visible = all[all.length - 1].isIntersecting;
 				ready();
 				loop();
 			},
@@ -166,9 +185,10 @@
 		seen.observe(node);
 		let pending = 0;
 		const resized = new ResizeObserver(([e]) => {
-			if (gone) return;
-			const w = Math.round(e.contentRect.width);
-			const h = Math.round(e.contentRect.height);
+			// taken out of the page for a while (display: none): the canvases keep what they show
+			if (gone || !e.contentRect.width || !e.contentRect.height) return;
+			const w = whole(e.contentRect.width);
+			const h = whole(e.contentRect.height);
 			if (box.w !== w || box.h !== h) box = { w, h };
 			if (!painter) return;
 			cancelAnimationFrame(pending);
@@ -189,7 +209,7 @@
 		calm.addEventListener('change', onCalm);
 		// `live` changes come through the effect below
 		poke = () => {
-			// a page in the other language reuses the stage: the painter is made again in it
+			// a page in the other language reuses the stage: the painter goes on in it, or is made again
 			if (painter && (madeIn !== site.lang || madeAs !== `${layer}${trial}`)) make();
 			ready();
 			loop();
@@ -230,7 +250,8 @@
 		<img class="L" srcset={L.sky} {sizes} src={pic('sky-1200.webp')} alt="" width={FRAMES.L.w} height={FRAMES.L.h} loading={eager ? 'eager' : 'lazy'} decoding="async" />
 		<img class="V" src={pic('v-sky-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
 	</div>
-	<div class="ground" style:transform={rise}>
+	<!-- the photograph and the canvases share the painter's box (whole px), so that a drawing stays on what it is drawn on -->
+	<div class="ground" style:width={box.w ? `${box.w}px` : undefined} style:height={box.h ? `${box.h}px` : undefined} style:transform={rise}>
 		<canvas bind:this={back} class="back"></canvas>
 		<img
 			class="L"
@@ -244,7 +265,7 @@
 			fetchpriority={eager ? 'high' : undefined}
 			decoding="async"
 		/>
-		<img class="V" src={pic('v-fg-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
+		<img bind:this={upright} class="V" src={pic('v-fg-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
 		<canvas bind:this={front} class="front"></canvas>
 	</div>
 </div>
@@ -255,6 +276,7 @@
 		overflow: hidden;
 		background: var(--sky, #cdd8e3);
 		contain: paint;
+		container-type: size;
 	}
 	.sky,
 	.ground {
@@ -292,15 +314,19 @@
 	canvas {
 		pointer-events: none;
 	}
+	/* the tall photograph where the window is taller than wide, and the box is no wider than about its own height (scenes.ts
+	   `FrameId`): the picture above the words of a tablet held upright is a wide one, and the wide photograph fits it better */
 	@media (max-aspect-ratio: 1/1) {
-		.L {
-			display: none;
-		}
-		.V {
-			display: block;
-		}
-		.ground img {
-			object-position: var(--fv);
+		@container (max-aspect-ratio: 21/20) {
+			.L {
+				display: none;
+			}
+			.V {
+				display: block;
+			}
+			.ground img {
+				object-position: var(--fv);
+			}
 		}
 	}
 </style>

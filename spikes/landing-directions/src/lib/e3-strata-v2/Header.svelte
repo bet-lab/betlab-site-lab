@@ -326,7 +326,7 @@
 									<ul class="rows kinds">
 										{#each kinds as k (k.id)}
 											<li>
-												<a href="{site.to('publications/')}#{k.id}">
+												<a href={site.to(`publications/#${k.id}`)}>
 													<strong class="hover-u">{t.pubKinds[k.id][lang]}</strong>
 													{#if k.title}
 														<span class="when">{e3.newest[lang]} · {k.year}</span>
@@ -341,14 +341,14 @@
 										<p class="say">{joined(e3.toolsPanel[lang])}</p>
 										<p class="also">
 											<a class="act" href={site.to('software/')}>{t.allSoftware[lang]}</a>
-											<a class="act" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>
+											<a class="act" href={site.to('software/#datasets')}>{t.datasets[lang]}</a>
 										</p>
 									</div>
 									<ul class="rows tools" lang="en">
 										{#each repos as r (r.name)}
 											{@const about = ending(r.about)}
 											<li>
-												<a href="{site.to('software/')}#{toolId(r.name)}">
+												<a href={site.to(`software/#${toolId(r.name)}`)}>
 													<strong class="hover-u">{r.name}</strong>
 													<em>{about.head}<span class="nw">{about.end}</span></em>
 												</a>
@@ -378,7 +378,7 @@
 					{#if l === lang}
 						<b aria-current="true">{l.toUpperCase()}</b>
 					{:else}
-						<a href={addressOf(l, site.path) + site.langSearch} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
+						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
 							>{l.toUpperCase()}</a
 						>
 					{/if}
@@ -436,7 +436,7 @@
 					{#if l === lang}
 						<b aria-current="true">{l.toUpperCase()}</b>
 					{:else}
-						<a href={addressOf(l, site.path) + site.langSearch} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
+						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
 							>{l.toUpperCase()}</a
 						>
 					{/if}

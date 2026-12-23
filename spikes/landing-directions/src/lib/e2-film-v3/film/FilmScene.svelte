@@ -82,7 +82,7 @@
 	const focus = $derived.by<[number, number]>(() => {
 		// a trial version's own photograph has its own point of interest (the query is read in the browser)
 		void site.search;
-		return upright ? [0.5, 0.5] : def.focus;
+		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : def.focus;
 	});
 	/** The bare photograph stands until the canvas has drawn the reading over it. */
 	const shows = $derived(bare && !(failed || held || (standing && read >= 0.99)));

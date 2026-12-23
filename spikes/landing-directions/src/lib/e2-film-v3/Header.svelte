@@ -427,7 +427,7 @@
 						<ul class="list">
 							{#each kinds as k (k.id)}
 								<li>
-									<a href="{site.to('publications/')}#{k.id}">
+									<a href={site.to(`publications/#${k.id}`)}>
 										<strong>{t.pubKinds[k.id][lang]}</strong>
 										{#if k.title}
 											<span class="when">{say.latest[lang]} · <span class="num">{k.year}</span></span>
@@ -444,13 +444,13 @@
 							<p class="say"><Held text={say.toolsPanel[lang]} /></p>
 							<p class="also">
 								<a class="all" href={site.to('software/')}>{t.allSoftware[lang]}</a>
-								<a class="all" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>
+								<a class="all" href={site.to('software/#datasets')}>{t.datasets[lang]}</a>
 							</p>
 						</div>
 						<ul class="list tools" lang="en">
 							{#each repos as r (r.name)}
 								<li>
-									<a href="{site.to('software/')}#{toolId(r.name)}">
+									<a href={site.to(`software/#${toolId(r.name)}`)}>
 										<strong>{r.name}</strong>
 										<span class="about"><Held text={r.about} /></span>
 									</a>

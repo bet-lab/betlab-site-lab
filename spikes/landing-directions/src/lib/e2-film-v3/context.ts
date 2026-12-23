@@ -12,7 +12,8 @@ const address = resolve as unknown as (path: string) => string;
 
 export type Site = {
 	readonly lang: Lang;
-	/** The address of a page in the current language ('' is the landing). */
+	/** The address of a page in the current language ('' is the landing), with the versions and looks the open one asks
+	 *  for. The page may have a query or a part of its own ('publications/?area=…', 'software/#datasets'). */
 	to: (path?: string) => string;
 	/** The page under the root that is open, without the language ('research/', ''). */
 	readonly path: string;
@@ -39,9 +40,18 @@ export const OWN_ROOT = '/sites/betlab/e2-film-v3/media/';
  *  it takes its photograph, film, data textures and stills from OWN_ROOT. */
 export const OWN = 'own/';
 
-/** The address's trial versions of the film's scenes (`?open=`, `?ai=`, `?env=`): the site's
- *  own links do not carry them on. */
+/** The address's trial versions of the film's scenes (`?open=`, `?ai=`, `?env=`). */
 export const TRIALS = ['open', 'ai', 'env'] as const;
+/** What the site's own links carry on: those, how the panel stands and how the film is graded. */
+const CARRIED: readonly string[] = [...TRIALS, 'panel', 'tone'];
+/** The address of a page, with those of them that a query asks for. */
+export const withTrials = (lang: Lang, path: string, search: string) => {
+	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
+	const q = new URLSearchParams(own);
+	for (const [k, v] of new URLSearchParams(search)) if (CARRIED.includes(k)) q.set(k, v);
+	const s = q.toString();
+	return addressOf(lang, page) + (s ? `?${s}` : '') + part;
+};
 /** The trial versions a query asks for, as one string (equal strings: the same versions). */
 export const trialsOf = (search: string) => {
 	const q = new URLSearchParams(search);

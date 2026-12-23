@@ -1,0 +1,966 @@
+// The landing's ground as one building cut open (`?geo=z1`, scenes.ts `trialPhoto`): a plain office block on its
+// lawn, and then a vertical cut passes through it from the right and takes its front away, and the lawn before it.
+// What it leaves is the same building in section: rooms with their desks, a plant room in the basement, and beside
+// it boreholes going down into the ground. Then it runs, a winter and a summer in turn. In winter the ground's water,
+// barely warm, comes up the boreholes; the heat pump sends warm water up to the rooms, floor by floor from the lowest,
+// and what it has taken from the ground's water goes back down cold, so that the ground round the boreholes cools. In
+// summer it is the other way round: cool water goes up to the rooms, in the same order, and the heat it brings back
+// from them goes down into the ground, which warms. Between the two the pipes rest: the old season's colour goes out
+// of all of them, and out of the rooms, before the new one's sets out.
+//
+// Nothing here is drawn over the photograph but the readings. The stage's own picture is the closed building; the
+// plates hold the same picture cut open, plain, warm and cool (each equal to the others, px for px, where nothing
+// changes), and, clear elsewhere, its pipes with warm water in them and with cool, and its lawn, trees and roof in
+// winter. One more, `flow`, tells of each px of a pipe what it carries and when the water comes to it. This file
+// decides where and when each of them shows: the cut's edge from the camera the pictures were made to, the rooms from
+// their places in the building, the water by that map (lit-cells.ts), and the ground's temperature from the heat its
+// boreholes give and take (a line source each, summed). The year begins only when all of its plates are in: one
+// missing would leave the others telling another season.
+import type { FrameId, MakePainter, View } from '../scenes.js';
+import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
+import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
+import { lay, layLit, light, rolesOf, type Lit, type Sheet } from './lit-cells.js';
+import { watch } from './sight.js';
+
+type Pair = readonly [number, number];
+type Vec = readonly [number, number, number];
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = (v: number) => {
+	const t = clamp(v);
+	return t * t * (3 - 2 * t);
+};
+const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
+const frac = (x: number) => x - Math.floor(x);
+
+// ---- the camera: level, its lens shifted, so that every upright stands straight. Metres: x along the section, z
+// toward the viewer (the section is z = 0), y up. It gives px of the wide picture; the tall one is another window
+// of the same picture plane, at the same scale.
+const PHI = (25 * Math.PI) / 180;
+const [C, S] = [Math.cos(PHI), Math.sin(PHI)];
+const F = 2920;
+const EYE: Vec = [-12.2, 9, 38.4];
+const [PX, PY] = [1168, 505];
+const WIN: Record<FrameId, readonly [x: number, y: number, w: number, h: number]> = { L: [0, 0, 2336, 1752], V: [310, -250, 1817, 2272] };
+
+const seen = (x: number, y: number, z: number): Pair => {
+	const [dx, dy, dz] = [x - EYE[0], y - EYE[1], z - EYE[2]];
+	const d = dx * S - dz * C;
+	return [PX + (F * (dx * C + dz * S)) / d, PY - (F * dy) / d];
+};
+/** the place along the section (z = 0) that stands at a column of the picture */
+const along = (px: number) => {
+	const q = (px - PX) / F;
+	return EYE[0] + (EYE[2] * (S + q * C)) / (C - q * S);
+};
+
+// ---- the building
+const FLOOR = 3.6;
+const FLOORS = [0, 1, 2] as const;
+const BASE = -4.3;
+/** the front that is taken away stands this far before the section, and so high */
+const FRONT = 4.5;
+const HIGH = 11.3;
+const HOLES = [-1.9, -3.9, -5.9, -7.9, -9.9] as const;
+
+const quad = (x0: number, x1: number, y0: number, y1: number): Pair[] => [seen(x0, y0, 0), seen(x1, y0, 0), seen(x1, y1, 0), seen(x0, y1, 0)];
+/** each floor: the rooms on the left, with the side windows, and the stair; and the rooms on the right */
+const ROOMS = FLOORS.map((k) => {
+	const [a, b] = [FLOOR * k, FLOOR * k + 3.26];
+	return [
+		[quad(0.34, 7.1, a, b), [seen(0, a + 0.76, -12.05), seen(0, a + 0.76, -0.62), seen(0, a + 3.04, -0.62), seen(0, a + 3.04, -12.05)], quad(7.3, 11.3, a, b)],
+		[quad(11.5, 18.66, a, b)]
+	];
+});
+const PLANT = quad(0.34, 11.28, BASE, -0.34);
+const STORE = quad(11.52, 18.66, BASE, -0.34);
+const INDOORS = [...ROOMS.flat(2), PLANT, STORE];
+/** the ground's cut face, round the basement and on under it */
+const SOIL: readonly Pair[] = [seen(-34, -0.12, 0), seen(-0.04, -0.12, 0), seen(-0.04, BASE + 0.02, 0), seen(-0.37, BASE + 0.02, 0), seen(-0.37, BASE - 0.44, 0), seen(11.6, BASE - 0.44, 0), seen(11.6, -26, 0), seen(-34, -26, 0)];
+/** what is seen of the section: the building and the ground beside it (the shade of what stands falls on nothing else) */
+const SECTION: readonly (readonly Pair[])[] = [quad(0, 19, -0.1, 10.9), [seen(-34, -0.1, 0), seen(80, -0.1, 0), seen(80, -30, 0), seen(-34, -30, 0)]];
+
+// ---- the cut
+/** after the picture has come in whole, a moment of the plain building; then the cut passes; then a moment again */
+const WAIT = 0.8;
+const OPEN = 3.6;
+const REST = 0.4;
+const OPENED = WAIT + OPEN + REST;
+/** the cut is not quite square to the section, so that it leaves the building's side a strip at a time */
+const SKEW = 0.3;
+const LEAN = SKEW * FRONT;
+/** the plates and the photograph are the same picture above this row */
+const TOP = 256;
+/** the row the highest thing on the building's roof reaches */
+const ROOF = 296;
+
+/** 0–1: how the turf tears along the cut (z), slowly another way as the cut moves on (x) */
+const hash = (i: number, j: number) => {
+	const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+	return v - Math.floor(v);
+};
+const grain = (x: number, z: number) => {
+	const [i, j] = [Math.floor(x), Math.floor(z)];
+	const [a, b] = [ease(x - i), ease(z - j)];
+	const at = (n: number) => hash(i, j + n) + (hash(i + 1, j + n) - hash(i, j + n)) * a;
+	return at(0) + (at(1) - at(0)) * b;
+};
+/** A line across the lawn, torn by a few cm; and the broken edge of the turf and the soil under it, which stands out
+ *  before it by 10 to 20 cm. */
+type Torn = { edge: Pair[]; lip: Pair[] };
+const turf = (x0: number, z0: number, x1: number, z1: number): Torn => {
+	const [p, q] = [seen(x0, 0, z0), seen(x1, 0, z1)];
+	const n = clamp(Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6), 1, 240);
+	const out: Torn = { edge: [], lip: [] };
+	for (let i = 0; i <= n; i++) {
+		const z = z0 + ((z1 - z0) * i) / n;
+		const x = x0 + ((x1 - x0) * i) / n;
+		const at = x + (0.62 * grain(x * 0.45, z * 6) + 0.38 * grain(40 + x * 0.6, z * 17) - 0.5) * 0.085;
+		out.edge.push(seen(at, 0, z));
+		out.lip.push(seen(at + 0.09 + 0.09 * grain(80 + x * 0.5, z * 3.1) + 0.05 * grain(120 + x * 0.7, z * 13), -0.07, z));
+	}
+	return out;
+};
+
+/** the column of the building's far front corner */
+const SIDE = seen(19, 0, FRONT)[0];
+/** the cut across the lawn from the building's front to the viewer, down to well below the picture */
+const toViewer = (x: number) => turf(x, FRONT, x, EYE[2] - ((F * EYE[1]) / 2400 - (x - EYE[0]) * S) / C);
+const joined = (...parts: Torn[]): Torn => ({ edge: parts.flatMap((p) => p.edge), lip: parts.flatMap((p) => p.lip) });
+
+/** What still stands, in the picture, when the cut has come to `u` along the section: its edge down the front of the
+ *  building (then down its side) and out along the lawn to the viewer, right of which the section shows; and the
+ *  thickness seen at it, the wall's (none before the cut has come to the building) and the turf's. */
+const edgeAt = (u: number): { edge: Pair[]; wall?: Pair[]; lawn: Torn } => {
+	const near = u - LEAN;
+	if (near > 19) {
+		// before it reaches the building: only the lawn is cut, where the building does not hide it
+		const cut = turf(u, 0, near, FRONT);
+		const i = cut.edge.findIndex(([x]) => x >= SIDE);
+		const from = i < 0 ? cut.edge.length : i;
+		const top: Pair = i === 0 ? seen(u, 0.16, 0) : [SIDE, i < 0 ? seen(near, 0, FRONT)[1] : cut.edge[i][1]];
+		const lawn = joined({ edge: cut.edge.slice(from), lip: cut.lip.slice(from) }, toViewer(near));
+		return { edge: [[top[0], TOP], top, ...lawn.edge], lawn };
+	}
+	const [x, z] = near >= 0 ? [near, FRONT] : [0, clamp(u / SKEW, -1.6, FRONT)];
+	const foot = seen(x, 0, z);
+	const lawn = near < 0 ? joined(turf(Math.min(u, 0), Math.max(z, 0), near, FRONT), toViewer(near)) : toViewer(near);
+	// the front wall is seen from its outer side, and only its broken edge shows; the side wall's own end faces the viewer
+	const thick = near >= 0 ? 0.11 : 0.3;
+	const wall = u < 0 ? undefined : [seen(x, HIGH, z), seen(x + thick, HIGH, z), seen(x + thick, -0.02, z), seen(x, -0.02, z)];
+	return { edge: [[foot[0], TOP], foot, ...(u < 0 ? [seen(u, 0.16, 0)] : []), ...lawn.edge], wall, lawn };
+};
+
+// ---- a year: its winter and its summer, HALF s each. Seconds into each.
+const HALF = 8;
+/** as a season ends its colour goes out of all the pipes in so long, and out of all the rooms */
+const OFF = 0.9;
+const OFF_ROOM = 1.4;
+/** the season's own water sets out from the foot of the boreholes at this time, and the `flow` map counts from there */
+const LATE = 0.95;
+/** the seconds the map's 256 steps span; on its way the water is at the heat pump, and back at it from the rooms */
+const SPAN = 3.8;
+const AT_PUMP = 1.55;
+const BACK_HOME = 3.7;
+/** in summer the ground's water changes nothing that is seen, and the rooms' sets out from the heat pump without waiting for it */
+const EARLY = 1.4;
+/** the water goes back down to the ground once it has given its heat (winter), once the rooms' heat has come to it (summer) */
+const DOWNWARD = [LATE + AT_PUMP, LATE - EARLY + BACK_HOME] as const;
+/** each floor's rooms begin to change when the water has come to them, the lowest first; it takes so long, the air near
+ *  the ceiling first */
+const FILL = [2.5, 2.95, 3.4] as const;
+const ON = 1.15;
+/** the still (reduced motion): late in the first winter, every room warm */
+const STILL_T = 7.4;
+/** the heat drawn from the ground (winter) and put into it (summer): from … to. For the same load the ground takes
+ *  more than it gives, as the heat pump's own work goes in with it: (1 + 1/4) to (1 − 1/4) at a COP of 4 */
+const TAKE = [1.7, 7.95] as const;
+const GIVE = [3.7, 7.95] as const;
+/** °C outside: the mild day it begins on, the winter's, the summer's; of a room; of the ground before it is asked for anything */
+const MILD = 18;
+const COLD = -8;
+const HOT = 31;
+const WITHIN = 22;
+const UNDER = 15;
+/** °C by a borehole to a unit of the field below */
+const PER_Q = 0.74;
+
+type State = {
+	/** 0 winter, 1 summer */
+	d: 0 | 1;
+	/** 0–1: what is left of the season before, in the rooms */
+	old: number;
+	/** 0–1: how far each floor's rooms have come into this one (left with the stair, right), the plant room, the store */
+	rooms: Pair[];
+	plant: number;
+	store: number;
+	/** the winter outside: frost on the lawn and the roof, the trees bare */
+	frost: number;
+	/** °C outside */
+	air: number;
+};
+/** the year at t s after the building has opened */
+const yearAt = (t: number): State => {
+	const n = Math.floor(t / HALF);
+	const a = t - n * HALF;
+	const d = (n % 2) as 0 | 1;
+	const start = LATE - (d ? EARLY : 0);
+	const on = (k: number, late: number) => span(a, start + FILL[k] + late, start + FILL[k] + late + ON);
+	const plant = Math.max(OFF_ROOM - 0.1, start + AT_PUMP - 0.2);
+	const outside = ease(span(a, 0, d ? 2.4 : 2.2));
+	const [from, to] = [n ? (d ? COLD : HOT) : MILD, d ? HOT : COLD];
+	return {
+		d,
+		old: n ? 1 - ease(a / OFF_ROOM) : 0,
+		rooms: FLOORS.map((k) => [on(k, 0), on(k, 0.12)]),
+		plant: ease(span(a, plant, plant + 1)),
+		store: ease(span(a, plant + 0.4, plant + 1.4)),
+		frost: d ? 1 - outside : outside,
+		air: from + (to - from) * outside
+	};
+};
+
+// ---- the water (`flow`: red how late it comes, green where in the swell, blue in fifties what it is)
+/** up from the ground, down to it, out to the rooms, back from them */
+const DOWN = 2;
+const ROLES = 5;
+/** new water comes up over so long in a pipe, s; its front is so much brighter, and settles in so long */
+const COME = 0.5;
+const LEAD = 0.2;
+const SETTLE = 1.4;
+/** the slow swell along the water: s for one to pass, and how much of the colour stays between two */
+const SWELL = 2.6;
+const STAYS = 0.74;
+const HEAD = 0.2;
+
+// ---- the ground: the temperature round a line that gives or takes heat, q/4πk · E1(r²/4αt), for each borehole and
+// each time the heat was switched, summed. α in m² a second of the scene (a season is some eight of them).
+const ALPHA = 0.55;
+const e1 = (z: number) =>
+	z < 1
+		? -Math.log(z) - 0.57721566 + z * (0.99999193 + z * (-0.24991055 + z * (0.05519968 + z * (-0.00976004 + z * 0.00107857))))
+		: (Math.exp(-z) / z) * ((z * (z + 2.334733) + 0.250621) / (z * (z + 3.330657) + 1.681534));
+/** the switchings so far: when, and by how much the heat into the ground changed. The last six seasons; what the
+ *  oldest of them left has spread out, and is let go little by little, so that nothing jumps when it drops out */
+const switched = (t: number) => {
+	const n = Math.floor(t / HALF);
+	const out: Pair[] = [];
+	for (let k = Math.max(0, n - 5); k <= n; k++) {
+		const [[a, b], full] = k % 2 ? [GIVE, 1.25 / 0.75] : [TAKE, -1];
+		const q = n - k === 5 ? full * (1 - (t / HALF - n)) : full;
+		if (t > k * HALF + a) out.push([k * HALF + a, q]);
+		if (t > k * HALF + b) out.push([k * HALF + b, -q]);
+	}
+	return out;
+};
+/** the field at a place along the section, no nearer to a borehole than `least` */
+const fieldAt = (x: number, t: number, past: readonly Pair[], least: number) => {
+	let q = 0;
+	for (const h of HOLES) {
+		const r2 = Math.max(least, Math.abs(x - h)) ** 2;
+		for (const [at, dq] of past) q += dq * e1(r2 / (4 * ALPHA * Math.max(1e-3, t - at)));
+	}
+	return q;
+};
+const groundAt = (t: number) => UNDER + PER_Q * fieldAt(HOLES[0] + 0.35, t, switched(t), 0.14);
+const GX = 150;
+const GY = 40;
+/** the part of the wide picture the ground's field is worked out over */
+const FIELD = { x: 0, y: 1190, w: 1560, h: 860 };
+const COLS = Array.from({ length: GX }, (_, i) => along(FIELD.x + ((i + 0.5) / GX) * FIELD.w));
+/** how much of it a place takes: none at the lawn, all from some 3 m down; and it is let go under the basement */
+const DEPTH = Array.from({ length: GY }, (_, j) =>
+	COLS.map((x) => {
+		const d = (x - EYE[0]) * S + EYE[2] * C;
+		const y = EYE[1] - ((FIELD.y + ((j + 0.5) / GY) * FIELD.h - PY) * d) / F;
+		return ease((-0.5 - y) / 2.6) * ease((9.5 - x) / 8);
+	})
+);
+/** the field → how much of the season's plate shows: the cool one's, bluer than the soil by less, sooner and in full */
+const shade = (q: number, sign: 1 | -1) => (sign > 0 ? 0.88 : 0.97) * (1 - Math.exp(-Math.max(0, q - 0.02) / (sign > 0 ? 2.2 : 1.7)));
+/** m from a borehole within which what is seen of the field is even: its grout and the first of the soil */
+const BORE = 0.32;
+
+// ---- the readings: a name and under it its figure, in the type of the weather to come (prob-odds.ts)
+const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
+const NAME = (px: number) => `500 ${px}px ${FACE}`;
+const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
+const INK = 'rgba(23, 24, 27, 0.98)';
+const ON_WALL = 'rgba(23, 24, 27, 0.88)';
+const PAPER = 'rgba(255, 255, 255, 0.98)';
+/** the soft shade behind the words in the soil */
+const SHADE = 'rgba(22, 15, 10, 0.8)';
+/** the smallest a name and a figure go together, px, and the smallest a figure goes alone */
+const LEAST = [12, 15] as const;
+const ALONE = 12;
+/** px a reading keeps from the frame's edge */
+const EDGE = 8;
+const NAMES = { en: ['Outside', 'Inside', 'Ground'], ko: ['바깥', '실내', '땅속'] } as const;
+const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}°`;
+/** where they are, px of the wide picture: beside the top floor, over the neighbours' roofs; on the side wall of the top
+ *  floor's left room; by the first borehole, under the basement's foot or, where that is off the picture, beside it */
+const SKY = { right: 552, y: 432, low: 492 };
+const OVER_ROOF = { left: 566, right: 1100 };
+const WALL = { x: [1098, 1238], y: [463, 545] } as const;
+const BY_HOLE = [
+	{ x: [692, 1080], y: [1532, 1690] },
+	{ x: [676, 760], y: [1306, 1470] }
+] as const;
+
+/** the scene goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
+const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
+/** the box has kept its size for so long, s, before the plates are cut to it again */
+const SETTLED = 0.18;
+
+/** a canvas to work on, with its context; none, where the browser has no more to give */
+const sheetOf = (w: number, h: number, read = false): Sheet | undefined => {
+	if (typeof document === 'undefined') return;
+	const c = document.createElement('canvas');
+	[c.width, c.height] = [Math.max(1, w), Math.max(1, h)];
+	const x = c.getContext('2d', { willReadFrequently: read });
+	if (x) return { c, x };
+	c.width = c.height = 1;
+};
+/** their memory given back, at once rather than when they are collected */
+const drop = (...all: (Sheet | undefined)[]) => {
+	for (const s of all) if (s) s.c.width = s.c.height = 1;
+};
+
+type Box = { x: number; y: number; w: number; h: number };
+/** All that is made for one size of the box: each plate at the size it is drawn at, so that a frame only copies it; the
+ *  pipes' px; and the picture without them as it was last put together. */
+type Kit = {
+	/** canvas px to a px of the wide picture, and where its corner lies; and the box it was made for */
+	k: number;
+	ox: number;
+	oy: number;
+	of: string;
+	/** the part of the canvas each is needed in: under TOP (open), the building and the ground beside it (the seasons),
+	 *  the lawn with what stands on it and the roof (frost) */
+	whole: Box;
+	part: Box;
+	lawn: Box;
+	/** open, warm, cool, frost; and which file each was cut from */
+	cuts: (Sheet | undefined)[];
+	from: string[];
+	lit?: Lit;
+	litFrom: string;
+	/** where the pipes' px begin, px from the canvas's top */
+	top: number;
+	held?: Sheet;
+	mask?: Sheet;
+};
+type Word = { i: 0 | 1 | 2; x: number; base: number; align: 'left' | 'right' | 'center'; px: number; name: number; ink: string };
+
+export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) => {
+	let lang = first;
+	const canvas = ctx.canvas;
+	const me = claimAI(canvas);
+	const active = () => ownsAI(canvas, me);
+	const [wx, wy, ww] = WIN[frame];
+	let view: View | undefined;
+	/** s since the scene came in whole, and s the water has run */
+	let clock = CLOCKS.get(canvas) ?? 0;
+	let run = clock;
+	let calm = false;
+	let drawn = '';
+	/** what the picture without its water was last put together for */
+	let composed = '';
+	/** 0–1: a painter that takes the scene over on its way (a turn of the screen) lets its pictures in over a moment */
+	let glow = clock > WAIT ? 0 : 1;
+
+	const again = () => {
+		drawn = '';
+		if (calm) pump();
+		else draw();
+	};
+	const plate = (part: string) => makePlate(frame, 'renew-one', part, active, again);
+	/** open, warm, cool, frost */
+	const plates = ['open', 'warm', 'cool', 'frost'].map(plate);
+	const waters = ['pipe', 'chill'].map(plate);
+	const flow = plate('flow');
+	const photo = stagePhoto(canvas, frame, 'renew-one', active, again);
+
+	let kit: Kit | undefined;
+	/** what was made for the box before this one: its picture, stretched, stands until this one's is there */
+	let was: Kit | undefined;
+	let settle = 0;
+	/** the browser had no canvas to give: the photograph stands alone, and they are asked for again when the box changes */
+	let short = false;
+	const ground = sheetOf(GX, GY);
+	const field = ground?.x.createImageData(GX, GY);
+	let words: Word[] | undefined;
+	/** how far the building may go up before a reading or the roof meets the frame's edge */
+	let room = Infinity;
+
+	const free = (t: Kit | undefined) => {
+		if (!t) return;
+		drop(...t.cuts, t.lit?.sheet, t.held, t.mask);
+		t.cuts = [];
+	};
+	const place = (v: View) => {
+		const dpr = scaleOf(canvas, v);
+		const [W, H] = [canvas.width, canvas.height];
+		const of = [W, H, v.ox, v.oy, v.dw].join();
+		if (kit?.of === of) return;
+		if (kit?.held && kit.lit) {
+			free(was);
+			drop(...kit.cuts, kit.mask);
+			kit.cuts = [];
+			was = kit;
+		} else free(kit);
+		const k = (v.dw / ww) * dpr;
+		const [ox, oy] = [v.ox * dpr - wx * k, v.oy * dpr - wy * k];
+		const box = (y0: number, x1: number, y1: number): Box => {
+			const [y, w] = [clamp(Math.floor(oy + y0 * k), 0, H), clamp(Math.ceil(ox + x1 * k), 0, W)];
+			return { x: 0, y, w, h: Math.max(0, clamp(Math.ceil(oy + y1 * k), 0, H) - y) };
+		};
+		kit = { k, ox, oy, of, whole: box(TOP, 9999, 9999), part: box(380, 1920, 9999), lawn: box(ROOF, 9999, 1300), cuts: [], from: [], litFrom: '', top: 0 };
+		settle = was ? SETTLED : 0;
+		short = false;
+	};
+
+	/** the pipes' px as the box and their pictures now are, a step at a time */
+	function* litSteps(t: Kit, v: View, from: string): Generator<void, void> {
+		const { y: top, w, h } = t.part;
+		const read = sheetOf(w, h, true);
+		if (!read) {
+			short = true;
+			return;
+		}
+		const dpr = scaleOf(canvas, v);
+		/** a picture's px as they lie on the canvas; of the map, a place's own numbers, never a mixture of two places' */
+		const look = (im: HTMLImageElement, own = false) => {
+			read.x.imageSmoothingEnabled = !own;
+			read.x.imageSmoothingQuality = 'high';
+			read.x.clearRect(0, 0, w, h);
+			read.x.drawImage(im, v.ox * dpr, v.oy * dpr - top, v.dw * dpr, v.dh * dpr);
+			return read.x.getImageData(0, 0, w, h).data;
+		};
+		try {
+			const map = look(flow.img()!, true);
+			yield;
+			const warm = look(waters[0].img()!);
+			yield;
+			const cool = look(waters[1].img()!);
+			yield;
+			const lit = layLit(w, h, rolesOf(map, warm, cool), 1, ROLES - 1, map, warm, cool, (a, b) => sheetOf(a, b, true));
+			if (!lit) {
+				short = true;
+				return;
+			}
+			drop(t.lit?.sheet);
+			t.lit = lit;
+			t.litFrom = from;
+			t.top = top;
+		} finally {
+			drop(read);
+		}
+	}
+	let making: { from: string; on: Generator<void, void> } | undefined;
+
+	/** The next piece that is still to be made for this box, or to be made again from a larger file; whether there was one.
+	 *  Each takes about as long as a frame has: no more than one is made in a frame. */
+	const step = (): boolean => {
+		const [t, v] = [kit, view];
+		if (!t || !v || short || t.whole.w < 1 || t.part.h < 1) return false;
+		for (const [i, p] of plates.entries()) {
+			const img = p.img();
+			if (!img || t.from[i] === img.src) continue;
+			const b = i === 0 ? t.whole : i === 3 ? t.lawn : t.part;
+			const s = (t.cuts[i] ??= sheetOf(b.w, b.h));
+			if (!s) {
+				short = true;
+				return false;
+			}
+			const dpr = scaleOf(canvas, v);
+			s.x.imageSmoothingQuality = 'high';
+			s.x.clearRect(0, 0, b.w, b.h);
+			s.x.drawImage(img, v.ox * dpr - b.x, v.oy * dpr - b.y, v.dw * dpr, v.dh * dpr);
+			t.from[i] = img.src;
+			drawn = composed = '';
+			return true;
+		}
+		const imgs = [...waters, flow].map((p) => p.img());
+		if (imgs.some((im) => !im)) return false;
+		const from = [t.of, ...imgs.map((im) => im!.src)].join();
+		if (t.litFrom === from) return false;
+		if (making?.from !== from) {
+			making?.on.return();
+			making = { from, on: litSteps(t, v, from) };
+		}
+		if (making.on.next().done) {
+			making = undefined;
+			drawn = '';
+		}
+		return true;
+	};
+	/** what the building opens on is there; and all that its year is made of, for this box */
+	const opens = () => !!plates[0].img() && photo() && !short;
+	const turns = () => !!kit && !short && [0, 1, 2, 3].every((i) => kit!.from[i]) && !!kit.lit;
+
+	const trace = (to: CanvasRenderingContext2D, p: readonly Pair[]) => p.forEach(([x, y], i) => to[i ? 'lineTo' : 'moveTo'](x, y));
+	const fill = (to: CanvasRenderingContext2D, shapes: readonly (readonly Pair[])[]) => {
+		to.beginPath();
+		for (const p of shapes) {
+			trace(to, p);
+			to.closePath();
+		}
+		to.fill();
+	};
+	/** rooms so far into their season, 0–1: from the ceiling down */
+	const come = (to: CanvasRenderingContext2D, shapes: readonly (readonly Pair[])[], s: number) => {
+		if (s <= 0) return;
+		if (s >= 1) to.fillStyle = '#000';
+		else {
+			const ys = shapes[0].map(([, y]) => y);
+			const g = to.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys));
+			for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `rgba(0, 0, 0, ${ease(s * 1.9 - (0.9 * i) / 6).toFixed(3)})`);
+			to.fillStyle = g;
+		}
+		fill(to, shapes);
+	};
+
+	/** the ground's field at t, as the warm plate's share or the cool one's; whether any of it shows */
+	const heat = (t: number, past: readonly Pair[], sign: 1 | -1) => {
+		if (!ground || !field || !past.length) return false;
+		let most = 0;
+		const line = COLS.map((x) => {
+			const s = shade(sign * fieldAt(x, t, past, BORE), sign);
+			most = Math.max(most, s);
+			return s;
+		});
+		if (most < 0.004) return false;
+		for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) field.data[(j * GX + i) * 4 + 3] = 255 * line[i] * DEPTH[j][i];
+		ground.x.putImageData(field, 0, 0);
+		return true;
+	};
+
+	/** the building as it is at t, without the water in its pipes: the winter outside, the cooled rooms and ground, the
+	 *  warmed ones */
+	const compose = (n: Kit, y: State, t: number) => {
+		const [{ whole, part, lawn, k, ox, oy }, [open, , , frost]] = [n, n.cuts];
+		const held = (n.held ??= sheetOf(whole.w, whole.h));
+		const mask = (n.mask ??= sheetOf(part.w, part.h));
+		if (!held || !mask || !open) return (short = true);
+		const on = held.x;
+		on.globalAlpha = 1;
+		on.drawImage(open.c, 0, 0);
+		if (y.frost > 0.004 && frost) {
+			on.globalAlpha = y.frost;
+			on.drawImage(frost.c, lawn.x - whole.x, lawn.y - whole.y);
+			on.globalAlpha = 1;
+		}
+		const past = switched(t);
+		// the cool first: where both show, in the ground, the warmer lies nearer to the boreholes
+		for (const p of [1, 0] as const) {
+			const soil = heat(t, past, p ? -1 : 1);
+			const now = p === y.d;
+			if (!soil && !(now ? y.plant || y.rooms[0][0] : y.old > 0.004)) continue;
+			const to = mask.x;
+			to.setTransform(1, 0, 0, 1, 0, 0);
+			to.globalCompositeOperation = 'source-over';
+			to.globalAlpha = 1;
+			to.clearRect(0, 0, part.w, part.h);
+			to.setTransform(k, 0, 0, k, ox - part.x, oy - part.y);
+			if (soil) {
+				to.save();
+				to.beginPath();
+				trace(to, SOIL);
+				to.closePath();
+				to.clip();
+				// soft as it is, it needs no better than the plainest smoothing, and the best costs many times as much
+				to.imageSmoothingQuality = 'low';
+				to.drawImage(ground!.c, FIELD.x, FIELD.y, FIELD.w, FIELD.h);
+				to.restore();
+			}
+			to.fillStyle = '#000';
+			if (now) {
+				ROOMS.forEach((r, i) => r.forEach((side, j) => come(to, side, y.rooms[i][j])));
+				to.fillStyle = '#000';
+				for (const [q, a] of [[PLANT, y.plant], [STORE, y.store]] as const) {
+					to.globalAlpha = a;
+					fill(to, [q]);
+				}
+			} else {
+				to.globalAlpha = y.old;
+				fill(to, INDOORS);
+			}
+			to.globalAlpha = 1;
+			to.globalCompositeOperation = 'source-in';
+			to.setTransform(1, 0, 0, 1, 0, 0);
+			to.drawImage(n.cuts[p ? 2 : 1]!.c, 0, 0);
+			on.drawImage(mask.c, part.x - whole.x, part.y - whole.y);
+		}
+	};
+
+	// this frame's tables: how much of the warm picture a px of a pipe has, and how much of the cool one, by what it
+	// carries and how late the water comes to it (256 × the one + the map's steps); and how strong the swell is so far along
+	const strong = [new Float32Array(256 * ROLES), new Float32Array(256 * ROLES)];
+	const swellAt = new Float32Array(256);
+	const water = (lit: Lit, t: number) => {
+		const n = Math.floor(t / HALF);
+		const a = t - n * HALF;
+		const d = n % 2;
+		const old = n ? glow * (1 - ease(a / OFF)) : 0;
+		const rise = (u: number) => glow * ease(u / COME) * (1 + LEAD * (1 - ease((u - COME) / SETTLE)));
+		for (let i = 0; i < 256; i++) {
+			const late = (i / 255) * SPAN;
+			for (let role = 1; role < ROLES; role++) {
+				// winter's own water is the warm one and summer's the cool, but on the way down to the ground the other's
+				const own = role === DOWN ? 1 - d : d;
+				const u = role === DOWN ? a - DOWNWARD[d] - late : a - LATE - late + (d && role > DOWN ? EARLY : 0);
+				strong[own][256 * role + i] = rise(u);
+				strong[1 - own][256 * role + i] = old;
+			}
+			const x = frac(run / SWELL - i / 256);
+			swellAt[i] = STAYS + (1 - STAYS) * (x < HEAD ? ease(x / HEAD) : 1 - ease((x - HEAD) / (1 - HEAD)));
+		}
+		light(lit, strong[0], strong[1], swellAt);
+	};
+
+	/** where each reading stands in this box, and how large; one that finds no room is left out rather than cut */
+	const readings = (v: View): Word[] => {
+		const gap = clamp(v.W * 0.014, 8, 14);
+		const [X, Y] = [(px: number) => v.ox + ((px - wx) / ww) * v.dw, (px: number) => v.oy + ((px - wy) / ww) * v.dw];
+		const [most, small] = [Math.round(clamp(v.W * 0.031, 22, 34)), v.W < 370 ? 12 : v.W < 520 ? 13 : 15];
+		const long = (font: string, all: readonly string[]) => {
+			ctx.font = font;
+			return Math.max(...all.map((s) => ctx.measureText(s).width));
+		};
+		const tall = (px: number, name: number) => (name ? Math.round(px * 0.98 + 2) + name * 0.76 : px * 0.74);
+		/** the largest that goes into so much room, with its name or, in too little, the figure alone */
+		const fit = (i: 0 | 1 | 2, figures: readonly number[], w: number, h: number, from = most) => {
+			const f = figures.map(degrees);
+			for (let px = from; px >= LEAST[1]; px--)
+				for (let name = Math.min(small, Math.max(LEAST[0], Math.round(px * 0.6))); name >= LEAST[0]; name--)
+					if (tall(px, name) <= h && long(FIGURE(px), f) <= w && long(NAME(name), [NAMES[lang][i]]) <= w) return { px, name };
+			for (let px = from; px >= ALONE; px--) if (tall(px, 0) <= h && long(FIGURE(px), f) <= w) return { px, name: 0 };
+		};
+		const out: Word[] = [];
+		const air = [COLD, HOT, 28];
+		let high = Y(ROOF) - 4;
+		let side = Infinity;
+		// outside: beside the building; where the sky there is too narrow, over the end of its roof
+		const beside = X(SKY.right) - gap;
+		const top = Math.max(2, Y(TOP - 60));
+		let o = fit(0, air, beside - EDGE, Y(SKY.low) - top);
+		if (o?.name && o.px >= 22) {
+			const base = clamp(Y(SKY.y), top + tall(o.px, o.name), Y(SKY.low));
+			out.push({ i: 0, x: beside, base, align: 'right', ...o, ink: INK });
+			high = Math.min(high, base - tall(o.px, o.name) - 4);
+			side = beside - Math.max(long(NAME(o.name), [NAMES[lang][0]]), long(FIGURE(o.px), air.map(degrees)));
+		} else {
+			const [x, base] = [Math.max(EDGE, X(OVER_ROOF.left)), Y(ROOF) - gap];
+			o = fit(0, air, X(OVER_ROOF.right) - x, base - 3);
+			if (o) {
+				out.push({ i: 0, x, base, align: 'left', ...o, ink: INK });
+				high = base - tall(o.px, o.name) - 4;
+				side = x;
+			}
+		}
+		const like = o?.px ?? most;
+		// inside: on the wall of its room, where all of that is in the picture
+		const [x0, x1, y0, y1] = [...WALL.x.map(X), ...WALL.y.map(Y)];
+		const r = x0 > EDGE && x1 < v.W - EDGE && y0 > 2 ? fit(1, [WITHIN], (x1 - x0) * 0.8, (y1 - y0) * 0.86, like) : undefined;
+		if (r) out.push({ i: 1, x: (x0 + x1) / 2, base: (y0 + y1) / 2 + tall(r.px, r.name) / 2, align: 'center', ...r, ink: ON_WALL });
+		// the ground's
+		for (const { x, y } of BY_HOLE) {
+			const [left, right, a, b] = [Math.max(EDGE, X(x[0])), Math.min(v.W - EDGE, X(x[1])), Y(y[0]), Math.min(v.H - EDGE, Y(y[1]))];
+			const g = fit(2, [UNDER, 28], right - left, b - a, like);
+			if (!g || (!g.name && y !== BY_HOLE[1].y)) continue;
+			out.push({ i: 2, x: left, base: Math.min(b, a + tall(g.px, g.name) + (b - a - tall(g.px, g.name)) * 0.35), align: 'left', ...g, ink: PAPER });
+			break;
+		}
+		// going up, the stage grows from the middle of its top: the words and the roof stay under its edge, the words off its sides
+		const half = v.W / 2;
+		room = Math.max(0, Math.min(high, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
+		return out;
+	};
+	const speak = (air: number, soil: number, indoors: number) => {
+		if (!view) return;
+		words ??= readings(view);
+		const dpr = scaleOf(canvas, view);
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		ctx.textBaseline = 'alphabetic';
+		for (const { i, x, base, align, px, name, ink } of words) {
+			const a = i ? indoors : 1;
+			if (a < 0.01) continue;
+			ctx.globalAlpha = a;
+			ctx.fillStyle = ink;
+			ctx.textAlign = align;
+			ctx.shadowColor = i === 2 ? SHADE : 'transparent';
+			ctx.shadowBlur = i === 2 ? px * 0.5 * dpr : 0;
+			ctx.font = FIGURE(px);
+			// in the middle of a wall the sign hangs a little over: the two figures are what is seen there
+			ctx.fillText(degrees(Math.round([air, WITHIN, soil][i])), x + (align === 'center' ? px * 0.09 : 0), base);
+			if (!name) continue;
+			ctx.font = NAME(name);
+			ctx.fillText(NAMES[lang][i], x, base - Math.round(px * 0.98 + 2));
+		}
+		ctx.shadowColor = 'transparent';
+		ctx.shadowBlur = 0;
+	};
+
+	/** The soil the turf's edge is made of, and the concrete of the walls: pieces of the open picture, of the height they are
+	 *  drawn at, laid side by side and mirrored so that they join. */
+	const stuffs: { of?: string; soil?: CanvasPattern | null; wall?: CanvasPattern | null } = {};
+	const stuff = (img: HTMLImageElement) => {
+		if (stuffs.of === img.src) return stuffs;
+		const scale = img.naturalWidth / ww;
+		const piece = (x: number, y: number, w: number, h: number) => {
+			const s = sheetOf(2 * w, 2 * h);
+			if (!s) return null;
+			for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+				s.x.setTransform(i ? -1 : 1, 0, 0, j ? -1 : 1, i ? 2 * w : 0, j ? 2 * h : 0);
+				s.x.drawImage(img, (x - wx) * scale, (y - wy) * scale, w * scale, h * scale, 0, 0, w, h);
+			}
+			return ctx.createPattern(s.c, 'repeat');
+		};
+		return Object.assign(stuffs, { of: img.src, soil: piece(1940, 1050, 170, 26), wall: piece(1242, 700, 20, 150) });
+	};
+
+	/** the cut on its way, p of 1: right of its edge the section, and at the edge what the wall and the turf are made of */
+	const opening = (t: Kit, img: HTMLImageElement, p: number, base: () => void) => {
+		const { k, ox, oy } = t;
+		// from past the box's right side to past the foot of its left one
+		const [xr, xl, yb] = [(canvas.width - ox) / k, -ox / k, (canvas.height - oy) / k];
+		const far = PX - (F * S) / C;
+		const end = Math.min(700, far + ((xl - far) * 735) / Math.max(735, yb - PY)) - 110;
+		// nearly even, so that the building itself takes its time
+		const go = p < 0.5 ? 0.5 * (2 * p) ** 1.25 : 1 - 0.5 * (2 - 2 * p) ** 1.25;
+		const { edge, wall, lawn } = edgeAt(along(xr + 40 + (end - xr - 40) * go));
+		ctx.save();
+		ctx.setTransform(k, 0, 0, k, ox, oy);
+		ctx.beginPath();
+		trace(ctx, [...edge, [9999, 9999], [9999, TOP]]);
+		ctx.closePath();
+		ctx.clip();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		base();
+		// what still stands keeps the daylight off the section close behind it
+		ctx.setTransform(k, 0, 0, k, ox, oy);
+		ctx.save();
+		ctx.beginPath();
+		for (const q of SECTION) {
+			trace(ctx, q);
+			ctx.closePath();
+		}
+		ctx.clip();
+		ctx.lineJoin = 'round';
+		// black alone: of any other colour, so faint, only the rounding would be left
+		ctx.strokeStyle = '#000';
+		const fade = 1 - ease(span(p, 0.86, 1));
+		ctx.beginPath();
+		trace(ctx, edge.filter((_, i) => i < 4 || i === edge.length - 1 || i % 5 === 0));
+		ctx.globalAlpha = 0.027 * fade * glow;
+		for (let i = 0; i < 28; i++) {
+			ctx.lineWidth = 3 + 0.24 * i * i;
+			ctx.stroke();
+		}
+		ctx.restore();
+		// the thickness of it: the turf's roots and the soil they hold, then the wall's own concrete
+		const { soil, wall: concrete } = stuff(img);
+		const band = (shape: readonly Pair[], made: CanvasPattern | null | undefined, plain: string, at: Pair) => {
+			ctx.save();
+			ctx.beginPath();
+			trace(ctx, shape);
+			ctx.closePath();
+			ctx.clip();
+			// it moves with the edge
+			ctx.translate(...at);
+			ctx.fillStyle = made ?? plain;
+			ctx.fillRect(-4000, -4000, 8000, 8000);
+			ctx.translate(-at[0], -at[1]);
+			return () => ctx.restore();
+		};
+		const line = (p: readonly Pair[], wide: number, ink: string) => {
+			ctx.beginPath();
+			trace(ctx, p);
+			ctx.lineWidth = wide;
+			ctx.strokeStyle = ink;
+			ctx.stroke();
+		};
+		ctx.lineJoin = 'round';
+		ctx.globalAlpha = glow;
+		if (lawn.edge.length > 1) {
+			const done = band([...lawn.edge, ...[...lawn.lip].reverse()], soil, '#4a3f35', lawn.edge[0]);
+			// dark under the grass, and again where it breaks off
+			line(lawn.edge, 5, 'rgba(18, 13, 8, 0.42)');
+			line(lawn.edge, 2.4, 'rgba(18, 13, 8, 0.5)');
+			line(lawn.lip, 3.2, 'rgba(18, 13, 8, 0.34)');
+			done();
+		}
+		if (wall) {
+			const done = band(wall, concrete, '#c4c3bd', wall[0]);
+			line([wall[0], wall[3]], 2.2, 'rgba(255, 255, 252, 0.4)');
+			line([wall[1], wall[2]], 2.6, 'rgba(30, 32, 34, 0.42)');
+			done();
+		}
+		ctx.restore();
+	};
+
+	const draw = () => {
+		if (!active() || !view) return;
+		const at = calm ? OPENED + STILL_T : clock;
+		const p = span(at, WAIT, WAIT + OPEN);
+		const t = at - OPENED;
+		const img = opens() ? plates[0].img() : undefined;
+		const n = kit;
+		const ready = turns();
+		const y = p >= 1 && t > 0 && (ready || was) ? yearAt(t) : undefined;
+		// the same picture as the one that is up: nothing to do
+		const now = !photo() ? 'none' : p <= 0 || !img || !n ? 'closed' : p < 1 ? `cut ${p}` : y ? '' : `open ${glow} ${span(at, WAIT + OPEN, OPENED)}`;
+		if (now && now === drawn) return;
+		drawn = now;
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.globalAlpha = 1;
+		ctx.clearRect(0, 0, canvas.width, canvas.height);
+		const base = () => {
+			const cut = n?.from[0] ? n.cuts[0] : undefined;
+			ctx.globalAlpha = glow;
+			if (cut) ctx.drawImage(cut.c, n!.whole.x, n!.whole.y);
+			else if (img && n) {
+				// the box has just changed: straight from the file, until it is cut to it again
+				const dpr = scaleOf(canvas, view!);
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(0, n.whole.y, canvas.width, canvas.height);
+				ctx.clip();
+				ctx.imageSmoothingQuality = 'low';
+				ctx.drawImage(img, view!.ox * dpr, view!.oy * dpr, view!.dw * dpr, view!.dh * dpr);
+				ctx.restore();
+			}
+			ctx.globalAlpha = 1;
+		};
+		if (now !== 'none' && now !== 'closed' && img && n) {
+			if (p < 1) opening(n, img, p, base);
+			else if (y && ready) {
+				// The rooms and the frost as often as they change; the ground, slow, a dozen times a second.
+				const state = [Math.round(t * 12), y.old, ...y.rooms.flat(), y.plant, y.store, y.frost].map((q) => q.toFixed(3)).join();
+				if (state !== composed || !n.held) {
+					compose(n, y, t);
+					composed = state;
+					free(was);
+					was = undefined;
+				}
+				if (short) base();
+				else {
+					ctx.globalAlpha = glow;
+					ctx.drawImage(n.held!.c, n.whole.x, n.whole.y);
+					ctx.globalAlpha = 1;
+					water(n.lit!, t);
+					lay(ctx, n.lit!, n.top);
+				}
+			} else {
+				base();
+				if (y && was?.held && was.lit) {
+					const s = n.k / was.k;
+					ctx.setTransform(s, 0, 0, s, n.ox - was.ox * s, n.oy - was.oy * s);
+					ctx.globalAlpha = glow;
+					ctx.drawImage(was.held.c, was.whole.x, was.whole.y);
+					ctx.globalAlpha = 1;
+					lay(ctx, was.lit, was.top);
+				}
+			}
+		}
+		if (now !== 'none') speak(y ? y.air : MILD, y ? groundAt(t) : UNDER, now === 'closed' ? 0 : (calm ? 1 : ease(span(at, WAIT + OPEN, OPENED))) * glow);
+		ctx.restore();
+	};
+
+	/** the still: all it is made of, a piece a frame, and then the picture */
+	let pumping = 0;
+	const pump = () => {
+		if (pumping || !calm || !active()) return;
+		const more = step();
+		draw();
+		if (more)
+			pumping = requestAnimationFrame(() => {
+				pumping = 0;
+				pump();
+			});
+	};
+
+	/** on the landing the picture comes in band by band (Landing.svelte): 1 it is in whole, 0 none of it is, −1 on its
+	 *  way; on an area's own page it is there from the start */
+	const holder = canvas.closest?.('.frame') as HTMLElement | null;
+	const shown = () => {
+		const clip = holder?.style.clipPath;
+		if (!clip || clip === 'none') return 1;
+		return [...clip.matchAll(/(-?[\d.]+)% [\d.]+%/g)].some((m) => +m[1] < 99.9) ? -1 : 0;
+	};
+	/** left for a while, the building stands closed again, and opens when it is next seen */
+	const eye = watch(canvas);
+
+	/** a reading drawn before its face has come in is drawn again in it */
+	const faces = () => {
+		if (typeof document === 'undefined') return;
+		for (const f of [NAME(15), FIGURE(22), FIGURE(30)])
+			document.fonts?.load(f, `−0123456789° ${NAMES[lang].join('')}`).then(
+				() => {
+					if (!active()) return;
+					words = undefined;
+					again();
+				},
+				() => {}
+			);
+	};
+	faces();
+
+	return {
+		get room() {
+			return view && words ? room : Infinity;
+		},
+		resize(v) {
+			view = v;
+			words = undefined;
+			place(v);
+			for (const p of [...plates, ...waters]) p.want(v, scaleOf(canvas, v));
+			flow.want(v, 0);
+			again();
+		},
+		frame(_, dt) {
+			if (!view) return;
+			calm = false;
+			const s = shown();
+			const at = eye.step(dt);
+			if (s === 0 || at !== 'on') [clock, glow] = [0, 1];
+			// it waits closed until it is in whole and the picture it opens on has come, and open until its year's have
+			if (opens()) glow = Math.min(1, glow + dt / 0.5);
+			if (at !== 'away' && (clock > 0 || s === 1)) {
+				const next = clock + dt;
+				if (next <= WAIT || (opens() && (next > OPENED ? turns() : clock > WAIT || !!kit?.from[0]))) clock = next;
+			}
+			run += dt;
+			CLOCKS.set(canvas, clock);
+			// Nothing is made while the cut is passing, nor while the box is still changing.
+			settle -= dt;
+			if (settle <= 0 && !(clock > WAIT && clock < WAIT + OPEN)) step();
+			draw();
+		},
+		still() {
+			calm = true;
+			clock = Math.max(clock, OPENED + STILL_T);
+			run = STILL_T;
+			glow = 1;
+			CLOCKS.set(canvas, clock);
+			pump();
+		},
+		speak(now) {
+			lang = now;
+			words = undefined;
+			faces();
+			again();
+		},
+		dispose() {
+			leaveAI(canvas, me);
+			cancelAnimationFrame(pumping);
+			making?.on.return();
+			free(kit);
+			free(was);
+			drop(ground);
+			kit = was = undefined;
+		}
+	};
+};

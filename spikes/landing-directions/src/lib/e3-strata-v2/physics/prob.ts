@@ -4,6 +4,7 @@
 // beyond the same limit is shaded — the risk a decision weighs — and the stacks clear for the next run.
 import type { MakePainter, Pt, View } from '../scenes.js';
 import { px } from '../scenes.js';
+import { makeProbOdds } from './prob-odds.js';
 
 type Option = { centre: Pt; base: number; spread: number; peak: number };
 
@@ -29,7 +30,9 @@ const normal = () => {
 	return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
 };
 
-export const makeProb: MakePainter = ({ front, frame }) => {
+export const makeProb: MakePainter = (stage) => {
+	if (stage.layer !== 'line' && stage.trial === 'a') return makeProbOdds(stage);
+	const { front, frame } = stage;
 	const options = PLACES[frame];
 	let view: View | undefined;
 	// per option: bin counts, the falling samples, and the run's size

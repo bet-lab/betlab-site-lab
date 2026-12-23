@@ -4,7 +4,8 @@
 	// beside it, the address. What the left column says is the page's own.
 	import Band from '../Band.svelte';
 	import { getSite } from '../context.js';
-	import { say } from '../lines.js';
+	import { say, tie } from '../lines.js';
+	import { studyKo } from '../study.js';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { contact, news, study } from '#lib/site/facts.js';
@@ -14,6 +15,9 @@
 
 	const site = getSite();
 	const lang = $derived(site.lang);
+	// the graduate-study page in the page's language (the tools keep their names)
+	const s = $derived(lang === 'ko' ? studyKo : study);
+	const line = (text: string) => (lang === 'ko' ? tie(text) : text);
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
 	const joint = news.filter((n) => /^collaborative research/i.test(n.title));
@@ -36,30 +40,30 @@
 <div class="pad cols">
 	<div class="main">
 		{#if way.id === 'students'}
-			<p class="intro hg" lang="en">{study.intro}</p>
+			<p class="intro hg">{line(s.intro)}</p>
 			<section>
 				<h2 class="cap hg">{t.fitHead[lang]}</h2>
-				<ul class="ln" lang="en">
-					{#each study.fit as line (line)}
-						<li class="hg">{line}</li>
+				<ul class="ln">
+					{#each s.fit as who (who)}
+						<li class="hg">{line(who)}</li>
 					{/each}
 				</ul>
 			</section>
 			<section>
 				<h2 class="cap hg">{t.disciplines[lang]}</h2>
-				<ul class="ln" lang="en">
-					{#each study.disciplines as line (line)}
-						<li class="hg">{line}</li>
+				<ul class="ln">
+					{#each s.disciplines as field (field)}
+						<li class="hg">{line(field)}</li>
 					{/each}
 				</ul>
 			</section>
 			<section>
 				<h2 class="cap hg">{t.tools[lang]}</h2>
-				<dl class="ln pairs" lang="en">
-					{#each study.tools as [what, which] (what)}
+				<dl class="ln pairs">
+					{#each s.tools as [what, which] (what)}
 						<div class="hg">
 							<dt>{what}</dt>
-							<dd>{which}</dd>
+							<dd lang="en">{which}</dd>
 						</div>
 					{/each}
 				</dl>

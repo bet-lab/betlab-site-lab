@@ -356,6 +356,7 @@ function trialScene(kind: Kind, base: Scene): Scene {
 		},
 		focus: base.focus,
 		upright: base.upright,
+		...(base.uprightFocus ? { uprightFocus: base.uprightFocus } : {}),
 		ink: { l: 0.74, c: 0.12, h: 232 },
 		create(gl, prog, _shown, again) {
 			const desk = deskPanel();
