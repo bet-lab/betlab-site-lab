@@ -15,6 +15,7 @@
 	import { back, DOTS, ink, OPENING, ROOTS } from './drawn.js';
 	import { Lights } from './lights.js';
 	import { roomAt, roomMap, SHEET, VIEWS, WHOLE, type View } from './plan.js';
+	import { NO_WAYS, readWays } from './ways.js';
 
 	let { words }: { words: Snippet } = $props();
 
@@ -25,11 +26,11 @@
 	const STAY: Record<TopicId, number> = { probabilistic: 8.8, ai: 8.4, exergy: 6.8, renewable: 6.8, environment: 6.8 };
 	const REST = 4;
 	/** how far each is drawn while none is lit, and what is left of it while another one is */
-	const HOME: Record<TopicId, number> = { probabilistic: 0, ai: 0, exergy: 0.6, renewable: 0.62, environment: 0.4 };
+	const HOME: Record<TopicId, number> = { probabilistic: 0, ai: 0, exergy: 0.6, renewable: 0.62, environment: 0.3 };
 	const ASIDE: Record<TopicId, number> = { probabilistic: 0, ai: 0, exergy: 0.08, renewable: 0.14, environment: 0 };
 	/** how far the rooms' light, and the cut walls between them, step back for it */
-	const DIM: Record<TopicId, number> = { probabilistic: 0, ai: 0.22, exergy: 0.5, renewable: 0.46, environment: 0.42 };
-	const WALLS: Record<TopicId, number> = { probabilistic: 0.72, ai: 0.72, exergy: 0.5, renewable: 0.55, environment: 0.55 };
+	const DIM: Record<TopicId, number> = { probabilistic: 0, ai: 0.22, exergy: 0.5, renewable: 0.46, environment: 0.7 };
+	const WALLS: Record<TopicId, number> = { probabilistic: 0.72, ai: 0.72, exergy: 0.5, renewable: 0.55, environment: 0.5 };
 
 	let stage = $state<HTMLElement>();
 	let shot = $state<HTMLImageElement>();
@@ -50,6 +51,9 @@
 	const at = { x: 0, y: 0, s: 1, side: [-2, -1] as [number, number], band: [-2, -1, 1e6, 2e6] as [number, number, number, number], top: 0, phone: false, share: 1 };
 	const go = { open: -OPENING.from, dawn: 0, dim: 0.1, walls: 0.8, since: 0, left: OPENING.done + 0.8, next: 0, touched: -1 };
 	let field: Dots | null = null, wake = () => {};
+	/** the ways of the air, once they are in, and how far it has come up since */
+	let ways = NO_WAYS;
+	const air = { up: 0 };
 
 	const ease = (from: number, to: number, dt: number, rate: number) => from + (to - from) * (1 - Math.exp(-dt * rate));
 	const smooth = (a: number, b: number, x: number) => {
@@ -67,7 +71,7 @@
 	const ends = () => {
 		const k = at.share, roots = ROOTS.out * (Math.floor(ROOTS.dots[0] * k) + 2 * Math.floor(ROOTS.dots[1] * k));
 		let n = 0;
-		return [...[DOTS.heat * k, roots, DOTS.word * k, DOTS.air * k, DOTS.sky * k].map((x) => (n += Math.round(x))), k];
+		return [...[DOTS.heat * k, roots, DOTS.word * k, DOTS.air * Math.max(k, 0.7), DOTS.sky * k].map((x) => (n += Math.round(x))), k];
 	};
 
 	const spec = (img: HTMLImageElement, wall: HTMLImageElement): FieldSpec => ({
@@ -80,14 +84,16 @@
 			const g = grain(), front = go.open < OPENING.done ? Math.ceil(1114 / g) * Math.ceil(634.2 / g) : 0;
 			return ends()[4] + front;
 		},
-		pictures: { uShot: img, uFace: wall, uMap: roomMap(), uRooms: lights.sheet },
+		pictures: { uShot: img, uFace: wall, uMap: roomMap(), uRooms: lights.sheet, uAir: ways.sheet },
 		values: () => {
 			const s = at.s * view.k, g = grain();
 			// (the middle of the building's frame stays where it is: the point looked at comes to it)
 			const cx = at.x + WHOLE.at[0] * at.s, cy = at.y + WHOLE.at[1] * at.s;
 			return {
 				uView: [cx - view.x * s, cy - view.y * s, s],
-				uPick: topics.map((x) => pick[x.id]),
+				uPick: topics.map((x) => pick[x.id] * (x.id === 'environment' ? air.up : 1)),
+				uWay: ways.of,
+				uGap: ways.gap,
 				uEnds: ends(),
 				uFrontCols: Math.ceil(1114 / g),
 				uGrain: g,
@@ -162,6 +168,7 @@
 	const step = (_time: number, dt: number, calm: boolean) => {
 		go.open = calm ? 60 : go.open + dt;
 		go.dawn = calm ? 1 : Math.min(1, go.dawn + dt / 0.7);
+		if (ways.of[0]) air.up = calm ? 1 : Math.min(1, air.up + dt / 1.2);
 		go.since += dt;
 		if (!asked && !calm) {
 			go.left -= dt;
@@ -174,7 +181,8 @@
 		}
 		if (calm && lit === 'ai') lights.mind = 3.5;
 		for (const { id } of topics) {
-			const want = lit ? (id === lit ? 1 : ASIDE[id]) : HOME[id];
+			// (nothing else is warm or cold beside the air)
+			const want = !lit ? HOME[id] : id === lit ? 1 : lit === 'environment' && id === 'exergy' ? 0 : ASIDE[id];
 			pick[id] = calm ? want : ease(pick[id], want, dt, want > pick[id] ? 2.6 : 3.4);
 		}
 		go.dim = calm ? (lit ? DIM[lit] : 0.1) : ease(go.dim, lit ? DIM[lit] : 0.1, dt, 2.6);
@@ -235,6 +243,16 @@
 				if (gone) return;
 				measure();
 				pictures = { shot, wall };
+				// (the air is the last of the five to be shown: it does not hold up the picture)
+				return fetch(media('v4/open-air.bin'))
+					.then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+					.then((buf) => {
+						if (gone) return;
+						ways = readWays(buf);
+						field?.picture('uAir', ways.sheet);
+						wake();
+					})
+					.catch(() => {});
 			},
 			() => (bare = true)
 		);
@@ -280,6 +298,7 @@
 				ready={(f, w) => {
 					field = f;
 					wake = w;
+					f?.picture('uAir', ways.sheet);
 					on = !!f;
 					bare = !f;
 				}}

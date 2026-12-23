@@ -67,5 +67,5 @@ export const VIEWS: Record<TopicId, { wide: View; phone: View }> = {
 	ai: { wide: { at: [960, 520], k: 1.02 }, phone: { at: [1110, 520], k: 1.55 } },
 	exergy: { wide: { at: [960, 578], k: 1.02 }, phone: { at: [1030, 660], k: 1.45 } },
 	renewable: { wide: { at: [960, 662], k: 0.9 }, phone: { at: [1010, 850], k: 1.3 } },
-	environment: { wide: { at: [960, 408], k: 0.97 }, phone: { at: [720, 330], k: 1.6 } }
+	environment: { wide: { at: [960, 372], k: 0.88 }, phone: { at: [900, 300], k: 1.45 } }
 };

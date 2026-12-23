@@ -93,7 +93,7 @@ export class Lights {
 				want = 0.8 + 0.25 * works;
 				cold = 0.12 + 1.5 * works;
 			}
-			want *= 1 - (i === OFFICE ? dim * 0.5 : dim);
+			want *= 1 - (i === OFFICE && thinks ? dim * 0.5 : dim);
 			this.held[i] = i === touched ? 2.2 : calm ? 0 : Math.max(0, this.held[i] - dt);
 			if (this.held[i] && own[i]) want = 1.08;
 			// (a room behind the front that is still there is dark; it comes on when that has gone from before it)

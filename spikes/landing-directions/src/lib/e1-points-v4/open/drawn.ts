@@ -8,7 +8,9 @@ import { OFFICE, PLANT, ROOMS } from './plan.js';
 /** the ground's pipes: so many go out from the plant, each with two finer ones that leave it, and the dots of each kind */
 export const ROOTS = { out: 46, dots: [640, 250] } as const;
 /** how many dots each of them has on a wide window; the front wall takes what its own grid needs, last */
-export const DOTS = { heat: 24000, roots: ROOTS.out * (ROOTS.dots[0] + 2 * ROOTS.dots[1]), word: 13160, air: 27000, sky: 8000 };
+export const DOTS = { heat: 24000, roots: ROOTS.out * (ROOTS.dots[0] + 2 * ROOTS.dots[1]), word: 13160, air: 78000, sky: 8000 };
+/** dots on a way of the air: a head and what trails it */
+const TRAIL = 12;
 /** s it takes the opening to go from the depth of the ground to the roof, and until the last of it has gone */
 export const OPENING = { from: 0.95, over: 2.4, done: 4.3 };
 
@@ -142,10 +144,10 @@ vec3 back(vec2 p) {
 	// the heat's own light on the shaft it climbs in
 	float shaft = exp(-(q.x - 1016.0) * (q.x - 1016.0) / 1156.0) * (1.0 - smoothstep(900.0, 1000.0, q.y)) * smoothstep(70.0, 130.0, q.y);
 	vec3 warm = vec3(1.0, 0.2, 0.05) * mix(0.12, 1.0, smoothstep(140.0, 880.0, q.y));
-	// the rooms give up their colour for the heat's: what is left of it is told by how deep its red is
-	float grey = smoothstep(0.62, 1.0, uPick[2]) * 0.86;
+	// the rooms give up their colour for the heat's (what is left of it is told by how deep its red is), and for the air's
+	float grey = max(smoothstep(0.62, 1.0, uPick[2]) * 0.86, smoothstep(0.5, 1.0, uPick[4]) * 0.8);
 	room = mix(room, vec3(dot(room, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.97, 1.04), grey);
-	solid = mix(solid, vec3(dot(solid, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.97, 1.04), grey);
+	solid = mix(solid, vec3(dot(solid, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.97, 1.04), grey * house);
 	if (box.z - box.x > 97.0 && id != ${PLANT}) room += (y * 0.8 + 0.03) * vec3(1.0, 0.16, 0.05) * exp(-abs(q.x - 1016.0) / 210.0) * exp(-(q.y - box.y) / 30.0) * uPick[2] * uPick[2] * smoothstep(0.8, 2.0, since(q.y));
 	room += (y * 0.7 + 0.03) * warm * shaft * uPick[2] * smoothstep(0.4, 1.6, since(q.y)) * step(q.x, 1063.0) * step(967.0, q.x);
 	c = mix(solid, room, in1);
@@ -191,6 +193,9 @@ vec3 back(vec2 p) {
 /** the dots */
 export const ink = /* glsl */ `${shared}
 uniform sampler2D uFace;
+uniform sampler2D uAir;
+uniform vec4 uWay;
+uniform float uGap;
 uniform float uEnds[6];
 uniform float uFrontCols;
 uniform float uCalm;
@@ -336,46 +341,49 @@ vec4 word(inout vec2 p, float n, vec3 r, float on) {
 	return vec4(col * on, 0.5 + 0.24 * max(a, c));
 }
 
-// ---- the air: it turns in every room, up where it is warmed and down where it cools, and passes over the roof ----
+// ---- the air: cold in at the windows, up where it is warmed, along the ceilings to the riser and out over the roof,
+// where the wind takes it. Its ways were worked out beforehand (ways.ts): indoors a dot tells how warm it is, outdoors
+// how fast ----
+vec4 way(int row, int i) { int line = int(uWay.z); return texelFetch(uAir, ivec2((row % line) * int(uWay.y) + i, row / line), 0); }
+// the wind: deep blue where the air stands, nearly white where it is fastest; the rooms: cold, as it should be, warm
+const vec3 STILL = vec3(0.17, 0.30, 0.80), BLOWS = vec3(0.19, 0.84, 0.82), FAST = vec3(0.92, 0.99, 1.0);
+const vec3 COLD = vec3(0.30, 0.62, 1.0), MILD = vec3(1.0, 0.83, 0.62), WARM = vec3(1.0, 0.60, 0.22);
 vec4 air(inout vec2 p, float n, vec3 r, float on) {
-	float m = floor(n / 10.0), t = mod(n, 10.0), h1 = hash(vec2(m, 1.7)), h2 = hash(vec2(m, 5.3)), h3 = hash(vec2(m, 11.9)), h4 = hash(vec2(m, 23.1));
-	float count = floor((uEnds[3] - uEnds[2]) / 10.0);
-	vec2 q;
+	const float TRAIL = ${TRAIL}.0;
+	int row = int(n / TRAIL), last = int(uWay.y) - 3;
+	float j = mod(n, TRAIL);
+	if (float(row) >= uWay.x || on < 0.004) return NONE;
+	vec4 a = way(row, 0), b = way(row, 1);
+	bool slow = b.y > 2.0;
+	// each dot of the trail is where the head was a moment before
+	float s = mod(uTime - a.x, uWay.w) / a.y, e = s - j * uGap * (slow ? 4.5 : 0.8) / a.y;
+	if (s > 1.0 || e < 0.0) return NONE;
+	float x = e * float(last), i0 = min(floor(x), float(last - 1)), f = x - i0;
+	int i = int(i0) + 2;
+	vec4 k1 = way(row, i), k2 = way(row, i + 1);
+	if (k1.w < 0.5 || k2.w < 0.5) return NONE;
+	vec4 k0 = i > 2 ? way(row, i - 1) : k1 * 2.0 - k2, k3 = i - 1 < last ? way(row, i + 2) : k2 * 2.0 - k1;
+	if (k3.w < 0.5) k3 = k2 * 2.0 - k1;
+	// (a curve through the samples: an eddy is round)
+	vec2 q = 0.5 * (2.0 * k1.xy + (k2.xy - k0.xy) * f + (2.0 * k0.xy - 5.0 * k1.xy + 4.0 * k2.xy - k3.xy) * f * f + (3.0 * k1.xy - k0.xy - 3.0 * k2.xy + k3.xy) * f * f * f);
+	bool in1 = (f < 0.5 ? k1.w : k2.w) > 3.5;
+	float speed = mix(k1.z, k2.z, f), warm = mix(k1.w - (k1.w > 3.5 ? 4.0 : 2.0), k2.w - (k2.w > 3.5 ? 4.0 : 2.0), f), tail = 1.0 - j / TRAIL;
+	float k = smoothstep(0.0, a.z, s) * (1.0 - smoothstep(a.w, 1.0, s)) * pow(tail, 1.25), grow = 1.0;
 	vec3 col;
-	float k = 1.0 - t / 10.0;
-	if (m < count * 0.7) {
-		float floor1 = floor(h2 * 7.0), mid = floor1 < 6.0 ? 185.0 + floor1 * 106.0 : 822.0;
-		float x = 413.0 + h1 * 1094.0;
-		int i = roomAt(vec2(x, mid));
-		if (i < 0) return NONE;
-		vec4 b = boxOf(i);
-		if (b.x > 960.0 && b.z < 1066.0) return NONE;
-		// a room holds as many turning cells as its length asks for, each a little off the middle of its place, no two alike
-		float w = b.z - b.x, cells = max(1.0, floor(w / 126.0 + 0.35)), at = floor((x - b.x) / w * cells), dir = mod(at + float(i), 2.0) < 0.5 ? 1.0 : -1.0;
-		float c1 = hash(vec2(float(i) * 1.31, at + 0.5)), c2 = hash(vec2(float(i) * 2.17, at + 3.5));
-		float rho = 0.34 + 0.62 * pow(h3, 0.7), ang = h4 * TAU + dir * (uTime * (0.8 + 0.3 * c1) - t * 0.075) * (0.5 + 0.55 * rho) * 0.95;
-		vec2 e = vec2(cos(ang), sin(ang));
-		vec2 fat = sign(e) * pow(abs(e), vec2(mix(0.95, 0.72, rho)));
-		vec2 half1 = vec2(w / cells * 0.5 - 5.0, (b.w - b.y) * 0.5 - 8.0), off = (vec2(c1, c2) - 0.5) * vec2(0.36, 0.3) * (1.0 - rho);
-		q = vec2(b.x + (at + 0.5) * w / cells, (b.y + b.w) * 0.5) + (fat * rho + off) * half1;
-		// warmed on the way up, cooled on the way down
-		float up = 0.5 + 0.5 * cos(ang) * -dir;
-		col = mix(vec3(0.22, 0.72, 0.84), vec3(1.0, 0.68, 0.4), smoothstep(0.3, 1.0, up) * 0.8);
-		k *= 0.58 * (0.45 + 0.75 * rho) * smoothstep(0.3, 1.2, since(q.y));
+	if (in1) {
+		warm = pow(clamp(warm, 0.0, 1.0), 1.25);
+		col = warm < 0.4 ? mix(COLD, MILD, warm * 2.5) : mix(MILD, WARM, (warm - 0.4) / 0.6);
+		k *= 0.86;
 	} else {
-		// over the roof: it lifts before the edge, runs fast above it and comes down slowly behind
-		float go = 1880.0, fast = 0.75 + 0.5 * h2, x = mod(h1 * go + uTime * 250.0 * fast - t * 8.5 * fast, go) + 20.0, h = pow(h3, 1.35);
-		float wave = sin(x * 0.009 + uTime * 0.7 + h2 * 5.0) + 0.5 * sin(x * 0.021 - uTime * 1.1 + h4 * 6.0);
-		float over = 74.0 - h * 250.0 + wave * (1.5 + 9.0 * h), low = 520.0 - h * 640.0;
-		float up = smoothstep(120.0, 420.0, x), down = smoothstep(1500.0, 1920.0, x);
-		q = vec2(x, mix(mix(low, over, up), over + 150.0 * (1.0 - h), down));
-		if (q.x > 380.0 && q.x < 1540.0 && q.y > 86.0) return NONE;
-		// (fastest close over the roof)
-		col = mix(vec3(0.2, 0.52, 0.78), vec3(0.8, 0.95, 1.0), up * (1.0 - down) * (1.0 - 0.75 * h));
-		k *= (0.95 - 0.5 * h) * smoothstep(0.0, 120.0, x) * (1.0 - smoothstep(1700.0, 1900.0, x)) * smoothstep(0.6, 1.6, since(q.y));
+		float fast = smoothstep(0.1, 1.22, sqrt(speed)), w = smoothstep(0.03, 0.6, warm);
+		col = mix(fast < 0.5 ? mix(STILL, BLOWS, fast * 2.0) : mix(BLOWS, FAST, fast * 2.0 - 1.0), WARM, w);
+		k *= mix(mix(0.34, 1.0, pow(fast, 0.9)), 0.85, w) * smoothstep(-335.0, -150.0, q.y);
+		grow = mix(0.72, 1.2, fast);
 	}
+	k *= smoothstep(0.3, 1.2, since(q.y)) * on;
 	p = place(q);
-	return vec4(col * k * on, 0.42 + 0.2 * k);
+	// (as many ways lie over a small building as over a large one: their dots go with its size)
+	return vec4(col * k, (slow ? b.y - 2.0 : b.y) * mix(0.42, 0.82, tail) * grow * clamp(sqrt(uView.z * 4.6 / uCell), 0.74, 1.4));
 }
 
 // ---- tomorrow's weathers, each in its own strip, before the building ----
