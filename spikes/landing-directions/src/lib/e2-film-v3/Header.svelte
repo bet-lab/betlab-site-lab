@@ -254,9 +254,11 @@
 		// (and drop the focus) before the change is told.
 		let held: HTMLElement | null = null;
 		const onDown = (e: PointerEvent) => {
-			if (el.contains(e.target as Node)) return;
-			held = null;
-			if (open) close();
+			const at = e.target as Element;
+			const mine = el.contains(at);
+			// (a press on the page, or on the bare part of the head line, lets the focus go, and nothing tells of it)
+			if (!mine || !at.closest('a, button')) held = null;
+			if (open && !mine) close();
 		};
 		// Keyboard focus that lands outside what is open closes it, so the focus never rests on
 		// something a panel covers.

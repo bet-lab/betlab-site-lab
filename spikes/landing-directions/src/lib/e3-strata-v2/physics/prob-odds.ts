@@ -15,10 +15,10 @@
 import type { Text } from '#lib/site/topics.js';
 import { ownMedia, type FrameId, type MakePainter, type View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
-import { makePlate, scaleOf } from './ai-plate.js';
+import { makePlate, picture, scaleOf } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { HOUSES } from './prob-odds-house.js';
-import { watch } from './sight.js';
+import { storyOf, watch } from './sight.js';
 
 /** the weathers from left to right as they stand sorted: each is what its neighbours may still turn into */
 const SKIES = ['clear', 'cloud', 'rain', 'snow'] as const;
@@ -230,9 +230,6 @@ type Part = { sky: number; x0: number; x1: number };
 /** a weather's land as this box shows it, its shutters as they last were, and the rows of the windows without them */
 type Land = { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D; bare: HTMLCanvasElement; shut: number };
 
-/** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
-const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
-
 const sheet = (w: number, h: number) => {
 	const c = document.createElement('canvas');
 	c.width = Math.max(1, w);
@@ -249,13 +246,15 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	const active = () => ownsAI(ctx.canvas, me);
 	const house = HOUSES[frame];
 	let view: View | undefined;
-	let clock = CLOCKS.get(ctx.canvas) ?? FIRST;
+	/** the loop goes on where it was: on a turned screen, and on the page its link leads to */
+	const story = storyOf<number>(ctx.canvas, 'the odds of tomorrow');
+	let clock = story.from ?? FIRST;
 	const eye = watch(ctx.canvas);
 	/** the photographs of the four weathers come up together over the stage's own; at once, if the forecast was under way
-	 *  on this canvas and they are at hand (the page in the other language) */
+	 *  before and they are at hand (the page in the other language, the page its link leads to) */
 	let veil = 0;
 	let seen = false;
-	const again = CLOCKS.has(ctx.canvas) && typeof performance !== 'undefined' ? performance.now() + 250 : 0;
+	const again = story.from !== undefined && typeof performance !== 'undefined' ? performance.now() + 250 : 0;
 	let calm = false;
 	let room = Infinity;
 	/** whose strip a column of the canvas shows while they slide, and the weather in it */
@@ -288,16 +287,16 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			want() {
 				if (asked || typeof Image === 'undefined') return;
 				asked = true;
-				const it = new Image();
-				it.decoding = 'async';
-				it.onload = () => {
-					if (!active() || it.naturalWidth < 1) return;
-					im = it;
-					ready();
-				};
-				// as the land is: asked for again at the box's next change
-				it.onerror = () => (asked = false);
-				it.src = ownMedia(`prob-odds${frame === 'V' ? '-v' : ''}-${name}.webp`);
+				picture(
+					ownMedia(`prob-odds${frame === 'V' ? '-v' : ''}-${name}.webp`),
+					(it) => {
+						if (!active()) return;
+						im = it;
+						ready();
+					},
+					// as the land is: asked for again at the box's next change
+					() => (asked = false)
+				);
 			}
 		};
 	};
@@ -798,12 +797,14 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 					continue;
 				}
 				// a square post that turns a quarter: both its sides are seen, each the narrower and the darker the more it is turned away
+				// (none of them so narrow that it is a line across the picture and not a side)
 				const [c, s] = [Math.cos(q), Math.sin(q)];
-				const x = Math.round(x0 + ((x1 - x0) * c) / (c + s));
+				const least = (3 * W) / view.W;
+				const e = x0 + ((x1 - x0) * c) / (c + s);
+				const x = e - x0 < least ? x0 : x1 - e < least ? x1 : Math.round(e);
 				put(r.path[i - 1].sky, x0, x);
 				put(r.path[i].sky, x, x1);
-				const k = W / view.W;
-				turned.push([x0, x, 0.34 * (1 - c) * clamp((x - x0) / k / 6)], [x, x1, 0.36 * (1 - s) * clamp((x1 - x) / k / 6)]);
+				turned.push([x0, x, 0.34 * (1 - c)], [x, x1, 0.36 * (1 - s)]);
 			}
 		} else if (t < SORTED) {
 			// under the strips on their way the weathers already stand side by side
@@ -898,7 +899,7 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			if (!view || !lay()) return;
 			if (at !== 'away') clock += dt;
 			veil = Math.min(1, veil + dt / 0.5);
-			CLOCKS.set(ctx.canvas, clock);
+			story.keep(clock);
 			draw();
 		},
 		still() {
@@ -907,7 +908,7 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			// the next such moment, never an earlier one
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
 			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
-			CLOCKS.set(ctx.canvas, clock);
+			story.keep(clock);
 			draw();
 		},
 		dispose() {

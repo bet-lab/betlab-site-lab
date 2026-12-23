@@ -20,7 +20,7 @@ import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
-import { watch } from './sight.js';
+import { storyOf, watch } from './sight.js';
 
 /** a room's window, photograph px (x0, y0, x1, y1), its place along the front (0 left … 1 right) and its floor (0 the ground) */
 type Room = { r: readonly [number, number, number, number]; x: number; f: number };
@@ -289,9 +289,6 @@ const slabAt = (s: Slab, t: number) => {
 	return s.k * ease((t - s.on) / UP) * (1 - (1 - left) * ease((t - go) / DOWN)) * (1 - ease((t - (FADE[0] + 0.7 * s.u)) / (FADE[1] - FADE[0] - 0.7)));
 };
 
-/** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
-const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
-
 export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 	const g = GEO[frame];
 	const me = claimAI(ctx.canvas);
@@ -299,7 +296,9 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 	const slabs = slabsOf(g);
 	let late = latesIn(g, 0, 0, g.w);
 	let view: View | undefined;
-	let clock = CLOCKS.get(ctx.canvas) ?? 0;
+	/** the loop goes on where it was: on a turned screen, and on the page its link leads to */
+	const story = storyOf<number>(ctx.canvas, 'transfer learning');
+	let clock = story.from ?? 0;
 	const eye = watch(ctx.canvas);
 	const again = () => draw(clock % CYCLE);
 	const plate = makePlate(frame, 'ai-transfer-2', 'lit', active, again);
@@ -414,14 +413,14 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 			if (at !== 'on') clock = 0;
 			// (nor before its pictures are in: what they show would have begun without them)
 			if (at !== 'away' && plate.img() && photo()) clock += dt;
-			CLOCKS.set(ctx.canvas, clock);
+			story.keep(clock);
 			draw(clock % CYCLE);
 		},
 		still() {
 			// the next such moment, never an earlier one
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
 			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
-			CLOCKS.set(ctx.canvas, clock);
+			story.keep(clock);
 			draw(clock % CYCLE);
 		}
 	};

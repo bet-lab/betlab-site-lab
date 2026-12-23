@@ -15,7 +15,7 @@ import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { PARAPETS, type Parapet } from './exergy-dusk-parapets.js';
 import { FACTOR, STEPS } from './exergy-steps.js';
-import { watch } from './sight.js';
+import { storyOf, watch } from './sight.js';
 
 // ---- when, s since the scene is seen -----------------------------------------------------------------------------------
 /** the day stands as the scene before left it, long enough to know the building again */
@@ -81,9 +81,6 @@ const EDGE = 10;
 /** where the ground's words end, in shares of the photograph: on the paving, under the corner of the last step */
 const GROUND_AT = { L: [0.954, 0.978], V: [0.953, 0.935] } as const;
 
-/** the scene goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
-const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
-
 type Sheet = { c: HTMLCanvasElement; x: CanvasRenderingContext2D };
 const sheetOf = (w: number, h: number): Sheet | undefined => {
 	if (typeof document === 'undefined') return;
@@ -124,15 +121,19 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 	const canvas = ctx.canvas;
 	const me = claimAI(canvas);
 	const active = () => ownsAI(canvas, me);
+	/** it goes on where it was: on a turned screen, and on the page its link leads to */
+	const story = storyOf<number>(canvas, 'exergy, at nightfall');
 	const eye = watch(canvas);
 	const parapets = PARAPETS[frame];
 	const ways = parapets.map((p, k) => wayOf(p, parapets[k - 1]));
 
 	let view: View | undefined;
-	let clock = CLOCKS.get(canvas) ?? 0;
+	let clock = story.from ?? 0;
 	let calm = false;
-	/** a painter that takes the evening over on its way (a turn of the screen) lets its pictures in over a moment */
+	/** a painter that takes the evening over on its way lets its pictures in over a moment, if it has to wait for them */
 	let glow = clock > DAY ? 0 : 1;
+	/** they were not in for as long as is worth waiting, and the day stands again: the evening begins anew when they are */
+	let late = false;
 	const since = clock > DAY && typeof performance !== 'undefined' ? performance.now() : 0;
 	/** the clock when it was last drawn; none, it has to be drawn whatever the clock says */
 	let drawn: number | undefined;
@@ -145,8 +146,8 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 	};
 	const plates = ['dusk', 'lit'].map((part) => makePlate(frame, 'exergy', part, active, again));
 	const photo = stagePhoto(canvas, frame, 'exergy', active, again);
-	/** all it is made of is in: both evenings, and the day they come out of */
-	const ready = () => plates.every((p) => p.img()) && photo();
+	/** all it is made of is in: both evenings, and the day they come out of while there is any of it to be seen */
+	const ready = () => plates.every((p) => p.img()) && (clock >= NIGHT || photo());
 
 	/** each picture at the size it is drawn at, so that a frame only copies it (dusk, lit); and which file it was cut from */
 	const cuts: (Sheet | undefined)[] = [undefined, undefined];
@@ -415,6 +416,7 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 		const waiting = !has || glow < 1;
 		// a turned screen whose pictures are still on their way: the evening goes on, plain, for as long as is worth waiting
 		const plain = waiting && since > 0 && t > DAY && !short && (has || performance.now() - since < WAITS);
+		late = !has && !short && since > 0 && t > DAY && !plain;
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.globalCompositeOperation = 'source-over';
 		ctx.globalAlpha = 1;
@@ -494,6 +496,7 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
 			back.restore();
 			for (const p of plates) p.want(v, scaleOf(canvas, v));
+			if (ready()) glow = 1;
 			draw();
 		},
 		frame(_, dt) {
@@ -502,8 +505,10 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 			if (!v) return;
 			// a visit begins by day, and not behind another scene
 			const at = eye.step(dt);
-			if (at !== 'on' && clock) {
+			if ((at !== 'on' && clock) || (late && ready())) {
 				clock = 0;
+				glow = 1;
+				late = false;
 				drawn = undefined;
 			}
 			// the evening waits for its pictures, and for the photograph it comes down on
@@ -512,7 +517,7 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 				if (glow < 1) glow = Math.min(1, glow + dt / 0.35);
 				if (!short) cut(v);
 			}
-			CLOCKS.set(canvas, clock);
+			story.keep(clock);
 			if (drawn !== undefined && clock > ALL && glow === 1 && clock - drawn < EVERY) return;
 			draw();
 		},
@@ -521,7 +526,7 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 			glow = 1;
 			// all of them on, and none on its way down
 			clock = ALL;
-			CLOCKS.set(canvas, clock);
+			story.keep(clock);
 			draw();
 			// what stands in for pictures that do not come goes
 			if (since && !ready()) setTimeout(() => active() && calm && draw(), WAITS + 50);
