@@ -337,6 +337,16 @@
 
 	const sizeKey = () => `${storage.prefix}-size-${phone ? 'phone' : 'desk'}`;
 	const TAB_KEY = `${storage.prefix}-tab`;
+	/** The filter picked last on the 시안 tab, on this device. */
+	const KIND_KEY = `${storage.prefix}-kind`;
+	function pickKind(k: string) {
+		studyKind = k;
+		try {
+			localStorage.setItem(KIND_KEY, k);
+		} catch {
+			// Not fatal.
+		}
+	}
 
 	onMount(() => {
 		const phoneMedia = window.matchMedia('(max-width: 767px)');
@@ -358,7 +368,9 @@
 		const sp = new URLSearchParams(location.search);
 		// Without ?v=, the tab last used on this device (else 시안, the first step).
 		let lastTab: V5View = 'studies';
+		let lastKind = '';
 		try {
+			lastKind = localStorage.getItem(KIND_KEY) ?? '';
 			const t = localStorage.getItem(TAB_KEY);
 			if (t === 'library' || t === 'triage' || t === 'studies' || t === 'compare' || t === 'specs' || t === 'terms' || t === 'dropped') lastTab = t;
 		} catch {
@@ -367,6 +379,8 @@
 		const fromUrl = readV5(sp, hasView(lastTab) ? lastTab : 'studies');
 		view = hasView(fromUrl.view) ? fromUrl.view : 'studies';
 		readPlaces(sp);
+		// (an address that names a tab says all there is to say of it: no filter is every study)
+		if (!sp.has('v') && !sp.has('only')) studyKind = lastKind;
 		written = location.search;
 		writtenView = view;
 		// Back and forward through the steps the board added: take the tab and place from the URL.
@@ -1561,7 +1575,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={() => studyKind, pickKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
