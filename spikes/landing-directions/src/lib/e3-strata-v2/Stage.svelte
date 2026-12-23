@@ -1,3 +1,18 @@
+<script module lang="ts">
+	/** Stages that stand still and are not the one looked at: drawn after it, one a frame. */
+	const waiting: (() => void)[] = [];
+	let going = 0;
+	const next = () => {
+		going = 0;
+		waiting.shift()?.();
+		if (waiting.length) going = requestAnimationFrame(next);
+	};
+	const inTurn = (draw: () => void) => {
+		waiting.push(draw);
+		going ||= requestAnimationFrame(next);
+	};
+</script>
+
 <script lang="ts">
 	// One scene, layered: the sky at the back, the scene's motion drawn over the sky (behind the
 	// buildings), the buildings and the ground, and what is drawn on the buildings in front. The
@@ -107,7 +122,8 @@
 			H = whole(parseFloat(s.height) || 0);
 			if (box.w !== W || box.h !== H) box = { w: W, h: H };
 			const d = devicePixelRatio || 1;
-			const bd = Math.min(d, air ? 1.25 : 2);
+			// (the default wind is drawn softly; a trial version draws its own as sharp as the rest)
+			const bd = Math.min(d, air && !trial ? 1.25 : 2);
 			const fd = Math.min(d, 2);
 			bc.width = Math.round(W * bd);
 			bc.height = Math.round(H * bd);
@@ -171,9 +187,21 @@
 			if (!inSight) rest(fc);
 		};
 
-		// a scene is set up when it is first needed: on screen and allowed to move (or still)
+		// a scene is set up when it is first needed: on screen and allowed to move (or still). The landing's lie on one
+		// another, so all of them are on screen at once: standing still, the one the reader is at (it has the name the
+		// pages cross by) is drawn first. In one go, they kept a reader who came back to the page before the bare
+		// photograph for half a second, most of it for the wind of the scene after.
+		let queued = false;
 		const ready = () => {
-			if (!gone && !painter && visible && (live || calm.matches)) make();
+			if (gone || painter || !visible) return;
+			if (vt || (live && !calm.matches)) make();
+			else if (calm.matches && !queued) {
+				queued = true;
+				inTurn(() => {
+					queued = false;
+					if (!gone && !painter && visible && (live || calm.matches)) make();
+				});
+			}
 		};
 		const seen = new IntersectionObserver(
 			(all) => {
@@ -231,6 +259,7 @@
 	let poke: (() => void) | undefined;
 	$effect(() => {
 		void live;
+		void vt;
 		void site.lang;
 		void layer;
 		void trial;
