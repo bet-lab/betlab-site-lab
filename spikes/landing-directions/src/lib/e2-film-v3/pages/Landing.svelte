@@ -12,12 +12,12 @@
 	import { works } from '#lib/site/works.js';
 	import { getSite } from '../context.js';
 	import { say } from '../copy.js';
-	import { altOf } from '../film/alts.js';
+	import { altOf, photoAltOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
 	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
-	import { inkOf } from '../film/index.js';
+	import { inkOf, shadeOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
@@ -30,6 +30,10 @@
 	const inkFor = (id: Parameters<typeof inkOf>[0]) => {
 		void site.search;
 		return inkOf(id);
+	};
+	const shadeFor = (id: SceneId) => {
+		void site.search;
+		return shadeOf(id);
 	};
 	const lang = $derived(site.lang);
 	/** How the panel stands (?panel=, panel.svelte.ts): on the words' line as made, or off it. */
@@ -191,12 +195,13 @@
 						eager={k === 0}
 						alt={altOf(f.id, site.search)[lang]}
 						stillAlt={altOf(f.id, site.search, true)[lang]}
+						photoAlt={photoAltOf(f.id, site.search)?.[lang]}
 						bare
 						driven={!calm}
 						bind:reading={readings[k]}
 					/>
 				</div>
-				<div class="shade"></div>
+				<div class="shade" style:opacity={shadeFor(f.id)}></div>
 				{#if k === 0 && way === 'c' && r && r.rows.length && !upright}
 					<!-- ?panel=c: the opening keeps the point its zoom grows from (its scenes place their marks
 					     by it), so a slate that does not fade with the panel lies over the picture's foot -->
