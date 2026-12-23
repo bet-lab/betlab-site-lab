@@ -147,7 +147,7 @@
 	</div>
 
 	<div class="grid gap-1">
-		<h2 class="text-[15px] leading-snug text-balance"><b class="mr-1.5 font-semibold tabular-nums">{v.label}</b>{whole(f.title)}</h2>
+		<h2 class="text-base leading-snug text-balance"><b class="mr-1.5 font-semibold tabular-nums">{v.label}</b>{whole(f.title)}</h2>
 		<p class="text-xs text-muted-foreground">
 			{dayKo(v.made)} · {v.round}차{#if v.about}, {v.about}{/if}
 		</p>
@@ -219,7 +219,7 @@
 					{@const eff = effective(board, e)}
 					<div class="min-w-0">
 						<Tile el={e} item={board.item(e.id)} inBasket={ui.basket.includes(e.id)} bucket={eff.bucket} inherited={eff.inherited} mini opens onpick={() => onopen(e.id)} />
-						<p class="mt-1 text-[11.5px] leading-snug text-balance text-muted-foreground">{whole(e.title)}</p>
+						<p class="mt-1 text-xs leading-snug text-balance text-muted-foreground">{whole(e.title)}</p>
 					</div>
 				{/each}
 			</div>

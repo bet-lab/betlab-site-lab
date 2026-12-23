@@ -51,7 +51,10 @@
 	--destructive: oklch(0.577 0.245 27.325);
 	--border: oklch(0.922 0 0);
 	--input: oklch(0.922 0 0);
-	--ring: oklch(0.708 0 0);
+	/* The keyboard's place: black, as on the cards (the 3px ring around a control is half of it, 3.7:1 on white). */
+	--ring: oklch(0.145 0 0);
+	/* The edge of a box to tick: it has nothing else to be seen by (3.5:1 on --background; --input reads 1.2:1). */
+	--checkbox: oklch(0.62 0 0);
 	/* The board's one accent (selection, chosen filters, likes). */
 	--brand: oklch(0.5 0.16 262);
 	--brand-foreground: oklch(0.985 0 0);
@@ -86,6 +89,7 @@
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
+	--color-checkbox: var(--checkbox);
 	--color-brand: var(--brand);
 	--color-brand-foreground: var(--brand-foreground);
 	--color-brand-soft: var(--brand-soft);

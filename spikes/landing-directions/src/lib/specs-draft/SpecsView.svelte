@@ -430,7 +430,7 @@
 				<article class="mx-auto grid max-w-[1180px] gap-14 px-6 pt-7 pb-24 max-[600px]:px-4">
 					<header class="grid gap-3">
 						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-							<h2 class="text-[26px] font-semibold tracking-tight">{labelOf(spec.study)}</h2>
+							<h2 class="text-[24px] font-semibold tracking-tight">{labelOf(spec.study)}</h2>
 							<span class="text-[16px] text-muted-foreground">{titleOf(spec.study)}</span>
 							{#if studyBuilt.has(spec.study)}
 								<Button variant="outline" size="sm" class="ml-auto h-8 gap-1.5 text-[13px]" onclick={() => watch(spec.study, 0, undefined, `${labelOf(spec.study)} ${titleOf(spec.study)}`)}

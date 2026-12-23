@@ -207,7 +207,7 @@
 		</div>
 		<p class="text-xs text-muted-foreground">메모는 하나씩 고른 뒤에 쓸 수 있습니다.</p>
 	{/if}
-	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-2 text-[11.5px] text-muted-foreground max-md:hidden">
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground max-md:hidden">
 		<span><Kbd>←</Kbd><Kbd>→</Kbd> 옮기기</span>
 		<span><Kbd>Shift</Kbd> 여러 개</span>
 		<span><Kbd>1</Kbd>–<Kbd>4</Kbd> 분류</span>

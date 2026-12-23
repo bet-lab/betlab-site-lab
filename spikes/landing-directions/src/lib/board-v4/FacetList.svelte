@@ -45,7 +45,7 @@
 							aria-hidden="true"
 							class={cn(
 								'grid size-4 shrink-0 place-items-center rounded-[4px] border',
-								on ? 'border-brand bg-brand text-brand-foreground' : 'border-input bg-background'
+								on ? 'border-brand bg-brand text-brand-foreground' : 'border-checkbox bg-background'
 							)}>{#if on}<Check class="size-3!" />{/if}</span
 						>
 						{#if f.look === 'cover'}
