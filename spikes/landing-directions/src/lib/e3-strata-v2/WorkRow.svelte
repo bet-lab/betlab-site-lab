@@ -1,15 +1,16 @@
 <script lang="ts">
-	// One publication in a list: its title (a link to the paper where there is a DOI), its authors,
+	// One publication in a list: its title (a link to the paper where it has a page), its authors,
 	// and where it appeared, as the lab's record words it.
-	import type { Work } from '#lib/site/works.js';
+	import { linkOf, type Work } from '#lib/site/works.js';
 
 	let { work }: { work: Work } = $props();
+	const href = $derived(linkOf(work));
 </script>
 
 <li class="hg" lang="en">
 	<div>
-		{#if work.doi}
-			<a class="title" href="https://doi.org/{work.doi}" rel="external">{work.title}</a>
+		{#if href}
+			<a class="title" {href} rel="external">{work.title}</a>
 		{:else}
 			<span class="title">{work.title}</span>
 		{/if}
@@ -34,10 +35,25 @@
 		letter-spacing: -0.006em;
 		text-wrap: pretty;
 	}
-	a.title:hover {
+	/* a title that opens says so when it is pointed at, not before: a pointer anywhere on the row brings a grey line up, and on
+	   the title itself (or under a finger) the line is the letters' own ink */
+	a.title {
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.2em;
+		text-decoration-color: transparent;
+		transition: text-decoration-color 0.18s var(--ease);
+	}
+	@media (hover: hover) {
+		li:hover a.title {
+			text-decoration-color: color-mix(in srgb, var(--ink) 38%, transparent);
+		}
+		li a.title:hover {
+			text-decoration-color: currentColor;
+		}
+	}
+	li a.title:active {
+		text-decoration-color: currentColor;
 	}
 	.by {
 		margin-top: 6px;

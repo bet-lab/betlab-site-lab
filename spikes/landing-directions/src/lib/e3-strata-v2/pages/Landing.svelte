@@ -16,7 +16,7 @@
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
 	import { readingLine } from '#lib/site/reading-line.js';
 	import { topics } from '#lib/site/topics.js';
-	import { works } from '#lib/site/works.js';
+	import { linkOf, works } from '#lib/site/works.js';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -332,9 +332,10 @@
 			<h3 class="hg">{t.recentPapers[lang]}</h3>
 			<ul class="rows">
 				{#each papers as w (w.title)}
+					{@const href = linkOf(w)}
 					<li class="paper hg" lang="en">
-						{#if w.doi}
-							<a class="title" href="https://doi.org/{w.doi}" rel="external">{w.title}</a>
+						{#if href}
+							<a class="title" {href} rel="external">{w.title}</a>
 						{:else}
 							<span class="title">{w.title}</span>
 						{/if}
@@ -660,10 +661,24 @@
 		letter-spacing: -0.008em;
 		max-width: 38em;
 	}
-	a.title:hover {
+	/* a title that opens says so when its row is pointed at, as in the other lists of papers (see WorkRow) */
+	a.title {
 		text-decoration: underline;
-		text-underline-offset: 0.22em;
 		text-decoration-thickness: 1px;
+		text-underline-offset: 0.22em;
+		text-decoration-color: transparent;
+		transition: text-decoration-color 0.18s var(--ease);
+	}
+	@media (hover: hover) {
+		.paper:hover a.title {
+			text-decoration-color: color-mix(in srgb, var(--ink) 38%, transparent);
+		}
+		.paper a.title:hover {
+			text-decoration-color: currentColor;
+		}
+	}
+	.paper a.title:active {
+		text-decoration-color: currentColor;
 	}
 	.meta {
 		margin-top: 6px;

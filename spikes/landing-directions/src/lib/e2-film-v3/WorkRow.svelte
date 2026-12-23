@@ -1,18 +1,19 @@
 <script lang="ts">
-	// One publication in a list: its title (a link to the paper where there is a DOI), its authors,
+	// One publication in a list: its title (a link to the paper where it has a page), its authors,
 	// and where it appeared, as the lab's record words it.
-	import type { Work } from '#lib/site/works.js';
+	import { linkOf, type Work } from '#lib/site/works.js';
 	import Held from './Held.svelte';
 	import { venueParts } from './lines.js';
 
 	let { work }: { work: Work } = $props();
 	const venue = $derived(venueParts(work.venue));
+	const href = $derived(linkOf(work));
 </script>
 
 <li lang="en">
 	<div>
-		{#if work.doi}
-			<a class="title" href="https://doi.org/{work.doi}" rel="external"><Held text={work.title} /></a>
+		{#if href}
+			<a class="title" {href} rel="external"><Held text={work.title} /></a>
 		{:else}
 			<span class="title"><Held text={work.title} /></span>
 		{/if}
@@ -36,14 +37,30 @@
 		letter-spacing: -0.004em;
 		text-wrap: pretty;
 	}
+	/* a title that opens says so when it is pointed at, not before: a pointer anywhere on the row brings its line up, and on
+	   the title itself both take the accent (under a finger, as it touches) */
 	a.title {
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.2em;
-		text-decoration-color: color-mix(in oklch, currentColor 26%, transparent);
-		transition: text-decoration-color 0.18s var(--ease);
+		text-decoration-color: transparent;
+		transition:
+			color 0.18s var(--ease),
+			text-decoration-color 0.18s var(--ease);
 	}
-	a.title:hover,
+	@media (hover: hover) {
+		li:hover a.title {
+			text-decoration-color: color-mix(in oklch, var(--ink) 58%, transparent);
+		}
+		li a.title:hover {
+			color: var(--accent);
+			text-decoration-color: var(--accent);
+		}
+	}
+	li a.title:active {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
+	}
 	a.title:focus-visible {
 		text-decoration-color: var(--accent);
 	}

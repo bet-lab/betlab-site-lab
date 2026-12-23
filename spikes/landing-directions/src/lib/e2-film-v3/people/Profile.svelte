@@ -11,6 +11,7 @@
 	import Mail from '#lib/site/Mail.svelte';
 	import { areasOf, coauthorsOf, worksBy, type Person } from '#lib/site/people.js';
 	import { topics, topicsOf } from '#lib/site/topics.js';
+	import { linkOf } from '#lib/site/works.js';
 	import { picName } from '#lib/people-kit/back.js';
 	import { bioOf, bioPieces } from '#lib/people-kit/bios.js';
 	import { say } from '#lib/people-kit/copy.js';
@@ -46,6 +47,11 @@
 		faculty ? Boolean(standing.affiliation || p.email) : Boolean(p.interest || areas.length || coauthors.length)
 	);
 	const areaName = (id: string) => topics.find((x) => x.id === id)?.name ?? '';
+	/** where a paper appeared, in units; a society's name too long to stay whole on a line runs on from its 'Journal of' */
+	const venueOf = (venue: string) => {
+		const [of, name, ...rest] = venueUnits(venue);
+		return /^Journal of(?: the)?$/.test(of.text) && name && !name.keep ? [{ text: `${of.text} ${name.text}`, keep: false }, ...rest] : venueUnits(venue);
+	};
 </script>
 
 <svelte:head>
@@ -164,12 +170,13 @@
 								<ul>
 									{#each y.items as w (keyOf(w))}
 										{@const ids = topicsOf(w)}
+										{@const href = linkOf(w)}
 										<li class="row" lang="en">
 											<span class="signs" role={ids.length ? 'img' : undefined} aria-label={ids.length ? ids.map(areaName).join(', ') : undefined}>
 												{#each ids as id (id)}<AreaSign area={id} />{/each}
 											</span>
-											{#if w.doi}
-												<a class="title" href="https://doi.org/{w.doi}" rel="external">{keepUnits(w.title)}</a>
+											{#if href}
+												<a class="title" {href} rel="external">{keepUnits(w.title)}</a>
 											{:else}
 												<span class="title">{keepUnits(w.title)}</span>
 											{/if}
@@ -178,7 +185,7 @@
 													{#each authorNames(w.authors) as a, i (i)}{i ? ' ' : ''}<span class="nw">{a}</span>{/each}
 												</p>
 												<p class="in">
-													{#each venueUnits(w.venue) as v, i (i)}{i ? ' ' : ''}<span class={['unit', { nw: v.keep }]}>{v.text}</span>{/each}
+													{#each venueOf(w.venue) as v, i (i)}{i ? ' ' : ''}<span class={['unit', { nw: v.keep }]}>{v.text}</span>{/each}
 												</p>
 											</div>
 										</li>
@@ -457,12 +464,19 @@
 		letter-spacing: -0.004em;
 		text-wrap: balance;
 	}
+	/* a title that opens says so when its row is pointed at, as in the other lists of papers (see WorkRow) */
 	a.title {
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.2em;
-		text-decoration-color: color-mix(in oklch, currentColor 26%, transparent);
-		transition: text-decoration-color 0.18s var(--ease);
+		text-decoration-color: transparent;
+		transition:
+			color 0.18s var(--ease),
+			text-decoration-color 0.18s var(--ease);
+	}
+	.row a.title:active {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
 	}
 	.meta {
 		max-width: 38em;
@@ -567,7 +581,13 @@
 		text-decoration-color: var(--accent);
 	}
 	@media (hover: hover) {
-		a.title:hover,
+		.row:hover a.title {
+			text-decoration-color: color-mix(in oklch, var(--ink) 58%, transparent);
+		}
+		.row a.title:hover {
+			color: var(--accent);
+		}
+		.row a.title:hover,
 		.marks a:hover .lname,
 		.with a:hover .lname,
 		.lab-areas a:hover .aname {
