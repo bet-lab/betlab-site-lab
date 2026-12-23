@@ -711,7 +711,42 @@
 			multi = saved.multi;
 		}
 	});
+	const inspecting = $derived(view === 'library' && selEls.length > 0);
+	/** No room for the panel beside the grid (the class of the grid says the same width): it comes once something is picked,
+	 * and the columns change with it. */
+	let room = $state(0);
+	const narrow = $derived(room > 0 && room < 1000);
+	/** The press that brought it: the second one of a double press is still for the tile pressed first, whatever has come
+	 * under the hand meanwhile. */
+	let came = { id: '', when: 0, x: 0, y: 0 };
+	function onAgain(e: MouseEvent) {
+		if (!came.id || !e.detail || performance.now() - came.when > 600 || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
+		e.preventDefault();
+		e.stopPropagation();
+		if (e.type === 'click' && !viewer) openViewer(came.id);
+	}
+	// As it comes and goes, what was picked stays where it is on the screen.
+	let kept: { id: string; top: number } | undefined;
+	const tileTop = (id: string) => gridEl?.querySelector(`[data-tile="${CSS.escape(id)}"]`)?.getBoundingClientRect().top;
+	$effect.pre(() => {
+		void inspecting;
+		untrack(() => {
+			const top = narrow && !phone && active ? tileTop(active) : undefined;
+			// (one out of sight is not where anyone looks)
+			kept = top !== undefined && top > 0 && top < innerHeight ? { id: active, top } : undefined;
+		});
+	});
+	$effect(() => {
+		void inspecting;
+		const was = kept;
+		kept = undefined;
+		if (!was) return;
+		const top = tileTop(was.id);
+		if (top !== undefined && Math.abs(top - was.top) > 0.5) window.scrollBy({ top: top - was.top, behavior: 'instant' });
+	});
 	function pick(id: string, e: MouseEvent) {
+		const plain = !e.shiftKey && !e.metaKey && !e.ctrlKey && !multi;
+		came = narrow && !phone && !inspecting && plain && e.detail ? { id, when: performance.now(), x: e.clientX, y: e.clientY } : { id: '', when: 0, x: 0, y: 0 };
 		if (e.shiftKey && anchor) sel = range(anchor, id);
 		else if (e.metaKey || e.ctrlKey || multi) {
 			sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
@@ -1159,7 +1194,6 @@
 	}
 	const openRequests = $derived(board.state.requests.filter((r) => r.status !== 'done').length);
 	const requestBadge = $derived(ui.basket.length + openRequests);
-	const inspecting = $derived(view === 'library' && selEls.length > 0);
 	const groupLabel = $derived(groupings.find(([id]) => id === group)?.[1] ?? '');
 	const sortLabel = $derived(sorts.find(([id]) => id === sort)?.[1] ?? '');
 	const searching = $derived(searchOpen || q !== '');
@@ -1441,7 +1475,15 @@
 		<main class={cn('contents', reading && 'invisible')}>
 		<Tabs.Content value="library" class="m-0 min-h-0">
 			{#if view === 'library'}
-			<div class={cn('grid items-start', inspecting && !phone ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1')}>
+			<!-- (a container would hold the phone's buttons, fixed to the window, to itself) -->
+			<div class={cn(!phone && '@container')} bind:clientWidth={room}>
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+			<div
+				class={cn('grid items-start', phone ? 'grid-cols-1' : inspecting ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1 @min-[1000px]:grid-cols-[minmax(0,1fr)_360px]')}
+				onmousedowncapture={onAgain}
+				onclickcapture={onAgain}
+				ondblclickcapture={onAgain}
+			>
 				<div class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
 					{#if termsFound.length}
 						<p class="flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-6 text-muted-foreground" data-terms-found>
@@ -1538,8 +1580,8 @@
 						</div>
 					{/if}
 				</div>
-				{#if inspecting && !phone}
-					<aside class="sticky overflow-y-auto overscroll-contain border-l bg-card" style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 요소">
+				{#if !phone && (inspecting || !narrow)}
+					<aside class={cn('sticky overflow-y-auto overscroll-contain border-l bg-card', !inspecting && '@max-[1000px]:hidden')} style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 요소">
 						<Inspector
 							{board}
 							els={selEls}
@@ -1556,6 +1598,7 @@
 						/>
 					</aside>
 				{/if}
+			</div>
 			</div>
 			{:else if view === 'triage'}
 			<Triage

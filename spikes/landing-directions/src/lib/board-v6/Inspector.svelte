@@ -1,7 +1,7 @@
 <script lang="ts">
 	// The selected element (thumbnail that opens the live viewer, handle with copy, title,
 	// description, style/theme badges that filter, verdict, basket, study link), or a summary
-	// with bulk actions when several are selected.
+	// with bulk actions when several are selected. With none, what the panel is for, and the keys.
 	import { onMount } from 'svelte';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Maximize from '@lucide/svelte/icons/maximize-2';
@@ -69,21 +69,28 @@
 </script>
 
 <div class="grid gap-3 p-3" data-note-host>
-	<div class="flex items-center gap-2">
-		<span class="flex-1 text-xs font-medium text-muted-foreground">
-			{els.length > 1 ? `${els.length}개 선택` : '고른 요소'}
-		</span>
-		{#if closable}
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="icon-sm" onclick={onclose} aria-label="선택 풀기 (Esc)"><X /></Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>선택 풀기 <Kbd>Esc</Kbd></Tooltip.Content>
-			</Tooltip.Root>
-		{/if}
-	</div>
+	{#if els.length}
+		<div class="flex items-center gap-2">
+			<span class="flex-1 text-xs font-medium text-muted-foreground">
+				{els.length > 1 ? `${els.length}개 선택` : '고른 요소'}
+			</span>
+			{#if closable}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button {...props} variant="ghost" size="icon-sm" onclick={onclose} aria-label="선택 풀기 (Esc)"><X /></Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>선택 풀기 <Kbd>Esc</Kbd></Tooltip.Content>
+				</Tooltip.Root>
+			{/if}
+		</div>
+	{:else}
+		<div class="grid gap-1 py-1" data-nothing-picked>
+			<p class="text-sm font-medium">고른 요소가 없습니다</p>
+			<p class="text-[13px] leading-relaxed text-pretty text-muted-foreground">누르면 여기에서 크게 보고, 분류하고, 메모를 씁니다.</p>
+		</div>
+	{/if}
 
 	{#if el}
 		<button
@@ -98,7 +105,7 @@
 			</span>
 		</button>
 		<div class="flex items-start gap-2">
-			<CopyLink look="chip" name={el.handle} href={elementHref(el.id)} class="shrink-0" />
+			<CopyLink look="chip" name={el.handle} href={elementHref(el.id)} class="shrink-0" data-handle />
 			<h2 class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</h2>
 		</div>
 		<p class="text-[13px] leading-relaxed text-muted-foreground">{el.what}</p>
@@ -156,7 +163,7 @@
 		<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => onplaystudy(el.study)} data-play-study
 			><Play />{study?.label.replace(/\s+/g, '')} 전체 재생<span class="ml-auto text-xs text-muted-foreground">처음부터 끝까지</span></Button
 		>
-	{:else}
+	{:else if els.length}
 		<div class="grid grid-cols-6 gap-1">
 			{#each els.slice(0, 12) as e (e.id)}
 				<Tile
