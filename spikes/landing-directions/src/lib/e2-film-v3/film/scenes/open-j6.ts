@@ -651,6 +651,9 @@ type End = { x: number; y: number; dx: number; dy: number };
 const LEAD = [40, 90] as const;
 /** The longest line to one who keeps their seat (one who walks away from the words may leave them further). */
 const FAR = 200;
+/** What a place may cost at the most: past it the line would run over so much of the room that it is better unsaid. */
+const WORST = 420;
+const long = (len: number) => 0.12 * len + 4 * Math.max(LEAD[0] - len, 0) + 1.6 * Math.max(len - LEAD[1], 0);
 type Cast = { m: number; spot: Spot; short: boolean };
 
 /** A turn's people but the one shown, all the places they pass through while it lasts, as cells of the film; with no
@@ -697,6 +700,12 @@ const inside = (g: readonly (readonly [number, number])[], x: number, y: number)
 		if (g[i][1] > y !== g[j][1] > y && x < ((g[j][0] - g[i][0]) * (y - g[i][1])) / (g[j][1] - g[i][1]) + g[i][0]) on = !on;
 	return on;
 };
+/** Outlines with the box each lies in, so that most of what is asked of them is answered by the box. */
+type Shape = { g: readonly (readonly [number, number])[]; x0: number; y0: number; x1: number; y1: number };
+const shapes = (gs: readonly (readonly (readonly [number, number])[])[]): Shape[] =>
+	gs.map((g) => ({ g, x0: Math.min(...g.map((p) => p[0])), y0: Math.min(...g.map((p) => p[1])), x1: Math.max(...g.map((p) => p[0])), y1: Math.max(...g.map((p) => p[1])) }));
+const onAny = (ss: readonly Shape[], x: number, y: number) => ss.some((q) => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1 && inside(q.g, x, y));
+const SEATS = shapes(CHAIRS);
 /** How much of a box stands off the bare parts (0 … 1). */
 const offBare = (x0: number, y0: number, x1: number, y1: number) => {
 	let off = 0;
@@ -841,8 +850,9 @@ const make = (look: J6) => ({
 			return [q[0] < s.x ? s.x : s.x + s.w, clamp(q[1], s.y + 8, s.y + s.h - 8)];
 		};
 		/** Where a person's words stand for the whole of a turn, or null: the frame does not show the person whole, or
-		 *  has nowhere for the words that is off everyone else, the person, the page's words and its panel. */
-		const spotOf = (k: number, m: number, cssW: number, cssH: number, up: boolean, off: Box[], f: Fonts, short: boolean, panel: Box | null): { spot: Spot; cost: number } | null => {
+		 *  has nowhere for the words that is off everyone else, the person, the page's words and its panel, for less than
+		 *  `most`. */
+		const spotOf = (k: number, m: number, cssW: number, cssH: number, up: boolean, off: Box[], f: Fonts, short: boolean, panel: Box | null, most: number): { spot: Spot; cost: number } | null => {
 			const l = lens(cssW, cssH, up);
 			const t = TURNS[k];
 			const n = frozen ? 1 : 9;
@@ -858,59 +868,82 @@ const make = (look: J6) => ({
 			const m0 = up ? 14 : 22;
 			const top = up ? 66 : 84;
 			let best: Spot | null = null;
-			let least = Infinity;
+			let least = most;
 			const gap = 9;
 			const air = airTo(m, path[0], l, panel);
 			const blown = air ? airPath(air) : [];
 			const ends = path.map((b) => endsOf(m, b, l));
-			const { to: sits, own: outline } = MARKS[m];
-			for (let y = top; y <= cssH - h - 14; y += 8)
-				for (let x = m0; x <= cssW - w - m0; x += 12) {
+			const { to: sits, own } = MARKS[m];
+			const outline = own && shapes(own);
+			// every place that is free, with the least its line can cost by its length alone; then the likeliest first,
+			// until no other can be better (this is worked out as the turn comes, between two frames)
+			const free: { x: number; y: number; floor: number }[] = [];
+			for (let y = cssH - h - 14; y >= top; y -= 4)
+				for (let x = m0; x <= cssW - w - m0; x += 8) {
 					if (off.some((q) => x < q[2] && x + w > q[0] && y < q[3] && y + h > q[1])) continue;
 					if (busyIn(sum, l.x(x - gap), l.y(y - gap), l.x(x + w + gap), l.y(y + h + gap))) continue;
-					const over = path.some((b) => x - gap < l.X(b[2]) && x + w + gap > l.X(b[0]) && y - gap < l.Y(b[3]) && y + h + gap > l.Y(b[1]));
-					if (over) continue;
-					const box = { x, y, w, h };
-					// the line: which end of theirs it goes to (one who sits keeps theirs, one who walks the side they are
-					// on), as long as is read as a line and no longer, clear of chairs, of the others and of the slot's air
-					const open_ = 120 * offBare(l.x(x), l.y(y), l.x(x + w), l.y(y + h)) + blown.reduce((n, [ax, ay]) => n + (ax > x - gap && ax < x + w + gap && ay > y - gap && ay < y + h + gap ? 14 : 0), 0);
-					if (open_ >= least) continue;
-					const costOf = (e: End, most: number, a = leaves(box, [e.x, e.y])) => {
-						const [dx, dy] = [e.x - a[0], e.y - a[1]];
-						const len = Math.hypot(dx, dy);
-						// (into the body, not along it or from behind)
-						const facing = len > 0 ? -(dx * e.dx + dy * e.dy) / len : 0;
-						if (facing < 0.1 || (sits && len > FAR)) return Infinity;
-						let cost = 0.12 * len + 4 * Math.max(LEAD[0] - len, 0) + 1.6 * Math.max(len - LEAD[1], 0) + 24 * (1 - facing);
-						const steps = Math.max(Math.ceil(len / 6), 2);
-						for (let i = 0; i < steps && cost < most; i++) {
-							const [qx, qy] = [a[0] + (dx * (i + 0.5)) / steps, a[1] + (dy * (i + 0.5)) / steps];
-							const [wx, wy] = [l.x(qx), l.y(qy)];
-							// (their own hand or knee on the way would end it there)
-							if (outline && len * (1 - (i + 0.5) / steps) > 8 && [-3, 0, 3].some((n) => outline.some((g) => inside(g, l.x(qx - (n * dy) / len), l.y(qy + (n * dx) / len))))) return Infinity;
-							if (CHAIRS.some((g) => inside(g, wx, wy))) cost += 30;
-							if (busyIn(sum, wx, wy, wx + 1e-6, wy + 1e-6)) cost += 45;
-							if (blown.some(([ax, ay]) => Math.hypot(ax - qx, ay - qy) < 14)) cost += 12;
+					if (path.some((b) => x - gap < l.X(b[2]) && x + w + gap > l.X(b[0]) && y - gap < l.Y(b[3]) && y + h + gap > l.Y(b[1]))) continue;
+					let floor = 0;
+					for (const es of ends) {
+						let near = Infinity;
+						for (const e of es) near = Math.min(near, Math.hypot(Math.max(x - e.x, 0, e.x - x - w), Math.max(y - e.y, 0, e.y - y - h)));
+						floor += long(Math.max(near, LEAD[0])) / ends.length;
+					}
+					free.push({ x, y, floor });
+				}
+			free.sort((p, q) => p.floor - q.floor);
+			for (const { x, y, floor } of free) {
+				if (floor >= least) break;
+				const box = { x, y, w, h };
+				// the line: which end of theirs it goes to (one who sits keeps theirs, one who walks the side they are
+				// on), as long as is read as a line and no longer, clear of chairs, of the others and of the slot's air
+				const open_ = 120 * offBare(l.x(x), l.y(y), l.x(x + w), l.y(y + h)) + blown.reduce((n, [ax, ay]) => n + (ax > x - gap && ax < x + w + gap && ay > y - gap && ay < y + h + gap ? 14 : 0), 0);
+				if (open_ + floor >= least) continue;
+				const costOf = (e: End, cap: number, a = leaves(box, [e.x, e.y])) => {
+					const [dx, dy] = [e.x - a[0], e.y - a[1]];
+					const len = Math.hypot(dx, dy);
+					// (into the body, not along it or from behind)
+					const facing = len > 0 ? -(dx * e.dx + dy * e.dy) / len : 0;
+					if (facing < 0.1 || (sits && len > FAR)) return Infinity;
+					let cost = long(len) + 60 * (1 - facing);
+					const steps = Math.max(Math.ceil(len / 6), 2);
+					for (let i = 0; i < steps && cost < cap; i++) {
+						const [qx, qy] = [a[0] + (dx * (i + 0.5)) / steps, a[1] + (dy * (i + 0.5)) / steps];
+						const [wx, wy] = [l.x(qx), l.y(qy)];
+						// (it comes to them from clear of them: their own hand or knee on the way would end it there)
+						const still = len * (1 - (i + 0.5) / steps);
+						if (outline && [-6, 0, 6].some((n) => still > (n ? 16 : 5) && onAny(outline, l.x(qx - (n * dy) / len), l.y(qy + (n * dx) / len)))) return Infinity;
+						if (onAny(SEATS, wx, wy)) cost += 30;
+						if (busyIn(sum, wx, wy, wx + 1e-6, wy + 1e-6)) cost += 45;
+						if (blown.some(([ax, ay]) => Math.hypot(ax - qx, ay - qy) < 14)) cost += 12;
+					}
+					return cost;
+				};
+				let cost = Infinity;
+				let line: Spot['line'] = null;
+				if (sits)
+					ends[0].forEach((e, i) => {
+						// (straight from the words' nearest side, or aslant from either end of it)
+						const a = leaves(box, [e.x, e.y]);
+						for (const from of a[1] === y || a[1] === y + h ? [a, [x + 14, a[1]] as [number, number], [x + w - 14, a[1]] as [number, number]] : [a]) {
+							const c = open_ + costOf(e, Math.min(cost, least) - open_, from);
+							if (c < cost) [cost, line] = [c, { from, to: i }];
 						}
-						return cost;
-					};
-					let cost = Infinity;
-					let line: Spot['line'] = null;
-					if (sits)
-						ends[0].forEach((e, i) => {
-							// (straight from the words' nearest side, or aslant from either end of it)
-							const a = leaves(box, [e.x, e.y]);
-							for (const from of a[1] === y || a[1] === y + h ? [a, [x + 14, a[1]] as [number, number], [x + w - 14, a[1]] as [number, number]] : [a]) {
-								const c = open_ + costOf(e, Math.min(cost, least) - open_, from);
-								if (c < cost) [cost, line] = [c, { from, to: i }];
-							}
-						});
-					else cost = open_ + ends.reduce((n, es) => n + Math.min(...es.map((e) => costOf(e, 1e4)), 1e4) / ends.length, 0);
-					if (cost < least) {
-						least = cost;
-						best = { ...box, line };
+					});
+				else {
+					cost = open_;
+					for (const es of ends) {
+						let c = 1e4;
+						for (const e of es) c = Math.min(c, costOf(e, c));
+						cost += c / ends.length;
+						if (cost >= least) break;
 					}
 				}
+				if (cost < least) {
+					least = cost;
+					best = { ...box, line };
+				}
+			}
 			return best && { spot: best, cost: least };
 		};
 		/** Who takes a turn at this size. */
@@ -919,13 +952,13 @@ const make = (look: J6) => ({
 			// the first who can, unless the words would stand far off and the next has them nearer; the card without its
 			// scale (the panel has one) where that is what brings it near
 			let best: Cast | null = null;
-			let least = Infinity;
+			let least = WORST;
 			for (const [n, m] of TURNS[k].who.entries())
 				for (const short of look === 'j6b' ? [false, true] : [false]) {
-					const at = spotOf(k, m, cssW, cssH, up, off, f, short, panel);
-					const cost = at ? at.cost + (short ? 80 : 0) + 70 * n : Infinity;
-					if (!at || cost >= least) continue;
-					least = cost;
+					const less = (short ? 80 : 0) + 70 * n;
+					const at = spotOf(k, m, cssW, cssH, up, off, f, short, panel, least - less);
+					if (!at) continue;
+					least = at.cost + less;
 					best = { m, spot: at.spot, short };
 				}
 			return best;
