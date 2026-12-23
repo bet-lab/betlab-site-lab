@@ -326,6 +326,8 @@ export function studiesTests(engine) {
 				await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
 				const panel = page.locator('[data-study-panel]');
 				const close = async () => {
+					// (off the button it is on: the first Esc would close that button's tooltip, if it is up by now)
+					await page.mouse.move(1, 1);
 					await page.keyboard.press('Escape');
 					await panel.waitFor({ state: 'detached' });
 				};
@@ -401,7 +403,7 @@ export function studiesTests(engine) {
 			assert.deepEqual((await sides(page)).filter((s) => ['e1-points-v2', 'e1-points-v3'].includes(s)), []);
 			await go('?v=compare&of=e1-points-v3', page);
 			await until('the one named', async () => (await sides(page)).join() === 'e1-points-v3');
-			await page.locator('[data-compare="e1-points-v3"]').getByText('버림').waitFor();
+			await page.locator('[data-compare="e1-points-v3"] [data-dropped-line]').waitFor();
 		});
 
 		it('비교: after one is discarded on the 시안 tab, it opens on others', async ({ go, server }) => {

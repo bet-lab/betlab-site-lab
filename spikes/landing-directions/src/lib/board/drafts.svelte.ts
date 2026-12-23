@@ -55,13 +55,16 @@ export type Target = {
 };
 
 const SAVE_MS = 600;
-/** After this many failed saves in a row the draft stays, but only typing sends it again. */
-const MAX_FAILURES = 24;
+/** After this many failed saves in a row a draft goes again once a minute, no longer with every read of the board. */
+const OFTEN = 24;
+const SELDOM_MS = 60_000;
 /** How many of the finished are remembered. */
 const DONE = 400;
 
 const drafts = new SvelteMap<string, Draft>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** When a key's draft was sent last. */
+const sentAt = new Map<string, number>();
 /** The saves under way, by key: whose text it is, and whether what was typed since is to follow at once. */
 const leaving = new Map<string, { id: string; follow: boolean; done: Promise<void> }>();
 /** Starts the name of every edit typed on this page. */
@@ -163,6 +166,7 @@ export function showField(key: string) {
 function forget(key: string) {
 	clearTimeout(timers.get(key));
 	timers.delete(key);
+	sentAt.delete(key);
 	drafts.delete(key);
 }
 /** A key's draft is finished: saved, or its target is gone (e.g. a removed request). */
@@ -203,8 +207,11 @@ export function keepDrafts(name: string, find: typeof target) {
 export function draftsRead() {
 	const first = !read;
 	read = true;
-	// (one being typed now goes by its own timer)
-	for (const [key, d] of [...drafts]) if (first || (d.failures < MAX_FAILURES && (d.sent.length || !timers.has(key)))) flushDraft(key, true);
+	for (const [key, d] of [...drafts]) {
+		const due = d.failures < OFTEN || Date.now() - (sentAt.get(key) ?? 0) >= SELDOM_MS;
+		// (one being typed now goes by its own timer)
+		if (first || (due && (d.sent.length || !timers.has(key)))) flushDraft(key, true);
+	}
 }
 
 if (typeof window !== 'undefined') {
@@ -308,6 +315,7 @@ async function send(key: string, d: Draft, t: Target) {
 		// (while it stood in line the page may have been left and brought back, or another tab gone on with it)
 		if (!read || !now || !to || passed(key, d) || !fits(d, to)) return false;
 		over = to.value;
+		sentAt.set(key, Date.now());
 		update(key, { ...now, saved: over, sent: [...new Set([...now.sent, d.typed])] });
 		return true;
 	};

@@ -32,6 +32,32 @@ export async function until(what, ask, ms = 8000) {
 	throw new Error(`not in ${ms} ms: ${what} (last: ${JSON.stringify(last)})`);
 }
 
+/** Another tab or app in front of the page, or the page back in front. */
+export const turn = (page, to) =>
+	page.evaluate((to) => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => to });
+		document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+	}, to);
+export const hide = (page) => turn(page, 'hidden');
+/**
+ * A tab the browser can keep when it is left, and bring back (Back). The engines here do not do that themselves: the
+ * page gets the events of it, and does not hear in between what other pages keep.
+ */
+export async function keptTab(context) {
+	const page = await context.newPage();
+	await page.addInitScript(() => addEventListener('storage', (e) => window.left && e.stopImmediatePropagation(), true));
+	const goes = (left) =>
+		page.evaluate((left) => {
+			window.left = left;
+			dispatchEvent(new PageTransitionEvent(left ? 'pagehide' : 'pageshow', { persisted: true }));
+		}, left);
+	return {
+		page,
+		leave: () => goes(true).then(() => hide(page)),
+		comeBack: () => turn(page, 'visible').then(() => goes(false))
+	};
+}
+
 const freePort = () =>
 	new Promise((done, fail) => {
 		const s = net.createServer();

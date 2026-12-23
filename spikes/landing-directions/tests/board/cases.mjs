@@ -2,7 +2,7 @@
 // names, Back closes what was opened last, and the keyboard has a way out.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, sleep, until } from './lib.mjs';
+import { BOARD, harness, hide, keptTab, sleep, turn, until } from './lib.mjs';
 
 const API = '**/sites/betlab/api/board';
 const query = (page) => page.evaluate(() => decodeURIComponent(location.search));
@@ -72,31 +72,6 @@ const readAgain = (page) =>
 		page.evaluate(() => void dispatchEvent(new Event('focus')))
 	]);
 const liked = (page) => page.getByRole('button', { name: /^좋아요/, pressed: true }).first();
-/** Another tab or app in front of the page, or the page back in front. */
-const turn = (page, to) =>
-	page.evaluate((to) => {
-		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => to });
-		document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-	}, to);
-const hide = (page) => turn(page, 'hidden');
-/**
- * A tab the browser can keep when it is left, and bring back (Back). The engines here do not do that themselves: the
- * page gets the events of it, and does not hear in between what other pages keep.
- */
-async function keptTab(context) {
-	const page = await context.newPage();
-	await page.addInitScript(() => addEventListener('storage', (e) => window.left && e.stopImmediatePropagation(), true));
-	const goes = (left) =>
-		page.evaluate((left) => {
-			window.left = left;
-			dispatchEvent(new PageTransitionEvent(left ? 'pagehide' : 'pageshow', { persisted: true }));
-		}, left);
-	return {
-		page,
-		leave: () => goes(true).then(() => hide(page)),
-		comeBack: () => turn(page, 'visible').then(() => goes(false))
-	};
-}
 const noteOf = async (server, id) => (await server.read()).items[id]?.note;
 
 export function boardTests(engine) {
@@ -365,18 +340,16 @@ export function boardTests(engine) {
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'quick note');
 		});
 
-		it('note: hidden (another tab or app), it is saved without waiting', async ({ go, server }) => {
-			const page = await go('?v=library&sel=e1-points:1');
-			await note(page).click();
-			// Typed and hidden in one turn, so only the hiding can have sent it.
-			const sent = page.waitForRequest(isSave, { timeout: 400 });
-			await note(page).evaluate((t) => {
-				t.value = 'hidden note';
-				t.dispatchEvent(new InputEvent('input', { bubbles: true }));
-				Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-				document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-			});
-			await sent;
+		it('note: hidden (another tab or app), it is saved without waiting', async ({ context, go, server }) => {
+			const page = await context.newPage();
+			await page.clock.install();
+			await go('?v=library&sel=e1-points:1', page);
+			// (its clock stands, and with it what waits before it saves: only the hiding can send it)
+			await page.clock.pauseAt(Date.now() + 60_000);
+			await note(page).fill('hidden note');
+			await sleep(100);
+			assert.equal(await noteOf(server, 'e1-points:1'), undefined);
+			await hide(page);
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'hidden note');
 		});
 

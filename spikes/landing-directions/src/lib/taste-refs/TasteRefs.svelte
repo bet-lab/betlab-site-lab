@@ -21,7 +21,7 @@
 	import SwatchBook from '@lucide/svelte/icons/swatch-book';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
-	import { BoardStore } from '#lib/board/store.svelte.js';
+	import { BoardStore, LIMIT_MS } from '#lib/board/store.svelte.js';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
@@ -33,6 +33,7 @@
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { cn } from '#lib/utils.js';
+	import { askOf, asksLeft, askStored, keepAsk, readAsks, type Ask } from './asks.svelte.js';
 	import { parseTasteTarget, tasteHandle, tasteTarget, type TasteRef } from './target.js';
 
 	let { kind, project }: { kind: string; project: string } = $props();
@@ -50,6 +51,7 @@
 	type Request = { id: string; t: string; targets: string[]; text: string; status: 'open' | 'doing' | 'done'; reply?: string };
 	/** A request on a project's board that names a canvas of this library. */
 	type Sent = Request & { key: string; projectName: string };
+	const keyOf = (p: { kind: string; id: string }) => `${p.kind}/${p.id}`;
 
 	/** From this page (/<kind>/<project>/taste/) to the site's root. */
 	const SITE = '../../../';
@@ -72,16 +74,18 @@
 	let boxW = $state(0);
 	let boxH = $state(0);
 
+	/** The project whose board was picked last. */
 	// svelte-ignore state_referenced_locally
-	let sendTo = $state(`${kind}/${project}`);
-	/** What is being written about each canvas (and the piece of it that is open), kept in this browser until it is sent: it
-	 * stays with its canvas when another takes its place. */
-	const asks = $state<Record<string, string>>({});
-	const ASKS = 'hub-taste-request:';
+	let picked = $state(`${kind}/${project}`);
 	let sending = $state(false);
 	let sendNote = $state('');
-	/** Requests naming a canvas, from every project's board; null where the board cannot be read. */
-	let sent = $state<Sent[]>([]);
+	/** The requests naming a canvas, by the project whose board they are on, as last read (a board not read yet is not here). */
+	let boards = $state.raw<Record<string, Sent[]>>({});
+	const sent = $derived(
+		Object.values(boards)
+			.flat()
+			.sort((a, b) => b.t.localeCompare(a.t))
+	);
 	let boardsReachable = $state(true);
 	/** False once the page is left: a list that arrives later changes nothing, least of all the address. */
 	let alive = true;
@@ -194,7 +198,10 @@
 	});
 	const ref = $derived(current ? { canvas: current.slug, piece: currentPiece?.id } : undefined);
 	const handle = $derived(ref ? tasteHandle(ref) : '');
-	const text = $derived((ref && asks[ref.canvas]) ?? '');
+	/** What is being written about the canvas that is open, and whose board it is for: picked with it, else the one picked last. */
+	const ask = $derived(ref && askOf(ref.canvas));
+	const text = $derived(ask?.text ?? '');
+	const sendTo = $derived(ask && projects.some((p) => keyOf(p) === ask.to) ? ask.to : picked);
 	const pieceLabel = $derived(currentPiece?.name ?? '캔버스 전체');
 	/**
 	 * A piece alone is drawn at 1:1 (the canvas's ?solo, its width plus the page's 8px margins): where
@@ -210,7 +217,8 @@
 			: ''
 	);
 	const sentHere = $derived(current ? sent.filter((r) => r.targets.some((t) => parseTasteTarget(t)?.canvas === current.slug)) : []);
-	const projectLabel = $derived(projects.find((p) => `${p.kind}/${p.id}` === sendTo)?.name ?? sendTo);
+	const nameOfProject = (key: string) => projects.find((p) => keyOf(p) === key)?.name ?? key;
+	const projectLabel = $derived(nameOfProject(sendTo));
 
 	/** A colour value opaque enough to read as a swatch (a hairline at 6 % is not one). */
 	function opaque(value: string) {
@@ -255,37 +263,56 @@
 		}
 	}
 
+	let reads = 0;
+	let taken = 0;
 	/** The requests naming a canvas, read from every project's board on the server. */
 	async function loadSent() {
+		const nth = ++reads;
 		const got = await Promise.all(
-			projects.map(async (p) => {
-				const key = `${p.kind}/${p.id}`;
+			projects.map(async (p): Promise<[string, Sent[]][]> => {
+				const key = keyOf(p);
 				try {
-					const res = await fetch(boardApi(key), { cache: 'no-store', headers: { accept: 'application/json' } });
-					if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
+					const res = await fetch(boardApi(key), { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS) });
+					if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return [];
 					const s = (await res.json()) as { requests?: Request[] };
 					const list = Array.isArray(s.requests) ? s.requests : [];
-					return list
-						.filter((r) => Array.isArray(r.targets) && r.targets.some((t) => parseTasteTarget(t)))
-						.map((r) => ({ ...r, key, projectName: p.name }));
+					const naming = list.filter((r) => Array.isArray(r.targets) && r.targets.some((t) => parseTasteTarget(t)));
+					return [[key, naming.map((r) => ({ ...r, key, projectName: p.name }))]];
 				} catch {
-					return null;
+					return [];
 				}
 			})
 		);
-		boardsReachable = got.some((g) => g !== null);
-		sent = got
-			.flatMap((g) => g ?? [])
-			.sort((a, b) => b.t.localeCompare(a.t));
+		// (one that began later has told more)
+		if (nth < taken) return;
+		taken = nth;
+		boardsReachable = got.some((g) => g.length);
+		boards = { ...boards, ...Object.fromEntries(got.flat()) };
+		// What had left with no word since is on its board after all: it is not being written any more.
+		for (const [canvas, left] of asksLeft()) {
+			if (!arrived(canvas, left)) continue;
+			keepAsk(canvas);
+			if (ref?.canvas === canvas) sendNote = saidOf(left);
+		}
 	}
+	/** The requests on its board that say the very same. */
+	const saying = (canvas: string, { text, piece, to }: Ask) =>
+		boards[to]?.filter((r) => r.text === text.trim() && r.targets.includes(tasteTarget({ canvas, piece })));
+	const arrived = (canvas: string, left: Ask) => !!left.known && !!saying(canvas, left)?.some((r) => !left.known!.includes(r.id));
+	const saidOf = ({ to }: Ask) => `${nameOfProject(to)} 보드의 요청함에 남겼습니다.`;
 
 	/** After each reading of the list: where nothing is asked for, the first canvas is open, and the address says so. */
 	function reconcile() {
 		// (before the marks have been read, the first may be one that was discarded)
 		if (!alive || common.awaited || open || !current) return;
-		open = current.slug;
-		piece = WHOLE;
+		show(current);
 		place();
+	}
+	/** Open a canvas: whole, or at the piece the request being written is about, while that is there. */
+	function show(c: Canvas) {
+		open = c.slug;
+		const about = c.pieces.find((p) => p.id === askOf(c.slug)?.piece)?.id;
+		piece = about && !isDropped(tasteTarget({ canvas: c.slug, piece: about })) ? about : WHOLE;
 	}
 
 	function place() {
@@ -304,8 +331,7 @@
 	function select(c: Canvas) {
 		navs++;
 		if (c.slug === open && !named) return;
-		open = c.slug;
-		piece = WHOLE;
+		show(c);
 		place();
 	}
 
@@ -314,6 +340,7 @@
 		navs++;
 		open = current.slug;
 		piece = currentPieces.some((p) => p.id === id) ? id : WHOLE;
+		write({});
 		place();
 	}
 	// What was said of copying or sending was about what was shown then.
@@ -349,8 +376,10 @@
 		const mine = ++discards;
 		if (here) {
 			const i = live.indexOf(current);
-			open = (t.piece ? current : (live[i + 1] ?? live[i - 1]))?.slug ?? '';
+			const next = t.piece ? undefined : (live[i + 1] ?? live[i - 1]);
+			open = t.piece ? current.slug : '';
 			piece = WHOLE;
+			if (next) show(next);
 		}
 		const saving = common.send({ op: 'item', id, patch: { bucket: 'drop' } });
 		place();
@@ -422,52 +451,44 @@
 		if (tab === 'canvases' && status === 'ready') untrack(place);
 	});
 
-	function write(canvas: string, value: string) {
-		asks[canvas] = value;
-		try {
-			if (value) localStorage.setItem(ASKS + canvas, value);
-			else localStorage.removeItem(ASKS + canvas);
-		} catch {
-			// Not fatal: it is kept for this visit only.
-		}
-	}
-	/** What this browser keeps; as another of its windows writes it, too. */
-	function readAsks() {
-		try {
-			for (const key of Object.keys(localStorage)) if (key.startsWith(ASKS)) asks[key.slice(ASKS.length)] = localStorage.getItem(key) ?? '';
-		} catch {
-			// Nothing was kept.
-		}
-	}
-	function onStorage(e: StorageEvent) {
-		if (e.key?.startsWith(ASKS)) asks[e.key.slice(ASKS.length)] = e.newValue ?? '';
+	/** What is being written, with what was changed of it now: so it has not left yet. */
+	function write(now: Partial<Ask>) {
+		if (!ref) return;
+		picked = now.to ?? sendTo;
+		keepAsk(ref.canvas, { text, piece: ref.piece ?? WHOLE, to: picked, ...now });
 	}
 
-	/** Attribute the response to the submitted project and keep any text typed while it was pending. */
+	/** Leave it on its board. What is typed while it goes stays; where no answer comes, the board tells whether it is there. */
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!ref || sending || text.trim() === '') return;
 		sending = true;
 		sendNote = '';
-		const submitted = text;
-		const recipient = projectLabel;
 		const { canvas } = ref;
 		const target = tasteTarget(ref);
-		try {
-			const res = await fetch(boardApi(sendTo), {
-				method: 'POST',
-				headers: { 'content-type': 'application/json', accept: 'application/json' },
-				body: JSON.stringify({ op: 'request.add', targets: [target], text: submitted.trim() })
-			});
-			if (!res.ok) throw new Error(String(res.status));
-			if (asks[canvas] === submitted) write(canvas, '');
-			if (ref && tasteTarget(ref) === target) sendNote = `${recipient} 보드의 요청함에 남겼습니다.`;
-			await loadSent();
-		} catch {
-			if (ref && tasteTarget(ref) === target) sendNote = `${recipient} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`;
-		} finally {
-			sending = false;
+		const left: Ask = { text, piece: ref.piece ?? WHOLE, to: sendTo };
+		left.known = saying(canvas, left)?.map((r) => r.id);
+		picked = left.to;
+		keepAsk(canvas, left);
+		let there = await fetch(boardApi(left.to), {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', accept: 'application/json' },
+			body: JSON.stringify({ op: 'request.add', targets: [target], text: text.trim() }),
+			signal: AbortSignal.timeout(LIMIT_MS)
+		}).then(
+			(res) => res.ok,
+			() => false
+		);
+		const now = askOf(canvas);
+		if (there && now?.text === left.text && now.piece === left.piece && now.to === left.to) keepAsk(canvas);
+		const read = loadSent();
+		if (!there) {
+			await read;
+			there = arrived(canvas, left);
 		}
+		sending = false;
+		if (ref && tasteTarget(ref) === target)
+			sendNote = there ? saidOf(left) : `${nameOfProject(left.to)} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`;
 	}
 
 	onMount(() => {
@@ -483,13 +504,21 @@
 			void load();
 			void loadSent();
 		};
+		// Brought back (Back), it has heard nothing meanwhile: what was written or sent in another window is taken up first.
+		const onReturn = (e: PageTransitionEvent) => {
+			if (!e.persisted) return;
+			readAsks();
+			onFocus();
+		};
 		window.addEventListener('focus', onFocus);
-		window.addEventListener('storage', onStorage);
+		window.addEventListener('pageshow', onReturn);
+		window.addEventListener('storage', askStored);
 		return () => {
 			alive = false;
 			common.stop();
 			window.removeEventListener('focus', onFocus);
-			window.removeEventListener('storage', onStorage);
+			window.removeEventListener('pageshow', onReturn);
+			window.removeEventListener('storage', askStored);
 		};
 	});
 
@@ -689,16 +718,16 @@
 				<section class="grid content-start gap-2" aria-labelledby="taste-ask-title">
 					<h3 id="taste-ask-title" class="text-xs font-medium text-muted-foreground">요청</h3>
 					<form class="grid gap-2" onsubmit={submit}>
-						<Select.Root type="single" bind:value={sendTo}>
+						<Select.Root type="single" bind:value={() => sendTo, (to) => write({ to })}>
 							<Select.Trigger class="w-full text-[13px]" aria-label="요청을 남길 프로젝트">
 								<span class="text-muted-foreground">프로젝트</span>{projectLabel}
 							</Select.Trigger>
 							<Select.Content>
-								{#each projects as p (`${p.kind}/${p.id}`)}<Select.Item value="{p.kind}/{p.id}" label={p.name} />{/each}
+								{#each projects as p (keyOf(p))}<Select.Item value={keyOf(p)} label={p.name} />{/each}
 							</Select.Content>
 						</Select.Root>
 						<Textarea
-							bind:value={() => text, (v) => write(current.slug, v)}
+							bind:value={() => text, (text) => write({ text })}
 							aria-label="{handle}에 대한 요청"
 							placeholder="{currentPiece ? '이 조각을' : '이 캔버스를'} 어디에 어떻게 쓸지"
 							class="min-h-24 text-[13px]"

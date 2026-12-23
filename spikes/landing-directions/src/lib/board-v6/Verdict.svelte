@@ -10,12 +10,12 @@
 	import { Toggle } from '#lib/components/ui/toggle/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
-	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import { cn } from '#lib/utils.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studyBySlug } from '../board/studies.js';
 	import { dislikeReasons, likeReasons, type Bucket } from '../board/types.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
+	import DroppedLine from './DroppedLine.svelte';
 	import { setBucketOf } from './discards.svelte.js';
 	import { bucketNames, bucketOrder, bucketTips } from './facets.js';
 
@@ -58,8 +58,6 @@
 		void board.send({ op: 'item', id: what, patch: { bucket: null } });
 	}
 	let box = $state<HTMLElement>();
-	let droppedLine = $state<HTMLElement>();
-	passOn(() => dropped, () => droppedLine, () => box?.querySelector<HTMLElement>('[data-bucket-choice]')?.focus());
 	function setLike(v: 1 | -1, on: boolean) {
 		void board.send({ op: 'item', id, patch: { like: on ? v : 0, reasons: [] } });
 	}
@@ -111,16 +109,12 @@
 			</Tooltip.Root>
 		{/each}
 	</ToggleGroup.Root>
-	<div role="status" class="contents">
-		{#if dropped}
-			<p bind:this={droppedLine} class="flex items-center gap-2 text-xs text-muted-foreground" data-dropped-line>
-				<span>{dropped === 'study' ? `버린 시안 ${studyLabel}의 요소입니다.` : kind === 'study' ? '버린 시안입니다.' : '버린 요소입니다.'}</span>
-				<Button variant="ghost" size="xs" class="h-7 text-xs" onclick={() => follow(dropped === 'study' ? study : id)} data-bring-back
-					><Undo />{dropped === 'study' ? '시안 되살리기' : '되살리기'}</Button
-				>
-			</p>
-		{/if}
-	</div>
+	<DroppedLine
+		said={!dropped ? '' : dropped === 'study' ? `버린 시안 ${studyLabel}의 요소입니다.` : kind === 'study' ? '버린 시안입니다.' : '버린 요소입니다.'}
+		back={dropped === 'study' ? '시안 되살리기' : undefined}
+		onback={() => follow(dropped === 'study' ? study : id)}
+		next={() => box?.querySelector<HTMLElement>('[data-bucket-choice]')?.focus()}
+	/>
 	{#if dropped}
 		<!-- (said above) -->
 	{:else if inherited}

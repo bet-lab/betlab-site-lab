@@ -22,7 +22,7 @@ type Options = {
 };
 const POLL_MS = 8000;
 /** A read or a save without an answer for this long has failed: the server is held up, or the way to it is. */
-const LIMIT_MS = 10_000;
+export const LIMIT_MS = 10_000;
 /** A save not answered by now is said to be under way (most answer within a few tens of milliseconds). */
 const SLOW_MS = 1500;
 /** How long a link waits for the answers of the last edits. */
