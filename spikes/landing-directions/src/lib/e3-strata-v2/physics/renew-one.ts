@@ -326,7 +326,8 @@ const DEPTH = Array.from({ length: GY }, (_, j) =>
 	})
 );
 /** The field → how much of the season's plate shows. It begins where the soil is a little under 1° off what it was, some 2 m
- *  from a borehole as a season ends, and is whole by the pipe; half way between two boreholes a few hundredths of it show at the most. */
+ *  from a borehole as a season ends, and is whole by the pipe; half way between two boreholes some 4 % of it show at the most in winter, and 10 % in summer from the third
+ *  year on. */
 const SHOWS = { cool: [0.8, 3.9, 0.92], warm: [0.95, 6.5, 0.88] } as const;
 const shade = (q: number, sign: 1 | -1) => {
 	const [from, to, most] = sign > 0 ? SHOWS.warm : SHOWS.cool;
@@ -1358,6 +1359,13 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.restore();
 	};
 
+	/** once this window's own is there, what the painter before had left is of no more use */
+	const spare = () => {
+		if (!before || !plates[0].img() || !photo()) return;
+		before = undefined;
+		drop(plain);
+		plain = undefined;
+	};
 	/** the still: all it is made of, a piece a frame, and then the picture */
 	let pumping = 0;
 	const pump = () => {
@@ -1378,6 +1386,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				pumping = 0;
 				pump();
 			});
+		else if (turns()) spare();
 	};
 
 	/** on the landing the picture comes in band by band (Landing.svelte): 1 it is in whole, 0 none of it is, −1 on its
@@ -1444,12 +1453,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			settle -= dt;
 			if (settle <= 0) step(clock > WAIT && clock < WAIT + OPEN);
 			draw();
-			// this window's own is there: what the painter before had left is of no more use
-			if (before && plates[0].img() && fair >= FAIR) {
-				before = undefined;
-				drop(plain);
-				plain = undefined;
-			}
+			if (fair >= FAIR) spare();
 		},
 		still() {
 			calm = true;
@@ -1466,6 +1470,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		},
 		dispose() {
 			leaveAI(canvas, me);
+			// (the still has no moments of its own to keep: it is as it was left, however long it has stood)
+			if (calm) story.keep(clock);
 			cancelAnimationFrame(pumping);
 			clearTimeout(late);
 			making?.on.return();
