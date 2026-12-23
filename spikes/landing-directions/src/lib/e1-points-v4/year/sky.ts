@@ -187,7 +187,7 @@ vec4 ink(inout vec2 p, vec2 cell, vec3 r) {
 	col *= 0.86 + 0.28 * r.z;
 
 	// at night: a few stars
-	float edge = smoothstep(24.0, 40.0, uBand.y - p.y) * smoothstep(uTop, uTop + 36.0, p.y);
+	float edge = smoothstep(9.0, 26.0, uFoot - p.y) * smoothstep(uTop, uTop + 36.0, p.y);
 	// (they keep out of the words' way)
 	vec2 o = max(max(uText.xy - p, p - uText.xy - uText.zw), 0.0);
 	edge *= mix(1.0, smoothstep(6.0, 40.0, length(o)), uClear);
@@ -244,13 +244,13 @@ vec4 ink(inout vec2 p, vec2 cell, vec3 r) {
 	if (on > 0.0) {
 		// the light of that day is clear and high, and falls out of it into the night, down toward its foot
 		float deg = asin(clamp(lights(dh.x, dh.y, uYear.x).x, -1.0, 1.0)) / PI * 180.0;
-		float up = smoothstep(-3.0, 5.0, deg), late = step(12.5, dh.y);
-		float spill = exp(min(0.0, deg + 1.0) / mix(4.0, 13.0, late)) * (1.0 - up);
+		float up = smoothstep(-3.0, 5.0, deg);
+		float spill = exp(min(0.0, deg + 1.0) / 13.0) * (1.0 - up) * step(12.5, dh.y) * step(p.y, uFoot) * hit.x * hit.x;
 		vec3 day = mix(c.rgb, vec3(0.8, 0.93, 1.0), 0.3 + 0.2 * hit.y) * (1.02 + 0.3 * hit.y);
-		vec3 fall = mix(tint, c.rgb, 0.35) * spill * (0.72 + 0.6 * hit.y);
-		vec3 lit = mix(max(col, fall), day, up);
+		// (it thins out as its dots grow small, not as they grow dull)
+		vec3 lit = mix(mix(col, max(col, tint * (0.6 + 0.5 * hit.y)), smoothstep(0.03, 0.25, spill)), day, up);
 		col = mix(col, lit, on);
-		size = mix(size, max(size, mix(0.5 + 0.55 * spill, 1.06, up) * step(0.05, spill + up)), on);
+		size = mix(size, max(size, mix(0.92 * pow(spill, 0.55) * step(0.03, spill), 1.06, up)), on);
 	}
 	// the day being read, a soft light that moves along the year
 	float far = (dh.x + 0.5 - uMark.x) / uMark.z;

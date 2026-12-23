@@ -35,8 +35,8 @@
 	let reading = $state<string | null>(null);
 
 	const YEAR = {
-		en: 'The light of a year over Gwangju. Every column is a day, from midnight to midnight; the days with news are brighter.',
-		ko: '광주의 한 해를 하늘빛으로 그렸습니다. 세로 한 줄이 하루, 자정에서 자정까지이고, 소식이 있는 날은 더 밝습니다.'
+		en: 'The light of a year over Gwangju. Every column is a day, from one night to the next; the days with news are brighter.',
+		ko: '광주의 한 해를 하늘빛으로 그렸습니다. 세로 한 줄이 하루, 밤에서 다음 밤까지이고, 소식이 있는 날은 더 밝습니다.'
 	} as const;
 
 	const shown = $derived(all.filter((r) => kind === 'all' || (kind === 'blog') === (r.kind === 'blog')));
