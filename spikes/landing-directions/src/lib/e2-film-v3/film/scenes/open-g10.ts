@@ -31,7 +31,7 @@
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
 import { U, clamp, noGL, type Chart, type Reading, type Run } from '../types.js';
-import { OPEN_DSF_WARM, SUMMER_DAY, WINTER_DAY, dsfFrame } from './open-dsf.js';
+import { BLINDS_DOWN, BLINDS_UP, OPEN_DSF_WARM, SUMMER_DAY, WINTER_DAY, dsfFrame, gapAir, type Day } from './open-dsf.js';
 
 const STOREY = 4;
 const GAP_H = 16 * STOREY;
@@ -57,6 +57,11 @@ const SHOWN = 12;
 /** How much of the held layer each face shows in winter, by its warmth over the street (the root of it, so the
  *  cooler face's is still seen). */
 const held = [Math.sqrt((W.tL - WINTER_DAY.street) / (W.tR - WINTER_DAY.street)), 1];
+
+/** The season comes to the street first, and the tower answers it: its louvres begin to shut once this much of the turn
+ *  to winter has gone, and to open once the turn back has come down to this. */
+const LATE = 0.3;
+const SOON = 0.72;
 
 const frag = `${HEAD}
 uniform sampler2D uAlt; // the winter photograph
@@ -259,7 +264,7 @@ void main() {
 		float about = lum(texture(uBase, p + vec2(e.x, 0.0)).rgb) + lum(texture(uBase, p - vec2(e.x, 0.0)).rgb) + lum(texture(uBase, p + vec2(0.0, e.y)).rgb) + lum(texture(uBase, p - vec2(0.0, e.y)).rgb);
 		q = clamp(0.10 + 0.80 * q + 0.9 * (lum(texture(uBase, p).rgb) - 0.25 * about), 0.0, 1.0);
 	}
-	float leafTurn = uBack < 0.5 ? 0.36 + 0.46 * q : 0.56 + 0.30 * q;
+	float leafTurn = uBack < 0.5 ? 0.50 + 0.42 * q : 0.58 + 0.28 * q;
 	float leafSoft = uBack < 0.5 ? 0.07 : 0.14;
 	vec2 pane = vec2(0.0); // the window: how many along, how many up
 	float v = 0.0; // and how far up it
@@ -277,9 +282,11 @@ void main() {
 	} else order = mix(d.r, leafTurn, smoothstep(0.02, 0.25, d.b));
 	float soft = tower ? 0.014 : mix(0.30, leafSoft, smoothstep(0.0, 0.25, leaf));
 	if (uBoth > 0.5) P = tower ? side : smoothstep(0.0, 1.0, (w.x - 0.62) / mix(0.62, 0.16, smoothstep(0.55, 0.75, w.y)) + 0.5);
+	// the tower's own time: it waits for the street's
+	float T = uBoth > 0.5 ? P : uBack < 0.5 ? clamp((P - ${LATE.toFixed(2)}) / ${(1 - LATE).toFixed(2)}, 0.0, 1.0) : clamp(P / ${SOON.toFixed(2)}, 0.0, 1.0);
 	vec3 sum = texture(uBase, p).rgb;
 	vec3 win = texture(uAlt, p).rgb;
-	float s = turned(P, order, soft);
+	float s = turned(tower ? T : P, order, soft);
 	// The sky seen through the glass at a face's far end, and beside it, is the sky: it turns with it.
 	if (tower && x > 33.0 && z > 11.0) s = mix(s, turned(P, 0.02 + 0.6316 * w.y, 0.30), smoothstep(0.055, 0.072, -toLab(sum).z) * smoothstep(33.0, 34.0, x));
 	float bare = tower ? turned(P, leafTurn, leafSoft) : s; // how far the leaf here has gone
@@ -289,7 +296,7 @@ void main() {
 	if (leaf > 0.02 && uBoth < 0.5) {
 		vec2 tree = treeAt(w.x);
 		float bough = texture(uAir, w * vec2(9.0, 5.0)).g;
-		float gone = (uBack < 0.5 ? smoothstep(0.0, 0.24, P - 0.09 * tree.y - 0.04 * bough) : smoothstep(0.03, 0.50, P)) * smoothstep(0.0, 0.35, leaf);
+		float gone = (uBack < 0.5 ? smoothstep(0.02, 0.24, P - 0.09 * tree.y - 0.04 * bough) : smoothstep(0.03, 0.50, P)) * smoothstep(0.0, 0.35, leaf);
 		if (gone > 0.0) {
 			vec3 k = toLab(sum);
 			float c = length(k.yz), much = smoothstep(0.012, 0.075, c);
@@ -330,8 +337,8 @@ void main() {
 	float lag = st.y * 5.0;
 	float from = -40.0, to = uCome + lag;
 	if (uBoth < 0.5) {
-		if (uBack < 0.5) from = (P < 0.02 ? mix(-40.0, -14.0, P / 0.02) : P < 0.10 ? mix(-14.0, 0.0, (P - 0.02) / 0.08) : (P - 0.10) * 330.0) + lag;
-		else to = min(to, mix(100.0, -14.0, clamp((P - 0.06) / 0.90, 0.0, 1.0)) + lag);
+		if (uBack < 0.5) from = (T < 0.02 ? mix(-40.0, -14.0, T / 0.02) : T < 0.10 ? mix(-14.0, 0.0, (T - 0.02) / 0.08) : (T - 0.10) * 330.0) + lag;
+		else to = min(to, mix(100.0, -14.0, clamp((T - 0.06) / 0.90, 0.0, 1.0)) + lag);
 	}
 	float air = (uBoth > 0.5 ? 1.0 - side : 1.0) * smoothstep(from - 2.0, from + 9.0, z) * fall(to - 9.0, to, z) * on;
 	if (air > 0.003) {
@@ -371,7 +378,7 @@ void main() {
 			float b = fract(windows(g.x, g.y, side)), f = storeys(g.x, g.y, side) - pane.y;
 			float sunlit = smoothstep(0.03, 0.07, b) * fall(0.92, 0.96, b) * smoothstep(0.04, 0.08, f) * fall(0.72, 0.76, f) * fall(0.72, 0.76, n);
 			// (as the blind goes up the light is over-bright, then the eye settles)
-			float u = (P - order - 0.06) / 0.05;
+			float u = (T - order - 0.06) / 0.05;
 			float flash = uBoth > 0.5 || uBack > 0.5 ? 0.0 : exp(-u * u);
 			lin = light(lin, labToLin(ok(0.985, 0.024, 90.0)), sunlit * d.b * kept * (0.40 + 0.40 * smoothstep(0.02, 0.4, lum(lin)) + 0.35 * flash));
 		}
@@ -384,7 +391,7 @@ void main() {
 		float layer = 0.070 + 0.085 * smoothstep(1.4, 2.7, path) + 0.075 * smoothstep(34.0, EXHAUST, z);
 		layer += 0.15 * smoothstep(33.6, 34.6, x) + 0.10 * fall(0.3, 2.2, x) + 0.10 * smoothstep(EXHAUST - 3.0, EXHAUST, z);
 		layer *= (0.78 + 0.6 * smoothstep(0.35, 0.68, curl)) * mix(HELD.x, HELD.y, side);
-		float filled = uBoth > 0.5 ? 1.0 : uBack < 0.5 ? smoothstep(0.0, 14.0, (P - 0.16) * 112.0 - z) : smoothstep(to - 4.0, to + 8.0, z);
+		float filled = uBoth > 0.5 ? 1.0 : uBack < 0.5 ? smoothstep(0.0, 14.0, (T - 0.16) * 112.0 - z) : smoothstep(to - 4.0, to + 8.0, z);
 		if (z < EXHAUST) lin = light(lin, labToLin(ok(0.98, 0.044, 95.0)), layer * fall(FW - 0.5, FW, x) * filled * d.g * kept);
 	}
 	o = vec4(finish(grain(under(toSrgb(lin), p), 0.6), p), 1.0);
@@ -392,30 +399,26 @@ void main() {
 
 const say = {
 	summer: { en: 'Summer: vents open, the heat rises out', ko: '여름: 바람길을 열어 열을 위로 내보냄' },
-	autumn: { en: 'Toward winter: vents shut, blinds up', ko: '겨울로: 바람길을 닫고 블라인드를 걷음' },
+	autumn: { en: 'Autumn: cool enough to shut the vents', ko: '가을: 서늘해지면 바람길을 닫음' },
 	winter: { en: 'Winter: vents shut, sun-warmed air held', ko: '겨울: 바람길을 닫아 볕에 데운 공기를 가둠' },
-	spring: { en: 'Toward summer: vents open, blinds down', ko: '여름으로: 바람길을 열고 블라인드를 내림' },
+	spring: { en: 'Spring: warm enough to open the vents', ko: '봄: 따뜻해지면 바람길을 엶' },
 	both: { en: 'Vents open in summer, shut in winter', ko: '바람길을 여름엔 열고 겨울엔 닫음' },
-	outside: { en: 'Outside', ko: '바깥' },
-	leaving: { en: 'Air leaving at the top', ko: '위로 나가는 공기' },
-	between: { en: 'Air between the glass', ko: '두 유리 사이의 공기' },
-	kept: { en: 'Air held between the glass', ko: '두 유리 사이에 갇힌 공기' },
-	rooms: { en: 'Rooms', ko: '실내' },
 	words: { en: ['Outside', 'Between the glass', 'Rooms'], ko: ['바깥', '두 유리 사이', '실내'] },
 	each: { en: ['Summer', 'Winter'], ko: ['여름', '겨울'] }
 };
 const n0 = (x: number) => `${Math.round(x)}`;
 const DEG = '\u00a0°C';
 const deg = (x: number) => `${n0(x)}${DEG}`;
-const turns = (a: number, b: number) => `${n0(a)} → ${deg(b)}`;
+/** The same in a line of words: a value under ten keeps the room of two figures, so nothing beside it moves. */
+const wide = (x: number) => `${n0(x).padStart(2, '\u2007')}${DEG}`;
 
 /** The colour of the air in the panel's drawing of it, as it comes in and at its warmest: the frame's white and ivory, fuller. */
 const WARMTH: [string, string] = ['oklch(0.95 0.012 230)', 'oklch(0.88 0.095 82)'];
 
 // The panel speaks for the whole tower, both faces: the air of the two gaps together. In summer each face's air
 // counts by how much of it flows; in winter, the gaps shut and alike, by halves.
-const AIR_TOP = (S.L.v * S.L.top + S.R.v * S.R.top) / (S.L.v + S.R.v);
-const AIR_KEPT = (W.tL + W.tR) / 2;
+const AIR_TOP = gapAir(SUMMER_DAY).open;
+const AIR_KEPT = gapAir(WINTER_DAY).shut;
 
 /** The three places' temperatures (°C) in a season: the street, the air between the skins from its coolest to its warmest, the
  *  rooms. In summer that air comes in at the street's temperature and leaves at the top at its warmest; in winter it is one. */
@@ -430,43 +433,83 @@ const state = (p: Places, name = '') => {
 	const says = [p.street, p.gap[1], p.room].map((x, i) => `${i || !name ? '' : `${name} `}${n0(x)}°`) as [string, string, string];
 	return { street: up(p.street), gap: [up(p.gap[0]), up(p.gap[1])] as [number, number], room: up(p.room), says };
 };
-const mid = (k: number): Places => {
-	const m = (a: number, b: number) => a + (b - a) * k;
-	return { street: m(SUMMER.street, WINTER.street), gap: [m(SUMMER.gap[0], WINTER.gap[0]), m(SUMMER.gap[1], WINTER.gap[1])], room: m(SUMMER.room, WINTER.room) };
+/** Between the two: clear noons through the year (the date, the street's temperature, that month's clear-sky coefficients),
+ *  and what the model gives for each — the vents open with the blinds down and up, the vents shut with them up. */
+type Noon = [doy: number, street: number, a: number, b: number, c: number];
+const FALL: Noon[] = [[202, 31, 1085, 0.207, 0.136], [264, 25, 1151, 0.177, 0.092], [294, 18, 1192, 0.16, 0.073], [325, 10, 1221, 0.149, 0.063], [355, 2, 1233, 0.142, 0.057]];
+const RISE: Noon[] = [[355, 2, 1233, 0.142, 0.057], [52, 7, 1215, 0.144, 0.06], [80, 12, 1186, 0.156, 0.071], [111, 18, 1136, 0.18, 0.097], [141, 24, 1104, 0.196, 0.121], [202, 31, 1085, 0.207, 0.136]];
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const ease = (a: number, b: number, x: number) => {
+	const k = clamp((x - a) / (b - a));
+	return k * k * (3 - 2 * k);
+};
+/** The line through some points, read at x (flat past either end). */
+const along = (pts: [number, number][], x: number) => {
+	const i = pts.findIndex(([a]) => a >= x);
+	if (i <= 0) return (i ? pts[pts.length - 1] : pts[0])[1];
+	const [[x0, y0], [x1, y1]] = [pts[i - 1], pts[i]];
+	return mix(y0, y1, (x - x0) / (x1 - x0));
+};
+/** The rooms follow the street a little: from 22 °C in winter to 26 °C in summer. */
+const roomAt = (street: number) => mix(WINTER_DAY.room, SUMMER_DAY.room, (street - WINTER_DAY.street) / (SUMMER_DAY.street - WINTER_DAY.street));
+const solve = (noons: Noon[]) => {
+	const at = (gain: number, k: 'open' | 'shut') =>
+		noons
+			.map(([doy, street, a, b, c]): [number, number] => [street, gapAir({ doy, clock: SUMMER_DAY.clock, street, room: roomAt(street), a, b, c, gain } satisfies Day)[k]])
+			.sort((p, q) => p[0] - q[0]);
+	return { shaded: at(BLINDS_DOWN, 'open'), bare: at(BLINDS_UP, 'open'), held: at(BLINDS_UP, 'shut') };
+};
+const [AUTUMN, SPRING] = [solve(FALL), solve(RISE)];
+/** The street's temperature as the turn goes: most of the way to autumn before the vents shut, on to winter after; in spring
+ *  the same the other way. */
+const COOLING: [number, number][] = [[0.015, 31], [LATE + 0.02, 12.6], [0.64, 9.6], [0.985, 2]];
+const WARMING: [number, number][] = [[0.015, 31], [0.58, 15.6], [SOON - 0.01, 14.5], [0.985, 2]];
+/** The three places at a point of the turn. The vents shut: what the sun gives the gap stays in it, and it warms while the
+ *  street goes on cooling. They open: it falls back toward the street. */
+const between = (pass: number, back: boolean): Places => {
+	const street = along(back ? WARMING : COOLING, pass);
+	const at = back ? SPRING : AUTUMN;
+	const open = mix(along(at.bare, street), along(at.shaded, street), back ? 1 - ease(0.07, 0.58, pass) : 1);
+	const air = mix(open, along(at.held, street), back ? ease(0.59, 0.71, pass) : ease(LATE + 0.02, 0.62, pass));
+	return { street, gap: [air, air], room: roomAt(street) };
 };
 const cut = (lang: Lang, at: ReturnType<typeof state>[], shut: [number, number]): Chart => ({ kind: 'skins', at, shut, words: say.words[lang] as [string, string, string], warmth: WARMTH });
 
 // The chart says it all; the rows stand alone where the panel is one line of words (?panel=i), three in every season.
 type Season = 'summer' | 'autumn' | 'winter' | 'spring' | 'both';
+const told = (lang: Lang, at: Places[]): Pick<Reading, 'rows' | 'lead'> => {
+	const names = say.words[lang];
+	const values = [(p: Places) => p.street, (p: Places) => p.gap[1], (p: Places) => p.room].map((of) => at.map((p) => (at.length > 1 ? deg : wide)(of(p))).join(', '));
+	return { rows: names.map((name, i): [string, string] => [name, values[i]]), lead: [names[1], values[1]] };
+};
 const readings = (lang: Lang): Record<Season, Reading> => {
-	const [s, w] = [SUMMER_DAY, WINTER_DAY];
-	const row = (name: 'outside' | 'leaving' | 'between' | 'kept' | 'rooms', value: string): [string, string] => [say[name][lang], value];
-	const of = (season: Season, rows: [string, string][], chart: Chart): Reading => ({ title: say[season][lang], rows, chart, even: true });
+	const of = (season: Season, at: Places[], chart: Chart): Reading => ({ title: say[season][lang], ...told(lang, at), chart, even: true });
 	const summer = cut(lang, [state(SUMMER)], [0, 0]);
 	const winter = cut(lang, [state(WINTER)], [1, 1]);
 	const [A, B] = say.each[lang];
 	return {
-		summer: of('summer', [row('outside', deg(s.street)), row('leaving', deg(AIR_TOP)), row('rooms', deg(s.room))], summer),
-		autumn: of('autumn', [row('outside', turns(s.street, w.street)), row('between', turns(AIR_TOP, AIR_KEPT)), row('rooms', turns(s.room, w.room))], summer),
-		winter: of('winter', [row('outside', deg(w.street)), row('kept', deg(AIR_KEPT)), row('rooms', deg(w.room))], winter),
-		spring: of('spring', [row('outside', turns(w.street, s.street)), row('between', turns(AIR_KEPT, AIR_TOP)), row('rooms', turns(w.room, s.room))], winter),
-		both: of('both', [row('outside', `${deg(s.street)}, ${deg(w.street)}`), row('between', `${deg(AIR_TOP)}, ${deg(AIR_KEPT)}`), row('rooms', `${deg(s.room)}, ${deg(w.room)}`)], cut(lang, [state(SUMMER, A), state(WINTER, B)], [0, 0]))
+		summer: of('summer', [SUMMER], summer),
+		autumn: of('autumn', [SUMMER], summer),
+		winter: of('winter', [WINTER], winter),
+		spring: of('spring', [WINTER], winter),
+		both: of('both', [SUMMER, WINTER], cut(lang, [state(SUMMER, A), state(WINTER, B)], [0, 0]))
 	};
 };
 const READ = { en: readings('en'), ko: readings('ko') };
-/** While the year turns the levels slide from one season's to the other's (the turn's own clock, not a run of the model), and
- *  the vents shut and open with the louvres on the frame. */
+/** While the year turns the levels go where the season and the vents take them, and the vents shut and open with the louvres
+ *  on the frame. */
 const turning = (lang: Lang, to: 'autumn' | 'spring', pass: number, back: boolean): Reading => {
-	const k = clamp((pass - EDGE[0]) / (EDGE[1] - EDGE[0]));
-	const shut: [number, number] = back ? [clamp((pass - 0.88) / 0.1), clamp((pass - 0.86) / 0.12)] : [clamp((pass - 0.015) / 0.09), clamp((pass - 0.41) / 0.13)];
-	return { ...READ[lang][to], chart: cut(lang, [state(mid(k))], shut) };
+	const t = back ? clamp(pass / SOON) : clamp((pass - LATE) / (1 - LATE));
+	const shut: [number, number] = back ? [clamp((t - 0.88) / 0.1), clamp((t - 0.86) / 0.12)] : [clamp((t - 0.015) / 0.09), clamp((t - 0.41) / 0.13)];
+	const at = between(pass, back);
+	return { ...READ[lang][to], ...told(lang, [at]), chart: cut(lang, [state(at)], shut) };
 };
 
 // The year (s): summer, the turn to winter, winter, the turn back.
-const HOLD = 5.2;
-const TURN = 5.0;
-const STAY = 5.2;
-const BACK = 4.6;
+const HOLD = 4.8;
+const TURN = 6.6;
+const STAY = 4.4;
+const BACK = 6.0;
 /** A turn the page asks for (s). */
 const ASKED = 1.3;
 /** The page's scroll (in windows) past which it holds the year in winter, and under which it lets it go. */
@@ -607,7 +650,7 @@ export const openG10 = {
 					if (at <= 0) back = false;
 					else if (at >= 1) back = true;
 					// leaves come down while the season goes on to winter
-					falling += ((goal === 1 && !back && pass > 0.34 && pass < 0.94 ? 1 : 0) - falling) * Math.min(1, dt / 0.45);
+					falling += ((goal === 1 && !back && pass > 0.48 && pass < 0.97 ? 1 : 0) - falling) * Math.min(1, dt / 0.45);
 					fell = falling > 0.01 ? fell + dt : 0;
 					come = Math.min(200, come + dt * 27);
 					up += dt * SHOWN;

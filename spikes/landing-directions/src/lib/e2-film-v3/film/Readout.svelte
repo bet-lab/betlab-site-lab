@@ -309,7 +309,9 @@
 			}}
 		>
 			<span class="what">{reading.title}</span>
-			{#if first}
+			{#if reading.lead}
+				<span class="kw" aria-hidden={shown}><span class="key"><span class="whose">{say(reading.lead[0])}</span> {reading.lead[1].trim()}</span></span>
+			{:else if first}
 				<span class="kw" aria-hidden={shown}><span class="key">{#if Array.isArray(first[1])}{#each first[1] as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}{:else}{first[1]}{/if}</span></span>
 			{/if}
 			<span class="pm" aria-hidden="true"></span>
@@ -915,6 +917,13 @@
 	}
 	.shown .key {
 		opacity: 0;
+	}
+	/* (whose value it is, where the title does not say: in the words' own typeface) */
+	.whose {
+		margin-right: 6px;
+		font-family: var(--sans, inherit);
+		font-weight: 400;
+		color: rgb(255 255 255 / 0.8);
 	}
 	.pm {
 		grid-area: pm;
