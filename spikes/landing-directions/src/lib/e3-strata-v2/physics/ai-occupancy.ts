@@ -682,7 +682,8 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 			// the day begins when the picture is seen, not behind another scene
 			const at = eye.step(dt);
 			if (at !== 'on') st.clock = 0;
-			if (at !== 'away') st.clock = mod(st.clock + dt, PERIOD);
+			// (nor before the photograph is in: the rooms' light is made of it)
+			if (at !== 'away' && photo) st.clock = mod(st.clock + dt, PERIOD);
 			draw(st.clock);
 		},
 		still() {

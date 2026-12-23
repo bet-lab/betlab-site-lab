@@ -59,7 +59,9 @@ export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === '
 export const withTrials = (lang: Lang, path: string, search: string) => {
 	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
 	const q = new URLSearchParams(own);
-	for (const [k, v] of new URLSearchParams(search)) if (KEYS.includes(k)) q.set(k, v);
+	// (the same name twice in an address: the pages read the first, and so do the links)
+	const asked = new URLSearchParams(search);
+	for (const k of KEYS) if (asked.has(k)) q.set(k, asked.get(k)!);
 	return addressOf(lang, page) + query(q) + part;
 };
 

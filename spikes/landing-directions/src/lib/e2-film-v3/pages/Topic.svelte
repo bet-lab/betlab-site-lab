@@ -449,6 +449,8 @@
 			padding: 28px 0 10px;
 			background: linear-gradient(to top, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 55%, rgb(11 15 19 / 0));
 		}
+	}
+	@media (max-width: 1199.98px) and (max-height: 520px) and (orientation: landscape) {
 		:global(:root[data-e2-panel='r']) .head .low {
 			bottom: calc(var(--lying, 61px) + 10px);
 		}
