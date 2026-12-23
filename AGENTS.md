@@ -46,11 +46,11 @@ betlab · dartwork · 그린리모델링 인재양성 사업단 홈페이지의 
 | `pnpm check` | 타입과 Svelte 진단 | 30초 |
 | `pnpm build` | 매체 목록 대조와 정적 빌드. 매체가 없는 체크아웃에서는 `BUILD_WITHOUT_MEDIA=1` | 1분 |
 | `pnpm test:serve` | 서버, 저장 API, 보드의 명령 | 1분 |
-| `pnpm test:board` | 허브의 쪽들을 Chromium과 WebKit에서 눌러 본다 | 4분 |
+| `pnpm test:board` | 허브의 쪽들을 Chromium과 WebKit에서 눌러 본다. 하나만 돌리려면 이름을 붙인다(`pnpm test:board webkit`) | 4분 |
 | `pnpm board:check` | 보드에 올리다 빠뜨린 것 | 몇 초 |
 
 - 시안을 고쳤으면 `pnpm check`와 매체가 있는 곳의 `pnpm build`를 돌리고, Chromium과 WebKit(Safari)에서 데스크톱(1440×900) · 펼친 폴더블(870×810) · 휴대폰(390×844)을 눈으로 본다. 보드에 올렸으면 `pnpm board:check`.
-- 허브의 쪽을 고쳤으면 `pnpm test:board`, 서버나 명령을 고쳤으면 `pnpm test:serve`도 돌린다. CI는 PR과 `main`에서 `pnpm check`, `pnpm test:serve`, 매체 없는 빌드를 돌린다.
+- 허브의 쪽을 고쳤으면 `pnpm test:board`, 서버나 명령을 고쳤으면 `pnpm test:serve`도 돌린다. CI는 PR과 `main`에서 `pnpm check`, `pnpm test:serve`, `pnpm test:board`, 매체 없는 빌드를 돌린다.
 - 허브의 화면이나 조작이 바뀌면 머지하기 전에 전후 그림과 열어 볼 주소를 소유자에게 보인다.
 
 ## 가지와 배포

@@ -68,15 +68,19 @@ const freePort = () =>
 		});
 	});
 
-/** A folder of recordings the engine can play: Playwright's Chromium has no H.264, Safari's engine on a Mac no VP8. */
+/** A picture in place of a recording's. */
+export const STILL = path.join(here, 'fixtures/still.jpg');
+/** A recording the engine can play: Playwright's Chromium has no H.264, Safari's engine on a Mac no VP8. */
+const clipFor = (engine) => path.join(here, 'fixtures', engine === 'webkit' && process.platform === 'darwin' ? 'clip.mp4' : 'clip.webm');
+
+/** A folder of recordings the engine can play. */
 function mediaFor(engine) {
 	const dir = path.join(work, `media-${engine}`);
 	const to = path.join(dir, 'sites/betlab/k/media');
 	fs.mkdirSync(to, { recursive: true });
-	const clip = engine === 'webkit' && process.platform === 'darwin' ? 'clip.mp4' : 'clip.webm';
 	for (const slug of RECORDED) {
-		fs.copyFileSync(path.join(here, 'fixtures', clip), path.join(to, `${slug}.mp4`));
-		for (const kind of ['', '.thumb', '.strip', '.strip-wide']) fs.copyFileSync(path.join(here, 'fixtures/still.jpg'), path.join(to, `${slug}${kind}.jpg`));
+		fs.copyFileSync(clipFor(engine), path.join(to, `${slug}.mp4`));
+		for (const kind of ['', '.thumb', '.strip', '.strip-wide']) fs.copyFileSync(STILL, path.join(to, `${slug}${kind}.jpg`));
 	}
 	return dir;
 }
@@ -142,17 +146,21 @@ export function harness(engine) {
 					page.goto(server.base + (query.startsWith('/') ? query : BOARD + query))
 				]);
 				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *, [data-hub] [role=tabpanel] *').filter({ visible: true }).first().waitFor();
-				// (its buttons are there a frame later: they ease whatever changes of them, being hidden too)
+				// (those hidden until then are there a frame later, for buttons ease whatever changes of them: later than one
+				// that is new, and before that they take no keyboard)
 				await until('its buttons are there', () =>
-					page.evaluate(() => {
-						const buttons = [...document.querySelectorAll('main [data-slot="button"]')].filter((b) => b.offsetParent);
-						return !buttons.length || buttons.some((b) => getComputedStyle(b).visibility === 'visible');
-					})
+					page.evaluate(() => !document.getAnimations().some((a) => a.transitionProperty === 'visibility' && getComputedStyle(a.effect.target).visibility === 'hidden'))
 				);
 				return page;
 			};
+			/** Puts a recording where the site has none in the tests: at this path of an address. */
+			const record = (pathname) => {
+				const to = path.join(media, pathname);
+				fs.mkdirSync(path.dirname(to), { recursive: true });
+				fs.copyFileSync(clipFor(engine), to);
+			};
 			try {
-				await run({ engine, context, server, go });
+				await run({ engine, context, server, go, record });
 			} finally {
 				// For a while only: an engine that has stopped answering does not close it either.
 				await Promise.race([context.close(), new Promise((done) => setTimeout(done, 5000).unref())]);
