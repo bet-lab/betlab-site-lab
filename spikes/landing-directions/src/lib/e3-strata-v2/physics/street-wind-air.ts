@@ -319,7 +319,8 @@ export const blow = (w: Wind, s: Smoke, dt: number, waits = false) => {
 					const goes = r.kind === 'kept' ? (0.7 + 3 * clamp(P[1] - 15.6)) * s : r.kind === 'far' ? 0 : P[2] > FRONT && Math.abs(P[0]) < HALF ? 0.9 * (1 - s) : t > TURNS_BACK ? 1.3 * clamp((P[2] - 7) / 4) : 2.2 * s * clamp((P[0] - 3) / 3);
 					// (so does what was let go while the wind was still square: the new stream comes after it)
 					const old = r.kind === 'near' && t < TURNS_BACK && ((r.head - at + i * k + k) % k) * r.every > t - TURNS - 2 ? s * (0.4 + 2.6 * clamp((P[2] - 15) / 4)) : 0;
-					thick[at] *= 1 - dt * (goes + old);
+					thick[at] *= Math.max(0, 1 - dt * (goes + old));
+					if (thick[at] < 0.003) thick[at] = 0;
 				}
 			}
 		}
@@ -465,11 +466,21 @@ const along = (r: Rake, i: number, at: number) => {
 	r.z[at] = way[a + 2] + (way[a + 5] - way[a + 2]) * u;
 };
 
-/** the smoke at a moment of the round, from the wind before it turned on */
-export const smokeAt = (w: Wind, t: number, set?: Setting): Smoke => {
-	const s = makeSmoke(w, set);
+/** the smoke at a moment of the round, from the wind before it turned on: a step at a time, for whoever would rather not wait */
+export function* smokeTo(w: Wind, t: number): Generator<void, Smoke> {
+	const s = makeSmoke(w);
 	const u = t % ROUND;
 	s.clock = s.time = Math.min(u, TURNS);
-	for (let left = u - s.clock; left > 1e-6; left -= 0.08) blow(w, s, Math.min(0.08, left));
+	for (let left = u - s.clock; left > 1e-6; left -= 0.11) {
+		yield;
+		blow(w, s, Math.min(0.11, left));
+	}
 	return s;
+}
+export const smokeAt = (w: Wind, t: number): Smoke => {
+	const steps = smokeTo(w, t);
+	for (;;) {
+		const { done, value } = steps.next();
+		if (done) return value;
+	}
 };

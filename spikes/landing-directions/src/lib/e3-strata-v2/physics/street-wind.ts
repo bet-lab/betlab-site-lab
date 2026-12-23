@@ -13,7 +13,7 @@ import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { storyOf, watch } from './sight.js';
-import { BYTES, EYE, FRONT, HALF, HEAD, OPEN, PACE, ROOF, SILL, WIDE, blow, makeSmoke, rewind, roofAt, showing, smokeAt, windOf, within, type Kind, type Rake, type Smoke, type Wind } from './street-wind-air.js';
+import { BYTES, EYE, FRONT, HALF, HEAD, OPEN, PACE, ROOF, SILL, WIDE, blow, makeSmoke, rewind, roofAt, showing, smokeTo, windOf, within, type Kind, type Rake, type Smoke, type Wind } from './street-wind-air.js';
 import { HALF_WIDTH, Strip, makePen, stroke, wipe, type Pen } from './street-wind-ink.js';
 
 // ---- the camera: level, one vanishing point. Its place in each photograph, and the wide of it that 1 m takes 1 m away. The
@@ -287,6 +287,20 @@ const patchOf = () => {
 /** the round at 17 s, which stands where less motion is asked for: the wind in the street, both figures come to rest */
 const STILL = 17;
 let posed: Smoke | undefined;
+let posing: Promise<void> | undefined;
+/** worked out once, some steps at a time, so that the page is not held up by it */
+const pose = (w: Wind) =>
+	(posing ??= (async () => {
+		const steps = smokeTo(w, STILL);
+		for (let i = 1; ; i++) {
+			const { done, value } = steps.next();
+			if (done) {
+				posed = value;
+				return;
+			}
+			if (i % 6 === 0) await new Promise((r) => setTimeout(r));
+		}
+	})());
 
 export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: first }) => {
 	let lang = first;
@@ -372,13 +386,15 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			const k = to.canvas.width / v.W;
 			to.setTransform(k, 0, 0, k, 0, 0);
 			to.globalCompositeOperation = 'destination-out';
+			to.globalAlpha = 0.92;
 			for (const w of words) {
 				if (!w || !soft) continue;
 				const [top, foot] = [w.name - w.small * CAP, w.base];
-				const [ww, hh] = [w.wide * 1.5 + 26, (foot - top) * 1.55 + 20];
+				const [ww, hh] = [w.wide * 1.24 + 18, (foot - top) * 1.28 + 14];
 				to.drawImage(soft, w.x - ww / 2, (top + foot - hh) / 2, ww, hh);
 			}
 			to.globalCompositeOperation = 'source-over';
+			to.globalAlpha = 1;
 		}
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'alphabetic';
@@ -443,8 +459,8 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 
 	const still = () => {
 		calm = true;
-		if (table) posed ??= smokeAt(table, STILL);
 		draw();
+		if (table && !posed) void pose(table).then(() => active() && calm && draw());
 	};
 
 	return {
