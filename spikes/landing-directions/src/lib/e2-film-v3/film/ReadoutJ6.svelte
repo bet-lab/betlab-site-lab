@@ -43,6 +43,7 @@
 		if (o.marked) last = { x: places[o.marked.who].x, c: o.marked.c };
 		return { ...last, a: o.marked?.a ?? 0 };
 	});
+	const line = $derived(o.line);
 </script>
 
 <aside class="j6 {o.look}" aria-label={reading.title} data-marked={o.marked?.pmv}>
@@ -62,6 +63,7 @@
 		<text x={W} y={AXIS + BAR + 14} text-anchor="end">{o.words[2]}</text>
 	</svg>
 	<p class="key" aria-hidden="true">{#each o.key as k (k.say)}<span><i style:background={k.c}></i>{k.say}</span>{/each}</p>
+	<p class="line" aria-hidden="true">{#if line}<span style:opacity={now.a}><i style:background={line.c}></i>{line.say}</span>{/if}</p>
 	{#if o.said}<p class="heard">{o.said}</p>{/if}
 </aside>
 
@@ -122,7 +124,6 @@
 	.now {
 		stroke: #0d1216;
 		stroke-width: 1.4;
-		transition: opacity 0.15s linear;
 	}
 	text {
 		fill: rgb(255 255 255 / 0.88);
@@ -152,6 +153,29 @@
 	@media (max-width: 900px) and (orientation: portrait) and (max-height: 720px), (max-height: 520px) and (orientation: landscape) {
 		.key {
 			display: flex;
+		}
+	}
+	/* why the one shown feels as they do, where a frame may have no room to say it beside them: at the sizes where that
+	   happens the row is kept whether or not there is something to say, so that nothing moves as the turns come and go */
+	.line {
+		display: none;
+		height: 16px;
+		margin: 6px 0 0;
+		font-size: 12.5px;
+		line-height: 16px;
+		white-space: nowrap;
+	}
+	.line span {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.line:has(span) {
+		display: block;
+	}
+	@media (orientation: portrait), (max-height: 660px), (max-width: 1000px) and (max-height: 760px) {
+		.line {
+			display: block;
 		}
 	}
 	/* what the frame says beside the one shown is drawn: here it is to be read out */

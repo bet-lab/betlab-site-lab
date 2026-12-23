@@ -77,6 +77,8 @@ export type Reading = {
 	even?: boolean;
 	/** (?open=j6b, j6c) What the office's panel draws besides its scale. */
 	office?: Office;
+	/** What the frame shows now, for those who cannot see it, where that is not what the scene is described as. */
+	alt?: string;
 };
 
 /** (?open=j5a–d) The panel drawn small and see-through, each its own way (film/ReadoutJ5.svelte), from the
@@ -106,6 +108,9 @@ export type Run = {
 	reading(lang: Lang): Reading;
 	/** What the frame writes on the picture while its canvas draws (?renew=a). */
 	marks?(lang: Lang): Mark[];
+	/** The reading is to be asked for with this frame, not when it next would be: what it tells of comes or goes with
+	 *  something drawn on the frame (?open=j6b). */
+	due?(): boolean;
 	/** What the panel says while the still stands in the canvas's place, where that is not `reading` (?open=g10). */
 	stillReading?(lang: Lang): Reading;
 	dispose?(): void;
@@ -218,7 +223,8 @@ export const loopAt = (v: readonly number[], phase: number) => {
  *  comfortable, of how many), the scale's colours, the words under its ends and middle, the comfort range's two
  *  edges on it, everyone's place and colour, and the one shown now, if someone is (`who`: which of the dots, `a`: how
  *  far the words about them are in, 0..1). All places 0..1. `key`: what the colours mean, where the scale has no
- *  room. `said`: what the frame says of the one shown, for those who cannot see it. */
+ *  room. `line`: why the one shown feels as they do, where the frame has no room to say it beside them. `said`: what is
+ *  said of the one shown, for those who cannot see it. */
 export type Office = {
 	look: 'j6b' | 'j6c';
 	ask: string;
@@ -229,5 +235,6 @@ export type Office = {
 	dots: { x: number; c: string }[];
 	marked: { x: number; c: string; pmv: string; who: number; a: number } | null;
 	key: readonly { c: string; say: string }[];
+	line: { say: string; c: string } | null;
 	said: string | null;
 };

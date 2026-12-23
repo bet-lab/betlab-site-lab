@@ -107,8 +107,8 @@
 	});
 	/** What the picture on the page shows until the canvas draws over it (or where it cannot): the still,
 	 *  which may not be the trial version's own (stillAlt), so it is described as it is; and a frame held at
-	 *  that same moment. */
-	const altNow = $derived(photoAlt !== undefined && shows && !drawn ? photoAlt : stillAlt !== undefined && (failed || !drawn || heldAsStill) ? stillAlt : alt);
+	 *  that same moment. While a canvas draws, a reading may say what is on it now (Reading.alt). */
+	const altNow = $derived(photoAlt !== undefined && shows && !drawn ? photoAlt : drawn && reading?.alt ? reading.alt : stillAlt !== undefined && (failed || !drawn || heldAsStill) ? stillAlt : alt);
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -277,7 +277,7 @@
 			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving, shown);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 			if (!drawn) drawn = true;
-			if (now - said > 140) {
+			if (now - said > 140 || run.due?.()) {
 				said = now;
 				told = untrack(() => site.lang);
 				reading = run.reading(untrack(() => site.lang));
