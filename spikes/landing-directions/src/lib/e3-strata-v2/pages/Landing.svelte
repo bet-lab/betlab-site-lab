@@ -677,7 +677,8 @@
 			text-decoration-color: currentColor;
 		}
 	}
-	.paper a.title:active {
+	.paper a.title:active,
+	.paper a.title:focus-visible {
 		text-decoration-color: currentColor;
 	}
 	.meta {

@@ -61,7 +61,8 @@
 		color: var(--accent);
 		text-decoration-color: var(--accent);
 	}
-	a.title:focus-visible {
+	/* (reached by the keyboard it keeps its line, wherever on the row the pointer lies) */
+	li a.title:focus-visible {
 		text-decoration-color: var(--accent);
 	}
 	.by {

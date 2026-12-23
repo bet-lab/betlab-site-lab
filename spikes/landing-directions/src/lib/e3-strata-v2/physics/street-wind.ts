@@ -137,9 +137,12 @@ const CAP = 0.72;
 /** px at the frame's edge */
 const EDGE = 8;
 /** two lines about one middle: the name, and the figure under it */
-type Word = { x: number; says: string; name: number; base: number; px: number; small: number };
-/** the name goes no smaller than this, px */
+type Word = { x: number; says: string; name: number; base: number; px: number; small: number; hang: number };
+/** the name goes no smaller than this, px, and the figure no smaller than that */
 const FINEST = 12;
+const SMALLEST = 22;
+/** the sign of the degrees half hangs: with it the figure stands so much to the right of the middle, in sizes of its letter */
+const HANGS = 0.09;
 
 /** the cover of a drain in the upright photograph's road: on a phone it lies against the end of the name like a mark of it, so
  *  the road is painted over it, in its own colour (shares of the photograph) */
@@ -176,12 +179,19 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	const wants = () => sharesOf(view?.W ?? 0) * good;
 
 	// ---- the word -----------------------------------------------------------------------------------------------------------
-	/** It stands on the street itself, at the foot of the picture, its name no wider than the street is there. Where the street
-	 *  is too narrow for the shorter name too (a low picture ends in its far end, or above it), there is no word. */
+	/** It stands in the middle of the street, at the foot of the picture, between the walls: neither the name nor the figure is
+	 *  wider than the street is at its own height. In a low picture, which ends far down the street, the figure is set smaller
+	 *  until both go in (they come lower with it); where they do not at its smallest either, there is no word. */
 	const place = (v: View): Word | undefined => {
+		room = Infinity;
+		for (let px = Math.round(clamp(v.W * 0.031, SMALLEST, 34)); px >= SMALLEST; px--) {
+			const w = placeAt(v, px);
+			if (w) return w;
+		}
+	};
+	const placeAt = (v: View, px: number): Word | undefined => {
 		const { x: ex, y: ey, k } = EYES[v.frame];
 		const [cx, cy, m] = [v.ox + ex * v.dw, v.oy + ey * v.dh, k * v.dw];
-		const px = Math.round(clamp(v.W * 0.031, 22, 34));
 		const most = v.W < 370 ? FINEST : v.W < 520 ? 13 : 15;
 		const long = (font: string, s: string) => {
 			ctx.font = font;
@@ -197,13 +207,13 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			for (let q = most; !says && q >= FINEST; q--) if (long(NAME(q), name[lang]) + 4 <= street(base - over - 5)) [says, small] = [name[lang], q];
 		const wide = Math.max(long(NAME(small), says), figure);
 		const top = base - over - small * CAP;
-		room = Infinity;
-		if (!says || street(base) < figure * 0.9 || top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
+		const spare = street(base - px * CAP) - figure;
+		if (!says || spare < 0 || top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
 		const x = clamp(cx, EDGE + wide / 2, v.W - EDGE - wide / 2);
 		// going up, the stage grows from the middle of its top: the word stays under its edge and off its sides
 		const [side, half] = [Math.min(x, v.W - x) - wide / 2, v.W / 2];
 		room = Math.max(0, Math.min(top - 3, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
-		return { x, says, name: base - over, base, px, small };
+		return { x, says, name: base - over, base, px, small, hang: Math.min(px * HANGS, spare / 2) };
 	};
 	const speak = (v: View, t: number) => {
 		if (!placed) [word, placed] = [place(v), true];
@@ -217,8 +227,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		ctx.font = NAME(w.small);
 		ctx.fillText(w.says, w.x, w.name);
 		ctx.font = FIGURE(w.px);
-		// (the sign of the degrees half hangs: the figures' own middle is a little to the left of the name's)
-		ctx.fillText(`${Math.round(FEELS[0] + (FEELS[1] - FEELS[0]) * airedAt(t))}°`, w.x + w.px * 0.09, w.base);
+		ctx.fillText(`${Math.round(FEELS[0] + (FEELS[1] - FEELS[0]) * airedAt(t))}°`, w.x + w.hang, w.base);
 	};
 
 	// ---- a frame --------------------------------------------------------------------------------------------------------------

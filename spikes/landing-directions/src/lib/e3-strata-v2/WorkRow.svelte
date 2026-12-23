@@ -52,7 +52,8 @@
 			text-decoration-color: currentColor;
 		}
 	}
-	li a.title:active {
+	li a.title:active,
+	li a.title:focus-visible {
 		text-decoration-color: currentColor;
 	}
 	.by {

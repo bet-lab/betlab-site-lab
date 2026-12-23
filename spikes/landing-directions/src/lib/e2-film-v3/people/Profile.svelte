@@ -574,7 +574,6 @@
 		}
 	}
 
-	a.title:focus-visible,
 	.marks a:focus-visible .lname,
 	.with a:focus-visible .lname,
 	.lab-areas a:focus-visible .aname {
@@ -593,6 +592,10 @@
 		.lab-areas a:hover .aname {
 			text-decoration-color: var(--accent);
 		}
+	}
+	/* (reached by the keyboard a title keeps its line, wherever on the row the pointer lies) */
+	.row a.title:focus-visible {
+		text-decoration-color: var(--accent);
 	}
 
 	/* ---- narrower windows ---- */

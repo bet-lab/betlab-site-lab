@@ -585,10 +585,6 @@
 		text-decoration-color: transparent;
 		transition: text-decoration-color 0.18s var(--ease);
 	}
-	a.title:focus-visible,
-	.row a.title:active {
-		text-decoration-color: currentColor;
-	}
 	/* as the site's names of a link: a line under the name while it is pointed at or reached */
 	.marks a:focus-visible .lname,
 	.with a:focus-visible .lname,
@@ -611,6 +607,10 @@
 			text-decoration-thickness: 1px;
 			text-underline-offset: 0.2em;
 		}
+	}
+	.row a.title:active,
+	.row a.title:focus-visible {
+		text-decoration-color: currentColor;
 	}
 
 	/* ---- narrower windows ---- */
