@@ -890,7 +890,8 @@
 		.stage {
 			position: static;
 			height: auto;
-			overflow: visible;
+			/* (sideways nothing leaves the window: the shade behind the opening's words reaches past them) */
+			overflow: clip visible;
 		}
 		.scene {
 			position: relative;
