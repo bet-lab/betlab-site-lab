@@ -132,7 +132,7 @@
 		phone.addEventListener('change', onPhone);
 		let raf = 0;
 		/** the line of the page the reader is at, and how far down the window it stands: the smallest thing a third of the way down */
-		const lineAt = () => {
+		const lineAt = (): { el: Element; y: number } | undefined => {
 			const all = [0.5, 0.25, 0.75].flatMap((x) => document.elementFromPoint(innerWidth * x, innerHeight / 3) ?? []);
 			const [line] = all.map((el) => ({ el, box: el.getBoundingClientRect() })).sort((a, b) => a.box.height - b.box.height);
 			return line && { el: line.el, y: line.box.top };
