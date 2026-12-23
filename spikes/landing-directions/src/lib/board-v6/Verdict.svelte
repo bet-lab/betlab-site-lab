@@ -45,9 +45,11 @@
 	function setBucket(v: string) {
 		// Pressing the bucket already chosen keeps it; inherited, it makes it the element's own.
 		if (!v || v === own) return;
+		// (said for what it was pressed on: the panel may show another once it is set)
+		const say = onbucket;
 		// 버림 goes through the board's discards: the line under the header says it, with 되돌리기.
 		void setBucketOf(board, id, v as Bucket);
-		onbucket?.(v as Bucket);
+		say?.(v as Bucket);
 	}
 	function follow() {
 		void board.send({ op: 'item', id, patch: { bucket: null } });

@@ -56,6 +56,7 @@
 	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
 	import type { Bucket } from '#lib/board/types.js';
 	import { copy, loadBasket, loadRequestText, toggleBasket, ui, useBasketKey, useRequestKey } from '#lib/board/ui.svelte.js';
+	import type { ConceptGroup } from '#lib/compare/concepts.js';
 	import { hasSpec } from '#lib/specs-draft/has.js';
 	import { ROOT, commandOf, neighbour, type Cmd } from '#lib/board-v2/model.js';
 	import FacetList from '#lib/board-v4/FacetList.svelte';
@@ -93,10 +94,10 @@
 	} from '#lib/board-v6/facets.js';
 	import { currentAt, elementsOf, flowOf, parsePin } from '#lib/board-v6/flow.js';
 
-	let { project }: { project: BoardProject } = $props();
+	let { project, groups: concepts = [] }: { project: BoardProject; /** What each of its studies is, by round. */ groups?: ConceptGroup[] } = $props();
 	// Before anything reads the lists: they are the project's from here on (studies.ts).
 	// svelte-ignore state_referenced_locally
-	useProject(project);
+	useProject(project, concepts);
 	// svelte-ignore state_referenced_locally
 	const { boardElements, elementById, studies, studyBySlug } = project.data;
 	// svelte-ignore state_referenced_locally
@@ -135,6 +136,27 @@
 	let view = $state<V5View>('studies');
 	/** Where the 스펙·용어 사전 view stands (?s=, ?term=); kept while another tab is open. */
 	let specPlace = $state({ s: '', term: '' });
+	/** The study picked on the 시안 tab and the filter on there, and those side by side on the 비교 tab (?s=, ?only=, ?of=). */
+	let pickedStudy = $state('');
+	let studyKind = $state('');
+	let pairOf = $state<string[]>([]);
+	/** From the address of the tab they belong to: another tab's says nothing of them, and they stay as they were left
+	 * (?s= is the study picked on the 시안 tab, and the one whose spec is open on the 스펙 tab). */
+	function readPlaces(sp: URLSearchParams) {
+		const on = (slug: string) => studyBySlug.has(slug);
+		const v = sp.get('v') ?? 'studies';
+		if (v === 'studies') {
+			const s = sp.get('s') ?? '';
+			pickedStudy = on(s) ? s : '';
+			studyKind = sp.get('only') ?? '';
+		}
+		if (v === 'compare') pairOf = [...new Set((sp.get('of') ?? '').split(',').filter(on))].slice(0, 4);
+		if (v === 'specs' || v === 'terms') specPlace = { s: sp.get('s') ?? '', term: sp.get('term') ?? '' };
+	}
+	function openPair(slugs: string[]) {
+		pairOf = slugs;
+		view = 'compare';
+	}
 	type From = '' | 'studies' | 'compare';
 	/** Set when a card opens 스펙: the next URL write adds a history step, so going back returns to the card. */
 	let pushFrom: From = '';
@@ -231,7 +253,7 @@
 		}
 		const fromUrl = readV5(sp, hasView(lastTab) ? lastTab : 'studies');
 		view = hasView(fromUrl.view) ? fromUrl.view : 'studies';
-		specPlace = { s: sp.get('s') ?? '', term: sp.get('term') ?? '' };
+		readPlaces(sp);
 		written = location.search;
 		writtenView = view;
 		// Back and forward through the steps the board added: take the tab and place from the URL.
@@ -256,7 +278,7 @@
 			}
 			const at = new URLSearchParams(location.search);
 			written = location.search;
-			specPlace = { s: at.get('s') ?? '', term: at.get('term') ?? '' };
+			readPlaces(at);
 			// (an address the board wrote before it named the 시안 tab has no ?v=)
 			const back = readV5(at, 'studies');
 			writtenView = hasView(back.view) ? back.view : 'studies';
@@ -413,6 +435,9 @@
 		const sp = new URLSearchParams(qs.slice(1));
 		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', specPlace.s);
 		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
+		if (view === 'studies' && studyKind) sp.set('only', studyKind);
+		if (view === 'studies' && pickedStudy) sp.set('s', pickedStudy);
+		if (view === 'compare' && pairOf.length) sp.set('of', pairOf.join(','));
 		const next = `?${sp.toString().replace(/%2C/g, ',')}`;
 		const push = pushFrom;
 		pushFrom = '';
@@ -661,7 +686,7 @@
 	function undoDiscard() {
 		const r = discards.undo();
 		if (!r) return;
-		void tick().then(() => {
+		void tick().then(async () => {
 			if (view === 'library') {
 				const back = r.ids.filter((id) => shown.some((e) => e.id === id));
 				if (back.length) {
@@ -672,7 +697,12 @@
 					if (to) return focusTile(to);
 				}
 			}
-			const card = view === 'studies' ? document.querySelector<HTMLElement>(`[data-study-card="${CSS.escape(r.ids[0])}"]`) : null;
+			if (view === 'studies' && studyBySlug.has(r.ids[0])) {
+				pickedStudy = r.ids[0];
+				// (its cell is the picked one once the grid is drawn with it)
+				await tick();
+			}
+			const card = view === 'studies' ? document.querySelector<HTMLElement>('[data-studies-grid] [data-cell][aria-pressed="true"]') : null;
 			(card ?? document.querySelector<HTMLElement>('[data-board-v6] [role="tab"][aria-selected="true"]'))?.focus();
 		});
 	}
@@ -927,10 +957,10 @@
 
 	// Tabs in the order of use. 하나씩 보기 is a view of the 요소 tab, not a tab of its own.
 	const allTabs = [
-		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${liveStudies.length}`, countTip: '정한 시안', ref: false },
-		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}/${liveEls.length}`, countTip: '정한 요소', ref: false },
+		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${liveStudies.length}`, countTip: '분류한 시안', ref: false },
+		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}/${liveEls.length}`, countTip: '분류한 요소', ref: false },
 		// Reference tabs: no step, no count; on a phone they show their icon only.
-		{ id: 'compare', label: '비교', icon: Film, tip: '시안마다 랜딩 전체를 처음부터 끝까지 스크롤한 녹화를 크게 나란히', count: undefined, countTip: '', ref: true },
+		{ id: 'compare', label: '비교', icon: Film, tip: '두 편에서 네 편을 나란히 놓고, 같은 장면을 함께 넘겨 본다', count: undefined, countTip: '', ref: true },
 		{ id: 'specs', label: '스펙', icon: ScrollText, tip: '시안마다 서체·색·움직임·효과를 정리한 스펙', count: undefined, countTip: '', ref: true },
 		{ id: 'terms', label: '용어 사전', icon: BookA, tip: '전환·움직임·효과의 업계 용어와 공통 예시, 시안에서 쓰인 자리', count: undefined, countTip: '', ref: true },
 		// Last, apart: what was discarded, to bring back. On a phone it shows its icon and count.
@@ -941,11 +971,11 @@
 	const tabValue = $derived(view === 'triage' ? 'library' : view);
 	const howTo = has.elements
 		? [
-				'시안마다 어디에 쓸지 고른다. 그 시안의 요소가 따라간다.',
+				'시안을 누르면 옆에서 어디에 쓸지 고른다. 그 시안의 요소가 따라간다.',
 				'요소 탭에서 좋은 부품에 좋아요를 누르고, 시안과 다르게 둘 요소만 따로 고른다.',
 				'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청한다. 보낸 뒤 대화창에서 "보드 봐줘".'
 			]
-		: ['시안마다 어디에 쓸지 고른다.', '고칠 곳은 시안을 요청에 담아 한 줄 적어 보낸다. 보낸 뒤 대화창에서 "보드 봐줘".'];
+		: ['시안을 누르면 옆에서 어디에 쓸지 고른다.', '고칠 곳은 시안을 요청에 담아 한 줄 적어 보낸다. 보낸 뒤 대화창에서 "보드 봐줘".'];
 	/** In 기본 order each study starts its own row inside a group. */
 	const rowsByStudy = $derived(sort === 'board');
 	function selectStudy(slug: string, items: BoardEl[]) {
@@ -1035,7 +1065,7 @@
 		data-board-v6
 		data-hub
 	>
-		<header class="sticky top-0 z-30 border-b bg-background" bind:clientHeight={topH}>
+		<header class="sticky top-0 z-30 border-b bg-background" bind:offsetHeight={topH}>
 			<!-- Header: title · tabs · actions -->
 			<div class="flex h-13 min-w-0 items-center gap-3 px-4 max-md:h-12 max-md:gap-1.5 max-md:px-2">
 				<h1 class="sr-only">{project.name} 보드</h1>
@@ -1049,7 +1079,11 @@
 									<Tabs.Trigger {...props} value={t.id} class={cn('h-7 min-w-0 gap-1.5 px-3 text-[13px] whitespace-nowrap md:flex-none max-md:flex-1 max-md:gap-1 max-md:px-1 max-[420px]:text-xs', iconOnly && 'max-md:flex-none max-md:px-2.5')}>
 										<t.icon class={cn('size-3.5', !iconOnly && 'max-[420px]:hidden')} />
 										{#if iconOnly}<span class="max-md:sr-only">{t.label}</span>{:else}{t.label}{/if}
-										{#if t.count}<span class="text-[11px] text-muted-foreground tabular-nums" data-progress={t.id} aria-label="{t.countTip} {t.count()}">{t.count()}</span>{/if}
+										{#if t.count}
+											{@const [n, of] = t.count().split('/')}
+											<!-- (a phone has room for one number: how many there are) -->
+											<span class="text-[11px] text-muted-foreground tabular-nums" data-progress={t.id} aria-label="{t.countTip} {t.count()}">{#if of}<span class="max-md:hidden">{n}/</span>{of}{:else}{n}{/if}</span>
+										{/if}
 									</Tabs.Trigger>
 								{/snippet}
 							</Tooltip.Trigger>
@@ -1355,12 +1389,12 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
 			{#if view === 'compare'}
-				{#await import('#lib/compare/CompareView.svelte') then m}<m.default onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={openSpec} canSpec={hasSpec} hidden={(slug) => board.item(slug).bucket === 'drop'} />{/await}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default {board} bind:of={pairOf} from={pickedStudy} onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/await}
 			{/if}
 		</Tabs.Content>
 		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->

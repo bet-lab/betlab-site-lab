@@ -1,6 +1,6 @@
-// gr-cnu's list for the board's 비교 tab: one full-scroll recording per study (private clips kept out
-// of git, static/sites/gr-cnu/k/media/), with the study's name, its line and its elements in scroll
-// order. Everything is read from directions.ts and the elements, so a new study needs no line here.
+// What each of gr-cnu's studies is, for the board's 시안 and 비교 tabs: its name, its line and its elements in
+// scroll order, by round (the board's route passes the list). Everything is read from directions.ts and the
+// elements, so a new study needs no line here; a new round needs its title (roundTitle).
 import type { Concept, ConceptGroup } from '../compare/concepts.js';
 import { grCnu } from '../board/projects/gr-cnu.js';
 
