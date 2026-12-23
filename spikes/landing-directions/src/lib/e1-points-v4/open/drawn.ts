@@ -1,0 +1,440 @@
+// The opened building as it is drawn (dots/field.ts). Under the dots stands the photograph: each room at the light it
+// has (lights.ts), the ground as far as it is shown, and, until it comes away, the front wall of the landing's building.
+// The dots are the five things the lab works on, each where it is in a building: tomorrow's weathers over it, the word
+// that goes between its rooms and the office that thinks ahead, the heat that rises from the plant and is used up, the
+// ground's warmth in fine pipes, and the air that turns in the rooms and passes over the roof.
+import { OFFICE, PLANT, ROOMS } from './plan.js';
+
+/** the ground's pipes: so many go out from the plant, each with two finer ones that leave it, and the dots of each kind */
+export const ROOTS = { out: 46, dots: [640, 250] } as const;
+/** how many dots each of them has on a wide window; the front wall takes what its own grid needs, last */
+export const DOTS = { heat: 24000, roots: ROOTS.out * (ROOTS.dots[0] + 2 * ROOTS.dots[1]), word: 13160, air: 27000, sky: 8000 };
+/** s it takes the opening to go from the depth of the ground to the roof, and until the last of it has gone */
+export const OPENING = { from: 0.95, over: 2.4, done: 4.3 };
+
+const shared = /* glsl */ `
+uniform vec3 uView;
+uniform sampler2D uRooms;
+uniform sampler2D uMap;
+uniform float uPick[5];
+uniform float uOpen;
+uniform float uGrain;
+uniform float uMind;
+uniform float uAgree;
+uniform float uDawn;
+uniform vec2 uSide;
+uniform vec4 uBand;
+uniform float uTop;
+const float SPEED = ${(1050 / OPENING.over).toFixed(1)};
+const float TAU = 6.2831853;
+
+// the words' ground, and the menu's (the page has gone up under it by uTop): how much of the picture is left at a place
+float seen(vec2 p) {
+	float a = smoothstep(uSide.x, uSide.y, p.x);
+	float b = smoothstep(uBand.x, uBand.y, p.y) * (1.0 - smoothstep(uBand.z, uBand.w, p.y));
+	return a * b * mix(mix(0.45, 0.1, smoothstep(0.0, 70.0, uTop)), 1.0, smoothstep(24.0, 108.0, p.y - uTop));
+}
+// s since the opening passed a height of the picture
+float since(float y) { return uOpen - (1130.0 - y) / SPEED; }
+// and since it took a dot of the front wall with it
+float loose(vec2 q) { return since(q.y) - (hash(q * 0.37) - 0.5) * 0.24 - (noise(q / 60.0) - 0.5) * 0.52; }
+
+// ---- tomorrow: the building's bays, and the sky over each, under a weather of their own (0 clear, 1 snow, 2 storm,
+// 3 hot, 4 fog) ----
+float bay(float x) { return step(395.0, x) + step(645.0, x) + step(864.0, x) + step(1067.0, x) + step(1275.0, x) + step(1525.0, x); }
+// how far a place is from the nearest line between two bays
+float edge(float x) { return min(min(min(abs(x - 395.0), abs(x - 645.0)), min(abs(x - 864.0), abs(x - 1067.0))), min(abs(x - 1275.0), abs(x - 1525.0))); }
+// which weather a bay has come to at a height of it: a new one comes down from the top
+float turn(float k, float y) {
+	float b = uTime / 3.6 + hash(vec2(k, 4.0)), e = floor(b);
+	return e - 1.0 + step((y + 60.0) / 900.0, (b - e) / 0.24);
+}
+float weather(float k, float e) { return mod(k * 2.0 + e * 3.0 + 40.0, 5.0); }
+`;
+
+/** the photograph under the dots */
+export const back = /* glsl */ `${shared}
+uniform sampler2D uShot;
+uniform sampler2D uFace;
+uniform vec2 uLean;
+uniform float uWalls;
+const vec3 NIGHT = vec3(0.0235, 0.051, 0.0863);
+
+vec3 shot(vec2 q) {
+	// past its sides and under its foot the picture goes on, turned back on itself; the sky goes on as it is
+	q.x = q.x < 0.0 ? -q.x : q.x > 1920.0 ? 3840.0 - q.x : q.x;
+	q.y = q.y > 1078.0 ? 1078.0 - abs(mod(q.y - 1078.0 + 44.0, 88.0) - 44.0) : max(q.y, 3.0);
+	return texture(uShot, q / vec2(1920.0, 1080.0)).rgb;
+}
+float within(vec2 q, vec4 b, float soft) {
+	vec2 e = min(q - b.xy, b.zw - q);
+	return smoothstep(-soft, soft, min(e.x, e.y));
+}
+// a sky for a weather, and what each does to what stands under it
+vec3 over(vec3 c, float w, vec2 q) {
+	float low = clamp(q.y / 765.0, 0.0, 1.0), drift = uTime * 9.0;
+	float n = noise((q + vec2(drift, 0.0)) * vec2(0.011, 0.02)) * 0.62 + noise((q + vec2(drift * 1.7, 40.0)) * vec2(0.027, 0.05)) * 0.38;
+	if (w < 0.5) {
+		vec2 at = floor(q / 15.0), star = (at + 0.2 + 0.6 * vec2(hash(at + 3.0), hash(at + 17.0))) * 15.0;
+		float size = hash(at + 41.0);
+		return c * vec3(0.9, 1.0, 1.15) + vec3(0.004, 0.012, 0.03) * low + vec3(0.78, 0.87, 1.0) * step(0.72, size) * (size - 0.6) * 2.2 * smoothstep(1.25, 0.35, length(q - star)) * smoothstep(0.75, 0.1, low);
+	}
+	if (w < 1.5) return c * 0.6 + vec3(0.07, 0.102, 0.15) * (0.62 + 0.5 * low + 0.3 * n);
+	if (w < 2.5) {
+		float beat = uTime * 0.41 + hash(vec2(bay(q.x), 9.0)), flash = exp(-fract(beat) * 26.0) * step(0.45, hash(vec2(floor(beat), bay(q.x))));
+		return c * 0.4 + vec3(0.018, 0.034, 0.052) + vec3(0.07, 0.095, 0.125) * n * n * 1.5 + vec3(0.3, 0.38, 0.5) * flash * (0.25 + n);
+	}
+	if (w < 3.5) return c * vec3(1.0, 0.7, 0.6) + vec3(0.17, 0.062, 0.02) * (0.4 + 0.75 * low * low + 0.22 * n);
+	return mix(c, vec3(0.115, 0.134, 0.155) * (0.75 + 0.45 * n), 0.62 + 0.25 * low);
+}
+vec3 under(vec3 c, float w) {
+	if (w < 0.5) return c;
+	if (w < 1.5) return c * vec3(0.86, 0.98, 1.16);
+	if (w < 2.5) return c * vec3(0.7, 0.8, 0.94);
+	if (w < 3.5) return c * vec3(1.12, 0.94, 0.8);
+	return mix(c, vec3(0.13, 0.15, 0.17), 0.2);
+}
+
+vec3 back(vec2 p) {
+	float clear = seen(p) * uDawn;
+	if (clear < 0.003) return NIGHT;
+	vec2 q = (p - uView.xy) / uView.z;
+	int id = -1;
+	if (q.x > 0.0 && q.x < 1920.0 && q.y > 0.0 && q.y < 1080.0) id = int(texelFetch(uMap, ivec2(q / 4.0), 0).r * 255.0 + 0.5) - 1;
+	float in1 = 0.0, deep = 0.0;
+	vec4 lamp = vec4(0.0), box = vec4(0.0);
+	if (id >= 0) {
+		box = texelFetch(uRooms, ivec2(id, 0), 0);
+		lamp = texelFetch(uRooms, ivec2(id, 1), 0);
+		vec2 e = min(q - box.xy, box.zw - q);
+		in1 = smoothstep(-0.7, 0.9, min(e.x, e.y));
+		// The far wall of a room moves against its front edge as the reader's place moves: whole, so that what is upright on
+		// it stays upright; the side walls, the floor and the ceiling take up the difference. (The shaft and the plant are
+		// full of pipes that stand near the front: they keep still.)
+		deep = box.z - box.x > 97.0 && id != ${PLANT} ? min(smoothstep(0.0, 15.0, e.x), min(smoothstep(0.0, 20.0, q.y - box.y), smoothstep(0.0, 9.0, box.w - q.y))) : 0.0;
+	}
+	vec3 c = shot(q + uLean * deep);
+	float house = max(max(within(q, vec4(391.0, 122.0, 1529.0, 894.0), 1.0), within(q, vec4(628.0, 88.0, 1291.0, 130.0), 1.0)), within(q, vec4(942.0, 880.0, 1296.0, 1019.0), 1.0));
+	float ground = smoothstep(763.0, 770.0, q.y) * (1.0 - house), open = (1.0 - house) * (1.0 - ground);
+	float shown = smoothstep(0.0, 0.7, since(q.y));
+
+	// ---- the weather over a bay, and which rooms each weather finds in use ----
+	float tomorrow = uPick[0], now = 0.0;
+	if (tomorrow > 0.002) {
+		// (a room is of one bay whole, the one its middle is in)
+		vec2 mid = in1 > 0.5 ? (box.xy + box.zw) * 0.5 : q;
+		float k = bay(mid.x), e = turn(k, mid.y);
+		now = weather(k, e);
+		if (id >= 0 && box.z - box.x > 97.0 && id != ${PLANT}) {
+			float lit = step(hash(vec2(float(id) * 1.73 + 0.5, now * 3.1 + e * 0.77)), 0.52);
+			// one choice, from the middle outward, that holds under every one of them
+			float same = smoothstep(0.0, 0.3, uAgree * 1.5 - length((mid - vec2(1016.0, 500.0)) / vec2(560.0, 900.0)));
+			lamp.x = mix(lamp.x, mix(lit * 0.94, lamp.x, same), tomorrow);
+		}
+	}
+
+	// ---- the rooms ----
+	vec3 dark = pow(c, vec3(1.25)) * vec3(0.16, 0.19, 0.27);
+	float y = dot(c, vec3(0.3, 0.59, 0.11));
+	vec3 room = mix(dark, c, lamp.x) * mix(vec3(1.0), vec3(0.34, 0.56, 0.95), min(lamp.y, 1.0) * 0.85) + lamp.y * (1.0 - 0.55 * min(lamp.x, 1.0)) * (y * y * 1.25 + y * 0.42 + 0.035) * mix(vec3(0.1, 0.4, 1.0), vec3(0.34, 0.66, 1.0), y) * 1.1;
+	float walls = mix(0.34, uWalls, shown);
+	vec3 solid = c * walls;
+	// the heat's own light on the shaft it climbs in
+	float shaft = exp(-pow((q.x - 1016.0) / 34.0, 2.0)) * smoothstep(1000.0, 900.0, q.y) * smoothstep(70.0, 130.0, q.y);
+	vec3 warm = vec3(1.0, 0.2, 0.05) * mix(0.12, 1.0, smoothstep(140.0, 880.0, q.y));
+	// the rooms give up their colour for the heat's: what is left of it is told by how deep its red is
+	float grey = smoothstep(0.62, 1.0, uPick[2]) * 0.86;
+	room = mix(room, vec3(dot(room, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.97, 1.04), grey);
+	solid = mix(solid, vec3(dot(solid, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.97, 1.04), grey);
+	if (box.z - box.x > 97.0 && id != ${PLANT}) room += (y * 0.8 + 0.03) * vec3(1.0, 0.16, 0.05) * exp(-abs(q.x - 1016.0) / 210.0) * exp(-(q.y - box.y) / 30.0) * uPick[2] * uPick[2] * smoothstep(0.8, 2.0, since(q.y));
+	room += (y * 0.7 + 0.03) * warm * shaft * uPick[2] * smoothstep(0.4, 1.6, since(q.y)) * step(q.x, 1063.0) * step(967.0, q.x);
+	c = mix(solid, room, in1);
+
+	// ---- the ground: dark until it is opened; the pipes' warmth lies in it ----
+	vec2 d = vec2(max(abs(q.x - 1119.0) - 160.0, 0.0), max(abs(q.y - 950.0) - 60.0, 0.0));
+	float near = exp(-length(d * vec2(0.62, 1.0)) / 150.0);
+	float soil = c.g / max(walls, 0.01);
+	vec3 earth = c / max(walls, 0.01) * mix(0.05, 0.42 + 0.28 * uPick[3], shown);
+	earth += soil * vec3(1.9, 0.84, 0.42) * near * near * (0.1 + 1.05 * uPick[3]) * shown;
+	c = mix(c, earth * exp(-max(q.y - 1040.0, 0.0) / 150.0), ground);
+	c = mix(c, c / max(walls, 0.01) * 0.8, open);
+
+	if (tomorrow > 0.002) {
+		vec3 w = mix(under(c, now), over(c, now, q), open);
+		// snow lies on the roof and along the ground
+		if (now > 0.5 && now < 1.5) {
+			float n = noise(vec2(q.x * 0.09, 3.0)) * 2.4, top = q.x > 628.0 && q.x < 1291.0 ? 88.0 : 122.0;
+			float lies = smoothstep(top - 5.0 - n, top - 3.0 - n, q.y) * (1.0 - smoothstep(top + 1.0, top + 3.0, q.y)) * step(395.0, q.x) * step(q.x, 1525.0);
+			lies = max(lies, smoothstep(760.0 - n, 762.0 - n, q.y) * (1.0 - smoothstep(768.0, 771.0, q.y)) * (1.0 - house));
+			w = mix(w, vec3(0.62, 0.68, 0.76), lies * 0.85);
+		}
+		c = mix(c, w, tomorrow * (1.0 - ground * 0.7));
+	}
+
+	// ---- the front wall, until it comes away ----
+	vec2 f = (q - vec2(403.0, 128.0)) / vec2(111.4, 105.7);
+	if (uOpen < ${OPENING.done.toFixed(1)} && f.x > 0.0 && f.x < 10.0 && f.y > 0.0 && f.y < 6.0) {
+		vec2 g = (floor((q - vec2(403.0, 128.0)) / uGrain) + 0.5) * uGrain + vec2(403.0, 128.0);
+		float gone = loose(g);
+		if (gone < 0.0) {
+			vec2 at = vec2(21.2 + f.x * 103.7, f.y < 5.0 ? 65.0 + f.y * 92.9 : 621.0 + (f.y - 5.0) * 109.0) / vec2(1075.0, 734.0);
+			vec3 wall = textureLod(uFace, at, 0.0).rgb * 1.05;
+			// it comes apart into its dots before they go
+			float a = smoothstep(-0.34, -0.04, gone), r = length(q - g) / uGrain;
+			c = mix(mix(c * 0.4, wall, 1.0 - smoothstep(0.3, 0.52, r)), wall, 1.0 - a);
+		}
+	}
+	return mix(NIGHT, c, clear);
+}
+`;
+
+/** the dots */
+export const ink = /* glsl */ `${shared}
+uniform sampler2D uFace;
+uniform float uEnds[6];
+uniform float uFrontCols;
+uniform float uCalm;
+
+vec2 place(vec2 q) { return uView.xy + q * uView.z; }
+vec4 boxOf(int i) { return texelFetch(uRooms, ivec2(i, 0), 0); }
+int roomAt(vec2 q) { return int(texelFetch(uMap, ivec2(q / 4.0), 0).r * 255.0 + 0.5) - 1; }
+const vec4 NONE = vec4(0.0);
+
+// ---- the heat: up the shaft from the plant, along each storey's ceiling, down into its rooms. None of it is lost on
+// the way; its use is, and with that its colour ----
+vec4 heat(inout vec2 p, float n, vec3 r, float on) {
+	float q1 = hash(vec2(n * 0.0137, 3.1)), q2 = hash(vec2(n * 0.0211, 9.7)), q3 = hash(vec2(n * 0.0173, 21.3));
+	float floor1 = floor(r.x * 7.0), side = q1 < 0.52 ? -1.0 : 1.0;
+	float ceiling = floor1 < 6.0 ? 135.0 + floor1 * 106.0 : 772.0;
+	float end = side < 0.0 ? 418.0 : 1502.0, lane = floor(r.y * 11.0);
+	float x0 = 1016.0 + (lane - 5.0) * 4.6 + (q3 - 0.5) * 3.4;
+	float rise = 884.0 - ceiling - 13.0;
+	// where it leaves the duct
+	float reach = abs(end - x0) * pow(q2, 0.8), sink = 26.0 + 46.0 * q3;
+	float a = 56.0, b = a + rise * 0.5, c = b + reach * 1.5, whole = c + sink * 4.2;
+	float s = fract(r.z + uTime * 78.0 / whole + q3 * 7.0) * whole;
+	vec2 q;
+	float use, k = 1.0;
+	float wave = noise(vec2(lane * 7.3 + side, s * 0.021 - uTime * 0.6));
+	if (s < a) {
+		// from the heat pump, along the plant's ceiling, to the shaft
+		float t = s / a;
+		q = t < 0.45 ? vec2(1076.0 + (r.y - 0.5) * 24.0, mix(930.0, 893.0, t / 0.45)) : vec2(mix(1076.0, x0, (t - 0.45) / 0.55), 893.0 + (r.y - 0.5) * 9.0);
+		use = 1.0;
+		k = 0.62;
+	} else if (s < b) {
+		float u = (s - a) / rise;
+		q = vec2(x0 + (noise(vec2(lane * 3.1, u * rise * 0.012 - uTime * 0.35)) - 0.5) * 11.0, 884.0 - u * rise);
+		use = mix(1.0, 0.66, u * rise / 760.0);
+		k = 0.3 + 0.62 * wave;
+	} else if (s < c) {
+		float u = (s - b) / (c - b);
+		q = vec2(mix(x0, x0 + sign(end - x0) * reach, u), ceiling + 12.0 + (r.y - 0.5) * 11.0 + sin(s * 0.03 + n) * 1.4);
+		use = mix(0.72, 0.02, pow(min(u * reach / 560.0, 1.0), 0.85));
+		k = 0.7 + 0.5 * wave;
+	} else {
+		float u = (s - c) / (whole - c);
+		q = vec2(x0 + sign(end - x0) * reach + (noise(vec2(n * 0.7, u * 2.0 + uTime * 0.1)) - 0.5) * 44.0 * u, ceiling + 14.0 + sink * u);
+		use = mix(mix(0.72, 0.02, pow(min(reach / 560.0, 1.0), 0.85)) * 0.7, 0.0, smoothstep(0.0, 0.7, u));
+		k = 0.62 * (1.0 - smoothstep(0.6, 1.0, u));
+	}
+	vec3 hot = vec3(1.0, 0.13, 0.03), mild = vec3(0.98, 0.3, 0.15), spent = vec3(0.5, 0.53, 0.58);
+	vec3 col = use > 0.5 ? mix(mild, hot, (use - 0.5) * 2.0) : mix(spent, mild, use * 2.0);
+	p = place(q);
+	k *= smoothstep(0.2, 1.4, since(q.y)) * on;
+	return vec4(col * k * 0.72, 0.52 + 0.1 * use);
+}
+
+// ---- the pipes in the ground, that take their way like roots ----
+vec2 bent(vec2 s0, float a0, float bend, float s) {
+	float h = bend * s * 0.5;
+	return s0 + s * (abs(h) < 1e-3 ? 1.0 : sin(h) / h) * vec2(cos(a0 + h), sin(a0 + h));
+}
+vec2 waver(float k, float s) {
+	return vec2(sin(s * 0.0135 + k * 2.4) * 17.0 + sin(s * 0.029 + k * 5.1) * 9.0 + sin(s * 0.071 + k * 3.7) * 2.6, 0.0) * smoothstep(0.0, 240.0, s);
+}
+// a pipe that goes out from the plant, at s along it
+vec2 main1(float m, float s, out float a0, out float bend, out float len) {
+	float side = mod(m, 3.0), u = (floor(m / 3.0) + 0.5) / ${(ROOTS.out / 3).toFixed(2)}, h = hash(vec2(m, 5.0)), h2 = hash(vec2(m, 17.0));
+	vec2 s0;
+	if (side > 1.5) {
+		s0 = vec2(972.0 + u * 294.0, 1016.0);
+		a0 = TAU * 0.25 + (0.5 - u) * 2.0 + (h - 0.5) * 0.4;
+		bend = (h2 - 0.5) * 0.004;
+		len = mix(170.0, 380.0, h);
+	} else {
+		float way = side < 0.5 ? -1.0 : 1.0;
+		s0 = vec2(way < 0.0 ? 950.0 : 1288.0, 908.0 + u * 100.0);
+		// the upper ones run on under the building and out beside it; the lower ones go down
+		float tilt = mix(0.05, 1.0, u) + (h - 0.5) * 0.2, curl = mix(-0.0006, 0.0008, h2) - 0.0005 * (1.0 - u);
+		a0 = way < 0.0 ? TAU * 0.5 - tilt : tilt;
+		bend = way < 0.0 ? -curl : curl;
+		len = mix(430.0, 860.0, h) * mix(1.0, 0.55, u);
+	}
+	float a = a0 + bend * s;
+	return bent(s0, a0, bend, s) + vec2(-sin(a), cos(a)) * waver(m, s).x;
+}
+vec4 roots(inout vec2 p, float n, vec3 r, float on) {
+	float thick = floor(${ROOTS.dots[0]}.0 * uEnds[5]), fine = floor(${ROOTS.dots[1]}.0 * uEnds[5]), most = ${ROOTS.out}.0 * thick, m, j, s, end, w, along;
+	float a0, bend, len;
+	vec2 q;
+	float out1, a;
+	if (n < most) {
+		m = floor(n / thick);
+		j = mod(n, thick);
+		s = (j + r.x) / thick * 860.0;
+		q = main1(m, s, a0, bend, len);
+		if (s > len) return NONE;
+		end = s / len;
+		w = mix(3.4, 0.9, sqrt(end));
+		a = a0 + bend * s;
+		along = s;
+	} else {
+		// a finer one that leaves it
+		float l = n - most, limb = floor(l / fine), way = mod(limb, 2.0) < 0.5 ? 1.0 : -1.0, h = hash(vec2(limb, 31.0));
+		m = floor(limb / 2.0);
+		j = mod(l, fine);
+		s = (j + r.x) / fine * 330.0;
+		main1(m, 0.0, a0, bend, len);
+		float from = len * (0.2 + 0.5 * h), l1 = min(330.0, (len - from) * (0.5 + 0.4 * hash(vec2(limb, 37.0))));
+		if (s > l1) return NONE;
+		vec2 q0 = main1(m, from, a0, bend, len);
+		float a1 = a0 + bend * from + way * (0.35 + 0.45 * h), b1 = -way * mix(0.0008, 0.0034, hash(vec2(limb, 41.0)));
+		a = a1 + b1 * s;
+		q = bent(q0, a1, b1, s) + vec2(-sin(a), cos(a)) * waver(limb + 200.0, s).x * 0.5;
+		end = mix(from / len, 1.0, s / l1);
+		w = mix(mix(3.4, 0.9, sqrt(from / len)) * 0.8, 0.7, sqrt(s / l1));
+		along = from + s;
+	}
+	// cold down the one side of it, warm back up the other, a filament of many dots
+	out1 = mod(j, 2.0);
+	q += vec2(-sin(a), cos(a)) * ((out1 - 0.5) * 1.15 * w + (r.y + hash(vec2(n, 3.7)) - 1.0) * 0.8 * w);
+	if (q.y < 768.0 || (q.x > 393.0 && q.x < 1527.0 && q.y < 893.0) || (q.x > 943.0 && q.x < 1295.0 && q.y < 1018.0)) return NONE;
+	float band = 0.5 + 0.5 * sin(TAU * (out1 < 0.5 ? along / 250.0 - uTime * 0.2 + hash(vec2(m, 2.0)) : -along / 250.0 - uTime * 0.17 + hash(vec2(m, 8.0))));
+	float glow = 0.36 + 0.62 * band * band;
+	vec3 cold = mix(vec3(0.14, 0.42, 1.0), vec3(0.32, 0.62, 0.95), end), ember = mix(vec3(1.0, 0.33, 0.09), vec3(0.95, 0.52, 0.26), end);
+	p = place(q);
+	float k = glow * (1.0 - 0.62 * end) * smoothstep(1.02, 0.8, end) * smoothstep(0.1, 1.1, since(q.y) - along / 900.0) * on;
+	return vec4((out1 < 0.5 ? cold * 0.85 : ember) * k, 0.56 - 0.16 * end);
+}
+
+// ---- the word between the rooms and the office that thinks ahead: along the ceilings and the shaft ----
+vec4 word(inout vec2 p, float n, vec3 r, float on) {
+	if (on < 0.004) return NONE;
+	int i = int(mod(n, ${ROOMS.length}.0));
+	vec4 b = boxOf(i), lamp = texelFetch(uRooms, ivec2(i, 1), 0);
+	if (i == ${OFFICE} || i == ${PLANT} || lamp.z + lamp.w < 0.1) return NONE;
+	float per = floor((uEnds[2] - uEnds[1]) / ${ROOMS.length}.0), lane = mod(float(i) * 5.0, 13.0);
+	float cx = (b.x + b.z) * 0.5, y0 = b.y + 6.0 + mod(lane, 4.0) * 1.8, xs = cx < 1015.0 ? 974.0 + lane * 2.1 : 1060.0 - lane * 1.6, yo = 459.0 + lane * 0.9;
+	float d1 = abs(cx - xs), d2 = abs(y0 - yo), d3 = abs(1181.0 - xs), len = d1 + d2 + d3 + 52.0;
+	float s = (floor(n / ${ROOMS.length}.0) + r.x) / per * len;
+	vec2 q = s < d1 ? vec2(mix(cx, xs, s / d1), y0) : s < d1 + d2 ? vec2(xs, mix(y0, yo, (s - d1) / d2)) : s < d1 + d2 + d3 ? vec2(mix(xs, 1181.0, (s - d1 - d2) / d3), yo) : vec2(1181.0 + (lane - 6.0) * 1.7, yo + s - d1 - d2 - d3);
+	float x = (uMind - 0.2) / 1.7 * (len + 60.0) - s, back1 = (uMind - 2.7) * 860.0 - (len - s);
+	float a = smoothstep(0.0, 14.0, x) * exp(-max(x, 0.0) / 120.0) * lamp.z, c = smoothstep(0.0, 14.0, back1) * exp(-max(back1, 0.0) / 170.0) * lamp.w;
+	p = place(q + (r.yz - 0.5) * vec2(2.2, 2.6));
+	vec3 col = vec3(1.0, 0.7, 0.34) * a * 1.1 + vec3(0.2, 0.55, 1.0) * c * 1.3;
+	return vec4(col * on, 0.5 + 0.24 * max(a, c));
+}
+
+// ---- the air: it turns in every room, up where it is warmed and down where it cools, and passes over the roof ----
+vec4 air(inout vec2 p, float n, vec3 r, float on) {
+	float m = floor(n / 10.0), t = mod(n, 10.0), h1 = hash(vec2(m, 1.7)), h2 = hash(vec2(m, 5.3)), h3 = hash(vec2(m, 11.9)), h4 = hash(vec2(m, 23.1));
+	float count = floor((uEnds[3] - uEnds[2]) / 10.0);
+	vec2 q;
+	vec3 col;
+	float k = 1.0 - t / 10.0;
+	if (m < count * 0.7) {
+		float floor1 = floor(h2 * 7.0), mid = floor1 < 6.0 ? 185.0 + floor1 * 106.0 : 822.0;
+		float x = 413.0 + h1 * 1094.0;
+		int i = roomAt(vec2(x, mid));
+		if (i < 0) return NONE;
+		vec4 b = boxOf(i);
+		if (b.x > 960.0 && b.z < 1066.0) return NONE;
+		// a room holds as many turning cells as its length asks for, each a little off the middle of its place, no two alike
+		float w = b.z - b.x, cells = max(1.0, floor(w / 126.0 + 0.35)), at = floor((x - b.x) / w * cells), dir = mod(at + float(i), 2.0) < 0.5 ? 1.0 : -1.0;
+		float c1 = hash(vec2(float(i) * 1.31, at + 0.5)), c2 = hash(vec2(float(i) * 2.17, at + 3.5));
+		float rho = 0.34 + 0.62 * pow(h3, 0.7), ang = h4 * TAU + dir * (uTime * (0.8 + 0.3 * c1) - t * 0.075) * (0.5 + 0.55 * rho) * 0.95;
+		vec2 e = vec2(cos(ang), sin(ang));
+		vec2 fat = sign(e) * pow(abs(e), vec2(mix(0.95, 0.72, rho)));
+		vec2 half1 = vec2(w / cells * 0.5 - 5.0, (b.w - b.y) * 0.5 - 8.0), off = (vec2(c1, c2) - 0.5) * vec2(0.36, 0.3) * (1.0 - rho);
+		q = vec2(b.x + (at + 0.5) * w / cells, (b.y + b.w) * 0.5) + (fat * rho + off) * half1;
+		// warmed on the way up, cooled on the way down
+		float up = 0.5 + 0.5 * cos(ang) * -dir;
+		col = mix(vec3(0.22, 0.72, 0.84), vec3(1.0, 0.68, 0.4), smoothstep(0.3, 1.0, up) * 0.8);
+		k *= 0.58 * (0.45 + 0.75 * rho) * smoothstep(0.3, 1.2, since(q.y));
+	} else {
+		// over the roof: it lifts before the edge, runs fast above it and comes down slowly behind
+		float go = 1880.0, fast = 0.75 + 0.5 * h2, x = mod(h1 * go + uTime * 250.0 * fast - t * 8.5 * fast, go) + 20.0, h = pow(h3, 1.35);
+		float wave = sin(x * 0.009 + uTime * 0.7 + h2 * 5.0) + 0.5 * sin(x * 0.021 - uTime * 1.1 + h4 * 6.0);
+		float over = 74.0 - h * 250.0 + wave * (1.5 + 9.0 * h), low = 520.0 - h * 640.0;
+		float up = smoothstep(120.0, 420.0, x), down = smoothstep(1500.0, 1920.0, x);
+		q = vec2(x, mix(mix(low, over, up), over + 150.0 * (1.0 - h), down));
+		if (q.x > 380.0 && q.x < 1540.0 && q.y > 86.0) return NONE;
+		// (fastest close over the roof)
+		col = mix(vec3(0.2, 0.52, 0.78), vec3(0.8, 0.95, 1.0), up * (1.0 - down) * (1.0 - 0.75 * h));
+		k *= (0.95 - 0.5 * h) * smoothstep(0.0, 120.0, x) * smoothstep(1900.0, 1700.0, x) * smoothstep(0.6, 1.6, since(q.y));
+	}
+	p = place(q);
+	return vec4(col * k * on, 0.42 + 0.2 * k);
+}
+
+// ---- tomorrow's weathers, each in its own strip, before the building ----
+vec4 sky(inout vec2 p, float n, vec3 r, float on) {
+	if (on < 0.004) return NONE;
+	float m = floor(n / 4.0), t = mod(n, 4.0), h1 = hash(vec2(m, 2.9)), h2 = hash(vec2(m, 7.7)), h3 = hash(vec2(m, 13.3));
+	float kind = floor(h3 * 2.999), lag = 0.0;
+	vec2 one = kind < 0.5 ? vec2(hash(vec2(n, 1.1)), hash(vec2(n, 2.3))) : vec2(h1, h2);
+	// snow: every dot a flake of its own · storm: four in a streak · heat: sparks that rise
+	float speed = kind < 0.5 ? 58.0 + 34.0 * r.z : kind < 1.5 ? 640.0 + 140.0 * h1 : -34.0 - 30.0 * r.z, high = 900.0;
+	float y = mod(one.y * high + uTime * speed - (kind > 0.5 && kind < 1.5 ? t * 5.4 : 0.0), high) - 130.0;
+	float x = one.x * 1960.0 - 20.0 + (kind < 0.5 ? sin(uTime * 0.9 + n) * 6.0 + y * 0.05 : kind < 1.5 ? -y * 0.16 : sin(uTime * 0.7 + n * 1.3) * 8.0);
+	x = mod(x + 400.0, 1960.0) - 20.0;
+	vec2 q = vec2(x, y);
+	if (y > 766.0) return NONE;
+	float k = bay(x), w = weather(k, turn(k, y));
+	bool house = x > 395.0 && x < 1525.0 && y > 100.0;
+	vec4 o = NONE;
+	if (kind < 0.5 && w > 0.5 && w < 1.5) o = vec4(vec3(0.86, 0.93, 1.0) * (house ? 0.8 : 0.95), 0.5 + 0.75 * r.y);
+	else if (kind > 0.5 && kind < 1.5 && w > 1.5 && w < 2.5) o = vec4(vec3(0.5, 0.68, 0.95) * (0.75 - 0.15 * t), 0.5);
+	else if (kind > 1.5 && w > 2.5 && w < 3.5 && r.x < 0.5) o = vec4(vec3(1.0, 0.45, 0.17) * 0.62 * (0.5 + 0.5 * sin(uTime * 2.0 + n)), 0.5 + 0.4 * r.y);
+	// the edge of a strip cuts what falls in it
+	o.a *= smoothstep(0.0, 3.0, edge(x));
+	o.rgb *= on;
+	p = place(q);
+	return o;
+}
+
+// ---- the front wall's dots, as they go ----
+vec4 front(inout vec2 p, float n, vec3 r) {
+	vec2 at = vec2(mod(n, uFrontCols), floor(n / uFrontCols));
+	vec2 g = (at + 0.5) * uGrain + vec2(403.0, 128.0);
+	vec2 f = (g - vec2(403.0, 128.0)) / vec2(111.4, 105.7);
+	if (f.x > 10.0 || f.y > 6.0) return NONE;
+	float s = loose(g), life = 0.85 + 0.9 * r.z;
+	if (s < 0.0 || s > life) return NONE;
+	vec3 c = textureLod(uFace, vec2(21.2 + f.x * 103.7, f.y < 5.0 ? 65.0 + f.y * 92.9 : 621.0 + (f.y - 5.0) * 109.0) / vec2(1075.0, 734.0), 1.0).rgb;
+	float u = s / life;
+	vec2 stir = vec2(noise(g / 46.0 + vec2(uTime * 0.7, 0.0)), noise(g / 46.0 + vec2(9.0, uTime * 0.7))) - 0.5;
+	g += vec2(stir.x * 150.0 + (r.x - 0.5) * 34.0, -(60.0 + 170.0 * r.y + stir.y * 120.0) * (0.25 + 0.75 * u)) * u * u * 1.5;
+	// it catches light as it comes off, and goes out on the way
+	float y = max(c.r, max(c.g, c.b)), spark = exp(-s * 5.0);
+	vec3 col = c * (1.25 + spark) + vec3(1.0, 0.52, 0.2) * (0.1 + 0.55 * step(0.86, r.x)) * (0.35 + spark) * (0.4 + y);
+	p = place(g);
+	return vec4(col * (1.0 - u) * (1.0 - u), 1.05 * (1.0 - 0.6 * u) * uGrain * uView.z / uCell);
+}
+
+vec4 ink(inout vec2 p, vec2 cell, vec3 r) {
+	float n = cell.y * 256.0 + cell.x;
+	vec4 o;
+	if (n < uEnds[0]) o = heat(p, n, r, uPick[2]);
+	else if (n < uEnds[1]) o = roots(p, n - uEnds[0], r, uPick[3]);
+	else if (n < uEnds[2]) o = word(p, n - uEnds[1], r, uPick[1]);
+	else if (n < uEnds[3]) o = air(p, n - uEnds[2], r, uPick[4]);
+	else if (n < uEnds[4]) o = sky(p, n - uEnds[3], r, uPick[0]);
+	else o = front(p, n - uEnds[4], r);
+	if (o.a <= 0.0) return NONE;
+	// (what falls and blows keeps clear of the menu)
+	o.rgb *= seen(p) * uDawn * mix(0.3, 1.0, smoothstep(34.0, 92.0, p.y - uTop));
+	return o;
+}
+`;

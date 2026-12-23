@@ -176,11 +176,11 @@ const placeOf = (url: URL) => url.pathname + url.search;
 
 /**
  * Called by Shell when it takes a press on a link, before the way starts: a door's picture is the one
- * that travels, a link without one names none. (A handler on the door itself could run only after the
+ * that travels, or that of the stage the link stands on (open/Opened.svelte); a link without either names none. (A handler on the door itself could run only after the
  * way has reached its transition, as the browser may finish Shell's first steps in between.)
  */
 export const carry = (a: HTMLAnchorElement) => {
-	const pic = a.querySelector<HTMLElement>('[data-e1v4-pic]');
+	const pic = a.querySelector<HTMLElement>('[data-e1v4-pic]') ?? a.closest('[data-e1v4-stage]')?.querySelector<HTMLElement>('[data-e1v4-pic]');
 	from = pic ? { pic, to: placeOf(new URL(a.href)) } : null;
 };
 

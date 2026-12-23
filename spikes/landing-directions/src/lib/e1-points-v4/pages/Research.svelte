@@ -1,12 +1,10 @@
 <script lang="ts">
-	// The research areas as a row of doors, each with the still of its place, and under them what the
-	// lab says of itself.
+	// The research areas, all in one building (open/Opened.svelte), and under them what the lab says of itself.
 	import { t } from '#lib/site/copy.js';
 	import { lab } from '#lib/site/facts.js';
-	import { topics } from '#lib/site/topics.js';
+	import Opened from '../open/Opened.svelte';
 	import Short from '../Short.svelte';
 	import { getSite } from '../context.js';
-	import Doors from '../Doors.svelte';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -16,14 +14,12 @@
 	<title>Research · betlab</title>
 </svelte:head>
 
-<section class="wrap opening">
-	<h1 class="h-page" lang="en">Research</h1>
-	<p class="lead"><Short text={t.researchLead[lang]} /></p>
-</section>
-
-<section class="wrap">
-	<Doors items={topics} />
-</section>
+<Opened>
+	{#snippet words()}
+		<h1 class="h-page" lang="en">Research</h1>
+		<p class="lead"><Short text={t.researchLead[lang]} /></p>
+	{/snippet}
+</Opened>
 
 <section class="wrap lab">
 	<h2 class="label">{t.aboutLab[lang]}</h2>
@@ -39,13 +35,20 @@
 </section>
 
 <style>
+	/* (these stand over the shared type, whichever sheet comes last) */
+	h1.h-page:lang(en) {
+		font-size: clamp(38px, 5vw, 76px);
+	}
+	p.lead.lead {
+		margin-top: 14px;
+		max-width: 32ch;
+		color: var(--ink);
+	}
 	.lab {
 		display: grid;
 		grid-template-columns: 132px minmax(0, 1fr);
 		gap: 20px 24px;
-		margin-top: clamp(72px, 9vw, 136px);
-		padding-top: 28px;
-		border-top: 1px dotted var(--rule);
+		padding-top: clamp(64px, 8vw, 120px);
 	}
 	.label {
 		padding-top: 6px;

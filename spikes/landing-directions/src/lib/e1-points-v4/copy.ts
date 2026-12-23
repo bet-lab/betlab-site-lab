@@ -30,6 +30,10 @@ export const say = {
 		en: 'Buildings by a river after sunset, their windows lit.',
 		ko: '해 진 뒤 강가의 건물들, 불 켜진 창.'
 	},
+	opened: {
+		en: 'The same building with its front wall taken off: offices, a library, classrooms, a laboratory and a kitchen at night, a shaft of pipes through all its storeys, and the plant under the ground.',
+		ko: '같은 건물의 앞벽을 걷어 낸 모습. 밤의 사무실과 서가, 강의실, 실험실, 부엌이 층마다 보이고, 배관이 지나는 샤프트가 모든 층을 꿰며 땅속 설비실로 이어집니다.'
+	},
 	/** the head line's button that turns the page to the light ground and back */
 	light: { en: 'Light theme', ko: '밝은 화면' },
 
