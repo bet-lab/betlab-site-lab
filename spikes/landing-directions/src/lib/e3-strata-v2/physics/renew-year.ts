@@ -11,13 +11,13 @@
 // - the pipes and the rooms, the same picture with warm water in the pipes (`-warm-`) and with cool (`-cool-`), let in
 //   where the water has come. Where and when that is comes from a second map (`-flow-`): for each place on a pipe, how
 //   long the water takes to it from the foot of the boreholes, where it lies in the slow swell that runs along with the
-//   water, and which way round the building it is going; for a room, when its ceiling pipes have warmed it down to there.
+//   water, and which way round the building it is going; for a room, when its unit has warmed it out to there.
 //
-// The water that comes up is the season's (amber in winter, a clear pale blue in summer), and mild; the heat pumps make
-// more of it for the building. What goes back down to the ground sets out from them at the same time and is the other way
-// about: it leaves its warmth in the building in winter and takes the building's down with it in summer. Of three readings
-// one moves with the season, the one outdoors, in the sky against the building's wall; the one on the wall of a room and
-// the one in the soil do not.
+// The water that comes up is the season's and mild (a pale gold in winter, a pale blue in summer); the heat pumps make more
+// of it for the building (amber, a clearer blue), and it goes to a fan-coil unit in every room. What goes back down to the
+// ground sets out from them at the same time and is the other way about: it leaves its warmth in the building in winter and
+// takes the building's down with it in summer. Of three readings one moves with the season, the one outdoors, in the sky
+// against the building's wall; the one on the wall of a room and the one in the soil do not.
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
@@ -116,11 +116,11 @@ const SPAN = 4.4;
 const DOWN = 2;
 const ROOM = 5;
 /** how much of its colour each of them has, by role, warm and cool: what goes out to the rooms leads, for the heat pumps
- *  have made more of what came up (the pale cool stands a little stronger on its way up, not to be lost on the soil); what
- *  comes back is quiet, but for the building's warmth going down in summer */
+ *  have made more of what came up (their pictures say so too: pale gold on its way up in winter, amber once it is through
+ *  them); what comes back is quiet, but for the building's warmth going down in summer */
 const SHARE = [
-	[0, 0.5, 0.64, 1, 0.36, 1],
-	[0, 0.74, 0.42, 1, 0.42, 1]
+	[0, 0.84, 0.72, 1, 0.34, 1],
+	[0, 0.76, 0.6, 1, 0.42, 1]
 ];
 /** new water comes up over so long in a pipe, s */
 const COME = 0.5;
