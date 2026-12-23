@@ -126,6 +126,8 @@ export const elements: BoardElement[] = [
 		device: ['photo', 'type'],
 		topic: 'general',
 		at: 12.25,
-		phoneAt: 13.04
+		span: [12.1, 12.25],
+		phoneAt: 13.04,
+		phoneSpan: [12.9, 13.05]
 	}
 ];

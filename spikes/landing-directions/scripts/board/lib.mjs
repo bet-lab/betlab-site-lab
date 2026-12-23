@@ -74,6 +74,9 @@ export async function boardProject(projectId) {
 	return Object.values(mod).find((v) => v && typeof v === 'object' && v.id === projectId && v.data);
 }
 
+/** The window the lists' places and lengths are read in, in screens of it (`desk`). */
+export const DESK = { width: 1440, height: 900 };
+
 /** Each study's scroll length in screens (src/lib/board-v6/lengths.ts). */
 export async function refLengths() {
 	return (await load('src/lib/board-v6/lengths.ts')).refLength;
@@ -158,6 +161,35 @@ export function filesIn(dir) {
 	} catch {
 		return [];
 	}
+}
+
+/**
+ * The files of one media folder (`<kind>/<project>/<sub>/media`) in the roots that have it: name → its
+ * newest copy ({ path, time }). Undefined when none has the folder.
+ */
+export function newestIn(roots, rel) {
+	const dirs = roots.map((r) => join(r.dir, rel)).filter(isDir);
+	if (!dirs.length) return undefined;
+	const files = new Map();
+	for (const dir of dirs)
+		for (const name of filesIn(dir)) {
+			const path = join(dir, name);
+			const time = statSync(path).mtimeMs;
+			if (!(files.get(name)?.time >= time)) files.set(name, { path, time });
+		}
+	return files;
+}
+
+/** The pictures made from a study's recording (stills.mjs), by what follows its slug. */
+export const STILLS = ['.thumb.jpg', '.strip.jpg', '.strip-wide.jpg'];
+
+/**
+ * Those that are missing or older than the recording, of a study with one (`files`: newestIn of the
+ * project's k/media). A minute's difference says nothing: a folder copied whole gets its times in any order.
+ */
+export function staleStills(files, slug) {
+	const clip = files.get(`${slug}.mp4`);
+	return clip ? STILLS.filter((s) => !(files.get(`${slug}${s}`)?.time > clip.time - 60_000)) : [];
 }
 
 /**

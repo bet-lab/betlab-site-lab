@@ -13,6 +13,7 @@ export const dartwork: BoardProject = {
 	seed: {},
 	taste: [],
 	sorting: { styles: styleFamilies, studyStyle, themes },
+	settled: { slug: 'object-site', on: '2026-12-13' },
 	tabs: { elements: true, compare: true, specs: false },
 	storage: { board: 'dartwork-board-v1', basket: 'dartwork-board-basket', prefix: 'dartwork-board-v6' }
 };

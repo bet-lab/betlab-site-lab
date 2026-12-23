@@ -1,142 +1,257 @@
 <script lang="ts">
-	// Board v6 (from v5) 시안 tab (the first step): one Card per study — its recording, its elements in scroll
-	// order, and where the study goes (its elements follow it). "흐름 보기" opens the study live
-	// from the top, ready to play. Revisions sit under the original.
-	import { onMount, tick } from 'svelte';
-	import ExternalLink from '@lucide/svelte/icons/external-link';
-	import Play from '@lucide/svelte/icons/play';
-	import Waves from '@lucide/svelte/icons/audio-waveform';
-	import ScrollText from '@lucide/svelte/icons/scroll-text';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
-	import { Label } from '#lib/components/ui/label/index.js';
-	import Send from '@lucide/svelte/icons/send';
-	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Card from '#lib/components/ui/card/index.js';
+	// The 시안 tab: every study of the project on one screen, newest round first, so the grid reads as the order
+	// they were made in. A study and its revisions share one cell; the panel beside the grid shows the one
+	// picked, whole (StudyPanel). Discarded studies are on the 「버린 것」 tab. The pictures are as large as
+	// lets the whole grid fit the window.
+	import { onMount, tick, untrack } from 'svelte';
+	import X from '@lucide/svelte/icons/x';
+	import * as Sheet from '#lib/components/ui/sheet/index.js';
+	import { cn } from '#lib/utils.js';
+	import { daysOf, familiesOf, pairFor, standing, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
-	import { studies, type BoardEl } from '../board/studies.js';
-	import { toggleBasket, ui } from '../board/ui.svelte.js';
-	import { ROOT, commandOf } from '../board-v2/model.js';
+	import { project, type BoardEl } from '../board/studies.js';
+	import type { Bucket } from '../board/types.js';
+	import { toggleBasket } from '../board/ui.svelte.js';
+	import { commandOf } from '../board-v2/model.js';
 	import { keyBelongsElsewhere } from '../board-v4/keys.js';
-	import Tile from './Tile.svelte';
-	import Verdict from './Verdict.svelte';
-
 	import { setBucketOf } from './discards.svelte.js';
-	import { effective, isDropped } from './facets.js';
+	import { bucketNames, isDropped } from './facets.js';
+	import Look from './Look.svelte';
+	import StudyPanel from './StudyPanel.svelte';
 
 	type Props = {
 		board: BoardStore;
 		elsByStudy: Record<string, BoardEl[]>;
+		/** The study picked (its slug), '' before one is: the settled study stands in the panel then. */
+		picked?: string;
+		/** The filter on: a bucket, 'none' for a study in none, '' for every study. */
+		kind?: string;
 		onopen: (id: string) => void;
 		/** Open the study live at the top (and play it through). */
 		onflow: (slug: string) => void;
-		/** Open the study's spec on the 스펙 tab (a quiet link at the title row's right end). */
+		/** Open these studies side by side on the 비교 tab. */
+		oncompare: (slugs: string[]) => void;
+		/** Open the study's spec on the 스펙 tab. */
 		onspec?: (slug: string) => void;
-		/** Whether the study has a spec to open (a study without one gets no link). */
 		canSpec?: (slug: string) => boolean;
 		onhelp?: () => void;
 		/** A layer is open over the tab (the live view, the request panel): keys belong to it. */
 		paused?: boolean;
 		/** The live view stands over the whole tab: the recordings stop. */
 		covered?: boolean;
+		phone?: boolean;
 	};
-	let { board, elsByStudy, onopen, onflow, onspec, canSpec = () => true, onhelp, paused = false, covered = false }: Props = $props();
-	let undecidedOnly = $state(false);
-	// A discarded study (버림) has left the tab for the 「버린 것」 tab.
-	const liveStudies = $derived(studies.filter((s) => board.item(s.slug).bucket !== 'drop'));
-	const shownStudies = $derived(undecidedOnly ? liveStudies.filter((s) => !board.item(s.slug).bucket) : liveStudies);
+	let { board, elsByStudy, picked = $bindable(''), kind = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false }: Props = $props();
 
-	let mounted = $state(false);
-	onMount(() => (mounted = true));
-	/** The cards whose recording was started: each keeps its player, stopped where it was left. */
-	let playing = $state<string[]>([]);
-	let noRecording = $state<string[]>([]);
-	// One recording at a time, and only one that can be seen (Safari goes on playing one out of sight).
-	const players = new Set<HTMLVideoElement>();
-	function player(v: HTMLVideoElement) {
-		players.add(v);
-		const onplay = () => {
-			for (const other of players) if (other !== v) other.pause();
-		};
-		v.addEventListener('play', onplay);
-		const seen = new IntersectionObserver(([now]) => {
-			if (!now.isIntersecting) v.pause();
-		});
-		seen.observe(v);
-		return () => {
-			players.delete(v);
-			v.removeEventListener('play', onplay);
-			seen.disconnect();
-		};
-	}
+	const all = familiesOf(project);
+	const bucketOf = (v: Version) => board.item(v.slug).bucket;
+	const families = $derived(standing(all, (v) => bucketOf(v) !== 'drop'));
+	const versions = $derived(families.flatMap((f) => f.versions));
+
+	// One line of filters: what does not match stays in its place, faded.
+	const fits = (v: Version) => !kind || (bucketOf(v) ?? 'none') === kind;
+	const kinds = $derived(
+		[
+			['', '모두'],
+			['landing', bucketNames.study.landing],
+			['element', bucketNames.study.element],
+			['undecided', bucketNames.study.undecided],
+			['none', '미분류']
+		]
+			.map(([id, label]) => ({ id, label, n: id ? versions.filter((v) => (bucketOf(v) ?? 'none') === id).length : versions.length }))
+			.filter((k) => k.n || !k.id)
+	);
+	// The last one that matched has gone to another: nothing to go through under this filter.
 	$effect(() => {
-		if (covered) for (const v of players) v.pause();
+		if (board.mode !== 'loading' && !kinds.some((k) => k.id === kind)) kind = '';
 	});
+	const corner: Record<string, string> = { landing: 'bg-bucket-landing', element: 'bg-bucket-element', undecided: 'bg-bucket-undecided' };
 
-	// Keys: ↑↓ (J K) move between cards; the keys of the 요소 tab act on the card moved to.
-	// The card is marked only after a key moved to it, as a focus ring is (a click marks nothing), and
-	// only that card shows the keys: the other cards look as they do for the mouse.
-	let active = $state('');
+	/** The version a cell shows: the one picked, else (of those that match) the settled one, else its newest. */
+	const settled = project.settled?.slug;
+	function shownOf(f: Family): Version {
+		const from = f.versions.some(fits) ? f.versions.filter(fits) : f.versions;
+		return f.versions.find((v) => v.slug === picked) ?? from.find((v) => v.slug === settled) ?? from.at(-1)!;
+	}
+	const holds = (slug?: string) => (f: Family) => f.versions.some((v) => v.slug === slug);
+	const current = $derived.by(() => {
+		const f = families.find(holds(picked));
+		if (f) return { family: f, version: shownOf(f) };
+		// Discarded: gone from the grid, it stays in the panel (to take back) until another is picked.
+		const gone = all.find(holds(picked));
+		if (gone) return { family: { ...gone, versions: gone.versions.filter((v) => v.slug === picked || bucketOf(v) !== 'drop') }, version: gone.versions.find((v) => v.slug === picked)! };
+		const first = families.find(holds(settled)) ?? families[0];
+		return first && { family: first, version: shownOf(first) };
+	});
+	/** Another filter: the one in the panel gives way to one that matches, its own family's first. */
+	function filter(k: string) {
+		kind = k;
+		if (!current || fits(current.version)) return;
+		const next = current.family.versions.findLast(fits) ?? families.find((f) => f.versions.some(fits))?.versions.findLast(fits);
+		if (next) picked = next.slug;
+	}
+
+	// The size of the pictures: the fewest columns with which every row fits the window.
+	const GAP = 12;
+	const ROW = 14;
+	/** A cell's height without its picture: the time line, the versions, two lines of name. */
+	const TEXT = 73;
+	const SMALLEST = 96;
+	const LARGEST = 360;
+	let grid = $state<HTMLElement>();
+	let width = $state(0);
+	let inner = $state(0);
+	let top = $state(100);
+	$effect(() => {
+		void [width, inner, families.length, kinds.length];
+		if (grid) top = grid.getBoundingClientRect().top + scrollY;
+	});
+	const cols = $derived.by(() => {
+		if (!width || !inner) return 0;
+		const room = inner - top - 16;
+		const most = Math.max(2, Math.floor((width + GAP) / (SMALLEST + GAP)));
+		// (from as many as the width holds at their largest: fewer would leave it empty)
+		for (let c = Math.max(2, Math.min(families.length, Math.floor((width + GAP) / (LARGEST + GAP)))); c <= most; c++) {
+			const w = Math.min(LARGEST, (width - GAP * (c - 1)) / c);
+			const rows = Math.ceil(families.length / c);
+			if (rows * (TEXT + (w * 9) / 16) + (rows - 1) * ROW <= room) return c;
+		}
+		return phone ? 3 : most;
+	});
+	const picture = $derived(cols ? Math.min(LARGEST, (width - GAP * (cols - 1)) / cols) : 0);
+	const firstOfRound = $derived(families.map((f, i) => f.round !== families[i - 1]?.round));
+	const roundDays = $derived(new Map([...new Set(versions.map((v) => v.round))].map((r) => [r, daysOf(versions.filter((v) => v.round === r))])));
+
+	/** No room for the panel beside the grid (the class below says the same width): it comes over it when a study is pressed. */
+	let room = $state(0);
+	const narrow = $derived(room > 0 && room < 1000);
+	let sheet = $state(false);
+	/** When it came and where the press was that brought it (the second press of a double one is neither beside it nor on
+	 * what has come under the hand), and whether for its note. */
+	let came = { when: 0, x: 0, y: 0 };
+	let forNote = false;
+	$effect(() => {
+		if (!narrow) sheet = false;
+	});
+	function pick(slug: string, e?: MouseEvent) {
+		picked = slug;
+		if (!narrow) return;
+		if (!sheet) came = { when: performance.now(), x: e?.clientX ?? 0, y: e?.clientY ?? 0 };
+		sheet = true;
+	}
+	const justCame = () => performance.now() - came.when < 600;
+	function onAgain(e: MouseEvent) {
+		// (a press from the keyboard has no place: its detail is 0)
+		if (!e.detail || !justCame() || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}
+	const noteField = () => document.querySelector<HTMLTextAreaElement>('[data-study-panel] textarea');
+	/** Its bucket was pressed in the panel: it is the one picked, whatever the filter; one discarded takes the sheet with it. */
+	function placed(slug: string, b: Bucket) {
+		picked = slug;
+		if (b === 'drop') sheet = false;
+	}
+	/** The panel touched while nothing is picked: what it shows is the one picked, so that the board read again (the settled
+	 * study discarded in another window) puts no other under the hand. */
+	function hold() {
+		if (!picked && current) picked = current.version.slug;
+	}
+	// Another study: the panel from its top. (Its own versions keep the place, to go between them; `current` is a new
+	// object each time, its family's key is not.)
+	let aside = $state<HTMLElement>();
+	const familyKey = $derived(current?.family.key);
+	$effect(() => {
+		void familyKey;
+		untrack(() => aside?.scrollTo(0, 0));
+	});
+	const compare = (slug: string) => oncompare(pairFor(project, slug, (s) => board.item(s).bucket !== 'drop'));
+
+	// Keys: the arrows move between studies, Shift with ← → between a study's versions; the keys of the 요소 tab act on
+	// the study in the panel. They are shown there once one has been used.
 	let byKey = $state(false);
-	const cardOf = (slug: string) => document.querySelector<HTMLElement>(`[data-study-card="${slug}"]`);
-	function headerBottom() {
-		return document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-	}
-	/** The first card still showing below the sticky header (the one being read). */
-	function cardInView() {
-		const hb = headerBottom();
-		return (
-			shownStudies.find((s) => (cardOf(s.slug)?.getBoundingClientRect().bottom ?? 0) > hb + 24)?.slug ?? shownStudies[0]?.slug
-		);
-	}
+	const cellOf = (slug: string) => grid?.querySelector<HTMLElement>(`[data-study-card="${CSS.escape(slug)}"] [data-cell]`);
 	async function moveTo(slug: string | undefined) {
 		if (!slug) return;
-		active = slug;
+		picked = slug;
 		byKey = true;
 		await tick();
-		const el = cardOf(slug);
-		if (!el) return;
-		// The card's top just under the header, so each step reads from the title.
-		window.scrollBy({ top: el.getBoundingClientRect().top - headerBottom() - 12 });
-		el.focus({ preventScroll: true });
+		const cell = cellOf(slug);
+		cell?.focus({ preventScroll: true });
+		cell?.scrollIntoView({ block: 'nearest' });
 	}
-	/** Out of the card's note (Esc): the keyboard is on the card, and the keys go on from it. */
-	function backTo(slug: string) {
-		active = slug;
-		byKey = true;
-		cardOf(slug)?.focus({ preventScroll: true });
+	/** The cells the arrows go through (their places in the grid). */
+	const open = $derived(families.flatMap((f, i) => (f.versions.some(fits) ? [i] : [])));
+	/** Where the one in the panel stands in the grid (-1 once it has left it, discarded), and where it stood last. */
+	const stands = $derived(families.findIndex((f) => f.key === familyKey));
+	let place = $state(0);
+	$effect.pre(() => {
+		if (stands >= 0) place = stands;
+	});
+	/** The one cell Tab stops at, on its way to the panel: the arrows go between the cells. */
+	const stop = $derived(stands >= 0 ? stands : Math.min(place, families.length - 1));
+	function step(dir: 'left' | 'right' | 'up' | 'down') {
+		const there = families[place]?.key === familyKey;
+		const before = open.filter((i) => i < place);
+		const after = open.filter((i) => (there ? i > place : i >= place));
+		// Up and down go by rows of the grid; with a filter on, to the nearest row that has one.
+		const to =
+			dir === 'left' ? before.at(-1)
+			: dir === 'right' ? after[0]
+			: dir === 'down' ? (after.find((i) => i >= place + cols) ?? after.at(-1))
+			: (before.findLast((i) => i <= place - cols) ?? before[0]);
+		if (to !== undefined) void moveTo(shownOf(families[to]).slug);
 	}
-	function step(dir: 1 | -1) {
-		const i = shownStudies.findIndex((s) => s.slug === active);
-		if (i < 0 || !byKey) return void moveTo(cardInView());
-		void moveTo(shownStudies[Math.min(shownStudies.length - 1, Math.max(0, i + dir))]?.slug);
+	/** Once this version leaves the ones being gone through: another of its study's, else the next study. */
+	function nextAfter(slug: string): string | undefined {
+		const i = families.findIndex(holds(slug));
+		if (i < 0) return;
+		const own = families[i].versions;
+		const n = own.findIndex((v) => v.slug === slug);
+		const near = own.slice(0, n).findLast(fits) ?? own.slice(n + 1).find(fits);
+		if (near) return near.slug;
+		const to = open.find((x) => x > i) ?? open.findLast((x) => x < i);
+		return to === undefined ? undefined : shownOf(families[to]).slug;
 	}
+	/** The keyboard is on no control: on the page, or on the tab's own panel (Safari puts it there when a button is pressed). */
+	const onNothing = (t: HTMLElement) => t === document.body || t.matches('[role="tabpanel"]');
+	/** The keyboard is on the study in the panel: on its cell (which shows another version once the panel's own is discarded
+	 * in another window), in the panel (not on an element or another version there), or on no control once a study has been
+	 * picked. Only then do the keys judge it. */
+	const onIt = (t: HTMLElement) =>
+		onNothing(t) ? !!picked
+		: t.matches('[data-cell], [data-version-pick]') ? t.closest<HTMLElement>('[data-study-card]')?.dataset.studyCard === current?.version.slug
+		: !!t.closest('[data-study-panel]') && !t.closest('[data-tile], [data-version]:not([aria-current])');
 	function onkeydown(e: KeyboardEvent) {
 		if (paused || e.defaultPrevented || keyBelongsElsewhere(e)) return;
 		const c = commandOf(e);
-		if (!c) return;
-		if (c.k === 'help') {
-			e.preventDefault();
-			return void onhelp?.();
-		}
-		const down = c.k === 'next' || (c.k === 'move' && c.dir === 'down');
-		const up = c.k === 'prev' || (c.k === 'move' && c.dir === 'up');
-		if (down || up) {
-			e.preventDefault();
-			return step(down ? 1 : -1);
-		}
-		if (!active || !byKey || !shownStudies.some((s) => s.slug === active)) return;
-		const slug = active;
 		const t = e.target as HTMLElement;
-		const onCard = t === document.body || t === cardOf(slug);
+		// (the player of a recording has keys of its own)
+		if (!c || !current || t.closest?.('video')) return;
+		if (['bucket', 'like', 'dislike', 'clear', 'basket', 'open'].includes(c.k) && !onIt(t)) return;
+		const { family, version } = current;
+		const slug = version.slug;
 		switch (c.k) {
+			case 'help':
+				e.preventDefault();
+				return void onhelp?.();
+			case 'move': {
+				e.preventDefault();
+				if (!c.extend) return step(c.dir);
+				const i = family.versions.indexOf(version);
+				return void moveTo(family.versions[i + (c.dir === 'left' || c.dir === 'up' ? -1 : 1)]?.slug);
+			}
+			case 'prev':
+			case 'next':
+				e.preventDefault();
+				return step(c.k === 'prev' ? 'left' : 'right');
 			case 'bucket': {
-				// a held key acts once: its repeats would go on to the next card's
+				// a held key acts once: its repeats would go on to the next study's
 				if (e.repeat) return;
-				// With "안 정한 것만", or discarded, the card leaves the list: carry on to the next one.
-				const i = shownStudies.findIndex((s) => s.slug === slug);
-				const after = shownStudies[i + 1]?.slug ?? shownStudies[i - 1]?.slug;
+				const after = kind || c.b === 'drop' ? nextAfter(slug) : undefined;
+				byKey = true;
 				void setBucketOf(board, slug, c.b);
-				if ((undecidedOnly || c.b === 'drop') && after) void moveTo(after);
+				if (after && (c.b === 'drop' || c.b !== kind)) void moveTo(after);
 				return;
 			}
 			case 'like':
@@ -153,129 +268,164 @@
 				return toggleBasket(slug);
 			case 'note':
 				e.preventDefault();
-				return void cardOf(slug)?.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+				if (!narrow) return void noteField()?.focus();
+				forNote = true;
+				return pick(slug);
 			case 'open':
-				// (a held Enter: the press that started it was 되돌리기, which handed the keyboard to this card)
-				if (!onCard || e.repeat) return;
+				// (with the panel over the grid, a cell's own press opens that)
+				if (e.repeat || narrow || !(onNothing(t) || t.matches('[data-cell]')) || !elsByStudy[slug]?.length) return;
 				e.preventDefault();
 				return onflow(slug);
-			case 'esc':
-				byKey = false;
-				active = '';
-				t.blur?.();
-				return;
 		}
 	}
-	const marked = (slug: string) => byKey && active === slug;
-	/** Tab into another card: the keys act on that card now (and its mark moves with them). */
-	function onfocusin(e: FocusEvent) {
-		if (!byKey) return;
-		const slug = (e.target as HTMLElement).closest?.('[data-study-card]')?.getAttribute('data-study-card');
-		if (slug && slug !== active && shownStudies.some((s) => s.slug === slug)) active = slug;
-	}
+	const elsOf = (slug: string) => (elsByStudy[slug] ?? []).filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at);
+	let ready = $state(false);
+	onMount(() => (ready = true));
 </script>
 
-<svelte:window {onkeydown} {onfocusin} onpointerdown={() => (byKey = false)} />
+<svelte:window {onkeydown} bind:innerHeight={inner} onpointerdown={() => (byKey = false)} />
 
-{#snippet actions(slug: string, n: number, inBasket: boolean)}
-	<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onflow(slug)} disabled={!n} data-flow-study={slug}><Waves />흐름 보기</Button>
-	<Button variant="outline" size="sm" class="h-8 text-[13px]" href="{ROOT}{slug}/" target="_blank" rel="noopener"><ExternalLink />직접 열기</Button>
-	<Button variant={inBasket ? 'secondary' : 'outline'} size="sm" class="h-8 text-[13px]" aria-pressed={inBasket} onclick={() => toggleBasket(slug)}
-		><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button
-	>
+{#snippet panel()}
+	{#if current}
+		<StudyPanel
+			{board}
+			family={current.family}
+			version={current.version}
+			els={elsOf(current.version.slug)}
+			onpick={(slug) => (picked = slug)}
+			{onopen}
+			{onflow}
+			oncompare={compare}
+			onspec={onspec && canSpec(current.version.slug) ? onspec : undefined}
+			hints={byKey && !narrow}
+			onbucket={placed}
+			onleave={narrow ? undefined : () => void moveTo(current?.version.slug)}
+			{covered}
+		/>
+	{/if}
 {/snippet}
 
-<div class="grid gap-3 px-4 py-3">
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-		<p class="text-xs text-muted-foreground">
-			시안마다 어디에 쓸지 고르면 그 시안의 요소가 따라간다. 요소 하나만 다르게 두려면 요소 탭에서 고른다.
-		</p>
-		<Label class="ml-auto text-[13px] font-normal"
-			><Checkbox checked={undecidedOnly} onCheckedChange={(v) => (undecidedOnly = v === true)} data-undecided-only />안 정한 것만</Label
-		>
-	</div>
-	{#each shownStudies as s (s.slug)}
-		{@const els = [...(elsByStudy[s.slug] ?? [])].filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at)}
-		{@const inBasket = ui.basket.includes(s.slug)}
-		<Card.Root
-			class="gap-3 py-3 shadow-none outline-none {s.revises ? 'ml-6 bg-muted/30 max-sm:ml-3' : ''} {marked(s.slug) ? 'ring-2 ring-foreground' : ''}"
-			tabindex={-1}
-			data-study-card={s.slug}
-			data-key-target={marked(s.slug) ? '' : undefined}
-		>
-			<Card.Header class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4">
-				<Card.Title class="text-sm"><span class="mr-1.5 tabular-nums">{s.label}</span>{s.nameKo}</Card.Title>
-				<Card.Description class="text-xs">{s.round}차 · {s.name}</Card.Description>
-				{#if onspec && canSpec(s.slug)}
-					<Button variant="ghost" size="sm" class="-my-1 ml-auto h-7 self-center px-2 text-xs text-muted-foreground" onclick={() => onspec(s.slug)} data-spec-study={s.slug}><ScrollText />스펙</Button>
-				{/if}
-			</Card.Header>
-			<Card.Content class="grid grid-cols-[240px_minmax(0,1fr)_300px] gap-4 px-4 max-lg:grid-cols-[200px_minmax(0,1fr)] max-sm:grid-cols-1">
-				<div>
-					{#if playing.includes(s.slug)}
-						<!-- svelte-ignore a11y_media_has_caption -->
-						<video
-							{@attach player}
-							src="{ROOT}k/media/{s.slug}.mp4"
-							poster="{ROOT}k/media/{s.slug}.jpg"
-							controls
-							autoplay
-							muted
-							playsinline
-							class="aspect-[16/10] w-full rounded-md bg-black object-cover"
-						></video>
-					{:else if mounted && !noRecording.includes(s.slug)}
-						<button
-							type="button"
-							class="relative block aspect-[16/10] w-full overflow-hidden rounded-md bg-muted outline-none focus-visible:ring-2 focus-visible:ring-foreground"
-							onclick={() => (playing = [...playing, s.slug])}
-							aria-label="{s.label} 전체 스크롤 녹화 재생"
-						>
-							<img
-								src="{ROOT}k/media/{s.slug}.jpg"
-								alt=""
-								loading="lazy"
-								class="size-full object-cover"
-								onerror={() => (noRecording = [...noRecording, s.slug])}
-							/>
-							<span class="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-xs text-white"
-								><Play class="size-3" />녹화</span
-							>
-						</button>
-					{:else}
-						<div class="grid aspect-[16/10] place-items-center rounded-md bg-muted text-xs text-muted-foreground">녹화 없음</div>
-					{/if}
-				</div>
-				<!-- Every element in view: the tiles wrap and share the row (a scrolling row hid 38 at 1440). -->
-				<div
-					class="grid grid-cols-[repeat(auto-fill,minmax(144px,1fr))] content-start gap-x-2 gap-y-3 max-lg:col-span-2 max-lg:row-start-2 max-sm:col-span-1 max-sm:row-start-auto"
-					aria-label="{s.label}의 요소"
-				>
-					{#each els as e (e.id)}
-						<div class="min-w-0">
-							<Tile
-								el={e}
-								item={board.item(e.id)}
-								inBasket={ui.basket.includes(e.id)}
-								bucket={effective(board, e).bucket}
-								inherited={effective(board, e).inherited}
-								mini
-								opens
-								onpick={() => onopen(e.id)}
-							/>
-							<p class="mt-1 line-clamp-2 text-xs leading-snug"><b class="mr-1 font-semibold tabular-nums">{e.handle}</b>{e.title}</p>
+<div class="@container" bind:clientWidth={room}>
+	<div class="grid grid-cols-1 items-start @min-[1000px]:grid-cols-[minmax(0,1fr)_360px]">
+		<div class="min-w-0 px-4 pb-4 max-md:px-3">
+			<div class="flex min-h-10 flex-wrap items-center gap-x-4 text-[13px]" role="group" aria-label="분류로 보기">
+				{#each kinds as k (k.id)}
+					<button
+						type="button"
+						class={cn(
+							'relative inline-flex h-8 items-center gap-1.5 rounded-sm whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground',
+							kind === k.id ? 'text-foreground after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:bg-foreground' : 'text-muted-foreground'
+						)}
+						aria-pressed={kind === k.id}
+						onclick={() => filter(k.id)}
+						data-kind={k.id || 'all'}
+					>
+						{#if corner[k.id]}<span class={cn('size-2.5', corner[k.id])} style="clip-path: polygon(0 0, 100% 0, 0 100%)" aria-hidden="true"></span>{/if}
+						{k.label}<span class="text-xs tabular-nums">{k.n}</span>
+					</button>
+				{/each}
+			</div>
+			<ol
+				bind:this={grid}
+				bind:clientWidth={width}
+				class={cn('grid', !ready && 'invisible')}
+				style="grid-template-columns: {cols ? `repeat(${cols}, minmax(0, ${LARGEST}px))` : 'repeat(auto-fill, minmax(112px, 1fr))'}; column-gap: {GAP}px; row-gap: {ROW}px"
+				aria-label="시안"
+				data-studies-grid
+			>
+				{#each families as f, i (f.key)}
+					{@const v = shownOf(f)}
+					{@const on = current?.version.slug === v.slug}
+					{@const b = bucketOf(v)}
+					{@const same = !firstOfRound[i + 1] && i + 1 < families.length && (i + 1) % (cols || 1) !== 0}
+					<li class="group/cell min-w-0" data-study-card={v.slug} data-family={f.key}>
+						<div class="mb-1 flex h-4 items-center gap-1.5 text-[11px] leading-none whitespace-nowrap tabular-nums" aria-hidden={!firstOfRound[i]}>
+							{#if firstOfRound[i]}<b class="font-semibold">{f.round}차</b><span class="text-muted-foreground">{roundDays.get(f.round)}</span>
+							{:else if i % (cols || 1) === 0}<span class="text-muted-foreground">{f.round}차</span>{/if}
+							<span class="h-px flex-1 bg-foreground/15" style={same ? `margin-right: -${GAP}px` : undefined}></span>
 						</div>
-					{:else}
-						<p class="text-xs text-muted-foreground">요소 없음</p>
-					{/each}
-				</div>
-				<div class="grid content-start gap-2">
-					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={marked(s.slug)} onleave={() => backTo(s.slug)} />
-					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">{@render actions(s.slug, elsByStudy[s.slug]?.length ?? 0, inBasket)}</div>
-				</div>
-			</Card.Content>
-		</Card.Root>
-	{:else}
-		<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{studies.length === 0 ? '아직 시안이 없다. 시안을 지으면 여기에 선다.' : liveStudies.length === 0 ? '모든 시안을 버렸다. 「버린 것」 탭에서 되살릴 수 있다.' : '모든 시안을 정했다.'}</p>
-	{/each}
+						<div class={cn('transition-opacity', !f.versions.some(fits) && 'opacity-25')}>
+							<button
+								type="button"
+								class={cn('relative block w-full scroll-mt-[calc(var(--top-h)+28px)] scroll-mb-16 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background', on && 'ring-2 ring-brand ring-offset-2 ring-offset-background')}
+								tabindex={i === stop ? 0 : -1}
+								aria-pressed={on}
+								aria-label="{v.label} {f.title}{v.slug === settled ? ', 정한 시안' : ''}{b ? `, ${bucketNames.study[b]}` : ''}"
+								onfocus={() => {
+									// (the keyboard on a cell: the panel, and what the keys judge, are its study)
+									if (!on) picked = v.slug;
+								}}
+								onclick={(e) => pick(v.slug, e)}
+								ondblclick={() => elsByStudy[v.slug]?.length && onflow(v.slug)}
+								data-cell
+							>
+								<Look slug={v.slug} wide={picture > 240} />
+								{#if b && corner[b]}<span aria-hidden="true" class={cn('absolute top-0 left-0 size-3.5 rounded-tl-md', corner[b])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}
+								{#if v.slug === settled}<span aria-hidden="true" class="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 text-[11px] leading-[18px] font-medium text-brand-foreground">정한 시안</span>{/if}
+							</button>
+							<div class="mt-[5px] flex h-4 items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap tabular-nums">
+								{#each f.versions as x, n (x.slug)}
+									{@const own = bucketOf(x)}
+									<!-- (from the keyboard: Shift with ← →, or the panel's list) -->
+									<button
+										type="button"
+										tabindex={-1}
+										aria-current={x.slug === v.slug ? 'true' : undefined}
+										class={cn('rounded-sm outline-none hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
+										aria-label="{x.label}{own ? `, ${bucketNames.study[own]}` : ''}"
+										onclick={(e) => pick(x.slug, e)}
+										data-version-pick={x.slug}
+										>{#if own && corner[own] && x.slug !== v.slug}<span class={cn('mr-[3px] inline-block size-2', corner[own])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</button
+									>
+								{/each}
+								{#if v.round !== f.round}<span class="ml-auto text-[11px] text-muted-foreground">{v.round}차</span>{/if}
+							</div>
+							<p class="line-clamp-2 text-[11.5px] leading-[15px] text-balance text-muted-foreground" title={f.title}>{whole(f.title)}</p>
+						</div>
+					</li>
+				{/each}
+			</ol>
+			{#if !families.length}
+				<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{all.length === 0 ? '아직 시안이 없다. 시안을 지으면 여기에 선다.' : '모든 시안을 버렸다. 「버린 것」 탭에서 되살릴 수 있다.'}</p>
+			{/if}
+		</div>
+		{#if !narrow}
+			<!-- (the page is drawn before its size is known: the panel is not laid out where there is no room for it) -->
+			<aside bind:this={aside} onfocusin={hold} onpointerdown={hold} class="sticky overflow-y-auto overscroll-contain border-l bg-card @max-[1000px]:hidden" style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 시안">{@render panel()}</aside>
+		{/if}
+	</div>
 </div>
+
+{#if narrow}
+	<Sheet.Root bind:open={sheet}>
+		<Sheet.Content
+			side={phone ? 'bottom' : 'right'}
+			showCloseButton={false}
+			class={cn('gap-0 overflow-y-auto p-0', phone && 'max-h-[84dvh]')}
+			data-sveltekit-reload
+			onmousedowncapture={onAgain}
+			onclickcapture={onAgain}
+			onInteractOutside={(e) => {
+				if (justCame()) e.preventDefault();
+			}}
+			onOpenAutoFocus={(e) => {
+				if (!forNote) return;
+				forNote = false;
+				e.preventDefault();
+				noteField()?.focus();
+			}}
+			onCloseAutoFocus={(e) => {
+				// The keyboard goes to the study picked in it, not to the one it came for (which would be picked again).
+				const cell = current && cellOf(current.version.slug);
+				if (!cell) return;
+				e.preventDefault();
+				cell.focus({ preventScroll: true });
+				cell.scrollIntoView({ block: 'nearest' });
+			}}
+		>
+			<Sheet.Close class="absolute top-6 right-6 z-10 grid size-7 place-items-center rounded-md bg-black/65 text-white outline-none hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white" aria-label="닫기"><X class="size-4" /></Sheet.Close>
+			<Sheet.Header class="sr-only"><Sheet.Title>고른 시안</Sheet.Title><Sheet.Description>그림 · 판 · 분류 · 메모</Sheet.Description></Sheet.Header>
+			{@render panel()}
+		</Sheet.Content>
+	</Sheet.Root>
+{/if}

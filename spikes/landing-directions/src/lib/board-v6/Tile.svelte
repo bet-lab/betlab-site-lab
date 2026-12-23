@@ -98,13 +98,14 @@
 	}}
 >
 	{#if mounted && !failed}
+		<!-- (the tile takes the press: one on a picture that then turns out to be missing would be lost in Safari) -->
 		<img
 			src={thumbOf(el, ROOT)}
 			alt=""
 			loading="lazy"
 			decoding="async"
 			draggable="false"
-			class="block size-full object-cover"
+			class="pointer-events-none block size-full object-cover"
 			onerror={() => (failed = true)}
 		/>
 	{/if}

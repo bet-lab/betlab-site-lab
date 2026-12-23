@@ -2,6 +2,7 @@
 // Every dartwork study was built in a language of its own (directions.ts: the studies never share
 // styling), so a family is one study and its revision.
 import type { StyleFamily, Theme } from '../board/data.js';
+import { firstOf } from '../board/lineage.js';
 import { directions } from './directions.js';
 
 /** In board order (directions.ts). */
@@ -20,13 +21,8 @@ export const styleFamilies: StyleFamily[] = [
 	{ id: 'miniature', title: '불이 켜지는 모형', what: '한 판에 놓인 모형을 따라가며 불이 켜진다.', cover: 'miniature:1' }
 ];
 
-/** Studies built on another study's language without being its revision. */
-const builtOn: Record<string, string> = { 'object-site': 'object' };
-
-/** Each study belongs to the family of its original (a revision "-v2" to the study it revises). */
-export const studyStyle: Record<string, string> = Object.fromEntries(
-	directions.map((d) => [d.slug, builtOn[d.slug] ?? d.slug.replace(/-v\d+$/, '')])
-);
+/** Each study belongs to the family of the study it goes back to: a revision's original, or the one it was built on. */
+export const studyStyle = firstOf(directions);
 
 /** dartwork's fields, as the pages name them. */
 export const themes: Theme[] = [
