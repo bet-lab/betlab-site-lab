@@ -1,9 +1,9 @@
 // Small WebGL2 renderer: one program for the dots of a place, one for the dots that work in it,
 // one for dots that follow computed ways, all drawing point sprites. A frame can hold several views (the row of doors draws five places
 // side by side); each view has its own lens.
-import type { PathData } from './air.js';
+import { windVert, type AirData } from './air.js';
 import type { Cloud } from './cloud.js';
-import { cloudVert, dotFrag, flowVert, pathVert } from './shaders.js';
+import { cloudVert, dotFrag, flowVert } from './shaders.js';
 import { airFrag, airVert, boxFrag, boxVert, buildingVert, endFrag, endVert, COPY, type BuildingData, type Size } from './building.js';
 import type { Copies } from './avenue.js';
 import { fallFrag, fallVert, skiesVert, SLATS, type Skies, type SkiesData, type SkiesState } from './skies.js';
@@ -55,22 +55,41 @@ export type CloudDraw = {
 	glow?: [number, number, number, number];
 	/** a red light that stands in the place: where, and how strong (plume.ts) */
 	lamp?: [number, number, number, number];
+	/** a part of the plate has a finer grain too: where, 1 these are the plain dots and -1 the finer ones, how far the finer
+	 *  ones have it, and for what stands nearer than this */
+	part?: { at: [number, number, number, number]; k: [number, number, number]; seat: [number, number, number, number] };
+	/** how far the eye has gone up to a part of the place (what lies right before it goes dim) */
+	close?: number;
+	/** draw only the dots that come first in the buffer */
+	lead?: boolean;
+	/** a building that hides the others from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z */
+	hide?: [number, number, number, number];
 };
 
 export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number };
 
-export type PathDraw = {
+export type AirDraw = {
 	work: number;
 	alpha: number;
 	/** diameter of a head (CSS px) */
 	dot: number;
+	gain: number;
 	rim: number;
+	/** how far the wind has come over the picture, and how much of the room's light its air has */
+	front: number;
+	loose: number;
 	/** aspect, horizon, plate height ÷ distance */
 	plate: [number, number, number];
 	/** distance of the near building and of the far one, and the u between which one gives way to the other */
 	near: [number, number, number, number];
+	/** the room behind its glass: u from, to, v from, to */
+	room: [number, number, number, number];
 	/** the most ways drawn (the rows are in random order, so fewer of them is a thinner crowd) */
 	ways: number;
+	/** the person in the room: u, v, and how far the light around them reaches */
+	seat: [number, number, number, number];
+	/** the building that hides what stands behind it (as in CloudDraw) */
+	hide: [number, number, number, number];
 };
 
 export type FlowData = {
@@ -85,7 +104,7 @@ export type FlowData = {
 };
 
 type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };
-export type CloudGPU = GPU & { zRange: [number, number] };
+export type CloudGPU = GPU & { zRange: [number, number]; lead: number };
 export type FlowGPU = GPU;
 export type BuildingGPU = GPU & { box: WebGLVertexArrayObject; inst: WebGLBuffer; most: number; step: number; size: Size; parts: BuildingData['parts'] };
 export type BuildingDraw = {
@@ -168,7 +187,7 @@ export type FireDraw = {
 	/** the wind: across, toward the eye (scene units a second) */
 	wind: [number, number];
 };
-export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number; period: number; gap: number; all: number };
+export type AirGPU = GPU & { tex: WebGLTexture; pane: WebGLTexture; steps: number; trail: number; period: number; gap: number; all: number };
 
 type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
 
@@ -204,7 +223,6 @@ export class DotsGL {
 	private films = new Set<WebGLTexture>();
 	private cloudP: Prog;
 	private flowP: Prog;
-	private pathP: Prog;
 	private buildP: Prog | null = null;
 	private boxP: Prog | null = null;
 	private airP: Prog | null = null;
@@ -217,6 +235,7 @@ export class DotsGL {
 	private pipeP: Prog | null = null;
 	private snowP: Prog | null = null;
 	private fireP: Prog | null = null;
+	private windP: Prog | null = null;
 	/** the light of the picture; null where the browser has no buffer brighter than white */
 	private post: Post | null;
 	private owned = new Set<GPU>();
@@ -250,7 +269,6 @@ export class DotsGL {
 		this.maxTex = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
 		this.cloudP = compile(gl, cloudVert, dotFrag);
 		this.flowP = compile(gl, flowVert, dotFrag);
-		this.pathP = compile(gl, pathVert, dotFrag);
 		this.post = Post.make(gl, (vs, fs) => compile(gl, vs, fs).p);
 	}
 
@@ -293,7 +311,7 @@ export class DotsGL {
 		put(c.col, 2, gl.UNSIGNED_BYTE, true);
 		put(c.aux, 3, gl.FLOAT, false);
 		gl.bindVertexArray(null);
-		const g: CloudGPU = { vao, bufs, count: c.count, zRange: c.zRange };
+		const g: CloudGPU = { vao, bufs, count: c.count, zRange: c.zRange, lead: c.lead };
 		this.owned.add(g);
 		return g;
 	}
@@ -321,18 +339,28 @@ export class DotsGL {
 		return g;
 	}
 
-	/** The ways of the air: a texture with one row for each way, and one vertex for each dot drawn. */
-	uploadPaths(d: PathData, trail: number): PathGPU {
+	/** The ways of the air: a texture with one row for each way, one vertex for each dot drawn, and how bright the
+	 *  photograph is behind the glass of the room. */
+	uploadAir(d: AirData): AirGPU {
 		const gl = this.gl;
-		const tex = gl.createTexture();
-		if (!tex) throw new Error('texture');
-		gl.bindTexture(gl.TEXTURE_2D, tex);
+		this.windP ??= compile(gl, windVert, dotFrag);
+		const texture = (filter: number) => {
+			const tex = gl.createTexture();
+			if (!tex) throw new Error('texture');
+			gl.bindTexture(gl.TEXTURE_2D, tex);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			return tex;
+		};
 		// read texel by texel: float textures need no extension for that
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		const tex = texture(gl.NEAREST);
 		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, d.steps, d.rows, 0, gl.RGBA, gl.FLOAT, d.tex);
+		const pane = texture(gl.LINEAR);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, d.pane.w, d.pane.h, 0, gl.RED, gl.UNSIGNED_BYTE, d.pane.data);
+		gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 		const vao = gl.createVertexArray();
 		if (!vao) throw new Error('vao');
@@ -344,10 +372,11 @@ export class DotsGL {
 			return buf;
 		});
 		gl.bindVertexArray(null);
-		const g: PathGPU = { vao, bufs, count: d.count, tex, steps: d.steps, trail, period: d.period, gap: d.gap, all: d.all };
+		const g: AirGPU = { vao, bufs, count: d.count, tex, pane, steps: d.steps, trail: d.trail, period: d.period, gap: d.gap, all: d.all };
 		this.owned.add(g);
 		return g;
 	}
+
 
 	/** A building as a solid thing: its dots once, its box, and a buffer its copies are written to for each frame. */
 	uploadBuilding(d: BuildingData, most: number): BuildingGPU {
@@ -746,7 +775,8 @@ export class DotsGL {
 		const gl = this.gl;
 		gl.deleteVertexArray(g.vao);
 		g.bufs.forEach((b) => gl.deleteBuffer(b));
-		if ('tex' in g) gl.deleteTexture((g as PathGPU).tex);
+		if ('tex' in g) gl.deleteTexture((g as AirGPU).tex);
+		if ('pane' in g) gl.deleteTexture((g as AirGPU).pane);
 		if ('box' in g) gl.deleteVertexArray((g as BuildingGPU).box);
 		if ('none' in g) gl.deleteVertexArray((g as SkiesGPU).none);
 		if ('strings' in g) gl.deleteVertexArray((g as MindGPU).strings);
@@ -778,7 +808,7 @@ export class DotsGL {
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.flowP, this.pathP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP]) {
+		for (const pr of [this.cloudP, this.flowP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) {
 			if (!pr) continue;
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
@@ -824,13 +854,18 @@ export class DotsGL {
 		gl.uniform4fv(this.loc(pr, 'uHearth'), d.hearth ?? [1, 1, 0, 0]);
 		gl.uniform4fv(this.loc(pr, 'uGlow'), d.glow ?? [1, 1, 1, 1]);
 		gl.uniform4fv(this.loc(pr, 'uLamp'), d.lamp ?? [0, 0, 0, 0]);
+		gl.uniform4fv(this.loc(pr, 'uPart'), d.part?.at ?? [0, 0, 0, 0]);
+		gl.uniform3fv(this.loc(pr, 'uPartK'), d.part?.k ?? [0, 0, 0]);
+		gl.uniform4fv(this.loc(pr, 'uSeat'), d.part?.seat ?? [0, 0, 0, 0]);
+		gl.uniform1f(this.loc(pr, 'uClose'), d.close ?? 0);
+		gl.uniform4fv(this.loc(pr, 'uHide'), d.hide ?? [0, 0, 0, 0]);
 		const film = d.film && (d.filmA ?? 0) > 0 ? d.film : null;
 		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, film);
 		gl.uniform1i(this.loc(pr, 'uFilm'), 1);
 		gl.uniform1f(this.loc(pr, 'uFilmA'), film ? (d.filmA ?? 0) : 0);
 		gl.bindVertexArray(c.vao);
-		gl.drawArrays(gl.POINTS, 0, Math.max(1, Math.floor(c.count * Math.min(1, d.share))));
+		gl.drawArrays(gl.POINTS, 0, d.lead ? c.lead : Math.max(1, Math.floor(c.count * Math.min(1, d.share))));
 		gl.bindVertexArray(null);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 		gl.activeTexture(gl.TEXTURE0);
@@ -875,22 +910,32 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 	}
 
-	drawPaths(f: PathGPU, d: PathDraw) {
+	drawAir(f: AirGPU, d: AirDraw) {
 		if (d.alpha <= 0.002 || !f.count) return;
-		const gl = this.gl, pr = this.pathP;
+		const gl = this.gl, pr = this.windP;
+		if (!pr) return;
 		gl.useProgram(pr.p);
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, f.pane);
+		gl.uniform1i(this.loc(pr, 'uPane'), 1);
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, f.tex);
-		gl.uniform1i(this.loc(pr, 'uPaths'), 0);
+		gl.uniform1i(this.loc(pr, 'uWays'), 0);
 		gl.uniform1f(this.loc(pr, 'uSteps'), f.steps);
 		gl.uniform1f(this.loc(pr, 'uTrail'), f.trail);
 		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
 		gl.uniform1f(this.loc(pr, 'uPeriod'), f.period);
 		gl.uniform1f(this.loc(pr, 'uGap'), f.gap);
-		gl.uniform1f(this.loc(pr, 'uFlowA'), d.alpha);
-		gl.uniform1f(this.loc(pr, 'uDotPx'), d.dot);
+		gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
+		gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
+		gl.uniform1f(this.loc(pr, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(pr, 'uFront'), d.front);
+		gl.uniform1f(this.loc(pr, 'uLoose'), d.loose);
 		gl.uniform3fv(this.loc(pr, 'uPlate'), d.plate);
 		gl.uniform4fv(this.loc(pr, 'uNear'), d.near);
+		gl.uniform4fv(this.loc(pr, 'uRoom'), d.room);
+		gl.uniform4fv(this.loc(pr, 'uSeat'), d.seat);
+		gl.uniform4fv(this.loc(pr, 'uHide'), d.hide);
 		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
 		gl.bindVertexArray(f.vao);
@@ -898,6 +943,7 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 	}
+
 
 	dispose() {
 		for (const g of [...this.owned]) this.release(g);
@@ -908,8 +954,7 @@ export class DotsGL {
 		if (!this.taken) {
 			gl.deleteProgram(this.cloudP.p);
 			gl.deleteProgram(this.flowP.p);
-			gl.deleteProgram(this.pathP.p);
-			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP]) if (pr) gl.deleteProgram(pr.p);
+			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) if (pr) gl.deleteProgram(pr.p);
 			this.post?.dispose();
 		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();

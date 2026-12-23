@@ -42,8 +42,8 @@
 	const OPEN = 0.5, MOVE = 0.56, SHRINK = 0.62, REST = 0.42;
 	/** the reader has left the opening */
 	const GONE = 0.18;
-	/** how long each place stays; the first opens into a street, which takes longer */
-	const HOLD = topics.map((_, i) => (i === 0 ? 1.7 : 1));
+	/** how long each place stays; the first has the most to show, and the last goes from a room out into the wind */
+	const HOLD = topics.map((_, i) => (i === 0 ? 1.7 : i === N - 1 ? 1.3 : 1));
 	/** the sheet has this much of the stage still to clear when the last place starts to draw back */
 	const EARLY = 0.2;
 	/** the next place's dots come on the wind this much later in the move than the last one's go with it (on a phone
@@ -62,7 +62,7 @@
 	const LEN = END + 0.12;
 	const TAIL = 1 - EARLY + SHRINK + REST;
 	/** where each place's words sit on a wide window: clear of where its dots work */
-	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'low', ai: 'low', exergy: 'high', renewable: 'low', environment: 'high' };
+	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'low', ai: 'low', exergy: 'high', renewable: 'low', environment: 'low' };
 	/** on a phone the words stand below the picture, except where the picture's work is in its lower half */
 	const above = new Set<string>();
 
@@ -514,7 +514,7 @@
 					work: smooth(0.08, 0.3, u),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					// the street closes again as the reader goes back up
-					ceil: up && (def.avenue || def.skies || def.mind || def.earth || def.fire) ? clamp01(u) * def.fill : undefined,
+					ceil: up && (def.avenue || def.skies || def.mind || def.earth || def.fire || def.air) ? clamp01(u) * def.fill : undefined,
 					// the boxes are measured where the texts rest: the ground under them moves with them
 					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					// the ground under the words goes as they do, also where the stage leaves and they go before the head line

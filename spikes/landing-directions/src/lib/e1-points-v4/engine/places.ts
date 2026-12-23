@@ -5,6 +5,7 @@ import type { Chart } from './clear.js';
 import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
+import type { Air } from './air.js';
 import { avenue, avenueTall, type Avenue } from './avenue.js';
 import type { Earth } from './earth.js';
 import type { Mind } from './mind.js';
@@ -71,14 +72,10 @@ export type Place = {
 	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
 	/** `head`: the dots are drawn for the head of the area's page (which has its own drawing) */
 	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look, head: boolean) => FlowData;
-	/** the place has air that moves as computed (see air.ts), its dots coloured by the wind's speed: the distance
-	 *  of its near building and of its far one, and the u between which one gives way to the other */
-	air?: [number, number, number, number];
-	/** the file of the ways its air takes */
-	ways?: string;
-	/** dots drawn for each way, a head and what trails it (air.ts TRAIL when not given): the trail of a
-	 *  fast dot reaches further back, so a longer one shows the speed */
-	trail?: number;
+	/** its air moves as computed (air.ts) */
+	air?: Air;
+	/** the distance of a point of the plate, put right where its depth map leans (cloud.ts) */
+	level?: (u: number, v: number, z: number) => number;
 	/** a film whose moving light the place's dots carry (its name without the ending) */
 	video?: string;
 	/** the place opens into a street of its own building (avenue.ts); the picture its facade is made of */
@@ -148,6 +145,9 @@ const SKIES = (() => {
 		return asked === 'skies';
 	}
 })();
+
+/** the person in the lit room of the last place: where on its plate, and how far the light around them reaches (u, v) */
+const SEAT: [number, number, number, number] = [0.392, 0.728, 0.034, 0.05];
 
 export const places: Place[] = [
 	{
@@ -289,35 +289,34 @@ export const places: Place[] = [
 	},
 	{
 		id: 'environment',
-		// seen from the front: a low pavilion with one lit room, an alley, a taller building, at night; dots spread
-		// through the air move with the wind computed for this view, their colour and trails telling its speed
+		// seen from the front: a low pavilion with one lit room, an alley, a taller building, at night. The room's light comes
+		// loose and is its air; then the wind over the city arrives, with what a flow solver found for this section (air.ts)
 		plate: { file: 's6', aspect: 16 / 9, horizon: 0.725, rows: 540 },
 		mode: 0,
 		cycle: 0,
-		fill: 0,
-		moment: 9,
-		// the wet ground and the room's own light step back, so that the air reads
-		dim: [0.55, 0.86, 0],
+		fill: 7,
+		moment: 11,
+		// the wet ground and the light on the room's walls step back, so that the air reads; it stays on around the person
+		dim: [0.5, 0.84, 0],
 		zone: (u, v) => {
 			if (v > 0.785) return 1;
 			if (u < 0.095 || u > 0.472 || v < 0.518 || v > 0.768) return 0;
-			const body = u > 0.376 && u < 0.404 && v > 0.692, desk = u > 0.318 && u < 0.38 && v > 0.716;
-			return body || desk ? 0 : 2;
+			const [a, b, c, d] = SEAT, chance = Math.abs(Math.sin(u * 9127.3 + v * 5311.7) * 43758.5) % 1;
+			return chance < Math.exp(-(((u - a) / c) ** 2) - ((v - b) / d) ** 2) ? 0 : 2;
 		},
+		// the pavilion's front is one plane
+		level: (_u, v, z) => (v < 0.775 && z < 4.2 ? 3.55 : z),
 		arrive: { ...still, focus: 3.5, aperture: 0.004 },
-		// the camera where the photograph was taken (the air is computed for this view); the small views look
-		// further right, over the alley and the taller building, where the wind peels off the roofs
+		// the camera where the photograph was taken (the air is computed for this view); the phone looks further right,
+		// over the alley, where the wind comes down
 		work: {
-			wide: { cam: [0, 0, 0], shift: [0.035, -0.03], focus: 3.5, aperture: 0.003 },
+			wide: { cam: [0, 0, 0], shift: [0.035, -0.085], focus: 3.5, aperture: 0.003 },
 			phone: { cam: [0, 0, 0], shift: [0.29, -0.04], focus: 3.5, aperture: 0.003 },
 			door: { cam: [0, 0, 0], shift: [0.06, -0.1], focus: 3.5, aperture: 0.003, zoom: 1.4 }
 		},
 		band: [0.56, 0.36],
 		build: () => none(),
-		// the near building and the far one, the u between which one gives way to the other
-		air: [3.4, 7.6, 0.47, 0.56],
-		ways: 's6-speed.bin',
-		trail: 10
+		air: { ways: 'v4/s6-air.bin', near: [3.5, 7.6, 0.47, 0.56], room: [0.095, 0.488, 0.518, 0.765], seat: SEAT, first: { at: [0.392, 0.722, 3.55], file: 'v4/s6-near', part: [0.0997, 0.5603, 0.4206, 0.8399], within: 4.2 }, hides: [-0.036, -0.2, 0.55, 3.55] }
 	}
 ];
 

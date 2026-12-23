@@ -71,6 +71,14 @@ float thin(float energy, float r) {
 	return fade * energy / keep;
 }
 
+// how much is seen of a point when a building that stands before the others comes between the eye and it: x of the
+// building's right end, y of its foot, y of its roof, z (0: there is none)
+float seen(vec3 p, vec4 by) {
+	if (by.w <= 0.0 || p.z < by.w + 0.7) return 1.0;
+	vec2 at = uCam.xy + (p.xy - uCam.xy) * (by.w - uCam.z) / (p.z - uCam.z);
+	return at.y < by.y || at.y > by.z ? 1.0 : smoothstep(by.x, by.x + 0.03, at.x);
+}
+
 float textMask(vec2 scr) {
 	if (uTextA <= 0.0) return 0.0;
 	vec2 d = abs(scr - uText.xy) - uText.zw;
@@ -100,12 +108,16 @@ vec2 carried(vec2 scr, float t, float r) {
 	return p * unit;
 }
 
+// how much of its light a dot keeps while the wind carries it (a wall of light that arrives all at once would go white)
+float aloft = 1.0;
+
 void finish(vec2 scr, float size, float soft, vec3 col, float alpha, float maskW) {
 	if (uGust.y != 0.0) {
 		float r = hash(vec2(float(gl_VertexID % 4096) * 0.37, float(gl_VertexID / 4096) * 0.73 + 1.7)), t = flown(scr, r);
 		if (t > 0.0) {
 			float r2 = fract(r * 57.31), up = smoothstep(0.0, 0.3, t);
 			scr = carried(scr, t, r2);
+			alpha *= mix(1.0, aloft, up);
 			// (drawn out, they would pale; and a few come close by the eye)
 			alpha *= (1.0 + max(0.0, uGust.y) * 0.9 * smoothstep(0.1, 0.5, t)) * (1.0 - smoothstep(0.55, 1.0, t));
 			if (r < 0.035) {
@@ -166,6 +178,11 @@ uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sin
 uniform vec4 uHearth;     // the amber lights: how bright over the front of the warmth, and under it · y of that front · how far zone 1 has sunk away
 uniform vec4 uGlow;       // and how much brighter in each of the four buildings, from left to right
 uniform vec4 uLamp;       // a red light that stands in the place: x, y, z · how strong (plume.ts)
+uniform vec4 uPart;       // the part of the plate that has a finer grain too: u from, to, v from, to
+uniform vec3 uPartK;      // 1 these are the plain dots, -1 the finer ones, 0 there is only one grain · how far the finer ones have it · for what stands nearer than this
+uniform vec4 uSeat;       // a round part of it keeps the finer grain whatever the rest does: its middle u, v, how far it reaches (0: none)
+uniform float uClose;     // the eye has gone up to a part of the place: what lies right before it goes dim (1: it is there)
+uniform vec4 uHide;       // a building before the others hides them from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z (0: none)
 ${common}
 
 const float WAVE = 2.6;   // a wave of signals starts every WAVE seconds, four waves in a cycle
@@ -177,6 +194,16 @@ void main() {
 		q = vec3(uSpinTo.x + uSpin.x * q.x - uSpin.y * d, q.y + uSpinTo.z, uSpinTo.y + uSpin.y * q.x + uSpin.x * d);
 	}
 	if (uHearth.w > 0.0 && aAux.y > 0.5 && aAux.y < 1.5) q.y -= uHearth.w * (0.04 + 1.3 * aUvr.z * aUvr.z);
+	if (uPartK.x != 0.0) {
+		vec2 rim = min(aUvr.xy - uPart.xz, uPart.yw - aUvr.xy);
+		float share = aPos.z > uPartK.z ? 0.0 : smoothstep(0.0, 0.03, min(rim.x, rim.y)) * uPartK.y, r = fract(aUvr.z * 7.31 + 0.17);
+		if (uSeat.z > 0.0) {
+			vec2 by = (aUvr.xy - uSeat.xy) / uSeat.zw;
+			share = max(share, 1.0 - smoothstep(0.7, 1.35, dot(by, by)));
+		}
+		if (uPartK.x > 0.0 ? r < share : r >= share) { cull(); return; }
+	}
+	if (uHide.w > 0.0 && fract(aUvr.z * 3.77 + 0.41) >= seen(aPos.xyz, uHide)) { cull(); return; }
 	q -= uCam;
 	if (q.z < 0.06) { cull(); return; }
 	vec2 scr = toScreen(q);
@@ -251,6 +278,8 @@ void main() {
 	rim = mix(1.0, rim, uEdge);
 	// the sky's sprinkle stays quiet
 	a *= mix(0.5, 1.0, smoothstep(0.03, 0.12, lum)) * shine * (1.0 - dim) * rim * uAlpha;
+	a *= mix(1.0, smoothstep(0.3, 1.5, q.z), uClose);
+	aloft = 1.0 - 0.72 * uClose;
 	// as dots the place covers less of the screen than its photograph did: lift the shadows a little
 	vec3 col = mix(tint, pow(tint, vec3(0.8)) * uGain, m);
 	if (uLamp.w > 0.0) {
@@ -321,69 +350,6 @@ void main() {
 	float c = pow(s, aK.w);
 	vec4 col = mix(aColA, aColB, c);
 	finish(scr, size, soft, col.rgb, a * col.a * vis * uFlowA, 0.75);
-}
-`;
-
-export const pathVert = /* glsl */ `#version 300 es
-precision highp float;
-precision highp sampler2D;
-layout(location = 0) in vec4 aA;   // row of the way, place in the trail (0 the head), moment it is let go (s), life (s)
-layout(location = 1) in vec4 aB;   // random, size factor, share of the life it takes to appear, share at which it starts to go
-
-uniform sampler2D uPaths;   // one row for each way: u, v of the plate, the wind's speed (0…1), 0 gone · 1 outdoors · 2 in the room
-uniform float uSteps;       // samples in a row
-uniform float uTrail;       // dots in a trail
-uniform float uWork;
-uniform float uPeriod;      // the gusts of the field come again after this (s)
-uniform float uGap;         // seconds between the dots of a trail
-uniform float uFlowA;
-uniform float uDotPx;       // diameter of a head (CSS px)
-uniform vec3 uPlate;        // aspect, horizon, plate height ÷ distance
-uniform vec4 uNear;         // distance of the near building and of the far one, and the u between which one gives way to the other
-${common}
-
-void main() {
-	if (uFlowA <= 0.001) { cull(); return; }
-	float life = aA.w;
-	// the dot is let go at its moment of the gusts' period, and is followed for its life
-	float s = mod(uWork - aA.z, uPeriod) / life;
-	if (s > 1.0) { cull(); return; }
-	// each dot of the trail is where the head was a moment before
-	float e = s - aA.y * uGap / life;
-	if (e < 0.0) { cull(); return; }
-	float x = e * (uSteps - 1.0);
-	float i0 = floor(x);
-	int row = int(aA.x + 0.5);
-	vec4 p0 = texelFetch(uPaths, ivec2(int(i0), row), 0);
-	vec4 p1 = texelFetch(uPaths, ivec2(int(min(i0 + 1.0, uSteps - 1.0)), row), 0);
-	if (p0.w < 0.5) { cull(); return; }
-	vec4 p = p1.w < 0.5 ? p0 : mix(p0, p1, x - i0);
-	bool room = p0.w > 1.5;
-
-	float z = room ? uNear.x + 0.05 : mix(uNear.x, uNear.y, smoothstep(uNear.z, uNear.w, p.x));
-	vec3 pos = vec3((p.x - 0.5) * uPlate.x * uPlate.z * z, -(p.y - uPlate.y) * uPlate.z * z, z);
-	vec3 q = pos - uCam;
-	if (q.z < 0.06) { cull(); return; }
-	vec2 scr = toScreen(q);
-	if (scr.x < -40.0 || scr.x > uRes.x + 40.0 || scr.y < -40.0 || scr.y > uRes.y + 40.0) { cull(); return; }
-
-	float tail = 1.0 - aA.y / uTrail;
-	float vis = smoothstep(0.0, aB.z, s) * (1.0 - smoothstep(aB.w, 1.0, s)) * (p1.w < 0.5 ? 0.0 : 1.0);
-	// the plate has an edge; the air ends with it
-	vis *= smoothstep(0.0, 0.06, p.y) * smoothstep(0.0, 0.05, p.x) * smoothstep(0.0, 0.05, 1.0 - p.x);
-	// wind speed: still air a dim deep blue and small, then the area's colour (hue 176), the fastest air
-	// nearly white and larger; the trail of a fast dot reaches further back, so fast air draws long strokes
-	// (the root spreads the slow speeds of the sheltered air apart)
-	const vec3 deep = vec3(0.27, 0.90, 0.85);
-	float k = smoothstep(0.12, 1.08, sqrt(p.z));
-	vec3 col = k < 0.5 ? mix(vec3(0.22, 0.34, 0.82), deep, k * 2.0) : mix(deep, vec3(0.93, 0.99, 1.0), k * 2.0 - 1.0);
-	float a = mix(0.42, 1.0, pow(k, 0.8));
-	float grow = mix(0.7, 1.3, k);
-	float size = uDotPx * aB.y * mix(0.5, 1.0, tail) * grow;
-	// the air runs on to the top of the screen, but under the head line it keeps a fifth of its light and under the
-	// words a tenth (the whole mask, as the brightest dots of a picture take it; the flow takes three quarters), so
-	// the words stay clear of it
-	finish(scr, size, 0.0, col, a * vis * pow(tail, 1.3) * uFlowA, 1.0);
 }
 `;
 

@@ -1,9 +1,9 @@
 // Draws places on one canvas. The caller owns the loop and says, each frame, which places to draw
 // where and how (a view); this keeps what is loaded, each place's working clock, and the lenses.
 import type { TopicId } from '#lib/site/topics.js';
-import { readWays, SHARE, TRAIL } from './air.js';
+import { airAt, closer, readWays, SHARE } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type MindGPU, type PathGPU, type Rect, type BuildingGPU, type SkiesGPU, type EarthGPU, type FireGPU } from './gl.js';
+import { DotsGL, type CloudDraw, type CloudGPU, type FlowGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type SkiesGPU, type EarthGPU, type FireGPU } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 import { none } from './work.js';
@@ -51,7 +51,7 @@ type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: PathGPU; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; fire?: FireGPU; film?: Film; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: AirGPU; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; fire?: FireGPU; film?: Film; clock: number; idle: number };
 
 /**
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
@@ -310,15 +310,16 @@ export class Points {
 						loadGrid(this.media(`${plate.file}-c.webp`), signal),
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
 						def.face && !def.skies ? loadGrid(this.media(`${def.face}.webp`), signal) : undefined,
-						def.ways ? fetch(this.media(def.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
+						def.air ? fetch(this.media(def.air.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
 						film,
-						!this.head && def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : undefined
+						!this.head && def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : undefined,
+						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined
 					]),
 					called
 				]);
 				const [colour, depth, face, paths] = got;
 				video = got[4];
-				const picture = got[5];
+				const picture = got[5], close = got[6];
 				if (over()) return;
 				const tall = plate.aspect < 1;
 				const w = def.windows?.(tall) ?? { wins: [] };
@@ -344,6 +345,7 @@ export class Points {
 						windows: mind ? [] : w.wins,
 						zone: zone ? (u, v) => zone(u, v, tall) : undefined,
 						far: def.far,
+						level: def.level,
 						// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
 						night: def.video ? 0.5 : undefined
 					},
@@ -359,7 +361,16 @@ export class Points {
 				const sky = picture && def.skies?.(tall);
 				const skies = sky ? this.glx.uploadSkies(sky, buildSkies(sky, plate, grid, depth, 61), picture, plate.horizon) : undefined;
 				picture?.close();
-				const air = paths ? readWays(paths, this.kind, this.glx.maxTex, def.trail ?? TRAIL) : undefined;
+				const air = paths && def.air ? readWays(paths, this.kind, this.glx.maxTex, def.air, colour) : undefined;
+				// where a place opens close to a part of its picture, that part is cut finer: the same grain, seen from there
+				let fine: (CloudGPU & { rows: number }) | undefined;
+				if (close && def.air) {
+					const { first: { part, within }, seat } = def.air, [u0, u1, v0, v1] = part;
+					const n = Math.min(close.h, Math.round(rows * closer(def.air, this.kind) * (v1 - v0))), full = n / (v1 - v0);
+					const cut = coarser(close, Math.round(full * plate.aspect * (u1 - u0)), n);
+					const near = buildCloud({ aspect: plate.aspect, horizon: plate.horizon, density: 1, dark: this.grain.dark, seed: 23, zone: zone ? (u, v) => zone(u, v, tall) : undefined, part, within, level: def.level, first: (u, v) => ((u - seat[0]) / seat[2]) ** 2 + ((v - seat[1]) / seat[3]) ** 2 < 1.4 }, cut, depth);
+					fine = { ...this.glx.uploadCloud(near), rows: full };
+				}
 				if (over()) return;
 				this.loaded.set(id, {
 					def,
@@ -373,7 +384,8 @@ export class Points {
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
 					earth: under && this.glx.uploadEarth(buildEarth(under, plate, depth, this.phone ? 26000 : 52000, 97)),
 					fire: fire && this.glx.uploadFire(buildPlume(fire, plate, this.phone ? 46000 : 132000, 41)),
-					air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
+					air: air && this.glx.uploadAir(air),
+					fine,
 					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
 					idle: -1
@@ -473,6 +485,14 @@ export class Points {
 				lens.cam = [lens.cam[0] + fire.cam[0], lens.cam[1] + fire.cam[1], lens.cam[2] + fire.cam[2]];
 				lens.focus -= fire.cam[2];
 			}
+			const air = p.air && p.def.air && airAt(p.clock, v.kind, !!p.fine && v.kind !== 'door', p.def.air, p.plate, lens, v.rect.w, v.rect.h);
+			if (air) {
+				lens.cam = [lens.cam[0] + air.cam[0], lens.cam[1] + air.cam[1], lens.cam[2] + air.cam[2]];
+				lens.shift = [lens.shift[0] + air.shift[0], lens.shift[1] + air.shift[1]];
+				lens.focus -= air.cam[2];
+				// (what lies between that near an eye and the glass would come out as large pale discs)
+				lens.aperture *= 1 - air.near;
+			}
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, v.gust);
 			const cyc = p.def.cycle;
@@ -485,7 +505,9 @@ export class Points {
 			const thin = v.kind === 'door' ? Math.min(1, (cell / 0.6) ** 2) : 1;
 			const g = this.grain;
 			const stands = street && photoAt(p.clock), shot = p.skies && shotAt(p.clock);
-			this.glx.drawCloud(p.cloud, {
+			// (the finer cut stays where the person is; the door has none)
+			const first = p.fine && air && v.kind !== 'door' && p.def.air ? p.def.air.first : undefined, seat = p.def.air?.seat ?? [0, 0, 0, 0], hide = air && air.near > 0 && p.def.air ? p.def.air.hides : undefined;
+			const draw: CloudDraw = {
 				dot: Math.max(cell * g.fill, 0.5),
 				cell,
 				morph: v.morph,
@@ -499,15 +521,23 @@ export class Points {
 				lamp: p.fire && fire ? [...p.fire.data.lamp, 1.5 * fire.light * workA] : undefined,
 				work: p.clock,
 				workA,
-				zone: left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
+				zone: left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				cut: p.def.cut ?? [0, 0.001, 1],
 				add: dots,
 				share: share * thin,
 				depth: g.depth,
 				rim: g.rim,
 				film: p.film && p.film.at >= 0 ? p.film.tex : null,
-				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA)
-			});
+				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA),
+				part: first && air ? { at: first.part, k: [1, air.fine, first.within], seat } : undefined,
+				close: air?.near,
+				hide
+			};
+			this.glx.drawCloud(p.cloud, draw);
+			if (p.fine && first && air) {
+				const c = (cell * p.rows) / p.fine.rows;
+				this.glx.drawCloud(p.fine, { ...draw, dot: c * g.fill, cell: c, part: { at: first.part, k: [-1, air.fine, first.within], seat }, lead: air.fine <= 0 });
+			}
 			if (p.house && street) {
 				this.copies = copiesAt(street, p.clock, lens.cam, this.copies);
 				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
@@ -547,18 +577,24 @@ export class Points {
 				this.glx.drawFire(p.fire, { work: p.clock, dot: grain * g.fill, gain: 1.1, alpha: workA * v.alpha, rim: g.rim, share: v.kind === 'door' ? 0.35 : 1, wind: p.def.fire.wind[v.kind] });
 			}
 			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
-			if (p.air && p.def.air)
-				this.glx.drawPaths(p.air, {
+			if (p.air && p.def.air && air)
+				this.glx.drawAir(p.air, {
 					work: p.clock,
 					alpha: workA * v.alpha,
 					// a dot of air is about the size of a dot of the place, and never too small to see
 					dot: Math.max(1.7, Math.min(4.2, cell * g.fill * 1.08)),
+					gain: 1,
 					rim: g.rim,
+					front: air.front,
+					loose: air.loose,
 					plate: [p.plate.aspect, p.plate.horizon, LENS_K],
-					near: p.def.air,
+					near: p.def.air.near,
+					room: p.def.air.room,
+					seat: p.def.air.seat,
 					// the door shows a thinner crowd than the view the ways were read for: its share of the file's rows,
 					// never more than were read
-					ways: v.kind === 'door' ? Math.round(p.air.all * SHARE.door) : Infinity
+					ways: v.kind === 'door' ? Math.round(p.air.all * SHARE.door) : Infinity,
+					hide: hide ?? [0, 0, 0, 0]
 				});
 		}
 		this.glx.end(this.bloom);
