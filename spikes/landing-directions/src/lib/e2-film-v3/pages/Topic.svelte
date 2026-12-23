@@ -14,7 +14,8 @@
 	import FilmScene from '../film/FilmScene.svelte';
 	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
-	import { inkOf } from '../film/index.js';
+	import Year from '../film/Year.svelte';
+	import { inkOf, shadeOf } from '../film/index.js';
 	import type { Reading } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
@@ -34,6 +35,8 @@
 	const others = $derived(topics.filter((x) => x.id !== topic.id));
 
 	let reading: Reading | null = $state(null);
+	/** How much of the shade its frame keeps (a version of the address may say less). */
+	const shade = $derived((void site.search, shadeOf(topic.id)));
 
 	/** How the panel stands (?panel=, panel.svelte.ts); a phone held upright keeps it under the frame. */
 	const way = $derived(panelOf(site.search));
@@ -56,12 +59,14 @@
 <div class="area" style:--tone={inkOf(topic.id)}>
 	<section class="head" data-film>
 		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} bind:reading /></div>
-		<div class="shade"></div>
+		<div class="shade" style:opacity={shade}></div>
+		{#if reading?.chart.kind === 'year'}<Year stage={reading.chart.stage} moves {upright} />{/if}
 		<div class="wrap low">
 			<div class="words">
 				<h1 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(topic)} /></h1>
 				<p class="about" {@attach underHead}><Held text={topic.about[lang]} /></p>
 			</div>
+			{#if reading?.chart.kind === 'year' && upright}<Year stage={reading.chart.stage} moves ground />{/if}
 			{#if reading && reading.rows.length && !off}
 				<!-- (folded, the panel opens upward: opened near the head line it thins line by line, as a slate does) -->
 				<div class="panel" {@attach way === 'e' ? thinned : underHead}><Readout {reading} ink={inkOf(topic.id)} fold={way === 'e'} short={isShort(stand)} /></div>

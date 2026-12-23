@@ -18,6 +18,7 @@
 	import FilmScene from '../film/FilmScene.svelte';
 	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
+	import Year from '../film/Year.svelte';
 	import { inkOf, shadeOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
 	import Held from '../Held.svelte';
@@ -241,6 +242,10 @@
 					     by it), so a slate that does not fade with the panel lies over the picture's foot -->
 					<div class="slate"></div>
 				{/if}
+				{#if r?.chart.kind === 'year'}
+					<!-- ?prob=a: its hill stands in the frame's own sky (under the words where the frame stands over them) -->
+					<Year stage={r.chart.stage} zoom={a.zoom} fade={a.words} moves={calm} {upright} />
+				{/if}
 				<div
 					class="wrap low"
 					class:stand={r?.chart.kind === 'profile' || r?.chart.kind === 'wall'}
@@ -263,6 +268,7 @@
 							<p class="about" {@attach underHead}>{say.about[lang]}</p>
 						{/if}
 					</div>
+					{#if r?.chart.kind === 'year' && upright}<Year stage={r.chart.stage} moves={calm} ground />{/if}
 					{#if r && r.rows.length && !(off && !upright)}
 						<!-- (a folded panel's button, reached by the keyboard, brings its frame on as the link does) -->
 						<!-- (a press on a folded panel not yet in sight, from a key with the focus left on it, brings its

@@ -14,6 +14,7 @@
 	import { VS } from './glsl.js';
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { openEarly } from './scenes/open.js';
+	import { yearEarly } from './scenes/prob-year.js';
 	import { noGL, type Reading, type Run, type SceneId } from './types.js';
 	import { look, toneIndex } from '../tone.svelte.js';
 
@@ -262,7 +263,7 @@
 			gl.uniform3f(loc.uInk, d.ink.l, d.ink.c, d.ink.h);
 			gl.uniform1f(loc.uHalo, GLOW[untrack(() => scene)]);
 			gl.uniform1f(loc.uLift, LIFT[untrack(() => scene)]);
-			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving);
+			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving, shown);
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 			if (!drawn) drawn = true;
 			if (now - said > 140) {
@@ -467,7 +468,7 @@
 				const film = filmOf(untrack(() => scene));
 				c.uniform4f(loc.uFilm, film.box[0], film.box[1], film.box[2], film.box[3]);
 				c.uniform1f(loc.uMatte, film.matte);
-				if (video && !still_.matches) {
+				if (video && !still_.matches && !d.silent) {
 					video.src = media(`${d.stem}.mp4`);
 					watchFilm(mine);
 				}
@@ -626,6 +627,7 @@
 	/>
 	<img class="tall" src={pics.tall} alt={altNow} loading="lazy" decoding="async" />
 	{#if scene === 'open'}{@html openEarly()}{/if}
+	{#if scene === 'probabilistic'}{@html yearEarly()}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
