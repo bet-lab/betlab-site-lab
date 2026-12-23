@@ -15,6 +15,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { topics, type TopicId } from '#lib/site/topics.js';
 	import { getSite, media, onCarry, PHONE, still } from './context.js';
+	import Air from './Air.svelte';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import Falls from './Falls.svelte';
@@ -41,7 +42,7 @@
 	let failed = $state(false);
 	/** what is written into the pictures of the places, and shown with them */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').falls ? Falls : undefined };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').falls ? Falls : undefined, environment: Air };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 
@@ -525,7 +526,7 @@
 					morph: i === 0 ? smooth(0.05, 0.42, p) : 1,
 					alpha: 1,
 					gust: out > 0 ? [out, 1, i] : into < 1 ? [into - AFTER[kind], -1, i - 1] : undefined,
-					work: smooth(0, 0.22, u),
+					work: Math.max(smooth(0, 0.22, u), lingers),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					// what happens in the place runs back as the reader goes back up
 					ceil: up ? clamp01(u) * def.fill : undefined,

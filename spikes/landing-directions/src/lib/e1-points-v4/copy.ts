@@ -22,10 +22,34 @@ export const say = {
 			ko: '밤의 동네와, 그 아래로 잘라 보인 땅속. 집마다 발치에서 가는 관이 뿌리처럼 땅속 깊이 뻗습니다. 푸른 찬물이 내려갔다가 잉걸불 빛으로 데워져 올라오면 위의 창이 따뜻해지고, 집들은 땅 바로 밑으로 서로 열을 나눕니다. 가을이 겨울로 바뀌어 지붕에 눈이 쌓여도 뿌리는 계속 빛납니다.'
 		},
 		environment: {
-			en: 'Someone sits in a lit room at night, behind its glass. The light on the walls comes loose and turns out to be the air of the room: amber where it is warm under the ceiling, blue where the night comes in low at the window. The view draws back to the low building the room is in and a taller one beside it, and moving dots draw the wind: bright and long where it races over the roofs, dim and short where the air stands still.',
-			ko: '밤에 불 켜진 방, 유리 너머에 앉은 사람. 벽에 비친 빛이 풀려나 방 안의 공기가 됩니다. 천장 밑의 따뜻한 공기는 호박색, 창 아래로 들어오는 밤공기는 푸른색입니다. 시야가 물러나면 그 방이 있는 낮은 건물과 옆의 높은 건물이 보이고, 움직이는 점이 바람을 그립니다. 지붕 위를 빠르게 지나는 곳은 밝고 길게, 공기가 고인 곳은 어둡고 짧습니다.'
+			en: 'Someone sits in a lit room at night, behind its glass. The light on the walls comes loose and turns out to be the air of the room: amber where it is warm under the ceiling, blue where the night comes in low at the window. The view draws back to the low building the room is in and a taller one beside it, and moving dots draw the wind: bright and long where it races over the roofs, dim and short where the air stands still. Warm air leaves by the upper part of the open window and cool air comes in by the lower: a roomful of fresh air every 11 minutes, where a shut window would take five hours.',
+			ko: '밤에 불 켜진 방, 유리 너머에 앉은 사람. 벽에 비친 빛이 풀려나 방 안의 공기가 됩니다. 천장 밑의 따뜻한 공기는 호박색, 창 아래로 들어오는 밤공기는 푸른색입니다. 시야가 물러나면 그 방이 있는 낮은 건물과 옆의 높은 건물이 보이고, 움직이는 점이 바람을 그립니다. 지붕 위를 빠르게 지나는 곳은 밝고 길게, 공기가 고인 곳은 어둡고 짧습니다. 열린 창의 위쪽으로 더운 공기가 나가고 아래쪽으로 찬 공기가 들어옵니다. 11분마다 방 하나만큼의 새 공기가 들어오는데, 창을 닫아 두면 다섯 시간이 걸립니다.'
 		}
 	} satisfies Record<TopicId, Text>,
+	/** what is written into the fifth place: what an instrument would read in its air, and how long the open window takes to
+	 *  bring in as much of it as the room holds (a shut one lets in a fifth of that in an hour) */
+	air: {
+		en: {
+			wind: 'wind over the roof',
+			leaves: 'warm air out',
+			comes: 'fresh air in',
+			speed: (n: number) => `${n.toFixed(1)} m/s`,
+			warmth: (n: number) => `${n.toFixed(0)} °C`,
+			count: (n: number) => `${n} min`,
+			brings: 'brings in a roomful of fresh air',
+			shut: 'five hours, with the window shut'
+		},
+		ko: {
+			wind: '지붕 위의 바람',
+			leaves: '나가는 더운 공기',
+			comes: '들어오는 새 공기',
+			speed: (n: number) => `${n.toFixed(1)} m/s`,
+			warmth: (n: number) => `${n.toFixed(0)} °C`,
+			count: (n: number) => `${n}분마다`,
+			brings: '방 하나만큼 새 공기가 들어옵니다',
+			shut: '창을 닫아 두면 다섯 시간이 걸립니다'
+		}
+	},
 	/** what is written into the third place: what stands at each height of the water, and how much of what the fuel could
 	 *  do is left in the room (two lines, and one more on a wide window) */
 	falls: {

@@ -7,25 +7,29 @@ export type Hush = { at: [number, number, number, number]; a: number; soft: numb
 /** so many of them at most */
 export const HUSH = 8;
 
+/** The picture goes quiet behind what is written into it. */
+export const hushed = /* glsl */ `
+uniform vec4 uTell[${HUSH}];      // centre and half size of each piece of it …
+uniform vec2 uTellA[${HUSH}];     // … how quiet the picture goes there, and over how many px round it (the first 0 ends the list)
+
+float quiet(vec2 scr) {
+	float q = 1.0;
+	for (int i = 0; i < ${HUSH}; i++) {
+		if (uTellA[i].x <= 0.0) break;
+		float d = length(max(abs(scr - uTell[i].xy) - uTell[i].zw, 0.0));
+		q *= 1.0 - uTellA[i].x * (1.0 - smoothstep(0.0, uTellA[i].y, d));
+	}
+	return q;
+}
+`;
+
 /** For whatever has `common` (shaders.ts). */
 export const water = /* glsl */ `
 uniform float uWater;      // y of the water's far edge (px of the view)
 uniform float uK;          // the view's size against the one the numbers were set for
 uniform float uMirror;     // 1: upside down, in the water
 uniform float uAlpha;
-uniform vec4 uTell[${HUSH}];      // centre and half size of what is written into the picture …
-uniform vec2 uTellA[${HUSH}];     // … how quiet it goes behind it, and over how many px round it
-
-// the picture goes quiet behind what is written into it
-float quiet(vec2 scr) {
-	float q = 1.0;
-	for (int i = 0; i < ${HUSH}; i++) {
-		if (uTellA[i].x <= 0.0) continue;
-		float d = length(max(abs(scr - uTell[i].xy) - uTell[i].zw, 0.0));
-		q *= 1.0 - uTellA[i].x * (1.0 - smoothstep(0.0, uTellA[i].y, d));
-	}
-	return q;
-}
+${hushed}
 // The water breaks what it mirrors into the crests of its ripples, which lie closer together far off: the dots gather on
 // the crests, and each crest carries its piece a little to one side.
 vec2 rippled(vec2 scr, float r, out float bright) {

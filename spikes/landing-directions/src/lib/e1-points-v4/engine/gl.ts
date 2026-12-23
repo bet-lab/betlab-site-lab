@@ -69,6 +69,8 @@ export type CloudDraw = {
 	wet?: [number, number];
 	/** a building that hides the others from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z */
 	hide?: [number, number, number, number];
+	/** what is written into it, which it goes quiet behind */
+	tell?: Hush[];
 };
 
 export type AirDraw = {
@@ -91,8 +93,9 @@ export type AirDraw = {
 	ways: number;
 	/** the person in the room: u, v, and how far the light around them reaches */
 	seat: [number, number, number, number];
-	/** the building that hides what stands behind it (as in CloudDraw) */
+	/** the building that hides what stands behind it, and what is written into the picture (as in CloudDraw) */
 	hide: [number, number, number, number];
+	tell?: Hush[];
 };
 
 type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };
@@ -303,7 +306,8 @@ export class DotsGL {
 	/** the picture goes quiet behind what is written into it */
 	private hush(pr: Prog, tell: Hush[] = []) {
 		this.hushA.fill(0);
-		tell.slice(0, HUSH).forEach(({ at, a, soft }, i) => {
+		const said = tell.filter((t) => t.a > 0.002).slice(0, HUSH);
+		said.forEach(({ at, a, soft }, i) => {
 			this.hushAt.set(at, i * 4);
 			this.hushA.set([a, soft], i * 2);
 		});
@@ -1204,6 +1208,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uClose'), d.close ?? 0);
 		gl.uniform2fv(this.loc(pr, 'uWet'), d.wet ?? [0, 0]);
 		gl.uniform4fv(this.loc(pr, 'uHide'), d.hide ?? [0, 0, 0, 0]);
+		this.hush(pr, d.tell);
 		gl.bindVertexArray(c.vao);
 		gl.drawArrays(gl.POINTS, 0, d.lead ? c.lead : Math.max(1, Math.floor(c.count * Math.min(1, d.share))));
 		gl.bindVertexArray(null);
@@ -1235,6 +1240,7 @@ export class DotsGL {
 		gl.uniform4fv(this.loc(pr, 'uRoom'), d.room);
 		gl.uniform4fv(this.loc(pr, 'uSeat'), d.seat);
 		gl.uniform4fv(this.loc(pr, 'uHide'), d.hide);
+		this.hush(pr, d.tell);
 		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
 		gl.bindVertexArray(f.vao);

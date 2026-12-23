@@ -1,7 +1,7 @@
 // Draws places on one canvas. The caller owns the loop and says, each frame, which places to draw
 // where and how (a view); this keeps what is loaded, each place's working clock, and the lenses.
 import type { TopicId } from '#lib/site/topics.js';
-import { airAt, closer, readWays, SHARE } from './air.js';
+import { airAt, closer, readReadings, readWays, SHARE, type AirTold, type Readings } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
 import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type MorningsGPU, type SkiesGPU, type SkylineGPU, type EarthGPU, type FallsGPU } from './gl.js';
 import type { Grain } from './grain.js';
@@ -53,7 +53,7 @@ export type View = {
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU & { read?: Readings; told?: AirTold }; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; mornings?: MorningsGPU; skyline?: SkylineGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; falls?: FallsGPU; clock: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -149,11 +149,12 @@ export class Points {
 						def.face && def.avenue ? loadGrid(this.media(`${def.face}.webp`), signal) : undefined,
 						def.air ? fetch(this.media(def.air.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
 						def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : (def.mornings || def.skyline || def.falls) && def.face ? loadPicture(this.media(`${def.face}.webp`), signal) : undefined,
-						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined
+						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined,
+						!this.head && def.air ? fetch(this.media(def.air.read), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined
 					]),
 					called
 				]);
-				const [colour, depth, face, paths, picture, close] = got;
+				const [colour, depth, face, paths, picture, close, cells] = got;
 				if (over()) return;
 				const tall = plate.aspect < 1;
 				const mind = def.mind;
@@ -214,7 +215,7 @@ export class Points {
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
 					earth: under && this.glx.uploadEarth(buildEarth(under, plate, depth, this.phone ? 26000 : 52000, 97)),
 					falls,
-					air: air && this.glx.uploadAir(air),
+					air: air && Object.assign(this.glx.uploadAir(air), { read: cells && readReadings(cells) }),
 					fine,
 					clock: 0,
 					idle: -1
@@ -240,9 +241,9 @@ export class Points {
 	}
 
 	/** what the places have come to whose pictures are written into (once they are in): the nights of the first, the day of
-	 *  the second, the falls of the third */
+	 *  the second, the falls of the third, the air of the fifth */
 	get told() {
-		return { nights: this.loaded.get('probabilistic')?.mornings?.state, day: this.loaded.get('ai')?.skyline?.state, falls: this.loaded.get('exergy')?.falls?.state };
+		return { nights: this.loaded.get('probabilistic')?.mornings?.state, day: this.loaded.get('ai')?.skyline?.state, falls: this.loaded.get('exergy')?.falls?.state, air: this.loaded.get('environment')?.air?.told };
 	}
 
 	get lost() {
@@ -305,6 +306,7 @@ export class Points {
 				lens.focus -= air.cam[2];
 				// (what lies between that near an eye and the glass would come out as large pale discs)
 				lens.aperture *= 1 - air.near;
+				if (p.air?.read && p.def.air && v.kind !== 'door') p.air.told = { clock: p.clock, read: p.air.read, lens, w: v.rect.w, h: v.rect.h, plate: p.plate, near: p.def.air.near };
 			}
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, v.gust);
@@ -338,7 +340,8 @@ export class Points {
 				rim: g.rim,
 				part: first && air ? { at: first.part, k: [1, air.fine, first.within], seat } : undefined,
 				close: air?.near,
-				hide
+				hide,
+				tell: air && v.tell
 			};
 			// (a photograph that has given way to what is drawn over it is not gone through dot by dot)
 			const over = draw.zone.every((z) => z >= 1) || (!!gone && gone[0] > 0.999 + 0.5 * gone[1]);
@@ -418,7 +421,8 @@ export class Points {
 					// the door shows a thinner crowd than the view the ways were read for: its share of the file's rows,
 					// never more than were read
 					ways: v.kind === 'door' ? Math.round(p.air.all * SHARE.door) : Infinity,
-					hide: hide ?? [0, 0, 0, 0]
+					hide: hide ?? [0, 0, 0, 0],
+					tell: v.tell
 				});
 		}
 		this.glx.end(this.bloom);

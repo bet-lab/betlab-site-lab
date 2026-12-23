@@ -9,6 +9,8 @@
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
 // never reaches the page (Safari drops additive fragments with alpha 0 on transparent canvases).
 
+import { hushed } from './water.js';
+
 /** The wind between two places, for whatever has uRes and uGust. */
 export const wind = /* glsl */ `
 // Between two places a wind goes over the view, from its right side to its left. It takes the dots of the one along and
@@ -178,6 +180,7 @@ uniform float uClose;     // the eye has gone up to a part of the place: what li
 uniform vec2 uWet;        // the lit front of the place once more, upside down in the wet paving before it: y of the ground there · how strongly (0: these are the dots themselves)
 uniform vec4 uHide;       // a building before the others hides them from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z (0: none)
 ${common}
+${hushed}
 
 void main() {
 	vec3 q = aPos.xyz;
@@ -262,7 +265,7 @@ void main() {
 		float k = m * uLamp.w / (1.0 + dot(to, to) * 26.0);
 		col = mix(col, vec3(1.0, 0.15, 0.07) * (0.10 + 1.5 * lum), min(k, 0.94));
 	}
-	finish(scr, size, mix(0.0, soft, m), col, a, mask);
+	finish(scr, size, mix(0.0, soft, m), col, a * quiet(scr), mask);
 }
 `;
 

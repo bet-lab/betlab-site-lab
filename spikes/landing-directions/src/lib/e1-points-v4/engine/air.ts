@@ -11,13 +11,21 @@
 // under the ceiling, cold where the night comes in low at the window. Then the view draws back, and the wind arrives:
 // it pours over the taller building, and what comes off that roof rolls over the pavilion and carries off the warm air
 // that leaves the room. Outdoors a dot tells how fast it goes, indoors how warm it is.
+//
+// What an instrument would read in it can be asked for at any point and moment (`readingAt`): it is written into the picture
+// (Air.svelte), with how long the open window takes to bring in a roomful of fresh air (`roomful`).
 import { LENS_K, type Grid } from './cloud.js';
+import { smooth } from './ease.js';
 import type { Kind } from './places.js';
 import { common } from './shaders.js';
+import { hushed } from './water.js';
 
 export type Air = {
-	/** the file of the ways it takes */
+	/** the file of the ways it takes, and the one of what is read in it */
 	ways: string;
+	read: string;
+	/** the window of the room, open low and high: v from, to of either; how wide it is and how deep the room (m) */
+	open: { low: [number, number]; high: [number, number]; wide: number; deep: number };
 	/** the distance of the near building and of the far one, and the u between which one gives way to the other */
 	near: [number, number, number, number];
 	/** the room behind its glass: u from, to, v from, to */
@@ -58,6 +66,81 @@ export type AirData = {
 	/** how bright the photograph is behind the glass (what stands dark there hides the air) */
 	pane: { w: number; h: number; data: Uint8Array };
 };
+
+/** What is read in it: cells over the same part of the plate, one picture after another round its period. 0 no air · 1…127
+ *  how fast it goes · 128…255 how warm it is (in the room, and between the buildings below the near roof). */
+export type Readings = { cols: number; rows: number; frames: number; period: number; data: Uint8Array };
+
+export function readReadings(buf: ArrayBuffer): Readings {
+	const [cols = 0, rows = 0, frames = 0, period = 0] = buf.byteLength < 16 ? [] : new Float32Array(buf, 0, 4);
+	if (!(cols > 1 && rows > 1 && frames > 1 && period > 0) || buf.byteLength < 16 + cols * rows * frames) throw new Error('readings: not a file of readings');
+	return { cols, rows, frames, period, data: new Uint8Array(buf, 16, cols * rows * frames) };
+}
+
+/** The plate is 19.2 m high: a seated person is 1.25 m of it. The dots go 0.23 of that in a second where the wind at the tall
+ *  roof is 1, so they are seen as fast as they would be in a wind of 4.4 m/s. */
+const TALL = 19.2, WIND = 0.23 * TALL;
+/** It is 14 °C outside, and 22.5 in the room, whose air has 0.4 of the solver's warmth on average. */
+const OUTSIDE = 14, INSIDE = 22.5, MEAN = 0.4;
+/** a full byte stands for so much of either */
+const MOST = { speed: 2.6, warmth: 1.3 };
+/** the moment of the field that is seen when the place's clock starts comes so long (s) before its first one */
+const PHASE = 7.5;
+
+/** What is read at a point of the plate at a moment of the place's clock: °C where the air is coloured by its warmth, metres a
+ *  second elsewhere, and nothing in a wall or off the plate. */
+export function readingAt(r: Readings, clock: number, u: number, v: number): { warm: boolean; value: number } | undefined {
+	const x = ((u - U0) / (U1 - U0)) * r.cols - 0.5, y = ((v - V0) / (V1 - V0)) * r.rows - 0.5;
+	const i = Math.round(x), j = Math.round(y);
+	if (i < 0 || j < 0 || i >= r.cols || j >= r.rows) return;
+	const t = ((((clock - PHASE) / r.period) % 1) + 1) * r.frames - 0.5, k = Math.floor(t);
+	const cell = (k: number, i: number, j: number) => (i < 0 || j < 0 || i >= r.cols || j >= r.rows ? 0 : r.data[((k % r.frames) * r.rows + j) * r.cols + i]);
+	const here = cell(k, i, j);
+	if (!here) return;
+	// (between the cells and the pictures, but never across the line between the two kinds)
+	const warm = here > 127, x0 = Math.floor(x), y0 = Math.floor(y);
+	let sum = 0, all = 0;
+	for (const [n, wn] of [[k, k + 1 - t], [k + 1, t - k]])
+		for (const [b, wb] of [[y0, y0 + 1 - y], [y0 + 1, y - y0]])
+			for (const [a, wa] of [[x0, x0 + 1 - x], [x0 + 1, x - x0]]) {
+				const c = cell(n, a, b);
+				if (!c || c > 127 !== warm) continue;
+				sum += c * wn * wb * wa;
+				all += wn * wb * wa;
+			}
+	const c = all > 0 ? sum / all : here;
+	return { warm, value: warm ? OUTSIDE + (((c - 128) / 127) * MOST.warmth * (INSIDE - OUTSIDE)) / MEAN : ((c - 1) / 126) * MOST.speed * WIND };
+}
+
+/** How long (s) the open window takes to bring in as much air as the room holds, with no wind at all: the warm air leaves by
+ *  its upper part and draws the night in by the lower (two openings a height apart, and the difference in temperature). */
+export function roomful({ room: [u0, , v0, v1], near: [, , wall], open: { low, high, wide, deep } }: Air, aspect: number) {
+	const a = (low[1] - low[0]) * TALL * wide, b = (high[1] - high[0]) * TALL * wide, apart = ((low[0] + low[1] - high[0] - high[1]) / 2) * TALL;
+	const flow = ((0.6 * a * b) / Math.hypot(a, b)) * Math.sqrt((2 * 9.81 * apart * (INSIDE - OUTSIDE)) / (273.15 + INSIDE));
+	return ((wall - u0) * aspect * TALL * (v1 - v0) * TALL * deep) / flow;
+}
+
+/** What the place has come to, for what is written into its picture. */
+export type AirTold = { clock: number; read: Readings; lens: { cam: [number, number, number]; f: number; shift: [number, number] }; w: number; h: number; plate: { aspect: number; horizon: number }; near: Air['near'] };
+
+const depthAt = ([z0, z1, a, b]: Air['near'], u: number) => z0 + (z1 - z0) * smooth(a, b, u);
+
+/** Where a point of the plate stands on the view (px). */
+export function pointOf({ lens: { cam, f, shift }, w, h, plate, near }: AirTold, u: number, v: number): [number, number] {
+	const z = depthAt(near, u), d = z - cam[2];
+	return [w / 2 + shift[0] + (f * ((u - 0.5) * plate.aspect * LENS_K * z - cam[0])) / d, h / 2 + shift[1] + (f * ((v - plate.horizon) * LENS_K * z + cam[1])) / d];
+}
+
+/** The point of the plate that stands there (u, v). */
+export function plateAt({ lens: { cam, f, shift }, w, h, plate, near }: AirTold, x: number, y: number): [number, number] {
+	let u = 0.5, z = near[0];
+	// (how far off it is depends on where on the plate it is)
+	for (let n = 0; n < 4; n++) {
+		u = 0.5 + (((x - w / 2 - shift[0]) * (z - cam[2])) / f + cam[0]) / (plate.aspect * LENS_K * z);
+		z = depthAt(near, u);
+	}
+	return [u, plate.horizon + (((y - h / 2 - shift[1]) * (z - cam[2])) / f - cam[1]) / (LENS_K * z)];
+}
 
 /** A phone and the small views show fewer dots of the same crowd (the rows are in random order). */
 export const SHARE: Record<Kind, number> = { wide: 1, phone: 0.6, door: 0.42 };
@@ -125,6 +208,8 @@ const smoother = (x: number) => {
 
 /** seconds on the place's clock: the room's light goes over to its air (from, until), and the view draws back */
 const LOOSE = [0.7, 2.9], BACK = [2.2, 6.5];
+/** and what is written into the picture comes in: the wind, the air that goes out and the air that comes in, what it brings */
+export const BEAT = { wind: 5.6, leaves: 6.1, comes: 6.5, tell: 7.1 };
 /** how far from the person the eye is at first, and where on the view they are (shares of its width and height) */
 const FROM: Record<Kind, number> = { wide: 1.45, phone: 0.95, door: 1 };
 const SPOT: Record<Kind, [number, number]> = { wide: [0.6, 0.47], phone: [0.54, 0.44], door: [0.5, 0.5] };
@@ -196,6 +281,7 @@ uniform vec4 uRoom;         // u from, to, v from, to
 uniform vec4 uSeat;         // the person in it: u, v, and how far the light around them reaches
 uniform vec4 uHide;         // the near building hides what stands behind it: x of its right end, y of its foot and of its roof, z
 ${common}
+${hushed}
 
 vec4 at(int row, int i) { return texelFetch(uWays, ivec2(clamp(i, 0, int(uSteps + 0.5) - 1), row), 0); }
 
@@ -266,6 +352,6 @@ void main() {
 	}
 	float size = uDot * (aB.y > 2.0 ? aB.y - 2.0 : aB.y) * mix(0.5, 1.0, tail) * grow * pow(uNear.x / min(q.z, uNear.x), 0.6);
 	// the air runs on to the top of the screen, but under the head line and under the words it keeps little of its light
-	finish(scr, size, 0.0, col * uGain, alpha * vis * pow(tail, 1.25) * uAlpha, 1.0);
+	finish(scr, size, 0.0, col * uGain, alpha * vis * pow(tail, 1.25) * uAlpha * quiet(scr), 1.0);
 }
 `;

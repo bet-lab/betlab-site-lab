@@ -220,7 +220,7 @@ export const places: Place[] = [
 		// seen from the front: a low pavilion with one lit room, an alley, a taller building, at night. The room's light comes
 		// loose and is its air; then the wind over the city arrives, with what a flow solver found for this section (air.ts)
 		plate: { file: 's6', aspect: 16 / 9, horizon: 0.725, rows: 540 },
-		fill: 7,
+		fill: 8.2,
 		moment: 11,
 		// the wet ground and the light on the room's walls step back, so that the air reads; it stays on around the person
 		dim: [0.5, 0.84, 0],
@@ -244,9 +244,9 @@ export const places: Place[] = [
 		},
 		// (the head of the area's page is lower than the stage, and its words stand on the wet ground)
 		head: { wide: { cam: [0, 0, 0], shift: [0.035, -0.105], focus: 3.5, aperture: 0.003 } },
-		band: [0.56, 0.36],
+		band: [0.56, 0.41],
 		foot: { wide: 1.16, phone: 1.8 },
-		air: { ways: 'v4/s6-air.bin', near: [3.5, 7.6, 0.47, 0.56], room: [0.095, 0.488, 0.518, 0.765], seat: SEAT, first: { at: [0.392, 0.722, 3.55], file: 'v4/s6-near', part: [0.0997, 0.5603, 0.4206, 0.8399], within: 4.2 }, hides: [-0.036, -0.2, 0.55, 3.55], wet: [-0.124, { wide: 0.46, phone: 0.42 }] }
+		air: { ways: 'v4/s6-air.bin', read: 'v4/s6-read.bin', open: { low: [0.715, 0.765], high: [0.524, 0.566], wide: 1.2, deep: 7 }, near: [3.5, 7.6, 0.47, 0.56], room: [0.095, 0.488, 0.518, 0.765], seat: SEAT, first: { at: [0.392, 0.722, 3.55], file: 'v4/s6-near', part: [0.0997, 0.5603, 0.4206, 0.8399], within: 4.2 }, hides: [-0.036, -0.2, 0.55, 3.55], wet: [-0.124, { wide: 0.46, phone: 0.42 }] }
 	}
 ];
 
