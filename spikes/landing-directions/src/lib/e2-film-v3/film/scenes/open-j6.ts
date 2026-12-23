@@ -37,7 +37,7 @@ import { canvasSize, canvasTexture, real } from './open-own.js';
 import { JET, SUN_DTR } from './open-j2.js';
 import { COMFORT, OPEN_J3_INK, ROOM, SCALE, signed, toAxis, within, type Inputs } from './open-j3.js';
 import { LAB, OPEN, RAMP_B, cssB, dotB } from './open-j3b.js';
-import { BUSY, IDS, LOOP, MARKS, NUM, PEOPLE, SPAN, STRIDE, WALK } from './open-j6-people.js';
+import { BUSY, CHAIRS, IDS, LOOP, MARKS, NUM, PEOPLE, SPAN, STRIDE, WALK } from './open-j6-people.js';
 
 export type J6 = 'j6b' | 'j6c';
 
@@ -116,8 +116,12 @@ const BREATH = 0.16;
 
 // ----------------------------------------------------------------------------------------------------- the words
 
+/** A vote as it is written: to one place, as fine as the prediction is. */
+const vote1 = (v: number) => (Math.abs(v) < 0.05 ? '0.0' : `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}`);
 type Say = { ask: string; why: readonly string[]; line: string };
 const deg = (v: number) => `${Math.round(v)} °C`;
+/** How many times as fast as elsewhere in the room the air is where someone sits (their own moving apart). */
+const fast = (x: Inputs) => ((x.v - 0.3 * Math.max(x.met - 1, 0)) / ROOM.v).toFixed(0);
 /** What is asked and answered of each: `sun`, by the windows; `walk`, one walking; `slot`, under the ceiling's
  *  air; `rise`, she who gets up and walks; `most`, the warmest in the room; `calm`, one within the comfort
  *  range. The figures are the model's. */
@@ -137,12 +141,12 @@ const SAY: Record<string, (x: Inputs) => { en: Say; ko: Say }> = {
 	slot: (x) => ({
 		en: {
 			ask: 'Why so cool?',
-			why: [`Air from the ceiling vent falls right here,`, `${(ROOM.ta - x.ta).toFixed(0)} °C cooler and ${(x.v / (ROOM.v + 0.03)).toFixed(0)} times as fast as elsewhere.`],
+			why: [`Air from the ceiling vent falls right here,`, `${(ROOM.ta - x.ta).toFixed(0)} °C cooler and ${fast(x)} times as fast as elsewhere.`],
 			line: 'Cool under the ceiling vent'
 		},
 		ko: {
 			ask: '왜 서늘할까?',
-			why: [`천장 취출구의 바람이 바로 내려온다.`, `다른 자리보다 ${(ROOM.ta - x.ta).toFixed(0)} °C 낮고 ${(x.v / (ROOM.v + 0.03)).toFixed(0)}배 빠르다.`],
+			why: [`천장 취출구의 바람이 바로 내려온다.`, `다른 자리보다 ${(ROOM.ta - x.ta).toFixed(0)} °C 낮고 ${fast(x)}배 빠르다.`],
 			line: '천장 바람을 맞아 서늘하다'
 		}
 	}),
@@ -150,18 +154,18 @@ const SAY: Record<string, (x: Inputs) => { en: Say; ko: Say }> = {
 		en: {
 			ask: 'What does walking change?',
 			why: [`Walking, the body makes ${(x.met / 1.1).toFixed(1)} times`, `the heat it made at the desk.`],
-			line: 'Up and walking, and warmer'
+			line: 'Up and walking, it feels warmer'
 		},
 		ko: {
 			ask: '일어나면 무엇이 달라질까?',
 			why: [`걷는 몸은 앉아 있을 때의`, `${(x.met / 1.1).toFixed(1)}배로 열을 낸다.`],
-			line: '일어나 걷자 몸이 따뜻해진다'
+			line: '일어나 걸으면 더 따뜻하게 느낀다'
 		}
 	}),
 	walk: (x) => ({
 		en: {
 			ask: 'And someone on the move?',
-			why: [`Walking, the body makes ${(x.met / 1.1).toFixed(1)} times the heat`, `of someone at a desk, so the same air is warmer.`],
+			why: [`Walking, the body makes ${(x.met / 1.1).toFixed(1)} times the heat`, `of someone at a desk, so the same air feels warmer.`],
 			line: 'Warmer while walking'
 		},
 		ko: {
@@ -172,14 +176,14 @@ const SAY: Record<string, (x: Inputs) => { en: Say; ko: Say }> = {
 	}),
 	most: () => ({
 		en: {
-			ask: 'Who is the warmest in the room?',
-			why: [`The same sun, and a thick sweater`, `that keeps the body’s heat in.`],
-			line: 'The warmest here: a thick sweater, in the sun'
+			ask: 'Who feels warmest in this room?',
+			why: [`The sun reaches this desk, and a thick`, `sweater lets less of the body’s heat out.`],
+			line: 'Feels warmest here: a sunny desk, a thick sweater'
 		},
 		ko: {
-			ask: '이 방에서 가장 더운 사람은?',
-			why: [`같은 햇볕을 받으면서`, `두꺼운 스웨터까지 입어 열이 빠지지 않는다.`],
-			line: '햇볕에 두꺼운 스웨터까지, 이 방에서 가장 덥다'
+			ask: '이 방에서 가장 따뜻하게 느끼는 사람은?',
+			why: [`햇볕이 드는 자리에서`, `두꺼운 스웨터까지 입어 열이 덜 빠진다.`],
+			line: '햇볕 드는 자리에 두꺼운 스웨터, 이 방에서 가장 따뜻하게 느낀다'
 		}
 	}),
 	calm: () => ({
@@ -212,6 +216,10 @@ const sayOf = (m: number, turn: number): { en: Say; ko: Say } => {
 const ENDS = { en: ['Cold', 'Hot'], ko: ['춥다', '덥다'] } as const;
 const SCALE_SAY = { en: 'Predicted mean vote', ko: '예측 온열감 PMV' } as const;
 const SHORT_SAY = { en: 'PMV', ko: '온열감 PMV' } as const;
+/** What the colours mean, in a line, where the panel has no room for the scale. */
+const KEY = { en: ['Cool', 'Comfortable', 'Warm'], ko: ['서늘', '쾌적', '따뜻'] } as const;
+/** What the frame says of someone, as it is read out. */
+const heard = (look: J6, say: Say, v: number, l: Lang) => `${look === 'j6b' ? `${say.ask} ${say.why.join(' ')}` : `${say.line}.`} ${SCALE_SAY[l]} ${vote1(v)}`;
 const PANEL = {
 	en: { title: 'Thermal sensation of everyone in this office, as predicted mean vote (PMV)', ask: 'Comfortable right now?', of: (a: number, b: number) => [`${a}`, ` of ${b}`], cold: 'Cold', ok: 'Comfortable', hot: 'Hot' },
 	ko: { title: '이 사무실 사람마다의 예측 온열감(PMV)', ask: '지금 몇 명이 쾌적할까?', of: (a: number, b: number) => [`${a}명`, ` / ${b}명`], cold: '춥다', ok: '쾌적', hot: '덥다' }
@@ -237,7 +245,7 @@ const wide = (t: string, font: string) => {
 const sizeOf = (look: J6, say: Say, f: Fonts, lang: Lang, short: boolean): [number, number] => {
 	if (look === 'j6c') return [Math.ceil(16 + wide(say.line, fontOf(14, 520, f.sans))) + 20, 26];
 	if (short) {
-		const top = wide(say.ask, fontOf(B.ask, 580, f.sans)) + 16 + wide(SHORT_SAY[lang], fontOf(B.note, 420, f.sans)) + 6 + wide('+0.00', fontOf(12.5, 560, f.mono));
+		const top = wide(say.ask, fontOf(B.ask, 580, f.sans)) + 16 + wide(SHORT_SAY[lang], fontOf(B.note, 420, f.sans)) + 6 + wide('+0.0', fontOf(12.5, 560, f.mono));
 		return [Math.ceil(Math.max(top, ...say.why.map((l) => wide(l, fontOf(B.why, 420, f.sans))))) + 2 * B.pad, 13 + 15 + 6 + B.lead * say.why.length + 8];
 	}
 	const w = Math.max(wide(say.ask, fontOf(B.ask, 580, f.sans)), ...say.why.map((l) => wide(l, fontOf(B.why, 420, f.sans))), 206);
@@ -268,11 +276,11 @@ const drawWords = (c: CanvasRenderingContext2D, look: J6, say: Say, v: number, l
 		c.font = fontOf(12.5, 560, f.mono);
 		c.textAlign = 'right';
 		c.fillStyle = ink === '#fff' ? '#fff' : inkOn(v);
-		c.fillText(signed(v), x1, y);
+		c.fillText(vote1(v), x1, y);
 	};
 	if (short) {
 		vote(y);
-		const by = x1 - c.measureText(signed(v)).width - 6;
+		const by = x1 - c.measureText(vote1(v)).width - 6;
 		c.font = fontOf(B.note, 420, f.sans);
 		c.fillStyle = 'rgb(255 255 255 / 0.86)';
 		c.fillText(SHORT_SAY[lang], by, y);
@@ -635,7 +643,14 @@ const MAP: [number, number, number, number] = [0.38, 0, 0.5, 1];
 const UP_FOCUS: [number, number] = [0.25, 0.5];
 
 type Box = [number, number, number, number];
-type Spot = { x: number; y: number; w: number; h: number };
+/** Where the words stand, and (of one who sits) the line from them: where it leaves them, and which end of theirs it
+ *  goes to. */
+type Spot = { x: number; y: number; w: number; h: number; line: { from: [number, number]; to: number } | null };
+type End = { x: number; y: number; dx: number; dy: number };
+/** How long the line from the words is to be (CSS px). */
+const LEAD = [40, 90] as const;
+/** The longest line to one who keeps their seat (one who walks away from the words may leave them further). */
+const FAR = 200;
 type Cast = { m: number; spot: Spot; short: boolean };
 
 /** A turn's people but the one shown, all the places they pass through while it lasts, as cells of the film; with no
@@ -778,12 +793,44 @@ const make = (look: J6) => ({
 				y: (Y: number) => ((Y / cssH) * zh + (1 - zh) * fy) * map[3] + map[1]
 			};
 		};
-		/** Where the line from the words at `s` goes: to the chest, a little under the shoulders (their own edge ends it
-		 *  before that); from words over their head, down on the crown of it. */
-		const heart = (b: number[], l: ReturnType<typeof lens>, s: { y: number; h: number }): [number, number] => {
-			const over = clamp((l.Y(b[1]) - s.y - s.h) / 12);
-			const chest = 0.5 * (l.X(b[5]) + l.X(b[6]));
-			return [chest + (l.X(b[4]) - chest) * over, l.Y(b[7] + 0.08 * (b[3] - b[1]))];
+		/** The slot's air on its way to someone (CSS px): where it leaves the slot, the crown it comes down on, how far the
+		 *  ceiling sinks between the two (of the height between them) and how squarely the air turns down there. */
+		const airTo = (m: number, b: number[], l: ReturnType<typeof lens>, panel: Box | null) => {
+			const at0 = MARKS[m].air;
+			if (!at0) return null;
+			const [x, y] = [l.X(b[4]), l.Y(b[1]) - 2];
+			const over = l.Y(at0[1]);
+			let from: readonly [number, number] = at0;
+			if (panel && over > panel[1] - CLEAR && over < panel[3] && x > panel[0] && l.X(at0[0]) < panel[2]) {
+				// (it would run behind the page's panel: it leaves the slot a little nearer, and runs over it)
+				const k = (VANISH[1] - l.y(panel[1] - CLEAR)) / (VANISH[1] - at0[1]);
+				if (k < NEARER) from = [VANISH[0] + k * (at0[0] - VANISH[0]), VANISH[1] + k * (at0[1] - VANISH[1])];
+			}
+			const top = l.Y(from[1]);
+			return { from: [l.X(from[0]), top], to: [x, y], sink: clamp((over - top) / Math.max(y - top, 1), 0, 0.9), bend: BEND[from === at0 ? 0 : 1] };
+		};
+		/** Points along that way. */
+		const airPath = ({ from, to, sink, bend }: NonNullable<ReturnType<typeof airTo>>) =>
+			Array.from({ length: 14 }, (_, i) => {
+				const a = ((i + 0.5) / 14) * (Math.PI / 2);
+				const [vx, vy] = [Math.sin(a) ** (2 / bend), 1 - Math.cos(a) ** (2 / bend)];
+				return [from[0] + vx * (to[0] - from[0]), from[1] + (vy * (1 - sink) + sink * vx) * (to[1] - from[1])] as const;
+			});
+		/** Where on someone the line from the words may end, at a step (CSS px): the point, the way out from there (none:
+		 *  any), and how far inside their outline the line is drawn to (their own edge ends it). Of one who sits, points on
+		 *  their outline clear of their chair; of one who walks, their sides at the shoulders and the hips, and the crown. */
+		const endsOf = (m: number, b: number[], l: ReturnType<typeof lens>): End[] => {
+			const to = MARKS[m].to;
+			if (to) return Array.from({ length: to.length / 4 }, (_, i) => ({ x: l.X(to[4 * i]), y: l.Y(to[4 * i + 1]), dx: to[4 * i + 2], dy: to[4 * i + 3] }));
+			const y = l.Y(b[7] + 0.08 * (b[3] - b[1]));
+			const low = l.Y(b[1] + 0.52 * (b[3] - b[1]));
+			return [
+				{ x: l.X(b[5]), y, dx: -1, dy: 0 },
+				{ x: l.X(b[6]), y, dx: 1, dy: 0 },
+				{ x: l.X(b[4]), y: l.Y(b[1]), dx: 0, dy: -1 },
+				{ x: l.X(b[5]), y: low, dx: -0.7, dy: 0.7 },
+				{ x: l.X(b[6]), y: low, dx: 0.7, dy: 0.7 }
+			];
 		};
 		/** The point of the words' box the line leaves from: the nearest, kept off its corners. */
 		const leaves = (s: { x: number; y: number; w: number; h: number }, q: [number, number]): [number, number] => {
@@ -795,7 +842,7 @@ const make = (look: J6) => ({
 		};
 		/** Where a person's words stand for the whole of a turn, or null: the frame does not show the person whole, or
 		 *  has nowhere for the words that is off everyone else, the person, the page's words and its panel. */
-		const spotOf = (k: number, m: number, cssW: number, cssH: number, up: boolean, off: Box[], f: Fonts, short: boolean): Spot | null => {
+		const spotOf = (k: number, m: number, cssW: number, cssH: number, up: boolean, off: Box[], f: Fonts, short: boolean, panel: Box | null): { spot: Spot; cost: number } | null => {
 			const l = lens(cssW, cssH, up);
 			const t = TURNS[k];
 			const n = frozen ? 1 : 9;
@@ -813,59 +860,75 @@ const make = (look: J6) => ({
 			let best: Spot | null = null;
 			let least = Infinity;
 			const gap = 9;
-			for (let y = top; y <= cssH - h - m0; y += 10)
+			const air = airTo(m, path[0], l, panel);
+			const blown = air ? airPath(air) : [];
+			const ends = path.map((b) => endsOf(m, b, l));
+			const { to: sits, own: outline } = MARKS[m];
+			for (let y = top; y <= cssH - h - 14; y += 8)
 				for (let x = m0; x <= cssW - w - m0; x += 12) {
 					if (off.some((q) => x < q[2] && x + w > q[0] && y < q[3] && y + h > q[1])) continue;
 					if (busyIn(sum, l.x(x - gap), l.y(y - gap), l.x(x + w + gap), l.y(y + h + gap))) continue;
-					const own = path.some((b) => x - gap < l.X(b[2]) && x + w + gap > l.X(b[0]) && y - gap < l.Y(b[3]) && y + h + gap > l.Y(b[1]));
-					if (own) continue;
+					const over = path.some((b) => x - gap < l.X(b[2]) && x + w + gap > l.X(b[0]) && y - gap < l.Y(b[3]) && y + h + gap > l.Y(b[1]));
+					if (over) continue;
 					const box = { x, y, w, h };
-					// the line's length, and up from the words or down to them rather than flat: what no place can do
-					// without, so that one already worse than the best is left at that
-					const lines = path.map((b) => {
-						const q = heart(b, l, box);
-						const a = leaves(box, q);
-						const [dx, dy] = [q[0] - a[0], q[1] - a[1]];
-						return { a, dx, dy, len: Math.hypot(dx, dy) };
-					});
-					let cost = 0;
-					for (const { dx, dy, len } of lines) cost += len + 0.35 * Math.max(Math.abs(dx) - Math.abs(dy), 0);
-					cost /= n;
-					if (cost >= least) continue;
-					cost += 120 * offBare(l.x(x), l.y(y), l.x(x + w), l.y(y + h));
-					if (cost >= least) continue;
-					lines.forEach(({ a, dx, dy, len }, j) => {
-						// the stretch of it that is seen, up to the person's own box: long enough to be read as a line; and
-						// off the others' bodies as far as it can be
-						const b = path[j];
-						const steps = Math.max(Math.ceil(len / 8), 2);
-						let seen = 0;
-						let over = 0;
-						for (let i = 0; i < steps; i++) {
-							const px = a[0] + (dx * (i + 0.5)) / steps;
-							const py = a[1] + (dy * (i + 0.5)) / steps;
-							if (px > l.X(b[0]) && px < l.X(b[2]) && py > l.Y(b[1]) && py < l.Y(b[3])) break;
-							seen += len / steps;
-							if (busyIn(sum, l.x(px), l.y(py), l.x(px) + 1e-6, l.y(py) + 1e-6)) over++;
+					// the line: which end of theirs it goes to (one who sits keeps theirs, one who walks the side they are
+					// on), as long as is read as a line and no longer, clear of chairs, of the others and of the slot's air
+					const open_ = 120 * offBare(l.x(x), l.y(y), l.x(x + w), l.y(y + h)) + blown.reduce((n, [ax, ay]) => n + (ax > x - gap && ax < x + w + gap && ay > y - gap && ay < y + h + gap ? 14 : 0), 0);
+					if (open_ >= least) continue;
+					const costOf = (e: End, most: number, a = leaves(box, [e.x, e.y])) => {
+						const [dx, dy] = [e.x - a[0], e.y - a[1]];
+						const len = Math.hypot(dx, dy);
+						// (into the body, not along it or from behind)
+						const facing = len > 0 ? -(dx * e.dx + dy * e.dy) / len : 0;
+						if (facing < 0.1 || (sits && len > FAR)) return Infinity;
+						let cost = 0.12 * len + 4 * Math.max(LEAD[0] - len, 0) + 1.6 * Math.max(len - LEAD[1], 0) + 24 * (1 - facing);
+						const steps = Math.max(Math.ceil(len / 6), 2);
+						for (let i = 0; i < steps && cost < most; i++) {
+							const [qx, qy] = [a[0] + (dx * (i + 0.5)) / steps, a[1] + (dy * (i + 0.5)) / steps];
+							const [wx, wy] = [l.x(qx), l.y(qy)];
+							// (their own hand or knee on the way would end it there)
+							if (outline && len * (1 - (i + 0.5) / steps) > 8 && [-3, 0, 3].some((n) => outline.some((g) => inside(g, l.x(qx - (n * dy) / len), l.y(qy + (n * dx) / len))))) return Infinity;
+							if (CHAIRS.some((g) => inside(g, wx, wy))) cost += 30;
+							if (busyIn(sum, wx, wy, wx + 1e-6, wy + 1e-6)) cost += 45;
+							if (blown.some(([ax, ay]) => Math.hypot(ax - qx, ay - qy) < 14)) cost += 12;
 						}
-						cost += (26 * over + 5 * Math.max(26 - seen, 0)) / n;
-					});
+						return cost;
+					};
+					let cost = Infinity;
+					let line: Spot['line'] = null;
+					if (sits)
+						ends[0].forEach((e, i) => {
+							// (straight from the words' nearest side, or aslant from either end of it)
+							const a = leaves(box, [e.x, e.y]);
+							for (const from of a[1] === y || a[1] === y + h ? [a, [x + 14, a[1]] as [number, number], [x + w - 14, a[1]] as [number, number]] : [a]) {
+								const c = open_ + costOf(e, Math.min(cost, least) - open_, from);
+								if (c < cost) [cost, line] = [c, { from, to: i }];
+							}
+						});
+					else cost = open_ + ends.reduce((n, es) => n + Math.min(...es.map((e) => costOf(e, 1e4)), 1e4) / ends.length, 0);
 					if (cost < least) {
 						least = cost;
-						best = box;
+						best = { ...box, line };
 					}
 				}
-			return best;
+			return best && { spot: best, cost: least };
 		};
 		/** Who takes a turn at this size. */
-		const settle = (k: number, cssW: number, cssH: number, up: boolean, off: Box[]): Cast | null => {
+		const settle = (k: number, cssW: number, cssH: number, up: boolean, off: Box[], panel: Box | null): Cast | null => {
 			const f = fonts();
-			for (const short of look === 'j6b' ? [false, true] : [false])
-				for (const m of TURNS[k].who) {
-					const spot = spotOf(k, m, cssW, cssH, up, off, f, short);
-					if (spot) return { m, spot, short };
+			// the first who can, unless the words would stand far off and the next has them nearer; the card without its
+			// scale (the panel has one) where that is what brings it near
+			let best: Cast | null = null;
+			let least = Infinity;
+			for (const [n, m] of TURNS[k].who.entries())
+				for (const short of look === 'j6b' ? [false, true] : [false]) {
+					const at = spotOf(k, m, cssW, cssH, up, off, f, short, panel);
+					const cost = at ? at.cost + (short ? 80 : 0) + 70 * n : Infinity;
+					if (!at || cost >= least) continue;
+					least = cost;
+					best = { m, spot: at.spot, short };
 				}
-			return null;
+			return best;
 		};
 		// The words are drawn, so the face they are set in is asked for by them (it comes in pieces, by the letters),
 		// in both languages at once: nothing on the page may have asked for these letters. What was measured and drawn
@@ -927,6 +990,7 @@ const make = (look: J6) => ({
 					const r = el?.getBoundingClientRect();
 					return r && r.width && r.height ? [r.left - org.left, r.top - org.top, r.right - org.left, r.bottom - org.top] : null;
 				};
+				const panel = up ? null : rel((gl.canvas as HTMLCanvasElement).closest('.scene')?.querySelector('.j6'));
 				const head = up ? null : document.querySelector('h1.t-page');
 				const copy = up ? [] : [rel(head), rel(head?.nextElementSibling)].filter((b) => b !== null);
 				const around: Box | null = copy.length ? [Math.min(...copy.map((b) => b[0])), Math.min(...copy.map((b) => b[1])), Math.max(...copy.map((b) => b[2])), Math.max(...copy.map((b) => b[3]))] : null;
@@ -945,7 +1009,7 @@ const make = (look: J6) => ({
 				/** A turn, if someone can take it: their place found the first time it comes. */
 				const taker = (k: number) => {
 					if (k < 0) return -1;
-					if (cast[k] === undefined) cast[k] = settle(k, cssW, cssH, up, kept());
+					if (cast[k] === undefined) cast[k] = settle(k, cssW, cssH, up, kept(), panel);
 					return cast[k] ? k : -1;
 				};
 				// (the page's words fade as it scrolls, their shade with them; with the panel moved by the address
@@ -1034,21 +1098,10 @@ const make = (look: J6) => ({
 				});
 				gl.uniform1fv(u('uSeen'), seen);
 				gl.uniform2f(u('uStay'), ease(stay.sun), ease(stay.slot));
-				const under = shownNow && how === 'slot' ? MARKS[shownNow.m] : null;
-				const panel = up ? null : rel((gl.canvas as HTMLCanvasElement).closest('.scene')?.querySelector('.j6'));
-				if (under?.air) {
-					const b = markAt(shownNow!.m, step);
-					const [x, y] = [l.X(b[4]), l.Y(b[1]) - 2];
-					const over = l.Y(under.air[1]);
-					let from = under.air;
-					if (panel && over > panel[1] - CLEAR && over < panel[3] && x > panel[0] && l.X(from[0]) < panel[2]) {
-						// (it would run behind the page's panel: it leaves the slot a little nearer, and runs over it)
-						const k = (VANISH[1] - l.y(panel[1] - CLEAR)) / (VANISH[1] - from[1]);
-						if (k < NEARER) from = [VANISH[0] + k * (from[0] - VANISH[0]), VANISH[1] + k * (from[1] - VANISH[1])];
-					}
-					const top = l.Y(from[1]);
-					airOf = [l.X(from[0]) * ratio, top * ratio, x * ratio, y * ratio];
-					sink = [clamp((over - top) / Math.max(y - top, 1), 0, 0.9), BEND[from === under.air ? 0 : 1]];
+				const wind = shownNow && how === 'slot' ? airTo(shownNow.m, markAt(shownNow.m, step), l, panel) : null;
+				if (wind) {
+					airOf = [wind.from[0] * ratio, wind.from[1] * ratio, wind.to[0] * ratio, wind.to[1] * ratio];
+					sink = [wind.sink, wind.bend];
 				}
 				gl.uniform4fv(u('uAir'), airOf);
 				gl.uniform2f(u('uSink'), ...sink);
@@ -1063,16 +1116,25 @@ const make = (look: J6) => ({
 				if (!now) return;
 				const s = now.spot;
 				gl.uniform4f(u('uAt'), Math.round(s.x * ratio), Math.round(s.y * ratio), Math.round(s.w * ratio), Math.round(s.h * ratio));
-				const q = heart(markAt(now.m, step), l, s);
-				const a = leaves(s, q);
+				const ends = endsOf(now.m, markAt(now.m, step), l);
+				const from = (e: End) => leaves(s, [e.x, e.y]);
+				// (of one who walks, the side of them the words are on, or their head from over it)
+				const facing = (e: End) => {
+					const a = from(e);
+					return -((e.x - a[0]) * e.dx + (e.y - a[1]) * e.dy) / (Math.hypot(e.x - a[0], e.y - a[1]) || 1);
+				};
+				const e = s.line ? ends[s.line.to] : ends.reduce((p, q) => (facing(q) > facing(p) ? q : p));
+				const a = s.line?.from ?? from(e);
+				const into = Math.min(9 * (l.X(1) - l.X(0)) / 1920, 9);
+				const q = [e.x - e.dx * into, e.y - e.dy * into];
 				gl.uniform4f(u('uLead'), a[0] * ratio, a[1] * ratio, q[0] * ratio, q[1] * ratio);
-				const v = Math.round(voteAt(MARKS[now.m].who, step) * 50) / 50;
-				const mark = `${now.m}:${said.turn}:${v}:${lang}:${sized}`;
+				const v = voteAt(MARKS[now.m].who, step);
+				// (drawn again once it reads otherwise, or its place on the scale has moved enough to be seen)
+				const mark = `${now.m}:${said.turn}:${vote1(v)}:${Math.round(v * 50)}:${lang}:${sized}`;
 				if (mark !== painted) {
 					painted = mark;
 					const [cw, ch] = [Math.round(s.w * ratio), Math.round(s.h * ratio)];
-					const exact = typeof PEOPLE[MARKS[now.m].who].met === 'number' ? voteAt(MARKS[now.m].who, step) : v;
-					words.paint(cw, ch, (c) => drawWords(c, look, sayOf(now.m, said.turn)[lang], exact, lang, ratio, s.w, s.h, fonts(), now.short));
+					words.paint(cw, ch, (c) => drawWords(c, look, sayOf(now.m, said.turn)[lang], v, lang, ratio, s.w, s.h, fonts(), now.short));
 				}
 			},
 			reading(l: Lang): Reading {
@@ -1085,7 +1147,7 @@ const make = (look: J6) => ({
 				const votes = PEOPLE.map((_, i) => voteAt(i, step));
 				const ok = votes.filter(within).length;
 				// (the scale's mark comes and goes with the words, not before them)
-				const one = said.a > 0.02 ? castOf(said.turn) : null;
+				const one = said.a > 0 ? castOf(said.turn) : null;
 				const who = one ? MARKS[one.m].who : -1;
 				const v = who >= 0 ? voteAt(who, step) : 0;
 				const office: Office = {
@@ -1096,7 +1158,9 @@ const make = (look: J6) => ({
 					range: [toAxis(-COMFORT), toAxis(COMFORT)],
 					ramp: RAMP_B,
 					dots: votes.map((p) => ({ x: toAxis(p), c: dotB(p) })),
-					marked: who >= 0 ? { x: toAxis(v), c: dotB(v), pmv: signed(v) } : null
+					marked: who >= 0 ? { x: toAxis(v), c: dotB(v), pmv: signed(v), who, a: said.a } : null,
+					key: KEY[l].map((w, i) => ({ c: dotB([-0.9, 0, 0.9][i]), say: w })),
+					said: one ? heard(look, sayOf(one.m, said.turn)[l], v, l) : null
 				};
 				return {
 					title: say.title,
@@ -1122,7 +1186,9 @@ const make = (look: J6) => ({
 				if (drawn) document.fonts?.removeEventListener('loadingdone', facesIn);
 				if (shadeOf) shadeOf.style.opacity = '';
 			},
-			blankWhenLost: true
+			blankWhenLost: true,
+			// (with motion reduced it holds one turn, not the tour: what it says of them is in the panel, to be read out)
+			heldAsStill: true
 		};
 	}
 });

@@ -13,28 +13,35 @@
 	const AXIS = 34;
 	const BAR = 4;
 	/** Each dot's place on the axis: those that would overlap stand one on another, each on its own side of the
-	 *  range's two edges. */
+	 *  range's two edges. In the order they are given in. */
 	const places = $derived.by(() => {
 		const d = 2 * R + 0.6;
 		const [lo, hi] = o.range.map((e) => e * W);
 		const tops = new Map<number, number>();
-		return [...o.dots]
-			.sort((p, q) => Math.abs(p.x - 0.5) - Math.abs(q.x - 0.5))
-			.map((p) => {
-				const x = p.x * W;
-				const [a, b] = x < lo ? [0, Math.floor((lo - R) / d)] : x > hi ? [Math.ceil((hi + R) / d), Math.floor(W / d)] : [Math.ceil((lo + R) / d), Math.floor((hi - R) / d)];
-				const want = Math.min(Math.max(Math.round(x / d), a), b);
-				let bin = want;
-				for (let k = 0; k <= b - a; k++) {
-					const free = [want - k, want + k].find((v) => v >= a && v <= b && (tops.get(v) ?? 0) < 6);
-					if (free === undefined) continue;
-					bin = free;
-					break;
-				}
-				const n = tops.get(bin) ?? 0;
-				tops.set(bin, n + 1);
-				return { x: bin * d, y: AXIS - R - 1.2 - n * d, c: p.c };
-			});
+		const at: { x: number; y: number; c: string }[] = [];
+		const from = (i: number) => Math.abs(o.dots[i].x - 0.5);
+		for (const i of o.dots.map((_, i) => i).sort((p, q) => from(p) - from(q))) {
+			const x = o.dots[i].x * W;
+			const [a, b] = x < lo ? [0, Math.floor((lo - R) / d)] : x > hi ? [Math.ceil((hi + R) / d), Math.floor(W / d)] : [Math.ceil((lo + R) / d), Math.floor((hi - R) / d)];
+			const want = Math.min(Math.max(Math.round(x / d), a), b);
+			let bin = want;
+			for (let k = 0; k <= b - a; k++) {
+				const free = [want - k, want + k].find((v) => v >= a && v <= b && (tops.get(v) ?? 0) < 6);
+				if (free === undefined) continue;
+				bin = free;
+				break;
+			}
+			const n = tops.get(bin) ?? 0;
+			tops.set(bin, n + 1);
+			at[i] = { x: bin * d, y: AXIS - R - 1.2 - n * d, c: o.dots[i].c };
+		}
+		return at;
+	});
+	/** The one shown now, under their own dot; while no one is, where the last one was, unseen. */
+	let last = { x: 0, c: '#fff' };
+	const now = $derived.by(() => {
+		if (o.marked) last = { x: places[o.marked.who].x, c: o.marked.c };
+		return { ...last, a: o.marked?.a ?? 0 };
 	});
 </script>
 
@@ -49,15 +56,18 @@
 		<rect x="0" y={AXIS} width={W} height={BAR} fill="url(#{uid}-r)" />
 		{#each o.range as e, k (k)}<line class="edge" x1={e * W} x2={e * W} y1={AXIS - 3} y2={AXIS + BAR + 3} />{/each}
 		{#each places as p, k (k)}<circle cx={p.x} cy={p.y} r={R} fill={p.c} />{/each}
-		{#if o.marked}<circle class="now" cx={o.marked.x * W} cy={AXIS + BAR / 2} r="4.6" fill={o.marked.c} />{/if}
+		<circle class="now" cx={now.x} cy={AXIS + BAR / 2} r="4.6" fill={now.c} style:opacity={now.a} />
 		<text x="0" y={AXIS + BAR + 14}>{o.words[0]}</text>
 		<text x={W / 2} y={AXIS + BAR + 14} text-anchor="middle">{o.words[1]}</text>
 		<text x={W} y={AXIS + BAR + 14} text-anchor="end">{o.words[2]}</text>
 	</svg>
+	<p class="key" aria-hidden="true">{#each o.key as k (k.say)}<span><i style:background={k.c}></i>{k.say}</span>{/each}</p>
+	{#if o.said}<p class="heard">{o.said}</p>{/if}
 </aside>
 
 <style>
 	.j6 {
+		position: relative;
 		box-sizing: border-box;
 		width: 236px;
 		padding: 10px 12px 9px;
@@ -70,7 +80,6 @@
 		backdrop-filter: blur(14px);
 	}
 	.j6c {
-		position: relative;
 		isolation: isolate;
 	}
 	/* (soft at its edges, even under the words, those in its corners too) */
@@ -113,10 +122,59 @@
 	.now {
 		stroke: #0d1216;
 		stroke-width: 1.4;
+		transition: opacity 0.15s linear;
 	}
 	text {
 		fill: rgb(255 255 255 / 0.88);
 		font-size: 11px;
+	}
+
+	/* what the colours mean, where a short phone has no room for the scale */
+	.key {
+		display: none;
+		gap: 14px;
+		margin: 5px 0 0;
+		font-size: 12px;
+		line-height: 1.3;
+		color: rgb(255 255 255 / 0.88);
+	}
+	.key span {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		white-space: nowrap;
+	}
+	i {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+	}
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 720px), (max-height: 520px) and (orientation: landscape) {
+		.key {
+			display: flex;
+		}
+	}
+	/* what the frame says beside the one shown is drawn: here it is to be read out */
+	.heard {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	/* on a wide frame a quarter larger, its type but a little */
+	@media (min-width: 1200px) and (min-height: 521px) {
+		.j6 {
+			width: 289px;
+		}
+		.ask {
+			font-size: 13.5px;
+		}
+		text {
+			font-size: 9.6px;
+		}
 	}
 
 	/* on an upright phone the panel stands on the slate under the picture */
