@@ -54,8 +54,13 @@
 		letter-spacing: -0.02em;
 		transition: color 0.2s;
 	}
-	a:hover strong {
+	a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		a:hover strong {
+			color: var(--amber);
+		}
 	}
 	a > span {
 		max-width: 76ch;

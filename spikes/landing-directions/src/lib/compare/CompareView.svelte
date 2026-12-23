@@ -18,6 +18,7 @@
 	import { project } from '#lib/board/studies.js';
 	import { ROOT } from '#lib/board-v2/model.js';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
+	import DroppedLine from '#lib/board-v6/DroppedLine.svelte';
 	import { bucketNames } from '#lib/board-v6/facets.js';
 	import { FRAMES, REC, frameStyle, middleOf } from '#lib/board-v6/strip.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -56,7 +57,7 @@
 	const shown = $derived(of.flatMap((slug) => known.get(slug) ?? []));
 	// (once the board has been read: what is discarded is not offered)
 	$effect(() => {
-		if (shown.length || board.mode === 'loading') return;
+		if (shown.length || board.awaited) return;
 		const pair = untrack(() => pairFor(project, kept(from) ? from : undefined, kept));
 		if (pair.length) of = pair;
 	});
@@ -387,9 +388,16 @@
 							</Popover.Trigger>
 							<Popover.Content class="w-[min(380px,calc(100vw-24px))] p-0" align="start">{@render choices(v.slug)}</Popover.Content>
 						</Popover.Root>
-						<p class="text-xs text-muted-foreground tabular-nums">
-							{dayKo(v.made)}{#if v.slug === settled?.slug}{' · '}<span class="font-medium text-brand">정한 시안</span>{/if}{#if b && (v.slug !== settled?.slug || b === 'drop')}{' · '}{bucketNames.study[b]}{/if}
-						</p>
+						<div class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
+							<p>{dayKo(v.made)}{#if v.slug === settled?.slug}{' · '}<span class="font-medium text-brand">정한 시안</span>{/if}{#if b && b !== 'drop' && v.slug !== settled?.slug}{' · '}{bucketNames.study[b]}{/if}</p>
+							<!-- (its button takes no more height than the date it stands beside: the names stay in one line) -->
+							<DroppedLine
+								class="[&>button]:-my-1.5"
+								said={b === 'drop' ? '버린 시안입니다.' : ''}
+								onback={() => void board.send({ op: 'item', id: v.slug, patch: { bucket: null } })}
+								next={() => root?.querySelector<HTMLElement>(`[data-compare="${v.slug}"] [data-name]`)?.focus()}
+							/>
+						</div>
 					</div>
 					<Button variant="ghost" size="icon-sm" class={icon} href="{ROOT}{v.slug}/" target="_blank" rel="noopener" aria-label="{v.label} 직접 열기" title="직접 열기"><ExternalLink /></Button>
 					{#if shown.length > 1}<Button variant="ghost" size="icon-sm" class={icon} onclick={() => drop(v.slug)} aria-label="{v.label} 비교에서 빼기" title="비교에서 빼기" data-take-out><X /></Button>{/if}

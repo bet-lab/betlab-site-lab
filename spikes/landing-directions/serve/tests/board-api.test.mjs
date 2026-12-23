@@ -98,6 +98,40 @@ test('두 서버가 한 폴더에 저장해도 서로의 것을 덮지 않는다
 	assert.deepEqual(revisions(state), upTo(40));
 });
 
+test('무엇 위에 썼는지 적어 보낸 글은 그 글 위에만 저장한다', async (t) => {
+	const state = folder(t);
+	const base = await serve(t, '--root', build(t), '--state', state);
+	const note = (note, over = {}) => ({ op: 'item', id: 'one', patch: { note }, ...over });
+
+	await saved(base, note('첫 글', { was: null }));
+	await saved(base, note('고친 글', { was: '첫 글' }));
+	// Somebody else's text is there by now: the answer is the board as it is, and nothing is saved.
+	for (const was of ['첫 글', null, '']) {
+		const r = await post(base, note('다른 글', { was }));
+		assert.equal(r.status, 409, String(was));
+		const body = JSON.parse(r.body);
+		assert.ok(body.error);
+		assert.deepEqual(body.state, await read(base));
+		assert.equal(body.state.items.one.note, '고친 글');
+	}
+	// The very text is there already (its first answer was lost, say).
+	assert.equal((await saved(base, note('고친 글', { was: '첫 글' }))).items.one.note, '고친 글');
+	// Without it a note goes over whatever is there.
+	assert.equal((await saved(base, note('덮은 글'))).items.one.note, '덮은 글');
+
+	const { id } = (await saved(base, { op: 'request.add', targets: [], text: '요청' })).requests[0];
+	const words = (text, was) => ({ op: 'request.set', id, patch: { text }, was });
+	assert.equal((await saved(base, words('고친 요청', '요청'))).requests[0].text, '고친 요청');
+	const r = await post(base, words('다른 요청', '요청'));
+	assert.equal(r.status, 409);
+	assert.equal(JSON.parse(r.body).state.requests[0].text, '고친 요청');
+
+	// What was there before is no part of the history.
+	const history = fs.readFileSync(path.join(state, 'sites/demo/board-events.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+	assert.equal(history.length, 6);
+	assert.ok(history.every((e) => !('was' in e)));
+});
+
 test('어긋난 것은 거절하고 아무것도 저장하지 않는다', async (t) => {
 	const state = folder(t);
 	const base = await serve(t, '--root', build(t), '--state', state);
@@ -114,6 +148,10 @@ test('어긋난 것은 거절하고 아무것도 저장하지 않는다', async 
 		{ op: 'item', id: 'one', patch: { like: 2 } },
 		{ op: 'item', id: 'one', patch: { colour: 'red' } },
 		{ op: 'item', id: 'one', patch: { note: 'x'.repeat(4001) } },
+		{ op: 'item', id: 'one', patch: { note: 'x' }, was: 1 },
+		{ op: 'item', id: 'one', patch: { note: 'x' }, was: 'x'.repeat(4001) },
+		{ op: 'item', id: 'one', patch: { bucket: 'drop' }, was: 'x' },
+		{ op: 'request.set', id: 'r1', patch: { status: 'done' }, was: 'x' },
 		{ op: 'request.add', targets: ['a b'], text: '이름이 아님' },
 		{ op: 'request.add', targets: ['one', 'one'], text: '두 번' },
 		{ op: 'request.add', targets: [], text: ' ' },

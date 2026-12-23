@@ -10,6 +10,11 @@
 		"doi": "10.26868/30805880.2026.519"
 	},
 	{
+		"title": "Shifting the control target from space to occupant: Sensing technologies for occupant-centric control",
+		"year": 2025,
+		"url": "https://www.auric.or.kr/User/Rdoc/DocCmag.aspx?returnVal=CMAG&dn=256412"
+	},
+	{
 		"title": "Comparison of pseudo unsteady-state and fully unsteady-state thermal exergy analyses for internally and externally insulated building envelopes",
 		"year": 2024,
 		"doi": "10.69357/asim2024.1360"
@@ -18,6 +23,16 @@
 		"title": "Exergy: A new paradigm for sustainable architecture",
 		"year": 2024,
 		"url": "https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE11973102"
+	},
+	{
+		"title": "Criteria for the real-world performance of machine learning models in building predictive control",
+		"year": 2023,
+		"url": "https://www.auric.or.kr/User/Rdoc/DocCmag.aspx?returnVal=CMAG&dn=247445"
+	},
+	{
+		"title": "Challenges related to data-driven model predictive control of renewable energy systems",
+		"year": 2023,
+		"url": "https://www.dbpia.co.kr/journal/articleDetail?nodeId=NODE11202425"
 	},
 	{
 		"title": "Implementation of Bayesian modeling in wind environment assessment Part 1: Probabilistic modeling of daily maximum mean wind speed and direction",
@@ -38,6 +53,11 @@
 		"title": "Application of model predictive control to building energy systems with thermal energy storage",
 		"year": 2018,
 		"url": "https://store.accuristech.com/standards/ho-18-c027-application-of-model-predictive-control-to-building-energy-systems-with-thermal-energy-storage?product_id=2016785"
+	},
+	{
+		"title": "Case study of ANN modeling of stratified thermal energy storage and ground source heat pump systems for model predictive control",
+		"year": 2018,
+		"url": "https://cir.nii.ac.jp/crid/2120307889456778112"
 	},
 	{
 		"title": "Application of TPRT (Thermal Performance–Response Test) in a saturated porous formation",
@@ -83,6 +103,11 @@
 		"title": "The effect of natural convection on thermal response test",
 		"year": 2014,
 		"url": "https://store.accuristech.com/standards/se-14-c047-the-effect-of-natural-convection-on-thermal-response-test?product_id=1879356"
+	},
+	{
+		"title": "Operation strategies for an office building integrated with multi-story double skin facades in the heating season",
+		"year": 2011,
+		"url": "https://publications.ibpsa.org/conference/paper/?id=bs2011_1623"
 	},
 	{
 		"title": "The climatic potential for a double skin facade integrated with cross ventilation",

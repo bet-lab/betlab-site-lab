@@ -11,7 +11,7 @@
 	import { t } from '#lib/site/copy.js';
 	import Mail from '#lib/site/Mail.svelte';
 	import { areasOf, coauthorsOf, worksBy, type Person } from '#lib/site/people.js';
-	import { topics, topicsOf } from '#lib/site/topics.js';
+	import { topics } from '#lib/site/topics.js';
 	import { linkOf } from '#lib/site/works.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
@@ -28,6 +28,7 @@
 	import { authorNames, keepUnits, venueName } from '#lib/people-kit/words.js';
 	import Tied from '#lib/people-kit/Tied.svelte';
 	import Parts from '../Parts.svelte';
+	import Signs from '../Signs.svelte';
 	import { titleParts, venueParts } from '../paper.js';
 	import { frame } from './frame/frame.js';
 	import { HERE as here, PREFIX as prefix } from './here.js';
@@ -50,7 +51,6 @@
 	const aside = $derived(
 		faculty ? Boolean(standing.affiliation || p.email) : Boolean(p.interest || areas.length || coauthors.length)
 	);
-	const areaName = (id: string) => topics.find((x) => x.id === id)?.name ?? '';
 </script>
 
 <svelte:head>
@@ -171,12 +171,9 @@
 							<p class="yr" data-year={y.year}>{y.year}</p>
 							<ul>
 								{#each y.items as w (keyOf(w))}
-									{@const ids = topicsOf(w)}
 									{@const href = linkOf(w)}
 									<li class="row" lang="en">
-										<span class="signs" role={ids.length ? 'img' : undefined} aria-label={ids.length ? ids.map(areaName).join(', ') : undefined}>
-											{#each ids as id (id)}<AreaMark area={id} />{/each}
-										</span>
+										<div class="signs"><Signs work={w} /></div>
 										{#if href}
 											<a class="title" {href} rel="external"><Parts parts={titleParts(keepUnits(w.title), lang)} /></a>
 										{:else}
@@ -419,8 +416,9 @@
 	}
 	/* a paper: its signs, its title, and who wrote it and where it appeared beside the title */
 	.row {
+		position: relative;
 		display: grid;
-		grid-template-columns: 33px minmax(0, 1.12fr) minmax(0, 1fr);
+		grid-template-columns: 74px minmax(0, 1.12fr) minmax(0, 1fr);
 		gap: 6px var(--gap);
 		padding: 18px 0 20px;
 	}
@@ -428,14 +426,7 @@
 		border-top: 1px dotted var(--rule-2);
 	}
 	.signs {
-		display: grid;
-		align-content: start;
-		gap: 8px;
 		padding-top: 3px;
-	}
-	.signs :global(.mark) {
-		width: 33px;
-		height: 22px;
 	}
 	.title {
 		display: block;
@@ -452,6 +443,8 @@
 		text-decoration-color: transparent;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
+		/* the names the keyboard brings up under it (Signs) are in the window too */
+		scroll-margin-bottom: 144px;
 		transition:
 			color 0.2s,
 			text-decoration-color 0.2s;
@@ -483,7 +476,11 @@
 	/* where the list is too narrow for two text columns, who and where go under the title */
 	@container pubs (width < 1040px) {
 		.row {
-			grid-template-columns: 33px minmax(0, 1fr);
+			grid-template-columns: 74px minmax(0, 1fr);
+		}
+		/* the signs stand beside both, so that two of them, one over the other, do not push the authors off the title */
+		.signs {
+			grid-row: 1 / span 2;
 		}
 		.meta {
 			grid-column: 2;
@@ -498,12 +495,13 @@
 		}
 		.row {
 			grid-template-columns: 1fr;
-			padding-top: 12px;
+			padding-top: 20px;
 		}
 		.signs {
-			grid-auto-flow: column;
-			justify-content: start;
-			gap: 10px;
+			--signs-flow: column;
+			--signs-gap: 10px;
+			--signs-none: none;
+			grid-row: auto;
 			padding-top: 0;
 		}
 		.signs:empty {

@@ -2,10 +2,12 @@
 	// A shadcn Textarea that is a view of the draft kept for `draftKey` (board/drafts.svelte.ts):
 	// typing is saved 0.6 s after it stops and on leaving the field, a failed save keeps the text
 	// and is retried, and a field that was only focused writes nothing. Esc saves and leaves the field
-	// for what the note is about, never the panel it is in.
+	// for what the note is about, never the panel it is in. Another text saved for the same thing
+	// meanwhile (elsewhere) stands under the field, and the person says which stays (NoteClash).
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { cn } from '#lib/utils.js';
-	import { draftText, flushDraft, typeDraft } from '../board/drafts.svelte.js';
+	import { draftText, flushDraft, showField, typeDraft } from '../board/drafts.svelte.js';
+	import NoteClash from './NoteClash.svelte';
 
 	type Props = {
 		value: string;
@@ -32,6 +34,8 @@
 	// focused (a sheet closing, the selection cleared) its blur fires after its props are gone,
 	// and the flush must still go to the target the text was typed for.
 	let editingKey = '';
+	let field = $state<HTMLTextAreaElement | null>(null);
+	$effect(() => showField(draftKey));
 
 	function onEscape(e: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) {
 		if (e.key !== 'Escape') return;
@@ -50,6 +54,7 @@
 </script>
 
 <Textarea
+	bind:ref={() => field, (el) => (field = el as HTMLTextAreaElement | null)}
 	aria-label={label}
 	data-note
 	{placeholder}
@@ -67,3 +72,4 @@
 		editingKey = '';
 	}}
 />
+<NoteClash {draftKey} {maxlength} onsettled={() => field?.focus()} />

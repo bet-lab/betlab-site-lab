@@ -64,6 +64,12 @@ export function familiesOf(project: BoardProject): Family[] {
 	return f;
 }
 
+/** A study in one line, under the name the 시안 tab has it by: "E1 v3 점이 하는 일". */
+export function studyName(project: BoardProject, slug: string): string {
+	const f = familiesOf(project).find((x) => x.versions.some((v) => v.slug === slug));
+	return f ? `${f.versions.find((v) => v.slug === slug)!.label} ${f.title}` : slug;
+}
+
 /** The families with only the versions that `ok` lets stand. */
 export function standing(families: Family[], ok: (v: Version) => boolean): Family[] {
 	return inOrder(families.map((f) => ({ ...f, versions: f.versions.filter(ok) })).filter((f) => f.versions.length));

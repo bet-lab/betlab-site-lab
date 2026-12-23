@@ -2,7 +2,7 @@
 // names, Back closes what was opened last, and the keyboard has a way out.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, sleep, until } from './lib.mjs';
+import { BOARD, harness, hide, keptTab, sleep, turn, until } from './lib.mjs';
 
 const API = '**/sites/betlab/api/board';
 const query = (page) => page.evaluate(() => decodeURIComponent(location.search));
@@ -61,7 +61,10 @@ async function holdReads(page) {
 	});
 	return reads;
 }
-const failed = (page) => page.getByText('서버에 닿지 않아').waitFor();
+/** The line that says a note is not saved yet. */
+const failed = (page) => page.locator('[data-save-notes]').waitFor();
+/** Of the note's two texts, the one in its field is to stay. */
+const keepMine = (page) => page.locator('[data-note-clash] [data-keep="mine"]').click();
 /** The page reads the board again now, not at its next turn. The page has taken it once something of it shows. */
 const readAgain = (page) =>
 	Promise.all([
@@ -69,31 +72,6 @@ const readAgain = (page) =>
 		page.evaluate(() => void dispatchEvent(new Event('focus')))
 	]);
 const liked = (page) => page.getByRole('button', { name: /^좋아요/, pressed: true }).first();
-/** Another tab or app in front of the page, or the page back in front. */
-const turn = (page, to) =>
-	page.evaluate((to) => {
-		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => to });
-		document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-	}, to);
-const hide = (page) => turn(page, 'hidden');
-/**
- * A tab the browser can keep when it is left, and bring back (Back). The engines here do not do that themselves: the
- * page gets the events of it, and does not hear in between what other pages keep.
- */
-async function keptTab(context) {
-	const page = await context.newPage();
-	await page.addInitScript(() => addEventListener('storage', (e) => window.left && e.stopImmediatePropagation(), true));
-	const goes = (left) =>
-		page.evaluate((left) => {
-			window.left = left;
-			dispatchEvent(new PageTransitionEvent(left ? 'pagehide' : 'pageshow', { persisted: true }));
-		}, left);
-	return {
-		page,
-		leave: () => goes(true).then(() => hide(page)),
-		comeBack: () => turn(page, 'visible').then(() => goes(false))
-	};
-}
 const noteOf = async (server, id) => (await server.read()).items[id]?.note;
 
 export function boardTests(engine) {
@@ -119,7 +97,7 @@ export function boardTests(engine) {
 			// A save that fails keeps it.
 			await failSaves(page);
 			await page.getByRole('button', { name: '보내기' }).click();
-			await page.getByText('저장하지 못했습니다').waitFor();
+			await page.getByText('보내지 못했습니다').waitFor();
 			assert.equal(await requestText(page).inputValue(), '글자를 더 크게');
 			await page.unroute(API);
 			await page.getByRole('button', { name: '보내기' }).click();
@@ -165,16 +143,20 @@ export function boardTests(engine) {
 
 		it('request text: one that arrived without its answer is emptied when the page opens', async ({ go, server }) => {
 			const page = await go('?v=studies');
+			// (nor can the board be read then, which would say so)
+			let away = false;
 			await page.route(API, async (r) => {
-				if (!isSave(r.request())) return r.continue();
+				if (!isSave(r.request())) return away ? r.abort() : r.continue();
+				away = true;
 				await r.fetch();
 				await r.abort();
 			});
 			await requests(page).click();
 			await requestText(page).fill('닿은 요청\n');
 			await page.getByRole('button', { name: '보내기' }).click();
-			await failed(page);
+			await page.getByText('보내지 못했습니다').waitFor();
 			assert.equal(await requestText(page).inputValue(), '닿은 요청\n');
+			away = false;
 			for (let i = 0; i < 2; i++) {
 				await go('?v=studies', page);
 				await requests(page).click();
@@ -358,18 +340,16 @@ export function boardTests(engine) {
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'quick note');
 		});
 
-		it('note: hidden (another tab or app), it is saved without waiting', async ({ go, server }) => {
-			const page = await go('?v=library&sel=e1-points:1');
-			await note(page).click();
-			// Typed and hidden in one turn, so only the hiding can have sent it.
-			const sent = page.waitForRequest(isSave, { timeout: 400 });
-			await note(page).evaluate((t) => {
-				t.value = 'hidden note';
-				t.dispatchEvent(new InputEvent('input', { bubbles: true }));
-				Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
-				document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
-			});
-			await sent;
+		it('note: hidden (another tab or app), it is saved without waiting', async ({ context, go, server }) => {
+			const page = await context.newPage();
+			await page.clock.install();
+			await go('?v=library&sel=e1-points:1', page);
+			// (its clock stands, and with it what waits before it saves: only the hiding can send it)
+			await page.clock.pauseAt(Date.now() + 60_000);
+			await note(page).fill('hidden note');
+			await sleep(100);
+			assert.equal(await noteOf(server, 'e1-points:1'), undefined);
+			await hide(page);
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'hidden note');
 		});
 
@@ -378,7 +358,7 @@ export function boardTests(engine) {
 			const page = await go('?v=library&sel=e1-points:1');
 			await server.down();
 			await note(page).fill('unsaved');
-			await page.getByText('서버에 닿지 않아').waitFor();
+			await failed(page);
 			await page.close({ runBeforeUnload: true });
 			await sleep(200);
 			await server.up();
@@ -392,11 +372,11 @@ export function boardTests(engine) {
 			await until('the later note shows', async () => (await note(again).inputValue()) === 'later');
 		});
 
-		it('note: one kept while the server changed is shown, and saved only when edited', async ({ go, server }) => {
+		it('note: one kept while the server changed is shown, and saved only once it is said to stay', async ({ go, server }) => {
 			const page = await go('?v=library&sel=e1-points:1');
 			await server.down();
 			await note(page).fill('mine');
-			await page.getByText('서버에 닿지 않아').waitFor();
+			await failed(page);
 			await page.close({ runBeforeUnload: true });
 			await sleep(200);
 			await server.up();
@@ -409,7 +389,10 @@ export function boardTests(engine) {
 			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
 			await note(again).press('End');
 			await again.keyboard.type('!');
-			await until('the edit is saved', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
+			await sleep(1000);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
+			await keepMine(again);
+			await until('it is saved', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
 		});
 
 		it('note: another tab’s newer text outlives this one’s save', async ({ go, server }) => {
@@ -433,9 +416,8 @@ export function boardTests(engine) {
 			// It was typed without seeing the first.
 			await sleep(700);
 			assert.equal(await noteOf(server, 'e1-points:1'), 'first');
-			await note(again).press('End');
-			await again.keyboard.type('!');
-			await until('the edit is saved', async () => (await noteOf(server, 'e1-points:1')) === 'second!');
+			await keepMine(again);
+			await until('once said to stay, it is saved', async () => (await noteOf(server, 'e1-points:1')) === 'second');
 		});
 
 		it('note: one that failed is not sent again over what someone else wrote since', async ({ go, server }) => {
@@ -489,7 +471,8 @@ export function boardTests(engine) {
 			assert.equal(await note(page).inputValue(), 'mine');
 			await note(page).press('End');
 			await page.keyboard.type('!');
-			await until('typed on, it is saved', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
+			await keepMine(page);
+			await until('once said to stay, it is saved', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
 		});
 
 		it('note: one in line that another tab has gone on with is not sent', async ({ go, server }) => {
@@ -550,7 +533,7 @@ export function boardTests(engine) {
 			assert.equal(await note(page).inputValue(), 'mine');
 		});
 
-		it('note: typed on over what somebody else wrote, it is saved, also when another tab could not save it before', async ({ context, go, server }) => {
+		it('note: said to stay over what somebody else wrote, it is saved, also when another tab could not save it before', async ({ context, go, server }) => {
 			const page = await context.newPage();
 			await page.clock.install();
 			await go('?v=library&sel=e1-points:1', page);
@@ -566,6 +549,7 @@ export function boardTests(engine) {
 			await note(page).press('End');
 			await page.keyboard.type('!');
 			await page.clock.resume();
+			await keepMine(page);
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
 		});
 
@@ -682,6 +666,7 @@ export function boardTests(engine) {
 				const [here, there] = where === 'the other' ? [other, page] : [page, other];
 				await note(here).press('End');
 				await here.keyboard.type(' and theirs');
+				await keepMine(here);
 				await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'mine and theirs');
 				await readAgain(there);
 				await until('the tab beside it shows it finished', async () => (await note(there).inputValue()) === 'mine and theirs');
@@ -907,23 +892,29 @@ export function boardTests(engine) {
 			await until('what is typed on is saved', async () => (await saved()) === 'one two three');
 		});
 
-		it('note: typed before the server could be read, it is kept, and saved where nobody wrote', async ({ context, go, server }) => {
-			const page = await context.newPage();
-			await page.route(API, (r) => r.fulfill({ status: 503 }));
+		it('note: typed on a page brought back, before the server could be read, it is kept, and saved where nobody wrote', async ({ context, go, server }) => {
+			const { page, leave, comeBack } = await keptTab(context);
 			await go('?v=library&sel=e1-points:1', page);
-			await note(page).fill('early');
-			await page.close({ runBeforeUnload: true });
-			const again = await go('?v=library&sel=e1-points:1');
+			const typed = async (id, text) => {
+				await page.locator(`[data-tile="${id}"]`).click();
+				await leave();
+				await page.route(API, (r) => r.fulfill({ status: 503 }));
+				await comeBack();
+				await note(page).fill(text);
+				await note(page).blur();
+				await sleep(300);
+				await page.unroute(API);
+			};
+			await typed('e1-points:1', 'early');
+			assert.equal(await noteOf(server, 'e1-points:1'), undefined);
+			await readAgain(page);
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'early');
-			// Typed over a field that was only empty because nothing had been read.
+			// Typed over a field that was only empty because nothing had been read since.
 			await server.post({ op: 'item', id: 'e1-points:2', patch: { note: 'theirs' } });
-			await again.route(API, (r) => r.fulfill({ status: 503 }));
-			await go('?v=library&sel=e1-points:2', again);
-			await note(again).fill('blind');
-			await again.unroute(API);
-			await readAgain(again);
+			await typed('e1-points:2', 'blind');
+			await readAgain(page);
 			await sleep(1000);
-			assert.equal(await note(again).inputValue(), 'blind');
+			assert.equal(await note(page).inputValue(), 'blind');
 			assert.equal(await noteOf(server, 'e1-points:2'), 'theirs');
 		});
 

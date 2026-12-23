@@ -683,6 +683,13 @@
 	.item.on {
 		color: var(--ink);
 	}
+	/* a name that leads to its page answers the mouse as every link does; one that opens a panel takes the sign of
+	   the open name instead */
+	@media (hover: hover) {
+		a.item:not([aria-current='page']):hover {
+			color: var(--amber);
+		}
+	}
 	/* where the reader is: a fine dotted line under the name */
 	.item::after {
 		content: '';
@@ -717,7 +724,6 @@
 		color: var(--ink-3);
 		transition: color 0.2s;
 	}
-	.lang:hover,
 	:global(html[data-e1v3-theme='light']) .lang {
 		color: var(--ink);
 	}
@@ -733,9 +739,17 @@
 		transition: color 0.2s;
 	}
 	/* lit on the light ground (read from the document, so it is right before the page comes alive) */
-	.tone:hover,
 	:global(html[data-e1v3-theme='light']) .tone {
 		color: var(--ink);
+	}
+	/* both switches answer the mouse as the links do, on either ground */
+	@media (hover: hover) {
+		.lang:hover,
+		.tone:hover,
+		:global(html[data-e1v3-theme='light']) .lang:hover,
+		:global(html[data-e1v3-theme='light']) .tone:hover {
+			color: var(--amber);
+		}
 	}
 	/* it shows the ground: the moon at night, the sun by day (read from the document too) */
 	.tone .sun,
@@ -757,11 +771,10 @@
 		color: var(--ink);
 		transition: color 0.2s;
 	}
-	.contact:hover {
-		color: var(--amber);
-	}
-	.contact.on {
-		color: var(--ink);
+	@media (hover: hover) {
+		.contact:not([aria-current='page']):not([aria-expanded='true']):hover {
+			color: var(--amber);
+		}
 	}
 	/* the names' own sign of what is open */
 	.contact::after {
@@ -794,16 +807,23 @@
 	.cpanel a + a {
 		border-top: 1px dotted var(--rule);
 	}
-	.cpanel a:hover {
-		background: var(--bg-3);
+	@media (hover: hover) {
+		.cpanel a:hover {
+			background: var(--bg-3);
+		}
 	}
 	.cpanel strong {
 		display: block;
 		font-size: 16px;
 		font-weight: 560;
 	}
-	.cpanel a:hover strong {
+	.cpanel a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.cpanel a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.cpanel span {
 		display: block;
@@ -860,8 +880,8 @@
 		text-wrap: balance;
 	}
 	.intro .link {
+		--at-rest: var(--ink-2);
 		font-size: 15px;
-		color: var(--ink-2);
 	}
 	.areas {
 		display: grid;
@@ -887,10 +907,15 @@
 			opacity 0.3s,
 			transform 0.6s var(--ease);
 	}
-	.areas a:hover img,
 	.areas a:focus-visible img {
 		opacity: 1;
 		transform: scale(1.035);
+	}
+	@media (hover: hover) {
+		.areas a:hover img {
+			opacity: 1;
+			transform: scale(1.035);
+		}
 	}
 	.areas strong {
 		display: block;
@@ -901,8 +926,13 @@
 		letter-spacing: -0.008em;
 		text-wrap: balance;
 	}
-	.areas a:hover strong {
+	.areas a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.areas a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.areas em {
 		display: block;
@@ -946,9 +976,15 @@
 		letter-spacing: -0.01em;
 		transition: color 0.2s;
 	}
-	.kinds a:hover strong,
-	.tools a:hover strong {
+	.kinds a:active strong,
+	.tools a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.kinds a:hover strong,
+		.tools a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.when {
 		display: block;
@@ -1072,7 +1108,7 @@
 		margin-left: -0.03em;
 	}
 	@media (hover: hover) {
-		.name:hover {
+		.name:not([aria-current='page']):hover {
 			color: var(--amber);
 		}
 	}
