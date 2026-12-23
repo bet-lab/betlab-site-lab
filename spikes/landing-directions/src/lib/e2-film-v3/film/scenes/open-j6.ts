@@ -26,7 +26,7 @@
 // another, the picture (1920 × 680), the people's matte at the same size, and two rows of two panels at half of
 // it: each one's PMV (0.5 + PMV / 6) and who they are (the people of the tour and all who walk, by level), both
 // carried past the body's edge so that only the matte draws that edge; how far a pixel is hair, and how far it is
-// skin. `-k.png` holds the loop's first frame as numbers, two pictures one under the other: the matte, whose place
+// skin. `-c.png` holds where the low sun falls in the room and where the ceiling's slot is. `-k.png` holds the loop's first frame as numbers, two pictures one under the other: the matte, whose place
 // it is among those who sit, and among all (by NUM levels a person); hair, skin and the PMV.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
@@ -99,6 +99,8 @@ const DIM = 0.76;
 const FAINT = 0.55;
 /** How much of someone's width the frame is to show for them to take their colour (from none of it to all). */
 const SHOWN = [0.5, 0.62] as const;
+/** The turns that tell of the sun: it stays on the floor and the desks. */
+const BY_SUN = ['sun', 'most'];
 /** Seconds: the light passing from one person to the next, and going from the last before a seam; the colour coming
  *  over the room, and leaving it. */
 const PASS = 0.5;
@@ -325,6 +327,7 @@ const STOPS_N = LAB.length;
 
 const shaderOf = (look: J6) => `${HEAD}
 uniform sampler2D uKeep; // the loop's first frame as numbers. Above, red: the people's matte, green: whose place it is among those who sit, blue: among all; under it hair, skin, the PMV
+uniform sampler2D uCause; // over the wide photograph, red: where the low sun falls in the room, green: the ceiling's slot
 uniform sampler2D uWords; // the words (premultiplied)
 uniform float uOn;    // how far the colour has first come over the room (0 the bare film … 1)
 uniform float uRoom;  // how far the room has its light and colour back (0 dark round one person … 1)
@@ -333,6 +336,11 @@ uniform vec4 uPick;   // the one shown and the one before: who, and how much of 
 uniform vec4 uAt;     // the words' box on the canvas: left, top, width, height (device px)
 uniform float uSay;   // how far they are in
 uniform vec4 uLead;   // the line from the words to the person (device px)
+uniform vec2 uStay;   // how far the sun on the room, and the slot, keep their light while the room is dark
+uniform vec4 uAir;    // the slot's air: where it comes out, and the crown of the one it falls on (device px)
+uniform vec2 uSink;   // how far down that way the ceiling itself runs from the one to over the other (of the height between them), and how squarely the air turns down there (2: a round quarter)
+uniform float uWind;  // how far it is seen
+uniform vec4 uPanel;  // the page's panel over the frame (device px): the air is faint behind it
 uniform vec4 uCopy;   // the page's headline and its line (device px; no width: none over the frame)
 uniform float uShade; // how far those are there
 uniform float uSeen[${PEOPLE.length + 1}]; // by row (from 1): how far the frame shows enough of someone for their colour to be read
@@ -429,6 +437,31 @@ vec3 veil(vec3 c, float fy) {
 	c = mix(c, slate, 0.4 * clamp((y - 0.78) / 0.22, 0.0, 1.0));
 	return mix(c, slate, ramp(y, vec3(0.68, 0.5, 0.0), vec2(0.28, 0.6)));
 }
+// The slot's air, drawn as a few threads: along under the ceiling, and down, spreading, on the one below. Each is a
+// superellipse's quarter from the one point to the other.
+float air(vec2 f) {
+	vec2 v = (f - uAir.xy) / (uAir.zw - uAir.xy);
+	v.y = (v.y - uSink.x * v.x) / (1.0 - uSink.x);
+	float n = uSink.y;
+	float x = max(v.x, 0.0), z = max(1.0 - v.y, 0.0);
+	float r = pow(pow(x, n) + pow(z, n) + 1e-6, 1.0 / n);
+	float px = max(length(vec2(dFdx(r), dFdy(r))), 1e-6);
+	float s = atan(x, z) / 1.5707963;
+	float wide_ = mix(0.012, 0.115, smoothstep(0.0, 1.0, s));
+	float sum = 0.0;
+	for (int i = 0; i < ${THREADS}; i++) {
+		float k = float(i);
+		float a = hash(vec2(k, 3.7)), b = hash(vec2(k, 9.1));
+		float at = 1.0 + wide_ * ((k + 0.5 * a) / ${((THREADS - 1) / 2).toFixed(1)} - 1.0) + 0.012 * s * sin(5.0 * s + 0.7 * uTime + 6.28 * b);
+		float d = abs(r - at) / px / uDpr;
+		// (a slow swell runs down each, none in step with the next)
+		float go = 0.5 + 0.5 * sin(6.2831853 * (1.3 * s - 0.32 * uTime + a));
+		sum += (1.0 - smoothstep(0.25, 0.95, d)) * mix(0.28, 1.0, go * go) * smoothstep(0.0, 0.1 + 0.1 * b, s) * smoothstep(0.01, 0.06 + 0.07 * a, z);
+	}
+	vec2 out_ = max(max(uPanel.xy - f, f - uPanel.zw), 0.0) / uDpr;
+	float clear_ = uPanel.z > uPanel.x ? mix(0.34, 1.0, smoothstep(0.0, 8.0, length(out_))) : 1.0;
+	return min(sum, 1.0) * clear_ * step(-0.2, v.y) * step(-0.05, v.x);
+}
 float boxAt(vec2 f, vec4 b, float r) {
 	vec2 h = 0.5 * b.zw;
 	vec2 d = abs(f - b.xy - h) - h + r;
@@ -462,7 +495,9 @@ void main() {
 	m = smoothstep(0.1, 0.9, m) * d.r;
 	float one = m > 0.002 ? clamp(dot(ones(q), uPick.yw), 0.0, 1.0) : 0.0;
 	float dim = mix(1.0, DIM, uDark);
-	c *= dim;
+	// (what the turn tells of keeps its light too: the sun on the floor and the desks, the slot in the ceiling)
+	float here = mix(dim, 1.0, min(dot(texture(uCause, wide(p)).rg, uStay), 1.0));
+	c *= here;
 	float amt = 0.0;
 	if (m > 0.002) {
 		// the colour comes over the room along a line, and goes back along it as the room darkens
@@ -520,9 +555,10 @@ void main() {
 		vec3 w = toSrgb(labToLin(lab * up));
 		them = mix(them, mix(w, t, out_), amt);
 		// the room round the one shown is dark; they keep its light
-		c = mix(c, mix(room * dim, them * mix(dim, 1.0, one), m), clamp(1.6 * max(amt, one), 0.0, 1.0));
+		c = mix(c, mix(room * here, them * mix(dim, 1.0, one), m), clamp(1.6 * max(amt, one), 0.0, 1.0));
 		amt *= m;
 	}
+	if (uWind > 0.001) c = mix(c, vec3(0.80, 0.91, 1.0), 0.7 * uWind * air(f) * (1.0 - m));
 	c *= uBreath;
 	c *= 1.0 - 0.34 * uShade * pool(f);
 	c = veil(c, f.y);
@@ -575,6 +611,15 @@ const GLASS = `float e = boxAt(f, uAt, 5.0 * uDpr);
 /** j6c: no plate, a soft shade the words are read on. */
 const SHADE = `float e = boxAt(f, uAt, 0.5 * uAt.w) / uDpr;
 		c *= 1.0 - 0.5 * (1.0 - smoothstep(-9.0, 16.0, e)) * uSay;`;
+/** The slot's air: how squarely it turns from the ceiling down (2 a round quarter, more a squarer one; the second
+ *  where it is to keep over the page's panel), and how many threads it is drawn in. */
+const BEND = [2.6, 5] as const;
+const THREADS = 10;
+/** Where the slot's two edges meet (of the wide photograph), how much nearer than over the one it falls on the air may
+ *  leave it, and how far over the page's panel it then runs (CSS px). */
+const VANISH = [1498.6 / 1920, 394 / 1080] as const;
+const NEARER = 1.5;
+const CLEAR = 38;
 const shaders: Partial<Record<J6, string>> = {};
 
 // ------------------------------------------------------------------------------------------------- where words stand
@@ -662,7 +707,7 @@ const make = (look: J6) => ({
 	get frag() {
 		return (shaders[look] ||= shaderOf(look));
 	},
-	more: { uKeep: 'k.png' } as Record<string, string>,
+	more: { uKeep: 'k.png', uCause: 'c.png' } as Record<string, string>,
 	own: {
 		stem: 'own/open-j6',
 		// (set to the right of the middle, so that a frame narrower than the photograph keeps both the desks in
@@ -702,7 +747,11 @@ const make = (look: J6) => ({
 		const pick = { id: 0, w: 0, id0: 0, w0: 0, turn: -1 };
 		let dark = 0;
 		let lift = 1;
+		// what the room keeps lit for the turn's reason (the sun, the slot), and the slot's air
+		const stay = { sun: 0, slot: 0, wind: 0 };
 		let said = { turn: -1, a: 0 };
+		let airOf = [0, 0, 1, 1];
+		let sink: [number, number] = [0, BEND[0]];
 		const seen = new Float32Array(PEOPLE.length + 1).fill(1);
 		let painted = '';
 
@@ -930,6 +979,7 @@ const make = (look: J6) => ({
 				}
 				const shownNow = castOf(turn);
 				const id = shownNow ? MARKS[shownNow.m].id : 0;
+				const how = shownNow ? MARKS[shownNow.m].how : null;
 				if (still) {
 					pick.id = id;
 					pick.w = id ? 1 : 0;
@@ -937,6 +987,7 @@ const make = (look: J6) => ({
 					dark = id ? 1 : 0;
 					lift = id ? 0 : 1;
 					said = { turn, a: turn >= 0 ? 1 : 0 };
+					[stay.sun, stay.slot, stay.wind] = [+BY_SUN.includes(how ?? ''), +(how === 'slot'), +(how === 'slot')];
 				} else {
 					rest ||= k >= 0;
 					if (turn !== pick.turn) {
@@ -945,6 +996,10 @@ const make = (look: J6) => ({
 					}
 					pick.w = toward(pick.w, id ? 1 : 0, dt / PASS);
 					pick.w0 = toward(pick.w0, 0, dt / (id ? PASS : OUT));
+					stay.sun = toward(stay.sun, how && BY_SUN.includes(how) ? 1 : 0, dt / LEAVE);
+					stay.slot = toward(stay.slot, how === 'slot' ? 1 : 0, dt / LEAVE);
+					// (the air comes a little after the one it falls on is lit, and is gone before the seam)
+					stay.wind = toward(stay.wind, how === 'slot' && pick.w > 0.5 && left > OUT ? 1 : 0, dt / (left > OUT ? 0.9 : OUT));
 					if (id || rest) {
 						dark = toward(dark, id ? 1 : 0, dt / (id ? LEAVE : 0.8));
 						lift = toward(lift, id ? 0 : 1, dt / (id ? LEAVE : COME));
@@ -978,6 +1033,27 @@ const make = (look: J6) => ({
 					seen[i + 1] = clamp((part - SHOWN[0]) / (SHOWN[1] - SHOWN[0])) * clamp(crown / 0.12);
 				});
 				gl.uniform1fv(u('uSeen'), seen);
+				gl.uniform2f(u('uStay'), ease(stay.sun), ease(stay.slot));
+				const under = shownNow && how === 'slot' ? MARKS[shownNow.m] : null;
+				const panel = up ? null : rel((gl.canvas as HTMLCanvasElement).closest('.scene')?.querySelector('.j6'));
+				if (under?.air) {
+					const b = markAt(shownNow!.m, step);
+					const [x, y] = [l.X(b[4]), l.Y(b[1]) - 2];
+					const over = l.Y(under.air[1]);
+					let from = under.air;
+					if (panel && over > panel[1] - CLEAR && over < panel[3] && x > panel[0] && l.X(from[0]) < panel[2]) {
+						// (it would run behind the page's panel: it leaves the slot a little nearer, and runs over it)
+						const k = (VANISH[1] - l.y(panel[1] - CLEAR)) / (VANISH[1] - from[1]);
+						if (k < NEARER) from = [VANISH[0] + k * (from[0] - VANISH[0]), VANISH[1] + k * (from[1] - VANISH[1])];
+					}
+					const top = l.Y(from[1]);
+					airOf = [l.X(from[0]) * ratio, top * ratio, x * ratio, y * ratio];
+					sink = [clamp((over - top) / Math.max(y - top, 1), 0, 0.9), BEND[from === under.air ? 0 : 1]];
+				}
+				gl.uniform4fv(u('uAir'), airOf);
+				gl.uniform2f(u('uSink'), ...sink);
+				gl.uniform1f(u('uWind'), airOf[3] > airOf[1] ? ease(stay.wind) : 0);
+				gl.uniform4fv(u('uPanel'), panel ? panel.map((v) => v * ratio) : [0, 0, 0, 0]);
 				gl.uniform1f(u('uOn'), on);
 				gl.uniform1f(u('uRoom'), lift);
 				gl.uniform1f(u('uDark'), ease(dark));
