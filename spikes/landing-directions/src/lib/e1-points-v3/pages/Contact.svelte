@@ -25,20 +25,25 @@
 
 	// In one column the address ends the page. The style sheet sends it there at once; when the page runs it moves
 	// there in the document too, so it is read where it is seen. It is moved, not drawn again: what has the focus or
-	// is selected in it stays so.
+	// is selected in it stays so. The move waits for the web fonts: while these are on their way the browser keeps what
+	// is being read where it stands, though the rows above it wrap anew, and a part moved meanwhile makes it let go.
 	const oneColumn = new MediaQuery('(max-width: 900px)', false);
 	const whereSeen = (address: HTMLElement) => {
 		const beside = address.parentElement!;
 		const cols = beside.parentElement!;
 		$effect(() => {
 			const place = oneColumn.current ? cols : beside;
-			if (address.parentElement === place) return;
-			const focused = document.activeElement;
-			const chosen = getSelection();
-			const [from, fromAt, to, toAt] = [chosen?.anchorNode, chosen?.anchorOffset, chosen?.focusNode, chosen?.focusOffset];
-			place.append(address);
-			if (focused instanceof HTMLElement && address.contains(focused)) focused.focus({ preventScroll: true });
-			if (from && to && (address.contains(from) || address.contains(to))) chosen?.setBaseAndExtent(from, fromAt!, to, toAt!);
+			let due = true;
+			void document.fonts.ready.then(() => {
+				if (!due || address.parentElement === place) return;
+				const focused = document.activeElement;
+				const chosen = getSelection();
+				const [from, fromAt, to, toAt] = [chosen?.anchorNode, chosen?.anchorOffset, chosen?.focusNode, chosen?.focusOffset];
+				place.append(address);
+				if (focused instanceof HTMLElement && address.contains(focused)) focused.focus({ preventScroll: true });
+				if (from && to && (address.contains(from) || address.contains(to))) chosen?.setBaseAndExtent(from, fromAt!, to, toAt!);
+			});
+			return () => (due = false);
 		});
 	};
 </script>
