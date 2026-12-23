@@ -28,9 +28,9 @@ export const scenesOfAnother: Record<string, { of: string; later?: number }> = {
 /**
  * Scenes that are no element of the board, and the place of each in screens of a 1440×900 window: what stands in a long
  * stretch between a page's elements, or in place of a scene of the version it goes through. A page none of whose scenes is
- * an element gives all of them here, and how long it scrolls. (Measured 2026-12-23 on the served pages.)
+ * an element gives all of them here. (Measured 2026-12-23 on the served pages.)
  */
-export const ownScenes: Record<string, { length?: number; scenes: [title: string, at: number][] }> = {
+export const ownScenes: Record<string, { scenes: [title: string, at: number][] }> = {
 	'c2-editorial': {
 		scenes: [
 			['소개 글 옆의 하루 예측 곡선', 0.9],
@@ -61,7 +61,6 @@ export const ownScenes: Record<string, { length?: number; scenes: [title: string
 		]
 	},
 	'e1-drawn-v2': {
-		length: 19.34,
 		scenes: [
 			['창에 붙인 트레이싱지', 0.2],
 			['종이를 지나 창밖으로', 1.2],
@@ -101,9 +100,11 @@ function partsOf(slug: string): Part[] {
 	return [...own, ...rest];
 }
 
-/** How far its page scrolls, in screens; 0 when nothing says. */
-const lengthOf = (slug: string): number =>
-	of(ownScenes, slug)?.length ?? of(refLength, slug)?.desk ?? of(refLength, of(scenesOfAnother, slug)?.of ?? '')?.desk ?? 0;
+/** How far its page scrolls, in screens: as far as that of the version it goes through until it is measured; 0 when nothing says. */
+export function lengthOf(slug: string): number {
+	const other = of(scenesOfAnother, slug);
+	return of(refLength, slug)?.desk ?? (other ? lengthOf(other.of) : 0);
+}
 
 /**
  * The stretches of its page, over `room` screens long, that no scene of its list stands for. None for a page all of whose
