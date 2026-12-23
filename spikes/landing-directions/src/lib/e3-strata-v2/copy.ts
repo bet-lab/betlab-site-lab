@@ -200,8 +200,8 @@ const PROB = {
 
 const EXERGY = {
 	a: {
-		en: 'A terraced concrete building as night falls. One after another, from the top down, the four concrete bands along its terraces begin to glow red, as if heated through: the top one, electricity, all at once, then heat at 90, 45 and 22 °C, spreading slowly along each band. Each glows as strongly as the share of its energy that is exergy: 100, 22, 11 and 4%. The ground, at the outdoor 10 °C, has 0% and stays dark.',
-		ko: '저녁이 내리는 계단꼴 콘크리트 건물. 테라스를 따라 두른 콘크리트 띠 넷이 속까지 달궈진 듯 위에서부터 하나씩 붉게 빛납니다. 맨 위의 전기는 한 번에 켜지고, 그 아래 90 · 45 · 22 °C의 열은 띠를 따라 천천히 번집니다. 띠의 빛은 그 에너지 가운데 엑서지가 차지하는 몫만큼 셉니다. 위에서부터 100 · 22 · 11 · 4%입니다. 바깥과 온도가 같은 10 °C의 땅은 0%라 어둡습니다.'
+		en: 'A terraced concrete building as night falls. Same energy, less exergy: one after another, from the top down, the four concrete bands along its terraces begin to glow red, as if heated through. The top one, electricity, comes on all at once, then heat at 90, 45 and 22 °C, spreading slowly along each band. Each glows as strongly as the share of its energy that is exergy: 100, 22, 11 and 4%, the last like a dying ember. The base the building stands on, at 10 °C like the air outside, has 0% and stays dark.',
+		ko: '저녁이 내리는 계단꼴 콘크리트 건물. 같은 에너지라도 남은 엑서지는 다릅니다. 테라스를 따라 두른 콘크리트 띠 넷이 속까지 달궈진 듯 위에서부터 하나씩 붉게 빛납니다. 맨 위의 전기는 한 번에 켜지고, 그 아래 90 °C, 45 °C, 22 °C의 열은 띠를 따라 천천히 번집니다. 띠의 빛은 그 에너지 가운데 엑서지가 차지하는 몫만큼 셉니다. 위에서부터 100 · 22 · 11 · 4%이고, 마지막 띠는 꺼져 가는 숯처럼 붉은 기만 남습니다. 건물을 받친 기단은 바깥과 같은 10 °C이고, 0%라 어둡습니다.'
 	}
 } satisfies Partial<Record<Trial, Text>>;
 

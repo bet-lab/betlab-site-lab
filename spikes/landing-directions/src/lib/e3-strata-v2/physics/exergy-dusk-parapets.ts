@@ -20,3 +20,10 @@ export const PARAPETS: Record<FrameId, readonly Parapet[]> = {
 		{ right: [[0.53426, 0.63803], [0.6539, 0.65334], [0.77216, 0.66745], [0.89041, 0.68193], [0.95324, 0.68931], [0.95324, 0.72785], [0.89041, 0.72381], [0.77216, 0.71565], [0.6539, 0.70802], [0.53427, 0.69934]], left: [[0.14629, 0.67528], [0.33565, 0.65683], [0.33565, 0.65763], [0.53426, 0.63823], [0.53427, 0.69918], [0.49306, 0.70257], [0.48935, 0.70288], [0.48935, 0.7017], [0.25741, 0.71464], [0.25741, 0.71503], [0.16481, 0.72058], [0.16481, 0.72079], [0.14629, 0.72083]] }
 	]
 };
+
+/** the concrete the building stands on, a step more that stays dark: the edges of its right face, from its corner to the
+ *  building's end; and how far the grass in front of that lets its words go, as those of the last parapet do */
+export const PLINTH: Record<FrameId, { top: readonly Pt[]; foot: readonly Pt[]; clear: number }> = {
+	L: { top: [[0.6588, 0.8271], [0.9525, 0.8208]], foot: [[0.6588, 0.895], [0.9525, 0.8676]], clear: 0.9365 },
+	V: { top: [[0.6556, 0.7935], [0.9519, 0.7898]], foot: [[0.6556, 0.8453], [0.9519, 0.8327]], clear: 0.934 }
+};
