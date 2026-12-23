@@ -13,6 +13,8 @@ export const say = {
 		en: 'Each area reads one quantity that a building or a city carries.',
 		ko: '분야마다 건물과 도시가 지닌 양 하나를 읽습니다.'
 	},
+	/** the page where one of the two ways to write is chosen */
+	contactLead: { en: 'What is your message about?', ko: '어떤 일로 연락하시나요?' },
 	startFrom: { en: 'Start from a research area', ko: '연구 분야에서 시작하기' },
 	seePeople: { en: 'Meet the people', ko: '구성원 보기' },
 	panelStudy: { en: 'Studying and working in the lab', ko: '연구실에서 공부하고 일하기' },

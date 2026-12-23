@@ -204,6 +204,20 @@
 			c.uniform1i(c.getUniformLocation(prog!, 'uDataBlur'), filmUnit + 1);
 		};
 
+		/** Cover the canvas with the picture (16:9, or the upright cut of it) around its point of interest. */
+		const fit = (c: WebGL2RenderingContext) => {
+			const [w, h] = [c.canvas.width, c.canvas.height];
+			const map = untrack(() => upright) ? untrack(() => def).upright : ([0, 0, 1, 1] as const);
+			const ac = w / h;
+			const ai = (16 / 9) * (map[2] / map[3]);
+			const [fx, fy] = untrack(() => focus);
+			const zw = ac > ai ? [1, ai / ac] : [ac / ai, 1];
+			c.viewport(0, 0, w, h);
+			c.uniform2f(loc.uRes, w, h);
+			c.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy, zw[0], zw[1]);
+			c.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
+		};
+
 		const draw = (now: number) => {
 			raf = 0;
 			if (!gl || !run || !canvas) return;
@@ -214,7 +228,6 @@
 			const moving = !still_.matches;
 			if (moving) clock += dt;
 			const d = untrack(() => def);
-			const up = untrack(() => upright);
 			// The colour follows where the page has asked it to be, no faster than its arrival can be watched.
 			const want = untrack(() => read);
 			if (!moving) shown = want;
@@ -233,16 +246,7 @@
 				}
 			}
 			const clip = filmed && video && video.duration ? video.currentTime / video.duration : moving ? (clock / 5) % 1 : 0;
-			// Cover the canvas with the picture (16:9, or the upright cut of it) around its point of interest.
-			const ac = canvas.width / canvas.height;
-			const map = up ? d.upright : ([0, 0, 1, 1] as const);
-			const ai = (16 / 9) * (map[2] / map[3]);
-			const [fx, fy] = untrack(() => focus);
-			const zw = ac > ai ? [1, ai / ac] : [ac / ai, 1];
-			gl.viewport(0, 0, canvas.width, canvas.height);
-			gl.uniform2f(loc.uRes, canvas.width, canvas.height);
-			gl.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy, zw[0], zw[1]);
-			gl.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
+			fit(gl);
 			gl.uniform2f(loc.uPar, 0, moving ? untrack(() => drift) * 0.004 : 0);
 			gl.uniform1f(loc.uTime, moving ? clock : 6);
 			gl.uniform1f(loc.uClip, clip);
@@ -447,10 +451,13 @@
 					c.uniform1i(c.getUniformLocation(prog!, name), i);
 					return t;
 				};
-				imgs.forEach((img, i) => {
+				for (const [i, img] of imgs.entries()) {
+					// (a large picture takes some hundredths of a second to go up: one to a frame, so the page keeps moving)
+					if (i) await new Promise(requestAnimationFrame);
+					if (mine !== token || c.isContextLost()) return;
 					texture(i, names[i], img);
 					img.src = '';
-				});
+				}
 				filmUnit = names.length;
 				filmTex = texture(filmUnit, 'uVideo', null);
 				const film = filmOf(untrack(() => scene));
@@ -504,12 +511,13 @@
 		far.observe(host);
 		seen.observe(host);
 		const resized = () => {
-			// a canvas given a new size is empty until it is drawn again: that is done here, before the page is shown,
-			// at the moment it last stood at
-			if (size() && drawn && last) {
-				cancelAnimationFrame(raf);
-				draw(last);
-			} else kick();
+			// a canvas given a new size is empty until it is drawn again: the frame it last held is laid on it here, before
+			// the page is shown, from what its program still holds (the model is not asked: no time has passed for it)
+			if (size() && drawn && gl && run) {
+				fit(gl);
+				gl.drawArrays(gl.TRIANGLES, 0, 3);
+			}
+			kick();
 		};
 		const ro = new ResizeObserver(resized);
 		ro.observe(host);

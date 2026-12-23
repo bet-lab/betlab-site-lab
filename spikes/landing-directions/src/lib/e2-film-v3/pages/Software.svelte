@@ -33,8 +33,8 @@
 					<h2 class="t-item">{r.name}</h2>
 					<p>{r.about}</p>
 				</div>
-				<p class="meta" lang="en">
-					<span class="num">{r.language}</span>
+				<p class="meta" class:no-area={areasOfTool(r.name).length === 0} lang="en">
+					<span class="num when-now">{r.language}</span>
 					{#each areasOfTool(r.name) as id (id)}
 						<a class="link area" style:--tone={inkOf(id)} href={site.to(`research/${areaOf(id).slug}/`)}>{areaOf(id).name}</a>
 					{/each}
@@ -47,7 +47,7 @@
 		{/each}
 	</ul>
 
-	<section class="wrap sec" id="datasets">
+	<section class="wrap sec when-now" id="datasets">
 		<div class="sec-head">
 			<h2 class="t-sec">{t.datasets[lang]}</h2>
 		</div>
@@ -62,7 +62,7 @@
 		</ul>
 	</section>
 
-	<p class="wrap org">
+	<p class="wrap org when-now">
 		<a class="link strong" href={lab.github} rel="external">{say.onGithub[lang]}</a>
 	</p>
 </div>
@@ -142,6 +142,15 @@
 	}
 	.org {
 		margin-top: 56px;
+	}
+	/* without boxes (?box=): a tool of no area leaves no empty line, and its links keep their column */
+	:global(:root[data-e2-box]) .no-area {
+		display: none;
+	}
+	@media (min-width: 901px) {
+		:global(:root[data-e2-box]) .go {
+			grid-column: 3;
+		}
 	}
 	@media (max-width: 900px) {
 		.tools li,

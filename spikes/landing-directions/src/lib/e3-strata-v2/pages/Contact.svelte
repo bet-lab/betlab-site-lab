@@ -1,14 +1,17 @@
 <script lang="ts">
 	// One of the two ways to reach the lab. Both pages have the same frame: who the page is for,
 	// what the lab would like to know, and one button that opens a message with its subject set;
-	// beside it, the address. What the left column says is the page's own.
+	// beside it, the address. What the left column says is the page's own. Without boxes (?box=) one fine
+	// line parts what to write from where to reach the lab, and in a narrow window what to write comes
+	// right after the introduction.
 	import Band from '../Band.svelte';
 	import { getSite } from '../context.js';
 	import { say, tie } from '../lines.js';
+	import Reach from '../Reach.svelte';
 	import { studyKo } from '../study.js';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
-	import { contact, news, study } from '#lib/site/facts.js';
+	import { news, study } from '#lib/site/facts.js';
 	import Mail from '#lib/site/Mail.svelte';
 
 	let { way }: { way: Way } = $props();
@@ -27,6 +30,16 @@
 	<title>{way.name} · betlab</title>
 </svelte:head>
 
+{#snippet write()}
+	<h2 class="cap">{t.include[lang]}</h2>
+	<ul class="ask">
+		{#each way.ask[lang] as line (line)}
+			<li>{line}</li>
+		{/each}
+	</ul>
+	<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e3-mail" />
+{/snippet}
+
 <section class="pad pg-top">
 	<p class="way hg" lang="en">{way.name}</p>
 	<h1 class="page-h hg">{say(way.title, lang, 14)}</h1>
@@ -41,6 +54,7 @@
 	<div class="main">
 		{#if way.id === 'students'}
 			<p class="intro hg">{line(s.intro)}</p>
+			<div class="write here hg">{@render write()}</div>
 			<section>
 				<h2 class="cap hg">{t.fitHead[lang]}</h2>
 				<ul class="ln">
@@ -70,6 +84,7 @@
 			</section>
 		{:else}
 			<p class="intro hg">{say(t.collabLead, lang)}</p>
+			<div class="write here hg">{@render write()}</div>
 			<section>
 				<h2 class="cap hg">{t.recentWork[lang]}</h2>
 				<ul class="ln">
@@ -84,31 +99,8 @@
 		{/if}
 	</div>
 	<aside class="hg">
-		<h2 class="cap">{t.include[lang]}</h2>
-		<ul class="ask">
-			{#each way.ask[lang] as line (line)}
-				<li>{line}</li>
-			{/each}
-		</ul>
-		<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e3-mail" />
-		<dl>
-			<div id="e3-mail">
-				<dt>{t.email[lang]}</dt>
-				<dd><Mail class="hover-u" /></dd>
-			</div>
-			<div>
-				<dt>{t.phone[lang]}</dt>
-				<dd><a class="hover-u" href="tel:{contact.phone}">{contact.phone}</a></dd>
-			</div>
-			<div>
-				<dt>{t.visit[lang]}</dt>
-				<!-- lines break only between the parts of a name or an address, never inside one -->
-				<dd lang="en">
-					{#each contact.placeParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}<br />
-					{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}
-				</dd>
-			</div>
-		</dl>
+		<div class="write">{@render write()}</div>
+		<div class="reach"><Reach /></div>
 	</aside>
 </div>
 
@@ -179,39 +171,17 @@
 		padding: 5px 0;
 		font-size: 16px;
 	}
-	aside dl {
+	.reach {
 		margin-top: 32px;
-		border-top: 1px solid var(--line);
 	}
-	/* the name and the value side by side; where the value's widest part (a name or an address part, which never
-	   breaks inside) does not fit beside the name, the value goes under it (901–1136px, the column is narrow there) */
-	aside dl > div {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 2px 12px;
-		padding: 12px 0 13px;
-		border-bottom: 1px solid var(--line);
-		font-size: 14.5px;
-		line-height: 1.5;
-	}
-	/* where the button leads before the page runs (Mail's `before`): the row stands below the head line and the 44px its text fades over */
-	#e3-mail {
-		scroll-margin-top: calc(var(--head) + 52px);
+	/* what to write stands beside the page's column, or in it, never in both */
+	.here {
+		display: none;
 	}
 	/* opened at that row, the column moves with the page: held under the head line, a column taller than a low window
 	   leaves the row below the window when the page moves to it (an engine without `:has()` keeps it held) */
-	aside:has(#e3-mail:target) {
+	aside:has(:global(#e3-mail:target)) {
 		position: static;
-	}
-	aside dt {
-		flex: 0 0 6.2em;
-		color: var(--ink-3);
-	}
-	aside dd {
-		flex: 1 1 0;
-		min-width: min-content;
-		margin: 0;
-		overflow-wrap: anywhere;
 	}
 	.else {
 		margin-top: clamp(96px, 10vw, 160px);
@@ -255,6 +225,35 @@
 		}
 		aside {
 			position: static;
+		}
+	}
+
+	/* ---- without boxes (?box=) ---- */
+	:global(:root[data-e3-box]) .write .cap {
+		padding: 0;
+		border: 0;
+	}
+	:global(:root[data-e3-box]) .ask {
+		margin: 10px 0 24px;
+	}
+	@media (max-width: 900px) {
+		:global(:root[data-e3-box]) aside > .write {
+			display: none;
+		}
+		:global(:root[data-e3-box]) .main > .here {
+			display: block;
+			margin-top: 40px;
+		}
+		:global(:root[data-e3-box]) .main > .here + section {
+			margin-top: 56px;
+		}
+		:global(:root[data-e3-box]) .cols {
+			row-gap: 64px;
+		}
+		/* the last list above ends on a line of its own */
+		:global(:root[data-e3-box]) .reach {
+			margin-top: 0;
+			--over: 0;
 		}
 	}
 </style>

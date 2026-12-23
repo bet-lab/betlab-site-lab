@@ -1,19 +1,25 @@
 <script lang="ts">
 	// One of the two ways to reach the lab. Both pages have the same frame: who the page is for, what
 	// the lab would like to know, and one button that opens a message with its subject set; beside
-	// it, the address. What the left column says is the page's own.
+	// it, the address. What the left column says is the page's own. Without boxes (?box=) one hairline
+	// parts what to write from where to reach the lab, and in a narrow window what to write comes right
+	// after the introduction.
 	import Held from '../Held.svelte';
 	import Mail from '#lib/site/Mail.svelte';
 	import { thinned } from '../motion.js';
 	import { t, ways, type Way } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
-	import { contact, news, study } from '#lib/site/facts.js';
+	import { news, study } from '#lib/site/facts.js';
 	import { getSite } from '../context.js';
+	import Reach from '../Reach.svelte';
+	import { studyKo } from '../study.js';
 
 	let { way }: { way: Way } = $props();
 
 	const site = getSite();
 	const lang = $derived(site.lang);
+	// the graduate-study page in the page's language (the tools keep their names)
+	const s = $derived(lang === 'ko' ? studyKo : study);
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
 	const joint = news.filter((n) => /^collaborative research/i.test(n.title));
@@ -22,6 +28,16 @@
 <svelte:head>
 	<title>{way.name} · betlab</title>
 </svelte:head>
+
+{#snippet write()}
+	<h2 class="t-item">{t.include[lang]}</h2>
+	<ul class="ask">
+		{#each way.ask[lang] as line (line)}
+			<li><Held text={line} /></li>
+		{/each}
+	</ul>
+	<p><Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e2-mail" /></p>
+{/snippet}
 
 <div class="page" {@attach thinned}>
 	<header class="wrap page-head">
@@ -32,12 +48,13 @@
 	<div class="wrap cols">
 		<div class="main">
 			{#if way.id === 'students'}
-				<p class="intro" lang="en"><Held text={study.intro} /></p>
+				<p class="intro"><Held text={s.intro} /></p>
+				<div class="write here">{@render write()}</div>
 
 				<section>
 					<h2 class="t-item">{t.fitHead[lang]}</h2>
-					<ul class="rows" lang="en">
-						{#each study.fit as line (line)}
+					<ul class="rows">
+						{#each s.fit as line (line)}
 							<li><Held text={line} /></li>
 						{/each}
 					</ul>
@@ -45,8 +62,8 @@
 
 				<section>
 					<h2 class="t-item">{t.disciplines[lang]}</h2>
-					<ul class="rows" lang="en">
-						{#each study.disciplines as line (line)}
+					<ul class="rows">
+						{#each s.disciplines as line (line)}
 							<li><Held text={line} /></li>
 						{/each}
 					</ul>
@@ -54,17 +71,18 @@
 
 				<section>
 					<h2 class="t-item">{t.tools[lang]}</h2>
-					<dl class="rows" lang="en">
-						{#each study.tools as [what, which] (what)}
+					<dl class="rows">
+						{#each s.tools as [what, which] (what)}
 							<div>
 								<dt>{what}</dt>
-								<dd><Held text={which} /></dd>
+								<dd lang="en"><Held text={which} /></dd>
 							</div>
 						{/each}
 					</dl>
 				</section>
 			{:else}
 				<p class="intro"><Held text={t.collabLead[lang]} /></p>
+				<div class="write here">{@render write()}</div>
 
 				<section>
 					<h2 class="t-item">{t.recentWork[lang]}</h2>
@@ -81,31 +99,8 @@
 		</div>
 
 		<aside>
-			<h2 class="t-item">{t.include[lang]}</h2>
-			<ul class="ask">
-				{#each way.ask[lang] as line (line)}
-					<li><Held text={line} /></li>
-				{/each}
-			</ul>
-			<p><Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e2-mail" /></p>
-			<dl>
-				<div id="e2-mail">
-					<dt>{t.email[lang]}</dt>
-					<dd><Mail class="link" /></dd>
-				</div>
-				<div>
-					<dt>{t.phone[lang]}</dt>
-					<dd><a class="link" href="tel:{contact.phone}">{contact.phone}</a></dd>
-				</div>
-				<div>
-					<dt>{t.visit[lang]}</dt>
-					<!-- A line breaks only between the parts of the name or the address, never inside one. -->
-					<dd lang="en">
-						{#each contact.placeParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}<br />
-						{#each contact.addressParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}
-					</dd>
-				</div>
-			</dl>
+			<div class="write">{@render write()}</div>
+			<div class="reach"><Reach /></div>
 		</aside>
 	</div>
 
@@ -119,9 +114,6 @@
 </div>
 
 <style>
-	.unit {
-		white-space: nowrap;
-	}
 	.cols {
 		display: grid;
 		grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
@@ -185,25 +177,20 @@
 		border-bottom: 1px solid var(--line);
 		font-size: 16.5px;
 	}
-	aside dl {
-		display: grid;
-		gap: 14px;
+	.reach {
 		margin-top: 14px;
-		font-size: 15.5px;
-		line-height: 1.5;
 	}
-	/* where the button leads before the page runs (Mail's `before`): the row stands below the head line and its fade below */
-	#e2-mail {
-		scroll-margin-top: calc(var(--head) + 40px);
+	/* What to write stands beside the page's column, or in it, never in both. */
+	aside > .write {
+		display: contents;
+	}
+	.here {
+		display: none;
 	}
 	/* opened at that row, the column moves with the page: held under the head line, a column taller than a low window
 	   leaves the row below the window when the page moves to it (an engine without `:has()` keeps it held) */
-	aside:has(#e2-mail:target) {
+	aside:has(:global(#e2-mail:target)) {
 		position: static;
-	}
-	aside dt {
-		font-size: 14px;
-		color: var(--ink-2);
 	}
 	.else {
 		margin-top: 96px;
@@ -253,6 +240,43 @@
 		}
 		.else {
 			margin-top: 64px;
+		}
+	}
+
+	/* ---- without boxes (?box=) ---- */
+	:global(:root[data-e2-box]) .cols aside {
+		gap: 0;
+	}
+	:global(:root[data-e2-box]) aside > .write {
+		display: block;
+	}
+	:global(:root[data-e2-box]) .ask {
+		gap: 6px;
+		margin: 10px 0 24px;
+		border: 0;
+	}
+	:global(:root[data-e2-box]) .ask li {
+		padding: 0;
+		border: 0;
+	}
+	/* the one line: what to write above it, where to reach the lab below */
+	:global(:root[data-e2-box]) .reach {
+		margin-top: 32px;
+		padding-top: 26px;
+		border-top: 1px solid var(--line);
+	}
+	@media (max-width: 900px) {
+		:global(:root[data-e2-box]) aside > .write {
+			display: none;
+		}
+		:global(:root[data-e2-box]) .main > .here {
+			display: block;
+		}
+		/* the last list above ends on a line of its own */
+		:global(:root[data-e2-box]) .reach {
+			margin-top: 0;
+			padding-top: 0;
+			border-top: 0;
 		}
 	}
 </style>

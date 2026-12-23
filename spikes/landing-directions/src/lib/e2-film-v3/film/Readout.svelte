@@ -3,6 +3,7 @@
 	// are read from the same model.
 	import { brief } from './brief.js';
 	import type { Reading } from './types.js';
+	import ReadoutGap from './ReadoutGap.svelte';
 	import ReadoutJ5 from './ReadoutJ5.svelte';
 
 	let {
@@ -64,7 +65,7 @@
 			? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : ''))
 			: (chart.kind === 'profile' || chart.kind === 'wall') && chart.keys
 				? chart.keys
-				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'] } as const)[chart.kind] as readonly string[]
+				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'], skins: [] } as const)[chart.kind] as readonly string[]
 	);
 	/** A cut through a double skin (`wall`): the temperature upward, as tall as a profile; the outer skin, and
 	 *  the inner skin's two panes, across it. */
@@ -135,6 +136,13 @@
 </script>
 
 {#snippet content()}
+	{#if chart.kind === 'skins'}
+		<!-- (it carries its own names and values; in one line of words, ?panel=i, there is no room for it: the rows stand alone) -->
+		{#if strip && short}{@render values()}{:else}<ReadoutGap {chart} low={strip} />{/if}
+	{:else}{@render drawn(chart)}{@render values()}{/if}
+{/snippet}
+
+{#snippet drawn(chart: Exclude<Reading['chart'], { kind: 'skins' }>)}
 	{#if chart.kind === 'scale'}
 		<svg viewBox="0 0 {W} {short ? BASE + 26 : SH}" aria-hidden="true" class="scale" class:div={chart.diverging}>
 			{#if chart.diverging}
@@ -252,6 +260,9 @@
 		{/if}
 	</svg>
 	{/if}
+{/snippet}
+
+{#snippet values()}
 	<dl class:cols>
 		{#each reading.rows as [name, value], i (name)}
 			<div>
@@ -276,7 +287,7 @@
 	class:fold
 	class:strip
 	class:short
-	class:unlined={strip && ['profile', 'wall', 'odds', 'band'].includes(chart.kind)}
+	class:unlined={strip && ['profile', 'wall', 'skins', 'odds', 'band'].includes(chart.kind)}
 	class:even={reading.even}
 	class:shown={fold && shown}
 	style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>

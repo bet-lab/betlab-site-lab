@@ -6,14 +6,19 @@
 	// datasets. Contact opens a small panel with the two ways to write to the lab, each leading to its
 	// own page. The line stands on the page's own paper, and the words of the page fade before they
 	// reach it (e3.css); only over the landing's opening picture has it no ground, and lies on the sky.
+	// Without boxes (?box=, box.svelte.ts) the five names stand in the middle of the line, Contact is a word
+	// like them at its right end, and a narrow window's menu is six names in one column (Menu).
+	import { tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
 	import type { Attachment } from 'svelte/attachments';
 	import Wordmark from '#lib/brand/Wordmark.svelte';
+	import { shell } from './box.svelte.js';
 	import { fill } from './crop.js';
 	import { photo, sceneOf } from './scenes.js';
 	import { addressOf, getSite, startFrom, toolId } from './context.js';
 	import { e3 } from './copy.js';
 	import { tie } from './lines.js';
+	import Menu from './Menu.svelte';
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { repos } from '#lib/site/facts.js';
 	import { recent, topics } from '#lib/site/topics.js';
@@ -194,6 +199,11 @@
 		toggle('contact');
 		contactButton?.focus({ preventScroll: true });
 	};
+	/** The page under the six names cannot hold the focus, so the button takes it. */
+	const pressMenu = () => {
+		toggle('menu');
+		if (shell.box) menuButton?.focus({ preventScroll: true });
+	};
 
 	const head: Attachment<HTMLElement> = (node) => {
 		const onKey = (e: KeyboardEvent) => {
@@ -204,7 +214,9 @@
 			// the focus goes back to the name only from inside what closes, never from the page
 			const area = isDrop(open) ? panelOf(open) : open === 'contact' ? contactWrap : node;
 			const now = document.activeElement;
-			const held = now === back || !!area?.contains(now);
+			// (under the six names nothing else can hold it: with the focus nowhere, it is the menu's)
+			const lone = !!shell.box && open === 'menu' && now === document.body;
+			const held = now === back || lone || !!area?.contains(now);
 			close();
 			if (held) back?.focus();
 		};
@@ -226,17 +238,38 @@
 		};
 		// The wide and the narrow window have different things to open.
 		const narrow = matchMedia('(max-width: 900px)');
-		const onWidth = () => close();
+		// Without boxes, a control that goes with its layout hands the focus to what answers to it in the other.
+		const shows = (x: Element | undefined | null) => !!x && x.getClientRects().length > 0;
+		let held: HTMLElement | null = null;
+		const keep = (e: FocusEvent) => {
+			held = e.target instanceof HTMLElement && node.contains(e.target) ? e.target : null;
+		};
+		const onWidth = async () => {
+			const now = document.activeElement;
+			const was = now instanceof HTMLElement && now !== document.body ? (node.contains(now) ? now : null) : held;
+			close();
+			if (!shell.box || !was) return;
+			await tick();
+			if (was.isConnected && shows(was)) return was.focus();
+			if (narrow.matches) return menuButton?.focus();
+			const id = (was.getAttribute('href') ?? '').match(/\/(research|publications|software|people|news|contact)\//)?.[1];
+			const same = [...node.querySelectorAll<HTMLElement>('.main > .item')].find(
+				(x) => id && (x.id === `e3-to-${id}` || x.getAttribute('href')?.includes(`/${id}/`))
+			);
+			(id === 'contact' ? contactButton : (same ?? node.querySelector<HTMLElement>('.main > .item')))?.focus();
+		};
 		node.addEventListener('pointerleave', leaveHead);
 		narrow.addEventListener('change', onWidth);
 		addEventListener('keydown', onKey);
 		addEventListener('focusin', onFocusIn);
+		addEventListener('focusin', keep);
 		addEventListener('pointerdown', onDown);
 		return () => {
 			node.removeEventListener('pointerleave', leaveHead);
 			narrow.removeEventListener('change', onWidth);
 			removeEventListener('keydown', onKey);
 			removeEventListener('focusin', onFocusIn);
+			removeEventListener('focusin', keep);
 			removeEventListener('pointerdown', onDown);
 			settle();
 		};
@@ -272,6 +305,18 @@
 		};
 	};
 </script>
+
+{#snippet langs()}
+	{#each ['en', 'ko'] as const as l (l)}
+		{#if l === lang}
+			<b aria-current="true">{l.toUpperCase()}</b>
+		{:else}
+			<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
+				>{l.toUpperCase()}</a
+			>
+		{/if}
+	{/each}
+{/snippet}
 
 <header class="top" class:open={open !== null} {@attach head}>
 	<div class="bar">
@@ -341,7 +386,7 @@
 										<p class="say">{joined(e3.toolsPanel[lang])}</p>
 										<p class="also">
 											<a class="act" href={site.to('software/')}>{t.allSoftware[lang]}</a>
-											<a class="act" href={site.to('software/#datasets')}>{t.datasets[lang]}</a>
+											{#if !shell.box}<a class="act" href={site.to('software/#datasets')}>{t.datasets[lang]}</a>{/if}
 										</p>
 									</div>
 									<ul class="rows tools" lang="en">
@@ -373,17 +418,7 @@
 		</nav>
 
 		<div class="right">
-			<span class="lang" role="group" aria-label={t.language[lang]}>
-				{#each ['en', 'ko'] as const as l (l)}
-					{#if l === lang}
-						<b aria-current="true">{l.toUpperCase()}</b>
-					{:else}
-						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
-							>{l.toUpperCase()}</a
-						>
-					{/if}
-				{/each}
-			</span>
+			<span class="lang" role="group" aria-label={t.language[lang]}>{@render langs()}</span>
 			<div class="cwrap" bind:this={contactWrap}>
 				<button
 					bind:this={contactButton}
@@ -391,6 +426,7 @@
 					class="contact"
 					lang="en"
 					class:on={section === 'contact' || open === 'contact'}
+					aria-current={shell.box ? here('contact') : undefined}
 					aria-expanded={open === 'contact'}
 					aria-controls={open === 'contact' ? 'e3-contact' : undefined}
 					onclick={pressContact}>Contact</button
@@ -408,13 +444,15 @@
 			</div>
 			<button bind:this={menuButton} type="button" class="menu" aria-expanded={open === 'menu'}
 				aria-controls={open === 'menu' ? 'e3-menu' : undefined}
-				onclick={() => toggle('menu')}
+				onclick={pressMenu}
 				>{open === 'menu' ? t.close[lang] : t.menuButton[lang]}</button
 			>
 		</div>
 	</div>
 
-	{#if open === 'menu'}
+	{#if open === 'menu' && shell.box}
+		<Menu {here} taken={panel} {langs} />
+	{:else if open === 'menu'}
 		<div class="sheet" id="e3-menu">
 			<ul class="big" lang="en">
 				{#each menu as m (m.id)}
@@ -431,17 +469,7 @@
 					<li><a href={site.to(w.path)}>{w.name}</a></li>
 				{/each}
 			</ul>
-			<p class="lang in">
-				{#each ['en', 'ko'] as const as l (l)}
-					{#if l === lang}
-						<b aria-current="true">{l.toUpperCase()}</b>
-					{:else}
-						<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
-							>{l.toUpperCase()}</a
-						>
-					{/if}
-				{/each}
-			</p>
+			<p class="lang in">{@render langs()}</p>
 		</div>
 	{/if}
 </header>
@@ -838,6 +866,80 @@
 		}
 		.menu {
 			display: inline-block;
+		}
+	}
+
+	/* ---- without boxes (?box=) ----
+	   The mark at the left margin, the five names in the middle of the window, the languages and Contact at
+	   the right margin. Contact and Menu are words in the hand of the five names, with the same line under
+	   the one that is open or pointed at; every word is a finger tall, and the last ends on the margin. */
+	:global(:root[data-e3-box]) .bar {
+		display: grid;
+		grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+		gap: 24px;
+	}
+	:global(:root[data-e3-box]) .mark {
+		justify-self: start;
+	}
+	:global(:root[data-e3-box]) .main {
+		margin-left: 0;
+	}
+	:global(:root[data-e3-box]) .right {
+		justify-self: end;
+		gap: 16px;
+		margin-left: 0;
+	}
+	:global(:root[data-e3-box]) .top :is(.item, .contact, .menu) {
+		min-height: 44px;
+	}
+	:global(:root[data-e3-box]) .top :is(.contact, .menu) {
+		position: relative;
+		margin-right: -12px;
+		padding: 0 12px;
+		border-radius: 0;
+		background: none;
+		color: inherit;
+		letter-spacing: -0.005em;
+		white-space: nowrap;
+		box-shadow: none;
+	}
+	:global(:root[data-e3-box]) .top :is(.contact, .menu)::after {
+		content: '';
+		position: absolute;
+		left: 12px;
+		right: 12px;
+		height: 1px;
+		background: currentColor;
+		transform: scaleX(0);
+		transform-origin: 0 50%;
+		transition: transform 0.28s var(--ease);
+	}
+	:global(:root[data-e3-box]) .top :is(.item, .contact, .menu)::after {
+		bottom: 9px;
+	}
+	:global(:root[data-e3-box]) .top .contact:is(:hover, .on)::after {
+		transform: none;
+	}
+	@media (hover: hover) {
+		:global(:root[data-e3-box]) .top .menu:hover::after {
+			transform: none;
+		}
+	}
+	/* the other language is a finger wide and tall too, and looks as it did */
+	:global(:root[data-e3-box]) .right > .lang a {
+		position: relative;
+	}
+	:global(:root[data-e3-box]) .right > .lang a::before {
+		content: '';
+		position: absolute;
+		inset: -12px -13px;
+	}
+	:global(:root[data-e3-box]) .cpanel {
+		top: calc(100% + 9px);
+	}
+	@media (max-width: 900px) {
+		:global(:root[data-e3-box]) .bar {
+			grid-template-columns: 1fr auto;
 		}
 	}
 </style>

@@ -16,6 +16,7 @@
 	import { depart, forget } from './motion.js';
 	import { EARLY_TONE, dropTone, readTone } from './tone.svelte.js';
 	import { EARLY_PANEL, dropPanel, readPanel } from './panel.svelte.js';
+	import { EARLY_BOX, dropBox, readBox } from './box.svelte.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -26,6 +27,7 @@
 		search = location.search;
 		readTone();
 		readPanel();
+		readBox();
 	});
 	// This follows the reader from one language to the other, and hands the document back as it was
 	// on leaving the site.
@@ -37,6 +39,7 @@
 	});
 	$effect(() => dropTone);
 	$effect(() => dropPanel);
+	$effect(() => dropBox);
 	setSite({
 		get lang() {
 			return at.lang;
@@ -141,6 +144,8 @@
 	{@html EARLY_TONE}
 	<!-- the panel's way of ?panel=, on the document likewise (panel.svelte.ts) -->
 	{@html EARLY_PANEL}
+	<!-- the shell's way of ?box=, on the document likewise (box.svelte.ts) -->
+	{@html EARLY_BOX}
 </svelte:head>
 
 <div class="e2 e2v3" lang={at.lang}>

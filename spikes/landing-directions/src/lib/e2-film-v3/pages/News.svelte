@@ -4,6 +4,7 @@
 	// narrows the list: All, News, Blog.
 	import Held from '../Held.svelte';
 	import { thinned } from '../motion.js';
+	import { slides } from '../row.js';
 	import { kindOf, posts, t } from '#lib/site/copy.js';
 	import { day, yearOf } from '#lib/site/dates.js';
 	import { news } from '#lib/site/facts.js';
@@ -44,9 +45,9 @@
 	</header>
 
 	<div class="wrap tools-bar">
-		<div class="pick" role="group" aria-label={t.show[lang]}>
+		<div class="pick" role="group" aria-label={t.show[lang]} {@attach slides}>
 			{#each kinds as k (k)}
-				<button type="button" aria-pressed={kind === k} onclick={() => (kind = k)}>{t.kinds[k][lang]}</button>
+				<button type="button" data-word={t.kinds[k][lang]} aria-pressed={kind === k} onclick={() => (kind = k)}>{t.kinds[k][lang]}</button>
 			{/each}
 		</div>
 	</div>
