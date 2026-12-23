@@ -45,6 +45,8 @@ import { openJ5A, openJ5AAlt, openJ5AStillAlt } from './open-j5a.js';
 import { openJ5B, openJ5BAlt, openJ5BStillAlt } from './open-j5b.js';
 import { openJ5C, openJ5CAlt, openJ5CStillAlt } from './open-j5c.js';
 import { openJ5D, openJ5DAlt, openJ5DStillAlt } from './open-j5d.js';
+import { openJ6B, openJ6BAlt, openJ6BStillAlt } from './open-j6b.js';
+import { openJ6C, openJ6CAlt, openJ6CStillAlt } from './open-j6c.js';
 import { openJ4F, openJ4FAlt, openJ4FStillAlt } from './open-j4f.js';
 import { openK, openKAlt } from './open-k.js';
 import { openL, openLAlt } from './open-l.js';
@@ -134,7 +136,7 @@ type Way = {
 	readonly ink?: { l: number; c: number; h: number };
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
 	/** A way with a photograph of its own: its files' stem, framing, colour and film. */
-	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'ink' | 'film' | 'shade' | 'base' | 'veil'>;
+	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'uprightFocus' | 'ink' | 'film' | 'shade' | 'base' | 'veil'>;
 };
 const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
@@ -175,6 +177,8 @@ const WAYS: Record<string, Way> = {
 	j5b: openJ5B,
 	j5c: openJ5C,
 	j5d: openJ5D,
+	j6b: openJ6B,
+	j6c: openJ6C,
 	k: openK,
 	l: openL
 };
@@ -222,7 +226,9 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 	j5a: openJ5AStillAlt,
 	j5b: openJ5BStillAlt,
 	j5c: openJ5CStillAlt,
-	j5d: openJ5DStillAlt
+	j5d: openJ5DStillAlt,
+	j6b: openJ6BStillAlt,
+	j6c: openJ6CStillAlt
 };
 
 /** A version whose photograph, before its canvas draws, shows less than its still does. */
@@ -264,6 +270,8 @@ export const openTrialAlt: Record<
 	| 'j5b'
 	| 'j5c'
 	| 'j5d'
+	| 'j6b'
+	| 'j6c'
 	| 'k'
 	| 'l',
 	{ en: string; ko: string }
@@ -314,6 +322,8 @@ export const openTrialAlt: Record<
 	j5b: openJ5BAlt,
 	j5c: openJ5CAlt,
 	j5d: openJ5DAlt,
+	j6b: openJ6BAlt,
+	j6c: openJ6CAlt,
 	k: openKAlt,
 	l: openLAlt
 };
@@ -334,6 +344,9 @@ export const open: Scene = {
 	},
 	get upright() {
 		return way().own?.upright ?? UPRIGHT;
+	},
+	get uprightFocus() {
+		return way().own?.uprightFocus;
 	},
 	// way c lays one pale tint on the units, and its reading and light take that colour too
 	get ink() {

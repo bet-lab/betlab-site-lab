@@ -66,6 +66,8 @@ export type Reading = {
 	heard?: string[];
 	/** Each row's name and value stand on one line of type and in one typeface, whatever mark stands by the name (?open=g10). */
 	even?: boolean;
+	/** (?open=j6b, j6c) What the office's panel draws besides its scale. */
+	office?: Office;
 };
 
 /** (?open=j5a–d) The panel drawn small and see-through, each its own way (film/ReadoutJ5.svelte), from the
@@ -187,4 +189,22 @@ export const loopAt = (v: readonly number[], phase: number) => {
 	const x = (((phase % 1) + 1) % 1) * v.length;
 	const i = Math.floor(x) % v.length;
 	return v[i] + (v[(i + 1) % v.length] - v[i]) * (x - Math.floor(x));
+};
+
+/** (?open=j6b, j6c) The panel of the office (film/ReadoutJ6.svelte): a question and its count (how many are
+ *  comfortable, of how many), the scale's colours, the words under its ends and middle, the comfort range's two
+ *  edges on it, everyone's place and colour, and the one shown now, if someone is (`who`: which of the dots, `a`: how
+ *  far the words about them are in, 0..1). All places 0..1. `key`: what the colours mean, where the scale has no
+ *  room. `said`: what the frame says of the one shown, for those who cannot see it. */
+export type Office = {
+	look: 'j6b' | 'j6c';
+	ask: string;
+	count: [string, string];
+	words: readonly [string, string, string];
+	range: [number, number];
+	ramp: string[];
+	dots: { x: number; c: string }[];
+	marked: { x: number; c: string; pmv: string; who: number; a: number } | null;
+	key: readonly { c: string; say: string }[];
+	said: string | null;
 };
