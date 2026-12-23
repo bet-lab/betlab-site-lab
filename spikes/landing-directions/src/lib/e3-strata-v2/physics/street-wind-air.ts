@@ -9,13 +9,15 @@ import { clamp, ease } from './depth-cam.js';
 
 export const FRONT = 18;
 /** half the street's width, and the height of the eye */
-const HALF = 3.5;
+export const HALF = 3.5;
 export const EYE = 11.3;
 
 // ---- the story: the wind turns, and turns back ------------------------------------------------------------------------------
 export const ROUND = 26;
 const [TURNS, TURNS_BACK] = [6.2, 17.8];
 const [TAKES, TAKES_BACK] = [2.6, 2.4];
+/** a reader who comes finds the wind blowing across, and sees it turn so soon after, s */
+export const BEGINS = TURNS - 2.4;
 /** 0, square across the street; 1, along it */
 const turned = (u: number) => ease((u - TURNS) / TAKES) - ease((u - TURNS_BACK) / TAKES_BACK);
 /** how fast the smoke goes, m/s, at times of the round: briskly while the wind turns, so that the sky is soon its own again */
@@ -125,7 +127,7 @@ const rankOf = (i: number) => {
 
 /** Where a nozzle stands is chosen on the picture: `right` and `up` are how far from the vanishing point it is seen there, in
  *  shares of its distance. The photographs' own edges are at 0.92 to the sides and at 1.01 above, at the most. */
-const nozzle = (over: boolean, right: number, up: number, z: number, i: number, rank: number, far: number, stays: boolean): Nozzle => {
+const nozzle = (over: boolean, right: number, up: number, z: number, i: number, rank: number, far: number, stays: boolean, from = right > 0.95 ? 0.5 : 0.12): Nozzle => {
 	const own = golden(i * 7 + 1);
 	const p = own * 40;
 	return {
@@ -137,7 +139,7 @@ const nozzle = (over: boolean, right: number, up: number, z: number, i: number, 
 		rank,
 		far,
 		stays,
-		from: right > 0.95 ? 0.5 : 0.12,
+		from,
 		dense: 0.3 + 0.7 * golden(i * 11 + 5) ** 1.6,
 		late: 0.35 * golden(i * 5 + 2),
 		knots: [29 + Math.round(9 * own), 67 + Math.round(17 * golden(p)), p]
@@ -145,7 +147,10 @@ const nozzle = (over: boolean, right: number, up: number, z: number, i: number, 
 };
 /** as many threads as there is room for between them: they end one after another on their way to the vanishing point */
 const farOf = (rank: number) => 1.5 / (rank + 0.06);
-const [ROOFS, LEE, TOP, SIDE] = [54, 17, 54, 26];
+const [ROOFS, LEE, TOP, SIDE, INTO] = [54, 17, 54, 26, 15];
+/** those that run into the street itself: seen from the vanishing point they lie between the two rows' eaves, and are gone so
+ *  far off, m */
+const [LEFT_EAVE, RIGHT_EAVE, INTO_FAR] = [-0.29, 0.58, 95];
 
 export const nozzlesOf = (): Nozzle[] => {
 	const out: Nozzle[] = [];
@@ -161,13 +166,17 @@ export const nozzlesOf = (): Nozzle[] => {
 		const [right, up] = i < TOP ? [-0.93 + 1.86 * even(i, TOP, 0.5, 2), 1.05] : [0.97, 1 - 0.8 * even(i - TOP, SIDE, 0.5, 3)];
 		out.push(nozzle(false, right, up, 12.5 + 5 * golden(i * 4 + 3), i + 80, rankOf(i), farOf(rankOf(i)), false));
 	}
+	// and lower than the roofs, down the street, once the wind blows straight into it
+	for (let i = 0; i < INTO; i++) {
+		const z = 1.6 + 3.2 * golden(i * 4 + 2);
+		out.push(nozzle(false, 1.05 * (LEFT_EAVE + (RIGHT_EAVE - LEFT_EAVE) * even(i, INTO, 0.4, 4)), 1.05, z, i + 170, rankOf(i), INTO_FAR / z, false, 0.82));
+	}
 	return out;
 };
 
 // ---- the smoke --------------------------------------------------------------------------------------------------------------
-/** a bit of smoke: where it is; how much of it there is; how cool it is, 0–1; and how fast it went as it was let go, across and
- *  along, m/s */
-export const P = { x: 0, y: 0, z: 0, much: 0, cool: 1, across: 0, along: 0 };
+/** a bit of smoke: where it is; how much of it there is; and how fast it went as it was let go, across and along, m/s */
+export const P = { x: 0, y: 0, z: 0, much: 0, across: 0, along: 0 };
 
 /** knots, denser and thinner, go along with the smoke: they show that it goes */
 const knot = ([few, many, from]: Knots, then: number) => clamp(0.5 + 0.31 * (Math.sin(few * TAU * then + from) + 0.6 * Math.sin(many * TAU * then + 2.3 * from)));
@@ -188,7 +197,7 @@ export const smokeAt = (n: Nozzle, t: number, age: number) => {
 	// (far off its bends are less, or they would crowd at the vanishing point)
 	const calm = 1 / (1 + (z / 22) ** 2);
 	// ripples of its own; and behind the edge of the left roof the air that comes over it goes in waves
-	const wave = 0.05 * calm * (1 - Math.exp(-age / 0.8)) * Math.sin(0.42 * (x + z) + n.knots[2] - 13 * TAU * t);
+	const wave = 0.05 * Math.min(1, n.z / 12) * calm * (1 - Math.exp(-age / 0.8)) * Math.sin(0.42 * (x + z) + n.knots[2] - 13 * TAU * t);
 	const lee = (1 - s) * clamp((n.x + x + 3) / 9) * clamp((0.62 - (n.y - EYE) / n.z) / 0.2);
 	P.x = n.x + x + (NOW[SWUNG] - THEN[SWUNG]) * s * calm + wave * s;
 	P.y = n.y + (NOW[HEAVED] - THEN[HEAVED]) * calm + wave * 0.8;
@@ -206,77 +215,18 @@ export const smokeAt = (n: Nozzle, t: number, age: number) => {
 };
 
 // ---- down in the street -----------------------------------------------------------------------------------------------------
-/** a thread's place round the street's middle, as the wind along comes to its mouth: which way from it, and how far off */
-export type Low = { turn: number; out: number; rank: number; knots: Knots };
-const LOWS = 5;
-export const lowsOf = (): Low[] =>
-	Array.from({ length: LOWS }, (_, i) => {
-		const own = golden(i * 7 + 3);
-		const p = own * 40;
-		return { turn: ((i + 0.16 * (golden(i * 3) - 0.5)) / LOWS) * 2 * Math.PI, out: 0.76 + 0.2 * golden(i * 4 + 1), rank: 0.4 * rankOf(i), knots: [23 + Math.round(6 * own), 49 + Math.round(9 * golden(p)), p] };
-	});
-/** the middle of the street's air, and how far it goes to the walls and to the ground and the roofs, m */
-const [MID, AWAY, HIGH] = [7.9, 2.9, 5.9];
-/** the wind along runs down the street too, slower than over the roofs, and still winds a little, as the air there did, rad/m */
-const WINDS = -0.1;
-/** what came in at the street's mouth `age` s before t: into P, as smokeAt */
-export const lowAt = (n: Low, t: number, age: number) => {
-	const u = t % ROUND;
-	if (age > u) return false;
-	nowFor(n, t);
-	const then = t - age;
-	look(then, THEN);
-	// (what ran down the street is gone soon after the wind has turned back)
-	P.much = ease((THEN[TURN] - 0.5) / 0.5) * (1 - ease((u - TURNS_BACK - 0.6) / 2.2));
-	if (P.much <= 0) return true;
-	const z = DOWN * (NOW[ALONG] - THEN[ALONG]);
-	P.z = FRONT + z;
-	if (P.z > 64) return false;
-	const p = n.knots[2];
-	const a = n.turn + WINDS * z + 0.14 * Math.sin(2 * TAU * then + p) + (0.05 * Math.sin(0.22 * z + p - 9 * TAU * t)) / (1 + (z / 20) ** 2);
-	P.x = AWAY * n.out * Math.cos(a);
-	P.y = MID + HIGH * n.out * Math.sin(a);
-	P.across = 0;
-	P.along = DOWN * THEN[GOES_ALONG];
-	P.much *= (1 - 0.7 * (1 - knot(n.knots, then))) * ease((z - 0.3) / 6) * (1 - ease((P.z - 24) / 40));
-	return true;
-};
-
-/** the air that stays in the street while the wind goes over it: rings, wound from the wind's side, those near the ground the
- *  other way */
-export type Ring = { z: number; mid: number; tall: number; out: number; spin: number; from: number; own: number; rank: number };
-const RINGS = 28;
-export const ringsOf = (): Ring[] =>
-	Array.from({ length: RINGS }, (_, i) => {
-		const low = i % 4 === 3;
-		const out = 0.3 + 0.46 * golden(i * 2 + 1);
-		return { z: FRONT + 3.4 + 24 * ((i + 0.5) / RINGS) ** 1.7, mid: low ? 3.3 : 11.6, tall: low ? 3.1 : 5, out, spin: (low ? 0.16 : -0.3) * (1.25 - 0.5 * out), from: i * 2.4, own: golden(i * 11 + 3), rank: rankOf(i) };
-	});
-/** once shut again, the street has its rings back from here on */
-const SHUT = 21.2;
-/** the wind along undoes them: how far it has pushed them down the street, m, and how much is left of them, 0–1 */
-export const pushedAt = (t: number) => {
-	const u = t % ROUND;
-	look(u, THEN);
-	const way = u < SHUT ? DOWN * THEN[ALONG] : 0;
-	return { way, left: u < SHUT ? 1 - ease((way - 6) / 26) : ease((u - SHUT) / 3.2) };
-};
-const TURNS_OF = 1.55;
-/** a ring at a share `u` of its length, `way` m down the street: into P. It is drawn out into a spiral, and the cool air comes
- *  after it. */
-export const ringAt = (r: Ring, t: number, u: number, way: number) => {
-	const a = r.from + r.spin * ((((t - SHUT) % ROUND) + ROUND) % ROUND) + u * TURNS_OF * 2 * Math.PI;
-	const wide = r.out * (1 + 0.07 * Math.sin(2.3 * a + r.own * 9) - 0.1 * u);
-	const c = Math.cos(a);
-	const drawn = way * (0.72 + 0.4 * r.own);
-	P.x = HALF * wide * Math.sign(c) * Math.abs(c) ** 0.85;
-	P.y = r.mid + r.tall * wide * Math.sin(a);
-	P.z = r.z + drawn + Math.min(drawn, 16) * (u - 0.5) * 0.9 + 0.25 * Math.sin(a * 0.7 + r.own * 20);
-	P.cool = way > 0.05 ? ease((FRONT + 1.15 * way - P.z + 3) / 9) : 0;
-	P.much = 0.8 * ease(u / 0.12) * (1 - ease((u - 0.55) / 0.45)) * (0.78 + 0.22 * Math.sin(3 * a + r.own * 30)) * (1 - ease((P.z - 16) / 60));
-};
-/** how far the street has been aired, 0–1: it is cool soon after the wind has come into it, and warms up slowly */
+/** the wind back across it, the street begins to warm up from here on, and takes so long */
+const [SHUT, WARMS] = [18.8, 6.2];
+/** how far the street has been aired, 0–1: it feels cool soon after the wind has come into it, and warms up slowly */
 export const airedAt = (t: number) => {
 	const u = t % ROUND;
-	return ease((u - 7.4) / 4.4) - ease((u - 18.8) / 6.2);
+	return ease((u - 7.4) / 4.4) - ease((u - SHUT) / WARMS);
+};
+/** the warm air down there: how far the wind that has come in has pushed it along the street, m, and how much of it is left,
+ *  0–1. It warms up again where it is. */
+export const warmthAt = (t: number) => {
+	const u = t % ROUND;
+	if (u >= SHUT) return { way: 0, much: ease((u - SHUT) / WARMS) };
+	look(u, THEN);
+	return { way: DOWN * THEN[ALONG], much: 1 - ease((u - 9.4) / 3.2) };
 };
