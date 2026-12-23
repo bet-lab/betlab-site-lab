@@ -19,7 +19,7 @@
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
 	import { thinned, underHead } from '../motion.js';
-	import { holds, isShort, lies, panelOf } from '../panel.svelte.js';
+	import { holds, isOff, isShort, lies, panelOf, standOf } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	let { topic }: { topic: Topic } = $props();
@@ -38,7 +38,8 @@
 	/** How the panel stands (?panel=, panel.svelte.ts); a phone held upright keeps it under the frame. */
 	const way = $derived(panelOf(site.search));
 	let upright = $state(false);
-	const off = $derived((way === 'b' || way === 'c' || way === 'f' || way === 'i') && !upright);
+	const stand = $derived(standOf(way));
+	const off = $derived(isOff(stand) && !upright);
 	onMount(() => {
 		const phone = matchMedia('(max-width: 900px) and (orientation: portrait)');
 		upright = phone.matches;
@@ -63,19 +64,19 @@
 			</div>
 			{#if reading && reading.rows.length && !off}
 				<!-- (folded, the panel opens upward: opened near the head line it thins line by line, as a slate does) -->
-				<div class="panel" {@attach way === 'e' ? thinned : underHead}><Readout {reading} ink={inkOf(topic.id)} fold={way === 'e'} short={isShort(way)} /></div>
+				<div class="panel" {@attach way === 'e' ? thinned : underHead}><Readout {reading} ink={inkOf(topic.id)} fold={way === 'e'} short={isShort(stand)} /></div>
 			{:else if reading && reading.rows.length}
 				<!-- the panel's room on the words' line is kept, so the words break as they did (a room, not a
 				     panel: what looks the panel up by that name finds the one that stands) -->
 				<div class="room" aria-hidden="true"></div>
 			{/if}
 		</div>
-		<!-- ?panel=c: the panel on a band under the frame; i: in one line on the picture's foot; b, f: on the
-		     frame, where it covers least -->
+		<!-- ?panel=c: the panel on a band under the frame; i (and r, on a window not wide): in one line on the
+		     picture's foot; b, f: on the frame, where it covers least -->
 		{#if reading && reading.rows.length && off}
-			{#if way === 'c'}
+			{#if stand === 'c'}
 				<div class="panel band" {@attach holds}><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip /></div></div>
-			{:else if way === 'i'}
+			{:else if stand === 'i'}
 				<div class="panel line" {@attach lies}><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip short /></div></div>
 			{:else}
 				{#key `${way} ${topic.id}`}
@@ -419,6 +420,22 @@
 	@media not ((max-width: 900px) and (orientation: portrait)) {
 		:global(:root[data-e2-panel='i']) .head .low {
 			bottom: calc(var(--lying, 96px) - 8px);
+		}
+	}
+	/* ?panel=r, on a window that is not wide: the same line, on the frame's own shade; the words above it have
+	   the frame's width to themselves. */
+	@media (max-width: 1199.98px) {
+		:global(:root[data-e2-panel='r']) .room {
+			display: none;
+		}
+		:global(:root[data-e2-panel='r']) .line {
+			padding-top: 18px;
+			background: none;
+		}
+	}
+	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
+		:global(:root[data-e2-panel='r']) .head .low {
+			bottom: calc(var(--lying, 96px) + 10px);
 		}
 	}
 	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */

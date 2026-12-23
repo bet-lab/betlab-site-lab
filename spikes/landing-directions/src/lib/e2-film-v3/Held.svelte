@@ -1,17 +1,19 @@
 <script lang="ts">
 	// Text set so a line breaks only where its meaning allows. Given parts, it breaks between them and
 	// never inside one; given running text, it runs free and holds its last two words together, so the
-	// last line never holds one word alone. A held piece keeps its hyphens whole too.
-	import { lastTwo } from './lines.js';
+	// last line never holds one word alone. A held piece keeps its hyphens whole too. `loose`: running text
+	// is left to break as it would, except where it has pieces of its own (lines.ts, Korean).
+	import { lastTwo, phrasesOf } from './lines.js';
 
-	let { text = '', parts }: { text?: string; parts?: readonly string[] } = $props();
+	let { text = '', parts, loose = false }: { text?: string; parts?: readonly string[]; loose?: boolean } = $props();
 
-	const run = $derived(parts ? null : lastTwo(text));
+	const held = $derived(parts ?? phrasesOf(text));
+	const run = $derived(held || loose ? null : lastTwo(text));
 </script>
 
-{#if parts}{#each parts as part, i (i)}{i ? ' ' : ''}<span class="held">{part}</span>{/each}{:else if run}{run[0]}<span
+{#if held}{#each held as part, i (i)}{i ? ' ' : ''}<span class="held">{part}</span>{/each}{:else if run}{run[0]}<span
 		class="held">{run[1]}</span
-	>{/if}
+	>{:else}{text}{/if}
 
 <style>
 	.held {

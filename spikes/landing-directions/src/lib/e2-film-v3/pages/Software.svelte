@@ -7,6 +7,8 @@
 	import { areasOfTool, topics } from '#lib/site/topics.js';
 	import { inkOf } from '../film/index.js';
 	import { getSite, toolId } from '../context.js';
+	import { say } from '../copy.js';
+	import Held from '../Held.svelte';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -21,7 +23,7 @@
 <div class="page" {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">Software</h1>
-		<p class="lead">{t.softwareLead[lang]}</p>
+		<p class="lead"><Held text={t.softwareLead[lang]} loose /></p>
 	</header>
 
 	<ul class="wrap rows tools">
@@ -61,7 +63,7 @@
 	</section>
 
 	<p class="wrap org">
-		<a class="link strong" href={lab.github} rel="external">{t.organization[lang]}</a>
+		<a class="link strong" href={lab.github} rel="external">{say.onGithub[lang]}</a>
 	</p>
 </div>
 
