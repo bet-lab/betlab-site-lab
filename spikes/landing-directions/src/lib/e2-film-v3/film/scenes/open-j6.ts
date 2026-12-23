@@ -434,6 +434,11 @@ float pool(vec2 f) {
 	vec2 d = max(max(uCopy.xy - f, f - uCopy.zw), 0.0) / uDpr;
 	return 1.0 - smoothstep(0.0, 1.0, length(d / vec2(120.0, 70.0)));
 }
+// Behind words the brightest of the room (its windows) is held down, never above b, what is below a left as it is.
+vec3 held(vec3 c, float a, float b) {
+	float y = dot(c, vec3(0.3, 0.6, 0.1));
+	return y <= a ? c : c * (a + (b - a) * (1.0 - exp((a - y) / (b - a)))) / y;
+}
 // The shade the page lays over the frame for its head line and headline (.shade, pages/Landing.svelte), laid here
 // instead, under the words this frame writes rather than over them.
 float ramp(float y, vec3 a, vec2 stop) { return y < stop.x ? mix(a.x, a.y, clamp(y / stop.x, 0.0, 1.0)) : mix(a.y, a.z, clamp((y - stop.x) / (stop.y - stop.x), 0.0, 1.0)); }
@@ -568,8 +573,10 @@ void main() {
 	}
 	if (uWind > 0.001) c = mix(c, vec3(0.80, 0.91, 1.0), 0.7 * uWind * air(f) * (1.0 - m));
 	c *= uBreath;
-	c *= 1.0 - 0.34 * uShade * pool(f);
+	float deep = uShade * pool(f);
+	c *= 1.0 - 0.34 * deep;
 	c = veil(c, f.y);
+	c = mix(c, held(c, 0.34, 0.45), deep);
 	c = finish(grain(under(c, p), amt), p);
 	if (uSay > 0.001) {
 		// the line
@@ -613,12 +620,13 @@ const GLASS = `float e = boxAt(f, uAt, 5.0 * uDpr);
 				g += picture(q, texture(uData, q).b);
 			}
 			g = veil(g / 20.0 * dim, f.y);
-			g = mix(g, vec3(0.05, 0.068, 0.085), 0.46);
+			g = held(mix(g, vec3(0.05, 0.068, 0.085), 0.46), 0.22, 0.32);
 			c = mix(c, g, (1.0 - smoothstep(-0.5, 0.5, e)) * uSay);
 		}`;
 /** j6c: no plate, a soft shade the words are read on. */
 const SHADE = `float e = boxAt(f, uAt, 0.5 * uAt.w) / uDpr;
-		c *= 1.0 - 0.5 * (1.0 - smoothstep(-9.0, 16.0, e)) * uSay;`;
+		float s = (1.0 - smoothstep(-9.0, 16.0, e)) * uSay;
+		c = mix(c, held(0.5 * c, 0.3, 0.4), s);`;
 /** The slot's air: how squarely it turns from the ceiling down (2 a round quarter, more a squarer one; the second
  *  where it is to keep over the page's panel), and how many threads it is drawn in. */
 const BEND = [2.6, 5] as const;
