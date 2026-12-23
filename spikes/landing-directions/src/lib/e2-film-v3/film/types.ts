@@ -39,7 +39,19 @@ export type Chart =
 	 *  of the street, of the air between the skins (`gaps`, the cooler and the warmer face's, in their colours
 	 *  `tones`) and of the rooms; the warmth the gap holds above the street filled in the `scale`'s colours;
 	 *  `words` name the street, the gap and the rooms under the cut. */
-	| { kind: 'wall'; street: number; room: number; gaps: [number, number]; tones: [string, string]; scale: string[]; words: [string, string, string]; keys?: readonly string[] };
+	| { kind: 'wall'; street: number; room: number; gaps: [number, number]; tones: [string, string]; scale: string[]; words: [string, string, string]; keys?: readonly string[] }
+	/** A double skin's three places side by side on one scale of temperature (?open=g10, film/ReadoutGap.svelte): the street,
+	 *  the air between the skins, the rooms (`words` name them). `at` holds one state of them, or two at once, the summer's
+	 *  before the winter's; in each `gap` runs from the coolest of its air to the warmest (a band where it warms on its way
+	 *  up, one line where it is still) and `says` are the values as written. `warmth` colours that air from cool to warm;
+	 *  `shut` says how far the vents at the gap's foot and its top have closed. */
+	| {
+			kind: 'skins';
+			at: { street: number; gap: [number, number]; room: number; says: [string, string, string] }[];
+			words: [string, string, string];
+			warmth: [string, string];
+			shut: [number, number];
+	  };
 
 /** A row's value is one string, or cells that stand in columns with the same cells of the other rows
  *  (numbers right-aligned, units after them, the dot between two values one under another). */
