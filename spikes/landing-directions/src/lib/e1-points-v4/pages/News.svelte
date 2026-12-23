@@ -92,7 +92,7 @@
 							<div class="what" lang="en">
 								{#if r.slug}
 									<h3><a class="title" href={site.to(`news/${r.slug}/`)}><Short text={r.title} min={16} /></a></h3>
-									<p class="about"><Short text={r.about ?? ''} /></p>
+									<p class="about"><Short text={r.about ?? ''} min={20} max={34} /></p>
 								{:else}
 									<h3 class="title"><Short text={r.title} min={16} /></h3>
 								{/if}

@@ -147,7 +147,13 @@
 		at.head = parseFloat(css.getPropertyValue('--head')) || 64;
 		at.line = parseFloat(css.getPropertyValue('--line')) || 80;
 		at.foot = row.offsetHeight;
-		at.end = document.documentElement.scrollHeight - innerHeight;
+		// the line stays to the foot of the page: its box reaches down behind what follows the list (drawn in while it is
+		// measured, so that a page that has grown shorter is not held open by it)
+		const whole = box.parentElement!;
+		whole.style.setProperty('--after', '0px');
+		const tall = document.documentElement.scrollHeight, after = tall - whole.getBoundingClientRect().bottom - scrollY;
+		whole.style.setProperty('--after', `${Math.max(0, after)}px`);
+		at.end = tall - innerHeight;
 		if (text) {
 			const r = text.getBoundingClientRect();
 			v.text = [r.left, r.top + scrollY, r.width, r.height];
@@ -418,6 +424,20 @@
 		--sky: max(560px, 88svh);
 		--line: 86px;
 		position: relative;
+		pointer-events: none;
+	}
+	.sky,
+	.below {
+		pointer-events: auto;
+	}
+	/* as far as the foot of the page, and taking no room for it (what sticks is held by the box's inside, not its padding) */
+	.on {
+		margin-bottom: calc(-1 * var(--after, 0px));
+	}
+	.on::after {
+		content: '';
+		display: block;
+		height: var(--after, 0px);
 	}
 	.sky {
 		position: relative;
