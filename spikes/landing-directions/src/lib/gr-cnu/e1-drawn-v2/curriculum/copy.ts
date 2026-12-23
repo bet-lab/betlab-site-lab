@@ -41,7 +41,7 @@ export const CORE = {
 };
 export const LAST = {
 	name: ['종합설계'],
-	line: ['실제 사업 대상지를 두고,', '현장의 실무자와 함께', '개선안을 그립니다.'],
+	line: ['실제 사업 대상지를 두고,', '현장의 실무자와 함께', '개선안을 그리는 캡스톤입니다.'],
 	next: { label: '교과목 보기', path: 'curriculum/courses/' }
 };
 
