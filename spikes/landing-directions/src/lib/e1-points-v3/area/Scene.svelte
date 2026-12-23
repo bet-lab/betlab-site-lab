@@ -1,0 +1,771 @@
+<script lang="ts">
+	// The scene of an area page: one picture in dots over the whole width of the window that shows what the
+	// area is good for, and one thing the reader sets. It plays its control through once as it comes into view,
+	// then it is the reader's; a hand on the picture moves the control as well as one on the control itself. It
+	// stands at night like the place at the head of the page. Where motion is not wanted it stands at its place
+	// of rest, and only follows the control.
+	import { untrack } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
+	import { watchRatio } from '../engine/engine.js';
+	import { getSite, PHONE } from '../context.js';
+	import { clamp } from './math.js';
+	import type { Label, Numbers, Range, Scene } from './scene.js';
+	import { hold, play, tie } from './say.js';
+	import { sceneOf, sceneWords, type SceneId } from './scenes.js';
+	import { painter } from './stipple.js';
+
+	let { id: name }: { id: SceneId } = $props();
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+	const say = $derived(sceneWords[name]);
+	const id = $props.id();
+	/** the head line of the site, which stays over the page, and what is left over and under a picture with the words in it, px */
+	const TOP = 64, OVER = 36, UNDER = 32;
+
+	let value = $state(0);
+	let playing = $state(false);
+	let moving = $state(true);
+	let calm = $state(false);
+	let labels = $state.raw<Label[]>([]);
+	let along = $state.raw<Label[]>([]);
+	/** all the words in the picture. One name stands once: while a new size is taken, both could have it */
+	const words = $derived([...new Map([...labels, ...along].map((l) => [l.key, l])).values()]);
+	let numbers = $state.raw<Numbers | null>(null);
+	let range = $state.raw<Range | null>(null);
+	let rail = $state.raw({ x: 0, w: 0 });
+	/** where the picture has room for the words and for the control */
+	let heading = $state.raw<Scene['heading']>(null);
+	let knob = $state.raw<Scene['knob']>(null);
+	let beyond = $state(0);
+	let height = $state(0);
+	/** how far the canvas reaches over the picture, under the words that stand there */
+	let above = $state(0);
+	let room = $state(0);
+	let ready = $state(false);
+	let told = $state('');
+	let set: ((v: number) => void) | undefined;
+	let toggle: (() => void) | undefined;
+	let fit: (() => void) | undefined;
+	// the sentences of another language take another height
+	$effect(() => {
+		void lang;
+		untrack(() => fit?.());
+	});
+
+	const lines = (t: string) => hold(t).split(/(?<=\.) /);
+	const says = $derived(numbers ? lines(say.say(numbers)[lang]) : []);
+	const titled = (column?: boolean) => ((column && say.column) || say.head)[lang];
+	const title = $derived(titled(heading?.column));
+	const text = (key: string): string => {
+		const t = say.in[key];
+		return tie(typeof t === 'function' ? (numbers ? t(numbers)[lang] : '') : (t?.[lang] ?? ''));
+	};
+
+	const scene: Attachment<HTMLElement> = (box) => {
+		const which = name;
+		const canvas = box.querySelector('canvas')!;
+		const less = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia(PHONE);
+		let fig: Scene | undefined, r!: Range, gone = false, seen = false, raf = 0, last = 0, ratio = 1, dirty = true;
+		let way = 0, own = false, moved = false, width = 0, high = 0, telling = 0, took = 0;
+		const paint = () => fig && brush?.draw(fig.dots, width, height + above, ratio, fig.ink, above);
+		const brush = painter(canvas, () => paint());
+		if (!brush) return;
+		const stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = stage.parentElement!.querySelector<HTMLElement>('.how')!;
+		// how high the title and the longest of the sentences are in a place of the picture, or over it: `room` the
+		// sentences alone, `all` from the title on
+		const measure = (at: Scene['heading']) => {
+			const now = fig!.v, one = head.cloneNode(false) as HTMLElement, h = head.querySelector('h2')!.cloneNode(false) as HTMLElement, p = head.querySelector('.says')!.cloneNode(false) as HTMLElement;
+			const own = [...p.classList].filter((c) => c !== 'says').join(' '), span = (t: string) => Object.assign(document.createElement('span'), { textContent: t, className: own });
+			one.classList.toggle('over', !!at);
+			one.removeAttribute('style');
+			Object.assign(one.style, { position: 'absolute', visibility: 'hidden', left: '0', top: '0', width: at ? `${at.w}px` : '100%' });
+			if (at) one.style.setProperty('--title', `${at.size}px`);
+			h.append(...titled(at?.column).flatMap((l, i) => [...(i ? [' '] : []), span(tie(l))]));
+			p.style.minHeight = '0';
+			one.append(h, p);
+			stage.append(one);
+			const w = p.clientWidth, top = at ? p.getBoundingClientRect().top - one.getBoundingClientRect().top : 0;
+			const all = new Set(Array.from({ length: 49 }, (_, i) => ((fig!.v = even(r.min + ((r.max - r.min) * i) / 48)), say.say(fig!.numbers())[lang])));
+			fig!.v = now;
+			const ps = [...all].map((t) => {
+				const q = p.cloneNode(false) as HTMLElement;
+				Object.assign(q.style, { position: 'absolute', width: `${w}px` });
+				q.append(...lines(t).flatMap((l, i) => [...(i ? [' '] : []), span(l)]));
+				return q;
+			});
+			one.append(...ps);
+			const most = Math.max(...ps.map((q) => q.getBoundingClientRect().height));
+			one.remove();
+			return { room: Math.ceil(most), all: Math.ceil(top + most) };
+		};
+		const even = (v: number) => +(Math.round(v / r.step) * r.step).toFixed(4);
+		// how it plays by itself: from its start to its stops in turn, with a stay at each, and where it is `t` s on
+		let legs: [from: number, to: number, time: number, stay: number][] = [], whole = 1;
+		const plan = () => {
+			const to = r.stops ?? [[r.rest, 0]], long = to.reduce((a, [v], i) => a + Math.abs(v - (i ? to[i - 1][0] : r.start)), 0) || 1;
+			legs = to.map(([v, stay], i) => {
+				const from = i ? to[i - 1][0] : r.start;
+				return [from, v, (r.time * Math.abs(v - from)) / long, stay];
+			});
+			whole = legs.reduce((a, l) => a + l[2] + l[3], 0);
+		};
+		const track = (t: number) => {
+			for (const [from, to, time, stay] of legs) {
+				if (t < time) return from + (to - from) * (r.even ? t / time : (t / time) ** 2 * (3 - (2 * t) / time));
+				if ((t -= time + stay) < 0) return to;
+			}
+			return r.rest;
+		};
+		const at = (v: number) => {
+			value = v;
+			fig!.aim(v);
+			tell();
+			dirty = true;
+			wake();
+		};
+		const tell = () => {
+			labels = fig!.labels();
+			numbers = fig!.numbers();
+		};
+		const keep = () => {
+			const now = fig!.along();
+			if (now.length || along.length) along = now;
+		};
+		const size = () => {
+			const w = box.clientWidth;
+			if (!fig || !w) return;
+			ratio = Math.min(2.5, devicePixelRatio || 1);
+			high = innerHeight;
+			fig.measure = (at) => measure({ x: 0, y: 0, ...at }).all;
+			fig.lay(w, parseFloat(getComputedStyle(small).paddingLeft), phone.matches, phone.matches ? 0 : high - TOP - OVER - UNDER - small.offsetHeight - 20);
+			heading = fig.heading;
+			knob = fig.knob;
+			// the picture does not move when the sentence changes: its longest is given room
+			const words = measure(fig.heading);
+			room = words.room;
+			took = words.all + small.offsetHeight;
+			fig.aim(value);
+			fig.live(0, true);
+			fig.arrive();
+			width = w;
+			height = Math.ceil(fig.height);
+			above = fig.above;
+			rail = { ...fig.rail };
+			beyond = knob ? 0 : w - Math.max(rail.x + rail.w, fig.end);
+			canvas.width = Math.round(w * ratio);
+			canvas.height = Math.round((height + above) * ratio);
+			tell();
+			keep();
+			paint();
+		};
+		const frame = (now: number) => {
+			raf = 0;
+			if (!fig || !seen) return;
+			const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+			last = now;
+			if (playing) {
+				way = Math.min(1, way + dt / whole);
+				const s = even(track(way * whole));
+				if (s !== value) at(s);
+				if (way >= 1) playing = false;
+			}
+			if (calm) {
+				fig.live(0, true);
+				fig.arrive();
+				keep();
+				paint();
+				last = 0;
+				return;
+			}
+			// stopped, what moves by itself still goes where the picture goes
+			if (moving || dirty) fig.live(moving ? dt : 0, false);
+			// stopped, what is still on its way gets there soon
+			dirty = fig.go(moving ? dt : 3 * dt);
+			keep();
+			paint();
+			if (moving || dirty || playing) wake();
+			else last = 0;
+		};
+		const wake = () => {
+			if (!raf && seen && !gone) raf = requestAnimationFrame(frame);
+		};
+		const take = (v: number) => {
+			own = moved = true;
+			playing = false;
+			at(v);
+			clearTimeout(telling);
+			const now = fig!.numbers();
+			telling = window.setTimeout(() => (told = tie(say.say(now)[lang])), 900);
+		};
+		const turn = () => {
+			if (playing || moving) {
+				playing = moving = false;
+				own = true;
+			} else {
+				moving = playing = own = true;
+				clearTimeout(telling);
+				told = '';
+				if (way >= 1 || moved) {
+					way = 0;
+					moved = false;
+					at(r.start);
+				}
+			}
+			wake();
+		};
+		const ro = new ResizeObserver(() => {
+			if (box.clientWidth !== width) size();
+		});
+		// on a first visit the site's own letters come after the picture, and in them the words take another room
+		const lettered = () => {
+			if (!fig || gone || !width) return;
+			const words = measure(fig.heading);
+			if (words.room !== room || words.all + small.offsetHeight !== took) size();
+		};
+		document.fonts?.addEventListener('loadingdone', lettered);
+		void document.fonts?.ready.then(lettered);
+		ro.observe(box);
+		const unwatch = watchRatio(size);
+		const io = new IntersectionObserver(
+			([e]) => {
+				seen = e.isIntersecting;
+				if (!seen) {
+					last = 0;
+					return;
+				}
+				const most = Math.min(e.boundingClientRect.height, e.rootBounds?.height ?? Infinity);
+				if (fig && !own && e.intersectionRect.height > 0.55 * most && !calm) {
+					own = true;
+					playing = true;
+					way = 0;
+				}
+				wake();
+			},
+			{ threshold: [0, 0.2, 0.3, 0.4, 0.5, 0.56, 0.7, 0.8] }
+		);
+		// asked for nowhere else: Chromium does not tell of a change that a script has already seen
+		const settle = () => {
+			calm = less.matches;
+			if (calm) playing = false;
+			// what it was on its way to is there at once, unless the reader has set it
+			if (fig) at(calm && !moved ? r.rest : value);
+		};
+		less.addEventListener('change', settle);
+		phone.addEventListener('change', size);
+		// a picture that is set out for the window's height as well; on a phone that height comes and goes with its bars
+		const taller = () => {
+			if (!phone.matches && Math.abs(innerHeight - high) > 40) size();
+		};
+		addEventListener('resize', taller);
+		void sceneOf[which]().then((f) => {
+			if (gone) return;
+			fig = f;
+			r = f.range;
+			plan();
+			untrack(() => {
+				range = r;
+				calm = less.matches;
+				value = calm ? r.rest : r.start;
+			});
+			size();
+			set = take;
+			toggle = turn;
+			fit = size;
+			ready = true;
+			io.observe(box);
+		});
+
+		// a hand on the picture: across it moves the control; up or down is the page's
+		let held = -1, across = false, from = 0, was = 0;
+		const down = (e: PointerEvent) => {
+			if (!fig || e.button !== 0) return;
+			held = e.pointerId;
+			across = false;
+			canvas.setPointerCapture(held);
+			from = e.clientX;
+			was = value;
+		};
+		const move = (e: PointerEvent) => {
+			if (held < 0 && fig) canvas.style.cursor = fig.hit(e.offsetX, e.offsetY - above) === undefined ? '' : 'pointer';
+			if (e.pointerId !== held || !fig) return;
+			const d = e.clientX - from;
+			if (!across && Math.abs(d) < 4) return;
+			across = true;
+			const s = even(clamp(was + (d / Math.max(200, fig.rail.w)) * (r.max - r.min), r.min, r.max));
+			if (s !== value) take(s);
+		};
+		const up = (e: PointerEvent) => {
+			// one that has not moved asks for what is under it
+			const v = held < 0 || across || e.type !== 'pointerup' ? undefined : fig?.hit(e.offsetX, e.offsetY - above);
+			held = -1;
+			if (v !== undefined) take(v);
+		};
+		canvas.addEventListener('pointerdown', down);
+		canvas.addEventListener('pointermove', move);
+		canvas.addEventListener('pointerup', up);
+		canvas.addEventListener('pointercancel', up);
+		canvas.addEventListener('lostpointercapture', up);
+		return () => {
+			gone = true;
+			cancelAnimationFrame(raf);
+			clearTimeout(telling);
+			io.disconnect();
+			ro.disconnect();
+			unwatch();
+			less.removeEventListener('change', settle);
+			phone.removeEventListener('change', size);
+			removeEventListener('resize', taller);
+			document.fonts?.removeEventListener('loadingdone', lettered);
+			canvas.removeEventListener('pointerdown', down);
+			canvas.removeEventListener('pointermove', move);
+			canvas.removeEventListener('pointerup', up);
+			canvas.removeEventListener('pointercancel', up);
+			canvas.removeEventListener('lostpointercapture', up);
+			brush.dispose();
+			set = toggle = fit = undefined;
+			ready = false;
+		};
+	};
+	const share = (v: number) => (range ? (v - range.min) / (range.max - range.min) : 0);
+
+	const keys: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 };
+	function press(e: KeyboardEvent) {
+		if (!range?.press || !(e.key in keys) || e.altKey || e.ctrlKey || e.metaKey) return;
+		e.preventDefault();
+		// the next of its steps, from wherever a hand has left it
+		const at = value / range.press, v = (keys[e.key] > 0 ? Math.floor(at + 1e-6) + 1 : Math.ceil(at - 1e-6) - 1) * range.press;
+		set?.(clamp(v, range.min, range.max));
+	}
+</script>
+
+<section class="scene" data-sky="night" aria-labelledby="{id}-head" style:padding-block={heading ? `${OVER}px ${UNDER}px` : undefined}>
+	<div class="stage">
+		<header
+			class={['wrap', { over: heading }]}
+			style:left={heading ? `${heading.x}px` : undefined}
+			style:top={heading ? `${heading.y}px` : undefined}
+			style:width={heading ? `${heading.w}px` : undefined}
+			style:--title={heading ? `${heading.size}px` : undefined}
+		>
+			<h2 id="{id}-head">{#each title as line, i (line)}{i ? ' ' : ''}<span>{tie(line)}</span>{/each}</h2>
+			<p class="says" id="{id}-says" style:min-height={room ? `${room}px` : undefined}>{#each says as one, i (i)}{i ? ' ' : ''}<span>{one}</span>{/each}</p>
+		</header>
+		<div class="frame">
+			<div class="picture" style:--h={height ? `${height}px` : undefined} style:--up={above ? `${above}px` : undefined} {@attach scene}>
+				<canvas aria-hidden="true"></canvas>
+				{#each words as l (l.key)}
+					<span
+						class="word {l.kind ?? 'name'} {l.at ?? 'start'} {l.tone ?? ''}"
+						style:--x="{l.x.toFixed(1)}px"
+						style:top="{l.y.toFixed(1)}px"
+						style:max-width={l.w ? `${l.w.toFixed(0)}px` : undefined}>{l.says ?? text(l.text)}</span
+					>
+				{/each}
+			</div>
+			<div
+				class={['control', { over: knob, open: knob?.h && !knob.side, beside: knob?.side }]}
+				style:left={knob ? `${knob.x}px` : undefined}
+				style:top={knob ? `${knob.y}px` : undefined}
+				style:height={knob?.h ? `${knob.h}px` : undefined}
+				style:--side={knob?.side ? `${knob.side}px` : undefined}
+				style:--inset={knob?.inset ? `${knob.inset}px` : undefined}
+				style:margin-left={knob ? undefined : `${rail.x}px`}
+				style:width={knob ? `${knob.w}px` : rail.w ? `${rail.w}px` : undefined}
+			>
+				<div class="line">
+					<label for="{id}-set">{say.set[lang]}</label>
+					<span class="now" aria-hidden="true">{tie(say.value(value)[lang])}</span>
+					{#if !calm}
+						<button type="button" disabled={!ready} onclick={() => toggle?.()} aria-label={play[lang][playing || moving ? 1 : 0]}>
+							<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+								{#if playing || moving}<path d="M4 3h2.6v10H4zM9.4 3H12v10H9.4z" />{:else}<path d="M4.5 2.6 13 8l-8.5 5.4z" />{/if}
+							</svg>
+						</button>
+					{/if}
+				</div>
+				<div class="way">
+					<input
+						id="{id}-set"
+						type="range"
+						min={range?.min ?? 0}
+						max={range?.max ?? 1}
+						step={range?.step ?? 1}
+						disabled={!ready}
+						{value}
+						style:--at={share(value)}
+						aria-valuetext={say.value(value)[lang]}
+						aria-describedby="{id}-says"
+						oninput={(e) => set?.(e.currentTarget.valueAsNumber)}
+						onkeydown={press}
+					/>
+					<div class="marks" aria-hidden="true">
+						{#each range?.marks ?? [] as m (m)}
+							<span class={{ first: share(m) < 0.02, last: share(m) > 0.98, amid: range?.middle }} style:--at={share(m)}>{say.mark(m)[lang]}</span>
+						{/each}
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<p class="how wrap" style:padding-right={beyond ? `${beyond}px` : undefined}>{tie(say.how[lang])}</p>
+	<p class="told" role="status">{told}</p>
+</section>
+
+<style>
+	.scene {
+		position: relative;
+		overflow: hidden;
+		padding-block: clamp(36px, 4.4vw, 64px) clamp(32px, 3.6vw, 52px);
+		background: var(--bg);
+		/* the sentences change while the page stands still: without this a browser that holds on to the words at the upper
+		   edge of the window would scroll the page whenever one of them takes a line more or less */
+		overflow-anchor: none;
+	}
+	/* one picture after another: as far apart as the page's other parts */
+	.scene + :global(.scene) {
+		margin-top: clamp(16px, 3.8vw, 56px);
+	}
+	header {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 62ch);
+		justify-content: space-between;
+		gap: 14px clamp(32px, 6vw, 104px);
+		align-items: start;
+	}
+	/* the words in a place of the picture's own: one block, the title over its sentences */
+	header.over {
+		position: absolute;
+		z-index: 1;
+		display: block;
+		padding: 0;
+	}
+	.over .says {
+		margin-top: 12px;
+		font-size: 17px;
+	}
+	h2 {
+		font-family: var(--display);
+		font-size: var(--title, clamp(27px, 3.1vw, 46px));
+		line-height: 1.1;
+		font-weight: 340;
+		letter-spacing: -0.024em;
+	}
+	h2 span {
+		display: block;
+	}
+	:global(.e1v3:lang(ko)) h2 {
+		font-weight: 400;
+		line-height: 1.24;
+		letter-spacing: -0.02em;
+	}
+	.says {
+		min-height: 3lh;
+		padding-top: 6px;
+		font-size: 18px;
+		line-height: 1.55;
+		color: var(--soft);
+		font-variant-numeric: tabular-nums;
+	}
+	.says span {
+		display: block;
+		text-wrap: balance;
+	}
+	.stage,
+	.frame {
+		position: relative;
+	}
+	header:not(.over) + .frame {
+		margin-top: 18px;
+	}
+	/* the light of a picture can reach under them */
+	header {
+		position: relative;
+		z-index: 1;
+	}
+	.picture {
+		position: relative;
+		container-type: inline-size;
+		height: var(--h, 360px);
+	}
+	canvas {
+		position: absolute;
+		inset: calc(-1 * var(--up, 0px)) 0 0;
+		width: 100%;
+		height: calc(100% + var(--up, 0px));
+		cursor: ew-resize;
+		touch-action: pan-y;
+	}
+	/* a label stands at its place, and never past the edge of the picture */
+	.word {
+		--room: calc(100cqw - 4px - var(--x) - 100%);
+		position: absolute;
+		left: var(--x);
+		transform: translateX(min(0px, var(--room)));
+		pointer-events: none;
+		font-size: 16px;
+		line-height: 1.3;
+		color: var(--ink);
+		width: max-content;
+		text-wrap: balance;
+	}
+	.word.middle {
+		transform: translateX(clamp(4px - var(--x), -50%, var(--room)));
+		text-align: center;
+	}
+	.word.end {
+		transform: translateX(max(4px - var(--x), -100%));
+		text-align: right;
+	}
+	.word.mark {
+		font-size: 14px;
+		color: var(--ink-2);
+	}
+	.word:is(.big, .mid) {
+		font-family: var(--display);
+		font-size: clamp(22px, 2.6vw, 38px);
+		line-height: 1.1;
+		font-weight: 360;
+		letter-spacing: -0.02em;
+		/* set large, a unit stands closer to its number */
+		word-spacing: -0.06em;
+		white-space: nowrap;
+	}
+	.word.mid {
+		font-size: clamp(20px, 1.75vw, 26px);
+	}
+	.word.warm {
+		color: #f0b877;
+	}
+	.word.cold {
+		color: #8cc4f5;
+	}
+	.word.pale {
+		color: #bed0e8;
+	}
+	.word.red {
+		color: #ff8d72;
+	}
+	.word.quiet {
+		color: var(--ink-3);
+	}
+
+	/* ---- the control: a dot on a line of the figure's own width ---- */
+	.control {
+		margin-top: 10px;
+		max-width: 100%;
+	}
+	.control.over {
+		position: absolute;
+		margin-top: 0;
+		/* what the picture has around the control is the picture's */
+		pointer-events: none;
+	}
+	.control.over > * {
+		pointer-events: auto;
+	}
+	/* its name over it and the line at its foot, with room between them */
+	.control.open {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+	}
+	.open .way {
+		margin-inline: var(--inset, 0);
+	}
+	/* its name beside it, over what is chosen, and the button where the line begins */
+	.control.beside {
+		display: grid;
+		grid-template-columns: var(--side) minmax(0, 1fr);
+		align-items: end;
+	}
+	/* no wider than its words: what the picture has beside them is there to be touched */
+	.beside .line {
+		align-self: start;
+		justify-self: start;
+		display: block;
+		min-height: 0;
+	}
+	.beside :is(.line label, .now) {
+		display: block;
+	}
+	.beside .now {
+		font-family: var(--display);
+		font-size: 26px;
+		line-height: 1.2;
+		font-weight: 360;
+		letter-spacing: -0.015em;
+		/* set large, a one keeps no more room than it needs */
+		font-variant-numeric: normal;
+		white-space: nowrap;
+	}
+	.line {
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+		gap: 10px;
+		font-size: 16px;
+		color: var(--ink-2);
+	}
+	.line label {
+		flex: none;
+	}
+	.now {
+		color: var(--ink);
+		font-variant-numeric: tabular-nums;
+	}
+	.line button {
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		margin-left: auto;
+		margin-right: -14px;
+		color: var(--ink-2);
+		transition: color 0.2s;
+	}
+	.line button:active {
+		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.line button:hover {
+			color: var(--amber);
+		}
+	}
+	.beside .line button {
+		position: absolute;
+		bottom: 14px;
+		left: calc(var(--side) - 60px);
+		margin: 0;
+	}
+	.line svg {
+		fill: currentColor;
+	}
+	input {
+		--dot: 24px;
+		appearance: none;
+		-webkit-appearance: none;
+		display: block;
+		width: calc(100% + var(--dot));
+		height: 44px;
+		margin: -6px calc(var(--dot) / -2);
+		background: none;
+		cursor: pointer;
+		touch-action: pan-y;
+	}
+	input::-webkit-slider-runnable-track {
+		height: 2px;
+		background: linear-gradient(90deg, var(--amber) calc(var(--at) * 100%), var(--rule) 0) center / calc(100% - var(--dot)) 100% no-repeat;
+	}
+	input::-moz-range-track {
+		height: 2px;
+		background: linear-gradient(90deg, var(--amber) calc(var(--at) * 100%), var(--rule) 0) center / calc(100% - var(--dot)) 100% no-repeat;
+	}
+	input::-webkit-slider-thumb {
+		-webkit-appearance: none;
+		width: var(--dot);
+		height: var(--dot);
+		margin-top: calc(1px - var(--dot) / 2);
+		border-radius: 50%;
+		background: var(--amber);
+		box-shadow: 0 0 0 5px var(--bg);
+	}
+	input::-moz-range-thumb {
+		width: var(--dot);
+		height: var(--dot);
+		border: 0;
+		border-radius: 50%;
+		background: var(--amber);
+		box-shadow: 0 0 0 5px var(--bg);
+	}
+	input:focus-visible {
+		outline: none;
+	}
+	input:focus-visible::-webkit-slider-thumb {
+		outline: 2px solid var(--amber);
+		outline-offset: 3px;
+	}
+	input:focus-visible::-moz-range-thumb {
+		outline: 2px solid var(--amber);
+		outline-offset: 3px;
+	}
+	.marks {
+		position: relative;
+		height: 20px;
+		font-size: 14px;
+		line-height: 20px;
+		color: var(--ink-3);
+		font-variant-numeric: tabular-nums;
+	}
+	/* a mark stands around its place, and at either end it stays within the line */
+	.marks span {
+		position: absolute;
+		left: calc(var(--at) * 100%);
+		transform: translateX(-50%);
+		white-space: nowrap;
+	}
+	.marks .first {
+		transform: none;
+	}
+	.marks .last {
+		transform: translateX(-100%);
+	}
+	/* where the picture has something over each of them they stand under it at the ends, too, as far as the page's margin lets them */
+	.marks .first.amid {
+		transform: translateX(max(-50%, -1 * var(--inset, 99px)));
+	}
+	.marks .last.amid {
+		transform: translateX(min(-50%, var(--inset, 99px) - 100%));
+	}
+	.told {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.how {
+		margin-top: 20px;
+		font-size: 14.5px;
+		line-height: 1.55;
+		color: var(--ink-3);
+		text-wrap: balance;
+	}
+	@media (max-width: 900px) {
+		header {
+			grid-template-columns: 1fr;
+		}
+		.says {
+			font-size: 17px;
+			min-height: 4lh;
+		}
+		h2 {
+			font-size: clamp(23px, 6.8vw, 27px);
+		}
+		.word {
+			font-size: 14px;
+		}
+		.word.mark {
+			font-size: 13px;
+		}
+		.word.big {
+			font-size: 24px;
+		}
+		.word.mid {
+			font-size: 19px;
+		}
+	}
+	/* where a line of the title does not fit, the whole of it is broken evenly */
+	@media (max-width: 560px) {
+		.how {
+			text-wrap: pretty;
+		}
+		:global(.e1v3:not(:lang(ko))) h2 {
+			text-wrap: balance;
+		}
+		:global(.e1v3:not(:lang(ko))) h2 span {
+			display: inline;
+		}
+	}
+</style>

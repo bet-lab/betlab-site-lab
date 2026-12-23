@@ -1,5 +1,6 @@
 <script lang="ts">
-	// A research area's own page. Its head is the area's place with its dots at work. What follows
+	// A research area's own page. Its head is the area's place with its dots at work. Under it stand
+	// the area's pictures: what it is good for, worked out as the reader sets one thing. What follows
 	// is for reading: an area with a longer piece shows that piece in a reading column, an area
 	// without one shows three statements; then the software and the publications that belong to it,
 	// and the doors to the other areas.
@@ -7,6 +8,8 @@
 	import { features, repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
+	import Scene from '../area/Scene.svelte';
+	import { scenesOf } from '../area/scenes.js';
 	import { getSite } from '../context.js';
 	import Doors from '../Doors.svelte';
 	import Hero from '../Hero.svelte';
@@ -38,6 +41,10 @@
 		{#if tools.length}<a class="link" href="#software">{t.softwareInArea[lang]}</a>{/if}
 	</p>
 </div>
+
+{#each scenesOf[topic.id] ?? [] as id (id)}
+	<Scene {id} />
+{/each}
 
 {#if feature}
 	<article class="wrap piece" lang="en">
@@ -185,7 +192,6 @@
 		line-height: 1.1;
 		font-weight: 360;
 		letter-spacing: -0.02em;
-		color: var(--amber);
 	}
 	.three p {
 		margin-top: 14px;
@@ -209,16 +215,22 @@
 		font-size: 18px;
 		font-weight: 520;
 		text-decoration: underline;
-		text-decoration-color: var(--rule);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
 		transition:
 			color 0.2s,
 			text-decoration-color 0.2s;
 	}
-	.tool a:hover strong {
+	.tool a:active strong {
 		color: var(--amber);
 		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		.tool a:hover strong {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	.tool span {
 		color: var(--ink-2);
