@@ -362,7 +362,7 @@
 											{@const about = lang === 'ko' ? { head: tie(topic.about.ko), end: '' } : ending(topic.about.en)}
 											<li>
 												<a href={site.toArea(topic.slug)}>
-													<span class="tile" {@attach fill(scene)}><img src={photo(scene).src} alt="" loading="lazy" decoding="async" /></span>
+													<span class="tile" {@attach fill(scene)}><img {...photo(scene)} sizes="220px" alt="" loading="lazy" decoding="async" /></span>
 													<span class="txt"><strong lang="en">{topic.name}</strong><em>{about.head}<span class="nw">{about.end}</span></em></span>
 												</a>
 											</li>

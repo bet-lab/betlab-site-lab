@@ -12,7 +12,7 @@ export const SUBJECT: Record<SceneId, { box: [number, number, number, number]; c
 	ai: { box: [0, 0.375, 1, 1], cx: 0.5, cy: 0.6 },
 	exergy: { box: [0, 0.16, 1, 0.9], cx: 0.36, cy: 0.45 },
 	// the building from its roof's panels to the basement's floor; a strip too low for all of it keeps the plant room
-	// and the pipes in the ground beside it
+	// and the pipes in the ground beside it (of a strip more than some 2,000 px wide, as much of the room as goes in)
 	renew: { box: [0, 0.155, 1, 0.87], cx: 0.49, cy: 0.74 },
 	env: { box: [0, 0.3, 1, 1], cx: 0.47, cy: 0.56 }
 };

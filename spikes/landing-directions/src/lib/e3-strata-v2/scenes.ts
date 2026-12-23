@@ -6,7 +6,6 @@
 // the picture's own box is not a wide one all the same (Stage.svelte: 21:20 is where it changes).
 import { asset } from '$app/paths';
 import type { Lang, TopicId } from '#lib/site/topics.js';
-import { tops } from './geo.js';
 
 export type SceneId = 'open' | 'prob' | 'ai' | 'exergy' | 'renew' | 'env';
 export type FrameId = 'L' | 'V';
@@ -19,8 +18,8 @@ export const ownMedia = (file: string) => at(`sites/betlab/e3-strata-v2/media/${
 /**
  * The scenes that stand on a photograph of this version's own. `stem` names its files as a scene's id names the
  * original's: `<stem>-sky-1200.webp`, `-sky-2336`, `-fg-1200`, `-fg-2336`, `-v-sky-1080` and `-v-fg-1080` for the
- * stages and the strips, `-photo-800`, `-photo-1600` and `-v-photo-900` for the cards; they are the same sizes as every
- * scene's (`FRAMES`). `focus` and `keep` below hold for it as for any scene's.
+ * stages and the strips, `-photo-800` and `-photo-1600` for the cards; they are the same sizes as every scene's
+ * (`FRAMES`). `focus` and `keep` below hold for it as for any scene's.
  *
  * `strip`: the one whole picture (`<stem>-<strip>-1200.webp`, `-2336`) the strips show, where the two layers are not
  * what the cards show. The renewables' building is closed in its layers, as its scene begins; the cards and the strips
@@ -112,14 +111,10 @@ export const fit = (W: number, H: number, frame: FrameId, f: Pt, part?: Keep): P
 	return [part.x ? hold(W, w * s, f[0], part.x) : f[0], y];
 };
 
-/** the highest roof of a scene, for crops in which the subject has to fill the card */
-export const topOf = (id: SceneId, frame: FrameId = 'L') => tops[`${id}${frame}`];
-
 /** The photograph of a scene for cards and tiles, in one picture. */
 export const photo = (id: SceneId) => ({
-	src: media(id, 'photo-1600.webp'),
-	srcset: `${media(id, 'photo-800.webp')} 800w, ${media(id, 'photo-1600.webp')} 1600w`,
-	tall: media(id, 'v-photo-900.webp')
+	src: media(id, 'photo-800.webp'),
+	srcset: `${media(id, 'photo-800.webp')} 800w, ${media(id, 'photo-1600.webp')} 1600w`
 });
 
 /** How a photograph of w × h, drawn with object-fit: cover at the focus, sits in a box. */
