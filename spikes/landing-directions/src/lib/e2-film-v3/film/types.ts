@@ -39,11 +39,18 @@ export type Chart =
 	 *  of the street, of the air between the skins (`gaps`, the cooler and the warmer face's, in their colours
 	 *  `tones`) and of the rooms; the warmth the gap holds above the street filled in the `scale`'s colours;
 	 *  `words` name the street, the gap and the rooms under the cut. */
-	| { kind: 'wall'; street: number; room: number; gaps: [number, number]; tones: [string, string]; scale: string[]; words: [string, string, string] };
+	| { kind: 'wall'; street: number; room: number; gaps: [number, number]; tones: [string, string]; scale: string[]; words: [string, string, string]; keys?: readonly string[] };
 
 /** A row's value is one string, or cells that stand in columns with the same cells of the other rows
  *  (numbers right-aligned, units after them, the dot between two values one under another). */
-export type Reading = { title: string; rows: [string, string | string[]][]; chart: Chart; compact?: Compact };
+export type Reading = {
+	title: string;
+	rows: [string, string | string[]][];
+	chart: Chart;
+	compact?: Compact;
+	/** Each row's name and value stand on one line of type and in one typeface, whatever mark stands by the name (?open=g10). */
+	even?: boolean;
+};
 
 /** (?open=j5a–d) The panel drawn small and see-through, each its own way (film/ReadoutJ5.svelte), from the
  *  reading's scale (`chart`) and these: the person marked, while someone is — their PMV as written, where it
@@ -66,6 +73,8 @@ export type Run = {
 	 */
 	frame(t: number, dt: number, clip: number, filmed: boolean): void;
 	reading(lang: Lang): Reading;
+	/** What the panel says while the still stands in the canvas's place, where that is not `reading` (?open=g10). */
+	stillReading?(lang: Lang): Reading;
 	dispose?(): void;
 	/** While the canvas's context is lost the panel reads as before a canvas drew (?open=j4b: it names no one
 	 *  the still does not circle). */
@@ -99,6 +108,15 @@ export type Scene = {
 	 *  width, height, 0..1) and whether the film carries a matte. Without it, the frame's entry in
 	 *  `meta` says. */
 	film?: { box: readonly number[]; matte: number };
+	/** How much of the shade the landing lays over its opening frame this one keeps (0..1; all of it unless it says):
+	 *  less where the picture already gives its words the contrast they need. */
+	shade?: number;
+	/** The file the canvas starts from, where that is not `-b.webp`: a frame whose photograph is that very picture
+	 *  names it (`.webp`), so it is fetched once. */
+	base?: string;
+	/** A few pixels of the photograph, wide and upright, as `data:` addresses: they stand behind the pictures, spread
+	 *  over the frame, until the photograph has come. */
+	veil?: { wide: string; tall: string };
 	/** `shown`: the frame has been seen with its reading already, so nothing need arrive again.
 	 *  `again`: ask for one more frame — for something the model loads after it is made (a mask, a
 	 *  texture of words), which a frame held still (motion reduced) would otherwise never show. */

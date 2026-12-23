@@ -25,6 +25,7 @@
 		eager = false,
 		alt = '',
 		stillAlt,
+		photoAlt,
 		bare = false,
 		driven = false,
 		drift = 0,
@@ -42,6 +43,8 @@
 		alt?: string;
 		/** What its still shows, where that is not `alt` (in its place where the canvas cannot draw). */
 		stillAlt?: string;
+		/** What its bare photograph shows, where that is less than its still (while the photograph stands, before the canvas draws). */
+		photoAlt?: string;
 		/** Show the photograph before its reading until the canvas draws (a frame whose reading arrives on screen). */
 		bare?: boolean;
 		/** `near` and `live` alone decide (frames stacked in one pinned stage). */
@@ -71,6 +74,8 @@
 	let standing = $state(false);
 	/** Motion is reduced and the run holds the still's moment (Run.heldAsStill). */
 	let heldAsStill = $state(false);
+	/** Motion is reduced, and the frame's still shows more than its photograph (Run.stillReading): the still stands from the start. */
+	let held = $state(false);
 	/** A canvas whose context was given up cannot take another: a new canvas takes its place. */
 	let gen = $state(0);
 
@@ -80,17 +85,23 @@
 		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : def.focus;
 	});
 	/** The bare photograph stands until the canvas has drawn the reading over it. */
-	const shows = $derived(bare && !(failed || (standing && read >= 0.99)));
+	const shows = $derived(bare && !(failed || held || (standing && read >= 0.99)));
 	/** The pictures on the page. A trial version (TRIALS) may have a photograph of its own, and the page
 	 *  is written out without the query: the pictures are named again once the browser has read it. */
 	const pics = $derived.by(() => {
 		void site.search;
 		return { wide: media(shows ? photo(scene) : still(scene)), tall: media(shows ? photo(scene, true) : still(scene, 'p')) };
 	});
+	/** A few pixels of the frame's own photograph, behind the pictures until they have come. */
+	const veil = $derived.by(() => {
+		void site.search;
+		const v = def.veil;
+		return v ? `url(${upright ? v.tall : v.wide})` : undefined;
+	});
 	/** What the picture on the page shows until the canvas draws over it (or where it cannot): the still,
 	 *  which may not be the trial version's own (stillAlt), so it is described as it is; and a frame held at
 	 *  that same moment. */
-	const altNow = $derived(stillAlt !== undefined && (failed || !drawn || heldAsStill) ? stillAlt : alt);
+	const altNow = $derived(photoAlt !== undefined && shows && !drawn ? photoAlt : stillAlt !== undefined && (failed || !drawn || heldAsStill) ? stillAlt : alt);
 
 	onMount(() => {
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
@@ -152,24 +163,28 @@
 				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true);
 				paper.frame(6, 0, 0, false);
 			}
-			told = untrack(() => site.lang);
-			reading = paper.reading(untrack(() => site.lang));
+			const lang = untrack(() => site.lang);
+			told = lang;
+			held = still_.matches && !!paper.stillReading;
+			// where the still stands in the canvas's place, a run may have words of its own for it
+			reading = ((failed || standing) && paper.stillReading?.(lang)) || paper.reading(lang);
 		};
 
+		/** Fit the canvas to its frame; true where that gave it a new size (and so emptied it). */
 		const size = () => {
-			if (!canvas) return;
+			if (!canvas) return false;
 			// The laid-out size, not the one a parent's slow zoom has scaled it to.
 			const cw = host.clientWidth;
 			const ch = host.clientHeight;
 			// A canvas that holds nothing keeps no drawing buffer.
-			if (!gl) return;
+			if (!gl) return false;
 			ratio = dense();
 			const w = Math.max(2, Math.round(cw * ratio));
 			const h = Math.max(2, Math.round(ch * ratio));
-			if (canvas.width !== w || canvas.height !== h) {
-				canvas.width = w;
-				canvas.height = h;
-			}
+			if (canvas.width === w && canvas.height === h) return false;
+			canvas.width = w;
+			canvas.height = h;
+			return true;
 		};
 
 		/** Look b, a frame whose thing gives light: the data texture read again through its mipmaps,
@@ -362,8 +377,10 @@
 			if (!c) {
 				// The first refusal is for good. After a context has been had, it may be short of
 				// memory for a moment: try again a few times, then keep the still.
-				if (!ever || ++refused > 3) failed = true;
-				else {
+				if (!ever || ++refused > 3) {
+					failed = true;
+					if (paper?.stillReading) tell();
+				} else {
 					clearTimeout(retry);
 					holdUntil = performance.now() + 300 * refused;
 					retry = window.setTimeout(settle, 300 * refused + 20);
@@ -410,7 +427,7 @@
 
 				const stem = `${d.stem}${untrack(() => upright) ? '-p' : ''}`;
 				const names = ['uBase', 'uFront', 'uData', ...Object.keys(d.more)];
-				const files = [`${stem}-b.webp`, `${stem}-f.webp`, `${stem}-d.png`, ...Object.values(d.more).map((end) => `${stem}-${end}`)];
+				const files = [`${stem}${d.base ?? '-b.webp'}`, `${stem}-f.webp`, `${stem}-d.png`, ...Object.values(d.more).map((end) => `${stem}-${end}`)];
 				const imgs = await Promise.all(files.map((f) => load(f, mine)));
 				if (mine !== token || c.isContextLost()) return;
 				// The data textures hold numbers, not colours: nothing may convert them on the way in.
@@ -487,8 +504,12 @@
 		far.observe(host);
 		seen.observe(host);
 		const resized = () => {
-			size();
-			kick();
+			// a canvas given a new size is empty until it is drawn again: that is done here, before the page is shown,
+			// at the moment it last stood at
+			if (size() && drawn && last) {
+				cancelAnimationFrame(raf);
+				draw(last);
+			} else kick();
 		};
 		const ro = new ResizeObserver(resized);
 		ro.observe(host);
@@ -579,7 +600,7 @@
 	});
 </script>
 
-<div class="frame" bind:this={host} style:--fx="{focus[0] * 100}%" style:--fy="{focus[1] * 100}%">
+<div class="frame" bind:this={host} style:--fx="{focus[0] * 100}%" style:--fy="{focus[1] * 100}%" style:background-image={veil}>
 	<!-- Two pictures rather than <picture><source media>: Chromium keeps a source-matching <img> on the
 	     document's media-query list after it leaves the page, and with it the whole page it left. The
 	     one that does not fit the window is not shown, and (lazy) not fetched. -->
@@ -605,6 +626,8 @@
 		inset: 0;
 		overflow: hidden;
 		background: var(--film);
+		background-position: var(--fx) var(--fy);
+		background-size: cover;
 	}
 	img,
 	video,

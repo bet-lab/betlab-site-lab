@@ -5,7 +5,7 @@ import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { envTrialAlt } from './scenes/env-trial.js';
-import { openOwnStill, openTrialAlt, openTrialStillAlt } from './scenes/open.js';
+import { openOwnStill, openTrialAlt, openTrialPhotoAlt, openTrialStillAlt } from './scenes/open.js';
 import type { SceneId } from './types.js';
 
 /** Each scene's versions by the letter its parameter takes, and which of them have a still of their
@@ -23,4 +23,11 @@ export const altOf = (id: SceneId, search: string, still = false): Text => {
 	const v = trial ? new URLSearchParams(search).get(trial.key) : null;
 	if (!trial || !v || !Object.hasOwn(trial.alts, v) || (still && !trial.ownStill(v))) return pictures[id];
 	return (still && trial.stills && Object.hasOwn(trial.stills, v) ? trial.stills[v] : undefined) ?? trial.alts[v];
+};
+
+/** The description of the opening's bare photograph, where a version's shows less than its still (it stands until the
+ *  canvas draws). */
+export const photoAltOf = (id: SceneId, search: string): Text | undefined => {
+	const v = id === 'open' ? new URLSearchParams(search).get('open') : null;
+	return v !== null && Object.hasOwn(openTrialPhotoAlt, v) ? openTrialPhotoAlt[v] : undefined;
 };

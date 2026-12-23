@@ -62,7 +62,7 @@
 	const keys = $derived(
 		chart.kind === 'scale' && chart.diverging
 			? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : ''))
-			: chart.kind === 'profile' && chart.keys
+			: (chart.kind === 'profile' || chart.kind === 'wall') && chart.keys
 				? chart.keys
 				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'] } as const)[chart.kind] as readonly string[]
 	);
@@ -277,6 +277,7 @@
 	class:strip
 	class:short
 	class:unlined={strip && ['profile', 'wall', 'odds', 'band'].includes(chart.kind)}
+	class:even={reading.even}
 	class:shown={fold && shown}
 	style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>
 	{#if fold}
@@ -535,6 +536,10 @@
 	i.fill {
 		height: 8px;
 		background: color-mix(in oklch, var(--tone) 40%, transparent);
+	}
+	/* (Reading.even) every row's value in the name's own typeface */
+	.even dd {
+		font-family: inherit;
 	}
 	/* On a phone held upright the panel stands under the frame, as wide as the words. A narrow window that lies
 	   on its side (an unfolded phone) has the frame of a wide one, and so keeps the panel of a wide one: not a

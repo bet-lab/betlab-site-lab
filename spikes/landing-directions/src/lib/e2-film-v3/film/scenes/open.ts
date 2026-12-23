@@ -10,6 +10,7 @@
 import { media } from '../../context.js';
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
+import { UPRIGHT as HELD_UPRIGHT } from '../upright.js';
 import { U, clamp, rng, type Run, type Scene } from '../types.js';
 import { LOAD_INK, load as byLoad } from './open-load.js';
 import { sunlit, sunlitAlt } from './open-e.js';
@@ -27,6 +28,7 @@ import { openG6, openG6Alt } from './open-g6.js';
 import { openG7, openG7Alt } from './open-g7.js';
 import { openG8, openG8Alt } from './open-g8.js';
 import { openG9, openG9Alt } from './open-g9.js';
+import { openG10, openG10Alt, openG10PhotoAlt, openG10StillAlt } from './open-g10.js';
 import { openG4, openG4Alt } from './open-g4.js';
 import { openH, openHAlt } from './open-h.js';
 import { openI, openIAlt } from './open-i.js';
@@ -132,7 +134,7 @@ type Way = {
 	readonly ink?: { l: number; c: number; h: number };
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
 	/** A way with a photograph of its own: its files' stem, framing, colour and film. */
-	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'ink' | 'film'>;
+	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'ink' | 'film' | 'shade' | 'base' | 'veil'>;
 };
 const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
@@ -155,6 +157,7 @@ const WAYS: Record<string, Way> = {
 	g7: openG7,
 	g8: openG8,
 	g9: openG9,
+	g10: openG10,
 	g4: openG4,
 	h: openH,
 	i: openI,
@@ -198,10 +201,11 @@ export const openOwnStill = (v: string) => Object.hasOwn(OWN_WAYS, v);
 /** Lines the page runs as it is read, right after the frame's two pictures. The page is written out
  *  ahead of time, without the address, and keeps the pictures it finds when it starts to run: a way
  *  with a photograph of its own (`own`) puts its stem in their place there, before the frame is drawn,
- *  so the frame does not show the row of units first. */
+ *  so the frame does not show the row of units first; and where the way has them, a few pixels of that
+ *  photograph go behind the pictures (`veil`), so its colours stand there with the words. */
 export const openEarly = () => {
-	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, media(w.own?.stem ?? 'open')]));
-	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},s=t&&document.currentScript.parentNode.querySelectorAll('img');for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
+	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, [media(w.own?.stem ?? 'open'), w.own?.veil?.wide ?? '', w.own?.veil?.tall ?? '']]));
+	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},n=document.currentScript.parentNode,s=t&&n.querySelectorAll('img'),v=t&&t[matchMedia('${HELD_UPRIGHT}').matches?2:1];if(v)n.style.backgroundImage='url('+v+')';for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t[0]+a.slice(f.length))}})()</script>`;
 };
 
 /** A version whose still shows less than its canvas draws is described, for the still, as it shows. */
@@ -213,11 +217,15 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 	j4e: openJ4EStillAlt,
 	j4f: openJ4FStillAlt,
 	g9: openG7Alt,
+	g10: openG10StillAlt,
 	j5a: openJ5AStillAlt,
 	j5b: openJ5BStillAlt,
 	j5c: openJ5CStillAlt,
 	j5d: openJ5DStillAlt
 };
+
+/** A version whose photograph, before its canvas draws, shows less than its still does. */
+export const openTrialPhotoAlt: Record<string, { en: string; ko: string }> = { g10: openG10PhotoAlt };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
 export const openTrialAlt: Record<
@@ -237,6 +245,7 @@ export const openTrialAlt: Record<
 	| 'g7'
 	| 'g8'
 	| 'g9'
+	| 'g10'
 	| 'g4'
 	| 'h'
 	| 'i'
@@ -286,6 +295,7 @@ export const openTrialAlt: Record<
 	g7: openG7Alt,
 	g8: openG8Alt,
 	g9: openG9Alt,
+	g10: openG10Alt,
 	g4: openG4Alt,
 	h: openHAlt,
 	i: openIAlt,
@@ -330,6 +340,15 @@ export const open: Scene = {
 	},
 	get film() {
 		return way().own?.film;
+	},
+	get shade() {
+		return way().own?.shade;
+	},
+	get base() {
+		return way().own?.base;
+	},
+	get veil() {
+		return way().own?.veil;
 	},
 	create(gl, prog, shown, again) {
 		return way().create(gl, prog, shown, again);
