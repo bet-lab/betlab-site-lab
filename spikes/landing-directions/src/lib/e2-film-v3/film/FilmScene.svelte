@@ -170,10 +170,10 @@
 			reading = ((failed || standing) && paper.stillReading?.(lang)) || paper.reading(lang);
 		};
 
-		/** Fit the canvas to its frame; true where that gave it a new size (and so emptied it). */
 		/** How far the page has the picture stand lower than it would (px): `--fall`, set where a frame's subject would
 		 *  otherwise stand level with the words. The scene draws what then stands over the photograph. */
 		let fall = 0;
+		/** Fit the canvas to its frame; true where that gave it a new size (and so emptied it). */
 		const size = () => {
 			if (!canvas) return false;
 			fall = parseFloat(getComputedStyle(host).getPropertyValue('--fall')) || 0;

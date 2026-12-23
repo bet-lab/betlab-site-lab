@@ -4,11 +4,12 @@
 // The season comes to the street first, and the tower answers. The two photographs (a summer noon, a winter noon) stand on
 // each other within a pixel, and each point turns in its own time. Toward winter the street cools and its trees turn, each
 // its own colour in its own time; then the louvres over the lobby shut one blade after another, and the last of the air
-// climbs away and out; the louvres under the roof shut, and the blinds go up, storey by storey, each window a little before
-// or after its neighbours, and the sun falls into the rooms; the leaves come down. Toward summer young leaves come out
-// first; then both bands of louvres open, the air climbs in from the street, and the blinds come down behind it. The sky
-// changes slowly behind (`-d`, red). The trees before the tower's foot keep the street's time and the louvres behind them
-// the tower's: where the branches are bare while the louvres are open, a patch of its own stands there (`-s`).
+// climbs away and out; behind it the blinds go up, storey by storey from the lowest, each window a little before or after
+// its neighbours, and the sun falls into the rooms; the louvres under the roof shut; the leaves come down. Toward summer
+// young leaves come out first; then both bands of louvres open, the air climbs in from the street, and the blinds come down
+// behind it. The sky changes slowly behind (`-d`, red). The trees before the tower's foot keep the street's time and the
+// louvres behind them the tower's: where the branches are bare while the louvres are open, a patch of its own stands there
+// (`-s`).
 //
 // Summer: the air is light, added to what is there. A few fine lines bend in between the blades of the louvres over
 // the lobby, placed in depth before the face, and turn up behind them; there they are the foot of a stream, one to
@@ -21,12 +22,13 @@
 // green).
 //
 // Winter: the vents are shut and the blinds are up. The air shut in between the skins is warm, and it stays: pale amber
-// climbs slowly behind the sunlit face, turns over under the shut louvres and comes down again, and none of it leaves. It
-// is less than half as strong as summer's air, all but absent from the face the sun only grazes, and it too passes behind
-// the mullions and the floors' edges. Under it lies one even, very pale layer behind the outer frames, thicker to the eye
-// the more aslant it is seen. The low sun draws each window on what stands a little way inside its room, cut by the
-// mullions' shadows, and these move along the face as the sun goes from east to west. The sun's place and how the held air
-// turns are pictures of the state, not results of the model.
+// climbs slowly behind the sunlit face, turns over under the shut louvres and comes down again, and none of it leaves.
+// Where each is strongest it is a third as strong as summer's air; it is all but absent from the face the sun only grazes,
+// and it too passes behind the mullions and the floors' edges. Under it lies one even, very pale layer behind the outer
+// frames, thicker to the eye the more aslant it is seen, and hardly there on that other face, whose dark glass any light
+// would dull. The low sun draws each window on what stands a little way inside its room, cut by the mullions' shadows, and
+// these move along the face as the sun goes from east to west. The sun's place and how the held air turns are pictures of
+// the state, not results of the model.
 //
 // The year turns by itself in some twenty-two seconds, and with the page: once the reader has scrolled on from the
 // frame it goes on to winter, and back with them. With motion reduced both seasons stand on the one tower: summer
@@ -57,9 +59,9 @@ const reach = [(S.L.top - SUMMER_DAY.street) / SPAN, (S.R.top - SUMMER_DAY.stree
 const lam = [GAP_H / S.L.lam, GAP_H / S.R.lam];
 /** How much faster than the air its light is shown rising. */
 const SHOWN = 10;
-/** How much of the held layer each face shows in winter, by its warmth over the street (the root of it, so the
- *  cooler face's is still seen). */
-const held = [Math.sqrt((W.tL - WINTER_DAY.street) / (W.tR - WINTER_DAY.street)), 1];
+/** How much of the held layer each face shows in winter: the sunlit one's, and the other's by its warmth over the street
+ *  and, on glass as dark as it has, a fifth of that. */
+const held = [(0.2 * (W.tL - WINTER_DAY.street)) / (W.tR - WINTER_DAY.street), 0.62];
 
 /** The season comes to the street first, and the tower answers it: its louvres begin to shut once this much of the turn
  *  to winter has gone, and to open once the turn back has come down to this. */
@@ -277,7 +279,7 @@ void main() {
 	float z = (side > 0.5 ? r.y : l.y) * FH;
 	// the eye, from the face's corner: along the face, out from it, up (m)
 	vec3 eye = side > 0.5 ? vec3(-41.18, 40.11, -9.02) : vec3(-40.11, 41.18, -9.02);
-	bool on36 = x > -0.5 && x < FW + (z < 0.0 ? 1.2 : 0.5); // the louvres run a little past the glass
+	bool on36 = x > -0.5 && x < FW + (z < 0.0 || z > EXHAUST ? 1.2 : 0.5); // the louvres run a little past the glass
 	bool tower = on36 && z > -5.0 && z < FH + 0.6;
 	bool glass = on36 && z > 0.0 && z < EXHAUST;
 	// the street trees that stand before the tower's foot turn with the street, not with what stands behind them
@@ -307,9 +309,9 @@ void main() {
 	// ---- the season at this point
 	float P = uPass;
 	// Toward winter: the leaves turn; the lower louvres shut, blade by blade; the last of the air is gone up the gap and out,
-	// and the louvres under the roof shut; the blinds go up, each window in its own time, the storeys one after another, while
-	// the leaves come down. Toward summer: both bands open, young leaves come out, and the blinds come down behind the air as
-	// it climbs.
+	// and behind it the blinds go up, the storeys one after another from the lowest, each window in its own time; the louvres
+	// under the roof shut on the way, and the leaves come down. Toward summer: young leaves come out, both bands open, and the
+	// blinds come down behind the air as it climbs.
 	float q = clamp((d.r - 0.60) / 0.34, 0.0, 1.0); // a leaf's turn among the others
 	if (leaf > 0.02 && P > 0.0 && P < 1.0 && uBoth < 0.5) {
 		// (and by the photograph's own light and dark: the lit ones stay longest)
@@ -332,7 +334,11 @@ void main() {
 			order = uBack < 0.5 ? 0.20 + 0.040 * pane.y + own + 0.07 * v : 0.81 - 0.043 * pane.y + own + 0.07 * v;
 		} else if (z >= EXHAUST) order = uBack < 0.5 ? 0.41 + 0.022 * (z - EXHAUST) : 0.98 - 0.02 * (z - EXHAUST);
 		else order = uBack < 0.5 ? 0.015 + 0.020 * (z + 4.4) : 0.985 - 0.020 * (z + 4.4) - 0.02 * x / FW;
-	} else order = mix(d.r, leafTurn, smoothstep(0.02, 0.25, leaf));
+	} else {
+		order = mix(d.r, leafTurn, smoothstep(0.02, 0.25, leaf));
+		// (a hair's breadth of sky beside the glass is set down in \`-d\` with the tower: it is the sky, and turns with it)
+		if (z > 0.0 && z < FH && (x < 0.0 ? x > -4.0 : x < FW + 4.0)) order = mix(order, 0.02 + 0.6316 * w.y, smoothstep(0.055, 0.072, -toLab(texture(uBase, p).rgb).z) * (1.0 - smoothstep(0.02, 0.25, leaf)));
+	}
 	float soft = tower ? 0.014 : mix(0.30, leafSoft, smoothstep(0.0, 0.25, leaf));
 	if (uBoth > 0.5) P = tower ? side : smoothstep(0.0, 1.0, (w.x - 0.62) / mix(0.62, 0.16, smoothstep(0.55, 0.75, w.y)) + 0.5);
 	// the tower's own time: it waits for the street's
@@ -346,8 +352,13 @@ void main() {
 		win = mix(win, toSrgb(toLin(sum) * mix(vec3(0.43, 0.47, 0.64), vec3(0.24, 0.30, 0.44), step(w.x, 0.5))), max(g.x, g.y));
 	}
 	float s = turned(tower ? T : P, order, soft);
-	// The sky seen through the glass at a face's far end, and beside it, is the sky: it turns with it.
-	if (tower && x > 33.0 && z > 11.0) s = mix(s, turned(P, 0.02 + 0.6316 * w.y, 0.30), smoothstep(0.055, 0.072, -toLab(sum).z) * smoothstep(33.0, 34.0, x));
+	// The sky seen through the glass at a face's far end, and beside it, is the sky: it turns with it (but for the ends of
+	// the louvres' blades, which stand on it once they are shut and come with the rest of them).
+	if (tower && x > 33.0 && z > 11.0) {
+		float sky = smoothstep(0.055, 0.072, -toLab(sum).z);
+		if (z > EXHAUST - 0.4) sky *= smoothstep(0.095, 0.112, -toLab(win).z);
+		s = mix(s, turned(P, 0.02 + 0.6316 * w.y, 0.30), sky * smoothstep(33.0, 34.0, x));
+	}
 	float bare = tower ? turned(P, leafTurn, leafSoft) : s; // how far the leaf here has gone
 	vec3 leafy = sum;
 	// A tree turns as one, in its own time: the ginkgos a clear yellow, the zelkovas a tawny brown, over the photograph's own
@@ -413,8 +424,9 @@ void main() {
 			a = st.x * smoothstep(-0.3, 0.7, x) * fall(FW - 1.6, FW, x) * mix(0.46, 1.0, warm) * mix(0.46, 1.0, side) * (1.0 + 0.7 * exp(-lead * lead / 60.0));
 			if (z < 7.0) a = max(a, intake(x, z, eye, uTime, side) * 0.55);
 			// out between the blades and just over the roof, spreading and gone within a storey
-			// (what is left of each stream runs into one thin haze, so that neither smoke nor a flame stands on the edge of the roof)
-			if (z > FH - 1.6) a = mix(min(a, 0.55) * fall(FH - 1.6, FH + 1.6, z), 0.24 * mix(0.55, 1.0, side) * lost(x, h, side) * smoothstep(-0.5, 1.5, x), smoothstep(FH - 1.0, FH + 1.2, z));
+			// (what is left of each stream runs into one thin haze, so that neither smoke nor a flame stands on the edge of the roof;
+			// it thins out toward both ends of the face, or the last stream would be cut off along an upright line in the sky)
+			if (z > FH - 1.6) a = mix(min(a, 0.55) * fall(FH - 1.6, FH + 1.6, z), 0.24 * mix(0.55, 1.0, side) * lost(x, h, side) * smoothstep(-0.5, 1.5, x) * fall(FW - 3.0, FW + 1.0, x), smoothstep(FH - 1.0, FH + 1.2, z));
 			else if (z > EXHAUST) a = min(a, 0.55) * mix(0.18, 1.0, fall(0.22, 0.42, lum(sum)));
 			// (behind the frames, and behind the floors: a good part of it is hidden there)
 			if (z < EXHAUST) a *= smoothstep(0.35, 0.92, d.g) * mix(1.0 - 0.38 * smoothstep(0.68, 0.82, v), 1.0, fall(0.0, 1.6, z));
@@ -461,7 +473,7 @@ void main() {
 			if (still > 0.0) {
 				float a = turning(x, z, side) * still * kept * mix(0.16, 1.0, side) * smoothstep(-0.3, 0.7, x) * fall(FW - 1.6, FW, x);
 				a *= d.g * smoothstep(0.35, 0.92, d.g) * (1.0 - 0.25 * smoothstep(0.68, 0.82, v));
-				// (amber, and light: what is behind it is a little darker beside it, so it glows rather than stains)
+				// (amber, and light: the whole of that face is a little darker while it is there, so it glows rather than stains)
 				vec3 k = toLab(toSrgb(lin));
 				lin = mix(lin * (1.0 - 0.12 * still * side * kept * d.g), labToLin(ok(max(k.x + 0.06, 0.88), 0.092, 79.0)), 0.63 * a);
 			}
@@ -765,8 +777,8 @@ export const openG10 = {
 
 /** What the frame shows, for those who cannot see it. */
 export const openG10Alt = {
-	en: 'A glass office tower seen from the street corner looking up, standing among lower office buildings and street trees under a clear sky at noon, as the year passes over it. Its walls are two layers of glass with a gap between them. In summer the trees are in full leaf and pale blinds are lowered behind the outer glass. Air is drawn as light: thin threads bend in through the louvres above the lobby, gather into long streams, rise unbroken between the two layers of glass behind the mullions, faster and brighter the higher they go, and slip out through the louvres under the roof, coming apart in the sky just above it. Then the street cools: the ginkgos turn yellow and the zelkovas brown. The tower answers. Its lower louvres shut blade by blade and the last of the air rises away; the louvres under the roof shut; the blinds go up, storey by storey, window by window; and the leaves come down. Through the winter noon the low sun falls into the rooms behind the right-hand face, a bright patch in each window cut by the shadows of the mullions, moving slowly along. The air shut between the two layers of glass is warm and stays there: a pale amber light climbs slowly behind that face, turns over under the shut louvres and comes down again. Then young leaves come out, the louvres open, the air climbs again from the lower louvres, the blinds come down behind it, and it is summer. The panel sets three temperatures side by side on one scale: outside, between the two layers of glass, and in the rooms. In summer they are 31 °C, air that comes in at 31 °C and leaves at the top at 37 °C, and 26 °C; in winter 2 °C, 23 °C and 22 °C. In autumn the outside cools first and the air between the glass with it, and once the louvres shut that air warms again while the outside goes on cooling; in spring, when they open, it falls back toward the outside.',
-	ko: '길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들과 가로수 사이, 맑은 한낮 하늘 아래 서 있고, 그 위로 한 해가 지나간다. 외벽은 두 겹 유리이고 그 사이에 틈이 있다. 여름에는 가로수 잎이 무성하고 바깥 유리 뒤에 밝은 블라인드가 내려와 있다. 공기는 빛으로 보인다. 로비 위 루버로 가는 실처럼 휘어 들어와 긴 줄기로 모이고, 창틀 뒤 두 유리 사이를 끊기지 않고 오르며 위로 갈수록 빠르고 밝아지고, 지붕 아래 루버로 빠져나가 지붕 바로 위 하늘에서 풀어진다. 이어 거리가 먼저 식는다. 은행나무는 노랗게, 느티나무는 갈색으로 물든다. 그러면 타워가 답한다. 아래 루버가 한 장씩 닫히고, 남은 공기가 위로 올라가 빠지고, 지붕 아래 루버도 닫힌다. 층마다, 창마다 블라인드가 걷히고, 잎이 진다. 겨울 한낮에는 낮은 해가 오른쪽 면의 방마다 들어, 창틀 그림자가 또렷한 볕 자리가 창마다 생기고 천천히 옆으로 옮겨 간다. 두 유리 사이에 갇힌 공기는 따뜻한 채로 머문다. 옅은 호박빛이 그 면의 유리 뒤를 느리게 오르다가 닫힌 루버 밑에서 고개를 돌려 도로 내려온다. 그리고 새잎이 돋고, 루버가 열리고, 아래 루버에서부터 다시 공기가 오르고, 그 뒤로 블라인드가 내려오며 여름이 돌아온다. 패널은 바깥, 두 유리 사이, 실내의 온도를 한 눈금 위에 나란히 놓는다. 여름에는 바깥 31 °C, 두 유리 사이는 31 °C로 들어와 꼭대기에서 37 °C로 나가는 공기, 실내 26 °C이고, 겨울에는 차례로 2 °C, 23 °C, 22 °C이다. 가을에는 바깥이 먼저 식고 두 유리 사이도 따라 식다가, 루버가 닫히면 바깥이 더 식는 동안 두 유리 사이는 도로 따뜻해진다. 봄에 루버가 열리면 두 유리 사이의 온도는 바깥 쪽으로 내려앉는다.'
+	en: 'A glass office tower seen from the street corner looking up, standing among lower office buildings and street trees under a clear sky at noon, as the year passes over it. Its walls are two layers of glass with a gap between them. In summer the trees are in full leaf and pale blinds are lowered behind the outer glass. Air is drawn as light: thin threads bend in through the louvres above the lobby, gather into long streams, rise unbroken between the two layers of glass behind the mullions, faster and brighter the higher they go, and slip out through the louvres under the roof, coming apart in the sky just above it. Then the street cools: the ginkgos turn yellow and the zelkovas brown. The tower answers. Its lower louvres shut blade by blade and the last of the air rises away; behind it the blinds go up, storey by storey from the lowest, window by window; the louvres under the roof shut; and the leaves come down. Through the winter noon the low sun falls into the rooms behind the right-hand face, a bright patch in each window cut by the shadows of the mullions, moving slowly along. The air shut between the two layers of glass is warm and stays there: a pale amber light climbs slowly behind that face, turns over under the shut louvres and comes down again. Then young leaves come out, the louvres open, the air climbs again from the lower louvres, the blinds come down behind it, and it is summer. The panel sets three temperatures side by side on one scale: outside, between the two layers of glass, and in the rooms. In summer they are 31 °C, air that comes in at 31 °C and leaves at the top at 37 °C, and 26 °C; in winter 2 °C, 23 °C and 22 °C. In autumn the outside cools first and the air between the glass with it, and once the louvres shut that air warms again while the outside goes on cooling; in spring, when they open, it falls back toward the outside.',
+	ko: '길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들과 가로수 사이, 맑은 한낮 하늘 아래 서 있고, 그 위로 한 해가 지나간다. 외벽은 두 겹 유리이고 그 사이에 틈이 있다. 여름에는 가로수 잎이 무성하고 바깥 유리 뒤에 밝은 블라인드가 내려와 있다. 공기는 빛으로 보인다. 로비 위 루버로 가는 실처럼 휘어 들어와 긴 줄기로 모이고, 창틀 뒤 두 유리 사이를 끊기지 않고 오르며 위로 갈수록 빠르고 밝아지고, 지붕 아래 루버로 빠져나가 지붕 바로 위 하늘에서 풀어진다. 이어 거리가 먼저 식는다. 은행나무는 노랗게, 느티나무는 갈색으로 물든다. 그러면 타워가 답한다. 아래 루버가 한 장씩 닫히고, 남은 공기가 위로 올라가 빠진다. 그 뒤를 따라 아래층부터 창마다 블라인드가 걷히고, 지붕 아래 루버도 닫히고, 잎이 진다. 겨울 한낮에는 낮은 해가 오른쪽 면의 방마다 들어, 창틀 그림자가 또렷한 볕 자리가 창마다 생기고 천천히 옆으로 옮겨 간다. 두 유리 사이에 갇힌 공기는 따뜻한 채로 머문다. 옅은 호박빛이 그 면의 유리 뒤를 느리게 오르다가 닫힌 루버 밑에서 고개를 돌려 도로 내려온다. 그리고 새잎이 돋고, 루버가 열리고, 아래 루버에서부터 다시 공기가 오르고, 그 뒤로 블라인드가 내려오며 여름이 돌아온다. 패널은 바깥, 두 유리 사이, 실내의 온도를 한 눈금 위에 나란히 놓는다. 여름에는 바깥 31 °C, 두 유리 사이는 31 °C로 들어와 꼭대기에서 37 °C로 나가는 공기, 실내 26 °C이고, 겨울에는 차례로 2 °C, 23 °C, 22 °C이다. 가을에는 바깥이 먼저 식고 두 유리 사이도 따라 식다가, 루버가 닫히면 바깥이 더 식는 동안 두 유리 사이는 도로 따뜻해진다. 봄에 루버가 열리면 두 유리 사이의 온도는 바깥 쪽으로 내려앉는다.'
 };
 /** Its still, and the frame with motion reduced: both seasons on the one tower. */
 export const openG10StillAlt = {

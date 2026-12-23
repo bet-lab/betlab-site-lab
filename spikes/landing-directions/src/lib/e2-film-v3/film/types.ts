@@ -44,7 +44,7 @@ export type Chart =
 	 *  the air between the skins, the rooms (`words` name them). `at` holds one state of them, or two at once, the summer's
 	 *  before the winter's; in each `gap` runs from the coolest of its air to the warmest and `says` are the values as
 	 *  written. What the gap has over the street is filled, in the colours `warmth` (from cool to warm); it streams upward
-	 *  while the vents are open. `heard`: the values as they are read out, where what is seen beside them tells more. `shut` says how far the vents at the gap's foot and its top have closed. */
+	 *  while both vents are open. `heard`: the values as they are read out, where what is seen beside them tells more. `shut` says how far the vents at the gap's foot and its top have closed. */
 	| {
 			kind: 'skins';
 			at: { street: number; gap: [number, number]; room: number; says: [string, string, string]; heard?: [string, string, string] }[];

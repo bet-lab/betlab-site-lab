@@ -920,6 +920,14 @@
 			mask-image: linear-gradient(transparent, #000 64px);
 		}
 	}
+	/* (r, on a window low or wide enough that the roof's corner still reaches their last line: they keep to the sky beside
+	   the tower after all, where there is room for more of them under one another. Nearer square the tower's shoulder
+	   would meet them there, and they run on over it.) */
+	@media (min-height: 521px) and (max-height: 720px) and (max-width: 1199.98px) and (orientation: landscape), (min-width: 1120px) and (max-width: 1199.98px) and (min-height: 521px) and (orientation: landscape) {
+		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .first .words {
+			max-width: calc(50vw - 32px);
+		}
+	}
 	/* (no room beside the words where the panel lies under them or in a band: .room's own rules) */
 	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
 		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first:not(.told) .low::after {

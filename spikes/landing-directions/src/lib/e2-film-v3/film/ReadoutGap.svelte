@@ -24,9 +24,9 @@
 			<div class="state" class:winter={j === 1}>
 				<!-- the street's own temperature, carried on between the skins -->
 				<i class="level out on" style:translate={up(s.gap[0] < s.street ? s.gap[0] : s.street)}></i>
-				<!-- and what the gap has over it, all of it: streaming upward while the vents are open -->
+				<!-- and what the gap has over it, all of it: streaming upward while both vents are open -->
 				<i class="band" style:height="calc(var(--p) * {Math.max(s.gap[1] - s.street, 0).toFixed(4)})" style:translate={up(s.street)}>
-					<b style:opacity={j === 1 ? 0 : (1 - (chart.shut[0] + chart.shut[1]) / 2).toFixed(3)}></b>
+					<b style:opacity={j === 1 ? 0 : (1 - Math.max(chart.shut[0], chart.shut[1])).toFixed(3)}></b>
 				</i>
 				<i class="level street" style:translate={up(s.street)}></i>
 				<i class="level gap" style:translate={up(s.gap[1])}></i>
