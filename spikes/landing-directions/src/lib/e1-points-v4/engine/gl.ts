@@ -1,0 +1,669 @@
+// Small WebGL2 renderer: one program for the dots of a place, one for the dots that work in it,
+// one for dots that follow computed ways, all drawing point sprites. A frame can hold several views (the row of doors draws five places
+// side by side); each view has its own lens.
+import type { PathData } from './air.js';
+import type { Cloud } from './cloud.js';
+import { cloudVert, dotFrag, flowVert, pathVert } from './shaders.js';
+import { airFrag, airVert, boxFrag, boxVert, buildingVert, endFrag, endVert, COPY, type BuildingData, type Size } from './building.js';
+import type { Copies } from './avenue.js';
+import { fallFrag, fallVert, skiesVert, SLATS, type Skies, type SkiesData, type SkiesState } from './skies.js';
+import { Post } from './post.js';
+
+export type Rect = { x: number; y: number; w: number; h: number };
+
+export type Lens = {
+	cam: [number, number, number];
+	/** focal length (CSS px) */
+	f: number;
+	/** where the lens axis meets the view, from its centre (CSS px) */
+	shift: [number, number];
+	focus: number;
+	aperture: number;
+};
+
+export type CloudDraw = {
+	dot: number;
+	cell: number;
+	morph: number;
+	gain: number;
+	alpha: number;
+	edge: number;
+	mode: number;
+	work: number;
+	workA: number;
+	zone: [number, number, number];
+	/** mid-tones between the two brightnesses fade toward the third number (busy plates) */
+	cut: [number, number, number];
+	add: number;
+	/** share of the dots drawn (the buffer is shuffled) */
+	share: number;
+	/** near dots this much larger, far ones this much smaller */
+	depth: number;
+	/** width of a dot's soft rim (device px) */
+	rim: number;
+	/** a film whose frame colours the dots, and how far it does */
+	film?: WebGLTexture | null;
+	filmA?: number;
+};
+
+export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number };
+
+export type PathDraw = {
+	work: number;
+	alpha: number;
+	/** diameter of a head (CSS px) */
+	dot: number;
+	rim: number;
+	/** aspect, horizon, plate height ÷ distance */
+	plate: [number, number, number];
+	/** distance of the near building and of the far one, and the u between which one gives way to the other */
+	near: [number, number, number, number];
+	/** the most ways drawn (the rows are in random order, so fewer of them is a thinner crowd) */
+	ways: number;
+};
+
+export type FlowData = {
+	count: number;
+	/** p0 p1 p2 p3 (3 each), t (4), k (4) */
+	f: Float32Array;
+	/** colA, colB */
+	c: Uint8Array;
+	/** how far off (world units, along the view) the part that has to stay whole in view lies — the chart of a place
+	 *  that holds one — so that a camera moved by the pointer can be held where that part stays in */
+	depth?: number;
+};
+
+type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };
+export type CloudGPU = GPU & { zRange: [number, number] };
+export type FlowGPU = GPU;
+export type BuildingGPU = GPU & { box: WebGLVertexArrayObject; inst: WebGLBuffer; most: number; step: number; size: Size; parts: BuildingData['parts'] };
+export type BuildingDraw = {
+	/** a dot's diameter and the size of a cell of the picture's grain (CSS px) */
+	dot: number;
+	cell: number;
+	/** the lens (CSS px) */
+	f: number;
+	gain: number;
+	alpha: number;
+	rim: number;
+	/** distance at which the night air starts to dim what stands in it, and how fast it does */
+	fog: [number, number];
+	/** y of the water, z of its near edge (at x = 0) and of its far one, and how the near edge slants */
+	pond: [number, number, number, number];
+	/** how much of the windows' light hangs in the air */
+	air: number;
+	/** half the width of the view, and how far the lens axis stands from its middle (CSS px) */
+	half: number;
+	shift: number;
+	/** the glow at the end of the street: x, y, z and reach, how warm it is on either side, how strong */
+	end?: { at: [number, number, number, number]; left: number; right: number; k: number };
+};
+export type SkiesGPU = GPU & { tex: WebGLTexture; none: WebGLVertexArrayObject; z: [number, number]; sky: Skies; horizon: number };
+export type SkiesDraw = {
+	dot: number;
+	rim: number;
+	depth: number;
+	gain: number;
+	alpha: number;
+	work: number;
+	/** y of the horizon on the view (CSS px) */
+	horizon: number;
+	/** the building's body and its plant room on the view: x from, x to, y from, y to (CSS px) */
+	body: [number, number, number, number];
+	pent: [number, number, number, number];
+	/** the quay's edge there: its left end and its right one */
+	quay: [number, number, number, number];
+	/** when the first window comes on, and the others */
+	spark: number;
+	spread: number;
+};
+export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number; period: number; gap: number; all: number };
+
+type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
+
+/** Background of the stage: the darkest sky of the plates (see the notes). */
+export const BG: [number, number, number] = [6 / 255, 13 / 255, 22 / 255];
+
+function compile(gl: WebGL2RenderingContext, vs: string, fs: string): Prog {
+	const mk = (type: number, src: string) => {
+		const s = gl.createShader(type);
+		if (!s) throw new Error('shader');
+		gl.shaderSource(s, src);
+		gl.compileShader(s);
+		if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s) ?? 'compile');
+		return s;
+	};
+	const p = gl.createProgram();
+	if (!p) throw new Error('program');
+	const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs);
+	gl.attachShader(p, v);
+	gl.attachShader(p, f);
+	gl.linkProgram(p);
+	if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p) ?? 'link');
+	gl.deleteShader(v);
+	gl.deleteShader(f);
+	return { p, u: new Map() };
+}
+
+export class DotsGL {
+	readonly gl: WebGL2RenderingContext;
+	readonly maxPt: number;
+	/** the most rows a texture can hold */
+	readonly maxTex: number;
+	private films = new Set<WebGLTexture>();
+	private cloudP: Prog;
+	private flowP: Prog;
+	private pathP: Prog;
+	private buildP: Prog | null = null;
+	private boxP: Prog | null = null;
+	private airP: Prog | null = null;
+	private endP: Prog | null = null;
+	private skyP: Prog | null = null;
+	private fallP: Prog | null = null;
+	/** the light of the picture; null where the browser has no buffer brighter than white */
+	private post: Post | null;
+	private owned = new Set<GPU>();
+	/** the browser has taken the context away at least once: what was made before is gone with it */
+	private taken = false;
+	private dpr = 1;
+	private time = 0;
+
+	constructor(readonly canvas: HTMLCanvasElement) {
+		const gl = canvas.getContext('webgl2', {
+			alpha: false,
+			antialias: false,
+			depth: true,
+			stencil: false,
+			premultipliedAlpha: true,
+			powerPreference: 'high-performance'
+		});
+		if (!gl) throw new Error('no webgl2');
+		this.gl = gl;
+		// nothing made on a taken context may be deleted on the one given back
+		canvas.addEventListener(
+			'webglcontextlost',
+			() => {
+				this.taken = true;
+				this.owned.clear();
+			},
+			{ once: true }
+		);
+		const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array | null;
+		this.maxPt = range ? range[1] : 64;
+		this.maxTex = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
+		this.cloudP = compile(gl, cloudVert, dotFrag);
+		this.flowP = compile(gl, flowVert, dotFrag);
+		this.pathP = compile(gl, pathVert, dotFrag);
+		this.post = Post.make(gl, (vs, fs) => compile(gl, vs, fs).p);
+	}
+
+	private loc(pr: Prog, name: string) {
+		if (!pr.u.has(name)) pr.u.set(name, this.gl.getUniformLocation(pr.p, name));
+		return pr.u.get(name) ?? null;
+	}
+
+	setSize(w: number, h: number, dpr: number) {
+		this.dpr = dpr;
+		const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
+		if (this.canvas.width !== cw || this.canvas.height !== ch) {
+			this.canvas.width = cw;
+			this.canvas.height = ch;
+		}
+	}
+
+	private attr(data: ArrayBufferView, usage: number) {
+		const gl = this.gl;
+		const b = gl.createBuffer();
+		if (!b) throw new Error('buffer');
+		gl.bindBuffer(gl.ARRAY_BUFFER, b);
+		gl.bufferData(gl.ARRAY_BUFFER, data, usage);
+		return b;
+	}
+
+	uploadCloud(c: Cloud): CloudGPU {
+		const gl = this.gl;
+		const vao = gl.createVertexArray();
+		if (!vao) throw new Error('vao');
+		gl.bindVertexArray(vao);
+		const bufs: WebGLBuffer[] = [];
+		const put = (data: ArrayBufferView, loc: number, type: number, norm: boolean) => {
+			bufs.push(this.attr(data, gl.STATIC_DRAW));
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, 4, type, norm, 0, 0);
+		};
+		put(c.pos, 0, gl.FLOAT, false);
+		put(c.uvr, 1, gl.FLOAT, false);
+		put(c.col, 2, gl.UNSIGNED_BYTE, true);
+		put(c.aux, 3, gl.FLOAT, false);
+		gl.bindVertexArray(null);
+		const g: CloudGPU = { vao, bufs, count: c.count, zRange: c.zRange };
+		this.owned.add(g);
+		return g;
+	}
+
+	uploadFlow(d: FlowData): FlowGPU {
+		const gl = this.gl;
+		const vao = gl.createVertexArray();
+		if (!vao) throw new Error('vao');
+		gl.bindVertexArray(vao);
+		const fb = this.attr(d.f, gl.STATIC_DRAW);
+		const stride = 20 * 4;
+		[3, 3, 3, 3, 4, 4].reduce((off, size, loc) => {
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off * 4);
+			return off + size;
+		}, 0);
+		const cb = this.attr(d.c, gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(6);
+		gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, 8, 0);
+		gl.enableVertexAttribArray(7);
+		gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, 8, 4);
+		gl.bindVertexArray(null);
+		const g: FlowGPU = { vao, bufs: [fb, cb], count: d.count };
+		this.owned.add(g);
+		return g;
+	}
+
+	/** The ways of the air: a texture with one row for each way, and one vertex for each dot drawn. */
+	uploadPaths(d: PathData, trail: number): PathGPU {
+		const gl = this.gl;
+		const tex = gl.createTexture();
+		if (!tex) throw new Error('texture');
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		// read texel by texel: float textures need no extension for that
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, d.steps, d.rows, 0, gl.RGBA, gl.FLOAT, d.tex);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		const vao = gl.createVertexArray();
+		if (!vao) throw new Error('vao');
+		gl.bindVertexArray(vao);
+		const bufs = [d.a, d.b].map((data, loc) => {
+			const buf = this.attr(data, gl.STATIC_DRAW);
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0);
+			return buf;
+		});
+		gl.bindVertexArray(null);
+		const g: PathGPU = { vao, bufs, count: d.count, tex, steps: d.steps, trail, period: d.period, gap: d.gap, all: d.all };
+		this.owned.add(g);
+		return g;
+	}
+
+	/** A building as a solid thing: its dots once, its box, and a buffer its copies are written to for each frame. */
+	uploadBuilding(d: BuildingData, most: number): BuildingGPU {
+		const gl = this.gl;
+		this.buildP ??= compile(gl, buildingVert, dotFrag);
+		this.boxP ??= compile(gl, boxVert, boxFrag);
+		this.airP ??= compile(gl, airVert, airFrag);
+		this.endP ??= compile(gl, endVert, endFrag);
+		const vao = gl.createVertexArray(), box = gl.createVertexArray();
+		if (!vao || !box) throw new Error('vao');
+		gl.bindVertexArray(vao);
+		const bufs = [d.pos, d.aux, d.lit, d.dark].map((data, loc) => {
+			const b = this.attr(data, gl.STATIC_DRAW);
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, 4, loc > 1 ? gl.UNSIGNED_BYTE : gl.FLOAT, loc > 1, 0, 0);
+			return b;
+		});
+		const inst = this.attr(new Float32Array(most * COPY), gl.DYNAMIC_DRAW);
+		const copies = () => {
+			gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+			for (let i = 0; i < COPY / 4; i++) {
+				gl.enableVertexAttribArray(4 + i);
+				gl.vertexAttribPointer(4 + i, 4, gl.FLOAT, false, COPY * 4, i * 16);
+				gl.vertexAttribDivisor(4 + i, 1);
+			}
+		};
+		copies();
+		gl.bindVertexArray(box);
+		const cb = this.attr(Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1]), gl.STATIC_DRAW);
+		gl.enableVertexAttribArray(0);
+		gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+		const eb = gl.createBuffer();
+		if (!eb) throw new Error('buffer');
+		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, eb);
+		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint16Array.from([0, 1, 2, 2, 1, 3, 4, 6, 5, 5, 6, 7, 0, 2, 4, 4, 2, 6, 1, 5, 3, 3, 5, 7, 2, 3, 6, 6, 3, 7]), gl.STATIC_DRAW);
+		copies();
+		gl.bindVertexArray(null);
+		const g: BuildingGPU = { vao, box, inst, most, step: d.step, size: d.size, parts: d.parts, bufs: [...bufs, inst, cb, eb], count: d.count };
+		this.owned.add(g);
+		return g;
+	}
+
+	/** The copies of a building, the nearest first: upright, and mirrored in the wet ground. */
+	drawBuildings(g: BuildingGPU, c: Copies, d: BuildingDraw) {
+		const bp = this.buildP, xp = this.boxP, ap = this.airP;
+		if (d.alpha <= 0.002 || !c.count || !bp || !xp || !ap) return;
+		const gl = this.gl;
+		// the distance at which the dots of a wall stand one cell of the grain apart
+		const zr = (d.f * g.step) / d.cell;
+		const all = Math.min(c.count, g.most);
+		const { half, high, deep, foot } = g.size;
+		gl.enable(gl.DEPTH_TEST);
+		gl.depthFunc(gl.LEQUAL);
+		for (const pr of [xp, bp, ap]) {
+			gl.useProgram(pr.p);
+			gl.uniform4f(this.loc(pr, 'uBox'), half, high, deep, foot);
+			gl.uniform4fv(this.loc(pr, 'uPond'), d.pond);
+		}
+		gl.useProgram(bp.p);
+		gl.uniform1f(this.loc(bp, 'uDot'), d.dot);
+		gl.uniform1f(this.loc(bp, 'uZr'), zr);
+		gl.uniform1f(this.loc(bp, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(bp, 'uAlpha'), d.alpha);
+		gl.uniform2fv(this.loc(bp, 'uFog'), d.fog);
+		gl.uniform1f(this.loc(bp, 'uAdd'), 1);
+		gl.uniform1f(this.loc(bp, 'uRim'), d.rim);
+		gl.bindBuffer(gl.ARRAY_BUFFER, g.inst);
+		gl.bufferSubData(gl.ARRAY_BUFFER, 0, c.data, 0, all * COPY);
+		// the boxes first, both ways up: what stands behind a building is hidden by it
+		gl.useProgram(xp.p);
+		gl.uniform4f(this.loc(xp, 'uInk'), BG[0] * d.alpha, BG[1] * d.alpha, BG[2] * d.alpha, d.alpha);
+		gl.depthMask(true);
+		gl.bindVertexArray(g.box);
+		for (const m of [1, 0]) {
+			gl.uniform1f(this.loc(xp, 'uMirror'), m);
+			// (the mirrored ones hide each other, but not the water they are seen in)
+			gl.colorMask(!m, !m, !m, !m);
+			gl.drawElementsInstanced(gl.TRIANGLES, 30, gl.UNSIGNED_SHORT, 0, all);
+		}
+		gl.depthMask(false);
+		gl.useProgram(bp.p);
+		gl.bindVertexArray(g.vao);
+		gl.bindBuffer(gl.ARRAY_BUFFER, g.inst);
+		for (const m of [1, 0]) {
+			gl.uniform1f(this.loc(bp, 'uMirror'), m);
+			// A part of a copy is drawn with as many of its dots as its nearest piece in the view can show. A wall that runs
+			// along the street comes into the view some way off, and aslant; the end walls there are all but hidden. Copies
+			// that need about as many go together.
+			const facade = (k: number) => {
+				const a = c.aside[k], z = a ? Math.max(c.near[k], (Math.abs(a) * d.f) / (d.half + Math.sign(a) * -d.shift)) : c.near[k];
+				return Math.min(1, (zr / z) ** 2 * (a ? Math.abs(a) / z : 1) * (m ? 1.45 : 1.05));
+			};
+			const ends = (k: number) => (c.aside[k] && c.near[k] < 0.3 ? 0 : Math.min(1, (zr / c.near[k]) ** 2 * (c.aside[k] ? 0.4 : 1.05)));
+			g.parts.forEach((part, no) => {
+				const need = no ? ends : facade;
+				for (let i = 0; i < all; ) {
+					let share = need(i), j = i + 1;
+					for (; j < all && need(j) > share * 0.55; j++) share = Math.max(share, need(j));
+					const count = Math.ceil(part.count * part.share[Math.ceil(share * 64)]);
+					if (share > 0 && count > 0) {
+						for (let k = 0; k < COPY / 4; k++) gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, COPY * 4, i * COPY * 4 + k * 16);
+						gl.drawArraysInstanced(gl.POINTS, part.from, count, j - i);
+					}
+					i = j;
+				}
+			});
+		}
+		// the light in the air and on the ground
+		gl.useProgram(ap.p);
+		gl.uniform1f(this.loc(ap, 'uMirror'), 0);
+		gl.uniform2fv(this.loc(ap, 'uFog'), d.fog);
+		gl.uniform1f(this.loc(ap, 'uAir'), d.air * d.alpha);
+		gl.bindVertexArray(g.box);
+		for (const m of [1, 0]) {
+			gl.uniform1f(this.loc(ap, 'uGround'), m);
+			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, all);
+		}
+		if (this.endP && d.end) {
+			gl.useProgram(this.endP.p);
+			gl.uniform4fv(this.loc(this.endP, 'uAt'), d.end.at);
+			gl.uniform4f(this.loc(this.endP, 'uGlow'), d.end.left, d.end.right, d.end.k * d.alpha, 0);
+			// (it hangs in the air before the last houses, which are lost in it)
+			gl.disable(gl.DEPTH_TEST);
+			for (const wet of [1, 0]) {
+				gl.uniform1f(this.loc(this.endP, 'uWet'), wet);
+				gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+			}
+		}
+		gl.bindVertexArray(null);
+		gl.depthMask(true);
+		gl.disable(gl.DEPTH_TEST);
+	}
+
+	/** The place under several skies: every cell of its picture as a dot, and the picture that holds those skies. */
+	uploadSkies(sky: Skies, d: SkiesData, picture: ImageBitmap, horizon: number): SkiesGPU {
+		const gl = this.gl;
+		this.skyP ??= compile(gl, skiesVert, dotFrag);
+		this.fallP ??= compile(gl, fallVert, fallFrag);
+		const vao = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture();
+		if (!vao || !none || !tex) throw new Error('vao');
+		gl.bindVertexArray(vao);
+		const bufs = [d.pos, d.uvr, d.col].map((data, loc) => {
+			const b = this.attr(data, gl.STATIC_DRAW);
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, 4, loc > 1 ? gl.UNSIGNED_BYTE : gl.FLOAT, loc > 1, 0, 0);
+			return b;
+		});
+		gl.bindVertexArray(null);
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
+		gl.generateMipmap(gl.TEXTURE_2D);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		const g: SkiesGPU = { vao, bufs, count: d.count, tex, none, z: d.z, sky, horizon };
+		this.owned.add(g);
+		return g;
+	}
+
+	/** The slats at a moment, and what falls in them. `w`, `h`: the size of the view (CSS px). */
+	drawSkies(g: SkiesGPU, s: SkiesState, d: SkiesDraw, w: number, h: number) {
+		const pr = this.skyP, fp = this.fallP, alpha = d.alpha * s.alpha;
+		if (!pr || !fp || alpha <= 0.002) return;
+		const gl = this.gl, { lattice: l, sky } = { lattice: g.sky.lattice, sky: g.sky };
+		for (const q of [pr, fp]) {
+			gl.useProgram(q.p);
+			gl.uniform4fv(this.loc(q, 'uSlat[0]'), s.slat);
+			gl.uniform4fv(this.loc(q, 'uTurn[0]'), s.turn);
+			gl.uniform1i(this.loc(q, 'uN'), s.n);
+			gl.uniform1f(this.loc(q, 'uHy'), d.horizon);
+			gl.uniform1f(this.loc(q, 'uAlpha'), alpha);
+		}
+		gl.useProgram(pr.p);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, g.tex);
+		gl.uniform1i(this.loc(pr, 'uSky'), 0);
+		gl.uniform1f(this.loc(pr, 'uAcross'), sky.across ? 1 : 0);
+		gl.uniform4f(this.loc(pr, 'uLat'), l.x0, l.dx, l.y0, l.dy);
+		gl.uniform4f(this.loc(pr, 'uLow'), sky.low[0], sky.low[1], sky.mirror, sky.wet);
+		gl.uniform4f(this.loc(pr, 'uFirst'), sky.first[0], sky.first[1], d.spark, d.spread);
+		gl.uniform2fv(this.loc(pr, 'uZ'), g.z);
+		gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
+		gl.uniform1f(this.loc(pr, 'uDepth'), d.depth);
+		gl.uniform1f(this.loc(pr, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
+		gl.uniform1f(this.loc(pr, 'uHold'), s.hold);
+		gl.uniform4fv(this.loc(pr, 'uBody'), d.body);
+		gl.uniform4fv(this.loc(pr, 'uPent'), d.pent);
+		gl.uniform1f(this.loc(pr, 'uTop'), -sky.above);
+		gl.uniform2f(this.loc(pr, 'uBody2'), sky.z + 0.05, g.horizon);
+		gl.uniform4fv(this.loc(pr, 'uQuay'), d.quay);
+		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
+		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+		gl.bindVertexArray(g.vao);
+		gl.drawArrays(gl.POINTS, 0, g.count);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		gl.useProgram(fp.p);
+		gl.bindVertexArray(g.none);
+		const k = Math.min(1.4, (w * h) / (1440 * 900)), scale = Math.min(1.2, Math.max(0.5, h / 900));
+		gl.uniform1f(this.loc(fp, 'uScale'), scale);
+		gl.uniform1f(this.loc(fp, 'uSpan'), h);
+		for (const [kind, many] of [[1, 5200], [2, 3000]]) {
+			gl.uniform1f(this.loc(fp, 'uKind'), kind);
+			gl.drawArrays(gl.POINTS, 0, Math.round(many * Math.max(0.35, k)));
+		}
+		gl.bindVertexArray(null);
+	}
+
+	release(g: GPU) {
+		if (!this.owned.has(g)) return;
+		this.owned.delete(g);
+		const gl = this.gl;
+		gl.deleteVertexArray(g.vao);
+		g.bufs.forEach((b) => gl.deleteBuffer(b));
+		if ('tex' in g) gl.deleteTexture((g as PathGPU).tex);
+		if ('box' in g) gl.deleteVertexArray((g as BuildingGPU).box);
+		if ('none' in g) gl.deleteVertexArray((g as SkiesGPU).none);
+	}
+
+	begin(time: number) {
+		const gl = this.gl;
+		this.time = time;
+		if (this.post && !this.post.size(this.canvas.width, this.canvas.height)) this.post = null;
+		this.post?.begin();
+		gl.disable(gl.SCISSOR_TEST);
+		gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+		gl.clearColor(BG[0], BG[1], BG[2], 1);
+		gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+		gl.enable(gl.BLEND);
+		gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+	}
+
+	/** The picture is done: it goes to the canvas, its lights with a glow this strong. */
+	end(bloom: number, knee = 0.75) {
+		this.post?.end(bloom, knee);
+	}
+
+	/** Everything drawn after this lands inside `r` (CSS px from the canvas's top-left corner). */
+	view(r: Rect, lens: Lens, text: [number, number, number, number], textA: number, nav: number) {
+		const gl = this.gl, d = this.dpr;
+		const x = Math.round(r.x * d), w = Math.round(r.w * d), h = Math.round(r.h * d);
+		const y = this.canvas.height - Math.round(r.y * d) - h;
+		gl.enable(gl.SCISSOR_TEST);
+		gl.viewport(x, y, w, h);
+		gl.scissor(x, y, w, h);
+		for (const pr of [this.cloudP, this.flowP, this.pathP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP]) {
+			if (!pr) continue;
+			gl.useProgram(pr.p);
+			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
+			gl.uniform1f(this.loc(pr, 'uF'), lens.f);
+			gl.uniform2f(this.loc(pr, 'uRes'), r.w, r.h);
+			gl.uniform2fv(this.loc(pr, 'uShift'), lens.shift);
+			gl.uniform1f(this.loc(pr, 'uDpr'), d);
+			gl.uniform1f(this.loc(pr, 'uFocus'), lens.focus);
+			gl.uniform1f(this.loc(pr, 'uAperture'), lens.aperture);
+			gl.uniform1f(this.loc(pr, 'uMaxPt'), this.maxPt);
+			gl.uniform1f(this.loc(pr, 'uTime'), this.time);
+			gl.uniform4fv(this.loc(pr, 'uText'), text);
+			gl.uniform1f(this.loc(pr, 'uTextA'), textA);
+			gl.uniform1f(this.loc(pr, 'uNav'), nav);
+		}
+	}
+
+	drawCloud(c: CloudGPU, d: CloudDraw) {
+		if (d.alpha <= 0.002) return;
+		const gl = this.gl, pr = this.cloudP;
+		gl.useProgram(pr.p);
+		gl.uniform2f(this.loc(pr, 'uZ'), c.zRange[0], c.zRange[1]);
+		gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
+		gl.uniform1f(this.loc(pr, 'uCell'), d.cell);
+		gl.uniform1f(this.loc(pr, 'uMorph'), d.morph);
+		gl.uniform1f(this.loc(pr, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
+		gl.uniform1f(this.loc(pr, 'uEdge'), d.edge);
+		gl.uniform1i(this.loc(pr, 'uMode'), d.mode);
+		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
+		gl.uniform1f(this.loc(pr, 'uWorkA'), d.workA);
+		gl.uniform3fv(this.loc(pr, 'uZone'), d.zone);
+		gl.uniform3fv(this.loc(pr, 'uCut'), d.cut);
+		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
+		gl.uniform1f(this.loc(pr, 'uDepth'), d.depth);
+		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+		const film = d.film && (d.filmA ?? 0) > 0 ? d.film : null;
+		gl.activeTexture(gl.TEXTURE1);
+		gl.bindTexture(gl.TEXTURE_2D, film);
+		gl.uniform1i(this.loc(pr, 'uFilm'), 1);
+		gl.uniform1f(this.loc(pr, 'uFilmA'), film ? (d.filmA ?? 0) : 0);
+		gl.bindVertexArray(c.vao);
+		gl.drawArrays(gl.POINTS, 0, Math.max(1, Math.floor(c.count * Math.min(1, d.share))));
+		gl.bindVertexArray(null);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		gl.activeTexture(gl.TEXTURE0);
+	}
+
+	/** A texture for the frames of a film. */
+	makeFilm(): WebGLTexture {
+		const gl = this.gl;
+		const tex = gl.createTexture();
+		if (!tex) throw new Error('texture');
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		this.films.add(tex);
+		return tex;
+	}
+
+	/** The film's current frame into its texture. */
+	frame(tex: WebGLTexture, video: HTMLVideoElement) {
+		const gl = this.gl;
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+	}
+
+	drawFlow(f: FlowGPU, d: FlowDraw) {
+		if (d.alpha <= 0.002 || !f.count) return;
+		const gl = this.gl, pr = this.flowP;
+		gl.useProgram(pr.p);
+		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
+		gl.uniform1f(this.loc(pr, 'uFlowA'), d.alpha);
+		gl.uniform1f(this.loc(pr, 'uSizeK'), d.sizeK);
+		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
+		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+		gl.bindVertexArray(f.vao);
+		gl.drawArrays(gl.POINTS, 0, f.count);
+		gl.bindVertexArray(null);
+	}
+
+	drawPaths(f: PathGPU, d: PathDraw) {
+		if (d.alpha <= 0.002 || !f.count) return;
+		const gl = this.gl, pr = this.pathP;
+		gl.useProgram(pr.p);
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, f.tex);
+		gl.uniform1i(this.loc(pr, 'uPaths'), 0);
+		gl.uniform1f(this.loc(pr, 'uSteps'), f.steps);
+		gl.uniform1f(this.loc(pr, 'uTrail'), f.trail);
+		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
+		gl.uniform1f(this.loc(pr, 'uPeriod'), f.period);
+		gl.uniform1f(this.loc(pr, 'uGap'), f.gap);
+		gl.uniform1f(this.loc(pr, 'uFlowA'), d.alpha);
+		gl.uniform1f(this.loc(pr, 'uDotPx'), d.dot);
+		gl.uniform3fv(this.loc(pr, 'uPlate'), d.plate);
+		gl.uniform4fv(this.loc(pr, 'uNear'), d.near);
+		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
+		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+		gl.bindVertexArray(f.vao);
+		gl.drawArrays(gl.POINTS, 0, Math.min(f.count, Math.max(0, Math.round(d.ways)) * f.trail));
+		gl.bindVertexArray(null);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+	}
+
+	dispose() {
+		for (const g of [...this.owned]) this.release(g);
+		const gl = this.gl;
+		for (const t of this.films) gl.deleteTexture(t);
+		this.films.clear();
+		if (gl.isContextLost()) return;
+		if (!this.taken) {
+			gl.deleteProgram(this.cloudP.p);
+			gl.deleteProgram(this.flowP.p);
+			gl.deleteProgram(this.pathP.p);
+			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP]) if (pr) gl.deleteProgram(pr.p);
+			this.post?.dispose();
+		}
+		gl.getExtension('WEBGL_lose_context')?.loseContext();
+	}
+}

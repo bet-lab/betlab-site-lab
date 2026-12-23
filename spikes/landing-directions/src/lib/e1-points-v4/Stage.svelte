@@ -1,0 +1,1226 @@
+<script lang="ts">
+	// The landing's stage. A photograph of buildings by the water resolves into dots; the camera
+	// then visits five places of the same neighbourhood at eye level, one for each research area.
+	// In each place the dots do that area's work while its name stands beside them.
+	//
+	// The stage stays pinned for the whole landing. The scroll says where in the sequence we are, and
+	// each place's own clock runs the work. After the fifth place the rest of the page (the children)
+	// passes over the stage like a sheet; when it has gone by, the last place is still there, and it
+	// draws back into a row of five doors, each still running. The foot of the site follows them. On
+	// a phone window the stage lets go after the fifth place and the doors stand as a list. With reduced
+	// motion, or where the dots cannot be drawn, the same content stands as a page of still pictures.
+	import { untrack, type Snippet } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { t } from '#lib/site/copy.js';
+	import { topics } from '#lib/site/topics.js';
+	import { getSite, media, PHONE, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
+	import { say } from './copy.js';
+	import Doors from './Doors.svelte';
+	import Short from './Short.svelte';
+	import { clearing, CLEAR, linesOf } from './engine/clear.js';
+	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
+	import type { Rect } from './engine/gl.js';
+	import { GRAIN } from './engine/grain.js';
+	import { placeOf, type Kind, type Pose } from './engine/places.js';
+
+	let { children }: { children?: Snippet } = $props();
+
+	const site = getSite();
+	const lang = $derived(site.lang);
+
+	// Read in the browser; the page as it is first built is the wide window in motion.
+	const less = new MediaQuery('(prefers-reduced-motion: reduce)', false);
+	const small = new MediaQuery(PHONE, false);
+	const calm = $derived(less.current);
+	const phone = $derived(small.current);
+	let failed = $state(false);
+	const plain = $derived(calm || failed);
+
+	// The sequence, in screens of scroll.
+	const N = topics.length;
+	const OPEN = 0.5, MOVE = 0.32, SHRINK = 0.62, REST = 0.42;
+	/** how long each place stays; the first opens into a street, which takes longer */
+	const HOLD = topics.map((_, i) => (i === 0 ? 1.7 : 1));
+	/** the sheet has this much of the stage still to clear when the last place starts to draw back */
+	const EARLY = 0.2;
+	/** how far the camera travels sideways between two places */
+	const PAN = 2.6;
+	/** where in a place's stretch its words come in (from, full), and by when its view has come from the
+	 *  photograph's into its own */
+	const WORDS: [number, number] = [0.24, 0.38], ARRIVE = 0.42;
+	/** px the words rise through as they come in */
+	const RISE = 12;
+	const starts = HOLD.map((_, i) => OPEN + HOLD.slice(0, i).reduce((a, b) => a + b + MOVE, 0));
+	const start = (i: number) => starts[i];
+	/** the place the sequence is at, halfway through the move from the last one on */
+	const placeAt = (p: number) => Math.max(0, starts.findLastIndex((s) => p >= s - MOVE / 2));
+	const END = start(N - 1) + HOLD[N - 1];
+	const LEN = END + 0.12;
+	const TAIL = 1 - EARLY + SHRINK + REST;
+	/** where each place's words sit on a wide window: clear of where its dots work */
+	const seat: Record<string, 'high' | 'mid' | 'low'> = { probabilistic: 'low', ai: 'low', exergy: 'high', renewable: 'high', environment: 'high' };
+	/** on a phone the words stand below the picture, except where the picture's work is in its lower half */
+	const above = new Set(['renewable']);
+
+	const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+	const smooth = (a: number, b: number, x: number) => {
+		const k = clamp01((x - a) / (b - a));
+		return k * k * (3 - 2 * k);
+	};
+	const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+	const mixPose = (a: Pose, b: Pose, k: number, za = a.zoom ?? 1, zb = b.zoom ?? 1): Pose => ({
+		cam: [lerp(a.cam[0], b.cam[0], k), lerp(a.cam[1], b.cam[1], k), lerp(a.cam[2], b.cam[2], k)],
+		shift: [lerp(a.shift[0], b.shift[0], k), lerp(a.shift[1], b.shift[1], k)],
+		focus: lerp(a.focus, b.focus, k),
+		aperture: lerp(a.aperture, b.aperture, k),
+		zoom: lerp(za, zb, k),
+		keep: b.keep ?? a.keep,
+		hold: lerp(a.keep ? (a.hold ?? 1) : 0, b.keep ? (b.hold ?? 1) : 0, k)
+	});
+
+	// Where the reader stands: the opening, one of the places, so far into the rest of the page, or
+	// at the doors. It is kept for the moment the stage changes its shape under them (the preference
+	// for motion, the window's width or the way it is held, a stage that falls back to stills) and they
+	// are put back on the same thing in the new shape, not on the same pixel.
+	type Place = { open: true } | { place: number } | { rest: number } | { end: true };
+	let root = $state<HTMLElement>();
+	let where: Place = { open: true };
+	const top = (el: Element) => el.getBoundingClientRect().top + scrollY;
+	/** the stage's screen, which its places are counted in: the pinned picture (100svh), which a window whose toolbar
+	 *  has folded away is taller than */
+	const screen = () => root?.querySelector<HTMLElement>('.pin')?.clientHeight || innerHeight;
+	/** how far a box lies outside the part of the window below the head line, above or below (0 inside it) */
+	const off = (el: Element) => {
+		const r = el.getBoundingClientRect(), head = (root && parseFloat(getComputedStyle(root).getPropertyValue('--head'))) || 64;
+		return r.bottom < head ? head - r.bottom : r.top > innerHeight ? r.top - innerHeight : 0;
+	};
+	const locate = () => {
+		if (!root) return;
+		const mid = innerHeight / 2;
+		const rest = root.querySelector('[data-e1v4-rest]');
+		if (rest) {
+			const r = rest.getBoundingClientRect();
+			if (r.top < mid) {
+				// how far into it, as a share of its height: a window of another width lays it out anew, taller or lower
+				where = r.bottom > mid ? { rest: (mid - r.top) / r.height } : { end: true };
+				return;
+			}
+		}
+		const track = root.querySelector('.track');
+		if (track) {
+			const p = -track.getBoundingClientRect().top / screen();
+			where = p < OPEN - MOVE ? { open: true } : { place: placeAt(p) };
+			return;
+		}
+		const passed = [...root.querySelectorAll('.p-place')].filter((el) => el.getBoundingClientRect().top < mid).length;
+		where = passed ? { place: passed - 1 } : { open: true };
+	};
+	const returnTo = (was: Place) => {
+		if (!root) return;
+		const track = root.querySelector<HTMLElement>('.track');
+		let y = 0;
+		if ('open' in was) y = top(root.querySelector('.track, .plain') ?? root);
+		else if ('place' in was) {
+			const el = root.querySelectorAll('.p-place')[was.place];
+			// on the stage, where the place's words have come in and stay
+			y = track ? top(track) + (start(was.place) + 0.6 * HOLD[was.place]) * screen() : el ? top(el) : 0;
+		} else if ('rest' in was) {
+			const el = root.querySelector('[data-e1v4-rest]');
+			y = el ? top(el) + was.rest * el.getBoundingClientRect().height - innerHeight / 2 : 0;
+		} else {
+			// the doors: at the end of the stage they stand whole when it is about to let go
+			const tail = root.querySelector('.tail');
+			const end = root.querySelector('.end');
+			y = tail && track ? top(track) + track.offsetHeight - screen() : end ? top(end) : 0;
+		}
+		scrollTo({ top: Math.max(0, y), behavior: 'instant' });
+	};
+	$effect(() => {
+		let raf = 0;
+		const on = () => {
+			if (!raf)
+				raf = requestAnimationFrame(() => {
+					raf = 0;
+					locate();
+				});
+		};
+		// A window that changes its size but keeps its shape shows another part of the stage at the same scroll (the
+		// stage is counted in screens): what it shows now is where the reader is — unless it was turned (it was wider
+		// than tall and is now not, or the other way, and both its sides changed by more than a fifth: a phone too narrow
+		// for the wide form, turned), which puts them back where they were, as a new shape does. A window dragged across
+		// square, a side at a time or a few pixels at a time, is not turned. A size that brings another shape is left to
+		// that shape (below). The resize comes before the media queries report their change, so the shape that stands
+		// is still the old one here, and so is where the reader was
+		let lastW = innerWidth, lastH = innerHeight;
+		const onSize = () => {
+			const turned =
+				innerWidth > innerHeight !== lastW > lastH && Math.abs(innerWidth - lastW) > lastW / 5 && Math.abs(innerHeight - lastH) > lastH / 5;
+			lastW = innerWidth;
+			lastH = innerHeight;
+			if (`${matchMedia('(prefers-reduced-motion: reduce)').matches || failed} ${matchMedia(PHONE).matches}` !== shape) return;
+			if (turned) returnTo(where);
+			else locate();
+		};
+		addEventListener('scroll', on, { passive: true });
+		addEventListener('resize', onSize);
+		// a page that opens part way down (a reload, a step back) is read where it stands before any scroll
+		locate();
+		return () => {
+			removeEventListener('scroll', on);
+			removeEventListener('resize', onSize);
+			cancelAnimationFrame(raf);
+		};
+	});
+	// The link that had the keyboard's focus goes with the old shape: the same link (its address) in the new one takes
+	// it back — of those that are shown (a place's name or its door, one of the stills' names, the list at the end),
+	// the one in the window, or else the nearest. The window does not move for it: where the reader has been put back
+	// comes first. It waits for the new stage to draw and show what it shows, and only while nothing else has the
+	// focus; a link the new shape does not show (its doors still under the sheet) does not take it.
+	const refocus = (href: string) => {
+		let tries = 0;
+		const go = () => {
+			const a = document.activeElement;
+			if (!root || (a && a !== document.body)) return;
+			const them = [...root.querySelectorAll<HTMLAnchorElement>('a[href]')]
+				.filter((el) => el.getAttribute('href') === href && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+				.sort((x, y) => off(x) - off(y));
+			for (const el of them) {
+				el.focus({ preventScroll: true });
+				if (document.activeElement === el) return;
+			}
+			if (++tries < 30) requestAnimationFrame(go);
+		};
+		requestAnimationFrame(go);
+	};
+	// before the new shape is built, keep where the reader was; once it stands, put them back there. Where they
+	// were is as the last scroll (or size, above) read it, not read again now: a window that changes its height (a
+	// phone turned on its side) has already laid the stage out anew in its screens, with the scroll still at the same
+	// pixel, which would put them on another place than the one they were looking at
+	let shape = '', was: Place | null = null, held: string | null = null;
+	$effect.pre(() => {
+		const now = `${plain} ${phone}`;
+		untrack(() => {
+			if (!shape || now === shape) return;
+			was = where;
+			const a = document.activeElement;
+			held = a instanceof HTMLAnchorElement && root?.contains(a) ? a.getAttribute('href') : null;
+		});
+	});
+	$effect(() => {
+		const now = `${plain} ${phone}`;
+		untrack(() => {
+			if (shape && now !== shape) {
+				if (was) returnTo(was);
+				if (held) refocus(held);
+			}
+			was = held = null;
+			shape = now;
+		});
+	});
+
+	const run: Attachment<HTMLElement> = (track) => {
+		const pin = track.querySelector<HTMLElement>('.pin')!;
+		const canvas = pin.querySelector('canvas')!;
+		const photo = pin.querySelector<HTMLElement>('.photo')!;
+		const open = pin.querySelector<HTMLElement>('.open')!;
+		const words = [...pin.querySelectorAll<HTMLElement>('.words')];
+		const marks = [...pin.querySelectorAll<HTMLElement>('.rail li')];
+		const rail = pin.querySelector<HTMLElement>('.rail')!;
+		const doors = pin.querySelector<HTMLElement>('.doors')!;
+		const pics = [...doors.querySelectorAll<HTMLElement>('.pic')];
+		const names = [...doors.querySelectorAll<HTMLElement>('.txt')];
+		const doorsHead = doors.querySelector<HTMLElement>('.sec-head')!;
+		const doorLinks = [...doors.querySelectorAll<HTMLElement>('.row a')];
+		const headLink = doorsHead.querySelector<HTMLElement>('.link')!;
+		const body = track.querySelector<HTMLElement>('.body');
+		const stands = [...pin.querySelectorAll<HTMLImageElement>('.stand')];
+		const small = track.classList.contains('phone');
+		// The page is first built for a wide window in motion; where that is not the case the right
+		// stage is on its way, and this one has nothing to start.
+		if (small !== matchMedia(PHONE).matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const kind: Kind = small ? 'phone' : 'wide';
+		const ids = topics.map((x) => x.id);
+
+		let eng: Points;
+		try {
+			eng = new Points(canvas, media, small, GRAIN);
+		} catch {
+			failed = true;
+			return;
+		}
+		const ctl = new AbortController();
+		// a place that has only now come in takes its time from where the page stands, once
+		const fresh: Record<string, boolean> = {};
+		// The four doors that stand up at the end: whether each has been in sight, and when it last went out of
+		// sight — on its own (too faint to draw, under the head line or the sheet), folded away with the others, or
+		// with the whole stage (covered by the sheet, scrolled away), one absence across all of these, timed by the
+		// clock on the wall (a hidden tab draws no frames, and the time it is away counts too). Back after less than
+		// the engine waits before it starts a place over, a door was still in sight and runs on as it was; after
+		// that long or longer, it opens on the moment of its still that frame (its clock set to it, whatever it read), however
+		// long the doors have been opening. A door in sight when the tab is left goes on with the stage, which
+		// the hidden tab stops as a whole. Returns whether this is the frame it opens on its moment.
+		const shown: Record<string, boolean> = {};
+		const left: Record<string, number> = {};
+		const sight = (id: string, seen: boolean, now: number) => {
+			if (!seen) {
+				left[id] ??= now;
+				return false;
+			}
+			const first = !shown[id] || (left[id] !== undefined && now - left[id] >= IDLE * 1000);
+			shown[id] = true;
+			delete left[id];
+			return first;
+		};
+		// when each place's media came in: until then (and for good, if they never come) its still
+		// stands where its dots would be drawn, and gives way to them over half a second
+		const got: Record<string, number> = {};
+		const lost = new Set<string>();
+		let zero = false, any = false;
+		// the place nearest the reader, set by every frame: the next place to be fetched is the
+		// waiting one nearest to it, those ahead before those behind, and never more than two at once
+		let near = 0, busy = 0;
+		const waiting = new Set(ids);
+		// a page that opens part of the way down starts with the place it opens on
+		{
+			const p0 = -track.getBoundingClientRect().top / (pin.clientHeight || innerHeight);
+			near = p0 < OPEN - MOVE ? 0 : placeAt(p0);
+		}
+		const pump = () => {
+			while (busy < 2 && waiting.size && !ctl.signal.aborted) {
+				let pick = ids[0], best = Infinity;
+				for (const id of waiting) {
+					const i = ids.indexOf(id);
+					const d = Math.abs(i - near) + (i < near ? 0.5 : 0);
+					if (d < best) [pick, best] = [id, d];
+				}
+				waiting.delete(pick);
+				busy++;
+				eng.load(pick, ctl.signal).then(
+					() => {
+						fresh[pick] = true;
+						got[pick] = performance.now();
+						any = true;
+						if (pick === ids[0]) zero = true;
+					},
+					() => {
+						if (ctl.signal.aborted) return;
+						// without the first place the opening cannot resolve: the page of stills stands instead
+						if (pick === ids[0]) failed = true;
+						lost.add(pick);
+					}
+				).finally(() => {
+					busy--;
+					// let the page breathe between places
+					setTimeout(pump, 40);
+				});
+			}
+		};
+		pump();
+		const onLost = () => (failed = true);
+		canvas.addEventListener('webglcontextlost', onLost);
+
+		let full: Rect = { x: 0, y: 0, w: 1, h: 1 };
+		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
+		// each door's link (its picture and its name) and the heading's link, for what a reader can reach
+		let linkRects: Rect[] = [], headRect: Rect | null = null;
+		let headH = 64, railY = 0, recede = 1, far = false, nudge = 0, drop = 0, from0 = WORDS[0];
+		const within = (el: HTMLElement, o: DOMRect): Rect => {
+			const r = el.getBoundingClientRect();
+			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
+		};
+		/** the view of a place a share u into its stretch (before it pans on to the next) */
+		const viewOf = (def: ReturnType<typeof placeOf>, u: number) => {
+			const k = clamp01(u / ARRIVE);
+			return mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
+		};
+		/** The first place's chart against its words, line by line (clear.ts, which settles its view: a place whose
+		 *  chart must keep clear of them and stay whole in the window). The view moves right no further than its
+		 *  still can follow (`far` where it goes past that). `from`: where in its stretch the words come in — once
+		 *  the chart, on its way into place, keeps clear of them by half as much as it will in place, wherever they
+		 *  are in their rise. */
+		const clearOf = (o: DOMRect) => {
+			const def = placeOf(ids[0]), chart = def.clear?.work, pose = def.work.wide;
+			if (!chart || kind !== 'wide') return { recede: 1, far: false, nudge: 0, drop: 0, from: WORDS[0] };
+			// where the lines stand once the words have risen into place
+			const rise = words[0].style.transform;
+			words[0].style.transform = 'none';
+			const lines = linesOf(words[0], o);
+			words[0].style.transform = rise;
+			const { photo, gap, back: recede, nudge, drop, far } = clearing(def, eng.plateOf(ids[0]), kind, full, pose, chart, lines, headH, [0, stillSlack(ids[0], full)]);
+			const settled = { ...pose, back: recede, nudge, drop };
+			const want = Math.min(CLEAR[0], gap(settled, RISE)) / 2;
+			/** the view a share u into the stretch */
+			const STEP = 0.005;
+			const viewAt = (u: number) => {
+				const p = viewOf(def, u), k = p.hold ?? 0;
+				return Object.assign(p, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
+			};
+			let from = WORDS[0];
+			for (let u = ARRIVE; u > WORDS[0] + 1e-9; u -= STEP) {
+				// how far the chart goes, sideways and up or down, before the next step down — an estimate from the
+				// picture's rect at four points of the way (the draw-back can turn within it): a chart point is at
+				// u in [0, 1] and v in [-1, 1] of it (above the picture where the chart's top is), so it moves no
+				// more than the rect's corner and size together
+				const p = viewAt(u), a = photo(p);
+				let bx = 0, by = 0;
+				for (let j = 1; j <= 4; j++) {
+					const b = photo(viewAt(u - (STEP * j) / 4));
+					bx = Math.max(bx, Math.abs(a.x - b.x) + Math.abs(a.w - b.w));
+					by = Math.max(by, Math.abs(a.y - b.y) + Math.abs(a.h - b.h));
+				}
+				if (gap(p, RISE, bx, by) < want) {
+					from = Math.min(ARRIVE, u + STEP);
+					break;
+				}
+			}
+			return { recede, far, nudge, drop, from };
+		};
+		const size = () => {
+			const w = pin.clientWidth, h = pin.clientHeight;
+			if (!w || !h) return;
+			eng.resize(w, h);
+			full = { x: 0, y: 0, w, h };
+			const o = pin.getBoundingClientRect();
+			// the words and the opening where they rest: the rise or the climb a frame may be giving them is left out
+			const moved = [...words, open], rises = moved.map((el) => el.style.transform);
+			for (const el of moved) el.style.transform = 'none';
+			wordRects = words.map((el) => within(el, o));
+			openRect = within(open, o);
+			moved.forEach((el, i) => (el.style.transform = rises[i]));
+			doorRects = pics.map((el) => within(el, o));
+			linkRects = doorLinks.map((el) => within(el, o));
+			headRect = within(headLink, o);
+			railY = within(rail, o).y;
+			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
+			({ recede, far, nudge, drop, from: from0 } = clearOf(o));
+			const def = placeOf(ids[0]);
+			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, def.arrive).photo;
+			photo.style.left = `${f.x}px`;
+			photo.style.top = `${f.y}px`;
+			photo.style.width = `${f.w}px`;
+			photo.style.height = `${f.h}px`;
+		};
+		// the words are measured again when their boxes change (a text-only zoom), their text changes (the other
+		// language) or a font comes in later and moves the lines' ends, as well as when the stage does; the opening's
+		// box too, which can change on its own (a style that sizes only its title)
+		const ro = new ResizeObserver(size);
+		ro.observe(pin);
+		ro.observe(open);
+		for (const w of words) ro.observe(w);
+		const mo = new MutationObserver(size);
+		for (const w of words) mo.observe(w, { subtree: true, childList: true, characterData: true });
+		size();
+		const unwatch = watchRatio(size);
+		void document.fonts?.ready.then(() => {
+			if (!ctl.signal.aborted) size();
+		});
+		document.fonts?.addEventListener('loadingdone', size);
+
+		let seen = true;
+		const io = new IntersectionObserver(([e]) => (seen = e.isIntersecting), { rootMargin: '12% 0px' });
+		io.observe(track);
+
+		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran)
+		let raf = 0, last = -1, at = -1, qa = 0;
+		const show = (el: HTMLElement, a: number, rise = 0) => {
+			el.style.opacity = a.toFixed(3);
+			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
+			if (rise) el.style.transform = `translate3d(0, ${((1 - a) * rise).toFixed(1)}px, 0)`;
+		};
+		// nothing of the stage shows, nor any door (the engine holds the clocks meanwhile)
+		const away = (now: number) => {
+			for (let i = 0; i < N - 1; i++) sight(ids[i], false, now);
+		};
+		const frame = (now: number) => {
+			raf = requestAnimationFrame(frame);
+			const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
+			last = now;
+			if (!seen) {
+				away(now);
+				eng.hold();
+				return;
+			}
+			const tr = track.getBoundingClientRect();
+			const target = Math.min(LEN, Math.max(0, -tr.top / full.h));
+			// once the stage starts to leave at its end, the band under the head line moves down the canvas with it
+			const gone = Math.max(0, full.h - tr.bottom);
+			// and what stands on the stage goes before it reaches the head line, not under it
+			const clear = (y: number) => (gone > 0 ? smooth(headH + 4, headH + 56, y - gone) : 1);
+			// the sheet: how far it has come over the stage, and how far it has left it again
+			let cover = 0, back = -1, sheetTop = Infinity, sheetEnd = -Infinity;
+			if (body) {
+				const r = body.getBoundingClientRect();
+				cover = clamp01((full.h - r.top) / full.h);
+				back = (full.h - r.bottom) / full.h;
+				sheetTop = r.top;
+				sheetEnd = r.bottom;
+				if (r.top <= 0 && r.bottom >= full.h) {
+					// nothing of the stage shows, and none of the doors' links can be reached behind the sheet
+					at = target;
+					qa = 0;
+					doors.style.visibility = 'hidden';
+					away(now);
+					eng.hold();
+					return;
+				}
+			}
+			// a link at the end cannot be reached while the sheet lies over all of it (the head line is left out: its
+			// ground fades in, and a link that went at once under a ground still coming in would be seen to go)
+			const reach = (r: Rect | null | undefined) => !!r && !(sheetTop <= r.y - gone && sheetEnd >= r.y + r.h - gone);
+			const ease = 1 - Math.exp(-dt * 13);
+			// a page that opens part of the way down has moved there too
+			const moving = at < 0 || Math.abs(target - at) > 0.0015, up = at >= 0 && target - at < -0.0015;
+			at = at < 0 ? target : at + (target - at) * ease;
+			const p = at;
+			qa += (clamp01((back - (1 - EARLY)) / SHRINK) - qa) * ease;
+			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
+			const eq = q * q * (3 - 2 * q);
+
+			const openA = 1 - smooth(0.1, 0.32, p), climb = -p * 70;
+			show(open, openA);
+			open.style.transform = `translate3d(0, ${climb.toFixed(1)}px, 0)`;
+			// the photograph gives way to the first place's dots; while they have not come, to its still
+			show(photo, zero ? 1 - smooth(0.012, 0.11, p) : 1 - smooth(OPEN - MOVE, OPEN, p));
+
+			const views: View[] = [];
+			for (let i = 0; i < N; i++) {
+				const def = placeOf(ids[i]);
+				const s0 = start(i), hold = HOLD[i], u = (p - s0) / hold;
+				const into = i === 0 ? 1 : clamp01((p - (s0 - MOVE)) / MOVE);
+				const out = i === N - 1 ? 0 : clamp01((p - (s0 + hold)) / MOVE);
+				// the first place's words may wait for its chart to clear them (clearOf)
+				const w0 = i === 0 ? from0 : WORDS[0], w1 = Math.max(WORDS[1], w0 + 0.1);
+				const wa = smooth(w0, w1, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
+				const shown = wa * clear(wordRects[i]?.y ?? full.h);
+				show(words[i], shown, RISE);
+				if (into <= 0 || out >= 1) continue;
+				const pose = viewOf(def, u);
+				pose.cam[0] += PAN * (smooth(0, 1, out) - (1 - smooth(0, 1, into)));
+				if (i === 0) {
+					const k = pose.hold ?? 0;
+					Object.assign(pose, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
+				}
+				const view: View = {
+					id: ids[i],
+					rect: full,
+					kind,
+					pose,
+					morph: i === 0 ? smooth(0.05, 0.42, p) : 1,
+					alpha: (i === 0 ? 1 : smooth(0.22, 0.8, into)) * (1 - smooth(0.2, 0.78, out)),
+					work: smooth(0.08, 0.3, u),
+					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
+					// the street closes again as the reader goes back up
+					ceil: up && (def.avenue || def.skies) ? clamp01(u) * def.fill : undefined,
+					// the boxes are measured where the texts rest: the ground under them moves with them
+					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
+					// the ground under the words goes as they do, also where the stage leaves and they go before the head line
+					textA: i === 0 && openA > 0.01 ? openA * 0.8 : shown,
+					nav: headH + gone
+				};
+				if (i === N - 1 && q > 0 && doorRects[i]) {
+					// the last place draws back into its door
+					const r = doorRects[i];
+					view.rect = { x: lerp(0, r.x, eq), y: lerp(0, r.y, eq), w: lerp(full.w, r.w, eq), h: lerp(full.h, r.h, eq) };
+					view.kind = 'door';
+					view.pose = mixPose(def.work.wide, def.work.door, eq, 1.06 * (def.work.wide.zoom ?? 1), def.work.door.zoom ?? 1);
+					view.text = null;
+					view.nav = -200;
+					view.share = lerp(1, 0.55, eq);
+				}
+				views.push(view);
+			}
+			if (q <= 0 || !doorRects[N - 1]) away(now);
+			else {
+				// the other four stand up where the last place has made room, from the far side on
+				const last = doorRects[N - 1];
+				const edge = lerp(0, last.x, eq);
+				// doors not in one row (a window as tall as wide or taller stacks them): each stands up once the shrinking place
+				// has left it, by as far on any side, and the last of them with the last of the shrinking
+				const oneRow = doorRects.every((r) => Math.abs(r.y - last.y) < 1);
+				const sx = edge, sy = lerp(0, last.y, eq), sr = lerp(full.w, last.x + last.w, eq), sb = lerp(full.h, last.y + last.h, eq);
+				for (let i = 0; i < N - 1; i++) {
+					const r = doorRects[i];
+					const a = oneRow
+						? i === N - 2
+							? smooth(0.8, 1, eq)
+							: smooth(r.x + r.w, r.x + r.w + full.w * 0.09, edge)
+						: Math.max(smooth(0, full.w * 0.09, Math.max(sx - (r.x + r.w), sy - (r.y + r.h), r.x - sr, r.y - sb)), smooth(0.8, 1, eq));
+					names[i].style.opacity = a.toFixed(3);
+					doorLinks[i].style.visibility = a > DRAWN && reach(linkRects[i]) ? '' : 'hidden';
+					const def = placeOf(ids[i]);
+					// in sight: drawn, and some of it on the screen below the head line and not under the sheet (at the
+					// end the stage leaves upward while the page still touches it, and the doors with it; the head line
+					// has its own ground by then and hides what passes under it; going back up, the sheet comes down
+					// over the doors before they have folded)
+					const lo = Math.max(r.y - gone, headH), hi = Math.min(r.y + r.h - gone, full.h);
+					const first = sight(ids[i], a > DRAWN && hi > lo && !(sheetTop <= lo && sheetEnd >= hi), now);
+					// a place whose dots have only now come in takes the moment too, on the first frame it can
+					views.push({ id: ids[i], rect: r, kind: 'door', pose: def.work.door, morph: 1, alpha: a, work: 1, share: 0.55, floor: fresh[ids[i]] ? def.moment : 0, start: first ? def.moment : undefined });
+				}
+				// the last door's name and the heading over the doors come in as the last place settles into its door;
+				// until then neither link can be reached
+				const ha = smooth(0.8, 1, eq);
+				names[N - 1].style.opacity = ha.toFixed(3);
+				doorLinks[N - 1].style.visibility = ha > 0.01 && reach(linkRects[N - 1]) ? '' : 'hidden';
+				doorsHead.style.opacity = ha.toFixed(3);
+				doorsHead.style.visibility = ha > 0.01 ? '' : 'hidden';
+				headLink.style.visibility = reach(headRect) ? '' : 'hidden';
+			}
+			doors.style.visibility = q > 0.02 ? 'visible' : 'hidden';
+
+			const here = p < OPEN - MOVE ? -1 : placeAt(p);
+			if (Math.max(0, here) !== near) {
+				near = Math.max(0, here);
+				pump();
+			}
+			marks.forEach((m, i) => m.classList.toggle('on', i === here));
+			rail.style.opacity = (smooth(0.2, 0.45, p) * (1 - smooth(0, 0.3, cover)) * clear(railY)).toFixed(3);
+
+			// the still of a place whose dots are not there (yet) goes wherever its view is: on the
+			// stage, or in its door at the end
+			stands.forEach((el, i) => {
+				const id = ids[i];
+				const k = lost.has(id) || got[id] === undefined ? 1 : 1 - clamp01((now - got[id]) / 500);
+				const v = k > 0 ? views.find((x) => x.id === id) : undefined;
+				// a still is not dimmed under the words, as the dots are: they get their own ground
+				words[i].classList.toggle('stood', k > 0.5);
+				show(el, (v?.alpha ?? 0) * k);
+				if (!v) return;
+				// the last place keeps the larger still until it has drawn most of the way into its door
+				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
+				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
+				if (el.getAttribute('src') !== src) el.src = src;
+				// a wide still that holds a chart is cropped to keep it (context.ts `stillCrop`; any other about its
+				// middle), and comes down as its view does;
+				// where the first place's view goes further than its crop can follow (clearOf `far`), the still draws
+				// back about the same corner as the dots and moves with them — drawn uncut (the stage hides what falls
+				// outside), so that a part the crop would leave out, above a low window, comes in with it
+				const wide = !door && !small, away = wide && i === 0 && far;
+				let box = { x: 0, y: 0, w: v.rect.w, h: v.rect.h };
+				if (away) {
+					box = stillRect(id, v.rect);
+					const q = frameOf(placeOf(id), eng.plateOf(id), kind, v.rect, { ...v.pose, back: 1, nudge: 0, drop: 0 }).photo;
+					const [u0, , top0] = v.pose.keep ?? [0, 1, 0];
+					el.style.objectPosition = '';
+					el.style.transformOrigin = `${(q.x + u0 * q.w - box.x).toFixed(1)}px ${(q.y + top0 * q.h - box.y).toFixed(1)}px`;
+					el.style.scale = (v.pose.back ?? 1).toFixed(4);
+					el.style.translate = `${(v.pose.nudge ?? 0).toFixed(1)}px ${(v.pose.drop ?? 0).toFixed(1)}px`;
+				} else {
+					el.style.objectPosition = wide ? stillCrop(id, false, v.rect, v.pose.nudge) : '';
+					el.style.transformOrigin = el.style.scale = '';
+					el.style.translate = wide && v.pose.drop ? `0 ${v.pose.drop.toFixed(1)}px` : '';
+				}
+				Object.assign(el.style, { left: `${v.rect.x + box.x}px`, top: `${v.rect.y + box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
+			});
+
+			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
+			eng.render(views, dt);
+			if (any) track.classList.add('live');
+		};
+		raf = requestAnimationFrame(frame);
+
+		return () => {
+			cancelAnimationFrame(raf);
+			io.disconnect();
+			ro.disconnect();
+			mo.disconnect();
+			document.fonts?.removeEventListener('loadingdone', size);
+			unwatch();
+			ctl.abort();
+			canvas.removeEventListener('webglcontextlost', onLost);
+			eng.dispose();
+		};
+	};
+</script>
+
+{#snippet list()}
+	<section class="wrap end">
+		<div class="sec-head">
+			<h2 class="h-sec">{t.areas[lang]}</h2>
+			<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
+		</div>
+		<Doors items={topics} />
+	</section>
+{/snippet}
+
+<div class="stage" bind:this={root}>
+{#if plain}
+	<div class="plain">
+		<section class="p-open" data-e1v4-under data-sky="night">
+			<picture>
+				<source media={PHONE} srcset={media('open-phone.webp')} />
+				<img class="bg" src={media('open-desk.webp')} alt={say.opening[lang]} />
+			</picture>
+			<div class="wrap">
+				<h1>{t.heroTitle[lang]}</h1>
+				<p class="lead">{t.heroLead[lang]}</p>
+			</div>
+		</section>
+		{#each topics as topic (topic.id)}
+			<section class="p-place">
+				<!-- its size is known before it loads, so the page has its final shape from the start -->
+				<!-- cut, where the frame is low, about where the place's subject is (a chart near the still's top) -->
+				<img
+					src={still(topic.id, phone ? 'tall' : 'wide')}
+					style:object-position={stillY(topic.id)}
+					alt={say.scenes[topic.id][lang]}
+					width={phone ? 780 : 1920}
+					height={phone ? 1486 : 1056}
+					loading="lazy"
+					decoding="async"
+				/>
+				<div class="wrap">
+					<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
+					<p><Short text={topic.about[lang]} /></p>
+				</div>
+			</section>
+		{/each}
+	</div>
+	<div data-e1v4-rest>{@render children?.()}</div>
+	{@render list()}
+{:else}
+	<!-- a window that crosses between wide and phone builds the stage anew: its dots, views and stills together -->
+	{#key phone}
+		<!-- the places stay at night on either ground: the stage stands on the night's -->
+		<div class="track" class:e1v4-ends={!phone} class:phone style:--len={LEN} style:--tail={TAIL} data-sky="night" {@attach run}>
+			<div class="pin">
+				<picture>
+					<source media={PHONE} srcset={media('open-phone.webp')} />
+					<img class="photo" src={media('open-desk.webp')} alt={say.opening[lang]} fetchpriority="high" decoding="async" />
+				</picture>
+				<canvas aria-hidden="true"></canvas>
+				{#each topics as topic (topic.id)}
+					<img class="stand" alt="" decoding="async" />
+				{/each}
+				<div class="open">
+					<h1>{t.heroTitle[lang]}</h1>
+					<p class="lead">{t.heroLead[lang]}</p>
+				</div>
+				{#each topics as topic (topic.id)}
+					<div class="words {seat[topic.id] ?? 'low'}" class:above={above.has(topic.id)}>
+						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
+						<p><Short text={topic.about[lang]} /></p>
+					</div>
+				{/each}
+				<ol class="rail" aria-hidden="true">
+					{#each topics as topic (topic.id)}<li></li>{/each}
+				</ol>
+				<div class="doors">
+					<div class="sec-head">
+						<h2 class="h-sec">{t.areas[lang]}</h2>
+						<a class="link" href={site.to('research/')}>{t.allAreas[lang]}</a>
+					</div>
+					<ul class="row">
+						{#each topics as topic (topic.id)}
+							<li>
+								<a href={site.to(`research/${topic.slug}/`)}>
+									<span class="pic" data-e1v4-pic>
+										<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
+									</span>
+									<span class="txt">
+										<strong lang="en">{topic.name}</strong>
+										<em><Short text={topic.about[lang]} max={24} soft /></em>
+									</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			</div>
+			<div class="flow">
+				<!-- the head line stands clear over the stage; once the stage starts to leave at its end, it takes its own ground -->
+				<div class="run" data-e1v4-under={phone ? undefined : ''}>
+					{#if phone}<span class="under" data-e1v4-under></span>{/if}
+				</div>
+				{#if !phone}
+					<div class="body" data-e1v4-rest data-sky="page">{@render children?.()}</div>
+					<div class="tail"><span class="under" data-e1v4-under></span></div>
+				{/if}
+			</div>
+		</div>
+		{#if phone}
+			<div data-e1v4-rest>{@render children?.()}</div>
+			{@render list()}
+		{/if}
+	{/key}
+{/if}
+</div>
+
+<style>
+	/* a handle on all of the stage's shapes, with no box of its own */
+	.stage {
+		display: contents;
+	}
+	.track {
+		position: relative;
+		background: var(--bg);
+	}
+	.pin {
+		position: sticky;
+		top: 0;
+		height: 100vh;
+		height: 100svh;
+		/* clip, not a box that scrolls: the stills and the opening picture run past it (a focused link or
+		   scrollIntoView cannot move it); hidden where clip is not known, which is a box that scrolls
+		   there, as it was before */
+		overflow: hidden;
+		overflow: clip;
+	}
+	/* What the page scrolls through while the stage stays: the length of the sequence, the sheet
+	   with the rest of the page, and the stretch in which the last place draws back into the doors. */
+	.flow {
+		/* the night's ground, taken here under the stage, for the sheet's fades (the sheet itself follows the page) */
+		--night-rgb: var(--bg-rgb);
+		position: relative;
+		margin-top: -100vh;
+		margin-top: -100svh;
+		pointer-events: none;
+	}
+	.run {
+		height: calc((var(--len) + 1) * 100vh);
+		height: calc((var(--len) + 1) * 100svh);
+	}
+	.tail {
+		height: calc(var(--tail) * 100vh);
+		height: calc(var(--tail) * 100svh);
+	}
+	.run,
+	.tail {
+		position: relative;
+	}
+	/* ends one screen (less the head line) before the stage does: under the head line exactly while the stage fills the window */
+	.under {
+		position: absolute;
+		inset: 0 0 calc(100vh - var(--head)) 0;
+		inset-block-end: calc(100svh - var(--head));
+	}
+	.body {
+		position: relative;
+		padding-bottom: clamp(88px, 11vw, 168px);
+		background: var(--bg);
+		pointer-events: auto;
+	}
+	.body::before,
+	.body::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: 22vh;
+		pointer-events: none;
+	}
+	/* the stage sinks into the night above and below the sheet, on either page: a light sheet then starts at a
+	   straight line rather than in a light mist over the night (on a dark page the two are one ground, as in E1 v2) */
+	.body::before {
+		bottom: 100%;
+		background: linear-gradient(to top, rgb(var(--night-rgb)), rgb(var(--night-rgb) / 0));
+	}
+	.body::after {
+		top: 100%;
+		background: linear-gradient(to bottom, rgb(var(--night-rgb)), rgb(var(--night-rgb) / 0));
+	}
+	.end {
+		padding-top: clamp(80px, 11vw, 160px);
+	}
+	/* The stills of the doors lie under the canvas (it is opaque and draws the same views live);
+	   everything that must be read lies over it. None of the door's ancestors may make a stacking
+	   context, or its picture would rise above the canvas. */
+	canvas {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		display: block;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+		opacity: 0;
+		transition: opacity 0.5s;
+	}
+	:global(.track.live) canvas {
+		opacity: 1;
+	}
+	/* the still of a place that could not be loaded, over the canvas where its dots would be */
+	.stand {
+		position: absolute;
+		z-index: 1;
+		max-width: none;
+		object-fit: cover;
+		pointer-events: none;
+		visibility: hidden;
+	}
+	.photo {
+		position: absolute;
+		z-index: 2;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		max-width: none;
+		object-fit: cover;
+		pointer-events: none;
+	}
+	.open {
+		position: absolute;
+		z-index: 3;
+		left: var(--pad);
+		bottom: clamp(36px, 7.5vh, 76px);
+		width: min(900px, calc(100% - 2 * var(--pad)));
+	}
+	/* the ground the opening words stand on: the water in front of the building sinks into the night */
+	.open::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		left: calc(-1 * var(--pad));
+		width: 100vw;
+		top: -20vh;
+		bottom: -20vh;
+		background: linear-gradient(to top, rgb(var(--bg-rgb) / 0.95) 0%, rgb(var(--bg-rgb) / 0.88) 50%, rgb(var(--bg-rgb) / 0) 100%);
+		mask-image: linear-gradient(to right, #000 0%, #000 50%, rgb(0 0 0 / 0) 92%);
+		pointer-events: none;
+	}
+	.open h1 {
+		font-family: var(--display);
+		font-size: clamp(40px, 5.1vw, 78px);
+		line-height: 1;
+		font-weight: 330;
+		letter-spacing: -0.032em;
+		text-wrap: balance;
+	}
+	:global(.e1v4:lang(ko)) .open h1 {
+		font-weight: 400;
+		letter-spacing: -0.026em;
+		line-height: 1.14;
+	}
+	.open .lead {
+		margin-top: 18px;
+		max-width: 60ch;
+		color: var(--ink);
+	}
+	.words {
+		position: absolute;
+		z-index: 3;
+		left: var(--pad);
+		width: min(430px, calc(100% - 2 * var(--pad)));
+		opacity: 0;
+		visibility: hidden;
+	}
+	.words:global(.stood)::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		inset: -64px -96px -64px calc(-1 * var(--pad));
+		background: radial-gradient(ellipse closest-side, rgb(var(--bg-rgb) / 0.86) 0%, rgb(var(--bg-rgb) / 0.7) 58%, rgb(var(--bg-rgb) / 0) 100%);
+		pointer-events: none;
+	}
+	.words.high {
+		top: calc(var(--head) + 7vh);
+	}
+	.words.mid {
+		top: 36%;
+	}
+	.words.low {
+		bottom: 9vh;
+	}
+	.words h2 {
+		font-family: var(--display);
+		font-size: clamp(30px, 3.5vw, 52px);
+		line-height: 1.04;
+		font-weight: 350;
+		letter-spacing: -0.027em;
+		text-wrap: balance;
+	}
+	.words a {
+		text-decoration: underline;
+		text-decoration-color: var(--amber);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.17em;
+		transition: color 0.2s;
+	}
+	.words a:hover {
+		color: var(--amber);
+	}
+	.words p {
+		margin-top: 14px;
+		font-size: 18px;
+		line-height: 1.45;
+		color: var(--ink-2);
+		text-wrap: pretty;
+	}
+	.rail {
+		position: absolute;
+		z-index: 3;
+		right: calc(var(--pad) - 2px);
+		top: 50%;
+		display: grid;
+		gap: 13px;
+		transform: translateY(-50%);
+		opacity: 0;
+	}
+	.rail li {
+		width: 5px;
+		height: 5px;
+		border-radius: 50%;
+		background: var(--ink-2);
+		opacity: 0.45;
+		transition:
+			opacity 0.3s,
+			background 0.3s,
+			transform 0.3s;
+	}
+	.rail :global(li.on) {
+		background: var(--amber);
+		opacity: 1;
+		transform: scale(1.5);
+	}
+	.doors {
+		position: absolute;
+		left: var(--pad);
+		right: var(--pad);
+		--gap: clamp(12px, 1.6vw, 24px);
+		--names: 112px;
+		/* the heading over the doors, with the space under it */
+		--over: 62px;
+		top: calc(var(--head) + 4.5vh);
+		bottom: 5vh;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		visibility: hidden;
+	}
+	.row {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-rows: auto auto;
+		column-gap: var(--gap);
+	}
+	/* every door's picture is the same size: the names share one row, as tall as the longest */
+	.row > li {
+		display: contents;
+	}
+	.row a {
+		display: grid;
+		grid-row: 1 / span 2;
+		grid-template-rows: subgrid;
+	}
+	/* as tall as the window allows, but never more than 2.4 times its width: a door, not a slit */
+	.pic {
+		position: relative;
+		z-index: 0;
+		height: min(
+			calc(100vh - var(--head) - 9.5vh - var(--names) - var(--over)),
+			calc((100vw - 2 * var(--pad) - 4 * var(--gap)) / 5 * 2.4)
+		);
+		height: min(
+			calc(100svh - var(--head) - 9.5vh - var(--names) - var(--over)),
+			calc((100vw - 2 * var(--pad) - 4 * var(--gap)) / 5 * 2.4)
+		);
+		min-height: 90px;
+		overflow: hidden;
+		background: var(--bg-2);
+	}
+	.pic img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.txt {
+		position: relative;
+		z-index: 3;
+		display: block;
+		padding-top: 14px;
+		opacity: 0;
+	}
+	.txt strong {
+		display: block;
+		font-family: var(--display);
+		font-size: clamp(17px, 1.45vw, 21px);
+		line-height: 1.18;
+		font-weight: 430;
+		letter-spacing: -0.012em;
+		text-wrap: balance;
+		transition: color 0.2s;
+	}
+	.row a:hover strong {
+		color: var(--amber);
+	}
+	.txt em {
+		display: block;
+		margin-top: 6px;
+		font-style: normal;
+		font-size: 14.5px;
+		line-height: 1.4;
+		color: var(--ink-2);
+		text-wrap: pretty;
+	}
+	@media (max-width: 1000px), (max-height: 560px) {
+		.doors {
+			--names: 84px;
+		}
+		.txt em {
+			display: none;
+		}
+		.txt {
+			padding-top: 10px;
+		}
+	}
+
+	/* a window as tall as wide or taller: five doors in a row would be narrow slits with the window empty above and below
+	   them, so they stand in a column of rows, each picture beside its name and its line */
+	@media (max-aspect-ratio: 1/1) {
+		.row {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: none;
+			row-gap: 14px;
+		}
+		.row a {
+			grid-row: auto;
+			grid-template-rows: none;
+			grid-template-columns: auto minmax(0, 1fr);
+			column-gap: clamp(20px, 3vw, 36px);
+			align-items: center;
+		}
+		/* square: a door's picture is drawn for a frame taller than wide, and a wide strip leaves its sides empty */
+		.pic {
+			--side: min(calc((100svh - var(--head) - 9.5vh - var(--over) - 56px) / 5), 30vw);
+			width: var(--side);
+			height: var(--side);
+		}
+		.txt {
+			padding-top: 0;
+		}
+		.txt em {
+			display: block;
+		}
+	}
+
+	/* over the canvas, and in only when the doors are */
+	.doors .sec-head {
+		position: relative;
+		z-index: 3;
+		margin-bottom: 22px;
+		opacity: 0;
+	}
+
+	/* ---- the phone window: the picture above, the words below it ---- */
+	.phone .open {
+		top: calc(var(--head) + 3.5vh);
+		bottom: auto;
+	}
+	.phone .open h1 {
+		font-size: clamp(36px, 10.4vw, 48px);
+	}
+	.phone .open .lead {
+		margin-top: 14px;
+		font-size: 16.5px;
+	}
+	.phone .words {
+		top: 66%;
+		bottom: auto;
+	}
+	.phone .words.mid {
+		top: 73%;
+	}
+	.phone .words.above {
+		top: calc(var(--head) + 3.5vh);
+	}
+	.phone .open::before {
+		top: calc(-1 * (var(--head) + 3.5vh));
+		bottom: -22vh;
+		background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0.95) 0%, rgb(var(--bg-rgb) / 0.9) 56%, rgb(var(--bg-rgb) / 0) 100%);
+		mask-image: none;
+	}
+	.phone .words h2 {
+		font-size: clamp(28px, 8vw, 36px);
+	}
+	.phone .words p {
+		margin-top: 10px;
+		font-size: 16.5px;
+	}
+	.phone .rail {
+		top: auto;
+		bottom: 22px;
+		right: 50%;
+		grid-auto-flow: column;
+		transform: translateX(50%);
+	}
+	.phone .doors {
+		display: none;
+	}
+
+	/* ---- the same content as a page of stills ---- */
+	.p-open {
+		position: relative;
+		display: flex;
+		align-items: flex-end;
+		min-height: 100vh;
+		min-height: 100svh;
+		padding-bottom: clamp(36px, 7.5vh, 76px);
+		overflow: hidden;
+	}
+	.p-open .bg {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.p-open::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: 64%;
+		background: linear-gradient(to top, rgb(var(--bg-rgb) / 0.95) 0%, rgb(var(--bg-rgb) / 0.88) 46%, rgb(var(--bg-rgb) / 0) 100%);
+		mask-image: linear-gradient(to right, #000 0%, #000 50%, rgb(0 0 0 / 0) 92%);
+		pointer-events: none;
+	}
+	.p-open .wrap {
+		position: relative;
+		z-index: 1;
+	}
+	.p-open h1 {
+		max-width: 900px;
+		font-family: var(--display);
+		font-size: clamp(40px, 5.1vw, 78px);
+		line-height: 1;
+		font-weight: 330;
+		letter-spacing: -0.032em;
+		text-wrap: balance;
+	}
+	.p-open .lead {
+		margin-top: 18px;
+		max-width: 60ch;
+		color: var(--ink);
+	}
+	.p-place {
+		padding-top: clamp(40px, 6vw, 88px);
+	}
+	.p-place img {
+		width: 100%;
+		max-height: 82vh;
+		object-fit: cover;
+	}
+	.p-place .wrap {
+		padding-top: 22px;
+	}
+	.p-place h2 {
+		font-family: var(--display);
+		font-size: clamp(28px, 3.3vw, 48px);
+		line-height: 1.06;
+		font-weight: 350;
+		letter-spacing: -0.026em;
+		text-wrap: balance;
+	}
+	.p-place a {
+		text-decoration: underline;
+		text-decoration-color: var(--amber);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.17em;
+	}
+	.p-place p {
+		margin-top: 10px;
+		font-size: 18px;
+		color: var(--ink-2);
+	}
+</style>
