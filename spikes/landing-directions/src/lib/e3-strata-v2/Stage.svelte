@@ -68,9 +68,10 @@
 	/** the photograph in its tall frame, shown where the box wants it (the style below decides) */
 	let upright: HTMLImageElement | undefined = $state();
 
-	/** a trial version that brings its own photograph (scenes.ts `trialPhoto`), with its focus and band */
+	/** the photograph a trial version brings (scenes.ts `trialPhoto`), with its focus and band; without one the stage
+	 *  shows the scene's (scenes.ts `media`: the one chosen for it, or the original's) */
 	const own = $derived(trial ? trialPhoto[id]?.[trial] : undefined);
-	const pic = (rest: string) => (own ? ownMedia(`${own.stem}-${rest}`) : media(`${id}-${rest}`));
+	const pic = (rest: string) => (own ? ownMedia(`${own.stem}-${rest}`) : media(id, rest));
 	const L = $derived({
 		sky: `${pic('sky-1200.webp')} 1200w, ${pic('sky-2336.webp')} 2336w`,
 		fg: `${pic('fg-1200.webp')} 1200w, ${pic('fg-2336.webp')} 2336w`

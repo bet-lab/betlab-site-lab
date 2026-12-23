@@ -23,7 +23,7 @@
 	 *  Profile); the site's is left out there, so a page has one. */
 	const ownAbout = $derived(page.status < 400 && /^(research|news|people)\/[^/]+\/$/.test(at.path));
 	// The query is read in the browser: the pages are written out ahead of time, without one. It is
-	// there from the first render in the browser, so a page given a trial (`?geo=`, `?ai=`) draws
+	// there from the first render in the browser, so a page given a trial (`?ai=`, `?env=`) draws
 	// that version from its first frame.
 	let search = $state(typeof location === 'undefined' ? '' : location.search);
 	afterNavigate(() => {

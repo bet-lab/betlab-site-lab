@@ -1,4 +1,4 @@
-// The landing's ground as one building cut open (`?geo=z1`, scenes.ts `trialPhoto`): a plain office block on its
+// Renewable energy systems: one building cut open (its photograph: scenes.ts `chosenPhoto`). A plain office block on its
 // lawn, and then a vertical cut passes through it from the right and takes its front away, and the lawn before it.
 // What it leaves is the same building in section: rooms with their desks, a plant room in the basement, and beside
 // it boreholes going down into the ground. Then it runs, a winter and a summer in turn. In winter the ground's water,

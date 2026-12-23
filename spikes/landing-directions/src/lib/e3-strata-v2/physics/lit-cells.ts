@@ -1,4 +1,4 @@
-// Two pictures of one view, let in px by px, each px in its own time (renew-year.ts: the water in the pipes, warm and cool).
+// Two pictures of one view, let in px by px, each px in its own time (renew-one.ts: the water in the pipes, warm and cool).
 //
 // Only the px that can light up are worked out. They lie in thin lines all over the view, so they are cut out in runs and put
 // close together on one small sheet: it is filled, handed over and laid back over the photograph in every frame, and it is a

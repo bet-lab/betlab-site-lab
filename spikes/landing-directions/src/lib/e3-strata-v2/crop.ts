@@ -11,7 +11,9 @@ export const SUBJECT: Record<SceneId, { box: [number, number, number, number]; c
 	prob: { box: [0.07, 0.555, 0.95, 0.9], cx: 0.27, cy: 0.74 },
 	ai: { box: [0, 0.375, 1, 1], cx: 0.5, cy: 0.6 },
 	exergy: { box: [0, 0.16, 1, 0.9], cx: 0.36, cy: 0.45 },
-	renew: { box: [0.02, 0.375, 0.98, 0.94], cx: 0.5, cy: 0.55 },
+	// the building from its roof's panels to the basement's floor; a strip too low for all of it keeps the plant room
+	// and the pipes in the ground beside it
+	renew: { box: [0, 0.155, 1, 0.87], cx: 0.49, cy: 0.74 },
 	env: { box: [0, 0.3, 1, 1], cx: 0.47, cy: 0.56 }
 };
 
