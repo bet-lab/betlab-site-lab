@@ -91,8 +91,9 @@ export const layLit = (
 };
 
 /** Each px with as much of either picture as the tables give it (by `way`), times the swell where it is: together they are
- *  one light, and where one gives way to the other the two add up. */
-export const light = ({ sheet, px: { data }, px, at, way, swell, has }: Lit, first: Float32Array, second: Float32Array, swells: Float32Array) => {
+ *  one light, and where one gives way to the other the two add up. `gleams`, if there are any, is how bright its colour is
+ *  against the picture's own, by what the px is and where in the swell (256 × the one + the other). */
+export const light = ({ sheet, px: { data }, px, at, way, swell, has }: Lit, first: Float32Array, second: Float32Array, swells: Float32Array, gleams?: Float32Array) => {
 	for (let i = 0, p = 0; i < at.length; i++, p += 8) {
 		const s = swells[swell[i]];
 		const a = Math.min(1, first[way[i]] * s) * has[p + 3];
@@ -104,6 +105,11 @@ export const light = ({ sheet, px: { data }, px, at, way, swell, has }: Lit, fir
 		data[q - 3] = (a * has[p] + b * has[p + 4]) / all;
 		data[q - 2] = (a * has[p + 1] + b * has[p + 5]) / all;
 		data[q - 1] = (a * has[p + 2] + b * has[p + 6]) / all;
+		if (!gleams) continue;
+		const g = gleams[(way[i] & 0xff00) + swell[i]];
+		data[q - 3] *= g;
+		data[q - 2] *= g;
+		data[q - 1] *= g;
 	}
 	sheet.x.putImageData(px, 0, 0);
 };
