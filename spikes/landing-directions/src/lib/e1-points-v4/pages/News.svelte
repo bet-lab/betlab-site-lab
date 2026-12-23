@@ -3,12 +3,16 @@
 	// visits and shared work, awards); a blog post is a piece of writing with a page of its own.
 	// One choice tightens the list: All, News, Blog. The page opens with the light of a year over the lab
 	// (year/Year.svelte): every entry stands on its own day there, and the rows are divided by the day itself, a
-	// line of dots from midnight to midnight, bright from sunrise to sunset.
+	// line of dots from midnight to midnight, bright from sunrise to sunset. The choice is written into the address
+	// (`?kind=blog`), so that a reader who opens a post and comes back finds the list as they left it.
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { kindOf, posts, t } from '#lib/site/copy.js';
 	import { day, yearOf } from '#lib/site/dates.js';
 	import { news } from '#lib/site/facts.js';
-	import { getSite } from '../context.js';
+	import { getSite, moved as stays } from '../context.js';
 	import Choices from '../Choices.svelte';
+	import { keepPlace } from '../place.js';
 	import Short from '../Short.svelte';
 	import { dayOf, daylight } from '../year/sun.js';
 	import Year, { moved, type Entry } from '../year/Year.svelte';
@@ -29,7 +33,34 @@
 		});
 
 	const kinds = ['all', 'news', 'blog'] as const;
-	let kind = $state<(typeof kinds)[number]>('all');
+	type Kind = (typeof kinds)[number];
+	let kind = $state<Kind>('all');
+	let list = $state<HTMLElement>();
+
+	// The address is read in the browser only: a prerendered page has no query (an effect does not run
+	// while the page is written out). A value the page does not know stands for All.
+	const kindIn = (q: string | null): Kind => kinds.find((k) => k === q) ?? 'all';
+	keepPlace(
+		() => list,
+		'.year',
+		() => kindIn(page.url.searchParams.get('kind')) !== 'all'
+	);
+	// the list follows the address however it changes, as the publications' does
+	$effect(() => {
+		kind = kindIn(page.url.searchParams.get('kind'));
+	});
+	/** The choice goes into the address too, in place of the current history entry; other parts of the query stay. */
+	const choose = (next: Kind) => {
+		// a link pressed just before, still fetching its page, gives way to this choice
+		stays();
+		if (next === kind) return;
+		kind = next;
+		const url = new URL(location.href);
+		if (kind === 'all') url.searchParams.delete('kind');
+		else url.searchParams.set('kind', kind);
+		void goto(url, { replace: true, reset: false });
+	};
+
 	/** the entry pointed at, in the list or in the year over it, and the one being read */
 	let over = $state<string | null>(null);
 	let reading = $state<string | null>(null);
@@ -68,12 +99,12 @@
 			label={t.show[lang]}
 			items={kinds.map((id) => ({ id, name: t.kinds[id][lang] }))}
 			value={kind}
-			choose={(k) => (kind = k)}
+			{choose}
 		/>
 		<p class="note">{#each YEAR[lang] as piece, i (i)}{i ? ' ' : ''}<span>{piece}</span>{/each}</p>
 	</div>
 
-	<div class="wrap list">
+	<div class="wrap list" bind:this={list}>
 		{#each years as group (group.year)}
 			<section class="year">
 				<h2>{group.year}</h2>
@@ -135,6 +166,10 @@
 	}
 	.note span {
 		display: inline-block;
+	}
+	/* clear of the head line and of the sky that stays under it */
+	.list .year {
+		scroll-margin-top: calc(var(--head) + var(--line) + 12px);
 	}
 	.list .year > h2 {
 		top: calc(var(--head) + var(--line) + 14px);

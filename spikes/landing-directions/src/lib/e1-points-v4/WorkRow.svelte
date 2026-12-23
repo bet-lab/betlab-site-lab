@@ -1,20 +1,19 @@
 <script lang="ts">
-	// One publication in a list: the signs of the research areas it belongs to, its title (a link to
-	// the paper where there is a DOI), its authors, and where it appeared, as the lab's record words
-	// it. `lit` is the area being looked at: its sign takes the light in every row that has it.
-	import { topics, topicsOf, type TopicId } from '#lib/site/topics.js';
-	import type { Work } from '#lib/site/works.js';
+	// One publication in a list: the signs of its research areas and keywords, its title (a link to the
+	// paper where it has a page), its authors, and where it appeared, as the lab's record words it.
+	// `lit` is the area being looked at: its sign takes the light in every row that has it.
+	import type { TopicId } from '#lib/site/topics.js';
+	import { linkOf, type Work } from '#lib/site/works.js';
 	import { authorNames, keepUnits, venueName } from '#lib/people-kit/words.js';
-	import AreaMark from './AreaMark.svelte';
 	import Parts from './Parts.svelte';
+	import Signs from './Signs.svelte';
 	import { getSite } from './context.js';
 	import { titleParts, venueParts } from './paper.js';
 
 	// `dated` is false where the list is already in years
 	let { work, lit = null, stack = false, dated = true }: { work: Work; lit?: TopicId | null; stack?: boolean; dated?: boolean } = $props();
 
-	const areas = $derived(topicsOf(work));
-	const names = $derived(areas.map((id) => topics.find((x) => x.id === id)?.name).join(', '));
+	const href = $derived(linkOf(work));
 	// the title and where it appeared break between their phrases, and the year stays with the name's last words;
 	// their widths are those of the page's face (the Korean pages draw them in Pretendard)
 	const site = getSite();
@@ -23,16 +22,10 @@
 </script>
 
 <li lang="en" class:stack>
-	{#if areas.length}
-		<span class="areas" role="img" aria-label={names}>
-			{#each areas as id (id)}
-				<AreaMark area={id} lit={lit === id} />
-			{/each}
-		</span>
-	{/if}
+	<div class="signs"><Signs {work} {lit} /></div>
 	<div class="what">
-		{#if work.doi}
-			<a class="title" href="https://doi.org/{work.doi}" rel="external"><Parts parts={title} /></a>
+		{#if href}
+			<a class="title" {href} rel="external"><Parts parts={title} /></a>
 		{:else}
 			<span class="title"><Parts parts={title} /></span>
 		{/if}
@@ -43,21 +36,15 @@
 
 <style>
 	li {
+		position: relative;
 		display: grid;
-		grid-template-columns: 33px minmax(0, 1fr) minmax(0, 300px);
+		grid-template-columns: 74px minmax(0, 1fr) minmax(0, 300px);
 		gap: 8px 20px;
 		padding: 20px 0;
 	}
-	.areas {
+	.signs {
 		grid-column: 1;
-		display: grid;
-		align-content: start;
-		gap: 8px;
 		padding-top: 3px;
-	}
-	.areas :global(.mark) {
-		width: 33px;
-		height: 22px;
 	}
 	.what {
 		grid-column: 2;
@@ -77,7 +64,7 @@
 	}
 	/* where the list is one of two side by side: the place it appeared goes under the title */
 	.stack {
-		grid-template-columns: 33px minmax(0, 1fr);
+		grid-template-columns: 74px minmax(0, 1fr);
 	}
 	.stack .in {
 		grid-column: 2;
@@ -92,16 +79,29 @@
 		letter-spacing: -0.006em;
 		text-wrap: pretty;
 	}
+	/* a title that opens says so when it is pointed at, not before: a pointer anywhere on the row brings its line
+	   up, and on the title itself both take the lamp's colour (under a finger, as it touches) */
 	a.title {
 		text-decoration: underline;
-		text-decoration-color: var(--rule);
+		text-decoration-color: transparent;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
+		/* the keyboard, going down a list, stops where the names it brings up (Signs) are in the window too */
+		scroll-margin-bottom: 144px;
 		transition:
 			color 0.2s,
 			text-decoration-color 0.2s;
 	}
-	a.title:hover {
+	@media (hover: hover) {
+		li:hover a.title {
+			text-decoration-color: var(--ink-3);
+		}
+		li a.title:hover {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
+	}
+	li a.title:active {
 		color: var(--amber);
 		text-decoration-color: var(--amber);
 	}
@@ -121,13 +121,16 @@
 		.stack {
 			grid-template-columns: 1fr;
 		}
-		.areas {
-			grid-auto-flow: column;
-			justify-content: start;
-			gap: 10px;
+		.signs {
+			--signs-flow: column;
+			--signs-gap: 10px;
+			--signs-none: none;
 			padding-top: 0;
 		}
-		.areas,
+		.signs:empty {
+			display: none;
+		}
+		.signs,
 		.what,
 		.in,
 		.stack .in {
@@ -138,14 +141,14 @@
 		   window, and the place it appeared under it */
 		@container pubs (width >= 620px) {
 			li {
-				grid-template-columns: 33px minmax(0, 1fr);
+				grid-template-columns: 74px minmax(0, 1fr);
 				row-gap: 0;
 			}
-			.areas {
+			.signs {
+				--signs-flow: row;
+				--signs-gap: 8px;
+				--signs-none: block;
 				grid-area: 1 / 1 / span 2;
-				grid-auto-flow: row;
-				justify-content: stretch;
-				gap: 8px;
 				padding-top: 3px;
 			}
 			.what,

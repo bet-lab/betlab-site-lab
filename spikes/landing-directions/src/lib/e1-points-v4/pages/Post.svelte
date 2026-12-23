@@ -7,6 +7,7 @@
 	import { readme, repos, repoUrl } from '#lib/site/facts.js';
 	import Short from '../Short.svelte';
 	import { getSite } from '../context.js';
+	import { say } from '../copy.js';
 	import type { SceneId } from '../tools/scenes.js';
 	import Show from '../tools/Show.svelte';
 
@@ -79,7 +80,7 @@
 <section class="wrap more" class:flat>
 	<div class="sec-head">
 		<h2 class="h-sec">{t.morePosts[lang]}</h2>
-		<a class="link" href={site.to('news/')}>{t.allPosts[lang]}</a>
+		<a class="link" href={site.to('news/', { kind: 'blog' })}>{say.allPosts[lang]}</a>
 	</div>
 	<ul>
 		{#each others as p (p.slug)}
