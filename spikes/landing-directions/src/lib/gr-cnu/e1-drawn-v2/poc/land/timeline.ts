@@ -5,23 +5,24 @@
 // number, 0 – 1.
 //
 // The shot is cut into pieces. Where the camera stops (a hold) the page shows one still; where it
-// moves (a run) it shows that clip's frames. Four more kinds join two stills without a clip:
+// moves (a run) it shows that clip's frames. Five more kinds join two stills without a clip:
 // - push: the window grows until the paper fills the screen (the still is enlarged, then its close
 //   view takes over);
-// - pull: the same, backwards, at dusk;
-// - veil: the paper comes away from the glass, or comes back to it (the two stills dissolve);
-// - fix: at each building a sheet of tracing paper is laid over the picture. The pencil marks what
-//   comes away and draws what is new; then the mended building comes up under the lines, inside the
-//   paper only, so the new stands beside the old it takes the place of; then the paper comes off and
-//   the whole picture is the building after the work;
-// - turn: the window's drawing over the whole neighbourhood, and the neighbourhood as it stands
-//   after the work sweeps in under it from one side.
+// - veil: the paper comes away from the glass (the two stills dissolve);
+// - fix: at each building a roll of tracing paper is laid over the whole picture. The pencil marks
+//   what comes away and draws what is new; then the paper is rolled up again, and behind the roll
+//   the building stands as it was drawn;
+// - turn: the five buildings stand mended among the houses that are not. House by house the pencil
+//   draws the rest of the neighbourhood, and each stands mended once it is drawn;
+// - pull: back from the hillside to the studio window, whose paper has come down.
+//
+// A line lies only on what is not mended yet, and what is mended stays so.
 
 /** The stills, in the order the camera meets them. */
 export const STILLS = [
 	'k0', 'k0c', 'k1',
 	'h1b', 'h1a', 'h2b', 'h2a', 'h3b', 'h3a', 'h4b', 'h4a', 'h5b', 'h5a',
-	'k6', 'k6f', 'k0cd', 'k0d'
+	'k6', 'k6f', 'k0d'
 ] as const;
 
 /** The clips: the still each starts on, the still it ends on, and how many frames it has. */
@@ -43,10 +44,10 @@ export type Seg =
 
 /** Keep the drawing legible. Spend less distance on the approach and the two stationary views. */
 const field = (b: number, run: number): Seg[] => [
-	{ kind: 'hold', still: b, len: 0.32 },
-	{ kind: 'fix', from: b, to: b + 1, len: 0.96 },
-	{ kind: 'hold', still: b + 1, len: 0.34 },
-	{ kind: 'run', run, len: run === 3 ? 0.66 : 0.76 }
+	{ kind: 'hold', still: b, len: 0.28 },
+	{ kind: 'fix', from: b, to: b + 1, len: 1.16 },
+	{ kind: 'hold', still: b + 1, len: 0.3 },
+	{ kind: 'run', run, len: run === 3 ? 0.62 : 0.7 }
 ];
 
 /** The walk, piece by piece; `len` is in screens of scrolling. */
@@ -54,18 +55,17 @@ export const SEGS: Seg[] = [
 	{ kind: 'hold', still: 0, len: 0.36 },
 	{ kind: 'push', from: 0, to: 1, len: 0.5 },
 	{ kind: 'veil', from: 1, to: 2, len: 0.34 },
-	{ kind: 'run', run: 0, len: 0.76 },
+	{ kind: 'run', run: 0, len: 0.7 },
 	...field(3, 1),
 	...field(5, 2),
 	...field(7, 3),
 	...field(9, 4),
 	...field(11, 5),
-	{ kind: 'hold', still: 13, len: 0.2 },
-	{ kind: 'turn', from: 13, to: 14, len: 0.86 },
-	{ kind: 'hold', still: 14, len: 0.63 },
-	{ kind: 'veil', from: 14, to: 15, len: 0.4 },
-	{ kind: 'pull', from: 15, to: 16, len: 0.5 },
-	{ kind: 'hold', still: 16, len: 0.7 }
+	{ kind: 'hold', still: 13, len: 0.16 },
+	{ kind: 'turn', from: 13, to: 14, len: 1.2 },
+	{ kind: 'hold', still: 14, len: 0.56 },
+	{ kind: 'pull', from: 14, to: 15, len: 0.66 },
+	{ kind: 'hold', still: 15, len: 0.7 }
 ];
 
 /** The piece where the camera stands before the neighbourhood after the work. */
@@ -105,20 +105,15 @@ export function fixed(k: number, p: number) {
 }
 
 /**
- * One sheet, from the moment it is laid to the moment it is off, `t` (0 – 1) of the way through its fix:
- * how much of it is there, how thick the paper lies (it thins once there is something to see under it), how
- * far the broken lines and the whole ones are, and how far the mended building has come — inside the paper,
- * then round it.
+ * One sheet, `t` (0 – 1) of the way through its fix: how far across the roll has laid it, how far the broken
+ * lines and the whole ones are, and how far across the roll has taken it up again.
  */
 export function sheetAt(t: number) {
-	const inside = smooth(0.5, 0.67, t);
 	return {
-		on: smooth(0, 0.13, t) * (1 - smooth(0.85, 0.97, t)),
-		veil: 0.64 - 0.42 * inside,
-		gone: clamp((t - 0.08) / 0.16),
-		new: clamp((t - 0.17) / 0.37),
-		inside,
-		outside: smooth(0.77, 0.94, t)
+		laid: smooth(0, 0.2, t),
+		gone: clamp((t - 0.13) / 0.16),
+		new: clamp((t - 0.2) / 0.46),
+		off: smooth(0.71, 0.98, t)
 	};
 }
 
@@ -161,23 +156,20 @@ export const holdTime = (k: number) => {
  * screen squarer than the film, the part of the picture each scene is about stays on the screen and
  * the words keep the empty part.
  */
-export const FX = [0, 0.5, 0.5, 0.7, 0.7, 0.6, 0.6, 1, 1, 0.5, 0.5, 0.3, 0.3, 0.5, 0.5, 0.5, 0.3];
+export const FX = [0, 0.5, 0.5, 0.7, 0.7, 0.2, 0.2, 1, 1, 0.5, 0.5, 0.3, 0.3, 0.5, 0.5, 0];
 
-/** Where the upright cut is cut out of each still, across (its centre, 0 – 1). */
-export const FOCUS = [0.53, 0.55, 0.55, 0.66, 0.66, 0.66, 0.66, 0.47, 0.47, 0.56, 0.56, 0.69, 0.69, 0.55, 0.55, 0.55, 0.53];
+/** What each still is about, across (0 – 1): the upright cut is cut out of it round here. */
+export const FOCUS = [0.53, 0.55, 0.55, 0.66, 0.66, 0.66, 0.66, 0.47, 0.47, 0.56, 0.56, 0.69, 0.69, 0.55, 0.55, 0.53];
 
-/** Where the crop holds at this moment, `at` saying where it holds at each still. */
+/** Where the crop holds at this moment; `at` says where it holds at each still. */
 export function fxAt(m: Moment, at: (still: number) => number) {
 	const s = SEGS[m.seg];
 	if (s.kind === 'hold') return at(s.still);
-	if (s.kind === 'run') {
-		const r = RUNS[s.run];
-		return at(r.from) + (at(r.to) - at(r.from)) * m.t;
-	}
-	return at(s.from) + (at(s.to) - at(s.from)) * smooth(0, 1, m.t);
+	const { from, to } = s.kind === 'run' ? RUNS[s.run] : s;
+	return at(from) + (at(to) - at(from)) * (s.kind === 'run' ? m.t : smooth(0, 1, m.t));
 }
 
-/** Where along the stills the walk is: 0 at the first, 16 at the last. */
+/** Where along the stills the walk is: 0 at the first, 15 at the last. */
 export function stillPlace(m: Moment) {
 	const s = SEGS[m.seg];
 	if (s.kind === 'hold') return s.still;

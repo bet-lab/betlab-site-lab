@@ -1,50 +1,39 @@
 <script lang="ts" module>
-	/** How much of a sheet is there, how thick its paper lies, how far each kind of line has come (all 0 – 1). */
-	export type Sketch = { on: number; veil: number; gone: number; new: number };
-	/** No sheet at all. */
-	export const AWAY: Sketch = { on: 0, veil: 0, gone: 0, new: 0 };
+	/** How much of a drawing is there, and how far each kind of line has come (all 0 – 1). */
+	export type Sketch = { on: number; gone: number; new: number };
+	/** Nothing drawn. */
+	export const AWAY: Sketch = { on: 0, gone: 0, new: 0 };
 </script>
 
 <script lang="ts">
-	// One sheet of tracing paper and its pencil, laid over a picture in that picture's own coordinates: broken
-	// lines for what comes away, whole ones for what is new. On the walk the stage moves it every frame (`set`):
-	// which part of the picture is on the screen, how much of the sheet is there, how far the hand has come.
-	// Standing still (less motion, or the pictures did not come) it is drawn whole over a known part.
-	//
-	// The studio window's sheet has no paper of its own — its paper is in the photograph — and it is drawn in
-	// the near picture's units, so on the window it lies scaled down to the glass (`at`).
-	import { longest, type Quad } from '../../about/pencil.js';
+	// The pencil of one drawing, laid over a picture in that picture's own coordinates: broken lines for what comes
+	// away, whole ones for what is new. On the walk the stage moves it every frame (`set`): which part of the picture
+	// is on the screen, how much of the drawing is there, how far the hand has come. Standing still (less motion, or
+	// the pictures did not come) it is drawn whole over a known part. The paper itself is not here: at the window it
+	// is in the photograph — the lines stop at its edge — and at a building it covers all of the picture.
+	import { longest } from '../../about/pencil.js';
 	import type { Plan } from './hand.js';
 	import { H, W, type Rect } from './media.js';
-	import { paperOf, type Words } from './sheets.js';
 
 	let {
 		plan,
 		ink = 'graphite',
 		at,
-		bare = false,
 		still = false,
 		part = { x: 0, y: 0, w: W, h: H },
-		px = 1440,
-		quiet = 1,
-		veil = 0.5
+		px = 1440
 	}: {
 		plan: Plan;
-		/** graphite on a light sheet; chalk — a pale pencil catching the lamp — on the dusk paper */
+		/** graphite on paper; chalk — a pale pencil — over the hillside at dusk */
 		ink?: 'graphite' | 'chalk';
 		/** where the plan's own picture lies on this one, when it is not the same picture: its corner and its scale */
 		at?: { x: number; y: number; k: number };
-		/** the paper is in the photograph: only the pencil */
-		bare?: boolean;
 		/** standing still, drawn whole: not moved by the walk */
 		still?: boolean;
 		/** standing still: the part of the picture the box shows */
 		part?: Rect;
 		/** standing still: how wide the box is on the screen, in px */
 		px?: number;
-		/** standing still: how much of the sheet is there, and how thick the paper lies */
-		quiet?: number;
-		veil?: number;
 	} = $props();
 
 	const id = $props.id();
@@ -70,29 +59,11 @@
 	let gone = $state<SVGGElement>();
 	let fresh = $state<SVGGElement>();
 	let hand = $state<SVGGElement>();
-	let film = $state<SVGPolygonElement>();
-	let live = $state<Quad>();
-	/** The paper in the photograph keeps its place, whatever the screen shows of it. */
-	const paperFor = (rect: Rect, words?: Words) => (bare ? plan.paper.d : paperOf(plan, rect, words));
-	const paper = $derived(live ?? paperFor(part));
-	const points = $derived(paper.map((p) => p.join(',')).join(' '));
 
-	/** A tape across each corner of the sheet. */
-	const tapes = $derived(
-		(
-			[
-				[paper[0][0] + 8, paper[0][1] + 6, -38],
-				[paper[1][0] - 8, paper[1][1] + 6, 38],
-				[paper[2][0] - 8, paper[2][1] - 6, -38],
-				[paper[3][0] + 8, paper[3][1] - 6, 38]
-			] as const
-		).map(([x, y, r]) => `translate(${x} ${y}) rotate(${r})`)
-	);
+	const last = { box: '', on: -1, pen: -1, gone: -1, new: -1 };
 
-	const last = { box: '', on: -1, veil: -1, pen: -1, gone: -1, new: -1 };
-
-	/** Lay the sheet over the part `rect` of the picture, on a box `width` px wide, clear of the words where they stand. */
-	export function set(rect: Rect, width: number, s: Sketch, words?: Words) {
+	/** Lay the drawing over the part `rect` of the picture, on a box `width` px wide. */
+	export function set(rect: Rect, width: number, s: Sketch) {
 		if (!svg || !gone || !fresh || !hand) return;
 		if (s.on !== last.on) {
 			svg.style.opacity = s.on.toFixed(3);
@@ -104,17 +75,12 @@
 		if (box !== last.box) {
 			svg.setAttribute('viewBox', box);
 			last.box = box;
-			live = paperFor(rect, words);
 		}
 		const perPx = rect.w / Math.max(1, width);
 		const p = (penFor(perPx, width) * perPx) / k;
 		if (Math.abs(p - last.pen) > 0.004) {
 			hand.style.setProperty('--pen', `${p.toFixed(3)}px`);
 			last.pen = p;
-		}
-		if (film && s.veil !== last.veil) {
-			film.style.fillOpacity = s.veil.toFixed(3);
-			last.veil = s.veil;
 		}
 		if (s.gone !== last.gone) {
 			each(gone, was.gone, s.gone, 0.4, (path, own) => (path.style.opacity = own.toFixed(3)));
@@ -156,12 +122,11 @@
 	preserveAspectRatio="none"
 	aria-hidden="true"
 	focusable="false"
-	style:opacity={still ? quiet : 0}
+	style:opacity={still ? 1 : 0}
 >
-	<clipPath id="{id}-paper"><polygon {points} /></clipPath>
+	{#if plan.paper}<clipPath id="{id}-paper"><polygon points={plan.paper.map((p) => p.join(',')).join(' ')} /></clipPath>{/if}
 	<g transform={at ? `translate(${at.x} ${at.y}) scale(${at.k})` : undefined}>
-		<g clip-path="url(#{id}-paper)" bind:this={hand} style:--pen="{pen}px">
-			{#if !bare}<polygon class="film" {points} bind:this={film} style:fill-opacity={veil} />{/if}
+		<g clip-path={plan.paper ? `url(#${id}-paper)` : undefined} bind:this={hand} style:--pen="{pen}px">
 			<g class="gone" bind:this={gone}>
 				{#each plan.gone as s, i (i)}<path d={s.d} />{/each}
 			</g>
@@ -171,12 +136,6 @@
 				{/each}
 			</g>
 		</g>
-		{#if !bare}
-			<g class="edge">
-				<polygon {points} />
-				{#each tapes as t (t)}<rect x="-26" y="-7" width="52" height="14" transform={t} />{/each}
-			</g>
-		{/if}
 	</g>
 </svg>
 
@@ -188,17 +147,6 @@
 		height: 100%;
 		pointer-events: none;
 		overflow: hidden;
-	}
-	.film {
-		fill: #efece5;
-	}
-	.edge polygon {
-		fill: none;
-		stroke: rgb(255 255 255 / 0.62);
-		stroke-width: 1;
-	}
-	.edge rect {
-		fill: rgb(214 201 166 / 0.86);
 	}
 	.gone,
 	.new {

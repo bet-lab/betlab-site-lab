@@ -1,9 +1,9 @@
 // The walk on a canvas. Each clip of the walk is a row of frame pictures; where the camera stands
 // the page shows a still, sharper than a frame, which is the clip's own end picture. Between two
 // stills with no clip the reel joins them itself — it enlarges the window picture until its paper
-// fills the screen (and back), lets the paper come away from the glass (and back), or lets the
-// building as it will be take the place of the building as it is — inside the sheet of paper first,
-// then round it.
+// fills the screen, lets the paper come away from the glass, shows the mended building where the
+// roll of paper has passed, puts one mended house after another into the neighbourhood, and draws
+// back from the hillside to the window.
 //
 // The reel also says which part of which picture is on the canvas now (`view`), so the layer of
 // pencil lines above it can lie exactly on the same wall, window or roof.
@@ -11,10 +11,11 @@
 // The reel never holds the whole walk. It keeps the stills and a thin spread of every clip (each
 // eighth frame), so a fast scroll or a jump finds something close; every other frame is fetched only
 // while the walk's time is near it and let go once the walk has moved away.
-import type { Quad } from '../../about/pencil.js';
-import { between, cover, frame, fromSpace, region, spaceOf, still, toSpace, type Cut, type Rect } from './media.js';
-import { SHEETS, fxOf, paperOf, type Words } from './sheets.js';
-import { FIX_AT, RUNS, SEGS, STILLS, fxAt, moment, sheetAt, smooth, stillPlace, type Moment } from './timeline.js';
+import type { Pt } from '../../about/pencil.js';
+import { between, cover, frame, fromSpace, holds, region, spaceOf, still, toSpace, type Cut, type Rect } from './media.js';
+import { REST, restAt } from './rest.js';
+import { rollAt } from './roll.js';
+import { RUNS, SEGS, STILLS, fxAt, moment, sheetAt, smooth, stillPlace, type Moment } from './timeline.js';
 
 /** Frames near the walk's time on their way at once… */
 const AT_ONCE = 6;
@@ -22,6 +23,8 @@ const AT_ONCE = 6;
 const FAR_AT_ONCE = 4;
 /** …and never more frames than this in all: past it, the farthest one on its way gives up its place. */
 const MOST = 10;
+/** The stills on either side of the walk's time are fetched at once; the others wait while this many are on their way. */
+const STILLS_AT_ONCE = 3;
 const SPREAD = 8;
 /** Every frame this near the walk's time is fetched… */
 const NEAR = 20;
@@ -65,8 +68,7 @@ export type Told = {
 	fail(): void;
 };
 
-/** `words` says where the words stand on this screen, which the papers keep clear of. */
-export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, told: Told): Reel {
+export function reel(canvas: HTMLCanvasElement, cut: Cut, told: Told): Reel {
 	const ctx = canvas.getContext('2d', { alpha: false });
 	const stills: Slot[] = STILLS.map(() => ({ img: null, state: 0 }));
 	const runs: Slot[][] = RUNS.map((run) => Array.from({ length: run.frames }, () => ({ img: null, state: 0 })));
@@ -100,6 +102,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, to
 		slot.state = 1;
 		const img = new Image();
 		img.decoding = 'async';
+		img.fetchPriority = at ? 'low' : 'high';
 		flying.set(img, { slot, at });
 		const done = (ok: boolean) => {
 			if (!flying.delete(img)) return;
@@ -154,9 +157,11 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, to
 			}
 		};
 		const at = stillPlace(moment(now));
+		const busy = stills.filter((s) => s.state === 1).length >= STILLS_AT_ONCE;
 		for (let s = 0; s < stills.length; s++) {
 			if (stills[s].state !== 0) continue;
 			if (!all && s > 0) continue;
+			if (busy && Math.abs(s - at) > 1) continue;
 			offer(Math.abs(s - at) * 30 - 200, () => fetchInto(stills[s], still(cut, s)));
 		}
 		if (!near && !far) return best;
@@ -259,31 +264,16 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, to
 		wet = true;
 	};
 
-	/**
-	 * Still i over the canvas from the left edge to a soft edge that has come `u` (0 – 1) of the way
-	 * across: whole up to the edge's start, fading out across its width.
-	 */
-	const sweep = (i: number, img: HTMLImageElement, part: Rect, u: number) => {
-		if (!ctx || u <= 0) return;
-		const cw = canvas.width;
-		const ch = canvas.height;
-		const soft = cw * 0.22;
-		const end = u * (cw + soft);
-		const strip = (x0: number, x1: number, alpha: number) => {
-			if (x1 <= x0 || alpha <= 0 || !ctx) return;
-			ctx.save();
-			ctx.beginPath();
-			ctx.rect(x0, 0, x1 - x0, ch);
-			ctx.clip();
-			show(i, img, part, alpha);
-			ctx.restore();
-		};
-		strip(0, Math.min(cw, end - soft), 1);
-		const steps = 12;
-		for (let j = 0; j < steps; j++) {
-			const x0 = end - soft + (soft * j) / steps;
-			strip(Math.max(0, x0), Math.min(cw, x0 + soft / steps), 1 - (j + 0.5) / steps);
-		}
+	/** Whatever `go` draws, only inside the shape `pts` of the canvas. */
+	const within = (pts: readonly Pt[], go: () => void) => {
+		if (!ctx) return;
+		ctx.save();
+		ctx.beginPath();
+		pts.forEach(([x, y], n) => ctx[n ? 'lineTo' : 'moveTo'](x, y));
+		ctx.closePath();
+		ctx.clip();
+		go();
+		ctx.restore();
 	};
 
 	/** A frame of a clip over the whole canvas, as `object-fit: cover` holds it. */
@@ -298,7 +288,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, to
 		const w = iw * s;
 		const h = ih * s;
 		ctx.globalAlpha = Math.min(1, alpha);
-		ctx.drawImage(img, (cw - w) * (cut.cropped ? 0.5 : fx), (ch - h) / 2, w, h);
+		ctx.drawImage(img, (cw - w) * fx, (ch - h) / 2, w, h);
 		wet = true;
 	};
 
@@ -313,46 +303,17 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, to
 		return null;
 	};
 
+	/** Where the crop holds at this moment, across the canvas as it is. */
+	const across = (m: Moment) => fxAt(m, (i) => holds(cut, i, canvas.width, canvas.height));
 	/** The part of still i that covers the canvas now. */
 	const coverOf = (i: number, fx: number) => cover(cut, i, canvas.width, canvas.height, fx);
-
-	/** Where the crop holds now, for the shape the canvas has. */
-	const holdAt = (m: Moment) => {
-		const { w } = coverOf(0, 0);
-		return fxAt(m, (i) => fxOf(i, w, words()));
-	};
-
-	/**
-	 * More light on what is already drawn, whites kept: `by` 0 – 1 of the way to half as bright again. (A filter
-	 * would do it, but not every browser has one on a canvas.)
-	 */
-	const lift = (by: number) => {
-		if (!ctx || by <= 0) return;
-		ctx.globalCompositeOperation = 'color-dodge';
-		ctx.globalAlpha = Math.min(1, by);
-		ctx.fillStyle = 'rgb(85 85 85)';
-		ctx.fillRect(0, 0, canvas.width, canvas.height);
-		ctx.globalCompositeOperation = 'source-over';
-	};
-
-	/** Whatever `go` draws, only inside the paper `q` lying on the part `part` of the picture. */
-	const inside = (q: Quad, part: Rect, go: () => void) => {
-		if (!ctx) return;
-		ctx.save();
-		ctx.beginPath();
-		q.forEach(([x, y], n) => ctx[n ? 'lineTo' : 'moveTo'](((x - part.x) / part.w) * canvas.width, ((y - part.y) / part.h) * canvas.height));
-		ctx.closePath();
-		ctx.clip();
-		go();
-		ctx.restore();
-	};
 
 	/** Where the opening's push ends: the close view of the paper, in the window's space. */
 	const pushEnd = (to: number, fx: number) => toSpace(to, coverOf(to, fx));
 
 	function paint(m: Moment) {
 		const s = SEGS[m.seg];
-		const fx = holdAt(m);
+		const fx = across(m);
 		shown = null;
 		if (s.kind === 'hold') {
 			const img = stills[s.still].img;
@@ -388,36 +349,31 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, to
 			if (wideImg || closeImg) shown = { space: 'window', rect: space };
 			return;
 		}
-		if (s.kind === 'veil' || s.kind === 'fix') {
+		if (s.kind === 'veil' || s.kind === 'fix' || s.kind === 'turn') {
 			const a = stills[s.from].img;
 			const b = stills[s.to].img;
 			const part = coverOf(s.from, fx);
-			const sheet = s.kind === 'fix' ? sheetAt(m.t) : null;
+			const there = coverOf(s.to, fx);
+			const w = canvas.width;
+			const h = canvas.height;
 			if (a) show(s.from, a, part, 1);
-			if (b) {
-				const there = coverOf(s.to, fx);
-				show(s.to, b, there, a ? (sheet ? sheet.outside : smooth(0.15, 0.85, m.t)) : 1);
-				if (a && sheet && sheet.inside > 0 && sheet.outside < 1) {
-					const plan = SHEETS[FIX_AT.indexOf(m.seg) + 1];
-					inside(paperOf(plan, part, words()), part, () => {
-						show(s.to, b, there, sheet.inside);
-						// the light goes as the change spreads past the paper, so the sheet comes off a picture that is one
-						lift((plan.lift ?? 0) * sheet.inside * (1 - sheet.outside));
-					});
-				}
-			}
-			if (a || b) shown = { space: spaceOf(s.from), rect: toSpace(s.from, part) };
-			return;
-		}
-		if (s.kind === 'turn') {
-			// the neighbourhood after the work sweeps in from the left under the drawing, edge soft
-			const a = stills[s.from].img;
-			const b = stills[s.to].img;
-			const part = coverOf(s.from, fx);
-			if (a) show(s.from, a, part, 1);
-			if (b) {
-				if (a) sweep(s.to, b, coverOf(s.to, fx), smooth(0.4, 0.88, m.t));
-				else show(s.to, b, coverOf(s.to, fx), 1);
+			if (b && !a) show(s.to, b, there, 1);
+			else if (b && s.kind === 'veil') show(s.to, b, there, smooth(0.15, 0.85, m.t));
+			else if (b && s.kind === 'fix') {
+				// where the roll has passed, the mended building
+				const { off } = sheetAt(m.t);
+				const [head, foot] = rollAt(off, canvas.clientWidth, canvas.clientHeight);
+				const k = w / Math.max(1, canvas.clientWidth);
+				if (off >= 1) show(s.to, b, there, 1);
+				else if (off > 0) within([[0, 0], [head * k, 0], [foot * k, h], [0, h]], () => show(s.to, b, there, 1));
+			} else if (b) {
+				// one house after another, then whatever lies between them
+				REST.forEach((house, i) => {
+					const { built } = restAt(i, m.t);
+					if (built <= 0) return;
+					for (const area of house.area) within(area.map(([x, y]): Pt => [((x - part.x) / part.w) * w, ((y - part.y) / part.h) * h]), () => show(s.to, b, there, built));
+				});
+				show(s.to, b, there, smooth(0.84, 1, m.t));
 			}
 			if (a || b) shown = { space: spaceOf(s.from), rect: toSpace(s.from, part) };
 			return;
@@ -456,7 +412,7 @@ export function reel(canvas: HTMLCanvasElement, cut: Cut, words: () => Words, to
 				.map((s, i) => ({ img: s.img, i, d: Math.abs(i - at) }))
 				.filter((s) => s.img && s.d < 1)
 				.sort((a, b) => a.d - b.d)[0];
-			if (near?.img) show(near.i, near.img, coverOf(near.i, holdAt(m)), 1);
+			if (near?.img) show(near.i, near.img, coverOf(near.i, across(m)), 1);
 		}
 		ctx.globalAlpha = 1;
 		if (wet) cleared = false;

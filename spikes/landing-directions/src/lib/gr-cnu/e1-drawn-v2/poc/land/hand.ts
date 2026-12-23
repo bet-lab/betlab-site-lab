@@ -6,14 +6,10 @@ import { along, atX, line, run, sides, type Pt, type Quad, type Stroke as Drawn 
  *  what repeats (the bars of a railing, the seams of a roof, the blades of a grille). */
 export type Stroke = Drawn & { fine?: boolean; thin?: boolean };
 
-/**
- * One sheet: its paper, what goes, what comes. The paper cuts across the building, so what is new inside it stands
- * beside what is still old, on every shape of screen: `d` on a wide one, `f` on one near a square, `p` on the upright cut.
- */
+/** One drawing: what goes, what comes. */
 export type Plan = {
-	paper: { d: Quad; f: Quad; p: Quad };
-	/** how much light the mended building takes under the paper, 0 – 1 of the way to half as bright again */
-	lift?: number;
+	/** the edge of its paper, where that is in the photograph: the lines stop at it */
+	paper?: Quad;
 	gone: Stroke[];
 	new: Stroke[];
 };
@@ -38,6 +34,28 @@ export const box = (q: Quad, side: [number, number, number], left = true): strin
 /** Uprights between two lines, at the given places. */
 export const rails = (top: [Pt, Pt], foot: [Pt, Pt], xs: number[]): string => xs.map((x) => line(atX(...top, x), atX(...foot, x))).join(' ');
 export const count = (n: number, f: (i: number) => number): number[] => Array.from({ length: n }, (_, i) => f(i));
+
+/** Strokes followed in a photograph and packed as whole tenths: a start, then for every curve its handle and its end. */
+export const stems = (packed: string): string =>
+	packed
+		.split(',')
+		.map((s) => {
+			const [x, y, ...v] = s.split(' ').map(Number), p = (i: number) => `${(x + v[i]) / 10} ${(y + v[i + 1]) / 10}`;
+			let d = `M${x / 10} ${y / 10}`;
+			for (let i = 0; i + 3 < v.length; i += 4) d += ` Q${p(i)} ${p(i + 2)}`;
+			return d;
+		})
+		.join(' ');
+
+/** Short straight strokes, packed the same way: a start and how far from there. */
+export const ticks = (packed: string): string =>
+	packed
+		.split(',')
+		.map((s) => {
+			const [x, y, a, b] = s.split(' ').map(Number);
+			return line([x / 10, y / 10], [(x + a) / 10, (y + b) / 10]);
+		})
+		.join(' ');
 
 /** Straight strokes with what lies behind a post left out: every piece between `a` and `b` is dropped, along x or y. */
 export function behind(d: string, a: number, b: number, axis: 0 | 1 = 0): string {
