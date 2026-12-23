@@ -9,7 +9,8 @@
 // Writes <out>/<kind>/<project>/k/media/<slug>.mp4 (960 wide, 30 frames a second, H.264, no sound), <slug>.jpg
 // (its frame at 1 s, the poster) and the pictures made from them (stills.mjs). <out> stands for static/ and is
 // this checkout's static/ by default (git does not track it). Needs ffmpeg and ffprobe. One study takes about a
-// minute; leave the computer idle meanwhile (it says which to record again: too few pictures drawn, or cut short).
+// minute; leave the computer idle meanwhile (one with too few pictures drawn, or cut short, is not put in its place:
+// it says which to record again).
 //
 // How: the page is opened once to cache it, then recorded at 1280×720 in a window taller than the page (a
 // full-window WebGL canvas otherwise leaves a grey band at the bottom of the video). The page scrolls itself on
@@ -122,12 +123,17 @@ run(async () => {
 			]);
 			execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-ss', '1', '-i', mp4, '-frames:v', '1', '-q:v', '4', jpg]);
 			const seconds = await makeStills(mp4, made);
-			cpSync(made, dir, { recursive: true, preserveTimestamps: true });
 			const rate = pictures / REC.scroll;
-			console.log(`${slug}: scroll ${distance}px, ${rate.toFixed(0)} pictures a second, ${seconds.toFixed(1)} s → ${join(dir, `${slug}.mp4`)} (${statSync(mp4).size} bytes), .jpg and its pictures`);
+			const told = `${slug}: scroll ${distance}px, ${rate.toFixed(0)} pictures a second, ${seconds.toFixed(1)} s`;
+			if (rate < SMOOTH || Math.abs(seconds - REC.length) > 0.1) {
+				again.push(slug);
+				console.log(`${told} — not put in its place`);
+			} else {
+				cpSync(made, dir, { recursive: true, preserveTimestamps: true });
+				console.log(`${told} → ${join(dir, `${slug}.mp4`)} (${statSync(mp4).size} bytes), .jpg and its pictures`);
+			}
 			rmSync(made, { recursive: true });
 			rmSync(webm);
-			if (rate < SMOOTH || Math.abs(seconds - REC.length) > 0.1) again.push(slug);
 		}
 	} finally {
 		await browser.close();

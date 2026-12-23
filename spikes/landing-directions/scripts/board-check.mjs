@@ -14,8 +14,9 @@
 // Element, length and style rows apply to a project whose board has the 요소 tab, the 이야기 row to one
 // with the 비교 tab. A revision needs less: no story when its line in the list says what it changed
 // ("… — …"), and no element, length or style of its own when src/lib/compare/scenes.ts gives its scenes.
-// Spec files (the 스펙 tab) are not required: only some studies have one. The pages below a study that have no
-// name on the board (src/lib/board/pages.ts) are told, not counted as missing.
+// Spec files (the 스펙 tab) are not required: only some studies have one. Told, not counted as missing: the pages
+// below a study that have no name on the board (src/lib/board/pages.ts), an element placed past the end of its page,
+// and a long stretch of a page that no scene of the 비교 tab stands for.
 //
 //   node scripts/board-check.mjs [--media <dir>]… [--no-media] [--project <id>]…
 //
@@ -37,7 +38,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, mediaRoots, newestIn, printed, refLengths, root, serverOf, staleStills } from './board/lib.mjs';
+import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, loadTogether, mediaRoots, newestIn, printed, refLengths, root, serverOf, staleStills } from './board/lib.mjs';
 import { reportDeployed } from './board/deployed.mjs';
 
 let opts;
@@ -99,7 +100,8 @@ if (opts.deployed) {
 }
 const refLength = await refLengths();
 const { compareGroups } = await load('src/lib/compare/registry.ts');
-const { ownScenes, scenesOfAnother } = await load('src/lib/compare/scenes.ts');
+// (read together: the scenes of a page are those of the project put in studies.ts)
+const [boards, { flowOf }, { ownScenes, scenesOfAnother }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/board-v6/flow.ts', 'src/lib/compare/scenes.ts');
 const { pagesUnder } = await load('src/lib/board/data.ts');
 const { namedPages } = await load('src/lib/board/pages.ts');
 const elsewhere = JSON.parse(readFileSync(join(root, 'src/lib/board/elsewhere.json'), 'utf8')).pages;
@@ -153,6 +155,7 @@ for (const { kind, entry } of projects) {
 		continue;
 	}
 	const { studies, boardElements } = bp.data;
+	boards.useProject(bp);
 	out(`${id} (${kind}) — 시안 ${studies.length}편, 요소 ${boardElements.length}개`);
 	const onBoard = new Set(studies.map((s) => s.slug));
 	for (const slug of routes) if (!onBoard.has(slug)) miss(id, slug, 'directions', `라우트(src/routes/${kind}/${id}/${slug}/)는 있는데 목록(directions)에 없어 보드에 서지 않는다`);
@@ -211,6 +214,8 @@ for (const { kind, entry } of projects) {
 			else {
 				const past = els.filter((e) => e.at > len.desk + 0.05);
 				if (past.length) notes.push(`${id} ${slug}: 요소 위치가 페이지 길이(${len.desk}) 밖 — ${past.map((e) => `${e.handle} at ${e.at}`).join(', ')}`);
+				const empty = same ? [] : without(slug, 1.5);
+				if (bp.tabs.compare && empty.length) notes.push(`${id} ${slug}: 비교 탭의 장면 목록에 아무 장면도 없는 긴 구간 — ${empty.map(([a, b]) => `${a.toFixed(1)}–${b.toFixed(1)}화면`).join(', ')} (src/lib/compare/scenes.ts의 ownScenes)`);
 			}
 
 			const fam = studyStyle[slug];
@@ -254,6 +259,18 @@ for (const { kind, entry } of projects) {
 		unchecked += mediaNote.length;
 	}
 	for (const m of mediaNote) out(`  ${m}`);
+}
+
+/** The stretches of a study's page, over `room` screens long, that no scene of its list on the 비교 tab stands for. */
+function without(slug, room) {
+	const named = (ownScenes[slug]?.scenes ?? []).map(([, at]) => at);
+	return flowOf(slug, false)
+		.cells.filter((c) => !c.el)
+		.flatMap(({ start, end }) => {
+			const cuts = [start, ...named.filter((at) => at > start && at < end), end];
+			return cuts.slice(1).map((to, i) => [cuts[i], to]);
+		})
+		.filter(([from, to]) => to - from > room);
 }
 
 /** "(3/8)" */
