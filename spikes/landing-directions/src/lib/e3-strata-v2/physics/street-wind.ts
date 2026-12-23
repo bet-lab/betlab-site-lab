@@ -86,9 +86,9 @@ const thread = (out: Strands, smoke: Smoke, r: Rake, cx: number, cy: number, k: 
 			// paler with distance: soon over the roofs, late in the street
 			const over = clamp(Math.max((Math.abs(x) - HALF) / 2, (y - 17) / 3));
 			a *= 1 - ease((z - 18) / (r.kind === 'far' ? 40 : 58 - 40 * over));
-			// and fuller in the street, where the ground behind it is grey
+			// and a little fuller in the street, where the ground behind it is grey
 			const deep = r.kind === 'near' ? ease((z - 15) / 6) * (1 - over) : 0;
-			a *= 1 + 0.6 * deep;
+			a *= 1 + 0.12 * deep;
 			if (age > grown) a *= 1 - ease((age - grown) / 0.8);
 			let cut = 0;
 			if (m) {

@@ -84,7 +84,7 @@ export const ROUND = 26;
 const TURNS = 6.6;
 const TURNS_BACK = 19;
 /** the wind it is, m/s at 25 m, across the street and into it: the smoke goes as fast as it would */
-export const PACE = [2, 6.2] as const;
+export const PACE = [2, 7.4] as const;
 /** the turn goes over the place this fast, m/s, from where the new wind comes from, and takes so long at each, s */
 const SPREADS = 15;
 const TAKES = 1.9;
@@ -101,7 +101,7 @@ const paceAt = (t: number) => PACE[0] + (PACE[1] - PACE[0]) * turned(t, 0, 10);
 /** how much of the air that stays is to be seen: it is carried off as the wind goes in, and gathers again once it is shut */
 const keeps = (t: number) => {
 	const u = t % ROUND;
-	return u < TURNS_BACK ? 1 : ease((u - TURNS_BACK - 1.9) / 3.2);
+	return u < TURNS_BACK ? 1 : ease((u - TURNS_BACK - 2.4) / 3);
 };
 
 // ---- the smoke --------------------------------------------------------------------------------------------------------------
@@ -293,7 +293,7 @@ export const blow = (w: Wind, s: Smoke, dt: number, waits = false) => {
 	s.shut = keeps(t);
 	for (const [c, r] of s.rakes.entries()) {
 		const { x, y, z, warm, thick, n, k, run } = r;
-		if (r.kind === 'kept' && before === 1 && s.shut < 1) {
+		if (r.kind === 'kept' && !before && s.shut) {
 			// the street is shut again: the air in it as it was
 			restore(r, s.calm[c]);
 		}
@@ -381,7 +381,7 @@ export const makeSmoke = (w: Wind, set: Setting = SETTING): Smoke => {
 	for (let i = 0; i < set.near; i++) {
 		const u = (i + 0.5) / set.near;
 		const v = set.top + (0.296 - set.top) * (u + (0.6 * (golden(i * 3) - 0.5)) / set.near);
-		const turn = 1.9 * u;
+		const turn = 1.84 * u;
 		const wide = 1 - 0.14 * golden(i * 5 + 1);
 		const [mx, my] = [2.9 * wide * Math.sign(Math.cos(turn)) * Math.abs(Math.cos(turn)) ** 0.75, 8.2 - 3.9 * wide * Math.sin(turn)];
 		const y = 13.2 + (my - 3.8) / 5.667;
