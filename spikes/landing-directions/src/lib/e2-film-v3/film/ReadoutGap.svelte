@@ -43,7 +43,7 @@
 				<dt>{word}</dt>
 				{#each chart.at as s, j (j)}
 					{@const v = [s.street, s.gap[1], s.room][k]}
-					<dd class:winter={j === 1} class:warm={k === 1} style:translate={j === 1 && k ? up(v, ' + 100% + 4px') : up(v, ' - 4px')}>{s.says[k]}</dd>
+					<dd class:winter={j === 1} class:warm={k === 1} style:translate={j === 1 && k ? up(v, ' + 100% + 4px') : up(v, ' - 4px')}>{#if s.heard}<span aria-hidden="true">{s.says[k]}</span><span class="heard">{s.heard[k]}</span>{:else}{s.says[k]}{/if}</dd>
 				{/each}
 			</div>
 		{/each}
@@ -202,6 +202,14 @@
 	}
 	dl div:last-child dd {
 		left: 6px;
+	}
+	.heard {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	dd.warm {
 		color: var(--warm);

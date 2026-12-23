@@ -171,8 +171,12 @@
 		};
 
 		/** Fit the canvas to its frame; true where that gave it a new size (and so emptied it). */
+		/** How far the page has the picture stand lower than it would (px): `--fall`, set where a frame's subject would
+		 *  otherwise stand level with the words. The scene draws what then stands over the photograph. */
+		let fall = 0;
 		const size = () => {
 			if (!canvas) return false;
+			fall = parseFloat(getComputedStyle(host).getPropertyValue('--fall')) || 0;
 			// The laid-out size, not the one a parent's slow zoom has scaled it to.
 			const cw = host.clientWidth;
 			const ch = host.clientHeight;
@@ -214,7 +218,7 @@
 			const zw = ac > ai ? [1, ai / ac] : [ac / ai, 1];
 			c.viewport(0, 0, w, h);
 			c.uniform2f(loc.uRes, w, h);
-			c.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy, zw[0], zw[1]);
+			c.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy - (fall ? (fall / host.clientHeight) * zw[1] : 0), zw[0], zw[1]);
 			c.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
 		};
 

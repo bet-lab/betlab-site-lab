@@ -270,7 +270,7 @@
 				{#if Array.isArray(value)}
 					<dd>{#each value as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}</dd>
 				{:else}
-					<dd class:one={cols}>{value}</dd>
+					<dd class:one={cols}>{#if reading.heard}<span aria-hidden="true">{value}</span><span class="heard">{reading.heard[i]}</span>{:else}{value}{/if}</dd>
 				{/if}
 			</div>
 		{/each}
@@ -917,6 +917,14 @@
 	}
 	.shown .key {
 		opacity: 0;
+	}
+	.heard {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	/* (whose value it is, where the title does not say: in the words' own typeface) */
 	.whose {

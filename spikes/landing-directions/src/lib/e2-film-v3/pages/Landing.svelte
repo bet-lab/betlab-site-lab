@@ -900,6 +900,26 @@
 			max-width: calc(50vw - 32px);
 		}
 	}
+	/* The tower's panel lies on the open sky, where a pool of shade as small as the panel shows as a cloud: wider here, and
+	   so even that it has no middle. */
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-open='tower']:is([data-e2-panel='g'], [data-e2-panel='r'])) .first .panel :global(.readout::before) {
+			inset: -150px -210px -150px;
+			background: radial-gradient(closest-side, rgb(11 15 19 / 0.36), rgb(11 15 19 / 0.335) 30%, rgb(11 15 19 / 0.24) 52%, rgb(11 15 19 / 0.11) 74%, rgb(11 15 19 / 0.03) 90%, rgb(11 15 19 / 0));
+		}
+	}
+	/* (r: they have the frame's width, so the tower stands a little lower instead, its corner clear of their last line; the
+	   photograph's own first colours stand over its top edge until the canvas draws the sky on: FilmScene's --fall) */
+	@media (max-width: 1199.98px) and (min-height: 521px) and (orientation: landscape) {
+		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame) {
+			--fall: 32px;
+		}
+		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame > img) {
+			translate: 0 32px;
+			-webkit-mask-image: linear-gradient(transparent, #000 64px);
+			mask-image: linear-gradient(transparent, #000 64px);
+		}
+	}
 	/* (no room beside the words where the panel lies under them or in a band: .room's own rules) */
 	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
 		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first:not(.told) .low::after {
