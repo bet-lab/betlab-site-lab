@@ -541,7 +541,7 @@
 	}
 	@media (max-width: 599px) {
 		.almanac {
-			--sky: max(520px, 86svh);
+			--sky: max(500px, 82svh);
 			--line: 58px;
 		}
 		.foot {

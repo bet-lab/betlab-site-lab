@@ -34,9 +34,10 @@
 	let over = $state<string | null>(null);
 	let reading = $state<string | null>(null);
 
+	/** what the picture is, a clause a piece (a line ends only between them) */
 	const YEAR = {
-		en: 'The light of a year over Gwangju. Every column is a day, from one night to the next; the days with news are brighter.',
-		ko: '광주의 한 해를 하늘빛으로 그렸습니다. 세로 한 줄이 하루, 밤에서 다음 밤까지이고, 소식이 있는 날은 더 밝습니다.'
+		en: ['The light of a year over Gwangju,', 'a column a day, from night to night.', 'The days with news are brighter.'],
+		ko: ['광주의 한 해를 하늘빛으로 그렸습니다.', '세로 한 줄이 하루, 밤에서 다음 밤까지이고,', '소식이 있는 날은 더 밝습니다.']
 	} as const;
 
 	const shown = $derived(all.filter((r) => kind === 'all' || (kind === 'blog') === (r.kind === 'blog')));
@@ -69,7 +70,7 @@
 			value={kind}
 			choose={(k) => (kind = k)}
 		/>
-		<p class="note"><Short text={YEAR[lang]} /></p>
+		<p class="note">{#each YEAR[lang] as piece, i (i)}{i ? ' ' : ''}<span>{piece}</span>{/each}</p>
 	</div>
 
 	<div class="wrap list">
@@ -117,17 +118,23 @@
 	}
 	.pick {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-columns: max-content minmax(0, 1fr);
 		gap: 12px 48px;
 		padding-block: 22px 22px;
 	}
 	.note {
-		max-width: 58ch;
+		justify-self: end;
+		max-width: 500px;
 		padding-top: 11px;
 		font-size: 14px;
 		line-height: 1.5;
 		color: var(--ink-3);
-		text-wrap: balance;
+	}
+	.note:lang(ko) {
+		max-width: 560px;
+	}
+	.note span {
+		display: inline-block;
 	}
 	.list .year > h2 {
 		top: calc(var(--head) + var(--line) + 14px);
@@ -172,7 +179,7 @@
 	}
 	.title {
 		display: block;
-		max-width: 60ch;
+		max-width: 72ch;
 		font-size: 18px;
 		font-weight: 400;
 		line-height: 1.38;
@@ -241,6 +248,7 @@
 		}
 		.note {
 			grid-row: 1;
+			justify-self: start;
 			padding-top: 0;
 			font-size: 13.5px;
 		}
