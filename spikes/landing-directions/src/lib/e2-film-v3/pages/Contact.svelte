@@ -12,11 +12,14 @@
 	import { news, study } from '#lib/site/facts.js';
 	import { getSite } from '../context.js';
 	import Reach from '../Reach.svelte';
+	import { studyKo } from '../study.js';
 
 	let { way }: { way: Way } = $props();
 
 	const site = getSite();
 	const lang = $derived(site.lang);
+	// the graduate-study page in the page's language (the tools keep their names)
+	const s = $derived(lang === 'ko' ? studyKo : study);
 
 	const other = $derived(ways.find((w) => w.id !== way.id)!);
 	const joint = news.filter((n) => /^collaborative research/i.test(n.title));
@@ -45,13 +48,13 @@
 	<div class="wrap cols">
 		<div class="main">
 			{#if way.id === 'students'}
-				<p class="intro" lang="en"><Held text={study.intro} /></p>
+				<p class="intro"><Held text={s.intro} /></p>
 				<div class="write here">{@render write()}</div>
 
 				<section>
 					<h2 class="t-item">{t.fitHead[lang]}</h2>
-					<ul class="rows" lang="en">
-						{#each study.fit as line (line)}
+					<ul class="rows">
+						{#each s.fit as line (line)}
 							<li><Held text={line} /></li>
 						{/each}
 					</ul>
@@ -59,8 +62,8 @@
 
 				<section>
 					<h2 class="t-item">{t.disciplines[lang]}</h2>
-					<ul class="rows" lang="en">
-						{#each study.disciplines as line (line)}
+					<ul class="rows">
+						{#each s.disciplines as line (line)}
 							<li><Held text={line} /></li>
 						{/each}
 					</ul>
@@ -68,11 +71,11 @@
 
 				<section>
 					<h2 class="t-item">{t.tools[lang]}</h2>
-					<dl class="rows" lang="en">
-						{#each study.tools as [what, which] (what)}
+					<dl class="rows">
+						{#each s.tools as [what, which] (what)}
 							<div>
 								<dt>{what}</dt>
-								<dd><Held text={which} /></dd>
+								<dd lang="en"><Held text={which} /></dd>
 							</div>
 						{/each}
 					</dl>
