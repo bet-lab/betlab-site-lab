@@ -101,6 +101,26 @@ function partsOf(slug: string): Part[] {
 	return [...own, ...rest];
 }
 
+/** How far its page scrolls, in screens; 0 when nothing says. */
+const lengthOf = (slug: string): number =>
+	of(ownScenes, slug)?.length ?? of(refLength, slug)?.desk ?? of(refLength, of(scenesOfAnother, slug)?.of ?? '')?.desk ?? 0;
+
+/**
+ * The stretches of its page, over `room` screens long, that no scene of its list stands for. None for a page all of whose
+ * scenes are given above: those have a place and no extent.
+ */
+export function gapsOf(slug: string, room: number): [from: number, to: number][] {
+	const length = lengthOf(slug);
+	const parts = partsOf(slug).sort((a, b) => a.start - b.start);
+	if (!parts.some((p) => p.end > p.start)) return [];
+	let reached = 0;
+	return [...parts, { start: length, end: length }].flatMap(({ start, end }) => {
+		const from = reached;
+		reached = Math.max(reached, end);
+		return start - from > room ? [[from, start] as [number, number]] : [];
+	});
+}
+
 /** A scene of a version: its place, and where on the page it takes over from the one before (shares of the scroll, 0–1). */
 export type Scene = { id: string; title: string; at: number; from: number };
 const lists = new Map<string, Scene[]>();
@@ -109,7 +129,7 @@ export function scenesOf(slug: string): Scene[] {
 	let list = lists.get(slug);
 	if (!list) {
 		const parts = partsOf(slug).sort((a, b) => a.at - b.at);
-		const length = of(ownScenes, slug)?.length ?? of(refLength, slug)?.desk ?? of(refLength, of(scenesOfAnother, slug)?.of ?? '')?.desk ?? 0;
+		const length = lengthOf(slug);
 		const share = (screens: number) => Math.min(1, screens / length);
 		const at = parts.map((p) => share(p.at));
 		// Between two that leave room, or share some, the one after takes over halfway; at its own place each is the one there.

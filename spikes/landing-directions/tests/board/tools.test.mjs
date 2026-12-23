@@ -74,6 +74,16 @@ test('scenes: each at the place the board gives it, from the top of the page dow
 	assert.ok(n > 700, `${n} scenes`);
 });
 
+test('scenes: a long stretch without one is found, also in a version that goes through the scenes of another', async () => {
+	const [boards, { gapsOf, scenesOfAnother }, { betlab }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/compare/scenes.ts', 'src/lib/board/projects/betlab.ts');
+	boards.useProject(betlab);
+	assert.deepEqual(gapsOf('s1-reality-v2', 1.5), []);
+	// Its scenes from the version before, said to be four screens down where they are not one.
+	scenesOfAnother['s1-reality-v2'].later = 4;
+	const [[from, to], ...others] = gapsOf('s1-reality-v2', 1.5);
+	assert.ok(from <= 1.5 && to >= 4 && !others.length, `${from}–${to}, and ${others.length} more`);
+});
+
 const without = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0 ? false : 'no ffmpeg here';
 test('stills: each of the twelve pictures is the middle of its part of the recording', { skip: without }, async () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-stills-'));

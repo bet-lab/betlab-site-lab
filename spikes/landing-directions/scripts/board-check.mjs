@@ -101,7 +101,7 @@ if (opts.deployed) {
 const refLength = await refLengths();
 const { compareGroups } = await load('src/lib/compare/registry.ts');
 // (read together: the scenes of a page are those of the project put in studies.ts)
-const [boards, { flowOf }, { ownScenes, scenesOfAnother }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/board-v6/flow.ts', 'src/lib/compare/scenes.ts');
+const [boards, { gapsOf, ownScenes, scenesOfAnother }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/compare/scenes.ts');
 const { pagesUnder } = await load('src/lib/board/data.ts');
 const { namedPages } = await load('src/lib/board/pages.ts');
 const elsewhere = JSON.parse(readFileSync(join(root, 'src/lib/board/elsewhere.json'), 'utf8')).pages;
@@ -214,14 +214,14 @@ for (const { kind, entry } of projects) {
 			else {
 				const past = els.filter((e) => e.at > len.desk + 0.05);
 				if (past.length) notes.push(`${id} ${slug}: 요소 위치가 페이지 길이(${len.desk}) 밖 — ${past.map((e) => `${e.handle} at ${e.at}`).join(', ')}`);
-				const empty = same ? [] : without(slug, 1.5);
-				if (bp.tabs.compare && empty.length) notes.push(`${id} ${slug}: 비교 탭의 장면 목록에 아무 장면도 없는 긴 구간 — ${empty.map(([a, b]) => `${a.toFixed(1)}–${b.toFixed(1)}화면`).join(', ')} (src/lib/compare/scenes.ts의 ownScenes)`);
 			}
 
 			const fam = studyStyle[slug];
 			if (!fam) miss(id, slug, 'style', '스타일 계열(studyStyle)이 없다');
 			else if (!familyIds.has(fam)) miss(id, slug, 'style', `계열 '${fam}'이 스타일 목록에 없다`);
 		}
+		const empty = bp.tabs.compare ? gapsOf(slug, 1.5) : [];
+		if (empty.length) notes.push(`${id} ${slug}: 비교 탭의 장면 목록에 아무 장면도 없는 긴 구간 — ${empty.map(([a, b]) => `${a.toFixed(1)}–${b.toFixed(1)}화면`).join(', ')} (src/lib/compare/scenes.ts)`);
 		if (told && !told.has(slug) && !(s.revises && s.nameKo.split(' — ')[1]?.trim())) miss(id, slug, 'compare', 'concepts.ts에 항목이 없다(수정판은 목록의 nameKo에 「 — 바뀐 점」 한 줄이면 된다)');
 
 		// media-manifest.json: the files the workspace machine has, listed by the registration.
@@ -259,18 +259,6 @@ for (const { kind, entry } of projects) {
 		unchecked += mediaNote.length;
 	}
 	for (const m of mediaNote) out(`  ${m}`);
-}
-
-/** The stretches of a study's page, over `room` screens long, that no scene of its list on the 비교 tab stands for. */
-function without(slug, room) {
-	const named = (ownScenes[slug]?.scenes ?? []).map(([, at]) => at);
-	return flowOf(slug, false)
-		.cells.filter((c) => !c.el)
-		.flatMap(({ start, end }) => {
-			const cuts = [start, ...named.filter((at) => at > start && at < end), end];
-			return cuts.slice(1).map((to, i) => [cuts[i], to]);
-		})
-		.filter(([from, to]) => to - from > room);
 }
 
 /** "(3/8)" */
