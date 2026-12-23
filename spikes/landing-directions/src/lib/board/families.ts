@@ -78,15 +78,16 @@ export function daysOf(versions: Version[]): string {
 }
 
 /**
- * Two versions to set side by side, the older on the left: `slug` and the one it was built on (else the last one made
- * before it), else the next one after it, else the settled study, else the first other one. `ok`: may be shown.
+ * Two versions to set side by side, the older on the left: `slug` (else the settled study, else the newest) and the one
+ * it was built on, else the last one made before it, else the next one after it, else the settled study, else the first
+ * other one. `ok`: may be offered; one asked for by name need not be.
  */
 export function pairFor(project: BoardProject, slug: string | undefined, ok: (slug: string) => boolean = () => true): string[] {
 	const families = familiesOf(project);
 	const settled = project.settled?.slug;
 	const may = (s?: string): s is string => !!s && families.some((f) => f.versions.some((v) => v.slug === s)) && ok(s);
 	const all = families.flatMap((f) => f.versions);
-	const one = all.find((v) => v.slug === slug) ?? all.find((v) => v.slug === settled) ?? families[0]?.versions.at(-1);
+	const one = all.find((v) => v.slug === slug) ?? all.find((v) => v.slug === settled && ok(v.slug)) ?? standing(families, (v) => ok(v.slug))[0]?.versions.at(-1);
 	if (!one) return [];
 	const own = families.find((f) => f.versions.includes(one))!.versions;
 	const i = own.indexOf(one);

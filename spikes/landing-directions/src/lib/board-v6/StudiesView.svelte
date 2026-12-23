@@ -110,7 +110,8 @@
 		if (!width || !inner) return 0;
 		const room = inner - top - 16;
 		const most = Math.max(2, Math.floor((width + GAP) / (SMALLEST + GAP)));
-		for (let c = 2; c <= most; c++) {
+		// (from as many as the width holds at their largest: fewer would leave it empty)
+		for (let c = Math.max(2, Math.min(families.length, Math.floor((width + GAP) / (LARGEST + GAP)))); c <= most; c++) {
 			const w = Math.min(LARGEST, (width - GAP * (c - 1)) / c);
 			const rows = Math.ceil(families.length / c);
 			if (rows * (TEXT + (w * 9) / 16) + (rows - 1) * ROW <= room) return c;
@@ -125,22 +126,35 @@
 	let room = $state(0);
 	const narrow = $derived(room > 0 && room < 1000);
 	let sheet = $state(false);
+	/** When it came (the second press of a double one is not one beside it), and whether for its note. */
+	let came = 0;
+	let forNote = false;
 	$effect(() => {
 		if (!narrow) sheet = false;
 	});
 	function pick(slug: string) {
 		picked = slug;
-		if (narrow) sheet = true;
+		if (!narrow) return;
+		if (!sheet) came = performance.now();
+		sheet = true;
 	}
+	const noteField = () => document.querySelector<HTMLTextAreaElement>('[data-study-panel] textarea');
 	/** Its bucket was pressed in the panel: it is the one picked, whatever the filter; one discarded takes the sheet with it. */
 	function placed(slug: string, b: Bucket) {
 		picked = slug;
 		if (b === 'drop') sheet = false;
 	}
-	// Another study: the panel from its top. (Its own versions keep the place, to go between them.)
+	/** The panel touched while nothing is picked: what it shows is the one picked, so that the board read again (the settled
+	 * study discarded in another window) puts no other under the hand. */
+	function hold() {
+		if (!picked && current) picked = current.version.slug;
+	}
+	// Another study: the panel from its top. (Its own versions keep the place, to go between them; `current` is a new
+	// object each time, its family's key is not.)
 	let aside = $state<HTMLElement>();
+	const familyKey = $derived(current?.family.key);
 	$effect(() => {
-		void current?.family.key;
+		void familyKey;
 		untrack(() => aside?.scrollTo(0, 0));
 	});
 	const compare = (slug: string) => oncompare(pairFor(project, slug, (s) => board.item(s).bucket !== 'drop'));
@@ -160,14 +174,16 @@
 	}
 	/** The cells the arrows go through (their places in the grid). */
 	const open = $derived(families.flatMap((f, i) => (f.versions.some(fits) ? [i] : [])));
-	/** Where the one in the panel stands in the grid; once it has left it (discarded), where it stood. */
-	let place = 0;
+	/** Where the one in the panel stands in the grid (-1 once it has left it, discarded), and where it stood last. */
+	const stands = $derived(families.findIndex((f) => f.key === familyKey));
+	let place = $state(0);
 	$effect.pre(() => {
-		const i = families.findIndex((f) => f.key === current?.family.key);
-		if (i >= 0) place = i;
+		if (stands >= 0) place = stands;
 	});
+	/** The one cell Tab stops at, on its way to the panel: the arrows go between the cells. */
+	const stop = $derived(stands >= 0 ? stands : Math.min(place, families.length - 1));
 	function step(dir: 'left' | 'right' | 'up' | 'down') {
-		const there = families[place]?.key === current?.family.key;
+		const there = families[place]?.key === familyKey;
 		const before = open.filter((i) => i < place);
 		const after = open.filter((i) => (there ? i > place : i >= place));
 		// Up and down go by rows of the grid; with a filter on, to the nearest row that has one.
@@ -191,10 +207,13 @@
 	}
 	/** The keyboard is on no control: on the page, or on the tab's own panel (Safari puts it there when a button is pressed). */
 	const onNothing = (t: HTMLElement) => t === document.body || t.matches('[role="tabpanel"]');
-	/** The keyboard is on the study in the panel: on its cell, in the panel (not on an element or another version there),
-	 * or on no control once a study has been picked. Only then do the keys judge it. */
+	/** The keyboard is on the study in the panel: on its cell (which shows another version once the panel's own is discarded
+	 * in another window), in the panel (not on an element or another version there), or on no control once a study has been
+	 * picked. Only then do the keys judge it. */
 	const onIt = (t: HTMLElement) =>
-		onNothing(t) ? !!picked : t.matches('[data-cell], [data-version-pick]') || (!!t.closest('[data-study-panel]') && !t.closest('[data-tile], [data-version]:not([aria-current])'));
+		onNothing(t) ? !!picked
+		: t.matches('[data-cell], [data-version-pick]') ? t.closest<HTMLElement>('[data-study-card]')?.dataset.studyCard === current?.version.slug
+		: !!t.closest('[data-study-panel]') && !t.closest('[data-tile], [data-version]:not([aria-current])');
 	function onkeydown(e: KeyboardEvent) {
 		if (paused || e.defaultPrevented || keyBelongsElsewhere(e)) return;
 		const c = commandOf(e);
@@ -241,7 +260,9 @@
 				return toggleBasket(slug);
 			case 'note':
 				e.preventDefault();
-				return void document.querySelector<HTMLTextAreaElement>('[data-study-panel] textarea')?.focus();
+				if (!narrow) return void noteField()?.focus();
+				forNote = true;
+				return pick(slug);
 			case 'open':
 				// (with the panel over the grid, a cell's own press opens that)
 				if (e.repeat || narrow || !(onNothing(t) || t.matches('[data-cell]')) || !elsByStudy[slug]?.length) return;
@@ -268,7 +289,7 @@
 			{onflow}
 			oncompare={compare}
 			onspec={onspec && canSpec(current.version.slug) ? onspec : undefined}
-			hints={byKey}
+			hints={byKey && !narrow}
 			onbucket={placed}
 			onleave={narrow ? undefined : () => void moveTo(current?.version.slug)}
 			{covered}
@@ -319,10 +340,11 @@
 							<button
 								type="button"
 								class={cn('relative block w-full scroll-mt-[calc(var(--top-h)+28px)] scroll-mb-16 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background', on && 'ring-2 ring-brand ring-offset-2 ring-offset-background')}
+								tabindex={i === stop ? 0 : -1}
 								aria-pressed={on}
 								aria-label="{v.label} {f.title}{v.slug === settled ? ', 정한 시안' : ''}{b ? `, ${bucketNames.study[b]}` : ''}"
 								onfocus={() => {
-									// Tab goes from study to study as the arrows do: the panel, and what the keys judge, follow.
+									// (the keyboard on a cell: the panel, and what the keys judge, are its study)
 									if (!on) picked = v.slug;
 								}}
 								onclick={() => pick(v.slug)}
@@ -361,14 +383,28 @@
 		</div>
 		{#if !narrow}
 			<!-- (the page is drawn before its size is known: the panel is not laid out where there is no room for it) -->
-			<aside bind:this={aside} class="sticky overflow-y-auto overscroll-contain border-l bg-card @max-[1000px]:hidden" style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 시안">{@render panel()}</aside>
+			<aside bind:this={aside} onfocusin={hold} onpointerdown={hold} class="sticky overflow-y-auto overscroll-contain border-l bg-card @max-[1000px]:hidden" style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 시안">{@render panel()}</aside>
 		{/if}
 	</div>
 </div>
 
 {#if narrow}
 	<Sheet.Root bind:open={sheet}>
-		<Sheet.Content side={phone ? 'bottom' : 'right'} showCloseButton={false} class={cn('gap-0 overflow-y-auto p-0', phone && 'max-h-[84dvh]')} data-sveltekit-reload>
+		<Sheet.Content
+			side={phone ? 'bottom' : 'right'}
+			showCloseButton={false}
+			class={cn('gap-0 overflow-y-auto p-0', phone && 'max-h-[84dvh]')}
+			data-sveltekit-reload
+			onInteractOutside={(e) => {
+				if (performance.now() - came < 400) e.preventDefault();
+			}}
+			onOpenAutoFocus={(e) => {
+				if (!forNote) return;
+				forNote = false;
+				e.preventDefault();
+				noteField()?.focus();
+			}}
+		>
 			<Sheet.Close class="absolute top-6 right-6 z-10 grid size-7 place-items-center rounded-md bg-black/65 text-white outline-none hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white" aria-label="닫기"><X class="size-4" /></Sheet.Close>
 			<Sheet.Header class="sr-only"><Sheet.Title>고른 시안</Sheet.Title><Sheet.Description>그림 · 판 · 분류 · 메모</Sheet.Description></Sheet.Header>
 			{@render panel()}

@@ -140,6 +140,8 @@
 	let pickedStudy = $state('');
 	let studyKind = $state('');
 	let pairOf = $state<string[]>([]);
+	/** How far those that were moved stand in their recordings: kept while another tab is open. */
+	let pairAt = $state<Record<string, number>>({});
 	/** From the address of the tab they belong to: another tab's says nothing of them, and they stay as they were left
 	 * (?s= is the study picked on the 시안 tab, and the one whose spec is open on the 스펙 tab). */
 	function readPlaces(sp: URLSearchParams) {
@@ -150,11 +152,17 @@
 			pickedStudy = on(s) ? s : '';
 			studyKind = sp.get('only') ?? '';
 		}
-		if (v === 'compare') pairOf = [...new Set((sp.get('of') ?? '').split(',').filter(on))].slice(0, 4);
+		if (v === 'compare') {
+			const of = [...new Set((sp.get('of') ?? '').split(',').filter(on))].slice(0, 4);
+			// (the same ones again: as they were left)
+			if (of.join() !== pairOf.join()) pairAt = {};
+			pairOf = of;
+		}
 		if (v === 'specs' || v === 'terms') specPlace = { s: sp.get('s') ?? '', term: sp.get('term') ?? '' };
 	}
 	function openPair(slugs: string[]) {
 		pairOf = slugs;
+		pairAt = {};
 		view = 'compare';
 	}
 	type From = '' | 'studies' | 'compare';
@@ -176,6 +184,24 @@
 	}
 	/** The query string the board last asked to write (not reactive). */
 	let written = '';
+	/** The address follows every pick, but Safari takes a hundred writes in ten seconds: of a run of them the first lands at
+	 * once, then one every 150 ms, and always the last. */
+	let landed = -Infinity;
+	let landing = 0;
+	function land() {
+		landing = 0;
+		landed = performance.now();
+		void replaceState(written, {
+			...(entryFrom ? { specFrom: entryFrom, specDepth: entryDepth } : {}),
+			...(viewerStep ? { viewer: viewerStep.state } : {})
+		});
+	}
+	/** Before a step is added: the one left keeps its own last address. */
+	function landNow() {
+		if (!landing) return;
+		clearTimeout(landing);
+		land();
+	}
 	/** The tab of the last write (not reactive): a change of tab adds a history step. */
 	let writtenView: V5View | '' = '';
 	let choice = $state<Choice>({});
@@ -261,6 +287,9 @@
 		const onpop = (e: PopStateEvent) => {
 			// Back or Forward the browser made is the person's step (a page can send this event itself).
 			if (e.isTrusted) board.cancelDeferredNavigation();
+			// (what was still to be written was for the step it left)
+			clearTimeout(landing);
+			landing = 0;
 			if (location.pathname !== boardPath) return;
 			closedByStep = false;
 			if (viewerStep && e.isTrusted) {
@@ -311,6 +340,7 @@
 		return () => {
 			phoneMedia.removeEventListener('change', layout);
 			removeEventListener('popstate', onpop);
+			clearTimeout(landing);
 			scrollJob += 1;
 			board.stop();
 		};
@@ -446,7 +476,10 @@
 		if (next !== written)
 			untrack(() => {
 				const inSpec = (v: V5View | '') => v === 'specs' || v === 'terms';
-				if (push || tabStep) board.cancelDeferredNavigation();
+				if (push || tabStep) {
+					board.cancelDeferredNavigation();
+					landNow();
+				}
 				if (push) {
 					entryFrom = push;
 					entryDepth = 1;
@@ -462,11 +495,12 @@
 						entryDepth = 0;
 						pushState(next, {});
 					}
-				} else
-					replaceState(next, {
-						...(entryFrom ? { specFrom: entryFrom, specDepth: entryDepth } : {}),
-						...(viewerStep ? { viewer: viewerStep.state } : {})
-					});
+				} else {
+					written = next;
+					const wait = landed + 150 - performance.now();
+					if (wait <= 0) land();
+					else landing ||= window.setTimeout(land, wait);
+				}
 			});
 		writtenView = view;
 		written = next;
@@ -880,6 +914,7 @@
 	async function show(state: ViewerStep) {
 		// (one just closed still has its step: this one's goes in its place)
 		while (leaving) await leaving;
+		landNow();
 		viewer = { list: viewerList(state), ...state };
 		viewerOpen = true;
 		const next = { ...page.state, viewer: state };
@@ -1394,7 +1429,7 @@
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
 			{#if view === 'compare'}
-				{#await import('#lib/compare/CompareView.svelte') then m}<m.default {board} bind:of={pairOf} from={pickedStudy} onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/await}
+				{#await import('#lib/compare/CompareView.svelte') then m}<m.default {board} bind:of={pairOf} bind:ats={pairAt} from={pickedStudy} onflow={playStudy} canFlow={(slug) => elementsOf(slug).length > 0} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/await}
 			{/if}
 		</Tabs.Content>
 		<!-- 스펙 and 용어 사전 are the two halves of one view: one panel, so the place in each survives a switch. -->

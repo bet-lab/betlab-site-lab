@@ -1,8 +1,9 @@
 <script lang="ts">
 	// The board's 비교 tab: up to four versions side by side, each at the same place of its page. One timeline
-	// moves them all; a scene in a version's own list moves that one alone, and from there they go on together,
-	// as far apart as they were set. What moves is the recording of the page from top to bottom (/k/media/);
-	// a strip of its twelve moments answers at once while the recording gets there.
+	// takes them all to the place pointed at; a scene in a version's own list moves that one alone, and from there
+	// they play and step on together, as far apart as they were set. What moves is the recording of the page from top to
+	// bottom (/k/media/); a strip of its twelve moments answers at once while the recording gets there.
+	// What was set here stays while another tab is open: a study comes here from the 시안 tab with its 「나란히」.
 	import { tick, untrack } from 'svelte';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
@@ -18,19 +19,19 @@
 	import { ROOT } from '#lib/board-v2/model.js';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import { bucketNames } from '#lib/board-v6/facets.js';
-	import { currentAt, flowOf } from '#lib/board-v6/flow.js';
-	import { refLength } from '#lib/board-v6/lengths.js';
-	import { FRAMES, REC, frameStyle } from '#lib/board-v6/strip.js';
+	import { FRAMES, REC, frameStyle, middleOf } from '#lib/board-v6/strip.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Command from '#lib/components/ui/command/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import { cn } from '#lib/utils.js';
-	import { ownScenes, scenesOfAnother } from './scenes.js';
+	import { sceneAt, scenesOf } from './scenes.js';
 
 	type Props = {
 		board: BoardStore;
 		/** The versions side by side, left to right (their slugs); empty at first: `from`, else the settled one, beside the one before it. */
 		of?: string[];
+		/** Each recording's place, as a share of its length (0–1); one without stands at the start. */
+		ats?: Record<string, number>;
 		/** The study picked on the 시안 tab. */
 		from?: string;
 		/** Open the study live at the top (and play it through); absent when the study has no elements. */
@@ -45,7 +46,7 @@
 		/** The live view stands over the whole tab: the recordings stop. */
 		covered?: boolean;
 	};
-	let { board, of = $bindable([]), from = '', onflow, canFlow, onspec, canSpec = () => true, onhelp, paused = false, covered = false }: Props = $props();
+	let { board, of = $bindable([]), ats = $bindable({}), from = '', onflow, canFlow, onspec, canSpec = () => true, onhelp, paused = false, covered = false }: Props = $props();
 
 	const MOST = 4;
 	const families = familiesOf(project);
@@ -56,13 +57,11 @@
 	// (once the board has been read: what is discarded is not offered)
 	$effect(() => {
 		if (shown.length || board.mode === 'loading') return;
-		const pair = untrack(() => pairFor(project, from || settled?.slug, kept));
+		const pair = untrack(() => pairFor(project, from || undefined, kept));
 		if (pair.length) of = pair;
 	});
 
 	// ---- where each one stands -------------------------------------------------------------------
-	/** Each recording's place, as a share of its length (0–1). */
-	let ats = $state<Record<string, number>>({});
 	/** The moment pointed at on the strips, before anything is pressed. */
 	let peek = $state(-1);
 	const at = (slug: string) => ats[slug] ?? 0;
@@ -70,37 +69,9 @@
 	const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 	const frameAt = (share: number) => Math.min(FRAMES - 1, Math.floor(clamp(share) * FRAMES));
 
-	const shareOf = (scrolled: number) => (REC.from + REC.scroll * clamp(scrolled)) / REC.length;
+	/** The recording stands still, then goes through the whole page: a share of the page as one of the recording, and back. */
+	const shareOf = (scrolled: number) => (REC.from + REC.scroll * scrolled) / REC.length;
 	const scrolledAt = (share: number) => clamp((share * REC.length - REC.from) / REC.scroll);
-
-	/** The scenes of a version, in order, with their places: its elements, else the list in scenes.ts, else as its story names them. */
-	type Scene = { id?: string; title: string; at?: number };
-	const scenes = new Map<string, Scene[]>();
-	/** Its page as the board measured it; undefined for one the board has no elements of. */
-	function measured(v: Version) {
-		const slug = Object.hasOwn(scenesOfAnother, v.slug) ? scenesOfAnother[v.slug] : v.slug;
-		return Object.hasOwn(refLength, slug) ? flowOf(slug, false) : undefined;
-	}
-	const listed = (v: Version) => (Object.hasOwn(ownScenes, v.slug) ? ownScenes[v.slug] : undefined);
-	function scenesOf(v: Version): Scene[] {
-		let list = scenes.get(v.slug);
-		if (!list) {
-			const own = listed(v);
-			const flow = measured(v);
-			list =
-				own?.scenes.map(([title, at], i) => ({ id: `${v.slug}#${i}`, title, at: shareOf(at / own.length) })) ??
-				flow?.cells.flatMap((c) => (c.el ? [{ id: c.el.id, title: c.el.title, at: shareOf((flow.at.get(c.el.id) ?? c.start) / flow.length) }] : [])) ??
-				[];
-			if (!list.length) list = v.flow.map((title) => ({ title }));
-			scenes.set(v.slug, list);
-		}
-		return list;
-	}
-	function sceneAt(v: Version, share: number): string | undefined {
-		if (listed(v)) return scenesOf(v).reduce((a, s) => (Math.abs(s.at! - share) < Math.abs(a.at! - share) ? s : a)).id;
-		const flow = measured(v);
-		return flow && currentAt(flow, scrolledAt(share) * flow.length)?.id;
-	}
 
 	// ---- the recordings --------------------------------------------------------------------------
 	let playing = $state(false);
@@ -161,23 +132,26 @@
 		};
 	};
 
-	function setAll(share: number) {
-		for (const { v } of shown) ats[v.slug] = clamp(share);
-		for (const { v } of shown) seek(v.slug);
-	}
-	function move(by: number) {
+	/** They stand at these places now, and not at one pointed at. */
+	function go(places: [slug: string, share: number][]) {
 		pause();
-		for (const { v } of shown) ats[v.slug] = clamp(at(v.slug) + by);
-		for (const { v } of shown) seek(v.slug);
+		peek = -1;
+		for (const [slug, share] of places) ats[slug] = clamp(share);
+		for (const [slug] of places) seek(slug);
 	}
-	/** To the next of the twelve moments, or the one before (one past the middle of the last stays there). */
+	const setAll = (share: number) => go(shown.map(({ v }) => [v.slug, share]));
+	const move = (by: number) => {
+		pause();
+		go(shown.map(({ v }) => [v.slug, at(v.slug) + by]));
+	};
+	/** To the next of the twelve moments, or the one before: the first with one left goes to it, and the others as far. */
 	function step(dir: 1 | -1) {
 		pause();
 		for (const { v } of shown) {
-			const to = (clamp(frameAt(at(v.slug)) + dir, 0, FRAMES - 1) + 0.5) / FRAMES;
-			ats[v.slug] = dir > 0 ? Math.max(at(v.slug), to) : Math.min(at(v.slug), to);
+			const from = at(v.slug);
+			const by = middleOf(clamp(frameAt(from) + dir, 0, FRAMES - 1)) - from;
+			if (by * dir > 0.001) return move(by);
 		}
-		for (const { v } of shown) seek(v.slug);
 	}
 	/** The recordings side by side that can be read, left to right. */
 	const readable = () =>
@@ -193,10 +167,11 @@
 			if (v.error) continue;
 			v.pause();
 			v.playbackRate = 1;
-			ats[slug] = v.currentTime / lengthOf(v);
+			// (one still on its way has no time of its own: it keeps the place it was given)
+			if (v.readyState) ats[slug] = v.currentTime / lengthOf(v);
 		}
 	}
-	async function play() {
+	function play() {
 		const all = readable();
 		if (!all.length) return;
 		const ended = ({ slug }: { slug: string }) => at(slug) > 0.985;
@@ -211,16 +186,21 @@
 			if (Math.abs(video.currentTime - to) > 0.03) video.currentTime = to;
 		}
 		playing = true;
-		await Promise.allSettled(list.map(({ video }) => video.play()));
-		if (!playing) return;
-		for (const { slug } of list) late[slug] = false;
+		// (none waits for another: one whose recording is still on its way joins the others when it comes)
+		for (const { slug, video } of list)
+			video.play().then(
+				() => {
+					if (playing) late[slug] = false;
+				},
+				() => {}
+			);
 		cancelAnimationFrame(raf);
 		raf = requestAnimationFrame(tock);
 	}
 	function tock() {
 		if (!playing) return;
 		const all = readable();
-		for (const { slug, video } of all) ats[slug] = clamp(video.currentTime / lengthOf(video));
+		for (const { slug, video } of all) if (video.readyState) ats[slug] = clamp(video.currentTime / lengthOf(video));
 		const running = all.filter(({ video }) => !video.paused && !video.ended);
 		if (!running.length) return pause();
 		// Kept together by running a little faster or slower (a jump would stop the picture). One leads for as long as it
@@ -234,13 +214,19 @@
 		for (const { slug, video } of running) {
 			if (!lead || video === lead.video || video.seeking) continue;
 			const to = lead.video.currentTime + (start.get(slug) ?? 0) - (start.get(lead.slug) ?? 0);
+			if (!video.readyState) {
+				// Still on its way: its strip goes along.
+				late[slug] = true;
+				ats[slug] = clamp(to / REC.length);
+				continue;
+			}
 			const off = video.currentTime - to;
 			if (Math.abs(off) > 1.5) video.currentTime = clamp(to, 0, lengthOf(video));
 			else video.playbackRate = Math.abs(off) < 0.04 ? 1 : clamp(1 - off, 0.7, 1.3);
 		}
 		raf = requestAnimationFrame(tock);
 	}
-	const toggle = () => (playing ? pause() : void play());
+	const toggle = () => (playing ? pause() : play());
 	$effect(() => {
 		if (covered) pause();
 	});
@@ -261,12 +247,11 @@
 	}
 	function onpointermove(e: PointerEvent) {
 		if (!press) {
-			if (e.pointerType !== 'touch') peek = shareAt(e);
+			if (e.pointerType !== 'touch' && !playing) peek = shareAt(e);
 			return;
 		}
 		if (!press.moved && Math.abs(e.clientX - press.x) < 4) return;
 		press.moved = true;
-		peek = -1;
 		setAll(shareAt(e));
 	}
 	function onpointerup(e: PointerEvent) {
@@ -274,8 +259,14 @@
 		const { moved, again } = press;
 		press = null;
 		// A press stays on the moment pointed at: the picture shown is the one that stays.
-		if (!moved) setAll((frameAt(shareAt(e)) + 0.5) / FRAMES);
-		if (again) void play();
+		if (!moved) setAll(middleOf(frameAt(shareAt(e))));
+		if (again) play();
+	}
+	/** The press was the start of a scroll of the page: as before it. */
+	function onpointercancel() {
+		const again = press?.again;
+		press = null;
+		if (again) play();
 	}
 
 	function onkeydown(e: KeyboardEvent) {
@@ -289,7 +280,6 @@
 			else step(dir);
 		} else if (t === track && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) step(e.key === 'ArrowUp' ? 1 : -1);
 		else if (t === track && (e.key === 'Home' || e.key === 'End')) {
-			pause();
 			setAll(e.key === 'End' ? 1 : 0);
 		} else if (e.key === '?') onhelp?.();
 		else return;
@@ -384,8 +374,9 @@
 	</Command.Item>
 {/snippet}
 
-<div bind:this={root} class="grid gap-3 px-4 pt-3 pb-10 max-md:px-3" data-compare-view>
-	<div class="grid grid-cols-1 gap-x-3 gap-y-4 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]" style="--n: {Math.max(shown.length, 1)}">
+<!-- (no wider than lets the recordings and their strips stand in the window together: 16:9 beside each other, 64:3 under one another) -->
+<div bind:this={root} class="grid gap-3 px-4 pt-3 pb-10 max-md:px-3" style="--n: {Math.max(shown.length, 1)}; max-width: calc((100dvh - 220px) / (9 / 16 / var(--n) + 3 / 64 * var(--n)) + 32px)" data-compare-view>
+	<div class={cn('grid gap-x-3 gap-y-4 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]', shown.length > 2 ? 'grid-cols-2' : 'grid-cols-1')}>
 		{#each shown as { f, v } (v.slug)}
 			{@const b = board.item(v.slug).bucket}
 			<section class="grid min-w-0 content-end gap-2" aria-label="{v.label} {f.title}" data-compare={v.slug}>
@@ -399,7 +390,7 @@
 							<Popover.Content class="w-[min(380px,calc(100vw-24px))] p-0" align="start">{@render choices(v.slug)}</Popover.Content>
 						</Popover.Root>
 						<p class="text-xs text-muted-foreground tabular-nums">
-							{dayKo(v.made)}{#if v.slug === settled?.slug}{' · '}<span class="font-medium text-brand">정한 시안</span>{:else if b}{' · '}{bucketNames.study[b]}{/if}
+							{dayKo(v.made)}{#if v.slug === settled?.slug}{' · '}<span class="font-medium text-brand">정한 시안</span>{/if}{#if b && (v.slug !== settled?.slug || b === 'drop')}{' · '}{bucketNames.study[b]}{/if}
 						</p>
 					</div>
 					<Button variant="ghost" size="icon-sm" class={icon} href="{ROOT}{v.slug}/" target="_blank" rel="noopener" aria-label="{v.label} 직접 열기" title="직접 열기"><ExternalLink /></Button>
@@ -442,11 +433,11 @@
 				aria-valuemin={0}
 				aria-valuemax={100}
 				aria-valuenow={Math.round(at(shown[0].v.slug) * 100)}
-				aria-valuetext={scenesOf(shown[0].v).find((s) => s.id && s.id === sceneAt(shown[0].v, at(shown[0].v.slug)))?.title}
+				aria-valuetext={sceneAt(shown[0].v.slug, scrolledAt(at(shown[0].v.slug)))?.title}
 				{onpointerdown}
 				{onpointermove}
 				{onpointerup}
-				onpointercancel={() => (press = null)}
+				{onpointercancel}
 				onpointerleave={() => (peek = -1)}
 				data-timeline
 			>
@@ -461,25 +452,22 @@
 			</div>
 		</div>
 
-		<div class="mt-1 grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]" style="--n: {shown.length}">
+		<div class="mt-1 grid grid-cols-1 gap-x-3 gap-y-6 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]">
 			{#each shown as { v } (v.slug)}
-				{@const now = sceneAt(v, here(v.slug))}
+				{@const now = sceneAt(v.slug, scrolledAt(here(v.slug)))?.id}
+				{@const scenes = scenesOf(v.slug)}
 				<div class="@container grid min-w-0 content-start gap-2" data-about={v.slug}>
 					<p class="max-w-[62ch] text-[13px] leading-relaxed text-pretty">{whole(v.line || v.story)}</p>
 					<ol class="gap-x-4 text-[13px] leading-snug @min-[480px]:columns-2">
-						{#each scenesOf(v) as s, i (i)}
+						{#each scenes.length ? scenes : v.flow.map((title) => ({ title, id: '', at: -1 })) as s, i (i)}
 							<li class="grid break-inside-avoid grid-cols-[1.75em_minmax(0,1fr)]">
 								<span class={cn('py-[3px] text-xs leading-[18px] tabular-nums', s.id && s.id === now ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{i + 1}</span>
-								{#if s.at !== undefined}
+								{#if s.id}
 									<button
 										type="button"
 										class={cn('rounded-sm py-[3px] text-left leading-[18px] outline-none hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', s.id === now ? 'font-semibold text-foreground' : 'text-muted-foreground')}
 										aria-current={s.id === now ? 'true' : undefined}
-										onclick={() => {
-											pause();
-											ats[v.slug] = s.at!;
-											seek(v.slug);
-										}}
+										onclick={() => go([[v.slug, shareOf(s.at)]])}
 										data-scene={s.id}>{whole(s.title)}</button
 									>
 								{:else}<span class="py-[3px] leading-[18px] text-muted-foreground">{whole(s.title)}</span>{/if}

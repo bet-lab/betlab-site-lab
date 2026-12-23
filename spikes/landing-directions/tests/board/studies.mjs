@@ -27,9 +27,17 @@ const readAgain = (page) =>
 /** The studies side by side, left to right. */
 const sides = (page) => page.locator('[data-compare]').evaluateAll((l) => l.map((x) => x.dataset.compare));
 const clips = (page) =>
-	page.locator('[data-compare] video').evaluateAll((l) => l.map((v) => ({ t: v.currentTime, runs: !v.paused && !v.ended, rate: v.playbackRate })));
-const loaded = (page) => page.waitForFunction(() => [...document.querySelectorAll('[data-compare] video')].every((v) => v.error || v.readyState > 1));
+	page.locator('[data-compare] video').evaluateAll((l) => l.map((v) => ({ t: v.currentTime, d: v.duration, runs: !v.paused && !v.ended, rate: v.playbackRate })));
+const loaded = (page) =>
+	page.waitForFunction(() => {
+		const list = [...document.querySelectorAll('[data-compare] video')];
+		return list.length && list.every((v) => v.error || v.readyState > 1);
+	});
 const timeline = (page) => page.locator('[data-timeline]');
+/** Where the first one stands, in hundredths of its recording. */
+const place = async (page) => Number(await timeline(page).getAttribute('aria-valuenow'));
+/** Its recording never comes, though nothing says so. */
+const stall = (context, slug) => context.route(`**/${slug}.mp4`, () => {});
 
 export function studiesTests(engine) {
 	const h = harness(engine);
@@ -49,11 +57,11 @@ export function studiesTests(engine) {
 			// Pressed again, and with the keyboard still on the button.
 			await bucket(page, 'drop').dblclick();
 			await page.keyboard.press('Enter');
-			await sleep(400);
-			assert.deepEqual(Object.entries((await server.read()).items).filter(([, i]) => i.bucket).map(([id]) => id), ['r2-fields']);
 			await page.locator('[data-undo]').click();
 			await until('back in the grid, with the keyboard', async () => (await focused(page)) === 'r2-fields');
-			assert.equal(await bucketOf(server, 'r2-fields'), null);
+			// (what a page saves goes one after another: had the presses discarded another, it would be here by now)
+			await until('it is taken back', async () => (await bucketOf(server, 'r2-fields')) === null);
+			assert.deepEqual(Object.entries((await server.read()).items).filter(([, i]) => i.bucket).map(([id]) => id), []);
 		});
 
 		it('버림: of the settled study, with nothing picked, it is that version that is discarded and stays shown', async ({ go, server }) => {
@@ -64,6 +72,72 @@ export function studiesTests(engine) {
 			await until('the grid shows the version before it', async () => await cell(page, 'e1-points-v2').count());
 			assert.equal(await picked(page), 'e1-points-v3');
 			assert.equal(await at(page, 's'), 'e1-points-v3');
+		});
+
+		it('grid: every study in the window', async ({ go }) => {
+			const page = await go('?v=studies');
+			await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
+			const [cells, past, page_] = await page.evaluate(() => {
+				const list = [...document.querySelectorAll('[data-study-card]')];
+				return [list.length, list.filter((c) => c.getBoundingClientRect().bottom > innerHeight).length, document.documentElement.scrollHeight - innerHeight];
+			});
+			assert.ok(cells > 20);
+			assert.equal(past, 0);
+			assert.ok(page_ <= 0, `${page_}px past the window`);
+		});
+
+		it('grid: one stop of the Tab key, then the panel; and back from it to the same cell', async ({ go }) => {
+			const page = await go('?v=studies&s=r1-films');
+			await cell(page, 'r1-films').focus();
+			// (Safari on a Mac goes through the buttons with Option)
+			const tab = engine === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+			await page.keyboard.press(tab);
+			assert.ok(await page.evaluate(() => !!document.activeElement.closest('[data-study-panel]')));
+			await page.keyboard.press(`Shift+${tab}`);
+			assert.equal(await focused(page), 'r1-films');
+		});
+
+		it('panel: it keeps its place between the versions of a study, and starts at the top on another', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			const panel = page.locator('aside:has([data-study-panel])');
+			const top = () => panel.evaluate((a) => a.scrollTop);
+			await panel.evaluate((a) => a.scrollTo(0, 160));
+			assert.equal(await top(), 160);
+			await page.locator('[data-version="e1-points-v2"]').click();
+			await until('the version before', async () => (await picked(page)) === 'e1-points-v2');
+			await sleep(100);
+			assert.equal(await top(), 160);
+			await cell(page, 'r1-films').click();
+			await until('another study, from its top', async () => (await picked(page)) === 'r1-films' && (await top()) === 0);
+		});
+
+		it('discarded in another window: the note being written stays on its study', async ({ go, server }) => {
+			const page = await go('?v=studies');
+			const note = page.locator('[data-study-panel] textarea');
+			await note.click();
+			await page.keyboard.type('첫 줄');
+			await put(server, 'e1-points-v3', { bucket: 'drop' });
+			await readAgain(page);
+			await until('the grid shows the version before it', () => cell(page, 'e1-points-v2').count());
+			await page.keyboard.type(', 이어서');
+			assert.equal(await picked(page), 'e1-points-v3');
+			assert.equal(await note.inputValue(), '첫 줄, 이어서');
+			await until('it is saved there', async () => (await server.read()).items['e1-points-v3']?.note === '첫 줄, 이어서');
+			assert.equal((await server.read()).items['e1-points-v2']?.note, undefined);
+		});
+
+		it('discarded in another window: the keys do not judge it from the cell that now shows another version', async ({ go, server }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			await cell(page, 'e1-points-v3').focus();
+			await put(server, 'e1-points-v3', { bucket: 'drop' });
+			await readAgain(page);
+			await until('the cell shows the version before it', async () => (await focused(page)) === 'e1-points-v2');
+			await page.keyboard.press('1');
+			await page.keyboard.press('Enter');
+			await until('Enter picks the one shown', async () => (await picked(page)) === 'e1-points-v2');
+			await page.keyboard.press('4');
+			await until('and the keys judge it', async () => (await bucketOf(server, 'e1-points-v2')) === 'undecided');
+			assert.equal(await bucketOf(server, 'e1-points-v3'), 'drop');
 		});
 
 		it('keys: after a press with the mouse too (Safari leaves the keyboard on no button)', async ({ go, server }) => {
@@ -118,6 +192,23 @@ export function studiesTests(engine) {
 			await until('no button to play it', async () => !(await panel.getByRole('button', { name: /재생/ }).count()));
 		});
 
+		it('recording: a moment pressed plays from what its picture shows', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points');
+			await page.getByRole('button', { name: '7번째 장면부터 재생' }).click();
+			const video = page.locator('[data-study-panel] video');
+			await until('it plays', () => video.evaluate((v) => !v.paused && v.readyState > 2 && !v.seeking));
+			const t = await video.evaluate((v) => v.currentTime);
+			assert.ok(t > 18.3 && t < 22, `${t} s`);
+		});
+
+		it('recording: pictures without the recording say so once it is asked for', async ({ go, context }) => {
+			await context.route('**/e1-points.mp4', (route) => route.fulfill({ status: 404 }));
+			const page = await go('?v=studies&s=e1-points');
+			await page.getByRole('button', { name: /전체 스크롤 녹화 재생/ }).click();
+			await page.locator('[data-study-panel]').getByText('녹화 없음', { exact: true }).waitFor();
+			assert.equal(await page.locator('[data-study-panel] video').count(), 0);
+		});
+
 		it('address: the study and the filter are in it, and other tabs keep them', async ({ go, server }) => {
 			await put(server, 'r2-fields', { bucket: 'undecided' });
 			const page = await go('?v=studies');
@@ -145,6 +236,35 @@ export function studiesTests(engine) {
 			assert.notEqual(await at(page, 's'), 'r2-fields');
 		});
 
+		it('address: it names the study picked after many moves in a row (Safari takes a hundred in ten seconds)', async ({ go }) => {
+			const page = await go('?v=studies');
+			const errors = [];
+			page.on('pageerror', (e) => errors.push(e.message));
+			await cell(page, 'e1-points-v3').click();
+			for (let i = 0; i < 65; i++) for (const key of ['ArrowRight', 'ArrowLeft']) await page.keyboard.press(key);
+			await page.keyboard.press('ArrowRight');
+			const slug = await picked(page);
+			assert.notEqual(slug, 'e1-points-v3');
+			await until('the address', async () => (await at(page, 's')) === slug);
+			assert.deepEqual(errors, []);
+		});
+
+		it(
+			'narrow window: a double press leaves the panel open, and N opens it on its note',
+			async ({ go }) => {
+				const page = await go('?v=studies');
+				await cell(page, 'r1-films').dblclick();
+				await sleep(500);
+				assert.equal(await picked(page), 'r1-films');
+				await page.keyboard.press('Escape');
+				await page.locator('[data-study-panel]').waitFor({ state: 'detached' });
+				const inNote = () => page.evaluate(() => document.activeElement.matches('[data-study-panel] textarea'));
+				await page.keyboard.press('n');
+				await until('the note has the keyboard', inNote);
+			},
+			{ viewport: { width: 870, height: 810 } }
+		);
+
 		it(
 			'narrow window: the panel comes over the grid, keeps to the note on Esc, and leaves with 버림',
 			async ({ go, server }) => {
@@ -161,7 +281,7 @@ export function studiesTests(engine) {
 				assert.equal(await picked(page), 'r1-films');
 				await bucket(page, 'drop').click();
 				await page.locator('[data-study-panel]').waitFor({ state: 'detached' });
-				assert.equal(await bucketOf(server, 'r1-films'), 'drop');
+				await until('it is discarded', async () => (await bucketOf(server, 'r1-films')) === 'drop');
 			},
 			{ viewport: { width: 870, height: 810 } }
 		);
@@ -181,6 +301,14 @@ export function studiesTests(engine) {
 			// The same one twice in an address is one.
 			await go('?v=compare&of=e1-points,e1-points', page);
 			await until('one side', async () => (await sides(page)).join() === 'e1-points');
+			// The settled one discarded too: it is not offered, but one named in the address is shown.
+			await put(server, 'e1-points-v3', { bucket: 'drop' });
+			await go('?v=compare', page);
+			await until('two others', async () => (await sides(page)).length === 2);
+			assert.deepEqual((await sides(page)).filter((s) => ['e1-points-v2', 'e1-points-v3'].includes(s)), []);
+			await go('?v=compare&of=e1-points-v3', page);
+			await until('the one named', async () => (await sides(page)).join() === 'e1-points-v3');
+			await page.locator('[data-compare="e1-points-v3"]').getByText('버림').waitFor();
 		});
 
 		it('비교: they play together; one at its end stays there, and all at the end begin again', async ({ go }) => {
@@ -209,6 +337,95 @@ export function studiesTests(engine) {
 			await until('both from the top', async () => (await clips(page)).every((c) => c.runs && c.t > 0.2 && c.t < 10));
 		});
 
+		it('비교: set apart by a scene of one, they step and play on as far apart; the timeline takes them to one place', async ({ go }) => {
+			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
+			await loaded(page);
+			const still = () => page.waitForFunction(() => [...document.querySelectorAll('[data-compare] video')].every((v) => !v.seeking));
+			await page.locator('[data-about="e1-points-v3"] [data-scene]').nth(2).click();
+			await until('the right one is on its third scene', async () => (await clips(page))[1].t > 4);
+			await still();
+			const gap = async () => {
+				const [a, b] = await clips(page);
+				return b.t - a.t;
+			};
+			const apart = await gap();
+			await timeline(page).focus();
+			await page.keyboard.press('ArrowRight');
+			await until('both have gone on', async () => (await clips(page))[0].t > 3);
+			await still();
+			assert.ok(Math.abs((await gap()) - apart) < 0.1, `${apart} s apart, then ${await gap()} s`);
+			await page.locator('[data-play]').click();
+			const from = (await clips(page))[0].t;
+			await until('they play', async () => (await clips(page))[0].t > from + 1.5);
+			assert.ok(Math.abs((await gap()) - apart) < 0.3, `${apart} s apart, playing ${await gap()} s`);
+			await page.locator('[data-play]').click();
+			// Pressed: the middle of the moment under the pointer (the ninth of twelve). Dragged: where it is let go.
+			const box = await timeline(page).boundingBox();
+			const x = (share) => box.x + box.width * share;
+			await page.mouse.click(x(0.7), box.y + box.height / 2);
+			await until('both on that moment', async () => (await clips(page)).every((c) => Math.abs(c.t - (8.5 / 12) * c.d) < 0.2));
+			await page.mouse.down();
+			await page.mouse.move(x(0.5), box.y + 4, { steps: 4 });
+			await page.mouse.move(x(0.25), box.y + 4, { steps: 4 });
+			await page.mouse.up();
+			await until('both where it was let go', async () => (await clips(page)).every((c) => Math.abs(c.t - 0.25 * c.d) < 0.3));
+		});
+
+		it('비교: what is shown is where they were sent, with the pointer still on the strips', async ({ go }) => {
+			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
+			await loaded(page);
+			const box = await timeline(page).boundingBox();
+			await page.mouse.move(box.x + box.width * 0.6, box.y + 4);
+			await page.mouse.click(box.x + box.width * 0.7, box.y + 4);
+			await until('both on the moment pressed', async () => (await clips(page)).every((c) => Math.abs(c.t - (8.5 / 12) * c.d) < 0.2));
+			await page.keyboard.press('End');
+			const own = () => page.locator('[data-stand-in]').evaluateAll((l) => l.every((s) => getComputedStyle(s).opacity === '0'));
+			await until('both at the end, in their own pictures', async () => (await clips(page)).every((c) => c.t > c.d - 0.2) && (await own()));
+		});
+
+		it('비교: a version that goes through the scenes of another lists them, and the one pressed is the one marked', async ({ go }) => {
+			const page = await go('?v=compare&of=s1-reality-v2,b3-cinematic-v8');
+			for (const slug of ['s1-reality-v2', 'b3-cinematic-v8']) {
+				const list = page.locator(`[data-about="${slug}"]`);
+				const scenes = list.locator('[data-scene]');
+				await scenes.first().waitFor();
+				const n = await scenes.count();
+				assert.ok(n > 5, `${slug} has ${n}`);
+				for (let i = 0; i < n; i++) {
+					await scenes.nth(i).click();
+					await until(`${slug}, scene ${i + 1}`, async () => (await scenes.nth(i).getAttribute('aria-current')) === 'true');
+					assert.equal(await list.locator('[aria-current="true"]').count(), 1);
+				}
+			}
+		});
+
+		it('비교: left for another tab and come back to, each is where it was', async ({ go }) => {
+			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
+			await loaded(page);
+			await page.locator('[data-about="e1-points-v3"] [data-scene]').nth(2).click();
+			await until('the right one is on its third scene', async () => (await clips(page))[1].t > 4);
+			const [a, b] = await clips(page);
+			await openTab(page, /^요소/);
+			await openTab(page, /^비교/);
+			await until('as they were', async () => {
+				const now = await clips(page);
+				return now.length === 2 && Math.abs(now[0].t - a.t) < 0.1 && Math.abs(now[1].t - b.t) < 0.1;
+			});
+		});
+
+		it('비교: a recording still on its way does not hold the other, and its strip goes along', async ({ go, context }) => {
+			await stall(context, 'e1-points-v2');
+			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
+			await page.waitForFunction(() => document.querySelector('[data-compare="e1-points-v3"] video')?.readyState > 1);
+			await page.locator('[data-play]').click();
+			await until('the other runs', async () => (await clips(page))[1].t > 1.2);
+			await until('the one on its way goes along', async () => (await place(page)) > 4);
+			assert.equal(await page.locator('[data-compare="e1-points-v2"] [data-stand-in]').evaluate((s) => getComputedStyle(s).opacity), '1');
+			await page.locator('[data-play]').click();
+			const at = await place(page);
+			assert.ok(Math.abs(at - ((await clips(page))[1].t / 34) * 100) < 3, `${at} and ${(await clips(page))[1].t} s`);
+		});
+
 		it('비교: a study without a recording says so and does not hold the other', async ({ go }) => {
 			const page = await go('?v=compare&of=r2-fields,e1-points-v3');
 			await page.locator('[data-compare="r2-fields"]').getByText('녹화 없음').waitFor();
@@ -222,7 +439,6 @@ export function studiesTests(engine) {
 			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
 			await loaded(page);
 			await timeline(page).focus();
-			const value = async () => Number(await timeline(page).getAttribute('aria-valuenow'));
 			for (const [key, ok] of [
 				['End', (v) => v === 100],
 				['ArrowRight', (v) => v === 100],
@@ -232,7 +448,7 @@ export function studiesTests(engine) {
 				['ArrowDown', (v) => v < 5]
 			]) {
 				await page.keyboard.press(key);
-				await until(key, async () => ok(await value()));
+				await until(key, async () => ok(await place(page)));
 			}
 			await page.keyboard.press('End');
 			await until('it says the scene', () => timeline(page).getAttribute('aria-valuetext'));
@@ -240,20 +456,20 @@ export function studiesTests(engine) {
 
 		it('비교: the keyboard stays with what was changed', async ({ go }) => {
 			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
-			const choose = async (opener, words) => {
+			const choose = async (opener, words, slug) => {
 				await opener.focus();
 				await page.keyboard.press('Enter');
 				await page.getByPlaceholder('시안 찾기').waitFor();
 				await page.keyboard.type(words);
-				await until('one is found', async () => (await page.locator('[data-put]:visible').count()) > 0);
+				await page.locator(`[data-put="${slug}"][aria-selected="true"]`).waitFor();
 				await page.keyboard.press('Enter');
 				await page.locator('[data-slot="popover-content"]').waitFor({ state: 'detached' });
 			};
-			await choose(page.locator('[data-compare="e1-points-v3"] [data-name]'), 'R2');
+			await choose(page.locator('[data-compare="e1-points-v3"] [data-name]'), 'R2', 'r2-fields');
 			await until('it is put in its place', async () => (await sides(page))[1] === 'r2-fields');
 			await until('its name has the keyboard', async () => /^R2 .*다른 시안으로 바꾸기$/.test(await focused(page)));
 			for (const [words, slug] of [['R1', 'r1-films'], ['E1v3', 'e1-points-v3']]) {
-				await choose(page.locator('[data-add]'), words);
+				await choose(page.locator('[data-add]'), words, slug);
 				await until(`${slug} is added`, async () => (await sides(page)).at(-1) === slug);
 			}
 			// (four: the button that adds has gone)

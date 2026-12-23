@@ -17,7 +17,7 @@
 	import { ROOT } from '../board-v2/model.js';
 	import { bucketNames, effective } from './facets.js';
 	import Look from './Look.svelte';
-	import { FRAMES, REC, frameStyle } from './strip.js';
+	import { FRAMES, REC, frameStyle, middleOf } from './strip.js';
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
@@ -55,16 +55,21 @@
 		frame = -1;
 		playing = '';
 	});
+	const clip = $derived(`${ROOT}k/media/${slug}.mp4`);
+	/** Its first picture, made with it: where that is, the recording is. */
+	const poster = $derived(`${ROOT}k/media/${slug}.jpg`);
 	const strip = $derived(`${ROOT}k/media/${slug}.strip.jpg`);
-	/** The strip that could not be read: a study not recorded yet. */
-	let missing = $state('');
+	/** What could not be read: of a study not recorded yet, or whose twelve moments have not been made. */
+	let missing = $state<Record<string, boolean>>({});
 	$effect(() => {
-		const url = strip;
-		const img = new Image();
-		img.onerror = () => (missing = url);
-		img.src = url;
+		for (const url of [poster, strip]) {
+			const img = new Image();
+			img.onerror = () => (missing[url] = true);
+			img.src = url;
+		}
 	});
-	const recorded = $derived(missing !== strip);
+	const recorded = $derived(!missing[poster] && !missing[clip]);
+	const moments = $derived(recorded && !missing[strip]);
 	const inBasket = $derived(ui.basket.includes(v.slug));
 	const settled = $derived(project.settled?.slug === v.slug ? project.settled : undefined);
 	const bucketOf = (slug: string) => board.item(slug).bucket;
@@ -74,10 +79,10 @@
 		const on = slug;
 		return (b: Bucket) => onbucket?.(on, b);
 	});
-	/** Play from the moment pressed. */
+	/** Play from what the moment pressed shows; from the start when it is none of them (-1). */
 	function playFrom(i: number) {
 		playing = v.slug;
-		const at = (i / FRAMES) * REC.length;
+		const at = i < 0 ? 0 : middleOf(i) * REC.length;
 		requestAnimationFrame(() => {
 			if (!video) return;
 			video.currentTime = at;
@@ -96,27 +101,34 @@
 			<!-- svelte-ignore a11y_media_has_caption -->
 			<video
 				bind:this={video}
-				src="{ROOT}k/media/{v.slug}.mp4"
-				poster="{ROOT}k/media/{v.slug}.jpg"
+				src={clip}
+				{poster}
 				controls
 				muted
 				playsinline
 				class="aspect-video w-full rounded-md bg-black"
+				onerror={() => {
+					missing[clip] = true;
+					playing = '';
+				}}
 			></video>
 		{:else if !recorded}
-			<Look slug={v.slug} wide />
+			<div class="relative">
+				<Look slug={v.slug} wide />
+				{#if missing[clip]}<span class="absolute right-2 bottom-2 rounded-md bg-black/65 px-2 py-0.5 text-xs text-white">녹화 없음</span>{/if}
+			</div>
 		{:else}
 			<button
 				type="button"
 				class="relative block w-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
-				onclick={() => playFrom(frame > 0 ? frame : 0)}
+				onclick={() => playFrom(moments ? frame : -1)}
 				aria-label="{v.label} 전체 스크롤 녹화 재생"
 			>
 				<Look slug={v.slug} wide bind:frame />
 				<span class="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-xs text-white"><Play class="size-3" />녹화</span>
 			</button>
 		{/if}
-		{#if recorded}
+		{#if moments}
 			<!-- The page at a glance: twelve moments, top to bottom. -->
 			<div class="grid grid-cols-6 gap-1" role="group" aria-label="{v.label} 한눈에: 누른 곳부터 재생">
 				{#each { length: FRAMES } as _, i (i)}

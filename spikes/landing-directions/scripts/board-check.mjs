@@ -14,7 +14,8 @@
 // Element, length and style rows apply to a project whose board has the 요소 tab, the 이야기 row to one
 // with the 비교 tab. A revision needs less: no story when its line in the list says what it changed
 // ("… — …"), and no element, length or style of its own when src/lib/compare/scenes.ts gives its scenes.
-// Spec files (the 스펙 tab) are not required: only some studies have one.
+// Spec files (the 스펙 tab) are not required: only some studies have one. The pages below a study that have no
+// name on the board (src/lib/board/pages.ts) are told, not counted as missing.
 //
 //   node scripts/board-check.mjs [--media <dir>]… [--no-media] [--project <id>]…
 //
@@ -99,6 +100,8 @@ if (opts.deployed) {
 const refLength = await refLengths();
 const { compareGroups } = await load('src/lib/compare/registry.ts');
 const { ownScenes, scenesOfAnother } = await load('src/lib/compare/scenes.ts');
+const { pagesUnder } = await load('src/lib/board/data.ts');
+const { namedPages } = await load('src/lib/board/pages.ts');
 const elsewhere = JSON.parse(readFileSync(join(root, 'src/lib/board/elsewhere.json'), 'utf8')).pages;
 const manifest = new Set(JSON.parse(readFileSync(join(root, 'media-manifest.json'), 'utf8')));
 const roots = opts['no-media'] ? [] : mediaRoots(opts.media ?? []);
@@ -190,8 +193,12 @@ for (const { kind, entry } of projects) {
 	for (const s of studies) {
 		const slug = s.slug;
 		const els = elementsOf(slug);
+		const paths = pagesUnder(kind, id, slug);
+		const named = new Set(namedPages(id, slug, paths).map((g) => g.path));
+		const nameless = paths.filter((g) => !named.has(g));
+		if (nameless.length) notes.push(`${id} ${slug}: 보드에 이름이 없어 패널에 나오지 않는 쪽 — ${nameless.join(', ')} (src/lib/board/pages.ts)`);
 		// A revision whose scenes are given apart has no elements of its own: those of the version it follows stand for it.
-		const same = Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug] : undefined;
+		const same = Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug].of : undefined;
 		if (same && !(onBoard.has(same) && refLength[same])) miss(id, slug, 'elements', `src/lib/compare/scenes.ts가 장면을 빌려 오는 시안 '${same}'이 목록이나 lengths.ts에 없다`);
 		const apart = !els.length && !!s.revises && (!!same || Object.hasOwn(ownScenes, slug));
 		if (bp.tabs.elements && !apart) {

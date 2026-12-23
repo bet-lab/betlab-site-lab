@@ -3,7 +3,7 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, loadEnv } from 'vite';
 import mediaFiles from './media-manifest.json' with { type: 'json' };
-import elsewhere from './src/lib/board/elsewhere.json' with { type: 'json' };
+import { pagesElsewhere } from './scripts/board/elsewhere.mjs';
 
 // Media files (photos, videos, recordings) are not in the repository: static/**/media/ is ignored.
 // A build in a clean checkout (CI) sets BUILD_WITHOUT_MEDIA=1. It then skips exactly one kind of
@@ -18,11 +18,7 @@ import elsewhere from './src/lib/board/elsewhere.json' with { type: 'json' };
 const withoutMedia = loadEnv('production', '.', 'BUILD_').BUILD_WITHOUT_MEDIA === '1';
 const knownMedia = new Set<string>(mediaFiles);
 // Every build skips one more: a link to a page that another branch put on the preview and that is not in
-// this repository yet, by the board's own list of them (src/lib/board/elsewhere.json; `pnpm board:check`
-// says when a line there is no longer needed).
-const pagesElsewhere = new Set(
-	Object.entries(elsewhere.pages).flatMap(([address, below]) => [`/${address}/`, ...below.map((page) => `/${address}/${page}/`)])
-);
+// this repository yet, by the board's own list of them (src/lib/board/elsewhere.json, `pagesElsewhere`).
 
 // Throwaway spike: four landing first-screen directions, built as static pages.
 export default defineConfig({

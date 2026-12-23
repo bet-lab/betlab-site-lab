@@ -116,7 +116,9 @@ export const elements: BoardElement[] = [
 		device: ['type', 'layout'],
 		topic: 'notice',
 		at: 9.55,
-		phoneAt: 11.35
+		span: [9.4, 9.7],
+		phoneAt: 11.35,
+		phoneSpan: [11.2, 11.9]
 	},
 	{
 		study: 'magazine',
@@ -126,9 +128,9 @@ export const elements: BoardElement[] = [
 		role: 'closing',
 		device: ['photo', 'type', 'layout'],
 		topic: 'general',
-		at: 9.97,
-		span: [9.7, 9.97],
-		phoneAt: 12.37,
-		phoneSpan: [11.9, 12.37]
+		at: 9.94,
+		span: [9.7, 9.94],
+		phoneAt: 12.34,
+		phoneSpan: [11.9, 12.34]
 	}
 ];

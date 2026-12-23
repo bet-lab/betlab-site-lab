@@ -85,7 +85,9 @@ export const elements: BoardElement[] = [
 		device: ['type', 'lines', 'layout'],
 		topic: 'notice',
 		at: 7.3,
-		phoneAt: 7.3
+		span: [6.9, 7.7],
+		phoneAt: 7.3,
+		phoneSpan: [6.9, 7.9]
 	},
 	{
 		study: 'section',
@@ -96,7 +98,9 @@ export const elements: BoardElement[] = [
 		device: ['type', 'photo', 'lines'],
 		topic: 'feed',
 		at: 8.1,
-		phoneAt: 8.31
+		span: [7.7, 9],
+		phoneAt: 8.31,
+		phoneSpan: [7.9, 10.1]
 	},
 	{
 		study: 'section',
@@ -107,7 +111,9 @@ export const elements: BoardElement[] = [
 		device: ['photo', 'layout'],
 		topic: 'feed',
 		at: 9.43,
-		phoneAt: 10.49
+		span: [9, 10.7],
+		phoneAt: 10.49,
+		phoneSpan: [10.1, 11.5]
 	},
 	{
 		study: 'section',
@@ -118,6 +124,8 @@ export const elements: BoardElement[] = [
 		device: ['type', 'lines'],
 		topic: 'general',
 		at: 11.21,
-		phoneAt: 11.84
+		span: [10.7, 11.21],
+		phoneAt: 11.84,
+		phoneSpan: [11.5, 11.84]
 	}
 ];

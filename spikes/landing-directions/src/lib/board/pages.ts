@@ -7,6 +7,7 @@ const names: Record<string, Record<string, string>> = {
 		software: 'Software',
 		people: 'People',
 		news: 'News & Blog',
+		contact: 'Contact',
 		'contact/students': 'Contact · 예비 학생',
 		'contact/collaboration': 'Contact · 협업'
 	},
@@ -42,11 +43,14 @@ const names: Record<string, Record<string, string>> = {
 		gr: '그린리모델링이란?',
 		curriculum: '교육과정',
 		news: '소식',
+		'news/notices': '공지',
+		'news/stories': '뉴스',
 		activity: '활동',
 		apply: '지원 안내',
 		faq: '자주 묻는 질문',
 		login: '로그인',
-		portal: '과정생 포털'
+		portal: '과정생 포털',
+		'portal/board': '과정생 게시판'
 	}
 };
 
