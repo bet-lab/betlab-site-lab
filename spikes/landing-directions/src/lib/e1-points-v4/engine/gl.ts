@@ -57,6 +57,8 @@ export type CloudDraw = {
 	close?: number;
 	/** draw only the dots that come first in the buffer */
 	lead?: boolean;
+	/** draw them upside down, as the wet ground before them mirrors them: y of that ground, how strongly */
+	wet?: [number, number];
 	/** a building that hides the others from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z */
 	hide?: [number, number, number, number];
 };
@@ -812,6 +814,7 @@ export class DotsGL {
 		gl.uniform3fv(this.loc(pr, 'uPartK'), d.part?.k ?? [0, 0, 0]);
 		gl.uniform4fv(this.loc(pr, 'uSeat'), d.part?.seat ?? [0, 0, 0, 0]);
 		gl.uniform1f(this.loc(pr, 'uClose'), d.close ?? 0);
+		gl.uniform2fv(this.loc(pr, 'uWet'), d.wet ?? [0, 0]);
 		gl.uniform4fv(this.loc(pr, 'uHide'), d.hide ?? [0, 0, 0, 0]);
 		gl.bindVertexArray(c.vao);
 		gl.drawArrays(gl.POINTS, 0, d.lead ? c.lead : Math.max(1, Math.floor(c.count * Math.min(1, d.share))));

@@ -174,6 +174,7 @@ uniform vec4 uPart;       // the part of the plate that has a finer grain too: u
 uniform vec3 uPartK;      // 1 these are the plain dots, -1 the finer ones, 0 there is only one grain · how far the finer ones have it · for what stands nearer than this
 uniform vec4 uSeat;       // a round part of it keeps the finer grain whatever the rest does: its middle u, v, how far it reaches (0: none)
 uniform float uClose;     // the eye has gone up to a part of the place: what lies right before it goes dim (1: it is there)
+uniform vec2 uWet;        // the lit front of the place once more, upside down in the wet paving before it: y of the ground there · how strongly (0: these are the dots themselves)
 uniform vec4 uHide;       // a building before the others hides them from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z (0: none)
 ${common}
 
@@ -194,6 +195,22 @@ void main() {
 		if (uPartK.x > 0.0 ? r < share : r >= share) { cull(); return; }
 	}
 	if (uHide.w > 0.0 && fract(aUvr.z * 3.77 + 0.41) >= seen(aPos.xyz, uHide)) { cull(); return; }
+	float wet = 1.0;
+	if (uWet.y > 0.0) {
+		float up = q.y - uWet.x, r = fract(aUvr.z * 5.71 + 0.29);
+		if (up < 0.0) { cull(); return; }
+		// (the water draws it out downward)
+		up += 0.16 * r * r;
+		// where on the ground it is seen: the joints between the slabs hold no image, and some slabs are wetter than others
+		float high = uCam.y - uWet.x, part = high / (high + up);
+		vec2 at = vec2(uCam.x + (q.x - uCam.x) * part, uCam.z + (q.z - uCam.z) * part) / vec2(0.19, 0.095);
+		float row = floor(at.y);
+		at.x += 0.5 * mod(row, 2.0);
+		vec2 slab = abs(fract(at) - 0.5);
+		float joint = smoothstep(0.5, 0.40, slab.y) * smoothstep(0.5, 0.46, slab.x);
+		wet = uWet.y * exp(-2.4 * up) * mix(0.4, 1.0, joint) * (0.6 + 0.4 * hash(vec2(floor(at.x), row)));
+		q.y = uWet.x - up;
+	}
 	q -= uCam;
 	if (q.z < 0.06) { cull(); return; }
 	vec2 scr = toScreen(q);
@@ -234,7 +251,7 @@ void main() {
 	rim *= 1.0 - 0.62 * clamp((aUvr.y - 1.0) / max(uFoot - 1.0, 0.001), 0.0, 1.0);
 	// the sky's sprinkle stays quiet
 	a *= mix(0.5, 1.0, smoothstep(0.03, 0.12, lum)) * shine * (1.0 - dim) * rim * uAlpha;
-	a *= mix(1.0, smoothstep(0.3, 1.5, q.z), uClose);
+	a *= uWet.y > 0.0 ? wet : mix(1.0, smoothstep(0.3, 1.5, q.z), uClose);
 	aloft = 1.0 - 0.72 * uClose;
 	// as dots the place covers less of the screen than its photograph did: lift the shadows a little
 	vec3 col = mix(tint, pow(tint, vec3(0.8)) * uGain, m);

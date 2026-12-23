@@ -326,7 +326,10 @@ export class Points {
 			this.glx.drawCloud(p.cloud, draw);
 			if (p.fine && first && air) {
 				const c = (cell * p.rows) / p.fine.rows;
-				this.glx.drawCloud(p.fine, { ...draw, dot: c * g.fill, cell: c, part: { at: first.part, k: [-1, air.fine, first.within], seat }, lead: air.fine <= 0 });
+				const cut: CloudDraw = { ...draw, dot: c * g.fill, cell: c, part: { at: first.part, k: [-1, air.fine, first.within], seat }, lead: air.fine <= 0 };
+				this.glx.drawCloud(p.fine, cut);
+				// what the wet paving mirrors of it: fewer dots, each a little larger (the paving's own mirror nothing and stay out)
+				if (air.fine > 0 && p.def.air) this.glx.drawCloud(p.fine, { ...cut, dot: cut.dot * 1.25, share: cut.share * 0.6, zone: [1, cut.zone[1], cut.zone[2]], wet: [p.def.air.wet[0], p.def.air.wet[1][this.kind] * air.fine] });
 			}
 			if (p.house && street) {
 				this.copies = copiesAt(street, p.clock, lens.cam, this.copies);

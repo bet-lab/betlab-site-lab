@@ -195,10 +195,13 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 				const gx = Math.abs(zCell(i + 1, j) - zCell(i - 1, j)), gy = Math.abs(zCell(i, j + 1) - zCell(i, j - 1));
 				if (gx + gy > 0.22 * z0 + 0.05) continue;
 			}
-			// dithered a little so nothing lines up in visible slices
-			const z = z0 * (1 + (rand() - 0.5) * 0.012);
-			const u = pu0 + ((i + 0.5 + (rand() - 0.5) * 0.72) / w) * pw;
-			const v = pv0 + ((j + 0.5 + (rand() - 0.5) * 0.72) / h) * ph;
+			// dithered a little so nothing lines up in visible slices; and as far off as the surface is right where the dot
+			// lies in its cell, or an eye that comes near would find the ground laid in rows
+			const dither = 1 + (rand() - 0.5) * 0.012, du = (rand() - 0.5) * 0.72, dv = (rand() - 0.5) * 0.72;
+			const lean = id < 0 ? (zCell(i, j + Math.sign(dv)) - z0) * Math.abs(dv) : 0;
+			const z = (z0 + (Math.abs(lean) < 0.08 * z0 ? lean : 0)) * dither;
+			const u = pu0 + ((i + 0.5 + du) / w) * pw;
+			const v = pv0 + ((j + 0.5 + dv) / h) * ph;
 			pos[k * 4] = (u - 0.5) * aspect * LENS_K * z;
 			pos[k * 4 + 1] = -(v - horizon) * LENS_K * z;
 			pos[k * 4 + 2] = z;
@@ -223,15 +226,14 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 	// The ground below the plate is made of what lies along its lower edge: the same grain, light and dark mixed anew (so
 	// that nothing repeats), on the same floor, which comes nearer from row to row.
 	for (let j = 0; j < under; j++) {
-		const v = 1 + (j + 0.5 + (rand() - 0.5) * 0.72) / h, nearer = (1 - horizon) / (v - horizon);
 		for (let i = 0; i < w; i++) {
 			const si = Math.min(w - 1, Math.max(0, i + Math.round((rand() - 0.5) * 5))), sj = h - 1 - Math.floor(rand() * h * 0.07);
 			const o = (sj * w + si) * 4, r = color.data[o], g = color.data[o + 1], b = color.data[o + 2];
 			const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 			const keep = (lum < 0.02 ? 0.1 : spec.dark + (1 - spec.dark) * smooth(0.02, 0.13, lum)) * spec.density;
 			if (rand() > keep) continue;
-			const z = zCell(i, h - 1) * nearer * (1 + (rand() - 0.5) * 0.012);
-			const u = (i + 0.5 + (rand() - 0.5) * 0.72) / w;
+			const u = (i + rand()) / w, v = 1 + (j + rand()) / h;
+			const z = zCell(i, h - 1) * ((1 - horizon) / (v - horizon));
 			pos[k * 4] = (u - 0.5) * aspect * LENS_K * z;
 			pos[k * 4 + 1] = -(v - horizon) * LENS_K * z;
 			pos[k * 4 + 2] = z;

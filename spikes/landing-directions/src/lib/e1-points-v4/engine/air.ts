@@ -29,6 +29,8 @@ export type Air = {
 	first: { at: [number, number, number]; file: string; part: [number, number, number, number]; within: number };
 	/** the near building hides the others from there: x of its right end, y of its foot and of its roof, z */
 	hides: [number, number, number, number];
+	/** and the wet paving before it mirrors it while the eye is that close: y of the ground, how strongly */
+	wet: [number, Record<'wide' | 'phone', number>];
 };
 
 /** The window the ways are written over (u, v of the plate); the same numbers are in the script that writes them. */
