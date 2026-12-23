@@ -49,6 +49,7 @@ test('화면에서 고른 것에는 고른 사람의 이름과 때가 붙는다'
 	assert.deepEqual(third.who.one, {
 		bucket: { name: 'One Person', t: first.items.one.bt },
 		like: { name: 'Other Person', t: second.items.one.t },
+		reasons: { name: 'Other Person', t: second.items.one.t },
 		note: { name: 'One Person', t: third.items.one.t }
 	});
 	// Whoever asks gets the same names, and their own.
@@ -58,6 +59,11 @@ test('화면에서 고른 것에는 고른 사람의 이름과 때가 붙는다'
 	// Cleared and chosen anew by somebody else: theirs from here on.
 	const cleared = await saved(base, choose('one', { bucket: null }), { ...other, ...page });
 	assert.deepEqual(cleared.who.one.bucket, { name: 'Other Person', t: cleared.items.one.bt });
+	// Reasons ticked, and taken off again, by somebody else: the rating stays whose it was.
+	const ticked = await saved(base, choose('one', { reasons: ['임팩트', '새로움'] }), { ...one, ...page });
+	assert.deepEqual([ticked.who.one.like, ticked.who.one.reasons], [third.who.one.like, { name: 'One Person', t: ticked.items.one.t }]);
+	const off = await saved(base, choose('one', { reasons: [] }), { ...one, ...page });
+	assert.deepEqual([off.items.one.like, off.who.one.like], [1, third.who.one.like]);
 });
 
 test('이름은 이력에만 적는다. 판에는 없고, 로그인은 답하지 않는다', async (t) => {
@@ -114,9 +120,27 @@ test('people.json에 적은 이름이 먼저이고, 고치면 서버를 다시 �
 		put(state, 'people.json', broken);
 		assert.equal(await name(), 'One Person', broken);
 	}
+	// One that is no name takes none of the others with it.
+	put(state, 'people.json', JSON.stringify({ _comment: ['누가 누구인지'], 'one@example.com': '하나', 'other@example.com': 7 }));
+	assert.equal(await name(), '하나');
+	assert.equal((await read(base, other)).me, 'Other Person');
 	fs.rmSync(path.join(state, 'people.json'));
 	fs.mkdirSync(path.join(state, 'people.json'));
 	assert.equal(await name(), 'One Person');
+});
+
+test('이름 자리에 온 로그인이나 주소는 이름으로 답하지 않는다', async (t) => {
+	const state = folder(t);
+	const base = await serve(t, '--root', build(t), '--state', state);
+	for (const [login, name] of [['one@example.com', 'one@example.com'], ['one', 'One'], ['one@example.com', 'someone@else.example'], ['One@Example.com', '=?utf-8?q?one=40example.com?=']]) {
+		const s = await saved(base, choose('one', { bucket: 'landing' }), { ...from(login, name), ...page });
+		assert.deepEqual([s.me, s.who.one.bucket], [undefined, { t: s.items.one.bt }], `${login}, ${name}`);
+		put(state, 'people.json', JSON.stringify({ [login]: '하나' }));
+		assert.equal((await read(base, from(login, name))).who.one.bucket.name, '하나');
+		fs.rmSync(path.join(state, 'people.json'));
+	}
+	// (a name with an @ of its own is one)
+	assert.equal((await read(base, from('one@example.com', 'One @ Lab'))).me, 'One @ Lab');
 });
 
 test('프록시가 부호로 적어 보내는 이름도 읽는다', async (t) => {
@@ -168,7 +192,8 @@ test('이력이 지금 값과 맞지 않으면 누구라고 말하지 않는다'
 				like: { like: -1, reasons: ['과함'], t: at(9) },
 				reasons: { like: 1, reasons: ['임팩트', '새로움'], t: at(9) },
 				note: { note: '다른 글', t: at(9) },
-				old: { bucket: 'landing' }
+				old: { bucket: 'landing' },
+				fits: { bucket: 'landing', bt: at(7), t: at(7) }
 			}
 		},
 		[
@@ -177,12 +202,15 @@ test('이력이 지금 값과 맞지 않으면 누구라고 말하지 않는다'
 			line(3, 'reasons', { like: 1, reasons: ['임팩트'] }),
 			line(4, 'note', { note: '글' }),
 			line(5, 'old', { bucket: 'landing' }),
-			line(6, 'gone', { bucket: 'landing' })
+			line(6, 'gone', { bucket: 'landing' }),
+			line(7, 'fits', { bucket: 'landing' })
 		]
 	);
 	const s = await read(await serve(t, '--root', build(t), '--state', state));
 	assert.equal(s.rev, 9);
-	assert.equal('who' in s, false);
+	const name = 'One';
+	// (a rating and its reasons are held to it each on its own)
+	assert.deepEqual(s.who, { like: { reasons: { name, t: at(2) } }, reasons: { like: { name, t: at(3) } }, fits: { bucket: { name, t: at(7) } } });
 });
 
 test('읽을 수 없는 줄은 건너뛰고, 이력이 없거나 파일이 아니어도 보드는 답한다', async (t) => {
@@ -248,14 +276,14 @@ test('어떤 차례로 바꾸고 되돌려도, 지금 값을 마지막으로 정
 			} else {
 				const id = pick(['a', 'b:1', 'constructor']);
 				const name = pick(['One', 'Two', 'Three']);
-				const patch = pick([{ bucket: pick(['landing', 'drop']) }, { bucket: null }, { like: pick([1, -1, 0]), reasons: [] }, { reasons: pick([['임팩트'], []]) }, { note: pick(['가', '나', '']) }]);
+				const patch = pick([{ bucket: pick(['landing', 'drop']) }, { bucket: null }, { like: pick([1, -1, 0]), reasons: [] }, { like: pick([1, -1]) }, { reasons: pick([['임팩트'], []]) }, { note: pick(['가', '나', '']) }]);
 				const item = { ...(Object.hasOwn(board.items, id) ? board.items[id] : undefined), ...patch, t };
 				const who = { ...(Object.hasOwn(board.who, id) ? board.who[id] : undefined) };
 				if ('bucket' in patch) {
 					item.bt = t;
 					if (patch.bucket === null) delete item.bucket;
 				}
-				who['bucket' in patch ? 'bucket' : 'note' in patch ? 'note' : 'like'] = { name, t };
+				for (const part of Object.keys(patch)) who[part] = { name, t };
 				board.items = { ...board.items, [id]: item };
 				board.who = { ...board.who, [id]: who };
 				lines.push({ t, from: '100.64.0.1', by: { login: `${name}@example.com`, name }, page: true, op: 'item', id, patch, rev });

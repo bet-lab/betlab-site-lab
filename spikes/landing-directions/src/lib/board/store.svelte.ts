@@ -5,11 +5,11 @@
 // the state lives in this browser's storage only.
 import { beforeNavigate } from '$app/navigation';
 import { seed as betlabSeed } from './seed.js';
-import { draftsRead, keepDrafts, type Target } from './drafts.svelte.js';
-import { handsOf, partsOf } from './hands.js';
+import { draftsRead, draftText, keepDrafts, type Target } from './drafts.svelte.js';
+import { handsOf, once, partsOf } from './hands.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
-import type { BoardState, Hands, ItemState } from './types.js';
+import type { BoardState, Hand, Hands, ItemState } from './types.js';
 import { basketSnapshot, clearBasket, request, requestSent } from './ui.svelte.js';
 
 const API = './api/board';
@@ -345,6 +345,13 @@ export class BoardStore {
 			for (const part of partsOf(op.patch)) who[part] = { name: this.base.me, t: saved?.t };
 		}
 		return handsOf(this.#seed[id], saved, who);
+	}
+	/** Those of them to be said beside the entry (once in hands.ts). While its note is being typed over, nobody: the words
+	 * in the field are not those of whoever wrote the one before. */
+	signed(id: string, over?: Hand): Hands {
+		const hands = this.hands(id);
+		if (draftText(`item:${id}`) !== undefined) delete hands.note;
+		return once(hands, over);
 	}
 
 	/** The board could not be read yet (the server has not given it, or what this browser keeps is not whole): what is on

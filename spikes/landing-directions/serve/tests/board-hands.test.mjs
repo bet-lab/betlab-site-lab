@@ -34,29 +34,37 @@ test('보이는 분류가 누구의 것인지: 대화에서 정한 것이 이기
 	assert.deepEqual(handsOf(undefined, undefined), {});
 });
 
-test('평가와 메모는 저장한 것이 있으면 그 사람, 없으면 대화에서', () => {
+test('평가 · 이유 · 메모는 저장한 것이 있으면 그 사람, 없으면 대화에서', () => {
 	const said = { bucket: 'landing', like: 1, reasons: ['임팩트'], note: '대화의 메모', t: EARLY };
 	const talk = { said: true, t: EARLY };
-	assert.deepEqual(handsOf(said, undefined), { bucket: talk, like: talk, note: talk });
-	assert.deepEqual(handsOf(said, { like: -1, reasons: [], t: LATE }, { like: pressed(LATE) }), { bucket: talk, like: pressed(LATE), note: talk });
-	assert.deepEqual(handsOf(said, { note: '보드의 메모', t: LATE }, { note: pressed(LATE) }), { bucket: talk, like: talk, note: pressed(LATE) });
+	assert.deepEqual(handsOf(said, undefined), { bucket: talk, like: talk, reasons: talk, note: talk });
+	assert.deepEqual(handsOf(said, { like: -1, reasons: [], t: LATE }, { like: pressed(LATE), reasons: pressed(LATE) }), { bucket: talk, like: pressed(LATE), note: talk });
+	assert.deepEqual(handsOf(said, { note: '보드의 메모', t: LATE }, { note: pressed(LATE) }), { bucket: talk, like: talk, reasons: talk, note: pressed(LATE) });
+	// A reason ticked on the board under a like given in conversation: the like stays what was said.
+	assert.deepEqual(handsOf(said, { reasons: ['임팩트', '새로움'], t: LATE }, { reasons: pressed(LATE) }), { bucket: talk, like: talk, reasons: pressed(LATE), note: talk });
 	// Withdrawn, or emptied: there is nothing there to be anybody's.
-	assert.deepEqual(handsOf(undefined, { like: 0, reasons: [], note: '  ', t: LATE }, { like: pressed(LATE), note: pressed(LATE) }), {});
-	// Saved, but the history does not say by whom: nothing is said of it.
-	assert.deepEqual(handsOf(said, { like: -1, t: LATE }), { bucket: talk, note: talk });
+	const all = { like: pressed(LATE), reasons: pressed(LATE), note: pressed(LATE) };
+	assert.deepEqual(handsOf(undefined, { like: 0, reasons: ['임팩트'], note: '  ', t: LATE }, all), {});
+	// Saved, but the history does not say by whom: it is there, and nobody's.
+	assert.deepEqual(handsOf(undefined, { like: -1, reasons: ['과함'], note: '글', t: LATE }), { like: {}, reasons: {}, note: {} });
 });
 
 test('어떤 조합에서도, 이름이 붙는 쪽은 화면에 보이는 값의 쪽이다', () => {
-	const seeds = [undefined, ...[undefined, EARLY, '2026-12-04'].flatMap((t) => [{ bucket: 'landing', t }, { like: 1, note: 's', t }, { bucket: 'landing', like: 1, note: 's', t }])];
+	const [talked, ticked] = [['임팩트'], ['임팩트', '새로움']];
+	const seeds = [undefined, ...[undefined, EARLY, '2026-12-04'].flatMap((t) => [{ bucket: 'landing', t }, { like: 1, reasons: talked, note: 's', t }, { bucket: 'landing', like: 1, note: 's', t }])];
 	const times = [undefined, '', '2026-12-03T23:00:00.000Z', EARLY, LATE];
-	const saves = [undefined, ...times.flatMap((bt) => [{ bucket: 'drop', bt, t: LATE }, { bt, t: LATE, like: -1 }, { bucket: 'drop', bt, t: LATE, like: -1, note: 'b' }])];
+	const saves = [
+		undefined,
+		...times.flatMap((bt) => [{ bucket: 'drop', bt, t: LATE }, { bt, t: LATE, like: -1 }, { bt, t: LATE, reasons: ticked }, { bucket: 'drop', bt, t: LATE, like: -1, reasons: ticked, note: 'b' }])
+	];
 	for (const s of seeds)
 		for (const b of saves) {
 			const shown = withSeed(s, b);
-			const h = handsOf(s, b, { bucket: pressed('b'), like: pressed('l'), note: pressed('n') });
+			const h = handsOf(s, b, { bucket: pressed('b'), like: pressed('l'), reasons: pressed('r'), note: pressed('n') });
 			const where = JSON.stringify([s, b]);
 			assert.equal(h.bucket?.said ? 'landing' : h.bucket?.name ? 'drop' : undefined, shown.bucket, where);
 			assert.equal(h.like?.said ? 1 : h.like?.name ? -1 : undefined, shown.like, where);
+			assert.equal(h.reasons?.said ? talked : h.reasons?.name ? ticked : undefined, shown.like ? shown.reasons : undefined, where);
 			assert.equal(h.note?.said ? 's' : h.note?.name ? 'b' : undefined, shown.note, where);
 		}
 });
@@ -75,6 +83,9 @@ test('쓰는 말: 이름과 날, 대화에서와 날, 날만', () => {
 	assert.equal(byline({ name: '하나', said: true, t: at }), '하나 · 대화에서 · 12월 9일');
 	assert.equal(byline({ t: at }), '12월 9일');
 	assert.equal(byline({ said: true }), '대화에서');
+	assert.equal(byline({ unknown: true }), '누가 했는지 모름');
+	assert.equal(byline({ unknown: true, t: at }), '누가 했는지 모름 · 12월 9일');
+	assert.equal(byline({}), '');
 	assert.equal(byline({ t: '' }), '');
 	assert.equal(byline(undefined), '');
 	// a day alone is that day wherever it is read
@@ -82,18 +93,52 @@ test('쓰는 말: 이름과 날, 대화에서와 날, 날만', () => {
 	assert.equal(dayOf('soon'), '');
 });
 
-test('같은 사람이 같은 날 정한 것은 한 번만 말한다', () => {
-	const morning = new Date(2026, 11, 9, 9).toISOString();
-	const evening = new Date(2026, 11, 9, 21).toISOString();
-	const next = new Date(2026, 11, 10, 9).toISOString();
-	const [a, b] = [{ name: '하나', t: morning }, { name: '하나', t: evening }];
-	assert.deepEqual(once({ bucket: a, like: b, note: b }), { bucket: a });
+const morning = new Date(2026, 11, 9, 9).toISOString();
+const evening = new Date(2026, 11, 9, 21).toISOString();
+const next = new Date(2026, 11, 10, 9).toISOString();
+const [a, b, later] = [morning, evening, next].map((t) => ({ name: '하나', t }));
+const [other, otherLater] = [morning, next].map((t) => ({ name: '둘', t }));
+
+test('모두 같은 사람이 같은 날 정했으면 맨 앞에 한 번만 말하고, 하나라도 다르면 그 아래는 모두 말한다', () => {
+	assert.deepEqual(once({ bucket: a, like: b, reasons: a, note: b }), { bucket: a });
 	assert.deepEqual(once({ like: a, note: b }), { like: a });
-	assert.deepEqual(once({ bucket: a, like: { name: '둘', t: morning }, note: { name: '하나', t: next } }), { bucket: a, like: { name: '둘', t: morning }, note: { name: '하나', t: next } });
-	// (what is not said of the bucket is not taken for said of the rest)
+	assert.deepEqual(once({ bucket: a, like: b, note: later }), { bucket: a, note: later });
+	// (a note under another's rating says whose it is, though it is the first one's)
+	assert.deepEqual(once({ bucket: a, like: other, note: b }), { bucket: a, like: other, note: b });
+	assert.deepEqual(once({ bucket: a, like: other, note: other }), { bucket: a, like: other, note: other });
+	// (what is not known of the bucket is not taken for known of the rest)
 	assert.deepEqual(once({ bucket: { t: '' }, like: a }), { bucket: { t: '' }, like: a });
-	// the note is held against what stands above it, whichever that is
-	assert.deepEqual(once({ bucket: a, like: { name: '둘', t: morning }, note: { name: '둘', t: evening } }), { bucket: a, like: { name: '둘', t: morning } });
+});
+
+test('이유는 평가한 사람과 다를 때만 말한다', () => {
+	assert.deepEqual(once({ bucket: a, like: b, reasons: other }), { bucket: a, reasons: other });
+	assert.deepEqual(once({ like: a, reasons: other, note: a }), { like: a, reasons: other, note: a });
+	// (on another day, by whoever gave the rating: no news)
+	assert.deepEqual(once({ like: other, reasons: otherLater }), { like: other });
+	assert.deepEqual(once({ bucket: a, like: other, reasons: otherLater }), { bucket: a, like: other });
+	assert.deepEqual(once({ bucket: a, like: other, reasons: later }), { bucket: a, like: other, reasons: later });
+});
+
+test('누구의 것인지 모르는 것이 위에 적힌 사람의 것으로 읽히지 않는다', () => {
+	const unknown = { unknown: true };
+	assert.deepEqual(once({ bucket: a, like: {} }), { bucket: a, like: unknown });
+	assert.deepEqual(once({ bucket: a, like: {}, reasons: {}, note: b }), { bucket: a, like: unknown, note: b });
+	assert.deepEqual(once({ bucket: a, note: { t: next } }), { bucket: a, note: { ...unknown, t: next } });
+	assert.deepEqual(once({ like: a, reasons: {} }), { like: a, reasons: unknown });
+	assert.deepEqual(once({ bucket: a, like: {}, reasons: b }), { bucket: a, like: unknown, reasons: b });
+	assert.deepEqual(once({ bucket: { said: true, t: morning }, like: {} }), { bucket: { said: true, t: morning }, like: unknown });
+	// The first of them is nobody's: it stays the first, and those under it are not put in its place.
+	assert.deepEqual(once({ like: {}, note: a }), { like: {}, note: a });
+	// Nobody is named anywhere: nothing to be taken for.
+	assert.deepEqual(once({ bucket: { t: morning }, like: { t: next }, note: {} }), { bucket: { t: morning }, like: { t: next }, note: {} });
+});
+
+test('시안의 분류를 따르는 요소는 그 분류를 정한 사람이 맨 앞이다', () => {
+	assert.deepEqual(once({ like: other, note: b }, a), { like: other, note: b });
+	assert.deepEqual(once({ like: b, reasons: other }, a), { reasons: other });
+	assert.deepEqual(once({ like: b, note: b }, a), {});
+	assert.deepEqual(once({ like: {} }, a), { like: { unknown: true } });
+	assert.deepEqual(once({}, a), {});
 });
 
 test('대화에서 받은 판정에는 모두 정한 날이 있다', () => {

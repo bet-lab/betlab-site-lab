@@ -16,7 +16,6 @@
 	import { onePress } from '#lib/board-v6/held.js';
 	import Rating from '#lib/board-v6/Rating.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { once } from '#lib/board/hands.js';
 	import By from '#lib/hub/By.svelte';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
@@ -195,7 +194,7 @@
 				{#each effects.filter((e) => e.tags.set === g.id && !isDropped(markKey(e))) as e (e.slug)}
 					{@const id = markKey(e)}
 					{@const note = store.item(id).note ?? ''}
-					{@const hands = once(store.hands(id))}
+					{@const hands = store.signed(id)}
 					<article id="e{e.n}" class="grid min-w-0 scroll-mt-[calc(var(--top-h)+12px)] content-start gap-2" data-effect={id}>
 						<div class="group/clip relative">
 							<Clip
@@ -245,6 +244,7 @@
 							{/snippet}
 						</Rating>
 						<By hand={hands.like} of="평가" class="justify-self-end" />
+						<By hand={hands.reasons} of="이유" class="justify-self-end" />
 						{#if note || writing[id]}
 							<NoteArea value={note} draftKey="item:{id}" label={`${e.n} ${e.title} 메모`} />
 						{/if}

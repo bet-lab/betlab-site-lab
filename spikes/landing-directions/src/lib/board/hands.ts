@@ -8,42 +8,51 @@ import type { Hand, Hands, ItemState } from './types.js';
 import { dayOf } from './when.js';
 
 /** The parts of an entry a person decides on, in the order they stand on a page. */
-const parts = ['bucket', 'like', 'note'] as const;
+const parts = ['bucket', 'like', 'reasons', 'note'] as const;
 
-/** Those a change decides on: reasons belong to the like (serve/who.mjs reads the history by the same rule). */
-export const partsOf = (patch: ItemPatch) => parts.filter((part) => part in patch || (part === 'like' && 'reasons' in patch));
+/** Those a change decides on (serve/who.mjs reads the history by the same rule). */
+export const partsOf = (patch: ItemPatch) => parts.filter((part) => part in patch);
 
 /**
- * The hands on what `withSeed(seeded, saved)` shows: of the bucket, the like and the note, those that are there.
- * `who`: whoever last chose each saved part, where that is known. A saved part nobody can be named for is left
- * out, but for the bucket, whose entry says itself when it was chosen.
+ * The hands on what `withSeed(seeded, saved)` shows: of the bucket, the like, its reasons and the note, those that
+ * are there. `who`: whoever last chose each saved part, where that is known. A part nobody can be named for has a
+ * hand that says so by holding nothing, but for the bucket, whose entry knows itself when it was chosen.
  */
 export function handsOf(seeded: ItemState | undefined, saved: ItemState | undefined, who: Hands = {}): Hands {
 	const shown = withSeed(seeded, saved);
 	const talk: Hand = { said: true, ...(seeded?.t && { t: seeded.t }) };
-	const hands: Hands = {
-		bucket: !shown.bucket ? undefined : saidBucket(seeded, saved) ? talk : (who.bucket ?? { t: saved?.bt ?? saved?.t }),
-		// (reasons ticked on the board under a like given in conversation: the later word on it is the board's)
-		like: !shown.like ? undefined : saved?.like === undefined && saved?.reasons === undefined ? talk : who.like,
-		note: !shown.note?.trim() ? undefined : saved?.note === undefined ? talk : who.note
+	/** Whoever saved it, or else the conversation it comes from. */
+	const of = (part: 'like' | 'reasons' | 'note') => (saved?.[part] === undefined ? talk : (who[part] ?? {}));
+	return {
+		...(shown.bucket && { bucket: saidBucket(seeded, saved) ? talk : (who.bucket ?? { t: saved?.bt ?? saved?.t }) }),
+		...(shown.like && { like: of('like') }),
+		...(shown.like && shown.reasons?.length && { reasons: of('reasons') }),
+		...(shown.note?.trim() && { note: of('note') })
 	};
-	return Object.fromEntries(Object.entries(hands).filter(([, hand]) => hand));
 }
 
-/** "하나 · 12월 9일"; "대화에서 · 12월 4일" for what was decided in conversation. Of that, what is known; '' for nothing. */
-export const byline = (hand?: Hand): string =>
-	hand ? [hand.name, hand.said && '대화에서', dayOf(hand.t)].filter(Boolean).join(' · ') : '';
+/** Whoever it was, without the day: '' where that is not known. */
+const person = (hand?: Hand): string => [hand?.name, hand?.said && '대화에서'].filter(Boolean).join(' · ');
 
-/** The hands to be said, down the parts: one that would only say again what stands above it is left out. */
-export function once(hands: Hands): Hands {
-	let above = '';
-	return Object.fromEntries(
-		parts.flatMap((part) => {
-			const hand = hands[part];
-			const line = byline(hand);
-			if (!hand || (line && line === above)) return [];
-			above = line;
-			return [[part, hand]];
-		})
-	);
+/** "하나 · 12월 9일"; "대화에서 · 12월 4일" for what was decided in conversation. Of that, what is known; '' for nothing. */
+export const byline = (hand?: Hand): string => [person(hand) || (hand?.unknown && '누가 했는지 모름'), dayOf(hand?.t)].filter(Boolean).join(' · ');
+
+/**
+ * The hands to be said, down the parts, so that nobody is taken for the hand on what they did not decide. The first
+ * part's is always there (it may say nothing), for a page puts it over the whole; `over` is one already there, as that
+ * of a study's bucket over an element that follows it. A part without one is by the same hand as all that is said above
+ * it: so a hand is left out where every line above says the same, and one nobody can be named for says so where
+ * somebody is named above it. The reasons are held to the rating they stand under alone, and to the person, not the day.
+ */
+export function once(hands: Hands, over?: Hand): Hands {
+	const above: Hand[] = over ? [over] : [];
+	const said: Hands = {};
+	for (const part of parts) {
+		const hand = hands[part];
+		if (!hand) continue;
+		if (part === 'reasons' ? person(hand) === person(hands.like) : above.length && above.every((x) => byline(x) === byline(hand))) continue;
+		said[part] = person(hand) || !above.some(person) ? hand : { ...hand, unknown: true };
+		above.push(said[part]);
+	}
+	return said;
 }

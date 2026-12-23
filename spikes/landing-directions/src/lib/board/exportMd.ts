@@ -17,7 +17,7 @@ function line(handle: string, title: string, it: ItemState, hands: Hands): strin
 	const who = once(hands);
 	const parts = [`- **${handle}** ${title}${by(who.bucket)}`];
 	if (it.like) {
-		const r = it.reasons?.length ? `(${it.reasons.join(', ')})` : '';
+		const r = it.reasons?.length ? `(${it.reasons.join(', ')}${by(who.reasons)})` : '';
 		parts.push(`${it.like > 0 ? '좋아요' : '싫어요'}${r}${by(who.like)}`);
 	}
 	if (it.note?.trim()) parts.push(`메모${by(who.note)}: ${oneLine(it.note)}`);
@@ -28,7 +28,7 @@ export function boardMarkdown(state: BoardState, item: (id: string) => ItemState
 	const out: string[] = [];
 	const date = localStamp(new Date()).slice(0, 10);
 	out.push(`# ${project.name} 보드 (${date}, rev ${state.rev})`, '');
-	out.push('[ ] 안은 바로 앞의 것을 정한 사람과 날이다. 평가와 메모에는 앞과 다를 때만 붙는다. 「대화에서」는 대화에서 정한 것을 옮겨 적은 것이다.', '');
+	out.push('[ ] 안은 바로 앞의 것을 정한 사람과 날이다. 없으면 그 줄의 앞에 적힌 사람과 날이 그대로 이어진다(평가의 이유는 사람만). 「대화에서」는 대화에서 정한 것을 옮겨 적은 것이다.', '');
 
 	const section = <T>(
 		title: string,

@@ -147,11 +147,13 @@ export type Hand = {
 	name?: string;
 	/** Decided in conversation and written down from there, not pressed on a page. */
 	said?: true;
+	/** Nobody can be named for it, and that is to be said: it stands under somebody's name (once in hands.ts). */
+	unknown?: true;
 	/** ISO time it was decided, or the day alone ("2026-12-03") where no more is known. */
 	t?: string;
 };
-/** The hands on the parts of an entry a person decides on (a like has its reasons with it). */
-export type Hands = { bucket?: Hand; like?: Hand; note?: Hand };
+/** The hands on the parts of an entry a person decides on. */
+export type Hands = { bucket?: Hand; like?: Hand; reasons?: Hand; note?: Hand };
 
 export type BoardState = {
 	v: 1;

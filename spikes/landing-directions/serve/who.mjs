@@ -44,6 +44,9 @@ const tidy = (x) =>
 		? [...x.replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, MAX_NAME).join('')
 		: '';
 
+/** Whether what came as a name is the login itself, or an address: that is not shown, so it is no name. */
+const isLogin = (name, login) => name.toLowerCase() === login.toLowerCase() || /^\S+@\S+$/.test(name);
+
 /**
  * Whoever sent a request, as its history line holds it: the address it came `from`, `by` whom where the proxy
  * says, and whether it came from a `page` (a browser names the page a change is sent from; a command, such as
@@ -51,7 +54,7 @@ const tidy = (x) =>
  */
 export function senderOf(headers, from) {
 	const [login, name] = ['tailscale-user-login', 'tailscale-user-name'].map((h) => tidy(decoded(headers[h] ?? '')));
-	return { from, ...(login && { by: { login, ...(name && { name }) } }), page: headers.origin !== undefined };
+	return { from, ...(login && { by: { login, ...(name && !isLogin(name, login) && { name }) } }), page: headers.origin !== undefined };
 }
 
 /** What `make` makes of a file's text (undefined where there is no such file, or it cannot be read), made
@@ -84,16 +87,18 @@ function kept(file, make, { own = false } = {}) {
 }
 
 /** The names of <stateDir>/people.json, as a function: how whoever sent a request (or a history line) is shown, or
- * undefined where nobody knows. What is not such a list is said in the log and taken for none. */
+ * undefined where nobody knows. What is not such a list, or an entry of it that is no name, is said in the log and
+ * left out. */
 export function namesIn(file) {
 	const names = kept(file, (text) => {
 		if (text === undefined) return new Map();
 		try {
 			const o = JSON.parse(text);
 			if (!isObj(o)) throw new Error('not a list of names');
-			const odd = Object.keys(o).filter((k) => !tidy(o[k]));
-			if (odd.length) throw new Error(`no name for ${odd.length} of its entries`);
-			return new Map(Object.entries(o).map(([k, v]) => [k, tidy(v)]));
+			const all = Object.entries(o).map(([k, v]) => [k, tidy(v)]);
+			const named = all.filter(([, name]) => name);
+			if (named.length < all.length) console.error(`board api: ${all.length - named.length} of the ${all.length} entries of ${file} are left out: no name`);
+			return new Map(named);
 		} catch (e) {
 			console.error(`board api: ${file} is left out: ${e?.message ?? e}`);
 			return new Map();
@@ -132,28 +137,18 @@ function* standing(lines, rev) {
 	for (; tip; tip = tip.before) yield tip.l;
 }
 
-/** The parts of an entry a person decides on, each with whether a change touches it, and whether the entry still
- * holds what that change put there. */
+/** The parts of an entry a person decides on, each with whether the entry still holds what a change put there. */
 const PARTS = {
-	bucket: {
-		in: (patch) => 'bucket' in patch,
-		// (an entry saved before `bt` was: its last change, if that chose the bucket)
-		holds: (item, l) => (item.bt ?? item.t) === l.t
-	},
-	like: {
-		in: (patch) => 'like' in patch || 'reasons' in patch,
-		holds: (item, { patch }) =>
-			(!('like' in patch) || patch.like === (item.like ?? 0)) &&
-			(!('reasons' in patch) || JSON.stringify(patch.reasons) === JSON.stringify(item.reasons ?? []))
-	},
-	note: {
-		in: (patch) => 'note' in patch,
-		holds: (item, { patch }) => patch.note === item.note
-	}
+	// (an entry saved before `bt` was: its last change, if that chose the bucket)
+	bucket: (item, l) => (item.bt ?? item.t) === l.t,
+	like: (item, { patch }) => patch.like === (item.like ?? 0),
+	// (a part of their own: reasons ticked under somebody's like do not make the like another's)
+	reasons: (item, { patch }) => JSON.stringify(patch.reasons) === JSON.stringify(item.reasons ?? []),
+	note: (item, { patch }) => patch.note === item.note
 };
 
 /**
- * Who decided what a board holds, out of its history: { <id>: { bucket?, like?, note? } }, each
+ * Who decided what a board holds, out of its history: { <id>: { bucket?, like?, reasons?, note? } }, each
  * { name?, said?, t }. `said`: written down by a command, not pressed on a page. Undefined where nothing is
  * known. A part whose last change is not the one the board holds (a line that was never written, a board put
  * in by hand) is left out: nobody is named for what they did not choose.
@@ -161,12 +156,12 @@ const PARTS = {
 export function whoOf(lines, { rev, items }, nameOf) {
 	const last = new Map();
 	for (const l of standing(lines, rev)) {
-		for (const part of Object.keys(PARTS)) if (PARTS[part].in(l.patch)) last.set(l.id, { [part]: l, ...last.get(l.id) });
+		for (const part of Object.keys(PARTS)) if (part in l.patch) last.set(l.id, { [part]: l, ...last.get(l.id) });
 	}
 	const who = [];
 	for (const [id, parts] of last) {
 		if (!Object.hasOwn(items, id)) continue;
-		const mine = Object.entries(parts).filter(([part, l]) => PARTS[part].holds(items[id], l));
+		const mine = Object.entries(parts).filter(([part, l]) => PARTS[part](items[id], l));
 		if (!mine.length) continue;
 		who.push([
 			id,
