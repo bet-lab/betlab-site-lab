@@ -720,6 +720,36 @@ export function boardTests(engine) {
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'one two');
 		});
 
+		it('note: the answer to its own save, come once it is brought back, leaves what a page opened since has sent', async ({ context, go, server }) => {
+			const { page, leave, comeBack } = await keptTab(context);
+			await go('?v=library&sel=e1-points:1', page);
+			const release = await holdFirstSave(page);
+			await note(page).fill('one');
+			await note(page).blur();
+			await leave();
+			const other = await context.newPage();
+			await failSaves(other);
+			await go('?v=library&sel=e1-points:1', other);
+			await failed(other);
+			const sent = other.waitForEvent('requestfailed', (r) => isSave(r) && r.postData().includes('one two'));
+			await note(other).press('End');
+			await other.keyboard.type(' two');
+			await sent;
+			await other.close({ runBeforeUnload: true });
+			await comeBack();
+			await until('it shows', async () => (await note(page).inputValue()) === 'one two');
+			await note(page).press('End');
+			await page.keyboard.type(' three');
+			// What the other page sent arrives late: after this one's own save, and before this one reads the board.
+			const late = async (r) => {
+				await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'one two' } });
+				await r.fallback();
+			};
+			await page.route(API, late, { times: 1 });
+			release();
+			await until('the server has it whole', async () => (await noteOf(server, 'e1-points:1')) === 'one two three');
+		});
+
 		it('note: one finished and emptied on a page opened since does not come back by Back, however much was written after it', async ({ context, go, server }) => {
 			const { page, leave, comeBack } = await keptTab(context);
 			await go('?v=library&sel=e1-points:1', page);

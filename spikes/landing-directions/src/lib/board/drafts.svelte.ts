@@ -253,13 +253,15 @@ export function flushDraft(key: string, fresh = false) {
 	now.done = send(key, d, t);
 }
 async function send(key: string, d: Draft, t: Target) {
-	let left = false;
+	/** The server's text it went over, once it has left. */
+	let over: string | undefined;
 	const leaves = () => {
 		const [now, to] = [current(key), target(key)];
 		// (while it stood in line the page may have been left and brought back, or another tab gone on with it)
 		if (!read || !now || !to || passed(key, d) || !fits(d, to)) return false;
-		update(key, { ...now, saved: to.value, sent: [...new Set([...now.sent, d.typed])] });
-		return (left = true);
+		over = to.value;
+		update(key, { ...now, saved: over, sent: [...new Set([...now.sent, d.typed])] });
+		return true;
 	};
 	const ok = await t.save(d.typed, leaves).catch(() => undefined);
 	const { follow } = leaving.get(key)!;
@@ -267,8 +269,13 @@ async function send(key: string, d: Draft, t: Target) {
 	const now = drafts.get(key);
 	if (now?.id === d.id && ok) dropDraft(key);
 	else if (now?.id === d.id && passed(key, d)) giveUp(key, d);
-	// (one taken up since may have other texts under way)
-	else if (left && now?.sent.includes(d.typed)) update(key, ok ? { ...now, saved: d.typed, sent: [] } : { ...now, sent: ok === false ? now.sent.filter((x) => x !== d.typed) : now.sent, failures: now.failures + 1 });
+	else if (over !== undefined && now?.sent.includes(d.typed)) {
+		// (the others it names may still arrive: another page's, and those that had no answer)
+		const sent = now.sent.filter((x) => x !== d.typed);
+		if (!ok) update(key, { ...now, sent: ok === false ? sent : now.sent, failures: now.failures + 1 });
+		// (one taken up from another page may have been typed over a later text: then the server may have either)
+		else if (now.saved === over) update(key, { ...now, saved: d.typed, sent });
+	}
 	if (!read) t.look();
 	else if (follow) flushDraft(key);
 }
