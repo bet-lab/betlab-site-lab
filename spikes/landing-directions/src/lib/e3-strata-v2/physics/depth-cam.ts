@@ -1,4 +1,4 @@
-// The camera of a photograph made from a 3D scene (the `depth` trials, `?geo=k|l`, `?ai=k|l`).
+// The camera of a photograph made from a 3D scene (`?ai=k|l|m|n`).
 // The photographs were generated from a grey render of the scene, taken by this camera, and keep its
 // edges; so a point in the scene (metres, y up) has its place on the photograph, and what is drawn
 // there stands in the photograph's own space: it recedes with it, it is finer and fainter far off, and
@@ -17,9 +17,6 @@ export type Lens = {
 	at(p: readonly number[], out?: number[]): number[];
 	/** CSS px per metre at a depth along the view */
 	scale(depth: number): number;
-	/** the ray through a box point (CSS px), as a direction in the scene */
-	ray(x: number, y: number): [number, number, number];
-	pos: V3;
 };
 
 const norm = (v: number[]) => {
@@ -44,7 +41,6 @@ export const lensOf = (cam: Cam3, crops: Record<FrameId, Crop>, view: View): Len
 	const by = view.oy - c[1] * ky;
 	const [px, py, pz] = cam.pos;
 	return {
-		pos: cam.pos,
 		at(p, out = [0, 0, 0]) {
 			const dx = p[0] - px;
 			const dy = p[1] - py;
@@ -57,12 +53,7 @@ export const lensOf = (cam: Cam3, crops: Record<FrameId, Crop>, view: View): Len
 			out[2] = z;
 			return out;
 		},
-		scale: (depth) => kx / (2 * t * Math.max(0.01, depth)),
-		ray(x, y) {
-			const sx = ((x - bx) / kx - 0.5) * 2 * t;
-			const sy = (0.5 - (y - by) / ky) * 2 * t;
-			return [f[0] + sx * r[0] + sy * u[0], f[1] + sx * r[1] + sy * u[1], f[2] + sx * r[2] + sy * u[2]];
-		}
+		scale: (depth) => kx / (2 * t * Math.max(0.01, depth))
 	};
 };
 

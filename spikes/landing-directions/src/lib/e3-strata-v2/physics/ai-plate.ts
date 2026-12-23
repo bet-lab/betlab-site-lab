@@ -1,6 +1,7 @@
-// A second plate of a photograph, read by the painters that show the same picture in another light (`?ai=s2`, `?ai=t2`)
-// or in another weather (`?prob=a`): the file fitting the box is fetched once the box is known, a larger one if the box
-// grows, and the painter is told when one is in. Until then, and if none comes, the stage's own photograph stands alone.
+// A second plate of a photograph, read by the painters that show the same picture in another light (`?ai=s2`, `?ai=t2`),
+// weather (`?prob=a`) or season (renew-one.ts): the file fitting the box is fetched once the box is known, a larger one if
+// the box grows, and the painter is told when one is in. Until then, and if none comes, the stage's own photograph stands
+// alone.
 import { ownMedia, type FrameId, type View } from '../scenes.js';
 
 export type Plate = {

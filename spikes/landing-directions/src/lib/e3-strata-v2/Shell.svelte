@@ -23,7 +23,7 @@
 	 *  Profile); the site's is left out there, so a page has one. */
 	const ownAbout = $derived(page.status < 400 && /^(research|news|people)\/[^/]+\/$/.test(at.path));
 	// The query is read in the browser: the pages are written out ahead of time, without one. It is
-	// there from the first render in the browser, so a page given a trial (`?geo=`, `?ai=`) draws
+	// there from the first render in the browser, so a page given a trial (`?ai=`, `?env=`) draws
 	// that version from its first frame.
 	let search = $state(typeof location === 'undefined' ? '' : location.search);
 	afterNavigate(() => {
@@ -43,6 +43,8 @@
 		// only between this site's own pages, and not within one (an area chosen on Publications)
 		if (!nav.to?.url.pathname.includes('/e3-strata-v2/') || nav.to.url.pathname === nav.from?.url.pathname) return;
 		return new Promise((done) => {
+			// what the browser leaves out of the picture it takes of this page (a film) puts one of its own in its place
+			document.dispatchEvent(new Event('turning'));
 			document.startViewTransition(async () => {
 				done();
 				await nav.complete;

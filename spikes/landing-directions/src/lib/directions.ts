@@ -18,7 +18,7 @@ export const directions: Direction[] = [
 	{ slug: 'e2-film-v2', round: 11, made: '2026-12-10', label: 'E2 v2', name: 'Readings painted onto the film, rebuilt', nameKo: '필름 속 사물에 읽기를 입힌다(수정판) — 장면 여섯을 새로 찍어 레이어와 고정 카메라 영상으로 나누고, 색이 앞선을 따라 사물에 닿는다', primary: 'T1 Energy' },
 	{ slug: 'e2-film-v3', round: 11, made: '2026-12-18', label: 'E2 v3', name: 'Readings painted onto the film, refined', nameKo: 'E2 v2 다듬은 판 — 화면은 E2 v2와 같고, 키보드로 볼 때와 휴대폰 메뉴의 결함을 고쳤다', primary: 'T1 Energy' },
 	{ slug: 'e3-strata', round: 11, made: '2026-12-11', label: 'E3', name: 'Strata: the photograph in layers', nameKo: '사진의 층 — 흐린 날의 건축 사진을 하늘과 건물로 갈라, 그 사이와 건물 위에서 그 분야의 계산이 움직인다', primary: 'Unknown, Untitled' },
-	{ slug: 'e3-strata-v2', round: 11, made: '2026-12-18', label: 'E3 v2', name: 'Strata: the photograph in layers, refined', nameKo: 'E3 다듬은 판 — 결함을 고치고, 엑서지의 띠와 골목의 바람 · 열을 다시 그렸다', primary: 'Unknown, Untitled' },
+	{ slug: 'e3-strata-v2', round: 11, made: '2026-12-18', label: 'E3 v2', name: 'Strata: the photograph in layers, refined', nameKo: 'E3 다듬은 판 — 결함을 고치고, 엑서지의 띠와 골목의 바람 · 열을 다시 그렸고, 재생에너지는 잘려 열리는 건물로 바꿨다', primary: 'Unknown, Untitled' },
 	// Round 10 (2026-12-09): landings for the lab site itself. All five carry the same header, the
 	// five research topics and a way into each topic page; each is built in a different language so
 	// the direction can be chosen before any detail.

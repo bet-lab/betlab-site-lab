@@ -1,5 +1,5 @@
-// What the axonometric versions (`?geo=i|j`, `?ai=i|j`) share. Their photographs are renders seen
-// along one axonometric camera, and what is drawn over them is drawn in the photograph's own pixels
+// What the axonometric versions (`?ai=i|j`) share. Their photograph is a render seen
+// along an axonometric camera, and what is drawn over it is drawn in the photograph's own pixels
 // (its wide frame, 2336 × 1752), on the same axes: a plane of the ground or a roof is a parallelogram
 // in those pixels, a vertical edge is a vertical line. The tall frame (1817 × 2272) is the wide
 // photograph scaled and moved (scenes.ts `trialPhoto`), so one transform takes a drawing to either.
@@ -9,7 +9,6 @@ export type XY = readonly [number, number];
 export type Ctx = CanvasRenderingContext2D;
 
 export const LW = 2336;
-export const LH = 1752;
 const VW = 1817;
 const VH = 2272;
 
@@ -62,23 +61,3 @@ export const poly = (ctx: Ctx, ps: readonly XY[]) => {
 /** a colour whole, to be drawn at a strength set by globalAlpha (no string made per frame) */
 export const rgb = (c: readonly number[]) => `rgb(${c[0]},${c[1]},${c[2]})`;
 export const rgba = (c: readonly number[], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-
-/**
- * The ground the renders cut away fades out below (the fg's own fade, scripts in the notes): the
- * drawings fade with it, over the same share of the wide photograph's height.
- */
-export const FADE = [0.74, 0.97] as const;
-export const fadeAt = (y: number) => 1 - ease((y / LH - FADE[0]) / (FADE[1] - FADE[0]));
-
-/** a mask that keeps what is drawn above the fade and lets it go as the ground does (destination-in) */
-export const fadeMask = (ctx: Ctx) => {
-	const g = ctx.createLinearGradient(0, FADE[0] * LH, 0, FADE[1] * LH);
-	for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(0,0,0,${(1 - ease(i / 8)).toFixed(4)})`);
-	return g;
-};
-export const applyMask = (ctx: Ctx, g: CanvasGradient) => {
-	ctx.globalCompositeOperation = 'destination-in';
-	ctx.fillStyle = g;
-	ctx.fillRect(-4 * LW, -4 * LH, 9 * LW, 9 * LH);
-	ctx.globalCompositeOperation = 'source-over';
-};

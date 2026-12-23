@@ -53,22 +53,24 @@ const keptOf = (canvas: HTMLCanvasElement) => {
 	return it;
 };
 
-/** Where each story last stood, by its name, and when (ms). */
+/** Where each story last stood, by its name, and when (ms); and which one a canvas told last, and where that stood. */
 const TOLD = new Map<string, { at: unknown; when: number }>();
-const STOOD = new WeakMap<HTMLCanvasElement, unknown>();
+const STOOD = new WeakMap<HTMLCanvasElement, { name: string; at: unknown }>();
 
 /** Where a story stands (its clock, or whatever it goes by). Kept for the canvas, so that a painter made anew on it goes on
  *  from there; and by the story's name, so that it goes on where its scene's link leads, or the way back: the same picture
  *  stands there, on a canvas of its own. */
 export const storyOf = <T>(canvas: HTMLCanvasElement, name: string) => {
 	const told = TOLD.get(name);
-	const passed = !STOOD.has(canvas) && !!told && performance.now() - told.when < NEXT * 1000;
+	const stood = STOOD.get(canvas);
+	const own = stood?.name === name;
+	const passed = !own && !!told && performance.now() - told.when < NEXT * 1000;
 	if (passed) Object.assign(keptOf(canvas), { seen: true, away: 0, rested: 0 });
 	return {
 		/** nothing, if it is told from its beginning */
-		from: (passed ? told.at : STOOD.get(canvas)) as T | undefined,
+		from: (passed ? told.at : own ? stood.at : undefined) as T | undefined,
 		keep(at: T) {
-			STOOD.set(canvas, at);
+			STOOD.set(canvas, { name, at });
 			TOLD.set(name, { at, when: performance.now() });
 		}
 	};

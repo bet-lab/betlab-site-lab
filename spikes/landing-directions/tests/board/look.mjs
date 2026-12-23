@@ -2,7 +2,7 @@
 // that opens it, a grid that stays where it is under the hand, and a key held down that counts once.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, sleep, until } from './lib.mjs';
+import { BOARD, harness, sleep, STILL, until } from './lib.mjs';
 
 const REFS = '/sites/betlab/refs/';
 const API = '**/sites/betlab/api/board';
@@ -203,6 +203,39 @@ export function lookTests(engine) {
 			const page = await go('?v=terms');
 			await find(page, '용어').fill('파티클을');
 			await page.locator('li').getByText('입자 시스템', { exact: true }).first().waitFor();
+		});
+
+		it('용어 사전: a thumbnail is a picture until it is pointed at or has the keyboard, and its recording plays while it does', async ({ context, go, record }) => {
+			const thumbs = (page) => page.getByTitle(/로 가기$/);
+			// A picture that is not on this machine leaves its plate empty, with no sign of a broken one.
+			const bare = await go('?v=terms');
+			await until('no picture is there', async () => (await thumbs(bare).locator('img').count()) === 0);
+			const page = await context.newPage();
+			await page.route('**/specs/media/**/*.jpg', (r) => r.fulfill({ path: STILL }));
+			await go('?v=terms', page);
+			// As many videos as there are thumbnails hold WebKit still for seconds when they go (at a search, or to another tab).
+			assert.ok((await thumbs(page).locator('img').count()) > 100);
+			assert.equal(await thumbs(page).locator('video').count(), 0);
+			const [one, two] = [0, 1].map((i) => thumbs(page).nth(i));
+			for (const thumb of [one, two]) record(new URL(await thumb.locator('img').getAttribute('src'), page.url()).pathname.replace(/jpg$/, 'mp4'));
+			const video = (thumb, ask) => thumb.locator('video').evaluate(ask);
+			await one.hover();
+			await until('it plays', () => video(one, (v) => !v.paused && v.currentTime > 0));
+			await two.focus();
+			await until('the one with the keyboard plays too', () => video(two, (v) => !v.paused && v.currentTime > 0));
+			await page.mouse.move(0, 0);
+			await until('the one that was left is back at its start', () => video(one, (v) => v.paused && v.currentTime === 0));
+			assert.equal(await video(two, (v) => v.paused), false);
+			await two.blur();
+			await until('so is the other', () => video(two, (v) => v.paused && v.currentTime === 0));
+			// One left before its video was there does not begin to play once it is.
+			const left = await thumbs(page).nth(2).evaluate(async (thumb) => {
+				thumb.focus();
+				thumb.blur();
+				await new Promise((done) => setTimeout(done, 200));
+				return thumb.querySelector('video').paused;
+			});
+			assert.equal(left, true);
 		});
 
 		it('찾기: on a phone the field ends with a button that empties it and gives the row back', async ({ go }) => {
