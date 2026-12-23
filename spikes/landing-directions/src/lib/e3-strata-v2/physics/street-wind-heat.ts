@@ -19,38 +19,42 @@ const MOST = 0.47;
 const [UNEVEN, ROUND_IN] = [0.3, 52];
 /** where the wind that comes in meets it, over so many metres the one goes over into the other */
 const SOFT = 14;
+/** of a way that goes on so many metres from where the first of the warm air is left: its length, each metre for as much of that
+ *  air as there is */
+const behind = (m: number) => (m <= 0 ? 0 : m < SOFT ? (m * m) / (2 * SOFT) : m - SOFT / 2);
 
 /** the mouth of the street, in cells: all lines of sight that go into it */
 const [COLS, ROWS] = [56, 136];
 type Lines = {
-	/** how far off each ends, m */
+	/** how far off each ends, m; and how much longer it is for not lying straight ahead */
 	end: Float32Array;
-	/** which way it lies, to the side and down: so much on every metre; and how much longer that makes it */
-	x: Float32Array;
-	y: Float32Array;
 	slant: Float32Array;
 	/** where round the middle of the street it runs, rad, and how much of the unevenness is there */
 	turn: Float32Array;
 	swing: Float32Array;
+	/** how fast the wind that comes in is there, of the street's: quicker in the middle than along the walls and the ground */
+	pace: Float32Array;
 };
 let lines: Lines | undefined;
 const linesOf = (): Lines => {
 	if (lines) return lines;
-	const [end, x, y, slant, turn, swing] = Array.from({ length: 6 }, () => new Float32Array(COLS * ROWS));
+	const [end, slant, turn, swing, pace] = Array.from({ length: 5 }, () => new Float32Array(COLS * ROWS));
 	for (let j = 0, at = 0; j < ROWS; j++)
 		for (let i = 0; i < COLS; i++, at++) {
-			x[at] = (((i + 0.5) / COLS) * 2 - 1) * (HALF / FRONT);
-			y[at] = ((j + 0.5) / ROWS) * (LID / FRONT) - (LID - EYE) / FRONT;
-			slant[at] = Math.hypot(1, x[at], y[at]);
-			end[at] = Math.min(END, HALF / Math.abs(x[at]), y[at] > 0 ? EYE / y[at] : (LID - EYE) / -y[at]);
+			/** which way it lies, to the side and down: so much on every metre */
+			const x = (((i + 0.5) / COLS) * 2 - 1) * (HALF / FRONT);
+			const y = ((j + 0.5) / ROWS) * (LID / FRONT) - (LID - EYE) / FRONT;
+			slant[at] = Math.hypot(1, x, y);
+			end[at] = Math.min(END, HALF / Math.abs(x), y > 0 ? EYE / y : (LID - EYE) / -y);
 			// (about half way through it)
 			const z = (FRONT + Math.min(end[at], 46)) / 2;
-			const [u, v] = [(x[at] * z) / HALF, (EYE - y[at] * z - LID / 2) / (LID / 2)];
+			const [u, v] = [(x * z) / HALF, (EYE - y * z - LID / 2) / (LID / 2)];
 			const r = Math.min(1, Math.hypot(u, v));
 			turn[at] = Math.atan2(v, u) * 2 - 3.4 * r;
 			swing[at] = UNEVEN * 4 * r * (1 - r);
+			pace[at] = 1.25 - 0.6 * Math.min(1, Math.max(Math.abs(u), Math.abs(v))) ** 2;
 		}
-	return (lines = { end, x, y, slant, turn, swing });
+	return (lines = { end, slant, turn, swing, pace });
 };
 
 export type Heat = {
@@ -67,19 +71,13 @@ export const makeHeat = (): Heat => {
 	return {
 		draw(to, wide, cx, cy, k, t, way, much) {
 			if (!small || !im || much <= 0.004) return;
-			const { end, x, y, slant, turn, swing } = linesOf();
-			const soft = Math.min(SOFT, way);
-			const z = FRONT + way;
+			const { end, slant, turn, swing, pace } = linesOf();
 			const now = (t / ROUND_IN) * 4 * Math.PI;
 			for (let at = 0; at < COLS * ROWS; at++) {
-				let long = end[at] - FRONT;
-				if (way > 0) {
-					// (the wind is quicker in the middle of the street than along the walls and the ground)
-					const slow = Math.min(1, Math.max(Math.abs(x[at] * z) / HALF, Math.abs(EYE - y[at] * z - LID / 2) / (LID / 2)));
-					const past = end[at] - (FRONT + way * (1.25 - 0.6 * slow * slow) - soft);
-					long = Math.min(long, past <= 0 ? 0 : past < soft ? (past * past) / (2 * soft) : past - soft / 2);
-				}
-				im.data[at * 4 + 3] = long > 0 ? 255 * MOST * much * (1 - Math.exp(((-long * slant[at]) / THICK) * (1 + swing[at] * Math.sin(turn[at] + now)))) : 0;
+				// so far into the street the first of it is left on this line (at first before the mouth: all of the line has it)
+				const from = way * pace[at] - SOFT;
+				const long = behind(end[at] - FRONT - from) - behind(-from);
+				im.data[at * 4 + 3] = 255 * MOST * much * (1 - Math.exp(((-long * slant[at]) / THICK) * (1 + swing[at] * Math.sin(turn[at] + now))));
 			}
 			small.putImageData(im, 0, 0);
 			const s = to.canvas.width / wide;

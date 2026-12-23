@@ -292,7 +292,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 			story.keep(clock);
 			draw();
 			heavy = Math.max(0, heavy + (performance.now() - from > HEAVY ? 1 : -1));
-			if (heavy > TIMES && good > LEAST) {
+			if (heavy >= TIMES && good > LEAST) {
 				good = Math.max(LEAST, good * FEWER);
 				heavy = 0;
 			}

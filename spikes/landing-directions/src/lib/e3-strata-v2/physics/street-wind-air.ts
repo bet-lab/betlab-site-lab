@@ -160,7 +160,8 @@ export const nozzlesOf = (): Nozzle[] => {
 	// over the left roof, and over it again further down the street, where it is seen lower: over the street and the right roof
 	for (let i = 0; i < ROOFS; i++) {
 		const stays = i % 3 === 1;
-		out.push(nozzle(true, -0.96, 0.56 + 0.4 * even(i, ROOFS, 0.5, 0), 14 + 3 * golden(i * 4), i, rankOf(i), farOf(stays ? rankOf((i / 3) | 0) : 0.4 + 0.6 * golden(i)), stays));
+		const up = 0.56 + 0.4 * even(i, ROOFS, 0.5, 0);
+		out.push(nozzle(true, -0.96, up, Math.max(14 + 3 * golden(i * 4), (ROOF + 0.4 - EYE) / up), i, rankOf(i), farOf(stays ? rankOf((i / 3) | 0) : 0.4 + 0.6 * golden(i)), stays));
 	}
 	for (let i = 0; i < LEE; i++) {
 		const up = 0.29 + 0.25 * even(i, LEE, 0.6, 1);
@@ -211,8 +212,8 @@ export const smokeAt = (n: Nozzle, t: number, age: number) => {
 	P.along = THEN[GOES_ALONG];
 	P.much *= n.dense * (1 - (0.45 + 0.45 * s0) * (1 - knot(n.knots, then))) * (1 - ease((gone - 0.65) / 0.7));
 	// the smoke of the wind across thins out once it is carried off, and that of the wind along once it is swept aside
-	if (s0 < 0.999) P.much *= 1 - ease((z - 8) / 32) * (1 - ease((s0 - 0.93) / 0.07));
-	if (s0 > 0.001) P.much *= 1 - ease((x - 2) / 12) * s0 * (1 - s);
+	if (s0 < 1) P.much *= 1 - ease((z - 8) / 32) * (1 - ease((s0 - 0.93) / 0.07));
+	if (s0 > 0) P.much *= 1 - ease((x - 2) / 12) * s0 * (1 - s);
 	// the first of the wind along to have come is seen last: it thins out toward its end, far off
 	const first = (t - n.late) % ROUND > TURNS ? n.z + NOW[ALONG] - FIRST : 0;
 	if (first > 20) P.much *= 1 - ease((s0 - 0.25) / 0.5) * ease((first - 25) / 30) * (1 - ease((first - P.z) / (0.45 * first)));

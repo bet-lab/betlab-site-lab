@@ -577,7 +577,6 @@
 		}
 	}
 
-	/* as the site's names of a link: a line under the name while it is pointed at or reached */
 	/* a title that opens says so when its row is pointed at, as in the other lists of papers (see WorkRow) */
 	a.title {
 		text-decoration: underline;
@@ -590,6 +589,7 @@
 	.row a.title:active {
 		text-decoration-color: currentColor;
 	}
+	/* as the site's names of a link: a line under the name while it is pointed at or reached */
 	.marks a:focus-visible .lname,
 	.with a:focus-visible .lname,
 	.lab-areas a:focus-visible .aname {
