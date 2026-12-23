@@ -1,6 +1,6 @@
 // What can be tested without a browser: the registration tools (scripts/board/) — the pace a recording scrolls at, the
 // pictures made from it —, the words of 찾기, the days of a round, the studies' names on 참고, the lists of scenes of the
-// 비교 tab, and the layout a page is read in.
+// 비교 tab, and the layout a page is read in; and that CI runs all of the board's tests.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -170,7 +170,16 @@ test('layout: a page is read by the media query of the study it was made from, h
 	assert.deepEqual(all.filter(pinsInDesktopUnits), ['zz', 'zz-v2', 'other', 'other-v2']);
 });
 
-const without = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0 ? false : 'no ffmpeg here';
+test('CI: each file of these tests is run on every change', () => {
+	const ci = fs.readFileSync(new URL('../../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+	const matrix = ci.match(/^ +engine: \[(.+)\]$/m)[1].split(', ');
+	const run = [...ci.matchAll(/^ +- run: pnpm test:board (.+)$/gm)].flatMap(([, names]) => (names === '${{ matrix.engine }}' ? matrix : names.split(' ')));
+	const files = fs.readdirSync(import.meta.dirname).flatMap((f) => f.match(/^(.+)\.test\.mjs$/)?.[1] ?? []);
+	assert.deepEqual(run.sort(), files.sort());
+});
+
+// (skipped on a machine without it, but never in CI)
+const without = process.env.CI || (spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0) ? false : 'no ffmpeg here';
 test('stills: each of the twelve pictures is the middle of its part of the recording', { skip: without }, async () => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'board-stills-'));
 	try {
@@ -186,7 +195,8 @@ test('stills: each of the twelve pictures is the middle of its part of the recor
 			assert.equal(shown.length, 12);
 			// (a picture's black is 0 and its white 255, a video's 16 and 235)
 			const times = [...shown].map((v) => (v * 219) / 255 / 18);
-			times.forEach((t, i) => assert.ok(Math.abs(t - (i + 0.5)) < 0.16, `${strip}, picture ${i + 1}: ${t.toFixed(2)} s`));
+			// (the last frame before the middle, which is the fifth of its second; the next would be the middle's own)
+			times.forEach((t, i) => assert.ok(Math.abs(t - (i + 0.4)) < 0.1, `${strip}, picture ${i + 1}: ${t.toFixed(2)} s`));
 		}
 		assert.ok(fs.existsSync(path.join(dir, 'clip.thumb.jpg')));
 		assert.deepEqual(fs.readdirSync(dir).filter((n) => n.startsWith('.')), []);
