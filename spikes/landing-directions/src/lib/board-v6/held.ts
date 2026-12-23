@@ -33,8 +33,8 @@ export function verdictRepeatLeft(e: KeyboardEvent) {
 		e.preventDefault();
 }
 
-/** For a button that discards or takes back, whose place another like it takes at once: a key still held from the press
- * before does not press that one too. */
+/** For a button pressed once at a time: one that goes on and off (a rating, 요청에 담기), or one that discards or takes
+ * back, whose place another like it takes at once. The key still held from the press before does not press again. */
 export function onePress(e: KeyboardEvent) {
 	if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
 }

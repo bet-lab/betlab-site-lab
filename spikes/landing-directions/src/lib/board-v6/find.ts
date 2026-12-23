@@ -50,13 +50,18 @@ function carries(before: string, particle: string) {
 	if (AFTER_VOWEL.includes(particle)) return f === 0 || (particle === '로' && f === 8);
 	return true;
 }
+/** Words of their own that only look like a word of one letter with a particle after it. */
+const LOOKALIKES = ['길이', '종이', '낮은', '가는', '나는'];
 /** The word without its particles, one taken off after another: 입자들이 → 입자들, 입자. */
 function bare(word: string): string[] {
 	const out: string[] = [];
 	for (let w = word; ; ) {
 		const p = PARTICLES.find((x) => w.length > x.length && w.endsWith(x) && carries(w[w.length - x.length - 1], x));
 		if (!p || out.length === 2) return out;
-		out.push((w = w.slice(0, -p.length)));
+		const rest = w.slice(0, -p.length);
+		// (down to one letter, 로 and 도 are as a rule the word's own: 가로, 온도)
+		if (rest.length === 1 && (p === '로' || p === '도' || LOOKALIKES.includes(w))) return out;
+		out.push((w = rest));
 	}
 }
 /** 흐르는 → 흐른 (흐른다). */
@@ -95,7 +100,7 @@ export function ask(q: string): Asked {
 			const same = own.flatMap(sameAs);
 			const all = [...new Set([...own, ...same])];
 			const known = (x: string) => same.includes(x);
-			return { parts: all.filter((x) => x.length > 1 || (x === typed && !known(x))), whole: all.filter((x) => x.length === 1 && known(x)) };
+			return { parts: all.filter((x) => x.length > 1 || (x === typed && !known(x))), whole: all.filter((x) => x.length === 1 && (known(x) || x !== typed)) };
 		});
 }
 export const finds = (asked: Asked, e: Entry) =>

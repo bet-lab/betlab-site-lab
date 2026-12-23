@@ -59,6 +59,22 @@ function saves(page) {
 	page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/api/board') && sent.push(r.postDataJSON()));
 	return sent;
 }
+/** What each of them changed, in the order they went. */
+const said = (sent) => sent.map(({ patch }) => patch.bucket ?? patch.like);
+/** What is pressed on the page and is under 24px high (with the room around it that a press takes in too). */
+const small = (page) =>
+	page.evaluate(() =>
+		[...document.querySelectorAll('a[href], button, input, textarea, [role="checkbox"], [role="slider"]')]
+			.filter((x) => x.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+			.flatMap((x) => {
+				const around = getComputedStyle(x, '::after');
+				const more = around.position === 'absolute' ? Math.max(0, -parseFloat(around.top)) + Math.max(0, -parseFloat(around.bottom)) : 0;
+				const high = Math.max(x.getBoundingClientRect().height + (more || 0), x.closest('label')?.getBoundingClientRect().height ?? 0);
+				return high && high < 23.5 ? [`${(x.innerText || x.getAttribute('aria-label') || x.tagName).trim().slice(0, 40)}: ${high.toFixed(1)}`] : [];
+			})
+	);
+/** Words without the spaces between them (a name's are of a kind that does not break). */
+const words = async (l) => (await l.innerText()).replace(/[\s\u2060]+/g, '');
 
 export function lookTests(engine) {
 	const h = harness(engine);
@@ -75,6 +91,20 @@ export function lookTests(engine) {
 			assert.ok(plain.length > 1);
 			assert.deepEqual(await found(page, '입자들이'), plain);
 			assert.deepEqual(await found(page, '파티클'), plain);
+			const window = await found(page, '창을');
+			const all = await found(page, '창');
+			assert.ok(window.length > 10 && window.every((id) => all.includes(id)), `${window.length} of ${all.length}`);
+		});
+
+		it('찾기: a text longer than an address holds is cut, also when an address brings it', async ({ go }) => {
+			const page = await go(`?v=library&q=${encodeURIComponent('가나다 '.repeat(300))}`);
+			assert.equal((await find(page, '요소').inputValue()).length, 100);
+			await until('the address is no longer', async () => (await at(page, 'q')).length <= 100);
+			await find(page, '요소').press('End');
+			await page.keyboard.type('라마바');
+			assert.equal((await find(page, '요소').inputValue()).length, 100);
+			await page.reload();
+			await page.getByText('조건에 맞는 요소가 없습니다').waitFor();
 		});
 
 		it('찾기: of two words both are there, in whatever order', async ({ go }) => {
@@ -134,6 +164,16 @@ export function lookTests(engine) {
 			await until('the keyboard has gone on', () => page.evaluate(() => document.activeElement !== document.body));
 		});
 
+		it('찾기: / is the field of the 시안 tab with no study left too', async ({ go, server }) => {
+			const page = await go('?v=studies');
+			const slugs = await page.locator('[data-study-card], [data-version-pick]').evaluateAll((l) => [...new Set(l.map((x) => x.dataset.versionPick ?? x.dataset.studyCard))]);
+			for (const slug of slugs) await put(server, slug, { bucket: 'drop' });
+			await go('?v=studies&s=e1-points', page);
+			await page.getByText('모든 시안을 버렸습니다').waitFor();
+			await page.keyboard.press('/');
+			await until('the field has the keyboard', () => find(page, '시안').evaluate((x) => x === document.activeElement));
+		});
+
 		it('찾기: the glossary goes by the same words', async ({ go }) => {
 			const page = await go('?v=terms');
 			await find(page, '용어').fill('파티클을');
@@ -153,6 +193,20 @@ export function lookTests(engine) {
 				await find(page, what).waitFor({ state: 'detached' });
 				await until('nothing is looked for', async () => (await at(page, 'q')) === null);
 				await until('the keyboard is back where it came from', () => button.evaluate((x) => x === document.activeElement));
+				// The same with nothing typed, pressed and from the keyboard.
+				const close = page.getByRole('button', { name: '찾기 닫기' });
+				for (const shut of [() => close.click(), () => close.press('Enter')]) {
+					await button.click();
+					await until('the field has the keyboard', () => find(page, what).evaluate((x) => x === document.activeElement));
+					await shut();
+					await find(page, what).waitFor({ state: 'detached' });
+					await until('the keyboard is back where it came from', () => button.evaluate((x) => x === document.activeElement));
+				}
+				// Left empty for something else, it goes by itself.
+				await button.click();
+				await until('the field has the keyboard', () => find(page, what).evaluate((x) => x === document.activeElement));
+				await page.getByRole('tab', { name: new RegExp(`^${what}`) }).focus();
+				await find(page, what).waitFor({ state: 'detached' });
 			}
 		});
 
@@ -237,6 +291,56 @@ export function lookTests(engine) {
 			await page.locator('[data-note-host]').getByText('이 브라우저에서는 복사할 수 없습니다').waitFor();
 		});
 
+		it('a study has one name: on its card, over its elements, in the live view and in 하나씩', async ({ go }) => {
+			const page = await go('?v=studies&s=e2-film');
+			const name = await words(page.locator('[data-study-panel] h2'));
+			assert.match(name, /^E2./);
+			await go('?v=library&sel=e2-film:1', page);
+			// (there with what the study is, which its card has under the name)
+			const said = `${name}—`;
+			assert.ok((await words(page.locator('[data-study-row="e2-film"]'))).startsWith(said));
+			await tile(page, 'e2-film:1').dblclick();
+			await viewer(page).locator('[data-handle]').waitFor();
+			assert.ok((await words(viewer(page))).includes(said));
+			await go('?v=triage&sel=e2-film:1', page);
+			await page.locator('[data-note-host] [data-handle]').waitFor();
+			assert.ok((await words(page.locator('[data-note-host]'))).includes(said));
+		});
+
+		// --- What is pressed ---
+		it('누르는 곳: 24px high or more, on every page', async ({ go, server }) => {
+			await put(server, 'e2-film', { bucket: 'drop' });
+			await put(server, 'e1-points:3', { bucket: 'drop' });
+			const page = await go('?v=library&sel=e1-points:3');
+			await page.route('**/refs/taste/**', (r) =>
+				r.request().url().endsWith('index.json')
+					? r.fulfill({ json: { canvases: [{ slug: 'one', title: 'One', source: 'one.example', feels: '', dir: 'one', values: [], pieces: [], updated: '' }] } })
+					: r.fulfill({ contentType: 'text/html', body: '' })
+			);
+			const sized = async (what) => assert.deepEqual(await small(page), [], what);
+			await page.locator('[data-named-line]').waitFor();
+			await sized('요소, by the address of a discarded one');
+			await tile(page, 'e1-points:1').click();
+			await page.locator('[data-note-host]').waitFor();
+			await page.keyboard.press('3');
+			await page.locator('[data-undo]').waitFor();
+			await sized('요소, one discarded');
+			for (const at of ['?v=studies&s=e2-film', '?v=compare&of=e1-points,e1-points-v3', '?v=specs', '?v=terms', '?v=dropped', '/sites/betlab/taste/']) {
+				await go(at, page);
+				await sized(at);
+			}
+			for (const [at, drop] of [[REFS, '[data-discard]'], [`${REFS}?v=effects`, '[data-drop]']]) {
+				await go(at, page);
+				await sized(at);
+				await page.locator(drop).first().click();
+				await page.locator('[data-undo]').waitFor();
+				await sized(`${at}, one discarded`);
+			}
+			await page.goto(`${server.base}/sites/betlab/brand/`);
+			await page.getByRole('heading', { name: '시안에서 보기' }).waitFor();
+			await sized('브랜드');
+		});
+
 		// --- The panel beside the elements ---
 		it('요소: the panel is there before anything is picked, and picking moves nothing', async ({ go }) => {
 			const page = await go('?v=library');
@@ -282,19 +386,26 @@ export function lookTests(engine) {
 
 		// --- 시안: the filter ---
 		it('시안: the filter picked last is there again, unless the address says otherwise', async ({ go, server }) => {
-			await put(server, 'e1-points', { bucket: 'landing' });
+			await put(server, 'e1-points', { bucket: 'undecided' });
 			const page = await go('?v=studies');
 			const kind = (k) => page.locator(`[data-kind="${k}"]`);
 			const on = (k) => until(`${k} is on`, async () => (await kind(k).getAttribute('aria-pressed')) === 'true');
-			await kind('landing').click();
-			await on('landing');
+			await kind('undecided').click();
+			await on('undecided');
 			await go('', page);
-			await on('landing');
-			await until('the address says it too', async () => (await at(page, 'only')) === 'landing');
+			await on('undecided');
+			await until('the address says it too', async () => (await at(page, 'only')) === 'undecided');
 			await go('?v=studies', page);
 			await on('all');
 			await go('?only=none', page);
 			await on('none');
+			// With nothing in it, it gives way to 모두: still the one picked last, once it has something again.
+			await put(server, 'e1-points', { bucket: null });
+			await go('', page);
+			await on('all');
+			await put(server, 'e1-points', { bucket: 'undecided' });
+			await go('', page);
+			await on('undecided');
 		});
 
 		// --- 효과 ---
@@ -344,34 +455,73 @@ export function lookTests(engine) {
 		});
 
 		// --- A key held down ---
-		it('a key held down: 좋아요 counts once, on an element and on a study', async ({ go, server }) => {
+		// (what is saved last says that nothing else was on its way: the saves go one after another)
+		it('a key held down: 좋아요, 싫어요 and 요청에 담기 count once, by their keys and on their buttons', async ({ go, server }) => {
 			const page = await go('?v=library');
-			await tile(page, 'e1-points:2').click();
 			const sent = saves(page);
-			await hold(page, '+');
-			await until('it is liked', async () => (await itemOf(server, 'e1-points:2'))?.like === 1);
-			await go('?v=studies&s=e1-points', page);
-			await page.locator('[data-study-card="e1-points"] [data-cell]').focus();
-			await hold(page, '-');
-			await until('it is disliked', async () => (await itemOf(server, 'e1-points'))?.like === -1);
-			await sleep(400);
-			assert.deepEqual(sent.map((op) => op.id), ['e1-points:2', 'e1-points']);
+			for (const [at, id, panel] of [['?v=library&sel=e1-points:2', 'e1-points:2', '[data-note-host]'], ['?v=studies&s=e1-points', 'e1-points', '[data-study-panel]']]) {
+				await go(at, page);
+				const button = (name) => page.locator(panel).getByRole('button', { name });
+				await button(/^좋아요/).waitFor();
+				sent.length = 0;
+				await hold(page, '+');
+				await until('it is liked', async () => (await itemOf(server, id))?.like === 1);
+				await button(/^싫어요/).focus();
+				await hold(page, 'Enter');
+				await until('it is disliked', async () => (await itemOf(server, id))?.like === -1);
+				await page.keyboard.press('2');
+				await until('it has its bucket', async () => (await itemOf(server, id))?.bucket === 'element');
+				assert.deepEqual(said(sent), [1, -1, 'element'], id);
+				await button(/^요청에 담기/).focus();
+				await hold(page, 'Enter');
+				await button(/^요청에 담김/).waitFor();
+				await hold(page, 'r');
+				await button(/^요청에 담기/).waitFor();
+			}
 		});
 
-		it('a key held down: 버림 on 참고 discards one', async ({ go, server }) => {
+		it('a key held down: 버림 on 참고 discards one, and a rating there counts once', async ({ go, server }) => {
 			const page = await go(REFS);
-			const dropped = async () => Object.values((await server.read()).items).filter((x) => x.bucket === 'drop').length;
+			const sent = saves(page);
+			const saved = (key, v) => until(`${key}: ${v}`, async () => Object.values((await server.read()).items).some((x) => x[key] === v));
 			await page.locator('[data-discard]').focus();
 			await hold(page, 'Enter');
-			await until('one is discarded', async () => (await dropped()) === 1);
-			await sleep(400);
-			assert.equal(await dropped(), 1);
+			await saved('bucket', 'drop');
+			await page.locator('[data-judged]').getByRole('button', { name: /^좋아요/ }).focus();
+			await hold(page, 'Enter');
+			await saved('like', 1);
+			await page.keyboard.press('-');
+			await saved('like', -1);
+			assert.deepEqual(said(sent), ['drop', 1, -1]);
 			await go(`${REFS}?v=effects`, page);
+			sent.length = 0;
 			await page.locator('[data-drop]').first().focus();
 			await hold(page, 'Enter');
-			await until('one more is discarded', async () => (await dropped()) === 2);
-			await sleep(400);
-			assert.equal(await dropped(), 2);
+			await page.locator('[data-undo]').waitFor();
+			await page.locator('[data-effect]').last().getByRole('button', { name: /좋아요/ }).focus();
+			await hold(page, 'Enter');
+			await saved('like', 1);
+			await page.locator('[data-effect]').last().getByRole('button', { name: /싫어요/ }).click();
+			await until('the last of them is saved', async () => (await server.read()).items[sent.at(-1).id]?.like === -1);
+			assert.deepEqual(said(sent), ['drop', 1, -1]);
+		});
+
+		it('참고: at either end of the strip under the stage, the arrows stay with the site', async ({ go }) => {
+			const page = await go(REFS);
+			const site = () => page.locator('[data-ref][aria-current="true"]').getAttribute('data-ref');
+			const first = await site();
+			// (not the first site: ← would have nowhere to go)
+			await page.keyboard.press('ArrowRight');
+			await until('another site', async () => (await site()) !== first);
+			const here = await site();
+			const stills = page.getByRole('group', { name: /(녹화와 화면|스크롤 화면)$/ }).getByRole('button');
+			for (const [still, key] of [[stills.last(), 'ArrowRight'], [stills.first(), 'ArrowLeft']]) {
+				await still.click();
+				await still.press(key);
+				await still.press(key);
+				assert.equal(await still.getAttribute('aria-pressed'), 'true');
+				assert.equal(await site(), here);
+			}
 		});
 
 		it('참고: a key does nothing until the marks have been read', async ({ context, server }) => {
@@ -401,6 +551,10 @@ export function lookTests(engine) {
 			await until('하나씩 is open', async () => (await at(page, 'v')) === 'triage');
 			const shown = page.locator('[data-note-host] [data-handle]');
 			await until('it is the one', async () => (await shown.innerText()).trim() === name);
+			assert.match(await query(page), /sel=e1-points:2/);
+			await go(await query(page), page);
+			await shown.waitFor();
+			assert.equal((await shown.innerText()).trim(), name);
 			assert.match(await query(page), /sel=e1-points:2/);
 		});
 	});

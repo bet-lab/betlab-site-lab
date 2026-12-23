@@ -9,6 +9,7 @@
 	import { Toggle } from '#lib/components/ui/toggle/index.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { dislikeReasons, likeReasons } from '../board/types.js';
+	import { onePress } from './held.js';
 
 	type Props = {
 		board: BoardStore;
@@ -46,6 +47,7 @@
 			{disabled}
 			class="h-8 text-[13px] data-[state=on]:border-brand data-[state=on]:bg-brand data-[state=on]:text-brand-foreground"
 			aria-keyshortcuts={hints ? '+' : undefined}
+			onkeydown={onePress}
 			bind:pressed={() => like === 1, (on) => setLike(1, on)}
 		>
 			<ThumbsUp />좋아요{#if hints}<Kbd class="ml-1 h-4 min-w-4 bg-transparent text-current opacity-60">+</Kbd>{/if}
@@ -56,6 +58,7 @@
 			{disabled}
 			class="h-8 text-[13px] data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
 			aria-keyshortcuts={hints ? '-' : undefined}
+			onkeydown={onePress}
 			bind:pressed={() => like === -1, (on) => setLike(-1, on)}
 		>
 			<ThumbsDown />싫어요{#if hints}<Kbd class="ml-1 h-4 min-w-4 bg-transparent text-current opacity-60">−</Kbd>{/if}
@@ -75,6 +78,7 @@
 				size="sm"
 				{disabled}
 				class="h-7 rounded-full px-2.5 text-xs data-[state=on]:border-brand data-[state=on]:bg-brand-soft data-[state=on]:text-brand"
+				onkeydown={onePress}
 				bind:pressed={() => reasons.includes(r), (on) => toggleReason(r, on)}>{r}</Toggle
 			>
 		{/each}

@@ -177,7 +177,7 @@
 		top: -2px;
 		translate: 0 -100%;
 		padding: 2px 6px;
-		font: 500 11px/1.3 system-ui, sans-serif;
+		font: 500 12px/1.3 system-ui, sans-serif;
 		color: #11161c;
 		background: #fff;
 		white-space: nowrap;

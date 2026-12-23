@@ -15,7 +15,8 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import type { BoardStore } from '../board/store.svelte.js';
-	import { elementById, studyBySlug } from '../board/studies.js';
+	import { saidOf } from '../board/families.js';
+	import { elementById, project, studyBySlug } from '../board/studies.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import { elementHref } from './facets.js';
@@ -198,7 +199,7 @@
 				</div>
 				<Dialog.Description class="text-[13px] leading-relaxed">{el.what}</Dialog.Description>
 				<p class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-					<span>{study?.label} · {study?.nameKo}</span>
+					<span>{study?.label} {saidOf(project, el.study)}</span>
 					<a class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap text-foreground underline-offset-2 hover:underline" href="{ROOT}{el.study}/" target="_blank" rel="noopener" data-sveltekit-reload
 						><ExternalLink class="size-3" />새 탭에서 열기</a
 					>

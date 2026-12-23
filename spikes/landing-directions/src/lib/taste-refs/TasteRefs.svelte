@@ -20,6 +20,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { BoardStore, LIMIT_MS, SLOW_MS } from '#lib/board/store.svelte.js';
+	import { onePress } from '#lib/board-v6/held.js';
 	import { requestKo, type BoardRequest } from '#lib/board/types.js';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
@@ -602,7 +603,7 @@
 				{#if dropped}
 					<p class="text-xs text-muted-foreground" role="status">
 						버렸습니다: <span class="font-mono">{dropped.name}</span>
-						{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
+						{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
 					</p>
 				{/if}
 			</div>
@@ -673,7 +674,7 @@
 									href="https://{current.source}/"
 									target="_blank"
 									rel="noreferrer"
-									class="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+									class="inline-flex min-h-6 shrink-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
 								>
 									{current.source}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
 								</a>
@@ -755,7 +756,7 @@
 						{#if elsewhere}
 							<p bind:this={elsewhereLine} class="text-xs leading-relaxed text-muted-foreground" data-ask-elsewhere>
 								<span class="font-mono">{aboutHandle}</span>에 대해 쓰던 글입니다.
-								<button type="button" class="text-foreground underline underline-offset-4" onclick={() => write({ piece: currentPiece?.id ?? WHOLE })}>
+								<button type="button" class="inline-block leading-6 text-foreground underline underline-offset-4" onclick={() => write({ piece: currentPiece?.id ?? WHOLE })}>
 									<span class="font-mono">{handle}</span>에 대한 글로 바꾸기
 								</button>
 							</p>
@@ -801,7 +802,7 @@
 							{shownDropped === tasteTarget({ canvas: current.slug }) ? '버린 캔버스입니다.' : '버린 조각입니다.'} 목록과 참고에서 빠져 있습니다.
 						{:else if dropped}
 							버렸습니다: <span class="font-mono">{dropped.name}</span>
-							{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
+							{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id, true)}>되돌리기</button>{/key}
 						{:else}
 							낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 							{#if droppedHere && !currentPiece}버린 조각 {droppedHere}개는 정리할 때까지 전체 보기에 남습니다.{/if}

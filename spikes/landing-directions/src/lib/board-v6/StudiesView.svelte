@@ -31,6 +31,8 @@
 		picked?: string;
 		/** The filter on: a bucket, 'none' for a study in none, '' for every study. */
 		kind?: string;
+		/** A filter was pressed (not one that went because nothing is left in it). */
+		onkind?: (kind: string) => void;
 		/** What is being looked for (the 요소 tab's own text): the studies without it fade as those of another filter do. */
 		q?: string;
 		onopen: (id: string) => void;
@@ -50,7 +52,7 @@
 		/** What the page says of its saves, for the foot of the sheet: the page's own line is under that. */
 		notice?: Snippet;
 	};
-	let { board, elsByStudy, picked = $bindable(''), kind = $bindable(''), q = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false, notice }: Props = $props();
+	let { board, elsByStudy, picked = $bindable(''), kind = $bindable(''), onkind, q = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false, notice }: Props = $props();
 
 	const all = familiesOf(project);
 	const bucketOf = (v: Version) => board.item(v.slug).bucket;
@@ -126,6 +128,7 @@
 	/** Another filter: the one in the panel gives way to one that matches, its own family's first. */
 	function filter(k: string) {
 		kind = k;
+		onkind?.(k);
 		if (!current || fits(current.version)) return;
 		const next = current.family.versions.findLast(fits) ?? families.find((f) => f.versions.some(fits))?.versions.findLast(fits);
 		if (next) picked = next.slug;
@@ -267,17 +270,16 @@
 		const c = commandOf(e);
 		const t = e.target as HTMLElement;
 		// (the player of a recording has keys of its own)
-		if (!c || !current || t.closest?.('video')) return;
+		if (!c || t.closest?.('video')) return;
+		if (c.k === 'help' || c.k === 'search') {
+			e.preventDefault();
+			return c.k === 'help' ? void onhelp?.() : search();
+		}
+		if (!current) return;
 		if (['bucket', 'like', 'dislike', 'clear', 'basket', 'open'].includes(c.k) && !onIt(t)) return;
 		const { family, version } = current;
 		const slug = version.slug;
 		switch (c.k) {
-			case 'help':
-				e.preventDefault();
-				return void onhelp?.();
-			case 'search':
-				e.preventDefault();
-				return search();
 			case 'move': {
 				e.preventDefault();
 				if (!c.extend) return step(c.dir);
@@ -310,6 +312,7 @@
 				void board.send({ op: 'item', id: slug, patch: { like: 0, reasons: [] } });
 				return;
 			case 'basket':
+				if (e.repeat) return;
 				return toggleBasket(slug);
 			case 'note':
 				e.preventDefault();
@@ -354,7 +357,7 @@
 		<div class="min-w-0 px-4 pb-4 max-md:px-3">
 			<div class="flex min-h-10 items-center gap-x-4">
 				{#if searching}
-					<FindField bind:q bind:el={searchEl} label="시안 찾기" class="flex-1" onblur={() => (searchOpen = false)} onclose={closeFind} />
+					<FindField bind:q bind:el={searchEl} label="시안 찾기" class="flex-1" onleave={() => (searchOpen = false)} onclose={closeFind} />
 				{:else}
 					<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 text-[13px]" role="group" aria-label="분류로 보기">
 						{#each kinds as k (k.id)}

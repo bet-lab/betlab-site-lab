@@ -12,7 +12,8 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import type { BoardStore } from '../board/store.svelte.js';
-	import { studyBySlug, type BoardEl } from '../board/studies.js';
+	import { saidOf } from '../board/families.js';
+	import { project, studyBySlug, type BoardEl } from '../board/studies.js';
 	import { unsortedKo } from '../board/types.js';
 	import { toast } from 'svelte-sonner';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
@@ -200,7 +201,7 @@
 					<h2 class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</h2>
 				</div>
 				<p class="text-[13px] leading-relaxed text-muted-foreground">{el.what}</p>
-				<p class="text-xs text-muted-foreground">{study?.label} · {study?.nameKo}</p>
+				<p class="text-xs text-muted-foreground">{study?.label} {saidOf(project, el.study)}</p>
 				<Verdict
 					{board}
 					id={el.id}

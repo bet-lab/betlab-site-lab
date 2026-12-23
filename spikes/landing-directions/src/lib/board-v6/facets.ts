@@ -186,6 +186,8 @@ export type V5View = 'studies' | 'library' | 'triage' | 'compare' | 'specs' | 't
 /** The address of an element on the board it is on. */
 export const elementHref = (id: string) => `?v=library&sel=${encodeURIComponent(id).replaceAll('%3A', ':')}`;
 
+/** What is looked for is in the address, and an address has its length: this many letters, typed or read from one. */
+export const LONGEST_FIND = 100;
 export type V5Query = { view: V5View; choice: Choice; q: string; group: string; sort: SortId; sel: string };
 export const DEFAULT_GROUP = 'style';
 
@@ -202,7 +204,7 @@ export function readV5(sp: URLSearchParams, fallback: V5View = 'studies'): V5Que
 	return {
 		view: v === 'library' || v === 'triage' || v === 'studies' || v === 'compare' || v === 'specs' || v === 'terms' || v === 'dropped' ? v : fallback,
 		choice,
-		q: sp.get('q') ?? '',
+		q: (sp.get('q') ?? '').slice(0, LONGEST_FIND),
 		group: g && groupings.some(([id]) => id === g) ? g : DEFAULT_GROUP,
 		sort: sorts.some(([id]) => id === s) ? (s as SortId) : 'board',
 		sel: sp.get('sel') ?? ''

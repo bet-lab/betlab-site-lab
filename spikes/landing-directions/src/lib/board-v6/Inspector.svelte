@@ -22,6 +22,7 @@
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import { effective, elementHref, facets, optionOf, type Choice } from './facets.js';
+	import { onePress } from './held.js';
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
@@ -145,6 +146,7 @@
 				class="h-8 text-[13px]"
 				aria-pressed={inBasket}
 				aria-keyshortcuts="R"
+				onkeydown={onePress}
 				onclick={() => toggleBasket(el.id)}
 			>
 				<Send />{inBasket ? '요청에 담김' : '요청에 담기'}<Kbd class="ml-auto">R</Kbd>

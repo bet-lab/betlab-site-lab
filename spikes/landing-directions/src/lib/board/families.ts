@@ -64,9 +64,17 @@ export function familiesOf(project: BoardProject): Family[] {
 	return f;
 }
 
-/** A study in one line, under the name the 시안 tab has it by: "E1 v3 점이 하는 일". */
+const familyOf = (project: BoardProject, slug: string) => familiesOf(project).find((f) => f.versions.some((v) => v.slug === slug));
+/** The name the 시안 tab has a study by, without its label: "점이 하는 일". */
+export const titleOf = (project: BoardProject, slug: string): string => familyOf(project, slug)?.title ?? '';
+/** That name with what an original is, or what a version changed: "점이 하는 일 — 글 면을 …". */
+export function saidOf(project: BoardProject, slug: string): string {
+	const f = familyOf(project, slug);
+	return [f?.title, f?.versions.find((v) => v.slug === slug)?.line].filter(Boolean).join(' — ');
+}
+/** A study in one line, under that name: "E1 v3 점이 하는 일". */
 export function studyName(project: BoardProject, slug: string): string {
-	const f = familiesOf(project).find((x) => x.versions.some((v) => v.slug === slug));
+	const f = familyOf(project, slug);
 	return f ? `${f.versions.find((v) => v.slug === slug)!.label} ${f.title}` : slug;
 }
 

@@ -329,12 +329,13 @@
 	function onStripKey(e: KeyboardEvent) {
 		const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
 		if (!d) return;
+		// (at either end too: the page would go on to another site)
+		e.preventDefault();
 		const strip = e.currentTarget as HTMLElement;
 		const buttons = [...strip.querySelectorAll<HTMLButtonElement>('button')];
 		const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
 		const next = buttons[(i < 0 ? 0 : i) + d];
 		if (!next) return;
-		e.preventDefault();
 		next.click();
 		next.focus();
 	}
@@ -524,7 +525,7 @@
 						{#if dropped}
 							<p class="text-xs text-muted-foreground" role="status">
 								버렸습니다: {dropped.name}
-								{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={undo}>되돌리기</button>{/key}
+								{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={undo}>되돌리기</button>{/key}
 							</p>
 						{/if}
 					</div>
@@ -681,7 +682,7 @@
 										href={current.url}
 										target="_blank"
 										rel="noreferrer"
-										class="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+										class="inline-flex min-h-6 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
 									>
 										{current.linkText ?? host(current.url)}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
 									</a>
@@ -701,7 +702,7 @@
 						{#if gone}
 							<p bind:this={goneLine} class="text-xs leading-relaxed break-keep text-muted-foreground" role="status" data-gone>
 								버린 {noun}입니다. 목록과 참고에서 빠져 있습니다.
-								<button type="button" class="ml-1 text-foreground underline underline-offset-4" onclick={bringBack} data-gone-restore>되살리기</button>
+								<button type="button" class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onclick={bringBack} data-gone-restore>되살리기</button>
 							</p>
 						{/if}
 
@@ -745,7 +746,7 @@
 							<p class="text-xs leading-relaxed text-muted-foreground" role="status">
 								{#if dropped}
 									버렸습니다: {dropped.name}
-									{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={undo}>되돌리기</button>{/key}
+									{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={undo}>되돌리기</button>{/key}
 								{:else if !gone}
 									낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 								{/if}

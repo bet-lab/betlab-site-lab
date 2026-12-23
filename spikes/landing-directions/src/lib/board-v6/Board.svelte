@@ -55,7 +55,7 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { cn } from '#lib/utils.js';
 	import { boardMarkdown } from '#lib/board/exportMd.js';
-	import { studyName } from '#lib/board/families.js';
+	import { saidOf, studyName } from '#lib/board/families.js';
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
 	import { bucketKo, unsortedKo, type Bucket } from '#lib/board/types.js';
@@ -68,6 +68,7 @@
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import FacetButton from '#lib/board-v6/FacetButton.svelte';
 	import FindField from '#lib/board-v6/FindField.svelte';
+	import { onePress } from '#lib/board-v6/held.js';
 	import Inspector from '#lib/board-v6/Inspector.svelte';
 	import LiveViewer from '#lib/board-v6/LiveViewer.svelte';
 	import RequestsPanel from '#lib/board-v6/RequestsPanel.svelte';
@@ -336,10 +337,9 @@
 
 	const sizeKey = () => `${storage.prefix}-size-${phone ? 'phone' : 'desk'}`;
 	const TAB_KEY = `${storage.prefix}-tab`;
-	/** The filter picked last on the 시안 tab, on this device. */
+	/** The filter pressed last on the 시안 tab, on this device (one that gave way to 모두, with nothing in it, is kept). */
 	const KIND_KEY = `${storage.prefix}-kind`;
-	function pickKind(k: string) {
-		studyKind = k;
+	function keepKind(k: string) {
 		try {
 			localStorage.setItem(KIND_KEY, k);
 		} catch {
@@ -643,10 +643,10 @@
 		void unsortedOnly;
 		// The queue filters on choices, so wait for the saved board (before it arrives the store holds
 		// only its starting values and the queue would list elements already sorted).
-		const loading = board.awaited;
+		if (view === 'triage' && (!ready || board.awaited)) return;
 		const entering = lastView !== 'triage';
 		lastView = view;
-		if (view !== 'triage' || !ready || loading) return;
+		if (view !== 'triage') return;
 		untrack(() => buildQueue(entering ? active : (current?.id ?? active), entering));
 	});
 	function jump(i: number) {
@@ -968,7 +968,7 @@
 				if (ids.length && !e.repeat) rate(ids, c.k === 'like' ? 1 : c.k === 'dislike' ? -1 : 0);
 				return ids.length > 0;
 			case 'basket':
-				if (ids.length) basket(ids);
+				if (ids.length && !e.repeat) basket(ids);
 				return ids.length > 0;
 			case 'note':
 				if (ids.length !== 1) return false;
@@ -1351,7 +1351,7 @@
 					{@render viewToggle()}
 					{#if phone}
 						{#if searching}
-							<FindField bind:q bind:el={searchEl} label="요소 찾기" class="flex-1" onblur={() => (searchOpen = false)} onclose={closeFind} />
+							<FindField bind:q bind:el={searchEl} label="요소 찾기" class="flex-1" onleave={() => (searchOpen = false)} onclose={closeFind} />
 						{:else}
 							<Tooltip.Root>
 								<Tooltip.Trigger>
@@ -1442,25 +1442,22 @@
 			{/if}
 			<div role="status">
 				{#if missing}
-					<p bind:this={namedLine} class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-named-line>
+					<p bind:this={namedLine} class="border-t px-4 py-0.5 text-xs leading-6 break-keep text-muted-foreground max-md:px-2" data-named-line>
 						{missing.said}: <span class="mr-1.5 text-foreground [overflow-wrap:anywhere]">{missing.names}</span>
-						{#if missing.own}<button type="button" class="mr-1.5 text-foreground underline underline-offset-4" onclick={bringBack} data-named-restore>되살리기</button>{/if}
-						{#if missing.dropped}<button type="button" class="text-foreground underline underline-offset-4" onclick={showDropped} data-named-dropped>「버린 것」에서 보기</button>{/if}
+						{#if missing.own}<button type="button" class="mr-1.5 inline-block leading-6 text-foreground underline underline-offset-4" onclick={bringBack} data-named-restore>되살리기</button>{/if}
+						{#if missing.dropped}<button type="button" class="inline-block leading-6 text-foreground underline underline-offset-4" onclick={showDropped} data-named-dropped>「버린 것」에서 보기</button>{/if}
 					</p>
 				{/if}
 				{#if line && (view === 'studies' || view === 'library' || view === 'triage')}
-					<p class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-discard-line>
+					<p class="border-t px-4 py-0.5 text-xs leading-6 break-keep text-muted-foreground max-md:px-2" data-discard-line>
 						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span> · {line.detail}</span>{/if}
 						{#key line.n}<button
 								type="button"
 								data-undo
 								aria-label="{line.name} 되돌리기"
-								class="ml-1.5 text-foreground underline underline-offset-4"
+								class="ml-1.5 inline-block leading-6 text-foreground underline underline-offset-4"
 								onclick={undoDiscard}
-								onkeydown={(e) => {
-									// the keyboard lands here once a discard leaves its button: a key still held from that press does not undo it
-									if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
-								}}>되돌리기</button
+								onkeydown={onePress}>되돌리기</button
 							>{/key}
 						<span class="ml-1.5 max-md:hidden">「버린 것」 탭에서도 되살릴 수 있습니다.</span>
 					</p>
@@ -1539,7 +1536,7 @@
 														title="이 시안의 요소 {run.items.length}개 모두 고르기"
 													>
 														<span class="shrink-0 font-semibold whitespace-nowrap tabular-nums">{st?.label}</span>
-														<span class="truncate text-muted-foreground">{st?.nameKo}</span>
+														<span class="truncate text-muted-foreground">{saidOf(project, run.study)}</span>
 														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-xs font-normal" data-study-bucket={sb}>{bucketKo[sb]}</Badge>{/if}
 														<span class="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{run.items.length}</span>
 													</button>
@@ -1620,7 +1617,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={() => studyKind, pickKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} onkind={keepKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">

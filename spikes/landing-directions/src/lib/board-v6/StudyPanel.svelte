@@ -18,6 +18,7 @@
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import { effective } from './facets.js';
+	import { onePress } from './held.js';
 	import Look from './Look.svelte';
 	import { FRAMES, REC, frameStyle, middleOf } from './strip.js';
 	import Tile from './Tile.svelte';
@@ -156,7 +157,7 @@
 		<p class="text-xs text-muted-foreground">
 			{dayKo(v.made)} · {v.round}차{#if v.about}, {v.about}{/if}
 		</p>
-		{#if basis}<p class="text-xs text-muted-foreground">바탕이 된 시안 <button type="button" class="rounded-sm text-foreground underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground" onclick={() => onpick(basis.slug)} data-basis={basis.slug}>{basis.label}</button></p>{/if}
+		{#if basis}<p class="text-xs text-muted-foreground">바탕이 된 시안 <button type="button" class="inline-block rounded-sm leading-6 text-foreground underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground" onclick={() => onpick(basis.slug)} data-basis={basis.slug}>{basis.label}</button></p>{/if}
 		{#if settled}<p class="text-xs font-medium text-brand" data-settled>정한 시안 · {dayKo(settled.on)}</p>{/if}
 		<p class="mt-1 text-[13px] leading-relaxed text-pretty">{whole(said)}</p>
 	</div>
@@ -169,7 +170,7 @@
 		</div>
 		<div class="-ml-2 flex flex-wrap">
 			{#if onspec}<Button variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground" onclick={() => onspec(v.slug)} data-spec-study={v.slug}><ScrollText />스펙</Button>{/if}
-			<Button variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground" aria-pressed={inBasket} onclick={() => toggleBasket(v.slug)}><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button>
+			<Button variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground" aria-pressed={inBasket} onkeydown={onePress} onclick={() => toggleBasket(v.slug)}><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button>
 		</div>
 	</div>
 

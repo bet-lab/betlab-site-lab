@@ -29,8 +29,5 @@ export const specs: StudySpec[] = [
 	...[...bySlug.values()].filter((f) => !onBoard.has(f.study)).map(strip)
 ];
 
-/** True when the study is on the board (a spec can be written before its study is registered). */
-export const isOnBoard = (slug: string) => onBoard.has(slug);
-
 /** Terms proposed inside study files (kept apart until they are merged into the glossary). */
 export const studyProposedTerms: Term[] = Object.values(files).flatMap((f) => f.proposedTerms ?? []);

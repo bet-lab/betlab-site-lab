@@ -23,7 +23,8 @@
 	import { commandOf } from '#lib/board-v2/model.js';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import { ask, entryOf, finds } from '#lib/board-v6/find.js';
-	import { elementById, studies, studyBySlug } from '#lib/board/studies.js';
+	import { titleOf as titleOnBoard } from '#lib/board/families.js';
+	import { elementById, project, studies, studyBySlug } from '#lib/board/studies.js';
 	import { handleOf } from '#lib/board/types.js';
 	import Clip from '#lib/specs-draft/Clip.svelte';
 	import Demo from '#lib/specs-draft/Demo.svelte';
@@ -31,7 +32,7 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { clipOf, clipSrc, studyBuilt, type ClipRec } from '#lib/specs-draft/clips.js';
-	import { isOnBoard, specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
+	import { specs, studyProposedTerms } from '#lib/specs-draft/specs.js';
 	import { termEntry } from '#lib/specs-draft/glossary.js';
 	import { terms } from '#lib/specs-draft/terms.js';
 	import { proposedTerms } from '#lib/specs-draft/terms-proposed.js';
@@ -72,7 +73,7 @@
 		return `${slug.split('-')[0].toUpperCase()}${v ? ` v${v}` : ''}`;
 	};
 	const compact = (s: string) => s.replace(/\s+/g, '');
-	const titleOf = (slug: string) => (isOnBoard(slug) ? (studyBySlug.get(slug)?.nameKo ?? slug).split(' — ')[0] : '보드에 아직 없음');
+	const titleOf = (slug: string) => titleOnBoard(project, slug) || '보드에 아직 없음';
 	const fmt = (x: number) => (Math.round(x * 100) / 100).toString();
 
 	const endOf = (s: StudySpec) => Math.max(1, ...s.sequence.map((st) => st.span?.[1] ?? 0));

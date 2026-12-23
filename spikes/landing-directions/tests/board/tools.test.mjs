@@ -1,5 +1,5 @@
 // What can be tested without a browser: the registration tools (scripts/board/) — the pace a recording scrolls at, the
-// pictures made from it — and the lists of scenes of the 비교 tab.
+// pictures made from it —, the words of 찾기, and the lists of scenes of the 비교 tab.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -34,6 +34,34 @@ test('pace: the same place of a page in two windows, though its text is longer i
 	assert.deepEqual(paceOf(first, first), even);
 	assert.deepEqual(paceOf(first, { length: 6, blocks: [[0, 4]] }), even);
 	assert.deepEqual(paceOf({ length: 0, blocks: [] }, { length: 0, blocks: [] }), even);
+});
+
+test('찾기: a word with a particle on it, also one of a single letter, and not the words that only look like one', async () => {
+	const [{ ask, entryOf, finds }] = await loadTogether('src/lib/board-v6/find.ts');
+	const found = (q, text) => finds(ask(q), entryOf({ text, names: [] }));
+	for (const [q, text] of [
+		['입자들이', '입자의 흐름'],
+		['강을', '강 위의 바람'],
+		['빛이', '낮은 빛'],
+		['눈으로', '눈 덮인 지붕'],
+		['창과', '창에 비친 하늘'],
+		['점들이', '점 하나'],
+		['파티클이', '점이 모인다'],
+		['가로', '가로와 세로'],
+		['온도', '실내 온도']
+	])
+		assert.ok(found(q, text), `${q}: ${text}`);
+	for (const [q, text] of [
+		['강을', '건강한 집'],
+		['가로', '집에 가 본다'],
+		['온도', '온 도시'],
+		['길이', '길 위의 사람'],
+		['종이', '종 하나'],
+		['낮은', '낮의 도시'],
+		['나는', '나 하나'],
+		['점도', '점 하나']
+	])
+		assert.ok(!found(q, text), `${q}: ${text}`);
 });
 
 test('scenes: each at the place the board gives it, from the top of the page down, and the one there', async () => {

@@ -62,7 +62,7 @@
 
 <div class="grid gap-6 px-4 pt-4 pb-16" data-dropped-view>
 	<p class="max-w-3xl text-xs leading-relaxed break-keep text-muted-foreground">
-		버린 시안과 요소는 시안·요소 탭과 거르개, 셈, 비교에서 빠집니다. 시안의 요소는 시안을 따라 함께 빠지고, 시안을 되살리면 함께 돌아옵니다. 시안 파일과 녹화는 대화에서 "버린 것 정리해"라고 하면 목록을 확인받고 지웁니다.
+		버린 시안과 요소는 시안·요소 탭과 필터, 셈, 비교에서 빠집니다. 시안의 요소는 시안을 따라 함께 빠지고, 시안을 되살리면 함께 돌아옵니다. 시안 파일과 녹화는 대화에서 "버린 것 정리해"라고 하면 목록을 확인받고 지웁니다.
 	</p>
 	<section class="grid gap-2" aria-labelledby="dropped-studies">
 		<h2 id="dropped-studies" class="flex items-baseline gap-2 border-b pb-2 text-[13px] font-semibold text-muted-foreground">

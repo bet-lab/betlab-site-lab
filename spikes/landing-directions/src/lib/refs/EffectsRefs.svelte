@@ -170,7 +170,7 @@
 		href={url}
 		target="_blank"
 		rel="noopener noreferrer"
-		class="inline-flex min-w-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+		class="inline-flex min-h-6 min-w-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
 		><span class="truncate">{text}</span><ArrowUpRight class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">(새 탭)</span></a
 	>
 {/snippet}
@@ -181,9 +181,9 @@
 	<!-- (under the bar wherever the page stands: the browser may have gone to the card before it was known to be discarded) -->
 	<DroppedLine class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-1 max-md:-mx-2 max-md:px-2" said={gone && !dropped ? `버린 효과입니다: ${gone.n} ${gone.title}` : ''} onback={() => gone && void restore(markKey(gone))} next={toCard} />
 	{#if dropped}
-		<p class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-2 text-xs text-muted-foreground max-md:-mx-2 max-md:px-2" role="status">
+		<p class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-1 text-xs leading-6 text-muted-foreground max-md:-mx-2 max-md:px-2" role="status">
 			버렸습니다: {dropped.name}
-			{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={() => dropped && restore(dropped.id)}>되돌리기</button>{/key}
+			{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={() => dropped && restore(dropped.id)}>되돌리기</button>{/key}
 		</p>
 	{/if}
 	{#each groups as g (g.id)}
@@ -261,14 +261,14 @@
 					<h3 class="text-sm leading-snug font-semibold text-balance"><span class="mr-1.5 font-normal text-muted-foreground tabular-nums">{c.id}</span>{c.title}</h3>
 					<p class="leading-relaxed text-pretty">{c.story}</p>
 					<p class="leading-relaxed text-pretty text-muted-foreground">{c.scroll}</p>
-					<ul class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs" aria-label="{c.title}에 쓰는 효과">
+					<ul class="flex flex-wrap gap-x-3 text-xs leading-6" aria-label="{c.title}에 쓰는 효과">
 						{#each c.uses as n (n)}
 							{@const e = byNumber.get(n)}
 							<li>
 								{#if e && isDropped(markKey(e))}
 									<span class="text-muted-foreground">{n} {e.name}</span>
 								{:else}
-									<a class="text-muted-foreground underline underline-offset-4 hover:text-foreground" href="#e{n}">{n} {e?.name}</a>
+									<a class="inline-block text-muted-foreground underline underline-offset-4 hover:text-foreground" href="#e{n}">{n} {e?.name}</a>
 								{/if}
 							</li>
 						{/each}
