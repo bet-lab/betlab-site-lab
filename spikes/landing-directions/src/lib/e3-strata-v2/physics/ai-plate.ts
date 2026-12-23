@@ -1,6 +1,6 @@
-// A second plate of a photograph, read by the painters that show the same picture in another light (`?ai=s2`,
-// `?ai=t2`): the file fitting the box is fetched once the box is known, a larger one if the box grows, and the
-// painter is told when one is in. Until then, and if none comes, the stage's own photograph stands alone.
+// A second plate of a photograph, read by the painters that show the same picture in another light (`?ai=s2`, `?ai=t2`)
+// or in another weather (`?prob=a`): the file fitting the box is fetched once the box is known, a larger one if the box
+// grows, and the painter is told when one is in. Until then, and if none comes, the stage's own photograph stands alone.
 import { ownMedia, type FrameId, type View } from '../scenes.js';
 
 export type Plate = {
@@ -10,31 +10,37 @@ export type Plate = {
 	want(view: View, dpr: number): void;
 };
 
-/** `<stem>-<part>-1200|2336.webp` in the wide frame, `<stem>-v-<part>-1080.webp` in the tall one */
-export const makePlate = (frame: FrameId, stem: string, part: string, active: () => boolean, ready: () => void): Plate => {
+/** `<stem>-<part>-1200|2336.webp` in the wide frame, `<stem>-v-<part>-1080.webp` in the tall one, and there a larger
+ *  one as well (`<stem>-v-<part>-<big>.webp`) where the photograph has it */
+export const makePlate = (frame: FrameId, stem: string, part: string, active: () => boolean, ready: () => void, big = 1080): Plate => {
 	let have: HTMLImageElement | undefined;
 	let size = 0;
 	let asked = 0;
+	const load = (need: number, least: number) => {
+		asked = need;
+		const im = new Image();
+		im.decoding = 'async';
+		im.onload = () => {
+			if (!active() || need < size || im.naturalWidth < 1) return;
+			have = im;
+			size = need;
+			ready();
+		};
+		// the smallest file in its place, if there is none yet; the larger one is asked for again at the box's next change
+		im.onerror = () => {
+			if (asked !== need) return;
+			asked = size;
+			if (need > least && !size && active()) load(least, least);
+		};
+		im.src = ownMedia(`${stem}${frame === 'V' ? '-v' : ''}-${part}-${need}.webp`);
+	};
 	return {
 		img: () => have,
 		want(view, dpr) {
 			if (typeof Image === 'undefined') return;
-			const need = frame === 'V' ? 1080 : view.dw * dpr > 1320 ? 2336 : 1200;
-			if (need <= asked) return;
-			asked = need;
-			const im = new Image();
-			im.decoding = 'async';
-			im.onload = () => {
-				if (!active() || need < size || im.naturalWidth < 1) return;
-				have = im;
-				size = need;
-				ready();
-			};
-			// asked again at the box's next change
-			im.onerror = () => {
-				if (asked === need) asked = size;
-			};
-			im.src = ownMedia(frame === 'V' ? `${stem}-v-${part}-1080.webp` : `${stem}-${part}-${need}.webp`);
+			const least = frame === 'V' ? 1080 : 1200;
+			const need = frame === 'V' ? (view.dw * dpr > 1250 ? big : least) : view.dw * dpr > 1320 ? 2336 : least;
+			if (need > asked) load(need, least);
 		}
 	};
 };

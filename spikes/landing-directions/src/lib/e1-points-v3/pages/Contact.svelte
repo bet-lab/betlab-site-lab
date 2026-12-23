@@ -190,9 +190,6 @@
 		position: sticky;
 		top: calc(var(--head) + 24px);
 		align-self: start;
-		padding: 24px 24px 26px;
-		border: 1px solid var(--rule-2);
-		background: var(--bg-2);
 	}
 	/* opened at the email row (where the button leads before the page runs: Mail's `before`), the column moves with
 	   the page: held under the head line, a column taller than a low window would leave the row below the window

@@ -90,7 +90,8 @@ export type Scene = {
 	focus: [number, number];
 	/** Where the upright composition sits in the wide photograph: x, y, width, height (0..1). */
 	upright: [number, number, number, number];
-	/** The point kept in view of that composition; its middle where a frame says nothing. */
+	/** The point of the upright composition kept in view where a window narrower than it crops it: its
+	 *  middle, unless the frame says another. */
 	uprightFocus?: [number, number];
 	/** OKLCH of the colour laid on: for the panel and the page around it. */
 	ink: { l: number; c: number; h: number };

@@ -22,6 +22,7 @@ export const say = {
 	backToNews: { en: 'All news and posts', ko: '소식 · 글 전체' },
 	pubsPanel: { en: 'Papers and writing from the lab', ko: '연구실의 논문과 글' },
 	latest: { en: 'Latest', ko: '최근' },
+	onGithub: { en: 'The lab on GitHub', ko: '연구실 GitHub' },
 	toolsPanel: { en: 'Tools the lab builds and shares as open source', ko: '연구실이 만들어 오픈소스로 공개한 도구' }
 } as const satisfies Record<string, Text>;
 

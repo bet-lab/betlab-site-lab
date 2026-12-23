@@ -28,9 +28,9 @@ export type Site = {
 	readonly trials: Partial<Record<SceneId, Trial>>;
 };
 
-/** the names a scene's trial version goes by in the address (`?geo=` renewables, `?ai=` AI; scenes.ts
- *  `Trial`), read on the landing and on the areas' pages */
-const TRIALS: Partial<Record<SceneId, string>> = { renew: 'geo', ai: 'ai' };
+/** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?geo=` renewables;
+ *  scenes.ts `Trial`), read on the landing and on the areas' pages */
+const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', renew: 'geo' };
 const KEYS = Object.values(TRIALS);
 
 const query = (q: URLSearchParams) => {
