@@ -158,7 +158,7 @@ for (const { kind, entry } of projects) {
 	boards.useProject(bp);
 	out(`${id} (${kind}) — 시안 ${studies.length}편, 요소 ${boardElements.length}개`);
 	const onBoard = new Set(studies.map((s) => s.slug));
-	for (const slug of routes) if (!onBoard.has(slug)) miss(id, slug, 'directions', `라우트(src/routes/${kind}/${id}/${slug}/)는 있는데 목록(directions)에 없어 보드에 서지 않는다`);
+	for (const slug of routes) if (!onBoard.has(slug)) miss(id, slug, 'directions', `라우트(src/routes/${kind}/${id}/${slug}/)는 있는데 목록(directions)에 없어 보드에 서지 않는다 — pnpm board:add ${id} ${slug} --what '<바뀐 점 한 줄>' <주소>`);
 	for (const s of studies) {
 		if (!/^\d{4}-\d\d-\d\d$/.test(s.made)) miss(id, s.slug, 'directions', `made(처음 지은 날)가 YYYY-MM-DD가 아니다: '${s.made}'`);
 		if (s.basis && !onBoard.has(s.basis)) miss(id, s.slug, 'directions', `basis(바탕이 된 시안) '${s.basis}'가 목록에 없다`);
