@@ -106,13 +106,13 @@ export function harness(engine) {
 			await context.route(/\/sites\/betlab\/[a-z0-9-]+\/$/, (route) =>
 				route.request().frame().parentFrame() ? route.fulfill({ contentType: 'text/html', body: STUDY }) : route.continue()
 			);
-			/** The board at a query, once it has read its state. */
+			/** The board at a query, or another page of the hub at its path, once it has read the board's state. */
 			const go = async (query = '', page) => {
 				page ??= await context.newPage();
 				const read = page.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'GET');
-				await page.goto(server.base + BOARD + query);
+				await page.goto(server.base + (query.startsWith('/') ? query : BOARD + query));
 				await read;
-				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *').first().waitFor();
+				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *, [data-hub] [role=tabpanel] *').first().waitFor();
 				return page;
 			};
 			try {
