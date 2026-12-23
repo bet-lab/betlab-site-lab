@@ -80,7 +80,7 @@ vec4 ink(inout vec2 p, vec2 cell, vec3 r) {
 	p = uFrame.xy + vec2(w.x, -w.y) * uFrame.z * near;
 	// near dots are larger and clear, far ones small and faint
 	float lit = smoothstep(0.55, 1.05, near) * 0.65 + 0.35;
-	lit *= smoothstep(0.0, uFade, p.x);
+	lit *= smoothstep(0.0, uFade, p.x) * smoothstep(0.0, 44.0, uRes.y - p.y);
 	d.c *= lit;
 	// (a dot covers what is under it: it is never darker than the night it lies on)
 	return max(d.c.r, d.c.b) < 0.02 ? vec4(0.0) : vec4(d.c + ${COVER.toFixed(2)} * vec3(0.024, 0.051, 0.086), d.a * pow(near, 1.5));
@@ -130,6 +130,7 @@ export class Play {
 	private ask = { x: 0.3, y: 0.5, tx: 0.3, ty: 0.5, on: 0, want: 0 };
 	private slip: [number, number, number] = [0, 0, 1];
 	private fine = 0.7;
+	private typed = false;
 	readonly spec: FieldSpec;
 
 	constructor(
@@ -188,7 +189,11 @@ export class Play {
 	}
 
 	size(look: Look) {
-		this.look = { band: false, fade: 1, ...look };
+		// (`band` asks for the wide composition: a picture that has become too narrow for it keeps the other one)
+		this.look = { fade: 1, ...look, band: !!look.band && look.w > look.h * 1.7 };
+	}
+	get band() {
+		return this.look.band;
 	}
 
 	/** the world's unit and half the picture's width and height in it */
@@ -198,6 +203,7 @@ export class Play {
 	}
 
 	type(t: Type) {
+		this.typed = true;
 		this.slip = t.slip;
 		this.fine = t.dot / ((window.innerWidth < 600 ? GRAIN.cell[1] : GRAIN.cell[0]) * GRAIN.fill);
 	}
@@ -225,25 +231,28 @@ export class Play {
 	/** A place on the plan of `ceit` (share of length, of width) at the field's middle height, in the picture (px): what
 	 *  the scene and the eye do to it in the GLSL. */
 	private plan(u: number, v: number): [number, number] {
-		const { w, h, band } = this.look, turn = (a: number, b: number, t: number) => [Math.cos(t) * a - Math.sin(t) * b, Math.sin(t) * a + Math.cos(t) * b];
-		const at = PLAN[band ? 'band' : 'stage'];
-		let x = (u * 2 - 1) * at.wide, [y, z] = turn(0.36, (0.5 - v) * 2 * at.deep, PLAN.open);
+		const { w, h } = this.look, turn = (a: number, b: number, t: number) => [Math.cos(t) * a - Math.sin(t) * b, Math.sin(t) * a + Math.cos(t) * b];
+		let x = (u * 2 - 1) * PLAN.wide, [y, z] = turn(0.36, (0.5 - v) * 2 * PLAN.deep, PLAN.open);
 		y += PLAN.y;
 		z += PLAN.z;
 		[x, z] = turn(x, z, PLAN.turn);
-		x -= at.left;
+		x -= PLAN.left;
 		[y, z] = turn(y, z, TIP);
 		const near = FAR / (FAR - z);
 		return [w / 2 + x * this.unit * near, h / 2 - y * this.unit * near];
 	}
 
+	/** To the tool's best moment, where it stands until it is played on. */
+	settle() {
+		this.flown = 1;
+		this.clock = [0, scenes[this.ids[this.to]].rest];
+	}
+
 	step(dt: number, calm: boolean) {
 		this.calm = calm;
-		if (calm) {
-			this.flown = 1;
-			this.clock = [0, scenes[this.ids[this.to]].rest];
-			return;
-		}
+		if (calm) return this.settle();
+		// (the references wait for their type)
+		if (!this.typed && this.ids[this.to] === 'reference-validator') return;
 		this.clock[0] += dt;
 		this.clock[1] += dt;
 		if (this.flown < 1) this.flown = Math.min(1, this.flown + (dt / FLIGHT) * (this.next >= 0 ? 2.6 : 1));

@@ -1,11 +1,14 @@
 <script lang="ts">
-	// One blog post: beside a narrow column with its date and the tool it writes about, the title, the
-	// summary and the text; its points stand across the text's side. The other posts follow at the end.
+	// One blog post. It opens with the tool it writes about, at work across the whole page; under it, beside a narrow
+	// column with the date and the tool's links, the title, the summary and the text, and its points across the text's
+	// side. The other posts follow at the end, each with its own tool.
 	import { posts, t, type Post } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { readme, repos, repoUrl } from '#lib/site/facts.js';
 	import Short from '../Short.svelte';
 	import { getSite } from '../context.js';
+	import type { SceneId } from '../tools/scenes.js';
+	import Show from '../tools/Show.svelte';
 
 	let { post }: { post: Post } = $props();
 
@@ -15,13 +18,31 @@
 	const text = $derived(readme[post.repo]);
 	const tool = $derived(repos.find((r) => r.name === post.repo));
 	const others = $derived(posts.filter((p) => p.slug !== post.slug));
+
+	/** nothing can be drawn here */
+	let flat = $state(false);
+	/** the other post under the pointer: its picture plays */
+	let over = $state('');
 </script>
+
+<!-- running text whose hyphenated words (up-to-date) stay in one piece -->
+{#snippet whole(line: string)}
+	{#each line.split(/(\S*\w-\w\S*)/) as bit, i (i)}{#if i % 2}<span class="nw">{bit}</span>{:else}{bit}{/if}{/each}
+{/snippet}
 
 <svelte:head>
 	<title>{post.title} · betlab</title>
 </svelte:head>
 
-<article class="wrap post">
+{#if !flat}
+	<div class="scene" data-sky="night">
+		{#key post.repo}
+			<Show tools={[post.repo as SceneId]} band failed={() => (flat = true)} />
+		{/key}
+	</div>
+{/if}
+
+<article class="wrap post" class:flat>
 	<p class="when"><a class="link" href={site.to('news/')} lang="en">News &amp; Blog</a><span>{day(post.date, lang)}</span></p>
 	<header>
 		<h1 lang="en">{post.title}</h1>
@@ -40,42 +61,61 @@
 	{/if}
 	<div class="body" lang="en">
 		{#each text?.body ?? [] as p (p)}
-			<p>{p}</p>
+			<p>{@render whole(p)}</p>
 		{/each}
 	</div>
 	{#if text?.points}
-		<dl lang="en" class:four={text.points.length === 4}>
+		<dl class="points" lang="en" class:four={text.points.length === 4}>
 			{#each text.points as [head, what] (head)}
 				<div>
 					<dt>{head}</dt>
-					<dd>{what}</dd>
+					<dd>{@render whole(what)}</dd>
 				</div>
 			{/each}
 		</dl>
 	{/if}
 </article>
 
-<section class="wrap more">
+<section class="wrap more" class:flat>
 	<div class="sec-head">
 		<h2 class="h-sec">{t.morePosts[lang]}</h2>
 		<a class="link" href={site.to('news/')}>{t.allPosts[lang]}</a>
 	</div>
-	<ul class="rows">
+	<ul>
 		{#each others as p (p.slug)}
-			<li>
+			<li onpointerenter={(e) => (over = e.pointerType === 'mouse' ? p.slug : '')} onpointerleave={() => (over = '')}>
+				{#if !flat}
+					<div class="small" data-sky="night"><Show tools={[p.repo as SceneId]} fade={36} quiet={over !== p.slug} /></div>
+				{/if}
 				<p class="date">{day(p.date, lang)}</p>
-				<a class="title" lang="en" href={site.to(`news/${p.slug}/`)}>{p.title}</a>
+				<a class="title" lang="en" href={site.to(`news/${p.slug}/`)}><Short text={p.title} min={16} /></a>
 			</li>
 		{/each}
 	</ul>
 </section>
 
 <style>
+	.scene,
+	.small {
+		display: none;
+	}
 	.post {
 		display: grid;
 		grid-template-columns: minmax(180px, 216px) minmax(0, 1fr);
 		column-gap: clamp(40px, 5.8vw, 112px);
 		padding-top: calc(var(--head) + clamp(44px, 6vw, 88px));
+	}
+	/* The tool at work, from under the head line and across the whole page; the title stands close under it */
+	@media (scripting: enabled) {
+		.scene {
+			display: block;
+			height: clamp(300px, 54svh, 720px);
+			margin-top: var(--head);
+			background: var(--bg);
+		}
+		.post:not(.flat) {
+			padding-top: clamp(26px, 2.8vw, 48px);
+		}
 	}
 	.when {
 		display: flex;
@@ -147,31 +187,40 @@
 		color: var(--soft);
 		text-wrap: pretty;
 	}
-	dl {
+	/* the first says what it is: a little larger, in the title's ink */
+	.body p:first-child {
+		font-size: 1.15em;
+		line-height: 1.6;
+		color: var(--ink);
+	}
+	.post .points {
 		grid-column: 2;
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 0 clamp(24px, 2.6vw, 44px);
-		margin-top: clamp(40px, 5vw, 72px);
+		margin-top: clamp(44px, 5vw, 76px);
 	}
-	dl.four {
+	.post .four {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
-	dl > div {
-		padding: 16px 0 18px;
+	.points > div {
+		padding: 18px 0 20px;
 		border-top: 1px dotted var(--rule);
 	}
-	dt {
+	.nw {
+		white-space: nowrap;
+	}
+	.points dt {
 		font-family: var(--display);
-		font-size: 19px;
+		font-size: 20px;
 		line-height: 1.3;
-		font-weight: 440;
-		letter-spacing: -0.01em;
+		font-weight: 420;
+		letter-spacing: -0.012em;
 		color: var(--ink);
 		text-wrap: balance;
 	}
-	dd {
-		margin-top: 6px;
+	.points dd {
+		margin-top: 8px;
 		font-size: 16.5px;
 		line-height: 1.58;
 		color: var(--ink-2);
@@ -180,12 +229,15 @@
 	.more {
 		padding-top: clamp(72px, 9vw, 136px);
 	}
-	.more li {
+	.more ul {
 		display: grid;
-		grid-template-columns: 168px minmax(0, 1fr);
-		gap: 6px 28px;
-		align-items: baseline;
-		padding: 18px 0;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 28px clamp(20px, 2.6vw, 44px);
+	}
+	.more li {
+		position: relative;
+		padding-top: 16px;
+		border-top: 1px dotted var(--rule);
 	}
 	.date {
 		font-size: 14.5px;
@@ -193,37 +245,57 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.title {
-		font-size: 18px;
-		font-weight: 520;
+		display: inline-block;
+		margin-top: 6px;
+		font-family: var(--display);
+		font-size: clamp(20px, 1.75vw, 26px);
+		line-height: 1.26;
+		font-weight: 400;
+		letter-spacing: -0.015em;
 		text-decoration: underline;
 		text-decoration-color: var(--rule);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
+		text-wrap: balance;
 		transition:
 			color 0.2s,
 			text-decoration-color 0.2s;
 	}
-	.title:hover {
+	/* the picture opens the post too */
+	.title::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	li:hover .title {
 		color: var(--amber);
 		text-decoration-color: var(--amber);
 	}
+	@media (scripting: enabled) {
+		.small {
+			display: block;
+			aspect-ratio: 16 / 10;
+			margin-bottom: 18px;
+			background: var(--bg);
+		}
+		.more:not(.flat) li {
+			padding-top: 0;
+			border-top: 0;
+		}
+	}
 	@media (max-width: 1240px) {
-		dl.four {
+		.post .four {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 	@media (max-width: 1000px) {
-		dl,
-		dl.four {
+		.post .points {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 	@media (max-width: 900px) {
 		.body {
 			font-size: 17.5px;
-		}
-		.more li {
-			grid-template-columns: 1fr;
 		}
 	}
 	@media (max-width: 760px) {
@@ -247,8 +319,12 @@
 			flex-direction: row;
 		}
 		.body,
-		dl {
+		.post .points {
 			grid-column: 1;
+		}
+		.more ul {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 44px;
 		}
 	}
 	/* a low window holds no part in place: what would not fit in it could not be reached */

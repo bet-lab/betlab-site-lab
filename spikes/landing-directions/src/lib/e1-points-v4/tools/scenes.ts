@@ -23,8 +23,9 @@ export type Scene = {
 /** How the plan of `ceit` lies in the world: half its width and depth, how far to the left, how it is tipped open and
  *  turned. (play.ts finds the place under the pointer with the same numbers.) */
 export const PLAN = {
-	stage: { wide: 0.77, deep: 0.68, left: 0.05 },
-	band: { wide: 1.9, deep: 0.68, left: 0 },
+	wide: 0.77,
+	deep: 0.68,
+	left: 0.05,
 	open: 0.26,
 	turn: -0.13,
 	y: -0.29,
@@ -41,7 +42,7 @@ struct Dot { vec3 w; vec3 c; float a; float m; };
 uniform vec2 uBox;
 /** where the reader's eye is */
 uniform vec3 uCam;
-/** 1 in a picture much wider than high */
+/** 1 in a picture much wider than high (TMHP, DeepTimeSeries and reference-validator have a composition for it) */
 uniform float uBand;
 float ease(float x) { x = clamp(x, 0.0, 1.0); return x * x * x * (x * (x * 6.0 - 15.0) + 10.0); }
 float step2(float a, float b, float x) { return smoothstep(a, b, x); }
@@ -65,12 +66,14 @@ uniform vec4 uCold;
 /** out of the compressor, condensing, into the valve (°C), COP over its best here */
 uniform vec4 uWarm;
 const float PUMP = 12.0;
-const vec3 LONG = vec3(0.67, -0.52, 0.0), SHORT = vec3(0.30, 0.29, -0.50);
+vec3 longSide() { return mix(vec3(0.67, -0.52, 0.0), vec3(0.56 * uBox.x, -0.42, 0.10), uBand); }
+vec3 shortSide() { return mix(vec3(0.30, 0.29, -0.50), vec3(0.34, 0.42, -0.70), uBand); }
 vec3 loopAt(float th, out vec3 along) {
-	along = normalize(-sin(th) * LONG + cos(th) * SHORT);
-	return cos(th) * LONG + sin(th) * SHORT;
+	vec3 l = longSide(), s = shortSide();
+	along = normalize(-sin(th) * l + cos(th) * s);
+	return cos(th) * l + sin(th) * s;
 }
-vec3 pumpCentre() { return vec3(mix(0.03, 0.10, uBand) * uBox.x, -0.06, 0.0); }
+vec3 pumpCentre() { return vec3(0.03 * uBox.x, mix(-0.06, -0.04, uBand), 0.0); }
 Dot heatPump(float a, float b, vec3 r, float t) {
 	Dot d;
 	float k = t / PUMP;
@@ -78,8 +81,8 @@ Dot heatPump(float a, float b, vec3 r, float t) {
 	float A1 = 0.32, A2 = 0.62;
 	if (a < A1) {
 		// the wind, in long threads: they close up round the cold end and sink a little when they have passed it
-		float s = a / A1, n = 40.0, lane = (floor(b * n) + 0.5) / n, end = centre.x - 0.68;
-		float x = mix(-uBox.x - 0.30, end + 1.25, s), at = x - end;
+		float s = a / A1, n = 40.0, lane = (floor(b * n) + 0.5) / n, end = centre.x - longSide().x - 0.01;
+		float x = mix(-uBox.x - 0.30, end + mix(1.25, 2.3, uBand), s), at = (x - end) * mix(1.0, 0.6, uBand);
 		float close = 1.0 - 0.42 * bump(at, 0.34), past = step2(-0.05, 0.25, at);
 		float l = lane * 2.0 - 1.0, wave = sin(at * 3.1 - TAU * k * 2.0 + l * 2.2) + 0.5 * sin(at * 6.3 - TAU * k * 3.0 + l * 5.0);
 		d.w = vec3(x, 0.40 + l * 0.46 * close + 0.006 * (r.y - 0.5) + 0.036 * wave - 0.16 * past * step2(0.0, 0.9, at), 0.30 * sin(lane * 23.0) * close - 0.30 * at + 0.1);
@@ -94,10 +97,10 @@ Dot heatPump(float a, float b, vec3 r, float t) {
 	if (a < A2) {
 		// the loop: a band that turns on itself
 		float q = (a - A1) / (A2 - A1), th = PI + TAU * (q - 0.08), v = b * 2.0 - 1.0;
-		vec3 p = loopAt(th, along), n0 = normalize(cross(LONG, SHORT)), side = normalize(cross(along, n0));
+		vec3 p = loopAt(th, along), n0 = normalize(cross(longSide(), shortSide())), side = normalize(cross(along, n0));
 		float roll = 0.75 + 0.55 * sin(th * 2.0 + TAU * k) ;
 		vec3 across = cos(roll) * n0 + sin(roll) * side, face = cross(along, across);
-		d.w = centre + p + across * v * 0.098;
+		d.w = centre + p + across * v * mix(0.098, 0.115, uBand);
 		float T = q < 0.30 ? mix(uCold.z, uCold.w, step2(0.06, 0.30, q)) : q < 0.42 ? mix(uCold.w, uWarm.x, step2(0.30, 0.42, q))
 			: q < 0.80 ? mix(uWarm.x, mix(uWarm.y, uWarm.z, step2(0.55, 0.80, q)), step2(0.42, 0.52, q)) : mix(uWarm.z, uCold.z, step2(0.80, 0.845, q));
 		vec3 eye = normalize(uCam - d.w);
@@ -125,7 +128,7 @@ Dot heatPump(float a, float b, vec3 r, float t) {
 		d.m = 0.0;
 		return d;
 	}
-	float n = 50.0, ring = floor(q * n), rad = 0.05 + 1.9 * pow((ring + 0.5) / n, 1.2), ph = b * TAU + ring * 0.7;
+	float n = 50.0, ring = floor(q * n), rad = 0.05 + mix(1.9, 2.5, uBand) * pow((ring + 0.5) / n, 1.2), ph = b * TAU + ring * 0.7;
 	float beat = rad * 21.0 - TAU * k * 5.0;
 	d.w = vec3(low.x + cos(ph) * rad, FLOOR + 0.026 * sin(beat) * exp(-rad * 0.9), low.z + sin(ph) * rad);
 	float near = step2(warm, 0.05, rad), slope = 0.5 + 0.5 * cos(beat + sin(ph) * 0.8);
@@ -141,25 +144,32 @@ Dot heatPump(float a, float b, vec3 r, float t) {
  *  day in blue before it has happened; then the day comes, in amber, and lies on it; and all step back by one. */
 const days = /* glsl */ `
 uniform sampler2D uDays;
-const float DAY = 3.2;
 /** the real and the forecast day at u (0 midnight … 1 midnight), 0…1 */
-vec2 dayAt(float day, float u) {
+vec2 oneDay(float day, float u) {
 	float x = clamp(u, 0.0, 1.0) * 95.0;
 	int i = int(x), j = int(mod(day, 28.0));
 	return mix(texelFetch(uDays, ivec2(i, j), 0).rg, texelFetch(uDays, ivec2(min(i + 1, 95), j), 0).rg, fract(x));
 }
+/** a row: a day, or in a wide picture that day and the two before it */
+vec2 dayAt(float day, float u) {
+	if (uBand < 0.5) return oneDay(day, u);
+	float x = clamp(u, 0.0, 0.9999) * 3.0;
+	return oneDay(day - 2.0 + floor(x), fract(x));
+}
 Dot daysScene(float a, float b, vec3 r, float t) {
 	Dot d;
-	float R = uCell < 3.0 ? 14.0 : 19.0, now = floor(t / DAY), f = t / DAY - now;
+	float DAY = mix(3.2, 4.0, uBand), R = uCell < 3.0 ? 14.0 : 19.0, now = floor(t / DAY), f = t / DAY - now;
 	// the front row is drawn with more of the dots: two lines stand in it
 	const float FRONT = 0.17;
 	float rows = (b - FRONT) / (1.0 - FRONT) * (R - 1.0), row = b < FRONT ? 0.0 : 1.0 + floor(rows), c = b < FRONT ? b / FRONT : fract(rows);
 	float back = ease((f - 0.80) / 0.20), deep = row + back;
-	float half_ = mix(0.93, 2.45, uBand), u = a, x = (u * 2.0 - 1.0) * half_;
+	float half_ = mix(0.93, 0.92 * uBox.x, uBand), u = a, x = (u * 2.0 - 1.0) * half_;
 	float gap = 0.215, z = 0.72 - deep * gap, day = now - row;
 	vec2 v = dayAt(day + 280.0, u);
 	bool crest = c < 0.42, guess = r.x < 0.44;
-	float said = step2(0.0, 0.42, f) * 1.12 - 0.04, came = step2(0.36, 0.78, f) * 1.12 - 0.04;
+	// (wide: first the two days before are drawn)
+	float open = mix(-0.05, 0.617, uBand * step2(0.0, 0.18, f));
+	float said = mix(open, 1.08, step2(0.16 * uBand, 0.42 + 0.06 * uBand, f)), came = mix(open, 1.08, step2(0.36 + 0.08 * uBand, 0.78, f));
 	float lit = 1.0, h = v.x, first = row < 0.5 ? 1.0 : 0.0, blue = 0.0;
 	if (first > 0.5) {
 		// the front row: first said, then come
@@ -169,7 +179,7 @@ Dot daysScene(float a, float b, vec3 r, float t) {
 		lit = guess ? s : g;
 		lit *= 1.0 + 1.3 * (guess ? bump(u - said, 0.03) : bump(u - came, 0.03));
 	}
-	float amp = 0.60, foot = FLOOR + 0.06, top = h * amp;
+	float amp = mix(0.60, 0.80, uBand), foot = FLOOR + mix(0.06, 0.0, uBand), top = h * amp;
 	float down = crest ? 0.0 : pow((c - 0.42) / 0.58, 1.4);
 	d.w = vec3(x, foot + top - down * (top + 0.05) + (crest && first > 0.5 ? (r.y - 0.5) * 0.008 : 0.0), z);
 	// a ridge hides what stands behind it: the sight line to a dot is held against the rows in front
@@ -260,16 +270,13 @@ vec3 medium(int s, float u, float b, vec3 r, float t, out float lum) {
 	return q;
 }
 vec3 stepAt(float s) {
-	float u = s / 4.0;
-	vec3 stage = vec3(mix(-0.68, 0.72, u), mix(0.68, -0.20, u), 0.0);
-	vec3 band = vec3(mix(-0.78, 0.78, u) * uBox.x, mix(0.34, -0.14, u), 0.0);
-	return mix(stage, band, uBand);
+	return vec3(mix(-0.68, 0.72, s / 4.0), mix(0.68, -0.20, s / 4.0), 0.0);
 }
 Dot worthScene(float a, float b, vec3 r, float t) {
 	Dot d;
 	float n = floor(a * 5.0), u = fract(a * 5.0), run = t / STEP, k = floor(run), f = run - k;
 	int s = int(mod(n + k, 5.0));
-	float go = ease((f - 0.56 - 0.16 * r.y - 0.10 * b) / 0.24), size = mix(0.265, 0.40, uBand), lum, lum2;
+	float go = ease((f - 0.56 - 0.16 * r.y - 0.10 * b) / 0.24), size = 0.265, lum, lum2;
 	vec3 q = medium(s, u, b, r, t, lum), at = stepAt(float(s));
 	float x = WORTH[s];
 	if (r.y < 0.16) {
@@ -278,7 +285,7 @@ Dot worthScene(float a, float b, vec3 r, float t) {
 		vec3 under = stepAt(to);
 		float line = (floor(u * 64.0) + 0.5) / 64.0, z = mix(-1.25, 1.05, line), way = b * 2.0 - 1.0;
 		float wave = noise(vec2(line * 31.0 + to * 9.0, t * 0.8)), wide = (0.03 + 0.09 * line) * (0.35 + 1.1 * noise(vec2(line * 57.0 - to * 4.0, t * 1.1 + 9.0)));
-		d.w = vec3(under.x * mix(1.0, 0.86, uBand) + way * wide + (wave - 0.5) * 0.09, FLOOR - 0.02, z);
+		d.w = vec3(under.x + way * wide + (wave - 0.5) * 0.09, FLOOR - 0.02, z);
 		d.c = AMBER * 1.2 * have * smoothstep(0.25, 0.65, noise(vec2(line * 41.0 + to * 3.0, t * 0.9 + 4.0))) * step2(0.0, 0.3, line) * step2(1.0, 0.55, line);
 		d.a = 0.86;
 		d.m = 0.0;
@@ -326,10 +333,8 @@ uniform vec3 uSlip;
 /** the size of its dots (1 the usual one) */
 uniform float uFine;
 uniform float uTip;
-const float PAPER = 8.0;
-const vec3 BEHIND = vec3(0.16, 0.13, -0.62);
-/** a dot of one paper, f seconds into its turn */
-void entry(int which, int n, bool rec, float f, vec3 r, out vec3 w, out vec3 c) {
+/** a dot of one paper, f seconds into its turn; its record stands behind it by "behind" */
+void entry(int which, int n, bool rec, float f, vec3 behind, vec3 r, out vec3 w, out vec3 c) {
 	vec4 q = texelFetch(uType, ivec2(n % 256, n / 256 + which * 128), 0);
 	float slip = which == 0 ? uSlip.x : uSlip.y, wide = uSlip.z;
 	float beam = f < 3.0 ? mix(-wide - 0.30, slip, ease((f - 0.3) / 1.7)) : mix(slip, wide + 0.5, ease((f - 4.1) / 1.8));
@@ -338,7 +343,7 @@ void entry(int which, int n, bool rec, float f, vec3 r, out vec3 w, out vec3 c) 
 	if (rec) {
 		bool differs = q.z > 0.5;
 		float meet = differs ? ease((f - 2.7 - 0.4 * r.x) / 0.9) : ease((beam - q.x + 0.06) / 0.17);
-		w = mix(vec3(q.xy, 0.0) + BEHIND, vec3(q.xy, 0.004), meet);
+		w = mix(vec3(q.xy, 0.0) + behind, vec3(q.xy, 0.004), meet);
 		c = mix(COOL * 0.62, differs ? mix(COOL * 1.5, WHITE, step2(4.0, 4.8, f)) : WHITE * 0.92, meet);
 		c = mix(c, COOL * 1.7, differs ? hot * (1.0 - meet) : 0.0);
 	} else {
@@ -355,19 +360,26 @@ void entry(int which, int n, bool rec, float f, vec3 r, out vec3 w, out vec3 c) 
 }
 Dot recordScene(float a, float b, vec3 r, float t) {
 	Dot d;
-	float run = t / PAPER, k = floor(run), f = (run - k) * PAPER;
-	int which = int(mod(k, 2.0)), n = int(a * uN);
+	float PAPER = mix(8.0, 9.6, uBand), run = t / PAPER, k = floor(run), f = (run - k) * PAPER;
+	// (a paper has 32768 places in the sheet; what dots there are beyond them double some)
+	int n = int(a * (uBand > 0.5 ? uN : min(uN, 32768.0))), beside = uBand > 0.5 ? (n >> 1) & 1 : 0, which = (int(mod(k, 2.0)) + beside) & 1;
 	bool rec = (n & 1) == 1;
-	entry(which, n, rec, f, r, d.w, d.c);
-	float leave = ease((f - 6.9 - 0.35 * a - 0.12 * r.x) / 0.62);
+	// (wide, two of them side by side: the light comes to the second when it has left the first)
+	float later = 1.6 * float(beside);
+	vec3 behind = vec3(0.16 + 0.24 * float(beside), 0.13, -0.62);
+	// (each of the two has half the dots: they share out its places between them)
+	n = uBand > 0.5 ? ((n >> 2) << 1) | (n & 1) : n;
+	entry(which, n, rec, f - later, behind, r, d.w, d.c);
+	float leave = ease((f - PAPER + 1.1 - 0.35 * a - 0.12 * r.x) / 0.62);
 	if (leave > 0.0) {
 		vec3 w2, c2;
-		entry(1 - which, n, rec, 0.0, r, w2, c2);
+		entry(1 - which, n, rec, 0.0, behind, r, w2, c2);
 		d.w = mix(d.w, w2, leave);
 		d.w.z += 0.45 * sin(PI * leave) * (0.4 + 0.6 * r.y);
 		d.w.y += 0.05 * sin(PI * leave) * sin(a * 9.0);
 		d.c = mix(d.c, c2, leave);
 	}
+	if (uBand > 0.5) d.w.x += (float(beside) - 0.54) * uBox.x * 0.95;
 	// it faces the reader, a little from the side
 	d.w.xz = turn(d.w.xz, mix(0.20, 0.12, uBand));
 	d.w.yz = turn(d.w.yz, -uTip);
@@ -394,7 +406,7 @@ const vec3[8] NAMES = vec3[8](vec3(1.0, 0.62, 0.30), vec3(0.36, 0.72, 0.95), vec
 	vec3(0.72, 0.56, 0.96), vec3(0.94, 0.80, 0.42), vec3(0.50, 0.58, 0.98), vec3(0.92, 0.52, 0.74));
 Dot veilScene(float a, float b, vec3 r, float t) {
 	Dot d;
-	float k = t / FLOW, wide = mix(1.16, uBox.x * 1.02, uBand), sheet = -0.30 * wide, turnY = mix(0.42, 0.20, uBand);
+	float k = t / FLOW, wide = 1.16, sheet = -0.30 * wide;
 	float A1 = 0.44, A2 = 0.63;
 	d.m = 0.8;
 	if (a < A1) {
@@ -440,7 +452,7 @@ Dot veilScene(float a, float b, vec3 r, float t) {
 		d.a = real ? 0.84 * step2(0.0, 0.05, come) : 0.76;
 	}
 	// the whole seen from the side of what comes out
-	d.w.xz = turn(d.w.xz, turnY) + vec2(-0.02, -0.15);
+	d.w.xz = turn(d.w.xz, 0.42) + vec2(-0.02, -0.15);
 	return d;
 }
 `;
@@ -465,7 +477,7 @@ float fieldAt(vec2 q, float hour) {
 Dot sensingScene(float a, float b, vec3 r, float t) {
 	Dot d;
 	float f = fract(t / SENSE) * SENSE, hour = 4.0 + f / SENSE * 10.5, spread = step2(0.7, 2.9, f) * step2(SENSE, SENSE - 1.0, f);
-	float wide = mix(${PLAN.stage.wide.toFixed(3)}, ${PLAN.band.wide.toFixed(3)}, uBand), long_ = mix(${PLAN.stage.deep.toFixed(3)}, ${PLAN.band.deep.toFixed(3)}, uBand), amp = 0.72;
+	float wide = ${PLAN.wide.toFixed(3)}, long_ = ${PLAN.deep.toFixed(3)}, amp = 0.72;
 	vec2 q = vec2(a, b);
 	// it goes from place to place and rests at each
 	float leg = f / SENSE * 4.0, n = floor(leg);
@@ -509,7 +521,7 @@ Dot sensingScene(float a, float b, vec3 r, float t) {
 	}
 	// laid open a little further than the water, so that the plan can be read
 	d.w.yz = turn(d.w.yz, ${PLAN.open.toFixed(3)}) + vec2(${PLAN.y.toFixed(3)}, ${PLAN.z.toFixed(3)});
-	d.w.xz = turn(d.w.xz, ${PLAN.turn.toFixed(3)}) - vec2(mix(${PLAN.stage.left.toFixed(3)}, ${PLAN.band.left.toFixed(3)}, uBand), 0.0);
+	d.w.xz = turn(d.w.xz, ${PLAN.turn.toFixed(3)}) - vec2(${PLAN.left.toFixed(3)}, 0.0);
 	return d;
 }
 `;

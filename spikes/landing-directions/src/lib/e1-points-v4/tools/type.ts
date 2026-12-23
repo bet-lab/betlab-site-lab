@@ -39,7 +39,7 @@ export const setType = (face: string, count: number, unit: number, halfWidth: nu
 	const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
 	if (!g) return null;
 	// the block's half width and height, and a canvas that holds it, two of its pixels to one of the page's
-	const wide = Math.min(band ? 2.3 : 0.84, halfWidth - 0.1), high = 0.86, z = 2;
+	const wide = band ? Math.min(1.3, halfWidth * 0.44) : Math.min(0.84, halfWidth - 0.1), high = 0.86, z = 2;
 	cv.width = Math.ceil(wide * 2.16 * unit * z);
 	cv.height = Math.ceil(high * 2 * unit * z);
 	const X = (px: number) => px / z / unit - wide * 1.08, Y = (px: number) => high - px / z / unit;
@@ -71,7 +71,7 @@ export const setType = (face: string, count: number, unit: number, halfWidth: nu
 		};
 		const left = wide * 0.08 * unit * z, at = (y: number) => (high - y) * unit * z;
 		const title = fit(lines, 480, wide * 2, band ? 0.2 : 0.15), venue = fit([p.venue], 460, wide * 2, band ? 0.13 : 0.098);
-		const figure = band ? 0.46 : tall ? 0.36 : 0.47, doi = fit([p.doi], 500, wide * 2, band ? 0.092 : 0.070);
+		const figure = band ? 0.52 : tall ? 0.36 : 0.47, doi = fit([p.doi], 500, wide * 2, band ? 0.092 : 0.070);
 		const start = band ? 0.66 : tall ? 0.70 : 0.62, lead = title * 1.2;
 		const under = start - lead * (lines.length - 1), venueAt = under - venue * 1.75, yearAt = venueAt - figure * 1.0, doiAt = yearAt - doi * 2.1;
 		const fixed = p.year.slice(0, -1);
