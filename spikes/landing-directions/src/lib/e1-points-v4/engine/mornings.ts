@@ -158,7 +158,8 @@ export type Lay = {
 
 export function layOf(w: number, h: number, kind: Kind): Lay {
 	const door = kind === 'door', phone = kind === 'phone', head = w <= 900 ? 56 : 64;
-	const wide = !door && w / h > 1.2, cols = wide ? 10 : 5, rows = MANY / cols;
+	// (less wide than that, ten windows to a floor would leave the nights no room beside them)
+	const wide = !door && w / h > 1.45, cols = wide ? 10 : 5, rows = MANY / cols;
 	const pad = door ? 0.07 * w : Math.min(112, Math.max(20, 0.044 * w));
 	const water = Math.round(h * (door ? 0.8 : phone ? 0.6 : 0.7));
 	const top = door ? 0.16 * h : phone ? head + 28 : head + 0.052 * h;

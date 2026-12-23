@@ -6,7 +6,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
-	import { arrived, getSite, media, PHONE, still } from './context.js';
+	import { arrived, getSite, media, PHONE, SQUARE, still } from './context.js';
 	import { say } from './copy.js';
 	import { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
@@ -237,6 +237,7 @@
 <section class="hero" data-e1v4-under data-e1v4-hero data-sky="night" {@attach scene}>
 	<picture class="poster">
 		<source media={PHONE} srcset={still(topic.id, 'tall', true)} {@attach pinned} />
+		<source media={SQUARE} srcset={still(topic.id, 'square', true)} {@attach pinned} />
 		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>

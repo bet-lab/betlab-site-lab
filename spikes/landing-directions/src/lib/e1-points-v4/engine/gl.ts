@@ -885,6 +885,7 @@ export class DotsGL {
 		gl.useProgram(pp.p);
 		gl.uniform1f(this.loc(pp, 'uWide'), d.thread);
 		gl.uniform1f(this.loc(pp, 'uFlow'), s.flow);
+		gl.uniform1f(this.loc(pp, 'uStrings'), l.strings);
 		gl.uniform1fv(this.loc(pp, 'uTemp'), s.water);
 		gl.bindVertexArray(g.strings);
 		for (const aura of [1, 0]) {

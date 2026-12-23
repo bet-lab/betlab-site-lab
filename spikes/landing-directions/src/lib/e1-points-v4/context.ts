@@ -50,12 +50,16 @@ export const PHONE = '(max-width: 559px), (max-width: 700px) and (orientation: p
 /** The areas whose page has a view of its own at its head on a wide window (places.ts `head`), and so a still of its own. */
 const HEADS: readonly TopicId[] = ['probabilistic', 'renewable', 'environment'];
 
+/** About as wide as it is high: a foldable opened, a tablet held upright. The places set themselves out anew there
+ *  (their houses closer together, a fall further to the right), so an area's head has a still of its own for it. */
+export const SQUARE = '(max-aspect-ratio: 5/4)';
+
 /**
  * The still picture of an area's place, taken from the place itself at its moment (places.ts): the small upright one,
- * the wide one, the tall one. `head`: the one for the head of the area's page.
+ * the wide one, the tall one; for the head of the area's page (`head`) also a square one.
  */
-export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) =>
-	media(`v4/${head && cut === 'wide' && HEADS.includes(id) ? 'head-' : ''}${cut}-${id}.webp`);
+export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall' | 'square', head = false) =>
+	media(`v4/${cut === 'square' || (head && cut === 'wide' && HEADS.includes(id)) ? 'head-' : ''}${cut}-${id}.webp`);
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;

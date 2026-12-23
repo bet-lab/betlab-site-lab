@@ -195,6 +195,8 @@ export type Lay = {
 	sun: [number, number, number];
 	/** how many of the ground's dots it takes (0…1) */
 	even: number;
+	/** how much of the strings shows (0…1): close together they would make a grating of the light */
+	strings: number;
 	/** the view's size against the one the numbers were set for */
 	k: number;
 };
@@ -203,13 +205,13 @@ export type Lay = {
  *  the topic's own page, where the words run right across under it). */
 export function layOf(w: number, h: number, kind: Kind, page = false): Lay {
 	const door = kind === 'door', phone = kind === 'phone', low = page && kind === 'wide', head = door ? 0 : phone ? 56 : 64;
-	const f = door ? Math.min(2.05 * w, 1.62 * h) : Math.max(0.99 * w, Math.min(phone ? 1.86 * w : 2.02 * w, 1.77 * h));
+	const f = door ? Math.min(2.05 * w, 1.36 * h) : Math.max(0.99 * w, Math.min(phone ? 1.86 * w : 2.02 * w, 1.77 * h));
 	// (a roof's top stands about a sixth of the focal length over the ground's line)
 	const line = door ? 0.42 * h : head + 0.172 * f + (phone ? 0.125 * h : low ? 0.02 * h : Math.min(56, 0.064 * h));
 	// (on an upright view its width is what counts: there is writing on either side)
 	const room = h * (door ? 1 : phone ? 0.655 : low ? 0.725 : 0.968) - line, tall = LOW + (COVER + DEPTH) * METRE, z = Math.max(4.6, (f * tall) / room, door || phone ? 0 : (f * METRE) / (0.0186 * w));
 	const px = (f * METRE) / z, top = line - 0.144 * f, k = Math.min(1.2, Math.max(0.5, px / 21));
-	return { w, h, f, shift: [0, line - h / 2], z, x: w / 2, y: line + (f * LOW) / z, px, sun: [mix(head, top, door ? 0.42 : phone ? 0.62 : 0.44), top + 0.032 * f, (door ? 15 : phone ? 19 : 27) * (door || phone ? 1 : k)], even: low ? Math.min(1, (px / 16.5) ** 2) : 1, k };
+	return { w, h, f, shift: [0, line - h / 2], z, x: w / 2, y: line + (f * LOW) / z, px, sun: [mix(head, top, door ? 0.42 : phone ? 0.62 : 0.44), top + 0.032 * f, (door ? 15 : phone ? 19 : 27) * (door || phone ? 1 : k)], even: low ? Math.min(1, (px / 16.5) ** 2) : 1, strings: door ? 0.3 : phone ? 0.65 : 1, k };
 }
 /** y of a depth under the lawn (m) */
 export const yOf = (l: Lay, metres: number) => l.y + metres * l.px;
@@ -415,6 +417,7 @@ layout(location = 0) in vec4 aPipe;
 uniform float uWide;          // width of a pipe (CSS px)
 uniform float uAura;          // 1: the light round it
 uniform float uFlow;          // how much heat is on its way: down into the ground, less than 0: up out of it
+uniform float uStrings;       // how much of the strings shows
 uniform float uTemp[7];       // the water as it comes to each ring, and as it leaves (°C)
 ${common}
 ${water}
@@ -453,7 +456,7 @@ void main() {
 		// (a string shows the warmth it stands in; what goes through it shows by itself. The ends of the outer ones give way
 		// first, for the store to be the round of light it is, not a grating)
 		float outer = length(vec2(aPipe.x / RIM, (s - 0.42) / 0.62));
-		a = mix(0.62, 1.0, 0.5 - aPipe.y / (2.0 * RIM)) * smoothstep(0.0, 0.04, s) * (1.0 - smoothstep(0.6, 1.0, s)) * (1.0 - 0.85 * smoothstep(0.55, 1.05, outer)) * mix(filling ? 0.2 : 0.35, 1.0, glowAt(warmth(length(aPipe.xy), COVER + d)));
+		a = uStrings * mix(0.62, 1.0, 0.5 - aPipe.y / (2.0 * RIM)) * smoothstep(0.0, 0.04, s) * (1.0 - smoothstep(0.6, 1.0, s)) * (1.0 - 0.85 * smoothstep(0.55, 1.05, outer)) * mix(filling ? 0.2 : 0.35, 1.0, glowAt(warmth(length(aPipe.xy), COVER + d)));
 	} else {
 		vec2 foot = toScreen(vec3(aPipe.x, GROUND, aPipe.y) - uCam);
 		float side = aPipe.w - 2.0, l;
