@@ -6,8 +6,9 @@ import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
 import type { FlowData } from './gl.js';
 import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
 import { avenue, avenueTall, type Avenue } from './avenue.js';
+import type { Mind } from './mind.js';
 import { TURNS, type Skies } from './skies.js';
-import { chartLeft, ground, heat, none, outlook, signals, SPREAD_CYCLE, SPREAD_STILL, WAVE, wire, type ChartSpec, type Look, type Net } from './work.js';
+import { chartLeft, ground, heat, none, outlook, signals, SPREAD_CYCLE, SPREAD_STILL, wire, type ChartSpec, type Look, type Net } from './work.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -83,6 +84,8 @@ export type Place = {
 	face?: string;
 	/** the place comes apart into slats, each under another sky (skies.ts) */
 	skies?: (tall: boolean) => Skies;
+	/** a building of the place comes loose and opens into a network of layers (mind.ts) */
+	mind?: Mind;
 	/** where the place has a chart that must keep clear of its words and stay whole in the window (clear.ts): the
 	 *  stage's chart, and the one at the head of the area's page */
 	clear?: { work?: Chart; head: Chart };
@@ -202,7 +205,8 @@ export const places: Place[] = [
 		plate: { file: 's2', aspect: 16 / 9, horizon: 0.685, rows: 540 },
 		mode: 2,
 		cycle: 0,
-		fill: 4 * WAVE,
+		fill: 9.5,
+		mind: { wall: [0.3333, 0.667, 0.252, 0.7236], z: 6.95, deep: 1.15, lattice: hall, low: [0.6655, 0.719], lowLit: '01101111', pent: [0.4155, 0.585, 0.2275] },
 		moment: 3.2,
 		dim: [0, 0.45, 0],
 		arrive: { ...still, focus: 6.6 },

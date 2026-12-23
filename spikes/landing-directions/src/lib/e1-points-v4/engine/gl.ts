@@ -7,6 +7,7 @@ import { cloudVert, dotFrag, flowVert, pathVert } from './shaders.js';
 import { airFrag, airVert, boxFrag, boxVert, buildingVert, endFrag, endVert, COPY, type BuildingData, type Size } from './building.js';
 import type { Copies } from './avenue.js';
 import { fallFrag, fallVert, skiesVert, SLATS, type Skies, type SkiesData, type SkiesState } from './skies.js';
+import { linkFrag, linkVert, mindVert, NODES, SEGS, type MindData, type MindState } from './mind.js';
 import { Post } from './post.js';
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -44,6 +45,8 @@ export type CloudDraw = {
 	/** a film whose frame colours the dots, and how far it does */
 	film?: WebGLTexture | null;
 	filmA?: number;
+	/** the place turns about an upright axis with what stands in it (mind.ts) */
+	spin?: MindState;
 };
 
 export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number };
@@ -117,6 +120,19 @@ export type SkiesDraw = {
 	spark: number;
 	spread: number;
 };
+export type MindGPU = GPU & { tex: WebGLTexture; strings: WebGLVertexArrayObject; links: number; data: MindData; state?: MindState };
+export type MindDraw = {
+	/** a dot's diameter and the size of a cell of the picture's grain (CSS px) */
+	dot: number;
+	cell: number;
+	/** the lens (CSS px) */
+	f: number;
+	gain: number;
+	alpha: number;
+	rim: number;
+	/** width of a link (CSS px) */
+	thread: number;
+};
 export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number; period: number; gap: number; all: number };
 
 type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
@@ -160,6 +176,8 @@ export class DotsGL {
 	private endP: Prog | null = null;
 	private skyP: Prog | null = null;
 	private fallP: Prog | null = null;
+	private mindP: Prog | null = null;
+	private linkP: Prog | null = null;
 	/** the light of the picture; null where the browser has no buffer brighter than white */
 	private post: Post | null;
 	private owned = new Set<GPU>();
@@ -502,6 +520,78 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 	}
 
+	/** The building that thinks ahead: its dots, its links, and a texture that says what each node holds. */
+	uploadMind(d: MindData): MindGPU {
+		const gl = this.gl;
+		this.mindP ??= compile(gl, mindVert, dotFrag);
+		this.linkP ??= compile(gl, linkVert, linkFrag);
+		const vao = gl.createVertexArray(), strings = gl.createVertexArray(), tex = gl.createTexture();
+		if (!vao || !strings || !tex) throw new Error('vao');
+		const put = (data: ArrayBufferView, loc: number, bytes: boolean, each: number) => {
+			const b = this.attr(data, gl.STATIC_DRAW);
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, 4, bytes ? gl.UNSIGNED_BYTE : gl.FLOAT, bytes, 0, 0);
+			gl.vertexAttribDivisor(loc, each);
+			return b;
+		};
+		gl.bindVertexArray(vao);
+		const bufs = [put(d.pos, 0, false, 0), put(d.aux, 1, false, 0), put(d.lit, 2, true, 0), put(d.dark, 3, true, 0)];
+		gl.bindVertexArray(strings);
+		bufs.push(put(d.a, 0, false, 1), put(d.b, 1, false, 1));
+		gl.bindVertexArray(null);
+		gl.bindTexture(gl.TEXTURE_2D, tex);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, NODES, 1, 0, gl.RGBA, gl.FLOAT, null);
+		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+		const g: MindGPU = { vao, strings, bufs, tex, count: d.count, links: d.links, data: d };
+		this.owned.add(g);
+		return g;
+	}
+
+	drawMind(g: MindGPU, s: MindState, d: MindDraw) {
+		const mp = this.mindP, lp = this.linkP;
+		if (!mp || !lp || d.alpha <= 0.002) return;
+		const gl = this.gl;
+		gl.activeTexture(gl.TEXTURE0);
+		gl.bindTexture(gl.TEXTURE_2D, g.tex);
+		gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NODES, 1, gl.RGBA, gl.FLOAT, s.nodes);
+		for (const pr of [mp, lp]) {
+			gl.useProgram(pr.p);
+			gl.uniform1i(this.loc(pr, 'uNodes'), 0);
+			gl.uniform4fv(this.loc(pr, 'uPlate[0]'), s.plates);
+			gl.uniform4fv(this.loc(pr, 'uLean[0]'), s.leans);
+			gl.uniform1f(this.loc(pr, 'uMid'), (g.data.size[1] + g.data.size[2]) / 2);
+			gl.uniform1f(this.loc(pr, 'uSink'), s.sink);
+			gl.uniform1f(this.loc(pr, 'uOpen'), s.open);
+			gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
+		}
+		gl.uniform1f(this.loc(lp, 'uWave'), s.wave);
+		gl.uniform1f(this.loc(lp, 'uTrail'), s.trail);
+		gl.uniform1f(this.loc(lp, 'uWide'), d.thread);
+		gl.useProgram(mp.p);
+		gl.uniform1fv(this.loc(mp, 'uLight[0]'), s.light);
+		gl.uniform1f(this.loc(mp, 'uDot'), d.dot);
+		gl.uniform1f(this.loc(mp, 'uZr'), (d.f * g.data.step) / d.cell);
+		gl.uniform1f(this.loc(mp, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(mp, 'uLoose'), s.loose);
+		gl.uniform1f(this.loc(mp, 'uFocus'), s.plates[3]);
+		gl.uniform1f(this.loc(mp, 'uAperture'), 0.004);
+		gl.uniform1f(this.loc(mp, 'uAdd'), 1);
+		gl.uniform1f(this.loc(mp, 'uRim'), d.rim);
+		for (const m of [1, 0]) {
+			gl.useProgram(mp.p);
+			gl.uniform1f(this.loc(mp, 'uMirror'), m);
+			gl.bindVertexArray(g.vao);
+			gl.drawArrays(gl.POINTS, 0, g.count);
+			gl.useProgram(lp.p);
+			gl.uniform1f(this.loc(lp, 'uMirror'), m);
+			gl.bindVertexArray(g.strings);
+			gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEGS + 1) * 2, g.links);
+		}
+		gl.bindVertexArray(null);
+		gl.bindTexture(gl.TEXTURE_2D, null);
+	}
+
 	release(g: GPU) {
 		if (!this.owned.has(g)) return;
 		this.owned.delete(g);
@@ -511,6 +601,7 @@ export class DotsGL {
 		if ('tex' in g) gl.deleteTexture((g as PathGPU).tex);
 		if ('box' in g) gl.deleteVertexArray((g as BuildingGPU).box);
 		if ('none' in g) gl.deleteVertexArray((g as SkiesGPU).none);
+		if ('strings' in g) gl.deleteVertexArray((g as MindGPU).strings);
 	}
 
 	begin(time: number) {
@@ -539,7 +630,7 @@ export class DotsGL {
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.flowP, this.pathP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP]) {
+		for (const pr of [this.cloudP, this.flowP, this.pathP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP]) {
 			if (!pr) continue;
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
@@ -576,6 +667,11 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
 		gl.uniform1f(this.loc(pr, 'uDepth'), d.depth);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+		if (d.spin) {
+			const [cos, sin, x, z] = d.spin.plates;
+			gl.uniform4f(this.loc(pr, 'uSpin'), cos, sin, d.spin.face, 1);
+			gl.uniform3f(this.loc(pr, 'uSpinTo'), x, z, d.spin.sink);
+		} else gl.uniform4f(this.loc(pr, 'uSpin'), 1, 0, 0, 0);
 		const film = d.film && (d.filmA ?? 0) > 0 ? d.film : null;
 		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, film);
@@ -661,7 +757,7 @@ export class DotsGL {
 			gl.deleteProgram(this.cloudP.p);
 			gl.deleteProgram(this.flowP.p);
 			gl.deleteProgram(this.pathP.p);
-			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP]) if (pr) gl.deleteProgram(pr.p);
+			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP]) if (pr) gl.deleteProgram(pr.p);
 			this.post?.dispose();
 		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();

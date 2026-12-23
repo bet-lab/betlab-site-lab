@@ -511,7 +511,7 @@
 					work: smooth(0.08, 0.3, u),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					// the street closes again as the reader goes back up
-					ceil: up && (def.avenue || def.skies) ? clamp01(u) * def.fill : undefined,
+					ceil: up && (def.avenue || def.skies || def.mind) ? clamp01(u) * def.fill : undefined,
 					// the boxes are measured where the texts rest: the ground under them moves with them
 					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					// the ground under the words goes as they do, also where the stage leaves and they go before the head line
@@ -899,6 +899,7 @@
 		color: var(--ink);
 	}
 	.words {
+		--name: clamp(30px, 3.5vw, 52px);
 		position: absolute;
 		z-index: 3;
 		left: var(--pad);
@@ -921,11 +922,13 @@
 		top: 36%;
 	}
 	.words.low {
+		/* (wide enough for the longest name to stand in two lines) */
+		width: min(calc(10.2 * var(--name)), calc(100% - 2 * var(--pad)));
 		bottom: 9vh;
 	}
 	.words h2 {
 		font-family: var(--display);
-		font-size: clamp(30px, 3.5vw, 52px);
+		font-size: var(--name);
 		line-height: 1.04;
 		font-weight: 350;
 		letter-spacing: -0.027em;
@@ -942,6 +945,7 @@
 		color: var(--amber);
 	}
 	.words p {
+		max-width: 430px;
 		margin-top: 14px;
 		font-size: 18px;
 		line-height: 1.45;
@@ -1116,8 +1120,10 @@
 		font-size: 16.5px;
 	}
 	.phone .words {
+		--name: clamp(28px, 8vw, 36px);
 		top: 66%;
 		bottom: auto;
+		width: min(430px, calc(100% - 2 * var(--pad)));
 	}
 	.phone .words.mid {
 		top: 73%;
@@ -1130,9 +1136,6 @@
 		bottom: -22vh;
 		background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0.95) 0%, rgb(var(--bg-rgb) / 0.9) 56%, rgb(var(--bg-rgb) / 0) 100%);
 		mask-image: none;
-	}
-	.phone .words h2 {
-		font-size: clamp(28px, 8vw, 36px);
 	}
 	.phone .words p {
 		margin-top: 10px;

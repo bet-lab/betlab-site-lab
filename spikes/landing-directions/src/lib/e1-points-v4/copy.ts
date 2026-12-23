@@ -10,8 +10,8 @@ export const say = {
 			ko: '밤 건물의 지붕 위로, 불 켜진 창에서 이어진 선이 지금까지 오고 곧바로 여러 갈래의 미래로 퍼지며 갈수록 넓어집니다. 가능성이 큰 가운데 갈래는 가장 밝고 촘촘하며, 바깥 갈래일수록 옅어집니다.'
 		},
 		ai: {
-			en: 'A facade across a plaza wired as a network; signals leave one building, run through it, and the next building answers.',
-			ko: '광장 건너편 입면이 하나의 망으로 이어지고, 한 건물에서 나온 신호가 망을 지나 옆 건물에 닿습니다.'
+			en: 'A building at night on a wet plaza. Light leaves its lit windows and runs through a network of smaller panes, layer after layer, to the same building once more, drawn in a cold blue light: there the windows of the coming hours come on. Then the building itself follows, floor by floor.',
+			ko: '비에 젖은 광장에 선 밤의 건물. 불 켜진 창에서 나온 빛이 작은 창들로 된 망을 층층이 지나, 차가운 푸른빛으로 그려진 같은 건물에 닿습니다. 그곳에 몇 시간 뒤의 창이 먼저 켜지고, 이어 건물이 한 층씩 그대로 따라 켜집니다.'
 		},
 		exergy: {
 			en: 'Rooftop plant at night; heat leaves a flue, heat pumps and an air handler as red dots that keep rising and fade to grey.',

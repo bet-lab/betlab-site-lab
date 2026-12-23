@@ -112,12 +112,19 @@ uniform vec3 uZone;       // dimming of zones 1, 2, 3
 uniform vec3 uCut;        // brightness below .x fades toward .z, full from .y up
 uniform sampler2D uFilm;  // a film of the place: its frame at the plate's u, v gives the dot its colour
 uniform float uFilmA;     // 0 the photograph's colours · 1 the film's
+uniform vec4 uSpin;       // a turn about an upright axis: cos, sin, z of the axis · 1 where there is one
+uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sinks
 ${common}
 
 const float WAVE = 2.6;   // a wave of signals starts every WAVE seconds, four waves in a cycle
 
 void main() {
-	vec3 q = aPos.xyz - uCam;
+	vec3 q = aPos.xyz;
+	if (uSpin.w > 0.5) {
+		float d = q.z - uSpin.z;
+		q = vec3(uSpinTo.x + uSpin.x * q.x - uSpin.y * d, q.y + uSpinTo.z, uSpinTo.y + uSpin.y * q.x + uSpin.x * d);
+	}
+	q -= uCam;
 	if (q.z < 0.06) { cull(); return; }
 	vec2 scr = toScreen(q);
 	if (scr.x < -70.0 || scr.x > uRes.x + 70.0 || scr.y < -70.0 || scr.y > uRes.y + 70.0) { cull(); return; }

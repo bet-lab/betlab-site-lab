@@ -3,11 +3,13 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { readWays, SHARE, TRAIL } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type PathGPU, type Rect, type BuildingGPU, type SkiesGPU } from './gl.js';
+import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type MindGPU, type PathGPU, type Rect, type BuildingGPU, type SkiesGPU } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
+import { none } from './work.js';
 import { buildBuilding } from './building.js';
 import { copiesAt, endAt, photoAt, streetOf, walk, type Copies } from './avenue.js';
+import { buildMind, leftOf, mindAt } from './mind.js';
 import { buildSkies, nearer, shotAt, slatsAt, TURNS } from './skies.js';
 
 /** the least alpha a view is drawn at (below it a place's clock may run, but nothing of it shows) */
@@ -44,7 +46,7 @@ type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: PathGPU; house?: BuildingGPU; skies?: SkiesGPU; film?: Film; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: PathGPU; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; film?: Film; clock: number; idle: number };
 
 /**
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
@@ -315,7 +317,10 @@ export class Points {
 				if (over()) return;
 				const tall = plate.aspect < 1;
 				const w = def.windows?.(tall) ?? { wins: [] };
-				const zone = def.zone;
+				// (the head of the area's page has a drawing of its own)
+				const mind = this.head ? undefined : def.mind;
+				const [m0, m1, m2, m3] = mind?.wall ?? [0, 0, 0, 0];
+				const zone = mind ? (u: number, v: number) => (u > m0 && u < m1 && v > m2 - 0.03 && v < m3 ? 2 : 1) : def.zone;
 				// the grain: as many rows of dots as give a cell of the asked size in the main view, as the pose
 				// was made (a narrower view that draws the picture back keeps the same grain, and so does the door);
 				// the head of an area's page is its main view where the place sets one there
@@ -331,7 +336,7 @@ export class Points {
 						density: this.phone ? 0.72 : 1,
 						dark: this.grain.dark,
 						seed: 7 + plate.file.length * 31,
-						windows: w.wins,
+						windows: mind ? [] : w.wins,
 						zone: zone ? (u, v) => zone(u, v, tall) : undefined,
 						far: def.far,
 						// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
@@ -340,7 +345,7 @@ export class Points {
 					grid,
 					depth
 				);
-				const flow = def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
+				const flow = mind ? none() : def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
 				// (the head of the area's page has a drawing of its own)
 				const street = this.head ? undefined : def.avenue?.(tall);
 				const house = street && face ? this.glx.uploadBuilding(buildBuilding(face, street.size, this.phone ? 220 : 280, 29), street.many * 2 + 2) : undefined;
@@ -358,6 +363,7 @@ export class Points {
 					depth: flow.depth,
 					house,
 					skies,
+					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
 					air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
 					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
@@ -439,6 +445,13 @@ export class Points {
 			const own = p.house && p.def.avenue?.(p.plate.aspect < 1), street = own && streetOf(own, v.kind);
 			const pose = street ? walk(street, v.pose, p.clock, v.kind, p.plate.horizon) : p.skies ? nearer(v.pose, p.clock, v.kind) : v.pose;
 			const { lens, cell } = frameOf(p.def, p.plate, v.kind, v.rect, pose, p.rows);
+			const mind = p.mind && (p.mind.state = mindAt(p.mind.data, p.clock, v.kind, v.rect.w, v.rect.h, p.def.work[v.kind].cam, p.mind.state)), left = mind && leftOf(p.clock);
+			if (mind) {
+				// from the photograph's frame to the one that shows the whole
+				const go = (a: number, b: number) => a + (b - a) * mind.loose;
+				lens.f = go(lens.f, mind.f);
+				lens.shift = [go(lens.shift[0], mind.shift[0]), go(lens.shift[1], mind.shift[1])];
+			}
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200);
 			const cyc = p.def.cycle;
@@ -458,10 +471,11 @@ export class Points {
 				gain: v.gain ?? g.gain,
 				alpha: v.alpha / Math.sqrt(share),
 				edge: dots,
-				mode: p.def.mode,
+				mode: mind ? 0 : p.def.mode,
+				spin: mind,
 				work: p.clock,
 				workA,
-				zone: shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
+				zone: left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				cut: p.def.cut ?? [0, 0.001, 1],
 				add: dots,
 				share: share * thin,
@@ -495,6 +509,10 @@ export class Points {
 					v.rect.w,
 					v.rect.h
 				);
+			}
+			if (p.mind && mind && left) {
+				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
+				this.glx.drawMind(p.mind, mind, { dot: grain * g.fill, cell: grain, f: lens.f, gain: v.gain ?? g.gain, alpha: v.alpha * (1 - left.building), rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.75 : 1 });
 			}
 			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
 			if (p.air && p.def.air)
