@@ -5,7 +5,7 @@
 	// so that they stay on them. The motion runs only while the stage is on screen.
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
-	import { FRAMES, TALL, fit, focus, keep, media, ownMedia, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
+	import { FRAMES, fit, focus, keep, media, ownMedia, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
 	import { getSite } from './context.js';
 
 	let {
@@ -49,6 +49,8 @@
 
 	let back: HTMLCanvasElement | undefined = $state();
 	let front: HTMLCanvasElement | undefined = $state();
+	/** the photograph in its tall frame, shown where the box wants it (the style below decides) */
+	let upright: HTMLImageElement | undefined = $state();
 
 	/** a trial version that brings its own photograph (scenes.ts `trialPhoto`), with its focus and band */
 	const own = $derived(trial ? trialPhoto[id]?.[trial] : undefined);
@@ -71,13 +73,13 @@
 	const fV = $derived(fit(box.w, box.h, 'V', (own?.focus ?? focus[id]).V, band?.V));
 
 	const run: Attachment<HTMLElement> = (node) => {
-		if (!back || !front) return;
+		if (!back || !front || !upright) return;
 		const bc = back;
 		const fc = front;
+		const v = upright;
 		const bctx = bc.getContext('2d');
 		const fctx = fc.getContext('2d');
 		if (!bctx || !fctx) return;
-		const tall = matchMedia(TALL);
 		const calm = matchMedia('(prefers-reduced-motion: reduce)');
 		const air = id === 'open' || id === 'env';
 		let painter: Painter | undefined;
@@ -116,14 +118,20 @@
 		};
 
 		const make = () => {
-			const frame: FrameId = tall.matches ? 'V' : 'L';
 			const dpr = size();
-			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== `${layer}${trial}`) {
+			const frame: FrameId = getComputedStyle(v).display === 'none' ? 'L' : 'V';
+			const as = `${layer}${trial}`;
+			// in the other language a painter that can say its words in it goes on as it is
+			if (painter?.speak && made === frame && madeAs === as && madeIn !== site.lang) {
+				painter.speak(site.lang);
+				madeIn = site.lang;
+			}
+			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== as) {
 				painter?.dispose?.();
 				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, trial, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
-				madeAs = `${layer}${trial}`;
+				madeAs = as;
 			}
 			painter.resize(viewOf(W, H, frame, frame === 'L' ? fL : fV));
 			if (calm.matches) {
@@ -199,7 +207,7 @@
 		calm.addEventListener('change', onCalm);
 		// `live` changes come through the effect below
 		poke = () => {
-			// a page in the other language reuses the stage: the painter is made again in it
+			// a page in the other language reuses the stage: the painter goes on in it, or is made again
 			if (painter && (madeIn !== site.lang || madeAs !== `${layer}${trial}`)) make();
 			ready();
 			loop();
@@ -255,7 +263,7 @@
 			fetchpriority={eager ? 'high' : undefined}
 			decoding="async"
 		/>
-		<img class="V" src={pic('v-fg-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
+		<img bind:this={upright} class="V" src={pic('v-fg-1080.webp')} alt="" width={FRAMES.V.w} height={FRAMES.V.h} loading="lazy" decoding="async" />
 		<canvas bind:this={front} class="front"></canvas>
 	</div>
 </div>
@@ -266,6 +274,7 @@
 		overflow: hidden;
 		background: var(--sky, #cdd8e3);
 		contain: paint;
+		container-type: size;
 	}
 	.sky,
 	.ground {
@@ -303,15 +312,19 @@
 	canvas {
 		pointer-events: none;
 	}
+	/* the tall photograph where the window is taller than wide, and the box is no wider than about its own height (scenes.ts
+	   `FrameId`): the picture above the words of a tablet held upright is a wide one, and the wide photograph fits it better */
 	@media (max-aspect-ratio: 1/1) {
-		.L {
-			display: none;
-		}
-		.V {
-			display: block;
-		}
-		.ground img {
-			object-position: var(--fv);
+		@container (max-aspect-ratio: 21/20) {
+			.L {
+				display: none;
+			}
+			.V {
+				display: block;
+			}
+			.ground img {
+				object-position: var(--fv);
+			}
 		}
 	}
 </style>

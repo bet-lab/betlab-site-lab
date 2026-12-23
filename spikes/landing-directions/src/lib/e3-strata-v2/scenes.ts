@@ -2,7 +2,8 @@
 // Each scene is a photograph split into two layers — the sky and everything that stands on the
 // ground — so that what the area studies can be drawn between them or on the buildings.
 // Every place below is a share of the photograph (0–1 across, 0–1 down), in its wide frame (L,
-// 4:3) and its tall frame (V, 4:5); the tall frame is used where the window is taller than wide.
+// 4:3) and its tall frame (V, 4:5); the tall frame is used where the window is taller than wide and
+// the picture's own box is not a wide one all the same (Stage.svelte: 21:20 is where it changes).
 import { asset } from '$app/paths';
 import type { Lang, TopicId } from '#lib/site/topics.js';
 import { tops } from './geo.js';
@@ -17,8 +18,8 @@ export const media = (file: string) => at(`sites/betlab/e3-strata/media/${file}`
 
 export const FRAMES = { L: { w: 2336, h: 1752 }, V: { w: 1817, h: 2272 } } as const;
 
-/** the window is taller than wide: the tall frame */
-export const TALL = '(max-aspect-ratio: 1/1)';
+/** the window is taller than wide */
+const TALL = '(max-aspect-ratio: 1/1)';
 /** how wide the pinned frame is (the landing's areas, an area page's opening): the whole window where it
  *  stands above the words, two thirds of it beside them, a little over half in a narrow window on its side —
  *  the same windows as the blocks of Landing.svelte and Topic.svelte */
@@ -124,6 +125,9 @@ export type Painter = {
 	still(): void;
 	/** px the buildings can go up (and grow, Stage) before words drawn on them meet the frame's edge */
 	readonly room?: number;
+	/** its words in the other language from here on, all else as it is; the stage gives it its box again right after. A
+	 *  painter that has none of this is made again */
+	speak?(lang: Lang): void;
 	/** another painter has the canvases now, or none: nothing is drawn on them any more */
 	dispose?(): void;
 };
@@ -168,12 +172,13 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 	// 900 × 900, keeps the present and the middle roofs).
 	renew: {
 		// z1 — one building cut open (physics/renew-one.ts): kept, from the roof's panels to the basement's floor, and
-		// from the boreholes nearest the house to its right wall (a narrow box gives up the farther boreholes)
-		z1: { stem: 'renew-one', focus: { L: [0.42, 0.62], V: [0.4, 0.6] }, keep: { L: { y: [0.165, 0.86], x: [0.1, 0.835] }, V: { y: [0.235, 0.79], x: [0.09, 0.9] } } },
+		// from the boreholes nearest the house to its right wall (a narrow box gives up the farther boreholes; in one as
+		// low as 870 × 444 the building just fits, from its panels to the slab under the plant room)
+		z1: { stem: 'renew-one', focus: { L: [0.42, 0.62], V: [0.4, 0.6] }, keep: { L: { y: [0.165, 0.81], x: [0.1, 0.835] }, V: { y: [0.235, 0.79], x: [0.09, 0.9] } } },
 		// z2 — a building and the ground under it cut straight through, through a year (physics/renew-year.ts): kept, from
-		// the panels on the roof to the plant room's floor, and the building (a box too narrow for the wide photograph keeps
-		// it in its middle, with a reading on either side; the tall one keeps the nearest trees and boreholes too)
-		z2: { stem: 'renew-year', focus: { L: [0.5, 0.55], V: [0.5, 0.56] }, keep: { L: { y: [0.2, 0.79], x: [0.2, 0.8] }, V: { y: [0.3, 0.74], x: [0.04, 0.96] } } },
+		// the panels on the roof to the plant room's floor, and the building from wall to wall (a box too narrow for the wide
+		// photograph keeps it in its middle; the tall one keeps the nearest trees and boreholes too)
+		z2: { stem: 'renew-year', focus: { L: [0.5, 0.55], V: [0.5, 0.56] }, keep: { L: { y: [0.2, 0.79], x: [0.23, 0.77] }, V: { y: [0.3, 0.74], x: [0.04, 0.96] } } },
 		r: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		x: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		y: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
