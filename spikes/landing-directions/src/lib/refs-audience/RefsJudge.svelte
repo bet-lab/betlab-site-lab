@@ -29,6 +29,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import { framePlace } from '#lib/hub/HubFrame.svelte';
 	import { passOn } from '#lib/hub/passOn.svelte.js';
@@ -67,6 +68,8 @@
 	const aspect = $derived(ratio === '16/10' ? 'aspect-[16/10]' : 'aspect-video');
 
 	let mounted = $state(false);
+	/** The page's tab this view is on, as the address names it (its first tab has no name there). */
+	let tab = $state('');
 	let reduced = $state(false);
 	// svelte-ignore state_referenced_locally
 	let group = $state(groups[0].id);
@@ -180,6 +183,7 @@
 		// The address names the group and the site, so a link can point at one.
 		const q = new URLSearchParams(location.search);
 		const asked = q.get('ref') ?? '';
+		tab = q.get('v') ?? '';
 		const there = sites.find((s) => s.slug === asked);
 		const g = groups.find((x) => x.id === q.get('lens'));
 		if (there) {
@@ -249,10 +253,11 @@
 	// Inside the page's frame the place is written through it, so the frame brings this tab back at
 	// the same site after another tab or Back.
 	const writePlace = framePlace();
+	const placeOf = (s: JudgeSite) => `lens=${s.group}&ref=${encodeURIComponent(s.slug)}`;
 
 	function place() {
 		named = '';
-		const search = current ? `lens=${info.id}&ref=${current.slug}` : `lens=${info.id}`;
+		const search = current ? placeOf(current) : `lens=${info.id}`;
 		if (writePlace) writePlace(search);
 		else void replaceState(`?${search}`, {});
 	}
@@ -660,15 +665,16 @@
 					<section aria-label={current.name} class="grid content-start gap-3" data-judged>
 						<div class="flex items-start gap-2">
 							<div class="min-w-0 flex-1">
-								<h2 class="truncate text-base font-semibold">{current.name}</h2>
+								<h2 class="text-base leading-snug font-semibold [overflow-wrap:anywhere]">{current.name}</h2>
 								<a
 									href={current.url}
 									target="_blank"
 									rel="noreferrer"
 									class="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
 								>
-									{current.linkText ?? host(current.url)}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 창)</span>
+									{current.linkText ?? host(current.url)}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
 								</a>
+								<CopyLink name={current.name} href="?{tab && `v=${tab}&`}{placeOf(current)}" class="-ml-2 flex" />
 							</div>
 							<div class="flex shrink-0 items-center gap-1">
 								{#if !gone}<span class="mr-1 text-xs text-muted-foreground tabular-nums">{at + 1} / {list.length}</span>{/if}

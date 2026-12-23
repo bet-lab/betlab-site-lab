@@ -11,14 +11,13 @@
 	// study page exists.
 	import { onMount, tick, untrack } from 'svelte';
 	import '#lib/specs-draft/fonts.js';
-	import Copy from '@lucide/svelte/icons/copy';
 	import MonitorPlay from '@lucide/svelte/icons/monitor-play';
 	import Search from '@lucide/svelte/icons/search';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import { toast } from 'svelte-sonner';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { rowOn } from '#lib/hub/row.js';
 	import { cn } from '#lib/utils.js';
 	import { elementById, studies, studyBySlug } from '#lib/board/studies.js';
@@ -197,15 +196,6 @@
 	function watch(study: string, from: number, to: number | undefined, title: string) {
 		live = { study, from, to, title };
 	}
-	async function copyName(t: Term) {
-		const text = `${t.ko}(${short(t)})`;
-		try {
-			await navigator.clipboard.writeText(text);
-			toast.success(`복사함: ${text}`);
-		} catch {
-			toast.error('복사하지 못했습니다');
-		}
-	}
 
 	onMount(() => {
 		mounted = true;
@@ -292,6 +282,10 @@
 	] as const;
 </script>
 
+{#snippet copyTerm(t: Term, className = '')}
+	<CopyLink name="{t.ko}({short(t)})" href="?v=terms&term={encodeURIComponent(t.id)}" class={className} />
+{/snippet}
+
 {#snippet chip(id: string)}
 	{@const t = termById.get(id)}
 	{#if t}
@@ -320,7 +314,7 @@
 					<p class="text-[13px] leading-relaxed">{t.def}</p>
 					<div class="mt-1 flex gap-1.5">
 						<Button variant="outline" size="sm" class="h-7 text-xs" onclick={() => openTerm(t.id)}>용어 사전에서 보기</Button>
-						<Button variant="ghost" size="sm" class="h-7 gap-1 text-xs" onclick={() => copyName(t)}><Copy class="size-3.5" />이름 복사</Button>
+						{@render copyTerm(t)}
 					</div>
 				</div>
 			</Popover.Content>
@@ -663,7 +657,7 @@
 													<span class="text-[16px] font-semibold">{t.ko}</span>
 													<span class="text-[13px] text-muted-foreground">{t.en}</span>
 												</div>
-												<Button variant="ghost" size="icon" class="ml-auto size-7 shrink-0 text-muted-foreground" aria-label="이름 복사: {t.ko}({short(t)})" onclick={() => copyName(t)}><Copy class="size-3.5" /></Button>
+												{@render copyTerm(t, '-mt-0.5 -mr-1.5 ml-auto shrink-0 justify-end')}
 											</div>
 											<p class="text-[13px] leading-relaxed">{t.def}</p>
 											{#if t.aka?.length}

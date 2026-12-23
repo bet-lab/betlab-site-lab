@@ -158,6 +158,9 @@ export function studyRuns(items: BoardEl[]): { study: string; items: BoardEl[] }
 
 // --- Address ---
 export type V5View = 'studies' | 'library' | 'triage' | 'compare' | 'specs' | 'terms' | 'dropped';
+/** The address of an element on the board it is on. */
+export const elementHref = (id: string) => `?v=library&sel=${encodeURIComponent(id)}`;
+
 export type V5Query = { view: V5View; choice: Choice; q: string; group: string; sort: SortId; sel: string };
 export const DEFAULT_GROUP = 'style';
 

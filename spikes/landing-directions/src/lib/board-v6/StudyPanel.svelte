@@ -8,9 +8,10 @@
 	import Send from '@lucide/svelte/icons/send';
 	import Waves from '@lucide/svelte/icons/audio-waveform';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { rowOn } from '#lib/hub/row.js';
 	import { cn } from '#lib/utils.js';
-	import { dayKo, familiesOf, whole, type Family, type Version } from '../board/families.js';
+	import { dayKo, familiesOf, studyName, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { project, type BoardEl } from '../board/studies.js';
 	import { bucketKo, type Bucket } from '../board/types.js';
@@ -148,7 +149,10 @@
 	</div>
 
 	<div class="grid gap-1">
-		<h2 class="text-base leading-snug text-balance"><b class="mr-1.5 font-semibold tabular-nums">{v.label}</b>{whole(f.title)}</h2>
+		<div class="flex items-start justify-between gap-2">
+			<h2 class="text-base leading-snug text-balance"><b class="mr-1.5 font-semibold tabular-nums">{v.label}</b>{whole(f.title)}</h2>
+			<CopyLink name={studyName(project, v.slug)} href="?v=studies&s={encodeURIComponent(v.slug)}" class="-mt-0.5 -mr-2 shrink-0 justify-end" />
+		</div>
 		<p class="text-xs text-muted-foreground">
 			{dayKo(v.made)} · {v.round}차{#if v.about}, {v.about}{/if}
 		</p>
@@ -158,9 +162,9 @@
 	</div>
 
 	<div class="grid gap-1.5">
-		<div class={cn('grid gap-1.5', els.length ? 'grid-cols-3' : 'grid-cols-2')}>
+		<div class={cn('grid gap-1.5', els.length ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-2')}>
 			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => oncompare(v.slug)} data-compare-study={v.slug}><Columns2 />나란히</Button>
-			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" href="{ROOT}{v.slug}/" target="_blank" rel="noopener"><ExternalLink />직접 열기</Button>
+			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" href="{ROOT}{v.slug}/" target="_blank" rel="noopener"><ExternalLink />새 탭에서 열기</Button>
 			{#if els.length}<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => onflow(v.slug)} data-flow-study={v.slug}><Waves />흐름 보기</Button>{/if}
 		</div>
 		<div class="-ml-2 flex flex-wrap">

@@ -7,7 +7,7 @@
 	// without a rebuild. Without that server the page says there is nothing to show.
 	// Three columns: the canvases (each with its colours, fonts and site), the canvas itself in a
 	// sandboxed frame (whole, or one piece alone: the canvas's own ?solo=<id>), and what the owner does
-	// with it: copy its reference to paste into a conversation, or leave a request on a project's
+	// with it: copy its name and address to paste into a conversation, or leave a request on a project's
 	// board ("taste:<canvas>/<piece>", target.ts), which the agent reads with the board's requests,
 	// or discard it. A discarded canvas or piece (bucket 'drop' under the same id, in the hub's common
 	// store: serve.mjs, shared/common) leaves the list and the agent's references and waits on the
@@ -15,14 +15,13 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
-	import Check from '@lucide/svelte/icons/check';
-	import Copy from '@lucide/svelte/icons/copy';
 	import Search from '@lucide/svelte/icons/search';
 	import SwatchBook from '@lucide/svelte/icons/swatch-book';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { BoardStore, LIMIT_MS, SLOW_MS } from '#lib/board/store.svelte.js';
 	import { requestKo, type BoardRequest } from '#lib/board/types.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
@@ -36,7 +35,7 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { cn } from '#lib/utils.js';
 	import { askArrived, askOf, asksLeft, askStored, keepAsk, readAsks, type Ask, type Left } from './asks.svelte.js';
-	import { parseTasteTarget, tasteHandle, tasteTarget, type TasteRef } from './target.js';
+	import { parseTasteTarget, tasteHandle, tasteHref, tasteTarget, type TasteRef } from './target.js';
 
 	let { kind, project }: { kind: string; project: string } = $props();
 
@@ -71,7 +70,6 @@
 	let open = $state('');
 	let piece = $state(WHOLE);
 	let query = $state('');
-	let copied = $state(false);
 	/** The frame's box, to fit a piece shown alone into it. */
 	let boxW = $state(0);
 	let boxH = $state(0);
@@ -233,12 +231,8 @@
 	const soloW = $derived(currentPiece ? (currentPiece.w ?? 640) + 16 : 0);
 	const scale = $derived(currentPiece && boxW > 0 ? Math.min(1, boxW / soloW) : 1);
 	const frameSrc = $derived(current ? `${ROOT}${current.slug}/${currentPiece ? `?solo=${encodeURIComponent(currentPiece.id)}` : ''}` : '');
-	/** What 「참조 복사」 puts on the clipboard: the name, what it is, and the file an agent opens. */
-	const reference = $derived(
-		current
-			? `스타일 참고 ${handle} — ${currentPiece?.name ?? current.title}\n${current.dir}/index.html${currentPiece ? `?solo=${currentPiece.id}` : ''}`
-			: ''
-	);
+	/** The file of what is open, which an agent opens: copied under its name and address. */
+	const file = $derived(current ? `${current.dir}/index.html${currentPiece ? `?solo=${currentPiece.id}` : ''}` : '');
 	const sentHere = $derived(current ? sent.filter((r) => r.targets.some((t) => parseTasteTarget(t)?.canvas === current.slug)) : []);
 	const nameOfProject = (key: string) => projects.find((p) => keyOf(p) === key)?.name ?? key;
 	const projectLabel = $derived(nameOfProject(sendTo));
@@ -374,23 +368,11 @@
 		if (along) write({ piece });
 		place();
 	}
-	// What was said of copying or sending was about what was shown then.
+	// What was said of sending was about what was shown then.
 	$effect(() => {
 		void handle;
-		copied = false;
 		sendNote = '';
 	});
-
-	async function copyReference() {
-		try {
-			await navigator.clipboard.writeText(reference);
-			copied = true;
-			setTimeout(() => (copied = false), 2000);
-		} catch {
-			copied = false;
-			sendNote = '이 브라우저에서는 복사할 수 없습니다. 아래 참조 글을 직접 골라 복사해 주세요.';
-		}
-	}
 
 	/**
 	 * Discard what is shown (the piece, else the whole canvas); the page goes on at once to the canvas whole, or to the
@@ -693,7 +675,7 @@
 									rel="noreferrer"
 									class="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
 								>
-									{current.source}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 창)</span>
+									{current.source}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
 								</a>
 							{/if}
 						</div>
@@ -710,7 +692,7 @@
 							{#each currentPieces as p (p.id)}<Select.Item value={p.id} label={p.name} />{/each}
 						</Select.Content>
 					</Select.Root>
-					<Button variant="outline" size="sm" class="shrink-0" href={frameSrc} target="_blank" rel="noreferrer">새 창에서 열기</Button>
+					<Button variant="outline" size="sm" class="shrink-0" href={frameSrc} target="_blank" rel="noreferrer">새 탭에서 열기</Button>
 					</div>
 				</div>
 				<div
@@ -732,26 +714,24 @@
 				</div>
 				<p class="text-xs text-muted-foreground">
 					{#if !currentPiece}
-						빈 곳을 끌어 옮기고, ⌘·Ctrl과 스크롤로 확대합니다. 1은 전체 맞춤, 0은 처음 배율.
+						빈 곳을 끌어 옮기고, ⌘·Ctrl과 스크롤로 확대합니다. 1은 전체 맞춤(Fit), 0은 처음 배율(Reset)입니다.
 					{:else if scale < 1}
-						조각 하나를 칸에 맞춰 {Math.round(scale * 100)}%로 봅니다. 실제 크기는 새 창에서 봅니다.
+						조각 하나를 칸에 맞춰 {Math.round(scale * 100)}%로 봅니다. 실제 크기는 새 탭에서 봅니다.
 					{:else}
 						조각 하나를 실제 크기로 봅니다.
 					{/if}
 				</p>
 			</section>
 
-			<!-- What to do with it: its reference for a conversation, a request for a project's board -->
-			<aside aria-label="참조와 요청" class="grid content-start gap-5 max-xl:col-span-2 max-xl:grid-cols-2 max-lg:col-span-1 max-lg:grid-cols-1">
+			<!-- What to do with it: its name for a conversation, a request for a project's board -->
+			<aside aria-label="이름과 요청" class="grid content-start gap-5 max-xl:col-span-2 max-xl:grid-cols-2 max-lg:col-span-1 max-lg:grid-cols-1">
 				<section class="grid content-start gap-2" aria-labelledby="taste-ref-title">
-					<h3 id="taste-ref-title" class="text-xs font-medium text-muted-foreground">참조</h3>
-					<p class="truncate font-mono text-sm" title={handle}>{handle}</p>
+					<h3 id="taste-ref-title" class="text-xs font-medium text-muted-foreground">이름</h3>
+					<p class="font-mono text-sm [overflow-wrap:anywhere]">{handle}</p>
 					<p class="text-xs leading-relaxed text-muted-foreground">
-						{currentPiece ? '이 조각을' : '이 캔버스를'} 대화에서 가리킬 때 이 이름을 쓰거나, 복사해 붙여 넣습니다.
+						{currentPiece ? '이 조각을' : '이 캔버스를'} 대화에서 가리킬 때 이 이름을 쓰거나, 이름과 주소를 복사해 붙여 넣습니다.
 					</p>
-					<Button variant="outline" size="sm" class="justify-self-start" onclick={copyReference}>
-						{#if copied}<Check />복사했습니다{:else}<Copy />참조 복사{/if}
-					</Button>
+					<CopyLink name={handle} href={tasteHref({ canvas: current.slug, piece: currentPiece?.id }, '../')} more={file} class="-ml-2" />
 				</section>
 
 				<section class="grid content-start gap-2" aria-labelledby="taste-ask-title">

@@ -3,8 +3,6 @@
 	// description, style/theme badges that filter, verdict, basket, study link), or a summary
 	// with bulk actions when several are selected.
 	import { onMount } from 'svelte';
-	import { toast } from 'svelte-sonner';
-	import Copy from '@lucide/svelte/icons/copy';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Maximize from '@lucide/svelte/icons/maximize-2';
 	import Play from '@lucide/svelte/icons/play';
@@ -17,12 +15,13 @@
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studyBySlug, thumbOf, type BoardEl } from '../board/studies.js';
 	import { bucketKo, buckets, deviceKo, roleKo, type Bucket } from '../board/types.js';
-	import { copy, toggleBasket, ui } from '../board/ui.svelte.js';
+	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
-	import { effective, facets, optionOf, type Choice } from './facets.js';
+	import { effective, elementHref, facets, optionOf, type Choice } from './facets.js';
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
@@ -67,11 +66,6 @@
 	const inBasket = $derived(el ? ui.basket.includes(el.id) : false);
 	const allInBasket = $derived(els.every((e) => ui.basket.includes(e.id)));
 	const metaFacets = facets.filter((f) => f.id === 'style' || f.id === 'theme');
-
-	async function copyHandle(h: string) {
-		if (await copy(h)) toast.success(`${h} 번호를 복사했다`);
-		else toast.error('복사하지 못했다');
-	}
 </script>
 
 <div class="grid gap-3 p-3" data-note-host>
@@ -104,21 +98,7 @@
 			</span>
 		</button>
 		<div class="flex items-start gap-2">
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="secondary"
-							size="sm"
-							class="h-7 shrink-0 gap-1 px-2 text-sm font-semibold tabular-nums"
-							onclick={() => copyHandle(el.handle)}
-							aria-label="{el.handle} 번호 복사">{el.handle}<Copy class="size-3 opacity-60" /></Button
-						>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>번호 복사 — 대화에서 이 번호로 부르면 된다</Tooltip.Content>
-			</Tooltip.Root>
+			<CopyLink look="chip" name={el.handle} href={elementHref(el.id)} class="shrink-0" />
 			<h2 class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</h2>
 		</div>
 		<p class="text-[13px] leading-relaxed text-muted-foreground">{el.what}</p>
@@ -169,7 +149,8 @@
 				href="{ROOT}{el.study}/"
 				data-sveltekit-reload
 				target="_blank"
-				rel="noopener"><ExternalLink />{study?.label}</Button
+				rel="noopener"
+				aria-label="{study?.label} 새 탭에서 열기"><ExternalLink />{study?.label}</Button
 			>
 		</div>
 		<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => onplaystudy(el.study)} data-play-study

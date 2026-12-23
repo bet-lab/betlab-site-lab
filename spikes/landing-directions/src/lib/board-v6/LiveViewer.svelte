@@ -13,10 +13,12 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { elementById, studyBySlug } from '../board/studies.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
+	import { elementHref } from './facets.js';
 	import FlowPane from './FlowPane.svelte';
 	import { onVerdict, verdictRepeat } from './held.js';
 	import Verdict from './Verdict.svelte';
@@ -191,14 +193,14 @@
 			</div>
 			<div class="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain p-3" data-note-host>
 				<div class="flex items-start gap-2">
-					<span class="rounded-md bg-secondary px-2 py-0.5 text-sm font-semibold tabular-nums" data-handle>{el.handle}</span>
+					<CopyLink look="chip" name={el.handle} href={elementHref(el.id)} class="shrink-0" data-handle />
 					<Dialog.Title class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</Dialog.Title>
 				</div>
 				<Dialog.Description class="text-[13px] leading-relaxed">{el.what}</Dialog.Description>
-				<p class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-					<span class="min-w-0 truncate">{study?.label} · {study?.nameKo}</span>
-					<a class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-foreground underline-offset-2 hover:underline" href="{ROOT}{el.study}/" target="_blank" rel="noopener" data-sveltekit-reload
-						><ExternalLink class="size-3" />새 탭</a
+				<p class="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+					<span>{study?.label} · {study?.nameKo}</span>
+					<a class="inline-flex min-h-6 items-center gap-1 whitespace-nowrap text-foreground underline-offset-2 hover:underline" href="{ROOT}{el.study}/" target="_blank" rel="noopener" data-sveltekit-reload
+						><ExternalLink class="size-3" />새 탭에서 열기</a
 					>
 				</p>
 				<Verdict {board} id={el.id} name={el.handle} kind="element" study={el.study} />

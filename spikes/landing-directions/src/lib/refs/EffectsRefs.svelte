@@ -14,6 +14,7 @@
 	import NoteArea from '#lib/board-v4/NoteArea.svelte';
 	import Rating from '#lib/board-v6/Rating.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import { frameUnanchor } from '#lib/hub/HubFrame.svelte';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
@@ -152,7 +153,7 @@
 		target="_blank"
 		rel="noopener noreferrer"
 		class="inline-flex min-w-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-		><span class="truncate">{text}</span><ArrowUpRight class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">(새 창)</span></a
+		><span class="truncate">{text}</span><ArrowUpRight class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">(새 탭)</span></a
 	>
 {/snippet}
 
@@ -190,7 +191,10 @@
 							<h3 class="text-sm leading-snug font-semibold text-balance"><span class="mr-1.5 font-normal text-muted-foreground tabular-nums">{e.n}</span>{e.title}</h3>
 							<p class="leading-relaxed text-pretty">{e.what}</p>
 							<p class="leading-relaxed text-pretty text-muted-foreground"><span class="font-medium text-foreground">betlab에서라면</span> {e.use}</p>
-							{@render out(e.url, e.name)}
+							<div class="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+								{@render out(e.url, e.name)}
+								<CopyLink name={`${e.n} ${e.title}`} href="?v=effects#e{e.n}" class="-mr-2" />
+							</div>
 						</div>
 						<Rating board={store} {id} name={`${e.n} ${e.title}`} hints={false}>
 							{#snippet more()}
