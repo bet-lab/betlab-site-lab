@@ -146,12 +146,10 @@ export function harness(engine) {
 					page.goto(server.base + (query.startsWith('/') ? query : BOARD + query))
 				]);
 				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *, [data-hub] [role=tabpanel] *').filter({ visible: true }).first().waitFor();
-				// (its buttons are there a frame later: they ease whatever changes of them, being hidden too)
+				// (those hidden until then are there a frame later, for buttons ease whatever changes of them: later than one
+				// that is new, and before that they take no keyboard)
 				await until('its buttons are there', () =>
-					page.evaluate(() => {
-						const buttons = [...document.querySelectorAll('main [data-slot="button"]')].filter((b) => b.offsetParent);
-						return !buttons.length || buttons.some((b) => getComputedStyle(b).visibility === 'visible');
-					})
+					page.evaluate(() => !document.getAnimations().some((a) => a.transitionProperty === 'visibility' && getComputedStyle(a.effect.target).visibility === 'hidden'))
 				);
 				return page;
 			};
