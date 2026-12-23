@@ -148,15 +148,19 @@
 		color: var(--ink-2);
 		transition: color 0.2s;
 	}
-	.area:hover {
-		color: var(--amber);
-	}
 	.area :global(.mark) {
 		align-self: center;
 		transition: color 0.2s;
 	}
-	.area:hover :global(.mark) {
+	.area:active,
+	.area:active :global(.mark) {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.area:hover,
+		.area:hover :global(.mark) {
+			color: var(--amber);
+		}
 	}
 	/* (a tool may belong to no area) */
 	.go {

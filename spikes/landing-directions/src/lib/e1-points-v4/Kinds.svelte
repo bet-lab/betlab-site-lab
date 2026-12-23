@@ -93,9 +93,16 @@
 		color: var(--ink-2);
 		transition: color 0.2s;
 	}
-	.kinds a:hover,
 	.kinds a[aria-current] {
 		color: var(--ink);
+	}
+	@media (hover: hover) {
+		.kinds a:not([aria-current]):hover {
+			color: var(--amber);
+		}
+		.kinds a:not([aria-current]):hover span {
+			text-decoration-color: var(--amber);
+		}
 	}
 	/* the row is in sight where it stands: the keyboard reaching it does not move the page (what stops under the row
 	   has a stop of its own, which is not for the row) */
@@ -115,9 +122,10 @@
 	a span {
 		position: relative;
 		text-decoration: underline;
-		text-decoration-color: var(--rule);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.25em;
+		transition: text-decoration-color 0.2s;
 	}
 	a[aria-current] span {
 		text-decoration-color: transparent;

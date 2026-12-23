@@ -101,7 +101,7 @@
 		font-weight: 400;
 		letter-spacing: -0.018em;
 		text-decoration: underline;
-		text-decoration-color: var(--rule);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.26em;
 		transition:
@@ -124,9 +124,15 @@
 		outline-offset: 5px;
 	}
 	.lit strong,
-	a:hover strong {
+	a:active strong {
 		color: var(--amber);
 		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		a:hover strong {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	.address {
 		position: absolute;

@@ -295,8 +295,13 @@
 		letter-spacing: -0.02em;
 		transition: color 0.2s;
 	}
-	.else a:hover strong {
+	.else a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.else a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.else span {
 		color: var(--ink-2);

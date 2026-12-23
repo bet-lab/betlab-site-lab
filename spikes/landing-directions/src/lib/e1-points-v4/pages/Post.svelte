@@ -129,7 +129,7 @@
 		font-variant-numeric: tabular-nums;
 	}
 	.when .link {
-		color: var(--ink-2);
+		--at-rest: var(--ink-2);
 	}
 	h1 {
 		max-width: 21ch;
@@ -254,7 +254,7 @@
 		font-weight: 400;
 		letter-spacing: -0.015em;
 		text-decoration: underline;
-		text-decoration-color: var(--rule);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
 		text-wrap: balance;
@@ -268,9 +268,15 @@
 		position: absolute;
 		inset: 0;
 	}
-	li:hover .title {
+	.title:active {
 		color: var(--amber);
 		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		li:hover .title {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	@media (scripting: enabled) {
 		.small {

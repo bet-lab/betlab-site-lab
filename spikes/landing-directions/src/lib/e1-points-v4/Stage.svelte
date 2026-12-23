@@ -941,13 +941,22 @@
 	}
 	.words a {
 		text-decoration: underline;
-		text-decoration-color: var(--amber);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.17em;
-		transition: color 0.2s;
+		transition:
+			color 0.2s,
+			text-decoration-color 0.2s;
 	}
-	.words a:hover {
+	.words a:active {
 		color: var(--amber);
+		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		.words a:hover {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	.words p {
 		max-width: 430px;
@@ -1051,8 +1060,13 @@
 		text-wrap: balance;
 		transition: color 0.2s;
 	}
-	.row a:hover strong {
+	.row a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.row a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.txt em {
 		display: block;
@@ -1222,9 +1236,22 @@
 	}
 	.p-place a {
 		text-decoration: underline;
-		text-decoration-color: var(--amber);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.17em;
+		transition:
+			color 0.2s,
+			text-decoration-color 0.2s;
+	}
+	.p-place a:active {
+		color: var(--amber);
+		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		.p-place a:hover {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	.p-place p {
 		margin-top: 10px;

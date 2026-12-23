@@ -184,15 +184,27 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 }
 
 /* ---- links and buttons ---- */
+/* The letters rest in the colour of the words around them, or in the one a place gives (--at-rest). Letters and line
+   turn amber under the mouse and while they are pressed; a finger that has gone leaves no colour behind. */
 .e1v4 .link {
+	color: var(--at-rest, inherit);
 	text-decoration: underline;
-	text-decoration-color: var(--amber);
+	text-decoration-color: var(--ink-3);
 	text-decoration-thickness: 1px;
 	text-underline-offset: 0.24em;
-	transition: color 0.2s;
+	transition:
+		color 0.2s,
+		text-decoration-color 0.2s;
 }
-.e1v4 .link:hover {
+.e1v4 .link:active {
 	color: var(--amber);
+	text-decoration-color: var(--amber);
+}
+@media (hover: hover) {
+	.e1v4 .link:hover {
+		color: var(--amber);
+		text-decoration-color: var(--amber);
+	}
 }
 .e1v4 .btn {
 	display: inline-flex;
@@ -210,9 +222,15 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 		color 0.2s,
 		border-color 0.2s;
 }
-.e1v4 .btn:hover {
+.e1v4 .btn:active {
 	background: var(--amber);
 	border-color: var(--amber);
+}
+@media (hover: hover) {
+	.e1v4 .btn:hover {
+		background: var(--amber);
+		border-color: var(--amber);
+	}
 }
 
 /* ---- the fine dotted rule that divides lists ---- */
@@ -231,8 +249,8 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	margin-bottom: 20px;
 }
 .e1v4 .sec-head .link {
+	--at-rest: var(--ink-2);
 	font-size: 15.5px;
-	color: var(--ink-2);
 }
 
 /* ---- the opening of a list page ---- */

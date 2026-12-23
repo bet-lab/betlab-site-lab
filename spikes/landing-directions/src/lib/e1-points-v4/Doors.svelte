@@ -57,10 +57,15 @@
 			opacity 0.35s,
 			transform 0.9s var(--ease);
 	}
-	a:hover img,
 	a:focus-visible img {
 		opacity: 1;
 		transform: scale(1.03);
+	}
+	@media (hover: hover) {
+		a:hover img {
+			opacity: 1;
+			transform: scale(1.03);
+		}
 	}
 	.txt {
 		display: block;
@@ -82,9 +87,15 @@
 			color 0.2s,
 			text-decoration-color 0.2s;
 	}
-	a:hover strong {
+	a:active strong {
 		color: var(--amber);
 		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		a:hover strong {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	em {
 		display: block;

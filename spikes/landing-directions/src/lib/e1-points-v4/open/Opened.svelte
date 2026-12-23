@@ -389,8 +389,14 @@
 		line-height: 1.28;
 		font-weight: 440;
 		letter-spacing: -0.008em;
+		text-decoration: underline;
+		text-decoration-color: var(--ink-3);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
 		text-wrap: balance;
-		transition: color 0.3s;
+		transition:
+			color 0.3s,
+			text-decoration-color 0.3s;
 	}
 	em {
 		font-style: normal;
@@ -401,6 +407,7 @@
 	}
 	.lit strong {
 		color: var(--amber);
+		text-decoration-color: var(--amber);
 	}
 	.lit em {
 		color: var(--ink-2);

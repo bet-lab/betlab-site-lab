@@ -437,8 +437,10 @@
 		font-variant-numeric: tabular-nums;
 		color: var(--ink);
 	}
-	.tower:not(.live) li a:hover {
-		color: var(--amber);
+	@media (hover: hover) {
+		.tower:not(.live) li a:hover {
+			color: var(--amber);
+		}
 	}
 	.live li {
 		position: absolute;
