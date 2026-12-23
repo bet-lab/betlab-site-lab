@@ -456,8 +456,9 @@ export function boardTests(engine) {
 			await note(page).fill('mine');
 			await note(page).blur();
 			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs' } });
+			const answered = page.waitForResponse((r) => isSave(r.request()));
 			like();
-			await until('the server has the first', async () => (await server.read()).items['e1-points:1'].like === 1);
+			await answered;
 			await sleep(700);
 			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
 			assert.equal(await note(page).inputValue(), 'mine');
@@ -483,6 +484,64 @@ export function boardTests(engine) {
 			await until('the first tab shows it whole', async () => (await note(page).inputValue()) === 'one two');
 			await sleep(700);
 			assert.equal(await noteOf(server, 'e1-points:1'), 'one two');
+		});
+
+		it('note: one that stood in line and never left is not taken for what the server has', async ({ go, server }) => {
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'old' } });
+			const page = await go('?v=library&sel=e1-points:1');
+			await holdFirstSave(page);
+			await page.getByRole('button', { name: /^좋아요/ }).first().click();
+			await note(page).fill('');
+			await note(page).blur();
+			await note(page).fill('mine');
+			await page.close({ runBeforeUnload: true });
+			// Somebody else empties it.
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: '' } });
+			const again = await go('?v=library&sel=e1-points:1');
+			await until('the field shows it', async () => (await note(again).inputValue()) === 'mine');
+			await sleep(700);
+			assert.equal(await noteOf(server, 'e1-points:1'), '');
+		});
+
+		it('note: one another tab could not save waits here too for the board to be read', async ({ context, go, server }) => {
+			const page = await context.newPage();
+			await page.clock.install();
+			await go('?v=library&sel=e1-points:1', page);
+			// (this tab waits before it saves, for as long as its clock stands)
+			await page.clock.pauseAt(Date.now() + 60_000);
+			await note(page).fill('mine');
+			const other = await context.newPage();
+			await failSaves(other);
+			await go('?v=library&sel=e1-points:1', other);
+			await failed(other);
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs', like: 1 } });
+			await hide(page);
+			await sleep(500);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
+			await turn(page, 'visible');
+			await liked(page).waitFor();
+			await sleep(300);
+			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
+			assert.equal(await note(page).inputValue(), 'mine');
+		});
+
+		it('note: typed on over what somebody else wrote, it is saved, also when another tab could not save it before', async ({ context, go, server }) => {
+			const page = await context.newPage();
+			await page.clock.install();
+			await go('?v=library&sel=e1-points:1', page);
+			await page.clock.pauseAt(Date.now() + 60_000);
+			await note(page).fill('mine');
+			const other = await context.newPage();
+			await failSaves(other);
+			await go('?v=library&sel=e1-points:1', other);
+			await failed(other);
+			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs', like: 1 } });
+			await readAgain(page);
+			await liked(page).waitFor();
+			await note(page).press('End');
+			await page.keyboard.type('!');
+			await page.clock.resume();
+			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'mine!');
 		});
 
 		it('note: put back to what it was, after another tab has sent it, it is saved', async ({ context, go, server }) => {
@@ -549,14 +608,16 @@ export function boardTests(engine) {
 
 		it('note: a link waits for the answer of a save, but not for long', async ({ go, server }) => {
 			const page = await go('?v=library&sel=e1-points:1');
+			let pressed = 0;
 			let left = 0;
-			page.on('request', (r) => r.isNavigationRequest() && (left = Date.now()));
+			await page.exposeFunction('pressedAt', (t) => (pressed = t));
+			await page.evaluate(() => addEventListener('click', () => pressedAt(Date.now()), { capture: true }));
+			page.on('request', (r) => r.isNavigationRequest() && r.url().includes('/brand/') && (left = Date.now()));
 			server.pause();
 			await note(page).fill('a note');
 			await page.locator('[data-hub-page="brand"]').click();
-			const from = Date.now();
-			await until('the link opens', () => left, 3000);
-			assert.ok(left - from > 600, `after ${left - from} ms`);
+			await until('the link opens', () => left, 5000);
+			assert.ok(left - pressed > 900, `after ${left - pressed} ms`);
 			server.resume();
 			await page.waitForURL(/\/betlab\/brand\//);
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'a note');
@@ -659,6 +720,31 @@ export function boardTests(engine) {
 			await until('the server has it', async () => (await noteOf(server, 'e1-points:1')) === 'one two');
 		});
 
+		it('note: one finished and emptied on a page opened since does not come back by Back, however much was written after it', async ({ context, go, server }) => {
+			const { page, leave, comeBack } = await keptTab(context);
+			await go('?v=library&sel=e1-points:1', page);
+			await failSaves(page);
+			await note(page).fill('one');
+			await failed(page);
+			await leave();
+			const other = await go('?v=library&sel=e1-points:1');
+			await until('the other page saves it', async () => (await noteOf(server, 'e1-points:1')) === 'one');
+			const saves = async (text) => {
+				const answer = other.waitForResponse((r) => isSave(r.request()));
+				await note(other).fill(text);
+				await note(other).blur();
+				await answer;
+			};
+			await saves('');
+			await go('?v=library&sel=e1-points:2', other);
+			for (let i = 0; i < 66; i++) await saves(`${i}`);
+			await page.unroute(API);
+			await comeBack();
+			await until('it is gone from the page', async () => (await note(page).inputValue()) === '');
+			await sleep(500);
+			assert.equal(await noteOf(server, 'e1-points:1'), '');
+		});
+
 		it('note: a read begun before the page was left does not count once it is brought back', async ({ context, go, server }) => {
 			const { page, leave, comeBack } = await keptTab(context);
 			await go('?v=library&sel=e1-points:1', page);
@@ -721,8 +807,10 @@ export function boardTests(engine) {
 			await leave();
 			await server.post({ op: 'item', id: 'e1-points:1', patch: { note: 'theirs' } });
 			await comeBack();
+			const answered = page.waitForResponse((r) => isSave(r.request()));
 			like();
-			await sleep(1000);
+			await answered;
+			await sleep(700);
 			assert.equal(await noteOf(server, 'e1-points:1'), 'theirs');
 			assert.equal(await note(page).inputValue(), 'mine');
 		});
