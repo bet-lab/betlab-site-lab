@@ -1,7 +1,7 @@
 import { PINNED as grainPinned } from '../dartwork/grain/screens.js';
 import { PINNED as grainV2Pinned } from '../dartwork/grain-v2/screens.js';
 
-// Board v6: each study's scroll length in screen heights, MEASURED in the served build with a
+// Board v6: each study's scroll length in screen heights, a line for each, MEASURED in the served build with a
 // 1440×900 window (desktop) and a 390×844 window (phone) — the units element positions (`at`,
 // `span`, `phoneAt`) were read in. A page of another size scrolls a different number of its own
 // screens, so positions are converted proportionally (see flow.ts `toRef`/`fromRef`).
@@ -11,7 +11,8 @@ import { PINNED as grainV2Pinned } from '../dartwork/grain-v2/screens.js';
 // `desktopWhen`: the study's own media query for its desktop layout, for a study that keeps its phone
 // layout well above the board's 700 px split (a window too narrow, short or square, or less motion). The
 // flow viewer's frame is narrower than the window (1440 less the 360 px panel), so such a study can show
-// its phone layout there; where the query fails, it is read in phone positions.
+// its phone layout there; where the query fails, it is read in phone positions. A study made from it is
+// read by the same query without saying so (`desktopWhen: ''` for one that has none any more).
 export const refLength: Record<string, { desk: number; phone: number; desktopWhen?: string }> = {
 	'a-instrument': { desk: 1.21, phone: 2.15 },
 	'a2-instrument': { desk: 1.16, phone: 2.11 },
@@ -63,6 +64,7 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'r5-emblems': { desk: 8.23, phone: 9.07 },
 	// Round 11, measured on the served build.
 	'e3-strata': { desk: 8.94, phone: 10.46 },
+	'e3-strata-v2': { desk: 8.94, phone: 10.46 },
 	// measured 2026-12-10 on the served build.
 	'r5-emblems-v4': { desk: 8.83, phone: 9.67 },
 	// Round 11, measured 2026-12-10 on the served build.
@@ -72,6 +74,7 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	'e1-points-v3': { desk: 10.22, phone: 10.87 },
 	'e2-film': { desk: 9.13, phone: 10.25 },
 	'e2-film-v2': { desk: 9.1, phone: 10.16 },
+	'e2-film-v3': { desk: 9.1, phone: 10.16 },
 	'r5-emblems-v5': { desk: 8.83, phone: 9.77 },
 	// dartwork (/sites/dartwork/<slug>/), measured 2026-12-09 on the served build as the furthest scroll
 	// (page height less one window). Keys are slugs of
@@ -116,7 +119,9 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	// round 4, measured 2026-12-11 on the served build.
 	'drawn': { desk: 27.03, phone: 27.4, desktopWhen: '(min-aspect-ratio: 1/1)' },
 	'drawn-v2': { desk: 26.95, phone: 27.29, desktopWhen: '(min-aspect-ratio: 1/1)' },
+	'drawn-v3': { desk: 26.95, phone: 27.29, desktopWhen: '(min-aspect-ratio: 1/1)' },
 	'e1-drawn': { desk: 26.95, phone: 27.34, desktopWhen: '(min-aspect-ratio: 1/1)' },
+	'e1-drawn-v2': { desk: 19.34, phone: 19.86 },
 	'seam': { desk: 18.09, phone: 15.1, desktopWhen: '(min-width: 1025px) and (min-height: 560px), (orientation: landscape) and (min-height: 560px)' },
 	'seam-v2': { desk: 18.01, phone: 14.98, desktopWhen: '(min-width: 1025px) and (min-height: 560px), (orientation: landscape) and (min-height: 560px)' },
 	'hands': { desk: 23.96, phone: 24.66, desktopWhen: 'not all and (max-aspect-ratio: 1/1)' },

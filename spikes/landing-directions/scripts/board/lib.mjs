@@ -119,6 +119,9 @@ export async function savedBoard(server, kind, projectId) {
 	return state;
 }
 
+/** Whether a text is a day of the calendar as the lists write it (YYYY-MM-DD). */
+export const isDay = (text) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && new Date(text).toISOString().startsWith(text);
+
 /** Resolves once what was printed has gone out: a pipe takes a long report in parts, and ending the process cuts the rest. */
 export const printed = () => new Promise((done) => process.stdout.write('', () => done()));
 

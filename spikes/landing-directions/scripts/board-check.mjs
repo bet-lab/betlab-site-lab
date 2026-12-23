@@ -4,16 +4,16 @@
 //   목록      the project's directions list (a route missing from it is not on the board at all), with the
 //            day it was made, and the study it was built on where it says one
 //   요소      at least one element in the project's catalog, each with a theme the 요소 tab can filter by
-//   길이      the study's scroll length in src/lib/board-v6/lengths.ts
+//   길이      the study's scroll length in src/lib/board-v6/lengths.ts, a line for each
 //   스타일    the study's style family (sorting.studyStyle), a family the project lists, with a cover
 //   이야기    what the study is, in the project's list of them (concepts.ts, by src/lib/compare/registry.ts)
 //   매니페스트 each element's thumbnails (<slug>-<n>.webp, -phone.webp) and the study's recording
 //            (k/media/<slug>.mp4, .jpg) listed in media-manifest.json
 //   썸네일·녹화 those files present in a media folder (the files themselves; see below)
 //   그림      the pictures made from the recording there too, and not older than it (scripts/board/stills.mjs)
-// Element, length and style rows apply to a project whose board has the 요소 tab, the 이야기 row to one
-// with the 비교 tab. A revision needs less: no story when its line in the list says what it changed
-// ("… — …"), and no element, length or style of its own when src/lib/compare/scenes.ts gives its scenes.
+// Element and style rows apply to a project whose board has the 요소 tab, the 이야기 row to one with
+// the 비교 tab. A revision needs less: no story when its line in the list says what it changed
+// ("… — …"), and no element or style of its own when src/lib/compare/scenes.ts gives its scenes.
 // Spec files (the 스펙 tab) are not required: only some studies have one. Told, not counted as missing: the pages
 // below a study that have no name on the board (src/lib/board/pages.ts), an element placed past the end of its page,
 // and a long stretch of a page that no scene of the 비교 tab stands for.
@@ -38,7 +38,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, loadTogether, mediaRoots, newestIn, printed, refLengths, root, serverOf, staleStills } from './board/lib.mjs';
+import { boardProject, existsSync, filesIn, hubRegistry, isDay, isDir, load, loadTogether, mediaRoots, newestIn, printed, refLengths, root, serverOf, staleStills } from './board/lib.mjs';
 import { reportDeployed } from './board/deployed.mjs';
 
 let opts;
@@ -101,7 +101,7 @@ if (opts.deployed) {
 const refLength = await refLengths();
 const { compareGroups } = await load('src/lib/compare/registry.ts');
 // (read together: the scenes of a page are those of the project put in studies.ts)
-const [boards, { gapsOf, ownScenes, scenesOfAnother }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/compare/scenes.ts');
+const [boards, { gapsOf, lengthOf, ownScenes, scenesOfAnother }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/compare/scenes.ts');
 const { pagesUnder } = await load('src/lib/board/data.ts');
 const { namedPages } = await load('src/lib/board/pages.ts');
 const elsewhere = JSON.parse(readFileSync(join(root, 'src/lib/board/elsewhere.json'), 'utf8')).pages;
@@ -158,9 +158,9 @@ for (const { kind, entry } of projects) {
 	boards.useProject(bp);
 	out(`${id} (${kind}) — 시안 ${studies.length}편, 요소 ${boardElements.length}개`);
 	const onBoard = new Set(studies.map((s) => s.slug));
-	for (const slug of routes) if (!onBoard.has(slug)) miss(id, slug, 'directions', `라우트(src/routes/${kind}/${id}/${slug}/)는 있는데 목록(directions)에 없어 보드에 서지 않는다`);
+	for (const slug of routes) if (!onBoard.has(slug)) miss(id, slug, 'directions', `라우트(src/routes/${kind}/${id}/${slug}/)는 있는데 목록(directions)에 없어 보드에 서지 않는다 — pnpm board:add ${id} ${slug} --what '<바뀐 점 한 줄>' <주소>`);
 	for (const s of studies) {
-		if (!/^\d{4}-\d\d-\d\d$/.test(s.made)) miss(id, s.slug, 'directions', `made(처음 지은 날)가 YYYY-MM-DD가 아니다: '${s.made}'`);
+		if (!isDay(s.made)) miss(id, s.slug, 'directions', `made(처음 지은 날)가 YYYY-MM-DD로 적은 날이 아니다: '${s.made}'`);
 		if (s.basis && !onBoard.has(s.basis)) miss(id, s.slug, 'directions', `basis(바탕이 된 시안) '${s.basis}'가 목록에 없다`);
 	}
 	if (bp.settled && !onBoard.has(bp.settled.slug)) out(`  정한 시안 '${bp.settled.slug}'(src/lib/board/projects/${id}.ts)가 목록에 없다`);
@@ -200,21 +200,22 @@ for (const { kind, entry } of projects) {
 		const named = new Set(namedPages(id, slug, paths).map((g) => g.path));
 		const nameless = paths.filter((g) => !named.has(g));
 		if (nameless.length) notes.push(`${id} ${slug}: 보드에 이름이 없어 패널에 나오지 않는 쪽 — ${nameless.join(', ')} (src/lib/board/pages.ts)`);
+		const len = refLength[slug];
+		if (!(len?.desk > 0 && len.phone > 0)) miss(id, slug, 'length', `src/lib/board-v6/lengths.ts에 desk·phone 길이가 없다 — pnpm board:add ${id} ${slug} <주소>가 재어 적는다`);
+		else {
+			const past = els.filter((e) => e.at > len.desk + 0.05);
+			if (past.length) notes.push(`${id} ${slug}: 요소 위치가 페이지 길이(${len.desk}) 밖 — ${past.map((e) => `${e.handle} at ${e.at}`).join(', ')}`);
+		}
 		// A revision whose scenes are given apart has no elements of its own: those of the version it follows stand for it.
 		const same = Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug].of : undefined;
-		if (same && !(onBoard.has(same) && refLength[same])) miss(id, slug, 'elements', `src/lib/compare/scenes.ts가 장면을 빌려 오는 시안 '${same}'이 목록이나 lengths.ts에 없다`);
+		if (same && !onBoard.has(same)) miss(id, slug, 'elements', `src/lib/compare/scenes.ts가 장면을 빌려 오는 시안 '${same}'이 목록에 없다`);
+		const end = lengthOf(slug);
+		if (same && end && scenesOfAnother[slug].later >= end) miss(id, slug, 'elements', `src/lib/compare/scenes.ts의 later(${scenesOfAnother[slug].later}화면)가 쪽의 끝(${end}화면)을 넘는다`);
 		const apart = !els.length && !!s.revises && (!!same || Object.hasOwn(ownScenes, slug));
 		if (bp.tabs.elements && !apart) {
 			if (!els.length) miss(id, slug, 'elements', '카탈로그에 요소가 없다');
 			const offTheme = els.filter((e) => !themeIds.has(e.topic));
 			if (offTheme.length) miss(id, slug, 'elements', `주제 거르개에 없는 topic: ${offTheme.map((e) => `${e.handle} '${e.topic}'`).join(', ')}`);
-
-			const len = refLength[slug];
-			if (!len || !(len.desk > 0) || !(len.phone > 0)) miss(id, slug, 'length', 'src/lib/board-v6/lengths.ts에 desk·phone 길이가 없다');
-			else {
-				const past = els.filter((e) => e.at > len.desk + 0.05);
-				if (past.length) notes.push(`${id} ${slug}: 요소 위치가 페이지 길이(${len.desk}) 밖 — ${past.map((e) => `${e.handle} at ${e.at}`).join(', ')}`);
-			}
 
 			const fam = studyStyle[slug];
 			if (!fam) miss(id, slug, 'style', '스타일 계열(studyStyle)이 없다');

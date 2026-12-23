@@ -1,5 +1,6 @@
 // What can be tested without a browser: the registration tools (scripts/board/) — the pace a recording scrolls at, the
-// pictures made from it —, the words of 찾기, and the lists of scenes of the 비교 tab.
+// pictures made from it —, the words of 찾기, the days of a round, the lists of scenes of the 비교 tab, and the layout a
+// page is read in.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -81,7 +82,11 @@ test('scenes: each at the place the board gives it, from the top of the page dow
 		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
 	);
 	const other = (slug) => (Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug] : undefined);
-	const lengthOf = (slug) => ownScenes[slug]?.length ?? refLength[slug]?.desk ?? refLength[other(slug)?.of]?.desk;
+	const lengthOf = (slug) => {
+		for (let of = slug; of; of = other(of)?.of) {
+			if (refLength[of]) return refLength[of].desk;
+		}
+	};
 	/** Where the catalog, or the list of what is no element, has a scene: that of a version it goes through stands `later` further down. */
 	const placeOf = (slug, id) => {
 		for (let of = slug, by = 0; of; ) {
@@ -119,6 +124,26 @@ test('scenes: a long stretch without one is found, also in a version that goes t
 	scenesOfAnother['s1-reality-v2'].later = 4;
 	const [[from, to], ...others] = gapsOf('s1-reality-v2', 1.5);
 	assert.ok(from <= 1.5 && to >= 4 && !others.length, `${from}–${to}, and ${others.length} more`);
+});
+
+test('layout: a page is read by the media query of the study it was made from, however far back', async () => {
+	const [boards, { refLength }, { phoneLayout, pinsInDesktopUnits }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/board-v6/lengths.ts', 'src/lib/board-v6/flow.ts');
+	const studies = [{ slug: 'zz' }, { slug: 'zz-v2' }, { slug: 'zz-v3' }, { slug: 'zz-v10' }, { slug: 'other', basis: 'zz-v2' }, { slug: 'other-v2' }, { slug: 'plain' }];
+	boards.useProject({ id: 'test', data: { studies, studyBySlug: new Map(studies.map((s) => [s.slug, s])), rounds: [], boardElements: [], elementById: new Map() } });
+	/** Whether each study shows its phone layout in a window so wide, where only the media queries given hold. */
+	const phone = (innerWidth, ...holds) => studies.filter(({ slug }) => phoneLayout(slug, { innerWidth, matchMedia: (q) => ({ matches: holds.includes(q) }) })).map((s) => s.slug);
+	const all = studies.map((s) => s.slug);
+	assert.deepEqual([phone(699), phone(700)], [all, []]);
+	// (a study is measured, but its query is written only where it begins)
+	refLength.zz = { desk: 1, phone: 1, desktopWhen: '(a)' };
+	refLength['zz-v2'] = { desk: 1, phone: 1 };
+	assert.deepEqual([phone(700), phone(699, '(a)')], [all.slice(0, -1), ['plain']]);
+	// From the version, or the study, that has another one on; and none where it is said to have none.
+	refLength['zz-v2'].desktopWhen = '(b)';
+	assert.deepEqual([phone(700, '(a)'), phone(700, '(b)')], [all.slice(1, -1), ['zz']]);
+	refLength['zz-v3'] = { desk: 1, phone: 1, desktopWhen: '' };
+	assert.deepEqual([phone(699, '(a)', '(b)'), phone(700)], [['zz-v3', 'zz-v10', 'plain'], ['zz', 'zz-v2', 'other', 'other-v2']]);
+	assert.deepEqual(all.filter(pinsInDesktopUnits), ['zz', 'zz-v2', 'other', 'other-v2']);
 });
 
 const without = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0 ? false : 'no ffmpeg here';
