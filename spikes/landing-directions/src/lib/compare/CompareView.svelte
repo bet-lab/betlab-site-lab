@@ -399,7 +399,7 @@
 							/>
 						</div>
 					</div>
-					<Button variant="ghost" size="icon-sm" class={icon} href="{ROOT}{v.slug}/" target="_blank" rel="noopener" aria-label="{v.label} 직접 열기" title="직접 열기"><ExternalLink /></Button>
+					<Button variant="ghost" size="icon-sm" class={icon} href="{ROOT}{v.slug}/" target="_blank" rel="noopener" aria-label="{v.label} 새 탭에서 열기" title="새 탭에서 열기"><ExternalLink /></Button>
 					{#if shown.length > 1}<Button variant="ghost" size="icon-sm" class={icon} onclick={() => drop(v.slug)} aria-label="{v.label} 비교에서 빼기" title="비교에서 빼기" data-take-out><X /></Button>{/if}
 				</div>
 				<div class="relative aspect-video overflow-hidden rounded-md bg-muted">

@@ -1280,15 +1280,15 @@
 					{@render viewToggle()}
 					{#if phone}
 						{#if searching}
-							<Input bind:ref={searchEl} bind:value={q} type="search" placeholder="검색" aria-label="글 검색" class="h-8 flex-1 text-[13px]" onblur={() => (searchOpen = false)} />
+							<Input bind:ref={searchEl} bind:value={q} type="search" placeholder="요소 찾기" aria-label="요소 찾기" class="h-8 flex-1 text-[13px]" onblur={() => (searchOpen = false)} />
 						{:else}
 							<Tooltip.Root>
 								<Tooltip.Trigger>
 									{#snippet child({ props })}
-										<Button {...props} variant="ghost" size="icon" class="size-9" aria-label="검색" onclick={() => { searchOpen = true; void tick().then(() => searchEl?.focus()); }}><Search /></Button>
+										<Button {...props} variant="ghost" size="icon" class="size-9" aria-label="요소 찾기" onclick={() => { searchOpen = true; void tick().then(() => searchEl?.focus()); }}><Search /></Button>
 									{/snippet}
 								</Tooltip.Trigger>
-								<Tooltip.Content>검색</Tooltip.Content>
+								<Tooltip.Content>요소 찾기</Tooltip.Content>
 							</Tooltip.Root>
 							<Button variant="outline" size="sm" class="h-9 gap-1.5 text-[13px]" onclick={() => (filterSheet = true)} data-filter-sheet-button>
 								<ListFilter />필터{#if chosenCount}<Badge class="h-4.5 min-w-4.5 rounded-full bg-brand px-1 text-[11px] text-brand-foreground">{chosenCount}</Badge>{/if}
@@ -1323,8 +1323,8 @@
 								bind:ref={searchEl}
 								bind:value={q}
 								type="search"
-								placeholder="검색"
-								aria-label="글 검색"
+								placeholder="요소 찾기"
+								aria-label="요소 찾기"
 								aria-keyshortcuts="/"
 								class="h-8 w-40 pl-7 text-[13px] transition-[width] focus:w-64 md:text-[13px]"
 							/>
