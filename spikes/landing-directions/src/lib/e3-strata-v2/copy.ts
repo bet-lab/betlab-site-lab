@@ -23,7 +23,7 @@ const sceneLabel: Record<SceneId, Text> = {
 	},
 	renew: {
 		en: 'A three-storey concrete office building on a lawn, cut open to show its rooms, a heat pump in the basement and pipes in boreholes 150 metres deep. In winter heat drawn from the ground warms the rooms floor by floor; in summer the rooms’ heat goes back down, and the soil by the pipes goes from 11 degrees at the end of winter to 19 at the end of summer.',
-		ko: '잔디밭 위 삼 층 콘크리트 사무 건물을 잘라 방과 지하의 히트펌프, 깊이 150미터의 보어홀까지 보인 모습. 겨울에는 땅에서 가져온 열이 아래층부터 방을 덥히고, 여름에는 방의 열이 다시 땅으로 내려갑니다. 그래서 관 옆의 땅은 겨울 끝의 11도와 여름 끝의 19도 사이를 오갑니다.'
+		ko: '잔디밭 위에 선 삼 층 콘크리트 사무 건물의 단면. 지하에는 히트펌프가 있고, 땅속으로는 깊이 150미터의 보어홀을 따라 관이 내려갑니다. 겨울에는 땅에서 가져온 열이 아래층부터 방을 덥히고, 여름에는 방의 열이 다시 땅으로 내려가, 관 옆의 땅은 겨울 끝의 11도와 여름 끝의 19도 사이를 오갑니다.'
 	},
 	env: {
 		en: 'A street between mid-rise buildings. Wind passes over the roofs and warm air rises out of the street, coloured from cool to warm.',

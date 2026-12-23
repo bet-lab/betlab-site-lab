@@ -592,6 +592,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const goOn = (to: CanvasRenderingContext2D, n: Kit, o: Pair, [x0, x1, y0, y1]: number[], top: number, sky: number) => {
 		const { width: W, height: H } = to.canvas;
 		const [ox, oy] = [n.ox - o[0], n.oy - o[1]];
+		// (of a picture that reaches past the canvas, only what lies on it can be taken)
+		[x0, x1] = [Math.max(x0, 0), Math.min(x1, W)];
 		/** the strips that go on: what there is of the lawn on either side, of the soil under the building, of the sky over its roof */
 		const strip = (px: number, most: number) => Math.round(clamp(px, 14 * n.k, most * n.k)) + 1;
 		const [west, east] = [ox + 430 * n.k - x0, x1 - ox - 1912 * n.k];
@@ -602,13 +604,13 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			to.setTransform(up ? 1 : -1, 0, 0, up ? -1 : 1, up ? 0 : 2 * edge, up ? 2 * edge : 0);
 			to.drawImage(to.canvas, px, py, pw, ph, px, py, pw, ph);
 		};
-		// a picture whose edge cuts the building (a folded phone's, for the moment in which the phone is unfolded) has no lawn
-		// on that side: the other side's goes on there, for the building's wall would come back striped
-		const bare = 14 * n.k;
-		if (x0 > 0 && west < bare && east >= bare) {
+		// a folded phone's picture, for the moment in which the phone is unfolded, ends in the building's wall, which would come
+		// back striped, or a little beside it: a side with so little lawn takes the other's, where there is more of it
+		const thin = 80 * n.k;
+		if (x0 > 0 && west < thin && east > west) {
 			fold(x1 - right, 0, right, H, (x0 + x1 - right) / 2);
 			x0 -= left = right;
-		} else if (x1 < W && east < bare && west >= bare) {
+		} else if (x1 < W && east < thin && west > east) {
 			fold(x0, 0, left, H, (x0 + left + x1) / 2);
 			x1 += right = left;
 		}
