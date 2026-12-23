@@ -11,7 +11,7 @@
 	import Choices from '../Choices.svelte';
 	import Short from '../Short.svelte';
 	import { dayOf, daylight } from '../year/sun.js';
-	import Year, { type Entry } from '../year/Year.svelte';
+	import Year, { moved, type Entry } from '../year/Year.svelte';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
@@ -85,14 +85,14 @@
 							class:lit={(over ?? reading) === r.id}
 							style:--rise={r.rise}
 							style:--set={r.set}
-							onpointerenter={(e) => e.pointerType === 'mouse' && (over = r.id)}
+							onpointermove={(e) => moved(e) && (over = r.id)}
 							onpointerleave={() => (over = null)}
 						>
 							<p class="when">{day(r.date, lang, r.until)}</p>
 							<div class="what" lang="en">
 								{#if r.slug}
 									<h3><a class="title" href={site.to(`news/${r.slug}/`)}><Short text={r.title} min={16} /></a></h3>
-									<p class="about"><Short text={r.about ?? ''} min={20} max={34} /></p>
+									<p class="about"><Short text={r.about ?? ''} min={20} max={32} /></p>
 								{:else}
 									<h3 class="title"><Short text={r.title} min={16} /></h3>
 								{/if}

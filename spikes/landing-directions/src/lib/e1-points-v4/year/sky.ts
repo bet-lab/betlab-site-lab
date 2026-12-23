@@ -216,21 +216,25 @@ vec4 ink(inout vec2 p, vec2 cell, vec3 r) {
 
 	// the days of the news: (how much, pointed at or read, its kind) of the strongest day this dot covers
 	float reach = max(0.5, uCell * days * 0.5);
-	// their foot: a dot a day over the names of the months
 	bool foot = abs((cell.y + 0.5) * uCell - uFoot) < uCell * 0.5;
 	vec3 hit = vec3(0.0);
 	float hitDay = 0.0;
 	int a = int(floor(dh.x - reach + 0.5)), b = int(ceil(dh.x + reach - 0.5));
+	if (foot) {
+		// their foot: a dot a day over the names of the months, or a dot for every few where a day is narrower than a dot
+		float n = ceil(uCell * days), k = ceil(cell.x * uCell * days / n - 0.5);
+		hitDay = (k + 0.5) * n;
+		a = int(k * n);
+		b = hitDay < (cell.x + 1.0) * uCell * days ? a + int(n) - 1 : a - 1;
+	}
 	for (int i = a; i <= min(b, a + 4); i++) {
 		if (i < 0 || i > 365) continue;
 		vec4 t = texelFetch(uDays, ivec2(i, int(uYear.x)), 0), u = texelFetch(uDays, ivec2(i, int(uYear.y)), 0);
 		t.xy *= 1.0 - uYear.z;
 		u.xy *= uYear.z;
 		if (u.x + u.y > t.x + t.y) t = u;
-		// (at the foot, where a day is wider than a dot, the day the dot stands in)
-		float w = t.x + t.y;
-		if (foot && days * uCell < 1.0 && float(i) != floor(mid.x)) w = 0.0;
-		if (w > hit.x + hit.y) { hit = t.xyz; hitDay = float(i) + 0.5; }
+		// (of two days alike, the award's or the post's)
+		if (t.x + t.y > 0.0 && t.x + t.y + 0.01 * t.z > hit.x + hit.y + 0.01 * hit.z) hit = t.xyz;
 	}
 	vec3 tint = TINT[int(hit.z + 0.5)];
 	if (foot) {

@@ -1,4 +1,6 @@
 <script lang="ts" module>
+	/** the reader's own hand moved the mouse (not the page under a mouse at rest) */
+	export const moved = (e: PointerEvent) => e.pointerType === 'mouse' && (e.movementX !== 0 || e.movementY !== 0);
 	export type Entry = { id: string; date: string; until?: string; title: string; kind: 'conference' | 'activity' | 'award' | 'blog' };
 </script>
 
@@ -331,7 +333,7 @@
 		return best;
 	};
 	const point = (e: PointerEvent) => {
-		if (e.pointerType !== 'mouse') return;
+		if (!moved(e)) return;
 		over = near(e.clientX)?.id ?? null;
 		mine = !!over;
 	};
