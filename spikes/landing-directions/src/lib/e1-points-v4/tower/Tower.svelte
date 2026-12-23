@@ -171,7 +171,9 @@
 			const rel = s - ride.base + 9, k = Math.floor(rel / BAND), r = rel - k * BAND - 6;
 			if (k >= 0 && k < years.length && r >= -1 && r <= YEAR.h && x >= LEFT - 1) {
 				if (!writes(years[k], x - LEFT, r)) return 0;
-				return k === full && !ride.low ? 1 : k === point ? 0.7 : 0.3;
+				if (k === full && !ride.low) return 1;
+				// the other years come up faintly once the building stands off
+				return k === point ? 0.7 : back > 0.6 ? 0.3 : 0;
 			}
 			if (deskAt && x === deskAt[0] && s === ride.base + ride.i * BAND + deskAt[1]) return 0.95;
 			if (s > ride.ground - 2) return 0;

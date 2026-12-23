@@ -19,9 +19,10 @@ export const placeAt = (stops: Stop[], line: number): { stop: Stop; on: number }
 	let n = 0;
 	while (n + 1 < stops.length && stops[n + 1].top <= line) n++;
 	const s = stops[n], high = Math.max(1, s.end - s.top), u = Math.min(1, Math.max(0, (line - s.top) / high));
-	// inside a year the wall hardly moves; near its ends it goes on to the next one
-	const SLOW = 0.055, side = (t: Stop | undefined) => (t && t.kind === s.kind ? Math.min(120, 0.45 * Math.min(high, t.end - t.top)) : 0);
-	const before = side(stops[n - 1]), after = side(stops[n + 1]);
+	// inside a year the wall hardly moves; near its ends it goes on to the next one, which is up when its heading in
+	// the list comes to rest (56px on)
+	const SLOW = 0.055, side = (t: Stop | undefined, most: number) => (t && t.kind === s.kind ? Math.min(most, 0.45 * Math.min(high, t.end - t.top)) : 0);
+	const before = side(stops[n - 1], 60), after = side(stops[n + 1], 110);
 	const soft = (x: number) => x * x * (3 - 2 * x);
 	let on = (u - 0.5) * 2 * SLOW;
 	const a = line - s.top, b = s.end - line;
