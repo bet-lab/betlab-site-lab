@@ -57,7 +57,7 @@
 	// (once the board has been read: what is discarded is not offered)
 	$effect(() => {
 		if (shown.length || board.mode === 'loading') return;
-		const pair = untrack(() => pairFor(project, from || undefined, kept));
+		const pair = untrack(() => pairFor(project, kept(from) ? from : undefined, kept));
 		if (pair.length) of = pair;
 	});
 
@@ -115,9 +115,21 @@
 		videos.set(slug, v);
 		const look = () => seek(slug);
 		const lost = () => (none[slug] = true);
-		v.addEventListener('loadedmetadata', look);
-		v.addEventListener('seeked', look);
-		v.addEventListener('error', lost);
+		// Safari now and then never ends a seek: the same place asked for once more ends it.
+		let wait = 0;
+		const onItsWay = (ms = 600) => {
+			clearTimeout(wait);
+			wait = window.setTimeout(() => {
+				if (!v.seeking) return;
+				const to = v.currentTime;
+				if (v.readyState > 2) v.currentTime = to;
+				onItsWay(ms * 2);
+			}, ms);
+		};
+		const asked = () => onItsWay();
+		// (stopped, its time goes on a little: it is taken back to the place it was stopped at)
+		const heard = { loadedmetadata: look, seeked: look, pause: look, timeupdate: look, seeking: asked, error: lost };
+		for (const [name, on] of Object.entries(heard)) v.addEventListener(name, on);
 		// (what these read is not what brought the recording here: it is held once, not at every change)
 		untrack(() => {
 			none[slug] = !!v.error;
@@ -125,9 +137,8 @@
 			look();
 		});
 		return () => {
-			v.removeEventListener('loadedmetadata', look);
-			v.removeEventListener('seeked', look);
-			v.removeEventListener('error', lost);
+			clearTimeout(wait);
+			for (const [name, on] of Object.entries(heard)) v.removeEventListener(name, on);
 			if (videos.get(slug) === v) videos.delete(slug);
 		};
 	};
@@ -374,8 +385,8 @@
 	</Command.Item>
 {/snippet}
 
-<!-- (no wider than lets the recordings and their strips stand in the window together: 16:9 beside each other, 64:3 under one another) -->
-<div bind:this={root} class="grid gap-3 px-4 pt-3 pb-10 max-md:px-3" style="--n: {Math.max(shown.length, 1)}; max-width: calc((100dvh - 220px) / (9 / 16 / var(--n) + 3 / 64 * var(--n)) + 32px)" data-compare-view>
+<!-- (no wider than lets the recordings and their strips stand in the window together: 16:9 beside each other, 64:3 under one another; in a low window not so narrow that nothing is seen in them) -->
+<div bind:this={root} class="grid gap-3 px-4 pt-3 pb-10 max-md:px-3" style="--n: {Math.max(shown.length, 1)}; max-width: max(260px * var(--n) + 220px, calc((100dvh - 220px) / (9 / 16 / var(--n) + 3 / 64 * var(--n)) + 32px))" data-compare-view>
 	<div class={cn('grid gap-x-3 gap-y-4 sm:grid-cols-[repeat(var(--n),minmax(0,1fr))]', shown.length > 2 ? 'grid-cols-2' : 'grid-cols-1')}>
 		{#each shown as { f, v } (v.slug)}
 			{@const b = board.item(v.slug).bucket}

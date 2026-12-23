@@ -34,6 +34,14 @@ const loaded = (page) =>
 		return list.length && list.every((v) => v.error || v.readyState > 1);
 	});
 const timeline = (page) => page.locator('[data-timeline]');
+/** Where the line on each strip stands, in seconds of its recording. */
+const marks = (page) =>
+	page.evaluate(() =>
+		[...document.querySelectorAll('[data-strip]')].map((s) => {
+			const { duration } = document.querySelector(`[data-compare="${s.dataset.strip}"] video`);
+			return (Number(/([\d.]+)%/.exec(s.firstElementChild.getAttribute('style'))[1]) / 100) * duration;
+		})
+	);
 /** Where the first one stands, in hundredths of its recording. */
 const place = async (page) => Number(await timeline(page).getAttribute('aria-valuenow'));
 /** Its recording never comes, though nothing says so. */
@@ -286,6 +294,66 @@ export function studiesTests(engine) {
 			{ viewport: { width: 870, height: 810 } }
 		);
 
+		it(
+			'narrow window: the second press of a double one does nothing in the panel that has come under it',
+			async ({ go, server }) => {
+				const page = await go('?v=studies');
+				await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
+				const panel = page.locator('[data-study-panel]');
+				const close = async () => {
+					await page.keyboard.press('Escape');
+					await panel.waitFor({ state: 'detached' });
+				};
+				let on = 0;
+				for (const slug of await page.locator('[data-study-card]').evaluateAll((l) => l.map((c) => c.dataset.studyCard))) {
+					if (on === 4) break;
+					// A place of its cell that a button of the panel comes over, one that judges before the others.
+					const box = await cell(page, slug).boundingBox();
+					if (box.x + box.width < 490 || box.y + box.height > 810) continue;
+					await cell(page, slug).click();
+					await panel.waitFor();
+					await sleep(250);
+					const spot = await panel.evaluate((p, c) => {
+						for (const b of [...p.querySelectorAll('[data-bucket-choice]'), ...p.querySelectorAll('button')]) {
+							const r = b.getBoundingClientRect();
+							const [left, right] = [Math.max(c.x, r.left) + 2, Math.min(c.x + c.width, r.right) - 2];
+							const [top, bottom] = [Math.max(c.y, r.top) + 2, Math.min(c.y + c.height, r.bottom) - 2];
+							if (left < right && top < bottom) return [(left + right) / 2, (top + bottom) / 2];
+						}
+					}, box);
+					await close();
+					if (!spot) continue;
+					on += 1;
+					await page.mouse.click(...spot);
+					await panel.waitFor();
+					await sleep(150);
+					await page.mouse.click(...spot);
+					await sleep(250);
+					assert.equal(await picked(page), slug);
+					assert.equal(await panel.locator('video').count(), 0, `${slug} plays`);
+					await close();
+				}
+				assert.equal(on, 4, 'cells under a button');
+				assert.deepEqual((await server.read()).items, {});
+			},
+			{ viewport: { width: 870, height: 810 } }
+		);
+
+		it(
+			'narrow window: another study picked in the panel stays picked as it closes',
+			async ({ go }) => {
+				const page = await go('?v=studies');
+				await cell(page, 'd3-nature').click();
+				await page.locator('[data-basis="d2-nature"]').click();
+				await until('the one it was built on', async () => (await picked(page)) === 'd2-nature');
+				await page.keyboard.press('Escape');
+				await page.locator('[data-study-panel]').waitFor({ state: 'detached' });
+				await until('its cell has the keyboard', async () => (await focused(page)) === 'd2-nature');
+				assert.equal(await at(page, 's'), 'd2-nature');
+			},
+			{ viewport: { width: 870, height: 810 } }
+		);
+
 		// --- Side by side ---
 		it('비교: it opens on the settled study beside the version before it that is not discarded', async ({ go, server }) => {
 			const page = await go('?v=compare');
@@ -311,6 +379,27 @@ export function studiesTests(engine) {
 			await page.locator('[data-compare="e1-points-v3"]').getByText('버림').waitFor();
 		});
 
+		it('비교: after one is discarded on the 시안 tab, it opens on others', async ({ go, server }) => {
+			const page = await go('?v=studies&s=r1-films');
+			await bucket(page, 'drop').click();
+			await until('it is discarded', async () => (await bucketOf(server, 'r1-films')) === 'drop');
+			await openTab(page, /^비교/);
+			await until('the settled one', async () => (await sides(page)).join() === 'e1-points-v2,e1-points-v3');
+		});
+
+		for (const [width, height] of [[844, 390], [1280, 400]])
+			it(
+				`비교: four in a low window (${width}×${height}) are not made too small to see`,
+				async ({ go }) => {
+					const page = await go('?v=compare&of=e1-points,e1-points-v2,e1-points-v3,r1-films');
+					await until('four sides', async () => (await sides(page)).length === 4);
+					const widths = await page.locator('[data-compare] video').evaluateAll((l) => l.map((v) => v.getBoundingClientRect().width));
+					assert.ok(widths.every((w) => w > 180), widths.join(', '));
+					assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+				},
+				{ viewport: { width, height } }
+			);
+
 		it('비교: they play together; one at its end stays there, and all at the end begin again', async ({ go }) => {
 			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
 			await loaded(page);
@@ -320,6 +409,10 @@ export function studiesTests(engine) {
 			const [a, b] = await clips(page);
 			assert.ok(Math.abs(a.t - b.t) < 0.3, `${a.t} and ${b.t}`);
 			await play.click();
+			await until('stopped, each picture is at the place told', async () => {
+				const [now, told] = [await clips(page), await marks(page)];
+				return now.every((c, i) => !c.runs && Math.abs(c.t - told[i]) < 0.05);
+			});
 			await timeline(page).focus();
 			await page.keyboard.press('End');
 			await page.locator('[data-about="e1-points-v3"] [data-scene]').nth(1).click();
@@ -459,7 +552,7 @@ export function studiesTests(engine) {
 			const choose = async (opener, words, slug) => {
 				await opener.focus();
 				await page.keyboard.press('Enter');
-				await page.getByPlaceholder('시안 찾기').waitFor();
+				await page.locator('[placeholder="시안 찾기"]:focus').waitFor();
 				await page.keyboard.type(words);
 				await page.locator(`[data-put="${slug}"][aria-selected="true"]`).waitFor();
 				await page.keyboard.press('Enter');

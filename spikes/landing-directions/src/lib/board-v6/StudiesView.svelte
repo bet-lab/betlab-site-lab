@@ -126,17 +126,25 @@
 	let room = $state(0);
 	const narrow = $derived(room > 0 && room < 1000);
 	let sheet = $state(false);
-	/** When it came (the second press of a double one is not one beside it), and whether for its note. */
-	let came = 0;
+	/** When it came and where the press was that brought it (the second press of a double one is neither beside it nor on
+	 * what has come under the hand), and whether for its note. */
+	let came = { when: 0, x: 0, y: 0 };
 	let forNote = false;
 	$effect(() => {
 		if (!narrow) sheet = false;
 	});
-	function pick(slug: string) {
+	function pick(slug: string, e?: MouseEvent) {
 		picked = slug;
 		if (!narrow) return;
-		if (!sheet) came = performance.now();
+		if (!sheet) came = { when: performance.now(), x: e?.clientX ?? 0, y: e?.clientY ?? 0 };
 		sheet = true;
+	}
+	const justCame = () => performance.now() - came.when < 600;
+	function onAgain(e: MouseEvent) {
+		// (a press from the keyboard has no place: its detail is 0)
+		if (!e.detail || !justCame() || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
+		e.preventDefault();
+		e.stopPropagation();
 	}
 	const noteField = () => document.querySelector<HTMLTextAreaElement>('[data-study-panel] textarea');
 	/** Its bucket was pressed in the panel: it is the one picked, whatever the filter; one discarded takes the sheet with it. */
@@ -347,7 +355,7 @@
 									// (the keyboard on a cell: the panel, and what the keys judge, are its study)
 									if (!on) picked = v.slug;
 								}}
-								onclick={() => pick(v.slug)}
+								onclick={(e) => pick(v.slug, e)}
 								ondblclick={() => elsByStudy[v.slug]?.length && onflow(v.slug)}
 								data-cell
 							>
@@ -365,7 +373,7 @@
 										aria-current={x.slug === v.slug ? 'true' : undefined}
 										class={cn('rounded-sm outline-none hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
 										aria-label="{x.label}{own ? `, ${bucketNames.study[own]}` : ''}"
-										onclick={() => pick(x.slug)}
+										onclick={(e) => pick(x.slug, e)}
 										data-version-pick={x.slug}
 										>{#if own && corner[own] && x.slug !== v.slug}<span class={cn('mr-[3px] inline-block size-2', corner[own])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</button
 									>
@@ -395,14 +403,24 @@
 			showCloseButton={false}
 			class={cn('gap-0 overflow-y-auto p-0', phone && 'max-h-[84dvh]')}
 			data-sveltekit-reload
+			onmousedowncapture={onAgain}
+			onclickcapture={onAgain}
 			onInteractOutside={(e) => {
-				if (performance.now() - came < 400) e.preventDefault();
+				if (justCame()) e.preventDefault();
 			}}
 			onOpenAutoFocus={(e) => {
 				if (!forNote) return;
 				forNote = false;
 				e.preventDefault();
 				noteField()?.focus();
+			}}
+			onCloseAutoFocus={(e) => {
+				// The keyboard goes to the study picked in it, not to the one it came for (which would be picked again).
+				const cell = current && cellOf(current.version.slug);
+				if (!cell) return;
+				e.preventDefault();
+				cell.focus({ preventScroll: true });
+				cell.scrollIntoView({ block: 'nearest' });
 			}}
 		>
 			<Sheet.Close class="absolute top-6 right-6 z-10 grid size-7 place-items-center rounded-md bg-black/65 text-white outline-none hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white" aria-label="닫기"><X class="size-4" /></Sheet.Close>

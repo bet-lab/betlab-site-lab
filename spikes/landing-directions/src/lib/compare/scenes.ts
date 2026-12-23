@@ -25,9 +25,41 @@ export const scenesOfAnother: Record<string, { of: string; later?: number }> = {
 	'drawn-v3': { of: 'drawn-v2' }
 };
 
-/** One none of whose scenes is an element: how long its page scrolls and the place of each scene, in screens of a 1440×900 window. */
-export const ownScenes: Record<string, { length: number; scenes: [title: string, at: number][] }> = {
-	// Measured 2026-12-23 on the served page.
+/**
+ * Scenes that are no element of the board, and the place of each in screens of a 1440×900 window: what stands in a long
+ * stretch between a page's elements, or in place of a scene of the version it goes through. A page none of whose scenes is
+ * an element gives all of them here, and how long it scrolls. (Measured 2026-12-23 on the served pages.)
+ */
+export const ownScenes: Record<string, { length?: number; scenes: [title: string, at: number][] }> = {
+	'c2-editorial': {
+		scenes: [
+			['소개 글 옆의 하루 예측 곡선', 0.9],
+			['주제 넷을 읽어 내려가는 글', 1.6],
+			['색인을 펼친 발치', 2.24]
+		]
+	},
+	'k5-data-v2': {
+		scenes: [
+			['한 줄로 잔잔해지는 점 무리', 5.4],
+			['겹쳐 뜬 도구 카드 넷', 6.4],
+			['제자리로 펼쳐진 도구 카드', 7.3]
+		]
+	},
+	'o1-objects-v2': { scenes: [['어두운 방의 문 하나와 도시 블록 표본', 5]] },
+	'ember-v2': {
+		scenes: [
+			['불꽃에서 연기로 풀리는 열', 2.2],
+			['한 줄로 모이는 빛줄 다발', 3.3]
+		]
+	},
+	'solver-v2': { scenes: [['물줄기 옆의 세 걸음과 도구', 5.9]] },
+	'liquid-v2': {
+		scenes: [
+			['어두운 수면 위의 세 걸음', 5.95],
+			['잔잔해진 수면과 도구 둘', 6.75],
+			['수면 위의 연락처 끝 화면', 7.64]
+		]
+	},
 	'e1-drawn-v2': {
 		length: 19.34,
 		scenes: [
@@ -52,12 +84,13 @@ export const ownScenes: Record<string, { length: number; scenes: [title: string,
 type Part = { id: string; title: string; at: number; start: number; end: number };
 const of = <T>(list: Record<string, T>, slug: string): T | undefined => (Object.hasOwn(list, slug) ? list[slug] : undefined);
 
-/** Its scenes on its page, in screens, in the order of the page. */
+/** Its scenes on its page, in screens. */
 function partsOf(slug: string): Part[] {
-	const listed = of(ownScenes, slug);
-	if (listed) return listed.scenes.map(([title, at], i) => ({ id: `${slug}#${i}`, title, at, start: at, end: at }));
 	const flow = flowOf(slug, false);
-	const own = flow.cells.flatMap(({ el, start, end }) => (el ? [{ id: el.id, title: el.title, at: flow.at.get(el.id) ?? start, start, end }] : []));
+	const own: Part[] = [
+		...flow.cells.flatMap(({ el, start, end }) => (el ? [{ id: el.id, title: el.title, at: flow.at.get(el.id) ?? start, start, end }] : [])),
+		...(of(ownScenes, slug)?.scenes ?? []).map(([title, at], i) => ({ id: `${slug}#${i}`, title, at, start: at, end: at }))
+	];
 	const other = of(scenesOfAnother, slug);
 	if (!other) return own;
 	const by = other.later ?? 0;
@@ -65,22 +98,23 @@ function partsOf(slug: string): Part[] {
 	const rest = partsOf(other.of)
 		.map((p) => ({ ...p, at: p.at + by, start: p.start + by, end: p.end + by }))
 		.filter((p) => !own.some((o) => holds(o, p) || holds(p, o)));
-	return [...own, ...rest].sort((a, b) => a.start - b.start);
+	return [...own, ...rest];
 }
 
 /** A scene of a version: its place, and where on the page it takes over from the one before (shares of the scroll, 0–1). */
 export type Scene = { id: string; title: string; at: number; from: number };
 const lists = new Map<string, Scene[]>();
-/** The scenes of a version of the project on screen; none when nothing says where they are. */
+/** The scenes of a version of the project on screen, from the top of its page; none when nothing says where they are. */
 export function scenesOf(slug: string): Scene[] {
 	let list = lists.get(slug);
 	if (!list) {
-		const parts = partsOf(slug);
+		const parts = partsOf(slug).sort((a, b) => a.at - b.at);
 		const length = of(ownScenes, slug)?.length ?? of(refLength, slug)?.desk ?? of(refLength, of(scenesOfAnother, slug)?.of ?? '')?.desk ?? 0;
 		const share = (screens: number) => Math.min(1, screens / length);
-		// Between two that leave room, or share some, the one after takes over halfway.
-		const from = parts.map((p, i) => (i ? share((parts[i - 1].end + p.start) / 2) : 0));
-		list = length ? parts.map(({ id, title, at }, i) => ({ id, title, from: from[i], at: Math.max(from[i], Math.min(share(at), (from[i + 1] ?? 2) - 2 * NEAR)) })) : [];
+		const at = parts.map((p) => share(p.at));
+		// Between two that leave room, or share some, the one after takes over halfway; at its own place each is the one there.
+		const from = parts.map((p, i) => (i ? Math.min(at[i], Math.max(at[i - 1] + 2 * NEAR, share((parts[i - 1].end + p.start) / 2))) : 0));
+		list = length ? parts.map(({ id, title }, i) => ({ id, title, from: from[i], at: at[i] })) : [];
 		lists.set(slug, list);
 	}
 	return list;

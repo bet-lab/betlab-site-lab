@@ -11,10 +11,10 @@ import type { Direction } from './board/data.js';
 export const directions: Direction[] = [
 	// Round 11 (2026-12-10): two whole sites, from the landing through every page of the menu, each
 	// carrying the landing's language into the inner pages. The board shows the landing.
-	{ slug: 'e1-points', round: 11, made: '2026-12-10', label: 'E1', name: 'Dots that do the field’s work', nameKo: '점이 그 분야의 일을 한다 — 밤의 실사가 빛의 점으로 풀리고, 주제마다 같은 동네의 다른 자리에서 점이 일한다', primary: 'Josephmark' },
+	{ slug: 'e1-points', round: 11, made: '2026-12-10', basis: 'd4-depthdots', label: 'E1', name: 'Dots that do the field’s work', nameKo: '점이 그 분야의 일을 한다 — 밤의 실사가 빛의 점으로 풀리고, 주제마다 같은 동네의 다른 자리에서 점이 일한다', primary: 'Josephmark' },
 	{ slug: 'e1-points-v2', round: 11, made: '2026-12-10', label: 'E1 v2', name: 'Dots that do the field’s work, revised', nameKo: '점이 그 분야의 일을 한다(수정판) — 점이 굵어지고 머리줄과 발치가 전체 폭이 되며, 논문 수 그림을 걷고, 환경 장면을 폭풍 영상 위의 점으로 다시 지었다', primary: 'Josephmark' },
 	{ slug: 'e1-points-v3', round: 11, made: '2026-12-15', label: 'E1 v3', name: 'Dots that do the field’s work, on a light or a dark page', nameKo: '점이 그 분야의 일을 한다(밝은 화면과 어두운 화면) — E1 v2에 밝은 화면을 더했다. 머리줄의 단추 하나로 바탕을 바꾸고, 글 면만 바탕을 따르며 장면은 밤으로 남는다', primary: 'Josephmark' },
-	{ slug: 'e2-film', round: 11, made: '2026-12-10', label: 'E2', name: 'Readings painted onto the film', nameKo: '필름 속 사물에 읽기를 입힌다 — 흐린 낮의 실사 도시에 주제의 물리량을 한 색의 짙기로 입히고 작은 판독 패널이 선다', primary: 'T1 Energy' },
+	{ slug: 'e2-film', round: 11, made: '2026-12-10', basis: 'b3-cinematic', label: 'E2', name: 'Readings painted onto the film', nameKo: '필름 속 사물에 읽기를 입힌다 — 흐린 낮의 실사 도시에 주제의 물리량을 한 색의 짙기로 입히고 작은 판독 패널이 선다', primary: 'T1 Energy' },
 	{ slug: 'e2-film-v2', round: 11, made: '2026-12-10', label: 'E2 v2', name: 'Readings painted onto the film, rebuilt', nameKo: '필름 속 사물에 읽기를 입힌다(수정판) — 장면 여섯을 새로 찍어 레이어와 고정 카메라 영상으로 나누고, 색이 앞선을 따라 사물에 닿는다', primary: 'T1 Energy' },
 	{ slug: 'e2-film-v3', round: 11, made: '2026-12-18', label: 'E2 v3', name: 'Readings painted onto the film, refined', nameKo: 'E2 v2 다듬은 판 — 화면은 E2 v2와 같고, 키보드로 볼 때와 휴대폰 메뉴의 결함을 고쳤다', primary: 'T1 Energy' },
 	{ slug: 'e3-strata', round: 11, made: '2026-12-11', label: 'E3', name: 'Strata: the photograph in layers', nameKo: '사진의 층 — 흐린 날의 건축 사진을 하늘과 건물로 갈라, 그 사이와 건물 위에서 그 분야의 계산이 움직인다', primary: 'Unknown, Untitled' },
@@ -34,10 +34,10 @@ export const directions: Direction[] = [
 	{ slug: 'k7-miniature', round: 9, made: '2026-12-07', label: 'K7', name: 'One model, lit where the camera looks', nameKo: '불이 켜지는 단면 모형 — 땅속까지 자른 긴 모형 위를 카메라가 옮겨 가고, 닿은 데까지 불이 들어온다', primary: 'Congrue' },
 	// Round 8 (2026-12-04): earlier families rebuilt on generated images and video. Only the device of
 	// each family is kept; the older studies stay as they are.
-	{ slug: 'b4-footage', round: 8, made: '2026-12-04', label: 'B4', name: 'Instruments over footage', nameKo: '영상 위의 계측 — 설비·입면·기계실·거리의 영상 위에 계측선이 사물에 붙어 따라간다', primary: 'T1 Energy' },
-	{ slug: 'k6-model', round: 8, made: '2026-12-04', label: 'K6', name: 'A model and a reading lens', nameKo: '모형과 판독 렌즈 — 흰 모형 위를 렌즈가 지나가며 열·구역·신호로 읽는다', primary: 'mood K6' },
-	{ slug: 'd4-depthdots', round: 8, made: '2026-12-04', label: 'D4', name: 'Dots with depth', nameKo: '깊이를 가진 점묘 — 밤 사진이 점의 구름으로 풀리고 카메라가 그 깊이를 지나간다', primary: 'Josephmark' },
-	{ slug: 'a4-lightlines', round: 8, made: '2026-12-04', label: 'A4', name: 'A district drawn in light', nameKo: '빛으로 그린 구역 — 어두운 무대에서 빛의 선이 건물과 그 사이의 흐름을 그린다', primary: 'mood A4' },
+	{ slug: 'b4-footage', round: 8, made: '2026-12-04', basis: 'b3-cinematic-v2', label: 'B4', name: 'Instruments over footage', nameKo: '영상 위의 계측 — 설비·입면·기계실·거리의 영상 위에 계측선이 사물에 붙어 따라간다', primary: 'T1 Energy' },
+	{ slug: 'k6-model', round: 8, made: '2026-12-04', basis: 'l1-lens', label: 'K6', name: 'A model and a reading lens', nameKo: '모형과 판독 렌즈 — 흰 모형 위를 렌즈가 지나가며 열·구역·신호로 읽는다', primary: 'mood K6' },
+	{ slug: 'd4-depthdots', round: 8, made: '2026-12-04', basis: 'd3-nature', label: 'D4', name: 'Dots with depth', nameKo: '깊이를 가진 점묘 — 밤 사진이 점의 구름으로 풀리고 카메라가 그 깊이를 지나간다', primary: 'Josephmark' },
+	{ slug: 'a4-lightlines', round: 8, made: '2026-12-04', basis: 'a3-instrument-v2', label: 'A4', name: 'A district drawn in light', nameKo: '빛으로 그린 구역 — 어두운 무대에서 빛의 선이 건물과 그 사이의 흐름을 그린다', primary: 'mood A4' },
 	// Round 7: concepts that do not continue the earlier families. Generated images and video
 	// (or carefully chosen stock) carry the screen; agreed with the owner from mood pictures first.
 	{ slug: 'm1-material', round: 7, made: '2026-12-04', label: 'M1', name: 'One form, many materials', nameKo: '하나의 형태, 여러 재질 — 덩어리 하나가 남고 재질만 바뀐다', primary: 'BlueYard' },
@@ -59,7 +59,7 @@ export const directions: Direction[] = [
 	{ slug: 'd3-nature', round: 6, made: '2026-12-03', basis: 'd2-nature', label: 'D3', name: 'Dots flowing in depth, design-first', nameKo: '점이 3차원으로 흐른다 — 2차 D2의 흐름을 랜딩 전체로', primary: 'Until Labs' },
 	// Round 5: dynamic graphics other than particle scatter. Three extend the round-1 languages
 	// (A, C, B) into whole landings; two try new devices (flow lines, a reading lens).
-	{ slug: 'a3-instrument', round: 5, made: '2026-12-03', label: 'A3', name: 'Luminous lines and 3D', nameKo: '빛나는 선과 입체 (1차 A 계열 확장)', primary: 'Modal' },
+	{ slug: 'a3-instrument', round: 5, made: '2026-12-03', basis: 'a-instrument', label: 'A3', name: 'Luminous lines and 3D', nameKo: '빛나는 선과 입체 (1차 A 계열 확장)', primary: 'Modal' },
 	{ slug: 'b3-cinematic', round: 5, made: '2026-12-03', basis: 'b-cinematic', label: 'B3', name: 'Instruments over footage', nameKo: '영상 위의 계측 (1차 B 계열 확장)', primary: 'T1 Energy' },
 	{ slug: 'b3-cinematic-v8', round: 5, made: '2026-12-05', basis: 'b3-cinematic', label: 'B3 v8', name: 'B3 revised: exergy shown as the colour of the steam itself', nameKo: 'B3 수정판 — 엑서지를 띠 대신 김 자체의 색으로(붉은색에서 회색으로)', primary: 'T1 Energy' },
 	{ slug: 'f1-flow', round: 5, made: '2026-12-03', label: 'F1', name: 'Flow lines', nameKo: '흐름선 — 사진 위로 가는 선이 흐른다', primary: 'see notes' },

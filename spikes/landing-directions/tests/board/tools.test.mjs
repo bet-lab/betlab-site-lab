@@ -1,11 +1,12 @@
-// The registration tools (scripts/board/) that work without a browser: the pace a recording scrolls at, and the
-// pictures made from it.
+// What can be tested without a browser: the registration tools (scripts/board/) — the pace a recording scrolls at, the
+// pictures made from it — and the lists of scenes of the 비교 tab.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { loadTogether } from '../../scripts/board/lib.mjs';
 import { paceOf } from '../../scripts/board/pace.mjs';
 import { makeStills } from '../../scripts/board/stills.mjs';
 
@@ -33,6 +34,44 @@ test('pace: the same place of a page in two windows, though its text is longer i
 	assert.deepEqual(paceOf(first, first), even);
 	assert.deepEqual(paceOf(first, { length: 6, blocks: [[0, 4]] }), even);
 	assert.deepEqual(paceOf({ length: 0, blocks: [] }, { length: 0, blocks: [] }), even);
+});
+
+test('scenes: each at the place the board gives it, from the top of the page down, and the one there', async () => {
+	const [boards, { refLength }, { ownScenes, sceneAt, scenesOf, scenesOfAnother }, ...projects] = await loadTogether(
+		'src/lib/board/studies.ts',
+		'src/lib/board-v6/lengths.ts',
+		'src/lib/compare/scenes.ts',
+		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
+	);
+	const other = (slug) => (Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug] : undefined);
+	const lengthOf = (slug) => ownScenes[slug]?.length ?? refLength[slug]?.desk ?? refLength[other(slug)?.of]?.desk;
+	/** Where the catalog, or the list of what is no element, has a scene: that of a version it goes through stands `later` further down. */
+	const placeOf = (slug, id) => {
+		for (let of = slug, by = 0; of; ) {
+			const listed = id.startsWith(`${of}#`) && ownScenes[of].scenes[Number(id.split('#')[1])][1];
+			const el = boards.elementById.get(id);
+			if (listed !== false) return listed + by;
+			if (el?.study === of) return el.at + by;
+			by += other(of)?.later ?? 0;
+			of = other(of)?.of;
+		}
+	};
+	let n = 0;
+	for (const module of projects) {
+		const project = Object.values(module).find((v) => v?.data?.studies);
+		boards.useProject(project);
+		for (const { slug } of project.data.studies) {
+			const list = scenesOf(slug);
+			for (const [i, s] of list.entries()) {
+				const place = placeOf(slug, s.id);
+				assert.ok(Math.abs(s.at - Math.min(1, place / lengthOf(slug))) < 1e-9, `${slug}, ${s.title}: at ${(s.at * lengthOf(slug)).toFixed(2)}, not ${place}`);
+				assert.ok(!i || s.at > list[i - 1].at, `${slug}: ${s.title} after ${list[i - 1]?.title}`);
+				assert.equal(sceneAt(slug, s.at)?.id, s.id, `${slug}: at the place of ${s.title}`);
+			}
+			n += list.length;
+		}
+	}
+	assert.ok(n > 700, `${n} scenes`);
 });
 
 const without = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0 ? false : 'no ffmpeg here';

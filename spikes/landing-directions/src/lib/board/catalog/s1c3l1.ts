@@ -103,8 +103,9 @@ export const elements: BoardElement[] = [
 		device: ['dots', 'lines'],
 		topic: 'exergy',
 		at: 14,
-		span: [12.3, 15.1],
-		phoneAt: 13
+		span: [12.3, 14.7],
+		phoneAt: 13,
+		phoneSpan: [11.3, 14.1]
 	},
 	{
 		study: 's1-reality',
@@ -114,8 +115,8 @@ export const elements: BoardElement[] = [
 		role: 'list',
 		device: ['dots', 'lines', 'layout'],
 		topic: 'general',
-		at: 15.4,
-		span: [15.1, 15.78],
+		at: 15,
+		span: [14.7, 15.4],
 		phoneAt: 15.2
 	},
 	{
@@ -127,8 +128,9 @@ export const elements: BoardElement[] = [
 		device: ['lines', 'layout'],
 		topic: 'general',
 		at: 15.97,
-		span: [15.78, 17.17],
-		phoneAt: 15.32
+		span: [15.4, 17.17],
+		phoneAt: 15.32,
+		phoneSpan: [15.13, 16.52]
 	},
 	{
 		study: 's1-reality',
@@ -289,8 +291,9 @@ export const elements: BoardElement[] = [
 		device: ['lens', 'photo', 'layout'],
 		topic: 'general',
 		at: 10.95,
-		span: [10.35, 12.13],
-		phoneAt: 10.23
+		span: [10.35, 11.5],
+		phoneAt: 10.23,
+		phoneSpan: [9.9, 12]
 	},
 	{
 		study: 'l1-lens',
@@ -300,7 +303,9 @@ export const elements: BoardElement[] = [
 		role: 'closing',
 		device: ['lens', 'photo'],
 		topic: 'general',
-		at: 12.65,
-		span: [12.13, 13.17]
+		at: 12.13,
+		span: [11.5, 12.13],
+		phoneAt: 12.4,
+		phoneSpan: [12, 13.2]
 	}
 ];

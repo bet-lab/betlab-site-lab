@@ -428,7 +428,7 @@ export const elements: BoardElement[] = [
 		role: 'section',
 		device: ['type'],
 		topic: 'general',
-		at: 7.3,
+		at: 7.1,
 		span: [6.9, 7.5],
 		phoneAt: 7.3,
 		phoneSpan: [7.0, 7.6]
@@ -553,7 +553,7 @@ export const elements: BoardElement[] = [
 		role: 'section',
 		device: ['type'],
 		topic: 'general',
-		at: 7.3,
+		at: 7.1,
 		span: [6.9, 7.5],
 		phoneAt: 7.3,
 		phoneSpan: [7.0, 7.7]
