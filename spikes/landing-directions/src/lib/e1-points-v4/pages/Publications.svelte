@@ -1,6 +1,8 @@
 <script lang="ts">
 	// Every publication of the lab's record, in three parts by kind — journal articles, conference
-	// papers, other publications — and each part by year. One choice narrows the list: the research
+	// papers, other publications — and each part by year. Beside it stands a building at night whose windows
+	// write the year being read (tower/Tower.svelte): the page opens before it, and it goes along with the
+	// list. One choice narrows the list: the research
 	// area. Each area has a sign made of a few dots; a publication carries the signs of its areas, and
 	// the sign of the area chosen (or pointed at) takes the light down the list. The choice is written
 	// into the address as `?area=<an area's address>` (the link an area's own page uses).
@@ -15,6 +17,9 @@
 	import Short from '../Short.svelte';
 	import { getSite, hold, moved } from '../context.js';
 	import { say } from '../copy.js';
+	import { theme } from '../theme.svelte.js';
+	import Facade from '../tower/Facade.svelte';
+	import Tower from '../tower/Tower.svelte';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -101,7 +106,7 @@
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
 		// a part the narrower list does not have is no place to come back to
-		if (kinds.some((id) => `#${id}` === url.hash) && !parts.some((k) => `#${k.id}` === url.hash)) url.hash = '';
+		if (/^#(journal|conference|other)/.test(url.hash) && !places.includes(url.hash.slice(1))) url.hash = '';
 		// a whole navigation in place of this entry (not a shallow one), so that the router keeps the
 		// address it shows; the place and the focus stay
 		void goto(url, { replace: true, reset: false });
@@ -147,58 +152,221 @@
 	const parts = $derived(
 		kinds.map((id) => ({ id, years: byYear(inArea.filter((w) => w.type === id)) })).filter((k) => k.years.length > 0)
 	);
+	/** every place of the list a link can name: its parts, and their years */
+	const places = $derived(parts.flatMap((k) => [k.id, ...k.years.map((g) => `${k.id}-${g.year}`)]));
 	// What a screen reader hears when the choice changes the list: the area chosen, never a count
 	// (the page shows no number of publications), and that nothing matches when so.
 	const areaName = $derived(area === 'all' ? t.allTopics[lang] : (topics.find((x) => x.id === area)?.name ?? ''));
 	const status = $derived(parts.length === 0 ? `${areaName} — ${t.none[lang]}` : areaName);
+
+	/** the head line's height (style.css) and what stays over the list under it */
+	let head = $state(64);
+	onMount(() => {
+		const read = () => (head = document.querySelector('header')?.offsetHeight ?? 64);
+		read();
+		addEventListener('resize', read);
+		return () => removeEventListener('resize', read);
+	});
+	/** the paper under the pointer or with the focus: somebody has a light on for it in the building */
+	let over = $state<string | null>(null);
+	$effect(() => {
+		const node = list;
+		if (!node) return;
+		const paper = (e: Event) => (e.target as Element).closest?.('li')?.querySelector('.title')?.textContent ?? null;
+		const at = (e: Event) => (over = paper(e));
+		const off = () => (over = null);
+		node.addEventListener('pointerover', at);
+		node.addEventListener('focusin', at);
+		node.addEventListener('pointerleave', off);
+		node.addEventListener('focusout', off);
+		return () => {
+			node.removeEventListener('pointerover', at);
+			node.removeEventListener('focusin', at);
+			node.removeEventListener('pointerleave', off);
+			node.removeEventListener('focusout', off);
+		};
+	});
 </script>
 
 <svelte:head>
 	<title>Publications · betlab</title>
 </svelte:head>
 
-<section class="wrap opening">
-	<h1 class="h-page" lang="en">Publications</h1>
-	<p class="lead"><Short text={t.pubsLead[lang]} /></p>
-</section>
+<div class="house e1v4-ends">
+	<!-- at night the head line is clear over the whole of it -->
+	<div class="sky" data-e1v4-under={theme.mode === 'light' ? undefined : ''}></div>
+	<div class="lid" aria-hidden="true"></div>
+	<Tower {parts} choice={area} cover={head + (barHeight ?? 147)} label={lang === 'ko' ? '해' : 'Years'} {over} />
 
-<div class="wrap bar" bind:this={bar} bind:offsetHeight={barHeight}>
-	<Choices label={t.filterArea[lang]} items={choices} value={area} {choose} near={{ area: near, set: (id) => (near = id) }} />
-	<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
-		{#each parts as k (k.id)}
-			<a href="#{k.id}">{t.pubKinds[k.id][lang]}</a>
-		{/each}
-	</nav>
-	<p class="status" role="status">{status}</p>
-</div>
+	<section class="wrap opening">
+		<div class="words">
+			<h1 class="h-page" lang="en">Publications</h1>
+			<p class="lead"><Short text={t.pubsLead[lang]} /></p>
+		</div>
+	</section>
+	<!-- in a narrow window -->
+	<div class="band"><Facade year={parts[0]?.years[0]?.year} /></div>
 
-<div class="wrap list" bind:this={list} style:--bar={barHeight ? `${barHeight}px` : undefined}>
-	<!-- in a narrow window, in place of the bar's links: a row that stays over the list -->
-	{#if parts.length}
-		<Kinds label={t.pubKindsNav[lang]} items={parts.map((k) => ({ id: k.id, name: say.kinds[k.id][lang], full: t.pubKinds[k.id][lang] }))} />
-	{/if}
-	{#each parts as k (k.id)}
-		<section class="kind" id={k.id}>
-			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
-			{#each k.years as group (group.year)}
-				<section class="year">
-					<h3 data-year={group.year}>{group.year}</h3>
-					<ul class="rows">
-						{#each group.items as w (w.title + w.venue)}
-							<WorkRow work={w} {lit} dated={false} />
-						{/each}
-					</ul>
-				</section>
+	<div class="wrap bar" bind:this={bar} bind:offsetHeight={barHeight}>
+		<Choices label={t.filterArea[lang]} items={choices} value={area} {choose} near={{ area: near, set: (id) => (near = id) }} />
+		<nav class="to-kind" aria-label={t.pubKindsNav[lang]}>
+			{#each parts as k (k.id)}
+				<a href="#{k.id}">{t.pubKinds[k.id][lang]}</a>
 			{/each}
-		</section>
-	{:else}
-		<p class="none">{t.none[lang]}</p>
-	{/each}
+		</nav>
+		<p class="status" role="status">{status}</p>
+	</div>
+
+	<div class="wrap list" bind:this={list} style:--bar={barHeight ? `${barHeight}px` : undefined}>
+		<!-- in a narrow window, in place of the bar's links: a row that stays over the list -->
+		{#if parts.length}
+			<Kinds label={t.pubKindsNav[lang]} items={parts.map((k) => ({ id: k.id, name: say.kinds[k.id][lang], full: t.pubKinds[k.id][lang] }))} />
+		{/if}
+		{#each parts as k (k.id)}
+			<section class="kind" id={k.id}>
+				<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
+				{#each k.years as group (group.year)}
+					<section class="year" id="{k.id}-{group.year}">
+						<h3 data-year={group.year}>{group.year}</h3>
+						<ul class="rows">
+							{#each group.items as w (w.title + w.venue)}
+								<WorkRow work={w} {lit} dated={false} />
+							{/each}
+						</ul>
+					</section>
+				{/each}
+			</section>
+		{:else}
+			<p class="none">{t.none[lang]}</p>
+		{/each}
+	</div>
 </div>
 
 <style>
+	.house {
+		position: relative;
+		padding-bottom: clamp(96px, 12vw, 176px);
+	}
+	.sky,
+	.lid {
+		display: none;
+	}
 	.opening {
 		padding-bottom: clamp(36px, 5vw, 64px);
+	}
+	/* ---- a wide window: the building on the right, the page in the column beside it ---- */
+	@media (min-width: 1101px) {
+		.house {
+			/* the tower far off: a bay is three dots wide, or four finer ones where the screen has the pixels for them;
+			   27 bays, the pier that ends them, and something of the building's other side */
+			--pitch: 9px;
+			--net: 3;
+			--side: 32px;
+			--tower: calc(27.165 * var(--pitch) + var(--side));
+			--aside: clamp(36px, 3.4vw, 76px);
+			/* where the picture starts under the window's top: at night behind the clear head line */
+			--under: 0px;
+			/* the opening is a little higher than the window, so that the first words of the list come up once the
+			   building has moved out of their way */
+			--open: 104svh;
+		}
+		:global(html[data-e1v4-theme='light']) .house {
+			--under: var(--head);
+		}
+		.band {
+			display: none;
+		}
+		.sky {
+			display: block;
+			position: absolute;
+			inset: 0;
+			pointer-events: none;
+		}
+		.house > :is(.opening, .list) {
+			position: relative;
+		}
+		.house > :is(.opening, .bar, .list) {
+			width: auto;
+			margin-right: calc(var(--tower) + var(--aside));
+			padding-right: 0;
+		}
+		.list :global(.year) {
+			grid-template-columns: 108px minmax(0, 1fr);
+		}
+		.house > .opening {
+			min-height: var(--open);
+			/* the bar comes up with a head line's height of ground over it, which is not to touch the words */
+			padding-bottom: calc(var(--head) + 24px);
+			margin-right: 0;
+			padding-right: 60vw;
+		}
+		/* they stand where they are while the building draws back, until the list has come up to them */
+		.words {
+			position: sticky;
+			top: calc(var(--head) + clamp(56px, 9vw, 128px));
+		}
+		/* at night, the words of the opening are gone before they reach the names of the clear head line */
+		:global(html:not([data-e1v4-theme='light'])) .lid {
+			display: block;
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			height: 0;
+		}
+		.lid::before {
+			content: '';
+			position: absolute;
+			inset: 0 auto auto 0;
+			width: 40vw;
+			height: calc(var(--head) + 40px);
+			background: linear-gradient(var(--bg) var(--head), transparent);
+			mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent);
+		}
+		/* … and those of the list under the bar */
+		.bar::before {
+			content: '';
+			position: absolute;
+			inset: auto 0 100%;
+			height: var(--head);
+			background: var(--bg);
+		}
+	}
+	@media (min-width: 1101px) and (min-resolution: 1.5dppx) {
+		.house {
+			--pitch: 10px;
+			--net: 4;
+			--side: 36px;
+		}
+	}
+	@media (min-width: 1700px) {
+		.house {
+			--pitch: 12px;
+			--net: 4;
+			--side: 44px;
+		}
+	}
+	@media (min-width: 1101px) and (max-width: 1239.98px) {
+		.bar :global(.row:not(.plain)) {
+			column-gap: 24px;
+		}
+	}
+	/* the areas in two lines of three (Choices has them so below 1430px, in a page without a building) */
+	@media (min-width: 1430px) and (max-width: 1859.98px) {
+		.bar :global(.row:not(.plain)) {
+			display: grid;
+			grid-template-columns: repeat(3, max-content);
+			column-gap: clamp(20px, 3.4vw, 48px);
+		}
+	}
+	/* where the column is short, the place a paper appeared goes under its title */
+	@media (min-width: 1101px) and (max-width: 1379.98px) {
+		.list :global(.rows > li) {
+			grid-template-columns: 33px minmax(0, 1fr);
+		}
+		.list :global(.rows > li > .in) {
+			grid-column: 2;
+			padding-left: 0;
+		}
 	}
 	/* the page's own ground, whole: nothing of the list shows through the bar */
 	.bar {
@@ -223,13 +391,13 @@
 		white-space: nowrap;
 		border: 0;
 	}
-	/* the bar's height until it is measured (`--bar`, no script yet): the areas take one line from 1430px and
+	/* the bar's height until it is measured (`--bar`, no script yet): the areas take one line from 1860px and
 	   two below it (Choices) */
 	.list {
 		--bar-fit: 103px;
 		padding-top: 28px;
 	}
-	@media (max-width: 1429.98px) {
+	@media (max-width: 1859.98px) {
 		.list {
 			--bar-fit: 147px;
 		}
@@ -262,6 +430,9 @@
 	.kind {
 		scroll-margin-top: calc(var(--head) + var(--bar, var(--bar-fit)) + 30px);
 	}
+	.kind > .year {
+		scroll-margin-top: calc(var(--head) + var(--bar, var(--bar-fit)));
+	}
 	/* a paper reached by the keyboard stops below the bar, not under it */
 	.list :global(:where(a[href], button)) {
 		scroll-margin-top: calc(var(--head) + var(--bar, var(--bar-fit)) + 12px);
@@ -291,6 +462,12 @@
 		color: var(--ink-2);
 	}
 	@media (max-width: 1100px) {
+		.band {
+			margin-bottom: 20px;
+		}
+		.opening {
+			padding-bottom: clamp(28px, 4vw, 44px);
+		}
 		/* the bar stays over the list, not over what is read */
 		.bar {
 			position: static;

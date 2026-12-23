@@ -1,10 +1,11 @@
 <script lang="ts">
 	// Up to 900px, over a long list of publications: its kinds as a row of links that stays under the head line
 	// while the list is read. The kind being read stands over the line of dots that marks a place on this site,
-	// with its year at the row's end (where the years have no column of their own). Before the list begins
-	// nothing is marked, and the row is a row of links. A wider window has no such row: the years stand in a
+	// with its year at the row's end, written in lit windows. Before the list begins nothing is marked, and the row
+	// is a row of links. A wider window has no such row: the years stand in a
 	// column that stays.
 	import { page } from '$app/state';
+	import LitYear from './tower/LitYear.svelte';
 
 	let { label, items }: { label: string; items: readonly { id: string; name: string; full: string }[] } = $props();
 
@@ -32,10 +33,10 @@
 				const rest = kinds.filter((e) => top(e) > 16 && top(e) + line < innerHeight);
 				part = rest.find((e) => `#${e.id}` === named) ?? (part && rest.at(-1)) ?? part;
 			}
-			// … and a year from where its own heading has gone under the row
+			// … and a year from where its own heading goes under the row (in a column of its own it stays there)
 			const years = [...(part?.querySelectorAll<HTMLElement>('[data-year]') ?? [])];
 			kind = part?.id;
-			year = years.findLast((e) => e.getBoundingClientRect().bottom <= line + 6)?.dataset.year;
+			year = years.findLast((e) => (e.closest('section')?.getBoundingClientRect().top ?? 0) + e.offsetHeight <= line + 6)?.dataset.year;
 		};
 		const soon = () => (frame ||= requestAnimationFrame(read));
 		soon();
@@ -53,8 +54,9 @@
 	{#each items as x (x.id)}
 		<a href="#{x.id}" aria-label={x.full} aria-current={kind === x.id ? 'location' : undefined}><span>{x.name}</span></a>
 	{/each}
-	<!-- the year's own heading says it to a screen reader -->
-	<p class="now" aria-hidden="true">{year ?? ''}</p>
+	<!-- the year being read, in the windows of the building the page opened with; its own heading says it to a screen
+	     reader -->
+	<p class="now" class:on={year} data-sky="night" aria-hidden="true"><LitYear year={Number(year ?? 0)} /></p>
 </nav>
 
 <style>
@@ -131,18 +133,18 @@
 		clip-path: inset(0);
 	}
 	.now {
-		margin-left: auto;
-		font-family: var(--display);
-		font-size: 19px;
-		line-height: 1;
-		color: var(--ink);
-		font-variant-numeric: tabular-nums;
+		/* a piece of that building: at night it is one with the row, on a light page a dark end of it */
+		flex: none;
+		width: calc(69px + 14px + var(--pad));
+		height: 100%;
+		margin: 0 calc(-1 * var(--pad)) 0 auto;
+		padding: 11px var(--pad) 11px 14px;
+		background: var(--bg);
+		opacity: 0;
+		transition: opacity 0.3s;
 	}
-	/* the years have their column */
-	@container pubs (width >= 620px) {
-		.now {
-			display: none;
-		}
+	.now.on {
+		opacity: 1;
 	}
 	/* a phone held sideways: the list keeps the little height there is */
 	@media (max-width: 900px) and (max-height: 480px) {
