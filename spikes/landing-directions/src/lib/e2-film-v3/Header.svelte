@@ -3,7 +3,8 @@
 	// Contact button on the right. Research, Publications and Software each open a panel on the film's
 	// own ground under the line: the five frames of the film, the three kinds of publication with the
 	// latest paper of each, the lab's open-source tools. Contact opens a small panel with the two ways
-	// to write to the lab, each leading to its own page.
+	// to write to the lab, each leading to its own page. Without boxes (?box=, box.svelte.ts) Contact is a
+	// word like the five names, and a narrow window's menu is six names in one column (Menu).
 	// Over the film the line is clear and its words white. Over paper it is paper, no taller than the
 	// line itself; what scrolls up to it thins out before it gets there (motion.ts).
 	import { tick } from 'svelte';
@@ -13,11 +14,13 @@
 	import { menu, t, ways } from '#lib/site/copy.js';
 	import { repos } from '#lib/site/facts.js';
 	import { recent, topics } from '#lib/site/topics.js';
+	import { shell } from './box.svelte.js';
 	import { addressOf, getSite, media, toolId } from './context.js';
 	import { say } from './copy.js';
 	import { still } from './film/index.js';
 	import Held from './Held.svelte';
 	import { nameParts } from './lines.js';
+	import Menu from './Menu.svelte';
 	import { carry } from './motion.js';
 
 	const site = getSite();
@@ -185,6 +188,11 @@
 		toggle('contact');
 		contactButton?.focus({ preventScroll: true });
 	};
+	/** The page under the six names cannot hold the focus, so the button takes it (Safari does not give it). */
+	const pressMenu = () => {
+		toggle('menu');
+		if (shell.box) menuButton?.focus({ preventScroll: true });
+	};
 
 	let node: HTMLElement | undefined;
 	const measure = () => {
@@ -236,7 +244,9 @@
 			const back = isDrop(open) ? buttonOf(open) : open === 'contact' ? contactButton : menuButton;
 			const area = isDrop(open) ? dropPanel : open === 'contact' ? contactWrap : el;
 			const now = document.activeElement;
-			const held = now === back || !!area?.contains(now);
+			// (under the six names nothing else can hold it: with the focus nowhere, it is the menu's)
+			const lone = !!shell.box && open === 'menu' && now === document.body;
+			const held = now === back || lone || !!area?.contains(now);
 			close();
 			if (held) back?.focus();
 		};
@@ -374,7 +384,9 @@
 					bind:this={contactButton}
 					type="button"
 					class="contact"
+					class:on={section === 'contact' || open === 'contact'}
 					lang="en"
+					aria-current={shell.box ? current('contact') : undefined}
 					aria-expanded={open === 'contact'}
 					aria-controls={open === 'contact' ? 'e2-contact' : undefined}
 					onclick={pressContact}>Contact</button
@@ -397,7 +409,7 @@
 				class="menu"
 				aria-expanded={open === 'menu'}
 				aria-controls={open === 'menu' ? 'e2-menu' : undefined}
-				onclick={() => toggle('menu')}>{open === 'menu' ? t.close[lang] : t.menuButton[lang]}</button
+				onclick={pressMenu}>{open === 'menu' ? t.close[lang] : t.menuButton[lang]}</button
 			>
 		</div>
 	</div>
@@ -444,7 +456,7 @@
 							<p class="say"><Held text={say.toolsPanel[lang]} /></p>
 							<p class="also">
 								<a class="all" href={site.to('software/')}>{t.allSoftware[lang]}</a>
-								<a class="all" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>
+								{#if !shell.box}<a class="all" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>{/if}
 							</p>
 						</div>
 						<ul class="list tools" lang="en">
@@ -463,7 +475,9 @@
 		</div>
 	{/if}
 
-	{#if open === 'menu'}
+	{#if open === 'menu' && shell.box}
+		<Menu {current} {follow} {langs} />
+	{:else if open === 'menu'}
 		<div class="sheet" id="e2-menu">
 			<div class="wrap">
 				<ul class="big" lang="en">
@@ -883,6 +897,70 @@
 		.item::after {
 			left: 8px;
 			right: 8px;
+		}
+	}
+
+	/* ---- without boxes (?box=) ----
+	   Contact and Menu are words in the hand of the five names: the same size, the same line under the one
+	   that is open, pointed at or reached. Every word of the line is a finger tall; the line under it keeps
+	   its distance. The last word ends on the page's margin. */
+	:global(:root[data-e2-box]) .top :is(.item, .contact, .menu) {
+		--rise: calc((44px - 1.2em) / 2);
+		position: relative;
+		padding-block: var(--rise);
+		font-size: 15.5px;
+		line-height: 1.2;
+	}
+	:global(:root[data-e2-box]) .top :is(.contact, .menu) {
+		margin-right: -12px;
+		padding-inline: 12px;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		color: inherit;
+		white-space: nowrap;
+	}
+	:global(:root[data-e2-box]) .top :is(.contact, .menu)::after {
+		content: '';
+		position: absolute;
+		left: 12px;
+		right: 12px;
+		height: 1.5px;
+		background: currentColor;
+		transform: scaleX(0);
+		transform-origin: left;
+		transition: transform 0.22s var(--ease);
+	}
+	:global(:root[data-e2-box]) .top :is(.item, .contact, .menu)::after {
+		bottom: calc(var(--rise) - 5px);
+	}
+	:global(:root[data-e2-box]) .top :is(.contact:hover, .contact.on, .contact:focus-visible, .menu:focus-visible)::after {
+		transform: scaleX(1);
+	}
+	@media (hover: hover) {
+		:global(:root[data-e2-box]) .top .menu:hover::after {
+			transform: scaleX(1);
+		}
+	}
+	:global(:root[data-e2-box]) .right {
+		gap: 16px;
+	}
+	/* the other language is a finger wide and tall too, and looks as it did */
+	:global(:root[data-e2-box]) .right > .lang a {
+		position: relative;
+	}
+	:global(:root[data-e2-box]) .right > .lang a::before {
+		content: '';
+		position: absolute;
+		inset: -12px -13px;
+	}
+	/* the panel hangs where it did: from the page's margin, as far under the line's words */
+	:global(:root[data-e2-box]) .cpanel {
+		top: calc(100% + 6px);
+	}
+	@media (max-width: 900px) {
+		:global(:root[data-e2-box]) .top .menu {
+			display: block;
 		}
 	}
 </style>

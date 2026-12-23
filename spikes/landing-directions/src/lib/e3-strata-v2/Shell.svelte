@@ -10,6 +10,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { EARLY_BOX, boxed, dropBox, readBox } from './box.svelte.js';
 	import { addressOf, onlyTrials, read, setSite, startFrom, trialsOf } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
@@ -27,7 +28,9 @@
 	let search = $state(typeof location === 'undefined' ? '' : location.search);
 	afterNavigate(() => {
 		search = location.search;
+		readBox();
 	});
+	$effect(() => dropBox);
 	const trials = $derived(trialsOf(search));
 	$effect(() => {
 		document.documentElement.lang = at.lang;
@@ -89,8 +92,9 @@
 		get trials() {
 			return trials;
 		},
-		to: (path = '') => addressOf(at.lang, path),
-		toArea: (slug) => addressOf(at.lang, `research/${slug}/`) + onlyTrials(search)
+		to: (path = '') => boxed(addressOf(at.lang, path)),
+		toArea: (slug) => boxed(addressOf(at.lang, `research/${slug}/`) + onlyTrials(search)),
+		toPapers: (area) => boxed(`${addressOf(at.lang, 'publications/')}?area=${area}`)
 	});
 </script>
 
@@ -99,6 +103,8 @@
 		<meta name="description" content={t.siteAbout[at.lang]} />
 	{/if}
 	<link rel="icon" href="data:," />
+	<!-- the shell's way of ?box=, on the document before the page is drawn (box.svelte.ts) -->
+	{@html EARLY_BOX}
 </svelte:head>
 
 <div class="e3" lang={at.lang} {@attach parts}>

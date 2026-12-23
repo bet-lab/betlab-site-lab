@@ -17,6 +17,8 @@ export type Site = {
 	to: (path?: string) => string;
 	/** The address of a research area's own page, with the trial versions its scenes are being looked at in. */
 	toArea: (slug: string) => string;
+	/** The address of the publications of one research area (its slug). */
+	toPapers: (area: string) => string;
 	/** The page under the study's root that is open, without the language ('research/', ''). */
 	readonly path: string;
 	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */

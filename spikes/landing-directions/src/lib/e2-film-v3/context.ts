@@ -14,6 +14,8 @@ export type Site = {
 	readonly lang: Lang;
 	/** The address of a page in the current language ('' is the landing). */
 	to: (path?: string) => string;
+	/** The address of the publications of one research area (its slug), in the current language. */
+	toPapers: (area: string) => string;
 	/** The page under the root that is open, without the language ('research/', ''). */
 	readonly path: string;
 	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */

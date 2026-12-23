@@ -16,6 +16,7 @@
 	import Held from '../Held.svelte';
 	import { inkOf } from '../film/index.js';
 	import { thinned } from '../motion.js';
+	import { slides } from '../row.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -287,10 +288,10 @@
 
 	<div class="filters" class:stuck bind:this={filters} {@attach stand}>
 		<div class="wrap line">
-			<div class="pick" role="group" aria-label={t.filterArea[lang]}>
-				<button type="button" aria-pressed={area === 'all'} onclick={() => choose('all')}>{t.allTopics[lang]}</button>
+			<div class="pick" role="group" aria-label={t.filterArea[lang]} {@attach slides}>
+				<button type="button" data-word={t.allTopics[lang]} aria-pressed={area === 'all'} onclick={() => choose('all')}>{t.allTopics[lang]}</button>
 				{#each topics as topic (topic.id)}
-					<button type="button" lang="en" aria-pressed={area === topic.id} onclick={() => choose(topic.id)}>{topic.name}</button>
+					<button type="button" lang="en" data-word={topic.name} aria-pressed={area === topic.id} onclick={() => choose(topic.id)}>{topic.name}</button>
 				{/each}
 			</div>
 			{#if parts.length > 1}
