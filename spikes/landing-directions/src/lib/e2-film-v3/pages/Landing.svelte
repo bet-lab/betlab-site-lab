@@ -118,6 +118,7 @@
 			calm = still.matches;
 			await tick();
 			returnTo(was);
+			long = 0;
 			set();
 		};
 		still.addEventListener('change', onCalm);
@@ -126,10 +127,25 @@
 		const onPhone = () => (upright = phone.matches);
 		phone.addEventListener('change', onPhone);
 		let raf = 0;
+		// The film when last measured: px of scrolling it takes, how much of that is done (0–1), and px past its end.
+		let long = 0;
+		let done = 0;
+		let past = 0;
 		const set = () => {
 			raf = 0;
 			if (!track || !stage) return;
-			p = Math.min(LEN, Math.max(0, -track.getBoundingClientRect().top / Math.max(stage.offsetHeight, 1)));
+			const now = calm ? track.offsetHeight : LEN * stage.offsetHeight;
+			let top = track.getBoundingClientRect().top;
+			// In a window of another height (a phone folded, opened or turned) the film takes more scrolling or less: the
+			// reader stays where they were in it, or as far below it, and not half-way into another frame.
+			if (long && now && Math.abs(now - long) > 0.5 && top < 0 && still.matches === calm) {
+				scrollBy({ top: top + (past > 0 ? now + past : done * now), behavior: 'instant' });
+				top = track.getBoundingClientRect().top;
+			}
+			long = now;
+			done = Math.min(1, Math.max(0, -top / Math.max(now, 1)));
+			past = Math.max(0, -top - now);
+			p = Math.min(LEN, Math.max(0, -top / Math.max(stage.offsetHeight, 1)));
 			// Not while the page already has the new shape and the film does not know it yet.
 			if (still.matches === calm) locate();
 		};
