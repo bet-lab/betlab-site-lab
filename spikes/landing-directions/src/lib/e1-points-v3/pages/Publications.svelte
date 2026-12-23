@@ -59,7 +59,7 @@
 		if (slug) url.searchParams.set('area', slug);
 		else url.searchParams.delete('area');
 		// a part the narrower list does not have is no place to come back to
-		if (url.hash && !parts.some((k) => `#${k.id}` === url.hash)) url.hash = '';
+		if (kinds.some((id) => `#${id}` === url.hash) && !parts.some((k) => `#${k.id}` === url.hash)) url.hash = '';
 		// a whole navigation in place of this entry (not a shallow one), so that the router keeps the
 		// address it shows; the place and the focus stay
 		void goto(url, { replace: true, reset: false });
