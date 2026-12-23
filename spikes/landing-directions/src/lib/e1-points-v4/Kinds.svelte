@@ -33,10 +33,12 @@
 				const rest = kinds.filter((e) => top(e) > 16 && top(e) + line < innerHeight);
 				part = rest.find((e) => `#${e.id}` === named) ?? (part && rest.at(-1)) ?? part;
 			}
-			// … and a year from where its own heading goes under the row (in a column of its own it stays there)
+			// … and a year from where its own heading goes under the row; one in a column of its own stays there, and is
+			// read from where it comes to rest
 			const years = [...(part?.querySelectorAll<HTMLElement>('[data-year]') ?? [])];
+			const beside = years.length > 0 && getComputedStyle(years[0]).position === 'sticky';
 			kind = part?.id;
-			year = years.findLast((e) => (e.closest('section')?.getBoundingClientRect().top ?? 0) + e.offsetHeight <= line + 6)?.dataset.year;
+			year = years.findLast((e) => (e.closest('section')?.getBoundingClientRect().top ?? 0) + (beside ? 0 : e.offsetHeight) <= line + (beside ? 24 : 6))?.dataset.year;
 		};
 		const soon = () => (frame ||= requestAnimationFrame(read));
 		soon();
