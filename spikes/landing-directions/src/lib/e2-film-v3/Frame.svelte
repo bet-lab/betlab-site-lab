@@ -20,12 +20,12 @@
 	let lit = $state(false);
 	const focus = $derived(scenes[id].focus);
 	const site = getSite();
-	/** The picture, bare or with its reading: named again once the browser has read the query, for a trial version (TRIALS)
-	 *  with pictures of its own. */
-	const shot = (bare = false) => {
+	/** The picture, bare and with its reading. A trial version (TRIALS) may have pictures of its own, and the page is written
+	 *  out without the query: a new pair once the browser has read it, so both are named again. */
+	const pics = $derived.by(() => {
 		void site.search;
-		return media(bare ? photo(id) : still(id));
-	};
+		return { bare: media(photo(id)), read: media(still(id)) };
+	});
 
 	const start: Attachment<HTMLElement> = (el) => {
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -59,15 +59,15 @@
 	style:--pos="{focus[0] * 100}% {focus[1] * 100}%"
 	{@attach start}
 >
-	<img class="bare" src={shot(true)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
-	<img class="read" src={shot()} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+	<img class="bare" src={pics.bare} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+	<img class="read" src={pics.read} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
 	{#if look.tone === 'b' && GLOW[id] > 0}
 		<!-- look b: the coloured thing's light, spilled round it — what the reading adds to the bare
 		     photograph, blurred and laid on as light (e2.css) -->
 		<span class="read glow" aria-hidden="true">
-			<img src={shot(true)} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
-			<img src={shot()} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
-			<img src={shot()} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+			<img src={pics.bare} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+			<img src={pics.read} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
+			<img src={pics.read} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" />
 		</span>
 	{/if}
 	<span class="sweep" aria-hidden="true"></span>

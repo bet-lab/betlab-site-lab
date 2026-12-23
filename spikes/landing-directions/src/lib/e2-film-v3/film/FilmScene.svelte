@@ -502,6 +502,7 @@
 				// The still stays; the canvas is not tried again on this page.
 				failed = true;
 				release();
+				if (paper?.stillReading) tell();
 			}
 		};
 
