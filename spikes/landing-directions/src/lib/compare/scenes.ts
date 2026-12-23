@@ -101,9 +101,11 @@ function partsOf(slug: string): Part[] {
 	return [...own, ...rest];
 }
 
-/** How far its page scrolls, in screens; 0 when nothing says. */
-const lengthOf = (slug: string): number =>
-	of(ownScenes, slug)?.length ?? of(refLength, slug)?.desk ?? of(refLength, of(scenesOfAnother, slug)?.of ?? '')?.desk ?? 0;
+/** How far its page scrolls, in screens: as far as that of the version it goes through when it has no length of its own; 0 when nothing says. */
+export function lengthOf(slug: string): number {
+	const other = of(scenesOfAnother, slug);
+	return of(ownScenes, slug)?.length ?? of(refLength, slug)?.desk ?? (other ? lengthOf(other.of) : 0);
+}
 
 /**
  * The stretches of its page, over `room` screens long, that no scene of its list stands for. None for a page all of whose

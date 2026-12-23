@@ -6,9 +6,9 @@
 // Writes, where the study is not there yet:
 //   목록      its line in the project's directions list. A version takes its round, label and names from the one before
 //            it, and goes under it; `made` is the day its page came into git, or today.
-//   스타일    its style family, for a study with elements of its own (that of the study it comes from, or --style)
+//   스타일    its style family: --style, or for a study with elements of its own that of the study it comes from
 //   길이      its scroll length in lengths.ts, measured at the address: for a study with elements of its own, or a version
-//            whose page is not as long as that of the one it goes through
+//            whose page is not as long as that of the one it goes through (or tells its desktop layout by a query of its own)
 //   장면      the version whose scenes its page goes through, in compare/scenes.ts, when its own elements do not fill it
 //   썸네일    of its elements, and its 녹화 with the pictures made from it (thumbs.mjs, kclip.mjs), taken at the address
 //   매체 목록  its own media in static/, and those thumbnails and that recording wherever this machine has them, added to
@@ -25,7 +25,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { boardProject, existsSync, filesIn, hubRegistry, isDir, kindOf, launch, load, loadTogether, mediaRoots, newestIn, root, run, staleStills, studyUrl } from './lib.mjs';
+import { boardProject, existsSync, filesIn, hubRegistry, isDay, isDir, kindOf, launch, load, loadTogether, mediaRoots, newestIn, root, run, staleStills, studyUrl } from './lib.mjs';
 import { lengthsOf } from './lengths.mjs';
 import { quoted, withRow } from './source.mjs';
 
@@ -56,6 +56,16 @@ function firstDay(page) {
 		// (not a git checkout)
 	}
 	return new Date().toLocaleDateString('sv-SE');
+}
+
+/** How far the page at an address scrolls, in screens: { desk, phone }. */
+async function lengthAt(url) {
+	const browser = await launch();
+	try {
+		return await lengthsOf(browser, url);
+	} finally {
+		await browser.close();
+	}
 }
 
 /** What an address answers: its status, or why there is no answer. */
@@ -91,12 +101,18 @@ run(async () => {
 	const { registry, shared } = await hubRegistry();
 	const project = registry.find((k) => k.id === kind).projects.find((p) => p.id === id);
 	if ([...project.pages, ...shared].some((p) => p.slug === slug)) throw new Error(`시안이 아니라 허브의 쪽이다: ${page}`);
+	const { exceptions } = JSON.parse(readFileSync(join(root, 'scripts/board/check-exceptions.json'), 'utf8'));
+	const apart = exceptions.find((x) => x.project === id && x.slug === slug && x.check === 'directions');
+	if (apart) throw new Error(`보드에 올리지 않는 쪽이다(scripts/board/check-exceptions.json): ${apart.reason}`);
 	const board = await boardProject(id);
 	if (!board) throw new Error(`${id}에는 보드가 없다: src/lib/board/projects/${id}.ts`);
+	// (the lists of lengths and scenes are one for all projects, by the slug alone)
+	for (const { id: other } of registry.flatMap((k) => k.projects))
+		if (other !== id && (await boardProject(other))?.data.studyBySlug.has(slug)) throw new Error(`'${slug}'는 ${other}의 시안이 쓰는 이름이다. 길이와 장면을 이름으로 함께 적으니 다른 이름으로 짓는다`);
 	/** A project's own file, or betlab's (its lists were there before there were projects). */
 	const own = (name, betlab) => (existsSync(join(root, `src/lib/${id}/${name}`)) ? `src/lib/${id}/${name}` : betlab);
 	const listFile = own('directions.ts', 'src/lib/directions.ts');
-	const [{ directions }, { elements }, { originalOf }, { refLength }, { ownScenes, scenesOfAnother }] = await Promise.all(
+	const [{ directions }, { elements }, { originalOf }, { refLength }, { lengthOf, ownScenes, scenesOfAnother }] = await Promise.all(
 		[listFile, own('catalog.ts', 'src/lib/board/catalog.ts'), 'src/lib/board/lineage.ts', LENGTHS, SCENES].map(load)
 	);
 
@@ -117,6 +133,8 @@ run(async () => {
 
 	// Which study it comes from, and the options, all read before anything is written.
 	const same = (s) => originalOf(s) === originalOf(slug);
+	/** Where its line goes in a list of every project's studies: with its other versions, else with its project's. */
+	const beside = [same, (s) => directions.some((d) => d.slug === s)];
 	const versions = directions.filter((d) => same(d.slug) && versionOf(d.slug) < versionOf(slug)).sort((a, b) => versionOf(a.slug) - versionOf(b.slug));
 	const before = versions.at(-1);
 	const listed = directions.find((d) => d.slug === slug);
@@ -133,9 +151,9 @@ run(async () => {
 	const round = values.round ? Number(values.round) : (before?.round ?? Math.max(...directions.map((d) => d.round)));
 	if (!Number.isInteger(round) || round < 1) throw new Error(`--round는 차수다: '${values.round}'`);
 	const made = values.made ?? firstDay(page);
-	if (!/^\d{4}-\d\d-\d\d$/.test(made)) throw new Error(`--made는 YYYY-MM-DD로 적는다: '${made}'`);
+	if (!isDay(made)) throw new Error(`--made는 처음 지은 날을 YYYY-MM-DD로 적는다: '${made}'`);
 	const later = values.later === undefined ? undefined : Number(values.later);
-	if (later !== undefined && !(later > 0)) throw new Error(`--later는 밀린 화면 수다: '${values.later}'`);
+	if (later !== undefined && !(later > 0 && later < Infinity)) throw new Error(`--later는 밀린 화면 수다: '${values.later}'`);
 	if (later && !before) throw new Error('--later는 앞 판이 있는 수정판에만 쓴다');
 	const { studyStyle, styles } = board.sorting;
 	if (values.style && id !== 'betlab') throw new Error(`--style은 betlab에만 쓴다: ${id}의 계열은 바탕이 된 시안을 따른다`);
@@ -143,11 +161,31 @@ run(async () => {
 	const url = address && studyUrl(address, kind, id, slug);
 	const answer = url && (await answerOf(url));
 	if (url && answer !== 200) throw new Error(`${url} → ${answer}: 이 시안을 지은 빌드를 내보내는 주소를 준다`);
+	/** The page it goes through (only a version's does: a new study's is its own, whatever it was built on), and the length line that stands for that one. */
+	const through = directions.find((d) => d.slug === (scenesOfAnother[slug]?.of ?? (before && from?.slug)));
+	const lineOf = (s) => refLength[s] ?? (scenesOfAnother[s] && lineOf(scenesOfAnother[s].of));
+	let entry;
+	if (!listed) {
+		const label = line('label') ?? (before && `${before.label.replace(/ v\d+$/, '')} v${versionOf(slug)}`);
+		const title = line('title') ?? (from && before && `${from.label} 수정판`);
+		const name = line('name') ?? (from && before && `${from.label} revised`);
+		const lacking = Object.entries({ what, label, title, name }).filter(([, v]) => !v).map(([k]) => `--${k}`);
+		if (lacking.length) throw new Error(`${before ? '바뀐 점을 한 줄로 적는다' : '새 시안의 이름을 적는다'}: ${lacking.join(' ')}\n${usage}`);
+		if (directions.some((d) => d.label === label)) throw new Error(`이름표 '${label}'는 이미 있다: --label로 다른 것을`);
+		entry = { slug, round, made, ...(basis && basis !== before?.slug ? { basis } : {}), label, name, nameKo: `${title} — ${what}`, ...(before?.primary ? { primary: before.primary } : {}) };
+	}
+	const measured = url && !refLength[slug] && !ownScenes[slug]?.length ? await lengthAt(url) : undefined;
+	const long = ownScenes[slug]?.length ?? (refLength[slug] ?? measured)?.desk;
+	if (later >= long) throw new Error(`--later는 밀린 화면 수다: '${values.later}' (이 쪽은 끝까지 ${long}화면이다)`);
 
 	// 목록
 	const origin = [before && `${before.label} 다음`, basis && basis !== before?.slug && `바탕 ${from?.label ?? basis}`].filter(Boolean);
 	console.log(`${listed ? '이미 보드에 있다' : dry ? '보드에 올린다(적지 않고 보이기만)' : '보드에 올린다'} — ${[`${id} ${slug}`, ...origin].join(', ')}`);
-	if (listed) {
+	if (entry) {
+		// Under the version before it; a new study under the last of its round, a new round where the list grows.
+		const roundOf = new Map(directions.map((d) => [d.slug, d.round]));
+		put('목록', listFile, 'directions', objectOf(entry), before ? (s) => s === before.slug : (s) => roundOf.get(s) === round, directions[0]?.round > directions.at(-1)?.round);
+	} else {
 		const [title, ...rest] = listed.nameKo.split(' — ');
 		stays('목록', listFile, {
 			what: what === rest.join(' — '),
@@ -158,57 +196,41 @@ run(async () => {
 			made: made === listed.made,
 			basis: values.basis === (listed.basis ?? before?.slug)
 		});
-	} else {
-		const label = line('label') ?? (before && `${before.label.replace(/ v\d+$/, '')} v${versionOf(slug)}`);
-		const title = line('title') ?? (from && before && `${from.label} 수정판`);
-		const name = line('name') ?? (from && before && `${from.label} revised`);
-		const lacking = Object.entries({ what, label, title, name }).filter(([, v]) => !v).map(([k]) => `--${k}`);
-		if (lacking.length) throw new Error(`${before ? '바뀐 점을 한 줄로 적는다' : '새 시안의 이름을 적는다'}: ${lacking.join(' ')}\n${usage}`);
-		if (directions.some((d) => d.label === label)) throw new Error(`이름표 '${label}'는 이미 있다: --label로 다른 것을`);
-		const row = { slug, round, made, ...(basis && basis !== before?.slug ? { basis } : {}), label, name, nameKo: `${title} — ${what}`, ...(before?.primary ? { primary: before.primary } : {}) };
-		// Under the version before it; a new study under the last of its round, a new round where the list grows.
-		const roundOf = new Map(directions.map((d) => [d.slug, d.round]));
-		put('목록', listFile, 'directions', objectOf(row), before ? (s) => s === before.slug : (s) => roundOf.get(s) === round, directions[0]?.round > directions.at(-1)?.round);
 	}
 
-	// 스타일 (written only in betlab's list: the others follow the study each comes from)
+	// 스타일 (written only in betlab's list: the others follow the study each comes from. A new study is to have elements)
 	const parts = elements.filter((e) => e.study === slug);
 	if (id === 'betlab' && studyStyle[slug]) stays('스타일', STYLES, { style: values.style === studyStyle[slug] });
-	else if (id === 'betlab' && parts.length) {
-		const family = values.style ?? studyStyle[from?.slug];
-		if (family) put('스타일', STYLES, 'studyStyle', `${quoted(slug)}: ${quoted(family)}`, same);
+	else if (id === 'betlab') {
+		const family = values.style ?? (parts.length ? studyStyle[from?.slug] : undefined);
+		if (family && (parts.length || !before)) put('스타일', STYLES, 'studyStyle', `${quoted(slug)}: ${quoted(family)}`, beside);
+		else if (family) say('스타일', '자기 요소가 없는 수정판에는 적지 않는다. 요소를 적은 뒤에 --style을 다시 준다');
 	}
 
-	// 길이 (a new study's own, whatever it was built on: only a version's page goes through that of another)
-	const through = directions.find((d) => d.slug === (scenesOfAnother[slug]?.of ?? (before && from?.slug)));
-	if (url && !refLength[slug] && !ownScenes[slug]?.length) {
-		const browser = await launch();
-		let got;
-		try {
-			got = await lengthsOf(browser, url);
-		} finally {
-			await browser.close();
-		}
-		const there = parts.length ? undefined : refLength[through?.slug];
-		if (there && Math.abs(there.desk - got.desk) < SAME && Math.abs(there.phone - got.phone) < SAME) say('길이', `앞 판(${through.label})과 같다 (${got.desk} · ${got.phone}화면)`);
+	// 길이 (none for a version as long as the page it goes through, unless that one has a query of its own for its desktop layout)
+	if (measured) {
+		const { desk, phone } = measured;
+		const [theirs, was] = [lineOf(through?.slug), lengthOf(through?.slug)];
+		if (!parts.length && theirs && !theirs.desktopWhen && Math.abs(theirs.desk - desk) < SAME && Math.abs(theirs.phone - phone) < SAME) say('길이', `앞 판(${through.label})과 같다 (${desk} · ${phone}화면)`);
 		else {
-			const when = refLength[through?.slug]?.desktopWhen;
-			put('길이', LENGTHS, 'refLength', `${quoted(slug)}: { desk: ${got.desk}, phone: ${got.phone}${when ? `, desktopWhen: ${quoted(when)}` : ''} }`, same);
-			if (there && !(later ?? scenesOfAnother[slug]?.later) && Math.abs(there.desk - got.desk) >= 0.3)
-				say('', `앞 판(${through.label})은 ${there.desk}화면이다. 앞에 새 장면이 들어왔으면 scenes.ts의 그 줄에 later를, 장면이 바뀌었으면 ownScenes를 적는다`);
+			put('길이', LENGTHS, 'refLength', `${quoted(slug)}: { desk: ${desk}, phone: ${phone}${theirs?.desktopWhen ? `, desktopWhen: ${quoted(theirs.desktopWhen)}` : ''} }`, beside);
+			if (!parts.length && was && !(later ?? scenesOfAnother[slug]?.later) && Math.abs(was - desk) >= 0.3)
+				say('', `앞 판(${through.label})은 ${was}화면이다. 앞에 새 장면이 들어왔으면 scenes.ts의 그 줄에 later를, 장면이 바뀌었으면 ownScenes를 적는다`);
 		}
 	}
 
 	// 장면 (--later says that its page goes through the other's, whatever it has of its own)
 	if (scenesOfAnother[slug]) stays('장면', SCENES, { later: later === scenesOfAnother[slug].later });
 	else if (before && from && board.tabs.compare && !ownScenes[slug]) {
-		let bare = !parts.length || later !== undefined;
-		if (!bare && !dry) {
+		// (an element without a stretch of the page is no scene of it)
+		let bare = !parts.some((e) => e.span) || later !== undefined;
+		if (!bare && dry) say('장면', `제 요소가 쪽을 채우지 못하면 ${from.label}의 장면을 잇는다(길이를 적은 뒤에 가린다)`);
+		else if (!bare) {
 			const [boards, scenes] = await loadTogether('src/lib/board/studies.ts', SCENES);
 			boards.useProject(await boardProject(id));
 			bare = scenes.gapsOf(slug, BARE).length > 0;
 		}
-		if (bare) put('장면', SCENES, 'scenesOfAnother', `${quoted(slug)}: { of: ${quoted(from.slug)}${later ? `, later: ${later}` : ''} }`, same);
+		if (bare) put('장면', SCENES, 'scenesOfAnother', `${quoted(slug)}: { of: ${quoted(from.slug)}${later ? `, later: ${later}` : ''} }`, beside);
 	}
 
 	// 썸네일 · 녹화
@@ -254,9 +276,12 @@ run(async () => {
 
 	// 남은 일
 	const check = spawnSync(process.execPath, ['scripts/board-check.mjs', '--project', id, ...(values.out ? ['--media', out] : [])], { cwd: root, encoding: 'utf8' });
+	// (a mistake in a list a person writes ends the check before it can say what is missing)
+	if (!/^결과: /m.test(check.stdout)) throw new Error(`\n무엇이 남았는지 보는 검사가 끝나지 못했다: node scripts/board-check.mjs --project ${id}\n${check.stderr.trim()}`);
 	const mine = check.stdout.split('\n').filter((l) => l.startsWith(`  ${id} ${slug} — `) || l.startsWith(`  ${id} ${slug}: `));
 	const left = mine.map((l) => l.slice(`  ${id} ${slug}`.length).replace(/^( — |: )/, ''));
-	const recorded = readFileSync(join(root, 'DIRECTIONS.md'), 'utf8').includes(slug) || [`notes/${slug}.md`, `notes/${id}/${slug}.md`].some((f) => existsSync(join(root, f)));
+	// (named as the record names a study, in code or in a path: some slugs are plain words)
+	const recorded = new RegExp(`[\`/]${slug}[\`/]`).test(readFileSync(join(root, 'DIRECTIONS.md'), 'utf8')) || [`notes/${slug}.md`, `notes/${id}/${slug}.md`].some((f) => existsSync(join(root, f)));
 	if (!recorded) left.push('회차 기록: 무엇을 왜 지었고 판정이 어땠는지 — DIRECTIONS.md의 그 회차 절이나 notes/');
 	if (left.length) console.log(`\n남은 일 (HUB.md 「시안 올리기」, 고친 뒤 같은 명령을 다시 부르면 빠진 것만 한다)\n${left.map((l) => `  - ${l}`).join('\n')}`);
 	else console.log('\n남은 일 없음');

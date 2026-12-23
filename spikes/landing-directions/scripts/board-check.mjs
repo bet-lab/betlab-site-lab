@@ -38,7 +38,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, loadTogether, mediaRoots, newestIn, printed, refLengths, root, serverOf, staleStills } from './board/lib.mjs';
+import { boardProject, existsSync, filesIn, hubRegistry, isDay, isDir, load, loadTogether, mediaRoots, newestIn, printed, refLengths, root, serverOf, staleStills } from './board/lib.mjs';
 import { reportDeployed } from './board/deployed.mjs';
 
 let opts;
@@ -101,7 +101,7 @@ if (opts.deployed) {
 const refLength = await refLengths();
 const { compareGroups } = await load('src/lib/compare/registry.ts');
 // (read together: the scenes of a page are those of the project put in studies.ts)
-const [boards, { gapsOf, ownScenes, scenesOfAnother }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/compare/scenes.ts');
+const [boards, { gapsOf, lengthOf, ownScenes, scenesOfAnother }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/compare/scenes.ts');
 const { pagesUnder } = await load('src/lib/board/data.ts');
 const { namedPages } = await load('src/lib/board/pages.ts');
 const elsewhere = JSON.parse(readFileSync(join(root, 'src/lib/board/elsewhere.json'), 'utf8')).pages;
@@ -160,7 +160,7 @@ for (const { kind, entry } of projects) {
 	const onBoard = new Set(studies.map((s) => s.slug));
 	for (const slug of routes) if (!onBoard.has(slug)) miss(id, slug, 'directions', `라우트(src/routes/${kind}/${id}/${slug}/)는 있는데 목록(directions)에 없어 보드에 서지 않는다 — pnpm board:add ${id} ${slug} --what '<바뀐 점 한 줄>' <주소>`);
 	for (const s of studies) {
-		if (!/^\d{4}-\d\d-\d\d$/.test(s.made)) miss(id, s.slug, 'directions', `made(처음 지은 날)가 YYYY-MM-DD가 아니다: '${s.made}'`);
+		if (!isDay(s.made)) miss(id, s.slug, 'directions', `made(처음 지은 날)가 YYYY-MM-DD로 적은 날이 아니다: '${s.made}'`);
 		if (s.basis && !onBoard.has(s.basis)) miss(id, s.slug, 'directions', `basis(바탕이 된 시안) '${s.basis}'가 목록에 없다`);
 	}
 	if (bp.settled && !onBoard.has(bp.settled.slug)) out(`  정한 시안 '${bp.settled.slug}'(src/lib/board/projects/${id}.ts)가 목록에 없다`);
@@ -202,7 +202,7 @@ for (const { kind, entry } of projects) {
 		if (nameless.length) notes.push(`${id} ${slug}: 보드에 이름이 없어 패널에 나오지 않는 쪽 — ${nameless.join(', ')} (src/lib/board/pages.ts)`);
 		// A revision whose scenes are given apart has no elements of its own: those of the version it follows stand for it.
 		const same = Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug].of : undefined;
-		if (same && !(onBoard.has(same) && refLength[same])) miss(id, slug, 'elements', `src/lib/compare/scenes.ts가 장면을 빌려 오는 시안 '${same}'이 목록이나 lengths.ts에 없다`);
+		if (same && !(onBoard.has(same) && lengthOf(same))) miss(id, slug, 'elements', `src/lib/compare/scenes.ts가 장면을 빌려 오는 시안 '${same}'이 목록에 없거나, 그 길이가 어디에도 적혀 있지 않다`);
 		const apart = !els.length && !!s.revises && (!!same || Object.hasOwn(ownScenes, slug));
 		if (bp.tabs.elements && !apart) {
 			if (!els.length) miss(id, slug, 'elements', '카탈로그에 요소가 없다');

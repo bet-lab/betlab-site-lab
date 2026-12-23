@@ -44,7 +44,12 @@ test('scenes: each at the place the board gives it, from the top of the page dow
 		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
 	);
 	const other = (slug) => (Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug] : undefined);
-	const lengthOf = (slug) => ownScenes[slug]?.length ?? refLength[slug]?.desk ?? refLength[other(slug)?.of]?.desk;
+	const lengthOf = (slug) => {
+		for (let of = slug; of; of = other(of)?.of) {
+			const said = ownScenes[of]?.length ?? refLength[of]?.desk;
+			if (said) return said;
+		}
+	};
 	/** Where the catalog, or the list of what is no element, has a scene: that of a version it goes through stands `later` further down. */
 	const placeOf = (slug, id) => {
 		for (let of = slug, by = 0; of; ) {

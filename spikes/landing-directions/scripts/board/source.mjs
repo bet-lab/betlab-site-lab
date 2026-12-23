@@ -28,13 +28,14 @@ function listIn(text, name) {
 
 /**
  * The text with `row` (no comma at its end) put into the list `name`: after the last line that `after` picks by its
- * name, or first in the list when it picks none and `first` is set, else last.
+ * name (of several, the first that picks one), or first in the list when none does and `first` is set, else last.
  */
 export function withRow(text, name, row, after, first = false) {
 	const { rows, open, close } = listIn(text, name);
 	const lineOf = (at) => text.slice(text.lastIndexOf('\n', at - 1) + 1, at);
 	const indent = rows.length ? lineOf(rows[0].from).match(/^\s*/)[0] : `${lineOf(open).match(/^\s*/)[0]}\t`;
-	const beside = rows.findLast((r) => r.name !== undefined && after(r.name)) ?? (first ? undefined : rows.at(-1));
+	const lastOf = (pick) => rows.findLast((r) => r.name !== undefined && pick(r.name));
+	const beside = [after].flat().map(lastOf).find(Boolean) ?? (first ? undefined : rows.at(-1));
 	if (!beside) {
 		// (its first line can have a comment of its own above it: before that)
 		const rest = text.slice(open, close);
