@@ -463,7 +463,7 @@ void main() {
 				a *= d.g * smoothstep(0.35, 0.92, d.g) * (1.0 - 0.25 * smoothstep(0.68, 0.82, v));
 				// (amber, and light: what is behind it is a little darker beside it, so it glows rather than stains)
 				vec3 k = toLab(toSrgb(lin));
-				lin = mix(lin * (1.0 - 0.12 * still * side * kept * d.g), labToLin(ok(max(k.x + 0.06, 0.88), 0.092, 79.0)), 0.70 * a);
+				lin = mix(lin * (1.0 - 0.12 * still * side * kept * d.g), labToLin(ok(max(k.x + 0.06, 0.88), 0.092, 79.0)), 0.63 * a);
 			}
 		}
 	}
