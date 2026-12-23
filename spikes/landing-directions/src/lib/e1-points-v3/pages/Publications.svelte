@@ -13,7 +13,7 @@
 	import Choices from '../Choices.svelte';
 	import Kinds from '../Kinds.svelte';
 	import Short from '../Short.svelte';
-	import { getSite, moved } from '../context.js';
+	import { getSite, lastMove, moved, movesSoFar } from '../context.js';
 	import { say } from '../copy.js';
 	import WorkRow from '../WorkRow.svelte';
 
@@ -43,16 +43,27 @@
 		const id = to?.url.hash.slice(1);
 		if (type !== 'enter' || !id || area === 'all') return;
 		await tick();
-		const reach = () =>
-			document.getElementById(decodeURIComponent(id))?.scrollIntoView({ block: 'start', behavior: 'instant' });
+		const part = document.getElementById(decodeURIComponent(id));
+		if (!part) return;
+		const reach = () => part.scrollIntoView({ block: 'start', behavior: 'instant' });
 		reach();
-		const waiting = new AbortController();
-		for (const sign of ['pointerdown', 'wheel', 'keydown', 'popstate'])
-			addEventListener(sign, () => waiting.abort(), { signal: waiting.signal, passive: true });
+		// The reader has gone on once a move is counted (a link, a choice), or once the page has scrolled, by whatever
+		// means: while the fonts are awaited the engine does not scroll by itself to make up for the rows.
+		const { style } = document.documentElement;
+		const move = movesSoFar();
+		const y = scrollY;
+		let gone = false;
+		const look = () => {
+			if (Math.abs(scrollY - y) < 1) return;
+			gone = true;
+			style.overflowAnchor = '';
+		};
+		style.overflowAnchor = 'none';
+		addEventListener('scroll', look, { passive: true });
 		await document.fonts.ready;
-		if (waiting.signal.aborted) return;
-		waiting.abort();
-		reach();
+		removeEventListener('scroll', look);
+		style.overflowAnchor = '';
+		if (!gone && lastMove(move)) reach();
 	});
 
 	/**

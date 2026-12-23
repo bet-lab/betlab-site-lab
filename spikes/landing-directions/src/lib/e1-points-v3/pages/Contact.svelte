@@ -24,8 +24,23 @@
 	const shared = news.filter((n) => /^collaborative research/i.test(n.title));
 
 	// In one column the address ends the page. The style sheet sends it there at once; when the page runs it moves
-	// there in the document too, so it is read where it is seen.
+	// there in the document too, so it is read where it is seen. It is moved, not drawn again: what has the focus or
+	// is selected in it stays so.
 	const oneColumn = new MediaQuery('(max-width: 900px)', false);
+	const whereSeen = (address: HTMLElement) => {
+		const beside = address.parentElement!;
+		const cols = beside.parentElement!;
+		$effect(() => {
+			const place = oneColumn.current ? cols : beside;
+			if (address.parentElement === place) return;
+			const focused = document.activeElement;
+			const chosen = getSelection();
+			const [from, fromAt, to, toAt] = [chosen?.anchorNode, chosen?.anchorOffset, chosen?.focusNode, chosen?.focusOffset];
+			place.append(address);
+			if (focused instanceof HTMLElement && address.contains(focused)) focused.focus({ preventScroll: true });
+			if (from && to && (address.contains(from) || address.contains(to))) chosen?.setBaseAndExtent(from, fromAt!, to, toAt!);
+		});
+	};
 </script>
 
 <svelte:head>
@@ -37,10 +52,6 @@
 	<h1 class="h-page">{way.title[lang]}</h1>
 	<p class="lead"><Short text={way.about[lang]} /></p>
 </section>
-
-{#snippet address()}
-	<div class="address"><Address /></div>
-{/snippet}
 
 <div class="wrap cols">
 	<p class="intro"><Short text={way.id === 'students' ? s.intro : t.collabLead[lang]} /></p>
@@ -55,7 +66,7 @@
 			</ul>
 			<Mail class="btn" subject="[betlab] {way.subject}" label={way.cta[lang]} before="#e1v3-mail" />
 		</div>
-		{#if !oneColumn.current}{@render address()}{/if}
+		<div class="address" {@attach whereSeen}><Address /></div>
 	</aside>
 
 	<div class="main">
@@ -103,7 +114,6 @@
 			</section>
 		{/if}
 	</div>
-	{#if oneColumn.current}{@render address()}{/if}
 </div>
 
 <section class="wrap else">

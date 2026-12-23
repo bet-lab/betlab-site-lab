@@ -129,6 +129,8 @@ export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
 let moves = 0;
 /** Counts a move and returns its number. */
 export const moved = () => ++moves;
+/** The number of the last move, without counting one. */
+export const movesSoFar = () => moves;
 /** Whether the move numbered `n` is still the last one. */
 export const lastMove = (n: number) => n === moves;
 
