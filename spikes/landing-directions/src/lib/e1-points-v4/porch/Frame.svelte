@@ -26,8 +26,15 @@
 
 <style>
 	.porch {
-		/* the same measures as the picture's own (view.ts): a unit of it at the glass, the ground's line under the doors */
 		--stage: max(100svh, 700px);
+		/* The page of the two ways. The picture's left edge and how much of it the window shows (units), and the ground its
+		   words need under the doors: the picture reads these (Scene.svelte). Then what they make of a window: a unit of
+		   the picture at the glass, and the ground's line under the doors (view.ts `whole` says the same) */
+		--x: 62;
+		--span: 686;
+		--low: 256px;
+		--u: max(0.6px, min(100cqw / var(--span), (100cqh - 194px - var(--low)) / 231));
+		--foot: max(194px + 231 * var(--u), min(70cqh, 100cqh - var(--low), 364px + 231 * var(--u)));
 		--one: clamp(440px, 64svh, 760px);
 		position: relative;
 	}
@@ -45,12 +52,31 @@
 		position: absolute;
 		inset: 0 0 auto;
 		height: var(--stage);
+		container-type: size;
 	}
 	.porch:not(.one) {
 		background: #060d16;
 	}
 	.porch :global(.thin) {
 		mask-image: linear-gradient(180deg, rgb(0 0 0 / calc(1 - var(--k))) var(--y), rgb(0 0 0 / calc(1 - 0.62 * var(--k))) calc(var(--y) + 22px), #000 calc(var(--y) + 44px));
+	}
+	/* (in a middling window the hall's ends stand outside it) */
+	@media (max-width: 1180px) {
+		.porch {
+			--x: 100;
+			--span: 640;
+		}
+	}
+	/* (and in a narrower one what is said of a way takes more lines) */
+	@media (max-width: 880px) {
+		.porch {
+			--low: 312px;
+		}
+	}
+	@media (max-width: 780px) {
+		.porch {
+			--low: 344px;
+		}
 	}
 	@media (max-width: 700px) {
 		.porch {

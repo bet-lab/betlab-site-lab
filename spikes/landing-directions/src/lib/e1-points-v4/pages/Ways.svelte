@@ -47,11 +47,8 @@
 </section>
 
 <style>
+	/* laid by the picture's own measures: --x, --u and --foot (porch/Frame.svelte) */
 	.stage {
-		/* a unit of the picture at the glass, and the ground's line under the doors (porch/view.ts `whole`) */
-		--x: 62;
-		--u: max(0.6px, min(100cqw / 686, (100cqh - 450px) / 231));
-		--foot: max(194px + 231 * var(--u), min(70cqh, 100cqh - 256px, 364px + 231 * var(--u)));
 		container-type: size;
 		position: relative;
 		height: var(--stage);
@@ -151,10 +148,6 @@
 	}
 	/* a window with no room for that: the name stands under its door */
 	@media (max-width: 1180px) {
-		.stage {
-			--x: 100;
-			--u: max(0.6px, min(100cqw / 640, (100cqh - 450px) / 231));
-		}
 		li {
 			--beside: 0px;
 		}

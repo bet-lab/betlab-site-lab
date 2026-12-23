@@ -100,12 +100,16 @@
 	.plain button {
 		font-size: 17px;
 	}
-	button:hover,
 	button[aria-pressed='true'] {
 		color: var(--ink);
 	}
-	button:hover :global(.mark:not(.lit)) {
-		color: var(--ink-2);
+	@media (hover: hover) {
+		button:hover {
+			color: var(--ink);
+		}
+		button:hover :global(.mark:not(.lit)) {
+			color: var(--ink-2);
+		}
 	}
 	.name {
 		position: relative;

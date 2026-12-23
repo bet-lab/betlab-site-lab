@@ -216,6 +216,7 @@
 	const leave = () => {
 		go.touched = -1;
 		lean.tx = lean.ty = 0;
+		wake();
 	};
 
 	onMount(() => {

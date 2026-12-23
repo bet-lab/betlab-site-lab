@@ -407,7 +407,7 @@ void main() {
 		float d = -vAt.y;
 		if (d < 0.0) discard;
 		float wide = 0.12 + 0.6 * d;
-		float a = exp(-pow(vAt.x / wide, 2.0)) * exp(-d * 2.4) * (1.0 - smoothstep(0.7, 1.0, d)) * smoothstep(0.0, 0.06, d);
+		float off = vAt.x / wide, a = exp(-off * off) * exp(-d * 2.4) * (1.0 - smoothstep(0.7, 1.0, d)) * smoothstep(0.0, 0.06, d);
 		vec3 c = mix(vec3(0.10, 0.17, 0.30), vec3(1.0, 0.62, 0.30), mix(uGlow.x, uGlow.y, smoothstep(-1.6 * wide, 1.6 * wide, vAt.x)));
 		o = vec4(c * a * uGlow.z * 0.3 * still(), 0.0);
 		return;

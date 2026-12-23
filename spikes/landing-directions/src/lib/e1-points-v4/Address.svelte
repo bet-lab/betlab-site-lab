@@ -58,6 +58,7 @@
 		/* high enough for a finger, the row as it was; the keyboard's ring goes round the words, clear of the name
 		   over them */
 		.reach :global(.link) {
+			--reach: 0px;
 			display: inline-block;
 			margin: -11px;
 			padding: 11px;

@@ -51,8 +51,12 @@
 	const ready = (f: Drawn | null, w: () => void) => {
 		drawn = f;
 		wake = w;
-		if (!f) return failed?.();
-		size();
+		if (f) {
+			// (what was given to the picture before this one is not in it)
+			told = '';
+			size();
+		} else if (begun) begun = false;
+		else failed?.();
 	};
 
 	const step = (_: number, dt: number, calm: boolean) => {
@@ -70,8 +74,9 @@
 		const face = getComputedStyle(box).fontFamily, now = `${w} ${h}`;
 		if (now === told) return;
 		told = now;
-		// the type is read from a drawing, so the face has to be there first
-		void Promise.all([400, 480].map((x) => document.fonts.load(`${x} 40px ${face}`))).then(() => {
+		// the type is read from a drawing, so the face has to be there first (or, where it does not come, the one that
+		// stands in for it)
+		void Promise.allSettled([400, 480].map((x) => document.fonts.load(`${x} 40px ${face}`))).then(() => {
 			if (!play || !drawn || told !== now) return;
 			const type = setType(face, play.count / (play.band ? 2 : 1), play.unit, w / 2 / play.unit, play.band, !play.band && w < 520);
 			if (!type) return;

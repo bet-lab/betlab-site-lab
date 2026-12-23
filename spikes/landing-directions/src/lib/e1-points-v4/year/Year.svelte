@@ -50,8 +50,9 @@
 	const years = [...new Set(entries.map(yearOf))];
 	/** the days an entry takes, first and last */
 	const span = (e: Entry): [number, number] => {
-		const a = dayOf(e.date), b = e.until?.startsWith(e.date.slice(0, 4)) ? dayOf(e.until) : a;
-		return [a, b];
+		const a = dayOf(e.date);
+		// (one that goes on into the next year takes what is left of its own)
+		return [a, !e.until ? a : e.until.startsWith(e.date.slice(0, 4)) ? dayOf(e.until) : daysIn(yearOf(e)) - 1];
 	};
 	const middle = (e: Entry) => (span(e)[0] + span(e)[1] + 1) / 2;
 
@@ -270,7 +271,7 @@
 			text.style.setProperty('--y', `${(scrollY + at.head + 4 - wordsTop).toFixed(1)}px`);
 			text.classList.toggle('thin', scrollY > 1);
 		}
-		return more || at.k < 1;
+		return more || (!calm && at.k < 1);
 	};
 
 	/** The words of the line at the foot: the months, and the date told over them, which they make room for. */
@@ -294,7 +295,9 @@
 
 	onMount(() => {
 		here = now();
-		const ro = new ResizeObserver(measure);
+		// (a frame later: measuring draws the page in for a moment, which would count as another change of size)
+		let raf = 0;
+		const ro = new ResizeObserver(() => (raf ||= requestAnimationFrame(() => ((raf = 0), measure()))));
 		if (box) ro.observe(box);
 		const list = document.getElementById('content');
 		if (list) ro.observe(list);
@@ -311,6 +314,7 @@
 		if (scrollY > 80) v.dawn = 1;
 		return () => {
 			ro.disconnect();
+			cancelAnimationFrame(raf);
 			removeEventListener('scroll', ask);
 			removeEventListener('hashchange', go);
 			removeEventListener('wheel', leaves);

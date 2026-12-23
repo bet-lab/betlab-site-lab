@@ -397,7 +397,7 @@ vec3 stood(vec3 a, int layer) {
 // the light warms from what is to what will be: amber, white, ice
 vec3 toneOf(float s) {
 	vec3 c = mix(vec3(1.0, 0.70, 0.38), vec3(0.46, 0.76, 1.0), smoothstep(0.12, 0.88, s));
-	return mix(c, vec3(1.0, 0.95, 0.90), 0.55 * smoothstep(0.0, 0.5, s) * smoothstep(1.0, 0.5, s));
+	return mix(c, vec3(1.0, 0.95, 0.90), 0.55 * smoothstep(0.0, 0.5, s) * (1.0 - smoothstep(0.5, 1.0, s)));
 }
 float soft2(vec2 p) {
 	vec2 i = floor(p), f = fract(p);
@@ -482,7 +482,7 @@ void main() {
 		}
 		float wet = puddle(p.xz);
 		al = 0.9 * smoothstep(0.0, 46.0, scr.y - uRes.y * 0.5 - uShift.y);
-		col = (sum * (0.5 + 0.5 * aLit.r) * mix(1.3, 0.5, wet) + vec3(0.030, 0.038, 0.052) * (0.4 + aLit.r)) * uLoose * smoothstep(13.5, 5.5, q.z);
+		col = (sum * (0.5 + 0.5 * aLit.r) * mix(1.3, 0.5, wet) + vec3(0.030, 0.038, 0.052) * (0.4 + aLit.r)) * uLoose * (1.0 - smoothstep(5.5, 13.5, q.z));
 	} else if (ball) {
 		vec4 v = texelFetch(uNodes, ivec2(int(aAux.x + 0.5), 0), 0);
 		col = toneOf(s) * (0.15 + 1.0 * v.x + 1.5 * v.y) * mix(0.6, 1.2, aLit.r) * mix(0.75, 1.2, aLit.b);

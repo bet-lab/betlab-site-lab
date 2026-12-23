@@ -287,5 +287,7 @@ export class Field {
 		gl.deleteVertexArray(this.vao);
 		gl.deleteProgram(this.dots.p);
 		if (this.back) gl.deleteProgram(this.back.p);
+		// (a browser keeps only so many of these alive, and lets go of one that is not used only when it likes)
+		gl.getExtension('WEBGL_lose_context')?.loseContext();
 	}
 }

@@ -305,7 +305,7 @@
 	</div>
 	<div class="column" data-sky="night">
 		<nav class="years" aria-label={label}>
-			<ol bind:this={list}>
+			<ol bind:this={list} style:--n={shown?.years.length ?? 1}>
 				{#each shown?.years ?? [] as g, i (g.year)}
 					<li>
 						<a
@@ -426,13 +426,15 @@
 		padding: 0;
 	}
 	li a {
+		/* (as many as there are fit under the head line of a low window) */
+		--high: min(44px, (100vh - var(--head) - 20px) / var(--n));
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		min-height: 44px;
+		min-height: var(--high);
 		pointer-events: auto;
 		font-family: var(--display);
-		font-size: 22px;
+		font-size: min(22px, var(--high) * 0.62);
 		line-height: 1;
 		font-variant-numeric: tabular-nums;
 		color: var(--ink);

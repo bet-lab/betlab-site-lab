@@ -686,13 +686,15 @@
 		white-space: nowrap;
 		transition: color 0.2s;
 	}
-	.item:hover,
 	.item.on {
 		color: var(--ink);
 	}
 	/* a name that leads to its page answers the mouse as every link does; one that opens a panel takes the sign of
 	   the open name instead */
 	@media (hover: hover) {
+		.item:hover {
+			color: var(--ink);
+		}
 		a.item:not([aria-current='page']):hover {
 			color: var(--amber);
 		}

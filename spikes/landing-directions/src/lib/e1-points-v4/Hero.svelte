@@ -8,11 +8,12 @@
 	import type { Topic } from '#lib/site/topics.js';
 	import { arrived, getSite, media, PHONE, still } from './context.js';
 	import { say } from './copy.js';
-	import { Points, watchRatio } from './engine/engine.js';
+	import { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { around, linesOf } from './engine/lines.js';
 	import { placeOf, type Pose } from './engine/places.js';
+	import { watchRatio } from './engine/ratio.js';
 
 	let { topic }: { topic: Topic } = $props();
 

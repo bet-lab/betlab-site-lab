@@ -176,7 +176,7 @@ function programme(n: number): Turn[][] {
 		turns[i].push({ t, to: face[i] });
 	}
 	// then now this one, now that one
-	for (let t = TURNS.from + 2.5; t < 900; ) {
+	for (let t = TURNS.from + 2.5; t < 3600; ) {
 		const rest = t < TURNS.spark ? 1.7 : 3.2;
 		const ready = face.map((_, i) => i).filter((i) => t - last[i] > rest);
 		if (ready.length) {
@@ -339,7 +339,7 @@ vec3 under(float face, vec2 uv, float v, float part, float z) {
 	if (part > 1.5 && part < 2.5 || part > 3.5) night = part > 3.5 ? shot : mix(shot, shot * 0.12 + vec3(0.012, 0.024, 0.040), clamp((shot.r - shot.b) * 9.0 + 0.35, 0.0, 1.0));
 	if (face < 0.5) {
 		// and its stars
-		if (part > 2.5 && part < 3.5 && aPos.w < 0.011) night += vec3(0.62, 0.72, 0.92) * (0.25 + 0.75 * aUvr.z * aUvr.z) * (0.7 + 0.3 * sin(uTime * (0.6 + aUvr.z * 1.7) + aUvr.z * 90.0)) * smoothstep(uLow.z, 0.12, uv.y);
+		if (part > 2.5 && part < 3.5 && aPos.w < 0.011) night += vec3(0.62, 0.72, 0.92) * (0.25 + 0.75 * aUvr.z * aUvr.z) * (0.7 + 0.3 * sin(uTime * (0.6 + aUvr.z * 1.7) + aUvr.z * 90.0)) * (1.0 - smoothstep(0.12, uLow.z, uv.y));
 		return night;
 	}
 	// fog: what stands farther off goes first

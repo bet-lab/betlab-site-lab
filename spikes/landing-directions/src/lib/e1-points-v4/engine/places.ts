@@ -76,16 +76,16 @@ const lattice = (l: Lattice): Win[] =>
 		return { u0: u - l.ww / 2, v0: v - l.wh / 2, u1: u + l.ww / 2, v1: v + l.wh / 2, lit: l.lit[i] === '1' };
 	});
 
-/** which telling of the first place stands: the street of futures (`?scene=street`), or the skies of tomorrow
- *  (`?scene=skies`); the pages opened from it keep to it */
+/** which telling of the first place stands: the skies of tomorrow, as its stills show it, or the street of futures
+ *  (`?scene=street`; `?scene=skies` goes back); the pages opened from it keep to it */
 const SKIES = (() => {
-	if (typeof location === 'undefined') return false;
-	const asked = new URLSearchParams(location.search).get('scene');
+	if (typeof location === 'undefined') return true;
+	const said = new URLSearchParams(location.search).get('scene'), asked = said === 'street' || said === 'skies' ? said : null;
 	try {
 		if (asked) sessionStorage.setItem('e1v4-scene', asked);
-		return (asked ?? sessionStorage.getItem('e1v4-scene')) === 'skies';
+		return (asked ?? sessionStorage.getItem('e1v4-scene')) !== 'street';
 	} catch {
-		return asked === 'skies';
+		return asked !== 'street';
 	}
 })();
 

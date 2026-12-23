@@ -238,7 +238,7 @@ void main() {
 	float worth = grade * clamp(pow(mouth / max(wide, mouth), 1.15) * (1.25 - 0.55 * dot(o, o)) * (1.0 + 0.7 * veil * loose), 0.0, 1.15);
 	vec3 bulge = off / max(wide * 1.3, 1e-3);
 	float light = 0.58 + 0.42 * clamp(dot(bulge, vec3(-0.42, 0.74, -0.52)), -1.0, 1.0), front = -bulge.z;
-	vec3 col = ASH * light * smoothstep(0.32, 0.03, worth);
+	vec3 col = ASH * light * (1.0 - smoothstep(0.03, 0.32, worth));
 	col += COAL * smoothstep(0.05, 0.30, worth) * (1.0 - smoothstep(0.45, 0.95, worth)) + EMBER * smoothstep(0.22, 0.85, worth) * (0.40 + 0.75 * light) * (0.85 + 0.35 * worth);
 
 	// thinner between its folds, and gone at the end
@@ -248,7 +248,7 @@ void main() {
 	if (kind < 0.5) {
 		// the cap of the flue stands in it: what is behind it is hidden, and in front of it there is only a veil
 		vec2 w = uCam.xy + q.xy / q.z * (uPipe.w - uCam.z);
-		float mid = 0.5 * (uPipe.x + uPipe.y), cap = smoothstep(0.066, 0.056, abs(w.x - mid)) * smoothstep(uPipe.z + 0.006, uPipe.z - 0.002, w.y + 0.32 * max(0.0, abs(w.x - mid) - 0.004)) * smoothstep(uPipe.z - 0.036, uPipe.z - 0.030, w.y);
+		float mid = 0.5 * (uPipe.x + uPipe.y), cap = (1.0 - smoothstep(0.056, 0.066, abs(w.x - mid))) * (1.0 - smoothstep(uPipe.z - 0.002, uPipe.z + 0.006, w.y + 0.32 * max(0.0, abs(w.x - mid) - 0.004))) * smoothstep(uPipe.z - 0.036, uPipe.z - 0.030, w.y);
 		a *= 1.0 - cap * (p.z > at.z ? 1.0 : 0.72);
 	}
 	float core = uDot * (0.62 + 0.36 * r + 0.10 * worth) * pow(1.9 / q.z, 0.36) * (fan ? 0.8 : 1.0);

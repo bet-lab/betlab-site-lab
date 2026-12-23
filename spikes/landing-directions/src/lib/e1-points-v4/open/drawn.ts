@@ -77,7 +77,7 @@ vec3 over(vec3 c, float w, vec2 q) {
 	if (w < 0.5) {
 		vec2 at = floor(q / 15.0), star = (at + 0.2 + 0.6 * vec2(hash(at + 3.0), hash(at + 17.0))) * 15.0;
 		float size = hash(at + 41.0);
-		return c * vec3(0.9, 1.0, 1.15) + vec3(0.004, 0.012, 0.03) * low + vec3(0.78, 0.87, 1.0) * step(0.72, size) * (size - 0.6) * 2.2 * smoothstep(1.25, 0.35, length(q - star)) * smoothstep(0.75, 0.1, low);
+		return c * vec3(0.9, 1.0, 1.15) + vec3(0.004, 0.012, 0.03) * low + vec3(0.78, 0.87, 1.0) * step(0.72, size) * (size - 0.6) * 2.2 * (1.0 - smoothstep(0.35, 1.25, length(q - star))) * (1.0 - smoothstep(0.1, 0.75, low));
 	}
 	if (w < 1.5) return c * 0.6 + vec3(0.07, 0.102, 0.15) * (0.62 + 0.5 * low + 0.3 * n);
 	if (w < 2.5) {
@@ -140,7 +140,7 @@ vec3 back(vec2 p) {
 	float walls = mix(0.34, uWalls, shown);
 	vec3 solid = c * walls;
 	// the heat's own light on the shaft it climbs in
-	float shaft = exp(-pow((q.x - 1016.0) / 34.0, 2.0)) * smoothstep(1000.0, 900.0, q.y) * smoothstep(70.0, 130.0, q.y);
+	float shaft = exp(-(q.x - 1016.0) * (q.x - 1016.0) / 1156.0) * (1.0 - smoothstep(900.0, 1000.0, q.y)) * smoothstep(70.0, 130.0, q.y);
 	vec3 warm = vec3(1.0, 0.2, 0.05) * mix(0.12, 1.0, smoothstep(140.0, 880.0, q.y));
 	// the rooms give up their colour for the heat's: what is left of it is told by how deep its red is
 	float grey = smoothstep(0.62, 1.0, uPick[2]) * 0.86;
@@ -314,7 +314,7 @@ vec4 roots(inout vec2 p, float n, vec3 r, float on) {
 	float glow = 0.36 + 0.62 * band * band;
 	vec3 cold = mix(vec3(0.14, 0.42, 1.0), vec3(0.32, 0.62, 0.95), end), ember = mix(vec3(1.0, 0.33, 0.09), vec3(0.95, 0.52, 0.26), end);
 	p = place(q);
-	float k = glow * (1.0 - 0.62 * end) * smoothstep(1.02, 0.8, end) * smoothstep(0.1, 1.1, since(q.y) - along / 900.0) * on;
+	float k = glow * (1.0 - 0.62 * end) * (1.0 - smoothstep(0.8, 1.02, end)) * smoothstep(0.1, 1.1, since(q.y) - along / 900.0) * on;
 	return vec4((out1 < 0.5 ? cold * 0.85 : ember) * k, 0.56 - 0.16 * end);
 }
 
@@ -372,7 +372,7 @@ vec4 air(inout vec2 p, float n, vec3 r, float on) {
 		if (q.x > 380.0 && q.x < 1540.0 && q.y > 86.0) return NONE;
 		// (fastest close over the roof)
 		col = mix(vec3(0.2, 0.52, 0.78), vec3(0.8, 0.95, 1.0), up * (1.0 - down) * (1.0 - 0.75 * h));
-		k *= (0.95 - 0.5 * h) * smoothstep(0.0, 120.0, x) * smoothstep(1900.0, 1700.0, x) * smoothstep(0.6, 1.6, since(q.y));
+		k *= (0.95 - 0.5 * h) * smoothstep(0.0, 120.0, x) * (1.0 - smoothstep(1700.0, 1900.0, x)) * smoothstep(0.6, 1.6, since(q.y));
 	}
 	p = place(q);
 	return vec4(col * k * on, 0.42 + 0.2 * k);

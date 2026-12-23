@@ -5,15 +5,16 @@
 	// canvas serves all three pages, so the walk goes on over the change of the page (Frame.svelte).
 	import { onMount } from 'svelte';
 	import { ways } from '#lib/site/copy.js';
-	import { media } from '../context.js';
+	import { getSite, media } from '../context.js';
 	import Field from '../dots/Field.svelte';
 	import type { FieldSpec } from '../dots/field.js';
 	import { getPorch } from './ask.svelte.js';
 	import { ink, LAMPS } from './drawn.js';
-	import { band, between, DOOR, lens, MID, near, whole, type View, type WayId } from './view.js';
+	import { band, between, DOOR, lens, MID, near, whole, type Lay, type View, type WayId } from './view.js';
 
 	let { here, phone, mid }: { here: WayId | null; phone: boolean; mid: boolean } = $props();
 
+	const site = getSite();
 	const porch = getPorch();
 	const IDS = ways.map((w) => w.id);
 
@@ -23,7 +24,7 @@
 	let on = $state(false), bare = $state(false);
 	let wake = () => {};
 
-	const size = { w: 0, h: 0, words: 0, split: 0, bands: null as [View, View] | null };
+	const size = { w: 0, h: 0, words: 0, split: 0, bands: null as [View, View] | null, lay: { x: 62, span: 686, low: 256 } as Lay };
 	const lamp = [0, 0, 0, 0, 0], door: [number, number] = [0, 0];
 	const lean = { x: 0, y: 0, tx: 0, ty: 0 };
 	const go = {
@@ -40,7 +41,7 @@
 		fromSplit: 1e6,
 		dark: 0
 	};
-	const now: { view: [View, View]; split: number } = { view: [whole(1440, 900, false), whole(1440, 900, false)], split: 1e6 };
+	const now: { view: [View, View]; split: number } = { view: [whole(1440, 900, size.lay), whole(1440, 900, size.lay)], split: 1e6 };
 
 	const ease = (from: number, to: number, dt: number, rate: number) => from + (to - from) * (1 - Math.exp(-dt * rate));
 	const smooth = (a: number, b: number, x: number) => {
@@ -57,7 +58,7 @@
 			return { view: [v, v], split: !phone ? 1e6 : DOOR[id] ? -1 : h + 1 };
 		}
 		if (phone && bands) return { view: bands, split: size.split };
-		const v = whole(w, h, mid);
+		const v = whole(w, h, size.lay);
 		return { view: [v, v], split: 1e6 };
 	};
 
@@ -66,6 +67,8 @@
 		if (!box) return;
 		size.w = box.clientWidth;
 		size.h = box.clientHeight;
+		const css = getComputedStyle(box), of = (name: string) => parseFloat(css.getPropertyValue(name));
+		size.lay = { x: of('--x') || 62, span: of('--span') || 686, low: of('--low') || 256 };
 		const o = box.getBoundingClientRect();
 		const frame = box.closest('[data-porch-frame]'), words = frame?.querySelector('[data-porch-words]');
 		size.words = words ? words.getBoundingClientRect().top - o.top : 0;
@@ -80,11 +83,16 @@
 		wake();
 	};
 	$effect(() => {
-		// a page has come: its own parts are measured, and the walk to it starts
+		// a page has come (or its words, in the other language): its own parts are measured, and the walk to it starts
 		void here;
 		void phone;
 		void mid;
+		void site.lang;
 		measure();
+		// (its parts move when the words over them take more lines, or fewer: a font that comes in later, a larger text)
+		const frame = box?.closest('[data-porch-frame]'), ro = new ResizeObserver(measure);
+		for (const el of frame?.querySelectorAll('[data-porch], [data-porch-words], h1') ?? []) ro.observe(el.closest('li') ?? (el.matches('h1') ? el.parentElement! : el));
+		return () => ro.disconnect();
 	});
 	$effect(() => {
 		void porch.asked;
@@ -169,7 +177,7 @@
 				uLamp: lamp,
 				uDoor: door,
 				uFade: smooth(0, 0.7, go.since),
-				uDark: phone ? [-2, -1, 0, 0.72] : [size.w * 0.6, size.w * 0.26, 0.62 * go.dark, (mid ? 0.8 : 0.68) * (1 - go.dark)],
+				uDark: phone ? [-2, -1, 0, 0.72] : [size.w * 0.26, size.w * 0.6, 0.62 * go.dark, (mid ? 0.8 : 0.68) * (1 - go.dark)],
 				uWords: phone ? [6, 36, 0] : mid ? [6, 34, 0] : [8, 64, 160]
 			};
 		}
@@ -224,12 +232,11 @@
 		visibility: hidden;
 	}
 	/* The photograph the hall is drawn from stands in for it where there is no script or nothing to draw the dots with:
-	   laid as they lay it (view.ts). Where there is a script it is on its way, and the photograph does not run ahead. */
+	   laid as they lay it (Frame.svelte). Where there is a script it is on its way, and the photograph does not run ahead. */
 	.shot {
-		--k: max(0.6px, min(100vw / 686, (100svh - 450px) / 231));
+		--k: var(--u);
 		--at: 0px;
-		--px: 62;
-		--foot: max(194px + 231 * var(--k), min(70svh, 100svh - 256px, 364px + 231 * var(--k)));
+		--px: var(--x);
 		position: absolute;
 		left: calc(var(--at) - var(--px) * var(--k));
 		top: calc(var(--foot) - 585 * var(--k));

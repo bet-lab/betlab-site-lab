@@ -114,7 +114,7 @@ vec4 wall(vec2 f, float lod, float down) {
 	float blind = floor(m.a / 2.0) * 0.085;
 	if (glass && blind > 0.0) {
 		// a blind let down in a lit room glows evenly
-		float hem = smoothstep(0.012, -0.004, q.y - 0.253 - blind);
+		float hem = (1.0 - smoothstep(-0.004, 0.012, q.y - 0.253 - blind));
 		vec3 cloth = mix(vec3(0.97, 0.76, 0.49), vec3(0.96, 0.84, 0.64), id) * (0.70 + 0.10 * smoothstep(0.0, blind, q.y - 0.253));
 		bool bar = lit.r + lit.g + lit.b < 0.55;
 		lit = mix(lit, bar ? lit * 0.9 : cloth, hem * 0.88);

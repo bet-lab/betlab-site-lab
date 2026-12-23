@@ -55,27 +55,6 @@ const smooth = (a: number, b: number, x: number) => {
 	return t * t * (3 - 2 * t);
 };
 
-/**
- * Calls `change` each time the screen's pixel ratio changes (zoom, a move to another screen). The CSS
- * size stays the same then, so a size observer says nothing. Returns what ends the watch.
- */
-export function watchRatio(change: () => void): () => void {
-	// a query matches one ratio only, so each change arms the next one
-	let query: MediaQueryList;
-	const arm = () => {
-		query = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-		query.addEventListener('change', onChange);
-	};
-	const disarm = () => query.removeEventListener('change', onChange);
-	const onChange = () => {
-		disarm();
-		arm();
-		change();
-	};
-	arm();
-	return disarm;
-}
-
 /** Where a plate lands in a view, and the lens that puts it there. `rows`: the rows of dots it was built with. */
 export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: Pose, rows = plate.rows) {
 	let hp: number, cy = rect.h / 2;

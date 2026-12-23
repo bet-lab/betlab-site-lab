@@ -737,7 +737,10 @@ export class DotsGL {
 	begin(time: number) {
 		const gl = this.gl;
 		this.time = time;
-		if (this.post && !this.post.size(this.canvas.width, this.canvas.height)) this.post = null;
+		if (this.post && !this.post.size(this.canvas.width, this.canvas.height)) {
+			this.post.dispose();
+			this.post = null;
+		}
 		this.post?.begin();
 		gl.disable(gl.SCISSOR_TEST);
 		gl.viewport(0, 0, this.canvas.width, this.canvas.height);

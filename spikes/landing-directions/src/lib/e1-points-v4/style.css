@@ -207,7 +207,8 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	}
 }
 /* a finger needs more room than one line of text has: on a touch screen a link that stands alone takes the presses a
-   little above and below it as well (44px in all) */
+   little above and below it as well (44px in all); one that has that room in its own box says --reach: 0px, or it would
+   take those of its neighbours */
 @media (pointer: coarse) {
 	.e1v4 .link,
 	.e1v4 .reach {
@@ -217,7 +218,7 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	.e1v4 .reach::after {
 		content: '';
 		position: absolute;
-		inset: -11px 0;
+		inset: calc(-1 * var(--reach, 12px)) 0;
 	}
 }
 /* the name on a link that is a whole card (a door, a cell of a panel): the card tells that it is one, so its name rests

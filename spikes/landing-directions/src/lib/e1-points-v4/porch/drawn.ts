@@ -75,7 +75,7 @@ vec3 room(vec2 q, vec2 m) {
 		float j = clamp(round((at.x - 177.0) / 97.25), 0.0, 4.0), i = clamp(round((at.z - 158.6) / 140.7), 0.0, 2.0);
 		vec3 lamp = vec3(177.0 + 97.25 * j, CEIL, 158.6 + 140.7 * i);
 		vec2 d = (u - shot(lamp)) / vec2(4.0, 1.5);
-		c += vec3(1.5, 1.32, 1.02) * smoothstep(1.35, 0.6, length(d)) * uLamp[int(j)];
+		c += vec3(1.5, 1.32, 1.02) * (1.0 - smoothstep(0.6, 1.35, length(d))) * uLamp[int(j)];
 	}
 	// the tables, the chairs, and the one who is still at work
 	if (z > TABLE) {
@@ -98,14 +98,14 @@ vec4 bars(vec2 q, vec2 m, float e, float l) {
 	for (float j = 0.0; j < 2.0; j++) {
 		float x = POST + STEP * (k + j);
 		if (x < 120.0 || x > 640.0) continue;
-		float side = smoothstep(2.1 + e, 2.1 - e, max(lo.x - x, x - hi.x)), front = smoothstep(2.1 + e, 2.1 - e, abs(q.x - x));
+		float side = (1.0 - smoothstep(2.1 - e, 2.1 + e, max(lo.x - x, x - hi.x))), front = (1.0 - smoothstep(2.1 - e, 2.1 + e, abs(q.x - x)));
 		c = mix(c, mix(vec3(0.2, 0.155, 0.11) * l, vec3(0.05, 0.046, 0.046), front), side);
 		a = max(a, side);
 	}
-	float side = smoothstep(1.8 + e, 1.8 - e, max(lo.y - RAIL, RAIL - hi.y)), front = smoothstep(1.8 + e, 1.8 - e, abs(q.y - RAIL));
+	float side = (1.0 - smoothstep(1.8 - e, 1.8 + e, max(lo.y - RAIL, RAIL - hi.y))), front = (1.0 - smoothstep(1.8 - e, 1.8 + e, abs(q.y - RAIL)));
 	c = mix(c, mix(vec3(0.2, 0.155, 0.11) * l, vec3(0.05, 0.046, 0.046), front), side);
 	a = max(a, side);
-	float rim = max(smoothstep(395.0 + e, 395.0 - e, q.y), door1 || door2 ? 0.0 : smoothstep(581.4 - e, 581.4 + e, q.y));
+	float rim = max((1.0 - smoothstep(395.0 - e, 395.0 + e, q.y)), door1 || door2 ? 0.0 : smoothstep(581.4 - e, 581.4 + e, q.y));
 	c = mix(c, vec3(0.05, 0.046, 0.046), rim);
 	return vec4(c, max(a, rim));
 }
@@ -117,11 +117,11 @@ vec4 leaf(int i, vec2 q, vec2 m, float e, out float glass) {
 	glass = 0.0;
 	float s = (hinge - q.x) / (d.y * m.x - d.x), z = s * d.y, y = q.y + m.y * z;
 	if (s < 0.0 || s > 42.2 || y < 492.4 || y > 585.5) return vec4(0.0);
-	float frame = max(max(smoothstep(6.4 + e, 6.4 - e, s), smoothstep(36.0 - e, 36.0 + e, s)), max(smoothstep(499.0 + e, 499.0 - e, y), smoothstep(577.0 - e, 577.0 + e, y)));
+	float frame = max(max((1.0 - smoothstep(6.4 - e, 6.4 + e, s)), smoothstep(36.0 - e, 36.0 + e, s)), max((1.0 - smoothstep(499.0 - e, 499.0 + e, y)), smoothstep(577.0 - e, 577.0 + e, y)));
 	float l = lit(hinge + way * 21.0, 60.0);
 	vec3 c = mix(vec3(0.052, 0.048, 0.048), vec3(0.3, 0.225, 0.15) * l, 0.6 * sin(turn));
 	// (the handle)
-	float grip = smoothstep(1.3 + e, 1.3 - e, abs(y - 544.5)) * smoothstep(29.0, 30.5, s) * smoothstep(40.5, 39.0, s);
+	float grip = (1.0 - smoothstep(1.3 - e, 1.3 + e, abs(y - 544.5))) * smoothstep(29.0, 30.5, s) * (1.0 - smoothstep(39.0, 40.5, s));
 	c = mix(c, vec3(0.05) + vec3(0.6, 0.52, 0.42) * l, grip);
 	glass = 1.0 - max(frame, grip);
 	return vec4(c, max(frame, grip));
@@ -138,7 +138,7 @@ vec3 mirrored(vec2 q) {
 	for (int i = 0; i < 2; i++) {
 		float x0 = i == 0 ? 175.3 : 544.8;
 		if (q.y > RAIL && q.x > x0 && q.x < x0 + 46.2) {
-			float frame = max(smoothstep(8.0, 6.0, min(q.x - x0, x0 + 46.2 - q.x)), smoothstep(576.0, 578.0, q.y));
+			float frame = max((1.0 - smoothstep(6.0, 8.0, min(q.x - x0, x0 + 46.2 - q.x))), smoothstep(576.0, 578.0, q.y));
 			b.a = max(b.a, frame * (1.0 - uDoor[i]));
 			c *= 1.0 + 0.45 * uDoor[i];
 		}
@@ -153,11 +153,11 @@ vec3 plaza(vec3 g, vec3 rd, vec3 r, float px) {
 	vec2 in1 = vec2(fract(g.x / 38.0 + 0.5 * mod(row, 2.0)) * 38.0, fract(g.z / 19.0) * 19.0);
 	float own = hash(vec2(col, row) + 7.0);
 	float deep = px * sq(g.z - cam.z) / (lens.z * (GROUND - cam.y)), wide = px * (g.z - cam.z) / lens.z;
-	float joint = max(smoothstep(0.9 + deep * 0.5, 0.0, min(in1.y, 19.0 - in1.y)) * min(1.0, 2.6 / deep), smoothstep(0.7 + wide * 0.5, 0.0, min(in1.x, 38.0 - in1.x)) * min(1.0, 2.4 / wide) * 0.8);
+	float joint = max((1.0 - smoothstep(0.0, 0.9 + deep * 0.5, min(in1.y, 19.0 - in1.y))) * min(1.0, 2.6 / deep), (1.0 - smoothstep(0.0, 0.7 + wide * 0.5, min(in1.x, 38.0 - in1.x))) * min(1.0, 2.4 / wide) * 0.8);
 	float wet = mix(0.35, 1.0, smoothstep(0.28, 0.72, noise(g.xz / vec2(74.0, 34.0)) * 0.7 + noise(g.xz / vec2(17.0, 9.0) + 40.0) * 0.3)) * mix(0.72, 1.0, own);
 	// the light that falls on it out of the hall
 	float l = lit(g.x, 74.0 + 0.3 * away), near = 1.0 / (1.0 + pow(max(away - 60.0, 0.0) / 150.0, 1.5));
-	float over = smoothstep(G0 - 60.0 - away * 0.3, G0 + 30.0, g.x) * smoothstep(G1 + 60.0 + away * 0.3, G1 - 30.0, g.x);
+	float over = smoothstep(G0 - 60.0 - away * 0.3, G0 + 30.0, g.x) * (1.0 - smoothstep(G1 - 30.0, G1 + 60.0 + away * 0.3, g.x));
 	vec3 c = vec3(0.2, 0.138, 0.086) * l * near * over * mix(0.8, 1.15, own);
 	for (int i = 0; i < 2; i++) {
 		float x = i == 0 ? 198.4 : 567.9;
@@ -245,7 +245,7 @@ vec4 ink(inout vec2 p, vec2 cell, vec3 r) {
 	vec3 c = look(p, r);
 	// the words' ground: the light out of an open door runs on past them (uWords.z: how far, px)
 	float down = p.y - lens.y - lens.z * (GROUND - cam.y) / -cam.z;
-	c *= mix(1.0, 1.0 - uDark.z, smoothstep(uDark.x, uDark.y, p.x)) * (1.0 - uDark.w * smoothstep(uWords.x, uWords.y, down) * (1.0 - streak * (1.0 - smoothstep(uWords.z * 0.35, uWords.z + 0.01, down))));
+	c *= mix(1.0 - uDark.z, 1.0, smoothstep(uDark.x, uDark.y, p.x)) * (1.0 - uDark.w * smoothstep(uWords.x, uWords.y, down) * (1.0 - streak * (1.0 - smoothstep(uWords.z * 0.35, uWords.z + 0.01, down))));
 	// (and the menu's, wherever the page stands, and between a phone's two parts)
 	c *= mix(mix(0.42, 0.24, min(1.0, uTop / 80.0)), 1.0, smoothstep(26.0, 100.0, p.y - uTop)) * smoothstep(0.0, second ? 80.0 : 40.0, abs(p.y - uSplit));
 	float y = dot(c, vec3(0.3, 0.59, 0.11));

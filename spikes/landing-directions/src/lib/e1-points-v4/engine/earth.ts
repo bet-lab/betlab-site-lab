@@ -330,7 +330,7 @@ void main() {
 		// the warmth breathes a little from dot to dot, as embers do
 		float ember = 0.78 + 0.22 * sin(uTime * (0.5 + r) + r * 60.0);
 		col = rock + toneOf(t * 4.0, 0.1) * pow(k, 1.35) * (0.42 + 0.95 * r * r) * ember;
-		al = uOpen * smoothstep(0.5, 1.4, q.z) * smoothstep(9.0, 4.5, q.z);
+		al = uOpen * smoothstep(0.5, 1.4, q.z) * (1.0 - smoothstep(4.5, 9.0, q.z));
 		core = uDot * (0.46 + 0.34 * r + 0.28 * k) * pow(5.0 / q.z, 0.4);
 	} else if (what < 1.5) {
 		// (seen from so low the ground is a line: it turns white with the snow)
@@ -420,7 +420,7 @@ void main() {
 		a = 0.15 + (1.6 + 0.8 * smoothstep(-0.2, 0.6, t)) * light(past, aB.z, 3.4) * (0.3 + 0.7 * smoothstep(0.0, 0.5, abs(season)));
 		a += first * (0.10 + 0.6 * exp(-max(past, 0.0) * 3.6));
 	}
-	float far = smoothstep(9.0, 4.0, q.z) * smoothstep(0.6, 1.7, q.z);
+	float far = (1.0 - smoothstep(4.0, 9.0, q.z)) * smoothstep(0.6, 1.7, q.z);
 	a *= drawn * far * uOpen;
 	float wide = uWide * clamp(5.0 / q.z, 0.6, 1.9);
 	if (uAura > 0.5) {

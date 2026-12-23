@@ -3,6 +3,7 @@
 	// its size, and starts again after the browser has taken the graphics away. Its clock runs only while it is seen.
 	// A reader who asked for less motion gets one drawing, at `still` seconds, and a new one when the page asks (`wake`).
 	import { onMount } from 'svelte';
+	import { watchRatio } from '../engine/ratio.js';
 	import { Field, type FieldSpec } from './field.js';
 
 	let {
@@ -21,7 +22,8 @@
 		/** called before every drawing with the clock and the time since the last one (s); true asks for another drawing,
 		 *  'same' says nothing has changed: the picture is left as it was drawn, and asked about again a frame later */
 		step?: (time: number, dt: number, calm: boolean) => boolean | 'same' | void;
-		/** called once the picture can be drawn, with what the page may do with it; also with null when it cannot be */
+		/** called once the picture can be drawn, with what the page may do with it; with null when it cannot be, and when
+		 *  the browser has taken the graphics away (it is called with a picture again once they are back) */
 		ready?: (field: Field | null, wake: () => void) => void;
 		class?: string;
 	} = $props();
@@ -78,13 +80,16 @@
 			e.preventDefault();
 			rest();
 			field = null;
+			failed = true;
+			ready?.(null, wake);
 		};
-		const size = new ResizeObserver(() => {
+		const fit = () => {
 			field?.size(holder.clientWidth, holder.clientHeight);
 			// drawn at once: a canvas that was given a new size is empty until it is
 			if (field && seen) field.draw(calm.matches ? still : clock);
 			wake();
-		});
+		};
+		const size = new ResizeObserver(fit);
 		const sight = new IntersectionObserver(([x]) => {
 			seen = x.isIntersecting;
 			if (seen && (live || asked)) next();
@@ -95,6 +100,7 @@
 		start();
 		size.observe(holder);
 		sight.observe(holder);
+		const unwatch = watchRatio(fit);
 		el.addEventListener('webglcontextlost', lost);
 		el.addEventListener('webglcontextrestored', start);
 		document.addEventListener('visibilitychange', shown);
@@ -103,6 +109,7 @@
 			rest();
 			size.disconnect();
 			sight.disconnect();
+			unwatch();
 			el.removeEventListener('webglcontextlost', lost);
 			el.removeEventListener('webglcontextrestored', start);
 			document.removeEventListener('visibilitychange', shown);

@@ -186,6 +186,7 @@
 		}
 		.area,
 		.go .link {
+			--reach: 0px;
 			margin-inline: -8px;
 			padding: 10px 8px;
 			outline-offset: -6px;
@@ -262,6 +263,7 @@
 			}
 			.area,
 			.go .link {
+				--reach: 0px;
 				margin-inline: -8px;
 				padding: 10px 8px;
 				outline-offset: -6px;
@@ -291,9 +293,13 @@
 		pointer-events: auto;
 		transition: color 0.3s;
 	}
-	nav a:hover,
 	nav a.on {
 		color: var(--ink);
+	}
+	@media (hover: hover) {
+		nav a:hover {
+			color: var(--ink);
+		}
 	}
 
 	/* three and three, where the six do not fit one line */

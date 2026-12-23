@@ -1,5 +1,5 @@
 // Where the hall is looked at from (drawn.ts has its measures): from across the plaza, both doors in sight, or from a few
-// steps before one of them. The page's own styles lay its words by the same numbers (Ways.svelte `--u`, `--foot`).
+// steps before one of them. The page's own styles lay its words by the same numbers (Frame.svelte `--u`, `--foot`).
 import type { Way } from '#lib/site/copy.js';
 import { DOORS, GROUND, TAKEN } from './drawn.js';
 
@@ -17,11 +17,13 @@ export type Box = { x: number; y: number; w: number; h: number };
 /** the height of a door's page's head in a window of this height (px): the page's styles say the same (Contact.svelte) */
 const headOf = (h: number, phone: boolean) => (phone ? Math.min(Math.max(470, h * 0.68), 640) : Math.min(Math.max(440, h * 0.64), 760));
 
-/** both doors, from across the plaza: as wide as the window allows, or as low as its words need. In a middling window
- *  (`mid`) the hall's ends stand outside it. */
-export const whole = (w: number, h: number, mid: boolean): View => {
-	const [x, span] = mid ? [100, 640] : [62, 686], k = Math.max(0.6, Math.min(w / span, (h - 450) / 231));
-	return { cam: [TAKEN.x, TAKEN.y, TAKEN.z], k, at: [x, GROUND], to: [0, Math.max(194 + 231 * k, Math.min(h * 0.7, h - 256, 364 + 231 * k))] };
+/** what the page's styles say of the view of both doors: the picture's left edge and how much of it the window shows
+ *  (units), and the ground the words need under it (px) */
+export type Lay = { x: number; span: number; low: number };
+/** both doors, from across the plaza: as wide as the window allows, or as low as its words need. */
+export const whole = (w: number, h: number, { x, span, low }: Lay): View => {
+	const k = Math.max(0.6, Math.min(w / span, (h - 194 - low) / 231));
+	return { cam: [TAKEN.x, TAKEN.y, TAKEN.z], k, at: [x, GROUND], to: [0, Math.max(194 + 231 * k, Math.min(h * 0.7, h - low, 364 + 231 * k))] };
 };
 
 /** one door, from a few steps before it: at the head of its page. The words stand to its left, or, on a phone, on the

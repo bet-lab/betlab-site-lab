@@ -18,11 +18,12 @@
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import Short from './Short.svelte';
-	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
+	import { DRAWN, frameOf, IDLE, Points, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
 	import { around, linesOf } from './engine/lines.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
+	import { watchRatio } from './engine/ratio.js';
 
 	let { children }: { children?: Snippet } = $props();
 
@@ -184,7 +185,7 @@
 			const a = document.activeElement;
 			if (!root || (a && a !== document.body)) return;
 			const them = [...root.querySelectorAll<HTMLAnchorElement>('a[href]')]
-				.filter((el) => el.getAttribute('href') === href && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+				.filter((el) => el.getAttribute('href') === href && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[data-off]'))
 				.sort((x, y) => off(x) - off(y));
 			for (const el of them) {
 				el.focus({ preventScroll: true });
@@ -251,6 +252,8 @@
 			return;
 		}
 		const ctl = new AbortController();
+		/** the browser has taken the drawing surface away; what was being fetched for it is called off */
+		let taken = false, loads = new AbortController();
 		// a place that has only now come in takes its time from where the page stands, once
 		const fresh: Record<string, boolean> = {};
 		// The four doors that stand up at the end: whether each has been in sight, and when it last went out of
@@ -288,7 +291,7 @@
 			near = p0 < GONE ? 0 : placeAt(p0);
 		}
 		const pump = () => {
-			while (busy < 2 && waiting.size && !ctl.signal.aborted) {
+			while (busy < 2 && waiting.size && !taken && !ctl.signal.aborted) {
 				let pick = ids[0], best = Infinity;
 				for (const id of waiting) {
 					const i = ids.indexOf(id);
@@ -297,15 +300,17 @@
 				}
 				waiting.delete(pick);
 				busy++;
-				eng.load(pick, ctl.signal).then(
+				const { signal } = loads;
+				eng.load(pick, signal).then(
 					() => {
+						if (signal.aborted) return;
 						fresh[pick] = true;
 						got[pick] = performance.now();
 						any = true;
 						if (pick === ids[0]) zero = true;
 					},
 					() => {
-						if (ctl.signal.aborted) return;
+						if (signal.aborted) return;
 						// without the first place the opening cannot resolve: the page of stills stands instead
 						if (pick === ids[0]) failed = true;
 						lost.add(pick);
@@ -318,8 +323,35 @@
 			}
 		};
 		pump();
-		const onLost = () => (failed = true);
+		// While the surface is away the places' stills stand where their dots were, and the stage goes on as it is; once
+		// it is given back everything is drawn on it anew.
+		const onLost = (e: Event) => {
+			e.preventDefault();
+			taken = true;
+			loads.abort();
+			eng.dispose();
+			for (const id of ids) {
+				delete got[id];
+				waiting.add(id);
+			}
+			lost.clear();
+			zero = any = false;
+			track.classList.remove('live');
+		};
+		const onBack = () => {
+			try {
+				eng = new Points(canvas, media, small, GRAIN);
+			} catch {
+				failed = true;
+				return;
+			}
+			taken = false;
+			loads = new AbortController();
+			size();
+			pump();
+		};
 		canvas.addEventListener('webglcontextlost', onLost);
+		canvas.addEventListener('webglcontextrestored', onBack);
 
 		let full: Rect = { x: 0, y: 0, w: 1, h: 1 };
 		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
@@ -363,14 +395,14 @@
 		// the words are measured again when their boxes change (a text-only zoom), their text changes (the other
 		// language) or a font comes in later and moves the lines' ends, as well as when the stage does; the opening's
 		// box too, which can change on its own (a style that sizes only its title)
-		const ro = new ResizeObserver(size);
+		const ro = new ResizeObserver(() => sized());
 		ro.observe(pin);
 		ro.observe(open);
 		for (const w of words) ro.observe(w);
 		const mo = new MutationObserver(size);
 		for (const w of words) mo.observe(w, { subtree: true, childList: true, characterData: true });
 		size();
-		const unwatch = watchRatio(size);
+		const unwatch = watchRatio(() => sized());
 		void document.fonts?.ready.then(() => {
 			if (!ctl.signal.aborted) size();
 		});
@@ -382,16 +414,29 @@
 
 		// last: the previous frame's time (-1 before the first: a frame's time can come before this setup ran)
 		let raf = 0, last = -1, at = -1, qa = 0;
-		const show = (el: HTMLElement, a: number, rise = 0) => {
+		const show = (el: HTMLElement, a: number) => {
 			el.style.opacity = a.toFixed(3);
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
-			if (rise) el.style.transform = `translate3d(0, ${((1 - a) * rise).toFixed(1)}px, 0)`;
 		};
+		// A place's name and its words can be read, and reached by the keyboard, all along; they are seen and pressed only in
+		// their own stretch. A name that takes the focus brings its place with it.
+		const speak = (el: HTMLElement, a: number) => {
+			el.style.opacity = a.toFixed(3);
+			el.style.transform = `translate3d(0, ${((1 - a) * RISE).toFixed(1)}px, 0)`;
+			el.toggleAttribute('data-off', a <= 0.02);
+		};
+		const onFocus = (e: FocusEvent) => {
+			const i = words.findIndex((el) => el.contains(e.target as Node));
+			if (i >= 0 && words[i].hasAttribute('data-off')) scrollTo({ top: top(track) + (start(i) + 0.6 * HOLD[i]) * full.h, behavior: 'instant' });
+		};
+		pin.addEventListener('focusin', onFocus);
 		// The door whose link was pressed: from then until the page leaves, each frame puts what the stage draws in that
 		// door into its picture, which lies under the stage and is the one that travels (context.ts `carry`).
 		let pressed = -1;
 		pics.forEach((el, i) => onCarry(el, () => (pressed = i)));
 		const take = (i: number) => {
+			// (a door whose dots are not there, or not all there yet, has its still in it)
+			if (got[ids[i]] === undefined || performance.now() - got[ids[i]] < 500) return;
 			const now = pics[i].querySelector('canvas'), r = doorRects[i], k = canvas.width / full.w;
 			const w = Math.round((r?.w ?? 0) * k), h = Math.round((r?.h ?? 0) * k);
 			if (!now || !w || !h) return;
@@ -402,8 +447,7 @@
 		const away = (now: number) => {
 			for (let i = 0; i < N - 1; i++) sight(ids[i], false, now);
 		};
-		const frame = (now: number) => {
-			raf = requestAnimationFrame(frame);
+		const draw = (now: number) => {
 			const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
 			last = now;
 			if (!seen) {
@@ -459,7 +503,7 @@
 				const out = i === N - 1 ? 0 : clamp01((p - (s0 + hold)) / MOVE);
 				const wa = smooth(WORDS[0], WORDS[1], u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
 				const shown = wa * clear(wordRects[i]?.y ?? full.h);
-				show(words[i], shown, RISE);
+				speak(words[i], shown);
 				if (into <= 0 || out >= 1) continue;
 				const view: View = {
 					id: ids[i],
@@ -562,7 +606,16 @@
 			if (pressed >= 0) take(pressed);
 			if (any) track.classList.add('live');
 		};
+		const frame = (now: number) => {
+			raf = requestAnimationFrame(frame);
+			draw(now);
+		};
 		raf = requestAnimationFrame(frame);
+		// (a canvas that is given another size is empty until it is drawn on)
+		const sized = () => {
+			size();
+			draw(performance.now());
+		};
 
 		return () => {
 			cancelAnimationFrame(raf);
@@ -572,8 +625,13 @@
 			document.fonts?.removeEventListener('loadingdone', size);
 			unwatch();
 			ctl.abort();
+			loads.abort();
+			pin.removeEventListener('focusin', onFocus);
 			canvas.removeEventListener('webglcontextlost', onLost);
+			canvas.removeEventListener('webglcontextrestored', onBack);
 			eng.dispose();
+			// Chromium holds on to these pictures after the page has gone, and through them to all they stand in
+			for (const el of stands) el.remove();
 		};
 	};
 </script>
@@ -641,7 +699,7 @@
 					<p class="lead">{t.heroLead[lang]}</p>
 				</div>
 				{#each topics as topic (topic.id)}
-					<div class="words {seat[topic.id] ?? 'low'}" class:above={above.has(topic.id)}>
+					<div class="words {seat[topic.id] ?? 'low'}" class:above={above.has(topic.id)} data-off>
 						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
 						<p><Short text={topic.about[lang]} /></p>
 					</div>
@@ -849,7 +907,9 @@
 		left: var(--pad);
 		width: min(430px, calc(100% - 2 * var(--pad)));
 		opacity: 0;
-		visibility: hidden;
+	}
+	.words[data-off] {
+		pointer-events: none;
 	}
 	.words:global(.stood)::before {
 		content: '';
@@ -1111,6 +1171,49 @@
 		display: none;
 	}
 
+	/* ---- no script: nothing moves the stage, so it lies open, the opening with the five doors under it ---- */
+	@media (scripting: none) {
+		.pin {
+			position: relative;
+			height: auto;
+			padding-top: 100vh;
+			padding-top: 100svh;
+		}
+		.pin canvas,
+		.stand,
+		.words,
+		.rail,
+		.run,
+		.tail,
+		.body::before,
+		.body::after {
+			display: none;
+		}
+		.photo {
+			height: 100vh;
+			height: 100svh;
+		}
+		.open {
+			bottom: auto;
+			top: calc(100svh - clamp(36px, 7.5vh, 76px));
+			transform: translateY(-100%);
+		}
+		.doors {
+			position: relative;
+			inset: auto;
+			margin: clamp(40px, 6vw, 88px) var(--pad) clamp(80px, 11vw, 160px);
+			visibility: visible;
+		}
+		.doors .sec-head,
+		.txt {
+			opacity: 1;
+		}
+		.flow {
+			margin-top: 0;
+			pointer-events: auto;
+		}
+	}
+
 	/* ---- the same content as a page of stills ---- */
 	.p-open {
 		position: relative;
@@ -1176,6 +1279,10 @@
 		text-wrap: balance;
 	}
 	.p-place a {
+		/* (room for a finger, the line as it was) */
+		display: inline-block;
+		margin-block: -8px;
+		padding-block: 8px;
 		text-decoration: underline;
 		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
