@@ -42,12 +42,12 @@ export type Chart =
 	| { kind: 'wall'; street: number; room: number; gaps: [number, number]; tones: [string, string]; scale: string[]; words: [string, string, string]; keys?: readonly string[] }
 	/** A double skin's three places side by side on one scale of temperature (?open=g10, film/ReadoutGap.svelte): the street,
 	 *  the air between the skins, the rooms (`words` name them). `at` holds one state of them, or two at once, the summer's
-	 *  before the winter's; in each `gap` runs from the coolest of its air to the warmest (a band where it warms on its way
-	 *  up, one line where it is still) and `says` are the values as written. `warmth` colours that air from cool to warm;
-	 *  `shut` says how far the vents at the gap's foot and its top have closed. */
+	 *  before the winter's; in each `gap` runs from the coolest of its air to the warmest and `says` are the values as
+	 *  written. What the gap has over the street is filled, in the colours `warmth` (from cool to warm); it streams upward
+	 *  while the vents are open. `heard`: the values as they are read out, where what is seen beside them tells more. `shut` says how far the vents at the gap's foot and its top have closed. */
 	| {
 			kind: 'skins';
-			at: { street: number; gap: [number, number]; room: number; says: [string, string, string] }[];
+			at: { street: number; gap: [number, number]; room: number; says: [string, string, string]; heard?: [string, string, string] }[];
 			words: [string, string, string];
 			warmth: [string, string];
 			shut: [number, number];
@@ -60,6 +60,10 @@ export type Reading = {
 	rows: [string, string | string[]][];
 	chart: Chart;
 	compact?: Compact;
+	/** What the panel says while it is folded to one line (?panel=e), a name and its value; the first row's value unless given. */
+	lead?: [string, string];
+	/** The rows' values as they are read out, where what is written leaves something to the eye (whose each is, of two). */
+	heard?: string[];
 	/** Each row's name and value stand on one line of type and in one typeface, whatever mark stands by the name (?open=g10). */
 	even?: boolean;
 };

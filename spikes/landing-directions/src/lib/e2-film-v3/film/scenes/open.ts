@@ -202,10 +202,11 @@ export const openOwnStill = (v: string) => Object.hasOwn(OWN_WAYS, v);
  *  ahead of time, without the address, and keeps the pictures it finds when it starts to run: a way
  *  with a photograph of its own (`own`) puts its stem in their place there, before the frame is drawn,
  *  so the frame does not show the row of units first; and where the way has them, a few pixels of that
- *  photograph go behind the pictures (`veil`), so its colours stand there with the words. */
+ *  photograph go behind the pictures (`veil`), so its colours stand there with the words, and the
+ *  point of it that is kept in view, so that neither is seen to move aside when the frame begins to run. */
 export const openEarly = () => {
-	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, [media(w.own?.stem ?? 'open'), w.own?.veil?.wide ?? '', w.own?.veil?.tall ?? '']]));
-	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},n=document.currentScript.parentNode,s=t&&n.querySelectorAll('img'),v=t&&t[matchMedia('${HELD_UPRIGHT}').matches?2:1];if(v)n.style.backgroundImage='url('+v+')';for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t[0]+a.slice(f.length))}})()</script>`;
+	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, [media(w.own?.stem ?? 'open'), w.own?.veil?.wide ?? '', w.own?.veil?.tall ?? '', ...(w.own?.focus ?? FOCUS).map((v) => `${v * 100}%`)]]));
+	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},n=document.currentScript.parentNode,s=t&&n.querySelectorAll('img'),u=matchMedia('${HELD_UPRIGHT}').matches,v=t&&t[u?2:1];if(v){n.style.backgroundImage='url('+v+')';n.style.setProperty('--fx',u?'50%':t[3]);n.style.setProperty('--fy',u?'50%':t[4])}for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t[0]+a.slice(f.length))}})()</script>`;
 };
 
 /** A version whose still shows less than its canvas draws is described, for the still, as it shows. */
