@@ -252,8 +252,8 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 	// --- the readings -----------------------------------------------------------------------------------------------------
 
 	/** where they stand in this box, and how large; nowhere, if it has no room for the one over the roof and the other as far
-	 *  under its reflection */
-	type Words = { x: number; up: number; down: number; name: number; figure: number };
+	 *  under its reflection. `after`: in a low box a reading is one line, its value so far on from its name's beginning */
+	type Words = { x: number; up: number; down: number; name: number; figure: number; after: number };
 	let words: Words | undefined;
 	let room = Infinity;
 	/** the roof's highest edge between two places across the photograph */
@@ -261,35 +261,40 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 	const place = (v: View): Words | undefined => {
 		const narrow = v.W < 520;
 		const name = v.W < 370 ? 12 : narrow ? 13 : 15;
-		const figure = Math.round(clamp(v.W * 0.031, 22, 34));
 		const x = Math.round(narrow ? clamp(v.W * 0.026, 9, 12) : clamp(v.W * 0.021, 14, 24));
-		// how wide the readings are, whatever they come to: they stand clear of the roof all along it
-		ctx.save();
-		ctx.font = NAME(name);
-		const names = Math.max(...[FORECAST, MEASURED].map((what) => ctx.measureText(what[lang]).width));
-		const unit = ctx.measureText(UNIT).width;
-		ctx.font = FIGURE(figure);
-		const wide = Math.max(names, PLACES * Math.max(...[0, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ctx.measureText(`${n}`).width)) + figure * 0.2 + unit);
-		ctx.restore();
 		const X = (px: number) => ((px - v.ox) / v.dw) * g.w;
 		const Y = (y: number) => v.oy + (y / g.h) * v.dh;
-		const top = over(X(x), X(x + wide));
-		const [roof, low] = [Y(top), Y(g.A + K * (g.A - top))];
-		/** from a figure's foot to the top of its name */
-		const tall = figure * 0.98 + 2 + name * 0.76;
-		const gap = Math.min(clamp(v.W * 0.014, 8, 14), roof - tall - EDGE, v.H - EDGE - tall - low);
+		/** a value under its name, or on one line with it */
+		const set = (figure: number, line: boolean): Words | undefined => {
+			// how wide the readings are, whatever they come to: they stand clear of the roof all along it
+			ctx.save();
+			ctx.font = NAME(name);
+			const names = Math.max(...[FORECAST, MEASURED].map((what) => ctx.measureText(what[lang]).width));
+			const unit = ctx.measureText(UNIT).width;
+			ctx.font = FIGURE(figure);
+			const value = PLACES * Math.max(...[0, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ctx.measureText(`${n}`).width)) + figure * 0.2 + unit;
+			ctx.restore();
+			const after = line ? Math.round(names + name * 0.6) : 0;
+			const wide = line ? after + value : Math.max(names, value);
+			const top = over(X(x), X(x + wide));
+			const [roof, low] = [Y(top), Y(g.A + K * (g.A - top))];
+			/** from a reading's foot to its top */
+			const tall = line ? figure * 0.74 : figure * 0.98 + 2 + name * 0.76;
+			const gap = Math.min(clamp(v.W * 0.014, 8, 14), roof - tall - EDGE, v.H - EDGE - tall - low);
+			if (gap < 2 || x + wide > v.W - EDGE) return;
+			const up = roof - gap;
+			// going up, the stage grows from the middle of its top: the words stay under its edge, and off its side
+			room = Math.max(0, Math.min(up - tall - EDGE, v.H * ((v.W / 2 - 2) / (v.W / 2 - x) - 1)));
+			return { x, up, down: low + gap + tall, name, figure, after };
+		};
 		room = Infinity;
-		if (gap < 2) return;
-		const up = roof - gap;
-		// going up, the stage grows from the middle of its top: the words stay under its edge, and off its side
-		room = Math.max(0, Math.min(up - tall - EDGE, v.H * ((v.W / 2 - 2) / (v.W / 2 - x) - 1)));
-		return { x, up, down: low + gap + tall, name, figure };
+		return set(Math.round(clamp(v.W * 0.031, 22, 34)), false) ?? set(20, true);
 	};
 	const speak = (day: Day, t: number) => {
 		if (!words) return;
-		const { x, up, down, name, figure } = words;
+		const { x, up, down, name, figure, after } = words;
 		const gone = 1 - ease((t - OUT) / FADE);
-		/** a reading: its name, and under it its value and the unit, which stands `wide` from the value's beginning */
+		/** a reading: its name, and under it (or after it) its value and the unit, which stands `wide` from the value's beginning */
 		const say = (what: string, value: number, wide: number, base: number, a: number, on?: string) => {
 			if (a < 0.02) return;
 			ctx.globalAlpha = a;
@@ -297,10 +302,10 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first 
 			ctx.shadowColor = on ?? 'transparent';
 			ctx.shadowBlur = on ? 10 * scaleOf(ctx.canvas, view!) : 0;
 			ctx.font = NAME(name);
-			ctx.fillText(what, x, base - Math.round(figure * 0.98 + 2));
-			ctx.fillText(UNIT, x + wide + figure * 0.2, base);
+			ctx.fillText(what, x, after ? base : base - Math.round(figure * 0.98 + 2));
+			ctx.fillText(UNIT, x + after + wide + figure * 0.2, base);
 			ctx.font = FIGURE(figure);
-			ctx.fillText(`${Math.round(value)}`, x, base);
+			ctx.fillText(`${Math.round(value)}`, x + after, base);
 		};
 		ctx.save();
 		ctx.textAlign = 'left';

@@ -50,8 +50,11 @@ export const focus: Record<SceneId, Record<FrameId, Pt>> = {
  * ground began at 498px of a 493px box); a box narrower than the photograph crops its sides, and the
  * terraces' lowest steps and their names went past the right edge (1440 × 900, `a`: the 22 °C step
  * began 17px before the edge, its name was left out). Only the `field` layer keeps it.
+ *
+ * `mid` in place of `y`: the place down the photograph that a box too low for it has in its middle, as near as the
+ * photograph lets it.
  */
-export type Keep = { y: [number, number]; x?: [number, number] };
+export type Keep = { y: [number, number]; mid?: undefined; x?: [number, number] } | { mid: number; y?: undefined; x?: [number, number] };
 export const keep: Partial<Record<SceneId, Record<FrameId, Keep>>> = {
 	// the terraces from the top roof to the lowest step with exergy left (the ground's leg may go), and
 	// across, from past the top roof's start to the end of the lowest step and the name above it
@@ -79,7 +82,9 @@ export const fit = (W: number, H: number, frame: FrameId, f: Pt, part?: Keep): P
 	if (!part || W < 2 || H < 2) return f;
 	const { w, h } = FRAMES[frame];
 	const s = Math.max(W / w, H / h);
-	return [part.x ? hold(W, w * s, f[0], part.x) : f[0], hold(H, h * s, f[1], part.y)];
+	const over = h * s - H;
+	const y = part.mid === undefined ? hold(H, h * s, f[1], part.y) : over < 1 ? f[1] : Math.min(1, Math.max(0, (part.mid * h * s - H / 2) / over));
+	return [part.x ? hold(W, w * s, f[0], part.x) : f[0], y];
 };
 
 /** the highest roof of a scene, for crops in which the subject has to fill the card */
@@ -203,10 +208,10 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		// t — a building and its twin in the water (physics/ai-twin.ts): the rooms it sets, on the building and in the
 		// water, kept in view (a low box crops the roof and the reflection's far end), the middle bays first.
 		t: { stem: 'ai-twin', focus: { L: [0.5, 0.59], V: [0.5, 0.59] }, keep: { L: { y: [0.34, 0.76], x: [0.14, 0.86] }, V: { y: [0.34, 0.76], x: [0.06, 0.94] } } },
-		// t2 — the same photograph, its rooms lit, in the water first (physics/ai-twin-2.ts): by its foot, which has the water
-		// line in the middle of a box lower than the photograph and as much room over the roof as under its reflection for the
-		// two readings; kept as in t, so that a lower one still has the lowest rooms on both sides of the water line
-		t2: { stem: 'ai-twin', focus: { L: [0.5, 1], V: [0.5, 1] }, keep: { L: { y: [0.34, 0.76], x: [0.14, 0.86] }, V: { y: [0.34, 0.76], x: [0.06, 0.94] } } },
+		// t2 — the same photograph, its rooms lit, in the water first (physics/ai-twin-2.ts): the middle between the roof's highest
+		// edge and that edge's reflection in the middle of a box lower than the photograph, so that there is as much room over
+		// the one as under the other for the two readings
+		t2: { stem: 'ai-twin', focus: { L: [0.5, 1], V: [0.5, 1] }, keep: { L: { mid: 0.5874, x: [0.14, 0.86] }, V: { mid: 0.5825, x: [0.06, 0.94] } } },
 		// u — occupancy-predictive control (physics/ai-occupancy.ts): kept, the inner bays from the top floor's
 		// glass to the paving well out in front of the door, where the walkers come in (a box too low for that
 		// drops the top floors, not the door; the tall photograph, centred, cuts both sides alike)
