@@ -60,7 +60,7 @@
 // would land where this version does not read it. Going back to an older version means stopping this
 // one and copying the newest revs/<n>.json to the board.json that version reads; coming back means
 // making the board it saved last the next revision by hand (numbered above the newest revision and no lower than its
-// highest request number, as README says) and putting the mark back, with every server on the folder stopped (a revision
+// highest request number, as STATE.md says) and putting the mark back, with every server on the folder stopped (a revision
 // put in by hand while a server saves can hide that save; see change).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -1144,7 +1144,7 @@ function moveLegacy(base, seen) {
 		// move, and its revisions are not where betlab is read, whatever board.json says (taken away, or a move's mark):
 		// nothing is marked or moved, left for a person to put in place.
 		if (revsAtRoot(base) || (isObj(parsed) && parsed.moved !== undefined && !isMoveMark(parsed))) {
-			console.error(`board api: ${legacy} left as it is: the ${LEGACY_KEY} board was saved in ${base} itself (revisions in ${path.join(base, 'revs')}, by a server of an earlier version), not moved: with no server running, copy the state folder elsewhere first; then, only where ${path.dirname(target)} and ${target} are both folders of their own, not links (make them if they are not there), and ${target} is empty, move the revision files (<n>.json) in ${path.join(base, 'revs')} into ${path.join(target, 'revs')} (made) and board-events.jsonl (if there) from ${base} into ${target} — anything else in ${path.join(base, 'revs')} (a project folder of the kind named revs, say) stays —, and board.json with them only where it is a revisions mark ("moved": "revs/") — where it holds a board (saved beside the revisions), put that in ${target}/revs/ by hand as a revision numbered above the highest there and no lower than its own highest request number (r<n>), its rev set to that number (see README), and take it away from ${base}; a move's mark stays —, then start again; where anything is in ${target} (a board saved there meanwhile, say), move nothing, and choose which board to keep`);
+			console.error(`board api: ${legacy} left as it is: the ${LEGACY_KEY} board was saved in ${base} itself (revisions in ${path.join(base, 'revs')}, by a server of an earlier version), not moved: with no server running, copy the state folder elsewhere first; then, only where ${path.dirname(target)} and ${target} are both folders of their own, not links (make them if they are not there), and ${target} is empty, move the revision files (<n>.json) in ${path.join(base, 'revs')} into ${path.join(target, 'revs')} (made) and board-events.jsonl (if there) from ${base} into ${target} — anything else in ${path.join(base, 'revs')} (a project folder of the kind named revs, say) stays —, and board.json with them only where it is a revisions mark ("moved": "revs/") — where it holds a board (saved beside the revisions), put that in ${target}/revs/ by hand as a revision numbered above the highest there and no lower than its own highest request number (r<n>), its rev set to that number (see serve/STATE.md), and take it away from ${base}; a move's mark stays —, then start again; where anything is in ${target} (a board saved there meanwhile, say), move nothing, and choose which board to keep`);
 			deferred = true;
 			return;
 		}
@@ -1541,7 +1541,7 @@ function moveLegacy(base, seen) {
 			if (stoppedThere) {
 				// Not shown as the board (an empty one, which a change would build on without the old board): the move is
 				// left for one person (the board waits), who, from the check to the start, alone, moves that mark away with
-				// every server on the folder stopped, once it is seen to be still that mark (README); the next start then
+				// every server on the folder stopped, once it is seen to be still that mark (STATE.md); the next start then
 				// moves the old board. Moved, not removed: a board put there since is kept wherever it goes.
 				console.error(`board api: ${legacy} left as it is: ${targetBoard} is only the first mark of a first save that stopped (no revision, no history): one person, alone from the check to the start: with every server on this folder stopped, check that it still holds only that mark ("began": "empty") and that ${target}/ still holds no revision, move it out of the state folder (keep it), then start again`);
 				deferred = true;
@@ -1817,10 +1817,10 @@ function apply(s, op, now) {
 		}
 		case 'request.add': {
 			const req = { id: `r${rev}`, t: now, targets: op.targets, text: op.text, status: 'open' };
-			// Taken only on a board put in by hand under too low a revision number (README says how to number it): refused,
+			// Taken only on a board put in by hand under too low a revision number (STATE.md says how to number it): refused,
 			// rather than saved as a board no read accepts (two requests under one id).
 			if (s.requests.some((x) => x.id === req.id)) {
-				throw new Error(`request id ${req.id} is taken already on revision ${s.rev} (a board put in by hand under too low a number?): renumber that revision as README says`);
+				throw new Error(`request id ${req.id} is taken already on revision ${s.rev} (a board put in by hand under too low a number?): renumber that revision as serve/STATE.md says`);
 			}
 			s.requests.push(req);
 			s.rev = rev;
@@ -2257,7 +2257,7 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 						Number.isSafeInteger(old.rev) &&
 						fs.lstatSync(revFile(old.rev), { throwIfNoEntry: false })?.isFile() === true &&
 						bytesOf(revFile(old.rev))?.equals(raw) === true;
-					if (!madeFirst) throw new Error(`${file} holds a board saved beside ${revs} (by an older server?): make it the next revision by hand (see README for its number), or remove it`);
+					if (!madeFirst) throw new Error(`${file} holds a board saved beside ${revs} (by an older server?): make it the next revision by hand (see serve/STATE.md for its number), or remove it`);
 					// A read goes on unmarked (it is still that revision byte for byte, judged so again next
 					// time). A change does not: an older server could still save there and part from it.
 					try {
@@ -2499,7 +2499,7 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 		// above still (not a board restored by hand in their place, say: refused), and revs/ holds no revision (another
 		// first save's, or a restored board's put in before revs/ was taken: read again, and go on top of it); then a
 		// waiting save's second is not past (see change), looked at last. What a person puts in after this look, before the
-		// link, is not seen: README says to stop the servers before putting revisions or folders in by hand.
+		// link, is not seen: STATE.md says to stop the servers before putting revisions or folders in by hand.
 		const again = new Error('read again');
 		const stillHere = () => {
 			const moved = [
@@ -2534,7 +2534,7 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 	 * another first save's revision is past its second (see handle). A server puts in only the
 	 * number after the newest it read, so between servers a revision above another is always built
 	 * on it; a person who puts one in by hand while a server saves can hide that save (answered 200,
-	 * read under the hand's revision): README says to stop the servers first.
+	 * read under the hand's revision): STATE.md says to stop the servers first.
 	 */
 	const change = (op, from, before = {}, due = () => {}) => {
 		// What this request saw before (storeOf, see createBoardApi), as it read (load) or as a first save looked (begin,
