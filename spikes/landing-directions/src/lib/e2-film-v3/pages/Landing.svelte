@@ -19,7 +19,7 @@
 	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
 	import Year from '../film/Year.svelte';
-	import { highOf, inkOf, shadeOf } from '../film/index.js';
+	import { aloneOf, highOf, inkOf, shadeOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts, openTitleKo } from '../lines.js';
@@ -41,6 +41,11 @@
 	const highFor = (id: SceneId) => {
 		void site.search;
 		return highOf(id);
+	};
+	/** whether it says all it has to say on its picture, with no panel (Scene.alone) */
+	const aloneFor = (id: SceneId) => {
+		void site.search;
+		return aloneOf(id);
 	};
 	const lang = $derived(site.lang);
 	/** How the panel stands (?panel=, panel.svelte.ts): on the words' line as made, or off it. */
@@ -223,7 +228,7 @@
 				class:first={k === 0}
 				class:told={!!r}
 				class:high={k > 0 && highFor(f.id)}
-				class:quiet={k > 0 && !!r && !r.rows.length}
+				class:alone={k > 0 && aloneFor(f.id)}
 				class:banded={stand === 'c' && !!r?.rows.length}
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
@@ -1088,30 +1093,30 @@
 
 	/* Only a frame with a reading gives up the band. The research frames always have one, and give it up
 	   from the first paint, as the tower's opening does (?open=g10); the opening has one in some of its other
-	   versions only, known once the page runs. (`quiet`: a research frame told on the picture alone, ?prob=a, takes
-	   the band back.) */
+	   versions only, known once the page runs. (A research frame that is told on its picture alone, ?prob=a, gives up
+	   nothing.) */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet),
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone),
 		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first,
 		.scene.first.banded {
 			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
 		}
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet) :is(.pic, .shade),
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone) :is(.pic, .shade),
 		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first :is(.pic, .shade),
 		.scene.first.banded :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
 		/* the slow zoom grows from the picture's foot, so it never reaches down into the band */
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet) .pic {
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone) .pic {
 			transform-origin: 50% 100%;
 		}
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet) .low {
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone) .low {
 			bottom: calc(var(--strip) + clamp(28px, 6.2vh, 60px));
 		}
 	}
 	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
 	@media (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='c']) .scene:not(.first, .quiet),
+		:global(:root[data-e2-panel='c']) .scene:not(.first, .alone),
 		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first,
 		.scene.first.banded {
 			--strip: max(72px, var(--need, 0px));

@@ -656,9 +656,9 @@
 		<!-- what the frame writes on the picture, as type rather than in the canvas, so it is as sharp as the page's own words;
 		     the panel reads the same values out -->
 		<div class="marks" style:opacity={marked} aria-hidden="true">
-			{#each marks as m (m.id)}
+			{#each marks as m, i (m.id)}
 				{@const [x, y] = upright ? m.tall : m.at}
-				<p style:--x={((x - part[0]) / part[2]) * 100} style:top="{((y - part[1]) / part[3]) * 100}%"><span>{m.name}</span> <b>{m.value}</b></p>
+				<p style:--i={i} style:--x={((x - part[0]) / part[2]) * 100} style:--y={((y - part[1]) / part[3]) * 100}><span>{m.name}</span> <b>{m.value}</b></p>
 			{/each}
 		</div>
 	{/if}
@@ -717,10 +717,11 @@
 		transition: opacity 0.3s ease;
 	}
 	/* (what stands past the window's right edge, where it shows less of the photograph, is drawn back into it: as far as
-	   the page's slow zoom leaves it there) */
+	   the page's slow zoom leaves it there; and what would stand under the head line comes down below it, one under another) */
 	.marks p {
 		position: absolute;
 		left: calc(var(--x) * 1%);
+		top: max(calc(var(--y) * 1%), calc(var(--head) + 22px + var(--i) * 1.45em));
 		margin: 0;
 		translate: min(0px, calc((98.2 - var(--x)) * 1cqi - 100% - 14px)) -50%;
 		color: #fff;

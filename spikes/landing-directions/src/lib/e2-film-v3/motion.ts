@@ -7,9 +7,9 @@ import type { Attachment } from 'svelte/attachments';
 const watched = new Map<HTMLElement, 'word' | 'sheet'>();
 /** What thins is gone a little before the head line; a sheet over this much below that, a word over that much: the words of
  *  a frame rest no higher than 100 px, and there they are whole. */
-const MARGIN = 4;
+export const MARGIN = 4;
 const FADE = 28;
-const FADE_WORD = 32;
+export const FADE_WORD = 32;
 let raf = 0;
 let head = 64;
 let sizes: ResizeObserver | null = null;

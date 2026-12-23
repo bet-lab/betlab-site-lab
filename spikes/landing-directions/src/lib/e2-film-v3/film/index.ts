@@ -45,6 +45,8 @@ export const filmOf = (id: SceneId) => {
 
 /** Whether an area's words stand in this frame's sky (Scene.high). */
 export const highOf = (id: SceneId) => !!scenes[id].high;
+/** Whether a frame says all it has to say on its picture (Scene.alone), in the version the address asks for. */
+export const aloneOf = (id: SceneId) => !!scenes[id].alone;
 
 /** How much of the landing's own shade a frame keeps; nothing said, all of it. */
 export const shadeOf = (id: SceneId) => scenes[id].shade;

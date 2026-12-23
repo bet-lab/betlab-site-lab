@@ -2,6 +2,7 @@
 // the panel stands so that it covers least of it (`?panel=b|f`, panel.svelte.ts). The frame covers its
 // window with the photograph around the scene's point of interest (FilmScene), so the same box lands
 // elsewhere at every size: it is placed again whenever the frame's size changes.
+import { FADE_WORD, MARGIN } from '../motion.js';
 import { scenes } from './index.js';
 import type { SceneId } from './types.js';
 
@@ -123,9 +124,10 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 	// the place read, where it is in the frame (a frame far wider than the picture's own shape can crop it away)
 	const seen = spot.at ? map(spot.at[0], spot.at[1]) : null;
 	const at = seen && seen[0] >= 0 && seen[0] <= f.w && seen[1] >= 0 && seen[1] <= f.h ? seen : null;
-	// Not higher than the band under the head line where what passes is thinned out (motion.ts: it is
-	// whole from 44 px below the line), so that a panel set high still stands whole.
-	const lo = { x: f.gut, y: f.head + 48 };
+	// Not higher than the band under the head line where what passes is thinned out (motion.ts), so that a panel set
+	// high still stands whole.
+	const under = f.head + MARGIN + FADE_WORD;
+	const lo = { x: f.gut, y: under + 4 };
 	const hi = { x: f.w - f.gut - f.pw, y: f.h - f.foot - f.ph };
 	const words = f.words ? grow(f.words, 20) : null;
 	const pa = f.pw * f.ph;
@@ -146,17 +148,16 @@ export const place = (spot: Spot, f: Frame, how: 'corner' | 'pointer'): Placed =
 			// whole on the frame, whole to see (below the band under the head line) and clear of their lines;
 			// else, of the places where it is so, the one over least of their lines and then of the subject.
 			const over = (r: Rect) => (f.lines?.length ? f.lines.reduce((s, l) => s + area(meet(r, l)), 0) : words ? area(meet(r, words)) : 0);
-			const under = f.head + 44;
 			const whole = (p: { x: number; y: number }) => p.x >= -0.5 && p.x + f.pw <= f.w + 0.5 && p.y >= under - 0.5 && p.y + f.ph <= f.h + 0.5;
 			if (f.nest && whole(f.nest) && over(rect(f.nest.x, f.nest.y)) === 0) return done(f.nest.x, f.nest.y);
 			const x0 = Math.max(0, Math.min(lo.x, f.w - f.pw));
 			const x1 = Math.max(x0, Math.min(hi.x, f.w - f.pw));
 			// a frame too short for the panel whole and whole to see: where most of it is seen
-			const seen = (y: number) => Math.min(1, Math.max(0, (y - f.head - 4) / 40)) * Math.min(1, Math.max(0, (f.h - y) / f.ph));
+			const seen = (y: number) => Math.min(1, Math.max(0, (y - f.head - MARGIN) / FADE_WORD)) * Math.min(1, Math.max(0, (f.h - y) / f.ph));
 			let y0 = Math.max(lo.y, under);
 			let y1 = f.h - f.ph;
 			if (y1 < y0) {
-				for (let y = f.head + 4; y <= y0; y++) if (seen(y) > seen(y1) + 1e-9) y1 = y;
+				for (let y = f.head + MARGIN; y <= y0; y++) if (seen(y) > seen(y1) + 1e-9) y1 = y;
 				y0 = y1;
 			}
 			// every 8 px, and the far ends themselves

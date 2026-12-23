@@ -317,6 +317,7 @@ export const probYear = (now: Scene): Scene =>
 		base: '.webp',
 		more: { uLight: 'l.webp', uSoft: 's.webp', uWide: 'w.webp', uMore: 'e.png' },
 		silent: true,
+		alone: true,
 		// (an evening sky: the words read on it as it is)
 		shade: 0.45,
 		frag,
@@ -328,7 +329,7 @@ export const probYear = (now: Scene): Scene =>
 		create
 	});
 
-/** The frame's pictures, named before the first paint where the address asks for this version (the page is
- *  written out without the query, so it names the frame's own). */
+/** The frame's pictures, and that it has no panel, named before the first paint where the address asks for this version
+ *  (the page is written out without the query, so it names the frame's own). */
 export const yearEarly = () =>
-	`<script>(function(){if(new URLSearchParams(location.search).get('prob')!=='a')return;var f=${JSON.stringify(media('prob'))},t=${JSON.stringify(media('own/prob-year'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),u=matchMedia('${UPRIGHT}').matches;n.style.backgroundImage='url('+(u?'${VEIL.tall}':'${VEIL.wide}')+')';n.style.setProperty('--fx',u?'50%':'${FOCUS[0] * 100}%');n.style.setProperty('--fy',u?'50%':'${FOCUS[1] * 100}%');for(var i=0;i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;
+	`<script>(function(){if(new URLSearchParams(location.search).get('prob')!=='a')return;var f=${JSON.stringify(media('prob'))},t=${JSON.stringify(media('own/prob-year'))},n=document.currentScript.parentNode,s=n.querySelectorAll('img'),p=n.closest('.head,.scene'),u=matchMedia('${UPRIGHT}').matches;if(p)p.classList.add('alone');n.style.backgroundImage='url('+(u?'${VEIL.tall}':'${VEIL.wide}')+')';n.style.setProperty('--fx',u?'50%':'${FOCUS[0] * 100}%');n.style.setProperty('--fy',u?'50%':'${FOCUS[1] * 100}%');for(var i=0;i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t+a.slice(f.length))}})()</script>`;

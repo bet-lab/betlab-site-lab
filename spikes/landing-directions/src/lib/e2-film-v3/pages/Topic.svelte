@@ -15,7 +15,7 @@
 	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
 	import Year from '../film/Year.svelte';
-	import { highOf, inkOf, shadeOf } from '../film/index.js';
+	import { aloneOf, highOf, inkOf, shadeOf } from '../film/index.js';
 	import type { Reading } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
@@ -39,6 +39,8 @@
 	const shade = $derived((void site.search, shadeOf(topic.id)));
 	/** Whether the area's words stand in its frame's sky (Scene.high): a version the address asks for (`?renew=`) may say so. */
 	const high = $derived((void site.search, highOf(topic.id)));
+	/** …and whether it says all it has to say on its picture, with no panel (`?prob=`). */
+	const alone = $derived((void site.search, aloneOf(topic.id)));
 
 	/** How the panel stands (?panel=, panel.svelte.ts); a phone held upright keeps it under the frame. */
 	const way = $derived(panelOf(site.search));
@@ -59,7 +61,7 @@
 </svelte:head>
 
 <div class="area" style:--tone={inkOf(topic.id)}>
-	<section class="head" class:high class:quiet={!!reading && !reading.rows.length} data-film>
+	<section class="head" class:high class:alone data-film>
 		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} bind:reading /></div>
 		<div class="shade" style:opacity={shade}></div>
 		{#if reading?.chart.kind === 'year'}<Year stage={reading.chart.stage} moves {upright} />{/if}
@@ -439,8 +441,12 @@
 			font-size: min(30px, 4.4vw);
 		}
 		.high .about {
-			max-width: calc(60vw - var(--gut) - 16px);
 			font-size: 15.5px;
+		}
+	}
+	@media (max-height: 520px) and (orientation: landscape), (max-width: 760px) and (orientation: landscape) {
+		.high .about {
+			max-width: calc(60vw - var(--gut) - 16px);
 		}
 	}
 	/* (held upright and wide, the frame is taller, so its sky has room for what is written on it) */
@@ -513,22 +519,22 @@
 			bottom: calc(var(--lying, 61px) + 10px);
 		}
 	}
-	/* (every research area has a reading: the band is given up from the first paint; `quiet`: one that is told on the
-	   picture alone, ?prob=a, takes it back) */
+	/* (every research area has a reading: the band is given up from the first paint, but by one that is told on its
+	   picture alone, ?prob=a) */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
-		:global(:root[data-e2-panel='c']) .head:not(.quiet) {
+		:global(:root[data-e2-panel='c']) .head:not(.alone) {
 			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
 		}
-		:global(:root[data-e2-panel='c']) .head:not(.quiet) :is(.pic, .shade) {
+		:global(:root[data-e2-panel='c']) .head:not(.alone) :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
-		:global(:root[data-e2-panel='c']) .head:not(.quiet) .low {
+		:global(:root[data-e2-panel='c']) .head:not(.alone) .low {
 			bottom: calc(var(--strip) + clamp(28px, 6vh, 52px));
 		}
 	}
 	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
 	@media (max-height: 520px) and (orientation: landscape) {
-		:global(:root[data-e2-panel='c']) .head:not(.quiet) {
+		:global(:root[data-e2-panel='c']) .head:not(.alone) {
 			--strip: max(72px, var(--need, 0px));
 		}
 	}

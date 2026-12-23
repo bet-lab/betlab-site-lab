@@ -55,6 +55,8 @@
 		foot: number;
 		high: number;
 		top: number;
+		/** where the evenings' number stands: at the top, but clear of the hill's shoulder where that is under it */
+		up: number;
 		k: number;
 		says: Says;
 		from: [number, number];
@@ -104,14 +106,25 @@
 	const LINE = (enough + 0.5) / ROOMS;
 	const at = $derived(place ? place.x0 + LINE * (place.x1 - place.x0) : 0);
 
+	/** the evenings' number, px; what it takes above the hill; and how much of the hill's height stands under it (on a narrow
+	 *  hill it reaches the tallest steps) */
+	const counts = (k: number) => Math.min(20, Math.max(12.5, 18 * k));
+	const above = (px: number) => 1.2 * px + 2;
+	const { bars } = wholeYear();
+	const under = (px: number, across: number) => {
+		const to = 1.05 * wide(yearSays.count(365)[lang], px) + 4;
+		return bars.reduce((most, b, c) => ((c - 0.5) * (across / ROOMS) < to ? Math.max(most, b) : most), 0);
+	};
+
 	const measure = () => {
+		if (!root) return;
 		const w = root.clientWidth;
 		const h = root.clientHeight;
 		if (!w || !h) return;
 		if (ground) {
 			const foot = h - 24;
-			const words = settle(Math.min(1, Math.max(0.7, w / 460)), 0.7, foot, (k) => (1 - LINE) * w - off(k));
-			place = { x0: 0, x1: w, foot, high: foot / 1.12, top: 0, ...words, from: [0, 0], sills: [] };
+			const words = settle(Math.min(1, Math.max(0.7, w / 460)), LEAST[1], foot, (k) => (1 - LINE) * w - off(k));
+			place = { x0: 0, x1: w, foot, high: foot / 1.12, top: 0, up: 0, ...words, from: [0, 0], sills: [] };
 			return;
 		}
 		const host = root.parentElement!;
@@ -131,7 +144,7 @@
 		// of them (with the page's slow zoom, and the width of what is written), has none.
 		const inside = sills.every((s) => s.x > px + 6 && s.x + 34 < px + pw * 0.98 - 6);
 		if (upright) {
-			place = { x0: 0, x1: 0, foot: 0, high: 0, top: 0, k: 0.8, says: 'none', from, sills: inside ? sills : [] };
+			place = { x0: 0, x1: 0, foot: 0, high: 0, top: 0, up: 0, k: 0.8, says: 'none', from, sills: inside ? sills : [] };
 			return;
 		}
 		const words = host.querySelector<HTMLElement>('.words')!;
@@ -144,9 +157,13 @@
 		// its foot is where the photograph has the low roofs' line, unless the words need the room
 		const foot = Math.round(Math.min(Y(0.655), box.top - all.top - (h < 520 ? 32 : 46)));
 		const room = foot - head - (moves ? 38 : h < 520 ? 14 : 26);
-		const high = Math.min(((Y(1) - Y(0)) * 0.34), room / 1.14);
+		const size = (high: number) => Math.max(LEAST[0], Math.min(1.2, (x1 - x0) / 560, high / 215));
+		const free = Math.min((Y(1) - Y(0)) * 0.34, room / 1.14);
+		// (lower where the evenings' number has to stand over its tallest steps)
+		const most = counts(size(free));
+		const high = Math.min(free, (room - above(most)) / Math.max(0.01, under(most, x1 - x0)));
 		// (its words may go on to the building's corner)
-		const k0 = Math.max(LEAST[0], Math.min(1.2, (x1 - x0) / 560, high / 215));
+		const k0 = size(high);
 		const { k, says } = settle(k0, Math.min(k0, LEAST[1]), high * 1.14, (k) => (1 - LINE) * (x1 - x0) + 12 - off(k));
 		// a title long enough to reach the windows has them: then their shares are not written
 		const line = document.createRange();
@@ -156,7 +173,9 @@
 				sills.some((s) => r.right - all.left > s.x - 8 && r.left - all.left < s.x + 40 && r.bottom - all.top > s.y - 6 && r.top - all.top < s.y + 24)
 			);
 		});
-		place = { x0, x1, foot, high, top: foot - high * 1.14, k, says, from, sills: met || !inside ? [] : sills };
+		const top = foot - high * 1.14;
+		const up = Math.min(top, foot - under(counts(k), x1 - x0) * high - above(counts(k)));
+		place = { x0, x1, foot, high, top, up, k, says, from, sills: met || !inside ? [] : sills };
 	};
 
 	// ---------------------------------------------------------------- the light
@@ -321,9 +340,9 @@
 		<div class="seen" aria-hidden="true">
 			{#if place.x1 > place.x0}
 				<div class="hill" {@attach moves && thinned} style:left="{over.x}px" style:top="{over.y}px" style:width="{over.w}px" style:height="{over.h}px"><canvas bind:this={canvas}></canvas></div>
-				<i class="foot" style:left="{place.x0}px" style:top="{place.foot}px" style:width="{place.x1 - place.x0}px"></i>
-				<i class="bar" bind:this={bar} style:left="{at}px" style:top="{place.top}px" style:height="{place.foot - place.top}px"></i>
-				<div class="count" {@attach moves && underHead} style:left="{place.x0}px" style:top="{place.top}px"><span bind:this={counted}></span></div>
+				<i class="foot" {@attach moves && thinned} style:left="{place.x0}px" style:top="{place.foot}px" style:width="{place.x1 - place.x0}px"></i>
+				<i class="bar" bind:this={bar} {@attach moves && thinned} style:left="{at}px" style:top="{place.top}px" style:height="{place.foot - place.top}px"></i>
+				<div class="count" {@attach moves && underHead} style:left="{place.x0}px" style:top="{place.up}px" style:font-size="{counts(place.k)}px"><span bind:this={counted}></span></div>
 				<div class="ends" {@attach moves && underHead} style:left="{place.x0}px" style:top="{place.foot}px" style:width="{place.x1 - place.x0}px"><span>0</span><span>{yearSays.all[lang]}</span></div>
 				{#if place.says !== 'none'}
 					{@const whole = place.says === 'whole' || place.says === 'tight'}
@@ -405,7 +424,6 @@
 		scale: 1 0;
 	}
 	.count {
-		font-size: clamp(12.5px, calc(18px * var(--k)), 20px);
 		line-height: 1.2;
 		font-weight: 480;
 		white-space: nowrap;

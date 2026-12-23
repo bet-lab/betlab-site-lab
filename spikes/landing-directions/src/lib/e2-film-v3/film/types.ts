@@ -140,6 +140,8 @@ export type Scene = {
 	focusIn?(share: number): [number, number];
 	/** The area's words stand in this frame's sky, as the opening's do, wherever the words lie on the picture. */
 	high?: boolean;
+	/** All it says is written on its picture: its reading has no rows, and no panel is set for it. */
+	alone?: boolean;
 	/** Where the upright composition sits in the wide photograph: x, y, width, height (0..1). */
 	upright: [number, number, number, number];
 	/** The point of the upright composition kept in view where a window narrower than it crops it: its
