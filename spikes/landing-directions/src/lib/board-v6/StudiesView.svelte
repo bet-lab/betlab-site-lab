@@ -4,18 +4,23 @@
 	// picked, whole (StudyPanel). Discarded studies are on the 「버린 것」 tab. The pictures are as large as
 	// lets the whole grid fit the window.
 	import { onMount, tick, untrack, type Snippet } from 'svelte';
+	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
+	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import { cn } from '#lib/utils.js';
 	import { daysOf, familiesOf, pairFor, standing, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { project, type BoardEl } from '../board/studies.js';
-	import type { Bucket } from '../board/types.js';
+	import { bucketKo, buckets, unsortedKo, type Bucket } from '../board/types.js';
 	import { toggleBasket } from '../board/ui.svelte.js';
 	import { commandOf } from '../board-v2/model.js';
 	import { keyBelongsElsewhere } from '../board-v4/keys.js';
 	import { setBucketOf } from './discards.svelte.js';
-	import { bucketNames, isDropped } from './facets.js';
+	import { isDropped, optionOf } from './facets.js';
+	import { ask, entryOf, finds } from './find.js';
+	import FindField from './FindField.svelte';
 	import Look from './Look.svelte';
 	import StudyPanel from './StudyPanel.svelte';
 
@@ -26,6 +31,10 @@
 		picked?: string;
 		/** The filter on: a bucket, 'none' for a study in none, '' for every study. */
 		kind?: string;
+		/** A filter was pressed (not one that went because nothing is left in it). */
+		onkind?: (kind: string) => void;
+		/** What is being looked for (the 요소 tab's own text): the studies without it fade as those of another filter do. */
+		q?: string;
 		onopen: (id: string) => void;
 		/** Open the study live at the top (and play it through). */
 		onflow: (slug: string) => void;
@@ -43,23 +52,54 @@
 		/** What the page says of its saves, for the foot of the sheet: the page's own line is under that. */
 		notice?: Snippet;
 	};
-	let { board, elsByStudy, picked = $bindable(''), kind = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false, notice }: Props = $props();
+	let { board, elsByStudy, picked = $bindable(''), kind = $bindable(''), onkind, q = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false, notice }: Props = $props();
 
 	const all = familiesOf(project);
 	const bucketOf = (v: Version) => board.item(v.slug).bucket;
 	const families = $derived(standing(all, (v) => bucketOf(v) !== 'drop'));
 	const versions = $derived(families.flatMap((f) => f.versions));
+	const elsOf = (slug: string) => (elsByStudy[slug] ?? []).filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at);
 
 	// One line of filters: what does not match stays in its place, faded.
-	const fits = (v: Version) => !kind || (bucketOf(v) ?? 'none') === kind;
+	const fits = (v: Version) => (!kind || (bucketOf(v) ?? 'none') === kind) && found(v.slug);
+	const asked = $derived(ask(q));
+	/** What each version is found by: its names, what is said of it, and the titles of its elements. */
+	const entries = $derived(
+		new Map(
+			families.flatMap((f) =>
+				f.versions.map((v) => [
+					v.slug,
+					entryOf({
+						names: [v.label, optionOf('style', project.sorting.studyStyle[v.slug] ?? '')?.title ?? ''].filter(Boolean),
+						text: [f.title, v.line, v.story, v.nameKo, ...elsOf(v.slug).map((e) => e.title)].join('\n')
+					})
+				] as const)
+			)
+		)
+	);
+	const found = (slug: string) => {
+		const entry = asked.length ? entries.get(slug) : undefined;
+		return !entry || finds(asked, entry);
+	};
+	const none = $derived(asked.length > 0 && !families.some((f) => f.versions.some(fits)));
+	/** The phone has no room for the field beside the filters: it takes their place while it is used. */
+	let searchOpen = $state(false);
+	let searchEl = $state<HTMLInputElement | null>(null);
+	let noneLine = $state<HTMLElement>();
+	passOn(() => none, () => noneLine, () => (searchEl ?? grid?.querySelector<HTMLElement>('[data-cell][tabindex="0"]'))?.focus());
+	const searching = $derived(phone && (searchOpen || q !== ''));
+	let findButton = $state<HTMLElement | null>(null);
+	function search() {
+		searchOpen = true;
+		void tick().then(() => searchEl?.focus());
+	}
+	function closeFind() {
+		q = '';
+		searchOpen = false;
+		void tick().then(() => findButton?.focus());
+	}
 	const kinds = $derived(
-		[
-			['', '모두'],
-			['landing', bucketNames.study.landing],
-			['element', bucketNames.study.element],
-			['undecided', bucketNames.study.undecided],
-			['none', '미분류']
-		]
+		[['', '모두'], ...buckets.filter((b) => b !== 'drop').map((b) => [b, bucketKo[b]]), ['none', unsortedKo]]
 			.map(([id, label]) => ({ id, label, n: id ? versions.filter((v) => (bucketOf(v) ?? 'none') === id).length : versions.length }))
 			.filter((k) => k.n || !k.id)
 	);
@@ -88,6 +128,7 @@
 	/** Another filter: the one in the panel gives way to one that matches, its own family's first. */
 	function filter(k: string) {
 		kind = k;
+		onkind?.(k);
 		if (!current || fits(current.version)) return;
 		const next = current.family.versions.findLast(fits) ?? families.find((f) => f.versions.some(fits))?.versions.findLast(fits);
 		if (next) picked = next.slug;
@@ -122,7 +163,7 @@
 	});
 	const picture = $derived(cols ? Math.min(LARGEST, (width - GAP * (cols - 1)) / cols) : 0);
 	const firstOfRound = $derived(families.map((f, i) => f.round !== families[i - 1]?.round));
-	const roundDays = $derived(new Map([...new Set(versions.map((v) => v.round))].map((r) => [r, daysOf(versions.filter((v) => v.round === r))])));
+	const roundDays = $derived(new Map([...new Set(versions.map((v) => v.round))].map((r) => [r, daysOf(versions.filter((v) => v.round === r), picture < 160)])));
 
 	/** No room for the panel beside the grid (the class below says the same width): it comes over it when a study is pressed. */
 	let room = $state(0);
@@ -229,14 +270,16 @@
 		const c = commandOf(e);
 		const t = e.target as HTMLElement;
 		// (the player of a recording has keys of its own)
-		if (!c || !current || t.closest?.('video')) return;
+		if (!c || t.closest?.('video')) return;
+		if (c.k === 'help' || c.k === 'search') {
+			e.preventDefault();
+			return c.k === 'help' ? void onhelp?.() : search();
+		}
+		if (!current) return;
 		if (['bucket', 'like', 'dislike', 'clear', 'basket', 'open'].includes(c.k) && !onIt(t)) return;
 		const { family, version } = current;
 		const slug = version.slug;
 		switch (c.k) {
-			case 'help':
-				e.preventDefault();
-				return void onhelp?.();
 			case 'move': {
 				e.preventDefault();
 				if (!c.extend) return step(c.dir);
@@ -258,15 +301,18 @@
 			}
 			case 'like':
 			case 'dislike': {
+				if (e.repeat) return;
 				const v = c.k === 'like' ? 1 : -1;
 				const cur = board.item(slug).like ?? 0;
 				void board.send({ op: 'item', id: slug, patch: { like: cur === v ? 0 : v, reasons: [] } });
 				return;
 			}
 			case 'clear':
+				if (e.repeat) return;
 				void board.send({ op: 'item', id: slug, patch: { like: 0, reasons: [] } });
 				return;
 			case 'basket':
+				if (e.repeat) return;
 				return toggleBasket(slug);
 			case 'note':
 				e.preventDefault();
@@ -280,7 +326,6 @@
 				return onflow(slug);
 		}
 	}
-	const elsOf = (slug: string) => (elsByStudy[slug] ?? []).filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at);
 	let ready = $state(false);
 	onMount(() => (ready = true));
 </script>
@@ -310,22 +355,41 @@
 <div class="@container" bind:clientWidth={room}>
 	<div class="grid grid-cols-1 items-start @min-[1000px]:grid-cols-[minmax(0,1fr)_360px]">
 		<div class="min-w-0 px-4 pb-4 max-md:px-3">
-			<div class="flex min-h-10 flex-wrap items-center gap-x-4 text-[13px]" role="group" aria-label="분류로 보기">
-				{#each kinds as k (k.id)}
-					<button
-						type="button"
-						class={cn(
-							'relative inline-flex h-8 items-center gap-1.5 rounded-sm whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground',
-							kind === k.id ? 'text-foreground after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:bg-foreground' : 'text-muted-foreground'
-						)}
-						aria-pressed={kind === k.id}
-						onclick={() => filter(k.id)}
-						data-kind={k.id || 'all'}
-					>
-						{#if corner[k.id]}<span class={cn('size-2.5', corner[k.id])} style="clip-path: polygon(0 0, 100% 0, 0 100%)" aria-hidden="true"></span>{/if}
-						{k.label}<span class="text-xs tabular-nums">{k.n}</span>
-					</button>
-				{/each}
+			<div class="flex min-h-10 items-center gap-x-4">
+				{#if searching}
+					<FindField bind:q bind:el={searchEl} bind:open={searchOpen} label="시안 찾기" class="flex-1" onclose={closeFind} />
+				{:else}
+					<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 text-[13px]" role="group" aria-label="분류로 보기">
+						{#each kinds as k (k.id)}
+							<button
+								type="button"
+								class={cn(
+									'relative inline-flex h-8 items-center gap-1.5 rounded-sm whitespace-nowrap outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground',
+									kind === k.id ? 'text-foreground after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:bg-foreground' : 'text-muted-foreground'
+								)}
+								aria-pressed={kind === k.id}
+								onclick={() => filter(k.id)}
+								data-kind={k.id || 'all'}
+							>
+								{#if corner[k.id]}<span class={cn('size-2.5', corner[k.id])} style="clip-path: polygon(0 0, 100% 0, 0 100%)" aria-hidden="true"></span>{/if}
+								{k.label}<span class="text-xs tabular-nums">{k.n}</span>
+							</button>
+						{/each}
+					</div>
+					{#if phone}
+						<Button bind:ref={findButton} variant="ghost" size="icon" class="size-9 shrink-0 self-start" aria-label="시안 찾기" onclick={search}><Search /></Button>
+					{:else}
+						<FindField bind:q bind:el={searchEl} label="시안 찾기" class="my-1 shrink-0 self-start" />
+					{/if}
+				{/if}
+			</div>
+			<div role="status">
+				{#if none}
+					<p bind:this={noneLine} class="pb-2 text-[13px] text-muted-foreground" data-none-found>
+						맞는 시안이 없습니다.
+						<button type="button" class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onclick={() => (q = '')}>찾는 말 지우기</button>
+					</p>
+				{/if}
 			</div>
 			<ol
 				bind:this={grid}
@@ -341,7 +405,7 @@
 					{@const b = bucketOf(v)}
 					{@const same = !firstOfRound[i + 1] && i + 1 < families.length && (i + 1) % (cols || 1) !== 0}
 					<li class="group/cell min-w-0" data-study-card={v.slug} data-family={f.key}>
-						<div class="mb-1 flex h-4 items-center gap-1.5 text-[11px] leading-none whitespace-nowrap tabular-nums" aria-hidden={!firstOfRound[i]}>
+						<div class="mb-1 flex h-4 items-center gap-1.5 text-xs leading-none whitespace-nowrap" aria-hidden={!firstOfRound[i]} data-round>
 							{#if firstOfRound[i]}<b class="font-semibold">{f.round}차</b><span class="text-muted-foreground">{roundDays.get(f.round)}</span>
 							{:else if i % (cols || 1) === 0}<span class="text-muted-foreground">{f.round}차</span>{/if}
 							<span class="h-px flex-1 bg-foreground/15" style={same ? `margin-right: -${GAP}px` : undefined}></span>
@@ -352,7 +416,7 @@
 								class={cn('relative block w-full scroll-mt-[calc(var(--top-h)+28px)] scroll-mb-16 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background', on && 'ring-2 ring-brand ring-offset-2 ring-offset-background')}
 								tabindex={i === stop ? 0 : -1}
 								aria-pressed={on}
-								aria-label="{v.label} {f.title}{v.slug === settled ? ', 정한 시안' : ''}{b ? `, ${bucketNames.study[b]}` : ''}"
+								aria-label="{v.label} {f.title}{v.slug === settled ? ', 정한 시안' : ''}{b ? `, ${bucketKo[b]}` : ''}"
 								onfocus={() => {
 									// (the keyboard on a cell: the panel, and what the keys judge, are its study)
 									if (!on) picked = v.slug;
@@ -363,32 +427,32 @@
 							>
 								<Look slug={v.slug} wide={picture > 240} />
 								{#if b && corner[b]}<span aria-hidden="true" class={cn('absolute top-0 left-0 size-3.5 rounded-tl-md', corner[b])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}
-								{#if v.slug === settled}<span aria-hidden="true" class="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 text-[11px] leading-[18px] font-medium text-brand-foreground">정한 시안</span>{/if}
+								{#if v.slug === settled}<span aria-hidden="true" class="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 text-xs leading-[18px] font-medium text-brand-foreground">정한 시안</span>{/if}
 							</button>
 							<div class="mt-[5px] flex h-4 items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap tabular-nums">
 								{#each f.versions as x, n (x.slug)}
 									{@const own = bucketOf(x)}
-									<!-- (from the keyboard: Shift with ← →, or the panel's list) -->
+									<!-- (from the keyboard: Shift with ← →, or the panel's list; to the hand it is as tall as the room around it) -->
 									<button
 										type="button"
 										tabindex={-1}
 										aria-current={x.slug === v.slug ? 'true' : undefined}
-										class={cn('rounded-sm outline-none hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
-										aria-label="{x.label}{own ? `, ${bucketNames.study[own]}` : ''}"
+										class={cn('relative rounded-sm outline-none after:absolute after:-inset-x-[3px] after:-inset-y-1 hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
+										aria-label="{x.label}{own ? `, ${bucketKo[own]}` : ''}"
 										onclick={(e) => pick(x.slug, e)}
 										data-version-pick={x.slug}
 										>{#if own && corner[own] && x.slug !== v.slug}<span class={cn('mr-[3px] inline-block size-2', corner[own])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</button
 									>
 								{/each}
-								{#if v.round !== f.round}<span class="ml-auto text-[11px] text-muted-foreground">{v.round}차</span>{/if}
+								{#if v.round !== f.round}<span class="ml-auto text-muted-foreground">{v.round}차</span>{/if}
 							</div>
-							<p class="line-clamp-2 text-[11.5px] leading-[15px] text-balance text-muted-foreground" title={f.title}>{whole(f.title)}</p>
+							<p class="line-clamp-2 text-xs leading-[15px] text-balance text-muted-foreground" title={f.title}>{whole(f.title)}</p>
 						</div>
 					</li>
 				{/each}
 			</ol>
 			{#if !families.length}
-				<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{all.length === 0 ? '아직 시안이 없다. 시안을 지으면 여기에 선다.' : '모든 시안을 버렸다. 「버린 것」 탭에서 되살릴 수 있다.'}</p>
+				<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{all.length === 0 ? '아직 시안이 없습니다. 시안을 지으면 여기에 섭니다.' : '모든 시안을 버렸습니다. 「버린 것」 탭에서 되살릴 수 있습니다.'}</p>
 			{/if}
 		</div>
 		{#if !narrow}

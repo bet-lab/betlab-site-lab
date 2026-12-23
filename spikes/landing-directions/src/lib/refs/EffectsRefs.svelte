@@ -1,16 +1,28 @@
 <script lang="ts">
 	// The 효과 tab of a project's 참고 page: what other sites do while they scroll, recorded, to choose
 	// the kinds of effect from. It shows the effects of the hub's one list (src/lib/library/) that
-	// the page gives it, under their sets; the recordings are kept out of git. An effect the owner
-	// discards (bucket 'drop' under its entry `fx-<slug>` in the project's board state, as the 사이트
-	// tab's sites) leaves the list and waits on the page's 「버린 것」 tab.
-	import { tick } from 'svelte';
+	// the page gives it, under their sets, each playing while it is on screen; the recordings are kept
+	// out of git. An effect is rated, noted and discarded as a site is on the 사이트 tab, under its entry
+	// `fx-<slug>` in the project's board state; a discarded one (bucket 'drop') leaves the list and
+	// waits on the page's 「버린 것」 tab.
+	import { onMount, tick } from 'svelte';
 	import { replaceState } from '$app/navigation';
+	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+	import Maximize2 from '@lucide/svelte/icons/maximize-2';
+	import MessageSquare from '@lucide/svelte/icons/message-square';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import NoteArea from '#lib/board-v4/NoteArea.svelte';
+	import DroppedLine from '#lib/board-v6/DroppedLine.svelte';
+	import { onePress } from '#lib/board-v6/held.js';
+	import Rating from '#lib/board-v6/Rating.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import { frameUnanchor } from '#lib/hub/HubFrame.svelte';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import { markKey, mediaUrl, type EffectRef, type RefSet } from '#lib/library/index.js';
 	import { concepts } from '#lib/refs/concepts.js';
+	import Clip from '#lib/specs-draft/Clip.svelte';
 
 	let {
 		store,
@@ -76,6 +88,7 @@
 			// the rest of the address stays, and in the frame it goes on naming this tab (an anchor alone may have named it)
 			if (unanchor) unanchor();
 			else void replaceState(location.pathname + location.search, {});
+			asked = 0;
 		}
 		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
 		const i = all.indexOf(id);
@@ -120,220 +133,150 @@
 
 	const byNumber = $derived(new Map(effects.map((e) => [e.n, e])));
 
-	// Play a clip only while it is on screen, so the videos never all run at once.
-	function playWhenVisible(video: HTMLVideoElement) {
-		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		if (still) return;
-		const io = new IntersectionObserver(
-			([entry]) => {
-				if (entry.isIntersecting) video.play().catch(() => {});
-				else video.pause();
-			},
-			{ threshold: 0.5 }
-		);
-		io.observe(video);
-		return () => io.disconnect();
+	/** The effect the address points at (#e13): one that was discarded has no card there, which is said instead. */
+	let asked = $state(0);
+	const readAnchor = () => (asked = Number(/^#e(\d+)$/.exec(location.hash)?.[1] ?? 0));
+	onMount(readAnchor);
+	const gone = $derived.by(() => {
+		const e = byNumber.get(asked);
+		return e && store.known && isDropped(markKey(e)) ? e : undefined;
+	});
+	/** Brought back, here or elsewhere: its card, at the place the address pointed at. */
+	function toCard() {
+		const card = document.getElementById(`e${asked}`);
+		card?.scrollIntoView();
+		card?.querySelector<HTMLElement>('[data-drop]')?.focus({ preventScroll: true });
 	}
+
+	/** The effects whose note has been asked for (one that has a note shows it). */
+	let writing = $state<Record<string, boolean>>({});
+	/** Opens the note, or puts away an empty one, and gives it the keyboard. */
+	function toggleNote(id: string, card: HTMLElement | null) {
+		writing[id] = !writing[id];
+		if (writing[id]) void tick().then(() => card?.querySelector<HTMLElement>('[data-note]')?.focus());
+	}
+
+	/** The recording over the whole screen, with the browser's own controls (on an iPhone, its own player). */
+	function enlarge(card: HTMLElement | null) {
+		const video = card?.querySelector<HTMLVideoElement & { webkitEnterFullscreen?: () => void }>('video');
+		if (video?.requestFullscreen) void video.requestFullscreen().catch(() => {});
+		else video?.webkitEnterFullscreen?.();
+	}
+	const cardOf = (e: Event) => (e.currentTarget as HTMLElement).closest<HTMLElement>('article');
 </script>
 
-<div class="effects">
+{#snippet out(url: string, text: string)}
+	<a
+		href={url}
+		target="_blank"
+		rel="noopener noreferrer"
+		class="inline-flex min-h-6 min-w-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+		><span class="truncate">{text}</span><ArrowUpRight class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">(새 탭)</span></a
+	>
+{/snippet}
+
+<svelte:window onhashchange={readAnchor} onpopstate={readAnchor} />
+
+<div class="effects grid gap-8 pb-8">
+	<!-- (under the bar wherever the page stands: the browser may have gone to the card before it was known to be discarded) -->
+	<DroppedLine class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-1 max-md:-mx-2 max-md:px-2" said={gone && !dropped ? `버린 효과입니다: ${gone.n} ${gone.title}` : ''} onback={() => gone && void restore(markKey(gone))} next={toCard} />
 	{#if dropped}
-		<p class="dropped" role="status">
+		<p class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-1 text-xs leading-6 text-muted-foreground max-md:-mx-2 max-md:px-2" role="status">
 			버렸습니다: {dropped.name}
-			{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} onclick={() => dropped && restore(dropped.id)}>되돌리기</button>{/key}
+			{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 inline-block leading-6 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={() => dropped && restore(dropped.id)}>되돌리기</button>{/key}
 		</p>
 	{/if}
 	{#each groups as g (g.id)}
-		<section>
-			<h2>{g.name}</h2>
-			<div class="grid">
+		<section class="grid gap-3">
+			<h2 class="text-sm font-semibold">{g.name}</h2>
+			<div class="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-x-4 gap-y-7">
 				{#each effects.filter((e) => e.tags.set === g.id && !isDropped(markKey(e))) as e (e.slug)}
-					<article id="e{e.n}">
-						<video
-							{@attach playWhenVisible}
-							src={e.media.clip && mediaUrl(root, e.media.dir, e.media.clip)}
-							poster={mediaUrl(root, e.media.dir, e.media.poster)}
-							muted
-							loop
-							playsinline
-							controls
-							preload="none"
-							aria-label="{e.name} 스크롤 녹화"
-						></video>
-						<h3><span class="n">{e.n}</span>{e.title}</h3>
-						<p>{e.what}</p>
-						<p class="use"><b>betlab에서라면</b> {e.use}</p>
-						<p class="actions">
-							<a href={e.url} target="_blank" rel="noopener noreferrer">{e.name} 열기 ↗</a>
-							<button type="button" data-drop={markKey(e)} disabled={!store.known} onclick={() => discard(e)}>버림</button>
-						</p>
+					{@const id = markKey(e)}
+					{@const note = store.item(id).note ?? ''}
+					<article id="e{e.n}" class="grid min-w-0 scroll-mt-[calc(var(--top-h)+12px)] content-start gap-2" data-effect={id}>
+						<div class="group/clip relative">
+							<Clip
+								src={e.media.clip && mediaUrl(root, e.media.dir, e.media.clip)}
+								poster={mediaUrl(root, e.media.dir, e.media.poster)}
+								name={`${e.n} ${e.title}`}
+								class="aspect-video rounded-lg border"
+							/>
+							<button
+								type="button"
+								aria-label={`${e.n} ${e.title} 크게 보기`}
+								title="크게 보기"
+								class="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-md bg-black/60 text-white opacity-0 outline-none group-hover/clip:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white pointer-coarse:opacity-100"
+								onclick={(ev) => enlarge(cardOf(ev))}><Maximize2 class="size-3.5" /></button
+							>
+						</div>
+						<div class="grid gap-1">
+							<h3 class="text-sm leading-snug font-semibold text-balance"><span class="mr-1.5 font-normal text-muted-foreground tabular-nums">{e.n}</span>{e.title}</h3>
+							<p class="leading-relaxed text-pretty">{e.what}</p>
+							<p class="leading-relaxed text-pretty text-muted-foreground"><span class="font-medium text-foreground">betlab에서라면</span> {e.use}</p>
+							<div class="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+								{@render out(e.url, e.name)}
+								<CopyLink look="icon" name={`${e.n} ${e.title}`} href="?v=effects#e{e.n}" class="-mr-1.5" />
+							</div>
+						</div>
+						<Rating board={store} {id} name={`${e.n} ${e.title}`} hints={false}>
+							{#snippet more()}
+								<Button
+									variant="outline"
+									size="icon"
+									title="메모"
+									aria-label={`${e.n} ${e.title} 메모`}
+									aria-expanded={!!note || !!writing[id]}
+									disabled={!store.known || !!note}
+									onclick={(ev: MouseEvent) => toggleNote(id, cardOf(ev))}><MessageSquare /></Button
+								>
+								<Button
+									variant="outline"
+									size="icon"
+									title="버림"
+									aria-label={`${e.n} ${e.title} 버림`}
+									data-drop={id}
+									onkeydown={onePress}
+									disabled={!store.known}
+									onclick={() => discard(e)}><Trash2 /></Button
+								>
+							{/snippet}
+						</Rating>
+						{#if note || writing[id]}
+							<NoteArea value={note} draftKey="item:{id}" label={`${e.n} ${e.title} 메모`} />
+						{/if}
 					</article>
 				{/each}
 			</div>
 		</section>
 	{/each}
 
-	<section>
-		<h2>컨셉 후보와 쓰는 효과</h2>
-		<p class="lead">시간(하루·계절)을 이야기의 축으로 쓰는 안은 뺐습니다.</p>
-		<div class="concepts">
+	<section class="grid gap-3">
+		<div class="grid gap-1">
+			<h2 class="text-sm font-semibold">컨셉 후보와 쓰는 효과</h2>
+			<p class="text-xs text-muted-foreground">시간(하루·계절)을 이야기의 축으로 쓰는 안은 뺐습니다.</p>
+		</div>
+		<div class="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-x-4 gap-y-7">
 			{#each concepts as c (c.id)}
-				<article>
-					<h3><span class="n">{c.id}</span>{c.title}</h3>
-					<p class="story">{c.story}</p>
-					<p>{c.scroll}</p>
-					<p class="use">
-						<b>효과</b>
+				<article class="grid content-start gap-1">
+					<h3 class="text-sm leading-snug font-semibold text-balance"><span class="mr-1.5 font-normal text-muted-foreground tabular-nums">{c.id}</span>{c.title}</h3>
+					<p class="leading-relaxed text-pretty">{c.story}</p>
+					<p class="leading-relaxed text-pretty text-muted-foreground">{c.scroll}</p>
+					<ul class="flex flex-wrap gap-x-3 text-xs leading-6" aria-label="{c.title}에 쓰는 효과">
 						{#each c.uses as n (n)}
 							{@const e = byNumber.get(n)}
-							{#if e && isDropped(markKey(e))}
-								<span class="chip">{n} {e.name}</span>
-							{:else}
-								<a class="chip" href="#e{n}">{n} {e?.name}</a>
-							{/if}
+							<li>
+								{#if e && isDropped(markKey(e))}
+									<span class="text-muted-foreground">{n} {e.name}</span>
+								{:else}
+									<a class="inline-block text-muted-foreground underline underline-offset-4 hover:text-foreground" href="#e{n}">{n} {e?.name}</a>
+								{/if}
+							</li>
 						{/each}
-					</p>
+					</ul>
 				</article>
 			{/each}
 		</div>
 	</section>
 
-	<footer>참고용 화면 녹화입니다. 사설망 미리보기에서만 보이고 저장소에는 넣지 않습니다.</footer>
+	<p class="text-xs text-muted-foreground">참고용 화면 녹화입니다. 사설망 미리보기에서만 보이고 저장소에는 넣지 않습니다.</p>
 </div>
-
-<style>
-	.effects {
-		color: #141414;
-		font-size: 16px;
-		line-height: 1.55;
-		/* Korean: break between words, not inside them. */
-		word-break: keep-all;
-		overflow-wrap: anywhere;
-	}
-	.lead {
-		max-width: 62ch;
-		margin: 0 0 8px;
-		color: #3c3c39;
-	}
-	h2 {
-		margin: 48px 0 16px;
-		padding-top: 16px;
-		border-top: 1px solid #d9d9d6;
-		font-size: 18px;
-		font-weight: 600;
-	}
-	section:first-child h2 {
-		margin-top: 4px;
-		padding-top: 0;
-		border-top: 0;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-		gap: 32px 20px;
-	}
-	article {
-		min-width: 0;
-		scroll-margin-top: calc(var(--top-h) + 11px);
-	}
-	video {
-		display: block;
-		width: 100%;
-		aspect-ratio: 16 / 9;
-		background: #111;
-		border: 1px solid #d9d9d6;
-	}
-	h3 {
-		display: flex;
-		gap: 10px;
-		align-items: baseline;
-		margin: 12px 0 4px;
-		font-size: 17px;
-		font-weight: 600;
-		line-height: 1.3;
-	}
-	.n {
-		flex: none;
-		min-width: 1.6em;
-		color: #a0481c;
-		font:
-			600 14px/1 ui-monospace,
-			Menlo,
-			monospace;
-	}
-	article p {
-		margin: 0 0 6px;
-		color: #3c3c39;
-	}
-	.use b {
-		margin-right: 6px;
-		color: #141414;
-		font-weight: 600;
-	}
-	.story {
-		color: #141414;
-		font-weight: 600;
-	}
-	a {
-		color: #141414;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-	.actions {
-		display: flex;
-		gap: 16px;
-		align-items: baseline;
-	}
-	button {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: #6a6a66;
-		font: inherit;
-		font-size: 14px;
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		cursor: pointer;
-	}
-	button:hover {
-		color: #141414;
-	}
-	button:disabled {
-		cursor: default;
-		opacity: 0.5;
-	}
-	.dropped {
-		margin: 0 0 12px;
-		color: #3c3c39;
-		font-size: 14px;
-	}
-	.dropped button {
-		margin-left: 6px;
-		color: #141414;
-	}
-	a:focus-visible,
-	button:focus-visible,
-	video:focus-visible {
-		outline: 2px solid #a0481c;
-		outline-offset: 2px;
-	}
-	.concepts {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-		gap: 28px 20px;
-		margin-top: 16px;
-	}
-	.chip {
-		display: inline-block;
-		margin: 2px 6px 2px 0;
-		padding: 2px 8px;
-		border: 1px solid #d9d9d6;
-		font-size: 14px;
-		text-decoration: none;
-	}
-	footer {
-		margin: 48px 0 32px;
-		color: #6a6a66;
-		font-size: 13px;
-	}
-</style>

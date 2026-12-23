@@ -1,5 +1,6 @@
 // What can be tested without a browser: the registration tools (scripts/board/) — the pace a recording scrolls at, the
-// pictures made from it — the lists of scenes of the 비교 tab, and the layout a page is read in.
+// pictures made from it —, the words of 찾기, the days of a round, the studies' names on 참고, the lists of scenes of the
+// 비교 tab, and the layout a page is read in.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -34,6 +35,67 @@ test('pace: the same place of a page in two windows, though its text is longer i
 	assert.deepEqual(paceOf(first, first), even);
 	assert.deepEqual(paceOf(first, { length: 6, blocks: [[0, 4]] }), even);
 	assert.deepEqual(paceOf({ length: 0, blocks: [] }, { length: 0, blocks: [] }), even);
+});
+
+test('찾기: a word with a particle on it, also one of a single letter, and not the words that only look like one', async () => {
+	const [{ ask, entryOf, finds }] = await loadTogether('src/lib/board-v6/find.ts');
+	const found = (q, text) => finds(ask(q), entryOf({ text, names: [] }));
+	for (const [q, text] of [
+		['입자들이', '입자의 흐름'],
+		['강을', '강 위의 바람'],
+		['빛이', '낮은 빛'],
+		['눈으로', '눈 덮인 지붕'],
+		['창과', '창에 비친 하늘'],
+		['점들이', '점 하나'],
+		['파티클이', '점이 모인다'],
+		['가로', '가로와 세로'],
+		['온도', '실내 온도']
+	])
+		assert.ok(found(q, text), `${q}: ${text}`);
+	for (const [q, text] of [
+		['강을', '건강한 집'],
+		['가로', '집에 가 본다'],
+		['온도', '온 도시'],
+		['길이', '길 위의 사람'],
+		['종이', '종 하나'],
+		['낮은', '낮의 도시'],
+		['나는', '나 하나'],
+		['점도', '점 하나']
+	])
+		assert.ok(!found(q, text), `${q}: ${text}`);
+});
+
+test('days: those a round was made on, and in few letters over two months', async () => {
+	const [{ daysOf }] = await loadTogether('src/lib/board/families.ts');
+	const of = (...made) => [false, true].map((close) => daysOf(made.map((made) => ({ made })), close));
+	assert.deepEqual(of('2026-12-10'), ['12월 10일', '12월 10일']);
+	assert.deepEqual(of('2026-12-18', '2026-12-10'), ['12월 10–18일', '12월 10–18일']);
+	assert.deepEqual(of('2026-12-28', '2027-01-03'), ['12월 28일 – 1월 3일', '12/28–1/3']);
+	assert.deepEqual(of(), ['', '']);
+});
+
+test('names: a reference says the study it was used in by the name of the 시안 tab', async () => {
+	const [boards, { titleOf }, { judgeSites }, { compareGroups }, ...projects] = await loadTogether(
+		'src/lib/board/studies.ts',
+		'src/lib/board/families.ts',
+		'src/lib/library/judge.ts',
+		'src/lib/compare/registry.ts',
+		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
+	);
+	let n = 0;
+	for (const p of projects.map((m) => Object.values(m).find((x) => x?.data?.studies))) {
+		boards.useProject(p, compareGroups[p.id]);
+		for (const { name, fields } of ['site', 'idea'].flatMap((kind) => judgeSites(p.id, kind, './'))) {
+			const used = Object.fromEntries(fields)['쓰인 시안'];
+			if (!used) continue;
+			const [labels, title] = used.split(' — ');
+			const study = p.data.studies.find((s) => s.label === labels.split(' · ')[0]);
+			// (it is read from the project's list: where the two differ, the list's is the one to change)
+			assert.equal(title, titleOf(p, study.slug), `${p.id}, ${name}: ${used}`);
+			n++;
+		}
+	}
+	assert.ok(n > 0);
 });
 
 test('scenes: each at the place the board gives it, from the top of the page down, and the one there', async () => {

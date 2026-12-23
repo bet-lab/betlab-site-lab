@@ -81,11 +81,13 @@ function mediaFor(engine) {
 	return dir;
 }
 
-async function startServer(media) {
+async function startServer(t, media) {
 	const port = await freePort();
 	const state = fs.mkdtempSync(path.join(work, 'state-'));
 	const base = `http://127.0.0.1:${port}`;
 	let child;
+	// Also when the test runs out of time or its engine stops answering: one left behind keeps the whole run from ending.
+	t.after(() => child?.kill('SIGKILL'));
 	const up = async () => {
 		child = spawn(process.execPath, [serve, '--root', build, '--port', String(port), '--state', state, '--media', media], { stdio: 'ignore' });
 		await until('the server answers', () => fetch(`${base}/healthz`).then((r) => r.ok, () => false));
@@ -109,8 +111,7 @@ async function startServer(media) {
 		},
 		/** Takes what is sent to it, and answers only when it goes on. */
 		pause: () => child.kill('SIGSTOP'),
-		resume: () => child.kill('SIGCONT'),
-		stop: () => child.kill('SIGKILL')
+		resume: () => child.kill('SIGCONT')
 	};
 }
 
@@ -125,8 +126,8 @@ export function harness(engine) {
 		open: async () => void (browser = await playwright[engine].launch()),
 		close: () => browser.close(),
 		/** Runs a test with its own server and browser context. */
-		with: (run, options = {}) => async () => {
-			const server = await startServer(media);
+		with: (run, options = {}) => async (t) => {
+			const server = await startServer(t, media);
 			const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', ...options });
 			context.setDefaultTimeout(8000);
 			await context.route(/\/sites\/betlab\/[a-z0-9-]+\/$/, (route) =>
@@ -135,9 +136,11 @@ export function harness(engine) {
 			/** The board at a query, or another page of the hub at its path, once it has read the board's state. */
 			const go = async (query = '', page) => {
 				page ??= await context.newPage();
-				const read = page.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'GET');
-				await page.goto(server.base + (query.startsWith('/') ? query : BOARD + query));
-				await read;
+				// (waited for together: the one that does not come is what the test fails with)
+				await Promise.all([
+					page.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'GET'),
+					page.goto(server.base + (query.startsWith('/') ? query : BOARD + query))
+				]);
 				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *, [data-hub] [role=tabpanel] *').filter({ visible: true }).first().waitFor();
 				// (its buttons are there a frame later: they ease whatever changes of them, being hidden too)
 				await until('its buttons are there', () =>
@@ -151,8 +154,8 @@ export function harness(engine) {
 			try {
 				await run({ engine, context, server, go });
 			} finally {
-				await context.close();
-				server.stop();
+				// For a while only: an engine that has stopped answering does not close it either.
+				await Promise.race([context.close(), new Promise((done) => setTimeout(done, 5000).unref())]);
 			}
 		}
 	};

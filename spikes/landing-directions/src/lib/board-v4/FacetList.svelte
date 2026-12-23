@@ -25,7 +25,7 @@
 <Command.Root class={cn('rounded-lg! p-0', className)}>
 	<Command.Input {placeholder} />
 	<Command.List class="max-h-[min(360px,60dvh)]">
-		<Command.Empty>맞는 것이 없다.</Command.Empty>
+		<Command.Empty>맞는 것이 없습니다.</Command.Empty>
 		{#each facets as f (f.id)}
 			<Command.Group heading={facets.length > 1 ? f.title : undefined}>
 				{#each f.options as o (o.id)}
@@ -45,7 +45,7 @@
 							aria-hidden="true"
 							class={cn(
 								'grid size-4 shrink-0 place-items-center rounded-[4px] border',
-								on ? 'border-brand bg-brand text-brand-foreground' : 'border-input bg-background'
+								on ? 'border-brand bg-brand text-brand-foreground' : 'border-checkbox bg-background'
 							)}>{#if on}<Check class="size-3!" />{/if}</span
 						>
 						{#if f.look === 'cover'}

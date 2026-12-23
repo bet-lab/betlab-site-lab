@@ -72,7 +72,7 @@ export const directions: Direction[] = [
 	{ slug: 's2-swarm', round: 4, made: '2026-12-03', label: 'S2', name: 'One swarm of dots, start to finish', nameKo: '한 장면에서 시작한 점이 끝까지 간다', primary: 'Until Labs' },
 	{ slug: 's2-swarm-v2', round: 4, made: '2026-12-03', label: 'S2 v2', name: 'S2 revised: opens on the photograph, then turns into dots', nameKo: 'S2 수정판 — 사진으로 열고 점으로 바뀐다', primary: 'Until Labs' },
 	// Round 3: concept agreed first, whole landing as one scroll experience.
-	{ slug: 'k5-data-v2', round: 3, made: '2026-12-03', label: 'K5 v2', name: 'K5 revised: restrained type, quieter close', nameKo: 'K5 수정판 — 서체를 절제하고 마무리를 조용하게', primary: 'Datalands' },
+	{ slug: 'k5-data-v2', round: 3, made: '2026-12-03', label: 'K5 v2', name: 'K5 revised: restrained type, quieter close', nameKo: '데이터가 결정이 되기까지 — 서체를 절제하고 마무리를 조용하게', primary: 'Datalands' },
 	{ slug: 'a2-instrument', round: 2, made: '2026-12-03', basis: 'a-instrument', label: 'A2', name: 'Dark instrument', nameKo: '어두운 계측기·과학', primary: 'Modal' },
 	{ slug: 'c2-editorial', round: 2, made: '2026-12-03', basis: 'c-editorial', label: 'C2', name: 'Light editorial data', nameKo: '밝은 편집·데이터', primary: 'Etched' },
 	{ slug: 'd2-nature', round: 2, made: '2026-12-03', label: 'D2', name: 'Natural photography + WebGL', nameKo: '실사·자연 + WebGL 효과', primary: 'Until Labs' },

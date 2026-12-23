@@ -31,11 +31,12 @@ run(async () => {
 	const kind = await kindOf(id);
 	const state = await savedBoard(serverOf(values.server), kind, id);
 
-	const [projects, shown, { withSeed }, { boardMarkdown }] = await loadTogether(
+	const [projects, shown, { withSeed }, { boardMarkdown }, { compareGroups }] = await loadTogether(
 		`src/lib/board/projects/${id}.ts`,
 		'src/lib/board/studies.ts',
 		'src/lib/board/merge.ts',
-		'src/lib/board/exportMd.ts'
+		'src/lib/board/exportMd.ts',
+		'src/lib/compare/registry.ts'
 	);
 	const project = Object.values(projects).find((p) => p?.id === id && p.data);
 	const item = (name) => withSeed(project.seed[name], state.items[name]);
@@ -43,7 +44,8 @@ run(async () => {
 		const names = new Set([...Object.keys(project.seed), ...Object.keys(state.items)]);
 		console.log(JSON.stringify({ ...state, items: Object.fromEntries([...names].map((n) => [n, item(n)])) }, null, '\t'));
 	} else {
-		shown.useProject(project);
+		// (with the stories of the 비교 tab, as the page has them: they hold the studies' names)
+		shown.useProject(project, compareGroups[id]);
 		// (console.log, unlike a write of our own, takes it calmly when the reader stops early: `| head`)
 		console.log(boardMarkdown(state, item).replace(/\n$/, ''));
 	}

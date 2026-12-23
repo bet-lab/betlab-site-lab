@@ -75,7 +75,7 @@
 				{/if}
 				<Command.List class="hub-cmd-list">
 					<Command.Viewport>
-						<Command.Empty class="hub-cmd-empty">맞는 프로젝트가 없다</Command.Empty>
+						<Command.Empty class="hub-cmd-empty">맞는 프로젝트가 없습니다</Command.Empty>
 						{#each kinds as k (k.id)}
 							<Command.Group class="hub-cmd-group" value={k.id}>
 								<Command.GroupHeading class="hub-cmd-heading">{k.name}</Command.GroupHeading>

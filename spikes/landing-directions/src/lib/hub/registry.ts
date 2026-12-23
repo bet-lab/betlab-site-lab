@@ -63,19 +63,19 @@ export const registry: RegistryKind[] = [
 				id: 'betlab',
 				name: 'betlab',
 				about: '연구실 홈페이지',
-				pages: [page('board', '시안·요소를 고르고 요청한다'), page('brand', '워드마크 표준 크기'), page('refs', '참고 사이트와 효과 녹화')]
+				pages: [page('board', '시안·요소를 고르고 요청합니다'), page('brand', '워드마크 표준 크기'), page('refs', '참고 사이트와 효과 녹화')]
 			},
 			{
 				id: 'dartwork',
 				name: 'dartwork',
 				about: '회사 홈페이지',
-				pages: [page('board', '시안을 고르고 요청한다'), page('brand', '워드마크 후보 비교'), page('refs', '방향 후보로 모은 참고 사이트')]
+				pages: [page('board', '시안을 고르고 요청합니다'), page('brand', '워드마크 후보 비교'), page('refs', '방향 후보로 모은 참고 사이트')]
 			},
 			{
 				id: 'gr-cnu',
 				name: 'GR 인재양성',
 				about: '사업단 공개 사이트',
-				pages: [page('board', '시안을 고르고 요청한다'), page('brand', '이름 표기와 기준선의 색·서체'), page('refs', '구역별 참고 사이트와 계열 후보')]
+				pages: [page('board', '시안을 고르고 요청합니다'), page('brand', '이름 표기와 기준선의 색·서체'), page('refs', '구역별 참고 사이트와 계열 후보')]
 			}
 		]
 	}

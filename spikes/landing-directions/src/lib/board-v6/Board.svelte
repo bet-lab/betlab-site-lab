@@ -45,7 +45,6 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
@@ -56,10 +55,10 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { cn } from '#lib/utils.js';
 	import { boardMarkdown } from '#lib/board/exportMd.js';
-	import { studyName } from '#lib/board/families.js';
+	import { saidOf, studyName } from '#lib/board/families.js';
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
-	import type { Bucket } from '#lib/board/types.js';
+	import { bucketKo, unsortedKo, type Bucket } from '#lib/board/types.js';
 	import { copy, loadBasket, loadRequestText, toggleBasket, ui, useBasketKey, useRequestKey } from '#lib/board/ui.svelte.js';
 	import type { ConceptGroup } from '#lib/compare/concepts.js';
 	import { hasSpec } from '#lib/specs-draft/has.js';
@@ -68,6 +67,8 @@
 	import ShortcutsDialog from '#lib/board-v6/ShortcutsDialog.svelte';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import FacetButton from '#lib/board-v6/FacetButton.svelte';
+	import FindField from '#lib/board-v6/FindField.svelte';
+	import { onePress } from '#lib/board-v6/held.js';
 	import Inspector from '#lib/board-v6/Inspector.svelte';
 	import LiveViewer from '#lib/board-v6/LiveViewer.svelte';
 	import RequestsPanel from '#lib/board-v6/RequestsPanel.svelte';
@@ -78,7 +79,6 @@
 	import { Discards, useDiscards } from '#lib/board-v6/discards.svelte.js';
 	import {
 		DEFAULT_GROUP,
-		bucketNames,
 		effective,
 		facets,
 		filterAll,
@@ -337,6 +337,15 @@
 
 	const sizeKey = () => `${storage.prefix}-size-${phone ? 'phone' : 'desk'}`;
 	const TAB_KEY = `${storage.prefix}-tab`;
+	/** The filter pressed last on the 시안 tab, on this device (one that gave way to 모두, with nothing in it, is kept). */
+	const KIND_KEY = `${storage.prefix}-kind`;
+	function keepKind(k: string) {
+		try {
+			localStorage.setItem(KIND_KEY, k);
+		} catch {
+			// Not fatal.
+		}
+	}
 
 	onMount(() => {
 		const phoneMedia = window.matchMedia('(max-width: 767px)');
@@ -358,7 +367,9 @@
 		const sp = new URLSearchParams(location.search);
 		// Without ?v=, the tab last used on this device (else 시안, the first step).
 		let lastTab: V5View = 'studies';
+		let lastKind = '';
 		try {
+			lastKind = localStorage.getItem(KIND_KEY) ?? '';
 			const t = localStorage.getItem(TAB_KEY);
 			if (t === 'library' || t === 'triage' || t === 'studies' || t === 'compare' || t === 'specs' || t === 'terms' || t === 'dropped') lastTab = t;
 		} catch {
@@ -367,6 +378,8 @@
 		const fromUrl = readV5(sp, hasView(lastTab) ? lastTab : 'studies');
 		view = hasView(fromUrl.view) ? fromUrl.view : 'studies';
 		readPlaces(sp);
+		// (an address that names a tab says all there is to say of it: no filter is every study)
+		if (!sp.has('v') && !sp.has('only')) studyKind = lastKind;
 		written = location.search;
 		writtenView = view;
 		// Back and forward through the steps the board added: take the tab and place from the URL.
@@ -471,8 +484,28 @@
 		q = '';
 	}
 
+	/** The terms of the glossary that go by what is being looked for: loaded once something is. */
+	let glossary = $state.raw<typeof import('#lib/specs-draft/glossary.js')>();
+	$effect(() => {
+		if (!has.specs || glossary || view !== 'library' || !q.trim()) return;
+		// (not loaded: the next letter asks again)
+		import('#lib/specs-draft/glossary.js').then(
+			(m) => (glossary = m),
+			() => {}
+		);
+	});
+	/** With no element found, also the terms only spoken of so. */
+	const termsFound = $derived(view === 'library' && glossary ? glossary.termsFor(q, !shown.length).slice(0, 4) : []);
+	function openTerm(e: MouseEvent, id: string) {
+		// (into another tab or window: the browser's own)
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		specPlace = { s: specPlace.s, term: id };
+		view = 'terms';
+	}
+
 	const selEls = $derived(sel.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
-	// "안 고름": neither the element nor its study has a bucket.
+	// (neither the element nor its study has a bucket)
 	const unsortedAll = $derived(shown.filter((e) => !effective(board, e).bucket).length);
 	// The counts leave out what is discarded: it is on the 「버린 것」 tab, not among the studies or elements to decide.
 	const liveStudies = $derived(studies.filter((s) => board.item(s.slug).bucket !== 'drop'));
@@ -596,8 +629,9 @@
 
 	// The queue of 하나씩 보기 is a snapshot of the filters, taken when it opens or they change.
 	let lastView: V5View | '' = '';
-	function buildQueue(startId?: string) {
-		const list = shown.filter((e) => !unsortedOnly || !effective(board, e).bucket);
+	/** (`entering`: the element it is entered from is in it, and first, though it has its bucket) */
+	function buildQueue(startId: string | undefined, entering: boolean) {
+		const list = shown.filter((e) => !unsortedOnly || !effective(board, e).bucket || (entering && e.id === startId));
 		queueIds = list.map((e) => e.id);
 		const at = startId ? queueIds.indexOf(startId) : -1;
 		triIndex = at >= 0 ? at : 0;
@@ -609,11 +643,11 @@
 		void unsortedOnly;
 		// The queue filters on choices, so wait for the saved board (before it arrives the store holds
 		// only its starting values and the queue would list elements already sorted).
-		const loading = board.awaited;
+		if (view === 'triage' && (!ready || board.awaited)) return;
 		const entering = lastView !== 'triage';
 		lastView = view;
-		if (view !== 'triage' || !ready || loading) return;
-		untrack(() => buildQueue(entering ? active : (current?.id ?? active)));
+		if (view !== 'triage') return;
+		untrack(() => buildQueue(entering ? active : (current?.id ?? active), entering));
 	});
 	function jump(i: number) {
 		named = [];
@@ -677,7 +711,42 @@
 			multi = saved.multi;
 		}
 	});
+	const inspecting = $derived(view === 'library' && selEls.length > 0);
+	/** No room for the panel beside the grid (the class of the grid says the same width): it comes once something is picked,
+	 * and the columns change with it. */
+	let room = $state(0);
+	const narrow = $derived(room > 0 && room < 1000);
+	/** The press that brought it: the second one of a double press is still for the tile pressed first, whatever has come
+	 * under the hand meanwhile. */
+	let came = { id: '', when: 0, x: 0, y: 0 };
+	function onAgain(e: MouseEvent) {
+		if (!came.id || !e.detail || performance.now() - came.when > 600 || Math.hypot(e.clientX - came.x, e.clientY - came.y) > 40) return;
+		e.preventDefault();
+		e.stopPropagation();
+		if (e.type === 'click' && !viewer) openViewer(came.id);
+	}
+	// As it comes and goes, what was picked stays where it is on the screen.
+	let kept: { id: string; top: number } | undefined;
+	const tileTop = (id: string) => gridEl?.querySelector(`[data-tile="${CSS.escape(id)}"]`)?.getBoundingClientRect().top;
+	$effect.pre(() => {
+		void inspecting;
+		untrack(() => {
+			const top = narrow && !phone && active ? tileTop(active) : undefined;
+			// (one out of sight is not where anyone looks)
+			kept = top !== undefined && top > 0 && top < innerHeight ? { id: active, top } : undefined;
+		});
+	});
+	$effect(() => {
+		void inspecting;
+		const was = kept;
+		kept = undefined;
+		if (!was) return;
+		const top = tileTop(was.id);
+		if (top !== undefined && Math.abs(top - was.top) > 0.5) window.scrollBy({ top: top - was.top, behavior: 'instant' });
+	});
 	function pick(id: string, e: MouseEvent) {
+		const plain = !e.shiftKey && !e.metaKey && !e.ctrlKey && !multi;
+		came = narrow && !phone && !inspecting && plain && e.detail ? { id, when: performance.now(), x: e.clientX, y: e.clientY } : { id: '', when: 0, x: 0, y: 0 };
 		if (e.shiftKey && anchor) sel = range(anchor, id);
 		else if (e.metaKey || e.ctrlKey || multi) {
 			sel = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id];
@@ -894,16 +963,12 @@
 				if (!e.repeat) setBucket(ids, c.b);
 				return true;
 			case 'like':
-				if (ids.length) rate(ids, 1);
-				return ids.length > 0;
 			case 'dislike':
-				if (ids.length) rate(ids, -1);
-				return ids.length > 0;
 			case 'clear':
-				if (ids.length) rate(ids, 0);
+				if (ids.length && !e.repeat) rate(ids, c.k === 'like' ? 1 : c.k === 'dislike' ? -1 : 0);
 				return ids.length > 0;
 			case 'basket':
-				if (ids.length) basket(ids);
+				if (ids.length && !e.repeat) basket(ids);
 				return ids.length > 0;
 			case 'note':
 				if (ids.length !== 1) return false;
@@ -998,8 +1063,8 @@
 
 	async function exportMd() {
 		const md = boardMarkdown(board.state, (id) => board.item(id));
-		if (await copy(md)) toast.success('지금까지의 선택을 글(Markdown)로 복사했다', { description: '대화창에 붙여 넣으면 된다.' });
-		else toast.error('복사하지 못했다');
+		if (await copy(md)) toast.success('지금까지의 선택을 글(Markdown)로 복사했습니다', { description: '대화창에 붙여 넣으면 됩니다.' });
+		else toast.error('복사하지 못했습니다');
 	}
 
 	// Live view
@@ -1096,25 +1161,25 @@
 
 	// Tabs in the order of use. 하나씩 보기 is a view of the 요소 tab, not a tab of its own.
 	const allTabs = [
-		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${liveStudies.length}`, countTip: '분류한 시안', ref: false },
-		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}/${liveEls.length}`, countTip: '분류한 요소', ref: false },
+		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고릅니다. 그 시안의 요소가 따라갑니다.', count: () => `${progress.studies}/${liveStudies.length}`, countTip: '분류한 시안', ref: false },
+		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고릅니다.', count: () => `${progress.library}/${liveEls.length}`, countTip: '분류한 요소', ref: false },
 		// Reference tabs: no step, no count; on a phone they show their icon only.
-		{ id: 'compare', label: '비교', icon: Film, tip: '두 편에서 네 편을 나란히 놓고, 같은 장면을 함께 넘겨 본다', count: undefined, countTip: '', ref: true },
+		{ id: 'compare', label: '비교', icon: Film, tip: '두 편에서 네 편을 나란히 놓고, 같은 장면을 함께 넘겨 봅니다.', count: undefined, countTip: '', ref: true },
 		{ id: 'specs', label: '스펙', icon: ScrollText, tip: '시안마다 서체·색·움직임·효과를 정리한 스펙', count: undefined, countTip: '', ref: true },
 		{ id: 'terms', label: '용어 사전', icon: BookA, tip: '전환·움직임·효과의 업계 용어와 공통 예시, 시안에서 쓰인 자리', count: undefined, countTip: '', ref: true },
 		// Last, apart: what was discarded, to bring back. On a phone it shows its icon and count.
-		{ id: 'dropped', label: '버린 것', icon: Trash2, tip: '버린 시안과 요소 — 시안·요소 탭에서 빠진 것을 여기서 되살린다', count: () => String(droppedCount), countTip: '버린 시안과 요소', ref: false }
+		{ id: 'dropped', label: '버린 것', icon: Trash2, tip: '시안·요소 탭에서 빠진 것을 여기에서 되살립니다.', count: () => String(droppedCount), countTip: '버린 시안과 요소', ref: false }
 	] as const;
 	const tabs = allTabs.filter((t) => hasView(t.id));
 	const firstRef = tabs.find((t) => t.ref)?.id;
 	const tabValue = $derived(view === 'triage' ? 'library' : view);
 	const howTo = has.elements
 		? [
-				'시안을 누르면 옆에서 어디에 쓸지 고른다. 그 시안의 요소가 따라간다.',
-				'요소 탭에서 좋은 부품에 좋아요를 누르고, 시안과 다르게 둘 요소만 따로 고른다.',
-				'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청한다. 보낸 뒤 대화창에서 "보드 봐줘".'
+				'시안을 누르면 옆에서 어디에 쓸지 고릅니다. 그 시안의 요소가 따라갑니다.',
+				'요소 탭에서 좋은 부품에 좋아요를 누르고, 시안과 다르게 둘 요소만 따로 고릅니다.',
+				'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청합니다. 보낸 뒤 대화창에 "보드 봐줘"라고 적습니다.'
 			]
-		: ['시안을 누르면 옆에서 어디에 쓸지 고른다.', '고칠 곳은 시안을 요청에 담아 한 줄 적어 보낸다. 보낸 뒤 대화창에서 "보드 봐줘".'];
+		: ['시안을 누르면 옆에서 어디에 쓸지 고릅니다.', '고칠 곳은 시안을 요청에 담아 한 줄 적어 보냅니다. 보낸 뒤 대화창에 "보드 봐줘"라고 적습니다.'];
 	/** In 기본 order each study starts its own row inside a group. */
 	const rowsByStudy = $derived(sort === 'board');
 	function selectStudy(slug: string, items: BoardEl[]) {
@@ -1125,10 +1190,15 @@
 	}
 	const openRequests = $derived(board.state.requests.filter((r) => r.status !== 'done').length);
 	const requestBadge = $derived(ui.basket.length + openRequests);
-	const inspecting = $derived(view === 'library' && selEls.length > 0);
 	const groupLabel = $derived(groupings.find(([id]) => id === group)?.[1] ?? '');
 	const sortLabel = $derived(sorts.find(([id]) => id === sort)?.[1] ?? '');
 	const searching = $derived(searchOpen || q !== '');
+	let findButton = $state<HTMLElement | null>(null);
+	function closeFind() {
+		q = '';
+		searchOpen = false;
+		void tick().then(() => findButton?.focus());
+	}
 	/** What the tab shows is still to be read (스펙 and 용어 사전 show nothing of the board's). */
 	const reading = $derived(board.awaited && view !== 'specs' && view !== 'terms');
 </script>
@@ -1143,33 +1213,34 @@
 <!-- For a layer that covers the line under the header. -->
 {#snippet notice()}<SaveLine store={board} {nameOf} layer />{/snippet}
 {#snippet viewToggle()}
+	{@const item = 'h-full rounded-md px-2 text-[13px] text-foreground/60 hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm'}
+	<!-- (in the look of the tab row above it; a spacing of 0 would square its choices off) -->
 	<ToggleGroup.Root
 		type="single"
-		variant="outline"
-		size="sm"
-		spacing={0}
+		spacing={1}
 		aria-label="요소 보기"
+		class="h-8 shrink-0 gap-0 bg-muted p-[3px] max-md:h-9"
 		bind:value={() => view, (v) => v && (view = v as V5View)}
 	>
 		<Tooltip.Root>
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
-					<ToggleGroup.Item {...props} value="library" class="h-8 gap-1 px-2 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background max-md:h-9" data-view-toggle="library"
+					<ToggleGroup.Item {...props} value="library" class={item} data-view-toggle="library"
 						><LayoutGrid class="size-3.5" /><span class="max-md:sr-only">격자</span></ToggleGroup.Item
 					>
 				{/snippet}
 			</Tooltip.Trigger>
-			<Tooltip.Content>격자 — 요소를 썸네일로 훑고 고른다</Tooltip.Content>
+			<Tooltip.Content>요소를 썸네일로 훑고 고릅니다.</Tooltip.Content>
 		</Tooltip.Root>
 		<Tooltip.Root>
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
-					<ToggleGroup.Item {...props} value="triage" class="h-8 gap-1 px-2 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background max-md:h-9" data-view-toggle="triage"
+					<ToggleGroup.Item {...props} value="triage" class={item} data-view-toggle="triage"
 						><Eye class="size-3.5" /><span class="max-md:sr-only">하나씩</span>{#if board.known}<span class="text-[11px] opacity-70 tabular-nums max-md:hidden">{unsortedAll}</span>{/if}</ToggleGroup.Item
 					>
 				{/snippet}
 			</Tooltip.Trigger>
-			<Tooltip.Content>하나씩 — 안 고른 요소를 하나씩 크게 보며 고른다{#if board.known} ({unsortedAll}개){/if}</Tooltip.Content>
+			<Tooltip.Content>{unsortedKo} 요소를 하나씩 크게 보며 고릅니다.{#if board.known} ({unsortedAll}개){/if}</Tooltip.Content>
 		</Tooltip.Root>
 	</ToggleGroup.Root>
 {/snippet}
@@ -1280,15 +1351,15 @@
 					{@render viewToggle()}
 					{#if phone}
 						{#if searching}
-							<Input bind:ref={searchEl} bind:value={q} type="search" placeholder="검색" aria-label="글 검색" class="h-8 flex-1 text-[13px]" onblur={() => (searchOpen = false)} />
+							<FindField bind:q bind:el={searchEl} bind:open={searchOpen} label="요소 찾기" class="flex-1" onclose={closeFind} />
 						{:else}
 							<Tooltip.Root>
 								<Tooltip.Trigger>
 									{#snippet child({ props })}
-										<Button {...props} variant="ghost" size="icon" class="size-9" aria-label="검색" onclick={() => { searchOpen = true; void tick().then(() => searchEl?.focus()); }}><Search /></Button>
+										<Button {...props} bind:ref={findButton} variant="ghost" size="icon" class="size-9" aria-label="요소 찾기" onclick={() => { searchOpen = true; void tick().then(() => searchEl?.focus()); }}><Search /></Button>
 									{/snippet}
 								</Tooltip.Trigger>
-								<Tooltip.Content>검색</Tooltip.Content>
+								<Tooltip.Content>요소 찾기</Tooltip.Content>
 							</Tooltip.Root>
 							<Button variant="outline" size="sm" class="h-9 gap-1.5 text-[13px]" onclick={() => (filterSheet = true)} data-filter-sheet-button>
 								<ListFilter />필터{#if chosenCount}<Badge class="h-4.5 min-w-4.5 rounded-full bg-brand px-1 text-[11px] text-brand-foreground">{chosenCount}</Badge>{/if}
@@ -1317,18 +1388,7 @@
 							{/if}
 						{/if}
 					{:else}
-						<div class="relative">
-							<Search class="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-							<Input
-								bind:ref={searchEl}
-								bind:value={q}
-								type="search"
-								placeholder="검색"
-								aria-label="글 검색"
-								aria-keyshortcuts="/"
-								class="h-8 w-40 pl-7 text-[13px] transition-[width] focus:w-64 md:text-[13px]"
-							/>
-						</div>
+						<FindField bind:q bind:el={searchEl} label="요소 찾기" />
 						{#each primary as f (f.id)}
 							<FacetButton label={f.title} facets={[f]} {choice} {counts} ontoggle={toggle} width={f.look === 'cover' ? 'w-72' : 'w-60'} />
 						{/each}
@@ -1382,32 +1442,29 @@
 			{/if}
 			<div role="status">
 				{#if missing}
-					<p bind:this={namedLine} class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-named-line>
+					<p bind:this={namedLine} class="border-t px-4 py-0.5 text-xs leading-6 break-keep text-muted-foreground max-md:px-2" data-named-line>
 						{missing.said}: <span class="mr-1.5 text-foreground [overflow-wrap:anywhere]">{missing.names}</span>
-						{#if missing.own}<button type="button" class="mr-1.5 text-foreground underline underline-offset-4" onclick={bringBack} data-named-restore>되살리기</button>{/if}
-						{#if missing.dropped}<button type="button" class="text-foreground underline underline-offset-4" onclick={showDropped} data-named-dropped>「버린 것」에서 보기</button>{/if}
+						{#if missing.own}<button type="button" class="mr-1.5 inline-block leading-6 text-foreground underline underline-offset-4" onclick={bringBack} data-named-restore>되살리기</button>{/if}
+						{#if missing.dropped}<button type="button" class="inline-block leading-6 text-foreground underline underline-offset-4" onclick={showDropped} data-named-dropped>「버린 것」에서 보기</button>{/if}
 					</p>
 				{/if}
 				{#if line && (view === 'studies' || view === 'library' || view === 'triage')}
-					<p class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-discard-line>
+					<p class="border-t px-4 py-0.5 text-xs leading-6 break-keep text-muted-foreground max-md:px-2" data-discard-line>
 						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span> · {line.detail}</span>{/if}
 						{#key line.n}<button
 								type="button"
 								data-undo
 								aria-label="{line.name} 되돌리기"
-								class="ml-1.5 text-foreground underline underline-offset-4"
+								class="ml-1.5 inline-block leading-6 text-foreground underline underline-offset-4"
 								onclick={undoDiscard}
-								onkeydown={(e) => {
-									// the keyboard lands here once a discard leaves its button: a key still held from that press does not undo it
-									if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
-								}}>되돌리기</button
+								onkeydown={onePress}>되돌리기</button
 							>{/key}
 						<span class="ml-1.5 max-md:hidden">「버린 것」 탭에서도 되살릴 수 있습니다.</span>
 					</p>
 				{/if}
 			</div>
 			{#if board.mode === 'local'}
-				<p class="border-t bg-muted px-4 py-1 text-xs text-muted-foreground">이 기기에만 저장됨 — 미리보기 서버의 저장 API에 닿지 않아 이 브라우저에 저장한다.</p>
+				<p class="border-t bg-muted px-4 py-1 text-xs text-muted-foreground">이 기기에만 저장됩니다. 미리보기 서버의 저장 기능에 닿지 않아 이 브라우저에 남깁니다.</p>
 			{/if}
 			<SaveLine store={board} {nameOf} />
 		</header>
@@ -1417,11 +1474,25 @@
 		<main class={cn('contents', reading && 'invisible')}>
 		<Tabs.Content value="library" class="m-0 min-h-0">
 			{#if view === 'library'}
-			<div class={cn('grid items-start', inspecting && !phone ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1')}>
+			<!-- (a container would hold the phone's buttons, fixed to the window, to itself) -->
+			<div class={cn(!phone && '@container')} bind:clientWidth={room}>
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+			<div
+				class={cn('grid items-start', phone ? 'grid-cols-1' : inspecting ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1 @min-[1000px]:grid-cols-[minmax(0,1fr)_360px]')}
+				onmousedowncapture={onAgain}
+				onclickcapture={onAgain}
+				ondblclickcapture={onAgain}
+			>
 				<div class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
+					{#if termsFound.length}
+						<p class="flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-6 text-muted-foreground" data-terms-found>
+							용어 사전:
+							{#each termsFound as t, i (t.id)}{#if i}<span aria-hidden="true">·</span>{/if}<a href="?v=terms&term={encodeURIComponent(t.id)}" class="rounded-sm text-foreground underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground" onclick={(e) => openTerm(e, t.id)}>{t.ko}</a>{/each}
+						</p>
+					{/if}
 					{#if shown.length === 0}
 						<div class="mt-6 grid justify-items-center gap-2 rounded-lg border border-dashed py-12 text-center">
-							<p class="text-sm font-medium">조건에 맞는 요소가 없다</p>
+							<p class="text-sm font-medium">조건에 맞는 요소가 없습니다</p>
 							<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={clearAll}>조건 지우기</Button>
 						</div>
 					{/if}
@@ -1462,11 +1533,11 @@
 														type="button"
 														class="flex h-6 min-w-0 items-center gap-2 rounded-sm px-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 														onclick={() => selectStudy(run.study, run.items)}
-														title="이 시안의 요소 {run.items.length}개를 모두 고른다"
+														title="이 시안의 요소 {run.items.length}개 모두 고르기"
 													>
 														<span class="shrink-0 font-semibold whitespace-nowrap tabular-nums">{st?.label}</span>
-														<span class="truncate text-muted-foreground">{st?.nameKo}</span>
-														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-[11px] font-normal" data-study-bucket={sb}>{bucketNames.study[sb]}</Badge>{/if}
+														<span class="truncate text-muted-foreground">{saidOf(project, run.study)}</span>
+														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-xs font-normal" data-study-bucket={sb}>{bucketKo[sb]}</Badge>{/if}
 														<span class="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{run.items.length}</span>
 													</button>
 													<Button variant="ghost" size="xs" class="ml-auto h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground" onclick={() => playStudy(run.study)} data-play-study
@@ -1508,8 +1579,8 @@
 						</div>
 					{/if}
 				</div>
-				{#if inspecting && !phone}
-					<aside class="sticky overflow-y-auto overscroll-contain border-l bg-card" style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 요소">
+				{#if !phone && (inspecting || !narrow)}
+					<aside class={cn('sticky overflow-y-auto overscroll-contain border-l bg-card', !inspecting && '@max-[1000px]:hidden')} style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 요소">
 						<Inspector
 							{board}
 							els={selEls}
@@ -1527,12 +1598,12 @@
 					</aside>
 				{/if}
 			</div>
+			</div>
 			{:else if view === 'triage'}
 			<Triage
 				{board}
 				{queue}
 				index={triIndex}
-				unsorted={unsortedAll}
 				{unsortedOnly}
 				{advance}
 				{live}
@@ -1546,7 +1617,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} onkind={keepKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
@@ -1612,7 +1683,7 @@
 		<Sheet.Content side="bottom" class="max-h-[80dvh] gap-2 p-0" data-sveltekit-reload>
 			<Sheet.Header class="px-4 pt-4 pb-0">
 				<Sheet.Title>필터</Sheet.Title>
-				<Sheet.Description>스타일·주제·쓰임 등으로 좁힌다. 같은 항목 안에서는 하나라도 맞으면, 항목끼리는 모두 맞아야 보인다.</Sheet.Description>
+				<Sheet.Description>스타일·주제·쓰임 등으로 좁힙니다. 같은 항목 안에서는 하나라도 맞으면, 항목끼리는 모두 맞아야 보입니다.</Sheet.Description>
 			</Sheet.Header>
 			<FacetList facets={filterable} {choice} {counts} ontoggle={toggle} placeholder="스타일·주제·쓰임 찾기" class="min-h-0 flex-1 px-2" />
 			<Sheet.Footer class="flex-row gap-2 border-t p-3">
@@ -1628,7 +1699,7 @@
 		<Sheet.Content side="right" class="w-full gap-3 overflow-y-auto sm:max-w-md" data-sveltekit-reload data-over-viewer>
 			<Sheet.Header class="pb-0">
 				<Sheet.Title>Claude에게 요청</Sheet.Title>
-				<Sheet.Description>요소·시안·짚은 지점을 담고 한 줄 적어 보낸다. <b class="font-semibold text-foreground">보낸 뒤 대화창에서 '보드 봐줘'라고 하면</b> Claude가 읽고 여기에 답을 단다.</Sheet.Description>
+				<Sheet.Description>요소·시안·짚은 지점을 담고 한 줄 적어 보냅니다. <b class="font-semibold text-foreground">보낸 뒤 대화창에서 '보드 봐줘'라고 하면</b> Claude가 읽고 여기에 답을 답니다.</Sheet.Description>
 			</Sheet.Header>
 			<div class="px-4 pb-6">
 				<RequestsPanel {board} onopen={(id) => { showRequests = false; openViewer(id); }} onopenpin={openPin} />
@@ -1659,7 +1730,7 @@
 		<Dialog.Content class="sm:max-w-md" data-sveltekit-reload>
 			<Dialog.Header>
 				<Dialog.Title>쓰는 법</Dialog.Title>
-				<Dialog.Description>위의 탭 순서대로 쓴다.</Dialog.Description>
+				<Dialog.Description>위의 탭 순서대로 씁니다.</Dialog.Description>
 			</Dialog.Header>
 			<ol class="grid gap-2 text-[13px] leading-relaxed">
 				{#each howTo as line, i (i)}

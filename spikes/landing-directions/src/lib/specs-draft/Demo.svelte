@@ -845,7 +845,7 @@
 		display: grid;
 		grid-template-columns: 5.6em 1fr;
 		align-items: center;
-		font: 11px/1 ui-monospace, monospace;
+		font: 12px/1 ui-monospace, monospace;
 		color: #555;
 	}
 	.track {
@@ -1234,7 +1234,7 @@
 		top: 6%;
 		height: 1.3em;
 		overflow: hidden;
-		font: 11px/1.3 system-ui, sans-serif;
+		font: 12px/1.3 system-ui, sans-serif;
 		color: #c7ced6;
 	}
 	.toggle.dark {
@@ -1472,7 +1472,7 @@
 		position: absolute;
 		left: 10%;
 		bottom: 12%;
-		font: 11px/1 ui-monospace, monospace;
+		font: 12px/1 ui-monospace, monospace;
 		color: #555;
 		font-variant-numeric: tabular-nums;
 	}
@@ -1515,7 +1515,7 @@
 		position: absolute;
 		left: 6%;
 		top: 8%;
-		font: 11px/1 system-ui, sans-serif;
+		font: 12px/1 system-ui, sans-serif;
 		color: #f1ede4;
 		padding: 3px 6px;
 		border: 1px solid rgb(241 237 228 / 0.5);
@@ -1761,7 +1761,7 @@
 		position: absolute;
 		left: 6%;
 		bottom: 8%;
-		font: 11px/1 ui-monospace, monospace;
+		font: 12px/1 ui-monospace, monospace;
 		color: #8b95a1;
 		font-variant-numeric: tabular-nums;
 	}
@@ -1914,7 +1914,7 @@
 		bottom: 6%;
 		padding: 2px 5px;
 		background: #f1ede4;
-		font: 11px/1.2 system-ui, sans-serif;
+		font: 12px/1.2 system-ui, sans-serif;
 		color: #1d2026;
 	}
 	.snsec {
@@ -1981,7 +1981,7 @@
 		gap: 10px;
 		padding: 3px 6px;
 		background: #f1ede4;
-		font: 11px/1.2 system-ui, sans-serif;
+		font: 12px/1.2 system-ui, sans-serif;
 		color: #1d2026;
 	}
 	.seg span {

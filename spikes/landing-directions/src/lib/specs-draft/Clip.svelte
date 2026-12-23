@@ -1,5 +1,6 @@
 <script lang="ts">
-	// Draft v2: a recorded clip of a study (the spec's own record, see scripts/specs-clips.mjs).
+	// A recorded clip: of a study (the spec's own record `rec`, see scripts/specs-clips.mjs), or a file
+	// of the page's own (`src` and its `poster`: the effects of the 참고 page).
 	// Plays muted while on screen; a button over it (click, tap, or Space/Enter) pauses or resumes it.
 	// With reduced motion it waits on its poster until asked. With `hover` (thumbnails inside a link
 	// or button) it plays only while pointed at or while that control has keyboard focus, and not at
@@ -8,10 +9,16 @@
 	// media: the file is linked only in the browser (the prerender never follows it, so a clean
 	// checkout still builds), and a recording that is not on this machine shows an empty plate.
 	import { onMount } from 'svelte';
+	import { cn } from '#lib/utils.js';
 	import { clipSrc, type ClipRec } from './clips.js';
 
 	type Props = {
 		rec?: ClipRec;
+		/** The recording and its first picture, when it is not one of the specs' records. */
+		src?: string;
+		poster?: string;
+		/** What is recorded, for the button's name (several clips on a page). */
+		name?: string;
 		/** Fractions [x, y, w, h] of the frame to outline. */
 		area?: [number, number, number, number];
 		/** Label on the outline (the technique's name). */
@@ -20,7 +27,8 @@
 		hover?: boolean;
 		class?: string;
 	};
-	let { rec, area, label, hover = false, class: cls = '' }: Props = $props();
+	let { rec, src, poster, name, area, label, hover = false, class: cls = '' }: Props = $props();
+	const file = $derived(src ?? (rec && clipSrc(rec.file)));
 
 	let video: HTMLVideoElement | undefined = $state();
 	let root: HTMLDivElement | undefined = $state();
@@ -33,7 +41,7 @@
 	let failedFile = $state<string | null>(null);
 	/** The file was there but would not play (MEDIA_ERR_DECODE), rather than missing. */
 	let undecodable = $state(false);
-	const failed = $derived(!!rec && failedFile === rec.file);
+	const failed = $derived(!!file && failedFile === file);
 	onMount(() => {
 		mounted = true;
 		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -108,24 +116,24 @@
 
 <div
 	bind:this={root}
-	class="relative aspect-[16/10] overflow-hidden bg-[#11161c] {cls}"
+	class={cn('relative aspect-[16/10] overflow-hidden bg-[#11161c]', cls)}
 	role="presentation"
 	onpointerenter={hover ? play : undefined}
 	onpointerleave={hover ? leave : undefined}
 >
-	{#if rec && mounted && !failed}
+	{#if file && mounted && !failed}
 		<video
 			bind:this={video}
-			src={clipSrc(rec.file)}
-			poster={clipSrc(rec.poster)}
+			src={file}
+			poster={poster ?? (rec && clipSrc(rec.poster))}
 			onerror={(e) => {
 				undecodable = (e.currentTarget as HTMLVideoElement).error?.code === 3;
-				failedFile = rec.file;
+				failedFile = file ?? null;
 			}}
 			muted
 			loop
 			playsinline
-			preload={hover ? 'none' : 'metadata'}
+			preload={hover || src ? 'none' : 'metadata'}
 			class="absolute inset-0 size-full object-cover"
 		></video>
 		{#if area}
@@ -143,12 +151,12 @@
 			<button
 				type="button"
 				class="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-white"
-				aria-label="녹화 멈춤"
+				aria-label={name ? `${name} 녹화 멈춤` : '녹화 멈춤'}
 				aria-pressed={held}
 				onclick={() => (held = !held)}
 			></button>
 		{/if}
-	{:else if !rec}
+	{:else if !file}
 		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">녹화 전</span>
 	{:else if failed}
 		<span class="absolute inset-0 grid place-items-center text-[12px] text-white/50">{undecodable ? '녹화를 재생하지 못함' : '녹화 파일이 이 컴퓨터에 없음'}</span>
@@ -169,7 +177,7 @@
 		top: -2px;
 		translate: 0 -100%;
 		padding: 2px 6px;
-		font: 500 11px/1.3 system-ui, sans-serif;
+		font: 500 12px/1.3 system-ui, sans-serif;
 		color: #11161c;
 		background: #fff;
 		white-space: nowrap;

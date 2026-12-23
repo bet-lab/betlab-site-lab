@@ -18,7 +18,7 @@
 		/** Change `n` to move the study: to `at` if given, else to the element's position. */
 		nav: { n: number; at?: number; play?: boolean };
 		live: boolean;
-		inBasket: boolean;
+		inBasket?: boolean;
 		onlive: (v: boolean) => void;
 		/** The element under the scroll position changed (not while an explicit move settles), or the
 		 * person chose one on the bar (`chosen`: the panel takes it even while a note has the focus, which
@@ -26,7 +26,8 @@
 		 * filtered out of the list being judged, or a note is being written. */
 		oncurrent: (id: string, chosen?: boolean) => boolean;
 		onpin: (target: string) => void;
-		onbasket: () => void;
+		/** Absent: the view has its own button for it beside the study. */
+		onbasket?: () => void;
 		onswipe?: (dir: 1 | -1) => void;
 		onescape?: () => void;
 	};
@@ -673,7 +674,7 @@
 			class="absolute inset-0 block size-full cursor-default touch-pan-y"
 			onpointerdown={sDown}
 			onpointerup={sUp}
-			aria-label={live ? '정지 화면' : '정지 화면 — 누르면 시안을 띄운다'}
+			aria-label={live ? '정지 화면' : '정지 화면 — 누르면 시안을 띄웁니다'}
 		>
 			{#if mounted}<img src={thumbOf(el, ROOT)} alt="" draggable="false" class="size-full object-contain" />{/if}
 		</button>

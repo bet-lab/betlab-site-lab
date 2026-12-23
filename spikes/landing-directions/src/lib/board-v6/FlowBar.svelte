@@ -27,7 +27,7 @@
 		currentId?: string;
 		playing: boolean;
 		speed: 1 | 2;
-		inBasket: boolean;
+		inBasket?: boolean;
 		onseek: (pos: number) => void;
 		/** Go to an element (a cell or a chip). */
 		onband: (el: BoardEl) => void;
@@ -37,7 +37,8 @@
 		onpin: () => void;
 		/** Off while the study is not on screen (loading, still images): no position to point at. */
 		canPin?: boolean;
-		onbasket: () => void;
+		/** Absent: no button for it here. */
+		onbasket?: () => void;
 		/** What the stage shows (live, a still…), beside the position instead of over the study. */
 		status: string;
 	};
@@ -266,26 +267,28 @@
 						>
 					{/snippet}
 				</Tooltip.Trigger>
-				<Tooltip.Content class="max-w-64">지금 보이는 순간(이 시안의 {fmt(pos)}화면)을 Claude에게 보낼 요청에 담는다</Tooltip.Content>
+				<Tooltip.Content class="max-w-64">지금 보이는 순간(이 시안의 {fmt(pos)}화면)을 Claude에게 보낼 요청에 담습니다.</Tooltip.Content>
 			</Tooltip.Root>
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant={inBasket ? 'secondary' : 'outline'}
-							size="sm"
-							class={actBtn}
-							onclick={onbasket}
-							aria-pressed={inBasket}
-							aria-label={inBasket ? '요청에 담김' : '요청에 담기'}
-							aria-keyshortcuts="R"
-							data-basket><Send /><span class="@max-[520px]:sr-only">{inBasket ? '요청에 담김' : '요청에 담기'}</span><Kbd class="ml-0.5 @max-[520px]:hidden">R</Kbd></Button
-						>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>지금 요소를 Claude에게 보낼 요청에 담는다 (R)</Tooltip.Content>
-			</Tooltip.Root>
+			{#if onbasket}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant={inBasket ? 'secondary' : 'outline'}
+								size="sm"
+								class={actBtn}
+								onclick={onbasket}
+								aria-pressed={inBasket}
+								aria-label={inBasket ? '요청에 담김' : '요청에 담기'}
+								aria-keyshortcuts="R"
+								data-basket><Send /><span class="@max-[520px]:sr-only">{inBasket ? '요청에 담김' : '요청에 담기'}</span><Kbd class="ml-0.5 @max-[520px]:hidden">R</Kbd></Button
+							>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>지금 요소를 Claude에게 보낼 요청에 담습니다. (R)</Tooltip.Content>
+				</Tooltip.Root>
+			{/if}
 		</div>
 	</div>
 </div>

@@ -2,25 +2,21 @@
 // its study's bucket (the "inherited" bucket). Filtering, live counts, grouping, sorting and the
 // address are generated from `facets` here, as in v3. The facets are the project's (its style families,
 // themes and studies): they are made again when a board of another project starts (useBoard).
+import { titleOf } from '../board/families.js';
 import type { BoardStore } from '../board/store.svelte.js';
-import { boardElements, project, type BoardEl, type BoardProject } from '../board/studies.js';
-import type { Bucket, ItemState } from '../board/types.js';
+import { boardElements, project, studyBySlug, type BoardEl, type BoardProject } from '../board/studies.js';
+import { bucketKo, buckets, unsortedKo, type Bucket, type ItemState } from '../board/types.js';
 import { facetsFor, type Choice, type Facet, type FacetOption } from '../board-v3/facets.js';
+import { ask, entryOf, finds, type Asked, type Entry } from './find.js';
 
 export type { Choice, Facet, FacetOption };
 
-/** v5 names of the buckets. Data values stay landing|element|drop|undecided. */
-export const bucketNames: Record<'study' | 'element', Record<Bucket, string>> = {
-	study: { landing: '랜딩 후보', element: '부품만', drop: '버림', undecided: '보류' },
-	element: { landing: '랜딩', element: '부품', drop: '버림', undecided: '보류' }
-};
 export const bucketTips: Record<Bucket, string> = {
-	landing: '랜딩 페이지 후보로 둔다',
-	element: '랜딩에는 안 쓰고 다른 페이지(연구 소개·블로그)에 쓸 부품으로 둔다',
-	drop: '쓰지 않는다. 시안·요소 탭에서 빠져 「버린 것」 탭으로 간다 — 파일은 Claude가 목록을 보여 주고 확인받은 뒤에만 지운다',
-	undecided: '봤지만 아직 못 정했다'
+	landing: '랜딩 페이지 후보로 둡니다.',
+	element: '랜딩에는 쓰지 않고 다른 페이지(연구 소개·블로그)에 쓸 부품으로 둡니다.',
+	drop: '쓰지 않습니다. 시안·요소 탭에서 빠져 「버린 것」 탭으로 갑니다. 파일은 Claude가 목록을 보여 주고 확인받은 뒤에만 지웁니다.',
+	undecided: '봤지만 아직 정하지 못했습니다.'
 };
-export const bucketOrder: Bucket[] = ['landing', 'element', 'drop', 'undecided'];
 
 let board: BoardStore | undefined;
 /**
@@ -53,8 +49,8 @@ const bucketFacet: Facet = {
 	look: 'text',
 	options: [
 		// 버림 is not a choice here: what is discarded has left the tab for the 「버린 것」 tab.
-		...bucketOrder.filter((id) => id !== 'drop').map((id) => ({ id, title: bucketNames.element[id], what: bucketTips[id] })),
-		{ id: 'none', title: '안 고름', what: '요소도 시안도 아직 분류하지 않았다' }
+		...buckets.filter((id) => id !== 'drop').map((id) => ({ id, title: bucketKo[id], what: bucketTips[id] })),
+		{ id: 'none', title: unsortedKo, what: '요소도 시안도 아직 분류하지 않았습니다.' }
 	],
 	of: (e) => [(board && effective(board, e).bucket) || 'none'],
 	groupable: true,
@@ -71,7 +67,7 @@ let madeFor: BoardProject | undefined;
 function makeFacets(p: BoardProject) {
 	if (p === madeFor) return;
 	madeFor = p;
-	facets = facetsFor(p).map((f) => (f.id === 'bucket' ? bucketFacet : f));
+	facets = facetsFor(p, bucketFacet);
 	facetById = new Map(facets.map((f) => [f.id, f]));
 	optionMaps = new Map(facets.map((f) => [f.id, new Map(f.options.map((o) => [o.id, o]))]));
 	groupings = [...facets.filter((f) => f.groupable).map((f): [string, string] => [f.id, `${f.title}별`]), ['none', '없음']];
@@ -79,35 +75,59 @@ function makeFacets(p: BoardProject) {
 makeFacets(project);
 export const optionOf = (facet: string, id: string) => optionMaps.get(facet)?.get(id);
 
-const lower = (s: string | undefined) => (s ?? '').toLowerCase();
+/** What an element is found by, made once: its number, title and words, its study's; and the names on it. (Another
+ * project's elements are other objects.) */
+const entries = new WeakMap<BoardEl, Entry>();
+function entryFor(e: BoardEl): Entry {
+	let entry = entries.get(e);
+	if (!entry) {
+		const st = studyBySlug.get(e.study);
+		const named = ['style', 'theme', 'use', 'device'].flatMap((id) => facetById.get(id)?.of(e, {}).map((o) => optionOf(id, o)?.title ?? '') ?? []);
+		entry = entryOf({
+			text: [e.handle, e.title, e.what, e.study, titleOf(project, e.study), st?.nameKo ?? ''].join('\n'),
+			names: [st?.label ?? '', ...named].filter(Boolean)
+		});
+		entries.set(e, entry);
+	}
+	return entry;
+}
+function found(asked: Asked, e: BoardEl, note?: string) {
+	const entry = entryFor(e);
+	if (!asked.length || finds(asked, entry)) return true;
+	if (!note) return false;
+	// (what is written on it changes as it is written; a word may stand there and another in its title)
+	const own = entryOf({ text: note, names: [] });
+	return finds(asked, { text: `${entry.text}\n${own.text}`, names: entry.names, letters: new Set([...entry.letters, ...own.letters]) });
+}
 export type Ctx = { board: BoardStore; choice: Choice; q: string };
 
-function matches(e: BoardEl, it: ItemState, choice: Choice, q: string, skip?: string) {
+function matches(e: BoardEl, it: ItemState, choice: Choice, skip?: string) {
 	for (const f of facets) {
 		if (f.id === skip) continue;
 		const chosen = choice[f.id];
 		if (!chosen?.length) continue;
 		if (!f.of(e, it).some((x) => chosen.includes(x))) return false;
 	}
-	if (!q) return true;
-	return [e.handle, e.title, e.what, e.study, it.note].some((h) => lower(h).includes(q));
+	return true;
 }
 
 /** The elements the 요소 tab shows (never a discarded one). */
 export function filterAll({ board: b, choice, q }: Ctx): BoardEl[] {
-	const ql = q.trim().toLowerCase();
-	return liveElements(b).filter((e) => matches(e, b.item(e.id), choice, ql));
+	const asked = ask(q);
+	return liveElements(b).filter((e) => matches(e, b.item(e.id), choice) && found(asked, e, b.item(e.id).note));
 }
 
 export function liveCounts({ board: b, choice, q }: Ctx): Map<string, Map<string, number>> {
-	const ql = q.trim().toLowerCase();
+	const asked = ask(q);
 	const out = new Map<string, Map<string, number>>();
-	const items = liveElements(b).map((e) => ({ e, it: b.item(e.id) }));
+	const items = liveElements(b)
+		.map((e) => ({ e, it: b.item(e.id) }))
+		.filter(({ e, it }) => found(asked, e, it.note));
 	for (const f of facets) {
 		if (f.place === 'group') continue;
 		const m = new Map<string, number>(f.options.map((o) => [o.id, 0]));
 		for (const { e, it } of items) {
-			if (!matches(e, it, choice, ql, f.id)) continue;
+			if (!matches(e, it, choice, f.id)) continue;
 			for (const o of new Set(f.of(e, it))) m.set(o, (m.get(o) ?? 0) + 1);
 		}
 		out.set(f.id, m);
@@ -123,7 +143,7 @@ export const sorts: [SortId, string][] = [
 	['board', '기본'],
 	['recent', '최근 만든 것 먼저'],
 	['liked', '좋아요 먼저'],
-	['unsorted', '안 고른 것 먼저']
+	['unsorted', `${unsortedKo} 먼저`]
 ];
 
 export function sortElements(list: BoardEl[], by: SortId, b: BoardStore): BoardEl[] {
@@ -164,6 +184,11 @@ export function studyRuns(items: BoardEl[]): { study: string; items: BoardEl[] }
 
 // --- Address ---
 export type V5View = 'studies' | 'library' | 'triage' | 'compare' | 'specs' | 'terms' | 'dropped';
+/** The address of an element on the board it is on. */
+export const elementHref = (id: string) => `?v=library&sel=${encodeURIComponent(id).replaceAll('%3A', ':')}`;
+
+/** What is looked for is in the address, and an address has its length: this many letters, typed or read from one. */
+export const LONGEST_FIND = 100;
 export type V5Query = { view: V5View; choice: Choice; q: string; group: string; sort: SortId; sel: string };
 export const DEFAULT_GROUP = 'style';
 
@@ -180,7 +205,7 @@ export function readV5(sp: URLSearchParams, fallback: V5View = 'studies'): V5Que
 	return {
 		view: v === 'library' || v === 'triage' || v === 'studies' || v === 'compare' || v === 'specs' || v === 'terms' || v === 'dropped' ? v : fallback,
 		choice,
-		q: sp.get('q') ?? '',
+		q: (sp.get('q') ?? '').slice(0, LONGEST_FIND),
 		group: g && groupings.some(([id]) => id === g) ? g : DEFAULT_GROUP,
 		sort: sorts.some(([id]) => id === s) ? (s as SortId) : 'board',
 		sel: sp.get('sel') ?? ''
