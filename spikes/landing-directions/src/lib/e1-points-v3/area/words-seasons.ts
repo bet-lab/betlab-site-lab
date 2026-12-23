@@ -15,7 +15,7 @@ export const words: SceneWords = {
 			? { en: 'Homes hardly need heating now, but the sun still warms their roofs. Pipes carry that heat down and_store it in the ground under the park.', ko: '난방이_거의_필요_없는_철에도 햇볕은_지붕을_데웁니다. 그_열을_모아 관으로_내려보내 공원_아래_땅에_담아_둡니다.' }
 			: n.v < 6
 				? { en: `By autumn the ground is as warm as it gets. It holds enough heat for ${n.days} days of the coldest weather.`, ko: `가을이면_땅이 가장_따뜻해집니다. 한겨울_추위로도_${n.days}일을_날_수_있는 열이_담겨_있습니다.` }
-				: n.buys === 0
+				: n.none
 					? { en: 'When it turns cold, the same pipes bring the heat back up to the rooms. The roofs still make enough electricity for that each month, so none has been bought yet.', ko: '추워지면 같은_관으로_열을_꺼내 방을_데웁니다. 아직은 그달에_지붕에서_만든_전기로_충분해서 난방에_산_전기가 없습니다.' }
 					: n.v < 9.4
 						? { en: 'It is the coldest time of the year, and_the rooms are warm with last summer’s heat. Hardly any electricity has to be bought for it.', ko: '한_해에서_가장_추운_때인데 방은_지난여름의_열로_따뜻합니다. 난방에_전기를_거의_사지_않습니다.' }
@@ -47,7 +47,7 @@ export const words: SceneWords = {
 		both: { en: 'Heat and power', ko: '열과 전기를 얻는 지붕' }
 	},
 	how: {
-		en: 'A hundred homes that need 770 MWh of heat a year, with 1,500 m² of solar collectors, 160 kW of solar panels and heat pumps, worked out day by day once the store has run for years. The panels’ electricity counts against all that is used in the same month, by day or by night, as on a net-metered bill. Every thread is the same heat; what never comes up is lost to the ground around it. An ordinary heat pump draws on the outside air, and has the same panels.',
-		ko: '한_해에_난방열_770 MWh를_쓰는 백_가구입니다. 태양열_집열기_1,500 m²와 태양광_160 kW, 히트펌프를_두고, 저장소가_여러_해를_지나_자리_잡은_뒤의_한_해를 하루씩_계산했습니다. 태양광_전기는 전기_요금의_상계거래처럼 밤에_쓴_몫까지 같은_달에_쓴_전기에서_뺐습니다. 실_하나하나는_같은_양의_열이고, 다시_올라오지_않은_열은 둘레의_땅으로_빠져나갑니다. 견준_집은_같은_태양광을_두고 바깥_공기로_도는_냉난방기로_데웁니다.'
+		en: 'A hundred homes that need 770 MWh of heat a year, with 1,500 m² of solar collectors, 160 kW of solar panels and heat pumps, worked out day by day once the store has run for years. The panels’ electricity is taken off what the heating uses in the same month, by day or by night, as on a net-metered bill; what the homes use for anything else is not counted. Every thread is the same heat; what never comes up is lost to the ground around it. An ordinary heat pump draws on the outside air, and has the same panels.',
+		ko: '한_해에_난방열_770 MWh를_쓰는 백_가구입니다. 태양열_집열기_1,500 m²와 태양광_160 kW, 히트펌프를_두고, 저장소가_여러_해를_지나_자리_잡은_뒤의_한_해를 하루씩_계산했습니다. 태양광_전기는 전기_요금의_상계거래처럼 밤에_쓴_몫까지 같은_달에_난방에_쓴_전기에서_뺐고, 가전이_쓰는_전기는 계산에_넣지_않았습니다. 실_하나하나는_같은_양의_열이고, 다시_올라오지_않은_열은 둘레의_땅으로_빠져나갑니다. 비교한_집은_같은_태양광을_두고 바깥_공기로_도는_냉난방기로_데웁니다.'
 	}
 };

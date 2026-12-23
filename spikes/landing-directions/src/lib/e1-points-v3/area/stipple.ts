@@ -211,9 +211,26 @@ class Light implements Painter {
 	private b = new Uint8Array(0);
 	private ink: { prog: WebGLProgram; buf: WebGLBuffer; vao: WebGLVertexArrayObject; res: WebGLUniformLocation | null; up: WebGLUniformLocation | null; dpr: WebGLUniformLocation | null } | null = null;
 	private strip = new Strip();
-	private readonly lost = (e: Event) => e.preventDefault();
+	/** stands in while the graphics card has been taken away, which can be for good; hands still find the canvas over it */
+	private flat: Painter | null = null;
+	private readonly lost = (e: Event) => {
+		e.preventDefault();
+		if (this.flat) return;
+		const other = this.canvas.cloneNode() as HTMLCanvasElement;
+		this.canvas.before(other);
+		this.canvas.style.opacity = '0';
+		this.flat = plain(other);
+		this.again();
+	};
 	private readonly back = () => {
-		this.make();
+		try {
+			this.make();
+		} catch {
+			return;
+		}
+		this.flat?.canvas.remove();
+		this.flat = null;
+		this.canvas.style.opacity = '';
 		this.again();
 	};
 	constructor(
@@ -264,7 +281,13 @@ class Light implements Painter {
 		gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
 	}
 	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up = 0) {
-		const gl = this.gl, n = s.n;
+		const { gl, flat } = this, n = s.n;
+		if (flat) {
+			const { canvas } = flat, { width, height } = this.canvas;
+			if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+			flat.draw(s, w, h, dpr, ink, up);
+			return;
+		}
 		if (gl.isContextLost()) return;
 		if (this.data.byteLength < n * 16) {
 			this.data = new ArrayBuffer(Math.ceil(n * 1.2) * 16);
@@ -314,6 +337,7 @@ class Light implements Painter {
 	dispose() {
 		this.canvas.removeEventListener('webglcontextlost', this.lost);
 		this.canvas.removeEventListener('webglcontextrestored', this.back);
+		this.flat?.canvas.remove();
 		this.gl.getExtension('WEBGL_lose_context')?.loseContext();
 	}
 }

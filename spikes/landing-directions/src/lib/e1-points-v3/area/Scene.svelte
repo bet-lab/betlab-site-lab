@@ -1,7 +1,33 @@
 <script module lang="ts">
+	import { PHONE } from '../context.js';
+
 	/** How high each stood at a size of the window. The page of a reader who comes back is as long as they left it even
-	 *  before the pictures are there, and so they are where they were */
+	 *  before the pictures are there, and so they are where they were. A page that is loaded anew has it from the session */
 	const stood = new Map<string, number>();
+	const KEPT = 'e1v3-area';
+	/** the size of the window; on a phone its height comes and goes with the bars */
+	const size = () => `${innerWidth}x${matchMedia(PHONE).matches ? '' : innerHeight}`;
+	/** where the page was when it was left */
+	let left: number | undefined;
+	if (typeof window !== 'undefined') {
+		const [how] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+		// one that comes to a place in the page by its address goes there, not where they once were
+		if (how?.type === 'reload' || how?.type === 'back_forward')
+			try {
+				const [page, y, all] = JSON.parse(sessionStorage.getItem(KEPT) ?? '["", 0, []]') as [string, number, [string, number][]];
+				if (page === location.pathname) left = y;
+				for (const [k, v] of all) stood.set(k, v);
+			} catch {
+				// a browser that keeps nothing: the room written down in scenes.ts has to do
+			}
+		addEventListener('pagehide', () => {
+			try {
+				sessionStorage.setItem(KEPT, JSON.stringify([location.pathname, scrollY, [...stood].filter(([k]) => k.endsWith(` ${size()}`))]));
+			} catch {
+				// the same
+			}
+		});
+	}
 </script>
 
 <script lang="ts">
@@ -10,10 +36,10 @@
 	// then it is the reader's; a hand on the picture moves the control as well as one on the control itself. It
 	// stands at night like the place at the head of the page. Where motion is not wanted it stands at its place
 	// of rest, and only follows the control.
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { watchRatio } from '../engine/engine.js';
-	import { getSite, PHONE } from '../context.js';
+	import { getSite } from '../context.js';
 	import { clamp } from './math.js';
 	import type { Label, Numbers, Range, Scene } from './scene.js';
 	import { hold, play, tie } from './say.js';
@@ -55,8 +81,14 @@
 	let set: ((v: number) => void) | undefined;
 	let toggle: (() => void) | undefined;
 	let fit: (() => void) | undefined;
-	const here = () => [name, lang, innerWidth, matchMedia(PHONE).matches ? '' : innerHeight].join();
+	const here = () => `${name} ${lang} ${size()}`;
 	const before = typeof window === 'undefined' ? undefined : untrack(() => stood.get(here()));
+	// A page that is loaded anew has been put where it was before this runs, while the rooms were still those the server
+	// wrote down: once more, as soon as they are as high as they were. (Its title is there already: it is the server's.)
+	const back = before && scrollY && document.getElementById(`${id}-head`) ? (left ?? scrollY) : undefined;
+	onMount(() => {
+		if (back !== undefined) scrollTo({ top: back, behavior: 'instant' });
+	});
 	// the sentences of another language take another height
 	$effect(() => {
 		void lang;
@@ -79,7 +111,16 @@
 		let way = 0, own = false, moved = false, width = 0, high = 0, telling = 0, took = 0;
 		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above);
 		const brush = painter(box.querySelector('canvas')!, () => paint()), { canvas } = brush;
-		const stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = stage.parentElement!.querySelector<HTMLElement>('.how')!;
+		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
+		const after = () => section.nextElementSibling?.getBoundingClientRect().top ?? innerHeight;
+		// The page grows or shrinks over the head of a reader who is past the picture: what follows it stays where it `was`.
+		// Where they were looking at the room of one that does not come, what follows takes its place
+		const steady = (was: number) =>
+			tick().then(() => {
+				if (gone) return;
+				const now = after(), by = was < 0.4 * innerHeight ? now - was : missing ? Math.min(0, now - TOP) : 0;
+				if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
+			});
 		// how high the title and the longest of the sentences are in a place of the picture, or over it: `room` the
 		// sentences alone, `all` from the title on
 		const measure = (at: Scene['heading']) => {
@@ -140,9 +181,10 @@
 			const now = fig!.along();
 			if (now.length || along.length) along = now;
 		};
-		const size = () => {
+		const lay = () => {
 			const w = box.clientWidth;
 			if (!fig || !w) return;
+			const was = after();
 			ratio = Math.min(2, devicePixelRatio || 1);
 			high = innerHeight;
 			fig.measure = (at) => measure({ x: 0, y: 0, ...at }).all;
@@ -166,7 +208,7 @@
 			tell();
 			keep();
 			paint();
-			void tick().then(() => gone || stood.set(here(), box.closest('section')!.offsetHeight));
+			void steady(was).then(() => gone || stood.set(here(), section.offsetHeight));
 		};
 		const frame = (now: number) => {
 			raf = 0;
@@ -224,18 +266,18 @@
 			wake();
 		};
 		const ro = new ResizeObserver(() => {
-			if (box.clientWidth !== width) size();
+			if (box.clientWidth !== width) lay();
 		});
 		// on a first visit the site's own letters come after the picture, and in them the words take another room
 		const lettered = () => {
 			if (!fig || gone || !width) return;
 			const words = measure(fig.heading);
-			if (words.room !== room || words.all + small.offsetHeight !== took) size();
+			if (words.room !== room || words.all + small.offsetHeight !== took) lay();
 		};
 		document.fonts?.addEventListener('loadingdone', lettered);
 		void document.fonts?.ready.then(lettered);
 		ro.observe(box);
-		const unwatch = watchRatio(size);
+		const unwatch = watchRatio(lay);
 		const io = new IntersectionObserver(
 			([e]) => {
 				seen = e.isIntersecting;
@@ -261,18 +303,25 @@
 			if (fig) at(calm && !moved ? r.rest : value);
 		};
 		less.addEventListener('change', settle);
-		phone.addEventListener('change', size);
+		phone.addEventListener('change', lay);
 		// a picture that is set out for the window's height as well; on a phone that height comes and goes with its bars
 		const taller = () => {
-			if (!phone.matches && Math.abs(innerHeight - high) > 40) size();
+			if (!phone.matches && Math.abs(innerHeight - high) > 40) lay();
 		};
 		addEventListener('resize', taller);
 		// asked for again when the net has let it fall; it stays away for good where a new edition of the site has other files
-		const fetched = (left: number): Promise<Scene | null> => sceneOf[which]().catch(() => (left && !gone ? new Promise((ok) => setTimeout(ok, left > 1 ? 1200 : 5000)).then(() => fetched(left - 1)) : null));
+		const fetched = (more: number): Promise<Scene | null> =>
+			sceneOf[which]().catch((e) => {
+				if (more && !gone) return new Promise((ok) => setTimeout(ok, more > 1 ? 1200 : 5000)).then(() => fetched(more - 1));
+				console.error(e);
+				return null;
+			});
 		void fetched(2).then((f) => {
 			if (gone) return;
 			if (!f) {
+				const was = after();
 				missing = true;
+				void steady(was);
 				return;
 			}
 			fig = f;
@@ -283,10 +332,10 @@
 				calm = less.matches;
 				value = calm ? r.rest : r.start;
 			});
-			size();
+			lay();
 			set = take;
 			toggle = turn;
-			fit = size;
+			fit = lay;
 			ready = true;
 			io.observe(box);
 		});
@@ -329,7 +378,7 @@
 			ro.disconnect();
 			unwatch();
 			less.removeEventListener('change', settle);
-			phone.removeEventListener('change', size);
+			phone.removeEventListener('change', lay);
 			removeEventListener('resize', taller);
 			document.fonts?.removeEventListener('loadingdone', lettered);
 			canvas.removeEventListener('pointerdown', down);
@@ -355,12 +404,12 @@
 </script>
 
 <section
-	class={['scene', { there: ready }]}
+	class={['scene', { there: ready || before }]}
 	data-sky="night"
 	aria-labelledby="{id}-head"
 	hidden={missing}
 	style:padding-block={heading ? `${OVER}px ${UNDER}px` : undefined}
-	style:min-height={before && !ready ? `${before}px` : undefined}
+	style:height={before && !ready ? `${before}px` : undefined}
 	style:--phone="{roomOf[name][0]}px"
 	style:--narrow="{roomOf[name][1]}px"
 >

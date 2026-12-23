@@ -49,6 +49,6 @@ export const words: SceneWords = {
 	},
 	how: {
 		en: 'A home with 4 kW of panels and a 9 kWh battery. It cannot sell the solar it has left over, and the prices are assumed. Every thread in the clock is the same amount of electricity. Knowing tomorrow’s sun, the battery is filled and used so that the bill is lowest. The other battery is filled every night.',
-		ko: '지붕의_태양광_4 kW와 배터리_9 kWh가_있고, 남는_태양광_전기는 팔지_못하는_집입니다. 전기_값은_가정한_것입니다. 시계_안의_실은 저마다_같은_양의_전기입니다. 내일의_해를_미리_알고 요금이_가장_적게_들도록 담고_씁니다. 견준_배터리는 밤마다_가득_채웁니다.'
+		ko: '지붕의_태양광_4 kW와 배터리_9 kWh가_있고, 남는_태양광_전기는 팔지_못하는_집입니다. 전기_값은_가정한_것입니다. 시계_안의_실은 저마다_같은_양의_전기입니다. 내일의_해를_미리_알고 요금이_가장_적게_들도록 담고_씁니다. 비교한_배터리는 밤마다_가득_채웁니다.'
 	}
 };

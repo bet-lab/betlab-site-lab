@@ -556,7 +556,7 @@ export class Seasons extends Scene {
 		return [...out, ...this.words, ...this.gains.slice(0, small ? 2 : 1).flatMap((g) => g.labels())];
 	}
 	numbers(): Numbers {
-		const i = Math.min(DAYS - 1, Math.round((this.v / 12) * DAYS)), ten = (x: number) => Math.round(x / 10) * 10, [now, all] = [sofar(this.v), sofar(12)].map(({ buys, air }) => ({ buys: ten(buys), air: ten(air) })), { block } = this.year;
-		return { v: this.v, ground: Math.round(block[i]), warmest: Math.round(this.most.block), coldest: Math.round(this.most.least), days: Math.round(lasts(i)), flow: this.flow, ...now, year: all.buys, less: Math.round(100 * (1 - all.buys / all.air)) };
+		const i = Math.min(DAYS - 1, Math.round((this.v / 12) * DAYS)), ten = (x: number) => Math.round(x / 10) * 10, yet = sofar(this.v), [now, all] = [yet, sofar(12)].map(({ buys, air }) => ({ buys: ten(buys), air: ten(air) })), { block } = this.year;
+		return { v: this.v, ground: Math.round(block[i]), warmest: Math.round(this.most.block), coldest: Math.round(this.most.least), days: Math.round(lasts(i)), flow: this.flow, ...now, none: yet.buys ? 0 : 1, year: all.buys, less: Math.round(100 * (1 - all.buys / all.air)) };
 	}
 }
