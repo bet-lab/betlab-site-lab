@@ -1,7 +1,7 @@
 // The board's tests (pnpm test:board): builds the site without its media, serves a copy of it, and runs each
 // engine's file and that of the registration tools at the same time. BOARD_BUILD=<folder> tests a build already made.
 // The names of files run only those (pnpm test:board webkit): chromium, webkit, tools. Any other name is refused.
-// Further arguments go to node --test (--test-name-pattern=…, --test-only).
+// Further arguments go to node --test (--test-only, --test-name-pattern=…: the value after =, not after a space).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,10 +13,11 @@ const root = path.resolve(here, '../..');
 const all = fs.readdirSync(here).flatMap((f) => f.match(/^(.+)\.test\.mjs$/)?.[1] ?? []);
 const args = process.argv.slice(2);
 const named = args.filter((a) => all.includes(a));
-// (node would take it for an argument of the tests, and those after it too: every file would run, whatever was asked for)
+// (node would take it, and the options after it, for arguments of the tests: a pattern would be ignored, and with no
+// right name beside it every file would run)
 const unknown = args.find((a) => !a.startsWith('-') && !all.includes(a));
 if (unknown !== undefined) {
-	console.error(`no such tests: ${unknown} (there are ${all.join(', ')})`);
+	console.error(`no such tests: ${unknown} (there are ${all.join(', ')}; the value of an option follows its =)`);
 	process.exit(2);
 }
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
