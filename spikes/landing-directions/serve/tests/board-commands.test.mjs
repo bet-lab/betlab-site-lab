@@ -74,11 +74,13 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	const landing = data.studies.filter((s) => seed[s.slug]?.bucket === 'landing' && s.slug !== moved).length;
 	assert.match(text.stdout, /^# betlab 보드 \(.*rev 7\)$/m);
 	assert.ok(text.stdout.includes(`### 랜딩 (${landing})\n`));
-	const [then, now] = [seed[kept].t, state.items[plain.slug].bt].map(dayOf);
-	// What has no name of its own goes on from whoever is named before it: so a rating's comes before its reasons.
-	assert.ok(text.stdout.includes(`- **${label(kept)}** ${saidOf(project, kept)} [대화에서 · ${then}] — 좋아요 [대화에서 · ${now}] (임팩트 [Hana · ${now}])\n`));
-	assert.ok(text.stdout.includes(`- **${label(moved)}** ${saidOf(project, moved)} [대화에서 · ${now}] — 메모: 시험 메모`));
-	assert.ok(text.stdout.includes(`- **${label(plain.slug)}** ${saidOf(project, plain.slug)} [Hana · ${now}] — 싫어요 [Duri · ${now}] (과함, 산만함)\n`));
+	const day = (slug, part) => dayOf(state.who[slug][part].t);
+	// What has no name of its own goes on from whoever is named before it: so a rating's comes before its reasons. (On the
+	// day of the year the verdict was given in conversation, the rating's is the same as the bucket's, and left out.)
+	const again = day(kept, 'like') === day(kept, 'bucket') ? '' : ` [대화에서 · ${day(kept, 'like')}] `;
+	assert.ok(text.stdout.includes(`- **${label(kept)}** ${saidOf(project, kept)} [대화에서 · ${dayOf(seed[kept].t)}] — 좋아요${again}(임팩트 [Hana · ${day(kept, 'reasons')}])\n`));
+	assert.ok(text.stdout.includes(`- **${label(moved)}** ${saidOf(project, moved)} [대화에서 · ${day(moved, 'bucket')}] — 메모: 시험 메모`));
+	assert.ok(text.stdout.includes(`- **${label(plain.slug)}** ${saidOf(project, plain.slug)} [Hana · ${day(plain.slug, 'bucket')}] — 싫어요 [Duri · ${day(plain.slug, 'like')}] (과함, 산만함)\n`));
 	assert.ok(text.stdout.includes(`- [대기] r7 (${label(plain.slug)}): 시험 요청`));
 });
 

@@ -121,7 +121,7 @@ test('people.json에 적은 이름이 먼저이고, 고치면 서버를 다시 �
 		assert.equal(await name(), 'One Person', broken);
 	}
 	// One that is no name takes none of the others with it.
-	put(state, 'people.json', JSON.stringify({ _comment: ['누가 누구인지'], 'one@example.com': '하나', 'other@example.com': 7 }));
+	put(state, 'people.json', JSON.stringify({ _comment: ['누가 누구인지'], 'one@example.com': '하나', 'other@example.com': 7, two: { toString: 1 } }));
 	assert.equal(await name(), '하나');
 	assert.equal((await read(base, other)).me, 'Other Person');
 	fs.rmSync(path.join(state, 'people.json'));
@@ -142,6 +142,9 @@ test('이름 자리에 온 로그인이나 주소는 이름으로 답하지 않�
 	]) {
 		const s = await saved(base, choose('one', { bucket: 'landing' }), { ...from(login, name), ...page });
 		assert.deepEqual([s.me, s.who.one.bucket], [undefined, { t: s.items.one.bt }], `${login}, ${name}`);
+		// (nor is it written down as one)
+		const line = JSON.parse(fs.readFileSync(path.join(state, 'sites/demo/board-events.jsonl'), 'utf8').trim().split('\n').at(-1));
+		assert.deepEqual(line.by, { login });
 		put(state, 'people.json', JSON.stringify({ [login]: '하나' }));
 		assert.equal((await read(base, from(login, name))).who.one.bucket.name, '하나');
 		fs.rmSync(path.join(state, 'people.json'));
@@ -154,15 +157,16 @@ test('이름 자리에 온 로그인이나 주소는 이름으로 답하지 않�
 });
 
 test('이력에 이름으로 적혀 있는 로그인이나 주소도 이름으로 답하지 않는다', async (t) => {
-	const names = { login: 'one@example.com', address: 'someone@else.example', inside: 'One Person (one@example.com)', none: 7, name: 'One Person' };
+	const [login, name] = ['one', 'One Person'];
+	const names = { login: 'One', address: 'someone@else.example', inside: 'One Person (one@example.com)', name };
 	const ids = Object.keys(names);
 	const state = left(
 		t,
 		{ rev: ids.length, items: Object.fromEntries(ids.map((id, i) => [id, { bucket: 'landing', bt: at(i + 1), t: at(i + 1) }])) },
-		ids.map((id, i) => ({ t: at(i + 1), from: '100.64.0.1', by: { login: 'one@example.com', name: names[id] }, page: true, op: 'item', id, patch: { bucket: 'landing' }, rev: i + 1 }))
+		ids.map((id, i) => ({ t: at(i + 1), from: '100.64.0.1', by: { login, name: names[id] }, page: true, op: 'item', id, patch: { bucket: 'landing' }, rev: i + 1 }))
 	);
 	const { who } = await read(await serve(t, '--root', build(t), '--state', state));
-	assert.deepEqual(Object.fromEntries(ids.map((id) => [id, who[id].bucket.name])), { login: undefined, address: undefined, inside: undefined, none: undefined, name: 'One Person' });
+	assert.deepEqual(Object.fromEntries(ids.map((id) => [id, who[id].bucket.name])), { login: undefined, address: undefined, inside: undefined, name });
 });
 
 test('프록시가 부호로 적어 보내는 이름도 읽는다', async (t) => {
@@ -241,6 +245,11 @@ test('읽을 수 없는 줄은 건너뛰고, 이력이 없거나 파일이 아�
 	const root = build(t);
 	const odd = left(t, { rev: 2, items }, ['{"t":"2026', '[]', 'null', '7', '', { op: 'item', id: 'one', rev: 1 }, { op: 'item', rev: 1, patch: { bucket: 'drop' } }, { ...good, rev: '2' }, good, '{"half']);
 	assert.deepEqual((await read(await serve(t, '--root', root, '--state', odd))).who, { one: { bucket: { name: 'One', t: at(2) } } });
+	// A line that can be read, by somebody who cannot.
+	for (const by of ['One', { login: 'one@example.com', name: { toString: 1 } }, { login: { toString: 1 }, name: 7 }, { name: ['One'] }]) {
+		const s = await read(await serve(t, '--root', root, '--state', left(t, { rev: 2, items }, [{ ...good, by }])));
+		assert.deepEqual(s.who, { one: { bucket: { t: at(2) } } }, JSON.stringify(by));
+	}
 
 	const none = left(t, { rev: 2, items }, []);
 	fs.rmSync(path.join(none, 'sites/demo/board-events.jsonl'));

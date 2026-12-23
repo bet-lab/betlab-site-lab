@@ -38,19 +38,17 @@ function decoded(value) {
 	}
 }
 
-/** A text as one line of at most MAX_NAME letters; '' for what is no text. */
-const tidy = (x) =>
-	typeof x === 'string'
-		? [...x.replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, MAX_NAME).join('')
-		: '';
+/** A text as one line of at most MAX_NAME letters. */
+const tidy = (text) => [...text.replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, MAX_NAME).join('');
 
-/** What is shown as somebody's name; undefined for what is none, as a text with an e-mail address in it. */
-const nameFrom = (x) => (/\S@\S/.test(x) ? undefined : tidy(x) || undefined);
+/** What is shown as somebody's name; undefined for what is none: no text, or one with an e-mail address in it. */
+const nameFrom = (x) => (typeof x !== 'string' || /\S@\S/.test(x) ? undefined : tidy(x) || undefined);
 
-/** The same of what came along with their `login`, which is itself no name. */
+/** The same of what came along with their `login`, which is itself no name. (Both are as they are written: in the history
+ * by hand, too.) */
 function nameBeside(login, x) {
 	const name = nameFrom(x);
-	return name?.toLowerCase() === String(login).toLowerCase() ? undefined : name;
+	return typeof login === 'string' && name?.toLowerCase() === login.toLowerCase() ? undefined : name;
 }
 
 /**

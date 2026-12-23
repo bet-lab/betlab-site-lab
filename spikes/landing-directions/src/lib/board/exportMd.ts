@@ -30,7 +30,7 @@ export function boardMarkdown(state: BoardState, item: (id: string) => ItemState
 	const out: string[] = [];
 	const date = localStamp(new Date()).slice(0, 10);
 	out.push(`# ${project.name} 보드 (${date}, rev ${state.rev})`, '');
-	out.push('[ ] 안은 바로 앞의 것을 정한 사람과 날이다. 없으면 그 줄의 앞에 적힌 사람과 날이 그대로 이어진다(평가의 이유는 사람만 같고 날은 다를 수 있다). 「대화에서」는 대화에서 정한 것을 옮겨 적은 것이다.', '');
+	out.push('[ ] 안은 바로 앞의 것을 정한 사람과 날이다. 없으면 그 줄의 앞에 적힌 사람과 날이 그대로 이어진다(평가의 이유는 사람만 같고 날은 다를 수 있다). 이름 없이 날만 있으면 그것 하나의 날이다. 「대화에서」는 대화에서 정한 것을 옮겨 적은 것이다.', '');
 
 	const section = <T>(
 		title: string,

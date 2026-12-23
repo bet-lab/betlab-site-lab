@@ -45,8 +45,9 @@ async function readAgain(page) {
 /** The day it is, as the page says it (its clock is Seoul's, see lib.mjs). */
 const day = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
 const began = day();
-/** Today, in a pattern for a text of the page; the day these tests began on too, for a run that goes past midnight. */
-const today = () => `(?:${began}|${day()})`;
+/** Today, in a pattern for a text of the page; the day these tests began on too, for a run that goes past midnight. (Not the
+ * end of another day: 12월 4일 is not 2월 4일.) */
+const today = () => `(?<!\\d)(?:${began}|${day()})`;
 /** A text of the page with today's day in it as TODAY. */
 const TODAY = '오늘';
 const daily = (text) => text.replace(new RegExp(today(), 'g'), TODAY);
@@ -163,7 +164,7 @@ export function whoTests(engine) {
 		it('what was decided in conversation is said to be, with its day, until somebody decides on the board', async ({ go, server }) => {
 			const page = await go('?v=studies&s=o1-objects');
 			const at = panel(page, 'o1-objects');
-			await says(at, ['대화에서 · 12월 4일']);
+			await says(at, [daily('대화에서 · 12월 4일')]);
 			await bucket(at, 'element').click();
 			await says(at, [`Hana · ${TODAY}`]);
 			await until('it is saved', async () => (await server.read()).items['o1-objects']?.bucket === 'element');
