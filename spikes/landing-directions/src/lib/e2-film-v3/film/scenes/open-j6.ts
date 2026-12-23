@@ -124,9 +124,9 @@ const SAY: Record<string, (x: Inputs) => { en: Say; ko: Say }> = {
 	}),
 	rise: (x) => ({
 		en: {
-			ask: 'What changes when she gets up?',
+			ask: 'What does walking change?',
 			why: [`Walking, the body makes ${(x.met / 1.1).toFixed(1)} times`, `the heat it made at the desk.`],
-			line: 'Warming as she gets up and walks'
+			line: 'Up and walking, and warmer'
 		},
 		ko: {
 			ask: '일어나면 무엇이 달라질까?',
@@ -187,6 +187,7 @@ const sayOf = (m: number, turn: number): { en: Say; ko: Say } => {
 };
 const ENDS = { en: ['Cold', 'Hot'], ko: ['춥다', '덥다'] } as const;
 const SCALE_SAY = { en: 'Predicted mean vote', ko: '예측 온열감 PMV' } as const;
+const SHORT_SAY = { en: 'PMV', ko: '온열감 PMV' } as const;
 const PANEL = {
 	en: { title: 'Thermal sensation of everyone in this office, as predicted mean vote (PMV)', ask: 'Comfortable right now?', of: (a: number, b: number) => [`${a}`, ` of ${b}`], cold: 'Cold', ok: 'Comfortable', hot: 'Hot' },
 	ko: { title: '이 사무실 사람마다의 예측 온열감(PMV)', ask: '지금 몇 명이 쾌적할까?', of: (a: number, b: number) => [`${a}명`, ` / ${b}명`], cold: '춥다', ok: '쾌적', hot: '덥다' }
@@ -207,14 +208,19 @@ const wide = (t: string, font: string) => {
 	gauge.font = font;
 	return gauge.measureText(t).width;
 };
-/** The words' size for a person (CSS px). */
-const sizeOf = (look: J6, say: Say, f: Fonts): [number, number] => {
+/** The words' size for a person (CSS px). `short`: the card without its scale, the vote beside the question — for a
+ *  frame with no room for the whole card (a small phone's, whose panel has the scale just under it). */
+const sizeOf = (look: J6, say: Say, f: Fonts, lang: Lang, short: boolean): [number, number] => {
 	if (look === 'j6c') return [Math.ceil(16 + wide(say.line, fontOf(14, 520, f.sans))) + 20, 26];
+	if (short) {
+		const top = wide(say.ask, fontOf(B.ask, 580, f.sans)) + 16 + wide(SHORT_SAY[lang], fontOf(B.note, 420, f.sans)) + 6 + wide('+0.00', fontOf(12.5, 560, f.mono));
+		return [Math.ceil(Math.max(top, ...say.why.map((l) => wide(l, fontOf(B.why, 420, f.sans))))) + 2 * B.pad, 13 + 15 + 6 + B.lead * say.why.length + 8];
+	}
 	const w = Math.max(wide(say.ask, fontOf(B.ask, 580, f.sans)), ...say.why.map((l) => wide(l, fontOf(B.why, 420, f.sans))), 206);
 	return [Math.ceil(w) + 2 * B.pad, 13 + 15 + 6 + B.lead * say.why.length + 10 + 11 + 9 + 11 + 11];
 };
 /** The words, drawn for the frame to lay over itself: `v` the PMV now. */
-const drawWords = (c: CanvasRenderingContext2D, look: J6, say: Say, v: number, lang: Lang, r: number, w: number, h: number, f: Fonts) => {
+const drawWords = (c: CanvasRenderingContext2D, look: J6, say: Say, v: number, lang: Lang, r: number, w: number, h: number, f: Fonts, short: boolean) => {
 	c.setTransform(r, 0, 0, r, 0, 0);
 	c.textBaseline = 'alphabetic';
 	c.fillStyle = '#fff';
@@ -234,19 +240,31 @@ const drawWords = (c: CanvasRenderingContext2D, look: J6, say: Say, v: number, l
 	let y = 13 + 12;
 	c.font = fontOf(B.ask, 580, f.sans);
 	c.fillText(say.ask, x0, y);
+	const vote = (y: number) => {
+		c.font = fontOf(12.5, 560, f.mono);
+		c.textAlign = 'right';
+		c.fillStyle = ink === '#fff' ? '#fff' : inkOn(v);
+		c.fillText(signed(v), x1, y);
+	};
+	if (short) {
+		vote(y);
+		const by = x1 - c.measureText(signed(v)).width - 6;
+		c.font = fontOf(B.note, 420, f.sans);
+		c.fillStyle = 'rgb(255 255 255 / 0.86)';
+		c.fillText(SHORT_SAY[lang], by, y);
+		c.textAlign = 'left';
+	}
 	y += 9;
 	c.font = fontOf(B.why, 420, f.sans);
 	c.fillStyle = 'rgb(255 255 255 / 0.94)';
 	for (const l of say.why) c.fillText(l, x0, (y += B.lead) - 3);
+	if (short) return;
 	// what the scale measures, and where this person is on it
 	y += 10 + 8;
 	c.font = fontOf(B.note, 420, f.sans);
 	c.fillStyle = 'rgb(255 255 255 / 0.86)';
 	c.fillText(SCALE_SAY[lang], x0, y);
-	c.font = fontOf(12.5, 560, f.mono);
-	c.textAlign = 'right';
-	c.fillStyle = ink === '#fff' ? '#fff' : inkOn(v);
-	c.fillText(signed(v), x1, y);
+	vote(y);
 	y += 13;
 	const [cold, hot] = ENDS[lang];
 	c.font = fontOf(B.note, 420, f.sans);
@@ -493,10 +511,13 @@ const ORIGIN = [0.5, 0.62] as const;
 
 const FOCUS: [number, number] = [0.77, 0.6];
 const MAP: [number, number, number, number] = [0.38, 0, 0.5, 1];
+/** Held upright, left of the middle: a phone too narrow for the whole of MAP then still has the one who gets up
+ *  and walks out from their desk at its left, and (from 390 wide) the ones under the ceiling's slot at its right. */
+const UP_FOCUS: [number, number] = [0.25, 0.5];
 
 type Box = [number, number, number, number];
 type Spot = { x: number; y: number; w: number; h: number };
-type Cast = { m: number; spot: Spot };
+type Cast = { m: number; spot: Spot; short: boolean };
 
 /** A turn's people but the one shown, all the places they pass through while it lasts, as cells of the film. */
 const decoded = new Map<string, Uint32Array>();
@@ -573,6 +594,7 @@ const make = (look: J6) => ({
 		// the sun and those under the ceiling's slot)
 		focus: FOCUS,
 		upright: MAP,
+		uprightFocus: UP_FOCUS,
 		ink: OPEN_J3_INK,
 		film: { box: [0, 400 / 1080, 1, 680 / 1080], matte: 0 }
 	},
@@ -622,7 +644,7 @@ const make = (look: J6) => ({
 		/** From the wide photograph (0..1) to the canvas (CSS px), as FilmScene crops it. */
 		const lens = (cssW: number, cssH: number, up: boolean) => {
 			const map = up ? MAP : [0, 0, 1, 1];
-			const [fx, fy] = up ? [0.5, 0.5] : FOCUS;
+			const [fx, fy] = up ? UP_FOCUS : FOCUS;
 			const ac = cssW / cssH;
 			const ai = (16 / 9) * (map[2] / map[3]);
 			const [zw, zh] = ac > ai ? [1, ai / ac] : [ac / ai, 1];
@@ -645,7 +667,7 @@ const make = (look: J6) => ({
 		};
 		/** Where a person's words stand for the whole of a turn, or null: the frame does not show the person whole, or
 		 *  has nowhere for the words that is off everyone else, the person, the page's words and its panel. */
-		const spotOf = (k: number, m: number, cssW: number, cssH: number, up: boolean, off: Box[], f: Fonts): Spot | null => {
+		const spotOf = (k: number, m: number, cssW: number, cssH: number, up: boolean, off: Box[], f: Fonts, short: boolean): Spot | null => {
 			const l = lens(cssW, cssH, up);
 			const t = TURNS[k];
 			const n = 9;
@@ -657,7 +679,7 @@ const make = (look: J6) => ({
 			}
 			const hearts = path.map((b) => heart(b, l));
 			const say = sayOf(m, k)[lang];
-			const [w, h] = sizeOf(look, say, f);
+			const [w, h] = sizeOf(look, say, f, lang, short);
 			const sum = busyOf(k, m);
 			const m0 = up ? 14 : 22;
 			const top = up ? 66 : 84;
@@ -710,10 +732,11 @@ const make = (look: J6) => ({
 		/** Who takes a turn at this size. */
 		const settle = (k: number, cssW: number, cssH: number, up: boolean, off: Box[]): Cast | null => {
 			const f = fonts();
-			for (const m of TURNS[k].who) {
-				const spot = spotOf(k, m, cssW, cssH, up, off, f);
-				if (spot) return { m, spot };
-			}
+			for (const short of look === 'j6b' ? [false, true] : [false])
+				for (const m of TURNS[k].who) {
+					const spot = spotOf(k, m, cssW, cssH, up, off, f, short);
+					if (spot) return { m, spot, short };
+				}
 			return null;
 		};
 		const toward = (v: number, to: number, by: number) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), by);
@@ -825,7 +848,7 @@ const make = (look: J6) => ({
 					painted = mark;
 					const [cw, ch] = [Math.round(s.w * ratio), Math.round(s.h * ratio)];
 					const exact = typeof PEOPLE[MARKS[now.m].who].met === 'number' ? voteAt(MARKS[now.m].who, step) : v;
-					words.paint(cw, ch, (c) => drawWords(c, look, sayOf(now.m, said.turn)[lang], exact, lang, ratio, s.w, s.h, fonts()));
+					words.paint(cw, ch, (c) => drawWords(c, look, sayOf(now.m, said.turn)[lang], exact, lang, ratio, s.w, s.h, fonts(), now.short));
 				}
 			},
 			reading(l: Lang): Reading {

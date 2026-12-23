@@ -134,7 +134,7 @@ type Way = {
 	readonly ink?: { l: number; c: number; h: number };
 	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
 	/** A way with a photograph of its own: its files' stem, framing, colour and film. */
-	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'ink' | 'film'>;
+	readonly own?: Pick<Scene, 'stem' | 'focus' | 'upright' | 'uprightFocus' | 'ink' | 'film'>;
 };
 const INK = { l: 0.62, c: 0.19, h: 30 };
 const FOCUS: [number, number] = [0.4, 0.74];
@@ -333,6 +333,9 @@ export const open: Scene = {
 	},
 	get upright() {
 		return way().own?.upright ?? UPRIGHT;
+	},
+	get uprightFocus() {
+		return way().own?.uprightFocus;
 	},
 	// way c lays one pale tint on the units, and its reading and light take that colour too
 	get ink() {
