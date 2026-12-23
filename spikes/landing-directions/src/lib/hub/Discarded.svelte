@@ -65,9 +65,9 @@
 					<span class="aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-muted">{@render thumb(r)}</span>
 				{/if}
 				<span class="grid min-w-0 flex-1 gap-0.5">
-					<span class="line-clamp-2 text-sm leading-snug font-medium" title={r.title}>{r.title}</span>
+					<span class="text-sm leading-snug font-medium text-pretty break-keep">{r.title}</span>
 					<!-- (the phone has no room for the day beside the title) -->
-					<span class="truncate text-xs text-muted-foreground">{#if dayOf(r.at)}<span class="tabular-nums sm:hidden">{`${dayOf(r.at)} · `}</span>{/if}{r.sub}</span>
+					<span class="text-xs text-pretty break-keep text-muted-foreground">{#if dayOf(r.at)}<span class="sm:hidden">{`${dayOf(r.at)} · `}</span>{/if}{r.sub}</span>
 				</span>
 				{#if dayOf(r.at)}<span class="shrink-0 text-xs text-muted-foreground tabular-nums max-sm:hidden">{dayOf(r.at)}</span>{/if}
 				<Button variant="outline" size="sm" class="shrink-0" data-restore={r.id} disabled={!ready} onclick={() => restore(r.id, i)}><Undo2 />되살리기</Button>

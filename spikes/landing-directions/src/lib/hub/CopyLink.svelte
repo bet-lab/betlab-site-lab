@@ -1,7 +1,8 @@
 <script lang="ts">
 	// Copies what a thing is called and the address that opens it, on one line, to paste into a conversation: "B4-2 —
 	// https://…". One part wherever the hub names something (a number, a study, a term, a site, an effect, a canvas): as a
-	// button in words, or as the number itself. It says how it went where it was pressed, and nowhere else.
+	// button in words, as the number itself, or as a sign alone where many stand together (a card each). It says how it
+	// went where it was pressed, and nowhere else.
 	import Check from '@lucide/svelte/icons/check';
 	import Copy from '@lucide/svelte/icons/copy';
 	import { copy } from '#lib/board/ui.svelte.js';
@@ -13,8 +14,8 @@
 		name: string;
 		/** Where it opens, from the page it stands on ('?v=library&sel=…'). */
 		href: string;
-		/** The number itself to press ('chip'), or a button that says what it does. */
-		look?: 'button' | 'chip';
+		/** The number itself to press ('chip'), the sign alone ('icon'), or a button that says what it does. */
+		look?: 'button' | 'chip' | 'icon';
 		/** Another line under it (a canvas's file, for an agent to open). */
 		more?: string;
 		class?: string;
@@ -24,6 +25,11 @@
 
 	let went = $state<'' | 'done' | 'failed'>('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	const looks = {
+		button: 'h-7 gap-1 px-2 text-xs text-muted-foreground',
+		chip: 'h-7 gap-1 px-2 text-sm font-semibold tabular-nums',
+		icon: 'size-7 p-0 text-muted-foreground'
+	};
 	// What was said was of the one shown then.
 	$effect(() => {
 		void [name, href];
@@ -46,8 +52,8 @@
 	<Button
 		variant={look === 'chip' ? 'secondary' : 'ghost'}
 		size="sm"
-		class={look === 'chip' ? 'h-7 gap-1 px-2 text-sm font-semibold tabular-nums' : 'h-7 gap-1 px-2 text-xs text-muted-foreground'}
-		title={look === 'chip' ? '이름과 주소 복사' : undefined}
+		class={looks[look]}
+		title={look === 'button' ? undefined : '이름과 주소 복사'}
 		aria-label="{name} 주소 복사"
 		onclick={press}
 		data-copy-link

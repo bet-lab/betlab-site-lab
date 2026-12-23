@@ -215,7 +215,7 @@
 							<p class="leading-relaxed text-pretty text-muted-foreground"><span class="font-medium text-foreground">betlab에서라면</span> {e.use}</p>
 							<div class="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
 								{@render out(e.url, e.name)}
-								<CopyLink name={`${e.n} ${e.title}`} href="?v=effects#e{e.n}" class="-mr-2" />
+								<CopyLink look="icon" name={`${e.n} ${e.title}`} href="?v=effects#e{e.n}" class="-mr-1.5" />
 							</div>
 						</div>
 						<Rating board={store} {id} name={`${e.n} ${e.title}`} hints={false}>

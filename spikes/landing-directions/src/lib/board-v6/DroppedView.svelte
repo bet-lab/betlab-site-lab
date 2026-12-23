@@ -35,7 +35,8 @@
 	// (hub/Discarded.svelte), as on the reference pages.
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import { ROOT } from '../board-v2/model.js';
-	import { elementById, thumbOf } from '../board/studies.js';
+	import { studyName } from '../board/families.js';
+	import { elementById, project, thumbOf } from '../board/studies.js';
 
 	let { board }: { board: BoardStore } = $props();
 
@@ -48,14 +49,11 @@
 				s.following ? `요소 ${s.following}개가 함께 빠짐` : '',
 				s.alone ? `따로 버린 요소 ${s.alone}개` : ''
 			];
-			return { id: s.slug, title: `${st?.label ?? s.slug} ${st?.nameKo ?? ''}`.trim(), sub: parts.filter(Boolean).join(' · '), at: board.item(s.slug).bt };
+			return { id: s.slug, title: studyName(project, s.slug), sub: parts.filter(Boolean).join(' · '), at: board.item(s.slug).bt };
 		})
 	);
 	const elementRows = $derived<DiscardedRow[]>(
-		d.elements.map((e) => {
-			const st = studyBySlug.get(e.study);
-			return { id: e.id, title: `${e.handle} ${e.title}`, sub: `${st?.label ?? e.study} ${st?.nameKo ?? ''}`.trim(), at: board.item(e.id).bt };
-		})
+		d.elements.map((e) => ({ id: e.id, title: `${e.handle} ${e.title}`, sub: studyName(project, e.study), at: board.item(e.id).bt }))
 	);
 	const ready = $derived(board.known);
 	const restore = (id: string) => board.send({ op: 'item', id, patch: { bucket: null } });

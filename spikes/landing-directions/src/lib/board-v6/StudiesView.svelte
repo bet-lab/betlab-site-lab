@@ -7,7 +7,6 @@
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import { cn } from '#lib/utils.js';
@@ -87,9 +86,15 @@
 	let noneLine = $state<HTMLElement>();
 	passOn(() => none, () => noneLine, () => (searchEl ?? grid?.querySelector<HTMLElement>('[data-cell][tabindex="0"]'))?.focus());
 	const searching = $derived(phone && (searchOpen || q !== ''));
+	let findButton = $state<HTMLElement | null>(null);
 	function search() {
 		searchOpen = true;
 		void tick().then(() => searchEl?.focus());
+	}
+	function closeFind() {
+		q = '';
+		searchOpen = false;
+		void tick().then(() => findButton?.focus());
 	}
 	const kinds = $derived(
 		[['', '모두'], ...buckets.filter((b) => b !== 'drop').map((b) => [b, bucketKo[b]]), ['none', unsortedKo]]
@@ -349,7 +354,7 @@
 		<div class="min-w-0 px-4 pb-4 max-md:px-3">
 			<div class="flex min-h-10 items-center gap-x-4">
 				{#if searching}
-					<Input bind:ref={searchEl} bind:value={q} type="search" placeholder="시안 찾기" aria-label="시안 찾기" class="h-8 flex-1 text-[13px]" onblur={() => (searchOpen = false)} />
+					<FindField bind:q bind:el={searchEl} label="시안 찾기" class="flex-1" onblur={() => (searchOpen = false)} onclose={closeFind} />
 				{:else}
 					<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 text-[13px]" role="group" aria-label="분류로 보기">
 						{#each kinds as k (k.id)}
@@ -369,7 +374,7 @@
 						{/each}
 					</div>
 					{#if phone}
-						<Button variant="ghost" size="icon" class="size-9 shrink-0 self-start" aria-label="시안 찾기" onclick={search}><Search /></Button>
+						<Button bind:ref={findButton} variant="ghost" size="icon" class="size-9 shrink-0 self-start" aria-label="시안 찾기" onclick={search}><Search /></Button>
 					{:else}
 						<FindField bind:q bind:el={searchEl} label="시안 찾기" class="my-1 shrink-0 self-start" />
 					{/if}

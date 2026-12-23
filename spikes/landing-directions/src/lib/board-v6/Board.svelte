@@ -45,7 +45,6 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
-	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
@@ -1194,6 +1193,12 @@
 	const groupLabel = $derived(groupings.find(([id]) => id === group)?.[1] ?? '');
 	const sortLabel = $derived(sorts.find(([id]) => id === sort)?.[1] ?? '');
 	const searching = $derived(searchOpen || q !== '');
+	let findButton = $state<HTMLElement | null>(null);
+	function closeFind() {
+		q = '';
+		searchOpen = false;
+		void tick().then(() => findButton?.focus());
+	}
 	/** What the tab shows is still to be read (스펙 and 용어 사전 show nothing of the board's). */
 	const reading = $derived(board.awaited && view !== 'specs' && view !== 'terms');
 </script>
@@ -1346,12 +1351,12 @@
 					{@render viewToggle()}
 					{#if phone}
 						{#if searching}
-							<Input bind:ref={searchEl} bind:value={q} type="search" placeholder="요소 찾기" aria-label="요소 찾기" class="h-8 flex-1 text-[13px]" onblur={() => (searchOpen = false)} />
+							<FindField bind:q bind:el={searchEl} label="요소 찾기" class="flex-1" onblur={() => (searchOpen = false)} onclose={closeFind} />
 						{:else}
 							<Tooltip.Root>
 								<Tooltip.Trigger>
 									{#snippet child({ props })}
-										<Button {...props} variant="ghost" size="icon" class="size-9" aria-label="요소 찾기" onclick={() => { searchOpen = true; void tick().then(() => searchEl?.focus()); }}><Search /></Button>
+										<Button {...props} bind:ref={findButton} variant="ghost" size="icon" class="size-9" aria-label="요소 찾기" onclick={() => { searchOpen = true; void tick().then(() => searchEl?.focus()); }}><Search /></Button>
 									{/snippet}
 								</Tooltip.Trigger>
 								<Tooltip.Content>요소 찾기</Tooltip.Content>

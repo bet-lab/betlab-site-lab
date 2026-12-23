@@ -288,8 +288,8 @@
 	] as const;
 </script>
 
-{#snippet copyTerm(t: Term, className = '')}
-	<CopyLink name="{t.ko}({short(t)})" href="?v=terms&term={encodeURIComponent(t.id)}" class={className} />
+{#snippet copyTerm(t: Term, look: 'button' | 'icon' = 'button', className = '')}
+	<CopyLink {look} name="{t.ko}({short(t)})" href="?v=terms&term={encodeURIComponent(t.id)}" class={className} />
 {/snippet}
 
 {#snippet chip(id: string)}
@@ -671,7 +671,7 @@
 													<span class="text-[16px] font-semibold">{t.ko}</span>
 													<span class="text-[13px] text-muted-foreground">{t.en}</span>
 												</div>
-												{@render copyTerm(t, '-mt-0.5 -mr-1.5 ml-auto shrink-0 justify-end')}
+												{@render copyTerm(t, 'icon', '-mt-0.5 -mr-1.5 ml-auto shrink-0 justify-end')}
 											</div>
 											<p class="text-[13px] leading-relaxed">{t.def}</p>
 											{#if t.aka?.length}

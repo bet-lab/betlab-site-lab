@@ -140,6 +140,22 @@ export function lookTests(engine) {
 			await page.locator('li').getByText('입자 시스템', { exact: true }).first().waitFor();
 		});
 
+		it('찾기: on a phone the field ends with a button that empties it and gives the row back', async ({ go }) => {
+			const page = await go('?v=library');
+			await page.setViewportSize({ width: 390, height: 844 });
+			for (const what of ['요소', '시안']) {
+				await page.getByRole('tab', { name: new RegExp(`^${what}`) }).click();
+				const button = page.getByRole('button', { name: `${what} 찾기` });
+				await button.click();
+				await find(page, what).fill('다발');
+				await until('it is looked for', async () => (await at(page, 'q')) === '다발');
+				await page.getByRole('button', { name: '찾기 닫기' }).click();
+				await find(page, what).waitFor({ state: 'detached' });
+				await until('nothing is looked for', async () => (await at(page, 'q')) === null);
+				await until('the keyboard is back where it came from', () => button.evaluate((x) => x === document.activeElement));
+			}
+		});
+
 		// --- A name and its address ---
 		it('복사: a number, a study and a term, each with the address that opens it', async ({ go, context, server }) => {
 			const page = await context.newPage();
@@ -154,6 +170,18 @@ export function lookTests(engine) {
 			await copies(page, page.locator('[data-study-panel] [data-copy-link]').first(), `E1 v2 점이 하는 일 — ${board}?v=studies&s=e1-points-v2`);
 			await go('?v=terms', page);
 			await copies(page, page.getByRole('button', { name: /^스크롤리텔링.* 주소 복사$/ }), `스크롤리텔링(Scrollytelling) — ${board}?v=terms&term=scrollytelling`);
+		});
+
+		it('버린 것: a study has the name of its tab, and no line is cut on a phone', async ({ go, server }) => {
+			for (const id of ['e1-points-v2', 'e2-film', 'r5-emblems-v5', 'e3-strata:1']) await put(server, id, { bucket: 'drop' });
+			const page = await go('?v=dropped');
+			const rows = page.locator('[data-dropped-view] li');
+			await rows.filter({ hasText: 'E1 v2 점이 하는 일' }).waitFor();
+			assert.match(await rows.last().innerText(), /^E3-1 .+\nE3 사진의 층/);
+			for (const [width, height] of [[1440, 900], [870, 810], [390, 844]]) {
+				await page.setViewportSize({ width, height });
+				assert.deepEqual(await rows.evaluateAll((l) => l.flatMap((li) => [...li.querySelectorAll('span')].filter((x) => x.innerText && (x.scrollWidth > x.clientWidth + 1 || getComputedStyle(x).textOverflow === 'ellipsis') && getComputedStyle(x).display !== 'inline').map((x) => x.innerText))), []);
+			}
 		});
 
 		it('복사: in the live view and 하나씩 too, where the copied address opens the element', async ({ go, context }) => {
