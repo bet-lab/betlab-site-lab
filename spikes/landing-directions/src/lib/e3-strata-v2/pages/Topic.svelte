@@ -454,12 +454,12 @@
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
 		}
 	}
-	@media (min-width: 680px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+	@media (min-width: 680px) and (min-height: 901px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 901px) and (max-aspect-ratio: 7/5) {
 		.opening {
 			--fb: 324px;
 		}
 	}
-	@media (min-width: 860px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+	@media (min-width: 860px) and (min-height: 901px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 901px) and (max-aspect-ratio: 7/5) {
 		.opening {
 			--fb: 292px;
 		}

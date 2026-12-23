@@ -48,9 +48,9 @@ const CARRIED: readonly string[] = [...TRIALS, 'panel', 'tone', 'box'];
 export const withTrials = (lang: Lang, path: string, search: string) => {
 	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
 	const q = new URLSearchParams(own);
-	// (the same name twice in an address: the pages read the first, and so do the links)
-	const asked = new URLSearchParams(search);
-	for (const k of CARRIED) if (asked.has(k)) q.set(k, asked.get(k)!);
+	// in the order the address has them, so that a link to the page that is open is its address letter for letter (the
+	// same name twice in an address: the pages read the first, and so do the links)
+	for (const [k, v] of new URLSearchParams(search)) if (CARRIED.includes(k) && !q.has(k)) q.set(k, v);
 	const s = q.toString();
 	return addressOf(lang, page) + (s ? `?${s}` : '') + part;
 };
