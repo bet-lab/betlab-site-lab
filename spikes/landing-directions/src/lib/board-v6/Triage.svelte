@@ -197,7 +197,7 @@
 					onescape={onexit}
 				/>
 			</div>
-			<aside bind:this={panel} class="grid min-h-0 content-start gap-3 overflow-y-auto overscroll-contain border-l p-3 max-md:border-t max-md:border-l-0" data-note-host aria-label="{el.handle} 판정">
+			<aside bind:this={panel} class="grid min-h-0 content-start gap-3 overflow-y-auto overscroll-contain border-l p-3 outline-none max-md:border-t max-md:border-l-0" tabindex="-1" data-note-host aria-label="{el.handle} 판정">
 				<div class="flex items-start gap-2">
 					<span class="rounded-md bg-secondary px-2 py-0.5 text-sm font-semibold tabular-nums" data-handle>{el.handle}</span>
 					<h2 class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</h2>
@@ -213,6 +213,7 @@
 					onbucket={() => {
 						if (advance) onjump(index + 1);
 					}}
+					onleave={() => panel?.focus({ preventScroll: true })}
 				/>
 				<Button
 					variant={inBasket ? 'secondary' : 'outline'}

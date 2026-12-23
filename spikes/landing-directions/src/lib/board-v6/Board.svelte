@@ -55,7 +55,7 @@
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
 	import type { Bucket } from '#lib/board/types.js';
-	import { copy, loadBasket, toggleBasket, ui, useBasketKey } from '#lib/board/ui.svelte.js';
+	import { copy, loadBasket, loadRequestText, toggleBasket, ui, useBasketKey, useRequestKey } from '#lib/board/ui.svelte.js';
 	import { hasSpec } from '#lib/specs-draft/has.js';
 	import { ROOT, commandOf, neighbour, type Cmd } from '#lib/board-v2/model.js';
 	import FacetList from '#lib/board-v4/FacetList.svelte';
@@ -102,6 +102,7 @@
 	// svelte-ignore state_referenced_locally
 	const { storage, tabs: has, seed } = project;
 	useBasketKey(storage.basket);
+	useRequestKey(`${storage.prefix}-request`);
 	/** A tab this project has the material for (요소 needs elements; 비교 and 스펙 their own). */
 	const hasView = (v: V5View) =>
 		v === 'library' || v === 'triage' ? has.elements : v === 'compare' ? has.compare : v === 'specs' || v === 'terms' ? has.specs : true;
@@ -168,6 +169,19 @@
 	let anchor = $state('');
 	/** The live view: the list ← → move through, where it starts, optionally a position and play. */
 	let viewer = $state<{ list: string[]; startId: string; startAt?: number; autoplay?: boolean } | null>(null);
+	/** False while the live view is closing (it leaves once its closing has been drawn). */
+	let viewerOpen = $state(false);
+	type ViewerStep = NonNullable<App.PageState['viewer']>;
+	/** The history step the live view stands on: the address of the step under it (its own is the same, unless the
+	 * selection changed meanwhile), how it was opened, and the step being written. */
+	let viewerStep: { under: string; state: ViewerStep; pushed: Promise<void> } | null = null;
+	/** The step is being taken back after Esc or 닫기: settles once it has gone. */
+	let leaving: Promise<void> | null = null;
+	let left = () => {};
+	/** The last move in the history closed the live view: the grid's kept selection is not put back over what changed in it. */
+	let closedByStep = false;
+	/** Counts those moves: the step under the live view takes the address as it is now. */
+	let stepsClosed = $state(0);
 	let showHowTo = $state(false);
 	let showRequests = $state(false);
 	let requestsMounted = $state(false);
@@ -226,10 +240,24 @@
 			// Back or Forward the browser made is the person's step (a page can send this event itself).
 			if (e.isTrusted) board.cancelDeferredNavigation();
 			if (location.pathname !== boardPath) return;
+			closedByStep = false;
+			if (viewerStep && e.isTrusted) {
+				const { under } = viewerStep;
+				viewerStep = null;
+				viewerOpen = false;
+				left();
+				// Back to the board the live view was opened over: it is as it was left, with what was decided meanwhile.
+				if (location.search === under) {
+					closedByStep = true;
+					written = location.search;
+					stepsClosed += 1;
+					return;
+				}
+			}
 			const at = new URLSearchParams(location.search);
 			written = location.search;
 			specPlace = { s: at.get('s') ?? '', term: at.get('term') ?? '' };
-			// No ?v= is the 시안 tab: the board leaves it out when writing.
+			// (an address the board wrote before it named the 시안 tab has no ?v=)
 			const back = readV5(at, 'studies');
 			writtenView = hasView(back.view) ? back.view : 'studies';
 			choice = back.choice;
@@ -255,8 +283,9 @@
 			if (view === 'library') sel = [fromUrl.sel];
 		}
 		loadBasket();
+		loadRequestText();
 		ready = true;
-		void board.start();
+		void board.start().then(() => showNamed(fromUrl.sel));
 		return () => {
 			phoneMedia.removeEventListener('change', layout);
 			removeEventListener('popstate', onpop);
@@ -370,6 +399,7 @@
 	const current = $derived(queue[triIndex]);
 
 	$effect(() => {
+		void stepsClosed;
 		const qs = writeV5({
 			view,
 			choice,
@@ -383,7 +413,7 @@
 		const sp = new URLSearchParams(qs.slice(1));
 		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', specPlace.s);
 		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
-		const next = sp.size ? `?${sp.toString().replace(/%2C/g, ',')}` : '';
+		const next = `?${sp.toString().replace(/%2C/g, ',')}`;
 		const push = pushFrom;
 		pushFrom = '';
 		const tabStep = writtenView !== '' && view !== writtenView;
@@ -405,9 +435,13 @@
 					} else {
 						entryFrom = '';
 						entryDepth = 0;
-						pushState(next || location.pathname, {});
+						pushState(next, {});
 					}
-				} else replaceState(next || location.pathname, entryFrom ? { specFrom: entryFrom, specDepth: entryDepth } : {});
+				} else
+					replaceState(next, {
+						...(entryFrom ? { specFrom: entryFrom, specDepth: entryDepth } : {}),
+						...(viewerStep ? { viewer: viewerStep.state } : {})
+					});
 			});
 		writtenView = view;
 		written = next;
@@ -463,6 +497,16 @@
 		t.focus({ preventScroll: true });
 		t.scrollIntoView({ block: 'nearest' });
 	}
+	/** An address that names an element: its tile is brought into view once, when the board has first been read (not one a
+	 * filter or a folded group hides, nor when the page has been scrolled meanwhile). The keyboard stays where it is. */
+	async function showNamed(id: string) {
+		await tick();
+		if (view !== 'library' || !order.includes(id) || sel[0] !== id || window.scrollY > 0) return;
+		// (instead of the tab's own way back to its top)
+		scrollJob += 1;
+		restoring = '';
+		gridEl?.querySelector(`[data-tile="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' });
+	}
 	function range(a: string, b: string) {
 		const i = order.indexOf(a);
 		const j = order.indexOf(b);
@@ -478,7 +522,7 @@
 		id: 'board-grid-selection',
 		capture: () => multi || sel.length > 1 ? { ids: [...sel], active, anchor, multi } : null,
 		restore: (saved) => {
-			if (!saved || new URLSearchParams(location.search).get('v') !== 'library') return;
+			if (!saved || closedByStep || new URLSearchParams(location.search).get('v') !== 'library') return;
 			sel = saved.ids.filter((id) => elementById.has(id));
 			active = elementById.has(saved.active) ? saved.active : '';
 			anchor = elementById.has(saved.anchor) ? saved.anchor : '';
@@ -791,20 +835,70 @@
 	}
 
 	// Live view
-	function openViewer(id: string) {
-		// ← → in the live view pass over what is discarded (unless it is the one opened).
+	/** What ← → move through: for a pin the study's elements; else the grid as it is drawn, if what opens is in it; else
+	 * the study's (흐름 보기) or every element. */
+	function viewerList({ startId: id, study, autoplay }: ViewerStep) {
+		const own = study ? orderedElements(elementById.get(id)?.study ?? '').map((e) => e.id) : [];
+		if (view === 'library' && (study ? autoplay && own.every((x) => order.includes(x)) : order.includes(id))) return order;
+		if (study) return own;
+		// They pass over what is discarded (unless it is the one opened).
 		const rest = liveEls.map((e) => e.id);
-		const list = view === 'library' && order.includes(id) ? order : rest.includes(id) ? rest : boardElements.map((e) => e.id);
-		viewer = { list, startId: id };
+		return rest.includes(id) ? rest : boardElements.map((e) => e.id);
 	}
+	/** Opens the live view on a history step of its own, so Back closes it. One opened over another (a request's chip)
+	 * takes that one's step. */
+	async function show(state: ViewerStep) {
+		// (one just closed still has its step: this one's goes in its place)
+		while (leaving) await leaving;
+		viewer = { list: viewerList(state), ...state };
+		viewerOpen = true;
+		const next = { ...page.state, viewer: state };
+		if (viewerStep) {
+			viewerStep.state = state;
+			void replaceState(written, next);
+		} else viewerStep = { under: written, state, pushed: pushState(written, next) };
+	}
+	/** Esc or 닫기: the step goes with the live view, so the next Back goes where it went before. */
+	function shut() {
+		viewerOpen = false;
+		const step = viewerStep;
+		if (!step || leaving) return;
+		leaving = (async () => {
+			const gone = new Promise<void>((done) => (left = done));
+			await step.pushed;
+			// (Back pressed meanwhile has taken it already)
+			if (viewerStep === step) {
+				// By name where the browser can: places followed inside the study stand on this step, and going back by one
+				// would only undo the last of them.
+				const nav = window.navigation as Navigation | undefined;
+				const under = nav?.entries()?.[(nav.currentEntry?.index ?? 0) - 1];
+				if (nav && under) {
+					const { committed, finished } = nav.traverseTo(under.key);
+					for (const p of [committed, finished]) p?.catch(() => {});
+				} else history.back();
+				await Promise.race([gone, new Promise((done) => setTimeout(done, 1000))]);
+			}
+			leaving = null;
+		})();
+	}
+	// Forward onto a live view's step opens it again as it was opened.
+	$effect(() => {
+		const state = page.state.viewer;
+		if (!state || !ready) return;
+		untrack(() => {
+			if (viewerStep || leaving || !elementById.has(state.startId)) return;
+			viewer = { list: viewerList(state), ...state };
+			viewerOpen = true;
+			viewerStep = { under: location.search, state, pushed: Promise.resolve() };
+		});
+	});
+	const openViewer = (id: string) => void show({ startId: id });
 	/** A study's elements in scroll order. */
 	const orderedElements = (slug: string) => [...elementsOf(slug)].sort((a, b) => a.at - b.at);
 	/** "전체 재생" / "흐름 보기": the study live from the top, playing (not with reduced motion). */
 	function playStudy(slug: string) {
 		const els = orderedElements(slug);
-		if (!els.length) return;
-		const list = view === 'library' && els.every((e) => order.includes(e.id)) ? order : els.map((e) => e.id);
-		viewer = { list, startId: els[0].id, startAt: 0, autoplay: true };
+		if (els.length) void show({ startId: els[0].id, startAt: 0, autoplay: true, study: true });
 	}
 	/** A pinned moment from a request: the study at that position. */
 	function openPin(target: string) {
@@ -815,9 +909,11 @@
 		showRequests = false;
 		const startAt = p.pos;
 		const start = currentAt(flowOf(p.slug, false), startAt) ?? els[0];
-		viewer = { list: els.map((e) => e.id), startId: start.id, startAt };
+		void show({ startId: start.id, startAt, study: true });
 	}
 	async function closeViewer(lastId: string) {
+		// (another was opened as this one closed)
+		if (viewerOpen) return;
 		const id = lastId;
 		viewer = null;
 		if (view === 'library' && id) {
@@ -1126,10 +1222,12 @@
 			{#if board.error}<p class="border-t bg-destructive/10 px-4 py-1 text-xs text-destructive" role="alert">{board.error}</p>{/if}
 		</header>
 
+		<!-- Every tab's content, once for the board (a box of its own would change how the tabs fill the window). -->
+		<main class="contents">
 		<Tabs.Content value="library" class="m-0 min-h-0">
 			{#if view === 'library'}
 			<div class={cn('grid items-start', inspecting && !phone ? 'grid-cols-[minmax(0,1fr)_360px]' : 'grid-cols-1')}>
-				<main class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
+				<div class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
 					{#if shown.length === 0}
 						<div class="mt-6 grid justify-items-center gap-2 rounded-lg border border-dashed py-12 text-center">
 							<p class="text-sm font-medium">조건에 맞는 요소가 없다</p>
@@ -1218,7 +1316,7 @@
 							{/if}
 						</div>
 					{/if}
-				</main>
+				</div>
 				{#if inspecting && !phone}
 					<aside class="sticky overflow-y-auto overscroll-contain border-l bg-card" style="top: var(--top-h); height: calc(100dvh - var(--top-h))" aria-label="고른 요소">
 						<Inspector
@@ -1233,6 +1331,7 @@
 							bulkLike={(v) => rate(sel, v)}
 							bulkBasket={() => basket(sel)}
 							onplaystudy={playStudy}
+							onleave={focusTile}
 						/>
 					</aside>
 				{/if}
@@ -1256,7 +1355,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} onopen={openViewer} onflow={playStudy} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests} covered={!!viewer} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
@@ -1280,6 +1379,7 @@
 		<Tabs.Content value="dropped" class="m-0">
 			{#if view === 'dropped'}<DroppedView {board} />{/if}
 		</Tabs.Content>
+		</main>
 	</Tabs.Root>
 
 	<!-- Phone: the inspector as a bottom sheet -->
@@ -1345,6 +1445,7 @@
 		{#key viewer}
 			<LiveViewer
 				{board}
+				bind:open={() => viewerOpen, (o) => { if (!o) shut(); }}
 				list={viewer.list}
 				startId={viewer.startId}
 				startAt={viewer.startAt}

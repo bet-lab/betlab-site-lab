@@ -18,7 +18,8 @@
 	import { parseTasteTarget, tasteHref } from '../taste-refs/target.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import type { BoardRequest } from '../board/types.js';
-	import { basketSnapshot, clearBasket, toggleBasket, ui } from '../board/ui.svelte.js';
+	import { localStamp } from '../board/when.js';
+	import { basketSnapshot, clearBasket, request, requestSent, setRequestText, toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
 
@@ -30,33 +31,27 @@
 	};
 	let { board, onopen, onopenpin }: Props = $props();
 
-	let text = $state('');
-	let sending = $state(false);
 	const statusKo: Record<BoardRequest['status'], string> = { open: '대기', doing: '진행 중', done: '완료' };
 	const list = $derived([...board.state.requests].reverse());
 	const confirmed = $derived(new Set(board.base.requests.map((r) => r.id)));
-	const canSend = $derived(!sending && (ui.basket.length > 0 || text.trim() !== ''));
+	const canSend = $derived(!request.sending && (ui.basket.length > 0 || request.text.trim() !== ''));
 
 	/** Send the current draft and remove only the text and targets that were acknowledged. */
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!canSend) return;
-		sending = true;
-		const submitted = text;
+		request.sending = true;
+		const submitted = request.text;
 		const basket = basketSnapshot();
 		const targets = basket.map((entry) => entry.id);
 		const ok = await board.send({ op: 'request.add', targets, text: submitted.trim() });
-		sending = false;
+		request.sending = false;
 		if (ok) {
-			if (text === submitted) text = '';
+			requestSent(submitted);
 			clearBasket(basket);
 			toast.success('보냈다', { description: '대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 단다.' });
 		}
 	}
-	const saveText = (rid: string) => (t: string) =>
-		board.base.requests.some((r) => r.id === rid)
-			? board.send({ op: 'request.set', id: rid, patch: { text: t } })
-			: ('gone' as const);
 	async function remove(rid: string) {
 		if (!confirm('이 요청을 지울까요?')) return;
 		if (await board.send({ op: 'request.remove', id: rid })) dropDraft(`request:${rid}`);
@@ -83,7 +78,7 @@
 			{/each}
 		</div>
 		<Textarea
-			bind:value={text}
+			bind:value={() => request.text, setRequestText}
 			rows={3}
 			maxlength={4000}
 			aria-label="요청 내용"
@@ -136,10 +131,10 @@
 								>
 							{/if}
 						{/each}
-						<time class="ml-auto text-xs text-muted-foreground tabular-nums" datetime={r.t}>{r.t.slice(5, 16).replace('T', ' ')}</time>
+						<time class="ml-auto text-xs text-muted-foreground tabular-nums" datetime={r.t}>{localStamp(r.t).slice(5)}</time>
 					</div>
 					{#if confirmed.has(r.id)}
-						<NoteArea value={r.text} draftKey="request:{r.id}" label="요청 {r.id} 내용" placeholder="요청 내용" onsave={saveText(r.id)} />
+						<NoteArea value={r.text} draftKey="request:{r.id}" label="요청 {r.id} 내용" placeholder="요청 내용" />
 						{#if r.reply}
 							<div class="rounded-md bg-muted px-2.5 py-2">
 								<p class="text-xs font-medium text-muted-foreground">Claude의 답</p>

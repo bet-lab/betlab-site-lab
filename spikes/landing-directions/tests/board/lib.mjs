@@ -1,0 +1,126 @@
+// What the board's tests share: a preview server of its own for each test (its own state folder and
+// port, on loopback), one browser per engine, and waiting for a condition.
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import playwright from 'playwright';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const serve = path.resolve(here, '../../serve/serve.mjs');
+const { BOARD_TEST_BUILD: build, BOARD_TEST_WORK: work } = process.env;
+if (!build || !work) throw new Error('run these with: pnpm test:board');
+
+export const BOARD = '/sites/betlab/board/';
+const API = '/sites/betlab/api/board';
+/** Studies with a recording in the tests (the first cards of the 시안 tab). */
+export const RECORDED = ['e1-points', 'e1-points-v2', 'e1-points-v3'];
+
+export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/** Asks until the answer is truthy, and gives it; fails with what it last was. */
+export async function until(what, ask, ms = 8000) {
+	const end = Date.now() + ms;
+	let last;
+	do {
+		last = await ask();
+		if (last) return last;
+		await sleep(40);
+	} while (Date.now() < end);
+	throw new Error(`not in ${ms} ms: ${what} (last: ${JSON.stringify(last)})`);
+}
+
+const freePort = () =>
+	new Promise((done, fail) => {
+		const s = net.createServer();
+		s.on('error', fail);
+		s.listen(0, '127.0.0.1', () => {
+			const { port } = s.address();
+			s.close(() => done(port));
+		});
+	});
+
+/** A folder of recordings the engine can play: Playwright's Chromium has no H.264, Safari's engine on a Mac no VP8. */
+function mediaFor(engine) {
+	const dir = path.join(work, `media-${engine}`);
+	const to = path.join(dir, 'sites/betlab/k/media');
+	fs.mkdirSync(to, { recursive: true });
+	const clip = engine === 'webkit' && process.platform === 'darwin' ? 'clip.mp4' : 'clip.webm';
+	for (const slug of RECORDED) {
+		fs.copyFileSync(path.join(here, 'fixtures', clip), path.join(to, `${slug}.mp4`));
+		fs.copyFileSync(path.join(here, 'fixtures/still.jpg'), path.join(to, `${slug}.jpg`));
+	}
+	return dir;
+}
+
+async function startServer(media) {
+	const port = await freePort();
+	const state = fs.mkdtempSync(path.join(work, 'state-'));
+	const base = `http://127.0.0.1:${port}`;
+	let child;
+	const up = async () => {
+		child = spawn(process.execPath, [serve, '--root', build, '--port', String(port), '--state', state, '--media', media], { stdio: 'ignore' });
+		await until('the server answers', () => fetch(`${base}/healthz`).then((r) => r.ok, () => false));
+	};
+	const down = async () => {
+		const gone = once(child, 'exit');
+		child.kill();
+		await gone;
+	};
+	await up();
+	return {
+		base,
+		up,
+		/** Away: what a page sends is lost, also what it sends as it closes (a route set on the page lets that through). */
+		down,
+		read: async () => (await fetch(base + API)).json(),
+		post: async (op) => {
+			const r = await fetch(base + API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
+			if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+			return r.json();
+		},
+		/** Takes what is sent to it, and answers only when it goes on. */
+		pause: () => child.kill('SIGSTOP'),
+		resume: () => child.kill('SIGCONT'),
+		stop: () => child.kill('SIGKILL')
+	};
+}
+
+/** A long plain page in place of a study in the live view: quick to draw, with a link to a place on itself. */
+const STUDY = `<!doctype html><meta charset="utf-8"><title>study</title>
+<body style="margin:0;height:900vh"><a href="#there" style="display:block;padding:40px">there</a><p id="there" style="margin-top:300vh">place</p>`;
+
+export function harness(engine) {
+	const media = mediaFor(engine);
+	let browser;
+	return {
+		open: async () => void (browser = await playwright[engine].launch()),
+		close: () => browser.close(),
+		/** Runs a test with its own server and browser context. */
+		with: (run, options = {}) => async () => {
+			const server = await startServer(media);
+			const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', ...options });
+			context.setDefaultTimeout(8000);
+			await context.route(/\/sites\/betlab\/[a-z0-9-]+\/$/, (route) =>
+				route.request().frame().parentFrame() ? route.fulfill({ contentType: 'text/html', body: STUDY }) : route.continue()
+			);
+			/** The board at a query, once it has read its state. */
+			const go = async (query = '', page) => {
+				page ??= await context.newPage();
+				const read = page.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'GET');
+				await page.goto(server.base + BOARD + query);
+				await read;
+				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *').first().waitFor();
+				return page;
+			};
+			try {
+				await run({ engine, context, server, go });
+			} finally {
+				await context.close();
+				server.stop();
+			}
+		}
+	};
+}

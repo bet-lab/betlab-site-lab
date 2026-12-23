@@ -24,6 +24,8 @@
 
 	type Props = {
 		board: BoardStore;
+		/** False closes it (the board's Back); it sets this itself on Esc and 닫기. */
+		open: boolean;
 		/** Element ids that ← → move through (and that the panel may follow to). */
 		list: string[];
 		startId: string;
@@ -36,9 +38,8 @@
 		onrequest?: () => void;
 		requestCount?: number;
 	};
-	let { board, list, startId, startAt, autoplay = false, onclose, onrequest, requestCount = 0 }: Props = $props();
+	let { board, open = $bindable(), list, startId, startAt, autoplay = false, onclose, onrequest, requestCount = 0 }: Props = $props();
 
-	let open = $state(true);
 	// The viewer is created anew (keyed) for each opening, so the start props are read once.
 	let curId = $state(untrack(() => startId));
 	let nav = $state<{ n: number; at?: number; play?: boolean }>(
