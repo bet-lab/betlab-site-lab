@@ -2,16 +2,18 @@
 // lawn, and then a vertical cut passes through it from the right and takes its front away, and the lawn before it.
 // What it leaves is the same building in section: rooms with their desks, a plant room in the basement, and beside
 // it boreholes going down into the ground. Then it runs. In winter warmth comes up the boreholes, through the heat
-// pump, and floor by floor into the rooms, while the ground round the boreholes cools; in summer the rooms are
-// cooled from the top down and their heat goes back into the ground, which warms slowly.
+// pump, and floor by floor into the rooms, while the ground round the boreholes cools and frost lies on the lawn; in
+// summer the frost goes, the rooms are cooled from the top down and their heat goes back into the ground, which
+// warms slowly.
 //
-// Nothing here is drawn over the photograph. The stage's own picture is the closed building; three plates hold the
-// same picture cut open, with its warm season and with its cool one (each equal to the others, px for px, where
-// nothing changes). This file decides where and when each of them shows: the cut's edge from the camera the
-// pictures were made to, the rooms and pipes from their places in the building, and the ground's temperature from
-// the heat its boreholes give and take (a line source each, summed).
+// Nothing here is drawn over the photograph. The stage's own picture is the closed building; the plates hold the same
+// picture cut open, with its warm season and with its cool one (each equal to the others, px for px, where nothing
+// changes), and, clear elsewhere, its pipes warm and its lawn and trees in winter. This file decides where and when
+// each of them shows: the cut's edge from the camera the pictures were made to, the rooms and pipes from their places
+// in the building, and the ground's temperature from the heat its boreholes give and take (a line source each, summed).
+// The year begins only when all of its plates are in: one missing would leave the others telling another season.
 import type { FrameId, MakePainter, View } from '../scenes.js';
-import { claimAI, ownsAI } from './ai-owner.js';
+import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 
 type Pair = readonly [number, number];
@@ -87,7 +89,7 @@ const HEADERS = [
 /** what the header holds beyond the last borehole, off the picture's left side */
 const BEYOND = [run([[-10.6, H1, 0], [-18, H1, 0]]), run([[-10.6, H2, 0], [-18, H2, 0]])];
 const TANK = [
-	run([[3.5, PUMP, -1.8], [3.5, -0.75, -1.8], [6.1, -0.75, -1.8], [6.1, BASE + 2.95, -1.8]]),
+	run([[3.5, PUMP, -1.8], [3.5, -0.68, -1.8], [6.1, -0.71, -1.8], [6.1, BASE + 2.95, -1.8]]),
 	run([[3.85, PUMP, -1.8], [3.85, -1.05, -1.8], [5.2, -1.05, -1.8], [5.2, BASE + 0.7, -1.8], [5.5, BASE + 0.7, -1.8]])
 ];
 const TO_RISER = [
@@ -102,7 +104,7 @@ const BRANCHES = FLOORS.map((k) =>
 const boresTo = (y: number) => HOLES.map((x) => [run([[x - 0.09, y, 0.03], [x - 0.09, H1, 0.03]]), run([[x + 0.09, y, 0.03], [x + 0.09, H2, 0.03]])]);
 const BORES: Record<FrameId, Run[][]> = { L: boresTo(-8.8), V: boresTo(-12.5) };
 /** what is seen of the section: the building and the ground beside it (the shade of what stands falls on nothing else) */
-const SECTION: readonly (readonly Pair[])[] = [quad(0, 19, -30, 10.9), [seen(-34, -0.1, 0), seen(80, -0.1, 0), seen(80, -30, 0), seen(-34, -30, 0)]];
+const SECTION: readonly (readonly Pair[])[] = [quad(0, 19, -0.1, 10.9), [seen(-34, -0.1, 0), seen(80, -0.1, 0), seen(80, -30, 0), seen(-34, -30, 0)]];
 
 // ---- the cut
 /** after the picture has come in whole, a moment of the plain building; then the cut passes; then a moment again */
@@ -113,22 +115,56 @@ const REST = 0.4;
 const SKEW = 0.3;
 /** the plates and the photograph are the same picture above this row */
 const TOP = 256;
+/** the row the highest thing on the building's roof reaches */
+const ROOF = 296;
+
+/** 0–1: how the turf tears along the cut (z), slowly another way as the cut moves on (x) */
+const hash = (i: number, j: number) => {
+	const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+	return v - Math.floor(v);
+};
+const grain = (x: number, z: number) => {
+	const [i, j] = [Math.floor(x), Math.floor(z)];
+	const [a, b] = [ease(x - i), ease(z - j)];
+	const at = (n: number) => hash(i, j + n) + (hash(i + 1, j + n) - hash(i, j + n)) * a;
+	return at(0) + (at(1) - at(0)) * b;
+};
+/** a line across the lawn, torn by a few cm */
+const turf = (x0: number, z0: number, x1: number, z1: number): Pair[] => {
+	const [p, q] = [seen(x0, 0, z0), seen(x1, 0, z1)];
+	const n = clamp(Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6), 1, 240);
+	return Array.from({ length: n + 1 }, (_, i) => {
+		const z = z0 + ((z1 - z0) * i) / n;
+		const x = x0 + ((x1 - x0) * i) / n;
+		return seen(x + (0.62 * grain(x * 0.45, z * 6) + 0.38 * grain(40 + x * 0.6, z * 17) - 0.5) * 0.085, 0, z);
+	});
+};
+
+/** the column of the building's far front corner */
+const SIDE = seen(19, 0, FRONT)[0];
+/** the cut across the lawn from the building's front to the viewer, down to well below the picture */
+const toViewer = (x: number) => turf(x, FRONT, x, EYE[2] - ((F * EYE[1]) / 2400 - (x - EYE[0]) * S) / C);
 
 /** The edge of what still stands, in the picture, when the cut has come to `u` along the section: down the front of
  *  the building (then down its side), out along the lawn to the viewer. Right of it the section shows. */
 const edgeAt = (u: number): Pair[] => {
 	const lean = SKEW * FRONT;
+	if (u - lean > 19) {
+		// before it reaches the building: only the lawn is cut, where the building does not hide it
+		const cut = turf(u, 0, u - lean, FRONT);
+		const i = Math.max(0, cut.findIndex(([x]) => x >= SIDE));
+		const top: Pair = i ? [SIDE, cut[i][1]] : seen(u, 0.16, 0);
+		return [[top[0], TOP], top, ...cut.slice(i), ...toViewer(u - lean)];
+	}
 	const [x, z] = u >= lean ? [u - lean, FRONT] : [0, clamp(u / SKEW, -1.6, FRONT)];
 	const foot = seen(x, 0, z);
 	const near = u - lean;
-	// down to well below the picture
-	const deep = (F * EYE[1]) / 2400;
 	return [
 		[foot[0], TOP],
 		foot,
 		...(u < 0 ? [seen(u, 0.16, 0)] : []),
-		...(u < lean ? [seen(near, 0, FRONT)] : []),
-		seen(near, 0, EYE[2] - (deep - (near - EYE[0]) * S) / C)
+		...(u < lean ? turf(Math.min(u, 0), Math.max(z, 0), near, FRONT) : []),
+		...toViewer(near)
 	];
 };
 
@@ -139,9 +175,11 @@ const COOLED = [1.7, 1.0, 0.3] as const;
 const ON = 0.9;
 /** the still (reduced motion): the middle of the first winter, every room warm */
 const STILL_T = 8.1;
+/** the water from the ground is only mild; what leaves the heat pump is warm: how much of the warm pipe shows */
+const MILD = 0.5;
 /** the heat drawn from the ground (winter) and put into it (summer): from … to. For the same load the ground takes
  *  more than it gives, as the heat pump's own work goes in with it: (1 + 1/4) to (1 − 1/4) at a COP of 4 */
-const TAKE = [0.8, 9.0] as const;
+const TAKE = [0.8, 9.6] as const;
 const GIVE = [4.3, 9.9] as const;
 
 type Fill = { run: Run; a: number; b: number; k: number };
@@ -155,6 +193,8 @@ type State = {
 	cool: number;
 	/** the stretches of pipe that are warm */
 	warm: Fill[];
+	/** the winter outside: frost on the lawn, the trees bare */
+	frost: number;
 };
 
 /** the year at t s after the building has opened */
@@ -166,7 +206,7 @@ const yearAt = (t: number, bores: readonly Run[][]): State => {
 		if (to - from > 0.001 && k > 0.004) for (const r of runs) warm.push({ run: r, a: from, b: to, k });
 	};
 	if (n % 2 === 0) {
-		const out = 1 - ease(span(a, 8.7, 10.1));
+		const out = MILD * (1 - ease(span(a, 9.4, 10.2)));
 		// up the boreholes, all at nearly the same time, along to the heat pump, to the tank, up the riser
 		bores.forEach((b, i) => add(b, 0, ease(span(a, 0.05 * (4 - i), 1.2 + 0.05 * (4 - i))), out));
 		add(HEADERS, 0, ease(span(a, 1.0, 2.0)), out);
@@ -176,10 +216,10 @@ const yearAt = (t: number, bores: readonly Run[][]): State => {
 		add(RISER, 0, span(a, 2.8, 4.6));
 		FLOORS.forEach((k) => add(BRANCHES[k], 0, ease(span(a, WARMED[k] - 0.5, WARMED[k] + 0.15))));
 		const on = (k: number, late: number) => ease(span(a, WARMED[k] + late, WARMED[k] + late + ON));
-		return { left: FLOORS.map((k) => on(k, 0)), right: FLOORS.map((k) => on(k, 0.12)), plant: ease(span(a, 1.7, 2.6)), store: ease(span(a, 2.1, 3.0)), cool: n > 0 || a > 8 ? 1 : 0, warm };
+		return { left: FLOORS.map((k) => on(k, 0)), right: FLOORS.map((k) => on(k, 0.12)), plant: ease(span(a, 1.7, 2.6)), store: ease(span(a, 2.1, 3.0)), cool: n > 0 || a > 8 ? 1 : 0, warm, frost: ease(span(a, 0, 2.2)) };
 	}
 	// the other way round: the rooms from the top down, then out along the header and down the boreholes
-	const out = 1 - ease(span(a, 9.0, 10.1));
+	const out = 1 - ease(span(a, 9.4, 10.2));
 	const down = (k: number, late: number) => 1 - ease(span(a, COOLED[k] + late, COOLED[k] + late + 1.1));
 	FLOORS.forEach((k) => add(BRANCHES[k], 0, 1 - ease(span(a, COOLED[k], COOLED[k] + 0.6))));
 	add(RISER, 0, 1 - span(a, 0.4, 2.5));
@@ -188,7 +228,7 @@ const yearAt = (t: number, bores: readonly Run[][]): State => {
 	add(HEADERS, 1 - ease(span(a, 3.0, 4.2)), 1, out);
 	add(BEYOND, 0, 1, out * ease(span(a, 4.1, 4.6)));
 	bores.forEach((b, i) => add(b, 1 - ease(span(a, 3.6 + 0.16 * i, 5.4 + 0.16 * i)), 1, out));
-	return { left: FLOORS.map((k) => down(k, 0)), right: FLOORS.map((k) => down(k, 0.12)), plant: 1 - ease(span(a, 2.5, 3.5)), store: 1 - ease(span(a, 2.2, 3.2)), cool: 1, warm };
+	return { left: FLOORS.map((k) => down(k, 0)), right: FLOORS.map((k) => down(k, 0.12)), plant: 1 - ease(span(a, 2.5, 3.5)), store: 1 - ease(span(a, 2.2, 3.2)), cool: 1, warm, frost: 1 - ease(span(a, 0, 2.4)) };
 };
 
 // ---- the ground: the temperature round a line that gives or takes heat, q/4πk · E1(r²/4αt), for each borehole and
@@ -198,13 +238,14 @@ const e1 = (z: number) =>
 	z < 1
 		? -Math.log(z) - 0.57721566 + z * (0.99999193 + z * (-0.24991055 + z * (0.05519968 + z * (-0.00976004 + z * 0.00107857))))
 		: (Math.exp(-z) / z) * ((z * (z + 2.334733) + 0.250621) / (z * (z + 3.330657) + 1.681534));
-/** the switchings so far: when, and by how much the heat into the ground changed. The last six seasons; the ones
- *  before them have spread out and cancel */
+/** the switchings so far: when, and by how much the heat into the ground changed. The last six seasons; what the
+ *  oldest of them left has spread out, and is let go little by little, so that nothing jumps when it drops out */
 const switched = (t: number) => {
 	const n = Math.floor(t / HALF);
 	const out: Pair[] = [];
 	for (let k = Math.max(0, n - 5); k <= n; k++) {
-		const [[a, b], q] = k % 2 ? [GIVE, 1.25 / 0.75] : [TAKE, -1];
+		const [[a, b], full] = k % 2 ? [GIVE, 1.25 / 0.75] : [TAKE, -1];
+		const q = n - k === 5 ? full * (1 - (t / HALF - n)) : full;
 		if (t > k * HALF + a) out.push([k * HALF + a, q]);
 		if (t > k * HALF + b) out.push([k * HALF + b, -q]);
 	}
@@ -224,14 +265,26 @@ const DEPTH = Array.from({ length: GY }, (_, j) =>
 	})
 );
 /** a temperature → how much of the season's plate shows */
-const shade = (q: number) => 0.86 * (1 - Math.exp(-Math.max(0, q - 0.12) / 3.4));
+const shade = (q: number) => 0.95 * (1 - Math.exp(-Math.max(0, q - 0.12) / 2.4));
 
 /** the scene goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
 const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
 /** the frames stopped for longer than this, s: the scene was left, and opens again when it is next seen */
 const GAP = 0.7;
 
-const canvas = () => (typeof document === 'undefined' ? null : document.createElement('canvas'));
+/** a canvas to work on, with its context; none, where the browser has no more to give */
+type Sheet = { c: HTMLCanvasElement; x: CanvasRenderingContext2D };
+const sheetOf = (w: number, h: number): Sheet | undefined => {
+	if (typeof document === 'undefined') return;
+	const c = document.createElement('canvas');
+	[c.width, c.height] = [w, h];
+	const x = c.getContext('2d');
+	return x ? { c, x } : undefined;
+};
+/** their memory given back, at once rather than when they are collected */
+const drop = (list: readonly Sheet[]) => {
+	for (const s of list) s.c.width = s.c.height = 1;
+};
 
 export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 	const me = claimAI(ctx.canvas);
@@ -243,6 +296,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 	let last = -1;
 	let calm = false;
 	let drawn = '';
+	/** 0–1: a painter that takes the scene over on its way (a turn of the screen) lets its pictures in over a moment */
+	let glow = clock > WAIT ? 0 : 1;
 	const again = () => {
 		drawn = '';
 		draw();
@@ -250,21 +305,25 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 	const open = makePlate(frame, 'renew-one', 'open', active, again);
 	const warm = makePlate(frame, 'renew-one', 'warm', active, again);
 	const cool = makePlate(frame, 'renew-one', 'cool', active, again);
+	const pipes = makePlate(frame, 'renew-one', 'pipe', active, again);
+	const frost = makePlate(frame, 'renew-one', 'frost', active, again);
 	const photo = stagePhoto(ctx.canvas, frame, 'renew-one', active, again);
 
-	// each plate at the size it is drawn at, so that a frame only copies it
-	const cuts = [canvas(), canvas(), canvas()];
+	/** the canvases it works on: each plate at the size it is drawn at, so that a frame only copies it; the two seasons'
+	 *  masks; and the ground's field */
+	let work: { cuts: Sheet[]; masks: Sheet[]; ground: Sheet; field: ImageData } | undefined;
+	/** the browser had none to give: the photograph stands alone, and they are asked for again when the box changes */
+	let short = false;
 	const from: (HTMLImageElement | undefined)[] = [];
-	const sheets = [canvas(), canvas()];
-	const ground = canvas();
-	const field = ground?.getContext('2d')?.createImageData(GX, GY);
 	/** canvas px to a px of the wide picture, and where its corner lies */
 	let k = 1;
 	let ox = 0;
 	let oy = 0;
-	/** the part of the canvas each plate is needed in: under TOP (open), the building and the ground beside it (seasons) */
+	/** the part of the canvas each plate is needed in: under TOP (open), the building and the ground beside it (seasons,
+	 *  pipes), the lawn and what stands on it (frost) */
 	let whole = { x: 0, y: 0, w: 0, h: 0 };
 	let part = whole;
+	let lawn = whole;
 
 	const place = (v: View) => {
 		const dpr = scaleOf(ctx.canvas, v);
@@ -278,17 +337,38 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 		};
 		whole = box(-9999, TOP, 9999, 9999);
 		part = box(-9999, 380, 1920, 9999);
-		from.length = 0;
+		lawn = box(-9999, 380, 9999, 1300);
+		free();
+		short = false;
 	};
 
-	/** a plate at the canvas's size: cut once, and again when a larger file or another box comes */
+	const free = () => {
+		if (work) drop([...work.cuts, ...work.masks, work.ground]);
+		work = undefined;
+		from.length = 0;
+	};
+	const sheets = () => {
+		if (work || short) return work;
+		const all = [whole, part, part, part, lawn, part, part, { w: GX, h: GY }].map((b) => sheetOf(Math.max(1, b.w), Math.max(1, b.h)));
+		const got = all.filter((s) => s !== undefined);
+		if (got.length < all.length) {
+			drop(got);
+			short = true;
+			return;
+		}
+		return (work = { cuts: got.slice(0, 5), masks: got.slice(5, 7), ground: got[7], field: got[7].x.createImageData(GX, GY) });
+	};
+	/** what the building opens on is there; and what its year is made of */
+	const opens = () => !!(open.img() && photo() && sheets());
+	const turns = () => [warm, cool, pipes, frost].every((p) => p.img());
+
+	/** a plate at the canvas's size: cut once, and again when a larger file comes */
 	const cutOf = (i: number, img: HTMLImageElement | undefined, b: typeof whole) => {
-		const c = cuts[i];
 		const v = view;
-		const to = c?.getContext('2d');
-		if (!c || !to || !img || !v || b.w < 1 || b.h < 1) return;
+		const cut = sheets()?.cuts[i];
+		if (!cut || !img || !v || b.w < 1 || b.h < 1) return;
+		const { c, x: to } = cut;
 		if (from[i] !== img) {
-			if (c.width !== b.w || c.height !== b.h) [c.width, c.height] = [b.w, b.h];
 			const dpr = scaleOf(ctx.canvas, v);
 			to.imageSmoothingQuality = 'high';
 			to.clearRect(0, 0, b.w, b.h);
@@ -314,7 +394,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 		const whole = a <= 0 && b >= 1;
 		// four strokes, each a little shorter: together the pipe's own light where all of them lie
 		to.globalAlpha = whole ? s : 1 - (1 - Math.min(s, 0.985)) ** 0.25;
-		to.lineWidth = 11.5;
+		to.lineWidth = 12.5;
 		for (const q of whole ? [0] : [60, 40, 20, 0]) {
 			const p0 = a > 0 ? Math.max(0, a * (r.len + 60) - q) : 0;
 			const p1 = b < 1 ? Math.min(r.len, b * (r.len + 60) - 60 + q) : r.len;
@@ -330,10 +410,9 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 
 	/** the ground's field at t, as the warm plate's share or the cool one's; whether any of it shows */
 	const heat = (t: number, sign: 1 | -1) => {
-		const to = ground?.getContext('2d');
-		const f = field;
 		const past = switched(t);
-		if (!ground || !to || !f || !past.length) return false;
+		if (!work || !past.length) return false;
+		const { ground, field } = work;
 		let most = 0;
 		const line = COLS.map((x) => {
 			let q = 0;
@@ -346,56 +425,73 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 			return s;
 		});
 		if (most < 0.004) return false;
-		for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) f.data[(j * GX + i) * 4 + 3] = 255 * line[i] * DEPTH[j][i];
-		if (ground.width !== GX) [ground.width, ground.height] = [GX, GY];
-		to.putImageData(f, 0, 0);
+		for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) field.data[(j * GX + i) * 4 + 3] = 255 * line[i] * DEPTH[j][i];
+		ground.x.putImageData(field, 0, 0);
 		return true;
 	};
 
-	/** one season's plate, where that season is */
-	const season = (i: 0 | 1, img: HTMLImageElement | undefined, y: State, t: number) => {
-		const plate = cutOf(i + 1, img, part);
-		const sheet = sheets[i];
-		const to = sheet?.getContext('2d');
-		if (!plate || !sheet || !to) return;
-		const warmed = heat(t, i ? -1 : 1);
-		if (!warmed && (i ? !y.cool : !(y.warm.length || y.plant || y.store || y.left.some(Boolean)))) return;
-		if (sheet.width !== part.w || sheet.height !== part.h) [sheet.width, sheet.height] = [part.w, part.h];
+	/** a plate, only where `paint` has painted (px of the wide picture) */
+	const through = (i: 0 | 1, plate: HTMLCanvasElement | undefined, paint: (to: CanvasRenderingContext2D) => void) => {
+		if (!plate || !work) return;
+		const { c, x: to } = work.masks[i];
 		to.setTransform(1, 0, 0, 1, 0, 0);
 		to.globalCompositeOperation = 'source-over';
 		to.globalAlpha = 1;
 		to.clearRect(0, 0, part.w, part.h);
 		to.setTransform(k, 0, 0, k, ox - part.x, oy - part.y);
 		to.fillStyle = to.strokeStyle = '#000';
-		if (warmed && ground) {
-			to.save();
-			to.beginPath();
-			trace(to, SOIL);
-			to.closePath();
-			to.clip();
-			to.imageSmoothingQuality = 'high';
-			to.drawImage(ground, FIELD.x, FIELD.y, FIELD.w, FIELD.h);
-			to.restore();
-		}
-		if (i) {
-			for (const r of ROOMS) fill(to, [...r.left, ...r.stair, ...r.right], y.cool);
-			fill(to, [PLANT, STORE], y.cool);
-		} else {
-			ROOMS.forEach((r, n) => {
-				fill(to, r.left, y.left[n]);
-				fill(to, r.stair, y.left[n]);
-				fill(to, r.right, y.right[n]);
-			});
-			fill(to, [PLANT], y.plant);
-			fill(to, [STORE], y.store);
-			to.lineJoin = 'round';
-			for (const f of y.warm) pipe(to, f);
-		}
+		to.lineJoin = 'round';
+		paint(to);
 		to.globalAlpha = 1;
 		to.globalCompositeOperation = 'source-in';
 		to.setTransform(1, 0, 0, 1, 0, 0);
 		to.drawImage(plate, 0, 0);
-		ctx.drawImage(sheet, part.x, part.y);
+		ctx.drawImage(c, part.x, part.y);
+	};
+	const soil = (to: CanvasRenderingContext2D) => {
+		if (!work) return;
+		to.save();
+		to.beginPath();
+		trace(to, SOIL);
+		to.closePath();
+		to.clip();
+		// soft as it is, it needs no better than the plainest smoothing, and the best costs many times as much
+		to.imageSmoothingQuality = 'low';
+		to.drawImage(work.ground.c, FIELD.x, FIELD.y, FIELD.w, FIELD.h);
+		to.restore();
+	};
+
+	/** the building as it is at t: the winter outside, the cooled rooms and ground, the warmed ones, the warm pipes */
+	const year = (y: State, t: number) => {
+		const winter = y.frost > 0.004 ? cutOf(4, frost.img(), lawn) : undefined;
+		if (winter) {
+			ctx.globalAlpha = glow * y.frost;
+			ctx.drawImage(winter, lawn.x, lawn.y);
+			ctx.globalAlpha = glow;
+		}
+		const cooled = heat(t, -1);
+		if (cooled || y.cool)
+			through(1, cutOf(2, cool.img(), part), (to) => {
+				if (cooled) soil(to);
+				for (const r of ROOMS) fill(to, [...r.left, ...r.stair, ...r.right], y.cool);
+				fill(to, [PLANT, STORE], y.cool);
+			});
+		const warmed = heat(t, 1);
+		if (warmed || y.plant || y.store || y.left.some(Boolean) || y.right.some(Boolean))
+			through(0, cutOf(1, warm.img(), part), (to) => {
+				if (warmed) soil(to);
+				ROOMS.forEach((r, n) => {
+					fill(to, r.left, y.left[n]);
+					fill(to, r.stair, y.left[n]);
+					fill(to, r.right, y.right[n]);
+				});
+				fill(to, [PLANT], y.plant);
+				fill(to, [STORE], y.store);
+			});
+		if (y.warm.length)
+			through(0, cutOf(3, pipes.img(), part), (to) => {
+				for (const f of y.warm) pipe(to, f);
+			});
 	};
 
 	const draw = () => {
@@ -404,20 +500,20 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 		const p = span(at, WAIT, WAIT + OPEN);
 		const t = at - WAIT - OPEN - REST;
 		// the same picture as the one that is up: nothing to do. The ground, slow, is worked out a dozen times a second
-		const y = p >= 1 && t > 0 ? yearAt(t, BORES[frame]) : undefined;
-		const now = p <= 0 ? 'closed' : p < 1 ? `cut ${p}` : y ? [Math.round(t * 12), ...y.left, ...y.right, y.plant, y.store, y.cool, ...y.warm.flatMap((f) => [f.a, f.b, f.k])].map((q) => q.toFixed(3)).join() : 'open';
+		const y = p >= 1 && t > 0 && turns() ? yearAt(t, BORES[frame]) : undefined;
+		const now = p <= 0 || !opens() ? 'closed' : p < 1 ? `cut ${p}` : y ? [Math.round(t * 12), ...y.left, ...y.right, y.plant, y.store, y.cool, y.frost, glow, ...y.warm.flatMap((f) => [f.a, f.b, f.k])].map((q) => q.toFixed(3)).join() : `open ${glow}`;
 		if (now === drawn) return;
 		drawn = now;
 		ctx.save();
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 		ctx.globalAlpha = 1;
 		ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-		const plate = p > 0 && photo() ? cutOf(0, open.img(), whole) : undefined;
+		const plate = now === 'closed' ? undefined : cutOf(0, open.img(), whole);
 		if (!plate) {
-			if (p > 0) drawn = '';
 			ctx.restore();
 			return;
 		}
+		ctx.globalAlpha = glow;
 		if (p < 1) {
 			// from past the box's right side to past the foot of its left one
 			const [xr, xl, yb] = [(ctx.canvas.width - ox) / k, -ox / k, (ctx.canvas.height - oy) / k];
@@ -444,20 +540,16 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 			ctx.lineJoin = 'round';
 			ctx.strokeStyle = '#14181c';
 			const fade = 1 - ease(span(p, 0.86, 1));
-			for (const [w, a] of [[5, 0.26], [26, 0.1], [64, 0.09], [120, 0.07], [190, 0.05]] as const) {
-				ctx.globalAlpha = a * fade;
-				ctx.lineWidth = w;
-				ctx.beginPath();
-				trace(ctx, edge);
+			ctx.beginPath();
+			trace(ctx, edge);
+			ctx.globalAlpha = 0.05 * fade * glow;
+			for (let i = 0; i < 16; i++) {
+				ctx.lineWidth = 3 + 0.8 * i * i;
 				ctx.stroke();
 			}
-			ctx.globalAlpha = 1;
 		} else {
 			ctx.drawImage(plate, whole.x, whole.y);
-			if (y) {
-				season(1, cool.img(), y, t);
-				season(0, warm.img(), y, t);
-			}
+			if (y) year(y, t);
 		}
 		ctx.restore();
 	};
@@ -466,9 +558,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 	const prepare = () => {
 		if (clock > 0 && clock < WAIT) cutOf(0, photo() ? open.img() : undefined, whole);
 		else if (clock > WAIT + OPEN && clock < WAIT + OPEN + REST) {
-			const [w, c] = [warm.img(), cool.img()];
-			if (from[1] !== w) cutOf(1, w, part);
-			else cutOf(2, c, part);
+			const next = ([[1, warm, part], [2, cool, part], [3, pipes, part], [4, frost, lawn]] as const).find(([i, p]) => p.img() && from[i] !== p.img());
+			if (next) cutOf(next[0], next[1].img(), next[2]);
 		}
 	};
 
@@ -482,23 +573,29 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 	};
 
 	return {
+		/** going up, the stage takes the building's roof no further than its own edge */
+		get room() {
+			return view ? Math.max(0, view.oy + ((ROOF - wy) / ww) * view.dw - 4) : Infinity;
+		},
 		resize(v) {
 			view = v;
 			place(v);
-			for (const p of [open, warm, cool]) p.want(v, scaleOf(ctx.canvas, v));
+			for (const p of [open, warm, cool, pipes, frost]) p.want(v, scaleOf(ctx.canvas, v));
 			again();
 		},
 		frame(now, dt) {
 			if (!view) return;
 			calm = false;
-			if (last >= 0 && now - last > GAP) clock = 0;
-			last = now;
 			const s = shown();
-			if (s === 0) clock = 0;
-			// it waits closed until it is in whole and the picture it opens on has come; once it has begun it goes on
-			else if (clock > 0 || s === 1) {
+			if (s === 0 || (last >= 0 && now - last > GAP)) [clock, glow] = [0, 1];
+			last = now;
+			// it waits closed until it is in whole and the picture it opens on has come, and open until its year's have
+			if (clock > 0 || s === 1) {
 				const next = clock + dt;
-				clock = next > WAIT && clock <= WAIT && !(open.img() && photo()) ? clock : next;
+				if (next <= WAIT || (opens() && (next <= WAIT + OPEN + REST || turns()))) {
+					clock = next;
+					glow = Math.min(1, glow + dt / 0.5);
+				}
 			}
 			CLOCKS.set(ctx.canvas, clock);
 			prepare();
@@ -507,11 +604,13 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame }) => {
 		still() {
 			calm = true;
 			clock = Math.max(clock, WAIT + OPEN + REST + STILL_T);
+			glow = 1;
 			CLOCKS.set(ctx.canvas, clock);
 			draw();
 		},
 		dispose() {
-			for (const c of [...cuts, ...sheets]) if (c) c.width = c.height = 0;
+			leaveAI(ctx.canvas, me);
+			free();
 		}
 	};
 };
