@@ -451,7 +451,11 @@
 			--fb: 206px;
 		}
 		.words {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+			grid-template-columns: minmax(0, 1fr) minmax(443px, 1.12fr);
+			column-gap: clamp(28px, 10vw - 58px, min(4.2vw, 52px));
+		}
+		.words .about {
+			max-width: none;
 		}
 	}
 	@media (min-width: 680px) and (min-height: 901px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 901px) and (max-aspect-ratio: 7/5) {
