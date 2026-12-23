@@ -40,7 +40,7 @@
 				id: markKey(e),
 				title: `${e.n} ${e.title}`,
 				sub: `효과 · ${e.name}`,
-				at: store.item(markKey(e)).bt,
+				by: store.hands(markKey(e)).bucket,
 				poster: mediaUrl(root, e.media.dir, e.media.poster)
 			}))
 	]);

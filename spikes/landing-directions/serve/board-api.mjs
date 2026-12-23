@@ -1,7 +1,7 @@
 // Board state API for the preview server: GET/POST /<kind>/<project>/api/board, one state per
 // project, kept outside the repository in <stateDir>/<kind>/<project>/:
 //   revs/<n>.json       every saved revision; the board is the one with the highest n
-//   board-events.jsonl  one line per change
+//   board-events.jsonl  one line per change, with whoever made it (see who.mjs)
 //   board.json          a mark saying the board is in revs/ (in a folder from before revisions, the board)
 // A change reads the newest revision n, applies itself and makes revision n+1. A revision is
 // written whole under a temporary name and linked into place, and a link fails when the name is
@@ -66,6 +66,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { historyIn, namesIn, senderOf, whoOf } from './who.mjs';
 
 const MAX_BODY = 64 * 1024;
 const MAX_TEXT = 4000;
@@ -1879,6 +1880,7 @@ export function createBoardApi(stateDir) {
 		sweptAt = pending ? -Infinity : performance.now();
 	};
 	sweepIfDue();
+	const nameOf = namesIn(path.join(base, 'people.json'));
 	const seen = {};
 	const moveDeferred = migrateLegacy(base, seen);
 	markRevisionsBeside(base);
@@ -2038,6 +2040,10 @@ export function createBoardApi(stateDir) {
 
 	/** Handle one project's board API. Resolves to the HTTP status written. */
 	const handle = async function handle(req, res, from, key = LEGACY_KEY) {
+		const sent = senderOf(req.headers, from);
+		/** The board as it is answered: with who made its choices (see who.mjs), and how whoever asks is shown. Neither is
+		 * part of what is saved, so what a board put in by hand has under these names is not what is answered. */
+		const shown = (s) => ({ ...s, who: stores.get(key)?.who(s, nameOf), me: nameOf(sent) });
 		try {
 			// A bad key or folder is refused before the body is read; looked at again right before use. What this look saw (the
 			// kind and project folders) is kept for a first save (see storeOf).
@@ -2045,7 +2051,7 @@ export function createBoardApi(stateDir) {
 			storeOf(key, look);
 			if (req.method === 'GET' || req.method === 'HEAD') {
 				const s = await serial(() => storeOf(key).read());
-				send(res, 200, s);
+				send(res, 200, shown(s));
 				return 200;
 			}
 			if (req.method !== 'POST') {
@@ -2088,7 +2094,7 @@ export function createBoardApi(stateDir) {
 					s = await serial(() => {
 						sweepIfDue();
 						due();
-						return storeOf(key, look).change(op, from, look, due);
+						return storeOf(key, look).change(op, sent, look, due);
 					});
 					break;
 				} catch (e) {
@@ -2100,11 +2106,11 @@ export function createBoardApi(stateDir) {
 					await new Promise((r) => setTimeout(r, 10));
 				}
 			}
-			send(res, 200, s);
+			send(res, 200, shown(s));
 			return 200;
 		} catch (e) {
 			if (e instanceof BadRequest) {
-				send(res, e.status, { error: e.message, ...(e.state && { state: e.state }) });
+				send(res, e.status, { error: e.message, ...(e.state && { state: shown(e.state) }) });
 				return e.status;
 			}
 			console.error('board api:', e);
@@ -2313,6 +2319,9 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 		throw new Error(`board state: could not read ${revs}`);
 	};
 	const read = () => load(false).s;
+	const history = historyIn(events);
+	/** Who made the choices this board holds (see whoOf). */
+	const who = (s, nameOf) => whoOf(history(), s, nameOf);
 
 	/** Whether board.json holds a mark now (not gone, nor a board an older server saved since). */
 	const markIn = () => {
@@ -2536,7 +2545,7 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 	 * on it; a person who puts one in by hand while a server saves can hide that save (answered 200,
 	 * read under the hand's revision): STATE.md says to stop the servers first.
 	 */
-	const change = (op, from, before = {}, due = () => {}) => {
+	const change = (op, sent, before = {}, due = () => {}) => {
 		// What this request saw before (storeOf, see createBoardApi), as it read (load) or as a first save looked (begin,
 		// beginIn), on any try: a folder seen is not made again, by a later try either, nor by this request's next call
 		// (a first save tried again out of the queue, see FirstPending): kept in the request's record itself.
@@ -2571,7 +2580,7 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 			// the change is refused, the board stays as it was.
 			if (!whole(s)) throw new Error(`board state: this change would make revision ${s.rev} a board no read accepts: not saved`);
 			const { was: _seen, ...change } = op;
-			const line = JSON.stringify({ t: now, from, ...change, ...extra, rev: s.rev }) + '\n';
+			const line = JSON.stringify({ t: now, ...sent, ...change, ...extra, rev: s.rev }) + '\n';
 			if (!revision) {
 				if (!begin(s, line, seen, dueHere)) {
 					pause(attempt);
@@ -2606,5 +2615,5 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 		throw new Error('board state: other saves kept coming first; not saved');
 	};
 
-	return { read, change };
+	return { read, change, who };
 }

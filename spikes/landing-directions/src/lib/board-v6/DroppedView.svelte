@@ -30,7 +30,7 @@
 </script>
 
 <script lang="ts">
-	// Board v6 「버린 것」 tab: the studies and the elements the owner discarded, each with 되살리기 (back to no bucket:
+	// Board v6 「버린 것」 tab: the studies and the elements that were discarded, each with 되살리기 (back to no bucket:
 	// a study's elements that followed it come back with it). The list and its keyboard are the hub's
 	// (hub/Discarded.svelte), as on the reference pages.
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
@@ -49,11 +49,11 @@
 				s.following ? `요소 ${s.following}개가 함께 빠짐` : '',
 				s.alone ? `따로 버린 요소 ${s.alone}개` : ''
 			];
-			return { id: s.slug, title: studyName(project, s.slug), sub: parts.filter(Boolean).join(' · '), at: board.item(s.slug).bt };
+			return { id: s.slug, title: studyName(project, s.slug), sub: parts.filter(Boolean).join(' · '), by: board.hands(s.slug).bucket };
 		})
 	);
 	const elementRows = $derived<DiscardedRow[]>(
-		d.elements.map((e) => ({ id: e.id, title: `${e.handle} ${e.title}`, sub: studyName(project, e.study), at: board.item(e.id).bt }))
+		d.elements.map((e) => ({ id: e.id, title: `${e.handle} ${e.title}`, sub: studyName(project, e.study), by: board.hands(e.id).bucket }))
 	);
 	const ready = $derived(board.known);
 	const restore = (id: string) => board.send({ op: 'item', id, patch: { bucket: null } });

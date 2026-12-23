@@ -31,6 +31,7 @@
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import By from '#lib/hub/By.svelte';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import { framePlace } from '#lib/hub/HubFrame.svelte';
@@ -103,6 +104,9 @@
 	const before = $derived(beside(-1));
 	const after = $derived(beside(1));
 	const mark = $derived(current ? store.item(current.id) : {});
+	const hands = $derived(current ? store.signed(current.id) : {});
+	/** Whoever decided the first of them, said over the whole (as in the board's Verdict). */
+	const first = $derived(hands.bucket ?? hands.like ?? hands.note);
 	const section = $derived(info.sections?.find((s) => s.id === current?.section));
 	/**
 	 * The discards pressed here and saved, with the order they were pressed in. The line under the button names the last
@@ -707,8 +711,15 @@
 						{/if}
 
 						<div class="grid gap-2">
+							<div class="flex min-w-0 items-baseline justify-between gap-3">
+								<h3 class="shrink-0 text-xs text-muted-foreground">판정</h3>
+								<By hand={first} />
+							</div>
 							<Rating board={store} id={current.id} name={current.name} />
+							{#if hands.like !== first}<By hand={hands.like} of="평가" class="justify-self-end" />{/if}
+							<By hand={hands.reasons} of="이유" class="justify-self-end" />
 							<NoteArea value={mark.note ?? ''} draftKey="item:{current.id}" label="{current.name} 메모" onleave={toRow} />
+							{#if hands.note !== first}<By hand={hands.note} of="메모" class="justify-self-end" />{/if}
 						</div>
 
 						{#if section?.note}
