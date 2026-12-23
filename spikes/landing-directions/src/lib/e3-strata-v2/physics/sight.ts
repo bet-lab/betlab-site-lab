@@ -41,12 +41,25 @@ const showing = (canvas: HTMLCanvasElement): { open: number; mine: number } | un
 	return veiled && !out.open ? undefined : out;
 };
 
-/** kept for the canvas, so a painter made anew on it (a turn of the screen) goes on from where the last one was */
-const KEPT = new WeakMap<HTMLCanvasElement, { seen: boolean; away: number; last: number }>();
+/** kept for the canvas, so a painter made anew on it (a turn of the screen) goes on from where the last one was: whether
+ *  its picture is seen, for how long it has not been (s), and since when the stage has asked for no frames (ms; 0, it asks) */
+type Kept = { seen: boolean; away: number; rested: number };
+const KEPT = new WeakMap<HTMLCanvasElement, Kept>();
+const keptOf = (canvas: HTMLCanvasElement) => {
+	const it = KEPT.get(canvas) ?? { seen: false, away: Infinity, rested: 0 };
+	KEPT.set(canvas, it);
+	return it;
+};
+
+/** The stage tells here that it stops asking for frames (the scene is covered, the page is in another tab). A page that
+ *  is only too busy to give any does not come here: its picture has stood in sight all the while, and goes on. */
+export const rest = (canvas: HTMLCanvasElement) => {
+	const it = keptOf(canvas);
+	it.rested ||= performance.now();
+};
 
 export const watch = (canvas: HTMLCanvasElement) => {
-	const it = KEPT.get(canvas) ?? { seen: false, away: Infinity, last: -1 };
-	KEPT.set(canvas, it);
+	const it = keptOf(canvas);
 	/** whether the picture is seen now; as it last was, where that cannot be told */
 	const seen = () => {
 		if (typeof document === 'undefined') return true;
@@ -56,11 +69,10 @@ export const watch = (canvas: HTMLCanvasElement) => {
 	};
 	return {
 		seen,
-		/** Asked once a frame (`now` and `dt`, s): `away`, wait at the beginning; `back`, begin; `on`, go on. */
-		step(now: number, dt: number): 'away' | 'back' | 'on' {
-			// not drawn for a while (the page in another tab, the scene too far off to run): that is away, too
-			if (it.last >= 0 && now - it.last > GAP) it.away = Infinity;
-			it.last = now;
+		/** Asked once a frame (`dt`, s): `away`, wait at the beginning; `back`, begin; `on`, go on. */
+		step(dt: number): 'away' | 'back' | 'on' {
+			if (it.rested && performance.now() - it.rested > GAP * 1000) it.away = Infinity;
+			it.rested = 0;
 			const was = it.away;
 			it.away = seen() ? 0 : was + dt;
 			return it.away > GAP ? 'away' : was > GAP ? 'back' : 'on';

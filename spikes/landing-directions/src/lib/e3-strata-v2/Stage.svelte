@@ -5,6 +5,7 @@
 	// so that they stay on them. The motion runs only while the stage is on screen.
 	import type { Attachment } from 'svelte/attachments';
 	import { painters } from './physics/index.js';
+	import { rest } from './physics/sight.js';
 	import { FRAMES, fit, focus, keep, media, ownMedia, trialPhoto, viewOf, type FrameId, type Layer, type Painter, type Pt, type SceneId, type Trial } from './scenes.js';
 	import { getSite } from './context.js';
 
@@ -164,6 +165,7 @@
 				cancelAnimationFrame(raf);
 				raf = 0;
 				last = 0;
+				rest(fc);
 			}
 		};
 

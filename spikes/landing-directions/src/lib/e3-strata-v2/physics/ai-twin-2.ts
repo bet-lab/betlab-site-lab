@@ -240,7 +240,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 		frame(now, dt) {
 			if (!view) return;
 			// a round begins when the picture is seen, not behind another scene
-			const at = eye.step(now, dt);
+			const at = eye.step(dt);
 			if (at !== 'on') clock = Math.ceil(clock / CYCLE - 1e-9) * CYCLE;
 			if (at !== 'away') clock += dt;
 			CLOCKS.set(ctx.canvas, clock);

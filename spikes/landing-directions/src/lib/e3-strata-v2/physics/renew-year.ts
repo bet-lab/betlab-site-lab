@@ -798,7 +798,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 		frame(now, dt) {
 			if (!view) return;
 			resting = false;
-			const at = eye.step(now, dt);
+			const at = eye.step(dt);
 			if (at !== 'on') year.t = 0;
 			if (outdoors.there) dawn = Math.min(1, dawn + dt / DAWN);
 			if (plumbing.there) glow = Math.min(1, glow + dt / 0.6);

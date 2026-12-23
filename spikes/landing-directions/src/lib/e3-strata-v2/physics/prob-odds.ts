@@ -892,7 +892,7 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		frame(now, dt) {
 			calm = false;
 			// a visit begins where the first did, with the next day's forecast, and not behind another scene
-			const at = eye.step(now, dt);
+			const at = eye.step(dt);
 			if (at !== 'on') clock = FIRST + Math.ceil((clock - FIRST) / CYCLE - 1e-9) * CYCLE;
 			// the forecast waits for its photographs
 			if (!view || !lay()) return;
