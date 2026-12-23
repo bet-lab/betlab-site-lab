@@ -95,6 +95,9 @@ export function buildSkies(sky: Skies, plate: { aspect: number; horizon: number 
 			const u = (i + 0.5) / w, v = (j + 0.5) / h;
 			if (v < deep && v > farAt(u) && !open(u, v)) under.push(j * w + i);
 		}
+	// and what the right half of the building hides: it shows when the view moves off to the next place
+	const wet = cells + under.length, roof = Math.ceil(h * sky.body[2]), sideAt = (j: number) => (j < roof ? sky.pent[1] : sky.body[1]);
+	for (let j = Math.floor(h * sky.pent[2]); j < h * sky.mirror; j++) for (let i = Math.ceil(w * (sky.body[0] + sky.body[1]) * 0.5); i < w * sideAt(j) + 1; i++) under.push(j * w + i);
 	const n = cells + under.length;
 	const pos = new Float32Array(n * 4), uvr = new Float32Array(n * 4), col = new Uint8Array(n * 4);
 	const order = new Uint32Array(n);
@@ -106,18 +109,20 @@ export function buildSkies(sky: Skies, plate: { aspect: number; horizon: number 
 	}
 	let near = Infinity;
 	for (let k = 0; k < n; k++) {
-		const o = k * 4, hid = order[k] >= cells, cell = hid ? under[order[k] - cells] : order[k], i = cell % w, j = Math.floor(cell / w) - (hid ? 0 : up);
+		const o = k * 4, back = order[k] >= wet, hid = order[k] >= cells && !back, cell = hid || back ? under[order[k] - cells] : order[k], i = cell % w, j = Math.floor(cell / w) - (hid || back ? 0 : up);
 		// every other row half a cell along, and each dot a little out of line: an even grain, without rows
 		const u = (i + 0.5 + (j & 1 ? 0.25 : -0.25) + (rand() - 0.5) * 0.42) / w, v = (j + 0.5 + (rand() - 0.5) * 0.42) / h;
 		const [b0, b1, b2] = sky.body, [p0, p1, p2] = sky.pent;
-		const wall = !hid && v < sky.mirror && ((u > b0 && u < b1 && v > b2) || (u > p0 && u < p1 && v > p2 && v <= b2));
+		const wall = !hid && !back && v < sky.mirror && ((u > b0 && u < b1 && v > b2) || (u > p0 && u < p1 && v > p2 && v <= b2));
 		// (what stands before the water goes: the view passes it)
-		const gone = !hid && !wall && v > farAt(u) && v < edgeAt(u) && !open(u, v);
-		const water = hid || (!wall && open(u, v));
+		const gone = !hid && !back && !wall && v > farAt(u) && v < edgeAt(u) && !open(u, v);
+		const water = hid || (!wall && !back && open(u, v));
+		// (behind the building the picture goes on as it does beside it, there and back)
+		const side = sideAt(j), beside = Math.max(0.03, 0.94 - side), on = back ? Math.max(0, side - u) % (2 * beside) : 0, past = side + 0.008 + (on > beside ? 2 * beside - on : on);
 		// (what the water mirrors stands as far behind it as the thing itself, and moves with it)
-		const z = j < 0 ? Z_FAR : wall || water ? sky.z : offAt(u, v);
+		const z = j < 0 ? Z_FAR : wall || water ? sky.z : back ? Math.max(sky.z + 0.8, offAt(past, v)) : offAt(u, v);
 		// hidden water looks as the open water nearest to it does: that above it, or beside a thing that stands before it
-		let su = u, sv = Math.abs(v);
+		let su = back ? past : u, sv = Math.abs(v);
 		// (the building of the other pictures is a hair narrower: its sides are read a little further in)
 		if (wall) su = Math.min(Math.max(u, (v > b2 ? b0 : p0) + sky.inset), (v > b2 ? b1 : p1) - sky.inset);
 		if (hid) {
@@ -419,6 +424,8 @@ void main() {
 	if (aPos.w > keep) { cull(); return; }
 	// what the view is about to pass goes out before it fills it
 	float near = smoothstep(0.16, 0.42, q.z);
+	// and as the view moves off sideways, what stands close by goes before it can sweep across the picture
+	if (part < 0.5) near *= 1.0 - smoothstep(0.03, 0.2, abs(uCam.x)) * (1.0 - smoothstep(1.9, 2.8, aPos.z));
 	if (near <= 0.0) { cull(); return; }
 
 	// heat makes the air near the ground swim
