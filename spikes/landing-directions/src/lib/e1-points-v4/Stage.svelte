@@ -514,7 +514,7 @@
 					work: smooth(0.08, 0.3, u),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					// the street closes again as the reader goes back up
-					ceil: up && (def.avenue || def.skies || def.mind || def.earth) ? clamp01(u) * def.fill : undefined,
+					ceil: up && (def.avenue || def.skies || def.mind || def.earth || def.fire) ? clamp01(u) * def.fill : undefined,
 					// the boxes are measured where the texts rest: the ground under them moves with them
 					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					// the ground under the words goes as they do, also where the stage leaves and they go before the head line

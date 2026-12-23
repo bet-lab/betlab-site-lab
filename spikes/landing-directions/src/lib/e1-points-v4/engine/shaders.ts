@@ -165,6 +165,7 @@ uniform vec4 uSpin;       // a turn about an upright axis: cos, sin, z of the ax
 uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sinks
 uniform vec4 uHearth;     // the amber lights: how bright over the front of the warmth, and under it · y of that front · how far zone 1 has sunk away
 uniform vec4 uGlow;       // and how much brighter in each of the four buildings, from left to right
+uniform vec4 uLamp;       // a red light that stands in the place: x, y, z · how strong (plume.ts)
 ${common}
 
 const float WAVE = 2.6;   // a wave of signals starts every WAVE seconds, four waves in a cycle
@@ -252,6 +253,11 @@ void main() {
 	a *= mix(0.5, 1.0, smoothstep(0.03, 0.12, lum)) * shine * (1.0 - dim) * rim * uAlpha;
 	// as dots the place covers less of the screen than its photograph did: lift the shadows a little
 	vec3 col = mix(tint, pow(tint, vec3(0.8)) * uGain, m);
+	if (uLamp.w > 0.0) {
+		vec3 to = uLamp.xyz - aPos.xyz;
+		float k = m * uLamp.w / (1.0 + dot(to, to) * 26.0);
+		col = mix(col, vec3(1.0, 0.15, 0.07) * (0.10 + 1.5 * lum), min(k, 0.94));
+	}
 	finish(scr, size, mix(0.0, soft, m), col, a, mask);
 }
 `;

@@ -40,8 +40,9 @@ export type CloudSpec = {
 	windows?: Win[];
 	/** 0 for most dots; 1–3 name regions a scene dims while its dots work there */
 	zone?: (u: number, v: number) => number;
-	/** [distance, brightness]: dots farther and darker than this thin out as the sky does */
-	far?: [number, number];
+	/** [distance, brightness]: dots farther and darker than this thin out as the sky does; a third number is the
+	 *  brightness for those that are not blue (walls, which stand out against the glow of the sky) */
+	far?: [number, number, number?];
 };
 
 export type Cloud = {
@@ -180,7 +181,7 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 			const z0 = zCell(i, j);
 			// Dark cells keep a thin sprinkle; the share falls smoothly with brightness so no edge shows
 			// where it changes. The open sky keeps least of all: it is the quiet part of every place.
-			const sky = (z0 >= Z_FAR - 0.01 && lum < 0.2) || (spec.far !== undefined && z0 > spec.far[0] && lum < spec.far[1]);
+			const sky = (z0 >= Z_FAR - 0.01 && lum < 0.2) || (spec.far !== undefined && z0 > spec.far[0] && lum < (b > r * 1.12 ? spec.far[1] : (spec.far[2] ?? spec.far[1])));
 			const keep = id >= 0 ? 1 : sky ? (spec.night ?? 0.04) : (lum < 0.02 ? Math.max(0.1, spec.night ?? 0) : spec.dark + (1 - spec.dark) * smooth(0.02, 0.13, lum)) * spec.density;
 			// the plate has no top edge: its sky thins out toward it
 			if (rand() > keep * smooth(0, 0.09, (j + 0.5) / h)) continue;

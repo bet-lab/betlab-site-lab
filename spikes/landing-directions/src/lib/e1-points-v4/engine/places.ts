@@ -8,6 +8,7 @@ import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
 import { avenue, avenueTall, type Avenue } from './avenue.js';
 import type { Earth } from './earth.js';
 import type { Mind } from './mind.js';
+import { roofs, type Fire } from './plume.js';
 import { TURNS, type Skies } from './skies.js';
 import { chartLeft, ground, heat, none, outlook, signals, SPREAD_CYCLE, SPREAD_STILL, wire, type ChartSpec, type Look, type Net } from './work.js';
 
@@ -56,8 +57,8 @@ export type Place = {
 	zone?: (u: number, v: number, tall: boolean) => number;
 	/** busy plates: dots darker than the first brightness fade toward the third number, full from the second up */
 	cut?: [number, number, number];
-	/** [distance, brightness]: dots farther and darker than this thin out as the sky does */
-	far?: [number, number];
+	/** [distance, brightness]: dots farther and darker than this thin out as the sky does (cloud.ts) */
+	far?: [number, number, number?];
 	/** the view on arriving: the plate as photographed */
 	arrive: Pose;
 	work: Record<Kind, Pose>;
@@ -89,6 +90,8 @@ export type Place = {
 	mind?: Mind;
 	/** the ground under the place opens, with the pipes that keep its buildings warm (earth.ts) */
 	earth?: Earth;
+	/** what the roofs of the place let go (plume.ts) */
+	fire?: Fire;
 	/** where the place has a chart that must keep clear of its words and stay whole in the window (clear.ts): the
 	 *  stage's chart, and the one at the head of the area's page */
 	clear?: { work?: Chart; head: Chart };
@@ -231,13 +234,14 @@ export const places: Place[] = [
 		plate: { file: 's3', aspect: 16 / 9, horizon: 0.585, rows: 540 },
 		mode: 0,
 		cycle: 0,
-		fill: 0,
-		moment: 6,
+		fill: 5,
+		moment: 9,
 		dim: [0, 0, 0],
-		far: [5.5, 0.34],
+		far: [5.5, 0.34, 0.13],
+		fire: roofs,
 		arrive: { ...still, focus: 1.9, aperture: 0.007 },
 		work: {
-			wide: { cam: [0.04, 0.01, 0.1], shift: [0.08, 0.1], focus: 1.8, aperture: 0.007 },
+			wide: { cam: [0.04, 0.01, 0.1], shift: [0.08, 0.17], focus: 1.8, aperture: 0.007 },
 			phone: { cam: [0, 0, 0.05], shift: [0.16, 0.06], focus: 1.85, aperture: 0.007 },
 			door: { cam: [0, 0, 0.05], shift: [0.11, 0.05], focus: 1.85, aperture: 0.007, zoom: 0.9 }
 		},

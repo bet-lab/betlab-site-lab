@@ -9,6 +9,7 @@ import type { Copies } from './avenue.js';
 import { fallFrag, fallVert, skiesVert, SLATS, type Skies, type SkiesData, type SkiesState } from './skies.js';
 import { linkFrag, linkVert, mindVert, NODES, SEGS, type MindData, type MindState } from './mind.js';
 import { FLAKES, PIPE, pipeFrag, pipeVert, snowVert, soilVert, type EarthData, type EarthState } from './earth.js';
+import { plumeFrag, plumeVert, type FireData } from './plume.js';
 import { Post } from './post.js';
 
 export type Rect = { x: number; y: number; w: number; h: number };
@@ -52,6 +53,8 @@ export type CloudDraw = {
 	hearth?: [number, number, number, number];
 	/** and how much brighter they are in each of its four buildings, from left to right */
 	glow?: [number, number, number, number];
+	/** a red light that stands in the place: where, and how strong (plume.ts) */
+	lamp?: [number, number, number, number];
 };
 
 export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number };
@@ -152,6 +155,19 @@ export type EarthDraw = {
 	/** share of the dots and of the flakes drawn */
 	share: number;
 };
+export type FireGPU = GPU & { data: FireData };
+export type FireDraw = {
+	work: number;
+	/** a dot's diameter (CSS px) */
+	dot: number;
+	gain: number;
+	alpha: number;
+	rim: number;
+	/** share of the dots drawn */
+	share: number;
+	/** the wind: across, toward the eye (scene units a second) */
+	wind: [number, number];
+};
 export type PathGPU = GPU & { tex: WebGLTexture; steps: number; trail: number; period: number; gap: number; all: number };
 
 type Prog = { p: WebGLProgram; u: Map<string, WebGLUniformLocation | null> };
@@ -200,6 +216,7 @@ export class DotsGL {
 	private soilP: Prog | null = null;
 	private pipeP: Prog | null = null;
 	private snowP: Prog | null = null;
+	private fireP: Prog | null = null;
 	/** the light of the picture; null where the browser has no buffer brighter than white */
 	private post: Post | null;
 	private owned = new Set<GPU>();
@@ -685,6 +702,44 @@ export class DotsGL {
 		gl.bindVertexArray(null);
 	}
 
+	/** What leaves the roofs: a dot for every part of the warmth, and the mouths it comes out of. */
+	uploadFire(d: FireData): FireGPU {
+		const gl = this.gl;
+		this.fireP ??= compile(gl, plumeVert, plumeFrag);
+		const vao = gl.createVertexArray();
+		if (!vao) throw new Error('vao');
+		gl.bindVertexArray(vao);
+		const bufs = [d.seed, d.vent].map((data, loc) => {
+			const b = this.attr(data, gl.STATIC_DRAW);
+			gl.enableVertexAttribArray(loc);
+			gl.vertexAttribPointer(loc, loc ? 1 : 4, gl.FLOAT, false, 0, 0);
+			return b;
+		});
+		gl.bindVertexArray(null);
+		const g: FireGPU = { vao, bufs, count: d.count, data: d };
+		this.owned.add(g);
+		return g;
+	}
+
+	drawFire(g: FireGPU, d: FireDraw) {
+		const pr = this.fireP;
+		if (!pr || d.alpha <= 0.002) return;
+		const gl = this.gl;
+		gl.useProgram(pr.p);
+		gl.uniform4fv(this.loc(pr, 'uVent[0]'), g.data.vents);
+		gl.uniform4fv(this.loc(pr, 'uPipe'), g.data.pipe);
+		gl.uniform2fv(this.loc(pr, 'uWind'), d.wind);
+		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
+		gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
+		gl.uniform1f(this.loc(pr, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
+		gl.uniform1f(this.loc(pr, 'uShare'), 1);
+		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
+		gl.bindVertexArray(g.vao);
+		gl.drawArrays(gl.POINTS, 0, Math.round(g.count * Math.min(1, d.share)));
+		gl.bindVertexArray(null);
+	}
+
 	release(g: GPU) {
 		if (!this.owned.has(g)) return;
 		this.owned.delete(g);
@@ -723,7 +778,7 @@ export class DotsGL {
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.flowP, this.pathP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP]) {
+		for (const pr of [this.cloudP, this.flowP, this.pathP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP]) {
 			if (!pr) continue;
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
@@ -768,6 +823,7 @@ export class DotsGL {
 		} else gl.uniform4f(this.loc(pr, 'uSpin'), 1, 0, 0, 0);
 		gl.uniform4fv(this.loc(pr, 'uHearth'), d.hearth ?? [1, 1, 0, 0]);
 		gl.uniform4fv(this.loc(pr, 'uGlow'), d.glow ?? [1, 1, 1, 1]);
+		gl.uniform4fv(this.loc(pr, 'uLamp'), d.lamp ?? [0, 0, 0, 0]);
 		const film = d.film && (d.filmA ?? 0) > 0 ? d.film : null;
 		gl.activeTexture(gl.TEXTURE1);
 		gl.bindTexture(gl.TEXTURE_2D, film);
@@ -853,7 +909,7 @@ export class DotsGL {
 			gl.deleteProgram(this.cloudP.p);
 			gl.deleteProgram(this.flowP.p);
 			gl.deleteProgram(this.pathP.p);
-			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP]) if (pr) gl.deleteProgram(pr.p);
+			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP]) if (pr) gl.deleteProgram(pr.p);
 			this.post?.dispose();
 		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();

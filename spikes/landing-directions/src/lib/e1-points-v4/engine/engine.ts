@@ -3,13 +3,14 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { readWays, SHARE, TRAIL } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type MindGPU, type PathGPU, type Rect, type BuildingGPU, type SkiesGPU, type EarthGPU } from './gl.js';
+import { DotsGL, type CloudGPU, type FlowGPU, type Lens, type MindGPU, type PathGPU, type Rect, type BuildingGPU, type SkiesGPU, type EarthGPU, type FireGPU } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
 import { none } from './work.js';
 import { buildBuilding } from './building.js';
 import { copiesAt, endAt, photoAt, streetOf, walk, type Copies } from './avenue.js';
 import { buildEarth, earthAt } from './earth.js';
+import { buildPlume, fireAt } from './plume.js';
 import { buildMind, leftOf, mindAt } from './mind.js';
 import { buildSkies, nearer, shotAt, slatsAt, TURNS } from './skies.js';
 
@@ -50,7 +51,7 @@ type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: PathGPU; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; film?: Film; clock: number; idle: number };
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: PathGPU; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; fire?: FireGPU; film?: Film; clock: number; idle: number };
 
 /**
  * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
@@ -350,7 +351,8 @@ export class Points {
 					depth
 				);
 				const under = this.head ? undefined : def.earth;
-				const flow = mind || under ? none() : def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
+				const fire = this.head ? undefined : def.fire;
+				const flow = mind || under || fire ? none() : def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
 				// (the head of the area's page has a drawing of its own)
 				const street = this.head ? undefined : def.avenue?.(tall);
 				const house = street && face ? this.glx.uploadBuilding(buildBuilding(face, street.size, this.phone ? 220 : 280, 29), street.many * 2 + 2) : undefined;
@@ -370,6 +372,7 @@ export class Points {
 					skies,
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
 					earth: under && this.glx.uploadEarth(buildEarth(under, plate, depth, this.phone ? 26000 : 52000, 97)),
+					fire: fire && this.glx.uploadFire(buildPlume(fire, plate, this.phone ? 46000 : 132000, 41)),
 					air: air && this.glx.uploadPaths(air, def.trail ?? TRAIL),
 					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
@@ -465,6 +468,11 @@ export class Points {
 				lens.f = go(lens.f, earth.f);
 				lens.shift = [go(lens.shift[0], earth.shift[0]), go(lens.shift[1], earth.shift[1])];
 			}
+			const fire = p.fire && fireAt(p.clock, v.kind);
+			if (fire) {
+				lens.cam = [lens.cam[0] + fire.cam[0], lens.cam[1] + fire.cam[1], lens.cam[2] + fire.cam[2]];
+				lens.focus -= fire.cam[2];
+			}
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, v.gust);
 			const cyc = p.def.cycle;
@@ -488,6 +496,7 @@ export class Points {
 				spin: mind,
 				hearth: earth && [...earth.hearth, earth.down * 0.9],
 				glow: earth?.glow,
+				lamp: p.fire && fire ? [...p.fire.data.lamp, 1.5 * fire.light * workA] : undefined,
 				work: p.clock,
 				workA,
 				zone: left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
@@ -532,6 +541,10 @@ export class Points {
 			if (p.earth && earth) {
 				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
 				this.glx.drawEarth(p.earth, earth, { dot: grain * g.fill, k: Math.min(1.2, Math.max(0.6, lens.f / 1590)), gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.8 : 1.15, share: v.kind === 'door' ? 0.4 : 1 });
+			}
+			if (p.fire && p.def.fire) {
+				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
+				this.glx.drawFire(p.fire, { work: p.clock, dot: grain * g.fill, gain: 1.1, alpha: workA * v.alpha, rim: g.rim, share: v.kind === 'door' ? 0.35 : 1, wind: p.def.fire.wind[v.kind] });
 			}
 			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
 			if (p.air && p.def.air)
