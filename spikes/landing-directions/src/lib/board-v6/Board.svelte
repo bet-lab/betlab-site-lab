@@ -630,8 +630,9 @@
 
 	// The queue of 하나씩 보기 is a snapshot of the filters, taken when it opens or they change.
 	let lastView: V5View | '' = '';
-	function buildQueue(startId?: string) {
-		const list = shown.filter((e) => !unsortedOnly || !effective(board, e).bucket);
+	/** (`entering`: the element it is entered from is in it, and first, though it has its bucket) */
+	function buildQueue(startId: string | undefined, entering: boolean) {
+		const list = shown.filter((e) => !unsortedOnly || !effective(board, e).bucket || (entering && e.id === startId));
 		queueIds = list.map((e) => e.id);
 		const at = startId ? queueIds.indexOf(startId) : -1;
 		triIndex = at >= 0 ? at : 0;
@@ -647,7 +648,7 @@
 		const entering = lastView !== 'triage';
 		lastView = view;
 		if (view !== 'triage' || !ready || loading) return;
-		untrack(() => buildQueue(entering ? active : (current?.id ?? active)));
+		untrack(() => buildQueue(entering ? active : (current?.id ?? active), entering));
 	});
 	function jump(i: number) {
 		named = [];
@@ -963,13 +964,9 @@
 				if (!e.repeat) setBucket(ids, c.b);
 				return true;
 			case 'like':
-				if (ids.length) rate(ids, 1);
-				return ids.length > 0;
 			case 'dislike':
-				if (ids.length) rate(ids, -1);
-				return ids.length > 0;
 			case 'clear':
-				if (ids.length) rate(ids, 0);
+				if (ids.length && !e.repeat) rate(ids, c.k === 'like' ? 1 : c.k === 'dislike' ? -1 : 0);
 				return ids.length > 0;
 			case 'basket':
 				if (ids.length) basket(ids);

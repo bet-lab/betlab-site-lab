@@ -5,13 +5,15 @@
 	// out of git. An effect is rated, noted and discarded as a site is on the 사이트 tab, under its entry
 	// `fx-<slug>` in the project's board state; a discarded one (bucket 'drop') leaves the list and
 	// waits on the page's 「버린 것」 tab.
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import NoteArea from '#lib/board-v4/NoteArea.svelte';
+	import DroppedLine from '#lib/board-v6/DroppedLine.svelte';
+	import { onePress } from '#lib/board-v6/held.js';
 	import Rating from '#lib/board-v6/Rating.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
@@ -86,6 +88,7 @@
 			// the rest of the address stays, and in the frame it goes on naming this tab (an anchor alone may have named it)
 			if (unanchor) unanchor();
 			else void replaceState(location.pathname + location.search, {});
+			asked = 0;
 		}
 		const all = [...document.querySelectorAll<HTMLElement>('.effects [data-drop]')].map((b) => b.dataset.drop);
 		const i = all.indexOf(id);
@@ -130,6 +133,21 @@
 
 	const byNumber = $derived(new Map(effects.map((e) => [e.n, e])));
 
+	/** The effect the address points at (#e13): one that was discarded has no card there, which is said instead. */
+	let asked = $state(0);
+	const readAnchor = () => (asked = Number(/^#e(\d+)$/.exec(location.hash)?.[1] ?? 0));
+	onMount(readAnchor);
+	const gone = $derived.by(() => {
+		const e = byNumber.get(asked);
+		return e && store.known && isDropped(markKey(e)) ? e : undefined;
+	});
+	/** Brought back, here or elsewhere: its card, at the place the address pointed at. */
+	function toCard() {
+		const card = document.getElementById(`e${asked}`);
+		card?.scrollIntoView();
+		card?.querySelector<HTMLElement>('[data-drop]')?.focus({ preventScroll: true });
+	}
+
 	/** The effects whose note has been asked for (one that has a note shows it). */
 	let writing = $state<Record<string, boolean>>({});
 	/** Opens the note, or puts away an empty one, and gives it the keyboard. */
@@ -157,11 +175,15 @@
 	>
 {/snippet}
 
+<svelte:window onhashchange={readAnchor} onpopstate={readAnchor} />
+
 <div class="effects grid gap-8 pb-8">
+	<!-- (under the bar wherever the page stands: the browser may have gone to the card before it was known to be discarded) -->
+	<DroppedLine class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-1 max-md:-mx-2 max-md:px-2" said={gone && !dropped ? `버린 효과입니다: ${gone.n} ${gone.title}` : ''} onback={() => gone && void restore(markKey(gone))} next={toCard} />
 	{#if dropped}
 		<p class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-2 text-xs text-muted-foreground max-md:-mx-2 max-md:px-2" role="status">
 			버렸습니다: {dropped.name}
-			{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={() => dropped && restore(dropped.id)}>되돌리기</button>{/key}
+			{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={() => dropped && restore(dropped.id)}>되돌리기</button>{/key}
 		</p>
 	{/if}
 	{#each groups as g (g.id)}
@@ -213,6 +235,7 @@
 									title="버림"
 									aria-label={`${e.n} ${e.title} 버림`}
 									data-drop={id}
+									onkeydown={onePress}
 									disabled={!store.known}
 									onclick={() => discard(e)}><Trash2 /></Button
 								>

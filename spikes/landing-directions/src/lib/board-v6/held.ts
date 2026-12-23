@@ -33,6 +33,12 @@ export function verdictRepeatLeft(e: KeyboardEvent) {
 		e.preventDefault();
 }
 
+/** For a button that discards or takes back, whose place another like it takes at once: a key still held from the press
+ * before does not press that one too. */
+export function onePress(e: KeyboardEvent) {
+	if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+}
+
 /** A press on what acts on the element the panel shows: the panel (not its row of moves, ← → and
  * closing), or the flow bar's "요청에 담기". */
 export const onVerdict = (panel: HTMLElement | undefined, t: EventTarget | null) =>

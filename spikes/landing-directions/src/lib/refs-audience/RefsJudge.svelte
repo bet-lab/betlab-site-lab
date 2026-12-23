@@ -24,11 +24,13 @@
 	import { commandOf } from '#lib/board-v2/model.js';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import NoteArea from '#lib/board-v4/NoteArea.svelte';
+	import { onePress } from '#lib/board-v6/held.js';
 	import Rating from '#lib/board-v6/Rating.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import { framePlace } from '#lib/hub/HubFrame.svelte';
@@ -440,7 +442,8 @@
 
 	/** The board's keys, for what this page has: ← → (or J K) the site before or after, + − 0 its rating, N its note. */
 	function onkeydown(e: KeyboardEvent) {
-		if (e.defaultPrevented || !current || keyBelongsElsewhere(e)) return;
+		// (before the marks have been read nothing of them is seen)
+		if (store.awaited || e.defaultPrevented || !current || keyBelongsElsewhere(e)) return;
 		const c = commandOf(e);
 		if (!c) return;
 		const d = c.k === 'prev' || (c.k === 'move' && c.dir === 'left') ? -1 : c.k === 'next' || (c.k === 'move' && c.dir === 'right') ? 1 : 0;
@@ -489,18 +492,25 @@
 	<div class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
 		<Tabs.List aria-label="참고 묶음" class="max-w-full max-sm:flex-wrap max-sm:group-data-horizontal/tabs:h-auto">
 			{#each groups as g (g.id)}
-				<Tabs.Trigger value={g.id} class="gap-1.5 px-2.5" data-group-tab={g.id}>
-					{g.name}
-					<span
-						class={cn('text-xs text-muted-foreground tabular-nums', !store.known && 'invisible')}
-						aria-label={store.known ? `좋아요 ${likes(g.id, 1)}, 싫어요 ${likes(g.id, -1)}` : undefined}
-					>
-						{likes(g.id, 1) + likes(g.id, -1)}/{sitesOf(g.id).length}
-					</span>
-				</Tabs.Trigger>
+				{@const count = `${likes(g.id, 1) + likes(g.id, -1)}/${sitesOf(g.id).length}`}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Tabs.Trigger {...props} value={g.id} class="gap-1.5 px-2.5" data-group-tab={g.id}>
+								{g.name}
+								<span
+									class={cn('text-xs text-muted-foreground tabular-nums', !store.known && 'invisible')}
+									aria-label={store.known ? `좋아요 ${likes(g.id, 1)}, 싫어요 ${likes(g.id, -1)}` : undefined}>{count}</span
+								>
+							</Tabs.Trigger>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>{store.known ? `판정한 ${noun} ${count} (좋아요 ${likes(g.id, 1)} · 싫어요 ${likes(g.id, -1)})` : g.name}</Tooltip.Content>
+				</Tooltip.Root>
 			{/each}
 		</Tabs.List>
-		<p class="min-w-0 flex-1 text-xs text-muted-foreground">{hint}</p>
+		<!-- (on a line of its own where the tabs leave it no room for one) -->
+		<p class="min-w-0 flex-[1_1_22rem] text-xs text-muted-foreground">{hint}</p>
 		{#if store.mode === 'local'}<Badge variant="outline">이 브라우저에만 저장</Badge>{/if}
 	</div>
 
@@ -514,7 +524,7 @@
 						{#if dropped}
 							<p class="text-xs text-muted-foreground" role="status">
 								버렸습니다: {dropped.name}
-								{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>{/key}
+								{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={undo}>되돌리기</button>{/key}
 							</p>
 						{/if}
 					</div>
@@ -637,8 +647,8 @@
 									{#if mounted && !missing[`poster:${current.slug}`]}
 										<img src={current.poster} alt="" class="size-full object-cover" onerror={() => (missing[`poster:${current.slug}`] = true)} />
 									{/if}
-									<span class="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-sm bg-background/90 px-1 py-0.5 text-xs leading-none">
-										<Film class="size-3" aria-hidden="true" />녹화
+									<span class="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-sm bg-background/90 px-1 py-0.5 text-xs leading-none whitespace-nowrap">
+										<Film class="size-3 max-sm:hidden" aria-hidden="true" />녹화
 									</span>
 								</button>
 							{/if}
@@ -666,15 +676,17 @@
 						<div class="flex items-start gap-2">
 							<div class="min-w-0 flex-1">
 								<h2 class="text-base leading-snug font-semibold [overflow-wrap:anywhere]">{current.name}</h2>
-								<a
-									href={current.url}
-									target="_blank"
-									rel="noreferrer"
-									class="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
-								>
-									{current.linkText ?? host(current.url)}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
-								</a>
-								<CopyLink name={current.name} href="?{tab && `v=${tab}&`}{placeOf(current)}" class="-ml-2 flex" />
+								<div class="flex flex-wrap items-center gap-x-1.5">
+									<a
+										href={current.url}
+										target="_blank"
+										rel="noreferrer"
+										class="inline-flex items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+									>
+										{current.linkText ?? host(current.url)}<ArrowUpRight class="size-3" aria-hidden="true" /><span class="sr-only">(새 탭)</span>
+									</a>
+									<CopyLink name={current.name} href="?{tab && `v=${tab}&`}{placeOf(current)}" class="-mr-2" />
+								</div>
 							</div>
 							<div class="flex shrink-0 items-center gap-1">
 								{#if !gone}<span class="mr-1 text-xs text-muted-foreground tabular-nums">{at + 1} / {list.length}</span>{/if}
@@ -729,11 +741,11 @@
 						{/if}
 
 						<div class="grid gap-1.5 pt-1">
-							{#if !gone}<Button variant="outline" size="sm" class="justify-self-start" disabled={!ready} data-discard onclick={() => discard()}><Trash2 />이 {noun} 버림</Button>{/if}
+							{#if !gone}<Button variant="outline" size="sm" class="justify-self-start" disabled={!ready} data-discard onkeydown={onePress} onclick={() => discard()}><Trash2 />이 {noun} 버림</Button>{/if}
 							<p class="text-xs leading-relaxed text-muted-foreground" role="status">
 								{#if dropped}
 									버렸습니다: {dropped.name}
-									{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onclick={undo}>되돌리기</button>{/key}
+									{#key dropped.n}<button type="button" data-undo aria-label={`${dropped.name} 되돌리기`} class="ml-1 text-foreground underline underline-offset-4" onkeydown={onePress} onclick={undo}>되돌리기</button>{/key}
 								{:else if !gone}
 									낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 								{/if}
