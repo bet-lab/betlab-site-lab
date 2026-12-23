@@ -101,24 +101,24 @@ const SAY: Record<string, (x: Inputs) => { en: Say; ko: Say }> = {
 	sun: (x) => ({
 		en: {
 			ask: 'Why so warm?',
-			why: [`Low sun falls straight on this desk: it is`, `like sitting among walls at ${deg(x.tr)}.`],
+			why: [`The low sun falls straight on this desk, like`, `a room with every wall at ${deg(x.tr)}.`],
 			line: 'Warm in the low sun'
 		},
 		ko: {
 			ask: '왜 따뜻할까?',
-			why: [`창으로 든 햇볕을 바로 받아,`, `${deg(x.tr)}의 벽에 둘러싸인 듯 따뜻하다.`],
+			why: [`창으로 든 햇볕을 바로 받아,`, `사방 벽이 ${deg(x.tr)}인 방에 앉은 셈이다.`],
 			line: '창가 햇볕을 받아 따뜻하다'
 		}
 	}),
 	slot: (x) => ({
 		en: {
 			ask: 'Why so cool?',
-			why: [`Air from the ceiling vent falls right here,`, `${(ROOM.ta - x.ta).toFixed(0)} °C cooler and ${(x.v / (ROOM.v + 0.03)).toFixed(0)} times as fast.`],
+			why: [`Air from the ceiling vent falls right here,`, `${(ROOM.ta - x.ta).toFixed(0)} °C cooler and ${(x.v / (ROOM.v + 0.03)).toFixed(0)} times as fast as elsewhere.`],
 			line: 'Cool under the ceiling vent'
 		},
 		ko: {
 			ask: '왜 서늘할까?',
-			why: [`천장 취출구의 바람이 바로 내려온다.`, `공기가 ${(ROOM.ta - x.ta).toFixed(0)} °C 낮고 ${(x.v / (ROOM.v + 0.03)).toFixed(0)}배 빠르다.`],
+			why: [`천장 취출구의 바람이 바로 내려온다.`, `다른 자리보다 ${(ROOM.ta - x.ta).toFixed(0)} °C 낮고 ${(x.v / (ROOM.v + 0.03)).toFixed(0)}배 빠르다.`],
 			line: '천장 바람을 맞아 서늘하다'
 		}
 	}),
@@ -462,9 +462,10 @@ void main() {
 		}
 		vec3 tint = lch(clamp(l, 0.0, 1.0), length(k.yz) * mix(0.62, 1.0, smoothstep(0.1, 0.5, l)), degrees(atan(k.z, k.y)));
 		vec3 t = mix(them, tint, mix(0.78, 0.94, deep(b.y)));
-		// within it, white light: their own colour mostly drawn out, what is bright on them brighter, the dark still dark
+		// within it, white light: their own colour partly drawn out, what is bright on them brighter
+		// (by less the brighter it is: a face keeps its features), the dark still dark
 		float up = mix(1.12, mix(1.3, 1.5, one), smoothstep(0.12, 0.5, lab.x));
-		vec3 w = toSrgb(labToLin(vec3(min(lab.x * up, 0.46 + 0.52 * lab.x), lab.yz * 0.4)));
+		vec3 w = toSrgb(labToLin(vec3(min(lab.x * up, 0.2 + 0.8 * lab.x), lab.yz * 0.6)));
 		them = mix(them, mix(w, t, out_), amt);
 		// the room round the one shown is dark; they keep its light
 		c = mix(c, mix(room * dim, them * mix(dim, 1.0, one), m), clamp(1.6 * max(amt, one), 0.0, 1.0));
@@ -675,8 +676,13 @@ const make = (look: J6) => ({
 				y: (Y: number) => ((Y / cssH) * zh + (1 - zh) * fy) * map[3] + map[1]
 			};
 		};
-		/** Where the line goes: to the chest, a little under the shoulders (their own edge ends it before that). */
-		const heart = (b: number[], l: ReturnType<typeof lens>): [number, number] => [0.5 * (l.X(b[5]) + l.X(b[6])), l.Y(b[7] + 0.08 * (b[3] - b[1]))];
+		/** Where the line from the words at `s` goes: to the chest, a little under the shoulders (their own edge ends it
+		 *  before that); from words over their head, down on the crown of it. */
+		const heart = (b: number[], l: ReturnType<typeof lens>, s: { y: number; h: number }): [number, number] => {
+			const over = clamp((l.Y(b[1]) - s.y - s.h) / 12);
+			const chest = 0.5 * (l.X(b[5]) + l.X(b[6]));
+			return [chest + (l.X(b[4]) - chest) * over, l.Y(b[7] + 0.08 * (b[3] - b[1]))];
+		};
 		/** The point of the words' box the line leaves from: the nearest, kept off its corners. */
 		const leaves = (s: { x: number; y: number; w: number; h: number }, q: [number, number]): [number, number] => {
 			const inX = Math.min(14, 0.3 * s.w);
@@ -697,7 +703,6 @@ const make = (look: J6) => ({
 				const by = 0.12 * (l.X(b[2]) - l.X(b[0]));
 				if (l.X(b[0]) < -by || l.X(b[2]) > cssW + by || l.Y(b[1]) < 70 || l.Y(b[7]) > cssH - 20) return null;
 			}
-			const hearts = path.map((b) => heart(b, l));
 			const say = sayOf(m, k)[lang];
 			const [w, h] = sizeOf(look, say, f, lang, short);
 			const sum = busyOf(k, m);
@@ -715,7 +720,8 @@ const make = (look: J6) => ({
 					const box = { x, y, w, h };
 					// the line's length, and up from the words or down to them rather than flat: what no place can do
 					// without, so that one already worse than the best is left at that
-					const lines = hearts.map((q) => {
+					const lines = path.map((b) => {
+						const q = heart(b, l, box);
 						const a = leaves(box, q);
 						const [dx, dy] = [q[0] - a[0], q[1] - a[1]];
 						return { a, dx, dy, len: Math.hypot(dx, dy) };
@@ -859,7 +865,7 @@ const make = (look: J6) => ({
 				const s = now.spot;
 				gl.uniform4f(u('uAt'), Math.round(s.x * ratio), Math.round(s.y * ratio), Math.round(s.w * ratio), Math.round(s.h * ratio));
 				const l = lens(cssW, cssH, up);
-				const q = heart(markAt(now.m, step), l);
+				const q = heart(markAt(now.m, step), l, s);
 				const a = leaves(s, q);
 				gl.uniform4f(u('uLead'), a[0] * ratio, a[1] * ratio, q[0] * ratio, q[1] * ratio);
 				const v = Math.round(voteAt(MARKS[now.m].who, step) * 50) / 50;
