@@ -23,7 +23,7 @@ import { COMFORT, L, OPEN_J3_INK, PMV, PRESENT, SCALE, scaleChart, signed, toAxi
 /** The scheme's stops, −3 … +3 (ColorBrewer RdBu, eleven classes; its middle, #f7f7f7, made white). */
 const STOPS = ['#053061', '#2166ac', '#4393c3', '#92c5de', '#d1e5f0', '#ffffff', '#fddbc7', '#f4a582', '#d6604d', '#b2182b', '#67001f'];
 /** How the scale is opened up near its middle: a PMV p sits at sign(p)·(|p|/3)^OPEN along the stops. */
-const OPEN = 0.75;
+export const OPEN = 0.75;
 
 const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const gam = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
@@ -38,7 +38,7 @@ const toLab = (hex: string) => {
 		0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
 	];
 };
-const LAB = STOPS.map(toLab);
+export const LAB = STOPS.map(toLab);
 /** Where a PMV sits along the stops (0 … 10). */
 const along = (p: number) => {
 	const x = clamp(p / SCALE, -1, 1);

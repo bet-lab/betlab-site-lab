@@ -24,7 +24,10 @@
 			<div class="state" class:winter={j === 1}>
 				<!-- the street's own temperature, carried on between the skins -->
 				<i class="level out on" style:translate={up(s.gap[0] < s.street ? s.gap[0] : s.street)}></i>
-				<i class="band" style:height="calc(var(--p) * {(s.gap[1] - s.gap[0]).toFixed(4)})" style:translate={up(s.gap[0])}></i>
+				<!-- and what the gap has over it, all of it: streaming upward while the vents are open -->
+				<i class="band" style:height="calc(var(--p) * {Math.max(s.gap[1] - s.street, 0).toFixed(4)})" style:translate={up(s.street)}>
+					<b style:opacity={j === 1 ? 0 : (1 - (chart.shut[0] + chart.shut[1]) / 2).toFixed(3)}></b>
+				</i>
 				<i class="level street" style:translate={up(s.street)}></i>
 				<i class="level gap" style:translate={up(s.gap[1])}></i>
 				<i class="level rooms" style:translate={up(s.room)}></i>
@@ -40,7 +43,7 @@
 				<dt>{word}</dt>
 				{#each chart.at as s, j (j)}
 					{@const v = [s.street, s.gap[1], s.room][k]}
-					<dd class:winter={j === 1} class:warm={k === 1} style:translate={j === 1 && k ? up(v, ' + 100% + 4px') : up(v, ' - 4px')}>{s.says[k]}</dd>
+					<dd class:winter={j === 1} class:warm={k === 1} style:translate={j === 1 && k ? up(v, ' + 100% + 4px') : up(v, ' - 4px')}>{#if s.heard}<span aria-hidden="true">{s.says[k]}</span><span class="heard">{s.heard[k]}</span>{:else}{s.says[k]}{/if}</dd>
 				{/each}
 			</div>
 		{/each}
@@ -97,9 +100,35 @@
 		border-radius: 0;
 		background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.6) 0 4px, transparent 4px 7px);
 	}
-	/* the air warming on its way up: from what came in to what goes out at the top */
+	/* what the sun has given the gap's air, over the street's */
 	.band {
-		background: linear-gradient(to top in oklab, color-mix(in oklab, var(--cool) 14%, transparent), color-mix(in oklab, var(--warm) 78%, transparent));
+		overflow: hidden;
+		background: linear-gradient(to top in oklab, color-mix(in oklab, var(--warm) 30%, transparent), color-mix(in oklab, var(--warm) 72%, transparent));
+	}
+	/* (fine threads going up through it, every other one half a breath behind) */
+	.band b {
+		position: absolute;
+		inset: 0 0 -16px;
+		animation: rise 1.1s linear infinite;
+	}
+	.band b::before,
+	.band b::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: repeating-linear-gradient(to top, rgb(255 255 255 / 0) 0 2px, rgb(255 255 255 / 0.8) 11px, rgb(255 255 255 / 0) 14px 16px);
+		-webkit-mask-image: repeating-linear-gradient(90deg, transparent 0 6px, #000 6px 7px, transparent 7px 18px);
+		mask-image: repeating-linear-gradient(90deg, transparent 0 6px, #000 6px 7px, transparent 7px 18px);
+	}
+	.band b::after {
+		background-position: 0 8px;
+		-webkit-mask-position: 9px 0;
+		mask-position: 9px 0;
+	}
+	@keyframes rise {
+		to {
+			transform: translateY(-16px);
+		}
 	}
 	.skin {
 		top: 0;
@@ -152,7 +181,7 @@
 		left: -20px;
 		right: -20px;
 		bottom: 0;
-		font-size: 12px;
+		font-size: 13px;
 		line-height: 16px;
 		white-space: nowrap;
 		color: rgb(255 255 255 / 0.78);
@@ -173,6 +202,14 @@
 	}
 	dl div:last-child dd {
 		left: 6px;
+	}
+	.heard {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	dd.warm {
 		color: var(--warm);
@@ -210,6 +247,9 @@
 		.vent,
 		dd {
 			transition: none;
+		}
+		.band b {
+			animation: none;
 		}
 	}
 	/* The ways that lay the panel on the picture with no slate behind it (panel.svelte.ts) */

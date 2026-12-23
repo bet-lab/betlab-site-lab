@@ -5,6 +5,7 @@
 	import type { Reading } from './types.js';
 	import ReadoutGap from './ReadoutGap.svelte';
 	import ReadoutJ5 from './ReadoutJ5.svelte';
+	import ReadoutJ6 from './ReadoutJ6.svelte';
 
 	let {
 		reading,
@@ -270,7 +271,7 @@
 				{#if Array.isArray(value)}
 					<dd>{#each value as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}</dd>
 				{:else}
-					<dd class:one={cols}>{value}</dd>
+					<dd class:one={cols}>{#if reading.heard}<span aria-hidden="true">{value}</span><span class="heard">{reading.heard[i]}</span>{:else}{value}{/if}</dd>
 				{/if}
 			</div>
 		{/each}
@@ -279,6 +280,8 @@
 
 {#if reading.compact}
 	<ReadoutJ5 {reading} />
+{:else if reading.office}
+	<ReadoutJ6 {reading} />
 {:else}
 <!-- The strip lies under the frame, not on it, so it is not named a readout: the scenes look up the
      panel that stands on the picture by that name, and keep their own marks clear of it. -->
@@ -309,7 +312,9 @@
 			}}
 		>
 			<span class="what">{reading.title}</span>
-			{#if first}
+			{#if reading.lead}
+				<span class="kw" aria-hidden={shown}><span class="key"><span class="whose">{say(reading.lead[0])}</span> {reading.lead[1].trim()}</span></span>
+			{:else if first}
 				<span class="kw" aria-hidden={shown}><span class="key">{#if Array.isArray(first[1])}{#each first[1] as v, k (k)}<span class={CELL[k] ?? 'n'}>{v}</span>{/each}{:else}{first[1]}{/if}</span></span>
 			{/if}
 			<span class="pm" aria-hidden="true"></span>
@@ -915,6 +920,21 @@
 	}
 	.shown .key {
 		opacity: 0;
+	}
+	.heard {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	/* (whose value it is, where the title does not say: in the words' own typeface) */
+	.whose {
+		margin-right: 6px;
+		font-family: var(--sans, inherit);
+		font-weight: 400;
+		color: rgb(255 255 255 / 0.8);
 	}
 	.pm {
 		grid-area: pm;

@@ -42,12 +42,12 @@ export type Chart =
 	| { kind: 'wall'; street: number; room: number; gaps: [number, number]; tones: [string, string]; scale: string[]; words: [string, string, string]; keys?: readonly string[] }
 	/** A double skin's three places side by side on one scale of temperature (?open=g10, film/ReadoutGap.svelte): the street,
 	 *  the air between the skins, the rooms (`words` name them). `at` holds one state of them, or two at once, the summer's
-	 *  before the winter's; in each `gap` runs from the coolest of its air to the warmest (a band where it warms on its way
-	 *  up, one line where it is still) and `says` are the values as written. `warmth` colours that air from cool to warm;
-	 *  `shut` says how far the vents at the gap's foot and its top have closed. */
+	 *  before the winter's; in each `gap` runs from the coolest of its air to the warmest and `says` are the values as
+	 *  written. What the gap has over the street is filled, in the colours `warmth` (from cool to warm); it streams upward
+	 *  while the vents are open. `heard`: the values as they are read out, where what is seen beside them tells more. `shut` says how far the vents at the gap's foot and its top have closed. */
 	| {
 			kind: 'skins';
-			at: { street: number; gap: [number, number]; room: number; says: [string, string, string] }[];
+			at: { street: number; gap: [number, number]; room: number; says: [string, string, string]; heard?: [string, string, string] }[];
 			words: [string, string, string];
 			warmth: [string, string];
 			shut: [number, number];
@@ -60,8 +60,14 @@ export type Reading = {
 	rows: [string, string | string[]][];
 	chart: Chart;
 	compact?: Compact;
+	/** What the panel says while it is folded to one line (?panel=e), a name and its value; the first row's value unless given. */
+	lead?: [string, string];
+	/** The rows' values as they are read out, where what is written leaves something to the eye (whose each is, of two). */
+	heard?: string[];
 	/** Each row's name and value stand on one line of type and in one typeface, whatever mark stands by the name (?open=g10). */
 	even?: boolean;
+	/** (?open=j6b, j6c) What the office's panel draws besides its scale. */
+	office?: Office;
 };
 
 /** (?open=j5a–d) The panel drawn small and see-through, each its own way (film/ReadoutJ5.svelte), from the
@@ -183,4 +189,22 @@ export const loopAt = (v: readonly number[], phase: number) => {
 	const x = (((phase % 1) + 1) % 1) * v.length;
 	const i = Math.floor(x) % v.length;
 	return v[i] + (v[(i + 1) % v.length] - v[i]) * (x - Math.floor(x));
+};
+
+/** (?open=j6b, j6c) The panel of the office (film/ReadoutJ6.svelte): a question and its count (how many are
+ *  comfortable, of how many), the scale's colours, the words under its ends and middle, the comfort range's two
+ *  edges on it, everyone's place and colour, and the one shown now, if someone is (`who`: which of the dots, `a`: how
+ *  far the words about them are in, 0..1). All places 0..1. `key`: what the colours mean, where the scale has no
+ *  room. `said`: what the frame says of the one shown, for those who cannot see it. */
+export type Office = {
+	look: 'j6b' | 'j6c';
+	ask: string;
+	count: [string, string];
+	words: readonly [string, string, string];
+	range: [number, number];
+	ramp: string[];
+	dots: { x: number; c: string }[];
+	marked: { x: number; c: string; pmv: string; who: number; a: number } | null;
+	key: readonly { c: string; say: string }[];
+	said: string | null;
 };

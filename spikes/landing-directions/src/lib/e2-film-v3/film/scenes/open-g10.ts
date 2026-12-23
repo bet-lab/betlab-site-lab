@@ -1,37 +1,40 @@
 // The opening frame as the double-skin tower through the year, again (`?open=g10`): g9's tower, its two days and
 // its model (open-dsf.ts), seen another way.
 //
-// The season climbs the tower. The two photographs (a summer noon, a winter noon) stand on each other within a
-// pixel, and each point turns in its own time. Toward winter the louvres over the lobby shut one blade after another;
-// the last of the air climbs away and out within a second or so, while the street's trees turn, each its own colour in
-// its own time; the blinds go up, storey by storey, each window a little before or after its neighbours, and the sun
-// falls into the rooms; the louvres under the roof shut; the leaves come down. Toward summer both bands of louvres
-// open, young leaves come out, the air climbs in from the street, and the blinds come down behind it. The sky changes
-// slowly behind (`-d`, red). The trees before the tower's foot keep the street's time and the louvres behind them the
-// tower's: where the leaves are gone before the louvres shut, bare branches stand before open ones (`-s`).
+// The season comes to the street first, and the tower answers. The two photographs (a summer noon, a winter noon) stand on
+// each other within a pixel, and each point turns in its own time. Toward winter the street cools and its trees turn, each
+// its own colour in its own time; then the louvres over the lobby shut one blade after another, and the last of the air
+// climbs away and out; the louvres under the roof shut, and the blinds go up, storey by storey, each window a little before
+// or after its neighbours, and the sun falls into the rooms; the leaves come down. Toward summer young leaves come out
+// first; then both bands of louvres open, the air climbs in from the street, and the blinds come down behind it. The sky
+// changes slowly behind (`-d`, red). The trees before the tower's foot keep the street's time and the louvres behind them
+// the tower's: where the branches are bare while the louvres are open, a patch of its own stands there (`-s`).
 //
 // Summer: the air is light, added to what is there. A few fine lines bend in between the blades of the louvres over
 // the lobby, placed in depth before the face, and turn up behind them; there they are the foot of a stream, one to
-// about every third window. Between the two skins the streams rise, about a window wide, each breath with a bright
-// head and a long tail, wandering and widening as they go; they leave between the blades under the roof and are lost
-// in the sky just over it. Beside a stream the blinds behind it are a little darker, so it reads against pale ones.
-// Its warmth (the model's, at each height) is told by how bright it is, and by how fast each face's rises; its colour
-// goes from a clear white to a pale ivory. It passes behind the mullions, the floors' edges, the trees and the lamps
-// (`-d`, green).
+// about every third window, no two the same way apart. Between the two skins the streams rise unbroken from the louvres
+// below to those under the roof, about a window wide, wandering and widening as they go, with a long swell going up each;
+// the higher, the faster and the brighter. They leave between the blades under the roof and come apart in the sky just
+// over it, wide and pale. Beside a stream the blinds behind it are a little darker, so it reads against pale ones. Its
+// warmth (the model's, at each height) is told by how bright it is, and by how fast each face's rises; its colour goes
+// from a clear white to a pale ivory. It passes behind the mullions, the floors' edges, the trees and the lamps (`-d`,
+// green).
 //
-// Winter: the vents are shut and the blinds are up. The air shut in between the skins is one even, very pale layer
-// behind the outer frames, thicker to the eye the more aslant it is seen, and plainest where the gap shows its
-// side: the corner, each face's far end, under the shut top. The low sun draws each window on what stands a little
-// way inside its room, cut by the mullions' shadows, and these move along the face as the sun goes from east to
-// west. The sun's place and how the held air stirs are pictures of the state, not results of the model.
+// Winter: the vents are shut and the blinds are up. The air shut in between the skins is warm, and it stays: pale amber
+// climbs slowly behind the sunlit face, turns over under the shut louvres and comes down again, and none of it leaves. It
+// is less than half as strong as summer's air, all but absent from the face the sun only grazes, and it too passes behind
+// the mullions and the floors' edges. Under it lies one even, very pale layer behind the outer frames, thicker to the eye
+// the more aslant it is seen. The low sun draws each window on what stands a little way inside its room, cut by the
+// mullions' shadows, and these move along the face as the sun goes from east to west. The sun's place and how the held air
+// turns are pictures of the state, not results of the model.
 //
-// The year turns by itself in some twenty seconds, and with the page: once the reader has scrolled on from the
+// The year turns by itself in some twenty-two seconds, and with the page: once the reader has scrolled on from the
 // frame it goes on to winter, and back with them. With motion reduced both seasons stand on the one tower: summer
 // on its left face, winter on its right, the corner between them.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
 import { U, clamp, noGL, type Chart, type Reading, type Run } from '../types.js';
-import { OPEN_DSF_WARM, SUMMER_DAY, WINTER_DAY, dsfFrame } from './open-dsf.js';
+import { BLINDS_DOWN, BLINDS_UP, OPEN_DSF_WARM, SUMMER_DAY, WINTER_DAY, dsfFrame, gapAir, type Day } from './open-dsf.js';
 
 const STOREY = 4;
 const GAP_H = 16 * STOREY;
@@ -53,10 +56,15 @@ const reach = [(S.L.top - SUMMER_DAY.street) / SPAN, (S.R.top - SUMMER_DAY.stree
 /** Each face's gap height over the length in which its air takes up the heat. */
 const lam = [GAP_H / S.L.lam, GAP_H / S.R.lam];
 /** How much faster than the air its light is shown rising. */
-const SHOWN = 12;
+const SHOWN = 10;
 /** How much of the held layer each face shows in winter, by its warmth over the street (the root of it, so the
  *  cooler face's is still seen). */
 const held = [Math.sqrt((W.tL - WINTER_DAY.street) / (W.tR - WINTER_DAY.street)), 1];
+
+/** The season comes to the street first, and the tower answers it: its louvres begin to shut once this much of the turn
+ *  to winter has gone, and to open once the turn back has come down to this. */
+const LATE = 0.3;
+const SOON = 0.72;
 
 const frag = `${HEAD}
 uniform sampler2D uAlt; // the winter photograph
@@ -102,8 +110,11 @@ float warmed(float z, float side) {
 float apartOn(float side) { return side > 0.5 ? 5.9 : 5.7; }
 vec4 streamAt(float i, float side) {
 	vec2 h = texture(uAir, vec2(i * 0.173 + side * 0.31, 0.61 + side * 0.31)).rg;
-	return vec4((i + 0.5) * apartOn(side) + (h.x - 0.5) * 1.6, 0.80 + 0.45 * h.y, h);
+	return vec4((i + 0.5) * apartOn(side) + (h.x - 0.5) * 3.2, 0.80 + 0.45 * h.y, h);
 }
+// How far up its way the air at a height is, in the measure its light is moved by: it goes the faster the higher it is, and what
+// is drawn in it is drawn out longer.
+float way(float z) { return 90.0 * log(1.0 + max(z, -20.0) / 90.0); }
 // The streams, each about a window wide: a body with three threads twisting in it, that wanders a little as it rises.
 // x along the face from the corner (m), z up it, y the height less how far the air has risen; \`spread\` how far a stream
 // has spread, \`loose\` how far its threads have come undone. Gives how much light there is, (y) how far its stream runs
@@ -115,26 +126,63 @@ vec3 streams(float x, float z, float y, float side, float spread, float loose) {
 		float i = i0 + float(j);
 		if (i < 0.0 || i * apartOn(side) > FW - 3.0) continue;
 		vec4 a4 = streamAt(i, side);
-		float sway = ((texture(uAir, vec2(i * 0.045 + side * 0.31, y / 190.0)).g - 0.5) * 5.0 + (texture(uAir, vec2(i * 0.21 + 0.5, y / 95.0)).r - 0.5) * 2.2) * smoothstep(-1.0, 24.0, z);
+		float sway = ((texture(uAir, vec2(i * 0.045 + side * 0.31, y / 190.0)).g - 0.5) * 3.8 + (texture(uAir, vec2(i * 0.21 + 0.5, y / 95.0)).r - 0.5) * 1.6) * smoothstep(-1.0, 24.0, z);
 		float u = (x - a4.x - sway) / (a4.y * spread * mix(0.80, 1.45, smoothstep(0.0, 40.0, z)));
 		float body = exp(-u * u);
 		if (body < 0.004) continue;
-		// each breath of air: a round head, bright, the middle of the stream before its sides, and a long tail thinning out below
-		float b = fract((y + 2.2 * min(u * u, 2.4)) / 20.0 + a4.z * 3.0 + 0.6 * a4.w);
-		float breath = 0.26 + 0.94 * b * b * fall(0.88, 1.0, b);
+		// the stream never breaks off between the louvres below and those above; a long swell goes up it, one to its height
+		float b = fract((y + 2.2 * min(u * u, 2.4)) / 44.0 + a4.z * 3.0 + 0.6 * a4.w);
+		float breath = 0.58 + 0.56 * b * b * fall(0.86, 1.0, b);
 		// three threads, sliding past each other
 		float t = 0.0;
 		for (int n = 0; n < 3; n++) {
 			float k = float(n);
 			float c = 1.7 * (texture(uAir, vec2(i * 0.37 + k * 0.29 + side * 0.31, y / (150.0 + 40.0 * k))).r - 0.5) + (k - 1.0) * 0.5;
-			float f = (u - c) / 0.20;
+			float f = (u - c) / 0.21;
 			t = max(t, exp(-f * f));
 		}
-		float a = mix(max(0.50 * body, t * min(body * 1.5, 1.0)), 0.5 * body, loose) * breath * (0.9 + 0.25 * a4.w);
+		float a = mix(max(0.26 * body, t * min(body * 1.6, 1.0)), 0.4 * body, loose) * breath * (0.85 + 0.35 * a4.w);
 		s = 1.0 - (1.0 - s) * (1.0 - clamp(a, 0.0, 1.0));
 		if (body > most) { most = body; ahead = (a4.w + a4.z - 1.0) * 1.6; }
 	}
 	return vec3(s, ahead, sqrt(most));
+}
+// Over the roof it is no longer a stream: a thin haze that the sky takes, thicker and thinner along the edge as it comes, and
+// gone within a storey and a half.
+float lost(float x, float h, float side) {
+	vec2 q = vec2(x / 34.0 + side * 0.37 + 0.02 * h, (h * 0.8 - uTime * 2.2) / 40.0);
+	float n = 0.65 * texture(uAir, q).g + 0.35 * texture(uAir, q * vec2(2.3, 1.6) + 0.31).r;
+	return smoothstep(0.40, 0.74, n) * exp(-h / 2.4) * fall(2.5, 6.5, h);
+}
+// The air shut in through the winter turns over between the two skins and does not get out: it goes up slowly, bends round under
+// the shut louvres, comes down beside itself, fainter as the outer glass takes its warmth, and bends up again over the
+// lower ones. Every other loop goes the other way round, so two rise side by side and two come down.
+float turning(float x, float z, float side) {
+	const float APART = 12.0, R = 3.6, PI = 3.14159265;
+	float i0 = floor(x / APART), s = 0.0;
+	for (int j = -1; j <= 1; j++) {
+		float i = i0 + float(j);
+		if (i < 0.0 || i > 2.0) continue;
+		vec2 h = texture(uAir, vec2(i * 0.211 + side * 0.43, 0.83)).rg;
+		float top = EXHAUST - 0.9 - 2.6 * h.y - R, foot = 1.2 + 5.0 * h.x + R, high = top - foot;
+		float hung = smoothstep(foot, foot + 9.0, z) * fall(top - 9.0, top, z);
+		float u = x - (i + 0.5) * APART - (h.x - 0.5) * 1.6 - (texture(uAir, vec2(i * 0.13 + side * 0.3, z / 130.0 - uStay * 0.010)).r - 0.5) * 3.0 * hung;
+		if (mod(i, 2.0) > 0.5) u = -u;
+		float dz = z > top ? z - top : min(z - foot, 0.0);
+		float turn = dz == 0.0 ? 0.0 : atan(dz, u);
+		for (int n = 0; n < 2; n++) {
+			float r = R * (0.60 + 0.40 * float(n));
+			float off = (dz == 0.0 ? abs(u) : length(vec2(u, dz))) - r;
+			float line = 0.62 * exp(-off * off / 0.16) + 0.42 * exp(-off * off / 1.3);
+			if (line < 0.01) continue;
+			// how far round the loop, from the foot of its rising side
+			float along = dz > 0.0 ? high + r * (PI - turn) : dz < 0.0 ? 2.0 * high + r * (PI - turn) : u < 0.0 ? z - foot : 2.0 * high + PI * r - (z - foot);
+			float b = fract(along / (2.0 * high + 2.0 * PI * r) * 5.0 - uStay * 0.16 + 0.37 * float(n) + h.y * 3.0);
+			float breath = 0.34 + 0.80 * b * b * fall(0.70, 1.0, b);
+			s = 1.0 - (1.0 - s) * (1.0 - clamp(line * breath * mix(mix(0.62, 0.30, smoothstep(-r, r, u)), 1.0, smoothstep(foot, top, z)) * (1.0 + 0.4 * smoothstep(top - 3.0, top + 1.5, z)), 0.0, 1.0));
+		}
+	}
+	return s;
 }
 // The air on its way in: to the foot of each stream, from just before the face, up along it and in between the blades,
 // in a few fine lines side by side, faint where they set out, close and bright where they go in; behind the blades each
@@ -218,6 +266,7 @@ float turned(float P, float order, float soft) {
 float green(vec2 p) { vec3 c = texture(uBase, p).rgb; return smoothstep(0.03, 0.09, c.g - max(c.r, c.b)); }
 void main() {
 	vec2 p = photo();
+	p.y = abs(p.y); // (where the page has the picture stand lower, the sky goes on over it)
 	vec2 w = wide(p);
 	vec3 d = texture(uData, p).rgb;
 	float on = smoothstep(0.0, 0.25, uRead);
@@ -245,6 +294,15 @@ void main() {
 		near = max(crown, smoothstep(0.0, 0.10, about) * fall(8.0, 11.0, z));
 	}
 	float leaf = tower && z > 0.0 ? crown * green(p) : tower ? max(d.b, crown) : d.b;
+	// (the tips of the crowns, thinner than \`-d\` tells: what is green beside a leaf, and darker than the sky, goes with it, so none is left hanging)
+	if (!tower && leaf < 0.5 && uPass > 0.0 && uPass < 1.0 && uBoth < 0.5 && w.y > 0.45) {
+		vec2 e = 7.0 / vec2(3200.0, 1800.0) / uMap.zw;
+		float by = max(max(texture(uData, p + e).b, texture(uData, p - e).b), max(texture(uData, p + vec2(e.x, -e.y)).b, texture(uData, p + vec2(-e.x, e.y)).b));
+		if (by > leaf) {
+			vec3 k = toLab(texture(uBase, p).rgb);
+			leaf = max(leaf, by * (1.0 - smoothstep(-0.036, -0.018, k.y)) * (1.0 - smoothstep(0.68, 0.76, k.x)));
+		}
+	}
 
 	// ---- the season at this point
 	float P = uPass;
@@ -259,7 +317,7 @@ void main() {
 		float about = lum(texture(uBase, p + vec2(e.x, 0.0)).rgb) + lum(texture(uBase, p - vec2(e.x, 0.0)).rgb) + lum(texture(uBase, p + vec2(0.0, e.y)).rgb) + lum(texture(uBase, p - vec2(0.0, e.y)).rgb);
 		q = clamp(0.10 + 0.80 * q + 0.9 * (lum(texture(uBase, p).rgb) - 0.25 * about), 0.0, 1.0);
 	}
-	float leafTurn = uBack < 0.5 ? 0.36 + 0.46 * q : 0.56 + 0.30 * q;
+	float leafTurn = uBack < 0.5 ? 0.50 + 0.42 * q : 0.58 + 0.28 * q;
 	float leafSoft = uBack < 0.5 ? 0.07 : 0.14;
 	vec2 pane = vec2(0.0); // the window: how many along, how many up
 	float v = 0.0; // and how far up it
@@ -274,12 +332,20 @@ void main() {
 			order = uBack < 0.5 ? 0.20 + 0.040 * pane.y + own + 0.07 * v : 0.81 - 0.043 * pane.y + own + 0.07 * v;
 		} else if (z >= EXHAUST) order = uBack < 0.5 ? 0.41 + 0.022 * (z - EXHAUST) : 0.98 - 0.02 * (z - EXHAUST);
 		else order = uBack < 0.5 ? 0.015 + 0.020 * (z + 4.4) : 0.985 - 0.020 * (z + 4.4) - 0.02 * x / FW;
-	} else order = mix(d.r, leafTurn, smoothstep(0.02, 0.25, d.b));
+	} else order = mix(d.r, leafTurn, smoothstep(0.02, 0.25, leaf));
 	float soft = tower ? 0.014 : mix(0.30, leafSoft, smoothstep(0.0, 0.25, leaf));
 	if (uBoth > 0.5) P = tower ? side : smoothstep(0.0, 1.0, (w.x - 0.62) / mix(0.62, 0.16, smoothstep(0.55, 0.75, w.y)) + 0.5);
+	// the tower's own time: it waits for the street's
+	float T = uBoth > 0.5 ? P : uBack < 0.5 ? clamp((P - ${LATE.toFixed(2)}) / ${(1 - LATE).toFixed(2)}, 0.0, 1.0) : clamp(P / ${SOON.toFixed(2)}, 0.0, 1.0);
 	vec3 sum = texture(uBase, p).rgb;
 	vec3 win = texture(uAlt, p).rgb;
-	float s = turned(P, order, soft);
+	// (the street is as empty in winter as in summer: where only the winter's photograph has people and cars on it, far off, it
+	// shows the summer's ground in the winter's light)
+	if (w.y > 0.925 && w.y < 0.965) {
+		vec2 g = 1.0 - smoothstep(0.72, 1.0, vec2(length((w - vec2(0.2540, 0.9455)) / vec2(0.0125, 0.0150)), length((w - vec2(0.9445, 0.9395)) / vec2(0.0180, 0.0095))));
+		win = mix(win, toSrgb(toLin(sum) * mix(vec3(0.43, 0.47, 0.64), vec3(0.24, 0.30, 0.44), step(w.x, 0.5))), max(g.x, g.y));
+	}
+	float s = turned(tower ? T : P, order, soft);
 	// The sky seen through the glass at a face's far end, and beside it, is the sky: it turns with it.
 	if (tower && x > 33.0 && z > 11.0) s = mix(s, turned(P, 0.02 + 0.6316 * w.y, 0.30), smoothstep(0.055, 0.072, -toLab(sum).z) * smoothstep(33.0, 34.0, x));
 	float bare = tower ? turned(P, leafTurn, leafSoft) : s; // how far the leaf here has gone
@@ -289,15 +355,18 @@ void main() {
 	if (leaf > 0.02 && uBoth < 0.5) {
 		vec2 tree = treeAt(w.x);
 		float bough = texture(uAir, w * vec2(9.0, 5.0)).g;
-		float gone = (uBack < 0.5 ? smoothstep(0.0, 0.24, P - 0.09 * tree.y - 0.04 * bough) : smoothstep(0.03, 0.50, P)) * smoothstep(0.0, 0.35, leaf);
+		float gone = (uBack < 0.5 ? smoothstep(0.02, 0.24, P - 0.09 * tree.y - 0.04 * bough) : smoothstep(0.03, 0.50, P)) * smoothstep(0.0, 0.35, leaf);
 		if (gone > 0.0) {
 			vec3 k = toLab(sum);
 			float c = length(k.yz), much = smoothstep(0.012, 0.075, c);
 			vec3 to = uBack < 0.5
 				? mix(ok(k.x * 1.05 + 0.015, 0.068 * much, 79.0 - 8.0 * bough), ok(k.x * 1.20 + 0.05, 0.112 * much, 98.0 - 6.0 * bough), tree.x)
 				: ok(k.x * 1.08 + 0.05, c * 1.02 + 0.012, 121.0 - 6.0 * bough);
-			// (the sky between the leaves is no leaf)
-			leafy = toSrgb(clamp(labToLin(mix(k, to, gone * smoothstep(-0.050, -0.022, k.z))), 0.0, 1.0));
+			// (the sky between the leaves is no leaf; at their edges, where the two are mixed, it is the winter's in the autumn, so
+			// no green is left round a yellow crown)
+			float sky = 1.0 - smoothstep(-0.050, -0.022, k.z);
+			leafy = toSrgb(clamp(labToLin(mix(k, to, gone * (1.0 - sky))), 0.0, 1.0));
+			if (uBack < 0.5) leafy = mix(leafy, win, gone * sky * (1.0 - smoothstep(0.68, 0.76, k.x)));
 		}
 	}
 	vec3 now;
@@ -326,12 +395,12 @@ void main() {
 	// climbs away within a second or so; toward summer it climbs in again. Every stream keeps its own time, a little.
 	float rise = side > 0.5 ? uUp.y : uUp.x;
 	float h = max(z - FH, 0.0);
-	vec3 st = z > -4.6 && on36 ? streams(x, z, z - rise, side, z < 0.0 ? 0.8 : 1.0 + 0.26 * h, smoothstep(-1.0, 2.5, z - FH)) : vec3(0.0);
+	vec3 st = z > -4.6 && on36 ? streams(x, z, way(z) - rise, side, z < 0.0 ? 0.8 : 1.0 + 0.26 * h, smoothstep(-1.0, 2.5, z - FH)) : vec3(0.0);
 	float lag = st.y * 5.0;
 	float from = -40.0, to = uCome + lag;
 	if (uBoth < 0.5) {
-		if (uBack < 0.5) from = (P < 0.02 ? mix(-40.0, -14.0, P / 0.02) : P < 0.10 ? mix(-14.0, 0.0, (P - 0.02) / 0.08) : (P - 0.10) * 330.0) + lag;
-		else to = min(to, mix(100.0, -14.0, clamp((P - 0.06) / 0.90, 0.0, 1.0)) + lag);
+		if (uBack < 0.5) from = (T < 0.02 ? mix(-40.0, -14.0, T / 0.02) : T < 0.10 ? mix(-14.0, 0.0, (T - 0.02) / 0.08) : (T - 0.10) * 330.0) + lag;
+		else to = min(to, mix(100.0, -14.0, clamp((T - 0.06) / 0.90, 0.0, 1.0)) + lag);
 	}
 	float air = (uBoth > 0.5 ? 1.0 - side : 1.0) * smoothstep(from - 2.0, from + 9.0, z) * fall(to - 9.0, to, z) * on;
 	if (air > 0.003) {
@@ -341,14 +410,14 @@ void main() {
 		float a = 0.0;
 		if (z > 0.0) {
 			float lead = z - to + 5.0; // the first of it is the brightest
-			a = st.x * smoothstep(-0.3, 0.7, x) * fall(FW - 1.6, FW, x) * mix(0.66 + 0.10 * side, 1.0, warm) * (1.0 + 0.9 * exp(-lead * lead / 60.0));
+			a = st.x * smoothstep(-0.3, 0.7, x) * fall(FW - 1.6, FW, x) * mix(0.46, 1.0, warm) * mix(0.46, 1.0, side) * (1.0 + 0.7 * exp(-lead * lead / 60.0));
 			if (z < 7.0) a = max(a, intake(x, z, eye, uTime, side) * 0.55);
 			// out between the blades and just over the roof, spreading and gone within a storey
-			// (each stream to itself and faint, so that neither a haze nor a flame stands on the edge of the roof)
-			if (z > FH - 1.6) a = min(a, 0.62) * mix(1.0, 0.34, smoothstep(FH - 1.6, FH + 0.4, z)) * mix(1.0, smoothstep(0.02, 0.30, st.x), smoothstep(0.0, 1.0, h)) * exp(-h / 3.0) * fall(1.5, 6.0, h);
-			else if (z > EXHAUST) a = min(a, 0.62) * mix(0.18, 1.0, fall(0.22, 0.42, lum(sum)));
+			// (what is left of each stream runs into one thin haze, so that neither smoke nor a flame stands on the edge of the roof)
+			if (z > FH - 1.6) a = mix(min(a, 0.55) * fall(FH - 1.6, FH + 1.6, z), 0.24 * mix(0.55, 1.0, side) * lost(x, h, side) * smoothstep(-0.5, 1.5, x), smoothstep(FH - 1.0, FH + 1.2, z));
+			else if (z > EXHAUST) a = min(a, 0.55) * mix(0.18, 1.0, fall(0.22, 0.42, lum(sum)));
 			// (behind the frames, and behind the floors: a good part of it is hidden there)
-			if (z < EXHAUST) a *= smoothstep(0.35, 0.92, d.g) * mix(1.0 - 0.6 * smoothstep(0.68, 0.82, v), 1.0, fall(0.0, 1.6, z));
+			if (z < EXHAUST) a *= smoothstep(0.35, 0.92, d.g) * mix(1.0 - 0.38 * smoothstep(0.68, 0.82, v), 1.0, fall(0.0, 1.6, z));
 			// warm air bends the light that goes through it: beside a stream the sunlit blinds are a little darker
 			if (glass) lin *= 1.0 - (0.10 + 0.14 * side) * st.z * (1.0 - st.x) * air * d.g * smoothstep(0.0, 4.0, z);
 		} else {
@@ -371,7 +440,7 @@ void main() {
 			float b = fract(windows(g.x, g.y, side)), f = storeys(g.x, g.y, side) - pane.y;
 			float sunlit = smoothstep(0.03, 0.07, b) * fall(0.92, 0.96, b) * smoothstep(0.04, 0.08, f) * fall(0.72, 0.76, f) * fall(0.72, 0.76, n);
 			// (as the blind goes up the light is over-bright, then the eye settles)
-			float u = (P - order - 0.06) / 0.05;
+			float u = (T - order - 0.06) / 0.05;
 			float flash = uBoth > 0.5 || uBack > 0.5 ? 0.0 : exp(-u * u);
 			lin = light(lin, labToLin(ok(0.985, 0.024, 90.0)), sunlit * d.b * kept * (0.40 + 0.40 * smoothstep(0.02, 0.4, lum(lin)) + 0.35 * flash));
 		}
@@ -384,38 +453,45 @@ void main() {
 		float layer = 0.070 + 0.085 * smoothstep(1.4, 2.7, path) + 0.075 * smoothstep(34.0, EXHAUST, z);
 		layer += 0.15 * smoothstep(33.6, 34.6, x) + 0.10 * fall(0.3, 2.2, x) + 0.10 * smoothstep(EXHAUST - 3.0, EXHAUST, z);
 		layer *= (0.78 + 0.6 * smoothstep(0.35, 0.68, curl)) * mix(HELD.x, HELD.y, side);
-		float filled = uBoth > 0.5 ? 1.0 : uBack < 0.5 ? smoothstep(0.0, 14.0, (P - 0.16) * 112.0 - z) : smoothstep(to - 4.0, to + 8.0, z);
-		if (z < EXHAUST) lin = light(lin, labToLin(ok(0.98, 0.044, 95.0)), layer * fall(FW - 0.5, FW, x) * filled * d.g * kept);
+		float filled = uBoth > 0.5 ? 1.0 : uBack < 0.5 ? smoothstep(0.0, 14.0, (T - 0.16) * 112.0 - z) : smoothstep(to - 4.0, to + 8.0, z);
+		if (z < EXHAUST) {
+			lin = light(lin, labToLin(ok(0.98, 0.044, 95.0)), layer * fall(FW - 0.5, FW, x) * filled * d.g * kept);
+			// and what it does there, once both bands of louvres are shut: plain on the face the sun is on, hardly there on the other
+			float still = uBoth > 0.5 ? 1.0 : uBack < 0.5 ? smoothstep(0.46, 0.72, T) : smoothstep(0.90, 0.985, T);
+			if (still > 0.0) {
+				float a = turning(x, z, side) * still * kept * mix(0.16, 1.0, side) * smoothstep(-0.3, 0.7, x) * fall(FW - 1.6, FW, x);
+				a *= d.g * smoothstep(0.35, 0.92, d.g) * (1.0 - 0.25 * smoothstep(0.68, 0.82, v));
+				// (amber, and light: what is behind it is a little darker beside it, so it glows rather than stains)
+				vec3 k = toLab(toSrgb(lin));
+				lin = mix(lin * (1.0 - 0.12 * still * side * kept * d.g), labToLin(ok(max(k.x + 0.06, 0.88), 0.092, 79.0)), 0.63 * a);
+			}
+		}
 	}
 	o = vec4(finish(grain(under(toSrgb(lin), p), 0.6), p), 1.0);
 }`;
 
 const say = {
 	summer: { en: 'Summer: vents open, the heat rises out', ko: '여름: 바람길을 열어 열을 위로 내보냄' },
-	autumn: { en: 'Toward winter: vents shut, blinds up', ko: '겨울로: 바람길을 닫고 블라인드를 걷음' },
+	autumn: { en: 'Autumn: cool enough to shut the vents', ko: '가을: 서늘해지면 바람길을 닫음' },
 	winter: { en: 'Winter: vents shut, sun-warmed air held', ko: '겨울: 바람길을 닫아 볕에 데운 공기를 가둠' },
-	spring: { en: 'Toward summer: vents open, blinds down', ko: '여름으로: 바람길을 열고 블라인드를 내림' },
+	spring: { en: 'Spring: warm enough to open the vents', ko: '봄: 따뜻해지면 바람길을 엶' },
 	both: { en: 'Vents open in summer, shut in winter', ko: '바람길을 여름엔 열고 겨울엔 닫음' },
-	outside: { en: 'Outside', ko: '바깥' },
-	leaving: { en: 'Air leaving at the top', ko: '위로 나가는 공기' },
-	between: { en: 'Air between the glass', ko: '두 유리 사이의 공기' },
-	kept: { en: 'Air held between the glass', ko: '두 유리 사이에 갇힌 공기' },
-	rooms: { en: 'Rooms', ko: '실내' },
 	words: { en: ['Outside', 'Between the glass', 'Rooms'], ko: ['바깥', '두 유리 사이', '실내'] },
 	each: { en: ['Summer', 'Winter'], ko: ['여름', '겨울'] }
 };
 const n0 = (x: number) => `${Math.round(x)}`;
 const DEG = '\u00a0°C';
 const deg = (x: number) => `${n0(x)}${DEG}`;
-const turns = (a: number, b: number) => `${n0(a)} → ${deg(b)}`;
+/** The same in a line of words: a value under ten keeps the room of two figures, so nothing beside it moves. */
+const wide = (x: number) => `${n0(x).padStart(2, '\u2007')}${DEG}`;
 
 /** The colour of the air in the panel's drawing of it, as it comes in and at its warmest: the frame's white and ivory, fuller. */
 const WARMTH: [string, string] = ['oklch(0.95 0.012 230)', 'oklch(0.88 0.095 82)'];
 
 // The panel speaks for the whole tower, both faces: the air of the two gaps together. In summer each face's air
 // counts by how much of it flows; in winter, the gaps shut and alike, by halves.
-const AIR_TOP = (S.L.v * S.L.top + S.R.v * S.R.top) / (S.L.v + S.R.v);
-const AIR_KEPT = (W.tL + W.tR) / 2;
+const AIR_TOP = gapAir(SUMMER_DAY).open;
+const AIR_KEPT = gapAir(WINTER_DAY).shut;
 
 /** The three places' temperatures (°C) in a season: the street, the air between the skins from its coolest to its warmest, the
  *  rooms. In summer that air comes in at the street's temperature and leaves at the top at its warmest; in winter it is one. */
@@ -426,47 +502,93 @@ const WINTER: Places = { street: WINTER_DAY.street, gap: [AIR_KEPT, AIR_KEPT], r
 const FROM = -3;
 const TO = 45;
 const up = (x: number) => (x - FROM) / (TO - FROM);
-const state = (p: Places, name = '') => {
-	const says = [p.street, p.gap[1], p.room].map((x, i) => `${i || !name ? '' : `${name} `}${n0(x)}°`) as [string, string, string];
-	return { street: up(p.street), gap: [up(p.gap[0]), up(p.gap[1])] as [number, number], room: up(p.room), says };
+/** Air that warms on its way up, as it is read out: from what comes in to what leaves at the top. */
+const RISES: Record<Lang, (a: string, b: string) => string> = { en: (a, b) => `${a} to ${b}`, ko: (a, b) => `${a}에서 ${b}까지` };
+const state = (lang: Lang, p: Places, name = '') => {
+	const all = [p.street, p.gap[1], p.room];
+	const says = all.map((x, i) => `${i || !name ? '' : `${name} `}${n0(x)}°`) as [string, string, string];
+	const rises = n0(p.gap[0]) !== n0(p.gap[1]);
+	const heard = all.map((x, i) => `${name ? `${name} ` : ''}${i === 1 && rises ? RISES[lang](`${n0(p.gap[0])}°`, `${n0(x)}°`) : `${n0(x)}°`}`) as [string, string, string];
+	return { street: up(p.street), gap: [up(p.gap[0]), up(p.gap[1])] as [number, number], room: up(p.room), says, ...(name || rises ? { heard } : {}) };
 };
-const mid = (k: number): Places => {
-	const m = (a: number, b: number) => a + (b - a) * k;
-	return { street: m(SUMMER.street, WINTER.street), gap: [m(SUMMER.gap[0], WINTER.gap[0]), m(SUMMER.gap[1], WINTER.gap[1])], room: m(SUMMER.room, WINTER.room) };
+/** Between the two: clear noons through the year (the date, the street's temperature, that month's clear-sky coefficients),
+ *  and what the model gives for each — the vents open with the blinds down and up, the vents shut with them up. */
+type Noon = [doy: number, street: number, a: number, b: number, c: number];
+const FALL: Noon[] = [[202, 31, 1085, 0.207, 0.136], [264, 25, 1151, 0.177, 0.092], [294, 18, 1192, 0.16, 0.073], [325, 10, 1221, 0.149, 0.063], [355, 2, 1233, 0.142, 0.057]];
+const RISE: Noon[] = [[355, 2, 1233, 0.142, 0.057], [52, 7, 1215, 0.144, 0.06], [80, 12, 1186, 0.156, 0.071], [111, 18, 1136, 0.18, 0.097], [141, 24, 1104, 0.196, 0.121], [202, 31, 1085, 0.207, 0.136]];
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+const ease = (a: number, b: number, x: number) => {
+	const k = clamp((x - a) / (b - a));
+	return k * k * (3 - 2 * k);
+};
+/** The line through some points, read at x (flat past either end). */
+const along = (pts: [number, number][], x: number) => {
+	const i = pts.findIndex(([a]) => a >= x);
+	if (i <= 0) return (i ? pts[pts.length - 1] : pts[0])[1];
+	const [[x0, y0], [x1, y1]] = [pts[i - 1], pts[i]];
+	return mix(y0, y1, (x - x0) / (x1 - x0));
+};
+/** The rooms follow the street a little: from 22 °C in winter to 26 °C in summer. */
+const roomAt = (street: number) => mix(WINTER_DAY.room, SUMMER_DAY.room, (street - WINTER_DAY.street) / (SUMMER_DAY.street - WINTER_DAY.street));
+const solve = (noons: Noon[]) => {
+	const at = (gain: number, k: 'open' | 'shut') =>
+		noons
+			.map(([doy, street, a, b, c]): [number, number] => [street, gapAir({ doy, clock: SUMMER_DAY.clock, street, room: roomAt(street), a, b, c, gain } satisfies Day)[k]])
+			.sort((p, q) => p[0] - q[0]);
+	return { shaded: at(BLINDS_DOWN, 'open'), bare: at(BLINDS_UP, 'open'), held: at(BLINDS_UP, 'shut') };
+};
+const [AUTUMN, SPRING] = [solve(FALL), solve(RISE)];
+/** The street's temperature as the turn goes: most of the way to autumn before the vents shut, on to winter after; in spring
+ *  the same the other way. */
+const COOLING: [number, number][] = [[0.015, 31], [LATE + 0.02, 12.6], [0.64, 9.6], [0.985, 2]];
+const WARMING: [number, number][] = [[0.015, 31], [0.58, 15.6], [SOON - 0.01, 14.5], [0.985, 2]];
+/** The three places at a point of the turn. The vents shut: what the sun gives the gap stays in it, and it warms while the
+ *  street goes on cooling. They open: it falls back toward the street. */
+const between = (pass: number, back: boolean): Places => {
+	const street = along(back ? WARMING : COOLING, pass);
+	const at = back ? SPRING : AUTUMN;
+	const open = mix(along(at.bare, street), along(at.shaded, street), back ? 1 - ease(0.07, 0.58, pass) : 1);
+	const air = mix(open, along(at.held, street), back ? ease(0.59, 0.71, pass) : ease(LATE + 0.02, 0.62, pass));
+	return { street, gap: [air, air], room: roomAt(street) };
 };
 const cut = (lang: Lang, at: ReturnType<typeof state>[], shut: [number, number]): Chart => ({ kind: 'skins', at, shut, words: say.words[lang] as [string, string, string], warmth: WARMTH });
 
 // The chart says it all; the rows stand alone where the panel is one line of words (?panel=i), three in every season.
 type Season = 'summer' | 'autumn' | 'winter' | 'spring' | 'both';
+const told = (lang: Lang, at: Places[]): Pick<Reading, 'rows' | 'lead' | 'heard'> => {
+	const names = say.words[lang];
+	const values = [(p: Places) => p.street, (p: Places) => p.gap[1], (p: Places) => p.room].map((of) => at.map((p) => (at.length > 1 ? deg : wide)(of(p))).join(', '));
+	const heard = [(p: Places) => deg(p.street), (p: Places) => (n0(p.gap[0]) === n0(p.gap[1]) ? deg(p.gap[1]) : RISES[lang](deg(p.gap[0]), deg(p.gap[1]))), (p: Places) => deg(p.room)].map((of) => at.map((p, j) => (at.length > 1 ? `${say.each[lang][j]} ${of(p)}` : of(p))).join(', '));
+	return { rows: names.map((name, i): [string, string] => [name, values[i]]), lead: [names[1], values[1]], heard };
+};
 const readings = (lang: Lang): Record<Season, Reading> => {
-	const [s, w] = [SUMMER_DAY, WINTER_DAY];
-	const row = (name: 'outside' | 'leaving' | 'between' | 'kept' | 'rooms', value: string): [string, string] => [say[name][lang], value];
-	const of = (season: Season, rows: [string, string][], chart: Chart): Reading => ({ title: say[season][lang], rows, chart, even: true });
-	const summer = cut(lang, [state(SUMMER)], [0, 0]);
-	const winter = cut(lang, [state(WINTER)], [1, 1]);
+	const of = (season: Season, at: Places[], chart: Chart): Reading => ({ title: say[season][lang], ...told(lang, at), chart, even: true });
+	const summer = cut(lang, [state(lang, SUMMER)], [0, 0]);
+	const winter = cut(lang, [state(lang, WINTER)], [1, 1]);
 	const [A, B] = say.each[lang];
 	return {
-		summer: of('summer', [row('outside', deg(s.street)), row('leaving', deg(AIR_TOP)), row('rooms', deg(s.room))], summer),
-		autumn: of('autumn', [row('outside', turns(s.street, w.street)), row('between', turns(AIR_TOP, AIR_KEPT)), row('rooms', turns(s.room, w.room))], summer),
-		winter: of('winter', [row('outside', deg(w.street)), row('kept', deg(AIR_KEPT)), row('rooms', deg(w.room))], winter),
-		spring: of('spring', [row('outside', turns(w.street, s.street)), row('between', turns(AIR_KEPT, AIR_TOP)), row('rooms', turns(w.room, s.room))], winter),
-		both: of('both', [row('outside', `${deg(s.street)}, ${deg(w.street)}`), row('between', `${deg(AIR_TOP)}, ${deg(AIR_KEPT)}`), row('rooms', `${deg(s.room)}, ${deg(w.room)}`)], cut(lang, [state(SUMMER, A), state(WINTER, B)], [0, 0]))
+		summer: of('summer', [SUMMER], summer),
+		autumn: of('autumn', [SUMMER], summer),
+		winter: of('winter', [WINTER], winter),
+		spring: of('spring', [WINTER], winter),
+		both: of('both', [SUMMER, WINTER], cut(lang, [state(lang, SUMMER, A), state(lang, WINTER, B)], [0, 0]))
 	};
 };
 const READ = { en: readings('en'), ko: readings('ko') };
-/** While the year turns the levels slide from one season's to the other's (the turn's own clock, not a run of the model), and
- *  the vents shut and open with the louvres on the frame. */
+/** While the year turns the levels go where the season and the vents take them, and the vents shut and open with the louvres
+ *  on the frame. */
 const turning = (lang: Lang, to: 'autumn' | 'spring', pass: number, back: boolean): Reading => {
-	const k = clamp((pass - EDGE[0]) / (EDGE[1] - EDGE[0]));
-	const shut: [number, number] = back ? [clamp((pass - 0.88) / 0.1), clamp((pass - 0.86) / 0.12)] : [clamp((pass - 0.015) / 0.09), clamp((pass - 0.41) / 0.13)];
-	return { ...READ[lang][to], chart: cut(lang, [state(mid(k))], shut) };
+	const t = back ? clamp(pass / SOON) : clamp((pass - LATE) / (1 - LATE));
+	const shut: [number, number] = back ? [clamp((t - 0.88) / 0.1), clamp((t - 0.86) / 0.12)] : [clamp((t - 0.015) / 0.09), clamp((t - 0.41) / 0.13)];
+	const at = between(pass, back);
+	return { ...READ[lang][to], ...told(lang, [at]), chart: cut(lang, [state(lang, at)], shut) };
 };
 
 // The year (s): summer, the turn to winter, winter, the turn back.
-const HOLD = 5.2;
-const TURN = 5.0;
-const STAY = 5.2;
-const BACK = 4.6;
+const HOLD = 4.8;
+const TURN = 6.6;
+const STAY = 4.4;
+const BACK = 6.0;
 /** A turn the page asks for (s). */
 const ASKED = 1.3;
 /** The page's scroll (in windows) past which it holds the year in winter, and under which it lets it go. */
@@ -607,7 +729,7 @@ export const openG10 = {
 					if (at <= 0) back = false;
 					else if (at >= 1) back = true;
 					// leaves come down while the season goes on to winter
-					falling += ((goal === 1 && !back && pass > 0.34 && pass < 0.94 ? 1 : 0) - falling) * Math.min(1, dt / 0.45);
+					falling += ((goal === 1 && !back && pass > 0.48 && pass < 0.97 ? 1 : 0) - falling) * Math.min(1, dt / 0.45);
 					fell = falling > 0.01 ? fell + dt : 0;
 					come = Math.min(200, come + dt * 27);
 					up += dt * SHOWN;
@@ -643,13 +765,13 @@ export const openG10 = {
 
 /** What the frame shows, for those who cannot see it. */
 export const openG10Alt = {
-	en: 'A glass office tower seen from the street corner looking up, standing among lower office buildings and street trees under a clear sky at noon, as the year passes over it. Its walls are two layers of glass with a gap between them. In summer the trees are in full leaf and pale blinds are lowered behind the outer glass. Air is drawn as light: thin threads bend in through the louvres above the lobby, gather into streams, rise between the two layers of glass behind the mullions, storey after storey, brighter as they warm, and slip out through the louvres under the roof, lost in the sky just above it. Then winter climbs the building. The lower louvres shut blade by blade and the last of the air rises away; the ginkgos turn yellow and the zelkovas brown; the blinds go up, storey by storey, window by window; the louvres under the roof shut; and the leaves come down. Through the winter noon the low sun falls into the rooms behind the right-hand face, a bright patch in each window cut by the shadows of the mullions, moving slowly along; the air shut between the two layers of glass stays there as one even, pale, warm layer, clearest at the corner of the building and at the ends of its faces. Then the louvres open, young leaves come out, the air climbs again from the lower louvres, the blinds come down behind it, and it is summer. The panel sets three temperatures side by side on one scale: outside, between the two layers of glass, and in the rooms. In summer they are 31 °C, air that comes in at 31 °C and leaves at the top at 37 °C, and 26 °C; in winter 2 °C, 23 °C and 22 °C.',
-	ko: '길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들과 가로수 사이, 맑은 한낮 하늘 아래 서 있고, 그 위로 한 해가 지나간다. 외벽은 두 겹 유리이고 그 사이에 틈이 있다. 여름에는 가로수 잎이 무성하고 바깥 유리 뒤에 밝은 블라인드가 내려와 있다. 공기는 빛으로 보인다. 로비 위 루버로 가는 실처럼 휘어 들어와 줄기로 모이고, 창틀 뒤 두 유리 사이를 층층이 오르며 데워질수록 밝아지고, 지붕 아래 루버로 빠져나가 지붕 바로 위 하늘에서 사라진다. 이어 겨울이 건물을 타고 오른다. 아래 루버가 한 장씩 닫히고, 남은 공기가 위로 올라가 빠진다. 은행나무는 노랗게, 느티나무는 갈색으로 물든다. 층마다, 창마다 블라인드가 걷히고, 지붕 아래 루버도 닫히고, 잎이 진다. 겨울 한낮에는 낮은 해가 오른쪽 면의 방마다 들어, 창틀 그림자가 또렷한 볕 자리가 창마다 생기고 천천히 옆으로 옮겨 간다. 두 유리 사이에 갇힌 공기는 고르고 옅은 따뜻한 층으로 머물고, 건물 모서리와 면의 끝에서 가장 또렷하다. 그리고 루버가 열리고 새잎이 돋고 아래 루버에서부터 다시 공기가 오르고, 그 뒤로 블라인드가 내려오며 여름이 돌아온다. 패널은 바깥, 두 유리 사이, 실내의 온도를 한 눈금 위에 나란히 놓는다. 여름에는 바깥 31 °C, 두 유리 사이는 31 °C로 들어와 꼭대기에서 37 °C로 나가는 공기, 실내 26 °C이고, 겨울에는 차례로 2 °C, 23 °C, 22 °C이다.'
+	en: 'A glass office tower seen from the street corner looking up, standing among lower office buildings and street trees under a clear sky at noon, as the year passes over it. Its walls are two layers of glass with a gap between them. In summer the trees are in full leaf and pale blinds are lowered behind the outer glass. Air is drawn as light: thin threads bend in through the louvres above the lobby, gather into long streams, rise unbroken between the two layers of glass behind the mullions, faster and brighter the higher they go, and slip out through the louvres under the roof, coming apart in the sky just above it. Then the street cools: the ginkgos turn yellow and the zelkovas brown. The tower answers. Its lower louvres shut blade by blade and the last of the air rises away; the louvres under the roof shut; the blinds go up, storey by storey, window by window; and the leaves come down. Through the winter noon the low sun falls into the rooms behind the right-hand face, a bright patch in each window cut by the shadows of the mullions, moving slowly along. The air shut between the two layers of glass is warm and stays there: a pale amber light climbs slowly behind that face, turns over under the shut louvres and comes down again. Then young leaves come out, the louvres open, the air climbs again from the lower louvres, the blinds come down behind it, and it is summer. The panel sets three temperatures side by side on one scale: outside, between the two layers of glass, and in the rooms. In summer they are 31 °C, air that comes in at 31 °C and leaves at the top at 37 °C, and 26 °C; in winter 2 °C, 23 °C and 22 °C. In autumn the outside cools first and the air between the glass with it, and once the louvres shut that air warms again while the outside goes on cooling; in spring, when they open, it falls back toward the outside.',
+	ko: '길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들과 가로수 사이, 맑은 한낮 하늘 아래 서 있고, 그 위로 한 해가 지나간다. 외벽은 두 겹 유리이고 그 사이에 틈이 있다. 여름에는 가로수 잎이 무성하고 바깥 유리 뒤에 밝은 블라인드가 내려와 있다. 공기는 빛으로 보인다. 로비 위 루버로 가는 실처럼 휘어 들어와 긴 줄기로 모이고, 창틀 뒤 두 유리 사이를 끊기지 않고 오르며 위로 갈수록 빠르고 밝아지고, 지붕 아래 루버로 빠져나가 지붕 바로 위 하늘에서 풀어진다. 이어 거리가 먼저 식는다. 은행나무는 노랗게, 느티나무는 갈색으로 물든다. 그러면 타워가 답한다. 아래 루버가 한 장씩 닫히고, 남은 공기가 위로 올라가 빠지고, 지붕 아래 루버도 닫힌다. 층마다, 창마다 블라인드가 걷히고, 잎이 진다. 겨울 한낮에는 낮은 해가 오른쪽 면의 방마다 들어, 창틀 그림자가 또렷한 볕 자리가 창마다 생기고 천천히 옆으로 옮겨 간다. 두 유리 사이에 갇힌 공기는 따뜻한 채로 머문다. 옅은 호박빛이 그 면의 유리 뒤를 느리게 오르다가 닫힌 루버 밑에서 고개를 돌려 도로 내려온다. 그리고 새잎이 돋고, 루버가 열리고, 아래 루버에서부터 다시 공기가 오르고, 그 뒤로 블라인드가 내려오며 여름이 돌아온다. 패널은 바깥, 두 유리 사이, 실내의 온도를 한 눈금 위에 나란히 놓는다. 여름에는 바깥 31 °C, 두 유리 사이는 31 °C로 들어와 꼭대기에서 37 °C로 나가는 공기, 실내 26 °C이고, 겨울에는 차례로 2 °C, 23 °C, 22 °C이다. 가을에는 바깥이 먼저 식고 두 유리 사이도 따라 식다가, 루버가 닫히면 바깥이 더 식는 동안 두 유리 사이는 도로 따뜻해진다. 봄에 루버가 열리면 두 유리 사이의 온도는 바깥 쪽으로 내려앉는다.'
 };
 /** Its still, and the frame with motion reduced: both seasons on the one tower. */
 export const openG10StillAlt = {
-	en: 'A glass office tower seen from the street corner looking up, under a clear noon sky, in two seasons at once, its corner between them. On the left it is summer: the street trees are in leaf, blinds are lowered behind the outer glass, and air, drawn as light, bends in through the louvres above the lobby, rises in streams between the two layers of glass storey after storey, and leaves through the louvres under the roof. On the right it is winter: the trees are bare, both bands of louvres are shut, the blinds are up, the low sun falls into each room, and the air shut between the two layers of glass is a pale, even, warm layer. The panel sets the temperatures of both seasons side by side on one scale: outside 31 °C in summer and 2 °C in winter, between the two layers of glass up to 37 °C and 23 °C, in the rooms 26 °C and 22 °C.',
-	ko: '길모퉁이에서 올려다본 유리 업무 타워가 맑은 한낮 하늘 아래 두 계절을 함께 보인다. 건물 모서리가 두 계절의 경계다. 왼쪽은 여름이다. 가로수 잎이 무성하고 바깥 유리 뒤에 블라인드가 내려와 있으며, 빛으로 그린 공기가 로비 위 루버로 휘어 들어와 두 유리 사이를 줄기로 층층이 오르고 지붕 아래 루버로 나간다. 오른쪽은 겨울이다. 가로수는 잎이 지고, 위아래 루버가 닫혔고, 블라인드가 걷혀 낮은 해가 방마다 들고, 두 유리 사이에 갇힌 공기는 옅고 고른 따뜻한 층으로 보인다. 패널은 두 계절의 온도를 한 눈금 위에 나란히 놓는다. 바깥은 여름 31 °C와 겨울 2 °C, 두 유리 사이는 37 °C까지와 23 °C, 실내는 26 °C와 22 °C이다.'
+	en: 'A glass office tower seen from the street corner looking up, under a clear noon sky, in two seasons at once, its corner between them. On the left it is summer: the street trees are in leaf, blinds are lowered behind the outer glass, and air, drawn as light, bends in through the louvres above the lobby, rises in long streams between the two layers of glass, and leaves through the louvres under the roof. On the right it is winter: the trees are bare, both bands of louvres are shut, the blinds are up, the low sun falls into each room, and the air shut between the two layers of glass is a pale amber warmth that turns over under the shut louvres and stays inside. The panel sets the temperatures of both seasons side by side on one scale: outside, 31 °C in summer and 2 °C in winter; between the two layers of glass, from 31 °C to 37 °C in summer and 23 °C in winter; in the rooms, 26 °C in summer and 22 °C in winter.',
+	ko: '길모퉁이에서 올려다본 유리 업무 타워가 맑은 한낮 하늘 아래 두 계절을 함께 보인다. 건물 모서리가 두 계절의 경계다. 왼쪽은 여름이다. 가로수 잎이 무성하고 바깥 유리 뒤에 블라인드가 내려와 있으며, 빛으로 그린 공기가 로비 위 루버로 휘어 들어와 두 유리 사이를 긴 줄기로 오르고 지붕 아래 루버로 나간다. 오른쪽은 겨울이다. 가로수는 잎이 지고, 위아래 루버가 닫혔고, 블라인드가 걷혀 낮은 해가 방마다 들고, 두 유리 사이에 갇힌 공기는 닫힌 루버 밑에서 고개를 돌려 안에 머무는 옅은 호박빛 온기로 보인다. 패널은 두 계절의 온도를 한 눈금 위에 나란히 놓는다. 바깥은 여름 31 °C와 겨울 2 °C, 두 유리 사이는 여름 31 °C에서 37 °C까지와 겨울 23 °C, 실내는 여름 26 °C와 겨울 22 °C이다.'
 };
 /** The photograph that stands before the canvas draws: the summer noon alone. */
 export const openG10PhotoAlt = {

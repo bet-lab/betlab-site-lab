@@ -109,6 +109,14 @@ const open = (street: number, room: number, q: number) => {
 	return { v, lam, top, mean, at, carried: RHO * v * DEPTH * CP * (top - street) };
 };
 
+/** The air between the skins of both faces together (°C) on a day: with the vents open, what leaves at the top (each
+ *  face's counting by how much of it flows); with them shut, what it comes to. */
+export const gapAir = (d: Day) => {
+	const q = [LEFT_AZ, RIGHT_AZ].map((az) => d.gain * onFace(d, az));
+	const [l, r] = q.map((x) => open(d.street, d.room, x));
+	return { open: (l.v * l.top + r.v * r.top) / (l.v + r.v), shut: (balance(d.street, d.room, q[0]) + balance(d.street, d.room, q[1])) / 2 };
+};
+
 /** The heat (kW) that crosses the inner skin of one face from the rooms outward, its air at `gap` up the whole
  *  gap: negative when the gap is warmer than the rooms and gives them heat. */
 const through = (gap: number, room: number) => (U_IN * (room - gap) * GAP_H * FACE_W) / 1000;
