@@ -17,13 +17,17 @@
 //
 // The tour keeps the film's time: TOUR loops of it, each person's turn at the same place in the film every
 // time. So it is known beforehand who stands where while someone is shown (BUSY, open-j6-people.ts), and the
-// film's own seam, where its walkers step out and in again, falls while the room is dark round one who sits.
-// A turn no one can take at some size (the frame leaves them out) is given to the whole room in its colour.
+// film's own seam, where its walkers step out and in again, falls between two turns, no one lit and no words
+// up: the room takes a breath there, half a second darker, and the change is made inside it (SEAM). A turn no
+// one can take at some size (the frame leaves them out) is given to the whole room in its colour. Where no film
+// plays, the picture stands at the loop's first frame, and only those who sit there take turns, by the clock.
 //
 // Files (own/open-j6…, MEDIA.md): the photograph and plates as ?open=j3b's; the film holds, one under
-// another, the picture (1920 × 680), the people's matte at the same size, and two panels at half of it: each
-// one's PMV (0.5 + PMV / 6) and who they are (the people of the tour, by level), both carried past the body's
-// edge so that only the matte draws that edge. `-k.png` the last three at the loop's first frame.
+// another, the picture (1920 × 680), the people's matte at the same size, and two rows of two panels at half of
+// it: each one's PMV (0.5 + PMV / 6) and who they are (the people of the tour and all who walk, by level), both
+// carried past the body's edge so that only the matte draws that edge; how far a pixel is hair, and how far it is
+// skin. `-k.png` holds the loop's first frame as numbers, two pictures one under the other: the matte, whose place
+// it is among those who sit, and among all (by NUM levels a person); hair, skin and the PMV.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
 import { pmv } from '../physics.js';
@@ -33,7 +37,7 @@ import { canvasSize, canvasTexture, real } from './open-own.js';
 import { JET, SUN_DTR } from './open-j2.js';
 import { COMFORT, OPEN_J3_INK, ROOM, SCALE, signed, toAxis, within, type Inputs } from './open-j3.js';
 import { LAB, OPEN, RAMP_B, cssB, dotB } from './open-j3b.js';
-import { BUSY, IDS, LOOP, MARKS, PEOPLE, STRIDE } from './open-j6-people.js';
+import { BUSY, IDS, LOOP, MARKS, NUM, PEOPLE, STRIDE } from './open-j6-people.js';
 
 export type J6 = 'j6b' | 'j6c';
 
@@ -75,20 +79,36 @@ const TOUR = 4;
  *  frame shows, with room for their words (indices into MARKS). Before the first and after the last the whole
  *  room is lit. */
 const TURNS = BUSY.turns;
-/** With motion reduced the frame holds one turn: that of the one who sits in the sun. */
-const HELD = 0;
+/** Where the loop of film is joined to its own beginning, seconds into it: those who walk are changed for one
+ *  another in one step of it, halfway between the first two (none of them is ever half there), and the room is at
+ *  its darkest from the one to the other. */
+const SEAM = { from: 7.15, to: 7.34, fall: 0.18, rise: 0.22 } as const;
+/** The room has its light back from here on, once the last turn is over (seconds into the tour). */
+const REST = TOUR * LOOP_S - 0.12;
+/** Where no film plays the picture is the loop's first frame: the turns of those who sit there (into TURNS), by
+ *  the clock, each FROZEN_S long, after and before a while of the whole room. */
+const SEATED = ['sun', 'slot', 'calm', 'most'].map((how) => TURNS.findIndex((t) => MARKS[t.who[0]].how === how));
+const FROZEN_S = 4.4;
+const FROZEN_FROM = 3.2;
+const FROZEN_TOUR = FROZEN_FROM + SEATED.length * FROZEN_S + 1.6;
+/** With motion reduced the frame holds one turn: the first of these someone can take (the one in the sun). */
+const HELD = [SEATED[0], SEATED[3], SEATED[1], SEATED[2]];
 
 /** How much of the room's light is left round the one shown, and how much of their colour the others keep. */
 const DIM = 0.6;
 const FAINT = 0.3;
-/** Seconds: the light passing from one person to the next, the colour coming over the room, and leaving it. */
+/** Seconds: the light passing from one person to the next, and going from the last before a seam; the colour coming
+ *  over the room, and leaving it. */
 const PASS = 0.5;
+const OUT = 0.22;
 const COME = 1.7;
 const LEAVE = 0.55;
 /** Seconds the bare film runs before the colour first comes. */
 const BEAT = 0.4;
-/** Without a film to keep time with, the tour goes by the clock after this long. */
+/** Without a film that moves, the tour goes by the clock after this long. */
 const ALONE = 7;
+/** How much of its light the room has at the darkest of the seam's breath. */
+const BREATH = 0.16;
 
 // ----------------------------------------------------------------------------------------------------- the words
 
@@ -296,13 +316,13 @@ const inkOn = (v: number) => (v > 0 ? '#ffb59a' : '#a8d3f2');
 // ------------------------------------------------------------------------------------------------------- the frame
 
 const N_ID = IDS + 1;
-/** The film's parts, of its height: the picture, the matte, the two half panels. */
-const PART = [680 / 1700, 680 / 1700, 340 / 1700] as const;
+/** The film's parts, of its height: the picture, the matte, the two rows of half panels. */
+const PART = [680 / 2040, 680 / 2040, 340 / 2040] as const;
 const v3 = (c: number[]) => `vec3(${c.map((v) => v.toFixed(5)).join(', ')})`;
 const STOPS_N = LAB.length;
 
 const shaderOf = (look: J6) => `${HEAD}
-uniform sampler2D uKeep; // red: the people's matte, green: their PMV, blue: who they are, at the loop's first frame
+uniform sampler2D uKeep; // the loop's first frame as numbers. Above, red: the people's matte, green: whose place it is among those who sit, blue: among all; under it hair, skin, the PMV
 uniform sampler2D uWords; // the words (premultiplied)
 uniform float uOn;    // how far the colour has first come over the room (0 the bare film … 1)
 uniform float uRoom;  // how far the room has its light and colour back (0 dark round one person … 1)
@@ -313,6 +333,7 @@ uniform float uSay;   // how far they are in
 uniform vec4 uLead;   // the line from the words to the person (device px)
 uniform vec4 uCopy;   // the page's headline and its line (device px; no width: none over the frame)
 uniform float uShade; // how far those are there
+uniform float uBreath; // how much of its light the whole frame has (less where the film is joined to its beginning)
 uniform float uDpr;
 uniform vec3 uVeil;   // the page's own shade (its height on the frame: start and scale; 1 on an upright phone, 0 over the wide frame)
 float haloGate(vec2 q) { return 0.0; }
@@ -320,14 +341,15 @@ const float P0 = ${PART[0].toFixed(5)};
 const float P1 = ${PART[1].toFixed(5)};
 const float P2 = ${PART[2].toFixed(5)};
 // (each part read half a texel inside its edges, so that none takes in the part beside it)
-float matteAt(vec2 q) { return uHasVideo < 0.5 ? texture(uKeep, q).r : texture(uVideo, vec2(q.x, P0 + clamp(q.y * P1, 0.0006, P1 - 0.0006))).r; }
+vec4 keepAt(vec2 q, float row) { return texture(uKeep, vec2(q.x, 0.5 * row + clamp(0.5 * q.y, 0.0004, 0.4996))); }
+float matteAt(vec2 q) { return uHasVideo < 0.5 ? keepAt(q, 0.0).r : texture(uVideo, vec2(q.x, P0 + clamp(q.y * P1, 0.0006, P1 - 0.0006))).r; }
+// The number a person (their row, from 1) has in the film's panel (0: none), and their row back from it.
+const int IDOF[${PEOPLE.length + 1}] = int[${PEOPLE.length + 1}](${[0, ...PEOPLE.map((_, i) => MARKS.find((m) => m.who === i)?.id ?? 0)].join(', ')});
+int stillAt(vec2 q) { return int(texelFetch(uKeep, ivec2(clamp(q, 0.0, 0.9999) * vec2(1920.0, 680.0)), 0).b * ${(255 / NUM).toFixed(1)} + 0.5); }
 // Who is at a point of the film: how much of a body (their edge), its PMV, and which of the tour's people.
 vec3 body(vec2 q) {
-	if (uHasVideo < 0.5) {
-		vec3 k = texture(uKeep, q).rgb;
-		return vec3(k.r, (k.g * 2.0 - 1.0) * ${SCALE.toFixed(1)}, k.b * ${N_ID.toFixed(1)});
-	}
 	float m = matteAt(q);
+	if (uHasVideo < 0.5) return vec3(m, (keepAt(q, 1.0).b * 2.0 - 1.0) * ${SCALE.toFixed(1)}, float(IDOF[stillAt(q)]));
 	float y = P0 + P1 + clamp(q.y * P2, 0.0006, P2 - 0.0006);
 	float hx = clamp(0.5 * q.x, 0.0006, 0.4994);
 	return vec3(m, (texture(uVideo, vec2(hx, y)).r * 2.0 - 1.0) * ${SCALE.toFixed(1)}, texture(uVideo, vec2(0.5 + hx, y)).r * ${N_ID.toFixed(1)});
@@ -346,7 +368,7 @@ vec2 ones(vec2 q) {
 	for (int i = 0; i < 16; i++) {
 		int x = i & 3, y = i >> 2;
 		vec2 t = clamp(at + vec2(float(x), float(y)) - 0.5, vec2(0.5), vec2(959.5, 339.5)) / vec2(960.0, 340.0);
-		float id = (uHasVideo < 0.5 ? texture(uKeep, t).b : texture(uVideo, vec2(0.5 + 0.5 * t.x, P0 + P1 + t.y * P2)).r) * ${N_ID.toFixed(1)};
+		float id = uHasVideo < 0.5 ? float(IDOF[stillAt(t)]) : texture(uVideo, vec2(0.5 + 0.5 * t.x, P0 + P1 + t.y * P2)).r * ${N_ID.toFixed(1)};
 		sum += ws[x].x * ws[y].y * vec2(isOne(id, uPick.x), isOne(id, uPick.z));
 	}
 	return smoothstep(0.3, 0.7, sum);
@@ -471,6 +493,7 @@ void main() {
 		c = mix(c, mix(room * dim, them * mix(dim, 1.0, one), m), clamp(1.6 * max(amt, one), 0.0, 1.0));
 		amt *= m;
 	}
+	c *= uBreath;
 	c *= 1.0 - 0.34 * uShade * pool(f);
 	c = veil(c, f.y);
 	c = finish(grain(under(c, p), amt), p);
@@ -540,14 +563,15 @@ type Box = [number, number, number, number];
 type Spot = { x: number; y: number; w: number; h: number };
 type Cast = { m: number; spot: Spot; short: boolean };
 
-/** A turn's people but the one shown, all the places they pass through while it lasts, as cells of the film. */
+/** A turn's people but the one shown, all the places they pass through while it lasts, as cells of the film; with no
+ *  turn, everyone as they are at the loop's first frame. */
 const decoded = new Map<string, Uint32Array>();
 const busyOf = (turn: number, m: number) => {
 	const key = `${turn}:${m}`;
 	const had = decoded.get(key);
 	if (had) return had;
 	const t = BUSY.turns[turn];
-	const s = atob(t.others[t.who.indexOf(m)]);
+	const s = atob(t ? t.others[t.who.indexOf(m)] : BUSY.first);
 	const { cols, rows } = BUSY;
 	// counted from the top left, so that any box of cells is one sum
 	const sum = new Uint32Array((cols + 1) * (rows + 1));
@@ -624,22 +648,20 @@ const make = (look: J6) => ({
 		const drawn = real(gl);
 		const words = drawn ? canvasTexture(gl, prog, 9, 'uWords') : null;
 		let lang: Lang = typeof document !== 'undefined' && document.documentElement.lang.startsWith('ko') ? 'ko' : 'en';
-		let fontsIn = false;
-		if (drawn)
-			void document.fonts?.ready.then(() => {
-				fontsIn = true;
-				again?.();
-			});
 		const held = typeof matchMedia === 'undefined' ? null : matchMedia(UPRIGHT);
 		// the page's shade over this frame, stood down while the frame lays it itself (not where ?tone= gives it another)
 		const shadeOf = drawn && document.documentElement.dataset.e2Tone === undefined ? (gl.canvas as HTMLCanvasElement).closest('.scene')?.querySelector<HTMLElement>(':scope > .shade') : null;
 		let t0 = -1;
 		let still = false;
 		let step = 0;
-		// the tour's clock: the loops of film gone by, and where the film last was
+		// the tour's clock: the loops of film gone by, where the film last was, and whether it has been seen to move
 		let loops = 0;
-		let was = 0;
-		let began = false;
+		let was = -1;
+		let moved = false;
+		/** The picture stands at the loop's first frame, and stays there. */
+		let frozen = false;
+		/** The page's shade has been taken over by the frame (the canvas is all there). */
+		let taken = false;
 		/** The turn now (−1: the whole room); who takes each at this size (null: no one), and where their words
 		 *  stand, found as it comes (undefined: not yet). */
 		let turn = -1;
@@ -696,8 +718,8 @@ const make = (look: J6) => ({
 		const spotOf = (k: number, m: number, cssW: number, cssH: number, up: boolean, off: Box[], f: Fonts, short: boolean): Spot | null => {
 			const l = lens(cssW, cssH, up);
 			const t = TURNS[k];
-			const n = 9;
-			const path = Array.from({ length: n }, (_, j) => markAt(m, stepAt(t.from + ((t.to - t.from) * j) / (n - 1))));
+			const n = frozen ? 1 : 9;
+			const path = Array.from({ length: n }, (_, j) => markAt(m, frozen ? 0 : stepAt(t.from + ((t.to - t.from) * j) / (n - 1))));
 			// (whole, but for an elbow at the frame's edge)
 			for (const b of path) {
 				const by = 0.12 * (l.X(b[2]) - l.X(b[0]));
@@ -705,7 +727,7 @@ const make = (look: J6) => ({
 			}
 			const say = sayOf(m, k)[lang];
 			const [w, h] = sizeOf(look, say, f, lang, short);
-			const sum = busyOf(k, m);
+			const sum = busyOf(frozen ? -1 : k, m);
 			const m0 = up ? 14 : 22;
 			const top = up ? 66 : 84;
 			let best: Spot | null = null;
@@ -765,32 +787,61 @@ const make = (look: J6) => ({
 				}
 			return null;
 		};
+		// The words are drawn, so the face they are set in is asked for by them (it comes in pieces, by the letters),
+		// in both languages at once: nothing on the page may have asked for these letters. What was measured and drawn
+		// before a piece came is measured and drawn again.
+		let faces = 0;
+		const facesIn = () => {
+			faces++;
+			again?.();
+		};
+		if (drawn && document.fonts) {
+			const f = fonts();
+			const text = MARKS.flatMap((_, m) => {
+				const k = TURNS.findIndex((t) => t.who.includes(m));
+				if (k < 0) return [];
+				const s = sayOf(m, k);
+				return [s.en, s.ko].flatMap((w) => [w.ask, w.line, ...w.why]);
+			}).join('') + [...ENDS.en, ...ENDS.ko, SCALE_SAY.en, SCALE_SAY.ko, SHORT_SAY.ko].join('');
+			void Promise.allSettled([fontOf(B.ask, 580, f.sans), fontOf(B.why, 420, f.sans), fontOf(14, 520, f.sans), fontOf(12.5, 560, f.mono)].map((font) => document.fonts.load(font, text))).then(facesIn);
+			document.fonts.addEventListener('loadingdone', facesIn);
+		}
 		const toward = (v: number, to: number, by: number) => v + Math.sign(to - v) * Math.min(Math.abs(to - v), by);
 
 		return {
 			frame(t, dt, clip, filmed) {
 				if (drawn && gl.isContextLost()) {
 					turn = -1;
+					said = { turn: -1, a: 0 };
 					return;
 				}
 				if (t0 < 0) t0 = t;
 				still = dt === 0;
 				if (filmed) {
-					if (began && was - clip > 0.5) loops = (loops + 1) % TOUR;
-					began = true;
+					// (a film that has a frame but does not move — a browser that will not start it — is no clock)
+					if (was >= 0 && clip !== was) moved = true;
+					if (moved && was - clip > 0.5) loops = (loops + 1) % TOUR;
 					was = clip;
 				}
-				step = filmed ? Math.min(Math.floor(clamp(clip) * LOOP.steps), LOOP.steps - 1) : 0;
+				const playing = filmed && moved;
+				frozen = still || (!playing && t - t0 >= ALONE);
+				step = playing ? Math.min(Math.floor(clamp(clip) * LOOP.steps), LOOP.steps - 1) : 0;
 				if (!drawn || !words) return;
 				const { w, h, ratio, cssW, cssH } = canvasSize(gl);
 				const up = !!held?.matches;
 				// where the page's own words and panel stand over the frame, as it is laid out
 				const org = laid(cssW, cssH);
 				if (shadeOf) {
+					// (the canvas comes over the still by degrees: until it is all there the page's shade stays over both,
+					// and the two are changed for one another in one frame)
+					if (!taken) {
+						taken = Number(getComputedStyle(gl.canvas as HTMLCanvasElement).opacity) > 0.995;
+						if (taken) shadeOf.style.opacity = '0';
+						else if (still) again?.();
+					}
 					const box = (gl.canvas as HTMLCanvasElement).getBoundingClientRect();
 					const r = shadeOf.getBoundingClientRect();
-					gl.uniform3f(u('uVeil'), (box.top - r.top) / (r.height || 1), box.height / cssH / ratio / (r.height || 1), up ? 1 : 0);
-					if (shadeOf.style.opacity !== '0') shadeOf.style.opacity = '0';
+					gl.uniform3f(u('uVeil'), (box.top - r.top) / (r.height || 1), taken ? box.height / cssH / ratio / (r.height || 1) : 0, up ? 1 : 0);
 				}
 				const rel = (el: Element | null | undefined): Box | null => {
 					const r = el?.getBoundingClientRect();
@@ -799,36 +850,53 @@ const make = (look: J6) => ({
 				const head = up ? null : document.querySelector('h1.t-page');
 				const copy = up ? [] : [rel(head), rel(head?.nextElementSibling)].filter((b) => b !== null);
 				const around: Box | null = copy.length ? [Math.min(...copy.map((b) => b[0])), Math.min(...copy.map((b) => b[1])), Math.max(...copy.map((b) => b[2])), Math.max(...copy.map((b) => b[3]))] : null;
-				const key = `${cssW}x${cssH}@${ratio}:${up}:${lang}:${fontsIn}`;
+				const key = `${cssW}x${cssH}@${ratio}:${up}:${lang}:${faces}:${frozen}`;
 				if (key !== sized) {
 					sized = key;
 					cast = [];
 					painted = '';
 				}
 				/** What the words of a turn keep off: the page's, and its panel wherever it stands. */
-				const taken = () => {
+				const kept = () => {
 					const grow = (b: Box, by: number): Box => [b[0] - by, b[1] - by, b[2] + by, b[3] + by];
 					const panels = up ? [] : [...((gl.canvas as HTMLCanvasElement).closest('.scene')?.querySelectorAll('.j6, .readout, .panel') ?? [])].map(rel).filter((b) => b !== null);
 					return [...(around ? [grow(around, 18)] : []), ...panels.map((b) => grow(b, 14))];
 				};
-				/** The turn a time falls in, if someone can take it: their place found the first time it comes. */
-				const turnAt = (time: number) => {
-					const k = TURNS.findIndex((t) => time >= t.from && time < t.to);
+				/** A turn, if someone can take it: their place found the first time it comes. */
+				const taker = (k: number) => {
 					if (k < 0) return -1;
-					if (cast[k] === undefined) cast[k] = settle(k, cssW, cssH, up, taken());
+					if (cast[k] === undefined) cast[k] = settle(k, cssW, cssH, up, kept());
 					return cast[k] ? k : -1;
 				};
 				// (the page's words fade as it scrolls, their shade with them; with the panel moved by the address
-				// (?panel=) the page lays a shade of its own behind them)
-				const shade = head && document.documentElement.dataset.e2Panel === undefined ? Number((head.closest('.words') as HTMLElement | null)?.style.opacity || 1) : 0;
+				// (?panel=) the page lays a shade of its own behind them, but for r, which leaves a frame that has its
+				// own panel as it was made: pages/Landing.svelte)
+				const { e2Panel, e2Open } = document.documentElement.dataset;
+				const shade = head && (e2Panel === undefined || (e2Panel === 'r' && e2Open === 'own')) ? Number((head.closest('.words') as HTMLElement | null)?.style.opacity || 1) : 0;
 				gl.uniform4fv(u('uCopy'), around ? around.map((v) => v * ratio) : [0, 0, 0, 0]);
 				gl.uniform1f(u('uShade'), shade);
 				gl.uniform1f(u('uDpr'), ratio);
-				// the tour's time: the film's, or by the clock where no film comes
-				const time = filmed ? (loops + clamp(clip)) * LOOP_S : still ? 0.5 * (TURNS[HELD].from + TURNS[HELD].to) : t - t0 < ALONE ? 0 : (t - t0 - ALONE) % (TOUR * LOOP_S);
+				// the tour's time: the film's, or by the clock where no film moves; `left`, how long the turn has still to go
 				const on = still || shown ? 1 : clamp((t - t0 - BEAT) / COME);
-				turn = still ? turnAt(time) : on < 1 ? -1 : turnAt(time);
-				if (still && turn < 0) turn = turnAt(TURNS.at(-1)!.from);
+				let k = -1;
+				let left = 0;
+				/** The whole room is to have its light (rather than wait in the dark for the next one). */
+				let rest = true;
+				if (still) turn = HELD.find((j) => taker(j) >= 0) ?? -1;
+				else {
+					if (playing) {
+						const time = (loops + clamp(clip)) * LOOP_S;
+						k = TURNS.findIndex((q) => time >= q.from && time < q.to);
+						left = k >= 0 ? TURNS[k].to - time : 0;
+						rest = time < TURNS[0].from || time >= REST;
+					} else if (frozen) {
+						const time = ((t - t0 - ALONE) % FROZEN_TOUR) - FROZEN_FROM;
+						const n = Math.floor(time / FROZEN_S);
+						k = SEATED[n] ?? -1;
+						left = (n + 1) * FROZEN_S - time;
+					}
+					turn = on < 1 ? -1 : taker(k);
+				}
 				const shownNow = castOf(turn);
 				const id = shownNow ? MARKS[shownNow.m].id : 0;
 				if (still) {
@@ -839,22 +907,30 @@ const make = (look: J6) => ({
 					lift = id ? 0 : 1;
 					said = { turn, a: turn >= 0 ? 1 : 0 };
 				} else {
+					rest ||= k >= 0;
 					if (turn !== pick.turn) {
 						if (pick.w > 0.01) [pick.id0, pick.w0] = [pick.id, pick.w];
 						[pick.id, pick.w, pick.turn] = [id, 0, turn];
 					}
 					pick.w = toward(pick.w, id ? 1 : 0, dt / PASS);
-					pick.w0 = toward(pick.w0, 0, dt / PASS);
-					dark = toward(dark, id ? 1 : 0, dt / (id ? LEAVE : 0.8));
-					lift = toward(lift, id ? 0 : 1, dt / (id ? LEAVE : COME));
+					pick.w0 = toward(pick.w0, 0, dt / (id ? PASS : OUT));
+					if (id || rest) {
+						dark = toward(dark, id ? 1 : 0, dt / (id ? LEAVE : 0.8));
+						lift = toward(lift, id ? 0 : 1, dt / (id ? LEAVE : COME));
+					}
 					// the words go before the next ones come, and are gone as their turn ends
-					const ends = turn >= 0 && TURNS[turn].to - time < 0.28;
+					const ends = turn >= 0 && left < 0.28;
 					if (said.turn !== turn || ends) {
 						said.a = toward(said.a, 0, dt / 0.22);
 						if (said.a === 0 && !ends) said = { turn, a: 0 };
 					} else if (turn >= 0 && pick.w > 0.6) said.a = toward(said.a, 1, dt / 0.35);
 				}
 				const ease = (v: number) => v * v * (3 - 2 * v);
+				// the seam: the frame's light down before it and back after it
+				const c = clamp(clip) * LOOP_S;
+				const past = c < 1 ? c + LOOP_S : c;
+				const breath = playing ? ease(clamp((past - SEAM.from + SEAM.fall) / SEAM.fall)) * (1 - ease(clamp((past - SEAM.to) / SEAM.rise))) : 0;
+				gl.uniform1f(u('uBreath'), 1 - breath * (1 - BREATH / (1 - (1 - DIM) * ease(dark))));
 				gl.uniform1f(u('uOn'), on);
 				gl.uniform1f(u('uRoom'), lift);
 				gl.uniform1f(u('uDark'), ease(dark));
@@ -883,9 +959,11 @@ const make = (look: J6) => ({
 					again?.();
 				}
 				const say = PANEL[l];
-				const votes = PEOPLE.map((p, i) => (p.gone && step >= p.gone[0] && step < p.gone[1] ? null : voteAt(i, step))).filter((v) => v !== null);
+				// (everyone, those the seam lets out for a moment too: they have not left the office)
+				const votes = PEOPLE.map((_, i) => voteAt(i, step));
 				const ok = votes.filter(within).length;
-				const one = castOf(turn);
+				// (the scale's mark comes and goes with the words, not before them)
+				const one = said.a > 0.02 ? castOf(said.turn) : null;
 				const who = one ? MARKS[one.m].who : -1;
 				const v = who >= 0 ? voteAt(who, step) : 0;
 				const office: Office = {
@@ -919,6 +997,7 @@ const make = (look: J6) => ({
 			},
 			dispose() {
 				words?.dispose();
+				if (drawn) document.fonts?.removeEventListener('loadingdone', facesIn);
 				if (shadeOf) shadeOf.style.opacity = '';
 			},
 			blankWhenLost: true
