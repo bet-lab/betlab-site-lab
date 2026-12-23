@@ -868,8 +868,31 @@
 	/* An opening asked for by name may have a panel, known once it runs. On a phone, where the panel takes a third
 	   of the height, its frame keeps the height it starts from until then, rather than grow and give most of it back. */
 	@media (max-width: 599px) and (orientation: portrait) {
-		:global(:root[data-e2-open]) .scene.first:not(.told) .pic {
+		:global(:root[data-e2-open]:not([data-e2-open='tower'])) .scene.first:not(.told) .pic {
 			flex-grow: 0;
+		}
+	}
+	/* The tower's panel (?open=g10) is as high in both seasons and both languages, so on a window held upright its
+	   room is kept from the first paint, and the frame does not move when the panel comes: a title with two rows of
+	   two, and over them a section that grows with the width, where the window has the height for it (.stand above). */
+	@media (max-width: 900px) and (orientation: portrait) {
+		:global(:root[data-e2-open='tower']) .scene.first {
+			--rows: 121px;
+			--section: calc(42.55vw - 17.7px);
+		}
+		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first {
+			--rows: 105.6px;
+			--section: calc(42.55vw - 21.7px);
+		}
+		:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
+			content: '';
+			height: calc(var(--rows) + var(--section));
+		}
+	}
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 839px),
+		(max-width: 900px) and (orientation: portrait) and (min-aspect-ratio: 47/100) {
+		:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
+			height: var(--rows);
 		}
 	}
 	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */
@@ -880,6 +903,10 @@
 		}
 		:global(:root[data-e2-panel='r']) .scene:not(.first) .low {
 			bottom: calc(var(--lying, 61px) + 10px);
+		}
+		/* (the tower, ?open=g10, starts at the middle of the frame: the words keep to the sky beside it) */
+		:global(:root[data-e2-panel='r'][data-e2-open='tower']) .first .words {
+			max-width: calc(50vw - 32px);
 		}
 	}
 
