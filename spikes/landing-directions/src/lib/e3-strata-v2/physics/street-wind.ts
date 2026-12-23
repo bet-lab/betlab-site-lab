@@ -14,7 +14,7 @@ import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { storyOf, watch } from './sight.js';
-import { BEGINS, EYE, FRONT, P, ROUND, airedAt, nozzlesOf, smokeAt, warmthAt } from './street-wind-air.js';
+import { BEGINS, EYE, FRONT, HALF, P, ROUND, airedAt, nozzlesOf, smokeAt, warmthAt } from './street-wind-air.js';
 import { makeHeat } from './street-wind-heat.js';
 import { HALF_WIDTH, Strip, makePen, stroke, wipe, type Pen } from './street-wind-ink.js';
 
@@ -120,7 +120,11 @@ const CHANGES = 0.35;
 const OFTEN = 1 / 75;
 
 // ---- words -------------------------------------------------------------------------------------------------------------------
-const NAME_OF: Text = { en: 'Street feels', ko: '길 체감' };
+/** the name, and what it is where the street is too narrow for it */
+const NAMES: Text[] = [
+	{ en: 'Street feels', ko: '길 체감' },
+	{ en: 'Feels', ko: '체감' }
+];
 /** how warm it feels in the shut street and in the aired one, °C (UTCI: notes/e3-strata-v2.md) */
 const FEELS = [29.9, 26.9] as const;
 const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
@@ -132,7 +136,9 @@ const CAP = 0.72;
 /** px at the frame's edge */
 const EDGE = 8;
 /** two lines about one middle: the name, and the figure under it */
-type Word = { x: number; name: number; base: number; px: number; small: number };
+type Word = { x: number; says: string; name: number; base: number; px: number; small: number };
+/** the name goes no smaller than this, px */
+const FINEST = 12;
 
 /** the moment that stands where less motion is asked for: the whole sky runs to the vanishing point, and the last of the warm
  *  air lies at the street's far end */
@@ -165,27 +171,37 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	const wants = () => sharesOf(view?.W ?? 0) * good;
 
 	// ---- the word -----------------------------------------------------------------------------------------------------------
-	/** It stands on the street itself, at the foot of the picture; where there is no room for it, it is left out. */
+	/** It stands on the street itself, at the foot of the picture, its name no wider than the street is there. Where a low
+	 *  picture ends above the street, or in its narrow far end, there is no word. */
 	const place = (v: View): Word | undefined => {
 		const { x: ex, y: ey, k } = EYES[v.frame];
 		const [cx, cy, m] = [v.ox + ex * v.dw, v.oy + ey * v.dh, k * v.dw];
 		const px = Math.round(clamp(v.W * 0.031, 22, 34));
-		const small = v.W < 370 ? 12 : v.W < 520 ? 13 : 15;
+		const most = v.W < 370 ? FINEST : v.W < 520 ? 13 : 15;
 		const long = (font: string, s: string) => {
 			ctx.font = font;
 			return ctx.measureText(s).width;
 		};
-		const wide = Math.max(long(NAME(small), NAME_OF[lang]), long(FIGURE(px), '30°'));
 		const over = Math.round(px * 0.98 + 2);
 		const base = Math.min(v.H - Math.round(px * 0.55), cy + (EYE * m) / 26);
+		/** the street's width at a height of the picture, px */
+		const street = (y: number) => (2 * HALF * (y - cy)) / EYE;
+		const figure = long(FIGURE(px), '30°');
+		let [says, small] = [NAMES[1][lang], most];
+		for (let q = most; q >= FINEST; q--)
+			if (long(NAME(q), NAMES[0][lang]) + 4 <= street(base - over - 5)) {
+				[says, small] = [NAMES[0][lang], q];
+				break;
+			}
+		const wide = Math.max(long(NAME(small), says), figure);
 		const top = base - over - small * CAP;
 		room = Infinity;
-		if (top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
+		if (street(base) < figure * 0.9 || top < 4 || base > v.H - 4 || wide > v.W - 2 * EDGE) return;
 		const x = clamp(cx, EDGE + wide / 2, v.W - EDGE - wide / 2);
 		// going up, the stage grows from the middle of its top: the word stays under its edge and off its sides
 		const [side, half] = [Math.min(x, v.W - x) - wide / 2, v.W / 2];
 		room = Math.max(0, Math.min(top - 3, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
-		return { x, name: base - over, base, px, small };
+		return { x, says, name: base - over, base, px, small };
 	};
 	const speak = (v: View, t: number) => {
 		if (!placed) [word, placed] = [place(v), true];
@@ -197,7 +213,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 		ctx.textBaseline = 'alphabetic';
 		ctx.fillStyle = INK;
 		ctx.font = NAME(w.small);
-		ctx.fillText(NAME_OF[lang], w.x, w.name);
+		ctx.fillText(w.says, w.x, w.name);
 		ctx.font = FIGURE(w.px);
 		// (the sign of the degrees half hangs: the figures' own middle is a little to the left of the name's)
 		ctx.fillText(`${Math.round(FEELS[0] + (FEELS[1] - FEELS[0]) * airedAt(t))}°`, w.x + w.px * 0.09, w.base);
@@ -228,7 +244,7 @@ export const makeStreetWind: MakePainter = ({ back, front: ctx, frame, lang: fir
 	// a word set before its faces have come in is set again in them (where they do not come, it stands as it is)
 	if (typeof document !== 'undefined')
 		for (const f of [NAME(15), FIGURE(24), FIGURE(30)])
-			document.fonts?.load(f, `0123456789°${NAME_OF.en}${NAME_OF.ko}`).then(
+			document.fonts?.load(f, `0123456789°${NAMES.map((n) => n.en + n.ko).join('')}`).then(
 				() => {
 					if (!active()) return;
 					placed = false;
