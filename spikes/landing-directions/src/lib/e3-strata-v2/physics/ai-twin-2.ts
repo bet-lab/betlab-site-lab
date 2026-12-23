@@ -2,18 +2,24 @@
 // building of `?ai=t` at the far edge of its still pool, whose reflection is the twin.
 //
 // Nothing is drawn over the photograph but the photograph itself with its rooms lit (`ai-twin-2-*`, MEDIA.md): the
-// building's windows, and the same windows as the ripples show them. In the water a light comes on that the building
-// above does not have, so the picture in the water reads as another building, one that goes first:
+// building's windows, and the same windows as the ripples show them; and two readings, the forecast under the twin's
+// roof and what was measured over the building's, as far from the water line as each other.
 //
-// 1. try: the twin lights a wing or a whole floor, one plan after another, in a pale light, each let go again;
-// 2. keep: a fourth plan comes on, stays, and its light turns warm;
-// 3. follow: the building above lights the same rooms, floor after floor away from the water line, and the two hold it
-//    together; then both let it go, and the twin tries again.
+// A day needs so many of the rooms, and which ones they are makes a difference to the heating: a room among rooms that are
+// left cold loses heat to them. The twin goes first:
+//
+// 1. try: the rooms scattered over the building, then whole floors of it, in a pale light, each with the heating it would
+//    take, and each let go again;
+// 2. keep: one end of the building takes the least. Its light turns warm, floor after floor up to the water line;
+// 3. follow: and on from there, at the same pace, in the same rooms of the building above, whose reading counts up as they
+//    come on and ends close to the forecast; the water has their reflection now, a little dimmer than they are. Then both
+//    let it go, and the twin tries for another day, with fewer people.
 //
 // The water moves a little all the while: its part of the photograph is drawn again in thin rows, each a hair to the
 // side and up or down, more toward the viewer; the rooms' light moves with it. The facade is square to the camera, so
 // a room is a rectangle of the picture and its reflection is that rectangle mirrored about the water line (`A`), a
 // little shortened (`K`), as measured (px of the photographs as the stage shows them).
+import type { Lang, Text } from '#lib/site/topics.js';
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
@@ -27,6 +33,8 @@ type Geo = {
 	h: number;
 	/** the water line at the building's foot */
 	A: number;
+	/** the roof's highest edge over the readings' place, at the building's left */
+	roof: number;
 	/** how far past its own place the ripples carry a window's reflection, px */
 	px: number;
 	py: number;
@@ -40,6 +48,7 @@ const GEO: Record<FrameId, Geo> = {
 		w: 2336,
 		h: 1752,
 		A: 1033.2,
+		roof: 520,
 		px: 9,
 		py: 10,
 		rooms: [
@@ -60,6 +69,7 @@ const GEO: Record<FrameId, Geo> = {
 		w: 1817,
 		h: 2272,
 		A: 1328.8,
+		roof: 606,
 		px: 11,
 		py: 12,
 		rooms: [
@@ -75,45 +85,86 @@ const GEO: Record<FrameId, Geo> = {
 	}
 };
 
-/** a plan: which rooms it lights, by floor and by how far across the front (0–1) */
-type Plan = (floor: number, x: number) => boolean;
-type Round = { tries: readonly Plan[]; kept: Plan };
-/** what the twin goes through: the plans let go (a wing up to the loggias in the middle, a floor), then the one kept, always
- *  with the ground floor, the last to leave a low box */
-const west: Plan = (f, x) => f < 3 && x < 0.56;
-const east: Plan = (f, x) => f < 3 && x > 0.44;
-const ROUNDS: readonly Round[] = [
-	{ tries: [west, (f) => f === 2, east], kept: (f) => f <= 1 },
-	{ tries: [(f) => f === 2, west, (f) => f === 0], kept: (f, x) => f === 0 || east(f, x) }
+/** a plan: which rooms it lights, by floor, by how far across the front (0–1), and by a room's own number */
+type Plan = (floor: number, x: number, own: number) => boolean;
+type Day = {
+	/** the plans tried and the heating each takes, the last of them kept */
+	plans: readonly (readonly [Plan, number])[];
+	/** what was measured */
+	read: number;
+};
+/** The days the twin goes through. The heating is the heat pump's electricity for the day, kWh, by the steady heat balance
+ *  of sixteen zones, four floors by four bays (notes/e3-strata-v2.md): half the rooms on a day of 0 °C, a quarter on one of
+ *  2 °C. Every plan has rooms on the ground floor: a low box leaves out what lies farther from the water. */
+const DAYS: readonly Day[] = [
+	{
+		plans: [
+			[(_f, _x, own) => own < 0.5, 82],
+			[(f) => f <= 1, 64],
+			[(_f, x) => x < 0.5, 59]
+		],
+		read: 61
+	},
+	{
+		plans: [
+			[(_f, _x, own) => own < 0.25, 58],
+			[(f) => f === 0, 48],
+			[(_f, x) => x > 0.75, 40]
+		],
+		read: 39
+	}
 ];
 
-/** one round, s, and its steps */
-const CYCLE = 13.8;
-/** the plans let go: on, and off again */
-const TRY = [
-	[0.15, 1.6],
-	[1.55, 3],
-	[2.95, 4.4]
-] as const;
-/** the plan kept: on, then warm */
-const KEEP = 4.4;
-const TURN = [5.5, 6.3] as const;
-/** the building follows, a floor every RISE seconds from the lowest lit one */
-const FOLLOW = 6.5;
-const RISE = 0.75;
+/** one day, s, and its steps */
+const CYCLE = 12.4;
+/** the plans come on, one as the last goes out; the last of them stays */
+const COMES = [0.2, 1.65, 3.1] as const;
+/** the light turns warm in the twin from the floor farthest from the water, and goes on up the building, a floor every RISE */
+const TURN = 4.3;
+const RISE = 0.36;
+const FLOORS = 4;
+const FOLLOW = TURN + FLOORS * RISE;
 /** both let it go */
-const OUT = 13.1;
-/** how long a plan takes to cross the front, and a room to light and to go out */
+const OUT = 11.4;
+/** how long a plan takes to cross the front, and a room to light, to turn warm and to go out: a plan let go, and the day's end */
 const SWEEP = 0.4;
 const LIGHT = 0.35;
+const WARM = 0.5;
 const GO = 0.22;
-/** the still (reduced motion): the plan kept and warm in the twin, and the building with it */
-const STILL_T = 9.4;
+const FADE = 0.6;
+/** a room of the building is over-bright as the light reaches it, and settles */
+const CREST = 0.42;
+/** no two rooms are alike: how much later than its floor one may be, s, and how much less bright */
+const LATE = 0.2;
+const DIMMER = 0.2;
+/** how much of the twin's light goes as the room itself comes on: from there it is that room's reflection, dimmer than it */
+const HANDED = 0.24;
+/** the still (reduced motion): the plan kept and warm in the twin, the building with it, and both readings */
+const STILL_T = 9.2;
 
-export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
+// ---- readings ----------------------------------------------------------------------------------------------------------
+const FORECAST: Text = { en: 'Heating forecast', ko: '난방 예측' };
+const MEASURED: Text = { en: 'Heating measured', ko: '난방 실측' };
+const UNIT = 'kWh';
+const FACE = '"Bricolage Grotesque Variable", "Pretendard Variable", system-ui, sans-serif';
+const NAME = (px: number) => `500 ${px}px ${FACE}`;
+const FIGURE = (px: number) => `${px < 26 ? 400 : 300} ${px}px ${FACE}`;
+const INK = 'rgba(23, 24, 27, 0.98)';
+/** the water is as grey as the letters allow: a little light on it, about them */
+const LIFT = 'rgba(226, 232, 235, 0.6)';
+/** how long a figure takes to go from one plan's to the next, and a reading to come and go, s */
+const COUNT = 0.45;
+const SAYS = 0.35;
+/** px a reading keeps from the frame's edge */
+const EDGE = 4;
+
+const frac = (x: number) => x - Math.floor(x);
+
+export const makeAITwin2: MakePainter = ({ front: ctx, back, frame, lang: first }) => {
 	const g = GEO[frame];
 	const me = claimAI(ctx.canvas);
 	const active = () => ownsAI(ctx.canvas, me);
+	let lang: Lang = first;
 	let view: View | undefined;
 	/** the loop goes on where it was: on a turned screen, and on the page its link leads to */
 	const story = storyOf<number>(ctx.canvas, 'the digital twin');
@@ -129,12 +180,21 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 	/** the pool with its light, before the ripples move it */
 	const pond = typeof document === 'undefined' ? null : document.createElement('canvas');
 
-	const rooms = g.rooms.map(([f, x0, y0, x1, y1]) => ({
-		f,
-		x: (x0 + x1) / 2 / g.w,
-		up: [x0, y0, x1, y1] as const,
-		down: [Math.max(0, x0 - g.px), Math.max(g.A + 2, g.A + K * (g.A - y1) - g.py), Math.min(g.w, x1 + g.px), Math.min(g.h, g.A + K * (g.A - y0) + g.py)] as const
-	}));
+	// (a room's own numbers go by the golden ratio along its floor: whatever share of them is asked for lies scattered over
+	// it, and evenly)
+	const along = [0, 0, 0, 0];
+	const rooms = g.rooms.map(([f, x0, y0, x1, y1]) => {
+		const own = frac(along[f]++ * 0.618034 + f * 0.37);
+		return {
+			f,
+			x: (x0 + x1) / 2 / g.w,
+			own,
+			late: LATE * frac(own * 7.13),
+			bright: 1 - DIMMER * frac(own * 11.7),
+			up: [x0, y0, x1, y1] as const,
+			down: [Math.max(0, x0 - g.px), Math.max(g.A + 2, g.A + K * (g.A - y1) - g.py), Math.min(g.w, x1 + g.px), Math.min(g.h, g.A + K * (g.A - y0) + g.py)] as const
+		};
+	});
 	type R = (typeof rooms)[number];
 
 	/** a part of a plate (photograph px) at its own place in the box */
@@ -148,21 +208,21 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 		c.globalAlpha = 1;
 	};
 
-	/** on at `t0`, crossing the front; off at `t1`, all at once but for a breath */
-	const span = (r: R, t: number, t0: number, t1: number) => ease((t - t0 - SWEEP * r.x) / LIGHT) * (1 - ease((t - t1 - 0.12 * r.x) / GO));
+	/** a room's light: on at `t0`, off at `t1`, all at once but for a breath */
+	const span = (r: R, t: number, t0: number, t1: number) => r.bright * ease((t - t0) / LIGHT) * (1 - ease((t - t1 - 0.12 * r.x) / (t1 === OUT ? FADE : GO)));
 
 	/** the twin's light at a moment */
-	const twin = (c: CanvasRenderingContext2D, plans: Round, t: number, warmth: HTMLImageElement, cool: HTMLImageElement) => {
-		const turn = ease((t - TURN[0]) / (TURN[1] - TURN[0]));
+	const twin = (c: CanvasRenderingContext2D, { plans }: Day, t: number, warmth: HTMLImageElement, cool: HTMLImageElement) => {
 		for (const r of rooms) {
 			let a = 0;
-			TRY.forEach(([on, off], j) => {
-				if (plans.tries[j](r.f, r.x)) a = Math.max(a, span(r, t, on, off));
+			plans.forEach(([plan], i) => {
+				// each plan crosses the front as it comes on
+				if (plan(r.f, r.x, r.own)) a = Math.max(a, span(r, t, COMES[i] + SWEEP * r.x, COMES[i + 1] ?? OUT));
 			});
-			const kept = plans.kept(r.f, r.x) ? span(r, t, KEEP, OUT) : 0;
+			const kept = plans[plans.length - 1][0](r.f, r.x, r.own) ? ease((t - TURN - (FLOORS - 1 - r.f) * RISE - r.late) / WARM) : 0;
 			// pale under, warm over it as it is kept
-			part(c, cool, r.down, Math.max(a, kept * (1 - turn * turn)));
-			if (kept * turn > 0) part(c, warmth, r.down, kept * turn);
+			part(c, cool, r.down, a * (1 - kept * kept));
+			part(c, warmth, r.down, a * kept * (1 - HANDED * ease((t - FOLLOW - r.f * RISE - r.late) / LIGHT)));
 		}
 	};
 
@@ -187,6 +247,65 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 		}
 	};
 
+	// --- the readings -----------------------------------------------------------------------------------------------------
+
+	/** where they stand in this box, and how large; nowhere, if it has no room for the one over the roof and the other as far
+	 *  under its reflection */
+	type Words = { x: number; up: number; down: number; name: number; figure: number };
+	let words: Words | undefined;
+	let room = Infinity;
+	const place = (v: View): Words | undefined => {
+		const narrow = v.W < 520;
+		const name = v.W < 370 ? 12 : narrow ? 13 : 15;
+		const figure = Math.round(clamp(v.W * 0.031, 22, 34));
+		const x = Math.round(narrow ? clamp(v.W * 0.026, 9, 12) : clamp(v.W * 0.021, 14, 24));
+		const Y = (y: number) => v.oy + (y / g.h) * v.dh;
+		const [roof, low] = [Y(g.roof), Y(g.A + K * (g.A - g.roof))];
+		/** from a figure's foot to the top of its name */
+		const tall = figure * 0.98 + 2 + name * 0.76;
+		const gap = Math.min(clamp(v.W * 0.014, 8, 14), roof - tall - EDGE, v.H - EDGE - tall - low);
+		room = Infinity;
+		if (gap < 2) return;
+		const up = roof - gap;
+		// going up, the stage grows from the middle of its top: the words stay under its edge, and off its side
+		room = Math.max(0, Math.min(up - tall - EDGE, v.H * ((v.W / 2 - 2) / (v.W / 2 - x) - 1)));
+		return { x, up, down: low + gap + tall, name, figure };
+	};
+	const speak = (day: Day, t: number) => {
+		if (!words) return;
+		const { x, up, down, name, figure } = words;
+		const gone = 1 - ease((t - OUT) / FADE);
+		/** a reading: its name, and under it its value and the unit, which stands `wide` from the value's beginning */
+		const say = (what: string, value: number, wide: number, base: number, a: number, on?: string) => {
+			if (a < 0.02) return;
+			ctx.globalAlpha = a;
+			ctx.fillStyle = INK;
+			ctx.shadowColor = on ?? 'transparent';
+			ctx.shadowBlur = on ? 10 * scaleOf(ctx.canvas, view!) : 0;
+			ctx.font = NAME(name);
+			ctx.fillText(what, x, base - Math.round(figure * 0.98 + 2));
+			ctx.fillText(UNIT, x + wide + figure * 0.2, base);
+			ctx.font = FIGURE(figure);
+			ctx.fillText(`${Math.round(value)}`, x, base);
+		};
+		ctx.save();
+		ctx.textAlign = 'left';
+		ctx.textBaseline = 'alphabetic';
+		ctx.font = FIGURE(figure);
+		const width = (n: number) => ctx.measureText(`${n}`).width;
+		// the forecast goes from one plan's to the next as they come on, and the unit with it
+		const { plans, read } = day;
+		const along = (of: (kWh: number) => number) => plans.reduce((v, [, kWh], i) => (i ? v + (of(kWh) - v) * ease((t - COMES[i]) / COUNT) : of(kWh)), 0);
+		const [forecast, wide] = [along((n) => n), along(width)];
+		say(FORECAST[lang], forecast, wide, down, ease((t - COMES[0]) / SAYS) * gone, LIFT);
+		// what is measured counts up as the building's floors come on; its unit keeps clear of the widest figure on the way
+		// there, and draws up to the one it comes to rest at
+		const counted = (t - FOLLOW) / (FLOORS * RISE + LIGHT);
+		const most = `${read}`.length * Math.max(...[0, 2, 3, 4, 5, 6, 7, 8, 9].map(width));
+		say(MEASURED[lang], read * ease(counted), most + (width(read) - most) * ease((counted - 0.86) / 0.34), up, ease((t - FOLLOW) / SAYS) * gone);
+		ctx.restore();
+	};
+
 	const draw = (amp: number) => {
 		if (!active()) return;
 		ctx.save();
@@ -197,15 +316,23 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 		if (!view || view.W < 2 || view.H < 2 || !warm || !cool || !shown()) return;
 		const n = Math.floor(clock / CYCLE);
 		const t = clock - n * CYCLE;
-		const plans = ROUNDS[n % ROUNDS.length];
+		const day = DAYS[n % DAYS.length];
 		ctx.save();
 		ctx.beginPath();
 		ctx.rect(0, 0, view.W, view.H);
 		ctx.clip();
 
-		// the building, after the twin: the lowest lit floor first
-		const low = Math.min(...rooms.filter((r) => plans.kept(r.f, r.x)).map((r) => r.f));
-		for (const r of rooms) if (plans.kept(r.f, r.x)) part(ctx, warm, r.up, span(r, t, FOLLOW + (r.f - low) * RISE, OUT));
+		// the building, after the twin: from the ground up
+		const kept = day.plans[day.plans.length - 1][0];
+		for (const r of rooms) {
+			if (!kept(r.f, r.x, r.own)) continue;
+			const on = FOLLOW + r.f * RISE + r.late;
+			part(ctx, warm, r.up, span(r, t, on, OUT));
+			const u = (t - on - LIGHT) / 0.26;
+			ctx.globalCompositeOperation = 'lighter';
+			part(ctx, warm, r.up, CREST * Math.exp(-u * u) * ease((t - on) / LIGHT));
+			ctx.globalCompositeOperation = 'source-over';
+		}
 
 		// the pool
 		const y0 = Math.max(0, Math.round(view.oy + ((g.A + 2) / g.h) * view.dh));
@@ -220,16 +347,36 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 			c.setTransform(d, 0, 0, d, 0, -y0 * d);
 			c.imageSmoothingQuality = 'high';
 			part(c, own, [0, g.A - 8, g.w, g.h], 1);
-			twin(c, plans, t, warm, cool);
+			twin(c, day, t, warm, cool);
 			water(pond, y0, amp);
-		} else twin(ctx, plans, t, warm, cool);
+		} else twin(ctx, day, t, warm, cool);
+		speak(day, t);
 		ctx.restore();
 	};
 
+	// words set before their faces have come in are set again in them (where they do not come, they stand as they are)
+	if (typeof document !== 'undefined')
+		for (const f of [NAME(15), FIGURE(22), FIGURE(30)])
+			document.fonts?.load(f, `0123456789 ${UNIT}${[FORECAST, MEASURED].map((x) => x.en + x.ko).join('')}`).then(
+				() => {
+					if (!active() || !view) return;
+					words = place(view);
+					again();
+				},
+				() => {}
+			);
+
 	return {
+		get room() {
+			return room;
+		},
+		speak(l) {
+			lang = l;
+		},
 		resize(v) {
 			const first = !view;
 			view = v;
+			words = place(v);
 			back.save();
 			back.setTransform(1, 0, 0, 1, 0, 0);
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);

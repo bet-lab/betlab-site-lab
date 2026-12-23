@@ -203,9 +203,10 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		// t — a building and its twin in the water (physics/ai-twin.ts): the rooms it sets, on the building and in the
 		// water, kept in view (a low box crops the roof and the reflection's far end), the middle bays first.
 		t: { stem: 'ai-twin', focus: { L: [0.5, 0.59], V: [0.5, 0.59] }, keep: { L: { y: [0.34, 0.76], x: [0.14, 0.86] }, V: { y: [0.34, 0.76], x: [0.06, 0.94] } } },
-		// t2 — the same photograph, its rooms lit, in the water first (physics/ai-twin-2.ts): kept as in t, so that a low
-		// box has the lowest rooms on both sides of the water line
-		t2: { stem: 'ai-twin', focus: { L: [0.5, 0.59], V: [0.5, 0.59] }, keep: { L: { y: [0.34, 0.76], x: [0.14, 0.86] }, V: { y: [0.34, 0.76], x: [0.06, 0.94] } } },
+		// t2 — the same photograph, its rooms lit, in the water first (physics/ai-twin-2.ts): by its foot, which has the water
+		// line in the middle of a box lower than the photograph and as much room over the roof as under its reflection for the
+		// two readings; kept as in t, so that a lower one still has the lowest rooms on both sides of the water line
+		t2: { stem: 'ai-twin', focus: { L: [0.5, 1], V: [0.5, 1] }, keep: { L: { y: [0.34, 0.76], x: [0.14, 0.86] }, V: { y: [0.34, 0.76], x: [0.06, 0.94] } } },
 		// u — occupancy-predictive control (physics/ai-occupancy.ts): kept, the inner bays from the top floor's
 		// glass to the paving well out in front of the door, where the walkers come in (a box too low for that
 		// drops the top floors, not the door; the tall photograph, centred, cuts both sides alike)
