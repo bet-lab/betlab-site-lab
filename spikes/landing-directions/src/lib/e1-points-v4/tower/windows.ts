@@ -2,6 +2,9 @@
 // windows with a dark column between two of them. Around it stand a few windows where somebody is still at work, each
 // lit for a while and dark again. A window does not switch as a sign does: each has its own moment, some lamps stutter
 // as they come on, and all overshoot a little before they settle.
+//
+// The windows can also draw the small sign of a research area (AreaMark), which is made of a few dots too.
+import type { TopicId } from '#lib/site/topics.js';
 
 /** windows across a year, and down it */
 export const YEAR = { w: 23, h: 7 } as const;
@@ -24,6 +27,67 @@ export const writes = (year: number, x: number, y: number): boolean => {
 	if (!year || x < 0 || y < 0 || x >= YEAR.w || y >= YEAR.h || x % 6 === 5) return false;
 	const digit = Math.floor(year / 10 ** (3 - Math.floor(x / 6))) % 10;
 	return DIGITS[digit][y][x % 6] === '1';
+};
+
+// The signs of the areas on a net of their dots (column, row, strength), as AreaMark has them: the normal
+// distribution, the net of buildings and its lines, the dots that fade, the ring, the house with the air in it.
+type Dot = [number, number, number];
+const SIGNS: Record<TopicId, { dots: Dot[]; lines?: [number, number][] }> = {
+	probabilistic: { dots: [1, 3, 4, 3, 1].flatMap((high, x) => Array.from({ length: high }, (_, k): Dot => [x, 3 - k, 1])) },
+	ai: {
+		dots: [
+			[0, 1, 1],
+			[0, 3, 1],
+			[2.5, 0, 1],
+			[2.5, 2, 1],
+			[2.5, 4, 1],
+			[5, 1, 1],
+			[5, 3, 1]
+		],
+		lines: [
+			[0, 2],
+			[0, 3],
+			[1, 3],
+			[1, 4],
+			[2, 5],
+			[3, 5],
+			[3, 6],
+			[4, 6]
+		]
+	},
+	exergy: { dots: [1, 0.68, 0.4, 0.2].flatMap((v, x) => [0, 1, 2].map((y): Dot => [x, y, v])) },
+	renewable: {
+		dots: Array.from({ length: 8 }, (_, i): Dot => {
+			const a = (i / 8) * Math.PI * 2;
+			return [2 + 2 * Math.sin(a), 2 - 2 * Math.cos(a), i < 5 ? 1 : 0.42];
+		})
+	},
+	environment: {
+		dots: ['00100', '01010', '10001', '10a01', '11111'].flatMap((row, y) =>
+			[...row].flatMap((c, x): Dot[] => (c === '0' ? [] : [[x, y, c === 'a' ? 0.42 : 1]]))
+		)
+	}
+};
+
+export type Sign = { w: number; h: number; at: (x: number, y: number) => number };
+const made = new Map<string, Sign>();
+/** The sign of an area in windows: how bright the window in this column and row of it is. A dot takes two windows by
+ *  two, with a dark one to the next; `small`: one window. */
+export const signOf = (area: TopicId, small = false): Sign => {
+	const key = `${area}${small}`, known = made.get(key);
+	if (known) return known;
+	const { dots, lines = [] } = SIGNS[area], side = small ? 1 : 2, step = side + 1;
+	const w = Math.round(Math.max(...dots.map((d) => d[0])) * step) + side, h = Math.round(Math.max(...dots.map((d) => d[1])) * step) + side;
+	const level = new Float32Array(w * h);
+	const put = (x: number, y: number, v: number) => (level[y * w + x] = Math.max(level[y * w + x], v));
+	for (const [a, b] of lines) {
+		const [ax, ay] = dots[a], [bx, by] = dots[b], n = Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * step);
+		for (let i = 0; i <= n; i++) put(Math.floor((ax + ((bx - ax) * i) / n) * step + side / 2), Math.floor((ay + ((by - ay) * i) / n) * step + side / 2), 0.26);
+	}
+	for (const [x, y, v] of dots) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) put(Math.round(x * step) + i, Math.round(y * step) + j, v);
+	const sign: Sign = { w, h, at: (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : level[y * w + x]) };
+	made.set(key, sign);
+	return sign;
 };
 
 /** a number of a window's own, 0…1, the same on every visit */

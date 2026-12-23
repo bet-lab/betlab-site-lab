@@ -2,17 +2,20 @@
 	// Every publication of the lab's record, in three parts by kind — journal articles, conference
 	// papers, other publications — and each part by year. Beside it stands a building at night whose windows
 	// write the year being read (tower/Tower.svelte): the page opens before it, and it goes along with the
-	// list. One choice narrows the list: the research
-	// area. Each area has a sign made of a few dots; a publication carries the signs of its areas (and those
-	// of its keywords, see Signs), and the sign of the area chosen (or pointed at) takes the light down the
-	// list. The choice is written into the address as `?area=<an area's address>` (the link an area's own
-	// page uses).
+	// list.
+	//
+	// One choice narrows the list: the research area. Each area has a sign made of a few dots; a publication
+	// carries the signs of its areas (and those of its keywords, see Signs), and the sign of the area chosen
+	// (or pointed at) takes the light down the list. Before the list is reached the building draws it too, in
+	// its windows; in a wide window the areas stand beside it there, each a link to its papers. The choice is
+	// written into the address as `?area=<an area's address>` (the link an area's own page uses).
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
+	import AreaMark from '../AreaMark.svelte';
 	import Choices from '../Choices.svelte';
 	import Kinds from '../Kinds.svelte';
 	import Short from '../Short.svelte';
@@ -31,6 +34,8 @@
 	/** the area whose choice is under the pointer or has the focus */
 	let near = $state<TopicId | null>(null);
 	const lit = $derived(area === 'all' ? near : area);
+	/** … and the one whose sign is drawn in the building's windows */
+	const sign = $derived(near ?? (area === 'all' ? null : area));
 
 	// The address is read in the browser only: a prerendered page has no query (an effect does not run
 	// while the page is written out). A value the page does not know stands for All.
@@ -111,6 +116,30 @@
 	const parts = $derived(
 		kinds.map((id) => ({ id, years: byYear(inArea.filter((w) => w.type === id)) })).filter((k) => k.years.length > 0)
 	);
+	/** the part an area's papers begin with */
+	const begins = (id: TopicId) => kinds.find((k) => recent.some((w) => w.type === k && topicsOf(w).includes(id))) ?? 'journal';
+	let names = $state<HTMLElement>();
+	/** They stand there until the bar with the same names comes up. */
+	const leave = (back: number) => {
+		if (!names) return;
+		const k = Math.min(1, Math.max(0, (back - 0.06) / 0.26));
+		names.style.opacity = k ? `${1 - k}` : '';
+		names.style.pointerEvents = k > 0.6 ? 'none' : '';
+	};
+	/** A link of the opening is taken by the router (Shell); on its way down to the list the page glides, so that the
+	 *  building can be seen to draw back. */
+	const glide = (e: MouseEvent) => {
+		if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const { style } = document.documentElement;
+		style.scrollBehavior = 'smooth';
+		const done = () => {
+			clearTimeout(late);
+			removeEventListener('scrollend', done);
+			style.scrollBehavior = '';
+		};
+		const late = setTimeout(done, 1600);
+		addEventListener('scrollend', done);
+	};
 	/** every place of the list a link can name: its parts, and their years */
 	const places = $derived(parts.flatMap((k) => [k.id, ...k.years.map((g) => `${k.id}-${g.year}`)]));
 	// What a screen reader hears when the choice changes the list: the area chosen, never a count
@@ -155,16 +184,37 @@
 	<!-- at night the head line is clear over the whole of it -->
 	<div class="sky" data-e1v4-under={theme.mode === 'light' ? undefined : ''}></div>
 	<div class="lid" aria-hidden="true"></div>
-	<Tower {parts} choice={area} cover={head + (barHeight ?? 147)} label={lang === 'ko' ? '해' : 'Years'} {over} />
 
 	<section class="wrap opening">
-		<div class="words">
-			<h1 class="h-page" lang="en">Publications</h1>
-			<p class="lead"><Short text={t.pubsLead[lang]} /></p>
+		<div class="stand">
+			<div class="words">
+				<h1 class="h-page" lang="en">Publications</h1>
+				<p class="lead"><Short text={t.pubsLead[lang]} /></p>
+			</div>
 		</div>
+		<!-- in a wide window: where the areas' bar is not yet in sight -->
+		<nav class="areas" aria-label={t.filterArea[lang]} bind:this={names}>
+			<ul onpointerleave={() => (near = null)}>
+				{#each topics as x (x.id)}
+					<li>
+						<a
+							href="{site.to('publications/', { area: x.slug })}#{begins(x.id)}"
+							lang="en"
+							class:lit={lit === x.id}
+							onpointerenter={() => (near = x.id)}
+							onfocus={(e) => e.currentTarget.matches(':focus-visible') && (near = x.id)}
+							onblur={() => (near = null)}
+							onclick={glide}><AreaMark area={x.id} lit={lit === x.id} /><span>{x.name}</span></a
+						>
+					</li>
+				{/each}
+			</ul>
+		</nav>
 	</section>
+	<!-- (after the words and the areas, for those who go through the page by key or by ear) -->
+	<Tower {parts} choice={area} cover={head + (barHeight ?? 147)} label={lang === 'ko' ? '해' : 'Years'} {over} {sign} {leave} />
 	<!-- in a narrow window -->
-	<div class="band"><Facade year={parts[0]?.years[0]?.year} /></div>
+	<div class="band"><Facade year={parts[0]?.years[0]?.year} {sign} /></div>
 
 	<div class="wrap bar" bind:this={bar} bind:offsetHeight={barHeight}>
 		<Choices label={t.filterArea[lang]} items={choices} value={area} {choose} near={{ area: near, set: (id) => (near = id) }} />
@@ -213,6 +263,9 @@
 	.opening {
 		padding-bottom: clamp(36px, 5vw, 64px);
 	}
+	.areas {
+		display: none;
+	}
 	/* ---- a wide window: the building on the right, the page in the column beside it ---- */
 	@media (min-width: 1101px) {
 		.house {
@@ -253,16 +306,54 @@
 			grid-template-columns: 108px minmax(0, 1fr);
 		}
 		.house > .opening {
+			display: flex;
+			flex-direction: column;
 			min-height: var(--open);
 			/* the bar comes up with a head line's height of ground over it, which is not to touch the words */
 			padding-bottom: calc(var(--head) + 24px);
 			margin-right: 0;
 			padding-right: 60vw;
 		}
-		/* they stand where they are while the building draws back, until the list has come up to them */
+		/* they stand where they are while the building draws back, until the areas have come up to them */
+		.stand {
+			flex: 1;
+			padding-bottom: 40px;
+		}
 		.words {
 			position: sticky;
 			top: calc(var(--head) + clamp(56px, 9vw, 128px));
+		}
+		.areas {
+			display: block;
+			width: max-content;
+			max-width: 100%;
+		}
+		.areas a {
+			display: flex;
+			gap: 14px;
+			padding-block: clamp(6px, 1.15svh, 11px);
+			font-family: var(--display);
+			font-size: clamp(16.5px, 1.32vw, 21px);
+			line-height: 1.28;
+			font-weight: 440;
+			letter-spacing: -0.008em;
+			transition: color 0.3s;
+		}
+		.areas a :global(.mark) {
+			margin-top: 3px;
+		}
+		.areas span {
+			text-decoration: underline;
+			text-decoration-color: var(--ink-3);
+			text-decoration-thickness: 1px;
+			text-underline-offset: 0.2em;
+			transition: text-decoration-color 0.3s;
+		}
+		.areas .lit {
+			color: var(--amber);
+		}
+		.areas .lit span {
+			text-decoration-color: var(--amber);
 		}
 		/* at night, the words of the opening are gone before they reach the names of the clear head line */
 		:global(html:not([data-e1v4-theme='light'])) .lid {

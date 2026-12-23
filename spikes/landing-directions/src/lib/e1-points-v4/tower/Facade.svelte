@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The building of the page in a narrow window: a band of its facade under the title, as wide as the window. Its
-	// windows come on one by one until they write the latest year of the list. As the page moves on the camera draws
+	// windows come on one by one until they write the latest year of the list, or draw the sign of the area it was
+	// narrowed to. As the page moves on the camera draws
 	// back and the photograph comes apart into dots: the corner of the building comes into sight, and its ground floor
 	// over the wet ground. The year being read further down is written small in the row over the list (Kinds). Without WebGL or a script: a still.
 	import { onMount } from 'svelte';
@@ -8,12 +9,13 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import Field from '../dots/Field.svelte';
 	import type { Field as Drawn } from '../dots/field.js';
+	import type { TopicId } from '#lib/site/topics.js';
 	import { media } from '../context.js';
 	import LitYear from './LitYear.svelte';
 	import { hang, STOREY, wallSpec, type View } from './wall.js';
-	import { Lamps, late, own, RING, writes, YEAR } from './windows.js';
+	import { Lamps, late, own, RING, signOf, writes, YEAR } from './windows.js';
 
-	let { year }: { year: number | undefined } = $props();
+	let { year, sign = null }: { year: number | undefined; sign?: TopicId | null } = $props();
 
 	/** bays of the building, those left dark before the year, and those the window shows as the page opens */
 	const COLS = 27, LEFT = 2, SHOWN = 25;
@@ -63,8 +65,15 @@
 
 		if (began < 0 && hung) began = time;
 		const since = began < 0 ? -1 : time - began, dark = !calm && since < 0.3;
+		// a band that shows few storeys has room for a small sign, or for none beside a year's height
+		const over = (0.44 * h) / (near * STOREY), drawn = sign && over > 5 ? signOf(sign, over < 8) : null;
 		const lit = (x: number, s: number) => {
 			if (dark) return 0;
+			if (drawn) {
+				const u = x - Math.floor((COLS - drawn.w) / 2), v = s + Math.floor(drawn.h / 2);
+				if (u >= -1 && v >= -1 && u <= drawn.w && v <= drawn.h) return drawn.at(u, v);
+				return s > view.ground - 2 ? 0 : late(x, s, time, 0.014);
+			}
 			const r = s + 3;
 			if (year && r >= -1 && r <= YEAR.h && x >= LEFT - 1 && x <= LEFT + YEAR.w) return writes(year, x - LEFT, r) ? 1 : 0;
 			return s > view.ground - 2 ? 0 : late(x, s, time, 0.014);
@@ -98,7 +107,7 @@
 	/** The browser has taken the graphics away: the still again, until they are back (Field asks `ready` anew). */
 	const lost = (el: HTMLElement) => on(el, 'webglcontextlost', () => (live = false), { capture: true });
 	$effect(() => {
-		void [year, w, h];
+		void [year, sign, w, h];
 		wake();
 	});
 </script>

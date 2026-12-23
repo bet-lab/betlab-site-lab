@@ -4,6 +4,8 @@
 	// photograph comes apart into dots, and the building becomes a slim tower at the window's edge. While the list is
 	// read its storeys pass, and the year being read is written in its windows. A year on it is a link to that year.
 	//
+	// Before the page has moved on, an area pointed at or chosen has its sign drawn in the windows in place of the year.
+	//
 	// It stands in the page's own box (`.house`), which it fills; the list keeps clear of it (--tower). Without WebGL
 	// or a script the opening shows the facade as a still, and the years stand as words in the tower's place.
 	import { onMount, tick } from 'svelte';
@@ -12,11 +14,12 @@
 	import Field from '../dots/Field.svelte';
 	import type { Field as Drawn } from '../dots/field.js';
 	import { media } from '../context.js';
+	import type { TopicId } from '#lib/site/topics.js';
 	import { theme } from '../theme.svelte.js';
 	import LitYear from './LitYear.svelte';
 	import { BAND, FOOT, placeAt, Ride, type Stop } from './ride.js';
 	import { CORNER, hang, STOREY, wallSpec, type View } from './wall.js';
-	import { FULL, Lamps, late, own, RING, writes, YEAR } from './windows.js';
+	import { Lamps, late, own, RING, signOf, writes, YEAR } from './windows.js';
 
 	type Part = { id: string; years: { year: number }[] };
 	let {
@@ -24,7 +27,9 @@
 		choice,
 		cover,
 		label,
-		over = null
+		over = null,
+		sign = null,
+		leave
 	}: {
 		/** the kinds of publication in the list, each with its years */
 		parts: Part[];
@@ -36,6 +41,10 @@
 		label: string;
 		/** the paper under the pointer or the focus: a window comes on for it */
 		over?: string | null;
+		/** the area whose sign the building shows as the page opens */
+		sign?: TopicId | null;
+		/** told how far the camera has drawn back from the opening (0…1), whenever that changes */
+		leave?: (back: number) => void;
 	} = $props();
 
 	/** bays of the building, and those left dark before the year */
@@ -98,7 +107,7 @@
 	const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 	// how far the camera has drawn back (0 the opening … 1 the tower), and the moment the first window came on
-	let back = 0, began = -1, first = true, mark = '';
+	let back = 0, told = 0, began = -1, first = true, mark = '';
 	let lean = [0, 0], hand = [0, 0];
 	/** the year under the pointer, and the one the keyboard is on: the tower goes to look at that one */
 	let point = $state<number | null>(null);
@@ -114,6 +123,7 @@
 		const to = calm ? (y > 0.1 * win.h ? 1 : 0) : Math.min(1, Math.max(0, y / (0.52 * win.h)));
 		back = fresh || calm ? to : back + (to - back) * (1 - Math.exp(-dt * 16));
 		if (Math.abs(back - to) < 0.0004) back = to;
+		if (back !== told) leave?.((told = back));
 		const e = 1 - (1 - back) ** 2.1;
 
 		const near = Math.min(52, (0.6 * win.w) / COLS);
@@ -163,8 +173,15 @@
 		if (began < 0 && field && photo) began = time;
 		const since = began < 0 ? -1 : time - began, years = ride.years, dark = !calm && since < 0.35 && back < 0.5;
 		const full = ride.there ? ride.i : -1, foot = Math.round(ride.foot), deskAt = over ? desk(over) : null;
+		const drawn = sign && back < 0.3 ? signOf(sign) : null;
 		const lit = (x: number, s: number) => {
 			if (dark || !years.length) return 0;
+			if (drawn) {
+				// in the middle of the building, about where the year stands, with nobody at work right beside it
+				const u = x - Math.floor((COLS - drawn.w) / 2), v = s - ride.base + Math.floor(drawn.h / 2) - 1;
+				if (u >= -2 && v >= -2 && u < drawn.w + 2 && v < drawn.h + 2) return drawn.at(u, v);
+				return late(x, s, time, 0.012);
+			}
 			if (ride.low) {
 				const r = s - foot + 3;
 				if (r >= -1 && r <= YEAR.h) return x >= LEFT && writes(years[years.length - 1], x - LEFT, r) ? (ride.there ? 1 : 0.3) : 0;
@@ -232,6 +249,7 @@
 		if (!f) {
 			failed = true;
 			live = false;
+			leave?.((told = 0));
 			return;
 		}
 		failed = false;
@@ -284,6 +302,7 @@
 	$effect(() => {
 		void theme.mode;
 		void over;
+		void sign;
 		void point;
 		void held;
 		void tick().then(() => wake());
