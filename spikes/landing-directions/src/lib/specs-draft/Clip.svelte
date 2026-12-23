@@ -88,13 +88,17 @@
 
 	/** The link or button a thumbnail sits in. */
 	const host = () => (hover ? root?.closest('a, button') : null);
+	/** It is to play: the first time its video is there only after a tick, by when it may have been left again. */
+	let wanted = false;
 	const play = async () => {
 		if (reduced) return;
+		wanted = true;
 		played = true;
 		await tick();
-		void video?.play().catch(() => {});
+		if (wanted) void video?.play().catch(() => {});
 	};
 	const stop = () => {
+		wanted = false;
 		if (!video) return;
 		video.pause();
 		video.currentTime = 0;

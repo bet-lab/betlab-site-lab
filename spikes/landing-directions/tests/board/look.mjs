@@ -228,6 +228,14 @@ export function lookTests(engine) {
 			assert.equal(await video(two, (v) => v.paused), false);
 			await two.blur();
 			await until('so is the other', () => video(two, (v) => v.paused && v.currentTime === 0));
+			// One left before its video was there does not begin to play once it is.
+			const left = await thumbs(page).nth(2).evaluate(async (thumb) => {
+				thumb.focus();
+				thumb.blur();
+				await new Promise((done) => setTimeout(done, 200));
+				return thumb.querySelector('video').paused;
+			});
+			assert.equal(left, true);
 		});
 
 		it('찾기: on a phone the field ends with a button that empties it and gives the row back', async ({ go }) => {

@@ -1,6 +1,6 @@
 // What can be tested without a browser: the registration tools (scripts/board/) — the pace a recording scrolls at, the
 // pictures made from it —, the words of 찾기, the days of a round, the studies' names on 참고, the lists of scenes of the
-// 비교 tab, and the layout a page is read in; and that CI runs all of the board's tests.
+// 비교 tab, and the layout a page is read in; and that CI runs all of the board's tests, and run.mjs only those it is asked for.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -176,6 +176,12 @@ test('CI: each file of these tests is run on every change', () => {
 	const run = [...ci.matchAll(/^ +- run: pnpm test:board (.+)$/gm)].flatMap(([, names]) => (names === '${{ matrix.engine }}' ? matrix : names.split(' ')));
 	const files = fs.readdirSync(import.meta.dirname).flatMap((f) => f.match(/^(.+)\.test\.mjs$/)?.[1] ?? []);
 	assert.deepEqual(run.sort(), files.sort());
+});
+
+test('run.mjs: a name that is none of these files is refused, and nothing is run', () => {
+	const { status, stderr } = spawnSync(process.execPath, [path.join(import.meta.dirname, 'run.mjs'), 'webkitt', 'tools'], { encoding: 'utf8', env: { ...process.env, BOARD_BUILD: 'none' } });
+	assert.equal(status, 2);
+	assert.match(stderr, /^no such tests: webkitt /);
 });
 
 // (skipped on a machine without it, but never in CI)

@@ -1,6 +1,6 @@
 // The board's tests (pnpm test:board): builds the site without its media, serves a copy of it, and runs each
 // engine's file and that of the registration tools at the same time. BOARD_BUILD=<folder> tests a build already made.
-// The names of files run only those (pnpm test:board webkit): chromium, webkit, tools.
+// The names of files run only those (pnpm test:board webkit): chromium, webkit, tools. Any other name is refused.
 // Further arguments go to node --test (--test-name-pattern=…, --test-only).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -10,10 +10,16 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '../..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
 const all = fs.readdirSync(here).flatMap((f) => f.match(/^(.+)\.test\.mjs$/)?.[1] ?? []);
 const args = process.argv.slice(2);
 const named = args.filter((a) => all.includes(a));
+// (node would take it for an argument of the tests, and those after it too: every file would run, whatever was asked for)
+const unknown = args.find((a) => !a.startsWith('-') && !all.includes(a));
+if (unknown !== undefined) {
+	console.error(`no such tests: ${unknown} (there are ${all.join(', ')})`);
+	process.exit(2);
+}
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'board-test-'));
 const run = (cmd, args, env = {}) =>
 	spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } }).status ?? 1;
 
