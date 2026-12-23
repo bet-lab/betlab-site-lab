@@ -17,7 +17,7 @@
 	import { chipsOf, parsePin, targetLabel } from './flow.js';
 	import { parseTasteTarget, tasteHref } from '../taste-refs/target.js';
 	import type { BoardStore } from '../board/store.svelte.js';
-	import type { BoardRequest } from '../board/types.js';
+	import { requestKo } from '../board/types.js';
 	import { localStamp } from '../board/when.js';
 	import { basketSnapshot, clearBasket, request, requestSent, setRequestText, toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
@@ -31,7 +31,6 @@
 	};
 	let { board, onopen, onopenpin }: Props = $props();
 
-	const statusKo: Record<BoardRequest['status'], string> = { open: '대기', doing: '진행 중', done: '완료' };
 	const list = $derived([...board.state.requests].reverse());
 	const confirmed = $derived(new Set(board.base.requests.map((r) => r.id)));
 	const canSend = $derived(!request.sending && (ui.basket.length > 0 || request.text.trim() !== ''));
@@ -49,7 +48,7 @@
 		if (ok) {
 			requestSent(submitted);
 			clearBasket(basket);
-			toast.success('보냈다', { description: '대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 단다.' });
+			toast.success('보냈습니다', { description: '대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 답니다.' });
 		} else toast.error('보내지 못했습니다', { description: '담은 것과 적은 글은 그대로 있습니다.' });
 	}
 	async function remove(rid: string) {
@@ -77,7 +76,7 @@
 				</Badge>
 			{:else}
 				<p class="text-xs text-muted-foreground">
-					요소·시안을 "요청에 담기"(R)로, 크게 보기의 흐름 막대에서 "이 지점 짚기"로 담으면 여기에 모인다.
+					요소·시안을 "요청에 담기"(R)로, 크게 보기의 흐름 막대에서 "이 지점 짚기"로 담으면 여기에 모입니다.
 				</p>
 			{/each}
 		</div>
@@ -98,7 +97,7 @@
 				<Card.Content class="grid gap-2 px-3">
 					<div class="flex flex-wrap items-center gap-1.5">
 						<Badge variant={r.status === 'done' ? 'default' : r.status === 'doing' ? 'secondary' : 'outline'} class="rounded-md"
-							>{statusKo[r.status]}</Badge
+							>{requestKo[r.status]}</Badge
 						>
 						{#each chipsOf(r.targets) as c (c.ids.join(','))}
 							{#if c.kind === 'element'}
@@ -155,15 +154,15 @@
 						</div>
 					{:else}
 						<p class="leading-relaxed whitespace-pre-wrap">{r.text}</p>
-						<p class="text-xs text-muted-foreground" role="status">보내는 중… 저장되면 고칠 수 있다.</p>
+						<p class="text-xs text-muted-foreground" role="status">보내는 중… 저장되면 고칠 수 있습니다.</p>
 					{/if}
 				</Card.Content>
 			</Card.Root>
 		{:else}
 			<div class={['grid justify-items-center gap-1 rounded-lg border border-dashed px-4 py-8 text-center', !board.known && 'invisible']}>
-				<p class="text-sm font-medium">아직 보낸 요청이 없다</p>
+				<p class="text-sm font-medium">아직 보낸 요청이 없습니다</p>
 				<p class="text-xs text-muted-foreground">
-					보낸 요청은 여기에 쌓인다. 보낸 뒤 대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 단다.
+					보낸 요청은 여기에 쌓입니다. 보낸 뒤 대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 답니다.
 				</p>
 			</div>
 		{/each}

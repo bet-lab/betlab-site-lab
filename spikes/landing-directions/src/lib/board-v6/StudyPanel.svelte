@@ -12,10 +12,10 @@
 	import { dayKo, familiesOf, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { project, type BoardEl } from '../board/studies.js';
-	import type { Bucket } from '../board/types.js';
+	import { bucketKo, type Bucket } from '../board/types.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
-	import { bucketNames, effective } from './facets.js';
+	import { effective } from './facets.js';
 	import Look from './Look.svelte';
 	import { FRAMES, REC, frameStyle, middleOf } from './strip.js';
 	import Tile from './Tile.svelte';
@@ -189,7 +189,7 @@
 								<span class="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-tight">
 									<b class="font-semibold tabular-nums">{x.label}</b>
 									<span class="text-xs text-muted-foreground">{dayKo(x.made)}</span>
-									{#if b}<span class="ml-auto text-xs text-muted-foreground">{bucketNames.study[b]}</span>{/if}
+									{#if b}<span class="ml-auto text-xs text-muted-foreground">{bucketKo[b]}</span>{/if}
 								</span>
 								{#if x.slug !== v.slug || x.line !== said}<span class="text-xs leading-snug text-pretty text-muted-foreground">{whole(x.line)}</span>{/if}
 							</span>

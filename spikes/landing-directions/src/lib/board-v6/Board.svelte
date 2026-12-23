@@ -59,7 +59,7 @@
 	import { studyName } from '#lib/board/families.js';
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
-	import type { Bucket } from '#lib/board/types.js';
+	import { bucketKo, unsortedKo, type Bucket } from '#lib/board/types.js';
 	import { copy, loadBasket, loadRequestText, toggleBasket, ui, useBasketKey, useRequestKey } from '#lib/board/ui.svelte.js';
 	import type { ConceptGroup } from '#lib/compare/concepts.js';
 	import { hasSpec } from '#lib/specs-draft/has.js';
@@ -78,7 +78,6 @@
 	import { Discards, useDiscards } from '#lib/board-v6/discards.svelte.js';
 	import {
 		DEFAULT_GROUP,
-		bucketNames,
 		effective,
 		facets,
 		filterAll,
@@ -472,7 +471,7 @@
 	}
 
 	const selEls = $derived(sel.map((id) => elementById.get(id)).filter((e): e is BoardEl => !!e));
-	// "안 고름": neither the element nor its study has a bucket.
+	// (neither the element nor its study has a bucket)
 	const unsortedAll = $derived(shown.filter((e) => !effective(board, e).bucket).length);
 	// The counts leave out what is discarded: it is on the 「버린 것」 tab, not among the studies or elements to decide.
 	const liveStudies = $derived(studies.filter((s) => board.item(s.slug).bucket !== 'drop'));
@@ -998,8 +997,8 @@
 
 	async function exportMd() {
 		const md = boardMarkdown(board.state, (id) => board.item(id));
-		if (await copy(md)) toast.success('지금까지의 선택을 글(Markdown)로 복사했다', { description: '대화창에 붙여 넣으면 된다.' });
-		else toast.error('복사하지 못했다');
+		if (await copy(md)) toast.success('지금까지의 선택을 글(Markdown)로 복사했습니다', { description: '대화창에 붙여 넣으면 됩니다.' });
+		else toast.error('복사하지 못했습니다');
 	}
 
 	// Live view
@@ -1096,25 +1095,25 @@
 
 	// Tabs in the order of use. 하나씩 보기 is a view of the 요소 tab, not a tab of its own.
 	const allTabs = [
-		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고른다 — 그 시안의 요소가 따라간다', count: () => `${progress.studies}/${liveStudies.length}`, countTip: '분류한 시안', ref: false },
-		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고른다', count: () => `${progress.library}/${liveEls.length}`, countTip: '분류한 요소', ref: false },
+		{ id: 'studies', label: '시안', icon: GalleryVertical, tip: '① 시안마다 어디에 쓸지 고릅니다. 그 시안의 요소가 따라갑니다.', count: () => `${progress.studies}/${liveStudies.length}`, countTip: '분류한 시안', ref: false },
+		{ id: 'library', label: '요소', icon: LayoutGrid, tip: '② 부품을 고르고, 시안과 다르게 둘 요소만 따로 고릅니다.', count: () => `${progress.library}/${liveEls.length}`, countTip: '분류한 요소', ref: false },
 		// Reference tabs: no step, no count; on a phone they show their icon only.
-		{ id: 'compare', label: '비교', icon: Film, tip: '두 편에서 네 편을 나란히 놓고, 같은 장면을 함께 넘겨 본다', count: undefined, countTip: '', ref: true },
+		{ id: 'compare', label: '비교', icon: Film, tip: '두 편에서 네 편을 나란히 놓고, 같은 장면을 함께 넘겨 봅니다.', count: undefined, countTip: '', ref: true },
 		{ id: 'specs', label: '스펙', icon: ScrollText, tip: '시안마다 서체·색·움직임·효과를 정리한 스펙', count: undefined, countTip: '', ref: true },
 		{ id: 'terms', label: '용어 사전', icon: BookA, tip: '전환·움직임·효과의 업계 용어와 공통 예시, 시안에서 쓰인 자리', count: undefined, countTip: '', ref: true },
 		// Last, apart: what was discarded, to bring back. On a phone it shows its icon and count.
-		{ id: 'dropped', label: '버린 것', icon: Trash2, tip: '버린 시안과 요소 — 시안·요소 탭에서 빠진 것을 여기서 되살린다', count: () => String(droppedCount), countTip: '버린 시안과 요소', ref: false }
+		{ id: 'dropped', label: '버린 것', icon: Trash2, tip: '시안·요소 탭에서 빠진 것을 여기에서 되살립니다.', count: () => String(droppedCount), countTip: '버린 시안과 요소', ref: false }
 	] as const;
 	const tabs = allTabs.filter((t) => hasView(t.id));
 	const firstRef = tabs.find((t) => t.ref)?.id;
 	const tabValue = $derived(view === 'triage' ? 'library' : view);
 	const howTo = has.elements
 		? [
-				'시안을 누르면 옆에서 어디에 쓸지 고른다. 그 시안의 요소가 따라간다.',
-				'요소 탭에서 좋은 부품에 좋아요를 누르고, 시안과 다르게 둘 요소만 따로 고른다.',
-				'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청한다. 보낸 뒤 대화창에서 "보드 봐줘".'
+				'시안을 누르면 옆에서 어디에 쓸지 고릅니다. 그 시안의 요소가 따라갑니다.',
+				'요소 탭에서 좋은 부품에 좋아요를 누르고, 시안과 다르게 둘 요소만 따로 고릅니다.',
+				'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청합니다. 보낸 뒤 대화창에 "보드 봐줘"라고 적습니다.'
 			]
-		: ['시안을 누르면 옆에서 어디에 쓸지 고른다.', '고칠 곳은 시안을 요청에 담아 한 줄 적어 보낸다. 보낸 뒤 대화창에서 "보드 봐줘".'];
+		: ['시안을 누르면 옆에서 어디에 쓸지 고릅니다.', '고칠 곳은 시안을 요청에 담아 한 줄 적어 보냅니다. 보낸 뒤 대화창에 "보드 봐줘"라고 적습니다.'];
 	/** In 기본 order each study starts its own row inside a group. */
 	const rowsByStudy = $derived(sort === 'board');
 	function selectStudy(slug: string, items: BoardEl[]) {
@@ -1159,7 +1158,7 @@
 					>
 				{/snippet}
 			</Tooltip.Trigger>
-			<Tooltip.Content>격자 — 요소를 썸네일로 훑고 고른다</Tooltip.Content>
+			<Tooltip.Content>요소를 썸네일로 훑고 고릅니다.</Tooltip.Content>
 		</Tooltip.Root>
 		<Tooltip.Root>
 			<Tooltip.Trigger>
@@ -1169,7 +1168,7 @@
 					>
 				{/snippet}
 			</Tooltip.Trigger>
-			<Tooltip.Content>하나씩 — 안 고른 요소를 하나씩 크게 보며 고른다{#if board.known} ({unsortedAll}개){/if}</Tooltip.Content>
+			<Tooltip.Content>{unsortedKo} 요소를 하나씩 크게 보며 고릅니다.{#if board.known} ({unsortedAll}개){/if}</Tooltip.Content>
 		</Tooltip.Root>
 	</ToggleGroup.Root>
 {/snippet}
@@ -1407,7 +1406,7 @@
 				{/if}
 			</div>
 			{#if board.mode === 'local'}
-				<p class="border-t bg-muted px-4 py-1 text-xs text-muted-foreground">이 기기에만 저장됨 — 미리보기 서버의 저장 API에 닿지 않아 이 브라우저에 저장한다.</p>
+				<p class="border-t bg-muted px-4 py-1 text-xs text-muted-foreground">이 기기에만 저장됩니다. 미리보기 서버의 저장 기능에 닿지 않아 이 브라우저에 남깁니다.</p>
 			{/if}
 			<SaveLine store={board} {nameOf} />
 		</header>
@@ -1421,7 +1420,7 @@
 				<div class="min-w-0 px-4 pt-2 pb-10 max-md:px-2" style="--tile: {size}px">
 					{#if shown.length === 0}
 						<div class="mt-6 grid justify-items-center gap-2 rounded-lg border border-dashed py-12 text-center">
-							<p class="text-sm font-medium">조건에 맞는 요소가 없다</p>
+							<p class="text-sm font-medium">조건에 맞는 요소가 없습니다</p>
 							<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={clearAll}>조건 지우기</Button>
 						</div>
 					{/if}
@@ -1462,11 +1461,11 @@
 														type="button"
 														class="flex h-6 min-w-0 items-center gap-2 rounded-sm px-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 														onclick={() => selectStudy(run.study, run.items)}
-														title="이 시안의 요소 {run.items.length}개를 모두 고른다"
+														title="이 시안의 요소 {run.items.length}개 모두 고르기"
 													>
 														<span class="shrink-0 font-semibold whitespace-nowrap tabular-nums">{st?.label}</span>
 														<span class="truncate text-muted-foreground">{st?.nameKo}</span>
-														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-[11px] font-normal" data-study-bucket={sb}>{bucketNames.study[sb]}</Badge>{/if}
+														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-[11px] font-normal" data-study-bucket={sb}>{bucketKo[sb]}</Badge>{/if}
 														<span class="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{run.items.length}</span>
 													</button>
 													<Button variant="ghost" size="xs" class="ml-auto h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground" onclick={() => playStudy(run.study)} data-play-study
@@ -1532,7 +1531,6 @@
 				{board}
 				{queue}
 				index={triIndex}
-				unsorted={unsortedAll}
 				{unsortedOnly}
 				{advance}
 				{live}
@@ -1612,7 +1610,7 @@
 		<Sheet.Content side="bottom" class="max-h-[80dvh] gap-2 p-0" data-sveltekit-reload>
 			<Sheet.Header class="px-4 pt-4 pb-0">
 				<Sheet.Title>필터</Sheet.Title>
-				<Sheet.Description>스타일·주제·쓰임 등으로 좁힌다. 같은 항목 안에서는 하나라도 맞으면, 항목끼리는 모두 맞아야 보인다.</Sheet.Description>
+				<Sheet.Description>스타일·주제·쓰임 등으로 좁힙니다. 같은 항목 안에서는 하나라도 맞으면, 항목끼리는 모두 맞아야 보입니다.</Sheet.Description>
 			</Sheet.Header>
 			<FacetList facets={filterable} {choice} {counts} ontoggle={toggle} placeholder="스타일·주제·쓰임 찾기" class="min-h-0 flex-1 px-2" />
 			<Sheet.Footer class="flex-row gap-2 border-t p-3">
@@ -1628,7 +1626,7 @@
 		<Sheet.Content side="right" class="w-full gap-3 overflow-y-auto sm:max-w-md" data-sveltekit-reload data-over-viewer>
 			<Sheet.Header class="pb-0">
 				<Sheet.Title>Claude에게 요청</Sheet.Title>
-				<Sheet.Description>요소·시안·짚은 지점을 담고 한 줄 적어 보낸다. <b class="font-semibold text-foreground">보낸 뒤 대화창에서 '보드 봐줘'라고 하면</b> Claude가 읽고 여기에 답을 단다.</Sheet.Description>
+				<Sheet.Description>요소·시안·짚은 지점을 담고 한 줄 적어 보냅니다. <b class="font-semibold text-foreground">보낸 뒤 대화창에서 '보드 봐줘'라고 하면</b> Claude가 읽고 여기에 답을 답니다.</Sheet.Description>
 			</Sheet.Header>
 			<div class="px-4 pb-6">
 				<RequestsPanel {board} onopen={(id) => { showRequests = false; openViewer(id); }} onopenpin={openPin} />
@@ -1659,7 +1657,7 @@
 		<Dialog.Content class="sm:max-w-md" data-sveltekit-reload>
 			<Dialog.Header>
 				<Dialog.Title>쓰는 법</Dialog.Title>
-				<Dialog.Description>위의 탭 순서대로 쓴다.</Dialog.Description>
+				<Dialog.Description>위의 탭 순서대로 씁니다.</Dialog.Description>
 			</Dialog.Header>
 			<ol class="grid gap-2 text-[13px] leading-relaxed">
 				{#each howTo as line, i (i)}

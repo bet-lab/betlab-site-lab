@@ -10,12 +10,12 @@
 	import { daysOf, familiesOf, pairFor, standing, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { project, type BoardEl } from '../board/studies.js';
-	import type { Bucket } from '../board/types.js';
+	import { bucketKo, buckets, unsortedKo, type Bucket } from '../board/types.js';
 	import { toggleBasket } from '../board/ui.svelte.js';
 	import { commandOf } from '../board-v2/model.js';
 	import { keyBelongsElsewhere } from '../board-v4/keys.js';
 	import { setBucketOf } from './discards.svelte.js';
-	import { bucketNames, isDropped } from './facets.js';
+	import { isDropped } from './facets.js';
 	import Look from './Look.svelte';
 	import StudyPanel from './StudyPanel.svelte';
 
@@ -53,13 +53,7 @@
 	// One line of filters: what does not match stays in its place, faded.
 	const fits = (v: Version) => !kind || (bucketOf(v) ?? 'none') === kind;
 	const kinds = $derived(
-		[
-			['', '모두'],
-			['landing', bucketNames.study.landing],
-			['element', bucketNames.study.element],
-			['undecided', bucketNames.study.undecided],
-			['none', '미분류']
-		]
+		[['', '모두'], ...buckets.filter((b) => b !== 'drop').map((b) => [b, bucketKo[b]]), ['none', unsortedKo]]
 			.map(([id, label]) => ({ id, label, n: id ? versions.filter((v) => (bucketOf(v) ?? 'none') === id).length : versions.length }))
 			.filter((k) => k.n || !k.id)
 	);
@@ -352,7 +346,7 @@
 								class={cn('relative block w-full scroll-mt-[calc(var(--top-h)+28px)] scroll-mb-16 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background', on && 'ring-2 ring-brand ring-offset-2 ring-offset-background')}
 								tabindex={i === stop ? 0 : -1}
 								aria-pressed={on}
-								aria-label="{v.label} {f.title}{v.slug === settled ? ', 정한 시안' : ''}{b ? `, ${bucketNames.study[b]}` : ''}"
+								aria-label="{v.label} {f.title}{v.slug === settled ? ', 정한 시안' : ''}{b ? `, ${bucketKo[b]}` : ''}"
 								onfocus={() => {
 									// (the keyboard on a cell: the panel, and what the keys judge, are its study)
 									if (!on) picked = v.slug;
@@ -374,7 +368,7 @@
 										tabindex={-1}
 										aria-current={x.slug === v.slug ? 'true' : undefined}
 										class={cn('rounded-sm outline-none hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
-										aria-label="{x.label}{own ? `, ${bucketNames.study[own]}` : ''}"
+										aria-label="{x.label}{own ? `, ${bucketKo[own]}` : ''}"
 										onclick={(e) => pick(x.slug, e)}
 										data-version-pick={x.slug}
 										>{#if own && corner[own] && x.slug !== v.slug}<span class={cn('mr-[3px] inline-block size-2', corner[own])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</button
@@ -388,7 +382,7 @@
 				{/each}
 			</ol>
 			{#if !families.length}
-				<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{all.length === 0 ? '아직 시안이 없다. 시안을 지으면 여기에 선다.' : '모든 시안을 버렸다. 「버린 것」 탭에서 되살릴 수 있다.'}</p>
+				<p class="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">{all.length === 0 ? '아직 시안이 없습니다. 시안을 지으면 여기에 섭니다.' : '모든 시안을 버렸습니다. 「버린 것」 탭에서 되살릴 수 있습니다.'}</p>
 			{/if}
 		</div>
 		{#if !narrow}

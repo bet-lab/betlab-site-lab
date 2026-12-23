@@ -3,19 +3,19 @@
 	// (the v4 dialog kept v4's names). A shadcn Dialog with Kbd keys.
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
-	import { bucketKeys } from '#lib/board-v2/model.js';
-	import { bucketNames } from './facets.js';
+	import { bucketKo, buckets } from '#lib/board/types.js';
 
 	type Props = { open: boolean };
 	let { open = $bindable() }: Props = $props();
 
+	const bucketRow: [string[], string] = [buckets.map((_, i) => String(i + 1)), buckets.map((b) => bucketKo[b]).join(' · ')];
 	const groups: { title: string; rows: [string[], string][] }[] = [
 		{
 			title: '시안 탭',
 			rows: [
-				[['←', '→', '↑', '↓'], '다른 시안으로 (J · K도 같다)'],
+				[['←', '→', '↑', '↓'], '다른 시안으로 (J · K도 됩니다)'],
 				[['Shift', '←', '→'], '같은 시안의 앞 판 · 다음 판'],
-				[['1', '2', '3', '4'], bucketKeys.map((b) => bucketNames.study[b]).join(' · ')],
+				bucketRow,
 				[['+', '−'], '좋아요 · 싫어요'],
 				[['0'], '평가 지우기'],
 				[['N'], '메모 쓰기'],
@@ -29,7 +29,7 @@
 			rows: [
 				[['←', '→', '↑', '↓'], '옮기기 (Shift와 함께: 여러 개 고르기)'],
 				[['Enter'], '크게 보기'],
-				[['1', '2', '3', '4'], bucketKeys.map((b) => bucketNames.element[b]).join(' · ')],
+				bucketRow,
 				[['+', '−'], '좋아요 · 싫어요'],
 				[['0'], '평가 지우기'],
 				[['N'], '메모 쓰기'],
@@ -72,7 +72,7 @@
 	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>단축키</Dialog.Title>
-			<Dialog.Description>글을 쓰는 칸 안에서는 동작하지 않는다.</Dialog.Description>
+			<Dialog.Description>글을 쓰는 칸 안에서는 동작하지 않습니다.</Dialog.Description>
 		</Dialog.Header>
 		<div class="grid gap-5 sm:grid-cols-2 sm:gap-x-8">
 			{#each groups as g (g.title)}

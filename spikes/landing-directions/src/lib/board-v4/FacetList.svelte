@@ -25,7 +25,7 @@
 <Command.Root class={cn('rounded-lg! p-0', className)}>
 	<Command.Input {placeholder} />
 	<Command.List class="max-h-[min(360px,60dvh)]">
-		<Command.Empty>맞는 것이 없다.</Command.Empty>
+		<Command.Empty>맞는 것이 없습니다.</Command.Empty>
 		{#each facets as f (f.id)}
 			<Command.Group heading={facets.length > 1 ? f.title : undefined}>
 				{#each f.options as o (o.id)}

@@ -378,7 +378,7 @@
 					<Input bind:value={find} placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				{#if !shownRail.length}
-					<p class="px-1.5 py-2 text-[13px] text-muted-foreground">맞는 시안이 없다.</p>
+					<p class="px-1.5 py-2 text-[13px] text-muted-foreground">맞는 시안이 없습니다.</p>
 				{/if}
 				<ul class="grid gap-1 max-[900px]:flex max-[900px]:overflow-x-auto">
 					{#each shownRail as s (s.study)}

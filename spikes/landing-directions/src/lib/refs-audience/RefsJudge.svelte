@@ -32,6 +32,7 @@
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import { framePlace } from '#lib/hub/HubFrame.svelte';
 	import { passOn } from '#lib/hub/passOn.svelte.js';
+	import { objectMarker } from '#lib/hub/words.js';
 	import { cn } from '#lib/utils.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import type { JudgeGroup, JudgeSite } from './judge.js';
@@ -62,11 +63,6 @@
 
 	/** A group's sites the owner has not discarded. */
 	const sitesOf = (g: string) => sites.filter((s) => s.group === g && store.item(s.id).bucket !== 'drop');
-	/** 을 after a word ending in a consonant (구상을), 를 after a vowel (사이트를). */
-	const objectMarker = (word: string) => {
-		const c = word.charCodeAt(word.length - 1) - 0xac00;
-		return c >= 0 && c < 11172 && c % 28 !== 0 ? '을' : '를';
-	};
 	const aspect = $derived(ratio === '16/10' ? 'aspect-[16/10]' : 'aspect-video');
 
 	let mounted = $state(false);

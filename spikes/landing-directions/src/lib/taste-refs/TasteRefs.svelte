@@ -22,6 +22,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Undo2 from '@lucide/svelte/icons/undo-2';
 	import { BoardStore, LIMIT_MS, SLOW_MS } from '#lib/board/store.svelte.js';
+	import { requestKo, type BoardRequest } from '#lib/board/types.js';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
@@ -48,9 +49,8 @@
 		pieces: { id: string; name: string; w?: number }[];
 		updated: string;
 	};
-	type Request = { id: string; t: string; targets: string[]; text: string; status: 'open' | 'doing' | 'done'; reply?: string };
 	/** A request on a project's board that names a canvas of this library. */
-	type Sent = Request & { key: string; projectName: string };
+	type Sent = BoardRequest & { key: string; projectName: string };
 	const keyOf = (p: { kind: string; id: string }) => `${p.kind}/${p.id}`;
 
 	/** From this page (/<kind>/<project>/taste/) to the site's root. */
@@ -61,7 +61,6 @@
 	/** How long until a board that does not answer is asked again. */
 	const AGAIN_MS = 5000;
 	const WHOLE = '';
-	const statusKo: Record<Request['status'], string> = { open: '대기', doing: '진행 중', done: '완료' };
 
 	let canvases = $state<Canvas[]>([]);
 	let status = $state<'loading' | 'ready' | 'unavailable'>('loading');
@@ -296,7 +295,7 @@
 		try {
 			const res = await fetch(boardApi(key), { cache: 'no-store', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(LIMIT_MS) });
 			if (res.ok && (res.headers.get('content-type') ?? '').includes('json')) {
-				const s = (await res.json()) as { requests?: Request[] };
+				const s = (await res.json()) as { requests?: BoardRequest[] };
 				naming = (Array.isArray(s.requests) ? s.requests : [])
 					.filter((r) => Array.isArray(r.targets) && r.targets.some((t) => parseTasteTarget(t)))
 					.map((r) => ({ ...r, key, projectName: nameOfProject(key) }));
@@ -836,7 +835,7 @@
 							{#each sentHere as r (`${r.key}:${r.id}`)}
 								<li class="grid gap-1 rounded-lg border p-2">
 									<div class="flex flex-wrap items-center gap-1.5 text-xs">
-										<Badge variant={r.status === 'done' ? 'secondary' : 'outline'} class="h-4.5 px-1.5 text-[11px]">{statusKo[r.status]}</Badge>
+										<Badge variant={r.status === 'done' ? 'secondary' : 'outline'} class="h-4.5 px-1.5 text-[11px]">{requestKo[r.status]}</Badge>
 										<span class="font-medium">{r.projectName}</span>
 										{#each r.targets.map(parseTasteTarget).filter((x) => x?.canvas === current.slug) as t, i (i)}
 											<span class="font-mono text-muted-foreground">{t ? tasteHandle(t) : ''}</span>

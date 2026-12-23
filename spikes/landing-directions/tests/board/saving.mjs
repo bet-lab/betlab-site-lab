@@ -725,7 +725,7 @@ export function savingTests(engine) {
 			await asked;
 			await page.locator('[data-reading]').waitFor();
 			await page.getByRole('button', { name: /^Claude에게 요청/ }).first().click();
-			const none = page.getByText('아직 보낸 요청이 없다');
+			const none = page.getByText('아직 보낸 요청이 없습니다');
 			await none.waitFor({ state: 'attached' });
 			assert.equal(await none.isVisible(), false);
 			answer();

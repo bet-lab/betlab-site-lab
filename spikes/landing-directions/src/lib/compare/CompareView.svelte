@@ -16,10 +16,10 @@
 	import { dayKo, familiesOf, pairFor, standing, whole, type Family, type Version } from '#lib/board/families.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import { project } from '#lib/board/studies.js';
+	import { bucketKo } from '#lib/board/types.js';
 	import { ROOT } from '#lib/board-v2/model.js';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import DroppedLine from '#lib/board-v6/DroppedLine.svelte';
-	import { bucketNames } from '#lib/board-v6/facets.js';
 	import { FRAMES, REC, frameStyle, middleOf } from '#lib/board-v6/strip.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Command from '#lib/components/ui/command/index.js';
@@ -345,7 +345,7 @@
 	<Command.Root filter={has}>
 		<Command.Input placeholder="시안 찾기" />
 		<Command.List class="max-h-[min(56dvh,440px)]">
-			<Command.Empty>그런 시안이 없다</Command.Empty>
+			<Command.Empty>그런 시안이 없습니다</Command.Empty>
 			{#if own && versions.length > 1}
 				<Command.Group heading="{own.label}의 판">
 					{#each [...versions].reverse() as v (v.slug)}{@render choice(own, v, into, 'own')}{/each}
@@ -389,7 +389,7 @@
 							<Popover.Content class="w-[min(380px,calc(100vw-24px))] p-0" align="start">{@render choices(v.slug)}</Popover.Content>
 						</Popover.Root>
 						<div class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums">
-							<p>{dayKo(v.made)}{#if v.slug === settled?.slug}{' · '}<span class="font-medium text-brand">정한 시안</span>{/if}{#if b && b !== 'drop' && v.slug !== settled?.slug}{' · '}{bucketNames.study[b]}{/if}</p>
+							<p>{dayKo(v.made)}{#if v.slug === settled?.slug}{' · '}<span class="font-medium text-brand">정한 시안</span>{/if}{#if b && b !== 'drop' && v.slug !== settled?.slug}{' · '}{bucketKo[b]}{/if}</p>
 							<!-- (its button takes no more height than the date it stands beside: the names stay in one line) -->
 							<DroppedLine
 								class="[&>button]:-my-1.5"

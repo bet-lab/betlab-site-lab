@@ -86,7 +86,7 @@
 	}
 	function pin(target: string) {
 		if (!ui.basket.includes(target)) toggleBasket(target);
-		toast.success(`${targetLabel(target)} 지점을 요청에 담았다`);
+		toast.success(`${targetLabel(target)} 지점을 요청에 담았습니다`);
 	}
 	function basket() {
 		toggleBasket(curId);
@@ -208,7 +208,7 @@
 					<p class="text-xs text-muted-foreground" aria-hidden="true">요청에 담긴 것: {ui.basket.length}개</p>
 				{/if}
 				<p class="text-xs text-muted-foreground">
-					아래 막대의 띠가 이 시안의 요소다. 스크롤하면 지금 요소가 따라 바뀌고, "이 지점 짚기"로 지금 순간을 담을 수 있다.
+					아래 막대의 띠가 이 시안의 요소입니다. 스크롤하면 지금 요소가 따라 바뀌고, "이 지점 짚기"로 지금 순간을 담을 수 있습니다.
 				</p>
 			</div>
 			{@render notice?.()}

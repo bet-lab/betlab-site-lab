@@ -12,6 +12,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studyBySlug, type BoardEl } from '../board/studies.js';
+	import { unsortedKo } from '../board/types.js';
 	import { toast } from 'svelte-sonner';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import FlowPane from './FlowPane.svelte';
@@ -25,7 +26,6 @@
 		board: BoardStore;
 		queue: BoardEl[];
 		index: number;
-		unsorted: number;
 		unsortedOnly: boolean;
 		advance: boolean;
 		live: boolean;
@@ -41,7 +41,6 @@
 		board,
 		queue,
 		index,
-		unsorted,
 		unsortedOnly,
 		advance,
 		live,
@@ -54,7 +53,7 @@
 	}: Props = $props();
 
 	// Each explicit move (anything but following the scroll) moves the study. Keyed on the element,
-	// not its place in the queue: "안 고른 것만" can put another element at the same index, or the same
+	// not its place in the queue: the filter can put another element at the same index, or the same
 	// element at another one. Picking the element already chosen (its tile) is a move to it too.
 	let nav = $state({ n: 1 });
 	let followed = '';
@@ -94,7 +93,7 @@
 	}
 	function pin(target: string) {
 		if (!ui.basket.includes(target)) toggleBasket(target);
-		toast.success(`${targetLabel(target)} 지점을 요청에 담았다`);
+		toast.success(`${targetLabel(target)} 지점을 요청에 담았습니다`);
 	}
 
 	const el = $derived(queue[index]);
@@ -150,9 +149,8 @@
 		<span class="text-sm font-semibold tabular-nums" aria-live="polite" data-progress
 			>{queue.length ? index + 1 : 0} / {queue.length}</span
 		>
-		<span class="text-xs text-muted-foreground">안 고름 {unsorted}</span>
 		<Label class="text-[13px] font-normal"
-			><Checkbox checked={unsortedOnly} onCheckedChange={(v) => onunsortedOnly(v === true)} aria-label="안 고른 것만" />안 고른 것만</Label
+			><Checkbox checked={unsortedOnly} onCheckedChange={(v) => onunsortedOnly(v === true)} />{unsortedKo}만</Label
 		>
 		<Label class="text-[13px] font-normal"
 			><Checkbox checked={advance} onCheckedChange={(v) => onadvance(v === true)} />분류하면 다음으로</Label
@@ -188,11 +186,9 @@
 					{el}
 					{nav}
 					{live}
-					{inBasket}
 					{onlive}
 					oncurrent={follow}
 					onpin={pin}
-					onbasket={() => toggleBasket(el.id)}
 					onswipe={(d) => onjump(index + d)}
 					onescape={onexit}
 				/>
@@ -243,7 +239,7 @@
 		</div>
 	{:else}
 		<div class="grid place-content-center justify-items-center gap-3 text-sm text-muted-foreground">
-			<p>{unsortedOnly ? '안 고른 요소가 없다. 모두 분류했다.' : '조건에 맞는 요소가 없다.'}</p>
+			<p>{unsortedOnly ? `${unsortedKo} 요소가 없습니다. 모두 분류했습니다.` : '조건에 맞는 요소가 없습니다.'}</p>
 			{#if unsortedOnly}<Button variant="outline" size="sm" class="h-8 text-[13px]" onclick={() => onunsortedOnly(false)}>모두 보기</Button>{/if}
 		</div>
 	{/if}

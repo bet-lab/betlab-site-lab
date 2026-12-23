@@ -7,14 +7,15 @@
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import { objectMarker } from '#lib/hub/words.js';
 	import { cn } from '#lib/utils.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studyBySlug } from '../board/studies.js';
-	import type { Bucket } from '../board/types.js';
+	import { bucketKo, buckets, type Bucket } from '../board/types.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
 	import DroppedLine from './DroppedLine.svelte';
 	import { setBucketOf } from './discards.svelte.js';
-	import { bucketNames, bucketOrder, bucketTips } from './facets.js';
+	import { bucketTips } from './facets.js';
 	import Rating from './Rating.svelte';
 
 	type Props = {
@@ -38,7 +39,6 @@
 	/** Discarded, itself or with its study (its own bucket counts first): that is brought back, its study before it. */
 	const dropped = $derived((own ?? studyBucket) === 'drop' && (studyBucket === 'drop' ? 'study' : 'own'));
 	const studyLabel = $derived(study ? (studyBySlug.get(study)?.label.replace(/\s+/g, '') ?? study) : '');
-	const names = $derived(bucketNames[kind]);
 
 	function setBucket(v: string) {
 		// Pressing the bucket already chosen keeps it; inherited, it makes it the element's own.
@@ -73,7 +73,7 @@
 			}
 		}}
 	>
-		{#each bucketOrder as b, i (b)}
+		{#each buckets as b, i (b)}
 			<Tooltip.Root>
 				<Tooltip.Trigger>
 					{#snippet child({ props })}
@@ -89,7 +89,7 @@
 							)}
 						>
 							{#if hints}<Kbd class="h-4 min-w-4 bg-transparent px-0.5 text-[11px] text-current opacity-60">{i + 1}</Kbd>{/if}
-							{names[b]}
+							{bucketKo[b]}
 						</ToggleGroup.Item>
 					{/snippet}
 				</Tooltip.Trigger>
@@ -106,10 +106,10 @@
 	{#if dropped}
 		<!-- (said above) -->
 	{:else if inherited}
-		<p class="text-xs text-muted-foreground" data-follows>시안 {studyLabel}를 따르는 중. 여기서 고르면 이 요소만 바뀐다.</p>
+		<p class="text-xs text-muted-foreground" data-follows>시안 {studyLabel}{objectMarker(studyLabel)} 따르는 중입니다. 여기서 고르면 이 요소만 바뀝니다.</p>
 	{:else if kind === 'element' && own && study}
 		<div class="flex items-center gap-2 text-xs text-muted-foreground">
-			<span>이 요소만 따로 골랐다.</span>
+			<span>이 요소만 따로 골랐습니다.</span>
 			<Button variant="ghost" size="xs" class="h-7 text-xs" onclick={() => follow()} data-follow-study
 				><Undo />시안 따르기</Button
 			>

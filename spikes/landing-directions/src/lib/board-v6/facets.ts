@@ -4,23 +4,17 @@
 // themes and studies): they are made again when a board of another project starts (useBoard).
 import type { BoardStore } from '../board/store.svelte.js';
 import { boardElements, project, type BoardEl, type BoardProject } from '../board/studies.js';
-import type { Bucket, ItemState } from '../board/types.js';
+import { bucketKo, buckets, unsortedKo, type Bucket, type ItemState } from '../board/types.js';
 import { facetsFor, type Choice, type Facet, type FacetOption } from '../board-v3/facets.js';
 
 export type { Choice, Facet, FacetOption };
 
-/** v5 names of the buckets. Data values stay landing|element|drop|undecided. */
-export const bucketNames: Record<'study' | 'element', Record<Bucket, string>> = {
-	study: { landing: '랜딩 후보', element: '부품만', drop: '버림', undecided: '보류' },
-	element: { landing: '랜딩', element: '부품', drop: '버림', undecided: '보류' }
-};
 export const bucketTips: Record<Bucket, string> = {
-	landing: '랜딩 페이지 후보로 둔다',
-	element: '랜딩에는 안 쓰고 다른 페이지(연구 소개·블로그)에 쓸 부품으로 둔다',
-	drop: '쓰지 않는다. 시안·요소 탭에서 빠져 「버린 것」 탭으로 간다 — 파일은 Claude가 목록을 보여 주고 확인받은 뒤에만 지운다',
-	undecided: '봤지만 아직 못 정했다'
+	landing: '랜딩 페이지 후보로 둡니다.',
+	element: '랜딩에는 쓰지 않고 다른 페이지(연구 소개·블로그)에 쓸 부품으로 둡니다.',
+	drop: '쓰지 않습니다. 시안·요소 탭에서 빠져 「버린 것」 탭으로 갑니다. 파일은 Claude가 목록을 보여 주고 확인받은 뒤에만 지웁니다.',
+	undecided: '봤지만 아직 정하지 못했습니다.'
 };
-export const bucketOrder: Bucket[] = ['landing', 'element', 'drop', 'undecided'];
 
 let board: BoardStore | undefined;
 /**
@@ -53,8 +47,8 @@ const bucketFacet: Facet = {
 	look: 'text',
 	options: [
 		// 버림 is not a choice here: what is discarded has left the tab for the 「버린 것」 tab.
-		...bucketOrder.filter((id) => id !== 'drop').map((id) => ({ id, title: bucketNames.element[id], what: bucketTips[id] })),
-		{ id: 'none', title: '안 고름', what: '요소도 시안도 아직 분류하지 않았다' }
+		...buckets.filter((id) => id !== 'drop').map((id) => ({ id, title: bucketKo[id], what: bucketTips[id] })),
+		{ id: 'none', title: unsortedKo, what: '요소도 시안도 아직 분류하지 않았습니다.' }
 	],
 	of: (e) => [(board && effective(board, e).bucket) || 'none'],
 	groupable: true,
@@ -71,7 +65,7 @@ let madeFor: BoardProject | undefined;
 function makeFacets(p: BoardProject) {
 	if (p === madeFor) return;
 	madeFor = p;
-	facets = facetsFor(p).map((f) => (f.id === 'bucket' ? bucketFacet : f));
+	facets = facetsFor(p, bucketFacet);
 	facetById = new Map(facets.map((f) => [f.id, f]));
 	optionMaps = new Map(facets.map((f) => [f.id, new Map(f.options.map((o) => [o.id, o]))]));
 	groupings = [...facets.filter((f) => f.groupable).map((f): [string, string] => [f.id, `${f.title}별`]), ['none', '없음']];
@@ -123,7 +117,7 @@ export const sorts: [SortId, string][] = [
 	['board', '기본'],
 	['recent', '최근 만든 것 먼저'],
 	['liked', '좋아요 먼저'],
-	['unsorted', '안 고른 것 먼저']
+	['unsorted', `${unsortedKo} 먼저`]
 ];
 
 export function sortElements(list: BoardEl[], by: SortId, b: BoardStore): BoardEl[] {

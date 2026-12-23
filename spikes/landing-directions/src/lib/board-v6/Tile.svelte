@@ -11,9 +11,9 @@
 	import { cn } from '#lib/utils.js';
 	import { thumbOf, type BoardEl } from '../board/studies.js';
 	import { studyBySlug } from '../board/studies.js';
-	import type { Bucket, ItemState } from '../board/types.js';
+	import { objectMarker } from '#lib/hub/words.js';
+	import { bucketKo, unsortedKo, type Bucket, type ItemState } from '../board/types.js';
 	import { ROOT } from '../board-v2/model.js';
-	import { bucketNames } from './facets.js';
 
 	type Props = {
 		el: BoardEl;
@@ -47,7 +47,7 @@
 	const label = $derived(
 		[
 			`${el.handle} ${el.title}`,
-			bucket ? `${bucketNames.element[bucket]}${inherited ? ` (시안 ${studyLabel}를 따름)` : ''}` : '안 고름',
+			bucket ? `${bucketKo[bucket]}${inherited ? ` (시안 ${studyLabel}${objectMarker(studyLabel)} 따름)` : ''}` : unsortedKo,
 			item.like === 1 ? '좋아요' : item.like === -1 ? '싫어요' : '',
 			item.note?.trim() ? '메모 있음' : '',
 			inBasket ? '요청에 담김' : ''
@@ -83,7 +83,7 @@
 	tabindex={opens || active ? 0 : -1}
 	aria-selected={opens ? undefined : selected}
 	aria-label={opens ? `크게 보기: ${label}` : label}
-	title={inherited && bucket ? `시안 ${studyLabel}를 따름` : undefined}
+	title={inherited && bucket ? `시안 ${studyLabel}${objectMarker(studyLabel)} 따름` : undefined}
 	data-tile={el.id}
 	data-id={el.id}
 	data-bucket={bucket ?? 'none'}

@@ -19,10 +19,10 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studyBySlug, thumbOf, type BoardEl } from '../board/studies.js';
-	import { deviceKo, roleKo, type Bucket } from '../board/types.js';
+	import { bucketKo, buckets, deviceKo, roleKo, type Bucket } from '../board/types.js';
 	import { copy, toggleBasket, ui } from '../board/ui.svelte.js';
-	import { ROOT, bucketKeys } from '../board-v2/model.js';
-	import { bucketNames, effective, facets, optionOf, type Choice } from './facets.js';
+	import { ROOT } from '../board-v2/model.js';
+	import { effective, facets, optionOf, type Choice } from './facets.js';
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
@@ -191,9 +191,9 @@
 		</div>
 		{#if els.length > 12}<p class="text-xs text-muted-foreground">+{els.length - 12}개 더</p>{/if}
 		<div class="grid grid-cols-2 gap-1.5" role="group" aria-label="{els.length}개 분류">
-			{#each bucketKeys as b, i (b)}
+			{#each buckets as b, i (b)}
 				<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" aria-keyshortcuts={String(i + 1)} onclick={() => bulkBucket(b)}
-					><Kbd>{i + 1}</Kbd>모두 {bucketNames.element[b]}</Button
+					><Kbd>{i + 1}</Kbd>모두 {bucketKo[b]}</Button
 				>
 			{/each}
 		</div>
@@ -205,7 +205,7 @@
 				><Send />{allInBasket ? '요청에서 빼기' : '요청에 담기'}</Button
 			>
 		</div>
-		<p class="text-xs text-muted-foreground">메모는 하나씩 고른 뒤에 쓸 수 있다.</p>
+		<p class="text-xs text-muted-foreground">메모는 하나씩 고른 뒤에 쓸 수 있습니다.</p>
 	{/if}
 	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-2 text-[11.5px] text-muted-foreground max-md:hidden">
 		<span><Kbd>←</Kbd><Kbd>→</Kbd> 옮기기</span>
