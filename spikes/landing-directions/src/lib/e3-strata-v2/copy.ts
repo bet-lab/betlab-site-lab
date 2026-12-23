@@ -123,6 +123,18 @@ const EXERGY = {
 	a: {
 		en: 'A terraced concrete building as night falls. Same energy, less exergy: one after another, from the top down, the four concrete bands along its terraces begin to glow red, as if heated through. The top one, electricity, comes on all at once, then heat at 90, 45 and 22 °C, spreading slowly along each band. Each glows as strongly as the share of its energy that is exergy: 100, 22, 11 and 4%, the last like a dying ember. The base the building stands on, at 10 °C like the air outside, has 0% and stays dark.',
 		ko: '저녁이 내리는 계단꼴 콘크리트 건물. 같은 에너지라도 남은 엑서지는 다릅니다. 테라스를 따라 두른 콘크리트 띠 넷이 속까지 달궈진 듯 위에서부터 하나씩 붉게 빛납니다. 맨 위의 전기는 한 번에 켜지고, 그 아래 90 °C, 45 °C, 22 °C의 열은 띠를 따라 천천히 번집니다. 띠의 빛은 그 에너지 가운데 엑서지가 차지하는 몫만큼 셉니다. 위에서부터 100 · 22 · 11 · 4%이고, 마지막 띠는 꺼져 가는 숯처럼 붉은 기만 남습니다. 건물을 받친 기단은 바깥과 같은 10 °C이고, 0%라 어둡습니다.'
+	},
+	'18a': {
+		en: 'Six windows of a concrete building on a winter evening. Behind five of them a lamp, a gas boiler, a television, a gas flame under a kettle and an electric heater are on: electricity, 100% useful, and gas, 93%. One after another they go out and leave their rooms full of the same red warmth, until the five windows look alike: heat at 22 °C, of which 7% is useful. The air outside, at 0 °C, has 0%. Then the fan of a heat pump starts to turn under the sixth window, and that room fills with the same warmth: 3.5 times as much heat from the same electricity.',
+		ko: '겨울 저녁 콘크리트 건물의 여섯 창. 다섯 방에 전등, 가스보일러, 텔레비전, 주전자 밑의 가스불, 전기난로가 켜져 있습니다. 전기는 100%, 가스는 93%가 쓸모 있습니다. 하나씩 꺼지면서 방마다 똑같은 붉은 온기가 차고, 다섯 창이 똑같아집니다. 22 °C의 열에서 쓸모 있는 몫은 7%, 0 °C인 바깥 공기는 0%입니다. 이어 여섯째 창 앞에서 히트펌프의 팬이 돌고, 그 방도 같은 온기로 찹니다. 같은 전기로 3.5배의 열입니다.'
+	},
+	'18b': {
+		en: 'A kitchen in the evening, a gas flame under a kettle, a boiler, a toaster and a lamp on: of the gas 93% is useful, of the electricity 100%. Then everything goes out, and in the dark the room shows its heat. The kettle, the pipes, the toaster, the loops of warm water under the floor and the print of a hand on the wall glow red, each as strongly as it is warm: 27% useful at 100 °C, 10% at 29 °C. The heat spreads and fades until the whole room is at 20 °C, with 7%; the air outside, at 0 °C, has 0%. Then the fan of a heat pump starts to turn outside the window, and the floor warms again: of the usefulness of the electricity it takes, 24% is left in the room.',
+		ko: '저녁 부엌. 주전자 밑의 가스불, 보일러, 토스터, 전등이 켜져 있습니다. 가스는 93%, 전기는 100%가 쓸모 있습니다. 모두 꺼지면 어둠 속에서 방의 열이 드러납니다. 주전자, 배관, 토스터, 바닥 밑을 도는 온수관, 벽에 남은 손자국이 저마다 따뜻한 만큼 붉게 빛납니다. 100 °C에서는 27%, 29 °C에서는 10%가 쓸모 있습니다. 열이 번지며 옅어져 방 전체가 20 °C가 되면 7%, 0 °C인 바깥 공기는 0%입니다. 이어 창밖에서 히트펌프의 팬이 돌고 바닥이 다시 데워집니다. 이때는 히트펌프가 쓴 전기의 쓸모 가운데 24%가 방에 남습니다.'
+	},
+	'18c': {
+		en: 'A snow-covered roof before dawn, with an electric box and a gas boiler on a wall and a heat pump beside them, and a path under the snow in front of each. They start together, the electricity 100% useful and the gas 93%, and the snow melts away from the wall: two short stretches, and in front of the heat pump one 3.5 times as long, in which the morning sky is mirrored. They stop together. The water that is left, at 0 °C, has 2%, and the air outside, at −5 °C, 0%. Then snow falls and covers all three alike.',
+		ko: '동트기 전 눈 덮인 옥상. 벽에 전기함과 가스보일러가, 그 옆에 히트펌프가 있고, 저마다 앞의 눈 밑에 길이 있습니다. 셋이 함께 켜집니다. 전기는 100%, 가스는 93%가 쓸모 있습니다. 눈이 벽에서부터 녹아 두 길은 짧게, 히트펌프 앞의 길은 3.5배 길게 드러나고, 거기에 아침 하늘이 비칩니다. 셋이 함께 멈춥니다. 남은 0 °C의 물에서 쓸모 있는 몫은 2%, −5 °C인 바깥 공기는 0%입니다. 이어 눈이 내려 세 길을 똑같이 덮습니다.'
 	}
 } satisfies Partial<Record<Trial, Text>>;
 

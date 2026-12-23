@@ -43,6 +43,8 @@
 		// only between this site's own pages, and not within one (an area chosen on Publications)
 		if (!nav.to?.url.pathname.includes('/e3-strata-v2/') || nav.to.url.pathname === nav.from?.url.pathname) return;
 		return new Promise((done) => {
+			// what the browser leaves out of the picture it takes of this page (a film) puts one of its own in its place
+			document.dispatchEvent(new Event('turning'));
 			document.startViewTransition(async () => {
 				done();
 				await nav.complete;

@@ -174,8 +174,8 @@ export type Layer = 'line' | 'field';
  * A trial version of a scene's computed layer (`?prob=` for probability, `?ai=` for AI, `?ex=` for exergy, `?env=` for the
  * indoor and urban environment, on the landing and on the areas' pages), shown side by side before one is kept. '' is the default.
  */
-/** the names a trial version may have in the address, a letter, or a letter and its second version (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2'] as const;
+/** the names a trial version may have in the address, a letter, a letter and its second version, or a film’s own number (a scene uses the ones it has drawn) */
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', '18a', '18b', '18c'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /**
