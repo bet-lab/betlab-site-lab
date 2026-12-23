@@ -28,7 +28,9 @@
 
 	const liveSites = $derived(sites.filter((r) => !isDropped(store, r.id)));
 	const liveEffects = $derived(effects.filter((e) => !isDropped(store, markKey(e))));
-	const judged = $derived(liveSites.filter((r) => store.item(r.id).like === 1 || store.item(r.id).like === -1).length);
+	const rated = (id: string) => store.item(id).like === 1 || store.item(id).like === -1;
+	const judged = $derived(liveSites.filter((r) => rated(r.id)).length);
+	const judgedEffects = $derived(liveEffects.filter((e) => rated(markKey(e))).length);
 	/** What the 「버린 것」 tab lists, with the picture each row shows. */
 	const droppedRows = $derived<DroppedRow[]>([
 		...droppedJudged(store, sites, groups, '사이트'),
@@ -50,7 +52,9 @@
 			id: 'effects',
 			label: '효과',
 			icon: Sparkles,
-			lead: `다른 사이트가 스크롤할 때 실제로 무엇을 하는지 녹화한 ${liveEffects.length}가지. 모양이 아니라 효과의 종류를 고르는 자료다. 클립은 화면에 들어오면 재생되고, 링크로 실제 사이트를 열어 직접 스크롤해 볼 수 있다.`
+			count: `${judgedEffects}/${liveEffects.length}`,
+			countLabel: '판정한 효과',
+			lead: '다른 사이트가 스크롤할 때 하는 일을 녹화한 것입니다. 모양이 아니라 효과의 종류를 고르는 자료입니다. 링크로 실제 사이트를 열어 직접 스크롤해 볼 수 있습니다.'
 		},
 		{
 			id: 'dropped',

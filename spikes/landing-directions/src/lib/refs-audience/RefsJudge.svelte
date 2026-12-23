@@ -21,17 +21,19 @@
 	import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { commandOf } from '#lib/board-v2/model.js';
+	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
 	import NoteArea from '#lib/board-v4/NoteArea.svelte';
+	import Rating from '#lib/board-v6/Rating.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Kbd } from '#lib/components/ui/kbd/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
-	import { Toggle } from '#lib/components/ui/toggle/index.js';
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import { framePlace } from '#lib/hub/HubFrame.svelte';
 	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import { cn } from '#lib/utils.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
-	import { dislikeReasons, likeReasons } from '#lib/board/types.js';
 	import type { JudgeGroup, JudgeSite } from './judge.js';
 
 	let {
@@ -434,17 +436,28 @@
 	let goneLine = $state<HTMLElement>();
 	passOn(() => gone, () => goneLine, toRow);
 
-	function setLike(v: 1 | -1) {
-		if (!ready || !current) return;
-		// The reasons of a like are not those of a dislike: a change of mark starts them over.
-		void store.send({ op: 'item', id: current.id, patch: { like: mark.like === v ? 0 : v, reasons: [] } });
-	}
-
-	function toggleReason(reason: string) {
-		if (!ready || !current) return;
-		const had = mark.reasons ?? [];
-		const reasons = had.includes(reason) ? had.filter((x) => x !== reason) : [...had, reason];
-		void store.send({ op: 'item', id: current.id, patch: { reasons } });
+	/** The board's keys, for what this page has: ← → (or J K) the site before or after, + − 0 its rating, N its note. */
+	function onkeydown(e: KeyboardEvent) {
+		if (e.defaultPrevented || !current || keyBelongsElsewhere(e)) return;
+		const c = commandOf(e);
+		if (!c) return;
+		const d = c.k === 'prev' || (c.k === 'move' && c.dir === 'left') ? -1 : c.k === 'next' || (c.k === 'move' && c.dir === 'right') ? 1 : 0;
+		// (← → on the recording move in it)
+		if (d && !(c.k === 'move' && (e.target as HTMLElement).closest('video'))) {
+			const next = d === 1 ? after : before;
+			if (!next) return;
+			e.preventDefault();
+			select(next);
+		} else if (c.k === 'note') {
+			e.preventDefault();
+			document.querySelector<HTMLElement>('[data-judged] [data-note]')?.focus();
+		} else if ((c.k === 'like' || c.k === 'dislike' || c.k === 'clear') && ready) {
+			e.preventDefault();
+			// (a held key rates once)
+			if (e.repeat) return;
+			const v = c.k === 'like' ? 1 : c.k === 'dislike' ? -1 : 0;
+			void store.send({ op: 'item', id: current.id, patch: { like: mark.like === v ? 0 : v, reasons: [] } });
+		}
 	}
 
 	// A recording starts when it is shown, muted; with reduced motion it waits on its poster.
@@ -464,6 +477,8 @@
 			on ? 'border-foreground' : 'border-border opacity-70 hover:opacity-100'
 		);
 </script>
+
+<svelte:window {onkeydown} />
 
 <Tabs.Root value={info.id} onValueChange={pickGroup} class="grid gap-3">
 	<div class="contents" role="status">
@@ -529,6 +544,7 @@
 									<button
 										type="button"
 										data-ref={s.slug}
+										tabindex={s.slug === (gone ? list[0].slug : current.slug) ? 0 : -1}
 										aria-current={s.slug === current.slug ? 'true' : undefined}
 										class={cn(
 											'flex min-w-0 items-center gap-2 rounded-lg border border-transparent p-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
@@ -615,7 +631,7 @@
 							onkeydown={onStripKey}
 						>
 							{#if current.clip}
-								<button type="button" class={thumb(view === 'clip')} aria-pressed={view === 'clip'} onclick={() => (view = 'clip')}>
+								<button type="button" class={thumb(view === 'clip')} tabindex={view === 'clip' ? 0 : -1} aria-pressed={view === 'clip'} onclick={() => (view = 'clip')}>
 									{#if mounted && !missing[`poster:${current.slug}`]}
 										<img src={current.poster} alt="" class="size-full object-cover" onerror={() => (missing[`poster:${current.slug}`] = true)} />
 									{/if}
@@ -629,6 +645,7 @@
 								<button
 									type="button"
 									class={thumb(view === i)}
+									tabindex={view === i ? 0 : -1}
 									aria-pressed={view === i}
 									aria-label={still.caption ?? `${current.name} 화면 ${i + 1}`}
 									title={still.caption}
@@ -643,7 +660,7 @@
 					</div>
 
 					<!-- What it is, and the owner's mark -->
-					<section aria-label={current.name} class="grid content-start gap-3">
+					<section aria-label={current.name} class="grid content-start gap-3" data-judged>
 						<div class="flex items-start gap-2">
 							<div class="min-w-0 flex-1">
 								<h2 class="truncate text-base font-semibold">{current.name}</h2>
@@ -673,28 +690,10 @@
 							</p>
 						{/if}
 
-						<div class="grid grid-cols-2 gap-1.5">
-							<Button variant={mark.like === 1 ? 'default' : 'outline'} aria-pressed={mark.like === 1} disabled={!ready} onclick={() => setLike(1)}>
-								<ThumbsUp />좋아요
-							</Button>
-							<Button variant={mark.like === -1 ? 'default' : 'outline'} aria-pressed={mark.like === -1} disabled={!ready} onclick={() => setLike(-1)}>
-								<ThumbsDown />싫어요
-							</Button>
+						<div class="grid gap-2">
+							<Rating board={store} id={current.id} name={current.name} />
+							<NoteArea value={mark.note ?? ''} draftKey="item:{current.id}" label="{current.name} 메모" onleave={toRow} />
 						</div>
-						{#if mark.like === 1 || mark.like === -1}
-							<div class="flex flex-wrap gap-1" role="group" aria-label="이유">
-								{#each mark.like === 1 ? likeReasons : dislikeReasons as reason (reason)}
-									<Toggle
-										size="sm"
-										variant="outline"
-										pressed={mark.reasons?.includes(reason) ?? false}
-										onPressedChange={() => toggleReason(reason)}
-									>
-										{reason}
-									</Toggle>
-								{/each}
-							</div>
-						{/if}
 
 						{#if section?.note}
 							<p class="text-xs leading-snug text-muted-foreground">
@@ -726,14 +725,6 @@
 							<p class="text-xs text-muted-foreground">{current.aside}</p>
 						{/if}
 
-						<NoteArea
-							value={mark.note ?? ''}
-							draftKey="item:{current.id}"
-							label="{current.name} 메모"
-							placeholder="메모 (선택) — 무엇이 좋았는지, 어디가 걸리는지"
-							class="min-h-16"
-						/>
-
 						<div class="grid gap-1.5 pt-1">
 							{#if !gone}<Button variant="outline" size="sm" class="justify-self-start" disabled={!ready} data-discard onclick={() => discard()}><Trash2 />이 {noun} 버림</Button>{/if}
 							<p class="text-xs leading-relaxed text-muted-foreground" role="status">
@@ -744,6 +735,12 @@
 									낡았거나 취향에서 멀어졌으면 목록과 참고에서 뺍니다. 「버린 것」 탭에서 되살릴 수 있습니다.
 								{/if}
 							</p>
+						</div>
+						<div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground max-md:hidden">
+							<span><Kbd>←</Kbd><Kbd>→</Kbd> 옮기기</span>
+							<span><Kbd>+</Kbd><Kbd>−</Kbd> 평가</span>
+							<span><Kbd>0</Kbd> 지우기</span>
+							<span><Kbd>N</Kbd> 메모</span>
 						</div>
 					</section>
 				</div>

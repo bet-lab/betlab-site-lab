@@ -5,8 +5,8 @@
  * stylesheet (src/lib/hub/shell.css).
  * Those pages load this file as a <link> inside <svelte:head>, so it is removed from the document
  * when the page is left; no study page ever has Tailwind's reset or utilities.
- * Only the board UI (v6, the v4 parts it reuses), the hub, the reference sites (refs-audience) and
- * the shadcn components are scanned.
+ * Only the board UI (v6, the v4 parts it reuses), the hub, the reference sites and effects
+ * (refs-audience, refs) and the shadcn components are scanned.
  */
 @import 'tailwindcss' source(none);
 @import 'tw-animate-css';
@@ -17,6 +17,7 @@
 @source "../hub";
 @source "../compare";
 @source "../specs-draft";
+@source "../refs";
 @source "../refs-audience";
 @source "../taste-refs";
 

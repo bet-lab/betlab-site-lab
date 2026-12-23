@@ -1,23 +1,21 @@
 <script lang="ts">
 	// Board v6 (from v5) verdict on a study or an element: where it goes (with tooltips; an element without
 	// its own bucket shows its study's as an outlined choice and can go back to following it),
-	// like/dislike with reason badges, and the note.
-	import ThumbsDown from '@lucide/svelte/icons/thumbs-down';
-	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
+	// like/dislike with its reasons (Rating), and the note.
 	import Undo from '@lucide/svelte/icons/undo-2';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
-	import { Toggle } from '#lib/components/ui/toggle/index.js';
 	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { cn } from '#lib/utils.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studyBySlug } from '../board/studies.js';
-	import { dislikeReasons, likeReasons, type Bucket } from '../board/types.js';
+	import type { Bucket } from '../board/types.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
 	import DroppedLine from './DroppedLine.svelte';
 	import { setBucketOf } from './discards.svelte.js';
 	import { bucketNames, bucketOrder, bucketTips } from './facets.js';
+	import Rating from './Rating.svelte';
 
 	type Props = {
 		board: BoardStore;
@@ -40,9 +38,6 @@
 	/** Discarded, itself or with its study (its own bucket counts first): that is brought back, its study before it. */
 	const dropped = $derived((own ?? studyBucket) === 'drop' && (studyBucket === 'drop' ? 'study' : 'own'));
 	const studyLabel = $derived(study ? (studyBySlug.get(study)?.label.replace(/\s+/g, '') ?? study) : '');
-	const like = $derived(item.like ?? 0);
-	const reasons = $derived(item.reasons ?? []);
-	const offered = $derived(like === 1 ? likeReasons : like === -1 ? dislikeReasons : []);
 	const names = $derived(bucketNames[kind]);
 
 	function setBucket(v: string) {
@@ -58,13 +53,6 @@
 		void board.send({ op: 'item', id: what, patch: { bucket: null } });
 	}
 	let box = $state<HTMLElement>();
-	function setLike(v: 1 | -1, on: boolean) {
-		void board.send({ op: 'item', id, patch: { like: on ? v : 0, reasons: [] } });
-	}
-	function toggleReason(r: string, on: boolean) {
-		const next = on ? [...reasons.filter((x) => x !== r), r] : reasons.filter((x) => x !== r);
-		void board.send({ op: 'item', id, patch: { reasons: next } });
-	}
 </script>
 
 <div class="grid gap-2" bind:this={box}>
@@ -127,37 +115,6 @@
 			>
 		</div>
 	{/if}
-	<div class="grid grid-cols-2 gap-2" role="group" aria-label="{name} 평가">
-		<Toggle
-			variant="outline"
-			size="sm"
-			class="h-8 text-[13px] data-[state=on]:border-brand data-[state=on]:bg-brand data-[state=on]:text-brand-foreground"
-			aria-keyshortcuts={hints ? '+' : undefined}
-			bind:pressed={() => like === 1, (on) => setLike(1, on)}
-		>
-			<ThumbsUp />좋아요{#if hints}<Kbd class="ml-1 h-4 min-w-4 bg-transparent text-current opacity-60">+</Kbd>{/if}
-		</Toggle>
-		<Toggle
-			variant="outline"
-			size="sm"
-			class="h-8 text-[13px] data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
-			aria-keyshortcuts={hints ? '-' : undefined}
-			bind:pressed={() => like === -1, (on) => setLike(-1, on)}
-		>
-			<ThumbsDown />싫어요{#if hints}<Kbd class="ml-1 h-4 min-w-4 bg-transparent text-current opacity-60">−</Kbd>{/if}
-		</Toggle>
-	</div>
-	{#if offered.length}
-		<div class="flex flex-wrap gap-1.5" role="group" aria-label="{like === 1 ? '좋은' : '싫은'} 이유">
-			{#each offered as r (r)}
-				<Toggle
-					variant="outline"
-					size="sm"
-					class="h-7 rounded-full px-2.5 text-xs data-[state=on]:border-brand data-[state=on]:bg-brand-soft data-[state=on]:text-brand"
-					bind:pressed={() => reasons.includes(r), (on) => toggleReason(r, on)}>{r}</Toggle
-				>
-			{/each}
-		</div>
-	{/if}
+	<Rating {board} {id} {name} {hints} />
 	<NoteArea value={item.note ?? ''} draftKey="item:{id}" label="{name} 메모" {onleave} />
 </div>
