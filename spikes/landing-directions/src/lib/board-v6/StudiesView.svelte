@@ -57,6 +57,7 @@
 	const bucketOf = (v: Version) => board.item(v.slug).bucket;
 	const families = $derived(standing(all, (v) => bucketOf(v) !== 'drop'));
 	const versions = $derived(families.flatMap((f) => f.versions));
+	const elsOf = (slug: string) => (elsByStudy[slug] ?? []).filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at);
 
 	// One line of filters: what does not match stays in its place, faded.
 	const fits = (v: Version) => (!kind || (bucketOf(v) ?? 'none') === kind) && found(v.slug);
@@ -317,7 +318,6 @@
 				return onflow(slug);
 		}
 	}
-	const elsOf = (slug: string) => (elsByStudy[slug] ?? []).filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at);
 	let ready = $state(false);
 	onMount(() => (ready = true));
 </script>

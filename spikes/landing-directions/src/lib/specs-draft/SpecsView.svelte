@@ -384,7 +384,7 @@
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<div class="relative mb-2">
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input bind:ref={findEl} bind:value={find} aria-label="시안 찾기" aria-keyshortcuts="/" placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
+					<Input bind:ref={findEl} bind:value={find} type="search" aria-label="시안 찾기" aria-keyshortcuts="/" placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				{#if !shownRail.length}
 					<p class="px-1.5 py-2 text-[13px] text-muted-foreground">맞는 시안이 없습니다.</p>
@@ -465,7 +465,7 @@
 									{@const key = `${spec.study}-sequence-${x.i}`}
 									<button
 										class={cn(
-											'absolute flex h-6 items-center overflow-hidden border px-1.5 text-xs font-medium whitespace-nowrap',
+											'absolute flex h-6 items-center overflow-hidden border px-1.5 max-md:px-0.5 text-xs font-medium whitespace-nowrap',
 											lit === key ? 'border-brand bg-brand text-brand-foreground' : 'border-foreground/15 bg-muted hover:border-foreground/40'
 										)}
 										style:left="{(x.a / tl.end) * 100}%"
@@ -619,7 +619,7 @@
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<div class="relative mb-2">
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input bind:ref={termEl} bind:value={q} aria-label="용어 찾기" aria-keyshortcuts="/" placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
+					<Input bind:ref={termEl} bind:value={q} type="search" aria-label="용어 찾기" aria-keyshortcuts="/" placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				<div class="mb-2 flex items-center gap-2 px-1.5">
 					<Checkbox id="terms-used-only" bind:checked={usedOnly} />
