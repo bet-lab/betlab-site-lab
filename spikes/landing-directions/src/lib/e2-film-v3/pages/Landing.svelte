@@ -960,7 +960,7 @@
 	/* (r: they have the frame's width, so the tower stands a little lower instead, its corner clear of their last line; the
 	   photograph's own first colours stand over its top edge until the canvas draws the sky on: FilmScene's --fall. The
 	   nearer to square a window is, the larger the tower in it, and the more lines of them on a small one: lower still.) */
-	@media (max-width: 1199.98px) and (min-height: 521px) and (orientation: landscape), (min-width: 1200px) and (max-aspect-ratio: 3/2) and (orientation: landscape) {
+	@media (max-width: 1199.98px) and (min-height: 521px) and (orientation: landscape), (min-width: 1200px) and (max-aspect-ratio: 31/20) and (orientation: landscape) {
 		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame) {
 			--fall: 32px;
 		}
@@ -970,14 +970,14 @@
 			mask-image: linear-gradient(transparent, #000 64px);
 		}
 	}
-	@media (min-width: 1200px) and (max-aspect-ratio: 3/2) and (orientation: landscape) {
+	@media (min-width: 1200px) and (max-aspect-ratio: 31/20) and (orientation: landscape) {
 		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame) {
 			--fall: 48px;
 		}
 	}
 	@media (max-width: 749.98px) and (min-height: 521px) and (orientation: landscape) {
 		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first .pic :global(.frame) {
-			--fall: 96px;
+			--fall: 120px;
 		}
 	}
 	/* (r, on a window low or wide enough that the roof's corner still reaches their last line: they keep to the sky beside
@@ -988,8 +988,14 @@
 			max-width: calc(50vw - 32px);
 		}
 	}
+	/* (lower still, the end of its last line would touch the roof's corner: three lines rather than two) */
+	@media (min-width: 1120px) and (max-width: 1199.98px) and (min-height: 521px) and (max-height: 579.98px) {
+		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .first .words {
+			max-width: calc(50vw - 56px);
+		}
+	}
 	/* (the same on a wide window as low as that, or nearer square) */
-	@media (min-width: 1200px) and (min-height: 521px) and (max-height: 720px), (min-width: 1200px) and (max-aspect-ratio: 3/2) and (orientation: landscape) {
+	@media (min-width: 1200px) and (min-height: 521px) and (max-height: 720px), (min-width: 1200px) and (max-aspect-ratio: 31/20) and (orientation: landscape) {
 		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .first .words {
 			max-width: min(760px, calc(50vw - var(--gut)));
 		}
