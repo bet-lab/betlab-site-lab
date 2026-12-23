@@ -310,7 +310,7 @@
 			<Popover.Content class="w-80 gap-0 overflow-hidden p-0" align="start">
 				{#if t.demo}
 					<Demo kind={t.demo} />
-					<span class="px-3 pt-2 text-[11px] text-muted-foreground">공통 예시</span>
+					<span class="px-3 pt-2 text-xs text-muted-foreground">공통 예시</span>
 				{/if}
 				<div class="grid gap-1.5 p-3 pt-1.5">
 					<div class="flex items-baseline gap-2">
@@ -342,10 +342,10 @@
 {/snippet}
 
 {#snippet clipMeta(rec: ClipRec | undefined, study: string, from: number, to: number | undefined, title: string)}
-	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
 		{#if rec}<span class="tabular-nums">{rec.captured.slice(5).replace('-', '.')} 기록</span>{/if}
 		{#if studyBuilt.has(study)}
-			<button class="inline-flex items-center gap-1 text-foreground underline-offset-4 hover:underline" onclick={() => watch(study, from, to, title)}
+			<button class="inline-flex min-h-6 items-center gap-1 text-foreground underline-offset-4 hover:underline" onclick={() => watch(study, from, to, title)}
 				><MonitorPlay class="size-3.5" />지금 시안에서 보기</button
 			>
 		{:else}
@@ -452,17 +452,17 @@
 					<section class="grid gap-5">
 						{@render secHead('motion', '움직임', '스크롤 순서대로 · 영상은 그 구간을 스크롤하며 기록한 것')}
 						<div class="grid gap-1.5 pr-9">
-							<div class="relative" style:height="{tl.count * 26}px">
+							<div class="relative" style:height="{tl.count * 28}px">
 								{#each tl.placed as x (x.i)}
 									{@const key = `${spec.study}-sequence-${x.i}`}
 									<button
 										class={cn(
-											'absolute flex h-[22px] items-center overflow-hidden border px-1.5 text-[11px] font-medium whitespace-nowrap',
+											'absolute flex h-6 items-center overflow-hidden border px-1.5 text-xs font-medium whitespace-nowrap',
 											lit === key ? 'border-brand bg-brand text-brand-foreground' : 'border-foreground/15 bg-muted hover:border-foreground/40'
 										)}
 										style:left="{(x.a / tl.end) * 100}%"
 										style:width="max(28px, {((x.b - x.a) / tl.end) * 100}%)"
-										style:top="{x.lane * 26}px"
+										style:top="{x.lane * 28}px"
 										onclick={() => flash(key)}
 										title="{fmt(x.a)}–{fmt(x.b)}화면"
 									>
@@ -557,7 +557,7 @@
 										{#each weightList(f.weights) as w (w)}
 											<span class="grid justify-items-start">
 												<span class="text-[34px] leading-none" style:font-family={f.css} style:font-weight={w} style:font-stretch={stretchOf(f.axes)}>Ag</span>
-												<span class="text-[11px] text-muted-foreground tabular-nums">{w}</span>
+												<span class="text-xs text-muted-foreground tabular-nums">{w}</span>
 											</span>
 										{/each}
 										<span class="pb-4 text-[17px]" style:font-family={f.css} style:font-weight={weightList(f.weights)[0]} style:font-stretch={stretchOf(f.axes)}>Read the research 0123</span>
@@ -654,7 +654,7 @@
 										{#if t.demo}
 											<figure class="grid">
 												<Demo kind={t.demo} />
-												<figcaption class="border-b px-3 py-1 text-[11px] text-muted-foreground">공통 예시</figcaption>
+												<figcaption class="border-b px-3 py-1 text-xs text-muted-foreground">공통 예시</figcaption>
 											</figure>
 										{/if}
 										<div class="grid gap-2 p-3">
@@ -674,7 +674,7 @@
 													헷갈리기 쉬운 것
 													{#each t.vs as v (v)}
 														{@const o = termById.get(v)}
-														{#if o}<button class="rounded-md border px-1.5 py-px text-foreground hover:bg-accent" onclick={() => openTerm(v)}>{o.ko}</button>{/if}
+														{#if o}<button class="inline-flex h-6 items-center rounded-md border px-1.5 text-foreground hover:bg-accent" onclick={() => openTerm(v)}>{o.ko}</button>{/if}
 													{/each}
 												</div>
 											{/if}
@@ -685,7 +685,7 @@
 														{#each withClip.slice(0, 6) as u (u.study + u.where + u.i)}
 															<button class="grid gap-0.5 text-left" onclick={() => openUse(u)} title="{u.handle}로 가기">
 																<Clip rec={u.clip} hover area={u.where === 'effects' ? specs.find((s) => s.study === u.study)?.effects[u.i].clip?.area : undefined} />
-																<span class="font-mono text-[11px]">{u.handle}</span>
+																<span class="font-mono text-xs">{u.handle}</span>
 															</button>
 														{/each}
 													</div>
@@ -696,11 +696,11 @@
 												<div class="flex flex-wrap items-center gap-1 text-[12px] text-muted-foreground" data-term-uses>
 													{withClip.length ? '그 밖에' : '쓴 곳'}
 													{#each open ? rest : rest.slice(0, FOLD) as u (u.study + u.where + u.i)}
-														<button class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-foreground hover:bg-accent" onclick={() => openUse(u)}>{u.handle}</button>
+														<button class="inline-flex h-6 items-center rounded-md bg-muted px-1.5 font-mono text-foreground hover:bg-accent" onclick={() => openUse(u)}>{u.handle}</button>
 													{/each}
 													{#if rest.length > FOLD}
 														<button
-															class="rounded-md border px-1.5 py-px text-foreground tabular-nums hover:bg-accent"
+															class="inline-flex h-6 items-center rounded-md border px-1.5 text-foreground tabular-nums hover:bg-accent"
 															aria-expanded={open}
 															onclick={() => (unfolded = open ? unfolded.filter((x) => x !== t.id) : [...unfolded, t.id])}
 															data-term-fold>{open ? '접기' : `+${rest.length - FOLD}`}</button

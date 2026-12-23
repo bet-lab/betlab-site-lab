@@ -669,7 +669,7 @@
 								</span>
 								{#if users.length}
 									<span class="flex flex-wrap gap-1 pt-0.5">
-										{#each users as u (u)}<Badge variant="outline" class="h-4.5 px-1.5 text-[11px]">{u}</Badge>{/each}
+										{#each users as u (u)}<Badge variant="outline" class="h-4.5 px-1.5 text-xs">{u}</Badge>{/each}
 									</span>
 								{/if}
 							</span>
@@ -836,7 +836,7 @@
 							{#each sentHere as r (`${r.key}:${r.id}`)}
 								<li class="grid gap-1 rounded-lg border p-2">
 									<div class="flex flex-wrap items-center gap-1.5 text-xs">
-										<Badge variant={r.status === 'done' ? 'secondary' : 'outline'} class="h-4.5 px-1.5 text-[11px]">{requestKo[r.status]}</Badge>
+										<Badge variant={r.status === 'done' ? 'secondary' : 'outline'} class="h-4.5 px-1.5 text-xs">{requestKo[r.status]}</Badge>
 										<span class="font-medium">{r.projectName}</span>
 										{#each r.targets.map(parseTasteTarget).filter((x) => x?.canvas === current.slug) as t, i (i)}
 											<span class="font-mono text-muted-foreground">{t ? tasteHandle(t) : ''}</span>

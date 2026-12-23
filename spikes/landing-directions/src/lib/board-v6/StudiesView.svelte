@@ -357,17 +357,17 @@
 							>
 								<Look slug={v.slug} wide={picture > 240} />
 								{#if b && corner[b]}<span aria-hidden="true" class={cn('absolute top-0 left-0 size-3.5 rounded-tl-md', corner[b])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}
-								{#if v.slug === settled}<span aria-hidden="true" class="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 text-[11px] leading-[18px] font-medium text-brand-foreground">정한 시안</span>{/if}
+								{#if v.slug === settled}<span aria-hidden="true" class="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 text-xs leading-[18px] font-medium text-brand-foreground">정한 시안</span>{/if}
 							</button>
 							<div class="mt-[5px] flex h-4 items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap tabular-nums">
 								{#each f.versions as x, n (x.slug)}
 									{@const own = bucketOf(x)}
-									<!-- (from the keyboard: Shift with ← →, or the panel's list) -->
+									<!-- (from the keyboard: Shift with ← →, or the panel's list; to the hand it is as tall as the room around it) -->
 									<button
 										type="button"
 										tabindex={-1}
 										aria-current={x.slug === v.slug ? 'true' : undefined}
-										class={cn('rounded-sm outline-none hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
+										class={cn('relative rounded-sm outline-none after:absolute after:-inset-x-[3px] after:-inset-y-1 hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
 										aria-label="{x.label}{own ? `, ${bucketKo[own]}` : ''}"
 										onclick={(e) => pick(x.slug, e)}
 										data-version-pick={x.slug}
@@ -376,7 +376,7 @@
 								{/each}
 								{#if v.round !== f.round}<span class="ml-auto text-[11px] text-muted-foreground">{v.round}차</span>{/if}
 							</div>
-							<p class="line-clamp-2 text-[11.5px] leading-[15px] text-balance text-muted-foreground" title={f.title}>{whole(f.title)}</p>
+							<p class="line-clamp-2 text-xs leading-[15px] text-balance text-muted-foreground" title={f.title}>{whole(f.title)}</p>
 						</div>
 					</li>
 				{/each}

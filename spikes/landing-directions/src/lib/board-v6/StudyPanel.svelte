@@ -204,9 +204,9 @@
 	{#if v.pages.length}
 		<section class="grid gap-1.5">
 			{@render head('속 페이지', v.pages.length)}
-			<ul class="flex flex-wrap gap-x-3 gap-y-1 text-[13px]" data-pages>
+			<ul class="flex flex-wrap gap-x-3 text-[13px] leading-6" data-pages>
 				{#each v.pages as p (p.path)}
-					<li><a href="{ROOT}{v.slug}/{p.path}/" target="_blank" rel="noopener" class="rounded-sm underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground">{p.name}</a></li>
+					<li><a href="{ROOT}{v.slug}/{p.path}/" target="_blank" rel="noopener" class="inline-block rounded-sm underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground">{p.name}</a></li>
 				{/each}
 			</ul>
 		</section>

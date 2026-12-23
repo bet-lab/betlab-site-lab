@@ -69,7 +69,7 @@
 					{#if parsePin(id)}<MapPin class="size-3" />{/if}{targetLabel(id)}
 					<button
 						type="button"
-						class="grid size-5 place-items-center rounded-sm hover:bg-background"
+						class="grid size-6 place-items-center rounded-sm hover:bg-background"
 						onclick={() => toggleBasket(id)}
 						aria-label="{targetLabel(id)} 빼기"><X class="size-3" /></button
 					>
@@ -103,14 +103,14 @@
 							{#if c.kind === 'element'}
 								<button
 									type="button"
-									class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium hover:bg-accent"
+									class="inline-flex h-6 items-center rounded-md bg-muted px-1.5 text-xs font-medium hover:bg-accent"
 									onclick={() => onopen(c.ids[0])}
 									data-target-chip={c.ids.join(',')}>{c.label}</button
 								>
 							{:else if c.kind === 'pin'}
 								<button
 									type="button"
-									class="inline-flex items-center gap-0.5 rounded-md bg-brand-soft px-1.5 py-0.5 text-xs font-medium text-brand hover:bg-accent"
+									class="inline-flex h-6 items-center gap-0.5 rounded-md bg-brand-soft px-1.5 text-xs font-medium text-brand hover:bg-accent"
 									onclick={() => onopenpin(c.ids[0])}
 									title="이 순간으로 열기"
 									data-target-chip={c.ids[0]}><MapPin class="size-3" />{c.label}</button
@@ -118,18 +118,18 @@
 							{:else if c.kind === 'taste'}
 								{@const ref = parseTasteTarget(c.ids[0])}
 								<a
-									class="inline-flex items-center gap-0.5 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium hover:bg-accent"
+									class="inline-flex h-6 items-center gap-0.5 rounded-md bg-muted px-1.5 text-xs font-medium hover:bg-accent"
 									href={ref ? tasteHref(ref, ROOT) : undefined}
 									data-sveltekit-reload
 									title="스타일 참고에서 열기"
 									data-target-chip={c.ids[0]}><SwatchBook class="size-3" />{c.label}</a
 								>
 							{:else if c.kind === 'gone'}
-								<span class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground line-through" title="지운 시안"
+								<span class="inline-flex h-6 items-center rounded-md bg-muted px-1.5 text-xs font-medium text-muted-foreground line-through" title="지운 시안"
 									data-target-chip={c.ids[0]}>{c.label}</span
 								>
 							{:else}
-								<a class="rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium hover:bg-accent" href="{ROOT}{c.ids[0]}/" data-sveltekit-reload
+								<a class="inline-flex h-6 items-center rounded-md bg-muted px-1.5 text-xs font-medium hover:bg-accent" href="{ROOT}{c.ids[0]}/" data-sveltekit-reload
 									data-target-chip={c.ids[0]}>{c.label}</a
 								>
 							{/if}

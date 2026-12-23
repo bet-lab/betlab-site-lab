@@ -534,7 +534,7 @@
 						>
 							{#each runs as run, ri (ri)}
 								{#if run.heading}
-									<p class={cn('px-1 pb-1 text-[11px] font-medium text-muted-foreground max-lg:hidden', ri > 0 ? 'pt-3' : 'pt-0.5')}>{run.heading}</p>
+									<p class={cn('px-1 pb-1 text-xs font-medium text-muted-foreground max-lg:hidden', ri > 0 ? 'pt-3' : 'pt-0.5')}>{run.heading}</p>
 								{/if}
 								{#each run.sites as s (s.slug)}
 									{@const m = store.item(s.id)}
@@ -632,7 +632,7 @@
 									{#if mounted && !missing[`poster:${current.slug}`]}
 										<img src={current.poster} alt="" class="size-full object-cover" onerror={() => (missing[`poster:${current.slug}`] = true)} />
 									{/if}
-									<span class="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-sm bg-background/90 px-1 py-0.5 text-[11px] leading-none">
+									<span class="absolute bottom-1 left-1 inline-flex items-center gap-1 rounded-sm bg-background/90 px-1 py-0.5 text-xs leading-none">
 										<Film class="size-3" aria-hidden="true" />녹화
 									</span>
 								</button>

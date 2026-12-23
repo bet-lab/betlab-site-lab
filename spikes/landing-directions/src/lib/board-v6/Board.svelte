@@ -1466,7 +1466,7 @@
 													>
 														<span class="shrink-0 font-semibold whitespace-nowrap tabular-nums">{st?.label}</span>
 														<span class="truncate text-muted-foreground">{st?.nameKo}</span>
-														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-[11px] font-normal" data-study-bucket={sb}>{bucketKo[sb]}</Badge>{/if}
+														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-xs font-normal" data-study-bucket={sb}>{bucketKo[sb]}</Badge>{/if}
 														<span class="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{run.items.length}</span>
 													</button>
 													<Button variant="ghost" size="xs" class="ml-auto h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground" onclick={() => playStudy(run.study)} data-play-study
