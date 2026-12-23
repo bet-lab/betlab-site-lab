@@ -996,9 +996,15 @@
 		}
 	}
 
-	/* standing still: the wall in its five parts */
+	/* standing still: the wall in its five parts, wherever the page had come to */
 	.still {
 		height: auto;
+	}
+	.still [data-o] {
+		--o: 1 !important;
+	}
+	.still :is(.shades, .lit) {
+		clip-path: none !important;
 	}
 	.still .stage {
 		position: relative;

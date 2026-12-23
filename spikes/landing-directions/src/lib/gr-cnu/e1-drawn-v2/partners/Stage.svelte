@@ -605,9 +605,12 @@
 		}
 	}
 
-	/* standing still: the first screen */
+	/* standing still: the first screen, wherever the page had come to */
 	.still {
 		height: auto;
+	}
+	.still [data-o] {
+		--o: 1 !important;
 	}
 	.still .stage {
 		position: relative;
