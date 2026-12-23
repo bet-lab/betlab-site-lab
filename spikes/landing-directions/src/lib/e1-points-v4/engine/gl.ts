@@ -995,6 +995,7 @@ export class DotsGL {
 			dots(0, 11000 * l.k, 0);
 			dots(1, 700 * l.k, 0);
 			dots(2, 9000 * l.k, 0);
+			dots(8, 1500 * l.k, 0);
 		}
 		if (wired) dots(5, 900 * l.k, 0);
 		if (s.lift > 0) dots(6, 300 * l.k, 0);

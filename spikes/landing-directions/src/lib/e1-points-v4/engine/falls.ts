@@ -33,7 +33,7 @@ export const LEVEL = { gas: 104, power: 100, flame: 100 * flameAt(1900), water: 
 export const BOILER = 0.9, COP = 4;
 /** of a hundred parts of what the fuel could do, how many are left at a height */
 const left = (level: number, per: number, fuel: number) => (100 * level * per) / fuel;
-export const LEFT = { water: left(LEVEL.water, BOILER, LEVEL.gas), radiator: left(LEVEL.radiator, BOILER, LEVEL.gas), boiler: left(LEVEL.room, BOILER, LEVEL.gas), pump: left(LEVEL.room, COP, LEVEL.power) };
+export const LEFT = { flame: left(LEVEL.flame, 1, LEVEL.gas), water: left(LEVEL.water, BOILER, LEVEL.gas), radiator: left(LEVEL.radiator, BOILER, LEVEL.gas), boiler: left(LEVEL.room, BOILER, LEVEL.gas), pump: left(LEVEL.room, COP, LEVEL.power) };
 /** for one part of heat in the room: gas that is burnt, electricity that is used, heat that is taken from outside */
 export const FLOW = { gas: 1 / BOILER, power: 1 / COP, outside: 1 - 1 / COP };
 
@@ -185,9 +185,11 @@ float nextUp(float x) { return uLift.x + uLift.y * clamp(floor((x - uLift.x) / u
 
 // one red, deepest at the top; it fades to ash as the height goes
 vec3 inkAt(float level) {
-	return mix(vec3(0.25, 0.245, 0.265), vec3(1.0, 0.088, 0.030), pow(clamp(level / 104.0, 0.0, 1.0), 0.72));
+	return mix(vec3(0.25, 0.236, 0.255), vec3(1.0, 0.088, 0.030), pow(clamp(level / 104.0, 0.0, 1.0), 0.92));
 }
 float levelOf(float y) { return (uWater - y) / uUnit; }
+// It burns down as it falls: at its foot there is as much of it as at the top, and hardly any light left in it
+float burning(float level) { return mix(0.16, 1.15, smoothstep(8.0, 92.0, level)); }
 float vnoise(vec2 p) {
 	vec2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
@@ -293,7 +295,7 @@ void main() {
 			fire *= uGlow.x * smoothstep(uOn.y + 0.35, uOn.y - 0.45, uWork + 0.005 * hi);
 		}
 		float D = fall + 1.1 * fire;
-		light += inkAt(max(level, 7.0)) * mix(0.72, 1.0, clamp(level / 60.0, 0.0, 1.0)) * (1.0 - exp(-D));
+		light += inkAt(max(level, 7.0)) * burning(level) * (1.0 - exp(-D));
 	}
 	// ── the glow in the night's air, and what the fall throws up where it lands ──
 	float lit = uGlow.x;
@@ -307,7 +309,7 @@ void main() {
 	if (hit > 0.0 && over > -70.0 && over < 150.0 && abs(mx) < 260.0) {
 		float puff = 0.6 * vnoise(vec2(mx / 42.0 - 0.3 * uTime, over / 30.0 - 0.62 * uTime)) + 0.4 * vnoise(vec2(mx / 17.0, over / 14.0 - 0.9 * uTime));
 		float high = 40.0 * exp(-mx * mx / 5000.0) + 9.0;
-		light += mix(inkAt(18.0), inkAt(44.0), exp(-mx * mx / 2200.0)) * hit * (0.16 + 1.6 * puff * puff) * exp(-mx * mx / 7400.0) * (over > 0.0 ? exp(-over / high) : exp(over / 22.0));
+		light += mix(inkAt(12.0), inkAt(26.0), exp(-mx * mx / 2200.0)) * hit * (0.07 + 0.55 * puff * puff) * exp(-mx * mx / 7400.0) * (over > 0.0 ? exp(-over / high) : exp(over / 22.0));
 	}
 	// ── over the two low steps ──
 	if (p.y > uFall.y - 8.0 * uK && p.y < uPool.w) {
@@ -364,7 +366,7 @@ void main() {
 /** Dots that are found from their number alone. */
 export const dropVert = /* glsl */ `#version 300 es
 precision highp float;
-uniform float uKind;       // 0 the great fall · 1 sparks over the fire · 2 spray · 3 the pool · 4 the lake · 5 the thread · 6 up from outside · 7 stars
+uniform float uKind;       // 0 the great fall · 1 sparks over the fire · 2 spray · 3 the pool · 4 the lake · 5 the thread · 6 up from outside · 7 stars · 8 embers
 uniform float uDot;
 uniform vec4 uHouse;
 ${common}
@@ -391,7 +393,7 @@ void main() {
 		p = vec2(uBody.x + a * halfAt(q) + sway(e, q), uFall.x + q * (uFall.y - uFall.x)) + vec2(r4 - 0.5, fract(r4 * 57.0) - 0.5) * (2.0 + 96.0 * loose * q) * uK * vec2(1.0, 0.7);
 		lev = levelOf(p.y);
 		// (where it is slow it lies dense: each part of the water gives as much light on its way as any other)
-		al = 0.34 * tau / tF * poured(e, r2) * (0.08 + 1.3 * bolts(a, e, 2.3, 1.0)) * mix(1.0, 4.5, loose * q);
+		al = 0.34 * mix(0.55, 1.0, burning(lev)) * tau / tF * poured(e, r2) * (0.08 + 1.3 * bolts(a, e, 2.3, 1.0)) * mix(1.0, 4.5, loose * q);
 		size *= mix(0.5, 0.95, fract(r3 * 37.3));
 		col = inkAt(lev);
 	} else if (uKind < 1.5) {
@@ -406,7 +408,7 @@ void main() {
 		float up = mix(6.0, 92.0, fract(r2 * 77.1) * fract(r1 * 13.7)), puff = vnoise(vec2(e * 1.3, 5.0));
 		p = vec2(uBody.x + a * uBody.z * 1.1 + (a * 66.0 * (1.0 - exp(-1.4 * t)) + 7.0 * t * t + (vnoise(vec2(t * 0.8 + r1 * 9.0, e)) - 0.5) * 50.0 * s) * uK, uFall.y + (4.0 - up * (1.0 - exp(-1.5 * t)) * (0.6 + 0.9 * puff) + 5.0 * t * t + (r4 - 0.5) * 8.0) * uK);
 		lev = max(levelOf(p.y), 7.0);
-		al = poured(e - dropTime(), 0.0) * smoothstep(0.0, 0.06, s) * pow(1.0 - s, 1.7) * mix(0.10, 0.55, puff);
+		al = poured(e - dropTime(), 0.0) * smoothstep(0.0, 0.06, s) * pow(1.0 - s, 1.7) * mix(0.06, 0.34, puff);
 		size *= mix(0.5, 0.95, r1);
 		col = inkAt(min(lev, 40.0));
 	} else if (uKind < 3.5) {
@@ -442,6 +444,15 @@ void main() {
 		al = 0.7 * uGlow.z * smoothstep(0.0, 0.3, s);
 		col = mix(vec3(0.34, 0.52, 0.80), vec3(0.62, 0.46, 0.47), s * s);
 		size *= mix(0.5, 0.9, r4);
+	} else if (uKind > 7.5) {
+		// what is lost on the way: embers come off all along the great fall, and go out in the night beside it
+		float life = mix(1.1, 2.6, r2 * r2), turn = uWork / life - r3, s = fract(turn), e = (floor(turn) + r3) * life, t = s * life;
+		float q = pow(r4, 0.8), side = r1 < 0.5 ? -1.0 : 1.0, own1 = fract(r1 * 57.7), tau = sqrt(q) * dropTime(), v = uBody.w * tau;
+		float off = side * (0.55 + 0.45 * own1) * halfAt(q) + sway(e, q);
+		p = vec2(uBody.x + off + side * (10.0 + 128.0 * own1 * own1) * (1.0 - exp(-1.1 * t)) * uK + (vnoise(vec2(t * 0.9 + r1 * 40.0, e)) - 0.5) * 46.0 * s * uK, uFall.x + q * (uFall.y - uFall.x) + v * 0.30 * (1.0 - exp(-2.4 * t)) - 13.0 * t * t * uK);
+		al = 1.15 * poured(e - tau, r2) * smoothstep(0.0, 0.07, s) * pow(1.0 - s, 1.35) * (0.55 + 0.45 * sin(uTime * (3.0 + 5.0 * r3) + r2 * 40.0));
+		size *= mix(0.55, 1.15, fract(r3 * 91.0)) * mix(1.0, 0.6, s);
+		col = mix(inkAt(104.0) + vec3(0.0, 0.16, 0.03), inkAt(48.0), smoothstep(0.0, 0.8, s));
 	} else {
 		p = vec2(r1 * uRes.x, 40.0 + r2 * (uWater - 70.0));
 		// (none before a building)
@@ -502,7 +513,7 @@ void main() {
 		vec2 at = low ? vec2(${face.x0} + of.x * ${face.dx} + (g.x - 0.5) * ${face.low.ww}, ${face.low.y} + (g.y - 0.5) * ${face.low.h}) : vec2(${face.x0} + of.x * ${face.dx} + (g.x - 0.5) * ${face.ww}, ${face.y0} + of.y * ${face.dy} + (g.y - 0.5) * ${face.wh});
 		lum = lumOf(textureLod(uFace, at, 0.0).rgb);
 		float own = hash(vec2(c * 3.1, r * 5.7)), warm = smoothstep(0.0, 0.45, uOn.w * 1.45 - (6.0 - r) * 0.09 - 0.35 * own - 0.05 * c);
-		col = mix(vec3(0.10, 0.125, 0.16), inkAt(${LEVEL.room.toFixed(1)}) * vec3(2.35, 1.50, 1.36), warm) * (0.25 + 0.85 * lum) * mix(0.35, 1.2, own);
+		col = mix(vec3(0.12, 0.15, 0.19), inkAt(${LEVEL.room.toFixed(1)}) * vec3(3.3, 2.0, 1.75), warm) * (0.30 + 0.95 * lum) * mix(mix(0.5, 1.1, own), mix(0.62, 1.2, own), warm);
 		al = mix(0.4, 0.95, warm);
 	} else {
 		vec3 shot = textureLod(uFace, uv, 0.0).rgb;

@@ -5,7 +5,7 @@
 	import { say } from './copy.js';
 	import { smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
-	import { BEAT, landings, layOf, LEVEL, yOf } from './engine/falls.js';
+	import { BEAT, landings, layOf, LEFT, LEVEL, yOf } from './engine/falls.js';
 	import type { Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
 	import { boxOf, fade, onFaces, put } from './written.js';
@@ -15,11 +15,17 @@
 	const names = ['gas', 'flame', 'water', 'radiator', 'room', 'outside', 'power', 'lift'] as const;
 	type Name = (typeof names)[number];
 
+	/** of a hundred parts of what the fuel could do, how many are there at each height; the room's as the reader comes to it */
+	const parts: Partial<Record<Name, number>> = { gas: 100, flame: LEFT.flame, water: LEFT.water, radiator: LEFT.radiator, outside: 0, power: 100 };
+
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>();
 	const at: Partial<Record<Name, HTMLElement>> = $state({});
 	let left = $state(100), pump = $state(false), step = $state(0), key = '';
 	const way = $derived(pump ? words.pump : words.boiler), all = $derived(pump || step === 3);
-	const boxes: Partial<Record<'lift' | 'number' | 'lines', Hush['at']>> = {};
+	type Quiet = 'lift' | 'number' | 'lines' | 'water' | 'radiator' | 'room';
+	const boxes: Partial<Record<Quiet, Hush['at']>> = {};
+	/** (on a short phone the lines under the number come down to where the flame is named) */
+	let under = false;
 	onFaces(() => (key = ''));
 
 	/** Puts everything where the water is on a view of this size; `a`: how far the place is there at all. Returns the
@@ -34,20 +40,22 @@
 		fade(box, a);
 		const now = `${w} ${h} ${kind} ${site.lang} ${pump} ${step}`;
 		if (now !== key) {
-			const l = layOf(w, h, kind), [x, half] = l.body, near = x - half * 1.9, far = x - half * 2.8 - 14;
+			// (all in one column, for the numbers to stand over one another)
+			const l = layOf(w, h, kind), [x, half] = l.body, phone = kind === 'phone', far = x - half * (phone ? 2.3 : 2.8) - (phone ? 8 : 14);
 			const front = l.houses[0].at;
 			box.style.setProperty('--right', `${Math.max(0, w - front[0] - front[2]).toFixed(1)}px`);
-			box.style.setProperty('--sky', `${(pump ? x - 8 : near).toFixed(1)}px`);
-			put(at.gas, near, yOf(l, LEVEL.gas));
-			put(at.flame, near, yOf(l, LEVEL.flame));
+			box.style.setProperty('--sky', `${(pump ? x - 8 : x - half * 1.9).toFixed(1)}px`);
+			put(at.gas, far, yOf(l, LEVEL.gas));
+			put(at.flame, far, yOf(l, LEVEL.flame));
 			put(at.water, far, l.y[1]);
 			put(at.radiator, far, l.y[2]);
 			// (clear of the line of the pool's rim)
 			put(at.room, far, l.y[3] - 7 * l.k);
 			put(at.outside, far, l.water);
-			put(at.power, kind === 'phone' ? x + 16 : x - 26 * l.k, yOf(l, LEVEL.power));
-			put(at.lift, kind === 'phone' ? w - 20 : l.lift[0] + 0.35 * l.lift[1], l.lift[2] + 12 * l.k);
-			for (const [name, el] of Object.entries({ lift: at.lift, number, lines })) if (el) boxes[name as 'lift' | 'number' | 'lines'] = boxOf(el, box);
+			put(at.power, phone ? x + 16 : far, yOf(l, LEVEL.power));
+			put(at.lift, phone ? w - 20 : l.lift[0] + 0.35 * l.lift[1], l.lift[2] + 12 * l.k);
+			for (const [name, el] of Object.entries({ lift: at.lift, water: at.water, radiator: at.radiator, room: at.room, number, lines })) if (el) boxes[name as Quiet] = boxOf(el, box);
+			under = phone && !!boxes.lines && boxes.lines[1] + boxes.lines[3] > yOf(l, LEVEL.flame) - 16;
 			key = now;
 		}
 		const t = s.clock, dry = s.on[1], wire = s.wire;
@@ -60,7 +68,7 @@
 		// (each name as the head of the water passes it; what is not true of the second way goes with the fire)
 		const gone = 1 - smooth(dry, dry + 0.7, t), here = (from: number) => smooth(from - 0.1, from + 0.35, t);
 		fade(at.gas, here(BEAT.pour) * gone);
-		fade(at.flame, here(BEAT.pour + 0.75) * gone);
+		fade(at.flame, under ? 0 : here(BEAT.pour + 0.75) * gone);
 		fade(at.water, here(landings.water) * gone);
 		fade(at.radiator, here(landings.radiator) * gone);
 		fade(at.room, here(landings.room));
@@ -70,11 +78,15 @@
 		const told = smooth(BEAT.pour, BEAT.pour + 0.4, t) * (1 - smooth(dry + 0.1, dry + 0.6, t)) + smooth(landings.pump - 0.35, landings.pump + 0.1, t);
 		fade(tell, told);
 		// (on a phone it stands in the sky beside the fall)
-		const over = kind === 'phone' ? 0 : told;
-		const quiet: ['lift' | 'number' | 'lines', number, number][] = [
+		const over = kind === 'phone' ? 0 : told, spray = kind === 'phone' ? 0.8 : 0.6;
+		const quiet: [Quiet, number, number][] = [
 			['number', over, 40],
 			['lines', over, 48],
-			['lift', 0.7 * here(landings.pump + 0.2), 30]
+			['lift', 0.7 * here(landings.pump + 0.2), 30],
+			// (the spray and the pool shine behind the lowest names)
+			['water', spray * here(landings.water) * gone, 16],
+			['radiator', spray * here(landings.radiator) * gone, 14],
+			['room', spray * here(landings.room), 18]
 		];
 		return quiet.flatMap(([name, k, soft]) => (k > 0.02 && boxes[name]?.[2] ? [{ at: boxes[name], a: k * a, soft }] : []));
 	}
@@ -82,7 +94,8 @@
 
 <div class="written" bind:this={box}>
 	{#each names as name (name)}
-		<p class="at {name}" bind:this={at[name]}><span>{words[name]}</span></p>
+		{@const part = name === 'room' ? (pump ? LEFT.pump : LEFT.boiler) : parts[name]}
+		<p class="at {name}" bind:this={at[name]}><span>{#if name === 'lift'}<em>{words.lift}</em><em class="brief">{words.brief}</em>{:else}{words[name]}{/if}{#if part !== undefined}<b>{Math.round(part)}</b>{/if}</span></p>
 	{/each}
 	<p class="tell" style:--tint="#ff8d7c" bind:this={tell}>
 		<strong bind:this={number}>{words.count[0]}<b>{left}</b>{words.count[1]}</strong>
@@ -107,7 +120,30 @@
 		width: max-content;
 		transform: translate(-100%, -50%);
 	}
+	/* (what is left at that height) */
+	.at b {
+		display: inline-block;
+		width: 2.2em;
+		color: #ff8d7c;
+		font-size: 20px;
+		font-weight: 500;
+		text-align: right;
+	}
+	.at em {
+		font-style: normal;
+	}
+	.brief {
+		display: none;
+	}
+	:global(.track.phone) .lift em {
+		display: none;
+	}
+	:global(.track.phone) .lift .brief {
+		display: inline;
+	}
 	.lift span {
+		white-space: pre-line;
+		text-align: center;
 		transform: translate(-50%, 0);
 	}
 	.tell i {
@@ -149,8 +185,6 @@
 	:global(.track.phone) .tell span:not(.aside):lang(en)::after {
 		content: ' ';
 	}
-	:global(.track.phone) .tell i,
-	:global(.track.phone) .tell .aside,
 	:global(.track.phone) .gas,
 	:global(.track.phone) .radiator,
 	:global(.track.phone) .outside {
@@ -158,6 +192,14 @@
 	}
 	:global(.track.phone) .at {
 		font-size: 14px;
+	}
+	:global(.track.phone) .at b {
+		width: 1.3em;
+		margin-left: 8px;
+		font-size: 18px;
+	}
+	:global(.track.phone) .power b {
+		width: auto;
 	}
 	/* (the sky to the left of it is the number's) */
 	:global(.track.phone) .power span {
