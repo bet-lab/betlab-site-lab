@@ -285,6 +285,8 @@ void main() {
 	float energy, soft;
 	float size = lens(core, q.z, energy, soft);
 	al *= thin(energy, fract(rank * 7919.0));
+	// (a lit window is the brightest thing of the view: behind the names of the head line it goes down further than the rest)
+	if (glass) al *= mix(0.3, 1.0, smoothstep(uNav - 6.0, uNav + 60.0, scr.y));
 	if (al <= 0.002) { cull(); return; }
 	finish(scr, size, soft, pow(col, vec3(0.8)) * uGain, al * uAlpha, 1.0);
 	gl_Position.z = deepOf(max(q.z * 0.994, 0.0505));
