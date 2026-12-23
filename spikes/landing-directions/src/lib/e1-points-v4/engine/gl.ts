@@ -1,9 +1,9 @@
-// Small WebGL2 renderer: one program for the dots of a place, one for the dots that work in it,
-// one for dots that follow computed ways, all drawing point sprites. A frame can hold several views (the row of doors draws five places
-// side by side); each view has its own lens.
+// Small WebGL2 renderer: one program for the dots of a place, and the programs of what happens in it, made when a
+// place that needs them comes in. A frame can hold several views (the row of doors draws five places side by side);
+// each view has its own lens.
 import { windVert, type AirData } from './air.js';
 import type { Cloud } from './cloud.js';
-import { cloudVert, dotFrag, flowVert } from './shaders.js';
+import { cloudVert, dotFrag } from './shaders.js';
 import { airFrag, airVert, boxFrag, boxVert, buildingVert, endFrag, endVert, COPY, type BuildingData, type Size } from './building.js';
 import type { Copies } from './avenue.js';
 import { fallFrag, fallVert, skiesVert, SLATS, type Skies, type SkiesData, type SkiesState } from './skies.js';
@@ -31,12 +31,8 @@ export type CloudDraw = {
 	gain: number;
 	alpha: number;
 	edge: number;
-	mode: number;
-	work: number;
-	workA: number;
+	/** how far the regions 1–3 of the place are dimmed */
 	zone: [number, number, number];
-	/** mid-tones between the two brightnesses fade toward the third number (busy plates) */
-	cut: [number, number, number];
 	add: number;
 	/** share of the dots drawn (the buffer is shuffled) */
 	share: number;
@@ -44,9 +40,6 @@ export type CloudDraw = {
 	depth: number;
 	/** width of a dot's soft rim (device px) */
 	rim: number;
-	/** a film whose frame colours the dots, and how far it does */
-	film?: WebGLTexture | null;
-	filmA?: number;
 	/** the place turns about an upright axis with what stands in it (mind.ts) */
 	spin?: MindState;
 	/** its amber lights: how bright over the front of the warmth, and under it, y of that front · how far its lawn has sunk (earth.ts) */
@@ -65,8 +58,6 @@ export type CloudDraw = {
 	/** a building that hides the others from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z */
 	hide?: [number, number, number, number];
 };
-
-export type FlowDraw = { work: number; alpha: number; sizeK: number; rim: number };
 
 export type AirDraw = {
 	work: number;
@@ -92,20 +83,8 @@ export type AirDraw = {
 	hide: [number, number, number, number];
 };
 
-export type FlowData = {
-	count: number;
-	/** p0 p1 p2 p3 (3 each), t (4), k (4) */
-	f: Float32Array;
-	/** colA, colB */
-	c: Uint8Array;
-	/** how far off (world units, along the view) the part that has to stay whole in view lies — the chart of a place
-	 *  that holds one — so that a camera moved by the pointer can be held where that part stays in */
-	depth?: number;
-};
-
 type GPU = { vao: WebGLVertexArrayObject; bufs: WebGLBuffer[]; count: number };
 export type CloudGPU = GPU & { zRange: [number, number]; lead: number };
-export type FlowGPU = GPU;
 export type BuildingGPU = GPU & { box: WebGLVertexArrayObject; inst: WebGLBuffer; most: number; step: number; size: Size; parts: BuildingData['parts'] };
 export type BuildingDraw = {
 	/** a dot's diameter and the size of a cell of the picture's grain (CSS px) */
@@ -220,9 +199,7 @@ export class DotsGL {
 	readonly maxPt: number;
 	/** the most rows a texture can hold */
 	readonly maxTex: number;
-	private films = new Set<WebGLTexture>();
 	private cloudP: Prog;
-	private flowP: Prog;
 	private buildP: Prog | null = null;
 	private boxP: Prog | null = null;
 	private airP: Prog | null = null;
@@ -268,7 +245,6 @@ export class DotsGL {
 		this.maxPt = range ? range[1] : 64;
 		this.maxTex = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
 		this.cloudP = compile(gl, cloudVert, dotFrag);
-		this.flowP = compile(gl, flowVert, dotFrag);
 		this.post = Post.make(gl, (vs, fs) => compile(gl, vs, fs).p);
 	}
 
@@ -301,40 +277,17 @@ export class DotsGL {
 		if (!vao) throw new Error('vao');
 		gl.bindVertexArray(vao);
 		const bufs: WebGLBuffer[] = [];
-		const put = (data: ArrayBufferView, loc: number, type: number, norm: boolean) => {
+		const put = (data: ArrayBufferView, loc: number, type: number, norm: boolean, size = 4) => {
 			bufs.push(this.attr(data, gl.STATIC_DRAW));
 			gl.enableVertexAttribArray(loc);
-			gl.vertexAttribPointer(loc, 4, type, norm, 0, 0);
+			gl.vertexAttribPointer(loc, size, type, norm, 0, 0);
 		};
 		put(c.pos, 0, gl.FLOAT, false);
 		put(c.uvr, 1, gl.FLOAT, false);
 		put(c.col, 2, gl.UNSIGNED_BYTE, true);
-		put(c.aux, 3, gl.FLOAT, false);
+		put(c.aux, 3, gl.FLOAT, false, 2);
 		gl.bindVertexArray(null);
 		const g: CloudGPU = { vao, bufs, count: c.count, zRange: c.zRange, lead: c.lead };
-		this.owned.add(g);
-		return g;
-	}
-
-	uploadFlow(d: FlowData): FlowGPU {
-		const gl = this.gl;
-		const vao = gl.createVertexArray();
-		if (!vao) throw new Error('vao');
-		gl.bindVertexArray(vao);
-		const fb = this.attr(d.f, gl.STATIC_DRAW);
-		const stride = 20 * 4;
-		[3, 3, 3, 3, 4, 4].reduce((off, size, loc) => {
-			gl.enableVertexAttribArray(loc);
-			gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off * 4);
-			return off + size;
-		}, 0);
-		const cb = this.attr(d.c, gl.STATIC_DRAW);
-		gl.enableVertexAttribArray(6);
-		gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, 8, 0);
-		gl.enableVertexAttribArray(7);
-		gl.vertexAttribPointer(7, 4, gl.UNSIGNED_BYTE, true, 8, 4);
-		gl.bindVertexArray(null);
-		const g: FlowGPU = { vao, bufs: [fb, cb], count: d.count };
 		this.owned.add(g);
 		return g;
 	}
@@ -376,7 +329,6 @@ export class DotsGL {
 		this.owned.add(g);
 		return g;
 	}
-
 
 	/** A building as a solid thing: its dots once, its box, and a buffer its copies are written to for each frame. */
 	uploadBuilding(d: BuildingData, most: number): BuildingGPU {
@@ -808,7 +760,7 @@ export class DotsGL {
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.flowP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) {
+		for (const pr of [this.cloudP, this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) {
 			if (!pr) continue;
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
@@ -838,11 +790,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uGain'), d.gain);
 		gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
 		gl.uniform1f(this.loc(pr, 'uEdge'), d.edge);
-		gl.uniform1i(this.loc(pr, 'uMode'), d.mode);
-		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
-		gl.uniform1f(this.loc(pr, 'uWorkA'), d.workA);
 		gl.uniform3fv(this.loc(pr, 'uZone'), d.zone);
-		gl.uniform3fv(this.loc(pr, 'uCut'), d.cut);
 		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
 		gl.uniform1f(this.loc(pr, 'uDepth'), d.depth);
 		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
@@ -859,54 +807,8 @@ export class DotsGL {
 		gl.uniform4fv(this.loc(pr, 'uSeat'), d.part?.seat ?? [0, 0, 0, 0]);
 		gl.uniform1f(this.loc(pr, 'uClose'), d.close ?? 0);
 		gl.uniform4fv(this.loc(pr, 'uHide'), d.hide ?? [0, 0, 0, 0]);
-		const film = d.film && (d.filmA ?? 0) > 0 ? d.film : null;
-		gl.activeTexture(gl.TEXTURE1);
-		gl.bindTexture(gl.TEXTURE_2D, film);
-		gl.uniform1i(this.loc(pr, 'uFilm'), 1);
-		gl.uniform1f(this.loc(pr, 'uFilmA'), film ? (d.filmA ?? 0) : 0);
 		gl.bindVertexArray(c.vao);
 		gl.drawArrays(gl.POINTS, 0, d.lead ? c.lead : Math.max(1, Math.floor(c.count * Math.min(1, d.share))));
-		gl.bindVertexArray(null);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-		gl.activeTexture(gl.TEXTURE0);
-	}
-
-	/** A texture for the frames of a film. */
-	makeFilm(): WebGLTexture {
-		const gl = this.gl;
-		const tex = gl.createTexture();
-		if (!tex) throw new Error('texture');
-		gl.bindTexture(gl.TEXTURE_2D, tex);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
-		gl.bindTexture(gl.TEXTURE_2D, null);
-		this.films.add(tex);
-		return tex;
-	}
-
-	/** The film's current frame into its texture. */
-	frame(tex: WebGLTexture, video: HTMLVideoElement) {
-		const gl = this.gl;
-		gl.bindTexture(gl.TEXTURE_2D, tex);
-		gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-		gl.bindTexture(gl.TEXTURE_2D, null);
-	}
-
-	drawFlow(f: FlowGPU, d: FlowDraw) {
-		if (d.alpha <= 0.002 || !f.count) return;
-		const gl = this.gl, pr = this.flowP;
-		gl.useProgram(pr.p);
-		gl.uniform1f(this.loc(pr, 'uWork'), d.work);
-		gl.uniform1f(this.loc(pr, 'uFlowA'), d.alpha);
-		gl.uniform1f(this.loc(pr, 'uSizeK'), d.sizeK);
-		gl.uniform1f(this.loc(pr, 'uAdd'), 1);
-		gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
-		gl.bindVertexArray(f.vao);
-		gl.drawArrays(gl.POINTS, 0, f.count);
 		gl.bindVertexArray(null);
 	}
 
@@ -944,16 +846,12 @@ export class DotsGL {
 		gl.bindTexture(gl.TEXTURE_2D, null);
 	}
 
-
 	dispose() {
 		for (const g of [...this.owned]) this.release(g);
 		const gl = this.gl;
-		for (const t of this.films) gl.deleteTexture(t);
-		this.films.clear();
 		if (gl.isContextLost()) return;
 		if (!this.taken) {
 			gl.deleteProgram(this.cloudP.p);
-			gl.deleteProgram(this.flowP.p);
 			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.snowP, this.fireP, this.windP]) if (pr) gl.deleteProgram(pr.p);
 			this.post?.dispose();
 		}

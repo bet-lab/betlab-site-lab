@@ -9,7 +9,7 @@
 	import { goto, onNavigate, preloadData } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
-	import { addressOf, carry, depart, forget, hold, lastMove, moved, read, setSite } from './context.js';
+	import { addressOf, carry, depart, forget, giveWay, hold, lastMove, moved, read, setSite } from './context.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 	import { BOOT_TAG, theme } from './theme.svelte.js';
@@ -229,6 +229,7 @@
 				resolve();
 				await navigation.complete;
 			});
+			giveWay(transition.finished);
 			// a transition that cannot run (two pictures with one name) just does not animate
 			transition.ready.catch(() => {});
 			transition.finished.catch(back);

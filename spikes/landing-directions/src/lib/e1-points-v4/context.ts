@@ -47,78 +47,15 @@ export const media = (name: string) => file(`sites/betlab/${name.startsWith('v4/
  *  their names. The CSS that follows the same form writes this query out (Hero.svelte). */
 export const PHONE = '(max-width: 559px), (max-width: 700px) and (orientation: portrait)';
 
-/** A share of a wide still's width: where its place's chart starts and where its futures end. */
-export type Span = readonly [number, number];
-
-/** The places whose wide stills hold a chart, and the share of a still's width it spans on the landing's stand and
- *  at the head of the area's page (as the stills show it, the faint futures included). A wide still of one
- *  is cropped to keep its chart whole where the frame allows, and where it does not, its far end (the futures)
- *  before its start, whatever the frame's shape. Such a place has a view of its own at the head of its page
- *  (places.ts `head`), and stills of its own there. */
-const CHARTS: Partial<Record<TopicId, { stage: Span; head: Span; top: number }>> = {
-	// (the chart stands in the upper third of the stills: 0.12–0.325 of a wide one's height, 0.12–0.24 of a tall
-	// one's; `top` centres it in the least share of a wide still the plain landing shows — 0.233, a frame 82vh high
-	// at 2560×400 — and keeps it whole in every larger share)
-	probabilistic: { stage: [0.087, 0.913], head: [0.425, 0.959], top: 0.138 }
-};
-
-/** The span of the chart in a wide still of a place, if it holds one. */
-export const spanOf = (id: TopicId, head = false): Span | undefined => CHARTS[id]?.[head ? 'head' : 'stage'];
-
-/** Where a still of a place (wide or tall) is cut when a frame takes less of its height (an object-position): about
- *  its middle, or near its top where its chart stands there — so that a low frame keeps the chart whole. */
-export const stillY = (id: TopicId) => `50% ${(CHARTS[id]?.top ?? 0.5) * 100}%`;
-
-/** A place drawn here otherwise than on E1 v2, whose stills (in the same folder) carry a name of their own: the
- *  environment's moving wind (wide-environment-d.webp), where E1 v2 has its storm. */
-const OWN: Partial<Record<TopicId, string>> = { environment: '-d' };
+/** The areas whose page has a view of its own at its head on a wide window (places.ts `head`), and so a still of its own. */
+const HEADS: readonly TopicId[] = ['probabilistic', 'environment'];
 
 /**
- * The still picture of an area's place: the small upright one, the wide one, the tall one. `head`: the one for the
- * head of the area's page, which a place with a chart shows from a view of its own (head-wide-probabilistic.webp).
+ * The still picture of an area's place, taken from the place itself at its moment (places.ts): the small upright one,
+ * the wide one, the tall one. `head`: the one for the head of the area's page.
  */
 export const still = (id: TopicId, cut: 'door' | 'wide' | 'tall', head = false) =>
-	media(`${head && cut !== 'door' && CHARTS[id] ? 'head-' : ''}${cut}-${id}${OWN[id] ?? ''}.webp`);
-
-/** The shape of every wide still (1920 × 1056). */
-export const WIDE = 1920 / 1056;
-
-/** Where a wide still that holds a chart stands in a frame of this size: how far its left part is cut off (px), and
- *  the least that can be — its far end kept, and the frame still covered. */
-const stillAt = (s: Span, box: { w: number; h: number }) => {
-	// the still as cover draws it (as wide as the frame or as tall, whichever is more), moved as little from its
-	// middle as keeps the chart whole, and where it cannot, so far that its far end stays
-	const iw = Math.max(box.w, box.h * WIDE), least = Math.max(0, s[1] * iw - box.w);
-	return { x: Math.max(least, Math.min((iw - box.w) / 2, s[0] * iw)), least };
-};
-
-/** The object-position of a wide still of a place in a frame of this size ('' for its middle); `nudge`: px the
- *  picture moves right, as the dots' view does where its chart keeps clear of the words (frameOf; never more than
- *  `stillSlack` gives). */
-export const stillCrop = (id: TopicId, head: boolean, box: { w: number; h: number }, nudge = 0) => {
-	const s = spanOf(id, head);
-	if (!s) return '';
-	const a = stillAt(s, box);
-	return `${(-Math.max(a.least, a.x - nudge)).toFixed(1)}px 50%`;
-};
-
-/** Where the whole wide still of a place's stage lies in a frame of this size (px from the frame's corner), as
- *  `stillCrop` places it with no nudge — for a view that goes further than the crop can follow (Stage `far`),
- *  which draws the still uncut there and moves it, so that what the crop would leave out comes in with it. */
-export const stillRect = (id: TopicId, box: { w: number; h: number }) => {
-	const iw = Math.max(box.w, box.h * WIDE), ih = iw / WIDE, s = spanOf(id), a = s && stillAt(s, box);
-	const x = a ? -Math.max(a.least, a.x) : (box.w - iw) / 2;
-	return { x, y: (box.h - ih) / 2, w: iw, h: ih };
-};
-
-/** How far right the wide still of a place's stage can move in a frame of this size (0 for one without a chart):
- *  the dots' view moves no further, so that the two stay together. */
-export const stillSlack = (id: TopicId, box: { w: number; h: number }) => {
-	const s = spanOf(id);
-	if (!s) return 0;
-	const a = stillAt(s, box);
-	return a.x - a.least;
-};
+	media(`v4/${head && cut === 'wide' && HEADS.includes(id) ? 'head-' : ''}${cut}-${id}.webp`);
 
 /** Where a tool of the lab stands on the Software page (the head line's Software panel links there). */
 export const toolId = (name: string) => `tool-${name.toLowerCase()}`;
@@ -168,6 +105,12 @@ export const lastMove = (n: number) => n === moves;
 /** The name a picture takes while it moves from a door to the head of its area's page. */
 export const SCENE = 'e1v4-scene';
 
+// What a door's picture does when its link is pressed, where it has something to do (`onCarry`).
+const acts = new WeakMap<HTMLElement, () => void>();
+/** Has `act` run when the link of this picture is pressed, before the page leaves: a door that is drawn live takes what
+ *  it shows into its picture, so that the picture that travels is the one the reader pressed. */
+export const onCarry = (pic: HTMLElement, act: () => void) => void acts.set(pic, act);
+
 // The picture of the door that was pressed, and where its link leads. It only takes the name once a
 // transition to that place really starts (depart); a press that goes nowhere new (the area whose page is
 // open), or a way somewhere else that comes first (a step back), leaves every name as it was.
@@ -176,12 +119,14 @@ const placeOf = (url: URL) => url.pathname + url.search;
 
 /**
  * Called by Shell when it takes a press on a link, before the way starts: a door's picture is the one
- * that travels, or that of the stage the link stands on (open/Opened.svelte); a link without either names none. (A handler on the door itself could run only after the
- * way has reached its transition, as the browser may finish Shell's first steps in between.)
+ * that travels, or that of the stage the link stands on (open/Opened.svelte); a link without either names none. (A
+ * handler on the door itself could run only after the way has reached its transition, as the browser may finish Shell's
+ * first steps in between.)
  */
 export const carry = (a: HTMLAnchorElement) => {
 	const pic = a.querySelector<HTMLElement>('[data-e1v4-pic]') ?? a.closest('[data-e1v4-stage]')?.querySelector<HTMLElement>('[data-e1v4-pic]');
 	from = pic ? { pic, to: placeOf(new URL(a.href)) } : null;
+	if (pic) acts.get(pic)?.();
 };
 
 /** A navigation that does not animate drops the pressed door. */
@@ -207,3 +152,20 @@ export const depart = (to: URL | undefined) => {
 		for (const el of heads) el.style.viewTransitionName = '';
 	};
 };
+
+// The way from one page to the next, while it runs (Shell).
+let way: Promise<void> | null = null;
+/** Shell tells that one page gives way to the next, until `done`. */
+export const giveWay = (done: Promise<unknown>) => {
+	const mine: Promise<void> = done.then(
+		() => {},
+		() => {}
+	);
+	way = mine;
+	void mine.then(() => {
+		if (way === mine) way = null;
+	});
+};
+/** Once the page stands: at once, where none is giving way. The head of an area's page starts its picture only then:
+ *  the start takes the browser long enough for the picture that travels there to stop on its way. */
+export const arrived = () => way ?? Promise.resolve();

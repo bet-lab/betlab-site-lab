@@ -1,17 +1,14 @@
 // The five places of the site, one for each research area: which plate each stands on, how the
-// camera looks at it, and which dots work there.
+// camera looks at it, and what happens there.
 import type { TopicId } from '#lib/site/topics.js';
-import type { Chart } from './clear.js';
-import { EYE, mulberry32, type Cloud, type Win } from './cloud.js';
-import type { FlowData } from './gl.js';
-import { facade, facadeTall, hall, plaza, type Lattice } from './windows.js';
+import type { Win } from './cloud.js';
+import { facade, facadeTall, hall, type Lattice } from './windows.js';
 import type { Air } from './air.js';
 import { avenue, avenueTall, type Avenue } from './avenue.js';
 import type { Earth } from './earth.js';
 import type { Mind } from './mind.js';
 import { roofs, type Fire } from './plume.js';
-import { TURNS, type Skies } from './skies.js';
-import { chartLeft, ground, heat, none, outlook, signals, SPREAD_CYCLE, SPREAD_STILL, wire, type ChartSpec, type Look, type Net } from './work.js';
+import type { Skies } from './skies.js';
 
 /** wide: the stage and the opening of an area's page on a wide window · phone: the same on a
  *  phone · door: the small view of a place (the row of doors, the tiles) */
@@ -26,16 +23,6 @@ export type Pose = {
 	aperture: number;
 	/** plate height ÷ the height the view would give it */
 	zoom?: number;
-	/** a part of the plate that must stay whole in a narrower view (u from, u to, and the v of its top), and
-	 *  how fully that holds (a pose on its way from one without it) */
-	keep?: [number, number, number];
-	hold?: number;
-	/** how much further the picture draws back about the same corner, and the px the view moves sideways after
-	 *  that (right is more), and down, so that a chart keeps clear of the words beside it and its far end stays in
-	 *  the window (clear.ts) */
-	back?: number;
-	nudge?: number;
-	drop?: number;
 };
 
 export type Plate = { file: string; aspect: number; horizon: number; rows: number };
@@ -45,39 +32,29 @@ export type Place = {
 	plate: Plate;
 	/** a portrait plate for phone views, where there is one */
 	tall?: Plate;
-	/** what the windows do (see shaders.ts) */
-	mode: 0 | 1 | 2;
-	/** the clock starts again after this many seconds (0: it runs on) */
-	cycle: number;
 	/** the clock reaches this by the end of the place's stretch of the landing */
 	fill: number;
-	/** the clock at which the place's stills were taken; a page that opens on the place starts here */
+	/** the clock at which the place's stills were taken; the head of its page and its door start here */
 	moment: number;
-	/** how far the regions 1–3 dim while the dots work */
+	/** how far the regions 1–3 dim while the place is at work */
 	dim: [number, number, number];
 	zone?: (u: number, v: number, tall: boolean) => number;
-	/** busy plates: dots darker than the first brightness fade toward the third number, full from the second up */
-	cut?: [number, number, number];
 	/** [distance, brightness]: dots farther and darker than this thin out as the sky does (cloud.ts) */
 	far?: [number, number, number?];
 	/** the view on arriving: the plate as photographed */
 	arrive: Pose;
 	work: Record<Kind, Pose>;
-	/** the head of the area's page, where its words stand otherwise than on the landing (at the top of a
-	 *  phone's screen, wider on a wide one): a view of its own where the landing's would put them over the
-	 *  dots at work (else it is the landing's) */
+	/** the head of the area's page is lower than the landing's stage: a view of its own where the landing's would put
+	 *  the words over what happens there (else it is the landing's) */
 	head?: Partial<Record<'wide' | 'phone', Pose>>;
 	/** phone views: the plate's share of the view's height, and where its middle sits */
 	band: [number, number];
-	windows?: (tall: boolean) => { wins: Win[]; net?: Net };
-	/** `head`: the dots are drawn for the head of the area's page (which has its own drawing) */
-	build: (cloud: Cloud, kind: Kind, w: { wins: Win[]; net?: Net }, look: Look, head: boolean) => FlowData;
+	/** the windows of its building, lit or not */
+	windows?: (tall: boolean) => Win[];
 	/** its air moves as computed (air.ts) */
 	air?: Air;
 	/** the distance of a point of the plate, put right where its depth map leans (cloud.ts) */
 	level?: (u: number, v: number, z: number) => number;
-	/** a film whose moving light the place's dots carry (its name without the ending) */
-	video?: string;
 	/** the place opens into a street of its own building (avenue.ts); the picture its facade is made of */
 	avenue?: (tall: boolean) => Avenue & { pond: [number, number, number, number] };
 	face?: string;
@@ -89,49 +66,15 @@ export type Place = {
 	earth?: Earth;
 	/** what the roofs of the place let go (plume.ts) */
 	fire?: Fire;
-	/** where the place has a chart that must keep clear of its words and stay whole in the window (clear.ts): the
-	 *  stage's chart, and the one at the head of the area's page */
-	clear?: { work?: Chart; head: Chart };
 };
 
 const still: Pose = { cam: [0, 0, 0], shift: [0, 0], focus: 5.7, aperture: 0.018 };
 
-/** a chart's time from u0 through now (halfway along) to u1, its values from base up to top */
-const span = (u0: number, u1: number, base: number, top: number, tall: boolean): ChartSpec => ({
-	u0,
-	un: u0 + (u1 - u0) * 0.5,
-	u1,
-	base,
-	top,
-	near: 0.92,
-	futures: tall ? 22 : 36,
-	runner: tall ? 0.7 : 1
-});
-/** Where the outlook over the first place's roof stands, on each plate: on the stage and its doors, and at the head
- *  of the area's page, which has a drawing of its own. It reads from left to right: its past starts where the words
- *  are (over them on the stage, beside them at the head of the area's page), now stands halfway, and the futures
- *  spread over the building, which stands under them. */
-const CHART = {
-	wide: span(0.0336, 0.7316, 0.2436, -0.0479, false),
-	tall: span(0.0834, 0.9166, 0.3079, 0.0926, true),
-	headWide: span(0.3363, 0.7523, 0.2353, -0.0768, false),
-	headTall: span(0.0834, 0.9166, 0.3079, 0.0926, true)
-};
-/** the chart must stay whole on the wide plate: on a view narrower than its pose was made for, the picture draws
- *  back about the chart's upper left corner, away from the words (they stand left of it and under it) */
-const keepOf = (c: ChartSpec): [number, number, number] => [c.u0, c.u1, c.top];
-
-const lattice = (l: Lattice, seed: number): Win[] => {
-	const rand = mulberry32(seed);
-	const out: Win[] = [];
-	for (let r = 0; r < l.rows; r++) {
-		for (let c = 0; c < l.cols; c++) {
-			const u = l.x0 + c * l.dx, v = l.y0 + r * l.dy;
-			out.push({ u0: u - l.ww / 2, v0: v - l.wh / 2, u1: u + l.ww / 2, v1: v + l.wh / 2, lit: l.lit[r * l.cols + c] === '1', a: rand() * 3.6, b: 2.4 + rand() * 2 });
-		}
-	}
-	return out;
-};
+const lattice = (l: Lattice): Win[] =>
+	Array.from({ length: l.rows * l.cols }, (_, i) => {
+		const u = l.x0 + (i % l.cols) * l.dx, v = l.y0 + Math.floor(i / l.cols) * l.dy;
+		return { u0: u - l.ww / 2, v0: v - l.wh / 2, u1: u + l.ww / 2, v1: v + l.wh / 2, lit: l.lit[i] === '1' };
+	});
 
 /** which telling of the first place stands: the street of futures (`?scene=street`), or the skies of tomorrow
  *  (`?scene=skies`); the pages opened from it keep to it */
@@ -154,10 +97,8 @@ export const places: Place[] = [
 		id: 'probabilistic',
 		plate: { file: 's1', aspect: 16 / 9, horizon: 0.645, rows: 540 },
 		tall: { file: 's1p', aspect: 9 / 16, horizon: 0.552, rows: 960 },
-		mode: 0,
-		cycle: 0,
 		fill: 8.4,
-		moment: SPREAD_STILL,
+		moment: 9,
 		dim: [0, 0, 0],
 		// 1 the building and its mirror image (whose edges on the water are ragged), 2 what stands around it, 3 the sky
 		zone: (u, v, tall) => {
@@ -192,25 +133,14 @@ export const places: Place[] = [
 			phone: { cam: [0, 0, 0.3], shift: [0, -0.048], focus: 4.9, aperture: 0.008 },
 			door: SKIES ? { cam: [0, 0, 0], shift: [0.235, 0.012], focus: 5.3, aperture: 0.004, zoom: 1.02 } : { cam: [0, 0, 0], shift: [0, 0.1], focus: 5.3, aperture: 0.004, zoom: 0.4 }
 		},
-		// the area page's words stand wider on a wide head and at the top of a phone's: the chart stands right of
-		// them, and under them
-		head: {
-			wide: { cam: [0, 0, 0], shift: [0.1892, 0.4488], focus: 5.3, aperture: 0.006, zoom: 1.2, keep: keepOf(CHART.headWide) },
-			phone: { cam: [0, 0, 0.3], shift: [0, 0.42], focus: 4.9, aperture: 0.008 }
-		},
+		// (the head of the area's page is lower than the stage: the building stands higher in it, clear of the words)
+		head: { wide: { cam: [0, 0, 0], shift: [0, -0.012], focus: 5.3, aperture: 0.005, zoom: 0.96 } },
 		band: [0.56, 0.36],
-		windows: (tall) => ({ wins: lattice(tall ? facadeTall : facade, 11) }),
-		clear: { work: undefined, head: { left: chartLeft(CHART.headWide), base: CHART.headWide.base } },
-		build: (cloud, _kind, w, look, head) => {
-			const tall = cloud.aspect < 1;
-			return head ? outlook(cloud, w.wins, 23, tall ? CHART.headTall : CHART.headWide, look) : none();
-		}
+		windows: (tall) => lattice(tall ? facadeTall : facade)
 	},
 	{
 		id: 'ai',
 		plate: { file: 's2', aspect: 16 / 9, horizon: 0.685, rows: 540 },
-		mode: 2,
-		cycle: 0,
 		fill: 9.5,
 		mind: { wall: [0.3333, 0.667, 0.252, 0.7236], z: 6.95, deep: 1.15, lattice: hall, low: [0.6655, 0.719], lowLit: '01101111', pent: [0.4155, 0.585, 0.2275] },
 		moment: 3.2,
@@ -222,18 +152,11 @@ export const places: Place[] = [
 			door: { cam: [0, 0, 0.1], shift: [0.03, -0.05], focus: 6.4, aperture: 0.012, zoom: 1.3 }
 		},
 		band: [0.44, 0.33],
-		zone: (u) => (u < 0.335 ? 1 : u < 0.665 ? 2 : 3),
-		windows: () => {
-			const wins: Win[] = [...lattice(hall, 3), ...plaza.map(([u0, v0, u1, v1]) => ({ u0, v0, u1, v1, lit: true, a: 0, b: 0 }))];
-			return { wins, net: wire(wins, hall.cols, hall.rows, 5) };
-		},
-		build: (cloud, _kind, w, look) => signals(cloud, w.wins, w.net ?? { links: [], wires: [] }, 31, look)
+		zone: (u) => (u < 0.335 ? 1 : u < 0.665 ? 2 : 3)
 	},
 	{
 		id: 'exergy',
 		plate: { file: 's3', aspect: 16 / 9, horizon: 0.585, rows: 540 },
-		mode: 0,
-		cycle: 0,
 		fill: 5,
 		moment: 9,
 		dim: [0, 0, 0],
@@ -245,14 +168,11 @@ export const places: Place[] = [
 			phone: { cam: [0, 0, 0.05], shift: [0.16, 0.06], focus: 1.85, aperture: 0.007 },
 			door: { cam: [0, 0, 0.05], shift: [0.11, 0.05], focus: 1.85, aperture: 0.007, zoom: 0.9 }
 		},
-		band: [0.5, 0.35],
-		build: (cloud, _kind, _w, look) => heat(cloud, 41, look)
+		band: [0.5, 0.35]
 	},
 	{
 		id: 'renewable',
 		plate: { file: 's4', aspect: 16 / 9, horizon: 0.64, rows: 540 },
-		mode: 0,
-		cycle: 0,
 		fill: 8,
 		earth: {
 			feet: [
@@ -279,21 +199,13 @@ export const places: Place[] = [
 			phone: { cam: [0, 0, 0.25], shift: [0, 0], focus: 4.8, aperture: 0.005 },
 			door: { cam: [0, 0, 0.25], shift: [0, 0], focus: 4.8, aperture: 0.004 }
 		},
-		// the head of the area's page: the line of the ground lies at about five eighths of the view
-		head: {
-			wide: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, -0.02], focus: 3.4, aperture: 0.006 },
-			phone: { cam: [0, -(EYE - 0.024), 0.25], shift: [0, 0.02], focus: 3.4, aperture: 0.006 }
-		},
-		band: [0.56, 0.53],
-		build: (cloud, kind, _w, look) => ground(cloud, 51, kind === 'phone' ? 0.54 : 1, look)
+		band: [0.56, 0.53]
 	},
 	{
 		id: 'environment',
 		// seen from the front: a low pavilion with one lit room, an alley, a taller building, at night. The room's light comes
 		// loose and is its air; then the wind over the city arrives, with what a flow solver found for this section (air.ts)
 		plate: { file: 's6', aspect: 16 / 9, horizon: 0.725, rows: 540 },
-		mode: 0,
-		cycle: 0,
 		fill: 7,
 		moment: 11,
 		// the wet ground and the light on the room's walls step back, so that the air reads; it stays on around the person
@@ -314,8 +226,9 @@ export const places: Place[] = [
 			phone: { cam: [0, 0, 0], shift: [0.29, -0.04], focus: 3.5, aperture: 0.003 },
 			door: { cam: [0, 0, 0], shift: [0.06, -0.1], focus: 3.5, aperture: 0.003, zoom: 1.4 }
 		},
+		// (the head of the area's page is lower than the stage, and its words stand on the wet ground)
+		head: { wide: { cam: [0, 0, 0], shift: [0.035, -0.105], focus: 3.5, aperture: 0.003 } },
 		band: [0.56, 0.36],
-		build: () => none(),
 		air: { ways: 'v4/s6-air.bin', near: [3.5, 7.6, 0.47, 0.56], room: [0.095, 0.488, 0.518, 0.765], seat: SEAT, first: { at: [0.392, 0.722, 3.55], file: 'v4/s6-near', part: [0.0997, 0.5603, 0.4206, 0.8399], within: 4.2 }, hides: [-0.036, -0.2, 0.55, 3.55] }
 	}
 ];

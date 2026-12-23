@@ -3,10 +3,9 @@
 import type { TopicId } from '#lib/site/topics.js';
 import { airAt, closer, readWays, SHARE } from './air.js';
 import { buildCloud, coarser, LENS_K, loadGrid, loadPicture } from './cloud.js';
-import { DotsGL, type CloudDraw, type CloudGPU, type FlowGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type SkiesGPU, type EarthGPU, type FireGPU } from './gl.js';
+import { DotsGL, type CloudDraw, type CloudGPU, type Lens, type MindGPU, type AirGPU, type Rect, type BuildingGPU, type SkiesGPU, type EarthGPU, type FireGPU } from './gl.js';
 import type { Grain } from './grain.js';
 import { placeOf, type Kind, type Place, type Plate, type Pose } from './places.js';
-import { none } from './work.js';
 import { buildBuilding } from './building.js';
 import { copiesAt, endAt, photoAt, streetOf, walk, type Copies } from './avenue.js';
 import { buildEarth, earthAt } from './earth.js';
@@ -46,121 +45,10 @@ export type View = {
 	start?: number;
 };
 
-/** A film that colours a place's dots; at: the film time of the frame on the texture (-1 none yet). */
-type Film = { video: HTMLVideoElement; tex: WebGLTexture; at: number };
 /** rows: how many rows of dots the place was built with (the grain decides; never more than the plate has);
  * idle: how long no view has asked for it, counted from the first frame that does not (-1 while one does, and
  * before the first unasked frame has been drawn) */
-type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; flow: FlowGPU; depth?: number; air?: AirGPU; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; fire?: FireGPU; film?: Film; clock: number; idle: number };
-
-/**
- * A film that plays off the page, muted, round and round; null if it cannot play here. The films are H.264
- * High (level 3.1) in mp4 and VP9 in webm. The first kind the browser says it can play is tried for up to 15 s;
- * if it has failed or not come in 9 s the other is tried beside it, within the same 15 s, and the first to
- * come is kept (the other is let go at once, its download with it).
- */
-async function openFilm(src: (ext: string) => string, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
-	const probe = document.createElement('video');
-	const kinds = [
-		['mp4', 'video/mp4; codecs="avc1.64001F"'],
-		['webm', 'video/webm; codecs="vp9"']
-	].filter(([, type]) => probe.canPlayType(type) !== '');
-	if (!kinds.length) return null;
-	const until = performance.now() + 15000;
-	let won: HTMLVideoElement | null = null;
-	// each try has its own stop: the load's, and the other try's coming in
-	const stops: AbortController[] = [];
-	const attempt = (ext: string) => {
-		const stop = new AbortController();
-		stops.push(stop);
-		const quit = () => stop.abort();
-		if (signal?.aborted) stop.abort();
-		else signal?.addEventListener('abort', quit, { once: true });
-		return tryFilm(src(ext), Math.max(0, until - performance.now()), stop.signal).then((v) => {
-			signal?.removeEventListener('abort', quit);
-			if (v && won) {
-				shut(v);
-				return null;
-			}
-			if (v) {
-				won = v;
-				for (const s of stops) if (s !== stop) s.abort();
-			}
-			return v;
-		});
-	};
-	const first = attempt(kinds[0][0]);
-	if (kinds.length < 2) return first;
-	const second = new Promise<HTMLVideoElement | null>((done) => {
-		let started = false;
-		const start = () => {
-			if (started) return;
-			started = true;
-			clearTimeout(wait);
-			if (won || signal?.aborted) done(null);
-			else attempt(kinds[1][0]).then(done);
-		};
-		const wait = setTimeout(start, 9000);
-		first.then((v) => {
-			if (!v) start();
-			else if (!started) {
-				started = true;
-				clearTimeout(wait);
-				done(null);
-			}
-		});
-	});
-	return new Promise((done) => {
-		let left = 2;
-		const one = (v: HTMLVideoElement | null) => {
-			if (v) done(v);
-			else if (--left === 0) done(null);
-		};
-		first.then(one);
-		second.then(one);
-	});
-}
-
-function tryFilm(url: string, wait: number, signal?: AbortSignal): Promise<HTMLVideoElement | null> {
-	const video = document.createElement('video');
-	return new Promise((done) => {
-		let late: ReturnType<typeof setTimeout> | undefined, over = false;
-		const end = (ok: boolean) => {
-			if (over) return;
-			over = true;
-			clearTimeout(late);
-			video.removeEventListener('loadeddata', yes);
-			video.removeEventListener('error', no);
-			signal?.removeEventListener('abort', no);
-			if (!ok) shut(video);
-			done(ok ? video : null);
-		};
-		const yes = () => end(true),
-			no = () => end(false);
-		try {
-			if (signal?.aborted) return end(false);
-			video.muted = true;
-			video.loop = true;
-			video.playsInline = true;
-			video.preload = 'auto';
-			video.src = url;
-			late = setTimeout(no, wait);
-			video.addEventListener('loadeddata', yes);
-			video.addEventListener('error', no);
-			signal?.addEventListener('abort', no);
-			video.load();
-		} catch {
-			end(false);
-		}
-	});
-}
-
-/** Stops a film and lets go of what it holds. */
-function shut(video: HTMLVideoElement) {
-	video.pause();
-	video.removeAttribute('src');
-	video.load();
-}
+type Loaded = { def: Place; plate: Plate; rows: number; cloud: CloudGPU; air?: AirGPU; fine?: CloudGPU & { rows: number }; house?: BuildingGPU; skies?: SkiesGPU; mind?: MindGPU; earth?: EarthGPU; fire?: FireGPU; clock: number; idle: number };
 
 const smooth = (a: number, b: number, x: number) => {
 	const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -200,21 +88,7 @@ export function frameOf(def: Place, plate: Plate, kind: Kind, rect: Rect, pose: 
 		cy = def.band[1] * rect.h;
 	} else hp = Math.max(rect.h, rect.w / plate.aspect) * (kind === 'door' ? 1 : 1.06);
 	hp *= pose.zoom ?? 1;
-	let sx = pose.shift[0] * hp, sy = cy - rect.h / 2 + pose.shift[1] * hp;
-	if (pose.keep && kind !== 'door' && plate.aspect >= 1) {
-		// a part of the plate that must stay whole in view: on a view narrower than the pose was made for, the
-		// picture draws back about that part's upper left corner (to 0.7 at most) until its right end is in, and
-		// then by `back` about the same corner
-		const [u0, u1, v] = pose.keep, pw = hp * plate.aspect, span = (u1 - u0) * pw;
-		const x0 = rect.w / 2 + sx + (u0 - 0.5) * pw;
-		const fit = span > 0 ? Math.min(1, Math.max(0.7, (rect.w * 0.985 - x0) / span)) : 1;
-		const z = (1 - (1 - fit) * Math.min(1, Math.max(0, pose.hold ?? 1))) * (pose.back ?? 1);
-		sx += (u0 - 0.5) * (1 - z) * pw;
-		sy += (v - 0.5) * (1 - z) * hp;
-		hp *= z;
-	}
-	sx += pose.nudge ?? 0;
-	sy += pose.drop ?? 0;
+	const sx = pose.shift[0] * hp, sy = cy - rect.h / 2 + pose.shift[1] * hp;
 	const lens: Lens = { cam: pose.cam, f: hp / LENS_K, shift: [sx, (plate.horizon - 0.5) * hp + sy], focus: pose.focus, aperture: pose.aperture };
 	const cell = hp / rows;
 	/** the plate as the photograph shows it (camera at the place's own viewpoint) */
@@ -229,15 +103,9 @@ export class Points {
 	private gone = false;
 	private time = 0;
 	private copies: Copies = { data: new Float32Array(0), near: new Float32Array(0), aside: new Float32Array(0), count: 0 };
-	// a hidden tab draws nothing, so nothing would stop its films: they stop here
-	private onHide = () => {
-		if (document.hidden) this.hold();
-	};
-	// nor does a canvas whose drawing surface the browser has taken away
-	private onLost = () => this.hold();
 	/** how strongly the lights glow */
 	bloom = 0.3;
-	readonly kind: Kind;
+	readonly kind: 'wide' | 'phone';
 	w = 1;
 	h = 1;
 
@@ -251,18 +119,6 @@ export class Points {
 	) {
 		this.glx = new DotsGL(canvas);
 		this.kind = phone ? 'phone' : 'wide';
-		document.addEventListener('visibilitychange', this.onHide);
-		canvas.addEventListener('webglcontextlost', this.onLost);
-	}
-
-	/** Stops every film; for a frame that draws nothing (the stage off the screen or covered, the surface lost). */
-	hold() {
-		for (const p of this.loaded.values()) if (p.film && !p.film.video.paused) p.film.video.pause();
-	}
-
-	/** How far off the part of a loaded place that has to stay whole in view lies (FlowData `depth`), if it has one. */
-	depthOf(id: TopicId): number | undefined {
-		return this.loaded.get(id)?.depth;
 	}
 
 	plateOf(id: TopicId): Plate {
@@ -275,10 +131,7 @@ export class Points {
 		if (known) return known;
 		const run = (async () => {
 			const def = placeOf(id), plate = this.plateOf(id);
-			// the film is opened on its own: whatever happens to the rest, it is either kept with the place or let go
-			const film = def.video ? openFilm((ext) => this.media(`${def.video}.${ext}`), signal) : Promise.resolve(null);
-			let video: HTMLVideoElement | null = null,
-				kept = false;
+			let kept = false;
 			// an engine let go of keeps nothing; a load called off fails at once (a picture still being decoded is
 			// not waited for), so that it can be asked for again
 			const off = () => new DOMException('the load was called off', 'AbortError');
@@ -311,28 +164,22 @@ export class Points {
 						loadGrid(this.media(`${plate.file}-d.png`), signal),
 						def.face && !def.skies ? loadGrid(this.media(`${def.face}.webp`), signal) : undefined,
 						def.air ? fetch(this.media(def.air.ways), { signal: ways.signal }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))) : undefined,
-						film,
-						!this.head && def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : undefined,
+						def.skies ? loadPicture(this.media(`${def.skies(plate.aspect < 1).file}.webp`), signal) : undefined,
 						!this.head && def.air ? loadGrid(this.media(`${def.air.first.file}.webp`), signal) : undefined
 					]),
 					called
 				]);
-				const [colour, depth, face, paths] = got;
-				video = got[4];
-				const picture = got[5], close = got[6];
+				const [colour, depth, face, paths, picture, close] = got;
 				if (over()) return;
 				const tall = plate.aspect < 1;
-				const w = def.windows?.(tall) ?? { wins: [] };
-				// (the head of the area's page has a drawing of its own)
-				const mind = this.head ? undefined : def.mind;
+				const mind = def.mind;
 				const [m0, m1, m2, m3] = mind?.wall ?? [0, 0, 0, 0];
 				const zone = mind ? (u: number, v: number) => (u > m0 && u < m1 && v > m2 - 0.03 && v < m3 ? 2 : 1) : def.zone;
-				// the grain: as many rows of dots as give a cell of the asked size in the main view, as the pose
-				// was made (a narrower view that draws the picture back keeps the same grain, and so does the door);
-				// the head of an area's page is its main view where the place sets one there
+				// the grain: as many rows of dots as give a cell of the asked size in the main view (the door keeps the
+				// same grain); the head of an area's page is its main view where the place sets one there
 				const want = this.grain.cell[this.phone ? 1 : 0];
-				const pose = (this.head && this.kind !== 'door' && def.head?.[this.kind]) || def.work[this.kind];
-				const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, { ...pose, keep: undefined }).photo.h;
+				const pose = (this.head && def.head?.[this.kind]) || def.work[this.kind];
+				const main = frameOf(def, plate, this.kind, { x: 0, y: 0, w: this.w, h: this.h }, pose).photo.h;
 				const rows = want > 0 && this.h > 1 ? Math.min(plate.rows, Math.max(120, Math.round(main / want))) : plate.rows;
 				const grid = rows < plate.rows ? coarser(colour, Math.round(rows * plate.aspect), rows) : colour;
 				const cloud = buildCloud(
@@ -342,21 +189,17 @@ export class Points {
 						density: this.phone ? 0.72 : 1,
 						dark: this.grain.dark,
 						seed: 7 + plate.file.length * 31,
-						windows: mind ? [] : w.wins,
+						windows: def.windows?.(tall),
 						zone: zone ? (u, v) => zone(u, v, tall) : undefined,
 						far: def.far,
-						level: def.level,
-						// a film moves through the dark too (rain, steam): the dark keeps more dots to carry it
-						night: def.video ? 0.5 : undefined
+						level: def.level
 					},
 					grid,
 					depth
 				);
-				const under = this.head ? undefined : def.earth;
-				const fire = this.head ? undefined : def.fire;
-				const flow = mind || under || fire ? none() : def.build(cloud, this.kind, w, { k: plate.rows / rows, work: this.grain.work }, this.head);
-				// (the head of the area's page has a drawing of its own)
-				const street = this.head ? undefined : def.avenue?.(tall);
+				const under = def.earth;
+				const fire = def.fire;
+				const street = def.avenue?.(tall);
 				const house = street && face ? this.glx.uploadBuilding(buildBuilding(face, street.size, this.phone ? 220 : 280, 29), street.many * 2 + 2) : undefined;
 				const sky = picture && def.skies?.(tall);
 				const skies = sky ? this.glx.uploadSkies(sky, buildSkies(sky, plate, grid, depth, 61), picture, plate.horizon) : undefined;
@@ -377,8 +220,6 @@ export class Points {
 					plate,
 					rows,
 					cloud: this.glx.uploadCloud(cloud),
-					flow: this.glx.uploadFlow(flow),
-					depth: flow.depth,
 					house,
 					skies,
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
@@ -386,19 +227,13 @@ export class Points {
 					fire: fire && this.glx.uploadFire(buildPlume(fire, plate, this.phone ? 46000 : 132000, 41)),
 					air: air && this.glx.uploadAir(air),
 					fine,
-					film: video ? { video, tex: this.glx.makeFilm(), at: -1 } : undefined,
 					clock: 0,
 					idle: -1
 				});
 				kept = true;
 			} finally {
 				if (quit) signal?.removeEventListener('abort', quit);
-				if (!kept) {
-					ways.abort();
-					if (video) shut(video);
-					// the rest failed while the film was still opening: it is let go once it is open
-					else film.then((v) => v && shut(v)).catch(() => {});
-				}
+				if (!kept) ways.abort();
 			}
 		})();
 		this.pending.set(id, run);
@@ -420,10 +255,7 @@ export class Points {
 	}
 
 	render(views: View[], dt: number) {
-		if (this.gone || this.lost) {
-			this.hold();
-			return;
-		}
+		if (this.gone || this.lost) return;
 		this.time += dt;
 		// clocks: a place's dots work while some view asks for them, and start over once none does
 		for (const [id, p] of this.loaded) {
@@ -431,9 +263,6 @@ export class Points {
 			if (asked.length) {
 				p.idle = -1;
 				p.clock += dt;
-				// the turn of the cycle first, so that a floor asked on the same frame (a door that has just come into
-				// sight, a page that is moving) is not undone by it
-				if (p.def.cycle && p.clock >= p.def.cycle) p.clock -= p.def.cycle;
 				const start = asked.find((v) => v.start !== undefined)?.start;
 				if (start !== undefined) p.clock = start;
 				const floor = Math.max(...asked.map((v) => v.floor ?? 0));
@@ -445,18 +274,6 @@ export class Points {
 				// ahead of a stage that times an absence from the first frame a view is gone)
 				p.idle = p.idle < 0 ? 0 : p.idle + dt;
 				if (p.idle > IDLE) p.clock = 0;
-			}
-			// a film plays while its place is seen, and its newest frame colours the dots
-			const f = p.film;
-			if (f) {
-				const v = f.video;
-				const seen = !document.hidden && views.some((w) => w.id === id && w.alpha > 0.001);
-				if (seen && v.paused) v.play().catch(() => {});
-				else if (!seen && !v.paused) v.pause();
-				if (v.readyState >= 2 && v.currentTime !== f.at) {
-					this.glx.frame(f.tex, v);
-					f.at = v.currentTime;
-				}
 			}
 		}
 		this.glx.begin(this.time);
@@ -495,9 +312,7 @@ export class Points {
 			}
 			const t = v.text;
 			this.glx.view(v.rect, lens, t ? [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2] : [0, 0, 0, 0], t ? (v.textA ?? 1) : 0, v.nav ?? -200, v.gust);
-			const cyc = p.def.cycle;
-			const env = cyc ? smooth(0, 0.7, p.clock) * (1 - smooth(cyc - 1.7, cyc - 0.3, p.clock)) : 1;
-			const workA = v.work * env;
+			const workA = v.work;
 			const dots = smooth(0.12, 0.7, v.morph);
 			const share = v.share ?? 1;
 			// a door much smaller than its plate has fewer pixels than the plate has dots; it draws
@@ -514,21 +329,15 @@ export class Points {
 				gain: v.gain ?? g.gain,
 				alpha: v.alpha / Math.sqrt(share),
 				edge: dots,
-				mode: mind ? 0 : p.def.mode,
 				spin: mind,
 				hearth: earth && [...earth.hearth, earth.down * 0.9],
 				glow: earth?.glow,
 				lamp: p.fire && fire ? [...p.fire.data.lamp, 1.5 * fire.light * workA] : undefined,
-				work: p.clock,
-				workA,
 				zone: left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
-				cut: p.def.cut ?? [0, 0.001, 1],
 				add: dots,
 				share: share * thin,
 				depth: g.depth,
 				rim: g.rim,
-				film: p.film && p.film.at >= 0 ? p.film.tex : null,
-				filmA: smooth(0.3, 0.9, v.morph) * smooth(0, 0.6, workA),
 				part: first && air ? { at: first.part, k: [1, air.fine, first.within], seat } : undefined,
 				close: air?.near,
 				hide
@@ -576,7 +385,6 @@ export class Points {
 				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
 				this.glx.drawFire(p.fire, { work: p.clock, dot: grain * g.fill, gain: 1.1, alpha: workA * v.alpha, rim: g.rim, share: v.kind === 'door' ? 0.35 : 1, wind: p.def.fire.wind[v.kind] });
 			}
-			this.glx.drawFlow(p.flow, { work: p.clock, alpha: workA * v.alpha, sizeK: Math.min(2.4, Math.max(1, 1590 / lens.f)), rim: g.rim });
 			if (p.air && p.def.air && air)
 				this.glx.drawAir(p.air, {
 					work: p.clock,
@@ -602,9 +410,6 @@ export class Points {
 
 	dispose() {
 		this.gone = true;
-		document.removeEventListener('visibilitychange', this.onHide);
-		this.canvas.removeEventListener('webglcontextlost', this.onLost);
-		for (const p of this.loaded.values()) if (p.film) shut(p.film.video);
 		this.loaded.clear();
 		this.glx.dispose();
 	}

@@ -97,7 +97,10 @@ export function buildSkies(sky: Skies, plate: { aspect: number; horizon: number 
 		}
 	// and what the right half of the building hides: it shows when the view moves off to the next place
 	const wet = cells + under.length, roof = Math.ceil(h * sky.body[2]), sideAt = (j: number) => (j < roof ? sky.pent[1] : sky.body[1]);
-	for (let j = Math.floor(h * sky.pent[2]); j < h * sky.mirror; j++) for (let i = Math.ceil(w * (sky.body[0] + sky.body[1]) * 0.5); i < w * sideAt(j) + 1; i++) under.push(j * w + i);
+	const half = Math.ceil(w * (sky.body[0] + sky.body[1]) * 0.5);
+	for (let j = Math.floor(h * sky.pent[2]); j < h * sky.mirror; j++) for (let i = half; i < w * sideAt(j) + 1; i++) under.push(j * w + i);
+	// (and a strip of sky behind the rest of its roof: a slat that turns lifts it over the edge)
+	for (let j = Math.floor(h * sky.pent[2]); j < h * (sky.body[2] + 0.045); j++) for (let i = Math.floor(w * (j < roof ? sky.pent[0] : sky.body[0])); i < half; i++) under.push(j * w + i);
 	const n = cells + under.length;
 	const pos = new Float32Array(n * 4), uvr = new Float32Array(n * 4), col = new Uint8Array(n * 4);
 	const order = new Uint32Array(n);
@@ -350,6 +353,12 @@ vec3 under(float face, vec2 uv, float v, float part, float z) {
 	return mix(night, air * mix(1.0, 0.4, smoothstep(uLow.w, 0.86, v)), f);
 }
 
+/** whether the building hides a point of the view */
+bool behind(vec2 p) {
+	vec2 b = abs(p - uBody.xz * 0.5 - uBody.yw * 0.5) - (uBody.yw - uBody.xz) * 0.5, r = abs(p - uPent.xz * 0.5 - uPent.yw * 0.5) - (uPent.yw - uPent.xz) * 0.5;
+	return max(b.x, b.y) < 0.0 || max(r.x, r.y) < 0.0;
+}
+
 void main() {
 	vec3 q = aPos.xyz - uCam;
 	if (q.z < 0.06) { cull(); return; }
@@ -358,10 +367,10 @@ void main() {
 	int i = slatOf(scr.x);
 	vec2 edge = uSlat[i].xy;
 	float part = aUvr.w, turn = uTurn[i].x;
-	if ((part < 0.5 || part > 2.5) && aPos.z > uBody2.x) {
-		vec2 b = abs(scr - uBody.xz * 0.5 - uBody.yw * 0.5) - (uBody.yw - uBody.xz) * 0.5, r = abs(scr - uPent.xz * 0.5 - uPent.yw * 0.5) - (uPent.yw - uPent.xz) * 0.5;
-		if (max(b.x, b.y) < 0.0 || max(r.x, r.y) < 0.0) { cull(); return; }
-	}
+	// what stands behind the building: hidden where it lies, or, as its slat turns past the building that stands still,
+	// where it comes to (below)
+	bool back = (part < 0.5 || part > 2.5) && aPos.z > uBody2.x, passes = uHold > 0.5 && turn > 0.0 && turn < 1.0;
+	if (back && !passes && behind(scr)) { cull(); return; }
 	bool own = part > 0.5 && part < 2.5, wet = part > 3.5 || (part > 1.5 && part < 2.5);
 	vec2 uv = vec2(aUvr.x, abs(aUvr.y));
 	// above the top of the picture its sky goes on with another part of itself (a mirror image would show)
@@ -437,6 +446,7 @@ void main() {
 
 	float inside = min(scr.x - edge.x, edge.y - scr.x), shade = 1.0;
 	if (turn > 0.0 && turn < 1.0 && !still) scr = turned(scr, edge, turn, way, next, clamp(5.7 / aPos.z - 1.0, -0.6, 1.0), shade);
+	if (back && passes && behind(scr)) { cull(); return; }
 
 	float dn = clamp((aPos.z - uZ.x) / (uZ.y - uZ.x), 0.0, 1.0);
 	float base = uDot * (0.74 + 0.48 * smoothstep(0.18, 0.85, lum)) * mix(1.0 + uDepth, 1.0 - uDepth, dn);

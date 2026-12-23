@@ -17,8 +17,6 @@ export type Grain = {
 	depth: number;
 	/** lift of the dots' colour once the photograph has become dots */
 	gain: number;
-	/** size of the working dots against the sizes they were first tuned at */
-	work: number;
 };
 
-export const GRAIN: Grain = { cell: [3.3, 2.5], fill: 0.8, rim: 1.7, dark: 0.36, depth: 0.16, gain: 1.5, work: 1.3 };
+export const GRAIN: Grain = { cell: [3.3, 2.5], fill: 0.8, rim: 1.7, dark: 0.36, depth: 0.16, gain: 1.5 };

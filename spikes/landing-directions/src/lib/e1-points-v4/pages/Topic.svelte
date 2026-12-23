@@ -32,7 +32,7 @@
 <Hero {topic} />
 
 <div class="wrap facts">
-	<p><AreaMark area={topic.id} lit /><Short text={topic.about[lang]} /></p>
+	<p class="about"><AreaMark area={topic.id} lit /><span><Short text={topic.about[lang]} /></span></p>
 	<p class="on">
 		{#if papers.length}<a class="link" href="#publications">{t.inThisArea[lang]}</a>{/if}
 		{#if tools.length}<a class="link" href="#software">{t.softwareInArea[lang]}</a>{/if}
@@ -116,13 +116,27 @@
 		font-size: 15px;
 		color: var(--ink-2);
 	}
-	.facts :global(.mark) {
-		margin-right: 12px;
+	/* (its second line, where there is one, stands under the first and not under the mark) */
+	.about {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+	}
+	/* (as low beside the line as it hangs in one: AreaMark) */
+	.about :global(.mark) {
+		position: relative;
+		top: 0.16em;
 	}
 	.on {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px 28px;
+	}
+	/* (one under the other, each keeps the room a finger needs) */
+	@media (pointer: coarse) {
+		.on {
+			row-gap: 20px;
+		}
 	}
 	.facts::after {
 		content: '';
@@ -185,7 +199,6 @@
 		line-height: 1.1;
 		font-weight: 360;
 		letter-spacing: -0.02em;
-		color: var(--amber);
 	}
 	.three p {
 		margin-top: 14px;
@@ -209,16 +222,22 @@
 		font-size: 18px;
 		font-weight: 520;
 		text-decoration: underline;
-		text-decoration-color: var(--rule);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
 		transition:
 			color 0.2s,
 			text-decoration-color 0.2s;
 	}
-	.tool a:hover strong {
+	.tool a:active strong {
 		color: var(--amber);
 		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		.tool a:hover strong {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	.tool span {
 		color: var(--ink-2);

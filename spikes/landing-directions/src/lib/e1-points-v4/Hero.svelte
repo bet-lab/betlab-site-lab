@@ -6,43 +6,31 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
-	import { getSite, media, PHONE, spanOf, still, WIDE } from './context.js';
+	import { arrived, getSite, media, PHONE, still } from './context.js';
 	import { say } from './copy.js';
-	import { clearing, CLEAR, linesOf, REACH } from './engine/clear.js';
-	import { LENS_K } from './engine/cloud.js';
-	import { frameOf, Points, watchRatio } from './engine/engine.js';
+	import { Points, watchRatio } from './engine/engine.js';
+	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
+	import { around, linesOf } from './engine/lines.js';
 	import { placeOf, type Pose } from './engine/places.js';
 
 	let { topic }: { topic: Topic } = $props();
 
 	const site = getSite();
 	const lang = $derived(site.lang);
-	// where the wide still's chart lies, if it holds one: the CSS below crops it for the box's size
-	const span = $derived(spanOf(topic.id, true));
 	/** how far the pointer moves the camera (world units for each unit of its offset from the middle, -0.5…0.5):
 	 *  sideways, and up or down */
 	const MOVE = [0.05, 0.012] as const;
 
 	const scene: Attachment<HTMLElement> = (hero) => {
 		const less = matchMedia('(prefers-reduced-motion: reduce)');
-		let stop: (() => void) | undefined;
-		const poster = hero.querySelector<HTMLElement>('.poster img')!;
-		/** the still where the dots' view puts the plate (`box`), or cropped by its CSS (none) */
-		const place = (box?: { x: number; y: number; w: number; h: number }) => {
-			poster.style.left = box ? `${box.x.toFixed(1)}px` : '';
-			poster.style.top = box ? `${box.y.toFixed(1)}px` : '';
-			poster.style.width = box ? `${box.w.toFixed(1)}px` : '';
-			poster.style.height = box ? `${box.h.toFixed(1)}px` : '';
-			// drawn whole, it is wider than the head and has the still's own shape
-			poster.style.maxWidth = box ? 'none' : '';
-			poster.style.objectPosition = box ? '50% 50%' : '';
-		};
+		// (read here, so that another area's head starts anew)
+		const { id } = topic;
+		let stop: (() => void) | undefined, left = false;
 		const begin = () => {
 			stop?.();
 			stop = undefined;
 			hero.classList.remove('live');
-			place();
 			if (less.matches) return;
 			// An engine that has gone leaves its canvas with a context that stays lost, so each start
 			// draws on a new one.
@@ -52,7 +40,7 @@
 			const words = hero.querySelector<HTMLElement>('.words')!;
 			const small = matchMedia(PHONE).matches;
 			const kind = small ? 'phone' : 'wide';
-			const def = placeOf(topic.id);
+			const def = placeOf(id);
 			let eng: Points;
 			try {
 				eng = new Points(canvas, media, small, GRAIN, true);
@@ -63,12 +51,8 @@
 			// since: s the dots have been drawn; shown: when (the page's clock, ms) the canvas began to fade in over the
 			// still — its CSS fade runs on that clock too
 			let ready = false, since = 0, shown = -1;
-			eng.load(topic.id, ctl.signal).then(
-				() => {
-					ready = true;
-					// the chart's depth is known now: how far the pointer may move it (below)
-					size();
-				},
+			eng.load(id, ctl.signal).then(
+				() => (ready = true),
 				() => {
 					// the place's media could not be had: the still stays, and this run lets go of its
 					// loop and its drawing surface (a run that has been stopped already is left alone). A run whose
@@ -80,71 +64,14 @@
 				}
 			);
 			const at = def.head?.[kind] ?? def.work[kind];
-			let text = { x: 0, y: 0, w: 0, h: 0 }, headH = 64;
-			// a chart beside the words keeps clear of their lines and stays whole in the window (clear.ts) — the
-			// still is cropped on its own (below), so the view moves as far as that needs either way
-			let settled: Pick<Pose, 'back' | 'nudge' | 'drop'> = {};
-			// the drawing surface has been taken away: the still stands alone, in its CSS crop, until it comes back
-			// (and the run starts over)
-			let bare = false;
-			// how far the pointer may move the camera (as its offset from the middle, -0.5…0.5, below): left and right,
-			// and up or down either way. The chart moves with it, and is held where its far end stays in the window
-			// and the words stay clear of it
-			let sway: [number, number, number] = [-0.5, 0.5, 0.5];
+			let text: Rect = { x: 0, y: 0, w: 0, h: 0 }, headH = 64;
 			const size = () => {
 				const w = hero.clientWidth, h = hero.clientHeight;
 				if (!w || !h) return;
 				eng.resize(w, h);
-				const o = hero.getBoundingClientRect(), r = words.getBoundingClientRect();
-				text = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
+				// the picture darkens under the lines themselves, not under all of the box they stand in
+				text = around(linesOf(words, hero.getBoundingClientRect()));
 				headH = parseFloat(getComputedStyle(hero).getPropertyValue('--head')) || 64;
-				const chart = def.clear?.head;
-				sway = [-0.5, 0.5, 0.5];
-				if (chart && kind === 'wide') {
-					const plate = eng.plateOf(topic.id);
-					const { photo, gap, back, nudge, drop, far } = clearing(def, plate, kind, { x: 0, y: 0, w, h }, at, chart, linesOf(words, o), headH, [Infinity, Infinity]);
-					settled = { back, nudge, drop };
-					// where the view draws back further (`far`), the still — the head's view in a frame of 1440 × 792,
-					// as it was taken — is drawn whole where the dots put the plate once they are ready to come, so that
-					// the two stay together as one gives way to the other (the head clips what falls outside). Until then,
-					// and anywhere else, its CSS crop stands: it covers the head, which the plate it holds would not
-					// where the dots draw back
-					if (far && ready && !bare) {
-						const q = photo({ ...at, ...settled }), c = frameOf(def, plate, kind, { x: 0, y: 0, w: 1440, h: 792 }, at).photo, k = q.w / c.w;
-						place({ x: q.x - c.x * k, y: q.y - c.y * k, w: 1440 * k, h: 792 * k });
-					} else place();
-					// the camera moved by c (world units) moves a point z off it by f·c/z px (the dots' lens, f the
-					// photograph's height ÷ LENS_K): the chart by kx px sideways and ky px up or down for each unit
-					// of the pointer's offset
-					const z = eng.depthOf(topic.id);
-					if (z) {
-						const pose = { ...at, ...settled }, q = photo(pose), px = q.h / LENS_K / (z - at.cam[2]);
-						const kx = px * MOVE[0], ky = px * MOVE[1];
-						// what the chart keeps from the words settled (24 px, or less if it had less) it keeps: up or
-						// down as far as the band of each line, widened by that much, still leaves it (the gap only
-						// shrinks as the band widens: the largest such move, found by halves)
-						const want = Math.min(CLEAR[0], gap(pose));
-						let v = ky * 0.5;
-						if (!(gap(pose, 0, 0, v) >= want)) {
-							let lo = 0;
-							for (let i = 0; i < 12; i++) {
-								const m = (lo + v) / 2;
-								if (gap(pose, 0, 0, m) >= want) lo = m;
-								else v = m;
-							}
-							v = lo;
-						}
-						// right (the pointer to the left) as far as the far end's dots stay inside the window (the dots
-						// that run along the futures are about twice the past's, whose reach is REACH); left as far as
-						// the words, with the chart up or down that much, still leave it the same, and the past's first
-						// dot, where it is in the window, stays in (where it starts off the left edge already, a narrow
-						// head's form, it is not held for that)
-						const right = w - 2 * REACH - (q.x + (at.keep?.[1] ?? 1) * q.w);
-						const start = q.x + (at.keep?.[0] ?? 0) * q.w;
-						const left = Math.min(gap(pose, 0, 0, v) - want, start >= 0 ? start - 2 * REACH : Infinity);
-						sway = [-Math.min(0.5, Math.max(0, right) / kx), Math.min(0.5, Math.max(0, left) / kx), Math.min(0.5, v / ky)];
-					}
-				}
 			};
 			// the words are measured again when they change (the other language) or are laid out anew (a font
 			// that has come in), as well as when the head does
@@ -179,10 +106,7 @@
 			const onLost = (e: Event) => {
 				e.preventDefault();
 				lost = true;
-				bare = true;
-				place();
 				cancelAnimationFrame(raf);
-				eng.hold();
 				hero.classList.remove('live');
 			};
 			canvas.addEventListener('webglcontextlost', onLost);
@@ -192,10 +116,7 @@
 				raf = requestAnimationFrame(frame);
 				const dt = Math.min(0.1, (now - last) / 1000);
 				last = now;
-				if (!seen || !ready) {
-					eng.hold();
-					return;
-				}
+				if (!seen || !ready) return;
 				since += dt;
 				cx += (mx - cx) * (1 - Math.exp(-dt * 3));
 				cy += (my - cy) * (1 - Math.exp(-dt * 3));
@@ -206,12 +127,11 @@
 				// fades in over 0.7 s from when it is shown — so that the two stand together while one gives way to
 				// the other
 				const pull = shown < 0 ? 0 : Math.min(1, Math.max(0, (now - shown - 700) / 600));
-				const sx = pull * Math.min(sway[1], Math.max(sway[0], cx)), sy = pull * Math.min(sway[2], Math.max(-sway[2], cy));
-				const pose: Pose = { ...at, ...settled, cam: [at.cam[0] + sx * MOVE[0], at.cam[1] - sy * MOVE[1], at.cam[2]] };
+				const pose: Pose = { ...at, cam: [at.cam[0] + pull * cx * MOVE[0], at.cam[1] - pull * cy * MOVE[1], at.cam[2]] };
 				eng.render(
 					[
 						{
-							id: topic.id,
+							id,
 							rect: { x: 0, y: 0, w: eng.w, h: eng.h },
 							kind,
 							pose,
@@ -239,9 +159,6 @@
 				io.disconnect();
 				ro.disconnect();
 				mo.disconnect();
-				// with no run to measure the head again, the still keeps its CSS crop (it stands where the
-				// place's media could not be had)
-				place();
 				document.fonts?.removeEventListener('loadingdone', size);
 				unwatch();
 				ctl.abort();
@@ -251,12 +168,15 @@
 				eng.dispose();
 			};
 		};
-		begin();
+		void arrived().then(() => {
+			if (!left) begin();
+		});
 		less.addEventListener('change', begin);
 		// a window that crosses from wide to phone needs the other plate
 		const small = matchMedia(PHONE);
 		small.addEventListener('change', begin);
 		return () => {
+			left = true;
 			less.removeEventListener('change', begin);
 			small.removeEventListener('change', begin);
 			stop?.();
@@ -316,7 +236,7 @@
 <section class="hero" data-e1v4-under data-e1v4-hero data-sky="night" {@attach scene}>
 	<picture class="poster">
 		<source media={PHONE} srcset={still(topic.id, 'tall', true)} {@attach pinned} />
-		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} class:span={!!span} style:--from={span?.[0]} style:--to={span?.[1]} style:--wide={WIDE} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
 	<div class="words {topic.id}" {@attach thin}>
@@ -345,32 +265,16 @@
 		width: 100%;
 		height: 100%;
 	}
-	.poster {
-		container-type: size;
-	}
 	.poster img {
 		object-fit: cover;
 	}
-	/* a wide still that holds a chart is cropped to keep it (context.ts `spanOf`; any other keeps its middle). The
-	   test is the exact opposite of the <picture> source's (context.ts `PHONE`), so only the wide still moves (a phone
-	   held upright has its tall still), and the box's own size decides, as on the landing's stand (context.ts
-	   `stillCrop`, the same sums): the chart is kept whole where the box allows, else its far end, in a box of any
-	   shape — the still drawn as cover draws it (as wide as the box, or as tall, whichever is more), moved from its
-	   middle only as far as that needs. (Not either of the query's two parts: one inside the other.) */
-	@media not all and (max-width: 559px) {
-		@media not all and (max-width: 700px) and (orientation: portrait) {
-			/* without container units (Safari before 16) the chart's far end is still kept: at that share the still's
-			   point at the far end of the chart never passes the box's right edge */
-			.poster img.span {
-				object-position: calc(var(--to) * 100%) 50%;
-			}
-			@supports (width: 1cqw) {
-				.poster img.span {
-					--iw: max(100cqw, 100cqh * var(--wide));
-					object-position: calc(-1 * max(var(--to) * var(--iw) - 100cqw, min((var(--iw) - 100cqw) / 2, var(--from) * var(--iw)))) 50%;
-				}
-			}
-		}
+	/* the still is dimmed under the head line as the dots are (engine/shaders.ts) */
+	.poster::after {
+		content: '';
+		position: absolute;
+		inset: 0 0 auto;
+		height: calc(var(--head) + 48px);
+		background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0.8) var(--head), rgb(var(--bg-rgb) / 0));
 	}
 	canvas {
 		display: block;
@@ -387,17 +291,23 @@
 		position: absolute;
 		z-index: 1;
 		left: var(--pad);
-		bottom: clamp(36px, 8vh, 80px);
-		width: min(640px, calc(100% - 2 * var(--pad)));
+		bottom: clamp(28px, 5.2vh, 56px);
+		/* (a name takes one line, low under the picture) */
+		width: min(1180px, calc(100% - 2 * var(--pad)));
 	}
-	/* the ground the words stand on where the picture is a still */
+	/* the ground the words stand on where the picture is a still (the dots go dim under them by themselves): deepest at
+	   the lines' start */
 	.words::before {
 		content: '';
 		position: absolute;
 		z-index: -1;
 		inset: calc(-1 * var(--ground)) -96px calc(-1 * var(--ground)) calc(-1 * var(--pad));
-		background: radial-gradient(ellipse closest-side, rgb(var(--bg-rgb) / 0.86) 0%, rgb(var(--bg-rgb) / 0.7) 58%, rgb(var(--bg-rgb) / 0) 100%);
+		background: radial-gradient(ellipse farthest-side at 0 56%, rgb(var(--bg-rgb) / 0.88) 0%, rgb(var(--bg-rgb) / 0.8) 62%, rgb(var(--bg-rgb) / 0) 100%);
+		transition: opacity 0.7s;
 		pointer-events: none;
+	}
+	:global(.hero.live) .words::before {
+		opacity: 0;
 	}
 	/* the words thin out over a band under the clear head line (`thin` above): gone at --thin-y in their own box,
 	   whole BAND px below it; --thin-k brings the band in as the head starts to move up. A mask cuts what it covers
@@ -429,25 +339,19 @@
 	.words:global([data-thin])::before {
 		--y: calc(var(--ground) + var(--thin-y));
 	}
-	/* each place keeps its words clear of where its dots work */
-	.words.probabilistic {
-		bottom: auto;
-		top: 30%;
-		width: min(520px, calc(100% - 2 * var(--pad)));
-	}
-	.words.exergy,
-	.words.renewable,
-	.words.environment {
+	/* (the chimney stands in the middle and burns to the right: the words have the sky left of it) */
+	.words.exergy {
 		bottom: auto;
 		top: calc(var(--head) + 6vh);
-		width: min(520px, calc(100% - 2 * var(--pad)));
+		width: min(520px, 45vw);
 	}
 	.words h1 {
-		font-size: clamp(38px, 4.6vw, 68px);
+		/* (a low window keeps more of its picture) */
+		font-size: clamp(38px, min(4.6vw, 7.4vh), 68px);
 	}
 	.words .lead {
-		margin-top: 18px;
-		max-width: 42ch;
+		margin-top: 16px;
+		max-width: 62ch;
 		color: var(--ink);
 	}
 	/* the phone's head (context.ts `PHONE`) */
@@ -456,16 +360,14 @@
 			min-height: 620px;
 		}
 		.words,
-		.words.exergy,
-		.words.renewable,
-		.words.probabilistic {
+		.words.exergy {
 			top: 65%;
 			bottom: auto;
 			width: calc(100% - 2 * var(--pad));
 		}
-		.words.probabilistic,
-		.words.renewable {
-			top: calc(var(--head) + 3.5vh);
+		.words::before {
+			inset-inline: calc(-1 * var(--pad));
+			background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0), rgb(var(--bg-rgb) / 0.84) var(--ground), rgb(var(--bg-rgb) / 0.84) calc(100% - var(--ground)), rgb(var(--bg-rgb) / 0));
 		}
 		.words h1 {
 			font-size: clamp(30px, 8.6vw, 38px);

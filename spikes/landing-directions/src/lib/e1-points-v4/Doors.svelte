@@ -18,10 +18,10 @@
 		<li>
 			<a href={site.to(`research/${topic.slug}/`)}>
 				<span class="pic" data-e1v4-pic>
-					<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
+					<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="780" height="975" loading="lazy" decoding="async" />
 				</span>
 				<span class="txt">
-					<strong lang="en">{topic.name}</strong>
+					<strong class="cardname" lang="en">{topic.name}</strong>
 					<em><Short text={topic.about[lang]} max={24} soft /></em>
 				</span>
 			</a>
@@ -79,23 +79,6 @@
 		font-weight: 430;
 		letter-spacing: -0.012em;
 		text-wrap: balance;
-		text-decoration: underline;
-		text-decoration-color: transparent;
-		text-decoration-thickness: 1px;
-		text-underline-offset: 0.2em;
-		transition:
-			color 0.2s,
-			text-decoration-color 0.2s;
-	}
-	a:active strong {
-		color: var(--amber);
-		text-decoration-color: var(--amber);
-	}
-	@media (hover: hover) {
-		a:hover strong {
-			color: var(--amber);
-			text-decoration-color: var(--amber);
-		}
 	}
 	em {
 		display: block;

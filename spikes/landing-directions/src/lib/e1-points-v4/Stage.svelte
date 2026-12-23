@@ -14,14 +14,14 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
 	import { topics } from '#lib/site/topics.js';
-	import { getSite, media, PHONE, still, stillCrop, stillRect, stillSlack, stillY } from './context.js';
+	import { getSite, media, onCarry, PHONE, still } from './context.js';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import Short from './Short.svelte';
-	import { clearing, CLEAR, linesOf } from './engine/clear.js';
 	import { DRAWN, frameOf, IDLE, Points, watchRatio, type View } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
+	import { around, linesOf } from './engine/lines.js';
 	import { placeOf, type Kind, type Pose } from './engine/places.js';
 
 	let { children }: { children?: Snippet } = $props();
@@ -77,9 +77,7 @@
 		shift: [lerp(a.shift[0], b.shift[0], k), lerp(a.shift[1], b.shift[1], k)],
 		focus: lerp(a.focus, b.focus, k),
 		aperture: lerp(a.aperture, b.aperture, k),
-		zoom: lerp(za, zb, k),
-		keep: b.keep ?? a.keep,
-		hold: lerp(a.keep ? (a.hold ?? 1) : 0, b.keep ? (b.hold ?? 1) : 0, k)
+		zoom: lerp(za, zb, k)
 	});
 
 	// Where the reader stands: the opening, one of the places, so far into the rest of the page, or
@@ -327,7 +325,7 @@
 		let wordRects: Rect[] = [], doorRects: Rect[] = [], openRect: Rect = full;
 		// each door's link (its picture and its name) and the heading's link, for what a reader can reach
 		let linkRects: Rect[] = [], headRect: Rect | null = null;
-		let headH = 64, railY = 0, recede = 1, far = false, nudge = 0, drop = 0, from0 = WORDS[0];
+		let headH = 64, railY = 0;
 		const within = (el: HTMLElement, o: DOMRect): Rect => {
 			const r = el.getBoundingClientRect();
 			return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
@@ -336,48 +334,6 @@
 		const viewOf = (def: ReturnType<typeof placeOf>, u: number) => {
 			const k = clamp01(u / ARRIVE);
 			return mixPose(def.arrive, def.work[kind], k * k * (3 - 2 * k));
-		};
-		/** The first place's chart against its words, line by line (clear.ts, which settles its view: a place whose
-		 *  chart must keep clear of them and stay whole in the window). The view moves right no further than its
-		 *  still can follow (`far` where it goes past that). `from`: where in its stretch the words come in — once
-		 *  the chart, on its way into place, keeps clear of them by half as much as it will in place, wherever they
-		 *  are in their rise. */
-		const clearOf = (o: DOMRect) => {
-			const def = placeOf(ids[0]), chart = def.clear?.work, pose = def.work.wide;
-			if (!chart || kind !== 'wide') return { recede: 1, far: false, nudge: 0, drop: 0, from: WORDS[0] };
-			// where the lines stand once the words have risen into place
-			const rise = words[0].style.transform;
-			words[0].style.transform = 'none';
-			const lines = linesOf(words[0], o);
-			words[0].style.transform = rise;
-			const { photo, gap, back: recede, nudge, drop, far } = clearing(def, eng.plateOf(ids[0]), kind, full, pose, chart, lines, headH, [0, stillSlack(ids[0], full)]);
-			const settled = { ...pose, back: recede, nudge, drop };
-			const want = Math.min(CLEAR[0], gap(settled, RISE)) / 2;
-			/** the view a share u into the stretch */
-			const STEP = 0.005;
-			const viewAt = (u: number) => {
-				const p = viewOf(def, u), k = p.hold ?? 0;
-				return Object.assign(p, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
-			};
-			let from = WORDS[0];
-			for (let u = ARRIVE; u > WORDS[0] + 1e-9; u -= STEP) {
-				// how far the chart goes, sideways and up or down, before the next step down — an estimate from the
-				// picture's rect at four points of the way (the draw-back can turn within it): a chart point is at
-				// u in [0, 1] and v in [-1, 1] of it (above the picture where the chart's top is), so it moves no
-				// more than the rect's corner and size together
-				const p = viewAt(u), a = photo(p);
-				let bx = 0, by = 0;
-				for (let j = 1; j <= 4; j++) {
-					const b = photo(viewAt(u - (STEP * j) / 4));
-					bx = Math.max(bx, Math.abs(a.x - b.x) + Math.abs(a.w - b.w));
-					by = Math.max(by, Math.abs(a.y - b.y) + Math.abs(a.h - b.h));
-				}
-				if (gap(p, RISE, bx, by) < want) {
-					from = Math.min(ARRIVE, u + STEP);
-					break;
-				}
-			}
-			return { recede, far, nudge, drop, from };
 		};
 		const size = () => {
 			const w = pin.clientWidth, h = pin.clientHeight;
@@ -388,7 +344,8 @@
 			// the words and the opening where they rest: the rise or the climb a frame may be giving them is left out
 			const moved = [...words, open], rises = moved.map((el) => el.style.transform);
 			for (const el of moved) el.style.transform = 'none';
-			wordRects = words.map((el) => within(el, o));
+			// the picture darkens under the lines themselves, not under all of the box they stand in
+			wordRects = words.map((el) => around(linesOf(el, o)));
 			openRect = within(open, o);
 			moved.forEach((el, i) => (el.style.transform = rises[i]));
 			doorRects = pics.map((el) => within(el, o));
@@ -396,7 +353,6 @@
 			headRect = within(headLink, o);
 			railY = within(rail, o).y;
 			headH = parseFloat(getComputedStyle(track).getPropertyValue('--head')) || 64;
-			({ recede, far, nudge, drop, from: from0 } = clearOf(o));
 			const def = placeOf(ids[0]);
 			const f = frameOf(def, eng.plateOf(ids[0]), kind, full, def.arrive).photo;
 			photo.style.left = `${f.x}px`;
@@ -431,6 +387,17 @@
 			el.style.visibility = a > 0.02 ? 'visible' : 'hidden';
 			if (rise) el.style.transform = `translate3d(0, ${((1 - a) * rise).toFixed(1)}px, 0)`;
 		};
+		// The door whose link was pressed: from then until the page leaves, each frame puts what the stage draws in that
+		// door into its picture, which lies under the stage and is the one that travels (context.ts `carry`).
+		let pressed = -1;
+		pics.forEach((el, i) => onCarry(el, () => (pressed = i)));
+		const take = (i: number) => {
+			const now = pics[i].querySelector('canvas'), r = doorRects[i], k = canvas.width / full.w;
+			const w = Math.round((r?.w ?? 0) * k), h = Math.round((r?.h ?? 0) * k);
+			if (!now || !w || !h) return;
+			if (now.width !== w || now.height !== h) Object.assign(now, { width: w, height: h });
+			now.getContext('2d')?.drawImage(canvas, r.x * k, r.y * k, w, h, 0, 0, w, h);
+		};
 		// nothing of the stage shows, nor any door (the engine holds the clocks meanwhile)
 		const away = (now: number) => {
 			for (let i = 0; i < N - 1; i++) sight(ids[i], false, now);
@@ -441,7 +408,6 @@
 			last = now;
 			if (!seen) {
 				away(now);
-				eng.hold();
 				return;
 			}
 			const tr = track.getBoundingClientRect();
@@ -464,7 +430,6 @@
 					qa = 0;
 					doors.style.visibility = 'hidden';
 					away(now);
-					eng.hold();
 					return;
 				}
 			}
@@ -492,22 +457,15 @@
 				const s0 = start(i), hold = HOLD[i], u = (p - s0) / hold;
 				const into = i === 0 ? 1 : clamp01((p - (s0 - MOVE)) / MOVE);
 				const out = i === N - 1 ? 0 : clamp01((p - (s0 + hold)) / MOVE);
-				// the first place's words may wait for its chart to clear them (clearOf)
-				const w0 = i === 0 ? from0 : WORDS[0], w1 = Math.max(WORDS[1], w0 + 0.1);
-				const wa = smooth(w0, w1, u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
+				const wa = smooth(WORDS[0], WORDS[1], u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
 				const shown = wa * clear(wordRects[i]?.y ?? full.h);
 				show(words[i], shown, RISE);
 				if (into <= 0 || out >= 1) continue;
-				const pose = viewOf(def, u);
-				if (i === 0) {
-					const k = pose.hold ?? 0;
-					Object.assign(pose, { back: 1 - (1 - recede) * k, nudge: nudge * k, drop: drop * k });
-				}
 				const view: View = {
 					id: ids[i],
 					rect: full,
 					kind,
-					pose,
+					pose: viewOf(def, u),
 					morph: i === 0 ? smooth(0.05, 0.42, p) : 1,
 					alpha: 1,
 					gust: out > 0 ? [out, 1, i] : into < 1 ? [into - AFTER[kind], -1, i - 1] : undefined,
@@ -596,31 +554,12 @@
 				const door = v.kind === 'door' && (i < N - 1 || eq > 0.5);
 				const src = still(ids[i], door ? 'door' : small ? 'tall' : 'wide');
 				if (el.getAttribute('src') !== src) el.src = src;
-				// a wide still that holds a chart is cropped to keep it (context.ts `stillCrop`; any other about its
-				// middle), and comes down as its view does;
-				// where the first place's view goes further than its crop can follow (clearOf `far`), the still draws
-				// back about the same corner as the dots and moves with them — drawn uncut (the stage hides what falls
-				// outside), so that a part the crop would leave out, above a low window, comes in with it
-				const wide = !door && !small, away = wide && i === 0 && far;
-				let box = { x: 0, y: 0, w: v.rect.w, h: v.rect.h };
-				if (away) {
-					box = stillRect(id, v.rect);
-					const q = frameOf(placeOf(id), eng.plateOf(id), kind, v.rect, { ...v.pose, back: 1, nudge: 0, drop: 0 }).photo;
-					const [u0, , top0] = v.pose.keep ?? [0, 1, 0];
-					el.style.objectPosition = '';
-					el.style.transformOrigin = `${(q.x + u0 * q.w - box.x).toFixed(1)}px ${(q.y + top0 * q.h - box.y).toFixed(1)}px`;
-					el.style.scale = (v.pose.back ?? 1).toFixed(4);
-					el.style.translate = `${(v.pose.nudge ?? 0).toFixed(1)}px ${(v.pose.drop ?? 0).toFixed(1)}px`;
-				} else {
-					el.style.objectPosition = wide ? stillCrop(id, false, v.rect, v.pose.nudge) : '';
-					el.style.transformOrigin = el.style.scale = '';
-					el.style.translate = wide && v.pose.drop ? `0 ${v.pose.drop.toFixed(1)}px` : '';
-				}
-				Object.assign(el.style, { left: `${v.rect.x + box.x}px`, top: `${v.rect.y + box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
+				Object.assign(el.style, { left: `${v.rect.x}px`, top: `${v.rect.y}px`, width: `${v.rect.w}px`, height: `${v.rect.h}px` });
 			});
 
 			for (const v of views) if (v.work > 0.001 && v.alpha > 0.001) fresh[v.id] = false;
 			eng.render(views, dt);
+			if (pressed >= 0) take(pressed);
 			if (any) track.classList.add('live');
 		};
 		raf = requestAnimationFrame(frame);
@@ -664,14 +603,13 @@
 		</section>
 		{#each topics as topic (topic.id)}
 			<section class="p-place">
-				<!-- its size is known before it loads, so the page has its final shape from the start -->
-				<!-- cut, where the frame is low, about where the place's subject is (a chart near the still's top) -->
+				<!-- its size is known before it loads, so the page has its final shape from the start (on a phone the upright
+				     one: the lower part of the tall still is left to the words that stand there on the stage) -->
 				<img
-					src={still(topic.id, phone ? 'tall' : 'wide')}
-					style:object-position={stillY(topic.id)}
+					src={still(topic.id, phone ? 'door' : 'wide')}
 					alt={say.scenes[topic.id][lang]}
 					width={phone ? 780 : 1920}
-					height={phone ? 1486 : 1056}
+					height={phone ? 975 : 1056}
 					loading="lazy"
 					decoding="async"
 				/>
@@ -721,10 +659,11 @@
 							<li>
 								<a href={site.to(`research/${topic.slug}/`)}>
 									<span class="pic" data-e1v4-pic>
-										<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="600" height="750" loading="lazy" decoding="async" />
+										<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="780" height="975" loading="lazy" decoding="async" />
+										<canvas width="0" height="0" aria-hidden="true"></canvas>
 									</span>
 									<span class="txt">
-										<strong lang="en">{topic.name}</strong>
+										<strong class="cardname" lang="en">{topic.name}</strong>
 										<em><Short text={topic.about[lang]} max={24} soft /></em>
 									</span>
 								</a>
@@ -917,7 +856,7 @@
 		position: absolute;
 		z-index: -1;
 		inset: -64px -96px -64px calc(-1 * var(--pad));
-		background: radial-gradient(ellipse closest-side, rgb(var(--bg-rgb) / 0.86) 0%, rgb(var(--bg-rgb) / 0.7) 58%, rgb(var(--bg-rgb) / 0) 100%);
+		background: radial-gradient(ellipse farthest-side at 0 56%, rgb(var(--bg-rgb) / 0.88) 0%, rgb(var(--bg-rgb) / 0.8) 62%, rgb(var(--bg-rgb) / 0) 100%);
 		pointer-events: none;
 	}
 	.words.high {
@@ -1043,6 +982,12 @@
 		height: 100%;
 		object-fit: cover;
 	}
+	/* what the stage was drawing in the door when its link was pressed */
+	.pic canvas {
+		z-index: auto;
+		opacity: 1;
+		transition: none;
+	}
 	.txt {
 		position: relative;
 		z-index: 3;
@@ -1058,15 +1003,6 @@
 		font-weight: 430;
 		letter-spacing: -0.012em;
 		text-wrap: balance;
-		transition: color 0.2s;
-	}
-	.row a:active strong {
-		color: var(--amber);
-	}
-	@media (hover: hover) {
-		.row a:hover strong {
-			color: var(--amber);
-		}
 	}
 	.txt em {
 		display: block;
@@ -1144,6 +1080,10 @@
 		bottom: auto;
 		width: min(430px, calc(100% - 2 * var(--pad)));
 	}
+	.phone .words:global(.stood)::before {
+		inset-inline: calc(-1 * var(--pad));
+		background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0), rgb(var(--bg-rgb) / 0.84) 64px, rgb(var(--bg-rgb) / 0.84) calc(100% - 64px), rgb(var(--bg-rgb) / 0));
+	}
 	.phone .words.mid {
 		top: 73%;
 	}
@@ -1220,6 +1160,7 @@
 	}
 	.p-place img {
 		width: 100%;
+		height: auto;
 		max-height: 82vh;
 		object-fit: cover;
 	}

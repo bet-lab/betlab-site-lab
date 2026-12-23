@@ -144,7 +144,6 @@ export function walk(a: Avenue, pose: Pose, t: number, kind: Kind, horizon: numb
 	const in_ = smoother(0.4, 5.0, t);
 	return {
 		...pose,
-		keep: undefined,
 		cam: [mix(pose.cam[0], a.size.x, in_), mix(pose.cam[1], a.eye, in_), pose.cam[2] + eyeAt(a, t)],
 		// the horizon keeps to one height on the screen whatever the lens
 		shift: [mix(pose.shift[0], a.aim[0], in_), mix(pose.shift[1], a.aim[1] - (horizon - 0.5), in_)],

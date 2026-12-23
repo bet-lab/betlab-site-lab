@@ -501,9 +501,9 @@
 											<li>
 												<a href={site.to(`research/${topic.slug}/`)}>
 													<span class="tile" data-e1v4-pic data-sky="night">
-														<img src={still(topic.id, 'door')} alt="" width="600" height="750" loading="lazy" decoding="async" />
+														<img src={still(topic.id, 'door')} alt="" width="780" height="975" loading="lazy" decoding="async" />
 													</span>
-													<strong lang="en">{name.head}<span class="nw">{name.end}</span></strong>
+													<strong class="cardname" lang="en">{name.head}<span class="nw">{name.end}</span></strong>
 													<em>{about.head}<span class="nw">{about.end}</span></em>
 												</a>
 											</li>
@@ -518,7 +518,7 @@
 										{#each kinds as k (k.id)}
 											<li>
 												<a href="{site.to('publications/')}#{k.id}">
-													<strong>{t.pubKinds[k.id][lang]}</strong>
+													<strong class="cardname">{t.pubKinds[k.id][lang]}</strong>
 													{#if k.title}
 														<span class="when">{say.latest[lang]} · {k.year}</span>
 														<span class="title" lang="en">{k.title.head}<span class="nw">{k.title.end}</span></span>
@@ -536,7 +536,7 @@
 										{#each repos as r (r.name)}
 											<li>
 												<a href="{site.to('software/')}#{toolId(r.name)}">
-													<strong>{r.name}</strong>
+													<strong class="cardname">{r.name}</strong>
 													<em>{r.about}</em>
 												</a>
 											</li>
@@ -594,7 +594,7 @@
 					<div class="cpanel" id="e1v4-contact">
 						{#each ways as w (w.id)}
 							<a href={site.to(w.path)}>
-								<strong lang="en">{w.name}</strong>
+								<strong class="cardname" lang="en">{w.name}</strong>
 								<span>{w.title[lang]}</span>
 							</a>
 						{/each}
@@ -633,6 +633,8 @@
 		inset: 0 0 auto;
 		z-index: 60;
 		height: var(--head);
+		/* the line stays where it is while one page gives way to the next (style.css) */
+		view-transition-name: e1v4-head;
 		/* the page's own ground, whole: nothing that passes under the head line shows through it */
 		background: var(--bg);
 		border-bottom: 1px dotted var(--rule);
@@ -822,14 +824,6 @@
 		font-size: 16px;
 		font-weight: 560;
 	}
-	.cpanel a:active strong {
-		color: var(--amber);
-	}
-	@media (hover: hover) {
-		.cpanel a:hover strong {
-			color: var(--amber);
-		}
-	}
 	.cpanel span {
 		display: block;
 		margin-top: 3px;
@@ -931,14 +925,6 @@
 		letter-spacing: -0.008em;
 		text-wrap: balance;
 	}
-	.areas a:active strong {
-		color: var(--amber);
-	}
-	@media (hover: hover) {
-		.areas a:hover strong {
-			color: var(--amber);
-		}
-	}
 	.areas em {
 		display: block;
 		margin-top: 5px;
@@ -979,17 +965,6 @@
 		line-height: 1.22;
 		font-weight: 440;
 		letter-spacing: -0.01em;
-		transition: color 0.2s;
-	}
-	.kinds a:active strong,
-	.tools a:active strong {
-		color: var(--amber);
-	}
-	@media (hover: hover) {
-		.kinds a:hover strong,
-		.tools a:hover strong {
-			color: var(--amber);
-		}
 	}
 	.when {
 		display: block;

@@ -6,24 +6,24 @@ export const say = {
 	/** what each place's dots are doing, for those who cannot see the picture */
 	scenes: {
 		probabilistic: {
-			en: 'Over the roof of a building at night, a line drawn from its lit windows runs up to now and at once opens into many possible futures that spread wider with time; the likely ones in the middle glow brightest and closest together, and the unlikely ones further out grow faint.',
-			ko: '밤 건물의 지붕 위로, 불 켜진 창에서 이어진 선이 지금까지 오고 곧바로 여러 갈래의 미래로 퍼지며 갈수록 넓어집니다. 가능성이 큰 가운데 갈래는 가장 밝고 촘촘하며, 바깥 갈래일수록 옅어집니다.'
+			en: 'A building by a river at night under many skies at once: the view is cut into upright strips, and in each the same hour has another weather, a clear night, snow, a storm, a heat wave, fog. The windows come on one after another until the whole building is lit. The skies go on changing, and it stays lit under every one of them.',
+			ko: '강가에 선 밤의 건물 위로 여러 하늘이 한꺼번에 놓여 있습니다. 화면이 세로 조각으로 나뉘고, 같은 시각의 날씨가 조각마다 맑은 밤, 눈, 폭풍, 폭염, 안개로 다릅니다. 창이 하나둘 켜져 건물 전체가 밝아지고, 하늘이 계속 바뀌어도 건물은 그 모든 하늘 아래에서 켜져 있습니다.'
 		},
 		ai: {
 			en: 'A building at night on a wet plaza. Light leaves its lit windows and runs through a network of smaller panes, layer after layer, to the same building once more, drawn in a cold blue light: there the windows of the coming hours come on. Then the building itself follows, floor by floor.',
 			ko: '비에 젖은 광장에 선 밤의 건물. 불 켜진 창에서 나온 빛이 작은 창들로 된 망을 층층이 지나, 차가운 푸른빛으로 그려진 같은 건물에 닿습니다. 그곳에 몇 시간 뒤의 창이 먼저 켜지고, 이어 건물이 한 층씩 그대로 따라 켜집니다.'
 		},
 		exergy: {
-			en: 'Rooftop plant at night; heat leaves a flue, heat pumps and an air handler as red dots that keep rising and fade to grey.',
-			ko: '밤의 옥상 설비. 굴뚝과 히트펌프, 공조기에서 붉은 점으로 나온 열이 오르며 회색으로 빠집니다.'
+			en: 'A roof at night. Heat leaves its flue as a column of glowing red dots, which the wind bends and the night air thins until the glow has gone and only ash drifts on. As the view draws back, the machines beside it, and then the other roofs of the city, turn out to give off the same glow.',
+			ko: '밤의 옥상. 굴뚝에서 나온 열이 붉게 빛나는 점의 기둥으로 솟습니다. 바람에 휘고 밤공기와 섞이면서 빛을 잃고, 끝내 재처럼 바래 흩어집니다. 시야가 물러나면 옆의 설비들과 도시의 다른 지붕들도 같은 빛을 내놓고 있습니다.'
 		},
 		renewable: {
 			en: 'A neighbourhood at night, and the ground under it cut open. From the foot of every house fine pipes run deep into the ground like roots. Cold water goes down them blue and comes back up the colour of embers, and the windows above grow warmer; the houses also pass their heat on to one another just under the ground. Autumn turns to winter, snow settles on the roofs, and the roots still glow.',
 			ko: '밤의 동네와, 그 아래로 잘라 보인 땅속. 집마다 발치에서 가는 관이 뿌리처럼 땅속 깊이 뻗습니다. 푸른 찬물이 내려갔다가 잉걸불 빛으로 데워져 올라오면 위의 창이 따뜻해지고, 집들은 땅 바로 밑으로 서로 열을 나눕니다. 가을이 겨울로 바뀌어 지붕에 눈이 쌓여도 뿌리는 계속 빛납니다.'
 		},
 		environment: {
-			en: 'A low pavilion and a taller building at night. Moving dots draw the wind, their colour and the length of their trails showing its speed: bright and long where it races over the roofs and peels off their edges, dim and short where the air stands still between and behind the buildings and in the lit room. Each gust changes the pattern as it passes.',
-			ko: '밤의 낮은 건물과 높은 건물. 움직이는 점이 바람을 그리고, 점의 색과 꼬리 길이가 바람의 빠르기를 보입니다. 지붕 위를 지나 모서리에서 떨어져 나가는 바람은 밝고 길게, 건물 사이와 뒤, 불 켜진 방처럼 공기가 고인 곳은 어둡고 짧게. 돌풍이 지날 때마다 그 모양이 바뀝니다.'
+			en: 'Someone sits in a lit room at night, behind its glass. The light on the walls comes loose and turns out to be the air of the room: amber where it is warm under the ceiling, blue where the night comes in low at the window. The view draws back to the low building the room is in and a taller one beside it, and moving dots draw the wind: bright and long where it races over the roofs, dim and short where the air stands still.',
+			ko: '밤에 불 켜진 방, 유리 너머에 앉은 사람. 벽에 비친 빛이 풀려나 방 안의 공기가 됩니다. 천장 밑의 따뜻한 공기는 호박색, 창 아래로 들어오는 밤공기는 푸른색입니다. 시야가 물러나면 그 방이 있는 낮은 건물과 옆의 높은 건물이 보이고, 움직이는 점이 바람을 그립니다. 지붕 위를 빠르게 지나는 곳은 밝고 길게, 공기가 고인 곳은 어둡고 짧습니다.'
 		}
 	} satisfies Record<TopicId, Text>,
 	opening: {

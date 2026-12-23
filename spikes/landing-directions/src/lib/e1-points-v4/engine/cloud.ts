@@ -3,8 +3,8 @@
 // One grid cell = one candidate dot. Its colour is the mean colour of that cell of the photograph,
 // its distance comes from the depth grid. The dots stay where they are; only the camera moves.
 // Very dark cells (night sky, black water) keep a thin sprinkle so the dark still has a grain.
-// Cells inside a window keep every dot and remember which window they belong to, so a scene can
-// switch its windows on and off.
+// Cells inside a window keep every dot, and an unlit window holds the light of a lit one, so that a scene can
+// switch its windows on.
 
 /** Plate height ÷ distance at the place's own viewpoint. */
 export const LENS_K = 0.6;
@@ -22,9 +22,6 @@ export type Win = {
 	v1: number;
 	/** how the photograph shows it */
 	lit: boolean;
-	/** two numbers the scene's window program reads (offset · period, or layer · wave bits) */
-	a: number;
-	b: number;
 };
 
 export type CloudSpec = {
@@ -34,8 +31,6 @@ export type CloudSpec = {
 	density: number;
 	/** share of the dark cells that keep a dot */
 	dark: number;
-	/** share of the sky and the darkest cells that keep a dot (a place whose film moves through its dark keeps more) */
-	night?: number;
 	seed: number;
 	windows?: Win[];
 	/** 0 for most dots; 1–3 name regions a scene dims while its dots work there */
@@ -59,14 +54,9 @@ export type Cloud = {
 	pos: Float32Array;
 	uvr: Float32Array;
 	col: Uint8Array;
+	/** the window a dot belongs to (-1: none), and its zone */
 	aux: Float32Array;
 	zRange: [number, number];
-	aspect: number;
-	horizon: number;
-	/** distance of the plate at a point of the picture */
-	zAt: (u: number, v: number) => number;
-	/** where a point of the picture stands in the place's space */
-	at: (u: number, v: number, z?: number) => [number, number, number];
 };
 
 export function mulberry32(seed: number) {
@@ -152,8 +142,6 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 		const inv = (depth.data[o] * 256 + depth.data[o + 1]) / 65535, z = Math.min(Z_FAR, Z_UNIT / Math.max(inv, 1e-4));
 		return spec.level ? spec.level(pu0 + ((i + 0.5) / w) * pw, pv0 + ((j + 0.5) / h) * ph, z) : z;
 	};
-	const zAt = (u: number, v: number) => zCell(Math.floor(((u - pu0) / pw) * w), Math.floor(((v - pv0) / ph) * h));
-	const at = (u: number, v: number, z = zAt(u, v)): [number, number, number] => [(u - 0.5) * aspect * LENS_K * z, -(v - horizon) * LENS_K * z, z];
 
 	// which window a cell belongs to
 	const wins = spec.windows ?? [];
@@ -171,7 +159,7 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 	const pos = new Float32Array(n * 4);
 	const uvr = new Float32Array(n * 4);
 	const col = new Uint8Array(n * 4);
-	const aux = new Float32Array(n * 4);
+	const aux = new Float32Array(n * 2);
 	let zMin = Infinity, zMax = 0;
 
 	let k = 0;
@@ -194,7 +182,7 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 			// Dark cells keep a thin sprinkle; the share falls smoothly with brightness so no edge shows
 			// where it changes. The open sky keeps least of all: it is the quiet part of every place.
 			const sky = (z0 >= Z_FAR - 0.01 && lum < 0.2) || (spec.far !== undefined && z0 > spec.far[0] && lum < (b > r * 1.12 ? spec.far[1] : (spec.far[2] ?? spec.far[1])));
-			const keep = id >= 0 ? 1 : sky ? (spec.night ?? 0.04) : (lum < 0.02 ? Math.max(0.1, spec.night ?? 0) : spec.dark + (1 - spec.dark) * smooth(0.02, 0.13, lum)) * spec.density;
+			const keep = id >= 0 ? 1 : sky ? 0.04 : (lum < 0.02 ? 0.1 : spec.dark + (1 - spec.dark) * smooth(0.02, 0.13, lum)) * spec.density;
 			// the plate has no top edge: its sky thins out toward it
 			if (rand() > keep * smooth(0, 0.09, pv0 + ((j + 0.5) / h) * ph)) continue;
 
@@ -220,10 +208,8 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 			col[k * 4 + 1] = g;
 			col[k * 4 + 2] = b;
 			col[k * 4 + 3] = id >= 0 ? (wins[id].lit ? 255 : 0) : lum > 0.55 ? 255 : 0;
-			aux[k * 4] = id;
-			aux[k * 4 + 1] = spec.zone ? spec.zone(u, v) : 0;
-			aux[k * 4 + 2] = id >= 0 ? wins[id].a : 0;
-			aux[k * 4 + 3] = id >= 0 ? wins[id].b : 0;
+			aux[k * 2] = id;
+			aux[k * 2 + 1] = spec.zone ? spec.zone(u, v) : 0;
 			if (z < zMin) zMin = z;
 			if (z > zMax) zMax = z;
 			k++;
@@ -248,14 +234,9 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 		order.set(rest, some.length);
 		lead = some.length;
 	}
-	const take = <T extends Float32Array | Uint8Array>(src: T, out: T) => {
-		for (let i = 0; i < k; i++) {
-			const s = order[i] * 4, d = i * 4;
-			out[d] = src[s];
-			out[d + 1] = src[s + 1];
-			out[d + 2] = src[s + 2];
-			out[d + 3] = src[s + 3];
-		}
+	/** the first k of them in that order, n numbers each */
+	const take = <T extends Float32Array | Uint8Array>(src: T, out: T, n = 4) => {
+		for (let i = 0; i < k; i++) for (let c = 0; c < n; c++) out[i * n + c] = src[order[i] * n + c];
 		return out;
 	};
 	return {
@@ -264,11 +245,7 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 		pos: take(pos, new Float32Array(k * 4)),
 		uvr: take(uvr, new Float32Array(k * 4)),
 		col: take(col, new Uint8Array(k * 4)),
-		aux: take(aux, new Float32Array(k * 4)),
-		zRange: [zMin, Math.min(zMax, 12)],
-		aspect,
-		horizon,
-		zAt,
-		at
+		aux: take(aux, new Float32Array(k * 2), 2),
+		zRange: [zMin, Math.min(zMax, 12)]
 	};
 }

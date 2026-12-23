@@ -27,7 +27,7 @@
 <footer>
 	<div class="wrap grid">
 		<div class="lab">
-			<a class="mark" href={site.to()} aria-label={t.home[lang]}><Wordmark size="l" /></a>
+			<a class="mark reach" href={site.to()} aria-label={t.home[lang]}><Wordmark size="l" /></a>
 			<!-- lines break only between the parts of a name or an address, never inside one -->
 			{#if lang === 'en'}
 				<p>{#each contact.placeParts as part, i (part)}{i ? ' ' : ''}<span class="unit">{part}</span>{/each}</p>
@@ -67,7 +67,7 @@
 				{#if l === lang}
 					<b aria-current="true">{l === 'ko' ? '한국어' : 'English'}</b>
 				{:else}
-					<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l}>{l === 'ko' ? '한국어' : 'English'}</a>
+					<a class="reach" href={addressOf(l, site.path) + site.search} hreflang={l} lang={l}>{l === 'ko' ? '한국어' : 'English'}</a>
 				{/if}
 			{/each}
 		</p>
@@ -179,7 +179,7 @@
 		}
 		li a,
 		.name {
-			padding-block: 9px;
+			padding-block: 10.5px;
 		}
 	}
 </style>

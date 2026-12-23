@@ -206,6 +206,41 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 		text-decoration-color: var(--amber);
 	}
 }
+/* a finger needs more room than one line of text has: on a touch screen a link that stands alone takes the presses a
+   little above and below it as well (44px in all) */
+@media (pointer: coarse) {
+	.e1v4 .link,
+	.e1v4 .reach {
+		position: relative;
+	}
+	.e1v4 .link::after,
+	.e1v4 .reach::after {
+		content: '';
+		position: absolute;
+		inset: -11px 0;
+	}
+}
+/* the name on a link that is a whole card (a door, a cell of a panel): the card tells that it is one, so its name rests
+   bare; under the pointer it turns as the other links do, letters and line */
+.e1v4 a .cardname {
+	text-decoration: underline;
+	text-decoration-color: transparent;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
+	transition:
+		color 0.2s,
+		text-decoration-color 0.2s;
+}
+.e1v4 a:active .cardname {
+	color: var(--amber);
+	text-decoration-color: var(--amber);
+}
+@media (hover: hover) {
+	.e1v4 a:hover .cardname {
+		color: var(--amber);
+		text-decoration-color: var(--amber);
+	}
+}
 .e1v4 .btn {
 	display: inline-flex;
 	align-items: center;
@@ -299,7 +334,10 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	}
 }
 
-/* ---- from a door to the head of its page ---- */
+/* ---- from a door to the head of its page ----
+   The door's picture and the head's stand in one frame that grows from the one to the other: each fills it and is cut
+   by it (without the cut they would lie over each other as two sheets of two shapes). The head line keeps its place
+   over them. */
 :root:has(.e1v4)::view-transition-old(root),
 :root:has(.e1v4)::view-transition-new(root) {
 	animation-duration: 0.32s;
@@ -312,7 +350,12 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 :root:has(.e1v4)::view-transition-new(e1v4-scene) {
 	height: 100%;
 	object-fit: cover;
+	overflow: clip;
 	animation-duration: 0.62s;
+}
+:root:has(.e1v4)::view-transition-old(e1v4-head),
+:root:has(.e1v4)::view-transition-new(e1v4-head) {
+	animation-duration: 0.32s;
 }
 @media (prefers-reduced-motion: reduce) {
 	:root:has(.e1v4)::view-transition-group(*),

@@ -293,11 +293,11 @@ vec3 toneOf(float t, float white) {
 	vec3 c = mix(vec3(0.24, 0.56, 1.0), vec3(1.0, 0.52, 0.16), smoothstep(-0.55, 0.55, t));
 	return mix(c, vec3(1.0, 0.86, 0.76), white * exp(-t * t * 9.0));
 }
-// the words stand in the ground: it goes quiet around them, further off than they reach, and sooner than they come in
+// the words stand in the ground: it goes quiet under all of them and a way around them, sooner than they come in
 float quiet(vec2 p) {
-	vec2 d = (p - uText.xy) / (uText.zw + vec2(150.0, 120.0));
+	vec2 d = max(abs(p - uText.xy) - uText.zw, 0.0) / vec2(170.0, 130.0);
 	float a = 1.0 - uTextA;
-	return 1.0 - 0.93 * (1.0 - a * a * a) * (1.0 - smoothstep(0.42, 1.25, length(d)));
+	return 1.0 - 0.94 * (1.0 - a * a * a) * (1.0 - smoothstep(0.0, 1.0, length(d)));
 }
 `;
 

@@ -1,11 +1,9 @@
 // GLSL ES 3.00. Screen space is CSS px inside the view being drawn, top-left origin; colours stay
 // sRGB end to end.
 //
-// Two kinds of dots share one camera and one lens. The dots of a place (a photograph and its depth)
-// never move: only the camera does. The working dots travel along lanes (cubic Béziers) on a clock
-// of their own: samples that fall and stay, packets that cross between windows, heat that rises and
-// fades to grey, water in pipes. The air of the last place is a third kind: its dots follow ways
-// computed beforehand through a changing field and kept in a texture (air.ts).
+// Every kind of dot shares one camera and one lens (`common`). The dots of a place (a photograph and its depth: the
+// program below) never move by themselves: only the camera does. What happens in the places has programs of its own:
+// skies.ts, building.ts, mind.ts, plume.ts, earth.ts, air.ts.
 //
 // Blending is premultiplied "over" with the alpha written as a·(1 − add): add = 0 lays dots like
 // paint (the photograph), add near 1 adds them like light. The canvas is opaque, so the written alpha
@@ -152,11 +150,10 @@ void cull() {
 
 export const cloudVert = /* glsl */ `#version 300 es
 precision highp float;
-precision highp sampler2D;
 layout(location = 0) in vec4 aPos;   // xyz in the place's camera space, w = cover scale
 layout(location = 1) in vec4 aUvr;   // u, v, random, size factor
 layout(location = 2) in vec4 aCol;   // rgb, lit flag
-layout(location = 3) in vec4 aAux;   // window id (-1: none), zone, two window numbers
+layout(location = 3) in vec2 aAux;   // window id (-1: none), zone
 
 uniform vec2 uZ;          // near, far of this place
 uniform float uDot;       // focused dot diameter at the place's viewpoint (CSS px)
@@ -166,13 +163,7 @@ uniform float uMorph;     // 0 = photograph (cells), 1 = dots
 uniform float uGain;
 uniform float uAlpha;
 uniform float uEdge;      // fade toward the rim of the plate (the photograph has none)
-uniform int uMode;        // what the windows do: 0 stay, 1 flicker, 2 pass signals
-uniform float uWork;      // the working clock (s)
-uniform float uWorkA;     // how far the work has taken over (0..1)
 uniform vec3 uZone;       // dimming of zones 1, 2, 3
-uniform vec3 uCut;        // brightness below .x fades toward .z, full from .y up
-uniform sampler2D uFilm;  // a film of the place: its frame at the plate's u, v gives the dot its colour
-uniform float uFilmA;     // 0 the photograph's colours · 1 the film's
 uniform vec4 uSpin;       // a turn about an upright axis: cos, sin, z of the axis · 1 where there is one
 uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sinks
 uniform vec4 uHearth;     // the amber lights: how bright over the front of the warmth, and under it · y of that front · how far zone 1 has sunk away
@@ -184,8 +175,6 @@ uniform vec4 uSeat;       // a round part of it keeps the finer grain whatever t
 uniform float uClose;     // the eye has gone up to a part of the place: what lies right before it goes dim (1: it is there)
 uniform vec4 uHide;       // a building before the others hides them from an eye that has left the photographer's place: x of its right end, y of its foot and of its roof, z (0: none)
 ${common}
-
-const float WAVE = 2.6;   // a wave of signals starts every WAVE seconds, four waves in a cycle
 
 void main() {
 	vec3 q = aPos.xyz;
@@ -209,9 +198,7 @@ void main() {
 	vec2 scr = toScreen(q);
 	if (scr.x < -70.0 || scr.x > uRes.x + 70.0 || scr.y < -70.0 || scr.y > uRes.y + 70.0) { cull(); return; }
 
-	// a place may carry a film: its frame takes over the colour of the dots
 	vec3 tint = aCol.rgb;
-	if (uFilmA > 0.0) tint = mix(tint, texture(uFilm, aUvr.xy).rgb, uFilmA);
 	float lum = dot(tint, vec3(0.2126, 0.7152, 0.0722));
 
 	// photograph -> dots: far cells shrink first, near ones last
@@ -226,50 +213,16 @@ void main() {
 	float a = thin(energy, aUvr.z);
 	if (a <= 0.001) { cull(); return; }
 
-	// windows: a lit one is drawn as photographed, an unlit one holds the light of a lit neighbour
+	// windows: a lit one is drawn as photographed, an unlit one keeps a little of the light it could have
 	float shine = 1.0;
 	float mask = smoothstep(0.1, 0.32, lum);
 	if (aAux.x >= 0.0) {
-		float was = aCol.a;
-		float state = was;
-		float flash = 0.0;
-		if (uMode == 1) {
-			float tk = (uWork - aAux.z) / aAux.w;
-			if (tk >= 0.0) {
-				float k = floor(tk);
-				float f = (tk - k) * aAux.w;
-				float cur = step(0.56, hash(vec2(aAux.x, k)));
-				float prev = k < 0.5 ? was : step(0.56, hash(vec2(aAux.x, k - 1.0)));
-				state = mix(prev, cur, smoothstep(0.0, 0.3, f));
-				flash = exp(-f / 0.16);
-			}
-		} else if (uMode == 2) {
-			// aAux.z: when a wave reaches this window (s after the wave starts) · aAux.w: which of the
-			// four waves it takes part in · the region says what the window is: 1 a source, 2 a node of
-			// the net (dark until a signal arrives), 3 a window that answers
-			int bits = int(aAux.w + 0.5);
-			float cycle = 4.0 * WAVE;
-			float newest = 1e3;
-			float on = 0.0;
-			for (int k = 0; k < 4; k++) {
-				float f = mod(uWork - float(k) * WAVE - aAux.z, cycle);
-				float hit = float((bits >> k) & 1);
-				flash += hit * exp(-f / 0.55);
-				if (f < newest) { newest = f; on = hit; }
-			}
-			float role = aAux.y;
-			state = role > 2.5 ? mix(0.16, 1.0, on) : role > 1.5 ? 0.2 : 0.7;
-			flash *= role > 2.5 ? 0.4 : role > 1.5 ? 1.5 : 0.7;
-		}
-		state = mix(was, state, uWorkA);
-		shine = mix(0.07, 1.0, state) + flash * uWorkA * 0.9;
-		shine = min(shine, 1.6);
+		shine = mix(0.07, 1.0, aCol.a);
 		mask = 1.0;
 	} else {
 		// a few lit dots breathe; nothing else moves
 		shine = aCol.a > 0.5 ? 0.88 + 0.12 * sin(uTime * (0.7 + aUvr.z * 1.6) + aUvr.z * 50.0) : 1.0;
 	}
-	if (aAux.x < 0.0) shine *= mix(uCut.z, 1.0, smoothstep(uCut.x, uCut.y, lum));
 	float glow = aPos.x < -1.5 ? uGlow.x : aPos.x < 0.0 ? uGlow.y : aPos.x < 1.5 ? uGlow.z : uGlow.w;
 	shine *= mix(1.0, glow * mix(uHearth.y, uHearth.x, smoothstep(-0.16, 0.16, aPos.y - uHearth.z)), smoothstep(0.12, 0.34, lum) * smoothstep(-0.02, 0.08, tint.r - tint.b));
 	float zone = aAux.y;
@@ -288,68 +241,6 @@ void main() {
 		col = mix(col, vec3(1.0, 0.15, 0.07) * (0.10 + 1.5 * lum), min(k, 0.94));
 	}
 	finish(scr, size, mix(0.0, soft, m), col, a, mask);
-}
-`;
-
-export const flowVert = /* glsl */ `#version 300 es
-precision highp float;
-layout(location = 0) in vec3 aP0;
-layout(location = 1) in vec3 aP1;
-layout(location = 2) in vec3 aP2;
-layout(location = 3) in vec3 aP3;
-layout(location = 4) in vec4 aT;     // start, duration, period, kind (0 loop · 1 once and stay · 2 stay put · 3 loop, slow at first ·
-                                     // 6 a loop that starts at its start: one piece of a longer path, +0.1 it fades in, +0.2 it fades out)
-layout(location = 5) in vec4 aK;     // random, world diameter, wobble (none for kind 6), colour curve
-layout(location = 6) in vec4 aColA;
-layout(location = 7) in vec4 aColB;
-
-uniform float uWork;
-uniform float uFlowA;
-uniform float uSizeK;
-${common}
-
-void main() {
-	if (uFlowA <= 0.001) { cull(); return; }
-	float s;
-	float vis = 1.0;
-	if (aT.w > 5.5) {
-		if (uWork < aT.x) { cull(); return; }
-		s = fract((uWork - aT.x) / aT.z) * aT.z / aT.y;
-		if (s > 1.0) { cull(); return; }
-		float ends = floor((aT.w - 6.0) * 10.0 + 0.5);
-		if (mod(ends, 2.0) > 0.5) vis *= smoothstep(0.0, 0.3, s);
-		if (ends > 1.5) vis *= 1.0 - smoothstep(0.6, 1.0, s);
-	} else if (aT.w < 0.5 || aT.w > 2.5) {
-		s = fract((uWork - aT.x) / aT.z) * aT.z / aT.y;
-		if (s > 1.0) { cull(); return; }
-		vis = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.9, 1.0, s));
-	} else if (aT.w < 1.5) {
-		if (uWork < aT.x) { cull(); return; }
-		s = clamp((uWork - aT.x) / aT.y, 0.0, 1.0);
-		vis = smoothstep(0.0, 0.08, s);
-	} else {
-		s = 1.0;
-	}
-	// falling things start slowly and settle; flowing things keep their pace
-	float e = aT.w > 5.5 ? s : aT.w > 0.5 && aT.w < 1.5 ? s * s * (3.0 - 2.0 * s) : aT.w > 2.5 ? pow(s, 1.8) : s;
-	float v = 1.0 - e;
-	vec3 p = v * v * v * aP0 + 3.0 * v * v * e * aP1 + 3.0 * v * e * e * aP2 + e * e * e * aP3;
-	float wob = aT.w > 5.5 ? 0.0 : aK.z * (aT.w > 1.5 && aT.w < 2.5 ? 1.0 : s);
-	p += wob * vec3(sin(aK.x * 40.0 + uTime * 0.9 + s * 9.0), cos(aK.x * 23.0 + uTime * 0.7 + s * 7.0), 0.0);
-
-	vec3 q = p - uCam;
-	if (q.z < 0.06) { cull(); return; }
-	vec2 scr = toScreen(q);
-	if (scr.x < -70.0 || scr.x > uRes.x + 70.0 || scr.y < -70.0 || scr.y > uRes.y + 70.0) { cull(); return; }
-
-	float core = max(aK.y * uSizeK * uF / q.z, 0.9);
-	float energy, soft;
-	float size = lens(core, q.z, energy, soft);
-	float a = thin(energy, fract(aK.x * 7.31));
-	if (a <= 0.001) { cull(); return; }
-	float c = pow(s, aK.w);
-	vec4 col = mix(aColA, aColB, c);
-	finish(scr, size, soft, col.rgb, a * col.a * vis * uFlowA, 0.75);
 }
 `;
 
