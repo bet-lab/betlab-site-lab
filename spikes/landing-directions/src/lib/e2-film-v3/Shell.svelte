@@ -9,7 +9,7 @@
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
-	import { addressOf, read, setSite } from './context.js';
+	import { read, setSite, withTrials } from './context.js';
 	import { say } from './copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -47,7 +47,7 @@
 		get search() {
 			return search;
 		},
-		to: (path = '') => addressOf(at.lang, path)
+		to: (path = '') => withTrials(at.lang, path, search)
 	});
 
 	// A link to another part of the page already open (a kind of papers, a tool, the skip link) is a

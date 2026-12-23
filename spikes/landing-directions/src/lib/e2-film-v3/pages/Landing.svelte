@@ -131,24 +131,35 @@
 		const onPhone = () => (upright = phone.matches);
 		phone.addEventListener('change', onPhone);
 		let raf = 0;
-		// The film when last measured: px of scrolling it takes, how much of that is done (0–1), and px past its end.
+		/** the line of the page the reader is at, and how far down the window it stands: the smallest thing a third of the way down */
+		const lineAt = () => {
+			const all = [0.5, 0.25, 0.75].flatMap((x) => document.elementFromPoint(innerWidth * x, innerHeight / 3) ?? []);
+			const [line] = all.map((el) => ({ el, box: el.getBoundingClientRect() })).sort((a, b) => a.box.height - b.box.height);
+			return line && { el: line.el, y: line.box.top };
+		};
+		// The film when last measured: px of scrolling it takes and how much of that is done (0–1); how much of its last
+		// frame has then gone up (0–1); and, once it is all gone, the reader's line.
 		let long = 0;
 		let done = 0;
-		let past = 0;
+		let gone = 0;
+		let line: ReturnType<typeof lineAt>;
 		const set = () => {
 			raf = 0;
 			if (!track || !stage) return;
-			const now = calm ? track.offsetHeight : LEN * stage.offsetHeight;
+			const all = track.offsetHeight;
+			const now = calm ? all : LEN * stage.offsetHeight;
 			let top = track.getBoundingClientRect().top;
 			// In a window of another height (a phone folded, opened or turned) the film takes more scrolling or less: the
-			// reader stays where they were in it, or as far below it, and not half-way into another frame.
+			// reader stays where they were in it, or at the line they were at below it, and not half-way into another frame.
 			if (long && now && Math.abs(now - long) > 0.5 && top < 0 && still.matches === calm) {
-				scrollBy({ top: top + (past > 0 ? now + past : done * now), behavior: 'instant' });
+				const by = line?.el.isConnected ? line.el.getBoundingClientRect().top - line.y : top + done * now + gone * (all - now);
+				scrollBy({ top: by, behavior: 'instant' });
 				top = track.getBoundingClientRect().top;
 			}
 			long = now;
-			done = Math.min(1, Math.max(0, -top / Math.max(now, 1)));
-			past = Math.max(0, -top - now);
+			done = unit(-top / Math.max(now, 1));
+			gone = unit((-top - now) / Math.max(all - now, 1));
+			line = -top >= all ? lineAt() : undefined;
 			p = Math.min(LEN, Math.max(0, -top / Math.max(stage.offsetHeight, 1)));
 			// Not while the page already has the new shape and the film does not know it yet.
 			if (still.matches === calm) locate();
@@ -829,8 +840,9 @@
 		}
 	}
 	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
+		/* (until the line's own height is read: its shade, its hairline and a chart, and the space under it) */
 		:global(:root[data-e2-panel='r']) .scene:not(.first) .low {
-			bottom: calc(var(--lying, 96px) + 10px);
+			bottom: calc(var(--lying, calc(51px + clamp(14px, 2.4vh, 24px))) + 10px);
 		}
 		/* (a line with no chart in it is as high as one with a chart, so the areas' names stand at one height) */
 		:global(:root[data-e2-panel='r'] .scene:not(.first) .line .strip.short) {
@@ -865,6 +877,9 @@
 		.line {
 			padding: 28px 0 10px;
 			background: linear-gradient(to top, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 55%, rgb(11 15 19 / 0));
+		}
+		:global(:root[data-e2-panel='r']) .scene:not(.first) .low {
+			bottom: calc(var(--lying, 61px) + 10px);
 		}
 	}
 

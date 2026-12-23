@@ -12,8 +12,9 @@
 //   h  veil and short: a slate so thin the picture reads through it whole, the words in their short form
 //   i  one line: the panel laid along the picture's foot in one line, its words short, on a shade that
 //      fades up into the picture
-//   r  by the window: g where it is wide (1200 px up), i where it is not (an unfolded phone, a small tablet,
-//      a phone on its side), and under the picture on a window held upright, its words short throughout
+//   r  by the window: g where it is wide (1200 px up), i where it is not (an unfolded phone, a tablet held
+//      upright past 900 px, a phone on its side), and under the picture on a window held upright that is no
+//      wider than 900 px, its words short throughout
 import { MediaQuery } from 'svelte/reactivity';
 import type { Reading } from './film/types.js';
 

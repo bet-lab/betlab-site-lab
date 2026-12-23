@@ -845,6 +845,12 @@
 	:global(:root[data-e2-panel='r']) .strip.short.unlined {
 		grid-template-columns: auto minmax(0, 1fr);
 	}
+	/* (a phone on its side has no room for a chart, so there the values stand at the right edge of every frame) */
+	@media (max-height: 520px) and (orientation: landscape) {
+		:global(:root[data-e2-panel='r']) .strip.short {
+			grid-template-columns: auto minmax(0, 1fr);
+		}
+	}
 
 	/* e — folded: the title, its first value under it, and a plus that turns to a minus; pressed, the value
 	   folds away and the chart and the rows open under the title. */

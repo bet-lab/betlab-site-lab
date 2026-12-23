@@ -142,7 +142,7 @@
 			<div class="sec-head">
 				<h2 class="t-sec">{t.inThisArea[lang]}</h2>
 				{#if papers.length > 6}
-					<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
+					<a class="link" href={site.to(`publications/?area=${topic.slug}`)}>{t.allInArea[lang]}</a>
 				{/if}
 			</div>
 			<ul class="rows">
@@ -434,8 +434,13 @@
 		}
 	}
 	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
+		/* (until the line's own height is read: its shade, its hairline and a chart, and the space under it) */
 		:global(:root[data-e2-panel='r']) .head .low {
-			bottom: calc(var(--lying, 96px) + 10px);
+			bottom: calc(var(--lying, calc(51px + clamp(14px, 2.4vh, 24px))) + 10px);
+		}
+		/* (a line with no chart in it is as high as one with a chart, so the areas' names stand at one height) */
+		:global(:root[data-e2-panel='r']) .head .line :global(.strip.short) {
+			min-height: 33px;
 		}
 	}
 	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */
@@ -443,6 +448,9 @@
 		.line {
 			padding: 28px 0 10px;
 			background: linear-gradient(to top, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 55%, rgb(11 15 19 / 0));
+		}
+		:global(:root[data-e2-panel='r']) .head .low {
+			bottom: calc(var(--lying, 61px) + 10px);
 		}
 	}
 	/* (every research area has a reading: the band is given up from the first paint) */
