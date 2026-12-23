@@ -125,9 +125,11 @@ export function lookTests(engine) {
 			const page = await go('?v=studies&s=e1-points');
 			const name = (await page.locator('[data-study-panel] h2').innerText()).replace(/\s+/g, ' ').replace(/^E1 ?/, '');
 			await go('?v=library', page);
-			const own = (await tiles(page)).filter((id) => id.startsWith('e1-points:'));
+			const all = await tiles(page);
+			const own = all.filter((id) => id.startsWith('e1-points:'));
 			const named = await found(page, name);
 			assert.ok(own.length > 1 && own.every((id) => named.includes(id)), `${name}: ${named}`);
+			assert.ok(named.length < all.length / 2, `${name}: ${named.length} of ${all.length}`);
 		});
 
 		it('찾기: of two words both are there, in whatever order', async ({ go }) => {
@@ -245,6 +247,9 @@ export function lookTests(engine) {
 				await page.keyboard.type('입자');
 				await until('the new text is', async () => (await at(page, 'q')) === '입자');
 				await find(page, what).fill('');
+				// (what the field is told when the window goes behind another: it is still the one the keyboard is in)
+				await find(page, what).evaluate((x) => x.dispatchEvent(new FocusEvent('focusout', { bubbles: true })) && new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+				assert.ok(await find(page, what).isVisible(), what);
 				await page.getByRole('tab', { name: new RegExp(`^${what}`) }).focus();
 				await find(page, what).waitFor({ state: 'detached' });
 			}
@@ -353,6 +358,7 @@ export function lookTests(engine) {
 			await page.locator('[data-note-host] [data-handle]').waitFor();
 			assert.ok((await words(page.locator('[data-note-host]'))).includes(said));
 			await go('?v=library&g=study&sel=e2-film:1', page);
+			await page.locator('[data-group-head]').first().waitFor();
 			const heads = await Promise.all((await page.locator('[data-group-head]').all()).map(words));
 			assert.ok(heads.some((x) => x.startsWith(said)), heads.join('\n'));
 		});
@@ -392,30 +398,41 @@ export function lookTests(engine) {
 			assert.deepEqual(await small(page), [], '브랜드');
 		});
 
-		it('글자: the number of an element is in one line within its picture, and the days of a round within their cell', async ({ go }) => {
-			/** What goes on in a second line, or past the end of its place. */
-			const over = (page) =>
+		it('글자: the number of an element and the days of a round are in one line within their place, with nothing over them', async ({ go, server }) => {
+			await put(server, 'e2-film-v2:10', { note: '메모' });
+			/** How many there are in sight, and those that are missing, go on in a second line or past the end, or are under the mark of a note. */
+			const written = (page) =>
 				page.evaluate(() => {
-					const right = (x) => x.getBoundingClientRect().right;
-					const numbers = [...document.querySelectorAll('[data-tile]')].map((t) => [t, [...t.querySelectorAll(':scope > span')].find((x) => /-\d+$/.test(x.textContent.trim()))]);
-					const rounds = [...document.querySelectorAll('[data-round]')].map((r) => [r, [...r.children].findLast((x) => x.textContent.trim())]);
-					return [...numbers, ...rounds].filter(([place, x]) => x && (x.getBoundingClientRect().height > 18 || right(x) > right(place) + 0.5)).map(([, x]) => x.textContent.trim());
+					const box = (x) => x.getBoundingClientRect();
+					const seen = (what) => [...document.querySelectorAll(what)].filter((x) => x.checkVisibility());
+					const numbers = seen('[data-tile]').map((t) => [t, t.querySelector('[data-number]'), t.querySelector('[data-noted]')]);
+					const rounds = seen('[data-round]').flatMap((r) => (r.querySelector('b') ? [[r, r.querySelector('b + span')]] : []));
+					const wrong = ([place, x, note]) => {
+						if (!x?.textContent.trim() || getComputedStyle(x).fontSize !== '12px') return true;
+						const [at, over] = [box(x), note && box(note)];
+						return at.height > 18 || at.right > box(place).right + 0.5 || (!!over && over.left < at.right && over.top < at.bottom && over.bottom > at.top);
+					};
+					return { numbers: numbers.length, rounds: rounds.length, noted: seen('[data-tile] [data-noted]').length, wrong: [...numbers, ...rounds].filter(wrong).map(([place, x]) => (x ?? place).textContent.trim()) };
 				});
 			const page = await go('?v=studies');
-			for (const [width, height] of [[1440, 900], [1180, 820], [870, 810], [390, 844], [360, 740]]) {
+			for (const [width, height] of [[1440, 900], [1180, 820], [870, 810], [390, 844], [360, 780]]) {
 				await page.setViewportSize({ width, height });
 				await go('?v=studies', page);
 				await page.locator('[data-round]').first().waitFor();
-				assert.deepEqual(await over(page), [], `시안, ${width}`);
+				const studies = await written(page);
+				assert.deepEqual(studies.wrong, [], `시안, ${width}`);
+				assert.ok(studies.rounds > 5, `${studies.rounds} rounds, ${width}`);
 				await go('?v=triage&sel=e2-film-v2:10', page);
-				await page.locator('[data-note-host] [data-handle]').waitFor();
-				assert.deepEqual(await over(page), [], `하나씩, ${width}`);
+				await page.locator('[aria-label="이웃 요소"] [data-noted]').waitFor();
+				const strip = await written(page);
+				assert.deepEqual(strip.wrong, [], `하나씩, ${width}`);
+				assert.ok(strip.numbers > 5 && strip.noted === 1, `${strip.numbers} numbers, ${width}`);
 			}
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await go('?v=library&g=study&sel=e2-film-v2:8', page);
 			await tile(page, 'e2-film-v2:10').click({ modifiers: ['Shift'] });
-			await page.locator('aside [data-tile="e2-film-v2:10"]').waitFor();
-			assert.deepEqual(await over(page), [], '여러 개');
+			await page.locator('aside [data-tile="e2-film-v2:10"] [data-noted]').waitFor();
+			assert.deepEqual((await written(page)).wrong, [], '여러 개');
 		});
 
 		// --- The panel beside the elements ---
@@ -618,20 +635,20 @@ export function lookTests(engine) {
 			}
 		});
 
-		it('an arrow with Alt or Command is the browser’s, wherever one alone moves something', async ({ go }) => {
+		it('an arrow with Alt, Ctrl or Command is the browser’s, wherever one alone moves something', async ({ go }) => {
 			const page = await go(REFS);
 			await page.route('**/refs/taste/**', (r) =>
 				r.request().url().endsWith('index.json')
 					? r.fulfill({ json: { canvases: ['one', 'two'].map((slug) => ({ slug, title: slug, source: '', feels: '', dir: slug, values: [], pieces: [], updated: '' })) } })
 					: r.fulfill({ contentType: 'text/html', body: '' })
 			);
-			/** Which of the presses of `key` there the page takes: alone, with Alt, with Command. */
+			/** Which of the presses of `key` there the page takes: alone, with Alt, with Ctrl, with Command. */
 			const taken = (there, key) =>
 				there.evaluate((x, key) => {
 					x.focus();
-					return [{}, { altKey: true }, { metaKey: true }].map((held) => !x.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true, ...held })));
+					return [{}, { altKey: true }, { ctrlKey: true }, { metaKey: true }].map((held) => !x.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true, ...held })));
 				}, key);
-			const alone = [true, false, false];
+			const alone = [true, false, false, false];
 			const stills = page.getByRole('group', { name: /(녹화와 화면|스크롤 화면)$/ }).getByRole('button');
 			assert.deepEqual(await taken(stills.first(), 'ArrowRight'), alone, 'stills');
 			assert.deepEqual(await taken(page.locator('[data-ref][aria-current="true"]'), 'ArrowDown'), alone, 'sites');
@@ -640,6 +657,20 @@ export function lookTests(engine) {
 			await go('?v=library&sel=e1-points:1', page);
 			await tile(page, 'e1-points:1').dblclick();
 			assert.deepEqual(await taken(viewer(page).getByRole('slider').first(), 'ArrowRight'), alone, 'the place in a study');
+			await go('?v=library&sel=e1-points:1', page);
+			assert.deepEqual(await taken(tile(page, 'e1-points:1'), 'ArrowRight'), alone, 'elements');
+			assert.deepEqual(await taken(page.getByRole('slider', { name: '썸네일 크기' }), 'ArrowRight'), alone, 'the size of the pictures');
+			assert.deepEqual(await taken(page.locator('[data-note-host]').getByRole('radio').first(), 'ArrowRight'), alone, 'buckets');
+			assert.deepEqual(await taken(page.getByRole('radio', { name: /^격자/ }), 'ArrowRight'), alone, 'the view');
+			// Alt with ↓ opens a choice.
+			assert.deepEqual(await taken(page.getByRole('combobox', { name: '묶기' }), 'ArrowDown'), [true, true, true, true], 'a choice');
+			// Pressed, on a tab the mouse has chosen: it stays the one that is open.
+			await go('?v=compare', page);
+			await page.getByRole('tab', { name: /^요소/ }).click();
+			await page.keyboard.press('Alt+ArrowLeft');
+			await page.keyboard.press('Control+ArrowRight');
+			assert.equal(await page.getByRole('tab', { name: /^요소/ }).getAttribute('aria-selected'), 'true');
+			assert.deepEqual(await taken(page.getByRole('tab', { name: /^요소/ }), 'ArrowLeft'), alone, 'tabs');
 		});
 
 		it('참고: a key does nothing until the marks have been read', async ({ context, server }) => {

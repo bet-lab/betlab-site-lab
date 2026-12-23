@@ -87,11 +87,20 @@
 	const inSide = (t: EventTarget | null) => t instanceof Node && !!side?.contains(t);
 	const unfocused = (t: EventTarget | null) => t === document.body || t === document.documentElement || t === document;
 
+	// An arrow pressed with Alt, Ctrl or Command is the browser's (back, forward, an end of the page), wherever the keyboard
+	// is: the tabs, the lists, the strips and the sliders of a page move by an arrow alone and take one with a key held as
+	// well, so they never see it. A text keeps it, and so does a choice, which Alt with ↓ and ↑ opens and closes.
+	const browsersArrow = (e: KeyboardEvent) =>
+		e.key.startsWith('Arrow') &&
+		(e.altKey || e.ctrlKey || e.metaKey) &&
+		!(e.target instanceof Element && e.target.closest('input, textarea, [contenteditable], [data-select-trigger], [data-select-content]'));
+
 	// Escape closes the top layer only. It is the frame's when the focus is in the sidebar (or nowhere):
 	// the drawer or the unfolded tablet sidebar closes. Anywhere else (the project list, a dialog of the
 	// page) it is left to that layer. Taken in the capture phase, so the page's own shortcuts (the board
 	// leaves its triage on Escape) never see the Escape that closed the frame.
 	function onkeydowncapture(e: KeyboardEvent) {
+		if (browsersArrow(e)) return e.stopPropagation();
 		if (e.key !== 'Escape' || e.defaultPrevented || switchOpen || inProjectList(e.target)) return;
 		if (!inSide(e.target) && !unfocused(e.target)) return;
 		if (drawer) {

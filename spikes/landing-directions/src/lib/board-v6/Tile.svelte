@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Board v6 (from v5): one element as a thumbnail with tidy marks: handle chip (bottom left), bucket
 	// corner (top left, one colour per bucket; faded when the bucket is the study's, inherited),
-	// rating and basket (top right), note dot (bottom right). Title on hover and keyboard focus.
+	// rating and basket (top right), note (bottom right; on a small one at the top too). Title on hover and keyboard focus.
 	import { onMount } from 'svelte';
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
@@ -69,6 +69,14 @@
 	};
 </script>
 
+{#snippet noted(place = '')}
+	{#if item.note?.trim()}
+		<span aria-hidden="true" class={cn('grid size-4 place-items-center rounded-sm bg-background/90 text-foreground', place)} data-noted
+			><MessageSquare class="size-2.5" /></span
+		>
+	{/if}
+{/snippet}
+
 <!-- The role is a button or an option, both interactive; the check cannot read a role chosen at runtime. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div
@@ -117,6 +125,8 @@
 		></span>
 	{/if}
 	<span aria-hidden="true" class="absolute top-1 right-1 flex gap-0.5">
+		<!-- (the number of a small one takes the whole of its bottom) -->
+		{#if mini}{@render noted()}{/if}
 		{#if inBasket}
 			<span class="grid size-5 place-items-center rounded-sm bg-background/90 text-brand shadow-sm"><Send class="size-3" /></span>
 		{/if}
@@ -128,13 +138,10 @@
 	</span>
 	<span
 		aria-hidden="true"
-		class="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1 text-xs leading-4 font-medium whitespace-nowrap text-white tabular-nums">{el.handle}</span
+		class="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1 text-xs leading-4 font-medium whitespace-nowrap text-white tabular-nums"
+		data-number>{el.handle}</span
 	>
-	{#if item.note?.trim()}
-		<span aria-hidden="true" class="absolute right-1 bottom-1 grid size-4 place-items-center rounded-sm bg-background/90 text-foreground"
-			><MessageSquare class="size-2.5" /></span
-		>
-	{/if}
+	{#if !mini}{@render noted('absolute right-1 bottom-1')}{/if}
 	{#if opens}
 		<span
 			aria-hidden="true"

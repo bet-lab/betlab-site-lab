@@ -124,8 +124,6 @@
 		track?.releasePointerCapture?.(e.pointerId);
 	}
 	function key(e: KeyboardEvent) {
-		// (with Alt or Command it is the browser's: back, forward, an end of the page)
-		if (e.altKey || e.ctrlKey || e.metaKey) return;
 		const step = e.shiftKey ? 1 : 0.1;
 		if (e.key === 'ArrowRight' || e.key === 'ArrowUp') onseek(Math.min(flow.length, pos + step));
 		else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') onseek(Math.max(0, pos - step));

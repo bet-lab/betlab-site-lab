@@ -225,7 +225,7 @@
 		</div>
 		<div class="flex gap-1.5 overflow-x-auto border-t bg-muted/40 px-4 py-2 [@media(max-height:759px)]:hidden" bind:this={filmEl} role="listbox" aria-label="이웃 요소">
 			{#each strip as e, i (e.id)}
-				<div class="w-24 shrink-0 p-0.5 max-md:w-18" aria-current={from + i === index}>
+				<div class="w-24 shrink-0 p-0.5 max-md:w-20" aria-current={from + i === index}>
 					<Tile
 						el={e}
 						item={board.item(e.id)}
