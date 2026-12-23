@@ -205,12 +205,20 @@ const EXERGY = {
 	}
 } satisfies Partial<Record<Trial, Text>>;
 
+const ENV = {
+	a: {
+		en: 'A street between two mid-rise buildings, with the wind drawn as fine threads of smoke across the sky. At first it blows across the street: the threads pass over the roofs side by side, and the air between the buildings stays, warm, turning slowly on itself. Then the wind turns to blow along the street. The threads bend one after another, until the whole sky runs to the far end of the street, and the warm air is pushed out. What it feels like in the street goes from 30° to 27°. The wind turns back, and the street grows warm again.',
+		ko: '중층 건물 사이의 길. 하늘에 바람이 가는 연기 실로 그려집니다. 처음에는 바람이 길을 가로질러 붑니다. 실은 나란히 지붕 위를 지나고, 건물 사이의 공기는 따뜻한 채로 남아 천천히 맴돕니다. 이어서 바람이 길을 따라 부는 쪽으로 돕니다. 실이 차례로 휘어 온 하늘이 길 끝으로 달리고, 따뜻한 공기는 길 밖으로 밀려 나갑니다. 길의 체감 온도가 30°에서 27°로 내려갑니다. 바람이 되돌아가면 길은 다시 더워집니다.'
+	}
+} satisfies Partial<Record<Trial, Text>>;
+
 /** what a trial version of a scene shows (scenes.ts `Trial`; '' is the default) */
 const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
 	prob: PROB,
 	ai: every(AI, AI_A),
 	exergy: EXERGY,
-	renew: every(GEO, GEO.a)
+	renew: every(GEO, GEO.a),
+	env: ENV
 };
 /** what a scene shows as it is drawn, wherever it stands: a trial version its own way */
 export const labelOf = (id: SceneId, trial: Trial = ''): Text => trialLabel[id]?.[trial] ?? sceneLabel[id];

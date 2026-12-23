@@ -4,6 +4,7 @@
 // one length, spread evenly over the open air and coloured by the air they are in.
 import { Flow, gridOf } from './fluid.js';
 import type { FrameId, MakePainter, Painter, View } from '../scenes.js';
+import { makeStreetWind } from './street-wind.js';
 
 const SETTINGS = { wind: 0.5, buoyancy: 0.016, swirl: 0.12, cooling: 0.006, iterations: 18 };
 
@@ -45,7 +46,9 @@ const DEPTHS = 5;
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
-export const makeStreet: MakePainter = ({ back, front, frame }) => {
+export const makeStreet: MakePainter = (stage) => {
+	if (stage.layer !== 'line' && stage.trial === 'a') return makeStreetWind(stage);
+	const { back, front, frame } = stage;
 	const flow = new Flow(gridOf(`env${frame}`), { ...SETTINGS });
 	const { w, h, solid } = flow;
 	const sources = heatOf(flow, frame);

@@ -26,9 +26,9 @@ export type Site = {
 	readonly trials: Partial<Record<SceneId, Trial>>;
 };
 
-/** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?ex=` exergy, `?geo=` renewables;
- *  scenes.ts `Trial`), read on the landing and on the areas' pages */
-const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', exergy: 'ex', renew: 'geo' };
+/** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?ex=` exergy, `?geo=` renewables,
+ *  `?env=` the indoor and urban environment; scenes.ts `Trial`), read on the landing and on the areas' pages */
+const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', exergy: 'ex', renew: 'geo', env: 'env' };
 /** what the site's own links carry on: those, and how the shell is dressed (`?box=`, box.svelte.ts) */
 const KEYS = [...Object.values(TRIALS), 'box'];
 
