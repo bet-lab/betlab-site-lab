@@ -18,6 +18,7 @@
 	import PartTabs from '../PartTabs.svelte';
 	import Lines from '../walk/Lines.svelte';
 	import { keep } from '../walk/keep.js';
+	import { between, shownBy, type Cam } from '../walk/cam.js';
 	import { calm, onframe, view } from '../walk/view.svelte.js';
 	import Sheet, { AWAY } from '../poc/land/Sheet.svelte';
 	import { media as land } from '../poc/land/media.js';
@@ -28,7 +29,7 @@
 	import { painter, type Piece, type Pt } from './paint.js';
 	import { STRIP, TOWN as FAROFF, album, media, type Cut, type Look } from './pictures.js';
 	import { OPENING, REEL, come, moment, sketched, spread, until, type Moment } from './shot.js';
-	import { CUTS, FAR, H, MESH, W, between, houseCam, narrow, shownBy, townCam, type Cam } from './space.js';
+	import { CUTS, FAR, H, MESH, W, houseCam, narrow, townCam } from './space.js';
 	import { HOUSES, type House } from './town.js';
 	import { WORK } from './work.js';
 

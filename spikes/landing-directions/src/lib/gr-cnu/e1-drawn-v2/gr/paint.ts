@@ -1,6 +1,7 @@
 // The stage's pictures put on the canvas. What is seen at a moment is a few pieces — parts of the screen, each with its
 // own look at the building and its own camera — laid one over another; this draws them and knows nothing of time.
-import { ENDS, WALL, shownBy, type Cam, type Rect } from './space.js';
+import { place, shownBy, type Box, type Cam, type Rect } from '../walk/cam.js';
+import { ENDS, WALL } from './space.js';
 import { LAYERS, TOWN, lies, type Album, type Cut, type Look } from './pictures.js';
 
 /** A place on the screen, in px. */
@@ -9,7 +10,7 @@ export type Piece = {
 	look: Look;
 	cam: Cam;
 	/** The part of the screen it fills, in px: left, top, right, foot. */
-	box: readonly [number, number, number, number];
+	box: Box;
 	/** Cut to this shape besides. */
 	shape?: readonly Pt[];
 	/** How much it stands out over what lies on its left: its edge throws a small shade there. */
@@ -37,24 +38,11 @@ export function painter(canvas: HTMLCanvasElement, cut: Cut, album: Album): Pain
 	if (!ctx) return null;
 	let ratio = 1;
 
-	/**
-	 * One picture, where it lies, seen by a camera, inside the px box `b`. Only the part that is seen is taken out of
-	 * it: some browsers draw nothing for a source reaching outside the picture, and all of them are slower for more.
-	 */
-	const put = (name: string, cam: Cam, b: Piece['box'], alpha = 1): boolean => {
+	/** One picture seen by a camera inside the px box `b`; false when it has not come. */
+	const put = (name: string, cam: Cam, b: Box, alpha = 1): boolean => {
 		const img = album.get(name);
 		if (!img || alpha <= 0) return false;
-		const r = lies(name);
-		const x0 = Math.max(r.x, cam.x + (b[0] - 1) / cam.k);
-		const y0 = Math.max(r.y, cam.y + (b[1] - 1) / cam.k);
-		const x1 = Math.min(r.x + r.w, cam.x + (b[2] + 1) / cam.k);
-		const y1 = Math.min(r.y + r.h, cam.y + (b[3] + 1) / cam.k);
-		if (x1 <= x0 || y1 <= y0) return true;
-		const kx = img.naturalWidth / r.w;
-		const ky = img.naturalHeight / r.h;
-		const s = cam.k * ratio;
-		ctx.globalAlpha = Math.min(1, alpha);
-		ctx.drawImage(img, (x0 - r.x) * kx, (y0 - r.y) * ky, (x1 - x0) * kx, (y1 - y0) * ky, (x0 - cam.x) * s, (y0 - cam.y) * s, (x1 - x0) * s, (y1 - y0) * s);
+		place(ctx, ratio, img, lies(name), cam, b, alpha);
 		return true;
 	};
 

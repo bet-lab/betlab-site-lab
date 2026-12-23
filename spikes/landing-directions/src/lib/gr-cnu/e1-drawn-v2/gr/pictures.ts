@@ -1,7 +1,9 @@
 // The stage's pictures: where each lies in the space (space.ts), and how they are fetched. A wide screen sees the wall
 // as five parts side by side; a phone sees one window of it five times, one under another, and has its own small set.
 import { asset } from '$app/paths';
-import { FAR, H, W, type Rect } from './space.js';
+import { fetched, type Album as Fetched } from '../walk/album.js';
+import type { Rect } from '../walk/cam.js';
+import { FAR, H, W } from './space.js';
 
 /** `asset` is typed by the app's own files; these are built from data. */
 const file = asset as unknown as (path: string) => string;
@@ -82,63 +84,13 @@ const ORDER: Record<Cut, { first: string[]; then: string[]; last: string[] }> = 
 	}
 };
 
-export type Album = {
-	/** The picture, once it has come and can be drawn at once. */
-	get(name: string): HTMLImageElement | undefined;
-	has(look: Look): boolean;
-	/** Fetch the rest of the way. */
-	fill(): void;
-	stop(): void;
-};
+export type Album = Fetched & { has(look: Look): boolean };
 
-/** Fetch a set of pictures: `came` after each, `fail` once if one of them does not come. */
+/** Fetch the pictures of a set: `came` after each, `fail` once if one of them does not come. */
 export function album(cut: Cut, told: { came(name: string): void; fail(): void }): Album {
-	const here = new Map<string, HTMLImageElement>();
-	const flying = new Set<HTMLImageElement>();
-	let stopped = false;
-	let failed = false;
-	const ask = (name: string, urgent: boolean) =>
-		new Promise<void>((next) => {
-			if (stopped || here.has(name)) return next();
-			const img = new Image();
-			img.decoding = 'async';
-			img.fetchPriority = urgent ? 'high' : 'auto';
-			flying.add(img);
-			const done = (ok: boolean) => {
-				flying.delete(img);
-				if (stopped) return;
-				if (ok) {
-					here.set(name, img);
-					told.came(name);
-				} else if (!failed) {
-					failed = true;
-					told.fail();
-				}
-				next();
-			};
-			img.onload = () => img.decode().then(() => done(true), () => done(img.naturalWidth > 0));
-			img.onerror = () => done(false);
-			img.src = media(name);
-		});
-	const { first, then, last } = ORDER[cut];
-	Promise.all(first.map((n) => ask(n, true))).then(() => then.forEach((n) => ask(n, false)));
-	let filled = false;
+	const all = fetched(ORDER[cut], media, told);
 	return {
-		get: (name) => here.get(name),
-		has: (look) => LAYERS[cut][look].every((n) => here.has(n)) && (look !== 'done' || cut === 'd' || here.has('p/s-done')),
-		fill() {
-			if (filled) return;
-			filled = true;
-			last.forEach((n) => ask(n, false));
-		},
-		stop() {
-			stopped = true;
-			for (const img of flying) {
-				img.onload = img.onerror = null;
-				img.src = '';
-			}
-			flying.clear();
-			here.clear();
-		}
+		...all,
+		has: (look) => LAYERS[cut][look].every((n) => all.get(n)) && (look !== 'done' || cut === 'd' || !!all.get('p/s-done'))
 	};
 }

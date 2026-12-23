@@ -2,9 +2,7 @@
 // 1360 × 765 units, half its pixels. The nearer pictures of its wall and its ground floor lie on that photograph, and
 // it lies on the photograph of the neighbourhood, taken from the same place with a wider lens. A camera moves over
 // all of them at once, so a line drawn on a window stays on it from the one wall out to the whole hillside.
-export type Rect = { x: number; y: number; w: number; h: number };
-/** A camera: the place at the top left corner of its box, and how many px one unit is on the screen. */
-export type Cam = { x: number; y: number; k: number };
+import type { Cam } from '../walk/cam.js';
 
 export const W = 1360;
 export const H = 765;
@@ -25,9 +23,6 @@ const HOUSE = { left: 194, right: 1226, top: 75, foot: 668 } as const;
 const CLOSE = { left: 470, right: 1214 } as const;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
-/** What a camera shows of the space in a box of this size. */
-export const shownBy = (c: Cam, w: number, h: number): Rect => ({ x: c.x, y: c.y, w: w / c.k, h: h / c.k });
 
 /** The camera in front of the whole building. Beside the words it keeps to the right; over them (`under`) the building stands in the middle, and a box higher than the photograph shows the hillside and the sky above it. */
 export function houseCam(w: number, h: number, under = false): Cam {
@@ -55,12 +50,3 @@ export function townCam(w: number, h: number, along = 0): Cam {
 }
 /** Whether that box has to pass along the row. */
 export const narrow = (w: number, h: number) => w / Math.max(w / W, h / H) < ROW.right - ROW.left;
-
-/** From one camera to another, `t` (0 – 1) of the way: the scale changes evenly, and the picture heads straight for where it ends. */
-export function between(a: Cam, b: Cam, t: number): Cam {
-	if (t <= 0) return a;
-	if (t >= 1) return b;
-	const k = a.k * (b.k / a.k) ** t;
-	const s = Math.abs(1 / a.k - 1 / b.k) < 1e-9 ? t : (1 / a.k - 1 / k) / (1 / a.k - 1 / b.k);
-	return { k, x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s };
-}
