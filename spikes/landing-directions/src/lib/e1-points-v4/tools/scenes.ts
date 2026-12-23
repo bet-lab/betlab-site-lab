@@ -49,7 +49,7 @@ float step2(float a, float b, float x) { return smoothstep(a, b, x); }
 float bump(float x, float w) { return exp(-(x * x) / (w * w)); }
 /** the light of a temperature (°C): from deep blue through a pale chill to amber and on to white heat */
 vec3 heat(float t) {
-	vec3 c = mix(vec3(0.16, 0.36, 0.72), vec3(0.42, 0.66, 0.88), step2(-16.0, 12.0, t));
+	vec3 c = mix(vec3(0.21, 0.40, 0.65), vec3(0.45, 0.67, 0.86), step2(-16.0, 12.0, t));
 	c = mix(c, vec3(0.93, 0.56, 0.26), step2(14.0, 50.0, t));
 	return mix(c, vec3(1.35, 1.02, 0.66), step2(58.0, 92.0, t));
 }
@@ -89,7 +89,7 @@ Dot heatPump(float a, float b, vec3 r, float t) {
 		float gust = 0.5 + 0.5 * sin(TAU * (at * 0.75 - k * 3.0) + l * 3.4 + 1.7 * sin(l * 4.0));
 		float lit = 0.40 + 0.95 * gust * gust;
 		lit *= mix(1.0, 0.80, past) * (1.0 - step2(0.45, 1.25, at)) * step2(1.0, 0.70, abs(l) + 0.1 * r.y);
-		d.c = mix(mix(heat(uCold.x), vec3(0.72, 0.86, 0.98), 0.45), heat(uCold.y) * vec3(0.55, 0.78, 1.05), past) * lit;
+		d.c = mix(mix(heat(uCold.x), vec3(0.72, 0.86, 0.98), 0.45), heat(uCold.y) * vec3(0.62, 0.82, 1.0), past) * lit;
 		d.a = 0.60 + 0.18 * gust;
 		d.m = 0.35;
 		return d;
