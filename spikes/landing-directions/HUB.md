@@ -85,6 +85,12 @@ git 밖의 매체 둘(위 2 · 3을 넣은 체크아웃에서, `<주소>`가 그
 4. 목록 — 목록(directions), 요소 폴더와 그것을 모으는 파일(`src/lib/dartwork/catalog.ts`처럼), 스타일 · 주제, 회차와 이야기(`concepts.ts`의 `groups`). 비교 탭을 켜는 프로젝트는 `src/lib/compare/registry.ts`에도 한 줄(등록 검사가 읽는다. 시안이 아직 없어 `tabs.compare`를 끈 프로젝트는 첫 시안을 올릴 때 더한다). 속 페이지가 있는 시안은 그 이름을 `src/lib/board/pages.ts`에. 새 주제는 `src/lib/board/types.ts`의 `Topic`에도 더한다.
 5. 시안을 하나씩 「시안 올리기」대로 올린다. `pnpm board:check`는 registry에 있는 프로젝트를 저절로 본다.
 
+## 이름과 주소
+
+번호 · 시안 · 용어 · 사이트 · 효과 · 캔버스의 이름 곁에 있는 복사 단추는 `E1-2 — https://…/board/?v=library&sel=e1-points:2`처럼 이름과 그것을 여는 주소를 한 줄로 복사한다(스타일 참고는 다음 줄에 캔버스 파일의 자리도). 대화에 이 줄이 오면 주소의 값이 가리키는 것이다 — `sel`은 요소의 id, `s`는 시안의 slug, `term`은 용어의 id, `ref`는 사이트나 캔버스, `#e<번호>`는 효과.
+
+- 복사는 `src/lib/hub/CopyLink.svelte` 하나로 한다. 찾는 규칙(띄어 쓴 낱말 모두, 조사, 같은 뜻의 이름)은 `src/lib/board-v6/find.ts` 하나이고, 고른 줄의 모양은 `src/lib/hub/row.ts`에 있다.
+
 ## 버린 것
 
 보드(시안 · 요소), 참고(사이트 · 효과 · 구상), 스타일 참고에는 「버림」이 있다. 누르면 그 항목의 상태에 `bucket: 'drop'`이 남는다 — 보드는 시안의 slug와 요소의 id, 참고는 그 프로젝트 보드의 `ref-<slug>` · `fx-<slug>` · `idea-<slug>`, 스타일 참고는 공통 저장소(`/shared/common/api/board`)의 `taste:<캔버스>[/<조각>]`. 버린 항목은 기본 보기와 셈에서 빠지고, 그 페이지의 「버린 것」 탭에서 되살린다(`bucket: null`). 보드에서 시안을 버리면 자기 분류가 없는 요소도 따라 빠진다(분류가 있는 요소는 남는다).

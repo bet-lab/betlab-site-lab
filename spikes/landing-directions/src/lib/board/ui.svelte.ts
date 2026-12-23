@@ -91,12 +91,14 @@ export async function copy(text: string): Promise<boolean> {
 		await navigator.clipboard.writeText(text);
 		return true;
 	} catch {
+		// (inside the dialog that is open, which would take the keyboard back from anywhere else)
+		const at = document.activeElement as HTMLElement | null;
 		const ta = document.createElement('textarea');
 		ta.value = text;
 		ta.setAttribute('readonly', '');
 		ta.style.position = 'fixed';
 		ta.style.opacity = '0';
-		document.body.appendChild(ta);
+		(at?.closest('[role="dialog"]') ?? document.body).appendChild(ta);
 		ta.select();
 		let ok = false;
 		try {
@@ -105,6 +107,7 @@ export async function copy(text: string): Promise<boolean> {
 			ok = false;
 		}
 		ta.remove();
+		at?.focus({ preventScroll: true });
 		return ok;
 	}
 }

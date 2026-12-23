@@ -5,8 +5,8 @@
  * stylesheet (src/lib/hub/shell.css).
  * Those pages load this file as a <link> inside <svelte:head>, so it is removed from the document
  * when the page is left; no study page ever has Tailwind's reset or utilities.
- * Only the board UI (v6, the v4 parts it reuses), the hub, the reference sites (refs-audience) and
- * the shadcn components are scanned.
+ * Only the board UI (v6, the v4 parts it reuses), the hub, the reference sites and effects
+ * (refs-audience, refs) and the shadcn components are scanned.
  */
 @import 'tailwindcss' source(none);
 @import 'tw-animate-css';
@@ -17,6 +17,7 @@
 @source "../hub";
 @source "../compare";
 @source "../specs-draft";
+@source "../refs";
 @source "../refs-audience";
 @source "../taste-refs";
 
@@ -50,7 +51,12 @@
 	--destructive: oklch(0.577 0.245 27.325);
 	--border: oklch(0.922 0 0);
 	--input: oklch(0.922 0 0);
-	--ring: oklch(0.708 0 0);
+	/* The keyboard's place: black, as on the cards (the 3px ring around a control is half of it, 3.7:1 on white). */
+	--ring: oklch(0.145 0 0);
+	/* The edge of a box to tick: it has nothing else to be seen by (3.5:1 on --background; --input reads 1.2:1). */
+	--checkbox: oklch(0.62 0 0);
+	/* The row picked in a list (hub/row.ts): the sidebar's own (--hub-current, hub/shell.css). */
+	--selected: oklch(0.925 0 0);
 	/* The board's one accent (selection, chosen filters, likes). */
 	--brand: oklch(0.5 0.16 262);
 	--brand-foreground: oklch(0.985 0 0);
@@ -85,6 +91,8 @@
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
+	--color-checkbox: var(--checkbox);
+	--color-selected: var(--selected);
 	--color-brand: var(--brand);
 	--color-brand-foreground: var(--brand-foreground);
 	--color-brand-soft: var(--brand-soft);

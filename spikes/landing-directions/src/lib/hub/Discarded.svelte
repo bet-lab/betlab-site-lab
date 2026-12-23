@@ -58,17 +58,18 @@
 </script>
 
 {#if sorted.length}
-	<ul class="grid max-w-3xl gap-1.5" bind:this={list}>
+	<ul class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,420px),1fr))] gap-1.5" bind:this={list}>
 		{#each sorted as r, i (r.id)}
 			<li class="flex min-w-0 items-center gap-3 rounded-lg border p-2">
 				{#if thumb}
 					<span class="aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-muted">{@render thumb(r)}</span>
 				{/if}
 				<span class="grid min-w-0 flex-1 gap-0.5">
-					<span class="truncate text-sm font-medium">{r.title}</span>
-					<span class="truncate text-xs text-muted-foreground">{r.sub}</span>
+					<span class="text-sm leading-snug font-medium text-pretty break-keep">{r.title}</span>
+					<!-- (the phone has no room for the day beside the title) -->
+					<span class="text-xs text-pretty break-keep text-muted-foreground">{#if dayOf(r.at)}<span class="sm:hidden">{`${dayOf(r.at)} · `}</span>{/if}{r.sub}</span>
 				</span>
-				{#if dayOf(r.at)}<span class="shrink-0 text-xs text-muted-foreground tabular-nums">{dayOf(r.at)}</span>{/if}
+				{#if dayOf(r.at)}<span class="shrink-0 text-xs text-muted-foreground tabular-nums max-sm:hidden">{dayOf(r.at)}</span>{/if}
 				<Button variant="outline" size="sm" class="shrink-0" data-restore={r.id} disabled={!ready} onclick={() => restore(r.id, i)}><Undo2 />되살리기</Button>
 			</li>
 		{/each}

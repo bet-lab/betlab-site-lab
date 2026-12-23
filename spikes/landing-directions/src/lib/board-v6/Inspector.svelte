@@ -1,10 +1,8 @@
 <script lang="ts">
 	// The selected element (thumbnail that opens the live viewer, handle with copy, title,
 	// description, style/theme badges that filter, verdict, basket, study link), or a summary
-	// with bulk actions when several are selected.
+	// with bulk actions when several are selected. With none, what the panel is for, and the keys.
 	import { onMount } from 'svelte';
-	import { toast } from 'svelte-sonner';
-	import Copy from '@lucide/svelte/icons/copy';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Maximize from '@lucide/svelte/icons/maximize-2';
 	import Play from '@lucide/svelte/icons/play';
@@ -17,12 +15,14 @@
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { studyBySlug, thumbOf, type BoardEl } from '../board/studies.js';
-	import { deviceKo, roleKo, type Bucket } from '../board/types.js';
-	import { copy, toggleBasket, ui } from '../board/ui.svelte.js';
-	import { ROOT, bucketKeys } from '../board-v2/model.js';
-	import { bucketNames, effective, facets, optionOf, type Choice } from './facets.js';
+	import { bucketKo, buckets, deviceKo, roleKo, type Bucket } from '../board/types.js';
+	import { toggleBasket, ui } from '../board/ui.svelte.js';
+	import { ROOT } from '../board-v2/model.js';
+	import { effective, elementHref, facets, optionOf, type Choice } from './facets.js';
+	import { onePress } from './held.js';
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
@@ -67,29 +67,31 @@
 	const inBasket = $derived(el ? ui.basket.includes(el.id) : false);
 	const allInBasket = $derived(els.every((e) => ui.basket.includes(e.id)));
 	const metaFacets = facets.filter((f) => f.id === 'style' || f.id === 'theme');
-
-	async function copyHandle(h: string) {
-		if (await copy(h)) toast.success(`${h} 번호를 복사했다`);
-		else toast.error('복사하지 못했다');
-	}
 </script>
 
 <div class="grid gap-3 p-3" data-note-host>
-	<div class="flex items-center gap-2">
-		<span class="flex-1 text-xs font-medium text-muted-foreground">
-			{els.length > 1 ? `${els.length}개 선택` : '고른 요소'}
-		</span>
-		{#if closable}
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button {...props} variant="ghost" size="icon-sm" onclick={onclose} aria-label="선택 풀기 (Esc)"><X /></Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>선택 풀기 <Kbd>Esc</Kbd></Tooltip.Content>
-			</Tooltip.Root>
-		{/if}
-	</div>
+	{#if els.length}
+		<div class="flex items-center gap-2">
+			<span class="flex-1 text-xs font-medium text-muted-foreground">
+				{els.length > 1 ? `${els.length}개 선택` : '고른 요소'}
+			</span>
+			{#if closable}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button {...props} variant="ghost" size="icon-sm" onclick={onclose} aria-label="선택 풀기 (Esc)"><X /></Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>선택 풀기 <Kbd>Esc</Kbd></Tooltip.Content>
+				</Tooltip.Root>
+			{/if}
+		</div>
+	{:else}
+		<div class="grid gap-1 py-1" data-nothing-picked>
+			<p class="text-sm font-medium">고른 요소가 없습니다</p>
+			<p class="text-[13px] leading-relaxed text-pretty text-muted-foreground">누르면 여기에서 크게 보고, 분류하고, 메모를 씁니다.</p>
+		</div>
+	{/if}
 
 	{#if el}
 		<button
@@ -104,21 +106,7 @@
 			</span>
 		</button>
 		<div class="flex items-start gap-2">
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="secondary"
-							size="sm"
-							class="h-7 shrink-0 gap-1 px-2 text-sm font-semibold tabular-nums"
-							onclick={() => copyHandle(el.handle)}
-							aria-label="{el.handle} 번호 복사">{el.handle}<Copy class="size-3 opacity-60" /></Button
-						>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>번호 복사 — 대화에서 이 번호로 부르면 된다</Tooltip.Content>
-			</Tooltip.Root>
+			<CopyLink look="chip" name={el.handle} href={elementHref(el.id)} class="shrink-0" data-handle />
 			<h2 class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</h2>
 		</div>
 		<p class="text-[13px] leading-relaxed text-muted-foreground">{el.what}</p>
@@ -158,6 +146,7 @@
 				class="h-8 text-[13px]"
 				aria-pressed={inBasket}
 				aria-keyshortcuts="R"
+				onkeydown={onePress}
 				onclick={() => toggleBasket(el.id)}
 			>
 				<Send />{inBasket ? '요청에 담김' : '요청에 담기'}<Kbd class="ml-auto">R</Kbd>
@@ -169,14 +158,16 @@
 				href="{ROOT}{el.study}/"
 				data-sveltekit-reload
 				target="_blank"
-				rel="noopener"><ExternalLink />{study?.label}</Button
+				rel="noopener"
+				aria-label="{study?.label} 새 탭에서 열기"><ExternalLink />{study?.label}</Button
 			>
 		</div>
 		<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => onplaystudy(el.study)} data-play-study
 			><Play />{study?.label.replace(/\s+/g, '')} 전체 재생<span class="ml-auto text-xs text-muted-foreground">처음부터 끝까지</span></Button
 		>
-	{:else}
-		<div class="grid grid-cols-6 gap-1">
+	{:else if els.length}
+		<!-- (four in a row: the longest number, “M1v2-10”, is 62px wide) -->
+		<div class="grid grid-cols-4 gap-1">
 			{#each els.slice(0, 12) as e (e.id)}
 				<Tile
 					el={e}
@@ -191,23 +182,23 @@
 		</div>
 		{#if els.length > 12}<p class="text-xs text-muted-foreground">+{els.length - 12}개 더</p>{/if}
 		<div class="grid grid-cols-2 gap-1.5" role="group" aria-label="{els.length}개 분류">
-			{#each bucketKeys as b, i (b)}
-				<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" aria-keyshortcuts={String(i + 1)} onclick={() => bulkBucket(b)}
-					><Kbd>{i + 1}</Kbd>모두 {bucketNames.element[b]}</Button
+			{#each buckets as b, i (b)}
+				<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" aria-keyshortcuts={String(i + 1)} onkeydown={onePress} onclick={() => bulkBucket(b)}
+					><Kbd>{i + 1}</Kbd>모두 {bucketKo[b]}</Button
 				>
 			{/each}
 		</div>
 		<div class="grid grid-cols-2 gap-1.5">
-			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => bulkLike(1)}><ThumbsUp />모두 좋아요</Button>
-			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => bulkLike(-1)}><ThumbsDown />모두 싫어요</Button>
-			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => bulkLike(0)}><Kbd>0</Kbd>평가 지우기</Button>
-			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={bulkBasket}
+			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onkeydown={onePress} onclick={() => bulkLike(1)}><ThumbsUp />모두 좋아요</Button>
+			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onkeydown={onePress} onclick={() => bulkLike(-1)}><ThumbsDown />모두 싫어요</Button>
+			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onkeydown={onePress} onclick={() => bulkLike(0)}><Kbd>0</Kbd>평가 지우기</Button>
+			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onkeydown={onePress} onclick={bulkBasket}
 				><Send />{allInBasket ? '요청에서 빼기' : '요청에 담기'}</Button
 			>
 		</div>
-		<p class="text-xs text-muted-foreground">메모는 하나씩 고른 뒤에 쓸 수 있다.</p>
+		<p class="text-xs text-muted-foreground">메모는 하나씩 고른 뒤에 쓸 수 있습니다.</p>
 	{/if}
-	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-2 text-[11.5px] text-muted-foreground max-md:hidden">
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground max-md:hidden">
 		<span><Kbd>←</Kbd><Kbd>→</Kbd> 옮기기</span>
 		<span><Kbd>Shift</Kbd> 여러 개</span>
 		<span><Kbd>1</Kbd>–<Kbd>4</Kbd> 분류</span>

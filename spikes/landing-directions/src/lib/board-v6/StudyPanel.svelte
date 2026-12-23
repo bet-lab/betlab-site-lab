@@ -8,14 +8,17 @@
 	import Send from '@lucide/svelte/icons/send';
 	import Waves from '@lucide/svelte/icons/audio-waveform';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import CopyLink from '#lib/hub/CopyLink.svelte';
+	import { rowOn } from '#lib/hub/row.js';
 	import { cn } from '#lib/utils.js';
-	import { dayKo, familiesOf, whole, type Family, type Version } from '../board/families.js';
+	import { dayKo, familiesOf, studyName, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
 	import { project, type BoardEl } from '../board/studies.js';
-	import type { Bucket } from '../board/types.js';
+	import { bucketKo, type Bucket } from '../board/types.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
-	import { bucketNames, effective } from './facets.js';
+	import { effective } from './facets.js';
+	import { onePress } from './held.js';
 	import Look from './Look.svelte';
 	import { FRAMES, REC, frameStyle, middleOf } from './strip.js';
 	import Tile from './Tile.svelte';
@@ -147,24 +150,27 @@
 	</div>
 
 	<div class="grid gap-1">
-		<h2 class="text-[15px] leading-snug text-balance"><b class="mr-1.5 font-semibold tabular-nums">{v.label}</b>{whole(f.title)}</h2>
+		<div class="flex items-start justify-between gap-2">
+			<h2 class="text-base leading-snug text-balance"><b class="mr-1.5 font-semibold tabular-nums">{v.label}</b>{whole(f.title)}</h2>
+			<CopyLink name={studyName(project, v.slug)} href="?v=studies&s={encodeURIComponent(v.slug)}" class="-mt-0.5 -mr-2 shrink-0 justify-end" />
+		</div>
 		<p class="text-xs text-muted-foreground">
 			{dayKo(v.made)} · {v.round}차{#if v.about}, {v.about}{/if}
 		</p>
-		{#if basis}<p class="text-xs text-muted-foreground">바탕이 된 시안 <button type="button" class="rounded-sm text-foreground underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground" onclick={() => onpick(basis.slug)} data-basis={basis.slug}>{basis.label}</button></p>{/if}
+		{#if basis}<p class="text-xs text-muted-foreground">바탕이 된 시안 <button type="button" class="inline-block rounded-sm leading-6 text-foreground underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground" onclick={() => onpick(basis.slug)} data-basis={basis.slug}>{basis.label}</button></p>{/if}
 		{#if settled}<p class="text-xs font-medium text-brand" data-settled>정한 시안 · {dayKo(settled.on)}</p>{/if}
 		<p class="mt-1 text-[13px] leading-relaxed text-pretty">{whole(said)}</p>
 	</div>
 
 	<div class="grid gap-1.5">
-		<div class={cn('grid gap-1.5', els.length ? 'grid-cols-3' : 'grid-cols-2')}>
+		<div class={cn('grid gap-1.5', els.length ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-2')}>
 			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => oncompare(v.slug)} data-compare-study={v.slug}><Columns2 />나란히</Button>
-			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" href="{ROOT}{v.slug}/" target="_blank" rel="noopener"><ExternalLink />직접 열기</Button>
+			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" href="{ROOT}{v.slug}/" target="_blank" rel="noopener"><ExternalLink />새 탭에서 열기</Button>
 			{#if els.length}<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => onflow(v.slug)} data-flow-study={v.slug}><Waves />흐름 보기</Button>{/if}
 		</div>
 		<div class="-ml-2 flex flex-wrap">
 			{#if onspec}<Button variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground" onclick={() => onspec(v.slug)} data-spec-study={v.slug}><ScrollText />스펙</Button>{/if}
-			<Button variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground" aria-pressed={inBasket} onclick={() => toggleBasket(v.slug)}><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button>
+			<Button variant="ghost" size="sm" class="h-7 px-2 text-xs text-muted-foreground" aria-pressed={inBasket} onkeydown={onePress} onclick={() => toggleBasket(v.slug)}><Send />{inBasket ? '요청에 담김' : '요청에 담기'}</Button>
 		</div>
 	</div>
 
@@ -179,7 +185,7 @@
 					<li>
 						<button
 							type="button"
-							class={cn('grid w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 rounded-md p-2 text-left outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug && 'bg-muted')}
+							class={cn('grid w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 rounded-md p-2 text-left outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug && rowOn)}
 							aria-current={x.slug === v.slug ? 'true' : undefined}
 							onclick={() => onpick(x.slug)}
 							data-version={x.slug}
@@ -189,7 +195,7 @@
 								<span class="flex flex-wrap items-baseline gap-x-2 text-[13px] leading-tight">
 									<b class="font-semibold tabular-nums">{x.label}</b>
 									<span class="text-xs text-muted-foreground">{dayKo(x.made)}</span>
-									{#if b}<span class="ml-auto text-xs text-muted-foreground">{bucketNames.study[b]}</span>{/if}
+									{#if b}<span class="ml-auto text-xs text-muted-foreground">{bucketKo[b]}</span>{/if}
 								</span>
 								{#if x.slug !== v.slug || x.line !== said}<span class="text-xs leading-snug text-pretty text-muted-foreground">{whole(x.line)}</span>{/if}
 							</span>
@@ -203,9 +209,9 @@
 	{#if v.pages.length}
 		<section class="grid gap-1.5">
 			{@render head('속 페이지', v.pages.length)}
-			<ul class="flex flex-wrap gap-x-3 gap-y-1 text-[13px]" data-pages>
+			<ul class="flex flex-wrap gap-x-3 text-[13px] leading-6" data-pages>
 				{#each v.pages as p (p.path)}
-					<li><a href="{ROOT}{v.slug}/{p.path}/" target="_blank" rel="noopener" class="rounded-sm underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground">{p.name}</a></li>
+					<li><a href="{ROOT}{v.slug}/{p.path}/" target="_blank" rel="noopener" class="inline-block rounded-sm underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground">{p.name}</a></li>
 				{/each}
 			</ul>
 		</section>
@@ -219,7 +225,7 @@
 					{@const eff = effective(board, e)}
 					<div class="min-w-0">
 						<Tile el={e} item={board.item(e.id)} inBasket={ui.basket.includes(e.id)} bucket={eff.bucket} inherited={eff.inherited} mini opens onpick={() => onopen(e.id)} />
-						<p class="mt-1 text-[11.5px] leading-snug text-balance text-muted-foreground">{whole(e.title)}</p>
+						<p class="mt-1 text-xs leading-snug text-balance text-muted-foreground">{whole(e.title)}</p>
 					</div>
 				{/each}
 			</div>

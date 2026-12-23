@@ -64,9 +64,17 @@ export function familiesOf(project: BoardProject): Family[] {
 	return f;
 }
 
-/** A study in one line, under the name the 시안 tab has it by: "E1 v3 점이 하는 일". */
+const familyOf = (project: BoardProject, slug: string) => familiesOf(project).find((f) => f.versions.some((v) => v.slug === slug));
+/** The name the 시안 tab has a study by, without its label: "점이 하는 일". */
+export const titleOf = (project: BoardProject, slug: string): string => familyOf(project, slug)?.title ?? '';
+/** That name with what an original is, or what a version changed: "점이 하는 일 — 글 면을 …". */
+export function saidOf(project: BoardProject, slug: string): string {
+	const f = familyOf(project, slug);
+	return [f?.title, f?.versions.find((v) => v.slug === slug)?.line].filter(Boolean).join(' — ');
+}
+/** A study in one line, under that name: "E1 v3 점이 하는 일". */
 export function studyName(project: BoardProject, slug: string): string {
-	const f = familiesOf(project).find((x) => x.versions.some((v) => v.slug === slug));
+	const f = familyOf(project, slug);
 	return f ? `${f.versions.find((v) => v.slug === slug)!.label} ${f.title}` : slug;
 }
 
@@ -75,12 +83,14 @@ export function standing(families: Family[], ok: (v: Version) => boolean): Famil
 	return inOrder(families.map((f) => ({ ...f, versions: f.versions.filter(ok) })).filter((f) => f.versions.length));
 }
 
-/** The days a round's versions were made on: "12월 10일", "12월 10–18일", "12월 30일 – 1월 2일". */
-export function daysOf(versions: Version[]): string {
+/** The days a round's versions were made on: "12월 10일", "12월 10–18일", "12월 30일 – 1월 2일" (where there is little room, "12/30–1/2"). */
+export function daysOf(versions: Version[], close = false): string {
 	const days = versions.map((v) => v.made).filter(Boolean).sort();
 	const [a, b] = [days[0], days.at(-1)];
 	if (!a || !b || a === b) return dayKo(a ?? '');
-	return a.slice(0, 7) === b.slice(0, 7) ? `${dayKo(a).slice(0, -1)}–${Number(b.slice(8))}일` : `${dayKo(a)} – ${dayKo(b)}`;
+	if (a.slice(0, 7) === b.slice(0, 7)) return `${dayKo(a).slice(0, -1)}–${Number(b.slice(8))}일`;
+	const day = (d: string) => (close ? `${Number(d.slice(5, 7))}/${Number(d.slice(8))}` : dayKo(d));
+	return [a, b].map(day).join(close ? '–' : ' – ');
 }
 
 /**

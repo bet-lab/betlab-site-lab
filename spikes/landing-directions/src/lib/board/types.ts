@@ -87,12 +87,17 @@ export const topicKo: Record<Topic, string> = {
 
 /** Where the owner wants a study or an element to go. */
 export type Bucket = 'landing' | 'element' | 'drop' | 'undecided';
+/** In the order they are offered (the keys 1 to 4). */
+export const buckets: Bucket[] = ['landing', 'element', 'drop', 'undecided'];
+/** What they are called, everywhere: on the screen, in the text the board copies out, and in conversation. */
 export const bucketKo: Record<Bucket, string> = {
 	landing: '랜딩',
-	element: '요소 창고',
+	element: '부품',
 	drop: '버림',
-	undecided: '미정'
+	undecided: '보류'
 };
+/** …and what is in none of them. */
+export const unsortedKo = '미분류';
 
 /** One-tap reasons attached to a like or a dislike. */
 export const likeReasons = ['임팩트', '매끄러움', '세련됨', '새로움', '실사가 좋음'] as const;
@@ -131,6 +136,8 @@ export type BoardRequest = {
 	/** Answer written by the assistant. */
 	reply?: string;
 };
+
+export const requestKo: Record<BoardRequest['status'], string> = { open: '대기', doing: '진행 중', done: '완료' };
 
 export type TasteVerdict = { verdict?: 'yes' | 'no' | 'edit'; text?: string; t?: string };
 
