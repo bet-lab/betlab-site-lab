@@ -42,8 +42,9 @@ const EVERY = 0.1;
 // ---- how warmth spreads over a parapet ---------------------------------------------------------------------------------
 /** a parapet that is off has the others' light on it, by so much of what the map has there */
 const LENT = 0.2;
-/** one that is coming on is dark red first: the evening's blue goes out of its concrete by the time so much of it is on */
-const EMBER = [255, 186, 142] as const;
+/** one that is coming on is dark red first: the evening's blue goes out of its concrete by the time so much of it is on, while
+ *  its light stays as it is (only the colour is laid on it) */
+const EMBER = [70, 30, 23] as const;
 const REDDENS = 0.34;
 /** how wide its front is, in shares of the photograph's width */
 const FRONT = 0.34;
@@ -58,7 +59,7 @@ const NEAR = 0.028;
 
 /** a picture of the evening, for the moment a turned screen has to wait for its own: the sky's colour, and the parapets' */
 const EVENING = 'rgb(24, 32, 43)';
-const GLOWS = ['rgb(242, 67, 39)', 'rgb(129, 39, 24)', 'rgb(97, 35, 23)', 'rgb(71, 31, 23)'];
+const GLOWS = ['rgb(242, 67, 39)', 'rgb(129, 39, 24)', 'rgb(97, 35, 23)', 'rgb(70, 30, 23)'];
 /** and how long it waits, ms, before it shows the day's photograph instead */
 const WAITS = 4000;
 
@@ -168,6 +169,8 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 	let mask: Sheet | undefined;
 	/** the browser had no canvas to give: the photograph stands alone until the box changes */
 	let short = false;
+	/** when what stands in for pictures that do not come goes, in the still */
+	let gone: ReturnType<typeof setTimeout> | undefined;
 	const empty = () => {
 		drop(...cuts, mask);
 		cuts.fill(undefined);
@@ -328,7 +331,7 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 	const redden = (v: View, t: number) => {
 		const dpr = scaleOf(canvas, v);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-		ctx.globalCompositeOperation = 'multiply';
+		ctx.globalCompositeOperation = 'color';
 		for (let k = 0; k < parapets.length; k++) if (t > COMES[k] && t < COMES[k] + TAKES[k]) fill(ctx, v, k, t, (on) => clamp(on / REDDENS), EMBER.join(', '));
 		ctx.setTransform(1, 0, 0, 1, 0, 0);
 	};
@@ -382,10 +385,11 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 			const middle = (over(k, s.x) + at(s.foot, s.x) + cap) / 2;
 			return Math.min(middle, over(k + 1, s.x + by) - APART * by);
 		});
-		// (a low frame ends before the ground: it is said at its foot, under the last parapet)
+		// (a low frame ends before the ground: it is said at its foot, under the last parapet, or not at all)
 		bases.push(Math.min(inside(PLINTH[frame], both(last + 1)).base, v.H - 8));
 		const left = [...steps.slice(0, last).map((s) => s.x + by), inner - shares[last], inner - shares[last + 1]];
-		const seen = bases.map((base, k) => put(k, shareOf(k), true, left[k], base));
+		const under = Math.max(at(steps[last].foot, left[last + 1]), at(steps[last].foot, inner)) + 4;
+		const seen = bases.map((base, k) => (k <= last || base - cap >= under) && put(k, shareOf(k), true, left[k], base));
 		// what they are, over the first of them
 		const first = seen.indexOf(true);
 		if (first < 0) return list;
@@ -410,8 +414,10 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 			if (k === last) return put(k, name, false, inner - w, at(steps[k].foot, inner) + 5 + low);
 			if (row) return put(k, name, false, left[k] + shares[k] + space, base);
 			// over its number, a little farther out if the one before it is in the way, or after it if the head is
+			// (one so long that it reaches back over its own parapet stands clear of the coping there)
 			const out = v.W - EDGE - w;
-			const tries = [[Math.min(left[k], out), base - cap - 4], [Math.min(out, left[k] + 14), base - cap - 4], [left[k] + shares[k] + space, base]];
+			const clear = (x: number) => Math.min(base - cap - 4, x < steps[k].x ? Math.min(over(k, x), over(k, steps[k].x)) - 3 : Infinity);
+			const tries = [...[Math.min(left[k], out), Math.min(out, left[k] + 14)].map((x) => [x, clear(x)]), [left[k] + shares[k] + space, base]];
 			return tries.some(([x, y], i) => (!i || x > left[k]) && put(k, name, false, x, y));
 		});
 		// going up, the stage grows from the middle of its top: the words stay under its edge and off its sides
@@ -480,7 +486,8 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 			ctx.globalCompositeOperation = 'destination-over';
 			// under what is there: the parapets first, then the evening behind them
 			for (let k = 0; k < parapets.length; k++) {
-				if (t < COMES[k] + TAKES[k]) continue;
+				if (t <= COMES[k]) continue;
+				ctx.globalAlpha = ease(clamp((t - COMES[k]) / TAKES[k]));
 				ctx.fillStyle = GLOWS[k];
 				ctx.beginPath();
 				trace(ctx, v, parapets[k].right);
@@ -559,9 +566,11 @@ export const makeExergyDusk: MakePainter = ({ back, front: ctx, frame, lang: fir
 			story.keep(clock);
 			draw();
 			// what stands in for pictures that do not come goes
-			if (since && !ready()) setTimeout(() => active() && calm && draw(), WAITS + 50);
+			clearTimeout(gone);
+			if (since && !ready()) gone = setTimeout(() => active() && calm && draw(), WAITS + 50);
 		},
 		dispose() {
+			clearTimeout(gone);
 			leaveAI(canvas, me);
 			empty();
 			drop(map);
