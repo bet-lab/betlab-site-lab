@@ -10,22 +10,25 @@ import { ask, folder, put, script, serve } from './helpers.mjs';
 
 const API = '/sites/betlab/api/board';
 const board = { 'index.html': 'home', 'sites/betlab/board/index.html': 'board' };
-const post = async (base, op) => {
-	const r = await ask(base, API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
+const post = async (base, op, from = {}) => {
+	const r = await ask(base, API, { method: 'POST', headers: { 'content-type': 'application/json', ...from }, body: JSON.stringify(op) });
 	assert.equal(r.status, 200, r.body.toString());
 };
+/** How a change pressed on the page by somebody on the tailnet comes in (see serve/who.mjs). */
+const HANA = { origin: 'https://board.example', 'tailscale-user-login': 'hana@example.com', 'tailscale-user-name': 'Hana' };
 
 let betlab;
 before(async () => {
 	betlab = await boardProject('betlab');
 });
 
-test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽는다', async (t) => {
+test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누가 언제 정했는지 함께 적는다', async (t) => {
 	const { seed, data } = betlab;
 	// The names of the 시안 tab, and among them one that the project's list does not have.
-	const [shown, { saidOf }, { compareGroups }, { betlab: project }] = await loadTogether(
+	const [shown, { saidOf }, { dayOf }, { compareGroups }, { betlab: project }] = await loadTogether(
 		'src/lib/board/studies.ts',
 		'src/lib/board/families.ts',
+		'src/lib/board/when.ts',
 		'src/lib/compare/registry.ts',
 		'src/lib/board/projects/betlab.ts'
 	);
@@ -39,7 +42,7 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽는다', a
 	const base = await serve(t, '--root', folder(t, board), '--state', folder(t));
 	await post(base, { op: 'item', id: kept, patch: { like: 1 } });
 	await post(base, { op: 'item', id: moved, patch: { bucket: 'drop', note: '시험 메모' } });
-	await post(base, { op: 'item', id: plain.slug, patch: { bucket: 'element' } });
+	await post(base, { op: 'item', id: plain.slug, patch: { bucket: 'element' } }, HANA);
 	await post(base, { op: 'item', id: 'ref-somewhere', patch: { bucket: 'drop' } });
 	await post(base, { op: 'request.add', targets: [plain.slug], text: '시험 요청' });
 
@@ -57,13 +60,19 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽는다', a
 	assert.equal(state.items['ref-somewhere'].bucket, 'drop');
 	const saved = JSON.parse((await ask(base, API)).body);
 	assert.equal(saved.items[kept].bucket, undefined, 'the API alone does not have it');
+	assert.deepEqual(state.who[kept], { bucket: { said: true, t: seed[kept].t }, like: { said: true, t: saved.items[kept].t } });
+	assert.deepEqual(state.who[plain.slug], { bucket: { name: 'Hana', t: state.items[plain.slug].bt } });
+	assert.equal('me' in state, false, 'who asked is this command');
 
 	assert.equal(text.code, 0, text.stderr);
 	const label = (slug) => data.studyBySlug.get(slug).label.replace(/\s+/g, '');
 	const landing = data.studies.filter((s) => seed[s.slug]?.bucket === 'landing' && s.slug !== moved).length;
 	assert.match(text.stdout, /^# betlab 보드 \(.*rev 5\)$/m);
 	assert.ok(text.stdout.includes(`### 랜딩 (${landing})\n`));
-	assert.ok(text.stdout.includes(`- **${label(moved)}** ${saidOf(project, moved)} — 메모: 시험 메모`));
+	const [then, now] = [seed[kept].t, state.items[plain.slug].bt].map(dayOf);
+	assert.ok(text.stdout.includes(`- **${label(kept)}** ${saidOf(project, kept)} [대화에서 · ${then}] — 좋아요 [대화에서 · ${now}]`));
+	assert.ok(text.stdout.includes(`- **${label(moved)}** ${saidOf(project, moved)} [대화에서 · ${now}] — 메모: 시험 메모`));
+	assert.ok(text.stdout.includes(`- **${label(plain.slug)}** ${saidOf(project, plain.slug)} [Hana · ${now}]\n`));
 	assert.ok(text.stdout.includes(`- [대기] r5 (${label(plain.slug)}): 시험 요청`));
 });
 

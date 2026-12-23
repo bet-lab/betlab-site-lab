@@ -6,9 +6,10 @@
 import { beforeNavigate } from '$app/navigation';
 import { seed as betlabSeed } from './seed.js';
 import { draftsRead, keepDrafts, type Target } from './drafts.svelte.js';
+import { handsOf, partsOf } from './hands.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
-import type { BoardState, ItemState } from './types.js';
+import type { BoardState, Hands, ItemState } from './types.js';
 import { basketSnapshot, clearBasket, request, requestSent } from './ui.svelte.js';
 
 const API = './api/board';
@@ -333,6 +334,17 @@ export class BoardStore {
 	/** Seed verdicts overlaid with the saved state; the later word of the owner wins (see withSeed). */
 	item(id: string): ItemState {
 		return withSeed(this.#seed[id], this.state.items[id]);
+	}
+	/** Who decided what `item(id)` shows, and when. An edit still on its way is this visitor's, as the server will say once
+	 * it has it. */
+	hands(id: string): Hands {
+		const saved = this.state.items[id];
+		const who = { ...this.base.who?.[id] };
+		for (const { op } of this.pending) {
+			if (op.op !== 'item' || op.id !== id) continue;
+			for (const part of partsOf(op.patch)) who[part] = { name: this.base.me, t: saved?.t };
+		}
+		return handsOf(this.#seed[id], saved, who);
 	}
 
 	/** The board could not be read yet (the server has not given it, or what this browser keeps is not whole): what is on

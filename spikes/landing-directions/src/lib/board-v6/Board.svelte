@@ -1062,7 +1062,7 @@
 	}
 
 	async function exportMd() {
-		const md = boardMarkdown(board.state, (id) => board.item(id));
+		const md = boardMarkdown(board.state, (id) => board.item(id), (id) => board.hands(id));
 		if (await copy(md)) toast.success('지금까지의 선택을 글(Markdown)로 복사했습니다', { description: '대화창에 붙여 넣으면 됩니다.' });
 		else toast.error('복사하지 못했습니다');
 	}

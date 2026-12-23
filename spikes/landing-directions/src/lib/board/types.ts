@@ -141,6 +141,18 @@ export const requestKo: Record<BoardRequest['status'], string> = { open: '대기
 
 export type TasteVerdict = { verdict?: 'yes' | 'no' | 'edit'; text?: string; t?: string };
 
+/** Whoever decided one thing about a study or an element. */
+export type Hand = {
+	/** As they are called on the screen; absent where that is not known. */
+	name?: string;
+	/** Decided in conversation and written down from there, not pressed on a page. */
+	said?: true;
+	/** ISO time it was decided, or the day alone ("2026-12-03") where no more is known. */
+	t?: string;
+};
+/** The hands on the parts of an entry a person decides on (a like has its reasons with it). */
+export type Hands = { bucket?: Hand; like?: Hand; note?: Hand };
+
 export type BoardState = {
 	v: 1;
 	rev: number;
@@ -149,6 +161,11 @@ export type BoardState = {
 	requests: BoardRequest[];
 	/** Keyed by taste statement id; ids starting with "own-" are statements the owner added. */
 	taste: Record<string, TasteVerdict>;
+	/** Who decided what `items` holds, as the server reads it out of the board's history (serve/who.mjs). Part of its
+	 * answers only: nothing of it is saved with the board, and a board kept in the browser has none. */
+	who?: Record<string, Hands>;
+	/** How the server calls whoever asked, with `who`. */
+	me?: string;
 };
 
 export const elementId = (e: Pick<BoardElement, 'study' | 'n'>) => `${e.study}:${e.n}`;
