@@ -19,6 +19,7 @@
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import Falls from './Falls.svelte';
+	import Ground from './Ground.svelte';
 	import Mornings from './Mornings.svelte';
 	import { resultOf } from './results.js';
 	import Short from './Short.svelte';
@@ -43,7 +44,7 @@
 	let failed = $state(false);
 	/** what is written into the pictures of the places, and shown with them */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').falls ? Falls : undefined, environment: Air };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 

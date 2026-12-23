@@ -241,9 +241,10 @@ export class Points {
 	}
 
 	/** what the places have come to whose pictures are written into (once they are in): the nights of the first, the day of
-	 *  the second, the falls of the third, the air of the fifth */
+	 *  the second, the falls of the third, the year of the fourth, the air of the fifth */
 	get told() {
-		return { nights: this.loaded.get('probabilistic')?.mornings?.state, day: this.loaded.get('ai')?.skyline?.state, falls: this.loaded.get('exergy')?.falls?.state, air: this.loaded.get('environment')?.air?.told };
+		const of = (id: TopicId) => this.loaded.get(id);
+		return { nights: of('probabilistic')?.mornings?.state, day: of('ai')?.skyline?.state, falls: of('exergy')?.falls?.state, year: of('renewable')?.earth?.state, air: of('environment')?.air?.told };
 	}
 
 	get lost() {
@@ -291,12 +292,12 @@ export class Points {
 				lens.f = go(lens.f, mind.f);
 				lens.shift = [go(lens.shift[0], mind.shift[0]), go(lens.shift[1], mind.shift[1])];
 			}
-			const earth = p.earth && earthAt(p.clock, v.kind, v.rect.w, v.rect.h, lens.cam);
+			const earth = p.earth && (p.earth.state = earthAt(p.earth.state, p.clock, this.head || v.kind === 'door', v.kind, v.rect.w, v.rect.h, lens.cam));
 			if (earth) {
 				const go = (a: number, b: number) => a + (b - a) * earth.down;
 				lens.cam = earth.cam;
-				lens.f = go(lens.f, earth.f);
-				lens.shift = [go(lens.shift[0], earth.shift[0]), go(lens.shift[1], earth.shift[1])];
+				lens.f = go(lens.f, earth.lay.f);
+				lens.shift = [go(lens.shift[0], earth.lay.shift[0]), go(lens.shift[1], earth.lay.shift[1])];
 			}
 			const falls = p.falls && (p.falls.state = fallsAt(p.clock, this.head || v.kind === 'door')), roof = falls && roofAt(p.clock);
 			const air = p.air && p.def.air && airAt(p.clock, v.kind, !!p.fine && v.kind !== 'door', p.def.air, p.plate, lens, v.rect.w, v.rect.h);
@@ -330,7 +331,6 @@ export class Points {
 				foot: p.def.foot?.[this.kind],
 				spin: mind,
 				hearth: roof ? [roof.lamps, roof.lamps, 0, 0] : earth && [...earth.hearth, earth.down * 0.9],
-				glow: earth?.glow,
 				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				fade: stands && 'left' in stands ? [...(p.plate.aspect < 1 ? [0, 0.06, 0.24] : [0.17, 0.283, 0.385]), stands.left] as [number, number, number, number] : undefined,
 				leave: gone && [(gone[0] * v.rect.w - photo.x) / photo.w, (gone[1] * v.rect.w) / photo.w],
@@ -397,8 +397,10 @@ export class Points {
 				this.glx.drawMind(p.mind, mind, { dot: grain * g.fill, cell: grain, f: lens.f, gain: v.gain ?? g.gain, alpha: v.alpha * (1 - left.building), rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.75 : 1 });
 			}
 			if (p.earth && earth) {
+				// (the words of its own page stand right under the light in the ground)
+				const t = this.head && v.text, under: Hush | undefined = t ? { at: [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2], a: 0.6, soft: 48 } : undefined;
 				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
-				this.glx.drawEarth(p.earth, earth, { dot: grain * g.fill, k: Math.min(1.2, Math.max(0.6, lens.f / 1590)), gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.8 : 1.15, share: v.kind === 'door' ? 0.4 : 1 });
+				this.glx.drawEarth(p.earth, earth, { dot: grain * g.fill, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.7 : 0.9, share: v.kind === 'door' ? 0.5 : 1, tell: under ? [under] : v.tell });
 			}
 			if (p.falls && falls) {
 				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]);

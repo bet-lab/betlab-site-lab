@@ -48,7 +48,7 @@ export const media = (name: string) => file(`sites/betlab/${name.startsWith('v4/
 export const PHONE = '(max-width: 559px), (max-width: 700px) and (orientation: portrait)';
 
 /** The areas whose page has a view of its own at its head on a wide window (places.ts `head`), and so a still of its own. */
-const HEADS: readonly TopicId[] = ['probabilistic', 'environment'];
+const HEADS: readonly TopicId[] = ['probabilistic', 'renewable', 'environment'];
 
 /**
  * The still picture of an area's place, taken from the place itself at its moment (places.ts): the small upright one,

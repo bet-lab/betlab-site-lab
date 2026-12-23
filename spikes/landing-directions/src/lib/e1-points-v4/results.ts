@@ -3,6 +3,7 @@
 import type { Lang, TopicId } from '#lib/site/topics.js';
 import { say } from './copy.js';
 import { roomful } from './engine/air.js';
+import { coreAt, SEPTEMBER } from './engine/earth.js';
 import { LEFT } from './engine/falls.js';
 import { morningsAt, newMornings } from './engine/mornings.js';
 import { placeOf } from './engine/places.js';
@@ -26,6 +27,11 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 		if (!placeOf('exergy').falls) return;
 		// (its picture is the fire's: the water of the second way is not in it)
 		return { count: [words.count[0], String(Math.round(LEFT.boiler)), words.count[1]], lines: [words.boiler.of, words.boiler.left[3] + words.and, words.boiler.aside] };
+	},
+	renewable(lang) {
+		// (and the ground's as warm as it gets)
+		const words = say.ground[lang];
+		return { count: ['', `${Math.round(coreAt(SEPTEMBER))} °C`, ''], lines: [...words.full] };
 	},
 	environment(lang) {
 		const words = say.air[lang], { air, plate } = placeOf('environment');
