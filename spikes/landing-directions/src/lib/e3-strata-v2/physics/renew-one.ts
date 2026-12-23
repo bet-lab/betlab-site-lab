@@ -22,7 +22,7 @@ import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { lay, layLit, light, rolesOf, type Lit, type Sheet } from './lit-cells.js';
 import { turnSteps, turnTo, type Turn } from './season-turn.js';
-import { watch } from './sight.js';
+import { storyOf, watch } from './sight.js';
 
 type Pair = readonly [number, number];
 type Vec = readonly [number, number, number];
@@ -335,6 +335,7 @@ const ON_WALL = 'rgba(23, 24, 27, 0.88)';
 const PAPER = 'rgba(255, 255, 255, 0.98)';
 /** the soft shade behind the words in the soil */
 const SHADE = 'rgba(22, 15, 10, 0.8)';
+const DIM = '22, 15, 10';
 /** the smallest a name and a figure under it go, px, and the smallest and the largest they go side by side in one line */
 const LEAST = [12, 15] as const;
 const LINE = [12, 14] as const;
@@ -347,7 +348,8 @@ const FAINT = 'rgba(255, 255, 255, 0.8)';
 const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}°`;
 /** Where they are, px of the wide picture: beside the top floor, over the neighbours' roofs; on the side wall of one of the top
  *  floor's rooms, right of what stands before it (in the right one that is less for the figure, `low`, than for the name over
- *  it) or, for one line, over it; by the first borehole, in the soil that turns first, under the basement's foot or beside it */
+ *  it) or, for one line, over it; by the first borehole, in the soil that turns first, under the basement's foot or beside it;
+ *  or on the borehole's other side, before the second, in the even soil under the pipes that lead to them */
 const SKY = { right: 552, y: 432, low: 492 };
 const OVER_ROOF = { left: 566, right: 1100 };
 const WALLS = [
@@ -358,12 +360,19 @@ const [UNDER_FOOT, BESIDE] = [
 	{ x: [608, 1200], y: [1532, 1690] },
 	{ x: [608, 772], y: [1346, 1492] }
 ] as const;
+const BETWEEN = { x: [222, 540], y: [1385, 1500] } as const;
 
-/** the scene goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
-const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
-/** and its last picture, in the middle of a year: it stands until the new painter's own plates are all in. One that no
- *  new painter takes at once is given back. */
-const LEFT = new WeakMap<HTMLCanvasElement, Kit>();
+/** The scene's last picture, in the middle of a year, for the painter that goes on from there (on a turned screen, on the page
+ *  its link leads to, or back from it): it stands until that one's own plates are all in. One that none has taken for so
+ *  long, s, is given back. */
+const HELD_FOR = 5;
+let left: { kit: Kit; off: ReturnType<typeof setTimeout> } | undefined;
+const takeLeft = () => {
+	const it = left;
+	left = undefined;
+	if (it) clearTimeout(it.off);
+	return it?.kit;
+};
 /** in the middle of a year whose plates do not come for the box that is there now, the building is left open and dry after so long, s */
 const PATIENCE = 6;
 /** the box has kept its size for so long, s, before the plates are cut to it again */
@@ -410,8 +419,8 @@ type Kit = {
 	mask?: Sheet;
 };
 /** px of the figure, and of the name over it; or of both in one line, and no name over it; and which room's wall it is on.
- *  The fourth is no reading: how deep it goes, in one line */
-type Word = { i: 0 | 1 | 2 | 3; room?: 0 | 1; x: number; base: number; align: 'left' | 'right' | 'center'; px: number; name: number; ink: string };
+ *  `wide`: of the one in the soil, how much of it is dimmed for it. The fourth is no reading: how deep it goes, in one line */
+type Word = { i: 0 | 1 | 2 | 3; room?: 0 | 1; wide?: number; x: number; base: number; align: 'left' | 'right' | 'center'; px: number; name: number; ink: string };
 
 export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) => {
 	let lang = first;
@@ -419,15 +428,17 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const me = claimAI(canvas);
 	const active = () => ownsAI(canvas, me);
 	const [wx, wy, ww] = WIN[frame];
+	/** it goes on where it was: on a turned screen, and on the page its link leads to */
+	const story = storyOf<number>(canvas, 'the open house');
 	let view: View | undefined;
 	/** s since the scene came in whole, and s the water has run */
-	let clock = CLOCKS.get(canvas) ?? 0;
+	let clock = story.from ?? 0;
 	let run = clock;
 	let calm = false;
 	let drawn = '';
 	/** what the picture without its water was last put together for */
 	let composed = '';
-	/** 0–1: a painter that takes the scene over on its way (a turn of the screen) lets its pictures in over a moment: a
+	/** 0–1: a painter that takes the scene over on its way lets its pictures in over a moment, if it has to wait for them: a
 	 *  year's all at once, when all of them are there */
 	let glow = clock > WAIT ? 0 : 1;
 	/** s it has stood in the middle of a year without that year's plates; and, still, whether it has given up on them */
@@ -449,8 +460,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 
 	let kit: Kit | undefined;
 	/** what was made for the box before this one, or by the painter before: its picture, stretched, stands until this one's is there */
-	let was = LEFT.get(canvas);
-	LEFT.delete(canvas);
+	let was = clock > OPENED ? takeLeft() : undefined;
 	let settle = 0;
 	/** the browser had no canvas to give: the photograph stands alone, and they are asked for again when the box changes */
 	let short = false;
@@ -783,15 +793,16 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		}
 		const like = o?.px ?? most;
 		// Inside: on the wall of a room that is in the picture with all of it. Both are measured: the figure under its name goes
-		// before the two in one line, and the larger before the smaller. It is a little less than the day's, as the room is.
+		// before the two in one line, and the larger before the smaller. It is a little less than the day's, as the room is, and
+		// ends on the right as that does.
 		const inside: Word[] = [];
 		for (const n of [0, 1] as const) {
 			const { x, y, low, line } = WALLS[n];
 			const [x0, x1, y0, y1] = [...x.map(X), ...y.map(Y)];
 			if (x0 > EDGE && x1 < v.W - EDGE / 2 && y0 > 2) {
-				const r = two(1, WITHIN, x1 - x0, (y1 - y0) * 0.98, Math.max(LEAST[1], Math.round(like * 0.72)), x1 - X(low));
+				const r = two(1, WITHIN, x1 - x0, (y1 - y0) * 0.98, Math.max(LEAST[1], Math.round(like * 0.85)), x1 - X(low));
 				const base = r && y0 + (y1 - y0 - tall(r.px, r.name)) * 0.42 + tall(r.px, r.name);
-				if (r) inside.push({ i: 1, room: n, x: n ? x1 : (x0 + x1) / 2, base: base!, align: n ? 'right' : 'center', ...r, ink: ON_WALL });
+				if (r) inside.push({ i: 1, room: n, x: x1, base: base!, align: 'right', ...r, ink: ON_WALL });
 			}
 			const [l0, l1, m0, m1] = [X(line[0]), X(line[1]), Y(line[2]), Y(line[3])];
 			const r = l0 > EDGE && l1 < v.W - EDGE / 2 && m0 > 2 ? one(1, WITHIN, l1 - l0, m1 - m0) : undefined;
@@ -801,15 +812,23 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		if (best) out.push(best);
 		// By the pipe: under the basement's foot; or beside it, where there is room for how deep it goes at the foot of the picture
 		const foot = Math.min(v.H, v.oy + v.dh) - Math.max(EDGE, gap);
-		const at = ({ x, y }: typeof UNDER_FOOT | typeof BESIDE, share: number): Word | undefined => {
+		const at = ({ x, y }: typeof UNDER_FOOT | typeof BESIDE | typeof BETWEEN, share: number): Word | undefined => {
 			const [left, right, a, b] = [Math.max(EDGE, X(x[0])), Math.min(v.W - EDGE, X(x[1])), Y(y[0]), Math.min(v.H - EDGE, Y(y[1]))];
 			const g = fit(2, [Math.round(UNDER), 28], right - left, b - a, like);
-			return g && { i: 2, x: left, base: Math.min(b, a + tall(g.px, g.name) + (b - a - tall(g.px, g.name)) * share), align: 'left', ...g, ink: PAPER };
+			if (!g) return;
+			const base = Math.min(b, a + tall(g.px, g.name) + (b - a - tall(g.px, g.name)) * share);
+			// before the pipe it ends on the right, under the one in the sky; past it, it begins on the left
+			const before = x[1] < SKY.right;
+			const wide = g.name ? Math.max(long(NAME(g.name), [NAMES[lang][2]]), long(FIGURE(g.px), ['28°'])) : long(NAME(g.px), [`${NAMES[lang][2]} 28°`]);
+			return { i: 2, x: before ? Math.min(right, beside) : left, base, align: before ? 'right' : 'left', ...g, wide, ink: PAPER };
 		};
 		const by = v.dw / ww > 0.42 ? at(BESIDE, 0.3) : undefined;
-		if (by?.name && foot - by.base > 6 * small) out.push(by, { i: 3, x: by.x, base: foot, align: 'left', px: Math.max(LEAST[0], by.name - 2), name: 0, ink: FAINT });
+		const [mid, under] = [at(BETWEEN, 0), at(UNDER_FOOT, 0.35)];
+		const deep = (g: Word): Word => ({ i: 3, x: g.x, base: foot, align: g.align, px: Math.max(LEAST[0], g.name - 2), name: 0, ink: FAINT });
+		if (by?.name && foot - by.base > 6 * small) out.push(by, deep(by));
+		else if (mid?.name && mid.px === like && foot - mid.base > 3 * small) out.push(mid, deep(mid));
 		else {
-			const g = at(UNDER_FOOT, 0.35) ?? at(BESIDE, 0.35);
+			const g = under ?? at(BESIDE, 0.35);
 			if (g) out.push(g);
 		}
 		// going up, the stage grows from the middle of its top: the words and the roof stay under its edge, the words off its sides
@@ -817,16 +836,29 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		room = Math.max(0, Math.min(high, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
 		return out;
 	};
+	/** the soil behind its reading, a little darker, and by nothing at the edge of the round it is darkest in the middle of */
+	const dim = (x: number, y: number, rx: number, ry: number) => {
+		ctx.save();
+		ctx.translate(x, y);
+		ctx.scale(rx, ry);
+		const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+		for (let i = 0; i <= 5; i++) g.addColorStop(i / 5, `rgba(${DIM}, ${(0.4 * (1 - ease(i / 5))).toFixed(3)})`);
+		ctx.shadowColor = 'transparent';
+		ctx.fillStyle = g;
+		ctx.fillRect(-1, -1, 2, 2);
+		ctx.restore();
+	};
 	const speak = (air: number, within: Pair, soil: number, sure: number, indoors: number) => {
 		if (!view) return;
 		words ??= readings(view);
 		const dpr = scaleOf(canvas, view);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.textBaseline = 'alphabetic';
-		for (const { i, room: at = 0, x, base, align, px, name, ink } of words) {
+		for (const { i, room: at = 0, x, base, align, px, name, ink, wide } of words) {
 			const a = i ? indoors : sure;
 			if (a < 0.01) continue;
 			ctx.globalAlpha = a;
+			if (wide) dim(align === 'right' ? x - wide / 2 : x + wide / 2, base - (name ? px * 0.72 : px * 0.36), wide / 2 + 2.2 * px, 1.9 * px);
 			ctx.fillStyle = ink;
 			ctx.textAlign = align;
 			ctx.shadowColor = i > 1 ? SHADE : 'transparent';
@@ -1130,6 +1162,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			place(v);
 			for (const p of [...plates, ...waters]) p.want(v, scaleOf(canvas, v));
 			flow.want(v, 0);
+			if (clock <= OPENED && opens()) glow = 1;
 			again();
 		},
 		frame(_, dt) {
@@ -1153,7 +1186,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				if (next <= WAIT || (opens() && (next > OPENED ? turns() : clock > WAIT || !!kit?.from[0]))) clock = next;
 			}
 			run += dt;
-			CLOCKS.set(canvas, clock);
+			story.keep(clock);
 			// Nothing is made while the cut is passing, nor while the box is still changing.
 			settle -= dt;
 			if (settle <= 0 && !(clock > WAIT && clock < WAIT + OPEN)) step();
@@ -1164,7 +1197,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			clock = Math.max(clock, OPENED + STILL_T);
 			run = STILL_T;
 			glow = 1;
-			CLOCKS.set(canvas, clock);
+			story.keep(clock);
 			pump();
 		},
 		speak(now) {
@@ -1185,12 +1218,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				last.cuts = [];
 				last.turn = undefined;
 				last.mask = undefined;
-				LEFT.set(canvas, last);
-				queueMicrotask(() => {
-					if (LEFT.get(canvas) !== last) return;
-					LEFT.delete(canvas);
-					free(last);
-				});
+				free(takeLeft());
+				left = { kit: last, off: setTimeout(() => free(takeLeft()), HELD_FOR * 1000) };
 			}
 			drop(ground);
 			kit = was = undefined;

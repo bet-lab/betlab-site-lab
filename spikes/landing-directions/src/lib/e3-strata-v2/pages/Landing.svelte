@@ -954,14 +954,19 @@
 			bottom: auto;
 		}
 	}
-	/* wider still: two lines for a name here and in the index */
+	/* wider still: two lines for a name here and in the index, and one for the sentence, however little wider: a second one
+	   would bring the link down to the index */
 	@media (min-width: 860px) and (min-height: 441px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 441px) and (max-aspect-ratio: 7/5) {
 		.scroll {
 			--fb: 206px;
 		}
 		.say,
 		.area {
-			grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+			grid-template-columns: minmax(0, 1fr) minmax(443px, 1.12fr);
+			column-gap: clamp(28px, 10vw - 58px, min(4.2vw, 52px));
+		}
+		.area .about {
+			max-width: none;
 		}
 	}
 	/* and tall enough for the paragraph too: a foldable opened is not, and its picture has that room instead */
