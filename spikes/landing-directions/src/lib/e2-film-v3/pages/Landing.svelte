@@ -1045,6 +1045,9 @@
 		:global(:root[data-e2-open='tower'][data-e2-panel='a']) .scene.first {
 			--rest: 64px;
 		}
+		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first {
+			--rest: 56px;
+		}
 		:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
 			content: '';
 			width: auto;

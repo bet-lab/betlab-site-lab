@@ -754,7 +754,7 @@
 		color: rgb(255 255 255 / 0.9);
 	}
 
-	/* g, h, r on a phone held upright: the panel stands under the picture, on the film's slate, as made. */
+	/* g, h, r on a phone held upright: the panel stands under the picture, on the film's slate. */
 	@media (max-width: 900px) and (orientation: portrait) {
 		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='r'])) .readout,
 		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='r'])) .readout:not(.strip) {
@@ -765,6 +765,15 @@
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;
 			text-shadow: none;
+		}
+		/* (r keeps what it is on a wide window: the hairline over its title and no box, so its chart starts where the
+		   words above it do) */
+		:global(:root[data-e2-panel='r']) .readout,
+		:global(:root[data-e2-panel='r']) .readout:not(.strip) {
+			padding: 10px 0 0;
+			border: 0;
+			border-top: 1px solid rgb(255 255 255 / 0.42);
+			background: none;
 		}
 		:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout::before {
 			display: none;
