@@ -450,8 +450,10 @@ void main() {
 		float to = filling ? uTemp[ring + 1] : ring == 0 ? uTemp[6] : uTemp[ring - 1];
 		c = mix(uTemp[ring], to, leg < 0.5 ? s * 0.5 : 1.0 - s * 0.5);
 		along = 9.0 + aPipe.z * 1.3 + d;
-		// (a string shows the warmth it stands in; what goes through it shows by itself)
-		a = mix(0.62, 1.0, 0.5 - aPipe.y / (2.0 * RIM)) * smoothstep(0.0, 0.04, s) * (1.0 - smoothstep(0.72, 1.0, s)) * mix(filling ? 0.3 : 0.35, 1.0, glowAt(warmth(length(aPipe.xy), COVER + d)));
+		// (a string shows the warmth it stands in; what goes through it shows by itself. The ends of the outer ones give way
+		// first, for the store to be the round of light it is, not a grating)
+		float outer = length(vec2(aPipe.x / RIM, (s - 0.42) / 0.62));
+		a = mix(0.62, 1.0, 0.5 - aPipe.y / (2.0 * RIM)) * smoothstep(0.0, 0.04, s) * (1.0 - smoothstep(0.6, 1.0, s)) * (1.0 - 0.85 * smoothstep(0.55, 1.05, outer)) * mix(filling ? 0.2 : 0.35, 1.0, glowAt(warmth(length(aPipe.xy), COVER + d)));
 	} else {
 		vec2 foot = toScreen(vec3(aPipe.x, GROUND, aPipe.y) - uCam);
 		float side = aPipe.w - 2.0, l;

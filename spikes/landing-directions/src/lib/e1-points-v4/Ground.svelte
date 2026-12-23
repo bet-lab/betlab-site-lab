@@ -17,7 +17,7 @@
 	/** the year moves in steps of a quarter of a month; it runs from the first of April to the end of March */
 	const STEP = 0.25, YEAR = 12;
 	/** how quiet the picture goes behind each piece of writing */
-	const QUIET: Record<string, number> = { sun: 0.75, core: 0.6, up: 0.6, now: 0.5, from: 0.7, to: 0.7, tell: 0.9 };
+	const QUIET: Record<string, number> = { sun: 0.75, core: 0.6, up: 0.6, now: 0.42, from: 0.7, to: 0.7, tell: 0.9 };
 	type Name = 'sun' | 'core' | 'up' | 'now' | 'from' | 'to';
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), track = $state<HTMLElement>();
@@ -77,7 +77,7 @@
 			to: fade(at.to, side * clamp((ends[1] - x - half - 44) / 20)),
 			tell: fade(tell, smooth(7.1, 7.6, s.now))
 		};
-		return Object.entries(there).filter(([id, k]) => k > 0.02 && boxes[id]?.[2]).map(([id, k]) => ({ at: boxes[id], a: QUIET[id] * k * a, soft: phone ? 22 : id === 'tell' ? 64 : id === 'now' ? 40 : 30 }));
+		return Object.entries(there).filter(([id, k]) => k > 0.02 && boxes[id]?.[2]).map(([id, k]) => ({ at: boxes[id], a: QUIET[id] * k * a, soft: id === 'now' ? 40 : phone ? 22 : id === 'tell' ? 64 : 30 }));
 	}
 
 	const ask = (m: number) => {
@@ -127,7 +127,7 @@
 	</div>
 	<p class="tell" style:--tint="#ffcf92" bind:this={tell}>
 		<strong><b>{words.count(later)}</b></strong>
-		<span>{words.later[0]}<br />{words.later[1]}</span>
+		<span>{words.later[0]} <br />{words.later[1]}</span>
 		<small>{words.shared[0]}<br />{words.shared[1]}</small>
 	</p>
 </div>
@@ -205,6 +205,8 @@
 	:global(.track.phone) .tell strong:lang(en) {
 		font-size: min(42px, 11vw);
 	}
+	/* (in one line there, clear of the roofs) */
+	:global(.track.phone) .tell br,
 	:global(.track.phone) .tell small,
 	:global(.track.phone) .core small,
 	:global(.track.phone) .up {
