@@ -15,6 +15,7 @@ import { makeRenewNetP } from './renew-net-p.js';
 import { makeRenewNetR } from './renew-net-r.js';
 import { makeRenewNetGlow } from './renew-net-glow.js';
 import { makeRenewOne } from './renew-one.js';
+import { makeRenewYear } from './renew-year.js';
 
 type Place = { houses: number[][]; top: number; pipe: number; bottom: number; risers: number[] };
 
@@ -59,6 +60,7 @@ export const makeRenew: MakePainter = (setup) => {
 	if (setup.layer !== 'line' && setup.trial === 'r') return makeRenewNetR(setup);
 	if (setup.layer !== 'line' && (setup.trial === 'x' || setup.trial === 'y')) return makeRenewNetGlow(setup);
 	if (setup.layer !== 'line' && setup.trial === 'z1') return makeRenewOne(setup);
+	if (setup.layer !== 'line' && setup.trial === 'z2') return makeRenewYear(setup);
 	if (setup.layer !== 'line') return makeGround(setup);
 	const { front, frame } = setup;
 	const P = PLACES[frame];

@@ -20,7 +20,12 @@ const smooth = (a: number, b: number, v: number) => {
 
 /** the flow and the lines advance in steps of this many seconds, whatever the display's rate */
 const STEP = 1 / 60;
-/** a still is drawn after this many of them */
+/** the flow develops for this many of them before anyone sees it, a few a frame: all at once they would hold the page up */
+const GROWN = 90;
+const GROW = 5;
+/** and comes up out of the photograph over so long, s */
+const DAWN = 0.6;
+/** a still is drawn after this many more */
 const SETTLED = 60;
 /** how far a line travels in one step, against the flow's own */
 const PACE = 0.62;
@@ -47,10 +52,16 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 	const heat = (T: Float32Array) => {
 		for (const [k, q] of sources) T[k] = Math.min(1, T[k] + q);
 	};
-	// let the flow develop before anyone sees it
-	for (let s = 0; s < 90; s++) flow.step(1, heat);
+	let grown = 0;
+	/** at most so many steps of its growing up; whether it has */
+	const grow = (most: number) => {
+		for (let k = 0; k < most && grown < GROWN; k++, grown++) flow.step(1, heat);
+		return grown >= GROWN;
+	};
 
 	let view: View | undefined;
+	/** how far it has come up, 0–1 */
+	let dawn = 0;
 
 	// ---- the warmth: one pixel per cell, softened on the grid and scaled up ----
 	const field = document.createElement('canvas');
@@ -97,7 +108,7 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 		front.translate(view.ox + u * view.dw, view.oy + v0 * view.dh);
 		front.scale(rw * view.dw, rh * view.dh);
 		const g = front.createRadialGradient(0, 0, 0, 0, 0, 1);
-		for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(${warm.join()},${(HAZE * (1 - smooth(0, 1, i / 8))).toFixed(3)})`);
+		for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(${warm.join()},${(HAZE * smooth(0, 1, dawn) * (1 - smooth(0, 1, i / 8))).toFixed(3)})`);
 		front.fillStyle = g;
 		front.fillRect(-1, -1, 2, 2);
 		front.restore();
@@ -252,8 +263,11 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 		back.setTransform(1, 0, 0, 1, 0, 0);
 		back.clearRect(0, 0, back.canvas.width, back.canvas.height);
 		back.restore();
+		back.save();
+		back.globalAlpha = smooth(0, 1, dawn);
 		drawField(back);
 		drawLines(back);
+		back.restore();
 	};
 
 	// time not yet stepped through
@@ -262,12 +276,14 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 	let run = 0;
 	const painter: Painter = {
 		resize(v) {
+			// in the same box again, the lines go on from where they are
+			const same = view && (['W', 'H', 'dw', 'dh', 'ox', 'oy'] as const).every((k) => view![k] === v[k]);
 			view = v;
-			seed();
+			if (!same) seed();
 			drawStreet();
 		},
 		frame(_t, dt) {
-			if (!view) return;
+			if (!view || !grow(GROW)) return;
 			// as many steps as the time owes, rounded so that a 60 Hz display steps once a frame
 			// through its jitter; at most three a frame, so a slow frame does not pile up work
 			// (only time beyond those three is let go)
@@ -284,13 +300,22 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 				move();
 			}
 			run += steps;
+			if (dawn < 1) {
+				dawn = Math.min(1, dawn + dt / DAWN);
+				drawStreet();
+			}
 			draw();
 		},
 		still() {
 			if (!view) return;
+			grow(GROWN);
 			for (; run < SETTLED; run++) flow.step(1, heat);
+			dawn = 1;
+			drawStreet();
 			draw();
-		}
+		},
+		// nothing in it is said in words: the wind blows on
+		speak() {}
 	};
 	return painter;
 };

@@ -1,9 +1,9 @@
 <script lang="ts">
-	// The head line runs the whole width of the window: the wordmark on the left margin, and on the
-	// right the five menu names, the language pair and the Contact button. Research, Publications and
-	// Software each open a panel under the line: the research areas, each with the still of its place;
-	// the three kinds of publication, each with its latest paper; the lab's open-source tools. Contact
-	// opens a small panel with the two ways to write to the lab.
+	// The head line runs the whole width of the window: the wordmark on the left margin, the five menu
+	// names in the middle, and on the right the ground's button, the language and Contact. Research,
+	// Publications and Software each open a panel under the line: the research areas, each with the still
+	// of its place; the three kinds of publication, each with its latest paper; the lab's open-source
+	// tools. Contact opens a small panel with the two ways to write to the lab.
 	// The line is clear over a picture (the landing's stage, the head of an area's page), in the night's ink: the
 	// places stay at night on either ground. Once it stands solid (the stage leaving at its end, or the landing's
 	// sheet under it), it takes the ground of what passes right under it: the picture's while the picture is still
@@ -525,10 +525,7 @@
 								{:else}
 									<div class="intro">
 										<p class="say">{say.toolsPanel[lang]}</p>
-										<p class="also">
-											<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
-											<a class="link" href="{site.to('software/')}#datasets">{t.datasets[lang]}</a>
-										</p>
+										<a class="link" href={site.to('software/')}>{t.allSoftware[lang]}</a>
 									</div>
 									<ul class="tools" lang="en">
 										{#each repos as r (r.name)}
@@ -585,6 +582,7 @@
 					class:on={section === 'contact' || open === 'contact'}
 					aria-expanded={open === 'contact'}
 					aria-controls={open === 'contact' ? 'e1v3-contact' : undefined}
+					aria-current={current('contact')}
 					onclick={pressContact}>Contact</button
 				>
 				{#if open === 'contact'}
@@ -660,13 +658,16 @@
 	.top.panelled {
 		background: var(--bg-2);
 	}
+	/* the names stand in the middle of the window, whatever is on either side of them */
 	.bar {
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
 		align-items: center;
 		height: 100%;
 		gap: clamp(18px, 2.6vw, 40px);
 	}
 	.mark {
+		justify-self: start;
 		display: inline-flex;
 		align-items: center;
 		height: 44px;
@@ -677,7 +678,6 @@
 		align-items: center;
 		gap: clamp(14px, 2.1vw, 30px);
 		height: 100%;
-		margin-left: auto;
 	}
 	.item {
 		position: relative;
@@ -709,6 +709,7 @@
 		opacity: 1;
 	}
 	.right {
+		justify-self: end;
 		display: flex;
 		align-items: center;
 		gap: 18px;
@@ -758,22 +759,34 @@
 	.cwrap {
 		position: relative;
 	}
+	/* a word of the head line like the names, a little stronger, at the page's edge */
 	.contact {
-		height: 40px;
-		padding: 0 16px;
-		border: 1px solid var(--rule);
-		border-radius: 2px;
-		font-size: 15px;
+		position: relative;
+		height: 44px;
+		font-size: 15.5px;
 		font-weight: 520;
-		transition:
-			border-color 0.2s,
-			color 0.2s,
-			background 0.2s;
+		color: var(--ink);
+		transition: color 0.2s;
 	}
-	.contact:hover,
-	.contact.on {
-		border-color: var(--amber);
+	.contact:hover {
 		color: var(--amber);
+	}
+	.contact.on {
+		color: var(--ink);
+	}
+	/* the names' own sign of what is open */
+	.contact::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 7px;
+		border-bottom: 1px dotted var(--amber);
+		opacity: 0;
+		transition: opacity 0.2s;
+	}
+	.contact.on::after {
+		opacity: 1;
 	}
 	.cpanel {
 		position: absolute;
@@ -781,7 +794,6 @@
 		top: calc(100% + 12px);
 		width: min(340px, calc(100vw - 2 * var(--pad)));
 		background: var(--bg-2);
-		border: 1px solid var(--rule-2);
 		border-radius: 2px;
 		box-shadow: 0 24px 60px var(--shade);
 	}
@@ -916,16 +928,6 @@
 	/* one panel taking the place of another stays where it is */
 	.panel.swap {
 		animation: none;
-	}
-	.also {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 6px;
-	}
-	.also .link {
-		font-size: 15px;
-		color: var(--ink-2);
 	}
 
 	/* ---- the Publications and Software panels: names over a dotted rule, in even columns ---- */
@@ -1064,6 +1066,9 @@
 		border-top: 1px dotted var(--rule);
 	}
 	@media (max-width: 900px) {
+		.bar {
+			grid-template-columns: 1fr auto;
+		}
 		.main,
 		.right > .lang,
 		.cwrap {
@@ -1072,9 +1077,6 @@
 		.menu {
 			display: inline-flex;
 			align-items: center;
-		}
-		.right {
-			margin-left: auto;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {

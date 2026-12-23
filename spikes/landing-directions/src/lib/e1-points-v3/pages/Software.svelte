@@ -1,8 +1,7 @@
 <script lang="ts">
-	// The lab's open-source tools, each with where its documentation and code are, then the
-	// datasets it has published.
+	// The lab's open-source tools, each with where its documentation and code are.
 	import { t } from '#lib/site/copy.js';
-	import { datasets, lab, repos, repoUrl } from '#lib/site/facts.js';
+	import { repos, repoUrl } from '#lib/site/facts.js';
 	import { areasOfTool, topics } from '#lib/site/topics.js';
 	import AreaMark from '../AreaMark.svelte';
 	import Short from '../Short.svelte';
@@ -43,22 +42,6 @@
 		</li>
 	{/each}
 </ul>
-
-<section class="wrap data" id="datasets">
-	<h2 class="label">{t.datasets[lang]}</h2>
-	<div>
-		<p class="about"><Short text={t.datasetsLead[lang]} /></p>
-		<ul class="rows">
-			{#each datasets as d (d.title)}
-				<li lang="en">
-					<p class="title">{d.title}</p>
-					<p class="in">{d.venue} · {d.year}</p>
-				</li>
-			{/each}
-		</ul>
-		<p class="org"><a class="btn quiet" href={lab.github} rel="external">{t.organization[lang]}</a></p>
-	</div>
-</section>
 
 <style>
 	.wrap-list {
@@ -125,40 +108,8 @@
 		gap: 4px 22px;
 		font-size: 15.5px;
 	}
-	.data {
-		display: grid;
-		grid-template-columns: 132px minmax(0, 1fr);
-		gap: 18px 24px;
-		margin-top: clamp(64px, 8vw, 120px);
-		scroll-margin-top: calc(var(--head) + 32px);
-	}
-	.data > .label {
-		padding-top: 4px;
-	}
-	.about {
-		margin-bottom: 20px;
-		color: var(--ink-2);
-	}
-	.data li {
-		padding: 20px 0;
-	}
-	.title {
-		max-width: 64ch;
-		font-size: 18px;
-		line-height: 1.4;
-		text-wrap: pretty;
-	}
-	.in {
-		margin-top: 6px;
-		font-size: 14.5px;
-		color: var(--ink-3);
-	}
-	.org {
-		margin-top: 32px;
-	}
 	@media (max-width: 900px) {
-		.tools,
-		.data {
+		.tools {
 			grid-template-columns: 1fr;
 		}
 		/* one column: a name may wrap rather than run past a narrow phone */

@@ -6,6 +6,8 @@
 // in order: media are kept out of git, so a build made in one work folder has every project's pages
 // but only the media copied into that folder. Only those file types are borrowed, never a page or
 // script, and a borrowed file goes through the same checks as the root's.
+// Text is sent in br or gzip to who takes it, and every file with an ETag, so a page opened again
+// costs a 304; files whose name holds their hash (/_app/immutable/) are not asked for again at all.
 // With --state, also answers GET/POST /<kind>/<project>/api/board (one board state per project,
 // kept in <dir>/<kind>/<project>/; see board-api.mjs) for every project whose board page is in the
 // build, whose board has saved state, or (betlab) whose move from before projects waits; see the
@@ -21,6 +23,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import zlib from 'node:zlib';
+import { createHash } from 'node:crypto';
+import { promisify } from 'node:util';
 import { COMMON, createBoardApi, hasState } from './board-api.mjs';
 
 const args = process.argv.slice(2);
@@ -109,6 +114,125 @@ const types = {
 	'.txt': 'text/plain; charset=utf-8',
 	'.ico': 'image/x-icon'
 };
+
+// ── Compression and validators ────────────────────────────────────────────────────────────────
+/** The file types sent compressed. Pictures, films and fonts are compressed already. */
+const TEXT = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.md', '.xml', '.webmanifest', '.map']);
+/** Smaller files go as they are (nothing to gain), and so do larger ones than are held in memory. */
+const PACK_MIN = 1024;
+const PACK_MAX = 16 * 1024 * 1024;
+/** Compressed bytes kept in memory, all files together. */
+const PACKED_MAX = 64 * 1024 * 1024;
+const packers = {
+	// Quality 5 of 11: the board page (1.7 MB) takes tens of milliseconds, where 11 takes seconds.
+	br: (body) =>
+		promisify(zlib.brotliCompress)(body, {
+			params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length }
+		}),
+	gzip: (body) => promisify(zlib.gzip)(body)
+};
+/** The part of a file that is asked for (Range). Only a GET can ask for one. */
+const rangeOf = (req) => (req.method === 'GET' ? req.headers.range : undefined);
+/** The coding to send a file in: 'br', 'gzip', or '' for the file as it is. A range is a part of the file itself. */
+const codingFor = (req, ext, size) => {
+	if (!TEXT.has(ext) || size < PACK_MIN || size > PACK_MAX || rangeOf(req) !== undefined) return '';
+	const weights = new Map();
+	for (const part of (req.headers['accept-encoding'] ?? '').toLowerCase().split(',')) {
+		const [name, ...params] = part.split(';').map((x) => x.trim());
+		const q = params.find((x) => x.startsWith('q='));
+		weights.set(name, q ? Number(q.slice(2)) || 0 : 1);
+	}
+	const of = (name) => weights.get(name) ?? weights.get('*') ?? 0;
+	if (of('br') > 0 && of('br') >= of('gzip')) return 'br';
+	return of('gzip') > 0 ? 'gzip' : '';
+};
+/** Files compressed at once: as many as zlib has threads for. The rest wait unread, so that a page
+ * asking for many does not bring them all into memory. */
+let turns = 4;
+const waiting = [];
+const inTurn = async (work) => {
+	if (turns > 0) turns--;
+	else await new Promise((go) => waiting.push(go));
+	try {
+		return await work();
+	} finally {
+		if (waiting.length > 0) waiting.shift()();
+		else turns++;
+	}
+};
+/** Compressed files by key (their ETag, which names the bytes and the coding), the least recently sent first. */
+const packed = new Map();
+let packedBytes = 0;
+/** Those being made, with who asked for each: requests that come meanwhile wait for the same one. */
+const packing = new Map();
+/** Everyone who asked for it had left before its turn came. */
+class Left extends Error {}
+/** What `key` names, compressed: kept from before, or made from what `read` gives. `there` says
+ * whether the one who asks still waits for it. */
+const pack = (key, coding, read, there) => {
+	const kept = packed.get(key);
+	if (kept) {
+		packed.delete(key);
+		packed.set(key, kept);
+		return Promise.resolve(kept);
+	}
+	const underWay = packing.get(key);
+	if (underWay) {
+		underWay.asked.push(there);
+		return underWay.work;
+	}
+	const asked = [there];
+	const work = inTurn(async () => {
+		if (!asked.some((still) => still())) throw new Left();
+		const made = await packers[coding](await read());
+		// zlib can leave its result in a buffer many times as large: kept as a copy of its own size,
+		// so that what is counted is what is held
+		const body = Buffer.allocUnsafeSlow(made.length);
+		made.copy(body);
+		packed.set(key, body);
+		packedBytes += body.length;
+		for (const [oldest, old] of packed) {
+			if (packedBytes <= PACKED_MAX) break;
+			packed.delete(oldest);
+			packedBytes -= old.length;
+		}
+		return body;
+	}).finally(() => packing.delete(key));
+	packing.set(key, { work, asked });
+	return work;
+};
+/** The file was written to while it was being read. */
+class Changed extends Error {}
+const readAt = promisify(fs.read);
+/** The whole of an open file, as `st` (its fstat) describes it. */
+const readWhole = async (fd, st) => {
+	const body = Buffer.allocUnsafe(Number(st.size));
+	let at = 0;
+	while (at < body.length) {
+		const { bytesRead } = await readAt(fd, body, at, body.length - at, at);
+		if (!bytesRead) throw new Changed();
+		at += bytesRead;
+	}
+	const now = await promisify(fs.fstat)(fd, { bigint: true });
+	if (sumOf(now) !== sumOf(st)) throw new Changed();
+	return body;
+};
+/** What a file is, by its fstat. Written over in place it can keep its size and its time, but not the
+ * time of that change (ctime), as finely as the file system tells it: twice within one tick of its
+ * clock looks like once. A deploy puts a new file in the old one's place, which is another inode. */
+const sumOf = (st) => [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].map((n) => n.toString(36)).join('-');
+/** An ETag. Each coding of a file has its own, as each is other bytes. */
+const tagOf = (sum, coding) => `W/"${sum}${coding && `-${coding}`}"`;
+const bare = (tag) => tag.trim().replace(/^W\//, '');
+/** Whether the copy the visitor already has (If-None-Match) is the one that would be sent. */
+const unchanged = (req, tag) => {
+	const has = req.headers['if-none-match'];
+	if (has === undefined || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
+	return has.trim() === '*' || has.split(',').some((t) => bare(t) === bare(tag));
+};
+/** Where the build keeps files named by their hash: another content is another name. */
+const IMMUTABLE = ['_app', 'immutable', ''].join(path.sep);
+
 const log = (line) => {
 	if (!logFile) return;
 	try {
@@ -347,18 +471,31 @@ const describeTaste = async (slug) => {
 };
 
 /** GET /refs/taste/index.json and /refs/taste/<slug>/<file>; false for any other address. */
-const tasteRoute = (req, res, url, done) => {
+const tasteRoute = (req, res, url, done, there) => {
 	const m = /^\/refs\/taste\/(?:(index\.json)|([a-z0-9][a-z0-9-]{0,63})(\/(.*))?)$/.exec(url.pathname);
 	if (!tasteRoot || !/^\/refs\/taste(\/|$)/.test(url.pathname)) return false;
 	// A canvas is a page copied from another site's styles: opened anywhere, also directly in a tab, it
 	// runs sandboxed (its own opaque origin, scripts only), never with the hub's origin, so it cannot
 	// read or change a board.
-	const send = (status, type, body) => {
+	const send = async (status, type, body, ext = '') => {
 		const sandbox = /^(text\/html|image\/svg\+xml)/.test(type) ? { 'content-security-policy': 'sandbox allow-scripts' } : {};
 		// a sandboxed page asks for its fonts from no origin, and a font is lent only with this header
 		const font = /^font\//.test(type) ? { 'access-control-allow-origin': '*' } : {};
-		res.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', ...sandbox, ...font });
-		res.end(req.method === 'HEAD' ? undefined : body);
+		const head = { 'content-type': type, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', ...sandbox, ...font };
+		if (status === 200) {
+			// told apart by its bytes: the list is made on each request, with no file of its own
+			const hash = createHash('sha1').update(body).digest('hex');
+			const coding = codingFor(req, ext, body.length);
+			head.etag = tagOf(hash, coding);
+			if (TEXT.has(ext)) head.vary = 'Accept-Encoding';
+			if (unchanged(req, head.etag)) status = 304;
+			else if (coding) {
+				body = await pack(head.etag, coding, async () => body, there);
+				head['content-encoding'] = coding;
+			}
+		}
+		res.writeHead(status, head);
+		res.end(req.method === 'HEAD' || status === 304 ? undefined : body);
 		done(status);
 	};
 	const notFound = () => send(404, 'text/plain', 'not found\n');
@@ -376,7 +513,7 @@ const tasteRoute = (req, res, url, done) => {
 			const slugs = entries(tasteRoot).filter((n) => NAME.test(n)).sort();
 			const canvases = (await Promise.all(slugs.map(describeTaste))).filter(Boolean);
 			canvases.sort((a, b) => b.updated.localeCompare(a.updated) || a.slug.localeCompare(b.slug));
-			return send(200, types['.json'], JSON.stringify({ canvases }));
+			return send(200, types['.json'], Buffer.from(JSON.stringify({ canvases })), '.json');
 		}
 		const slug = m[2];
 		// The canvas's folder asked for without its slash: its relative links need the slash form.
@@ -388,8 +525,10 @@ const tasteRoute = (req, res, url, done) => {
 		if (!TASTE_FILE.test(name) || /^source\./i.test(name) || !TASTE_TYPES.has(path.extname(name).toLowerCase())) return notFound();
 		const got = await readTaste(path.join(tasteRoot, slug, name));
 		if (!got) return notFound();
-		return send(200, types[path.extname(name).toLowerCase()] ?? 'application/octet-stream', got.body);
+		const ext = path.extname(name).toLowerCase();
+		return send(200, types[ext] ?? 'application/octet-stream', got.body, ext);
 	})().catch((e) => {
+		if (e instanceof Left) return done(499);
 		console.error(`taste route failed: ${req.method} ${req.url}: ${e?.stack ?? e}`);
 		if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' });
 		res.end('server error\n');
@@ -427,7 +566,7 @@ const handler = (req, res) => {
 			res.writeHead(200, { 'content-type': 'text/plain' }).end(instanceId ? `ok ${instanceId}\n` : 'ok\n');
 			return done(200);
 		}
-		if (tasteRoute(req, res, url, done)) return;
+		if (tasteRoute(req, res, url, done, () => !gone)) return;
 		const api =/^(?:\/([a-z0-9][a-z0-9-]{0,63})\/([a-z0-9][a-z0-9-]{0,63}))?\/api\/(.*)$/.exec(url.pathname);
 		if (api) {
 			// The project whose board this is: from the address, betlab's for the bare /api/board.
@@ -724,12 +863,53 @@ const handler = (req, res) => {
 							return done(404);
 						}
 						// a borrowed file's type is its target's (a link clip.mp4 may lead to a .webm)
-						const type = types[path.extname(borrowed ? real : file).toLowerCase()] ?? 'application/octet-stream';
-						const head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-cache' };
-						const range = req.headers.range;
+						const ext = path.extname(borrowed ? real : file).toLowerCase();
+						const type = types[ext] ?? 'application/octet-stream';
+						const coding = codingFor(req, ext, size);
+						const tag = tagOf(sumOf(st), coding);
+						const lasting = path.relative(base, file).startsWith(IMMUTABLE);
+						// What a 200 and a 304 both say.
+						const about = {
+							etag: tag,
+							'cache-control': lasting ? 'public, max-age=31536000, immutable' : 'no-cache',
+							...(TEXT.has(ext) ? { vary: 'Accept-Encoding' } : {})
+						};
+						if (unchanged(req, tag)) {
+							close();
+							res.writeHead(304, about).end();
+							return done(304);
+						}
+						if (coding) {
+							// No accept-ranges: a part of these bytes is not a part of the file.
+							pack(tag, coding, () => readWhole(fd, st), () => !gone)
+								.then((body) => {
+									close();
+									if (gone) return done(499);
+									res.writeHead(200, { 'content-type': type, 'content-encoding': coding, 'content-length': body.length, ...about });
+									res.end(body);
+									done(200);
+								})
+								.catch((e) => {
+									close();
+									const changed = e instanceof Changed;
+									if (!changed && !(e instanceof Left)) console.error(`compressing failed: ${req.url}: ${e?.stack ?? e}`);
+									if (gone) return done(499);
+									// written to under the read: looked for again, as a file replaced under the open is
+									if (changed && attempt < last) return send(attempt + 1);
+									if (changed) return fail(404, 'not found\n');
+									if (!res.headersSent) return fail(500, 'server error\n');
+									res.destroy();
+								});
+							return;
+						}
+						const head = { 'content-type': type, 'accept-ranges': 'bytes', ...about };
+						const range = rangeOf(req);
+						// If-Range asks for a part only while the file is the very same, byte for byte. The tags
+						// here are weak and do not promise that, so such a request gets the whole.
+						const part = range && /^bytes=/.test(range) && req.headers['if-range'] === undefined;
 						let status = 200;
 						let span = {};
-						if (range && /^bytes=/.test(range)) {
+						if (part) {
 							// One range, in the three forms browsers send: "a-b", "a-" and "-n" (the last n
 							// bytes). Anything else, or a range outside the file, is 416 before any header.
 							const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
@@ -748,6 +928,7 @@ const handler = (req, res) => {
 								return fail(416, 'range not satisfiable\n', { 'content-range': `bytes */${size}` });
 							}
 							status = 206;
+							head['cache-control'] = 'no-cache';
 							span = { start, end };
 							head['content-range'] = `bytes ${start}-${end}/${size}`;
 							head['content-length'] = end - start + 1;
@@ -822,7 +1003,8 @@ server.on('error', (e) => {
 });
 server.listen(port, '127.0.0.1', () => {
 	listening = true;
-	console.log(`serving ${root} on http://127.0.0.1:${port}`);
+	// the port itself: with --port 0 the system picks a free one
+	console.log(`serving ${root} on http://127.0.0.1:${server.address().port}`);
 	for (const other of mediaRoots) console.log(`media missing from the build are looked for in ${other}`);
 	if (tasteRoot) console.log(`style canvases are served from ${tasteRoot} under /refs/taste/`);
 });
