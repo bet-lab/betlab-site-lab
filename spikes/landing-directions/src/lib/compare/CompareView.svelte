@@ -115,20 +115,8 @@
 		videos.set(slug, v);
 		const look = () => seek(slug);
 		const lost = () => (none[slug] = true);
-		// Safari now and then never ends a seek: the same place asked for once more ends it.
-		let wait = 0;
-		const onItsWay = (ms = 600) => {
-			clearTimeout(wait);
-			wait = window.setTimeout(() => {
-				if (!v.seeking) return;
-				const to = v.currentTime;
-				if (v.readyState > 2) v.currentTime = to;
-				onItsWay(ms * 2);
-			}, ms);
-		};
-		const asked = () => onItsWay();
 		// (stopped, its time goes on a little: it is taken back to the place it was stopped at)
-		const heard = { loadedmetadata: look, seeked: look, pause: look, timeupdate: look, seeking: asked, error: lost };
+		const heard = { loadedmetadata: look, seeked: look, pause: look, timeupdate: look, error: lost };
 		for (const [name, on] of Object.entries(heard)) v.addEventListener(name, on);
 		// (what these read is not what brought the recording here: it is held once, not at every change)
 		untrack(() => {
@@ -137,7 +125,6 @@
 			look();
 		});
 		return () => {
-			clearTimeout(wait);
 			for (const [name, on] of Object.entries(heard)) v.removeEventListener(name, on);
 			if (videos.get(slug) === v) videos.delete(slug);
 		};

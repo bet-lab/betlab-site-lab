@@ -46,6 +46,31 @@ const marks = (page) =>
 const place = async (page) => Number(await timeline(page).getAttribute('aria-valuenow'));
 /** Its recording never comes, though nothing says so. */
 const stall = (context, slug) => context.route(`**/${slug}.mp4`, () => {});
+/** Its recording comes as far as its first second or two (what a browser reads at once), and the rest of it when let through. */
+async function heldBack(context, server, slug) {
+	const file = Buffer.from(await (await fetch(`${server.base}/sites/betlab/k/media/${slug}.mp4`)).arrayBuffer());
+	const here = 32 * 1024;
+	let letThrough;
+	const rest = new Promise((done) => (letThrough = done));
+	await context.route(`**/${slug}.mp4`, async (route) => {
+		const [, from, to] = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range).map(Number);
+		const end = Math.min(to || Infinity, file.length - 1, from < here ? here - 1 : Infinity);
+		if (end >= here) await rest;
+		const headers = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${end}/${file.length}` };
+		// (the browser may have let go of it meanwhile)
+		await route.fulfill({ status: 206, headers, body: file.subarray(from, end + 1) }).catch(() => {});
+	});
+	return letThrough;
+}
+/** The pictures side by side: whether each is the recording's own (not its strip's), and how bright it is, which is its time. */
+const pictures = (page) =>
+	page.locator('[data-compare]').evaluateAll((sides) =>
+		sides.map((side) => {
+			const c = new OffscreenCanvas(1, 1).getContext('2d');
+			c.drawImage(side.querySelector('video'), 0, 0, 1, 1);
+			return { own: getComputedStyle(side.querySelector('[data-stand-in]')).opacity === '0', bright: c.getImageData(0, 0, 1, 1).data[0] };
+		})
+	);
 
 export function studiesTests(engine) {
 	const h = harness(engine);
@@ -517,6 +542,45 @@ export function studiesTests(engine) {
 			await page.locator('[data-play]').click();
 			const at = await place(page);
 			assert.ok(Math.abs(at - ((await clips(page))[1].t / 34) * 100) < 3, `${at} and ${(await clips(page))[1].t} s`);
+		});
+
+		it('비교: a recording slow to come has its strip in front until the picture of its place is there', async ({ go, context, server }) => {
+			const letThrough = await heldBack(context, server, 'e1-points-v3');
+			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
+			await loaded(page);
+			await until('both are there', async () => (await pictures(page)).every((p) => p.own));
+			await timeline(page).focus();
+			await page.keyboard.press('End');
+			await until('the left one has the picture of the end', async () => (await pictures(page))[0].own && (await clips(page))[0].t > 29);
+			// (longer than any wait of the tab's own)
+			await sleep(1500);
+			assert.equal((await pictures(page))[1].own, false);
+			letThrough();
+			const [left, right] = await until('the right one too', async () => {
+				const both = await pictures(page);
+				return both.every((p) => p.own) && both;
+			});
+			assert.ok(Math.abs(left.bright - right.bright) < 4, `${left.bright} and ${right.bright}`);
+		});
+
+		it('비교: stopped, one whose time goes on is taken back to the place told', async ({ go }) => {
+			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
+			await loaded(page);
+			await page.locator('[data-play]').click();
+			await until('both run', async () => (await clips(page)).every((c) => c.runs && c.t > 0.5));
+			await page.locator('[data-play]').click();
+			await until('both stopped', async () => (await clips(page)).every((c) => !c.runs));
+			const told = await marks(page);
+			// As Safari does now and then: the clock of a stopped one goes on, and no seek is said to have been made.
+			await page.evaluate(() => {
+				const v = document.querySelector('[data-compare] video');
+				const { get, set } = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+				let on = 0.4;
+				Object.defineProperty(v, 'currentTime', { get: () => get.call(v) + on, set: (t) => ((on = 0), set.call(v, t)) });
+				v.dispatchEvent(new Event('timeupdate'));
+			});
+			await until('it is back', async () => Math.abs((await clips(page))[0].t - told[0]) < 0.05);
+			assert.deepEqual(await marks(page), told);
 		});
 
 		it('비교: a study without a recording says so and does not hold the other', async ({ go }) => {
