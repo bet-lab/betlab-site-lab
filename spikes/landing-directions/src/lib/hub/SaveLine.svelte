@@ -2,11 +2,11 @@
 	// What a hub page says of its marks when the server and the page are apart, for as long as they are: that the board
 	// cannot be read, which presses were not saved (with 다시 저장), which notes are still only in their fields, and which
 	// were changed elsewhere meanwhile when their field is not on screen (their field says it otherwise).
-	import { tick } from 'svelte';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { clashingDrafts, fieldShown, unsavedDrafts } from '#lib/board/drafts.svelte.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
 	import NoteClash from '#lib/board-v4/NoteClash.svelte';
+	import { passOn } from './passOn.svelte.js';
 
 	type Props = {
 		store: BoardStore;
@@ -35,25 +35,22 @@
 	let opened = $state('');
 
 	let box = $state<HTMLElement>();
-	/** The line goes with what it said, and its buttons with it: the keyboard goes on to the page's tab, or to the layer. */
-	async function press(act: () => void) {
-		const over = box?.closest<HTMLElement>('[role="dialog"]');
-		act();
-		await tick();
-		if (!box?.contains(document.activeElement)) (over ?? document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]'))?.focus();
-	}
+	/** The keyboard goes on to the page's tab, or to the layer. */
+	const next = () => (box?.closest<HTMLElement>('[role="dialog"]') ?? document.querySelector<HTMLElement>('[data-hub] [role="tab"][aria-selected="true"]'))?.focus();
+	passOn(() => [store.failed, elsewhere], () => box, next);
 	const line = 'border-t bg-destructive/10 px-4 py-1 text-xs leading-relaxed break-keep text-destructive max-md:px-2';
 	// (the space before a button belongs to what it follows: one that goes to the next line starts at its edge)
 	const button = 'mr-1.5 inline-flex h-6 items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-foreground';
 </script>
 
 <div bind:this={box} role="alert" class={layer ? 'sticky bottom-0 z-10 mt-auto shrink-0 bg-popover' : 'contents'} data-save-line>
+	{#if layer && store.slow}<p class="border-t px-4 py-1 text-xs leading-relaxed text-muted-foreground max-md:px-2" role="status" data-saving>저장 중</p>{/if}
 	{#if store.error}<p class={line} data-save-error>{store.error}</p>{/if}
 	{#if lost.length}
 		<p class={line} data-save-failed>
 			<span class="mr-1.5">저장하지 못했습니다: {#each lost as g, i (g.about)}{i ? ', ' : ''}<span class="text-foreground">{nameOf(g.ids)}</span>의 {kinds[g.about]}{/each}{#if why}(서버의 답: {why}){/if}</span>
-			<button type="button" class={button} onclick={() => press(onretry)} data-save-retry>다시 저장</button>
-			<button type="button" class={button} onclick={() => press(() => store.letGo())} data-save-letgo>닫기</button>
+			<button type="button" class={button} onclick={onretry} data-save-retry>다시 저장</button>
+			<button type="button" class={button} onclick={() => store.letGo()} data-save-letgo>닫기</button>
 		</p>
 	{/if}
 	{#if unsaved.length}

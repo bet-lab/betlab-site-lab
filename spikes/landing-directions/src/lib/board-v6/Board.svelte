@@ -37,7 +37,9 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import appCss from '#lib/board-v6/app.css?url';
 	import { hubTitle } from '#lib/hub/registry.js';
+	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import SaveLine from '#lib/hub/SaveLine.svelte';
+	import Saving from '#lib/hub/Saving.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -193,38 +195,40 @@
 			void showNamed(id);
 		});
 	});
-	/** What the line says of `named`: the studies and elements by name, and whether one may be brought back from here (an
+	/** What the address asked for and is not there; or else what is open, once it has been discarded in another window. */
+	const absent = $derived.by(() => (named.length ? named : view === 'library' && sel.length && sel.every((id) => droppedEl(id)) ? sel : []));
+	/** What the line says of those: the studies and elements by name, and whether they may be brought back from here (an
 	 * element discarded with its study comes back with that one). */
 	const missing = $derived.by(() => {
-		if (!named.length || !board.known) return null;
-		const id = named[0];
-		const el = elementById.get(id);
-		if (el && asksElement()) {
-			if (!droppedEl(id)) return null;
-			const own = board.item(id).bucket === 'drop' && board.item(el.study).bucket !== 'drop';
-			return { said: own ? '버린 요소입니다' : '버린 시안의 요소입니다', names: `${el.handle} ${el.title}`, own, dropped: true };
+		if (!absent.length || !board.known) return null;
+		const id = absent[0];
+		if (asksElement() && elementById.has(id)) {
+			if (!absent.every((x) => droppedEl(x))) return null;
+			const own = absent.every((x) => board.item(x).bucket === 'drop' && board.item(elementById.get(x)!.study).bucket !== 'drop');
+			return { said: own ? '버린 요소입니다' : '버린 시안의 요소입니다', names: nameOf(absent), own, dropped: true };
 		}
 		const st = studyBySlug.get(id);
 		if (st) return { said: '스펙이 없는 시안입니다', names: studyName(project, st.slug), own: false, dropped: false };
 		return { said: asksElement() ? '이 보드에 없는 요소입니다' : '이 보드에 없는 시안입니다', names: named.join(', '), own: false, dropped: false };
 	});
 	function bringBack() {
-		const id = named[0];
-		void board.send({ op: 'item', id, patch: { bucket: null } });
+		const ids = [...absent];
+		for (const id of ids) void board.send({ op: 'item', id, patch: { bucket: null } });
 		named = [];
 		view = 'library';
-		void tick().then(async () => {
-			// (hidden by a filter or in a folded group: the tab takes the keyboard)
-			if (!order.includes(id)) return document.querySelector<HTMLElement>('[data-board-v6] [role="tab"][aria-selected="true"]')?.focus();
-			sel = [id];
-			active = anchor = id;
-			await tick();
-			focusTile(id);
-		});
+		sel = ids;
+		active = anchor = ids[0];
+		void tick().then(toSelected);
+	}
+	/** The keyboard to what is selected (hidden by a filter or in a folded group: to the tab). */
+	function toSelected() {
+		const id = sel.find((x) => order.includes(x));
+		if (id) focusTile(id);
+		else document.querySelector<HTMLElement>('[data-board-v6] [role="tab"][aria-selected="true"]')?.focus();
 	}
 	/** Its row on the 「버린 것」 tab (its study's, where it left with that one). */
 	async function showDropped() {
-		const id = board.item(named[0]).bucket === 'drop' && missing?.own ? named[0] : (elementById.get(named[0])?.study ?? named[0]);
+		const id = missing?.own ? absent[0] : (elementById.get(absent[0])?.study ?? absent[0]);
 		view = 'dropped';
 		await tick();
 		const row = document.querySelector<HTMLElement>(`[data-restore="${CSS.escape(id)}"]`);
@@ -538,16 +542,17 @@
 			q,
 			group,
 			sort,
-			sel: view === 'triage' ? (current?.id ?? named[0] ?? '') : sel.length ? (sel.length === 1 ? sel[0] : '') : view === 'library' ? (named[0] ?? '') : ''
+			sel: view === 'triage' ? (named[0] ?? current?.id ?? '') : sel.length ? (sel.length === 1 ? sel[0] : '') : view === 'library' ? (named[0] ?? '') : ''
 		});
 		if (!ready) return;
 		// The 스펙·용어 사전 view's place goes next to the board's parameters.
 		const sp = new URLSearchParams(qs.slice(1));
-		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', specPlace.s);
+		// (what a tab opened in place of what the address asked for is not asked for: it says so again when the page is reloaded)
+		if ((view === 'specs' || view === 'terms') && specPlace.s) sp.set('s', (view === 'specs' && named[0]) || specPlace.s);
 		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
 		if (view === 'studies' && studyKind) sp.set('only', studyKind);
 		if (view === 'studies' && (pickedStudy || named[0])) sp.set('s', pickedStudy || named[0]);
-		if (view === 'compare' && pairOf.length) sp.set('of', pairOf.join(','));
+		if (view === 'compare' && pairOf.length + named.length) sp.set('of', [...pairOf, ...named].join(','));
 		const next = `?${sp.toString().replace(/%2C/g, ',')}`;
 		const push = pushFrom;
 		pushFrom = '';
@@ -691,9 +696,9 @@
 		void discards.set(ids, b, discardName);
 	}
 
-	// A selected element discarded (here, in the inspector, or in another window) leaves the grid. The inspector moves
-	// on to the next tile in the order the grid had (else the one before), as the reference pages open the next site,
-	// and the keyboard with it; with several selected, the rest stay selected.
+	// A selected element discarded leaves the grid. The inspector moves on to the next tile in the order the grid had (else
+	// the one before), as the reference pages open the next site, and the keyboard with it (one discarded in another window
+	// stays open: see below); with several selected, the rest stay selected.
 	let lastOrder: string[] = [];
 	/**
 	 * Such moves, by what was discarded: `from`, all that left the selection together; `to`, the selection after (the rest
@@ -702,21 +707,18 @@
 	 */
 	type Move = { from: string[]; to: string[]; rest: string[]; active: string; anchor: string };
 	const moves = new Map<string, Move>();
-	/** The board had been read (not reactive). */
-	let knew = false;
+	/** A press here took it out of the grid: one on it, or on its study. */
+	const discardedHere = (id: string) => discards.mine(id) || discards.mine(elementById.get(id)?.study ?? '');
 	const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 	$effect.pre(() => {
 		const o = order;
-		// also back on the grid (from 하나씩 보기 or another tab), and on a selection made anew: one discarded meanwhile
-		// (in another window) is not kept selected
+		// also back on the grid (from 하나씩 보기 or another tab), and on a selection made anew: of several, one discarded
+		// meanwhile is not kept selected
 		const v = view;
-		const known = board.known;
 		void sel;
 		untrack(() => {
 			const before = lastOrder;
 			lastOrder = o;
-			const first = known && !knew;
-			knew = known;
 			if (v !== 'library') return;
 			// The keyboard's tile discarded and not handled below (nothing selected, or it had left the selection; in 하나씩
 			// 보기 or in another window): it goes to the selection, else to the grid's first tile, so Tab still reaches the
@@ -730,12 +732,9 @@
 			const gone = sel.filter(droppedEl);
 			if (!gone.length) return settle();
 			const keep = sel.filter((id) => !gone.includes(id));
-			// (opened while the board could not be read, and discarded before: it is said to be, nothing opens in its place)
-			if (first && !keep.length) {
-				clearSelection();
-				named = gone.slice(0, 1);
-				return settle();
-			}
+			// Discarded elsewhere, and nothing else is selected: it stays open, with the note that may be being written there,
+			// and is said to be discarded. Nothing opens in its place.
+			if (!keep.length && !gone.some(discardedHere)) return;
 			const moved = (to: string[]) => {
 				// (and where the keys were: a range put back extends from its own start)
 				const m: Move = { from: gone, to, rest: keep, active, anchor };
@@ -834,6 +833,8 @@
 	}
 	const line = $derived(discards.line);
 	const nameOf = (ids: string[]) => discardName(ids).name;
+	let namedLine = $state<HTMLElement>();
+	passOn(() => missing, () => namedLine, toSelected);
 	/** 다시 저장: what was discarded in one press goes again in one, through the discards (their line says it). */
 	function resend() {
 		const lost = board.failed;
@@ -1232,10 +1233,7 @@
 					{/each}
 				</Tabs.List>
 				<span class="flex-1 max-md:hidden"></span>
-				<!-- (beside the tabs where there is room; else over the page, so nothing moves) -->
-				<span class="shrink-0 text-xs text-muted-foreground max-[960px]:absolute max-[960px]:top-full max-[960px]:right-2 max-[960px]:mt-1.5" role="status">
-					{#if board.slow}<span class="max-[960px]:rounded-md max-[960px]:border max-[960px]:bg-background max-[960px]:px-2 max-[960px]:py-1 max-[960px]:shadow-sm" data-saving>저장 중</span>{/if}
-				</span>
+				<Saving store={board} />
 				<Tooltip.Root>
 					<Tooltip.Trigger>
 						{#snippet child({ props })}
@@ -1377,7 +1375,7 @@
 			{/if}
 			<div role="status">
 				{#if missing}
-					<p class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-named-line>
+					<p bind:this={namedLine} class="border-t px-4 py-1.5 text-xs break-keep text-muted-foreground max-md:px-2" data-named-line>
 						{missing.said}: <span class="mr-1.5 text-foreground [overflow-wrap:anywhere]">{missing.names}</span>
 						{#if missing.own}<button type="button" class="mr-1.5 text-foreground underline underline-offset-4" onclick={bringBack} data-named-restore>되살리기</button>{/if}
 						{#if missing.dropped}<button type="button" class="text-foreground underline underline-offset-4" onclick={showDropped} data-named-dropped>「버린 것」에서 보기</button>{/if}

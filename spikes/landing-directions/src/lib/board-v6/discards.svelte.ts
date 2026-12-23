@@ -52,6 +52,11 @@ export class Discards {
 		return (this.#open.get(id) ?? 0) > 0;
 	}
 
+	/** `id` was discarded by a press here (its save may still be on its way), not elsewhere. */
+	mine(id: string) {
+		return this.unsettled(id) || this.#ours.has(id);
+	}
+
 	constructor(board: BoardStore) {
 		this.#board = board;
 		$effect(() => {

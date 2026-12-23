@@ -52,6 +52,7 @@
 	import appCss from '#lib/board-v6/app.css?url';
 	import { hubTitle } from './registry.js';
 	import SaveLine from './SaveLine.svelte';
+	import Saving from './Saving.svelte';
 
 	let {
 		base,
@@ -223,6 +224,10 @@
 					</Tabs.Trigger>
 				{/each}
 			</Tabs.List>
+			{#if store}
+				<span class="flex-1 max-md:hidden"></span>
+				<Saving {store} />
+			{/if}
 		</div>
 		{#if store}<SaveLine {store} nameOf={names} />{/if}
 	</header>

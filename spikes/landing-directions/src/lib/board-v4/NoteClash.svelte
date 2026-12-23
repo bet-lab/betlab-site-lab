@@ -32,7 +32,7 @@
 	<!-- (it comes under the field, which a phone may show at the foot of its screen: whoever is writing there is to see it) -->
 	<div
 		class={['grid gap-2 text-xs', !alone && 'rounded-md bg-muted px-2.5 py-2']}
-		role="alert"
+		role={alone ? undefined : 'alert'}
 		data-note-clash
 		{@attach (box) => {
 			if (box.parentElement?.contains(document.activeElement)) box.scrollIntoView({ block: 'nearest' });

@@ -19,6 +19,8 @@
 //     finished on one page, or gone on with there, does not come back from another; one whose record a
 //     page only took the place of is kept by its own;
 //   - a field that was only focused writes nothing.
+// Not kept: a key has one record in a browser, of the text typed last. While the server is away, two pages typing in
+// one note each show their own, and the one typed first is lost if its page closes before the server is back.
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 

@@ -9,7 +9,7 @@ import { draftsRead, keepDrafts, type Target } from './drafts.svelte.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
-import { request, requestSent } from './ui.svelte.js';
+import { basketSnapshot, clearBasket, request, requestSent } from './ui.svelte.js';
 
 const API = './api/board';
 const LOCAL_KEY = 'betlab-board-v1';
@@ -237,7 +237,8 @@ type Sending = {
 	/** The server has another there by now, and has not saved this one (the board holds that one from here on). */
 	refused?: () => void;
 };
-type Pending = Sending & { key: number; op: BoardOp };
+/** `late`: under way for longer than one takes. */
+type Pending = Sending & { key: number; op: BoardOp; late?: boolean };
 
 type ItemOp = Extract<BoardOp, { op: 'item' }>;
 /** What a press on a study or an element was about: where it goes, or how it is rated (with the reasons). */
@@ -247,43 +248,23 @@ export type Failed = { id: string; about: About; op: ItemOp; why: string };
 const aboutOf = ({ patch }: ItemOp): About | undefined =>
 	'bucket' in patch ? 'bucket' : 'like' in patch || 'reasons' in patch ? 'like' : undefined;
 
-/** The board holds what `op` asked for; a request, one that it did not have `before`. */
-function holds(now: BoardState, op: BoardOp, before = now): boolean {
-	switch (op.op) {
-		case 'item': {
-			const there = now.items[op.id];
-			const { bucket, like, reasons, note } = op.patch;
-			return (
-				(bucket === undefined || (there?.bucket ?? null) === bucket) &&
-				(like === undefined || (there?.like ?? 0) === like) &&
-				(reasons === undefined || (there?.reasons ?? []).join('\n') === reasons.join('\n')) &&
-				(note === undefined || there?.note === note)
-			);
-		}
-		case 'request.add':
-			return now.requests.some((r) => r.text === op.text && !before.requests.some((b) => b.id === r.id));
-		case 'request.set': {
-			const { status, text } = op.patch;
-			const there = now.requests.find((r) => r.id === op.id);
-			return !!there && (status ?? there.status) === there.status && (text ?? there.text) === there.text;
-		}
-		case 'request.remove':
-			return !now.requests.some((r) => r.id === op.id);
-		default:
-			return false;
-	}
-}
+const sameKind = (a: ItemOp, b: BoardOp) => b.op === 'item' && b.id === a.id && aboutOf(b) === aboutOf(a);
+/** A request with these words about these things (which the board keeps once each). */
+const sameRequest = (r: { text: string; targets: string[] }, text: string, targets: string[]) =>
+	r.text === text && r.targets.join('\n') === [...new Set(targets)].join('\n');
 
 export class BoardStore {
 	mode = $state<'loading' | 'server' | 'local'>('loading');
 	/** Last state confirmed by the server (or read from browser storage). */
 	base = $state.raw<BoardState>(emptyState());
 	pending = $state.raw<Pending[]>([]);
+	#failed = $state.raw<Failed[]>([]);
 	/** What is wrong with reading or keeping the board, in one line, for as long as it is. */
 	error = $state('');
-	/** The presses not saved, one of each kind for a thing: the later one says what was wanted. Each goes once it is pressed or
-	 * sent anew, or the board is read and has it after all. (A note is not among them: its text stays in its field, and goes out again.) */
-	failed = $state.raw<Failed[]>([]);
+	/** The presses not saved, one of each kind for a thing: the later one says what was wanted, and while it is under way nothing
+	 * is said of them. Each goes once it is pressed or sent anew, or the board is read and has it after all. (A note is not
+	 * among them: its text stays in its field, and goes out again.) */
+	failed = $derived(this.#failed.filter((f) => !this.pending.some((p) => sameKind(f.op, p.op))));
 	/** A save has been under way for longer than one takes. */
 	slow = $state(false);
 	/** Confirmed state with changes still in flight applied on top. */
@@ -292,6 +273,8 @@ export class BoardStore {
 	);
 
 	#nextKey = 1;
+	/** How many times the board has been asked for. */
+	#reads = 0;
 	#navigation = 0;
 	/** Item patches commute across IDs. Collection edits wait for all earlier writes because
 	 * their optimistic IDs and their acknowledgments depend on the whole board revision. */
@@ -352,7 +335,8 @@ export class BoardStore {
 		return withSeed(this.#seed[id], this.state.items[id]);
 	}
 
-	/** Server mode, and the server has not yet given a state: what is on screen is not the board. */
+	/** The board could not be read yet (the server has not given it, or what this browser keeps is not whole): what is on
+	 * screen is not the board. */
 	unread = $state(false);
 	/** The board has been read: what is on screen is what it holds. */
 	known = $derived(this.mode !== 'loading' && !this.unread);
@@ -390,7 +374,10 @@ export class BoardStore {
 		} else {
 			this.mode = 'local';
 			if (this.#reread()) this.#afterRead(true);
-			else this.error = UNREADABLE;
+			else {
+				this.error = UNREADABLE;
+				this.unread = true;
+			}
 			if (this.#stopped) return;
 			window.addEventListener('storage', this.#onStorage);
 		}
@@ -426,6 +413,7 @@ export class BoardStore {
 		const stored = this.#stored();
 		if (stored === undefined) return false;
 		this.base = stored ?? emptyState();
+		this.unread = false;
 		return true;
 	}
 
@@ -457,11 +445,13 @@ export class BoardStore {
 	async refresh() {
 		if (this.mode !== 'server' || document.visibilityState === 'hidden' || this.pending.length) return;
 		const nextKey = this.#nextKey;
+		const read = ++this.#reads;
 		const got = await this.#fetch();
 		if (nextKey !== this.#nextKey) return;
 		if (got === 'none' || got === 'broken') {
-			// (in server mode an answer that is not the API's is the server being away, too)
-			this.error = this.unread ? BROKEN : AWAY;
+			// (in server mode an answer that is not the API's is the server being away, too; one asked for before another says
+			// nothing of now)
+			if (read === this.#reads) this.error = this.unread ? BROKEN : AWAY;
 			return;
 		}
 		if (this.error === AWAY || this.error === BROKEN) this.error = '';
@@ -475,20 +465,49 @@ export class BoardStore {
 	 * was lost, or it was made elsewhere too) is not one to send again. */
 	#take(got: BoardState) {
 		if (got.rev >= this.base.rev) this.base = got;
-		const left = this.failed.filter((f) => !holds(this.base, f.op));
-		if (left.length < this.failed.length) this.failed = left;
+		this.#lost(this.#failed);
 	}
-	/** What became of a press. One that was not saved is kept; what was pressed of the same since is laid over it (a rating
-	 * and its reasons, pressed one after the other, are one). */
+	#lost(presses: Failed[]) {
+		const left = presses.filter((f) => !this.#holds(f.op));
+		if (left.length !== this.#failed.length || left.some((f, i) => f !== this.#failed[i])) this.#failed = left;
+	}
+	/** The board holds what `op` asked for (as it shows it, with the seed's verdicts); a request, one that it did not have `before`. */
+	#holds(op: BoardOp, before = this.base): boolean {
+		const { items, requests } = this.base;
+		switch (op.op) {
+			case 'item': {
+				const there = withSeed(this.#seed[op.id], items[op.id]);
+				const { bucket, like, reasons, note } = op.patch;
+				return (
+					(bucket === undefined || (there.bucket ?? null) === bucket) &&
+					(like === undefined || (there.like ?? 0) === like) &&
+					(reasons === undefined || (there.reasons ?? []).join('\n') === reasons.join('\n')) &&
+					(note === undefined || there.note === note)
+				);
+			}
+			case 'request.add':
+				return requests.some((r) => sameRequest(r, op.text, op.targets) && !before.requests.some((b) => b.id === r.id));
+			case 'request.set': {
+				const { status, text } = op.patch;
+				const there = requests.find((r) => r.id === op.id);
+				return !!there && (status ?? there.status) === there.status && (text ?? there.text) === there.text;
+			}
+			case 'request.remove':
+				return !requests.some((r) => r.id === op.id);
+			default:
+				return false;
+		}
+	}
+	/** What became of a press. One that was not saved is kept, unless the board has it all the same; what was pressed of the
+	 * same since is laid over it (a rating and its reasons, pressed one after the other, are one). */
 	#answered({ key, op }: Pending, ok: boolean, why = '') {
 		const about = op.op === 'item' ? aboutOf(op) : undefined;
 		if (op.op !== 'item' || !about) return;
-		const same = (x: ItemOp) => x.id === op.id && aboutOf(x) === about;
-		const before = this.failed.find((f) => same(f.op));
+		const before = this.#failed.find((f) => sameKind(f.op, op));
 		if (ok && !before) return;
-		const since = this.pending.flatMap((x) => (x.key > key && x.op.op === 'item' && same(x.op) ? [x.op.patch] : []));
+		const since = this.pending.flatMap((x) => (x.key > key && x.op.op === 'item' && sameKind(op, x.op) ? [x.op.patch] : []));
 		const patch: ItemOp['patch'] = Object.assign({}, before?.op.patch, op.patch, ...since);
-		this.failed = [...this.failed.filter((f) => f !== before), { id: op.id, about, op: { op: 'item', id: op.id, patch }, why }];
+		this.#lost([...this.#failed.filter((f) => f !== before), { id: op.id, about, op: { op: 'item', id: op.id, patch }, why }]);
 	}
 	/** Send what was not saved again, in the order it was pressed. */
 	retry() {
@@ -496,7 +515,7 @@ export class BoardStore {
 	}
 	/** Let go of what was not saved: the board stays as it is. */
 	letGo() {
-		this.failed = [];
+		this.#failed = [];
 	}
 
 	/** What a draft's key ("item:<id>", "request:<id>") names, as the server has it: without the edits under way. */
@@ -531,8 +550,10 @@ export class BoardStore {
 		draftsRead();
 		if (!first) return;
 		// A request already on the board: its send had arrived, and only the answer was lost.
-		const text = request.text.trim();
-		if (text && this.base.requests.some((r) => r.text === text)) requestSent(request.text);
+		const [text, basket] = [request.text.trim(), basketSnapshot()];
+		if (!text || !this.base.requests.some((r) => sameRequest(r, text, basket.map((b) => b.id)))) return;
+		requestSent(request.text);
+		clearBasket(basket);
 	}
 
 	/**
@@ -603,12 +624,12 @@ export class BoardStore {
 			return false;
 		}
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
-		const about = op.op === 'item' ? aboutOf(op) : undefined;
 		// Pressed anew (or sent again): what was not saved of it before no longer counts.
-		if (op.op === 'item' && about) this.failed = this.failed.filter((f) => f.id !== op.id || f.about !== about);
+		if (op.op === 'item' && aboutOf(op)) this.#failed = this.#failed.filter((f) => !sameKind(f.op, op));
 		const p: Pending = { ...how, key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
 		setTimeout(() => {
+			p.late = true;
 			if (this.pending.includes(p)) this.slow = true;
 		}, SLOW_MS);
 		const target = op.op === 'item' ? op.id : null;
@@ -636,7 +657,7 @@ export class BoardStore {
 	async #save(p: Pending): Promise<boolean> {
 		const over = () => {
 			this.pending = this.pending.filter((x) => x.key !== p.key);
-			if (!this.pending.length) this.slow = false;
+			this.slow = this.pending.some((x) => x.late);
 		};
 		if (p.fits?.() === false) {
 			over();
@@ -659,8 +680,8 @@ export class BoardStore {
 				ok = r.ok;
 				if (ok) p.saved?.(got);
 				else p.refused?.();
-				this.#answered(p, ok);
 				this.#take(got);
+				this.#answered(p, ok);
 				if (this.error) this.error = '';
 			} else if (r.ok) throw new Error('no board in the answer');
 			else this.#answered(p, false, typeof body?.error === 'string' ? body.error : `HTTP ${r.status}`);
@@ -673,7 +694,7 @@ export class BoardStore {
 		if (answered) return ok;
 		// It may have been saved all the same: the board says.
 		await this.refresh();
-		if (!holds(this.base, p.op, before)) return false;
+		if (!this.#holds(p.op, before)) return false;
 		p.saved?.(this.base);
 		return true;
 	}
