@@ -4,7 +4,8 @@
 // and the labels requests show for their targets. All positions are in reference units: screen
 // heights of the 1440×900 window (390×844 on a phone layout) that element positions were read in.
 import { parseTasteTarget, tasteHandle } from '../taste-refs/target.js';
-import { boardElements, elementById, studyBySlug, type BoardEl } from '../board/studies.js';
+import { madeFrom } from '../board/lineage.js';
+import { boardElements, elementById, studies, studyBySlug, type BoardEl } from '../board/studies.js';
 import { refLength } from './lengths.js';
 
 /** One cell of the row: an element's part of the scroll, or an empty stretch (`el` undefined). */
@@ -121,22 +122,29 @@ export function flowOf(slug: string, phone: boolean): Flow {
 	return { chips, cells, length: total, at };
 }
 
+/** A study's own test for its desktop layout (`desktopWhen`), or that of the study it was made from. */
+function desktopWhen(slug: string): string | undefined {
+	const own = Object.hasOwn(refLength, slug) ? refLength[slug].desktopWhen : undefined;
+	const from = madeFrom(studies, slug)?.slug;
+	return own ?? (from && desktopWhen(from));
+}
+
 /**
- * Whether a study's page in this window is in its phone layout (read in phone positions): the study's
- * own test for its desktop layout when it gives one (`desktopWhen`), else a window under 700 px wide.
+ * Whether a study's page in this window is in its phone layout (read in phone positions): by its own
+ * test for its desktop layout when it has one, else in a window under 700 px wide.
  */
 export function phoneLayout(slug: string, w: Window) {
-	const q = refLength[slug]?.desktopWhen;
+	const q = desktopWhen(slug);
 	return q ? !w.matchMedia(q).matches : w.innerWidth < 700;
 }
 
 /**
- * A study that gives `desktopWhen` writes its pins in desktop units, whichever layout they were made in
+ * A study with a test of its own writes its pins in desktop units, whichever layout they were made in
  * (which layout its page takes depends on more than the window's width, so "@m" would say little); other
  * studies write a pin made on a phone-width page as "@m" in phone units. Either way `parsePin` gives the
  * position to open in desktop units.
  */
-export const pinsInDesktopUnits = (slug: string) => !!refLength[slug]?.desktopWhen;
+export const pinsInDesktopUnits = (slug: string) => !!desktopWhen(slug);
 
 /**
  * Each element's stretch of a flow: its cell and the nearer half of the empty stretch on either side (the

@@ -14,6 +14,7 @@
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"board:add": "node scripts/board/add.mjs",
 		"board:check": "node scripts/board-check.mjs",
 		"board:read": "node scripts/board/read.mjs",
 		"test:serve": "node --test \"serve/tests/*.test.mjs\"",
