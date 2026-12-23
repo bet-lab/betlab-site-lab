@@ -4,15 +4,17 @@
 	// area. Each area has a sign made of a few dots; a publication carries the signs of its areas, and
 	// the sign of the area chosen (or pointed at) takes the light down the list. The choice is written
 	// into the address as `?area=<an area's address>` (the link an area's own page uses).
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { afterNavigate, goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
 	import { recent, topics, topicsOf, type TopicId } from '#lib/site/topics.js';
 	import type { Work } from '#lib/site/works.js';
 	import Choices from '../Choices.svelte';
+	import Kinds from '../Kinds.svelte';
 	import Short from '../Short.svelte';
-	import { getSite, moved } from '../context.js';
+	import { getSite, hold, moved } from '../context.js';
+	import { say } from '../copy.js';
 	import WorkRow from '../WorkRow.svelte';
 
 	const site = getSite();
@@ -26,6 +28,54 @@
 	// The address is read in the browser only: a prerendered page has no query (an effect does not run
 	// while the page is written out). A value the page does not know stands for All.
 	const areaOf = (slug: string | null) => topics.find((x) => x.slug === slug)?.id ?? 'all';
+	/** How the place the page stands at in the whole list is found again once the list has grown shorter. */
+	const placeIn = (list: HTMLElement): (() => void) => {
+		const y = scrollY;
+		const left = document.documentElement.scrollHeight - innerHeight - y;
+		const top = (e: Element) => e.getBoundingClientRect().top;
+		/** where a link to it leaves it: under what stays over the list */
+		const rest = (e: Element) => parseFloat(getComputedStyle(e).scrollMarginTop);
+		// The part the address names, if the page stands where a link to it leaves the page (in a tall window that may
+		// be the page's end, short of the part's own place), or the browser has not been there yet.
+		const part = document.getElementById(page.url.hash.slice(1));
+		const off = part ? top(part) - rest(part) : NaN;
+		if (part && (Math.abs(off) < 2 || (off > 0 && left < 2) || y === 0))
+			return () => part.scrollIntoView({ block: 'start', behavior: 'instant' });
+		// A place above the papers or below them all stays as it is.
+		const line = rest(list.querySelector('.kind')!);
+		const rows = [...list.querySelectorAll('li')].map((row) => ({ row, top: top(row) }));
+		const from = rows.findIndex((r) => r.top >= line);
+		if (from < 1) return () => scrollTo({ top: y, behavior: 'instant' });
+		// A reader who has gone on before the page was alive reads on: from where they are, the first paper that is still
+		// there keeps its place, or comes into sight; past the last one, that one does.
+		return () => {
+			const at = rows.slice(from).find((r) => r.row.isConnected) ?? rows.findLast((r) => r.row.isConnected);
+			const to = at && at.top < innerHeight ? Math.max(at.top, line) : innerHeight / 2;
+			if (at) scrollBy({ top: top(at.row) - to, behavior: 'instant' });
+		};
+	};
+	// On arrival from outside the site the whole list stands there until the page is alive, and grows shorter only then
+	// (the effect below): the place is looked at before that, and sought after. A way within the site needs no such care:
+	// the router seeks its place once the list has followed the address.
+	let find: (() => void) | undefined;
+	onMount(() => {
+		if (!navigating.type && list && areaOf(page.url.searchParams.get('area')) !== 'all') find = placeIn(list);
+	});
+	afterNavigate(async ({ to }) => {
+		let seek = find;
+		if (!seek) return;
+		find = undefined;
+		// A reader who loads the page again, or comes back from another site, has left a place in the shorter list. The
+		// router has brought the page there (it takes that over from the browser: `manual`), but the page may have moved
+		// since: WebKit goes back to the part the address names while the page loads, and an engine makes up for rows of
+		// the whole list that the web fonts have wrapped anew. So the router is asked for the place.
+		if (history.scrollRestoration === 'manual') {
+			const back = to?.scroll?.y ?? scrollY;
+			seek = () => scrollTo({ top: back, behavior: 'instant' });
+		}
+		await tick();
+		hold(seek);
+	});
 	// The list follows the address however it changes — a link, the head line's Publications panel, a
 	// way back or forward in either language, also a way back the router takes without a navigation
 	// (over a link to a part of this page) — before the router seeks the place, so that it finds the
@@ -33,14 +83,6 @@
 	// once the written page has come alive, not while it does.
 	$effect(() => {
 		area = areaOf(page.url.searchParams.get('area'));
-	});
-	// On arrival the list changes only once the page is live, after the browser has already tried to
-	// reach a part: the part is reached again then.
-	afterNavigate(async ({ to, type }) => {
-		const id = to?.url.hash.slice(1);
-		if (type !== 'enter' || !id || area === 'all') return;
-		await tick();
-		document.getElementById(decodeURIComponent(id))?.scrollIntoView({ block: 'start', behavior: 'instant' });
 	});
 
 	/**
@@ -131,12 +173,16 @@
 </div>
 
 <div class="wrap list" bind:this={list} style:--bar={barHeight ? `${barHeight}px` : undefined}>
+	<!-- in a narrow window, in place of the bar's links: a row that stays over the list -->
+	{#if parts.length}
+		<Kinds label={t.pubKindsNav[lang]} items={parts.map((k) => ({ id: k.id, name: say.kinds[k.id][lang], full: t.pubKinds[k.id][lang] }))} />
+	{/if}
 	{#each parts as k (k.id)}
 		<section class="kind" id={k.id}>
 			<h2 class="h-sec">{t.pubKinds[k.id][lang]}</h2>
 			{#each k.years as group (group.year)}
 				<section class="year">
-					<h3>{group.year}</h3>
+					<h3 data-year={group.year}>{group.year}</h3>
 					<ul class="rows">
 						{#each group.items as w (w.title + w.venue)}
 							<WorkRow work={w} {lit} dated={false} />
@@ -259,13 +305,50 @@
 			top: calc(var(--head) + 16px);
 		}
 	}
+	/* The row of kinds (Kinds) heads the list and stays over it, with the year being read: what a link or the
+	   keyboard reaches stops under it (`--line`, the row's height) */
 	@media (max-width: 900px) {
+		.to-kind {
+			display: none;
+		}
+		.bar {
+			padding-bottom: 8px;
+			border-bottom: 0;
+		}
+		.list {
+			--line: 44px;
+			container: pubs / inline-size;
+			padding-top: 0;
+		}
+		.list :global(:where(a[href], button)) {
+			scroll-margin-top: calc(var(--head) + var(--line) + 12px);
+		}
 		.kind {
-			scroll-margin-top: calc(var(--head) + 16px);
+			scroll-margin-top: calc(var(--head) + var(--line) + 20px);
+		}
+		.kind:first-of-type {
+			margin-top: 28px;
 		}
 		.kind .year > h3 {
 			position: static;
 			padding: 0 0 14px;
+		}
+		/* an unfolded phone, a small tablet: the years in a column that stays, as in a wide window */
+		@container pubs (width >= 620px) {
+			.kind .year {
+				grid-template-columns: 96px minmax(0, 1fr);
+			}
+			.kind .year > h3 {
+				position: sticky;
+				top: calc(var(--head) + var(--line) + 4px);
+				padding: 18px 0 14px;
+			}
+		}
+	}
+	/* a phone held sideways: the row does not stay (Kinds) */
+	@media (max-width: 900px) and (max-height: 480px) {
+		.list {
+			--line: 0px;
 		}
 	}
 </style>
