@@ -1629,9 +1629,11 @@ function moveLegacy(base, seen) {
 }
 
 class BadRequest extends Error {
-	constructor(message, status = 400) {
+	/** `state`: the board as it is, for a page whose change was refused because it had not seen it. */
+	constructor(message, status = 400, state = undefined) {
 		super(message);
 		this.status = status;
+		this.state = state;
 	}
 }
 const fail = (msg) => {
@@ -1702,6 +1704,17 @@ function itemFields(p, where) {
 	if ('note' in p) str(p.note, MAX_TEXT, `${where}.note`);
 }
 
+/**
+ * `was`: the text a changed note (or request) was written over, null where there was none. With it the change is
+ * refused if the board holds another by now (see refuseUnseen); a page or a hand that leaves it out writes over
+ * whatever is there.
+ */
+function wasText(body, field) {
+	if (!('was' in body)) return;
+	if (!isObj(body.patch) || !(field in body.patch)) fail(`was goes with patch.${field}`);
+	if (body.was !== null) str(body.was, MAX_TEXT, 'was');
+}
+
 /** Validate a POST body for the store `key` (a project's board, or COMMON) and return the op, or throw BadRequest. */
 export function validate(body, key) {
 	if (!isObj(body)) fail('body must be a JSON object');
@@ -1716,10 +1729,11 @@ export function validate(body, key) {
 	}
 	switch (body.op) {
 		case 'item': {
-			onlyKeys(body, ['op', 'id', 'patch', 'seed'], 'body');
+			onlyKeys(body, ['op', 'id', 'patch', 'was', 'seed'], 'body');
 			id(body.id, ITEM_ID, 'id');
 			// null clears the element's own bucket (it then follows its study again).
 			itemFields(body.patch, 'patch');
+			wasText(body, 'note');
 			// `seed`: pages built while verdicts were still saved along with a change send it. It is
 			// accepted, so those pages keep working, and not used.
 			delete body.seed;
@@ -1737,13 +1751,14 @@ export function validate(body, key) {
 			return body;
 		}
 		case 'request.set': {
-			onlyKeys(body, ['op', 'id', 'patch'], 'body');
+			onlyKeys(body, ['op', 'id', 'patch', 'was'], 'body');
 			id(body.id, REQUEST_ID, 'id');
 			const p = body.patch;
 			onlyKeys(p, ['status', 'reply', 'text'], 'patch');
 			if ('status' in p && !STATUSES.includes(p.status)) fail('bad patch.status');
 			if ('reply' in p) str(p.reply, MAX_REPLY, 'patch.reply');
 			if ('text' in p) str(p.text, MAX_TEXT, 'patch.text');
+			wasText(body, 'text');
 			return body;
 		}
 		case 'request.remove': {
@@ -1771,6 +1786,13 @@ export function validate(body, key) {
 	}
 }
 
+/** A text sent with what it was written over goes only over that (or where it is already): the board holds another by
+ * now, so somebody else's, which whoever wrote this one has not seen. */
+function refuseUnseen(s, op, there, text) {
+	const now = there ?? null;
+	if (op.was !== undefined && now !== op.was && now !== text) throw new BadRequest('the text was changed meanwhile', 409, s);
+}
+
 /** Apply a validated op to a state, in place. Returns extra fields for the event line. */
 function apply(s, op, now) {
 	const rev = s.rev + 1;
@@ -1786,6 +1808,7 @@ function apply(s, op, now) {
 			// that: before any verdict). Otherwise a like or a note would make an old bucket look
 			// newly chosen. (The page's rule: `kept` in merge.ts.)
 			const cur = s.items[op.id];
+			refuseUnseen(s, op, cur?.note, op.patch.note);
 			const from = cur && cur.bucket !== undefined && cur.bt === undefined ? { ...cur, bt: cur.t ?? '' } : cur;
 			s.items[op.id] = { ...from, ...op.patch, t: now };
 			if (op.patch.bucket === null) delete s.items[op.id].bucket;
@@ -1806,6 +1829,7 @@ function apply(s, op, now) {
 		case 'request.set': {
 			const r = s.requests.find((x) => x.id === op.id);
 			if (!r) throw new BadRequest('no such request', 404);
+			refuseUnseen(s, op, r.text, op.patch.text);
 			Object.assign(r, op.patch);
 			break;
 		}
@@ -2080,7 +2104,7 @@ export function createBoardApi(stateDir) {
 			return 200;
 		} catch (e) {
 			if (e instanceof BadRequest) {
-				send(res, e.status, { error: e.message });
+				send(res, e.status, { error: e.message, ...(e.state && { state: e.state }) });
 				return e.status;
 			}
 			console.error('board api:', e);
@@ -2546,7 +2570,8 @@ function makeStore(dir, check = () => {}, mayMake = () => {}) {
 			// A board no read accepts is never saved (a request id past nine digits, say, on a board numbered so by hand):
 			// the change is refused, the board stays as it was.
 			if (!whole(s)) throw new Error(`board state: this change would make revision ${s.rev} a board no read accepts: not saved`);
-			const line = JSON.stringify({ t: now, from, ...op, ...extra, rev: s.rev }) + '\n';
+			const { was: _seen, ...change } = op;
+			const line = JSON.stringify({ t: now, from, ...change, ...extra, rev: s.rev }) + '\n';
 			if (!revision) {
 				if (!begin(s, line, seen, dueHere)) {
 					pause(attempt);

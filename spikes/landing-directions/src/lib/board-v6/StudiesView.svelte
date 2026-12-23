@@ -3,7 +3,7 @@
 	// they were made in. A study and its revisions share one cell; the panel beside the grid shows the one
 	// picked, whole (StudyPanel). Discarded studies are on the 「버린 것」 tab. The pictures are as large as
 	// lets the whole grid fit the window.
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import X from '@lucide/svelte/icons/x';
 	import * as Sheet from '#lib/components/ui/sheet/index.js';
 	import { cn } from '#lib/utils.js';
@@ -40,8 +40,10 @@
 		/** The live view stands over the whole tab: the recordings stop. */
 		covered?: boolean;
 		phone?: boolean;
+		/** What the page says of its saves, for the foot of the sheet: the page's own line is under that. */
+		notice?: Snippet;
 	};
-	let { board, elsByStudy, picked = $bindable(''), kind = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false }: Props = $props();
+	let { board, elsByStudy, picked = $bindable(''), kind = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false, notice }: Props = $props();
 
 	const all = familiesOf(project);
 	const bucketOf = (v: Version) => board.item(v.slug).bucket;
@@ -63,7 +65,7 @@
 	);
 	// The last one that matched has gone to another: nothing to go through under this filter.
 	$effect(() => {
-		if (board.mode !== 'loading' && !kinds.some((k) => k.id === kind)) kind = '';
+		if (!board.awaited && !kinds.some((k) => k.id === kind)) kind = '';
 	});
 	const corner: Record<string, string> = { landing: 'bg-bucket-landing', element: 'bg-bucket-element', undecided: 'bg-bucket-undecided' };
 
@@ -426,6 +428,7 @@
 			<Sheet.Close class="absolute top-6 right-6 z-10 grid size-7 place-items-center rounded-md bg-black/65 text-white outline-none hover:bg-black/80 focus-visible:ring-2 focus-visible:ring-white" aria-label="닫기"><X class="size-4" /></Sheet.Close>
 			<Sheet.Header class="sr-only"><Sheet.Title>고른 시안</Sheet.Title><Sheet.Description>그림 · 판 · 분류 · 메모</Sheet.Description></Sheet.Header>
 			{@render panel()}
+			{@render notice?.()}
 		</Sheet.Content>
 	</Sheet.Root>
 {/if}

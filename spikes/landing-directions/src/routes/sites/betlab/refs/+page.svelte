@@ -43,6 +43,7 @@
 			}))
 	]);
 	const posters = $derived(new Map(droppedRows.map((r) => [r.id, r.poster])));
+	const names = new Map([...sites.map((s) => [s.id, s.name] as const), ...effects.map((e) => [markKey(e), `${e.n} ${e.title}`] as const)]);
 	const tabs: FrameTab[] = $derived([
 		{ id: 'sites', label: '사이트', icon: AppWindow, count: `${judged}/${liveSites.length}`, countLabel: '판정한 사이트' },
 		{
@@ -74,17 +75,16 @@
 	});
 </script>
 
-<HubFrame base={root} title="betlab · 참고" {tabs} {fromHash} bind:tab>
+<HubFrame base={root} title="betlab · 참고" {tabs} {fromHash} {store} nameOf={(id) => names.get(id)} bind:tab>
 	{#if tab === 'sites'}
 		<RefsJudge {store} {groups} {sites} hint="스크롤 녹화를 보고 좋아요·싫어요를 누르면, 다음 시안의 컨셉을 그쪽으로 잡습니다." />
 	{:else if tab === 'effects'}
 		<EffectsRefs {store} {effects} groups={setsOf('betlab', 'effect')} {root} />
 	{:else}
-		<Discarded rows={droppedRows} ready={store.mode !== 'loading'} onrestore={restore}>
+		<Discarded rows={droppedRows} ready={store.known} onrestore={restore}>
 			{#snippet thumb(r: DiscardedRow)}
 				<img src={posters.get(r.id)} alt="" loading="lazy" class="size-full object-cover" />
 			{/snippet}
 		</Discarded>
-		{#if store.error}<p role="status" class="text-xs text-destructive">{store.error}</p>{/if}
 	{/if}
 </HubFrame>

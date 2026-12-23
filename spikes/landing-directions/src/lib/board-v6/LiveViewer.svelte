@@ -4,7 +4,7 @@
 	// in the list being browsed — except while its text field has focus (a note must never move
 	// to another element); an element chosen on the bar is taken even then (the note stays with
 	// the element it was written for). ← → move through the list; Esc closes; R adds the element now.
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -37,8 +37,10 @@
 		/** Open the request panel over the viewer (the board's "Claude에게 요청", with its count) — under the verdict. */
 		onrequest?: () => void;
 		requestCount?: number;
+		/** What the page says of its saves, for the foot of the panel: the page's own line is under this. */
+		notice?: Snippet;
 	};
-	let { board, open = $bindable(), list, startId, startAt, autoplay = false, onclose, onrequest, requestCount = 0 }: Props = $props();
+	let { board, open = $bindable(), list, startId, startAt, autoplay = false, onclose, onrequest, requestCount = 0, notice }: Props = $props();
 
 	// The viewer is created anew (keyed) for each opening, so the start props are read once.
 	let curId = $state(untrack(() => startId));
@@ -209,6 +211,7 @@
 					아래 막대의 띠가 이 시안의 요소다. 스크롤하면 지금 요소가 따라 바뀌고, "이 지점 짚기"로 지금 순간을 담을 수 있다.
 				</p>
 			</div>
+			{@render notice?.()}
 		</aside>
 	</Dialog.Content>
 </Dialog.Root>

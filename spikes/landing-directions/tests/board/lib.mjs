@@ -32,6 +32,32 @@ export async function until(what, ask, ms = 8000) {
 	throw new Error(`not in ${ms} ms: ${what} (last: ${JSON.stringify(last)})`);
 }
 
+/** Another tab or app in front of the page, or the page back in front. */
+export const turn = (page, to) =>
+	page.evaluate((to) => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => to });
+		document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+	}, to);
+export const hide = (page) => turn(page, 'hidden');
+/**
+ * A tab the browser can keep when it is left, and bring back (Back). The engines here do not do that themselves: the
+ * page gets the events of it, and does not hear in between what other pages keep.
+ */
+export async function keptTab(context) {
+	const page = await context.newPage();
+	await page.addInitScript(() => addEventListener('storage', (e) => window.left && e.stopImmediatePropagation(), true));
+	const goes = (left) =>
+		page.evaluate((left) => {
+			window.left = left;
+			dispatchEvent(new PageTransitionEvent(left ? 'pagehide' : 'pageshow', { persisted: true }));
+		}, left);
+	return {
+		page,
+		leave: () => goes(true).then(() => hide(page)),
+		comeBack: () => turn(page, 'visible').then(() => goes(false))
+	};
+}
+
 const freePort = () =>
 	new Promise((done, fail) => {
 		const s = net.createServer();
@@ -75,9 +101,9 @@ async function startServer(media) {
 		up,
 		/** Away: what a page sends is lost, also what it sends as it closes (a route set on the page lets that through). */
 		down,
-		read: async () => (await fetch(base + API)).json(),
-		post: async (op) => {
-			const r = await fetch(base + API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
+		read: async (api = API) => (await fetch(base + api)).json(),
+		post: async (op, api = API) => {
+			const r = await fetch(base + api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
 			if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
 			return r.json();
 		},
@@ -106,13 +132,20 @@ export function harness(engine) {
 			await context.route(/\/sites\/betlab\/[a-z0-9-]+\/$/, (route) =>
 				route.request().frame().parentFrame() ? route.fulfill({ contentType: 'text/html', body: STUDY }) : route.continue()
 			);
-			/** The board at a query, once it has read its state. */
+			/** The board at a query, or another page of the hub at its path, once it has read the board's state. */
 			const go = async (query = '', page) => {
 				page ??= await context.newPage();
 				const read = page.waitForResponse((r) => r.url().endsWith(API) && r.request().method() === 'GET');
-				await page.goto(server.base + BOARD + query);
+				await page.goto(server.base + (query.startsWith('/') ? query : BOARD + query));
 				await read;
-				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *').first().waitFor();
+				await page.locator('[data-study-card], [data-tile], [data-board-v6] [role=tabpanel] *, [data-hub] [role=tabpanel] *').filter({ visible: true }).first().waitFor();
+				// (its buttons are there a frame later: they ease whatever changes of them, being hidden too)
+				await until('its buttons are there', () =>
+					page.evaluate(() => {
+						const buttons = [...document.querySelectorAll('main [data-slot="button"]')].filter((b) => b.offsetParent);
+						return !buttons.length || buttons.some((b) => getComputedStyle(b).visibility === 'visible');
+					})
+				);
 				return page;
 			};
 			try {

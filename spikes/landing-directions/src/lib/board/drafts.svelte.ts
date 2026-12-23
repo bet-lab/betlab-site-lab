@@ -12,12 +12,17 @@
 //   - one text of a key leaves at a time, and the next only once it is known what became of it: by
 //     its answer, or by a read of the board since. So a record names every text of its own that the
 //     server may hold, and nothing goes out blind after a save that failed;
-//   - a text is sent only over the server text it was typed over, or over one of the draft's own. Where
-//     somebody else changed it, the draft stays in its field until a person types in it;
+//   - a text is sent only over the server text it was typed over, or over one of the draft's own (the
+//     server holds it to that: `was`). Where somebody else changed it, the draft stays in its field,
+//     beside the other text, until a person says which of the two it is to be, or both; or until the
+//     other text is taken back;
 //   - the pages of a browser share the records, those open in tabs and those Back can bring back. A draft
 //     finished on one page, or gone on with there, does not come back from another; one whose record a
 //     page only took the place of is kept by its own;
 //   - a field that was only focused writes nothing.
+// Not kept: a key has one record in a browser, of the text typed last. While the server is away, two pages typing in
+// one note each show their own, and the one typed first is lost if its page closes before the server is back.
+import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
 
 /** What the browser keeps of a draft, by its key. */
@@ -50,13 +55,16 @@ export type Target = {
 };
 
 const SAVE_MS = 600;
-/** After this many failed saves in a row the draft stays, but only typing sends it again. */
-const MAX_FAILURES = 24;
+/** After this many failed saves in a row a draft goes again once a minute, no longer with every read of the board. */
+const OFTEN = 24;
+const SELDOM_MS = 60_000;
 /** How many of the finished are remembered. */
 const DONE = 400;
 
 const drafts = new SvelteMap<string, Draft>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** When a key's draft was sent last. */
+const sentAt = new Map<string, number>();
 /** The saves under way, by key: whose text it is, and whether what was typed since is to follow at once. */
 const leaving = new Map<string, { id: string; follow: boolean; done: Promise<void> }>();
 /** Starts the name of every edit typed on this page. */
@@ -67,7 +75,7 @@ let keptAs = '';
 /** Undefined when what the key names is gone. */
 let target: (key: string) => Target | undefined = () => undefined;
 /** The server's texts have been read: before that nothing is sent. */
-let read = false;
+let read = $state(false);
 
 const texts = (list: unknown) => Array.isArray(list) && list.every((x) => typeof x === 'string');
 function stored(): Stored {
@@ -129,10 +137,36 @@ function current(key: string): Draft | undefined {
 /** Text to show for a key while it has unsaved typing; undefined when the saved value should show. */
 export const draftText = (key: string): string | undefined => drafts.get(key)?.typed;
 
+/** A draft's text and the one somebody else saved in its place meanwhile. */
+export type Clash = { mine: string; theirs: string };
+/** The two texts of a key whose draft may not go over what the server has by now: a person has to say. */
+export function clashOf(key: string): Clash | undefined {
+	const d = drafts.get(key);
+	const t = d && read ? target(key) : undefined;
+	return d && t && !fits(d, t) ? { mine: d.typed, theirs: t.value } : undefined;
+}
+/** The keys whose text is not on the server though it was sent, and those waiting for a person to say (clashOf). */
+export const unsavedDrafts = () => [...drafts.keys()].filter((key) => drafts.get(key)!.failures > 0 && !clashOf(key));
+export const clashingDrafts = () => [...drafts.keys()].filter(clashOf);
+
+/** The fields on screen, by key: a draft that needs its person says so there, and else in the page's own line. */
+const fields = new SvelteMap<string, number>();
+export const fieldShown = (key: string) => fields.has(key);
+/** A field shows `key`, until what it returns is called. */
+export function showField(key: string) {
+	fields.set(key, (untrack(() => fields.get(key)) ?? 0) + 1);
+	return () => {
+		const left = (untrack(() => fields.get(key)) ?? 1) - 1;
+		if (left > 0) fields.set(key, left);
+		else fields.delete(key);
+	};
+}
+
 /** Let go of a key's draft on this page. */
 function forget(key: string) {
 	clearTimeout(timers.get(key));
 	timers.delete(key);
+	sentAt.delete(key);
 	drafts.delete(key);
 }
 /** A key's draft is finished: saved, or its target is gone (e.g. a removed request). */
@@ -173,7 +207,11 @@ export function keepDrafts(name: string, find: typeof target) {
 export function draftsRead() {
 	const first = !read;
 	read = true;
-	for (const [key, d] of [...drafts]) if (first || (d.sent.length && d.failures < MAX_FAILURES)) flushDraft(key, true);
+	for (const [key, d] of [...drafts]) {
+		const due = d.failures < OFTEN || Date.now() - (sentAt.get(key) ?? 0) >= SELDOM_MS;
+		// (one being typed now goes by its own timer)
+		if (first || (due && (d.sent.length || !timers.has(key)))) flushDraft(key, true);
+	}
 }
 
 if (typeof window !== 'undefined') {
@@ -202,25 +240,42 @@ if (typeof window !== 'undefined') {
 	});
 }
 
-/** Record a keystroke. */
-export function typeDraft(key: string, text: string) {
-	const d = current(key);
+/** The next edit of a key's text, typed over `saved` (the server's text). */
+function edit(key: string, d: Draft | undefined, typed: string, saved: string) {
 	const next = {
 		id: `${page}${++edits}`,
 		over: !d ? [] : d.id.startsWith(page) ? d.over : [...d.over, d.id],
-		typed: text,
-		// (before the first read the page knows no server text: a kept draft's own stands)
-		saved: (read ? undefined : d?.saved) ?? target(key)?.value ?? '',
+		typed,
+		saved,
 		sent: d?.sent ?? [],
 		failures: 0
 	};
 	drafts.set(key, next);
 	keep(key, next);
+}
+/** Record a keystroke. */
+export function typeDraft(key: string, text: string) {
+	const d = current(key);
+	// (before the first read the page knows no server text: a kept draft's own stands. So it does while somebody else's
+	// text stands in its place: typing on says nothing of that one.)
+	const own = !read || clashOf(key) ? d?.saved : undefined;
+	edit(key, d, text, own ?? target(key)?.value ?? '');
 	clearTimeout(timers.get(key));
 	timers.set(
 		key,
 		setTimeout(() => flushDraft(key), SAVE_MS)
 	);
+}
+
+/** Both texts of a clash in one, the other's first; the longer alone where it has the shorter in it. */
+export const bothOf = ({ mine, theirs }: Clash) => (mine.includes(theirs) ? mine : theirs.includes(mine) ? theirs : `${theirs}\n${mine}`);
+/** What a person says of a clash: the draft goes on over the other's text, with that one in it (`both`) or without it (`mine`), or gives way. */
+export function settleDraft(key: string, how: 'both' | 'mine' | 'theirs') {
+	const clash = clashOf(key);
+	if (!clash) return;
+	if (how === 'theirs') return dropDraft(key);
+	edit(key, current(key), how === 'both' ? bothOf(clash) : clash.mine, clash.theirs);
+	flushDraft(key);
 }
 
 /**
@@ -260,6 +315,7 @@ async function send(key: string, d: Draft, t: Target) {
 		// (while it stood in line the page may have been left and brought back, or another tab gone on with it)
 		if (!read || !now || !to || passed(key, d) || !fits(d, to)) return false;
 		over = to.value;
+		sentAt.set(key, Date.now());
 		update(key, { ...now, saved: over, sent: [...new Set([...now.sent, d.typed])] });
 		return true;
 	};

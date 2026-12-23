@@ -15,6 +15,7 @@
 	import { studyBySlug } from '../board/studies.js';
 	import { dislikeReasons, likeReasons, type Bucket } from '../board/types.js';
 	import NoteArea from '../board-v4/NoteArea.svelte';
+	import DroppedLine from './DroppedLine.svelte';
 	import { setBucketOf } from './discards.svelte.js';
 	import { bucketNames, bucketOrder, bucketTips } from './facets.js';
 
@@ -36,6 +37,8 @@
 	const own = $derived(item.bucket);
 	const studyBucket = $derived(kind === 'element' && study ? board.item(study).bucket : undefined);
 	const inherited = $derived(!own && !!studyBucket);
+	/** Discarded, itself or with its study (its own bucket counts first): that is brought back, its study before it. */
+	const dropped = $derived((own ?? studyBucket) === 'drop' && (studyBucket === 'drop' ? 'study' : 'own'));
 	const studyLabel = $derived(study ? (studyBySlug.get(study)?.label.replace(/\s+/g, '') ?? study) : '');
 	const like = $derived(item.like ?? 0);
 	const reasons = $derived(item.reasons ?? []);
@@ -51,9 +54,10 @@
 		void setBucketOf(board, id, v as Bucket);
 		say?.(v as Bucket);
 	}
-	function follow() {
-		void board.send({ op: 'item', id, patch: { bucket: null } });
+	function follow(what = id) {
+		void board.send({ op: 'item', id: what, patch: { bucket: null } });
 	}
+	let box = $state<HTMLElement>();
 	function setLike(v: 1 | -1, on: boolean) {
 		void board.send({ op: 'item', id, patch: { like: on ? v : 0, reasons: [] } });
 	}
@@ -63,7 +67,7 @@
 	}
 </script>
 
-<div class="grid gap-2">
+<div class="grid gap-2" bind:this={box}>
 	<ToggleGroup.Root
 		type="single"
 		variant="outline"
@@ -105,12 +109,20 @@
 			</Tooltip.Root>
 		{/each}
 	</ToggleGroup.Root>
-	{#if inherited}
+	<DroppedLine
+		said={!dropped ? '' : dropped === 'study' ? `버린 시안 ${studyLabel}의 요소입니다.` : kind === 'study' ? '버린 시안입니다.' : '버린 요소입니다.'}
+		back={dropped === 'study' ? '시안 되살리기' : undefined}
+		onback={() => follow(dropped === 'study' ? study : id)}
+		next={() => box?.querySelector<HTMLElement>('[data-bucket-choice]')?.focus()}
+	/>
+	{#if dropped}
+		<!-- (said above) -->
+	{:else if inherited}
 		<p class="text-xs text-muted-foreground" data-follows>시안 {studyLabel}를 따르는 중. 여기서 고르면 이 요소만 바뀐다.</p>
 	{:else if kind === 'element' && own && study}
 		<div class="flex items-center gap-2 text-xs text-muted-foreground">
 			<span>이 요소만 따로 골랐다.</span>
-			<Button variant="ghost" size="xs" class="h-7 text-xs" onclick={follow} data-follow-study
+			<Button variant="ghost" size="xs" class="h-7 text-xs" onclick={() => follow()} data-follow-study
 				><Undo />시안 따르기</Button
 			>
 		</div>

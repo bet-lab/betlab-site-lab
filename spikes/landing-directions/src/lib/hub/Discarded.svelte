@@ -69,10 +69,10 @@
 					<span class="truncate text-xs text-muted-foreground">{r.sub}</span>
 				</span>
 				{#if dayOf(r.at)}<span class="shrink-0 text-xs text-muted-foreground tabular-nums">{dayOf(r.at)}</span>{/if}
-				<Button variant="outline" size="sm" class="shrink-0" data-restore disabled={!ready} onclick={() => restore(r.id, i)}><Undo2 />되살리기</Button>
+				<Button variant="outline" size="sm" class="shrink-0" data-restore={r.id} disabled={!ready} onclick={() => restore(r.id, i)}><Undo2 />되살리기</Button>
 			</li>
 		{/each}
 	</ul>
-{:else}
+{:else if ready}
 	<p class="py-6 text-sm text-muted-foreground">버린 것이 없습니다.</p>
 {/if}

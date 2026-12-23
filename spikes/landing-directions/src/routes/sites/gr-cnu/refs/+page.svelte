@@ -18,7 +18,7 @@
 	import Families from '#lib/gr-cnu/refs/Families.svelte';
 	import { families } from '#lib/gr-cnu/families.js';
 	import { judgeGroups, judgeSites } from '#lib/library/judge.js';
-	import { BoardStore, BROKEN } from '#lib/board/store.svelte.js';
+	import { BoardStore } from '#lib/board/store.svelte.js';
 
 	const root = '../../../';
 	// gr-cnu's board keeps its state under these (src/lib/board/projects/gr-cnu.ts): with no preview
@@ -34,15 +34,14 @@
 	/** What the 「버린 것」 tab lists, with the picture each row shows. */
 	const droppedRows = $derived(droppedJudged(store, sites, groups, '사이트'));
 	const posters = $derived(new Map(droppedRows.map((r) => [r.id, r.poster])));
-	/** The saved marks have been read: not while the first reading is under way, nor while a server that could not give
-	 * its state says so. */
-	const read = $derived(store.mode !== 'loading' && !(store.mode === 'server' && store.error === BROKEN));
-	const droppedSlugs = $derived(read ? new Set(sites.filter((s) => isDropped(store, s.id)).map((s) => s.slug)) : undefined);
+	const names = new Map(sites.map((s) => [s.id, s.name]));
+	const droppedSlugs = $derived(store.known ? new Set(sites.filter((s) => isDropped(store, s.id)).map((s) => s.slug)) : undefined);
 	const tabs: FrameTab[] = $derived([
 		{
 			id: 'families',
 			label: '계열',
 			icon: Layers,
+			unmarked: true,
 			count: `${families.length}`,
 			countLabel: '계열 후보',
 			lead: '사이트 전체의 방향 후보. 추천 순서대로 놓았고, 계열마다 주 레퍼런스와 네 구역(첫 장면 · 과정 소개 · 공지·뉴스 · 활동)이 어떤 모습이 되는지 적었다. 번호로 고른다.'
@@ -68,7 +67,7 @@
 	});
 </script>
 
-<HubFrame base={root} title="GR 인재양성 · 참고" {tabs} bind:tab>
+<HubFrame base={root} title="GR 인재양성 · 참고" {tabs} {store} nameOf={(id) => names.get(id)} bind:tab>
 	{#if tab === 'families'}
 		<Families {sites} dropped={droppedSlugs} />
 	{:else if tab === 'sites'}
@@ -81,11 +80,10 @@
 			hint="구역마다 모은 후보입니다. 화면을 넘겨 보고 좋아요·싫어요를 누르면, 시안이 그쪽에서 가져옵니다."
 		/>
 	{:else}
-		<Discarded rows={droppedRows} ready={store.mode !== 'loading'} onrestore={restore}>
+		<Discarded rows={droppedRows} ready={store.known} onrestore={restore}>
 			{#snippet thumb(r: DiscardedRow)}
 				<img src={posters.get(r.id)} alt="" loading="lazy" class="size-full object-cover" />
 			{/snippet}
 		</Discarded>
-		{#if store.error}<p role="status" class="text-xs text-destructive">{store.error}</p>{/if}
 	{/if}
 </HubFrame>

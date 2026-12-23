@@ -57,7 +57,7 @@
 			return { id: e.id, title: `${e.handle} ${e.title}`, sub: `${st?.label ?? e.study} ${st?.nameKo ?? ''}`.trim(), at: board.item(e.id).bt };
 		})
 	);
-	const ready = $derived(board.mode !== 'loading');
+	const ready = $derived(board.known);
 	const restore = (id: string) => board.send({ op: 'item', id, patch: { bucket: null } });
 	let failed = $state<string[]>([]);
 </script>
@@ -68,7 +68,7 @@
 	</p>
 	<section class="grid gap-2" aria-labelledby="dropped-studies">
 		<h2 id="dropped-studies" class="flex items-baseline gap-2 border-b pb-2 text-[13px] font-semibold text-muted-foreground">
-			시안<span class="text-xs font-normal tabular-nums">{studyRows.length}</span>
+			시안{#if ready}<span class="text-xs font-normal tabular-nums">{studyRows.length}</span>{/if}
 		</h2>
 		<Discarded rows={studyRows} {ready} onrestore={restore}>
 			{#snippet thumb(r: DiscardedRow)}
@@ -80,7 +80,7 @@
 	</section>
 	<section class="grid gap-2" aria-labelledby="dropped-elements">
 		<h2 id="dropped-elements" class="flex items-baseline gap-2 border-b pb-2 text-[13px] font-semibold text-muted-foreground">
-			요소<span class="text-xs font-normal tabular-nums">{elementRows.length}</span>
+			요소{#if ready}<span class="text-xs font-normal tabular-nums">{elementRows.length}</span>{/if}
 		</h2>
 		<Discarded rows={elementRows} {ready} onrestore={restore}>
 			{#snippet thumb(r: DiscardedRow)}

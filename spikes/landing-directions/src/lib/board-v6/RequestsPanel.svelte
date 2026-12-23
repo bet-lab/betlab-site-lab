@@ -50,11 +50,15 @@
 			requestSent(submitted);
 			clearBasket(basket);
 			toast.success('보냈다', { description: '대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 단다.' });
-		}
+		} else toast.error('보내지 못했습니다', { description: '담은 것과 적은 글은 그대로 있습니다.' });
 	}
 	async function remove(rid: string) {
 		if (!confirm('이 요청을 지울까요?')) return;
 		if (await board.send({ op: 'request.remove', id: rid })) dropDraft(`request:${rid}`);
+		else toast.error('지우지 못했습니다', { description: `요청 ${rid}` });
+	}
+	async function reopen(rid: string) {
+		if (!(await board.send({ op: 'request.set', id: rid, patch: { status: 'open' } }))) toast.error('다시 열지 못했습니다', { description: `요청 ${rid}` });
 	}
 </script>
 
@@ -143,7 +147,7 @@
 						{/if}
 						<div class="flex justify-end gap-1.5">
 							{#if r.status === 'done'}
-								<Button variant="ghost" size="sm" class="h-8 text-[13px]" onclick={() => board.send({ op: 'request.set', id: r.id, patch: { status: 'open' } })}
+								<Button variant="ghost" size="sm" class="h-8 text-[13px]" onclick={() => reopen(r.id)}
 									>다시 열기</Button
 								>
 							{/if}
@@ -156,7 +160,7 @@
 				</Card.Content>
 			</Card.Root>
 		{:else}
-			<div class="grid justify-items-center gap-1 rounded-lg border border-dashed px-4 py-8 text-center">
+			<div class={['grid justify-items-center gap-1 rounded-lg border border-dashed px-4 py-8 text-center', !board.known && 'invisible']}>
 				<p class="text-sm font-medium">아직 보낸 요청이 없다</p>
 				<p class="text-xs text-muted-foreground">
 					보낸 요청은 여기에 쌓인다. 보낸 뒤 대화창에서 "보드 봐줘"라고 하면 Claude가 읽고 여기에 답을 단다.
