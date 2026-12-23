@@ -47,6 +47,7 @@ import { openJ5C, openJ5CAlt, openJ5CStillAlt } from './open-j5c.js';
 import { openJ5D, openJ5DAlt, openJ5DStillAlt } from './open-j5d.js';
 import { openJ6B, openJ6BAlt, openJ6BStillAlt } from './open-j6b.js';
 import { openJ6C, openJ6CAlt, openJ6CStillAlt } from './open-j6c.js';
+import { openJ6PhotoAlt } from './open-j6-alt.js';
 import { openJ4F, openJ4FAlt, openJ4FStillAlt } from './open-j4f.js';
 import { openK, openKAlt } from './open-k.js';
 import { openL, openLAlt } from './open-l.js';
@@ -205,12 +206,13 @@ export const openOwnStill = (v: string) => Object.hasOwn(OWN_WAYS, v);
 /** Lines the page runs as it is read, right after the frame's two pictures. The page is written out
  *  ahead of time, without the address, and keeps the pictures it finds when it starts to run: a way
  *  with a photograph of its own (`own`) puts its stem in their place there, before the frame is drawn,
- *  so the frame does not show the row of units first; and where the way has them, a few pixels of that
- *  photograph go behind the pictures (`veil`), so its colours stand there with the words, and the
- *  point of it that is kept in view, so that neither is seen to move aside when the frame begins to run. */
+ *  so the frame does not show the row of units first; with it goes the point of that photograph that is
+ *  kept in view, so that it is not seen to move aside when the frame begins to run; and where the way
+ *  has them, a few pixels of the photograph go behind the pictures (`veil`), so its colours stand there
+ *  with the words. */
 export const openEarly = () => {
-	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, [media(w.own?.stem ?? 'open'), w.own?.veil?.wide ?? '', w.own?.veil?.tall ?? '', ...(w.own?.focus ?? FOCUS).map((v) => `${v * 100}%`)]]));
-	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},n=document.currentScript.parentNode,s=t&&n.querySelectorAll('img'),u=matchMedia('${HELD_UPRIGHT}').matches,v=t&&t[u?2:1];if(v){n.style.backgroundImage='url('+v+')';n.style.setProperty('--fx',u?'50%':t[3]);n.style.setProperty('--fy',u?'50%':t[4])}for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t[0]+a.slice(f.length))}})()</script>`;
+	const to = Object.fromEntries(Object.entries(OWN_WAYS).map(([k, w]) => [k, [media(w.own?.stem ?? 'open'), w.own?.veil?.wide ?? '', w.own?.veil?.tall ?? '', ...[...(w.own?.focus ?? FOCUS), ...(w.own?.uprightFocus ?? [0.5, 0.5])].map((v) => `${v * 100}%`)]]));
+	return `<script>(function(){var t=${JSON.stringify(to)}[new URLSearchParams(location.search).get('open')],f=${JSON.stringify(media('open'))},n=document.currentScript.parentNode,s=t&&n.querySelectorAll('img'),u=matchMedia('${HELD_UPRIGHT}').matches,v=t&&t[u?2:1];if(v)n.style.backgroundImage='url('+v+')';if(t){n.style.setProperty('--fx',t[u?5:3]);n.style.setProperty('--fy',t[u?6:4])}for(var i=0;s&&i<s.length;i++){var a=s[i].getAttribute('src');if(a&&a.indexOf(f)===0)s[i].setAttribute('src',t[0]+a.slice(f.length))}})()</script>`;
 };
 
 /** A version whose still shows less than its canvas draws is described, for the still, as it shows. */
@@ -232,7 +234,7 @@ export const openTrialStillAlt: Record<string, { en: string; ko: string }> = {
 };
 
 /** A version whose photograph, before its canvas draws, shows less than its still does. */
-export const openTrialPhotoAlt: Record<string, { en: string; ko: string }> = { g10: openG10PhotoAlt };
+export const openTrialPhotoAlt: Record<string, { en: string; ko: string }> = { g10: openG10PhotoAlt, j6b: openJ6PhotoAlt, j6c: openJ6PhotoAlt };
 
 /** What each other way of drawing the frame shows, for those who cannot see it. */
 export const openTrialAlt: Record<
