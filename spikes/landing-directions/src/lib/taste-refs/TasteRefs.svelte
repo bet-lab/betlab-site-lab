@@ -28,6 +28,7 @@
 	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
 	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import { projects } from '#lib/hub/projects.js';
+	import { rowOn } from '#lib/hub/row.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -652,7 +653,7 @@
 							aria-current={c.slug === current.slug ? 'true' : undefined}
 							class={cn(
 								'grid min-w-0 gap-2 rounded-lg border border-transparent p-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-								c.slug === current.slug && 'border-border bg-muted'
+								c.slug === current.slug && rowOn
 							)}
 							onclick={() => select(c)}
 						>

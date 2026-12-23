@@ -8,6 +8,7 @@
 	import Send from '@lucide/svelte/icons/send';
 	import Waves from '@lucide/svelte/icons/audio-waveform';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { rowOn } from '#lib/hub/row.js';
 	import { cn } from '#lib/utils.js';
 	import { dayKo, familiesOf, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
@@ -179,7 +180,7 @@
 					<li>
 						<button
 							type="button"
-							class={cn('grid w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 rounded-md p-2 text-left outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug && 'bg-muted')}
+							class={cn('grid w-full grid-cols-[72px_minmax(0,1fr)] gap-2.5 rounded-md p-2 text-left outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug && rowOn)}
 							aria-current={x.slug === v.slug ? 'true' : undefined}
 							onclick={() => onpick(x.slug)}
 							data-version={x.slug}

@@ -19,6 +19,7 @@
 	import * as Popover from '#lib/components/ui/popover/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import { toast } from 'svelte-sonner';
+	import { rowOn } from '#lib/hub/row.js';
 	import { cn } from '#lib/utils.js';
 	import { elementById, studies, studyBySlug } from '#lib/board/studies.js';
 	import { handleOf } from '#lib/board/types.js';
@@ -388,7 +389,7 @@
 								variant="ghost"
 								class={cn(
 									'h-auto w-full justify-start gap-2.5 p-[5px] text-left font-normal hover:bg-accent',
-									cur === s.study && 'bg-background shadow-sm ring-1 ring-foreground/10 hover:bg-background'
+									cur === s.study && rowOn
 								)}
 								onclick={() => pickStudy(s.study)}
 								data-cur={cur === s.study ? '' : undefined}
@@ -623,7 +624,7 @@
 								variant="ghost"
 								class={cn(
 									'h-8 w-full justify-between gap-3 px-2 text-left text-[13px] font-normal hover:bg-accent',
-									group === g && 'bg-background font-medium shadow-sm ring-1 ring-foreground/10 hover:bg-background'
+									group === g && cn('font-medium', rowOn)
 								)}
 								aria-pressed={group === g}
 								onclick={() => (group = g as 'all' | TermGroup)}

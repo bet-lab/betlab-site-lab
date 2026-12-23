@@ -1142,18 +1142,19 @@
 <!-- For a layer that covers the line under the header. -->
 {#snippet notice()}<SaveLine store={board} {nameOf} layer />{/snippet}
 {#snippet viewToggle()}
+	{@const item = 'h-full rounded-md px-2 text-[13px] text-foreground/60 hover:bg-transparent hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm'}
+	<!-- (in the look of the tab row above it; a spacing of 0 would square its choices off) -->
 	<ToggleGroup.Root
 		type="single"
-		variant="outline"
-		size="sm"
-		spacing={0}
+		spacing={1}
 		aria-label="요소 보기"
+		class="h-8 shrink-0 gap-0 bg-muted p-[3px] max-md:h-9"
 		bind:value={() => view, (v) => v && (view = v as V5View)}
 	>
 		<Tooltip.Root>
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
-					<ToggleGroup.Item {...props} value="library" class="h-8 gap-1 px-2 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background max-md:h-9" data-view-toggle="library"
+					<ToggleGroup.Item {...props} value="library" class={item} data-view-toggle="library"
 						><LayoutGrid class="size-3.5" /><span class="max-md:sr-only">격자</span></ToggleGroup.Item
 					>
 				{/snippet}
@@ -1163,7 +1164,7 @@
 		<Tooltip.Root>
 			<Tooltip.Trigger>
 				{#snippet child({ props })}
-					<ToggleGroup.Item {...props} value="triage" class="h-8 gap-1 px-2 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background max-md:h-9" data-view-toggle="triage"
+					<ToggleGroup.Item {...props} value="triage" class={item} data-view-toggle="triage"
 						><Eye class="size-3.5" /><span class="max-md:sr-only">하나씩</span>{#if board.known}<span class="text-[11px] opacity-70 tabular-nums max-md:hidden">{unsortedAll}</span>{/if}</ToggleGroup.Item
 					>
 				{/snippet}

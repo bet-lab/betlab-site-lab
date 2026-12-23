@@ -32,6 +32,7 @@
 	import { discardsAgain } from '#lib/hub/discard.js';
 	import { framePlace } from '#lib/hub/HubFrame.svelte';
 	import { passOn } from '#lib/hub/passOn.svelte.js';
+	import { rowOn } from '#lib/hub/row.js';
 	import { objectMarker } from '#lib/hub/words.js';
 	import { cn } from '#lib/utils.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
@@ -544,7 +545,7 @@
 										aria-current={s.slug === current.slug ? 'true' : undefined}
 										class={cn(
 											'flex min-w-0 items-center gap-2 rounded-lg border border-transparent p-1 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
-											s.slug === current.slug && 'border-border bg-muted'
+											s.slug === current.slug && rowOn
 										)}
 										onclick={() => select(s)}
 									>
