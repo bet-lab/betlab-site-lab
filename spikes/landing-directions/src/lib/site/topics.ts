@@ -45,7 +45,7 @@ export const topics: Topic[] = [
 			ko: '건물이 에너지를 쓰는 방식을 배우고 다른 건물로 옮겨 쓸 수 있는 예측 모델, 그리고 그 예측으로 움직이는 제어기를 만듭니다.'
 		},
 		hue: 214,
-		match: /deep learning|machine learning|neural network|artificial intelligence|transfer learning|contrastive|model predictive control|forecasting/i
+		match: /deep learning|machine learning|neural network|artificial intelligence|\bAI\b|transfer learning|contrastive|model predictive control|forecasting/i
 	},
 	{
 		id: 'exergy',

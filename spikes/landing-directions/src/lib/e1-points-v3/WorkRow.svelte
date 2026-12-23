@@ -1,9 +1,9 @@
 <script lang="ts">
 	// One publication in a list: the signs of the research areas it belongs to, its title (a link to
-	// the paper where there is a DOI), its authors, and where it appeared, as the lab's record words
+	// the paper where it has a page), its authors, and where it appeared, as the lab's record words
 	// it. `lit` is the area being looked at: its sign takes the light in every row that has it.
 	import { topics, topicsOf, type TopicId } from '#lib/site/topics.js';
-	import type { Work } from '#lib/site/works.js';
+	import { linkOf, type Work } from '#lib/site/works.js';
 	import { authorNames, keepUnits, venueName } from '#lib/people-kit/words.js';
 	import AreaMark from './AreaMark.svelte';
 	import Parts from './Parts.svelte';
@@ -15,6 +15,7 @@
 
 	const areas = $derived(topicsOf(work));
 	const names = $derived(areas.map((id) => topics.find((x) => x.id === id)?.name).join(', '));
+	const href = $derived(linkOf(work));
 	// the title and where it appeared break between their phrases, and the year stays with the name's last words;
 	// their widths are those of the page's face (the Korean pages draw them in Pretendard)
 	const site = getSite();
@@ -31,8 +32,8 @@
 		</span>
 	{/if}
 	<div class="what">
-		{#if work.doi}
-			<a class="title" href="https://doi.org/{work.doi}" rel="external"><Parts parts={title} /></a>
+		{#if href}
+			<a class="title" {href} rel="external"><Parts parts={title} /></a>
 		{:else}
 			<span class="title"><Parts parts={title} /></span>
 		{/if}
@@ -92,16 +93,27 @@
 		letter-spacing: -0.006em;
 		text-wrap: pretty;
 	}
+	/* a title that opens says so when it is pointed at, not before: a pointer anywhere on the row brings its line
+	   up, and on the title itself both take the lamp's colour (under a finger, as it touches) */
 	a.title {
 		text-decoration: underline;
-		text-decoration-color: var(--rule);
+		text-decoration-color: transparent;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
 		transition:
 			color 0.2s,
 			text-decoration-color 0.2s;
 	}
-	a.title:hover {
+	@media (hover: hover) {
+		li:hover a.title {
+			text-decoration-color: var(--ink-3);
+		}
+		li a.title:hover {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
+	}
+	li a.title:active {
 		color: var(--amber);
 		text-decoration-color: var(--amber);
 	}

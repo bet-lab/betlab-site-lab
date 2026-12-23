@@ -168,10 +168,13 @@
 		letter-spacing: -0.014em;
 		text-wrap: balance;
 	}
+	/* the words keep their measure, the line under them runs to the end of the column */
 	.main li {
-		max-width: 76ch;
-		padding: 14px 0;
+		padding: 14px max(0px, 100% - 76ch) 14px 0;
 		color: var(--ink-2);
+	}
+	.main .pair {
+		padding-right: 0;
 	}
 	.main dl div {
 		display: grid;
@@ -192,6 +195,7 @@
 		gap: 4px 24px;
 	}
 	.pair span:first-child {
+		max-width: 60ch;
 		color: var(--ink);
 	}
 	.when {

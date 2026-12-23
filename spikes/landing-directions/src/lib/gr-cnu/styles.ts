@@ -2,6 +2,7 @@
 // one study and its revisions; the themes are the site's own sections, since an element of this site
 // belongs to a section rather than to a research field.
 import type { StyleFamily, Theme } from '../board/data.js';
+import { firstOf } from '../board/lineage.js';
 import { directions } from './directions.js';
 
 /** In board order (directions.ts); a family is added with its first study. */
@@ -19,12 +20,9 @@ export const styleFamilies: StyleFamily[] = [
 	{ id: 'hands', title: '끊겨 잇는 컷', what: '화면 가득한 실사 컷이 문제 · 설계 · 공학의 차례로 같은 모양에서 끊겨 이어지고, 끝은 옥상에서 하늘로 오르는 카메라.', cover: 'hands:1' }
 ];
 
-/** Each study belongs to the family of its original (a revision "-v2" to the study it revises). The whole
- *  site E1 is built in M1's language — its landing is M1 v3's walk — so it joins that family. */
-export const studyStyle: Record<string, string> = {
-	...Object.fromEntries(directions.map((d) => [d.slug, d.slug.replace(/-v\d+$/, '')])),
-	'e1-drawn': 'drawn'
-};
+/** Each study belongs to the family of the study it goes back to: a revision's original, or the one it was built on
+ *  (the whole site E1 is in M1's language: its landing is M1 v3's walk). */
+export const studyStyle = firstOf(directions);
 
 /** The site's sections, as its menu names them. */
 export const themes: Theme[] = [

@@ -43,7 +43,7 @@ betlab 홈페이지 랜딩 첫 화면의 디자인 방향 4개를 비교하려�
   `src/lib/hub/HubFrame.svelte`로 짓는다 — 보드와 같은 머리줄에 그 페이지의 보기를 탭으로 두고(하나여도 탭, 주소는 `?v=<탭>`, 첫 탭은 물음 없음),
   그 아래 안내 한 줄과 내용.
 - 보드는 하나다. 프로젝트의 시안·요소·저장 이름은 `src/lib/board/projects/<프로젝트>.ts`(형식 `BoardProject`, `src/lib/board/data.ts`)에 두고,
-  `src/routes/<종류>/<프로젝트>/board/+page.svelte`가 `<Board project={…} />`로 띄운다. 요소가 없는 프로젝트는 시안 탭만 보인다(`tabs`).
+  `src/routes/<종류>/<프로젝트>/board/+page.svelte`가 `<Board project={…} {groups} />`로 띄운다(`groups`는 회차마다의 제목과 시안의 이름 · 이야기 · 장면, `concepts.ts`). 요소가 없는 프로젝트는 시안 탭만 보인다(`tabs`).
 - 매체 폴더도 같은 길을 따른다 — `static/<종류>/<프로젝트>/<방향>/media/`.
 - 옮긴 주소: 허브 이전에 루트에 있던 주소(`/b3-cinematic/`, `/board-v6/`, `/k/`, `/specs-draft/` …)는 `src/routes/[...old=moved]/`의 작은 페이지가
   새 주소로 넘긴다(물음표 뒤와 `#` 뒤를 그대로, 보드 탭의 옛 페이지는 그 탭의 물음으로 바꿔서). 목록은 `src/lib/hub/moved.ts`다.
@@ -59,6 +59,7 @@ pnpm install
 pnpm dev                 # 개발 서버
 pnpm build               # 정적 출력(build/)
 pnpm test:serve          # 미리보기 서버 · 저장 API · 보드 읽기 명령의 시험(serve/tests/)
+pnpm test:board          # 보드를 두 엔진(Chromium · WebKit)에서 눌러 보는 시험과 등록 도구의 시험(tests/board/)
 node scripts/capture.mjs http://127.0.0.1:4173 a-instrument out/   # 1440×900·390×844 캡처(이름만 주면 betlab의 시안, 경로를 주면 그 경로)
 ```
 

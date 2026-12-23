@@ -1,4 +1,5 @@
-// The 비교 tab's list for each project that has one (BoardProject.tabs.compare), by project id.
+// Each project's list of what its studies are, by project id, for scripts/board-check.mjs. Not for the board: its
+// route passes the list of its own project, so that no board carries the others'.
 import { groups as betlab, type ConceptGroup } from './concepts.js';
 import { groups as dartwork } from '../dartwork/concepts.js';
 import { groups as grCnu } from '../gr-cnu/concepts.js';

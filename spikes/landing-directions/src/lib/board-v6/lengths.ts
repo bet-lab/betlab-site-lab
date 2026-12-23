@@ -39,7 +39,7 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	// Round 7, measured 2026-12-04.
 	'm1-material': { desk: 3.81, phone: 3.94 },
 	'm1-material-v2': { desk: 3.81, phone: 3.94 },
-	'h1-haze': { desk: 4.82, phone: 5.06 },
+	'h1-haze': { desk: 4.76, phone: 4.98 },
 	'h1-haze-v2': { desk: 4.5, phone: 4.5 },
 	'o1-objects': { desk: 5.27, phone: 5.61 },
 	'o1-objects-v2': { desk: 5, phone: 5 },
@@ -104,7 +104,7 @@ export const refLength: Record<string, { desk: number; phone: number; desktopWhe
 	// Each keeps its phone layout above the board's 700 px split, so each gives its own query.
 	'section': { desk: 11.21, phone: 11.84, desktopWhen: '(min-width: 900px)' },
 	'overlay': { desk: 12.25, phone: 13.05, desktopWhen: '(min-width: 900px)' },
-	'magazine': { desk: 9.97, phone: 12.37, desktopWhen: '(min-width: 761px)' },
+	'magazine': { desk: 9.94, phone: 12.34, desktopWhen: '(min-width: 761px)' },
 	'film': { desk: 12.14, phone: 11.6, desktopWhen: '(min-width: 900px)' },
 	// round 2, measured 2026-12-11 on the served build.
 	'thermal': { desk: 10.88, phone: 12.99, desktopWhen: '(min-width: 961px)' },

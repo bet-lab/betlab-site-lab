@@ -12,6 +12,7 @@
 	import Mail from '#lib/site/Mail.svelte';
 	import { areasOf, coauthorsOf, worksBy, type Person } from '#lib/site/people.js';
 	import { topics, topicsOf } from '#lib/site/topics.js';
+	import { linkOf } from '#lib/site/works.js';
 	import AreaMark from '../AreaMark.svelte';
 	import { getSite } from '../context.js';
 	import { say as words } from '../copy.js';
@@ -171,12 +172,13 @@
 							<ul>
 								{#each y.items as w (keyOf(w))}
 									{@const ids = topicsOf(w)}
+									{@const href = linkOf(w)}
 									<li class="row" lang="en">
 										<span class="signs" role={ids.length ? 'img' : undefined} aria-label={ids.length ? ids.map(areaName).join(', ') : undefined}>
 											{#each ids as id (id)}<AreaMark area={id} />{/each}
 										</span>
-										{#if w.doi}
-											<a class="title" href="https://doi.org/{w.doi}" rel="external"><Parts parts={titleParts(keepUnits(w.title), lang)} /></a>
+										{#if href}
+											<a class="title" {href} rel="external"><Parts parts={titleParts(keepUnits(w.title), lang)} /></a>
 										{:else}
 											<span class="title"><Parts parts={titleParts(keepUnits(w.title), lang)} /></span>
 										{/if}
@@ -444,14 +446,19 @@
 		letter-spacing: -0.006em;
 		text-wrap: balance;
 	}
+	/* a title that opens says so when its row is pointed at, as in the other lists of papers (see WorkRow) */
 	a.title {
 		text-decoration: underline;
-		text-decoration-color: var(--rule);
+		text-decoration-color: transparent;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
 		transition:
 			color 0.2s,
 			text-decoration-color 0.2s;
+	}
+	.row a.title:active {
+		color: var(--amber);
+		text-decoration-color: var(--amber);
 	}
 	.meta {
 		max-width: 38em;
@@ -511,10 +518,13 @@
 		.marks a:hover,
 		.with a:hover,
 		.lab-areas a:hover .aname,
-		a.title:hover {
+		.row a.title:hover {
 			color: var(--amber);
 		}
-		a.title:hover {
+		.row:hover a.title {
+			text-decoration-color: var(--ink-3);
+		}
+		.row a.title:hover {
 			text-decoration-color: var(--amber);
 		}
 	}

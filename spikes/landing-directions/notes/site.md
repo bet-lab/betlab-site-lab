@@ -13,7 +13,7 @@
 | `` | 랜딩: 소개 한 줄, 주제 카드 줄(가로 스크롤 스냅), 최근 논문 · 소식, 오픈소스 | `Landing.svelte` |
 | `research/` | 주제마다 한 줄: 그림 · 이름 · 문장 | `Research.svelte` |
 | `research/<주제>/` | 주제 페이지: 주제 색의 어두운 도입부 → 자유 영역 → 소프트웨어 · 논문 → 다른 주제 카드 줄 | `Topic.svelte` |
-| `publications/` | 연도별 논문 64편, 주제 칩과 종류(학술지 · 학술대회 · 기타)로 좁힌다. `?area=<주제>`로 열면 그 주제가 골라져 있다 | `Publications.svelte` |
+| `publications/` | 연도별 논문, 주제 칩과 종류(학술지 · 학술대회 · 기타)로 좁힌다. `?area=<주제>`로 열면 그 주제가 골라져 있다 | `Publications.svelte` |
 | `software/` | 오픈소스 도구 여섯, 데이터셋 | `Software.svelte` |
 | `people/` | 연구실 소개 문단(About을 겸한다), 지도교수(학력 · 강의), 구성원 | `People.svelte` |
 | `news/` | 소식과 글을 한 목록에, `All · News · Blog`로 좁힌다 | `News.svelte` |
@@ -56,7 +56,7 @@
 
 | 무엇 | 출처 |
 |---|---|
-| 논문 64편(제목 · 저자 · 게재지 · 연도 · DOI) | 지도교수의 이력(CV)의 논문 목록. `node scripts/site-works.mjs <works.toml>`이 `src/lib/site/works.ts`를 다시 만든다 |
+| 논문(제목 · 저자 · 게재지 · 연도 · 열 곳) | 지도교수의 이력(CV)의 논문 목록. `node scripts/site-works.mjs <works.toml> <publications.bib>`이 `src/lib/site/works.ts`를 다시 만든다. DOI는 두 파일에서 읽고, 둘에 없는 논문은 `scripts/site-works-links.json`에 적어 둔 DOI나 논문을 내놓은 곳의 주소를 쓴다. doi.org에 등록되지 않은 DOI는 싣지 않는다 |
 | 주소 · 메일 · 전화, 학력, 강의 과목 | 같은 이력의 머리말과 본문 |
 | 연구실 소개 두 문단, 구성원(이름 · 과정 · 관심 연구), 2025–2026년 소식 23건 | 연구실의 지금 공개 사이트 |
 | Prospective students 페이지의 안내 문단, 맞는 학생 다섯 줄, 쓰는 지식 · 도구 | 같은 사이트의 예비 구성원 안내 |
@@ -73,8 +73,8 @@
 
 - **주제의 문장.** 주제마다 이름 아래 한 문장과 주제 페이지 도입부의 문단(영 · 한), `topics.ts`.
 - **주제의 그림과 색.** 그림 다섯과 색상 다섯.
-- **주제와 논문을 잇는 규칙.** 연구실이 논문을 주제로 나눈 것이 아니다 — 제목의 낱말로 가른다(`topics.ts`의 `match`). 지금 확률 16, AI 10, 엑서지 9, 재생에너지 39, 환경 15편이 걸리고
-  (한 편이 둘 이상에 들 수 있다), 펌프 시스템 논문 두 편은 어느 주제에도 들지 않는다. 소프트웨어와 주제를 이은 것(`topics.ts`의 `toolAreas`)도 같다 — 리포가 스스로 주제를 밝힌 것이 아니라서, 주제 페이지는 "이 분야의 소프트웨어"라고만 부른다.
+- **주제와 논문을 잇는 규칙.** 연구실이 논문을 주제로 나눈 것이 아니다 — 제목의 낱말로 가른다(`topics.ts`의 `match`).
+  한 편이 둘 이상에 들 수 있고, 펌프 시스템 논문 두 편은 어느 주제에도 들지 않는다. 소프트웨어와 주제를 이은 것(`topics.ts`의 `toolAreas`)도 같다 — 리포가 스스로 주제를 밝힌 것이 아니라서, 주제 페이지는 "이 분야의 소프트웨어"라고만 부른다.
 - **짧은 문장 셋.** 확률(Estimate · Quantify · Decide), 재생에너지(Test · Design · Operate), 환경(Comfort · Ventilation · Wind) 주제의 문장은 그 주제에 걸린 논문 제목을 읽고 썼다(`copy.ts`의 `approach`).
 - **페이지의 제목과 소개 문장.** 랜딩의 제목과 한 줄, Research 패널의 문장, Research · Publications · Software · News & Blog · 데이터셋의 소개 한 줄.
 - **글 세 편.** 연구실에는 아직 블로그가 없다. News & Blog의 꼴을 보이려고 공개 도구 세 개를 소개하는 글을 두었다: 제목과 한 줄 요약은 지어 썼고, 날짜는 그 리포를 만든 날이며, 본문은 README 첫머리다(`copy.ts`의 `posts`).

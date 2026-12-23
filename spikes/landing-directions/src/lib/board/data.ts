@@ -1,6 +1,8 @@
 // What a board shows for one project: its studies (built routes only) in board order, each original
 // followed directly by its revisions, and the elements joined with their study. One board (the
 // latest, src/lib/board-v6/Board.svelte) takes a project; studies.ts holds the one on screen.
+import elsewhere from './elsewhere.json';
+import { originalOf } from './lineage.js';
 import type { TasteStatement } from './taste.js';
 import { elementId, handleOf, type BoardElement, type ItemState, type Topic } from './types.js';
 
@@ -8,8 +10,13 @@ import { elementId, handleOf, type BoardElement, type ItemState, type Topic } fr
 export type Direction = {
 	slug: string;
 	round: number;
+	/** The day it was first built (YYYY-MM-DD). */
+	made: string;
+	/** The study it was built on (its slug), when that is not the version before it. */
+	basis?: string;
 	label: string;
 	name: string;
+	/** "What it is — in one line"; a revision's line says what it changed. */
 	nameKo: string;
 	primary?: string;
 };
@@ -20,6 +27,8 @@ export type Study = {
 	name: string;
 	nameKo: string;
 	round: number;
+	made: string;
+	basis?: string;
 	/** Slug of the study this one revises, when it is a revision ("-v2" …). */
 	revises?: string;
 };
@@ -72,6 +81,8 @@ export type BoardProject = {
 	 * the research themes, in the order the filters list them.
 	 */
 	sorting: { styles: StyleFamily[]; studyStyle: Record<string, string>; themes: Theme[] };
+	/** The study the project settled on, and the day it did (YYYY-MM-DD): the 시안 and 비교 tabs start from it. */
+	settled?: { slug: string; on: string };
 	/** The tabs beyond 시안 that this project has the material for. */
 	tabs: { elements: boolean; compare: boolean; specs: boolean };
 	/**
@@ -86,10 +97,24 @@ const built = new Set(
 	Object.keys(import.meta.glob('/src/routes/*/*/*/+page.svelte')).map((p) => p.split('/').slice(3, 6).join('/'))
 );
 
-/** Whether a page exists at /<kind>/<project>/<slug>/ in this build. */
-export const isBuilt = (kind: string, project: string, slug: string) => built.has(`${kind}/${project}/${slug}`);
+/** Pages another branch put on the preview, as long as their route is not here (elsewhere.json): address → the pages below. */
+const served = new Map(Object.entries(elsewhere.pages).filter(([address]) => !built.has(address)));
 
-const baseOf = (slug: string) => slug.replace(/-v\d+$/, '');
+/** Whether a page exists at /<kind>/<project>/<slug>/, in this build or put there by another branch. */
+export const isBuilt = (kind: string, project: string, slug: string) =>
+	built.has(`${kind}/${project}/${slug}`) || served.has(`${kind}/${project}/${slug}`);
+
+/** The pages under a study's own (a study built as a whole site), as paths below it: "research", "contact/students"… */
+export function pagesUnder(kind: string, project: string, slug: string): string[] {
+	const own = `/src/routes/${kind}/${project}/${slug}/`;
+	const found = Object.keys(import.meta.glob('/src/routes/*/*/*/**/+page.svelte'))
+		.filter((p) => p.startsWith(own))
+		.map((p) => p.slice(own.length, -'+page.svelte'.length).replace(/^\[\[[^\]]+\]\]\//, '').replace(/\/$/, ''))
+		// The page itself, its other language, and pages of one entry of a list are not named.
+		.filter((p) => p && p !== 'ko' && !p.includes('['));
+	return [...new Set([...found, ...(served.get(`${kind}/${project}/${slug}`) ?? [])])];
+}
+
 const revisionOrder = (s: Study) => Number(s.slug.match(/-v(\d+)$/)?.[1] ?? 0);
 
 /** The board's lists for one project: only studies whose page is built. */
@@ -102,7 +127,9 @@ export function boardData(kind: string, project: string, directions: readonly Di
 			name: d.name,
 			nameKo: d.nameKo,
 			round: d.round,
-			revises: baseOf(d.slug) !== d.slug ? baseOf(d.slug) : undefined
+			made: d.made,
+			basis: d.basis,
+			revises: originalOf(d.slug) !== d.slug ? originalOf(d.slug) : undefined
 		}));
 
 	// Originals in the order of the project's list, each followed by its revisions.

@@ -6,6 +6,7 @@
 //
 // Moving between boards of two projects is always a full page load (the board's links carry
 // data-sveltekit-reload), so one page never shows two projects.
+import type { ConceptGroup } from '../compare/concepts.js';
 import type { BoardElement } from './types.js';
 import type { BoardData, BoardEl, BoardProject, Study } from './data.js';
 import { betlab } from './projects/betlab.js';
@@ -18,9 +19,12 @@ export let studyBySlug: Map<string, Study> = betlab.data.studyBySlug;
 export let rounds: number[] = betlab.data.rounds;
 export let boardElements: BoardEl[] = betlab.data.boardElements;
 export let elementById: Map<string, BoardEl> = betlab.data.elementById;
+/** What each round was about, and each study's short name, story and scenes (betlab: compare/concepts.ts). */
+export let conceptGroups: ConceptGroup[] = [];
 
 /** Show this project on the board (call before the board draws). */
-export function useProject(p: BoardProject) {
+export function useProject(p: BoardProject, groups: ConceptGroup[] = []) {
+	conceptGroups = groups;
 	if (p === project) return;
 	const d: BoardData = p.data;
 	project = p;

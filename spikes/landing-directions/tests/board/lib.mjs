@@ -15,7 +15,7 @@ if (!build || !work) throw new Error('run these with: pnpm test:board');
 
 export const BOARD = '/sites/betlab/board/';
 const API = '/sites/betlab/api/board';
-/** Studies with a recording in the tests (the first cards of the 시안 tab). */
+/** Studies with a recording in the tests. */
 export const RECORDED = ['e1-points', 'e1-points-v2', 'e1-points-v3'];
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -50,7 +50,7 @@ function mediaFor(engine) {
 	const clip = engine === 'webkit' && process.platform === 'darwin' ? 'clip.mp4' : 'clip.webm';
 	for (const slug of RECORDED) {
 		fs.copyFileSync(path.join(here, 'fixtures', clip), path.join(to, `${slug}.mp4`));
-		fs.copyFileSync(path.join(here, 'fixtures/still.jpg'), path.join(to, `${slug}.jpg`));
+		for (const kind of ['', '.thumb', '.strip', '.strip-wide']) fs.copyFileSync(path.join(here, 'fixtures/still.jpg'), path.join(to, `${slug}${kind}.jpg`));
 	}
 	return dir;
 }

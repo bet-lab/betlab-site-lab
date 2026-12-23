@@ -1,12 +1,16 @@
 <script lang="ts">
 	// News and blog in one list, newest first, by year. News is what the lab did (conferences,
 	// visits and shared work, awards); a blog post is a piece of writing with a page of its own.
-	// One choice tightens the list: All, News, Blog.
+	// One choice tightens the list: All, News, Blog. It is written into the address (`?kind=blog`), so
+	// that a reader who opens a post and comes back finds the list as they left it.
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { kindOf, posts, t } from '#lib/site/copy.js';
 	import { day, yearOf } from '#lib/site/dates.js';
 	import { news } from '#lib/site/facts.js';
-	import { getSite } from '../context.js';
+	import { getSite, moved } from '../context.js';
 	import Choices from '../Choices.svelte';
+	import { keepPlace } from '../place.js';
 	import Short from '../Short.svelte';
 
 	const site = getSite();
@@ -19,7 +23,33 @@
 	].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
 	const kinds = ['all', 'news', 'blog'] as const;
-	let kind = $state<(typeof kinds)[number]>('all');
+	type Kind = (typeof kinds)[number];
+	let kind = $state<Kind>('all');
+	let list = $state<HTMLElement>();
+
+	// The address is read in the browser only: a prerendered page has no query (an effect does not run
+	// while the page is written out). A value the page does not know stands for All.
+	const kindIn = (q: string | null): Kind => kinds.find((k) => k === q) ?? 'all';
+	keepPlace(
+		() => list,
+		'.year',
+		() => kindIn(page.url.searchParams.get('kind')) !== 'all'
+	);
+	// the list follows the address however it changes, as the publications' does
+	$effect(() => {
+		kind = kindIn(page.url.searchParams.get('kind'));
+	});
+	/** The choice goes into the address too, in place of the current history entry; other parts of the query stay. */
+	const choose = (next: Kind) => {
+		// a link pressed just before, still fetching its page, gives way to this choice
+		moved();
+		if (next === kind) return;
+		kind = next;
+		const url = new URL(location.href);
+		if (kind === 'all') url.searchParams.delete('kind');
+		else url.searchParams.set('kind', kind);
+		void goto(url, { replace: true, reset: false });
+	};
 
 	const shown = $derived(all.filter((r) => kind === 'all' || (kind === 'blog') === (r.kind === 'blog')));
 	const years = $derived.by(() => {
@@ -48,11 +78,11 @@
 		label={t.show[lang]}
 		items={kinds.map((id) => ({ id, name: t.kinds[id][lang] }))}
 		value={kind}
-		choose={(k) => (kind = k)}
+		{choose}
 	/>
 </div>
 
-<div class="wrap list">
+<div class="wrap list" bind:this={list}>
 	{#each years as group (group.year)}
 		<section class="year">
 			<h2>{group.year}</h2>
@@ -87,6 +117,10 @@
 	}
 	.list {
 		padding-top: 8px;
+	}
+	/* clear of the head line, where the year stays */
+	.list .year {
+		scroll-margin-top: calc(var(--head) + 16px);
 	}
 	li {
 		display: grid;

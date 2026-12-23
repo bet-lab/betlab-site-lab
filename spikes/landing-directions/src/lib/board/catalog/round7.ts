@@ -137,7 +137,7 @@ export const elements: BoardElement[] = [
 		device: ['lines', 'layout'],
 		topic: 'general',
 		at: 3.9,
-		span: [3.6, 4.82]
+		span: [3.6, 4.76]
 	},
 
 	// O1 — the specimen room

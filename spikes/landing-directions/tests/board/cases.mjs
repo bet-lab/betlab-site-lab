@@ -2,18 +2,19 @@
 // names, Back closes what was opened last, and the keyboard has a way out.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, RECORDED, harness, sleep, until } from './lib.mjs';
+import { BOARD, harness, sleep, until } from './lib.mjs';
 
 const API = '**/sites/betlab/api/board';
 const query = (page) => page.evaluate(() => decodeURIComponent(location.search));
 /** The tab in the address, and the one on screen. */
 const tab = (page) => page.evaluate(() => new URLSearchParams(location.search).get('v'));
 const onTab = (page, name) => page.getByRole('tab', { name, selected: true }).count();
-/** What has the keyboard: a tile's or a card's id, else the element's role or tag. */
+/** What has the keyboard: a tile's id, the study of a cell, else the element's role or tag. */
 const focused = (page) =>
 	page.evaluate(() => {
 		const a = document.activeElement;
-		return a?.getAttribute('data-tile') ?? a?.getAttribute('data-study-card') ?? a?.getAttribute('role') ?? a?.tagName.toLowerCase() ?? '';
+		if (a?.matches('[data-cell]')) return a.closest('[data-study-card]').dataset.studyCard;
+		return a?.getAttribute('data-tile') ?? a?.getAttribute('role') ?? a?.tagName.toLowerCase() ?? '';
 	});
 const viewer = (page) => page.locator('[data-viewer]');
 const viewerShown = (page) => viewer(page).waitFor();
@@ -24,7 +25,9 @@ const requestText = (page) => page.getByRole('textbox', { name: '요청 내용',
 /** The note of the panel beside what is selected or shown. */
 const note = (page) => page.locator('[data-note-host] textarea').first();
 const tile = (page, id) => page.locator(`[data-grid] [data-tile="${id}"]`);
-const card = (page, slug) => page.locator(`[data-study-card="${slug}"]`);
+/** The version pressed in the grid: the panel beside it shows that one. */
+const pick = (page, slug) => page.locator(`[data-version-pick="${slug}"]`).click();
+const panel = (page, slug) => page.locator(`[data-study-panel="${slug}"]`);
 /** Saves fail, reads go on. */
 const failSaves = (page) => page.route(API, (r) => (r.request().method() === 'POST' ? r.abort() : r.continue()));
 const isSave = (r) => r.method() === 'POST';
@@ -210,6 +213,25 @@ export function boardTests(engine) {
 			assert.equal(await page.evaluate(() => scrollY), 0);
 		});
 
+		it('a press on a tile counts when its picture turns out to be missing under it', async ({ go }) => {
+			const page = await go('?v=studies');
+			let answer;
+			const asked = new Promise((done) => {
+				void page.route('**/board/media/e1-points-2.webp', (r) => {
+					answer = () => r.fulfill({ status: 404, body: '' });
+					done();
+				});
+			});
+			await page.getByRole('tab', { name: /^요소/ }).click();
+			await tile(page, 'e1-points:2').hover();
+			await asked;
+			await page.mouse.down();
+			await answer();
+			await until('the picture is gone', async () => !(await tile(page, 'e1-points:2').locator('img').count()));
+			await page.mouse.up();
+			await until('it is selected', async () => (await query(page)).includes('sel=e1-points:2'), 2000);
+		});
+
 		it('address: a selected element the filters hide does not move the page', async ({ go }) => {
 			const page = await go('?v=library&sel=k7-miniature:6&q=E1');
 			await page.locator('[data-tile]').first().waitFor();
@@ -250,7 +272,8 @@ export function boardTests(engine) {
 			it(`live view: closed with ${how}, the next Back goes where it went before`, async ({ go }) => {
 				const page = await go('?v=library');
 				await page.getByRole('tab', { name: /^시안/ }).click();
-				const opener = page.locator('[data-study-card="e1-points"] [data-tile]').nth(1);
+				await pick(page, 'e1-points');
+				const opener = panel(page, 'e1-points').locator('[data-tile]').nth(1);
 				const id = await opener.getAttribute('data-tile');
 				await opener.focus();
 				await page.keyboard.press('Enter');
@@ -267,7 +290,8 @@ export function boardTests(engine) {
 		it('live view: a place followed inside the study does not hold the step', async ({ go }) => {
 			const page = await go('?v=library');
 			await page.getByRole('tab', { name: /^시안/ }).click();
-			await page.locator('[data-study-card="e1-points"] [data-tile]').first().click();
+			await pick(page, 'e1-points');
+			await panel(page, 'e1-points').locator('[data-tile]').first().click();
 			await viewerShown(page);
 			await page.locator('[data-stage][data-live]').waitFor();
 			await page.frameLocator('[data-viewer] iframe').getByRole('link').evaluate((a) => a.click());
@@ -284,6 +308,7 @@ export function boardTests(engine) {
 			await server.post({ op: 'request.add', targets: ['e1-points@1.50'], text: '이 지점' });
 			const page = await go('?v=library');
 			await page.getByRole('tab', { name: /^시안/ }).click();
+			await pick(page, 'e1-points');
 			await page.locator('[data-flow-study="e1-points"]').click();
 			await viewerShown(page);
 			await page.goBack();
@@ -931,15 +956,15 @@ export function boardTests(engine) {
 		});
 
 		// --- Esc in a note ---
-		it('note: Esc saves and gives the keyboard back to its card', async ({ go, server }) => {
-			const page = await go('?v=studies');
-			await card(page, 'e1-points').locator('textarea').click();
-			await page.keyboard.type('card note');
+		it('note: Esc saves and gives the keyboard back to its study', async ({ go, server }) => {
+			const page = await go('?v=studies&s=e1-points');
+			await panel(page, 'e1-points').locator('textarea').click();
+			await page.keyboard.type('study note');
 			await page.keyboard.press('Escape');
-			assert.equal(await focused(page), 'e1-points');
-			await until('it is saved', async () => (await noteOf(server, 'e1-points')) === 'card note', 400);
-			await page.keyboard.press('ArrowDown');
-			await until('the arrows go on from that card', async () => (await focused(page)) === 'e1-points-v2');
+			await until('its cell has the keyboard', async () => (await focused(page)) === 'e1-points');
+			await until('it is saved', async () => (await noteOf(server, 'e1-points')) === 'study note', 400);
+			await page.keyboard.press('Shift+ArrowRight');
+			await until('the arrows go on from it', async () => (await focused(page)) === 'e1-points-v2');
 		});
 
 		it('note: Esc gives the keyboard back to the tile, and to the element in 하나씩', async ({ go }) => {
@@ -971,7 +996,8 @@ export function boardTests(engine) {
 			assert.equal(await focused(page), 'dialog');
 			await page.keyboard.press('Escape');
 			await requestText(page).waitFor({ state: 'detached' });
-			await page.locator('[data-study-card="e1-points"] [data-tile]').first().click();
+			await pick(page, 'e1-points');
+			await panel(page, 'e1-points').locator('[data-tile]').first().click();
 			await viewerShown(page);
 			await note(page.locator('[data-viewer]')).click();
 			await page.keyboard.press('Escape');
@@ -986,7 +1012,8 @@ export function boardTests(engine) {
 
 		it('note: Esc while a syllable is being composed is the input method’s', async ({ go }) => {
 			const page = await go('?v=studies');
-			await page.locator('[data-study-card="e1-points"] [data-tile]').first().click();
+			await pick(page, 'e1-points');
+			await panel(page, 'e1-points').locator('[data-tile]').first().click();
 			await viewerShown(page);
 			const field = note(page.locator('[data-viewer]'));
 			await field.click();
@@ -1028,36 +1055,6 @@ export function boardTests(engine) {
 			await page.getByRole('button', { name: '더 보기' }).click();
 			await page.getByRole('menuitem', { name: /글로 복사/ }).click();
 			assert.match(await until('the text is copied', () => page.evaluate(() => window.copied)), /\(2026-12-22, rev /);
-		});
-
-		// --- Recordings ---
-		it('recordings: one at a time, stopped off screen and under the live view, and on from there', async ({ go }) => {
-			const page = await go('?v=studies');
-			const video = (slug) => card(page, slug).locator('video');
-			const paused = (slug) => video(slug).evaluate((v) => v.paused);
-			const runs = (slug) => until(`${slug} plays`, () => video(slug).evaluate((v) => !v.paused && v.currentTime > 0.2));
-			const start = async (slug) => {
-				await card(page, slug).getByRole('button', { name: /녹화 재생/ }).click();
-				await runs(slug);
-			};
-			const [a, b] = RECORDED;
-			await start(a);
-			await start(b);
-			assert.equal(await paused(a), true);
-			const at = await video(a).evaluate((v) => v.currentTime);
-			assert.ok(at > 0.2);
-			// Again from where it stopped; the other stops.
-			await video(a).evaluate((v) => v.play());
-			await until('it goes on', () => video(a).evaluate((v, from) => !v.paused && v.currentTime >= from, at));
-			await until('the other stops', () => paused(b));
-			await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-			await until('it stops off screen', () => paused(a));
-			await page.evaluate(() => scrollTo(0, 0));
-			await video(a).evaluate((v) => v.play());
-			await runs(a);
-			await page.locator('[data-study-card="e1-points"] [data-tile]').first().click();
-			await viewerShown(page);
-			await until('it stops under the live view', () => paused(a));
 		});
 
 		// --- What a screen reader is told ---

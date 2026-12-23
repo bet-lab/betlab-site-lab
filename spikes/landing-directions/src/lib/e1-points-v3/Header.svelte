@@ -495,7 +495,7 @@
 											{@const about = ending(topic.about[lang], 12)}
 											<li>
 												<a href={site.to(`research/${topic.slug}/`)}>
-													<span class="tile" data-e1v3-pic>
+													<span class="tile" data-e1v3-pic data-sky="night">
 														<img src={still(topic.id, 'door')} alt="" width="600" height="750" loading="lazy" decoding="async" />
 													</span>
 													<strong lang="en">{name.head}<span class="nw">{name.end}</span></strong>
