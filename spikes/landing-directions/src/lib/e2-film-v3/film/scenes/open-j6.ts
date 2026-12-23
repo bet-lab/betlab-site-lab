@@ -426,6 +426,25 @@ void main() {
 		float back = smoothstep(-0.05, 0.05, uRoom * 1.1 - 0.05 - d.g);
 		amt = first * mix(mix(${FAINT.toFixed(2)}, 1.0, back), 1.0, one);
 		float out_ = smoothstep(${COMFORT.toFixed(2)}, ${(COMFORT + 0.08).toFixed(2)}, abs(b.y));
+		// (what is lit is theirs alone: a bright speck of the room caught along their edge would be lit with them, so
+		// nothing there is let be brighter than what is just inside it on the same body)
+		if (one > 0.01) {
+			const vec3 Y = vec3(0.3, 0.6, 0.1);
+			vec2 h = vec2(3.0 / 1920.0, 3.0 / 1080.0) / uMap.zw;
+			float most = 0.0, sum = 0.0, in_ = 0.0;
+			for (int i = 0; i < 8; i++) {
+				float a = 0.7854 * float(i);
+				vec2 e = p + h * vec2(cos(a), sin(a));
+				vec3 near = body(filmAt(e));
+				float w = smoothstep(0.8, 1.0, near.x) * max(isOne(near.z, uPick.x) * step(0.01, uPick.y), isOne(near.z, uPick.z) * step(0.01, uPick.w));
+				float y = dot(picture(e, d.b), Y);
+				in_ += 0.125 * w;
+				sum += 0.125 * w * y;
+				most = max(most, y * smoothstep(0.5, 0.9, w));
+			}
+			float top = max(most, sum / max(in_, 0.001)) + 0.03;
+			them *= mix(1.0, min(1.0, top / max(dot(them, Y), 0.001)), smoothstep(0.1, 0.25, in_) * (1.0 - smoothstep(0.8, 1.0, in_)));
+		}
 		vec3 lab = toLab(them);
 		// outside the comfort range the scale's colour, as if they stood in a light of it: folds and shadows stay
 		vec3 k = labAt(b.y);
@@ -435,8 +454,9 @@ void main() {
 			vec2 h = vec2(5.0 / 1920.0, 5.0 / 1080.0) / uMap.zw;
 			float fold = 0.0;
 			for (int i = 0; i < 4; i++) {
-				vec2 e = p + h * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0);
-				fold += 0.25 * smoothstep(0.7, 1.0, matteAt(filmAt(e))) * dot(them - picture(e, d.b), vec3(0.3, 0.6, 0.1));
+				vec2 e = h * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0);
+				// (asked only where the body goes on beyond it: what is at the edge has some of the room in it)
+				fold += 0.25 * smoothstep(0.7, 1.0, matteAt(filmAt(p + 1.7 * e))) * dot(them - picture(p + e, d.b), vec3(0.3, 0.6, 0.1));
 			}
 			l += clamp(1.3 * fold, -0.07, 0.07) * smoothstep(0.6, 1.0, m);
 		}
