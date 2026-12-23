@@ -15,7 +15,8 @@ const post = async (base, op, from = {}) => {
 	assert.equal(r.status, 200, r.body.toString());
 };
 /** How a change pressed on the page by somebody on the tailnet comes in (see serve/who.mjs). */
-const HANA = { origin: 'https://board.example', 'tailscale-user-login': 'hana@example.com', 'tailscale-user-name': 'Hana' };
+const as = (name) => ({ origin: 'https://board.example', 'tailscale-user-login': `${name.toLowerCase()}@example.com`, 'tailscale-user-name': name });
+const HANA = as('Hana');
 
 let betlab;
 before(async () => {
@@ -44,6 +45,7 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	await post(base, { op: 'item', id: kept, patch: { reasons: ['임팩트'] } }, HANA);
 	await post(base, { op: 'item', id: moved, patch: { bucket: 'drop', note: '시험 메모' } });
 	await post(base, { op: 'item', id: plain.slug, patch: { bucket: 'element' } }, HANA);
+	await post(base, { op: 'item', id: plain.slug, patch: { like: -1, reasons: ['과함', '산만함'] } }, as('Duri'));
 	await post(base, { op: 'item', id: 'ref-somewhere', patch: { bucket: 'drop' } });
 	await post(base, { op: 'request.add', targets: [plain.slug], text: '시험 요청' });
 
@@ -53,7 +55,7 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	]);
 	assert.equal(json.code, 0, json.stderr);
 	const state = JSON.parse(json.stdout);
-	assert.equal(state.rev, 6);
+	assert.equal(state.rev, 7);
 	assert.equal(state.items[kept].bucket, 'landing', 'the verdict shows though only a like was saved');
 	assert.equal(state.items[kept].like, 1);
 	assert.equal(state.items[moved].bucket, 'drop', 'what was pressed on the board later stands');
@@ -63,19 +65,21 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	assert.equal(saved.items[kept].bucket, undefined, 'the API alone does not have it');
 	const { bucket, like, reasons } = state.who[kept];
 	assert.deepEqual([bucket, like.said, like.name, reasons], [{ said: true, t: seed[kept].t }, true, undefined, { name: 'Hana', t: saved.items[kept].t }]);
-	assert.deepEqual(state.who[plain.slug], { bucket: { name: 'Hana', t: state.items[plain.slug].bt } });
+	const rated = { name: 'Duri', t: state.items[plain.slug].t };
+	assert.deepEqual(state.who[plain.slug], { bucket: { name: 'Hana', t: state.items[plain.slug].bt }, like: rated, reasons: rated });
 	assert.equal('me' in state, false, 'who asked is this command');
 
 	assert.equal(text.code, 0, text.stderr);
 	const label = (slug) => data.studyBySlug.get(slug).label.replace(/\s+/g, '');
 	const landing = data.studies.filter((s) => seed[s.slug]?.bucket === 'landing' && s.slug !== moved).length;
-	assert.match(text.stdout, /^# betlab 보드 \(.*rev 6\)$/m);
+	assert.match(text.stdout, /^# betlab 보드 \(.*rev 7\)$/m);
 	assert.ok(text.stdout.includes(`### 랜딩 (${landing})\n`));
 	const [then, now] = [seed[kept].t, state.items[plain.slug].bt].map(dayOf);
-	assert.ok(text.stdout.includes(`- **${label(kept)}** ${saidOf(project, kept)} [대화에서 · ${then}] — 좋아요(임팩트 [Hana · ${now}]) [대화에서 · ${now}]`));
+	// What has no name of its own goes on from whoever is named before it: so a rating's comes before its reasons.
+	assert.ok(text.stdout.includes(`- **${label(kept)}** ${saidOf(project, kept)} [대화에서 · ${then}] — 좋아요 [대화에서 · ${now}] (임팩트 [Hana · ${now}])\n`));
 	assert.ok(text.stdout.includes(`- **${label(moved)}** ${saidOf(project, moved)} [대화에서 · ${now}] — 메모: 시험 메모`));
-	assert.ok(text.stdout.includes(`- **${label(plain.slug)}** ${saidOf(project, plain.slug)} [Hana · ${now}]\n`));
-	assert.ok(text.stdout.includes(`- [대기] r6 (${label(plain.slug)}): 시험 요청`));
+	assert.ok(text.stdout.includes(`- **${label(plain.slug)}** ${saidOf(project, plain.slug)} [Hana · ${now}] — 싫어요 [Duri · ${now}] (과함, 산만함)\n`));
+	assert.ok(text.stdout.includes(`- [대기] r7 (${label(plain.slug)}): 시험 요청`));
 });
 
 test('board:read는 읽지 못하면 까닭을 말하고 실패로 끝난다', async (t) => {

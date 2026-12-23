@@ -32,12 +32,16 @@ const answered = (page, edit) =>
 		edit(state);
 		await r.fulfill({ response, json: state });
 	});
-/** The page reads the board now, not at its next turn. */
-const readAgain = (page) =>
-	Promise.all([
-		page.waitForResponse((r) => r.url().endsWith('/api/board') && r.request().method() === 'GET'),
-		page.evaluate(() => void dispatchEvent(new Event('focus')))
-	]);
+/** The page reads the board now, not at its next turn. (Asked until it does: it does not while a change of its own waits for
+ * its answer.) */
+async function readAgain(page) {
+	let read = false;
+	const answer = page.waitForResponse((r) => r.url().endsWith('/api/board') && r.request().method() === 'GET').then(() => (read = true));
+	while (!read) {
+		await page.evaluate(() => void dispatchEvent(new Event('focus')));
+		await Promise.race([answer, new Promise((r) => setTimeout(r, 100))]);
+	}
+}
 /** The day it is, as the page says it (its clock is Seoul's, see lib.mjs). */
 const day = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
 const began = day();
@@ -50,8 +54,10 @@ const daily = (text) => text.replace(new RegExp(today(), 'g'), TODAY);
 const panel = (page, slug = ONE) => page.locator(`[data-study-panel="${slug}"]`);
 const bucket = (at, b) => at.locator(`[data-bucket-choice="${b}"]`);
 const like = (at) => at.getByRole('button', { name: /^좋아요/ }).first();
-/** Whoever is named there, from the top down, with what it is they decided where that is said. */
-const said = async (at) => (await at.locator('[data-by]').allTextContents()).map(daily);
+/** Whoever is named there, from the top down, with what it is they decided where that is said: as it is seen, without what is
+ * there for a screen reader alone (a dot of a pixel). */
+const said = async (at) =>
+	(await at.locator('[data-by]').evaluateAll((all) => all.map((x) => [...x.children].map((part) => (part.getBoundingClientRect().width > 1 ? part.textContent : '')).join('')))).map(daily);
 const says = async (at, lines) => {
 	let last;
 	await until(`it says ${lines.join(' | ') || 'nothing'}`, async () => (last = await said(at)).join('|') === lines.join('|')).catch((e) => {

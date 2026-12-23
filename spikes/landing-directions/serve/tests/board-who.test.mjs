@@ -116,7 +116,7 @@ test('people.json에 적은 이름이 먼저이고, 고치면 서버를 다시 �
 	assert.equal(await name(), '하나');
 	assert.equal((await read(base, one)).me, '하나');
 	// What cannot be read, or is not names, is as if it were not there; the board is given all the same.
-	for (const broken of ['{ "one@example.com": ', '["하나"]', '{ "one@example.com": { "name": "하나" } }', '{ "one@example.com": " " }']) {
+	for (const broken of ['{ "one@example.com": ', '["하나"]', '{ "one@example.com": { "name": "하나" } }', '{ "one@example.com": " " }', '{ "one@example.com": "하나 <one@example.com>" }']) {
 		put(state, 'people.json', broken);
 		assert.equal(await name(), 'One Person', broken);
 	}
@@ -132,7 +132,14 @@ test('people.json에 적은 이름이 먼저이고, 고치면 서버를 다시 �
 test('이름 자리에 온 로그인이나 주소는 이름으로 답하지 않는다', async (t) => {
 	const state = folder(t);
 	const base = await serve(t, '--root', build(t), '--state', state);
-	for (const [login, name] of [['one@example.com', 'one@example.com'], ['one', 'One'], ['one@example.com', 'someone@else.example'], ['One@Example.com', '=?utf-8?q?one=40example.com?=']]) {
+	for (const [login, name] of [
+		['one@example.com', 'one@example.com'],
+		['one', 'One'],
+		['one@example.com', 'someone@else.example'],
+		['One@Example.com', '=?utf-8?q?one=40example.com?='],
+		['one@example.com', 'One Person (one@example.com)'],
+		['one@example.com', 'One Person <someone@else.example>']
+	]) {
 		const s = await saved(base, choose('one', { bucket: 'landing' }), { ...from(login, name), ...page });
 		assert.deepEqual([s.me, s.who.one.bucket], [undefined, { t: s.items.one.bt }], `${login}, ${name}`);
 		put(state, 'people.json', JSON.stringify({ [login]: '하나' }));
@@ -141,6 +148,21 @@ test('이름 자리에 온 로그인이나 주소는 이름으로 답하지 않�
 	}
 	// (a name with an @ of its own is one)
 	assert.equal((await read(base, from('one@example.com', 'One @ Lab'))).me, 'One @ Lab');
+	// (and so is what the list says, though it is the login: whoever keeps the list chose it)
+	put(state, 'people.json', JSON.stringify({ one: 'One' }));
+	assert.equal((await read(base, from('one', 'one'))).me, 'One');
+});
+
+test('이력에 이름으로 적혀 있는 로그인이나 주소도 이름으로 답하지 않는다', async (t) => {
+	const names = { login: 'one@example.com', address: 'someone@else.example', inside: 'One Person (one@example.com)', none: 7, name: 'One Person' };
+	const ids = Object.keys(names);
+	const state = left(
+		t,
+		{ rev: ids.length, items: Object.fromEntries(ids.map((id, i) => [id, { bucket: 'landing', bt: at(i + 1), t: at(i + 1) }])) },
+		ids.map((id, i) => ({ t: at(i + 1), from: '100.64.0.1', by: { login: 'one@example.com', name: names[id] }, page: true, op: 'item', id, patch: { bucket: 'landing' }, rev: i + 1 }))
+	);
+	const { who } = await read(await serve(t, '--root', build(t), '--state', state));
+	assert.deepEqual(Object.fromEntries(ids.map((id) => [id, who[id].bucket.name])), { login: undefined, address: undefined, inside: undefined, none: undefined, name: 'One Person' });
 });
 
 test('프록시가 부호로 적어 보내는 이름도 읽는다', async (t) => {

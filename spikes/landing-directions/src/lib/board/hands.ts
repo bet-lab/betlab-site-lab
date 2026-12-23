@@ -42,7 +42,8 @@ export const byline = (hand?: Hand): string => [person(hand) || (hand?.unknown &
  * part's is always there (it may say nothing), for a page puts it over the whole; `over` is one already there, as that
  * of a study's bucket over an element that follows it. A part without one is by the same hand as all that is said above
  * it: so a hand is left out where every line above says the same, and one nobody can be named for says so where
- * somebody is named above it. The reasons are held to the rating they stand under alone, and to the person, not the day.
+ * somebody is named above it. (Where nobody is, it has its day alone, or nothing: there is nobody to take it for, though a
+ * day above it may be another's.) The reasons are held to the rating they stand under alone, and to the person, not the day.
  */
 export function once(hands: Hands, over?: Hand): Hands {
 	const above: Hand[] = over ? [over] : [];

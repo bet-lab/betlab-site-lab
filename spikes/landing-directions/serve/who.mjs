@@ -38,14 +38,20 @@ function decoded(value) {
 	}
 }
 
-/** A name as one line of at most MAX_NAME letters; '' for what is no name. */
+/** A text as one line of at most MAX_NAME letters; '' for what is no text. */
 const tidy = (x) =>
 	typeof x === 'string'
 		? [...x.replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, MAX_NAME).join('')
 		: '';
 
-/** Whether what came as a name is the login itself, or an address: that is not shown, so it is no name. */
-const isLogin = (name, login) => name.toLowerCase() === login.toLowerCase() || /^\S+@\S+$/.test(name);
+/** What is shown as somebody's name; undefined for what is none, as a text with an e-mail address in it. */
+const nameFrom = (x) => (/\S@\S/.test(x) ? undefined : tidy(x) || undefined);
+
+/** The same of what came along with their `login`, which is itself no name. */
+function nameBeside(login, x) {
+	const name = nameFrom(x);
+	return name?.toLowerCase() === String(login).toLowerCase() ? undefined : name;
+}
 
 /**
  * Whoever sent a request, as its history line holds it: the address it came `from`, `by` whom where the proxy
@@ -53,8 +59,9 @@ const isLogin = (name, login) => name.toLowerCase() === login.toLowerCase() || /
  * a session writing down what was decided in conversation, does not).
  */
 export function senderOf(headers, from) {
-	const [login, name] = ['tailscale-user-login', 'tailscale-user-name'].map((h) => tidy(decoded(headers[h] ?? '')));
-	return { from, ...(login && { by: { login, ...(name && !isLogin(name, login) && { name }) } }), page: headers.origin !== undefined };
+	const [login, name] = ['tailscale-user-login', 'tailscale-user-name'].map((h) => decoded(headers[h] ?? ''));
+	const by = { login: tidy(login), name: nameBeside(tidy(login), name) };
+	return { from, ...(by.login && { by }), page: headers.origin !== undefined };
 }
 
 /** What `make` makes of a file's text (undefined where there is no such file, or it cannot be read), made
@@ -95,7 +102,7 @@ export function namesIn(file) {
 		try {
 			const o = JSON.parse(text);
 			if (!isObj(o)) throw new Error('not a list of names');
-			const all = Object.entries(o).map(([k, v]) => [k, tidy(v)]);
+			const all = Object.entries(o).map(([k, v]) => [k, nameFrom(v)]);
 			const named = all.filter(([, name]) => name);
 			if (named.length < all.length) console.error(`board api: ${all.length - named.length} of the ${all.length} entries of ${file} are left out: no name`);
 			return new Map(named);
@@ -104,7 +111,8 @@ export function namesIn(file) {
 			return new Map();
 		}
 	});
-	return ({ from, by }) => names().get(by?.login) ?? by?.name ?? names().get(from);
+	// (a line of the history is held to what a name is here, too: it may be of a time that took a login for one)
+	return ({ from, by }) => names().get(by?.login) ?? nameBeside(by?.login, by?.name) ?? names().get(from);
 }
 
 /** A board's history as its lines, oldest first; those that cannot be read are left out. */
