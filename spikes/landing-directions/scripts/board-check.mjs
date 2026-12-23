@@ -171,6 +171,8 @@ for (const { kind, entry } of projects) {
 	}
 
 	const elementsOf = (slug) => boardElements.filter((e) => e.study === slug);
+	/** The line of lengths.ts that stands for a study: its own, else that of the one whose scenes it goes through. */
+	const lineOf = (slug) => refLength[slug] ?? (Object.hasOwn(scenesOfAnother, slug) ? lineOf(scenesOfAnother[slug].of) : undefined);
 	const { styles, studyStyle, themes } = bp.sorting;
 	const themeIds = new Set(themes.map((t) => t.id));
 	const familyIds = new Set(styles.map((f) => f.id));
@@ -203,6 +205,10 @@ for (const { kind, entry } of projects) {
 		// A revision whose scenes are given apart has no elements of its own: those of the version it follows stand for it.
 		const same = Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug].of : undefined;
 		if (same && !(onBoard.has(same) && lengthOf(same))) miss(id, slug, 'elements', `src/lib/compare/scenes.ts가 장면을 빌려 오는 시안 '${same}'이 목록에 없거나, 그 길이가 어디에도 적혀 있지 않다`);
+		const end = lengthOf(slug);
+		if (same && end && scenesOfAnother[slug].later >= end) miss(id, slug, 'elements', `src/lib/compare/scenes.ts의 later(${scenesOfAnother[slug].later}화면)가 쪽의 끝(${end}화면)을 넘는다`);
+		// (the live view asks a study's own line which of its layouts is on screen)
+		if (same && !refLength[slug] && lineOf(slug)?.desktopWhen) miss(id, slug, 'length', `데스크톱 구성을 제 미디어 쿼리로 가리는 시안의 다음 판이다: src/lib/board-v6/lengths.ts에 이 판의 줄도 desktopWhen과 함께 적는다(pnpm board:add에 주소를 주면 재어 적는다)`);
 		const apart = !els.length && !!s.revises && (!!same || Object.hasOwn(ownScenes, slug));
 		if (bp.tabs.elements && !apart) {
 			if (!els.length) miss(id, slug, 'elements', '카탈로그에 요소가 없다');
