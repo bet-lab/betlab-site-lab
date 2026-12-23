@@ -286,6 +286,15 @@
 	:global(.hero.live) canvas {
 		opacity: 1;
 	}
+	/* the picture has no lower edge: it goes out into the night it stands on */
+	.hero::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0;
+		height: clamp(80px, 15vh, 150px);
+		background: linear-gradient(to bottom, rgb(var(--bg-rgb) / 0) 0%, rgb(var(--bg-rgb) / 0.14) 26%, rgb(var(--bg-rgb) / 0.46) 52%, rgb(var(--bg-rgb) / 0.8) 77%, var(--bg) 100%);
+		pointer-events: none;
+	}
 	.words {
 		/* how far the ground reaches above and below the words */
 		--ground: 64px;

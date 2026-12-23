@@ -45,6 +45,8 @@ export type CloudSpec = {
 	level?: (u: number, v: number, z: number) => number;
 	/** dots of this kind come first in the buffer (they can be drawn without the rest) */
 	first?: (u: number, v: number) => boolean;
+	/** the ground goes on below the plate's lower edge, toward the eye, down to this v (a portrait view has room there) */
+	foot?: number;
 };
 
 export type Cloud = {
@@ -155,7 +157,9 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 	});
 	const lit = wins.map((x, id) => (x.lit ? id : -1)).filter((id) => id >= 0);
 
-	const n = w * h;
+	// the rows of ground below the plate
+	const under = spec.foot ? Math.round(h * (spec.foot - 1)) : 0;
+	const n = w * (h + under);
 	const pos = new Float32Array(n * 4);
 	const uvr = new Float32Array(n * 4);
 	const col = new Uint8Array(n * 4);
@@ -212,6 +216,36 @@ export function buildCloud(spec: CloudSpec, color: Grid, depth: Grid): Cloud {
 			aux[k * 2 + 1] = spec.zone ? spec.zone(u, v) : 0;
 			if (z < zMin) zMin = z;
 			if (z > zMax) zMax = z;
+			k++;
+		}
+	}
+
+	// The ground below the plate is made of what lies along its lower edge: the same grain, light and dark mixed anew (so
+	// that nothing repeats), on the same floor, which comes nearer from row to row.
+	for (let j = 0; j < under; j++) {
+		const v = 1 + (j + 0.5 + (rand() - 0.5) * 0.72) / h, nearer = (1 - horizon) / (v - horizon);
+		for (let i = 0; i < w; i++) {
+			const si = Math.min(w - 1, Math.max(0, i + Math.round((rand() - 0.5) * 5))), sj = h - 1 - Math.floor(rand() * h * 0.07);
+			const o = (sj * w + si) * 4, r = color.data[o], g = color.data[o + 1], b = color.data[o + 2];
+			const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+			const keep = (lum < 0.02 ? 0.1 : spec.dark + (1 - spec.dark) * smooth(0.02, 0.13, lum)) * spec.density;
+			if (rand() > keep) continue;
+			const z = zCell(i, h - 1) * nearer * (1 + (rand() - 0.5) * 0.012);
+			const u = (i + 0.5 + (rand() - 0.5) * 0.72) / w;
+			pos[k * 4] = (u - 0.5) * aspect * LENS_K * z;
+			pos[k * 4 + 1] = -(v - horizon) * LENS_K * z;
+			pos[k * 4 + 2] = z;
+			pos[k * 4 + 3] = Math.min(2.6, 1 / Math.sqrt(keep));
+			uvr[k * 4] = u;
+			uvr[k * 4 + 1] = v;
+			uvr[k * 4 + 2] = rand();
+			uvr[k * 4 + 3] = 0.72 + 0.48 * smooth(0.18, 0.85, lum);
+			col[k * 4] = r;
+			col[k * 4 + 1] = g;
+			col[k * 4 + 2] = b;
+			col[k * 4 + 3] = lum > 0.55 ? 255 : 0;
+			aux[k * 2] = -1;
+			aux[k * 2 + 1] = spec.zone ? spec.zone(u, v) : 0;
 			k++;
 		}
 	}

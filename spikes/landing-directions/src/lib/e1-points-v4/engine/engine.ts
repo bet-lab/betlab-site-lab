@@ -171,7 +171,8 @@ export class Points {
 						windows: def.windows?.(tall),
 						zone: zone ? (u, v) => zone(u, v, tall) : undefined,
 						far: def.far,
-						level: def.level
+						level: def.level,
+						foot: def.foot?.[this.kind]
 					},
 					grid,
 					depth
@@ -308,6 +309,7 @@ export class Points {
 				gain: v.gain ?? g.gain,
 				alpha: v.alpha / Math.sqrt(share),
 				edge: dots,
+				foot: p.def.foot?.[this.kind],
 				spin: mind,
 				hearth: earth && [...earth.hearth, earth.down * 0.9],
 				glow: earth?.glow,

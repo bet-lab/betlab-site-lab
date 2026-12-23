@@ -31,6 +31,8 @@ export type CloudDraw = {
 	gain: number;
 	alpha: number;
 	edge: number;
+	/** v of the plate's lower rim: more than 1 where its ground goes on below it (cloud.ts) */
+	foot?: number;
 	/** how far the regions 1–3 of the place are dimmed */
 	zone: [number, number, number];
 	add: number;
@@ -793,6 +795,7 @@ export class DotsGL {
 		gl.uniform1f(this.loc(pr, 'uGain'), d.gain);
 		gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
 		gl.uniform1f(this.loc(pr, 'uEdge'), d.edge);
+		gl.uniform1f(this.loc(pr, 'uFoot'), d.foot ?? 1);
 		gl.uniform3fv(this.loc(pr, 'uZone'), d.zone);
 		gl.uniform1f(this.loc(pr, 'uAdd'), d.add);
 		gl.uniform1f(this.loc(pr, 'uDepth'), d.depth);

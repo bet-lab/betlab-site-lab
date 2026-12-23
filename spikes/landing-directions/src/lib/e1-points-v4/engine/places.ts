@@ -49,6 +49,8 @@ export type Place = {
 	head?: Partial<Record<'wide' | 'phone', Pose>>;
 	/** phone views: the plate's share of the view's height, and where its middle sits */
 	band: [number, number];
+	/** where a view has room below the plate, its ground goes on there, under the words, down to this v */
+	foot?: Partial<Record<'wide' | 'phone', number>>;
 	/** the windows of its building, lit or not */
 	windows?: (tall: boolean) => Win[];
 	/** its air moves as computed (air.ts) */
@@ -168,7 +170,8 @@ export const places: Place[] = [
 			phone: { cam: [0, 0, 0.05], shift: [0.16, 0.06], focus: 1.85, aperture: 0.007 },
 			door: { cam: [0, 0, 0.05], shift: [0.11, 0.05], focus: 1.85, aperture: 0.007, zoom: 0.9 }
 		},
-		band: [0.5, 0.35]
+		band: [0.5, 0.35],
+		foot: { phone: 1.86 }
 	},
 	{
 		id: 'renewable',
@@ -211,9 +214,11 @@ export const places: Place[] = [
 		// the wet ground and the light on the room's walls step back, so that the air reads; it stays on around the person
 		dim: [0.5, 0.84, 0],
 		zone: (u, v) => {
-			if (v > 0.785) return 1;
+			const chance = Math.abs(Math.sin(u * 9127.3 + v * 5311.7) * 43758.5) % 1;
+			// (what the lamps at the two edges throw on the wet ground would light up empty corners)
+			if (v > 0.785) return Math.abs(u - 0.48) + 0.05 * chance > 0.41 && v + 0.04 * chance > 0.89 ? 2 : 1;
 			if (u < 0.095 || u > 0.472 || v < 0.518 || v > 0.768) return 0;
-			const [a, b, c, d] = SEAT, chance = Math.abs(Math.sin(u * 9127.3 + v * 5311.7) * 43758.5) % 1;
+			const [a, b, c, d] = SEAT;
 			return chance < Math.exp(-(((u - a) / c) ** 2) - ((v - b) / d) ** 2) ? 0 : 2;
 		},
 		// the pavilion's front is one plane
@@ -229,6 +234,7 @@ export const places: Place[] = [
 		// (the head of the area's page is lower than the stage, and its words stand on the wet ground)
 		head: { wide: { cam: [0, 0, 0], shift: [0.035, -0.105], focus: 3.5, aperture: 0.003 } },
 		band: [0.56, 0.36],
+		foot: { wide: 1.16, phone: 1.8 },
 		air: { ways: 'v4/s6-air.bin', near: [3.5, 7.6, 0.47, 0.56], room: [0.095, 0.488, 0.518, 0.765], seat: SEAT, first: { at: [0.392, 0.722, 3.55], file: 'v4/s6-near', part: [0.0997, 0.5603, 0.4206, 0.8399], within: 4.2 }, hides: [-0.036, -0.2, 0.55, 3.55] }
 	}
 ];

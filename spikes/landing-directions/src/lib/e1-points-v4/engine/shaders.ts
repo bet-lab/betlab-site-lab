@@ -163,6 +163,7 @@ uniform float uMorph;     // 0 = photograph (cells), 1 = dots
 uniform float uGain;
 uniform float uAlpha;
 uniform float uEdge;      // fade toward the rim of the plate (the photograph has none)
+uniform float uFoot;      // v of its lower rim (more than 1 where its ground goes on below it)
 uniform vec3 uZone;       // dimming of zones 1, 2, 3
 uniform vec4 uSpin;       // a turn about an upright axis: cos, sin, z of the axis · 1 where there is one
 uniform vec3 uSpinTo;     // where that axis goes: x, z · how far all of it sinks
@@ -227,8 +228,10 @@ void main() {
 	shine *= mix(1.0, glow * mix(uHearth.y, uHearth.x, smoothstep(-0.16, 0.16, aPos.y - uHearth.z)), smoothstep(0.12, 0.34, lum) * smoothstep(-0.02, 0.08, tint.r - tint.b));
 	float zone = aAux.y;
 	float dim = zone > 2.5 ? uZone.z : zone > 1.5 ? uZone.y : zone > 0.5 ? uZone.x : 0.0;
-	float rim = smoothstep(0.0, 0.07, aUvr.y) * smoothstep(0.0, 0.07, 1.0 - aUvr.y) * smoothstep(0.0, 0.05, aUvr.x) * smoothstep(0.0, 0.05, 1.0 - aUvr.x);
+	float rim = smoothstep(0.0, 0.07, aUvr.y) * smoothstep(0.0, 0.07, uFoot - aUvr.y) * smoothstep(0.0, 0.05, aUvr.x) * smoothstep(0.0, 0.05, 1.0 - aUvr.x);
 	rim = mix(1.0, rim, uEdge);
+	// (the ground below the plate goes quiet toward the foot of the view)
+	rim *= 1.0 - 0.62 * clamp((aUvr.y - 1.0) / max(uFoot - 1.0, 0.001), 0.0, 1.0);
 	// the sky's sprinkle stays quiet
 	a *= mix(0.5, 1.0, smoothstep(0.03, 0.12, lum)) * shine * (1.0 - dim) * rim * uAlpha;
 	a *= mix(1.0, smoothstep(0.3, 1.5, q.z), uClose);
