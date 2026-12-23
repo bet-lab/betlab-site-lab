@@ -40,8 +40,8 @@ export const OWN_ROOT = '/sites/betlab/e2-film-v3/media/';
  *  it takes its photograph, film, data textures and stills from OWN_ROOT. */
 export const OWN = 'own/';
 
-/** The address's trial versions of the film's scenes (`?open=`, `?prob=`, `?ai=`, `?env=`). */
-export const TRIALS = ['open', 'prob', 'ai', 'env'] as const;
+/** The address's trial versions of the film's scenes (`?open=`, `?prob=`, `?ai=`, `?renew=`, `?env=`). */
+export const TRIALS = ['open', 'prob', 'ai', 'renew', 'env'] as const;
 /** What the site's own links carry on: those, how the panel stands, how the film is graded and how the shell is dressed. */
 const CARRIED: readonly string[] = [...TRIALS, 'panel', 'tone', 'box'];
 /** The address of a page, with those of them that a query asks for. */

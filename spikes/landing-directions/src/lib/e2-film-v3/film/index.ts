@@ -43,6 +43,9 @@ export const filmOf = (id: SceneId) => {
 	return { box: m.film, matte: m.matte };
 };
 
+/** Whether an area's words stand in this frame's sky (Scene.high). */
+export const highOf = (id: SceneId) => !!scenes[id].high;
+
 /** How much of the landing's own shade a frame keeps; nothing said, all of it. */
 export const shadeOf = (id: SceneId) => scenes[id].shade;
 

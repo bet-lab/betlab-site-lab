@@ -5,6 +5,7 @@ import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
 import { envTrialAlt } from './scenes/env-trial.js';
+import { renewDuskAlt, renewDuskStill } from './scenes/renew-dusk.js';
 import { openOwnStill, openTrialAlt, openTrialPhotoAlt, openTrialStillAlt } from './scenes/open.js';
 import { yearAlt, yearPhotoAlt, yearStillAlt } from './scenes/prob-year.js';
 import type { SceneId } from './types.js';
@@ -15,6 +16,7 @@ const TRIAL_ALTS: Partial<Record<SceneId, { key: string; alts: Record<string, Te
 	open: { key: 'open', alts: openTrialAlt, ownStill: openOwnStill, stills: openTrialStillAlt },
 	probabilistic: { key: 'prob', alts: yearAlt, ownStill: () => true, stills: yearStillAlt },
 	ai: { key: 'ai', alts: aiTrialAlt, ownStill: () => false },
+	renewable: { key: 'renew', alts: { a: renewDuskAlt }, ownStill: () => true, stills: { a: renewDuskStill } },
 	environment: { key: 'env', alts: envTrialAlt, ownStill: () => false }
 };
 

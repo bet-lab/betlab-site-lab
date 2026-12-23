@@ -15,7 +15,7 @@
 	import { GLOW, UPRIGHT, filmOf, photo, scenes, still } from './index.js';
 	import { openEarly } from './scenes/open.js';
 	import { yearEarly } from './scenes/prob-year.js';
-	import { noGL, type Reading, type Run, type SceneId } from './types.js';
+	import { noGL, type Mark, type Reading, type Run, type SceneId } from './types.js';
 	import { look, toneIndex } from '../tone.svelte.js';
 
 	let {
@@ -80,10 +80,16 @@
 	/** A canvas whose context was given up cannot take another: a new canvas takes its place. */
 	let gen = $state(0);
 
+	/** How much of the photograph's width the frame shows, for a scene whose point of interest goes with it (Scene.focusIn). */
+	let share = $state(1);
+	/** What the run writes on the picture, how much of it is there, and the part of the photograph the frame shows (Run.marks). */
+	let marks = $state.raw<Mark[]>([]);
+	let marked = $state(0);
+	let part = $state.raw<readonly number[]>([0, 0, 1, 1]);
 	const focus = $derived.by<[number, number]>(() => {
 		// a trial version's own photograph has its own point of interest (the query is read in the browser)
 		void site.search;
-		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : def.focus;
+		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : (def.focusIn?.(share) ?? def.focus);
 	});
 	/** The bare photograph stands until the canvas has drawn the reading over it. */
 	const shows = $derived(bare && !(failed || held || (standing && read >= 0.99)));
@@ -161,7 +167,7 @@
 		let told = '';
 		const tell = () => {
 			if (!paper) {
-				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true);
+				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true, undefined, !untrack(() => bare));
 				paper.frame(6, 0, 0, false);
 			}
 			const lang = untrack(() => site.lang);
@@ -181,6 +187,7 @@
 			// The laid-out size, not the one a parent's slow zoom has scaled it to.
 			const cw = host.clientWidth;
 			const ch = host.clientHeight;
+			if (cw && ch && untrack(() => def).focusIn) share = Math.min(1, cw / ch / (16 / 9));
 			// A canvas that holds nothing keeps no drawing buffer.
 			if (!gl) return false;
 			ratio = dense();
@@ -221,6 +228,10 @@
 			c.uniform2f(loc.uRes, w, h);
 			c.uniform4f(loc.uCrop, (1 - zw[0]) * fx, (1 - zw[1]) * fy - (fall ? (fall / host.clientHeight) * zw[1] : 0), zw[0], zw[1]);
 			c.uniform4f(loc.uMap, map[0], map[1], map[2], map[3]);
+			if (run?.marks) {
+				const now = [map[0] + (1 - zw[0]) * fx * map[2], map[1] + (1 - zw[1]) * fy * map[3], zw[0] * map[2], zw[1] * map[3]];
+				if (now.some((v, i) => Math.abs(v - part[i]) > 1e-5)) part = now;
+			}
 		};
 
 		const draw = (now: number) => {
@@ -270,6 +281,10 @@
 				said = now;
 				told = untrack(() => site.lang);
 				reading = run.reading(untrack(() => site.lang));
+				if (run.marks) {
+					marks = run.marks(untrack(() => site.lang));
+					marked = shown;
+				}
 			}
 			// (A run may have asked for a frame while this one was drawn: one chain of frames, not two.)
 			if (moving && isSeen() && untrack(() => live) && document.visibilityState === 'visible') {
@@ -338,6 +353,7 @@
 			filmed = false;
 			fresh = false;
 			drawn = false;
+			marks = [];
 		};
 
 		// The browser takes a context: wait for it to come back, with the still in the canvas's place.
@@ -476,7 +492,7 @@
 				shown = resumed ? untrack(() => read) : Math.min(shown, untrack(() => read));
 				run = d.create(c, prog, resumed, () => {
 					if (mine === token) kick();
-				});
+				}, !untrack(() => bare));
 				heldAsStill = still_.matches && !!run.heldAsStill;
 				size();
 				kick();
@@ -487,6 +503,7 @@
 				// The still stays; the canvas is not tried again on this page.
 				failed = true;
 				release();
+				if (paper?.stillReading) tell();
 			}
 		};
 
@@ -538,6 +555,7 @@
 			density.addEventListener('change', denser);
 		};
 		watchDensity();
+		size();
 		addEventListener('resize', resized);
 		document.addEventListener('visibilitychange', settle);
 		// Motion turned off or on, or the phone turned: the frame is built again for what it now is.
@@ -632,6 +650,16 @@
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>
 	{/key}
+	{#if drawn && marks.length}
+		<!-- what the frame writes on the picture, as type rather than in the canvas, so it is as sharp as the page's own words;
+		     the panel reads the same values out -->
+		<div class="marks" style:opacity={marked} aria-hidden="true">
+			{#each marks as m (m.id)}
+				{@const [x, y] = upright ? m.tall : m.at}
+				<p style:left="{((x - part[0]) / part[2]) * 100}%" style:top="{((y - part[1]) / part[3]) * 100}%"><span>{m.name}</span> <b>{m.value}</b></p>
+			{/each}
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -678,6 +706,31 @@
 	}
 	canvas.drawn {
 		opacity: 1;
+	}
+	.marks {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		transition: opacity 0.3s ease;
+	}
+	.marks p {
+		position: absolute;
+		margin: 0;
+		translate: 0 -50%;
+		color: #fff;
+		font-size: clamp(13px, 1.12vw, 17px);
+		line-height: 1.2;
+		font-weight: 480;
+		white-space: nowrap;
+		text-shadow:
+			0 0 1px rgb(8 11 14 / 0.5),
+			0 1px 3px rgb(8 11 14 / 0.6),
+			0 0 14px rgb(8 11 14 / 0.55);
+	}
+	.marks b {
+		margin-left: 0.3em;
+		font-weight: 620;
+		font-variant-numeric: tabular-nums;
 	}
 	@media (prefers-reduced-motion: reduce) {
 		canvas {

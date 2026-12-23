@@ -16,6 +16,9 @@ const TOWER: Spot = { subject: [0.5, 0.22, 0.74, 0.96], at: [0.565, 0.375] };
 /** The office of the opening's ways j…: the people at their desks. The frame rings one of them itself. */
 const OFFICE: Spot = { subject: [0.1, 0.36, 1, 0.98], at: null };
 
+/** The school through a day (?renew=a): what it writes on the sky, the school and its lawn; the roof. */
+const DAY: Spot = { subject: [0.1, 0.32, 0.97, 0.98], at: [0.5, 0.49] };
+
 const SPOTS: Record<Exclude<SceneId, 'open'>, Spot> = {
 	// the building's face, its windows lit or not; a window in the middle of it
 	probabilistic: { subject: [0.42, 0.04, 1, 1], at: [0.7, 0.45] },
@@ -32,6 +35,7 @@ const SPOTS: Record<Exclude<SceneId, 'open'>, Spot> = {
 /** The frame's spot. The opening's ways bring their own photographs: the tower's and the office's are
  *  known; another is taken to be about its point of interest. */
 export const spotOf = (id: SceneId): Spot => {
+	if (id === 'renewable' && /\/renew-a/.test(scenes.renewable.stem)) return DAY;
 	if (id !== 'open') return SPOTS[id];
 	const stem = scenes.open.stem;
 	if (/\/open-g/.test(stem)) return TOWER;

@@ -15,7 +15,7 @@
 	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
 	import Year from '../film/Year.svelte';
-	import { inkOf, shadeOf } from '../film/index.js';
+	import { highOf, inkOf, shadeOf } from '../film/index.js';
 	import type { Reading } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts } from '../lines.js';
@@ -37,6 +37,8 @@
 	let reading: Reading | null = $state(null);
 	/** How much of the shade its frame keeps (a version of the address may say less). */
 	const shade = $derived((void site.search, shadeOf(topic.id)));
+	/** Whether the area's words stand in its frame's sky (Scene.high): a version the address asks for (`?renew=`) may say so. */
+	const high = $derived((void site.search, highOf(topic.id)));
 
 	/** How the panel stands (?panel=, panel.svelte.ts); a phone held upright keeps it under the frame. */
 	const way = $derived(panelOf(site.search));
@@ -57,7 +59,7 @@
 </svelte:head>
 
 <div class="area" style:--tone={inkOf(topic.id)}>
-	<section class="head" data-film>
+	<section class="head" class:high data-film>
 		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} bind:reading /></div>
 		<div class="shade" style:opacity={shade}></div>
 		{#if reading?.chart.kind === 'year'}<Year stage={reading.chart.stage} moves {upright} />{/if}
@@ -85,7 +87,7 @@
 				<div class="panel line" {@attach lies}><div class="wrap" {@attach underHead}><Readout {reading} ink={inkOf(topic.id)} strip short /></div></div>
 			{:else}
 				{#key `${way} ${topic.id}`}
-					<Placed scene={topic.id} {reading} ink={inkOf(topic.id)} how={way === 'f' ? 'corner' : 'pointer'} timed />
+					<Placed scene={topic.id} {reading} ink={inkOf(topic.id)} how={way === 'f' ? 'corner' : 'pointer'} {high} timed />
 				{/key}
 			{/if}
 		{/if}
@@ -394,6 +396,51 @@
 		.panel :global(dl),
 		.head :global(.placed .readout dl) {
 			margin-top: 0;
+		}
+	}
+	/* An area whose words stand in its frame's sky (Scene.high), as on the landing's film. */
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		.head.high .low {
+			top: clamp(100px, 12.6vh, 150px);
+			align-items: stretch;
+			pointer-events: none;
+		}
+		.high .low > * {
+			pointer-events: auto;
+		}
+		.high .words {
+			align-self: flex-start;
+		}
+		.high .about {
+			color: rgb(255 255 255 / 0.94);
+		}
+		.high .panel:not(.band, .line) {
+			align-self: flex-end;
+		}
+		.head.high .shade,
+		:global(:root[data-e2-tone] .e2v3) .head.high .shade {
+			background:
+				radial-gradient(ellipse 74% 58% at 6% 16%, rgb(11 15 19 / 0.52), rgb(11 15 19 / 0.44) 38%, rgb(11 15 19 / 0.16) 74%, rgb(11 15 19 / 0)),
+				radial-gradient(ellipse 44% 46% at 100% 100%, rgb(11 15 19 / 0.8), rgb(11 15 19 / 0.52) 46%, rgb(11 15 19 / 0)),
+				linear-gradient(to bottom, rgb(11 15 19 / 0.52), rgb(11 15 19 / 0.355) 12%, rgb(11 15 19 / 0) 44%);
+		}
+	}
+	/* (a phone on its side has little sky: the words are set as small as on the film, and stay clear of the roof) */
+	@media (max-height: 520px) and (orientation: landscape) {
+		.high .words {
+			gap: 6px;
+		}
+		.high .words .t-page {
+			font-size: 30px;
+		}
+		.high .about {
+			font-size: 15.5px;
+		}
+	}
+	/* (held upright and wide, the frame is taller, so its sky has room for what is written on it) */
+	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
+		.high :is(.pic, .shade) {
+			height: 64svh;
 		}
 	}
 	/* ?panel=c: the frame gives up a band at its foot to the panel, which lies along it on the film's slate. */

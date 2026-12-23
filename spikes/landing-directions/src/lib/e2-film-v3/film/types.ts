@@ -54,7 +54,13 @@ export type Chart =
 	  }
 	/** The year of evenings (?prob=a, film/Year.svelte): no panel (its `rows` are empty). It stands in the frame's sky, or
 	 *  under the words where the frame stands over them, once the frame draws (`live`), or whole by the still (`still`). */
-	| { kind: 'year'; stage: 'wait' | 'live' | 'still' };
+	| { kind: 'year'; stage: 'wait' | 'live' | 'still' }
+	/** One day against the ground (?renew=a): the outside air through it (`air`, evenly spaced, 0..1 upward), the ground's
+	 *  one temperature (`ground`), the moment the frame is at (`now`, 0..1 along the day), what the two lines are (`names`)
+	 *  and the words under the day and the night with where they stand. Where the air is under the ground the space between
+	 *  is filled. The frame writes the rows' values on the picture itself, so they are read out here and not shown, unless
+	 *  its still stands in the canvas's place (`shown`). */
+	| { kind: 'day'; air: number[]; ground: number; now: number; names: [string, string]; words: { at: number; word: string }[]; shown: boolean };
 
 /** A row's value is one string, or cells that stand in columns with the same cells of the other rows
  *  (numbers right-aligned, units after them, the dot between two values one under another). */
@@ -86,14 +92,20 @@ export type Compact = {
 	key?: [string, string][];
 };
 
+/** A word and a value written on the picture (?renew=a), at a point of the wide photograph: the words begin there, their
+ *  middle at its height. `tall`: where they stand on the upright composition (still in the wide photograph's own measure). */
+export type Mark = { id: string; name: string; value: string; at: [number, number]; tall: [number, number] };
+
 export type Run = {
 	/**
 	 * Advance the model and write this frame's uniforms. The program is in use. `clip` is where the
 	 * frame's loop of film is (0..1), so what the model draws keeps time with the film; `filmed`, whether
-	 * that film is on the frame now (its uHasVideo). `read`: how much of the reading is on it (0..1).
+	 * that film is on the frame now (its uHasVideo). `read`, how much of its reading the page has laid on (its uRead).
 	 */
 	frame(t: number, dt: number, clip: number, filmed: boolean, read?: number): void;
 	reading(lang: Lang): Reading;
+	/** What the frame writes on the picture while its canvas draws (?renew=a). */
+	marks?(lang: Lang): Mark[];
 	/** What the panel says while the still stands in the canvas's place, where that is not `reading` (?open=g10). */
 	stillReading?(lang: Lang): Reading;
 	dispose?(): void;
@@ -118,6 +130,11 @@ export type Scene = {
 	frag: string;
 	/** The point of the photograph kept in view when the frame is cropped. */
 	focus: [number, number];
+	/** The same, where it goes with how much of the photograph's width the window shows (0..1; a window as wide for its
+	 *  height as the photograph, or wider, shows all of it). */
+	focusIn?(share: number): [number, number];
+	/** The area's words stand in this frame's sky, as the opening's do, wherever the words lie on the picture. */
+	high?: boolean;
 	/** Where the upright composition sits in the wide photograph: x, y, width, height (0..1). */
 	upright: [number, number, number, number];
 	/** The point of the upright composition kept in view where a window narrower than it crops it: its
@@ -142,8 +159,9 @@ export type Scene = {
 	veil?: { wide: string; tall: string };
 	/** `shown`: the frame has been seen with its reading already, so nothing need arrive again.
 	 *  `again`: ask for one more frame — for something the model loads after it is made (a mask, a
-	 *  texture of words), which a frame held still (motion reduced) would otherwise never show. */
-	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void): Run;
+	 *  texture of words), which a frame held still (motion reduced) would otherwise never show.
+	 *  `told`: the picture that stands until this run draws is the frame's still, not its bare photograph. */
+	create(gl: WebGL2RenderingContext, prog: WebGLProgram, shown?: boolean, again?: () => void, told?: boolean): Run;
 };
 
 /** A context that takes every call and draws nothing. A frame's model runs on it, so the panel has a

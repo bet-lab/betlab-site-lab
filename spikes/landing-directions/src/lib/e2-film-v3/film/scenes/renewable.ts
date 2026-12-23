@@ -6,6 +6,7 @@
 import { HEAD } from '../glsl.js';
 import { meta } from '../meta.js';
 import { U, clamp, gauss, loopAt, ring, rng, warm, type Scene } from '../types.js';
+import { renewAsked, renewDusk } from './renew-dusk.js';
 
 const M = meta.renewable;
 /** The light on the roof with the film's brightness in it, 0 to 1: what drives the picture and the chart. */
@@ -55,7 +56,7 @@ void main() {
 	o = vec4(finish(grain(under(c, p), amt), p), 1.0);
 }`;
 
-export const renewable: Scene = {
+const now: Scene = {
 	stem: 'renewable',
 	more: { uMore: 'e.png' },
 	frag,
@@ -116,3 +117,12 @@ export const renewable: Scene = {
 		});
 	}
 };
+
+// The frame as it is, unless the address asks for the day and its night (?renew=a, renew-dusk.ts). The address is read at
+// every look (and parsed again only when it has changed), so a version asked for on the same page is the one the frame is
+// built again with.
+export const renewable: Scene = new Proxy(now, {
+	get(target, key) {
+		return Reflect.get(renewAsked() ? renewDusk : target, key);
+	}
+});

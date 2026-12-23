@@ -11,6 +11,7 @@ const SHORT: Record<string, string> = {
 	'굴뚝 입에서 대기까지, 배기의 건공기 1 kg당': '굴뚝에서 대기까지, 건공기 1 kg당',
 	'Sun on the roof, demand below, and the ground between them': 'Ground bridges sun and demand',
 	'지붕의 태양과 건물의 수요, 그 차이를 메우는 땅': '태양과 수요의 차이를 메우는 땅',
+	'The sun sets, the ground stays at 15°': 'Sun sets, ground stays at 15°',
 	'Thermal comfort at the desk (PMV)': 'Desk comfort (PMV)',
 	'책상 자리의 온열 쾌적 (PMV)': '책상 자리 쾌적 (PMV)',
 	'Sun-warmed air rising between the glass skins': 'Air between the glass skins',
