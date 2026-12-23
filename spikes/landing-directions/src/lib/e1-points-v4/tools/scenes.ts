@@ -209,7 +209,7 @@ Dot daysScene(float a, float b, vec3 r, float t) {
  *  air of a room. Every step holds the same dots in the same room; only the light goes, and it is the exergy that the
  *  engine finds in that energy (eased for the eye: its square root). One hue, thinned to grey. */
 const worth = /* glsl */ `
-const float STEP = 3.0;
+const float STEP = 5.0;
 const float[5] WORTH = float[5](1.0, 0.8749, 0.2546, 0.1118, 0.0512);
 /** the medium at step s, in a room of radius 1; lum: how the light lies in it */
 vec3 medium(int s, float u, float b, vec3 r, float t, out float lum) {
@@ -276,7 +276,9 @@ Dot worthScene(float a, float b, vec3 r, float t) {
 	Dot d;
 	float n = floor(a * 5.0), u = fract(a * 5.0), run = t / STEP, k = floor(run), f = run - k;
 	int s = int(mod(n + k, 5.0));
-	float go = ease((f - 0.56 - 0.16 * r.y - 0.10 * b) / 0.24), size = 0.265, lum, lum2;
+	// one step at a time, the lowest first: each falls into the place that was just left, so the others stand
+	float since = (f - 0.34 - 0.03 * r.y - 0.03 * b) / 0.11, go = s < 4 ? ease(since - 0.82 * float(4 - s)) : 0.5 * ease(since) + 0.5 * ease(since - 4.4);
+	float size = 0.265, lum, lum2;
 	vec3 q = medium(s, u, b, r, t, lum), at = stepAt(float(s));
 	float x = WORTH[s];
 	if (r.y < 0.16) {
