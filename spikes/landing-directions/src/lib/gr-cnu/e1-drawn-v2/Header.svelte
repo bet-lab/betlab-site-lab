@@ -5,13 +5,16 @@
 	// opened folds away when the pointer leaves; one a press opened stays until a press on its part,
 	// Escape, a press outside or a move to another page. Over the walk
 	// the header is clear and takes the dusk ground once the walk has gone by or the panel opens; on
-	// every other page it is the dusk ground from the start. Signed in, the sign-in becomes the portal
-	// and a way out. On a narrow screen the parts and their pages fold into a sheet behind a button.
+	// every other page it is the dusk ground from the start. Where the walk's tracing paper lies under
+	// it, its words are in the pencil's own ink, up to the very edge of the paper. Signed in, the sign-in
+	// becomes the portal and a way out. On a narrow screen the parts and their pages fold into a sheet
+	// behind a button.
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { LOGIN, MENU, PORTAL, SIGNED, SITE, partOf, pathOf, to, visitingPortal, within } from './site.js';
 	import { studentKey } from './student/session.js';
+	import { paper, type Paper } from './walk/paper.js';
 
 	let { landing = false }: { landing?: boolean } = $props();
 
@@ -32,6 +35,9 @@
 	let opener = $state<HTMLButtonElement>();
 	let brand = $state<HTMLAnchorElement>();
 	let bar = $state<HTMLElement>();
+	let head = $state<HTMLElement>();
+	/** The walk's tracing paper lies under the header, all of it or a part. */
+	let papered = $state(false);
 	const parts: HTMLButtonElement[] = $state([]);
 
 	const solid = $derived(!landing || !over || shown);
@@ -60,6 +66,44 @@
 			size.disconnect();
 			removeEventListener('scroll', check);
 			removeEventListener('resize', check);
+		};
+	});
+
+	// over the walk's tracing paper: the edge of the paper passes through each word of the header, and what lies
+	// on the paper is in the pencil's ink; the shade behind the words stays on the photograph
+	$effect(() => {
+		if (!landing || !head) return;
+		void signed;
+		const el = head;
+		const marks = [...el.querySelectorAll<HTMLElement>('.name, .house, .part, .ways > *')].map((mark) => ({ mark, x: 0, w: 0, was: '' }));
+		let last: Paper = null;
+		const ink = (now: Paper) => {
+			last = now;
+			papered = !!now;
+			if (!now) return;
+			for (const m of marks) {
+				const [from, to] = [now.from, now.to].map((v) => `${Math.min(m.w + 1, Math.max(-1, v - m.x)).toFixed(1)}px`);
+				if (m.was === from + to) continue;
+				m.was = from + to;
+				m.mark.style.setProperty('--from', from);
+				m.mark.style.setProperty('--to', to);
+			}
+			el.style.setProperty('--shade', now.from <= 0 ? `inset(0 0 0 ${Math.max(0, now.to).toFixed(0)}px)` : `inset(0 ${Math.max(0, now.to - now.from).toFixed(0)}px 0 0)`);
+		};
+		const place = () => {
+			for (const m of marks) {
+				const r = m.mark.getBoundingClientRect();
+				[m.x, m.w] = [r.left, r.width];
+			}
+			ink(last);
+		};
+		place();
+		const size = new ResizeObserver(place);
+		size.observe(el);
+		const deaf = paper.hear(ink);
+		return () => {
+			size.disconnect();
+			deaf();
 		};
 	});
 
@@ -183,7 +227,7 @@
 		if (!bar?.contains(e.relatedTarget as Node | null)) hide();
 	}}
 >
-	<header class:solid class:panel-open={shown}>
+	<header class:solid class:papered class:panel-open={shown} bind:this={head}>
 		<a class="brand" href={to()} bind:this={brand} aria-current={path === '' ? 'page' : undefined}>
 			<span class="name">{SITE.name}</span>
 			<span class="house">{SITE.house}</span>
@@ -290,7 +334,7 @@
 		gap: clamp(14px, 1.6vw, 24px);
 		height: var(--head-h);
 		box-sizing: border-box;
-		padding-inline: max(var(--pad), calc((100% - var(--max)) / 2 + var(--pad)));
+		padding-inline: var(--pad);
 		font-size: var(--fs-menu);
 		color: var(--ink);
 		text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
@@ -316,6 +360,20 @@
 	}
 	header:not(.solid) :is(.house, .login, .out) {
 		color: var(--ink);
+	}
+	/* on the tracing paper: each word is cut where the paper's two edges are, `--from` and `--to` */
+	header.papered:not(.solid)::before {
+		clip-path: var(--shade);
+	}
+	header.papered:not(.solid) :is(.name, .house, .part, .login, .out, .fold) {
+		background: linear-gradient(90deg, var(--ink) var(--from), var(--paper-ink) var(--from) var(--to), var(--ink) var(--to));
+		-webkit-background-clip: text;
+		background-clip: text;
+		-webkit-text-fill-color: transparent;
+		text-shadow: none;
+	}
+	header.papered:not(.solid) .fold {
+		border-image: linear-gradient(90deg, rgb(238 240 242 / 0.32) var(--from), rgb(29 34 40 / 0.42) var(--from) var(--to), rgb(238 240 242 / 0.32) var(--to)) 1;
 	}
 	.brand {
 		display: flex;
@@ -438,9 +496,6 @@
 		display: grid;
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		gap: 32px;
-		max-width: var(--max);
-		margin: 0 auto;
-		box-sizing: border-box;
 		padding: 32px var(--pad) 44px;
 	}
 	.col h2 {

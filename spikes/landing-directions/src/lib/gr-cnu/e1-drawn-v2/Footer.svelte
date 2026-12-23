@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The foot of every page, the landing's included, as wide as the header: the name and its house
+	// The foot of every page, the landing's included, as wide as the pages' own text: the name and its house
 	// with the address and the sign-in, then the site map — the four parts of the menu with their pages.
 	import { page } from '$app/state';
 	import { ABOUT_PAGE } from './content.js';
