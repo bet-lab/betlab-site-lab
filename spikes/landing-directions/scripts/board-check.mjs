@@ -1,16 +1,20 @@
 // Checks that every study the hub builds is registered on its project's board (HUB.md, 「시안 올리기」).
 // For each project of the hub (src/lib/hub/registry.ts), the study routes built under
 // src/routes/<kind>/<project>/ (every route but the hub's own pages) are compared with:
-//   목록      the project's directions list (a route missing from it is not on the board at all)
+//   목록      the project's directions list (a route missing from it is not on the board at all), with the
+//            day it was made, and the study it was built on where it says one
 //   요소      at least one element in the project's catalog, each with a theme the 요소 tab can filter by
 //   길이      the study's scroll length in src/lib/board-v6/lengths.ts
 //   스타일    the study's style family (sorting.studyStyle), a family the project lists, with a cover
-//   비교      a card in the project's 비교 list (src/lib/compare/registry.ts)
-//   매니페스트 each element's thumbnails (<slug>-<n>.webp, -phone.webp) and the study's card recording
+//   이야기    what the study is, in the project's list of them (concepts.ts, by src/lib/compare/registry.ts)
+//   매니페스트 each element's thumbnails (<slug>-<n>.webp, -phone.webp) and the study's recording
 //            (k/media/<slug>.mp4, .jpg) listed in media-manifest.json
 //   썸네일·녹화 those files present in a media folder (the files themselves; see below)
-// Element, length and style rows apply to a project whose board has the 요소 tab, the 비교 row to one
-// with the 비교 tab. Spec files (the 스펙 tab) are not required: only some studies have one.
+//   그림      the pictures made from the recording there too, and not older than it (scripts/board/stills.mjs)
+// Element, length and style rows apply to a project whose board has the 요소 tab, the 이야기 row to one
+// with the 비교 tab. A revision needs less: no story when its line in the list says what it changed
+// ("… — …"), and no element, length or style of its own when src/lib/compare/scenes.ts gives its scenes.
+// Spec files (the 스펙 tab) are not required: only some studies have one.
 //
 //   node scripts/board-check.mjs [--media <dir>]… [--no-media] [--project <id>]…
 //
@@ -32,7 +36,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, mediaRoots, printed, refLengths, root, serverOf } from './board/lib.mjs';
+import { boardProject, existsSync, filesIn, hubRegistry, isDir, load, mediaRoots, newestIn, printed, refLengths, root, serverOf, staleStills } from './board/lib.mjs';
 import { reportDeployed } from './board/deployed.mjs';
 
 let opts;
@@ -62,11 +66,12 @@ const CHECK = {
 	elements: '요소',
 	length: '길이',
 	style: '스타일',
-	compare: '비교 카드',
+	compare: '이야기',
 	'thumb-manifest': '썸네일 매니페스트',
 	'clip-manifest': '녹화 매니페스트',
 	thumb: '썸네일 파일',
-	clip: '녹화 파일'
+	clip: '녹화 파일',
+	still: '녹화에서 만든 그림'
 };
 
 const exceptionsPath = join(root, 'scripts/board/check-exceptions.json');
@@ -93,6 +98,8 @@ if (opts.deployed) {
 }
 const refLength = await refLengths();
 const { compareGroups } = await load('src/lib/compare/registry.ts');
+const { ownScenes, scenesOfAnother } = await load('src/lib/compare/scenes.ts');
+const elsewhere = JSON.parse(readFileSync(join(root, 'src/lib/board/elsewhere.json'), 'utf8')).pages;
 const manifest = new Set(JSON.parse(readFileSync(join(root, 'media-manifest.json'), 'utf8')));
 const roots = opts['no-media'] ? [] : mediaRoots(opts.media ?? []);
 
@@ -146,35 +153,48 @@ for (const { kind, entry } of projects) {
 	out(`${id} (${kind}) — 시안 ${studies.length}편, 요소 ${boardElements.length}개`);
 	const onBoard = new Set(studies.map((s) => s.slug));
 	for (const slug of routes) if (!onBoard.has(slug)) miss(id, slug, 'directions', `라우트(src/routes/${kind}/${id}/${slug}/)는 있는데 목록(directions)에 없어 보드에 서지 않는다`);
+	for (const s of studies) {
+		if (!/^\d{4}-\d\d-\d\d$/.test(s.made)) miss(id, s.slug, 'directions', `made(처음 지은 날)가 YYYY-MM-DD가 아니다: '${s.made}'`);
+		if (s.basis && !onBoard.has(s.basis)) miss(id, s.slug, 'directions', `basis(바탕이 된 시안) '${s.basis}'가 목록에 없다`);
+	}
+	if (bp.settled && !onBoard.has(bp.settled.slug)) out(`  정한 시안 '${bp.settled.slug}'(src/lib/board/projects/${id}.ts)가 목록에 없다`);
+	for (const at of Object.keys(elsewhere).filter((a) => a.startsWith(`${kind}/${id}/`))) {
+		const slug = at.split('/')[2];
+		if (routes.includes(slug)) notes.push(`${id} ${slug}: 라우트가 들어왔다 — src/lib/board/elsewhere.json에서 이 줄을 지운다`);
+		else notes.push(`${id} ${slug}: 쪽이 이 리포에 아직 없다(다른 가지가 미리보기에 올린 것, src/lib/board/elsewhere.json)`);
+	}
 
 	const elementsOf = (slug) => boardElements.filter((e) => e.study === slug);
 	const { styles, studyStyle, themes } = bp.sorting;
 	const themeIds = new Set(themes.map((t) => t.id));
 	const familyIds = new Set(styles.map((f) => f.id));
-	let carded;
+	let told;
 	if (bp.tabs.compare) {
 		const groups = compareGroups[id];
 		if (!groups) out(`  비교 탭이 켜져 있는데 src/lib/compare/registry.ts에 이 프로젝트의 목록이 없다`);
-		carded = new Set((groups ?? []).flatMap((g) => g.items.map((c) => c.slug)));
+		told = new Set((groups ?? []).flatMap((g) => g.items.map((c) => c.slug)));
 	}
 
 	// Media folders of this project in the media roots; a folder no root has cannot be checked.
 	const mediaDir = (sub) => {
 		const rel = join(kind, id, sub, 'media');
-		const where = roots.filter((r) => isDir(join(r.dir, rel)));
-		for (const r of where) holding.add(r);
-		return where.length ? new Set(where.flatMap((r) => filesIn(join(r.dir, rel)))) : undefined;
+		for (const r of roots) if (isDir(join(r.dir, rel))) holding.add(r);
+		return newestIn(roots, rel);
 	};
 	const thumbFiles = mediaDir('board');
 	const clipFiles = mediaDir('k');
 	for (const c of ['directions', 'elements', 'length', 'style', 'compare', 'thumb-manifest', 'clip-manifest']) ran.get(id).add(c);
 	if (thumbFiles) ran.get(id).add('thumb');
-	if (clipFiles) ran.get(id).add('clip');
+	if (clipFiles) for (const c of ['clip', 'still']) ran.get(id).add(c);
 
 	for (const s of studies) {
 		const slug = s.slug;
 		const els = elementsOf(slug);
-		if (bp.tabs.elements) {
+		// A revision whose scenes are given apart has no elements of its own: those of the version it follows stand for it.
+		const same = Object.hasOwn(scenesOfAnother, slug) ? scenesOfAnother[slug] : undefined;
+		if (same && !(onBoard.has(same) && refLength[same])) miss(id, slug, 'elements', `src/lib/compare/scenes.ts가 장면을 빌려 오는 시안 '${same}'이 목록이나 lengths.ts에 없다`);
+		const apart = !els.length && !!s.revises && (!!same || Object.hasOwn(ownScenes, slug));
+		if (bp.tabs.elements && !apart) {
 			if (!els.length) miss(id, slug, 'elements', '카탈로그에 요소가 없다');
 			const offTheme = els.filter((e) => !themeIds.has(e.topic));
 			if (offTheme.length) miss(id, slug, 'elements', `주제 거르개에 없는 topic: ${offTheme.map((e) => `${e.handle} '${e.topic}'`).join(', ')}`);
@@ -190,7 +210,7 @@ for (const { kind, entry } of projects) {
 			if (!fam) miss(id, slug, 'style', '스타일 계열(studyStyle)이 없다');
 			else if (!familyIds.has(fam)) miss(id, slug, 'style', `계열 '${fam}'이 스타일 목록에 없다`);
 		}
-		if (carded && !carded.has(slug)) miss(id, slug, 'compare', '비교 목록에 카드가 없다');
+		if (told && !told.has(slug) && !(s.revises && s.nameKo.split(' — ')[1]?.trim())) miss(id, slug, 'compare', 'concepts.ts에 항목이 없다(수정판은 목록의 nameKo에 「 — 바뀐 점」 한 줄이면 된다)');
 
 		// media-manifest.json: the files the workspace machine has, listed by the registration.
 		const thumbNames = bp.tabs.elements ? els.flatMap((e) => [`${slug}-${e.n}.webp`, `${slug}-${e.n}-phone.webp`]) : [];
@@ -208,6 +228,8 @@ for (const { kind, entry } of projects) {
 		if (clipFiles) {
 			const absent = clipNames.filter((n) => !clipFiles.has(n));
 			if (absent.length) miss(id, slug, 'clip', `매체 자리에 없다: ${absent.join(' ')}`);
+			const stale = staleStills(clipFiles, slug);
+			if (stale.length) miss(id, slug, 'still', `없거나 녹화보다 오래됐다: ${stale.join(' ')} — node scripts/board/stills.mjs ${id}`);
 		}
 	}
 

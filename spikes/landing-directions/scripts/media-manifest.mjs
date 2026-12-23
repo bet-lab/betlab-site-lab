@@ -38,6 +38,10 @@ function walk(dir, url) {
 // effects' recordings, which the build follows) stays listed.
 const UNLISTED = /^\/[a-z0-9-]+\/[a-z0-9-]+\/(specs|refs-audience)$|^\/sites\/(dartwork|gr-cnu)\/refs$/;
 
+// The pictures made from a study's recording (scripts/board/stills.mjs) are left off too: the recording and its
+// poster stand for them on the list, and the board asks for them only in the browser.
+const DERIVED = /\/k\/media\/[^/]+\.(thumb|strip|strip-wide)\.jpg$/;
+
 // Every folder named `media` under static/, at any depth (static/sites/<project>/<dir>/media, …).
 // A media folder's own subfolders belong to it and are not searched for further media folders.
 function mediaDirs(dir, url) {
@@ -54,7 +58,7 @@ function mediaDirs(dir, url) {
 }
 
 const files = [];
-for (const [dir, url] of mediaDirs(staticDir, '')) if (existsSync(dir)) files.push(...walk(dir, url));
+for (const [dir, url] of mediaDirs(staticDir, '')) if (existsSync(dir)) files.push(...walk(dir, url).filter((f) => !DERIVED.test(f)));
 files.sort();
 const text = JSON.stringify(files, null, '\t') + '\n';
 
