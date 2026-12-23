@@ -39,9 +39,9 @@ pnpm board:add <p> <slug> --label E4 --title '<이름>' --name '<영어 이름>'
 2. **요소** — betlab `src/lib/board/catalog/`, dartwork `src/lib/dartwork/catalog/`, gr-cnu `src/lib/gr-cnu/catalog/`의 파일에 장면마다 하나(형식은 `src/lib/board/types.ts`). 새 회차는 새 파일로 두면 저절로 읽힌다. `n`은 1부터, 한 번 매긴 번호는 바꾸지 않는다. `topic`은 그 프로젝트의 주제 거르개에 있는 것으로.
    위치(`at` · `span` · `phoneAt` · `phoneSpan`)는 1440×900 창과 390×844 창의 화면 높이 단위다. `lengths.mjs --outline`이 페이지의 구역을 화면 단위로 보여 준다.
    `span`이 있는 요소가 비교 탭의 장면이 된다. 늘 화면에 있는 것(머리줄 · 계기)과 다른 장면 안의 부품에만 `span`을 비운다.
-   수정판은 바뀐 것만 요소로 적고, 나머지 장면은 `src/lib/compare/scenes.ts`의 `scenesOfAnother`에 앞 판의 이름을 적어 이어받는다(앞에 새 장면이 들어가 뒤로 밀렸으면 `later`에 밀린 화면 수). 새로 고를 부품이 없으면 요소 · 길이 · 스타일(2–4)은 비운다(길이는 앞 판과 다르거나, 앞 판의 줄에 `desktopWhen`이 있으면 적는다). 요소도 이어받은 장면도 아닌 것이 길게 이어지거나(1.5화면을 넘으면 10의 검사가 알려 준다), 이어받은 장면이 지금 쪽과 다르면 `ownScenes`에 그 장면의 이름과 자리를 적는다. 요소인 장면이 하나도 없는 수정판은 거기에 모든 장면과 길이를 적는다.
-3. **길이** — `src/lib/board-v6/lengths.ts`에 한 줄. `node scripts/board/lengths.mjs <p> <slug> <주소>`가 그 줄을 낸다. 길이는 끝까지 스크롤한 거리(문서 높이 − 한 화면)이고, 문서 높이가 아니다.
-   모든 프로젝트의 시안 이름이 한 목록에 있으니 이름이 겹치지 않게 한다(겹치면 `board:add`가 받지 않는다). 데스크톱 구성이 시안 자신의 미디어 쿼리에 달린 시안은 `desktopWhen`을 둔다.
+   수정판은 바뀐 것만 요소로 적고, 나머지 장면은 `src/lib/compare/scenes.ts`의 `scenesOfAnother`에 앞 판의 이름을 적어 이어받는다(앞에 새 장면이 들어가 뒤로 밀렸으면 `later`에 밀린 화면 수). 새로 고를 부품이 없으면 요소와 스타일(2 · 4)은 비운다. 요소도 이어받은 장면도 아닌 것이 길게 이어지거나(1.5화면을 넘으면 10의 검사가 알려 준다), 이어받은 장면이 지금 쪽과 다르면 `ownScenes`에 그 장면의 이름과 자리를 적는다. 요소인 장면이 하나도 없는 수정판은 거기에 모든 장면을 적는다.
+3. **길이** — `src/lib/board-v6/lengths.ts`에 시안마다 한 줄. `node scripts/board/lengths.mjs <p> <slug> <주소>`가 그 줄을 낸다. 길이는 끝까지 스크롤한 거리(문서 높이 − 한 화면)이고, 문서 높이가 아니다.
+   모든 프로젝트의 시안 이름이 한 목록에 있으니 이름이 겹치지 않게 한다(겹치면 `board:add`가 받지 않는다). 데스크톱 구성이 시안 자신의 미디어 쿼리에 달린 시안은 `desktopWhen`을 둔다. 그 시안에서 나온 판은 적지 않아도 같은 쿼리로 읽고, 이제 그런 쿼리가 없는 판에만 `desktopWhen: ''`를 적는다.
 4. **스타일** — betlab `src/lib/board/styles.ts`의 `studyStyle`에 한 줄. 새 디자인 언어면 `styleFamilies`에 계열을 더한다(`StyleId`, 표지 요소 `cover`).
    dartwork와 gr-cnu는 `styles.ts`가 맨 처음 시안의 이름으로 계열을 잇는다(수정판은 원본, `basis`가 있으면 그 시안) — 새 원본 시안은 `styleFamilies`에 계열을 더한다.
 5. **이야기** — 시안 탭과 비교 탭의 이름과 설명이 읽는다. betlab은 `src/lib/compare/concepts.ts`에 한 항목(손으로 쓴다). 흐름(`flow`) 문장은 화면이 실제로 하는 일과 맞춘다. 2의 자리가 없는 시안은 비교 탭이 이 문장을 장면 목록으로 보인다. 1의 `nameKo`에 바뀐 점을 적은 수정판은 항목이 없어도 된다.

@@ -22,10 +22,9 @@ const LISTS = {
 /**
  * The app's lists and tools in a folder of their own, with the pages of studies that are on no board, and no preview but
  * `preview/`. On its boards are a few studies of the tests, so that nothing here hangs on what the real boards hold today:
- * in betlab `zz-one`, whose two elements fill its page, and `zz-one-v2`, which is as long and goes through its scenes (both
- * of a round later than any other, at the top of a list that grows there); in dartwork `zz-two`, whose page has a query of
- * its own for its desktop layout, and `zz-other`, which goes through the scenes of that; in gr-cnu `zz-first`, of the first
- * round, at the top of a list that grows at its end.
+ * in betlab `zz-one`, whose two elements fill its page, and `zz-one-v2`, which goes through its scenes and was never measured
+ * (both of a round later than any other, at the top of a list that grows there); in dartwork `zz-two` and `zz-other`, which
+ * goes through the scenes of that; in gr-cnu `zz-first`, of the first round, at the top of a list that grows at its end.
  */
 function copy(t, ...pages) {
 	const dir = folder(t);
@@ -40,7 +39,7 @@ function copy(t, ...pages) {
 	line(LISTS.dartwork, 'directions', "{ slug: 'zz-two', round: 2, made: '2026-01-02', label: 'Z2', name: 'Two', nameKo: '둘 — 시험으로 지은 판' }");
 	line(LISTS.gr, 'directions', "{ slug: 'zz-first', round: 1, made: '2026-01-02', label: 'Z4', name: 'First', nameKo: '첫 판 — 시험으로 지은 판' }");
 	line(LISTS.lengths, 'refLength', "'zz-one': { desk: 4, phone: 5 }");
-	line(LISTS.lengths, 'refLength', "'zz-two': { desk: 3, phone: 3, desktopWhen: '(min-width: 900px)' }");
+	line(LISTS.lengths, 'refLength', "'zz-two': { desk: 3, phone: 3 }");
 	line(LISTS.scenes, 'scenesOfAnother', "'zz-one-v2': { of: 'zz-one' }");
 	line(LISTS.scenes, 'scenesOfAnother', "'zz-other': { of: 'zz-two' }");
 	line(LISTS.styles, 'studyStyle', "'zz-one': 'footage'");
@@ -99,7 +98,8 @@ function gained(was, now) {
 	const more = now.split('\n').filter((l) => !(had.get(l) > 0 && had.set(l, had.get(l) - 1)));
 	return { more, lost: [...had.values()].reduce((n, v) => n + v, 0) };
 }
-const leftOf = (said) => said.out.slice(said.out.indexOf('남은 일')).split('\n').filter((l) => l.startsWith('  - '));
+/** What is left to do, by name. */
+const leftOf = (said) => [...said.out.slice(said.out.indexOf('남은 일')).matchAll(/^ {2}- ([^:]+):/gm)].map((m) => m[1]);
 const slugsOf = (text) => [...text.matchAll(/slug: '([^']+)'/g)].map((m) => m[1]);
 /** What a new study is called with. */
 const words = (label) => ['--label', label, '--title', '시험 시안', '--name', 'Trial', '--what', '시험으로 지은 판'];
@@ -107,7 +107,6 @@ const words = (label) => ['--label', label, '--title', '시험 시안', '--name'
 // (each on a copy of its own, so at the same time)
 describe('board:add', { concurrency: true }, () => {
 	test('수정판은 명령 하나로 목록과 장면에 선다: 앞 판에서 물려받고, 다른 줄은 그대로다', async (t) => {
-		// (the version before it has no length of its own: it is as long as the first)
 		const { read, add, onBoard } = copy(t, 'betlab/zz-one-v3', 'betlab/zz-one-v4');
 		const was = Object.fromEntries(Object.values(LISTS).map((f) => [f, read(f)]));
 		const said = await add('betlab', 'zz-one-v3', '--what', "끝 장면의 문을 ‘다섯 줄’로, it’s 'thin' \\ 얇게");
@@ -126,15 +125,13 @@ describe('board:add', { concurrency: true }, () => {
 		assert.deepEqual(scenes, ["\t'zz-one-v3': { of: 'zz-one-v2' },"]);
 		assert.equal(read(LISTS.styles), was[LISTS.styles], 'no elements of its own: no style line');
 
-		// The board the pages build has it, its scenes are those of the first, and the check of HUB.md misses nothing but its recording.
+		// The board the pages build has it, its scenes are those of the first, and what the address is for is left.
 		const { study, scenes: shown } = await onBoard('zz-one-v3');
 		assert.equal(study.label, 'Z1 v3');
 		assert.ok(study.nameKo.endsWith("it’s 'thin' \\ 얇게"));
 		assert.deepEqual(shown.map((s) => [s.title, s.at]), [['zz-one 1', 0], ['zz-one 2', 0.75]]);
-		const left = leftOf(said);
-		assert.equal(left.length, 2, said.out);
-		assert.match(left[0], /^ {2}- 녹화 매니페스트:/);
-		assert.match(left[1], /^ {2}- 회차 기록:/);
+		const left = ['길이', '녹화 매니페스트', '회차 기록'];
+		assert.deepEqual(leftOf(said), left, said.out);
 		assert.match(said.out, /--only sites\/betlab\/zz-one-v3 --only sites\/betlab\/board --only sites\/betlab\/k\n/);
 
 		// Called again: nothing twice.
@@ -151,16 +148,16 @@ describe('board:add', { concurrency: true }, () => {
 
 		// And the one after that, however many there are between it and the page that was measured.
 		const next = await add('betlab', 'zz-one-v4', '--what', '또 고친 판', '--style', 'footage');
-		assert.equal(leftOf(next).length, 2, next.out + next.err);
+		assert.deepEqual(leftOf(next), left, next.out + next.err);
 		assert.equal((await onBoard('zz-one-v4')).scenes.length, 2);
 		assert.match(next.out, /스타일 +자기 요소가 없는 수정판에는 적지 않는다/);
 		assert.equal(read(LISTS.styles), was[LISTS.styles]);
 	});
 
 	test('제 요소가 쪽을 채우지 못하는 수정판은 앞 판의 장면을 잇고, 계열은 줄이 있는 판까지 거슬러 찾는다', async (t) => {
-		const { dir, line, add, read, onBoard } = copy(t, 'betlab/zz-one-v3', 'betlab/zz-one-v4', 'betlab/zz-one-v5');
+		const { dir, line, add, read, onBoard } = copy(t, ...[3, 4, 5, 6, 7].map((n) => `betlab/zz-one-v${n}`), 'betlab/zz-far');
 		// (the first a header: always on screen, so with no stretch of the page)
-		elements(dir, 'zz-more', { study: 'zz-one-v3', n: 1, at: 0 }, { study: 'zz-one-v4', n: 1, at: 0, span: [0, 4] }, { study: 'zz-one-v5', n: 1, at: 0, span: [0, 1] });
+		elements(dir, 'zz-more', { study: 'zz-one-v3', n: 1, at: 0 }, ...[[4, 4], [5, 1], [7, 1]].map(([v, end]) => ({ study: `zz-one-v${v}`, n: 1, at: 0, span: [0, end] })));
 		for (const slug of ['zz-one-v4', 'zz-one-v5']) line(LISTS.lengths, 'refLength', `'${slug}': { desk: 4, phone: 5 }`);
 		const said = await add('betlab', 'zz-one-v3', '--what', '머리줄을 고쳤다');
 		assert.equal(said.code, 0, said.err);
@@ -178,10 +175,16 @@ describe('board:add', { concurrency: true }, () => {
 		const part = await add('betlab', 'zz-one-v5', '--what', '첫 장면만');
 		assert.equal(part.code, 0, part.err);
 		assert.match(read(LISTS.scenes), /'zz-one-v5': \{ of: 'zz-one-v4' \}/);
+		// One after a version that was built on a study of another family is of that family.
+		line(LISTS.betlab, 'directions', "{ slug: 'zz-far', round: 98, made: '2026-01-02', label: 'Z9', name: 'Far', nameKo: '먼 것 — 시험으로 지은 판' }");
+		line(LISTS.styles, 'studyStyle', "'zz-far': 'strata'");
+		for (const [slug, ...more] of [['zz-one-v6', '--basis', 'zz-far'], ['zz-one-v7']]) assert.equal((await add('betlab', slug, '--what', '시험', ...more)).code, 0);
+		assert.doesNotMatch(read(LISTS.styles), /'zz-one-v6'/);
+		assert.match(read(LISTS.styles), /'zz-one-v7': 'strata'/);
 	});
 
-	test('--later는 쪽의 길이를 알 때만 받고, 적힌 자리가 쪽의 끝을 넘거나 데스크톱 쿼리가 빠지면 남은 일로 알린다', async (t) => {
-		const { dir, read, line, add } = copy(t, 'betlab/zz-one-v3', 'dartwork/zz-two-v2');
+	test('--later는 적을 때만 쪽의 길이를 묻고, 적힌 자리가 쪽의 끝을 넘으면 남은 일로 알린다', async (t) => {
+		const { dir, read, line, add } = copy(t, 'betlab/zz-one-v3', 'betlab/zz-one-v4');
 		const was = Object.values(LISTS).map(read);
 		const blind = await add('betlab', 'zz-one-v3', '--what', '시험', '--later', '1');
 		assert.equal(blind.code, 1, blind.out);
@@ -195,30 +198,23 @@ describe('board:add', { concurrency: true }, () => {
 		assert.equal(told.code, 0, told.err);
 		assert.match(read(LISTS.scenes), /'zz-one-v3': \{ of: 'zz-one-v2', later: 1 \}/);
 		assert.doesNotMatch(told.out, /넘는다/);
-		// Told another now, it stays; written past the end of the page by hand, that is left to do.
-		assert.match((await add('betlab', 'zz-one-v3', '--later', '2')).out, /장면 +--later: 적혀 있는 것과 다르다/);
+		// Told another now, it stays, measured (as this one) or not (the one before it); written past the end of the page by
+		// hand, that is left to do.
+		for (const slug of ['zz-one-v2', 'zz-one-v3']) assert.match((await add('betlab', slug, '--later', '2')).out, /장면 +--later: 적혀 있는 것과 다르다/);
 		put(dir, LISTS.scenes, read(LISTS.scenes).replace("{ of: 'zz-one-v2', later: 1 }", "{ of: 'zz-one-v2', later: 500 }"));
 		assert.match((await add('betlab', 'zz-one-v3')).out, /- 요소: .*later\(500화면\)가 쪽의 끝\(5화면\)을 넘는다/);
-		// The page before it tells its desktop layout by a query of its own: this one has to as well.
-		const asked = await add('dartwork', 'zz-two-v2', '--what', '시험');
-		assert.equal(asked.code, 0, asked.err);
-		assert.match(asked.out, /- 길이: .*desktopWhen/);
-	});
-
-	test('장면을 따로 적은 수정판은 길이를 제 줄에 적는다', { skip: fs.existsSync(chromium.executablePath()) ? false : 'no browser here' }, async (t) => {
-		const { read, line, add, onBoard } = copy(t, 'betlab/zz-one-v3');
-		const base = await pages(t, { '/sites/betlab/zz-one-v3/': [4, 5] });
-		line(LISTS.scenes, 'ownScenes', "'zz-one-v3': { scenes: [['하나', 1], ['둘', 3]] }");
-		const said = await add('betlab', 'zz-one-v3', base, '--what', '시험', '--later', '1', '--out', path.join(folder(t), 'media'));
-		assert.match(read(LISTS.lengths), /'zz-one-v3': \{ desk: 4, phone: 5 \}/, said.out + said.err);
-		assert.match(said.out, /장면 +--later: 장면을 따로 적은 판이라 쓰지 않는다/);
-		assert.doesNotMatch(read(LISTS.scenes), /'zz-one-v3': \{ of:/);
-		assert.deepEqual((await onBoard('zz-one-v3')).scenes.map((s) => s.at), [0.25, 0.75]);
+		// Of no use to one whose scenes are written apart, which has to be measured like any other.
+		line(LISTS.scenes, 'ownScenes', "'zz-one-v4': { scenes: [['하나', 1], ['둘', 3]] }");
+		const apart = await add('betlab', 'zz-one-v4', '--what', '시험', '--later', '1');
+		assert.equal(apart.code, 0, apart.err);
+		assert.match(apart.out, /장면 +--later: 장면을 따로 적은 판이라 쓰지 않는다/);
+		assert.doesNotMatch(read(LISTS.scenes), /'zz-one-v4': \{ of:/);
+		assert.equal(leftOf(apart)[0], '길이', apart.out);
 	});
 
 	test('바탕이 다른 시안, 밀린 장면, 날과 이름을 적을 수 있고, git에 들어온 날을 안다', async (t) => {
 		const { dir, read, line, add } = copy(t, 'dartwork/zz-two-v2', 'dartwork/zz-two-v3');
-		line(LISTS.lengths, 'refLength', "'zz-two-v2': { desk: 4, phone: 4, desktopWhen: '(min-width: 900px)' }");
+		line(LISTS.lengths, 'refLength', "'zz-two-v2': { desk: 4, phone: 4 }");
 		const day = '2026-02-03T09:00:00+0900';
 		const git = (...a) =>
 			execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], {
@@ -271,24 +267,25 @@ describe('board:add', { concurrency: true }, () => {
 		assert.equal(slugsOf(read(LISTS.gr)).at(-1), 'zz-late');
 	});
 
-	test('길이는 재어 적는다: 앞 판과 같으면 적지 않고, 새 시안은 바탕이 된 시안과 견주지 않는다', { skip: fs.existsSync(chromium.executablePath()) ? false : 'no browser here' }, async (t) => {
-		const { dir, read, add } = copy(t, 'betlab/zz-one-v3', 'betlab/zz-one-v4', 'betlab/zz-new', 'dartwork/zz-two-v2');
+	test('길이는 시안마다 재어 적고, 앞 판과 다르면 그렇다고 말한다', { skip: fs.existsSync(chromium.executablePath()) ? false : 'no browser here' }, async (t) => {
+		const { dir, read, line, add, onBoard } = copy(t, 'betlab/zz-one-v3', 'betlab/zz-one-v4', 'betlab/zz-one-v5', 'betlab/zz-new');
 		const base = await pages(t, {
 			'/sites/betlab/zz-one-v3/': [4, 5],
 			'/sites/betlab/zz-one-v4/': [5, 6],
-			'/sites/betlab/zz-new/': [4, 5],
-			'/sites/dartwork/zz-two-v2/': [3, 3]
+			'/sites/betlab/zz-one-v5/': [8, 9],
+			'/sites/betlab/zz-new/': [2, 3]
 		});
 		// (recorded already: only the length is taken)
-		for (const slug of ['betlab/k/media/zz-one-v3', 'betlab/k/media/zz-one-v4', 'betlab/k/media/zz-new', 'dartwork/k/media/zz-two-v2'])
-			for (const f of ['.mp4', '.jpg', '.thumb.jpg', '.strip.jpg', '.strip-wide.jpg']) put(dir, `static/sites/${slug}${f}`, 'x');
+		for (const slug of ['zz-one-v3', 'zz-one-v4', 'zz-one-v5', 'zz-new'])
+			for (const f of ['.mp4', '.jpg', '.thumb.jpg', '.strip.jpg', '.strip-wide.jpg']) put(dir, `static/sites/betlab/k/media/${slug}${f}`, 'x');
 		const told = (said, slug) => {
 			assert.equal(said.code, 0, said.err);
-			return [said.out.match(/^ {2}길이 .*$/m)?.[0], read(LISTS.lengths).match(new RegExp(`^\\t'${slug}': .*$`, 'm'))?.[0]];
+			return read(LISTS.lengths).match(new RegExp(`^\\t'${slug}': (.*),$`, 'm'))?.[1];
 		};
-		const [said, row] = told(await add('betlab', 'zz-one-v3', base, '--what', '시험'), 'zz-one-v3');
-		assert.match(said, /앞 판\(Z1 v2\)과 같다 \(4 · 5화면\)/);
-		assert.equal(row, undefined);
+		const alike = await add('betlab', 'zz-one-v3', base, '--what', '시험');
+		assert.equal(told(alike, 'zz-one-v3'), '{ desk: 4, phone: 5 }');
+		assert.doesNotMatch(alike.out, /앞 판/);
+		assert.deepEqual(leftOf(alike), ['회차 기록'], alike.out);
 		// Scenes said to begin past the end of its page: nothing is written.
 		const was = Object.values(LISTS).map(read);
 		const past = await add('betlab', 'zz-one-v4', base, '--what', '시험', '--later', '500');
@@ -297,20 +294,23 @@ describe('board:add', { concurrency: true }, () => {
 		assert.deepEqual(Object.values(LISTS).map(read), was);
 		// Longer than the one before it, and nothing said of a new scene: its own length, and a word on what may be missing.
 		const more = await add('betlab', 'zz-one-v4', base, '--what', '시험', '--basis', 'zz-one-v2');
-		assert.equal(told(more, 'zz-one-v4')[1], "\t'zz-one-v4': { desk: 5, phone: 6 },");
+		assert.equal(told(more, 'zz-one-v4'), '{ desk: 5, phone: 6 }');
 		assert.match(more.out, /앞 판\(Z1 v2\)은 4화면이다/);
+		// One whose scenes are written apart, and a new study, are no other's page: nothing to compare with.
+		line(LISTS.scenes, 'ownScenes', "'zz-one-v5': { scenes: [['하나', 2], ['둘', 6]] }");
+		const apart = await add('betlab', 'zz-one-v5', base, '--what', '시험');
+		assert.equal(told(apart, 'zz-one-v5'), '{ desk: 8, phone: 9 }');
+		assert.doesNotMatch(apart.out, /앞 판/);
+		assert.deepEqual((await onBoard('zz-one-v5')).scenes.map((s) => s.at), [0.25, 0.75]);
 		const fresh = await add('betlab', 'zz-new', base, '--basis', 'zz-one', ...words('ZB'));
 		assert.match(fresh.out, /betlab zz-new, 바탕 Z1\n/);
-		assert.equal(told(fresh, 'zz-new')[1], "\t'zz-new': { desk: 4, phone: 5 },");
+		assert.equal(told(fresh, 'zz-new'), '{ desk: 2, phone: 3 }');
 		assert.doesNotMatch(fresh.out, /앞 판/);
 		assert.doesNotMatch(read(LISTS.scenes), /zz-new/);
 		const keys = [...read(LISTS.lengths).matchAll(/^\t'?([\w-]+)'?: \{ desk/gm)].map((m) => m[1]);
 		const ours = new Set(slugsOf(read(LISTS.betlab)));
 		assert.equal(keys.findLast((s) => ours.has(s)), 'zz-new', 'where those of its project end');
 		assert.ok(ours.has(keys[keys.indexOf('zz-new') - 1]));
-		// As long as the one before it, whose page has a query of its own for its desktop layout: that goes with it.
-		const asked = await add('dartwork', 'zz-two-v2', base, '--what', '시험');
-		assert.equal(told(asked, 'zz-two-v2')[1], "\t'zz-two-v2': { desk: 3, phone: 3, desktopWhen: '(min-width: 900px)' },");
 	});
 
 	test('매체 목록에는 그 시안의 줄만 더한다', async (t) => {

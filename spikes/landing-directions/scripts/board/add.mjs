@@ -7,8 +7,7 @@
 //   목록      its line in the project's directions list. A version takes its round, label and names from the one before
 //            it, and goes under it; `made` is the day its page came into git, or today.
 //   스타일    its style family: --style, or for a study with elements of its own that of the study it comes from
-//   길이      its scroll length in lengths.ts, measured at the address: for a study with elements of its own, or a version
-//            whose page is not as long as that of the one it goes through (or tells its desktop layout by a query of its own)
+//   길이      its scroll length in lengths.ts, measured at the address
 //   장면      the version whose scenes its page goes through, in compare/scenes.ts, when its own elements do not fill it
 //   썸네일    of its elements, and its 녹화 with the pictures made from it (thumbs.mjs, kclip.mjs), taken at the address
 //   매체 목록  its own media in static/, and those thumbnails and that recording wherever this machine has them, added to
@@ -38,12 +37,9 @@ const usage = `pnpm board:add <project> <slug> --what '<한 줄>' [<preview addr
 const LENGTHS = 'src/lib/board-v6/lengths.ts';
 const SCENES = 'src/lib/compare/scenes.ts';
 const STYLES = 'src/lib/board/styles.ts';
-/** Two lengths closer than this are the same page (a word that breaks elsewhere, a font a little later). */
-const SAME = 0.05;
 /** A stretch of a page this long with no scene is one the 비교 tab has nothing to say about (board-check.mjs). */
 const BARE = 1.5;
 
-const versionOf = (slug) => Number(slug.match(/-v(\d+)$/)?.[1] ?? 1);
 const objectOf = (fields) => `{ ${Object.entries(fields).map(([k, v]) => `${k}: ${typeof v === 'number' ? v : quoted(v)}`).join(', ')} }`;
 const node = (...args) => spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'inherit', 'inherit'] }).status === 0;
 
@@ -113,7 +109,7 @@ run(async () => {
 	/** A project's own file, or betlab's (its lists were there before there were projects). */
 	const own = (name, betlab) => (existsSync(join(root, `src/lib/${id}/${name}`)) ? `src/lib/${id}/${name}` : betlab);
 	const listFile = own('directions.ts', 'src/lib/directions.ts');
-	const [{ directions }, { elements }, { originalOf }, { refLength }, { lengthOf, ownScenes, scenesOfAnother }] = await Promise.all(
+	const [{ directions }, { elements }, { madeFrom, originalOf, versionBefore, versionOf }, { refLength }, { lengthOf, ownScenes, scenesOfAnother }] = await Promise.all(
 		[listFile, own('catalog.ts', 'src/lib/board/catalog.ts'), 'src/lib/board/lineage.ts', LENGTHS, SCENES].map(load)
 	);
 
@@ -136,12 +132,7 @@ run(async () => {
 	const listedAs = (s) => directions.find((d) => d.slug === s);
 	/** Where its line goes in a list of every project's studies: with its other versions, else with its project's. */
 	const beside = [(s) => originalOf(s) === originalOf(slug), listedAs];
-	const versionBefore = (s) =>
-		directions
-			.filter((d) => originalOf(d.slug) === originalOf(s) && versionOf(d.slug) < versionOf(s))
-			.sort((a, b) => versionOf(a.slug) - versionOf(b.slug))
-			.at(-1);
-	const before = versionBefore(slug);
+	const before = versionBefore(directions, slug);
 	const listed = listedAs(slug);
 	if (values.basis && !listedAs(values.basis)) throw new Error(`바탕이 된 시안 '${values.basis}'가 ${listFile}에 없다`);
 	const basis = listed ? listed.basis : values.basis;
@@ -164,13 +155,10 @@ run(async () => {
 	if (values.style && id !== 'betlab') throw new Error(`--style은 betlab에만 쓴다: ${id}의 계열은 바탕이 된 시안을 따른다`);
 	if (values.style && !styles.some((s) => s.id === values.style)) throw new Error(`스타일 계열 '${values.style}'가 없다: ${styles.map((s) => s.id).join(', ')}`);
 	/** A study's family: its own line, else (a version with no elements has none) that of the one it comes from. */
-	const familyOf = (s) => s && (studyStyle[s] ?? familyOf(listedAs(s)?.basis ?? versionBefore(s)?.slug));
+	const familyOf = (s) => s && (studyStyle[s] ?? familyOf(madeFrom(directions, s)?.slug));
 	const url = address && studyUrl(address, kind, id, slug);
 	const answer = url && (await answerOf(url));
 	if (url && answer !== 200) throw new Error(`${url} → ${answer}: 이 시안을 지은 빌드를 내보내는 주소를 준다`);
-	/** The page it goes through (only a version's does: a new study's is its own, whatever it was built on), and the length line that stands for that one. */
-	const through = listedAs(scenesOfAnother[slug]?.of ?? (before && from?.slug));
-	const lineOf = (s) => refLength[s] ?? (scenesOfAnother[s] && lineOf(scenesOfAnother[s].of));
 	let entry;
 	if (!listed) {
 		const label = line('label') ?? (before && `${before.label.replace(/ v\d+$/, '')} v${versionOf(slug)}`);
@@ -181,10 +169,13 @@ run(async () => {
 		if (directions.some((d) => d.label === label)) throw new Error(`이름표 '${label}'는 이미 있다: --label로 다른 것을`);
 		entry = { slug, round, made, ...(basis && basis !== before?.slug ? { basis } : {}), label, name, nameKo: `${title} — ${what}`, ...(before?.primary ? { primary: before.primary } : {}) };
 	}
-	const measured = url && !refLength[slug] && !ownScenes[slug]?.length ? await lengthAt(url) : undefined;
-	const long = ownScenes[slug]?.length ?? (refLength[slug] ?? measured)?.desk;
-	if (later && !long) throw new Error('--later는 시안의 주소와 함께 준다: 밀린 장면의 자리는 쪽의 길이를 알아야 정해진다');
-	if (later >= long) throw new Error(`--later는 밀린 화면 수다: '${values.later}' (이 쪽은 끝까지 ${long}화면이다)`);
+	const measured = url && !refLength[slug] ? await lengthAt(url) : undefined;
+	// (where a line says already whose scenes it has, --later only tells whether it says the same)
+	if (later && !scenesOfAnother[slug] && !ownScenes[slug]) {
+		const long = (refLength[slug] ?? measured)?.desk;
+		if (!long) throw new Error('--later는 시안의 주소와 함께 준다: 밀린 장면의 자리는 쪽의 길이를 알아야 정해진다');
+		if (later >= long) throw new Error(`--later는 밀린 화면 수다: '${values.later}' (이 쪽은 끝까지 ${long}화면이다)`);
+	}
 
 	// 목록
 	const origin = [before && `${before.label} 다음`, basis && basis !== before?.slug && `바탕 ${from?.label ?? basis}`].filter(Boolean);
@@ -215,18 +206,17 @@ run(async () => {
 		else if (family) say('스타일', '자기 요소가 없는 수정판에는 적지 않는다. 요소를 적은 뒤에 --style을 다시 준다');
 	}
 
-	// 길이 (none for a version as long as the page it goes through, unless that one has a query of its own for its desktop layout)
-	/** Its scenes are all written apart: it goes through no other's page, and has its length in no other's line. */
+	// 길이
+	/** Its scenes are all written apart: it goes through no other's page. */
 	const alone = !!ownScenes[slug] && !scenesOfAnother[slug];
 	if (measured) {
 		const { desk, phone } = measured;
-		const [theirs, was] = [lineOf(through?.slug), lengthOf(through?.slug)];
-		if (!parts.length && !alone && theirs && !theirs.desktopWhen && Math.abs(theirs.desk - desk) < SAME && Math.abs(theirs.phone - phone) < SAME) say('길이', `앞 판(${through.label})과 같다 (${desk} · ${phone}화면)`);
-		else {
-			put('길이', LENGTHS, 'refLength', `${quoted(slug)}: { desk: ${desk}, phone: ${phone}${theirs?.desktopWhen ? `, desktopWhen: ${quoted(theirs.desktopWhen)}` : ''} }`, beside);
-			if (!parts.length && !alone && was && !(later ?? scenesOfAnother[slug]?.later) && Math.abs(was - desk) >= 0.3)
-				say('', `앞 판(${through.label})은 ${was}화면이다. 앞에 새 장면이 들어왔으면 scenes.ts의 그 줄에 later를, 장면이 바뀌었으면 ownScenes를 적는다`);
-		}
+		put('길이', LENGTHS, 'refLength', `${quoted(slug)}: { desk: ${desk}, phone: ${phone} }`, beside);
+		// (only a version goes through another's page: a new study's is its own, whatever it was built on)
+		const through = listedAs(scenesOfAnother[slug]?.of ?? (before && from?.slug));
+		const was = through && lengthOf(through.slug);
+		if (was && !parts.length && !alone && !(later ?? scenesOfAnother[slug]?.later) && Math.abs(was - desk) >= 0.3)
+			say('', `앞 판(${through.label})은 ${was}화면이다. 앞에 새 장면이 들어왔으면 scenes.ts의 그 줄에 later를, 장면이 바뀌었으면 ownScenes를 적는다`);
 	}
 
 	// 장면 (--later says that its page goes through the other's, whatever it has of its own)
