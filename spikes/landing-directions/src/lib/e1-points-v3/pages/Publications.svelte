@@ -1,9 +1,10 @@
 <script lang="ts">
 	// Every publication of the lab's record, in three parts by kind — journal articles, conference
 	// papers, other publications — and each part by year. One choice narrows the list: the research
-	// area. Each area has a sign made of a few dots; a publication carries the signs of its areas, and
-	// the sign of the area chosen (or pointed at) takes the light down the list. The choice is written
-	// into the address as `?area=<an area's address>` (the link an area's own page uses).
+	// area. Each area has a sign made of a few dots; a publication carries the signs of its areas (and those
+	// of its keywords, see Signs), and the sign of the area chosen (or pointed at) takes the light down the
+	// list. The choice is written into the address as `?area=<an area's address>` (the link an area's own
+	// page uses).
 	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
