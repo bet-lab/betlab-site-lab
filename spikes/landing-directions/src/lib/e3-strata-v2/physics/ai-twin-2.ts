@@ -18,7 +18,7 @@ import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
-import { watch } from './sight.js';
+import { storyOf, watch } from './sight.js';
 
 /** a room: its floor (0 the ground … 3 the roof's) and its window, photograph px (x0, y0, x1, y1) */
 type Room = readonly [number, number, number, number, number];
@@ -110,15 +110,14 @@ const GO = 0.22;
 /** the still (reduced motion): the plan kept and warm in the twin, and the building with it */
 const STILL_T = 9.4;
 
-/** the loop goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
-const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
-
 export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 	const g = GEO[frame];
 	const me = claimAI(ctx.canvas);
 	const active = () => ownsAI(ctx.canvas, me);
 	let view: View | undefined;
-	let clock = CLOCKS.get(ctx.canvas) ?? 0;
+	/** the loop goes on where it was: on a turned screen, and on the page its link leads to */
+	const story = storyOf<number>(ctx.canvas, 'the digital twin');
+	let clock = story.from ?? 0;
 	const eye = watch(ctx.canvas);
 	/** the water's stir: none in the still, let in over a second when it moves */
 	let stir = 0;
@@ -229,12 +228,15 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 
 	return {
 		resize(v) {
+			const first = !view;
 			view = v;
 			back.save();
 			back.setTransform(1, 0, 0, 1, 0, 0);
 			back.clearRect(0, 0, back.canvas.width, back.canvas.height);
 			back.restore();
 			for (const p of [lit, pale, photo]) p.want(v, scaleOf(ctx.canvas, v));
+			// where its picture is at hand the water goes on as it was
+			if (first && story.from !== undefined && photo.img()) stir = 1;
 			draw(stir);
 		},
 		frame(now, dt) {
@@ -244,7 +246,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 			if (at !== 'on') clock = Math.ceil(clock / CYCLE - 1e-9) * CYCLE;
 			// (nor before its pictures are in: what they show would have begun without them)
 			if (at !== 'away' && lit.img() && pale.img() && shown()) clock += dt;
-			CLOCKS.set(ctx.canvas, clock);
+			story.keep(clock);
 			if (photo.img()) stir = Math.min(1, stir + dt);
 			draw(stir);
 		},
@@ -252,7 +254,7 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 			// the next such moment, never an earlier one
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
 			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
-			CLOCKS.set(ctx.canvas, clock);
+			story.keep(clock);
 			stir = 0;
 			draw(0);
 		}

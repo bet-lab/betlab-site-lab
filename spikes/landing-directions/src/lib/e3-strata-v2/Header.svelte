@@ -221,10 +221,12 @@
 			if (held) back?.focus();
 		};
 		const onDown = (e: PointerEvent) => {
-			if (node.contains(e.target as Node)) return;
-			// (a press on the page lets the focus go, and nothing tells of it: a change of width is not to bring it back)
-			held = null;
-			if (open) close();
+			const at = e.target as Element;
+			const mine = node.contains(at);
+			// (a press on the page, or on the bare part of the head line, lets the focus go, and nothing tells of it: a
+			// change of width is not to bring it back)
+			if (!mine || !at.closest('a, button')) held = null;
+			if (open && !mine) close();
 		};
 		// Keyboard focus that lands outside what is open closes it, so the focus never rests on
 		// something a panel covers. This looks at where the focus arrives, anywhere in the document:

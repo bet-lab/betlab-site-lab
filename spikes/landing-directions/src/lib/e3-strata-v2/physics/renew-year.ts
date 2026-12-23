@@ -24,7 +24,7 @@ import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { lay, layLit, light, rolesOf, type Lit, type Sheet } from './lit-cells.js';
-import { watch } from './sight.js';
+import { storyOf, watch } from './sight.js';
 
 const STEM = 'renew-year';
 
@@ -248,9 +248,6 @@ const makeLayer = (steps: (v: View) => Generator<void, boolean>, clear: () => vo
 	};
 };
 
-/** the year goes on where it was when the stage makes a new painter on the same canvas (another language, a turn of the screen) */
-const YEARS = new WeakMap<HTMLCanvasElement, { t: number; run: number }>();
-
 /** how far the front is on its way, 0–1, when so much of its time is gone */
 const pace = (x: number, d: 0 | 1) => {
 	const at = 4 * Math.PI * (YARD[d] - 0.25);
@@ -266,8 +263,9 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 	const canvas = ctx.canvas;
 	const me = claimAI(canvas);
 	const active = () => ownsAI(canvas, me);
-	const year = YEARS.get(canvas) ?? { t: 0, run: 0 };
-	YEARS.set(canvas, year);
+	/** the year goes on where it was: in another language, on a turned screen, and on the page its link leads to */
+	const story = storyOf<{ t: number; run: number }>(canvas, 'a year of the ground');
+	const year = { ...(story.from ?? { t: 0, run: 0 }) };
 	const eye = watch(canvas);
 	let view: View | undefined;
 	let dpr = 1;
@@ -807,10 +805,12 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 			// the year waits for its pictures
 			if (at !== 'away' && outdoors.there && (plumbing.there || waited > PATIENCE)) year.t = (year.t + dt) % CYCLE;
 			year.run += dt;
+			story.keep(year);
 			draw();
 		},
 		still() {
 			year.t = year.run = STILL_T;
+			story.keep(year);
 			resting = true;
 			again();
 		},

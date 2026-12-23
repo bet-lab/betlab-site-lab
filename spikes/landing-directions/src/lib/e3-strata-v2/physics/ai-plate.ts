@@ -10,36 +10,67 @@ export type Plate = {
 	want(view: View, dpr: number): void;
 };
 
+/** The pictures that are in, for as long as something still holds them: the page a scene's link leads to shows the same
+ *  ones, and finds them at hand. */
+const IN = new Map<string, WeakRef<HTMLImageElement>>();
+
+/** a picture by its address: `got` is told at once if it is at hand, else when it has come; `lost`, if it does not */
+export const picture = (src: string, got: (im: HTMLImageElement) => void, lost: () => void) => {
+	const near = IN.get(src)?.deref();
+	if (near) return got(near);
+	const im = new Image();
+	im.decoding = 'async';
+	im.onload = () => {
+		if (im.naturalWidth < 1) return;
+		IN.set(src, new WeakRef(im));
+		got(im);
+	};
+	im.onerror = lost;
+	im.src = src;
+};
+
 /** `<stem>-<part>-1200|2336.webp` in the wide frame, `<stem>-v-<part>-1080.webp` in the tall one, and there a larger
  *  one as well (`<stem>-v-<part>-<big>.webp`) where the photograph has it */
 export const makePlate = (frame: FrameId, stem: string, part: string, active: () => boolean, ready: () => void, big = 1080): Plate => {
 	let have: HTMLImageElement | undefined;
 	let size = 0;
 	let asked = 0;
+	const file = (px: number) => ownMedia(`${stem}${frame === 'V' ? '-v' : ''}-${part}-${px}.webp`);
+	const take = (im: HTMLImageElement, px: number) => {
+		if (!active() || px < size) return;
+		have = im;
+		size = px;
+		ready();
+	};
 	const load = (need: number, least: number) => {
 		asked = need;
-		const im = new Image();
-		im.decoding = 'async';
-		im.onload = () => {
-			if (!active() || need < size || im.naturalWidth < 1) return;
-			have = im;
-			size = need;
-			ready();
-		};
-		// the smallest file in its place, if there is none yet; the larger one is asked for again at the box's next change
-		im.onerror = () => {
-			if (asked !== need) return;
-			asked = size;
-			if (need > least && !size && active()) load(least, least);
-		};
-		im.src = ownMedia(`${stem}${frame === 'V' ? '-v' : ''}-${part}-${need}.webp`);
+		picture(
+			file(need),
+			(im) => take(im, need),
+			// the smallest file in its place, if there is none yet; the larger one is asked for again at the box's next change
+			() => {
+				if (asked !== need) return;
+				asked = size;
+				if (need > least && !size && active()) load(least, least);
+			}
+		);
 	};
 	return {
 		img: () => have,
 		want(view, dpr) {
 			if (typeof Image === 'undefined') return;
 			const least = frame === 'V' ? 1080 : 1200;
+			const most = frame === 'V' ? big : 2336;
 			const need = frame === 'V' ? (view.dw * dpr > 1250 ? big : least) : view.dw * dpr > 1320 ? 2336 : least;
+			// one that is at hand stands at once, whichever it is
+			if (!asked)
+				for (const px of [most, least]) {
+					const im = IN.get(file(px))?.deref();
+					if (!im) continue;
+					asked = px;
+					take(im, px);
+					break;
+				}
 			if (need > asked) load(need, least);
 		}
 	};

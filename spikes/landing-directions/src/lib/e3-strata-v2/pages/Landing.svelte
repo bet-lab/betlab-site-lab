@@ -242,7 +242,7 @@
 <section class="scroll" class:bare={drawn < 1} bind:this={section} style:--end={END + 1} {@attach track}>
 	<div class="pin" bind:this={pin}>
 		<!-- the opening: the whole window, then a frame on the right -->
-		<div class="open" style:--q={drawn}>
+		<div class="open" style:--q={drawn} style:--under={covering(into[0]) ? '2px' : '0px'}>
 			<Stage
 				id="open"
 				label={shown(-1) ? labelOf('open')[lang] : undefined}
@@ -263,11 +263,12 @@
 			<p>{say(t.heroLead, lang)}</p>
 		</div>
 
-		<!-- the five areas, each over the last -->
+		<!-- the five areas, each over the last; one that is covered ends a little inside the one over it, or a frame whose
+		     side falls between two px of the screen would show it there as a line -->
 		{#each topics as topic, k (topic.id)}
 			{@const q = into[k]}
 			{@const next = into[k + 1] ?? 0}
-			<div class="frame" style:clip-path={bands(q)} style:z-index={k + 2}>
+			<div class="frame" style:clip-path={covering(next) ? 'inset(2px)' : bands(q)} style:z-index={k + 2}>
 				<Stage
 					id={sceneOf[topic.id]}
 					label={shown(k) ? labelOf(sceneOf[topic.id], site.trials[sceneOf[topic.id]])[lang] : undefined}
@@ -404,7 +405,8 @@
 		inset: 0;
 		z-index: 1;
 		clip-path: inset(
-			calc(var(--q) * var(--ft)) calc(var(--q) * var(--fr)) calc(var(--q) * var(--fb)) calc(var(--q) * var(--fl)) round 0
+			calc(var(--q) * var(--ft) + var(--under)) calc(var(--q) * var(--fr) + var(--under)) calc(var(--q) * var(--fb) + var(--under))
+				calc(var(--q) * var(--fl) + var(--under)) round 0
 		);
 	}
 	.frame {

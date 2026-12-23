@@ -23,7 +23,7 @@
 import type { FrameId, MakePainter, View } from '../scenes.js';
 import { ownMedia } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
-import { watch } from './sight.js';
+import { storyOf, watch } from './sight.js';
 
 /**
  * Each frame's photograph and its camera, measured on it (px of the frame's photograph): the vanishing
@@ -293,10 +293,6 @@ const toFrame = (cam: Cam, [u, d]: W2): W2 => {
 };
 const WALK = WAYS.map((w) => smooth(w).len / PACE);
 
-/** the day's clock, kept when the stage makes this version anew on the same canvas (the phone turned, the
- * language changed) */
-const CLOCKS = new WeakMap<HTMLCanvasElement, { clock: number }>();
-
 export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 	const me = claimAI(front.canvas);
 	const cam = CAMS[frame];
@@ -305,8 +301,9 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 	const lines = WAYS.map((w) => smooth(w.map((p) => toFrame(cam, p))));
 	const paces = lines.map((L, i) => L.len / WALK[i]);
 	let view: View | undefined;
-	const st = CLOCKS.get(front.canvas) ?? { clock: 0 };
-	CLOCKS.set(front.canvas, st);
+	/** the day goes on where it was: on a turned phone, in the other language, and on the page its link leads to */
+	const story = storyOf<number>(front.canvas, 'the rooms to be used');
+	let clock = story.from ?? 0;
 	const eye = watch(front.canvas);
 	/** box px per photograph px */
 	let k = 1;
@@ -681,10 +678,11 @@ export const makeAIOccupancy: MakePainter = ({ front, frame, dpr }) => {
 			if (!view) return;
 			// the day begins when the picture is seen, not behind another scene
 			const at = eye.step(dt);
-			if (at !== 'on') st.clock = 0;
+			if (at !== 'on') clock = 0;
 			// (nor before the photograph is in: the rooms' light is made of it)
-			if (at !== 'away' && photo) st.clock = mod(st.clock + dt, PERIOD);
-			draw(st.clock);
+			if (at !== 'away' && photo) clock = mod(clock + dt, PERIOD);
+			story.keep(clock);
+			draw(clock);
 		},
 		still() {
 			draw(stillT);

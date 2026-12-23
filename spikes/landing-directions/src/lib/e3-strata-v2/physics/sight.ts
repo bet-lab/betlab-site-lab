@@ -16,6 +16,8 @@ const PLACES = [
 const COME = 3;
 /** gone for longer than this, s, it begins again */
 const GAP = 1;
+/** a page may take so long, s, to come after the one before it has stopped */
+const NEXT = 5;
 
 /** how many of its places in the window are open to it, and in how many of those it shows; nothing where that cannot be
  *  told: under the head line's open menu, or while one page turns into another (the browser then names the document
@@ -49,6 +51,27 @@ const keptOf = (canvas: HTMLCanvasElement) => {
 	const it = KEPT.get(canvas) ?? { seen: false, away: Infinity, rested: 0 };
 	KEPT.set(canvas, it);
 	return it;
+};
+
+/** Where each story last stood, by its name, and when (ms). */
+const TOLD = new Map<string, { at: unknown; when: number }>();
+const STOOD = new WeakMap<HTMLCanvasElement, unknown>();
+
+/** Where a story stands (its clock, or whatever it goes by). Kept for the canvas, so that a painter made anew on it goes on
+ *  from there; and by the story's name, so that it goes on where its scene's link leads, or the way back: the same picture
+ *  stands there, on a canvas of its own. */
+export const storyOf = <T>(canvas: HTMLCanvasElement, name: string) => {
+	const told = TOLD.get(name);
+	const passed = !STOOD.has(canvas) && !!told && performance.now() - told.when < NEXT * 1000;
+	if (passed) Object.assign(keptOf(canvas), { seen: true, away: 0, rested: 0 });
+	return {
+		/** nothing, if it is told from its beginning */
+		from: (passed ? told.at : STOOD.get(canvas)) as T | undefined,
+		keep(at: T) {
+			STOOD.set(canvas, at);
+			TOLD.set(name, { at, when: performance.now() });
+		}
+	};
 };
 
 /** The stage tells here that it stops asking for frames (the scene is covered, the page is in another tab). A page that
