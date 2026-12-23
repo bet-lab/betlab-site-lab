@@ -4,11 +4,12 @@
 	// Plays muted while on screen; a button over it (click, tap, or Space/Enter) pauses or resumes it.
 	// With reduced motion it waits on its poster until asked. With `hover` (thumbnails inside a link
 	// or button) it plays only while pointed at or while that control has keyboard focus, and not at
-	// all with reduced motion. An optional dashed outline
-	// marks where the technique shows. Recordings are media, kept out of git like all
+	// all with reduced motion; until the first time it is a picture alone, for the glossary has hundreds
+	// of them, and WebKit holds the page still for seconds to let go of as many videos (a search, another
+	// tab). An optional dashed outline marks where the technique shows. Recordings are media, kept out of git like all
 	// media: the file is linked only in the browser (the prerender never follows it, so a clean
 	// checkout still builds), and a recording that is not on this machine shows an empty plate.
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { cn } from '#lib/utils.js';
 	import { clipSrc, type ClipRec } from './clips.js';
 
@@ -29,6 +30,7 @@
 	};
 	let { rec, src, poster, name, area, label, hover = false, class: cls = '' }: Props = $props();
 	const file = $derived(src ?? (rec && clipSrc(rec.file)));
+	const still = $derived(poster ?? (rec && clipSrc(rec.poster)));
 
 	let video: HTMLVideoElement | undefined = $state();
 	let root: HTMLDivElement | undefined = $state();
@@ -42,6 +44,10 @@
 	/** The file was there but would not play (MEDIA_ERR_DECODE), rather than missing. */
 	let undecodable = $state(false);
 	const failed = $derived(!!file && failedFile === file);
+	/** A thumbnail that has been played: its video is there from then on. */
+	let played = $state(false);
+	/** The picture that is not on this machine (a browser would draw a sign for it). */
+	let failedStill = $state<string | null>(null);
 	onMount(() => {
 		mounted = true;
 		const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -82,8 +88,11 @@
 
 	/** The link or button a thumbnail sits in. */
 	const host = () => (hover ? root?.closest('a, button') : null);
-	const play = () => {
-		if (!reduced) void video?.play().catch(() => {});
+	const play = async () => {
+		if (reduced) return;
+		played = true;
+		await tick();
+		void video?.play().catch(() => {});
 	};
 	const stop = () => {
 		if (!video) return;
@@ -122,20 +131,27 @@
 	onpointerleave={hover ? leave : undefined}
 >
 	{#if file && mounted && !failed}
-		<video
-			bind:this={video}
-			src={file}
-			poster={poster ?? (rec && clipSrc(rec.poster))}
-			onerror={(e) => {
-				undecodable = (e.currentTarget as HTMLVideoElement).error?.code === 3;
-				failedFile = file ?? null;
-			}}
-			muted
-			loop
-			playsinline
-			preload={hover || src ? 'none' : 'metadata'}
-			class="absolute inset-0 size-full object-cover"
-		></video>
+		{#if hover && still && failedStill !== still}
+			<!-- (under the video too, which has nothing to show before its first picture; decoded with the page, as a
+			     poster is, not a moment after it) -->
+			<img src={still} alt="" decoding="sync" class="pointer-events-none absolute inset-0 size-full object-cover" onerror={() => (failedStill = still)} />
+		{/if}
+		{#if !hover || played}
+			<video
+				bind:this={video}
+				src={file}
+				poster={still}
+				onerror={(e) => {
+					undecodable = (e.currentTarget as HTMLVideoElement).error?.code === 3;
+					failedFile = file ?? null;
+				}}
+				muted
+				loop
+				playsinline
+				preload={hover || src ? 'none' : 'metadata'}
+				class="absolute inset-0 size-full object-cover"
+			></video>
+		{/if}
 		{#if area}
 			<span
 				class="area pointer-events-none absolute"
