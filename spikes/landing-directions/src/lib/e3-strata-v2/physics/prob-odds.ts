@@ -18,6 +18,7 @@ import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { HOUSES } from './prob-odds-house.js';
+import { watch } from './sight.js';
 
 /** the weathers from left to right as they stand sorted: each is what its neighbours may still turn into */
 const SKIES = ['clear', 'cloud', 'rain', 'snow'] as const;
@@ -249,6 +250,7 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 	const house = HOUSES[frame];
 	let view: View | undefined;
 	let clock = CLOCKS.get(ctx.canvas) ?? FIRST;
+	const eye = watch(ctx.canvas);
 	/** the photographs of the four weathers come up together over the stage's own; at once, if the forecast was under way
 	 *  on this canvas and they are at hand (the page in the other language) */
 	let veil = 0;
@@ -887,11 +889,14 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 			for (const p of [...skies, water, panels]) p.want();
 			draw();
 		},
-		frame(_t, dt) {
+		frame(now, dt) {
 			calm = false;
+			// a visit begins where the first did, with the next day's forecast, and not behind another scene
+			const at = eye.step(dt);
+			if (at !== 'on') clock = FIRST + Math.ceil((clock - FIRST) / CYCLE - 1e-9) * CYCLE;
 			// the forecast waits for its photographs
 			if (!view || !lay()) return;
-			clock += dt;
+			if (at !== 'away') clock += dt;
 			veil = Math.min(1, veil + dt / 0.5);
 			CLOCKS.set(ctx.canvas, clock);
 			draw();
@@ -899,7 +904,7 @@ export const makeProbOdds: MakePainter = ({ front: ctx, back, frame, lang }) => 
 		still() {
 			calm = true;
 			veil = 1;
-			// the next such moment, never an earlier one, and the day goes on from it when the motion comes back
+			// the next such moment, never an earlier one
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
 			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
 			CLOCKS.set(ctx.canvas, clock);

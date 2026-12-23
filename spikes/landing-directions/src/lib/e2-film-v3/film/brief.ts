@@ -1,4 +1,4 @@
-// The panel's words in their short form (?panel=g, h, i; panel.svelte.ts): a title on one line and row
+// The panel's words in their short form (?panel=g, h, i, r; panel.svelte.ts): a title on one line and row
 // names of a word or two, so the panel covers less of the frame. A line the scenes say that is not listed
 // here stands as it is; the full title stays the panel's name for those who hear it.
 const SHORT: Record<string, string> = {
@@ -9,8 +9,8 @@ const SHORT: Record<string, string> = {
 	'일곱 동의 부하: 지금까지와 예측': '일곱 동의 부하와 예측',
 	'From the mouth of the stack to the air, per kg of dry air in the exhaust': 'Stack to air, per kg dry air',
 	'굴뚝 입에서 대기까지, 배기의 건공기 1 kg당': '굴뚝에서 대기까지, 건공기 1 kg당',
-	'Sun on the roof, demand below, and the ground between them': 'Roof sun, demand, ground',
-	'지붕의 태양과 건물의 수요, 그 차이를 메우는 땅': '지붕의 태양 · 수요 · 땅',
+	'Sun on the roof, demand below, and the ground between them': 'Ground evens out sun and demand',
+	'지붕의 태양과 건물의 수요, 그 차이를 메우는 땅': '태양과 수요의 차이를 메우는 땅',
 	'Thermal comfort at the desk (PMV)': 'Desk comfort (PMV)',
 	'책상 자리의 온열 쾌적 (PMV)': '책상 자리 쾌적 (PMV)',
 	'Sun-warmed air rising between the glass skins': 'Air between the glass skins',
@@ -21,6 +21,16 @@ const SHORT: Record<string, string> = {
 	'여름, 벤트를 열어 햇볕의 열을 실어 낸다': '여름, 벤트 열림',
 	'Winter: vents shut, the gap kept warm': 'Winter, vents shut',
 	'겨울, 벤트를 닫아 공기층을 데워 둔다': '겨울, 벤트 닫힘',
+	'Summer: two layers of glass, vents open': 'Summer, vents open',
+	'여름 한낮: 두 겹 유리의 바람길을 엶': '여름, 바람길 엶',
+	'Toward winter: vents shut, blinds up': 'Toward winter, vents shut',
+	'겨울로: 바람길을 닫고 블라인드를 걷음': '겨울로, 바람길 닫음',
+	'Winter: two layers of glass, vents shut': 'Winter, vents shut',
+	'겨울 한낮: 두 겹 유리의 바람길을 닫음': '겨울, 바람길 닫음',
+	'Toward summer: vents open, blinds down': 'Toward summer, vents open',
+	'여름으로: 바람길을 열고 블라인드를 내림': '여름으로, 바람길 엶',
+	'Summer on the left, winter on the right': 'Summer left, winter right',
+	'왼쪽은 여름, 오른쪽은 겨울': '왼쪽 여름, 오른쪽 겨울',
 	'Predicted mean vote (PMV), the seven-point scale of thermal sensation': 'PMV, thermal sensation',
 	'예측 온열감(PMV), 7점 온열감 척도': 'PMV 온열감',
 	"This neighbourhood's solar power and demand": 'Solar power and demand',
@@ -52,6 +62,14 @@ const SHORT: Record<string, string> = {
 	'Heat carried out at the top': 'Heat out at the top',
 	'꼭대기로 실어 낸 열': '꼭대기로 낸 열',
 	'공기층, 서쪽 · 남쪽 면': '공기층, 서 · 남',
+	'Air leaving at the top': 'Air leaving',
+	'위로 나가는 공기': '나가는 공기',
+	'Heat it carries out': 'Heat carried out',
+	'공기가 싣고 나가는 열': '실어 내는 열',
+	'Air between the glass': 'Air in the gap',
+	'두 유리 사이의 공기': '유리 사이 공기',
+	'Air held between the glass': 'Air held in the gap',
+	'두 유리 사이에 갇힌 공기': '갇힌 공기',
 	'The person circled': 'Person circled',
 	'The person marked': 'Person marked',
 	'The office, in the range': 'Office in range',

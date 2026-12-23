@@ -16,9 +16,9 @@
 //      from them outward (fine-tuning).
 // The panel draws the target's load and its forecast: its spread is wide while the target has only its
 // own few readings and narrows once the model is moved.
-// Each block in a part is named just over the far skyline, on a thin stem from its top, in dark ink on
-// the pale overcast sky. Nothing of the reading rises that far, and what might is held back under a
-// name, so no line passes under one.
+// Each block in a part is named just over the far skyline, on a thin stem from its top, in white, the
+// sky they stand in darkened as one: that sky is pale in one frame and dark under the page's head in another.
+// Nothing of the reading rises that far, and what might is held back under a name, so no line passes under one.
 import type { Lang } from '#lib/site/topics.js';
 import { HEAD } from '../glsl.js';
 import { UPRIGHT } from '../upright.js';
@@ -48,6 +48,10 @@ const uprightNow = () => typeof matchMedia !== 'undefined' && matchMedia(UPRIGHT
 /** Clear of the words and the panel by this much (CSS px), and seen at least this much (CSS px²). */
 const CLEAR = 8;
 const SEEN_MIN = 1500;
+/** No name stands higher in the frame than this (CSS px): the page's head and the dark under it are there. */
+const NAME_TOP = 90;
+/** The most of a source that the frame's left or right side may cut off (share of its seen faces). */
+const CUT_MAX = 0.08;
 /** Where a's strokes leave each source from: face kind, node i, j (faces turned toward the target). */
 const FROM: Record<number, [Kind, number, number][]> = {
 	2: [
@@ -171,7 +175,7 @@ bool tagPlace(int i, out vec2 at, out vec2 base, out float half_, out float h) {
 	bool note = kind != 2;
 	h = (note ? 32.0 : 14.0) * uDpr;
 	half_ = max(uTagRow[row].x, note ? uTagRow[row + 1].x : 0.0) * 0.5 * (14.0 / 28.0 * uDpr);
-	float y = min(toPx(vec2(T.x, ${SKY.toFixed(4)})).y + 4.0 * uDpr, uRes.y - 56.0 * uDpr - h);
+	float y = min(toPx(vec2(T.x, ${SKY.toFixed(4)})).y + 4.0 * uDpr, uRes.y - ${NAME_TOP.toFixed(1)} * uDpr - h);
 	y = max(y, base.y + 24.0 * uDpr);
 	float edge_ = 16.0 * uDpr;
 	at = vec2(clamp(base.x + uTagDx[i] * uRes.x, edge_ + half_, max(edge_ + half_, uRes.x - edge_ - half_)), y);
@@ -436,9 +440,21 @@ ${
 	c = toSrgb(toLin(c) + toLin(ink) * glow * 0.3);
 	c = mix(c, bright, clamp(spark, 0.0, 1.0));
 	c = under(c, p);
-	// The names, each on a thin stem from the top of its block, at a steady size on the screen: dark,
-	// in the page's own ink, on the pale sky.
-	vec3 tagInk = vec3(0.043, 0.059, 0.075);
+	// The names, each on a thin stem from the top of its block, at a steady size on the screen: white, and the
+	// sky they stand in darkened as one, from the top of the frame down past the lowest of them (a dark pooled
+	// behind each name would hang there as smoke), so they read on a pale sky as on a dark one.
+	vec3 tagInk = vec3(1.0);
+	vec3 tagSky = vec3(0.043, 0.059, 0.075);
+	float skyFoot = 1e9;
+	float skyOn = 0.0;
+	for (int i = 0; i < 6; i++) {
+		vec2 foot, base;
+		float half_, h;
+		if (!tagPlace(i, foot, base, half_, h)) continue;
+		skyFoot = min(skyFoot, foot.y);
+		skyOn = max(skyOn, uTagAt[i].w);
+	}
+	c = mix(c, tagSky, smoothstep(skyFoot - 110.0 * uDpr, skyFoot + 6.0 * uDpr, fp.y) * 0.5 * skyOn * all_);
 	float k14 = 14.0 / 28.0 * uDpr;
 	for (int i = 0; i < 6; i++) {
 		vec2 foot, base;
@@ -447,7 +463,7 @@ ${
 		vec4 T = uTagAt[i];
 		int kind = int(T.z + 0.5);
 		float stem = cover(abs(fp.x - base.x), 0.5 * uDpr) * step(base.y + 3.0 * uDpr, fp.y) * step(fp.y, foot.y - 5.0 * uDpr);
-		c = mix(c, tagInk, stem * 0.6 * T.w * all_);
+		c = mix(c, tagInk, stem * 0.72 * T.w * all_);
 		// the word, and under it its note
 		for (int j = 0; j < 2; j++) {
 			bool note = j == 1;
@@ -461,7 +477,7 @@ ${
 			if (abs(l.x) > wpx * 0.5 + 6.0 || abs(l.y) > 22.0) continue;
 			vec2 tx = vec2(l.x + wpx * 0.5 + 16.0, float(row) * 64.0 + 32.0 - l.y);
 			float a = textureLod(uTag, tx / uTagSize, max(0.0, log2(1.0 / k14))).a;
-			c = mix(c, tagInk, a * 0.94 * T.w * all_);
+			c = mix(c, tagInk, a * 0.98 * T.w * all_);
 		}
 	}
 	o = vec4(finish(grain(c, max(amt, glow)), p), 1.0);
@@ -565,9 +581,10 @@ const TAG_GAP = 24;
  * The blocks that can be sources in this frame as its page now stands, best first. A block is ruled out
  * where any of its seen faces comes within CLEAR of the frame's words or its panel (the faces as their
  * seen nodes, each with half a cell round it), where no stem for its name can stand inside the
- * frame, or where too little of it is in the frame (SEEN_MIN); of the rest the most seen comes first,
- * and the blocks ruled out follow, named ones first, then the least in the way (for a frame that leaves too few: a low wide window, where the words
- * and the panel take up most of the frame's height). `ok`: the blocks not ruled out. `at`: where each
+ * frame, or where too little of it is in the frame (SEEN_MIN); of the rest those the frame's sides leave
+ * whole (CUT_MAX) come first and the most seen of them before the others, and the blocks ruled out follow,
+ * named ones first, then the least in the way (for a frame that leaves too few: a low wide window, where the
+ * words and the panel take up most of the frame's height). `ok`: the blocks not ruled out and whole. `at`: where each
  * block's name stands (wide photograph): over the top of the block, or, where that is outside the frame,
  * over the seen node of its roof nearest to it inside the frame. `measured`: the panel was there to
  * measure (it comes once the frame has a reading). `still`: the boxes all this rests on, rounded, to
@@ -641,6 +658,8 @@ const castOn = (canvas: HTMLCanvasElement, crop: ArrayLike<number>, map: ArrayLi
 	const rows = CANDIDATES.map((b) => {
 		let seen = 0;
 		let hit = 0;
+		let all = 0;
+		let cut = 0;
 		for (const [k, i, j] of seenNodes(b)) {
 			// the part of the face the node stands for: half a cell round it, up to the face's edges
 			const n = FACES[k].n;
@@ -653,15 +672,17 @@ const castOn = (canvas: HTMLCanvasElement, crop: ArrayLike<number>, map: ArrayLi
 			// only what is inside the frame can be covered (a near block's base runs below the photograph)
 			const [x0, x1, y0, y1] = [Math.max(0, Math.min(...xs)), Math.min(W, Math.max(...xs)), Math.max(0, Math.min(...ys)), Math.min(H, Math.max(...ys))];
 			const p = toCss(node(k, i, j));
+			all += area;
+			if (p[0] < 0 || p[0] > W) cut += area;
 			if (p[0] >= 0 && p[0] <= W && p[1] >= 0 && p[1] <= H) seen += area;
 			if (x1 > x0 && y1 > y0 && boxes.some((r) => x1 > r[0] && x0 < r[2] && y1 > r[1] && y0 < r[3])) hit += area;
 		}
-		return { b, seen, hit, named: at.has(b) };
+		return { b, seen, hit, named: at.has(b), whole: cut <= all * CUT_MAX };
 	});
-	const good = rows.filter((x) => x.named && x.hit === 0 && x.seen >= SEEN_MIN).sort((x, y) => y.seen - x.seen);
+	const good = rows.filter((x) => x.named && x.hit === 0 && x.seen >= SEEN_MIN).sort((x, y) => Number(y.whole) - Number(x.whole) || y.seen - x.seen);
 	const rest = rows.filter((x) => !good.includes(x)).sort((x, y) => Number(y.named) - Number(x.named) || x.hit - y.hit || y.seen - x.seen);
 	const still = [W, H, ...boxes.flat(), ...Array.from(crop, (v) => v * 1000), ...Array.from(map, (v) => v * 1000)].map((v) => Math.round(v / 4)).join(' ');
-	return { list: [...good, ...rest].map((x) => x.b), ok: new Set(good.map((x) => x.b)), at, measured: !!panel, still, px: toCss, W };
+	return { list: [...good, ...rest].map((x) => x.b), ok: new Set(good.filter((x) => x.whole).map((x) => x.b)), at, measured: !!panel, still, px: toCss, W };
 };
 
 /** Where a's strokes leave a source from: its own list, or else eight of its seen nodes spread over the
@@ -730,7 +751,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 							const half = Math.max(tagRow[r * 4], note ? tagRow[(r + 1) * 4] : 0) * 0.25;
 							const h = note ? 32 : 14;
 							const base = px([tagAt[i * 4], tagAt[i * 4 + 1]]);
-							const foot = Math.min(Math.max(px([tagAt[i * 4], SKY])[1] - 4, 56 + h), base[1] - 24);
+							const foot = Math.min(Math.max(px([tagAt[i * 4], SKY])[1] - 4, NAME_TOP + h), base[1] - 24);
 							const lo = 16 + half;
 							const hi = Math.max(lo, W - 16 - half);
 							return { i, x: base[0], at: clamp(base[0], lo, hi), half, top: foot - h, foot, lo, hi };

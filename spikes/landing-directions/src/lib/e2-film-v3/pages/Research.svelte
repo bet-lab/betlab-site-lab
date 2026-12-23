@@ -23,7 +23,7 @@
 <div class="page" {@attach thinned}>
 	<header class="wrap page-head">
 		<h1 class="t-page" lang="en">Research</h1>
-		<p class="lead">{t.researchLead[lang]} {say.areasLead[lang]}</p>
+		<p class="lead"><Held text="{t.researchLead[lang]} {say.areasLead[lang]}" loose /></p>
 	</header>
 
 	<ul class="wrap areas">
@@ -39,9 +39,9 @@
 						>
 					</h2>
 					<p class="about"><Held text={topic.about[lang]} /></p>
-					<p class="lead-in">{topic.lead[lang]}</p>
+					<p class="lead-in"><Held text={topic.lead[lang]} loose /></p>
 					<p class="papers">
-						<a class="link" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
+						<a class="link" href={site.to(`publications/?area=${topic.slug}`)}>{t.allInArea[lang]}</a>
 					</p>
 					<p class="sees">{altOf(topic.id, site.search, true)[lang]}</p>
 				</div>

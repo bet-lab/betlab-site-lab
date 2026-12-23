@@ -18,7 +18,7 @@
 		fold?: boolean;
 		/** `?panel=c`: the panel lies along a band under the frame, its title, chart and rows side by side. */
 		strip?: boolean;
-		/** `?panel=g, h, i`: the title and the rows' names in their short form (brief.ts), the scale without its words. */
+		/** `?panel=g, h, i, r`: the title and the rows' names in their short form (brief.ts), the scale without its words. */
 		short?: boolean;
 	} = $props();
 	const say = (line: string) => (short ? brief(line) : line);
@@ -62,7 +62,7 @@
 	const keys = $derived(
 		chart.kind === 'scale' && chart.diverging
 			? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : ''))
-			: chart.kind === 'profile' && chart.keys
+			: (chart.kind === 'profile' || chart.kind === 'wall') && chart.keys
 				? chart.keys
 				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'] } as const)[chart.kind] as readonly string[]
 	);
@@ -276,6 +276,8 @@
 	class:fold
 	class:strip
 	class:short
+	class:unlined={strip && ['profile', 'wall', 'odds', 'band'].includes(chart.kind)}
+	class:even={reading.even}
 	class:shown={fold && shown}
 	style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>
 	{#if fold}
@@ -399,10 +401,12 @@
 		align-items: baseline;
 		gap: 0 12px;
 	}
+	/* (the name's words set the line it stands on, so it shares its value's; the mark beside them keeps to
+	   the middle of the line and sets none) */
 	dt {
 		color: rgb(255 255 255 / 0.8);
 		display: flex;
-		align-items: center;
+		align-items: baseline;
 		gap: 7px;
 		white-space: nowrap;
 	}
@@ -419,6 +423,7 @@
 		width: 11px;
 		height: 2px;
 		flex: none;
+		align-self: center;
 	}
 	i.ink {
 		background: var(--tone);
@@ -434,7 +439,7 @@
 	}
 	.scale text {
 		fill: rgb(255 255 255 / 0.72);
-		font-size: 9.5px;
+		font-size: 10.5px;
 	}
 	.scale .band {
 		text-anchor: middle;
@@ -532,27 +537,20 @@
 		height: 8px;
 		background: color-mix(in oklch, var(--tone) 40%, transparent);
 	}
-	@media (max-width: 900px) {
+	/* (Reading.even) every row's value in the name's own typeface */
+	.even dd {
+		font-family: inherit;
+	}
+	/* On a phone held upright the panel stands under the frame, as wide as the words. A narrow window that lies
+	   on its side (an unfolded phone) has the frame of a wide one, and so keeps the panel of a wide one: not a
+	   slate as wide as its title happens to be long. */
+	@media (max-width: 900px) and (orientation: portrait) {
 		.readout {
 			width: 100%;
 			padding: 12px 14px 11px;
 			background: #0d1216;
 			-webkit-backdrop-filter: none;
 			backdrop-filter: none;
-		}
-	}
-
-	/* ?panel= (panel.svelte.ts). A window under 900 px wide that lies on its side (an unfolded phone) has the
-	   frame of a wide one, and so the panel of a wide one: not a slate as wide as its words let it be. */
-	@media (max-width: 900px) and (orientation: landscape) {
-		:global(:root[data-e2-panel]) .readout:not(.strip) {
-			width: 320px;
-			background: rgb(13 18 22 / 0.78);
-			-webkit-backdrop-filter: blur(14px) saturate(1.1);
-			backdrop-filter: blur(14px) saturate(1.1);
-		}
-		:global(:root[data-e2-panel]) .readout:not(.strip, .fold) {
-			padding: 16px 18px 15px;
 		}
 	}
 
@@ -627,7 +625,7 @@
 		}
 	}
 
-	/* The short form (g, h, i): one size smaller, closer lines, the title on one line where it fits. */
+	/* ?panel= (panel.svelte.ts). The short form (g, h, i, r): one size smaller, closer lines, the title on one line where it fits. */
 	.short {
 		font-size: 13px;
 		line-height: 1.32;
@@ -643,18 +641,22 @@
 	.short dl.cols span {
 		font-size: 13px;
 	}
-	/* the chart is narrower, so its own words are drawn a size up, to stand as large as they did */
-	.short .scale text {
-		font-size: 10.5px;
+	/* the chart is narrower, so its own words are drawn a size up, to stand as large as they did (11 px and
+	   more on the page: g's chart is 240 px wide, h's 212, r's 268, of the 256 it is drawn on) */
+	.short :is(.scale text, .end) {
+		font-size: 12px;
 	}
-	.short .end {
-		font-size: 11.5px;
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-panel='h']) .short :is(.scale text, .end) {
+			font-size: 13.4px;
+		}
 	}
 
 	/* g — faint and short: no slate and no edge but a hairline over the title, the faintest shade pooled
-	   behind (so the picture reads through it), a shadow under each letter and line. */
-	:global(:root[data-e2-panel='g']) .readout,
-	:global(:root[data-e2-panel='g']) .readout:not(.strip) {
+	   behind (so the picture reads through it), a shadow under each letter and line. r on a wide window is
+	   drawn so as well, a little wider, so that a row's name and its value stand on one line. */
+	:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout,
+	:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout:not(.strip) {
 		position: relative;
 		isolation: isolate;
 		width: 240px;
@@ -669,7 +671,11 @@
 			0 0 6px rgb(8 11 14 / 0.6),
 			0 0 18px rgb(8 11 14 / 0.45);
 	}
-	:global(:root[data-e2-panel='g']) .readout::before {
+	:global(:root[data-e2-panel='r']) .readout,
+	:global(:root[data-e2-panel='r']) .readout:not(.strip) {
+		width: 268px;
+	}
+	:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout::before {
 		content: '';
 		position: absolute;
 		z-index: -1;
@@ -677,11 +683,11 @@
 		pointer-events: none;
 		background: radial-gradient(closest-side, rgb(11 15 19 / 0.4), rgb(11 15 19 / 0.24) 58%, rgb(11 15 19 / 0));
 	}
-	:global(:root[data-e2-panel='g']) .readout svg {
+	:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout svg {
 		filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.6));
 	}
-	:global(:root[data-e2-panel='g']) .readout .what,
-	:global(:root[data-e2-panel='g']) .readout dt {
+	:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout .what,
+	:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout dt {
 		color: rgb(255 255 255 / 0.9);
 	}
 
@@ -708,10 +714,10 @@
 		color: rgb(255 255 255 / 0.9);
 	}
 
-	/* g, h on a phone held upright: the panel stands under the picture, on the film's slate, as made. */
+	/* g, h, r on a phone held upright: the panel stands under the picture, on the film's slate, as made. */
 	@media (max-width: 900px) and (orientation: portrait) {
-		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout,
-		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout:not(.strip) {
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='r'])) .readout,
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='r'])) .readout:not(.strip) {
 			width: 100%;
 			padding: 12px 14px 11px;
 			border: 1px solid rgb(255 255 255 / 0.16);
@@ -720,10 +726,10 @@
 			backdrop-filter: none;
 			text-shadow: none;
 		}
-		:global(:root[data-e2-panel='g']) .readout::before {
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='r'])) .readout::before {
 			display: none;
 		}
-		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'])) .readout svg {
+		:global(:root:is([data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='r'])) .readout svg {
 			filter: none;
 		}
 	}
@@ -806,6 +812,44 @@
 	}
 	.strip.short dt {
 		color: rgb(255 255 255 / 0.86);
+	}
+	/* r on a window that is not wide — i's line, put in the order of g's panel: the hairline over it all, the
+	   title and its chart at the left, the values at the right edge. A line still shows how a curve runs. It
+	   does not show a section through the skins, a table of windows or a range of comfort, which are read by
+	   their own words or by their cells, so there the values stand alone. */
+	:global(:root[data-e2-panel='r']) .strip.short {
+		/* (the title's column is one width on every frame, so the charts stand in one place) */
+		grid-template-columns: 16em auto minmax(0, 1fr);
+		padding-top: 8px;
+		border-top: 1px solid rgb(255 255 255 / 0.42);
+	}
+	/* (a line of words high, so that all of it covers less than a twentieth of what the frame shows) */
+	:global(:root[data-e2-panel='r']) .strip.short svg {
+		height: 24px;
+	}
+	:global(:root[data-e2-panel='r']) .strip.short .scale {
+		height: 30px;
+	}
+	/* the words in and under the chart stand on the picture, with no slate behind them */
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		:global(:root[data-e2-panel='r']) .readout :is(.scale text, .end) {
+			fill: rgb(255 255 255 / 0.88);
+		}
+	}
+	:global(:root[data-e2-panel='r']) .strip.short dl {
+		justify-self: end;
+	}
+	:global(:root[data-e2-panel='r']) .strip.short.unlined svg {
+		display: none;
+	}
+	:global(:root[data-e2-panel='r']) .strip.short.unlined {
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	/* (a phone on its side has no room for a chart, so there the values stand at the right edge of every frame) */
+	@media (max-height: 520px) and (orientation: landscape) {
+		:global(:root[data-e2-panel='r']) .strip.short {
+			grid-template-columns: auto minmax(0, 1fr);
+		}
 	}
 
 	/* e — folded: the title, its first value under it, and a plus that turns to a minus; pressed, the value

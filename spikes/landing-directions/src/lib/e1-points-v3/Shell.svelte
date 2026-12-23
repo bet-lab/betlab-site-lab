@@ -9,7 +9,7 @@
 	import { goto, onNavigate, preloadData } from '$app/navigation';
 	import { navigating, page } from '$app/state';
 	import { t } from '#lib/site/copy.js';
-	import { addressOf, carry, depart, forget, lastMove, moved, read, setSite } from './context.js';
+	import { addressOf, carry, depart, forget, hold, lastMove, moved, read, setSite } from './context.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
 	import { BOOT_TAG, theme } from './theme.svelte.js';
@@ -131,6 +131,11 @@
 				setTimeout(() => leaving--);
 				return goto(to, opts).catch(load);
 			};
+			// the part it leads to, once reached, is held at its place while the web fonts are on their way
+			const stay = () => {
+				const part = document.getElementById(decodeURIComponent(to.hash.slice(1)));
+				if (part && last() && location.href === to.href) hold(() => part.scrollIntoView());
+			};
 			// Another page: its code and data are fetched first (at once, not after the next repaint as the
 			// router would), and the way starts only if no later press, step back or forward has come
 			// meanwhile — so every press has the last word over the ones before it, and a press left behind
@@ -141,7 +146,7 @@
 				void preloadData(to.href).then((got) => {
 					if (!last()) return;
 					if (got.type === 'error') load();
-					else void go();
+					else void go().then(stay);
 				}, load);
 				return;
 			}
@@ -160,7 +165,7 @@
 				});
 			}
 			// the page's own state (a group a roster shows, say) goes on with it, as with the browser's jump
-			void go({ state: page.state });
+			void go({ state: page.state }).then(stay);
 		};
 		// The part already reached is reached again, with no new entry: the router would focus only a part
 		// that takes the focus, so the keyboard is brought there the way the router does it after a
@@ -169,7 +174,7 @@
 		const again = (hash: string) => {
 			const part = document.getElementById(decodeURIComponent(hash.slice(1)));
 			if (!part) return;
-			part.scrollIntoView();
+			hold(() => part.scrollIntoView());
 			const kept = part.getAttribute('tabindex');
 			part.setAttribute('tabindex', '-1');
 			part.focus({ preventScroll: true, focusVisible: false } as FocusOptions);

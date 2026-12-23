@@ -110,7 +110,7 @@
 			{/each}
 		</ul>
 		{#if papers.length > 6}
-			<a class="act hg" href="{site.to('publications/')}?area={topic.slug}">{t.allInArea[lang]}</a>
+			<a class="act hg" href={site.to(`publications/?area=${topic.slug}`)}>{t.allInArea[lang]}</a>
 		{/if}
 	</section>
 {/if}

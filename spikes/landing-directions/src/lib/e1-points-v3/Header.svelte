@@ -605,26 +605,15 @@
 	{#if open === 'menu'}
 		<div class="sheet" id="e1v3-menu" {@attach sheet}>
 			<nav class="wrap" aria-label={say.menuTitle[lang]}>
-				<ul class="big" lang="en">
-					{#each menu as m (m.id)}
-						<li><a href={site.to(m.path)} aria-current={current(m.id)}>{m.name}</a></li>
+				<!-- six names, each with a page of its own: an area is chosen on Research, a way to write on Contact -->
+				<ul class="names" lang="en">
+					{#each [...menu, { id: 'contact', path: 'contact/', name: 'Contact' }] as m (m.id)}
+						<li><a class="name" href={site.to(m.path)} aria-current={current(m.id)}><span>{m.name}</span></a></li>
 					{/each}
 				</ul>
-				<ul class="small" lang="en">
-					{#each topics as topic (topic.id)}
-						<li><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></li>
-					{/each}
-				</ul>
-				<ul class="small" lang="en">
-					{#each ways as w (w.id)}
-						<li><a href={site.to(w.path)}>{w.name}</a></li>
-					{/each}
-				</ul>
-				<p class="in">
-					<a class="lang" href={addressOf(otherLang, site.path) + site.search} hreflang={otherLang} lang={otherLang} aria-label={switchName}
-						>{lang.toUpperCase()}</a
-					>
-				</p>
+				<a class="lang" href={addressOf(otherLang, site.path) + site.search} hreflang={otherLang} lang={otherLang} aria-label={switchName}
+					><span>{lang.toUpperCase()}</span></a
+				>
 			</nav>
 		</div>
 	{/if}
@@ -822,9 +811,11 @@
 		font-size: 14.5px;
 		color: var(--ink-2);
 	}
+	/* (its word ends on the page's margin, as the rules of the menu do) */
 	.menu {
 		display: none;
 		height: 44px;
+		margin-right: -4px;
 		padding: 0 4px;
 		font-size: 15.5px;
 		font-weight: 520;
@@ -1026,44 +1017,80 @@
 	}
 
 	/* ---- the phone window ---- */
+	/* The menu is one column at every width: six names and the language, seven rows of one height that share the
+	   sheet, so it is whole in any window (one lower than 370px scrolls). Every name's row closes with the head
+	   line's own dotted rule, from margin to margin; the line's rule is the first of them. */
 	.sheet {
+		--full: 100vh;
+		--row: clamp(44px, calc((var(--full) - var(--head) - 6px - env(safe-area-inset-bottom, 0px)) / 7), 132px);
+		--name: clamp(26px, calc(0.34 * var(--row)), 38px);
 		position: fixed;
 		inset: var(--head) 0 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		background: var(--bg-2);
-		padding-block: 22px 48px;
+		padding-bottom: env(safe-area-inset-bottom);
 	}
-	.big a {
+	@supports (height: 100dvh) {
+		.sheet {
+			--full: 100dvh;
+		}
+	}
+	@media (min-width: 700px) {
+		.sheet {
+			--name: clamp(26px, calc(0.4 * var(--row)), 48px);
+		}
+	}
+	.names > li {
+		border-bottom: 1px dotted var(--rule);
+	}
+	.name,
+	.sheet .lang {
 		display: flex;
 		align-items: center;
-		min-height: 58px;
+		justify-content: flex-start;
+		height: var(--row);
+	}
+	.name {
 		font-family: var(--display);
-		font-size: 30px;
+		font-size: var(--name);
+		line-height: 1.1;
 		font-weight: 360;
 		letter-spacing: -0.02em;
+		color: var(--ink);
 	}
-	.big a[aria-current] {
-		color: var(--amber);
+	.sheet .lang {
+		width: fit-content;
+		min-width: 44px;
+		font-size: 17px;
+		font-weight: 440;
+		letter-spacing: 0.02em;
 	}
-	.small {
-		margin-top: 20px;
-		padding-top: 12px;
-		border-top: 1px dotted var(--rule);
+	/* the stems of the names stand where the rules start */
+	.name > span {
+		position: relative;
+		margin-left: -0.03em;
 	}
-	.small a {
-		display: flex;
-		align-items: center;
-		min-height: 44px;
-		font-size: 16.5px;
-		color: var(--ink-2);
+	@media (hover: hover) {
+		.name:hover {
+			color: var(--amber);
+		}
 	}
-	/* the menu's language row: its rule as wide as the switch */
-	.in {
-		display: inline-flex;
-		margin-top: 20px;
-		padding-top: 12px;
-		border-top: 1px dotted var(--rule);
+	/* where the reader is: the head line's own sign, in the menu's size */
+	.name[aria-current] > span::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 -5px 0.03em;
+		height: 2px;
+		background: radial-gradient(circle at 1px 1px, var(--amber) 0.95px, transparent 1.15px) 0 0 / 5px 2px repeat-x;
+	}
+	/* a row is a link across the whole column; the keyboard's ring goes round its word */
+	.sheet a:focus-visible {
+		outline: 0;
+	}
+	.sheet a:focus-visible > span {
+		outline: 2px solid var(--amber);
+		outline-offset: 3px;
 	}
 	@media (max-width: 900px) {
 		.bar {

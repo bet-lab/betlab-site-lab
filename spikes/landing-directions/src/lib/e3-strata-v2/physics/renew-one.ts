@@ -20,6 +20,7 @@ import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { lay, layLit, light, rolesOf, type Lit, type Sheet } from './lit-cells.js';
+import { watch } from './sight.js';
 
 type Pair = readonly [number, number];
 type Vec = readonly [number, number, number];
@@ -308,10 +309,6 @@ const BY_HOLE = [
 
 /** the scene goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
 const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
-/** out of sight for longer than this, s, the scene was left, and opens again when it is next seen */
-const GAP = 1;
-/** where the picture is looked for (is it this scene that is seen, or another over it?) */
-const SIGHT = [[0.5, 0.6], [0.2, 0.4], [0.8, 0.4], [0.2, 0.85], [0.8, 0.85], [0.5, 0.1], [0.5, 0.97]] as const;
 /** the box has kept its size for so long, s, before the plates are cut to it again */
 const SETTLED = 0.18;
 
@@ -893,41 +890,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		if (!clip || clip === 'none') return 1;
 		return [...clip.matchAll(/(-?[\d.]+)% [\d.]+%/g)].some((m) => +m[1] < 99.9) ? -1 : 0;
 	};
-	/** whether this picture is what is seen, or another scene lies over it */
-	const inView = () => {
-		const around = holder ?? canvas.closest?.('.stage');
-		if (!around || !canvas.isConnected) return false;
-		const r = canvas.getBoundingClientRect();
-		return SIGHT.some(([u, w]) => {
-			const [x, y] = [r.left + u * r.width, r.top + w * r.height];
-			if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
-			const at = document.elementFromPoint(x, y);
-			return !!at && around.contains(at);
-		});
-	};
-	// No frames for a while: the stage has stopped asking for them (the scene was left, the page put away), or the page has
-	// been too busy to give any while the picture stood there. Its own timer tells the two apart: it comes late as well.
-	let last = -1;
-	let away = 0;
-	let left = false;
-	let beat = 0;
-	let due = 0;
-	let timer = 0;
-	const watch = () => {
-		const now = performance.now();
-		const busy = now - due > 300 && !document.hidden;
-		if (!busy && now - beat > GAP * 1000) {
-			timer = 0;
-			left = true;
-			return;
-		}
-		due = now + 500;
-		timer = window.setTimeout(watch, 500);
-	};
-	const unwatch = () => {
-		clearTimeout(timer);
-		timer = 0;
-	};
+	/** left for a while, the building stands closed again, and opens when it is next seen */
+	const eye = watch(canvas);
 
 	/** a reading drawn before its face has come in is drawn again in it */
 	const faces = () => {
@@ -956,20 +920,15 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			flow.want(v, 0);
 			again();
 		},
-		frame(now, dt) {
+		frame(_, dt) {
 			if (!view) return;
 			calm = false;
-			if (last >= 0 && now - last > GAP && left) away = Infinity;
-			[last, left, beat] = [now, false, performance.now()];
-			if (!timer) [due, timer] = [beat + 500, window.setTimeout(watch, 500)];
 			const s = shown();
-			const seen = inView();
-			if (!seen) away += dt;
-			if (s === 0 || away > GAP) [clock, glow] = [0, 1];
-			if (seen) away = 0;
+			const at = eye.step(dt);
+			if (s === 0 || at !== 'on') [clock, glow] = [0, 1];
 			// it waits closed until it is in whole and the picture it opens on has come, and open until its year's have
 			if (opens()) glow = Math.min(1, glow + dt / 0.5);
-			if (seen && (clock > 0 || s === 1)) {
+			if (at !== 'away' && (clock > 0 || s === 1)) {
 				const next = clock + dt;
 				if (next <= WAIT || (opens() && (next > OPENED ? turns() : clock > WAIT || !!kit?.from[0]))) clock = next;
 			}
@@ -986,7 +945,6 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			run = STILL_T;
 			glow = 1;
 			CLOCKS.set(canvas, clock);
-			unwatch();
 			pump();
 		},
 		speak(now) {
@@ -997,7 +955,6 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		},
 		dispose() {
 			leaveAI(canvas, me);
-			unwatch();
 			cancelAnimationFrame(pumping);
 			making?.on.return();
 			free(kit);

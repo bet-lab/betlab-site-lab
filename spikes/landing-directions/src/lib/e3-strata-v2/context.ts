@@ -13,17 +13,15 @@ const address = resolve as unknown as (path: string) => string;
 
 export type Site = {
 	readonly lang: Lang;
-	/** The address of a page of the study in the current language ('' is the landing). */
+	/** The address of a page of the study in the current language ('' is the landing), with the trial versions the open
+	 *  one asks for. The page may have a query or a part of its own ('publications/?area=…', 'software/#datasets'). */
 	to: (path?: string) => string;
-	/** The address of a research area's own page, with the trial versions its scenes are being looked at in. */
+	/** The address of a research area's own page. */
 	toArea: (slug: string) => string;
 	/** The page under the study's root that is open, without the language ('research/', ''). */
 	readonly path: string;
-	/** The query of the open address ('?area=…', or ''). */
+	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */
 	readonly search: string;
-	/** The query the other language's link keeps: the open one without the trials (an area chosen on
-	 *  Publications goes along). */
-	readonly langSearch: string;
 	/** The trial version of each scene the open address asks for. */
 	readonly trials: Partial<Record<SceneId, Trial>>;
 };
@@ -47,11 +45,6 @@ export const trialsOf = (search: string) => {
 	}
 	return out;
 };
-/** a query without its trials */
-export const withoutTrials = (search: string) => query(new URLSearchParams([...new URLSearchParams(search)].filter(([k]) => !KEYS.includes(k))));
-/** a query's trials alone */
-export const onlyTrials = (search: string) => query(new URLSearchParams([...new URLSearchParams(search)].filter(([k]) => KEYS.includes(k))));
-
 /** The language and the page of an address inside the study. */
 export const read = (pathname: string): { lang: Lang; path: string } => {
 	const at = pathname.indexOf(ROOT);
@@ -61,6 +54,14 @@ export const read = (pathname: string): { lang: Lang; path: string } => {
 };
 
 export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === 'ko' ? 'ko/' : ''}${path}`);
+
+/** The same, and the trials a query asks for are kept. */
+export const withTrials = (lang: Lang, path: string, search: string) => {
+	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
+	const q = new URLSearchParams(own);
+	for (const [k, v] of new URLSearchParams(search)) if (KEYS.includes(k)) q.set(k, v);
+	return addressOf(lang, page) + query(q) + part;
+};
 
 /**
  * Makes a place where the next Tab goes on from, as the router does after a navigation: the place

@@ -177,9 +177,9 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		// right corner, before the cut has passed, and gives up the farther boreholes for it (344 px wide: two pairs stay)
 		z1: { stem: 'renew-one', focus: { L: [0.42, 0.62], V: [0.4, 0.6] }, keep: { L: { y: [0.165, 0.81], x: [0.1, 0.835] }, V: { y: [0.235, 0.79], x: [0.09, 0.985] } } },
 		// z2 — a building and the ground under it cut straight through, through a year (physics/renew-year.ts): kept, from
-		// the panels on the roof to the plant room's floor, and the building from wall to wall (a box too narrow for the wide
-		// photograph keeps it in its middle; the tall one keeps the nearest trees and boreholes too)
-		z2: { stem: 'renew-year', focus: { L: [0.5, 0.55], V: [0.5, 0.56] }, keep: { L: { y: [0.2, 0.79], x: [0.23, 0.77] }, V: { y: [0.3, 0.74], x: [0.04, 0.96] } } },
+		// the panels on the roof to the plant room's floor, and the building from wall to wall (a box too narrow for the
+		// photograph keeps it in its middle, with as much of the trees and the boreholes on either side as it has room for)
+		z2: { stem: 'renew-year', focus: { L: [0.5, 0.55], V: [0.5, 0.56] }, keep: { L: { y: [0.2, 0.79], x: [0.23, 0.77] }, V: { y: [0.3, 0.74], x: [0.16, 0.84] } } },
 		r: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		x: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
 		y: { stem: 'renew-net-r', focus: { L: [0.5, 0.6], V: [0.5, 0.6] }, keep: { L: { y: [0.36, 0.88], x: [0.03, 0.95] }, V: { y: [0.4, 0.8], x: [0.02, 0.98] } } },
