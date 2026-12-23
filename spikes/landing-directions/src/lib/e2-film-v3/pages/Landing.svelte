@@ -8,6 +8,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
+	import { readingLine } from '#lib/site/reading-line.js';
 	import { topics, type Topic } from '#lib/site/topics.js';
 	import { works } from '#lib/site/works.js';
 	import { getSite } from '../context.js';
@@ -131,35 +132,38 @@
 		const onPhone = () => (upright = phone.matches);
 		phone.addEventListener('change', onPhone);
 		let raf = 0;
-		/** the line of the page the reader is at, and how far down the window it stands: the smallest thing a third of the way down */
-		const lineAt = (): { el: Element; y: number } | undefined => {
-			const all = [0.5, 0.25, 0.75].flatMap((x) => document.elementFromPoint(innerWidth * x, innerHeight / 3) ?? []);
-			const [line] = all.map((el) => ({ el, box: el.getBoundingClientRect() })).sort((a, b) => a.box.height - b.box.height);
-			return line && { el: line.el, y: line.box.top };
-		};
-		// The film when last measured: px of scrolling it takes and how much of that is done (0–1); how much of its last
-		// frame has then gone up (0–1); and, once it is all gone, the reader's line.
+		/** How wide the page is laid out (not `innerWidth`: Safari's gets smaller while a reader zooms in with two fingers). */
+		const wideNow = () => document.documentElement.clientWidth;
+		// The film when last measured: how wide the page was; px of scrolling the film takes and how much of that is done
+		// (0–1); how much of its last frame has then gone up (0–1); and, once it is all gone, how far past it the page stands
+		// and the line the reader is at there.
+		let wide = wideNow();
 		let long = 0;
 		let done = 0;
 		let gone = 0;
-		let line: ReturnType<typeof lineAt>;
+		let past = 0;
+		const line = track && readingLine(track);
 		const set = () => {
 			raf = 0;
 			if (!track || !stage) return;
 			const all = track.offsetHeight;
 			const now = calm ? all : LEN * stage.offsetHeight;
 			let top = track.getBoundingClientRect().top;
-			// In a window of another height (a phone folded, opened or turned) the film takes more scrolling or less: the
-			// reader stays where they were in it, or at the line they were at below it, and not half-way into another frame.
-			if (long && now && Math.abs(now - long) > 0.5 && top < 0 && still.matches === calm) {
-				const by = line?.el.isConnected ? line.el.getBoundingClientRect().top - line.y : top + done * now + gone * (all - now);
-				scrollBy({ top: by, behavior: 'instant' });
+			// In a window of another shape (a phone folded, opened or turned, a side of the window dragged) the film takes more
+			// scrolling or less and the words below it break anew: the reader stays where they were in it, or at the line they
+			// were at below it, and not half-way into another frame.
+			const longer = Math.abs(now - long) > 0.5;
+			if (long && now && top < 0 && still.matches === calm && (longer || wideNow() !== wide)) {
+				if (!line?.back() && longer) scrollBy({ top: top + done * now + gone * (all - now) + past, behavior: 'instant' });
 				top = track.getBoundingClientRect().top;
 			}
+			wide = wideNow();
 			long = now;
 			done = unit(-top / Math.max(now, 1));
-			gone = unit((-top - now) / Math.max(all - now, 1));
-			line = -top >= all ? lineAt() : undefined;
+			gone = calm ? (-top >= all ? 1 : 0) : unit((-top - now) / Math.max(all - now, 1));
+			past = Math.max(0, -top - all);
+			if (gone < 1) line?.drop();
+			else line?.keep();
 			p = Math.min(LEN, Math.max(0, -top / Math.max(stage.offsetHeight, 1)));
 			// Not while the page already has the new shape and the film does not know it yet.
 			if (still.matches === calm) locate();
@@ -901,10 +905,15 @@
 			padding: 28px 0 10px;
 			background: linear-gradient(to top, rgb(11 15 19 / 0.62), rgb(11 15 19 / 0.4) 55%, rgb(11 15 19 / 0));
 		}
+	}
+	@media (max-width: 1199.98px) and (max-height: 520px) and (orientation: landscape) {
 		:global(:root[data-e2-panel='r']) .scene:not(.first) .low {
 			bottom: calc(var(--lying, 61px) + 10px);
 		}
-		/* (the tower, ?open=g10, starts at the middle of the frame: the words keep to the sky beside it) */
+	}
+	/* (the tower, ?open=g10, starts at the middle of the frame: the words keep to the sky beside it, unless that would
+	   break them down onto the line at the frame's foot) */
+	@media (min-width: 640px) and (max-width: 1199.98px) and (max-height: 520px) and (orientation: landscape) {
 		:global(:root[data-e2-panel='r'][data-e2-open='tower']) .first .words {
 			max-width: calc(50vw - 32px);
 		}

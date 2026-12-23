@@ -14,6 +14,7 @@
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
+	import { readingLine } from '#lib/site/reading-line.js';
 	import { topics } from '#lib/site/topics.js';
 	import { works } from '#lib/site/works.js';
 
@@ -113,34 +114,37 @@
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 		calm = reduce.matches;
 		let raf = 0;
-		/** the line of the page the reader is at, and how far down the window it stands: the smallest thing a third of the way down */
-		const lineAt = (): { el: Element; y: number } | undefined => {
-			const all = [0.5, 0.25, 0.75].flatMap((x) => document.elementFromPoint(innerWidth * x, innerHeight / 3) ?? []);
-			const [line] = all.map((el) => ({ el, box: el.getBoundingClientRect() })).sort((a, b) => a.box.height - b.box.height);
-			return line && { el: line.el, y: line.box.top };
-		};
-		// when last measured: px of scrolling the stage takes; how much of the stage has then gone up (0–1); and, once it
-		// is all gone, the reader's line
+		/** how wide the page is laid out (not `innerWidth`: Safari's gets smaller while a reader zooms in with two fingers) */
+		const wideNow = () => document.documentElement.clientWidth;
+		// when last measured: how wide the page was, px of scrolling the stage takes, how much of the stage has then gone
+		// up (0–1) and, once it is all gone, how far past it the page stands and the line the reader is at there
+		let wide = wideNow();
 		let room = 0;
 		let gone = 0;
-		let line: ReturnType<typeof lineAt>;
+		let past = 0;
+		const line = readingLine(node);
 		const measure = () => {
 			raf = 0;
 			const r = node.getBoundingClientRect();
 			let top = r.top;
 			const now = Math.max(0, r.height - (pin?.clientHeight ?? innerHeight));
-			// in a window of another height (a phone folded, opened or turned) the stage takes more scrolling or less:
-			// the reader stays where they were in it, or at the line they were at below it, and not half-way into another scene
-			if (room && now && Math.abs(now - room) > 0.5 && top < 0) {
-				const by = line?.el.isConnected ? line.el.getBoundingClientRect().top - line.y : top + (s / END) * now + gone * (r.height - now);
-				scrollBy({ top: by, behavior: 'instant' });
+			// in a window of another shape (a phone folded, opened or turned, a side of the window dragged) the stage takes
+			// more scrolling or less and the words below it break anew: the reader stays where they were in it, or at the
+			// line they were at below it, and not half-way into another scene
+			const longer = Math.abs(now - room) > 0.5;
+			if (room && now && top < 0 && (longer || wideNow() !== wide)) {
+				if (!line.back() && longer)
+					scrollBy({ top: top + (s / END) * now + gone * (r.height - now) + past, behavior: 'instant' });
 				top = node.getBoundingClientRect().top;
 			}
+			wide = wideNow();
 			room = now;
 			s = room > 0 ? clamp(-top / room) * END : 0;
 			up = Math.max(0, -top - room);
 			gone = clamp(up / Math.max(1, r.height - now));
-			line = gone === 1 ? lineAt() : undefined;
+			past = Math.max(0, -top - r.height);
+			if (gone < 1) line.drop();
+			else line.keep();
 		};
 		const onScroll = () => {
 			if (!raf) raf = requestAnimationFrame(measure);
@@ -152,7 +156,8 @@
 		const longer = new ResizeObserver(onScroll);
 		longer.observe(node);
 		reduce.addEventListener('change', onCalm);
-		measure();
+		// (it reads what it sets: this must not run again, with nothing kept, each time the page is scrolled)
+		untrack(measure);
 		return () => {
 			removeEventListener('scroll', onScroll);
 			removeEventListener('resize', onScroll);
