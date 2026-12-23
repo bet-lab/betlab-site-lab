@@ -136,11 +136,15 @@
 		const onCalm = () => (calm = reduce.matches);
 		addEventListener('scroll', onScroll, { passive: true });
 		addEventListener('resize', onScroll);
+		// (the stage can take its new length after the window has told of its own)
+		const longer = new ResizeObserver(onScroll);
+		longer.observe(node);
 		reduce.addEventListener('change', onCalm);
 		measure();
 		return () => {
 			removeEventListener('scroll', onScroll);
 			removeEventListener('resize', onScroll);
+			longer.disconnect();
 			reduce.removeEventListener('change', onCalm);
 			if (raf) cancelAnimationFrame(raf);
 		};

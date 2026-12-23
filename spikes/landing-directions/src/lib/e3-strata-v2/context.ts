@@ -19,11 +19,8 @@ export type Site = {
 	toArea: (slug: string) => string;
 	/** The page under the study's root that is open, without the language ('research/', ''). */
 	readonly path: string;
-	/** The query of the open address ('?area=…', or ''). */
+	/** The query of the open address ('?area=…', or ''), which the other language's link keeps. */
 	readonly search: string;
-	/** The query the other language's link keeps: the open one without the trials (an area chosen on
-	 *  Publications goes along). */
-	readonly langSearch: string;
 	/** The trial version of each scene the open address asks for. */
 	readonly trials: Partial<Record<SceneId, Trial>>;
 };
@@ -47,8 +44,6 @@ export const trialsOf = (search: string) => {
 	}
 	return out;
 };
-/** a query without its trials */
-export const withoutTrials = (search: string) => query(new URLSearchParams([...new URLSearchParams(search)].filter(([k]) => !KEYS.includes(k))));
 /** a query's trials alone */
 export const onlyTrials = (search: string) => query(new URLSearchParams([...new URLSearchParams(search)].filter(([k]) => KEYS.includes(k))));
 

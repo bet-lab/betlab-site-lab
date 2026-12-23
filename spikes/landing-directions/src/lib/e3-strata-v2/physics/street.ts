@@ -293,6 +293,11 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 				steps = 3;
 				owed = 3 * STEP;
 			}
+			// (by the clock, also on a screen that shows more frames than there are steps)
+			if (dawn < 1) {
+				dawn = Math.min(1, dawn + dt / DAWN);
+				drawStreet();
+			}
 			if (!steps) return;
 			owed -= steps * STEP;
 			for (let k = 0; k < steps; k++) {
@@ -300,10 +305,6 @@ export const makeStreet: MakePainter = ({ back, front, frame }) => {
 				move();
 			}
 			run += steps;
-			if (dawn < 1) {
-				dawn = Math.min(1, dawn + dt / DAWN);
-				drawStreet();
-			}
 			draw();
 		},
 		still() {

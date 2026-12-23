@@ -101,6 +101,8 @@ const OFF_ROOM = 1.5;
 const LATE = 1.1;
 /** winter comes up in so long, s, where the year is under way when its picture comes in */
 const DAWN = 0.6;
+/** s after a turn of the screen in which its pictures are taken to have been there all along */
+const TURNED = 0.35;
 /** the still (reduced motion): whole winter, the warmth come to every room */
 const STILL_T = 7.2;
 /** out of sight for so long, the year begins again when the picture is next seen */
@@ -313,6 +315,9 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 	let waited = 0;
 	/** the outdoors has been laid in some box before this one */
 	let known = false;
+	/** made anew over a picture that is being looked at (the screen turned): for so long, s, what comes in is simply
+	 *  there, without coming up again */
+	let turned = year.run > 0 && year.away === 0 ? TURNED : 0;
 	/** a step has been taken in this frame, towards a layer that has yet to be seen */
 	let stepped = false;
 	const mayStep = () => !stepped && (stepped = true);
@@ -409,7 +414,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 	);
 	const layOutdoors = (v: View) => {
 		const [wi, wh] = [winter.img(), when.img()];
-		return !short && !!wi && !!wh && outdoors.lay(v, made(v, wi, wh), resting || known);
+		return !short && !!wi && !!wh && outdoors.lay(v, made(v, wi, wh), resting || known || turned > 0);
 	};
 
 	/** the pipes and the rooms, as the box and the pictures now are */
@@ -460,7 +465,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 	);
 	const layPipes = (v: View) => {
 		const [wa, co, fl] = [warm.img(), cool.img(), flow.img()];
-		return !short && !!wa && !!co && !!fl && plumbing.lay(v, made(v, wa, co, fl), resting || glow > 0);
+		return !short && !!wa && !!co && !!fl && plumbing.lay(v, made(v, wa, co, fl), resting || glow > 0 || turned > 0);
 	};
 
 	/** the outdoors with the season's front where it is now, only where it has moved since it was last drawn */
@@ -725,6 +730,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 			// without its winter the photograph stays in summer, and the air and the water with it
 			const turns = layOutdoors(view);
 			if (turns) {
+				if (turned > 0) dawn = 1;
 				weather(year.t);
 				air = HOT + (air - HOT) * dawn;
 				ctx.globalAlpha = dawn;
@@ -735,6 +741,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 			const t = turns ? year.t : 0;
 			within = kept(t);
 			if (layPipes(view)) {
+				if (turned > 0) glow = 1;
 				water(t);
 				for (const part of [rooms!, pipes!]) lay(ctx, part, top);
 			}
@@ -794,6 +801,15 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 			back.restore();
 			for (const p of [winter, warm, cool]) p.want(v, dpr);
 			for (const p of [when, flow]) p.want(v, 0);
+			// out of sight (another scene over it, or scrolled past) it waits: it is laid again, a step to a frame, when it
+			// is next on its way
+			if (!resting && !inView()) {
+				outdoors.drop();
+				plumbing.drop();
+				known = false;
+				dawn = glow = waited = 0;
+				return;
+			}
 			draw();
 		},
 		frame(now, dt) {
@@ -810,6 +826,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 			if (outdoors.there) dawn = Math.min(1, dawn + dt / DAWN);
 			if (plumbing.there) glow = Math.min(1, glow + dt / 0.6);
 			else if (outdoors.there) waited += dt;
+			turned = Math.max(0, turned - dt);
 			if (year.away > GAP) year.t = 0;
 			// and it waits for its pictures
 			else if (outdoors.there && (plumbing.there || waited > PATIENCE)) year.t = (year.t + dt) % CYCLE;
