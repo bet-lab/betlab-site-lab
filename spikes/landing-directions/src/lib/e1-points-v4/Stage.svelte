@@ -9,11 +9,11 @@
 	// draws back into a row of five doors, each still running. The foot of the site follows them. On
 	// a phone window the stage lets go after the fifth place and the doors stand as a list. With reduced
 	// motion, or where the dots cannot be drawn, the same content stands as a page of still pictures.
-	import { untrack, type Snippet } from 'svelte';
+	import { untrack, type Component, type Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { t } from '#lib/site/copy.js';
-	import { topics } from '#lib/site/topics.js';
+	import { topics, type TopicId } from '#lib/site/topics.js';
 	import { getSite, media, onCarry, PHONE, still } from './context.js';
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
@@ -37,8 +37,10 @@
 	const calm = $derived(less.current);
 	const phone = $derived(small.current);
 	let failed = $state(false);
-	/** what is written into the first place */
-	let nights = $state<Mornings>();
+	/** what is written into the pictures of the places, and shown with them */
+	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind): View['tell'] };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined };
+	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 
 	// The sequence, in screens of scroll.
@@ -508,7 +510,7 @@
 				const shown = wa * clear(wordRects[i]?.y ?? full.h);
 				speak(words[i], shown);
 				if (into <= 0 || out >= 1) {
-					if (def.mornings) nights?.show(undefined, 0, full.w, full.h, kind);
+					tellers[ids[i]]?.show(undefined, 0, full.w, full.h, kind);
 					continue;
 				}
 				const view: View = {
@@ -521,14 +523,14 @@
 					gust: out > 0 ? [out, 1, i] : into < 1 ? [into - AFTER[kind], -1, i - 1] : undefined,
 					work: smooth(0.08, 0.3, u),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
-					// the street closes again as the reader goes back up
-					ceil: up && (def.mornings || def.avenue || def.skies || def.mind || def.earth || def.fire || def.air) ? clamp01(u) * def.fill : undefined,
+					// what happens in the place runs back as the reader goes back up
+					ceil: up ? clamp01(u) * def.fill : undefined,
 					// the boxes are measured where the texts rest: the ground under them moves with them
 					text: i === 0 && openA > 0.01 ? { ...openRect, y: openRect.y + climb } : wa > 0.01 && wordRects[i] ? { ...wordRects[i], y: wordRects[i].y + (1 - shown) * RISE } : null,
 					// the ground under the words goes as they do, also where the stage leaves and they go before the head line
 					textA: i === 0 && openA > 0.01 ? openA * 0.8 : shown,
 					nav: headH + gone,
-					tell: def.mornings ? nights?.show(got[ids[i]] === undefined ? undefined : eng.mornings, 1 - smooth(0.9, 1.02, u), full.w, full.h, kind) : undefined
+					tell: tellers[ids[i]]?.show(got[ids[i]] === undefined ? undefined : eng, 1 - smooth(0.9, 1.02, u), full.w, full.h, kind)
 				};
 				if (i === N - 1 && q > 0 && doorRects[i]) {
 					// the last place draws back into its door
@@ -711,7 +713,10 @@
 						<p><Short text={topic.about[lang]} /></p>
 					</div>
 				{/each}
-				{#if placeOf(topics[0].id).mornings}<Mornings bind:this={nights} />{/if}
+				{#each topics as topic (topic.id)}
+					{@const Telling = tellings[topic.id]}
+					{#if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
+				{/each}
 				<ol class="rail" aria-hidden="true">
 					{#each topics as topic (topic.id)}<li></li>{/each}
 				</ol>

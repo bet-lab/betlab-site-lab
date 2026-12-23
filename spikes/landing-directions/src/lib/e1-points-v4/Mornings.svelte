@@ -4,6 +4,7 @@
 	// be moved, by hand or with the keyboard: the nights and their windows answer at once.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
+	import type { Points } from './engine/engine.js';
 	import { BEAT, CHOSEN, endOf, ENOUGH, hourFrom, layOf, MANY, REACH, SPREAD, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
 	import type { Kind } from './engine/places.js';
 
@@ -41,8 +42,8 @@
 
 	/** Puts everything where the nights are on a view of this size; `a`: how far the place is there at all. Returns the box of
 	 *  the number under the building, for the picture to go quiet there. */
-	export function show(s: MorningsState | undefined, a: number, w: number, h: number, kind: Kind) {
-		told = s;
+	export function show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind) {
+		const s = (told = eng?.told.nights);
 		if (!box) return;
 		if (!s || a <= 0.02) {
 			fade(box, 0);

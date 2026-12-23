@@ -235,9 +235,9 @@ export class Points {
 		this.glx.setSize(w, h, dpr);
 	}
 
-	/** what the first place has come to: the nights, their windows and the hour the heating comes on (once it is in) */
-	get mornings() {
-		for (const p of this.loaded.values()) if (p.mornings) return p.mornings.state;
+	/** what the places have come to whose pictures are written into (once they are in): the nights of the first */
+	get told() {
+		return { nights: this.loaded.get('probabilistic')?.mornings?.state };
 	}
 
 	get lost() {
