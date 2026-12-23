@@ -57,6 +57,7 @@
 				{/each}
 			</ul>
 			<ul class="reach">
+				<li class="when-b"><a href={site.to('contact/')}>Contact</a></li>
 				{#each ways as w (w.id)}
 					<li><a href={site.to(w.path)}>{w.name}</a></li>
 				{/each}

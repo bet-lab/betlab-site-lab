@@ -41,7 +41,8 @@
 				</ul>
 			</div>
 			<div>
-				<span class="name">Contact</span>
+				<span class="name when-now">Contact</span>
+				<a class="name when-b" href={site.to('contact/')}>Contact</a>
 				<ul>
 					{#each ways as w (w.id)}
 						<li><a href={site.to(w.path)}>{w.name}</a></li>

@@ -34,8 +34,8 @@
 				<h2>{r.name}</h2>
 				<p>{r.about}</p>
 			</div>
-			<div class="meta">
-				<p class="lang" lang="en">{r.language}</p>
+			<div class="meta" class:no-area={areasOfTool(r.name).length === 0}>
+				<p class="lang when-now" lang="en">{r.language}</p>
 				{#each areasOfTool(r.name) as id (id)}
 					<a class="area hover-u" lang="en" href={site.toArea(areaOf(id).slug)}>{areaOf(id).name}</a>
 				{/each}
@@ -48,7 +48,7 @@
 	{/each}
 </ul>
 
-<section class="pad data" id="datasets">
+<section class="pad data when-now" id="datasets">
 	<div class="data-head hg">
 		<h2 class="sec-h">{t.datasets[lang]}</h2>
 		<p>{say(t.datasetsLead, lang)}</p>
@@ -154,6 +154,28 @@
 		grid-column: 2;
 		justify-self: start;
 		margin-top: 14px;
+	}
+	/* without boxes (?box=) the tools are the page, and end it; a tool of no area leaves no empty line */
+	:global(:root[data-e3-box]) .tools {
+		margin-bottom: clamp(96px, 10vw, 160px);
+	}
+	:global(:root[data-e3-box]) .no-area {
+		display: none;
+	}
+	@media (min-width: 901px) {
+		/* its areas start on the line of its name, as its links do, and the links keep their column
+		   (their 40px stand 6px above that line: the row gives them back) */
+		:global(:root[data-e3-box]) .tools li {
+			align-items: baseline;
+			padding-top: 20px;
+		}
+		:global(:root[data-e3-box]) .meta {
+			padding-top: 0;
+		}
+		:global(:root[data-e3-box]) .go {
+			grid-column: 3;
+			margin-top: 0;
+		}
 	}
 	@media (max-width: 900px) {
 		.tools,

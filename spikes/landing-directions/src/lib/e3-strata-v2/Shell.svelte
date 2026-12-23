@@ -10,6 +10,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import { EARLY_BOX, dropBox, readBox } from './box.svelte.js';
 	import { read, setSite, startFrom, trialsOf, withTrials } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
@@ -27,7 +28,9 @@
 	let search = $state(typeof location === 'undefined' ? '' : location.search);
 	afterNavigate(() => {
 		search = location.search;
+		readBox();
 	});
+	$effect(() => dropBox);
 	const trials = $derived(trialsOf(search));
 	$effect(() => {
 		document.documentElement.lang = at.lang;
@@ -99,6 +102,8 @@
 		<meta name="description" content={t.siteAbout[at.lang]} />
 	{/if}
 	<link rel="icon" href="data:," />
+	<!-- the shell's way of ?box=, on the document before the page is drawn (box.svelte.ts) -->
+	{@html EARLY_BOX}
 </svelte:head>
 
 <div class="e3" lang={at.lang} {@attach parts}>
