@@ -159,14 +159,16 @@
 			loop();
 		};
 		const loop = () => {
-			const go = !gone && visible && live && !calm.matches && !document.hidden;
+			const inSight = visible && live && !document.hidden;
+			const go = !gone && inSight && !calm.matches;
 			if (go && !raf) raf = requestAnimationFrame(tick);
 			if (!go && raf) {
 				cancelAnimationFrame(raf);
 				raf = 0;
 				last = 0;
-				rest(fc);
 			}
+			// (a picture that stands still because less motion is asked for has not gone out of sight)
+			if (!inSight) rest(fc);
 		};
 
 		// a scene is set up when it is first needed: on screen and allowed to move (or still)

@@ -29,7 +29,8 @@ export type Site = {
 /** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?geo=` renewables;
  *  scenes.ts `Trial`), read on the landing and on the areas' pages */
 const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', renew: 'geo' };
-const KEYS = Object.values(TRIALS);
+/** what the site's own links carry on: those, and how the shell is dressed (`?box=`, box.svelte.ts) */
+const KEYS = [...Object.values(TRIALS), 'box'];
 
 const query = (q: URLSearchParams) => {
 	const s = q.toString();
@@ -59,7 +60,9 @@ export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === '
 export const withTrials = (lang: Lang, path: string, search: string) => {
 	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
 	const q = new URLSearchParams(own);
-	for (const [k, v] of new URLSearchParams(search)) if (KEYS.includes(k)) q.set(k, v);
+	// (the same name twice in an address: the pages read the first, and so do the links)
+	const asked = new URLSearchParams(search);
+	for (const k of KEYS) if (asked.has(k)) q.set(k, asked.get(k)!);
 	return addressOf(lang, page) + query(q) + part;
 };
 

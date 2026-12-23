@@ -412,7 +412,8 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 			// a round begins when the picture is seen, not behind another scene
 			const at = eye.step(dt);
 			if (at !== 'on') clock = 0;
-			if (at !== 'away') clock += dt;
+			// (nor before its pictures are in: what they show would have begun without them)
+			if (at !== 'away' && plate.img() && photo()) clock += dt;
 			CLOCKS.set(ctx.canvas, clock);
 			draw(clock % CYCLE);
 		},

@@ -61,7 +61,8 @@ const BASE = -4.3;
 /** the front that is taken away stands this far before the section, and so high */
 const FRONT = 4.5;
 const HIGH = 11.3;
-const HOLES = [-1.9, -3.9, -5.9, -7.9, -9.9] as const;
+/** the boreholes, 5 m from each other: as near as two may stand without taking each other's heat */
+const HOLES = [-2.9, -7.9] as const;
 
 const quad = (x0: number, x1: number, y0: number, y1: number): Pair[] => [seen(x0, y0, 0), seen(x1, y0, 0), seen(x1, y1, 0), seen(x0, y1, 0)];
 /** each floor: the rooms on the left, with the side windows, and the stair; and the rooms on the right */
@@ -75,8 +76,8 @@ const ROOMS = FLOORS.map((k) => {
 const PLANT = quad(0.34, 11.28, BASE, -0.34);
 const STORE = quad(11.52, 18.66, BASE, -0.34);
 const INDOORS = [...ROOMS.flat(2), PLANT, STORE];
-/** the ground's cut face, round the basement and on under it */
-const SOIL: readonly Pair[] = [seen(-34, -0.12, 0), seen(-0.04, -0.12, 0), seen(-0.04, BASE + 0.02, 0), seen(-0.37, BASE + 0.02, 0), seen(-0.37, BASE - 0.44, 0), seen(11.6, BASE - 0.44, 0), seen(11.6, -26, 0), seen(-34, -26, 0)];
+/** the ground's cut face, round the basement in its insulation and on under it */
+const SOIL: readonly Pair[] = [seen(-34, -0.12, 0), seen(-0.03, -0.12, 0), seen(-0.03, BASE - 0.55, 0), seen(11.6, BASE - 0.55, 0), seen(11.6, -26, 0), seen(-34, -26, 0)];
 /** what is seen of the section: the building and the ground beside it (the shade of what stands falls on nothing else) */
 const SECTION: readonly (readonly Pair[])[] = [quad(0, 19, -0.1, 10.9), [seen(-34, -0.1, 0), seen(80, -0.1, 0), seen(80, -30, 0), seen(-34, -30, 0)]];
 
@@ -105,19 +106,25 @@ const grain = (x: number, z: number) => {
 	const at = (n: number) => hash(i, j + n) + (hash(i + 1, j + n) - hash(i, j + n)) * a;
 	return at(0) + (at(1) - at(0)) * b;
 };
-/** A line across the lawn, torn by a few cm; and the broken edge of the turf and the soil under it, which stands out
- *  before it by 10 to 20 cm. */
+/** A way across the lawn (x, z), torn by a few cm; and the broken edge of the turf and the soil under it, which stands
+ *  out before it by 10 to 20 cm, and by nothing where the way starts at the building if `thin`. */
 type Torn = { edge: Pair[]; lip: Pair[] };
-const turf = (x0: number, z0: number, x1: number, z1: number): Torn => {
-	const [p, q] = [seen(x0, 0, z0), seen(x1, 0, z1)];
-	const n = clamp(Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6), 1, 240);
+const turf = (way: readonly Pair[], thin = false): Torn => {
 	const out: Torn = { edge: [], lip: [] };
-	for (let i = 0; i <= n; i++) {
-		const z = z0 + ((z1 - z0) * i) / n;
-		const x = x0 + ((x1 - x0) * i) / n;
-		const at = x + (0.62 * grain(x * 0.45, z * 6) + 0.38 * grain(40 + x * 0.6, z * 17) - 0.5) * 0.085;
-		out.edge.push(seen(at, 0, z));
-		out.lip.push(seen(at + 0.09 + 0.09 * grain(80 + x * 0.5, z * 3.1) + 0.05 * grain(120 + x * 0.7, z * 13), -0.07, z));
+	let gone = 0;
+	for (let k = 1; k < way.length; k++) {
+		const [[x0, z0], [x1, z1]] = [way[k - 1], way[k]];
+		const [p, q] = [seen(x0, 0, z0), seen(x1, 0, z1)];
+		const n = clamp(Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 6), 1, 240);
+		for (let i = k > 1 ? 1 : 0; i <= n; i++) {
+			const z = z0 + ((z1 - z0) * i) / n;
+			const x = x0 + ((x1 - x0) * i) / n;
+			const at = x + (0.62 * grain(x * 0.45, z * 6) + 0.38 * grain(40 + x * 0.6, z * 17) - 0.5) * 0.085;
+			const full = thin ? ease((gone + (Math.hypot(x1 - x0, z1 - z0) * i) / n) / 1.1) : 1;
+			out.edge.push(seen(at, 0, z));
+			out.lip.push(seen(at + (0.09 + 0.09 * grain(80 + x * 0.5, z * 3.1) + 0.05 * grain(120 + x * 0.7, z * 13)) * full, -0.07 * full, z));
+		}
+		gone += Math.hypot(x1 - x0, z1 - z0);
 	}
 	return out;
 };
@@ -125,7 +132,20 @@ const turf = (x0: number, z0: number, x1: number, z1: number): Torn => {
 /** the column of the building's far front corner */
 const SIDE = seen(19, 0, FRONT)[0];
 /** the cut across the lawn from the building's front to the viewer, down to well below the picture */
-const toViewer = (x: number) => turf(x, FRONT, x, EYE[2] - ((F * EYE[1]) / 2400 - (x - EYE[0]) * S) / C);
+const below = (x: number) => EYE[2] - ((F * EYE[1]) / 2400 - (x - EYE[0]) * S) / C;
+const toViewer = (x: number) => turf([[x, FRONT], [x, below(x)]]);
+/** the same from the side of the building: across to the front's line, and there round in a bow, as turf is cut, to the viewer */
+const round = (x0: number, z0: number, x1: number) => {
+	const r = Math.min(1.7, 0.6 * Math.hypot(x1 - x0, FRONT - z0));
+	const u = r / Math.max(1e-6, Math.hypot(x1 - x0, FRONT - z0));
+	const [a, b]: Pair[] = [[x1 + (x0 - x1) * u, FRONT + (z0 - FRONT) * u], [x1, FRONT + r]];
+	const bow = Array.from({ length: 9 }, (_, i): Pair => {
+		const t = i / 8;
+		const [p, q, w] = [(1 - t) ** 2, 2 * t * (1 - t), t * t];
+		return [p * a[0] + q * x1 + w * b[0], p * a[1] + q * FRONT + w * b[1]];
+	});
+	return turf([[x0, z0], ...bow, [x1, below(x1)]], true);
+};
 const joined = (...parts: Torn[]): Torn => ({ edge: parts.flatMap((p) => p.edge), lip: parts.flatMap((p) => p.lip) });
 
 /** What still stands, in the picture, when the cut has come to `u` along the section: its edge down the front of the
@@ -135,7 +155,7 @@ const edgeAt = (u: number): { edge: Pair[]; wall?: Pair[]; lawn: Torn } => {
 	const near = u - LEAN;
 	if (near > 19) {
 		// before it reaches the building: only the lawn is cut, where the building does not hide it
-		const cut = turf(u, 0, near, FRONT);
+		const cut = turf([[u, 0], [near, FRONT]]);
 		const i = cut.edge.findIndex(([x]) => x >= SIDE);
 		const from = i < 0 ? cut.edge.length : i;
 		const top: Pair = i === 0 ? seen(u, 0.16, 0) : [SIDE, i < 0 ? seen(near, 0, FRONT)[1] : cut.edge[i][1]];
@@ -144,7 +164,7 @@ const edgeAt = (u: number): { edge: Pair[]; wall?: Pair[]; lawn: Torn } => {
 	}
 	const [x, z] = near >= 0 ? [near, FRONT] : [0, clamp(u / SKEW, -1.6, FRONT)];
 	const foot = seen(x, 0, z);
-	const lawn = near < 0 ? joined(turf(Math.min(u, 0), Math.max(z, 0), near, FRONT), toViewer(near)) : toViewer(near);
+	const lawn = near < 0 ? round(Math.min(u, 0), Math.max(z, 0), near) : toViewer(near);
 	// the front wall is seen from its outer side, and only its broken edge shows; the side wall's own end faces the viewer
 	const thick = near >= 0 ? 0.11 : 0.3;
 	const wall = u < 0 ? undefined : [seen(x, HIGH, z), seen(x + thick, HIGH, z), seen(x + thick, -0.02, z), seen(x, -0.02, z)];
@@ -176,14 +196,16 @@ const STILL_T = 7.4;
  *  more than it gives, as the heat pump's own work goes in with it: (1 + 1/4) to (1 − 1/4) at a COP of 4 */
 const TAKE = [1.7, 7.95] as const;
 const GIVE = [3.7, 7.95] as const;
-/** °C outside: the mild day it begins on, the winter's, the summer's; of a room; of the ground before it is asked for anything */
+/** °C outside: the mild day it begins on, the winter's, the summer's */
 const MILD = 18;
 const COLD = -8;
 const HOT = 31;
-const WITHIN = 22;
-const UNDER = 15;
-/** °C by a borehole to a unit of the field below */
-const PER_Q = 0.74;
+/** what the rooms are kept at, winter and summer */
+const WITHIN = [22, 26] as const;
+/** and the ground's before it is asked for anything */
+const UNDER = 14.2;
+/** °C by a borehole to a unit of the field below: some 11° there as a winter ends and 19° as a summer does, in every year */
+const PER_Q = 0.86;
 
 type State = {
 	/** 0 winter, 1 summer */
@@ -196,8 +218,9 @@ type State = {
 	store: number;
 	/** the winter outside: frost on the lawn and the roof, the trees bare */
 	frost: number;
-	/** °C outside */
+	/** °C outside, and in the rooms */
 	air: number;
+	within: number;
 };
 /** the year at t s after the building has opened */
 const yearAt = (t: number): State => {
@@ -209,6 +232,8 @@ const yearAt = (t: number): State => {
 	const plant = Math.max(OFF_ROOM - 0.1, start + AT_PUMP - 0.2);
 	const outside = ease(span(a, 0, d ? 2.4 : 2.2));
 	const [from, to] = [n ? (d ? COLD : HOT) : MILD, d ? HOT : COLD];
+	// from when the last season's colour goes out of the rooms until this one's has come to the top one, whose wall tells it
+	const kept = n ? ease(span(a, 0.4, start + FILL[2] + ON)) : 1;
 	return {
 		d,
 		old: n ? 1 - ease(a / OFF_ROOM) : 0,
@@ -216,7 +241,8 @@ const yearAt = (t: number): State => {
 		plant: ease(span(a, plant, plant + 1)),
 		store: ease(span(a, plant + 0.4, plant + 1.4)),
 		frost: d ? 1 - outside : outside,
-		air: from + (to - from) * outside
+		air: from + (to - from) * outside,
+		within: WITHIN[1 - d] + (WITHIN[d] - WITHIN[1 - d]) * kept
 	};
 };
 
@@ -276,8 +302,13 @@ const DEPTH = Array.from({ length: GY }, (_, j) =>
 		return ease((-0.5 - y) / 2.6) * ease((9.5 - x) / 8);
 	})
 );
-/** the field → how much of the season's plate shows: the cool one's, bluer than the soil by less, sooner and in full */
-const shade = (q: number, sign: 1 | -1) => (sign > 0 ? 0.88 : 0.97) * (1 - Math.exp(-Math.max(0, q - 0.02) / (sign > 0 ? 2.2 : 1.7)));
+/** The field → how much of the season's plate shows. It begins where the soil is a little under 1° off what it was, some 2 m
+ *  from a borehole as a season ends, and is whole by the pipe; between two boreholes the soil keeps its own colour. */
+const SHOWS = { cool: [0.95, 4.4, 0.92], warm: [0.85, 6.2, 0.88] } as const;
+const shade = (q: number, sign: 1 | -1) => {
+	const [from, to, most] = sign > 0 ? SHOWS.warm : SHOWS.cool;
+	return most * clamp((q - from) / (to - from)) ** 1.15;
+};
 /** m from a borehole within which what is seen of the field is even: its grout and the first of the soil */
 const BORE = 0.32;
 
@@ -290,21 +321,25 @@ const ON_WALL = 'rgba(23, 24, 27, 0.88)';
 const PAPER = 'rgba(255, 255, 255, 0.98)';
 /** the soft shade behind the words in the soil */
 const SHADE = 'rgba(22, 15, 10, 0.8)';
-/** the smallest a name and a figure go together, px, and the smallest a figure goes alone */
+/** the smallest a name and a figure under it go, px, and the smallest and the largest they go side by side in one line */
 const LEAST = [12, 15] as const;
-const ALONE = 12;
+const LINE = [11, 14] as const;
 /** px a reading keeps from the frame's edge */
 const EDGE = 8;
 const NAMES = { en: ['Outside', 'Inside', 'Ground'], ko: ['바깥', '실내', '땅속'] } as const;
 const degrees = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v)}°`;
 /** where they are, px of the wide picture: beside the top floor, over the neighbours' roofs; on the side wall of the top
- *  floor's left room; by the first borehole, under the basement's foot or, where that is off the picture, beside it */
+ *  floor's left room or, where that is too narrow for a name, on the wider walls of its right one; by the first borehole,
+ *  under the basement's foot or, where that is off the picture, beside it */
 const SKY = { right: 552, y: 432, low: 492 };
 const OVER_ROOF = { left: 566, right: 1100 };
-const WALL = { x: [1098, 1238], y: [463, 545] } as const;
+const WALLS = [
+	{ x: [1098, 1238], y: [463, 545] },
+	{ x: [1622, 1884], y: [466, 536] }
+] as const;
 const BY_HOLE = [
-	{ x: [692, 1080], y: [1532, 1690] },
-	{ x: [676, 760], y: [1306, 1470] }
+	{ x: [622, 1010], y: [1532, 1690] },
+	{ x: [622, 764], y: [1322, 1486] }
 ] as const;
 
 /** the scene goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
@@ -350,6 +385,7 @@ type Kit = {
 	held?: Sheet;
 	mask?: Sheet;
 };
+/** px of the figure, and of the name over it; or of both in one line, and no name over it */
 type Word = { i: 0 | 1 | 2; x: number; base: number; align: 'left' | 'right' | 'center'; px: number; name: number; ink: string };
 
 export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) => {
@@ -629,13 +665,13 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			return Math.max(...all.map((s) => ctx.measureText(s).width));
 		};
 		const tall = (px: number, name: number) => (name ? Math.round(px * 0.98 + 2) + name * 0.76 : px * 0.74);
-		/** the largest that goes into so much room, with its name or, in too little, the figure alone */
+		/** the largest that goes into so much room: the figure under its name or, in too little, after it in one small line */
 		const fit = (i: 0 | 1 | 2, figures: readonly number[], w: number, h: number, from = most) => {
 			const f = figures.map(degrees);
 			for (let px = from; px >= LEAST[1]; px--)
 				for (let name = Math.min(small, Math.max(LEAST[0], Math.round(px * 0.6))); name >= LEAST[0]; name--)
 					if (tall(px, name) <= h && long(FIGURE(px), f) <= w && long(NAME(name), [NAMES[lang][i]]) <= w) return { px, name };
-			for (let px = from; px >= ALONE; px--) if (tall(px, 0) <= h && long(FIGURE(px), f) <= w) return { px, name: 0 };
+			for (let px = Math.min(from, LINE[1]); px >= LINE[0]; px--) if (tall(px, 0) <= h && long(NAME(px), f.map((s) => `${NAMES[lang][i]} ${s}`)) <= w) return { px, name: 0 };
 		};
 		const out: Word[] = [];
 		const air = [COLD, HOT, 28];
@@ -661,14 +697,19 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		}
 		const like = o?.px ?? most;
 		// inside: on the wall of its room, where all of that is in the picture
-		const [x0, x1, y0, y1] = [...WALL.x.map(X), ...WALL.y.map(Y)];
-		const r = x0 > EDGE && x1 < v.W - EDGE && y0 > 2 ? fit(1, [WITHIN], (x1 - x0) * 0.8, (y1 - y0) * 0.86, like) : undefined;
-		if (r) out.push({ i: 1, x: (x0 + x1) / 2, base: (y0 + y1) / 2 + tall(r.px, r.name) / 2, align: 'center', ...r, ink: ON_WALL });
+		for (const [n, { x, y }] of WALLS.entries()) {
+			const [x0, x1, y0, y1] = [...x.map(X), ...y.map(Y)];
+			if (x0 <= EDGE || x1 >= v.W - EDGE || y0 <= 2) continue;
+			const r = fit(1, WITHIN, (x1 - x0) * (n ? 0.96 : 0.8), (y1 - y0) * 0.86, like);
+			if (!r) continue;
+			out.push({ i: 1, x: (x0 + x1) / 2, base: (y0 + y1) / 2 + tall(r.px, r.name) / 2, align: 'center', ...r, ink: ON_WALL });
+			break;
+		}
 		// the ground's
 		for (const { x, y } of BY_HOLE) {
 			const [left, right, a, b] = [Math.max(EDGE, X(x[0])), Math.min(v.W - EDGE, X(x[1])), Y(y[0]), Math.min(v.H - EDGE, Y(y[1]))];
 			const g = fit(2, [UNDER, 28], right - left, b - a, like);
-			if (!g || (!g.name && y !== BY_HOLE[1].y)) continue;
+			if (!g) continue;
 			out.push({ i: 2, x: left, base: Math.min(b, a + tall(g.px, g.name) + (b - a - tall(g.px, g.name)) * 0.35), align: 'left', ...g, ink: PAPER });
 			break;
 		}
@@ -677,7 +718,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		room = Math.max(0, Math.min(high, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
 		return out;
 	};
-	const speak = (air: number, soil: number, indoors: number) => {
+	const speak = (air: number, within: number, soil: number, indoors: number) => {
 		if (!view) return;
 		words ??= readings(view);
 		const dpr = scaleOf(canvas, view);
@@ -691,10 +732,15 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			ctx.textAlign = align;
 			ctx.shadowColor = i === 2 ? SHADE : 'transparent';
 			ctx.shadowBlur = i === 2 ? px * 0.5 * dpr : 0;
+			const figure = degrees(Math.round([air, within, soil][i]));
+			if (!name) {
+				ctx.font = NAME(px);
+				ctx.fillText(`${NAMES[lang][i]} ${figure}`, x, base);
+				continue;
+			}
 			ctx.font = FIGURE(px);
 			// in the middle of a wall the sign hangs a little over: the two figures are what is seen there
-			ctx.fillText(degrees(Math.round([air, WITHIN, soil][i])), x + (align === 'center' ? px * 0.09 : 0), base);
-			if (!name) continue;
+			ctx.fillText(figure, x + (align === 'center' ? px * 0.09 : 0), base);
 			ctx.font = NAME(name);
 			ctx.fillText(NAMES[lang][i], x, base - Math.round(px * 0.98 + 2));
 		}
@@ -702,9 +748,9 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.shadowBlur = 0;
 	};
 
-	/** The soil the turf's edge is made of, and the concrete of the walls: pieces of the open picture, of the height they are
+	/** The soil the turf's edge is made of, and the concrete of the walls and their insulation: pieces of the open picture, of the height they are
 	 *  drawn at, laid side by side and mirrored so that they join. */
-	const stuffs: { of?: string; soil?: CanvasPattern | null; wall?: CanvasPattern | null } = {};
+	const stuffs: { of?: string; soil?: CanvasPattern | null; wall?: CanvasPattern | null; pad?: CanvasPattern | null } = {};
 	const stuff = (img: HTMLImageElement) => {
 		if (stuffs.of === img.src) return stuffs;
 		const scale = img.naturalWidth / ww;
@@ -717,7 +763,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			}
 			return ctx.createPattern(s.c, 'repeat');
 		};
-		return Object.assign(stuffs, { of: img.src, soil: piece(1940, 1050, 170, 26), wall: piece(1242, 700, 20, 150) });
+		return Object.assign(stuffs, { of: img.src, soil: piece(1940, 1050, 170, 26), wall: piece(1242, 700, 20, 150), pad: piece(793, 700, 7, 150) });
 	};
 
 	/** the cut on its way, p of 1: right of its edge the section, and at the edge what the wall and the turf are made of */
@@ -760,7 +806,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		}
 		ctx.restore();
 		// the thickness of it: the turf's roots and the soil they hold, then the wall's own concrete
-		const { soil, wall: concrete } = stuff(img);
+		const { soil, wall: concrete, pad } = stuff(img);
 		const band = (shape: readonly Pair[], made: CanvasPattern | null | undefined, plain: string, at: Pair) => {
 			ctx.save();
 			ctx.beginPath();
@@ -785,16 +831,21 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.globalAlpha = glow;
 		if (lawn.edge.length > 1) {
 			const done = band([...lawn.edge, ...[...lawn.lip].reverse()], soil, '#4a3f35', lawn.edge[0]);
-			// dark under the grass, and again where it breaks off
-			line(lawn.edge, 5, 'rgba(18, 13, 8, 0.42)');
-			line(lawn.edge, 2.4, 'rgba(18, 13, 8, 0.5)');
-			line(lawn.lip, 3.2, 'rgba(18, 13, 8, 0.34)');
+			// the grass's own shade on its roots, and a little of the soil's where it breaks off
+			line(lawn.edge, 5.5, 'rgba(52, 44, 28, 0.2)');
+			line(lawn.edge, 2.6, 'rgba(48, 42, 26, 0.26)');
+			line(lawn.lip, 2.4, 'rgba(44, 34, 24, 0.16)');
 			done();
 		}
 		if (wall) {
 			const done = band(wall, concrete, '#c4c3bd', wall[0]);
-			line([wall[0], wall[3]], 2.2, 'rgba(255, 255, 252, 0.4)');
-			line([wall[1], wall[2]], 2.6, 'rgba(30, 32, 34, 0.42)');
+			// its insulation, on its outer side
+			const at = (i: 0 | 3, u: number): Pair => [wall[i][0] + (wall[i ? 2 : 1][0] - wall[i][0]) * u, wall[i][1] + (wall[i ? 2 : 1][1] - wall[i][1]) * u];
+			const inner: Pair[] = [at(0, 0.5), at(3, 0.5)];
+			band([at(0, 0.07), inner[0], inner[1], at(3, 0.07)], pad, '#dcd3c1', wall[0])();
+			line(inner, 1, 'rgba(60, 58, 52, 0.34)');
+			line([wall[0], wall[3]], 1.4, 'rgba(255, 255, 252, 0.4)');
+			line([wall[1], wall[2]], 2.6, 'rgba(30, 32, 34, 0.34)');
 			done();
 		}
 		ctx.restore();
@@ -865,7 +916,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 				}
 			}
 		}
-		if (now !== 'none') speak(y ? y.air : MILD, y ? groundAt(t) : UNDER, now === 'closed' ? 0 : (calm ? 1 : ease(span(at, WAIT + OPEN, OPENED))) * glow);
+		if (now !== 'none') speak(y ? y.air : MILD, y ? y.within : WITHIN[0], y ? groundAt(t) : UNDER, now === 'closed' ? 0 : (calm ? 1 : ease(span(at, WAIT + OPEN, OPENED))) * glow);
 		ctx.restore();
 	};
 
@@ -925,7 +976,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			calm = false;
 			const s = shown();
 			const at = eye.step(dt);
-			if (s === 0 || at !== 'on') [clock, glow] = [0, 1];
+			if (at !== 'on') [clock, glow] = [0, 1];
 			// it waits closed until it is in whole and the picture it opens on has come, and open until its year's have
 			if (opens()) glow = Math.min(1, glow + dt / 0.5);
 			if (at !== 'away' && (clock > 0 || s === 1)) {

@@ -247,3 +247,10 @@
 		transition: none !important;
 	}
 }
+
+/* What only one of the two dresses of the shell shows (?box=b, box.svelte.ts). The pages are written out
+   with both, so the first paint is right. */
+:root:not([data-e3-box]) .e3 .when-b,
+:root[data-e3-box] .e3 .when-now {
+	display: none !important;
+}

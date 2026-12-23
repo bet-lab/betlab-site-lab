@@ -242,7 +242,8 @@ export const makeAITwin2: MakePainter = ({ front: ctx, back, frame }) => {
 			// a round begins when the picture is seen, not behind another scene
 			const at = eye.step(dt);
 			if (at !== 'on') clock = Math.ceil(clock / CYCLE - 1e-9) * CYCLE;
-			if (at !== 'away') clock += dt;
+			// (nor before its pictures are in: what they show would have begun without them)
+			if (at !== 'away' && lit.img() && pale.img() && shown()) clock += dt;
 			CLOCKS.set(ctx.canvas, clock);
 			if (photo.img()) stir = Math.min(1, stir + dt);
 			draw(stir);

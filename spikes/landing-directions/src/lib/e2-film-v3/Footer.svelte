@@ -21,9 +21,13 @@
 		const tell = () => root.style.setProperty('--foot', `${node.getBoundingClientRect().height}px`);
 		const watch = new ResizeObserver(tell);
 		watch.observe(node);
+		// The observer speaks after a frame's layout. In a window of another shape the doors take their new height before
+		// that, so whoever puts a reader's line back in the same frame (Landing.svelte) finds them as they will stand.
+		addEventListener('resize', tell);
 		tell();
 		return () => {
 			watch.disconnect();
+			removeEventListener('resize', tell);
 			root.style.removeProperty('--foot');
 		};
 	}
@@ -53,6 +57,7 @@
 				{/each}
 			</ul>
 			<ul class="reach">
+				<li class="when-b"><a href={site.to('contact/')}>Contact</a></li>
 				{#each ways as w (w.id)}
 					<li><a href={site.to(w.path)}>{w.name}</a></li>
 				{/each}

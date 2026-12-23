@@ -174,7 +174,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 		// z1 — one building cut open (physics/renew-one.ts): kept, from the roof's panels to the basement's floor, and
 		// from the boreholes nearest the house to its right wall (in one as low as 870 × 444 the building just fits, from
 		// its panels to the slab under the plant room); the tall photograph keeps the plain building whole, to its front's
-		// right corner, before the cut has passed, and gives up the farther boreholes for it (344 px wide: two pairs stay)
+		// right corner, before the cut has passed, and gives up the farther of the two boreholes for it where it must
 		z1: { stem: 'renew-one', focus: { L: [0.42, 0.62], V: [0.4, 0.6] }, keep: { L: { y: [0.165, 0.81], x: [0.1, 0.835] }, V: { y: [0.235, 0.79], x: [0.09, 0.985] } } },
 		// z2 — a building and the ground under it cut straight through, through a year (physics/renew-year.ts): kept, from
 		// the panels on the roof to the plant room's floor, and the building from wall to wall (a box too narrow for the

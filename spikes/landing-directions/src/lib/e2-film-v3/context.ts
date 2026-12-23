@@ -42,13 +42,15 @@ export const OWN = 'own/';
 
 /** The address's trial versions of the film's scenes (`?open=`, `?ai=`, `?env=`). */
 export const TRIALS = ['open', 'ai', 'env'] as const;
-/** What the site's own links carry on: those, how the panel stands and how the film is graded. */
-const CARRIED: readonly string[] = [...TRIALS, 'panel', 'tone'];
+/** What the site's own links carry on: those, how the panel stands, how the film is graded and how the shell is dressed. */
+const CARRIED: readonly string[] = [...TRIALS, 'panel', 'tone', 'box'];
 /** The address of a page, with those of them that a query asks for. */
 export const withTrials = (lang: Lang, path: string, search: string) => {
 	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
 	const q = new URLSearchParams(own);
-	for (const [k, v] of new URLSearchParams(search)) if (CARRIED.includes(k)) q.set(k, v);
+	// (the same name twice in an address: the pages read the first, and so do the links)
+	const asked = new URLSearchParams(search);
+	for (const k of CARRIED) if (asked.has(k)) q.set(k, asked.get(k)!);
 	const s = q.toString();
 	return addressOf(lang, page) + (s ? `?${s}` : '') + part;
 };
