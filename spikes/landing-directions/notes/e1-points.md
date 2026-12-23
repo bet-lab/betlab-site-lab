@@ -151,7 +151,7 @@ Token commitments: bg #060d16 · bg-2 #0a121c · bg-3 #111b27 · ink #ebe6dc · 
 - **그림 속 값.** 장면의 점이 그리는 것은 값이 아니라 꼴이다. 종 모양의 더미(정규분포 꼴로 뽑은 표본), 망의 이음과 신호의 차례, 열이 식는 빠르기(연도가 가장 뜨겁고 히트펌프 · 공조기가 그다음),
   관 · 보어홀 · 저장조의 자리와 수, 바람의 줄은 모두 그림을 위해 정한 것이고 측정이나 계산 결과가 아니다. 화면에 수 · 단위 · 축을 적지 않았다.
 - **실제 값인 것.** 논문의 점 그림(해마다의 편수 · 종류 · 분야), 분야별 논문 수와 도구 수, 목록의 모든 줄은 공용 기록(`src/lib/site/`)에서 온다.
-- **제안 문구**(`src/lib/e1-points/copy.ts`, 영 · 한): 자리 다섯과 여는 사진의 대체 글, 논문 점 그림의 제목(`64 publications since 2010, one dot each`)과 안내 한 줄
+- **제안 문구**(`src/lib/e1-points/copy.ts`, 영 · 한): 자리 다섯과 여는 사진의 대체 글, 논문 점 그림의 제목(`… publications since 2010, one dot each`, 수는 목록의 길이)과 안내 한 줄
   (`Choose an area to light its publications.`), 점 그림의 읽어 주는 이름, `n publications` · `n open-source tools`, 휴대폰 메뉴의 이름. 그 밖의 문구는 공용 문구(`src/lib/site/copy.ts`)를 그대로 썼다.
 
 ## 브리프의 출발점에서 벗어난 점과 이유

@@ -62,8 +62,10 @@ html[data-e1v3-theme='light'] .e1v3 [data-sky='page'] {
 	--pad: clamp(20px, 4.4vw, 112px);
 	--head: 64px;
 	--ease: cubic-bezier(0.22, 0.61, 0.21, 1);
-	/* the ground under a picture of a place: the night's (its --bg-2), on either ground of the page */
+	/* the ground under a picture of a place, the night's (its --bg-2) on either ground of the page, and the
+	   ink of the words that stand there when the picture does not come */
 	--under-pic: #0a121c;
+	--on-pic: #ebe6dc;
 
 	min-height: 100vh;
 	background: var(--bg);

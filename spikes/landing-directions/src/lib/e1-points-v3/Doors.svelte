@@ -46,6 +46,7 @@
 		overflow: hidden;
 		/* a place is at night on either ground of the page, and so is what its picture lets through */
 		background: var(--under-pic);
+		color: var(--on-pic);
 	}
 	img {
 		width: 100%;
