@@ -213,7 +213,7 @@
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
 							<h2 class="t-page" lang="en" {@attach underHead}><Held parts={nameParts(f.topic)} /></h2>
-							<p class="about" {@attach underHead}>{f.topic.about[lang]}</p>
+							<p class="about" {@attach underHead}><Held text={f.topic.about[lang]} loose /></p>
 							<a
 								class="go"
 								href={site.to(`research/${f.topic.slug}/`)}

@@ -78,6 +78,8 @@ const now: Scene = {
 	frag,
 	focus: [0.45, 0.62],
 	upright: [0.3, 0, 0.5, 1],
+	// (the one at the desk sits at the upright picture's left edge: a narrower window keeps that side)
+	uprightFocus: [0, 0.5],
 	ink: { l: 0.7, c: 0.11, h: 197 },
 	create(gl, prog) {
 		const u = U(gl, prog);
