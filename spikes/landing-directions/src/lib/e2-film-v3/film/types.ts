@@ -51,7 +51,10 @@ export type Chart =
 			words: [string, string, string];
 			warmth: [string, string];
 			shut: [number, number];
-	  };
+	  }
+	/** The year of evenings (?prob=a, film/Year.svelte): no panel (its `rows` are empty). It stands in the frame's sky, or
+	 *  under the words where the frame stands over them, once the frame draws (`live`), or whole by the still (`still`). */
+	| { kind: 'year'; stage: 'wait' | 'live' | 'still' };
 
 /** A row's value is one string, or cells that stand in columns with the same cells of the other rows
  *  (numbers right-aligned, units after them, the dot between two values one under another). */
@@ -85,9 +88,9 @@ export type Run = {
 	/**
 	 * Advance the model and write this frame's uniforms. The program is in use. `clip` is where the
 	 * frame's loop of film is (0..1), so what the model draws keeps time with the film; `filmed`, whether
-	 * that film is on the frame now (its uHasVideo).
+	 * that film is on the frame now (its uHasVideo). `read`: how much of the reading is on it (0..1).
 	 */
-	frame(t: number, dt: number, clip: number, filmed: boolean): void;
+	frame(t: number, dt: number, clip: number, filmed: boolean, read?: number): void;
 	reading(lang: Lang): Reading;
 	/** What the panel says while the still stands in the canvas's place, where that is not `reading` (?open=g10). */
 	stillReading?(lang: Lang): Reading;
@@ -124,12 +127,14 @@ export type Scene = {
 	 *  width, height, 0..1) and whether the film carries a matte. Without it, the frame's entry in
 	 *  `meta` says. */
 	film?: { box: readonly number[]; matte: number };
-	/** How much of the shade the landing lays over its opening frame this one keeps (0..1; all of it unless it says):
+	/** How much of the shade the page lays over its frame this one keeps (0..1; all of it unless it says):
 	 *  less where the picture already gives its words the contrast they need. */
 	shade?: number;
 	/** The file the canvas starts from, where that is not `-b.webp`: a frame whose photograph is that very picture
 	 *  names it (`.webp`), so it is fetched once. */
 	base?: string;
+	/** The frame has no loop of film (nothing in it moves but what is drawn): none is asked for. */
+	silent?: boolean;
 	/** A few pixels of the photograph, wide and upright, as `data:` addresses: they stand behind the pictures, spread
 	 *  over the frame, until the photograph has come. */
 	veil?: { wide: string; tall: string };

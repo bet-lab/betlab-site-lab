@@ -65,7 +65,7 @@
 			? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : ''))
 			: (chart.kind === 'profile' || chart.kind === 'wall') && chart.keys
 				? chart.keys
-				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'], skins: [] } as const)[chart.kind] as readonly string[]
+				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'], skins: [], year: [] } as const)[chart.kind] as readonly string[]
 	);
 	/** A cut through a double skin (`wall`): the temperature upward, as tall as a profile; the outer skin, and
 	 *  the inner skin's two panes, across it. */
@@ -252,7 +252,7 @@
 			{#each chart.cells as q, i (i)}
 				<rect class="ink" x={(i % chart.cols) * cw + 1} y={Math.floor(i / chart.cols) * ch + 1} width={cw - 2} height={ch - 2} fill-opacity={(0.1 + 0.9 * q).toFixed(3)} />
 			{/each}
-		{:else}
+		{:else if chart.kind === 'band'}
 			{@const last = chart.trail[chart.trail.length - 1]}
 			<rect class="zone" x="0" width={W} y={y(chart.hi)} height={y(chart.lo) - y(chart.hi)} />
 			<path class="inkline" d={path(chart.trail, 0, W - 5)} />
