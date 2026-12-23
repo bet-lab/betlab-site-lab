@@ -508,7 +508,9 @@
 				const s0 = start(i), hold = HOLD[i], u = (p - s0) / hold;
 				const into = i === 0 ? 1 : clamp01((p - (s0 - MOVE)) / MOVE);
 				const out = i === N - 1 ? 0 : clamp01((p - (s0 + hold)) / MOVE);
-				const wa = smooth(WORDS[0], WORDS[1], u) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
+				// (who stops just where the place has come together is told as well what it is)
+				const lingers = u > 0 ? smooth(1.1, 1.9, eng?.clockOf(ids[i]) ?? 0) : 0;
+				const wa = Math.max(smooth(WORDS[0], WORDS[1], u), lingers) * (i === N - 1 ? 1 - smooth(0, 0.35, cover) : 1 - smooth(0.9, 1.02, u));
 				const shown = wa * clear(wordRects[i]?.y ?? full.h);
 				speak(words[i], shown);
 				if (into <= 0 || out >= 1) {
@@ -523,7 +525,7 @@
 					morph: i === 0 ? smooth(0.05, 0.42, p) : 1,
 					alpha: 1,
 					gust: out > 0 ? [out, 1, i] : into < 1 ? [into - AFTER[kind], -1, i - 1] : undefined,
-					work: smooth(0.08, 0.3, u),
+					work: smooth(0, 0.22, u),
 					floor: moving || fresh[ids[i]] ? clamp01(u) * def.fill : 0,
 					// what happens in the place runs back as the reader goes back up
 					ceil: up ? clamp01(u) * def.fill : undefined,

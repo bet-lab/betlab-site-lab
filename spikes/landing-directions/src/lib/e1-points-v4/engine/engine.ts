@@ -249,6 +249,11 @@ export class Points {
 		return this.glx.gl.isContextLost();
 	}
 
+	/** how long (s) a place has been at work by now */
+	clockOf(id: TopicId) {
+		return this.loaded.get(id)?.clock ?? 0;
+	}
+
 	render(views: View[], dt: number) {
 		if (this.gone || this.lost) return;
 		this.time += dt;
@@ -335,7 +340,9 @@ export class Points {
 				close: air?.near,
 				hide
 			};
-			this.glx.drawCloud(p.cloud, draw);
+			// (a photograph that has given way to what is drawn over it is not gone through dot by dot)
+			const over = draw.zone.every((z) => z >= 1) || (!!gone && gone[0] > 0.999 + 0.5 * gone[1]);
+			if (!over) this.glx.drawCloud(p.cloud, draw);
 			if (p.fine && first && air) {
 				const c = (cell * p.rows) / p.fine.rows;
 				const cut: CloudDraw = { ...draw, dot: c * g.fill, cell: c, part: { at: first.part, k: [-1, air.fine, first.within], seat }, lead: air.fine <= 0 };

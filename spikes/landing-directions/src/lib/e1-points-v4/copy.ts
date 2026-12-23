@@ -40,8 +40,9 @@ export const say = {
 			lift: 'heat from outside',
 			count: ['', ' of 100'],
 			and: ',',
-			boiler: ['of what the gas could do', 'is left in the warm room', 'though 90 of 100 parts of its heat arrive'],
-			pump: ['of what electricity could do', 'is left with a heat pump', 'which takes three quarters of its heat from outside']
+			// (what is left of it on the way, in the hot water, in the radiator, in the room)
+			boiler: { of: 'of what the gas could\u00a0do', left: ['is left on the way down', 'is left in the hot water', 'is left in the radiator', 'is left in the warm room'], aside: 'though 90 of 100 parts of its heat arrive' },
+			pump: { of: 'of what electricity could\u00a0do', left: ['is left with a heat pump'], aside: 'which takes three quarters of its heat from outside' }
 		},
 		ko: {
 			gas: '도시가스',
@@ -54,8 +55,8 @@ export const say = {
 			lift: '바깥에서 온 열',
 			count: ['100 중 ', ''],
 			and: '',
-			boiler: ['가스가 할 수 있던 일 가운데', '따뜻한 방에 남은 몫입니다', '열은 100 중 90이 도착했습니다'],
-			pump: ['전기가 할 수 있던 일 가운데', '히트펌프로 덥히면 남는 몫입니다', '열의 4분의 3은 바깥에서 왔습니다']
+			boiler: { of: '가스가 할 수 있던 일 가운데', left: ['내려오는 동안 남은 몫입니다', '온수에 남은 몫입니다', '방열기에 남은 몫입니다', '따뜻한 방에 남은 몫입니다'], aside: '열은 100 중 90이 도착했습니다' },
+			pump: { of: '전기가 할 수 있던 일 가운데', left: ['히트펌프로 덥히면 남는 몫입니다'], aside: '열의 4분의 3은 바깥에서 왔습니다' }
 		}
 	},
 	/** what is written into the first place: tonight, the nights that may come, and the hour the heating comes on */

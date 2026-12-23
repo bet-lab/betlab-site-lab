@@ -17,7 +17,8 @@
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>();
 	const at: Partial<Record<Name, HTMLElement>> = $state({});
-	let left = $state(100), pump = $state(false), key = '';
+	let left = $state(100), pump = $state(false), step = $state(0), key = '';
+	const way = $derived(pump ? words.pump : words.boiler), all = $derived(pump || step === 3);
 	const boxes: Partial<Record<'lift' | 'number' | 'lines', Hush['at']>> = {};
 	onFaces(() => (key = ''));
 
@@ -31,7 +32,7 @@
 			return;
 		}
 		fade(box, a);
-		const now = `${w} ${h} ${kind} ${site.lang} ${pump}`;
+		const now = `${w} ${h} ${kind} ${site.lang} ${pump} ${step}`;
 		if (now !== key) {
 			const l = layOf(w, h, kind), [x, half] = l.body, near = x - half * 1.9, far = x - half * 2.8 - 14;
 			const front = l.houses[0].at;
@@ -54,6 +55,8 @@
 		if (left !== count) left = count;
 		const second = t > wire;
 		if (pump !== second) pump = second;
+		const come = t < landings.water ? 0 : t < landings.radiator ? 1 : t < landings.room ? 2 : 3;
+		if (step !== come) step = come;
 		// (each name as the head of the water passes it; what is not true of the second way goes with the fire)
 		const gone = 1 - smooth(dry, dry + 0.7, t), here = (from: number) => smooth(from - 0.1, from + 0.35, t);
 		fade(at.gas, here(BEAT.pour) * gone);
@@ -83,7 +86,11 @@
 	{/each}
 	<p class="tell" bind:this={tell}>
 		<strong bind:this={number}>{words.count[0]}<b>{left}</b>{words.count[1]}</strong>
-		<span bind:this={lines}>{#each pump ? words.pump : words.boiler as line, i (i)}<span class:aside={i > 1}>{line}{#if i === 1}<i>{words.and}</i>{/if}</span>{/each}</span>
+		<span bind:this={lines}>
+			<span>{way.of}</span>
+			<span>{way.left[Math.min(step, way.left.length - 1)]}{#if all}<i>{words.and}</i>{/if}</span>
+			<span class="aside" class:yet={!all}>{way.aside}</span>
+		</span>
 	</p>
 </div>
 
@@ -150,6 +157,12 @@
 	}
 	.tell .aside {
 		color: rgb(235 230 220 / 0.84);
+		transition: opacity 0.5s 0.25s;
+	}
+	/* (its line is kept free until the heat has arrived) */
+	.tell .yet {
+		opacity: 0;
+		transition: none;
 	}
 	/* (two lines where there is a building's width only) */
 	@media (max-width: 1000px) {

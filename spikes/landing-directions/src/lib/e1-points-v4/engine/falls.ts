@@ -40,15 +40,15 @@ export const FLOW = { gas: 1 / BOILER, power: 1 / COP, outside: 1 - 1 / COP };
 // ── the clock of the place (s) ────────────────────────────────────────────────────────────────────────────────────
 
 /** how long the great fall takes; how long the water lies on each step before it goes over */
-const DROP = 1.45, REST = 0.3;
+const DROP = 1.45, REST = 0.55;
 export const BEAT = {
 	/** the roof of the photograph goes */
 	clear: 0.35,
 	/** the first water leaves the top, and the last */
 	pour: 0.7,
-	dry: 6.3,
+	dry: 7,
 	/** the thread leaves the top */
-	wire: 7.05
+	wire: 7.75
 };
 
 export type Lay = {
