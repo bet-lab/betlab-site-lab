@@ -24,6 +24,7 @@
 	import { BoardStore } from '#lib/board/store.svelte.js';
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import HubFrame, { type FrameTab } from '#lib/hub/HubFrame.svelte';
+	import { passOn } from '#lib/hub/passOn.svelte.js';
 	import { projects } from '#lib/hub/projects.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -59,6 +60,8 @@
 
 	let canvases = $state<Canvas[]>([]);
 	let status = $state<'loading' | 'ready' | 'unavailable'>('loading');
+	/** The canvas and the piece of it that are open. One that was discarded before the address named it, or in another window
+	 * while it is open, is shown all the same (with what is being written about it), and said to be, with 되살리기. */
 	let open = $state('');
 	let piece = $state(WHOLE);
 	let query = $state('');
@@ -126,21 +129,6 @@
 	/** Counts the owner's moves (a canvas, a piece, a discard, 되돌리기): a failed discard puts the view back only if there
 	 * was none since. */
 	let navs = 0;
-	/**
-	 * What the address named when the page opened ("taste:<canvas>[/<piece>]", a board request's link, say), if it was
-	 * discarded by then: shown all the same, with 되살리기, so the link keeps its meaning, until the owner opens something
-	 * else. One discarded later, while it is open (in another window), gives way like any other.
-	 */
-	let pinned = $state('');
-	// The link's target, once the store has been read and it is not (or no longer) discarded (brought back here or in
-	// another window), is shown as any other, and gives way like any other when it is discarded again. What counts is the
-	// saved state, not a 되살리기 still saving: one that fails leaves the link as it was.
-	$effect(() => {
-		if (common.mode === 'loading' || !pinned) return;
-		const saved = (id: string) => common.base.items[id]?.bucket === 'drop';
-		const t = parseTasteTarget(pinned);
-		if (!t || (!saved(pinned) && !saved(tasteTarget({ canvas: t.canvas })))) pinned = '';
-	});
 
 	// One view, as every hub page shows its views: the canvases, with how many there are.
 	/** What the 「버린 것」 tab lists: a discarded canvas, and a discarded piece of any canvas still in the folder. */
@@ -168,21 +156,14 @@
 			lead: '버린 캔버스와 조각은 목록과 에이전트의 참고에서 빠집니다. 파일은 대화에서 "버린 것 정리해"라고 하면 목록을 확인받고 지웁니다.'
 		}
 	]);
-	const current = $derived(
-		live.find((c) => c.slug === open) ??
-			(pinned && parseTasteTarget(pinned)?.canvas === open ? canvases.find((c) => c.slug === open) : undefined) ??
-			live[0]
-	);
+	const current = $derived(canvases.find((c) => c.slug === open) ?? live[0]);
 	const currentPieces = $derived.by(() => {
 		const c = current;
 		if (!c) return [];
-		return c.pieces.filter((p) => {
-			const id = tasteTarget({ canvas: c.slug, piece: p.id });
-			return !isDropped(id) || id === pinned;
-		});
+		return c.pieces.filter((p) => (c.slug === open && p.id === piece) || !isDropped(tasteTarget({ canvas: c.slug, piece: p.id })));
 	});
 	const currentPiece = $derived(currentPieces.find((p) => p.id === piece));
-	/** What is shown was discarded (opened by a link that named it): the 정리 section offers 되살리기 instead. */
+	/** What is shown was discarded: the 정리 section offers 되살리기 instead. */
 	const shownDropped = $derived.by(() => {
 		if (!current) return '';
 		const whole = tasteTarget({ canvas: current.slug });
@@ -190,6 +171,9 @@
 		const one = currentPiece && tasteTarget({ canvas: current.slug, piece: currentPiece.id });
 		return one && isDropped(one) ? one : '';
 	});
+	let tidy = $state<HTMLElement>();
+	// 되살리기 goes once it is pressed, and what discards takes its place.
+	passOn(() => shownDropped, () => tidy, () => tidy?.querySelector('button')?.focus());
 	/** Pieces of the shown canvas that were discarded: the canvas itself still draws them until it is cleaned up. */
 	const droppedHere = $derived(current ? current.pieces.length - currentPieces.length : 0);
 	const shown = $derived.by(() => {
@@ -288,7 +272,8 @@
 	 * shown canvas does not have is dropped, and the address says what is shown.
 	 */
 	function reconcile() {
-		if (!alive) return;
+		// (before the marks have been read, the first may be one that was discarded)
+		if (!alive || common.mode === 'loading') return;
 		if (!current) {
 			// Nothing left to show (the last canvas discarded): the address stops naming what has gone.
 			if (status === 'ready' && (open !== '' || piece !== WHOLE)) {
@@ -322,7 +307,6 @@
 	function select(c: Canvas) {
 		navs++;
 		if (c.slug === current?.slug) return;
-		pinned = '';
 		open = c.slug;
 		piece = WHOLE;
 		copied = false;
@@ -332,12 +316,6 @@
 
 	function pickPiece(id: string) {
 		navs++;
-		const c = current;
-		if (c && pinned && tasteTarget({ canvas: c.slug, piece: id || undefined }) !== pinned) {
-			// a canvas shown because a link named it stays shown while its pieces are picked: while it is discarded, and
-			// until the saved state is read and says whether it is
-			pinned = common.mode !== 'loading' && live.some((x) => x.slug === c.slug) ? '' : tasteTarget({ canvas: c.slug });
-		}
 		piece = currentPieces.some((p) => p.id === id) ? id : WHOLE;
 		copied = false;
 		place();
@@ -356,17 +334,23 @@
 
 	/**
 	 * Discard what is shown (the piece, else the whole canvas); the page goes on at once to the canvas whole, or to the
-	 * next canvas. A save that fails puts back what was shown, if the owner has not moved since.
+	 * next canvas (else the one before). A save that fails puts back what was shown, if the owner has not moved since.
 	 */
 	async function discard() {
 		if (!ref || !current) return;
 		const id = tasteTarget(ref);
 		const name = handle;
 		// a discard is a move too: a later one, made while this one is saving, is not undone by this one failing
-		const was = { open, piece, pinned, navs: ++navs };
+		const was = { open, piece, navs: ++navs };
 		const mine = ++discards;
-		pinned = '';
-		const ok = await common.send({ op: 'item', id, patch: { bucket: 'drop' } });
+		if (currentPiece) piece = WHOLE;
+		else {
+			const i = live.indexOf(current);
+			open = (live[i + 1] ?? live[i - 1])?.slug ?? '';
+		}
+		const saving = common.send({ op: 'item', id, patch: { bucket: 'drop' } });
+		place();
+		const ok = await saving;
 		if (!alive) return;
 		if (ok) {
 			// said once the saved board has it discarded (not a later press of it still saving)
@@ -379,9 +363,7 @@
 			// With nothing left the page shows its empty state: the keyboard goes to its 되돌리기.
 			if (!live.length) toUndo();
 		} else if (navs === was.navs) {
-			pinned = was.pinned;
-			open = was.open;
-			piece = was.piece;
+			({ open, piece } = was);
 			place();
 			// the button came back with what it discards: the keyboard, left on none (the button had gone), goes back to it
 			void tick().then(() => {
@@ -392,16 +374,17 @@
 
 	/**
 	 * Bring back what was discarded, at once; what 되돌리기 brings back is opened again, and the keyboard goes to its
-	 * canvas. A save that fails takes it away again, and 되돌리기 with it comes back.
+	 * canvas. A save that fails takes it away again (what was open before is, if the owner has not moved since), and
+	 * 되돌리기 with it comes back.
 	 */
 	function restore(id: string, reopen = false): Promise<boolean> {
+		const from = { open, piece };
 		const saving = common.send({ op: 'item', id, patch: { bucket: null } });
 		const t = parseTasteTarget(id);
 		// Only what the store shows as back, on a canvas that is shown, is opened (a change it could not even start to save,
 		// or a piece of a canvas discarded meanwhile, leaves the view as it is).
 		if (reopen && t && !isDropped(id) && live.some((c) => c.slug === t.canvas)) {
 			navs++;
-			pinned = '';
 			open = t.canvas;
 			piece = t.piece ?? WHOLE;
 			copied = false;
@@ -410,15 +393,20 @@
 			// 되돌리기 is gone with the line: the keyboard goes to the canvas's row, straight away (not when the save answers)
 			void tick().then(() => document.querySelector<HTMLElement>(`[data-ref="${t.canvas}"]`)?.focus());
 		}
+		const was = navs;
 		return saving.then((ok) => {
 			// failed, it is discarded again, and the line says it once more if it was this page's discard
+			if (!ok && alive && reopen && navs === was) {
+				({ open, piece } = from);
+				place();
+			}
 			if (!ok && alive && saved.some((e) => e.id === id)) toUndo();
 			return ok;
 		});
 	}
 
-	// The list changes under the page (a canvas discarded in another window, read with the store's polling; a canvas
-	// that left the folder): the shown canvas and piece follow, and the address with them.
+	// The list changes under the page (the last canvas discarded; a canvas that left the folder): the shown canvas and
+	// piece follow, and the address with them.
 	$effect(() => {
 		void current?.slug;
 		void currentPieces;
@@ -461,8 +449,6 @@
 		const q = new URLSearchParams(location.search);
 		open = q.get('ref') ?? '';
 		piece = q.get('piece') ?? WHOLE;
-		const named = parseTasteTarget(tasteTarget({ canvas: open, piece: piece || undefined }));
-		if (named) pinned = tasteTarget(named);
 		void load();
 		void loadSent();
 		void common.start().then(reconcile);
@@ -695,7 +681,7 @@
 					</form>
 				</section>
 
-				<section class="grid content-start gap-2" aria-labelledby="taste-drop-title">
+				<section bind:this={tidy} class="grid content-start gap-2" aria-labelledby="taste-drop-title">
 					<h3 id="taste-drop-title" class="text-xs font-medium text-muted-foreground">정리</h3>
 					{#if shownDropped}
 						<Button variant="outline" size="sm" class="justify-self-start" disabled={common.mode === 'loading'} onclick={() => restore(shownDropped)}>

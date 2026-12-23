@@ -75,9 +75,9 @@ async function startServer(media) {
 		up,
 		/** Away: what a page sends is lost, also what it sends as it closes (a route set on the page lets that through). */
 		down,
-		read: async () => (await fetch(base + API)).json(),
-		post: async (op) => {
-			const r = await fetch(base + API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
+		read: async (api = API) => (await fetch(base + api)).json(),
+		post: async (op, api = API) => {
+			const r = await fetch(base + api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(op) });
 			if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
 			return r.json();
 		},

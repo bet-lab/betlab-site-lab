@@ -532,5 +532,76 @@ export function savingTests(engine) {
 			await until('it is brought back', async () => !(await itemOf(server, `ref-${one}`)).bucket);
 			await until('and open, with the keyboard on its row', async () => (await isOpen(page, one)) && (await onRow(page, one)));
 		});
+
+		// --- 스타일 참고 ---
+		const COMMON = '/shared/common/api/board';
+		/** The page of style canvases, with three of them. */
+		const goTaste = async ({ context, go }, at = '') => {
+			const page = await context.newPage();
+			const canvas = (slug) => ({ slug, title: slug, source: '', feels: '', dir: slug, values: [], pieces: [{ id: 'hero', name: 'Hero' }], updated: '' });
+			await page.route('**/refs/taste/**', (r) =>
+				r.request().url().endsWith('index.json') ? r.fulfill({ json: { canvases: ['one', 'two', 'three'].map(canvas) } }) : r.fulfill({ contentType: 'text/html', body: '' })
+			);
+			return go(`/sites/betlab/taste/${at}`, page);
+		};
+		const tidy = (page) => page.getByRole('region', { name: '정리' });
+		const drop = (server, id) => server.post({ op: 'item', id, patch: { bucket: 'drop' } }, COMMON);
+
+		it('스타일 참고: a canvas discarded in another window stays open, and the request being written there is about it', async ({ server, ...at }) => {
+			const page = await goTaste(at);
+			await ref(page, 'two').click();
+			await page.getByRole('textbox', { name: 'two에 대한 요청' }).fill('이렇게');
+			await drop(server, 'taste:two');
+			await until('it is said to be', async () => (await look(page), (await tidy(page).innerText()).includes('버린 캔버스입니다')));
+			assert.match(await query(page), /ref=two$/);
+			await page.getByRole('button', { name: '요청 남기기' }).click();
+			await until('it is about that one', async () => (await server.read()).requests[0]?.targets[0] === 'taste:two');
+			// (Safari gives a pressed button no focus: from the keyboard)
+			await tidy(page).getByRole('button', { name: '되살리기' }).focus();
+			await page.keyboard.press('Enter');
+			await until('it is brought back', async () => !(await server.read(COMMON)).items['taste:two'].bucket);
+			await until('its row is there, open', () => isOpen(page, 'two'));
+			await until('the keyboard is on what took the place of 되살리기', () => page.evaluate(() => document.activeElement.matches('[data-discard]')));
+		});
+
+		it('스타일 참고: the address of a discarded canvas or piece opens it, said to be', async ({ server, ...at }) => {
+			await drop(server, 'taste:one');
+			await drop(server, 'taste:two/hero');
+			const plain = await goTaste(at);
+			await until('without one, the first that is not discarded is open', () => isOpen(plain, 'two'));
+			const piece = await goTaste(at, '?ref=two&piece=hero');
+			await until('the piece', async () => (await tidy(piece).innerText()).includes('버린 조각입니다'));
+			assert.match(await query(piece), /ref=two&piece=hero$/);
+			const canvas = await goTaste(at, '?ref=one');
+			await until('the canvas', async () => (await tidy(canvas).innerText()).includes('버린 캔버스입니다'));
+			assert.match(await query(canvas), /ref=one$/);
+			await ref(canvas, 'three').click();
+			await until('another is opened', () => isOpen(canvas, 'three'));
+			assert.equal(await ref(canvas, 'one').count(), 0);
+		});
+
+		it('스타일 참고: discarding opens the next, 되돌리기 opens it again, and one not saved leaves things as they were', async ({ server, ...at }) => {
+			const page = await goTaste(at);
+			const stop = (page) => page.route(`**${COMMON}`, (r) => (isSave(r.request()) ? r.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"no room"}' }) : r.continue()));
+			const undo = page.locator('[data-undo]');
+			await ref(page, 'two').click();
+			await stop(page);
+			await page.locator('[data-discard]').click();
+			await lost(page).waitFor();
+			await until('it is open again', () => isOpen(page, 'two'));
+			await page.unroute(`**${COMMON}`);
+			await page.locator('[data-discard]').click();
+			await until('the next is open', () => isOpen(page, 'three'));
+			assert.match(await query(page), /ref=three$/);
+			await undo.waitFor();
+			await stop(page);
+			await undo.click();
+			await lost(page).waitFor();
+			await until('what was open is again, with the keyboard on 되돌리기', async () => (await isOpen(page, 'three')) && (await page.evaluate(() => document.activeElement.matches('[data-undo]'))));
+			await page.unroute(`**${COMMON}`);
+			await undo.click();
+			await until('it is brought back', async () => !(await server.read(COMMON)).items['taste:two'].bucket);
+			await until('and open, with the keyboard on its row', async () => (await isOpen(page, 'two')) && (await onRow(page, 'two')));
+		});
 	});
 }
