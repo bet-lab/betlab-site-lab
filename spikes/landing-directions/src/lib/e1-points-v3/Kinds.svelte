@@ -4,6 +4,8 @@
 	// with its year at the row's end (where the years have no column of their own). Before the list begins
 	// nothing is marked, and the row is a row of links. A wider window has no such row: the years stand in a
 	// column that stays.
+	import { page } from '$app/state';
+
 	let { label, items }: { label: string; items: readonly { id: string; name: string; full: string }[] } = $props();
 
 	let row = $state<HTMLElement>();
@@ -13,6 +15,7 @@
 	$effect(() => {
 		// read again when a choice has changed the list
 		const ids = items.map((x) => x.id);
+		const named = page.url.hash;
 		const narrow = matchMedia('(max-width: 900px)');
 		let frame = 0;
 		const read = () => {
@@ -20,10 +23,15 @@
 			if (!row || !narrow.matches) return;
 			const line = row.getBoundingClientRect().bottom;
 			// a kind is read from where a link to it comes to rest (its heading 20px under the row) …
-			const part = ids
-				.map((id) => document.getElementById(id))
-				.filter((e) => e && e.getBoundingClientRect().top <= line + 24)
-				.at(-1);
+			const kinds = ids.map((id) => document.getElementById(id)).filter((e) => e !== null);
+			const top = (e: HTMLElement) => e.getBoundingClientRect().top - line;
+			let part = kinds.findLast((e) => top(e) <= 24);
+			// … but in a tall window the page may end before the last ones get there. They share its end: read there is the
+			// one the address names (a link to it was pressed), or else, once the list has begun, the last
+			if (document.documentElement.scrollHeight - innerHeight - scrollY < 2) {
+				const rest = kinds.filter((e) => top(e) > 16 && top(e) + line < innerHeight);
+				part = rest.find((e) => `#${e.id}` === named) ?? (part && rest.at(-1)) ?? part;
+			}
 			// … and a year from where its own heading has gone under the row
 			const years = [...(part?.querySelectorAll<HTMLElement>('[data-year]') ?? [])];
 			kind = part?.id;
