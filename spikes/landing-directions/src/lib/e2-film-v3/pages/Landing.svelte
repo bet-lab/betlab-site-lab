@@ -244,7 +244,7 @@
 				<div
 					class="wrap low"
 					class:stand={r?.chart.kind === 'profile' || r?.chart.kind === 'wall'}
-					class:hang={(way === 'a' || way === 'd' || way === 'h' || stand === 'g' || way === 'g') && r?.chart.kind === 'scale'}
+					class:hang={r?.chart.kind === 'skins' || ((way === 'a' || way === 'd' || way === 'h' || stand === 'g' || way === 'g') && r?.chart.kind === 'scale')}
 				>
 					<div class="words" style:opacity={a.words.toFixed(3)} style:pointer-events={a.words < 0.5 || !a.seen ? 'none' : undefined}>
 						{#if f.topic}
@@ -876,28 +876,76 @@
 			flex-grow: 0;
 		}
 	}
-	/* The tower's panel (?open=g10) is as high in both seasons and both languages, so on a window held upright its
-	   room is kept from the first paint, and the frame does not move when the panel comes: a title with two rows of
-	   two, and over them a section that grows with the width, where the window has the height for it (.stand above). */
+	/* The tower's panel (?open=g10) is as high in both seasons and both languages, so its room is kept from the first
+	   paint, and neither the frame nor the words move when it comes: under the words on a window held upright (its chart,
+	   --plot high, and what stands over and under it), beside them on every other. */
+	:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
+		content: '';
+		flex: none;
+		width: 320px;
+	}
+	:global(:root[data-e2-open='tower'][data-e2-panel='a']) .scene.first:not(.told) .low::after {
+		width: 300px;
+	}
+	:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first:not(.told) .low::after {
+		width: 268px;
+	}
+	:global(:root[data-e2-open='tower']:is([data-e2-panel='g'], [data-e2-panel='h'])) .scene.first:not(.told) .low::after {
+		width: 240px;
+	}
+	/* On a window that lies on its side and is not wide the tower starts near the middle of the frame: the words keep to
+	   the sky beside it. (r, whose panel leaves them the frame's width, has its own rules above.) */
+	@media (max-width: 1199.98px) and (min-height: 521px) and (orientation: landscape) {
+		:global(:root[data-e2-open='tower']:not([data-e2-panel='r'])) .first .words {
+			max-width: calc(50vw - 32px);
+		}
+	}
+	/* (no room beside the words where the panel lies under them or in a band: .room's own rules) */
+	@media (max-width: 1199.98px) and (min-width: 900.02px), (max-width: 1199.98px) and (orientation: landscape) {
+		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first:not(.told) .low::after {
+			content: none;
+		}
+	}
+	@media (max-width: 900px) and (orientation: landscape), (max-height: 520px) and (orientation: landscape) {
+		:global(:root[data-e2-open='tower']:is([data-e2-panel='c'], [data-e2-panel='i'])) .scene.first:not(.told) .low::after {
+			content: none;
+		}
+	}
+	@media (max-height: 520px) and (orientation: landscape) {
+		:global(:root[data-e2-open='tower']) .scene.first {
+			--plot: 52px;
+			/* (?panel=c: what its band holds, until it is measured) */
+			--need: 88px;
+		}
+	}
 	@media (max-width: 900px) and (orientation: portrait) {
 		:global(:root[data-e2-open='tower']) .scene.first {
-			--rows: 121px;
-			--section: calc(42.55vw - 17.7px);
+			--plot: 74px;
+			--rest: 76px;
 		}
-		:global(:root[data-e2-open='tower'][data-e2-panel='r']) .scene.first {
-			--rows: 105.6px;
-			--section: calc(42.55vw - 21.7px);
+		:global(:root[data-e2-open='tower']:is([data-e2-panel='g'], [data-e2-panel='h'], [data-e2-panel='i'], [data-e2-panel='r'])) .scene.first {
+			--rest: 70px;
+		}
+		:global(:root[data-e2-open='tower'][data-e2-panel='a']) .scene.first {
+			--rest: 64px;
 		}
 		:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
 			content: '';
-			height: calc(var(--rows) + var(--section));
+			width: auto;
+			height: calc(var(--rest) + var(--plot));
+		}
+		:global(:root[data-e2-open='tower'][data-e2-panel='e']) .scene.first:not(.told) .low::after {
+			height: 67px;
 		}
 	}
-	@media (max-width: 900px) and (orientation: portrait) and (max-height: 839px),
-		(max-width: 900px) and (orientation: portrait) and (min-aspect-ratio: 47/100) {
-		:global(:root[data-e2-open='tower']) .scene.first:not(.told) .low::after {
-			height: var(--rows);
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 720px) {
+		:global(:root[data-e2-open='tower']) .scene.first {
+			--plot: 56px;
 		}
+	}
+	/* (how much of the shade its picture keeps — the scene's own number, film/scenes/open-g10.ts — from the first paint) */
+	:global(:root[data-e2-open='tower']) .scene.first .shade {
+		opacity: 0.82 !important;
 	}
 	/* on a phone on its side the line stands lower on the picture, where its foot is often bright */
 	@media (max-height: 520px) and (orientation: landscape) {
@@ -920,13 +968,16 @@
 	}
 
 	/* Only a frame with a reading gives up the band. The research frames always have one, and give it up
-	   from the first paint; the opening has one in some of its versions only, known once the page runs. */
+	   from the first paint, as the tower's opening does (?open=g10); the opening has one in some of its other
+	   versions only, known once the page runs. */
 	@media not ((max-width: 900px) and (orientation: portrait)) {
 		:global(:root[data-e2-panel='c']) .scene:not(.first),
+		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first,
 		.scene.first.banded {
 			--strip: max(clamp(104px, 13.5vh, 124px), var(--need, 0px));
 		}
 		:global(:root[data-e2-panel='c']) .scene:not(.first) :is(.pic, .shade),
+		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first :is(.pic, .shade),
 		.scene.first.banded :is(.pic, .shade) {
 			bottom: var(--strip);
 		}
@@ -941,6 +992,7 @@
 	/* On a phone on its side the chart is put away and the band is as tall as what it holds, no less than 72 px. */
 	@media (max-height: 520px) and (orientation: landscape) {
 		:global(:root[data-e2-panel='c']) .scene:not(.first),
+		:global(:root[data-e2-panel='c'][data-e2-open='tower']) .scene.first,
 		.scene.first.banded {
 			--strip: max(72px, var(--need, 0px));
 		}
