@@ -13,7 +13,7 @@
 // The model is ?open=j3's (its room, the sun, the ceiling slot's fall of air, Fanger's PMV), run for each of
 // the people cut out here (open-j6-people.ts): their clothing, the sun on them and the slot's air as read off
 // the film the same way, and their activity as they move, so that one who rises from her desk and walks off
-// warms as she goes.
+// feels warmer as she goes.
 //
 // The tour keeps the film's time: TOUR loops of it, each person's turn at the same place in the film every
 // time. So it is known beforehand who stands where while someone is shown (BUSY, open-j6-people.ts), and the
