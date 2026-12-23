@@ -7,6 +7,7 @@
 	// It stands in the page's own box (`.house`), which it fills; the list keeps clear of it (--tower). Without WebGL
 	// or a script the opening shows the facade as a still, and the years stand as words in the tower's place.
 	import { onMount, tick } from 'svelte';
+	import { on } from 'svelte/events';
 	import { MediaQuery } from 'svelte/reactivity';
 	import Field from '../dots/Field.svelte';
 	import type { Field as Drawn } from '../dots/field.js';
@@ -103,7 +104,8 @@
 	/** the year under the pointer, and the one the keyboard is on: the tower goes to look at that one */
 	let point = $state<number | null>(null);
 	let held = $state<number | null>(null);
-	const items: HTMLElement[] = $state([]);
+	/** the links of the years, one under another */
+	let list = $state<HTMLElement>();
 
 	const step = (time: number, dt: number, calm: boolean) => {
 		if (!box.h || !pane) return 'same';
@@ -209,11 +211,10 @@
 		const dpr = devicePixelRatio || 1, edge = Math.round((box.w - (COLS + CORNER) * bay - view.side) * dpr) / dpr;
 		const c = `inset(0 0 0 ${Math.max(0, theme.mode === 'light' ? edge : edge - 26).toFixed(2)}px)`;
 		if (c !== cut) pane.style.clipPath = cut = c;
-		const s = `${focus.toFixed(1)} ${(ride.base - ride.pos).toFixed(2)} ${e === 1} ${items.length} ${ride.low}`;
-		if (s === seat) return;
+		const s = `${focus.toFixed(1)} ${(ride.base - ride.pos).toFixed(2)} ${e === 1} ${ride.low}`;
+		if (s === seat || !list) return;
 		seat = s;
-		items.forEach((li, i) => {
-			if (!li) return;
+		(Array.from(list.children) as HTMLElement[]).forEach((li, i) => {
 			const at = focus + (ride.base + i * BAND - ride.pos - 3) * storey, high = YEAR.h * storey;
 			// a year out of sight waits at the tower's edge, so that the keyboard can go to it without moving the page
 			const seen = at > -high * 0.4 && at < box.h - high * 0.6 && e === 1 && !(ride.low && i === ride.i);
@@ -273,6 +274,14 @@
 		void cover;
 		void tick().then(measure);
 	});
+	// other years on the tower: their links are laid again, though the tower itself may already stand still
+	$effect(() => {
+		void shown;
+		void tick().then(() => {
+			seat = '';
+			wake();
+		});
+	});
 	$effect(() => {
 		void theme.mode;
 		void over;
@@ -280,6 +289,8 @@
 		void held;
 		void tick().then(() => wake());
 	});
+	/** The browser has taken the graphics away: the still again, until they are back (Field asks `ready` anew). */
+	const lost = (el: HTMLElement) => on(el, 'webglcontextlost', () => (live = false), { capture: true });
 	const hold = (e: FocusEvent & { currentTarget: HTMLElement }, i: number) => {
 		if (e.currentTarget.matches(':focus-visible')) held = i;
 	};
@@ -291,13 +302,13 @@
 		{#if latest}<span class="written"><LitYear year={latest} panes /></span>{/if}
 	</div>
 	<div class="run">
-		<div class="pane" bind:this={pane}>{#if alive && wide.current}<Field {spec} {step} {ready} class="wall" still={3} />{/if}</div>
+		<div class="pane" bind:this={pane} {@attach lost}>{#if alive && wide.current}<Field {spec} {step} {ready} class="wall" still={3} />{/if}</div>
 	</div>
 	<div class="column" data-sky="night">
 		<nav class="years" aria-label={label}>
-			<ol>
+			<ol bind:this={list}>
 				{#each shown?.years ?? [] as g, i (g.year)}
-					<li bind:this={items[i]}>
+					<li>
 						<a
 							href="#{shown.id}-{g.year}"
 							onpointerenter={(e) => e.pointerType === 'mouse' && (point = i)}
@@ -446,6 +457,19 @@
 	}
 	.live li:global([data-out]) a:not(:focus-visible) {
 		pointer-events: none;
+	}
+	/* a tower that is not drawn: its years stand in a plain column, wherever the drawing had put them … */
+	.tower:not(.live) li {
+		transform: none !important;
+	}
+	/* … and while the drawing is on its way there are only the unlit storeys */
+	@media (scripting: enabled) {
+		.tower:not(.live, .failed) li a:not(:focus-visible) {
+			pointer-events: none;
+		}
+		.tower:not(.live, .failed) li a:not(:focus-visible) span {
+			opacity: 0;
+		}
 	}
 	li a:focus-visible {
 		outline-offset: 6px;

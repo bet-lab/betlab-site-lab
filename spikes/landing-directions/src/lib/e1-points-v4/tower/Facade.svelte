@@ -4,6 +4,7 @@
 	// back and the photograph comes apart into dots: the corner of the building comes into sight, and its ground floor
 	// over the wet ground. The year being read further down is written small in the row over the list (Kinds). Without WebGL or a script: a still.
 	import { onMount } from 'svelte';
+	import { on } from 'svelte/events';
 	import { MediaQuery } from 'svelte/reactivity';
 	import Field from '../dots/Field.svelte';
 	import type { Field as Drawn } from '../dots/field.js';
@@ -95,13 +96,15 @@
 		wake();
 		requestAnimationFrame(() => requestAnimationFrame(() => (live = field === f)));
 	};
+	/** The browser has taken the graphics away: the still again, until they are back (Field asks `ready` anew). */
+	const lost = (el: HTMLElement) => on(el, 'webglcontextlost', () => (live = false), { capture: true });
 	$effect(() => {
 		void [year, w, h];
 		wake();
 	});
 </script>
 
-<div class="band" class:live class:failed bind:clientWidth={w} bind:clientHeight={h} data-sky="night" aria-hidden="true" style:background-image="url({still})">
+<div class="band" {@attach lost} class:live class:failed bind:clientWidth={w} bind:clientHeight={h} data-sky="night" aria-hidden="true" style:background-image="url({still})">
 	{#if year}<span class="written"><LitYear {year} panes /></span>{/if}
 	{#if alive && narrow.current}<Field {spec} {step} {ready} class="front" still={3} />{/if}
 </div>
