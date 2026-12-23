@@ -60,6 +60,9 @@ export type Place = {
 	/** the place opens into a street of its own building (avenue.ts); the picture its facade is made of */
 	avenue?: (tall: boolean) => Avenue & { pond: [number, number, number, number] };
 	face?: string;
+	/** its building has a window for every way the night may go (mornings.ts): the photographed windows on the plate, and
+	 *  how far off they stand */
+	mornings?: (tall: boolean) => { lattice: Lattice; z: number };
 	/** the place comes apart into slats, each under another sky (skies.ts) */
 	skies?: (tall: boolean) => Skies;
 	/** a building of the place comes loose and opens into a network of layers (mind.ts) */
@@ -78,18 +81,20 @@ const lattice = (l: Lattice): Win[] =>
 		return { u0: u - l.ww / 2, v0: v - l.wh / 2, u1: u + l.ww / 2, v1: v + l.wh / 2, lit: l.lit[i] === '1' };
 	});
 
-/** which telling of the first place stands: the skies of tomorrow, as its stills show it, or the street of futures
- *  (`?scene=street`; `?scene=skies` goes back); the pages opened from it keep to it */
-const SKIES = (() => {
-	if (typeof location === 'undefined') return true;
-	const said = new URLSearchParams(location.search).get('scene'), asked = said === 'street' || said === 'skies' ? said : null;
+/** which telling of the first place stands: the hundred mornings, the skies of tomorrow or the street of futures
+ *  (`?scene=mornings`, `?scene=skies`, `?scene=street`); the pages opened from it keep to it */
+const TOLD = ['mornings', 'skies', 'street'] as const;
+export const SCENE: (typeof TOLD)[number] = (() => {
+	if (typeof location === 'undefined') return 'mornings';
+	const said = new URLSearchParams(location.search).get('scene'), asked = TOLD.find((x) => x === said);
 	try {
 		if (asked) sessionStorage.setItem('e1v4-scene', asked);
-		return (asked ?? sessionStorage.getItem('e1v4-scene')) !== 'street';
+		return asked ?? TOLD.find((x) => x === sessionStorage.getItem('e1v4-scene')) ?? 'mornings';
 	} catch {
-		return asked !== 'street';
+		return asked ?? 'mornings';
 	}
 })();
+const SKIES = SCENE === 'skies';
 
 /** the person in the lit room of the last place: where on its plate, and how far the light around them reaches (u, v) */
 const SEAT: [number, number, number, number] = [0.392, 0.728, 0.034, 0.05];
@@ -99,8 +104,8 @@ export const places: Place[] = [
 		id: 'probabilistic',
 		plate: { file: 's1', aspect: 16 / 9, horizon: 0.645, rows: 540 },
 		tall: { file: 's1p', aspect: 9 / 16, horizon: 0.552, rows: 960 },
-		fill: 8.4,
-		moment: 9,
+		fill: SCENE === 'mornings' ? 10.4 : 8.4,
+		moment: SCENE === 'mornings' ? 11.4 : 9,
 		dim: [0, 0, 0],
 		// 1 the building and its mirror image (whose edges on the water are ragged), 2 what stands around it, 3 the sky
 		zone: (u, v, tall) => {
@@ -127,13 +132,14 @@ export const places: Place[] = [
 					above: tall ? 0.46 : 0
 				})
 			: undefined,
-		avenue: SKIES ? undefined : (tall) => ({ ...(tall ? avenueTall : avenue), pond: tall ? [-0.293, 1.756, 5.5, -0.682] : [-0.15, 1.03, 5.5, -0.685] }),
+		mornings: SCENE === 'mornings' ? (tall) => ({ lattice: tall ? facadeTall : facade, z: 5.73 }) : undefined,
+		avenue: SCENE !== 'street' ? undefined : (tall) => ({ ...(tall ? avenueTall : avenue), pond: tall ? [-0.293, 1.756, 5.5, -0.682] : [-0.15, 1.03, 5.5, -0.685] }),
 		face: 'v4/s1-face',
 		arrive: still,
 		work: {
 			wide: { cam: [0, 0, 0], shift: [0.0, 0.02], focus: 5.3, aperture: 0.006, zoom: 1 },
 			phone: { cam: [0, 0, 0.3], shift: [0, -0.048], focus: 4.9, aperture: 0.008 },
-			door: SKIES ? { cam: [0, 0, 0], shift: [0.235, 0.012], focus: 5.3, aperture: 0.004, zoom: 1.02 } : { cam: [0, 0, 0], shift: [0, 0.1], focus: 5.3, aperture: 0.004, zoom: 0.4 }
+			door: SCENE !== 'street' ? { cam: [0, 0, 0], shift: [0.235, 0.012], focus: 5.3, aperture: 0.004, zoom: 1.02 } : { cam: [0, 0, 0], shift: [0, 0.1], focus: 5.3, aperture: 0.004, zoom: 0.4 }
 		},
 		// (the head of the area's page is lower than the stage: the building stands higher in it, clear of the words)
 		head: { wide: { cam: [0, 0, 0], shift: [0, -0.012], focus: 5.3, aperture: 0.005, zoom: 0.96 } },

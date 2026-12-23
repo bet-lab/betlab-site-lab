@@ -6,8 +6,8 @@ export const say = {
 	/** what each place's dots are doing, for those who cannot see the picture */
 	scenes: {
 		probabilistic: {
-			en: 'A building by a river at night under many skies at once: the view is cut into upright strips, and in each the same hour has another weather, a clear night, snow, a storm, a heat wave, fog. The windows come on one after another until the whole building is lit. The skies go on changing, and it stays lit under every one of them.',
-			ko: '강가에 선 밤의 건물 위로 여러 하늘이 한꺼번에 놓여 있습니다. 화면이 세로 조각으로 나뉘고, 같은 시각의 날씨가 조각마다 맑은 밤, 눈, 폭풍, 폭염, 안개로 다릅니다. 창이 하나둘 켜져 건물 전체가 밝아지고, 하늘이 계속 바뀌어도 건물은 그 모든 하늘 아래에서 켜져 있습니다.'
+			en: 'A building across the water at night grows until it has a hundred windows. From ten in the evening a hundred threads of light run toward it, each a way the night may go: the room cools, faster if it turns bitter cold, and warms again once the heating is on. At eight every thread lights a window, amber where the room has reached 20 °C, blue where it has not. With the heating on at 6:30 only 25 of the 100 are amber; with an earlier start, at 5:00, 95 are.',
+			ko: '물 건너 밤의 건물이 창 백 개를 가질 때까지 자랍니다. 밤 10시에서 빛의 가닥 백 개가 건물 쪽으로 뻗습니다. 가닥 하나가 오늘 밤이 흘러갈 수 있는 한 가지 길입니다. 방은 식다가, 몹시 추운 밤이면 더 빨리 식고, 난방이 켜지면 다시 따뜻해집니다. 아침 8시에 가닥마다 창 하나를 켭니다. 20 °C에 닿은 방은 호박색, 닿지 못한 방은 푸른색입니다. 난방을 6시 30분에 켜면 백 개 가운데 25개만 호박색이고, 5시에 켜면 95개가 호박색입니다.'
 		},
 		ai: {
 			en: 'A building at night on a wet plaza. Light leaves its lit windows and runs through a network of smaller panes, layer after layer, to the same building once more, drawn in a cold blue light: there the windows of the coming hours come on. Then the building itself follows, floor by floor.',
@@ -26,6 +26,43 @@ export const say = {
 			ko: '밤에 불 켜진 방, 유리 너머에 앉은 사람. 벽에 비친 빛이 풀려나 방 안의 공기가 됩니다. 천장 밑의 따뜻한 공기는 호박색, 창 아래로 들어오는 밤공기는 푸른색입니다. 시야가 물러나면 그 방이 있는 낮은 건물과 옆의 높은 건물이 보이고, 움직이는 점이 바람을 그립니다. 지붕 위를 빠르게 지나는 곳은 밝고 길게, 공기가 고인 곳은 어둡고 짧습니다.'
 		}
 	} satisfies Record<TopicId, Text>,
+	/** what is written into the first place: tonight, the nights that may come, and the hour the heating comes on */
+	mornings: {
+		en: {
+			now: 'Tonight, 22:00',
+			indoors: '21 °C indoors',
+			mild: 'if the night stays mild',
+			bitter: 'if it turns bitter cold',
+			heat: (at: string) => `Heating on at ${at}`,
+			slider: 'When the heating comes on',
+			usual: 'as every other night',
+			chosen: (n: number) => `the latest start that keeps ${n} of 100 warm`,
+			late: (n: number) => `too late for ${n} of 100`,
+			early: (m: number) => `${m} min more heating than it takes`,
+			count: ['', ' of 100'],
+			mean: 'possible mornings reach 20 °C by 8:00',
+			and: ',',
+			spared: (share: number) => `with ${share}% less heat than heating all night`,
+			eight: '8:00'
+		},
+		ko: {
+			now: '오늘 밤 22:00',
+			indoors: '실내 21 °C',
+			mild: '포근한 밤이면',
+			bitter: '몹시 추운 밤이면',
+			heat: (at: string) => `난방 시작 ${at}`,
+			slider: '난방을 켜는 시각',
+			usual: '늘 켜던 시각',
+			chosen: (n: number) => `100번 중 ${n}번을 따뜻하게 하는 가장 늦은 시각`,
+			late: (n: number) => `100번 중 ${n}번은 늦습니다`,
+			early: (m: number) => `필요보다 ${m}분 더 난방합니다`,
+			count: ['100번 중 ', '번'],
+			mean: '내일 8시에 20 °C가 됩니다',
+			and: '',
+			spared: (share: number) => `밤새 난방할 때보다 열을 ${share}% 덜 씁니다`,
+			eight: '8:00'
+		}
+	},
 	opening: {
 		en: 'Buildings by a river after sunset, their windows lit.',
 		ko: '해 진 뒤 강가의 건물들, 불 켜진 창.'
