@@ -51,8 +51,8 @@
 	const OPEN = 0.5, MOVE = 0.56, SHRINK = 0.62, REST = 0.42;
 	/** the reader has left the opening */
 	const GONE = 0.18;
-	/** how long each place stays; the first has the most to show, and the last goes from a room out into the wind */
-	const HOLD = topics.map((_, i) => (i === 0 ? 1.7 : i === N - 1 ? 1.3 : 1));
+	/** how long each place stays: each has something to tell, and the first the most */
+	const HOLD = topics.map((_, i) => (i === 0 ? 1.7 : 1.25));
 	/** the sheet has this much of the stage still to clear when the last place starts to draw back */
 	const EARLY = 0.2;
 	/** the next place's dots come on the wind this much later in the move than the last one's go with it (on a phone
