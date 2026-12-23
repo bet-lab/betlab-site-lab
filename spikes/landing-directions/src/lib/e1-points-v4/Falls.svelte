@@ -3,7 +3,7 @@
 	// the lake how much of what the fuel could do is left where its water has come to. Boiler first, then heat pump.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
-	import { smooth } from './engine/ease.js';
+	import { mix, smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
 	import { BEAT, landings, layOf, LEFT, LEVEL, yOf } from './engine/falls.js';
 	import type { Kind } from './engine/places.js';
@@ -20,7 +20,7 @@
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>();
 	const at: Partial<Record<Name, HTMLElement>> = $state({});
-	let left = $state(100), pump = $state(false), step = $state(0), key = '';
+	let left = $state(100), room = $state(Math.round(LEFT.boiler)), pump = $state(false), step = $state(0), key = '';
 	const way = $derived(pump ? words.pump : words.boiler), all = $derived(pump || step === 3);
 	type Quiet = 'lift' | 'number' | 'lines' | 'water' | 'radiator' | 'room';
 	const boxes: Partial<Record<Quiet, Hush['at']>> = {};
@@ -61,6 +61,9 @@
 		const t = s.clock, dry = s.on[1], wire = s.wire;
 		const count = Math.round(s.left);
 		if (left !== count) left = count;
+		// (the room's own turns with its pool, once the electricity has come down to it)
+		const held = Math.round(mix(LEFT.boiler, LEFT.pump, smooth(0, 0.8, t - wire - (landings.pump - BEAT.wire))));
+		if (room !== held) room = held;
 		const second = t > wire;
 		if (pump !== second) pump = second;
 		const come = t < landings.water ? 0 : t < landings.radiator ? 1 : t < landings.room ? 2 : 3;
@@ -94,7 +97,7 @@
 
 <div class="written" bind:this={box}>
 	{#each names as name (name)}
-		{@const part = name === 'room' ? (pump ? LEFT.pump : LEFT.boiler) : parts[name]}
+		{@const part = name === 'room' ? room : parts[name]}
 		<p class="at {name}" bind:this={at[name]}><span>{#if name === 'lift'}<em>{words.lift}</em><em class="brief">{words.brief}</em>{:else}{words[name]}{/if}{#if part !== undefined}<b>{Math.round(part)}</b>{/if}</span></p>
 	{/each}
 	<p class="tell" style:--tint="#ff8d7c" bind:this={tell}>
@@ -109,15 +112,7 @@
 
 <style>
 	/* each name stands to the left of the water, its middle at the height it names */
-	.at {
-		font-size: 16px;
-		line-height: 24px;
-		font-weight: 450;
-		font-variant-numeric: tabular-nums;
-	}
 	.at span {
-		display: block;
-		width: max-content;
 		transform: translate(-100%, -50%);
 	}
 	/* (what is left at that height) */
@@ -175,8 +170,10 @@
 	:global(.track.phone) .tell span {
 		text-wrap: balance;
 	}
-	/* (one sentence there, broken where its few words fall evenly) */
+	/* (one sentence there, broken where its few words fall evenly, on lines as high as the others') */
 	:global(.track.phone) .tell:lang(en) {
+		font-size: 15px;
+		line-height: 1.38;
 		text-wrap: balance;
 	}
 	:global(.track.phone) .tell span:not(.aside):lang(en) {
@@ -189,9 +186,6 @@
 	:global(.track.phone) .radiator,
 	:global(.track.phone) .outside {
 		display: none;
-	}
-	:global(.track.phone) .at {
-		font-size: 14px;
 	}
 	:global(.track.phone) .at b {
 		width: 1.3em;

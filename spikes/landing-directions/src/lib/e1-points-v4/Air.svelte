@@ -120,7 +120,7 @@
 
 <div class="written" bind:this={box}>
 	{#each probes as id (id)}
-		<p class="at {id}" bind:this={at[id]}><span>{words[id]} <b>{written(read[id])}</b></span></p>
+		<p class="at {id}" bind:this={at[id]}><span>{#if id === 'comes'}<em>{words.comes}</em><em class="brief">{words.brief}</em>{:else}{words[id]}{/if} <b>{written(read[id])}</b></span></p>
 	{/each}
 	<p class="at hand" class:warm={held.warm && held.value >= 20} class:cool={held.warm && held.value < 20} bind:this={hand} aria-hidden="true"><span><b>{written(held)}</b></span></p>
 	<p class="tell" style:--tint="#b4daff" bind:this={tell}>
@@ -131,16 +131,18 @@
 </div>
 
 <style>
-	.at {
-		font-size: 16px;
-		line-height: 24px;
-		font-weight: 450;
-		font-variant-numeric: tabular-nums;
-	}
 	.at span {
-		display: block;
-		width: max-content;
 		transform: translate(-100%, -50%);
+	}
+	.at em {
+		font-style: normal;
+	}
+	.brief,
+	:global(.track.phone) .comes em {
+		display: none;
+	}
+	:global(.track.phone) .comes .brief {
+		display: inline;
 	}
 	/* a value has the colour of the air it is read in: how fast it goes, how warm it is */
 	.at b {
@@ -160,12 +162,5 @@
 	}
 	.hand span {
 		transform: translate(0, -50%);
-	}
-	:global(.track.phone) .tell small {
-		display: none;
-	}
-	:global(.track.phone) .at {
-		font-size: 14px;
-		line-height: 20px;
 	}
 </style>

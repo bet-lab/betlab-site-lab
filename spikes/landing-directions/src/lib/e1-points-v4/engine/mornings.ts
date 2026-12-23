@@ -22,7 +22,7 @@ export const MANY = 100, STEPS = 96, HOURS = 10;
 /** what the thermostat keeps, and from where on a room counts as warm (°C) */
 export const SET = 21, WARM = 20;
 /** when the heating comes on, in hours after 22:00: as it always did, and as it is chosen — the latest quarter of an
- *  hour that leaves `ENOUGH` of the nights with a warm morning */
+ *  hour, and so the least heat, that leaves `ENOUGH` of the nights with a warm morning */
 export const USUAL = 8.5, CHOSEN = 7, ENOUGH = 95;
 /** how far a reader can move it */
 export const REACH: [number, number] = [5.5, 9.25];
@@ -45,11 +45,9 @@ export const nights: Night[] = (() => {
 
 /** steps of the model between two that are kept */
 const SUB = 4;
-/** The room's temperature through every one of the nights if the heating comes on at `start` (h after 22:00), and the
- *  heat it takes: the mean of the nights, in °C that it lifts the building by. */
-export function nightsWith(start: number, out: Float32Array = new Float32Array(MANY * STEPS)): { temps: Float32Array; heat: number } {
+/** The room's temperature through every one of the nights if the heating comes on at `start` (h after 22:00). */
+export function nightsWith(start: number, out: Float32Array = new Float32Array(MANY * STEPS)): Float32Array {
 	const dt = HOURS / (STEPS - 1) / SUB, warmUp = 1 - Math.exp(-dt / 0.3);
-	let all = 0;
 	nights.forEach((f, i) => {
 		let x = SET, heat = 0;
 		out[i * STEPS] = x;
@@ -58,19 +56,18 @@ export function nightsWith(start: number, out: Float32Array = new Float32Array(M
 			// the radiators take their time to get hot, and the valve closes as the room comes near what is asked
 			const want = t > start ? clamp((f.set + 0.12 - x) / 0.7) : 0;
 			heat += (want - heat) * warmUp;
-			all += (f.pow * heat * dt) / MANY;
 			x += dt * ((cold - x) / f.tau + f.pow * heat + 0.55 * mix(f.wander[a], f.wander[a + 1], q - a) * (1 - 0.45 * heat));
 			if (k % SUB === 0) out[i * STEPS + k / SUB] = x;
 		}
 	});
-	return { temps: out, heat: all };
+	return out;
 }
-/** what it takes to keep the heating on all night */
-const ALWAYS = nightsWith(0).heat;
+/** in how many of the nights the room is warm in the morning then */
+export const warmWith = (start: number) => nightsWith(start).filter((x, i) => i % STEPS === STEPS - 1 && x >= WARM).length;
 
 /** How warm the room is at an hour before any heating in the mildest of the nights, or in the bitterest. */
 export const endOf = (hour: number, mild: boolean) => {
-	const t = nightsWith(HOURS + 1).temps, k = Math.round((hour / HOURS) * (STEPS - 1)), all = nights.map((_, i) => t[i * STEPS + k]);
+	const t = nightsWith(HOURS + 1), k = Math.round((hour / HOURS) * (STEPS - 1)), all = nights.map((_, i) => t[i * STEPS + k]);
 	return mild ? Math.max(...all) : Math.min(...all);
 };
 
@@ -168,7 +165,7 @@ export function layOf(w: number, h: number, kind: Kind): Lay {
 	const right = w - pad - (door || phone ? 0 : 26), left = right - (cols + (PIER[0] + PIER[1]) / face.dx) * bx;
 	const x0 = door ? 0.1 * w : phone ? 0.17 * w : Math.max(pad + 70, 0.15 * w), x1 = left - (door ? 1 : 3);
 	// the threads need room for eleven degrees between the thermostat's and the water
-	const y0 = phone ? Math.max(head + 156, top + 0.3 * (water - top)) : top + 0.13 * (water - top);
+	const y0 = phone ? Math.max(head + 172, top + 0.3 * (water - top)) : top + 0.13 * (water - top);
 	return { w, h, k: Math.min(1.25, Math.max(0.45, h / 900)), water, cols, rows, bx, by, left, right, top, bay: left + (PIER[0] / face.dx) * bx, x0, x1, y0, deg: (water - y0 - (phone ? 14 : 24)) / 11 };
 }
 export const xOf = (l: Lay, hour: number) => mix(l.x0, l.x1, hour / HOURS);
@@ -199,8 +196,6 @@ export type MorningsState = {
 	/** how many nights have had their answer, and how many of those end warm */
 	told: number;
 	count: number;
-	/** share of the heat that is spared against heating all night */
-	saved: number;
 	/** the night that is looked at, and how strongly */
 	mark: number;
 	markA: number;
@@ -216,7 +211,6 @@ export const newMornings = (): MorningsState => ({
 	flash: new Float32Array(MANY),
 	told: 0,
 	count: 0,
-	saved: 0,
 	mark: 0,
 	markA: 0,
 	pieces: new Float32Array(PIECES * PIECE),
@@ -228,7 +222,7 @@ export const newMornings = (): MorningsState => ({
 const leads: Record<number, number> = {};
 const leadOf = (cols: number) => {
 	if (leads[cols] !== undefined) return leads[cols];
-	const was = nightsWith(USUAL).temps, is = nightsWith(CHOSEN).temps, rows = MANY / cols, turn = Math.round((USUAL / HOURS) * (STEPS - 1));
+	const was = nightsWith(USUAL), is = nightsWith(CHOSEN), rows = MANY / cols, turn = Math.round((USUAL / HOURS) * (STEPS - 1));
 	let best = 0, least = Infinity;
 	for (let i = 0; i < MANY; i++) {
 		const c = windowOf[i] % cols, r = Math.floor(windowOf[i] / cols), end = STEPS * i + STEPS - 1;
@@ -248,7 +242,7 @@ export function morningsAt(s: MorningsState, t: number, cols: number): MorningsS
 	if (s.clock < 0 || dt < -0.02) s.asked = undefined;
 	const goal = s.asked ?? startAt(t), start = jump || Math.abs(goal - s.start) < 0.004 || s.asked === undefined ? goal : s.start + (goal - s.start) * (1 - Math.exp(-Math.max(0, dt) / 0.09));
 	if (Math.abs(start - s.start) > 1e-4) {
-		s.saved = 1 - nightsWith(start, s.temps).heat / ALWAYS;
+		nightsWith(start, s.temps);
 		s.temps.set(evening, MANY * STEPS);
 		s.start = start;
 		s.fresh = true;
@@ -376,8 +370,8 @@ export function piecesAt(s: MorningsState, l: Lay, plate: Lattice, at: At, t: nu
 }
 
 /** How far the photograph still stands: the building and its mirror image give way to the pieces, the neighbours on the
- *  left stay in the dusk (`left`: how far everything to the right of them has gone), and so does nothing of its sky. */
-export const plateAt = (t: number) => ({ building: 1 - smooth(BEAT.loose - 0.05, BEAT.loose + 0.3, t), around: 1 - 0.5 * smooth(BEAT.go - 0.1, BEAT.go + 1.2, t), left: smooth(BEAT.go - 0.1, BEAT.go + 1.1, t), sky: 1 - smooth(BEAT.go + 0.2, BEAT.now, t) });
+ *  left go into the dark (`left`: how far everything to the right of them has gone), and so does its sky. */
+export const plateAt = (t: number) => ({ building: 1 - smooth(BEAT.loose - 0.05, BEAT.loose + 0.3, t), around: 1 - 0.9 * smooth(BEAT.go - 0.1, BEAT.go + 1.6, t), left: smooth(BEAT.go - 0.1, BEAT.go + 1.1, t), sky: 1 - smooth(BEAT.go + 0.2, BEAT.now, t) });
 
 // ── the shaders ───────────────────────────────────────────────────────────────────────────────────────────────────
 

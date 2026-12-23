@@ -5,7 +5,7 @@ import { say } from './copy.js';
 import { roomful } from './engine/air.js';
 import { coreAt, SEPTEMBER } from './engine/earth.js';
 import { LEFT } from './engine/falls.js';
-import { morningsAt, newMornings } from './engine/mornings.js';
+import { morningsAt, newMornings, USUAL, warmWith } from './engine/mornings.js';
 import { placeOf } from './engine/places.js';
 import { dayOf } from './engine/skyline.js';
 
@@ -16,7 +16,7 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 		const def = placeOf('probabilistic'), words = say.mornings[lang];
 		if (!def.mornings) return;
 		const s = morningsAt(newMornings(), def.moment, 10);
-		return { count: [words.count[0], String(s.count), words.count[1]], lines: [words.mean + words.and, words.spared(Math.round(s.saved * 100))] };
+		return { count: [words.count[0], String(s.count), words.count[1]], lines: [words.mean, words.up(warmWith(USUAL), '6:30')] };
 	},
 	ai(lang) {
 		const words = say.skyline[lang], day = dayOf(24);

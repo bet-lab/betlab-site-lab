@@ -169,10 +169,13 @@ const LIGHTS: [number, number][] = [
  *  0 the edges of the network: x, y from, x, y to · 1 where along the day, which layer, seed, how strong
  *  2 its nodes: x, y, where along the day, layer
  *  3 the lights that climb: x, y from, x, y to · 4 when, how long, seed
- *  5 the storeys that fly: x, y from, x, y to · 6 how high, when, how long */
-export const LINES = 256, ROWS = 7;
-/** dots on an edge · on a climbing light · on a flight · on the way from the network down to a tower */
-export const DOTS = { edge: 52, light: 72, flight: 64, fall: 90, sun: 22, now: 900 };
+ *  5 the storeys that fly: x, y from, x, y to · 6 how high, when, how long
+ *  7 the towers: x, y of the roof as expected, as planned, half the width */
+export const LINES = 256, ROWS = 8;
+/** dots on an edge · on a climbing light · on a flight · on the way from the network down to a tower · on a wire to its roof */
+export const DOTS = { edge: 52, light: 72, flight: 64, fall: 90, sun: 22, now: 900, wire: 64 };
+/** wires from the network to the roof of a tower */
+export const WIRES = 3;
 
 export type Net = { table: Float32Array; edges: number; nodes: number; lights: number; flights: number };
 
@@ -236,6 +239,8 @@ export function netOf(c: City, at: At, t: number, table: Float32Array): Net {
 		put(5, i, at0(m.from), up(m.at), at0(m.to), up(m.on));
 		put(6, i, liftOf(c, m), m.go, m.fly, rand());
 	});
+	const roof = (f: number) => c.water - (f + CROWN) * c.floor;
+	for (let i = 0; i < c.day.n; i++) put(7, i, at0(i), roof(c.day.was[i]), roof(c.day.plan[i]), c.wide / 2);
 	return { table, edges, nodes: many, lights, flights: moves.length };
 }
 /** how high a storey flies over the straight way (px) */
@@ -539,7 +544,7 @@ export const lineVert = /* glsl */ `#version 300 es
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D uLines;
-uniform float uKind;       // 0 sky · 1 the water's edge · 2 the way of the sun · 3 the sun now · 4 edges · 5 nodes · 6 lights that climb · 7 storeys that fly · 8 from the network down to the towers
+uniform float uKind;       // 0 sky · 1 the water's edge · 2 the way of the sun · 3 the sun now · 4 edges · 5 nodes · 6 lights that climb · 7 storeys that fly · 8 from the network down to the towers · 9 its wires to their roofs
 uniform vec2 uGrid;        // the sky's cells across and down; else how many dots one thing has
 uniform float uCell;
 uniform float uDot;
@@ -625,7 +630,8 @@ void main() {
 		bool now = uKind > 2.5;
 		float step_ = floor(id / uGrid.x), hour = now ? uNow : uUp.x + 0.1 + step_ / 6.0, n = mod(id, uGrid.x), a = n * 2.39996, r = sqrt((n + 0.5) / uGrid.x);
 		bool full = !now && mod(step_, 6.0) == 3.0;
-		float on = now ? smoothstep(-0.12, 0.02, highAt(uNow)) : smoothstep(hour + 0.1, hour + 0.4, uNow);
+		// (the way goes after it, and with it)
+		float on = now ? smoothstep(-0.12, 0.02, highAt(uNow)) : smoothstep(hour + 0.1, hour + 0.4, uNow) * (1.0 - smoothstep(2.0, 6.0, uNow - hour)) * smoothstep(-0.2, 0.02, highAt(uNow));
 		if (on <= 0.0 || (!now && hour > uUp.y - 0.1)) { cull(); return; }
 		vec2 scr = sunAt(hour) + vec2(cos(a), sin(a)) * r * (now ? 21.0 : full ? 3.1 : 1.1) * uK;
 		float low = 1.0 - smoothstep(0.0, 0.62, highAt(hour));
@@ -690,6 +696,20 @@ void main() {
 		col = mix(cool, white, 0.35);
 		al = 0.42 * exp(-max(0.0, old) / 0.75) * smoothstep(0.0, 0.08, q);
 		size *= 0.55;
+	} else if (uKind > 8.5) {
+		// The towers are the last layer of the network. It takes hold of the evening before the storeys leave it, and through
+		// the day of the tower of the hour.
+		float w = floor(i / ${WIRES}.0), side = mod(i, ${WIRES}.0) - 1.0, from = w + side, many = 24.0 / uDays.w;
+		if (from < 0.0 || from > many - 1.0) { cull(); return; }
+		vec4 a = line(2, uGrid.y + from), b = line(7, w);
+		float lowered = step(b.y + 1.0, b.z), taken = smoothstep(${BEAT.shift.toFixed(2)} + 0.3, ${BEAT.shift.toFixed(2)} + 1.25, uWork);
+		float lit = lowered * smoothstep(${BEAT.shift.toFixed(2)} - 0.6, ${BEAT.shift.toFixed(2)} - 0.15, uWork) * (1.0 - smoothstep(${BEAT.shift.toFixed(2)} + 1.0, ${BEAT.shift.toFixed(2)} + 1.7, uWork));
+		lit = max(lit, smoothstep(${BEAT.dawn.toFixed(2)}, ${(BEAT.dawn + 0.4).toFixed(2)}, uWork) * bell(w + 0.5 - (uNow / uDays.w - 0.5), 0.62));
+		if (lit < 0.02) { cull(); return; }
+		scr = mix(a.xy, vec2(b.x + side * 0.72 * b.w, mix(b.y, b.z, taken) - 2.0), q);
+		col = mix(cool, white, 0.4 + 0.5 * lit);
+		al = lit * mix(0.95, 0.6, q) * (1.0 + 0.9 * uLight.x);
+		size *= 0.6;
 	} else {
 		// what the network says falls down to where the tower of that hour stands up
 		vec4 a = line(2, uGrid.y + i);

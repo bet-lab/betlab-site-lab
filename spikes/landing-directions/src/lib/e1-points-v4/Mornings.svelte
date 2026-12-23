@@ -6,7 +6,7 @@
 	import { say } from './copy.js';
 	import { smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
-	import { BEAT, CHOSEN, endOf, ENOUGH, hourFrom, layOf, MANY, REACH, SPREAD, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
+	import { BEAT, CHOSEN, endOf, ENOUGH, hourFrom, layOf, MANY, REACH, SPREAD, USUAL, warmWith, xOf, yOf, type Lay, type MorningsState } from './engine/mornings.js';
 	import type { Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
 	import { boxOf, fade, onFaces, put } from './written.js';
@@ -15,15 +15,15 @@
 	const words = $derived(say.mornings[site.lang]);
 	/** the hour moves in steps of five minutes */
 	const STEP = 1 / 12;
-	const MILD = 4.4, BITTER = 5.2, mild = endOf(MILD, true), bitter = endOf(BITTER, false);
+	const MILD = 4.4, BITTER = 5.2, mild = endOf(MILD, true), bitter = endOf(BITTER, false), before = warmWith(USUAL);
 	const clock = (hour: number) => {
 		const m = Math.round(((22 + hour) % 24) * 12) * 5;
 		return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, '0')}`;
 	};
 
 	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), track = $state<HTMLElement>();
-	let at: Record<'now' | 'mild' | 'bitter' | 'heat' | 'eight', HTMLElement | undefined> = $state({ now: undefined, mild: undefined, bitter: undefined, heat: undefined, eight: undefined });
-	let count = $state(0), saved = $state(0), start = $state(0), asked = $state(false), stage = $state<'usual' | 'moves' | 'made'>('usual');
+	let at: Record<'now' | 'mild' | 'bitter' | 'heat' | 'eight' | 'each', HTMLElement | undefined> = $state({ now: undefined, mild: undefined, bitter: undefined, heat: undefined, eight: undefined, each: undefined });
+	let count = $state(0), start = $state(0), asked = $state(false), stage = $state<'usual' | 'moves' | 'made'>('usual');
 	const note = $derived.by(() => {
 		if (asked) return count < ENOUGH ? words.late(MANY - count) : start < CHOSEN - STEP / 2 ? words.early(Math.round((CHOSEN - start) * 12) * 5) : words.chosen(ENOUGH);
 		return stage === 'usual' ? words.usual : stage === 'made' ? words.chosen(ENOUGH) : '';
@@ -49,6 +49,8 @@
 			put(at.mild, xOf(lay, MILD), yOf(lay, mild));
 			put(at.bitter, xOf(lay, BITTER), yOf(lay, bitter));
 			put(at.eight, lay.x1, lay.water);
+			// (from the building's left end; where that is narrower than the words, up to its right one)
+			put(at.each, Math.min(lay.left, lay.right - (at.each?.firstElementChild?.getBoundingClientRect().width ?? 0)), lay.top - 10);
 			box.style.setProperty('--right', `${(w - lay.right).toFixed(1)}px`);
 			box.style.setProperty('--left', `${lay.left.toFixed(1)}px`);
 			box.style.setProperty('--room', `${(xOf(lay, CHOSEN) - 16).toFixed(1)}px`);
@@ -65,8 +67,6 @@
 		put(at.heat, x, lay.water);
 		track?.style.setProperty('--at', `${(x - xOf(lay, REACH[0])).toFixed(1)}px`);
 		if (count !== s.count) count = s.count;
-		const share = Math.round(s.saved * 100);
-		if (saved !== share) saved = share;
 		if (Math.abs(start - s.start) > 0.004) start = s.start;
 		if (asked !== (s.asked !== undefined)) asked = s.asked !== undefined;
 		const is = t < BEAT.choice + 0.25 ? 'usual' : t < BEAT.made - 0.35 ? 'moves' : 'made';
@@ -77,6 +77,7 @@
 		fade(at.heat, smooth(4.1, 4.6, t));
 		fade(track, smooth(4.1, 4.6, t));
 		fade(at.eight, smooth(BEAT.eight - 0.6, BEAT.eight - 0.1, t));
+		fade(at.each, smooth(BEAT.eight, BEAT.eight + 0.5, t));
 		// (the number is there once every night has had its answer: before, it would be half a count)
 		const counted = smooth(BEAT.eight + SPREAD - 0.05, BEAT.eight + SPREAD + 0.4, t);
 		fade(tell, counted);
@@ -110,6 +111,7 @@
 	<p class="at bitter" bind:this={at.bitter}><small>{words.bitter}</small></p>
 	<p class="at heat" bind:this={at.heat}><span><em>{words.heat(clock(start))}</em><small>{note}</small></span></p>
 	<p class="at eight" bind:this={at.eight}><span>{words.eight}</span></p>
+	<p class="at each" bind:this={at.each}><span>{words.each}</span></p>
 	<div
 		class="track"
 		role="slider"
@@ -129,31 +131,17 @@
 		<i></i>
 	</div>
 	<p class="tell" style:--tint="#ffcf92" bind:this={tell}>
-		<strong>{words.count[0]}<b>{count}</b>{words.count[1]}</strong>
-		<span>{words.mean}<i>{words.and}</i></span>
-		<small>{words.spared(saved)}</small>
+		<strong class:all={count === MANY}>{words.count[0]}<b>{count}</b>{words.count[1]}</strong>
+		<span>{words.mean}</span>
+		<small class="aside">{count < ENOUGH ? words.cold(MANY - count) : words.up(before, clock(USUAL))}</small>
+		<small class="brief">{words.one}</small>
 	</p>
 </div>
 
 <style>
 	/* what is written stands off its point: over it, or to its left */
-	.at > * {
-		display: block;
-		width: max-content;
-	}
-	.at span {
-		font-size: 17px;
-		line-height: 1.3;
-		font-weight: 500;
-	}
-	.at small {
-		font-size: 15px;
-		line-height: 1.4;
-		font-weight: 450;
-		color: rgb(235 230 220 / 0.84);
-	}
 	.now {
-		margin: -70px 0 0 -4px;
+		margin: -74px 0 0 -4px;
 	}
 	.mild {
 		margin: -48px 0 0 0;
@@ -175,49 +163,47 @@
 	.heat em {
 		display: block;
 		font-style: normal;
-		color: var(--amber);
-		font-variant-numeric: tabular-nums;
 	}
 	.heat small {
 		display: block;
-		min-height: 1.4em;
+		min-height: 24px;
 	}
 	.eight {
 		margin: 10px 0 0 -2px;
 	}
 	/* the hour the heating comes on is a handle on the water's edge */
 	.track {
-		position: absolute;
 		height: 44px;
 		margin-top: -22px;
-		pointer-events: auto;
-		cursor: ew-resize;
-		touch-action: pan-y;
-		outline: none;
-		-webkit-tap-highlight-color: transparent;
 	}
 	.track i {
-		position: absolute;
-		left: 0;
 		top: 50%;
-		width: 15px;
-		height: 15px;
-		margin: -7.5px;
-		border-radius: 50%;
-		background: #ffd9a2;
-		box-shadow:
-			0 0 0 4px rgb(var(--bg-rgb)),
-			0 0 0 5.5px rgb(224 176 116 / 0.75),
-			0 0 22px 4px rgb(224 176 116 / 0.45);
-		transform: translate3d(var(--at, 0), 0, 0);
 	}
-	.track:focus-visible i {
-		box-shadow:
-			0 0 0 4px rgb(var(--bg-rgb)),
-			0 0 0 7px var(--on-pic);
+	/* (over the building's roof; on a phone there is no room, and it stands with the number) */
+	.each > * {
+		transform: translateY(-100%);
 	}
-	.tell i {
-		font-style: normal;
+	.brief {
+		display: none;
+	}
+	:global(.track.phone) .brief {
+		display: block;
+	}
+	/* (no wider than the sky beside the building: --em is how long the number is in its own size) */
+	:global(.track.phone) .tell strong {
+		--em: 4.65;
+		--sky: calc(var(--left) - var(--pad) - 12px);
+		font-size: min(42px, calc(var(--sky) / var(--em)));
+	}
+	:global(.track.phone) .tell strong.all {
+		--em: 5.3;
+	}
+	:global(.track.phone) .tell strong:lang(ko) {
+		--em: 5.9;
+		font-size: min(34px, calc(var(--sky) / var(--em)));
+	}
+	:global(.track.phone) .tell strong.all:lang(ko) {
+		--em: 6.6;
 	}
 	:global(.track.phone) .tell span {
 		max-width: calc(var(--left) - var(--pad) - 14px);
@@ -231,17 +217,11 @@
 	:global(.track.phone) .mild,
 	:global(.track.phone) .bitter,
 	:global(.track.phone) .now small,
-	:global(.track.phone) .tell small,
-	:global(.track.phone) .tell i {
+	:global(.track.phone) .each,
+	:global(.track.phone) .aside {
 		display: none;
 	}
 	:global(.track.phone) .now {
 		margin-top: -44px;
-	}
-	:global(.track.phone) .at span {
-		font-size: 15px;
-	}
-	:global(.track.phone) .at small {
-		font-size: 13px;
 	}
 </style>

@@ -10,7 +10,7 @@ import type { Copies } from './avenue.js';
 import { fallFrag, fallVert, skiesVert, SLATS, type Skies, type SkiesData, type SkiesState } from './skies.js';
 import { BEAT as NIGHT, EDGE, grainVert, hourAt, HOURS, MANY, newMornings, PIECE, PIECES, pieceVert, SAID, slabFrag, slabVert, STEPS, threadFrag, threadVert, type Lay, type MorningsState } from './mornings.js';
 import { linkFrag, linkVert, mindVert, NODES, SEGS, type MindData, type MindState } from './mind.js';
-import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, xAt, type City, type Net, type SkylineState } from './skyline.js';
+import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, WIRES, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { FINE, fineField, glowFrag, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { Post } from './post.js';
@@ -1130,6 +1130,7 @@ export class DotsGL {
 		if (t < DAY.first + 1.4) lines(6, net.lights, DOTS.light);
 		if (t > DAY.first - 0.2 && t < DAY.last + 0.6) lines(8, c.day.n, DOTS.fall, net.nodes - c.day.n);
 		if (t > DAY.shift) lines(7, net.flights, DOTS.flight);
+		if (t > DAY.shift - 0.6) lines(9, c.day.n * WIRES, DOTS.wire, net.nodes - c.day.n, [0]);
 		gl.bindVertexArray(null);
 	}
 

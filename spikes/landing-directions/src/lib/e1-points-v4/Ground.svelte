@@ -39,7 +39,7 @@
 			return;
 		}
 		fade(box, a);
-		const phone = kind === 'phone', warm = Math.round(coreAt(s.now)), n = Math.min(8, Math.max(4, Math.round(s.now - JULY)));
+		const phone = kind === 'phone', warm = Math.round(coreAt(s.now)), n = Math.min(8, Math.max(5, Math.round(s.now - JULY)));
 		if (core !== warm) core = warm;
 		if (later !== n) later = n;
 		if (Math.abs(month - s.now) > 0.02) month = s.now;
@@ -75,7 +75,8 @@
 			now: fade(at.now, come),
 			from: fade(at.from, side * clamp((x - half - ends[0] - 44) / 20)),
 			to: fade(at.to, side * clamp((ends[1] - x - half - 44) / 20)),
-			tell: fade(tell, smooth(7.1, 7.6, s.now))
+			// (once the rooms it speaks of are warm)
+			tell: fade(tell, smooth(8.7, 9.2, s.now))
 		};
 		return Object.entries(there).filter(([id, k]) => k > 0.02 && boxes[id]?.[2]).map(([id, k]) => ({ at: boxes[id], a: QUIET[id] * k * a, soft: id === 'now' ? 40 : phone ? 22 : id === 'tell' ? 64 : 30 }));
 	}
@@ -133,20 +134,6 @@
 </div>
 
 <style>
-	.at {
-		font-size: 16px;
-		line-height: 24px;
-		font-weight: 450;
-		font-variant-numeric: tabular-nums;
-	}
-	.at > * {
-		display: block;
-		width: max-content;
-	}
-	.at small {
-		font-size: 15px;
-		color: rgb(235 230 220 / 0.88);
-	}
 	.sun span,
 	.up span {
 		transform: translateY(-50%);
@@ -175,32 +162,11 @@
 		transform: translateX(-50%);
 	}
 	.track {
-		position: absolute;
 		height: 68px;
-		pointer-events: auto;
-		cursor: ew-resize;
-		touch-action: pan-y;
-		outline: none;
-		-webkit-tap-highlight-color: transparent;
 	}
 	.track i {
-		position: absolute;
 		left: 22px;
 		top: 34px;
-		width: 15px;
-		height: 15px;
-		margin: -7.5px;
-		border-radius: 50%;
-		background: #ffe3b8;
-		box-shadow:
-			0 0 0 4px rgb(var(--bg-rgb)),
-			0 0 0 5.5px rgb(224 176 116 / 0.75);
-		transform: translate3d(var(--at, 0), 0, 0);
-	}
-	.track:focus-visible i {
-		box-shadow:
-			0 0 0 4px rgb(var(--bg-rgb)),
-			0 0 0 7px var(--on-pic);
 	}
 	:global(.track.phone) .tell strong:lang(en) {
 		font-size: min(42px, 11vw);
@@ -212,15 +178,9 @@
 	:global(.track.phone) .up {
 		display: none;
 	}
-	:global(.track.phone) .at {
-		font-size: 14px;
-	}
 	:global(.track.phone) .now span,
 	:global(.track.phone) .end small {
 		margin-top: 18px;
-	}
-	:global(.track.phone) .at small {
-		font-size: 13px;
 	}
 	:global(.track.phone) .core span {
 		line-height: 18px;
