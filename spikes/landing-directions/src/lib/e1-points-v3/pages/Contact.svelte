@@ -132,7 +132,6 @@
 <style>
 	.opening .label {
 		margin-bottom: 18px;
-		color: var(--amber);
 	}
 	.opening .h-page {
 		font-size: clamp(38px, 4.8vw, 68px);
@@ -260,8 +259,13 @@
 		letter-spacing: -0.02em;
 		transition: color 0.2s;
 	}
-	.else a:hover strong {
+	.else a:active strong {
 		color: var(--amber);
+	}
+	@media (hover: hover) {
+		.else a:hover strong {
+			color: var(--amber);
+		}
 	}
 	.else span {
 		color: var(--ink-2);

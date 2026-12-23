@@ -144,13 +144,22 @@
 	a.title {
 		font-weight: 520;
 		text-decoration: underline;
-		text-decoration-color: var(--amber);
+		text-decoration-color: var(--ink-3);
 		text-decoration-thickness: 1px;
 		text-underline-offset: 0.22em;
-		transition: color 0.2s;
+		transition:
+			color 0.2s,
+			text-decoration-color 0.2s;
 	}
-	a.title:hover {
+	a.title:active {
 		color: var(--amber);
+		text-decoration-color: var(--amber);
+	}
+	@media (hover: hover) {
+		a.title:hover {
+			color: var(--amber);
+			text-decoration-color: var(--amber);
+		}
 	}
 	.about {
 		margin-top: 6px;
