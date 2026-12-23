@@ -962,8 +962,8 @@
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
 		}
 	}
-	/* and tall enough for the paragraph too */
-	@media (min-width: 680px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+	/* and tall enough for the paragraph too: a foldable opened is not, and its picture has that room instead */
+	@media (min-width: 680px) and (min-height: 901px) and (max-aspect-ratio: 1/1), (min-width: 680px) and (max-width: 900px) and (min-height: 901px) and (max-aspect-ratio: 7/5) {
 		.scroll {
 			--fb: 324px;
 		}
@@ -975,7 +975,7 @@
 			line-height: 1.55;
 		}
 	}
-	@media (min-width: 860px) and (min-height: 761px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 761px) and (max-aspect-ratio: 7/5) {
+	@media (min-width: 860px) and (min-height: 901px) and (max-aspect-ratio: 1/1), (min-width: 860px) and (max-width: 900px) and (min-height: 901px) and (max-aspect-ratio: 7/5) {
 		.scroll {
 			--fb: 292px;
 		}

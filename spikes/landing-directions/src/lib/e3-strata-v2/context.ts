@@ -26,9 +26,9 @@ export type Site = {
 	readonly trials: Partial<Record<SceneId, Trial>>;
 };
 
-/** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?geo=` renewables;
+/** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?ex=` exergy, `?geo=` renewables;
  *  scenes.ts `Trial`), read on the landing and on the areas' pages */
-const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', renew: 'geo' };
+const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', exergy: 'ex', renew: 'geo' };
 /** what the site's own links carry on: those, and how the shell is dressed (`?box=`, box.svelte.ts) */
 const KEYS = [...Object.values(TRIALS), 'box'];
 
@@ -60,9 +60,9 @@ export const addressOf = (lang: Lang, path = '') => address(`${ROOT}${lang === '
 export const withTrials = (lang: Lang, path: string, search: string) => {
 	const [, page, own = '', part = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(path)!;
 	const q = new URLSearchParams(own);
-	// (the same name twice in an address: the pages read the first, and so do the links)
-	const asked = new URLSearchParams(search);
-	for (const k of KEYS) if (asked.has(k)) q.set(k, asked.get(k)!);
+	// in the order the address has them, so that a link to the page that is open is its address letter for letter (the
+	// same name twice in an address: the pages read the first, and so do the links)
+	for (const [k, v] of new URLSearchParams(search)) if (KEYS.includes(k) && !q.has(k)) q.set(k, v);
 	return addressOf(lang, page) + query(q) + part;
 };
 
