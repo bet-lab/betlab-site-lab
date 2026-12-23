@@ -22,6 +22,7 @@
 	import { cn } from '#lib/utils.js';
 	import { commandOf } from '#lib/board-v2/model.js';
 	import { keyBelongsElsewhere } from '#lib/board-v4/keys.js';
+	import { LONGEST_FIND } from '#lib/board-v6/facets.js';
 	import { ask, entryOf, finds } from '#lib/board-v6/find.js';
 	import { titleOf as titleOnBoard } from '#lib/board/families.js';
 	import { elementById, project, studies, studyBySlug } from '#lib/board/studies.js';
@@ -385,7 +386,7 @@
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<div class="relative mb-2">
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input bind:ref={findEl} bind:value={find} type="search" aria-label="시안 찾기" aria-keyshortcuts="/" placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
+					<Input bind:ref={findEl} bind:value={find} type="search" maxlength={LONGEST_FIND} aria-label="시안 찾기" aria-keyshortcuts="/" placeholder="시안 찾기 (이름·제목·서체)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				{#if !shownRail.length}
 					<p class="px-1.5 py-2 text-[13px] text-muted-foreground">맞는 시안이 없습니다.</p>
@@ -479,7 +480,7 @@
 									</button>
 								{/each}
 							</div>
-							<div class="relative h-4 border-t text-[11px] text-muted-foreground tabular-nums">
+							<div class="relative h-4 border-t text-xs text-muted-foreground tabular-nums">
 								{#each Array(Math.floor(tl.end) + 1) as _, k (k)}
 									<span class="absolute top-0.5 -translate-x-1/2" style:left="{(k / tl.end) * 100}%">{k}</span>
 								{/each}
@@ -620,7 +621,7 @@
 			<nav class="w-60 shrink-0 overflow-y-auto border-r bg-muted/40 p-2 max-[900px]:w-auto max-[900px]:border-r-0 max-[900px]:border-b">
 				<div class="relative mb-2">
 					<Search class="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
-					<Input bind:ref={termEl} bind:value={q} type="search" aria-label="용어 찾기" aria-keyshortcuts="/" placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
+					<Input bind:ref={termEl} bind:value={q} type="search" maxlength={LONGEST_FIND} aria-label="용어 찾기" aria-keyshortcuts="/" placeholder="용어 찾기 (한글·영어)" class="h-8 bg-background pl-7 text-[13px]" />
 				</div>
 				<div class="mb-2 flex items-center gap-2 px-1.5">
 					<Checkbox id="terms-used-only" bind:checked={usedOnly} />

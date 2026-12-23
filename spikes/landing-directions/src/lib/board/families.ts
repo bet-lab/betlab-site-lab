@@ -83,12 +83,14 @@ export function standing(families: Family[], ok: (v: Version) => boolean): Famil
 	return inOrder(families.map((f) => ({ ...f, versions: f.versions.filter(ok) })).filter((f) => f.versions.length));
 }
 
-/** The days a round's versions were made on: "12월 10일", "12월 10–18일", "12월 30일 – 1월 2일". */
-export function daysOf(versions: Version[]): string {
+/** The days a round's versions were made on: "12월 10일", "12월 10–18일", "12월 30일 – 1월 2일" (where there is little room, "12/30–1/2"). */
+export function daysOf(versions: Version[], close = false): string {
 	const days = versions.map((v) => v.made).filter(Boolean).sort();
 	const [a, b] = [days[0], days.at(-1)];
 	if (!a || !b || a === b) return dayKo(a ?? '');
-	return a.slice(0, 7) === b.slice(0, 7) ? `${dayKo(a).slice(0, -1)}–${Number(b.slice(8))}일` : `${dayKo(a)} – ${dayKo(b)}`;
+	if (a.slice(0, 7) === b.slice(0, 7)) return `${dayKo(a).slice(0, -1)}–${Number(b.slice(8))}일`;
+	const day = (d: string) => (close ? `${Number(d.slice(5, 7))}/${Number(d.slice(8))}` : dayKo(d));
+	return [a, b].map(day).join(close ? '–' : ' – ');
 }
 
 /**

@@ -128,7 +128,7 @@
 	</span>
 	<span
 		aria-hidden="true"
-		class="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1 text-[11px] leading-4 font-medium text-white tabular-nums">{el.handle}</span
+		class="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1 text-xs leading-4 font-medium whitespace-nowrap text-white tabular-nums">{el.handle}</span
 	>
 	{#if item.note?.trim()}
 		<span aria-hidden="true" class="absolute right-1 bottom-1 grid size-4 place-items-center rounded-sm bg-background/90 text-foreground"

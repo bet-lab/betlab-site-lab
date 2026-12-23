@@ -1,5 +1,6 @@
 // The board as Markdown a person (or the assistant in chat) can read: buckets with handles,
 // notes, requests and the taste verdicts.
+import { saidOf } from './families.js';
 import { boardElements, handleForId, project, studies } from './studies.js';
 import { bucketKo, buckets, requestKo, unsortedKo, type BoardState, type ItemState } from './types.js';
 import { localStamp } from './when.js';
@@ -52,7 +53,7 @@ export function boardMarkdown(state: BoardState, item: (id: string) => ItemState
 		'시안',
 		studies,
 		(s) => s.slug,
-		(s) => [s.label.replace(/\s+/g, ''), s.nameKo]
+		(s) => [s.label.replace(/\s+/g, ''), saidOf(project, s.slug)]
 	);
 	section(
 		'요소',

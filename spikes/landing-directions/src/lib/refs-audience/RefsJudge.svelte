@@ -313,6 +313,8 @@
 	}
 
 	function onListKey(e: KeyboardEvent) {
+		// (with Alt or Command it is the browser's: back, forward, an end of the page)
+		if (e.altKey || e.ctrlKey || e.metaKey) return;
 		const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
 		if (!d) return;
 		const nav = e.currentTarget as HTMLElement;
@@ -327,6 +329,7 @@
 
 	/** Left and right on the strip under the stage show the previous or the next still. */
 	function onStripKey(e: KeyboardEvent) {
+		if (e.altKey || e.ctrlKey || e.metaKey) return;
 		const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
 		if (!d) return;
 		// (at either end too: the page would go on to another site)

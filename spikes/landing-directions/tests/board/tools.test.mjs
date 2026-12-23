@@ -64,6 +64,15 @@ test('찾기: a word with a particle on it, also one of a single letter, and not
 		assert.ok(!found(q, text), `${q}: ${text}`);
 });
 
+test('days: those a round was made on, and in few letters over two months', async () => {
+	const [{ daysOf }] = await loadTogether('src/lib/board/families.ts');
+	const of = (...made) => [false, true].map((close) => daysOf(made.map((made) => ({ made })), close));
+	assert.deepEqual(of('2026-12-10'), ['12월 10일', '12월 10일']);
+	assert.deepEqual(of('2026-12-18', '2026-12-10'), ['12월 10–18일', '12월 10–18일']);
+	assert.deepEqual(of('2026-12-28', '2027-01-03'), ['12월 28일 – 1월 3일', '12/28–1/3']);
+	assert.deepEqual(of(), ['', '']);
+});
+
 test('scenes: each at the place the board gives it, from the top of the page down, and the one there', async () => {
 	const [boards, { refLength }, { ownScenes, sceneAt, scenesOf, scenesOfAnother }, ...projects] = await loadTogether(
 		'src/lib/board/studies.ts',

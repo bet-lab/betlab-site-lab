@@ -1,5 +1,6 @@
 // The facet registry (from board v3). The filter UI, live counts, grouping and the address are all
 // generated from it (board-v6/facets.ts); adding a facet (or an option) here needs no UI code.
+import { saidOf } from '../board/families.js';
 import { thumbOf, type BoardEl, type BoardProject } from '../board/studies.js';
 import { deviceKo, roleKo, type ItemState } from '../board/types.js';
 import { ROOT } from '../board-v2/model.js';
@@ -81,7 +82,8 @@ export function facetsFor(p: BoardProject, bucket: Facet): Facet[] {
 			title: '시안',
 			place: 'group',
 			look: 'text',
-			options: studies.map((s) => ({ id: s.slug, title: s.label, what: s.nameKo })),
+			// (asked for as it is drawn: the names come with the board, after this)
+			options: studies.map((s) => ({ id: s.slug, title: s.label, get what() { return saidOf(p, s.slug); } })),
 			of: (e) => [e.study],
 			groupable: true
 		},

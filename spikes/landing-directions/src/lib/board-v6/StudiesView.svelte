@@ -163,7 +163,7 @@
 	});
 	const picture = $derived(cols ? Math.min(LARGEST, (width - GAP * (cols - 1)) / cols) : 0);
 	const firstOfRound = $derived(families.map((f, i) => f.round !== families[i - 1]?.round));
-	const roundDays = $derived(new Map([...new Set(versions.map((v) => v.round))].map((r) => [r, daysOf(versions.filter((v) => v.round === r))])));
+	const roundDays = $derived(new Map([...new Set(versions.map((v) => v.round))].map((r) => [r, daysOf(versions.filter((v) => v.round === r), picture < 160)])));
 
 	/** No room for the panel beside the grid (the class below says the same width): it comes over it when a study is pressed. */
 	let room = $state(0);
@@ -357,7 +357,7 @@
 		<div class="min-w-0 px-4 pb-4 max-md:px-3">
 			<div class="flex min-h-10 items-center gap-x-4">
 				{#if searching}
-					<FindField bind:q bind:el={searchEl} label="시안 찾기" class="flex-1" onleave={() => (searchOpen = false)} onclose={closeFind} />
+					<FindField bind:q bind:el={searchEl} bind:open={searchOpen} label="시안 찾기" class="flex-1" onclose={closeFind} />
 				{:else}
 					<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 text-[13px]" role="group" aria-label="분류로 보기">
 						{#each kinds as k (k.id)}
@@ -405,7 +405,7 @@
 					{@const b = bucketOf(v)}
 					{@const same = !firstOfRound[i + 1] && i + 1 < families.length && (i + 1) % (cols || 1) !== 0}
 					<li class="group/cell min-w-0" data-study-card={v.slug} data-family={f.key}>
-						<div class="mb-1 flex h-4 items-center gap-1.5 text-[11px] leading-none whitespace-nowrap tabular-nums" aria-hidden={!firstOfRound[i]}>
+						<div class="mb-1 flex h-4 items-center gap-1.5 text-xs leading-none whitespace-nowrap" aria-hidden={!firstOfRound[i]} data-round>
 							{#if firstOfRound[i]}<b class="font-semibold">{f.round}차</b><span class="text-muted-foreground">{roundDays.get(f.round)}</span>
 							{:else if i % (cols || 1) === 0}<span class="text-muted-foreground">{f.round}차</span>{/if}
 							<span class="h-px flex-1 bg-foreground/15" style={same ? `margin-right: -${GAP}px` : undefined}></span>
@@ -444,7 +444,7 @@
 										>{#if own && corner[own] && x.slug !== v.slug}<span class={cn('mr-[3px] inline-block size-2', corner[own])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</button
 									>
 								{/each}
-								{#if v.round !== f.round}<span class="ml-auto text-[11px] text-muted-foreground">{v.round}차</span>{/if}
+								{#if v.round !== f.round}<span class="ml-auto text-muted-foreground">{v.round}차</span>{/if}
 							</div>
 							<p class="line-clamp-2 text-xs leading-[15px] text-balance text-muted-foreground" title={f.title}>{whole(f.title)}</p>
 						</div>

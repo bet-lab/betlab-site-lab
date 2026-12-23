@@ -2,6 +2,7 @@
 // its study's bucket (the "inherited" bucket). Filtering, live counts, grouping, sorting and the
 // address are generated from `facets` here, as in v3. The facets are the project's (its style families,
 // themes and studies): they are made again when a board of another project starts (useBoard).
+import { titleOf } from '../board/families.js';
 import type { BoardStore } from '../board/store.svelte.js';
 import { boardElements, project, studyBySlug, type BoardEl, type BoardProject } from '../board/studies.js';
 import { bucketKo, buckets, unsortedKo, type Bucket, type ItemState } from '../board/types.js';
@@ -83,7 +84,7 @@ function entryFor(e: BoardEl): Entry {
 		const st = studyBySlug.get(e.study);
 		const named = ['style', 'theme', 'use', 'device'].flatMap((id) => facetById.get(id)?.of(e, {}).map((o) => optionOf(id, o)?.title ?? '') ?? []);
 		entry = entryOf({
-			text: [e.handle, e.title, e.what, e.study, st?.nameKo ?? ''].join('\n'),
+			text: [e.handle, e.title, e.what, e.study, titleOf(project, e.study), st?.nameKo ?? ''].join('\n'),
 			names: [st?.label ?? '', ...named].filter(Boolean)
 		});
 		entries.set(e, entry);

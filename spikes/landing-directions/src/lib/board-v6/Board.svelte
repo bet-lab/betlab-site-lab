@@ -1351,7 +1351,7 @@
 					{@render viewToggle()}
 					{#if phone}
 						{#if searching}
-							<FindField bind:q bind:el={searchEl} label="요소 찾기" class="flex-1" onleave={() => (searchOpen = false)} onclose={closeFind} />
+							<FindField bind:q bind:el={searchEl} bind:open={searchOpen} label="요소 찾기" class="flex-1" onclose={closeFind} />
 						{:else}
 							<Tooltip.Root>
 								<Tooltip.Trigger>

@@ -545,6 +545,8 @@
 	});
 
 	function onListKey(e: KeyboardEvent) {
+		// (with Alt or Command it is the browser's: back, forward, an end of the page)
+		if (e.altKey || e.ctrlKey || e.metaKey) return;
 		const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
 		if (!d) return;
 		const nav = e.currentTarget as HTMLElement;

@@ -166,7 +166,8 @@
 			><Play />{study?.label.replace(/\s+/g, '')} 전체 재생<span class="ml-auto text-xs text-muted-foreground">처음부터 끝까지</span></Button
 		>
 	{:else if els.length}
-		<div class="grid grid-cols-6 gap-1">
+		<!-- (four in a row: the longest number, “M1v2-10”, is 62px wide) -->
+		<div class="grid grid-cols-4 gap-1">
 			{#each els.slice(0, 12) as e (e.id)}
 				<Tile
 					el={e}
@@ -182,16 +183,16 @@
 		{#if els.length > 12}<p class="text-xs text-muted-foreground">+{els.length - 12}개 더</p>{/if}
 		<div class="grid grid-cols-2 gap-1.5" role="group" aria-label="{els.length}개 분류">
 			{#each buckets as b, i (b)}
-				<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" aria-keyshortcuts={String(i + 1)} onclick={() => bulkBucket(b)}
+				<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" aria-keyshortcuts={String(i + 1)} onkeydown={onePress} onclick={() => bulkBucket(b)}
 					><Kbd>{i + 1}</Kbd>모두 {bucketKo[b]}</Button
 				>
 			{/each}
 		</div>
 		<div class="grid grid-cols-2 gap-1.5">
-			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => bulkLike(1)}><ThumbsUp />모두 좋아요</Button>
-			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => bulkLike(-1)}><ThumbsDown />모두 싫어요</Button>
-			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={() => bulkLike(0)}><Kbd>0</Kbd>평가 지우기</Button>
-			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onclick={bulkBasket}
+			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onkeydown={onePress} onclick={() => bulkLike(1)}><ThumbsUp />모두 좋아요</Button>
+			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onkeydown={onePress} onclick={() => bulkLike(-1)}><ThumbsDown />모두 싫어요</Button>
+			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onkeydown={onePress} onclick={() => bulkLike(0)}><Kbd>0</Kbd>평가 지우기</Button>
+			<Button variant="outline" size="sm" class="h-8 justify-start text-[13px]" onkeydown={onePress} onclick={bulkBasket}
 				><Send />{allInBasket ? '요청에서 빼기' : '요청에 담기'}</Button
 			>
 		</div>
