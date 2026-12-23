@@ -405,7 +405,7 @@
 		scale: 1 0;
 	}
 	.count {
-		font-size: clamp(14px, calc(18px * var(--k)), 20px);
+		font-size: clamp(12.5px, calc(18px * var(--k)), 20px);
 		line-height: 1.2;
 		font-weight: 480;
 		white-space: nowrap;
