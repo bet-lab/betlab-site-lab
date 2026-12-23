@@ -113,22 +113,34 @@
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 		calm = reduce.matches;
 		let raf = 0;
-		/** px of scrolling the stage takes, when last measured */
+		/** the line of the page the reader is at, and how far down the window it stands: the smallest thing a third of the way down */
+		const lineAt = () => {
+			const all = [0.5, 0.25, 0.75].flatMap((x) => document.elementFromPoint(innerWidth * x, innerHeight / 3) ?? []);
+			const [line] = all.map((el) => ({ el, box: el.getBoundingClientRect() })).sort((a, b) => a.box.height - b.box.height);
+			return line && { el: line.el, y: line.box.top };
+		};
+		// when last measured: px of scrolling the stage takes; how much of the stage has then gone up (0–1); and, once it
+		// is all gone, the reader's line
 		let room = 0;
+		let gone = 0;
+		let line: ReturnType<typeof lineAt>;
 		const measure = () => {
 			raf = 0;
 			const r = node.getBoundingClientRect();
 			let top = r.top;
 			const now = Math.max(0, r.height - (pin?.clientHeight ?? innerHeight));
 			// in a window of another height (a phone folded, opened or turned) the stage takes more scrolling or less:
-			// the reader stays where they were in it, or as far below it, and not half-way into another scene
+			// the reader stays where they were in it, or at the line they were at below it, and not half-way into another scene
 			if (room && now && Math.abs(now - room) > 0.5 && top < 0) {
-				scrollBy({ top: top + (up > 0 ? now + up : (s / END) * now), behavior: 'instant' });
+				const by = line?.el.isConnected ? line.el.getBoundingClientRect().top - line.y : top + (s / END) * now + gone * (r.height - now);
+				scrollBy({ top: by, behavior: 'instant' });
 				top = node.getBoundingClientRect().top;
 			}
 			room = now;
 			s = room > 0 ? clamp(-top / room) * END : 0;
 			up = Math.max(0, -top - room);
+			gone = clamp(up / Math.max(1, r.height - now));
+			line = gone === 1 ? lineAt() : undefined;
 		};
 		const onScroll = () => {
 			if (!raf) raf = requestAnimationFrame(measure);

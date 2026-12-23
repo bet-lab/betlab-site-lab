@@ -10,7 +10,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import { addressOf, onlyTrials, read, setSite, startFrom, trialsOf } from './context.js';
+	import { read, setSite, startFrom, trialsOf, withTrials } from './context.js';
 	import { t } from '#lib/site/copy.js';
 	import Header from './Header.svelte';
 	import Footer from './Footer.svelte';
@@ -89,8 +89,8 @@
 		get trials() {
 			return trials;
 		},
-		to: (path = '') => addressOf(at.lang, path),
-		toArea: (slug) => addressOf(at.lang, `research/${slug}/`) + onlyTrials(search)
+		to: (path = '') => withTrials(at.lang, path, search),
+		toArea: (slug) => withTrials(at.lang, `research/${slug}/`, search)
 	});
 </script>
 

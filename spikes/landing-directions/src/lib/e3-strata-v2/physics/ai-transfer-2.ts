@@ -20,6 +20,7 @@ import type { FrameId, MakePainter, View } from '../scenes.js';
 import { claimAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
+import { watch } from './sight.js';
 
 /** a room's window, photograph px (x0, y0, x1, y1), its place along the front (0 left … 1 right) and its floor (0 the ground) */
 type Room = { r: readonly [number, number, number, number]; x: number; f: number };
@@ -299,6 +300,7 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 	let late = latesIn(g, 0, 0, g.w);
 	let view: View | undefined;
 	let clock = CLOCKS.get(ctx.canvas) ?? 0;
+	const eye = watch(ctx.canvas);
 	const again = () => draw(clock % CYCLE);
 	const plate = makePlate(frame, 'ai-transfer-2', 'lit', active, again);
 	const photo = stagePhoto(ctx.canvas, frame, 'ai-transfer-2', active, again);
@@ -405,14 +407,17 @@ export const makeAITransfer2: MakePainter = ({ front: ctx, frame }) => {
 			plate.want(v, scaleOf(ctx.canvas, v));
 			draw(clock % CYCLE);
 		},
-		frame(_t, dt) {
+		frame(now, dt) {
 			if (!view) return;
-			clock += dt;
+			// a round begins when the picture is seen, not behind another scene
+			const at = eye.step(now, dt);
+			if (at !== 'on') clock = 0;
+			if (at !== 'away') clock += dt;
 			CLOCKS.set(ctx.canvas, clock);
 			draw(clock % CYCLE);
 		},
 		still() {
-			// the next such moment, never an earlier one, and the cycle goes on from it when the motion comes back
+			// the next such moment, never an earlier one
 			const mark = Math.floor(clock / CYCLE) * CYCLE + STILL_T;
 			clock = clock <= mark + 1e-6 ? mark : mark + CYCLE;
 			CLOCKS.set(ctx.canvas, clock);

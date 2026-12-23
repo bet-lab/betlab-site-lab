@@ -24,6 +24,7 @@ import { claimAI, leaveAI, ownsAI } from './ai-owner.js';
 import { makePlate, scaleOf, stagePhoto } from './ai-plate.js';
 import { clamp, ease } from './depth-cam.js';
 import { lay, layLit, light, rolesOf, type Lit, type Sheet } from './lit-cells.js';
+import { watch } from './sight.js';
 
 const STEM = 'renew-year';
 
@@ -105,12 +106,8 @@ const DAWN = 0.6;
 const TURNED = 0.35;
 /** the still (reduced motion): whole winter, the warmth come to every room */
 const STILL_T = 7.2;
-/** out of sight for so long, the year begins again when the picture is next seen */
-const GAP = 1;
 /** the year waits so long for the pictures of the pipes, s, and goes on without them */
 const PATIENCE = 2.5;
-/** where the picture is looked for (is it this scene that is seen, or another over it?) */
-const SIGHT = [[0.5, 0.6], [0.2, 0.4], [0.8, 0.4], [0.2, 0.85], [0.8, 0.85], [0.5, 0.1], [0.5, 0.97]] as const;
 
 // ── the water
 
@@ -252,7 +249,7 @@ const makeLayer = (steps: (v: View) => Generator<void, boolean>, clear: () => vo
 };
 
 /** the year goes on where it was when the stage makes a new painter on the same canvas (another language, a turn of the screen) */
-const YEARS = new WeakMap<HTMLCanvasElement, { t: number; run: number; last: number; away: number }>();
+const YEARS = new WeakMap<HTMLCanvasElement, { t: number; run: number }>();
 
 /** how far the front is on its way, 0–1, when so much of its time is gone */
 const pace = (x: number, d: 0 | 1) => {
@@ -269,8 +266,9 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 	const canvas = ctx.canvas;
 	const me = claimAI(canvas);
 	const active = () => ownsAI(canvas, me);
-	const year = YEARS.get(canvas) ?? { t: 0, run: 0, last: -1, away: Infinity };
+	const year = YEARS.get(canvas) ?? { t: 0, run: 0 };
 	YEARS.set(canvas, year);
+	const eye = watch(canvas);
 	let view: View | undefined;
 	let dpr = 1;
 	/** the picture stands still: nothing draws it again by itself */
@@ -317,7 +315,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 	let known = false;
 	/** made anew over a picture that is being looked at (the screen turned): for so long, s, what comes in is simply
 	 *  there, without coming up again */
-	let turned = year.run > 0 && year.away === 0 ? TURNED : 0;
+	let turned = year.run > 0 && eye.seen() ? TURNED : 0;
 	/** a step has been taken in this frame, towards a layer that has yet to be seen */
 	let stepped = false;
 	const mayStep = () => !stepped && (stepped = true);
@@ -759,21 +757,6 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 		draw();
 	};
 
-	/** whether this picture is what is seen, or another scene lies over it */
-	const inView = () => {
-		if (typeof document === 'undefined') return true;
-		if (!canvas.isConnected) return false;
-		const holder = canvas.closest('.frame') ?? canvas.closest('.stage');
-		if (!holder) return false;
-		const r = canvas.getBoundingClientRect();
-		return SIGHT.some(([u, w]) => {
-			const [x, y] = [r.left + u * r.width, r.top + w * r.height];
-			if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
-			const at = document.elementFromPoint(x, y);
-			return !!at && holder.contains(at);
-		});
-	};
-
 	/** a still drawn before the readings' face has come in is drawn again in it */
 	const faces = () => {
 		if (typeof document === 'undefined') return;
@@ -803,7 +786,7 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 			for (const p of [when, flow]) p.want(v, 0);
 			// out of sight (another scene over it, or scrolled past) it waits: it is laid again, a step to a frame, when it
 			// is next on its way
-			if (!resting && !inView()) {
+			if (!resting && !eye.seen()) {
 				outdoors.drop();
 				plumbing.drop();
 				known = false;
@@ -815,21 +798,14 @@ export const makeRenewYear: MakePainter = ({ front: ctx, back, frame, lang: firs
 		frame(now, dt) {
 			if (!view) return;
 			resting = false;
-			// the scene runs a little before it shows, and another can lie over it: the year begins when the picture is
-			// seen, and begins again when it has been out of sight for a while
-			if (year.last >= 0 && now - year.last > GAP) year.away = Infinity;
-			year.last = now;
-			if (inView()) {
-				if (year.away > GAP) year.t = 0;
-				year.away = 0;
-			} else year.away += dt;
+			const at = eye.step(now, dt);
+			if (at !== 'on') year.t = 0;
 			if (outdoors.there) dawn = Math.min(1, dawn + dt / DAWN);
 			if (plumbing.there) glow = Math.min(1, glow + dt / 0.6);
 			else if (outdoors.there) waited += dt;
 			turned = Math.max(0, turned - dt);
-			if (year.away > GAP) year.t = 0;
-			// and it waits for its pictures
-			else if (outdoors.there && (plumbing.there || waited > PATIENCE)) year.t = (year.t + dt) % CYCLE;
+			// the year waits for its pictures
+			if (at !== 'away' && outdoors.there && (plumbing.there || waited > PATIENCE)) year.t = (year.t + dt) % CYCLE;
 			year.run += dt;
 			draw();
 		},
