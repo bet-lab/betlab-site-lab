@@ -46,6 +46,8 @@
 		 *  which the hairline does not cross (it may pass under a short last line). */
 		let words: Rect | null = null;
 		let lines: Rect[] = [];
+		/** The picture's point of interest in a frame of this shape (FilmScene). */
+		const focusOf = (w: number, h: number) => scenes[scene].focusIn?.(Math.min(1, w / h / (16 / 9))) ?? scenes[scene].focus;
 		const zoomOf = () => (pic ? parseFloat(getComputedStyle(pic).scale) || 1 : 1);
 		const linesOf = (root: Element | null, hb: DOMRect): Rect[] => {
 			if (!root) return [];
@@ -98,7 +100,7 @@
 				{
 					w,
 					h,
-					focus: scenes[scene].focus,
+					focus: focusOf(w, h),
 					// the zoom halfway through the frame's passage: the panel does not move with the scroll
 					zoom: 1.0175,
 					head,
@@ -125,7 +127,7 @@
 			if (!spot.at) return void (lead = null);
 			const w = host.clientWidth;
 			const h = host.clientHeight;
-			const a = onFrame(scenes[scene].focus, w, h, zoomOf())(spot.at[0], spot.at[1]);
+			const a = onFrame(focusOf(w, h), w, h, zoomOf())(spot.at[0], spot.at[1]);
 			const rel: [number, number] = [a[0] - at.x, a[1] - at.y];
 			// none where the place read is out of the frame now, or the panel has had to stand over it
 			if (a[0] < 0 || a[0] > w || a[1] < 0 || a[1] > h) return void (lead = null);

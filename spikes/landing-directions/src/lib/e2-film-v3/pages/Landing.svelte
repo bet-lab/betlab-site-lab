@@ -18,7 +18,7 @@
 	import FilmScene from '../film/FilmScene.svelte';
 	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
-	import { inkOf, shadeOf } from '../film/index.js';
+	import { highOf, inkOf, shadeOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
 	import Held from '../Held.svelte';
 	import { nameParts, openTitleKo } from '../lines.js';
@@ -35,6 +35,11 @@
 	const shadeFor = (id: SceneId) => {
 		void site.search;
 		return shadeOf(id);
+	};
+	/** whether an area's words stand in its frame's sky (Scene.high) */
+	const highFor = (id: SceneId) => {
+		void site.search;
+		return highOf(id);
 	};
 	const lang = $derived(site.lang);
 	/** How the panel stands (?panel=, panel.svelte.ts): on the words' line as made, or off it. */
@@ -216,6 +221,7 @@
 				class="scene"
 				class:first={k === 0}
 				class:told={!!r}
+				class:high={k > 0 && highFor(f.id)}
 				class:banded={stand === 'c' && !!r?.rows.length}
 				style:clip-path={!upright && k && a.wipe < 1 ? `inset(${((1 - a.wipe) * 100).toFixed(2)}% 0 0 0)` : undefined}
 				style:translate={upright && k && a.wipe < 1 ? `0 ${((1 - a.wipe) * 100).toFixed(2)}%` : undefined}
@@ -310,7 +316,7 @@
 						</div>
 					{:else}
 						{#key `${way} ${f.id} ${k === 0 ? version : ''}`}
-							<Placed scene={f.id} reading={r} ink={inkFor(f.id)} how={way === 'f' ? 'corner' : 'pointer'} high={k === 0} fade={a.words} />
+							<Placed scene={f.id} reading={r} ink={inkFor(f.id)} how={way === 'f' ? 'corner' : 'pointer'} high={k === 0 || highFor(f.id)} fade={a.words} />
 						{/key}
 					{/if}
 				{/if}
@@ -775,6 +781,43 @@
 		:global(:root[data-e2-tone] .e2v3) .scene .shade,
 		:global(:root[data-e2-tone] .e2v3) .scene.first .shade {
 			background: none;
+		}
+	}
+
+	/* An area whose words stand in its frame's sky (Scene.high): they hang under the head line as the opening's do, the
+	   panel keeps the corner at the foot, and the shade goes with the words, so what the frame shows on the ground is
+	   left clear. On a window held upright the words stand under the frame, as every area's do. */
+	@media not ((max-width: 900px) and (orientation: portrait)) {
+		.scene.high .low {
+			top: clamp(100px, 15.5vh, 176px);
+			align-items: stretch;
+			pointer-events: none;
+		}
+		.high .low > * {
+			pointer-events: auto;
+		}
+		.high .words {
+			align-self: flex-start;
+		}
+		.high .about {
+			color: rgb(255 255 255 / 0.94);
+		}
+		.high .panel:not(.band, .line) {
+			align-self: flex-end;
+		}
+		.scene.high .shade,
+		:global(:root[data-e2-tone] .e2v3) .scene.high .shade {
+			background:
+				radial-gradient(ellipse 80% 58% at 6% 16%, rgb(11 15 19 / 0.52), rgb(11 15 19 / 0.45) 42%, rgb(11 15 19 / 0.18) 76%, rgb(11 15 19 / 0)),
+				radial-gradient(ellipse 44% 46% at 100% 100%, rgb(11 15 19 / 0.8), rgb(11 15 19 / 0.52) 46%, rgb(11 15 19 / 0)),
+				linear-gradient(to bottom, rgb(11 15 19 / 0.5), rgb(11 15 19 / 0.34) 12%, rgb(11 15 19 / 0) 44%);
+		}
+	}
+
+	/* (held upright and wide, it takes the height its words and its low panel leave) */
+	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
+		.high .pic {
+			flex-grow: 1;
 		}
 	}
 

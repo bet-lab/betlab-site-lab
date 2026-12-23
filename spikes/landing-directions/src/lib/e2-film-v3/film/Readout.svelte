@@ -65,7 +65,7 @@
 			? reading.rows.map((_, i) => (i === (chart.keyRow ?? 0) ? 'white' : ''))
 			: (chart.kind === 'profile' || chart.kind === 'wall') && chart.keys
 				? chart.keys
-				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'], skins: [] } as const)[chart.kind] as readonly string[]
+				: ({ bars: ['now', 'ink'], forecast: ['plain', 'ink'], fall: ['plain', 'ink'], pair: ['ink', 'fill'], band: ['ink', ''], odds: ['', 'ink'], scale: ['zone', ''], profile: ['grad', 'dash', 'fill'], wall: ['grad', 'plain', 'fill'], skins: [], day: ['plain', 'ink', ''] } as const)[chart.kind] as readonly string[]
 	);
 	/** A cut through a double skin (`wall`): the temperature upward, as tall as a profile; the outer skin, and
 	 *  the inner skin's two panes, across it. */
@@ -186,7 +186,7 @@
 			{/if}
 		</svg>
 	{:else}
-	<svg viewBox="0 0 {W} {chart.kind === 'profile' || chart.kind === 'wall' ? HP + 13 : H}" aria-hidden="true">
+	<svg viewBox="0 0 {W} {chart.kind === 'profile' || chart.kind === 'wall' ? HP + 13 : chart.kind === 'day' && !(strip && short) ? H + 15 : H}" aria-hidden="true">
 		{#if chart.kind === 'wall'}
 			{@const s = ty(chart.street)}
 			{@const lo = ty(Math.min(...chart.gaps))}
@@ -225,6 +225,21 @@
 			<text class="end" x="0" y={py(0, n) + 4}>{chart.ends[0]}</text>
 			<text class="end" x={b} y={HP + 11} text-anchor="middle">{chart.marks[0]}</text>
 			<text class="end" x={px(chart.to)} y={HP + 11} text-anchor="middle">{chart.marks[1]}</text>
+		{:else if chart.kind === 'day'}
+			{@const g = y(chart.ground)}
+			{@const n = chart.air.length - 1}
+			{@const k = Math.min(Math.floor(chart.now * n), n - 1)}
+			{@const v = chart.air[k] + (chart.air[k + 1] - chart.air[k]) * (chart.now * n - k)}
+			<!-- what the air is short of the ground -->
+			<path class="fill" d={area(chart.air.map(() => chart.ground), chart.air.map((a) => Math.min(a, chart.ground)))} />
+			<line class="inkline" x1="0" x2={W} y1={g} y2={g} />
+			<path class="plain" d={path(chart.air)} />
+			<!-- now: how far the air stands from the ground -->
+			<line class="now" x1={chart.now * W} x2={chart.now * W} y1={g} y2={y(v)} />
+			<circle class="at" cx={chart.now * W} cy={y(v)} r={strip && short ? 6.5 : 3.4} />
+			<text class="end" x={W * 0.72} y={g - 6} text-anchor="middle">{chart.names[1]}</text>
+			<text class="end" x={W * 0.5} y={y(chart.air[Math.round(n * 0.5)]) + 13} text-anchor="end">{chart.names[0]}</text>
+			{#each chart.words as w (w.word)}<text class="end" x={w.at * W} y={H + 12} text-anchor="middle">{w.word}</text>{/each}
 		{:else if chart.kind === 'bars'}
 			{@const n = chart.bars.length}
 			{#each chart.bars as b, i (i)}
@@ -263,7 +278,7 @@
 {/snippet}
 
 {#snippet values()}
-	<dl class:cols>
+	<dl class:cols class:heard={chart.kind === 'day' && !chart.shown}>
 		{#each reading.rows as [name, value], i (name)}
 			<div>
 				<dt>{#if keys[i]}<i class={keys[i]}></i>{/if}{say(name)}</dt>
@@ -289,6 +304,7 @@
 	class:short
 	class:unlined={strip && ['profile', 'wall', 'skins', 'odds', 'band'].includes(chart.kind)}
 	class:even={reading.even}
+	class:day={chart.kind === 'day'}
 	class:shown={fold && shown}
 	style:--tone={ink} style:--cold={scaled ? scaled[0] : null} style:--warm={scaled ? scaled[scaled.length - 1] : null} aria-label={reading.title}>
 	{#if fold}
@@ -389,6 +405,15 @@
 		stroke: #fff;
 		stroke-width: 1.6;
 		vector-effect: non-scaling-stroke;
+	}
+	.now {
+		stroke: #fff;
+		stroke-width: 1.2;
+	}
+	.at {
+		fill: #fff;
+		stroke: #0d1216;
+		stroke-width: 0.8;
 	}
 	.rule {
 		stroke: rgb(255 255 255 / 0.32);
@@ -851,6 +876,34 @@
 	}
 	:global(:root[data-e2-panel='r']) .strip.short dl {
 		justify-self: end;
+	}
+	/* (a day: a window held upright that is wide has room for its chart beside its title, and leaves the height to the frame;
+	   one too short for the chart keeps the title alone, a line of the page rather than a box round it) */
+	@media (min-width: 600px) and (max-width: 900px) and (orientation: portrait) {
+		.readout.day:not(.fold) {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) 340px;
+			align-items: center;
+			column-gap: 32px;
+		}
+	}
+	@media (max-width: 900px) and (orientation: portrait) and (max-height: 720px) {
+		.readout.day:not(.fold, .strip),
+		:global(:root[data-e2-panel]) .readout.day:not(.fold, .strip) {
+			padding: 0;
+			border: 0;
+			background: none;
+			-webkit-backdrop-filter: none;
+			backdrop-filter: none;
+		}
+	}
+	/* (a day's line: what the frame shows lies along its foot at the left, so the line is as short as its words and its
+	   chart, and stands at the right) */
+	.strip.short.day,
+	:global(:root[data-e2-panel='r']) .strip.short.day {
+		width: fit-content;
+		margin-left: auto;
+		grid-template-columns: auto auto;
 	}
 	:global(:root[data-e2-panel='r']) .strip.short.unlined svg {
 		display: none;
