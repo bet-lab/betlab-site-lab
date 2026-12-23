@@ -1,73 +1,202 @@
 <script lang="ts">
-	// Where Contact leads: the two ways to write to the lab, to choose from, and its address. The menu of a narrow
-	// window and the foot of every page open it; the head line of a wide window offers the same two in its panel.
-	import { ways } from '#lib/site/copy.js';
+	// Where Contact leads: the two ways to write to the lab, each a door of the lab's lit hall (porch/Scene.svelte draws it
+	// behind this page), and how to reach the lab otherwise. The menu of a narrow window and the foot of every page open it;
+	// the head line of a wide window offers the same two in its panel.
+	import { ways, type Way } from '#lib/site/copy.js';
 	import Address from '../Address.svelte';
 	import { getSite } from '../context.js';
 	import { say } from '../copy.js';
+	import { getPorch } from '../porch/ask.svelte.js';
+	import { thin } from '../porch/thin.js';
 	import Short from '../Short.svelte';
 
 	const site = getSite();
 	const lang = $derived(site.lang);
+	const porch = getPorch();
+
+	const ask = (id: Way['id'] | null) => (porch.asked = id);
+	$effect(() => () => ask(null));
 </script>
 
 <svelte:head>
 	<title>Contact · betlab</title>
 </svelte:head>
 
-<section class="wrap opening">
-	<h1 class="h-page" lang="en">Contact</h1>
-	<p class="lead"><Short text={say.contactLead[lang]} /></p>
-</section>
-
-<div class="wrap cols">
-	<ul class="rows">
+<section class="stage" data-sky="night" data-e1v4-under>
+	<div class="say" {@attach thin}>
+		<h1 class="h-page" lang="en">Contact</h1>
+		<p class="lead"><Short text={say.contactLead[lang]} /></p>
+	</div>
+	<ul onpointerleave={(e) => e.pointerType === 'mouse' && ask(null)} onfocusout={(e) => !(e.currentTarget as Element).contains(e.relatedTarget as Node) && ask(null)}>
 		{#each ways as w (w.id)}
-			<li>
-				<a href={site.to(w.path)}>
+			<li class={w.id} class:lit={porch.asked === w.id}>
+				<a
+					href={site.to(w.path)}
+					onpointerenter={(e) => e.pointerType === 'mouse' && ask(w.id)}
+					onpointerleave={(e) => e.pointerType === 'mouse' && ask(null)}
+					onfocus={(e) => e.currentTarget.matches(':focus-visible') && ask(w.id)}
+				>
+					<span class="view" data-porch={w.id}></span>
 					<strong lang="en">{w.name}</strong>
-					<span><Short text={w.about[lang]} /></span>
+					<span class="what"><Short text={w.about[lang]} /></span>
 				</a>
 			</li>
 		{/each}
 	</ul>
 	<div class="address"><Address /></div>
-</div>
+</section>
 
 <style>
-	.cols {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
-		column-gap: clamp(40px, 7vw, 120px);
-		align-items: start;
+	.stage {
+		/* a unit of the picture at the glass, and the ground's line under the doors (porch/view.ts `whole`) */
+		--x: 62;
+		--u: max(0.6px, min(100cqw / 686, (100cqh - 450px) / 231));
+		--foot: max(194px + 231 * var(--u), min(70cqh, 100cqh - 256px, 364px + 231 * var(--u)));
+		container-type: size;
+		position: relative;
+		height: var(--stage);
+	}
+	.say {
+		position: absolute;
+		inset: calc(var(--head) + clamp(18px, 3.6cqh, 44px)) var(--pad) auto;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 6px clamp(28px, 3vw, 52px);
+	}
+	.lead {
+		color: var(--soft);
+	}
+	/* a way: from its door's lintel down to its name, which stands beside the light that comes out of the door */
+	li {
+		--door: 177.3;
+		--beside: calc(46.2 * var(--u) + 6px);
+		position: absolute;
+		top: calc(var(--foot) - 92.6 * var(--u));
+		left: calc((var(--door) - var(--x)) * var(--u));
+		width: max-content;
+		max-width: min(var(--beside) + 345px, 100cqw - (var(--door) - var(--x)) * var(--u) - 20px);
+	}
+	.collaboration {
+		--door: 546.8;
+	}
+	strong,
+	.what {
+		margin-left: var(--beside);
 	}
 	a {
 		display: grid;
-		gap: 6px;
-		padding-block: 22px 24px;
+		gap: 5px;
+	}
+	.view {
+		display: block;
+		width: calc(42.2 * var(--u));
+		height: calc(92.6 * var(--u) + 26px);
 	}
 	strong {
+		justify-self: start;
 		font-family: var(--display);
-		font-size: clamp(26px, 2.3vw, 32px);
+		font-size: clamp(22px, 2vw, 31px);
 		line-height: 1.2;
-		font-weight: 360;
-		letter-spacing: -0.02em;
-		transition: color 0.2s;
+		font-weight: 400;
+		letter-spacing: -0.018em;
+		text-decoration: underline;
+		text-decoration-color: var(--rule);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.26em;
+		transition:
+			color 0.25s,
+			text-decoration-color 0.25s;
 	}
-	a:hover strong {
-		color: var(--amber);
-	}
-	a > span {
-		max-width: 76ch;
+	.what {
+		margin-top: 5px;
+		font-size: 15.5px;
+		line-height: 1.5;
 		color: var(--ink-2);
 		text-wrap: pretty;
 	}
-	@media (max-width: 900px) {
-		.cols {
-			grid-template-columns: minmax(0, 1fr);
+	/* (the keyboard's ring goes round the name, not round the door and all) */
+	a:focus-visible {
+		outline: 0;
+	}
+	a:focus-visible strong {
+		outline: 2px solid var(--amber);
+		outline-offset: 5px;
+	}
+	.lit strong,
+	a:hover strong {
+		color: var(--amber);
+		text-decoration-color: var(--amber);
+	}
+	.address {
+		position: absolute;
+		inset: auto var(--pad) clamp(18px, 3cqh, 30px) calc((223.5 - var(--x)) * var(--u) + 6px);
+	}
+	.address :global(.reach) {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(max-content, calc(92.37 * var(--u)))) minmax(0, 1fr);
+	}
+	.address :global(.reach div) {
+		padding: 0 28px 0 0;
+		border: 0;
+	}
+	.address :global(.reach div:last-child) {
+		padding: 0;
+	}
+	/* a window with no room for that: the name stands under its door */
+	@media (max-width: 1180px) {
+		.stage {
+			--x: 100;
+			--u: max(0.6px, min(100cqw / 640, (100cqh - 450px) / 231));
+		}
+		li {
+			--beside: 0px;
 		}
 		.address {
-			margin-top: 44px;
+			left: var(--pad);
+		}
+	}
+	/* a phone: one door over the other, each over its name (the picture is drawn into `.view`) */
+	@media (max-width: 700px) {
+		.stage {
+			container-type: normal;
+			height: auto;
+			padding: calc(var(--head) + 18px) var(--pad) 44px;
+		}
+		.say {
+			position: static;
+			display: grid;
+			gap: 8px;
+		}
+		ul {
+			display: grid;
+			gap: 30px;
+		}
+		li {
+			position: static;
+			width: auto;
+			max-width: none;
+		}
+		.view {
+			width: calc(100% + 2 * var(--pad));
+			height: clamp(196px, 27svh, 240px);
+			margin-inline: calc(-1 * var(--pad));
+		}
+		.students .view {
+			height: clamp(230px, 35svh, 320px);
+		}
+		strong {
+			font-size: 25px;
+		}
+		.address {
+			position: static;
+			margin-top: 46px;
+		}
+		.address :global(.reach) {
+			display: block;
+		}
+		.address :global(.reach div + div) {
+			margin-top: 18px;
 		}
 	}
 </style>

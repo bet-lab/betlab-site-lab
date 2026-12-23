@@ -31,13 +31,13 @@
 	let open: Open = $state(null);
 	/**
 	 * How the line stands as the page opens, as written out ahead of time. It is over a picture of the night on the
-	 * landing, over the opened building of the research page, at the head of an area's page and over the year of the
-	 * news; right above one on a post, whose tool plays under the line; and otherwise over the page. Style resolves the page's ground from the document's
+	 * landing, over the opened building of the research page, at the head of an area's page, over the year of the
+	 * news and over the lit hall of Contact; right above one on a post, whose tool plays under the line; and otherwise over the page. Style resolves the page's ground from the document's
 	 * attribute, so the line is inked right before the page comes alive; it is measured from then on.
 	 */
 	const opens = (): 'over' | 'above' | 'page' => {
 		const parts = site.path.split('/').filter(Boolean), [part] = parts;
-		if (!part || part === 'research' || (part === 'news' && parts.length === 1)) return 'over';
+		if (!part || part === 'research' || part === 'contact' || (part === 'news' && parts.length === 1)) return 'over';
 		return part === 'news' ? 'above' : 'page';
 	};
 	/** a picture is still behind the line */

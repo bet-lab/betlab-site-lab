@@ -1,0 +1,66 @@
+<script lang="ts">
+	// The frame of the three pages under Contact: one picture behind them (Scene.svelte), which stays while the page over
+	// it changes. The page of the two ways takes the whole first window for it, a way's own page its head.
+	import type { Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { ways } from '#lib/site/copy.js';
+	import { getSite } from '../context.js';
+	import { setPorch } from './ask.svelte.js';
+	import Scene from './Scene.svelte';
+
+	let { children }: { children: Snippet } = $props();
+
+	const site = getSite();
+	setPorch();
+	/** the way whose page is open (none: the page of the two) */
+	const here = $derived(ways.find((w) => site.path.startsWith(w.path))?.id ?? null);
+	const narrow = new MediaQuery('(max-width: 700px)', false), middling = new MediaQuery('(max-width: 1180px)', false);
+</script>
+
+<div class="porch" class:one={here} data-porch-frame>
+	<div class="clip">
+		<div class="sheet"><Scene {here} phone={narrow.current} mid={middling.current} /></div>
+	</div>
+	{@render children()}
+</div>
+
+<style>
+	.porch {
+		/* the same measures as the picture's own (view.ts): a unit of it at the glass, the ground's line under the doors */
+		--stage: max(100svh, 700px);
+		--one: clamp(440px, 64svh, 760px);
+		position: relative;
+	}
+	.clip {
+		position: absolute;
+		inset: 0 0 auto;
+		height: var(--stage);
+		overflow: hidden;
+		background: #060d16;
+	}
+	.one .clip {
+		height: var(--one);
+	}
+	.sheet {
+		position: absolute;
+		inset: 0 0 auto;
+		height: var(--stage);
+	}
+	.porch:not(.one) {
+		background: #060d16;
+	}
+	.porch :global(.thin) {
+		mask-image: linear-gradient(180deg, rgb(0 0 0 / calc(1 - var(--k))) var(--y), rgb(0 0 0 / calc(1 - 0.62 * var(--k))) calc(var(--y) + 22px), #000 calc(var(--y) + 44px));
+	}
+	@media (max-width: 700px) {
+		.porch {
+			--stage: max(100svh, 860px);
+			--one: clamp(470px, 68svh, 640px);
+		}
+		/* (the photograph that stands in for the picture shows both doors at once: the second needs no part of its own) */
+		:global(html:not([data-e1v4-theme])) .porch :global(.collaboration .view),
+		.porch:has(:global(.bare)) :global(.collaboration .view) {
+			height: 0;
+		}
+	}
+</style>

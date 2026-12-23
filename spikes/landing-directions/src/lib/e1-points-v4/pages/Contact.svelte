@@ -1,5 +1,6 @@
 <script lang="ts">
-	// One of the two ways to reach the lab. Both pages have the same frame: who the page is for,
+	// One of the two ways to reach the lab: its door stands open at the head (porch/Scene.svelte draws it behind the words).
+	// Both pages have the same frame: who the page is for,
 	// what the lab would like to know, and one button that opens a message with its subject set;
 	// beside it, the address. What the left column says is the page's own. In a narrow window what to
 	// send and the button come right after the introduction, and the address at the end.
@@ -10,6 +11,7 @@
 	import Mail from '#lib/site/Mail.svelte';
 	import Address from '../Address.svelte';
 	import { getSite } from '../context.js';
+	import { thin } from '../porch/thin.js';
 	import Short from '../Short.svelte';
 	import { studyKo } from '../study.js';
 
@@ -52,10 +54,12 @@
 	<title>{way.name} · betlab</title>
 </svelte:head>
 
-<section class="wrap opening">
-	<p class="label" lang="en">{way.name}</p>
-	<h1 class="h-page">{way.title[lang]}</h1>
-	<p class="lead"><Short text={way.about[lang]} /></p>
+<section class="wrap head" data-sky="night" data-e1v4-under>
+	<div class="say" data-porch-words {@attach thin}>
+		<p class="label" lang="en">{way.name}</p>
+		<h1 class="h-page">{way.title[lang]}</h1>
+		<p class="lead"><Short text={way.about[lang]} /></p>
+	</div>
 </section>
 
 <div class="wrap cols">
@@ -130,20 +134,51 @@
 </section>
 
 <style>
-	.opening .label {
-		margin-bottom: 18px;
-		color: var(--amber);
+	.head {
+		position: relative;
+		display: grid;
+		align-items: end;
+		height: var(--one);
+		padding-bottom: clamp(30px, 6svh, 60px);
 	}
-	.opening .h-page {
-		font-size: clamp(38px, 4.8vw, 68px);
+	.say {
+		max-width: 41vw;
+	}
+	.say .label {
+		margin-bottom: 16px;
+		color: var(--ink-2);
+	}
+	.say .h-page {
+		font-size: clamp(36px, 3.95vw, 62px);
+	}
+	.say .lead {
+		margin-top: 18px;
+		color: var(--soft);
+	}
+	/* a phone: the words stand on the ground under the door */
+	@media (max-width: 700px) {
+		.head {
+			padding-bottom: 26px;
+		}
+		.say {
+			max-width: none;
+		}
+		.say .label {
+			margin-bottom: 8px;
+		}
+		.say .h-page {
+			font-size: clamp(30px, 8.7vw, 40px);
+		}
+		.say .lead {
+			margin-top: 10px;
+		}
 	}
 	.cols {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
 		grid-template-rows: auto 1fr;
 		column-gap: clamp(40px, 7vw, 120px);
-		padding-top: 32px;
-		border-top: 1px dotted var(--rule);
+		padding-top: clamp(36px, 4.4vw, 60px);
 	}
 	.intro {
 		grid-area: 1 / 1;
