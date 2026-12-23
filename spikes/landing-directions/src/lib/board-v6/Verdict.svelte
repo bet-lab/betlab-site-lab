@@ -27,8 +27,10 @@
 		study?: string;
 		hints?: boolean;
 		onbucket?: (b: Bucket) => void;
+		/** Esc in the note: put the keyboard back on the study or element. */
+		onleave?: () => void;
 	};
-	let { board, id, name, kind, study, hints = true, onbucket }: Props = $props();
+	let { board, id, name, kind, study, hints = true, onbucket, onleave }: Props = $props();
 
 	const item = $derived(board.item(id));
 	const own = $derived(item.bucket);
@@ -57,10 +59,6 @@
 		const next = on ? [...reasons.filter((x) => x !== r), r] : reasons.filter((x) => x !== r);
 		void board.send({ op: 'item', id, patch: { reasons: next } });
 	}
-	const saveNote = $derived.by(() => {
-		const target = id;
-		return (note: string) => board.send({ op: 'item', id: target, patch: { note } });
-	});
 </script>
 
 <div class="grid gap-2">
@@ -147,5 +145,5 @@
 			{/each}
 		</div>
 	{/if}
-	<NoteArea value={item.note ?? ''} draftKey="item:{id}" label="{name} 메모" onsave={saveNote} />
+	<NoteArea value={item.note ?? ''} draftKey="item:{id}" label="{name} 메모" {onleave} />
 </div>

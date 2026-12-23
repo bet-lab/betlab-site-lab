@@ -41,6 +41,8 @@
 		onplaystudy: (slug: string) => void;
 		/** Hide the close button (the phone Sheet has its own). */
 		closable?: boolean;
+		/** Esc in the note: put the keyboard back on the element's tile. */
+		onleave?: (id: string) => void;
 	};
 	let {
 		board,
@@ -54,7 +56,8 @@
 		bulkLike,
 		bulkBasket,
 		onplaystudy,
-		closable = true
+		closable = true,
+		onleave
 	}: Props = $props();
 
 	let mounted = $state(false);
@@ -147,7 +150,7 @@
 			{/each}
 		</div>
 		<Separator />
-		<Verdict {board} id={el.id} name={el.handle} kind="element" study={el.study} />
+		<Verdict {board} id={el.id} name={el.handle} kind="element" study={el.study} onleave={onleave && (() => onleave(el.id))} />
 		<div class="grid grid-cols-[1fr_auto] gap-2">
 			<Button
 				variant={inBasket ? 'secondary' : 'outline'}

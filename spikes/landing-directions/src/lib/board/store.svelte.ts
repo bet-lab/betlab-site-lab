@@ -5,15 +5,24 @@
 // the state lives in this browser's storage only.
 import { beforeNavigate } from '$app/navigation';
 import { seed as betlabSeed } from './seed.js';
+import { draftsRead, keepDrafts, type Target } from './drafts.svelte.js';
 import { withSeed } from './merge.js';
 import { applyOp, emptyState, wholeState, type BoardOp } from './ops.js';
 import type { BoardState, ItemState } from './types.js';
+import { request, requestSent } from './ui.svelte.js';
 
 const API = './api/board';
 const LOCAL_KEY = 'betlab-board-v1';
 /** A board of another project passes its own seed and storage name (betlab's are the defaults). */
-type Options = { seed?: Record<string, ItemState>; localKey?: string };
+type Options = {
+	seed?: Record<string, ItemState>;
+	localKey?: string;
+	/** False for a second store on a page: the page's text fields are the first one's, and so are the drafts kept for them. */
+	drafts?: boolean;
+};
 const POLL_MS = 8000;
+/** How long a link waits for the answers of the last edits. */
+const ANSWER_MS = 1000;
 
 const INPUT = ['pointerdown', 'keydown', 'click'];
 const HISTORY = ['popstate', 'hashchange'];
@@ -208,7 +217,16 @@ function nextScreen(w: Window, most: number): Promise<void> {
 export const BROKEN = '서버의 보드를 읽지 못했습니다(서버가 잠시 내려가 있거나 상태 파일이 손상됨). 읽힐 때까지 누른 것은 저장되지 않습니다.';
 const UNREADABLE = '이 브라우저에 저장된 보드를 읽지 못했습니다(읽기 실패이거나 손상됨). 덮어쓰지 않도록 저장하지 않습니다.';
 
-type Pending = { key: number; op: BoardOp; saved?: (state: BoardState) => void };
+type Sending = {
+	/**
+	 * Hears the whole state this edit's own save gave back, before the board takes it (the board keeps a newer one it
+	 * already has): what the save itself made, whatever was read since.
+	 */
+	saved?: (state: BoardState) => void;
+	/** Asked as the edit leaves, which may be after others in line: false, and it is dropped. */
+	fits?: () => boolean;
+};
+type Pending = Sending & { key: number; op: BoardOp };
 
 export class BoardStore {
 	mode = $state<'loading' | 'server' | 'local'>('loading');
@@ -232,21 +250,23 @@ export class BoardStore {
 	#api: string;
 	#seed: Record<string, ItemState>;
 	#localKey: string;
+	#drafts: boolean;
 	/**
 	 * `api` is the API path relative to the page; a board one route below its project passes
 	 * '../api/board' (the server reads the project from the path: /<kind>/<project>/api/board).
 	 */
-	constructor(api = API, { seed = betlabSeed, localKey = LOCAL_KEY }: Options = {}) {
+	constructor(api = API, { seed = betlabSeed, localKey = LOCAL_KEY, drafts = true }: Options = {}) {
 		this.#api = api;
 		this.#seed = seed;
 		this.#localKey = localKey;
+		this.#drafts = drafts;
 		beforeNavigate((event) => {
 			const turn = ++this.#navigation;
 			this.#deferral.end();
-			if (!this.#waiting.size || !event.willUnload || event.type !== 'link' || !event.to) return;
+			if (!(this.#waiting.size || this.#writes.size) || !event.willUnload || event.type !== 'link' || !event.to) return;
 			const url = event.to.url;
 			event.cancel();
-			// A full-page link can leave as soon as all dependent edits have been dispatched. The person's
+			// A full-page link leaves once all dependent edits have been dispatched and answered. The person's
 			// next step on this page supersedes it (another element or site, a tab, an anchor, a press in
 			// the study, Back or Forward); the page changing its own address with replaceState (playback
 			// moving the selection) does not. The link's own press came before this.
@@ -258,6 +278,8 @@ export class BoardStore {
 					while (this.#waiting.size && turn === this.#navigation) await Promise.all(this.#waiting);
 					await new Promise<void>((done) => setTimeout(done));
 				} while (this.#waiting.size && turn === this.#navigation);
+				// The answers, if they come soon: Safari's engine can lose a request its page leaves behind.
+				await Promise.race([Promise.all(this.#writes.values()), new Promise((done) => setTimeout(done, ANSWER_MS))]);
 				if (turn === this.#navigation) await this.#deferral.last();
 				if (turn !== this.#navigation) return;
 				this.#deferral.end();
@@ -289,7 +311,13 @@ export class BoardStore {
 		return this.#started;
 	}
 	async #start() {
-		const got = await this.#fetch();
+		if (this.#drafts) keepDrafts(`${this.#localKey}-drafts`, this.#target);
+		window.addEventListener('pageshow', this.#onReturn);
+		let got, key;
+		do {
+			key = this.#nextKey;
+			got = await this.#fetch();
+		} while (key !== this.#nextKey); // (left and brought back meanwhile)
 		if (got !== 'none') {
 			// A server that cannot give its state is still the place the board is kept: the page
 			// says so and keeps sending there (the server refuses to write over a file it cannot
@@ -298,16 +326,18 @@ export class BoardStore {
 			if (got === 'broken') {
 				this.error = BROKEN;
 				this.#unread = true;
-			} else this.base = got;
+			} else {
+				this.base = got;
+				this.#afterRead(true);
+			}
 			if (this.#stopped) return;
 			this.#timer = setInterval(this.#onFocus, POLL_MS);
 			document.addEventListener('visibilitychange', this.#onVisible);
 			window.addEventListener('focus', this.#onFocus);
 		} else {
 			this.mode = 'local';
-			const stored = this.#stored();
-			this.base = stored ?? emptyState();
-			if (stored === undefined) this.error = UNREADABLE;
+			if (this.#reread()) this.#afterRead(true);
+			else this.error = UNREADABLE;
 			if (this.#stopped) return;
 			window.addEventListener('storage', this.#onStorage);
 		}
@@ -320,18 +350,31 @@ export class BoardStore {
 		document.removeEventListener('visibilitychange', this.#onVisible);
 		window.removeEventListener('focus', this.#onFocus);
 		window.removeEventListener('storage', this.#onStorage);
+		window.removeEventListener('pageshow', this.#onReturn);
 	}
 
 	#onFocus = () => void this.refresh();
 	#onVisible = () => {
 		if (document.visibilityState === 'visible') void this.refresh();
 	};
-	#onStorage = (e: StorageEvent) => {
-		if (e.key !== this.#localKey) return;
-		// what cannot be read does not blank the board: the last state read stays up
-		const stored = this.#stored();
-		if (stored !== undefined) this.base = stored ?? emptyState();
+	/** Brought back by the browser (Back): it heard of nothing meanwhile, and its unsaved text waits for the board to be read. */
+	#onReturn = (e: PageTransitionEvent) => {
+		if (!e.persisted) return;
+		// (a read begun before that is not one of since)
+		this.#nextKey++;
+		if (this.mode === 'server') void this.refresh();
+		else if (this.mode === 'local' && this.#reread()) this.#afterRead(false);
 	};
+	#onStorage = (e: StorageEvent) => {
+		if (e.key === this.#localKey) this.#reread();
+	};
+	/** Take the state in browser storage. What cannot be read does not blank the board: the last state read stays up. */
+	#reread(): boolean {
+		const stored = this.#stored();
+		if (stored === undefined) return false;
+		this.base = stored ?? emptyState();
+		return true;
+	}
 
 	/**
 	 * What the board API answered: the state; 'none' when it is certain there is no board API here
@@ -370,7 +413,44 @@ export class BoardStore {
 		}
 		if (this.error.startsWith('서버의 보드를 새로 읽지') || this.error === BROKEN) this.error = '';
 		if (got.rev >= this.base.rev) this.base = got;
+		const first = this.#unread;
 		this.#unread = false;
+		this.#afterRead(first);
+	}
+
+	/** What a draft's key ("item:<id>", "request:<id>") names, as the server has it: without the edits under way. */
+	#target = (key: string): Target | undefined => {
+		const id = key.slice(key.indexOf(':') + 1);
+		const as = (value: string, op: (text: string) => BoardOp): Target => ({
+			value,
+			save: async (text, fits) => {
+				let left = false;
+				const ok = await this.send(op(text), { fits: () => (left = fits()) });
+				return ok || (left && this.mode === 'server' ? undefined : false);
+			},
+			look: () => void this.refresh(),
+			hold: this.#hold
+		});
+		if (key.startsWith('item:')) {
+			const { note } = withSeed(this.#seed[id], this.base.items[id]);
+			return as(note ?? '', (note) => ({ op: 'item', id, patch: { note } }));
+		}
+		const r = key.startsWith('request:') ? this.base.requests.find((r) => r.id === id) : undefined;
+		return r && as(r.text, (text) => ({ op: 'request.set', id, patch: { text } }));
+	};
+	/** A link that leaves the page waits until `done`, as it does for the edits in line. */
+	#hold = (done: Promise<void>) => {
+		this.#waiting.add(done);
+		void done.then(() => this.#waiting.delete(done));
+	};
+	/** The board has been read: there is a state to hold unsaved text against. */
+	#afterRead(first: boolean) {
+		if (this.#stopped || !this.#drafts) return;
+		draftsRead();
+		if (!first) return;
+		// A request already on the board: its send had arrived, and only the answer was lost.
+		const text = request.text.trim();
+		if (text && this.base.requests.some((r) => r.text === text)) requestSent(request.text);
 	}
 
 	/**
@@ -395,11 +475,7 @@ export class BoardStore {
 	}
 
 	/** Apply a change at once and save it. Resolves to false when the save failed (rolled back). */
-	/**
-	 * `saved`, if given, hears the whole state this edit's own save gave back, before the board takes it (the board keeps
-	 * a newer one it already has): what the save itself made, whatever was read since.
-	 */
-	async send(op: BoardOp, { saved }: { saved?: (state: BoardState) => void } = {}): Promise<boolean> {
+	async send(op: BoardOp, how: Sending = {}): Promise<boolean> {
 		// A press before the first read finished waits for it, so it goes to the right place. A link
 		// waits with it: the edit is sent only after that read.
 		if (this.mode === 'loading') {
@@ -422,14 +498,16 @@ export class BoardStore {
 				this.error = `${UNREADABLE} 누른 것은 되돌렸습니다.`;
 				return false;
 			}
-			const next = applyOp(stored ?? emptyState(), op, new Date().toISOString());
+			this.base = stored ?? emptyState();
+			if (how.fits?.() === false) return false;
+			const next = applyOp(this.base, op, new Date().toISOString());
 			try {
 				localStorage.setItem(this.#localKey, JSON.stringify(next));
 			} catch {
 				this.error = '이 브라우저에 저장하지 못했습니다(저장 공간을 쓸 수 없음). 누른 것은 되돌렸습니다.';
 				return false;
 			}
-			saved?.(next);
+			how.saved?.(next);
 			this.base = next;
 			if (this.error.startsWith('이 브라우저에')) this.error = '';
 			return true;
@@ -443,7 +521,7 @@ export class BoardStore {
 			return false;
 		}
 		if (this.error.startsWith('서버의 보드를 방금')) this.error = '';
-		const p: Pending = { key: this.#nextKey++, op, saved };
+		const p: Pending = { ...how, key: this.#nextKey++, op };
 		this.pending = [...this.pending, p];
 		const target = op.op === 'item' ? op.id : null;
 		const previous = target === null && this.#writes.size
@@ -468,6 +546,11 @@ export class BoardStore {
 
 	/** Confirm this pending edit against the server or remove its optimistic effect on failure. */
 	async #save(p: Pending): Promise<boolean> {
+		const over = () => (this.pending = this.pending.filter((x) => x.key !== p.key));
+		if (p.fits?.() === false) {
+			over();
+			return false;
+		}
 		let ok = false;
 		try {
 			const r = await fetch(this.#api, {
@@ -491,7 +574,7 @@ export class BoardStore {
 			this.error =
 				'서버에 닿지 않아 저장하지 못했습니다. 누른 것은 되돌렸고, 쓰던 글은 칸에 남아 다시 보냅니다.';
 		}
-		this.pending = this.pending.filter((x) => x.key !== p.key);
+		over();
 		return ok;
 	}
 }

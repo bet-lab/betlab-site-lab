@@ -2,6 +2,7 @@
 // notes, requests and the taste verdicts.
 import { boardElements, handleForId, project, studies } from './studies.js';
 import { bucketKo, type Bucket, type BoardState, type ItemState } from './types.js';
+import { localStamp } from './when.js';
 
 const buckets: Bucket[] = ['landing', 'element', 'drop', 'undecided'];
 const statusKo = { open: '대기', doing: '진행', done: '완료' } as const;
@@ -21,7 +22,7 @@ function line(handle: string, title: string, it: ItemState): string {
 
 export function boardMarkdown(state: BoardState, item: (id: string) => ItemState): string {
 	const out: string[] = [];
-	const date = new Date().toISOString().slice(0, 10);
+	const date = localStamp(new Date()).slice(0, 10);
 	out.push(`# ${project.name} 보드 (${date}, rev ${state.rev})`, '');
 
 	const section = <T>(

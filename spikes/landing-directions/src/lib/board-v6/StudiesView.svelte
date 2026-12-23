@@ -36,8 +36,10 @@
 		onhelp?: () => void;
 		/** A layer is open over the tab (the live view, the request panel): keys belong to it. */
 		paused?: boolean;
+		/** The live view stands over the whole tab: the recordings stop. */
+		covered?: boolean;
 	};
-	let { board, elsByStudy, onopen, onflow, onspec, canSpec = () => true, onhelp, paused = false }: Props = $props();
+	let { board, elsByStudy, onopen, onflow, onspec, canSpec = () => true, onhelp, paused = false, covered = false }: Props = $props();
 	let undecidedOnly = $state(false);
 	// A discarded study (버림) has left the tab for the 「버린 것」 tab.
 	const liveStudies = $derived(studies.filter((s) => board.item(s.slug).bucket !== 'drop'));
@@ -45,8 +47,30 @@
 
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
+	/** The cards whose recording was started: each keeps its player, stopped where it was left. */
 	let playing = $state<string[]>([]);
 	let noRecording = $state<string[]>([]);
+	// One recording at a time, and only one that can be seen (Safari goes on playing one out of sight).
+	const players = new Set<HTMLVideoElement>();
+	function player(v: HTMLVideoElement) {
+		players.add(v);
+		const onplay = () => {
+			for (const other of players) if (other !== v) other.pause();
+		};
+		v.addEventListener('play', onplay);
+		const seen = new IntersectionObserver(([now]) => {
+			if (!now.isIntersecting) v.pause();
+		});
+		seen.observe(v);
+		return () => {
+			players.delete(v);
+			v.removeEventListener('play', onplay);
+			seen.disconnect();
+		};
+	}
+	$effect(() => {
+		if (covered) for (const v of players) v.pause();
+	});
 
 	// Keys: ↑↓ (J K) move between cards; the keys of the 요소 tab act on the card moved to.
 	// The card is marked only after a key moved to it, as a focus ring is (a click marks nothing), and
@@ -74,6 +98,12 @@
 		// The card's top just under the header, so each step reads from the title.
 		window.scrollBy({ top: el.getBoundingClientRect().top - headerBottom() - 12 });
 		el.focus({ preventScroll: true });
+	}
+	/** Out of the card's note (Esc): the keyboard is on the card, and the keys go on from it. */
+	function backTo(slug: string) {
+		active = slug;
+		byKey = true;
+		cardOf(slug)?.focus({ preventScroll: true });
 	}
 	function step(dir: 1 | -1) {
 		const i = shownStudies.findIndex((s) => s.slug === active);
@@ -185,6 +215,7 @@
 					{#if playing.includes(s.slug)}
 						<!-- svelte-ignore a11y_media_has_caption -->
 						<video
+							{@attach player}
 							src="{ROOT}k/media/{s.slug}.mp4"
 							poster="{ROOT}k/media/{s.slug}.jpg"
 							controls
@@ -239,7 +270,7 @@
 					{/each}
 				</div>
 				<div class="grid content-start gap-2">
-					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={marked(s.slug)} />
+					<Verdict {board} id={s.slug} name={s.label} kind="study" hints={marked(s.slug)} onleave={() => backTo(s.slug)} />
 					<div class="grid grid-cols-3 gap-2 max-sm:grid-cols-2">{@render actions(s.slug, elsByStudy[s.slug]?.length ?? 0, inBasket)}</div>
 				</div>
 			</Card.Content>
