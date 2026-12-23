@@ -20,6 +20,7 @@
 	import Doors from './Doors.svelte';
 	import Falls from './Falls.svelte';
 	import Mornings from './Mornings.svelte';
+	import { resultOf } from './results.js';
 	import Short from './Short.svelte';
 	import Skyline from './Skyline.svelte';
 	import { DRAWN, frameOf, IDLE, Points, type View } from './engine/engine.js';
@@ -674,6 +675,7 @@
 			</div>
 		</section>
 		{#each topics as topic (topic.id)}
+			{@const result = resultOf(topic.id, lang)}
 			<section class="p-place">
 				<!-- its size is known before it loads, so the page has its final shape from the start (on a phone the upright
 				     one: the lower part of the tall still is left to the words that stand there on the stage) -->
@@ -686,8 +688,16 @@
 					decoding="async"
 				/>
 				<div class="wrap">
-					<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
-					<p><Short text={topic.about[lang]} /></p>
+					<div>
+						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
+						<p><Short text={topic.about[lang]} /></p>
+					</div>
+					{#if result}
+						<p class="tell">
+							<strong>{result.count[0]}<b>{result.count[1]}</b>{result.count[2]}</strong>
+							{#each result.lines as line (line)}<span>{line}</span>{/each}
+						</p>
+					{/if}
 				</div>
 			</section>
 		{/each}
@@ -1286,6 +1296,9 @@
 		object-fit: cover;
 	}
 	.p-place .wrap {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 26px 48px;
 		padding-top: 22px;
 	}
 	.p-place h2 {
@@ -1323,5 +1336,21 @@
 		margin-top: 10px;
 		font-size: 18px;
 		color: var(--ink-2);
+	}
+	/* (on the page's ground its number has the page's ink) */
+	.p-place .tell {
+		--tint: var(--ink);
+		margin-top: 0;
+	}
+	.p-place .tell strong {
+		color: var(--ink);
+	}
+	@media (max-width: 760px) {
+		.p-place .wrap {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.p-place .tell {
+			text-align: left;
+		}
 	}
 </style>

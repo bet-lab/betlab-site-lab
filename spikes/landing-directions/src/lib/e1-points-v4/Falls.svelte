@@ -80,11 +80,11 @@
 	}
 </script>
 
-<div class="told" bind:this={box}>
+<div class="written" bind:this={box}>
 	{#each names as name (name)}
 		<p class="at {name}" bind:this={at[name]}><span>{words[name]}</span></p>
 	{/each}
-	<p class="tell" bind:this={tell}>
+	<p class="tell" style:--tint="#ff8d7c" bind:this={tell}>
 		<strong bind:this={number}>{words.count[0]}<b>{left}</b>{words.count[1]}</strong>
 		<span bind:this={lines}>
 			<span>{way.of}</span>
@@ -95,26 +95,11 @@
 </div>
 
 <style>
-	.told {
-		position: absolute;
-		inset: 0;
-		z-index: 3;
-		visibility: hidden;
-		pointer-events: none;
-		color: var(--on-pic);
-		text-shadow: 0 0 10px rgb(var(--bg-rgb) / 0.9), 0 0 3px rgb(var(--bg-rgb) / 0.8);
-	}
 	/* each name stands to the left of the water, its middle at the height it names */
 	.at {
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: 0;
-		margin: 0;
 		font-size: 16px;
 		line-height: 24px;
 		font-weight: 450;
-		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 	}
 	.at span {
@@ -124,33 +109,6 @@
 	}
 	.lift span {
 		transform: translate(-50%, 0);
-	}
-	.tell {
-		position: absolute;
-		right: var(--right, var(--pad));
-		bottom: 9vh;
-		margin: 0;
-		text-align: right;
-	}
-	.tell strong {
-		display: block;
-		margin-bottom: 10px;
-		font-family: var(--display);
-		font-size: clamp(40px, 5vw, 76px);
-		line-height: 1;
-		font-weight: 330;
-		letter-spacing: -0.03em;
-		white-space: nowrap;
-		font-variant-numeric: tabular-nums;
-	}
-	.tell b {
-		font-weight: 400;
-		color: #ff8d7c;
-	}
-	.tell span {
-		display: block;
-		font-size: 18px;
-		line-height: 1.45;
 	}
 	.tell i {
 		font-style: normal;
@@ -173,24 +131,12 @@
 		}
 	}
 	:global(.track.phone) .tell {
-		right: auto;
-		left: var(--pad);
-		top: calc(var(--head) + 14px);
-		bottom: auto;
 		max-width: calc(var(--sky) - var(--pad) - 6px);
-		text-align: left;
 	}
-	:global(.track.phone) .tell strong {
-		margin-bottom: 4px;
+	:global(.track.phone) .tell strong:lang(en) {
 		font-size: min(42px, 11vw);
 	}
-	:global(.track.phone) .tell strong:lang(ko) {
-		font-size: 34px;
-		line-height: 42px;
-	}
 	:global(.track.phone) .tell span {
-		font-size: 15px;
-		line-height: 1.38;
 		text-wrap: balance;
 	}
 	/* (one sentence there, broken where its few words fall evenly) */

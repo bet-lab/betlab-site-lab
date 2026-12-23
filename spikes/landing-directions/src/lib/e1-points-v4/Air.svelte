@@ -116,38 +116,23 @@
 <svelte:window onpointermove={onMove} />
 <svelte:document onpointerleave={() => (point = undefined)} />
 
-<div class="told" bind:this={box}>
+<div class="written" bind:this={box}>
 	{#each probes as id (id)}
 		<p class="at {id}" bind:this={at[id]}><span>{words[id]} <b>{written(read[id])}</b></span></p>
 	{/each}
 	<p class="at hand" class:warm={held.warm && held.value >= 20} class:cool={held.warm && held.value < 20} bind:this={hand} aria-hidden="true"><span><b>{written(held)}</b></span></p>
-	<p class="tell" bind:this={tell}>
-		<strong>{words.count(minutes)}</strong>
+	<p class="tell" style:--tint="#b4daff" bind:this={tell}>
+		<strong><b>{words.count(minutes)}</b></strong>
 		<span>{words.brings}</span>
 		<small>{words.shut}</small>
 	</p>
 </div>
 
 <style>
-	.told {
-		position: absolute;
-		inset: 0;
-		z-index: 3;
-		visibility: hidden;
-		pointer-events: none;
-		color: var(--on-pic);
-		text-shadow: 0 0 10px rgb(var(--bg-rgb) / 0.9), 0 0 3px rgb(var(--bg-rgb) / 0.8);
-	}
 	.at {
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: 0;
-		margin: 0;
 		font-size: 16px;
 		line-height: 24px;
 		font-weight: 450;
-		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 	}
 	.at span {
@@ -173,51 +158,6 @@
 	}
 	.hand span {
 		transform: translate(0, -50%);
-	}
-	.tell {
-		position: absolute;
-		right: var(--pad);
-		bottom: 9vh;
-		margin: 0;
-		text-align: right;
-	}
-	.tell strong {
-		display: block;
-		font-family: var(--display);
-		font-size: clamp(40px, 5vw, 76px);
-		line-height: 1;
-		font-weight: 400;
-		letter-spacing: -0.03em;
-		white-space: nowrap;
-		color: #b4daff;
-	}
-	.tell span,
-	.tell small {
-		display: block;
-		font-size: 18px;
-		line-height: 1.45;
-	}
-	.tell span {
-		margin-top: 10px;
-	}
-	.tell small {
-		color: rgb(235 230 220 / 0.84);
-	}
-	/* on a phone it stands in the night over the wind */
-	:global(.track.phone) .tell {
-		right: auto;
-		left: var(--pad);
-		top: calc(var(--head) + 14px);
-		bottom: auto;
-		text-align: left;
-	}
-	:global(.track.phone) .tell strong {
-		font-size: 42px;
-	}
-	:global(.track.phone) .tell span {
-		margin-top: 2px;
-		font-size: 15px;
-		line-height: 1.38;
 	}
 	:global(.track.phone) .tell small {
 		display: none;

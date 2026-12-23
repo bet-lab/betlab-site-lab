@@ -104,7 +104,7 @@
 	};
 </script>
 
-<div class="told" bind:this={box}>
+<div class="written" bind:this={box}>
 	<p class="at now" bind:this={at.now}><span>{words.now}</span><small>{words.indoors}</small></p>
 	<p class="at mild" bind:this={at.mild}><small>{words.mild}</small></p>
 	<p class="at bitter" bind:this={at.bitter}><small>{words.bitter}</small></p>
@@ -128,7 +128,7 @@
 	>
 		<i></i>
 	</div>
-	<p class="tell" bind:this={tell}>
+	<p class="tell" style:--tint="#ffcf92" bind:this={tell}>
 		<strong>{words.count[0]}<b>{count}</b>{words.count[1]}</strong>
 		<span>{words.mean}<i>{words.and}</i></span>
 		<small>{words.spared(saved)}</small>
@@ -136,25 +136,10 @@
 </div>
 
 <style>
-	.told {
-		position: absolute;
-		inset: 0;
-		z-index: 3;
-		visibility: hidden;
-		pointer-events: none;
-		color: var(--on-pic);
-		text-shadow: 0 0 10px rgb(var(--bg-rgb) / 0.9), 0 0 3px rgb(var(--bg-rgb) / 0.8);
-	}
-	.at {
-		position: absolute;
-		left: 0;
-		top: 0;
-		margin: 0;
-		white-space: nowrap;
-	}
 	/* what is written stands off its point: over it, or to its left */
 	.at > * {
 		display: block;
+		width: max-content;
 	}
 	.at span {
 		font-size: 17px;
@@ -173,13 +158,8 @@
 	.mild {
 		margin: -48px 0 0 0;
 	}
-	.bitter,
-	.eight {
-		width: 0;
-	}
 	.bitter > *,
 	.eight > * {
-		width: max-content;
 		transform: translateX(-100%);
 	}
 	.bitter {
@@ -190,7 +170,6 @@
 		position: absolute;
 		right: 16px;
 		bottom: 9px;
-		width: max-content;
 		text-align: right;
 	}
 	.heat em {
@@ -237,60 +216,11 @@
 			0 0 0 4px rgb(var(--bg-rgb)),
 			0 0 0 7px var(--on-pic);
 	}
-	.tell {
-		position: absolute;
-		right: var(--right, var(--pad));
-		bottom: 9vh;
-		margin: 0;
-		text-align: right;
-	}
-	.tell strong {
-		display: block;
-		font-family: var(--display);
-		font-size: clamp(40px, 5vw, 76px);
-		line-height: 1;
-		font-weight: 330;
-		letter-spacing: -0.03em;
-		white-space: nowrap;
-	}
-	.tell b {
-		font-weight: 400;
-		color: #ffcf92;
-	}
-	.tell span,
-	.tell small {
-		display: block;
-		font-size: 18px;
-		line-height: 1.45;
-	}
-	.tell span {
-		margin-top: 10px;
-	}
-	.tell small {
-		color: rgb(235 230 220 / 0.84);
-	}
 	.tell i {
 		font-style: normal;
 	}
-	:global(.track.phone) .tell {
-		right: auto;
-		left: var(--pad);
-		top: calc(var(--head) + 14px);
-		bottom: auto;
-		text-align: left;
-	}
-	:global(.track.phone) .tell strong {
-		font-size: 42px;
-	}
-	:global(.track.phone) .tell strong:lang(ko) {
-		font-size: 34px;
-		line-height: 42px;
-	}
 	:global(.track.phone) .tell span {
 		max-width: calc(var(--left) - var(--pad) - 14px);
-		margin-top: 4px;
-		font-size: 15px;
-		line-height: 1.38;
 		text-wrap: balance;
 	}
 	:global(.track.phone) .heat small {

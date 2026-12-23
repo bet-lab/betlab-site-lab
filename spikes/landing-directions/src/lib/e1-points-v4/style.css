@@ -335,6 +335,80 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	}
 }
 
+/* ---- what is written into the picture of a place ----
+   A layer over the stage for each place (written.ts): short names at points of its picture (.at), and what the place comes
+   to (.tell): the number large, in a colour the picture gives it (--tint), over the line or two that say what it counts.
+   Where the pictures stand still the number stands under them (Stage.svelte). */
+:where(.e1v4) .written {
+	position: absolute;
+	inset: 0;
+	z-index: 3;
+	visibility: hidden;
+	pointer-events: none;
+	color: var(--on-pic);
+	text-shadow: 0 0 10px rgb(var(--bg-rgb) / 0.9), 0 0 3px rgb(var(--bg-rgb) / 0.8);
+}
+:where(.e1v4 .written) .at {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 0;
+	margin: 0;
+	white-space: nowrap;
+}
+:where(.e1v4 .written) .tell {
+	position: absolute;
+	right: var(--right, var(--pad));
+	bottom: 9vh;
+	margin: 0;
+}
+:where(.e1v4) .tell {
+	text-align: right;
+}
+:where(.e1v4) .tell strong {
+	display: block;
+	margin-bottom: 10px;
+	font-family: var(--display);
+	font-size: clamp(40px, 5vw, 76px);
+	line-height: 1;
+	font-weight: 330;
+	letter-spacing: -0.03em;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+:where(.e1v4) .tell b {
+	font-weight: 400;
+	color: var(--tint);
+}
+:where(.e1v4) .tell :is(span, small) {
+	display: block;
+	font-size: 18px;
+	line-height: 1.45;
+}
+:where(.e1v4 .written) .tell small {
+	color: rgb(235 230 220 / 0.84);
+}
+/* (on a phone it stands in the sky, under the head line) */
+:where(.e1v4 .phone .written) .tell {
+	right: auto;
+	left: var(--pad);
+	top: calc(var(--head) + 14px);
+	bottom: auto;
+	text-align: left;
+}
+:where(.e1v4 .phone .written) .tell strong {
+	margin-bottom: 4px;
+	font-size: 42px;
+}
+:where(.e1v4 .phone .written) .tell strong:lang(ko) {
+	font-size: 34px;
+	line-height: 42px;
+}
+:where(.e1v4 .phone .written) .tell :is(span, small) {
+	font-size: 15px;
+	line-height: 1.38;
+}
+
 /* ---- from a door to the head of its page ----
    The door's picture and the head's stand in one frame that grows from the one to the other: each fills it and is cut
    by it (without the cut they would lie over each other as two sheets of two shapes). The head line keeps its place

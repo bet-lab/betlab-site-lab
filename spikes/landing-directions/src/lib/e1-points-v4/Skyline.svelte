@@ -112,7 +112,7 @@
 	};
 </script>
 
-<div class="told" bind:this={box}>
+<div class="written" bind:this={box}>
 	<p class="at fore" bind:this={at.fore}><span>{words.fore[0]}<br />{words.fore[1]}</span></p>
 	<p class="at night" bind:this={at.night}><small>{words.night}</small></p>
 	<p class="at noon" bind:this={at.noon}><small>{words.noon}</small></p>
@@ -138,31 +138,14 @@
 	>
 		<i></i>
 	</div>
-	<p class="tell" bind:this={tell}>
-		<strong>{words.share(lower)}</strong>
+	<p class="tell" style:--tint="#ffcf92" bind:this={tell}>
+		<strong><b>{words.share(lower)}</b></strong>
 		<span>{words.mean}</span>
 		<small>{words.how}</small>
 	</p>
 </div>
 
 <style>
-	.told {
-		position: absolute;
-		inset: 0;
-		z-index: 3;
-		visibility: hidden;
-		pointer-events: none;
-		color: var(--on-pic);
-		text-shadow: 0 0 10px rgb(var(--bg-rgb) / 0.9), 0 0 3px rgb(var(--bg-rgb) / 0.8);
-	}
-	.at {
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: 0;
-		margin: 0;
-		white-space: nowrap;
-	}
 	.at > * {
 		display: block;
 		width: max-content;
@@ -241,50 +224,9 @@
 			0 0 0 4px rgb(var(--bg-rgb)),
 			0 0 0 7px var(--on-pic);
 	}
-	.tell {
-		position: absolute;
-		right: var(--right, var(--pad));
-		bottom: 9vh;
-		margin: 0;
-		text-align: right;
-	}
-	.tell strong {
-		display: block;
-		font-family: var(--display);
-		font-size: clamp(40px, 5vw, 76px);
-		line-height: 1;
-		font-weight: 400;
-		letter-spacing: -0.03em;
-		white-space: nowrap;
-		color: #ffcf92;
-	}
-	.tell span,
-	.tell small {
-		display: block;
-		font-size: 18px;
-		line-height: 1.45;
-	}
-	.tell span {
-		margin-top: 10px;
-	}
-	.tell small {
-		color: rgb(235 230 220 / 0.84);
-	}
 	/* on a phone it stands over the low towers of the night */
 	:global(.track.phone) .tell {
-		right: auto;
-		left: var(--pad);
 		top: var(--under);
-		bottom: auto;
-		text-align: left;
-	}
-	:global(.track.phone) .tell strong {
-		font-size: 42px;
-	}
-	:global(.track.phone) .tell span {
-		margin-top: 2px;
-		font-size: 15px;
-		line-height: 1.38;
 	}
 	:global(.track.phone) .tell small {
 		display: none;
