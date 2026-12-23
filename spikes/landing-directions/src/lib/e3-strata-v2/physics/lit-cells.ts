@@ -20,7 +20,7 @@ export type Lit = {
 };
 
 /** px to a run's height, and between two px of a row that belong to two runs */
-const TALL = 96;
+export const TALL = 96;
 const APART = 24;
 
 /** What each px of a view is, by the map's blue in fifties: 0 where neither picture has anything. The map and the two
