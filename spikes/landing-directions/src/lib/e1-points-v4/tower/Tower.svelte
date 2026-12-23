@@ -17,7 +17,6 @@
 	import { BAND, FOOT, placeAt, Ride, type Stop } from './ride.js';
 	import { CORNER, hang, STOREY, wallSpec, type View } from './wall.js';
 	import { FULL, Lamps, late, own, RING, writes, YEAR } from './windows.js';
-	import still from './facade.webp';
 
 	type Part = { id: string; years: { year: number }[] };
 	let {
@@ -236,7 +235,7 @@
 			return;
 		}
 		failed = false;
-		const hung = await hang(f, media('s1-face.webp'), () => field === f);
+		const hung = await hang(f, media('v4/s1-face.webp'), () => field === f);
 		if (field !== f) return;
 		if (!hung) {
 			failed = true;
@@ -298,7 +297,7 @@
 
 <div class="tower" class:live class:failed bind:this={root}>
 	<!-- until the drawing is there (or where it cannot be): the same facade as a still, dark -->
-	<div class="still" data-sky="night" style:background-image="url({still})" aria-hidden="true">
+	<div class="still" data-sky="night" style:background-image="url({media('v4/facade.webp')})" aria-hidden="true">
 		{#if latest}<span class="written"><LitYear year={latest} panes /></span>{/if}
 	</div>
 	<div class="run">

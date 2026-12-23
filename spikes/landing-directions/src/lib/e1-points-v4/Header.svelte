@@ -29,22 +29,23 @@
 	type Open = Drop | 'contact' | 'menu' | null;
 	const isDrop = (o: string | null): o is Drop => o === 'research' || o === 'publications' || o === 'software';
 	let open: Open = $state(null);
-	/** a picture is still behind the line */
-	let overPicture = $state(true);
 	/**
-	 * The ground of the picture the page opens with, as written out ahead of time: the landing's stage and the
-	 * head of an area's page are at night, and a page with no picture has the page's. Style resolves the page's
-	 * from the document's attribute, so the line is inked right before the page comes alive; it is measured from
-	 * then on.
+	 * How the line stands as the page opens, as written out ahead of time. It is over a picture of the night on the
+	 * landing, at the head of an area's page and over the year of the news; right above one on a post, whose tool
+	 * plays under the line; and otherwise over the page. Style resolves the page's ground from the document's
+	 * attribute, so the line is inked right before the page comes alive; it is measured from then on.
 	 */
-	const firstGround = (): 'night' | 'page' => {
-		const parts = site.path.split('/').filter(Boolean);
-		return !parts.length || (parts[0] === 'research' && parts.length === 2) ? 'night' : 'page';
+	const opens = (): 'over' | 'above' | 'page' => {
+		const parts = site.path.split('/').filter(Boolean), [part] = parts;
+		if (!part || (part === 'research' && parts.length === 2) || (part === 'news' && parts.length === 1)) return 'over';
+		return part === 'news' ? 'above' : 'page';
 	};
+	/** a picture is still behind the line */
+	let overPicture = $state(opens() !== 'above');
 	/** the ground of that picture */
-	let under = $state<'day' | 'night' | 'page'>(firstGround());
+	let under = $state<'day' | 'night' | 'page'>(opens() === 'over' ? 'night' : 'page');
 	/** the ground of a picture right under the solid line (none over the page) */
-	let beneath = $state<'day' | 'night' | undefined>(undefined);
+	let beneath = $state<'day' | 'night' | undefined>(opens() === 'above' ? 'night' : undefined);
 	/** the panel took the place of another one (it then comes without its opening movement) */
 	let swap = $state(false);
 	/** the panel was opened by a mouse resting on its name, so a press on the name keeps it open */
@@ -275,9 +276,13 @@
 		// an open panel lies over what is under the line: what was read before it opened is kept (read again
 		// once it closes)
 		if (open) return;
-		const below = document.elementFromPoint(innerWidth / 2, h + 1);
-		const ground = below && !node.contains(below) ? below.closest('[data-sky]') : null;
-		beneath = below && ground && ground.getAttribute('data-sky') !== 'page' ? skyOf(below) : undefined;
+		// (a picture that takes only a side of the window leaves the line to the page)
+		const grounds = [0.03, 0.5, 0.97].map((x) => {
+			const below = document.elementFromPoint(innerWidth * x, h + 1);
+			const ground = below && !node.contains(below) ? below.closest('[data-sky]') : null;
+			return below && ground && ground.getAttribute('data-sky') !== 'page' ? skyOf(below) : undefined;
+		});
+		beneath = grounds.every((g) => g === grounds[0]) ? grounds[0] : undefined;
 	};
 
 	// a turn of the ground changes the ground under the line (the landing's sheet, a page): it is read again at

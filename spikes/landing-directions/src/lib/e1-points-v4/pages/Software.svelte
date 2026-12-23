@@ -262,9 +262,6 @@
 				padding: 10px 8px;
 				outline-offset: -6px;
 			}
-			.go {
-				gap: 0 10px;
-			}
 		}
 	}
 	nav {

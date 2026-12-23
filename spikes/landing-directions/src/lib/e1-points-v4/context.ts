@@ -37,8 +37,8 @@ export const getSite = () => getContext<Site>(KEY);
 /** `asset` is typed by the files of the checkout; the pictures are not in the repository. */
 const file = asset as unknown as (path: string) => string;
 
-/** A file of the site's pictures: the ones E1 v2 shows (this version adds none of its own). */
-export const media = (name: string) => file(`sites/betlab/e1-points-v2/media/${name}`);
+/** A file of the site's pictures: one that E1 v2 shows, or (`v4/` before its name) one that came with this version. */
+export const media = (name: string) => file(`sites/betlab/${name.startsWith('v4/') ? 'e1-points-v4/media/' + name.slice(3) : 'e1-points-v2/media/' + name}`);
 
 /** The window that takes the phone's form of the stage and of an area's head (their tall stills, views and words): a
  *  narrow one held upright, and any narrower than 560px. A small window held on its side (a phone turned, 568 × 320

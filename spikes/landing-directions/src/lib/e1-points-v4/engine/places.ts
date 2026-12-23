@@ -171,7 +171,7 @@ export const places: Place[] = [
 					inset: tall ? 0.014 : 0.007,
 					pond: tall ? { far: [0.642, 0.642], from: 0, to: 1, quay: [0.8, 0.8657], off: [1.5, 1.19], deep: 1.02, things: [[0.885, 0.965, 0.76], [-1, 0.055, 0.7]] } : { far: [0.692, 0.748], from: 0.28, to: 0.72, quay: [0.802, 0.9813], off: [2.11, 1.02], deep: 1, things: [[0.826, 0.878, 0.795], [0.915, 0.968, 0.765]] },
 
-					file: tall ? 's1p-skies' : 's1-skies',
+					file: tall ? 'v4/s1p-skies' : 'v4/s1-skies',
 					across: tall,
 					mirror: tall ? 0.637 : 0.6865,
 					wet: tall ? 0.642 : 0.692,
@@ -182,7 +182,7 @@ export const places: Place[] = [
 				})
 			: undefined,
 		avenue: SKIES ? undefined : (tall) => ({ ...(tall ? avenueTall : avenue), pond: tall ? [-0.293, 1.756, 5.5, -0.682] : [-0.15, 1.03, 5.5, -0.685] }),
-		face: 's1-face',
+		face: 'v4/s1-face',
 		arrive: still,
 		work: {
 			wide: { cam: [0, 0, 0], shift: [0.0, 0.02], focus: 5.3, aperture: 0.006, zoom: 1 },

@@ -12,7 +12,6 @@
 	import LitYear from './LitYear.svelte';
 	import { hang, STOREY, wallSpec, type View } from './wall.js';
 	import { Lamps, late, own, RING, writes, YEAR } from './windows.js';
-	import still from './facade.webp';
 
 	let { year }: { year: number | undefined } = $props();
 
@@ -88,7 +87,7 @@
 		failed = !f;
 		lamps.clear();
 		if (!f) return;
-		const came = await hang(f, media('s1-face.webp'), () => field === f);
+		const came = await hang(f, media('v4/s1-face.webp'), () => field === f);
 		if (field !== f) return;
 		failed = !came;
 		if (!came) return;
@@ -104,7 +103,7 @@
 	});
 </script>
 
-<div class="band" {@attach lost} class:live class:failed bind:clientWidth={w} bind:clientHeight={h} data-sky="night" aria-hidden="true" style:background-image="url({still})">
+<div class="band" {@attach lost} class:live class:failed bind:clientWidth={w} bind:clientHeight={h} data-sky="night" aria-hidden="true" style:background-image="url({media('v4/facade.webp')})">
 	{#if year}<span class="written"><LitYear {year} panes /></span>{/if}
 	{#if alive && narrow.current}<Field {spec} {step} {ready} class="front" still={3} />{/if}
 </div>
