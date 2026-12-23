@@ -120,7 +120,7 @@
 		aria-valuemin={REACH[0]}
 		aria-valuemax={REACH[1]}
 		aria-valuenow={start}
-		aria-valuetext="{clock(start)}, {words.count[0]}{count}{words.count[1]} {words.mean}"
+		aria-valuetext="{clock(start)}, {words.count[0]}{count}{words.count[1]} {words.mean.replace(/,$/, '')}"
 		bind:this={track}
 		onpointerdown={onDown}
 		onpointermove={(e) => held && from(e)}

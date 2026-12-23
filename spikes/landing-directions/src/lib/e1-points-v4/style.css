@@ -61,6 +61,8 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 	   and it grows with the window instead of closing the page into a column */
 	--pad: clamp(20px, 4.4vw, 112px);
 	--head: 64px;
+	/* how high over the end of the stage the words of a place stand (less of it on a low window) */
+	--foot: clamp(36px, calc(16vh - 60px), 9vh);
 	--ease: cubic-bezier(0.22, 0.61, 0.21, 1);
 	/* the ground under a picture of a place, the night's (its --bg-2) on either ground of the page, and the
 	   ink of the words that stand there when the picture does not come */
@@ -399,7 +401,7 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 :where(.e1v4 .written) .tell {
 	position: absolute;
 	right: var(--right, var(--pad));
-	bottom: 9vh;
+	bottom: var(--foot);
 	margin: 0;
 }
 :where(.e1v4) .tell {
@@ -407,9 +409,9 @@ html[data-e1v4-theme='light'] .e1v4 [data-sky='page'] {
 }
 :where(.e1v4) .tell strong {
 	display: block;
-	margin-bottom: 10px;
+	margin-bottom: 0.14em;
 	font-family: var(--display);
-	font-size: clamp(40px, 5vw, 76px);
+	font-size: clamp(40px, min(5vw, 8.2vh), 76px);
 	line-height: 1;
 	font-weight: 330;
 	letter-spacing: -0.03em;

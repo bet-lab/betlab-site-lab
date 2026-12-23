@@ -43,7 +43,8 @@
 	const phone = $derived(small.current);
 	let failed = $state(false);
 	/** what is written into the pictures of the places, and shown with them */
-	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind): View['tell'] };
+	/** (`name`: where the lines of the place's name and its words stand) */
+	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind, name?: Rect): View['tell'] };
 	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
@@ -537,7 +538,7 @@
 					// the ground under the words goes as they do, also where the stage leaves and they go before the head line
 					textA: i === 0 && openA > 0.01 ? openA * 0.8 : shown,
 					nav: headH + gone,
-					tell: tellers[ids[i]]?.show(got[ids[i]] === undefined ? undefined : eng, 1 - smooth(0.9, 1.02, u), full.w, full.h, kind)
+					tell: tellers[ids[i]]?.show(got[ids[i]] === undefined ? undefined : eng, 1 - smooth(0.9, 1.02, u), full.w, full.h, kind, wordRects[i])
 				};
 				if (i === N - 1 && q > 0 && doorRects[i]) {
 					// the last place draws back into its door
@@ -957,7 +958,7 @@
 	.words.low {
 		/* (wide enough for the longest name to stand in two lines) */
 		width: min(calc(10.2 * var(--name)), calc(100% - 2 * var(--pad)));
-		bottom: 9vh;
+		bottom: var(--foot);
 	}
 	.words h2 {
 		font-family: var(--display);
@@ -1289,6 +1290,10 @@
 	}
 	.p-place {
 		padding-top: clamp(40px, 6vw, 88px);
+	}
+	/* (on the light ground a strip of it would part two pictures of one night) */
+	.p-open + .p-place {
+		padding-top: 0;
 	}
 	.p-place img {
 		width: 100%;

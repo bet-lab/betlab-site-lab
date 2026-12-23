@@ -5,6 +5,7 @@
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
 	import type { Points } from './engine/engine.js';
+	import type { Rect } from './engine/gl.js';
 	import { clamp, smooth } from './engine/ease.js';
 	import type { Kind } from './engine/places.js';
 	import { BEAT, cityOf, dayOf, hourFrom, lightAt, STOREY, xAt, type City, type SkylineState } from './engine/skyline.js';
@@ -34,11 +35,13 @@
 	const boxes: Record<string, Hush['at']> = {};
 	/** (on a short phone the number comes down to where the noon is named) */
 	let full = false;
+	/** half as wide as the hour is at its longest (px) */
+	let reach = 0;
 	onFaces(() => (key = ''));
 
-	/** Puts everything where the city is on a view of this size; `a`: how far the place is there at all. Returns the boxes
-	 *  of what is written, for the picture to go quiet behind it. */
-	export function show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind): Hush[] | undefined {
+	/** Puts everything where the city is on a view of this size; `a`: how far the place is there at all, `name`: where its name
+	 *  stands. Returns the boxes of what is written, for the picture to go quiet behind it. */
+	export function show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind, name?: Rect): Hush[] | undefined {
 		const s = (told = eng?.told.day);
 		if (!box) return;
 		if (!s || a <= 0.02) {
@@ -70,12 +73,13 @@
 				Object.assign(track.style, { left: `${from.toFixed(1)}px`, width: `${(xAt(city, 24) - from).toFixed(1)}px`, top: `${(water - high).toFixed(1)}px`, height: `${(high + 24).toFixed(1)}px` });
 			}
 			for (const [id, el] of Object.entries({ ...at, tell })) if (el) boxes[id] = boxOf(el, box);
+			reach = (at.now?.firstElementChild?.getBoundingClientRect().width ?? 0) / 2;
 			full = kind === 'phone' && boxes.tell[1] + boxes.tell[3] > boxes.noon[1] - boxes.noon[3] - 4;
 			// (it is written in its one line from the next frame on, and measured then)
 			key = settled ? now : '';
 		}
 		// (the hour stands under the sun's place on the water's edge, and stays on the view at either end of the day)
-		const t = s.clock, x = xAt(city, s.now), half = boxes.now?.[2] ?? 56, right = xAt(city, 24), here = Math.min(Math.max(x, city.left + half), right - half);
+		const t = s.clock, x = xAt(city, s.now), half = boxes.now?.[2] ?? 56, right = xAt(city, 24), here = Math.min(Math.max(x, city.left + half), right - reach);
 		if (Math.abs(hour - s.now) > 0.01) hour = s.now;
 		put(at.now, here, city.water);
 		if (boxes.now) boxes.now[0] = here;
@@ -93,8 +97,8 @@
 			night: fade(at.night, dark * smooth(BEAT.shift + 1, BEAT.shift + 1.4, t)),
 			noon: fade(at.noon, dark * smooth(BEAT.shift + 1.2, BEAT.shift + 1.6, t) * (full ? 1 - counted : 1)),
 			now: fade(at.now, come),
-			// (the ends of the day make way for the hour it is)
-			from: fade(at.from, ends * Math.max(1 - come, clamp((x - half - city.left - 42) / 20))),
+			// (the ends of the day make way for the hour it is, and the first of them for the place's name on a low window)
+			from: fade(at.from, boxes.from && name && boxes.from[1] + boxes.from[3] > name.y - 2 ? 0 : ends * Math.max(1 - come, clamp((x - half - city.left - 42) / 20))),
 			to: fade(at.to, ends * clamp((right - x - half - 50) / 20)),
 			tell: fade(tell, counted)
 		};
