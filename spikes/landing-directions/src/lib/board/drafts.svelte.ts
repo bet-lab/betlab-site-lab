@@ -14,8 +14,9 @@
 //     server may hold, and nothing goes out blind after a save that failed;
 //   - a text is sent only over the server text it was typed over, or over the draft's own last text.
 //     Where somebody else changed it, the draft stays in its field until a person types in it;
-//   - the tabs of a browser share the records. A draft finished in one tab, or gone on with there, does
-//     not come back from another; one whose record a tab only took the place of is kept by its own;
+//   - the pages of a browser share the records, those open in tabs and those Back can bring back. A draft
+//     finished on one page, or gone on with there, does not come back from another; one whose record a
+//     page only took the place of is kept by its own;
 //   - a field that was only focused writes nothing.
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -23,8 +24,8 @@ import { SvelteMap } from 'svelte/reactivity';
 type Kept = {
 	/** Names the edit: its page, and which one of that page's it is. New with each keystroke. */
 	id: string;
-	/** Another page's edit that this page took up and went on with: that page is done with it. */
-	over?: string;
+	/** The edits it went on from, as other pages had left them. */
+	over: string[];
 	typed: string;
 	/** The server's text it goes over. */
 	saved: string;
@@ -32,11 +33,16 @@ type Kept = {
 	sent?: string;
 };
 type Draft = Kept & { failures: number };
+/** The records, and the edits last finished (their key and id): a page that was away may still have one of them. */
+type Stored = { kept: Record<string, Kept>; done: [key: string, id: string][] };
 /** The text a key has on the server, as last read, and what the board does for it. */
 export type Target = {
 	value: string;
-	/** Save another text. True: it is there. False: it is not. Undefined: there was no answer, or no good one. */
-	save: (text: string) => Promise<boolean | undefined>;
+	/**
+	 * Save another text, if `fits` still holds as it leaves: it may stand in line first.
+	 * True: it is there. False: it is not. Undefined: there was no answer, or no good one.
+	 */
+	save: (text: string, fits: () => boolean) => Promise<boolean | undefined>;
 	/** Read the board again soon (draftsRead follows). */
 	look: () => void;
 	/** Keep a link from leaving the page until `done`. */
@@ -46,87 +52,99 @@ export type Target = {
 const SAVE_MS = 600;
 /** After this many failed saves in a row the draft stays, but only typing sends it again. */
 const MAX_FAILURES = 24;
+/** How many finished edits are remembered. */
+const DONE = 60;
 
 const drafts = new SvelteMap<string, Draft>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-/** The saves under way, by key: whose text it is, whether what was typed since is to follow at once, and whether another tab has gone on with it or is done with it. */
-const leaving = new Map<string, { id: string; follow: boolean; passed: boolean; done: Promise<void> }>();
+/** The saves under way, by key: whose text it is, and whether what was typed since is to follow at once. */
+const leaving = new Map<string, { id: string; follow: boolean; done: Promise<void> }>();
 /** Starts the name of every edit typed on this page. */
 const page = `${Math.random().toString(36).slice(2)}-`;
 let edits = 0;
-/** Browser-storage name of the records. */
+/** Browser-storage name of what is kept. */
 let keptAs = '';
 /** Undefined when what the key names is gone. */
 let target: (key: string) => Target | undefined = () => undefined;
 /** The server's texts have been read: before that nothing is sent. */
 let read = false;
-/** The records as this page last left them: brought back by the browser (Back), it has heard of no change since. */
-let left: Record<string, Kept> = {};
 
-/** The records: those there are, or those in a text that a storage event gives. */
-function readKept(raw?: string | null): Record<string, Kept> {
+const texts = (list: unknown) => Array.isArray(list) && list.every((x) => typeof x === 'string');
+function stored(): Stored {
 	try {
-		const v: unknown = JSON.parse((raw === undefined ? localStorage.getItem(keptAs) : raw) ?? '{}');
-		if (typeof v !== 'object' || v === null) return {};
-		return Object.fromEntries(
-			Object.entries(v).filter(([, k]) => [k?.id, k?.typed, k?.saved, k?.sent ?? '', k?.over ?? ''].every((x) => typeof x === 'string'))
-		);
+		const { kept, done } = JSON.parse(localStorage.getItem(keptAs) ?? '{"kept":{},"done":[]}');
+		return {
+			kept: Object.fromEntries(Object.entries<Kept>(kept).filter(([, k]) => texts([k?.id, k?.typed, k?.saved, k?.sent ?? '']) && texts(k.over))),
+			done: done.filter((x: string[]) => texts(x) && x.length === 2)
+		};
 	} catch {
 		// Storage unavailable, or not ours to read: nothing was kept.
-		return {};
+		return { kept: {}, done: [] };
 	}
 }
-/**
- * Writes an edit's record or removes it. A record of another edit is another tab's: only a keystroke takes its place.
- * Once that one is gone, this one is kept again.
- */
-function writeKept(key: string, { id, over, typed, saved, sent }: Kept, how: 'type' | 'update' | 'remove') {
-	const all = readKept();
-	const there = all[key]?.id;
-	if (how !== 'type' && there !== id && (how === 'remove' || there !== undefined)) return;
-	if (how === 'remove') delete all[key];
-	else all[key] = { id, over, typed, saved, sent };
+function store({ kept, done }: Stored) {
 	try {
-		if (Object.keys(all).length) localStorage.setItem(keptAs, JSON.stringify(all));
-		else localStorage.removeItem(keptAs);
+		localStorage.setItem(keptAs, JSON.stringify({ kept, done: done.slice(-DONE) }));
 	} catch {
 		// Not fatal: the draft lives for this visit only.
 	}
 }
+/** Another page has gone on with an edit, or is done with it: with that very one, or with a later one of its page. */
+function passed(key: string, { id }: Kept, { kept, done } = stored()) {
+	const ids = done.filter(([of]) => of === key).map(([, id]) => id);
+	const k = kept[key];
+	if (k && k.id !== id) ids.push(...k.over, ...(k.id.startsWith(page) ? [] : [k.id]));
+	const [by, nth] = id.split('-');
+	return ids.map((x) => x.split('-')).some(([b, n]) => b === by && Number(n) >= Number(nth));
+}
+/** Writes an edit's record in the place of any there is: only a keystroke does that to another page's. */
+function keep(key: string, { id, over, typed, saved, sent }: Kept, now = stored()) {
+	now.kept[key] = { id, over, typed, saved, sent };
+	store(now);
+}
+/** Once another page's that had taken its place is gone, it is kept again. */
+function keepAgain(key: string, d: Kept, now = stored()) {
+	if (!now.kept[key] && !passed(key, d, now)) keep(key, d, now);
+}
 function update(key: string, d: Draft) {
 	drafts.set(key, d);
-	writeKept(key, d, 'update');
+	const now = stored();
+	if (now.kept[key]?.id === d.id) keep(key, d, now);
+	else keepAgain(key, d, now);
 }
-/** A record's edit went on from this draft: a later one of the page that typed it, or one of a page that had taken it up. */
-function follows(k: Kept | undefined, d: Draft) {
-	if (!k) return false;
-	const [[by, nth], [page, last]] = [k.id.split('-'), d.id.split('-')];
-	return k.over === d.id || (by === page && Number(nth) > Number(last));
-}
+/** The server has a text that the draft may go over: the one it was typed over, its own last one, or the text itself. */
+const fits = (d: Draft, t: Target | undefined) => !!t && [d.typed, d.saved, d.sent].includes(t.value);
 
 /** Text to show for a key while it has unsaved typing; undefined when the saved value should show. */
 export const draftText = (key: string): string | undefined => drafts.get(key)?.typed;
 
-/** Forget a key's draft (saved, or its target is gone, e.g. a removed request). */
-export function dropDraft(key: string) {
+/** Let go of a key's draft on this page. */
+function forget(key: string) {
 	clearTimeout(timers.get(key));
 	timers.delete(key);
-	const d = drafts.get(key);
 	drafts.delete(key);
-	if (d) writeKept(key, d, 'remove');
 }
-/** Another tab has gone on with it, or is done with it: show what the board has, once its text is not under way here. */
+/** A key's draft is finished: saved, or its target is gone (e.g. a removed request). */
+export function dropDraft(key: string) {
+	const d = drafts.get(key);
+	forget(key);
+	if (!d) return;
+	const now = stored();
+	if (now.kept[key]?.id === d.id) delete now.kept[key];
+	for (const id of [...d.over, d.id]) now.done.push([key, id]);
+	store(now);
+}
+/** Another page has passed it: show what the board has, once its text is not under way here. */
 function giveUp(key: string, d: Draft) {
-	const now = leaving.get(key);
-	if (now?.id === d.id) return void (now.passed = true);
-	dropDraft(key);
+	if (leaving.get(key)?.id === d.id) return;
+	forget(key);
 	target(key)?.look();
 }
 
 /** Show what is kept, as a page does that has not read the board yet. */
 function takeUp() {
 	read = false;
-	for (const [key, k] of Object.entries(readKept())) if (!drafts.has(key)) drafts.set(key, { ...k, failures: 0 });
+	for (const [key, k] of Object.entries(stored().kept)) if (!drafts.has(key)) drafts.set(key, { ...k, failures: 0 });
 }
 /** Keep this page's drafts under `name`, and show the ones kept there. Before the server is read. */
 export function keepDrafts(name: string, find: typeof target) {
@@ -147,16 +165,13 @@ if (typeof window !== 'undefined') {
 	const flushAll = () => {
 		for (const key of [...drafts.keys()]) flushDraft(key);
 	};
-	addEventListener('pagehide', () => {
-		flushAll();
-		left = readKept();
-	});
+	addEventListener('pagehide', flushAll);
 	addEventListener('pageshow', (e) => {
 		if (!e.persisted) return;
-		// Brought back, it goes on as a new page does (the store reads the board again). A page opened since took up what
-		// was left: where that is not there any more, it was finished or gone on with.
-		const now = readKept();
-		for (const [key, d] of [...drafts]) if (left[key]?.id === d.id && now[key]?.id !== d.id) dropDraft(key);
+		// Brought back (Back), it has heard nothing meanwhile: it goes on as a new page does, with the records there are
+		// and what of its own nobody has passed. (The store reads the board again.)
+		const now = stored();
+		for (const [key, d] of [...drafts]) if (now.kept[key]?.id === d.id || passed(key, d, now)) forget(key);
 		takeUp();
 	});
 	document.addEventListener('visibilitychange', () => {
@@ -164,23 +179,26 @@ if (typeof window !== 'undefined') {
 	});
 	addEventListener('storage', (e) => {
 		if (e.key !== keptAs) return;
-		// (each change in turn: there may be a later one by now)
-		const [was, is] = [readKept(e.oldValue), readKept(e.newValue)];
+		const now = stored();
 		for (const [key, d] of [...drafts])
-			if (follows(is[key], d) || (!is[key] && was[key]?.id === d.id)) giveUp(key, d);
-			else if (!is[key]) writeKept(key, d, 'update');
+			if (passed(key, d, now)) giveUp(key, d);
+			else keepAgain(key, d);
 	});
 }
 
 /** Record a keystroke. */
 export function typeDraft(key: string, text: string) {
 	const d = drafts.get(key);
+	const over = !d ? [] : d.id.startsWith(page) ? d.over : [...d.over, d.id];
 	// (before the first read the page knows no server text: a kept draft's own stands)
-	const saved = (read ? undefined : d?.saved) ?? target(key)?.value ?? '';
-	const over = d?.id.startsWith(page) ? d.over : d?.id;
-	const next = { id: `${page}${++edits}`, over, typed: text, saved, sent: d?.sent, failures: 0 };
+	let saved = (read ? undefined : d?.saved) ?? target(key)?.value ?? '';
+	let sent = d?.sent;
+	// (another tab that shows it too may have sent it since, over what it had read then)
+	const there = stored().kept[key];
+	if (there && there.id === d?.id && there.sent !== undefined && there.sent !== sent) ({ saved, sent } = there);
+	const next = { id: `${page}${++edits}`, over, typed: text, saved, sent, failures: 0 };
 	drafts.set(key, next);
-	writeKept(key, next, 'type');
+	keep(key, next);
 	clearTimeout(timers.get(key));
 	timers.set(
 		key,
@@ -197,7 +215,7 @@ export function flushDraft(key: string, fresh = false) {
 	timers.delete(key);
 	const d = drafts.get(key);
 	if (!d) return;
-	writeKept(key, d, 'update');
+	keepAgain(key, d);
 	if (!read) return;
 	const before = leaving.get(key);
 	if (before) {
@@ -206,26 +224,28 @@ export function flushDraft(key: string, fresh = false) {
 		target(key)?.hold(before.done);
 		return;
 	}
-	if (follows(readKept()[key], d)) return giveUp(key, d);
+	if (passed(key, d)) return giveUp(key, d);
 	const t = target(key);
 	if (t && d.sent !== undefined && !fresh) return t.look();
 	// Gone, or already there, or what it was typed over. (After another text of its own that had no answer it is sent
 	// once more: that one may be late.)
 	if (!t || (t.value === d.typed && (d.sent ?? d.typed) === d.typed) || (d.sent === undefined && d.typed === d.saved)) return dropDraft(key);
-	if (![d.typed, d.saved, d.sent].includes(t.value)) return;
+	if (!fits(d, t)) return;
 	update(key, { ...d, saved: t.value, sent: d.typed });
-	const now = { id: d.id, follow: false, passed: false, done: Promise.resolve() };
+	const now = { id: d.id, follow: false, done: Promise.resolve() };
 	leaving.set(key, now);
 	now.done = send(key, d, t);
 }
 async function send(key: string, d: Draft, t: Target) {
-	const ok = await t.save(d.typed).catch(() => undefined);
-	const { follow, passed } = leaving.get(key)!;
+	// (while it stood in line the page may have been left and brought back, or another tab gone on with it)
+	const ok = await t.save(d.typed, () => read && !passed(key, d) && fits(d, target(key))).catch(() => undefined);
+	const { follow } = leaving.get(key)!;
 	leaving.delete(key);
 	const now = drafts.get(key);
 	if (now?.id === d.id && ok) dropDraft(key);
-	else if (now?.id === d.id && passed) giveUp(key, d);
+	else if (now?.id === d.id && passed(key, d)) giveUp(key, d);
 	// (one taken up since may have another text under way)
 	else if (now?.sent === d.typed) update(key, ok ? { ...now, saved: d.typed, sent: undefined } : { ...now, sent: ok === false ? undefined : d.typed, failures: now.failures + 1 });
-	if (follow) flushDraft(key);
+	if (!read) t.look();
+	else if (follow) flushDraft(key);
 }
