@@ -58,7 +58,7 @@ const NEAR = 0.028;
 
 /** a picture of the evening, for the moment a turned screen has to wait for its own: the sky's colour, and the parapets' */
 const EVENING = 'rgb(24, 32, 43)';
-const GLOWS = ['rgb(242, 67, 39)', 'rgb(129, 39, 24)', 'rgb(97, 35, 23)', 'rgb(62, 35, 28)'];
+const GLOWS = ['rgb(242, 67, 39)', 'rgb(129, 39, 24)', 'rgb(97, 35, 23)', 'rgb(71, 31, 23)'];
 /** and how long it waits, ms, before it shows the day's photograph instead */
 const WAITS = 4000;
 
