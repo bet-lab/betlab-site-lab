@@ -4,9 +4,10 @@
 // it boreholes going down into the ground. Then it runs, a winter and a summer in turn. In winter the ground's water,
 // barely warm, comes up the boreholes; the heat pump sends warm water up to the rooms, floor by floor from the lowest,
 // and what it has taken from the ground's water goes back down cold, so that the ground round the boreholes cools. In
-// summer it is the other way round: cool water goes up to the rooms, in the same order, and the heat it brings back
-// from them goes down into the ground, which warms. Between the two the pipes rest: the old season's colour goes out
-// of all of them, and out of the rooms, before the new one's sets out.
+// summer it is the other way round: cool water goes up to the rooms, in the same order, and the heat taken from it goes
+// down into the ground from the same moment on, so that the ground warms. Between the two the pipes rest: the old season's colour goes out
+// of all of them, and out of the rooms, before the new one's sets out; and the rooms, left to the day outside, grow cold
+// or hot until the new water has come to them.
 //
 // Nothing here is drawn over the photograph but the readings. The stage's own picture is the closed building; the
 // plates hold the same picture cut open, plain, warm and cool (each equal to the others, px for px, where nothing
@@ -178,34 +179,37 @@ const OFF = 0.9;
 const OFF_ROOM = 1.4;
 /** the season's own water sets out from the foot of the boreholes at this time, and the `flow` map counts from there */
 const LATE = 0.95;
-/** the seconds the map's 256 steps span; on its way the water is at the heat pump, and back at it from the rooms */
+/** the seconds the map's 256 steps span; on its way the water is at the heat pump */
 const SPAN = 3.8;
 const AT_PUMP = 1.55;
-const BACK_HOME = 3.7;
-/** in summer the ground's water changes nothing that is seen, and the rooms' sets out from the heat pump without waiting for it */
-const EARLY = 1.4;
-/** the water goes back down to the ground once it has given its heat (winter), once the rooms' heat has come to it (summer) */
-const DOWNWARD = [LATE + AT_PUMP, LATE - EARLY + BACK_HOME] as const;
+/** the heat pump runs from when the ground's water is at it, and sends both its waters off at once: one up to the rooms,
+ *  the other down to the ground, with what it has taken from the first (summer) or without what it has given it (winter) */
+const DOWNWARD = LATE + AT_PUMP;
 /** each floor's rooms begin to change when the water has come to them, the lowest first; it takes so long, the air near
  *  the ceiling first */
 const FILL = [2.5, 2.95, 3.4] as const;
 const ON = 1.15;
 /** the still (reduced motion): late in the first winter, every room warm */
 const STILL_T = 7.4;
-/** the heat drawn from the ground (winter) and put into it (summer): from … to. For the same load the ground takes
- *  more than it gives, as the heat pump's own work goes in with it: (1 + 1/4) to (1 − 1/4) at a COP of 4 */
-const TAKE = [1.7, 7.95] as const;
-const GIVE = [3.7, 7.95] as const;
+/** Heat is drawn from the ground (winter) and put into it (summer) from when the water sent down has come to it. For the
+ *  same load it takes more than it gives, as the heat pump's own work goes in with it: (1 + 1/4) to (1 − 1/4) at a COP of 4 */
+const GIVES = [2.9, 7.95] as const;
 /** °C outside: the mild day it begins on, the winter's, the summer's */
 const MILD = 18;
 const COLD = -8;
 const HOT = 31;
-/** what the rooms are kept at, winter and summer */
+/** what the rooms are kept at, winter and summer; and what they come to in the turn of the season, with no water in their pipes */
 const WITHIN = [22, 26] as const;
+const ALONE = [18, 28] as const;
+/** they begin to when the day outside has passed what they are at, colder or hotter, and are there before the water comes, s */
+const ADRIFT = [
+	[0.5, 2.7],
+	[1.65, 2.8]
+] as const;
 /** and the ground's before it is asked for anything */
-const UNDER = 14.2;
+const UNDER = 13.8;
 /** °C by a borehole to a unit of the field below: some 11° there as a winter ends and 19° as a summer does, in every year */
-const PER_Q = 0.86;
+const PER_Q = 0.83;
 
 type State = {
 	/** 0 winter, 1 summer */
@@ -218,31 +222,33 @@ type State = {
 	store: number;
 	/** the winter outside: frost on the lawn and the roof, the trees bare */
 	frost: number;
-	/** °C outside, and in the rooms */
+	/** °C outside; and in the top floor's rooms, left and right */
 	air: number;
-	within: number;
+	within: Pair;
 };
 /** the year at t s after the building has opened */
 const yearAt = (t: number): State => {
 	const n = Math.floor(t / HALF);
 	const a = t - n * HALF;
 	const d = (n % 2) as 0 | 1;
-	const start = LATE - (d ? EARLY : 0);
-	const on = (k: number, late: number) => span(a, start + FILL[k] + late, start + FILL[k] + late + ON);
-	const plant = Math.max(OFF_ROOM - 0.1, start + AT_PUMP - 0.2);
+	const on = (k: number, late: number) => span(a, LATE + FILL[k] + late, LATE + FILL[k] + late + ON);
+	const plant = LATE + AT_PUMP - 0.2;
+	const rooms = FLOORS.map((k): Pair => [on(k, 0), on(k, 0.12)]);
 	const outside = ease(span(a, 0, d ? 2.4 : 2.2));
 	const [from, to] = [n ? (d ? COLD : HOT) : MILD, d ? HOT : COLD];
-	// from when the last season's colour goes out of the rooms until this one's has come to the top one, whose wall tells it
-	const kept = n ? ease(span(a, 0.4, start + FILL[2] + ON)) : 1;
+	const before = WITHIN[n ? 1 - d : 0];
+	const alone = before + (ALONE[d] - before) * ease(span(a, ADRIFT[d][0], ADRIFT[d][1]));
+	/** and with the season's colour in it a room is at what it is kept at again */
+	const kept = (s: number) => alone + (WITHIN[d] - alone) * ease(s);
 	return {
 		d,
 		old: n ? 1 - ease(a / OFF_ROOM) : 0,
-		rooms: FLOORS.map((k) => [on(k, 0), on(k, 0.12)]),
+		rooms,
 		plant: ease(span(a, plant, plant + 1)),
 		store: ease(span(a, plant + 0.4, plant + 1.4)),
 		frost: d ? 1 - outside : outside,
 		air: from + (to - from) * outside,
-		within: WITHIN[1 - d] + (WITHIN[d] - WITHIN[1 - d]) * kept
+		within: [kept(rooms[2][0]), kept(rooms[2][1])]
 	};
 };
 
@@ -272,10 +278,9 @@ const switched = (t: number) => {
 	const n = Math.floor(t / HALF);
 	const out: Pair[] = [];
 	for (let k = Math.max(0, n - 5); k <= n; k++) {
-		const [[a, b], full] = k % 2 ? [GIVE, 1.25 / 0.75] : [TAKE, -1];
+		const full = k % 2 ? 1.25 / 0.75 : -1;
 		const q = n - k === 5 ? full * (1 - (t / HALF - n)) : full;
-		if (t > k * HALF + a) out.push([k * HALF + a, q]);
-		if (t > k * HALF + b) out.push([k * HALF + b, -q]);
+		for (const [at, dq] of [[GIVES[0], q], [GIVES[1], -q]]) if (t > k * HALF + at) out.push([k * HALF + at, dq]);
 	}
 	return out;
 };
@@ -304,7 +309,7 @@ const DEPTH = Array.from({ length: GY }, (_, j) =>
 );
 /** The field → how much of the season's plate shows. It begins where the soil is a little under 1° off what it was, some 2 m
  *  from a borehole as a season ends, and is whole by the pipe; between two boreholes the soil keeps its own colour. */
-const SHOWS = { cool: [0.95, 4.4, 0.92], warm: [0.85, 6.2, 0.88] } as const;
+const SHOWS = { cool: [0.8, 3.9, 0.92], warm: [0.95, 6.5, 0.88] } as const;
 const shade = (q: number, sign: 1 | -1) => {
 	const [from, to, most] = sign > 0 ? SHOWS.warm : SHOWS.cool;
 	return most * clamp((q - from) / (to - from)) ** 1.15;
@@ -344,6 +349,11 @@ const BY_HOLE = [
 
 /** the scene goes on where it was when the stage makes a new painter on the same canvas (a turn of the screen) */
 const CLOCKS = new WeakMap<HTMLCanvasElement, number>();
+/** and its last picture, in the middle of a year: it stands until the new painter's own plates are all in. One that no
+ *  new painter takes at once is given back. */
+const LEFT = new WeakMap<HTMLCanvasElement, Kit>();
+/** in the middle of a year whose plates do not come for the box that is there now, the building is left open and dry after so long, s */
+const PATIENCE = 6;
 /** the box has kept its size for so long, s, before the plates are cut to it again */
 const SETTLED = 0.18;
 
@@ -385,8 +395,8 @@ type Kit = {
 	held?: Sheet;
 	mask?: Sheet;
 };
-/** px of the figure, and of the name over it; or of both in one line, and no name over it */
-type Word = { i: 0 | 1 | 2; x: number; base: number; align: 'left' | 'right' | 'center'; px: number; name: number; ink: string };
+/** px of the figure, and of the name over it; or of both in one line, and no name over it; and which room's wall it is on */
+type Word = { i: 0 | 1 | 2; room?: 0 | 1; x: number; base: number; align: 'left' | 'right' | 'center'; px: number; name: number; ink: string };
 
 export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) => {
 	let lang = first;
@@ -402,8 +412,13 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	let drawn = '';
 	/** what the picture without its water was last put together for */
 	let composed = '';
-	/** 0–1: a painter that takes the scene over on its way (a turn of the screen) lets its pictures in over a moment */
+	/** 0–1: a painter that takes the scene over on its way (a turn of the screen) lets its pictures in over a moment: a
+	 *  year's all at once, when all of them are there */
 	let glow = clock > WAIT ? 0 : 1;
+	/** s it has stood in the middle of a year without that year's plates; and, still, whether it has given up on them */
+	let waited = 0;
+	let bare = false;
+	let late: ReturnType<typeof setTimeout> | undefined;
 
 	const again = () => {
 		drawn = '';
@@ -418,8 +433,9 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 	const photo = stagePhoto(canvas, frame, 'renew-one', active, again);
 
 	let kit: Kit | undefined;
-	/** what was made for the box before this one: its picture, stretched, stands until this one's is there */
-	let was: Kit | undefined;
+	/** what was made for the box before this one, or by the painter before: its picture, stretched, stands until this one's is there */
+	let was = LEFT.get(canvas);
+	LEFT.delete(canvas);
 	let settle = 0;
 	/** the browser had no canvas to give: the photograph stands alone, and they are asked for again when the box changes */
 	let short = false;
@@ -433,6 +449,10 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		if (!t) return;
 		drop(...t.cuts, t.lit?.sheet, t.held, t.mask);
 		t.cuts = [];
+	};
+	const letGo = () => {
+		free(was);
+		was = undefined;
 	};
 	const place = (v: View) => {
 		const dpr = scaleOf(canvas, v);
@@ -645,7 +665,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			for (let role = 1; role < ROLES; role++) {
 				// winter's own water is the warm one and summer's the cool, but on the way down to the ground the other's
 				const own = role === DOWN ? 1 - d : d;
-				const u = role === DOWN ? a - DOWNWARD[d] - late : a - LATE - late + (d && role > DOWN ? EARLY : 0);
+				const u = a - (role === DOWN ? DOWNWARD : LATE) - late;
 				strong[own][256 * role + i] = rise(u);
 				strong[1 - own][256 * role + i] = old;
 			}
@@ -702,7 +722,7 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			if (x0 <= EDGE || x1 >= v.W - EDGE || y0 <= 2) continue;
 			const r = fit(1, WITHIN, (x1 - x0) * (n ? 0.96 : 0.8), (y1 - y0) * 0.86, like);
 			if (!r) continue;
-			out.push({ i: 1, x: (x0 + x1) / 2, base: (y0 + y1) / 2 + tall(r.px, r.name) / 2, align: 'center', ...r, ink: ON_WALL });
+			out.push({ i: 1, room: n ? 1 : 0, x: (x0 + x1) / 2, base: (y0 + y1) / 2 + tall(r.px, r.name) / 2, align: 'center', ...r, ink: ON_WALL });
 			break;
 		}
 		// the ground's
@@ -718,21 +738,21 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		room = Math.max(0, Math.min(high, side < half ? v.H * ((half - 2) / (half - Math.max(2, side)) - 1) : Infinity));
 		return out;
 	};
-	const speak = (air: number, within: number, soil: number, indoors: number) => {
+	const speak = (air: number, within: Pair, soil: number, sure: number, indoors: number) => {
 		if (!view) return;
 		words ??= readings(view);
 		const dpr = scaleOf(canvas, view);
 		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 		ctx.textBaseline = 'alphabetic';
-		for (const { i, x, base, align, px, name, ink } of words) {
-			const a = i ? indoors : 1;
+		for (const { i, room: at = 0, x, base, align, px, name, ink } of words) {
+			const a = i ? indoors : sure;
 			if (a < 0.01) continue;
 			ctx.globalAlpha = a;
 			ctx.fillStyle = ink;
 			ctx.textAlign = align;
 			ctx.shadowColor = i === 2 ? SHADE : 'transparent';
 			ctx.shadowBlur = i === 2 ? px * 0.5 * dpr : 0;
-			const figure = degrees(Math.round([air, within, soil][i]));
+			const figure = degrees(Math.round([air, within[at], soil][i]));
 			if (!name) {
 				ctx.font = NAME(px);
 				ctx.fillText(`${NAMES[lang][i]} ${figure}`, x, base);
@@ -748,8 +768,8 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.shadowBlur = 0;
 	};
 
-	/** The soil the turf's edge is made of, and the concrete of the walls and their insulation: pieces of the open picture, of the height they are
-	 *  drawn at, laid side by side and mirrored so that they join. */
+	/** The soil the turf's edge is made of, and the concrete of the walls and their insulation: pieces of the open picture,
+	 *  of the height they are drawn at, laid side by side and mirrored so that they join. */
 	const stuffs: { of?: string; soil?: CanvasPattern | null; wall?: CanvasPattern | null; pad?: CanvasPattern | null } = {};
 	const stuff = (img: HTMLImageElement) => {
 		if (stuffs.of === img.src) return stuffs;
@@ -851,6 +871,41 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		ctx.restore();
 	};
 
+	/** What stood in another box, where it belongs in this one, below the row all the pictures share. Past its own edges the lawn
+	 *  beside the building and the soil under it go on, mirrored, so that no other season shows there for the moment it stands. */
+	const lend = (n: Kit, old: Kit) => {
+		if (!old.held) return;
+		const s = n.k / old.k;
+		const [x, y] = [n.ox + (old.whole.x - old.ox) * s, n.oy + (old.whole.y - old.oy) * s];
+		const [w, h] = [old.whole.w * s, old.whole.h * s];
+		ctx.save();
+		ctx.beginPath();
+		ctx.rect(0, n.whole.y, canvas.width, canvas.height);
+		ctx.clip();
+		ctx.setTransform(s, 0, 0, s, x, y);
+		ctx.drawImage(old.held.c, 0, 0);
+		if (old.lit) {
+			ctx.setTransform(s, 0, 0, s, n.ox - old.ox * s, n.oy - old.oy * s);
+			lay(ctx, old.lit, old.top);
+		}
+		const [W, H] = [canvas.width, canvas.height];
+		let [x0, x1, y0, y1] = [Math.ceil(x) + 1, Math.floor(x + w) - 1, Math.ceil(y) + 1, Math.floor(y + h) - 1];
+		/** the strips that go on: what there is of the lawn on either side, of the soil under the building, of the sky over its roof */
+		const strip = (px: number, most: number) => Math.round(clamp(px, 14 * n.k, most * n.k)) + 1;
+		const [left, right] = [strip(n.ox + 556 * n.k - x0, 220), strip(x1 - n.ox - 1912 * n.k, 220)];
+		const [low, high] = [strip(y1 - n.oy - 1590 * n.k, 90), strip(20 * n.k, 20)];
+		/** so much of the canvas once more, the other way round, at the far side of its own edge */
+		const fold = (px: number, py: number, pw: number, ph: number, edge: number, up = false) => {
+			ctx.setTransform(up ? 1 : -1, 0, 0, up ? -1 : 1, up ? 0 : 2 * edge, up ? 2 * edge : 0);
+			ctx.drawImage(canvas, px, py, pw, ph, px, py, pw, ph);
+		};
+		for (; x0 > 0; x0 -= left) fold(x0, 0, left, H, x0);
+		for (; x1 < W; x1 += right) fold(x1 - right, 0, right, H, x1);
+		for (; y1 < H; y1 += low) fold(0, y1 - low, W, low, y1, true);
+		for (; y0 > n.whole.y; y0 -= high) fold(0, y0, W, high, y0, true);
+		ctx.restore();
+	};
+
 	const draw = () => {
 		if (!active() || !view) return;
 		const at = calm ? OPENED + STILL_T : clock;
@@ -859,9 +914,11 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		const img = opens() ? plates[0].img() : undefined;
 		const n = kit;
 		const ready = turns();
-		const y = p >= 1 && t > 0 && (ready || was) ? yearAt(t) : undefined;
+		const y = t > 0 && n && (ready || was) ? yearAt(t) : undefined;
+		// In the middle of a year, with nothing of it to show yet: no other day's building and no other day's readings.
+		const waits = t > 0 && !y && !bare;
 		// the same picture as the one that is up: nothing to do
-		const now = !photo() ? 'none' : p <= 0 || !img || !n ? 'closed' : p < 1 ? `cut ${p}` : y ? '' : `open ${glow} ${span(at, WAIT + OPEN, OPENED)}`;
+		const now = !photo() ? 'none' : waits ? 'waits' : y ? '' : p <= 0 || !img || !n ? 'closed' : p < 1 ? `cut ${p}` : `open ${glow} ${span(at, WAIT + OPEN, OPENED)}`;
 		if (now && now === drawn) return;
 		drawn = now;
 		ctx.save();
@@ -885,17 +942,18 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			}
 			ctx.globalAlpha = 1;
 		};
-		if (now !== 'none' && now !== 'closed' && img && n) {
-			if (p < 1) opening(n, img, p, base);
-			else if (y && ready) {
+		const lent = !!was;
+		if (now !== 'none' && now !== 'closed' && now !== 'waits' && n) {
+			if (y && !ready) lend(n, was!);
+			else if (y) {
+				if (was && glow < 1) lend(n, was);
 				// The rooms and the frost as often as they change; the ground, slow, a dozen times a second.
 				const state = [Math.round(t * 12), y.old, ...y.rooms.flat(), y.plant, y.store, y.frost].map((q) => q.toFixed(3)).join();
 				if (state !== composed || !n.held) {
 					compose(n, y, t);
 					composed = state;
-					free(was);
-					was = undefined;
 				}
+				if (glow >= 1) letGo();
 				if (short) base();
 				else {
 					ctx.globalAlpha = glow;
@@ -904,19 +962,14 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 					water(n.lit!, t);
 					lay(ctx, n.lit!, n.top);
 				}
-			} else {
-				base();
-				if (y && was?.held && was.lit) {
-					const s = n.k / was.k;
-					ctx.setTransform(s, 0, 0, s, n.ox - was.ox * s, n.oy - was.oy * s);
-					ctx.globalAlpha = glow;
-					ctx.drawImage(was.held.c, was.whole.x, was.whole.y);
-					ctx.globalAlpha = 1;
-					lay(ctx, was.lit, was.top);
-				}
-			}
+			} else if (p < 1 && img) opening(n, img, p, base);
+			else base();
 		}
-		if (now !== 'none') speak(y ? y.air : MILD, y ? y.within : WITHIN[0], y ? groundAt(t) : UNDER, now === 'closed' ? 0 : (calm ? 1 : ease(span(at, WAIT + OPEN, OPENED))) * glow);
+		if (now !== 'none' && now !== 'waits') {
+			// the readings go on where the picture has; where it comes in, they come with it
+			const sure = lent ? 1 : glow;
+			speak(y ? y.air : MILD, y ? y.within : [WITHIN[0], WITHIN[0]], y ? groundAt(t) : UNDER, y ? sure : 1, now === 'closed' ? 0 : (calm ? 1 : ease(span(at, WAIT + OPEN, OPENED))) * sure);
+		}
 		ctx.restore();
 	};
 
@@ -926,6 +979,13 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		if (pumping || !calm || !active()) return;
 		const more = step();
 		draw();
+		if (!bare && !turns())
+			late ??= setTimeout(() => {
+				if (!calm || turns() || !active()) return;
+				bare = true;
+				letGo();
+				again();
+			}, PATIENCE * 1000);
 		if (more)
 			pumping = requestAnimationFrame(() => {
 				pumping = 0;
@@ -976,9 +1036,17 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 			calm = false;
 			const s = shown();
 			const at = eye.step(dt);
-			if (at !== 'on') [clock, glow] = [0, 1];
+			if (at !== 'on') {
+				[clock, glow] = [0, 1];
+				letGo();
+			}
 			// it waits closed until it is in whole and the picture it opens on has come, and open until its year's have
-			if (opens()) glow = Math.min(1, glow + dt / 0.5);
+			if (clock > OPENED ? turns() : opens()) glow = Math.min(1, glow + dt / 0.5);
+			waited = clock > OPENED && !turns() && settle <= 0 ? waited + dt : 0;
+			if (waited > PATIENCE) {
+				[clock, glow, waited] = [OPENED, 0, 0];
+				letGo();
+			}
 			if (at !== 'away' && (clock > 0 || s === 1)) {
 				const next = clock + dt;
 				if (next <= WAIT || (opens() && (next > OPENED ? turns() : clock > WAIT || !!kit?.from[0]))) clock = next;
@@ -1007,9 +1075,21 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		dispose() {
 			leaveAI(canvas, me);
 			cancelAnimationFrame(pumping);
+			clearTimeout(late);
 			making?.on.return();
-			free(kit);
-			free(was);
+			const last = clock <= OPENED ? undefined : turns() && kit?.held ? kit : was;
+			for (const t of [kit, was]) if (t !== last) free(t);
+			if (last) {
+				drop(...last.cuts, last.mask);
+				last.cuts = [];
+				last.mask = undefined;
+				LEFT.set(canvas, last);
+				queueMicrotask(() => {
+					if (LEFT.get(canvas) !== last) return;
+					LEFT.delete(canvas);
+					free(last);
+				});
+			}
 			drop(ground);
 			kit = was = undefined;
 		}
