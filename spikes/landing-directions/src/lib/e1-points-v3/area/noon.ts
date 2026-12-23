@@ -20,7 +20,7 @@ export const outside = (h: number) => {
 /** what 4 kW of panels give, kW */
 export const sun = (h: number) => (h > 7.4 && h < 17.4 ? 3 * Math.sin(((h - 7.4) / 10) * Math.PI) ** 1.4 : 0);
 /** heat for a unit of electricity, with water warm enough for the tank */
-export const cop = (h: number) => clamp(3 + 0.07 * outside(h + 0.5), 2, 4.5);
+export const cop = (h: number) => 3 + 0.07 * outside(h + 0.5);
 /** the heat the house takes to keep its rooms at 21 °C, less what people, appliances and the sun in its windows give, kW */
 export const load = (h: number) => Math.max(0.2, 0.125 * (21 - outside(h + 0.5)) - 1 - 0.6 * Math.max(0, Math.sin(((h - 6.5) / 10.5) * Math.PI)));
 

@@ -1,7 +1,7 @@
 // Whether insulating an old house pays for itself, over a hundred possible courses of the next twenty years: how cold
 // each winter is, where the price of heat goes, how warm the people keep it. What a thickness saves falls off as it
 // grows (the heat through a wall is 1/(R0 + d/λ)); what it costs does not.
-import { erfc, probit, seeded } from './math.js';
+import { probit, seeded } from './math.js';
 
 export const CASES = 100;
 export const YEARS = 20;
@@ -12,8 +12,8 @@ export const THICKEST = 300;
 const WALL = { area: 150, r0: 0.9, lambda: 0.034, hours: 66, price: 105, fixed: 62000, mm: 330 };
 /** of that resistance, the still air on the inner and on the outer face */
 const AIR = { in: 0.13, out: 0.04 };
-/** where the row of draws begins: a stretch of it whose hundred give the odds of thirty thousand to within two in a
- *  hundred for every thickness, and what the one in the middle has left to within ten (ten thousand won) */
+/** where the row of draws begins: a stretch of it whose hundred give the odds of many thousands to within three
+ *  in a hundred for every thickness, and what the one in the middle has left to within ten (ten thousand won) */
 const FROM = { row: 141, seed: 2100 };
 const corput = (i: number, b: number) => {
 	let f = 1, r = 0;
@@ -89,6 +89,3 @@ export function futures(mm: number): Futures {
 	const ends = paths.map((p) => p[YEARS]).sort((a, b) => a - b);
 	return { paths, back, pays: back.filter((y) => y < Infinity).length, mid: (ends[CASES / 2 - 1] + ends[CASES / 2]) / 2 };
 }
-const whole = ways.map((w) => w.reduce((a, b) => a + b));
-/** the share of them that have their money back, without the steps that come of counting a hundred */
-export const odds = (mm: number) => (mm ? whole.reduce((a, w) => a + erfc(Math.log(costs(mm) / saves(mm) / w) / 0.08) / 2, 0) / CASES : 0);

@@ -25,4 +25,14 @@ export const sceneOf: Record<SceneId, () => Promise<Scene>> = {
 	seasons: () => import('./scene-seasons.js').then((m) => new m.Seasons())
 };
 
+/** About how high each stands with its words, px: on a phone, and on a window that is not wide enough for its words to
+ *  stand in the picture (on a wide one it fills the window). The page keeps the room until the picture is there. */
+export const roomOf: Record<SceneId, readonly [phone: number, narrow: number]> = {
+	clock: [1490, 1040],
+	futures: [1230, 1145],
+	noon: [1120, 810],
+	quarter: [1390, 980],
+	seasons: [1300, 1010]
+};
+
 export const sceneWords: Record<SceneId, SceneWords> = { clock, futures, noon, quarter, seasons };

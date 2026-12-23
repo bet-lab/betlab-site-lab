@@ -1,7 +1,6 @@
 // What a scene of an area page is: dots of light over the whole width of the window, one thing the reader
 // sets, and the words that stand in it.
 import { Flock, Ink } from './ink.js';
-import { clamp } from './math.js';
 import { Stipple } from './stipple.js';
 
 /** A word standing in the picture, at a place of its own (px). */
@@ -39,23 +38,6 @@ export type Range = {
 	/** whether the marks at either end, too, stand around their places: where the picture has something of its own over each */
 	middle?: boolean;
 };
-
-/** How a scene divides the window: its picture from the page's margin on, and beside it, where there is room, a
- *  column for what is gained. */
-export type Frame = {
-	pad: number;
-	small: boolean;
-	/** the window without the page's margins, and the picture's part of it */
-	inner: number;
-	bw: number;
-	/** whether there is a column, and its width */
-	wide: boolean;
-	col: number;
-};
-export function frame(w: number, pad: number, small: boolean): Frame {
-	const inner = w - 2 * pad, wide = inner > 860, col = wide ? clamp(inner * 0.19, 190, 260) : 0;
-	return { pad, small, inner, wide, col, bw: inner - (wide ? col + clamp(inner * 0.06, 40, 88) : 0) };
-}
 
 /** Where a block of the page's own words stands in a picture that has room for it, px. */
 export type Spot = { x: number; y: number; w: number };

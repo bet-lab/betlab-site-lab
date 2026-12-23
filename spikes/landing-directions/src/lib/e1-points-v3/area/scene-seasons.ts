@@ -45,7 +45,6 @@ export class Seasons extends Scene {
 	private readonly strata = new Strata();
 	private readonly buys = new Bought();
 	private small = false;
-	/** whether the page's words stand in the picture, beside the neighbourhood */
 	/** whether what a home has bought stands in the sky */
 	private aloft = false;
 	private site: Site = PLACE;

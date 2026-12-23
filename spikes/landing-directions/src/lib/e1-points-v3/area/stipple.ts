@@ -174,20 +174,29 @@ void main() {
 
 /** what draws the dots on a canvas; the ground under them is the page's night */
 export interface Painter {
+	/** the canvas it draws on: another than the one it was given where that could not be had for the plain way */
+	readonly canvas: HTMLCanvasElement;
 	/** `up`: how far the canvas reaches over the picture's upper edge, px (a part of `h`) */
 	draw(s: Stipple, w: number, h: number, dpr: number, ink?: Ink, up?: number): void;
 	dispose(): void;
 }
 const NIGHT = [6 / 255, 13 / 255, 22 / 255] as const;
 
-export function painter(canvas: HTMLCanvasElement, again: () => void): Painter | null {
+export function painter(canvas: HTMLCanvasElement, again: () => void): Painter {
 	const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
-	try {
-		return gl ? new Light(canvas, gl, again) : plain(canvas);
-	} catch {
-		// a graphics card that does not take the programs: the page goes on without the picture
-		return null;
+	if (gl) {
+		try {
+			return new Light(canvas, gl, again);
+		} catch {
+			// a graphics card that does not take the programs. A canvas stays of the kind it was first asked for, so another
+			// takes its place
+			const other = canvas.cloneNode() as HTMLCanvasElement;
+			canvas.replaceWith(other);
+			canvas = other;
+			gl.getExtension('WEBGL_lose_context')?.loseContext();
+		}
 	}
+	return plain(canvas);
 }
 
 class Light implements Painter {
@@ -208,7 +217,7 @@ class Light implements Painter {
 		this.again();
 	};
 	constructor(
-		private readonly canvas: HTMLCanvasElement,
+		readonly canvas: HTMLCanvasElement,
 		private readonly gl: WebGL2RenderingContext,
 		private readonly again: () => void
 	) {
@@ -393,10 +402,12 @@ class Strip {
 	}
 }
 
-function plain(canvas: HTMLCanvasElement): Painter | null {
+function plain(canvas: HTMLCanvasElement): Painter {
 	const c = canvas.getContext('2d');
-	if (!c) return null;
+	// where not even that can be had, the words and the control do without
+	if (!c) return { canvas, draw() {}, dispose() {} };
 	return {
+		canvas,
 		draw(s, w, h, dpr, ink, up = 0) {
 			c.setTransform(dpr, 0, 0, dpr, 0, 0);
 			c.lineJoin = 'round';

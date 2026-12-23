@@ -38,11 +38,3 @@ export function probit(p: number): number {
 		(((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1)
 	);
 }
-
-/** The complementary error function (Abramowitz & Stegun 7.1.26, |error| < 1.5e-7). */
-export function erfc(x: number): number {
-	const z = Math.abs(x);
-	const t = 1 / (1 + 0.3275911 * z);
-	const y = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z);
-	return x >= 0 ? y : 2 - y;
-}

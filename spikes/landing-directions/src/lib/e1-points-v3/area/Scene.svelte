@@ -1,17 +1,23 @@
+<script module lang="ts">
+	/** How high each stood at a size of the window. The page of a reader who comes back is as long as they left it even
+	 *  before the pictures are there, and so they are where they were */
+	const stood = new Map<string, number>();
+</script>
+
 <script lang="ts">
 	// The scene of an area page: one picture in dots over the whole width of the window that shows what the
 	// area is good for, and one thing the reader sets. It plays its control through once as it comes into view,
 	// then it is the reader's; a hand on the picture moves the control as well as one on the control itself. It
 	// stands at night like the place at the head of the page. Where motion is not wanted it stands at its place
 	// of rest, and only follows the control.
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import { watchRatio } from '../engine/engine.js';
 	import { getSite, PHONE } from '../context.js';
 	import { clamp } from './math.js';
 	import type { Label, Numbers, Range, Scene } from './scene.js';
 	import { hold, play, tie } from './say.js';
-	import { sceneOf, sceneWords, type SceneId } from './scenes.js';
+	import { roomOf, sceneOf, sceneWords, type SceneId } from './scenes.js';
 	import { painter } from './stipple.js';
 
 	let { id: name }: { id: SceneId } = $props();
@@ -43,10 +49,14 @@
 	let above = $state(0);
 	let room = $state(0);
 	let ready = $state(false);
+	/** its code cannot be had: the page goes on without it */
+	let missing = $state(false);
 	let told = $state('');
 	let set: ((v: number) => void) | undefined;
 	let toggle: (() => void) | undefined;
 	let fit: (() => void) | undefined;
+	const here = () => [name, lang, innerWidth, matchMedia(PHONE).matches ? '' : innerHeight].join();
+	const before = typeof window === 'undefined' ? undefined : untrack(() => stood.get(here()));
 	// the sentences of another language take another height
 	$effect(() => {
 		void lang;
@@ -64,13 +74,11 @@
 
 	const scene: Attachment<HTMLElement> = (box) => {
 		const which = name;
-		const canvas = box.querySelector('canvas')!;
 		const less = matchMedia('(prefers-reduced-motion: reduce)'), phone = matchMedia(PHONE);
 		let fig: Scene | undefined, r!: Range, gone = false, seen = false, raf = 0, last = 0, ratio = 1, dirty = true;
 		let way = 0, own = false, moved = false, width = 0, high = 0, telling = 0, took = 0;
-		const paint = () => fig && brush?.draw(fig.dots, width, height + above, ratio, fig.ink, above);
-		const brush = painter(canvas, () => paint());
-		if (!brush) return;
+		const paint = () => fig && brush.draw(fig.dots, width, height + above, ratio, fig.ink, above);
+		const brush = painter(box.querySelector('canvas')!, () => paint()), { canvas } = brush;
 		const stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = stage.parentElement!.querySelector<HTMLElement>('.how')!;
 		// how high the title and the longest of the sentences are in a place of the picture, or over it: `room` the
 		// sentences alone, `all` from the title on
@@ -135,7 +143,7 @@
 		const size = () => {
 			const w = box.clientWidth;
 			if (!fig || !w) return;
-			ratio = Math.min(2.5, devicePixelRatio || 1);
+			ratio = Math.min(2, devicePixelRatio || 1);
 			high = innerHeight;
 			fig.measure = (at) => measure({ x: 0, y: 0, ...at }).all;
 			fig.lay(w, parseFloat(getComputedStyle(small).paddingLeft), phone.matches, phone.matches ? 0 : high - TOP - OVER - UNDER - small.offsetHeight - 20);
@@ -158,6 +166,7 @@
 			tell();
 			keep();
 			paint();
+			void tick().then(() => gone || stood.set(here(), box.closest('section')!.offsetHeight));
 		};
 		const frame = (now: number) => {
 			raf = 0;
@@ -258,8 +267,14 @@
 			if (!phone.matches && Math.abs(innerHeight - high) > 40) size();
 		};
 		addEventListener('resize', taller);
-		void sceneOf[which]().then((f) => {
+		// asked for again when the net has let it fall; it stays away for good where a new edition of the site has other files
+		const fetched = (left: number): Promise<Scene | null> => sceneOf[which]().catch(() => (left && !gone ? new Promise((ok) => setTimeout(ok, left > 1 ? 1200 : 5000)).then(() => fetched(left - 1)) : null));
+		void fetched(2).then((f) => {
 			if (gone) return;
+			if (!f) {
+				missing = true;
+				return;
+			}
 			fig = f;
 			r = f.range;
 			plan();
@@ -339,7 +354,16 @@
 	}
 </script>
 
-<section class="scene" data-sky="night" aria-labelledby="{id}-head" style:padding-block={heading ? `${OVER}px ${UNDER}px` : undefined}>
+<section
+	class={['scene', { there: ready }]}
+	data-sky="night"
+	aria-labelledby="{id}-head"
+	hidden={missing}
+	style:padding-block={heading ? `${OVER}px ${UNDER}px` : undefined}
+	style:min-height={before && !ready ? `${before}px` : undefined}
+	style:--phone="{roomOf[name][0]}px"
+	style:--narrow="{roomOf[name][1]}px"
+>
 	<div class="stage">
 		<header
 			class={['wrap', { over: heading }]}
@@ -421,6 +445,21 @@
 		/* the sentences change while the page stands still: without this a browser that holds on to the words at the upper
 		   edge of the window would scroll the page whenever one of them takes a line more or less */
 		overflow-anchor: none;
+	}
+	/* until the picture is there its place is kept, about as high as it will be: a wide window is filled by it (what is
+	   not wide is what leaves the scenes less than 1080 px between the margins), a phone is PHONE in context.ts */
+	.scene:not(.there) {
+		min-height: max(734px, 100svh - 64px);
+	}
+	@media (max-width: 1184px) {
+		.scene:not(.there) {
+			min-height: var(--narrow);
+		}
+	}
+	@media (max-width: 559px), (max-width: 700px) and (orientation: portrait) {
+		.scene:not(.there) {
+			min-height: var(--phone);
+		}
 	}
 	/* one picture after another: as far apart as the page's other parts */
 	.scene + :global(.scene) {

@@ -35,12 +35,11 @@ export type Plan = {
 	/** what the day costs, and the sun that had nowhere to go, kWh */
 	cost: number;
 	spilt: number;
-	dear: number;
 };
 
 /** puts a day together from what the battery does in every hour (kWh in, or out where it is below 0) */
 function settle(clear: number, does: (h: number, level: number) => number): Plan {
-	const zero = () => Array<number>(DAY).fill(0), p: Plan = { direct: zero(), back: zero(), buy: zero(), own: zero(), fill: zero(), kept: [], level: zero(), sunny: zero(), cost: 0, spilt: 0, dear: 0 };
+	const zero = () => Array<number>(DAY).fill(0), p: Plan = { direct: zero(), back: zero(), buy: zero(), own: zero(), fill: zero(), kept: [], level: zero(), sunny: zero(), cost: 0, spilt: 0 };
 	const held: [number, number, boolean][] = [];
 	let level = 0;
 	const days = 4;
@@ -69,7 +68,6 @@ function settle(clear: number, does: (h: number, level: number) => number): Plan
 		p.buy[h] = Math.max(0, short - back);
 		p.cost += (p.buy[h] + fill) * price(h);
 		p.spilt += rest - own;
-		if (h >= DEAR[0] && h < DEAR[1]) p.dear += p.buy[h] + fill;
 	}
 	return p;
 }

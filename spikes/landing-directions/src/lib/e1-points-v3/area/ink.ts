@@ -1,6 +1,5 @@
 // The fine lines and soft fields that lie under the dots of a scene, and the dots that fly from one place of it
 // to another. A line keeps its points and glides to where they are sent, as a dot does.
-import { clamp } from './math.js';
 import { tint, type RGB, type Stipple } from './stipple.js';
 
 const glide = (dt: number, pace: number) => 1 - Math.exp(-dt * pace);
