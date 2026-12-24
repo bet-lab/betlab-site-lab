@@ -20,6 +20,12 @@ const bucket = (page, b) => page.locator(`[data-study-panel] [data-bucket-choice
 const bucketOf = async (server, slug) => (await server.read()).items[slug]?.bucket ?? null;
 const put = (server, id, patch) => server.post({ op: 'item', id, patch });
 const openTab = (page, name) => page.getByRole('tab', { name }).click();
+/** The panel scrolled until this much of its recording's lower end is left in sight. */
+const leaves = (video, px) =>
+	video.evaluate((v, px) => {
+		const box = v.closest('aside');
+		box.scrollBy(0, v.getBoundingClientRect().bottom - box.getBoundingClientRect().top - px);
+	}, px);
 const readAgain = (page) =>
 	Promise.all([
 		page.waitForResponse((r) => r.url().endsWith('/api/board') && r.request().method() === 'GET'),
@@ -108,6 +114,108 @@ export function studiesTests(engine) {
 			assert.equal(await picked(page), 'e1-points-v3');
 			assert.equal(await at(page, 's'), 'e1-points-v3');
 		});
+
+		it('under a filter kept from the last time, the panel opens on a study it shows, not on the settled one', async ({ go, server }) => {
+			await put(server, 'r2-fields', { bucket: 'undecided' });
+			const page = await go('?v=studies&only=undecided');
+			await until('it is that one', async () => (await picked(page).catch(() => '')) === 'r2-fields');
+			const settled = await page.locator('[data-study-card]').filter({ hasText: '정한 시안' }).getAttribute('data-study-card');
+			await bucket(page, 'landing').click();
+			await until('its own bucket is the one that changes', async () => (await bucketOf(server, 'r2-fields')) === 'landing');
+			assert.equal(await bucketOf(server, settled), null);
+			await go('?v=studies', page);
+			await until('without a filter it is the settled one', async () => (await picked(page).catch(() => '')) === settled);
+		});
+
+		it('under a filter, a search that finds none of its versions leaves the panel on the one the filter shows', async ({ go, server }) => {
+			await put(server, 'e1-points', { bucket: 'undecided' });
+			const page = await go('?v=studies&only=undecided');
+			await until('it is that one', async () => (await picked(page).catch(() => '')) === 'e1-points');
+			await page.keyboard.press('/');
+			await page.keyboard.type('R2');
+			await page.locator('[data-none-found]').waitFor();
+			assert.equal(await picked(page), 'e1-points');
+		});
+
+		it('a filter pressed while a search finds nothing opens the panel on one the filter shows', async ({ go, server }) => {
+			await put(server, 'r2-fields', { bucket: 'undecided' });
+			const page = await go('?v=studies&s=e1-points-v3');
+			await until('it is that one', async () => (await picked(page).catch(() => '')) === 'e1-points-v3');
+			await page.keyboard.press('/');
+			await page.keyboard.type('없는말입니다');
+			await page.locator('[data-none-found]').waitFor();
+			await page.getByRole('button', { name: /^보류/ }).first().click();
+			await until('it gives way', async () => (await picked(page).catch(() => '')) === 'r2-fields');
+			await page.getByRole('button', { name: '찾는 말 지우기' }).click();
+			await sleep(200);
+			assert.equal(await picked(page), 'r2-fields');
+		});
+
+		it('grid: the versions under a picture are wide enough to be hit, stand apart, and are in their cell', async ({ go, server }) => {
+			const page = await go('?v=studies');
+			await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
+			// (each with a bucket, whose mark takes room too: those of the studies with the most versions)
+			const most = await page.evaluate(() => [...document.querySelectorAll('[data-study-card]')].map((c) => [...c.querySelectorAll('[data-version-pick]')].map((x) => x.dataset.versionPick)).filter((l) => l.length > 2));
+			assert.ok(most.some((l) => l.length > 3));
+			for (const slug of most.flat()) await put(server, slug, { bucket: 'element' });
+			// (without its first, a study's name is on the second: a long one)
+			await put(server, 'e1-points', { bucket: 'drop' });
+			await go('?v=studies', page);
+			await until('the marks are there', async () => (await page.locator('[data-version-pick="b3-cinematic"] [style*="clip-path"]').count()) === 1);
+			for (const width of [1440, 1280, 1260, 1040, 870, 840, 390, 320]) {
+				await page.setViewportSize({ width, height: 900 });
+				let wrong = [];
+				const look = async () => {
+					wrong = await page.evaluate(async () => {
+						// (the grid has its columns for a width once the page is drawn at it)
+						for (let n = 0; n < 2; n++) await new Promise((done) => requestAnimationFrame(done));
+						const wordsEnd = (x) => {
+							const texts = document.createTreeWalker(x, NodeFilter.SHOW_TEXT);
+							const words = document.createRange();
+							while (texts.nextNode()) if (texts.currentNode.data.trim()) words.selectNodeContents(texts.currentNode);
+							return words.getBoundingClientRect().right;
+						};
+						const past = [...document.querySelectorAll('[data-study-card]')].flatMap((card) => {
+							const cell = card.getBoundingClientRect();
+							const names = [...card.querySelectorAll('[data-version-pick]')].map((x) => ({ x, box: x.getBoundingClientRect(), end: wordsEnd(x) }));
+							// 10px from the words of one to the next, and where the cell has no room for that, 1.5 at the least.
+							const all = names.reduce((sum, { box, end }) => sum + Math.max(24, end - box.left + 10), 0);
+							const apart = all <= cell.width ? 10 : 1.5;
+							return names.flatMap(({ x, box: { left, right, top, bottom }, end }) => {
+								// (a point is looked up at the whole pixel nearest to it: a pixel in from each end is its own)
+								const hits = (at) => bottom > innerHeight || x.contains(document.elementFromPoint(at, (top + bottom) / 2));
+								return right - left >= 23.9 && hits(left + 1) && hits(right - 1) && right - end >= apart - 0.1 && end <= cell.right ? [] : [`${x.dataset.versionPick}: ${left.toFixed(1)}–${right.toFixed(1)}, its words to ${end.toFixed(1)}, its cell to ${cell.right.toFixed(1)}`];
+							});
+						});
+						return document.documentElement.scrollWidth > innerWidth ? [...past, `the page is ${document.documentElement.scrollWidth} wide`] : past;
+					});
+					return !wrong.length;
+				};
+				await until(`${width}`, look).catch(() => assert.deepEqual(wrong, [], `${width}`));
+			}
+		});
+
+		it(
+			'grid: where a cell has no room for all the versions, the first, the newest and the one shown are named',
+			async ({ go }) => {
+				const page = await go('?v=studies');
+				await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
+				const [family, all] = await page.evaluate(() =>
+					[...document.querySelectorAll('[data-study-card]')].map((c) => [c.dataset.family, [...c.querySelectorAll('[data-version-pick]')].map((x) => x.dataset.versionPick)]).toSorted(([, a], [, b]) => b.length - a.length)[0]
+				);
+				assert.ok(all.length > 3);
+				const row = page.locator(`[data-family="${family}"]`);
+				const named = () => row.locator('[data-version-pick]').evaluateAll((l) => l.map((x) => x.dataset.versionPick));
+				await page.setViewportSize({ width: 320, height: 640 });
+				await until('three have room', async () => (await named()).length === 3);
+				const shown = await row.getAttribute('data-study-card');
+				for (const one of [all[0], shown, all.at(-1)]) assert.ok((await named()).includes(one), one);
+				await go(`?v=studies&s=${all[1]}`, page);
+				await until('the one picked is among them', async () => (await named()).join() === [all[0], all[1], all.at(-1)].join());
+			},
+			// (where every one has room, and more than there are now)
+			{ viewport: { width: 1920, height: 1000 } }
+		);
 
 		it('grid: every study in the window', async ({ go }) => {
 			const page = await go('?v=studies');
@@ -218,6 +326,70 @@ export function studiesTests(engine) {
 			await page.locator('[data-study-panel] [data-tile]').first().click();
 			await page.locator('[data-viewer]').waitFor();
 			await until('it stops', () => video.evaluate((v) => v.paused));
+		});
+
+		it('recording: scrolled out of the panel it does not play on unseen, and stands there when it is back', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			await page.getByRole('button', { name: /전체 스크롤 녹화 재생/ }).click();
+			const panel = page.locator('[data-study-panel]');
+			const video = panel.locator('video');
+			const runs = () => video.evaluate((v) => !v.paused && !v.seeking && v.currentTime > 0.2);
+			await until('it plays', runs);
+			// (left where the picture was pressed, the pointer would come to lie on the name of the scene, and hold it)
+			await page.mouse.move(4, 4);
+			await leaves(video, 20);
+			await sleep(400);
+			assert.ok(await runs(), 'part of it in sight');
+			await leaves(video, -2);
+			await until('it stops', async () => !(await runs()));
+			const t = await video.evaluate((v) => v.currentTime);
+			await leaves(video, 150);
+			await sleep(400);
+			assert.deepEqual(await video.evaluate((v) => [v.paused, v.currentTime]), [true, t]);
+		});
+
+		it('recording: in a window of its own it plays on out of sight, and stands once that is closed', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			await page.getByRole('button', { name: /전체 스크롤 녹화 재생/ }).click();
+			const video = page.locator('[data-study-panel] video');
+			const runs = () => video.evaluate((v) => !v.paused && !v.seeking && v.currentTime > 0.2);
+			await until('it plays', runs);
+			await page.mouse.move(4, 4);
+			// (no such window opens here: the page is told that there is one, and that it is closed)
+			await video.evaluate((v) => {
+				window.apart = v;
+				Object.defineProperty(document, 'pictureInPictureElement', { configurable: true, get: () => window.apart });
+			});
+			await leaves(video, -2);
+			const t = await video.evaluate((v) => v.currentTime);
+			await sleep(500);
+			assert.ok((await runs()) && (await video.evaluate((v) => v.currentTime)) > t, 'it plays on in its window');
+			await video.evaluate((v) => {
+				window.apart = null;
+				v.dispatchEvent(new Event('leavepictureinpicture'));
+			});
+			await until('it stands', async () => !(await runs()));
+		});
+
+		it('recording: out of sight, the name of its scene let go of does not start it, and a moment pressed plays in sight', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			await page.getByRole('button', { name: /전체 스크롤 녹화 재생/ }).click();
+			const panel = page.locator('[data-study-panel]');
+			const video = panel.locator('video');
+			const runs = () => video.evaluate((v) => !v.paused && !v.seeking && v.currentTime > 0.2);
+			await until('it plays', runs);
+			await panel.locator('[data-scene-shown] [data-copy-link]').hover();
+			await until('it stands while the name is read', async () => !(await runs()));
+			await leaves(video, -2);
+			await sleep(300);
+			await page.mouse.move(4, 4);
+			await sleep(400);
+			assert.equal(await video.evaluate((v) => v.paused), true);
+			await panel.getByRole('button', { name: '7번째 장면부터 재생' }).click();
+			await until('it plays from there', () => video.evaluate((v) => !v.paused && !v.seeking && v.currentTime > 18));
+			await sleep(400);
+			assert.ok(await runs(), 'and goes on');
+			assert.ok(await video.evaluate((v) => v.getBoundingClientRect().top >= v.closest('aside').getBoundingClientRect().top), 'whole in sight');
 		});
 
 		it('recording: a study without one says so and offers none', async ({ go }) => {
@@ -657,6 +829,21 @@ export function studiesTests(engine) {
 			}
 		});
 
+		it('비교: from a place of the study in the panel, both stand as far down; from its picture, at the start', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3&at=6.00');
+			const video = page.locator('[data-study-panel] video');
+			// (a place is a share of the 34 s every recording has; the stand-in of these tests is shorter)
+			const share = await until('it stands there', () => video.evaluate((v) => !v.seeking && v.currentTime > 1 && v.currentTime / 34));
+			await page.locator('[data-compare-study]').click();
+			await loaded(page);
+			await until('both stand there', async () => (await clips(page)).every((c) => Math.abs(c.t / c.d - share) < 0.01));
+			assert.deepEqual(await sides(page), ['e1-points-v2', 'e1-points-v3']);
+			await openTab(page, /^시안/);
+			await cell(page, 'b3-cinematic-v9').click();
+			await page.locator('[data-compare-study="b3-cinematic-v9"]').click();
+			await until('at the start', async () => (await sides(page)).includes('b3-cinematic-v9') && (await place(page)) === 0);
+		});
+
 		it('비교: left for another tab and come back to, each is where it was', async ({ go }) => {
 			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
 			await loaded(page);
@@ -779,5 +966,128 @@ export function studiesTests(engine) {
 				await until('the next has the keyboard', async () => (left > 1 ? /비교에서 빼기$/ : /^재생$/).test(await focused(page)));
 			}
 		});
+
+		// --- Judged side by side ---
+		it('비교: each is judged under its own recording, and it is the verdict it has on the 시안 tab', async ({ go, server }) => {
+			const page = await go('?v=compare&of=e1-points,e1-points-v2');
+			await loaded(page);
+			await page.locator('[data-play]').click();
+			const [one, two] = ['e1-points', 'e1-points-v2'].map((slug) => page.locator(`[data-about="${slug}"]`));
+			for (const [side, name] of [[one, /^E1 (?!v)/], [two, /^E1 v2 /]]) assert.match((await side.locator('[data-whose]').innerText()).replace(/\s/g, ' '), name);
+			await one.getByRole('radio', { name: '랜딩' }).click();
+			await two.getByRole('button', { name: '싫어요' }).click();
+			await two.getByRole('button', { name: '밋밋함' }).click();
+			await two.locator('[data-note]').fill('too dark');
+			await until('each has its own', async () => {
+				const { 'e1-points': a, 'e1-points-v2': b } = (await server.read()).items;
+				return a?.bucket === 'landing' && !a.like && !a.note && b?.like === -1 && b.reasons?.join() === '밋밋함' && b.note === 'too dark' && !b.bucket;
+			});
+			// (and they have played on meanwhile)
+			assert.ok((await clips(page)).every((c) => c.runs && c.t > 0.2));
+			assert.deepEqual(await sides(page), ['e1-points', 'e1-points-v2']);
+			await go('?v=studies&s=e1-points-v2', page);
+			const panel = page.locator('[data-study-panel="e1-points-v2"]');
+			assert.equal(await panel.locator('[data-note]').inputValue(), 'too dark');
+			for (const name of ['싫어요', '밋밋함']) assert.equal(await panel.getByRole('button', { name }).getAttribute('aria-pressed'), 'true', name);
+		});
+
+		it('비교: one discarded there stays beside the other, is said to be, and comes back to the bucket it had', async ({ go, server }) => {
+			await put(server, 'e1-points', { bucket: 'landing' });
+			const page = await go('?v=compare&of=e1-points,e1-points-v2');
+			await loaded(page);
+			const verdict = page.locator('[data-verdict="e1-points"]');
+			await verdict.locator('[data-bucket-choice="drop"]').click();
+			await page.locator('[data-discard-line]').waitFor();
+			assert.match((await page.locator('[data-discard-line]').innerText()).replace(/\s+/g, ' '), /^버렸습니다: E1 \S.*\S · 요소 \d+개가 함께 빠졌습니다 되돌리기/);
+			assert.equal(await bucketOf(server, 'e1-points'), 'drop');
+			// (once more, over its picture)
+			assert.equal(await page.locator('[data-dropped-line]').count(), 1);
+			await page.locator('[data-compare="e1-points"] [data-dropped-line]').waitFor();
+			assert.deepEqual(await sides(page), ['e1-points', 'e1-points-v2']);
+			await page.locator('[data-undo]').click();
+			await until('it is back where it was', async () => (await bucketOf(server, 'e1-points')) === 'landing');
+			await until('with the keyboard on that', () => page.evaluate(() => !!document.activeElement.closest('[data-verdict="e1-points"] [data-bucket-choice="landing"]')));
+			assert.equal(await page.locator('[data-discard-line], [data-dropped-line]').count(), 0);
+			// One that had none: on the first of them, not away from the verdict (there the arrows would change the tab).
+			await page.locator('[data-verdict="e1-points-v2"] [data-bucket-choice="drop"]').click();
+			await page.locator('[data-undo]').click();
+			await until('it has none again', async () => (await bucketOf(server, 'e1-points-v2')) === null);
+			await until('with the keyboard on its verdict', () => page.evaluate(() => !!document.activeElement.closest('[data-verdict="e1-points-v2"] [data-bucket-choice]')));
+			// With the keyboard, it stays on what was pressed.
+			await verdict.locator('[data-bucket-choice="drop"]').focus();
+			await page.keyboard.press('Enter');
+			await page.locator('[data-undo]').waitFor();
+			assert.equal(await focused(page), '버림');
+			// The line is for the tab it was pressed on.
+			await openTab(page, /^시안/);
+			await page.locator('[data-studies-grid]').waitFor();
+			assert.equal(await page.locator('[data-discard-line]').count(), 0);
+		});
+
+		it('비교: in a note the keys write; left with Esc, they are the recordings’ again', async ({ go, server }) => {
+			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
+			await loaded(page);
+			const side = page.locator('[data-about="e1-points-v2"]');
+			await side.locator('[data-note]').click();
+			await page.keyboard.type('a b');
+			await page.keyboard.press('ArrowLeft');
+			await page.keyboard.press('ArrowRight');
+			assert.deepEqual([(await clips(page)).some((c) => c.runs), await place(page)], [false, 0]);
+			await page.keyboard.press('Escape');
+			await until('it is saved', async () => (await server.read()).items['e1-points-v2']?.note === 'a b');
+			await page.keyboard.press('ArrowRight');
+			const next = await until('they step on', () => place(page));
+			// Along the buckets the arrows move the keyboard, and choose nothing.
+			await side.getByRole('radio', { name: '랜딩' }).focus();
+			await page.keyboard.press('ArrowRight');
+			await until('the bucket beside it has the keyboard', async () => (await focused(page)) === '부품');
+			assert.equal(await place(page), next);
+			assert.equal(await bucketOf(server, 'e1-points-v2'), null);
+			await side.getByRole('button', { name: '좋아요' }).focus();
+			await page.keyboard.press('ArrowRight');
+			await until('from 좋아요 they step on', async () => (await place(page)) > next);
+			assert.equal((await server.read()).items['e1-points-v2'].like ?? 0, 0);
+		});
+
+		for (const width of [640, 768, 870, 1440])
+			it(
+				`비교: four judged side by side in a window of ${width}px, with nothing cut and nothing wider than its column`,
+				async ({ go, server }) => {
+					const four = ['e1-points', 'e1-points-v2', 'e1-points-v3', 'r1-films'];
+					// (with what else a verdict may show: the reasons, and what is discarded)
+					for (const slug of four) await put(server, slug, { like: -1 });
+					await put(server, 'e1-points-v2', { bucket: 'drop' });
+					const page = await go(`?v=compare&of=${four}`);
+					await until('each has its reasons', async () => (await page.locator('[data-verdict] [data-reasons]').count()) === 4);
+					const cut = await page.locator('[data-verdict] button').evaluateAll((all) =>
+						all.flatMap((x) => {
+							const words = document.createRange();
+							words.selectNodeContents(x);
+							const [box, its] = [x.getBoundingClientRect(), words.getBoundingClientRect()];
+							return its.left < box.left + 1 || its.right > box.right - 1 || its.height > box.height ? [x.textContent.trim()] : [];
+						})
+					);
+					assert.deepEqual(cut, []);
+					const wide = await page.locator('[data-about]').evaluateAll((all) => all.flatMap((x) => (x.scrollWidth > x.clientWidth ? [`${x.dataset.about}: ${x.scrollWidth} in ${x.clientWidth}`] : [])));
+					assert.deepEqual(wide, []);
+					assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+					// A title with no room beside its label goes under it whole, not its last word alone. (Beside the two buttons
+					// over a small picture there may be less than a title takes: only there is one in two lines.)
+					const titles = page.locator(':is([data-name], [data-whose]) .inline-block');
+					assert.equal(await titles.count(), 8);
+					const parted = await titles.evaluateAll((all) =>
+						all.flatMap((x) => {
+							if (x.offsetHeight < 1.5 * parseFloat(getComputedStyle(x).lineHeight)) return [];
+							const room = x.parentElement.getBoundingClientRect().width;
+							x.style.whiteSpace = 'nowrap';
+							const whole = x.offsetWidth;
+							x.style.whiteSpace = '';
+							return whole > room && x.closest('[data-name]') ? [] : [`${x.textContent}: ${whole} in ${room}`];
+						})
+					);
+					assert.deepEqual(parted, []);
+				},
+				{ viewport: { width, height: 900 } }
+			);
 	});
 }

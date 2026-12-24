@@ -108,6 +108,24 @@ export function boardTests(engine) {
 			assert.equal(await requestText(page).inputValue(), '');
 		});
 
+		it('request: the addresses in its answer are links, and its words stay as they were written', async ({ go, server }) => {
+			const here = ['https://a.example.ts.net:18380/sites/betlab/board/?v=studies&s=e1-points-v3&at=6.00#x', 'http://b.example/', 'https://c.example/?of=e1,e2', 'https://d.example/x'];
+			const reply = `판 하나를 더했습니다(${here[0]}).\n둘째는 ${here[1]}에서, https:// 는 주소가 아닙니다. 나머지는 ${here[2]},${here[3]}`;
+			await server.post({ op: 'request.add', targets: [], text: '어디서 보나' });
+			await server.post({ op: 'request.set', id: (await server.read()).requests[0].id, patch: { status: 'done', reply } });
+			const page = await go('?v=studies');
+			await requests(page).click();
+			const answer = page.locator('[data-request] p', { hasText: '더했습니다' });
+			await answer.waitFor();
+			assert.deepEqual(await answer.locator('a').evaluateAll((l) => l.map((a) => [a.getAttribute('href'), a.target, a.rel])), here.map((x) => [x, '_blank', 'noopener noreferrer']));
+			const words = await answer.evaluate((x) => {
+				const y = x.cloneNode(true);
+				y.querySelectorAll('.sr-only').forEach((s) => s.remove());
+				return y.textContent;
+			});
+			assert.equal(words, reply);
+		});
+
 		it('request text: kept when the panel closes in a browser that blocks storage', async ({ context, go }) => {
 			await context.addInitScript(() => {
 				const no = () => {

@@ -138,6 +138,7 @@
 	let asked = $state(0);
 	const readAnchor = () => (asked = Number(/^#e(\d+)$/.exec(location.hash)?.[1] ?? 0));
 	onMount(readAnchor);
+	const unknown = $derived(asked > 0 && !byNumber.has(asked));
 	const gone = $derived.by(() => {
 		const e = byNumber.get(asked);
 		return e && store.known && isDropped(markKey(e)) ? e : undefined;
@@ -171,7 +172,7 @@
 		href={url}
 		target="_blank"
 		rel="noopener noreferrer"
-		class="inline-flex min-h-6 min-w-0 items-center gap-0.5 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+		class="inline-flex min-h-6 min-w-0 items-center gap-0.5 rounded-sm text-xs text-muted-foreground underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground"
 		><span class="truncate">{text}</span><ArrowUpRight class="size-3 shrink-0" aria-hidden="true" /><span class="sr-only">(새 탭)</span></a
 	>
 {/snippet}
@@ -181,6 +182,9 @@
 <div class="effects grid gap-8 pb-8">
 	<!-- (under the bar wherever the page stands: the browser may have gone to the card before it was known to be discarded) -->
 	<DroppedLine class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-1 max-md:-mx-2 max-md:px-2" said={gone && !dropped ? `버린 효과입니다: ${gone.n} ${gone.title}` : ''} onback={() => gone && void restore(markKey(gone))} next={toCard} />
+	<div class="contents" role="status">
+		{#if unknown}<p class="-mb-5 text-xs leading-6 text-muted-foreground" data-named-line>이 목록에 없는 효과입니다: <span class="text-foreground">{asked}</span></p>{/if}
+	</div>
 	{#if dropped}
 		<p class="sticky top-(--top-h) z-20 -mx-4 -mb-5 border-b bg-background px-4 py-1 text-xs leading-6 text-muted-foreground max-md:-mx-2 max-md:px-2" role="status">
 			버렸습니다: {dropped.name}

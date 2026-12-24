@@ -3,6 +3,7 @@
 	// its own bucket shows its study's as an outlined choice and can go back to following it),
 	// like/dislike with its reasons (Rating), and the note. Whoever decided is said over it (over a bucket that is
 	// the study's, whoever chose that), and under the rating or the note where that was somebody else, or another day.
+	// Beside others on the 비교 tab it is the same but for that, and lies in one row where there is room.
 	import Undo from '@lucide/svelte/icons/undo-2';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Kbd } from '#lib/components/ui/kbd/index.js';
@@ -28,11 +29,16 @@
 		/** For an element: its study, whose bucket it follows when it has none of its own. */
 		study?: string;
 		hints?: boolean;
+		/**
+		 * One of several side by side: without who decided (the study's own panel on the 시안 tab says that), and without
+		 * that it is discarded (its name says that there).
+		 */
+		beside?: boolean;
 		onbucket?: (b: Bucket) => void;
 		/** Esc in the note: put the keyboard back on the study or element. */
 		onleave?: () => void;
 	};
-	let { board, id, name, kind, study, hints = true, onbucket, onleave }: Props = $props();
+	let { board, id, name, kind, study, hints = true, beside = false, onbucket, onleave }: Props = $props();
 
 	const item = $derived(board.item(id));
 	const own = $derived(item.bucket);
@@ -61,11 +67,22 @@
 	let box = $state<HTMLElement>();
 </script>
 
-<div class="grid gap-2" bind:this={box}>
-	<div class="flex min-w-0 items-baseline justify-between gap-3">
-		<h3 class="shrink-0 text-xs text-muted-foreground">판정</h3>
-		<By hand={first} />
-	</div>
+<div
+	bind:this={box}
+	class={cn(
+		'grid gap-2',
+		// (in one row where its column is wide enough)
+		beside &&
+			'@min-[480px]:grid-cols-[minmax(0,1fr)_13.5rem] *:data-note:col-span-full *:data-note-clash:col-span-full *:data-reasons:col-span-full'
+	)}
+	data-verdict={id}
+>
+	{#if !beside}
+		<div class="flex min-w-0 items-baseline justify-between gap-3">
+			<h3 class="shrink-0 text-xs text-muted-foreground">판정</h3>
+			<By hand={first} />
+		</div>
+	{/if}
 	<ToggleGroup.Root
 		type="single"
 		variant="outline"
@@ -94,7 +111,7 @@
 							data-bucket-choice={b}
 							data-inherited-choice={inherited && studyBucket === b ? '' : undefined}
 							class={cn(
-								'h-8 flex-1 gap-1.5 px-1 text-[13px] data-[state=on]:bg-foreground data-[state=on]:text-background',
+								'h-8 flex-1 gap-1.5 text-[13px] group-data-[spacing=0]/toggle-group:px-1 data-[state=on]:bg-foreground data-[state=on]:text-background',
 								inherited && studyBucket === b && 'relative z-10 ring-2 ring-foreground/70 ring-inset'
 							)}
 						>
@@ -107,12 +124,14 @@
 			</Tooltip.Root>
 		{/each}
 	</ToggleGroup.Root>
-	<DroppedLine
-		said={!dropped ? '' : dropped === 'study' ? `버린 시안 ${studyLabel}의 요소입니다.` : kind === 'study' ? '버린 시안입니다.' : '버린 요소입니다.'}
-		back={dropped === 'study' ? '시안 되살리기' : undefined}
-		onback={() => follow(dropped === 'study' ? study : id)}
-		next={() => box?.querySelector<HTMLElement>('[data-bucket-choice]')?.focus()}
-	/>
+	{#if !beside}
+		<DroppedLine
+			said={!dropped ? '' : dropped === 'study' ? `버린 시안 ${studyLabel}의 요소입니다.` : kind === 'study' ? '버린 시안입니다.' : '버린 요소입니다.'}
+			back={dropped === 'study' ? '시안 되살리기' : undefined}
+			onback={() => follow(dropped === 'study' ? study : id)}
+			next={() => box?.querySelector<HTMLElement>('[data-bucket-choice]')?.focus()}
+		/>
+	{/if}
 	{#if dropped}
 		<!-- (said above) -->
 	{:else if inherited}
@@ -126,8 +145,10 @@
 		</div>
 	{/if}
 	<Rating {board} {id} {name} {hints} />
-	{#if hands.like !== first}<By hand={hands.like} of="평가" class="justify-self-end" />{/if}
-	<By hand={hands.reasons} of="이유" class="justify-self-end" />
+	{#if !beside}
+		{#if hands.like !== first}<By hand={hands.like} of="평가" class="justify-self-end" />{/if}
+		<By hand={hands.reasons} of="이유" class="justify-self-end" />
+	{/if}
 	<NoteArea value={item.note ?? ''} draftKey="item:{id}" label="{name} 메모" {onleave} />
-	{#if hands.note !== first}<By hand={hands.note} of="메모" class="justify-self-end" />{/if}
+	{#if !beside && hands.note !== first}<By hand={hands.note} of="메모" class="justify-self-end" />{/if}
 </div>

@@ -6,6 +6,7 @@
 	import { Command, Popover } from 'bits-ui';
 	import Check from '@lucide/svelte/icons/check';
 	import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
+	import { toPressedField } from '#lib/components/ui/popover/pressed-field.js';
 	import { kinds, pathOf, projects, type HubHere } from './projects.js';
 
 	let {
@@ -56,6 +57,7 @@
 			item?.scrollIntoView({ block: 'nearest' });
 		});
 	}
+	const keyboard = toPressedField();
 </script>
 
 <Popover.Root bind:open {onOpenChange}>
@@ -68,7 +70,7 @@
 		<ChevronsUpDown class="hub-switch-icon" size={14} aria-hidden="true" />
 	</Popover.Trigger>
 	<Popover.Portal>
-		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload {onkeydown} onOpenAutoFocus={openOnCurrent}>
+		<Popover.Content class="hub-pop" align="start" sideOffset={6} data-sveltekit-reload {onkeydown} onOpenAutoFocus={openOnCurrent} {...keyboard}>
 			<Command.Root class="hub-cmd" loop disablePointerSelection bind:value={selected} bind:ref={list} onValueChange={follow}>
 				{#if searchable}
 					<Command.Input class="hub-cmd-input" placeholder="프로젝트 찾기" aria-label="프로젝트 찾기" />

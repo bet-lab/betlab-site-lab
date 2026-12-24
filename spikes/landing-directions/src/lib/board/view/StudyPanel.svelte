@@ -36,7 +36,8 @@
 		onpick: (slug: string) => void;
 		onopen: (id: string) => void;
 		onflow: (slug: string) => void;
-		oncompare: (slug: string) => void;
+		/** Side by side with another of its versions, at the place its recording stands at (a share of its length). */
+		oncompare: (slug: string, at: number) => void;
 		onspec?: (slug: string) => void;
 		/** Keys act on it now: show them. */
 		hints?: boolean;
@@ -62,6 +63,31 @@
 	let top = $state<HTMLElement>();
 	$effect(() => {
 		if (covered) video?.pause();
+	});
+	/** Scrolled out of the panel: it does not play on unseen (taken out of the page by whoever watches it, it does). */
+	let unseen = false;
+	$effect(() => {
+		const v = video as (HTMLVideoElement & { webkitPresentationMode?: string }) | undefined;
+		if (!v) return;
+		const apart = () => document.fullscreenElement === v || document.pictureInPictureElement === v || (v.webkitPresentationMode ?? 'inline') !== 'inline';
+		let inside = true;
+		const look = () => {
+			unseen = !inside && !apart();
+			if (unseen) v.pause();
+		};
+		const io = new IntersectionObserver((seen) => {
+			inside = seen.at(-1)!.isIntersecting;
+			look();
+		});
+		io.observe(v);
+		// (its own window closed: it is as far out of the panel as before, and nothing else says so)
+		const closed = ['leavepictureinpicture', 'webkitpresentationmodechanged'];
+		for (const e of closed) v.addEventListener(e, look);
+		return () => {
+			io.disconnect();
+			for (const e of closed) v.removeEventListener(e, look);
+			unseen = false;
+		};
 	});
 	// (the board read again gives the same study as a new object: only another slug is another study)
 	const slug = $derived(v.slug);
@@ -105,8 +131,10 @@
 		requestAnimationFrame(() => {
 			if (!video) return;
 			video.currentTime = to * REC.length;
-			if (on) void video.play().catch(() => {});
-			else video.pause();
+			if (!on) return video.pause();
+			// (pressed on the strip below it, which may be all of it that is in sight)
+			video.scrollIntoView({ block: 'nearest' });
+			void video.play().catch(() => {});
 		});
 	}
 	/** From where it stands. The one pressed goes: the keyboard goes on with the recording's own controls. */
@@ -130,7 +158,7 @@
 		video?.pause();
 	}
 	function letGo() {
-		if (held && !covered) void video?.play().catch(() => {});
+		if (held && !covered && !unseen) void video?.play().catch(() => {});
 		held = false;
 	}
 	function stay(e: MouseEvent) {
@@ -167,7 +195,7 @@
 					controls={!stands}
 					muted
 					playsinline
-					class="block aspect-video w-full rounded-md bg-black"
+					class="block aspect-video w-full scroll-mt-4 rounded-md bg-black"
 					ontimeupdate={(e) => !late && (share = e.currentTarget.currentTime / REC.length)}
 					onseeked={(e) => there(e.currentTarget)}
 					onerror={() => {
@@ -242,7 +270,7 @@
 
 	<div class="grid gap-1.5">
 		<div class={cn('grid gap-1.5', els.length ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-2')}>
-			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => oncompare(v.slug)} data-compare-study={v.slug}><Columns2 />나란히</Button>
+			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => oncompare(v.slug, playing === slug ? share : 0)} data-compare-study={v.slug}><Columns2 />나란히</Button>
 			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" href="{ROOT}{v.slug}/" target="_blank" rel="noopener"><ExternalLink />새 탭에서 열기</Button>
 			{#if els.length}<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => onflow(v.slug)} data-flow-study={v.slug}><Waves />흐름 보기</Button>{/if}
 		</div>
