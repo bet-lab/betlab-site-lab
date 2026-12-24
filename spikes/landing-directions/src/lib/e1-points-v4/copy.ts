@@ -6,11 +6,11 @@ export const say = {
 	/** the line under a name where its picture stands: what the picture shows, in one sentence. (What an area works on is
 	 *  the shared `about`, for the lists that have no picture.) */
 	lines: {
-		probabilistic: { en: 'Weigh every way tomorrow may go, then decide', ko: '내일의 모든 가능성을 따져 보고, 오늘 밤에 정합니다' },
+		probabilistic: { en: 'Weigh every way tomorrow may\u00a0go, then decide', ko: '내일의 모든 가능성을 따져 보고, 오늘 밤에 정합니다' },
 		ai: { en: 'Forecast tomorrow, then change it before it comes', ko: '내일을 예측하고, 오기 전에 바꿉니다' },
 		exergy: { en: 'Energy is never lost, but its usefulness is', ko: '에너지는 사라지지 않지만, 쓸모는 사라집니다' },
-		renewable: { en: 'Summer sun, kept in the ground for winter', ko: '여름의 해를 땅에 묻어 두고, 겨울에 꺼내 씁니다' },
-		environment: { en: 'How the air outside becomes the air you breathe', ko: '바깥의 공기가 방 안의 숨이 되기까지' }
+		renewable: { en: 'Summer sun, kept\u00a0in the ground for winter', ko: '여름의 해를 땅에 묻어 두고, 겨울에 꺼내 씁니다' },
+		environment: { en: 'How the air outside becomes the\u00a0air you\u00a0breathe', ko: '바깥의 공기가 방 안의 숨이 되기까지' }
 	} satisfies Record<TopicId, Text>,
 	/** what each place's dots are doing, for those who cannot see the picture */
 	scenes: {

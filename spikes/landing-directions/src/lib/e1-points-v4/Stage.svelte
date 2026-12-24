@@ -692,7 +692,7 @@
 				<div class="wrap">
 					<div>
 						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
-						<p><Short text={lineOf(topic.id, lang)} /></p>
+						<p><Short text={lineOf(topic.id, lang)} max={34} /></p>
 					</div>
 					{#if result}
 						<p class="tell">
@@ -727,7 +727,7 @@
 				{#each topics as topic (topic.id)}
 					<div class="words {seat[topic.id] ?? 'low'}" class:above={above.has(topic.id)} data-off>
 						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
-						<p><Short text={lineOf(topic.id, lang)} /></p>
+						<p><Short text={lineOf(topic.id, lang)} max={34} /></p>
 					</div>
 				{/each}
 				{#each topics as topic (topic.id)}
