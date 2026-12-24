@@ -35,11 +35,11 @@ export function useProject(p: BoardProject, groups: ConceptGroup[] = []) {
 	elementById = d.elementById;
 }
 
-/** A request target whose element or study is no longer on the board (the study was removed). */
-export function targetGone(id: string): boolean {
+/** A request target whose element or study a board does not have (removed, or never there): the board shown, or one given. */
+export function targetGone(id: string, on: Pick<BoardData, 'elementById' | 'studyBySlug'> = { elementById, studyBySlug }): boolean {
 	// A style canvas of the common library is not the board's to judge.
 	if (id.startsWith('taste:')) return false;
-	return id.includes(':') ? !elementById.has(id) : !studyBySlug.has(id.split('@')[0]);
+	return id.includes(':') ? !on.elementById.has(id) : !on.studyBySlug.has(id.split('@')[0]);
 }
 
 /** `root` is the project root relative to the page ('../' on a board one route below it). */

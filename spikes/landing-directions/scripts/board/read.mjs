@@ -5,8 +5,9 @@
 //   pnpm board:read <project> [--server <address>] [--json]
 //
 // Prints the Markdown the board's export button copies, or with --json the merged state (every entry,
-// the references' `ref-…` too, and in `who` whoever decided each). Reads from --server, SPIKE_SERVER, or
-// this machine's preview server. Either names people: keep it out of what is public (commits, pull requests).
+// the references' `ref-…` too, in `who` whoever decided each, and in `settled` the study the project settled
+// on). Reads from --server, SPIKE_SERVER, or this machine's preview server. Either names people: keep it out
+// of what is public (commits, pull requests).
 import { parseArgs } from 'node:util';
 import { hubRegistry, kindOf, loadTogether, run, savedBoard, serverOf } from './lib.mjs';
 
@@ -47,7 +48,7 @@ run(async () => {
 		const names = [...new Set([...Object.keys(project.seed), ...Object.keys(state.items)])];
 		const of = (what) => Object.fromEntries(names.map((n) => [n, what(n)]));
 		// (`me` is how the server calls whoever asked: this command)
-		console.log(JSON.stringify({ ...state, items: of(item), who: of(hands), me: undefined }, null, '\t'));
+		console.log(JSON.stringify({ ...state, settled: project.settled, items: of(item), who: of(hands), me: undefined }, null, '\t'));
 	} else {
 		// (with the stories of the 비교 tab, as the page has them: they hold the studies' names)
 		shown.useProject(project, compareGroups[id]);
