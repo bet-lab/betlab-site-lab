@@ -44,8 +44,8 @@
 		onopen: (id: string) => void;
 		/** Open the study live at the top (and play it through). */
 		onflow: (slug: string) => void;
-		/** Open these studies side by side on the 비교 tab. */
-		oncompare: (slugs: string[]) => void;
+		/** Open these studies side by side on the 비교 tab, each at this share of its recording. */
+		oncompare: (slugs: string[], at?: number) => void;
 		/** Open the study's spec on the 스펙 tab. */
 		onspec?: (slug: string) => void;
 		canSpec?: (slug: string) => boolean;
@@ -67,7 +67,8 @@
 	const elsOf = (slug: string) => (elsByStudy[slug] ?? []).filter((e) => !isDropped(board, e)).sort((a, b) => a.at - b.at);
 
 	// One line of filters: what does not match stays in its place, faded.
-	const fits = (v: Version) => (!kind || (bucketOf(v) ?? 'none') === kind) && found(v.slug);
+	const ofKind = (v: Version) => !kind || (bucketOf(v) ?? 'none') === kind;
+	const fits = (v: Version) => ofKind(v) && found(v.slug);
 	const asked = $derived(ask(q));
 	/** What each version is found by: its names, what is said of it, and the titles of its elements. */
 	const entries = $derived(
@@ -118,7 +119,8 @@
 	/** The version a cell shows: the one picked, else (of those that match) the settled one, else its newest. */
 	const settled = project.settled?.slug;
 	function shownOf(f: Family): Version {
-		const from = f.versions.some(fits) ? f.versions.filter(fits) : f.versions;
+		// (a search that finds none of them leaves those under the filter)
+		const from = [f.versions.filter(fits), f.versions.filter(ofKind), f.versions].find((l) => l.length)!;
 		return f.versions.find((v) => v.slug === picked) ?? from.find((v) => v.slug === settled) ?? from.at(-1)!;
 	}
 	const holds = (slug?: string) => (f: Family) => f.versions.some((v) => v.slug === slug);
@@ -128,16 +130,26 @@
 		// Discarded: gone from the grid, it stays in the panel (to take back) until another is picked.
 		const gone = all.find(holds(picked));
 		if (gone) return { family: { ...gone, versions: gone.versions.filter((v) => v.slug === picked || bucketOf(v) !== 'drop') }, version: gone.versions.find((v) => v.slug === picked)! };
-		const first = families.find(holds(settled)) ?? families[0];
+		// Nothing picked yet: the settled one, unless the filter (kept from the last time) leaves it out.
+		const under = families.filter((f) => f.versions.some(ofKind));
+		const from = under.length ? under : families;
+		const first = from.find(holds(settled)) ?? from[0];
 		return first && { family: first, version: shownOf(first) };
 	});
-	/** Another filter: the one in the panel gives way to one that matches, its own family's first. */
+	/** Another filter: the one in the panel gives way to one that matches, its own family's first. (Where the search finds
+	 * none under it, to one of the filter's.) */
 	function filter(k: string) {
 		kind = k;
 		onkind?.(k);
-		if (!current || fits(current.version)) return;
-		const next = current.family.versions.findLast(fits) ?? families.find((f) => f.versions.some(fits))?.versions.findLast(fits);
-		if (next) picked = next.slug;
+		if (!current) return;
+		for (const matches of [fits, ofKind]) {
+			if (matches(current.version)) return;
+			const next = current.family.versions.findLast(matches) ?? families.find((f) => f.versions.some(matches))?.versions.findLast(matches);
+			if (next) {
+				picked = next.slug;
+				return;
+			}
+		}
 	}
 
 	// The size of the pictures: the fewest columns with which every row fits the window.
@@ -168,6 +180,18 @@
 		return phone ? 3 : most;
 	});
 	const picture = $derived(cols ? Math.min(LARGEST, (width - GAP * (cols - 1)) / cols) : 0);
+	/** How wide the names of versions are under a picture where they stand closest: 24px each, and twice that for a first
+	 * one such as "K5 v2". */
+	const across = (names: Version[]) => 24 * (names.length + (names[0].label.length > 2 ? 1 : 0));
+	/** The versions named under a picture: where it has no room for them all, the first, which bears the study's name, the
+	 * one shown and the newest. The panel lists every one. */
+	function named(f: Family, shown: Version) {
+		const over = picture ? Math.ceil((across(f.versions) - picture) / 24) : 0;
+		if (over <= 0) return f.versions;
+		const keep = new Set([f.versions[0], shown]);
+		for (const v of [...f.versions].reverse()) if (keep.size < f.versions.length - over) keep.add(v);
+		return f.versions.filter((v) => keep.has(v));
+	}
 	const firstOfRound = $derived(families.map((f, i) => f.round !== families[i - 1]?.round));
 	const roundDays = $derived(new Map([...new Set(versions.map((v) => v.round))].map((r) => [r, daysOf(versions.filter((v) => v.round === r), picture < 160)])));
 
@@ -220,7 +244,7 @@
 		void familyKey;
 		untrack(() => aside?.scrollTo(0, 0));
 	});
-	const compare = (slug: string) => oncompare(pairFor(project, slug, (s) => board.item(s).bucket !== 'drop'));
+	const compare = (slug: string, at: number) => oncompare(pairFor(project, slug, (s) => board.item(s).bucket !== 'drop'), at);
 
 	// Keys: the arrows move between studies, Shift with ← → between a study's versions; the keys of the 요소 tab act on
 	// the study in the panel. They are shown there once one has been used.
@@ -417,6 +441,7 @@
 					{@const on = current?.version.slug === v.slug}
 					{@const b = bucketOf(v)}
 					{@const same = !firstOfRound[i + 1] && i + 1 < families.length && (i + 1) % (cols || 1) !== 0}
+					{@const names = named(f, v)}
 					<li class="group/cell min-w-0" data-study-card={v.slug} data-family={f.key}>
 						<div class="mb-1 flex h-4 items-center gap-1.5 text-xs leading-none whitespace-nowrap" aria-hidden={!firstOfRound[i]} data-round>
 							{#if firstOfRound[i]}<b class="font-semibold">{f.round}차</b><span class="text-muted-foreground">{roundDays.get(f.round)}</span>
@@ -442,22 +467,26 @@
 								{#if b && corner[b]}<span aria-hidden="true" class={cn('absolute top-0 left-0 size-3.5 rounded-tl-md', corner[b])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}
 								{#if v.slug === settled}<span aria-hidden="true" class="absolute bottom-1 left-1 rounded-sm bg-brand px-1.5 text-xs leading-[18px] font-medium text-brand-foreground">정한 시안</span>{/if}
 							</button>
-							<div class="mt-[5px] flex h-4 items-center gap-1.5 text-[12px] leading-4 whitespace-nowrap tabular-nums">
-								{#each f.versions as x, n (x.slug)}
+							<div class="mt-[5px] flex h-4 items-center text-[12px] leading-4 whitespace-nowrap tabular-nums">
+								{#each names as x, n (x.slug)}
 									{@const own = bucketOf(x)}
-									<!-- (from the keyboard: Shift with ← →, or the panel's list; to the hand it is as tall as the room around it) -->
+									{@const marked = !!own && !!corner[own] && x.slug !== v.slug}
+									<!-- (from the keyboard: Shift with ← →, or the panel's list; to the hand it is as tall as the room around it, and
+									     wide enough to be hit. The 10px after its words keep the names of a row evenly apart, for a short one without
+									     a mark has that many in its 24; where the row has no room for them, all but 1.5 wrap out of sight) -->
 									<button
 										type="button"
 										tabindex={-1}
 										aria-current={x.slug === v.slug ? 'true' : undefined}
-										class={cn('relative rounded-sm outline-none after:absolute after:-inset-x-[3px] after:-inset-y-1 hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
+										class={cn('relative rounded-sm text-left outline-none after:absolute after:inset-x-0 after:-inset-y-1 hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
 										aria-label="{x.label}{own ? `, ${bucketKo[own]}` : ''}"
 										onclick={(e) => pick(x.slug, e)}
 										data-version-pick={x.slug}
-										>{#if own && corner[own] && x.slug !== v.slug}<span class={cn('mr-[3px] inline-block size-2', corner[own])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</button
+										><span class="block h-4 min-w-6 overflow-hidden whitespace-normal after:inline-block after:w-[8.5px] after:content-['']"><span class="pr-[1.5px] whitespace-nowrap">{#if marked}<span class={cn('mr-px mb-[2.5px] inline-block size-1.5', corner[own!])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</span></span></button
 									>
 								{/each}
-								{#if v.round !== f.round}<span class="ml-auto text-muted-foreground">{v.round}차</span>{/if}
+								<!-- (where there is room for it too; the panel says it) -->
+								{#if v.round !== f.round && across(names) + 28 <= picture}<span class="ml-auto pl-1 text-muted-foreground">{v.round}차</span>{/if}
 							</div>
 							<p class="line-clamp-2 text-xs leading-[15px] text-balance text-muted-foreground" title={f.title}>{whole(f.title)}</p>
 						</div>

@@ -653,7 +653,168 @@ export function lookTests(engine) {
 			await on('undecided');
 		});
 
+		// --- Between a phone and a wide window ---
+		it('at the widths between, nothing is cut away: the words of a spec, and what is over the tiles', async ({ go }) => {
+			const page = await go('?v=specs');
+			await page.locator('[data-specs-view] article li p').first().waitFor();
+			for (const width of [870, 910, 960, 1024, 1100, 1157, 1240, 1300]) {
+				await page.setViewportSize({ width, height: 900 });
+				await sleep(100);
+				const cut = await page.evaluate(() => {
+					const box = document.querySelector('[data-specs-view] article').parentElement;
+					const end = box.getBoundingClientRect().left + box.clientWidth;
+					return [box.scrollWidth - box.clientWidth, [...box.querySelectorAll('article li p')].filter((p) => p.getBoundingClientRect().right > end || p.getBoundingClientRect().width < 200).length];
+				});
+				assert.deepEqual(cut, [0, 0], `스펙 ${width}`);
+			}
+			// (with nothing chosen; with a filter, and with two and a word, each of which adds to what is in the bar)
+			for (const chosen of ['', '&bucket=landing', '&bucket=landing&style=photo-dots&q=e']) {
+				await go(`?v=library${chosen}`, page);
+				await page.locator('[data-result]').waitFor();
+				for (const width of [870, 1060, 1100, 1249, 1250, 1280, 1340, 1440]) {
+					await page.setViewportSize({ width, height: 900 });
+					await sleep(100);
+					const [past, folded, each] = await find(page, '요소').evaluate((x) => {
+						let bar = x.parentElement;
+						while (getComputedStyle(bar).overflowX !== 'auto') bar = bar.parentElement;
+						const seen = (name) => !!bar.querySelector(`[aria-label^="${name}"]`)?.getClientRects().length;
+						return [bar.scrollWidth - bar.clientWidth, seen('보기 설정'), ['묶기', '정렬'].map(seen)];
+					});
+					// (two filters and a word are more than the narrowest of these hold, folded or not)
+					if (width >= 1100 || !chosen.includes('style')) assert.equal(past, 0, `요소 ${width} ${chosen}`);
+					assert.deepEqual(each, [!folded, !folded], `요소 ${width} ${chosen}: one way to them`);
+				}
+			}
+		});
+
+		it('요소: writing in 찾기 takes the room there is, and pushes nothing out of the bar', async ({ go }) => {
+			const page = await go('?v=library');
+			await page.locator('[data-result]').waitFor();
+			for (const width of [1440, 1280, 870]) {
+				await page.setViewportSize({ width, height: 900 });
+				await find(page, '요소').focus();
+				await page.keyboard.type('입자');
+				await sleep(400);
+				const past = await find(page, '요소').evaluate((x) => {
+					let bar = x.parentElement;
+					while (getComputedStyle(bar).overflowX !== 'auto') bar = bar.parentElement;
+					return [bar.scrollWidth - bar.clientWidth, x.getBoundingClientRect().width >= 96];
+				});
+				assert.deepEqual(past, [0, true], `${width}`);
+				await find(page, '요소').fill('');
+				await page.evaluate(() => document.activeElement.blur());
+			}
+		});
+
+		it('요소: a choice that folds the bar leaves the keyboard on what stands for it; what was folded is used to its end, and unfolds after', async ({ go }) => {
+			const page = await go('?v=library');
+			await page.locator('[data-result]').waitFor();
+			// (as wide as the bar needs with nothing chosen: a longer order is too much for it)
+			await page.setViewportSize({ width: 1250, height: 900 });
+			const folded = page.locator('[data-folded]');
+			const order = (box) => box.locator('[data-slot="select-trigger"][aria-label="정렬"]');
+			const has = (l) => l.evaluate((x) => x === document.activeElement);
+			await until('it is not folded', () => folded.isHidden());
+			const bar = page.locator('div:has(> [data-result])');
+			const choose = async (key) => {
+				for (const k of ['Enter', key, 'Enter']) {
+					await page.keyboard.press(k);
+					await sleep(200);
+				}
+			};
+			await order(bar).focus();
+			await choose('End');
+			await until('it has folded', () => folded.isVisible());
+			await until('the keyboard is on the button that holds it', () => has(folded));
+			// From that button, a shorter one again.
+			await page.keyboard.press('Enter');
+			const settings = page.locator('[data-slot="popover-content"]');
+			await settings.waitFor();
+			await order(settings).focus();
+			await choose('Home');
+			await sleep(300);
+			assert.ok(await settings.isVisible(), 'they stay open');
+			assert.ok(await has(order(settings)), 'with the keyboard where it was');
+			await page.keyboard.press('Escape');
+			await until('it unfolds as they close', () => folded.isHidden());
+			await until('and the keyboard is on the first that came out', () => has(bar.locator('[data-slot="select-trigger"]').first()));
+			// Chosen by hand, it folds with no words over the header that would stay there.
+			await order(bar).click();
+			await page.getByRole('option').last().click();
+			await until('it has folded again', () => folded.isVisible());
+			await sleep(500);
+			assert.equal(await page.locator('[data-slot="tooltip-content"]').count(), 0);
+		});
+
+		it('요소: 찾기 pressed while a list is open takes the keyboard, and what is typed; any other press gives it back to its button', async ({ go }) => {
+			const page = await go('?v=library');
+			const field = find(page, '요소');
+			for (const [what, button, list] of [
+				['a filter', page.getByRole('button', { name: '주제', exact: true }), page.locator('[data-slot="popover-content"]')],
+				['the projects', page.locator('[data-hub-project]'), page.locator('.hub-pop')]
+			]) {
+				const open = async () => {
+					await button.click();
+					await list.waitFor();
+				};
+				await open();
+				await field.click();
+				await list.waitFor({ state: 'detached' });
+				await page.keyboard.type('안개');
+				assert.equal(await field.inputValue(), '안개', what);
+				await field.fill('');
+				await open();
+				await page.locator('[data-result]').click();
+				await list.waitFor({ state: 'detached' });
+				await until(`the keyboard is on the button of ${what}`, () => button.evaluate((x) => x === document.activeElement));
+			}
+		});
+
+		it('요소: what the keyboard comes to is not under the bar over the tiles', async ({ go }) => {
+			const page = await go('?v=library');
+			const row = page.locator('[data-study-row]').nth(3);
+			await row.waitFor();
+			for (const n of [0, 1]) {
+				const button = row.getByRole('button').nth(n);
+				await button.evaluate((x) => {
+					document.activeElement.blur();
+					scrollBy(0, x.getBoundingClientRect().top - 60);
+				});
+				await button.focus();
+				const name = await button.innerText();
+				await until(`${name} is in sight`, () =>
+					button.evaluate((x) => {
+						const { left, right, top, bottom } = x.getBoundingClientRect();
+						return [top + 1, bottom - 1].every((y) => x.contains(document.elementFromPoint((left + right) / 2, y)));
+					})
+				);
+			}
+		});
+
+		it('요소: pointed at, the number of a tile stays in front of its title', async ({ go }) => {
+			const page = await go('?v=library');
+			await tile(page, 'e1-points-v3:1').hover();
+			// (what lies over what, as a press would find it if all of it took one)
+			await page.addStyleTag({ content: '[data-tile] * { pointer-events: auto !important }' });
+			assert.ok(
+				await tile(page, 'e1-points-v3:1')
+					.locator('[data-number]')
+					.evaluate((x) => {
+						const { left, right, top, bottom } = x.getBoundingClientRect();
+						return document.elementFromPoint((left + right) / 2, (top + bottom) / 2) === x;
+					})
+			);
+		});
+
 		// --- 효과 ---
+		it('효과: the address of one that is not there says so, until it asks for another', async ({ go }) => {
+			const page = await go(`${REFS}?v=effects#e999`);
+			const line = page.locator('[data-named-line]');
+			await until('it is said', async () => (await line.innerText().catch(() => '')) === '이 목록에 없는 효과입니다: 999');
+			await page.evaluate(() => (location.hash = '#e13'));
+			await line.waitFor({ state: 'detached' });
+		});
+
 		it('효과: the address of a discarded one says so, and brings it back', async ({ go, server }) => {
 			const page = await go(`${REFS}?v=effects`);
 			const id = await page.locator('#e13').getAttribute('data-effect');

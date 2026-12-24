@@ -67,6 +67,7 @@
 	import ShortcutsDialog from '#lib/board/view/ShortcutsDialog.svelte';
 	import FacetButton from '#lib/board/view/FacetButton.svelte';
 	import FindField from '#lib/board/view/FindField.svelte';
+	import { foldsWhenTight } from '#lib/board/view/fold.js';
 	import { onePress } from '#lib/board/view/held.js';
 	import Inspector from '#lib/board/view/Inspector.svelte';
 	import LiveViewer from '#lib/board/view/LiveViewer.svelte';
@@ -255,9 +256,10 @@
 		if (pairOf.length) named = [];
 		pairOf = slugs;
 	}
-	function openPair(slugs: string[]) {
+	/** `at`: how far down the pages they stand (a share of each one's recording). */
+	function openPair(slugs: string[], at = 0) {
 		pairOf = slugs;
-		pairAt = {};
+		pairAt = at ? Object.fromEntries(slugs.map((slug) => [slug, at])) : {};
 		view = 'compare';
 	}
 	type From = '' | 'studies' | 'compare';
@@ -888,7 +890,7 @@
 		for (const id of tookOut(ids)) if (!stillSaving(id)) moves.delete(id);
 	};
 
-	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card), since the line goes with it. */
+	/** 되돌리기 on the line: what came back gets the keyboard (its tile, its card, its verdict on 비교), since the line goes with it. */
 	function undoDiscard() {
 		const r = discards.undo();
 		if (!r) return;
@@ -908,8 +910,16 @@
 				// (its cell is the picked one once the grid is drawn with it)
 				await tick();
 			}
-			const card = view === 'studies' ? document.querySelector<HTMLElement>('[data-studies-grid] [data-cell][aria-pressed="true"]') : null;
-			(card ?? document.querySelector<HTMLElement>('[data-board] [role="tab"][aria-selected="true"]'))?.focus();
+			const bucket = `[data-verdict="${CSS.escape(r.ids[0])}"] [data-bucket-choice]`;
+			const its =
+				view === 'studies' ? ['[data-studies-grid] [data-cell][aria-pressed="true"]']
+				// (one that was in none: the first of them)
+				: view === 'compare' ? [`${bucket}[data-state="on"]`, bucket]
+				: [];
+			for (const to of [...its, '[data-board] [role="tab"][aria-selected="true"]']) {
+				const there = document.querySelector<HTMLElement>(to);
+				if (there) return there.focus();
+			}
 		});
 	}
 	const line = $derived(discards.line);
@@ -1357,7 +1367,7 @@
 
 			<!-- Toolbar: search · facet filters · result · grouping, sort, size -->
 			{#if view === 'library' || view === 'triage'}
-				<div class={cn('flex h-11 min-w-0 items-center gap-1.5 overflow-x-auto border-t px-4 [scrollbar-width:none] max-md:px-2', reading && 'invisible')}>
+				<div class={cn('group/bar flex h-11 min-w-0 items-center gap-1.5 overflow-x-auto border-t px-4 [scrollbar-width:none] max-md:px-2', reading && 'invisible')} {@attach foldsWhenTight}>
 					{@render viewToggle()}
 					{#if phone}
 						{#if searching}
@@ -1398,7 +1408,7 @@
 							{/if}
 						{/if}
 					{:else}
-						<FindField bind:q bind:el={searchEl} label="요소 찾기" />
+						<FindField bind:q bind:el={searchEl} label="요소 찾기" class="min-w-40 group-data-tight/bar:min-w-24" />
 						{#each primary as f (f.id)}
 							<FacetButton label={f.title} facets={[f]} {choice} {counts} ontoggle={toggle} width={f.look === 'cover' ? 'w-72' : 'w-60'} />
 						{/each}
@@ -1410,12 +1420,13 @@
 						{@render result()}
 						{#if view === 'library'}
 							<Popover.Root>
-								<Tooltip.Root>
+								<!-- (it is given the focus as the bar folds, also after a choice by hand: then without its words over the header) -->
+								<Tooltip.Root ignoreNonKeyboardFocus>
 									<Tooltip.Trigger>
 										{#snippet child({ props: tipProps })}
 											<Popover.Trigger {...tipProps}>
 												{#snippet child({ props })}
-													<Button {...props} variant="ghost" size="icon" class="size-8 shrink-0 min-[1100px]:hidden" aria-label="보기 설정: 묶기, 정렬, 크기" data-view-settings><SlidersHorizontal /></Button>
+													<Button {...props} variant="ghost" size="icon" class="size-8 shrink-0 group-not-data-tight/bar:hidden" aria-label="보기 설정: 묶기, 정렬, 크기" data-folded><SlidersHorizontal /></Button>
 												{/snippet}
 											</Popover.Trigger>
 										{/snippet}
@@ -1425,13 +1436,13 @@
 								<Popover.Content align="end" class="w-64 gap-3">{@render viewControls()}</Popover.Content>
 							</Popover.Root>
 							<Select.Root type="single" bind:value={group}>
-								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="묶기"><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap group-data-tight/bar:hidden" aria-label="묶기" data-folds><span class="text-muted-foreground">묶기</span>{groupLabel}</Select.Trigger>
 								<Select.Content>
 									{#each groupings as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 								</Select.Content>
 							</Select.Root>
 							<Select.Root type="single" bind:value={() => sort, (v) => (sort = v as SortId)}>
-								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap max-[1099px]:hidden" aria-label="정렬"><span class="text-muted-foreground">정렬</span>{sortLabel}</Select.Trigger>
+								<Select.Trigger class="shrink-0 gap-1 text-[13px] whitespace-nowrap group-data-tight/bar:hidden" aria-label="정렬"><span class="text-muted-foreground">정렬</span>{sortLabel}</Select.Trigger>
 								<Select.Content>
 									{#each sorts as [id, label] (id)}<Select.Item value={id} {label} />{/each}
 								</Select.Content>
@@ -1439,7 +1450,7 @@
 							<Tooltip.Root>
 								<Tooltip.Trigger>
 									{#snippet child({ props })}
-										<div {...props} class="w-24 shrink-0 px-1 max-[1099px]:hidden">
+										<div {...props} class="w-24 shrink-0 px-1 group-data-tight/bar:hidden">
 											<Slider type="single" min={sizeMin} max={360} step={2} value={size} onValueChange={setSize} aria-label="썸네일 크기" />
 										</div>
 									{/snippet}
@@ -1458,9 +1469,9 @@
 						{#if missing.dropped}<button type="button" class="inline-block leading-6 text-foreground underline underline-offset-4" onclick={showDropped} data-named-dropped>「버린 것」에서 보기</button>{/if}
 					</p>
 				{/if}
-				{#if line && (view === 'studies' || view === 'library' || view === 'triage')}
+				{#if line && (view === 'studies' || view === 'library' || view === 'triage' || view === 'compare')}
 					<p class="border-t px-4 py-0.5 text-xs leading-6 break-keep text-muted-foreground max-md:px-2" data-discard-line>
-						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span> · {line.detail}</span>{/if}
+						버렸습니다: <span class="text-foreground">{line.name}</span>{#if line.detail}<span>{' · '}{line.detail}</span>{/if}
 						{#key line.n}<button
 								type="button"
 								data-undo
@@ -1529,7 +1540,7 @@
 												>
 											{/if}
 											<span class="text-[13px] font-semibold whitespace-nowrap">{g.option.title}</span>
-											{#if g.option.what}<span class="min-w-0 truncate text-xs text-muted-foreground max-md:hidden">{g.option.what}</span>{/if}
+											{#if g.option.what}<span class="min-w-0 truncate text-xs text-muted-foreground max-md:hidden" title={g.option.what}>{g.option.what}</span>{/if}
 											<span class="ml-auto shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums" data-count>{g.items.length}</span>
 										</button>
 									</h2>
@@ -1543,16 +1554,16 @@
 												<div class="mt-1 flex h-6 items-center gap-2 text-xs first:mt-0" data-study-row={run.study}>
 													<button
 														type="button"
-														class="flex h-6 min-w-0 items-center gap-2 rounded-sm px-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+														class="flex h-6 min-w-0 scroll-mt-[calc(var(--top-h)+44px)] items-center gap-2 rounded-sm px-1 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 														onclick={() => selectStudy(run.study, run.items)}
 														title="이 시안의 요소 {run.items.length}개 모두 고르기"
 													>
 														<span class="shrink-0 font-semibold whitespace-nowrap tabular-nums">{st?.label}</span>
-														<span class="truncate text-muted-foreground">{saidOf(project, run.study)}</span>
+														<span class="truncate text-muted-foreground" title={saidOf(project, run.study)}>{saidOf(project, run.study)}</span>
 														{#if sb}<Badge variant="outline" class="h-4.5 shrink-0 rounded-sm px-1 text-xs font-normal" data-study-bucket={sb}>{bucketKo[sb]}</Badge>{/if}
 														<span class="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{run.items.length}</span>
 													</button>
-													<Button variant="ghost" size="xs" class="ml-auto h-6 shrink-0 gap-1 px-1.5 text-xs text-muted-foreground" onclick={() => playStudy(run.study)} data-play-study
+													<Button variant="ghost" size="xs" class="ml-auto h-6 shrink-0 scroll-mt-[calc(var(--top-h)+44px)] gap-1 px-1.5 text-xs text-muted-foreground" onclick={() => playStudy(run.study)} data-play-study
 														><Play class="size-3" />전체 재생</Button
 													>
 												</div>

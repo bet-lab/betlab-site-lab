@@ -142,7 +142,7 @@
 	{#if numbered}
 		<span
 			aria-hidden="true"
-			class="absolute bottom-1 left-1 rounded-sm bg-black/60 px-1 text-xs leading-4 font-medium whitespace-nowrap text-white tabular-nums"
+			class="absolute bottom-1 left-1 z-1 rounded-sm bg-black/60 px-1 text-xs leading-4 font-medium whitespace-nowrap text-white tabular-nums"
 			data-number>{el.handle}</span
 		>
 	{/if}

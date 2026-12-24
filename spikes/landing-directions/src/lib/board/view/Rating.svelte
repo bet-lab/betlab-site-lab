@@ -71,7 +71,7 @@
 	{@render pair()}
 {/if}
 {#if offered.length}
-	<div class="flex flex-wrap gap-1.5" role="group" aria-label="{like === 1 ? '좋은' : '싫은'} 이유">
+	<div class="flex flex-wrap gap-1.5" role="group" aria-label="{like === 1 ? '좋은' : '싫은'} 이유" data-reasons>
 		{#each offered as r (r)}
 			<Toggle
 				variant="outline"
