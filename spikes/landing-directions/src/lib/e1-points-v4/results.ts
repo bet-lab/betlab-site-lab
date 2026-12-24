@@ -4,13 +4,14 @@ import type { Lang, TopicId } from '#lib/site/topics.js';
 import { say } from './copy.js';
 import { roomful } from './engine/air.js';
 import { ALL, daysAfter } from './engine/city.js';
-import { coreAt, SEPTEMBER } from './engine/earth.js';
+import { JANUARY, JULY } from './engine/earth.js';
 import { LEVEL, useOf } from './engine/falls.js';
 import { WORTH } from './engine/layers.js';
 import { comfortAfter, DAYS, hundredths } from './engine/learned.js';
 import { morningsAt, newMornings, USUAL, warmWith } from './engine/mornings.js';
 import { placeOf } from './engine/places.js';
 import { dayOf } from './engine/skyline.js';
+import { SHARE } from './engine/store.js';
 
 export type Result = { count: [before: string, number: string, after: string]; lines: string[] };
 
@@ -42,9 +43,8 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 		return { count: [words.count[0], String(Math.round(useOf(LEVEL.room))), words.count[1]], lines: [...words.still] };
 	},
 	renewable(lang) {
-		// (and the ground's as warm as it gets)
-		const words = say.ground[lang];
-		return { count: ['', `${Math.round(coreAt(SEPTEMBER))} °C`, ''], lines: [...words.full] };
+		const words = say.ground[lang], from = Math.round(SHARE * 100);
+		return { count: ['', words.count(Math.round(JANUARY - JULY)), ''], lines: [...words.later, words.shared[0](from), words.shared[1](100 - from)] };
 	},
 	environment(lang) {
 		const words = say.air[lang], { air, plate } = placeOf('environment');

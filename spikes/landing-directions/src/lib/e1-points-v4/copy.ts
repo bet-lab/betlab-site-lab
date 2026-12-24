@@ -9,7 +9,7 @@ export const say = {
 		probabilistic: { en: 'Weigh every way tomorrow may\u00a0go, then decide', ko: '내일의 모든 가능성을 따져 보고, 오늘 밤에 정합니다' },
 		ai: { en: 'Forecast tomorrow, then change it before it comes', ko: '내일을 예측하고, 오기 전에 바꿉니다' },
 		exergy: { en: 'Energy is never lost, but its usefulness is', ko: '에너지는 사라지지 않지만, 쓸모는 사라집니다' },
-		renewable: { en: 'Summer sun, kept\u00a0in the ground for winter', ko: '여름의 해를 땅에 묻어 두고, 겨울에 꺼내 씁니다' },
+		renewable: { en: 'Summer heat, kept\u00a0in the ground for winter', ko: '여름의 열을 땅에 묻어 두고, 겨울에 꺼내 씁니다' },
 		environment: { en: 'How the air outside becomes the\u00a0air you\u00a0breathe', ko: '바깥의 공기가 방 안의 숨이 되기까지' }
 	} satisfies Record<TopicId, Text>,
 	/** what each place's dots are doing, for those who cannot see the picture */
@@ -27,8 +27,8 @@ export const say = {
 			ko: '밤하늘에서 불이 폭포로 쏟아집니다. 1,900 °C의 불꽃이 70 °C의 물까지 한 번에 크게 떨어지고, 낮은 단 둘, 45 °C의 방열기와 21 °C의 방을 넘어 건물들 발치에 넓은 못으로 고여 창을 밝힙니다. 열로 보면 어디나 똑같이 타오릅니다. 열에 아홉이 도착했습니다. 이어 같은 물을 아직 할 수 있는 일로 봅니다. 물은 그대로 떨어지는데 빛이 위에서부터 빠집니다. 가스에서는 백열, 불꽃에서는 선홍, 대부분이 파괴되는 보일러 아래에서는 빛을 잃은 벽돌빛, 못과 창에서는 잿빛입니다. 쓸모 100 가운데 방에 남은 것은 6입니다.'
 		},
 		renewable: {
-			en: 'Four houses round a lawn, and the ground under it open to the eye. All summer the sun rains gold on their roofs. Its warmth runs from the foot of every house into one bundle of deep boreholes, and in the dark a second sun grows right under the first, until in September the ground there is at 59 °C. Then the sun in the sky sinks and pales, and it snows. The light climbs back up the same boreholes, and the windows of all four houses turn warm, floor by floor. In January the sun in the ground has drawn in, but at 45 °C it still glows.',
-			ko: '잔디밭을 둘러싼 집 네 채와, 그 아래로 열어 보인 땅속. 여름 내내 햇빛이 금빛 비가 되어 지붕에 내립니다. 그 열이 집마다 발치에서 나와 깊은 보어홀 한 다발로 모이면, 어둠 속에서 하늘의 해 바로 아래에 두 번째 해가 자랍니다. 9월이면 그곳의 땅은 59 °C입니다. 이어 하늘의 해가 낮아지며 옅어지고 눈이 내립니다. 빛은 같은 보어홀을 타고 다시 올라와 네 집의 창을 한 층씩 덥힙니다. 1월이면 땅속의 해는 작아졌지만, 45 °C로 아직 빛납니다.'
+			en: 'Four houses round a lawn, and the ground under it open to the eye, cold and blue after the winter. All summer the sun rains gold on the roofs, and the heat of the rooms and the roofs runs down the concrete of the houses into a round bundle of deep boreholes. The ground turns from blue to amber: in September it is at 24 °C. In autumn the sun comes down between the houses, touches the lawn and sets into the ground. Then it snows, and the houses stand blue, with frost on their windows. The same way back, the warmth climbs from the ground to the foot of every column, where a heat pump lifts it to 30 °C, and goes on up the columns into the floors, storey by storey, until the rooms are warm and the frost is gone. In January the ground is still at 18 °C.',
+			ko: '잔디밭을 둘러싼 집 네 채와, 그 아래로 열어 보인 땅속. 겨울을 난 땅은 차고 푸릅니다. 여름 내내 햇빛이 금빛 비가 되어 지붕에 내리고, 방과 지붕의 열은 집의 콘크리트를 타고 둥글게 모인 깊은 보어홀로 내려갑니다. 땅은 푸른빛에서 호박색으로 바뀌어 9월이면 24 °C가 됩니다. 가을에는 해가 두 집 사이로 내려와 잔디에 닿고 땅속으로 집니다. 이어 눈이 내리고, 집들은 창에 서리를 두른 채 푸르게 식습니다. 땅의 온기는 같은 길로 다시 올라와 기둥마다 발치에 이르고, 히트펌프가 30 °C로 올려 줍니다. 온기가 기둥을 타고 바닥으로 한 층씩 번지면 방이 데워지고 서리가 걷힙니다. 1월의 땅은 아직 18 °C입니다.'
 		},
 		environment: {
 			en: 'Someone sits in a lit room at night, behind its glass. The light on the walls comes loose and turns out to be the air of the room: amber where it is warm under the ceiling, blue where the night comes in low at the window. The view draws back to the low building the room is in and a taller one beside it, and moving dots draw the wind: bright and long where it races over the roofs, dim and short where the air stands still. Warm air leaves by the upper part of the open window and cool air comes in by the lower: a roomful of fresh air every 11 minutes, where a shut window would take five hours.',
@@ -282,29 +282,24 @@ export const say = {
 	/** what is written into the fourth place: the sun in the sky and the one in the ground, the month, and how much later it warms */
 	ground: {
 		en: {
-			sun: 'July sun',
+			sun: 'summer sun',
 			core: 'the ground',
-			deep: (m: number) => `${m}\u00a0m deep`,
-			up: 'heat comes back up',
+			up: ['a heat pump', (c: number) => `lifts it to ${c} °C`] as const,
 			slider: 'Month of the year',
 			months: ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'],
 			count: (n: number) => `${n} months`,
-			later: ['later, the July sun', 'warms these rooms'],
-			shared: ['from one heat store under the lawn', 'shared by all four houses'],
-			/** (where the picture stands still, in September) */
-			full: ['in the ground by September,', 'after a summer of sun on four roofs']
+			later: ['later, the heat of July', 'warms these floors'],
+			shared: [(p: number) => `${p} % of it from the ground,`, (p: number) => `${p} % electricity`] as const
 		},
 		ko: {
-			sun: '7월의 해',
+			sun: '여름의 해',
 			core: '땅속',
-			deep: (m: number) => `깊이 ${m}\u00a0m`,
-			up: '열이 다시 올라옵니다',
+			up: ['히트펌프가', (c: number) => `${c} °C로 올립니다`] as const,
 			slider: '한 해의 달',
 			months: ['4월', '5월', '6월', '7월', '8월', '9월', '10월', '11월', '12월', '1월', '2월', '3월'],
 			count: (n: number) => `${n}개월`,
-			later: ['뒤에 7월의 햇볕이', '이 방들을 덥힙니다'],
-			shared: ['네 집이 잔디밭 아래', '열 저장고 하나를 나눠 씁니다'],
-			full: ['9월의 땅속 온도', '여름내 지붕 네 곳에 내린 햇볕으로']
+			later: ['뒤에, 7월의 열이', '이 바닥을 덥힙니다'],
+			shared: [(p: number) => `${p} %는 땅에서,`, (p: number) => `${p} %는 전기로`] as const
 		}
 	},
 	opening: {

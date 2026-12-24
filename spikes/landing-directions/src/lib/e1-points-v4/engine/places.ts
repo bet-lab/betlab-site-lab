@@ -204,13 +204,13 @@ export const places: Place[] = [
 	{
 		id: 'renewable',
 		plate: { file: 's4', aspect: 16 / 9, horizon: 0.64, rows: 540 },
-		fill: 10.5,
+		fill: 12,
 		earth: {
-			feet: [
-				[-1.97, 3.7, -1.76, 5.1],
-				[-1.24, 5.42, -0.22, 5.42],
-				[0.24, 5.42, 1.26, 5.42],
-				[2.05, 3.85, 1.88, 5.3]
+			fronts: [
+				{ line: [-1.96, 4.09, -1.96, 5.6], bays: 3, ends: [0.8, 0.1], levels: [-0.118, 0.151, 0.392, 0.64], half: 0.05 },
+				{ line: [-1.317, 6.1, -0.264, 6.1], bays: 4, ends: [0.15, 0.15], levels: [-0.106, 0.136, 0.373, 0.616], half: 0.0305 },
+				{ line: [0.261, 6.1, 1.335, 6.1], bays: 4, ends: [0.15, 0.15], levels: [-0.106, 0.136, 0.373, 0.616], half: 0.0305 },
+				{ line: [2.09, 4.338, 2.09, 5.934], bays: 3, ends: [0.8, 0.1], levels: [-0.12, 0.16, 0.419, 0.68], half: 0.05 }
 			],
 			roofs: [
 				[[0.322, 0.402], [0.464, 0.402], [0.466, 0.458], [0.298, 0.458]],
@@ -219,9 +219,13 @@ export const places: Place[] = [
 				[[1, 0.262], [0.892, 0.338], [0.83, 0.434], [1, 0.33]]
 			]
 		},
-		moment: 5.7,
+		moment: 11.4,
 		dim: [0.8, 0, 0],
-		zone: (_u, v) => (v > 0.69 ? 1 : 0),
+		// 1 the lawn, 2 the houses and the lamps before them, 3 what stands behind
+		zone: (u, v) => {
+			const off = Math.abs(u - 0.5);
+			return v > 0.672 ? 1 : (off > 0.026 && off < 0.206 && v > 0.462) || (off > 0.335 && v > 0.36) || (off - 0.3) ** 2 + ((v - 0.61) * 0.6) ** 2 < 0.0032 ? 2 : v > 0.36 ? 3 : 0;
+		},
 		arrive: { ...still, focus: 6 },
 		// (the view goes down to the ground by the place's own clock: earth.ts)
 		work: {

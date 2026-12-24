@@ -224,7 +224,7 @@ export class Points {
 					suns,
 					city,
 					mind: mind && this.glx.uploadMind(buildMind(mind, plate, colour, this.phone ? 150 : 190, 83)),
-					earth: under && this.glx.uploadEarth(buildEarth(under, plate, depth, this.phone ? 26000 : 52000, 97)),
+					earth: under && this.glx.uploadEarth(buildEarth(under, plate, colour, depth, this.phone ? 26000 : 52000, this.phone ? 0.0034 : 0.0021, 97)),
 					falls,
 					layers,
 					air: air && Object.assign(this.glx.uploadAir(air), { read: cells && readReadings(cells) }),
@@ -304,7 +304,7 @@ export class Points {
 				lens.f = go(lens.f, mind.f);
 				lens.shift = [go(lens.shift[0], mind.shift[0]), go(lens.shift[1], mind.shift[1])];
 			}
-			const earth = p.earth && (p.earth.state = earthAt(p.earth.state, p.clock, this.head || v.kind === 'door', v.kind, v.rect.w, v.rect.h, lens.cam));
+			const earth = p.earth && (p.earth.state = earthAt(p.earth.state, p.clock, p.run, this.head, v.kind, v.rect.w, v.rect.h, lens.cam));
 			if (earth) {
 				const go = (a: number, b: number) => a + (b - a) * earth.down;
 				lens.cam = earth.cam;
@@ -352,7 +352,7 @@ export class Points {
 				foot: p.def.foot?.[this.kind],
 				spin: mind,
 				hearth: roof ? [roof.lamps, roof.lamps, 0, 0] : earth && [...earth.hearth, earth.down * 0.9],
-				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0, 0] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0.96 * workA * air.loose] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
+				zone: roof ? [1 - roof.roof, 1 - roof.city, 1 - roof.behind] : left ? [1 - left.around, 1 - left.building, 0] : shot !== undefined ? [1 - shot, 1 - shot, 1 - shot] : stands ? [1 - stands.building, 1 - stands.around, 1 - stands.sky] : earth ? [earth.open, 0.88 * earth.open, 0.6 * earth.open] : air ? [p.def.dim[0] * workA * (1 - 0.3 * air.near), p.def.dim[1] * workA * air.loose, 0.96 * workA * air.loose] : [p.def.dim[0] * workA, p.def.dim[1] * workA, p.def.dim[2] * workA],
 				fade: stands && 'left' in stands ? [...(p.plate.aspect < 1 ? [0, 0.06, 0.24] : [0.17, 0.283, 0.385]), stands.left] as [number, number, number, number] : undefined,
 				leave: gone && [(gone[0] * v.rect.w - photo.x) / photo.w, (gone[1] * v.rect.w) / photo.w],
 				add: dots,
@@ -428,8 +428,9 @@ export class Points {
 			if (p.earth && earth) {
 				// (the words of its own page stand right under the light in the ground)
 				const t = this.head && v.text, under: Hush | undefined = t ? { at: [t.x + t.w / 2, t.y + t.h / 2, t.w / 2, t.h / 2], a: 0.6, soft: 48 } : undefined;
-				const grain = Math.max(0.6, v.kind === 'door' ? 2.4 : g.cell[this.phone ? 1 : 0]);
-				this.glx.drawEarth(p.earth, earth, { dot: grain * g.fill, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.7 : 0.9, share: v.kind === 'door' ? 0.5 : 1, tell: under ? [under] : v.tell });
+				// (the houses as dense on a narrow door as on a wide view: fewer dots where they would lie on one another)
+				const grain = Math.max(0.6, v.kind === 'door' ? Math.min(2.4, Math.max(1.7, 0.16 * earth.lay.px)) : g.cell[this.phone ? 1 : 0]), apart = earth.lay.f * LENS_K * (this.phone ? 0.0034 : 0.0021) * 0.92, fine = Math.max(0.95, apart);
+				this.glx.drawEarth(p.earth, earth, { dot: grain * g.fill, fine, walls: Math.min(1, 1.5 * (apart / fine) ** 2), gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, thread: this.phone || v.kind === 'door' ? 0.7 : 0.9, share: v.kind === 'door' ? 0.5 : 1, tell: under ? [under] : v.tell });
 			}
 			if (p.falls && falls) {
 				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]);

@@ -12,7 +12,7 @@ import { BEAT as NIGHT, EDGE, grainVert, hourAt, HOURS, MANY, newMornings, PIECE
 import { linkFrag, linkVert, mindVert, NODES, SEGS, type MindData, type MindState } from './mind.js';
 import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, WIRES, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { ALL, BEAT as LESSON, HOUSE, KNOTS, netVert, riverVert, ROWS as WAYS, townVert as cityVert, townWallFrag, townWallVert, type TaughtState } from './city.js';
-import { FINE, fineField, glowFrag, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
+import { concreteVert, FINE, fineField, glowFrag, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { BEAT as FIRE, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { groundFrag, groundVert, HOUSES, strokesOf, strokeVert, townVert, type LayersState, type Lay as LayersLay, type Stir } from './layers.js';
 import { BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
@@ -184,17 +184,19 @@ export type MindDraw = {
 	/** width of a link (CSS px) */
 	thread: number;
 };
-export type EarthGPU = GPU & { strings: WebGLVertexArrayObject; none: WebGLVertexArrayObject; tex: WebGLTexture; many: number; drops: number; state?: EarthState };
+export type EarthGPU = GPU & { walls: { vao: WebGLVertexArrayObject; count: number }; strings: WebGLVertexArrayObject; none: WebGLVertexArrayObject; tex: WebGLTexture; many: number; drops: number; state?: EarthState };
 export type EarthDraw = {
-	/** a dot's diameter (CSS px) */
+	/** a dot's diameter, and that of the finer ones of the houses (CSS px) */
 	dot: number;
+	fine: number;
 	gain: number;
 	alpha: number;
 	rim: number;
 	/** width of a pipe (CSS px) */
 	thread: number;
-	/** share of the dots, and of what comes down, that is drawn */
+	/** share of the dots, and of what comes down, that is drawn, and of those of the houses */
 	share: number;
+	walls: number;
 	/** what is written into it */
 	tell?: Hush[];
 };
@@ -276,6 +278,7 @@ export class DotsGL {
 	private pipeP: Prog | null = null;
 	private glowP: Prog | null = null;
 	private rainP: Prog | null = null;
+	private concreteP: Prog | null = null;
 	private veilP: Prog | null = null;
 	private dropP: Prog | null = null;
 	private houseP: Prog | null = null;
@@ -858,8 +861,9 @@ export class DotsGL {
 		this.pipeP ??= compile(gl, pipeVert, pipeFrag);
 		this.glowP ??= compile(gl, veilVert, glowFrag);
 		this.rainP ??= compile(gl, rainVert, rainFrag);
-		const vao = gl.createVertexArray(), strings = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture();
-		if (!vao || !strings || !none || !tex) throw new Error('vao');
+		this.concreteP ??= compile(gl, concreteVert, dotFrag);
+		const vao = gl.createVertexArray(), walls = gl.createVertexArray(), strings = gl.createVertexArray(), none = gl.createVertexArray(), tex = gl.createTexture();
+		if (!vao || !walls || !strings || !none || !tex) throw new Error('vao');
 		const put = (data: Float32Array, loc: number, each: number) => {
 			const b = this.attr(data, gl.STATIC_DRAW);
 			gl.enableVertexAttribArray(loc);
@@ -873,6 +877,8 @@ export class DotsGL {
 		bufs.push(put(d.pipes, 0, 1));
 		gl.bindVertexArray(none);
 		bufs.push(put(d.falls, 0, 1));
+		gl.bindVertexArray(walls);
+		bufs.push(put(d.wall, 0, 0), put(d.way, 1, 0), put(d.kind, 2, 0));
 		gl.bindVertexArray(null);
 		const field = fineField(), [wide, high] = FINE;
 		gl.bindTexture(gl.TEXTURE_3D, tex);
@@ -880,26 +886,28 @@ export class DotsGL {
 		gl.texImage3D(gl.TEXTURE_3D, 0, gl.R16F, wide, high, field.length / (wide * high), 0, gl.RED, gl.FLOAT, field);
 		for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
 		gl.bindTexture(gl.TEXTURE_3D, null);
-		const g: EarthGPU = { vao, strings, none, bufs, tex, count: d.count, many: d.many, drops: d.drops };
+		const g: EarthGPU = { vao, walls: { vao: walls, count: d.walls }, strings, none, bufs, tex, count: d.count, many: d.many, drops: d.drops };
 		this.owned.add(g);
 		return g;
 	}
 
 	drawEarth(g: EarthGPU, s: EarthState, d: EarthDraw) {
-		const sp = this.soilP, pp = this.pipeP, gp = this.glowP, rp = this.rainP;
-		if (!sp || !pp || !gp || !rp || d.alpha <= 0.002 || s.open <= 0) return;
+		const sp = this.soilP, cp = this.concreteP, pp = this.pipeP, gp = this.glowP, rp = this.rainP;
+		if (!sp || !cp || !pp || !gp || !rp || d.alpha <= 0.002 || s.open <= 0) return;
 		const gl = this.gl, l = s.lay;
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_3D, g.tex);
-		for (const pr of [sp, pp, gp, rp]) {
+		for (const pr of [sp, cp, pp, gp, rp]) {
 			gl.useProgram(pr.p);
 			gl.uniform1i(this.loc(pr, 'uField'), 0);
 			gl.uniform1f(this.loc(pr, 'uSnap'), s.snap);
 			gl.uniform1f(this.loc(pr, 'uEye'), s.eye);
 			gl.uniform1f(this.loc(pr, 'uOpen'), s.open);
-			gl.uniform4f(this.loc(pr, 'uStore'), l.z, l.x - (s.cam[0] * l.f) / l.z, l.y, l.px);
-			gl.uniform4f(this.loc(pr, 'uSun'), l.x, l.sun[1] + (l.sun[0] - l.sun[1]) * s.sun[0], l.sun[2], s.sun[1]);
-			gl.uniform4f(this.loc(pr, 'uWeather'), s.rain, s.snow, s.cover, s.sun[0]);
+			gl.uniform4f(this.loc(pr, 'uStore'), l.x - s.cam[0] * (l.px / METRE), l.y, l.px, s.flow);
+			gl.uniform4f(this.loc(pr, 'uSun'), l.x, s.sun[0], l.sun[2], s.sun[1]);
+			gl.uniform4f(this.loc(pr, 'uWeather'), s.rain, s.snow, s.cover, s.sun[2]);
+			gl.uniform4fv(this.loc(pr, 'uAir'), s.air);
+			gl.uniform3fv(this.loc(pr, 'uFront'), s.front);
 			gl.uniform1f(this.loc(pr, 'uAlpha'), d.alpha);
 			this.hush(pr, d.tell);
 		}
@@ -909,8 +917,6 @@ export class DotsGL {
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		gl.useProgram(pp.p);
 		gl.uniform1f(this.loc(pp, 'uWide'), d.thread);
-		gl.uniform1f(this.loc(pp, 'uFlow'), s.flow);
-		gl.uniform1f(this.loc(pp, 'uStrings'), l.strings);
 		gl.uniform1fv(this.loc(pp, 'uTemp'), s.water);
 		gl.bindVertexArray(g.strings);
 		for (const aura of [1, 0]) {
@@ -926,6 +932,14 @@ export class DotsGL {
 		gl.uniform1f(this.loc(sp, 'uRim'), d.rim);
 		gl.bindVertexArray(g.vao);
 		gl.drawArrays(gl.POINTS, 0, g.count);
+		gl.useProgram(cp.p);
+		gl.uniform1f(this.loc(cp, 'uDot'), d.fine);
+		gl.uniform1f(this.loc(cp, 'uGain'), d.gain);
+		gl.uniform1f(this.loc(cp, 'uShare'), d.walls);
+		gl.uniform1f(this.loc(cp, 'uAdd'), 1);
+		gl.uniform1f(this.loc(cp, 'uRim'), d.rim);
+		gl.bindVertexArray(g.walls.vao);
+		gl.drawArrays(gl.POINTS, 0, g.walls.count);
 		gl.useProgram(rp.p);
 		gl.uniform1f(this.loc(rp, 'uSize'), l.k);
 		gl.bindVertexArray(g.none);
@@ -1485,6 +1499,7 @@ export class DotsGL {
 		if ('none' in g) gl.deleteVertexArray((g as SkiesGPU).none);
 		if ('strings' in g) gl.deleteVertexArray((g as MindGPU).strings);
 		if ('front' in g) gl.deleteTexture((g as LayersGPU).front);
+		if ('walls' in g) gl.deleteVertexArray((g as EarthGPU).walls.vao);
 	}
 
 	/** The layers: the computed sky and its velocity, snapshot behind snapshot, and the picture its city's fronts are read from. */
@@ -1611,7 +1626,7 @@ export class DotsGL {
 		gl.enable(gl.SCISSOR_TEST);
 		gl.viewport(x, y, w, h);
 		gl.scissor(x, y, w, h);
-		for (const pr of [this.cloudP, this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.veilP, this.dropP, this.houseP, this.groundP, this.strokeP, this.townP, this.windP, this.paneP, this.silkP, this.moteP, this.riverP, this.netP, this.cityP, this.cityWallP]) {
+		for (const pr of [this.cloudP, this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.concreteP, this.veilP, this.dropP, this.houseP, this.groundP, this.strokeP, this.townP, this.windP, this.paneP, this.silkP, this.moteP, this.riverP, this.netP, this.cityP, this.cityWallP]) {
 			if (!pr) continue;
 			gl.useProgram(pr.p);
 			gl.uniform3fv(this.loc(pr, 'uCam'), lens.cam);
@@ -1714,7 +1729,7 @@ export class DotsGL {
 		if (gl.isContextLost()) return;
 		if (!this.taken) {
 			gl.deleteProgram(this.cloudP.p);
-			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.veilP, this.dropP, this.houseP, this.groundP, this.strokeP, this.townP, this.windP, this.paneP, this.silkP, this.moteP, this.riverP, this.netP, this.cityP, this.cityWallP]) if (pr) gl.deleteProgram(pr.p);
+			for (const pr of [this.buildP, this.boxP, this.airP, this.endP, this.pieceP, this.slabP, this.threadP, this.grainP, this.towerP, this.wallP, this.lineP, this.skyP, this.fallP, this.mindP, this.linkP, this.soilP, this.pipeP, this.glowP, this.rainP, this.concreteP, this.veilP, this.dropP, this.houseP, this.groundP, this.strokeP, this.townP, this.windP, this.paneP, this.silkP, this.moteP, this.riverP, this.netP, this.cityP, this.cityWallP]) if (pr) gl.deleteProgram(pr.p);
 			this.post?.dispose();
 		}
 		gl.getExtension('WEBGL_lose_context')?.loseContext();
