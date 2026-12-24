@@ -14,7 +14,7 @@
 	import { cn } from '#lib/utils.js';
 	import { dayKo, familiesOf, studyName, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
-	import { project, type BoardEl } from '../board/studies.js';
+	import { elementById, project, type BoardEl } from '../board/studies.js';
 	import { bucketKo, type Bucket } from '../board/types.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
@@ -123,22 +123,28 @@
 	}
 	/** Play from what the moment pressed shows; from the start when it is none of them (-1). */
 	const playFrom = (i: number) => go(i < 0 ? 0 : middleOf(i));
-	/** It stands while the pointer is at the name of its scene, and goes on after unless that was copied. */
+	/** It stands while the pointer is at the name of its scene, and goes on after unless that was copied or the live view has come over it. */
 	let held = false;
 	function hold() {
 		held = !!video && !video.paused;
 		video?.pause();
 	}
 	function letGo() {
-		if (held) void video?.play().catch(() => {});
+		if (held && !covered) void video?.play().catch(() => {});
+		held = false;
+	}
+	function stay(e: MouseEvent) {
+		if (!(e.target as Element).closest('[data-copy-link]')) return;
+		// (a finger has left it by now, and it goes on)
+		video?.pause();
 		held = false;
 	}
 
 	const scenes = $derived(scenesOf(slug));
 	/** The scene of the picture shown: where the recording is, the moment pointed at, or how the page opens. */
 	const scene = $derived(recorded ? sceneAt(slug, scrolledAt(playing === slug ? share : frame < 0 ? 0 : middleOf(frame))) : undefined);
-	/** Those with no picture of their own below: no element of this version. */
-	const others = $derived(scenes.filter((s) => !els.some((e) => e.id === s.id)));
+	/** Those that are no element of this version, on the board or discarded. */
+	const others = $derived(scenes.filter((s) => elementById.get(s.id)?.study !== slug));
 </script>
 
 {#snippet head(text: string, n?: number)}
@@ -213,7 +219,7 @@
 		{/if}
 		{#if scene}
 			<!-- (as tall as the longest of its names: what is below stays where it is) -->
-			<div class="flex min-h-10 items-start gap-2" onpointerenter={hold} onpointerleave={letGo} onclickcapture={() => (hold(), (held = false))} role="presentation" data-scene-shown={scene.id}>
+			<div class="flex min-h-10 items-start gap-2" onpointerenter={hold} onpointerleave={letGo} onclickcapture={stay} role="presentation" data-scene-shown={scene.id}>
 				<!-- (of a moment only pointed at, the name alone: it goes as the pointer leaves for it) -->
 				<CopyLink look="chip" {...sceneNamed(slug, scene)} class={cn('shrink-0', playing !== slug && frame >= 0 && '[&_button]:bg-transparent [&_svg]:invisible')} />
 				<p class="pt-1 text-[13px] leading-[18px] text-balance">{whole(scene.title)}</p>

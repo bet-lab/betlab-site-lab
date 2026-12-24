@@ -262,15 +262,47 @@ export function studiesTests(engine) {
 			const video = page.locator('[data-study-panel] video');
 			const stands = () => video.evaluate((v) => v.paused && !v.ended);
 			const name = page.locator('[data-scene-shown] button');
+			const goesOn = () => video.evaluate((v) => !v.paused && !v.seeking && v.readyState > 2);
 			await name.hover();
 			await until('it waits', stands);
 			await page.mouse.move(5, 5);
-			await until('it goes on', () => video.evaluate((v) => !v.paused && !v.seeking && v.readyState > 2));
+			await until('it goes on', goesOn);
+			// (the title beside the name copies nothing)
+			await page.locator('[data-scene-shown] p').click();
+			await until('it waits', stands);
+			await page.mouse.move(5, 5);
+			await until('it goes on after a press on the title', goesOn);
 			await name.click();
 			await page.mouse.move(5, 5);
 			// (what goes on does so at once)
 			await sleep(400);
 			assert.ok(await stands());
+		});
+
+		it('recording: under the live view it stands, also where the pointer was at the name of its scene', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3');
+			await page.getByRole('button', { name: '5번째 장면부터 재생' }).click();
+			const video = page.locator('[data-study-panel] video');
+			await until('it plays', () => video.evaluate((v) => !v.paused && !v.seeking && v.readyState > 2));
+			await page.locator('[data-scene-shown] button').hover();
+			await until('it waits', () => video.evaluate((v) => v.paused && !v.ended));
+			await page.locator('[data-flow-study]').press('Enter');
+			await page.locator('[data-viewer]').waitFor();
+			await page.mouse.move(700, 300);
+			await sleep(400);
+			assert.ok(await video.evaluate((v) => v.paused && !v.ended));
+		});
+
+		it('scenes: a discarded element of the version is not one of its other scenes', async ({ go, server }) => {
+			const page = await go('?v=studies&s=b3-cinematic-v9');
+			const others = page.locator('[data-study-panel] [data-scenes] [data-scene]');
+			const before = await others.count();
+			assert.ok(before > 2, `${before} scenes`);
+			assert.equal(await page.locator('[data-study-panel] [data-tile]').count(), 1);
+			await put(server, 'b3-cinematic-v9:1', { bucket: 'drop' });
+			await readAgain(page);
+			await page.locator('[data-study-panel] [data-tile]').waitFor({ state: 'detached' });
+			assert.equal(await others.count(), before);
 		});
 
 		it('recording: a moment only pointed at is named, and what is copied after is the scene shown then', async ({ go }) => {
@@ -430,6 +462,27 @@ export function studiesTests(engine) {
 				}
 				assert.equal(on, 4, 'cells under a button');
 				assert.deepEqual((await server.read()).items, {});
+			},
+			{ viewport: { width: 870, height: 810 } }
+		);
+
+		it(
+			'narrow window: the panel comes with the place an address asks for once, and not again with the tab',
+			async ({ go }) => {
+				const page = await go('?v=studies&s=e1-points-v3&at=7.85');
+				const panel = page.locator('[data-study-panel]');
+				await until('its scene is named', async () => (await shownScene(page)) === 'E1v3-7');
+				await page.keyboard.press('Escape');
+				await panel.waitFor({ state: 'detached' });
+				await openTab(page, /^요소/);
+				await page.locator('[data-grid] [data-tile]').first().waitFor();
+				await openTab(page, /^시안/);
+				await cell(page, 'e1-points-v3').waitFor();
+				await sleep(400);
+				assert.equal(await panel.count(), 0);
+				// (pressed, the study is there as it was asked for)
+				await cell(page, 'e1-points-v3').click();
+				await until('its scene is named again', async () => (await shownScene(page)) === 'E1v3-7');
 			},
 			{ viewport: { width: 870, height: 810 } }
 		);

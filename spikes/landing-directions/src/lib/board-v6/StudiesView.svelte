@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** The study and the place of it that the panel has come with over the grid: closed, it does not come again with the tab. */
+	let cameWith = '';
+</script>
+
 <script lang="ts">
 	// The 시안 tab: every study of the project on one screen, newest round first, so the grid reads as the order
 	// they were made in. A study and its revisions share one cell; the panel beside the grid shows the one
@@ -177,8 +182,11 @@
 	let forNote = false;
 	$effect(() => {
 		if (!narrow) sheet = false;
-		// A place of its page asked for: it is in the panel.
-		else if (at !== undefined) sheet = true;
+		const asked = at === undefined ? '' : `${picked}@${at}`;
+		if (asked === cameWith) return;
+		// A place of its page asked for: it is in the panel, which comes with it.
+		cameWith = asked;
+		if (narrow && asked) sheet = true;
 	});
 	function pick(slug: string, e?: MouseEvent) {
 		picked = slug;
