@@ -603,6 +603,8 @@ const STAY = 4.4;
 const BACK = 6.0;
 /** A turn the page asks for (s). */
 const ASKED = 1.3;
+/** How much of the scroll the turn to winter takes, where the year goes with the scroll (0 … 1): the rest is winter. */
+const TOLD = 0.82;
 /** The page's scroll (in windows) past which it holds the year in winter, and under which it lets it go. */
 const SCROLL = [0.1, 0.18];
 /** The first blade of the lower louvres moves here on the way to winter, the last of the upper ones is still here: short
@@ -705,12 +707,28 @@ export const openG10 = {
 		let back = false;
 		let moves = false;
 		let both = false;
+		/** Whether the page's scroll tells the year (Run.frame's `told`). */
+		let scrolled = false;
 		return {
-			frame(t, dt) {
+			frame(t, dt, _clip, _filmed, _read, told) {
+				scrolled = told !== undefined;
 				// (held still from its first frame)
 				moves ||= dt > 0;
-				both = !moves;
-				if (both) {
+				both = !scrolled && !moves;
+				if (told !== undefined) {
+					// the year goes with the page's scroll: once, from summer to winter, and back as the page goes back
+					back = false;
+					pass = clamp(told / TOLD);
+					// (begun with the page already on its way: the air is there)
+					if (first) come = shown || told > 0 ? 200 : -26;
+					first = false;
+					falling += ((pass > 0.48 && pass < 0.97 ? 1 : 0) - falling) * Math.min(1, dt / 0.25);
+					fell = falling > 0.01 ? fell + dt : 0;
+					come = Math.min(200, come + dt * 27);
+					up += dt * SHOWN;
+					stay += dt;
+					sun = pass * 0.5 * SUN.over;
+				} else if (both) {
 					up = 40;
 					stay = 4;
 				} else {
@@ -759,11 +777,11 @@ export const openG10 = {
 				gl.uniform2f(u('uFall'), fell, both ? 0 : falling);
 			},
 			reading(lang: Lang): Reading {
-				if (paper) return matchMedia('(prefers-reduced-motion: reduce)').matches ? READ[lang].both : READ[lang].summer;
+				if (paper && !scrolled) return matchMedia('(prefers-reduced-motion: reduce)').matches ? READ[lang].both : READ[lang].summer;
 				if (both) return READ[lang].both;
 				if (pass <= EDGE[0]) return READ[lang].summer;
 				if (pass >= EDGE[1]) return READ[lang].winter;
-				return turning(lang, goal ? 'autumn' : 'spring', pass, back);
+				return turning(lang, goal || scrolled ? 'autumn' : 'spring', pass, back);
 			},
 			stillReading: (lang: Lang) => READ[lang].both,
 			dispose() {
@@ -779,6 +797,11 @@ export const openG10 = {
 export const openG10Alt = {
 	en: 'A glass office tower seen from the street corner looking up, standing among lower office buildings and street trees under a clear sky at noon, as the year passes over it. Its walls are two layers of glass with a gap between them. In summer the trees are in full leaf and pale blinds are lowered behind the outer glass. Air is drawn as light: thin threads bend in through the louvres above the lobby, gather into long streams, rise unbroken between the two layers of glass behind the mullions, faster and brighter the higher they go, and slip out through the louvres under the roof, coming apart in the sky just above it. Then the street cools: the ginkgos turn yellow and the zelkovas brown. The tower answers. Its lower louvres shut blade by blade and the last of the air rises away; behind it the blinds go up, storey by storey from the lowest, window by window; the louvres under the roof shut; and the leaves come down. Through the winter noon the low sun falls into the rooms behind the right-hand face, a bright patch in each window cut by the shadows of the mullions, moving slowly along. The air shut between the two layers of glass is warm and stays there: a pale amber light climbs slowly behind that face, turns over under the shut louvres and comes down again. Then young leaves come out, the louvres open, the air climbs again from the lower louvres, the blinds come down behind it, and it is summer. The panel sets three temperatures side by side on one scale: outside, between the two layers of glass, and in the rooms. In summer they are 31 °C, air that comes in at 31 °C and leaves at the top at 37 °C, and 26 °C; in winter 2 °C, 23 °C and 22 °C. In autumn the outside cools first and the air between the glass with it, and once the louvres shut that air warms again while the outside goes on cooling; in spring, when they open, it falls back toward the outside.',
 	ko: '길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들과 가로수 사이, 맑은 한낮 하늘 아래 서 있고, 그 위로 한 해가 지나간다. 외벽은 두 겹 유리이고 그 사이에 틈이 있다. 여름에는 가로수 잎이 무성하고 바깥 유리 뒤에 밝은 블라인드가 내려와 있다. 공기는 빛으로 보인다. 로비 위 루버로 가는 실처럼 휘어 들어와 긴 줄기로 모이고, 창틀 뒤 두 유리 사이를 끊기지 않고 오르며 위로 갈수록 빠르고 밝아지고, 지붕 아래 루버로 빠져나가 지붕 바로 위 하늘에서 풀어진다. 이어 거리가 먼저 식는다. 은행나무는 노랗게, 느티나무는 갈색으로 물든다. 그러면 타워가 답한다. 아래 루버가 한 장씩 닫히고, 남은 공기가 위로 올라가 빠진다. 그 뒤를 따라 아래층부터 창마다 블라인드가 걷히고, 지붕 아래 루버도 닫히고, 잎이 진다. 겨울 한낮에는 낮은 해가 오른쪽 면의 방마다 들어, 창틀 그림자가 또렷한 볕 자리가 창마다 생기고 천천히 옆으로 옮겨 간다. 두 유리 사이에 갇힌 공기는 따뜻한 채로 머문다. 옅은 호박빛이 그 면의 유리 뒤를 느리게 오르다가 닫힌 루버 밑에서 고개를 돌려 도로 내려온다. 그리고 새잎이 돋고, 루버가 열리고, 아래 루버에서부터 다시 공기가 오르고, 그 뒤로 블라인드가 내려오며 여름이 돌아온다. 패널은 바깥, 두 유리 사이, 실내의 온도를 한 눈금 위에 나란히 놓는다. 여름에는 바깥 31 °C, 두 유리 사이는 31 °C로 들어와 꼭대기에서 37 °C로 나가는 공기, 실내 26 °C이고, 겨울에는 차례로 2 °C, 23 °C, 22 °C이다. 가을에는 바깥이 먼저 식고 두 유리 사이도 따라 식다가, 루버가 닫히면 바깥이 더 식는 동안 두 유리 사이는 도로 따뜻해진다. 봄에 루버가 열리면 두 유리 사이의 온도는 바깥 쪽으로 내려앉는다.'
+};
+/** …where it is told once, from summer to winter (film/story.ts). */
+export const openG10OnceAlt = {
+	en: 'A glass office tower seen from the street corner looking up, standing among lower office buildings and street trees under a clear sky at noon, as the year turns from summer to winter. Its walls are two layers of glass with a gap between them. In summer the trees are in full leaf and pale blinds are lowered behind the outer glass. Air is drawn as light: thin threads bend in through the louvres above the lobby, gather into long streams, rise unbroken between the two layers of glass behind the mullions, faster and brighter the higher they go, and slip out through the louvres under the roof, coming apart in the sky just above it. Then the street cools: the ginkgos turn yellow and the zelkovas brown. The tower answers. Its lower louvres shut blade by blade and the last of the air rises away; behind it the blinds go up, storey by storey from the lowest, window by window; the louvres under the roof shut; and the leaves come down. Through the winter noon the low sun falls into the rooms behind the right-hand face, a bright patch in each window cut by the shadows of the mullions. The air shut between the two layers of glass is warm and stays there: a pale amber light climbs slowly behind that face, turns over under the shut louvres and comes down again. The panel sets three temperatures side by side on one scale: outside, between the two layers of glass, and in the rooms. In summer they are 31 °C, air that comes in at 31 °C and leaves at the top at 37 °C, and 26 °C; in winter 2 °C, 23 °C and 22 °C. In autumn the outside cools first and the air between the glass with it, and once the louvres shut that air warms again while the outside goes on cooling.',
+	ko: '길모퉁이에서 올려다본 유리 업무 타워가 낮은 사무동들과 가로수 사이, 맑은 한낮 하늘 아래 서 있고, 철이 여름에서 겨울로 바뀐다. 외벽은 두 겹 유리이고 그 사이에 틈이 있다. 여름에는 가로수 잎이 무성하고 바깥 유리 뒤에 밝은 블라인드가 내려와 있다. 공기는 빛으로 보인다. 로비 위 루버로 가는 실처럼 휘어 들어와 긴 줄기로 모이고, 창틀 뒤 두 유리 사이를 끊기지 않고 오르며 위로 갈수록 빠르고 밝아지고, 지붕 아래 루버로 빠져나가 지붕 바로 위 하늘에서 풀어진다. 이어 거리가 먼저 식는다. 은행나무는 노랗게, 느티나무는 갈색으로 물든다. 그러면 타워가 답한다. 아래 루버가 한 장씩 닫히고, 남은 공기가 위로 올라가 빠진다. 그 뒤를 따라 아래층부터 창마다 블라인드가 걷히고, 지붕 아래 루버도 닫히고, 잎이 진다. 겨울 한낮에는 낮은 해가 오른쪽 면의 방마다 들어, 창틀 그림자가 또렷한 볕 자리가 창마다 생긴다. 두 유리 사이에 갇힌 공기는 따뜻한 채로 머문다. 옅은 호박빛이 그 면의 유리 뒤를 느리게 오르다가 닫힌 루버 밑에서 고개를 돌려 도로 내려온다. 패널은 바깥, 두 유리 사이, 실내의 온도를 한 눈금 위에 나란히 놓는다. 여름에는 바깥 31 °C, 두 유리 사이는 31 °C로 들어와 꼭대기에서 37 °C로 나가는 공기, 실내 26 °C이고, 겨울에는 차례로 2 °C, 23 °C, 22 °C이다. 가을에는 바깥이 먼저 식고 두 유리 사이도 따라 식다가, 루버가 닫히면 바깥이 더 식는 동안 두 유리 사이는 도로 따뜻해진다.'
 };
 /** Its still, and the frame with motion reduced: both seasons on the one tower. */
 export const openG10StillAlt = {

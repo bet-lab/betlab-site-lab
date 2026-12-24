@@ -9,6 +9,8 @@
 	// at all, the still stays; where the film cannot play, the photograph stands in for it. The
 	// panel's reading does not wait for the canvas: one moment of it stands from the start. With
 	// motion reduced the frame is drawn but holds still.
+	// Where the address has the stories go with the page's scroll (story.ts), the page says how far this frame's is told and
+	// the picture follows it, a little behind.
 	import { onMount, tick, untrack } from 'svelte';
 	import { media, getSite, trialsOf } from '../context.js';
 	import { VS } from './glsl.js';
@@ -16,12 +18,14 @@
 	import { openEarly } from './scenes/open.js';
 	import { yearEarly } from './scenes/prob-year.js';
 	import { renewEarly } from './scenes/renew-dusk.js';
+	import { BEHIND, FASTEST, PACE, SLOWEST, byScroll, leave, leftAt, onceEarly, storyOf } from './story.js';
 	import { noGL, type Mark, type Reading, type Run, type SceneId } from './types.js';
 	import { look, toneIndex } from '../tone.svelte.js';
 
 	let {
 		scene,
 		read = 1,
+		tell,
 		live = true,
 		near = true,
 		eager = false,
@@ -36,6 +40,9 @@
 		scene: SceneId;
 		/** How much of the reading is laid on (0 the bare film … 1). */
 		read?: number;
+		/** Where the frame's story goes with the page's scroll: how far the page has it told (0 … 1). Not given, such a story
+		 *  goes by itself, once. */
+		tell?: number;
 		/** Whether the frame is the one being watched (it moves only then). */
 		live?: boolean;
 		/** Whether the frame may hold its canvas (a frame about to come into view). */
@@ -92,8 +99,12 @@
 		void site.search;
 		return upright ? (def.uprightFocus ?? [0.5, 0.5]) : (def.focusIn?.(share) ?? def.focus);
 	});
+	/** Motion is reduced: no story is told. */
+	let quiet = $state(false);
+	/** Its story is told once, from its beginning, with the page's scroll or by itself: its photograph is where that begins. */
+	const once = $derived(storyOf(scene, site.search) > 0 && !quiet);
 	/** The bare photograph stands until the canvas has drawn the reading over it. */
-	const shows = $derived(bare && !(failed || held || (standing && read >= 0.99)));
+	const shows = $derived((bare || once) && !(failed || held || (standing && read >= 0.99)));
 	/** The pictures on the page. A trial version (TRIALS) may have a photograph of its own, and the page
 	 *  is written out without the query: the pictures are named again once the browser has read it. */
 	const pics = $derived.by(() => {
@@ -115,6 +126,7 @@
 		const still_ = matchMedia('(prefers-reduced-motion: reduce)');
 		const phone = matchMedia(UPRIGHT);
 		upright = phone.matches;
+		quiet = still_.matches;
 		let ioSeen = false;
 		let ioClose = false;
 		const isSeen = () => untrack(() => driven) || ioSeen;
@@ -151,6 +163,56 @@
 		let said = 0;
 		/** How much of the reading is on the frame now; it follows `read`. */
 		let shown = 0;
+		/** How much of the page's scroll the frame's story takes (0: it goes with the time), and how far it is told on the
+		 *  frame now; it follows `tell`. */
+		let long = 0;
+		let at: number | undefined;
+		/** How far it was told when the reading was last asked for. */
+		let saidAt: number | undefined;
+		/** The stories go with the page's scroll: a frame of its stage that is not in view keeps its model and its reading up
+		 *  with the page, but is drawn only when it comes into view. */
+		let sparing = false;
+		/** The canvas holds an earlier picture than its model does. */
+		let stale = false;
+		/** The frame is in view and nothing in it moves: no more of it is drawn until something about it changes. */
+		let resting = false;
+		/** Meanwhile it looks at the pixel ratio now and then: not every change of that is told. */
+		let glance = 0;
+		const rests = () => {
+			clearTimeout(glance);
+			glance = resting ? window.setTimeout(() => (dense() !== ratio ? resized() : rests()), 500) : 0;
+		};
+		/** Where the page had it told when the frame came into view: at its start from above, on its way from below or where
+		 *  a page is loaded again. */
+		let entered = 0;
+		let wasLive = false;
+		/** Where the story is taken up by a frame not drawn before. Come to from above, it begins, and goes quickly to where
+		 *  the page by then is (its files may take longer than the reader); come to otherwise, or seen a moment ago, it is
+		 *  there. */
+		const begin = () => {
+			const [id, want] = untrack(() => [scene, tell] as const);
+			const was = leftAt(id);
+			return want === undefined ? (was ?? 0) : entered > 0 || was !== undefined || !untrack(() => live) ? want : 0;
+		};
+		const follow = (dt: number, first: boolean) => {
+			if (!long || still_.matches) return (at = undefined);
+			const id = untrack(() => scene);
+			const want = untrack(() => tell);
+			if (want === undefined) {
+				// a frame that is a page's head: on from where the landing left it, once its reading is there
+				if (at === undefined) at = begin();
+				else if (shown >= 0.5) at = Math.min(1, at + dt / (PACE * long));
+			} else if (at === undefined) at = begin();
+			// (not in view, or just come back into it: nothing is played late)
+			else if (first || !untrack(() => live)) at = want;
+			else {
+				const off = Math.abs(want - at);
+				const way = Math.min(FASTEST * dt, Math.max(SLOWEST * dt, off * (1 - Math.exp(-dt / BEHIND))));
+				at = off <= way ? want : at + Math.sign(want - at) * way;
+			}
+			if (untrack(() => live)) leave(id, at);
+			return at;
+		};
 		/** The texture the film's frames go to, the unit it is on, and whether one has arrived. */
 		let filmTex: WebGLTexture | null = null;
 		let filmUnit = 0;
@@ -166,16 +228,24 @@
 		/** The scene's model run without a canvas, for the reading that stands before one draws. */
 		let paper: Run | null = null;
 		let told = '';
-		const tell = () => {
+		/** Whether the still stands in the canvas's place, rather than the photograph its story begins with (`shows`); and
+		 *  whether it did when the reading was given. */
+		const byStill = () => failed || (standing && (!long || still_.matches || untrack(() => read) >= 0.99));
+		let toldStill = false;
+		const say = () => {
 			if (!paper) {
 				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true, undefined, !untrack(() => bare));
 				paper.frame(6, 0, 0, false);
 			}
+			// (where the still stands it is the still's moment; where the photograph does, before the canvas draws, the
+			// photograph's, which is the story's beginning, wherever the page is: both go to their place with the first frame)
+			toldStill = byStill();
+			if (long) paper.frame(6, 0, 0, false, 1, still_.matches || toldStill ? undefined : 0);
 			const lang = untrack(() => site.lang);
 			told = lang;
 			held = still_.matches && !!paper.stillReading;
 			// where the still stands in the canvas's place, a run may have words of its own for it
-			reading = ((failed || standing) && paper.stillReading?.(lang)) || paper.reading(lang);
+			reading = (toldStill && paper.stillReading?.(lang)) || paper.reading(lang);
 		};
 
 		/** How far the page has the picture stand lower than it would (px): `--fall`, set where a frame's subject would
@@ -240,15 +310,18 @@
 			if (!gl || !run || !canvas) return;
 			// Not every change of pixel ratio is told, so a frame that moves checks for itself.
 			if (dense() !== ratio) size();
-			const dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016;
+			const first = !last && !resting;
+			const dt = last ? Math.min(Math.max(now - last, 0) / 1000, 0.1) : 0.016;
 			last = now;
+			resting = false;
+			const watched = untrack(() => live);
 			const moving = !still_.matches;
 			if (moving) clock += dt;
 			const d = untrack(() => def);
 			// The colour follows where the page has asked it to be, no faster than its arrival can be watched.
 			const want = untrack(() => read);
-			if (!moving) shown = want;
-			else shown += Math.sign(want - shown) * Math.min(Math.abs(want - shown), dt / (want > shown ? 1.25 : 0.45));
+			if (!moving || (long && !watched)) shown = want;
+			else shown += Math.sign(want - shown) * Math.min(Math.abs(want - shown), dt / (want > shown ? (long ? 0.6 : 1.25) : 0.45));
 			// The film: a frame of it goes to its texture when a new one has come.
 			if (video && moving && video.readyState >= 2 && (fresh || (!byFrame && video.currentTime !== seenAt))) {
 				seenAt = video.currentTime;
@@ -275,21 +348,31 @@
 			gl.uniform3f(loc.uInk, d.ink.l, d.ink.c, d.ink.h);
 			gl.uniform1f(loc.uHalo, GLOW[untrack(() => scene)]);
 			gl.uniform1f(loc.uLift, LIFT[untrack(() => scene)]);
-			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving, shown);
-			gl.drawArrays(gl.TRIANGLES, 0, 3);
+			const point = follow(dt, first);
+			if (point !== undefined && (first || !watched)) run.afresh?.();
+			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving, shown, point);
+			stale = sparing && drawn && !watched;
+			if (!stale) gl.drawArrays(gl.TRIANGLES, 0, 3);
 			if (!drawn) drawn = true;
-			if (now - said > 140 || run.due?.()) {
+			// (while a story is told the values keep up with it, and where it stops they are of that very moment)
+			const behind = point !== undefined && point !== saidAt && (now - said > 50 || point === (untrack(() => tell) ?? 1));
+			if (now - said > 140 || behind || run.due?.()) {
 				said = now;
+				saidAt = point;
 				told = untrack(() => site.lang);
 				reading = run.reading(untrack(() => site.lang));
 				if (run.marks) {
 					marks = run.marks(untrack(() => site.lang));
-					marked = shown;
+					marked = point === undefined ? shown : shown > 0.3 ? 1 : 0;
 				}
 			}
 			// (A run may have asked for a frame while this one was drawn: one chain of frames, not two.)
-			if (moving && isSeen() && untrack(() => live) && document.visibilityState === 'visible') {
-				if (!raf) raf = requestAnimationFrame(draw);
+			if (moving && isSeen() && watched && document.visibilityState === 'visible') {
+				// (its story told as far as the page has it, its reading on it and the values given, a frame in which nothing
+				// goes with the time is the same picture until something about it changes, and `kick` is called)
+				resting = point !== undefined && point === (untrack(() => tell) ?? 1) && shown === want && saidAt === point && told === untrack(() => site.lang) && !!run.rests?.();
+				if (!raf && !resting) raf = requestAnimationFrame(draw);
+				rests();
 			} else video?.pause();
 		};
 		const kick = () => {
@@ -354,7 +437,14 @@
 			filmed = false;
 			fresh = false;
 			drawn = false;
+			stale = false;
+			// (a frame at rest has been in view until now, whenever it was last drawn)
+			if (resting && at !== undefined) leave(untrack(() => scene), at);
+			resting = false;
+			rests();
 			marks = [];
+			// the first frame of the next run gives its values with its picture
+			if (long) said = 0;
 		};
 
 		// The browser takes a context: wait for it to come back, with the still in the canvas's place.
@@ -366,7 +456,7 @@
 			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
 			// a run that asks it: the panel reads as before a canvas drew, until the context is back
-			if (blank) tell();
+			if (blank || long) say();
 		};
 		const onRestored = () => {
 			lost = false;
@@ -381,8 +471,10 @@
 			resumed = standing = inView && (resumed || drawn);
 			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
+			// a frame far away is taken up where the page then is; one that goes by itself, where it had got to
+			if (!inView && untrack(() => tell) !== undefined) at = undefined;
 			// a run that asks it: the panel reads as before a canvas drew, until one draws again
-			if (blank && !leaving) tell();
+			if ((blank || long) && !leaving) say();
 			cv.removeEventListener('webglcontextlost', onLost);
 			cv.removeEventListener('webglcontextrestored', onRestored);
 			ctx.getExtension('WEBGL_lose_context')?.loseContext();
@@ -405,7 +497,7 @@
 				// memory for a moment: try again a few times, then keep the still.
 				if (!ever || ++refused > 3) {
 					failed = true;
-					if (paper?.stillReading) tell();
+					if (paper?.stillReading || long) say();
 				} else {
 					clearTimeout(retry);
 					holdUntil = performance.now() + 300 * refused;
@@ -493,7 +585,7 @@
 				shown = resumed ? untrack(() => read) : Math.min(shown, untrack(() => read));
 				run = d.create(c, prog, resumed, () => {
 					if (mine === token) kick();
-				}, !untrack(() => bare));
+				}, !untrack(() => bare) && !(long && !still_.matches));
 				heldAsStill = still_.matches && !!run.heldAsStill;
 				size();
 				kick();
@@ -504,7 +596,7 @@
 				// The still stays; the canvas is not tried again on this page.
 				failed = true;
 				release();
-				if (paper?.stillReading) tell();
+				if (paper?.stillReading || long) say();
 			}
 		};
 
@@ -513,6 +605,11 @@
 			if (shown && isClose() && untrack(() => near)) void start();
 			else release(!shown);
 			if (isSeen()) kick();
+			// come into view with an earlier picture on its canvas: it is drawn now, before the page is shown
+			if (stale && raf && untrack(() => live)) {
+				cancelAnimationFrame(raf);
+				draw(performance.now());
+			}
 		};
 
 		// Hold the canvas from a screen away; move only while some of the frame is in the window.
@@ -562,19 +659,22 @@
 		// Motion turned off or on, or the phone turned: the frame is built again for what it now is.
 		const rebuild = () => {
 			upright = phone.matches;
+			quiet = still_.matches;
 			const was = drawn;
 			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
 			resumed = standing = was;
 			// a run that asks it: the panel reads as before a canvas drew, until the new one draws
-			if (blank) tell();
+			if (blank || long) say();
 			// The new model's reading is asked for at its first frame, however soon after the last one.
 			said = 0;
 			settle();
 		};
 		still_.addEventListener('change', rebuild);
 		phone.addEventListener('change', rebuild);
-		tell();
+		long = storyOf(untrack(() => scene), location.search);
+		sparing = byScroll(location.search);
+		say();
 
 		// A scene's trial version is chosen by the address (TRIALS): another one asked for on the same
 		// page builds the frame again, with the model behind its reading.
@@ -583,7 +683,8 @@
 		let trial = trialsOf(location.search);
 		const stopTrial = $effect.root(() => {
 			$effect(() => {
-				const now = trialsOf(site.search);
+				const now_ = site.search;
+				const now = trialsOf(now_);
 				if (now === trial) return;
 				trial = now;
 				untrack(() => {
@@ -591,7 +692,10 @@
 					failed = false;
 					paper?.dispose?.();
 					paper = null;
-					tell();
+					long = storyOf(scene, now_);
+					sparing = byScroll(now_);
+					at = undefined;
+					say();
 					rebuild();
 				});
 			});
@@ -604,11 +708,18 @@
 				void live;
 				void driven;
 				void read;
+				void tell;
 				void site.lang;
 				void look.tone;
-				// Only the six above wake this; what settling reads and writes is its own business.
+				// Only the seven above wake this; what settling reads and writes is its own business.
 				untrack(() => {
-					if (!run && told !== site.lang) tell();
+					if (live && !wasLive) {
+						entered = tell ?? 0;
+						// (it may have been drawn while the page was elsewhere in its story, and not since)
+						stale ||= sparing && drawn;
+					}
+					wasLive = live;
+					if (!run && (told !== site.lang || (long && toldStill !== byStill()))) say();
 					settle();
 				});
 			});
@@ -648,6 +759,7 @@
 	{#if scene === 'open'}{@html openEarly()}{/if}
 	{#if scene === 'probabilistic'}{@html yearEarly()}{/if}
 	{#if scene === 'renewable'}{@html renewEarly()}{/if}
+	{#if !bare}{@html onceEarly(scene)}{/if}
 	<video bind:this={video} muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
 	{#key gen}
 		<canvas bind:this={canvas} class:drawn aria-hidden="true"></canvas>

@@ -185,8 +185,10 @@
 				const it = left.get(name);
 				if (told === undefined) told = it && performance.now() - it.when < SINCE * 1000 ? it.told : 0;
 				else if (!held && !painter?.stays) told = Math.min(1, told + dt / ((painter?.pace ?? PACE) * long));
-			} else if (told === undefined || fresh) told = held ? 0 : tell;
-			else if (!held) {
+			} else if (told === undefined || fresh) {
+				// (out of sight it may have lost what it is drawn with: what was drawn last still stands, and it goes on from there)
+				told = held ? (told ?? 0) : tell;
+			} else if (!held) {
 				const off = Math.abs(tell - told);
 				const way = Math.min(FASTEST * dt, Math.max(SLOWEST * dt, off * (1 - Math.exp(-dt / BEHIND))));
 				told = off <= way ? tell : told + Math.sign(tell - told) * way;

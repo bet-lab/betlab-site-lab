@@ -103,9 +103,15 @@ export type Run = {
 	 * Advance the model and write this frame's uniforms. The program is in use. `clip` is where the
 	 * frame's loop of film is (0..1), so what the model draws keeps time with the film; `filmed`, whether
 	 * that film is on the frame now (its uHasVideo). `read`, how much of its reading the page has laid on (its uRead).
+	 * `told`: where the frame's story goes with the page's scroll (story.ts), how far it has got (0 … 1); not given, it goes
+	 * with the time.
 	 */
-	frame(t: number, dt: number, clip: number, filmed: boolean, read?: number): void;
+	frame(t: number, dt: number, clip: number, filmed: boolean, read?: number, told?: number): void;
 	reading(lang: Lang): Reading;
+	/** The frame was not in view until now: what comes or goes in a moment of its own is there, or gone, with its next frame. */
+	afresh?(): void;
+	/** Drawn again, the frame would be the picture it is until `told`, `read` or its size changes: nothing in it goes with the time. */
+	rests?(): boolean;
 	/** What the frame writes on the picture while its canvas draws (?renew=a). */
 	marks?(lang: Lang): Mark[];
 	/** The reading is to be asked for with this frame, not when it next would be: what it tells of comes or goes with

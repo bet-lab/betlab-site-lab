@@ -9,6 +9,8 @@ export type Plate = {
 	img(): HTMLImageElement | undefined;
 	/** ask for the file this box needs (none, if a file as large is in or on its way) */
 	want(view: View, dpr: number): void;
+	/** none of its files was to be had, the last time it was asked for */
+	lost(): boolean;
 };
 
 /** The pictures that are in, for as long as something still holds them: the page a scene's link leads to shows the same
@@ -36,6 +38,7 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 	let have: HTMLImageElement | undefined;
 	let size = 0;
 	let asked = 0;
+	let none = false;
 	const file = (px: number) => ownMedia(`${stem}${frame === 'V' ? '-v' : ''}-${part}-${px}.webp`);
 	const take = (im: HTMLImageElement, px: number) => {
 		if (!active() || px < size) return;
@@ -45,6 +48,7 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 	};
 	const load = (need: number, least: number) => {
 		asked = need;
+		none = false;
 		picture(
 			file(need),
 			(im) => take(im, need),
@@ -53,11 +57,13 @@ export const makePlate = (frame: FrameId, stem: string, part: string, active: ()
 				if (asked !== need) return;
 				asked = size;
 				if (need > least && !size && active()) load(least, least);
+				else none = !size;
 			}
 		);
 	};
 	return {
 		img: () => have,
+		lost: () => none,
 		want(view, dpr) {
 			if (typeof Image === 'undefined') return;
 			const least = frame === 'V' ? 1080 : 1200;

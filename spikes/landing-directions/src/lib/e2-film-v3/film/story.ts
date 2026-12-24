@@ -1,0 +1,50 @@
+// The frames whose story goes with the page's scroll where the address asks for it (`?by=scroll`): how much of the scroll
+// each one takes, in window heights. A frame told so is given how far it has got (0 … 1, Run.frame's `told`) and draws that
+// moment: scrolled back it goes back, and at one place of the page it is one picture. What only lives in the frame (the
+// cloud, the air, a glow's swell) keeps to the time. A frame without a length here, and every frame without `by=scroll`,
+// tells its story in time.
+import type { SceneId } from './types.js';
+
+/** Each frame's parameter of the address and, by the version it asks for, the scroll its story takes. */
+export const STORIES: Partial<Record<SceneId, { key: string; long: Record<string, number> }>> = {
+	open: { key: 'open', long: { g10: 1.4 } },
+	probabilistic: { key: 'prob', long: { a: 1.6 } },
+	ai: { key: 'ai', long: { b: 1.2 } },
+	renewable: { key: 'renew', long: { a: 1.6 } }
+};
+
+/** Whether the address has the stories go with the scroll. */
+export const byScroll = (search: string) => new URLSearchParams(search).get('by') === 'scroll';
+
+/** The scroll the frame's story takes under the query `search` (0: it has none that goes with it). */
+export const storyOf = (id: SceneId, search: string): number => {
+	const of = STORIES[id];
+	if (!of || !byScroll(search)) return 0;
+	const v = new URLSearchParams(search).get(of.key);
+	return v !== null && Object.hasOwn(of.long, v) ? of.long[v] : 0;
+};
+
+/** The picture follows the page: it is this far behind it (s), goes no faster than so many stories a second and, near
+ *  its place, no slower than so many. */
+export const [BEHIND, FASTEST, SLOWEST] = [0.13, 1.6, 0.2];
+/** Where there is nothing to scroll through (a research area's head) the story goes by itself, once: so many seconds for
+ *  each window height of it. */
+export const PACE = 2.8;
+
+/** Where each story was last seen, for the page that takes it up next: an area's head goes on from where the landing
+ *  left it, no longer than SINCE seconds ago. */
+const left = new Map<string, { told: number; when: number }>();
+const SINCE = 5;
+export const leave = (id: SceneId, told: number) => void left.set(id, { told, when: performance.now() });
+export const leftAt = (id: SceneId): number | undefined => {
+	const it = left.get(id);
+	return it && performance.now() - it.when < SINCE * 1000 ? it.told : undefined;
+};
+
+/** A frame whose page was written out with its still standing (a research area's head) begins such a story at its
+ *  photograph: the pictures are named so before the first paint, after a version has named its own. */
+export const onceEarly = (id: SceneId) => {
+	const of = STORIES[id];
+	if (!of) return '';
+	return `<script>(function(){var q=new URLSearchParams(location.search);if(q.get('by')!=='scroll'||${JSON.stringify(Object.keys(of.long))}.indexOf(q.get('${of.key}'))<0||matchMedia('(prefers-reduced-motion: reduce)').matches)return;document.currentScript.parentNode.querySelectorAll('img').forEach(function(i){i.setAttribute('src',i.getAttribute('src').replace(/-read\\.webp$/,'.webp'))})})()</script>`;
+};

@@ -104,6 +104,9 @@ const LAMPS: readonly (readonly [number, number])[] = [[5.7, 18.3], [6.1, 17.9],
 const story = { at: 0, sky: 0, flow: 0, seen: -Infinity };
 /** The moment of the round the day is at (s). */
 export const clock = () => story.at;
+/** Where the day goes with the page's scroll (film/story.ts): the moment it is at, for how far it has been told — the sun
+ *  crosses and goes down, the lamps come on, the ground begins to give; then the night, and there it stays. */
+const toldAt = through([[0, 1], [0.3, 5], [0.55, 8.4], [0.9, STILL], [1, STILL]]);
 /** Left for longer than this (s), the day begins again when the frame is come back to. */
 const AWAY = 5;
 
@@ -301,12 +304,17 @@ export const renewDusk: Scene = {
 			return now - story.seen > AWAY && (paper || !goes) ? dawn0 : story.at;
 		};
 		return {
-			frame(_t, dt, _clip, _filmed, read = 1) {
+			frame(_t, dt, _clip, _filmed, read = 1, told) {
 				if (paper) {
-					at = here();
+					at = told === undefined ? here() : toldAt(told);
 					return;
 				}
-				if (!calm) {
+				if (told !== undefined) {
+					// (the clock kept beyond the frame is the timed day's; this one is the page's)
+					at = toldAt(told);
+					story.sky += dt;
+					story.flow = (story.flow + dt * 0.62) % 1;
+				} else if (!calm) {
 					at = here();
 					// (the day waits for the page: while the frame is still coming in, it is not yet begun)
 					if (read > 0.02) {
@@ -368,6 +376,16 @@ export const renewEarly = () =>
 export const renewDuskAlt = {
 	en: 'A three-storey school with a long roof of solar panels, seen from the roof across the yard, through one October day. On the lawn before it lie the round lids of twenty-eight boreholes, piped to a small plant room with a steel tank. By day the sky is overcast; a patch of sun crosses the town, the lawn and the school, and the roof’s output rises to about 61 kW and falls again. The sun goes down, the roof gives nothing, and lamps come on in six classrooms, one after another. The air cools from 19 to 6 degrees while the ground stays at 15. Once the air is colder than the ground, the grass round the lids begins to glow a soft amber, those nearest the plant room first, and the warmth runs under the lawn along the pipes to the plant room, where the tank warms from its top down. The colder the night, the clearer the glow. Then morning comes, and the glow goes out.',
 	ko: '긴 지붕에 태양광 모듈을 얹은 3층 학교를 마당 건너 옥상에서 내려다본 10월의 하루. 앞 잔디에는 지열공 스물여덟 개의 둥근 뚜껑이 놓여 있고, 관이 탱크가 선 작은 기계실로 이어진다. 낮의 하늘은 흐리다. 볕 한 조각이 도시와 잔디와 학교를 지나는 동안 지붕의 발전이 61 kW까지 올랐다 내린다. 해가 지면 지붕은 0이 되고, 교실 여섯 곳에 불이 하나씩 켜진다. 바깥 공기는 19도에서 6도로 식지만 땅은 15도에 머문다. 공기가 땅보다 차가워지면 기계실에서 가까운 뚜껑부터 둘레의 풀이 은은한 호박빛으로 밝아지고, 온기가 잔디 밑의 관을 따라 기계실로 흘러가 탱크가 위에서부터 데워진다. 밤이 깊어 추워질수록 그 빛은 또렷해지고, 아침이 오면 사윈다.'
+};
+/** …where it is told once and ends in the night (film/story.ts). */
+export const renewDuskOnceAlt = {
+	en: 'A three-storey school with a long roof of solar panels, seen from the roof across the yard, through one October day, from the morning into the night. On the lawn before it lie the round lids of twenty-eight boreholes, piped to a small plant room with a steel tank. By day the sky is overcast; a patch of sun crosses the town, the lawn and the school, and the roof’s output rises to about 61 kW and falls again. The sun goes down, the roof gives nothing, and lamps come on in six classrooms, one after another. The air cools from 19 to 7 degrees while the ground stays at 15. Once the air is colder than the ground, the grass round the lids begins to glow a soft amber, those nearest the plant room first, and the warmth runs under the lawn along the pipes to the plant room, where the tank warms from its top down. The colder the night, the clearer the glow.',
+	ko: '긴 지붕에 태양광 모듈을 얹은 3층 학교를 마당 건너 옥상에서 내려다본 10월의 하루, 아침부터 밤까지. 앞 잔디에는 지열공 스물여덟 개의 둥근 뚜껑이 놓여 있고, 관이 탱크가 선 작은 기계실로 이어진다. 낮의 하늘은 흐리다. 볕 한 조각이 도시와 잔디와 학교를 지나는 동안 지붕의 발전이 61 kW까지 올랐다 내린다. 해가 지면 지붕은 0이 되고, 교실 여섯 곳에 불이 하나씩 켜진다. 바깥 공기는 19도에서 7도로 식지만 땅은 15도에 머문다. 공기가 땅보다 차가워지면 기계실에서 가까운 뚜껑부터 둘레의 풀이 은은한 호박빛으로 밝아지고, 온기가 잔디 밑의 관을 따라 기계실로 흘러가 탱크가 위에서부터 데워진다. 밤이 깊어 추워질수록 그 빛은 또렷해진다.'
+};
+/** …and its photograph, where the day begins. */
+export const renewDuskPhotoAlt = {
+	en: 'A three-storey school with a long roof of solar panels, seen by day from the roof across the yard under an overcast sky. On the lawn before it lie rows of round lids, and by the building stands a small plant room with a steel tank. The city lies beyond.',
+	ko: '긴 지붕에 태양광 모듈을 얹은 3층 학교. 흐린 낮에 마당 건너 옥상에서 내려다본 모습이다. 앞 잔디에는 둥근 뚜껑이 줄지어 놓여 있고, 건물 옆에는 탱크가 선 작은 기계실이 있다. 그 너머로 도시가 이어진다.'
 };
 /** …and its still: the night of that day. */
 export const renewDuskStill = {

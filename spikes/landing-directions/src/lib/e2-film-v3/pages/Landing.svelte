@@ -4,7 +4,7 @@
 	// the one before; then the area's quantity is laid on the things in it and the area is named.
 	// Below the film the page is paper: what the lab is, its newest papers, its news. It ends where
 	// the film began, with the five frames side by side as doors.
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { t } from '#lib/site/copy.js';
 	import { day } from '#lib/site/dates.js';
 	import { news, repos, repoUrl } from '#lib/site/facts.js';
@@ -19,6 +19,7 @@
 	import Placed from '../film/Placed.svelte';
 	import Readout from '../film/Readout.svelte';
 	import Year from '../film/Year.svelte';
+	import { byScroll } from '../film/story.js';
 	import { aloneOf, highOf, inkOf, shadeOf } from '../film/index.js';
 	import type { Reading, SceneId } from '../film/types.js';
 	import Held from '../Held.svelte';
@@ -26,6 +27,7 @@
 	import { carry, thinned, underHead } from '../motion.js';
 	import { holds, isOff, isShort, keepsOwn, lies, panelOf, standOf } from '../panel.svelte.js';
 	import WorkRow from '../WorkRow.svelte';
+	import { EARLY_LONG, FILM, LONG, READ, STEP, WIPE, scriptOf } from './film-script.js';
 
 	const site = getSite();
 	/** a scene's colour, which a candidate of the address (`?open=` …) may change: read again when the address does */
@@ -53,18 +55,22 @@
 	/** The opening's version (?open=): a new one is a new picture, so b and f place its panel afresh. */
 	const version = $derived(new URLSearchParams(site.search).get('open') ?? '');
 
-	// The film's timing, in screens scrolled.
-	const OPEN = 0.55;
-	const STEP = 1.15;
-	const WIPE = 0.4;
 	const frames: { id: SceneId; topic?: Topic }[] = [{ id: 'open' }, ...topics.map((topic) => ({ id: topic.id, topic }))];
-	const LEN = OPEN + topics.length * STEP;
-	const startOf = (k: number) => (k === 0 ? -9 : OPEN + (k - 1) * STEP);
+	let calm = $state(false);
+	// The film's timing, in screens scrolled (film-script.ts): what the address asks for (`?by=scroll`: the stories go with
+	// the scroll, and the film is that much longer), read from the address itself once the page runs. With motion reduced
+	// there is no story, and nothing is longer.
+	let query = $state(untrack(() => site.search));
+	const by = $derived(byScroll(query) && !calm);
+	const script = $derived(scriptOf(by ? query : ''));
+	const LEN = $derived(script.len);
+	const startOf = (k: number) => script.at[k] ?? script.len;
+	/** Where a reader is brought to a frame: its words are there, and its story, if the scroll tells it, begins. */
+	const landOf = (k: number) => startOf(k) + (script.long[k] ? READ + 0.02 : WIPE + 0.3);
 
 	let track: HTMLElement | undefined = $state();
 	let stage: HTMLElement | undefined = $state();
 	let p = $state(0);
-	let calm = $state(false);
 	/** A phone held upright: the words stand on the slate under the frame, not on the frame. */
 	let upright = $state(false);
 	let inFilm = $state(true);
@@ -76,23 +82,30 @@
 
 	const at = $derived(
 		frames.map((_, k) => {
-			if (calm) return { wipe: 1, read: 1, words: 1, clear: true, seen: true, near: true, zoom: 1 };
+			if (calm) return { wipe: 1, read: 1, words: 1, clear: true, seen: true, near: true, zoom: 1, tell: undefined };
 			const s = startOf(k);
 			const next = startOf(k + 1);
 			const wipe = k === 0 ? 1 : unit((p - s) / WIPE);
 			const covered = k === last ? 0 : unit((p - next) / WIPE);
 			const come = k === 0 ? 1 : unit((p - s - 0.36) / 0.14);
 			const go = k === last ? 1 : 1 - unit((p - next + 0.04) / 0.12);
+			const long = script.long[k];
+			const read = k === 0 ? 1 : ease(unit((p - s - 0.3) / 0.24));
+			const words = come * go;
 			return {
 				wipe,
-				read: k === 0 ? 1 : ease(unit((p - s - 0.3) / 0.24)),
+				// (where the page may stop on any part of the way, a reading and the words are there or not, and take a moment
+				// of their own to come and go)
+				read: by ? +(read > 0.15) : read,
+				/** how far the scroll has told its story, where it does */
+				tell: long ? unit((p - Math.max(s, 0) - (k ? READ : 0)) / long) : undefined,
 				// On the frame the words wait for the frame to be whole and leave before the next one
 				// rises. On an upright phone they are part of what rises, so the slate is never empty.
-				words: upright ? 1 : come * go,
+				words: upright ? 1 : by ? +(words > 0.5 && p < next - 0.02) : words,
 				clear: wipe === 1 && covered === 0,
 				seen: inFilm && wipe > 0 && covered < 1,
 				near: inFilm && p > s - 1 && (k === last || p < next + WIPE + 0.3),
-				zoom: 1 + 0.035 * unit((p - Math.max(s, 0)) / (STEP + WIPE))
+				zoom: 1 + 0.035 * unit((p - Math.max(s, 0)) / ((long ? next - Math.max(s, 0) : STEP) + WIPE))
 			};
 		})
 	);
@@ -122,7 +135,7 @@
 					? was.frame * (track.offsetHeight / frames.length)
 					: was.frame === 0
 						? 0
-						: (startOf(was.frame) + WIPE + 0.3) * stage.offsetHeight;
+						: landOf(was.frame) * stage.offsetHeight;
 		scrollTo({ top: track.offsetTop + into, behavior: 'instant' });
 	};
 
@@ -184,10 +197,35 @@
 		};
 		addEventListener('scroll', on, { passive: true });
 		addEventListener('resize', on);
+		query = location.search;
 		set();
+		// (the film is as long as the script says from here on: the head's own line has done its part)
+		void tick().then(() => {
+			document.getElementById(LONG)?.remove();
+			set();
+		});
+		// Another script asked for on the same page: the reader stays in the frame they are in.
+		const other = $effect.root(() => {
+			$effect(() => {
+				const now = site.search;
+				untrack(() => {
+					if (now !== location.search || now === query) return;
+					const [was, had] = [place, script];
+					query = now;
+					// (two scripts may be as long and have their frames begin in other places)
+					if (script.at.every((at, k) => at === had.at[k]) && script.len === had.len) return;
+					void tick().then(() => {
+						returnTo(was);
+						long = 0;
+						set();
+					});
+				});
+			});
+		});
 		const io = new IntersectionObserver(([e]) => (inFilm = e.isIntersecting), { rootMargin: '40% 0px 40% 0px' });
 		if (track) io.observe(track);
 		return () => {
+			other();
 			still.removeEventListener('change', onCalm);
 			phone.removeEventListener('change', onPhone);
 			removeEventListener('scroll', on);
@@ -200,7 +238,7 @@
 	/** Keyboard focus on a frame that is not on screen brings the film to it. */
 	const bring = (k: number) => {
 		if (calm || !track || !stage || at[k].clear) return;
-		scrollTo({ top: track.offsetTop + (startOf(k) + WIPE + 0.3) * stage.offsetHeight, behavior: 'instant' });
+		scrollTo({ top: track.offsetTop + landOf(k) * stage.offsetHeight, behavior: 'instant' });
 	};
 
 	// Below the film.
@@ -211,9 +249,10 @@
 
 <svelte:head>
 	<title>{t.siteTitle[lang]}</title>
+	{@html EARLY_LONG}
 </svelte:head>
 
-<section class="film" data-film bind:this={track} style:--len={LEN + 1}>
+<section class="film {FILM}" class:by data-film bind:this={track} style:--len={LEN + 1}>
 	<div class="stage" bind:this={stage}>
 		{#each frames as f, k (f.id)}
 			{@const a = at[k]}
@@ -237,6 +276,7 @@
 					<FilmScene
 						scene={f.id}
 						read={a.read}
+						tell={a.tell}
 						live={a.seen}
 						near={a.near}
 						eager={k === 0}
@@ -409,6 +449,19 @@
 		position: relative;
 		height: calc(var(--len) * 100svh);
 		background: var(--film);
+	}
+	/* ?by=scroll: a frame's words, its panel and what stands with them come and go in a moment, wherever the page stops. */
+	.by .words,
+	.by .panel,
+	.by :global(.placed),
+	.by :global(.year) {
+		transition: opacity 0.26s var(--ease);
+	}
+	.by :global(.placed .lead path) {
+		transition: stroke-dashoffset 0.4s var(--ease);
+	}
+	.by :global(.placed .lead .end) {
+		transition: opacity 0.2s 0.2s var(--ease);
 	}
 	.stage {
 		position: sticky;

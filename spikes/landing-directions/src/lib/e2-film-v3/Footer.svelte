@@ -8,6 +8,7 @@
 	import Mail from '#lib/site/Mail.svelte';
 	import { topics } from '#lib/site/topics.js';
 	import { addressOf, getSite } from './context.js';
+	import { byScroll } from './film/story.js';
 	import Held from './Held.svelte';
 	import { nameParts } from './lines.js';
 	import { thinned } from './motion.js';
@@ -73,7 +74,7 @@
 				{#if l === lang}
 					<b aria-current="true">{l === 'ko' ? '한국어' : 'English'}</b>
 				{:else}
-					<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l}>{l === 'ko' ? '한국어' : 'English'}</a>
+					<a href={addressOf(l, site.path) + site.search} data-sveltekit-reset={byScroll(site.search) ? 'false' : undefined} hreflang={l} lang={l}>{l === 'ko' ? '한국어' : 'English'}</a>
 				{/if}
 			{/each}
 		</p>

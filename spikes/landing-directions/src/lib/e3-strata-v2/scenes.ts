@@ -178,7 +178,7 @@ export type Layer = 'line' | 'field';
  * indoor and urban environment, on the landing and on the areas' pages), shown side by side before one is kept. '' is the default.
  */
 /** the names a trial version may have in the address, a letter, a letter and its second version, a film’s own number or a word (a scene uses the ones it has drawn) */
-export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', '18a', '18b', '18c', 'room'] as const;
+export const TRIAL_LETTERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'i', 'j', 'k', 'l', 'm', 'n', 's', 't', 'u', 's2', 't2', '18a', '18b', '18c', 'room', 'eve'] as const;
 export type Trial = '' | (typeof TRIAL_LETTERS)[number];
 
 /**
@@ -187,11 +187,13 @@ export type Trial = '' | (typeof TRIAL_LETTERS)[number];
  * photograph. Its own `focus` and `keep` take the place of the scene's when given.
  */
 export type OwnPhoto = { stem: string; focus?: Record<FrameId, Pt>; keep?: Record<FrameId, Keep> };
+/** A kitchen by what its energy is good for (physics/exergy-room.ts), by day and in the evening: kept, from the boiler at the
+ *  left to the heat pump outside the window; a lower box gives up the wall's top and the front of the floor alike. */
+const KITCHEN: OwnPhoto = { stem: 'exergy-kitchen-2', focus: { L: [0.1, 0.4], V: [0.1, 0.4] }, keep: { L: { mid: 0.48, x: [0.03, 0.81] }, V: { mid: 0.46, x: [0.005, 0.835] } } };
 export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>>>> = {
 	exergy: {
-		// room — a kitchen by what its energy is good for (physics/exergy-room.ts): kept, from the boiler at the left to the heat
-		// pump outside the window; a lower box gives up the wall's top and the front of the floor alike
-		room: { stem: 'exergy-kitchen', focus: { L: [0.1, 0.4], V: [0.1, 0.4] }, keep: { L: { mid: 0.48, x: [0.03, 0.81] }, V: { mid: 0.46, x: [0.005, 0.835] } } }
+		room: KITCHEN,
+		eve: KITCHEN
 	},
 	ai: {
 		s: { stem: 'ai-transfer', focus: { L: [0.5, 0.6], V: [0.52, 0.6] }, keep: { L: { y: [0.25, 0.945] }, V: { y: [0.29, 0.93] } } },
@@ -229,7 +231,7 @@ export const trialPhoto: Partial<Record<SceneId, Partial<Record<Trial, OwnPhoto>
 export const tells: Partial<Record<SceneId, Partial<Record<Trial, number>>>> = {
 	prob: { a: 2 },
 	ai: { t2: 1.8, s2: 2 },
-	exergy: { room: 4 },
+	exergy: { room: 3.7, eve: 4 },
 	renew: { '': 2.6 },
 	env: { a: 1.4 }
 };
