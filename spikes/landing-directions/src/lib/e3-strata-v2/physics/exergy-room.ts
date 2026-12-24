@@ -204,9 +204,11 @@ type Label = {
 	/** what it names has a picture of its own, for which the room does not wait: it does, the kettle's steam */
 	awaits?: true;
 	/** its words are on the sky, which is light in the evening, too */
-	sky?: true;
-	/** the place it has where the frame cuts the one above, in this frame */
-	or?: Partial<Record<FrameId, Pick<Label, 'at' | 'goes' | 'far'>>>;
+	sky?: boolean;
+	/** they lie in this part of the photograph: from, to, and down to */
+	within?: Record<FrameId, [number, number, number]>;
+	/** the place it has where the frame cuts the one above, or its words do not lie `within`, in this frame */
+	or?: Partial<Record<FrameId, Pick<Label, 'at' | 'goes' | 'far' | 'slides' | 'sky'>>>;
 };
 /** the ladder's go here */
 const OFF = 2.86;
@@ -295,8 +297,22 @@ const LABELS: Label[] = [
 		or: { L: { at: { L: [0.2223, 0.836], V: [0, 0] }, goes: 'up', far: { L: 70, V: 0 } } },
 		when: [2.46, OFF]
 	},
-	{ says: { en: 'Room', ko: '방' }, figure: '7%', at: { L: [0.42, 0.17], V: [0.46, 0.14] }, goes: 'on', when: [3.1, PUMP] },
-	{ says: { en: 'Outside', ko: '바깥' }, figure: '0%', at: { L: [0.7025, 0.168], V: [0.862, 0.155] }, goes: 'on', sky: true, when: [3.15, PUMP] },
+	{ says: { en: 'Room', ko: '방' }, figure: '7%', at: { L: [0.385, 0.17], V: [0.44, 0.14] }, goes: 'on', when: [3.1, PUMP] },
+	{
+		says: { en: 'Outside', ko: '바깥' },
+		figure: '0%',
+		at: { L: [0.7025, 0.168], V: [0.862, 0.155] },
+		goes: 'on',
+		sky: true,
+		// (on the sky, between the window's frame and the lamp's cord; or on the wall, and a line goes out to it)
+		within: { L: [0.659, 0.7501, 0.24], V: [0.7798, 0.9344, 0.2] },
+		or: {
+			L: { at: { L: [0.684, 0.193], V: [0, 0] }, goes: 'left', far: { L: 68, V: 0 }, slides: 0.18, sky: false },
+			V: { at: { L: [0, 0], V: [0.72, 0.155] }, goes: 'left', far: { L: 0, V: 65 }, sky: false }
+		},
+		when: [3.15, PUMP],
+		least: 380
+	},
 	{
 		says: { en: 'Kept by a heat pump', ko: '히트펌프가 남기는 쓸모' },
 		short: { en: ['Kept by a', 'heat pump'], ko: ['히트펌프가', '남기는 쓸모'], always: true },
@@ -395,7 +411,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			const lines = it.short && (v.W < 700 || it.short.always) ? it.short[lang] : [it.says[lang]];
 			const s = { it, lines, wide: Math.max(...lines.map((s) => long(NAME(small), s))), figure: long(FIGURE(big), it.figure), down: 0 };
 			const or = it.or?.[frame];
-			return or && !fits(place(s, v), v, sides(v, v)) ? { ...s, it: { ...it, ...or } } : s;
+			return or && !(fits(place(s, v), v, sides(v, v)) && inside(place(s, v), v, it)) ? { ...s, it: { ...it, ...or } } : s;
 		});
 		// Where another has its place, or the frame would cut it, one on a pipe stands lower on it. This is settled once for a
 		// box, for the whole room in it and for the part seen from near, so that none goes along its pipe while the story is
@@ -454,6 +470,12 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 	 *  where the story is all but stopped.) */
 	const fits = (p: Place, v: View, side: number, still = false) =>
 		Math.min(p.left - EDGE, v.W - EDGE - p.right, p.top - 8, v.H - 8 - p.base, p.x - side, v.W - side - p.x, p.y - 3, v.H - 3 - p.y) > (still ? -6 : -0.5);
+	/** whether its words lie in the part of the photograph that is theirs, clear of its sides */
+	const inside = (p: Place, v: View, { within }: Label) => {
+		if (!within) return true;
+		const [from, to, down] = within[frame];
+		return p.left - 4 > v.ox + from * v.dw && p.right + 4 < v.ox + to * v.dw && p.base < v.oy + down * v.dh;
+	};
 	/** How much of its words the frame leaves on their way out: they are gone before its side cuts them, however fast the
 	 *  picture goes. (All of them where they stand: `fits` keeps those further in.) */
 	const out = (p: Place, v: View) => clamp(Math.min(p.left / 6, (v.W - p.right) / 6, p.top / 2, (v.H - p.base) / 2));
