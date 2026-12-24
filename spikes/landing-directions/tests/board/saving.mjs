@@ -1125,6 +1125,16 @@ export function savingTests(engine) {
 			assert.deepEqual(await leftThere(server), [['이렇게', 'taste:two']]);
 		});
 
+		it('스타일 참고: a request the server refuses is said with its answer, and its text stays', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two');
+			await refuse(page);
+			await asking(page, 'two').fill('이렇게');
+			await leaveIt(page);
+			await page.getByRole('status').getByText('betlab 보드에 남기지 못했습니다(서버의 답: no room).', { exact: true }).waitFor();
+			await has(page, 'two', '이렇게');
+			assert.deepEqual(await leftThere(server), []);
+		});
+
 		it('스타일 참고: a lost answer is found out before every board has been read, and before its own has', async ({ server, ...at }) => {
 			const page = await at.context.newPage();
 			await page.route('**/sites/dartwork/api/board', () => {});
@@ -1160,7 +1170,7 @@ export function savingTests(engine) {
 			await ref(page, 'one').click();
 			await has(page, 'one', '');
 			refuse();
-			await page.getByText('two/hero에 대한 요청을 betlab 보드에 남기지 못했습니다. 쓰던 글은 그 캔버스에 남아 있습니다.').waitFor();
+			await page.getByText('two/hero에 대한 요청을 betlab 보드에 남기지 못했습니다(서버의 답: no room). 쓰던 글은 그 캔버스에 남아 있습니다.').waitFor();
 			await ref(page, 'two').click();
 			await has(page, 'two/hero', '이렇게');
 			assert.deepEqual(await leftThere(server), []);

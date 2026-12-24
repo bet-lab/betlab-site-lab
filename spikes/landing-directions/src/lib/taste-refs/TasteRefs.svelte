@@ -484,6 +484,8 @@
 		sendNote = '';
 		write(now);
 		let there = false;
+		/** What the server said against it, if it answered. */
+		let why = '';
 		// (what its board has of the very same is known before it goes: one more there is this one)
 		if (boards[now.to] || (await readBoard(now.to))) {
 			const left: Left = { ...now, known: saying(canvas, now).map((r) => r.id) };
@@ -495,7 +497,12 @@
 				body: JSON.stringify({ op: 'request.add', targets: [tasteTarget({ canvas, piece })], text: left.text.trim() }),
 				signal: AbortSignal.timeout(LIMIT_MS)
 			}).then(
-				(res) => res.ok,
+				async (res) => {
+					if (res.ok) return true;
+					const said = (await res.json().catch(() => undefined))?.error;
+					why = typeof said === 'string' ? said : `HTTP ${res.status}`;
+					return false;
+				},
 				() => false
 			);
 			if (there) askArrived(canvas, left);
@@ -506,11 +513,15 @@
 			}
 			if (there && ref?.canvas === canvas) sendNote = saidOf(left);
 		}
-		if (!there)
+		if (!there) {
+			const failed = `${sending} 보드에 남기지 못했습니다${why && `(서버의 답: ${why})`}.`;
 			sendNote =
-				ref?.canvas === canvas
-					? `${sending} 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.`
-					: `${name}에 대한 요청을 ${sending} 보드에 남기지 못했습니다. 쓰던 글은 그 캔버스에 남아 있습니다.`;
+				ref?.canvas !== canvas
+					? `${name}에 대한 요청을 ${failed} 쓰던 글은 그 캔버스에 남아 있습니다.`
+					: why
+						? failed
+						: `${failed} 잠시 뒤에 다시 눌러 주세요.`;
+		}
 		sending = '';
 	}
 
