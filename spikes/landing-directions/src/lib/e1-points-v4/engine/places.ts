@@ -66,6 +66,10 @@ export type Place = {
 	skies?: (tall: boolean) => Skies;
 	/** the windows of the place give their light to a network, and what comes out of it is a day to come (skyline.ts) */
 	skyline?: true;
+	/** its buildings teach a new one, which practises ten thousand days before its first morning (suns.ts) */
+	suns?: true;
+	/** its buildings teach one another, each faster than the one before (city.ts) */
+	city?: true;
 	/** a building of the place comes loose and opens into a network of layers (mind.ts) */
 	mind?: Mind;
 	/** the ground under the place opens, with the pipes that keep its buildings warm (earth.ts) */
@@ -82,19 +86,21 @@ const lattice = (l: Lattice): Win[] =>
 		return { u0: u - l.ww / 2, v0: v - l.wh / 2, u1: u + l.ww / 2, v1: v + l.wh / 2, lit: l.lit[i] === '1' };
 	});
 
-/** which telling of the first place stands: the hundred mornings, the skies of tomorrow or the street of futures
- *  (`?scene=mornings`, `?scene=skies`, `?scene=street`); the pages opened from it keep to it */
-const TOLD = ['mornings', 'skies', 'street'] as const;
-export const SCENE: (typeof TOLD)[number] = (() => {
-	if (typeof location === 'undefined') return 'mornings';
-	const said = new URLSearchParams(location.search).get('scene'), asked = TOLD.find((x) => x === said);
+/** which telling of a place stands: the one the address asks for, or the first; the pages opened from it keep to it */
+function telling<T extends string>(name: string, all: readonly [T, ...T[]]): T {
+	if (typeof location === 'undefined') return all[0];
+	const said = new URLSearchParams(location.search).get(name), asked = all.find((x) => x === said), key = `e1v4-${name}`;
 	try {
-		if (asked) sessionStorage.setItem('e1v4-scene', asked);
-		return asked ?? TOLD.find((x) => x === sessionStorage.getItem('e1v4-scene')) ?? 'mornings';
+		if (asked) sessionStorage.setItem(key, asked);
+		return asked ?? all.find((x) => x === sessionStorage.getItem(key)) ?? all[0];
 	} catch {
-		return asked ?? 'mornings';
+		return asked ?? all[0];
 	}
-})();
+}
+/** of the first place: the hundred mornings, the skies of tomorrow or the street of futures (`?scene=…`) */
+export const SCENE = telling('scene', ['mornings', 'skies', 'street']);
+/** of the second place: the skyline of tomorrow, the ten thousand suns or the city that teaches itself (`?ai=…`) */
+export const MIND = telling('ai', ['skyline', 'suns', 'city']);
 const SKIES = SCENE === 'skies';
 
 /** the person in the lit room of the last place: where on its plate, and how far the light around them reaches (u, v) */
@@ -153,7 +159,9 @@ export const places: Place[] = [
 		fill: 12.4,
 		moment: 12,
 		dim: [0, 0, 0],
-		skyline: true,
+		skyline: MIND === 'skyline' ? true : undefined,
+		suns: MIND === 'suns' ? true : undefined,
+		city: MIND === 'city' ? true : undefined,
 		face: 'v4/s1-face',
 		arrive: { ...still, focus: 6.6 },
 		// (the camera stays where the photograph was taken; the foot of its building stands on the water's edge of the skyline)
