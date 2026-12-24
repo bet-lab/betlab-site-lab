@@ -162,7 +162,7 @@ test('words: a study in them has all its scenes, as they are copied, any place o
 		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
 	);
 	let n = 0;
-	let between = 0;
+	let places = 0;
 	for (const module of projects) {
 		const project = Object.values(module).find((v) => v?.data?.studies);
 		boards.useProject(project, compareGroups[project.id]);
@@ -185,14 +185,12 @@ test('words: a study in them has all its scenes, as they are copied, any place o
 				}
 			}
 			n += all.length;
-			// A place between two, read as the text says (the last scene begun by then), is the scene the board has there.
+			// Any place an address can ask for, read as the text says (the last scene begun by then), is the scene the board has there.
 			const begun = scenes.map((_, i) => Number(/ · (\d+\.\d\d)부터 · /.exec(told[i])?.[1] ?? assert.fail(told[i])));
 			const length = lengthOf(slug);
-			for (let place = 0; place <= length; place += 0.05) {
-				// (on the line between two, either)
-				if (begun.some((b) => Math.abs(b - place) < 0.01 + length / 1000)) continue;
-				assert.equal(scenes.findLast((_, i) => begun[i] <= place)?.id, sceneAt(slug, place / length)?.id, `${slug} at ${place.toFixed(2)}`);
-				between++;
+			for (let i = 0; i <= length * 100; i++, places++) {
+				const place = i / 100;
+				assert.equal(scenes.findLast((_, k) => begun[k] <= place)?.id, sceneAt(slug, place / length)?.id, `${slug} at ${place}`);
 			}
 			// Every element has its place, and what the text names of the repository is there.
 			for (const e of elementsOf(slug)) assert.ok(told.find((x) => x.startsWith(`${e.handle} `)).includes(` · 자리 ${Math.min(e.at, length).toFixed(2)}(`), e.id);
@@ -201,7 +199,7 @@ test('words: a study in them has all its scenes, as they are copied, any place o
 			assert.equal(files.some((f) => f.endsWith('/MEDIA.md')), fs.existsSync(path.join(root, `static/${project.kind}/${project.id}/${slug}/MEDIA.md`)), slug);
 		}
 	}
-	assert.ok(n > 700 && between > 10_000, `${n} scenes, ${between} places between them`);
+	assert.ok(n > 700 && places > 50_000, `${n} scenes, ${places} places`);
 });
 
 test('layout: a page is read by the media query of the study it was made from, however far back', async () => {

@@ -3,7 +3,7 @@
 // build writes one beside the board (…/board/text/<slug>.md) and serve/words.mjs answers with it.
 import { elementsOf } from '../board-v6/flow.js';
 import { elementNamed, sceneNamed, type Named } from '../board-v6/named.js';
-import { lengthOf, scenesOf } from '../compare/scenes.js';
+import { beginsAt, lengthOf, scenesOf } from '../compare/scenes.js';
 import { isRouted } from './data.js';
 import { dayKo, familiesOf, studyName } from './families.js';
 import { elementById, handleForId, project, type BoardEl } from './studies.js';
@@ -69,7 +69,7 @@ export function studyMarkdown(slug: string): string {
 	for (const [i, s] of listed.entries()) {
 		const el = elementById.get(s.id);
 		const from = el && el.study !== slug ? `앞선 시안의 ${handleForId(el.id)}에서 이어받은 장면이다. ` : '';
-		scene(sceneNamed(slug, s), `${i + 1}번째 · ${(s.from * lengthOf(slug)).toFixed(2)}부터 · 자리 ${down(s.at * lengthOf(slug))}`, el, el && from + el.what);
+		scene(sceneNamed(slug, s), `${i + 1}번째 · ${beginsAt(slug, s).toFixed(2)}부터 · 자리 ${down(s.at * lengthOf(slug))}`, el, el && from + el.what);
 	}
 	// An element through many scenes, or one that has no stretch of the page to itself, is none of them.
 	for (const el of elementsOf(slug)) if (!listed.some((s) => s.id === el.id)) scene(elementNamed(el), `장면 목록 밖의 요소 · 자리 ${down(el.at)}`, el, el.what);
