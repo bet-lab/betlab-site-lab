@@ -2,6 +2,7 @@
 	import { Popover as PopoverPrimitive } from "bits-ui";
 	import { cn, type WithoutChildrenOrChild } from "#lib/utils.js";
 	import PopoverPortal from "./popover-portal.svelte";
+	import { toPressedField } from "./pressed-field.js";
 	import type { ComponentProps } from "svelte";
 
 	let {
@@ -17,9 +18,7 @@
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof PopoverPortal>>;
 	} = $props();
 
-	/** The page's own field whose press is closing this, if one is. Closing hands the keyboard back to the button that
-	 * opened it, and what is typed next would miss the field. */
-	let field: HTMLElement | null = null;
+	const keyboard = toPressedField();
 </script>
 
 <PopoverPortal {...portalProps}>
@@ -34,16 +33,11 @@
 		)}
 		onInteractOutside={(e) => {
 			onInteractOutside?.(e);
-			const at = !e.defaultPrevented && e.target instanceof Element ? e.target : null;
-			field = at?.closest<HTMLElement>("input, textarea, [contenteditable]") ?? null;
+			keyboard.onInteractOutside(e);
 		}}
 		onCloseAutoFocus={(e) => {
 			onCloseAutoFocus?.(e);
-			if (field && !e.defaultPrevented) {
-				e.preventDefault();
-				field.focus({ preventScroll: true });
-			}
-			field = null;
+			keyboard.onCloseAutoFocus(e);
 		}}
 		{...restProps}
 	/>
