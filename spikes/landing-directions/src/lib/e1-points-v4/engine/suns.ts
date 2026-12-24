@@ -19,9 +19,9 @@ import { water } from './water.js';
 
 // ── the hours ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** When (s) what happens: the photograph goes and the town stands · the neighbours give their light, and it has arrived · the
+/** When (s of the story, which the scroll tells) what happens: the photograph goes and the town stands · the neighbours give their light, and it has arrived · the
  *  first day of practice begins, and the last · the real sun comes up, and has come to where it slows down · the number stands */
-export const BEAT = { fade: 0.3, stand: 0.3, give: 1.7, taken: 4.95, first: 5.2, last: 9.2, dawn: 10.05, high: 12.4, told: 11.6 };
+export const BEAT = { fade: 0.05, stand: 0.05, give: 1.1, taken: 3.9, first: 4.2, last: 8.7, dawn: 9.3, high: 12, told: 11 };
 /** how long (s) the first sun is on its way, and the last ones */
 const FLIGHT: [number, number] = [1.45, 0.95];
 /** days of practice */
@@ -115,7 +115,7 @@ export function layOf(w: number, h: number, kind: Kind, head = false): Lay {
 	const water = Math.round(h * (door ? (h > 1.8 * w ? 0.67 : 0.74) : phone ? 0.6 : 0.685));
 	const mid = w / 2;
 	// the dome stands under the head line; on a view taller than wide its sides go out of the picture
-	const high = (water - top - (door ? 0.05 * h : phone ? 0.13 * h : 0.018 * h)) / 0.905;
+	const high = (water - top - (door ? 0.05 * h : phone ? 0.155 * h : 0.018 * h)) / 0.905;
 	const round = door ? Math.min(high, (h > 1.8 * w ? 1.12 : 0.98) * w) : phone ? Math.min(high, 1.12 * w) : Math.min(high, 0.62 * w);
 	const th = round * (door ? 0.62 : phone ? 0.59 : 0.69), tw = Math.min(th * 0.565, w * (door ? 0.4 : 0.34));
 	const bay = tw / BAYS, floor = th / (STOREYS + CROWN);
@@ -171,12 +171,12 @@ export function edgeAt(l: Lay, x: number): number {
 	}
 	return l.water - l.round;
 }
-/** How far the real sun has turned at a time of the clock (it goes on, slowly). */
-export function turnedAt(l: Lay, t: number): number {
+/** How far the real sun has turned at a time of the story; `rest`: how long that has been over (the sun goes on, slowly). */
+export function turnedAt(l: Lay, t: number, rest = 0): number {
 	const rise = -riseOf(REAL) - 0.01, q = clamp((t - BEAT.dawn) / (BEAT.high - BEAT.dawn));
 	// (it looks over the roofs slowly, then goes up)
 	const on = mix(q * q * (3 - 2 * q), 1 - (1 - q) ** 2.2, 0.8 * q);
-	return mix(rise, -l.halt, on) + 0.32 * (1 - Math.exp(-Math.max(0, t - BEAT.high) / 60));
+	return mix(rise, -l.halt, on) + 0.32 * (1 - Math.exp(-rest / 60));
 }
 
 // ── the network ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -188,12 +188,13 @@ export const COLS = 256, ROWS = 6;
 export const WAYS = 128;
 export type Net = { table: Float32Array; lines: number; nodes: number };
 
-export function netOf(l: Lay, t: number, table: Float32Array): Net {
+/** `run`: how long the place has been seen (it sways a little all the while) */
+export function netOf(l: Lay, run: number, table: Float32Array): Net {
 	const rand = mulberry32(31), put = (row: number, i: number, a: number, b: number, c: number, d: number) => table.set([a, b, c, d], (row * COLS + i) * 4);
 	const { mid, water: foot, tower, w, kind } = l, size = tower.h / 410, slim = kind !== 'wide';
 	const crown: [number, number] = [mid, tower.y - 26 * size];
 	let lines = 0, nodes = 0, ways = 0;
-	const sway = (i: number, f: number) => [Math.sin(t * 0.31 + i * 2.1 + f) * 2.4 * size, Math.sin(t * 0.24 + i * 1.3 + f * 2) * 2.8 * size];
+	const sway = (i: number, f: number) => [Math.sin(run * 0.31 + i * 2.1 + f) * 2.4 * size, Math.sin(run * 0.24 + i * 1.3 + f * 2) * 2.8 * size];
 	type P = { x: number; y: number; line?: number };
 	for (const side of [-1, 1]) {
 		const half = w / 2 - tower.w / 2;
@@ -238,24 +239,38 @@ export const PIECE = 28;
 export const PIECES = 3600;
 
 export type SunsState = {
+	/** how far the story has got, how long the place has been seen, and how long the story has been over (s) */
 	clock: number;
-	/** how far the practice has come (on the line of days), and where a reader has put it */
+	run: number;
+	rest: number;
+	/** how far the practice has come (on the line of days); where a reader has put it, and how far the story was then */
 	at: number;
 	asked?: number;
+	askedAt: number;
+	/** how far that still is from where the story has it, on its way back there */
+	off: number;
 	pieces: Float32Array;
 	table: Float32Array;
 };
-export const newSuns = (): SunsState => ({ clock: -1, at: 0, pieces: new Float32Array(PIECES * PIECE), table: new Float32Array(COLS * ROWS * 4) });
+export const newSuns = (): SunsState => ({ clock: -1, run: 0, rest: 0, at: 0, askedAt: 0, off: 0, pieces: new Float32Array(PIECES * PIECE), table: new Float32Array(COLS * ROWS * 4) });
 
-export function sunsAt(s: SunsState, t: number): SunsState {
-	const dt = t - s.clock, back = s.clock < 0 || dt < -0.02, jump = back || dt > 0.5;
-	// (the place has started over or runs back: what the reader asked for went with it)
-	if (back) s.asked = undefined;
-	const goal = s.asked ?? practisedAt(t);
-	s.at = jump || s.asked === undefined ? goal : s.at + (goal - s.at) * (1 - Math.exp(-Math.max(0, dt) / 0.12));
+/** `t`: how far the story has got; `run`: how long the place has been seen. */
+export function sunsAt(s: SunsState, t: number, run: number): SunsState {
+	const dt = run - s.run, jump = s.clock < 0 || dt < 0 || dt > 0.5, now = practisedAt(t);
+	// (who scrolls on, or back, hands the days over to the story again)
+	if (jump || Math.abs(t - s.askedAt) > 0.35) s.asked = undefined;
+	if (jump) s.off = s.rest = 0;
+	else if (s.asked !== undefined) s.off = s.at + (s.asked - s.at) * (1 - Math.exp(-dt / 0.12)) - now;
+	else s.off = Math.abs(s.off) < 0.004 ? 0 : s.off * Math.exp(-dt / 0.12);
+	s.at = now + s.off;
+	s.rest = t >= BEAT.high ? s.rest + dt : s.rest * Math.exp(-Math.max(0, dt) / 0.3);
 	s.clock = t;
+	s.run = run;
 	return s;
 }
+
+/** the days are where a reader has put them, or on their way back from there */
+export const byHand = (s: SunsState) => s.asked !== undefined || s.off !== 0;
 
 /** The photograph goes from the left, and the town stands where it has been: x of the front and how wide it is, both in
  *  widths of the view. */
@@ -331,7 +346,7 @@ export function townAt(s: SunsState, l: Lay, t: number, cell: number): number {
 	});
 	// The new building. What it has been given goes down through it once, from the roof; then its storeys hold what the days of
 	// practice have come to, and in the morning its lamps come on, from the side of the sun.
-	const { x, y, bay, floor } = tower, stands = smooth(standAt(0.5) + 0.1, standAt(0.5) + 0.8, t), fine = cell * 0.86, asked = s.asked !== undefined;
+	const { x, y, bay, floor } = tower, stands = smooth(standAt(0.5) + 0.1, standAt(0.5) + 0.8, t), fine = cell * 0.86, asked = byHand(s);
 	const turned = smooth(BEAT.dawn, BEAT.high, t);
 	for (let f = 0; f < STOREYS; f++) {
 		const { day } = learned.floors[f], q = lineOf(day), begin = beginAt(q), fly = flightOf(q);
@@ -466,7 +481,7 @@ float gone(float go) { go = clamp(go, 0.0, 1.0); return mix(go, go * go * (3.0 -
 /** The lines of the network: from node to node, setting out and arriving in a direction of their own. */
 const net = /* glsl */ `
 uniform sampler2D uNet;
-uniform float uWork;       // the place's clock
+uniform float uWork;       // how far the story has got (what only runs, runs by uTime)
 vec4 cell(int row, float i) { return texelFetch(uNet, ivec2(int(i + 0.5), row), 0); }
 vec2 along(float line, float s) {
 	vec4 a = cell(0, line), b = cell(1, line);
@@ -474,15 +489,16 @@ vec2 along(float line, float s) {
 	return (2.0 * s3 - 3.0 * s2 + 1.0) * a.xy + (s3 - 2.0 * s2 + s) * a.zw * 0.9 + (3.0 * s2 - 2.0 * s3) * b.xy + (s3 - s2) * b.zw * 0.9;
 }
 float bell(float x, float w) { return exp(-x * x / (w * w)); }
-// How strongly it is alight somewhere (0 at the roofs of the neighbours … 3 at that of the new building). What they give runs
-// in; each of the first days of practice goes through it once; in the morning what the new one has learned runs out again.
+// How strongly it is alight somewhere (0 at the roofs of the neighbours … 3 at that of the new building). While they give, their
+// light runs in, beat after beat; while the new one practises its days go through it; in the morning what it has learned runs
+// out again.
 float alight(float deep, float seed) {
-	float a = 0.0;
-	for (int i = 0; i < 4; i++) a += bell(uWork - ${(BEAT.give + 0.55).toFixed(2)} - 0.58 * float(i) - 0.36 * deep - 0.12 * seed, 0.17);
-	for (int i = 0; i < 6; i++) a += 0.42 * bell(uWork - ${(BEAT.first + 0.9).toFixed(2)} - 0.62 * float(i) + 0.2 * (3.0 - deep), 0.24);
-	float out_ = max(0.0, uWork - ${(BEAT.high - 0.2).toFixed(2)}), beat = fract(out_ / 3.4) * 3.4;
-	a += 0.5 * step(0.001, out_) * bell(beat - 0.35 - 0.42 * (3.0 - deep) - 0.2 * seed, 0.26);
-	float swell = 0.5 + 0.5 * sin(deep * 2.1 - uWork * 1.3 + seed * 6.0);
+	float gives = smoothstep(${(BEAT.give + 0.1).toFixed(2)}, ${(BEAT.give + 0.4).toFixed(2)}, uWork - 0.36 * deep) * (1.0 - smoothstep(${(BEAT.taken - 0.9).toFixed(2)}, ${(BEAT.taken - 0.5).toFixed(2)}, uWork - 0.2 * deep));
+	float tries = smoothstep(${(BEAT.first + 0.3).toFixed(2)}, ${(BEAT.first + 0.9).toFixed(2)}, uWork) * (1.0 - smoothstep(${(BEAT.last - 0.6).toFixed(2)}, ${BEAT.last.toFixed(2)}, uWork)), back = smoothstep(${(BEAT.high - 0.8).toFixed(2)}, ${(BEAT.high - 0.2).toFixed(2)}, uWork);
+	float a = gives * bell(mod(uTime - 0.36 * deep - 0.12 * seed, 1.16) - 0.58, 0.17);
+	a += 0.42 * tries * bell(mod(uTime - 0.2 * deep, 1.24) - 0.62, 0.24);
+	a += 0.5 * back * bell(mod(uTime, 3.4) - 0.35 - 0.42 * (3.0 - deep) - 0.2 * seed, 0.26);
+	float swell = 0.5 + 0.5 * sin(deep * 2.1 - uTime * 1.3 + seed * 6.0);
 	return a + 0.16 * swell * swell;
 }
 `;
@@ -782,15 +798,19 @@ void main() {
 	// What the neighbours give: it leaves their windows, runs together in the nodes of each layer and into the roof of the new
 	// building, amber at first and silver in the end. It is a stream with a body: some of it passes close by the eye.
 	bool back = uKind > 8.5;
-	float way = mod(id, ${WAYS}.0), r5 = hash(vec2(id * 0.193, 8.3)), r6 = hash(vec2(id * 0.617, 2.9)), s;
+	float way = mod(id, ${WAYS}.0), r5 = hash(vec2(id * 0.193, 8.3)), r6 = hash(vec2(id * 0.617, 2.9)), s, much = 1.0;
 	vec4 lines = cell(4, way), house = cell(5, way);
 	if (back) {
 		// (in the morning a little of it goes the other way: the new one teaches too)
-		float beat = 3.4, on = uWork - ${(BEAT.high + 0.1).toFixed(2)}, turn = on - beat * floor(on / beat);
-		if (on < 0.0) { cull(); return; }
-		s = 1.0 - (turn - 0.9 * r1) / 1.9;
-	} else s = (uWork - ${BEAT.give.toFixed(2)} - ${(BEAT.taken - BEAT.give - 1.75).toFixed(2)} * r1) / (1.5 + 0.45 * r2);
-	if (s <= 0.0 || s >= 1.0) { cull(); return; }
+		if (uWork < ${(BEAT.high - 0.8).toFixed(2)} + 0.8 * r2) { cull(); return; }
+		s = 1.0 - (mod(uTime - 0.3, 3.4) - 0.9 * r1) / 1.9;
+	} else {
+		// (how far it has come in, and how much is still to come, is the story's; along that way it runs by itself)
+		float late = 0.5 * r2;
+		s = fract(uTime / (1.5 + 0.45 * r2) + r1);
+		much = smoothstep(0.0, 0.1, (uWork - ${BEAT.give.toFixed(2)} - late) / 1.1 - s) * (1.0 - smoothstep(0.0, 0.1, (uWork - ${(BEAT.taken - 1.4).toFixed(2)} - late) / 0.9 - s));
+	}
+	if (s <= 0.0 || s >= 1.0 || much <= 0.0) { cull(); return; }
 	if (!back) s = mix(s, s * s * (3.0 - 2.0 * s), 0.5);
 	const float A = 0.42, B = 0.7;
 	vec2 from = house.xy + vec2(0.08 + 0.84 * r3, 0.06 + 0.86 * r4) * house.zw, p;
@@ -808,7 +828,7 @@ void main() {
 	float al = smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.96, 1.0, s)) * mix(0.34, 1.0, r2 * r2) * mix(1.0, 0.44, smoothstep(1.2, 2.6, deep)), size = uDot * mix(0.55, 1.5, r3 * r3 * r3);
 	size *= 1.0 + 11.0 * close;
 	al *= mix(1.0, 0.2, smoothstep(0.0, 0.35, close));
-	if (back) al *= 0.8;
+	al *= back ? 0.8 : much;
 	if (uMirror > 0.5) {
 		if (close > 0.1 || r5 > 0.6) { cull(); return; }
 		float up = uWater - p.y;
@@ -825,9 +845,9 @@ export const crowdAt = (q: number) => smoother(0.2, 0.82, q);
 const drawnBy = (q: number, many: number) => Math.max(1, FIRST.length * (many / FIRST.length) ** ((q - lineOf(FIRST.length)) / (1 - lineOf(FIRST.length))));
 export const eachAt = (q: number, many: number) => 0.74 * Math.min(1, (FIRST.length * 1.2) / drawnBy(q, many)) ** 0.44;
 /** the real sun: how far north, turned how far, how strong, how far the rest of its day is drawn ahead of it */
-export const realAt = (l: Lay, t: number): [number, number, number, number] => [REAL, turnedAt(l, t), smooth(BEAT.dawn - 0.25, BEAT.dawn + 0.4, t), smoother(BEAT.dawn + 0.95, BEAT.dawn + 1.95, t)];
+export const realAt = (l: Lay, t: number, rest: number): [number, number, number, number] => [REAL, turnedAt(l, t, rest), smooth(BEAT.dawn - 0.25, BEAT.dawn + 0.4, t), smoother(BEAT.dawn + 0.95, BEAT.dawn + 1.95, t)];
 /** The sky turns a little while it fills, so that its depth is seen, and comes to rest before the morning. */
-export const yawAt = (t: number) => 0.12 * (1 - smoother(BEAT.first, BEAT.dawn, t)) + 0.01 * Math.sin(t * 0.21);
+export const yawAt = (t: number, run: number) => 0.12 * (1 - smoother(BEAT.first, BEAT.dawn, t)) + 0.01 * Math.sin(run * 0.21);
 export const dayAt = (t: number) => smooth(BEAT.dawn - 0.2, BEAT.high, t);
 /** how much of the network is seen: it steps back while the building practises */
 export const netShown = (t: number) => mix(mix(1, 0.5, smooth(BEAT.taken, BEAT.first + 0.8, t)), 0.66, smooth(BEAT.dawn + 0.6, BEAT.high, t));

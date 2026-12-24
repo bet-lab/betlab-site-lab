@@ -6,7 +6,8 @@
 // every building that teaches, the next one needs fewer days: the last needs one.
 //
 // Everything stands in the place's camera space (x right, y up, z away; cloud.ts), on planes measured from the plate, and
-// is a function of the place's clock alone: a dot of the river is found from its number and the time.
+// is a function of two times: how far the story has got, which the scroll tells, and the seconds that go by, in which the dots
+// run on along as much of their way as the story has opened. A dot of the river is found from its number and the two.
 import { face } from './building.js';
 import type { Win } from './cloud.js';
 import { clamp, mix, smooth, smoother } from './ease.js';
@@ -39,22 +40,23 @@ export function daysAfter(teachers: number): number {
 	return Math.max(1, Math.round(Math.exp(mix(Math.log(d0), Math.log(d1), (teachers - n0) / (n1 - n0)))));
 }
 
-/** When things happen (s of the place's clock). A lesson: from when to when its dots set out, how long one is on its way, and
- *  how much sooner a lane that begins later ends (share of its delay). */
+/** When things happen (s of the story). A lesson: from when to when its dots set out, how long the first of them take to come
+ *  through, and how much sooner a lane that begins later ends (share of its delay); `way`: how long (s that go by) a dot is on
+ *  its way, whatever the story does. */
 export const BEAT = {
-	dark: 0.4,
-	alone: 0.5,
-	one: { from: 0.6, to: 5, way: 2.5, wane: 0.4 },
-	two: { from: 4.6, to: 6.3, way: 2.2, wane: 0.4 },
+	dark: 0.1,
+	alone: 0.15,
+	one: { from: 0.2, to: 4.3, comes: 2.35, way: 2.5, wane: 0.4 },
+	two: { from: 3.75, to: 5.3, comes: 2.15, way: 2.2, wane: 0.4 },
 	/** the city: each of its houses has its own threads, which reach it when its turn comes */
-	all: { from: 5.5, to: 8.3, way: 2.1, wane: -0.35 },
+	all: { from: 4.9, to: 7.6, comes: 2.1, way: 2.1, wane: -0.35 },
 	/** and back: what the city has learned goes to the building that began it, thin and slow, and does not end */
-	home: { from: 8.8, to: 1e6, way: 5.3, wane: 0 },
-	first: 3.05,
-	second: 6.7,
-	town: 7.6,
-	last: 10,
-	told: 10.4
+	home: { from: 8.3, to: 1e6, comes: 2.5, way: 5.3, wane: 0 },
+	first: 2.5,
+	second: 5.8,
+	town: 7,
+	last: 9.3,
+	told: 9.6
 };
 
 // ── the plaza ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -261,7 +263,7 @@ export function waysOf(slim: boolean, half: boolean, share: number, lift = 0): W
 		const out: V3[] = slim
 			? [add(n, [0.1 + side * 0.1 + dx, 0.1 + dy, 0.4]), [(0.13 + side * 0.5) * 5.2 + dx * 2, (0.10 + 0.06 * hash(no, 1.1)) * 5.2 + dy * 2, 5.2], [(at - side * 0.2) * b.z * 0.62 + dx * 3, (up + 0.03 * hash(no, 2.3)) * b.z * 0.62 + dy * 3, b.z * 0.62]]
 			: [add(n, [0.26 + side * 0.3 + dx, 0.06 + 0.05 * hash(no, 3.1) + dy, 0.4]), [(0.24 + side * 0.55) * 5.4 + dx * 2, (0.11 + 0.08 * hash(no, 1.1)) * 5.4 + dy * 2, 5.4], [(at - side * 0.24) * b.z * 0.62 + dx * 3, (up - 0.012 + 0.03 * hash(no, 2.3)) * b.z * 0.62 + dy * 3, b.z * 0.62]];
-		lay([...way, ...net, ...out, roof], own ? [3.2, 0, -0.8] : [0, 0, -8], [side * b.z * 1.6, -0.36 * b.z, b.z * 2.4], own ? 0.5 + strand.k : half ? 0.5 : 1, litAt(no + 3) - BEAT.all.from - BEAT.all.way + 0.1 * rand(), no % 7, 2000 + i);
+		lay([...way, ...net, ...out, roof], own ? [3.2, 0, -0.8] : [0, 0, -8], [side * b.z * 1.6, -0.36 * b.z, b.z * 2.4], own ? 0.5 + strand.k : half ? 0.5 : 1, litAt(no + 3) - BEAT.all.from - BEAT.all.comes + 0.1 * rand(), no % 7, 2000 + i);
 	}
 	// and back: from every roof a thread, all of them plaited into one, over the sky and into the windows of the first
 	const path = slim ? HOME.slim : HOME.wide;
@@ -281,7 +283,7 @@ export function waysOf(slim: boolean, half: boolean, share: number, lift = 0): W
 			return [EYE[0] + (x + dx * thick) * z, EYE[1] + (y + dy * thick) * z, EYE[2] + z + Math.sin(turn + 1.2) * thick * z];
 		});
 		const e = points[K - 1], d = points[K - 2], h = (KNOTS[K - 1] - KNOTS[K - 2]) * 1;
-		lay(points, add(points[1], points[0], -1).map((x) => x / KNOTS[1]) as V3, add(e, d, -1).map((x) => x / h) as V3, 0.8 + 0.4 * rand(), litAt(no + 3) - BEAT.town + 0.2 * rand(), plait, 3000 + i, true);
+		lay(points, add(points[1], points[0], -1).map((x) => x / KNOTS[1]) as V3, add(e, d, -1).map((x) => x / h) as V3, 0.8 + 0.4 * rand(), 0.5 * (litAt(no + 3) - BEAT.town) + 0.2 * rand(), plait, 3000 + i, true);
 	}
 	let nodes = 0, lines = 0;
 	LAYERS.forEach((n, l) => {
@@ -337,13 +339,18 @@ function townOf(slim: boolean): House[] {
 export const HOUSE = 16;
 
 export type TaughtState = {
+	/** how far the story has got, and how long the place has been seen (s) */
 	clock: number;
+	run: number;
 	/** stands in a door: the first lesson goes on and on */
 	door: boolean;
 	/** how many buildings have learned (with the first), as the handle has it or as the clock does */
 	n: number;
-	/** what the handle asks for (none: the clock leads) */
+	/** what the handle asks for (none: the story leads), and how far the story was then · whether the number is the handle's,
+	 *  or still on its way back from there */
 	asked?: number;
+	askedAt: number;
+	own: boolean;
 	ways: Ways;
 	panes: Float32Array;
 	/** storeys the light has climbed in the middle and on the right · how brightly the first gives · how far the photograph's own
@@ -367,48 +374,52 @@ export type Look = { cam: V3; f: number; shift: [number, number]; focus: number;
 /** the handle's number goes after the hand with this pace (1/s) */
 const PACE = 7;
 
-export function taughtAt(s: TaughtState | undefined, now: number, kind: Kind, w: number, h: number, lens: Look, head: boolean, cell: number): TaughtState {
+/** `now`: how far the story has got; `run`: how long the place has been seen. */
+export function taughtAt(s: TaughtState | undefined, now: number, run: number, kind: Kind, w: number, h: number, lens: Look, head: boolean, cell: number): TaughtState {
 	// (behind a door the first lesson does not end)
-	const door = kind === 'door', t = door ? Math.min(now, 4.8) : now, lift = head && !door ? 0.2 : 0;
+	const door = kind === 'door', t = door ? Math.min(now, 4.2) : now, lift = head && !door ? 0.2 : 0;
 	const slim = w / 2 / lens.f < 0.36, half = slim && kind === 'wide', share = door ? 0.42 : kind === 'phone' ? 0.6 : half ? 0.7 : 1, key = `${slim} ${half} ${share} ${lift}`;
-	s ??= { clock: -1, n: 0, door, ways: waysOf(slim, half, share, lift), panes: new Float32Array(64), climb: [0, 0, 0, 0], houses: new Float32Array((ALL - 3) * HOUSE), cam: [0, 0, 0], f: 1, shift: [0, 0], focus: 6, aperture: 0, w, h, net: 0 };
+	s ??= { clock: -1, run, n: 0, askedAt: 0, own: false, door, ways: waysOf(slim, half, share, lift), panes: new Float32Array(64), climb: [0, 0, 0, 0], houses: new Float32Array((ALL - 3) * HOUSE), cam: [0, 0, 0], f: 1, shift: [0, 0], focus: 6, aperture: 0, w, h, net: 0 };
 	if (s.ways.key !== key) s.ways = waysOf(slim, half, share, lift);
-	const dt = Math.max(0, Math.min(0.1, t - s.clock));
-	if (t < BEAT.last || t < s.clock - 0.5) s.asked = undefined;
+	const dt = Math.max(0, Math.min(0.1, run - s.run));
+	// (who scrolls on, or back, hands the number over to the story again)
+	if (t < BEAT.last || run < s.run || Math.abs(t - s.askedAt) > 0.35) s.asked = undefined;
 	// (a door much taller than wide steps back, so that the river, the network and the building all stand in it)
 	const thin = 1 - smooth(0.13, 0.23, w / 2 / lens.f);
 	s.clock = t;
+	s.run = run;
 	s.door = door;
 	s.w = w;
 	s.h = h;
 	// the eye rises over the plaza, so that the wet ground opens under the river, goes a little to the side all the while, and
 	// looks up when the city stands
-	const rise = smoother(0.3, 3.4, t), up = smoother(7, 9.8, t), sway = Math.sin(now * 0.22);
-	s.cam = [lens.cam[0] - 0.12 * thin + 0.13 * smoother(0.6, 6.6, t) - 0.1 * up + 0.025 * sway * rise, lens.cam[1] + 0.34 * rise, lens.cam[2] + 0.1 * smoother(1, 5, t) - 0.22 * up];
+	const rise = smoother(0.1, 2.9, t), up = smoother(6.4, 9.1, t), sway = Math.sin(run * 0.22);
+	s.cam = [lens.cam[0] - 0.12 * thin + 0.13 * smoother(0.3, 5.8, t) - 0.1 * up + 0.025 * sway * rise, lens.cam[1] + 0.34 * rise, lens.cam[2] + 0.1 * smoother(0.6, 4.3, t) - 0.22 * up];
 	const low = kind !== 'wide' || half ? 0 : head ? 1 : smooth(1.68, 1.95, w / h);
 	const horizon = h / 2 + lens.shift[1], want = kind === 'wide' && !head ? mix(0.585, 0.69 + 0.05 * low, up) * h : kind === 'phone' && !head ? mix(0.485, 0.53, up) * h : horizon + ((kind === 'phone' ? 0.045 : 0.02 * low) * up - 0.07 * thin) * h;
 	// (and where the window is low, or a title stands under the city: the sky over it stays open)
 	s.f = lens.f * mix(1, 0.78, thin) * (1 - (head ? 0.06 : 0.1) * up * low);
 	s.shift = [lens.shift[0], mix(horizon, want, rise) - h / 2];
-	const net = smoother(2, 3.6, t);
-	s.focus = mix(mix(lens.focus, 3.1, net), 8, smoother(5.2, 7.4, t));
-	s.aperture = mix(lens.aperture, kind === 'door' ? 0.004 : 0.0125, smooth(0.3, 1.6, t));
-	s.net = smooth(1.5, 2.6, t) * (1 - smooth(10.2, 11.1, t)) * mix(1, 0.4, thin);
+	const net = smoother(1.5, 3, t);
+	s.focus = mix(mix(lens.focus, 3.1, net), 8, smoother(4.6, 6.8, t));
+	s.aperture = mix(lens.aperture, kind === 'door' ? 0.004 : 0.0125, smooth(0.1, 1.2, t));
+	s.net = smooth(1, 2, t) * (1 - smooth(9.7, 10.4, t)) * mix(1, 0.4, thin);
 	// who has learned
 	const by = Array.from({ length: ALL }, (_, i) => litAt(i)), clocked = by.filter((x) => x <= t).length;
-	if (s.asked === undefined) s.n = clocked;
-	else s.n += (s.asked - s.n) * (1 - Math.exp(-dt * PACE));
-	const own = s.asked !== undefined, n = s.n;
+	const goal = s.asked ?? clocked;
+	s.own = s.asked !== undefined || (s.own && Math.abs(s.n - goal) > 0.4);
+	s.n = s.own ? s.n + (goal - s.n) * (1 - Math.exp(-dt * PACE)) : clocked;
+	const { own, n } = s;
 	/** how far the light has climbed in a building (0…1) */
 	const lit = (i: number, long: number) => (own ? clamp(n - i) : clamp((t - by[i]) / long));
 	// (the first is brighter again as the city's own days come back to it)
-	const back = smooth(BEAT.home.from + BEAT.home.way, BEAT.home.from + BEAT.home.way + 2.5, t) * (own ? clamp(n / (ALL - 1)) : 1);
-	s.climb = [lit(1, 1.75) * 8.4, lit(2, 0.9) * 5.2, 1.15 - 0.3 * smooth(4.6, 5.6, t) + back * (0.32 + 0.1 * Math.sin(t * 1.1)), smooth(BEAT.dark, BEAT.dark + 0.9, t)];
+	const back = smooth(BEAT.home.from + BEAT.home.comes, BEAT.home.from + BEAT.home.comes + 1.4, t) * (own ? clamp(n / (ALL - 1)) : 1);
+	s.climb = [lit(1, 1.75) * 8.4, lit(2, 0.9) * 5.2, 1.15 - 0.3 * smooth(3.9, 4.9, t) + back * (0.32 + 0.1 * Math.sin(run * 1.1)), smooth(BEAT.dark, BEAT.dark + 0.9, t)];
 	for (let i = 0; i < 56; i++) {
 		const storey = storeyOf(i), r = hash(i, 3.7), was = (i < 48 ? hall.lit[i] : LOW.lit[i - 48]) === '1' ? 1 - smooth(0, 0.18, t - BEAT.dark - 0.65 * hash(i, 9.1)) : 0;
 		const on = smooth(0, 0.7, s.climb[0] - storey - 0.75 * r) * (hash(i, 5.3) > 0.9 ? 0.1 : mix(0.82, 1.12, r));
 		// (the network stands before the ground floor: that one waits until the lesson is over)
-		const wait = (storey || own ? 1 : mix(0.16, 1, smooth(5, 6.4, t))) * (own ? 1 : 1 - 0.45 * smooth(4.9, 5.6, t) * (1 - smooth(6.3, 7.2, t)));
+		const wait = (storey || own ? 1 : mix(0.16, 1, smooth(4.3, 5.6, t))) * (own ? 1 : 1 - 0.45 * smooth(4.2, 4.8, t) * (1 - smooth(5.5, 6.5, t)));
 		s.panes[i] = Math.max(was, on * wait * (1 + 1.5 * Math.exp(-Math.max(0, s.climb[0] - storey - 0.75 * r - 0.5) * 1.7)));
 	}
 	s.ways.town.forEach((b, i) => {
@@ -426,6 +437,8 @@ export const seenAt = (s: TaughtState, p: V3): [number, number] => {
 };
 /** where the number of each of the three stands */
 export const ROOFS: [V3, V3, V3] = [[-1.24, 1.42, 4.3], [0, 2.0, 7], [2.95, 1.25, 7.4]];
+/** on the wall of the first, under the windows that the way back goes into */
+export const ENTRY: V3 = [-1.68, 0.98, 4.3];
 
 // ── what draws it ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -439,7 +452,8 @@ precision highp float;
 precision highp sampler2D;
 uniform sampler2D uWays;
 uniform float uKnots[${K}];
-uniform vec4 uRun;        // the lesson: from when to when its dots set out, how long they are on their way · how much sooner a late lane ends
+uniform vec4 uRun;        // the lesson: from when to when its dots set out, how long the first take to come through · how much sooner a late lane ends
+uniform float uWay;       // how long (s) a dot is on its way
 uniform vec2 uLane;       // its first lane, dots in a lane
 uniform float uWork;
 uniform float uDot;
@@ -457,9 +471,9 @@ void main() {
 	vec4 own = texelFetch(uWays, ivec2(col, ${ROW.lane}), 0);
 	float r1 = hash(vec2(n * 0.731 + 1.0, l * 0.317 + 2.3)), r2 = hash(vec2(n * 0.517 + 3.0, l * 0.713 + 7.1)), r3 = hash(vec2(n * 0.913 + 5.0, l * 0.531 + 3.7)), r4 = hash(vec2(n * 0.377 + 7.0, l * 0.911 + 5.9));
 	// when it set out, and how far it has come
-	float way = uRun.z, age = mod(uWork - own.y - n / uLane.y * way, way), out0 = uWork - age;
-	if (out0 < uRun.x + own.y || out0 > uRun.y - uRun.w * own.y) { cull(); return; }
-	float s = age / way;
+	// (it runs by itself; how much of the way it has, from the first of the lesson to the last, is the story's)
+	float s = mod(uTime - own.y - n / uLane.y * uWay, uWay) / uWay, out0 = uWork - s * uRun.z, there = smoothstep(0.0, 0.18, out0 - uRun.x - own.y) * smoothstep(0.0, 0.18, uRun.y - uRun.w * own.y - out0);
+	if (there <= 0.0) { cull(); return; }
 	// loose before the network, in order behind it (and all the way back)
 	bool home = own.w > 2999.5;
 	float loose = home ? 0.0 : smoothstep(0.05, 0.24, s) * (1.0 - smoothstep(0.37, ${KNOTS[5].toFixed(3)}, s)), order = home ? 1.0 : smoothstep(${KNOTS[8].toFixed(3)}, ${(KNOTS[8] + 0.1).toFixed(3)}, s);
@@ -472,10 +486,10 @@ void main() {
 	vec3 g = vec3(r1 + r2 - 1.0, r2 + r3 - 1.0, r3 + r1 - 1.0);
 	// (half of it runs in fine threads, the other half drifts beside them, large and soft)
 	bool stray = r2 > 0.5;
-	p += g * vec3(0.20, 0.17, 0.28) * loose * (stray ? 0.14 + 0.86 * r4 * r4 * r4 : 0.035);
-	p += vec3(0.03, 0.06, 0.05) * loose * (sin(p.zxy * vec3(4.0, 5.0, 3.0) + vec3(0.0, 2.1, 4.0) - uWork * vec3(0.9, 1.3, 0.7)) + 0.5 * sin(p.yzx * vec3(11.0, 8.0, 9.0) + vec3(1.0, 0.0, 3.0) + uWork * vec3(1.1, -0.8, 1.0)));
+	p += g * vec3(0.20, 0.17, 0.28) * loose * (stray ? 0.14 + 0.62 * r4 * r4 * r4 * r4 : 0.035);
+	p += vec3(0.03, 0.06, 0.05) * loose * (sin(p.zxy * vec3(4.0, 5.0, 3.0) + vec3(0.0, 2.1, 4.0) - uTime * vec3(0.9, 1.3, 0.7)) + 0.5 * sin(p.yzx * vec3(11.0, 8.0, 9.0) + vec3(1.0, 0.0, 3.0) + uTime * vec3(1.1, -0.8, 1.0)));
 	p += (vec3(r1, r2, r3) - 0.5) * mix(0.007, 0.004, order);
-	p.y += order * (1.0 - smoothstep(0.86, 0.96, s)) * 0.016 * sin(s * 24.0 - uWork * 1.5 + own.z * 0.5);
+	p.y += order * (1.0 - smoothstep(0.86, 0.96, s)) * 0.016 * sin(s * 24.0 - uTime * 1.5 + own.z * 0.5);
 	float wet = 1.0;
 	if (uMirror > 0.5) {
 		float up = p.y - ${GROUND.toFixed(2)};
@@ -502,16 +516,16 @@ void main() {
 	vec3 col_ = mix(amber, white, smoothstep(0.40, 0.60, s));
 	col_ = mix(col_, lamp, smoothstep(own.w > 1999.0 ? 0.93 : 0.86, 0.99, s));
 	if (home) col_ = mix(mix(lamp, white, smoothstep(0.0, 0.25, s)), vec3(1.0, 0.77, 0.47), smoothstep(0.45, 0.86, s));
-	float swell = 0.5 + 0.5 * sin(s * 15.0 - uWork * 1.9 + leaf * 1.4 + p.y * 2.0);
+	float swell = 0.5 + 0.5 * sin(s * 15.0 - uTime * 1.9 + leaf * 1.4 + p.y * 2.0);
 	float al = mix(own.x * (0.42 + 0.3 * r2), mix(1.0, own.x, 0.3) * 0.72, order) * mix(0.6, 1.2, swell * swell);
 	// (in the network the lines and nodes carry it; there it is thinner)
 	if (home) al *= mix(0.62, 0.95, smoothstep(0.5, 0.75, s)) * mix(1.0, 0.5, smoothstep(0.78, 0.9, s)) * (1.0 - smoothstep(0.9, 1.0, s));
 	else al *= mix(1.0, 0.42, smoothstep(0.44, 0.5, s) * (1.0 - smoothstep(0.72, 0.84, s)));
-	al *= smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.985, 1.0, s));
+	al *= there * smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.985, 1.0, s));
 	float core = uDot * mix(mix(0.62, 1.15, r1 * r1), 0.8, order) * clamp(pow(2.7 / q.z, 0.8), mix(0.55, 0.72, order), 2.4);
 	if (home) core *= mix(1.0, 0.62, smoothstep(0.75, 0.95, s));
 	if (!stray) { core *= mix(1.0, 0.55, loose); al *= mix(1.0, 1.5, loose); }
-	if (r1 > 0.982 && loose > 0.2) { core *= 2.0; al *= 1.6; }
+	if (r1 > 0.988 && loose > 0.2) { core *= 2.0; al *= 1.6; }
 	// (a crowd this thick would run together)
 	if (uBody < 0.5 && (order > 0.5 ? false : r3 > (stray ? mix(0.62, 0.3, loose) : 0.62))) { cull(); return; }
 	float energy, soft, size;
@@ -587,13 +601,13 @@ void main() {
 	if (uKind < 0.5) {
 		vec4 a = texelFetch(uWays, ivec2(int(i), ${ROW.from}), 0), b = texelFetch(uWays, ivec2(int(i), ${ROW.to}), 0);
 		p = mix(a.xyz, b.xyz, v);
-		float on = live(a.w + v), pulse = 0.5 + 0.5 * sin(v * 5.0 + a.w * 5.0 - uWork * 4.2 + b.w * 6.28);
+		float on = live(a.w + v), pulse = 0.5 + 0.5 * sin(v * 5.0 + a.w * 5.0 - uTime * 4.2 + b.w * 6.28);
 		col = mix(cool, white, on * pulse);
 		al = 0.2 + on * (0.16 + 0.55 * pulse * pulse * pulse);
 		size *= 0.5;
 	} else if (uKind < 1.5) {
 		vec4 a = texelFetch(uWays, ivec2(int(i), ${ROW.node}), 0);
-		float on = live(a.w), z = r1 * 2.0 - 1.0, ph = r2 * 6.2832, rad = 0.0135 * pow(r3, 0.4) * (1.0 + 0.35 * on), beat = 0.72 + 0.28 * sin(uWork * 2.6 + i * 2.1);
+		float on = live(a.w), z = r1 * 2.0 - 1.0, ph = r2 * 6.2832, rad = 0.0135 * pow(r3, 0.4) * (1.0 + 0.35 * on), beat = 0.72 + 0.28 * sin(uTime * 2.6 + i * 2.1);
 		p = a.xyz + vec3(sqrt(1.0 - z * z) * vec2(cos(ph), sin(ph)), z).xzy * rad;
 		col = mix(cool, vec3(1.0, 0.97, 0.90), on);
 		al = 0.36 + 0.95 * on * beat;
@@ -607,7 +621,7 @@ void main() {
 		float own = b.w;
 		p.y += (0.10 + 0.10 * own) * length(b.xy / b.z - a.xy / a.z) * p.z * 4.0 * v * (1.0 - v);
 		// the lesson runs over it once; then what each of them learns goes on running, over and back
-		float head = exp(-max(0.0, go - v) * 5.0) * step(v, go), later = fract(uWork * 0.21 + own * 3.0) * 1.7 - 0.2, tail = later - (fract(own * 7.0) > 0.5 ? v : 1.0 - v);
+		float head = exp(-max(0.0, go - v) * 5.0) * step(v, go), later = fract(uTime * 0.21 + own * 3.0) * 1.7 - 0.2, tail = later - (fract(own * 7.0) > 0.5 ? v : 1.0 - v);
 		float again = tail > 0.0 ? exp(-tail * 5.5) : 0.0;
 		col = mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.80, 0.50), max(head * (1.0 - smoothstep(1.0, 3.0, go)), again));
 		al = smoothstep(0.0, 0.6, go) * mix(0.34, 0.2, smoothstep(2.0, 5.0, go)) + 1.3 * smoothstep(0.1, 0.7, go) * head * (1.0 - smoothstep(1.0, 2.6, go)) + 1.5 * again * smoothstep(1.4, 2.4, go);
@@ -653,7 +667,6 @@ ${house}
 uniform sampler2D uFace;
 uniform float uDot;
 uniform float uAlpha;
-uniform float uWork;
 ${common}
 ${hushed}
 ${deep}
@@ -692,11 +705,11 @@ void main() {
 	if (glass) {
 		vec3 warm = mix(vec3(lum), shot, 0.7) * mix(vec3(1.04, 0.88, 0.66), vec3(0.96, 0.97, 0.98), r6 * r6) * mix(0.5, 1.2, r7) * mix(0.5, 1.0, smoothstep(11.0, 16.0, iAt.y));
 		// (what it learns next comes in slowly, house after house: none of them is ever done)
-		float breath = 0.5 + 0.5 * sin(uWork * 1.3 - iAt.x * 0.55 + seed * 0.9);
+		float breath = 0.5 + 0.5 * sin(uTime * 1.3 - iAt.x * 0.55 + seed * 0.9);
 		col = warm * on * (0.86 + 1.1 * iOn.z + 0.5 * breath * breath * breath);
 	} else {
 		if (r1 > mix(0.42, 1.0, smoothstep(0.02, 0.13, lum))) { cull(); return; }
-		col = (shot + 0.012) * mix(vec3(0.55, 0.78, 1.15), vec3(1.05, 0.92, 0.80), min(1.0, iOn.x * 1.4)) * mix(1.0, 1.5, iOn.x);
+		col = (shot + 0.012) * mix(vec3(0.55, 0.78, 1.15), vec3(1.05, 0.92, 0.80), min(1.0, iOn.x * 1.4)) * mix(0.78, 1.17, iOn.x);
 	}
 	col *= side ? 0.5 : 1.0;
 	// (far off the night lies between)

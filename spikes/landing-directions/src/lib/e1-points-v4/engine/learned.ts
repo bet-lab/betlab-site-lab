@@ -42,5 +42,5 @@ export function comfortAfter(days: number): number {
 	return a.comfort + ((b.comfort - a.comfort) * Math.log(days / a.day)) / Math.log(b.day / a.day);
 }
 
-/** in whole hundredths, and never more than there is */
-export const hundredths = (share: number) => Math.floor(share * 100 + 1e-6);
+/** in whole hundredths, and never all of them: it is not always comfortable */
+export const hundredths = (share: number) => Math.min(99, Math.round(share * 100));

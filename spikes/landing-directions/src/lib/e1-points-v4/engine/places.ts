@@ -163,7 +163,7 @@ export const places: Place[] = [
 		id: 'ai',
 		plate: { file: 's2', aspect: 16 / 9, horizon: 0.685, rows: 540 },
 		fill: 12.4,
-		moment: MIND === 'city' ? 4.6 : 12,
+		moment: MIND === 'city' ? 4 : 11.6,
 		dim: [0, 0, 0],
 		skyline: MIND === 'skyline' ? true : undefined,
 		suns: MIND === 'suns' ? true : undefined,

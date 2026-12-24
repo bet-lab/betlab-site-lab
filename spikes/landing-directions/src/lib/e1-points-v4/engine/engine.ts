@@ -311,7 +311,7 @@ export class Points {
 				lens.f = go(lens.f, earth.lay.f);
 				lens.shift = [go(lens.shift[0], earth.lay.shift[0]), go(lens.shift[1], earth.lay.shift[1])];
 			}
-			const taught = p.city && (p.city.state = taughtAt(p.city.state, p.clock, v.kind, v.rect.w, v.rect.h, lens, this.head, Math.max(0.6, v.kind === 'door' ? 2 : this.grain.cell[this.phone ? 1 : 0]) * 0.8));
+			const taught = p.city && (p.city.state = taughtAt(p.city.state, p.clock, p.run, v.kind, v.rect.w, v.rect.h, lens, this.head, Math.max(0.6, v.kind === 'door' ? 2 : this.grain.cell[this.phone ? 1 : 0]) * 0.8));
 			if (taught) {
 				lens.cam = taught.cam;
 				lens.f = taught.f;
@@ -397,8 +397,8 @@ export class Points {
 				this.glx.drawSkyline(p.skyline, city, net, towersAt(s, city, p.clock, grain * 0.72), { fine: 0.72, dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, dark: g.dark, tell: v.tell });
 			}
 			if (p.suns) {
-				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]), lay = sunsLayOf(v.rect.w, v.rect.h, v.kind, this.head), s = sunsAt(p.suns.state, p.clock);
-				this.glx.drawSuns(p.suns, lay, sunsNetOf(lay, p.clock, s.table), townAt(s, lay, p.clock, grain * 0.72), { fine: 0.72, dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, dark: g.dark, tell: v.tell, share: door ? 0.2 : this.phone ? 0.5 : 1 });
+				const door = v.kind === 'door', grain = Math.max(0.6, door ? 2 : g.cell[this.phone ? 1 : 0]), lay = sunsLayOf(v.rect.w, v.rect.h, v.kind, this.head), s = sunsAt(p.suns.state, p.clock, p.run);
+				this.glx.drawSuns(p.suns, lay, sunsNetOf(lay, p.run, s.table), townAt(s, lay, p.clock, grain * 0.72), { fine: 0.72, dot: grain * g.fill, cell: grain, gain: v.gain ?? g.gain, alpha: v.alpha, rim: g.rim, work: p.clock, dark: g.dark, tell: v.tell, share: door ? 0.2 : this.phone ? 0.5 : 1 });
 			}
 			if (p.skies) {
 				const { sky } = p.skies, { aspect, horizon } = p.plate;

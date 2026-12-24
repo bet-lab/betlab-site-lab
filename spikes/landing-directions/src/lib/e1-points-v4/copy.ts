@@ -222,31 +222,33 @@ export const say = {
 	suns: {
 		en: {
 			line: 'Ten thousand days of practice, before day one',
-			scene: 'A new, dark building at the edge of the water, with lit neighbours on either side. The light of their windows runs through a neural network overhead and into the roof of the new one. Then a silver sun rises over it, crosses the sky and leaves its path there. Another follows, on another day of the year, then hundreds at a time, until their paths close into a dome over the building. Each is a day it practises, and storey by storey its windows light up. After ten thousand of them, 27 years, one golden sun rises: the first real day.',
+			scene: 'A new, dark building at the edge of the water, with lit neighbours on either side. The light of their windows runs through a neural network overhead and into the roof of the new one. Then a silver sun rises over it, crosses the sky and leaves its path there. Another follows, on another day of the year, then hundreds at a time, until their paths close into a dome over the building. Each is a simulated day it practises on, and storey by storey its windows light up. After ten thousand of them, 27 years, one golden sun rises: the first real day.',
 			fresh: ['A new building', 'with no days of its own yet'],
 			old: ['Its neighbours', 'have years of them'],
-			arc: ['One ', 'silver', ' arc', 'is one day it practises'],
+			arc: ['One ', 'silver', ' arc', 'is one simulated day'],
 			gold: ['The ', 'gold', ' one', 'is its first real day'],
 			practice: (n: number) => `practice day ${n.toLocaleString('en')}`,
 			day: (n: number) => `day ${n.toLocaleString('en')}`,
 			slider: 'Days of practice',
 			span: (n: number) => (n < 45 ? `${n} ${n === 1 ? 'day' : 'days'}` : n < 548 ? `${Math.round(n / 30.4)} months` : `${Math.round(n / 365.25)} years`),
 			mean: 'of practice in its first night,',
-			then: (n: number) => `then comfortable ${n}% of the time from day one`
+			then: (n: number, more = false) => `then comfortable ${n}% of the time from day one${more ? ',' : ''}`,
+			without: (n: number) => `against ${n}% without it, in simulation`
 		},
 		ko: {
 			line: '첫날이 오기 전에, 만 번의 하루를 연습합니다',
-			scene: '물가에 새로 선 어두운 건물과 양옆의 불 켜진 이웃들. 이웃 창의 빛이 머리 위 신경망을 지나 새 건물의 지붕으로 들어갑니다. 이어 은빛 해가 떠올라 하늘을 건너며 길을 남깁니다. 다른 계절의 하루가 뒤따르고, 곧 수백 개가 함께 흘러 그 길들이 건물 위에 돔을 이룹니다. 하나하나가 이 건물이 연습한 하루이고, 그때마다 창이 아래층부터 켜집니다. 그렇게 만 날, 27년을 연습한 뒤 금빛 해 하나가 떠오릅니다. 진짜 첫날입니다.',
+			scene: '물가에 새로 선 어두운 건물과 양옆의 불 켜진 이웃들. 이웃 창의 빛이 머리 위 신경망을 지나 새 건물의 지붕으로 들어갑니다. 이어 은빛 해가 떠올라 하늘을 건너며 길을 남깁니다. 다른 계절의 하루가 뒤따르고, 곧 수백 개가 함께 흘러 그 길들이 건물 위에 돔을 이룹니다. 하나하나가 이 건물이 모의실험으로 연습한 하루이고, 그때마다 창이 아래층부터 켜집니다. 그렇게 만 날, 27년을 연습한 뒤 금빛 해 하나가 떠오릅니다. 진짜 첫날입니다.',
 			fresh: ['새로 문을 연 건물', '아직 겪은 날이 없습니다'],
 			old: ['이웃 건물들', '여러 해를 겪었습니다'],
-			arc: ['', '은빛', ' 호 하나가', '연습한 하루입니다'],
+			arc: ['', '은빛', ' 호 하나가', '모의실험 속 하루입니다'],
 			gold: ['', '금빛', ' 호가', '진짜 첫날입니다'],
 			practice: (n: number) => `연습 ${n.toLocaleString('en')}일째`,
 			day: (n: number) => `${n.toLocaleString('en')}일째`,
 			slider: '연습한 날 수',
 			span: (n: number) => (n < 45 ? `${n}일 치` : n < 548 ? `${Math.round(n / 30.4)}개월 치` : `${Math.round(n / 365.25)}년 치`),
 			mean: '연습을 첫날 밤에 마치고,',
-			then: (n: number) => `첫날부터 머무는 시간의 ${n}%가 쾌적합니다`
+			then: (n: number, _more = false) => `첫날부터 머무는 시간의 ${n}%가 쾌적합니다`,
+			without: (n: number) => `연습하지 않으면 ${n}%입니다(모의실험)`
 		}
 	},
 	/** the second place when it is the city that teaches itself: the line under its name, what its picture shows, how many days
@@ -254,25 +256,27 @@ export const say = {
 	city: {
 		en: {
 			line: 'What one building learns, it teaches the next',
-			scene: 'Buildings round a wet plaza at night. The light of all its evenings pours out of the windows on the left, a wide river of amber dots that crosses the plaza before the eye. It runs into a neural network and leaves it as fine, even threads, one for each window of the dark building in the middle, which lights up floor by floor. The first building took 180 days to learn its own ways, the second 151, the third 109. Then the lesson goes from roof to roof, faster and faster, until a whole city is lit. Taught by all the others, the last building learns in one day, and what the city has learned flows back over the sky to the first.',
-			learned: ['it learned alone', 'taught by one', 'taught by two'],
+			scene: 'Buildings round a wet plaza at night. The light of all its evenings pours out of the windows on the left, a wide river of amber dots that crosses the plaza before the eye. It runs into a neural network and leaves it as fine, even threads, one for each window of the dark building in the middle, which lights up floor by floor. The first building took 180 days to learn to forecast its own tomorrow, the second 151, the third 109. Then the lesson goes from roof to roof, faster and faster, until a whole city is lit. Taught by all the others, the last building forecasts as well after one day, and what the city has learned flows back over the sky to the first.',
+			learned: ['learned alone', 'taught by one', 'taught by two'],
 			days: (n: number) => (n === 1 ? '1 day' : `${n} days`),
 			river: 'the days it has lived',
-			common: 'what they have in common',
-			took: ['to learn what took', 'the first building half a year'],
-			on: 'and none of them stops learning',
+			common: 'what all buildings have in common',
+			home: ['what the city learns', 'comes back to the first'],
+			took: ['to forecast tomorrow as well as', 'the first did after half a year'],
+			of: (n: number) => `in a simulated city of ${n} buildings`,
 			slider: 'Buildings that teach the next one',
 			by: (n: number) => (n === 0 ? 'with no teacher' : n === 1 ? 'taught by one building' : `taught by ${n} buildings`)
 		},
 		ko: {
 			line: '한 건물이 배운 것을 다음 건물에 가르칩니다',
-			scene: '비에 젖은 광장에 둘러선 밤의 건물들. 왼쪽 건물의 창에서 그동안 보낸 저녁의 빛이 쏟아져 나와 호박색 점의 넓은 강이 되어 눈앞 광장을 건너갑니다. 강은 신경망으로 들어가, 가운데 어두운 건물의 창마다 하나씩 닿는 고운 가닥으로 나옵니다. 그 건물이 아래층부터 차례로 켜집니다. 첫 건물이 제 쓰임새를 배우는 데 180일이 걸렸고, 둘째는 151일, 셋째는 109일입니다. 이어 배움이 지붕에서 지붕으로 점점 빠르게 번져 온 도시가 켜집니다. 온 도시가 가르친 마지막 건물은 하루 만에 배웁니다. 도시가 배운 것은 하늘을 건너 첫 건물로 돌아옵니다.',
+			scene: '비에 젖은 광장에 둘러선 밤의 건물들. 왼쪽 건물의 창에서 그동안 보낸 저녁의 빛이 쏟아져 나와 호박색 점의 넓은 강이 되어 눈앞 광장을 건너갑니다. 강은 신경망으로 들어가, 가운데 어두운 건물의 창마다 하나씩 닿는 고운 가닥으로 나옵니다. 그 건물이 아래층부터 차례로 켜집니다. 첫 건물이 제 내일을 예측할 만큼 배우는 데 180일이 걸렸고, 둘째는 151일, 셋째는 109일입니다. 이어 배움이 지붕에서 지붕으로 점점 빠르게 번져 온 도시가 켜집니다. 온 도시가 가르친 마지막 건물은 하루 만에 그만큼 예측합니다. 도시가 배운 것은 하늘을 건너 첫 건물로 돌아옵니다.',
 			learned: ['혼자 배울 때', '건물 한 채가 가르칠 때', '건물 두 채가 가르칠 때'],
 			days: (n: number) => (n === 1 ? '하루' : `${n}일`),
 			river: '건물이 보낸 나날',
 			common: '건물끼리 닮은 점',
-			took: ['만에 배웁니다.', '첫 건물은 반년이 걸렸습니다'],
-			on: '어느 건물도 배움을 멈추지 않습니다',
+			home: ['도시가 배운 것이', '첫 건물로 돌아옵니다'],
+			took: ['만에, 첫 건물이 반년 걸려 닿은', '정확도로 내일을 예측합니다'],
+			of: (n: number) => `건물 ${n}채를 모의한 결과입니다`,
 			slider: '다음 건물을 가르치는 건물 수',
 			by: (n: number) => (n === 0 ? '가르치는 건물이 없을 때' : `건물 ${['', '한 ', '두 '][n] ?? n}채가 가르칠 때`)
 		}

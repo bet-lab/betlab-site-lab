@@ -25,11 +25,11 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 	ai(lang) {
 		if (placeOf('ai').suns) {
 			const words = say.suns[lang];
-			return { count: ['', words.span(DAYS), ''], lines: [words.mean, words.then(hundredths(comfortAfter(DAYS)))] };
+			return { count: ['', words.span(DAYS), ''], lines: [words.mean, words.then(hundredths(comfortAfter(DAYS)), true), words.without(hundredths(comfortAfter(1)))] };
 		}
 		if (placeOf('ai').city) {
 			const words = say.city[lang];
-			return { count: ['', words.days(daysAfter(ALL - 1)), ''], lines: [...words.took, words.on] };
+			return { count: ['', words.days(daysAfter(ALL - 1)), ''], lines: [...words.took, words.of(ALL)] };
 		}
 		const words = say.skyline[lang], day = dayOf(24);
 		return { count: ['', words.share(Math.round((1 - day.cap / day.peak) * 100)), ''], lines: [words.mean, words.how] };

@@ -262,6 +262,8 @@ void main() {
 			float r = hash(vec2(floor(aPos.z * 3.2) * 1.7, floor(storey) * 3.1));
 			shine *= mix(1.0, 0.05 + smoothstep(0.0, 0.7, uTaught.y - floor(storey) - 0.8 * r), smoothstep(0.7 * r, 0.7 * r + 0.3, uPaned));
 		} else if (zone > 0.5 && zone < 1.5) shine *= mix(1.0, uTaught.z, uPaned * smoothstep(0.2, 0.5, lum));
+		// (the wet ground and the walls are quiet: what is lit and what moves is to be seen)
+		if (aAux.x < 0.0) shine *= mix(1.0, aPos.y < -0.12 ? 0.56 : mix(0.7, 1.0, smoothstep(0.22, 0.34, lum)), uPaned);
 		// its walls stand in the light of its own windows
 		if (zone > 1.5) dim = max(dim, uPaned * (aPos.y < -0.12 ? 0.5 * (1.0 - smoothstep(0.0, 6.0, zone > 2.5 ? uTaught.y * 1.5 : uTaught.x)) : 0.72 * (1.0 - smoothstep(-0.6, 0.8, (zone > 2.5 ? uTaught.y : uTaught.x) - storey))));
 	}

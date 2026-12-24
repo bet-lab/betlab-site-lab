@@ -15,7 +15,7 @@ import { ALL, BEAT as LESSON, HOUSE, KNOTS, netVert, riverVert, ROWS as WAYS, to
 import { concreteVert, FINE, fineField, glowFrag, METRE, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
 import { BEAT as FIRE, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { groundFrag, groundVert, HOUSES, strokesOf, strokeVert, townVert, type LayersState, type Lay as LayersLay, type Stir } from './layers.js';
-import { BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
+import { byHand, BEAT as NIGHTS, COLS as WIDE, crowdAt, dayAt, daysFor, eachAt, moteVert, netShown, newSuns, paneVert, PIECE as PANE, PIECES as PANES, realAt, ROWS as DEEP, settled, silkFrag, silkVert, yawAt, type Lay as SunsLay, type Net as SunsNet, type SunsState } from './suns.js';
 import { Post } from './post.js';
 import { HUSH, type Hush } from './water.js';
 
@@ -1208,7 +1208,7 @@ export class DotsGL {
 	drawSuns(g: SunsGPU, l: SunsLay, net: SunsNet, pieces: number, d: SunsDraw) {
 		const pp = this.paneP, wp = this.wallP, sp = this.silkP, mp = this.moteP;
 		if (!pp || !wp || !sp || !mp || d.alpha <= 0.002) return;
-		const gl = this.gl, s = g.state, t = d.work, real = realAt(l, t), day = dayAt(t), crowd = crowdAt(s.at), slim = l.kind !== 'wide';
+		const gl = this.gl, s = g.state, t = d.work, real = realAt(l, t, s.rest), day = dayAt(t), crowd = crowdAt(s.at), slim = l.kind !== 'wide';
 		gl.activeTexture(gl.TEXTURE2);
 		gl.bindTexture(gl.TEXTURE_2D, g.days);
 		gl.activeTexture(gl.TEXTURE1);
@@ -1232,8 +1232,8 @@ export class DotsGL {
 			gl.uniform1f(this.loc(pr, 'uWork'), t);
 			gl.uniform1f(this.loc(pr, 'uCrowd'), crowd);
 			gl.uniform1f(this.loc(pr, 'uDay'), day);
-			gl.uniform1f(this.loc(pr, 'uAsk'), s.asked === undefined ? -1 : s.at + 0.013);
-			gl.uniform4f(this.loc(pr, 'uDome'), l.mid, l.round, l.off, yawAt(t));
+			gl.uniform1f(this.loc(pr, 'uAsk'), byHand(s) ? s.at + 0.013 : -1);
+			gl.uniform4f(this.loc(pr, 'uDome'), l.mid, l.round, l.off, yawAt(t, s.run));
 			gl.uniform4fv(this.loc(pr, 'uReal'), real);
 		}
 		const mirror = (pr: Prog, m: number) => gl.uniform1f(this.loc(pr, 'uMirror'), m);
@@ -1402,7 +1402,6 @@ export class DotsGL {
 		gl.uniform1i(this.loc(tp, 'uFace'), 0);
 		gl.uniform1f(this.loc(tp, 'uDot'), d.dot * 0.8);
 		gl.uniform1f(this.loc(tp, 'uAlpha'), d.alpha);
-		gl.uniform1f(this.loc(tp, 'uWork'), d.work);
 		gl.uniform1f(this.loc(tp, 'uAdd'), 1);
 		gl.uniform1f(this.loc(tp, 'uRim'), d.rim);
 		this.hush(tp, d.tell);
@@ -1426,7 +1425,7 @@ export class DotsGL {
 	drawLesson(g: CityGPU, s: TaughtState, d: CityDraw) {
 		const rp = this.riverP, np = this.netP, w = s.ways;
 		if (!rp || !np || d.alpha <= 0.002) return;
-		const gl = this.gl, all = w.lanes[0] + w.lanes[1] + w.lanes[2] + w.lanes[3], runs = [LESSON.one, LESSON.two, LESSON.all, LESSON.home].map((r, i) => (s.door ? [i ? 1e6 : r.from, 1e6, r.way, 0] : [r.from, r.to, r.way, r.wane]));
+		const gl = this.gl, all = w.lanes[0] + w.lanes[1] + w.lanes[2] + w.lanes[3], lessons = [LESSON.one, LESSON.two, LESSON.all, LESSON.home], pace = lessons.map((r) => r.way), runs = lessons.map((r, i) => (s.door ? [i ? 1e6 : r.from, 1e6, r.comes, 0] : [r.from, r.to, r.comes, r.wane]));
 		gl.activeTexture(gl.TEXTURE0);
 		gl.bindTexture(gl.TEXTURE_2D, g.pane);
 		if (g.key !== w.key) {
@@ -1455,6 +1454,7 @@ export class DotsGL {
 				gl.uniform1f(this.loc(rp, 'uAlpha'), d.alpha * (i > 2 ? Math.min(1, s.n / (ALL - 1)) : 1));
 				const dots = Math.max(3, Math.round(w.dots[i] * share));
 				gl.uniform4fv(this.loc(rp, 'uRun'), run);
+				gl.uniform1f(this.loc(rp, 'uWay'), pace[i]);
 				gl.uniform2f(this.loc(rp, 'uLane'), w.lanes.slice(0, i).reduce((a, n) => a + n, 0), dots);
 				gl.drawArrays(gl.POINTS, 0, w.lanes[i] * dots);
 			});
@@ -1476,7 +1476,7 @@ export class DotsGL {
 			net(1, w.nodes, 90, s.net);
 		}
 		if (d.work > LESSON.town - 1 && !s.door) {
-			const threads = s.asked === undefined ? w.threads : w.upto[Math.round(s.n)] ?? w.threads;
+			const threads = s.own ? (w.upto[Math.round(s.n)] ?? w.threads) : w.threads;
 			net(2, threads, 140, 1);
 			net(3, threads, 14, 1);
 		}
