@@ -21,8 +21,9 @@
 	import { bucketKo, buckets, deviceKo, roleKo, type Bucket } from '../board/types.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
-	import { effective, elementHref, facets, optionOf, type Choice } from './facets.js';
+	import { effective, facets, optionOf, type Choice } from './facets.js';
 	import { onePress } from './held.js';
+	import { elementNamed } from './named.js';
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
@@ -106,7 +107,7 @@
 			</span>
 		</button>
 		<div class="flex items-start gap-2">
-			<CopyLink look="chip" name={el.handle} href={elementHref(el.id)} class="shrink-0" data-handle />
+			<CopyLink look="chip" {...elementNamed(el)} class="shrink-0" data-handle />
 			<h2 class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</h2>
 		</div>
 		<p class="text-[13px] leading-relaxed text-muted-foreground">{el.what}</p>
@@ -196,6 +197,7 @@
 				><Send />{allInBasket ? '요청에서 빼기' : '요청에 담기'}</Button
 			>
 		</div>
+		<CopyLink {...elementNamed(els[0])} others={els.slice(1).map(elementNamed)} class="-ml-2" />
 		<p class="text-xs text-muted-foreground">메모는 하나씩 고른 뒤에 쓸 수 있습니다.</p>
 	{/if}
 	<div class="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-2 text-xs text-muted-foreground max-md:hidden">

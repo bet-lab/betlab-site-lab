@@ -15,8 +15,8 @@ if (!build || !work) throw new Error('run these with: pnpm test:board');
 
 export const BOARD = '/sites/betlab/board/';
 const API = '/sites/betlab/api/board';
-/** Studies with a recording in the tests. */
-export const RECORDED = ['e1-points', 'e1-points-v2', 'e1-points-v3'];
+/** Studies with a recording in the tests (of B3 v9, one scene is an element of its own and the others are another version's). */
+export const RECORDED = ['b3-cinematic-v9', 'e1-points', 'e1-points-v2', 'e1-points-v3'];
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 

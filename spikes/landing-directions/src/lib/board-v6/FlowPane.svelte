@@ -11,6 +11,7 @@
 	import { ROOT } from '../board-v2/model.js';
 	import FlowBar from './FlowBar.svelte';
 	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinId, pinsInDesktopUnits, toRef, type Flow } from './flow.js';
+	import { placeNamed } from './named.js';
 
 	type Props = {
 		/** The element shown in the panel (the still image is its thumbnail). */
@@ -62,6 +63,10 @@
 	let speed = $state<1 | 2>(1);
 	let currentId = $state('');
 	const flow = $derived(flowOf(study, phone));
+	/** The same place in desktop units, so it is the same scene from any screen size. */
+	const place = $derived(phone ? carryPos(study, pos, true) : pos);
+	/** This moment of the study, as a pin writes it (`pinsInDesktopUnits`). */
+	const moment = $derived(phone && !pinsInDesktopUnits(study) ? pinId(study, pos, true) : pinId(study, place, false));
 
 	/** The path of the study's page, as its frame first loaded it. */
 	let home = '';
@@ -619,11 +624,9 @@
 		if (!isLive) return;
 		// Another page (a link in the study): not this study's point.
 		if (ledAway()) return void (away = true);
-		// A pin is in reference units too, so it points at the same scene from any screen size. (Only
-		// read: a scroll read still queued tells the element there.)
+		// (Only read: a scroll read still queued tells the element there.)
 		read();
-		const desk = phone && pinsInDesktopUnits(study);
-		onpin(pinId(study, desk ? carryPos(study, pos, true) : pos, phone && !desk));
+		onpin(moment);
 	}
 
 	let startX = 0;
@@ -719,6 +722,7 @@
 		onspeed={() => (speed = speed === 1 ? 2 : 1)}
 		onpin={pin}
 		canPin={isLive && !away}
+		moment={placeNamed(study, place)}
 		{onbasket}
 	/>
 </div>

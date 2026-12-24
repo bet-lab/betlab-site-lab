@@ -1,3 +1,8 @@
+<script lang="ts" module>
+	/** The study and the place of it that the panel has come with over the grid: closed, it does not come again with the tab. */
+	let cameWith = '';
+</script>
+
 <script lang="ts">
 	// The 시안 tab: every study of the project on one screen, newest round first, so the grid reads as the order
 	// they were made in. A study and its revisions share one cell; the panel beside the grid shows the one
@@ -29,6 +34,8 @@
 		elsByStudy: Record<string, BoardEl[]>;
 		/** The study picked (its slug), '' before one is: the settled study stands in the panel then. */
 		picked?: string;
+		/** How far down its page (in screens) the address asks for: its recording stands there. */
+		at?: number;
 		/** The filter on: a bucket, 'none' for a study in none, '' for every study. */
 		kind?: string;
 		/** A filter was pressed (not one that went because nothing is left in it). */
@@ -52,7 +59,7 @@
 		/** What the page says of its saves, for the foot of the sheet: the page's own line is under that. */
 		notice?: Snippet;
 	};
-	let { board, elsByStudy, picked = $bindable(''), kind = $bindable(''), onkind, q = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false, notice }: Props = $props();
+	let { board, elsByStudy, picked = $bindable(''), at, kind = $bindable(''), onkind, q = $bindable(''), onopen, onflow, oncompare, onspec, canSpec = () => true, onhelp, paused = false, covered = false, phone = false, notice }: Props = $props();
 
 	const all = familiesOf(project);
 	const bucketOf = (v: Version) => board.item(v.slug).bucket;
@@ -175,6 +182,11 @@
 	let forNote = false;
 	$effect(() => {
 		if (!narrow) sheet = false;
+		const asked = at === undefined ? '' : `${picked}@${at}`;
+		if (asked === cameWith) return;
+		// A place of its page asked for: it is in the panel, which comes with it.
+		cameWith = asked;
+		if (narrow && asked) sheet = true;
 	});
 	function pick(slug: string, e?: MouseEvent) {
 		picked = slug;
@@ -348,6 +360,7 @@
 			onbucket={placed}
 			onleave={narrow ? undefined : () => void moveTo(current?.version.slug)}
 			{covered}
+			at={current.version.slug === picked ? at : undefined}
 		/>
 	{/if}
 {/snippet}

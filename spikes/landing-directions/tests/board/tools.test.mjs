@@ -1,13 +1,14 @@
 // What can be tested without a browser: the registration tools (scripts/board/) — the pace a recording scrolls at, the
 // pictures made from it —, the words of 찾기, the days of a round, the studies' names on 참고, the lists of scenes of the
-// 비교 tab, and the layout a page is read in; and that CI runs all of the board's tests, and run.mjs only those it is asked for.
+// 비교 tab and what is copied of them, a study in words, and the layout a page is read in; and that CI runs all of the
+// board's tests, and run.mjs only those it is asked for.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { loadTogether } from '../../scripts/board/lib.mjs';
+import { loadTogether, root } from '../../scripts/board/lib.mjs';
 import { paceOf } from '../../scripts/board/pace.mjs';
 import { makeStills } from '../../scripts/board/stills.mjs';
 
@@ -148,6 +149,57 @@ test('scenes: a long stretch without one is found, also in a version that goes t
 	scenesOfAnother['s1-reality-v2'].later = 4;
 	const [[from, to], ...others] = gapsOf('s1-reality-v2', 1.5);
 	assert.ok(from <= 1.5 && to >= 4 && !others.length, `${from}–${to}, and ${others.length} more`);
+});
+
+test('words: a study in them has all its scenes, as they are copied, any place of its page is read from them, and the files they name are there', async () => {
+	const [boards, { studyMarkdown }, { elementNamed, sceneNamed }, { lengthOf, sceneAt, scenesOf }, { elementsOf, parsePin }, { compareGroups }, ...projects] = await loadTogether(
+		'src/lib/board/studies.ts',
+		'src/lib/board/studyMd.ts',
+		'src/lib/board-v6/named.ts',
+		'src/lib/compare/scenes.ts',
+		'src/lib/board-v6/flow.ts',
+		'src/lib/compare/registry.ts',
+		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
+	);
+	let n = 0;
+	let places = 0;
+	for (const module of projects) {
+		const project = Object.values(module).find((v) => v?.data?.studies);
+		boards.useProject(project, compareGroups[project.id]);
+		for (const { slug } of project.data.studies) {
+			const [head, ...told] = studyMarkdown(slug).split('\n### ');
+			assert.ok(head.includes(`/sites/${project.id}/${slug}/`), slug);
+			const scenes = scenesOf(slug).map((s) => ({ ...sceneNamed(slug, s), id: s.id }));
+			const shown = new Set(scenes.map((s) => s.id));
+			const all = [...scenes, ...elementsOf(slug).filter((e) => !shown.has(e.id)).map(elementNamed)];
+			assert.deepEqual(told.map((x) => x.split('\n')[0]), all.map((x) => `${x.name} ${x.title}`), slug);
+			for (const [i, { name, href, id }] of all.entries()) {
+				const asked = new URLSearchParams(href.slice(1));
+				const [key, value] = asked.has('at') ? ['at', asked.get('at')] : ['sel', asked.get('sel')];
+				assert.ok(told[i].split('\n')[1].startsWith(`\`${key}=${value}\``), `${slug}, ${name}`);
+				if (key === 'sel') assert.equal(boards.elementById.get(value)?.study, slug, name);
+				else {
+					// (as the board reads it, and though it is rounded)
+					const { pos } = parsePin(`${asked.get('s')}@${value}`);
+					assert.equal(sceneAt(slug, Math.min(1, pos / lengthOf(slug)))?.id, id, `${slug}, ${name}`);
+				}
+			}
+			n += all.length;
+			// Any place an address can ask for, read as the text says (the last scene begun by then), is the scene the board has there.
+			const begun = scenes.map((_, i) => Number(/ · (\d+\.\d\d)부터 · /.exec(told[i])?.[1] ?? assert.fail(told[i])));
+			const length = lengthOf(slug);
+			for (let i = 0; i <= length * 100; i++, places++) {
+				const place = i / 100;
+				assert.equal(scenes.findLast((_, k) => begun[k] <= place)?.id, sceneAt(slug, place / length)?.id, `${slug} at ${place}`);
+			}
+			// Every element has its place, and what the text names of the repository is there.
+			for (const e of elementsOf(slug)) assert.ok(told.find((x) => x.startsWith(`${e.handle} `)).includes(` · 자리 ${Math.min(e.at, length).toFixed(2)}(`), e.id);
+			const files = [...head.matchAll(/`((?:src|notes|static)\/[^`]+)`/g)].map((m) => m[1]);
+			assert.deepEqual(files.filter((f) => !fs.existsSync(path.join(root, f))), [], slug);
+			assert.equal(files.some((f) => f.endsWith('/MEDIA.md')), fs.existsSync(path.join(root, `static/${project.kind}/${project.id}/${slug}/MEDIA.md`)), slug);
+		}
+	}
+	assert.ok(n > 700 && places > 50_000, `${n} scenes, ${places} places`);
 });
 
 test('layout: a page is read by the media query of the study it was made from, however far back', async () => {

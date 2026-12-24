@@ -777,7 +777,15 @@ export function boardTests(engine) {
 			};
 			await saves('');
 			await go('?v=library&sel=e1-points:2', other);
-			for (let i = 0; i < 66; i++) await saves(`${i}`);
+			await saves('more');
+			// More edits than are remembered. (Typed and left as the server has it, one is finished without a save: sixty
+			// that were saved took a slow machine half a minute.)
+			await note(other).evaluate((field) => {
+				for (let i = 0; i < 1000; i++) {
+					field.dispatchEvent(new Event('input', { bubbles: true }));
+					field.dispatchEvent(new FocusEvent('blur'));
+				}
+			});
 			await page.unroute(API);
 			await comeBack();
 			await until('it is gone from the page', async () => (await note(page).inputValue()) === '');

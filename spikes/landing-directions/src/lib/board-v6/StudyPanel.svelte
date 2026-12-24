@@ -1,6 +1,7 @@
 <script lang="ts">
-	// The study picked on the 시안 tab, whole: its picture (to look through, or play), its page at a glance,
-	// what it is, where it goes, its versions, the pages below it, and its elements.
+	// The study picked on the 시안 tab, whole: its picture (to look through, or play), its page at a glance, the scene it
+	// shows by name (to copy), what it is, where it goes, its versions, the pages below it, its elements and its other scenes.
+	import { tick, untrack } from 'svelte';
 	import Columns2 from '@lucide/svelte/icons/columns-2';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import Play from '@lucide/svelte/icons/play';
@@ -13,14 +14,17 @@
 	import { cn } from '#lib/utils.js';
 	import { dayKo, familiesOf, studyName, whole, type Family, type Version } from '../board/families.js';
 	import type { BoardStore } from '../board/store.svelte.js';
-	import { project, type BoardEl } from '../board/studies.js';
+	import { elementById, project, type BoardEl } from '../board/studies.js';
 	import { bucketKo, type Bucket } from '../board/types.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
+	import SceneRows from '../compare/SceneRows.svelte';
+	import { lengthOf, sceneAt, scenesOf } from '../compare/scenes.js';
 	import { effective } from './facets.js';
 	import { onePress } from './held.js';
 	import Look from './Look.svelte';
-	import { FRAMES, REC, frameStyle, middleOf } from './strip.js';
+	import { elementNamed, sceneNamed } from './named.js';
+	import { FRAMES, REC, drawn, frameAt, frameStyle, middleOf, scrolledAt, shareOf } from './strip.js';
 	import Tile from './Tile.svelte';
 	import Verdict from './Verdict.svelte';
 
@@ -41,22 +45,32 @@
 		onleave?: () => void;
 		/** The live view stands over the tab: the recording stops. */
 		covered?: boolean;
+		/** How far down its page (in screens) the address asks for: the recording stands there. */
+		at?: number;
 	};
-	let { board, family: f, version: v, els, onpick, onopen, onflow, oncompare, onspec, hints = false, onbucket, onleave, covered = false }: Props = $props();
+	let { board, family: f, version: v, els, onpick, onopen, onflow, oncompare, onspec, hints = false, onbucket, onleave, covered = false, at }: Props = $props();
 
 	let frame = $state(-1);
+	/** The study whose recording is open: played, or standing at a scene asked for. */
 	let playing = $state('');
+	let stands = $state(false);
+	/** Where that is, as a share of its length. */
+	let share = $state(0);
+	/** Not at its place yet: the strip's moment stands in. */
+	let late = $state(false);
 	let video = $state<HTMLVideoElement>();
+	let top = $state<HTMLElement>();
 	$effect(() => {
 		if (covered) video?.pause();
 	});
 	// (the board read again gives the same study as a new object: only another slug is another study)
 	const slug = $derived(v.slug);
 	$effect(() => {
-		// Another study: its picture, not the last one's place in the page.
-		void slug;
+		// Another study: its picture, not the last one's place in the page; or the place asked for.
 		frame = -1;
 		playing = '';
+		const length = lengthOf(slug);
+		if (at !== undefined && length) untrack(() => go(shareOf(Math.min(1, at / length)), false));
 	});
 	const clip = $derived(`${ROOT}k/media/${slug}.mp4`);
 	/** Its first picture, made with it: where that is, the recording is. */
@@ -82,39 +96,95 @@
 		const on = slug;
 		return (b: Bucket) => onbucket?.(on, b);
 	});
-	/** Play from what the moment pressed shows; from the start when it is none of them (-1). */
-	function playFrom(i: number) {
-		playing = v.slug;
-		const at = i < 0 ? 0 : middleOf(i) * REC.length;
+	/** The recording open at a share of its length: it plays on from there, or stands. */
+	function go(to: number, on = true) {
+		playing = slug;
+		stands = !on;
+		share = to;
+		late = to > 0;
 		requestAnimationFrame(() => {
 			if (!video) return;
-			video.currentTime = at;
-			void video.play().catch(() => {});
+			video.currentTime = to * REC.length;
+			if (on) void video.play().catch(() => {});
+			else video.pause();
 		});
 	}
+	/** From where it stands. The one pressed goes: the keyboard goes on with the recording's own controls. */
+	async function playOn(e: MouseEvent) {
+		const had = document.activeElement === e.currentTarget;
+		stands = false;
+		void video?.play().catch(() => {});
+		await tick();
+		if (had) video?.focus({ preventScroll: true });
+	}
+	function there(v: HTMLVideoElement) {
+		share = v.currentTime / REC.length;
+		drawn(v, () => (late = v.seeking));
+	}
+	/** Play from what the moment pressed shows; from the start when it is none of them (-1). */
+	const playFrom = (i: number) => go(i < 0 ? 0 : middleOf(i));
+	/** It stands while the pointer is at the name of its scene, and goes on after unless that was copied or the live view has come over it. */
+	let held = false;
+	function hold() {
+		held = !!video && !video.paused;
+		video?.pause();
+	}
+	function letGo() {
+		if (held && !covered) void video?.play().catch(() => {});
+		held = false;
+	}
+	function stay(e: MouseEvent) {
+		if (!(e.target as Element).closest('[data-copy-link]')) return;
+		// (a finger has left it by now, and it goes on)
+		video?.pause();
+		held = false;
+	}
+
+	const scenes = $derived(scenesOf(slug));
+	/** The scene of the picture shown: where the recording is, the moment pointed at, or how the page opens. */
+	const scene = $derived(recorded ? sceneAt(slug, scrolledAt(playing === slug ? share : frame < 0 ? 0 : middleOf(frame))) : undefined);
+	/** Those that are no element of this version, on the board or discarded. */
+	const others = $derived(scenes.filter((s) => elementById.get(s.id)?.study !== slug));
 </script>
 
 {#snippet head(text: string, n?: number)}
 	<h3 class="text-xs text-muted-foreground">{text}{#if n !== undefined}<span class="ml-1 tabular-nums">{n}</span>{/if}</h3>
 {/snippet}
 
+{#snippet plays()}
+	<span class="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-xs text-white"><Play class="size-3" />녹화</span>
+{/snippet}
+
 <div class="grid gap-4 p-4" data-note-host data-study-panel={v.slug}>
-	<div class="grid gap-1.5">
+	<div bind:this={top} class="grid scroll-mt-4 gap-1.5">
 		{#if playing === v.slug}
-			<!-- svelte-ignore a11y_media_has_caption -->
-			<video
-				bind:this={video}
-				src={clip}
-				{poster}
-				controls
-				muted
-				playsinline
-				class="aspect-video w-full rounded-md bg-black"
-				onerror={() => {
-					missing[clip] = true;
-					playing = '';
-				}}
-			></video>
+			<div class="relative">
+				<!-- svelte-ignore a11y_media_has_caption -->
+				<video
+					bind:this={video}
+					src={clip}
+					{poster}
+					controls={!stands}
+					muted
+					playsinline
+					class="block aspect-video w-full rounded-md bg-black"
+					ontimeupdate={(e) => !late && (share = e.currentTarget.currentTime / REC.length)}
+					onseeked={(e) => there(e.currentTarget)}
+					onerror={() => {
+						missing[clip] = true;
+						playing = '';
+					}}
+				></video>
+				{#if late && moments}<span class="pointer-events-none absolute inset-0 rounded-md" style={frameStyle(`${ROOT}k/media/${slug}.strip-wide.jpg`, frameAt(share))} data-stand-in></span>{/if}
+				{#if stands}
+					<button
+						type="button"
+						class="absolute inset-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2"
+						onclick={playOn}
+						aria-label="{v.label} 녹화를 여기부터 재생">{@render plays()}</button
+					>
+				{/if}
+			</div>
 		{:else if !recorded}
 			<div class="relative">
 				<Look slug={v.slug} wide />
@@ -128,7 +198,7 @@
 				aria-label="{v.label} 전체 스크롤 녹화 재생"
 			>
 				<Look slug={v.slug} wide bind:frame />
-				<span class="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/65 px-2 py-0.5 text-xs text-white"><Play class="size-3" />녹화</span>
+				{@render plays()}
 			</button>
 		{/if}
 		{#if moments}
@@ -145,6 +215,14 @@
 						onclick={() => playFrom(i)}
 					></button>
 				{/each}
+			</div>
+		{/if}
+		{#if scene}
+			<!-- (as tall as the longest of its names: what is below stays where it is) -->
+			<div class="flex min-h-10 items-start gap-2" onpointerenter={hold} onpointerleave={letGo} onclickcapture={stay} role="presentation" data-scene-shown={scene.id}>
+				<!-- (of a moment only pointed at, the name alone: it goes as the pointer leaves for it) -->
+				<CopyLink look="chip" {...sceneNamed(slug, scene)} class={cn('shrink-0', playing !== slug && frame >= 0 && '[&_button]:bg-transparent [&_svg]:invisible')} />
+				<p class="pt-1 text-[13px] leading-[18px] text-balance">{whole(scene.title)}</p>
 			</div>
 		{/if}
 	</div>
@@ -224,11 +302,30 @@
 				{#each els as e (e.id)}
 					{@const eff = effective(board, e)}
 					<div class="min-w-0">
-						<Tile el={e} item={board.item(e.id)} inBasket={ui.basket.includes(e.id)} bucket={eff.bucket} inherited={eff.inherited} mini opens onpick={() => onopen(e.id)} />
+						<div class="relative">
+							<Tile el={e} item={board.item(e.id)} inBasket={ui.basket.includes(e.id)} bucket={eff.bucket} inherited={eff.inherited} mini opens numbered={false} onpick={() => onopen(e.id)} />
+							<CopyLink look="tag" {...elementNamed(e)} class="absolute bottom-1 left-1" />
+						</div>
 						<p class="mt-1 text-xs leading-snug text-balance text-muted-foreground">{whole(e.title)}</p>
 					</div>
 				{/each}
 			</div>
+		</section>
+	{/if}
+
+	{#if others.length}
+		<section class="grid gap-1.5">
+			{@render head(els.length ? '그 밖의 장면' : '장면', others.length)}
+			<SceneRows
+				{slug}
+				scenes={others}
+				now={scene?.id}
+				bare={els.length > 0}
+				ongo={(s) => {
+					go(shareOf(s.at), false);
+					top?.scrollIntoView({ block: 'nearest' });
+				}}
+			/>
 		</section>
 	{/if}
 </div>

@@ -20,7 +20,8 @@
 	import FlowPane from './FlowPane.svelte';
 	import { onVerdict, verdictRepeat, verdictRepeatLeft } from './held.js';
 	import Tile from './Tile.svelte';
-	import { effective, elementHref } from './facets.js';
+	import { effective } from './facets.js';
+	import { elementNamed } from './named.js';
 	import { targetLabel } from './flow.js';
 	import Verdict from './Verdict.svelte';
 
@@ -197,7 +198,7 @@
 			</div>
 			<aside bind:this={panel} class="grid min-h-0 content-start gap-3 overflow-y-auto overscroll-contain border-l p-3 outline-none max-md:border-t max-md:border-l-0" tabindex="-1" data-note-host aria-label="{el.handle} 판정">
 				<div class="flex items-start gap-2">
-					<CopyLink look="chip" name={el.handle} href={elementHref(el.id)} class="shrink-0" data-handle />
+					<CopyLink look="chip" {...elementNamed(el)} class="shrink-0" data-handle />
 					<h2 class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</h2>
 				</div>
 				<p class="text-[13px] leading-relaxed text-muted-foreground">{el.what}</p>

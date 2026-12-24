@@ -19,7 +19,7 @@
 	import { elementById, project, studyBySlug } from '../board/studies.js';
 	import { toggleBasket, ui } from '../board/ui.svelte.js';
 	import { ROOT } from '../board-v2/model.js';
-	import { elementHref } from './facets.js';
+	import { elementNamed } from './named.js';
 	import FlowPane from './FlowPane.svelte';
 	import { onVerdict, verdictRepeat } from './held.js';
 	import Verdict from './Verdict.svelte';
@@ -194,7 +194,7 @@
 			</div>
 			<div class="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain p-3" data-note-host>
 				<div class="flex items-start gap-2">
-					<CopyLink look="chip" name={el.handle} href={elementHref(el.id)} class="shrink-0" data-handle />
+					<CopyLink look="chip" {...elementNamed(el)} class="shrink-0" data-handle />
 					<Dialog.Title class="pt-0.5 text-sm leading-snug font-semibold">{el.title}</Dialog.Title>
 				</div>
 				<Dialog.Description class="text-[13px] leading-relaxed">{el.what}</Dialog.Description>

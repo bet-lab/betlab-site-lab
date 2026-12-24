@@ -145,3 +145,10 @@ export function scenesOf(slug: string): Scene[] {
 const NEAR = 0.001;
 /** The scene of a version at a share of its scroll. */
 export const sceneAt = (slug: string, share: number): Scene | undefined => scenesOf(slug).findLast((s) => s.from <= share + NEAR);
+/** The first place, as an address writes one (in screens, to two decimals), at which a scene of a version is the one there. */
+export function beginsAt(slug: string, s: Scene): number {
+	const length = lengthOf(slug);
+	let hundredths = 0;
+	while (s.from > hundredths / 100 / length + NEAR) hundredths++;
+	return hundredths / 100;
+}

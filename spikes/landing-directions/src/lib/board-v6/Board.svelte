@@ -144,6 +144,13 @@
 	let specPlace = $state({ s: '', term: '' });
 	/** The study picked on the 시안 tab and the filter on there, and those side by side on the 비교 tab (?s=, ?only=, ?of=). */
 	let pickedStudy = $state('');
+	/** The place of its page the address asks for (?at=, in screens), as a moment of it: until another study is picked. */
+	let askedMoment = $state('');
+	/** That place: of no other study, also while another has just been picked. */
+	const askedAt = $derived.by(() => {
+		const pin = parsePin(askedMoment);
+		return pin?.slug === pickedStudy ? pin.pos : undefined;
+	});
 	let studyKind = $state('');
 	let pairOf = $state<string[]>([]);
 	/** How far those that were moved stand in their recordings: kept while another tab is open. */
@@ -161,6 +168,7 @@
 		named = [];
 		if (v === 'studies') {
 			pickedStudy = on(s) ? s : '';
+			askedMoment = parsePin(`${pickedStudy}@${sp.get('at') ?? ''}`) ? `${s}@${sp.get('at')}` : '';
 			studyKind = sp.get('only') ?? '';
 			if (s && !on(s)) named = [s];
 		}
@@ -241,6 +249,7 @@
 	// Something picked: what the address asked for before is no longer.
 	$effect(() => {
 		if (view === 'studies' ? pickedStudy : sel.length) named = [];
+		if (askedMoment.split('@')[0] !== pickedStudy) askedMoment = '';
 	});
 	/** From the 비교 tab. (Into an empty one, it is what the tab opened instead of what the address asked for.) */
 	function takePair(slugs: string[]) {
@@ -588,6 +597,7 @@
 		if (view === 'terms' && specPlace.term) sp.set('term', specPlace.term);
 		if (view === 'studies' && studyKind) sp.set('only', studyKind);
 		if (view === 'studies' && (pickedStudy || named[0])) sp.set('s', pickedStudy || named[0]);
+		if (view === 'studies' && askedMoment) sp.set('at', askedMoment.split('@')[1]);
 		if (view === 'compare' && pairOf.length + named.length) sp.set('of', [...pairOf, ...named].join(','));
 		const next = `?${sp.toString().replace(/%2C/g, ',')}`;
 		const push = pushFrom;
@@ -1177,6 +1187,7 @@
 		? [
 				'시안을 누르면 옆에서 어디에 쓸지 고릅니다. 그 시안의 요소가 따라갑니다.',
 				'요소 탭에서 좋은 부품에 좋아요를 누르고, 시안과 다르게 둘 요소만 따로 고릅니다.',
+				'장면의 번호를 누르면 이름과 주소가 복사됩니다. 어느 대화에나 붙이고 부탁을 적습니다.',
 				'고칠 곳은 크게 보기의 흐름 막대에서 요소나 지점을 담아 요청합니다. 보낸 뒤 대화창에 "보드 봐줘"라고 적습니다.'
 			]
 		: ['시안을 누르면 옆에서 어디에 쓸지 고릅니다.', '고칠 곳은 시안을 요청에 담아 한 줄 적어 보냅니다. 보낸 뒤 대화창에 "보드 봐줘"라고 적습니다.'];
@@ -1617,7 +1628,7 @@
 			{/if}
 		</Tabs.Content>
 		<Tabs.Content value="studies" class="m-0">
-			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} bind:kind={studyKind} onkind={keepKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
+			{#if view === 'studies'}<StudiesView {board} {elsByStudy} bind:picked={pickedStudy} at={askedAt} bind:kind={studyKind} onkind={keepKind} bind:q {phone} onopen={openViewer} onflow={playStudy} oncompare={openPair} onspec={has.specs ? openSpec : undefined} canSpec={hasSpec} onhelp={() => (showHelp = true)} paused={!!viewer || showRequests || reading} covered={!!viewer} {notice} />{/if}
 		</Tabs.Content>
 		<!-- 비교 and 스펙 load their code only when opened, so the board stays as light as before. -->
 		<Tabs.Content value="compare" class="m-0">
