@@ -5,12 +5,13 @@
 // (10 °C), where the same energy is worth nothing. The band's red core, the exergy, narrows at every
 // fall to the step's Carnot factor (1 → 0.22 → 0.11 → 0.04 → 0); the rest of the band is grey. No
 // readout: the narrowing is the reading.
-// `?ex=a` tells the same ladder with the building itself, at nightfall (exergy-dusk.ts); `?ex=18a`, `18b` and `18c` are films
-// of their own (exergy-film.ts).
+// `?ex=a` tells the same ladder with the building itself, at nightfall (exergy-dusk.ts); `?ex=room` is a kitchen seen by its
+// heat (exergy-room.ts); `?ex=18a`, `18b` and `18c` are films of their own (exergy-film.ts).
 import type { MakePainter, Pt, View } from '../scenes.js';
 import { px } from '../scenes.js';
 import { makeExergyDusk } from './exergy-dusk.js';
 import { FILMS, makeExergyFilm } from './exergy-film.js';
+import { makeExergyRoom } from './exergy-room.js';
 import { FACTOR, STEPS } from './exergy-steps.js';
 
 /** the path down each step: along the tread to its corner, then the fall to the next one */
@@ -94,6 +95,7 @@ const GLOW = 0.2;
 export const makeExergy: MakePainter = (stage) => {
 	if (stage.layer !== 'line' && stage.trial === 'a') return makeExergyDusk(stage);
 	if (stage.layer !== 'line' && FILMS[stage.trial]) return makeExergyFilm(stage);
+	if (stage.layer !== 'line' && stage.trial === 'room') return makeExergyRoom(stage);
 	const { front: ctx, frame, lang } = stage;
 	const steps = PATHS[frame];
 	let view: View | undefined;
