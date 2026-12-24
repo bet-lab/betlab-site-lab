@@ -615,8 +615,12 @@ export function lookTests(engine) {
 				await until('the columns are back', async () => (await columns(page)) === wide);
 				near((await placeOf(page, id)).top, was.top, 'its height as the panel goes');
 				const { left, top } = await placeOf(page, id);
-				await pressedAt(5000);
-				await page.mouse.dblclick(left + 20, top + 20);
+				for (const ms of [5000, 5150]) {
+					await pressedAt(ms);
+					await page.mouse.click(left + 20, top + 20);
+					// (a slow device gets to the second one only once the panel is there)
+					await sleep(700);
+				}
 				await viewer(page).waitFor();
 				assert.equal(await at(page, 'sel'), id);
 				const handle = (await tile(page, id).textContent()).match(/[A-Z]\d*(?: ?v\d+)?-\d+/)[0];
