@@ -12,7 +12,7 @@ import { BEAT as NIGHT, EDGE, grainVert, hourAt, HOURS, MANY, newMornings, PIECE
 import { linkFrag, linkVert, mindVert, NODES, SEGS, type MindData, type MindState } from './mind.js';
 import { lightAt, skyAt, sunUp, BEAT as DAY, DOTS, LINES, lineVert, newSkyline, PIECE as STOREY, PIECES as STOREYS, ROWS, towerVert, wallFrag, wallVert, WIRES, xAt, type City, type Net, type SkylineState } from './skyline.js';
 import { FINE, fineField, glowFrag, PIPE, pipeFrag, pipeVert, rainFrag, rainVert, soilVert, type EarthData, type EarthState } from './earth.js';
-import { dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
+import { BEAT as FIRE, dropVert, houseVert, veilFrag, veilVert, type FallsState, type Lay as FallsLay } from './falls.js';
 import { Post } from './post.js';
 import { HUSH, type Hush } from './water.js';
 
@@ -946,13 +946,11 @@ export class DotsGL {
 			gl.uniform1f(this.loc(pr, 'uUnit'), l.unit);
 			gl.uniform4fv(this.loc(pr, 'uFall'), l.y);
 			gl.uniform4fv(this.loc(pr, 'uBody'), l.body);
-			gl.uniform4fv(this.loc(pr, 'uLips'), l.lips);
+			gl.uniform3fv(this.loc(pr, 'uSteps'), l.steps.flat());
 			gl.uniform4fv(this.loc(pr, 'uPool'), l.pool);
-			gl.uniform3fv(this.loc(pr, 'uLift'), l.lift);
-			gl.uniform2fv(this.loc(pr, 'uWire'), l.wire);
 			gl.uniform4fv(this.loc(pr, 'uHouse'), l.houses[0].at);
-			gl.uniform4f(this.loc(pr, 'uOn'), s.on[0], s.on[1], s.wire, s.fill);
-			gl.uniform4f(this.loc(pr, 'uGlow'), s.fire, s.spark, s.lift, s.there);
+			gl.uniform4f(this.loc(pr, 'uOn'), FIRE.pour, s.fill, s.fire, s.there);
+			gl.uniform4f(this.loc(pr, 'uLook'), s.front, s.cool, s.look, s.pool);
 			gl.uniform1f(this.loc(pr, 'uDot'), d.dot);
 			gl.uniform1f(this.loc(pr, 'uAdd'), 1);
 			gl.uniform1f(this.loc(pr, 'uRim'), d.rim);
@@ -973,7 +971,7 @@ export class DotsGL {
 				gl.drawArrays(gl.POINTS, 0, across * down);
 			}
 		}
-		const size = (l.w * l.h) / (1440 * 900), pours = s.clock > s.on[0] && s.clock < s.on[1] + 6, wired = s.clock > s.wire;
+		const size = (l.w * l.h) / (1440 * 900), across = Math.min(1, (l.pool[1] - l.pool[0]) / 1440), pours = s.clock > FIRE.pour;
 		const dots = (kind: number, many: number, mirror: number) => {
 			gl.uniform1f(this.loc(dp, 'uKind'), kind);
 			gl.uniform1f(this.loc(dp, 'uMirror'), mirror);
@@ -981,25 +979,21 @@ export class DotsGL {
 		};
 		gl.useProgram(dp.p);
 		dots(4, 46000 * size, 0);
-		dots(7, 420 * size, 0);
-		if (pours) {
-			dots(0, 30000 * l.k, 1);
-		}
-		if (wired) dots(5, 5000 * l.k, 1);
-		dots(3, 30000 * l.k * Math.min(1, (l.pool[1] - l.pool[0]) / 1440), 0);
+		dots(6, 420 * size, 0);
+		if (pours) dots(0, 30000 * l.k, 1);
+		dots(3, 34000 * l.k * across, 0);
 		gl.useProgram(sp.p);
 		const top = Math.max(0, l.y[0] - 190 * l.k);
-		gl.uniform4f(this.loc(sp, 'uSheet'), 0, top, l.w, l.lift[2] + 10 * l.k - top);
+		gl.uniform4f(this.loc(sp, 'uSheet'), 0, top, l.w, l.water + 40 * l.k - top);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 		gl.useProgram(dp.p);
 		if (pours) {
 			dots(0, 11000 * l.k, 0);
 			dots(1, 700 * l.k, 0);
 			dots(2, 9000 * l.k, 0);
-			dots(8, 1500 * l.k, 0);
+			dots(5, 26000 * l.k * across, 0);
+			dots(7, 11000 * l.k, 0);
 		}
-		if (wired) dots(5, 900 * l.k, 0);
-		if (s.lift > 0) dots(6, 300 * l.k, 0);
 		gl.bindTexture(gl.TEXTURE_2D, null);
 		gl.bindVertexArray(null);
 	}

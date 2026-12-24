@@ -299,7 +299,7 @@ export class Points {
 				lens.f = go(lens.f, earth.lay.f);
 				lens.shift = [go(lens.shift[0], earth.lay.shift[0]), go(lens.shift[1], earth.lay.shift[1])];
 			}
-			const falls = p.falls && (p.falls.state = fallsAt(p.clock, this.head || v.kind === 'door')), roof = falls && roofAt(p.clock);
+			const falls = p.falls && (p.falls.state = fallsAt(p.falls.state, p.clock)), roof = falls && roofAt(p.clock);
 			const air = p.air && p.def.air && airAt(p.clock, v.kind, !!p.fine && v.kind !== 'door', p.def.air, p.plate, lens, v.rect.w, v.rect.h);
 			if (air) {
 				lens.cam = [lens.cam[0] + air.cam[0], lens.cam[1] + air.cam[1], lens.cam[2] + air.cam[2]];

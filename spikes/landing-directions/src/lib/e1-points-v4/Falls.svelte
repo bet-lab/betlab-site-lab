@@ -1,29 +1,38 @@
 <script lang="ts">
-	// What is written into the third place (engine/falls.ts): beside the water, what stands at each height of it, and on
-	// the lake how much of what the fuel could do is left where its water has come to. Boiler first, then heat pump.
+	// What is written into the third place (engine/falls.ts): beside the water, what stands at each height of it and how much
+	// is left there, and on the lake how much of what the gas gives is in the room. The same water is looked at as heat and
+	// then as usefulness, and all the numbers go with the look; once it has been told, the reader can go back and forth.
 	import { getSite } from './context.js';
 	import { say } from './copy.js';
-	import { mix, smooth } from './engine/ease.js';
+	import { smooth } from './engine/ease.js';
 	import type { Points } from './engine/engine.js';
-	import { BEAT, landings, layOf, LEFT, LEVEL, yOf } from './engine/falls.js';
+	import { BEAT, landings, layOf, LEVEL, partAt, tintOf, yOf } from './engine/falls.js';
 	import type { Kind } from './engine/places.js';
 	import type { Hush } from './engine/water.js';
 	import { boxOf, fade, onFaces, put } from './written.js';
 
 	const site = getSite();
 	const words = $derived(say.falls[site.lang]);
-	const names = ['head', 'gas', 'flame', 'loss', 'water', 'radiator', 'room', 'outside', 'power', 'lift'] as const;
+	const names = ['head', 'gas', 'flame', 'loss', 'water', 'radiator', 'room', 'outside'] as const;
 	type Name = (typeof names)[number];
+	const parts = ['gas', 'flame', 'water', 'radiator', 'room'] as const;
 
-	/** of a hundred parts of what the fuel could do, how many are there at each height; the room's as the reader comes to it */
-	const parts: Partial<Record<Name, number>> = { gas: 100, flame: LEFT.flame, water: LEFT.water, radiator: LEFT.radiator, outside: 0, power: 100 };
-
-	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>();
-	const at: Partial<Record<Name, HTMLElement>> = $state({});
-	let left = $state(100), room = $state(Math.round(LEFT.boiler)), pump = $state(false), step = $state(0), key = '';
-	const way = $derived(pump ? words.pump : words.boiler), all = $derived(pump || step === 3);
-	type Quiet = 'lift' | 'number' | 'lines' | 'water' | 'radiator' | 'room';
+	let box = $state<HTMLElement>(), tell = $state<HTMLElement>(), number = $state<HTMLElement>(), lines = $state<HTMLElement>(), ways = $state<HTMLElement>();
+	const at: Partial<Record<Name, HTMLElement>> = $state({}), kinds: HTMLElement[] = $state([]);
+	/** of a hundred parts, how many are there: at each height, and in the room as the look comes down to it */
+	const said: Partial<Record<Name, number>> = $state({ outside: 0 });
+	let left = $state(90), useful = $state(false), chosen = $state<0 | 1>(1), key = '';
+	let stage: Points | undefined;
+	/** (the state of the place is a new one in every frame: it is asked of the one that stands) */
+	function ask(way: 0 | 1) {
+		const s = stage?.told.falls;
+		if (s) s.asked = way;
+	}
+	const tint = $derived(tintOf(left));
+	type Quiet = 'number' | 'lines' | 'ways' | 'water' | 'radiator' | 'room' | 'outside';
 	const boxes: Partial<Record<Quiet, Hush['at']>> = {};
+	/** how far the look has come (0…1) where the words turn from heat to usefulness: as the number begins to fall */
+	const TURN = 0.11;
 	/** (on a short phone the lines under the number come down to where the flame is named) */
 	let under = false;
 	onFaces(() => (key = ''));
@@ -31,69 +40,67 @@
 	/** Puts everything where the water is on a view of this size; `a`: how far the place is there at all. Returns the
 	 *  boxes of what is written over the water, for the picture to go quiet there. */
 	export function show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind): Hush[] | undefined {
-		const s = eng?.told.falls;
+		const s = (stage = eng)?.told.falls, phone = kind === 'phone';
 		if (!box) return;
 		if (!s || a <= 0.02) {
 			fade(box, 0);
 			return;
 		}
 		fade(box, a);
-		const now = `${w} ${h} ${kind} ${site.lang} ${pump} ${step}`;
+		const now = `${w} ${h} ${kind} ${site.lang} ${useful}`;
 		if (now !== key) {
 			// (all in one column, for the numbers to stand over one another)
-			const l = layOf(w, h, kind), [x, half] = l.body, phone = kind === 'phone', far = x - half * (phone ? 2.3 : 2.8) - (phone ? 8 : 14);
-			const front = l.houses[0].at;
+			const l = layOf(w, h, kind), [x, half] = l.body, far = x - half * (phone ? 2.3 : 2.8) - (phone ? 8 : 14), front = l.houses[0].at;
 			box.style.setProperty('--right', `${Math.max(0, w - front[0] - front[2]).toFixed(1)}px`);
-			box.style.setProperty('--sky', `${(pump ? x - 8 : x - half * 1.9).toFixed(1)}px`);
-			put(at.head, far, yOf(l, pump ? LEVEL.power : LEVEL.gas));
-			put(at.gas, far, yOf(l, LEVEL.gas));
+			box.style.setProperty('--sky', `${(x - half * 1.9).toFixed(1)}px`);
+			box.style.setProperty('--far', `${far.toFixed(1)}px`);
+			// (on a phone the sky to the left of the top is the number's)
+			put(at.gas, phone ? x + half * 1.5 + 10 : far, yOf(l, LEVEL.gas));
+			put(at.head, far, yOf(l, LEVEL.gas));
 			put(at.flame, far, yOf(l, LEVEL.flame));
 			put(at.loss, far, (yOf(l, LEVEL.flame) + l.y[1]) / 2);
-			put(at.water, far, l.y[1]);
-			put(at.radiator, far, l.y[2]);
-			// (clear of the line of the pool's rim)
-			put(at.room, far, l.y[3] - 7 * l.k);
+			// (the lowest clear of the line of the pool's rim, and on a low window each clear of the one below it)
+			const room = l.y[3] - (phone ? 7 : 9), gap = phone ? 19 : 22, radiator = Math.min(l.y[2], room - gap);
+			put(at.water, far, Math.min(l.y[1], radiator - gap));
+			put(at.radiator, far, radiator);
+			put(at.room, far, room);
 			put(at.outside, far, l.water);
-			put(at.power, phone ? x + 16 : far, yOf(l, LEVEL.power));
-			put(at.lift, phone ? w - 20 : l.lift[0] + 0.35 * l.lift[1], l.lift[2] + 12 * l.k);
-			for (const [name, el] of Object.entries({ lift: at.lift, water: at.water, radiator: at.radiator, room: at.room, number, lines })) if (el) boxes[name as Quiet] = boxOf(el, box);
-			under = phone && !!boxes.lines && boxes.lines[1] + boxes.lines[3] > yOf(l, LEVEL.flame) - 16;
+			for (const [name, el] of Object.entries({ water: at.water, radiator: at.radiator, room: at.room, outside: at.outside, number, lines, ways })) if (el) boxes[name as Quiet] = boxOf(el, box);
+			under = phone && !!boxes.ways && boxes.ways[1] + boxes.ways[3] > yOf(l, LEVEL.flame) - 16;
 			key = now;
 		}
-		const t = s.clock, dry = s.on[1], wire = s.wire;
-		const count = Math.round(s.left);
+		const t = s.clock, count = Math.round(s.left), second = s.look > TURN, way = s.asked ?? 1;
 		if (left !== count) left = count;
-		// (the room's own turns with its pool, once the electricity has come down to it)
-		const held = Math.round(mix(LEFT.boiler, LEFT.pump, smooth(0, 0.8, t - wire - (landings.pump - BEAT.wire))));
-		if (room !== held) room = held;
-		const second = t > wire;
-		if (pump !== second) pump = second;
-		const come = t < landings.water ? 0 : t < landings.radiator ? 1 : t < landings.room ? 2 : 3;
-		if (step !== come) step = come;
-		// (each name as the head of the water passes it; what is not true of the second way goes with the fire)
-		const gone = 1 - smooth(dry, dry + 0.7, t), here = (from: number) => smooth(from - 0.1, from + 0.35, t);
-		fade(at.head, Math.max(here(BEAT.pour + 0.2) * gone, here(wire + 0.1)));
-		fade(at.gas, here(BEAT.pour) * gone);
-		fade(at.flame, under ? 0 : here(BEAT.pour + 0.75) * gone);
-		fade(at.loss, here(landings.water + 0.2) * gone);
-		fade(at.water, here(landings.water) * gone);
-		fade(at.radiator, here(landings.radiator) * gone);
+		if (useful !== second) useful = second;
+		if (chosen !== way) chosen = way;
+		for (const name of parts) {
+			const n = Math.round(partAt(LEVEL[name], s));
+			if (said[name] !== n) said[name] = n;
+		}
+		// (each name as the head of the water passes it, and what is lost as the look does)
+		const here = (from: number) => smooth(from - 0.1, from + 0.35, t), turned = smooth(TURN - 0.05, TURN + 0.05, s.look);
+		fade(at.head, here(BEAT.pour + 0.2) * Math.abs(1 - 2 * turned));
+		fade(at.gas, here(BEAT.pour));
+		fade(at.flame, under ? 0 : here(BEAT.pour + 0.75));
+		fade(at.loss, 1 - smooth(LEVEL.water + 2, LEVEL.water + 24, s.front));
+		fade(at.water, here(landings.water));
+		fade(at.radiator, here(landings.radiator));
 		fade(at.room, here(landings.room));
-		fade(at.outside, here(landings.room + 0.5));
-		fade(at.power, here(wire + 0.1));
-		fade(at.lift, here(landings.pump + 0.2));
-		const told = smooth(BEAT.pour, BEAT.pour + 0.4, t) * (1 - smooth(dry + 0.1, dry + 0.6, t)) + smooth(landings.pump - 0.35, landings.pump + 0.1, t);
-		fade(tell, told);
+		const nothing = fade(at.outside, 1 - smooth(LEVEL.room - 1, LEVEL.radiator, s.front));
+		const counts = fade(tell, here(landings.water + 0.1)), choice = fade(ways, smooth(BEAT.known, BEAT.known + 0.5, t));
+		fade(kinds[0], 1 - smooth(0, 0.5, turned));
+		fade(kinds[1], smooth(0.5, 1, turned));
 		// (on a phone it stands in the sky beside the fall)
-		const over = kind === 'phone' ? 0 : told, spray = kind === 'phone' ? 0.8 : 0.6;
+		const over = phone ? 0 : counts, spray = 0.55;
 		const quiet: [Quiet, number, number][] = [
 			['number', over, 40],
 			['lines', over, 48],
-			['lift', 0.7 * here(landings.pump + 0.2), 30],
+			['ways', over * choice, 34],
 			// (the spray and the pool shine behind the lowest names)
-			['water', spray * here(landings.water) * gone, 16],
-			['radiator', spray * here(landings.radiator) * gone, 14],
-			['room', spray * here(landings.room), 18]
+			['water', 0.4 * here(landings.water), 26],
+			['radiator', spray * here(landings.radiator), 18],
+			['room', (phone ? 0.85 : 0.7) * here(landings.room), 18],
+			['outside', 0.5 * nothing, 14]
 		];
 		return quiet.flatMap(([name, k, soft]) => (k > 0.02 && boxes[name]?.[2] ? [{ at: boxes[name], a: k * a, soft }] : []));
 	}
@@ -101,17 +108,22 @@
 
 <div class="written" bind:this={box}>
 	{#each names as name (name)}
-		{@const part = name === 'room' ? room : parts[name]}
-		<p class="at {name}" bind:this={at[name]}><span>{#if name === 'lift'}<em>{words.lift}</em><em class="brief">{words.brief}</em>{:else}{words[name]}{/if}{#if part !== undefined}<b>{Math.round(part)}</b>{/if}</span></p>
+		{@const part = said[name]}
+		<p class="at {name}" bind:this={at[name]}><span>{name === 'head' ? words.head[useful ? 1 : 0] : words[name]}{#if part !== undefined}{@const { ink, glow } = tintOf(part)}<b style:color={ink} style:--glow={glow}>{part}</b>{/if}</span></p>
 	{/each}
-	<p class="tell" style:--tint="#ff8d7c" bind:this={tell}>
+	<div class="tell" style:--tint={tint.ink} style:--glow={tint.glow} bind:this={tell}>
 		<strong bind:this={number}>{words.count[0]}<b>{left}</b>{words.count[1]}</strong>
-		<span bind:this={lines}>
-			<span>{way.of}</span>
-			<span>{way.left[Math.min(step, way.left.length - 1)]}{#if all}<i>{words.and}</i>{/if}</span>
-			<span class="aside" class:yet={!all}>{way.aside}</span>
-		</span>
-	</p>
+		<div class="lines" bind:this={lines}>
+			{#each words.lines as kind, i (i)}
+				<p bind:this={kinds[i]}>{#each kind as line (line)}<span>{line}</span>{/each}</p>
+			{/each}
+		</div>
+		<div class="ways" role="group" aria-label={words.look} bind:this={ways}>
+			{#each words.ways as way, i (i)}
+				<button type="button" aria-pressed={chosen === i} onclick={() => ask(i ? 1 : 0)}><span class="name">{way}</span></button>
+			{/each}
+		</div>
+	</div>
 </div>
 
 <style>
@@ -119,86 +131,109 @@
 	.at span {
 		transform: translate(-100%, -50%);
 	}
-	/* (what is left at that height) */
+	/* (what is left at that height, in the colour the water has there) */
 	.at b {
 		display: inline-block;
 		width: 2.2em;
-		color: #ff8d7c;
 		font-size: 1.25em;
 		font-weight: 500;
 		text-align: right;
+		text-shadow:
+			0 0 3px rgb(var(--bg-rgb) / 0.8),
+			0 0 14px var(--glow);
 	}
-	.at em {
-		font-style: normal;
-	}
-	/* (what the numbers count stands over them, in their colour) */
+	/* (what the numbers count stands over them) */
 	.head span {
 		margin-top: -2em;
-		color: #ff8d7c;
+		color: rgb(235 230 220 / 0.92);
 	}
 	.loss span {
 		white-space: pre-line;
 		text-align: right;
 		color: rgb(235 230 220 / 0.92);
 	}
-	.brief {
-		display: none;
+	/* the number, and to the left of it the two ways to look; the room of the longer number is kept free */
+	.tell {
+		display: grid;
+		grid-template-columns: auto auto;
+		justify-content: end;
+		align-items: baseline;
+		column-gap: clamp(16px, 1.8vw, 28px);
 	}
-	:global(.track.phone) .lift em {
-		display: none;
+	.tell strong {
+		grid-area: 1 / 2;
+		min-width: 2.25em;
 	}
-	:global(.track.phone) .lift .brief {
-		display: inline;
+	.tell b {
+		text-shadow:
+			0 0 3px rgb(var(--bg-rgb) / 0.8),
+			0 0 0.5em var(--glow);
 	}
-	.lift span {
-		white-space: pre-line;
-		text-align: center;
-		transform: translate(-50%, 0);
+	.lines {
+		display: grid;
+		grid-area: 2 / 1 / 3 / 3;
 	}
-	.tell i {
-		font-style: normal;
+	.lines p {
+		grid-area: 1 / 1;
+		margin: 0;
 	}
-	.tell .aside {
-		transition: opacity 0.5s 0.25s;
+	.ways {
+		display: flex;
+		grid-area: 1 / 1;
+		align-self: center;
+		gap: clamp(10px, 1.2vw, 20px);
 	}
-	/* (its line is kept free until the heat has arrived) */
-	.tell .yet {
-		opacity: 0;
-		transition: none;
+	.ways button {
+		min-width: 44px;
+		min-height: 44px;
+		pointer-events: auto;
+		color: rgb(235 230 220 / 0.68);
+		text-shadow: inherit;
+		transition: color 0.2s;
 	}
-	/* (two lines where there is a building's width only) */
-	@media (max-width: 1000px) {
-		.tell .aside {
-			max-width: 17em;
-			margin-left: auto;
-			text-wrap: balance;
+	.ways button[aria-pressed='true'] {
+		color: var(--on-pic);
+	}
+	@media (hover: hover) {
+		.ways button:hover {
+			color: var(--on-pic);
 		}
 	}
+	/* (the chosen one stands over a line of dots, as every choice of the site does: Choices.svelte) */
+	.ways .name {
+		display: inline-block;
+		position: relative;
+		font-weight: 500;
+		white-space: nowrap;
+	}
+	.name::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: -5px;
+		height: 2px;
+		background: radial-gradient(circle at 1px 1px, currentColor 0.95px, transparent 1.15px) 0 0 / 5px 2px repeat-x;
+		clip-path: inset(0 100% 0 0);
+		transition: clip-path 0.36s var(--ease);
+	}
+	button[aria-pressed='true'] .name::after {
+		clip-path: inset(0);
+	}
 	:global(.track.phone) .tell {
+		display: block;
 		max-width: calc(var(--sky) - var(--pad) - 6px);
 	}
-	:global(.track.phone) .tell strong:lang(en) {
-		font-size: min(42px, 11vw);
-	}
-	:global(.track.phone) .tell span {
+	:global(.track.phone) .lines span {
 		text-wrap: balance;
 	}
-	/* (one sentence there, broken where its few words fall evenly, on lines as high as the others') */
-	:global(.track.phone) .tell:lang(en) {
-		font-size: 15px;
-		line-height: 1.38;
-		text-wrap: balance;
+	:global(.track.phone) .ways {
+		gap: 12px;
 	}
-	:global(.track.phone) .tell span:not(.aside):lang(en) {
-		display: inline;
-	}
-	:global(.track.phone) .tell span:not(.aside):lang(en)::after {
-		content: ' ';
+	:global(.track.phone) .ways button {
+		text-align: left;
 	}
 	:global(.track.phone) .head,
-	:global(.track.phone) .loss,
-	:global(.track.phone) .gas,
-	:global(.track.phone) .radiator,
 	:global(.track.phone) .outside {
 		display: none;
 	}
@@ -207,14 +242,20 @@
 		margin-left: 8px;
 		font-size: 18px;
 	}
-	:global(.track.phone) .power b {
-		width: auto;
-	}
 	/* (the sky to the left of it is the number's) */
-	:global(.track.phone) .power span {
+	:global(.track.phone) .gas span {
+		display: flex;
+		flex-direction: column-reverse;
 		transform: translate(0, -50%);
 	}
-	:global(.track.phone) .lift span {
-		transform: translate(-100%, 0);
+	:global(.track.phone) .gas b {
+		width: auto;
+		margin: 0;
+		text-align: left;
+	}
+	:global(.track.phone) .loss span {
+		max-width: calc(var(--far) - var(--pad));
+		white-space: normal;
+		text-wrap: balance;
 	}
 </style>

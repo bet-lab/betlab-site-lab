@@ -23,8 +23,8 @@ export const say = {
 			ko: '비에 젖은 광장에 선 밤의 건물들. 창의 빛이 머리 위 신경망으로 올라가고, 그 아래로 내일이 푸른빛의 스카이라인으로 섭니다. 탑 하나가 한 시간이고, 높이는 그 시간에 건물들이 쓸 전력입니다. 저녁이 유난히 높지만, 맨 위 층들은 전기차를 충전할 수 있는 밤과 온수를 데우는 한낮으로 날아갑니다. 이어 해가 도시를 건너가면 푸른 탑이 호박색 창이 켜진 실제 건물로 바뀝니다. 저녁 피크는 그대로 두었을 때보다 38% 낮습니다.'
 		},
 		exergy: {
-			en: 'Fire pours out of the night sky as a waterfall. From 1,900 °C it drops in one great fall to water at 70 °C, then over two low steps to a radiator at 45 °C and a room at 21 °C, and its red fades to ash on the way. At the foot of the buildings it lies as a wide, lukewarm pool, and their windows warm up. Nine tenths of the heat have arrived, but of what the gas could do only 6 parts in 100 are left. Then the fire runs dry. One thin thread of electricity falls from the same height, three threads of cold water from outside fall upward into the pool, and it stays as full as before, with 29 parts in 100 left.',
-			ko: '밤하늘에서 불이 폭포로 쏟아집니다. 1,900 °C의 불꽃이 70 °C의 물까지 한 번에 크게 떨어지고, 낮은 단 둘을 더 넘어 45 °C의 방열기와 21 °C의 방에 이르는 동안 붉은빛이 잿빛으로 바랩니다. 물은 건물들 발치에 넓고 미지근한 못으로 고이고, 창이 따뜻해집니다. 열은 열에 아홉이 도착했지만, 가스가 할 수 있던 일은 100 가운데 6만 남았습니다. 이어 불이 마르고, 같은 높이에서 전기 한 가닥이 가늘게 떨어집니다. 바깥의 찬 물 세 가닥이 거꾸로 떨어져 못으로 오르고, 못은 그대로 가득합니다. 이번에는 100 가운데 29가 남습니다.'
+			en: 'Fire pours out of the night sky as a waterfall. From 1,900 °C it drops in one great fall to water at 70 °C, then goes over two low steps, a radiator at 45 °C and a room at 21 °C, and lies at the foot of the buildings as a wide pool that lights their windows. Seen as heat, all of it glows alike: nine tenths have arrived. Then the same water is seen as what it can still do. It goes on falling, but the light drains out of it from the top down: white heat at the gas, scarlet at the flame, a dull brick red below the boiler, where most of it is destroyed, and grey ash in the pool and behind the windows. Of 100 parts of usefulness only 6 are left in the room.',
+			ko: '밤하늘에서 불이 폭포로 쏟아집니다. 1,900 °C의 불꽃이 70 °C의 물까지 한 번에 크게 떨어지고, 낮은 단 둘, 45 °C의 방열기와 21 °C의 방을 넘어 건물들 발치에 넓은 못으로 고여 창을 밝힙니다. 열로 보면 어디나 똑같이 타오릅니다. 열에 아홉이 도착했습니다. 이어 같은 물을 아직 할 수 있는 일로 봅니다. 물은 그대로 떨어지는데 빛이 위에서부터 빠집니다. 가스에서는 백열, 불꽃에서는 선홍, 대부분이 파괴되는 보일러 아래에서는 빛을 잃은 벽돌빛, 못과 창에서는 잿빛입니다. 쓸모 100 가운데 방에 남은 것은 6입니다.'
 		},
 		renewable: {
 			en: 'Four houses round a lawn, and the ground under it open to the eye. All summer the sun rains gold on their roofs. Its warmth runs from the foot of every house into one bundle of deep boreholes, and in the dark a second sun grows right under the first, until in September the ground there is at 59 °C. Then the sun in the sky sinks and pales, and it snows. The light climbs back up the same boreholes, and the windows of all four houses turn warm, floor by floor. In January the sun in the ground has drawn in, but at 45 °C it still glows.',
@@ -61,8 +61,8 @@ export const say = {
 			shut: '창을 닫아 두면 다섯 시간입니다'
 		}
 	},
-	/** what is written into the third place: what stands at each height of the water, and how much of what the fuel could
-	 *  do is left in the room (two lines, and one more on a wide window) */
+	/** what is written into the third place: what stands at each height of the water, and how much of what the gas gives
+	 *  is in the room, as heat and as usefulness */
 	falls: {
 		en: {
 			gas: 'natural gas',
@@ -71,17 +71,20 @@ export const say = {
 			radiator: 'radiator, 45\u00a0°C',
 			room: 'the room, 21\u00a0°C',
 			outside: 'outside, 0\u00a0°C',
-			power: 'electricity',
-			/** (over the numbers beside the water, and where they fall the most) */
-			head: 'usefulness left',
+			/** (over the numbers beside the water: as heat, as usefulness; and where they fall the most) */
+			head: ['heat left', 'usefulness left'],
 			loss: 'most of it is destroyed\nin the boiler',
-			lift: 'three quarters of the heat\ncomes from outside',
-			brief: 'heat from outside',
 			count: ['', '%'],
-			and: ',',
-			// (what is left of it on the way, in the hot water, in the radiator, in the room)
-			boiler: { of: 'of the gas’s usefulness', left: ['is left on the way down', 'is left in the hot water', 'is left in the radiator', 'is left in the warm room'], aside: 'though 90% of its heat is there' },
-			pump: { of: 'of the electricity’s usefulness', left: ['is left with a heat pump'], aside: 'against 6% with the gas boiler' }
+			/** what the large number counts: as heat, as usefulness */
+			lines: [
+				['of the gas’s heat', 'reaches the room'],
+				['of its usefulness', 'is left there']
+			],
+			/** (where the picture stands still, under it) */
+			still: ['of the gas’s usefulness', 'is left in the warm room,', 'though 90% of its heat is there'],
+			/** the two ways to look at it */
+			look: 'See the water as',
+			ways: ['heat', 'usefulness']
 		},
 		ko: {
 			gas: '도시가스',
@@ -90,15 +93,16 @@ export const say = {
 			radiator: '방열기 45\u00a0°C',
 			room: '방 21\u00a0°C',
 			outside: '바깥 0\u00a0°C',
-			power: '전기',
-			head: '남은 쓸모',
+			head: ['남은 열', '남은 쓸모'],
 			loss: '대부분이 보일러에서\n파괴됩니다',
-			lift: '열의 4분의 3은\n바깥에서 옵니다',
-			brief: '바깥에서 온 열',
 			count: ['', '%'],
-			and: '',
-			boiler: { of: '가스의 쓸모 가운데', left: ['내려오는 동안 남은 몫입니다', '온수에 남은 몫입니다', '방열기에 남은 몫입니다', '따뜻한 방에 남은 몫입니다'], aside: '열은 90%\u2060가 도착했습니다' },
-			pump: { of: '전기의 쓸모 가운데', left: ['히트펌프로 덥힌 방에 남는 몫입니다'], aside: '가스보일러로는 6%\u2060입니다' }
+			lines: [
+				['가스의 열 가운데', '방에 도착한 몫입니다'],
+				['가스의 쓸모 가운데', '방에 남은 몫입니다']
+			],
+			still: ['가스의 쓸모 가운데', '따뜻한 방에 남은 몫입니다', '열은 90%\u2060가 도착했습니다'],
+			look: '물을 보는 눈',
+			ways: ['열', '쓸모']
 		}
 	},
 	/** what is written into the first place: tonight, the nights that may come, and the hour the heating comes on */

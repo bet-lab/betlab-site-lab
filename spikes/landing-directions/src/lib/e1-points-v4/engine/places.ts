@@ -175,8 +175,8 @@ export const places: Place[] = [
 	{
 		id: 'exergy',
 		plate: { file: 's3', aspect: 16 / 9, horizon: 0.585, rows: 540 },
-		fill: 10.8,
-		moment: 5.2,
+		fill: 9.4,
+		moment: 10,
 		dim: [0, 0, 0],
 		far: [5.5, 0.34, 0.13],
 		// 1 the roof and all that stands on it, 2 the city beyond, 3 what the building of the falls stands before
