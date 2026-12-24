@@ -6,7 +6,7 @@ import { elementNamed, sceneNamed, type Named } from './named.js';
 import { beginsAt, lengthOf, scenesOf } from '../compare/scenes.js';
 import { isRouted } from './data.js';
 import { dayKo, familiesOf, studyName } from './families.js';
-import { elementById, handleForId, project, type BoardEl } from './studies.js';
+import { elementById, project, type BoardEl } from './studies.js';
 
 const REPO = 'https://github.com/bet-lab/betlab-site-lab';
 /** The records of what a study's pictures are, by its address ("sites/betlab/e1-points"): not every study has one beside them. */
@@ -68,7 +68,7 @@ export function studyMarkdown(slug: string): string {
 	const listed = scenesOf(slug);
 	for (const [i, s] of listed.entries()) {
 		const el = elementById.get(s.id);
-		const from = el && el.study !== slug ? `앞선 시안의 ${handleForId(el.id)}에서 이어받은 장면이다. ` : '';
+		const from = el && el.study !== slug ? `앞선 시안의 ${el.handle}에서 이어받은 장면이다. ` : '';
 		scene(sceneNamed(slug, s), `${i + 1}번째 · ${beginsAt(slug, s).toFixed(2)}부터 · 자리 ${down(s.at * lengthOf(slug))}`, el, el && from + el.what);
 	}
 	// An element through many scenes, or one that has no stretch of the page to itself, is none of them.

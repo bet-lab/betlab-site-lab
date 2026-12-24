@@ -42,14 +42,6 @@ export function targetGone(id: string): boolean {
 	return id.includes(':') ? !elementById.has(id) : !studyBySlug.has(id.split('@')[0]);
 }
 
-/** "S1v3-2" for an element id, the study label for a study id, the id itself otherwise. */
-export function handleForId(id: string): string {
-	const e = elementById.get(id);
-	if (e) return e.handle;
-	const s = studyBySlug.get(id);
-	return s ? s.label.replace(/\s+/g, '') : id;
-}
-
 /** The project's folder (/<kind>/<project>/) seen from its board. */
 export const ROOT = '../';
 /** `root` is the project root relative to the page ('../' on a board one route below it). */

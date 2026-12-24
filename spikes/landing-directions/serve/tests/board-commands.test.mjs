@@ -47,7 +47,8 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	await post(base, { op: 'item', id: plain.slug, patch: { bucket: 'element' } }, HANA);
 	await post(base, { op: 'item', id: plain.slug, patch: { like: -1, reasons: ['과함', '산만함'] } }, as('Duri'));
 	await post(base, { op: 'item', id: 'ref-somewhere', patch: { bucket: 'drop' } });
-	await post(base, { op: 'request.add', targets: [plain.slug], text: '시험 요청' });
+	const piece = data.boardElements.find((e) => e.study === kept);
+	await post(base, { op: 'request.add', targets: [plain.slug, piece.id, `${kept}@5.65`, `${kept}@m6`, 'taste:site/hero'], text: '시험 요청' });
 
 	const [json, text] = await Promise.all([
 		script('scripts/board/read.mjs', ['betlab', '--json', '--server', `${base}/`]),
@@ -81,7 +82,8 @@ test('board:read는 대화로 받은 판정을 저장값에 겹쳐 읽고, 누�
 	assert.ok(text.stdout.includes(`- **${label(kept)}** ${saidOf(project, kept)} [대화에서 · ${dayOf(seed[kept].t)}] — 좋아요${again}(임팩트 [Hana · ${day(kept, 'reasons')}])\n`));
 	assert.ok(text.stdout.includes(`- **${label(moved)}** ${saidOf(project, moved)} [대화에서 · ${day(moved, 'bucket')}] — 메모: 시험 메모`));
 	assert.ok(text.stdout.includes(`- **${label(plain.slug)}** ${saidOf(project, plain.slug)} [Hana · ${day(plain.slug, 'bucket')}] — 싫어요 [Duri · ${day(plain.slug, 'like')}] (과함, 산만함)\n`));
-	assert.ok(text.stdout.includes(`- [대기] r7 (${label(plain.slug)}): 시험 요청`));
+	// What a request holds is called what the board calls it: a study, an element, a place of a page, one of its phone page, a style canvas.
+	assert.ok(text.stdout.includes(`- [대기] r7 (${label(plain.slug)}, ${piece.handle}, ${label(kept)}@5.65, ${label(kept)}@m6.00, 스타일 site/hero): 시험 요청\n`));
 });
 
 test('board:read는 읽지 못하면 까닭을 말하고 실패로 끝난다', async (t) => {

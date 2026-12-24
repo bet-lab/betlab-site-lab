@@ -1,8 +1,9 @@
 // The board as Markdown a person (or the assistant in chat) can read: buckets with handles,
 // whoever decided and when, notes, requests and the taste verdicts.
 import { saidOf } from './families.js';
+import { targetLabel } from './flow.js';
 import { byline, once } from './hands.js';
-import { boardElements, handleForId, project, studies } from './studies.js';
+import { boardElements, project, studies } from './studies.js';
 import { bucketKo, buckets, requestKo, unsortedKo, type BoardState, type Hand, type Hands, type ItemState } from './types.js';
 import { localStamp } from './when.js';
 
@@ -73,7 +74,7 @@ export function boardMarkdown(state: BoardState, item: (id: string) => ItemState
 	out.push('## 요청', '');
 	if (state.requests.length === 0) out.push('(없음)');
 	for (const r of state.requests) {
-		const targets = r.targets.map(handleForId).join(', ');
+		const targets = r.targets.map(targetLabel).join(', ');
 		out.push(`- [${requestKo[r.status]}] ${r.id}${targets ? ` (${targets})` : ''}: ${oneLine(r.text)}`);
 		if (r.reply?.trim()) out.push(`  - 답: ${oneLine(r.reply)}`);
 	}
