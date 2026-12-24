@@ -2,7 +2,7 @@
 // there, what was not saved, whose text would be written over, and nothing counted before the board has been read.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, keptTab, sleep, until } from './lib.mjs';
+import { BOARD, harness, keptTab, sleep, TOGETHER, until } from './lib.mjs';
 
 const API = '**/sites/betlab/api/board';
 const REFS = '/sites/betlab/refs/';
@@ -83,7 +83,7 @@ export function savingTests(engine) {
 	const h = harness(engine);
 	const it = (name, run, options) => test(name, { timeout: 40_000 }, h.with(run, options));
 
-	describe(`${engine}: 저장과 알림`, { concurrency: 3 }, () => {
+	describe(`${engine}: 저장과 알림`, { concurrency: TOGETHER }, () => {
 		before(h.open);
 		after(h.close);
 

@@ -2,7 +2,7 @@
 // names, Back closes what was opened last, and the keyboard has a way out.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, hide, keptTab, sleep, turn, until } from './lib.mjs';
+import { BOARD, harness, hide, keptTab, sleep, TOGETHER, turn, until } from './lib.mjs';
 
 const API = '**/sites/betlab/api/board';
 const query = (page) => page.evaluate(() => decodeURIComponent(location.search));
@@ -78,7 +78,7 @@ export function boardTests(engine) {
 	const h = harness(engine);
 	const it = (name, run, options) => test(name, { timeout: 40_000 }, h.with(run, options));
 
-	describe(engine, { concurrency: 3 }, () => {
+	describe(engine, { concurrency: TOGETHER }, () => {
 		before(h.open);
 		after(h.close);
 

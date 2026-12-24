@@ -2,7 +2,7 @@
 // that opens it, a grid that stays where it is under the hand, and a key held down that counts once.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { BOARD, harness, sleep, STILL, timedPresses, until } from './lib.mjs';
+import { BOARD, harness, sleep, STILL, timedPresses, TOGETHER, until } from './lib.mjs';
 
 const REFS = '/sites/betlab/refs/';
 const API = '**/sites/betlab/api/board';
@@ -102,7 +102,7 @@ export function lookTests(engine) {
 	const h = harness(engine);
 	const it = (name, run, options) => test(name, { timeout: 40_000 }, h.with(run, options));
 
-	describe(`${engine}: 찾기 · 복사 · 자리`, { concurrency: 3 }, () => {
+	describe(`${engine}: 찾기 · 복사 · 자리`, { concurrency: TOGETHER }, () => {
 		before(h.open);
 		after(h.close);
 

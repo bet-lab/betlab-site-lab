@@ -2,7 +2,7 @@
 // panel beside it, the keys that judge it, and versions played side by side.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { harness, sleep, timedPresses, until } from './lib.mjs';
+import { harness, sleep, timedPresses, TOGETHER, until } from './lib.mjs';
 
 const at = (page, name) => page.evaluate((name) => new URLSearchParams(location.search).get(name), name);
 /** The study in the panel. */
@@ -78,7 +78,7 @@ export function studiesTests(engine) {
 	const h = harness(engine);
 	const it = (name, run, options) => test(name, { timeout: 40_000 }, h.with(run, options));
 
-	describe(`${engine}: 시안 · 비교`, { concurrency: 3 }, () => {
+	describe(`${engine}: 시안 · 비교`, { concurrency: TOGETHER }, () => {
 		before(h.open);
 		after(h.close);
 
