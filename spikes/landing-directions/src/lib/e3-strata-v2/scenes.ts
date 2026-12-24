@@ -150,6 +150,8 @@ export type Painter = {
 	frame(t: number, dt: number, tell?: number): void;
 	/** what the story is told with is not in yet: one that goes with the scroll waits at its beginning, and then catches up */
 	readonly waits?: boolean;
+	/** told by itself, on an area's page, it stays where it has come to: what comes next in it is not in yet */
+	readonly stays?: boolean;
 	/** s for each window height of it, where such a story tells itself, on an area's page (Stage's own, if it has none) */
 	readonly pace?: number;
 	/** a still composition, for readers who ask for less motion */

@@ -2,6 +2,7 @@
 // readers who cannot see it, and the few lines of the landing. Written for this site; the notes
 // (notes/e3-strata-v2.md) list them.
 import type { Lang, Text } from '#lib/site/topics.js';
+import type { By } from './context.js';
 import { TRIAL_LETTERS, type SceneId, type Trial } from './scenes.js';
 
 const sceneLabel: Record<SceneId, Text> = {
@@ -156,8 +157,35 @@ const trialLabel: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
 	exergy: EXERGY,
 	env: ENV
 };
+/** The same, where the story goes with the reader's scroll (scenes.ts `tells`): told once, to its end, and not round and round.
+ *  (Those that are told alike either way have none.) */
+const once: Partial<Record<SceneId, Partial<Record<Trial, Text>>>> = {
+	prob: {
+		a: {
+			en: 'Two white houses in a field on a clear day. As a forecast looks further ahead, day by day up to five, the picture divides into upright strips, one for each run of the forecast, and every strip turns to the weather its run brings: clear, cloudy, rain or snow. The strips slide together by weather, and the four stand side by side, each as wide as it is likely, with its name and chance written in its sky. Then the day comes nearer and the widths shift. Once rain or snow is as likely as not, wooden shutters close over the windows of the houses. On the day before, snow has about six tenths of the picture, and the other three still stand beside it.',
+			ko: '맑은 날, 들판에 선 흰 집 두 채. 예보가 하루씩 닷새 뒤까지 멀어지면서 화면이 예보의 계산 수만큼 세로 조각으로 나뉘고, 조각마다 제 계산이 내놓은 날씨로 바뀝니다. 맑은 하늘, 구름, 비, 눈입니다. 조각들은 같은 날씨끼리 모여, 네 날씨가 저마다 일어날 확률만큼 폭을 차지하고 나란히 섭니다. 그 하늘에 이름과 확률이 적힙니다. 이어서 그날이 가까워지며 폭이 바뀝니다. 비나 눈이 올 확률이 절반에 이르면 두 집의 창에 나무 덧문이 닫힙니다. 하루 전에는 눈이 화면의 열에 여섯쯤을 차지하고, 나머지 셋도 아직 곁에 남아 있습니다.'
+		}
+	},
+	ai: {
+		s2: {
+			en: 'Two buildings across an empty paved square on an overcast day: an old limestone building on the left, a new white one on the right. In the old building a day passes: its windows light up from the left, the lower floors first, go out from the top right, and a few rooms stay lit late. Then slab after slab of the paving at its foot brightens, as if in sunlight, and the brightness goes from slab to slab across the square to the new building, whose windows have been dark. A day passes in both at once: the new building’s windows light up as fully as the old one’s and in the same habit, from the left, the lower floors first, and go out from the top right. In the evening the same few rooms are lit in each.',
+			ko: '흐린 날, 빈 광장을 사이에 둔 두 건물. 왼쪽은 오래된 석회암 건물, 오른쪽은 새 흰 건물입니다. 오래된 건물에서 하루가 지납니다. 창은 왼쪽 아래층부터 켜지고 오른쪽 위층부터 꺼지며, 방 몇 개는 늦게까지 켜져 있습니다. 이어서 건물 발치의 바닥 판석이 한 장씩 볕이 든 듯 밝아지고, 그 밝음이 판석에서 판석으로 광장을 건너 창이 어둡던 새 건물에 닿습니다. 그러면 두 건물에 하루가 함께 지나갑니다. 새 건물의 창이 오래된 건물만큼 환하게, 같은 버릇대로 왼쪽 아래층부터 켜지고 오른쪽 위층부터 꺼집니다. 저녁에는 두 곳 모두 같은 자리의 방 몇 개가 켜져 있습니다.'
+		},
+		t2: {
+			en: 'A long, low limestone building at the far edge of a still reflecting pool, seen square on from just above the water. The building’s windows are dark, but in its reflection, its digital twin, lights come on in half of the rooms, pale, in one arrangement after another, as many windows each time, and under it stands the heat each would take: scattered over the building, 263 kWh; its two lower floors, 205; one end of it, all its floors, 188. That one is kept. Its light turns warm, floor after floor up to the water line, and goes on at the same pace up the real building, in the same rooms, where the heat measured counts up to 193 kWh, close to the forecast.',
+			ko: '잔잔한 반사 연못 끝에 선 길고 낮은 석회석 건물을 물 바로 위에서 정면으로 본 모습. 건물의 창은 어두운데, 물에 비친 건물, 곧 디지털 트윈에 먼저 불이 들어옵니다. 절반의 방에 옅은 빛이 켜지며 배치를 하나씩 시험합니다. 켜지는 창의 수는 배치마다 같고, 그 아래에 배치마다 들 난방열이 적힙니다. 건물 곳곳에 흩으면 263kWh, 아래 두 층에 모으면 205kWh, 한쪽 끝의 모든 층에 모으면 188kWh입니다. 가장 적게 드는 이 배치가 남습니다. 그 빛이 층층이 수면까지 따뜻하게 바뀌고, 같은 걸음으로 실제 건물의 같은 방들을 1층부터 밝히며 올라갑니다. 실제로 잰 난방열은 193kWh까지 올라가 예측과 가깝습니다.'
+		}
+	},
+	env: {
+		a: {
+			en: 'A street between two mid-rise buildings, with the wind drawn as fine threads of smoke across the sky. At first it blows across the street: the threads pass over the roofs side by side, and the air between the buildings stays, warm, turning slowly on itself. Then the wind turns to blow along the street. The threads bend one after another, until the whole sky runs to the far end of the street, and the warm air is pushed out. What it feels like in the street goes from 30° to 27°.',
+			ko: '중층 건물 사이의 길. 하늘에 바람이 가는 연기 실로 그려집니다. 처음에는 바람이 길을 가로질러 붑니다. 실은 나란히 지붕 위를 지나고, 건물 사이의 공기는 따뜻한 채로 남아 천천히 맴돕니다. 이어서 바람이 길을 따라 부는 쪽으로 돕니다. 실이 차례로 휘어 온 하늘이 길 끝으로 달리고, 따뜻한 공기는 길 밖으로 밀려 나갑니다. 길의 체감 온도가 30°에서 27°로 내려갑니다.'
+		}
+	}
+};
+
 /** what a scene shows as it is drawn, wherever it stands: a trial version its own way */
-export const labelOf = (id: SceneId, trial: Trial = ''): Text => trialLabel[id]?.[trial] ?? sceneLabel[id];
+export const labelOf = (id: SceneId, trial: Trial = '', by: By = ''): Text => (by && once[id]?.[trial]) || (trialLabel[id]?.[trial] ?? sceneLabel[id]);
 
 export const e3 = {
 	moreOn: { en: 'More on this area', ko: '이 분야 더 보기' },

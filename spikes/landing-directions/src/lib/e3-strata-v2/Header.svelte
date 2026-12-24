@@ -316,7 +316,8 @@
 		{#if l === lang}
 			<b aria-current="true">{l.toUpperCase()}</b>
 		{:else}
-			<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
+			<!-- (the same page in other words: the reader stays where they are in it) -->
+			<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} data-sveltekit-reset="false" aria-label={l === 'ko' ? 'KO, 한국어' : 'EN, English'}
 				>{l.toUpperCase()}</a
 			>
 		{/if}

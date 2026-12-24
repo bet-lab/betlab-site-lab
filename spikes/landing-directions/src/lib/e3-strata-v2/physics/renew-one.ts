@@ -1519,6 +1519,9 @@ export const makeRenewOne: MakePainter = ({ front: ctx, frame, lang: first }) =>
 		get waits() {
 			return !opens();
 		},
+		get stays() {
+			return told !== undefined && told >= READ && !turns();
+		},
 		resize(v) {
 			view = v;
 			words = undefined;

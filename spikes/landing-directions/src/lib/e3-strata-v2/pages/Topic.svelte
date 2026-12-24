@@ -37,7 +37,7 @@
 <section class="opening">
 	<div class="frame">
 		{#key scene}
-			<Stage id={scene} label={labelOf(scene, trial)[lang]} eager sizes={FRAME_SIZES} {trial} vt="e3-scene" class="fill" />
+			<Stage id={scene} label={labelOf(scene, trial, site.by)[lang]} eager sizes={FRAME_SIZES} {trial} vt="e3-scene" class="fill" />
 		{/key}
 	</div>
 	<div class="side">

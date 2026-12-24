@@ -161,6 +161,8 @@
 			}
 			if (!painter || made !== frame || madeIn !== site.lang || madeAs !== as) {
 				painter?.dispose?.();
+				// (another version's story is another: it does not go on from where this one was)
+				if (madeAs !== as) told = undefined;
 				painter = painters[id]({ back: bctx, front: fctx, frame, lang: site.lang, layer, trial, dpr: { back: dpr.bd, front: dpr.fd } });
 				made = frame;
 				madeIn = site.lang;
@@ -170,7 +172,7 @@
 			if (calm.matches) {
 				painter.still();
 				room = painter.room ?? Infinity;
-			} else if (told !== undefined && madeAs === as) painter.frame(performance.now() / 1000, 0, told);
+			} else if (told !== undefined) painter.frame(performance.now() / 1000, 0, told);
 		};
 
 		/** how far the story is told now */
@@ -182,7 +184,7 @@
 			if (tell === undefined) {
 				const it = left.get(name);
 				if (told === undefined) told = it && performance.now() - it.when < SINCE * 1000 ? it.told : 0;
-				else if (!held) told = Math.min(1, told + dt / ((painter?.pace ?? PACE) * long));
+				else if (!held && !painter?.stays) told = Math.min(1, told + dt / ((painter?.pace ?? PACE) * long));
 			} else if (told === undefined || fresh) told = held ? 0 : tell;
 			else if (!held) {
 				const off = Math.abs(tell - told);

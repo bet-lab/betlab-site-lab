@@ -31,7 +31,7 @@ export type By = '' | 'scroll';
 
 /** the names a scene's trial version goes by in the address (`?prob=` probability, `?ai=` AI, `?ex=` exergy, `?env=` the
  *  indoor and urban environment; scenes.ts `Trial`), read on the landing and on the areas' pages */
-const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', exergy: 'ex', env: 'env' };
+export const TRIALS: Partial<Record<SceneId, string>> = { prob: 'prob', ai: 'ai', exergy: 'ex', env: 'env' };
 /** what the site's own links carry on: those, how the shell is dressed (`?box=`, box.svelte.ts), and what the stories go by */
 const KEYS = [...Object.values(TRIALS), 'box', 'by'];
 

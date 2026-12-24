@@ -58,7 +58,7 @@
 				{#if l === lang}
 					<b aria-current="true">{l === 'ko' ? '한국어' : 'English'}</b>
 				{:else}
-					<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l}>{l === 'ko' ? '한국어' : 'English'}</a>
+					<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} data-sveltekit-reset="false">{l === 'ko' ? '한국어' : 'English'}</a>
 				{/if}
 			{/each}
 		</p>
