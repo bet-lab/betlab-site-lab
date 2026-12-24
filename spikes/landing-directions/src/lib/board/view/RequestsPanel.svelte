@@ -10,6 +10,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { addressesIn } from '../addresses.js';
 	import { dropDraft } from '../drafts.svelte.js';
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import SwatchBook from '@lucide/svelte/icons/swatch-book';
@@ -141,7 +142,7 @@
 						{#if r.reply}
 							<div class="rounded-md bg-muted px-2.5 py-2">
 								<p class="text-xs font-medium text-muted-foreground">Claude의 답</p>
-								<p class="mt-0.5 leading-relaxed whitespace-pre-wrap">{r.reply}</p>
+								<p class="mt-0.5 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{#each addressesIn(r.reply) as x, i (i)}{#if i % 2}<a href={x} target="_blank" rel="noopener noreferrer" class="rounded-sm underline decoration-foreground/25 underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-foreground">{x}<span class="sr-only">(새 탭)</span></a>{:else}{x}{/if}{/each}</p>
 							</div>
 						{/if}
 						<div class="flex justify-end gap-1.5">
