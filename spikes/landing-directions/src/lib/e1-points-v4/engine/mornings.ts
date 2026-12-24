@@ -209,7 +209,8 @@ export function morningsAt(s: MorningsState, t: number, run: number, cols: numbe
 	// (who scrolls on, or back, hands the hour over to the story again)
 	if (jump || Math.abs(t - s.askedAt) > 0.35) s.asked = undefined;
 	const goal = s.asked ?? startAt(t), start = jump || Math.abs(goal - s.start) < 0.004 ? goal : s.start + (goal - s.start) * (1 - Math.exp(-dt / 0.09));
-	if (Math.abs(start - s.start) > 1e-4) {
+	// (where the story rests, to the hour itself: a night that is just warm enough is counted the same whichever way one came)
+	if (Math.abs(start - s.start) > 1e-4 || (t === s.clock && start === goal && start !== s.start)) {
 		nightsWith(start, s.temps);
 		s.temps.set(evening, MANY * STEPS);
 		s.start = start;

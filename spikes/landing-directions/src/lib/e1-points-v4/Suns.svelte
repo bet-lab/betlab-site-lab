@@ -91,8 +91,8 @@
 			arc: fade(at.arc, cue.of('arc', t >= BEAT.first + 0.3 && t < BEAT.last)),
 			gold: fade(at.gold, cue.of('gold', t >= BEAT.dawn + 1 && sx > (aside && g ? rim + off + 2 * g[2] : 0.05 * w))),
 			now: fade(at.now, cue.of('now', t >= BEAT.first)),
-			from: fade(at.from, clear('from') * hand * clamp((here - wide - (boxes.from?.[0] ?? ends[0]) - (boxes.from?.[2] ?? 24) - 12) / 20)),
-			to: fade(at.to, hand * clamp(((boxes.to?.[0] ?? ends[1]) - here - wide - (boxes.to?.[2] ?? 40) - 12) / 20)),
+			from: fade(at.from, clear('from') * hand * cue.of('from', here - wide - (boxes.from?.[0] ?? ends[0]) - (boxes.from?.[2] ?? 24) > 32)),
+			to: fade(at.to, hand * cue.of('to', (boxes.to?.[0] ?? ends[1]) - here - wide - (boxes.to?.[2] ?? 40) > 32)),
 			tell: fade(tell, cue.of('tell', t >= BEAT.told))
 		};
 		const where = { ...boxes, gold: g && ([g[0] + gx, g[1] + gy, g[2], g[3]] as Hush['at']) };

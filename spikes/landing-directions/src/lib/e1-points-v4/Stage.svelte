@@ -112,6 +112,9 @@
 	type Place = { open: true } | { place: number; u?: number } | { rest: number } | { end: true };
 	let root = $state<HTMLElement>();
 	let where: Place = { open: true };
+	/** and where the stage stands exactly, for a window that changes its size under it but not its shape: so far on
+	 *  from its start, or from where the sheet has gone by (in the sheet itself it is a share of its height, above) */
+	let stood: { from: 'start' | 'sheet'; at: number } | null = null;
 	const top = (el: Element) => el.getBoundingClientRect().top + scrollY;
 	/** the stage's screen, which its places are counted in: the pinned picture (100svh), which a window whose toolbar
 	 *  has folded away is taller than */
@@ -120,6 +123,12 @@
 	const off = (el: Element) => {
 		const r = el.getBoundingClientRect(), head = (root && parseFloat(getComputedStyle(root).getPropertyValue('--head'))) || 64;
 		return r.bottom < head ? head - r.bottom : r.top > innerHeight ? r.top - innerHeight : 0;
+	};
+	/** what that is counted in: the stage is laid out in screens, and so is its end, but for a phone's list of doors */
+	const unit = (from: 'start' | 'sheet') => (from === 'start' || root?.querySelector('.tail') ? screen() : 1);
+	/** (within a pixel it is the same point: what the browser rounds a scroll by would add up in a window dragged for long) */
+	const stand = (from: 'start' | 'sheet', px: number) => {
+		if (stood?.from !== from || Math.abs(stood.at * unit(from) - px) >= 1) stood = { from, at: px / unit(from) };
 	};
 	const locate = () => {
 		if (!root) return;
@@ -130,13 +139,16 @@
 			if (r.top < mid) {
 				// how far into it, as a share of its height: a window of another width lays it out anew, taller or lower
 				where = r.bottom > mid ? { rest: (mid - r.top) / r.height } : { end: true };
+				if (r.bottom <= mid && root.querySelector('.track')) stand('sheet', -r.bottom);
+				else stood = null;
 				return;
 			}
 		}
 		const track = root.querySelector('.track');
 		if (track) {
-			const p = -track.getBoundingClientRect().top / screen();
+			const gone = -track.getBoundingClientRect().top, p = gone / screen();
 			const i = placeAt(p);
+			stand('start', gone);
 			where = p < GONE ? { open: true } : { place: i, u: clamp01((p - start(i)) / HOLD[i]) };
 			return;
 		}
@@ -163,6 +175,15 @@
 		}
 		scrollTo({ top: Math.max(0, y), behavior: 'instant' });
 	};
+	/** the same view of the stage in a window of another height: to the very point of the story, or of the way between two places */
+	const stay = () => {
+		const track = root?.querySelector('.track'), rest = root?.querySelector('[data-e1v4-rest]');
+		// (the page of stills has no such screen: there a toolbar that folds away would be taken for a new height)
+		if (!track) return;
+		if (!stood) return returnTo(where);
+		const y = stood.from === 'start' ? top(track) : rest ? top(rest) + rest.getBoundingClientRect().height : 0;
+		scrollTo({ top: Math.max(0, y + stood.at * unit(stood.from)), behavior: 'instant' });
+	};
 	$effect(() => {
 		let raf = 0;
 		const on = () => {
@@ -172,22 +193,26 @@
 					locate();
 				});
 		};
-		// A window that changes its size but keeps its shape shows another part of the stage at the same scroll (the
-		// stage is counted in screens): what it shows now is where the reader is — unless it was turned (it was wider
-		// than tall and is now not, or the other way, and both its sides changed by more than a fifth: a phone too narrow
-		// for the wide form, turned), which puts them back where they were, as a new shape does. A window dragged across
+		// A window that changes its height but keeps its shape would show another part of the stage at the same scroll (the
+		// stage is counted in screens), another place even: the reader is kept at the very point they were at. A toolbar that
+		// folds away or comes back changes the window, not the stage's screen, and moves nothing. A window that was turned
+		// (it was wider than tall and is now not, or the other way, and both its sides changed by more than a fifth: a phone
+		// too narrow for the wide form, turned) puts them back where they were, as a new shape does; one dragged across
 		// square, a side at a time or a few pixels at a time, is not turned. A size that brings another shape is left to
 		// that shape (below). The resize comes before the media queries report their change, so the shape that stands
 		// is still the old one here, and so is where the reader was
-		let lastW = innerWidth, lastH = innerHeight;
+		let lastW = innerWidth, lastH = innerHeight, tall = screen();
 		const onSize = () => {
 			const turned =
 				innerWidth > innerHeight !== lastW > lastH && Math.abs(innerWidth - lastW) > lastW / 5 && Math.abs(innerHeight - lastH) > lastH / 5;
 			lastW = innerWidth;
 			lastH = innerHeight;
+			const was = tall;
+			tall = screen();
 			if (`${matchMedia('(prefers-reduced-motion: reduce)').matches || failed} ${matchMedia(PHONE).matches}` !== shape) return;
 			if (turned) returnTo(where);
-			else locate();
+			else if (tall !== was) stay();
+			locate();
 		};
 		addEventListener('scroll', on, { passive: true });
 		addEventListener('resize', onSize);
@@ -483,6 +508,12 @@
 				away(now);
 				return;
 			}
+			// (the scroll has been put right for a window of another height before what is measured here has: both together, or
+			// the story would run off with the difference)
+			if (pin.clientHeight && pin.clientHeight !== full.h) {
+				size();
+				at = -1;
+			}
 			const tr = track.getBoundingClientRect();
 			const target = Math.min(LEN, Math.max(0, -tr.top / full.h));
 			// once the stage starts to leave at its end, the band under the head line moves down the canvas with it
@@ -510,7 +541,9 @@
 			// ground fades in, and a link that went at once under a ground still coming in would be seen to go)
 			const reach = (r: Rect | null | undefined) => !!r && !(sheetTop <= r.y - gone && sheetEnd >= r.y + r.h - gone);
 			const ease = 1 - Math.exp(-dt * 13);
-			at = at < 0 ? target : at + (target - at) * ease;
+			// (it comes to rest on the very point, and so does each story below: where the reader stops, what is told is the
+			// same whichever way they came)
+			at = at < 0 || Math.abs(target - at) < 1e-5 ? target : at + (target - at) * ease;
 			const p = at;
 			qa += (clamp01((back - (1 - EARLY)) / SHRINK) - qa) * ease;
 			const q = qa < 0.0005 ? 0 : qa > 0.9995 ? 1 : qa;
@@ -545,7 +578,8 @@
 				}
 				// its story: to where the scroll has it (at once where the page has only now come to the place, or its dots have)
 				const goal = def.fill * clamp01((u - TALE[0]) / (TALE[1] - TALE[0])), most = FASTEST * def.fill * dt;
-				told[i] = told[i] < 0 || fresh[ids[i]] ? goal : told[i] + Math.max(-most, Math.min(most, (goal - told[i]) * (1 - Math.exp(-dt / BEHIND))));
+				const came = told[i] < 0;
+				told[i] = came || fresh[ids[i]] || Math.abs(goal - told[i]) < 1e-4 * def.fill ? goal : told[i] + Math.max(-most, Math.min(most, (goal - told[i]) * (1 - Math.exp(-dt / BEHIND))));
 				const view: View = {
 					id: ids[i],
 					rect: full,
@@ -563,7 +597,8 @@
 					textA: i === 0 && openA > 0.01 ? openA * 0.8 : shown,
 					nav: headH + gone,
 					// (on a phone it stands under the head line, and goes when the stage starts to leave)
-					tell: tellers[ids[i]]?.show(got[ids[i]] === undefined ? undefined : eng, under * cue.of(`${ids[i]} told`, i === N - 1 ? gone <= 0 : u < WORDS[1]), full.w, full.h, kind, wordRects[i])
+					// (on the first frame of a place what the engine has of it is from the last time it was here)
+					tell: tellers[ids[i]]?.show(came || got[ids[i]] === undefined ? undefined : eng, under * cue.of(`${ids[i]} told`, i === N - 1 ? gone <= 0 : u < WORDS[1]), full.w, full.h, kind, wordRects[i])
 				};
 				if (i === N - 1 && q > 0 && doorRects[i]) {
 					// the last place draws back into its door
@@ -754,8 +789,7 @@
 						<h2 lang="en"><a href={site.to(`research/${topic.slug}/`)}>{topic.name}</a></h2>
 						<p><Short text={lineOf(topic.id, lang)} max={34} /></p>
 					</div>
-				{/each}
-				{#each topics as topic (topic.id)}
+					<!-- (right after its name, for the keyboard to come to what can be moved in a place before the next place's name) -->
 					{@const Telling = tellings[topic.id]}
 					<!-- (a branch of their own: the page is written ahead with the first telling of a place, and an address that asks for another must not take its marks for its own) -->
 					{#if Telling === City}<City bind:this={tellers[topic.id]} />{:else if Telling === Suns}<Suns bind:this={tellers[topic.id]} />{:else if Telling === Layers}<Layers bind:this={tellers[topic.id]} />{:else if Telling}<Telling bind:this={tellers[topic.id]} />{/if}

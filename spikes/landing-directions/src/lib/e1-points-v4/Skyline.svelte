@@ -96,7 +96,7 @@
 		cue.tick(s.run);
 		const come = cue.of('now', t >= BEAT.dawn), ends = cue.of('ends', t >= BEAT.last), small = kind === 'phone';
 		// (what is written over the roofs is for the hours without sun: by day the city stands alone)
-		const dark = 1 - smooth(0.12, 0.5, lightAt(s.now)[0]);
+		const dark = 1 - cue.of('light', lightAt(s.now)[0] > 0.3);
 		const left = cue.of('left', t >= BEAT.shift + 1), counted = cue.of('tell', t >= BEAT.told);
 		/** an hour makes way for the place's name where a low window has them in one place */
 		const clear = (id: string) => (name && boxes[id] && boxes[id][1] + boxes[id][3] > name.y + 3 && boxes[id][0] - boxes[id][2] < name.x + name.w + 12 ? 0 : 1);
@@ -111,11 +111,11 @@
 			noon: fade(at.noon, dark * cue.of('noon', t >= BEAT.shift + 1.3) * (full ? 1 - counted : 1)),
 			now: fade(at.now, come),
 			// (the ends of the day make way for the hour it is, and the first of them for the place's name on a low window)
-			from: fade(at.from, clear('from') * ends * Math.max(1 - come, clamp((x - half - city.left - 42) / 20))),
-			to: fade(at.to, ends * clamp((right - x - half - 50) / 20)),
+			from: fade(at.from, clear('from') * ends * Math.max(1 - come, cue.of('from', x - half - city.left > 62))),
+			to: fade(at.to, ends * cue.of('to', right - x - half > 70)),
 			tell: fade(tell, counted)
 		};
-		HOURLY.forEach((hour, i) => (there[`h${i}`] = fade(hours[i], kind === 'phone' || !city ? 0 : 0.78 * clear(`h${i}`) * ends * Math.max(1 - come, clamp((Math.abs(xAt(city, hour) - here) - half - (boxes[`h${i}`]?.[2] ?? 20) - 34) / 14)))));
+		HOURLY.forEach((hour, i) => (there[`h${i}`] = fade(hours[i], kind === 'phone' || !city ? 0 : 0.78 * clear(`h${i}`) * ends * Math.max(1 - come, cue.of(`h${i}`, Math.abs(xAt(city, hour) - here) - half - (boxes[`h${i}`]?.[2] ?? 20) > 48)))));
 		return Object.entries(there).filter(([id, there]) => there > 0.02 && boxes[id]).map(([id, there]) => ({ at: boxes[id], a: (kind === 'phone' && id === 'peak' ? 0.97 : (QUIET[id] ?? 0.9)) * there * a * (kind === 'phone' && id === 'tell' ? 0.7 : 1), soft: kind === 'phone' ? 22 : id === 'tell' ? 90 : id === 'each' || id === 'fore' ? 72 : id === 'now' ? 48 : 34 }));
 	}
 
