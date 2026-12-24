@@ -212,6 +212,11 @@
 	.common span {
 		transform: translate(-50%, 0);
 	}
+	/* (each is one number and not a column of them: a 1 needs no more room than it has) */
+	.roof b,
+	.tell strong {
+		font-variant-numeric: normal;
+	}
 	/* a dot for every building of the city, and the hand on the last that teaches */
 	.track {
 		bottom: calc(var(--foot) - 8px);
