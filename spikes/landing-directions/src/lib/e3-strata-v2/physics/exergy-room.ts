@@ -303,11 +303,11 @@ const LABELS: Label[] = [
 	{
 		says: { en: 'Room', ko: '방' },
 		figure: '7%',
-		// (on the wall, over the shelf and what stands on it; or under that, where the frame leaves no wall over it)
+		// (on the wall, over the shelf and what stands on it; or under the shelf, in a low box, where it would lie over those)
 		at: { L: [0.345, 0.17], V: [0.385, 0.155] },
 		goes: 'on',
 		within: { L: [0.254, 0.6145, 0.24], V: [0.273, 0.656, 0.2] },
-		or: { L: { at: { L: [0.345, 0.36], V: [0, 0] }, goes: 'on' } },
+		or: { L: { at: { L: [0.345, 0.368], V: [0, 0] }, goes: 'on' } },
 		when: [3.1, PUMP]
 	},
 	{
@@ -362,10 +362,13 @@ const INKS: Record<'dark' | 'sky' | 'pale' | 'lamp', Ink> = {
 };
 /** the height of a capital or a figure, in sizes of its letter */
 const CAP = 0.72;
+/** beside words that end lower than this, in heights of the photograph, is the heat pump outside */
+const PUMP_HIGH = 0.3;
 const EDGE = 12;
 
-/** a label's words as they are set, how wide they are, and how far down along its thing it stands, of the photograph's height */
-type Set = { it: Label; lines: string[]; wide: number; figure: number; down: number };
+/** a label's words as they are set, how wide they are, and how far down along its thing it stands, of the photograph's height
+ *  (`named`: its line goes from the name, not from the figure) */
+type Set = { it: Label; lines: string[]; wide: number; figure: number; down: number; named?: boolean };
 
 /** The photograph a canvas was last seen with. On a turned screen it stands in the new box until that one's own has come; then
  *  it stays so many s more (a photograph that is only just in may not be on the screen yet), and is gone in so many. In a box
@@ -426,7 +429,14 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 			const or = it.or?.[frame];
 			return or && !(fits(place(s, v), v, sides(v, v)) && inside(place(s, v), v, it)) ? { ...s, it: { ...it, ...or } } : s;
 		});
-		for (const [i, s] of all.entries()) if (s.it.beside) s.down = (place(all[i - 1], v).base - place(s, v).base) / v.dh;
+		for (const [i, s] of all.entries()) {
+			if (!s.it.beside) continue;
+			// (in a low box the two stand at the height of the heat pump outside: a line from the figure would end at that, one
+			// from the name ends over it)
+			const { base } = place(all[i - 1], v);
+			s.named = base > v.oy + PUMP_HIGH * v.dh;
+			s.down = (base - place(s, v).base) / v.dh;
+		}
 		// Where another has its place, or the frame would cut it, one on a pipe stands lower on it. This is settled once for a
 		// box, for the whole room in it and for the part seen from near, so that none goes along its pipe while the story is
 		// told. (Where no place will do for both, the whole room is the more important.)
@@ -470,7 +480,7 @@ export const makeExergyRoom = (look: Look): MakePainter => ({ front: ctx, frame,
 		const lies = (from: number, to: number, size: number, much: number) => clamp(from < 0 ? -from : to > size ? size - to : 0, -much, much);
 		const free = goes === 'on' && !it.round;
 		const aside = free || goes === 'over' ? lies(x - wide / 2 - EDGE, x + wide / 2 + EDGE, v.W, free ? wide : wide / 2 + 10) : 0;
-		const foot = goes === 'up' ? -far : goes === 'over' ? -far - gap : goes === 'on' ? high / 2 : (big * CAP) / 2;
+		const foot = goes === 'up' ? -far : goes === 'over' ? -far - gap : goes === 'on' ? high / 2 : s.named ? high - (small * CAP) / 2 : (big * CAP) / 2;
 		if (free) y += lies(y + foot - high - 9, y + foot + 9, v.H, 90);
 		const left = goes === 'left' ? x - far - gap - wide : goes === 'right' ? x + far + gap : goes === 'up' ? x + gap : x - wide / 2 + aside;
 		const base = y + foot;
