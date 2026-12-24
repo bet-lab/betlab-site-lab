@@ -7,7 +7,8 @@
 	// Positions given to and reported from here are in reference units (flow.ts): the page's own
 	// scroll is converted with its measured length, so a position means the same scene at any size.
 	import { onMount, untrack } from 'svelte';
-	import { ROOT, thumbOf, type BoardEl } from '../studies.js';
+	import { ROOT } from '../data.js';
+	import { thumbOf, type BoardEl } from '../studies.js';
 	import FlowBar from './FlowBar.svelte';
 	import { carryPos, currentAt, flowOf, fromRef, phoneLayout, pinId, pinsInDesktopUnits, toRef, type Flow } from '../flow.js';
 	import { placeNamed } from '../named.js';

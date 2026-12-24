@@ -15,7 +15,8 @@
 	import X from '@lucide/svelte/icons/x';
 	import { dayKo, familiesOf, pairFor, standing, whole, type Family, type Version } from '#lib/board/families.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
-	import { ROOT, project } from '#lib/board/studies.js';
+	import { ROOT } from '#lib/board/data.js';
+	import { project } from '#lib/board/studies.js';
 	import { bucketKo } from '#lib/board/types.js';
 	import { keyBelongsElsewhere } from '#lib/board/view/keys.js';
 	import DroppedLine from '#lib/board/view/DroppedLine.svelte';

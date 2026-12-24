@@ -35,7 +35,8 @@
 	// (hub/Discarded.svelte), as on the reference pages.
 	import Discarded, { type DiscardedRow } from '#lib/hub/Discarded.svelte';
 	import { studyName } from '../families.js';
-	import { ROOT, elementById, project, thumbOf } from '../studies.js';
+	import { ROOT } from '../data.js';
+	import { elementById, project, thumbOf } from '../studies.js';
 
 	let { board }: { board: BoardStore } = $props();
 

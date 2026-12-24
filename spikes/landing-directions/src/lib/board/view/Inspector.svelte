@@ -17,7 +17,8 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import type { BoardStore } from '../store.svelte.js';
-	import { ROOT, studyBySlug, thumbOf, type BoardEl } from '../studies.js';
+	import { ROOT } from '../data.js';
+	import { studyBySlug, thumbOf, type BoardEl } from '../studies.js';
 	import { bucketKo, buckets, deviceKo, roleKo, type Bucket } from '../types.js';
 	import { toggleBasket, ui } from '../ui.svelte.js';
 	import { effective, facets, optionOf, type Choice } from '../facets.js';

@@ -20,7 +20,7 @@
 	import { requestKo } from '../types.js';
 	import { localStamp } from '../when.js';
 	import { basketSnapshot, clearBasket, request, requestSent, setRequestText, toggleBasket, ui } from '../ui.svelte.js';
-	import { ROOT } from '../studies.js';
+	import { ROOT } from '../data.js';
 	import NoteArea from './NoteArea.svelte';
 
 	type Props = {

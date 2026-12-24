@@ -3,7 +3,7 @@
 	// bottom. One picture holds the twelve (made from the recording), so nothing is decoded on the way.
 	import { onMount } from 'svelte';
 	import { cn } from '#lib/utils.js';
-	import { ROOT } from '../studies.js';
+	import { ROOT } from '../data.js';
 	import { FRAMES, frameStyle } from '../strip.js';
 
 	type Props = {

@@ -92,6 +92,9 @@ export type BoardProject = {
 	storage: { board: string; basket: string; prefix: string };
 };
 
+/** The project's folder (/<kind>/<project>/) seen from its board. */
+export const ROOT = '../';
+
 /** Routes built under each project, as "<kind>/<project>/<slug>". */
 const built = new Set(
 	Object.keys(import.meta.glob('/src/routes/*/*/*/+page.svelte')).map((p) => p.split('/').slice(3, 6).join('/'))

@@ -14,7 +14,8 @@
 	import { cn } from '#lib/utils.js';
 	import { dayKo, familiesOf, studyName, whole, type Family, type Version } from '../families.js';
 	import type { BoardStore } from '../store.svelte.js';
-	import { ROOT, elementById, project, type BoardEl } from '../studies.js';
+	import { ROOT } from '../data.js';
+	import { elementById, project, type BoardEl } from '../studies.js';
 	import { bucketKo, type Bucket } from '../types.js';
 	import { toggleBasket, ui } from '../ui.svelte.js';
 	import SceneRows from '../../compare/SceneRows.svelte';

@@ -1,7 +1,8 @@
 // The facet registry. The filter UI, live counts, grouping and the address are all generated from it
 // (facets.ts); adding a facet (or an option) here needs no UI code.
 import { saidOf } from './families.js';
-import { ROOT, thumbOf, type BoardEl, type BoardProject } from './studies.js';
+import { ROOT } from './data.js';
+import { thumbOf, type BoardEl, type BoardProject } from './studies.js';
 import { deviceKo, roleKo, type ItemState } from './types.js';
 
 export type FacetOption = {

@@ -42,8 +42,6 @@ export function targetGone(id: string): boolean {
 	return id.includes(':') ? !elementById.has(id) : !studyBySlug.has(id.split('@')[0]);
 }
 
-/** The project's folder (/<kind>/<project>/) seen from its board. */
-export const ROOT = '../';
 /** `root` is the project root relative to the page ('../' on a board one route below it). */
 export const thumbOf = (e: Pick<BoardElement, 'study' | 'n'>, root = './') =>
 	`${root}board/media/${e.study}-${e.n}.webp`;

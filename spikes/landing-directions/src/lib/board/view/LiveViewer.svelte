@@ -16,7 +16,8 @@
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import type { BoardStore } from '../store.svelte.js';
 	import { saidOf } from '../families.js';
-	import { ROOT, elementById, project, studyBySlug } from '../studies.js';
+	import { ROOT } from '../data.js';
+	import { elementById, project, studyBySlug } from '../studies.js';
 	import { toggleBasket, ui } from '../ui.svelte.js';
 	import { elementNamed } from '../named.js';
 	import FlowPane from './FlowPane.svelte';

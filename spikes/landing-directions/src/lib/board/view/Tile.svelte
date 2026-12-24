@@ -10,7 +10,8 @@
 	import ThumbsUp from '@lucide/svelte/icons/thumbs-up';
 	import { cn } from '#lib/utils.js';
 	import { thumbOf, type BoardEl } from '../studies.js';
-	import { ROOT, studyBySlug } from '../studies.js';
+	import { ROOT } from '../data.js';
+	import { studyBySlug } from '../studies.js';
 	import { objectMarker } from '#lib/hub/words.js';
 	import { bucketKo, unsortedKo, type Bucket, type ItemState } from '../types.js';
 

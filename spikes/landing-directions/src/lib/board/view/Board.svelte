@@ -56,7 +56,8 @@
 	import { boardMarkdown } from '#lib/board/exportMd.js';
 	import { saidOf, studyName } from '#lib/board/families.js';
 	import { BoardStore } from '#lib/board/store.svelte.js';
-	import { ROOT, useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
+	import { ROOT } from '#lib/board/data.js';
+	import { useProject, type BoardEl, type BoardProject } from '#lib/board/studies.js';
 	import { bucketKo, unsortedKo, type Bucket } from '#lib/board/types.js';
 	import { copy, loadBasket, loadRequestText, toggleBasket, ui, useBasketKey, useRequestKey } from '#lib/board/ui.svelte.js';
 	import type { ConceptGroup } from '#lib/compare/concepts.js';
