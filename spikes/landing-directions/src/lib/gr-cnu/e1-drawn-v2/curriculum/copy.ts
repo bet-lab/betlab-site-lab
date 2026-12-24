@@ -1,10 +1,8 @@
-// What the page says: the two majors, their two rounds of courses, the core and the design studio are the site's own
-// (../pages.ts), told by the building. A line of short words is written as the phrases it may be broken between
-// (../Phrases.svelte).
-import { SYSTEM } from '../pages.js';
+// What the page says: the two majors, their two rounds of courses, the core and the design studio, told by the building.
+// A line of short words is written as the phrases it may be broken between (../Phrases.svelte).
 
 export const OPEN = {
-	title: SYSTEM.title,
+	title: { d: ['이수 체계'], p: ['이수 체계'] },
 	lead: ['두 전공이 기초에서 시작해 심화를 거쳐,', '한 대상지를 두고 함께 하는', '종합설계로 모입니다.'],
 	alt: '길 건너에서 본 오래된 2층 어린이집. 물때가 낀 벽에 좁은 창과 실외기, 배관이 달려 있다. 창살 담장 안 마당에 미끄럼틀과 단풍나무가, 건물 오른쪽에 녹슨 철 계단이 있다.'
 };

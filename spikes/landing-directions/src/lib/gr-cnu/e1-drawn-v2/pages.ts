@@ -1,6 +1,6 @@
-// What the pages under the four parts of the menu say, those this study adds to E1's or says anew.
-// The programme is told by its frame only: the two majors, the stages they go through, the three kinds
-// of work outside the classes, how students are chosen and how the grants follow the stages. No amount,
+// What the pages under 모집 say, and the address and the e-mail that several pages carry. The other pages have words of their
+// own (copy.ts in about/ · gr/ · partners/ · location/ · curriculum/ · courses/ · programs/).
+// The programme is told by its frame only: how students are chosen and how the grants follow the stages. No amount,
 // credit count, course name, head count, person or partner is named here; those places are laid out to stand
 // without them (사업단 소개 and 함께하는 기관 read their names from files kept out of git). The school's address and
 // homepage are its public ones; the e-mail is the programme's own.
@@ -10,18 +10,6 @@ const same = (...l: string[]): Lines => ({ d: l, p: l });
 
 // ── 소개 ───────────────────────────────────────────────────────────────────────────────────────
 
-/** The two majors the programme joins. 사업단 소개 has its own words (about/facts.ts). */
-export const INTRO = {
-	majorsHead: '두 전공이 함께',
-	majors: [
-		{ name: '건축공학전공', side: '기술', line: '건물의 성능을 진단하고, 에너지를 시뮬레이션하고, 제로에너지 설비를 설계합니다.' },
-		{ name: '건축 · 도시설계전공', side: '공간', line: '도시의 맥락을 읽고, 공간을 재생하고, 친환경 설계로 다시 그립니다.' }
-	]
-};
-
-/** 함께하는 기관 has its own words (partners/copy.ts). */
-export const PARTNERS = { title: same('함께하는 기관') };
-
 /** Where the programme is and how to reach it; 찾아오는 길 has the rest (location/copy.ts). */
 export const LOCATION = {
 	title: same('찾아오는 길'),
@@ -29,94 +17,6 @@ export const LOCATION = {
 	/** The programme's one contact: it has no telephone. */
 	mail: 'cnu.grplatform@gmail.com',
 	home: { label: '건축학부 홈페이지', href: 'https://archi.jnu.ac.kr/archi/index.do' }
-};
-
-// ── 교육과정 ───────────────────────────────────────────────────────────────────────────────────
-
-export type Stage = { name: string; also?: string; line: string };
-
-/** The stages, in order. The middle one has a part each major takes and a core both take. */
-export const STAGES: Stage[] = [
-	{ name: '기초', line: '건물과 도시를 읽는 바탕을 닦습니다.' },
-	{ name: '심화', also: '일반 · 코어', line: '전공의 깊이를 더하고, 두 전공이 함께 듣는 코어를 이수합니다.' },
-	{ name: '종합설계', also: '캡스톤', line: '한 대상지를 두고 두 전공이 함께 개선안을 그립니다.' }
-];
-
-export const SYSTEM = {
-	title: same('이수 체계'),
-	tracks: [
-		{
-			name: '건축공학전공',
-			side: '기술',
-			cells: ['건물의 환경과 재료, 짓는 법과 설비', '성능 진단과 에너지 시뮬레이션, 제로에너지 설비']
-		},
-		{
-			name: '건축 · 도시설계전공',
-			side: '공간',
-			cells: ['건축 계획과 도시, 법규와 구조', '친환경 설계와 공간 재생, 도시 설계']
-		}
-	],
-	core: '두 전공이 함께 듣는 코어'
-};
-
-export const COURSES = {
-	title: same('교과목'),
-	lead: '두 전공의 교과 가운데 그린리모델링과 닿는 과목을 단계마다 모았습니다.',
-	tableHead: '단계마다 듣는 과목',
-	rows: [
-		{
-			stage: '기초',
-			eng: '건물이 열과 공기, 빛을 다루는 원리와 짓는 법',
-			des: '건축과 도시를 계획하는 법과 그 규칙'
-		},
-		{
-			stage: '심화 일반',
-			eng: '건물의 정보를 모델로 다루고 공학으로 설계하는 법',
-			des: '친환경 건축과 설비, 설계 스튜디오와 도시 설계'
-		},
-		{
-			stage: '심화 코어',
-			eng: '실내 환경을 조절하는 시스템과 건물 에너지의 계산',
-			des: '실내 환경을 조절하는 시스템과 통합 계획'
-		},
-		{
-			stage: '종합설계',
-			eng: '한 대상지의 성능 진단과 개선안',
-			des: '한 대상지의 공간을 다시 짜는 통합 계획'
-		}
-	],
-	termHead: '이번 학기에 여는 과목',
-	termLine: '학기마다 여는 과목과 시간표는 공지의 학사 분류로 알립니다.',
-	termLink: { label: '학사 공지 보기', path: 'news/notices/?kind=학사' },
-	countHead: '장학 학점으로 인정되는 과목',
-	countLine: '위 과목을 정해진 성적 이상으로 이수하면, 그 학점이 장학 단계의 학점으로 쌓입니다.',
-	countLink: { label: '장학 제도 보기', path: 'apply/scholarship/' }
-};
-
-export const PROGRAMS = {
-	title: same('비교과 프로그램'),
-	lead: '교과 밖의 배움을 세 갈래로 엽니다. 이수하는 동안 갈래마다 고루 참여합니다.',
-	kinds: [
-		{
-			name: '이론 · 탐색',
-			line: '현장의 사람에게서 듣고, 함께 읽고 토론합니다.',
-			items: ['특강과 멘토링', '세미나와 워크숍', '스터디 모임', '외부 교육']
-		},
-		{
-			name: '경험 · 실습',
-			line: '건물과 현장에서 직접 재고, 일해 봅니다.',
-			items: ['현장 답사와 견학', '현장 실습', '인턴십', '산학 · 지역 협력 프로젝트']
-		},
-		{
-			name: '성과 창출',
-			line: '배운 것을 밖에 내놓고 평가받습니다.',
-			items: ['공모전과 대회', '학회 발표', '논문 게재', '수상']
-		}
-	],
-	logHead: '참여한 활동',
-	logLine: '참여한 활동은 과정생 포털에 쌓이고, 장학 단계의 비교과 기준을 채웁니다.',
-	feedLink: { label: '활동 사진 보기', path: 'activity/' },
-	noticeLink: { label: '행사 공지 보기', path: 'news/notices/?kind=행사' }
 };
 
 // ── 모집 ───────────────────────────────────────────────────────────────────────────────────────

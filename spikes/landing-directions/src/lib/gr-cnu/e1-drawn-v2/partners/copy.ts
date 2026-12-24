@@ -1,13 +1,12 @@
 // What the page says, but for the partners' own names (names.ts): the four kinds of them and the ways of working with them,
 // told together, each kind with the way it stands closest to. A line of short words is written as the phrases it may be
 // broken between (../Phrases.svelte).
-import { PARTNERS } from '../pages.js';
 import type { Who } from './space.js';
 
 type Lines = { d: string[]; p: string[] };
 
 export const OPEN = {
-	title: PARTNERS.title,
+	title: { d: ['함께하는 기관'], p: ['함께하는 기관'] },
 	lead: ['교실 밖의 배움은', '지역의 기관과 함께 만듭니다.'],
 	names: '협력 기관 보기',
 	alt: '길 건너에서 본, 고치는 중인 3층 건물의 앞면. 네 무리가 저마다 일하고 있다. 왼쪽부터 현관에 붉은 천을 치고 팬을 돌려 건물의 틈을 재는 두 사람, 길가의 탁자에 도면을 펴고 창의 폭을 재는 세 사람, 쌓아 둔 단열재의 두께를 확인하는 두 사람, 비계 위에서 벽에 단열재를 붙이는 세 사람이다.'

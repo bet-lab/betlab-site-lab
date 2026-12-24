@@ -1,9 +1,9 @@
-// What the page says: the site's own words on the courses (../pages.ts), told by one model of a building that every stage
-// adds to. A line of short words is written as the phrases it may be broken between (../Phrases.svelte).
-import { COURSES, SYSTEM } from '../pages.js';
+// What the page says: what the courses of each stage are about, told by one model of a building that every stage adds to.
+// No course is named here; a term's courses are announced in the notices. A line of short words is written as the phrases it
+// may be broken between (../Phrases.svelte).
 
 export const OPEN = {
-	title: COURSES.title,
+	title: { d: ['교과목'], p: ['교과목'] },
 	lead: ['두 전공의 교과 가운데', '그린리모델링과 닿는 과목을', '단계마다 모았습니다.']
 };
 
@@ -49,10 +49,18 @@ export const STAGES: readonly [Stage, Stage, Stage, Stage] = [
 ];
 export const STEPS = '단계마다 모형에 더해지는 것';
 
-export const TABLE = { title: COURSES.tableHead, majors: [SYSTEM.tracks[0].name, SYSTEM.tracks[1].name] as const };
+export const TABLE = { title: '단계마다 듣는 과목', majors: ['건축공학전공', '건축 · 도시설계전공'] as const };
 
 /** What else a student needs to know: this term's courses, and what they count towards. */
 export const NOTES = [
-	{ title: COURSES.termHead, line: ['학기마다 여는 과목과', '시간표는', '공지의 학사 분류로 알립니다.'], link: COURSES.termLink },
-	{ title: COURSES.countHead, line: ['위 과목을', '정해진 성적 이상으로 이수하면,', '그 학점이', '장학 단계의 학점으로 쌓입니다.'], link: COURSES.countLink }
+	{
+		title: '이번 학기에 여는 과목',
+		line: ['학기마다 여는 과목과', '시간표는', '공지의 학사 분류로 알립니다.'],
+		link: { label: '학사 공지 보기', path: 'news/notices/?kind=학사' }
+	},
+	{
+		title: '장학 학점으로 인정되는 과목',
+		line: ['위 과목을', '정해진 성적 이상으로 이수하면,', '그 학점이', '장학 단계의 학점으로 쌓입니다.'],
+		link: { label: '장학 제도 보기', path: 'apply/scholarship/' }
+	}
 ];
