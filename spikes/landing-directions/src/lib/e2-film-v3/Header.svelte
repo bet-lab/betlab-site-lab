@@ -16,6 +16,7 @@
 	import { recent, topics } from '#lib/site/topics.js';
 	import { shell } from './box.svelte.js';
 	import { addressOf, getSite, media, toolId } from './context.js';
+	import { byScroll } from './film/story.js';
 	import { say } from './copy.js';
 	import { still } from './film/index.js';
 	import Held from './Held.svelte';
@@ -336,8 +337,9 @@
 		{#if l === lang}
 			<b aria-current="true">{l.toUpperCase()}</b>
 		{:else}
+			<!-- (a page told by its scroll stays where it is in the other language) -->
 			<!-- the name starts with what the link shows, so it can be called by it (voice control), then says the language -->
-			<a href={addressOf(l, site.path) + site.search} hreflang={l} lang={l} aria-label={`${l.toUpperCase()} · ${l === 'ko' ? '한국어' : 'English'}`}>{l.toUpperCase()}</a>
+			<a href={addressOf(l, site.path) + site.search} data-sveltekit-reset={byScroll(site.search) ? 'false' : undefined} hreflang={l} lang={l} aria-label={`${l.toUpperCase()} · ${l === 'ko' ? '한국어' : 'English'}`}>{l.toUpperCase()}</a>
 		{/if}
 	{/each}
 {/snippet}

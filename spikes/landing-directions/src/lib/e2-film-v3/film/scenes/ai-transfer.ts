@@ -92,6 +92,16 @@ const NL = 12;
 const NP = 64;
 const NM = 4;
 
+/** b, where the move goes with the page's scroll (film/story.ts): how far it has been told (0 … 1) and the moment of the
+ *  round that is then shown (s) — the motes are soon in the air, and at the last every one has landed and its spark is out:
+ *  the target stands filled. */
+const TOLD: readonly (readonly [number, number])[] = [[0, 0], [0.12, 1.2], [0.8, 4.95], [1, 4.95]];
+const toldAt = (told: number) => {
+	const i = Math.max(1, TOLD.findIndex(([a]) => a >= told));
+	const [[a, s], [b, e]] = [TOLD[i - 1], TOLD[i]];
+	return s + (e - s) * clamp((told - a) / (b - a));
+};
+
 /** The target's few read nodes: face kind, node i, j (all where the photograph shows its walls). */
 const READ: [0 | 1, number, number][] = [
 	[0, 2, 2],
@@ -708,7 +718,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 			const FACES = faces();
 			const u = U(gl, prog);
 			const real = gl !== noGL;
-			const r = rng(57113 + way.charCodeAt(0));
+			const r_ = rng(57113 + way.charCodeAt(0));
 			const roles = new Float32Array(28);
 			const land = new Float32Array(NL * 4).fill(-1);
 			const landW = new Float32Array(NL);
@@ -867,7 +877,11 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 			// b: one round's flights, source nodes to target nodes, each from and to where it is seen.
 			const flights: Flight[] = [];
 			let mainFlights = 0;
+			/** Where the move goes with the page's scroll: the flights are drawn from a run of numbers of their own, so they are
+			 *  the same ones whenever the frame is built. */
+			let scrolled = false;
 			const launch = () => {
+				const r = scrolled ? rng(57113 + sources.reduce((a, b) => a * 31 + b, 0)) : r_;
 				flights.length = 0;
 				const top = iso(crown(TARGET));
 				const hub: V = [top[0], top[1] - 0.05];
@@ -892,7 +906,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 					for (let i = 0; i < 14; i++) make(b, 0.12 * o + 1.0 * r(), 1);
 				});
 				// While the round holds, what the sources keep learning still comes in, a little at a time.
-				for (let i = 0; i < 14; i++) make(sources[Math.floor(r() * sources.length)], 5.6 + i * 0.3 + 0.3 * r(), 0.5);
+				if (!scrolled) for (let i = 0; i < 14; i++) make(sources[Math.floor(r() * sources.length)], 5.6 + i * 0.3 + 0.3 * r(), 0.5);
 				flights.sort((a, b) => a.at - b.at);
 				mainFlights = flights.filter((f) => f.strength === 1).length;
 			};
@@ -1013,12 +1027,16 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 			const SPAN = 8;
 
 			return warm({
-				frame(t, dt) {
+				frame(t, dt, _clip, _filmed, _read, told) {
 					nowT = t;
+					if (told !== undefined && !scrolled) {
+						scrolled = true;
+						if (way === 'b') launch();
+					}
 					if (real) look();
-					const still = dt === 0;
-					const tau = still ? 9 : roundAt(t);
-					noise += -THETA * noise * dt + SIGMA * Math.sqrt(2 * THETA * Math.max(dt, 0)) * gauss(r);
+					const still = told === undefined && dt === 0;
+					const tau = told !== undefined ? toldAt(told) : still ? 9 : roundAt(t);
+					noise += -THETA * noise * dt + SIGMA * Math.sqrt(2 * THETA * Math.max(dt, 0)) * gauss(r_);
 					acc += dt;
 					if (acc >= 0.25) {
 						acc = 0;
@@ -1164,7 +1182,7 @@ export const transfer = (way: Way): Pick<Scene, 'frag' | 'create'> => {
 					for (let i = 0; i < NM; i++) {
 						let since: number;
 						if (still) since = 9;
-						else if (tau >= 3.2 && tau < 5.6) since = tau - 3.2 - 0.35 * i;
+						else if (told === undefined && tau >= 3.2 && tau < 5.6) since = tau - 3.2 - 0.35 * i;
 						else {
 							const every = 3.1;
 							since = (((t + i * 0.83 * every) % (every * NM)) + every * NM) % (every * NM);

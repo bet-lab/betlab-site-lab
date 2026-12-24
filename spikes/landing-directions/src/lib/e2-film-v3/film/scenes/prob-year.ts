@@ -135,6 +135,26 @@ export const eveningAt = (t: number, into?: Evening): Evening => {
 	return s;
 };
 
+// Where the story goes with the page's scroll (film/story.ts), the page says how many evenings there are; what is there or
+// not there — the first evening's lamps, the line, the words, the shares — comes or goes in a moment of its own once the
+// page has passed its place, so a page that stops anywhere stops on a whole picture.
+
+/** How far the story has been told (0 … 1) and the moment of it that is then shown (s): one evening, four, the year. */
+const TELLS: readonly (readonly [number, number])[] = [[0, NEXT], [0.15, RUN], [0.6, FULL], [0.62, FULL + RISE], [1, FULL + RISE]];
+const toldAt = (told: number) => {
+	const i = Math.max(1, TELLS.findIndex(([a]) => a >= told));
+	const [[a, s], [b, e]] = [TELLS[i - 1], TELLS[i]];
+	return s + (e - s) * clamp((told - a) / (b - a));
+};
+/** From where on the shares are written at the windows, and the line comes down with its words. */
+const SHARES = 0.63;
+const DOWN = 0.66;
+/** How long the shares take, and the line and then its words (s); they go three times as fast. */
+const WRITES = 0.2;
+const FALLS = 0.3;
+/** A step in `told` that no scroll makes (the page went there at once): what comes of itself is there already. */
+const LEAP = 2.5;
+
 /** Seconds into the story, when it was last drawn, and the run that moves it. */
 let at = 0;
 let seen = -Infinity;
@@ -275,20 +295,50 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _
 	/** Where the story starts: at the first evening, or, where the scene's still stood until now, at the year it shows. */
 	const start = told ? WHOLE : 0;
 	const state = eveningAt(start);
+	/** Told by the scroll: how far it was told last, and how far the first evening, the shares and the line have come (s). */
+	let was: number | null = null;
+	let lit = 0;
+	let wrote = 0;
+	let fell = 0;
+	const tell = (told: number, dt: number, read: number) => {
+		const leapt = was === null || Math.abs(told - was) > LEAP * dt;
+		const toward = (x: number, on: boolean, whole: number) => (leapt ? (on ? whole : 0) : clamp(x + (on ? dt : -3 * dt), 0, whole));
+		wrote = toward(wrote, told >= SHARES, WRITES);
+		fell = toward(fell, told >= DOWN, FALLS);
+		if (leapt && told > 0) lit = FIRST;
+		// the first evening's lamps wait for the frame to have come whole into the window, and hurry where the page goes on
+		else if (lit > 0 || read > 0.5 || told > 0) lit = Math.min(FIRST, lit + dt * (told > 0 ? 3 : 1));
+		was = told;
+		eveningAt(toldAt(told), state);
+		if (lit < FIRST) {
+			const y = theYear();
+			const place = turnOf(y);
+			for (let i = 0; i < ROOMS; i++) state.share[i] *= span(lit, 0.05 + place[i] * 0.85, 0.3 + place[i] * 0.85);
+			const up = span(lit, 0.55, FIRST);
+			for (let c = 0; c <= ROOMS; c++) state.bars[c] *= up;
+		}
+		state.counted = span(lit, 0.35, 0.8);
+		state.keyed = ease(wrote / WRITES);
+		state.line = span(fell, 0, 0.2);
+		state.said = span(fell, 0.1, FALLS);
+	};
 	return {
 		...words,
-		frame(_t, dt, _clip, _filmed, read = 1) {
-			const now = performance.now();
-			// A frame taken over where it was in view goes on; one that comes back after a while starts again.
-			if (now - seen > FORGET && !(first && shown)) at = start;
-			first = false;
-			if (me === mover) {
-				seen = now;
-				// the evenings begin once the frame has come whole into the window
-				if (dt > 0 && (at > 0 || read > 0.5)) at += dt;
-				if (at >= END) at -= END - FIRST;
+		frame(_t, dt, _clip, _filmed, read = 1, told) {
+			if (told !== undefined) tell(told, dt, read);
+			else {
+				const now = performance.now();
+				// A frame taken over where it was in view goes on; one that comes back after a while starts again.
+				if (now - seen > FORGET && !(first && shown)) at = start;
+				first = false;
+				if (me === mover) {
+					seen = now;
+					// the evenings begin once the frame has come whole into the window
+					if (dt > 0 && (at > 0 || read > 0.5)) at += dt;
+					if (at >= END) at -= END - FIRST;
+				}
+				eveningAt(stillNow() ? WHOLE : at, state);
 			}
-			eveningAt(stillNow() ? WHOLE : at, state);
 			let mean = 0;
 			for (let i = 0; i < ROOMS; i++) {
 				px[i] = Math.pow(state.share[i], FILM);

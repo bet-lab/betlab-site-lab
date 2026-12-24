@@ -9,7 +9,7 @@
 	import { areasOfTool, topics, worksOf, type Topic } from '#lib/site/topics.js';
 	import { getSite } from '../context.js';
 	import { say } from '../copy.js';
-	import { altOf } from '../film/alts.js';
+	import { altOf, photoAltOf } from '../film/alts.js';
 	import Doors from '../Doors.svelte';
 	import FilmScene from '../film/FilmScene.svelte';
 	import Placed from '../film/Placed.svelte';
@@ -62,7 +62,7 @@
 
 <div class="area" style:--tone={inkOf(topic.id)}>
 	<section class="head" class:high class:alone data-film>
-		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} bind:reading /></div>
+		<div class="pic" data-head><FilmScene scene={topic.id} eager alt={altOf(topic.id, site.search)[lang]} stillAlt={altOf(topic.id, site.search, true)[lang]} photoAlt={photoAltOf(topic.id, site.search)?.[lang]} bind:reading /></div>
 		<div class="shade" style:opacity={shade}></div>
 		{#if reading?.chart.kind === 'year'}<Year stage={reading.chart.stage} moves {upright} />{/if}
 		<div class="wrap low">
