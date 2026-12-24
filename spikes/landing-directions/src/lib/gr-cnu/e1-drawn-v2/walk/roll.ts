@@ -20,3 +20,12 @@ export function rollAt(u: number, w: number, h: number): [number, number] {
 /** What lies left of the roll, and right of it, as clip paths of that picture. */
 export const leftOf = ([a, b]: [number, number]) => `polygon(0 0, ${a.toFixed(1)}px 0, ${b.toFixed(1)}px 100%, 0 100%)`;
 export const rightOf = ([a, b]: [number, number]) => `polygon(${a.toFixed(1)}px 0, 100% 0, 100% 100%, ${b.toFixed(1)}px 100%)`;
+
+/**
+ * Cut `e` to one of those, or leave it whole. While it is cut it is a layer of its own: the cut moves with every
+ * frame, and Safari would otherwise paint everything in it anew each time.
+ */
+export function cutTo(e: HTMLElement, shape: string) {
+	e.style.clipPath = shape;
+	e.style.willChange = shape ? 'transform' : '';
+}

@@ -29,7 +29,7 @@
 	import { ABOVE, CROP, TALL, W, WIDE, media, type Rect } from './media.js';
 	import { reel } from './reel.js';
 	import { REST, restAt } from './rest.js';
-	import { leftOf, rightOf, rollAt, thick } from './roll.js';
+	import { cutTo, leftOf, rightOf, rollAt, thick } from './roll.js';
 	import { SHEETS } from './sheets.js';
 	import { FIX_AT, REEL, SEGS, clamp, fixed, holdTime, moment, said, sheetAt, smooth } from './timeline.js';
 
@@ -171,7 +171,7 @@
 			lying = key;
 			for (const e of [...on, tube]) e.style.visibility = there ? 'visible' : 'hidden';
 			if (!there) {
-				for (const e of off) e.style.clipPath = '';
+				for (const e of [...on, ...off]) cutTo(e, '');
 				paper.tell(null);
 				return;
 			}
@@ -180,10 +180,10 @@
 			const edge = rollAt(u, w, h);
 			const [a, b] = edge;
 			const [mine, bare] = laying ? [leftOf(edge), rightOf(edge)] : [rightOf(edge), leftOf(edge)];
-			for (const e of on) e.style.clipPath = mine;
-			shades!.style.clipPath = bare;
+			for (const e of on) cutTo(e, mine);
+			cutTo(shades!, bare);
 			// under an upright picture the words stand on the ground, not on either
-			lit!.style.clipPath = panel.matches ? '' : bare;
+			cutTo(lit!, panel.matches ? '' : bare);
 			// the roll grows thinner as it gives the paper out, and thicker as it takes it up again
 			tube.style.transform = `translate(${((a + b) / 2).toFixed(1)}px, -50%) rotate(${Math.atan((a - b) / Math.max(1, h)).toFixed(4)}rad)`;
 			const d = thick(w) * (laying ? 1.2 - 0.35 * u : 0.85 + 0.35 * u);

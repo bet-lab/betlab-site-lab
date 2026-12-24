@@ -22,7 +22,7 @@
 	import { calm, onframe, view } from '../walk/view.svelte.js';
 	import Sheet, { AWAY } from '../walk/Sheet.svelte';
 	import { media as land } from '../walk/media.js';
-	import { leftOf, rightOf, rollAt, thick } from '../walk/roll.js';
+	import { cutTo, leftOf, rightOf, rollAt, thick } from '../walk/roll.js';
 	import { clamp, sheetAt, smooth } from '../walk/timeline.js';
 	import Phrases from '../Phrases.svelte';
 	import { ALONG, HOUSE, NAMES, OPEN, ROUND, TOWN, WORKS } from './copy.js';
@@ -245,7 +245,7 @@
 			lying = key;
 			for (const e of [laid!, pencilled!, tube]) e.style.visibility = there ? 'visible' : 'hidden';
 			if (!there) {
-				for (const e of [shades!, lit!]) e.style.clipPath = '';
+				for (const e of [laid!, pencilled!, shades!, lit!]) cutTo(e, '');
 				return;
 			}
 			const tallness = h - there.foot;
@@ -256,11 +256,11 @@
 			const [a, b] = edge;
 			// all of it is down: nothing of the photograph shows past the roll
 			const [mine, bare] = laying ? [u >= 1 ? '' : leftOf(edge), rightOf(edge)] : [rightOf(edge), leftOf(edge)];
-			laid!.style.clipPath = mine;
+			cutTo(laid!, mine);
 			// under the picture the words stand on the ground, on neither side of the roll
-			pencilled!.style.clipPath = there.foot ? 'inset(0 0 0 100%)' : mine;
-			shades!.style.clipPath = there.foot ? '' : bare;
-			lit!.style.clipPath = there.foot ? '' : bare;
+			cutTo(pencilled!, there.foot ? 'inset(0 0 0 100%)' : mine);
+			cutTo(shades!, there.foot ? '' : bare);
+			cutTo(lit!, there.foot ? '' : bare);
 			tube.style.visibility = laying && u >= 1 ? 'hidden' : 'visible';
 			tube.style.transform = `translate(${((a + b) / 2).toFixed(1)}px, -50%) rotate(${Math.atan((a - b) / Math.max(1, tallness)).toFixed(4)}rad)`;
 			tube.style.setProperty('--thick', ((thick(w) * (laying ? 1.2 - 0.35 * u : 0.85 + 0.35 * u)) / TUBE).toFixed(3));
