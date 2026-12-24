@@ -177,8 +177,8 @@ const words = (g: string[][]) => g.flat().length;
 /** a phrase as a part: kept whole where it fits the narrowest column (`fits`), else one that moves to the
  *  next line whole, inside which the clusters are kept where that column holds them (`holds`: only their
  *  width counts, a cluster is never cut for its letters), and its last ones stay together where they fit
- *  that column, so that where it runs on no line of it holds its last word alone ('Test)'): the words after
- *  its last hyphened word, the noun they lead to ('Privacy-preserving | transfer learning framework'), else
+ *  that column, so that where it runs on no line of it holds its last word alone ('Test)'): what its last 'and'
+ *  joins on, where that is more than a word ('of ground | and ground heat exchanger'), else the words after its last hyphened word, the noun they lead to ('Privacy-preserving | transfer learning framework'), else
  *  two words or more of about `min` characters. Where no such end fits ('small' and one long word), the last
  *  word may stand alone */
 function part(g: string[][], fits: (t: string) => boolean, holds: (t: string) => boolean, min: number, em: (t: string) => number): Part {
@@ -186,7 +186,9 @@ function part(g: string[][], fits: (t: string) => boolean, holds: (t: string) =>
 	if (fits(t)) return { text: t, keep: true };
 	let k = g.length - 1;
 	const h = g.findLastIndex((c) => c.some((w) => /\p{L}[-\u2013]\p{L}/u.test(w)));
-	if (h >= 0 && h < g.length - 1 && words(g.slice(h + 1)) >= 2 && fits(text(g.slice(h + 1)))) k = h + 1;
+	const j = g.findLastIndex((c, i) => i > 0 && JOIN.has(bare(c[0]))), joined = j > 0 ? g.slice(j).flat().slice(1) : [];
+	if (joined.length > 1 && !joined.slice(0, -1).some((w) => /[.,;:]$/.test(w)) && fits(text(g.slice(j)))) k = j;
+	else if (h >= 0 && h < g.length - 1 && words(g.slice(h + 1)) >= 2 && fits(text(g.slice(h + 1)))) k = h + 1;
 	else while (k > 0 && (words(g.slice(k)) < 2 || width(text(g.slice(k))) < min) && fits(text(g.slice(k - 1)))) k--;
 	if (words(g.slice(k)) < 2 || !fits(text(g.slice(k)))) k = g.length;
 	const inner: Part[] = g.slice(0, k).map((c) => ({ text: c.join(' '), keep: (c.length > 1 || /[-\u2013]/.test(c[0])) && holds(c.join(' ')) }));
