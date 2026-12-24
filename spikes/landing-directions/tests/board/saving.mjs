@@ -1135,6 +1135,19 @@ export function savingTests(engine) {
 			assert.deepEqual(await leftThere(server), []);
 		});
 
+		it('스타일 참고: an answer that is not the board\'s is not said to be, and the request can be left again', async ({ server, ...at }) => {
+			const page = await goTaste(at, '?ref=two');
+			// (its server is being started again: what stands in front of it answers)
+			await saves(page, (r) => r.fulfill({ status: 502, contentType: 'text/html', body: '' }));
+			await asking(page, 'two').fill('이렇게');
+			await leaveIt(page);
+			await page.getByRole('status').getByText('betlab 보드에 남기지 못했습니다. 잠시 뒤에 다시 눌러 주세요.', { exact: true }).waitFor();
+			await page.unroute(API);
+			await leaveIt(page);
+			await has(page, 'two', '');
+			assert.deepEqual(await leftThere(server), [['이렇게', 'taste:two']]);
+		});
+
 		it('스타일 참고: a lost answer is found out before every board has been read, and before its own has', async ({ server, ...at }) => {
 			const page = await at.context.newPage();
 			await page.route('**/sites/dartwork/api/board', () => {});

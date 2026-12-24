@@ -484,7 +484,7 @@
 		sendNote = '';
 		write(now);
 		let there = false;
-		/** What the server said against it, if it answered. */
+		/** What its board said against it. (An answer without that is not the board's: what stands in front of its server gave it.) */
 		let why = '';
 		// (what its board has of the very same is known before it goes: one more there is this one)
 		if (boards[now.to] || (await readBoard(now.to))) {
@@ -500,7 +500,7 @@
 				async (res) => {
 					if (res.ok) return true;
 					const said = (await res.json().catch(() => undefined))?.error;
-					why = typeof said === 'string' ? said : `HTTP ${res.status}`;
+					if (typeof said === 'string') why = said;
 					return false;
 				},
 				() => false
