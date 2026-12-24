@@ -108,6 +108,10 @@ export type Run = {
 	 */
 	frame(t: number, dt: number, clip: number, filmed: boolean, read?: number, told?: number): void;
 	reading(lang: Lang): Reading;
+	/** The frame was not in view until now: what comes or goes in a moment of its own is there, or gone, with its next frame. */
+	afresh?(): void;
+	/** Drawn again, the frame would be the picture it is until `told`, `read` or its size changes: nothing in it goes with the time. */
+	rests?(): boolean;
 	/** What the frame writes on the picture while its canvas draws (?renew=a). */
 	marks?(lang: Lang): Mark[];
 	/** The reading is to be asked for with this frame, not when it next would be: what it tells of comes or goes with

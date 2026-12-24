@@ -1285,3 +1285,8 @@ export const aiTrialAlt: Record<Way, { en: string; ko: string }> = {
 		ko: '위에서 본 도시의 아파트 동들. 소스라 적힌 한 동은 벽과 지붕에 가는 푸른 삼각 망을 덮고, 칸마다 부하만큼 물들어 있다. 그 망의 사본이 떠올라 점선 윤곽과 표시된 네 점만 있는 타깃 동으로 건너가 그 모양에 맞춰 앉고, 이어 네 점에서부터 바깥으로 타깃 자신의 빛깔로 바뀐다.'
 	}
 };
+/** b's photograph, before anything is laid on the blocks. */
+export const aiTransferPhotoAlt = {
+	en: 'Pale apartment blocks round a street junction, seen from a rooftop under an overcast sky. Beyond them the city runs to the horizon.',
+	ko: '흐린 하늘 아래 옥상에서 내려다본 도시. 갈림길 둘레에 밝은 빛깔의 아파트 동들이 서 있고, 그 너머로 건물들이 지평선까지 이어진다.'
+};

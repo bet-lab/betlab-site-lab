@@ -300,14 +300,19 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _
 	let lit = 0;
 	let wrote = 0;
 	let fell = 0;
+	/** Nothing of it came or went with the last frame. */
+	let rests = false;
 	const tell = (told: number, dt: number, read: number) => {
+		const [lamps, shares, line] = [lit, wrote, fell];
 		const leapt = was === null || Math.abs(told - was) > LEAP * dt;
 		const toward = (x: number, on: boolean, whole: number) => (leapt ? (on ? whole : 0) : clamp(x + (on ? dt : -3 * dt), 0, whole));
 		wrote = toward(wrote, told >= SHARES, WRITES);
 		fell = toward(fell, told >= DOWN, FALLS);
-		if (leapt && told > 0) lit = FIRST;
-		// the first evening's lamps wait for the frame to have come whole into the window, and hurry where the page goes on
-		else if (lit > 0 || read > 0.5 || told > 0) lit = Math.min(FIRST, lit + dt * (told > 0 ? 3 : 1));
+		// the first evening's lamps wait for the frame to have come whole into the window, and hurry where the page goes on;
+		// with the page gone back before that they go out again
+		const on = told > 0 || read > 0.5;
+		lit = leapt ? (on ? FIRST : 0) : clamp(lit + dt * (on ? (told > 0 ? 3 : 1) : -3), 0, FIRST);
+		rests = !leapt && lit === lamps && wrote === shares && fell === line;
 		was = told;
 		eveningAt(toldAt(told), state);
 		if (lit < FIRST) {
@@ -327,6 +332,7 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _
 		frame(_t, dt, _clip, _filmed, read = 1, told) {
 			if (told !== undefined) tell(told, dt, read);
 			else {
+				rests = false;
 				const now = performance.now();
 				// A frame taken over where it was in view goes on; one that comes back after a while starts again.
 				if (now - seen > FORGET && !(first && shown)) at = start;
@@ -352,6 +358,8 @@ const create = (gl: WebGL2RenderingContext, prog: WebGLProgram, shown = false, _
 			for (const see of watchers) see(state);
 		},
 		reading: (lang) => reading(lang, stillNow() ? 'still' : 'live'),
+		afresh: () => void (was = null),
+		rests: () => rests,
 		dispose() {
 			gl.deleteTexture(tex);
 		}

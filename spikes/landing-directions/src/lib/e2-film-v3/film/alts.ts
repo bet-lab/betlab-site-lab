@@ -4,9 +4,10 @@
 import type { Text } from '#lib/site/topics.js';
 import { pictures } from '../copy.js';
 import { aiTrialAlt } from './scenes/ai.js';
+import { aiTransferPhotoAlt } from './scenes/ai-transfer.js';
 import { envTrialAlt } from './scenes/env-trial.js';
 import { openG10OnceAlt } from './scenes/open-g10.js';
-import { renewDuskAlt, renewDuskOnceAlt, renewDuskStill } from './scenes/renew-dusk.js';
+import { renewDuskAlt, renewDuskOnceAlt, renewDuskPhotoAlt, renewDuskStill } from './scenes/renew-dusk.js';
 import { openOwnStill, openTrialAlt, openTrialPhotoAlt, openTrialStillAlt } from './scenes/open.js';
 import { yearAlt, yearPhotoAlt, yearStillAlt } from './scenes/prob-year.js';
 import { storyOf } from './story.js';
@@ -33,10 +34,14 @@ export const altOf = (id: SceneId, search: string, still = false): Text => {
 	return (still && trial.stills && Object.hasOwn(trial.stills, v) ? trial.stills[v] : undefined) ?? trial.alts[v];
 };
 
+/** The photographs a story told by the scroll begins with (story.ts), where nothing else says what they show. */
+const ONCE_PHOTO: Partial<Record<SceneId, Text>> = { ai: aiTransferPhotoAlt, renewable: renewDuskPhotoAlt };
+
 /** The description of a frame's bare photograph, where a version's shows less than its still (it stands until the
  *  canvas draws). */
 export const photoAltOf = (id: SceneId, search: string): Text | undefined => {
 	if (id === 'probabilistic' && new URLSearchParams(search).get('prob') === 'a') return yearPhotoAlt;
+	if (ONCE_PHOTO[id] && storyOf(id, search)) return ONCE_PHOTO[id];
 	const v = id === 'open' ? new URLSearchParams(search).get('open') : null;
 	return v !== null && Object.hasOwn(openTrialPhotoAlt, v) ? openTrialPhotoAlt[v] : undefined;
 };

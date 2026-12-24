@@ -18,7 +18,7 @@
 	import { openEarly } from './scenes/open.js';
 	import { yearEarly } from './scenes/prob-year.js';
 	import { renewEarly } from './scenes/renew-dusk.js';
-	import { BEHIND, FASTEST, PACE, SLOWEST, leave, leftAt, onceEarly, storyOf } from './story.js';
+	import { BEHIND, FASTEST, PACE, SLOWEST, byScroll, leave, leftAt, onceEarly, storyOf } from './story.js';
 	import { noGL, type Mark, type Reading, type Run, type SceneId } from './types.js';
 	import { look, toneIndex } from '../tone.svelte.js';
 
@@ -169,6 +169,13 @@
 		let at: number | undefined;
 		/** How far it was told when the reading was last asked for. */
 		let saidAt: number | undefined;
+		/** The stories go with the page's scroll: a frame of its stage that is not in view keeps its model and its reading up
+		 *  with the page, but is drawn only when it comes into view. */
+		let sparing = false;
+		/** The canvas holds an earlier picture than its model does. */
+		let stale = false;
+		/** The frame is in view and nothing in it moves: no more of it is drawn until something about it changes. */
+		let resting = false;
 		/** Where the page had it told when the frame came into view: at its start from above, on its way from below or where
 		 *  a page is loaded again. */
 		let entered = 0;
@@ -220,8 +227,9 @@
 				paper = untrack(() => def).create(noGL, {} as WebGLProgram, true, undefined, !untrack(() => bare));
 				paper.frame(6, 0, 0, false);
 			}
-			// (where the still stands it is the still's moment; before the canvas, the one the story will be taken up at)
-			if (long) paper.frame(6, 0, 0, false, 1, still_.matches || failed || standing ? undefined : (at ?? begin()));
+			// (where the still stands it is the still's moment; where the photograph does, before the canvas draws, the
+			// photograph's, which is the story's beginning, wherever the page is: both go to their place with the first frame)
+			if (long) paper.frame(6, 0, 0, false, 1, still_.matches || failed || standing ? undefined : 0);
 			const lang = untrack(() => site.lang);
 			told = lang;
 			held = still_.matches && !!paper.stillReading;
@@ -291,15 +299,17 @@
 			if (!gl || !run || !canvas) return;
 			// Not every change of pixel ratio is told, so a frame that moves checks for itself.
 			if (dense() !== ratio) size();
-			const first = !last;
-			const dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016;
+			const first = !last && !resting;
+			const dt = last ? Math.min(Math.max(now - last, 0) / 1000, 0.1) : 0.016;
 			last = now;
+			resting = false;
+			const watched = untrack(() => live);
 			const moving = !still_.matches;
 			if (moving) clock += dt;
 			const d = untrack(() => def);
 			// The colour follows where the page has asked it to be, no faster than its arrival can be watched.
 			const want = untrack(() => read);
-			if (!moving || (long && !untrack(() => live))) shown = want;
+			if (!moving || (long && !watched)) shown = want;
 			else shown += Math.sign(want - shown) * Math.min(Math.abs(want - shown), dt / (want > shown ? (long ? 0.6 : 1.25) : 0.45));
 			// The film: a frame of it goes to its texture when a new one has come.
 			if (video && moving && video.readyState >= 2 && (fresh || (!byFrame && video.currentTime !== seenAt))) {
@@ -328,8 +338,10 @@
 			gl.uniform1f(loc.uHalo, GLOW[untrack(() => scene)]);
 			gl.uniform1f(loc.uLift, LIFT[untrack(() => scene)]);
 			const point = follow(dt, first);
+			if (point !== undefined && (first || !watched)) run.afresh?.();
 			run.frame(moving ? clock : 6, moving ? dt : 0, clip, filmed && moving, shown, point);
-			gl.drawArrays(gl.TRIANGLES, 0, 3);
+			stale = sparing && drawn && !watched;
+			if (!stale) gl.drawArrays(gl.TRIANGLES, 0, 3);
 			if (!drawn) drawn = true;
 			// (while a story is told the values keep up with it, and where it stops they are of that very moment)
 			const behind = point !== undefined && point !== saidAt && (now - said > 50 || point === (untrack(() => tell) ?? 1));
@@ -344,8 +356,11 @@
 				}
 			}
 			// (A run may have asked for a frame while this one was drawn: one chain of frames, not two.)
-			if (moving && isSeen() && untrack(() => live) && document.visibilityState === 'visible') {
-				if (!raf) raf = requestAnimationFrame(draw);
+			if (moving && isSeen() && watched && document.visibilityState === 'visible') {
+				// (its story told as far as the page has it, its reading on it and the values given, a frame in which nothing
+				// goes with the time is the same picture until something about it changes, and `kick` is called)
+				resting = point !== undefined && point === (untrack(() => tell) ?? 1) && shown === want && saidAt === point && told === untrack(() => site.lang) && !!run.rests?.();
+				if (!raf && !resting) raf = requestAnimationFrame(draw);
 			} else video?.pause();
 		};
 		const kick = () => {
@@ -410,7 +425,13 @@
 			filmed = false;
 			fresh = false;
 			drawn = false;
+			stale = false;
+			// (a frame at rest has been in view until now, whenever it was last drawn)
+			if (resting && at !== undefined) leave(untrack(() => scene), at);
+			resting = false;
 			marks = [];
+			// the first frame of the next run gives its values with its picture
+			if (long) said = 0;
 		};
 
 		// The browser takes a context: wait for it to come back, with the still in the canvas's place.
@@ -437,8 +458,8 @@
 			resumed = standing = inView && (resumed || drawn);
 			const blank = !!(run?.blankWhenLost ?? paper?.blankWhenLost);
 			clear();
-			// a frame far away is taken up where the page then is
-			if (!inView) at = undefined;
+			// a frame far away is taken up where the page then is; one that goes by itself, where it had got to
+			if (!inView && untrack(() => tell) !== undefined) at = undefined;
 			// a run that asks it: the panel reads as before a canvas drew, until one draws again
 			if ((blank || long) && !leaving) say();
 			cv.removeEventListener('webglcontextlost', onLost);
@@ -571,6 +592,11 @@
 			if (shown && isClose() && untrack(() => near)) void start();
 			else release(!shown);
 			if (isSeen()) kick();
+			// come into view with an earlier picture on its canvas: it is drawn now, before the page is shown
+			if (stale && raf && untrack(() => live)) {
+				cancelAnimationFrame(raf);
+				draw(performance.now());
+			}
 		};
 
 		// Hold the canvas from a screen away; move only while some of the frame is in the window.
@@ -634,6 +660,7 @@
 		still_.addEventListener('change', rebuild);
 		phone.addEventListener('change', rebuild);
 		long = storyOf(untrack(() => scene), location.search);
+		sparing = byScroll(location.search);
 		say();
 
 		// A scene's trial version is chosen by the address (TRIALS): another one asked for on the same
@@ -653,6 +680,7 @@
 					paper?.dispose?.();
 					paper = null;
 					long = storyOf(scene, now_);
+					sparing = byScroll(now_);
 					at = undefined;
 					say();
 					rebuild();
@@ -674,7 +702,7 @@
 				untrack(() => {
 					if (live && !wasLive) entered = tell ?? 0;
 					wasLive = live;
-					if (!run && (told !== site.lang || (long && near && !failed))) say();
+					if (!run && told !== site.lang) say();
 					settle();
 				});
 			});

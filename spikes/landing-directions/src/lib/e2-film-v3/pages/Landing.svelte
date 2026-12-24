@@ -212,7 +212,8 @@
 					if (now !== location.search || now === query) return;
 					const [was, had] = [place, script];
 					query = now;
-					if (script.len === had.len) return;
+					// (two scripts may be as long and have their frames begin in other places)
+					if (script.at.every((at, k) => at === had.at[k]) && script.len === had.len) return;
 					void tick().then(() => {
 						returnTo(was);
 						long = 0;
