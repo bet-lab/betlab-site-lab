@@ -256,22 +256,21 @@ export function studiesTests(engine) {
 
 		it('recording: played, the scene under it is the one on screen; it waits while the pointer is at the name, and stays where that was copied', async ({ go }) => {
 			const page = await go('?v=studies&s=e1-points-v3');
-			// (the last moment but one: the scene before the last)
-			await page.getByRole('button', { name: '11번째 장면부터 재생' }).click();
+			// (the moment pressed shows the scene before; it is far from the end, where a recording stops by itself)
+			await page.getByRole('button', { name: '5번째 장면부터 재생' }).click();
+			await until('the scene that comes is named', async () => (await shownScene(page)) === 'E1v3-5');
 			const video = page.locator('[data-study-panel] video');
-			const runs = () => video.evaluate((v) => !v.paused && !v.seeking && v.readyState > 2);
-			await until('it plays', runs);
-			await until('its scene is named', async () => (await shownScene(page)) === 'E1v3-8');
+			const stands = () => video.evaluate((v) => v.paused && !v.ended);
 			const name = page.locator('[data-scene-shown] button');
 			await name.hover();
-			await until('it waits', async () => !(await runs()));
+			await until('it waits', stands);
 			await page.mouse.move(5, 5);
-			await until('it goes on', runs);
+			await until('it goes on', () => video.evaluate((v) => !v.paused && !v.seeking && v.readyState > 2));
 			await name.click();
 			await page.mouse.move(5, 5);
 			// (what goes on does so at once)
 			await sleep(400);
-			assert.equal(await runs(), false);
+			assert.ok(await stands());
 		});
 
 		it('recording: a moment only pointed at is named, and what is copied after is the scene shown then', async ({ go }) => {

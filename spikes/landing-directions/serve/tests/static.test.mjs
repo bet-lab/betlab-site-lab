@@ -286,7 +286,7 @@ test('다시 짓는 동안에도 온전한 판 하나를 보낸다', async (t) =
 
 test('시안을 가리키는 보드의 주소는 쪽을 찾지 않는 이에게 그 시안을 글로 답한다', async (t) => {
 	const words = `# E1 v3 — 시안\n${'장면\n'.repeat(500)}`;
-	const root = folder(t, { 'sites/a/board/index.html': page, 'sites/a/board/text/e1-v3.md': words, 'sites/a/e1-v3/index.html': page });
+	const root = folder(t, { 'sites/a/board/index.html': page, 'sites/a/board/text/e1-v3.md': words, 'sites/a/other.md': 'other', 'sites/a/e1-v3/index.html': page, 'sites/a/e1-v3/text/e1-v3.md': 'other' });
 	const base = await serve(t, '--root', root);
 	const BOTH = 'Accept, Accept-Encoding';
 	const browser = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
@@ -316,7 +316,7 @@ test('시안을 가리키는 보드의 주소는 쪽을 찾지 않는 이에게 
 	assert.equal((await get(address, browser, kept)).status, 200);
 
 	// The page, for one that names none, or none there is; and any other page stays what it is.
-	for (const target of ['/sites/a/board/', '/sites/a/board/?v=studies', '/sites/a/board/?s=gone', '/sites/a/board/?s=..%2F..%2Fe1-v3', '/sites/a/e1-v3/?s=e1-v3']) {
+	for (const target of ['/sites/a/board/', '/sites/a/board/?v=studies', '/sites/a/board/?s=gone', '/sites/a/board/?s=..%2F..%2Fother', '/sites/a/e1-v3/?s=e1-v3']) {
 		const r = await get(target, '*/*');
 		assert.equal(r.status, 200, target);
 		assert.equal(r.body.toString(), page, target);
