@@ -3,8 +3,8 @@
 import { along, atX, line, run, sides, type Pt, type Quad, type Stroke as Drawn } from '../about/pencil.js';
 
 /** A stroke of the pencil. `fine`: dots, for what lies in the ground and cannot be seen. `thin`: a lighter hand, for
- *  what repeats (the bars of a railing, the seams of a roof, the blades of a grille). */
-export type Stroke = Drawn & { fine?: boolean; thin?: boolean };
+ *  what repeats (the bars of a railing, the seams of a roof, the blades of a grille). `faint`: lighter still, for shading. */
+export type Stroke = Drawn & { fine?: boolean; thin?: boolean; faint?: boolean };
 
 /** One drawing: what goes, what comes. */
 export type Plan = {

@@ -21,7 +21,8 @@
 		at,
 		still = false,
 		part = { x: 0, y: 0, w: W, h: H },
-		px = 1440
+		px = 1440,
+		light = 1
 	}: {
 		plan: Plan;
 		/** graphite on paper; chalk — a pale pencil — over the hillside at dusk */
@@ -34,6 +35,8 @@
 		part?: Rect;
 		/** standing still: how wide the box is on the screen, in px */
 		px?: number;
+		/** a finer pencil for a close drawing of a small thing: its share of the usual width */
+		light?: number;
 	} = $props();
 
 	const id = $props.id();
@@ -46,7 +49,7 @@
 	const penFor = (perPx: number, width: number) => {
 		const scale = k / perPx;
 		const base = width < 720 ? 0.84 : 1.06;
-		return base * Math.min(1, Math.max(0.6, 0.34 + 0.62 * scale));
+		return light * base * Math.min(1, Math.max(0.6, 0.34 + 0.62 * scale));
 	};
 	const pen = $derived((penFor(part.w / Math.max(1, px), px) * (part.w / Math.max(1, px))) / k);
 
@@ -132,7 +135,7 @@
 			</g>
 			<g class="new" bind:this={fresh}>
 				{#each lines as s, i (i)}
-					<path d={s.d} class:thin={s.thin} class:fine={s.fine} style:--l="{s.l}px" />
+					<path d={s.d} class:thin={s.thin} class:faint={s.faint} class:fine={s.fine} style:--l="{s.l}px" />
 				{/each}
 			</g>
 		</g>
@@ -164,6 +167,11 @@
 	.new .thin {
 		stroke-width: calc(var(--pen) * 0.96);
 		stroke-opacity: 0.74;
+	}
+	/* the shading of a figure: barely there, and there is much of it */
+	.new .faint {
+		stroke-width: calc(var(--pen) * 0.66);
+		stroke-opacity: 0.54;
 	}
 	/* what lies in the ground: dots */
 	.new .fine {
