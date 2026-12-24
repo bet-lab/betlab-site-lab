@@ -9,7 +9,10 @@
 	const title = $derived(ends(item.title));
 	/** the picture fills an upright square: a wide one stands wider than the square it fills */
 	const over = $derived(Math.max(1, (item.photo?.ratio ?? 1) / 0.8));
-	const sizes = $derived(`(max-width: 860px) ${Math.ceil(33.4 * over)}vw, ${Math.ceil(346 * over)}px`);
+	/** a third of the page on a narrow screen; beside the side column, a third of what the column leaves */
+	const sizes = $derived(
+		`(max-width: 860px) ${Math.ceil(33.4 * over)}vw, (max-width: 1440px) calc((28.8vw - 66px) * ${over}), ${Math.ceil(346 * over)}px`
+	);
 </script>
 
 <a class="tile" class:text={!item.photo} href={to(href)}>

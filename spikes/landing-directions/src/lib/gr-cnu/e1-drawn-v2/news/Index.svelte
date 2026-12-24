@@ -63,7 +63,7 @@
 				<h2 class="t"><Lines lines={{ d: titleLines, p: lead.phrases ?? [lead.title] }} /></h2>
 				<p class="ld">{lead.lead}</p>
 				{#if lead.photo}
-					<span class="pic"><Pic photo={lead.photo} eager sizes="(max-width: 860px) 100vw, 1040px" /></span>
+					<span class="pic"><Pic photo={lead.photo} eager sizes="(max-width: 860px) 92vw, (max-width: 1440px) calc(86.4vw - 200px), 1040px" /></span>
 				{/if}
 			</a>
 		{/if}
