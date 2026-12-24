@@ -253,6 +253,14 @@ export function lookTests(engine) {
 			assert.equal(left, true);
 		});
 
+		it('용어 사전: the long list scrolls in its own box, and the page is as long as the window', async ({ go }) => {
+			const page = await go('?v=terms');
+			await until('the list is longer than its box', () =>
+				page.evaluate(() => [...document.querySelectorAll('[role=tabpanel] *')].some((x) => x.checkVisibility() && getComputedStyle(x).overflowY === 'auto' && x.scrollHeight > 3 * x.clientHeight))
+			);
+			assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0);
+		});
+
 		it('찾기: on a phone the field ends with a button that empties it and gives the row back', async ({ go }) => {
 			const page = await go('?v=library');
 			await page.setViewportSize({ width: 390, height: 844 });
