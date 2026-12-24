@@ -738,6 +738,12 @@ export function lookTests(engine) {
 			await page.keyboard.press('Escape');
 			await until('it unfolds as they close', () => folded.isHidden());
 			await until('and the keyboard is on the first that came out', () => has(bar.locator('[data-slot="select-trigger"]').first()));
+			// Chosen by hand, it folds with no words over the header that would stay there.
+			await order(bar).click();
+			await page.getByRole('option').last().click();
+			await until('it has folded again', () => folded.isVisible());
+			await sleep(500);
+			assert.equal(await page.locator('[data-slot="tooltip-content"]').count(), 0);
 		});
 
 		it('요소: what the keyboard comes to is not under the bar over the tiles', async ({ go }) => {

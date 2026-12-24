@@ -1420,7 +1420,8 @@
 						{@render result()}
 						{#if view === 'library'}
 							<Popover.Root>
-								<Tooltip.Root>
+								<!-- (it is given the focus as the bar folds, also after a choice by hand: then without its words over the header) -->
+								<Tooltip.Root ignoreNonKeyboardFocus>
 									<Tooltip.Trigger>
 										{#snippet child({ props: tipProps })}
 											<Popover.Trigger {...tipProps}>

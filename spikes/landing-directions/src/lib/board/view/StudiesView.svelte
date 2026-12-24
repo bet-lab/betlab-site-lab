@@ -136,13 +136,20 @@
 		const first = from.find(holds(settled)) ?? from[0];
 		return first && { family: first, version: shownOf(first) };
 	});
-	/** Another filter: the one in the panel gives way to one that matches, its own family's first. */
+	/** Another filter: the one in the panel gives way to one that matches, its own family's first. (Where the search finds
+	 * none under it, to one of the filter's.) */
 	function filter(k: string) {
 		kind = k;
 		onkind?.(k);
-		if (!current || fits(current.version)) return;
-		const next = current.family.versions.findLast(fits) ?? families.find((f) => f.versions.some(fits))?.versions.findLast(fits);
-		if (next) picked = next.slug;
+		if (!current) return;
+		for (const matches of [fits, ofKind]) {
+			if (matches(current.version)) return;
+			const next = current.family.versions.findLast(matches) ?? families.find((f) => f.versions.some(matches))?.versions.findLast(matches);
+			if (next) {
+				picked = next.slug;
+				return;
+			}
+		}
 	}
 
 	// The size of the pictures: the fewest columns with which every row fits the window.
@@ -465,17 +472,17 @@
 									{@const own = bucketOf(x)}
 									{@const marked = !!own && !!corner[own] && x.slug !== v.slug}
 									<!-- (from the keyboard: Shift with ← →, or the panel's list; to the hand it is as tall as the room around it, and
-									     wide enough to be hit. One with a mark takes 30px, down to those 24 in a small cell: the smallest there
-									     is holds four) -->
+									     wide enough to be hit. The 6px after its words: where the row has no room for them, all but 1.5 wrap out
+									     of sight) -->
 									<button
 										type="button"
 										tabindex={-1}
 										aria-current={x.slug === v.slug ? 'true' : undefined}
-										class={cn('relative rounded-sm text-left outline-none after:absolute after:inset-x-0 after:-inset-y-1 hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', marked ? 'basis-[30px]' : 'basis-6', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
+										class={cn('relative rounded-sm text-left outline-none after:absolute after:inset-x-0 after:-inset-y-1 hover:text-foreground hover:underline hover:underline-offset-2 focus-visible:ring-2 focus-visible:ring-foreground', x.slug === v.slug ? 'font-semibold text-foreground' : 'text-muted-foreground', !fits(x) && 'opacity-40')}
 										aria-label="{x.label}{own ? `, ${bucketKo[own]}` : ''}"
 										onclick={(e) => pick(x.slug, e)}
 										data-version-pick={x.slug}
-										><span class="inline-block min-w-6 pr-[1.5px]">{#if marked}<span class={cn('mr-px mb-[2.5px] inline-block size-1.5', corner[own!])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</span></button
+										><span class="block h-4 min-w-6 overflow-hidden whitespace-normal after:inline-block after:w-[4.5px] after:content-['']"><span class="pr-[1.5px] whitespace-nowrap">{#if marked}<span class={cn('mr-px mb-[2.5px] inline-block size-1.5', corner[own!])} style="clip-path: polygon(0 0, 100% 0, 0 100%)"></span>{/if}{n === 0 ? x.label : x.label.replace(`${f.label} `, '')}</span></span></button
 									>
 								{/each}
 								<!-- (where there is room for it too; the panel says it) -->

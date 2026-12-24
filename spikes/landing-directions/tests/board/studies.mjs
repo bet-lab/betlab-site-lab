@@ -137,33 +137,55 @@ export function studiesTests(engine) {
 			assert.equal(await picked(page), 'e1-points');
 		});
 
-		it('grid: the versions under a picture are wide enough to be hit, none lies over another, and all are in their cell', async ({ go, server }) => {
+		it('a filter pressed while a search finds nothing opens the panel on one the filter shows', async ({ go, server }) => {
+			await put(server, 'r2-fields', { bucket: 'undecided' });
+			const page = await go('?v=studies&s=e1-points-v3');
+			await until('it is that one', async () => (await picked(page).catch(() => '')) === 'e1-points-v3');
+			await page.keyboard.press('/');
+			await page.keyboard.type('없는말입니다');
+			await page.locator('[data-none-found]').waitFor();
+			await page.getByRole('button', { name: /^보류/ }).first().click();
+			await until('it gives way', async () => (await picked(page).catch(() => '')) === 'r2-fields');
+			await page.getByRole('button', { name: '찾는 말 지우기' }).click();
+			await sleep(200);
+			assert.equal(await picked(page), 'r2-fields');
+		});
+
+		it('grid: the versions under a picture are wide enough to be hit, stand apart, and are in their cell', async ({ go, server }) => {
 			const page = await go('?v=studies');
-			await cell(page, 'b3-cinematic-v9').waitFor();
+			await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
 			// (each with a bucket, whose mark takes room too: those of the studies with the most versions)
 			const most = await page.evaluate(() => [...document.querySelectorAll('[data-study-card]')].map((c) => [...c.querySelectorAll('[data-version-pick]')].map((x) => x.dataset.versionPick)).filter((l) => l.length > 2));
-			assert.ok(most.some((l) => l.length === 4));
+			assert.ok(most.some((l) => l.length > 3));
 			for (const slug of most.flat()) await put(server, slug, { bucket: 'element' });
+			// (without its first, a study's name is on the second: a long one)
+			await put(server, 'e1-points', { bucket: 'drop' });
 			await go('?v=studies', page);
 			await until('the marks are there', async () => (await page.locator('[data-version-pick="b3-cinematic"] [style*="clip-path"]').count()) === 1);
-			// (from the widest cells here to the smallest there are)
-			for (const width of [1440, 1280, 1260, 1040, 870, 840, 390]) {
+			for (const width of [1440, 1280, 1260, 1040, 870, 840, 390, 320]) {
 				await page.setViewportSize({ width, height: 900 });
 				let wrong = [];
 				const look = async () => {
 					wrong = await page.evaluate(async () => {
 						// (the grid has its columns for a width once the page is drawn at it)
 						for (let n = 0; n < 2; n++) await new Promise((done) => requestAnimationFrame(done));
-						const past = [...document.querySelectorAll('[data-version-pick]')].flatMap((x) => {
-							const { left, right, top, bottom } = x.getBoundingClientRect();
+						const wordsEnd = (x) => {
+							const texts = document.createTreeWalker(x, NodeFilter.SHOW_TEXT);
 							const words = document.createRange();
-							words.selectNodeContents(x);
-							const its = words.getBoundingClientRect();
-							const end = x.closest('[data-study-card]').getBoundingClientRect().right;
-							// (a point is looked up at the whole pixel nearest to it: a pixel in from each end is its own)
-							const hits = (at) => bottom > innerHeight || x.contains(document.elementFromPoint(at, (top + bottom) / 2));
-							// (a name in wide letters, such as "W1", takes up to 4px more with its mark: a third of the gap to the next cell)
-							return right - left >= 23.9 && hits(left + 1) && hits(right - 1) && its.right <= right + 0.1 && right <= end + 4 ? [] : [`${x.dataset.versionPick}: ${left.toFixed(1)}–${right.toFixed(1)}, its words to ${its.right.toFixed(1)}, its cell to ${end.toFixed(1)}`];
+							while (texts.nextNode()) if (texts.currentNode.data.trim()) words.selectNodeContents(texts.currentNode);
+							return words.getBoundingClientRect().right;
+						};
+						const past = [...document.querySelectorAll('[data-study-card]')].flatMap((card) => {
+							const cell = card.getBoundingClientRect();
+							const names = [...card.querySelectorAll('[data-version-pick]')].map((x) => ({ x, box: x.getBoundingClientRect(), end: wordsEnd(x) }));
+							// 6px from the words of one to the next, and where the cell has no room for that, 1.5 at the least.
+							const all = names.reduce((sum, { box, end }) => sum + Math.max(24, end - box.left + 6), 0);
+							const apart = all <= cell.width ? 6 : 1.5;
+							return names.flatMap(({ x, box: { left, right, top, bottom }, end }) => {
+								// (a point is looked up at the whole pixel nearest to it: a pixel in from each end is its own)
+								const hits = (at) => bottom > innerHeight || x.contains(document.elementFromPoint(at, (top + bottom) / 2));
+								return right - left >= 23.9 && hits(left + 1) && hits(right - 1) && right - end >= apart - 0.1 && end <= cell.right ? [] : [`${x.dataset.versionPick}: ${left.toFixed(1)}–${right.toFixed(1)}, its words to ${end.toFixed(1)}, its cell to ${cell.right.toFixed(1)}`];
+							});
 						});
 						return document.documentElement.scrollWidth > innerWidth ? [...past, `the page is ${document.documentElement.scrollWidth} wide`] : past;
 					});
@@ -173,16 +195,27 @@ export function studiesTests(engine) {
 			}
 		});
 
-		it('grid: where a cell has no room for all the versions, the first, the newest and the one shown are named', async ({ go }) => {
-			const page = await go('?v=studies');
-			const named = () => page.locator('[data-family="b3-cinematic"] [data-version-pick]').evaluateAll((l) => l.map((x) => x.dataset.versionPick));
-			await cell(page, 'b3-cinematic-v9').waitFor();
-			assert.deepEqual(await named(), ['b3-cinematic', 'b3-cinematic-v2', 'b3-cinematic-v8', 'b3-cinematic-v9']);
-			await page.setViewportSize({ width: 320, height: 640 });
-			await until('three have room', async () => (await named()).join() === 'b3-cinematic,b3-cinematic-v8,b3-cinematic-v9');
-			await go('?v=studies&s=b3-cinematic-v2', page);
-			await until('the one shown is among them', async () => (await named()).join() === 'b3-cinematic,b3-cinematic-v2,b3-cinematic-v9');
-		});
+		it(
+			'grid: where a cell has no room for all the versions, the first, the newest and the one shown are named',
+			async ({ go }) => {
+				const page = await go('?v=studies');
+				await page.locator('[data-studies-grid] [data-cell]').first().waitFor();
+				const [family, all] = await page.evaluate(() =>
+					[...document.querySelectorAll('[data-study-card]')].map((c) => [c.dataset.family, [...c.querySelectorAll('[data-version-pick]')].map((x) => x.dataset.versionPick)]).toSorted(([, a], [, b]) => b.length - a.length)[0]
+				);
+				assert.ok(all.length > 3);
+				const row = page.locator(`[data-family="${family}"]`);
+				const named = () => row.locator('[data-version-pick]').evaluateAll((l) => l.map((x) => x.dataset.versionPick));
+				await page.setViewportSize({ width: 320, height: 640 });
+				await until('three have room', async () => (await named()).length === 3);
+				const shown = await row.getAttribute('data-study-card');
+				for (const one of [all[0], shown, all.at(-1)]) assert.ok((await named()).includes(one), one);
+				await go(`?v=studies&s=${all[1]}`, page);
+				await until('the one picked is among them', async () => (await named()).join() === [all[0], all[1], all.at(-1)].join());
+			},
+			// (where every one has room, and more than there are now)
+			{ viewport: { width: 1920, height: 1000 } }
+		);
 
 		it('grid: every study in the window', async ({ go }) => {
 			const page = await go('?v=studies');
