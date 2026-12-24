@@ -10,9 +10,10 @@
 	let left: number | undefined;
 	/** where a page that is loaded anew stands, before any of its pictures has taken its room */
 	let put: number | undefined;
-	/** The part of the page that a reader is at and where it stood before the pictures changed the page, for all that do so
-	 *  at once: what stands between the change of one and its making good is no place of theirs */
-	let spot: readonly [Element, number] | undefined;
+	/** The part of the page that a reader is at, the one whose beginning they are held by (it or what follows it) and where
+	 *  that stood before the pictures changed the page, for all that do so at once: what stands between the change of one and
+	 *  its making good is no place of theirs */
+	let spot: readonly [at: Element, by: Element, was: number] | undefined;
 	let changing = 0;
 	if (typeof window !== 'undefined') {
 		const [how] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
@@ -124,26 +125,27 @@
 		const section = box.closest('section')!, stage = box.closest('.stage')!, head = stage.querySelector('header')!, small = section.querySelector<HTMLElement>('.how')!;
 		// The page grows or shrinks over the head of a reader who is past the picture. The part of the page that they are at,
 		// the one that stands two fifths of the way down the window, stays where it was through the change that is made right
-		// after this is called: its beginning or, where that is over the window already and its end is in sight, its end, which
-		// is where what follows begins. A browser sees to some of this by itself, but not every one, not always, and by another
-		// part of the page: what it has done is in the places measured after the change already, and only the rest is made good.
-		// Where the part they were at is a picture that does not come, what follows takes its place. A page that is held at a
-		// place, since a link has led there, is taken to it again
+		// after this is called: its beginning or, where that is over the window already and its end is nearer to them, its end,
+		// which is where what follows begins. A browser sees to some of this by itself, but not every one, not always, and by
+		// another part of the page: what it has done is in the places measured after the change already, and only the rest is
+		// made good. Where the part they were at is a picture that does not come, what follows takes its place. A page that is
+		// held at a place, since a link has led there, is taken to it again
 		const steady = async () => {
 			const parts = () => [...section.parentElement!.children].filter((e) => e.getClientRects().length).map((e) => [e, e.getBoundingClientRect().top] as const);
 			if (!spot) {
-				const all = parts(), i = all.findLastIndex(([, top]) => top < 0.4 * innerHeight), next = all[i + 1];
-				spot = (all[i]?.[1] < 0 && next?.[1] < innerHeight ? next : all[i]) ?? [section, 0];
+				const all = parts(), line = 0.4 * innerHeight, i = Math.max(0, all.findLastIndex(([, top]) => top < line)), [at, top] = all[i], next = all[i + 1];
+				spot = top < 0 && next && next[1] - line < line - top ? [at, ...next] : [at, at, top];
 			}
-			const [part, was] = spot, place = heldPlace();
+			const [at, by, was] = spot, place = heldPlace();
 			changing++;
 			try {
 				await tick();
 				if (gone) return;
 				if (place) return place();
-				const now = parts(), there = now.find(([e]) => e === part), next = now.find(([e]) => part.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING);
-				const by = there ? there[1] - was : next ? Math.min(0, next[1] - TOP) : 0;
-				if (Math.abs(by) >= 1) scrollBy({ top: by, behavior: 'instant' });
+				// where one stands now or, if it is gone, what follows it
+				const now = parts(), top = (e: Element) => (now.find(([x]) => x === e) ?? now.find(([x]) => e.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING))?.[1];
+				const off = now.some(([e]) => e === at) ? (top(by) ?? was) - was : Math.min(0, (top(at) ?? TOP) - TOP);
+				if (Math.abs(off) >= 1) scrollBy({ top: off, behavior: 'instant' });
 			} finally {
 				if (!--changing) spot = undefined;
 			}
