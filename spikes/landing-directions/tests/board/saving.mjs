@@ -127,7 +127,7 @@ export function savingTests(engine) {
 				await sleep(400);
 				await page.reload();
 				await until('and again after a reload', said);
-				await page.locator('[data-study-card], [data-tile], [data-take-out], [data-board-v6] [role=tabpanel] *').first().waitFor();
+				await page.locator('[data-study-card], [data-tile], [data-take-out], [data-board] [role=tabpanel] *').first().waitFor();
 				await pick(page);
 				await goes(named(page));
 				await until('nor does the address ask for it', async () => !(await query(page)).includes('none'));

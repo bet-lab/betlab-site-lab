@@ -2,7 +2,7 @@
 //   node scripts/specs-check.mjs [slug …]     (all files by default; exit 1 on any error)
 // Checks shape, that every term id exists (terms.ts, terms-proposed.ts or a study file's
 // proposedTerms), that `n` is an element of that study in the board catalog, that spans and clip
-// positions lie within the study's page (its measured scroll length, board-v6/lengths.ts), that
+// positions lie within the study's page (its measured scroll length, board/lengths.ts), that
 // effect areas lie inside the frame, that each font family is loaded by fonts.ts, and that no text
 // carries a maker's note or a private detail. Extra private words to refuse can be given, outside
 // the repository, as a regular expression in SPECS_CHECK_PRIVATE.
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { terms } from '../src/lib/specs-draft/terms.ts';
 import { proposedTerms } from '../src/lib/specs-draft/terms-proposed.ts';
-import { refLength } from '../src/lib/board-v6/lengths.ts';
+import { refLength } from '../src/lib/board/lengths.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = join(root, 'src/lib/specs-draft/studies');
@@ -78,7 +78,7 @@ for (const { file, data: s } of all) {
 	const f = file;
 	// The page's scroll length in screens (positions past it cannot be scrolled to); 30 when unmeasured.
 	const max = (refLength[s.study]?.desk ?? 29.95) + 0.05;
-	if (!refLength[s.study]) console.log(`${f}: (note) no measured length in board-v6/lengths.ts — positions checked only against 30 screens`);
+	if (!refLength[s.study]) console.log(`${f}: (note) no measured length in board/lengths.ts — positions checked only against 30 screens`);
 	if (`${s.study}.json` !== file) err(f, `study "${s.study}" does not match the file name`);
 	if (!routes.has(s.study)) err(f, `no route src/routes/sites/betlab/${s.study}`);
 	for (const k of ['oneLine']) if (typeof s[k] !== 'string' || !s[k].trim()) err(f, `${k} missing`);

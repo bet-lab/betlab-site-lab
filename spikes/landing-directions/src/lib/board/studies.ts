@@ -1,5 +1,5 @@
 // The project the board is showing, and its lists. A board page calls useProject(project) before it
-// draws; until then (and on the older boards, which never call it) the project is betlab. The lists
+// draws; until then (and on a page that never does) the project is betlab. The lists
 // below are live bindings: a module that reads them when it runs (a component drawing, a function
 // called) sees the project in use; a module-level value computed once from them does not — keep
 // those per project (flow.ts) or tied to one project (compare/concepts.ts, specs-draft/specs.ts).
@@ -50,6 +50,8 @@ export function handleForId(id: string): string {
 	return s ? s.label.replace(/\s+/g, '') : id;
 }
 
+/** The project's folder (/<kind>/<project>/) seen from its board. */
+export const ROOT = '../';
 /** `root` is the project root relative to the page ('../' on a board one route below it). */
 export const thumbOf = (e: Pick<BoardElement, 'study' | 'n'>, root = './') =>
 	`${root}board/media/${e.study}-${e.n}.webp`;

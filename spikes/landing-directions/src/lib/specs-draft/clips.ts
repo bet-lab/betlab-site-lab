@@ -2,7 +2,7 @@
 // page still exists, so a "see it in the study now" button is only offered when it can work.
 import raw from './clips.json';
 import { isBuilt } from '../board/data.js';
-import { ROOT } from '../board-v2/model.js';
+import { ROOT } from '../board/studies.js';
 
 export type ClipRec = {
 	file: string;

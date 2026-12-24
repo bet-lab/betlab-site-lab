@@ -12,7 +12,7 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { clashingDrafts, fieldShown, unsavedDrafts } from '#lib/board/drafts.svelte.js';
 	import type { BoardStore } from '#lib/board/store.svelte.js';
-	import NoteClash from '#lib/board-v4/NoteClash.svelte';
+	import NoteClash from '#lib/board/view/NoteClash.svelte';
 	import { passOn } from './passOn.svelte.js';
 
 	type Props = {

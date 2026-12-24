@@ -1,6 +1,6 @@
 // The scenes of a version and where its page has them, for the 비교 tab's list.
-import { flowOf } from '../board-v6/flow.js';
-import { refLength } from '../board-v6/lengths.js';
+import { flowOf } from '../board/flow.js';
+import { refLength } from '../board/lengths.js';
 
 /**
  * A version whose page goes through another's scenes (the version before it, as a rule). Its own elements, when it has

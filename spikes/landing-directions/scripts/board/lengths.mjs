@@ -1,4 +1,4 @@
-// A study's scroll length for src/lib/board-v6/lengths.ts, measured on a served build: the furthest
+// A study's scroll length for src/lib/board/lengths.ts, measured on a served build: the furthest
 // scroll (document height less one window) in screens of a 1440×900 window (desk) and of a 390×844
 // window (phone) — the units the catalog's positions (`at`, `span`, `phoneAt`) are read in.
 //

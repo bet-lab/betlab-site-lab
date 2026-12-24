@@ -16,7 +16,7 @@ const LISTS = {
 	gr: 'src/lib/gr-cnu/directions.ts',
 	scenes: 'src/lib/compare/scenes.ts',
 	styles: 'src/lib/board/styles.ts',
-	lengths: 'src/lib/board-v6/lengths.ts'
+	lengths: 'src/lib/board/lengths.ts'
 };
 
 /**

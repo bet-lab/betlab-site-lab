@@ -39,7 +39,7 @@ test('pace: the same place of a page in two windows, though its text is longer i
 });
 
 test('찾기: a word with a particle on it, also one of a single letter, and not the words that only look like one', async () => {
-	const [{ ask, entryOf, finds }] = await loadTogether('src/lib/board-v6/find.ts');
+	const [{ ask, entryOf, finds }] = await loadTogether('src/lib/board/find.ts');
 	const found = (q, text) => finds(ask(q), entryOf({ text, names: [] }));
 	for (const [q, text] of [
 		['입자들이', '입자의 흐름'],
@@ -102,7 +102,7 @@ test('names: a reference says the study it was used in by the name of the 시안
 test('scenes: each at the place the board gives it, from the top of the page down, and the one there', async () => {
 	const [boards, { refLength }, { ownScenes, sceneAt, scenesOf, scenesOfAnother }, ...projects] = await loadTogether(
 		'src/lib/board/studies.ts',
-		'src/lib/board-v6/lengths.ts',
+		'src/lib/board/lengths.ts',
 		'src/lib/compare/scenes.ts',
 		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
 	);
@@ -155,9 +155,9 @@ test('words: a study in them has all its scenes, as they are copied, any place o
 	const [boards, { studyMarkdown }, { elementNamed, sceneNamed }, { lengthOf, sceneAt, scenesOf }, { elementsOf, parsePin }, { compareGroups }, ...projects] = await loadTogether(
 		'src/lib/board/studies.ts',
 		'src/lib/board/studyMd.ts',
-		'src/lib/board-v6/named.ts',
+		'src/lib/board/named.ts',
 		'src/lib/compare/scenes.ts',
-		'src/lib/board-v6/flow.ts',
+		'src/lib/board/flow.ts',
 		'src/lib/compare/registry.ts',
 		...['betlab', 'dartwork', 'gr-cnu'].map((id) => `src/lib/board/projects/${id}.ts`)
 	);
@@ -203,7 +203,7 @@ test('words: a study in them has all its scenes, as they are copied, any place o
 });
 
 test('layout: a page is read by the media query of the study it was made from, however far back', async () => {
-	const [boards, { refLength }, { phoneLayout, pinsInDesktopUnits }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/board-v6/lengths.ts', 'src/lib/board-v6/flow.ts');
+	const [boards, { refLength }, { phoneLayout, pinsInDesktopUnits }] = await loadTogether('src/lib/board/studies.ts', 'src/lib/board/lengths.ts', 'src/lib/board/flow.ts');
 	const studies = [{ slug: 'zz' }, { slug: 'zz-v2' }, { slug: 'zz-v3' }, { slug: 'zz-v10' }, { slug: 'other', basis: 'zz-v2' }, { slug: 'other-v2' }, { slug: 'plain' }];
 	boards.useProject({ id: 'test', data: { studies, studyBySlug: new Map(studies.map((s) => [s.slug, s])), rounds: [], boardElements: [], elementById: new Map() } });
 	/** Whether each study shows its phone layout in a window so wide, where only the media queries given hold. */

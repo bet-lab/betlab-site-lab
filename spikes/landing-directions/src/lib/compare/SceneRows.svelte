@@ -3,7 +3,7 @@
 	// it is called and where it opens. (On a screen worked with a mouse the signs are shown a line at a time, and that of the
 	// scene on screen always.)
 	import { whole } from '#lib/board/families.js';
-	import { sceneNamed } from '#lib/board-v6/named.js';
+	import { sceneNamed } from '#lib/board/named.js';
 	import CopyLink from '#lib/hub/CopyLink.svelte';
 	import { cn } from '#lib/utils.js';
 	import type { Scene } from './scenes.js';

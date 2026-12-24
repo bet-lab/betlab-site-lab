@@ -185,7 +185,7 @@ export function boardTests(engine) {
 			await until('the tile is on screen', () =>
 				tile(page, 'k7-miniature:6').evaluate((t) => {
 					const r = t.getBoundingClientRect();
-					const top = document.querySelector('[data-board-v6] header').getBoundingClientRect().bottom;
+					const top = document.querySelector('[data-board] header').getBoundingClientRect().bottom;
 					return r.top >= top && r.bottom <= innerHeight;
 				})
 			);

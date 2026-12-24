@@ -11,10 +11,10 @@
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import NoteArea from '#lib/board-v4/NoteArea.svelte';
-	import DroppedLine from '#lib/board-v6/DroppedLine.svelte';
-	import { onePress } from '#lib/board-v6/held.js';
-	import Rating from '#lib/board-v6/Rating.svelte';
+	import NoteArea from '#lib/board/view/NoteArea.svelte';
+	import DroppedLine from '#lib/board/view/DroppedLine.svelte';
+	import { onePress } from '#lib/board/view/held.js';
+	import Rating from '#lib/board/view/Rating.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import By from '#lib/hub/By.svelte';
 	import CopyLink from '#lib/hub/CopyLink.svelte';

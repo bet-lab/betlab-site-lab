@@ -1,8 +1,8 @@
 // A study in words, for whoever opens an address of its board without a browser (an agent handed a copied line, above
 // all): what it is, where its page, its recording and its code are, and its scenes under the names the board copies. The
 // build writes one beside the board (…/board/text/<slug>.md) and serve/words.mjs answers with it.
-import { elementsOf } from '../board-v6/flow.js';
-import { elementNamed, sceneNamed, type Named } from '../board-v6/named.js';
+import { elementsOf } from './flow.js';
+import { elementNamed, sceneNamed, type Named } from './named.js';
 import { beginsAt, lengthOf, scenesOf } from '../compare/scenes.js';
 import { isRouted } from './data.js';
 import { dayKo, familiesOf, studyName } from './families.js';
