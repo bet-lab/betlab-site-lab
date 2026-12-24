@@ -36,7 +36,8 @@
 		onpick: (slug: string) => void;
 		onopen: (id: string) => void;
 		onflow: (slug: string) => void;
-		oncompare: (slug: string) => void;
+		/** Side by side with another of its versions, at the place its recording stands at (a share of its length). */
+		oncompare: (slug: string, at: number) => void;
 		onspec?: (slug: string) => void;
 		/** Keys act on it now: show them. */
 		hints?: boolean;
@@ -260,7 +261,7 @@
 
 	<div class="grid gap-1.5">
 		<div class={cn('grid gap-1.5', els.length ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-2')}>
-			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => oncompare(v.slug)} data-compare-study={v.slug}><Columns2 />나란히</Button>
+			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => oncompare(v.slug, playing === slug ? share : 0)} data-compare-study={v.slug}><Columns2 />나란히</Button>
 			<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" href="{ROOT}{v.slug}/" target="_blank" rel="noopener"><ExternalLink />새 탭에서 열기</Button>
 			{#if els.length}<Button variant="outline" size="sm" class="h-8 px-2 text-[13px]" onclick={() => onflow(v.slug)} data-flow-study={v.slug}><Waves />흐름 보기</Button>{/if}
 		</div>

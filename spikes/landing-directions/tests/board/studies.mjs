@@ -704,6 +704,21 @@ export function studiesTests(engine) {
 			}
 		});
 
+		it('비교: from a place of the study in the panel, both stand as far down; from its picture, at the start', async ({ go }) => {
+			const page = await go('?v=studies&s=e1-points-v3&at=6.00');
+			const video = page.locator('[data-study-panel] video');
+			// (a place is a share of the 34 s every recording has; the stand-in of these tests is shorter)
+			const share = await until('it stands there', () => video.evaluate((v) => !v.seeking && v.currentTime > 1 && v.currentTime / 34));
+			await page.locator('[data-compare-study]').click();
+			await loaded(page);
+			await until('both stand there', async () => (await clips(page)).every((c) => Math.abs(c.t / c.d - share) < 0.01));
+			assert.deepEqual(await sides(page), ['e1-points-v2', 'e1-points-v3']);
+			await openTab(page, /^시안/);
+			await cell(page, 'b3-cinematic-v9').click();
+			await page.locator('[data-compare-study="b3-cinematic-v9"]').click();
+			await until('at the start', async () => (await sides(page)).includes('b3-cinematic-v9') && (await place(page)) === 0);
+		});
+
 		it('비교: left for another tab and come back to, each is where it was', async ({ go }) => {
 			const page = await go('?v=compare&of=e1-points-v2,e1-points-v3');
 			await loaded(page);

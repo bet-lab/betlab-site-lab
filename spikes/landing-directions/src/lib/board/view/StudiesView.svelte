@@ -44,8 +44,8 @@
 		onopen: (id: string) => void;
 		/** Open the study live at the top (and play it through). */
 		onflow: (slug: string) => void;
-		/** Open these studies side by side on the 비교 tab. */
-		oncompare: (slugs: string[]) => void;
+		/** Open these studies side by side on the 비교 tab, each at this share of its recording. */
+		oncompare: (slugs: string[], at?: number) => void;
 		/** Open the study's spec on the 스펙 tab. */
 		onspec?: (slug: string) => void;
 		canSpec?: (slug: string) => boolean;
@@ -220,7 +220,7 @@
 		void familyKey;
 		untrack(() => aside?.scrollTo(0, 0));
 	});
-	const compare = (slug: string) => oncompare(pairFor(project, slug, (s) => board.item(s).bucket !== 'drop'));
+	const compare = (slug: string, at: number) => oncompare(pairFor(project, slug, (s) => board.item(s).bucket !== 'drop'), at);
 
 	// Keys: the arrows move between studies, Shift with ← → between a study's versions; the keys of the 요소 tab act on
 	// the study in the panel. They are shown there once one has been used.

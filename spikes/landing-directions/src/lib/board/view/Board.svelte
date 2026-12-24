@@ -256,9 +256,10 @@
 		if (pairOf.length) named = [];
 		pairOf = slugs;
 	}
-	function openPair(slugs: string[]) {
+	/** `at`: how far down the pages they stand (a share of each one's recording). */
+	function openPair(slugs: string[], at = 0) {
 		pairOf = slugs;
-		pairAt = {};
+		pairAt = at ? Object.fromEntries(slugs.map((slug) => [slug, at])) : {};
 		view = 'compare';
 	}
 	type From = '' | 'studies' | 'compare';
