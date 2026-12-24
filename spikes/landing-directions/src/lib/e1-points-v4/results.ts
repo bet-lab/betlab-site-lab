@@ -5,6 +5,7 @@ import { say } from './copy.js';
 import { roomful } from './engine/air.js';
 import { coreAt, SEPTEMBER } from './engine/earth.js';
 import { LEVEL, useOf } from './engine/falls.js';
+import { WORTH } from './engine/layers.js';
 import { morningsAt, newMornings, USUAL, warmWith } from './engine/mornings.js';
 import { placeOf } from './engine/places.js';
 import { dayOf } from './engine/skyline.js';
@@ -23,7 +24,9 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 		return { count: ['', words.share(Math.round((1 - day.cap / day.peak) * 100)), ''], lines: [words.mean, words.how] };
 	},
 	exergy(lang) {
-		const words = say.falls[lang];
+		const words = say.falls[lang], mixed = say.layers[lang];
+		// (its picture is the storm's: what it comes to is the ash)
+		if (placeOf('exergy').layers) return { count: ['', `${Math.round(100 * WORTH[4])}%`, ''], lines: [mixed.of, mixed.all] };
 		if (!placeOf('exergy').falls) return;
 		// (its picture is seen as usefulness)
 		return { count: [words.count[0], String(Math.round(useOf(LEVEL.room))), words.count[1]], lines: [...words.still] };
@@ -43,4 +46,7 @@ const of: Partial<Record<TopicId, (lang: Lang) => Result | undefined>> = {
 export const resultOf = (id: TopicId, lang: Lang) => of[id]?.(lang);
 
 /** the line under the name of a place, for the telling of it that stands */
-export const lineOf = (id: TopicId, lang: Lang) => say.lines[id][lang];
+export const lineOf = (id: TopicId, lang: Lang) => (id === 'exergy' && placeOf(id).layers ? say.layers[lang].line : say.lines[id][lang]);
+
+/** what its dots are doing, likewise */
+export const sceneOf = (id: TopicId, lang: Lang) => (id === 'exergy' && placeOf(id).layers ? say.layers[lang].scene : say.scenes[id][lang]);

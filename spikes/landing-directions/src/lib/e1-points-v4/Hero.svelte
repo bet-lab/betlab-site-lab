@@ -7,7 +7,7 @@
 	import { pinned } from '#lib/people-kit/photos.js';
 	import type { Topic } from '#lib/site/topics.js';
 	import { arrived, getSite, media, PHONE, SQUARE, still } from './context.js';
-	import { say } from './copy.js';
+	import { sceneOf } from './results.js';
 	import { Points } from './engine/engine.js';
 	import type { Rect } from './engine/gl.js';
 	import { GRAIN } from './engine/grain.js';
@@ -238,10 +238,11 @@
 	<picture class="poster">
 		<source media={PHONE} srcset={still(topic.id, 'tall', true)} {@attach pinned} />
 		<source media={SQUARE} srcset={still(topic.id, 'square', true)} {@attach pinned} />
-		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={say.scenes[topic.id][lang]} fetchpriority="high" decoding="async" />
+		<img src={still(topic.id, 'wide', true)} {@attach pinned} alt={sceneOf(topic.id, lang)} fetchpriority="high" decoding="async" />
 	</picture>
 	<canvas aria-hidden="true"></canvas>
-	<div class="words {topic.id}" {@attach thin}>
+	<!-- (where the sky is full of its layers the words stand on the water, as the others' do) -->
+	<div class="words {placeOf(topic.id).layers ? 'low' : topic.id}" {@attach thin}>
 		<div class="ink">
 			<h1 class="h-page" lang="en">{topic.name}</h1>
 			<p class="lead">{topic.lead[lang]}</p>

@@ -4,8 +4,7 @@
 	// one row; on a phone window, and for five on a tablet held upright, they stand as a list.
 	import type { Topic } from '#lib/site/topics.js';
 	import { getSite, still } from './context.js';
-	import { say } from './copy.js';
-	import { lineOf } from './results.js';
+	import { lineOf, sceneOf } from './results.js';
 	import Short from './Short.svelte';
 
 	let { items }: { items: Topic[] } = $props();
@@ -19,7 +18,7 @@
 		<li>
 			<a href={site.to(`research/${topic.slug}/`)}>
 				<span class="pic" data-e1v4-pic>
-					<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="780" height="975" loading="lazy" decoding="async" />
+					<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="780" height="975" loading="lazy" decoding="async" />
 				</span>
 				<span class="txt">
 					<strong class="cardname" lang="en">{topic.name}</strong>

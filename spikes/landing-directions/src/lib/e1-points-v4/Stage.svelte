@@ -19,9 +19,10 @@
 	import { say } from './copy.js';
 	import Doors from './Doors.svelte';
 	import Falls from './Falls.svelte';
+	import Layers from './Layers.svelte';
 	import Ground from './Ground.svelte';
 	import Mornings from './Mornings.svelte';
-	import { lineOf, resultOf } from './results.js';
+	import { lineOf, resultOf, sceneOf } from './results.js';
 	import Short from './Short.svelte';
 	import Skyline from './Skyline.svelte';
 	import { DRAWN, frameOf, IDLE, Points, type View } from './engine/engine.js';
@@ -45,7 +46,7 @@
 	/** what is written into the pictures of the places, and shown with them */
 	/** (`name`: where the lines of the place's name and its words stand) */
 	type Teller = { show(eng: Points | undefined, a: number, w: number, h: number, kind: Kind, name?: Rect): View['tell'] };
-	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
+	const tellings: Partial<Record<TopicId, Component<Record<string, never>, Teller>>> = { probabilistic: placeOf('probabilistic').mornings ? Mornings : undefined, ai: Skyline, exergy: placeOf('exergy').layers ? Layers : placeOf('exergy').falls ? Falls : undefined, renewable: Ground, environment: Air };
 	const tellers = $state<Partial<Record<TopicId, Teller>>>({});
 	const plain = $derived(calm || failed);
 
@@ -683,7 +684,7 @@
 				     one: the lower part of the tall still is left to the words that stand there on the stage) -->
 				<img
 					src={still(topic.id, phone ? 'door' : 'wide')}
-					alt={say.scenes[topic.id][lang]}
+					alt={sceneOf(topic.id, lang)}
 					width={phone ? 780 : 1920}
 					height={phone ? 975 : 1056}
 					loading="lazy"
@@ -732,7 +733,8 @@
 				{/each}
 				{#each topics as topic (topic.id)}
 					{@const Telling = tellings[topic.id]}
-					{#if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
+					<!-- (a branch of their own: the page is written ahead with the first telling of a place, and an address that asks for another must not take its marks for its own) -->
+					{#if Telling === Layers}<Layers bind:this={tellers[topic.id]} />{:else if Telling}<Telling bind:this={tellers[topic.id]} />{/if}
 				{/each}
 				<ol class="rail" aria-hidden="true">
 					{#each topics as topic (topic.id)}<li></li>{/each}
@@ -747,7 +749,7 @@
 							<li>
 								<a href={site.to(`research/${topic.slug}/`)}>
 									<span class="pic" data-e1v4-pic>
-										<img src={still(topic.id, 'door')} alt={say.scenes[topic.id][lang]} width="780" height="975" loading="lazy" decoding="async" />
+										<img src={still(topic.id, 'door')} alt={sceneOf(topic.id, lang)} width="780" height="975" loading="lazy" decoding="async" />
 										<canvas width="0" height="0" aria-hidden="true"></canvas>
 									</span>
 									<span class="txt">
