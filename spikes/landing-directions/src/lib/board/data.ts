@@ -100,9 +100,11 @@ const built = new Set(
 /** Pages another branch put on the preview, as long as their route is not here (elsewhere.json): address → the pages below. */
 const served = new Map(Object.entries(elsewhere.pages).filter(([address]) => !built.has(address)));
 
+/** Whether its page is made here (and so its code is in this repository). */
+export const isRouted = (kind: string, project: string, slug: string) => built.has(`${kind}/${project}/${slug}`);
 /** Whether a page exists at /<kind>/<project>/<slug>/, in this build or put there by another branch. */
 export const isBuilt = (kind: string, project: string, slug: string) =>
-	built.has(`${kind}/${project}/${slug}`) || served.has(`${kind}/${project}/${slug}`);
+	isRouted(kind, project, slug) || served.has(`${kind}/${project}/${slug}`);
 
 /** The pages under a study's own (a study built as a whole site), as paths below it: "research", "contact/students"… */
 export function pagesUnder(kind: string, project: string, slug: string): string[] {

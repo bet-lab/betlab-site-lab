@@ -6,6 +6,7 @@
 // in order: media are kept out of git, so a build made in one work folder has every project's pages
 // but only the media copied into that folder. Only those file types are borrowed, never a page or
 // script, and a borrowed file goes through the same checks as the root's.
+// An address of a board that names a study answers in words (words.mjs) to who asks for no page: an agent, curl.
 // Text is sent in br or gzip to who takes it, and every file with an ETag, so a page opened again
 // costs a 304; files whose name holds their hash (/_app/immutable/) are not asked for again at all.
 // With --state, also answers GET/POST /<kind>/<project>/api/board (one board state per project,
@@ -27,6 +28,7 @@ import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { COMMON, createBoardApi, hasState } from './board-api.mjs';
+import { wantsWords, wordsOf } from './words.mjs';
 
 const args = process.argv.slice(2);
 // Options in pairs (--name value), read left to right so that a value is never read as an option
@@ -112,6 +114,7 @@ const types = {
 	'.woff2': 'font/woff2',
 	'.woff': 'font/woff',
 	'.txt': 'text/plain; charset=utf-8',
+	'.md': 'text/markdown; charset=utf-8',
 	'.ico': 'image/x-icon'
 };
 
@@ -623,6 +626,9 @@ const handler = (req, res) => {
 			res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request\n');
 			return done(400);
 		}
+		// An address of a board that names a study is the board's page, or that study in words: by what is asked for.
+		const words = wordsOf(p, url.searchParams);
+		if (words && wantsWords(req.headers.accept) && fs.existsSync(path.join(root, words))) p = words;
 		// The tailnet proxy may forward a path prefix; tolerate it.
 		let file = path.join(root, p);
 		// Inside the root directory itself, not merely a path that begins with its name
@@ -872,7 +878,7 @@ const handler = (req, res) => {
 						const about = {
 							etag: tag,
 							'cache-control': lasting ? 'public, max-age=31536000, immutable' : 'no-cache',
-							...(TEXT.has(ext) ? { vary: 'Accept-Encoding' } : {})
+							...(TEXT.has(ext) ? { vary: words ? 'Accept, Accept-Encoding' : 'Accept-Encoding' } : {})
 						};
 						if (unchanged(req, tag)) {
 							close();
