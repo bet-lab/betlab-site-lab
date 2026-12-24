@@ -1,6 +1,6 @@
 <script lang="ts">
-	// 찾아오는 길: where the programme is, the school's office to call before coming, and the school's
-	// own pages. The address, the telephone and the homepage are the school's public ones.
+	// 찾아오는 길: where the programme is, where to write before coming, and the school's own pages. The
+	// address and the homepage are the school's public ones.
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import { LOCATION } from '#lib/gr-cnu/e1-drawn-v2/pages.js';
@@ -35,8 +35,8 @@
 	</address>
 	<dl>
 		<div>
-			<dt>{LOCATION.phone.label}</dt>
-			<dd><a class="under num" href="tel:{LOCATION.phone.tel}">{LOCATION.phone.number}</a></dd>
+			<dt>이메일</dt>
+			<dd><a class="under" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a></dd>
 		</div>
 		<div>
 			<dt>홈페이지</dt>

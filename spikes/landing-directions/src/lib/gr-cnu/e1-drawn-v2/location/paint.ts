@@ -1,8 +1,8 @@
 // The frame put on the canvas: the sheet on the desk, and over it the drawing with what a coloured pencil has added: the
-// ways in, the building they come to, and the floor the school is on. It knows nothing of time.
+// ways in, and the building they come to. It knows nothing of time.
 import { place, type Cam } from '../walk/cam.js';
 import type { Album } from '../walk/album.js';
-import { DESK, ENDS, HERE, SHEETS, WAYS, bent, leadFrom, type Cut, type Point } from './space.js';
+import { COLOURED, DESK, ENDS, HERE, SHEETS, WAYS, bent, type Cut, type Point } from './space.js';
 
 export type View = {
 	cam: Cam;
@@ -17,13 +17,9 @@ export type View = {
 	/** How far the ways are drawn, each from where one gets off, and how wide the pencil's line is, in px. */
 	ways: number;
 	line: number;
-	/** How far the building is coloured in, and how strongly. */
-	whole: number;
-	wash: number;
-	/** How far its third floor is. */
-	floor: number;
-	/** The line from that floor to what is said about it: where it ends, in px across the stage, and how far it is drawn. */
-	lead?: { to: number; t: number };
+	/** How far the building is coloured in, and how much of that is laid on again: from far it is one mark on the sheet. */
+	into: number;
+	twice: number;
 };
 export type Painter = {
 	/** Fit the canvas to its box. */
@@ -112,12 +108,6 @@ const drawnBy = (points: readonly Point[]) => ({
 	path: new Path2D(bent(points)),
 	length: points.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) : 0), 0)
 });
-const outline = (points: readonly Point[]) => {
-	const path = new Path2D();
-	points.forEach((p, i) => (i ? path.lineTo(...p) : path.moveTo(...p)));
-	path.closePath();
-	return path;
-};
 
 export function painter(canvas: HTMLCanvasElement, cut: Cut, album: Album): Painter | null {
 	const ctx = canvas.getContext('2d', { alpha: false });
@@ -127,32 +117,11 @@ export function painter(canvas: HTMLCanvasElement, cut: Cut, album: Album): Pain
 	let ratio = 1;
 	const [whole, ...nearer] = SHEETS[cut];
 	const last = nearer.at(-1)!;
-	const { whole: house, floor, box, ways } = HERE[cut];
-	const houseLine = outline(house);
-	const floors = floor.map((f) => ({ path: outline(f), of: f, long: Math.hypot(f[1][0] - f[0][0], f[1][1] - f[0][1]) }));
+	const { ways } = HERE[cut];
 	const drawn = WAYS.map((w) => drawnBy(ways[w]));
 	const softened = new Map<string, HTMLCanvasElement | HTMLImageElement>();
 	const pencil = ink.createPattern(grain(), 'repeat');
 	const rubbed = rub();
-
-	/** The strokes of a pencil filling a shape from its left to its right, `t` of the way. */
-	const fillIn = (path: Path2D, b: { x: number; y: number; w: number; h: number }, gap: number, lean: number, t: number, width: number) => {
-		ink.save();
-		ink.clip(path);
-		ink.beginPath();
-		const run = b.h * lean;
-		const end = b.x - run + (b.w + run) * t;
-		for (let x = b.x - run; x < end; x += gap) {
-			// not a comb: every stroke starts and leans a little differently
-			const j = Math.sin(x * 12.9898) * 43758.5453;
-			const o = (j - Math.floor(j) - 0.5) * gap * 0.8;
-			ink.moveTo(x + o, b.y + b.h);
-			ink.lineTo(x + run + o * 0.4, b.y);
-		}
-		ink.lineWidth = width;
-		ink.stroke();
-		ink.restore();
-	};
 
 	return {
 		fit() {
@@ -171,7 +140,7 @@ export function painter(canvas: HTMLCanvasElement, cut: Cut, album: Album): Pain
 			const img = album.get(name);
 			if (img && name !== last.name && nearer.some((n) => n.name === name)) softened.set(name, soft(img));
 		},
-		draw({ cam, plain, alone: single, clear, names, said, ways: along, line, whole: into, wash, floor: on, lead }) {
+		draw({ cam, plain, alone: single, clear, names, said, ways: along, line, into, twice }) {
 			if (ctx.isContextLost?.() || ink.isContextLost?.()) return false;
 			const [photo, base] = [album.get(`${cut}/sheet`), album.get(whole.name)];
 			if (!photo || !base) return false;
@@ -227,6 +196,28 @@ export function painter(canvas: HTMLCanvasElement, cut: Cut, album: Album): Pain
 			}
 
 			// ── the coloured pencil, in the units of the picture ──
+			const colour = album.get(`${cut}/colour`);
+			if (colour && into > 0) {
+				const r = COLOURED[cut];
+				ink.save();
+				if (into < 1) {
+					// from its left to its right, along a stroke
+					const lean = r.h * 0.45;
+					const x = r.x - lean + (r.w + lean) * into;
+					ink.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
+					ink.beginPath();
+					ink.moveTo(r.x - lean, r.y + r.h);
+					ink.lineTo(x, r.y + r.h);
+					ink.lineTo(x + lean, r.y);
+					ink.lineTo(r.x - lean, r.y);
+					ink.clip();
+					ink.setTransform(1, 0, 0, 1, 0, 0);
+				}
+				ink.globalCompositeOperation = 'multiply';
+				place(ink, ratio, colour, r, cam, all);
+				if (twice > 0) place(ink, ratio, colour, r, cam, all, twice);
+				ink.restore();
+			}
 			if (pencil) {
 				ink.setTransform(s, 0, 0, s, -cam.x * s, -cam.y * s);
 				// its grain stays where it is on the paper, and about as coarse on the screen
@@ -235,14 +226,6 @@ export function painter(canvas: HTMLCanvasElement, cut: Cut, album: Album): Pain
 				ink.strokeStyle = pencil;
 				ink.lineCap = ink.lineJoin = 'round';
 				const px = 1 / cam.k;
-				if (into > 0 && wash > 0) {
-					ink.globalCompositeOperation = 'multiply';
-					ink.globalAlpha = wash;
-					fillIn(houseLine, box, box.w / 34, 0.62, into, box.w / 52);
-					ink.globalAlpha = wash * clamp(into * 3);
-					ink.lineWidth = 1.5 * px;
-					ink.stroke(houseLine);
-				}
 				if (along > 0) {
 					ink.globalCompositeOperation = 'darken';
 					ink.globalAlpha = 1;
@@ -278,35 +261,6 @@ export function painter(canvas: HTMLCanvasElement, cut: Cut, album: Album): Pain
 						if (upright) ink.fillRect(x0, near, x1 - x0, far - near);
 						else ink.fillRect(near, y0, far - near, y1 - y0);
 					}
-				}
-				if (on > 0) {
-					ink.globalCompositeOperation = 'multiply';
-					const total = floors.reduce((a, f) => a + f.long, 0);
-					let done = 0;
-					for (const { path, of, long } of floors) {
-						const t = clamp((on * total - done) / long);
-						done += long;
-						if (t <= 0) continue;
-						const [xs, ys] = [of.map((p) => p[0]), of.map((p) => p[1])];
-						const b = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-						ink.globalAlpha = 0.92;
-						fillIn(path, b, 2.1 * px, 0.3, t, 1.7 * px);
-						ink.globalAlpha = 0.8 * t;
-						ink.lineWidth = 1.2 * px;
-						ink.stroke(path);
-					}
-				}
-				if (lead && lead.t > 0) {
-					const [x, y] = leadFrom(cut);
-					const from = (x - cam.x) * cam.k;
-					const to = from + (lead.to - from) * lead.t;
-					ink.globalCompositeOperation = 'darken';
-					ink.globalAlpha = 1;
-					ink.lineWidth = 1.6 * px;
-					ink.beginPath();
-					ink.moveTo(x, y);
-					ink.lineTo(cam.x + to / cam.k, y);
-					ink.stroke();
 				}
 			}
 

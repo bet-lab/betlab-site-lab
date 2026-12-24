@@ -2,7 +2,7 @@
 // The programme is told by its frame only: the two majors, the stages they go through, the three kinds
 // of work outside the classes, how students are chosen and how the grants follow the stages. No amount,
 // credit count, course name, head count, person or partner is named; those places are laid out to stand
-// without them. The school's address, telephone and homepage are its public ones.
+// without them. The school's address and homepage are its public ones; the e-mail is the programme's own.
 import type { Lines } from './walk/copy.js';
 
 const same = (...l: string[]): Lines => ({ d: l, p: l });
@@ -42,10 +42,11 @@ export const LOCATION = {
 	lead: '사업단은 전남대학교 광주캠퍼스의 건축학부에 있습니다.',
 	place: ['전남대학교', '건축학부'],
 	address: ['전남광주통합특별시 북구', '용봉로 77'],
-	phone: { label: '학부 사무실', number: '062-530-1630', tel: '0625301630' },
+	/** The programme's one contact: it has no telephone. */
+	mail: 'cnu.grplatform@gmail.com',
 	home: { label: '건축학부 홈페이지', href: 'https://archi.jnu.ac.kr/archi/index.do' },
 	map: { label: '지도에서 보기', href: 'https://map.kakao.com/link/search/전남대학교 광주캠퍼스' },
-	visit: '찾아오기 전에 학부 사무실에 연락해 그린리모델링 사업단 담당자를 찾아 주세요.'
+	visit: '찾아오기 전에 이메일로 사업단에 먼저 알려 주세요.'
 };
 
 // ── 교육과정 ───────────────────────────────────────────────────────────────────────────────────

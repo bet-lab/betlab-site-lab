@@ -1,6 +1,6 @@
 <script lang="ts">
 	// 찾아오는 길: the campus drawn on one sheet, with the walk from each gate to the building the school is in. The camera
-	// comes down to that building and the floor it is on; then the walks as a list, and whom to call before coming.
+	// comes down to that building; then the walks as a list, and where to write before coming.
 	import { SITE } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import { view, watch } from '#lib/gr-cnu/e1-drawn-v2/walk/view.svelte.js';
 	import Stage from '#lib/gr-cnu/e1-drawn-v2/location/Stage.svelte';

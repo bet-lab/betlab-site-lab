@@ -35,9 +35,9 @@
 				<p class="k">주소</p>
 				<address class="v">{#each LOCATION.address as p (p)}<span class="unit">{p}</span>{' '}{/each}</address>
 			</div>
-			<a class="cell go tel" href="tel:{LOCATION.phone.tel}">
-				<span class="k">{LOCATION.phone.label}</span>
-				<span class="v num"><span class="u">{LOCATION.phone.number}</span></span>
+			<a class="cell go tel" href="mailto:{LOCATION.mail}">
+				<span class="k">이메일</span>
+				<span class="v num"><span class="u">{LOCATION.mail}</span></span>
 			</a>
 			<a class="cell go home" href={LOCATION.home.href} target="_blank" rel="noopener noreferrer">
 				<span class="k">홈페이지</span>

@@ -1,5 +1,5 @@
 // The page's time. The stage is pinned while the page scrolls REEL screens under it: the whole campus on the desk, down to
-// the one building, and before it, where the floor the school is on is coloured in.
+// the one building, and a rest before it.
 import { clamp, smooth } from '../walk/timeline.js';
 
 /** Before the whole sheet; on the way down; before the building. */
@@ -9,7 +9,7 @@ type Seg = { kind: Kind; len: number };
 const SEGS: Seg[] = [
 	{ kind: 'open', len: 0.08 },
 	{ kind: 'go', len: 1.12 },
-	{ kind: 'here', len: 0.34 }
+	{ kind: 'here', len: 0.26 }
 ];
 export const REEL = SEGS.reduce((a, s) => a + s.len, 0);
 const START = SEGS.map((_, i) => SEGS.slice(0, i).reduce((a, s) => a + s.len, 0) / REEL);
@@ -31,5 +31,3 @@ export const plain = (t: number) => smooth(0.34, 0.78, t);
 export const alone = (t: number) => smooth(0.6, 0.86, t);
 /** What is said before the building. */
 export const said = (t: number) => smooth(0.8, 1, t);
-/** How far the floor is coloured in, once the camera has all but come to rest. */
-export const coloured = (kind: Kind, t: number) => (kind === 'here' ? smooth(0, 1, clamp(0.42 + (t / 0.5) * 0.58)) : kind === 'go' ? smooth(0, 1, clamp((t - 0.86) / 0.14) * 0.42) : 0);

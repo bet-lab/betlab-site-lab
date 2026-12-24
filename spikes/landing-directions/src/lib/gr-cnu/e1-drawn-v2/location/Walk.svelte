@@ -1,9 +1,12 @@
 <script lang="ts">
-	// On down the same paper: how long the walk is from each gate, whom to call before coming, and where the drawing's map
-	// is from.
+	// On down the same paper: how long the walk is from each gate, where to write before coming, and where the drawing's
+	// map is from.
 	import Phrases from '../Phrases.svelte';
 	import { LOCATION } from '../pages.js';
 	import { BEFORE, CREDIT, WALK } from './copy.js';
+
+	/** A narrow screen may break it after the @. */
+	const [name, house] = LOCATION.mail.split('@');
 </script>
 
 <div class="paper">
@@ -20,10 +23,10 @@
 		</ul>
 		<p class="more"><a class="under" href={WALK.buses.href} target="_blank" rel="noopener noreferrer">{WALK.buses.label}<span class="sr"> (전남대학교, 새 창)</span></a></p>
 	</section>
-	<section class="before" aria-labelledby="before-head">
+	<section class="before" id="contact" aria-labelledby="before-head">
 		<h2 id="before-head">{BEFORE.head}</h2>
 		<p class="line"><Phrases of={BEFORE.line} /></p>
-		<p class="tel"><a class="num" href="tel:{LOCATION.phone.tel}">{LOCATION.phone.number}</a></p>
+		<p class="mail"><a href="mailto:{LOCATION.mail}">{name}@<wbr />{house}</a></p>
 		<p class="more"><a class="under" href={LOCATION.home.href} target="_blank" rel="noopener noreferrer">{LOCATION.home.label}<span class="sr"> (새 창)</span></a></p>
 	</section>
 	<p class="credit"><a class="under" href={CREDIT.href} target="_blank" rel="noopener noreferrer">{CREDIT.label}<span class="sr"> (새 창)</span></a></p>
@@ -81,16 +84,16 @@
 		margin-top: clamp(14px, 1.6vw, 22px);
 		color: var(--paper-ink-2);
 	}
-	.tel {
-		margin-top: 14px;
+	.mail {
+		margin-top: 12px;
 	}
-	.tel a {
-		font-size: clamp(24px, calc(16px + 1.1vw), 32px);
+	.mail a {
+		font-size: clamp(19px, calc(14px + 0.55vw), 23px);
 		font-weight: var(--fw-item);
 		letter-spacing: -0.01em;
 		text-decoration: none;
 	}
-	.tel a:hover {
+	.mail a:hover {
 		color: var(--lamp-deep);
 	}
 	.more {

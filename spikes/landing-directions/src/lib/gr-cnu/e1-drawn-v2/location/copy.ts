@@ -1,4 +1,4 @@
-// What the page says. The address, the telephone and the school's pages are in ../pages.ts; the walking times are measured
+// What the page says. The address, the e-mail and the school's pages are in ../pages.ts; the walking times are measured
 // along the map's own footways, at 67 m a minute. A line of short words is written as the phrases it may be broken between
 // (../Phrases.svelte).
 import { LOCATION } from '../pages.js';
@@ -22,11 +22,10 @@ export const FROM: Record<Way, { name: string; walk: string }> = {
 export const TO = '공과대학 2호관';
 
 export const PLACE = {
-	head: ['공과대학 2호관', '3층'],
-	office: ['건축학부 사무실은', '310호입니다.'],
+	office: ['건축학부 조교실은', '310호입니다.'],
 	/** Opens the way from where one is to the building's own door. */
 	route: { label: '길 찾기', href: 'https://map.kakao.com/link/to/전남대학교 공과대학 2호관,35.17904,126.90895' },
-	alt: '연필로 그린 공과대학 2호관. 창이 가로로 길게 이어지는 4층 건물이고, 앞 가운데에 낮은 현관이 나와 있다. 3층을 주황 색연필로 칠했다.'
+	alt: '연필로 그린 공과대학 2호관. 창이 가로로 길게 이어지는 4층 건물이고, 앞 가운데에 낮은 현관이 나와 있다. 건물을 주황 색연필로 칠했고, 걷는 길이 그 현관에서 끝난다.'
 };
 
 export const WALK = {
@@ -44,7 +43,7 @@ export const WALK = {
 
 export const BEFORE = {
 	head: '오기 전에',
-	line: ['학부 사무실에 전화해', '그린리모델링 사업단 담당자를', '찾아 주세요.']
+	line: ['이메일로 사업단에', '먼저 알려 주세요.']
 };
 
 export const CREDIT = { label: '지도 자료 © OpenStreetMap 기여자', href: 'https://www.openstreetmap.org/copyright' };

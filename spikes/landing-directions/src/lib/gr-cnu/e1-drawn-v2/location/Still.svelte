@@ -1,24 +1,23 @@
 <script lang="ts">
 	// The page standing still, for a visitor who asked for less motion, a browser that runs no script, or when the stage's
-	// pictures do not come: after the first screen (Stage.svelte's own) the building the ways end at, with its floor
-	// coloured in, on the page's paper. Always in the page and fetched only where it is seen.
+	// pictures do not come: after the first screen (Stage.svelte's own) the building the ways end at, coloured in, on the
+	// page's paper. Always in the page and fetched only where it is seen.
 	import Place from './Place.svelte';
 	import { PLACE } from './copy.js';
 	import { media } from './pictures.js';
-	import { HERE, SHEETS, WAYS, bent } from './space.js';
+	import { COLOURED, HERE, SHEETS, WAYS, bent, lies } from './space.js';
 
 	let { on }: { on: boolean } = $props();
 
 	const { at } = SHEETS.d.at(-1)!;
-	const line = (points: readonly (readonly [number, number])[]) => points.map((p) => p.join(',')).join(' ');
 </script>
 
 <div class="still" class:on>
 	<div class="say"><Place /></div>
 	<div class="pic">
 		<img src={media('d/near')} alt={PLACE.alt} width="3200" height="2036" loading="lazy" decoding="async" />
+		<img class="colour" src={media('d/colour')} alt="" width="1565" height="669" style={lies(COLOURED.d, at)} loading="lazy" decoding="async" />
 		<svg viewBox="{at.x} {at.y} {at.w} {at.h}" aria-hidden="true">
-			{#each HERE.d.floor as f, i (i)}<polygon points={line(f)} />{/each}
 			{#each WAYS as way (way)}<path d={bent(HERE.d.ways[way])} />{/each}
 		</svg>
 	</div>
@@ -70,10 +69,9 @@
 		mask-image: linear-gradient(90deg, transparent 9.7%, #000 22.4%, #000 82.4%, transparent 98.8%), linear-gradient(transparent 0, #000 10.5%, #000 78%, transparent 99%);
 		mask-composite: intersect;
 	}
-	polygon {
-		fill: var(--lamp-deep);
-		fill-opacity: 0.62;
-		stroke: none;
+	.colour {
+		position: absolute;
+		height: auto;
 	}
 	path {
 		stroke-width: 4px;

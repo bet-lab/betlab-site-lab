@@ -4,6 +4,7 @@
 	import PageHead from '#lib/gr-cnu/e1-drawn-v2/PageHead.svelte';
 	import PartTabs from '#lib/gr-cnu/e1-drawn-v2/PartTabs.svelte';
 	import { FAQ } from '#lib/gr-cnu/e1-drawn-v2/content.js';
+	import { LOCATION } from '#lib/gr-cnu/e1-drawn-v2/pages.js';
 	import { SITE, to, type Link } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 
 	type Asked = { group: string; q: string; a: string[]; actions: Link[] };
@@ -21,7 +22,7 @@
 			group: '그린리모델링',
 			q: '새로 짓는 것과 무엇이 다른가요?',
 			a: e1('새로 짓는 것과 무엇이 다른가요?'),
-			actions: [{ label: '고치기 전후 견주기', path: 'gr/#compare' }]
+			actions: [{ label: '그린리모델링이란?', path: 'gr/' }]
 		},
 		{
 			group: '과정',
@@ -76,7 +77,7 @@
 			a: e1('로그인은 누가 하나요?'),
 			actions: [
 				{ label: '로그인', path: 'login/' },
-				{ label: '계정 문의', path: 'about/location/' }
+				{ label: '계정 문의', path: 'about/location/#contact' }
 			]
 		},
 		{
@@ -125,7 +126,7 @@
 			</li>
 		{/each}
 	</ul>
-	<a class="more under" href={to('about/location/')}>다른 질문은 학부 사무실로</a>
+	<p class="more">다른 질문은 <a class="under" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a></p>
 </div>
 
 <style>

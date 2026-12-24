@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { LOCATION } from '#lib/gr-cnu/e1-drawn-v2/pages.js';
 	import { REVEAL } from '#lib/gr-cnu/e1-drawn-v2/walk/copy.js';
 	import { SIGNED, SITE, to, walk } from '#lib/gr-cnu/e1-drawn-v2/site.js';
 	import { posts } from '#lib/gr-cnu/e1-drawn-v2/student/course.js';
@@ -39,7 +40,7 @@
 		<div class="help">
 			<h2>계정을 찾고 계신가요?</h2>
 			<p>계정을 받지 못했거나 비밀번호를 잊으셨다면 사업단에 계정 확인을 요청하세요. 문의 내용에 비밀번호를 적지 마세요.</p>
-			<a class="under" href={to('about/location/')}>계정 문의하기</a>
+			<a class="under" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a>
 		</div>
 	</div>
 </div>

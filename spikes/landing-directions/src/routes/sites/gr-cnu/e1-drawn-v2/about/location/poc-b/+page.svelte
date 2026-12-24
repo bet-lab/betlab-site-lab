@@ -25,8 +25,8 @@
 		<li>
 			<span class="n num" aria-hidden="true">1</span>
 			<h3>{VISIT_STEPS[0]}</h3>
-			<p class="k">{LOCATION.phone.label}</p>
-			<a class="v under num" href="tel:{LOCATION.phone.tel}">{LOCATION.phone.number}</a>
+			<p class="k">이메일</p>
+			<a class="v under num" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a>
 			<p class="note">{LOCATION.visit}</p>
 		</li>
 		<li>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	// The way there, on one drawing: the campus in pencil on a sheet on the desk, with the walk from each gate drawn over it
-	// by the coloured pencil that lies beside it. Scrolling, the camera comes down to the building they end at, the lamplit
-	// desk gives way to plain paper, and the floor the school is on is coloured in, with a line to what is said about it.
-	// The page goes on down that paper (Walk.svelte).
+	// by the coloured pencil that lies beside it, and the building they end at coloured in. Scrolling, the camera comes down
+	// to that building, the lamplit desk gives way to plain paper, and what is said about it stands beside it. The page goes
+	// on down that paper (Walk.svelte).
 	//
 	// On a screen held upright it is another sheet, the campus turned on it, and what is said stands under the building.
 	//
@@ -19,8 +19,8 @@
 	import { FROM, OPEN, PLACE, TO } from './copy.js';
 	import { painter } from './paint.js';
 	import { album, media } from './pictures.js';
-	import { REEL, alone, coloured, down, moment, plain, said, type Moment } from './shot.js';
-	import { DESK, HERE, WAYS, bent, lastCam, leadFrom, type Cut } from './space.js';
+	import { REEL, alone, down, moment, plain, said, type Moment } from './shot.js';
+	import { COLOURED, DESK, HERE, WAYS, bent, lastCam, lies, type Cut } from './space.js';
 
 	let { still = false, onfail }: { still?: boolean; onfail: () => void } = $props();
 
@@ -43,7 +43,6 @@
 	const CUTS: Cut[] = ['d', 'p'];
 	/** For the building's name: before its door, past the ways that come to it. */
 	const under = { d: { x: 1478, y: 960 }, p: { x: 1700, y: 950 } } satisfies Record<Cut, { x: number; y: number }>;
-	const line = (points: readonly (readonly [number, number])[]) => points.map((p) => p.join(',')).join(' ');
 
 	$effect(() => {
 		if (!stage) return;
@@ -104,8 +103,6 @@
 		let w = 0;
 		let first: Cam = { x: 0, y: 0, k: 1 };
 		let last: Cam = first;
-		/** Where the line from the floor ends, beside the words. */
-		let lead: number | undefined;
 		/** Where the words before the building stand: beside the drawing, or under it. */
 		let clear = { left: 0, foot: 0 };
 		const survey = () => {
@@ -117,11 +114,8 @@
 			const k = r.width / desk.w;
 			first = { k, x: desk.x + (s.left - r.left) / k, y: desk.y + (s.top - r.top) / k };
 			last = lastCam(of, w, h);
-			const [x, y] = leadFrom(of);
-			el.style.setProperty('--at', `${((y - last.y) * last.k).toFixed(1)}px`);
-			const end = words.querySelector('.end')?.getBoundingClientRect();
-			const room = (x - last.x) * last.k - ((end?.right ?? 0) - s.left);
-			lead = of === 'd' && end && room > 48 ? end.right - s.left + 16 : undefined;
+			const stands = HERE[of].box;
+			el.style.setProperty('--at', `${((stands.y + stands.h / 2 - last.y) * last.k).toFixed(1)}px`);
 			const box = words.getBoundingClientRect();
 			clear = of === 'd' ? { left: box.right - s.left + 18, foot: h } : { left: 0, foot: box.top - s.top - 12 };
 			for (const n of names) {
@@ -166,7 +160,6 @@
 			/** How far down the camera is, 0 – 1, in even steps of nearness. */
 			const near = kind === 'open' ? 0 : here ? 1 : down(t);
 			const narrow = w < 600;
-			const on = coloured(kind, t);
 			const open = kind === 'open' ? 1 : kind === 'go' ? 1 - smooth(0, 0.26, t) : 0;
 			if (open > 0)
 				for (const n of names) {
@@ -183,10 +176,8 @@
 				said: open,
 				ways: smooth(0, 1, along),
 				line: (narrow ? 2.7 : 3.1) + near * 1.9,
-				whole: smooth(0, 1, into),
-				wash: 0.74 * (1 - smooth(0.42, 0.8, near)),
-				floor: on,
-				lead: lead === undefined ? undefined : { to: lead, t: smooth(0.42, 0.8, on) }
+				into: smooth(0, 1, into),
+				twice: 0.85 * (1 - smooth(0.2, 0.75, near))
 			});
 			if (has && !drawn) drawn = true;
 			else if (brush!.lost() && drawn) drawn = false;
@@ -270,8 +261,8 @@
 					<div class="cut {c}">
 						<img class="desk" src={media(`${c}/sheet`)} alt={still ? OPEN.alt : ''} width={c === 'd' ? 2880 : 1576} height={c === 'd' ? 1620 : 2101} loading="lazy" decoding="async" fetchpriority="high" />
 						<img class="ink" src={media(`${c}/all`)} alt="" width={c === 'd' ? 3200 : 1760} height={c === 'd' ? 1265 : 1681} loading="lazy" decoding="async" />
+						<div class="colour fixed" style="{lies(COLOURED[c], DESK[c])};--of:url({media(`${c}/colour`)})"></div>
 						<svg class="fixed" viewBox="{DESK[c].x} {DESK[c].y} {DESK[c].w} {DESK[c].h}" aria-hidden="true">
-							<polygon points={line(HERE[c].whole)} />
 							{#each WAYS as way (way)}<path d={bent(HERE[c].ways[way])} />{/each}
 						</svg>
 					</div>
@@ -369,7 +360,7 @@
 		top: calc(596 / 2101 * 100%);
 		height: calc(1505.3 / 2101 * 100%);
 	}
-	/* the ways where nothing moves: the canvas draws its own */
+	/* the colour on the building and the ways where nothing moves: the canvas draws its own */
 	.fixed {
 		display: none;
 		fill: none;
@@ -378,14 +369,17 @@
 		stroke-linejoin: round;
 		mix-blend-mode: multiply;
 	}
-	.fixed :is(path, polygon) {
+	/* laid on twice, as the canvas does from so far */
+	.colour {
+		position: absolute;
+		background:
+			var(--of) 0 0 / 100% 100%,
+			var(--of) 0 0 / 100% 100%;
+		background-blend-mode: multiply;
+	}
+	.fixed path {
 		stroke-width: 3px;
 		vector-effect: non-scaling-stroke;
-	}
-	.fixed polygon {
-		stroke-width: 1.5px;
-		fill: var(--lamp-deep);
-		fill-opacity: 0.5;
 	}
 	.still .fixed {
 		display: block;
@@ -521,13 +515,13 @@
 		transform: translateX(min(-50%, calc(105 * var(--k) - 11px - 100%)));
 	}
 
-	/* before the building: beside its third floor, and in line with it */
+	/* before the building: beside it, half way down it */
 	.here {
 		position: absolute;
 		left: var(--side);
 		top: var(--at, 44cqh);
 		max-width: calc(44cqw - var(--side) - 20px);
-		margin-top: calc(var(--fs-scene) * -0.67);
+		transform: translateY(-50%);
 		color: var(--paper-ink);
 		opacity: var(--o);
 		visibility: visible;
@@ -609,7 +603,7 @@
 			top: 72cqh;
 			right: var(--side);
 			max-width: none;
-			margin-top: 0;
+			transform: none;
 		}
 	}
 	/* a phone: the tabs take two rows, the title stands under them, and what it says of the address is said at the end */

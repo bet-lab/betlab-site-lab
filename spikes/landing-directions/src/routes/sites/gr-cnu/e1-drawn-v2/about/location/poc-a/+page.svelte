@@ -29,8 +29,8 @@
 			</address>
 			<dl>
 				<div>
-					<dt>{LOCATION.phone.label}</dt>
-					<dd><a class="under num" href="tel:{LOCATION.phone.tel}">{LOCATION.phone.number}</a></dd>
+					<dt>이메일</dt>
+					<dd><a class="under num" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a></dd>
 				</div>
 				<div>
 					<dt>홈페이지</dt>

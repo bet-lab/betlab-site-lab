@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The foot of every page, the landing's included, as wide as the pages' own text: the name and its house
-	// with the address and the sign-in, then the site map — the four parts of the menu with their pages.
+	// with the address, the e-mail and the sign-in, then the site map — the four parts of the menu with their pages.
 	import { page } from '$app/state';
 	import { LOCATION } from './pages.js';
 	import { LOGIN, MENU, PORTAL, SITE, pathOf, to, visitingPortal } from './site.js';
@@ -22,6 +22,7 @@
 			<address>
 				{#each LOCATION.address as part (part)}<span class="unit">{part}</span>{' '}{/each}
 			</address>
+			<a class="under mail" href="mailto:{LOCATION.mail}">{LOCATION.mail}</a>
 			<a class="under sign" href={to(way.path)} aria-current={path === way.path ? 'page' : undefined}>{way.label}</a>
 		</div>
 		<nav aria-label="사이트 지도">
@@ -95,6 +96,15 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+	}
+	.who .mail {
+		align-self: flex-start;
+		padding: 4px 0;
+		color: var(--paper-ink-2);
+		text-decoration-color: transparent;
+	}
+	.who .mail:hover {
+		text-decoration-color: var(--lamp-deep);
 	}
 	.who .sign {
 		align-self: flex-start;
